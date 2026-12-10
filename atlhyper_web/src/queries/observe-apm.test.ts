@@ -13,81 +13,15 @@ const datasource = vi.hoisted(() => ({
   getDBStats: vi.fn(),
   getCorrelations: vi.fn(),
 }));
-vi.mock("@/datasource/apm", () => datasource);
+vi.mock("./apm-fetch", () => datasource);
 
-import { toTimeRangeParams } from "@/lib/time-range";
-import {
-  apmCorrelationsQuery,
-  apmDbStatsQuery,
-  apmHttpStatsQuery,
-  apmOperationSamplesQuery,
-  apmOperationsQuery,
-  apmServiceSeriesQuery,
-  apmServicesQuery,
-  apmTopologyQuery,
-  apmTraceDetailQuery,
-  apmTracesQuery,
-} from "./observe-apm";
-import { REFRESH } from "./refresh";
+import type { TimeRangeParams } from "@/lib/time-range";
+import { apmCorrelationsQuery, apmServiceSeriesQuery, apmTraceDetailQuery, apmTracesQuery } from "./observe-apm";
 
-const lastHour = toTimeRangeParams({ mode: "preset", preset: "1h" });
-const absolute = toTimeRangeParams({ mode: "absolute", start: Date.UTC(2026, 0, 1), end: Date.UTC(2026, 0, 2) });
+const lastHour: TimeRangeParams = { since: "1h" };
 
 beforeEach(() => {
   for (const reader of Object.values(datasource)) reader.mockReset();
-});
-
-describe("服务列表 / 拓扑 / 操作统计", () => {
-  const overviewFactories = [
-    { name: "services", factory: apmServicesQuery, reader: datasource.getAPMServices },
-    { name: "topology", factory: apmTopologyQuery, reader: datasource.getTopology },
-    { name: "operations", factory: apmOperationsQuery, reader: datasource.getOperations },
-  ];
-
-  it.each(overviewFactories)("$name：没有集群时不启用", ({ factory }) => {
-    expect(factory("", lastHour).enabled).toBe(false);
-    expect(factory("c1", lastHour).enabled).toBe(true);
-  });
-
-  it.each(overviewFactories)("$name：键里带集群、数据源与时间范围", ({ name, factory }) => {
-    expect(factory("c1", lastHour).queryKey).toEqual(["apm", name, { clusterId: "c1", mode: "api", since: "1h" }]);
-    expect(factory("c1", absolute).queryKey).toEqual([
-      "apm",
-      name,
-      { clusterId: "c1", mode: "api", startTime: "2026-01-01T00:00:00.000Z", endTime: "2026-01-02T00:00:00.000Z" },
-    ]);
-  });
-
-  it.each(overviewFactories)("$name：相对时间范围的键稳定", ({ factory }) => {
-    const first = factory("c1", toTimeRangeParams({ mode: "custom", value: 30, unit: "m" })).queryKey;
-    const second = factory("c1", toTimeRangeParams({ mode: "custom", value: 30, unit: "m" })).queryKey;
-    expect(first).toEqual(second);
-  });
-
-  it.each(overviewFactories)("$name：把时间范围与取消信号交给数据源", async ({ factory, reader }) => {
-    reader.mockResolvedValue([]);
-
-    await new QueryClient().fetchQuery(factory("c1", lastHour) as Parameters<QueryClient["fetchQuery"]>[0]);
-
-    const [clusterId, range, signal] = reader.mock.calls[0];
-    expect(clusterId).toBe("c1");
-    expect(range).toEqual({ since: "1h" });
-    expect(signal).toBeInstanceOf(AbortSignal);
-  });
-
-  it.each(overviewFactories)("$name：按默认档轮询，保鲜时间等长", ({ factory }) => {
-    const options = factory("c1", lastHour);
-    expect(options.refetchInterval).toBe(REFRESH.standard);
-    expect(options.staleTime).toBe(REFRESH.standard);
-  });
-
-  it("数据源抛的错不被吞掉：查询以失败结束，由界面显示出错状态", async () => {
-    datasource.getAPMServices.mockRejectedValue(new Error("clickhouse down"));
-
-    await expect(
-      new QueryClient().fetchQuery({ ...apmServicesQuery("c1", lastHour), retry: false }),
-    ).rejects.toThrow("clickhouse down");
-  });
 });
 
 describe("apmTracesQuery", () => {
@@ -103,7 +37,7 @@ describe("apmTracesQuery", () => {
     expect(apmTracesQuery("c1", filter, lastHour, true).queryKey).toEqual([
       "apm",
       "traces",
-      { clusterId: "c1", mode: "api", service: "gateway", limit: 200, since: "1h" },
+      { clusterId: "c1", service: "gateway", limit: 200, since: "1h" },
     ]);
     expect(apmTracesQuery("c1", filter, lastHour, true).queryKey).not.toEqual(
       apmTracesQuery("c1", { ...filter, statusCode: "500", method: "GET" }, lastHour, true).queryKey,
@@ -121,36 +55,6 @@ describe("apmTracesQuery", () => {
   });
 });
 
-describe("apmOperationSamplesQuery", () => {
-  const operation = { service: "gateway", operation: "GET /api/users" };
-
-  it("没有集群、没有权限或没有指定操作时不启用", () => {
-    expect(apmOperationSamplesQuery("", operation, lastHour, true).enabled).toBe(false);
-    expect(apmOperationSamplesQuery("c1", operation, lastHour, false).enabled).toBe(false);
-    expect(apmOperationSamplesQuery("c1", { service: "gateway", operation: "" }, lastHour, true).enabled).toBe(false);
-    expect(apmOperationSamplesQuery("c1", operation, lastHour, true).enabled).toBe(true);
-  });
-
-  it("取这个操作的样本，返回链路数组", async () => {
-    const traces = [{ traceId: "t1" }, { traceId: "t2" }];
-    datasource.queryTraces.mockResolvedValue({ traces, total: 2 });
-
-    expect(await new QueryClient().fetchQuery(apmOperationSamplesQuery("c1", operation, lastHour, true))).toBe(traces);
-
-    const [clusterId, filter, range, signal] = datasource.queryTraces.mock.calls[0];
-    expect([clusterId, range]).toEqual(["c1", { since: "1h" }]);
-    expect(filter).toEqual({ service: "gateway", operation: "GET /api/users", limit: 200 });
-    expect(signal).toBeInstanceOf(AbortSignal);
-  });
-
-  it("样本序列进入时取一次就不再动：不轮询、不因切回标签页重取，离开即丢弃", () => {
-    const options = apmOperationSamplesQuery("c1", operation, lastHour, true);
-    expect(options.refetchInterval).toBeUndefined();
-    expect(options.staleTime).toBe(Infinity);
-    expect(options.gcTime).toBe(0);
-  });
-});
-
 describe("apmTraceDetailQuery", () => {
   it("没有集群、没有 traceId 或没有 traces.read 时不启用", () => {
     expect(apmTraceDetailQuery("", "t1", true).enabled).toBe(false);
@@ -163,7 +67,7 @@ describe("apmTraceDetailQuery", () => {
     expect(apmTraceDetailQuery("c1", "t1", true).queryKey).toEqual([
       "apm",
       "trace-detail",
-      { clusterId: "c1", mode: "api", traceId: "t1" },
+      { clusterId: "c1", traceId: "t1" },
     ]);
     expect(apmTraceDetailQuery("c1", "t1", true).queryKey).not.toEqual(apmTraceDetailQuery("c1", "t2", true).queryKey);
   });
@@ -189,8 +93,6 @@ describe("apmTraceDetailQuery", () => {
 describe("服务详情：趋势 / HTTP 状态码 / 数据库统计", () => {
   const serviceFactories = [
     { name: "service-series", factory: apmServiceSeriesQuery, reader: datasource.getServiceTimeSeries },
-    { name: "http-stats", factory: apmHttpStatsQuery, reader: datasource.getHTTPStats },
-    { name: "db-stats", factory: apmDbStatsQuery, reader: datasource.getDBStats },
   ];
 
   it.each(serviceFactories)("$name：没有集群或服务名为空时不启用", ({ factory }) => {
@@ -203,7 +105,7 @@ describe("服务详情：趋势 / HTTP 状态码 / 数据库统计", () => {
     expect(factory("c1", "gateway", lastHour).queryKey).toEqual([
       "apm",
       name,
-      { clusterId: "c1", mode: "api", serviceName: "gateway", since: "1h" },
+      { clusterId: "c1", serviceName: "gateway", since: "1h" },
     ]);
   });
 
@@ -231,7 +133,7 @@ describe("apmCorrelationsQuery", () => {
     expect(apmCorrelationsQuery("c1", subject, lastHour, true).queryKey).toEqual([
       "apm",
       "correlations",
-      { clusterId: "c1", mode: "api", serviceName: "gateway", correlationMode: "failure", operation: "", since: "1h" },
+      { clusterId: "c1", serviceName: "gateway", correlationMode: "failure", operation: "", since: "1h" },
     ]);
     expect(apmCorrelationsQuery("c1", subject, lastHour, true).queryKey).not.toEqual(
       apmCorrelationsQuery("c1", { ...subject, correlationMode: "latency" }, lastHour, true).queryKey,

@@ -21,6 +21,9 @@ func TestSignalOf(t *testing.T) {
 		"apm_high_p99_latency": aiops.SignalAPMLatency, "avg_latency": aiops.SignalAPMLatency,
 		"log_error_spike": aiops.SignalLogErrors, "log_error_count": aiops.SignalLogErrors,
 		"something_new": aiops.SignalOther,
+		// 告警条件的指标键：哪怕名字里带 error_rate 也归告警条件
+		"runtime_goroutines": aiops.SignalRuntime, "runtime_heap_bytes": aiops.SignalRuntime, "db_pool_saturated": aiops.SignalRuntime,
+		"pod.memory_limit_pct": aiops.SignalAlertCondition, "service.error_rate": aiops.SignalAlertCondition, "node.temperature": aiops.SignalAlertCondition,
 	}
 	for metric, want := range cases {
 		if got := SignalOf(metric); got != want {
@@ -104,6 +107,25 @@ func TestBuildEvidence_GroupsBySignal(t *testing.T) {
 
 	if got := BuildEvidence(nil); got == nil || len(got) != 0 {
 		t.Errorf("没有信号时应是空切片，实际 %v", got)
+	}
+}
+
+// 告警条件按指标分行，原因是指标键（前端换成指标名）；不从原文里解析
+func TestBuildEvidence_AlertConditionPerMetric(t *testing.T) {
+	signals := []*database.AIOpsIncidentSignal{
+		sig("ns/pod/a", "pod.memory_limit_pct", 0, time.Minute, 1, 0.8, "告警条件「内存」：2.7% > 1.0%"),
+		sig("ns/pod/b", "pod.memory_limit_pct", 0, 2*time.Minute, 2, 0.8, "告警条件「内存」：3.1% > 1.0%"),
+		sig("ns/pod/a", "pod.cpu_limit_pct", 0, time.Minute, 1, 0.6, "告警条件「CPU」：90% > 80%"),
+	}
+	evidence := BuildEvidence(signals)
+	if len(evidence) != 2 {
+		t.Fatalf("两项指标两行：%+v", evidence)
+	}
+	if e := evidence[0]; e.Signal != aiops.SignalAlertCondition || e.Reason != "pod.memory_limit_pct" || e.AffectedMembers != 2 || e.Hits != 3 {
+		t.Errorf("内存那行：%+v", e)
+	}
+	if e := evidence[1]; e.Signal != aiops.SignalAlertCondition || e.Reason != "pod.cpu_limit_pct" {
+		t.Errorf("CPU 那行：%+v", e)
 	}
 }
 
@@ -213,5 +235,71 @@ func TestBuildHeadline_CauseWithImpact(t *testing.T) {
 	onlyUnavailable := BuildHeadline(evidence[:1], 3)
 	if onlyUnavailable.Signal != aiops.SignalWorkloadUnavailable || onlyUnavailable.UnavailablePercent != nil {
 		t.Errorf("只有不可用时照旧: %+v", onlyUnavailable)
+	}
+}
+
+// 方案的几步：结构化读回（谁批准的、哪个方案、改什么、改哪个对象、结果的说明代码），不带风险；详情读不出来的按原文
+func TestBuildTimelineView_PlanSteps(t *testing.T) {
+	obj := "shop/deployment/api"
+	plan := func(offset time.Duration, kind, detail string) *aiops.IncidentTimeline {
+		e := entry(offset, kind, detail)
+		e.EntityKey = obj
+		return e
+	}
+	view := BuildTimelineView([]*aiops.IncidentTimeline{
+		entry(0, aiops.TimelineStateChange, "状态变更: healthy → warning"),
+		plan(time.Minute, aiops.TimelinePlanApproved, `{"planId":"plan-1","change":"set_resources","actor":"alice"}`),
+		plan(2*time.Minute, aiops.TimelinePlanExecuted, `{"planId":"plan-1","change":"set_resources"}`),
+		plan(12*time.Minute, aiops.TimelinePlanSucceeded, `{"planId":"plan-1","change":"set_resources","code":"criteria_met"}`),
+		plan(13*time.Minute, aiops.TimelinePlanFailed, `不是 JSON`),
+		plan(14*time.Minute, aiops.TimelinePlanApproved, `{"planId":"plan-2","change":"restart","actor":"atlhyper"}`),
+	})
+	if auto := view[5]; auto.Plan == nil || !auto.Plan.Auto || auto.Actor != "" {
+		t.Errorf("AtlHyper 自己执行的：%+v %+v", auto, auto.Plan)
+	}
+	view = view[:5]
+	if len(view) != 5 {
+		t.Fatalf("应有 5 条：%+v", view)
+	}
+	approved, executed, succeeded, broken := view[1], view[2], view[3], view[4]
+	if approved.Kind != aiops.TimelinePlanApproved || approved.Actor != "alice" || approved.Risk != nil || approved.Plan == nil ||
+		*approved.Plan != (aiops.IncidentTimelinePlan{ID: "plan-1", Change: "set_resources", Namespace: "shop", Name: "api"}) {
+		t.Errorf("批准：%+v %+v", approved, approved.Plan)
+	}
+	if executed.Kind != aiops.TimelinePlanExecuted || executed.Actor != "" || executed.Plan == nil {
+		t.Errorf("执行完成：%+v", executed)
+	}
+	if succeeded.Kind != aiops.TimelinePlanSucceeded || succeeded.Plan == nil || succeeded.Plan.Code != "criteria_met" {
+		t.Errorf("达标：%+v %+v", succeeded, succeeded.Plan)
+	}
+	if broken.Kind != aiops.TimelineItemNote || broken.Detail != "不是 JSON" || broken.Plan != nil {
+		t.Errorf("读不出来的按原文：%+v", broken)
+	}
+}
+
+// 「风险回落，进入恢复观察」不带风险数：记下的是回落前的值（峰值），与「回落」对不上
+func TestBuildTimelineView_RecoveryWithoutRisk(t *testing.T) {
+	view := BuildTimelineView([]*aiops.IncidentTimeline{{Timestamp: time.Now(), EventType: aiops.TimelineRecoveryStarted, Detail: "状态变更 → recovery (风险 70)"}})
+	if len(view) != 1 || view[0].Kind != aiops.TimelineItemRecoveryStarted || view[0].Risk != nil {
+		t.Errorf("恢复观察不带风险数：%+v", view)
+	}
+}
+
+// 复发没有重新自动调查：读回原因与上次的时刻；读不出来的按原文
+func TestBuildTimelineView_InvestigationSkipped(t *testing.T) {
+	view := BuildTimelineView([]*aiops.IncidentTimeline{
+		entry(0, aiops.TimelineInvestigationSkipped, `{"reason":"interval","lastAt":"2026-12-07T02:11:00Z","runs":1,"afterSeconds":21600,"perDay":3}`),
+		entry(time.Minute, aiops.TimelineInvestigationSkipped, `不是 JSON`),
+	})
+	if len(view) != 2 {
+		t.Fatalf("%+v", view)
+	}
+	s := view[0]
+	if s.Kind != aiops.TimelineItemInvestigationSkipped || s.Risk != nil || s.Skip == nil || s.Skip.Reason != aiops.InvestigationSkipInterval ||
+		!s.Skip.LastAt.Equal(time.Date(2026, 12, 7, 2, 11, 0, 0, time.UTC)) || s.Skip.AfterSeconds != 21600 || s.Skip.PerDay != 3 || s.Skip.Runs != 1 {
+		t.Errorf("没重新调查：%+v %+v", s, s.Skip)
+	}
+	if view[1].Kind != aiops.TimelineItemNote || view[1].Skip != nil {
+		t.Errorf("读不出来的按原文：%+v", view[1])
 	}
 }

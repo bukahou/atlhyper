@@ -25,8 +25,10 @@ import (
 	"database/sql"
 
 	appsv1 "k8s.io/api/apps/v1"
+	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	discoveryv1 "k8s.io/api/discovery/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	"k8s.io/client-go/rest"
 )
@@ -62,9 +64,13 @@ type K8sClient interface {
 
 	ListDeployments(ctx context.Context, namespace string, opts ListOptions) ([]appsv1.Deployment, error)
 	GetDeployment(ctx context.Context, namespace, name string) (*appsv1.Deployment, error)
-	UpdateDeploymentScale(ctx context.Context, namespace, name string, replicas int32) error
-	RestartDeployment(ctx context.Context, namespace, name string) error
-	UpdateDeploymentImage(ctx context.Context, namespace, name, container, image string) error
+
+	// 以下四项对三种工作负载（kind 为 Deployment / StatefulSet / DaemonSet）；DaemonSet 没有副本数，不能扩缩
+	ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32) error
+	RestartWorkload(ctx context.Context, kind, namespace, name string) error
+	UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string) error
+	// SetWorkloadResources 改一个容器的 requests / limits（只改给出的项）
+	SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error
 
 	// =========================================================================
 	// StatefulSet 操作
@@ -92,6 +98,8 @@ type K8sClient interface {
 
 	ListServices(ctx context.Context, namespace string, opts ListOptions) ([]corev1.Service, error)
 	GetService(ctx context.Context, namespace, name string) (*corev1.Service, error)
+	// ListEndpointSlices Service 的后端分片（discovery.k8s.io/v1；要 endpointslices 的 list 权限）
+	ListEndpointSlices(ctx context.Context, namespace string) ([]discoveryv1.EndpointSlice, error)
 
 	// =========================================================================
 	// Ingress 操作
@@ -173,10 +181,16 @@ type K8sClient interface {
 	ListServiceAccounts(ctx context.Context, namespace string, opts ListOptions) ([]corev1.ServiceAccount, error)
 
 	// =========================================================================
+	// HPA 操作
+	// =========================================================================
+
+	// ListHorizontalPodAutoscalers 所有命名空间的 HPA（autoscaling/v2；要 horizontalpodautoscalers 的 list 权限）
+	ListHorizontalPodAutoscalers(ctx context.Context) ([]autoscalingv2.HorizontalPodAutoscaler, error)
+
+	// =========================================================================
 	// 通用操作
 	// =========================================================================
 
-	Delete(ctx context.Context, gvk GroupVersionKind, namespace, name string, opts DeleteOptions) error
 	Dynamic(ctx context.Context, req DynamicRequest) (*DynamicResponse, error)
 
 	// RestConfig 返回 REST 配置（用于构建 dynamic/discovery 客户端）

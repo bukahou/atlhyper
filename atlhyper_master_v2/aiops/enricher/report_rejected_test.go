@@ -1,0 +1,62 @@
+package enricher
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+)
+
+// rejectingAIService 交报告一直被退回：分析结束时没收下报告，结果里带退回了几次与最后一次的各处
+type rejectingAIService struct {
+	*mockAIService
+	rejections int
+	issues     []toolkit.ParamIssue
+}
+
+func (s *rejectingAIService) Analyze(context.Context, *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
+	return &ai.AnalyzeResult{ProviderName: "p", Model: "m", ToolCalls: 13, ReportRejections: s.rejections, LastReportIssues: s.issues}, nil
+}
+
+// 交了报告但都被退回：失败的错误码是 ai_report_rejected；状态里记退回了几次、最后一次哪几栏不合格（去重、按出现的先后）
+func TestRunAnalysis_RejectedReportFailsWithItsOwnCode(t *testing.T) {
+	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
+	reports := &captureReportRepo{}
+	svc := &rejectingAIService{mockAIService: newMockAIService(`{}`), rejections: 6, issues: []toolkit.ParamIssue{
+		{Field: "proposals[0].change.limits.memory", Category: toolkit.IssueInvalidValue, Section: SectionChange},
+		{Field: "confirmed[0].basis", Category: toolkit.IssueEmpty, Section: SectionConfirmed},
+		{Field: "proposals[0].change.container", Category: toolkit.IssueInvalidValue, Section: SectionChange},
+		{Category: toolkit.IssueSchema},
+	}}
+	e := NewEnricher(repo, reports, svc)
+	req := AnalysisRequest{IncidentID: "inc-test-001", Trigger: "manual"}
+	err := e.runAnalysis(context.Background(), req)
+	if ai.ErrorCode(err) != ai.CodeReportRejected || len(reports.saved) != 0 {
+		t.Fatalf("错误码 %s（%v），存下 %d 份", ai.ErrorCode(err), err, len(reports.saved))
+	}
+
+	jobs := newAnalysisJobs(time.Now)
+	jobs.start(req)
+	jobs.finish(req.IncidentID, err)
+	job, _ := jobs.get(req.IncidentID)
+	if job.ErrorCode != ai.CodeReportRejected || job.ReportRejections != 6 ||
+		!reflect.DeepEqual(job.RejectedParts, []string{SectionChange, SectionConfirmed, SectionStructure}) {
+		t.Errorf("状态：%+v", job)
+	}
+
+	// 模型没调交报告的工具：照旧 ai_no_report，不带退回
+	svc.rejections, svc.issues = 0, nil
+	err = e.runAnalysis(context.Background(), req)
+	if ai.ErrorCode(err) != ai.CodeNoReport || errors.Is(err, ai.ErrReportRejected) {
+		t.Errorf("没交：%s（%v）", ai.ErrorCode(err), err)
+	}
+	jobs.start(AnalysisRequest{IncidentID: "inc-2"})
+	jobs.finish("inc-2", err)
+	if job, _ := jobs.get("inc-2"); job.ReportRejections != 0 || job.RejectedParts != nil {
+		t.Errorf("没交时不带退回：%+v", job)
+	}
+}

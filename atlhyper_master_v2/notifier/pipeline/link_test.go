@@ -29,11 +29,11 @@ func TestRootIncidentSuppressesLinked(t *testing.T) {
 	h.advance(groupWait)
 
 	messages := h.wantSent(1)
-	if !strings.Contains(messages[0].subject, "shop/deployment/deploy") {
+	if !strings.Contains(messages[0].subject, "Deployment shop/deploy") {
 		t.Errorf("应只发源头: %+v", messages[0])
 	}
-	if !strings.Contains(messages[0].body, "影响范围") || !strings.Contains(messages[0].body, "shop/service/api") ||
-		!strings.Contains(messages[0].body, "shop/service/db") {
+	if !strings.Contains(messages[0].body, "影响范围") || !strings.Contains(messages[0].body, "服务 shop/api") ||
+		!strings.Contains(messages[0].body, "服务 shop/db") {
 		t.Errorf("源头消息应带影响范围（含没有告警的受影响事件）: %s", messages[0].body)
 	}
 	h.wantDeliveries("incident:svc")

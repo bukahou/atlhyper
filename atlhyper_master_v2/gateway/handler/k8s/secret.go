@@ -3,6 +3,7 @@
 package k8s
 
 import (
+	"AtlHyper/model_v3/cluster"
 	"net/http"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -29,7 +30,10 @@ func (h *SecretHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	clusterID := r.URL.Query().Get("cluster_id")
 	if clusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
+		return
+	}
+	if !requireSnapshot(w, r, h.svc, clusterID) {
 		return
 	}
 
@@ -41,6 +45,13 @@ func (h *SecretHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 复制一份再去掉字段管理者（只给 Master 判变更来源用，不对外）；不改快照里的
+	out := make([]cluster.Secret, len(secrets)) // 空列表给 []，不给 null
+	for i, s := range secrets {
+		s.FieldManagers = nil
+		out[i] = s
+	}
+	secrets = out
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "获取成功",
 		"data":    secrets,

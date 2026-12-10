@@ -23,6 +23,11 @@ type PodSummary struct {
 	OwnerName string    `json:"ownerName,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 	Age       string    `json:"age"`
+	// DeletionTimestamp metadata.deletionTimestamp：Pod 正在被删除时才有（旧 Agent 不带）。
+	// K8s 写的是宽限期到期的时刻（发起删除 + 宽限秒数），不是发起删除的时刻；要用时经 Pod.Deletion
+	DeletionTimestamp *time.Time `json:"deletionTimestamp,omitempty"`
+	// DeletionGracePeriodSeconds metadata.deletionGracePeriodSeconds：这次删除给的宽限秒数
+	DeletionGracePeriodSeconds *int64 `json:"deletionGracePeriodSeconds,omitempty"`
 }
 
 // PodSpec Pod 规格
@@ -100,6 +105,9 @@ func (p *Pod) IsPending() bool      { return p.Status.Phase == "Pending" }
 func (p *Pod) IsFailed() bool       { return p.Status.Phase == "Failed" }
 func (p *Pod) IsSucceeded() bool    { return p.Status.Phase == "Succeeded" }
 func (p *Pod) HasRestarts() bool    { return p.Status.Restarts > 0 }
+
+// IsFinished 已结束（Succeeded / Failed）：不再占节点资源，节点的 Pod 数不算它
+func (p *Pod) IsFinished() bool { return p.IsSucceeded() || p.IsFailed() }
 
 func (p *Pod) IsReady() bool {
 	for _, c := range p.Status.Conditions {

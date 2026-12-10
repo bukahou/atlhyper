@@ -1,57 +1,26 @@
 // atlhyper_master_v2/aiops/enricher/enricher.go
-// AIOps 事件 AI 增强编排服务
+// AIOps 事件 AI 增强编排服务：入口与装配（后台分析见 summarize.go，深度分析见 analysis.go）
 // 通过 ai.AIService 接口调用 LLM，不直接操作 ai/llm 包
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+	"AtlHyper/atlhyper_master_v2/entrypath"
+	"AtlHyper/atlhyper_master_v2/model"
 	"context"
-	"encoding/json"
-	"fmt"
-	"strings"
 	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/ai/prompts"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/testtools"
 )
 
 var log = logger.Module("AIOps-Enricher")
-
-// SummarizeResponse 事件摘要响应
-type SummarizeResponse struct {
-	IncidentID        string           `json:"incidentId"`
-	Summary           string           `json:"summary"`
-	RootCauseAnalysis string           `json:"rootCauseAnalysis"`
-	Recommendations   []Recommendation `json:"recommendations"`
-	SimilarIncidents  []SimilarMatch   `json:"similarIncidents"`
-	GeneratedAt       int64            `json:"generatedAt"`
-	ReportID          int64            `json:"reportId,omitempty"`
-	FromCache         bool             `json:"fromCache"`
-}
-
-// Recommendation 处置建议
-type Recommendation struct {
-	Priority int    `json:"priority"`
-	Action   string `json:"action"`
-	Reason   string `json:"reason"`
-	Impact   string `json:"impact"`
-}
-
-// SimilarMatch 相似事件匹配
-type SimilarMatch struct {
-	IncidentID string `json:"incidentId"`
-	RootCause  string `json:"rootCause"`
-	OccurredAt string `json:"occurredAt"`
-}
-
-// Token 预估常量
-const (
-	MaxPromptChars = 16000 // Prompt 最大字符数（~4000 tokens）
-)
 
 // 默认配置
 const (
@@ -63,28 +32,24 @@ const (
 	analysisTimeout       = 5 * time.Minute  // 深度分析超时
 )
 
-// 可缓存的事件状态（已结束，数据不再变化）
-var cacheableStates = map[string]bool{
-	"recovery": true,
-	"stable":   true,
-}
-
-// cachedResult 缓存的 AI 分析结果
-type cachedResult struct {
-	response *SummarizeResponse
-	cachedAt time.Time
-}
-
 // Enricher AIOps 事件 AI 增强编排服务
 type Enricher struct {
 	incidentRepo database.AIOpsIncidentRepository
 	reportRepo   database.AIReportRepository // 报告持久化（可选）
 	aiService    ai.AIService                // 通过接口调用 AI 能力
 	store        datahub.Store               // 数据存储（读取 OTelSnapshot，可选）
+	podSeries    PodSeriesReader             // 可选：事件 Pod 的内存曲线进调查上下文
+	nodeHistory  AgentQuerySource            // 可选：调查上下文的节点走势在快照盖不住时经 Agent 查节点历史
+	regroup      regroupOnce                 // 一组的代表因组员加入自动重查过的（每组最多一次）
 	events       EventHistoryReader          // 持久化 K8s event（可选）
+	// testTools 测试工具名单：调查上下文里去掉名单命名空间的对象；主体在其中的事件不自动调查（空 = 不藏）
+	testTools testtools.List
 
 	// 后台自动触发器（可选）
 	bgTrigger *backgroundTrigger
+
+	// location 给模型的事件时间按哪个时区写（运维时区，与页面、通知同一个显示时区）；nil = UTC
+	location *time.Location
 
 	// 并发信号量：限制同时进行的后台分析数量
 	concurrencySem chan struct{}
@@ -103,9 +68,25 @@ type Enricher struct {
 	// 深度分析状态（内存）
 	jobs *analysisJobs
 
-	// 深度分析的工具授权：按报告读者的权限（nil = 工具一律拒绝）
+	// 深度分析的工具授权：按报告读者的权限（nil = 工具一律拒绝）；analysisLevel 是这一级（自动触发时审计里记它）
 	analysisAllow ai.PermissionCheck
+	analysisLevel int
+	plans         PlanSink                 // 可选：分析建议 → 方案
+	planSource    PlanLister               // 可选：事件里的方案（批准、执行与结果）进上下文
+	targets       ConditionTargetDescriber // 可选：条件开的事件，条件盯的对象进上下文
+	probeTargets  ProbeTargetReader        // 可选：自带检测开的事件，检测目标的探测配置进上下文
+	entryPaths    entrypath.IncidentPaths  // 可选：入口事件从外面到入口经过的组件进上下文
+	writing       WritingLanguageSource    // 可选：后台调查与复盘的写作语言（不接按默认语言）
+	coGroups      CoGroupHolds             // 可选：同一时刻一起出问题的一组只自动调查代表（不接时各查各的）
 }
+
+// PlanLister 挂在一起事件上的方案（actions.Planner 满足）
+type PlanLister interface {
+	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
+}
+
+// SetPlanSource 接上方案：事件里的方案（谁批准、改了什么、结果）写进调查与复盘起草的上下文
+func (e *Enricher) SetPlanSource(src PlanLister) { e.planSource = src }
 
 // NewEnricher 创建 AIOps 事件 AI 增强编排服务
 func NewEnricher(
@@ -132,13 +113,50 @@ func (e *Enricher) SetStore(store datahub.Store) {
 	e.store = store
 }
 
-// SetAnalysisToolPolicy 设置深度分析的工具授权（由组装方按「谁能看 AI 报告」决定）
-func (e *Enricher) SetAnalysisToolPolicy(allow ai.PermissionCheck) {
-	e.analysisAllow = allow
+// PlanSink 收下分析建议的方案模块（actions.Planner 满足；本包不依赖它的实现）
+type PlanSink interface {
+	ProposeFromReport(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
+	// SupersedeProposals 事件有了新的调查结论：更早报告里还待批准的方案作废
+	SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error
+	// TargetChecker 交报告时核对改动的对象与容器在不在集群里（没接上方案模块时不核对）
+	TargetChecker
+}
+
+// SetPlanSink 分析报告存下后，把带类型化改动的建议交给方案模块
+func (e *Enricher) SetPlanSink(sink PlanSink) { e.plans = sink }
+
+// SetAnalysisToolPolicy 设置深度分析的工具授权（由组装方按「谁能看 AI 报告」决定）：level 是这一级，allow 是它的权限
+func (e *Enricher) SetAnalysisToolPolicy(level int, allow ai.PermissionCheck) {
+	e.analysisLevel, e.analysisAllow = level, allow
+}
+
+// requester 分析与复盘替谁做：手动发起的人；自动触发（nil）为 AtlHyper 自己，按被授权的那一级记
+func (e *Enricher) requester(by *toolbase.Actor) toolbase.Actor {
+	if by == nil || by.Kind != toolbase.ActorUser {
+		return toolbase.SystemActor(e.analysisLevel)
+	}
+	return *by
 }
 
 // EnableBackgroundTrigger 启用后台自动触发器
 //
+// SetTestTools 设测试工具名单（装配期调用）
+func (e *Enricher) SetTestTools(l testtools.List) { e.testTools = l }
+
+// SetTimeZone 给模型的事件时间按这个时区写（运维时区 MASTER_TIMEZONE），并在证据最前面说明
+func (e *Enricher) SetTimeZone(loc *time.Location) { e.location = loc }
+
+// displayZone 交给模型的时间用的时区（没设时按 UTC，与上下文的说明一致）
+func (e *Enricher) displayZone() *time.Location {
+	if e.location == nil {
+		return time.UTC
+	}
+	return e.location
+}
+
+// forModel 交给模型的用户消息：里面的 RFC 3339 时刻统一换到显示时区（各节已按它写，这里兜住快照等处带来的 UTC）
+func (e *Enricher) forModel(prompt string) string { return modeltime.Localize(prompt, e.displayZone()) }
+
 // location 是运维时区（MASTER_TIMEZONE），深度分析的定时窗口按它解读
 func (e *Enricher) EnableBackgroundTrigger(budgetRepo database.AIRoleBudgetRepository, location *time.Location) {
 	e.bgTrigger = newBackgroundTrigger(e, budgetRepo, location)
@@ -160,531 +178,21 @@ func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 	default:
 		return
 	}
-	e.bgTrigger.Submit(transition.IncidentID, transition.Severity, trigger)
+	e.bgTrigger.Submit(triggerEvent{IncidentID: transition.IncidentID, Severity: transition.Severity, Trigger: trigger, Recurrence: transition.Recurrence})
 }
 
 // 分析的触发来源（写入报告的 trigger 字段，前端据此显示触发方式）
 const (
-	TriggerIncidentCreated = "incident_created" // 后台分析：建事件时
-	TriggerStateEscalated  = "state_escalated"  // 后台分析：事件升级时
+	TriggerIncidentCreated = "incident_created" // 自动调查：建事件时（后台分析；后台分析没做成时直接做的深度分析也记这个）
+	TriggerStateEscalated  = "state_escalated"  // 自动调查：事件升级时（同上）
 	TriggerManual          = "manual"           // 深度分析：用户点「深入调查」
-	TriggerAutoEscalation  = "auto_escalation"  // 深度分析：事件升级后按角色预算配置自动触发
+	TriggerAutoEscalation  = "auto_escalation"  // 深度分析：后台分析做完后按角色预算配置自动带出
+	TriggerAutoRegroup     = "auto_regroup"     // 深度分析：一组的代表有结论之后又有组员加入，自动重查一次（每组最多一次）
 )
-
-// TriggerAnalysis 触发深度分析（异步）
-// 同一事件已在分析中则不重复启动，返回 false；状态经 AnalysisStatus 查询
-func (e *Enricher) TriggerAnalysis(incidentID, trigger string) bool {
-	if !e.jobs.start(incidentID) {
-		log.Info("深度分析已在进行，忽略重复触发", "incident", incidentID)
-		return false
-	}
-	log.Info("触发深度分析", "incident", incidentID, "trigger", trigger)
-
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), analysisTimeout)
-		defer cancel()
-
-		err := e.runAnalysis(ctx, incidentID, trigger)
-		e.jobs.finish(incidentID, err)
-		if err != nil {
-			log.Error("深度分析失败", "incident", incidentID, "code", ai.ErrorCode(err), "err", err)
-		} else {
-			log.Info("深度分析完成", "incident", incidentID)
-		}
-	}()
-	return true
-}
-
-// AnalysisStatus 某事件最近一次深度分析的状态（查不到 = 未触发过，或 Master 重启后已丢失）
-func (e *Enricher) AnalysisStatus(incidentID string) (AnalysisJob, bool) {
-	return e.jobs.get(incidentID)
-}
 
 // Stop 停止后台任务
 func (e *Enricher) Stop() {
 	if e.bgTrigger != nil {
 		e.bgTrigger.Stop()
 	}
-}
-
-// ==================== Summarize（background 角色）====================
-
-// Summarize 生成事件 AI 摘要（用户手动触发）
-// 优先查询已有报告，无报告时才调 LLM
-func (e *Enricher) Summarize(ctx context.Context, incidentID string) (*SummarizeResponse, error) {
-	// 优先查询已有 background 报告
-	if e.reportRepo != nil {
-		reports, err := e.reportRepo.ListByIncident(ctx, incidentID)
-		if err == nil && len(reports) > 0 {
-			for _, r := range reports {
-				if r.Role == "background" {
-					return reportToSummarizeResponse(r), nil
-				}
-			}
-		}
-	}
-
-	// 无已有报告，调 LLM 生成
-	result, incident, completeResult, err := e.summarizeCore(ctx, incidentID)
-	if err != nil {
-		return nil, err
-	}
-	e.saveBackgroundReport(ctx, incident, result, "manual", completeResult)
-	return result, nil
-}
-
-// SummarizeBackground 后台自动分析（指定 trigger 类型）
-func (e *Enricher) SummarizeBackground(ctx context.Context, incidentID, trigger string) (*SummarizeResponse, error) {
-	// 并发上限检查
-	select {
-	case e.concurrencySem <- struct{}{}:
-		defer func() { <-e.concurrencySem }()
-	default:
-		return nil, fmt.Errorf("后台分析并发上限（%d），跳过", maxConcurrentAnalysis)
-	}
-
-	result, incident, completeResult, err := e.summarizeCore(ctx, incidentID)
-	if err != nil {
-		return nil, err
-	}
-	e.saveBackgroundReport(ctx, incident, result, trigger, completeResult)
-	return result, nil
-}
-
-// summarizeCore 核心分析流程（通过 ai.AIService.Complete 调用 LLM）
-// 流程: 缓存 → Rate Limit → 查数据 → 构建 Prompt → LLM → 解析 → 缓存
-func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*SummarizeResponse, *database.AIOpsIncident, *ai.CompleteResult, error) {
-	// 1. 查缓存
-	if cached := e.getCache(incidentID); cached != nil {
-		log.Debug("缓存命中", "incident", incidentID)
-		return cached, nil, nil, nil
-	}
-
-	// 2. Rate Limit 检查
-	if err := e.checkRateLimit(incidentID); err != nil {
-		return nil, nil, nil, err
-	}
-
-	// 3. 查齐证据 + 构建 Prompt（超限逐档截断）
-	ev, err := e.assembleIncidentContext(ctx, incidentID)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	incident, historical := ev.incident, ev.historical
-	prompt := e.buildPromptWithTruncation(ev)
-
-	// 6. 通过 ai.AIService 调用 LLM（预算扣减在 Complete 内部处理）
-	completeResult, err := e.aiService.Complete(ctx, &ai.CompleteRequest{
-		Role:         ai.RoleBackground,
-		SystemPrompt: prompt.System,
-		UserPrompt:   prompt.User,
-	})
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("LLM 调用失败: %w", err)
-	}
-
-	log.Debug("LLM 响应", "incident", incidentID, "len", len(completeResult.Response))
-
-	// 7. 解析结构化输出
-	result, err := parseResponse(completeResult.Response, incidentID, historical)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-
-	// 8. 更新 rate limit
-	e.recordCall(incidentID)
-
-	// 9. 缓存（已完结事件）
-	if cacheableStates[incident.State] {
-		e.setCache(incidentID, result)
-	}
-
-	return result, incident, completeResult, nil
-}
-
-// ==================== Analysis（analysis 角色）====================
-
-// runAnalysis 执行深度分析（通过 ai.AIService.Analyze）
-func (e *Enricher) runAnalysis(ctx context.Context, incidentID, trigger string) error {
-	// 1. 查齐证据（与后台摘要同一份；深度分析可调工具，不截断）
-	ev, err := e.assembleIncidentContext(ctx, incidentID)
-	if err != nil {
-		return err
-	}
-	incident := ev.incident
-	incidentCtx := ev.promptContext(0)
-
-	// 3. 调用 ai.AIService.Analyze（多轮 Tool Calling）
-	result, err := e.aiService.Analyze(ctx, &ai.AnalyzeRequest{
-		ClusterID:    incident.ClusterID,
-		Role:         ai.RoleAnalysis,
-		SystemPrompt: prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound),
-		UserPrompt:   prompts.BuildAnalysisUserPrompt(incidentCtx),
-		Allow:        e.analysisAllow,
-	})
-	if err != nil {
-		return fmt.Errorf("深度分析失败: %w", err)
-	}
-
-	// 4. 保存分析报告（仅当有实际内容时）
-	if result.Response == "" {
-		log.Warn("深度分析 LLM 返回空响应，跳过保存", "incident", incidentID, "toolCalls", result.ToolCalls)
-		return fmt.Errorf("LLM 返回空响应（已使用 %d tokens，%d 轮 tool calls）", result.InputTokens+result.OutputTokens, result.ToolCalls)
-	}
-	e.saveAnalysisReport(ctx, incidentID, incident, result, trigger)
-
-	log.Info("深度分析完成",
-		"incident", incidentID,
-		"tools", result.ToolCalls,
-		"tokens", result.InputTokens+result.OutputTokens,
-	)
-	return nil
-}
-
-// saveAnalysisReport 保存深度分析报告
-func (e *Enricher) saveAnalysisReport(ctx context.Context, incidentID string, incident *database.AIOpsIncident, result *ai.AnalyzeResult, trigger string) {
-	if e.reportRepo == nil {
-		return
-	}
-
-	// 解析 LLM 输出为结构化报告
-	parsed := parseAnalysisResult(result.Response, incidentID)
-
-	recsJSON, _ := json.Marshal(parsed.Recommendations)
-	stepsJSON, _ := json.Marshal(result.Steps)
-
-	report := &database.AIReport{
-		IncidentID:         incidentID,
-		ClusterID:          incident.ClusterID,
-		Role:               "analysis",
-		Trigger:            trigger,
-		Summary:            parsed.Summary,
-		RootCauseAnalysis:  parsed.RootCauseAnalysis,
-		Recommendations:    string(recsJSON),
-		InvestigationSteps: string(stepsJSON),
-		ProviderName:       result.ProviderName,
-		Model:              result.Model,
-		InputTokens:        result.InputTokens,
-		OutputTokens:       result.OutputTokens,
-		DurationMs:         result.Duration.Milliseconds(),
-		CreatedAt:          time.Now(),
-	}
-
-	if err := e.reportRepo.Create(ctx, report); err != nil {
-		log.Warn("保存分析报告失败", "incident", incidentID, "err", err)
-	}
-}
-
-// parseAnalysisResult 从 LLM 输出中解析分析报告
-func parseAnalysisResult(raw, incidentID string) *SummarizeResponse {
-	jsonStr := extractJSON(raw)
-
-	var parsed struct {
-		Summary           string `json:"summary"`
-		RootCauseAnalysis string `json:"rootCauseAnalysis"`
-		Recommendations   []struct {
-			Priority int    `json:"priority"`
-			Action   string `json:"action"`
-			Reason   string `json:"reason"`
-			Impact   string `json:"impact"`
-		} `json:"recommendations"`
-		Confidence float64 `json:"confidence"`
-	}
-
-	if err := unmarshalLLMJSON(jsonStr, &parsed); err != nil {
-		return &SummarizeResponse{
-			IncidentID:  incidentID,
-			Summary:     raw,
-			GeneratedAt: time.Now().UnixMilli(),
-		}
-	}
-
-	recs := make([]Recommendation, len(parsed.Recommendations))
-	for i, r := range parsed.Recommendations {
-		recs[i] = Recommendation{
-			Priority: r.Priority,
-			Action:   r.Action,
-			Reason:   r.Reason,
-			Impact:   r.Impact,
-		}
-	}
-
-	return &SummarizeResponse{
-		IncidentID:        incidentID,
-		Summary:           parsed.Summary,
-		RootCauseAnalysis: parsed.RootCauseAnalysis,
-		Recommendations:   recs,
-		GeneratedAt:       time.Now().UnixMilli(),
-	}
-}
-
-// ==================== Rate Limit ====================
-
-func (e *Enricher) checkRateLimit(incidentID string) error {
-	e.rateMu.Lock()
-	defer e.rateMu.Unlock()
-
-	now := time.Now()
-	for id, t := range e.lastCalls {
-		if now.Sub(t) > rateLimitExpiry {
-			delete(e.lastCalls, id)
-		}
-	}
-
-	if last, ok := e.lastCalls[incidentID]; ok {
-		remaining := e.cooldown - now.Sub(last)
-		if remaining > 0 {
-			return fmt.Errorf("请等待 %d 秒后再试", int(remaining.Seconds())+1)
-		}
-	}
-	return nil
-}
-
-func (e *Enricher) recordCall(incidentID string) {
-	e.rateMu.Lock()
-	defer e.rateMu.Unlock()
-	e.lastCalls[incidentID] = time.Now()
-}
-
-// ==================== 结果缓存 ====================
-
-func (e *Enricher) getCache(incidentID string) *SummarizeResponse {
-	e.cacheMu.RLock()
-	entry, ok := e.cache[incidentID]
-	e.cacheMu.RUnlock()
-
-	if !ok {
-		return nil
-	}
-	if time.Since(entry.cachedAt) > e.cacheTTL {
-		e.cacheMu.Lock()
-		delete(e.cache, incidentID)
-		e.cacheMu.Unlock()
-		return nil
-	}
-	return entry.response
-}
-
-func (e *Enricher) setCache(incidentID string, resp *SummarizeResponse) {
-	e.cacheMu.Lock()
-	defer e.cacheMu.Unlock()
-
-	if len(e.cache) >= e.maxCache {
-		var oldestID string
-		var oldestTime time.Time
-		for id, entry := range e.cache {
-			if oldestID == "" || entry.cachedAt.Before(oldestTime) {
-				oldestID = id
-				oldestTime = entry.cachedAt
-			}
-		}
-		if oldestID != "" {
-			delete(e.cache, oldestID)
-		}
-	}
-
-	e.cache[incidentID] = &cachedResult{
-		response: resp,
-		cachedAt: time.Now(),
-	}
-}
-
-// ==================== Prompt 构建 ====================
-
-// buildPromptWithTruncation 构建 Prompt，超限时逐档截断（档位见 evidence.go truncLevels）
-func (e *Enricher) buildPromptWithTruncation(ev *incidentEvidence) *prompts.PromptPair {
-	maxChars := MaxPromptChars
-	warnChars := maxChars * 3 / 4
-
-	var prompt *prompts.PromptPair
-	var totalChars int
-	for level := range truncLevels {
-		prompt = prompts.BuildBackgroundPrompt(ev.promptContext(level))
-		totalChars = len(prompt.System) + len(prompt.User)
-		if level == 0 && totalChars > warnChars {
-			log.Warn("Prompt 较长", "chars", totalChars, "warn_threshold", warnChars)
-		}
-		if totalChars <= maxChars {
-			if level > 0 {
-				log.Info("Prompt 截断成功", "chars", totalChars, "level", level)
-			}
-			return prompt
-		}
-		if level == 0 {
-			log.Warn("Prompt 超限，开始截断", "chars", totalChars, "max", maxChars)
-		}
-	}
-
-	log.Warn("Prompt 截断后仍超限（兜底返回）", "chars", totalChars)
-	return prompt
-}
-
-// ==================== 报告持久化 ====================
-
-// reportToSummarizeResponse 将 DB 报告转换为 SummarizeResponse
-func reportToSummarizeResponse(r *database.AIReport) *SummarizeResponse {
-	resp := &SummarizeResponse{
-		IncidentID:        r.IncidentID,
-		Summary:           r.Summary,
-		RootCauseAnalysis: r.RootCauseAnalysis,
-		GeneratedAt:       r.CreatedAt.UnixMilli(),
-		ReportID:          r.ID,
-		FromCache:         true,
-	}
-
-	if r.Recommendations != "" {
-		var recs []Recommendation
-		if err := json.Unmarshal([]byte(r.Recommendations), &recs); err == nil {
-			resp.Recommendations = recs
-		}
-	}
-	if resp.Recommendations == nil {
-		resp.Recommendations = []Recommendation{}
-	}
-
-	if r.SimilarIncidents != "" {
-		var sims []SimilarMatch
-		if err := json.Unmarshal([]byte(r.SimilarIncidents), &sims); err == nil {
-			resp.SimilarIncidents = sims
-		}
-	}
-	if resp.SimilarIncidents == nil {
-		resp.SimilarIncidents = []SimilarMatch{}
-	}
-
-	return resp
-}
-
-// saveBackgroundReport 持久化 background 分析报告
-func (e *Enricher) saveBackgroundReport(ctx context.Context, incident *database.AIOpsIncident, result *SummarizeResponse, trigger string, cr *ai.CompleteResult) {
-	if e.reportRepo == nil || incident == nil {
-		return
-	}
-
-	recsJSON, _ := json.Marshal(result.Recommendations)
-	similarsJSON, _ := json.Marshal(result.SimilarIncidents)
-
-	report := &database.AIReport{
-		IncidentID:        incident.ID,
-		ClusterID:         incident.ClusterID,
-		Role:              "background",
-		Trigger:           trigger,
-		Summary:           result.Summary,
-		RootCauseAnalysis: result.RootCauseAnalysis,
-		Recommendations:   string(recsJSON),
-		SimilarIncidents:  string(similarsJSON),
-		CreatedAt:         time.Now(),
-	}
-
-	if cr != nil {
-		report.ProviderName = cr.ProviderName
-		report.Model = cr.Model
-		report.InputTokens = cr.InputTokens
-		report.OutputTokens = cr.OutputTokens
-		report.DurationMs = cr.Duration.Milliseconds()
-	}
-
-	if err := e.reportRepo.Create(ctx, report); err != nil {
-		log.Warn("保存 AI 报告失败", "incident", incident.ID, "err", err)
-	}
-}
-
-// ==================== JSON 解析 ====================
-
-// parseResponse 解析 background LLM 响应为结构化结果
-func parseResponse(raw string, incidentID string, historical []*database.AIOpsIncident) (*SummarizeResponse, error) {
-	jsonStr := extractJSON(raw)
-
-	var parsed struct {
-		Summary           string `json:"summary"`
-		RootCauseAnalysis string `json:"rootCauseAnalysis"`
-		Recommendations   []struct {
-			Priority int    `json:"priority"`
-			Action   string `json:"action"`
-			Reason   string `json:"reason"`
-			Impact   string `json:"impact"`
-		} `json:"recommendations"`
-		SimilarPattern string `json:"similarPattern"`
-	}
-
-	if err := unmarshalLLMJSON(jsonStr, &parsed); err != nil {
-		return &SummarizeResponse{
-			IncidentID:       incidentID,
-			Summary:          raw,
-			SimilarIncidents: buildSimilarMatches(historical),
-			GeneratedAt:      time.Now().UnixMilli(),
-		}, nil
-	}
-
-	recommendations := make([]Recommendation, len(parsed.Recommendations))
-	for i, r := range parsed.Recommendations {
-		recommendations[i] = Recommendation{
-			Priority: r.Priority,
-			Action:   r.Action,
-			Reason:   r.Reason,
-			Impact:   r.Impact,
-		}
-	}
-
-	return &SummarizeResponse{
-		IncidentID:        incidentID,
-		Summary:           parsed.Summary,
-		RootCauseAnalysis: parsed.RootCauseAnalysis,
-		Recommendations:   recommendations,
-		SimilarIncidents:  buildSimilarMatches(historical),
-		GeneratedAt:       time.Now().UnixMilli(),
-	}, nil
-}
-
-// extractJSON 从 LLM 输出中提取 JSON 内容
-func extractJSON(text string) string {
-	if start := strings.Index(text, "```json"); start != -1 {
-		jsonStart := start + 7
-		if end := strings.Index(text[jsonStart:], "```"); end != -1 {
-			return strings.TrimSpace(text[jsonStart : jsonStart+end])
-		}
-	}
-	if start := strings.Index(text, "```"); start != -1 {
-		codeStart := start + 3
-		if end := strings.Index(text[codeStart:], "```"); end != -1 {
-			candidate := strings.TrimSpace(text[codeStart : codeStart+end])
-			if len(candidate) > 0 && candidate[0] == '{' {
-				return candidate
-			}
-		}
-	}
-	if start := strings.Index(text, "{"); start != -1 {
-		if end := strings.LastIndex(text, "}"); end > start {
-			return text[start : end+1]
-		}
-	}
-	return text
-}
-
-// buildSimilarMatches 从历史事件构建相似事件列表
-func buildSimilarMatches(historical []*database.AIOpsIncident) []SimilarMatch {
-	if len(historical) == 0 {
-		return []SimilarMatch{}
-	}
-
-	matches := make([]SimilarMatch, 0, len(historical))
-	for _, inc := range historical {
-		matches = append(matches, SimilarMatch{
-			IncidentID: inc.ID,
-			RootCause:  inc.RootCause,
-			OccurredAt: inc.StartedAt.Format(time.RFC3339),
-		})
-	}
-	return matches
-}
-
-// excludeIncident 从历史列表中去掉当前事件本身（按根因实体查询会把它自己查出来）
-func excludeIncident(list []*database.AIOpsIncident, id string) []*database.AIOpsIncident {
-	out := make([]*database.AIOpsIncident, 0, len(list))
-	for _, inc := range list {
-		if inc.ID != id {
-			out = append(out, inc)
-		}
-	}
-	return out
 }

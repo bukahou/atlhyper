@@ -15,14 +15,14 @@ import (
 
 // 功能三①：异常时长与 48h 观察期分开写（曾把累计到当前时刻的 2.4h 当成持续时间）
 func TestBuildSummary_SeparatesActiveAndObservation(t *testing.T) {
-	t0 := time.Date(2026, 10, 14, 18, 21, 34, 0, time.Local)
+	t0 := time.Date(2026, 10, 14, 18, 21, 34, 0, time.FixedZone("JST", 9*3600))
 	inc := &database.AIOpsIncident{ID: "inc-1", State: "recovery", Severity: "low", StartedAt: t0, DurationS: 9000}
 	timeline := []*database.AIOpsIncidentTimeline{
 		{Timestamp: t0, EventType: aiops.TimelineStateChange, Detail: "状态变更: healthy → warning"},
 		{Timestamp: t0.Add(17*time.Minute + 40*time.Second), EventType: aiops.TimelineRecoveryStarted, Detail: "状态变更 → recovery (风险 0)"},
 	}
 	got := buildSummary(inc, timeline)
-	for _, want := range []string{"异常持续: 17 分钟（18:21:34 → 18:39:14）", "恢复观察期", "距开始 2.5 小时", "48h"} {
+	for _, want := range []string{"异常持续: 17 分钟（2026-10-14T18:21:34+09:00 → 2026-10-14T18:39:14+09:00）", "恢复观察期", "距开始 2.5 小时", "48h"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)
 		}
@@ -56,16 +56,18 @@ func TestPodOwner_Resolution(t *testing.T) {
 			pod("web-7d9f-a", "ReplicaSet", "web-7d9f"),
 			pod("api-5c4b-b", "ReplicaSet", "api-5c4b"), // RS 不在快照
 			pod("db-0", "StatefulSet", "db"),
+			pod("store-0", "StoreCluster", "store-0"), // 自定义资源
 		},
 	}
 	entities := []*database.AIOpsIncidentEntity{
-		{EntityKey: "ns/pod/web-7d9f-a"}, {EntityKey: "ns/pod/api-5c4b-b"}, {EntityKey: "ns/pod/db-0"},
+		{EntityKey: "ns/pod/web-7d9f-a"}, {EntityKey: "ns/pod/api-5c4b-b"}, {EntityKey: "ns/pod/db-0"}, {EntityKey: "ns/pod/store-0"},
 	}
-	got := buildPodStateContext(snap, entities)
+	got := buildPodStateContext(snap, entities, time.Time{})
 	for _, want := range []string{
 		"所属: Deployment ns/web（经 ReplicaSet web-7d9f）",
 		"所属: ReplicaSet api-5c4b（上级未知）",
 		"所属: StatefulSet ns/db",
+		"所属: StoreCluster ns/store-0（自定义资源：AtlHyper 不记录它的变更，查对象的工具也读不了它；查变更与对象时按 Pod 查）",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)
@@ -108,3 +110,33 @@ type snapshotStore struct {
 }
 
 func (s *snapshotStore) GetSnapshot(string) (*cluster.ClusterSnapshot, error) { return s.snap, nil }
+
+// 给模型的事件时间按显示时区写（带时区说明），库里取出来的原值不改
+func TestPromptContext_DisplayTimeZone(t *testing.T) {
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Skip("没有时区数据")
+	}
+	start := time.Date(2026, 12, 4, 5, 2, 2, 0, time.UTC)
+	inc := makeTestIncident()
+	inc.StartedAt = start
+	repo := &mockIncidentRepo{incident: inc, timeline: []*database.AIOpsIncidentTimeline{
+		{ID: 1, IncidentID: inc.ID, Timestamp: start.Add(time.Minute), EventType: "anomaly_detected", EntityKey: "node/worker-3", Detail: "x"},
+	}}
+	e := NewEnricher(repo, nil, newMockAIService("{}"))
+	e.SetTimeZone(tokyo)
+	ev, err := e.assembleIncidentContext(context.Background(), inc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pc := ev.promptContext(0)
+	if !strings.Contains(pc.IncidentSummary, "2026-12-04T14:02:02+09:00") || strings.Contains(pc.IncidentSummary, "05:02:02") {
+		t.Errorf("事件开始按东京时间写：\n%s", pc.IncidentSummary)
+	}
+	if !strings.Contains(pc.TimelineText, "14:03:02") || pc.TimeZone != "Asia/Tokyo（UTC+09:00）" {
+		t.Errorf("时间线与时区说明：%q %q", pc.TimelineText, pc.TimeZone)
+	}
+	if ev.incident.StartedAt.Location() != time.UTC {
+		t.Errorf("库里取出来的原值不改：%v", ev.incident.StartedAt)
+	}
+}

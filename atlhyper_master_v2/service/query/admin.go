@@ -20,14 +20,6 @@ func (q *AdminQuery) CountAuditLogs(ctx context.Context, opts database.AuditQuer
 
 // ==================== Command History ====================
 
-func (q *AdminQuery) ListCommandHistory(ctx context.Context, opts database.CommandQueryOpts) ([]*database.CommandHistory, error) {
-	return q.commandRepo.List(ctx, opts)
-}
-
-func (q *AdminQuery) CountCommandHistory(ctx context.Context, opts database.CommandQueryOpts) (int64, error) {
-	return q.commandRepo.Count(ctx, opts)
-}
-
 // ==================== Event History ====================
 
 func (q *AdminQuery) ListEventHistory(ctx context.Context, clusterID string, opts database.EventQueryOpts) ([]*database.ClusterEvent, error) {
@@ -48,10 +40,6 @@ func (q *AdminQuery) GetAIProviderByID(ctx context.Context, id int64) (*database
 	return q.aiProviderRepo.GetByID(ctx, id)
 }
 
-func (q *AdminQuery) GetAISettings(ctx context.Context) (*database.AISettings, error) {
-	return q.aiSettingsRepo.Get(ctx)
-}
-
 func (q *AdminQuery) ListAIModels(ctx context.Context) ([]*database.AIProviderModel, error) {
 	return q.aiModelRepo.ListAll(ctx)
 }
@@ -63,7 +51,3 @@ func (q *AdminQuery) ListAIRoleBudgets(ctx context.Context) ([]*database.AIRoleB
 }
 
 // ==================== AI Reports ====================
-
-func (q *AdminQuery) ListRecentAIReports(ctx context.Context, role string, limit, offset int) ([]*database.AIReport, int, error) {
-	return q.aiReportRepo.ListRecent(ctx, role, limit, offset)
-}

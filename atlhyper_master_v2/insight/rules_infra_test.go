@@ -1,0 +1,144 @@
+package insight
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
+)
+
+func view(name string, tone model.Tone, code string, memPct float64) model.NodeMetricsView {
+	return model.NodeMetricsView{
+		NodeMetrics: metrics.NodeMetrics{NodeName: name, Memory: metrics.NodeMemory{UsagePct: memPct}},
+		Status:      model.ViewStatus{Tone: tone, Code: code},
+	}
+}
+
+func okViews() []model.NodeMetricsView {
+	out := []model.NodeMetricsView{}
+	for _, n := range []string{"node-01", "node-02", "node-03", "node-04", "node-05", "node-06"} {
+		out = append(out, view(n, model.ToneOK, model.NodeStatusOK, 54))
+	}
+	return out
+}
+
+// node-03 的一块盘响应变慢（原型两种状态都有这一句）
+func slowDiskHealth() *model.HardwareHealthResponse {
+	return &model.HardwareHealthResponse{Issues: []model.HardwareIssue{
+		{NodeName: "node-03", Part: model.HardwarePartDiskAwait, Status: model.HardwareWarn, Device: "sdb"},
+	}}
+}
+
+func summary(total, online int) *model.InfraSummary {
+	return &model.InfraSummary{Summary: metrics.Summary{TotalNodes: total, OnlineNodes: online, AvgCPUPct: 18.04, AvgMemPct: 54}}
+}
+
+func asJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestInfraInsight_Calm(t *testing.T) {
+	got := infraInsight(infraInput{summary: summary(6, 6), views: okViews(), health: slowDiskHealth()})
+	if got.Tone != model.ToneWarn {
+		t.Errorf("硬件要注意时是 warn：%s", got.Tone)
+	}
+	if h := asJSON(t, got.Headline); h != `{"code":"infra.ok","params":{"total":6}}` {
+		t.Errorf("headline %s", h)
+	}
+	if d := asJSON(t, got.Detail); d != `[{"code":"infra.usage","params":{"cpuPct":18,"memoryPct":54}},{"code":"infra.hardware","params":{"node":"node-03","part":"disk_await"}}]` {
+		t.Errorf("detail %s", d)
+	}
+	if a := asJSON(t, got.Actions); a != `[{"code":"view_capacity","target":{"kind":"capacity","ref":""}}]` {
+		t.Errorf("actions %s", a)
+	}
+}
+
+func TestInfraInsight_MemoryTight(t *testing.T) {
+	views := okViews()
+	views[5] = view("node-06", model.ToneCrit, model.NodeStatusMemoryTight, 93.04)
+	views[2] = view("node-03", model.ToneWarn, model.NodeStatusDisk, 50)
+	got := infraInsight(infraInput{summary: summary(6, 6), views: views, health: slowDiskHealth(), topRestart: &podRestart{name: "inventory-db-0", restarts: 6}})
+	if got.Tone != model.ToneCrit {
+		t.Errorf("tone %s", got.Tone)
+	}
+	if h := asJSON(t, got.Headline); h != `{"code":"infra.memory_tight","params":{"node":"node-06","total":6}}` {
+		t.Errorf("内存 crit 先于磁盘 warn：%s", h)
+	}
+	if d := asJSON(t, got.Detail); d != `[{"code":"infra.node_memory","params":{"pct":93}},{"code":"infra.pod_restarting","params":{"pod":"inventory-db-0","restarts":6}},{"code":"infra.hardware","params":{"node":"node-03","part":"disk_await"}}]` {
+		t.Errorf("detail %s", d)
+	}
+	if len(got.Actions) != 2 || got.Actions[0].Code != ActionViewNode || got.Actions[0].Target.Ref != "node-06" {
+		t.Errorf("actions %+v", got.Actions)
+	}
+}
+
+func TestInfraInsight_OfflineAndUnknown(t *testing.T) {
+	views := okViews()
+	views[0] = view("node-01", model.ToneUnknown, model.NodeStatusUnknown, 0)
+	got := infraInsight(infraInput{summary: summary(6, 5), views: views, health: &model.HardwareHealthResponse{}})
+	if got.Tone != model.ToneCrit || got.Headline.Code != CodeInfraOffline || got.Headline.Params["offline"] != 1 {
+		t.Errorf("离线：%+v", got)
+	}
+	last := got.Detail[len(got.Detail)-1]
+	if last.Code != CodeInfraNodesNoData || last.Params["count"] != 1 {
+		t.Errorf("没有读数的节点要说出来：%+v", got.Detail)
+	}
+}
+
+type fakeInfra struct {
+	summaryErr error
+	pods       []cluster.Pod
+	views      []model.NodeMetricsView
+	podsAsked  string
+}
+
+func (f *fakeInfra) GetInfraSummary(context.Context, string) (*model.InfraSummary, error) {
+	return summary(6, 6), f.summaryErr
+}
+func (f *fakeInfra) ListNodeMetricsViews(context.Context, string) ([]model.NodeMetricsView, error) {
+	return f.views, nil
+}
+func (f *fakeInfra) GetHardwareHealth(context.Context, string) (*model.HardwareHealthResponse, error) {
+	return &model.HardwareHealthResponse{}, nil
+}
+func (f *fakeInfra) GetPods(_ context.Context, _ string, opts model.PodQueryOpts) ([]cluster.Pod, error) {
+	f.podsAsked = opts.NodeName
+	return f.pods, nil
+}
+
+func TestService_Build(t *testing.T) {
+	views := okViews()
+	views[5] = view("node-06", model.ToneCrit, model.NodeStatusMemoryTight, 93)
+	src := &fakeInfra{views: views, pods: []cluster.Pod{
+		{Summary: cluster.PodSummary{Name: "a"}, Status: cluster.PodStatus{Restarts: 1}},
+		{Summary: cluster.PodSummary{Name: "inventory-db-0"}, Status: cluster.PodStatus{Restarts: 6}},
+	}}
+	s := NewInsightService(Sources{Infra: src})
+	got, err := s.Build(context.Background(), Request{Scope: ScopeInfra, ClusterID: "c1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Scope != ScopeInfra || src.podsAsked != "node-06" || got.Detail[1].Params["pod"] != "inventory-db-0" {
+		t.Errorf("取吃紧节点上重启最多的 Pod：%+v（问的节点 %s）", got, src.podsAsked)
+	}
+
+	if _, err := s.Build(context.Background(), Request{Scope: "nope"}); !errors.Is(err, ErrUnknownScope) {
+		t.Errorf("未知 scope：%v", err)
+	}
+	src.summaryErr = model.ErrSnapshotNotReady
+	if _, err := s.Build(context.Background(), Request{Scope: ScopeInfra}); !errors.Is(err, ErrNotReady) {
+		t.Errorf("数据没就绪：%v", err)
+	}
+	if len(s.Scopes()) != 2 || NewInsightService(Sources{}).Scopes() == nil {
+		t.Errorf("scopes %v", s.Scopes())
+	}
+}

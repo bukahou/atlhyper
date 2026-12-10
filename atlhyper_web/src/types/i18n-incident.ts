@@ -17,6 +17,18 @@ export interface IncidentDetailTranslations {
   notEscalated: string;
   noRecurrence: string;
   recurredTimes: string;
+  /** 复发过的时长后面：几段相加 */
+  episodesSum: string;
+  /** 复发过的：最后一段（第 {n} 段）从 {time} 开始 */
+  segmentStartedAt: string;
+  /** 这一轮不止一段、又不是从事件开始起：这一轮（第 {from}–{to} 段）从 {time} 开始 */
+  roundStartedAt: string;
+  /** 恢复后再出问题算不算同一起，按这起事件适用的那一种写：{within} 另开的门槛 */
+  recurRule: { reopen: string; same: string };
+  /** 这一起接在前一起后面：{gap} 前一起恢复到这一起开始稳定了多久、{start} {end} 前一起的起止；gapUnknown 是不知道稳定了多久时 */
+  previousIncident: { text: string; gapUnknown: string; view: string };
+  /** 这一起后面另开了一起：{gap} 这一起恢复到后一起开始稳定了多久、{start} 后一起的开始 */
+  nextIncident: { text: string; gapUnknown: string; view: string };
   headline: {
     /** 成员全部中招：{total} {noun} {what} */
     allMembers: string;
@@ -46,6 +58,14 @@ export interface IncidentDetailTranslations {
     replicas: string;
     restarts: string;
     peakRisk: string;
+    /** 条件开的事件：按严重度定级、不打风险分，写条件的严重度：{severity} */
+    conditionSeverity: string;
+    /** 自带检测开的事件：同上，写检测的严重度：{severity} */
+    detectorSeverity: string;
+    /** 顶上那句结论前的「出事时：」（结论说的是出事时的样子） */
+    then: string;
+    /** 现在的状态那一段：{items} */
+    now: string;
   };
 
   // 关键证据
@@ -54,6 +74,10 @@ export interface IncidentDetailTranslations {
   signalName: Record<IncidentSignal, string>;
   /** 结论句里用的信号说法（放进 {what}） */
   signalPhrase: Record<IncidentSignal, string>;
+  /** Job 失败的原因（K8s 的 reason 原值 → 话）；没列到的显示原值 */
+  jobFailureReasons: Record<string, string>;
+  /** 节点不就绪或重启的原因码（not_ready / rebooted） */
+  nodeDownReasons: Record<string, string>;
   evidenceAffected: string;
   evidenceFirstSeen: string;
   evidenceLastSeen: string;
@@ -80,6 +104,10 @@ export interface IncidentDetailTranslations {
   leadBadge: string;
   leadBadgeHint: string;
   memberGone: string;
+  /** 成员 Pod 在事件开始之后才建：{time} 创建时刻 */
+  memberCreatedAfterStart: string;
+  /** 成员状态（后端给的代码）→ 话；没列到的显示原值（K8s 的叫法） */
+  memberStatus: Record<string, string>;
   noMembers: string;
 
   // 时间线
@@ -89,6 +117,21 @@ export interface IncidentDetailTranslations {
   timelineCollapse: string;
   timelineKind: Record<IncidentTimelineKind, string>;
   timelineUnknownKind: string;
+  /** condition_matched：{condition} = 条件名 */
+  timelineConditionMatched: string;
+  /** condition_matched：看的人没有通知设置权限，条件名不给 */
+  timelineConditionMatchedHidden: string;
+  timelineDetectorMatched: string;
+  /** investigation_skipped：按原因（interval / daily_cap；按对象算的每天上限是 daily_cap_subject；grouped 同一组只查代表，{others} 另外几起，组里几起不知道时用 grouped_unknown；budget 额度用完，见 budgetSkipPeriods；test_tool 主体在测试工具名单里）；{time} 上次自动调查、{after} 间隔、{n} 24 小时内次数、{perDay} 上限 */
+  timelineInvestigationSkipped: Record<string, string>;
+  /** investigation_skipped 且 reason = budget 那一句里的周期（daily / monthly）与哪一项（calls / input_tokens / output_tokens）；
+   * 模板是 timelineInvestigationSkipped.budget：{role} 用途、{period}、{limit}、{time} 恢复时刻 */
+  budgetSkipPeriods: Record<string, string>;
+  budgetSkipLimits: Record<string, string>;
+  /** investigation_failed：auto = 自动调查没有完成，manual = 人点的（{actor} 谁点的）；{reason} 按错误码翻的原因 */
+  timelineInvestigationFailed: { auto: string; manual: string };
+  /** followed_by：{stable} 恢复后稳定了多久、{within} 多久之内算同一起；{view} 是看后一起的链接文字 */
+  timelineFollowedBy: string;
   /** recovery_started 且原因是对象已删除时的文案 */
   timelineRecoverySubjectDeleted: string;
   timelineSeverityRaisedTo: string;

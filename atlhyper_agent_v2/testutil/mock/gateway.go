@@ -6,6 +6,7 @@ import (
 
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/probe"
 )
 
 // MasterGateway mock
@@ -16,6 +17,8 @@ type MasterGateway struct {
 	PollCommandsFn func(ctx context.Context, topic string) ([]command.Command, error)
 	ReportResultFn func(ctx context.Context, result *command.Result) error
 	HeartbeatFn    func(ctx context.Context) error
+
+	GetProbeTargetsFn func(ctx context.Context) ([]probe.Target, error)
 
 	// Tracking fields for assertions
 	PushSnapshotCalls int
@@ -58,4 +61,11 @@ func (m *MasterGateway) Heartbeat(ctx context.Context) error {
 		return m.HeartbeatFn(ctx)
 	}
 	return nil
+}
+
+func (m *MasterGateway) GetProbeTargets(ctx context.Context) ([]probe.Target, error) {
+	if m.GetProbeTargetsFn != nil {
+		return m.GetProbeTargetsFn(ctx)
+	}
+	return nil, nil
 }

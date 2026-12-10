@@ -24,8 +24,14 @@ import (
 // QueryK8s K8s 资源快照查询
 type QueryK8s interface {
 	GetSnapshot(ctx context.Context, clusterID string) (*cluster.ClusterSnapshot, error)
+	// GetResourceCounts 基础设施页签与 K8s 资源左侧每类的个数；还没有快照时返回 (nil, nil)
+	GetResourceCounts(ctx context.Context, clusterID string) (*model.ResourceCounts, error)
+	// GetOpsPreview 写操作弹窗里的事实与提醒；类型与动作不在允许名单里返回 model.ErrPreviewNotAllowed，
+	// 找不到对象返回 model.ErrPreviewTargetNotFound，还没有快照时返回 (nil, nil)
+	GetOpsPreview(ctx context.Context, clusterID string, req model.OpsPreviewRequest) (*model.OpsPreview, error)
 	GetPods(ctx context.Context, clusterID string, opts model.PodQueryOpts) ([]cluster.Pod, error)
-	GetNodes(ctx context.Context, clusterID string) ([]cluster.Node, error)
+	// GetNodePods 节点详情的 Pod 表（没结束的与已结束的分两组，按 sortKey 排）；还没有快照时返回 (nil, nil)
+	GetNodePods(ctx context.Context, clusterID, nodeName, sortKey string) (*model.NodePods, error)
 	GetDeployments(ctx context.Context, clusterID string, namespace string) ([]cluster.Deployment, error)
 	GetServices(ctx context.Context, clusterID string, namespace string) ([]cluster.Service, error)
 	GetIngresses(ctx context.Context, clusterID string, namespace string) ([]cluster.Ingress, error)
@@ -39,6 +45,12 @@ type QueryK8s interface {
 	GetPersistentVolumes(ctx context.Context, clusterID string) ([]cluster.PersistentVolume, error)
 	GetPersistentVolumeClaims(ctx context.Context, clusterID string, namespace string) ([]cluster.PersistentVolumeClaim, error)
 	GetNetworkPolicies(ctx context.Context, clusterID string, namespace string) ([]cluster.NetworkPolicy, error)
+	// GetHPAs 快照里的 HPA（namespace 为空 = 全部）
+	GetHPAs(ctx context.Context, clusterID string, namespace string) ([]cluster.HorizontalPodAutoscaler, error)
+	// GetHTTPRoutes 快照里的 HTTPRoute（namespace 为空 = 全部）
+	GetHTTPRoutes(ctx context.Context, clusterID string, namespace string) ([]cluster.HTTPRoute, error)
+	// GetGateways 快照里的 Gateway（namespace 为空 = 全部）；notCollected = Agent 没有读权限、这一类没采到
+	GetGateways(ctx context.Context, clusterID string, namespace string) (gateways []cluster.Gateway, notCollected bool, err error)
 	GetResourceQuotas(ctx context.Context, clusterID string, namespace string) ([]cluster.ResourceQuota, error)
 	GetLimitRanges(ctx context.Context, clusterID string, namespace string) ([]cluster.LimitRange, error)
 	GetServiceAccounts(ctx context.Context, clusterID string, namespace string) ([]cluster.ServiceAccount, error)
@@ -52,16 +64,18 @@ type QueryOTel interface {
 	GetHardwareHealth(ctx context.Context, clusterID string) (*model.HardwareHealthResponse, error)
 	// ListNodeMetricsViews 节点指标 + 派生值 + 各读数等级；集群还没有快照时返回 model.ErrSnapshotNotReady
 	ListNodeMetricsViews(ctx context.Context, clusterID string) ([]model.NodeMetricsView, error)
-	// GetNodeComparison 节点横向对比表（硬件列复用 GetHardwareHealth 的判定）
-	GetNodeComparison(ctx context.Context, clusterID string) (*model.NodeComparisonResponse, error)
+	// GetNodeDetail 单个节点 + 硬件与系统；没有快照时 model.ErrSnapshotNotReady，没有这个节点时 (nil, nil)
+	GetNodeDetail(ctx context.Context, clusterID, nodeName string) (*model.NodeDetailView, error)
+	// GetInfraSummary 基础设施页顶上四个数与「按命名空间」；节点指标还没上报时返回 model.ErrSnapshotNotReady
+	GetInfraSummary(ctx context.Context, clusterID string) (*model.InfraSummary, error)
 	// GetSignalFreshness 各信号的数据新鲜度，用于区分「没有流量」和「采集挂了」
 	GetSignalFreshness(ctx context.Context, clusterID string) (*model.FreshnessResponse, error)
+	// GetOverviewSignals 总览简报用的全站数据（每分钟的全站请求量 / 错误率 / P95 等）；没有快照时 model.ErrSnapshotNotReady
+	GetOverviewSignals(ctx context.Context, clusterID string) (*model.OverviewSignals, error)
 }
 
-// QuerySLO SLO 服务网格查询 + SLO 目标/路由映射查询
+// QuerySLO SLO 路由映射查询（SLO 目标只在查询层内部读：入口列表、服务详情与服务地图的目标线）
 type QuerySLO interface {
-	// SLO 目标查询（返回 model 类型，非 database 类型）
-	GetSLOTargets(ctx context.Context, clusterID string) ([]model.SLOTargetResponse, error)
 	// SLO 路由映射查询（返回 model 类型，非 database 类型）
 	GetSLORouteMappingByServiceKey(ctx context.Context, clusterID, serviceKey string) (*model.SLORouteMapping, error)
 	GetSLORouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*model.SLORouteMapping, error)
@@ -70,20 +84,29 @@ type QuerySLO interface {
 
 // QueryAIOps AIOps 查询与 AI 增强
 type QueryAIOps interface {
-	GetAIOpsGraph(ctx context.Context, clusterID string) (*aiops.DependencyGraph, error)
-	GetAIOpsGraphTrace(ctx context.Context, clusterID, fromKey, direction string, maxDepth int) (*aiops.TraceResult, error)
-	GetAIOpsBaseline(ctx context.Context, clusterID, entityKey string) (*aiops.EntityBaseline, error)
 	GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error)
-	GetAIOpsEntityRisks(ctx context.Context, clusterID, sortBy string, limit int) ([]*aiops.EntityRisk, error)
-	GetAIOpsEntityRisk(ctx context.Context, clusterID, entityKey string) (*aiops.EntityRiskDetail, error)
+	// AuditTargetNames 审计「对象」一栏只记了编号的告警条件、事件与方案 → 条件名（withConditionNames 为假时不给）、事件主体与方案标题；查不到的不在结果里
+	AuditTargetNames(ctx context.Context, targets []database.AuditTarget, withConditionNames bool) map[database.AuditTarget]model.AuditTargetName
+	// IncidentSubjectName 一起事件的主体名（错误详情的结论用）；查不到为空串
+	IncidentSubjectName(ctx context.Context, incidentID string) string
 	GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
+	// GetAIOpsIncidentCounts 事件列表各筛选的个数（全部 / 进行中 / 已恢复 / 没人认领 / 等复盘）
+	GetAIOpsIncidentCounts(ctx context.Context, clusterID string, grouped bool) (*aiops.IncidentCounts, error)
 	GetAIOpsIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
+	// GetIncidentConditionTarget 条件开的事件：条件盯的对象（内容完整，给谁看由调用方按 traces.read 裁）；不是条件开的为 nil
+	GetIncidentConditionTarget(ctx context.Context, inc *aiops.Incident) *model.ConditionTargetView
+	// GetIncidentChain 一起事件的故障链（没有这起事件返回 model.ErrIncidentNotFound）
+	GetIncidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, error)
+	// GetIncidentInvestigation 事件最近一次调查（正在查 / 结论 / 失败 / 还没查过）
+	// 各步的结果摘要按 allow（看的人现在的权限）与保留期裁剪；allow 为 nil 时一律裁
+	GetIncidentInvestigation(ctx context.Context, incidentID string, allow func(permission string) bool) (*model.IncidentInvestigation, error)
+	// GetLaneEvidence 故障链一环的证据（没有这起事件 model.ErrIncidentNotFound；链里没有这一环 model.ErrLaneNotFound）
+	// access 调用人的权限：有 ai.analyze 时「为什么说是它」优先用调查结论；日志正文、剖析按权限给或锁住
+	GetLaneEvidence(ctx context.Context, incidentID, entityKey string, now time.Time, access model.EvidenceAccess) (*model.LaneEvidence, error)
 	GetAIOpsIncidentStats(ctx context.Context, clusterID string, since time.Time) (*aiops.IncidentStats, error)
-	GetAIOpsIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*aiops.IncidentPattern, error)
+	// GetIncidentsOverview 新界面事件页的汇总（四个数、最近 7 天每天几起、反复出现的主体）；loc 只用来切天。AIOps 没开时 (nil, nil)
+	GetIncidentsOverview(ctx context.Context, clusterID string, loc *time.Location, now time.Time) (*model.IncidentsOverview, error)
 	SummarizeIncident(ctx context.Context, incidentID string) (*enricher.SummarizeResponse, error)
-	// AI 报告查询
-	ListAIReports(ctx context.Context, incidentID string) ([]*database.AIReport, error)
-	GetAIReport(ctx context.Context, id int64) (*database.AIReport, error)
 }
 
 // QueryOverview 集群概览、Agent 状态、事件、单资源查询
@@ -92,7 +115,7 @@ type QueryOverview interface {
 	GetAgentStatus(ctx context.Context, clusterID string) (*agent.AgentStatus, error)
 	GetCommandStatus(ctx context.Context, commandID string) (*command.Status, error)
 	GetOverview(ctx context.Context, clusterID string) (*cluster.ClusterOverview, error)
-	GetEvents(ctx context.Context, clusterID string, opts model.EventQueryOpts) ([]cluster.Event, error)
+	GetEvents(ctx context.Context, clusterID string, opts model.EventQueryOpts) (events []cluster.Event, total int, err error)
 	GetEventsByResource(ctx context.Context, clusterID, kind, namespace, name string) ([]cluster.Event, error)
 }
 
@@ -101,38 +124,28 @@ type QueryAdmin interface {
 	// Audit
 	ListAuditLogs(ctx context.Context, opts database.AuditQueryOpts) ([]*database.AuditLog, error)
 	CountAuditLogs(ctx context.Context, opts database.AuditQueryOpts) (int64, error)
-	// Command History
-	ListCommandHistory(ctx context.Context, opts database.CommandQueryOpts) ([]*database.CommandHistory, error)
-	CountCommandHistory(ctx context.Context, opts database.CommandQueryOpts) (int64, error)
 	// Event History
 	ListEventHistory(ctx context.Context, clusterID string, opts database.EventQueryOpts) ([]*database.ClusterEvent, error)
 	CountEventHistory(ctx context.Context, clusterID string) (int64, error)
 	// AI Provider
 	ListAIProviders(ctx context.Context) ([]*database.AIProvider, error)
 	GetAIProviderByID(ctx context.Context, id int64) (*database.AIProvider, error)
-	GetAISettings(ctx context.Context) (*database.AISettings, error)
 	ListAIModels(ctx context.Context) ([]*database.AIProviderModel, error)
 	// AI Role Budget
 	ListAIRoleBudgets(ctx context.Context) ([]*database.AIRoleBudget, error)
-	// AI Reports (调用历史)
-	ListRecentAIReports(ctx context.Context, role string, limit, offset int) ([]*database.AIReport, int, error)
 }
 
-// QueryDeploy 部署与 GitHub 集成的读取能力。
+// QueryGitHub GitHub 集成的读取能力。
 //
 // 独立成域（而非塞进 QueryAdmin）与 QueryOTel/QuerySLO 的划分一致：
 // 按功能域拆分，让 handler 能只依赖自己用得到的那一域。
-type QueryDeploy interface {
-	// GetDeployConfig 取某集群的 GitOps 部署配置
-	GetDeployConfig(ctx context.Context, clusterID string) (*database.DeployConfig, error)
-	// ListDeployHistory 部署历史（带分页/过滤）
-	ListDeployHistory(ctx context.Context, opts database.DeployHistoryQueryOpts) ([]*database.DeployHistory, error)
-	// CountDeployHistory 部署历史总数（与 List 同条件，用于分页）
-	CountDeployHistory(ctx context.Context, opts database.DeployHistoryQueryOpts) (int, error)
+type QueryGitHub interface {
 	// GetGitHubInstallation 取 GitHub App 安装信息（全局单例）
 	GetGitHubInstallation(ctx context.Context) (*database.GitHubInstallation, error)
 	// ListRepoConfigs 已配置的仓库列表
 	ListRepoConfigs(ctx context.Context) ([]*database.RepoConfig, error)
+	// ListRepoServices 仓库与服务的全部对应
+	ListRepoServices(ctx context.Context) ([]database.RepoService, error)
 }
 
 // QueryUser 用户读取能力。
@@ -142,8 +155,9 @@ type QueryDeploy interface {
 type QueryUser interface {
 	GetUserByID(ctx context.Context, id int64) (*database.User, error)
 	GetUserByUsername(ctx context.Context, username string) (*database.User, error)
-	// GetUserByUsernameForPasswordLogin 密码登录专用：外部身份账号视为不存在
+	// GetUserByUsernameForPasswordLogin 密码登录专用：外部身份账号与服务账号视为不存在
 	GetUserByUsernameForPasswordLogin(ctx context.Context, username string) (*database.User, error)
+	// ListUsers 人的账号（不含服务账号）
 	ListUsers(ctx context.Context) ([]*database.User, error)
 	// FindUserIDByIdentity 按外部身份（issuer + subject）查本地用户 ID
 	FindUserIDByIdentity(ctx context.Context, issuer, subject string) (int64, bool, error)
@@ -172,13 +186,40 @@ type OpsClusterRegistry interface {
 	UnregisterCluster(ctx context.Context, clusterID string) error
 }
 
+// QueryServiceAccounts 服务账号管理页与访问令牌校验的读取能力（AtlHyper 的服务账号，不是 K8s 的 ServiceAccount）
+type QueryServiceAccounts interface {
+	// ListServiceAccounts 全部服务账号（按账号名排序），各带令牌元数据；令牌状态与「能否签发」按当前时间判定
+	ListServiceAccounts(ctx context.Context) ([]model.ServiceAccountView, error)
+	// GetServiceAccount 单个服务账号；不存在（或该 id 不是服务账号）时返回 (nil, nil)
+	GetServiceAccount(ctx context.Context, id int64) (*model.ServiceAccountView, error)
+	// GetAPITokenByHash 按哈希取令牌（访问令牌校验用）；不存在返回 (nil, nil)
+	GetAPITokenByHash(ctx context.Context, tokenHash string) (*database.APIToken, error)
+}
+
+// OpsServiceAccounts 服务账号与访问令牌的写入能力。
+//
+// 输入不合规 → model.ErrInvalidServiceAccountInput；账号名被占 → database.ErrUsernameTaken；
+// 账号不存在 → database.ErrServiceAccountNotFound；令牌不存在 → database.ErrAPITokenNotFound；
+// 未吊销的令牌已达上限 → database.ErrAPITokenLimitReached
+type OpsServiceAccounts interface {
+	CreateServiceAccount(ctx context.Context, req *model.CreateServiceAccountRequest) (int64, error)
+	UpdateServiceAccount(ctx context.Context, id int64, req *model.UpdateServiceAccountRequest) error
+	DeleteServiceAccount(ctx context.Context, id int64) error
+	// IssueAPIToken 签发令牌；明文只在返回值里出现这一次。issuedBy 是签发人的用户名
+	IssueAPIToken(ctx context.Context, accountID int64, req *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error)
+	// RevokeAPIToken 吊销（行保留，立即失效）
+	RevokeAPIToken(ctx context.Context, accountID, tokenID int64) error
+	// TouchAPIToken 记下令牌的最近使用时间（访问令牌校验用）
+	TouchAPIToken(ctx context.Context, id int64, usedAt time.Time) error
+}
+
 // QueryNotify 通知设置页的读取能力。时间一律 RFC 3339（UTC），列表恒为非 nil；凭据不在任何返回值里
 type QueryNotify interface {
 	GetNotifyPolicy(ctx context.Context) (*model.NotifyPolicy, error)
 	GetNotifySMTP(ctx context.Context) (*model.NotifySMTP, error)
-	// ListNotifyAlerts / ListNotifyDeliveries 返回当前页与符合条件的总数
-	ListNotifyAlerts(ctx context.Context, opts model.NotifyAlertQuery) ([]model.NotifyAlert, int, error)
 	ListNotifyDeliveries(ctx context.Context, opts model.NotifyDeliveryQuery) ([]model.NotifyDelivery, int, error)
+	// GetNotifyDeliveryMessage 一条送达记录发出去的消息；没有这条记录时返回 (nil, nil)
+	GetNotifyDeliveryMessage(ctx context.Context, id int64) (*model.NotifyDeliveryMessage, error)
 	ListNotifyReceivers(ctx context.Context) ([]model.NotifyReceiver, error)
 	// GetNotifyReceiver / GetNotifyRule / GetNotifySilence 不存在时返回 (nil, nil)
 	GetNotifyReceiver(ctx context.Context, id int64) (*model.NotifyReceiver, error)
@@ -218,19 +259,18 @@ type OpsAdmin interface {
 	CreateAIProvider(ctx context.Context, p *database.AIProvider) error
 	UpdateAIProvider(ctx context.Context, p *database.AIProvider) error
 	DeleteAIProvider(ctx context.Context, id int64) error
-	UpdateAISettings(ctx context.Context, cfg *database.AISettings) error
 	UpdateAIProviderRoles(ctx context.Context, id int64, roles []string) error
 	UpdateAIRoleBudget(ctx context.Context, budget *database.AIRoleBudget) error
 }
 
-// OpsDeploy 部署与 GitHub 集成的写入能力。
-type OpsDeploy interface {
-	// UpsertDeployConfig 写入/更新集群的 GitOps 部署配置
-	UpsertDeployConfig(ctx context.Context, cfg *database.DeployConfig) error
+// OpsGitHub GitHub 集成的写入能力。
+type OpsGitHub interface {
 	// UpsertGitHubInstallation 写入/更新 GitHub App 安装信息
 	UpsertGitHubInstallation(ctx context.Context, inst *database.GitHubInstallation) error
 	// DeleteGitHubInstallation 解除 GitHub App 安装
 	DeleteGitHubInstallation(ctx context.Context) error
+	// ReplaceRepoServices 把一个仓库对应的服务整组换掉
+	ReplaceRepoServices(ctx context.Context, repo string, services []database.RepoService) error
 }
 
 // OpsUser 用户写入能力。
@@ -247,18 +287,92 @@ type OpsUser interface {
 // 组合接口（向后兼容，现有代码无需修改）
 // ================================================================
 
+// QueryAbout 设置 · 关于：各组件的版本与状态
+type QueryAbout interface {
+	// GetAbout 某一部分取不到时它显示为 unknown，不让整页失败
+	GetAbout(ctx context.Context) (*model.AboutResponse, error)
+}
+
+// QueryServices 新界面的服务列表
+type QueryServices interface {
+	// ListServiceRows 服务列表（按影响排序，带曲线、Pod 与状态）；还没有快照时返回 (nil, nil)，没有链路数据时是空列表
+	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceListView, error)
+	// GetServiceDetail 一个服务的详情；还没有链路数据或链路里没有这个服务时返回 (nil, nil)
+	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error)
+	// GetServiceMap 依赖图（入口 / 网关与前端 / 业务 / 数据 四层）；还没有快照时返回 (nil, nil)，没有拓扑数据时是空图
+	GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error)
+	// ServicePageRef 服务页认的名字（namespace/name）：K8s Service 与链路里的服务按对应规则是同一个时给链路名，否则原样
+	ServicePageRef(ctx context.Context, clusterID, ref string) string
+	// ServiceUsualRanges 一个服务每项有基线的指标平时的范围（与服务详情的 ranges 同一份）；没有快照或没有基线时为空数组
+	ServiceUsualRanges(ctx context.Context, clusterID, namespace, name string) ([]model.ServiceMetricRange, error)
+}
+
+// QueryChanges 变更时间线
+type QueryChanges interface {
+	// ListChanges 快照比对发现的变更 + AtlHyper 下发的写指令，合并后按时间倒序
+	ListChanges(ctx context.Context, q model.ChangeListQuery) (*model.ChangeListResponse, error)
+	// LatestChangeAt 每个对象最近一次某种变更的时间（实体键 → 时间；工作负载列表的「上次更新」用）
+	LatestChangeAt(ctx context.Context, clusterID, kind string) (map[string]time.Time, error)
+}
+
+// QuerySearch ⌘K 搜索（C7）
+type QuerySearch interface {
+	// Search 在集群快照与最近的事件里找对象（model.ErrSearchQuery：搜索词为空或太长）。
+	// canReadContent = 调用者有 traces.read：调用别人出的错按被调的路径也能搜到、结果里写出路径（model.ErrorCallView）
+	Search(ctx context.Context, clusterID, text string, limit int, canReadContent bool) (*model.SearchResult, error)
+}
+
+// QueryResourceDetail 资源抽屉：单个对象的详情。对象不在快照里（或还没有快照）时返回 (nil, nil)
+type QueryResourceDetail interface {
+	GetDeploymentDetail(ctx context.Context, clusterID, namespace, name string) (*model.DeploymentDetail, error)
+	GetStatefulSetDetail(ctx context.Context, clusterID, namespace, name string) (*model.StatefulSetDetail, error)
+	GetDaemonSetDetail(ctx context.Context, clusterID, namespace, name string) (*model.DaemonSetDetail, error)
+	GetJobDetail(ctx context.Context, clusterID, namespace, name string) (*model.JobDetail, error)
+	GetCronJobDetail(ctx context.Context, clusterID, namespace, name string) (*model.CronJobDetail, error)
+	GetPodDetail(ctx context.Context, clusterID, namespace, name string) (*model.PodDetail, error)
+	GetK8sServiceDetail(ctx context.Context, clusterID, namespace, name string) (*model.K8sServiceDetail, error)
+	GetIngressDetail(ctx context.Context, clusterID, namespace, name string) (*model.IngressDetail, error)
+	GetNetworkPolicyDetail(ctx context.Context, clusterID, namespace, name string) (*model.NetworkPolicyDetail, error)
+	GetPVDetail(ctx context.Context, clusterID, namespace, name string) (*model.PVDetail, error) // 集群级：namespace 不用
+	GetPVCDetail(ctx context.Context, clusterID, namespace, name string) (*model.PVCDetail, error)
+	GetConfigMapDetail(ctx context.Context, clusterID, namespace, name string) (*model.ConfigMapDetail, error)
+	GetSecretDetail(ctx context.Context, clusterID, namespace, name string) (*model.SecretDetail, error)
+	GetServiceAccountDetail(ctx context.Context, clusterID, namespace, name string) (*model.ServiceAccountDetail, error)
+	GetResourceQuotaDetail(ctx context.Context, clusterID, namespace, name string) (*model.ResourceQuotaDetail, error)
+	GetLimitRangeDetail(ctx context.Context, clusterID, namespace, name string) (*model.LimitRangeDetail, error)
+	GetNamespaceDetail(ctx context.Context, clusterID, namespace, name string) (*model.NamespaceDetail, error) // 集群级：namespace 不用
+}
+
 // Query 只读查询接口
 type Query interface {
 	QueryK8s
+	QueryResourceDetail
+	QuerySearch
 	QueryOTel
 	QuerySLO
 	QueryAIOps
 	QueryOverview
 	QueryAdmin
-	QueryDeploy
+	QueryGitHub
 	QueryUser
 	QueryClusterRegistry
 	QueryNotify
+	QueryServiceAccounts
+	QueryAbout
+	QueryChanges
+	QueryServices
+	QuerySLOView
+}
+
+// QuerySLOView SLO 入口页的组装（门面上组合 OTel 与 SLO 两个小服务）
+type QuerySLOView interface {
+	// GetSLODomains 入口列表；timeRange 须是预先算好的窗口（网关校验）
+	GetSLODomains(ctx context.Context, clusterID, timeRange string) (*model.SLODomainsResponseV2, error)
+	GetSLODomainHistory(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainHistoryResponse, error)
+	// GetSLODomainErrors 入口在查看窗口里的 5xx（与 4xx）按时间的分布（入口详情与 AI 的 query_slo 共用）
+	GetSLODomainErrors(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainErrorsResponse, error)
+	// GetSLOSummary 各入口按自己的目标窗口达标与否的汇总（与 GetSLODomains 的 summary 同一份，不随查看窗口变）：总览、AI 工具取它
+	GetSLOSummary(ctx context.Context, clusterID string) (*model.SLOSummary, error)
 }
 
 // OpsSLO SLO 写入操作
@@ -268,7 +382,7 @@ type OpsSLO interface {
 
 // Ops 写入操作接口
 type Ops interface {
-	OpsDeploy
+	OpsGitHub
 	OpsUser
 	CreateCommand(ctx context.Context, req *model.CreateCommandRequest) (*model.CreateCommandResponse, error)
 	// ExecuteCommandSync 同步执行指令（创建 + 等待 Agent 结果）
@@ -277,6 +391,7 @@ type Ops interface {
 	OpsSLO
 	OpsClusterRegistry
 	OpsNotify
+	OpsServiceAccounts
 }
 
 // Service 组合接口 (master.go 持有)

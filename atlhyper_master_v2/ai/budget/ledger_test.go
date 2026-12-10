@@ -137,3 +137,42 @@ func TestHasRemaining(t *testing.T) {
 		}
 	}
 }
+
+// 额度用完时说清是哪个周期、什么时候恢复（UTC 的自然日 / 自然月）；日、月都用完时按晚恢复的月算
+func TestExhaustionOf(t *testing.T) {
+	now := time.Date(2026, 12, 6, 9, 30, 0, 0, time.UTC)
+	daily := &database.AIRoleBudget{Role: "chat", DailyCallLimit: 10, DailyCallsUsed: 10}
+	if got := ExhaustionOf(daily, now); got == nil || got.Period != PeriodDaily || !got.ResetsAt.Equal(time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)) || got.Role != "chat" {
+		t.Errorf("日额度：%+v", got)
+	}
+	monthly := &database.AIRoleBudget{Role: "chat", DailyCallLimit: 10, DailyCallsUsed: 10, MonthlyInputTokenLimit: 100, MonthlyInputTokensUsed: 120}
+	if got := ExhaustionOf(monthly, now); got == nil || got.Period != PeriodMonthly || !got.ResetsAt.Equal(time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("月额度：%+v", got)
+	}
+	if ExhaustionOf(&database.AIRoleBudget{Role: "chat", DailyCallLimit: 10, DailyCallsUsed: 3}, now) != nil || ExhaustionOf(nil, now) != nil {
+		t.Error("还有余额 / 不限额时为 nil")
+	}
+}
+
+// 用完的是哪一项（次数 / 输入 token / 输出 token），与周期同一个判断：按月时只看月的各项
+func TestExhaustionOf_Limit(t *testing.T) {
+	now := time.Date(2026, 12, 6, 9, 30, 0, 0, time.UTC)
+	cases := []struct {
+		name   string
+		b      *database.AIRoleBudget
+		period string
+		limit  string
+	}{
+		{"每天的次数", &database.AIRoleBudget{Role: "analysis", DailyCallLimit: 10, DailyCallsUsed: 10}, PeriodDaily, LimitCalls},
+		{"每天的输入 token", &database.AIRoleBudget{Role: "analysis", DailyInputTokenLimit: 100, DailyInputTokensUsed: 100}, PeriodDaily, LimitInputTokens},
+		{"每天的输出 token", &database.AIRoleBudget{Role: "analysis", DailyOutputTokenLimit: 100, DailyOutputTokensUsed: 130}, PeriodDaily, LimitOutputTokens},
+		{"每月的输出 token（日的次数也用完）", &database.AIRoleBudget{Role: "analysis", DailyCallLimit: 1, DailyCallsUsed: 1, MonthlyOutputTokenLimit: 5, MonthlyOutputTokensUsed: 5}, PeriodMonthly, LimitOutputTokens},
+		{"每月的次数", &database.AIRoleBudget{Role: "background", MonthlyCallLimit: 3, MonthlyCallsUsed: 3}, PeriodMonthly, LimitCalls},
+	}
+	for _, c := range cases {
+		got := ExhaustionOf(c.b, now)
+		if got == nil || got.Period != c.period || got.Limit != c.limit || got.Role != c.b.Role {
+			t.Errorf("%s：%+v，应为 %s / %s", c.name, got, c.period, c.limit)
+		}
+	}
+}

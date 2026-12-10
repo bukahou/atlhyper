@@ -10,6 +10,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 )
 
@@ -32,12 +34,41 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	q := r.URL.Query()
+	// 集群参数叫 cluster_id（与其它接口一致）；旧写法 cluster 仍认
+	clusterID := q.Get("cluster_id")
+	if clusterID == "" {
+		clusterID = q.Get("cluster")
+	}
 	opts := aiops.IncidentQueryOpts{
-		ClusterID: q.Get("cluster"),
+		ClusterID: clusterID,
 		State:     q.Get("state"),
 		Severity:  q.Get("severity"),
 		// 拓扑归并：grouped=true 时受影响事件折叠到源头的 impacted 里，不单独列出
 		Grouped: q.Get("grouped") == "true",
+	}
+	// 筛选：phase=active|resolved、owner=none（进行中且没人认领）、postmortem=pending（已恢复、复盘没完成）；别的值一律拒绝
+	switch phase := q.Get("phase"); phase {
+	case "", aiops.PhaseActive, aiops.PhaseResolved:
+		opts.Phase = phase
+	default:
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "phase 只能是 active 或 resolved")
+		return
+	}
+	switch q.Get("owner") {
+	case "":
+	case "none":
+		opts.Unowned = true
+	default:
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "owner 只能是 none")
+		return
+	}
+	switch q.Get("postmortem") {
+	case "":
+	case "pending":
+		opts.PostmortemPending = true
+	default:
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "postmortem 只能是 pending")
+		return
 	}
 
 	if from := q.Get("from"); from != "" {
@@ -67,14 +98,20 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	incidents, total, err := h.svc.GetAIOpsIncidents(r.Context(), opts)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteError(w, http.StatusInternalServerError, "读取事件失败")
+		return
+	}
+	counts, err := h.svc.GetAIOpsIncidentCounts(r.Context(), opts.ClusterID, opts.Grouped)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "统计事件个数失败")
 		return
 	}
 
 	handler.WriteJSON(w, http.StatusOK, map[string]any{
 		"message": "获取成功",
-		"data":    ScaleIncidents(incidents),
+		"data":    withoutOperatorsUnless(r, ScaleIncidents(incidents)),
 		"total":   total,
+		"counts":  counts,
 	})
 }
 
@@ -86,25 +123,42 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 从路径提取 ID: /api/v2/aiops/incidents/{id}
-	path := r.URL.Path
-	id := strings.TrimPrefix(path, "/api/v2/aiops/incidents/")
-	if id == "" || id == path {
-		handler.WriteError(w, http.StatusBadRequest, "missing incident id")
+	id := r.PathValue("id")
+	if id == "" {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "missing incident id")
 		return
 	}
 
 	detail, err := h.svc.GetAIOpsIncidentDetail(r.Context(), id)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteInternalError(w, "读取事件详情失败", err)
 		return
 	}
 	if detail == nil {
-		handler.WriteError(w, http.StatusNotFound, "incident not found")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "incident not found")
 		return
 	}
 
-	handler.WriteJSON(w, http.StatusOK, ScaleIncidentDetail(detail))
+	viewer, _ := middleware.GetUserID(r.Context())
+	out := ScaleIncidentDetail(detail).ForViewer(viewer)
+	if !handler.CanSeeOperators(r) {
+		out = out.WithoutOperators()
+	}
+	if !handler.CanSeeConditionSpecifics(r) {
+		out = out.WithoutConditionSpecifics()
+	}
+	if !handler.CanReadInvestigation(r) {
+		out = out.WithoutInvestigationText()
+	}
+	// 条件盯的对象：调用别人出的错，被调的路径按 traces.read 裁（与错误页同一条规则）
+	target := h.svc.GetIncidentConditionTarget(r.Context(), &detail.Incident).ForReader(handler.CanReadTraceContent(r))
+	handler.WriteJSON(w, http.StatusOK, incidentDetailResponse{IncidentDetail: out, ConditionTarget: target})
+}
+
+// incidentDetailResponse 事件详情 + 条件盯的对象（不是条件开的为 null）
+type incidentDetailResponse struct {
+	*aiops.IncidentDetail
+	ConditionTarget *model.ConditionTargetView `json:"conditionTarget"`
 }
 
 // Stats 事件统计
@@ -117,7 +171,7 @@ func (h *AIOpsIncidentHandler) Stats(w http.ResponseWriter, r *http.Request) {
 
 	clusterID := handler.ClusterIDFromQuery(r)
 	if clusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "missing cluster_id parameter")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "missing cluster_id parameter")
 		return
 	}
 
@@ -125,42 +179,11 @@ func (h *AIOpsIncidentHandler) Stats(w http.ResponseWriter, r *http.Request) {
 
 	stats, err := h.svc.GetAIOpsIncidentStats(r.Context(), clusterID, since)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteInternalError(w, "统计事件失败", err)
 		return
 	}
 
 	handler.WriteJSON(w, http.StatusOK, stats)
-}
-
-// Patterns 历史事件模式
-// GET /api/v2/aiops/incidents/patterns?cluster_id={id}&entity={key}&period=30d
-func (h *AIOpsIncidentHandler) Patterns(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
-	// 实体键只在集群内唯一，必须指明集群
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "missing cluster_id parameter")
-		return
-	}
-	entityKey := r.URL.Query().Get("entity")
-	if entityKey == "" {
-		handler.WriteError(w, http.StatusBadRequest, "missing entity parameter")
-		return
-	}
-
-	since := parsePeriod(r.URL.Query().Get("period"))
-
-	patterns, err := h.svc.GetAIOpsIncidentPatterns(r.Context(), clusterID, entityKey, since)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-
-	handler.WriteJSON(w, http.StatusOK, ScaleIncidentPatterns(patterns))
 }
 
 // parsePeriod 解析时间周期字符串（如 "7d", "30d", "24h"）
@@ -182,4 +205,25 @@ func parsePeriod(period string) time.Time {
 	}
 
 	return now.AddDate(0, 0, -7)
+}
+
+// withoutOperatorsUnless 按看的人填处理人是不是自己；看不到「谁做的」的人，列表里的处理人只留认领时间；
+// 没有通知设置权限的人，条件开的事件不带条件名
+func withoutOperatorsUnless(r *http.Request, list []*aiops.Incident) []*aiops.Incident {
+	viewer, _ := middleware.GetUserID(r.Context())
+	seeOperators, seeConditions := handler.CanSeeOperators(r), handler.CanSeeConditionSpecifics(r)
+	out := make([]*aiops.Incident, len(list))
+	for i, inc := range list {
+		if inc == nil {
+			continue
+		}
+		out[i] = inc.ForViewer(viewer)
+		if !seeOperators {
+			out[i] = out[i].WithoutOperators()
+		}
+		if !seeConditions {
+			out[i] = out[i].WithoutConditionSpecifics()
+		}
+	}
+	return out
 }

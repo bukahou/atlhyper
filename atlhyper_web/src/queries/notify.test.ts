@@ -12,19 +12,9 @@ const api = vi.hoisted(() => ({
   expireNotifySilence: vi.fn(),
 }));
 vi.mock("@/api/notify", () => api);
-
-import type { NotifyAlertListParams } from "@/api/notify";
 import type { NotifyPolicy } from "@/types/notify";
 import { notifyKeys } from "./keys";
-import {
-  createNotifySilenceMutation,
-  expireNotifySilenceMutation,
-  notifyAlertsQuery,
-  notifyDeliveriesQuery,
-  notifyPolicyQuery,
-  notifySilencesQuery,
-  saveNotifyPolicyMutation,
-} from "./notify";
+import { createNotifySilenceMutation, expireNotifySilenceMutation, notifyDeliveriesQuery, notifyPolicyQuery, notifySilencesQuery, saveNotifyPolicyMutation } from "./notify";
 
 const policy: NotifyPolicy = {
   incidentAlertsEnabled: true,
@@ -36,8 +26,10 @@ const policy: NotifyPolicy = {
   repeatIntervalSeconds: 14400,
   k8sEventAlertsEnabled: false,
   defaultReceiverIds: [],
+  reoccurWindowSeconds: 3600,
+  reoccurSettleSeconds: 1800,
+  reoccurNoticeIntervalSeconds: 1800,
 };
-const alert = { fingerprint: "incident:inc-123", status: "firing", title: "api 探针失败" };
 const delivery = { id: 1, fingerprint: "incident:inc-123", status: "success" };
 const silence = { id: 1, clusterId: "prod", namespace: "shop", subject: "", state: "active" };
 const silenceBody = {
@@ -68,11 +60,6 @@ beforeEach(() => {
 describe("没有 notify.manage 权限时不发请求（页面此时整页显示演示数据）", () => {
   it.each([
     ["策略", notifyPolicyQuery(false), notifyPolicyQuery(true)],
-    [
-      "告警",
-      notifyAlertsQuery({ status: "firing", limit: 20, offset: 0 }, false),
-      notifyAlertsQuery({ status: "firing", limit: 20, offset: 0 }, true),
-    ],
     [
       "送达记录",
       notifyDeliveriesQuery({ status: "", limit: 20, offset: 0 }, false),
@@ -117,58 +104,6 @@ describe("notifyPolicyQuery / saveNotifyPolicyMutation", () => {
 
     await expect(runMutation(client, saveNotifyPolicyMutation(), policy)).rejects.toThrow("bad request");
     expect(client.getQueryData(notifyKeys.policy())).toEqual(policy);
-  });
-});
-
-describe("notifyAlertsQuery", () => {
-  const firstPage = { status: "firing", limit: 20, offset: 0 } as const;
-
-  it("筛选条件与页码都进键：换状态、翻页各用各的缓存", () => {
-    expect(notifyAlertsQuery(firstPage, true).queryKey).toEqual([
-      "notify",
-      "alerts",
-      { status: "firing", limit: 20, offset: 0 },
-    ]);
-    expect(notifyAlertsQuery({ ...firstPage, status: "resolved" }, true).queryKey).not.toEqual(
-      notifyAlertsQuery(firstPage, true).queryKey,
-    );
-    expect(notifyAlertsQuery({ ...firstPage, offset: 20 }, true).queryKey).not.toEqual(
-      notifyAlertsQuery(firstPage, true).queryKey,
-    );
-  });
-
-  it("返回一页告警与总数，把筛选条件与取消信号交给接口", async () => {
-    api.getNotifyAlerts.mockResolvedValue({ data: { message: "获取成功", data: [alert], total: 41 } });
-
-    expect(await new QueryClient().fetchQuery(notifyAlertsQuery(firstPage, true))).toEqual({
-      items: [alert],
-      total: 41,
-    });
-    expect(api.getNotifyAlerts.mock.calls[0][0]).toEqual(firstPage);
-    expect(api.getNotifyAlerts.mock.calls[0][1]).toBeInstanceOf(AbortSignal);
-  });
-
-  it("没有告警时后端可能返回 null，统一成空列表", async () => {
-    api.getNotifyAlerts.mockResolvedValue({ data: { message: "获取成功", data: null, total: 0 } });
-
-    expect(await new QueryClient().fetchQuery(notifyAlertsQuery(firstPage, true))).toEqual({ items: [], total: 0 });
-  });
-
-  it("翻页时留着上一页，换状态不留：「已结束」下不会先显示一屏「持续中」的告警", () => {
-    const previousPage = { items: [alert], total: 41 };
-    const previousQuery = { queryKey: notifyAlertsQuery(firstPage, true).queryKey };
-    type KeepPreviousPage = (previous: unknown, query: unknown) => unknown;
-    const placeholderFor = (filter: NotifyAlertListParams) =>
-      (notifyAlertsQuery(filter, true).placeholderData as unknown as KeepPreviousPage)(previousPage, previousQuery);
-
-    expect(placeholderFor({ ...firstPage, offset: 20 })).toBe(previousPage);
-    expect(placeholderFor({ status: "resolved", limit: 20, offset: 0 })).toBeUndefined();
-  });
-
-  it("轮询与保鲜时间等长：告警会自己触发与结束", () => {
-    const options = notifyAlertsQuery(firstPage, true);
-    expect(options.refetchInterval).toBeGreaterThan(0);
-    expect(options.staleTime).toBe(options.refetchInterval);
   });
 });
 

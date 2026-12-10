@@ -76,21 +76,36 @@ type PodTemplate struct {
 
 // ContainerDetail 容器详情
 type ContainerDetail struct {
-	Name            string            `json:"name"`
-	Image           string            `json:"image"`
-	ImagePullPolicy string            `json:"imagePullPolicy,omitempty"`
-	Ports           []ContainerPort   `json:"ports,omitempty"`
-	Envs            []EnvVar          `json:"envs,omitempty"`
-	VolumeMounts    []VolumeMount     `json:"volumeMounts,omitempty"`
-	Requests        map[string]string `json:"requests,omitempty"`
-	Limits          map[string]string `json:"limits,omitempty"`
-	LivenessProbe   *Probe            `json:"livenessProbe,omitempty"`
-	ReadinessProbe  *Probe            `json:"readinessProbe,omitempty"`
-	StartupProbe    *Probe            `json:"startupProbe,omitempty"`
-	Command         []string          `json:"command,omitempty"`
-	Args            []string          `json:"args,omitempty"`
-	WorkingDir      string            `json:"workingDir,omitempty"`
+	Name            string          `json:"name"`
+	Image           string          `json:"image"`
+	ImagePullPolicy string          `json:"imagePullPolicy,omitempty"`
+	Ports           []ContainerPort `json:"ports,omitempty"`
+	Envs            []EnvVar        `json:"envs,omitempty"`
+	// EnvFrom 整份引用的 ConfigMap / Secret（只有名字与前缀；键在快照的 ConfigMap / Secret 里）
+	EnvFrom        []EnvFromSource   `json:"envFrom,omitempty"`
+	VolumeMounts   []VolumeMount     `json:"volumeMounts,omitempty"`
+	Requests       map[string]string `json:"requests,omitempty"`
+	Limits         map[string]string `json:"limits,omitempty"`
+	LivenessProbe  *Probe            `json:"livenessProbe,omitempty"`
+	ReadinessProbe *Probe            `json:"readinessProbe,omitempty"`
+	StartupProbe   *Probe            `json:"startupProbe,omitempty"`
+	Command        []string          `json:"command,omitempty"`
+	Args           []string          `json:"args,omitempty"`
+	WorkingDir     string            `json:"workingDir,omitempty"`
 }
+
+// EnvFromSource 用 envFrom 整份引用的一个 ConfigMap 或 Secret：它的每个键（加上前缀）成为一个环境变量
+type EnvFromSource struct {
+	Kind   string `json:"kind"` // EnvFromConfigMap / EnvFromSecret
+	Name   string `json:"name"`
+	Prefix string `json:"prefix,omitempty"`
+}
+
+// EnvFromSource.Kind 的取值
+const (
+	EnvFromConfigMap = "configmap"
+	EnvFromSecret    = "secret"
+)
 
 // ContainerPort 容器端口
 type ContainerPort struct {

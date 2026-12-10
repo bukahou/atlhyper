@@ -34,7 +34,7 @@ func (m *mockStoreForOverview) GetSnapshot(clusterID string) (*cluster.ClusterSn
 	}
 	return nil, nil
 }
-func (m *mockStoreForOverview) UpdateHeartbeat(clusterID string) error { return nil }
+func (m *mockStoreForOverview) UpdateHeartbeat(clusterID, version string) error { return nil }
 func (m *mockStoreForOverview) GetAgentStatus(clusterID string) (*agentmodel.AgentStatus, error) {
 	if m.agentStatuses != nil {
 		return m.agentStatuses[clusterID], nil
@@ -122,7 +122,7 @@ func TestGetEvents_NoFilter(t *testing.T) {
 	}
 	svc := &OverviewQuery{store: store}
 
-	result, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{})
+	result, _, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestGetEvents_TypeFilter(t *testing.T) {
 	}
 	svc := &OverviewQuery{store: store}
 
-	result, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Type: "Warning"})
+	result, _, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Type: "Warning"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestGetEvents_ReasonFilter(t *testing.T) {
 	}
 	svc := &OverviewQuery{store: store}
 
-	result, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Reason: "OOMKilled"})
+	result, _, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Reason: "OOMKilled"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -180,7 +180,7 @@ func TestGetEvents_SinceFilter(t *testing.T) {
 
 	// Since = 1.5h ago → should get evt-1 (now) and evt-2 (1h ago), exclude evt-3 (2h ago) and evt-4 (3h ago)
 	since := time.Date(2025, 6, 1, 10, 30, 0, 0, time.UTC) // 1.5h before now
-	result, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Since: since})
+	result, _, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Since: since})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -196,13 +196,16 @@ func TestGetEvents_Pagination(t *testing.T) {
 	}
 	svc := &OverviewQuery{store: store}
 
-	// Offset=1, Limit=2 → skip first, take next 2
-	result, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Offset: 1, Limit: 2})
+	// Offset=1, Limit=2 → skip first, take next 2；total 是分页前的条数
+	result, total, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Offset: 1, Limit: 2})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(result) != 2 {
 		t.Fatalf("expected 2 events with pagination, got %d", len(result))
+	}
+	if total != len(events) {
+		t.Errorf("total 应是分页前的条数：%d", total)
 	}
 	// After offset=1, the first element should be evt-2
 	if result[0].CommonMeta.Name != "evt-2" {
@@ -214,7 +217,7 @@ func TestGetEvents_NoSnapshot(t *testing.T) {
 	store := &mockStoreForOverview{events: map[string][]cluster.Event{}}
 	svc := &OverviewQuery{store: store}
 
-	result, err := svc.GetEvents(context.Background(), "unknown-cluster", model.EventQueryOpts{})
+	result, _, err := svc.GetEvents(context.Background(), "unknown-cluster", model.EventQueryOpts{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -561,9 +564,9 @@ func TestGetOverview_WorkloadStats(t *testing.T) {
 					{Summary: cluster.DaemonSetSummary{Name: "ds-2", Namespace: "kube-system", DesiredNumberScheduled: 2, NumberReady: 1}}, // not healthy
 				},
 				Jobs: []cluster.Job{
-					{CommonMeta: model_v3.CommonMeta{Name: "job-1"}, Active: 1, Succeeded: 0, Failed: 0, Complete: false}, // running
-					{CommonMeta: model_v3.CommonMeta{Name: "job-2"}, Active: 0, Succeeded: 1, Failed: 0, Complete: true},  // succeeded
-					{CommonMeta: model_v3.CommonMeta{Name: "job-3"}, Active: 0, Succeeded: 0, Failed: 2, Complete: false}, // failed
+					{CommonMeta: model_v3.CommonMeta{Name: "job-1"}, Active: 1, Succeeded: 0, Failed: 0, Complete: false},                                                                                                                              // running
+					{CommonMeta: model_v3.CommonMeta{Name: "job-2"}, Active: 0, Succeeded: 1, Failed: 0, Complete: true},                                                                                                                               // succeeded
+					{CommonMeta: model_v3.CommonMeta{Name: "job-3"}, Active: 0, Succeeded: 0, Failed: 2, Complete: false, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}}, // failed
 				},
 				Pods: []cluster.Pod{
 					{Summary: cluster.PodSummary{Name: "p1"}, Status: cluster.PodStatus{Phase: "Running"}},
@@ -1019,5 +1022,33 @@ func TestGetOverview_AlertQueryFailureIsAnError(t *testing.T) {
 	svc := &OverviewQuery{store: store, eventRepo: eventRepo}
 	if _, err := svc.GetOverview(context.Background(), "cluster-1"); err == nil {
 		t.Fatal("读告警统计失败时应返回错误")
+	}
+}
+
+func TestGetEventsByResource_KindIgnoresCase(t *testing.T) {
+	ref := model_v3.ResourceRef{Kind: "PersistentVolumeClaim", Namespace: "data", Name: "pvc-a"}
+	store := &mockStoreForOverview{events: map[string][]cluster.Event{"c1": {
+		{InvolvedObject: ref, Reason: "Bound"},
+		{InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "data", Name: "pvc-a"}, Reason: "Other"},
+	}}}
+	svc := &OverviewQuery{store: store}
+	for _, kind := range []string{"PersistentVolumeClaim", "persistentvolumeclaim"} {
+		got, err := svc.GetEventsByResource(context.Background(), "c1", kind, "data", "pvc-a")
+		if err != nil || len(got) != 1 || got[0].Reason != "Bound" {
+			t.Fatalf("kind=%s: got %+v err=%v", kind, got, err)
+		}
+	}
+}
+
+func TestGetEvents_NewestFirst(t *testing.T) {
+	now := time.Now()
+	store := &mockStoreForOverview{events: map[string][]cluster.Event{"c1": {
+		{CommonMeta: model_v3.CommonMeta{Name: "old"}, LastTimestamp: now.Add(-time.Hour)},
+		{CommonMeta: model_v3.CommonMeta{Name: "new"}, LastTimestamp: now},
+	}}}
+	svc := &OverviewQuery{store: store}
+	got, total, err := svc.GetEvents(context.Background(), "c1", model.EventQueryOpts{Limit: 1})
+	if err != nil || total != 2 || len(got) != 1 || got[0].CommonMeta.Name != "new" {
+		t.Fatalf("got %+v total=%d err=%v", got, total, err)
 	}
 }

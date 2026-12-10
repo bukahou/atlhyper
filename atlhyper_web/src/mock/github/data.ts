@@ -1,8 +1,11 @@
 /**
  * GitHub 集成 Mock 数据
  */
+import type { GitHubRepo } from "@/api/github";
 
 export interface MockGitHubConnection {
+  /** 部署时给了 GitHub App 凭据；没给时连不上 */
+  configured: boolean;
   connected: boolean;
   accountLogin: string;
   avatarUrl: string;
@@ -10,6 +13,7 @@ export interface MockGitHubConnection {
 }
 
 export const MOCK_GITHUB_CONNECTION: MockGitHubConnection = {
+  configured: true,
   connected: true,
   accountLogin: "example-org",
   avatarUrl: "",
@@ -17,22 +21,34 @@ export const MOCK_GITHUB_CONNECTION: MockGitHubConnection = {
 };
 
 export const MOCK_GITHUB_NOT_CONNECTED: MockGitHubConnection = {
+  configured: true,
   connected: false,
   accountLogin: "",
   avatarUrl: "",
   installationId: 0,
 };
 
-export interface MockAuthorizedRepo {
-  fullName: string;
-  defaultBranch: string;
-  private: boolean;
-}
+export type MockAuthorizedRepo = GitHubRepo;
+
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 
 export const MOCK_AUTHORIZED_REPOS: MockAuthorizedRepo[] = [
-  { fullName: "example-org/cluster-config", defaultBranch: "main", private: true },
-  { fullName: "example-org/demo-app", defaultBranch: "main", private: false },
-  { fullName: "example-org/atlhyper", defaultBranch: "main", private: false },
+  {
+    fullName: "example-org/demo-app", defaultBranch: "main", private: false, mappingEnabled: true,
+    services: [{ namespace: "shop", name: "checkout" }, { namespace: "shop", name: "catalog" }],
+    lastCommit: { sha: "0000000000000000000000000000000000000001", title: "修复购物车数量上限", author: "dev-a", date: hoursAgo(5) },
+    lastCommitStatus: "ok",
+  },
+  {
+    fullName: "example-org/cluster-config", defaultBranch: "main", private: true, mappingEnabled: true,
+    services: [],
+    lastCommit: { sha: "0000000000000000000000000000000000000002", title: "checkout 升到新版本", author: "dev-b", date: hoursAgo(4) },
+    lastCommitStatus: "ok",
+  },
+  {
+    fullName: "example-org/atlhyper", defaultBranch: "main", private: false, mappingEnabled: false,
+    services: [], lastCommitStatus: "unavailable",
+  },
 ];
 
 // 仓库顶层目录（GitHub API ListTopDirs 返回）

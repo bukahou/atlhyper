@@ -15,10 +15,19 @@ var signalCategory = map[string]string{
 	"apm_high_error_rate":  "APM 高错误率",
 	"apm_high_p99_latency": "APM 高延迟",
 	"log_error_spike":      "日志错误尖峰",
+	"job_failed":           "Job 失败",
 }
 
-// DescribeAnomaly 把一条异常渲染为一行文本
+// DescribeAnomaly 把一条异常渲染为一行文本；有附注时接在后面
 func DescribeAnomaly(a *AnomalyResult) string {
+	text := describeAnomalyBody(a)
+	if a.Note != "" {
+		text += "；" + a.Note
+	}
+	return text
+}
+
+func describeAnomalyBody(a *AnomalyResult) string {
 	if a.Detail != "" {
 		if cat, ok := signalCategory[a.MetricName]; ok {
 			if a.MetricName == "critical_event" {
@@ -29,7 +38,7 @@ func DescribeAnomaly(a *AnomalyResult) string {
 		return a.MetricName + ": " + a.Detail
 	}
 	if a.Deviation >= MaxDeviation {
-		return fmt.Sprintf("%s 当前 %.2f，基线 %.2f（该指标此前从未波动）", a.MetricName, a.CurrentValue, a.Baseline)
+		return fmt.Sprintf("%s 当前 %.2f，基线 %.2f（该指标此前从未波动）", MetricLabel(a.MetricName), a.CurrentValue, a.Baseline)
 	}
-	return fmt.Sprintf("%s 当前 %.2f，基线 %.2f（偏离 %.1fσ）", a.MetricName, a.CurrentValue, a.Baseline, a.Deviation)
+	return fmt.Sprintf("%s 当前 %.2f，基线 %.2f（偏离 %.1fσ）", MetricLabel(a.MetricName), a.CurrentValue, a.Baseline, a.Deviation)
 }

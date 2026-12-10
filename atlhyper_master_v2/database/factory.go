@@ -49,8 +49,14 @@ func NewDatabase(cfg Config, dialect Dialect) (*DB, error) {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}
 
-	log.Info("已连接数据库", "type", cfg.Type)
-	return &DB{Conn: conn}, nil
+	version, err := dialect.SchemaVersion(conn)
+	if err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("failed to read schema version: %w", err)
+	}
+
+	log.Info("已连接数据库", "type", cfg.Type, "schemaVersion", version)
+	return &DB{Conn: conn, SchemaVersion: version}, nil
 }
 
 // openSQLite 打开 SQLite 数据库连接

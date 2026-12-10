@@ -2,11 +2,11 @@
  * 通知策略与规则里数值项的校验（纯函数）
  *
  * 范围与后端校验一致。前端先拦一道只是为了就地提示；
- * 后端仍然是唯一的裁决方。
+ * 最终以后端校验为准。
  */
 import type { NotifyPolicy } from "@/types/notify";
 
-export interface IntegerRange {
+interface IntegerRange {
   min: number;
   max: number;
 }
@@ -17,14 +17,17 @@ export const NOTIFY_POLICY_RANGES = {
   groupWaitSeconds: { min: 0, max: 600 },
   groupIntervalSeconds: { min: 30, max: 86_400 },
   repeatIntervalSeconds: { min: 300, max: 604_800 },
+  reoccurWindowSeconds: { min: 0, max: 86_400 },
+  reoccurSettleSeconds: { min: 0, max: 86_400 },
+  reoccurNoticeIntervalSeconds: { min: 0, max: 86_400 },
 } as const satisfies Record<string, IntegerRange>;
 
 export type NotifyPolicyNumberField = keyof typeof NOTIFY_POLICY_RANGES;
 
-export const NOTIFY_POLICY_NUMBER_FIELDS = Object.keys(NOTIFY_POLICY_RANGES) as NotifyPolicyNumberField[];
+const NOTIFY_POLICY_NUMBER_FIELDS = Object.keys(NOTIFY_POLICY_RANGES) as NotifyPolicyNumberField[];
 
 /** 表单里数值项以文本保存：输入框清空、输到一半都要能表示 */
-export type NotifyPolicyNumberDraft = Record<NotifyPolicyNumberField, string>;
+type NotifyPolicyNumberDraft = Record<NotifyPolicyNumberField, string>;
 
 /**
  * 把输入框里的文本读成整数；不是整数返回 null。
@@ -56,6 +59,9 @@ export function policyNumberDraft(policy: NotifyPolicy): NotifyPolicyNumberDraft
     groupWaitSeconds: String(policy.groupWaitSeconds),
     groupIntervalSeconds: String(policy.groupIntervalSeconds),
     repeatIntervalSeconds: String(policy.repeatIntervalSeconds),
+    reoccurWindowSeconds: String(policy.reoccurWindowSeconds),
+    reoccurSettleSeconds: String(policy.reoccurSettleSeconds),
+    reoccurNoticeIntervalSeconds: String(policy.reoccurNoticeIntervalSeconds),
   };
 }
 

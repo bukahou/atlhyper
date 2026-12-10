@@ -1,0 +1,114 @@
+package incident
+
+import (
+	"context"
+	"sort"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// ActivityOf 事件实际出问题的几段：开始与每次复发各起一段，进入恢复观察止一段。
+// 还在异常中的最后一段算到 now，失联关闭的算到关闭时刻。
+// 没复发过的只有一段，时长沿用 durationS（同一个口径：开始 → 进入恢复观察 / 现在），不读时间线
+func ActivityOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline, now time.Time) aiops.IncidentEpisodes {
+	if inc.Recurrence == 0 {
+		return aiops.IncidentEpisodes{LastActiveAt: inc.StartedAt, ActiveSeconds: max(inc.DurationS, 0), Episodes: 1, RoundStartedAt: inc.StartedAt, RoundFirstEpisode: 1}
+	}
+	segments := SegmentsOf(inc, timeline)
+	round := RoundStart(segments)
+	out := aiops.IncidentEpisodes{LastActiveAt: segments[len(segments)-1].StartedAt, Episodes: len(segments),
+		RoundStartedAt: segments[round].StartedAt, RoundFirstEpisode: round + 1}
+	var total time.Duration
+	for _, seg := range segments {
+		end := now
+		if seg.EndedAt != nil {
+			end = *seg.EndedAt
+		}
+		if end.After(seg.StartedAt) {
+			total += end.Sub(seg.StartedAt)
+		}
+	}
+	out.ActiveSeconds = int64(total / time.Second)
+	return out
+}
+
+// Segment 事件出问题的一段：从什么时候开始、什么时候进入恢复观察（还在异常中为 nil）
+type Segment = aiops.IncidentSegment
+
+// RoundStart 这一轮从第几段起（下标，从 0 算）：从最后一段往前，这一段的开始与上一段的恢复相隔不到 model.IncidentRecurWithinSeconds
+// 就继续往前（与推进事件时判「同一起」同一条规则 model.SameIncidentAfterRecovery；上一段没记下恢复算挨着），停下的那一段是这一轮的起点。
+// 只有一段时是它自己；各段都挨得近时是第一段；空时为 0
+func RoundStart(segments []Segment) int {
+	i := len(segments) - 1
+	for ; i > 0; i-- {
+		var recovered time.Time
+		if end := segments[i-1].EndedAt; end != nil {
+			recovered = *end
+		}
+		if !model.SameIncidentAfterRecovery(recovered, segments[i].StartedAt) {
+			break
+		}
+	}
+	return max(i, 0)
+}
+
+// SegmentsOf 事件出问题的各段（从早到晚，至少一段）：事件的开始与每次复发（时间线里「复发」记在那一段开始出问题的时刻）各起一段，
+// 进入恢复观察止一段；漏记了恢复的，上一段算到下一次复发为止；失联关闭时还在异常中的那段止于关闭时刻。
+// 没复发过的不读时间线：进入恢复观察的时刻 = 开始 + durationS
+func SegmentsOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline) []Segment {
+	ongoing := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
+	if inc.Recurrence == 0 {
+		seg := Segment{StartedAt: inc.StartedAt}
+		if !ongoing && inc.DurationS > 0 {
+			end := inc.StartedAt.Add(time.Duration(inc.DurationS) * time.Second)
+			seg.EndedAt = &end
+		}
+		return []Segment{seg}
+	}
+	sorted := make([]*database.AIOpsIncidentTimeline, len(timeline))
+	copy(sorted, timeline)
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Timestamp.Before(sorted[j].Timestamp) })
+
+	out := []Segment{{StartedAt: inc.StartedAt}}
+	for _, t := range sorted {
+		cur := &out[len(out)-1]
+		switch {
+		case t.EventType == aiops.TimelineRecurrence:
+			if cur.EndedAt == nil { // 漏记了恢复：上一段算到复发为止
+				end := t.Timestamp
+				cur.EndedAt = &end
+			}
+			out = append(out, Segment{StartedAt: t.Timestamp})
+		case cur.EndedAt == nil && isRecoveryEntry(t) && !t.Timestamp.Before(cur.StartedAt):
+			end := t.Timestamp
+			cur.EndedAt = &end
+		}
+	}
+	if last := &out[len(out)-1]; last.EndedAt == nil && inc.ResolvedAt != nil {
+		end := *inc.ResolvedAt
+		last.EndedAt = &end
+	}
+	return out
+}
+
+// withActivity 列表里的每起补上出问题的几段：复发过的读一次它的时间线（只读复发过的，一页里通常只有几起）
+func (s *Store) withActivity(ctx context.Context, list []*aiops.Incident, now time.Time) {
+	for _, inc := range list {
+		if inc.Recurrence == 0 {
+			inc.IncidentEpisodes = ActivityOf(*inc, nil, now)
+			continue
+		}
+		timeline, err := s.repo.GetTimeline(ctx, inc.ID)
+		if err != nil {
+			// 读不到时间线：时长沿用 durationS（开始 → 最后一次进入恢复观察），段数按复发次数
+			log.Warn("读取事件时间线失败，出问题的时长沿用 durationS", "id", inc.ID, "err", err)
+			inc.IncidentEpisodes = aiops.IncidentEpisodes{LastActiveAt: inc.StartedAt, ActiveSeconds: inc.DurationS, Episodes: inc.Recurrence + 1,
+				RoundStartedAt: inc.StartedAt, RoundFirstEpisode: 1}
+			continue
+		}
+		inc.IncidentEpisodes = ActivityOf(*inc, timeline, now)
+	}
+}

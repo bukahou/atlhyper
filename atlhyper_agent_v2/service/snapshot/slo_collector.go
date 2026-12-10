@@ -11,9 +11,11 @@
 package snapshot
 
 import (
+	"AtlHyper/atlhyper_agent_v2/repository"
 	"context"
 	"time"
 
+	chquery "AtlHyper/atlhyper_agent_v2/repository/ch/query"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -30,12 +32,17 @@ type sloWindowConfig struct {
 // 前四个是燃烧率窗口（Google SRE：1h>14.4× 呼叫 / 6h>6× 工单 / 24h>3× 关注 / 3d>1× 观察），
 // 7d 是页面上能选的最长查看范围（受 ClickHouse TTL 限制）。
 // 缓存 TTL 按窗口长度递增：短窗口要及时，长窗口没必要频繁重算。
+// 长度与格宽取共享的窗口定义（Master 按同一份格宽画按时间的分布）。
 var sloWindowConfigs = []sloWindowConfig{
-	{"1h", time.Hour, 5 * time.Minute, time.Minute},
-	{"6h", 6 * time.Hour, 30 * time.Minute, 5 * time.Minute},
-	{"24h", 24 * time.Hour, time.Hour, 10 * time.Minute},
-	{"3d", 3 * 24 * time.Hour, 3 * time.Hour, 30 * time.Minute},
-	{"7d", 7 * 24 * time.Hour, 6 * time.Hour, time.Hour},
+	sloWindow("1h", time.Minute),
+	sloWindow("6h", 5*time.Minute),
+	sloWindow("24h", 10*time.Minute),
+	sloWindow("3d", 30*time.Minute),
+	sloWindow("7d", time.Hour),
+}
+
+func sloWindow(key string, cacheTTL time.Duration) sloWindowConfig {
+	return sloWindowConfig{key: key, since: slo.WindowDuration(key), bucket: slo.WindowBucket(key), cacheTTL: cacheTTL}
 }
 
 // collectSLOWindows 采集多窗口 SLO 数据
@@ -94,6 +101,7 @@ func (s *snapshotService) fetchSLOWindow(ctx context.Context, wc sloWindowConfig
 		log.Warn("SLO 窗口 history 查询失败", "window", wc.key, "err", err)
 		return nil
 	}
+	history = s.subtractProbes(windowCtx, wc, current, previous, history)
 
 	// 服务网格 SLO 已移除：SLO 只做 ingress 外部视角，
 	// 服务间调用质量由 APM 承担。
@@ -102,6 +110,53 @@ func (s *snapshotService) fetchSLOWindow(ctx context.Context, wc sloWindowConfig
 		Previous: previous,
 		History:  history,
 	}
+}
+
+// subtractProbes 当前与上一周期、历史曲线都扣掉 AtlHyper 自己的外部探测
+// （次数与延迟分布，见 query.SubtractProbeResponses / SubtractProbeHistory）。
+// 探测次数或路由查不到时不扣、记日志：SLO 主数据照常给（扣不扣差的是探测那几次）；
+// 耗时查不到时只扣次数
+func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig, current, previous []slo.IngressSLO, history []slo.SLOHistoryPoint) []slo.SLOHistoryPoint {
+	if s.probeCounter == nil || s.routeRepo == nil {
+		return history
+	}
+	backends, err := s.routeRepo.GetHostBackends(ctx)
+	if err != nil {
+		log.Warn("读路由失败，SLO 没扣探测请求", "window", wc.key, "err", err)
+		return history
+	}
+	bounds := chquery.LatencyBounds(current)
+	// 历史用当前窗口的条目对域名：先扣历史（条目的 ServiceKey 不会变，扣次数不影响对应关系）
+	if slotCounts, err := s.probeCounter.ResponsesBySlot(ctx, wc.since, wc.bucket); err != nil {
+		log.Warn("查各段的探测次数失败，SLO 历史没扣探测请求", "window", wc.key, "err", err)
+	} else {
+		slotDurations, err := s.probeCounter.Durations(ctx, wc.since, false, bounds, wc.bucket)
+		if err != nil {
+			log.Warn("查各段的探测耗时失败，SLO 历史只扣次数", "window", wc.key, "err", err)
+		}
+		history = chquery.SubtractProbeHistory(history, current, slotCounts, slotDurations, backends, wc.bucket)
+	}
+	for _, part := range []struct {
+		items    []slo.IngressSLO
+		previous bool
+	}{{current, false}, {previous, true}} {
+		counts, err := s.probeCounter.CountResponses(ctx, wc.since, part.previous)
+		if err != nil {
+			log.Warn("查探测次数失败，SLO 没扣探测请求", "window", wc.key, "previous", part.previous, "err", err)
+			continue
+		}
+		var byHost map[string]repository.ProbeDurations
+		if d, err := s.probeCounter.Durations(ctx, wc.since, part.previous, bounds, 0); err != nil {
+			log.Warn("查探测耗时失败，SLO 延迟分布没扣探测请求", "window", wc.key, "previous", part.previous, "err", err)
+		} else {
+			byHost = make(map[string]repository.ProbeDurations, len(d))
+			for slot, v := range d {
+				byHost[slot.Host] = v
+			}
+		}
+		chquery.SubtractProbeResponses(part.items, counts, byHost, backends, wc.since)
+	}
+	return history
 }
 
 // applyRouteHostnames 用路由映射把 IngressSLO 的 DisplayName 从 serviceKey

@@ -4,26 +4,30 @@ import { useAuthStore } from "@/store/authStore";
 import { resetQueriesWhenIdentityChanges } from "./session-reset";
 
 describe("resetQueriesWhenIdentityChanges", () => {
-  afterEach(() => useAuthStore.setState({ token: null }));
+  afterEach(() => useAuthStore.setState({ user: null }));
+  const alice = { id: 7, username: "alice", displayName: "", email: "", role: 1 };
 
-  it("token 变化（登录 / 登出）时重置全部查询", () => {
+  it("身份变化（登录 / 登出 / 换人）时重置全部查询", () => {
     const queryClient = new QueryClient();
     const reset = vi.spyOn(queryClient, "resetQueries").mockResolvedValue();
     const unsubscribe = resetQueriesWhenIdentityChanges(queryClient);
 
-    useAuthStore.setState({ token: "token-a" });
+    useAuthStore.setState({ user: alice });
     expect(reset).toHaveBeenCalledTimes(1);
 
-    useAuthStore.setState({ token: null });
+    useAuthStore.setState({ user: null });
     expect(reset).toHaveBeenCalledTimes(2);
     unsubscribe();
   });
 
-  it("token 没变时不重置（权限刷新、打开登录框等其他状态变化）", () => {
+  it("同一个人续期、改显示名、权限刷新、打开登录框都不重置", () => {
     const queryClient = new QueryClient();
     const reset = vi.spyOn(queryClient, "resetQueries").mockResolvedValue();
     const unsubscribe = resetQueriesWhenIdentityChanges(queryClient);
 
+    useAuthStore.setState({ user: alice });
+    reset.mockClear();
+    useAuthStore.setState({ user: { ...alice, displayName: "Alice" } });
     useAuthStore.setState({ meLoaded: true, isLoginDialogOpen: true });
     expect(reset).not.toHaveBeenCalled();
     unsubscribe();
@@ -34,7 +38,7 @@ describe("resetQueriesWhenIdentityChanges", () => {
     const reset = vi.spyOn(queryClient, "resetQueries").mockResolvedValue();
     resetQueriesWhenIdentityChanges(queryClient)();
 
-    useAuthStore.setState({ token: "token-b" });
+    useAuthStore.setState({ user: alice });
     expect(reset).not.toHaveBeenCalled();
   });
 });

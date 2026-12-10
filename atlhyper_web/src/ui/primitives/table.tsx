@@ -1,0 +1,57 @@
+/**
+ * 表格：一行是一个 grid，列宽由列定义给出（与设计稿的 table() 相同的结构）。
+ * 行可以是链接、按钮（打开抽屉 / 展开）或普通行。
+ */
+"use client";
+
+import type { ReactNode } from "react";
+import { UiLink } from "./basic";
+
+export interface Column {
+  key: string;
+  header: ReactNode;
+  width: string; // CSS grid 列宽，如 "minmax(120px,1fr)"、"64px"
+  align?: "right";
+  wrap?: boolean; // 允许换行（长文字）
+}
+
+export interface Row {
+  key: string;
+  cells: Record<string, ReactNode>;
+  href?: string;
+  onClick?: () => void;
+  open?: boolean;
+  after?: ReactNode; // 展开在这一行下面的内容
+}
+
+export function Table({ columns, rows, label }: { columns: Column[]; rows: Row[]; label?: string }) {
+  const template = columns.map((c) => c.width).join(" ");
+  const cell = (c: Column, content: ReactNode) => (
+    <span key={c.key} className={`${c.align === "right" ? "r " : ""}${c.wrap ? "wrapc" : ""}`}>
+      {content}
+    </span>
+  );
+  return (
+    <div className="tblwrap">
+      <div className="tbl" style={{ ["--cols" as string]: template }} role="table" aria-label={label}>
+        <div className="tr th" role="row">
+          {columns.map((c) => cell(c, c.header))}
+        </div>
+        {rows.map((r) => {
+          const cells = columns.map((c) => cell(c, r.cells[c.key]));
+          const cls = `tr${r.open ? " open" : ""}`;
+          let line: ReactNode;
+          if (r.href) line = <UiLink href={r.href} className={cls}>{cells}</UiLink>;
+          else if (r.onClick) line = <button type="button" className={`${cls} tr-btn`} onClick={r.onClick} aria-expanded={r.after !== undefined ? !!r.open : undefined}>{cells}</button>;
+          else line = <div className={cls} role="row">{cells}</div>;
+          return (
+            <div key={r.key} style={{ display: "contents" }}>
+              {line}
+              {r.open && r.after}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

@@ -29,7 +29,7 @@ func TestConcentrator_IngestAndFlush(t *testing.T) {
 			},
 		}
 		sloIngress := []slo.IngressSLO{
-			{ServiceKey: "api-gw", RPS: float64(100 + i*10), SuccessRate: 99.5, P50Ms: 5.0, P99Ms: 15.0, ErrorRate: 0.5},
+			{ServiceKey: "api-gw", RPS: float64(100 + i*10), SuccessRate: 99.5, P50Ms: 5.0, P95Ms: 11.0, P99Ms: 15.0, ErrorRate: 0.5},
 		}
 		apmServices := []apm.APMService{
 			{Name: "gateway", Namespace: "default", RPS: 200, SuccessRate: 99.0, AvgDurationMs: 10, P99Ms: 50, ErrorCount: 2},
@@ -120,6 +120,9 @@ func TestConcentrator_IngestAndFlush(t *testing.T) {
 	}
 	if sloPt.P50Ms != 5.0 {
 		t.Errorf("expected P50Ms 5.0, got %f", sloPt.P50Ms)
+	}
+	if sloPt.P95Ms != 11.0 {
+		t.Errorf("expected P95Ms 11.0, got %f", sloPt.P95Ms)
 	}
 	if sloPt.ErrorRate != 0.5 {
 		t.Errorf("expected ErrorRate 0.5, got %f", sloPt.ErrorRate)
@@ -287,5 +290,44 @@ func TestConcentrator_APMMultipleServices(t *testing.T) {
 		if s.Namespace != "prod" {
 			t.Errorf("expected namespace 'prod' for %s, got '%s'", s.ServiceName, s.Namespace)
 		}
+	}
+}
+
+// 不同命名空间的同名服务各有各的曲线（dev / prod 同名服务不能合成一条）
+func TestConcentrator_APMSameNameDifferentNamespace(t *testing.T) {
+	c := NewConcentrator()
+	now := time.Now().Truncate(time.Minute)
+	c.Ingest(nil, nil, []apm.APMService{
+		{Name: "api", Namespace: "prod", RPS: 100},
+		{Name: "api", Namespace: "dev", RPS: 3},
+	}, now)
+	series := c.FlushAPMSeries()
+	if len(series) != 2 {
+		t.Fatalf("同名不同命名空间应是两条：%+v", series)
+	}
+	byNS := map[string]float64{}
+	for _, s := range series {
+		byNS[s.Namespace] = s.Points[len(s.Points)-1].RPS
+	}
+	if byNS["prod"] != 100 || byNS["dev"] != 3 {
+		t.Errorf("%v", byNS)
+	}
+}
+
+// 全站每分钟一个点：P95 由各入口的延迟桶相加后取分位；没有入口数据的那一轮不记
+func TestConcentrator_SiteSeries(t *testing.T) {
+	c := NewConcentrator()
+	now := time.Now().Truncate(time.Minute).Add(-30 * time.Second)
+	b := func(counts ...int64) []slo.LatencyBucket {
+		return []slo.LatencyBucket{{LE: 10, Count: counts[0]}, {LE: 50, Count: counts[1]}, {LE: 100, Count: counts[2]}, {LE: 100, Count: counts[3], Inf: true}}
+	}
+	c.Ingest(nil, []slo.IngressSLO{
+		{ServiceKey: "a/a", RPS: 9, P95Ms: 10, LatencyBuckets: b(90, 0, 0, 0)},
+		{ServiceKey: "b/b", RPS: 1, ErrorRate: 10, P95Ms: 100, LatencyBuckets: b(0, 0, 10, 0)},
+	}, nil, now)
+	c.Ingest(nil, nil, nil, now.Add(time.Minute))
+	got := c.FlushSiteSeries()
+	if len(got) != 1 || got[0].RPS != 10 || got[0].ErrorRate != 1 || got[0].P95Ms == nil || *got[0].P95Ms != 75 {
+		t.Fatalf("全站：%+v", got)
 	}
 }

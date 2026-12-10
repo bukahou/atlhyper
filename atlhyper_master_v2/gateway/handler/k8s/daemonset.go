@@ -4,7 +4,6 @@ package k8s
 
 import (
 	"net/http"
-	"strings"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model/convert"
@@ -31,7 +30,10 @@ func (h *DaemonSetHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	clusterID := r.URL.Query().Get("cluster_id")
 	if clusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
+		return
+	}
+	if !requireSnapshot(w, r, h.svc, clusterID) {
 		return
 	}
 
@@ -43,53 +45,11 @@ func (h *DaemonSetHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := convert.DaemonSetItems(daemonsets)
+	latest := latestRollouts(r.Context(), h.svc, clusterID)
+	items := convert.DaemonSetItemsAt(daemonsets, latest)
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "获取成功",
 		"data":    items,
 		"total":   len(items),
 	})
-}
-
-// Get 获取单个 DaemonSet 详情
-// GET /api/v2/daemonsets/{name}?cluster_id=xxx&namespace=xxx
-func (h *DaemonSetHandler) Get(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/daemonsets/")
-	name := strings.TrimSuffix(path, "/")
-	if name == "" {
-		handler.WriteError(w, http.StatusBadRequest, "daemonset name is required")
-		return
-	}
-
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
-		return
-	}
-
-	namespace := r.URL.Query().Get("namespace")
-
-	daemonsets, err := h.svc.GetDaemonSets(r.Context(), clusterID, namespace)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "查询 DaemonSet 失败")
-		return
-	}
-
-	for _, d := range daemonsets {
-		if d.GetName() == name {
-			detail := convert.DaemonSetDetail(&d)
-			handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-				"message": "获取成功",
-				"data":    detail,
-			})
-			return
-		}
-	}
-
-	handler.WriteError(w, http.StatusNotFound, "DaemonSet not found")
 }

@@ -9,8 +9,45 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/command"
+	logmodel "AtlHyper/model_v3/log"
 )
+
+// logsQueryBody 日志查询的请求体
+type logsQueryBody struct {
+	ClusterID string `json:"cluster_id"`
+	Query     string `json:"query,omitempty"`
+	Service   string `json:"service,omitempty"`
+	Namespace string `json:"namespace,omitempty"`
+	Level     string `json:"level,omitempty"`
+	Scope     string `json:"scope,omitempty"`
+	TraceID   string `json:"trace_id,omitempty"`
+	SpanID    string `json:"span_id,omitempty"`
+	Limit     int    `json:"limit,omitempty"`
+	Offset    int    `json:"offset,omitempty"`
+	Since     string `json:"since,omitempty"`
+	StartTime string `json:"start_time,omitempty"`
+	EndTime   string `json:"end_time,omitempty"`
+}
+
+// params 转成下发给 Agent 的日志列表查询
+func (b logsQueryBody) params() command.QueryLogsParams {
+	return command.QueryLogsParams{
+		SubAction:  command.LogsList,
+		TimeWindow: command.TimeWindow{Since: b.Since, StartTime: b.StartTime, EndTime: b.EndTime},
+		Query:      b.Query,
+		Service:    b.Service,
+		Namespace:  b.Namespace,
+		Level:      b.Level,
+		Scope:      b.Scope,
+		TraceID:    b.TraceID,
+		SpanID:     b.SpanID,
+		Limit:      b.Limit,
+		Offset:     b.Offset,
+	}
+}
 
 // LogsQuery POST /api/v2/observe/logs/query
 //
@@ -22,23 +59,88 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 请求体只认这些字段：查询条件原样下发给 Agent，⛔ 不把浏览器给的任意键带过去
-	var body struct {
-		ClusterID string `json:"cluster_id"`
-		command.QueryLogsParams
-	}
+	// 请求体只认这些字段：⛔ 不把浏览器给的任意键（含子动作）带给 Agent
+	var body logsQueryBody
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		writeInvalidQuery(w, "invalid JSON body")
 		return
 	}
 	if body.ClusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
+		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
-	body.SubAction = command.LogsList
-	h.executeQuery(w, r, body.ClusterID, command.ActionQueryLogs, body.QueryLogsParams, 0)
+	params := body.params()
+	window, msg := pinLogsWindow(&params, time.Now())
+	if msg != "" {
+		writeInvalidQuery(w, msg)
+		return
+	}
+	if err := params.Validate(); err != nil {
+		writeInvalidQuery(w, err.Error())
+		return
+	}
+	raw, err := h.queries.run(r.Context(), body.ClusterID, command.ActionQueryLogs, params, 0)
+	if err != nil {
+		writeQueryError(w, err)
+		return
+	}
+	var page logsPage
+	if err := json.Unmarshal(raw, &page.QueryResult); err != nil {
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的日志无法解析")
+		return
+	}
+	page.Window, page.MaxRows = window, command.MaxLogRows
+	if next := params.Offset + len(page.Logs); len(page.Logs) > 0 && int64(next) < page.Total && next < command.MaxLogRows {
+		page.NextOffset = &next
+	}
+	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": page})
+}
+
+// logsPage 日志列表的一页：Agent 的结果，加上这一页取的哪段时间、下一页从第几条起
+type logsPage struct {
+	logmodel.QueryResult
+	// Window 这一页取的哪段时间（绝对时刻）：页面暂停刷新、往前翻时按它固定住；按链路查、不带时间窗时为 null
+	Window *logsWindow `json:"window"`
+	// NextOffset 下一页的 offset；没有更早的、或已到 MaxRows 时为 null
+	NextOffset *int `json:"nextOffset"`
+	// MaxRows 最多往前翻到第几条
+	MaxRows int `json:"maxRows"`
+}
+
+type logsWindow struct {
+	From time.Time `json:"from"`
+	To   time.Time `json:"to"`
+}
+
+// pinLogsWindow 日志列表的时间窗定成绝对的起止：给了起止照用；给了 since（或都没给、默认 15 分钟）换成「now 往前多久 → now」；
+// 按链路查、不带时间窗时不加时间条件（返回 nil）
+func pinLogsWindow(p *command.QueryLogsParams, now time.Time) (*logsWindow, string) {
+	if p.StartTime != "" || p.EndTime != "" {
+		from, err1 := time.Parse(time.RFC3339Nano, p.StartTime)
+		to, err2 := time.Parse(time.RFC3339Nano, p.EndTime)
+		if err1 != nil || err2 != nil || to.Before(from) {
+			return nil, "start_time / end_time 要成对、是 RFC 3339 时间，且起点不晚于终点"
+		}
+		p.Since = ""
+		return &logsWindow{From: from.UTC(), To: to.UTC()}, ""
+	}
+	if p.TraceID != "" && p.Since == "" {
+		return nil, ""
+	}
+	since := p.Since
+	if since == "" {
+		since = "15m"
+	}
+	m, ok := parseTimeRangeMinutes(since)
+	if !ok {
+		return nil, "since 格式不合法（如 15m、1h、24h）"
+	}
+	to := now.UTC().Truncate(time.Millisecond)
+	from := to.Add(-time.Duration(m) * time.Minute)
+	p.Since, p.StartTime, p.EndTime = "", from.Format(time.RFC3339Nano), to.Format(time.RFC3339Nano)
+	return &logsWindow{From: from, To: to}, ""
 }
 
 // LogsHistogram GET /api/v2/observe/logs/histogram
@@ -51,46 +153,77 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	}
 	clusterID, ok := requireClusterID(r)
 	if !ok {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
+		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 
 	q := r.URL.Query()
-	params := command.QueryLogsParams{
-		SubAction:  command.LogsHistogram,
-		Service:    q.Get("service"),
-		Level:      q.Get("level"),
-		Scope:      q.Get("scope"),
-		Query:      q.Get("query"),
-		TimeWindow: command.TimeWindow{StartTime: q.Get("start_time"), EndTime: q.Get("end_time")},
+	// 柱图本身 0 级可看；按关键词数等于在读正文（能逐个试出正文里有没有某个词），要 logs.read
+	if q.Get("query") != "" && !middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, middleware.PermLogsRead) {
+		handler.WriteViewError(w, http.StatusForbidden, handler.CodeForbiddenField, "按关键词统计要有查看日志正文的权限")
+		return
 	}
-	if v := q.Get("since"); v != "" {
-		m, ok := parseTimeRangeMinutes(v)
+	params, minutes, msg := histogramWindow(q.Get("since"), q.Get("start_time"), q.Get("end_time"))
+	if msg != "" {
+		writeInvalidQuery(w, msg)
+		return
+	}
+	params.SubAction = command.LogsHistogram
+	params.Service, params.Namespace, params.Level = q.Get("service"), q.Get("namespace"), q.Get("level")
+	params.Scope, params.Query = q.Get("scope"), q.Get("query")
+
+	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
+	if err != nil {
+		writeQueryError(w, err)
+		return
+	}
+	var view struct {
+		logmodel.HistogramResult
+		Window model.DataWindow `json:"window"`
+	}
+	if err := json.Unmarshal(raw, &view.HistogramResult); err != nil {
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的柱图无法解析")
+		return
+	}
+	view.Window = dataWindowOf(params.TimeWindow, time.Now())
+	if params.Since == "" && params.StartTime == "" {
+		view.Window = model.WindowLast(minutes, time.Now()) // 都没给：默认的 15 分钟
+	}
+	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": view})
+}
+
+// histogramWindow 柱图（与日志页那句结论）的时间窗：since 换成分钟数（超过上限按上限），给了起止时刻时照用；
+// minutes 是窗口长度（定缓存期），默认 15 分钟
+func histogramWindow(since, start, end string) (command.QueryLogsParams, int, string) {
+	params := command.QueryLogsParams{TimeWindow: command.TimeWindow{StartTime: start, EndTime: end}}
+	minutes := 15
+	if since != "" {
+		m, ok := parseTimeRangeMinutes(since)
 		if !ok {
-			handler.WriteError(w, http.StatusBadRequest, "since 格式不合法（如 15m、1h、24h）")
-			return
+			return params, 0, "since 格式不合法（如 15m、1h、24h）"
 		}
 		params.Since = fmt.Sprintf("%dm", m)
-	}
-
-	// cacheTTL 根据时间范围决定
-	minutes := 15
-	if since := q.Get("since"); since != "" {
-		if m, valid := parseTimeRangeMinutes(since); valid {
-			minutes = m
-		}
-	} else if st := q.Get("start_time"); st != "" {
-		// 绝对时间：根据跨度计算 cacheTTL
-		if startT, err := time.Parse(time.RFC3339Nano, st); err == nil {
-			if et := q.Get("end_time"); et != "" {
-				if endT, err := time.Parse(time.RFC3339Nano, et); err == nil {
-					minutes = int(endT.Sub(startT).Minutes())
-				}
+		minutes = m
+	} else if start != "" {
+		// 绝对时间：按跨度定缓存期
+		if startT, err := time.Parse(time.RFC3339Nano, start); err == nil {
+			if endT, err := time.Parse(time.RFC3339Nano, end); err == nil {
+				minutes = int(endT.Sub(startT).Minutes())
 			}
 		}
 	}
+	return params, minutes, ""
+}
 
-	h.executeQuery(w, r, clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
+type logsSummaryResponse struct {
+	Message string           `json:"message"`
+	Data    *logsSummaryView `json:"data"`
+}
+
+// logsSummaryView 快照里的日志摘要，带上它数的是哪段时间（Agent 每轮数最近 SummaryWindow）
+type logsSummaryView struct {
+	logmodel.Summary
+	Window model.DataWindow `json:"window"`
 }
 
 // LogsSummary GET /api/v2/observe/logs/summary (Dashboard: 快照直读)
@@ -101,17 +234,19 @@ func (h *ObserveHandler) LogsSummary(w http.ResponseWriter, r *http.Request) {
 	}
 	clusterID, ok := requireClusterID(r)
 	if !ok {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
+		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 
 	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
 	if err != nil || otel == nil || otel.LogsSummary == nil {
-		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
+		writeSnapshotMissing(w, err)
 		return
 	}
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    otel.LogsSummary,
-	})
+	out := *otel.LogsSummary // 快照共用，不改原件
+	if out.LatestAt != nil && out.LatestAt.Unix() <= 0 {
+		out.LatestAt = nil // 旧版 Agent 在没有日志时给纪元起点
+	}
+	view := &logsSummaryView{Summary: out, Window: model.WindowLast(int(logmodel.SummaryWindow/time.Minute), time.Now())}
+	handler.WriteJSON(w, http.StatusOK, logsSummaryResponse{Message: "获取成功", Data: view})
 }

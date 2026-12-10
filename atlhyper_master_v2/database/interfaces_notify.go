@@ -24,6 +24,8 @@ type NotifyAlertRepository interface {
 	// Get 不存在时返回 (nil, nil)
 	Get(ctx context.Context, fingerprint string) (*NotifyAlert, error)
 	ListFiring(ctx context.Context) ([]*NotifyAlert, error)
+	// ListHeldResolved 已结束、恢复通知还压着等稳定的（重启后接着等）
+	ListHeldResolved(ctx context.Context) ([]*NotifyAlert, error)
 	List(ctx context.Context, opts NotifyAlertQueryOpts) ([]*NotifyAlert, error)
 	Count(ctx context.Context, opts NotifyAlertQueryOpts) (int, error)
 	// DeleteResolvedBefore 删除在给定时刻之前结束的告警
@@ -41,6 +43,10 @@ type NotifyDeliveryRepository interface {
 	List(ctx context.Context, opts NotifyDeliveryQueryOpts) ([]*NotifyDelivery, error)
 	Count(ctx context.Context, opts NotifyDeliveryQueryOpts) (int, error)
 	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
+	// LatestByReceiver 每个接收人最近的一条记录（没有接收人的不算）
+	LatestByReceiver(ctx context.Context) ([]*NotifyDelivery, error)
+	// GetMessage 一条记录发出去的消息；没有这条记录为 (nil, nil)，有记录但没存过消息时各项为空串
+	GetMessage(ctx context.Context, id int64) (*NotifyDeliveryMessage, error)
 }
 
 // NotifyReceiverRepository 接收人。配置整体加密落库，读出时解密
@@ -114,6 +120,7 @@ type NotifyAlertDialect interface {
 	Upsert(alert *NotifyAlert) (query string, args []any)
 	SelectByFingerprint(fingerprint string) (query string, args []any)
 	SelectFiring() (query string, args []any)
+	SelectHeldResolved() (query string, args []any)
 	List(opts NotifyAlertQueryOpts) (query string, args []any)
 	Count(opts NotifyAlertQueryOpts) (query string, args []any)
 	DeleteResolvedBefore(before time.Time) (query string, args []any)
@@ -128,6 +135,8 @@ type NotifyDeliveryDialect interface {
 	List(opts NotifyDeliveryQueryOpts) (query string, args []any)
 	Count(opts NotifyDeliveryQueryOpts) (query string, args []any)
 	DeleteBefore(before time.Time) (query string, args []any)
+	LatestByReceiver() (query string, args []any)
+	SelectMessage(id int64) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*NotifyDelivery, error)
 }
 

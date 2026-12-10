@@ -3,12 +3,16 @@ package aiops
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 )
 
@@ -17,14 +21,24 @@ type stubIncidentQuery struct {
 	service.Query
 	incidents []*aiops.Incident
 	detail    *aiops.IncidentDetail
+	detailErr error
+	target    *model.ConditionTargetView
+}
+
+func (s *stubIncidentQuery) GetIncidentConditionTarget(context.Context, *aiops.Incident) *model.ConditionTargetView {
+	return s.target
 }
 
 func (s *stubIncidentQuery) GetAIOpsIncidents(context.Context, aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
 	return s.incidents, len(s.incidents), nil
 }
 
+func (s *stubIncidentQuery) GetAIOpsIncidentCounts(context.Context, string, bool) (*aiops.IncidentCounts, error) {
+	return &aiops.IncidentCounts{}, nil
+}
+
 func (s *stubIncidentQuery) GetAIOpsIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {
-	return s.detail, nil
+	return s.detail, s.detailErr
 }
 
 func closedWorkloadIncident() aiops.Incident {
@@ -95,7 +109,9 @@ func TestIncidentDetail_ExposesSubjectFields(t *testing.T) {
 	}
 	h := NewAIOpsIncidentHandler(&stubIncidentQuery{detail: detail})
 
-	body := serveJSON(t, h.Detail, "/api/v2/aiops/incidents/inc-1")
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/aiops/incidents/{id}", h.Detail)
+	body := serveJSON(t, mux.ServeHTTP, "/api/v2/aiops/incidents/inc-1")
 
 	assertSubjectFields(t, body)
 	// 风险值的刻度约定不变：详情里是 [0, 100]
@@ -140,5 +156,86 @@ func TestScaleIncidents_PeakRiskToPercent(t *testing.T) {
 	patterns := ScaleIncidentPatterns([]*aiops.IncidentPattern{{EntityKey: "shop/deployment/api", Incidents: src}})
 	if patterns[0].Incidents[0].PeakRisk != 75 {
 		t.Errorf("事件模式的 peakRisk = %v，期望 75", patterns[0].Incidents[0].PeakRisk)
+	}
+}
+
+// 访客看不到谁在处理、谁转交给谁与留言；1 级看得到
+func TestIncidentDetail_OperatorsByLevel(t *testing.T) {
+	inc := closedWorkloadIncident()
+	inc.Owner = &aiops.IncidentOwner{UserID: 7, Name: "alice"}
+	detail := &aiops.IncidentDetail{Incident: inc,
+		TimelineView: []aiops.IncidentTimelineItem{{Kind: aiops.TimelineItemHandedOff, Actor: "alice", Target: "bob", Note: "交给你了"}}}
+	h := NewAIOpsIncidentHandler(&stubIncidentQuery{detail: detail, incidents: []*aiops.Incident{&inc}})
+	serve := func(level int, path string, handle http.HandlerFunc, pattern string) string {
+		mux := http.NewServeMux()
+		mux.HandleFunc(pattern, handle)
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: level}))
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+	for _, c := range []struct {
+		path, pattern string
+		handle        http.HandlerFunc
+	}{
+		{"/api/v2/aiops/incidents/inc-1", "GET /api/v2/aiops/incidents/{id}", h.Detail},
+		{"/api/v2/aiops/incidents?cluster_id=c1", "GET /api/v2/aiops/incidents", h.List},
+	} {
+		guest := serve(middleware.RoleMember, c.path, c.handle, c.pattern)
+		for _, leak := range []string{"alice", "bob", "交给你了"} {
+			if strings.Contains(guest, leak) {
+				t.Errorf("%s 访客响应里不应出现 %q：%s", c.path, leak, guest)
+			}
+		}
+		if viewer := serve(middleware.RoleViewer, c.path, c.handle, c.pattern); !strings.Contains(viewer, "alice") {
+			t.Errorf("%s 1 级应看得到处理人：%s", c.path, viewer)
+		}
+	}
+}
+
+// 处理人是不是看的人自己（页面据此不再显示「我来处理」）：详情与列表都按请求的人填
+func TestIncidentDetail_OwnerMine(t *testing.T) {
+	inc := closedWorkloadIncident()
+	inc.Owner = &aiops.IncidentOwner{UserID: 7, Name: "alice"}
+	detail := &aiops.IncidentDetail{Incident: inc}
+	h := NewAIOpsIncidentHandler(&stubIncidentQuery{detail: detail, incidents: []*aiops.Incident{&inc}})
+	serve := func(user int64, path string, handle http.HandlerFunc, pattern string) string {
+		mux := http.NewServeMux()
+		mux.HandleFunc(pattern, handle)
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: user, Username: "u", Level: middleware.RoleOperator}))
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+	for _, c := range []struct {
+		path, pattern string
+		handle        http.HandlerFunc
+	}{
+		{"/api/v2/aiops/incidents/inc-1", "GET /api/v2/aiops/incidents/{id}", h.Detail},
+		{"/api/v2/aiops/incidents?cluster_id=c1", "GET /api/v2/aiops/incidents", h.List},
+	} {
+		if body := serve(7, c.path, c.handle, c.pattern); !strings.Contains(body, `"mine":true`) {
+			t.Errorf("%s 处理人自己看：%s", c.path, body)
+		}
+		if body := serve(8, c.path, c.handle, c.pattern); !strings.Contains(body, `"mine":false`) {
+			t.Errorf("%s 别人看：%s", c.path, body)
+		}
+	}
+	if inc.Owner.Mine || detail.Owner.Mine {
+		t.Error("不应改查询给的原对象")
+	}
+}
+
+// 0 级可调的接口出错时不把内部错误原文（库路径、SQL 等）返回给看的人
+func TestIncidentDetail_InternalErrorNotLeaked(t *testing.T) {
+	h := NewAIOpsIncidentHandler(&stubIncidentQuery{detailErr: errors.New("sqlite: no such column: secret_col in /var/lib/atlhyper/db")})
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/aiops/incidents/{id}", h.Detail)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-1", nil))
+	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "sqlite") || strings.Contains(rec.Body.String(), "/var/lib") {
+		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 }

@@ -106,15 +106,15 @@ func selfRisk(key string, rFinal float64) *aiops.SubjectRisk {
 }
 
 func (f *fixture) evaluate(risks ...*aiops.SubjectRisk) {
-	f.evaluateIn(testCluster, nil, risks...)
+	f.evaluateIn(testCluster, risks...)
 }
 
-func (f *fixture) evaluateIn(clusterID string, clusterRisk *aiops.ClusterRisk, risks ...*aiops.SubjectRisk) {
+func (f *fixture) evaluateIn(clusterID string, risks ...*aiops.SubjectRisk) {
 	bySubject := make(map[string]*aiops.SubjectRisk, len(risks))
 	for _, r := range risks {
 		bySubject[r.SubjectKey] = r
 	}
-	f.sm.Evaluate(f.ctx, clusterID, bySubject, clusterRisk)
+	f.sm.Evaluate(f.ctx, clusterID, bySubject)
 }
 
 // hold 同一份风险持续 d：先评估一次，拨钟，再评估一次
@@ -237,11 +237,11 @@ func TestHealthyToWarning_ConditionResets(t *testing.T) {
 func TestSameSubjectKeyInTwoClusters_IndependentEntries(t *testing.T) {
 	f := newFixture(t)
 
-	f.evaluateIn("cluster-a", nil, selfRisk(svc, 0.4))
-	f.evaluateIn("cluster-b", nil, selfRisk(svc, 0))
+	f.evaluateIn("cluster-a", selfRisk(svc, 0.4))
+	f.evaluateIn("cluster-b", selfRisk(svc, 0))
 	f.clock.Advance(3 * time.Minute)
-	f.evaluateIn("cluster-a", nil, selfRisk(svc, 0.4))
-	f.evaluateIn("cluster-b", nil, selfRisk(svc, 0))
+	f.evaluateIn("cluster-a", selfRisk(svc, 0.4))
+	f.evaluateIn("cluster-b", selfRisk(svc, 0))
 
 	entryA, entryB := f.sm.GetEntry("cluster-a", svc), f.sm.GetEntry("cluster-b", svc)
 	if entryA == nil || entryA.CurrentState != aiops.StateWarning || entryA.ClusterID != "cluster-a" {
@@ -306,21 +306,6 @@ func TestWarningToIncident_AfterFiveMinutes(t *testing.T) {
 	}
 	if entry := f.sm.GetEntry(testCluster, svc); !entry.ReachedIncident {
 		t.Error("条目应记下升级过")
-	}
-}
-
-// 主体风险不到 0.5，但集群风险 > 80 也会升级
-func TestWarningToIncident_ClusterRiskTrigger(t *testing.T) {
-	f := newFixture(t)
-	f.openWarning(svc, 0.3)
-	critical := &aiops.ClusterRisk{Risk: 85}
-
-	f.evaluateIn(testCluster, critical, selfRisk(svc, 0.3))
-	f.clock.Advance(5 * time.Minute)
-	f.evaluateIn(testCluster, critical, selfRisk(svc, 0.3))
-
-	if f.state(svc) != aiops.StateIncident {
-		t.Fatalf("集群风险 > 80 应升级，实际 %s", f.state(svc))
 	}
 }
 
@@ -401,13 +386,13 @@ func TestIncidentToRecovery_AfterTenMinutes(t *testing.T) {
 
 // ==================== 复发 ====================
 
-// 升级过的事件：观察期内风险一回到 0.2 以上立即复发
+// 升级过的事件：恢复后不到 1 小时风险一回到 0.2 以上立即复发（满 1 小时另开一起，见 reopen_test.go）
 func TestRecurrence_EscalatedIncidentImmediate(t *testing.T) {
 	f := newFixture(t)
 	f.openIncident(svc, 0.6)
 	f.recover(svc, 10*time.Minute)
 
-	f.clock.Advance(20 * time.Hour)
+	f.clock.Advance(30 * time.Minute)
 	f.evaluate(selfRisk(svc, 0.3))
 
 	if f.state(svc) != aiops.StateWarning {
@@ -467,21 +452,21 @@ func TestRecurrence_NeverEscalatedBlipIgnored(t *testing.T) {
 	}
 }
 
-// 近 24 小时发生次数：超过 24 小时的滑出
+// 近 24 小时发生次数：超过 24 小时的滑出（只到警告的事件隔几小时仍并在同一起，按它数）
 func TestOccurrences24h_SlidesOut(t *testing.T) {
 	f := newFixture(t)
-	f.openIncident(svc, 0.6) // 建事件：第 0 小时
-	f.recover(svc, 10*time.Minute)
+	f.openWarning(svc, 0.3) // 建事件：第 0 小时
+	f.recover(svc, 5*time.Minute)
 
 	f.clock.Set(testEpoch.Add(10 * time.Hour))
-	f.evaluate(selfRisk(svc, 0.3)) // 第 10 小时复发
+	f.hold(2*time.Minute, selfRisk(svc, 0.3)) // 第 10 小时复发
 	if got := f.handler.last(t); got.Kind != aiops.TransitionRecurred || got.Occurrences24h != 2 {
 		t.Fatalf("第 10 小时复发：近 24 小时应为 2 次，实际 %+v", got)
 	}
 	f.recover(svc, 5*time.Minute)
 
 	f.clock.Set(testEpoch.Add(30 * time.Hour))
-	f.evaluate(selfRisk(svc, 0.3)) // 第 30 小时复发：建事件那次已滑出
+	f.hold(2*time.Minute, selfRisk(svc, 0.3)) // 第 30 小时复发：建事件那次已滑出
 
 	got := f.handler.last(t)
 	if got.Kind != aiops.TransitionRecurred || got.Recurrence != 2 {
@@ -685,15 +670,14 @@ func TestSeverity_FoldedIntoStateTransition(t *testing.T) {
 	f := newFixture(t)
 	f.openWarning(svc, 0.3) // low
 
-	// 集群风险触发升级的那一轮，主体风险同时落入 medium
-	critical := &aiops.ClusterRisk{Risk: 85}
-	f.evaluateIn(testCluster, critical, selfRisk(svc, 0.45))
+	// 开始满足升级条件的那一轮落入 medium（单独升档）；升级的那一轮同时落入 high：并进升级那一条
+	f.evaluate(selfRisk(svc, 0.55))
 	f.clock.Advance(5 * time.Minute)
-	f.evaluateIn(testCluster, critical, selfRisk(svc, 0.55))
+	f.evaluate(selfRisk(svc, 0.75))
 
-	f.wantKinds(aiops.TransitionCreated, aiops.TransitionEscalated)
-	if got := f.handler.last(t); got.Severity != "medium" {
-		t.Errorf("升级那一条应带上新的峰值严重度 medium: %+v", got)
+	f.wantKinds(aiops.TransitionCreated, aiops.TransitionSeverityRaised, aiops.TransitionEscalated)
+	if got := f.handler.last(t); got.Severity != "high" {
+		t.Errorf("升级那一条应带上新的峰值严重度 high: %+v", got)
 	}
 }
 
@@ -732,23 +716,80 @@ func TestPeakRisk_TracksHighestSeen(t *testing.T) {
 	}
 }
 
-// 升级时领头实体换了：变化带上当前的领头
-func TestRootCause_FollowsCurrentLead(t *testing.T) {
+// onsetMember 带「开始出问题的时刻」的成员（风险评分器记下的首次异常时间）
+func onsetMember(entityKey string, rFinal float64, onset time.Time) *aiops.EntityRisk {
+	return &aiops.EntityRisk{EntityKey: entityKey, RFinal: rFinal, FirstAnomaly: onset.Unix()}
+}
+
+// 滚动更新后新起的 Pod：健康时、出问题时（出问题比源头晚）都不取代建事件时的源头；变化与条目都带着原来的源头
+func TestRootCause_NewPodDoesNotReplaceSource(t *testing.T) {
 	f := newFixture(t)
-	f.hold(2*time.Minute, subjectRisk(api, member("shop/pod/api-old", 0.6)))
+	old := onsetMember("shop/pod/api-old", 0.6, testEpoch)
+	f.hold(2*time.Minute, subjectRisk(api, old))
 	if got := f.handler.last(t).RootCause; got != "shop/pod/api-old" {
-		t.Fatalf("建事件时的领头应是 api-old，实际 %s", got)
+		t.Fatalf("建事件时的源头应是 api-old，实际 %s", got)
+	}
+	f.hold(5*time.Minute, subjectRisk(api, old))
+	if f.state(api) != aiops.StateIncident {
+		t.Fatalf("前置条件：应升级为事件中，实际 %s", f.state(api))
 	}
 
-	// 滚动更新后 Pod 换了名字
-	f.hold(5*time.Minute, subjectRisk(api, member("shop/pod/api-new", 0.6)))
+	// 方案滚动出新 Pod：旧 Pod 不在了，新 Pod 健康（风险 0）
+	f.hold(11*time.Minute, subjectRisk(api, member("shop/pod/api-new", 0)))
+	if f.state(api) != aiops.StateRecovery {
+		t.Fatalf("前置条件：应进入恢复观察，实际 %s", f.state(api))
+	}
+	if entry := f.sm.GetEntry(testCluster, api); entry.RootCause != "shop/pod/api-old" {
+		t.Fatalf("健康的新 Pod 不当源头，实际 %s", entry.RootCause)
+	}
 
+	// 新 Pod 之后出了问题（复发）：它开始出问题的时刻比源头晚，源头不换
+	f.clock.Advance(10 * time.Minute)
+	f.evaluate(subjectRisk(api, onsetMember("shop/pod/api-new", 0.6, f.clock.Now())))
 	got := f.handler.last(t)
-	if got.Kind != aiops.TransitionEscalated || got.RootCause != "shop/pod/api-new" {
-		t.Errorf("升级时领头应换成 api-new: %+v", got)
+	if got.Kind != aiops.TransitionRecurred || got.RootCause != "shop/pod/api-old" {
+		t.Errorf("复发时源头仍应是 api-old: %+v", got)
 	}
-	if entry := f.sm.GetEntry(testCluster, api); entry.RootCause != "shop/pod/api-new" {
-		t.Errorf("条目应记下当前领头，实际 %s", entry.RootCause)
+	if entry := f.sm.GetEntry(testCluster, api); entry.RootCause != "shop/pod/api-old" {
+		t.Errorf("条目的源头不换，实际 %s", entry.RootCause)
+	}
+}
+
+// 出问题更早的成员成了领头：源头换成它（升级、严重度升高时带出）
+func TestRootCause_EarlierMemberReplaces(t *testing.T) {
+	f := newFixture(t)
+	a := onsetMember("shop/pod/api-a", 0.3, testEpoch)
+	early := onsetMember("shop/pod/api-b", 0.1, testEpoch.Add(-5*time.Minute)) // 比 a 早 5 分钟出问题，但风险低
+	f.hold(2*time.Minute, subjectRisk(api, a, early))
+	if got := f.handler.last(t).RootCause; got != "shop/pod/api-a" {
+		t.Fatalf("建事件时取领头 api-a，实际 %s", got)
+	}
+
+	// b 的风险涨上来成了领头：它出问题更早，源头换成 b
+	f.hold(5*time.Minute, subjectRisk(api, a, onsetMember("shop/pod/api-b", 0.7, testEpoch.Add(-5*time.Minute))))
+	got := f.handler.last(t)
+	if got.Kind != aiops.TransitionEscalated || got.RootCause != "shop/pod/api-b" {
+		t.Errorf("升级时源头应换成出问题更早的 api-b: %+v", got)
+	}
+
+	// 一个后来才出问题的成员风险更高：源头不换
+	f.hold(time.Minute, subjectRisk(api, a, onsetMember("shop/pod/api-b", 0.7, testEpoch.Add(-5*time.Minute)), onsetMember("shop/pod/api-c", 0.95, f.clock.Now())))
+	if got := f.handler.last(t); got.Kind != aiops.TransitionSeverityRaised || got.RootCause != "shop/pod/api-b" {
+		t.Errorf("后出问题的成员风险再高也不当源头: %+v", got)
+	}
+}
+
+// 从库里恢复的条目（源头的时刻取事件开始）：之后新出现的成员不取代它
+func TestRootCause_RestoredEntryKeepsSource(t *testing.T) {
+	f := newFixture(t)
+	f.sm.RestoreEntry(&aiops.StateMachineEntry{
+		ClusterID: testCluster, SubjectKey: api, CurrentState: aiops.StateIncident, IncidentID: "inc-9",
+		ReachedIncident: true, Severity: "high", PeakRisk: 0.75, RootCause: "shop/pod/api-old",
+		RootOnset: testEpoch.Add(-time.Hour).Unix(),
+	})
+	f.hold(2*time.Minute, subjectRisk(api, onsetMember("shop/pod/api-new", 0.95, f.clock.Now())))
+	if got := f.handler.last(t); got.Kind != aiops.TransitionSeverityRaised || got.RootCause != "shop/pod/api-old" {
+		t.Errorf("恢复的条目源头不换: %+v", got)
 	}
 }
 
@@ -762,7 +803,7 @@ func TestCleanupStaleEntries_ClosesAsStale(t *testing.T) {
 	// 35 分钟里本集群没有任何评估（Agent 断连）；只有另一个集群还在上报。
 	// 本集群还在上报、只是主体不在了的情况是「对象已删除」，见 subject_gone_test.go
 	f.clock.Advance(35 * time.Minute)
-	f.evaluateIn("cluster-2", nil, selfRisk("shop/service/fresh", 0.3))
+	f.evaluateIn("cluster-2", selfRisk("shop/service/fresh", 0.3))
 
 	f.sm.CleanupStaleEntries(f.ctx, 30*time.Minute)
 
@@ -809,8 +850,8 @@ func TestFullLifecycle(t *testing.T) {
 	f := newFixture(t)
 	f.openIncident(svc, 0.6)
 	f.recover(svc, 10*time.Minute)
-	f.clock.Advance(time.Hour)
-	f.evaluate(selfRisk(svc, 0.75)) // 复发，同时落入 high
+	f.clock.Advance(30 * time.Minute)
+	f.evaluate(selfRisk(svc, 0.75)) // 恢复后不到 1 小时：复发，同时落入 high
 	f.recover(svc, 5*time.Minute)
 	f.clock.Advance(48 * time.Hour)
 	f.sm.CheckRecoveryToStable(f.ctx)
@@ -855,7 +896,7 @@ func TestEpisodeStartedAt_CarriedThroughAndResetOnRecurrence(t *testing.T) {
 		t.Errorf("恢复的变化仍带这一轮的起点，实际 %v", got.EpisodeStartedAt)
 	}
 
-	f.clock.Advance(time.Hour)
+	f.clock.Advance(30 * time.Minute)
 	f.evaluate(selfRisk(svc, 0.3))
 	recurred := f.handler.last(t)
 	if recurred.Kind != aiops.TransitionRecurred || !recurred.EpisodeStartedAt.Equal(recurred.At) {

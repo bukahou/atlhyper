@@ -19,7 +19,13 @@ LABEL stage=builder
 WORKDIR /app
 
 COPY go.mod go.sum ./
-RUN go mod download
+# 下载依赖偶有网络抖动（模块代理返回 HTTP/2 流错误等），失败时等 10 秒重试，三次都失败才中止构建
+RUN for attempt in 1 2 3; do \
+      go mod download && exit 0; \
+      echo "go mod download 失败（第 ${attempt} 次），10 秒后重试" >&2; \
+      sleep 10; \
+    done; \
+    exit 1
 
 COPY . .
 
@@ -29,7 +35,10 @@ ENV CGO_ENABLED=0
 ENV GOOS=linux
 ENV GOARCH=$TARGETARCH
 
-RUN go build -ldflags="-s -w" -o atlhyper-agent ./cmd/atlhyper_agent_v2/main.go
+# 版本与镜像标签一致：由流水线传入；本地构建不传时为 local
+ARG VERSION=local
+ARG COMMIT=
+RUN go build -ldflags="-s -w -X AtlHyper/common/buildinfo.version=${VERSION} -X AtlHyper/common/buildinfo.commit=${COMMIT}" -o atlhyper-agent ./cmd/atlhyper_agent_v2/main.go
 
 # -----------------------------------------------------------------------------
 # Stage 2: Runtime (使用 scratch 最小镜像)

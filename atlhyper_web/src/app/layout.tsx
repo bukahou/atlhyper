@@ -1,25 +1,26 @@
 import type { Metadata } from "next";
-import "@/styles/globals.css";
-import { Providers } from "./providers";
+import "@/ui/styles/app.css";
+import "@/ui/styles/pages.css";
+import { uiFontVariables } from "@/ui/fonts";
+import { THEME_BOOT_SRC } from "@/ui/theme-boot";
+import { NextProviders } from "./providers";
 
-// 图标不在此声明 —— 走 Next.js 的文件约定（同目录 icon.svg / icon.png / apple-icon.png）。
-// 手写 icons 字段会覆盖文件约定，反而丢掉 apple-icon 与 svg 的优先级。
-// 图标从 config/clusters/requiem/assets/branding/ 的矢量主源生成，⛔ 不要在本仓手改：
-//   python3 generate.py --color '#14B8A6' --style metal --out <此目录> --sizes 512,180
 export const metadata: Metadata = {
-  title: "AtlHyper - Kubernetes Monitoring Platform",
-  description: "AtlHyper Kubernetes 监控平台",
+  title: "AtlHyper",
+  description: "AtlHyper：从现象一环一环追到源头的监控平台",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+/** 根布局：样式、字体、Provider（主题、语言、取数、会话） */
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh" suppressHydrationWarning>
-      <body className="antialiased">
-        <Providers>{children}</Providers>
+    <html lang="zh" data-theme="dark" suppressHydrationWarning className={uiFontVariables}>
+      <head>
+        {/* 同步加载：要在首次绘制前设好主题，不能 async / defer（文件很小、同源） */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts -- 阻塞到主题设好正是目的 */}
+        <script src={THEME_BOOT_SRC} />
+      </head>
+      <body>
+        <NextProviders>{children}</NextProviders>
       </body>
     </html>
   );

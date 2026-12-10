@@ -196,27 +196,30 @@ Agent ──▶ Periodic Heartbeat ──▶ Master (connection state maintenanc
 export MASTER_ADMIN_USERNAME=admin
 export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
+export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 cd cmd/atlhyper_master_v2
 go run main.go
 # Gateway: :8080, AgentSDK: :8081
 ```
 
-**2. Start Agent (in K8s cluster)**
-```bash
-# Cluster ID auto-detected (kube-system UID), or specify via environment variable
-export AGENT_MASTER_URL=http://<MASTER_IP>:8081
-# export AGENT_CLUSTER_ID=my-cluster  # Optional, auto-detected by default
-
-cd cmd/atlhyper_agent_v2
-go run main.go
-```
-
-**3. Start Web**
+**2. Start Web**
 ```bash
 cd atlhyper_web
 npm install && npm run dev
 # Access: http://localhost:3000
+```
+
+**3. Register the cluster and start Agent (in K8s cluster)**
+
+Sign in as the admin, open Admin → Cluster registry, register the cluster ID, then issue a token (shown only once). The Agent refuses to start without a token.
+```bash
+export AGENT_MASTER_URL=http://<MASTER_IP>:8081
+export AGENT_CLUSTER_ID=my-cluster          # Must match the registered cluster ID exactly
+export AGENT_MASTER_TOKEN=<issued-token>
+
+cd cmd/atlhyper_agent_v2
+go run main.go
 ```
 
 ### Configuration Reference
@@ -227,23 +230,40 @@ npm install && npm run dev
 |----------|----------|---------|-------------|
 | `MASTER_ADMIN_USERNAME` | Yes | - | Admin username |
 | `MASTER_ADMIN_PASSWORD` | Yes | - | Admin password |
-| `MASTER_JWT_SECRET` | Yes | - | JWT signing key |
+| `MASTER_JWT_SECRET` | Yes | - | JWT signing key; at least 32 bytes |
+| `MASTER_ENCRYPTION_KEY` | Yes | - | Key for encrypting stored credentials (model API keys, notification settings); at least 32 bytes |
+| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | No | - | Comma-separated old keys used only for decryption while rotating `MASTER_ENCRYPTION_KEY`; data is re-encrypted with the current key on startup |
+| `MASTER_SESSION_ACCESS_TTL` | No | `15m` | Lifetime of the web access token. The page renews it in the background with the refresh token (an `HttpOnly` cookie), so staying active never logs you out (1m–1h) |
+| `MASTER_SESSION_IDLE_TIMEOUT` | No | `168h` | A login not used for this long expires (at least 10m, at most `MASTER_SESSION_MAX_LIFETIME`) |
+| `MASTER_SESSION_MAX_LIFETIME` | No | `720h` | A login must be renewed by signing in again after this long, however active it is (at most 1 year). Logging out or disabling an account ends logins immediately |
 | `MASTER_GATEWAY_PORT` | No | `8080` | Web/API port |
 | `MASTER_AGENTSDK_PORT` | No | `8081` | Agent data port |
+| `MASTER_MCP_PORT` | No | `0` | MCP endpoint port for external AI clients (`/mcp`, Streamable HTTP, read-only tools); `0` disables it. Every request must carry an access token issued to a service account (Admin → Service accounts), or, when `MASTER_MCP_OAUTH_*` are set, an access token from that authorization server |
+| `MASTER_MCP_RATE_LIMIT_PER_MINUTE` | No | `120` | MCP requests per minute per service-account token or per member |
+| `MASTER_MCP_MAX_RESULT_CHARS` | No | `20000` | Maximum characters of one MCP tool result; longer results are truncated and flagged |
+| `MASTER_MCP_OAUTH_ISSUER` | No | - | Issuer of the OAuth authorization server whose access tokens the MCP endpoint accepts (JWT access tokens per RFC 9068, `RS256`, scope `read`). Set all three `MASTER_MCP_OAUTH_*` or none; with them set, MCP clients such as Claude Code connect by signing in and approving instead of using a service-account token. The token's `iss` must equal this value exactly. The token's `iss` + `sub` must match an identity created by web sign-in (`MASTER_OIDC_ISSUER`, same value), so a person signs in to the web once first; tools follow that member's current role, and disabled or unknown members are refused |
+| `MASTER_MCP_OAUTH_JWKS_URL` | No | - | JWKS URL of that issuer (`https`); keys are cached for at most one hour |
+| `MASTER_MCP_OAUTH_RESOURCE` | No | - | Resource identifier of this MCP endpoint: exactly the URL clients connect to (e.g. `https://mcp.example.com/mcp`, no trailing slash). Tokens must carry it as `aud`. Protected resource metadata (RFC 9728) is served at `/.well-known/oauth-protected-resource/<path>` and at `/.well-known/oauth-protected-resource` |
 | `MASTER_PUBLIC_URL` | No | - | Address users open this system at (e.g. `https://atlhyper.example.com`). Used to put an incident link in notifications; when unset, notifications carry no link |
 | `MASTER_TIMEZONE` | No | `UTC` | Time zone (IANA name, e.g. `Asia/Tokyo`) used to display times in notification messages. Storage and APIs always use UTC; an invalid name falls back to UTC |
-| `MASTER_AGENT_AUTH_MODE` | No | `warn` | Agent token authentication: `off` / `warn` (accept requests without a valid token, log a warning) / `enforce` (reject them). Any other value fails startup |
+| `MASTER_AGENT_AUTH_MODE` | No | `enforce` | Agent token authentication: `off` / `warn` (accept requests without a valid token, log a warning) / `enforce` (reject them). Any other value fails startup |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | No | `256` | Maximum size of a single snapshot in MB (applies before and after decompression) |
 | `MASTER_LOG_LEVEL` | No | `info` | Log level |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | - | OTLP endpoint for AtlHyper's own traces and runtime metrics (standard OpenTelemetry variable). When unset, AtlHyper itself does not appear under "AI apps" or in a service's "Runtime" tab |
+| `MASTER_PPROF_PORT` | No | `0` | Port serving only `/debug/pprof/`, so the Agent can capture profiles of the Master on demand; `0` disables it |
+| `MASTER_AI_GITHUB_PRIVATE_REPOS` | No | - | Private repositories (`owner/repo`, comma-separated) the AI's GitHub tools may read; empty = public repositories only. Do not list repositories that hold credentials |
 
 #### Agent Environment Variables
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `AGENT_MASTER_URL` | Yes | - | Master AgentSDK URL |
-| `AGENT_MASTER_TOKEN` | No | - | Cluster token issued by Master (Admin → cluster registry). Sent as `Authorization: Bearer` on every request; required when Master runs in `enforce` mode. Treat as a credential |
+| `AGENT_MASTER_TOKEN` | Yes | - | Cluster token issued by Master (Admin → cluster registry). Sent as `Authorization: Bearer` on every request; the Agent refuses to start without it. Treat as a credential |
 | `AGENT_CLUSTER_ID` | No | Auto-detected | Unique cluster identifier (defaults to kube-system UID) |
 | `AGENT_CLICKHOUSE_DSN` | No | - | ClickHouse connection URL (enables OTel queries) |
+| `AGENT_PROBE_INTERVAL` | No | `30s` | How often the external prober checks which domains are due (each domain's own interval is configured in Master, minimum 30s) |
+| `AGENT_PROBE_TIMEOUT` | No | `10s` | Upper bound of one probe |
+| `AGENT_PROBE_CONFIG_INTERVAL` | No | `60s` | How often the Agent pulls probe settings from Master and re-reads the routes |
 
 ---
 
@@ -284,7 +304,7 @@ atlhyper/
 ├── model_v3/               # Shared Models (cluster/agent/metrics/slo/command/apm/log)
 ├── common/                 # Utility Packages (logger/crypto/gzip)
 ├── cmd/                    # Entry Points
-└── docs/                   # Documentation
+└── docs/                   # Screenshots & translations
 ```
 
 ---

@@ -6,12 +6,14 @@
  */
 
 /** 严重度四档，与 AIOps 事件一致；顺序从低到高 */
+import type { components } from "./api.gen";
+
 export type NotifySeverity = "low" | "medium" | "high" | "critical";
 export const NOTIFY_SEVERITIES: readonly NotifySeverity[] = ["low", "medium", "high", "critical"];
 
 /** 告警来源：AIOps 事件 / Agent 心跳 / 旧的逐条 K8s Warning 事件 */
-export type NotifyAlertSource = "incident" | "heartbeat" | "k8s_event";
-export const NOTIFY_ALERT_SOURCES: readonly NotifyAlertSource[] = ["incident", "heartbeat", "k8s_event"];
+export type NotifyAlertSource = "incident" | "heartbeat" | "k8s_event" | "probe";
+export const NOTIFY_ALERT_SOURCES: readonly NotifyAlertSource[] = ["incident", "heartbeat", "k8s_event", "probe"];
 
 // ============================================================
 // 通知策略
@@ -32,6 +34,12 @@ export interface NotifyPolicy {
   k8sEventAlertsEnabled: boolean;
   /** 没有规则命中时发给谁；空 = 全部已启用的接收人 */
   defaultReceiverIds: number[];
+  /** 恢复通知发出后多久内又触发算反复（秒）；0 = 不合并 */
+  reoccurWindowSeconds: number;
+  /** 反复中的恢复通知要稳定多久才发（秒） */
+  reoccurSettleSeconds: number;
+  /** 「反复出现」至多多久一条（秒） */
+  reoccurNoticeIntervalSeconds: number;
 }
 
 // ============================================================
@@ -40,7 +48,7 @@ export interface NotifyPolicy {
 
 export type NotifyAlertStatus = "firing" | "resolved";
 /** 告警最近一次变化 */
-export type NotifyAlertKind = "firing" | "escalated" | "recurred" | "flapping" | "resolved";
+type NotifyAlertKind = "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "reoccurring";
 
 export interface NotifyAlert {
   fingerprint: string;
@@ -67,8 +75,19 @@ export interface NotifyAlert {
   silencedBy: number;
 }
 
-/** 一条送达记录对应的变化；repeat = 重复提醒 */
-export type NotifyDeliveryKind = NotifyAlertKind | "repeat";
+/** 说明类消息的种类：事件处理过程中的一步（与后端 aiops.ActivityKinds 一一对应） */
+type NotifyNoticeKind =
+  | "owner_claimed"
+  | "owner_handed_off"
+  | "owner_released"
+  | "plan_auto_executed"
+  | "plan_succeeded"
+  | "plan_failed"
+  | "plan_rolled_back"
+  | "plan_rollback_failed";
+
+/** 一条送达记录对应的变化；repeat = 重复提醒；说明类消息的指纹是 notice:<编号> */
+export type NotifyDeliveryKind = NotifyAlertKind | "repeat" | NotifyNoticeKind;
 export type NotifyDeliveryStatus = "pending" | "success" | "failed" | "abandoned" | "no-receiver";
 export const NOTIFY_DELIVERY_STATUSES: readonly NotifyDeliveryStatus[] = [
   "pending",
@@ -78,28 +97,12 @@ export const NOTIFY_DELIVERY_STATUSES: readonly NotifyDeliveryStatus[] = [
   "no-receiver",
 ];
 
-export interface NotifyDelivery {
-  id: number;
-  batchId: string;
-  fingerprint: string;
-  alertTitle: string;
-  /** 接收人删除后记录仍可读，所以名称与类型随记录保存 */
-  receiverId: number;
-  receiverName: string;
-  receiverType: string;
-  kind: NotifyDeliveryKind;
-  status: NotifyDeliveryStatus;
-  attempts: number;
-  lastError: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-/** 一页结果：列表 + 符合条件的总数 */
-export interface NotifyPage<T> {
-  items: T[];
-  total: number;
-}
+/** 一条发送记录（由 api/openapi.yaml 生成）；接收人删除后记录仍可读，名称与类型随记录保存 */
+export type NotifyDelivery = components["schemas"]["NotifyDelivery"];
+/** 一条发送记录发出去的消息（标题、正文、格式）；改版前的记录 stored 为 false */
+export type NotifyDeliveryMessage = components["schemas"]["NotifyDeliveryMessage"];
+/** 失败的类别；没有失败为空串 */
+export type NotifyDeliveryErrorKind = NotifyDelivery["errorKind"];
 
 // ============================================================
 // 接收人
@@ -118,16 +121,8 @@ export interface NotifyEmailRecipients {
 /**
  * 接收人（列表项）。凭据只写不读：Webhook 地址永不返回，只返回「是否已配置」。
  */
-export interface NotifyReceiver {
-  id: number;
-  name: string;
-  type: NotifyReceiverType;
-  enabled: boolean;
-  slack?: { webhookConfigured: boolean };
-  email?: NotifyEmailRecipients;
-  createdAt: string;
-  updatedAt: string;
-}
+/** 一个接收人（由 api/openapi.yaml 生成）：不含凭据；lastDelivery 是最近一次发给它的结果 */
+export type NotifyReceiver = components["schemas"]["NotifyReceiver"];
 
 /**
  * 新建 / 修改接收人的请求体。
@@ -192,8 +187,19 @@ export interface NotifyRuleBody {
   repeatIntervalSeconds: number | null;
 }
 
+/** 接收人的简要信息 */
+export interface NotifyReceiverRef {
+  id: number;
+  name: string;
+  type: NotifyReceiverType;
+  enabled: boolean;
+}
+
 export interface NotifyRule extends NotifyRuleBody {
   id: number;
+  /** 这些接收人的名字与类型（后端补上，直接显示）；已删除的在 missingReceiverIds */
+  receivers: NotifyReceiverRef[];
+  missingReceiverIds: number[];
   /** 匹配顺序：从小到大，第一条命中的生效 */
   position: number;
   createdAt: string;
@@ -210,7 +216,7 @@ export interface NotifyRuleMatchRequest {
 export interface NotifyRuleMatchResult {
   /** null = 没有规则命中，走默认策略 */
   matchedRule: { id: number; name: string } | null;
-  receivers: { id: number; name: string; type: NotifyReceiverType; enabled: boolean }[];
+  receivers: NotifyReceiverRef[];
   /** 默认策略下严重度不到 minSeverity，不会发送 */
   belowMinSeverity: boolean;
 }

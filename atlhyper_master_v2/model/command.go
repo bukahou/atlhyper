@@ -11,8 +11,15 @@ type CreateCommandRequest struct {
 	TargetName      string                 `json:"targetName,omitempty"`
 	Params          map[string]interface{} `json:"params,omitempty"`
 	Source          string                 `json:"source,omitempty"` // web / ai
-	// UserID 下发者（已认证的 Web 用户，由网关从身份里取，⛔ 不从请求体读）；0 = 系统 / AI / 部署器
+	// UserID 下发者（已认证的 Web 用户，由网关从身份里取，⛔ 不从请求体读）；0 = 系统 / AI
 	UserID int64 `json:"-"`
+	// CommandID 调用方先定好的指令编号（如方案要先把编号记进步骤再入队）；空 = 自动生成。只供内部调用，⛔ 不从请求体读
+	CommandID string `json:"-"`
+	// Issuer 随指令带给 Agent 的下发者说明（如 plan:<编号>）；空 = 按 UserID / Source。只供内部调用
+	Issuer string `json:"-"`
+	// HistorySource 指令历史里记的来源（谁发起的）；空 = Source。Source 定下发通道与来源核对（写操作只开放给 web），
+	// 3 档里 AtlHyper 自己执行的方案走 web 通道、历史记 ai，与它那条来源为 ai 的审计对得上。只供内部调用
+	HistorySource string `json:"-"`
 }
 
 // CreateCommandResponse 创建指令响应

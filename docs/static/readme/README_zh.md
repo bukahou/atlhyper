@@ -195,27 +195,30 @@ Agent ──▶ 定时心跳 ──▶ Master（连接状态维护）
 export MASTER_ADMIN_USERNAME=admin
 export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
+export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 cd cmd/atlhyper_master_v2
 go run main.go
 # Gateway: :8080, AgentSDK: :8081
 ```
 
-**2. 启动 Agent（在 K8s 集群中）**
-```bash
-# 集群 ID 自动检测（kube-system UID），也可通过环境变量指定
-export AGENT_MASTER_URL=http://<MASTER_IP>:8081
-# export AGENT_CLUSTER_ID=my-cluster  # 可选，默认自动检测
-
-cd cmd/atlhyper_agent_v2
-go run main.go
-```
-
-**3. 启动 Web**
+**2. 启动 Web**
 ```bash
 cd atlhyper_web
 npm install && npm run dev
 # 访问: http://localhost:3000
+```
+
+**3. 登记集群并启动 Agent（在 K8s 集群中）**
+
+用管理员登录，打开「管理 → 集群」，登记集群 ID 后签发令牌（只显示一次）。没有令牌时 Agent 不会启动。
+```bash
+export AGENT_MASTER_URL=http://<MASTER_IP>:8081
+export AGENT_CLUSTER_ID=my-cluster          # 必须与登记的集群 ID 逐字一致
+export AGENT_MASTER_TOKEN=<签发的令牌>
+
+cd cmd/atlhyper_agent_v2
+go run main.go
 ```
 
 ### 配置参考
@@ -226,23 +229,40 @@ npm install && npm run dev
 |------|------|--------|------|
 | `MASTER_ADMIN_USERNAME` | 是 | - | 管理员用户名 |
 | `MASTER_ADMIN_PASSWORD` | 是 | - | 管理员密码 |
-| `MASTER_JWT_SECRET` | 是 | - | JWT 签名密钥 |
+| `MASTER_JWT_SECRET` | 是 | - | JWT 签名密钥，至少 32 字节 |
+| `MASTER_ENCRYPTION_KEY` | 是 | - | 已存凭据（模型服务 API Key、通知设置）的加密密钥，至少 32 字节 |
+| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | 否 | - | 轮换 `MASTER_ENCRYPTION_KEY` 时只用于解密的旧密钥（逗号分隔）；启动时自动改用当前密钥重新加密 |
+| `MASTER_SESSION_ACCESS_TTL` | 否 | `15m` | 网页访问令牌的有效期；页面在后台用刷新令牌（`HttpOnly` Cookie）续期，一直在用就不会被踢（1 分钟到 1 小时） |
+| `MASTER_SESSION_IDLE_TIMEOUT` | 否 | `168h` | 登录闲置这么久就过期（不短于 10 分钟，不超过 `MASTER_SESSION_MAX_LIFETIME`） |
+| `MASTER_SESSION_MAX_LIFETIME` | 否 | `720h` | 不管多活跃，登录满这么久都要重新登录（不超过 1 年）。退出登录、停用账号时登录立即失效 |
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
 | `MASTER_AGENTSDK_PORT` | 否 | `8081` | Agent 数据端口 |
+| `MASTER_MCP_PORT` | 否 | `0` | MCP 入口端口，供外部 AI 客户端调用只读工具（`/mcp`，Streamable HTTP）；`0` 为不启用。每个请求都要带服务账号的访问令牌（管理 → 服务账号 签发），或在配了 `MASTER_MCP_OAUTH_*` 时带那个授权服务器签的访问令牌 |
+| `MASTER_MCP_RATE_LIMIT_PER_MINUTE` | 否 | `120` | 每枚服务账号令牌 / 每个成员每分钟的 MCP 请求数 |
+| `MASTER_MCP_MAX_RESULT_CHARS` | 否 | `20000` | 单次 MCP 工具结果的字符上限，超出截断并标记 |
+| `MASTER_MCP_OAUTH_ISSUER` | 否 | - | MCP 入口认的 OAuth 授权服务器的签发方（RFC 9068 的 JWT 访问令牌，`RS256`，范围 `read`）。三项 `MASTER_MCP_OAUTH_*` 要么都配、要么都不配；配了之后，Claude Code 等 MCP 客户端可以登录并同意后直接连接，不用服务账号令牌。令牌的 `iss` 须与此值逐字相同。令牌的 `iss` + `sub` 须对得上网页登录建的外部身份（`MASTER_OIDC_ISSUER`，同一个值），所以要先用同一身份登录一次网页；工具按这个成员当前的等级给，成员不存在或已停用时拒绝 |
+| `MASTER_MCP_OAUTH_JWKS_URL` | 否 | - | 该签发方的公钥集（JWKS）地址（`https`）；公钥最多缓存 1 小时 |
+| `MASTER_MCP_OAUTH_RESOURCE` | 否 | - | 本 MCP 入口的资源地址，即客户端连接的地址本身（如 `https://mcp.example.com/mcp`，不带结尾斜杠）。令牌的 `aud` 须是它。资源元数据（RFC 9728）在 `/.well-known/oauth-protected-resource/<路径>` 与 `/.well-known/oauth-protected-resource` 提供 |
 | `MASTER_PUBLIC_URL` | 否 | - | 用户从浏览器访问本系统的地址（如 `https://atlhyper.example.com`）。用于在通知里带上事件页面的链接；不配则通知不带链接 |
 | `MASTER_TIMEZONE` | 否 | `UTC` | 通知消息里时间的显示时区（IANA 名，如 `Asia/Tokyo`）。存储与接口一律 UTC；不合法时按 UTC 显示 |
-| `MASTER_AGENT_AUTH_MODE` | 否 | `warn` | Agent 令牌认证模式：`off` / `warn`（没带有效令牌的请求照常接收并记告警）/ `enforce`（拒绝）。其他取值启动失败 |
+| `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Agent 令牌认证模式：`off` / `warn`（没带有效令牌的请求照常接收并记告警）/ `enforce`（拒绝）。其他取值启动失败 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | 否 | `256` | 单份快照的大小上限（MB，压缩前后都适用） |
 | `MASTER_LOG_LEVEL` | 否 | `info` | 日志级别 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | AtlHyper 自己的链路与运行时指标发往的 OTLP 地址（OpenTelemetry 的标准变量）。不配时「AI 应用」与服务的「运行时」里不会有 AtlHyper 自己 |
+| `MASTER_PPROF_PORT` | 否 | `0` | 只开 `/debug/pprof/` 的端口，供 Agent 按需抓 Master 自己的剖析；`0` 不开 |
+| `MASTER_AI_GITHUB_PRIVATE_REPOS` | 否 | - | AI 的 GitHub 工具可读的私有仓库（`owner/repo`，逗号分隔）；空 = 只读公开仓库。不要放存有凭据的仓库 |
 
 #### Agent 环境变量
 
 | 变量 | 必填 | 默认值 | 说明 |
 |------|------|--------|------|
 | `AGENT_MASTER_URL` | 是 | - | Master AgentSDK 地址 |
-| `AGENT_MASTER_TOKEN` | 否 | - | Master 签发的集群令牌（管理员在集群注册表里签发）。每个请求以 `Authorization: Bearer` 携带；Master 为 `enforce` 模式时必填。属于凭证 |
+| `AGENT_MASTER_TOKEN` | 是 | - | Master 签发的集群令牌（管理员在集群注册表里签发）。每个请求以 `Authorization: Bearer` 携带；没配时 Agent 启动失败。属于凭证 |
 | `AGENT_CLUSTER_ID` | 否 | 自动检测 | 集群唯一标识（默认使用 kube-system UID） |
 | `AGENT_CLICKHOUSE_DSN` | 否 | - | ClickHouse 连接地址（启用 OTel 查询） |
+| `AGENT_PROBE_INTERVAL` | 否 | `30s` | 外部探测多久看一次哪些域名到时间了（每个域名自己的间隔在 Master 里配，最短 30 秒） |
+| `AGENT_PROBE_TIMEOUT` | 否 | `10s` | 一次探测的上限 |
+| `AGENT_PROBE_CONFIG_INTERVAL` | 否 | `60s` | 多久从 Master 拉一次探测配置、重读一次路由 |
 
 ---
 
@@ -283,7 +303,7 @@ atlhyper/
 ├── model_v3/               # 共享模型 (cluster/agent/metrics/slo/command/apm/log)
 ├── common/                 # 工具包 (logger/crypto/gzip)
 ├── cmd/                    # 入口程序
-└── docs/                   # 文档
+└── docs/                   # 截图与译文
 ```
 
 ---

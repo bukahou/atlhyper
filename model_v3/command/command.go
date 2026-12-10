@@ -3,6 +3,7 @@ package command
 
 import (
 	"errors"
+	"sort"
 	"time"
 )
 
@@ -22,20 +23,25 @@ type Command struct {
 
 // Result 指令执行结果（Agent 上报）
 type Result struct {
-	CommandID  string        `json:"commandId"`
-	Success    bool          `json:"success"`
-	Output     string        `json:"output,omitempty"`
-	Error      string        `json:"error,omitempty"`
+	CommandID string `json:"commandId"`
+	Success   bool   `json:"success"`
+	Output    string `json:"output,omitempty"`
+	Error     string `json:"error,omitempty"` // 原始错误：只进日志，⛔ 不返回给页面
+	Code      string `json:"code,omitempty"`  // 失败类别（见 result_code.go）；旧版 Agent 不带
+	// Narrowed 来源 AI 的结果执行方按名单去掉了什么（aiscope.go，只计数）；没去掉、来源不是 AI、旧版 Agent 都不带
+	Narrowed   *Narrowing    `json:"narrowed,omitempty"`
 	ExecTime   time.Duration `json:"execTime,omitempty"`
 	ExecutedAt time.Time     `json:"executedAt"`
 }
 
 // Status 指令状态查询
 type Status struct {
-	CommandID  string     `json:"commandId"`
-	ClusterID  string     `json:"clusterId,omitempty"` // 指令所属的集群；回报结果时据此核对
-	Status     string     `json:"status"`
-	Result     *Result    `json:"result,omitempty"`
+	CommandID string  `json:"commandId"`
+	ClusterID string  `json:"clusterId,omitempty"` // 指令所属的集群；回报结果时据此核对
+	Status    string  `json:"status"`
+	Result    *Result `json:"result,omitempty"`
+	// Issuer 下发者（与随指令给 Agent 的 CreatedBy 同一串）；早于记下发者的历史为空串
+	Issuer     string     `json:"issuer"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	StartedAt  *time.Time `json:"startedAt,omitempty"`
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`
@@ -55,21 +61,51 @@ const (
 
 // 指令动作常量
 const (
-	ActionScale          = "scale"
-	ActionRestart        = "restart"
-	ActionDelete         = "delete"
-	ActionCordon         = "cordon"
-	ActionUncordon       = "uncordon"
-	ActionUpdateImage    = "update_image"
-	ActionGetLogs        = "get_logs"
-	ActionGetConfigMap   = "get_configmap"
-	ActionGetSecret      = "get_secret"
-	ActionDynamic        = "dynamic"
-	ActionApplyManifests = "apply_manifests"
+	ActionScale       = "scale"
+	ActionRestart     = "restart"
+	ActionDelete      = "delete"
+	ActionCordon      = "cordon"
+	ActionUncordon    = "uncordon"
+	ActionUpdateImage = "update_image"
+	// ActionSetResources 改一个容器的 requests / limits（方案批准后下发）
+	ActionSetResources = "set_resources"
+	ActionGetLogs      = "get_logs"
+	ActionGetConfigMap = "get_configmap"
+	ActionGetSecret    = "get_secret"
+	ActionDynamic      = "dynamic"
 
 	// ClickHouse 查询动作
 	ActionQueryTraces      = "query_traces"
 	ActionQueryTraceDetail = "query_trace_detail"
 	ActionQueryLogs        = "query_logs"
 	ActionQueryMetrics     = "query_metrics"
+	ActionQueryProbes      = "query_probes" // 外部探测的结果（Agent 自己探测、经采集器写进 ClickHouse）
+
+	// ActionCaptureProfile 连目标 Pod 名为 pprof 的端口抓一次剖析，原样交回（只读）
+	ActionCaptureProfile = "capture_profile"
 )
+
+// writeActions 会改动集群的动作；其余动作只读
+var writeActions = map[string]bool{
+	ActionScale:       true,
+	ActionRestart:     true,
+	ActionDelete:      true,
+	ActionCordon:      true,
+	ActionUncordon:    true,
+	ActionUpdateImage: true,
+	// 方案（A1）下发的改资源同样会改动集群，变更时间线要看得到
+	ActionSetResources: true,
+}
+
+// IsWriteAction 这个动作会不会改动集群（变更时间线只收这些）
+func IsWriteAction(action string) bool { return writeActions[action] }
+
+// WriteActions 全部写动作，按名字排序
+func WriteActions() []string {
+	out := make([]string, 0, len(writeActions))
+	for a := range writeActions {
+		out = append(out, a)
+	}
+	sort.Strings(out)
+	return out
+}

@@ -3,7 +3,10 @@
 // 数据源: ClickHouse otel_metrics_gauge + otel_metrics_sum (Node Exporter)
 package metrics
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // ============================================================
 // NodeMetrics — 节点指标快照（某时刻）
@@ -243,9 +246,30 @@ func (m *NodeMetrics) GetPrimaryDisk() *NodeDisk {
 	return nil
 }
 
+// DeviceMapperVolume 这块盘是 device-mapper 卷（LVM 等）：文件系统一侧叫 /dev/mapper/<卷名>，读写计数一侧叫 dm-N，
+// 两边的名字推不出对应关系，读写取不到
+func (d *NodeDisk) DeviceMapperVolume() bool {
+	dev := strings.TrimPrefix(d.Device, "/dev/")
+	return strings.HasPrefix(dev, "mapper/") || strings.HasPrefix(dev, "dm-")
+}
+
+// Active 在用、不是回环的网卡：节点的网络吞吐只算这些
+func (n NodeNetwork) Active() bool { return n.Up && n.Interface != "lo" }
+
+// ActiveBytesPerSec 在用网卡收 + 发之和（字节 / 秒）
+func (m *NodeMetrics) ActiveBytesPerSec() (rx, tx float64) {
+	for _, n := range m.Networks {
+		if n.Active() {
+			rx += n.RxBytesPerSec
+			tx += n.TxBytesPerSec
+		}
+	}
+	return rx, tx
+}
+
 func (m *NodeMetrics) GetPrimaryNetwork() *NodeNetwork {
 	for i := range m.Networks {
-		if m.Networks[i].Up && m.Networks[i].Interface != "lo" {
+		if m.Networks[i].Active() {
 			return &m.Networks[i]
 		}
 	}
@@ -253,4 +277,15 @@ func (m *NodeMetrics) GetPrimaryNetwork() *NodeNetwork {
 		return &m.Networks[0]
 	}
 	return nil
+}
+
+// MostMemoryUsed 内存用得最多的节点下标（总览「最吃紧的节点」与 AI 的节点工具同一个取法：同为最大时取前面的）；没有节点为 -1
+func MostMemoryUsed(nodes []NodeMetrics) int {
+	best := -1
+	for i := range nodes {
+		if best < 0 || nodes[i].Memory.UsagePct > nodes[best].Memory.UsagePct {
+			best = i
+		}
+	}
+	return best
 }

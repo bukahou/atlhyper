@@ -3,7 +3,9 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -21,9 +23,12 @@ type mockIncidentRepo struct {
 	incident *database.AIOpsIncident
 	entities []*database.AIOpsIncidentEntity
 	timeline []*database.AIOpsIncidentTimeline
+	signals  []*database.AIOpsIncidentSignal
 	byEntity []*database.AIOpsIncident
 	listed   []*database.AIOpsIncident       // List 的返回
-	listOpts database.AIOpsIncidentQueryOpts // List 收到的条件
+	listOpts database.AIOpsIncidentQueryOpts // List 第一次收到的条件（同时段那一次；之后认同类 Pod 有没有开事件的那次不覆盖）
+	listN    int
+	coGroup  []*database.AIOpsIncident // ListCoGroup 的返回
 }
 
 func (m *mockIncidentRepo) CreateIncident(ctx context.Context, inc *database.AIOpsIncident) error {
@@ -31,6 +36,17 @@ func (m *mockIncidentRepo) CreateIncident(ctx context.Context, inc *database.AIO
 }
 func (m *mockIncidentRepo) GetByID(ctx context.Context, id string) (*database.AIOpsIncident, error) {
 	return m.incident, nil
+}
+func (m *mockIncidentRepo) GetFollowing(context.Context, string) (*database.AIOpsIncident, error) {
+	return nil, nil
+}
+func (m *mockIncidentRepo) SetCoGroup(context.Context, string, []string) error   { return nil }
+func (m *mockIncidentRepo) SetCoGroupRule(context.Context, string, string) error { return nil }
+func (m *mockIncidentRepo) ListCoGroup(context.Context, string) ([]*database.AIOpsIncident, error) {
+	return m.coGroup, nil
+}
+func (m *mockIncidentRepo) ListForCoGroups(context.Context, time.Time) ([]*database.AIOpsIncident, error) {
+	return nil, nil
 }
 func (m *mockIncidentRepo) UpdateState(ctx context.Context, id, state string) error {
 	return nil
@@ -55,7 +71,10 @@ func (m *mockIncidentRepo) UpdatePeakRisk(ctx context.Context, id string, peakRi
 }
 func (m *mockIncidentRepo) IncrementRecurrence(ctx context.Context, id string) error { return nil }
 func (m *mockIncidentRepo) List(ctx context.Context, opts database.AIOpsIncidentQueryOpts) ([]*database.AIOpsIncident, error) {
-	m.listOpts = opts
+	if m.listN == 0 {
+		m.listOpts = opts
+	}
+	m.listN++
 	return m.listed, nil
 }
 func (m *mockIncidentRepo) Count(ctx context.Context, opts database.AIOpsIncidentQueryOpts) (int, error) {
@@ -76,6 +95,10 @@ func (m *mockIncidentRepo) SaveLink(ctx context.Context, link *database.AIOpsInc
 func (m *mockIncidentRepo) UnlinkIncident(ctx context.Context, incidentID string, at time.Time) error {
 	return nil
 }
+func (m *mockIncidentRepo) ListEverLinks(context.Context, string) ([]*database.AIOpsIncidentLink, error) {
+	return nil, nil
+}
+
 func (m *mockIncidentRepo) ListActiveLinks(ctx context.Context, clusterID string) ([]*database.AIOpsIncidentLink, error) {
 	return nil, nil
 }
@@ -83,7 +106,7 @@ func (m *mockIncidentRepo) UpsertSignal(ctx context.Context, signal *database.AI
 	return nil
 }
 func (m *mockIncidentRepo) GetSignals(ctx context.Context, incidentID string) ([]*database.AIOpsIncidentSignal, error) {
-	return nil, nil
+	return m.signals, nil
 }
 func (m *mockIncidentRepo) GetTimeline(ctx context.Context, incidentID string) ([]*database.AIOpsIncidentTimeline, error) {
 	return m.timeline, nil
@@ -114,15 +137,23 @@ func (m *mockAIService) Chat(ctx context.Context, req *ai.ChatRequest) (<-chan *
 func (m *mockAIService) GetConversations(ctx context.Context, userID int64, limit, offset int) ([]*ai.Conversation, error) {
 	return nil, nil
 }
-func (m *mockAIService) GetMessages(ctx context.Context, userID, conversationID int64) ([]*ai.Message, error) {
+func (m *mockAIService) GetMessages(ctx context.Context, userID, conversationID int64, _ ai.PermissionCheck) ([]*ai.Message, error) {
 	return nil, nil
 }
 func (m *mockAIService) DeleteConversation(ctx context.Context, userID, conversationID int64) error {
 	return nil
 }
-func (m *mockAIService) Tools() *toolkit.Registry { return toolkit.NewRegistry() }
+func (m *mockAIService) Tools() *toolkit.Registry              { return toolkit.NewRegistry() }
+func (m *mockAIService) SetRefResolver(ai.RefResolver)         {}
+func (m *mockAIService) SetErrorGroupNames(ai.ErrorGroupNamer) {}
+func (m *mockAIService) SetToolBase(toolbase.Base)             {}
 func (m *mockAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
 	return nil, nil
+}
+
+// RouteRole 桩：一律能调（额度与备用提供商的判断用真的 AI 服务测，见 budget_fallback_test.go）
+func (m *mockAIService) RouteRole(context.Context, string) (*ai.RoleRoute, error) {
+	return &ai.RoleRoute{ProviderID: 1, ProviderName: "test"}, nil
 }
 func (m *mockAIService) Complete(ctx context.Context, req *ai.CompleteRequest) (*ai.CompleteResult, error) {
 	m.callCount++
@@ -442,7 +473,7 @@ func TestRateLimit_Cooldown(t *testing.T) {
 	if err == nil {
 		t.Fatal("second call should be rate limited")
 	}
-	if !strings.Contains(err.Error(), "请等待") {
+	if !errors.Is(err, ai.ErrCooldown) {
 		t.Fatalf("expected rate limit error, got: %v", err)
 	}
 	if svc.callCount != 1 {
@@ -454,7 +485,7 @@ func TestRateLimit_Cooldown(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "事件不存在") {
 		// inc-test-002 不存在于 mock repo，但不应该被 rate limit 拒绝
 		// 应该先通过 rate limit，然后在查数据阶段失败
-		if err != nil && strings.Contains(err.Error(), "请等待") {
+		if errors.Is(err, ai.ErrCooldown) {
 			t.Fatal("different incident should not be rate limited")
 		}
 	}

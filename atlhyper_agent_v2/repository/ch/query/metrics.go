@@ -700,12 +700,8 @@ func applyScalarGauge(nm *metrics.NodeMetrics, name string, val float64, cnt uin
 	}
 }
 
-// fillDisks 填充磁盘指标
-func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metrics.NodeMetrics) error {
-	skips := newScanSkips("fillDisks")
-	defer skips.report()
-	// 容量 (gauge)
-	query := `
+// nodeDisksNowQuery 各已挂载分区最近一次的容量、剩余、inode、只读（容量 gauge）
+const nodeDisksNowQuery = `
 		SELECT Attributes['device'] AS device,
 		       Attributes['mountpoint'] AS mp,
 		       Attributes['fstype'] AS fs,
@@ -721,11 +717,16 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 		)
 		  AND ResourceAttributes['net.host.name'] = ?
 		  AND TimeUnix >= now() - INTERVAL 2 MINUTE
-		  AND Attributes['fstype'] NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs')
+		  AND ` + mountedFilesystemCondition + `
 		GROUP BY device, mp, fs
 		HAVING total > 0
 	`
-	rows, err := r.client.Query(ctx, query, ip)
+
+// fillDisks 填充磁盘指标
+func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metrics.NodeMetrics) error {
+	skips := newScanSkips("fillDisks")
+	defer skips.report()
+	rows, err := r.client.Query(ctx, nodeDisksNowQuery, ip)
 	if err != nil {
 		return err
 	}
@@ -1085,7 +1086,7 @@ var (
 // —— 那种情况下根分区拿不到 IO，但至少不会张冠李戴。
 func normalizeBlockDevice(dev string) string {
 	dev = strings.TrimPrefix(dev, "/dev/")
-	if dev == "" || strings.HasPrefix(dev, "mapper/") || strings.HasPrefix(dev, "dm-") {
+	if dev == "" || (&metrics.NodeDisk{Device: dev}).DeviceMapperVolume() {
 		return dev
 	}
 	if m := pPartition.FindStringSubmatch(dev); m != nil {
@@ -1350,7 +1351,8 @@ func isCounterMetric(metric string) bool {
 	return counterMetrics[metric]
 }
 
-// GetNodeMetricsHistory 获取节点历史时序（按指标分组: cpu/memory/disk/temp）
+// GetNodeMetricsHistory 获取节点历史时序（按指标分组: cpu/memory/disk/temp/memPressure/diskIO/network，与 1 小时内的预聚合同一组；
+// 另有 tempMax：温度每格里的最高值，与 temp（每格的平均）同一条查询）
 //
 // 时间粒度自动调整:
 //   - ≤6h  → 1min  (最多 360 点)
@@ -1362,14 +1364,7 @@ func isCounterMetric(metric string) bool {
 func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error) {
 	hostID := r.resolveHostID(ctx, nodeName)
 	sec := sinceSeconds(since)
-
-	// 自动调整采样粒度
-	intervalSec := 60 // 默认 1 分钟
-	if since > 24*time.Hour {
-		intervalSec = 900 // 15 分钟
-	} else if since > 6*time.Hour {
-		intervalSec = 300 // 5 分钟
-	}
+	intervalSec := historyIntervalSec(since)
 
 	historyQueries := []struct {
 		key string
@@ -1378,13 +1373,17 @@ func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName 
 		{"cpu", r.queryCPUHistory},
 		{"memory", r.queryMemoryHistory},
 		{"disk", r.queryDiskHistory},
-		{"temp", r.queryTempHistory},
+		{"temp", r.queryTempHistory}, // 同时带出 tempMax
+		{"memPressure", r.queryMemPressureHistory},
+		{"diskIO", r.queryDiskIOHistory},
+		{"network", r.queryNetworkHistory},
 	}
 
 	// 并行查询 4 个指标
 	type outcome struct {
 		key    string
 		points []metrics.Point
+		peak   []metrics.Point // 只有温度有：每格里的最高值
 		err    error
 	}
 	ch := make(chan outcome, len(historyQueries))
@@ -1393,6 +1392,11 @@ func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName 
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			if q.key == "temp" {
+				avg, peak, err := r.queryTempSeries(ctx, hostID, sec, intervalSec)
+				ch <- outcome{key: q.key, points: avg, peak: peak, err: err}
+				return
+			}
 			pts, err := q.run(ctx, hostID, sec, intervalSec)
 			ch <- outcome{key: q.key, points: pts, err: err}
 		}()
@@ -1400,12 +1404,11 @@ func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName 
 	wg.Wait()
 	close(ch)
 
-	result := map[string][]metrics.Point{
-		"cpu":    {},
-		"memory": {},
-		"disk":   {},
-		"temp":   {},
+	result := make(map[string][]metrics.Point, len(historyQueries))
+	for _, q := range historyQueries {
+		result[q.key] = []metrics.Point{}
 	}
+	result["tempMax"] = []metrics.Point{}
 	var failed []string
 	var errs []error
 	for item := range ch {
@@ -1416,6 +1419,9 @@ func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName 
 		}
 		if item.points != nil {
 			result[item.key] = item.points
+		}
+		if item.peak != nil {
+			result["tempMax"] = item.peak
 		}
 	}
 	if len(failed) == len(historyQueries) {
@@ -1560,41 +1566,80 @@ func (r *metricsRepository) queryDiskHistory(ctx context.Context, ip string, sin
 	return points, rows.Err()
 }
 
-// queryTempHistory 查询 CPU 温度历史
-//
-// Gauge 类型: 取每个时间桶内最大传感器温度
+// queryTempHistory 查询 CPU 温度历史（每格的平均；最高值见 queryTempSeries）
 func (r *metricsRepository) queryTempHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) ([]metrics.Point, error) {
+	avg, _, err := r.queryTempSeries(ctx, ip, sinceSec, intervalSec)
+	return avg, err
+}
+
+// queryTempSeries CPU 温度历史：每格的平均与每格里的最高值（同一条查询）
+func (r *metricsRepository) queryTempSeries(ctx context.Context, ip string, sinceSec int64, intervalSec int) (avg, peak []metrics.Point, err error) {
 	skips := newScanSkips("queryTempHistory")
 	defer skips.report()
+	// 按 chip 分开取每格的平均值（与其余曲线一样按格平均：CPU 温度几秒内就能冲高十几度，按格取最大值会比节点表的读数一直高一截），
+	// 在这里按 CPU 类筛（chip 的可读名来自 node_hwmon_chip_names）、取最热的一个：
+	// 与节点表、快照的 CPUTempC 同一个口径，不把主板、硬盘等传感器算成 CPU 温度；
+	// 同时取每格里的最高值（短时冲高在平均里会被抹平，另画一条）
 	query := fmt.Sprintf(`
 		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts,
-		       max(Value) AS temp_c
+		       Attributes['chip'] AS chip,
+		       avg(Value) AS temp_c,
+		       max(Value) AS temp_max
 		FROM otel_metrics_gauge
 		WHERE MetricName = 'node_hwmon_temp_celsius'
 		  AND ResourceAttributes['net.host.name'] = ?
 		  AND TimeUnix >= now() - INTERVAL %d SECOND
-		GROUP BY ts
-		ORDER BY ts
+		GROUP BY ts, chip
+		ORDER BY ts, chip
 	`, intervalSec, sinceSec)
 
 	rows, err := r.client.Query(ctx, query, ip)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
 
-	var points []metrics.Point
+	var temps []tempRow
 	for rows.Next() {
-		var p metrics.Point
-		if err := rows.Scan(&p.Timestamp, &p.Value); err != nil {
+		var row tempRow
+		if err := rows.Scan(&row.ts, &row.chip, &row.value, &row.peak); err != nil {
 			skips.add(err)
 			continue
 		}
-		p.Value = roundTo(p.Value, 1)
-		points = append(points, p)
+		temps = append(temps, row)
 	}
-	if points == nil {
-		points = []metrics.Point{}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
 	}
-	return points, rows.Err()
+	avg, peak = cpuTempSeries(temps, r.queryChipNames(ctx, ip))
+	return avg, peak, nil
+}
+
+// tempRow 温度曲线一格里一个 chip 的平均值与最高值
+type tempRow struct {
+	ts    time.Time
+	chip  string
+	value float64
+	peak  float64
+}
+
+// cpuTempSeries 每格取 CPU 类传感器（metrics.TempSensor.Class，与 fillTemperature 的 CPUTempC 同一个分类）里最热的一个：
+// 平均取各传感器平均里最高的，最高取各传感器最高值里最高的；没有 CPU 类传感器的格不出点。rows 须按时间排好
+func cpuTempSeries(rows []tempRow, chipNames map[string]string) (avg, peak []metrics.Point) {
+	avg, peak = []metrics.Point{}, []metrics.Point{}
+	for _, row := range rows {
+		s := metrics.TempSensor{Chip: row.chip, ChipName: chipNames[row.chip]}
+		if s.Class() != metrics.TempClassCPU {
+			continue
+		}
+		v, p := roundTo(row.value, 1), roundTo(row.peak, 1)
+		if n := len(avg); n > 0 && avg[n-1].Timestamp.Equal(row.ts) {
+			avg[n-1].Value = max(avg[n-1].Value, v)
+			peak[n-1].Value = max(peak[n-1].Value, p)
+			continue
+		}
+		avg = append(avg, metrics.Point{Timestamp: row.ts, Value: v})
+		peak = append(peak, metrics.Point{Timestamp: row.ts, Value: p})
+	}
+	return avg, peak
 }

@@ -29,8 +29,6 @@ const (
 	riskRaised    = 0.2  // 高于它：健康 → 警告、恢复观察 → 警告（复发）
 	riskEscalated = 0.5  // 高于它：警告 → 事件中
 	riskCleared   = 0.15 // 低于它：警告 / 事件中 → 恢复观察
-	// clusterRiskEscalated 集群整体风险高于它时，警告中的主体不论自身风险都升级
-	clusterRiskEscalated = 80.0
 
 	raisedHold          = 2 * time.Minute  // 建事件，以及没升级过的事件复发
 	escalatedHold       = 5 * time.Minute  // 升级
@@ -40,6 +38,9 @@ const (
 	// 恢复观察期：期满且期间没有复发才关闭。升级过的事件观察得更久
 	observationEscalated      = 48 * time.Hour
 	observationNeverEscalated = 6 * time.Hour
+
+	// ObservationEscalated 升级过的事件的恢复观察期（告警条件开立的事件用同一个）
+	ObservationEscalated = observationEscalated
 
 	// goneHold 主体连续不在评估里多久才认定对象已删除
 	goneHold = 2 * time.Minute
@@ -71,6 +72,13 @@ func NewStateMachine(handler TransitionHandler, newIncidentID func(now time.Time
 		newIncidentID: newIncidentID,
 		now:           time.Now,
 	}
+}
+
+// SetClock 换掉状态机的时钟（引擎一级的测试用它让持续时间走完）；须在评估开始之前调用
+func (sm *StateMachine) SetClock(now func() time.Time) {
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
+	sm.now = now
 }
 
 // GetEntry 获取指定主体的状态机条目

@@ -8,15 +8,9 @@ const datasource = vi.hoisted(() => ({
   getConfigMapList: vi.fn(),
   getSecretList: vi.fn(),
 }));
-vi.mock("@/datasource/cluster", () => datasource);
-vi.mock("@/config/data-source", () => ({ getDataSourceMode: () => "api" }));
+vi.mock("./cluster-fetch", () => datasource);
 
-import {
-  configMapListQuery,
-  eventOverviewQuery,
-  resourceEventsQuery,
-  secretListQuery,
-} from "./cluster";
+import { eventOverviewQuery, resourceEventsQuery } from "./cluster";
 
 beforeEach(() => {
   for (const reader of Object.values(datasource)) reader.mockReset();
@@ -66,35 +60,3 @@ describe("resourceEventsQuery", () => {
   });
 });
 
-describe("configMapListQuery / secretListQuery", () => {
-  it("没有集群或 namespace 为空时不启用", () => {
-    expect(configMapListQuery("", "ns1").enabled).toBe(false);
-    expect(configMapListQuery("c1", "").enabled).toBe(false);
-    expect(configMapListQuery("c1", "ns1").enabled).toBe(true);
-  });
-
-  it("Secret 列表还要求有 secret.read 权限", () => {
-    expect(secretListQuery("c1", "ns1", false).enabled).toBe(false);
-    expect(secretListQuery("", "ns1", true).enabled).toBe(false);
-    expect(secretListQuery("c1", "ns1", true).enabled).toBe(true);
-  });
-
-  it("按 namespace 取数，把取消信号交给数据源", async () => {
-    datasource.getConfigMapList.mockResolvedValue([]);
-    datasource.getSecretList.mockResolvedValue([]);
-    const client = new QueryClient();
-
-    await client.fetchQuery(configMapListQuery("c1", "ns1"));
-    await client.fetchQuery(secretListQuery("c1", "ns1", true));
-
-    for (const reader of [datasource.getConfigMapList, datasource.getSecretList]) {
-      const [params, signal] = reader.mock.calls[0];
-      expect(params).toEqual({ cluster_id: "c1", namespace: "ns1" });
-      expect(signal).toBeInstanceOf(AbortSignal);
-    }
-  });
-
-  it("ConfigMap 与 Secret 的键不同", () => {
-    expect(configMapListQuery("c1", "ns1").queryKey).not.toEqual(secretListQuery("c1", "ns1", true).queryKey);
-  });
-});

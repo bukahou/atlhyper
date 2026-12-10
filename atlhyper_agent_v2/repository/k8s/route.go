@@ -2,19 +2,19 @@ package k8s
 
 import (
 	"context"
+	"fmt"
 
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
-	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/cluster"
 )
-
-var routeLog = logger.Module("RouteRepo")
 
 // routeRepository 路由映射仓库实现
 type routeRepository struct {
 	client      sdk.K8sClient
 	ingressRepo repository.IngressRepository
+	gateways    gatewayLister
 }
 
 // NewRouteRepository 创建路由映射仓库
@@ -27,23 +27,46 @@ func NewRouteRepository(client sdk.K8sClient, ingressRepo repository.IngressRepo
 // 优先 Gateway API HTTPRoute（本集群使用），未装则退回原生 Ingress。
 // 两者并存时合并 —— 迁移过渡期可能同时存在。
 func (r *routeRepository) GetServiceHostMap(ctx context.Context) (map[string]string, error) {
-	var entries []RouteEntry
+	entries, err := r.entries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return BuildRouteMap(entries), nil
+}
 
+// GetHostBackends 域名 → 后端（两类路由资源合并，与 GetServiceHostMap 同一份来源）
+func (r *routeRepository) GetHostBackends(ctx context.Context) (map[string][]string, error) {
+	entries, err := r.entries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return BuildHostBackends(entries), nil
+}
+
+// ListHTTPRoutes 集群里的 HTTPRoute 对象（资源页列出）；没装 Gateway API 时为空
+func (r *routeRepository) ListHTTPRoutes(ctx context.Context) ([]cluster.HTTPRoute, error) {
+	return FetchHTTPRouteObjects(ctx, r.client.RestConfig())
+}
+
+// ListGateways 集群里的 Gateway 对象（资源页列出）；没有读权限时 collected = false（隔一阵提醒一次，不每轮报错）
+func (r *routeRepository) ListGateways(ctx context.Context) ([]cluster.Gateway, bool, error) {
+	return r.gateways.list(ctx, r.client.RestConfig())
+}
+
+// entries 两类路由资源合并（没装 Gateway API 不算出错）。任一类查询出错就返回错误：
+// 少了一类的路由是不完整的，交出去会让探测目标、路由映射少掉一批域名；调用方各自沿用上一次
+func (r *routeRepository) entries(ctx context.Context) ([]RouteEntry, error) {
 	httpRoutes, err := FetchHTTPRoutes(ctx, r.client.RestConfig())
 	if err != nil {
-		// 路由映射失败只影响 displayName 的美观，不该让整个 SLO 采集失败
-		routeLog.Warn("HTTPRoute 查询失败，displayName 将退回 serviceKey", "err", err)
+		return nil, fmt.Errorf("读 HTTPRoute: %w", err)
 	}
-	entries = append(entries, httpRoutes...)
-
+	entries := append([]RouteEntry{}, httpRoutes...)
 	if r.ingressRepo != nil {
-		ingresses, ierr := r.ingressRepo.List(ctx, "", model.ListOptions{})
-		if ierr != nil {
-			routeLog.Warn("Ingress 查询失败", "err", ierr)
-		} else {
-			entries = append(entries, IngressesToRouteEntries(ingresses)...)
+		ingresses, err := r.ingressRepo.List(ctx, "", model.ListOptions{})
+		if err != nil {
+			return nil, fmt.Errorf("读 Ingress: %w", err)
 		}
+		entries = append(entries, IngressesToRouteEntries(ingresses)...)
 	}
-
-	return BuildRouteMap(entries), nil
+	return entries, nil
 }

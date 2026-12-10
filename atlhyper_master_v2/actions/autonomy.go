@@ -1,0 +1,139 @@
+package actions
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// 深度分析的角色名与触发方式（与分析模块读的是同一份预算）
+const (
+	analysisRole  = "analysis"
+	triggerManual = "manual"
+	triggerAuto   = "auto"
+)
+
+// AutonomySettings 设置 · AI 的「AtlHyper 能做到哪一步」（网关只认它）
+type AutonomySettings interface {
+	GetAutonomy(ctx context.Context) (*model.AIAutonomy, error)
+	SetAutonomy(ctx context.Context, upd model.AutonomyUpdate, actor string) (*model.AIAutonomy, error)
+}
+
+// AutonomyService 档位：自动还是手动由深度分析的触发方式管，这里另存「生成方案」「自己执行」「白名单」，档位由两边推出来
+type AutonomyService struct {
+	repo    database.AIAutonomyRepository
+	budgets database.AIRoleBudgetRepository
+	limits  model.AutonomyLimits // 不随设置变的几项（轮次、每轮几处、工具超时、谁能提问）
+	now     func() time.Time
+}
+
+// NewAutonomyService 创建档位服务；limits 里的轮次、每轮几处、工具超时、谁能提问由调用方从各自的出处给
+func NewAutonomyService(repo database.AIAutonomyRepository, budgets database.AIRoleBudgetRepository, limits model.AutonomyLimits) *AutonomyService {
+	limits.MaxTargetsPerRun, limits.WatchMinutes = 1, int(defaultWatch.Minutes())
+	limits.ReinvestigateAfterSeconds, limits.AutoInvestigationsPerDay = model.AutoReinvestigateAfterSeconds, model.AutoInvestigationsPerDay
+	return &AutonomyService{repo: repo, budgets: budgets, limits: limits, now: time.Now}
+}
+
+// GetAutonomy 见 AutonomySettings
+func (s *AutonomyService) GetAutonomy(ctx context.Context) (*model.AIAutonomy, error) {
+	row, err := s.repo.Get(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("读档位: %w", err)
+	}
+	mode, err := s.triggerMode(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := &model.AIAutonomy{TriggerMode: mode, Allowlist: []model.AutonomyRule{}, AllowedChanges: model.AutonomyChanges, AllowedTargets: model.AutonomyTargetsNow(), Limits: s.limits, UpdatedBy: row.UpdatedBy}
+	if err := json.Unmarshal([]byte(row.AllowlistJSON), &out.Allowlist); err != nil {
+		return nil, fmt.Errorf("白名单: %w", err)
+	}
+	if !row.UpdatedAt.IsZero() {
+		out.UpdatedAt = row.UpdatedAt.UTC().Format(time.RFC3339)
+	}
+	switch {
+	case !row.ProposePlans:
+		out.LevelWhenAuto = model.AutonomyInvestigate
+	case !row.AutoExecute:
+		out.LevelWhenAuto = model.AutonomyPropose
+	default:
+		out.LevelWhenAuto = model.AutonomyAct
+	}
+	out.LevelWhenManual = model.AutonomyWatch
+	out.Level = out.LevelWhenAuto
+	if mode == triggerManual {
+		out.Level = out.LevelWhenManual
+	}
+	return out, nil
+}
+
+// SetAutonomy 见 AutonomySettings：0 档把触发方式写成手动；1 档以上而原来是手动时改成自动（定时保留）
+func (s *AutonomyService) SetAutonomy(ctx context.Context, upd model.AutonomyUpdate, actor string) (*model.AIAutonomy, error) {
+	if err := upd.Validate(); err != nil {
+		return nil, err
+	}
+	level := *upd.Level
+	b, err := s.budgets.Get(ctx, analysisRole)
+	if err != nil {
+		return nil, fmt.Errorf("读深度分析的设置: %w", err)
+	}
+	if b == nil {
+		return nil, model.ErrAnalysisNotConfigured
+	}
+	mode := "" // 不用改
+	switch {
+	case level == model.AutonomyWatch && b.AutoTriggerMode != triggerManual:
+		mode = triggerManual
+	case level > model.AutonomyWatch && (b.AutoTriggerMode == triggerManual || b.AutoTriggerMode == ""):
+		mode = triggerAuto
+	}
+	if upd.Allowlist == nil {
+		upd.Allowlist = []model.AutonomyRule{}
+	}
+	list, err := json.Marshal(upd.Allowlist)
+	if err != nil {
+		return nil, err
+	}
+	err = s.repo.SaveWithTriggerMode(ctx, &database.AIAutonomy{
+		ProposePlans: level >= model.AutonomyPropose, AutoExecute: level >= model.AutonomyAct,
+		AllowlistJSON: string(list), UpdatedAt: s.now().UTC(), UpdatedBy: actor,
+	}, analysisRole, mode)
+	switch {
+	case errors.Is(err, database.ErrAIRoleBudgetMissing):
+		return nil, model.ErrAnalysisNotConfigured // 读完之后被删了
+	case err != nil:
+		return nil, fmt.Errorf("写档位与深度分析的触发方式: %w", err)
+	}
+	return s.GetAutonomy(ctx)
+}
+
+func (s *AutonomyService) triggerMode(ctx context.Context) (string, error) {
+	b, err := s.budgets.Get(ctx, analysisRole)
+	if err != nil {
+		return "", fmt.Errorf("读深度分析的设置: %w", err)
+	}
+	if b == nil || b.AutoTriggerMode == "" {
+		return triggerAuto, nil // 与后台触发的缺省一致
+	}
+	return b.AutoTriggerMode, nil
+}
+
+// PlanPolicy 见 PolicySource：档位由触发方式与存储的两个开关推出
+func (s *AutonomyService) PlanPolicy(ctx context.Context) (PlanPolicy, error) {
+	a, err := s.GetAutonomy(ctx)
+	if err != nil {
+		return PlanPolicy{}, err
+	}
+	return PlanPolicy{Propose: a.Level >= model.AutonomyPropose, AutoExecute: a.Level >= model.AutonomyAct, Allowlist: a.Allowlist,
+		MaxAutoPerReport: a.Limits.MaxTargetsPerRun}, nil
+}
+
+var (
+	_ PolicySource     = (*AutonomyService)(nil)
+	_ AutonomySettings = (*AutonomyService)(nil)
+)

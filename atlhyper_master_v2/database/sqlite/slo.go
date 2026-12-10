@@ -32,6 +32,7 @@ func (d *sloDialect) UpsertTarget(t *database.SLOTarget) (string, []any) {
 		ingress_class = excluded.ingress_class,
 		namespace = excluded.namespace,
 		tls = excluded.tls,
+		window_days = excluded.window_days,
 		availability_target = excluded.availability_target,
 		p95_latency_target = excluded.p95_latency_target,
 		updated_at = excluded.updated_at`
@@ -108,9 +109,9 @@ func (d *sloDialect) SelectAllDomains(clusterID string) (string, []any) {
 		[]any{clusterID}
 }
 
-func (d *sloDialect) DeleteRouteMapping(clusterID, serviceKey string) (string, []any) {
-	return `DELETE FROM slo_route_mapping WHERE cluster_id = ? AND service_key = ?`,
-		[]any{clusterID, serviceKey}
+func (d *sloDialect) DeleteRouteMapping(clusterID, domain, pathPrefix string) (string, []any) {
+	return `DELETE FROM slo_route_mapping WHERE cluster_id = ? AND domain = ? AND path_prefix = ?`,
+		[]any{clusterID, domain, pathPrefix}
 }
 
 func (d *sloDialect) ScanRouteMapping(rows *sql.Rows) (*database.SLORouteMapping, error) {

@@ -31,6 +31,18 @@ func EntityKey(namespace, entityType, name string) string {
 	return namespace + "/" + entityType + "/" + name
 }
 
+// ServiceEntityNames K8s Service（键「命名空间/名字」）→ 它的服务实体用的名字（链路里的服务名），只含两者不同的；
+// 由 cluster.ClusterSnapshot.TracedServiceNames 给出。nil 或空表示不合并：每个 K8s Service 按自己的名字成实体
+type ServiceEntityNames map[string]string
+
+// NameOf 这个 K8s Service 的服务实体用的名字：并到链路名上的给链路名，否则就是它自己
+func (n ServiceEntityNames) NameOf(namespace, k8sService string) string {
+	if name, ok := n[namespace+"/"+k8sService]; ok {
+		return name
+	}
+	return k8sService
+}
+
 // ClusterScope 集群级对象（节点等）在实体键里占命名空间位置的占位
 const ClusterScope = "_cluster"
 

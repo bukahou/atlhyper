@@ -31,6 +31,16 @@ func (p *AlertPipeline) restoreFromStore() {
 		}
 		p.alerts[row.Fingerprint] = state
 	}
+	// 反复中的恢复通知还压着的：接着等，到点照常发（见 reoccur.go）
+	held, err := p.repos.Alerts.ListHeldResolved(ctx)
+	if err != nil {
+		log.Error("恢复压着的恢复通知失败", "err", err)
+	}
+	for _, row := range held {
+		state := stateFromRow(row)
+		state.lastAttemptAt = now
+		p.alerts[row.Fingerprint] = state
+	}
 
 	deliveries, err := p.repos.Deliveries.ListUnfinished(ctx)
 	if err != nil {
@@ -47,7 +57,11 @@ func (p *AlertPipeline) restoreFromStore() {
 			}
 			p.batches[delivery.BatchID] = batch
 		}
-		batch.items = append(batch.items, batchItem{fingerprint: delivery.Fingerprint, kind: alert.Kind(delivery.Kind)})
+		item := batchItem{fingerprint: delivery.Fingerprint, kind: alert.Kind(delivery.Kind)}
+		if id, isNotice := alert.NoticeIDOf(delivery.Fingerprint); isNotice {
+			item.noticeID = id
+		}
+		batch.items = append(batch.items, item)
 	}
 
 	if len(p.alerts) > 0 || len(p.batches) > 0 {
@@ -55,7 +69,7 @@ func (p *AlertPipeline) restoreFromStore() {
 	}
 }
 
-// cleanupIfDue 每小时清理一次：超过 30 天的送达记录、结束超过 30 天的告警、过期超过 30 天的静默
+// cleanupIfDue 每小时清理一次：超过 30 天的送达记录与说明、结束超过 30 天的告警、过期超过 30 天的静默
 func (p *AlertPipeline) cleanupIfDue(now time.Time) {
 	if !p.lastCleanupAt.IsZero() && now.Sub(p.lastCleanupAt) < cleanupInterval {
 		return
@@ -77,7 +91,11 @@ func (p *AlertPipeline) cleanupIfDue(now time.Time) {
 	if err != nil {
 		log.Error("清理过期的静默失败", "err", err)
 	}
-	if deliveries+alerts+silences > 0 {
-		log.Info("已清理过期的通知数据", "deliveries", deliveries, "alerts", alerts, "silences", silences)
+	notices, err := p.repos.Notices.DeleteBefore(ctx, before)
+	if err != nil {
+		log.Error("清理过期的说明失败", "err", err)
+	}
+	if deliveries+alerts+silences+notices > 0 {
+		log.Info("已清理过期的通知数据", "deliveries", deliveries, "alerts", alerts, "silences", silences, "notices", notices)
 	}
 }

@@ -19,6 +19,15 @@ func clearAgentEnv(t *testing.T) {
 	}
 }
 
+// placeholderToken 测试用占位令牌（⛔ 不是真实令牌）
+const placeholderToken = "atlk_placeholder-not-a-real-token"
+
+// setRequiredAgentEnv 只填必填项（集群令牌），其余保持未设置
+func setRequiredAgentEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("AGENT_MASTER_TOKEN", placeholderToken)
+}
+
 func mustLoad(t *testing.T) AppConfig {
 	t.Helper()
 	cfg, err := Load()
@@ -28,14 +37,15 @@ func mustLoad(t *testing.T) AppConfig {
 	return cfg
 }
 
-// 什么都不配时的默认值（变量名与默认值改造前后都不变）
+// 只配必填项（集群令牌）时的默认值（变量名与默认值改造前后都不变）
 func TestLoad_Defaults(t *testing.T) {
 	clearAgentEnv(t)
+	setRequiredAgentEnv(t)
 	c := mustLoad(t)
 	want := AppConfig{
 		Log:        LogConfig{Level: "info", Format: "text"},
 		Agent:      AgentConfig{ClusterID: "", HealthAddr: ":8082"},
-		Master:     MasterConfig{URL: "http://localhost:8081", Token: ""},
+		Master:     MasterConfig{URL: "http://localhost:8081", Token: placeholderToken},
 		Kubernetes: KubernetesConfig{KubeConfig: ""},
 		Scheduler: SchedulerConfig{
 			SnapshotInterval: 10 * time.Second, CommandPollInterval: 100 * time.Millisecond,
@@ -46,6 +56,7 @@ func TestLoad_Defaults(t *testing.T) {
 			CommandExec: 60 * time.Second, CommandReport: 10 * time.Second, Heartbeat: 10 * time.Second,
 		},
 		ClickHouse: ClickHouseConfig{Endpoint: "", Database: "atlhyper", Timeout: 10 * time.Second},
+		Probe:      ProbeConfig{Interval: 30 * time.Second, Timeout: 10 * time.Second, ConfigInterval: time.Minute},
 	}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("默认配置:\n got %+v\nwant %+v", c, want)
@@ -66,6 +77,8 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"AGENT_TIMEOUT_COMMAND_EXEC": "9s", "AGENT_TIMEOUT_COMMAND_REPORT": "10s", "AGENT_TIMEOUT_HEARTBEAT": "11s",
 		"AGENT_CLICKHOUSE_ENDPOINT": "clickhouse://ch.example.com:9000", "AGENT_CLICKHOUSE_DATABASE": "otel",
 		"AGENT_CLICKHOUSE_TIMEOUT": "12s",
+		"AGENT_PROBE_INTERVAL":     "13s", "AGENT_PROBE_TIMEOUT": "14s", "AGENT_PROBE_CONFIG_INTERVAL": "15s",
+		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector.example.com:4317",
 	} {
 		t.Setenv(k, v)
 	}
@@ -78,6 +91,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		Scheduler:  SchedulerConfig{SnapshotInterval: time.Second, CommandPollInterval: 2 * time.Second, HeartbeatInterval: 3 * time.Second, OTelCacheTTL: 4 * time.Second, OTelDashboardTTL: 5 * time.Second},
 		Timeout:    TimeoutConfig{HTTPClient: 6 * time.Second, SnapshotCollect: 7 * time.Second, CommandPoll: 8 * time.Second, CommandExec: 9 * time.Second, CommandReport: 10 * time.Second, Heartbeat: 11 * time.Second},
 		ClickHouse: ClickHouseConfig{Endpoint: "clickhouse://ch.example.com:9000", Database: "otel", Timeout: 12 * time.Second},
+		Probe:      ProbeConfig{Interval: 13 * time.Second, Timeout: 14 * time.Second, ConfigInterval: 15 * time.Second, OTLPEndpoint: "http://collector.example.com:4317"},
 	}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("覆盖后:\n got %+v\nwant %+v", c, want)
@@ -87,6 +101,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 // kubeconfig：AGENT_KUBECONFIG 优先，其次标准的 KUBECONFIG
 func TestLoad_KubeConfigFallback(t *testing.T) {
 	clearAgentEnv(t)
+	setRequiredAgentEnv(t)
 	t.Setenv("KUBECONFIG", "/std/config")
 	if got := mustLoad(t).Kubernetes.KubeConfig; got != "/std/config" {
 		t.Errorf("只有 KUBECONFIG 时 = %q", got)
@@ -100,6 +115,7 @@ func TestLoad_KubeConfigFallback(t *testing.T) {
 // 格式写错：返回错误并指出变量名，⛔ 不静默用默认值
 func TestLoad_InvalidDurationFails(t *testing.T) {
 	clearAgentEnv(t)
+	setRequiredAgentEnv(t)
 	t.Setenv("AGENT_SNAPSHOT_INTERVAL", "10")
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "AGENT_SNAPSHOT_INTERVAL") {
 		t.Fatalf("应返回指出 AGENT_SNAPSHOT_INTERVAL 的错误，实际 %v", err)

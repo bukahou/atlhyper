@@ -106,34 +106,6 @@ func CalculateErrorRate(totalRequests, errorRequests int64) float64 {
 	return float64(errorRequests) / float64(totalRequests) * 100
 }
 
-// CalculateErrorBudgetRemaining 计算错误预算剩余
-// actualAvail: 实际可用性（百分比）
-// targetAvail: 目标可用性（百分比）
-// 返回值：剩余预算百分比（100 表示 100% 剩余，0 表示已用完，负数表示超支）
-func CalculateErrorBudgetRemaining(actualAvail, targetAvail float64) float64 {
-	errorBudget := 100 - targetAvail // 允许的错误率
-	consumed := 100 - actualAvail    // 实际消耗的错误率
-
-	if errorBudget <= 0 {
-		// 目标是 100% 可用性
-		if consumed <= 0 {
-			return 100.0
-		}
-		return 0.0
-	}
-
-	remaining := ((errorBudget - consumed) / errorBudget) * 100
-
-	// 限制在合理范围
-	if remaining > 100 {
-		return 100
-	}
-	if remaining < -100 {
-		return -100
-	}
-	return remaining
-}
-
 // DetermineStatus 判断 SLO 状态
 // 返回值：healthy / warning / critical
 func DetermineStatus(actualAvail, targetAvail float64, actualP95, targetP95 int) string {

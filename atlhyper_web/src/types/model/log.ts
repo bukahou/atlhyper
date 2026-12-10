@@ -15,6 +15,7 @@ export interface LogEntry {
   spanId: string;
   severity: string;               // "INFO" | "DEBUG" | "WARN" | "ERROR"
   severityNum: number;            // 9=INFO, 5=DEBUG, 13=WARN, 17=ERROR
+  level: "error" | "warn" | "info" | "other"; // 级别类别（后端按类别表归好），配色与级别名按它
   serviceName: string;
   body: string;                   // 日志正文
   scopeName: string;              // 日志来源类全名
@@ -26,7 +27,7 @@ export interface LogEntry {
 // Facets — 分面统计
 // ============================================================
 
-export interface LogFacet {
+interface LogFacet {
   value: string;
   count: number;
 }
@@ -41,15 +42,37 @@ export interface LogFacets {
 // Histogram — 直方图数据（服务端预聚合）
 // ============================================================
 
-export interface LogHistogramBucket {
+interface LogHistogramBucket {
   timestamp: string;          // ISO 8601
   severity: string;           // "INFO" | "DEBUG" | "WARN" | "ERROR"
   count: number;              // 该桶内的日志计数
 }
 
+/** 按级别分组的条数（ERROR / SEVERE / FATAL / CRITICAL → error，WARN / WARNING → warn，INFO → info，其余 → other；后端归组） */
+export interface LogLevelCounts {
+  error: number;
+  warn: number;
+  info: number;
+  other: number;
+}
+
+interface LogHistogramPoint extends LogLevelCounts {
+  timestamp: string;
+}
+
 export interface LogHistogramResult {
   buckets: LogHistogramBucket[];
   intervalMs: number;         // 桶间隔（毫秒）
+  /** 每个桶一点、从早到晚（新版 Agent 才有） */
+  points?: LogHistogramPoint[];
+  /** 这个时间窗的总数与各级别条数（新版 Agent 才有） */
+  total?: number;
+  levels?: LogLevelCounts;
+  /** 同一个时间窗、同样筛选条件下按服务、按命名空间的条数（从多到少；旧版 Agent 没有） */
+  services?: { service: string; count: number }[] | null;
+  namespaces?: { namespace: string; count: number }[] | null;
+  /** 柱图取的哪段时间（后端给） */
+  window?: { minutes: number; from: string; to: string };
 }
 
 // ============================================================
@@ -60,29 +83,10 @@ export interface LogQueryResult {
   logs: LogEntry[];
   total: number;
   facets: LogFacets;
-}
-
-// ============================================================
-// Helper functions
-// ============================================================
-
-export function hasTrace(entry: LogEntry): boolean {
-  return entry.traceId !== "";
-}
-
-/** 取最后一段类名: com.geass.gateway.filter.AuthVerifyFilter → AuthVerifyFilter */
-export function shortScopeName(full: string): string {
-  const idx = full.lastIndexOf(".");
-  return idx >= 0 ? full.substring(idx + 1) : full;
-}
-
-/** 级别 → 颜色 class */
-export function severityColor(severity: string): string {
-  switch (severity.toUpperCase()) {
-    case "ERROR": return "bg-red-500/10 text-red-500";
-    case "WARN": return "bg-amber-500/10 text-amber-500";
-    case "DEBUG": return "bg-gray-500/10 text-gray-500";
-    case "INFO":
-    default: return "bg-blue-500/10 text-blue-500";
-  }
+  /** 这一页取的哪段时间（后端把相对时间窗换成的绝对起止）；按链路查时为 null。暂停刷新、往前翻时原样传回 */
+  window?: { from: string; to: string } | null;
+  /** 下一页（更早的）的 offset；没有更早的、或已到 maxRows 时为 null */
+  nextOffset?: number | null;
+  /** 最多往前翻到第几条 */
+  maxRows?: number;
 }

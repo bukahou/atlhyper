@@ -5,7 +5,9 @@ package aiops
 import (
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
+	"AtlHyper/model_v3/cluster"
 )
 
 // ==================== 依赖图类型 ====================
@@ -142,7 +144,14 @@ type AnomalyResult struct {
 	// Detail 人可读的证据（确定性异常由提取器填写，如 event 原文 / 容器原因）；
 	// 统计异常留空，由 DescribeAnomaly 按当前值 / 基线 / 偏离渲染
 	Detail string `json:"detail,omitempty"`
+	// Reason 原因码（K8s 的枚举等），与 Detail 分开给：要按原因显示、归类的地方读它，⛔ 不从 Detail 的文字里取
+	Reason string `json:"reason,omitempty"`
+	// Note 附注（如 Pod 正在被删除），DescribeAnomaly 接在原文后面；不影响是否异常与分数
+	Note string `json:"note,omitempty"`
 }
+
+// ReasonPodTerminating 原因码：Pod 正在被删除（K8s 没有这个原因，取 kubectl 状态一列的叫法，与 Pod 的显示状态同一个值）
+const ReasonPodTerminating = cluster.PodStatusTerminating
 
 // EntityBaseline 实体基线汇总（API 响应）
 type EntityBaseline struct {
@@ -181,7 +190,8 @@ type EntityRisk struct {
 type RiskSignal struct {
 	Metric string  `json:"metric"`
 	Score  float64 `json:"score"`
-	Detail string  `json:"detail"` // 已渲染好的人可读文本
+	Detail string  `json:"detail"`           // 已渲染好的人可读文本
+	Reason string  `json:"reason,omitempty"` // 原因码（AnomalyResult.Reason）；没有为空
 }
 
 // ClusterRisk 集群整体风险
@@ -193,6 +203,8 @@ type ClusterRisk struct {
 	TotalEntities int           `json:"totalEntities"` // 图中总实体数
 	AnomalyCount  int           `json:"anomalyCount"`  // 当前异常实体数
 	UpdatedAt     int64         `json:"updatedAt"`
+	// Series 最近 1 小时每分钟的风险分（查询层补上；引擎内部不填）
+	Series []RiskPoint `json:"series"`
 }
 
 // EntityRiskDetail 实体风险详情
@@ -294,8 +306,8 @@ const (
 	AnomalyThreshold       = 3.0   // 3σ 规则
 	SigmoidK               = 2.0   // sigmoid 斜率
 
-	// MaxDeviation 先验方差为 0 时的偏离度哨兵值。
-	// σ=0 意味着该指标至今从未波动过，此时任何变化在统计上都无穷显著
+	// MaxDeviation σ（取了下限之后）为 0 时的偏离度哨兵值。
+	// σ=0 意味着该指标至今从未波动过、且下限也是 0（平时值是 0 的计数类，或不设下限的累计重启次数），此时任何变化在统计上都无穷显著
 	// （z = Δ/0）。用有限哨兵表达而非 math.Inf：Inf 会破坏 JSON 序列化，
 	// 且在 sigmoid 中无意义。取值远超 AnomalyThreshold，sigmoid 饱和为 1.0。
 	// 典型场景：restart_count 长期为 0，首次非零必须告警（零值快速通道）。
@@ -339,6 +351,8 @@ var AbsoluteThresholds = map[string]float64{
 	"psi_memory":     30,   // 百分数：内存失速比 CPU 更早致命
 	"psi_io":         50,   // 百分数
 	"apm_error_rate": 0.05, // 比率：5% 请求失败对用户已明显可感
+	// 个数：有一个连接池占满（在用到上限且有请求排队）就是异常，不看平时
+	"db_pool_saturated": 1,
 }
 
 // ==================== 状态机类型 ====================
@@ -375,7 +389,10 @@ type StateMachineEntry struct {
 	PeakRisk        float64 `json:"peakRisk"`        // 事件至今的最高风险
 	Severity        string  `json:"severity"`        // 峰值严重度，只升不降
 	Recurrence      int     `json:"recurrence"`      // 复发次数
-	RootCause       string  `json:"rootCause"`       // 最近一次风险抬升时的领头实体
+	// RootCause 事件的根因实体（故障链的源头）：建事件时的领头；之后只有开始出问题更早的成员成了领头才换
+	RootCause string `json:"rootCause"`
+	// RootOnset 源头开始出问题的时刻（Unix 秒，取风险评分器记下的首次异常）；0 = 不知道（此时源头不换）
+	RootOnset int64 `json:"rootOnset,omitempty"`
 	// OccurrenceTimes 近 24 小时内每次「发生」的时刻（Unix 秒）：建事件 + 每次复发
 	OccurrenceTimes []int64 `json:"occurrenceTimes,omitempty"`
 	// GoneSince 主体从评估里消失（对象已删除）的起始时刻（Unix 秒），0 = 本轮还在。
@@ -408,6 +425,8 @@ const (
 	TransitionRecurred        TransitionKind = "recurred"         // 恢复观察 → 警告
 	TransitionClosed          TransitionKind = "closed"           // 观察期满
 	TransitionClosedStale     TransitionKind = "closed_stale"     // 失联关闭
+	// TransitionConditionMatched 告警条件命中了已有进行中事件的对象：并进那起事件（不改状态、不另开、不另发通知）
+	TransitionConditionMatched TransitionKind = "condition_matched"
 )
 
 // IncidentTransition 一次事件变化，由引擎发给订阅者（AI 后台分析、通知）
@@ -416,7 +435,7 @@ type IncidentTransition struct {
 	IncidentID      string
 	ClusterID       string
 	SubjectKey      string
-	RootCause       string   // 领头实体
+	RootCause       string   // 根因实体（故障链的源头，由状态机定）
 	Members         []string // 本轮有风险的成员实体键
 	FromState       EntityState
 	ToState         EntityState
@@ -430,7 +449,66 @@ type IncidentTransition struct {
 	EpisodeStartedAt time.Time
 	// SubjectGone 这次进入恢复观察是因为主体的对象已被删除（不是风险回落）
 	SubjectGone bool
-	At          time.Time
+	// PreviousIncidentID 建事件（与紧接着的升级）：恢复后稳定够久又出问题、另开的这一起接在哪一起后面；其余为空
+	PreviousIncidentID string
+	// NextIncidentID 关闭：恢复后稳定够久又出问题，另开了这一起，旧的到此结束；其余为空
+	NextIncidentID string
+	// StableSeconds 与 NextIncidentID 一起：从恢复到新的一段开始稳定了多久
+	StableSeconds int64
+	// Condition 告警条件开立 / 推进的事件：哪条条件、现在的值（通知按它写，⛔ 不从文字里取）；状态机的变化为 nil
+	Condition *ConditionTrigger
+	// Detector 自带检测（从外面打不开、证书快到期）开立 / 推进的事件：哪一项、哪个域名、现在的值；其余为 nil
+	Detector *DetectorTrigger
+	// Problem 这一轮风险说明的是什么问题（与事件页的主证据同一个判断）；引擎发给订阅者前按主体风险补上，关闭类为 nil
+	Problem *IncidentProblem
+	At      time.Time
+}
+
+// NodeReboot 一台节点的一次重启（变更记录器按开机编号 / 内核版本比出来的，见 changes 模块）
+type NodeReboot struct {
+	ClusterID string
+	Node      string
+	// At 重启后回来的时刻：Ready 条件变成 True 的时刻；取不到时为发现的那一份快照的时刻
+	At time.Time
+	// KernelFrom / KernelTo 重启前后的内核版本；没变时两者相同，不知道时为空串
+	KernelFrom, KernelTo string
+}
+
+// KernelChanged 这次重启换了内核
+func (r NodeReboot) KernelChanged() bool {
+	return r.KernelFrom != "" && r.KernelTo != "" && r.KernelFrom != r.KernelTo
+}
+
+// IncidentProblem 一个问题：证据信号类型（Signal*）+ 原因码（容器异常是 K8s 原因，工作负载不可用是百分比，Job 失败是失败原因；可为空）
+type IncidentProblem struct {
+	Signal string
+	Reason string
+}
+
+// DetectorTrigger 一项自带检测这一次的判断（通知与时间线用）
+type DetectorTrigger struct {
+	Key    string // model.DetectorKey：probe_unreachable / cert_expiring
+	Target string // 域名
+	// Value 这一次判断时的值：连续失败次数 / 证书剩余天数
+	Value int
+}
+
+// IncidentDetector 开立事件的自带检测（事件列表与详情的「来自」）
+type IncidentDetector struct {
+	Key    string `json:"key"`
+	Target string `json:"target"`
+}
+
+// ConditionTrigger 一条告警条件这一次的判断（通知与时间线用）
+type ConditionTrigger struct {
+	ID         string
+	Name       string
+	Metric     string
+	Op         string // gt / lt
+	Threshold  float64
+	Unit       string
+	Value      float64 // 这一次判断时的值（过线时是最过线的那个对象的值）
+	ForSeconds int
 }
 
 // ==================== 拓扑归并 ====================
@@ -464,24 +542,146 @@ type Incident struct {
 	// SubjectNamespace / SubjectName 由 Subject 解析，页面直接显示；集群级对象（节点）的命名空间为空串
 	SubjectNamespace string  `json:"subjectNamespace"`
 	SubjectName      string  `json:"subjectName"`
-	RootCause        string  `json:"rootCause"` // 领头实体：主体的成员里风险最高的
+	RootCause        string  `json:"rootCause"` // 根因实体（故障链的源头）：建事件时风险最高的成员；之后只有开始出问题更早的成员才取代它
 	PeakRisk         float64 `json:"peakRisk"`
 	// PeakRiskLevel 峰值风险的等级（与实体风险同一分档，见 RiskLevel），出接口时填，前端只按它上色
-	PeakRiskLevel string     `json:"peakRiskLevel,omitempty"`
-	StartedAt     time.Time  `json:"startedAt"`
-	EscalatedAt   *time.Time `json:"escalatedAt"` // 首次升级到「事件中」的时刻；从未升级为 null
-	ResolvedAt    *time.Time `json:"resolvedAt"`
-	CloseReason   string     `json:"closeReason"` // "" 未关闭 / "recovered" 观察期满 / "stale" 失联
-	DurationS     int64      `json:"durationS"`
-	Recurrence    int        `json:"recurrence"`
-	Summary       string     `json:"summary"`
-	CreatedAt     time.Time  `json:"createdAt"`
+	PeakRiskLevel string `json:"peakRiskLevel"`
+	// RiskBasis 峰值风险与成员风险的来历（RiskBasisOf）：severity 时风险是按严重度换算的常数，页面不当风险显示，写严重度
+	RiskBasis   string     `json:"riskBasis"`
+	StartedAt   time.Time  `json:"startedAt"`
+	EscalatedAt *time.Time `json:"escalatedAt"` // 首次升级到「事件中」的时刻；从未升级为 null
+	ResolvedAt  *time.Time `json:"resolvedAt"`
+	CloseReason string     `json:"closeReason"` // "" 未关闭 / "recovered" 观察期满 / "stale" 失联
+	DurationS   int64      `json:"durationS"`
+	Recurrence  int        `json:"recurrence"`
+	Summary     string     `json:"summary"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	// Source detected（系统自己发现）/ condition（告警条件过线）/ detector（自带检测：从外面打不开、证书快到期）；
+	// ConditionID 是开立它的条件，Detector 是开立它的那项自带检测（其余来源为 null）
+	Source      string            `json:"source"`
+	ConditionID string            `json:"conditionId"`
+	Detector    *IncidentDetector `json:"detector"`
+	// ConditionName 条件的名字（查询层补；条件已删除为空串）
+	ConditionName string `json:"conditionName"`
+	// ConditionHidden 条件开的事件，看的人没有通知设置的权限：名字与阈值不给（ConditionName 为空串，不是条件已删除）
+	ConditionHidden bool `json:"conditionHidden"`
+	// PostmortemStatus 复盘状态（查询层补）：none / draft / confirmed / skipped；事件还在进行为空串
+	PostmortemStatus string `json:"postmortemStatus"`
 
 	// 拓扑归并（当前有效的关联）
 	RootIncidentID string            `json:"rootIncidentId"` // 受影响事件：归到的源头；否则空串
 	Root           *IncidentLinkRef  `json:"root"`           // 受影响事件：源头的摘要（详情里带路径）；否则 nil
 	LinkedCount    int               `json:"linkedCount"`    // 源头事件：归到它下面的受影响事件数；否则 0
 	Impacted       []IncidentLinkRef `json:"impacted"`       // 源头事件：受影响事件（列表只在 grouped 时给，详情总是给，带路径）
+
+	// Owner 处理人（查询层从处理流程模块补上）；没人认领为 null
+	Owner *IncidentOwner `json:"owner"`
+	// OwnerStatus 处理人一栏显示哪种：claimed 有人认领 / unclaimed 进行中没人认领 /
+	// plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了（查询层补；没接处理流程时不给）
+	OwnerStatus string `json:"ownerStatus,omitempty"`
+	// PlanRecovery ownerStatus = plan_recovered 时：几份方案达标、谁批准的（查询层补）；其余为 null
+	PlanRecovery *IncidentPlanRecovery `json:"planRecovery"`
+	// WaitingSeconds 进行中、没人认领时：第一条通知发出去多久了（查询层补）；有人认领、已恢复或还没发出过通知为 null
+	WaitingSeconds *int64 `json:"waitingSeconds"`
+
+	// CoGroup 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 nil。
+	// 只表示同时发生，不是因果上的源头（那是 Root）
+	CoGroup *IncidentCoGroup `json:"coGroup"`
+
+	// IncidentEpisodes 实际出问题的几段：最近一次（开始或复发）的时刻、各段相加的时长、几段（查询层按时间线补）
+	IncidentEpisodes
+}
+
+// IncidentCoGroup 同一时刻一起出问题的一组：同一个集群、同一条检测（同一项自带检测，或同一条告警条件）、
+// 开立时间彼此相隔不超过 model.CoGroupWindowSeconds、至少 model.CoGroupMinIncidents 起（规则在 aiops/cogroup）。
+// 一组只自动调查、自动起草复盘代表那一起，通知合成一条
+type IncidentCoGroup struct {
+	// ID 组编号 = 代表那一起的事件号（调查与复盘在它那里）
+	ID string `json:"id"`
+	// Representative 这一起是不是代表
+	Representative bool `json:"representative"`
+	// Size 组里一共几起（含代表）
+	Size int `json:"size"`
+	// Kind 哪一种组（model.CoGroupKind*）：simultaneous 同一时刻同一条检测一起触发；replicas 同一组副本先后出同样的事
+	Kind string `json:"kind"`
+	// WindowSeconds 开立时间相隔多久之内算一组（simultaneous = model.CoGroupWindowSeconds，replicas = model.ReplicaGroupWindowSeconds）
+	WindowSeconds int `json:"windowSeconds"`
+	// Members 组里各起（含代表，按开立先后）：详情总给；列表只在折叠视图、且这一起是代表时给，其余为空数组
+	Members []IncidentLinkRef `json:"members"`
+	// OpenedAt 组里各起开立的时刻（事件号 → 时刻；只在服务端用：调查结论之后又有几起加入）
+	OpenedAt map[string]time.Time `json:"-"`
+}
+
+// IncidentCoGroupMember 一起事件归进了某一组（发给订阅者：通知模块据此把一组的通知合成一条）。
+// 启动时把库里没关闭的组员逐条再发一次
+type IncidentCoGroupMember struct {
+	ClusterID  string
+	IncidentID string
+	GroupID    string // 代表的事件号
+	Subject    string
+	// Rule 哪条检测：detector:<项> / condition:<编号>（cogroup.RuleOf）
+	Rule string
+	// Closed 这个组员的事件关闭了（只带 ClusterID、IncidentID、GroupID）：组的关系不再变，订阅者可以不再记着它
+	Closed bool
+	// Restored 启动时从库里放回的（不是这一刻新加入的）
+	Restored bool
+}
+
+// CoGroupHold 一起事件的自动调查等到什么时候再定（Until 为零 = 不用等），以及它在不在组里、是不是代表
+type CoGroupHold struct {
+	Until          time.Time
+	GroupID        string
+	Representative bool
+}
+
+// IncidentEpisodes 事件实际出问题的情况：开始与每次复发各起一段，进入恢复观察止一段
+type IncidentEpisodes struct {
+	// LastActiveAt 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它排）
+	LastActiveAt time.Time `json:"lastActiveAt"`
+	// ActiveSeconds 各段出问题的时长相加（不含两段之间已恢复的时间）；还在异常中的那段算到现在
+	ActiveSeconds int64 `json:"activeSeconds"`
+	// Episodes 几段（= 复发次数 + 1）
+	Episodes int `json:"episodes"`
+	// RoundStartedAt 这一轮的起点：从最后一段往前，与上一段的恢复相隔不到 model.IncidentRecurWithinSeconds 的几段算同一轮
+	// （incident.RoundStart）；没复发过为开始时刻。判断「什么时候开始、哪些变更在它之前」按它
+	RoundStartedAt time.Time `json:"roundStartedAt"`
+	// RoundFirstEpisode 这一轮从第几段起（从 1 算，到最后一段为止）；没复发过为 1
+	RoundFirstEpisode int `json:"roundFirstEpisode"`
+}
+
+// BeforeRound t（如一份调查结论的时刻）早于这一轮的起点：是上一轮的事，不能拿来解释这一轮。这一轮的起点不知道时为 false
+func (e IncidentEpisodes) BeforeRound(t time.Time) bool {
+	return !e.RoundStartedAt.IsZero() && t.Before(e.RoundStartedAt)
+}
+
+// IncidentSegment 事件出问题的一段：从什么时候开始、什么时候进入恢复观察（还在异常中为 nil）
+type IncidentSegment struct {
+	StartedAt time.Time
+	EndedAt   *time.Time
+}
+
+// 处理人一栏的状态（Incident.OwnerStatus）
+const (
+	OwnerClaimed       = "claimed"
+	OwnerUnclaimed     = "unclaimed"
+	OwnerPlanRecovered = "plan_recovered"
+	OwnerSelfRecovered = "self_recovered"
+)
+
+// IncidentPlanRecovery 没人认领、按方案恢复的事件：达标的方案几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 按白名单自己执行的
+type IncidentPlanRecovery struct {
+	Plans      int      `json:"plans"`
+	ApprovedBy []string `json:"approvedBy"`
+	Auto       bool     `json:"auto"`
+}
+
+// IncidentOwner 事件的处理人
+type IncidentOwner struct {
+	UserID    int64     `json:"userId"`
+	Name      string    `json:"name"`
+	ClaimedAt time.Time `json:"claimedAt"`
+	// Mine 处理人是不是这次请求的人（网关按请求填，不存库）
+	Mine bool `json:"mine"`
 }
 
 // IncidentLinkRef 关联另一端的事件摘要
@@ -528,7 +728,90 @@ const (
 	TimelineRecoveryStarted     = "recovery_started"
 	TimelineRecurrence          = "recurrence"
 	TimelineSeverityRaised      = "severity_raised"
+	// 处理流程（A3）：Detail 是 OwnerChangeDetail 的 JSON
+	TimelineClaimed   = "claimed"
+	TimelineHandedOff = "handed_off"
+	TimelineReleased  = "released"
+	// TimelineConditionMatched 告警条件并入；Detail 为 ConditionMatchDetail 的 JSON
+	TimelineConditionMatched = "condition_matched"
+	// 方案的几步（方案模块写；实体键是改动的对象，Detail 是 PlanStepDetail 的 JSON）
+	TimelinePlanApproved       = "plan_approved"        // 批准并开始执行（AtlHyper 按白名单自己执行的，批准人为 atlhyper）
+	TimelinePlanExecuted       = "plan_executed"        // 执行完成，开始观察
+	TimelinePlanSucceeded      = "plan_succeeded"       // 观察期满，达标，改动保留
+	TimelinePlanFailed         = "plan_failed"          // 失败（下发失败、对象不在、没法判或没达标又改不回去；原因在说明代码）
+	TimelinePlanRolledBack     = "plan_rolled_back"     // 没达标，已改回原值
+	TimelinePlanRollbackFailed = "plan_rollback_failed" // 没达标，改回原值也失败了
+	// TimelineInvestigationSkipped 没有（重新）自动调查：距上次太近、24 小时内次数够了、归成一组只查代表、调用前额度已用完、主体在测试工具名单里；
+	// Detail 为 InvestigationSkip 的 JSON。展示条目的种类与它同名
+	TimelineInvestigationSkipped = "investigation_skipped"
+	// TimelineFollowedBy 恢复后稳定够久又出问题，另开了一起，这一起到此结束（关闭，原因为已恢复）；
+	// Detail 为 FollowedByDetail 的 JSON。展示条目的种类与它同名
+	TimelineFollowedBy = "followed_by"
 )
+
+// FollowedByDetail 另开了一起那一条：后一起的编号、从恢复到后一起开始稳定了多久、当时「多久之内算同一起」的门槛
+type FollowedByDetail struct {
+	NextIncidentID     string `json:"nextIncidentId"`
+	StableSeconds      int64  `json:"stableSeconds"`
+	RecurWithinSeconds int    `json:"recurWithinSeconds"`
+}
+
+// IncidentNeighbor 同一对象前后相接的另一起（恢复后稳定够久又出问题另开的）：编号与起止
+type IncidentNeighbor struct {
+	ID        string     `json:"id"`
+	StartedAt time.Time  `json:"startedAt"`
+	EndedAt   *time.Time `json:"endedAt"` // 异常结束（最后一次进入恢复观察）的时刻；还在异常中为 null
+	// GapSeconds 两起之间稳定了多久：前一起恢复 → 后一起开始（前一起没记下恢复时刻时为 null）
+	GapSeconds *int64 `json:"gapSeconds"`
+}
+
+// 复发时没有重新自动调查的原因（InvestigationSkip.Reason）
+const (
+	InvestigationSkipInterval = "interval"  // 距上次自动调查不到 AfterSeconds
+	InvestigationSkipDailyCap = "daily_cap" // 24 小时内已自动调查 PerDay 次
+	// InvestigationSkipGrouped 这一起与同一条检测同一时刻触发的另外几起归成了一组，只自动调查代表那一起（GroupIncidentID）
+	InvestigationSkipGrouped = "grouped"
+	// InvestigationSkipBudget 调用前额度已用完（后台分析的，或后台分析做完后深度分析的），没有调用；用完的是哪一项在 Budget。
+	// 同一起事件、同一个用途只记一次
+	InvestigationSkipBudget = "budget"
+	// InvestigationSkipTestTool 这起事件的主体在测试工具名单的命名空间里：照常检测、照常开事件，但不自动调查（人可以手动调查）
+	InvestigationSkipTestTool = "test_tool"
+)
+
+// InvestigationSkip 复发时没有重新自动调查那一条：为什么、上次自动调查在几点、当时的间隔与上限（结构化，读回时不解析文字）
+type InvestigationSkip struct {
+	Reason string    `json:"reason"`
+	LastAt time.Time `json:"lastAt"` // 上次自动调查的时刻
+	Runs   int       `json:"runs"`   // 24 小时内已自动调查几次
+	// AfterSeconds / PerDay 当时的间隔与上限（之后改了参数，记录照旧读得通）
+	AfterSeconds int `json:"afterSeconds"`
+	PerDay       int `json:"perDay"`
+	// Scope 次数按什么算：空 = 这一起事件；subject = 同一个对象、同一条检测（跨事件算，新开的一起用）
+	Scope string `json:"scope,omitempty"`
+	// GroupIncidentID / GroupSize reason = grouped：调查在哪一起（组的代表）、组里一共几起
+	GroupIncidentID string `json:"groupIncidentId,omitempty"`
+	GroupSize       int    `json:"groupSize,omitempty"`
+	// GroupKind reason = grouped：哪一种组（model.CoGroupKind*）；旧记录没有，按同一时刻那一种写
+	GroupKind string `json:"groupKind,omitempty"`
+	// Budget reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复
+	Budget *budget.Exhaustion `json:"budget,omitempty"`
+}
+
+// InvestigationScopeSubject 每天上限按同一个对象、同一条检测算（跨事件）
+const InvestigationScopeSubject = "subject"
+
+// TimelinePlanKinds 方案那几种时间线类型（展示条目的种类与它同名）
+var TimelinePlanKinds = []string{
+	TimelinePlanApproved, TimelinePlanExecuted, TimelinePlanSucceeded, TimelinePlanFailed, TimelinePlanRolledBack, TimelinePlanRollbackFailed,
+}
+
+// PlanStepDetail 方案那几条时间线的内容（结构化，读回时不解析文字）
+type PlanStepDetail struct {
+	PlanID string `json:"planId"`
+	Change string `json:"change"`          // 改动类型（scale / update_image / restart / set_resources / rollback_image）
+	Actor  string `json:"actor,omitempty"` // plan_approved：谁批准的（atlhyper = AtlHyper 按白名单自己执行）
+	Code   string `json:"code,omitempty"`  // 结果的说明代码（如 criteria_met、command_failed）；没有为空
+}
 
 // 事件的关闭原因（aiops_incidents.close_reason）；未关闭为空串
 const (
@@ -550,10 +833,23 @@ type IncidentDetail struct {
 	EvidenceStatus string `json:"evidenceStatus"`
 	// SubjectPresent 主体的对象在当前快照里是否还在（已删除时「下一步」里的查看按钮不可用）；nil = 不知道（快照不可用或类型不在快照里）
 	SubjectPresent *bool                  `json:"subjectPresent"`
-	Impact         *IncidentImpact        `json:"impact"`       // nil = 查询层没有补（如集群快照不可用）
+	Impact         IncidentImpact         `json:"impact"`       // 始终是对象：各项为 nil = 不知道或不适用（如集群快照不可用）
 	Evidence       []IncidentEvidence     `json:"evidence"`     // 按信号类型去重，最高分从高到低
 	Members        []IncidentMember       `json:"members"`      // 与 Entities 一一对应，带当前快照里的状态
 	TimelineView   []IncidentTimelineItem `json:"timelineView"` // 状态与严重度的变化 + 合并后的检测记录
+	// Verdict 顶上那句结论用哪个模板、填什么（查询层按证据与影响数字算好，页面只取模板）
+	Verdict IncidentVerdict `json:"verdict"`
+	// Similar 同一主体在这起之前出过的事件（查询层补；查不到为 nil）
+	Similar *IncidentSimilar `json:"similar"`
+	// Previous / Next 恢复后稳定够久又出问题时前后另开的那一起（这一起接在谁后面 / 后面另开了谁）；没有为 null
+	Previous *IncidentNeighbor `json:"previous"`
+	Next     *IncidentNeighbor `json:"next"`
+	// Segments 各段的起止（从早到晚；故障链按这一轮画、写出各段，不出详情接口）
+	Segments []IncidentSegment `json:"-"`
+	// RecurRule 这起事件恢复后再出问题算不算同一起（RecurRuleReopen / RecurRuleSame，Incident.RecurRule）；
+	// RecurWithinSeconds 另开的门槛（model.IncidentRecurWithinSeconds），页面据此写说明
+	RecurRule          string `json:"recurRule"`
+	RecurWithinSeconds int    `json:"recurWithinSeconds"`
 }
 
 // 证据的情况（IncidentDetail.EvidenceStatus）
@@ -575,8 +871,19 @@ const (
 	SignalAPMErrors           = "apm_errors"
 	SignalAPMLatency          = "apm_latency"
 	SignalLogErrors           = "log_errors"
-	SignalOther               = "other"
+	// SignalAlertCondition 用户设的告警条件过线（证据按指标分行，Reason 为指标键，如 pod.memory_limit_pct）
+	SignalAlertCondition = "alert_condition"
+	// SignalRuntime 服务自己上报的运行时异常（协程、堆、连接池占满）
+	SignalRuntime = "runtime"
+	// SignalJobFailed Job 判定失败（Reason 为 K8s 的失败原因，如 BackoffLimitExceeded）
+	SignalJobFailed = "job_failed"
+	// SignalNodeDown 节点不就绪或重启过（主体是节点的那一起；Reason 为 not_ready / rebooted）
+	SignalNodeDown = "node_down"
+	SignalOther    = "other"
 )
+
+// MetricNodeDown 节点不就绪或重启的证据用的指标名（aiops/nodedown 写，归到 SignalNodeDown）
+const MetricNodeDown = "node_down"
 
 // IncidentHeadline 结论那一句话的素材：主证据（分数最高的一条）
 type IncidentHeadline struct {
@@ -593,7 +900,7 @@ type IncidentHeadline struct {
 type IncidentImpact struct {
 	DesiredReplicas   *int `json:"desiredReplicas"`   // 只对 Deployment / StatefulSet / DaemonSet 主体
 	AvailableReplicas *int `json:"availableReplicas"` // 同上
-	RestartsTotal     *int `json:"restartsTotal"`     // 当前仍存在的成员 Pod 的重启次数之和
+	RestartsTotal     *int `json:"restartsTotal"`     // 当前仍存在的成员 Pod 各自建好以来累计的重启次数之和
 }
 
 // IncidentEvidence 一类信号的证据
@@ -616,25 +923,57 @@ type IncidentMember struct {
 	Name       string  `json:"name"`
 	Role       string  `json:"role"`
 	RFinal     float64 `json:"rFinal"`  // 0–100
-	IsLead     bool    `json:"isLead"`  // 风险最高的成员（事件的 root_cause）
+	IsLead     bool    `json:"isLead"`  // 源头：事件的根因实体；另有成员开始出问题更早时取最早的（与故障链的源头同一个判断）
 	Present    bool    `json:"present"` // 当前快照里还在；false 时以下三项为空
-	Status     string  `json:"status"`
-	Restarts   *int    `json:"restarts"`
-	Ready      string  `json:"ready"`
+	Status     string  `json:"status"`  // K8s 的叫法（Pod 为 DisplayStatus，正在被删除时是 Terminating）
+	// StatusTone 状态的配色分组：ok / pending / bad；不在快照里为空串
+	StatusTone string `json:"statusTone"`
+	Restarts   *int   `json:"restarts"`
+	Ready      string `json:"ready"`
+	// CreatedAt Pod 的创建时刻（UTC）；不是 Pod、已不在快照里、或创建时刻不知道时为 nil
+	CreatedAt *time.Time `json:"createdAt"`
+	// CreatedAfterStart Pod 在事件开始之后才建（被删掉重建过）：Restarts 只从重建算起，之前的重启看不到
+	CreatedAfterStart bool `json:"createdAfterStart"`
+	// Host 入口：经过它的对外域名（有几个时取字母序第一个）；按 K8s Ingress 名记的入口、或对不上域名时为空
+	Host string `json:"host,omitempty"`
 }
 
 // 时间线展示条目的种类
 const (
-	TimelineItemCreated         = "created"
-	TimelineItemEscalated       = "escalated"
-	TimelineItemSeverityRaised  = "severity_raised"
-	TimelineItemRecoveryStarted = "recovery_started"
-	TimelineItemRecurred        = "recurred"
-	TimelineItemClosed          = "closed"
-	TimelineItemClosedStale     = "closed_stale"
-	TimelineItemAnomaly         = "anomaly" // 合并后的检测记录
-	TimelineItemNote            = "note"    // 其余（旧版本写下的类型），原文放在 Detail
+	TimelineItemCreated          = "created"
+	TimelineItemEscalated        = "escalated"
+	TimelineItemSeverityRaised   = "severity_raised"
+	TimelineItemRecoveryStarted  = "recovery_started"
+	TimelineItemRecurred         = "recurred"
+	TimelineItemClosed           = "closed"
+	TimelineItemClosedStale      = "closed_stale"
+	TimelineItemAnomaly          = "anomaly" // 合并后的检测记录
+	TimelineItemNote             = "note"    // 其余（旧版本写下的类型），原文放在 Detail
+	TimelineItemClaimed          = "claimed"
+	TimelineItemHandedOff        = "handed_off"
+	TimelineItemReleased         = "released"
+	TimelineItemConditionMatched = "condition_matched"
+	TimelineItemFollowedBy       = TimelineFollowedBy
+	// TimelineItemInvestigationSkipped 复发了、但没有重新自动调查（内容在 Skip）
+	TimelineItemInvestigationSkipped = TimelineInvestigationSkipped
 )
+
+// OwnerChangeDetail 认领 / 转交 / 放手那一条时间线的内容（结构化，读回时不解析文字）
+// ConditionMatchDetail 告警条件并入的时间线详情（结构化，读时不解析文字）
+type ConditionMatchDetail struct {
+	ConditionID string `json:"conditionId"` // 条件编号（同一段里不重复记）；自带检测为空串
+	Condition   string `json:"condition"`   // 条件名；自带检测为空串
+	Severity    string `json:"severity"`    // 条件的严重度
+	// DetectorKey / Target 自带检测并入时：哪一项、哪个域名（用户条件为空串）
+	DetectorKey string `json:"detectorKey,omitempty"`
+	Target      string `json:"target,omitempty"`
+}
+
+type OwnerChangeDetail struct {
+	Actor string `json:"actor"`          // 谁做的
+	To    string `json:"to,omitempty"`   // 转交给谁
+	Note  string `json:"note,omitempty"` // 转交时的留言
+}
 
 // IncidentTimelineItem 时间线的一条展示记录
 type IncidentTimelineItem struct {
@@ -647,6 +986,34 @@ type IncidentTimelineItem struct {
 	LastAt   *time.Time `json:"lastAt,omitempty"`   // anomaly：最后一条
 	Detail   string     `json:"detail,omitempty"`   // note：原文
 	Reason   string     `json:"reason,omitempty"`   // recovery_started：subject_deleted = 对象已删除（不是风险回落）
+	Actor    string     `json:"actor,omitempty"`    // claimed / handed_off / released：谁做的
+	Target   string     `json:"target,omitempty"`   // handed_off：转给谁
+	Note     string     `json:"note,omitempty"`     // handed_off：留言
+	// Condition condition_matched：哪条告警条件命中、并进了这起事件（严重度在 Severity）
+	Condition string `json:"condition,omitempty"`
+	// ConditionHidden condition_matched：看的人没有通知设置的权限，条件名不给（Condition 为空串）
+	ConditionHidden bool `json:"conditionHidden,omitempty"`
+	// Detector condition_matched：自带检测并进来时是哪一项、哪个域名（用户条件为 nil）
+	Detector *IncidentDetector `json:"detector,omitempty"`
+	// Plan plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 Actor）
+	Plan *IncidentTimelinePlan `json:"plan,omitempty"`
+	// Skip investigation_skipped：为什么没有重新自动调查、上次在几点
+	Skip *InvestigationSkip `json:"skip,omitempty"`
+	// FollowedBy followed_by：另开的后一起、恢复后稳定了多久、当时的门槛
+	FollowedBy *FollowedByDetail `json:"followedBy,omitempty"`
+	// Failure investigation_failed：哪一步、人点的还是自动、原因、开始时刻（谁点的与补充说明在 Actor / Note）
+	Failure *InvestigationFailure `json:"failure,omitempty"`
+}
+
+// IncidentTimelinePlan 方案那几条时间线展示记录的内容
+type IncidentTimelinePlan struct {
+	ID        string `json:"id"`
+	Change    string `json:"change"`    // 改动类型
+	Namespace string `json:"namespace"` // 改动的对象：命名空间与名字
+	Name      string `json:"name"`
+	Code      string `json:"code"` // 结果的说明代码；没有为空串
+	// Auto plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）
+	Auto bool `json:"auto"`
 }
 
 // IncidentStats 事件统计
@@ -667,6 +1034,23 @@ type RootCauseCount struct {
 }
 
 // IncidentPattern 历史事件模式
+// IncidentSimilar 同一主体在这起事件开始前 WindowDays 天里出过的事件（不含这一起）
+type IncidentSimilar struct {
+	WindowDays   int                   `json:"windowDays"`
+	Count        int                   `json:"count"`
+	AvgDurationS int64                 `json:"avgDurationS"` // 没有时为 0
+	Recent       []IncidentSimilarItem `json:"recent"`       // 最近的几起，新的在前
+}
+
+// IncidentSimilarItem 以前的一起
+type IncidentSimilarItem struct {
+	ID        string    `json:"id"`
+	StartedAt time.Time `json:"startedAt"`
+	DurationS int64     `json:"durationS"`
+	Severity  string    `json:"severity"`
+	State     string    `json:"state"`
+}
+
 type IncidentPattern struct {
 	EntityKey      string      `json:"entityKey"`
 	PatternCount   int         `json:"patternCount"`
@@ -687,6 +1071,30 @@ type IncidentQueryOpts struct {
 	Offset    int
 	// Grouped 受影响事件不单独列出（折叠到源头的 Impacted 里）
 	Grouped bool
+	// Phase PhaseActive = 进行中（warning / incident）；PhaseResolved = 已恢复（recovery / stable）；空 = 不限
+	Phase string
+	// Unowned 只要进行中且没人认领的
+	Unowned bool
+	// PostmortemPending 只要已恢复、复盘还没完成的：复盘记录在 PostmortemPendingStatuses 里，
+	// 或还没有记录且严重度在 PostmortemRequiredSeverities 里（状态与严重度由调用方按复盘的规则给）
+	PostmortemPending            bool
+	PostmortemPendingStatuses    []string
+	PostmortemRequiredSeverities []string
+}
+
+// 事件列表的阶段筛选
+const (
+	PhaseActive   = "active"
+	PhaseResolved = "resolved"
+)
+
+// IncidentCounts 事件列表各筛选的个数（与列表同一个集群、同一种归并视图）
+type IncidentCounts struct {
+	All               int `json:"all"`
+	Active            int `json:"active"`
+	Resolved          int `json:"resolved"`
+	Unowned           int `json:"unowned"`
+	PostmortemPending int `json:"postmortemPending"`
 }
 
 // SeverityFromRisk 从 R_final 映射严重度
@@ -701,4 +1109,20 @@ func SeverityFromRisk(rFinal float64) string {
 	default:
 		return severity.Low
 	}
+}
+
+// MemberSignal 事件里一个成员的一个异常指标（按成员 × 指标，不合并）：故障链按它定每一环开始出问题的时刻
+type MemberSignal struct {
+	EntityKey string    `json:"entityKey"`
+	Metric    string    `json:"metric"`
+	FirstSeen time.Time `json:"firstSeen"`
+	LastSeen  time.Time `json:"lastSeen"`
+	Hits      int       `json:"hits"`
+	MaxScore  float64   `json:"maxScore"`
+}
+
+// RiskPoint 集群风险分的一点（每分钟一点，0–100）
+type RiskPoint struct {
+	At    time.Time `json:"at"`
+	Score float64   `json:"score"`
 }

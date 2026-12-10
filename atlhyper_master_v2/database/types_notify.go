@@ -15,7 +15,12 @@ type NotifyPolicy struct {
 	RepeatIntervalSeconds int
 	K8sEventAlertsEnabled bool    // 旧的逐条 K8s 事件告警
 	DefaultReceiverIDs    []int64 // 没有规则命中时发给谁；空 = 全部已启用的接收人
-	UpdatedAt             time.Time
+	// 反复的合并：恢复通知发出后这么久内又触发算反复（0 = 不合并）；反复中的恢复要稳定这么久才发；
+	// 「反复出现，已第 N 次」至多这么久一条
+	ReoccurWindowSeconds         int
+	ReoccurSettleSeconds         int
+	ReoccurNoticeIntervalSeconds int
+	UpdatedAt                    time.Time
 }
 
 // DefaultNotifyPolicy 策略的出厂值；库里还没有策略行时即为生效值
@@ -30,6 +35,10 @@ func DefaultNotifyPolicy() *NotifyPolicy {
 		RepeatIntervalSeconds: 14400,
 		K8sEventAlertsEnabled: false,
 		DefaultReceiverIDs:    []int64{},
+
+		ReoccurWindowSeconds:         3600,
+		ReoccurSettleSeconds:         1800,
+		ReoccurNoticeIntervalSeconds: 1800,
 	}
 }
 
@@ -57,6 +66,14 @@ type NotifyAlert struct {
 	NotifyCount          int    // 累计发出的通知数（不含「没有接收人」）
 	SuppressedBy         string // 被什么抑制，如 cluster-offline；空 = 没有
 	SilencedBy           int64  // 命中的静默 id；0 = 没有
+
+	// 反复的合并：Reoccurrences 恢复通知发出（或压着）后短时间内又触发的次数（这一轮反复里的第几次）；
+	// ReoccurNotifiedAt 最近一次发「反复出现」的时刻；ResolveHeldUntil 恢复通知压到这时再发（nil = 没压着）；
+	// SettledAt 这次结束、不再有通知要发的时刻（恢复通知交出去，或压着的恢复到点后不用发）
+	Reoccurrences     int
+	ReoccurNotifiedAt *time.Time
+	ResolveHeldUntil  *time.Time
+	SettledAt         *time.Time
 }
 
 // NotifyAlertQueryOpts 告警列表的查询条件
@@ -78,17 +95,23 @@ const (
 
 // NotifyDelivery 送达记录：一条告警发给一个接收人的一次通知
 type NotifyDelivery struct {
-	ID            int64
-	BatchID       string // 同一条消息里的告警共用一个批次号
-	Fingerprint   string
-	AlertTitle    string
-	ReceiverID    int64 // 0 = 没有接收人
-	ReceiverName  string
-	ReceiverType  string
-	Kind          string // firing / escalated / recurred / flapping / resolved / repeat
-	Status        string
-	Attempts      int
-	LastError     string
+	ID           int64
+	BatchID      string // 同一条消息里的告警共用一个批次号
+	Fingerprint  string
+	AlertTitle   string
+	TitleCode    string            // 标题代码（alert.Title*）；旧行为空，界面照 AlertTitle 原文显示
+	TitleParams  map[string]string // 标题的参数
+	ReceiverID   int64             // 0 = 没有接收人
+	ReceiverName string
+	ReceiverType string
+	Kind         string // firing / escalated / recurred / flapping / resolved / repeat
+	Status       string
+	Attempts     int
+	LastError    string
+	ErrorKind    string // 失败的类别（channel.SendError*）；没有失败为空
+	IncidentID   string // 对应的事件；不是事件的告警为空
+	// Reoccurrences 种类为反复出现时这一轮反复的第几次（与发出去的消息同一个数）；其余种类与改版前的记录为 0
+	Reoccurrences int
 	NextAttemptAt *time.Time
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
@@ -99,8 +122,18 @@ type NotifyDeliveryResult struct {
 	Status        string
 	Attempts      int
 	LastError     string
+	ErrorKind     string
 	NextAttemptAt *time.Time
 	UpdatedAt     time.Time
+	// Message 这一次发出去的消息；nil = 没渲染出消息（接收人已删、告警已不在等），已存的消息不动
+	Message *NotifyDeliveryMessage
+}
+
+// NotifyDeliveryMessage 发出去的消息（与发给接收人的完全相同）；没存过的记录为空串
+type NotifyDeliveryMessage struct {
+	Subject string
+	Body    string
+	Format  string // text / markdown / html（channel.Message.Format）
 }
 
 // NotifyDeliveryQueryOpts 送达记录的查询条件

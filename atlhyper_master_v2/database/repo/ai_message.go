@@ -5,6 +5,7 @@ package repo
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 )
@@ -52,4 +53,13 @@ func (r *aiMessageRepo) DeleteByConversation(ctx context.Context, convID int64) 
 	query, args := r.dialect.DeleteByConversation(convID)
 	_, err := r.db.ExecContext(ctx, query, args...)
 	return err
+}
+
+func (r *aiMessageRepo) ClearToolContentBefore(ctx context.Context, before time.Time) (int64, error) {
+	query, args := r.dialect.ClearToolContentBefore(before)
+	result, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

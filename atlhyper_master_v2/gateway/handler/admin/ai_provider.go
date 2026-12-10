@@ -19,18 +19,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/service"
 )
 
-// supportedProviders 支持的提供商 ID 列表
-var supportedProviders = []string{"gemini", "openai", "anthropic", "ollama", "bedrock"}
-
-// providerNames 提供商名称映射
-var providerNames = map[string]string{
-	"gemini":    "Google Gemini",
-	"openai":    "OpenAI",
-	"anthropic": "Anthropic Claude",
-	"ollama":    "Ollama (本地部署)",
-	"bedrock":   "AWS Bedrock",
-}
-
 // AIProviderHandler AI Provider Handler
 type AIProviderHandler struct {
 	svc service.Service
@@ -61,28 +49,31 @@ type ProviderResponse struct {
 	TotalCost             float64  `json:"totalCost"`
 	LastUsedAt            *string  `json:"lastUsedAt,omitempty"`
 	LastError             string   `json:"lastError,omitempty"`
+	LastErrorAt           *string  `json:"lastErrorAt,omitempty"` // 上一次出错的时间（RFC 3339，UTC）；调用成功后清空
 	CreatedAt             string   `json:"createdAt"`
 	UpdatedAt             string   `json:"updatedAt"`
 }
 
-// AISettingsResponse AI 全局设置レスポンス
+// AISettingsResponse AI 设置：是否已有模型负责对话（工具超时等限制见 /api/v2/ai/autonomy 的 limits）
 type AISettingsResponse struct {
-	ToolTimeout int  `json:"toolTimeout"`
-	ChatReady   bool `json:"chatReady"`
+	ChatReady bool `json:"chatReady"`
 }
 
-// ProviderListResponse プロバイダー一覧レスポンス
+// ProviderListResponse 模型列表：已接入的模型、AI 设置、可选的厂商与各家的预设模型
 type ProviderListResponse struct {
-	Providers []ProviderResponse  `json:"providers"`
-	Settings  AISettingsResponse  `json:"settings"`
-	Models    []ProviderModelInfo `json:"models"`
+	Providers       []ProviderResponse  `json:"providers"`
+	Settings        AISettingsResponse  `json:"settings"`
+	Models          []ProviderModelInfo `json:"models"`
+	DefaultProvider string              `json:"defaultProvider"` // 新建时默认选中的厂商（models 里的一家）
 }
 
-// ProviderModelInfo モデル情報
+// ProviderModelInfo 一家厂商：显示名、预设模型、新建时对密钥的要求、新建时可不可选
 type ProviderModelInfo struct {
-	Provider string   `json:"provider"`
-	Name     string   `json:"name"`
-	Models   []string `json:"models"`
+	Provider       string   `json:"provider"`
+	Name           string   `json:"name"`
+	Models         []string `json:"models"`
+	KeyRequirement string   `json:"keyRequirement"`
+	Creatable      bool     `json:"creatable"`
 }
 
 // ProviderCreateRequest プロバイダー作成リクエスト
@@ -121,31 +112,15 @@ func (h *AIProviderHandler) ProvidersHandler(w http.ResponseWriter, r *http.Requ
 	}
 }
 
-// ProviderHandler 個別プロバイダー操作
-// GET    /api/v2/ai/providers/{id} -> 取得
-// PUT    /api/v2/ai/providers/{id} -> 更新
-// DELETE /api/v2/ai/providers/{id} -> 削除
-// PUT    /api/v2/ai/providers/{id}/roles -> 角色分配
+// ProviderHandler 单个模型：PUT 更新（只改给了的字段）、DELETE 删除（读走整份清单）
+// /api/v2/ai/providers/{id}
 func (h *AIProviderHandler) ProviderHandler(w http.ResponseWriter, r *http.Request) {
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/ai/providers/")
-	parts := strings.Split(path, "/")
-	idStr := parts[0]
-	id, err := strconv.ParseInt(idStr, 10, 64)
-	if err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid provider id")
+	id, ok := providerIDOf(w, r)
+	if !ok {
 		return
 	}
-
-	// 子路径路由: /api/v2/ai/providers/{id}/roles
-	if len(parts) >= 2 && parts[1] == "roles" {
-		h.ProviderRolesHandler(w, r)
-		return
-	}
-
 	switch r.Method {
-	case http.MethodGet:
-		h.getProvider(w, r, id)
-	case http.MethodPut, http.MethodPatch:
+	case http.MethodPut:
 		h.updateProvider(w, r, id)
 	case http.MethodDelete:
 		h.deleteProvider(w, r, id)
@@ -154,18 +129,23 @@ func (h *AIProviderHandler) ProviderHandler(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-// SettingsHandler AI 全局設定操作
-// GET /api/v2/ai/settings -> 取得
-// PUT /api/v2/ai/settings -> 更新
-func (h *AIProviderHandler) SettingsHandler(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodGet:
-		h.getSettings(w, r)
-	case http.MethodPut, http.MethodPatch:
-		h.updateSettings(w, r)
-	default:
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
+// providerIDOf 路径里的模型编号；不是正整数时已写出 400
+func providerIDOf(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		handler.WriteError(w, http.StatusBadRequest, "invalid provider id")
+		return 0, false
 	}
+	return id, true
+}
+
+// SettingsHandler GET /api/v2/ai/settings
+func (h *AIProviderHandler) SettingsHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	h.getSettings(w, r)
 }
 
 // ==================== Implementation ====================
@@ -181,34 +161,12 @@ func (h *AIProviderHandler) listProviders(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	settings, err := h.svc.GetAISettings(ctx)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 设置失败")
-		return
-	}
-	toolTimeout := 30
-	if settings != nil {
-		toolTimeout = settings.ToolTimeout
-	}
-
 	models := h.loadModelsGrouped(ctx)
-
-	// 检查 chat 角色是否已分配
-	chatReady := false
-	for _, p := range providers {
-		if slices.Contains(p.Roles, "chat") {
-			chatReady = true
-			break
-		}
-	}
-
 	resp := ProviderListResponse{
-		Providers: make([]ProviderResponse, 0, len(providers)),
-		Settings: AISettingsResponse{
-			ToolTimeout: toolTimeout,
-			ChatReady:   chatReady,
-		},
-		Models: models,
+		Providers:       make([]ProviderResponse, 0, len(providers)),
+		Settings:        aiSettingsOf(providers),
+		Models:          models,
+		DefaultProvider: defaultVendorAmong(models),
 	}
 
 	for _, p := range providers {
@@ -238,6 +196,10 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 		handler.WriteError(w, http.StatusBadRequest, "unsupported provider type")
 		return
 	}
+	if !vendorCreatable(req.Provider) {
+		writeVendorNotCreatable(w)
+		return
+	}
 	key, err := normalizeAPIKey(req.Provider, req.APIKey)
 	if err != nil {
 		handler.WriteError(w, http.StatusBadRequest, err.Error())
@@ -245,7 +207,7 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 	}
 	req.APIKey = key
 	if req.APIKey == "" && apiKeyRequired(req.Provider) {
-		handler.WriteError(w, http.StatusBadRequest, "api_key is required")
+		handler.WriteError(w, http.StatusBadRequest, "apiKey is required")
 		return
 	}
 	if req.Model == "" {
@@ -254,7 +216,7 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 	}
 	if req.BaseURL != "" {
 		if !isValidBaseURL(req.BaseURL) {
-			handler.WriteError(w, http.StatusBadRequest, "invalid base_url format")
+			handler.WriteError(w, http.StatusBadRequest, "invalid baseUrl format")
 			return
 		}
 	}
@@ -270,7 +232,7 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 		Model:       req.Model,
 		BaseURL:     req.BaseURL,
 		Description: req.Description,
-		Status:      "unknown",
+		Status:      database.AIProviderStatusUnknown,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
@@ -281,26 +243,9 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	provider.APIKey = plainKey
+	recordCreatedID(r.Context(), provider.ID)
 
 	handler.WriteJSON(w, http.StatusCreated, toProviderResponse(provider))
-}
-
-// getProvider プロバイダー取得
-func (h *AIProviderHandler) getProvider(w http.ResponseWriter, r *http.Request, id int64) {
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-
-	provider, err := h.svc.GetAIProviderByID(ctx, id)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to get provider")
-		return
-	}
-	if provider == nil {
-		handler.WriteError(w, http.StatusNotFound, "provider not found")
-		return
-	}
-
-	handler.WriteJSON(w, http.StatusOK, toProviderResponse(provider))
 }
 
 // updateProvider プロバイダー更新
@@ -327,9 +272,14 @@ func (h *AIProviderHandler) updateProvider(w http.ResponseWriter, r *http.Reques
 	if req.Name != nil {
 		provider.Name = *req.Name
 	}
-	if req.Provider != nil {
+	if req.Provider != nil && *req.Provider != provider.Provider {
 		if !slices.Contains(supportedProviders, *req.Provider) {
 			handler.WriteError(w, http.StatusBadRequest, "unsupported provider type")
+			return
+		}
+		// 换厂商与新建同一个规则；厂商不变的修改（已接入的不可新建厂商）放行
+		if !vendorCreatable(*req.Provider) {
+			writeVendorNotCreatable(w)
 			return
 		}
 		provider.Provider = *req.Provider
@@ -351,7 +301,7 @@ func (h *AIProviderHandler) updateProvider(w http.ResponseWriter, r *http.Reques
 	if req.BaseURL != nil {
 		// 空字符串 = 清空（恢复该 provider 的默认地址）；非空与创建同样校验
 		if *req.BaseURL != "" && !isValidBaseURL(*req.BaseURL) {
-			handler.WriteError(w, http.StatusBadRequest, "invalid base_url format")
+			handler.WriteError(w, http.StatusBadRequest, "invalid baseUrl format")
 			return
 		}
 		provider.BaseURL = *req.BaseURL
@@ -389,86 +339,25 @@ func (h *AIProviderHandler) getSettings(w http.ResponseWriter, r *http.Request) 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	settings, err := h.svc.GetAISettings(ctx)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 设置失败")
-		return
-	}
-	toolTimeout := 30
-	if settings != nil {
-		toolTimeout = settings.ToolTimeout
-	}
-
-	// 检查是否有 Provider 分配了 chat 角色
-	chatReady := false
 	providers, err := h.svc.ListAIProviders(ctx)
 	if err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 提供商失败")
 		return
 	}
-	for _, p := range providers {
-		if slices.Contains(p.Roles, "chat") {
-			chatReady = true
-			break
-		}
-	}
 
-	handler.WriteJSON(w, http.StatusOK, AISettingsResponse{
-		ToolTimeout: toolTimeout,
-		ChatReady:   chatReady,
-	})
+	handler.WriteJSON(w, http.StatusOK, aiSettingsOf(providers))
 }
 
-// updateSettings AI 全局設定更新
-func (h *AIProviderHandler) updateSettings(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		ToolTimeout *int `json:"toolTimeout,omitempty"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-
-	settings, err := h.svc.GetAISettings(ctx)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 设置失败")
-		return
-	}
-	if settings == nil {
-		settings = &database.AISettings{ToolTimeout: 30}
-	}
-
-	if req.ToolTimeout != nil {
-		settings.ToolTimeout = *req.ToolTimeout
-	}
-	settings.UpdatedAt = time.Now()
-
-	if err := h.svc.UpdateAISettings(ctx, settings); err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to update settings")
-		return
-	}
-
-	// 检查 chat 角色
-	chatReady := false
-	providers, err := h.svc.ListAIProviders(ctx)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 提供商失败")
-		return
-	}
+// aiSettingsOf 是否已有模型负责对话（有模型持有 chat 用途才能开对话）
+func aiSettingsOf(providers []*database.AIProvider) AISettingsResponse {
+	var resp AISettingsResponse
 	for _, p := range providers {
-		if slices.Contains(p.Roles, "chat") {
-			chatReady = true
+		if slices.Contains(p.Roles, ai.RoleChat) {
+			resp.ChatReady = true
 			break
 		}
 	}
-
-	handler.WriteJSON(w, http.StatusOK, AISettingsResponse{
-		ToolTimeout: settings.ToolTimeout,
-		ChatReady:   chatReady,
-	})
+	return resp
 }
 
 // ==================== Helpers ====================
@@ -502,6 +391,10 @@ func toProviderResponse(p *database.AIProvider) ProviderResponse {
 		s := p.LastUsedAt.Format(time.RFC3339)
 		resp.LastUsedAt = &s
 	}
+	if p.LastErrorAt != nil {
+		s := p.LastErrorAt.UTC().Format(time.RFC3339)
+		resp.LastErrorAt = &s
+	}
 	return resp
 }
 
@@ -513,16 +406,8 @@ func (h *AIProviderHandler) ProviderRolesHandler(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// 从路径提取 provider ID: /api/v2/ai/providers/{id}/roles
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/ai/providers/")
-	parts := strings.Split(path, "/")
-	if len(parts) < 2 || parts[1] != "roles" {
-		handler.WriteError(w, http.StatusBadRequest, "invalid path")
-		return
-	}
-	id, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid provider id")
+	id, ok := providerIDOf(w, r)
+	if !ok {
 		return
 	}
 
@@ -579,76 +464,6 @@ func (h *AIProviderHandler) ProviderRolesHandler(w http.ResponseWriter, r *http.
 	})
 }
 
-// RolesOverviewHandler 角色总览
-// GET /api/v2/ai/roles → 获取所有角色状态
-func (h *AIProviderHandler) RolesOverviewHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-
-	providers, err := h.svc.ListAIProviders(ctx)
-	if err != nil {
-		log.Warn("获取 Provider 列表失败", "err", err)
-		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 提供商失败")
-		return
-	}
-
-	// 构建角色名映射
-	roleNames := map[string]string{
-		"background": "后台分析",
-		"chat":       "交互对话",
-		"analysis":   "深度分析",
-	}
-
-	type roleProviderInfo struct {
-		ID            int64  `json:"id"`
-		Name          string `json:"name"`
-		Model         string `json:"model"`
-		ContextWindow int    `json:"contextWindow"`
-	}
-	type roleOverview struct {
-		Role     string            `json:"role"`
-		RoleName string            `json:"roleName"`
-		Provider *roleProviderInfo `json:"provider"`
-	}
-
-	roles := []roleOverview{}
-	for _, role := range ai.ValidRoles {
-		item := roleOverview{
-			Role:     role,
-			RoleName: roleNames[role],
-		}
-		// 查找持有该角色的 Provider
-		for _, p := range providers {
-			for _, r := range p.Roles {
-				if r == role {
-					cw := p.ContextWindowOverride
-					item.Provider = &roleProviderInfo{
-						ID:            p.ID,
-						Name:          p.Name,
-						Model:         p.Model,
-						ContextWindow: cw,
-					}
-					break
-				}
-			}
-			if item.Provider != nil {
-				break
-			}
-		}
-		roles = append(roles, item)
-	}
-
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    roles,
-	})
-}
-
 // ==================== Budget Handlers ====================
 
 // BudgetsHandler 角色预算列表
@@ -667,56 +482,40 @@ func (h *AIProviderHandler) BudgetsHandler(w http.ResponseWriter, r *http.Reques
 		handler.WriteError(w, http.StatusInternalServerError, "failed to list budgets")
 		return
 	}
-
-	type budgetResponse struct {
-		Role string `json:"role"`
-		// 日限额
-		DailyInputTokenLimit  int `json:"dailyInputTokenLimit"`
-		DailyOutputTokenLimit int `json:"dailyOutputTokenLimit"`
-		DailyCallLimit        int `json:"dailyCallLimit"`
-		// 日消耗
-		DailyInputTokensUsed  int    `json:"dailyInputTokensUsed"`
-		DailyOutputTokensUsed int    `json:"dailyOutputTokensUsed"`
-		DailyCallsUsed        int    `json:"dailyCallsUsed"`
-		DailyResetAt          string `json:"dailyResetAt,omitempty"`
-		// 月限额
-		MonthlyInputTokenLimit  int `json:"monthlyInputTokenLimit"`
-		MonthlyOutputTokenLimit int `json:"monthlyOutputTokenLimit"`
-		MonthlyCallLimit        int `json:"monthlyCallLimit"`
-		// 月消耗
-		MonthlyInputTokensUsed  int    `json:"monthlyInputTokensUsed"`
-		MonthlyOutputTokensUsed int    `json:"monthlyOutputTokensUsed"`
-		MonthlyCallsUsed        int    `json:"monthlyCallsUsed"`
-		MonthlyResetAt          string `json:"monthlyResetAt,omitempty"`
-		// 配置
-		AutoTriggerMinSeverity string `json:"autoTriggerMinSeverity"`
-		AutoTriggerMode        string `json:"autoTriggerMode"`
-		ScheduleStartTime      string `json:"scheduleStartTime,omitempty"`
-		ScheduleEndTime        string `json:"scheduleEndTime,omitempty"`
-		FallbackProviderID     *int64 `json:"fallbackProviderId"`
+	providers, err := h.svc.ListAIProviders(ctx)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 提供商失败")
+		return
 	}
+	holders := roleHolders(providers)
+	budgets = budgetsInRoleOrder(budgets)
 
-	items := make([]budgetResponse, 0, len(budgets))
+	items := make([]RoleBudgetResponse, 0, len(budgets))
 	for _, b := range budgets {
-		item := budgetResponse{
-			Role:                    b.Role,
-			DailyInputTokenLimit:    b.DailyInputTokenLimit,
-			DailyOutputTokenLimit:   b.DailyOutputTokenLimit,
-			DailyCallLimit:          b.DailyCallLimit,
-			DailyInputTokensUsed:    b.DailyInputTokensUsed,
-			DailyOutputTokensUsed:   b.DailyOutputTokensUsed,
-			DailyCallsUsed:          b.DailyCallsUsed,
-			MonthlyInputTokenLimit:  b.MonthlyInputTokenLimit,
-			MonthlyOutputTokenLimit: b.MonthlyOutputTokenLimit,
-			MonthlyCallLimit:        b.MonthlyCallLimit,
-			MonthlyInputTokensUsed:  b.MonthlyInputTokensUsed,
-			MonthlyOutputTokensUsed: b.MonthlyOutputTokensUsed,
-			MonthlyCallsUsed:        b.MonthlyCallsUsed,
-			AutoTriggerMinSeverity:  b.AutoTriggerMinSeverity,
-			AutoTriggerMode:         b.AutoTriggerMode,
-			ScheduleStartTime:       b.ScheduleStartTime,
-			ScheduleEndTime:         b.ScheduleEndTime,
-			FallbackProviderID:      b.FallbackProviderID,
+		item := RoleBudgetResponse{
+			Role:                       b.Role,
+			DailyInputTokenLimit:       b.DailyInputTokenLimit,
+			DailyOutputTokenLimit:      b.DailyOutputTokenLimit,
+			DailyCallLimit:             b.DailyCallLimit,
+			DailyInputTokensUsed:       b.DailyInputTokensUsed,
+			DailyOutputTokensUsed:      b.DailyOutputTokensUsed,
+			DailyCallsUsed:             b.DailyCallsUsed,
+			DailyCacheReadTokensUsed:   b.DailyCacheReadTokensUsed,
+			MonthlyInputTokenLimit:     b.MonthlyInputTokenLimit,
+			MonthlyOutputTokenLimit:    b.MonthlyOutputTokenLimit,
+			MonthlyCallLimit:           b.MonthlyCallLimit,
+			MonthlyInputTokensUsed:     b.MonthlyInputTokensUsed,
+			MonthlyOutputTokensUsed:    b.MonthlyOutputTokensUsed,
+			MonthlyCallsUsed:           b.MonthlyCallsUsed,
+			MonthlyCacheReadTokensUsed: b.MonthlyCacheReadTokensUsed,
+			MonthlyInputTone:           usageTone(b.MonthlyInputTokensUsed, b.MonthlyInputTokenLimit),
+			MonthlyOutputTone:          usageTone(b.MonthlyOutputTokensUsed, b.MonthlyOutputTokenLimit),
+			AutoTriggerMinSeverity:     b.AutoTriggerMinSeverity,
+			AutoTriggerMode:            b.AutoTriggerMode,
+			ScheduleStartTime:          b.ScheduleStartTime,
+			ScheduleEndTime:            b.ScheduleEndTime,
+			FallbackProviderID:         b.FallbackProviderID,
+			Provider:                   holders[b.Role],
 		}
 		if b.DailyResetAt != nil {
 			item.DailyResetAt = b.DailyResetAt.Format(time.RFC3339)
@@ -727,10 +526,69 @@ func (h *AIProviderHandler) BudgetsHandler(w http.ResponseWriter, r *http.Reques
 		items = append(items, item)
 	}
 
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    items,
-	})
+	handler.WriteJSON(w, http.StatusOK, roleBudgetListResponse{Message: "获取成功", Data: items})
+}
+
+// RoleBudgetResponse 一个用途的预算：限额、已用、自动触发设置、现在持有它的模型
+type RoleBudgetResponse struct {
+	Role string `json:"role"`
+	// 日限额
+	DailyInputTokenLimit  int `json:"dailyInputTokenLimit"`
+	DailyOutputTokenLimit int `json:"dailyOutputTokenLimit"`
+	DailyCallLimit        int `json:"dailyCallLimit"`
+	// 日消耗（输入不含读缓存；读缓存单独给，没有上限）
+	DailyInputTokensUsed     int    `json:"dailyInputTokensUsed"`
+	DailyOutputTokensUsed    int    `json:"dailyOutputTokensUsed"`
+	DailyCallsUsed           int    `json:"dailyCallsUsed"`
+	DailyCacheReadTokensUsed int    `json:"dailyCacheReadTokensUsed"`
+	DailyResetAt             string `json:"dailyResetAt,omitempty"`
+	// 月限额
+	MonthlyInputTokenLimit  int `json:"monthlyInputTokenLimit"`
+	MonthlyOutputTokenLimit int `json:"monthlyOutputTokenLimit"`
+	MonthlyCallLimit        int `json:"monthlyCallLimit"`
+	// 月消耗（输入不含读缓存；读缓存单独给，没有上限）
+	MonthlyInputTokensUsed     int `json:"monthlyInputTokensUsed"`
+	MonthlyOutputTokensUsed    int `json:"monthlyOutputTokensUsed"`
+	MonthlyCallsUsed           int `json:"monthlyCallsUsed"`
+	MonthlyCacheReadTokensUsed int `json:"monthlyCacheReadTokensUsed"`
+	// 月用量的配色（门槛在后端）：crit / warn / 空串；上限 0 = 不限，不标
+	MonthlyInputTone  string `json:"monthlyInputTone"`
+	MonthlyOutputTone string `json:"monthlyOutputTone"`
+	MonthlyResetAt    string `json:"monthlyResetAt,omitempty"`
+	// 配置
+	AutoTriggerMinSeverity string `json:"autoTriggerMinSeverity"`
+	AutoTriggerMode        string `json:"autoTriggerMode"`
+	ScheduleStartTime      string `json:"scheduleStartTime,omitempty"`
+	ScheduleEndTime        string `json:"scheduleEndTime,omitempty"`
+	FallbackProviderID     *int64 `json:"fallbackProviderId"`
+	// Provider 现在持有这个用途的模型；没分配为 null
+	Provider *assignedProvider `json:"provider"`
+}
+
+// 用量的提醒门槛（占月上限的比例）：到这一线页面标黄 / 标红
+const (
+	usageWarnRatio = 0.7
+	usageCritRatio = 0.9
+)
+
+// usageTone 用量占上限的配色：crit / warn / 空串；上限 0 = 不限，不标
+func usageTone(used, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+	r := float64(used) / float64(limit)
+	switch {
+	case r >= usageCritRatio:
+		return "crit"
+	case r >= usageWarnRatio:
+		return "warn"
+	}
+	return ""
+}
+
+type roleBudgetListResponse struct {
+	Message string               `json:"message"`
+	Data    []RoleBudgetResponse `json:"data"`
 }
 
 // BudgetHandler 单个角色预算更新
@@ -741,28 +599,40 @@ func (h *AIProviderHandler) BudgetHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	role := strings.TrimPrefix(r.URL.Path, "/api/v2/ai/budgets/")
+	role := r.PathValue("role")
 	if !ai.IsValidRole(role) {
 		handler.WriteError(w, http.StatusBadRequest, "invalid role: "+role)
 		return
 	}
 
 	var req struct {
-		DailyInputTokenLimit    *int    `json:"dailyInputTokenLimit,omitempty"`
-		DailyOutputTokenLimit   *int    `json:"dailyOutputTokenLimit,omitempty"`
-		DailyCallLimit          *int    `json:"dailyCallLimit,omitempty"`
-		MonthlyInputTokenLimit  *int    `json:"monthlyInputTokenLimit,omitempty"`
-		MonthlyOutputTokenLimit *int    `json:"monthlyOutputTokenLimit,omitempty"`
-		MonthlyCallLimit        *int    `json:"monthlyCallLimit,omitempty"`
-		AutoTriggerMinSeverity  *string `json:"autoTriggerMinSeverity,omitempty"`
-		AutoTriggerMode         *string `json:"autoTriggerMode,omitempty"`
-		ScheduleStartTime       *string `json:"scheduleStartTime,omitempty"`
-		ScheduleEndTime         *string `json:"scheduleEndTime,omitempty"`
-		FallbackProviderID      *int64  `json:"fallbackProviderId,omitempty"`
+		DailyInputTokenLimit    *int       `json:"dailyInputTokenLimit,omitempty"`
+		DailyOutputTokenLimit   *int       `json:"dailyOutputTokenLimit,omitempty"`
+		DailyCallLimit          *int       `json:"dailyCallLimit,omitempty"`
+		MonthlyInputTokenLimit  *int       `json:"monthlyInputTokenLimit,omitempty"`
+		MonthlyOutputTokenLimit *int       `json:"monthlyOutputTokenLimit,omitempty"`
+		MonthlyCallLimit        *int       `json:"monthlyCallLimit,omitempty"`
+		AutoTriggerMinSeverity  *string    `json:"autoTriggerMinSeverity,omitempty"`
+		AutoTriggerMode         *string    `json:"autoTriggerMode,omitempty"`
+		ScheduleStartTime       *string    `json:"scheduleStartTime,omitempty"`
+		ScheduleEndTime         *string    `json:"scheduleEndTime,omitempty"`
+		FallbackProviderID      nullableID `json:"fallbackProviderId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		handler.WriteError(w, http.StatusBadRequest, "invalid request body")
 		return
+	}
+	for _, limit := range []*int{req.DailyInputTokenLimit, req.DailyOutputTokenLimit, req.DailyCallLimit, req.MonthlyInputTokenLimit, req.MonthlyOutputTokenLimit, req.MonthlyCallLimit} {
+		if limit != nil && *limit < 0 {
+			handler.WriteError(w, http.StatusBadRequest, "limits must be >= 0 (0 = unlimited)")
+			return
+		}
+	}
+	for _, hhmm := range []*string{req.ScheduleStartTime, req.ScheduleEndTime} {
+		if hhmm != nil && *hhmm != "" && !isClockTime(*hhmm) {
+			handler.WriteError(w, http.StatusBadRequest, "schedule time must be HH:MM")
+			return
+		}
 	}
 
 	// 校验 severity 值
@@ -784,7 +654,9 @@ func (h *AIProviderHandler) BudgetHandler(w http.ResponseWriter, r *http.Request
 	// 获取现有预算（可能不存在）
 	existing, err := h.svc.ListAIRoleBudgets(ctx)
 	if err != nil {
-		log.Warn("获取角色预算列表失败", "err", err)
+		// 读不到现有预算时不能当成「没有」：否则会用默认值整条覆盖，把没改的限额也清掉
+		handler.WriteInternalError(w, "读取角色预算失败", err)
+		return
 	}
 	var budget *database.AIRoleBudget
 	for _, b := range existing {
@@ -831,8 +703,8 @@ func (h *AIProviderHandler) BudgetHandler(w http.ResponseWriter, r *http.Request
 	if req.ScheduleEndTime != nil {
 		budget.ScheduleEndTime = *req.ScheduleEndTime
 	}
-	if req.FallbackProviderID != nil {
-		budget.FallbackProviderID = req.FallbackProviderID
+	if req.FallbackProviderID.Set {
+		budget.FallbackProviderID = req.FallbackProviderID.Value
 	}
 	budget.UpdatedAt = time.Now()
 
@@ -849,84 +721,13 @@ func (h *AIProviderHandler) BudgetHandler(w http.ResponseWriter, r *http.Request
 
 // ==================== AI Reports (調用歴史) ====================
 
-// AIReportsHandler 调用历史列表
-// GET /api/v2/ai/reports?role=background&limit=20&offset=0
-func (h *AIProviderHandler) AIReportsHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-
-	// 解析参数
-	role := r.URL.Query().Get("role") // 可选，空=全部
-	limit := 20
-	offset := 0
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 100 {
-			limit = n
-		}
-	}
-	if v := r.URL.Query().Get("offset"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-			offset = n
-		}
-	}
-
-	reports, total, err := h.svc.ListRecentAIReports(ctx, role, limit, offset)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to list reports")
-		return
-	}
-
-	type reportItem struct {
-		ID           int64  `json:"id"`
-		IncidentID   string `json:"incidentId"`
-		ClusterID    string `json:"clusterId"`
-		Role         string `json:"role"`
-		Trigger      string `json:"trigger"`
-		Summary      string `json:"summary"`
-		ProviderName string `json:"providerName"`
-		Model        string `json:"model"`
-		InputTokens  int    `json:"inputTokens"`
-		OutputTokens int    `json:"outputTokens"`
-		DurationMs   int64  `json:"durationMs"`
-		CreatedAt    string `json:"createdAt"`
-	}
-
-	items := make([]reportItem, 0, len(reports))
-	for _, rpt := range reports {
-		items = append(items, reportItem{
-			ID:           rpt.ID,
-			IncidentID:   rpt.IncidentID,
-			ClusterID:    rpt.ClusterID,
-			Role:         rpt.Role,
-			Trigger:      rpt.Trigger,
-			Summary:      rpt.Summary,
-			ProviderName: rpt.ProviderName,
-			Model:        rpt.Model,
-			InputTokens:  rpt.InputTokens,
-			OutputTokens: rpt.OutputTokens,
-			DurationMs:   rpt.DurationMs,
-			CreatedAt:    rpt.CreatedAt.Format(time.RFC3339),
-		})
-	}
-
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    items,
-		"total":   total,
-	})
-}
-
 // ==================== Helpers ====================
 
 // loadModelsGrouped プロバイダー別モデル一覧取得
 func (h *AIProviderHandler) loadModelsGrouped(ctx context.Context) []ProviderModelInfo {
 	models, err := h.svc.ListAIModels(ctx)
 	if err != nil {
+		log.Warn("读取模型目录失败，可选模型先给空", "err", err)
 		return []ProviderModelInfo{}
 	}
 
@@ -936,17 +737,24 @@ func (h *AIProviderHandler) loadModelsGrouped(ctx context.Context) []ProviderMod
 	}
 
 	result := []ProviderModelInfo{}
-	for _, pid := range supportedProviders {
-		if ms, ok := grouped[pid]; ok {
+	for _, v := range providerVendors {
+		if ms, ok := grouped[v.id]; ok {
 			result = append(result, ProviderModelInfo{
-				Provider: pid,
-				Name:     providerNames[pid],
-				Models:   ms,
+				Provider:       v.id,
+				Name:           v.name,
+				Models:         ms,
+				KeyRequirement: v.keyRequirement,
+				Creatable:      v.creatable,
 			})
 		}
 	}
 
 	return result
+}
+
+// writeVendorNotCreatable 选了新建时不可选的厂商
+func writeVendorNotCreatable(w http.ResponseWriter) {
+	handler.WriteFieldProblem(w, "provider", problemVendorNotCreatable, nil, "this provider can no longer be added")
 }
 
 // isValidBaseURL 校验 BaseURL 格式
@@ -977,15 +785,6 @@ func maskAPIKey(key string) string {
 //     引号多来自 `terraform output` 未加 -raw，替用户删掉有误删真实字符的风险
 //
 // 曾因此类杂质得到难以排查的 403「Invalid API Key format: Base64 decoding failed」。
-// apiKeyRequired 新建时是否必须填 key：Ollama 自部署不需要；Anthropic 不填则走 SDK 凭证链（集群里是 WIF 免密钥）
-func apiKeyRequired(provider string) bool {
-	switch provider {
-	case "ollama", "anthropic":
-		return false
-	}
-	return true
-}
-
 func normalizeAPIKey(provider, raw string) (string, error) {
 	key := strings.TrimSpace(raw)
 	if provider != "bedrock" {

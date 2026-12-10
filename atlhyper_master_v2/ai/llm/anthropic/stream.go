@@ -45,30 +45,41 @@ func apiError(err error) error {
 
 // pumpStream 读完整个流：文字增量即时发出；流结束后发出工具调用，最后是带用量与整轮回答（ProviderTurn）的 Done。
 // 工具调用等完整回答拼好再发：输出到上限时参数可能不完整，不能执行。
+// 没收到 message_stop 就结束的流报未完成：SDK 读到响应体结束就停，不管有没有收尾事件。
 func pumpStream(ctx context.Context, stream messageEventStream, ch chan<- *llm.Chunk) {
 	var message anthropicsdk.Message
+	stopped := false
 	for stream.Next() {
 		event := stream.Current()
 		if err := message.Accumulate(event); err != nil {
-			emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Error: fmt.Errorf("解析 Claude 的流式响应: %w", err)})
+			emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usageOf(message.Usage), Error: fmt.Errorf("解析 Claude 的流式响应: %w", err)})
 			return
+		}
+		if _, ok := event.AsAny().(anthropicsdk.MessageStopEvent); ok {
+			stopped = true
+			continue
 		}
 		delta, ok := event.AsAny().(anthropicsdk.ContentBlockDeltaEvent)
 		if !ok {
 			continue
 		}
 		if text, ok := delta.Delta.AsAny().(anthropicsdk.TextDelta); ok && text.Text != "" {
-			if !emit(ctx, ch, &llm.Chunk{Type: llm.ChunkText, Content: text.Text}) {
+			if !emitWithUsage(ctx, ch, &llm.Chunk{Type: llm.ChunkText, Content: text.Text}, usageOf(message.Usage)) {
 				return
 			}
 		}
 	}
 	if err := stream.Err(); err != nil {
-		emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Error: fmt.Errorf("请求 Claude: %w", apiError(err))})
+		// 流中途断开时，message_start 已给出的输入用量照样带回（被打断的调用也计费）
+		emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usageOf(message.Usage), Error: fmt.Errorf("请求 Claude: %w", apiError(err))})
 		return
 	}
 
 	usage := usageOf(message.Usage)
+	if !stopped {
+		emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usage, Error: llm.ErrStreamIncomplete})
+		return
+	}
 	switch message.StopReason {
 	case anthropicsdk.StopReasonRefusal:
 		log.Warn("Claude 拒绝回答", "category", message.StopDetails.Category, "inputTokens", usage.InputTokens)
@@ -95,17 +106,37 @@ func pumpStream(ctx context.Context, stream messageEventStream, ch chan<- *llm.C
 			return
 		}
 	}
-	emit(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: usage, ProviderTurn: message.ToParam()})
+	emit(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: usage, FinishReason: finishReasonOf(message.StopReason), ProviderTurn: message.ToParam()})
+}
+
+// finishReasonOf Claude 的 stop_reason → 通用的停止原因；没见过的值为空（不猜）
+func finishReasonOf(r anthropicsdk.StopReason) llm.FinishReason {
+	switch r {
+	case anthropicsdk.StopReasonEndTurn, anthropicsdk.StopReasonStopSequence, anthropicsdk.StopReasonPauseTurn:
+		return llm.FinishStop
+	case anthropicsdk.StopReasonToolUse:
+		return llm.FinishToolCalls
+	case anthropicsdk.StopReasonMaxTokens:
+		return llm.FinishLength
+	case anthropicsdk.StopReasonRefusal:
+		return llm.FinishContentFilter
+	}
+	return ""
 }
 
 // emit 发出一块；调用方取消时放弃，并在缓冲区有空位时留下取消原因
 func emit(ctx context.Context, ch chan<- *llm.Chunk, chunk *llm.Chunk) bool {
+	return emitWithUsage(ctx, ch, chunk, chunk.Usage)
+}
+
+// emitWithUsage 同 emit；取消时留下的那一块带上 usage（message_start 已给出的输入用量：被打断的调用也计费）
+func emitWithUsage(ctx context.Context, ch chan<- *llm.Chunk, chunk *llm.Chunk, usage *llm.Usage) bool {
 	select {
 	case ch <- chunk:
 		return true
 	case <-ctx.Done():
 		select {
-		case ch <- &llm.Chunk{Type: llm.ChunkError, Error: ctx.Err()}:
+		case ch <- &llm.Chunk{Type: llm.ChunkError, Error: ctx.Err(), Usage: usage}:
 		default:
 		}
 		return false
@@ -141,10 +172,13 @@ func hasToolUse(content []anthropicsdk.ContentBlockUnion) bool {
 	return false
 }
 
-// usageOf 输入 = 未命中缓存 + 缓存读 + 缓存写（三者单价不同，这里合计；记多不记少）
+// usageOf 输入 = 未命中缓存 + 缓存读 + 缓存写（三者单价不同，这里合计；记多不记少）。
+// Claude 的输出含思考，但不单列思考用了多少，推理数为 0
 func usageOf(usage anthropicsdk.Usage) *llm.Usage {
 	return &llm.Usage{
-		InputTokens:  int(usage.InputTokens + usage.CacheReadInputTokens + usage.CacheCreationInputTokens),
-		OutputTokens: int(usage.OutputTokens),
+		InputTokens:              int(usage.InputTokens + usage.CacheReadInputTokens + usage.CacheCreationInputTokens),
+		OutputTokens:             int(usage.OutputTokens),
+		CacheReadInputTokens:     int(usage.CacheReadInputTokens),
+		CacheCreationInputTokens: int(usage.CacheCreationInputTokens),
 	}
 }

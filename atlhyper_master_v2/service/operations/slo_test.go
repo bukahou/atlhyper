@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -44,7 +45,7 @@ func (m *mockSLORepo) GetAllRouteMappings(ctx context.Context, clusterID string)
 func (m *mockSLORepo) GetAllDomains(ctx context.Context, clusterID string) ([]string, error) {
 	return nil, nil
 }
-func (m *mockSLORepo) DeleteRouteMapping(ctx context.Context, clusterID, serviceKey string) error {
+func (m *mockSLORepo) DeleteRouteMapping(ctx context.Context, clusterID, domain, pathPrefix string) error {
 	return nil
 }
 
@@ -82,6 +83,9 @@ func TestUpsertSLOTarget_Success(t *testing.T) {
 	}
 	if repo.upsertedTarget.WindowDays != 7 {
 		t.Errorf("expected WindowDays=7, got %d", repo.upsertedTarget.WindowDays)
+	}
+	if repo.upsertedTarget.UpdatedAt.IsZero() || repo.upsertedTarget.UpdatedAt.Location() != time.UTC {
+		t.Errorf("更新时间是当前的 UTC 时刻，不是零值：%v", repo.upsertedTarget.UpdatedAt)
 	}
 }
 

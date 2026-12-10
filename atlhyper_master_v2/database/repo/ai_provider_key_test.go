@@ -32,7 +32,7 @@ func TestAIProvider_APIKeyEncryptedAndNeverLeaksCiphertext(t *testing.T) {
 	}
 
 	// 换了加密密钥：解不开
-	if err := repo.SetEncryptionSecret("another-test-secret-not-real"); err != nil {
+	if err := repo.SetEncryptionKeys("another-test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
 	got, err = db.AIProvider.GetByID(ctx, p.ID)
@@ -45,5 +45,32 @@ func TestAIProvider_APIKeyEncryptedAndNeverLeaksCiphertext(t *testing.T) {
 	list, err := db.AIProvider.List(ctx)
 	if err != nil || len(list) != 1 || list[0].APIKey != "" {
 		t.Errorf("列表里同样不能带出密文: %v %+v", err, list)
+	}
+}
+
+// 删除模型服务（软删除）时清空 API Key：库里不再留密文；阳性对照：没删的那一行密文还在
+func TestAIProvider_DeleteClearsAPIKey(t *testing.T) {
+	db := openNotifyTestDB(t)
+	ctx := context.Background()
+	gone := &database.AIProvider{Name: "gone", Provider: "openai", Model: "m", APIKey: testAPIKey}
+	kept := &database.AIProvider{Name: "kept", Provider: "openai", Model: "m", APIKey: testAPIKey}
+	for _, p := range []*database.AIProvider{gone, kept} {
+		if err := db.AIProvider.Create(ctx, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.AIProvider.Delete(ctx, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	var key string
+	var deletedAt *string
+	if err := db.Conn.QueryRowContext(ctx, "SELECT api_key, deleted_at FROM ai_providers WHERE id = ?", gone.ID).Scan(&key, &deletedAt); err != nil {
+		t.Fatal(err)
+	}
+	if key != "" || deletedAt == nil {
+		t.Errorf("删除后 api_key 应清空、deleted_at 有值：key=%q deleted_at=%v", key, deletedAt)
+	}
+	if err := db.Conn.QueryRowContext(ctx, "SELECT api_key FROM ai_providers WHERE id = ?", kept.ID).Scan(&key); err != nil || key == "" {
+		t.Errorf("没删的密文应还在：%q %v", key, err)
 	}
 }

@@ -19,6 +19,9 @@ const policy: NotifyPolicy = {
   repeatIntervalSeconds: 14400,
   k8sEventAlertsEnabled: false,
   defaultReceiverIds: [],
+  reoccurWindowSeconds: 3600,
+  reoccurSettleSeconds: 1800,
+  reoccurNoticeIntervalSeconds: 1800,
 };
 
 describe("parseInteger", () => {
@@ -56,6 +59,9 @@ describe("NOTIFY_POLICY_RANGES", () => {
       groupWaitSeconds: { min: 0, max: 600 },
       groupIntervalSeconds: { min: 30, max: 86400 },
       repeatIntervalSeconds: { min: 300, max: 604800 },
+      reoccurWindowSeconds: { min: 0, max: 86400 },
+      reoccurSettleSeconds: { min: 0, max: 86400 },
+      reoccurNoticeIntervalSeconds: { min: 0, max: 86400 },
     });
   });
 });
@@ -77,8 +83,19 @@ describe("policyNumberProblems", () => {
         groupWaitSeconds: "601",
         groupIntervalSeconds: "29",
         repeatIntervalSeconds: "",
+        reoccurWindowSeconds: "86401",
+        reoccurSettleSeconds: "-1",
+        reoccurNoticeIntervalSeconds: "x",
       }),
-    ).toEqual(["warningFlapThreshold", "groupWaitSeconds", "groupIntervalSeconds", "repeatIntervalSeconds"]);
+    ).toEqual([
+      "warningFlapThreshold",
+      "groupWaitSeconds",
+      "groupIntervalSeconds",
+      "repeatIntervalSeconds",
+      "reoccurWindowSeconds",
+      "reoccurSettleSeconds",
+      "reoccurNoticeIntervalSeconds",
+    ]);
   });
 
   it("只报有问题的那一项", () => {
@@ -95,6 +112,9 @@ describe("policyWithNumbers", () => {
       groupWaitSeconds: "60",
       groupIntervalSeconds: "600",
       repeatIntervalSeconds: "3600",
+      reoccurWindowSeconds: "0",
+      reoccurSettleSeconds: "1800",
+      reoccurNoticeIntervalSeconds: "1800",
     });
     expect(merged).toEqual({
       ...policy,
@@ -102,6 +122,7 @@ describe("policyWithNumbers", () => {
       groupWaitSeconds: 60,
       groupIntervalSeconds: 600,
       repeatIntervalSeconds: 3600,
+      reoccurWindowSeconds: 0,
     });
   });
 

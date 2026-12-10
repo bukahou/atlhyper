@@ -54,6 +54,12 @@ func (s *fakeGitHubStore) UpsertGitHubInstallation(_ context.Context, inst *data
 	return nil
 }
 func (s *fakeGitHubStore) DeleteGitHubInstallation(context.Context) error { s.saved = nil; return nil }
+func (s *fakeGitHubStore) ListRepoServices(context.Context) ([]database.RepoService, error) {
+	return nil, nil
+}
+func (s *fakeGitHubStore) ReplaceRepoServices(context.Context, string, []database.RepoService) error {
+	return nil
+}
 
 func postCallback(h *GitHubHandler, body string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
@@ -61,11 +67,11 @@ func postCallback(h *GitHubHandler, body string) *httptest.ResponseRecorder {
 	return rec
 }
 
-// 回调里的 installation_id 必须属于 App 所有者账号；校验通过之前不切换客户端、不落库。
+// 回调里的 installationId 必须属于 App 所有者账号；校验通过之前不切换客户端、不落库。
 func TestCallback_RejectsForeignInstallation(t *testing.T) {
 	gh := &fakeGitHub{owner: "owner-acct", accounts: map[int64]string{42: "someone-else"}}
 	store := &fakeGitHubStore{}
-	rec := postCallback(NewGitHubHandler(gh, store, store), `{"installation_id":42}`)
+	rec := postCallback(NewGitHubHandler(gh, store, store), `{"installationId":42}`)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("code = %d, want 403", rec.Code)
 	}
@@ -77,7 +83,7 @@ func TestCallback_RejectsForeignInstallation(t *testing.T) {
 func TestCallback_AcceptsOwnerInstallation(t *testing.T) {
 	gh := &fakeGitHub{owner: "Owner-Acct", accounts: map[int64]string{7: "owner-acct"}} // 账号名大小写不敏感
 	store := &fakeGitHubStore{}
-	rec := postCallback(NewGitHubHandler(gh, store, store), `{"installation_id":7}`)
+	rec := postCallback(NewGitHubHandler(gh, store, store), `{"installationId":7}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("code = %d, want 200: %s", rec.Code, rec.Body.String())
 	}
@@ -100,7 +106,7 @@ func TestCallback_LookupFailureWritesNothing(t *testing.T) {
 	}
 	for _, c := range cases {
 		store := &fakeGitHubStore{}
-		rec := postCallback(NewGitHubHandler(c.gh, store, store), `{"installation_id":7}`)
+		rec := postCallback(NewGitHubHandler(c.gh, store, store), `{"installationId":7}`)
 		if rec.Code != c.want {
 			t.Errorf("%s: code = %d, want %d", c.name, rec.Code, c.want)
 		}

@@ -2,8 +2,11 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -34,6 +37,38 @@ func newTestService(
 // TestExecute_QueryTraces
 // =============================================================================
 
+// error_groups：起止时间与各个开关原样交给仓库；缺起止时间的拒绝（不按零值去查）
+func TestExecute_QueryTraces_ErrorGroups(t *testing.T) {
+	var got repository.ErrorGroupsQuery
+	traceRepo := &mock.TraceQueryRepository{
+		GetErrorGroupsFn: func(_ context.Context, q repository.ErrorGroupsQuery) (*apm.ErrorGroupsResult, error) {
+			got = q
+			return &apm.ErrorGroupsResult{Groups: []apm.ErrorGroupStat{{ErrorGroupKey: apm.ErrorGroupKey{Service: "checkout", ErrorType: "TimeoutError", Operation: "POST /checkout"}, Count: 3}}}, nil
+		},
+	}
+	svc := newTestService(traceRepo, nil, nil)
+	result := svc.Execute(context.Background(), &command.Command{
+		ID: "cmd-eg", Action: command.ActionQueryTraces, Source: command.SourceWeb,
+		Params: map[string]any{"sub_action": "error_groups", "start_time": "2026-12-01T03:00:00Z", "end_time": "2026-12-01T04:00:00Z",
+			"service": "checkout", "operation": "POST /checkout", "group": true, "series": true, "baseline_days": 7, "samples": 5},
+	})
+	if !result.Success || !strings.Contains(result.Output, "TimeoutError") {
+		t.Fatalf("应成功：%+v", result)
+	}
+	want := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	if !got.From.Equal(want) || !got.To.Equal(want.Add(time.Hour)) || !got.Group || got.ErrorType != "" || !got.Series || got.BaselineDays != 7 || got.Samples != 5 || got.Service != "checkout" {
+		t.Errorf("交给仓库的条件：%+v", got)
+	}
+
+	bad := svc.Execute(context.Background(), &command.Command{
+		ID: "cmd-eg2", Action: command.ActionQueryTraces, Source: command.SourceWeb,
+		Params: map[string]any{"sub_action": "error_groups", "since": "1h"},
+	})
+	if bad.Success {
+		t.Error("只给 since 的 error_groups 应拒绝")
+	}
+}
+
 func TestExecute_QueryTraces_ListTraces(t *testing.T) {
 	traceRepo := &mock.TraceQueryRepository{
 		ListTracesFn: func(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {
@@ -58,6 +93,26 @@ func TestExecute_QueryTraces_ListTraces(t *testing.T) {
 	}
 	if !strings.Contains(result.Output, "abc123") {
 		t.Errorf("expected output to contain trace ID, got: %s", result.Output)
+	}
+}
+
+// 按一类状态码查：交给仓库的是这一类（如 5xx），不是某个具体码
+func TestExecute_QueryTraces_StatusClass(t *testing.T) {
+	var gotStatus string
+	traceRepo := &mock.TraceQueryRepository{
+		ListTracesFn: func(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {
+			gotStatus = statusCode
+			return []apm.TraceSummary{}, nil
+		},
+	}
+	svc := newTestService(traceRepo, nil, nil)
+	cmd := &command.Command{ID: "cmd-traces-5xx", Action: command.ActionQueryTraces, Source: command.SourceAI,
+		Params: map[string]any{"sub_action": "list_traces", "status_class": "5xx"}}
+	if result := svc.Execute(context.Background(), cmd); !result.Success {
+		t.Fatalf("expected success, got error: %s", result.Error)
+	}
+	if gotStatus != "5xx" {
+		t.Errorf("交给仓库的状态码条件 = %q，要 5xx", gotStatus)
 	}
 }
 
@@ -283,6 +338,24 @@ func TestExecute_QueryMetrics_GetSeries(t *testing.T) {
 	}
 }
 
+// 告警条件「磁盘」回放：按节点取每格最满的分区，since 照传
+func TestExecute_QueryMetrics_NodeDiskFullest(t *testing.T) {
+	var gotNode string
+	var gotSince time.Duration
+	metricsRepo := &mock.MetricsQueryRepository{
+		GetNodeDiskFullestHistoryFn: func(_ context.Context, nodeName string, since time.Duration) ([]metrics.Point, error) {
+			gotNode, gotSince = nodeName, since
+			return []metrics.Point{{Value: 91.5}}, nil
+		},
+	}
+	svc := newTestService(nil, nil, metricsRepo)
+	result := svc.Execute(context.Background(), &command.Command{ID: "cmd-disk", Action: command.ActionQueryMetrics, Source: command.SourceWeb,
+		Params: map[string]any{"sub_action": command.MetricsNodeDiskFullest, "node_name": "worker-1", "since": "168h"}})
+	if !result.Success || gotNode != "worker-1" || gotSince != 168*time.Hour || !strings.Contains(result.Output, "91.5") {
+		t.Fatalf("%+v node=%q since=%v", result, gotNode, gotSince)
+	}
+}
+
 func TestExecute_QueryMetrics_MissingNodeName(t *testing.T) {
 	metricsRepo := &mock.MetricsQueryRepository{}
 	svc := newTestService(nil, nil, metricsRepo)
@@ -410,5 +483,59 @@ func TestExecute_QueryParamsRejected(t *testing.T) {
 	}
 	if called {
 		t.Error("参数不合法时不应调用查询")
+	}
+}
+
+// =============================================================================
+// 失败类别：Master 按 Result.Code 决定状态码与界面提示，⛔ 不比较 Error 文字
+// =============================================================================
+
+func TestExecute_QueryFailureCodes(t *testing.T) {
+	dnsErr := &net.DNSError{Err: "no such host", Name: "clickhouse.example.internal", IsNotFound: true}
+	cases := []struct {
+		name     string
+		repo     repository.TraceQueryRepository
+		params   map[string]any
+		wantCode string
+	}{
+		{"未接入 ClickHouse", nil, map[string]any{"sub_action": "list_services"}, command.CodeNotConfigured},
+		{"参数不合法", &mock.TraceQueryRepository{}, map[string]any{"sub_action": "no_such_action"}, command.CodeInvalidParams},
+		{"上游拒绝连接", traceRepoFailing(fmt.Errorf("dial: %w", syscall.ECONNREFUSED)), map[string]any{"sub_action": "list_services"}, command.CodeUnavailable},
+		{"上游域名解析失败", traceRepoFailing(fmt.Errorf("dial: %w", dnsErr)), map[string]any{"sub_action": "list_services"}, command.CodeUnavailable},
+		{"执行超时", traceRepoFailing(fmt.Errorf("query: %w", context.DeadlineExceeded)), map[string]any{"sub_action": "list_services"}, command.CodeTimeout},
+		{"其他失败", traceRepoFailing(errors.New("code: 60, table does not exist")), map[string]any{"sub_action": "list_services"}, command.CodeFailed},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			svc := newTestService(c.repo, nil, nil)
+			result := svc.Execute(context.Background(), &command.Command{
+				ID: "cmd-code", Action: command.ActionQueryTraces, Source: command.SourceWeb, Params: c.params,
+			})
+			if result.Success {
+				t.Fatal("应失败")
+			}
+			if result.Code != c.wantCode {
+				t.Errorf("Code = %q, want %q（Error: %s）", result.Code, c.wantCode, result.Error)
+			}
+		})
+	}
+}
+
+// 执行前的守门（来源、集群、目标）拒绝时同样带类别
+func TestExecute_RejectedHasCode(t *testing.T) {
+	svc := newTestService(&mock.TraceQueryRepository{}, nil, nil)
+	result := svc.Execute(context.Background(), &command.Command{
+		ID: "cmd-rejected", Action: command.ActionQueryTraces, Source: "no-such-source", Params: map[string]any{"sub_action": "list_services"},
+	})
+	if result.Success || result.Code != command.CodeRejected {
+		t.Fatalf("= (success %v, code %q), want rejected", result.Success, result.Code)
+	}
+}
+
+func traceRepoFailing(err error) *mock.TraceQueryRepository {
+	return &mock.TraceQueryRepository{
+		ListServicesFn: func(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error) {
+			return nil, err
+		},
 	}
 }

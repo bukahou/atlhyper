@@ -107,7 +107,7 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	if err := repo.SetEncryptionSecret("test-secret-not-real"); err != nil {
+	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
 	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
@@ -130,7 +130,7 @@ func (h *harness) newPipeline() *AlertPipeline {
 	return NewAlertPipeline(Config{
 		Repos: Repos{
 			Policy: h.db.NotifyPolicy, Alerts: h.db.NotifyAlert, Deliveries: h.db.NotifyDelivery,
-			Receivers: h.db.NotifyReceiver, Rules: h.db.NotifyRule, Silences: h.db.NotifySilence,
+			Receivers: h.db.NotifyReceiver, Rules: h.db.NotifyRule, Silences: h.db.NotifySilence, Notices: h.db.NotifyNotice,
 		},
 		Sender:   h.sender,
 		Renderer: renderer,

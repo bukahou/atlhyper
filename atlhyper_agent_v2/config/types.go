@@ -26,7 +26,7 @@ type TimeoutConfig struct {
 // MasterConfig Master 通信配置
 type MasterConfig struct {
 	URL   string `env:"AGENT_MASTER_URL" envDefault:"http://localhost:8081"` // Master AgentSDK 端口（非 Gateway 端口）
-	Token string `env:"AGENT_MASTER_TOKEN"`                                  // 集群令牌（Master 签发）；空则不带认证头。⛔ 凭证，无默认值，不得写入日志
+	Token string `env:"AGENT_MASTER_TOKEN,required,notEmpty"`                // 集群令牌（Master 签发，必填）。⛔ 凭证，无默认值，不得写入日志
 }
 
 // KubernetesConfig Kubernetes 连接配置
@@ -53,6 +53,15 @@ type ClickHouseConfig struct {
 	Timeout  time.Duration `env:"AGENT_CLICKHOUSE_TIMEOUT" envDefault:"10s"`       // 连接 / 查询超时
 }
 
+// ProbeConfig 外部探测：定时从外面打开路由资源里的域名
+type ProbeConfig struct {
+	Interval       time.Duration `env:"AGENT_PROBE_INTERVAL" envDefault:"30s"`        // 多久看一次哪些域名到时间了（每个域名自己的间隔由 Master 配置，最短 30 秒）
+	Timeout        time.Duration `env:"AGENT_PROBE_TIMEOUT" envDefault:"10s"`         // 一次探测的上限
+	ConfigInterval time.Duration `env:"AGENT_PROBE_CONFIG_INTERVAL" envDefault:"60s"` // 多久从 Master 拉一次配置、重读一次路由
+	// OTLPEndpoint 结果发往的采集器（标准变量名，如 http://otel-collector.otel:4317）；空 = 探测照跑但结果不发
+	OTLPEndpoint string `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
+}
+
 // AppConfig Agent 顶层配置结构体
 type AppConfig struct {
 	Log        LogConfig
@@ -62,6 +71,7 @@ type AppConfig struct {
 	Scheduler  SchedulerConfig
 	Timeout    TimeoutConfig
 	ClickHouse ClickHouseConfig
+	Probe      ProbeConfig
 }
 
 // GlobalConfig 全局配置实例

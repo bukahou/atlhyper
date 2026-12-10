@@ -15,12 +15,16 @@ type NotifyPolicy struct {
 	RepeatIntervalSeconds int     `json:"repeatIntervalSeconds"` // 重复提醒间隔
 	K8sEventAlertsEnabled bool    `json:"k8sEventAlertsEnabled"` // 旧的逐条 K8s 事件告警
 	DefaultReceiverIDs    []int64 `json:"defaultReceiverIds"`    // 没有规则命中时发给谁；空 = 全部已启用的接收人
+	// 反复的合并：恢复通知发出后多久内又触发算反复（0 = 不合并）、反复中的恢复要稳定多久才发、「反复出现」至多多久一条
+	ReoccurWindowSeconds         int `json:"reoccurWindowSeconds"`
+	ReoccurSettleSeconds         int `json:"reoccurSettleSeconds"`
+	ReoccurNoticeIntervalSeconds int `json:"reoccurNoticeIntervalSeconds"`
 }
 
 // NotifyAlert 一条告警
 type NotifyAlert struct {
 	Fingerprint    string `json:"fingerprint"`
-	Source         string `json:"source"` // incident / heartbeat / k8s_event
+	Source         string `json:"source"` // incident / heartbeat / k8s_event / probe
 	ClusterID      string `json:"clusterId"`
 	Severity       string `json:"severity"` // low / medium / high / critical
 	Status         string `json:"status"`   // firing / resolved
@@ -37,21 +41,43 @@ type NotifyAlert struct {
 	SilencedBy     int64  `json:"silencedBy"`   // 命中的静默 id；0 = 没有
 }
 
+// NotifyTitle 送达记录的标题：代码（incident_risk / agent_offline / probe_unreachable / cert_expiring / k8s_event）与参数
+type NotifyTitle struct {
+	Code   string            `json:"code"`
+	Params map[string]string `json:"params"`
+}
+
 // NotifyDelivery 一条送达记录
 type NotifyDelivery struct {
-	ID           int64  `json:"id"`
-	BatchID      string `json:"batchId"`
-	Fingerprint  string `json:"fingerprint"`
-	AlertTitle   string `json:"alertTitle"`
-	ReceiverID   int64  `json:"receiverId"`   // 没有接收人时为 0
-	ReceiverName string `json:"receiverName"` // 没有接收人时为空串
-	ReceiverType string `json:"receiverType"` // 没有接收人时为空串
-	Kind         string `json:"kind"`         // firing / escalated / recurred / flapping / resolved / repeat
-	Status       string `json:"status"`       // pending / success / failed / abandoned / no-receiver
-	Attempts     int    `json:"attempts"`
-	LastError    string `json:"lastError"`
-	CreatedAt    string `json:"createdAt"`
-	UpdatedAt    string `json:"updatedAt"`
+	ID          int64  `json:"id"`
+	BatchID     string `json:"batchId"`
+	Fingerprint string `json:"fingerprint"`
+	AlertTitle  string `json:"alertTitle"` // 标题原文（发出去的消息用的文字）；界面优先按 Title 写
+	// Title 标题的代码与参数，界面按自己的语言写成句子；改版前的旧记录没有，为 nil（照 AlertTitle 显示）
+	Title        *NotifyTitle `json:"title"`
+	ReceiverID   int64        `json:"receiverId"`   // 没有接收人时为 0
+	ReceiverName string       `json:"receiverName"` // 没有接收人时为空串
+	ReceiverType string       `json:"receiverType"` // 没有接收人时为空串
+	Kind         string       `json:"kind"`         // firing / escalated / recurred / flapping / resolved / repeat
+	Status       string       `json:"status"`       // pending / success / failed / abandoned / no-receiver
+	Attempts     int          `json:"attempts"`
+	LastError    string       `json:"lastError"`
+	ErrorKind    string       `json:"errorKind"`  // 失败的类别；没有失败为空串
+	IncidentID   string       `json:"incidentId"` // 对应的事件；不是事件的告警为空串
+	// Reoccurrences 种类为反复出现时这一轮反复的第几次；其余种类与改版前的记录为 null
+	Reoccurrences *int   `json:"reoccurrences"`
+	CreatedAt     string `json:"createdAt"`
+	UpdatedAt     string `json:"updatedAt"`
+}
+
+// NotifyDeliveryMessage 一条送达记录发出去的消息（与发给接收人的完全相同；可能带条件名、阈值，只给有通知设置权限的人）
+type NotifyDeliveryMessage struct {
+	ID int64 `json:"id"`
+	// Stored 存过消息：改版前的记录、没渲染出消息就放弃的为 false（以下三项为空串）
+	Stored  bool   `json:"stored"`
+	Subject string `json:"subject"`
+	Body    string `json:"body"`
+	Format  string `json:"format"` // text / markdown / html
 }
 
 // NotifyReceiver 一个接收人。
@@ -66,6 +92,15 @@ type NotifyReceiver struct {
 	Email     *NotifyEmailConfig `json:"email,omitempty"`
 	CreatedAt string             `json:"createdAt"`
 	UpdatedAt string             `json:"updatedAt"`
+	// LastDelivery 最近一次发给它的结果（列表里给）；还没发过为 null
+	LastDelivery *NotifyReceiverLastDelivery `json:"lastDelivery"`
+}
+
+// NotifyReceiverLastDelivery 接收人「最近一次」
+type NotifyReceiverLastDelivery struct {
+	At        string `json:"at"`
+	Status    string `json:"status"`    // 同发送记录
+	ErrorKind string `json:"errorKind"` // 同发送记录；没有失败为空串
 }
 
 // NotifySlackConfig Slack 接收人的可见配置
@@ -92,19 +127,22 @@ type NotifySMTP struct {
 
 // NotifyRule 一条路由规则
 type NotifyRule struct {
-	ID                    int64    `json:"id"`
-	Name                  string   `json:"name"`
-	Position              int      `json:"position"`
-	Enabled               bool     `json:"enabled"`
-	ClusterIDs            []string `json:"clusterIds"` // 空 = 全部集群
-	Sources               []string `json:"sources"`    // 空 = 全部来源
-	MinSeverity           string   `json:"minSeverity"`
-	ReceiverIDs           []int64  `json:"receiverIds"`           // 空 = 命中后不发给任何人
-	GroupWaitSeconds      *int     `json:"groupWaitSeconds"`      // null = 用策略里的全局值
-	GroupIntervalSeconds  *int     `json:"groupIntervalSeconds"`  // null = 用策略里的全局值
-	RepeatIntervalSeconds *int     `json:"repeatIntervalSeconds"` // null = 用策略里的全局值
-	CreatedAt             string   `json:"createdAt"`
-	UpdatedAt             string   `json:"updatedAt"`
+	ID          int64    `json:"id"`
+	Name        string   `json:"name"`
+	Position    int      `json:"position"`
+	Enabled     bool     `json:"enabled"`
+	ClusterIDs  []string `json:"clusterIds"` // 空 = 全部集群
+	Sources     []string `json:"sources"`    // 空 = 全部来源
+	MinSeverity string   `json:"minSeverity"`
+	ReceiverIDs []int64  `json:"receiverIds"` // 空 = 命中后不发给任何人
+	// Receivers 这些接收人的名字与类型（查询层补上，页面直接显示，不再拿接收人清单自己对）；已删除的不在这里，在 MissingReceiverIDs
+	Receivers             []NotifyReceiverRef `json:"receivers"`
+	MissingReceiverIDs    []int64             `json:"missingReceiverIds"`
+	GroupWaitSeconds      *int                `json:"groupWaitSeconds"`      // null = 用策略里的全局值
+	GroupIntervalSeconds  *int                `json:"groupIntervalSeconds"`  // null = 用策略里的全局值
+	RepeatIntervalSeconds *int                `json:"repeatIntervalSeconds"` // null = 用策略里的全局值
+	CreatedAt             string              `json:"createdAt"`
+	UpdatedAt             string              `json:"updatedAt"`
 }
 
 // NotifyRuleMatchResult 试匹配的结果

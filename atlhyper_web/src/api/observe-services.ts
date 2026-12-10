@@ -1,0 +1,39 @@
+/**
+ * 新界面的服务列表（GET /api/v2/observe/services）：每行可直接渲染，按影响排序。类型由 api/openapi.yaml 生成。
+ */
+import type { components } from "@/types/api.gen";
+import { get } from "./request";
+
+export type ServiceListView = components["schemas"]["ServiceListView"];
+export type ServiceRow = components["schemas"]["ServiceRow"];
+export type ServiceDetailView = components["schemas"]["ServiceDetailView"];
+export type ServiceCall = components["schemas"]["ServiceCall"];
+export type ServiceMapView = components["schemas"]["ServiceMapView"];
+export type ServiceMapNode = ServiceMapView["nodes"][number];
+
+/** 顶栏的时间：相对范围传 time_range（如 "1h"），绝对范围传起止时间；都不传 = 最近 15 分钟（快照） */
+export interface ServiceWindowParams {
+  time_range?: string;
+  start_time?: string;
+  end_time?: string;
+}
+
+export function getServiceRows(clusterId: string, window: ServiceWindowParams, signal?: AbortSignal) {
+  return get<ServiceListView>("/api/v2/observe/services", { cluster_id: clusterId, ...window }, signal);
+}
+
+export function getServiceDetail(clusterId: string, namespace: string, name: string, window: ServiceWindowParams, signal?: AbortSignal) {
+  return get<ServiceDetailView>(`/api/v2/observe/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}`, { cluster_id: clusterId, ...window }, signal);
+}
+
+export type ServiceReleases = components["schemas"]["ServiceReleases"];
+export type ServiceRelease = components["schemas"]["ServiceRelease"];
+
+/** 服务详情图上的发布标记与每次发布前后的对比（时间窗与详情同一种写法） */
+export function getServiceReleases(clusterId: string, namespace: string, name: string, window: ServiceWindowParams, signal?: AbortSignal) {
+  return get<ServiceReleases>(`/api/v2/observe/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/releases`, { cluster_id: clusterId, ...window }, signal);
+}
+
+export function getServiceMap(clusterId: string, window: ServiceWindowParams, signal?: AbortSignal) {
+  return get<ServiceMapView>("/api/v2/observe/services/map", { cluster_id: clusterId, ...window }, signal);
+}

@@ -5,6 +5,7 @@ package ai
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
@@ -37,6 +38,23 @@ type RoleConfig struct {
 	ContextWindow int    // 有效上下文窗口（模型默认值 or 用户覆盖值）
 	ProviderID    int64  // Provider ID（用于统计）
 	ProviderName  string // Provider 名称（用于日志/报告）
+	Fallback      bool   // 这个用途的额度用完了，用的是它的备用提供商
+}
+
+// RoleRoute 一个用途现在调用会用哪个提供商（RouteRole 的结果）
+type RoleRoute struct {
+	ProviderID   int64
+	ProviderName string
+	Fallback     bool // 额度用完了，用的是备用提供商
+}
+
+// RouteRole 见 AIService：与 Complete / Analyze / Chat 调用时同一处判断（loadAIConfigForRole），只是不建客户端、不调用
+func (s *aiServiceImpl) RouteRole(ctx context.Context, role string) (*RoleRoute, error) {
+	cfg, err := s.loadAIConfigForRole(ctx, role)
+	if err != nil {
+		return nil, err
+	}
+	return &RoleRoute{ProviderID: cfg.ProviderID, ProviderName: cfg.ProviderName, Fallback: cfg.Fallback}, nil
 }
 
 // loadAIConfigForRole 按角色加载 AI 配置
@@ -68,10 +86,12 @@ func (s *aiServiceImpl) loadAIConfigForRole(ctx context.Context, role string) (*
 					if err == nil && fallback != nil {
 						log.Warn("角色预算耗尽，使用降级 Provider",
 							"role", role, "fallback", fallback.Name)
-						return s.providerToRoleConfig(ctx, fallback), nil
+						cfg := s.providerToRoleConfig(ctx, fallback)
+						cfg.Fallback = true
+						return cfg, nil
 					}
 				}
-				return nil, fmt.Errorf("角色 %s: %w", role, ErrBudgetExhausted)
+				return nil, fmt.Errorf("角色 %s: %w", role, &BudgetExhaustedError{Exhaustion: *budget.ExhaustionOf(current, time.Now())})
 			}
 		}
 
@@ -121,19 +141,25 @@ func EffectiveContextWindow(ctx context.Context, provider *database.AIProvider, 
 	return 0
 }
 
-// RecordUsage 记录 AI 调用消耗（预算扣减 + Provider 统计更新）
-func (s *aiServiceImpl) RecordUsage(ctx context.Context, role string, providerID int64, inputTokens, outputTokens int) {
+// RecordUsage 记录 AI 调用消耗（预算扣减 + Provider 统计更新）。usage 是这次（一次提问 / 一次分析 / 一次补全）各轮合计的用量
+func (s *aiServiceImpl) RecordUsage(ctx context.Context, role string, providerID int64, usage llm.Usage) {
 	// 1. 扣减角色预算（日 + 月同时扣减）
 	if s.budgetRepo != nil {
-		if err := s.budgetRepo.IncrementUsage(ctx, role, inputTokens, outputTokens); err != nil {
+		if err := s.budgetRepo.IncrementUsage(ctx, role, budgetChargeOf(usage)); err != nil {
 			log.Warn("扣减角色预算失败", "role", role, "err", err)
 		}
 	}
-	// 2. 累加 Provider 统计
-	totalTokens := int64(inputTokens + outputTokens)
+	// 2. 累加 Provider 统计（全部输入加输出，含读缓存）
+	totalTokens := int64(usage.InputTokens + usage.OutputTokens)
 	if err := s.providerRepo.IncrementUsage(ctx, providerID, 1, totalTokens, 0); err != nil {
 		log.Warn("更新 Provider 统计失败", "provider", providerID, "err", err)
 	}
+}
+
+// budgetChargeOf 一次用量记进角色预算的样子：通用口径的输入含读缓存，读缓存单独记、不计入输入上限
+// （读缓存的单价远低于正常输入，按输入算会比实际花费早得多碰到上限）；写缓存仍算输入
+func budgetChargeOf(u llm.Usage) database.AIBudgetUsage {
+	return database.AIBudgetUsage{InputTokens: max(u.InputTokens-u.CacheReadInputTokens, 0), OutputTokens: u.OutputTokens, CacheReadTokens: u.CacheReadInputTokens}
 }
 
 // containsRole 检查角色列表中是否包含指定角色

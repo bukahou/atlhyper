@@ -12,6 +12,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
+
+	"AtlHyper/model_v3/cluster"
 )
 
 // =============================================================================
@@ -305,6 +307,32 @@ func TestConvertPod_BasicFields(t *testing.T) {
 	}
 	if result.Annotations["note"] != "test" {
 		t.Errorf("Annotations[note] = %q, want %q", result.Annotations["note"], "test")
+	}
+}
+
+// 正在被删除的 Pod：deletionTimestamp（宽限到期的时刻）与宽限秒数原样带给主控；没在删除的不带
+func TestConvertPod_Deletion(t *testing.T) {
+	deadline := metav1.NewTime(time.Date(2026, 12, 9, 6, 7, 53, 0, time.UTC))
+	grace := int64(600)
+	pod := makeK8sPod("db-0", "data", "Running", func(p *corev1.Pod) {
+		p.DeletionTimestamp = &deadline
+		p.DeletionGracePeriodSeconds = &grace
+	})
+	got := ConvertPod(pod)
+	if got.Summary.DeletionTimestamp == nil || !got.Summary.DeletionTimestamp.Equal(deadline.Time) {
+		t.Errorf("DeletionTimestamp = %v", got.Summary.DeletionTimestamp)
+	}
+	if got.Summary.DeletionGracePeriodSeconds == nil || *got.Summary.DeletionGracePeriodSeconds != 600 {
+		t.Fatalf("DeletionGracePeriodSeconds = %v", got.Summary.DeletionGracePeriodSeconds)
+	}
+	grace = 30 // 不与 K8s 对象共用同一个指针
+	if *got.Summary.DeletionGracePeriodSeconds != 600 {
+		t.Error("宽限秒数要复制，不与 K8s 对象共用")
+	}
+
+	plain := ConvertPod(makeK8sPod("db-1", "data", "Running"))
+	if plain.Summary.DeletionTimestamp != nil || plain.Summary.DeletionGracePeriodSeconds != nil {
+		t.Errorf("没在删除的不带：%+v", plain.Summary)
 	}
 }
 
@@ -853,6 +881,7 @@ func TestConvertNode_BasicFields(t *testing.T) {
 			OperatingSystem:         "linux",
 			Architecture:            "amd64",
 			KernelVersion:           "5.15.0",
+			BootID:                  "00000000-0000-0000-0000-000000000001",
 			ContainerRuntimeVersion: "containerd://1.6.0",
 			KubeletVersion:          "v1.28.0",
 			KubeProxyVersion:        "v1.28.0",
@@ -891,6 +920,9 @@ func TestConvertNode_BasicFields(t *testing.T) {
 	}
 	if result.Info.KubeletVersion != "v1.28.0" {
 		t.Errorf("Info.KubeletVersion = %q", result.Info.KubeletVersion)
+	}
+	if result.Info.BootID != "00000000-0000-0000-0000-000000000001" || result.Info.KernelVersion != "5.15.0" {
+		t.Errorf("Info.BootID = %q, KernelVersion = %q", result.Info.BootID, result.Info.KernelVersion)
 	}
 	if result.Capacity.CPU != "8" {
 		t.Errorf("Capacity.CPU = %q, want %q", result.Capacity.CPU, "8")
@@ -1266,10 +1298,11 @@ func TestConvertEvent_BasicFields(t *testing.T) {
 		Count:   5,
 		Source:  corev1.EventSource{Component: "kubelet"},
 		InvolvedObject: corev1.ObjectReference{
-			Kind:      "Pod",
-			Name:      "web-abc",
-			Namespace: "default",
-			UID:       types.UID("pod-uid-456"),
+			APIVersion: "v1",
+			Kind:       "Pod",
+			Name:       "web-abc",
+			Namespace:  "default",
+			UID:        types.UID("pod-uid-456"),
 		},
 		FirstTimestamp: metav1.Time{Time: now.Add(-1 * time.Hour)},
 		LastTimestamp:  metav1.Time{Time: now},
@@ -1301,6 +1334,9 @@ func TestConvertEvent_BasicFields(t *testing.T) {
 	if result.Source != "kubelet" {
 		t.Errorf("Source = %q", result.Source)
 	}
+	if result.InvolvedObject.APIVersion != "v1" {
+		t.Errorf("InvolvedObject.APIVersion = %q", result.InvolvedObject.APIVersion)
+	}
 	if result.InvolvedObject.Kind != "Pod" {
 		t.Errorf("InvolvedObject.Kind = %q", result.InvolvedObject.Kind)
 	}
@@ -1330,6 +1366,31 @@ func TestConvertEvent_ZeroTimestamps(t *testing.T) {
 	}
 	if !result.LastTimestamp.IsZero() {
 		t.Errorf("LastTimestamp should be zero when not set")
+	}
+}
+
+// 新式事件（调度器等经 events.k8s.io 写入）：count 为 0、first/lastTimestamp 为空，时间在 eventTime / series
+func TestConvertEvent_NewStyleEvent(t *testing.T) {
+	at := stableTime()
+	single := &corev1.Event{
+		ObjectMeta: metav1.ObjectMeta{Name: "scheduled", Namespace: "ns", CreationTimestamp: metav1.Time{Time: at.Add(time.Second)}},
+		Reason:     "Scheduled", EventTime: metav1.MicroTime{Time: at}, InvolvedObject: corev1.ObjectReference{Kind: "Pod", Name: "p"},
+	}
+	got := ConvertEvent(single)
+	if !got.FirstTimestamp.Equal(at) || !got.LastTimestamp.Equal(at) || got.Count != 1 {
+		t.Errorf("只有 eventTime：首次 = 最近 = eventTime、1 次，实际 %v %v %d", got.FirstTimestamp, got.LastTimestamp, got.Count)
+	}
+
+	repeated := single.DeepCopy()
+	repeated.Series = &corev1.EventSeries{Count: 4, LastObservedTime: metav1.MicroTime{Time: at.Add(3 * time.Minute)}}
+	got = ConvertEvent(repeated)
+	if !got.FirstTimestamp.Equal(at) || !got.LastTimestamp.Equal(at.Add(3*time.Minute)) || got.Count != 4 {
+		t.Errorf("带 series：最近一次与次数取 series，实际 %v %v %d", got.FirstTimestamp, got.LastTimestamp, got.Count)
+	}
+
+	created := &corev1.Event{ObjectMeta: metav1.ObjectMeta{Name: "x", Namespace: "ns", CreationTimestamp: metav1.Time{Time: at}}}
+	if got := ConvertEvent(created); !got.FirstTimestamp.Equal(at) || !got.LastTimestamp.Equal(at) {
+		t.Errorf("时间都没填：退到创建时间，实际 %v %v", got.FirstTimestamp, got.LastTimestamp)
 	}
 }
 
@@ -1383,6 +1444,7 @@ func TestConvertConfigMap_BasicFields(t *testing.T) {
 			Name:              "app-config",
 			Namespace:         "default",
 			UID:               types.UID("cm-uid"),
+			ResourceVersion:   "4711",
 			CreationTimestamp: metav1.Time{Time: stableTime()},
 			Labels:            map[string]string{"app": "web"},
 		},
@@ -1394,6 +1456,9 @@ func TestConvertConfigMap_BasicFields(t *testing.T) {
 
 	result := ConvertConfigMap(cm)
 
+	if result.ResourceVersion != "4711" {
+		t.Errorf("ResourceVersion = %q", result.ResourceVersion)
+	}
 	if result.Name != "app-config" {
 		t.Errorf("Name = %q", result.Name)
 	}
@@ -1440,6 +1505,7 @@ func TestConvertSecret_BasicFields(t *testing.T) {
 			Name:              "tls-cert",
 			Namespace:         "default",
 			UID:               types.UID("secret-uid"),
+			ResourceVersion:   "815",
 			CreationTimestamp: metav1.Time{Time: stableTime()},
 		},
 		Type: corev1.SecretTypeTLS,
@@ -1451,6 +1517,9 @@ func TestConvertSecret_BasicFields(t *testing.T) {
 
 	result := ConvertSecret(secret)
 
+	if result.ResourceVersion != "815" {
+		t.Errorf("ResourceVersion = %q", result.ResourceVersion)
+	}
 	if result.Name != "tls-cert" {
 		t.Errorf("Name = %q", result.Name)
 	}
@@ -2559,5 +2628,76 @@ func TestConvert_DropsManifestCopyAnnotations(t *testing.T) {
 				t.Errorf("普通注解丢失: %v", tt.annotations)
 			}
 		})
+	}
+}
+
+// 版本号取 deployment.kubernetes.io/revision 注解，镜像取模板里第一个容器（Master 重启后按它补记停机期间的发布）
+func TestConvertReplicaSet_RevisionAndImage(t *testing.T) {
+	replicas := int32(1)
+	rs := &appsv1.ReplicaSet{
+		ObjectMeta: metav1.ObjectMeta{Name: "api-7d9f", Namespace: "shop", Annotations: map[string]string{"deployment.kubernetes.io/revision": "12"}},
+		Spec:       appsv1.ReplicaSetSpec{Replicas: &replicas, Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "app", Image: "api:v12"}, {Name: "proxy", Image: "proxy:1"}}}}},
+	}
+	got := ConvertReplicaSet(rs)
+	if got.Revision != "12" || got.Image != "api:v12" {
+		t.Errorf("%+v", got)
+	}
+}
+
+// 用 envFrom 整份引用的 ConfigMap / Secret 也采下来（名字与前缀；键由 Master 按快照里的 ConfigMap 展开）
+func TestConvertContainerDetail_EnvFrom(t *testing.T) {
+	c := &corev1.Container{Name: "app", EnvFrom: []corev1.EnvFromSource{
+		{ConfigMapRef: &corev1.ConfigMapEnvSource{LocalObjectReference: corev1.LocalObjectReference{Name: "app-config"}}},
+		{Prefix: "DB_", SecretRef: &corev1.SecretEnvSource{LocalObjectReference: corev1.LocalObjectReference{Name: "app-secret"}}},
+	}}
+	got := convertContainerDetail(c).EnvFrom
+	want := []cluster.EnvFromSource{{Kind: cluster.EnvFromConfigMap, Name: "app-config"}, {Kind: cluster.EnvFromSecret, Name: "app-secret", Prefix: "DB_"}}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("envFrom：%+v", got)
+	}
+}
+
+func TestFieldManagersOf(t *testing.T) {
+	at := metav1.NewTime(time.Date(2026, 1, 1, 9, 0, 0, 0, time.FixedZone("x", 9*3600)))
+	got := fieldManagersOf([]metav1.ManagedFieldsEntry{
+		{Manager: "argocd-controller", Operation: metav1.ManagedFieldsOperationApply, Time: &at},
+		{Manager: "kube-controller-manager", Operation: metav1.ManagedFieldsOperationUpdate, Subresource: "status", Time: &at},
+		{Manager: "kubectl", Operation: metav1.ManagedFieldsOperationUpdate, Subresource: "scale"},
+	})
+	if len(got) != 2 || got[0].Manager != "argocd-controller" || got[0].Operation != "Apply" || got[0].Time == nil ||
+		got[0].Time.Location() != time.UTC || got[1].Subresource != "scale" || got[1].Time != nil {
+		t.Errorf("%+v", got)
+	}
+}
+
+// 每个键报字节数（不传内容）；二进制的键同样列出、只给大小并标出是二进制
+func TestConvertConfigMap_KeySizes(t *testing.T) {
+	cm := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-config", Namespace: "default"},
+		Data:       map[string]string{"config.yaml": "12345", "empty": ""},
+		BinaryData: map[string][]byte{"logo.png": make([]byte, 2048)},
+	}
+	result := ConvertConfigMap(cm)
+	if len(result.DataKeys) != 3 || result.KeySizes["config.yaml"] != 5 || result.KeySizes["empty"] != 0 || result.KeySizes["logo.png"] != 2048 {
+		t.Errorf("键与大小：%v %v", result.DataKeys, result.KeySizes)
+	}
+	if _, ok := result.KeySizes["empty"]; !ok {
+		t.Errorf("空值也报大小（0）")
+	}
+	if len(result.BinaryKeys) != 1 || result.BinaryKeys[0] != "logo.png" {
+		t.Errorf("二进制的键：%v", result.BinaryKeys)
+	}
+}
+
+// Job 也报字段管理者（Master 认作业是不是手动建的）
+func TestConvertJob_FieldManagers(t *testing.T) {
+	at := metav1.NewTime(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	job := &batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: "migrate", Namespace: "shop", ManagedFields: []metav1.ManagedFieldsEntry{
+		{Manager: "kubectl-create", Operation: metav1.ManagedFieldsOperationUpdate, Time: &at},
+		{Manager: "kube-controller-manager", Operation: metav1.ManagedFieldsOperationUpdate, Subresource: "status", Time: &at},
+	}}}
+	got := ConvertJob(job).FieldManagers
+	if len(got) != 1 || got[0].Manager != "kubectl-create" {
+		t.Errorf("%+v", got)
 	}
 }

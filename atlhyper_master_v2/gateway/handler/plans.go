@@ -1,0 +1,163 @@
+package handler
+
+import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+
+	"AtlHyper/atlhyper_master_v2/actions"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// PlansHandler 方案（A1）：列表、详情、批准并执行、只要方案
+type PlansHandler struct {
+	planner actions.Planner // nil = 方案功能没有接上（列表为空，写操作 404）
+}
+
+// NewPlansHandler 创建方案 Handler
+func NewPlansHandler(planner actions.Planner) *PlansHandler {
+	return &PlansHandler{planner: planner}
+}
+
+// PlanList 方案列表的响应
+type PlanList struct {
+	Plans []*model.ActionPlan `json:"plans"`
+}
+
+// List GET /api/v2/plans?cluster_id=&incident_id=
+func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	clusterID := q.Get("cluster_id")
+	if clusterID == "" {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+		return
+	}
+	out := PlanList{Plans: []*model.ActionPlan{}}
+	if h.planner != nil {
+		plans, err := h.planner.List(r.Context(), clusterID, q.Get("incident_id"))
+		if err != nil {
+			WriteError(w, http.StatusInternalServerError, "读取方案失败")
+			return
+		}
+		for _, p := range plans {
+			out.Plans = append(out.Plans, redactPlan(r, p))
+		}
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+// maxPlanCreateBody 手动建方案的请求体上限
+const maxPlanCreateBody = 16 << 10
+
+// Create POST /api/v2/plans：手动建一个待批准的方案（建的人取自登录主体）
+func (h *PlansHandler) Create(w http.ResponseWriter, r *http.Request) {
+	if h.planner == nil {
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "方案功能没有接上")
+		return
+	}
+	var in model.PlanCreateRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPlanCreateBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil || in.ClusterID == "" {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格（要 clusterId 与 change）")
+		return
+	}
+	if in.Change.Kind == model.ChangeCaptureProfile {
+		// 抓剖析只由规则建（服务慢而 CPU 不高时）；人想抓去服务详情的剖析页签
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "capture_profile 不能手动建方案，请在服务详情的剖析页签里抓")
+		return
+	}
+	// 对象在请求体里：与容量页建方案（路径上的命名空间 + 类型/名字）同一种写法交给审计
+	middleware.RecordAuditTarget(r.Context(), in.Change.Target.Namespace, strings.ToLower(in.Change.Target.Kind)+"/"+in.Change.Target.Name)
+	plan, err := h.planner.ProposeChange(r.Context(), in.ClusterID, model.PlanSourceManual, in.Change, actorOf(r))
+	if errors.Is(err, model.ErrPlanInvalid) {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		return
+	}
+	if err != nil {
+		WriteInternalError(w, "建方案失败", err)
+		return
+	}
+	WriteJSON(w, http.StatusCreated, redactPlan(r, plan))
+}
+
+// Get GET /api/v2/plans/{id}
+func (h *PlansHandler) Get(w http.ResponseWriter, r *http.Request) {
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Get(r.Context(), id) })
+}
+
+// Approve POST /api/v2/plans/{id}/approve：批准并执行（批准的人取自登录主体）。
+// 下发的指令编号记进这次请求的审计：指令后来失败时，审计里这一行跟着显示失败
+func (h *PlansHandler) Approve(w http.ResponseWriter, r *http.Request) {
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) {
+		p := middleware.GetPrincipal(r.Context())
+		plan, err := h.planner.Approve(r.Context(), id, model.PlanActor{UserID: p.UserID, Name: actorOf(r)})
+		if err == nil {
+			for _, st := range plan.Steps {
+				if st.Status == model.PlanExecuting && st.CommandID != "" {
+					middleware.RecordCommandID(r.Context(), st.CommandID)
+				}
+			}
+		}
+		return plan, err
+	})
+}
+
+// Keep POST /api/v2/plans/{id}/keep：只要方案，不执行
+func (h *PlansHandler) Keep(w http.ResponseWriter, r *http.Request) {
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Keep(r.Context(), id, actorOf(r)) })
+}
+
+func actorOf(r *http.Request) string {
+	if name, ok := middleware.GetUsername(r.Context()); ok && name != "" {
+		return name
+	}
+	return "unknown"
+}
+
+func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id string) (*model.ActionPlan, error)) {
+	id := r.PathValue("id")
+	if id == "" || len(id) > 64 {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "方案编号不对")
+		return
+	}
+	if h.planner == nil {
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, model.ErrPlanNotFound.Error())
+		return
+	}
+	plan, err := do(id)
+	switch {
+	case errors.Is(err, model.ErrPlanNotFound):
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
+	case errors.Is(err, model.ErrPlanState):
+		WriteViewError(w, http.StatusConflict, CodePlanState, err.Error())
+	case errors.Is(err, model.ErrPlanExpired):
+		WriteViewError(w, http.StatusConflict, CodePlanExpired, err.Error())
+	case errors.Is(err, model.ErrPlanTargetBusy):
+		WriteViewError(w, http.StatusConflict, CodeTargetBusy, err.Error())
+	case errors.Is(err, model.ErrPlanArgoManaged):
+		WriteViewError(w, http.StatusConflict, CodeArgoManaged, err.Error())
+	case errors.Is(err, model.ErrPlanHPAManaged):
+		WriteViewError(w, http.StatusConflict, CodeHPAManaged, err.Error())
+	case errors.Is(err, model.ErrPlanTargetMissing):
+		WriteViewError(w, http.StatusConflict, CodeTargetMissing, err.Error())
+	case err != nil:
+		WriteError(w, http.StatusInternalServerError, "处理方案失败")
+	default:
+		WriteJSON(w, http.StatusOK, redactPlan(r, plan))
+	}
+}
+
+// redactPlan 按看的人的权限裁掉操作人、AI 写的标题与理由、抓剖析的结论（含函数名）
+func redactPlan(r *http.Request, p *model.ActionPlan) *model.ActionPlan {
+	return p.Redacted(CanSeeOperators(r), CanSeeAIReasoning(r), callerCan(r, middleware.PermProfilesRead))
+}
+
+// RequesterOf 登录主体作为 AI 调用的下发者（审计与指令历史里的「谁」）；没识别出用户时按 AtlHyper 自己记
+func RequesterOf(r *http.Request) toolbase.Actor {
+	p := middleware.GetPrincipal(r.Context())
+	return toolbase.UserActor(p.UserID, p.Username, p.Level)
+}

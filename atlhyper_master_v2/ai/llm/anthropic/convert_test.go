@@ -100,6 +100,67 @@ func TestBuildParams_RequestShape(t *testing.T) {
 	}
 }
 
+// strict 的工具：发 strict: true，去掉 strict 不支持的约束，每个对象都带 additionalProperties: false；字段名叫 properties / maxLength 的照样保留
+func TestBuildParams_StrictTool(t *testing.T) {
+	schema := `{"type":"object","properties":{
+		"sections":{"type":"object","properties":{"summary":{"type":"string","maxLength":1000},"properties":{"type":"string"}},"required":["summary"]},
+		"items":{"type":"array","maxItems":10,"items":{"type":"object","properties":{"text":{"type":"string","maxLength":300},"maxLength":{"type":"integer","minimum":0}}}}
+	},"required":["sections"]}`
+	params := mustBuild(t, &llm.Request{
+		Messages: []llm.Message{{Role: "user", Content: "交稿"}},
+		Tools:    []llm.ToolDefinition{{Name: "submit", Parameters: json.RawMessage(schema), Strict: true}, {Name: "plain", Parameters: json.RawMessage(`{"type":"object","properties":{"q":{"type":"string","maxLength":5}}}`)}},
+	})
+	tools := wire(t, params)["tools"].([]any)
+	strict := tools[0].(map[string]any)
+	if strict["strict"] != true {
+		t.Fatalf("strict 工具要发 strict: true：%v", strict)
+	}
+	in := strict["input_schema"].(map[string]any)
+	sections := in["properties"].(map[string]any)["sections"].(map[string]any)
+	items := in["properties"].(map[string]any)["items"].(map[string]any)
+	item := items["items"].(map[string]any)
+	for name, obj := range map[string]map[string]any{"根": in, "sections": sections, "items.items": item} {
+		if obj["additionalProperties"] != false {
+			t.Errorf("%s 要带 additionalProperties: false：%v", name, obj)
+		}
+	}
+	if _, ok := sections["properties"].(map[string]any)["summary"].(map[string]any)["maxLength"]; ok {
+		t.Error("strict 不支持 maxLength：要去掉")
+	}
+	if _, ok := items["maxItems"]; ok {
+		t.Error("strict 不支持 maxItems：要去掉")
+	}
+	if sections["properties"].(map[string]any)["properties"] == nil || item["properties"].(map[string]any)["maxLength"] == nil {
+		t.Error("字段名叫 properties / maxLength 的照样保留")
+	}
+	plain := tools[1].(map[string]any)
+	if _, ok := plain["strict"]; ok {
+		t.Error("没标 strict 的工具不发 strict")
+	}
+	if plain["input_schema"].(map[string]any)["properties"].(map[string]any)["q"].(map[string]any)["maxLength"] == nil {
+		t.Error("没标 strict 的工具结构原样")
+	}
+}
+
+// strict 的工具里有任意键的对象（map）：strict 要求每个对象 additionalProperties: false，改过去就只能交 {}，
+// 模型怎么交都过不了服务端的校验。发之前报错，不悄悄改成空对象；没标 strict 的照常发
+func TestBuildParams_StrictToolRejectsOpenObject(t *testing.T) {
+	schema := `{"type":"object","properties":{"limits":{"type":"object","additionalProperties":{"type":"string"}}}}`
+	_, err := buildParams("claude-haiku-5-5", &llm.Request{
+		Messages: []llm.Message{{Role: "user", Content: "交"}},
+		Tools:    []llm.ToolDefinition{{Name: "submit", Parameters: json.RawMessage(schema), Strict: true}},
+	})
+	if err == nil {
+		t.Fatal("strict 工具里任意键的对象要报错")
+	}
+	if _, err := buildParams("claude-haiku-5-5", &llm.Request{
+		Messages: []llm.Message{{Role: "user", Content: "交"}},
+		Tools:    []llm.ToolDefinition{{Name: "submit", Parameters: json.RawMessage(schema)}},
+	}); err != nil {
+		t.Errorf("没标 strict 的照常发：%v", err)
+	}
+}
+
 func TestBuildParams_RejectsInvalidToolSchema(t *testing.T) {
 	_, err := buildParams("claude-haiku-5-5", &llm.Request{
 		Messages: []llm.Message{{Role: "user", Content: "hi"}},
@@ -251,5 +312,57 @@ func TestBuildParams_NoToolsButHistoryHasToolUse(t *testing.T) {
 	}
 	if choice, _ := got["tool_choice"].(map[string]any); choice["type"] != "none" {
 		t.Errorf("tool_choice 应为 none: %v", got["tool_choice"])
+	}
+}
+
+// 一轮的工具要求：能强制选工具的型号按名字强制；会拒收强制的型号（与没登记的）按自动发、限一次只调一个；工具清单不变
+func TestBuildParams_ToolChoice(t *testing.T) {
+	tools := []llm.ToolDefinition{
+		{Name: "get_pods", Parameters: json.RawMessage(`{"type":"object"}`)},
+		{Name: "submit_report", Parameters: json.RawMessage(`{"type":"object"}`)},
+	}
+	build := func(model string, choice llm.ToolChoice) map[string]any {
+		t.Helper()
+		params, err := buildParams(model, &llm.Request{Messages: []llm.Message{{Role: "user", Content: "q"}}, Tools: tools, ToolChoice: choice})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := wire(t, params)
+		if list, _ := got["tools"].([]any); len(list) != 2 {
+			t.Errorf("%s：工具清单变了 %v", model, got["tools"])
+		}
+		return got
+	}
+	choiceOf := func(got map[string]any) map[string]any {
+		c, _ := got["tool_choice"].(map[string]any)
+		return c
+	}
+	cases := []struct {
+		model  string
+		choice llm.ToolChoice
+		want   map[string]any // nil = 不带 tool_choice
+	}{
+		{"claude-haiku-5-5", llm.RequireTool("submit_report"), map[string]any{"type": "tool", "name": "submit_report", "disable_parallel_tool_use": true}},
+		{"claude-opus-5", llm.RequireTool("submit_report"), map[string]any{"type": "tool", "name": "submit_report", "disable_parallel_tool_use": true}},
+		{"claude-opus-5-5", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
+		{"claude-sonnet-5-5", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
+		{"claude-fable-5-2", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
+		{"claude-next-9", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
+		{"claude-haiku-5-5", llm.ToolChoice{Mode: llm.ToolChoiceNone}, map[string]any{"type": "none"}},
+		{"claude-haiku-5-5", llm.ToolChoice{}, nil},
+	}
+	for _, c := range cases {
+		got := choiceOf(build(c.model, c.choice))
+		if c.want == nil {
+			if got != nil {
+				t.Errorf("%s %+v：不该带 tool_choice，得到 %v", c.model, c.choice, got)
+			}
+			continue
+		}
+		for k, v := range c.want {
+			if got[k] != v {
+				t.Errorf("%s %+v：tool_choice.%s = %v，要 %v（%v）", c.model, c.choice, k, got[k], v, got)
+			}
+		}
 	}
 }

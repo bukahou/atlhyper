@@ -58,6 +58,10 @@ func (s *NotifyService) UpdateNotifyPolicy(ctx context.Context, req *model.Updat
 		RepeatIntervalSeconds: *req.RepeatIntervalSeconds,
 		K8sEventAlertsEnabled: *req.K8sEventAlertsEnabled,
 		DefaultReceiverIDs:    *req.DefaultReceiverIDs,
+
+		ReoccurWindowSeconds:         *req.ReoccurWindowSeconds,
+		ReoccurSettleSeconds:         *req.ReoccurSettleSeconds,
+		ReoccurNoticeIntervalSeconds: *req.ReoccurNoticeIntervalSeconds,
 	}
 	if err := s.repos.Policy.Save(ctx, policy); err != nil {
 		return err

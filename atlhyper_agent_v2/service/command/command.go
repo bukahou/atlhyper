@@ -11,7 +11,6 @@
 //   - cordon: 封锁节点
 //   - uncordon: 解封节点
 //   - dynamic: 动态 API 调用 (AI 只读查询)
-//   - apply_manifests: 应用多文档 YAML (Server-Side Apply)
 //
 // 执行流程:
 //  0. 核对指令所属的集群与本 Agent 一致，再核对目标是合法的资源名
@@ -30,10 +29,10 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/repository"
-	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/atlhyper_agent_v2/service"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/testtools"
 )
 
 // commandService 指令执行服务实现
@@ -46,7 +45,6 @@ import (
 //   - metricsQueryRepo: Metrics 按需查询 (ClickHouse, 可选)
 type commandService struct {
 	clusterID   string // 本 Agent 所属的集群；只执行属于它的指令
-	k8sClient   sdk.K8sClient
 	podRepo     repository.PodRepository
 	genericRepo repository.GenericRepository
 
@@ -54,6 +52,41 @@ type commandService struct {
 	traceQueryRepo   repository.TraceQueryRepository
 	logQueryRepo     repository.LogQueryRepository
 	metricsQueryRepo repository.MetricsQueryRepository
+
+	// fetchProfile 抓剖析时取 Pod 剖析端口的内容；nil = 直连 HTTP（测试替换）
+	fetchProfile profileFetcher
+	// capacityQueryRepo 容量的两个子动作（query_metrics/capacity_*），与 metricsQueryRepo 同时有无
+	capacityQueryRepo repository.CapacityQueryRepository
+	probeQueryRepo    repository.ProbeQueryRepository
+	genaiQueryRepo    repository.GenAIQueryRepository   // 调用大模型的链路（可选）
+	runtimeQueryRepo  repository.RuntimeQueryRepository // 服务的运行时指标（可选）
+	// podSeriesQueryRepo Pod 的资源曲线（可选）
+	podSeriesQueryRepo repository.PodSeriesQueryRepository
+	// ingressSeriesQueryRepo 入口按格的请求数与错误率（可选）
+	ingressSeriesQueryRepo repository.IngressSeriesQueryRepository
+}
+
+// Option 可选的查询仓库（没接 ClickHouse 时都不给）
+type Option func(*commandService)
+
+// WithPodSeriesQuery Pod 的资源曲线查询（query_metrics 的 get_pod_series / get_workload_series 子动作）
+func WithPodSeriesQuery(repo repository.PodSeriesQueryRepository) Option {
+	return func(s *commandService) { s.podSeriesQueryRepo = repo }
+}
+
+// WithIngressSeriesQuery 入口按格的请求数与错误率（query_metrics 的 ingress_series 子动作）
+func WithIngressSeriesQuery(repo repository.IngressSeriesQueryRepository) Option {
+	return func(s *commandService) { s.ingressSeriesQueryRepo = repo }
+}
+
+// WithRuntimeQuery 服务的运行时指标查询（query_metrics 的 get_runtime 子动作）
+func WithRuntimeQuery(repo repository.RuntimeQueryRepository) Option {
+	return func(s *commandService) { s.runtimeQueryRepo = repo }
+}
+
+// WithGenAIQuery 调用大模型的链路查询（query_traces 的 genai_* 子动作）
+func WithGenAIQuery(repo repository.GenAIQueryRepository) Option {
+	return func(s *commandService) { s.genaiQueryRepo = repo }
 }
 
 // NewCommandService 创建指令服务
@@ -61,22 +94,29 @@ type commandService struct {
 // clusterID 是本 Agent 所属的集群：指令带着它所属的集群，两者不一致的指令不执行。
 func NewCommandService(
 	clusterID string,
-	k8sClient sdk.K8sClient,
 	podRepo repository.PodRepository,
 	genericRepo repository.GenericRepository,
 	traceQueryRepo repository.TraceQueryRepository,
 	logQueryRepo repository.LogQueryRepository,
 	metricsQueryRepo repository.MetricsQueryRepository,
+	capacityQueryRepo repository.CapacityQueryRepository,
+	probeQueryRepo repository.ProbeQueryRepository,
+	opts ...Option,
 ) service.CommandService {
-	return &commandService{
-		clusterID:        clusterID,
-		k8sClient:        k8sClient,
-		podRepo:          podRepo,
-		genericRepo:      genericRepo,
-		traceQueryRepo:   traceQueryRepo,
-		logQueryRepo:     logQueryRepo,
-		metricsQueryRepo: metricsQueryRepo,
+	s := &commandService{
+		clusterID:         clusterID,
+		podRepo:           podRepo,
+		genericRepo:       genericRepo,
+		traceQueryRepo:    traceQueryRepo,
+		logQueryRepo:      logQueryRepo,
+		metricsQueryRepo:  metricsQueryRepo,
+		capacityQueryRepo: capacityQueryRepo,
+		probeQueryRepo:    probeQueryRepo,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // Execute 执行指令
@@ -97,12 +137,15 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 
 	var err error
 	var data any
+	// narrowed 来源 AI 的结果按名单去掉了什么（只计数，随结果交给 Master）
+	var narrowed command.Narrowing
 
 	// 指令带着它所属的集群：不是发给本集群的指令不执行，回报失败让 Master 知道它没有生效。
 	// 没带集群的指令照常执行（早于本字段的 Master 不填它）
 	if cmd.ClusterID != "" && cmd.ClusterID != s.clusterID {
 		result.Success = false
 		result.Error = fmt.Sprintf("指令属于集群 %q，本 Agent 属于集群 %q，集群不符，未执行", cmd.ClusterID, s.clusterID)
+		result.Code = command.CodeRejected
 		result.ExecTime = time.Since(start)
 		return result
 	}
@@ -111,6 +154,25 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 	if err = command.CheckSource(cmd.Action, cmd.Source); err != nil {
 		result.Success = false
 		result.Error = fmt.Sprintf("%v，未执行", err)
+		result.Code = command.CodeRejected
+		result.ExecTime = time.Since(start)
+		return result
+	}
+
+	// 来源 AI 不能访问系统命名空间（执行方自己核对，不假设 Master 已经拦过）
+	if err = command.CheckAINamespace(cmd.Source, cmd.Namespace); err != nil {
+		result.Success = false
+		result.Error = fmt.Sprintf("%v，未执行", err)
+		result.Code = command.CodeRejected
+		result.ExecTime = time.Since(start)
+		return result
+	}
+
+	// 写动作只对名单里的对象类型做（执行方自己核对，不假设 Master 已经拦过）
+	if err = command.CheckTargetKind(cmd.Action, cmd.Kind); err != nil {
+		result.Success = false
+		result.Error = fmt.Sprintf("%v，未执行", err)
+		result.Code = command.CodeRejected
 		result.ExecTime = time.Since(start)
 		return result
 	}
@@ -119,6 +181,7 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 	if err = command.ValidateTarget(cmd.Namespace, cmd.Name); err != nil {
 		result.Success = false
 		result.Error = err.Error()
+		result.Code = command.CodeRejected
 		result.ExecTime = time.Since(start)
 		return result
 	}
@@ -130,6 +193,8 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 		err = s.handleRestart(ctx, cmd)
 	case command.ActionUpdateImage:
 		err = s.handleUpdateImage(ctx, cmd)
+	case command.ActionSetResources:
+		err = s.handleSetResources(ctx, cmd)
 	case command.ActionGetLogs:
 		data, err = s.handleGetLogs(ctx, cmd)
 	case command.ActionGetConfigMap:
@@ -137,7 +202,7 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 	case command.ActionGetSecret:
 		data, err = s.handleGetSecret(ctx, cmd)
 	case command.ActionDynamic:
-		data, err = s.handleDynamic(ctx, cmd)
+		data, narrowed, err = s.handleDynamic(ctx, cmd)
 	case command.ActionDelete:
 		err = s.handleDelete(ctx, cmd)
 	case command.ActionCordon:
@@ -149,11 +214,13 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 	case command.ActionQueryTraceDetail:
 		data, err = s.handleQueryTraceDetail(ctx, cmd)
 	case command.ActionQueryLogs:
-		data, err = s.handleQueryLogs(ctx, cmd)
+		data, narrowed, err = s.handleQueryLogs(ctx, cmd)
 	case command.ActionQueryMetrics:
 		data, err = s.handleQueryMetrics(ctx, cmd)
-	case command.ActionApplyManifests:
-		data, err = s.handleApplyManifests(ctx, cmd.Params)
+	case command.ActionCaptureProfile:
+		data, err = s.handleCaptureProfile(ctx, cmd)
+	case command.ActionQueryProbes:
+		data, err = s.handleQueryProbes(ctx, cmd)
 	default:
 		err = fmt.Errorf("unknown action: %s", cmd.Action)
 	}
@@ -163,8 +230,12 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 	if err != nil {
 		result.Success = false
 		result.Error = err.Error()
+		result.Code = resultCode(err)
 	} else {
 		result.Success = true
+		if !narrowed.IsZero() {
+			result.Narrowed = &narrowed
+		}
 		if data != nil {
 			// 将返回数据转换为字符串
 			switch v := data.(type) {
@@ -185,32 +256,44 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 // handleScale 处理扩缩容指令
 func (s *commandService) handleScale(ctx context.Context, cmd *command.Command) error {
 	var params command.ScaleParams
-	if err := command.ParseParams(cmd.Params, &params); err != nil {
+	if err := command.ParseParamsStrict(cmd.Params, &params); err != nil {
 		return fmt.Errorf("invalid scale params: %w", err)
 	}
 	if err := params.Validate(); err != nil {
 		return fmt.Errorf("invalid scale params: %w", err)
 	}
 
-	return s.genericRepo.ScaleDeployment(ctx, cmd.Namespace, cmd.Name, *params.Replicas)
+	return s.genericRepo.ScaleWorkload(ctx, cmd.Kind, cmd.Namespace, cmd.Name, *params.Replicas)
 }
 
 // handleRestart 处理重启指令
 func (s *commandService) handleRestart(ctx context.Context, cmd *command.Command) error {
-	return s.genericRepo.RestartDeployment(ctx, cmd.Namespace, cmd.Name)
+	return s.genericRepo.RestartWorkload(ctx, cmd.Kind, cmd.Namespace, cmd.Name)
 }
 
 // handleUpdateImage 处理更新镜像指令
 func (s *commandService) handleUpdateImage(ctx context.Context, cmd *command.Command) error {
 	var params command.UpdateImageParams
-	if err := command.ParseParams(cmd.Params, &params); err != nil {
+	if err := command.ParseParamsStrict(cmd.Params, &params); err != nil {
 		return fmt.Errorf("invalid update_image params: %w", err)
 	}
 	if err := params.Validate(); err != nil {
 		return fmt.Errorf("invalid update_image params: %w", err)
 	}
 
-	return s.genericRepo.UpdateDeploymentImage(ctx, cmd.Namespace, cmd.Name, params.Container, params.Image)
+	return s.genericRepo.UpdateWorkloadImage(ctx, cmd.Kind, cmd.Namespace, cmd.Name, params.Container, params.Image)
+}
+
+// handleSetResources 改容器的 requests / limits（目前只支持 Deployment）
+func (s *commandService) handleSetResources(ctx context.Context, cmd *command.Command) error {
+	var params command.SetResourcesParams
+	if err := command.ParseParamsStrict(cmd.Params, &params); err != nil {
+		return fmt.Errorf("invalid set_resources params: %w", err)
+	}
+	if err := params.Validate(); err != nil {
+		return fmt.Errorf("invalid set_resources params: %w", err)
+	}
+	return s.genericRepo.SetWorkloadResources(ctx, cmd.Kind, cmd.Namespace, cmd.Name, params.Container, params.Requests, params.Limits)
 }
 
 // handleCordon 处理封锁节点指令
@@ -232,8 +315,8 @@ func (s *commandService) handleGetLogs(ctx context.Context, cmd *command.Command
 		}
 	}
 
-	// 强制 tailLines 范围
-	const maxTailLines int64 = 200
+	// 强制 tailLines 范围（Master 已拒绝超出的请求；这里兜底，与 Master 的上限一致）
+	const maxTailLines int64 = 1000
 	if params.TailLines <= 0 {
 		params.TailLines = 100
 	}
@@ -269,7 +352,7 @@ func (s *commandService) handleGetLogs(ctx context.Context, cmd *command.Command
 // handleGetConfigMap 处理获取 ConfigMap 数据指令
 func (s *commandService) handleGetConfigMap(ctx context.Context, cmd *command.Command) (map[string]string, error) {
 	if cmd.Namespace == "" || cmd.Name == "" {
-		return nil, fmt.Errorf("namespace and name are required")
+		return nil, fmt.Errorf("%w: namespace and name are required", errInvalidParams)
 	}
 	return s.genericRepo.GetConfigMapData(ctx, cmd.Namespace, cmd.Name)
 }
@@ -277,7 +360,7 @@ func (s *commandService) handleGetConfigMap(ctx context.Context, cmd *command.Co
 // handleGetSecret 处理获取 Secret 数据指令
 func (s *commandService) handleGetSecret(ctx context.Context, cmd *command.Command) (map[string]string, error) {
 	if cmd.Namespace == "" || cmd.Name == "" {
-		return nil, fmt.Errorf("namespace and name are required")
+		return nil, fmt.Errorf("%w: namespace and name are required", errInvalidParams)
 	}
 	return s.genericRepo.GetSecretData(ctx, cmd.Namespace, cmd.Name)
 }
@@ -293,29 +376,36 @@ func (s *commandService) handleGetSecret(ctx context.Context, cmd *command.Comma
 //   - label_selector: 标签过滤 (list 时使用)
 //   - involved_kind: 事件关联资源类型 (get_events 时使用)
 //   - involved_name: 事件关联资源名称 (get_events 时使用)
-func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command) (string, error) {
+//
+// 动态查询只有来源 AI 能发（command.CheckSource）：结果按 command 包的名单收窄（aiscope.go）——
+// get / describe 的对象去掉 last-applied 注解与容器终止信息的文字；list / get_events 去掉系统命名空间（与指令带来的测试工具名单）的行。
+// 返回去掉了什么（只计数）
+func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command) (string, command.Narrowing, error) {
+	var narrowed command.Narrowing
 	var params struct {
 		Command       string `json:"command"`
 		Kind          string `json:"kind"`
 		LabelSelector string `json:"label_selector"`
 		InvolvedKind  string `json:"involved_kind"`
 		InvolvedName  string `json:"involved_name"`
+		// Hidden Master 的测试工具名单（只在交给 Master 自己的 AI 时带）：list / get_events 的结果再去掉这些行
+		Hidden testtools.List `json:"hidden"`
 	}
 	if err := s.parseParams(cmd.Params, &params); err != nil {
-		return "", fmt.Errorf("invalid dynamic params: %w", err)
+		return "", narrowed, fmt.Errorf("%w: dynamic params: %v", errInvalidParams, err)
 	}
 
 	if params.Command == "" {
-		return "", fmt.Errorf("command is required in params")
+		return "", narrowed, fmt.Errorf("%w: command is required in params", errInvalidParams)
 	}
 	if params.Kind == "" && params.Command != "get_events" {
-		return "", fmt.Errorf("kind is required in params")
+		return "", narrowed, fmt.Errorf("%w: kind is required in params", errInvalidParams)
 	}
 
 	// 构建 API 路径
 	path, err := buildAPIPath(params.Command, params.Kind, cmd.Namespace, cmd.Name)
 	if err != nil {
-		return "", fmt.Errorf("build API path: %w", err)
+		return "", narrowed, fmt.Errorf("%w: build API path: %v", errInvalidParams, err)
 	}
 
 	// 构建查询参数
@@ -342,25 +432,44 @@ func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command
 		Query: query,
 	})
 	if err != nil {
-		return "", fmt.Errorf("execute dynamic query: %w", err)
+		return "", narrowed, fmt.Errorf("execute dynamic query: %w", err)
 	}
 
-	// HTTP 4xx/5xx 视为错误
+	// HTTP 4xx/5xx 视为错误（按状态码归类：404 = 查不到对象）
 	if resp.StatusCode >= 400 {
-		return "", fmt.Errorf("API returned status %d: %s", resp.StatusCode, string(resp.Body))
+		return "", narrowed, &apiStatusError{status: resp.StatusCode, body: string(resp.Body)}
 	}
 
-	// list 转为表格摘要（大幅压缩体积）：动态查询只有 AI 来源能发（见 command.CheckSource）
+	out := resp.Body
+	switch params.Command {
+	case "list", "get_events":
+		// 不带命名空间时去掉系统命名空间的行（带了命名空间的，查询本身只在那个命名空间里）；
+		// 带了测试工具名单时不论带不带命名空间都过一遍（事件按来源判，不看所在命名空间）
+		if cmd.Namespace == "" || !params.Hidden.IsEmpty() {
+			if out, narrowed.Rows, err = command.FilterAIItems(out, params.Hidden); err != nil {
+				return "", command.Narrowing{}, fmt.Errorf("narrow dynamic list: %w", err)
+			}
+		}
+	case "get", "describe":
+		if out, narrowed.Fields, err = command.NarrowObjectForAI(out); err != nil {
+			return "", command.Narrowing{}, fmt.Errorf("narrow dynamic object: %w", err)
+		}
+	}
+
+	// list 转为表格摘要（大幅压缩体积）
 	if params.Command == "list" {
-		return summarizeList(stripManagedFields(resp.Body)), nil
+		return summarizeList(stripManagedFields(out)), narrowed, nil
 	}
-
-	// 其他情况: 保留完整 JSON（仅去 managedFields）
-	return string(stripManagedFields(resp.Body)), nil
+	// 其他情况: 保留完整 JSON（去 managedFields）
+	return string(stripManagedFields(out)), narrowed, nil
 }
 
 // handleDelete 处理通用删除指令
 func (s *commandService) handleDelete(ctx context.Context, cmd *command.Command) error {
+	// 只实现了删 Pod（Master 下发前已校验，执行方按同一条规则再核对一次）
+	if err := command.ValidateDeleteKind(cmd.Kind); err != nil {
+		return err
+	}
 	var params struct {
 		GracePeriodSeconds *int64 `json:"gracePeriodSeconds,omitempty"`
 		Force              bool   `json:"force,omitempty"`
@@ -376,13 +485,7 @@ func (s *commandService) handleDelete(ctx context.Context, cmd *command.Command)
 		Force:              params.Force,
 	}
 
-	// Pod 使用专门的删除方法
-	if cmd.Kind == "Pod" {
-		return s.genericRepo.DeletePod(ctx, cmd.Namespace, cmd.Name, opts)
-	}
-
-	// 其他资源使用通用删除
-	return s.genericRepo.Delete(ctx, cmd.Kind, cmd.Namespace, cmd.Name, opts)
+	return s.genericRepo.DeletePod(ctx, cmd.Namespace, cmd.Name, opts)
 }
 
 // parseParams 解析参数

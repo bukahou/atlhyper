@@ -9,15 +9,12 @@ package observe
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
 )
 
 // NodeMetricsHandler 节点指标处理器
@@ -41,126 +38,19 @@ func NewNodeMetricsHandler(querySvc ObserveQuery, ops ObserveOps) *NodeMetricsHa
 	}
 }
 
-// Route 路由分发
-// 处理 /api/v2/node-metrics/* 路径
-func (h *NodeMetricsHandler) Route(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
-	// 解析路径: /api/v2/node-metrics/{nodeName}[/history]
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/node-metrics")
-	path = strings.TrimPrefix(path, "/")
-	path = strings.TrimSuffix(path, "/")
-
-	if path == "" {
-		// /api/v2/node-metrics 或 /api/v2/node-metrics/ -> 列表
-		h.List(w, r)
-		return
-	}
-
-	// 检查是否有 /history 后缀
-	if strings.HasSuffix(path, "/history") {
-		nodeName := strings.TrimSuffix(path, "/history")
-		h.getHistory(w, r, nodeName)
-		return
-	}
-
-	// /api/v2/node-metrics/{nodeName} -> 详情
-	h.getDetail(w, r, path)
+// History GET /api/v2/node-metrics/{name}/history：一个节点的指标历史
+func (h *NodeMetricsHandler) History(w http.ResponseWriter, r *http.Request) {
+	h.getHistory(w, r, r.PathValue("name"))
 }
 
-// List 获取集群所有节点指标
-// GET /api/v2/node-metrics?cluster_id=xxx
-//
-// 数据源: OTelSnapshot.NodeMetrics（内存快照）→ convert → API 模型
-func (h *NodeMetricsHandler) List(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
-		return
-	}
-
-	// 从内存快照读取节点指标
-	snapshot, err := h.querySvc.GetSnapshot(r.Context(), clusterID)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	if snapshot == nil || snapshot.OTel == nil || len(snapshot.OTel.MetricsNodes) == 0 {
-		handler.WriteJSON(w, http.StatusOK, model.ClusterNodeMetricsResponse{
-			Summary: model.ClusterMetricsSummary{},
-			Nodes:   []model.NodeMetricsSnapshot{},
-		})
-		return
-	}
-
-	// 构建节点列表
-	nodes := make([]*metrics.NodeMetrics, 0, len(snapshot.OTel.MetricsNodes))
-	for i := range snapshot.OTel.MetricsNodes {
-		nodes = append(nodes, &snapshot.OTel.MetricsNodes[i])
-	}
-
-	// 计算汇总统计并转换为 API 响应
-	summary := calculateSummary(nodes)
-
-	handler.WriteJSON(w, http.StatusOK, model.ClusterNodeMetricsResponse{
-		Summary: convert.ClusterMetricsSummary(summary),
-		Nodes:   convert.NodeMetricsSnapshots(nodes),
-	})
-}
-
-// getDetail 获取单节点详情
-//
-// 数据源: OTelSnapshot.NodeMetrics[nodeName]
-func (h *NodeMetricsHandler) getDetail(w http.ResponseWriter, r *http.Request, nodeName string) {
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
-		return
-	}
-
-	snapshot, err := h.querySvc.GetSnapshot(r.Context(), clusterID)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	if snapshot == nil || snapshot.OTel == nil || len(snapshot.OTel.MetricsNodes) == 0 {
-		handler.WriteError(w, http.StatusNotFound, "node metrics not found")
-		return
-	}
-
-	var nodeMetrics *metrics.NodeMetrics
-	for i := range snapshot.OTel.MetricsNodes {
-		if snapshot.OTel.MetricsNodes[i].NodeName == nodeName {
-			nodeMetrics = &snapshot.OTel.MetricsNodes[i]
-			break
-		}
-	}
-	if nodeMetrics == nil {
-		handler.WriteError(w, http.StatusNotFound, "node metrics not found")
-		return
-	}
-
-	handler.WriteJSON(w, http.StatusOK, convert.NodeMetricsSnapshot(nodeMetrics))
-}
-
-// getHistory 获取节点历史数据
-//
-// 3 层路由:
+// getHistory 获取节点历史数据，按时间范围分 3 层取（三层给同一组七项：cpu / memory / disk / temp / memPressure / diskIO / network）:
 //   - ≤15min: Ring Buffer（10s 精度）
 //   - ≤60min: Concentrator 预聚合（1min 精度）
 //   - >60min: Command → Agent → ClickHouse
 func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, nodeName string) {
 	clusterID := r.URL.Query().Get("cluster_id")
 	if clusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
+		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 
@@ -168,6 +58,9 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 	minutes := windowHoursParamMinutes(r, "hours", 24)
 	end := time.Now()
 	start := end.Add(-time.Duration(minutes) * time.Minute)
+	// 主磁盘是 LVM 卷时读写取不到：三层都写明原因（按最新快照判）
+	otel, _ := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
+	ioNote := diskIOUnavailable(otel, nodeName)
 
 	// 层 1: Ring Buffer（≤15min）— 10s 精度
 	if minutes <= 15 {
@@ -177,10 +70,11 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 			data := buildNodeHistoryFromTimeline(entries, nodeName)
 			if hasData(data) {
 				handler.WriteJSON(w, http.StatusOK, model.NodeMetricsHistoryResponse{
-					NodeName: nodeName,
-					Start:    start,
-					End:      end,
-					Data:     data,
+					NodeName:          nodeName,
+					Start:             start,
+					End:               end,
+					Data:              data,
+					DiskIOUnavailable: ioNote,
 				})
 				return
 			}
@@ -189,17 +83,17 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 
 	// 层 2: Concentrator 预聚合（≤60min）— 1min 精度
 	if minutes <= 60 {
-		otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-		if err == nil && otel != nil && otel.NodeMetricsSeries != nil {
+		if otel != nil && otel.NodeMetricsSeries != nil {
 			for _, ns := range otel.NodeMetricsSeries {
 				if ns.NodeName == nodeName {
 					points := filterNodePointsByMinutes(ns.Points, minutes)
 					data := buildNodeHistoryFromConcentrator(points)
 					handler.WriteJSON(w, http.StatusOK, model.NodeMetricsHistoryResponse{
-						NodeName: nodeName,
-						Start:    start,
-						End:      end,
-						Data:     data,
+						NodeName:          nodeName,
+						Start:             start,
+						End:               end,
+						Data:              data,
+						DiskIOUnavailable: ioNote,
 					})
 					return
 				}
@@ -208,11 +102,11 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 	}
 
 	// 层 3: Command → Agent → ClickHouse（>60min）
-	h.getHistoryFromCH(w, r, clusterID, nodeName, start, end, minutes)
+	h.getHistoryFromCH(w, r, clusterID, nodeName, start, end, minutes, ioNote)
 }
 
 // getHistoryFromCH 通过 Command 管道从 ClickHouse 获取历史数据
-func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Request, clusterID, nodeName string, start, end time.Time, minutes int) {
+func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Request, clusterID, nodeName string, start, end time.Time, minutes int, ioNote string) {
 	params := command.QueryMetricsParams{
 		SubAction: command.MetricsGetHistory,
 		NodeName:  nodeName,
@@ -227,70 +121,17 @@ func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Req
 
 	var data map[string][]model.TimeSeriesPoint
 	if err := json.Unmarshal(raw, &data); err != nil {
-		handler.WriteError(w, http.StatusBadGateway, "Agent 返回的历史数据无法解析")
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的历史数据无法解析")
 		return
 	}
 
 	handler.WriteJSON(w, http.StatusOK, model.NodeMetricsHistoryResponse{
-		NodeName: nodeName,
-		Start:    start,
-		End:      end,
-		Data:     data,
+		NodeName:          nodeName,
+		Start:             start,
+		End:               end,
+		Data:              data,
+		DiskIOUnavailable: ioNote,
 	})
-}
-
-// calculateSummary 计算集群汇总统计
-func calculateSummary(nodes []*metrics.NodeMetrics) metrics.Summary {
-	summary := metrics.Summary{
-		TotalNodes:  len(nodes),
-		OnlineNodes: len(nodes),
-	}
-
-	if len(nodes) == 0 {
-		return summary
-	}
-
-	var (
-		totalCPU, totalMem float64
-		maxCPU, maxMem     float64
-		totalTemp          float64
-		tempCount          int
-	)
-
-	for _, node := range nodes {
-		// CPU
-		totalCPU += node.CPU.UsagePct
-		if node.CPU.UsagePct > maxCPU {
-			maxCPU = node.CPU.UsagePct
-		}
-
-		// 内存
-		totalMem += node.Memory.UsagePct
-		if node.Memory.UsagePct > maxMem {
-			maxMem = node.Memory.UsagePct
-		}
-
-		// 温度
-		if node.Temperature.CPUTempC > 0 {
-			totalTemp += node.Temperature.CPUTempC
-			tempCount++
-			if node.Temperature.CPUTempC > summary.MaxCPUTemp {
-				summary.MaxCPUTemp = node.Temperature.CPUTempC
-			}
-		}
-	}
-
-	n := float64(len(nodes))
-	summary.AvgCPUPct = totalCPU / n
-	summary.AvgMemPct = totalMem / n
-	summary.MaxCPUPct = maxCPU
-	summary.MaxMemPct = maxMem
-
-	if tempCount > 0 {
-		summary.MaxCPUTemp = totalTemp / float64(tempCount)
-	}
-
-	return summary
 }
 
 // ==================== 历史数据构建辅助函数 ====================
@@ -298,10 +139,13 @@ func calculateSummary(nodes []*metrics.NodeMetrics) metrics.Summary {
 // buildNodeHistoryFromTimeline 从 Ring Buffer 时间线构建历史数据
 func buildNodeHistoryFromTimeline(entries []cluster.OTelEntry, nodeName string) map[string][]model.TimeSeriesPoint {
 	data := map[string][]model.TimeSeriesPoint{
-		"cpu":    {},
-		"memory": {},
-		"disk":   {},
-		"temp":   {},
+		"cpu":         {},
+		"memory":      {},
+		"disk":        {},
+		"temp":        {},
+		"memPressure": {},
+		"diskIO":      {},
+		"network":     {}, // 在用网卡收 + 发（与预聚合同一口径，NodeMetrics.ActiveBytesPerSec）
 	}
 
 	for _, e := range entries {
@@ -315,8 +159,12 @@ func buildNodeHistoryFromTimeline(entries []cluster.OTelEntry, nodeName string) 
 				data["memory"] = append(data["memory"], model.TimeSeriesPoint{Timestamp: ts, Value: node.Memory.UsagePct})
 				if d := node.GetPrimaryDisk(); d != nil {
 					data["disk"] = append(data["disk"], model.TimeSeriesPoint{Timestamp: ts, Value: d.UsagePct})
+					data["diskIO"] = append(data["diskIO"], model.TimeSeriesPoint{Timestamp: ts, Value: d.ReadBytesPerSec + d.WriteBytesPerSec})
 				}
 				data["temp"] = append(data["temp"], model.TimeSeriesPoint{Timestamp: ts, Value: node.Temperature.CPUTempC})
+				data["memPressure"] = append(data["memPressure"], model.TimeSeriesPoint{Timestamp: ts, Value: node.PSI.MemSomePct})
+				rx, tx := node.ActiveBytesPerSec()
+				data["network"] = append(data["network"], model.TimeSeriesPoint{Timestamp: ts, Value: rx + tx})
 				break
 			}
 		}
@@ -328,10 +176,13 @@ func buildNodeHistoryFromTimeline(entries []cluster.OTelEntry, nodeName string) 
 // buildNodeHistoryFromConcentrator 从 Concentrator 预聚合时序构建历史数据
 func buildNodeHistoryFromConcentrator(points []cluster.NodeMetricsPoint) map[string][]model.TimeSeriesPoint {
 	data := map[string][]model.TimeSeriesPoint{
-		"cpu":    make([]model.TimeSeriesPoint, 0, len(points)),
-		"memory": make([]model.TimeSeriesPoint, 0, len(points)),
-		"disk":   make([]model.TimeSeriesPoint, 0, len(points)),
-		"temp":   make([]model.TimeSeriesPoint, 0, len(points)),
+		"cpu":         make([]model.TimeSeriesPoint, 0, len(points)),
+		"memory":      make([]model.TimeSeriesPoint, 0, len(points)),
+		"disk":        make([]model.TimeSeriesPoint, 0, len(points)),
+		"temp":        make([]model.TimeSeriesPoint, 0, len(points)),
+		"memPressure": make([]model.TimeSeriesPoint, 0, len(points)), // 有进程在等内存的时间占比（PSI some）
+		"diskIO":      make([]model.TimeSeriesPoint, 0, len(points)), // 主磁盘读 + 写，字节 / 秒
+		"network":     make([]model.TimeSeriesPoint, 0, len(points)), // 主网卡收 + 发，字节 / 秒
 	}
 
 	for _, p := range points {
@@ -340,6 +191,9 @@ func buildNodeHistoryFromConcentrator(points []cluster.NodeMetricsPoint) map[str
 		data["memory"] = append(data["memory"], model.TimeSeriesPoint{Timestamp: ts, Value: p.MemPct})
 		data["disk"] = append(data["disk"], model.TimeSeriesPoint{Timestamp: ts, Value: p.DiskPct})
 		data["temp"] = append(data["temp"], model.TimeSeriesPoint{Timestamp: ts, Value: p.CPUTempC})
+		data["memPressure"] = append(data["memPressure"], model.TimeSeriesPoint{Timestamp: ts, Value: p.MemSomePct})
+		data["diskIO"] = append(data["diskIO"], model.TimeSeriesPoint{Timestamp: ts, Value: p.DiskReadBps + p.DiskWriteBps})
+		data["network"] = append(data["network"], model.TimeSeriesPoint{Timestamp: ts, Value: p.NetRxBps + p.NetTxBps})
 	}
 
 	return data
@@ -353,4 +207,21 @@ func hasData(data map[string][]model.TimeSeriesPoint) bool {
 		}
 	}
 	return false
+}
+
+// diskIOUnavailable 按最新快照里这个节点的主磁盘判读写取不取得到（取得到、或没有快照时为空，不下结论）
+func diskIOUnavailable(otel *cluster.OTelSnapshot, nodeName string) string {
+	if otel == nil {
+		return ""
+	}
+	for i := range otel.MetricsNodes {
+		if otel.MetricsNodes[i].NodeName != nodeName {
+			continue
+		}
+		if d := otel.MetricsNodes[i].GetPrimaryDisk(); d != nil && d.DeviceMapperVolume() {
+			return model.DiskIOUnavailableLVM
+		}
+		return ""
+	}
+	return ""
 }

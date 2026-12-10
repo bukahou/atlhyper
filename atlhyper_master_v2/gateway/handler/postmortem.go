@@ -1,0 +1,86 @@
+package handler
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/postmortem"
+)
+
+const maxPostmortemBody = 64 << 10
+
+// PostmortemHandler 复盘（A4）：读、改正文与后续事项、（重新）起草、确认、标不需要
+type PostmortemHandler struct {
+	svc postmortem.Postmortems // nil = 没有接上（一律 404）
+}
+
+// NewPostmortemHandler 创建复盘 Handler
+func NewPostmortemHandler(svc postmortem.Postmortems) *PostmortemHandler {
+	return &PostmortemHandler{svc: svc}
+}
+
+// Get GET /api/v2/aiops/incidents/{id}/postmortem
+func (h *PostmortemHandler) Get(w http.ResponseWriter, r *http.Request) {
+	h.do(w, r, func(id string) (*model.Postmortem, error) { return h.svc.Get(r.Context(), id) })
+}
+
+// Update PUT /api/v2/aiops/incidents/{id}/postmortem
+func (h *PostmortemHandler) Update(w http.ResponseWriter, r *http.Request) {
+	h.do(w, r, func(id string) (*model.Postmortem, error) {
+		var upd model.PostmortemUpdate
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPostmortemBody))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&upd); err != nil {
+			return nil, errBadBody
+		}
+		return h.svc.Update(r.Context(), id, upd)
+	})
+}
+
+// Draft POST /api/v2/aiops/incidents/{id}/postmortem/draft：后台起草，立即返回（drafting = true）
+func (h *PostmortemHandler) Draft(w http.ResponseWriter, r *http.Request) {
+	h.do(w, r, func(id string) (*model.Postmortem, error) { return h.svc.Draft(r.Context(), id, RequesterOf(r)) })
+}
+
+// Confirm POST /api/v2/aiops/incidents/{id}/postmortem/confirm（确认人取自登录主体）
+func (h *PostmortemHandler) Confirm(w http.ResponseWriter, r *http.Request) {
+	h.do(w, r, func(id string) (*model.Postmortem, error) { return h.svc.Confirm(r.Context(), id, actorOf(r)) })
+}
+
+// Skip POST /api/v2/aiops/incidents/{id}/postmortem/skip
+func (h *PostmortemHandler) Skip(w http.ResponseWriter, r *http.Request) {
+	h.do(w, r, func(id string) (*model.Postmortem, error) { return h.svc.Skip(r.Context(), id, actorOf(r)) })
+}
+
+var errBadBody = errors.New("请求体不合格")
+
+func (h *PostmortemHandler) do(w http.ResponseWriter, r *http.Request, fn func(id string) (*model.Postmortem, error)) {
+	if h.svc == nil {
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "复盘没有接上")
+		return
+	}
+	id := r.PathValue("id")
+	if id == "" || len(id) > 64 {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "事件编号不对")
+		return
+	}
+	p, err := fn(id)
+	switch {
+	case errors.Is(err, errBadBody):
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+	case errors.Is(err, model.ErrPostmortemInvalid):
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+	case errors.Is(err, model.ErrPostmortemNotFound), errors.Is(err, model.ErrPostmortemNoDrafting):
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
+	case errors.Is(err, model.ErrPostmortemState):
+		WriteViewError(w, http.StatusConflict, CodePostmortemState, err.Error())
+	case errors.Is(err, model.ErrPostmortemDrafting):
+		WriteViewError(w, http.StatusConflict, CodeDrafting, err.Error())
+	case err != nil:
+		WriteError(w, http.StatusInternalServerError, "处理复盘失败")
+	default:
+		WriteJSON(w, http.StatusOK, p)
+	}
+}

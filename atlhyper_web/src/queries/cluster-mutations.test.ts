@@ -8,23 +8,25 @@ const datasource = vi.hoisted(() => ({
   uncordonNode: vi.fn(),
   scaleDeployment: vi.fn(),
   updateDeploymentImage: vi.fn(),
+  restartWorkload: vi.fn(),
 }));
-vi.mock("@/datasource/cluster", () => datasource);
+vi.mock("./cluster-fetch", () => datasource);
 
 import {
   nodeSchedulingMutation,
   restartPodMutation,
+  restartWorkloadMutation,
   scaleDeploymentMutation,
   updateDeploymentImageMutation,
 } from "./cluster-mutations";
 import { clusterKeys } from "./keys";
 
-const podList = clusterKeys.resourceList("pod", "c1", "api");
-const podDetail = clusterKeys.resourceDetail("pod", "c1", "api", { namespace: "ns1", name: "web-1" });
-const nodeList = clusterKeys.resourceList("node", "c1", "api");
-const nodeDetail = clusterKeys.resourceDetail("node", "c1", "api", { name: "node-1" });
-const deploymentList = clusterKeys.resourceList("deployment", "c1", "api");
-const deploymentDetail = clusterKeys.resourceDetail("deployment", "c1", "api", { namespace: "ns1", name: "web" });
+const podList = clusterKeys.resourceList("pod", "c1");
+const podDetail = clusterKeys.resourceDetail("pod", "c1", { namespace: "ns1", name: "web-1" });
+const nodeList = clusterKeys.resourceList("node", "c1");
+const nodeDetail = clusterKeys.resourceDetail("node", "c1", { name: "node-1" });
+const deploymentList = clusterKeys.resourceList("deployment", "c1");
+const deploymentDetail = clusterKeys.resourceDetail("deployment", "c1", { namespace: "ns1", name: "web" });
 const allKeys = [podList, podDetail, nodeList, nodeDetail, deploymentList, deploymentDetail];
 
 /** 已有缓存的 QueryClient：用来观察写操作成功后哪些查询被标记为失效 */
@@ -128,3 +130,22 @@ describe("scaleDeploymentMutation / updateDeploymentImageMutation", () => {
     expect(invalidatedKeys(client)).toEqual([deploymentList, deploymentDetail]);
   });
 });
+
+describe("restartWorkloadMutation", () => {
+  it("StatefulSet、DaemonSet 的重启：按类型下发，成功后让这一类的列表与详情失效", async () => {
+    const client = new QueryClient();
+    const stsList = clusterKeys.resourceList("statefulset", "c1");
+    const dsList = clusterKeys.resourceList("daemonset", "c1");
+    client.setQueryData(stsList, { cached: true });
+    client.setQueryData(dsList, { cached: true });
+
+    await runMutation(client, restartWorkloadMutation("c1", "statefulset"), { namespace: "data", name: "db" });
+    expect(datasource.restartWorkload).toHaveBeenCalledWith("statefulset", { ClusterID: "c1", Namespace: "data", Name: "db" });
+    expect(client.getQueryState(stsList)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(dsList)?.isInvalidated).toBe(false);
+
+    await runMutation(client, restartWorkloadMutation("c1", "daemonset"), { namespace: "ops", name: "agent" });
+    expect(datasource.restartWorkload).toHaveBeenLastCalledWith("daemonset", { ClusterID: "c1", Namespace: "ops", Name: "agent" });
+  });
+});
+

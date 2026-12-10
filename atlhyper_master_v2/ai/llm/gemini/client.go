@@ -31,16 +31,19 @@ func init() {
 type Client struct {
 	client *genai.Client
 	model  string
+	apiKey string // 只用于从错误文字里抹掉密钥（见 redactAPIKey）
 }
 
 // NewGeminiClient 创建 Gemini 客户端
-func NewGeminiClient(apiKey, model string) (*Client, error) {
+//
+// extra 供测试替换端点（option.WithEndpoint 指向假上游）；生产注册的工厂不传。
+func NewGeminiClient(apiKey, model string, extra ...option.ClientOption) (*Client, error) {
 	ctx := context.Background()
-	client, err := genai.NewClient(ctx, option.WithAPIKey(apiKey))
+	client, err := genai.NewClient(ctx, append([]option.ClientOption{option.WithAPIKey(apiKey)}, extra...)...)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create gemini client: %w", err)
+		return nil, fmt.Errorf("failed to create gemini client: %w", redactAPIKey(err, apiKey))
 	}
-	return &Client{client: client, model: model}, nil
+	return &Client{client: client, model: model, apiKey: apiKey}, nil
 }
 
 // ChatStream 发送流式对话请求
@@ -52,9 +55,10 @@ func (c *Client) ChatStream(ctx context.Context, req *llm.Request) (<-chan *llm.
 		model.SystemInstruction = genai.NewUserContent(genai.Text(req.SystemPrompt))
 	}
 
-	// 设置 Tools
+	// 设置 Tools 与这一轮的工具要求
 	if len(req.Tools) > 0 {
 		model.Tools = convertTools(req.Tools)
+		model.ToolConfig = toolConfigFor(req.ToolChoice)
 	}
 
 	// 构建 Chat Session
@@ -78,46 +82,76 @@ func (c *Client) ChatStream(ctx context.Context, req *llm.Request) (<-chan *llm.
 }
 
 // readStream 读取流式响应并转换为 Chunk
+//
+// 有候选给出停止原因（finishReason）才算说完：没说完时这个字段为空，
+// 而 SDK 读 JSON 数组流时，响应体在 ']' 之前结束也可能当作读完（返回 iterator.Done）。
 func (c *Client) readStream(ctx context.Context, iter *genai.GenerateContentResponseIterator, ch chan<- *llm.Chunk) {
 	var lastUsage *llm.Usage
+	finished := false
+	var finish genai.FinishReason
+	calledTools := false
 	for {
 		resp, err := iter.Next()
 		if err == iterator.Done {
-			ch <- &llm.Chunk{Type: llm.ChunkDone, Usage: lastUsage}
+			if !finished {
+				llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: lastUsage, Error: llm.ErrStreamIncomplete})
+				return
+			}
+			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: lastUsage, FinishReason: finishReasonOf(finish, calledTools)})
 			return
 		}
 		if err != nil {
+			err = redactAPIKey(err, c.apiKey) // 写日志、往上交之前先抹掉网址里的密钥
 			log.Error("流式读取错误", "err", err)
-			ch <- &llm.Chunk{Type: llm.ChunkError, Error: apiError(err)}
+			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: lastUsage, Error: apiError(err)})
 			return
 		}
 
-		// 记录 usage（每次响应可能包含 usage，取最后一个）
+		// 记录 usage（每次响应可能包含 usage，取最后一个）。提示数已含缓存的部分；这个 SDK 不单列思考
 		if resp.UsageMetadata != nil {
 			lastUsage = &llm.Usage{
-				InputTokens:  int(resp.UsageMetadata.PromptTokenCount),
-				OutputTokens: int(resp.UsageMetadata.CandidatesTokenCount),
+				InputTokens:          int(resp.UsageMetadata.PromptTokenCount),
+				OutputTokens:         int(resp.UsageMetadata.CandidatesTokenCount),
+				CacheReadInputTokens: int(resp.UsageMetadata.CachedContentTokenCount),
 			}
 		}
 
 		// 解析候选响应
 		for _, cand := range resp.Candidates {
+			if cand.FinishReason != genai.FinishReasonUnspecified {
+				finished = true
+				finish = cand.FinishReason
+			}
 			if cand.Content == nil {
 				continue
 			}
 			for _, part := range cand.Content.Parts {
 				chunk := convertPart(part)
-				if chunk != nil {
-					select {
-					case ch <- chunk:
-					case <-ctx.Done():
-						ch <- &llm.Chunk{Type: llm.ChunkError, Error: ctx.Err()}
-						return
-					}
+				if chunk != nil && chunk.Type == llm.ChunkToolCall {
+					calledTools = true
+				}
+				if chunk != nil && !llm.SendChunk(ctx, ch, chunk) {
+					return
 				}
 			}
 		}
 	}
+}
+
+// finishReasonOf Gemini 的停止原因 → 通用的停止原因。调了工具时也是 STOP，按有没有工具调用分开
+func finishReasonOf(r genai.FinishReason, calledTools bool) llm.FinishReason {
+	switch r {
+	case genai.FinishReasonStop:
+		if calledTools {
+			return llm.FinishToolCalls
+		}
+		return llm.FinishStop
+	case genai.FinishReasonMaxTokens:
+		return llm.FinishLength
+	case genai.FinishReasonSafety, genai.FinishReasonRecitation:
+		return llm.FinishContentFilter
+	}
+	return ""
 }
 
 // convertPart 将 genai.Part 转换为 Chunk
@@ -243,6 +277,17 @@ func convertMessage(msg llm.Message) *genai.Content {
 	default:
 		return nil
 	}
+}
+
+// toolConfigFor 通用层的工具要求 → Gemini 的函数调用配置（只能调某个 = ANY + 只允许这一个；零值不设）
+func toolConfigFor(c llm.ToolChoice) *genai.ToolConfig {
+	switch c.Mode {
+	case llm.ToolChoiceNone:
+		return &genai.ToolConfig{FunctionCallingConfig: &genai.FunctionCallingConfig{Mode: genai.FunctionCallingNone}}
+	case llm.ToolChoiceRequired:
+		return &genai.ToolConfig{FunctionCallingConfig: &genai.FunctionCallingConfig{Mode: genai.FunctionCallingAny, AllowedFunctionNames: []string{c.Name}}}
+	}
+	return nil
 }
 
 // convertTools 将 ToolDefinition 列表转换为 genai.Tool

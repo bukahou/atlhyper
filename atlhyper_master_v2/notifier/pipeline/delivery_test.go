@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -37,7 +38,9 @@ func TestRetryThenAbandon(t *testing.T) {
 			h.advance(time.Second)
 		}
 		delivery := h.deliveries("incident:api")[0]
-		if delivery.Attempts != step.wantAttempts || delivery.Status != step.wantStatus || delivery.LastError != "对端返回 500" {
+		// 没标类别的错误归 other；记录带上事件编号（铃铛里点得到事件）
+		if delivery.Attempts != step.wantAttempts || delivery.Status != step.wantStatus || delivery.LastError != "对端返回 500" ||
+			delivery.ErrorKind != "other" || delivery.IncidentID != "api" {
 			t.Fatalf("第 %d 次之后的送达记录不对: %+v", step.wantAttempts, delivery)
 		}
 	}
@@ -136,7 +139,7 @@ func TestReceiverDeletedBeforeRetry(t *testing.T) {
 	}
 	h.advance(30 * time.Second)
 	delivery := h.deliveries("incident:api")[0]
-	if delivery.Status != database.NotifyDeliveryAbandoned || !strings.Contains(delivery.LastError, "接收人") || delivery.ReceiverName != "值班频道" {
+	if delivery.Status != database.NotifyDeliveryAbandoned || delivery.ErrorKind != errorReceiverDeleted || delivery.ReceiverName != "值班频道" {
 		t.Errorf("接收人删除后应放弃，记录里仍保留它的名称: %+v", delivery)
 	}
 	if calls := h.sender.callCount(); calls != 1 {
@@ -168,5 +171,22 @@ func TestCleanupAfterThirtyDays(t *testing.T) {
 	}
 	if silences, _ := h.db.NotifySilence.List(t.Context()); len(silences) != 0 {
 		t.Errorf("过期超过 30 天的静默应清理: %+v", silences)
+	}
+}
+
+// 发出去的消息存进送达记录（与发给接收人的完全相同），设置页的发送记录点开能看正文
+func TestSentMessageIsStoredOnDelivery(t *testing.T) {
+	h := newHarness(t)
+	h.addReceiver("值班频道")
+	h.submit(incidentAlert("api", "prod", alert.SeverityHigh))
+	h.advance(groupWait)
+	sent := h.wantSent(1)[0]
+	rows, err := h.db.NotifyDelivery.List(context.Background(), database.NotifyDeliveryQueryOpts{Fingerprint: "incident:api", Limit: 10})
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("送达记录：%v %v", rows, err)
+	}
+	got, err := h.db.NotifyDelivery.GetMessage(context.Background(), rows[0].ID)
+	if err != nil || got == nil || got.Subject != sent.subject || got.Body != sent.body || got.Format != "markdown" {
+		t.Errorf("存下的消息 = %+v（%v），发出去的是 %+v", got, err, sent)
 	}
 }

@@ -11,6 +11,7 @@ const (
 	SourceIncident  Source = "incident"  // AIOps 事件
 	SourceHeartbeat Source = "heartbeat" // Agent 心跳
 	SourceK8sEvent  Source = "k8s_event" // K8s Warning 事件（旧，默认关）
+	SourceProbe     Source = "probe"     // 外部探测：从外面打不开、证书快到期（改为开事件后不再产生；旧告警、送达记录与已建的路由 / 静默规则里还有）
 )
 
 // Status 告警状态
@@ -33,6 +34,9 @@ const (
 	KindFlapping  Kind = "flapping"  // 警告级反复到阈值
 	KindResolved  Kind = "resolved"  // 恢复
 	KindRepeat    Kind = "repeat"    // 重复提醒
+	// KindReoccurring 恢复通知发出（或压着等稳定）后短时间内又触发，已是这一轮反复的第 N 次（N 在 DetailReoccurrences）：
+	// 不再一来一回成对地发，改发这一种，有最小间隔
+	KindReoccurring Kind = "reoccurring"
 )
 
 // Opens 这种变化是否代表「告警开始了」。
@@ -62,12 +66,48 @@ const (
 	DetailEventName      = "eventName"      // K8s 事件涉及的资源名
 	DetailEventReason    = "eventReason"    // K8s 事件的 Reason
 	DetailEventCount     = "eventCount"     // K8s 事件累计次数
+	DetailProbeCheck     = "probeCheck"     // 外部探测的哪一项：unreachable / cert_expiring
+	DetailProbeHost      = "probeHost"      // 外部探测的域名
+	DetailProbeFailures  = "probeFailures"  // 连续失败次数
+	DetailProbeError     = "probeError"     // 最近一次失败的类别（dns / connect / tls / timeout / other）或状态码
+	DetailCertDaysLeft   = "certDaysLeft"   // 证书还剩几天
+	DetailCertNotAfter   = "certNotAfter"   // 证书到期时间（RFC 3339）
+	// 事件告警的问题（标题按它写）：系统发现的是主证据的信号类型与原因码，告警条件开立 / 推进的是条件名
+	DetailProblemSignal = "problemSignal"
+	DetailProblemReason = "problemReason"
+	DetailConditionName = "conditionName"
+	// DetailReoccurrences 这一轮反复里第几次又触发（管道写，KindReoccurring 的通知按它写「已第 N 次」）
+	DetailReoccurrences = "reoccurrences"
+	// DetailCoGroup 组员的告警：它所在的组合成的那一条告警的指纹（管道写；有它就不单独发，读回时据此接着合并）
+	DetailCoGroup = "coGroup"
+	// 组合成的那一条：哪一项检测（unreachable / cert_expiring / condition）、组里几起、各起的对象（逗号分隔，过多时截断）
+	DetailCoGroupCheck   = "coGroupCheck"
+	DetailCoGroupSize    = "coGroupSize"
+	DetailCoGroupTargets = "coGroupTargets"
+)
+
+// CoGroupCheckCondition 组合成的那一条：由同一条告警条件开立（自带检测两项用 ProbeCheck* 的值）
+const CoGroupCheckCondition = "condition"
+
+// CoGroupCheckReplicas 同一组副本先后出同样的事（风险状态机开的事件）合成的那一条
+const CoGroupCheckReplicas = "replicas"
+
+// CoGroupCheckNode 节点不就绪或重启时出的事合成的那一条（哪台节点在 DetailCoGroupNode）
+const CoGroupCheckNode = "node"
+
+// DetailCoGroupNode 节点组合成的那一条：哪台节点
+const DetailCoGroupNode = "coGroupNode"
+
+// 外部探测告警的两项
+const (
+	ProbeCheckUnreachable  = "unreachable"
+	ProbeCheckCertExpiring = "cert_expiring"
 )
 
 // Alert 统一告警对象
 type Alert struct {
 	Fingerprint string // 稳定标识：同一个问题始终是同一个值
-	Source      Source // incident / heartbeat / k8s_event
+	Source      Source // incident / heartbeat / k8s_event / probe
 	ClusterID   string
 	Severity    Severity // low / medium / high / critical（与 AIOps 的四档一致）
 	Status      Status   // firing / resolved

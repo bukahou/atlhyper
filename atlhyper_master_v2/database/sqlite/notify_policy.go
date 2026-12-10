@@ -13,7 +13,7 @@ type notifyPolicyDialect struct{}
 
 const notifyPolicyColumns = `incident_alerts_enabled, min_severity, notify_resolved, warning_flap_threshold,
 	group_wait_seconds, group_interval_seconds, repeat_interval_seconds, k8s_event_alerts_enabled,
-	default_receiver_ids, updated_at`
+	default_receiver_ids, reoccur_window_seconds, reoccur_settle_seconds, reoccur_notice_interval_seconds, updated_at`
 
 func (d *notifyPolicyDialect) Select() (string, []any) {
 	return "SELECT " + notifyPolicyColumns + " FROM notify_policy WHERE id = 1", nil
@@ -21,7 +21,7 @@ func (d *notifyPolicyDialect) Select() (string, []any) {
 
 func (d *notifyPolicyDialect) Upsert(policy *database.NotifyPolicy, now time.Time) (string, []any) {
 	query := `INSERT INTO notify_policy (id, ` + notifyPolicyColumns + `)
-		VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			incident_alerts_enabled = excluded.incident_alerts_enabled,
 			min_severity = excluded.min_severity,
@@ -32,6 +32,9 @@ func (d *notifyPolicyDialect) Upsert(policy *database.NotifyPolicy, now time.Tim
 			repeat_interval_seconds = excluded.repeat_interval_seconds,
 			k8s_event_alerts_enabled = excluded.k8s_event_alerts_enabled,
 			default_receiver_ids = excluded.default_receiver_ids,
+			reoccur_window_seconds = excluded.reoccur_window_seconds,
+			reoccur_settle_seconds = excluded.reoccur_settle_seconds,
+			reoccur_notice_interval_seconds = excluded.reoccur_notice_interval_seconds,
 			updated_at = excluded.updated_at`
 	receiverIDs := policy.DefaultReceiverIDs
 	if receiverIDs == nil {
@@ -41,7 +44,7 @@ func (d *notifyPolicyDialect) Upsert(policy *database.NotifyPolicy, now time.Tim
 		boolToInt(policy.IncidentAlertsEnabled), policy.MinSeverity, boolToInt(policy.NotifyResolved),
 		policy.WarningFlapThreshold, policy.GroupWaitSeconds, policy.GroupIntervalSeconds,
 		policy.RepeatIntervalSeconds, boolToInt(policy.K8sEventAlertsEnabled),
-		encodeJSON(receiverIDs), utcStamp(now),
+		encodeJSON(receiverIDs), policy.ReoccurWindowSeconds, policy.ReoccurSettleSeconds, policy.ReoccurNoticeIntervalSeconds, utcStamp(now),
 	}
 }
 
@@ -51,7 +54,7 @@ func (d *notifyPolicyDialect) ScanRow(rows *sql.Rows) (*database.NotifyPolicy, e
 	var receiverIDs, updatedAt string
 	err := rows.Scan(&incidentEnabled, &policy.MinSeverity, &notifyResolved, &policy.WarningFlapThreshold,
 		&policy.GroupWaitSeconds, &policy.GroupIntervalSeconds, &policy.RepeatIntervalSeconds, &k8sEnabled,
-		&receiverIDs, &updatedAt)
+		&receiverIDs, &policy.ReoccurWindowSeconds, &policy.ReoccurSettleSeconds, &policy.ReoccurNoticeIntervalSeconds, &updatedAt)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,8 @@
 package gateway
 
 import (
+	"AtlHyper/common/buildinfo"
+	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/agentproto"
 	"bytes"
 	"context"
@@ -15,6 +17,7 @@ import (
 	"AtlHyper/common"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/probe"
 )
 
 // masterGateway Master 通信实现
@@ -27,7 +30,7 @@ import (
 type masterGateway struct {
 	masterURL   string       // Master 服务地址
 	clusterID   string       // 集群标识
-	masterToken string       // 集群令牌；空 = 不带认证头。⛔ 不得写入日志或错误信息
+	masterToken string       // 集群令牌（配置加载时已保证非空）；空 = 不带认证头。⛔ 不得写入日志或错误信息
 	httpClient  *http.Client // HTTP 客户端 (复用连接)
 }
 
@@ -196,12 +199,41 @@ func (g *masterGateway) ReportResult(ctx context.Context, result *command.Result
 	return nil
 }
 
+// maxProbeTargetsBody 探测配置响应的上限（几百个域名也远小于它）
+const maxProbeTargetsBody = 1 << 20
+
+// GetProbeTargets 拉外部探测的配置
+func (g *masterGateway) GetProbeTargets(ctx context.Context) ([]probe.Target, error) {
+	req, err := g.newRequest(ctx, http.MethodGet, "/agent/probe-targets", nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to send request: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, unexpectedStatusError(resp)
+	}
+	var body probe.TargetsResponse
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxProbeTargetsBody)).Decode(&body); err != nil {
+		return nil, fmt.Errorf("failed to decode probe targets: %w", err)
+	}
+	return body.Targets, nil
+}
+
 // Heartbeat 心跳
 func (g *masterGateway) Heartbeat(ctx context.Context) error {
-	req, err := g.newRequest(ctx, http.MethodPost, "/agent/heartbeat", nil, nil)
+	body, err := json.Marshal(agent.HeartbeatRequest{Version: buildinfo.Version()})
+	if err != nil {
+		return fmt.Errorf("编码心跳: %w", err)
+	}
+	req, err := g.newRequest(ctx, http.MethodPost, "/agent/heartbeat", nil, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
+	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := g.httpClient.Do(req)
 	if err != nil {

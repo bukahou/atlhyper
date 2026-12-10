@@ -13,6 +13,7 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // =============================================================================
@@ -138,6 +139,16 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 		// Labels & Annotations
 		Labels:      k8sPod.Labels,
 		Annotations: cluster.ReportableAnnotations(k8sPod.Annotations),
+	}
+
+	// 正在被删除：deletionTimestamp 是宽限期到期的时刻，连同宽限秒数一起带给主控（指针复制一份，不与 K8s 对象共用）
+	if k8sPod.DeletionTimestamp != nil {
+		deadline := k8sPod.DeletionTimestamp.Time
+		pod.Summary.DeletionTimestamp = &deadline
+		if g := k8sPod.DeletionGracePeriodSeconds; g != nil {
+			grace := *g
+			pod.Summary.DeletionGracePeriodSeconds = &grace
+		}
 	}
 
 	// Spec 补充字段
@@ -398,6 +409,7 @@ func ConvertNode(k8sNode *corev1.Node) cluster.Node {
 			OperatingSystem:         k8sNode.Status.NodeInfo.OperatingSystem,
 			Architecture:            k8sNode.Status.NodeInfo.Architecture,
 			KernelVersion:           k8sNode.Status.NodeInfo.KernelVersion,
+			BootID:                  k8sNode.Status.NodeInfo.BootID,
 			ContainerRuntimeVersion: k8sNode.Status.NodeInfo.ContainerRuntimeVersion,
 			KubeletVersion:          k8sNode.Status.NodeInfo.KubeletVersion,
 			KubeProxyVersion:        k8sNode.Status.NodeInfo.KubeProxyVersion,
@@ -512,8 +524,9 @@ func ConvertDeployment(k8sDeploy *appsv1.Deployment) cluster.Deployment {
 			Age:         ageStr,
 			Selector:    selectorStr,
 		},
-		Labels:      k8sDeploy.Labels,
-		Annotations: cluster.ReportableAnnotations(k8sDeploy.Annotations),
+		Labels:        k8sDeploy.Labels,
+		Annotations:   cluster.ReportableAnnotations(k8sDeploy.Annotations),
+		FieldManagers: fieldManagersOf(k8sDeploy.ManagedFields),
 	}
 
 	// Spec
@@ -705,6 +718,14 @@ func convertContainerDetail(c *corev1.Container) cluster.ContainerDetail {
 			}
 		}
 		cd.Envs = append(cd.Envs, ev)
+	}
+	for _, src := range c.EnvFrom {
+		switch {
+		case src.ConfigMapRef != nil:
+			cd.EnvFrom = append(cd.EnvFrom, cluster.EnvFromSource{Kind: cluster.EnvFromConfigMap, Name: src.ConfigMapRef.Name, Prefix: src.Prefix})
+		case src.SecretRef != nil:
+			cd.EnvFrom = append(cd.EnvFrom, cluster.EnvFromSource{Kind: cluster.EnvFromSecret, Name: src.SecretRef.Name, Prefix: src.Prefix})
+		}
 	}
 
 	// VolumeMounts
@@ -985,27 +1006,54 @@ func ConvertEvent(k8sEvent *corev1.Event) cluster.Event {
 		Type:    k8sEvent.Type,
 		Reason:  k8sEvent.Reason,
 		Message: k8sEvent.Message,
-		Count:   k8sEvent.Count,
+		Count:   eventCount(k8sEvent),
 		Source:  k8sEvent.Source.Component,
 		InvolvedObject: model_v3.ResourceRef{
-			Kind:      k8sEvent.InvolvedObject.Kind,
-			Name:      k8sEvent.InvolvedObject.Name,
-			Namespace: k8sEvent.InvolvedObject.Namespace,
-			UID:       string(k8sEvent.InvolvedObject.UID),
+			Kind:       k8sEvent.InvolvedObject.Kind,
+			Name:       k8sEvent.InvolvedObject.Name,
+			Namespace:  k8sEvent.InvolvedObject.Namespace,
+			UID:        string(k8sEvent.InvolvedObject.UID),
+			APIVersion: k8sEvent.InvolvedObject.APIVersion,
 		},
 	}
 
 	event.NodeName = k8sEvent.Source.Host
-
-	// 设置时间戳
-	if !k8sEvent.FirstTimestamp.IsZero() {
-		event.FirstTimestamp = k8sEvent.FirstTimestamp.Time
-	}
-	if !k8sEvent.LastTimestamp.IsZero() {
-		event.LastTimestamp = k8sEvent.LastTimestamp.Time
-	}
-
+	event.FirstTimestamp, event.LastTimestamp = eventTimes(k8sEvent)
 	return event
+}
+
+// eventTimes 首次与最近一次。新式事件（events.k8s.io 写入，如调度器的 Scheduled）不填 first/lastTimestamp，
+// 时间在 eventTime，反复出现的最近一次在 series.lastObservedTime；都没有时退到对象的创建时间
+func eventTimes(e *corev1.Event) (first, last time.Time) {
+	switch {
+	case !e.FirstTimestamp.IsZero():
+		first = e.FirstTimestamp.Time
+	case !e.EventTime.IsZero():
+		first = e.EventTime.Time
+	default:
+		first = e.CreationTimestamp.Time
+	}
+	switch {
+	case !e.LastTimestamp.IsZero():
+		last = e.LastTimestamp.Time
+	case e.Series != nil && !e.Series.LastObservedTime.IsZero():
+		last = e.Series.LastObservedTime.Time
+	default:
+		last = first
+	}
+	return first, last
+}
+
+// eventCount 发生次数。新式事件的 count 为 0：反复出现的次数在 series.count，没有 series 的就是 1 次
+func eventCount(e *corev1.Event) int32 {
+	switch {
+	case e.Count > 0:
+		return e.Count
+	case e.Series != nil && e.Series.Count > 0:
+		return e.Series.Count
+	default:
+		return 1
+	}
 }
 
 // =============================================================================
@@ -1052,11 +1100,22 @@ func ConvertConfigMap(k8sCm *corev1.ConfigMap) cluster.ConfigMap {
 			k8sCm.Labels,
 			k8sCm.CreationTimestamp.Time,
 		),
+		ResourceVersion: k8sCm.ResourceVersion,
+		FieldManagers:   fieldManagersOf(k8sCm.ManagedFields),
 	}
 
-	// 只存 key，不存 value
-	for key := range k8sCm.Data {
+	// 只存键与每个值的字节数，不存值；二进制的键同样只给大小
+	if n := len(k8sCm.Data) + len(k8sCm.BinaryData); n > 0 {
+		cm.KeySizes = make(map[string]int64, n)
+	}
+	for key, v := range k8sCm.Data {
 		cm.DataKeys = append(cm.DataKeys, key)
+		cm.KeySizes[key] = int64(len(v))
+	}
+	for key, v := range k8sCm.BinaryData {
+		cm.DataKeys = append(cm.DataKeys, key)
+		cm.BinaryKeys = append(cm.BinaryKeys, key)
+		cm.KeySizes[key] = int64(len(v))
 	}
 
 	return cm
@@ -1077,7 +1136,9 @@ func ConvertSecret(k8sSecret *corev1.Secret) cluster.Secret {
 			k8sSecret.Labels,
 			k8sSecret.CreationTimestamp.Time,
 		),
-		Type: string(k8sSecret.Type),
+		Type:            string(k8sSecret.Type),
+		ResourceVersion: k8sSecret.ResourceVersion,
+		FieldManagers:   fieldManagersOf(k8sSecret.ManagedFields),
 	}
 
 	// 只存 key，不存 value
@@ -1270,8 +1331,9 @@ func ConvertStatefulSet(k8sSts *appsv1.StatefulSet) cluster.StatefulSet {
 		Rollout: determineStatefulSetRollout(k8sSts),
 
 		// 元数据
-		Labels:      k8sSts.Labels,
-		Annotations: cluster.ReportableAnnotations(k8sSts.Annotations),
+		Labels:        k8sSts.Labels,
+		Annotations:   cluster.ReportableAnnotations(k8sSts.Annotations),
+		FieldManagers: fieldManagersOf(k8sSts.ManagedFields),
 	}
 
 	return sts
@@ -1448,8 +1510,9 @@ func ConvertDaemonSet(k8sDs *appsv1.DaemonSet) cluster.DaemonSet {
 		Rollout: determineDaemonSetRollout(k8sDs),
 
 		// 元数据
-		Labels:      k8sDs.Labels,
-		Annotations: cluster.ReportableAnnotations(k8sDs.Annotations),
+		Labels:        k8sDs.Labels,
+		Annotations:   cluster.ReportableAnnotations(k8sDs.Annotations),
+		FieldManagers: fieldManagersOf(k8sDs.ManagedFields),
 	}
 
 	return ds
@@ -1579,6 +1642,10 @@ func ConvertReplicaSet(k8sRs *appsv1.ReplicaSet) cluster.ReplicaSet {
 	if k8sRs.Spec.Selector != nil {
 		rs.Selector = k8sRs.Spec.Selector.MatchLabels
 	}
+	rs.Revision = k8sRs.Annotations["deployment.kubernetes.io/revision"]
+	if cs := k8sRs.Spec.Template.Spec.Containers; len(cs) > 0 {
+		rs.Image = cs[0].Image
+	}
 
 	return rs
 }
@@ -1598,9 +1665,10 @@ func ConvertJob(k8sJob *batchv1.Job) cluster.Job {
 			k8sJob.Labels,
 			k8sJob.CreationTimestamp.Time,
 		),
-		Active:    k8sJob.Status.Active,
-		Succeeded: k8sJob.Status.Succeeded,
-		Failed:    k8sJob.Status.Failed,
+		Active:        k8sJob.Status.Active,
+		Succeeded:     k8sJob.Status.Succeeded,
+		Failed:        k8sJob.Status.Failed,
+		FieldManagers: fieldManagersOf(k8sJob.ManagedFields),
 	}
 
 	// 规格
@@ -1661,6 +1729,10 @@ func ConvertCronJob(k8sCj *batchv1.CronJob) cluster.CronJob {
 		Suspend:           k8sCj.Spec.Suspend != nil && *k8sCj.Spec.Suspend,
 		ConcurrencyPolicy: string(k8sCj.Spec.ConcurrencyPolicy),
 		ActiveJobs:        int32(len(k8sCj.Status.Active)),
+	}
+
+	if k8sCj.Spec.TimeZone != nil {
+		cj.TimeZone = *k8sCj.Spec.TimeZone
 	}
 
 	// 历史保留限制
@@ -1826,4 +1898,22 @@ func isPodReady(pod *corev1.Pod) bool {
 		}
 	}
 	return false
+}
+
+// fieldManagersOf managedFields → 谁最近改过它（Master 判变更的来源用）。status 子资源只有控制器写状态，不报；
+// 不带字段集合（只要「谁、什么时候」）
+func fieldManagersOf(entries []metav1.ManagedFieldsEntry) []cluster.FieldManager {
+	var out []cluster.FieldManager
+	for _, e := range entries {
+		if e.Subresource == "status" || e.Manager == "" {
+			continue
+		}
+		fm := cluster.FieldManager{Manager: e.Manager, Operation: string(e.Operation), Subresource: e.Subresource}
+		if e.Time != nil {
+			t := e.Time.Time.UTC()
+			fm.Time = &t
+		}
+		out = append(out, fm)
+	}
+	return out
 }

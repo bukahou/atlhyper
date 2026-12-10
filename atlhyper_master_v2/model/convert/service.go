@@ -4,6 +4,7 @@ package convert
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -21,7 +22,17 @@ func ServiceItem(src *cluster.Service) model.ServiceItem {
 		Protocol:  firstProtocol(src.Ports),
 		Selector:  formatSelector(src.Selector),
 		CreatedAt: src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		Pods:      ServicePods(src.Backends),
+		Status:    ServiceStatus(src),
 	}
+}
+
+// ServicePods Service 后面有几个 Pod、几个就绪（取自 EndpointSlice；没有后端信息时为 nil）。资源清单与服务列表共用
+func ServicePods(b *cluster.ServiceBackends) *model.ServicePods {
+	if b == nil {
+		return nil
+	}
+	return &model.ServicePods{Ready: b.Summary.Ready, Total: b.Summary.Total}
 }
 
 // ServiceItems 转换多个 Service 为列表项
@@ -34,46 +45,6 @@ func ServiceItems(src []cluster.Service) []model.ServiceItem {
 		result[i] = ServiceItem(&src[i])
 	}
 	return result
-}
-
-// ServiceDetail 转换为详情（扁平 + 嵌套）
-func ServiceDetail(src *cluster.Service) model.ServiceDetail {
-	ports := make([]model.ServicePortResponse, len(src.Ports))
-	for i, p := range src.Ports {
-		ports[i] = model.ServicePortResponse{
-			Name:        p.Name,
-			Protocol:    p.Protocol,
-			Port:        p.Port,
-			TargetPort:  p.TargetPort,
-			NodePort:    p.NodePort,
-			AppProtocol: p.AppProtocol,
-		}
-	}
-
-	return model.ServiceDetail{
-		Name:      src.Summary.Name,
-		Namespace: src.Summary.Namespace,
-		Type:      src.Summary.Type,
-		CreatedAt: src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		Age:       src.Summary.Age,
-
-		Selector: src.Selector,
-		Ports:    ports,
-
-		ClusterIPs:          src.Network.ClusterIPs,
-		ExternalIPs:         src.Network.ExternalIPs,
-		LoadBalancerIngress: src.Network.LoadBalancerIngress,
-
-		SessionAffinity:       src.Spec.SessionAffinity,
-		ExternalTrafficPolicy: src.Network.ExternalTrafficPolicy,
-		InternalTrafficPolicy: src.Network.InternalTrafficPolicy,
-
-		IPFamilies:     src.Network.IPFamilies,
-		IPFamilyPolicy: src.Network.IPFamilyPolicy,
-
-		Backends: src.Backends,
-		Badges:   src.Summary.Badges,
-	}
 }
 
 // formatServicePorts 格式化端口为字符串，如 "80:30080/TCP→8080, 443/TCP→8443"
@@ -109,9 +80,14 @@ func formatSelector(sel map[string]string) string {
 	if len(sel) == 0 {
 		return ""
 	}
-	parts := make([]string, 0, len(sel))
-	for k, v := range sel {
-		parts = append(parts, k+"="+v)
+	keys := make([]string, 0, len(sel))
+	for k := range sel {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys) // 顺序固定：map 遍历顺序不定，同一个选择器每次写出来要一样
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, k+"="+sel[k])
 	}
 	return strings.Join(parts, ",")
 }

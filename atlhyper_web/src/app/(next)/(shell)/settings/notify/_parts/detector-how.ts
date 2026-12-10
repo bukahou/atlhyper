@@ -1,0 +1,39 @@
+/**
+ * 系统自带检测「怎么判断」那一句（纯函数：只把后端给的参数填进文案，判断都在后端）
+ */
+import type { Detector, DetectorReason } from "@/api/detectors";
+import type { UiTranslations } from "@/types/i18n-ui";
+import { fill } from "@/ui/format/template";
+import { spanText } from "@/ui/format/time";
+
+type NotifyCopy = UiTranslations["notify"];
+
+export function detectorHow(d: Detector, copy: NotifyCopy): string {
+  const b = copy.cond.builtin;
+  // 心跳的门槛常在一分钟以内（如 45 秒）：不足一分钟时写秒，⛔ 不四舍五入成「1 分钟」
+  const span = (s: number) => (s < 60 ? fill(copy.duration.seconds, { n: s }) : spanText(s, copy.duration));
+  const p = d.params;
+  switch (d.key) {
+    case "baseline":
+      return fill(b.how.baseline, {
+        window: p.windowSamples ?? 0,
+        sigma: p.sigma ?? 0,
+        warmup: p.warmupSamples ?? 0,
+        floorPct: p.sigmaFloorPercent ?? 0,
+        errorFloor: p.errorRateSigmaFloorPoints ?? 0,
+      });
+    case "container": {
+      // 两个代码同一个说法（拉不到镜像）时只写一次
+      const labels = (p.reasons ?? []).map((r: DetectorReason) => fill(b.reasons[r], { d: span(p.recentCrashSeconds ?? 0) }));
+      return fill(b.how.container, { reasons: Array.from(new Set(labels)).join(b.reasonSep) });
+    }
+    case "job_failed":
+      return fill(b.how.job_failed, { d: span(p.jobFailedWindowSeconds ?? 0) });
+    case "agent_offline":
+      return fill(b.how.agent_offline, { d: span(p.offlineSeconds ?? 0) });
+    case "probe_unreachable":
+      return fill(b.how.probe_unreachable, { n: p.failAfter ?? 0, d: span(p.probeIntervalSeconds ?? 0), r: span(p.recoverSeconds ?? 0) });
+    case "cert_expiring":
+      return fill(b.how.cert_expiring, { days: p.certWarnDays ?? 0, lookback: p.certRenewLookbackDays ?? 0 });
+  }
+}

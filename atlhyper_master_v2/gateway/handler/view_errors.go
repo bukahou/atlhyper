@@ -1,0 +1,78 @@
+package handler
+
+import (
+	"net/http"
+
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+)
+
+// ViewErrorCode 新接口出错时的原因（与规格里的 ViewErrorCode 枚举一致）；前端只按它显示原因
+type ViewErrorCode string
+
+const (
+	CodeInvalidParams       ViewErrorCode = "invalid_params"
+	CodeNotFound            ViewErrorCode = "not_found"
+	CodeClusterOffline      ViewErrorCode = "cluster_offline"
+	CodeUpstreamTimeout     ViewErrorCode = "upstream_timeout"
+	CodeUpstreamUnavailable ViewErrorCode = "upstream_unavailable"
+	CodeForbiddenField      ViewErrorCode = "forbidden_field"
+	// CodePlanState 方案当前的状态不允许这样做（如已经批准过）
+	CodePlanState ViewErrorCode = "plan_state"
+	// CodePlanExpired 方案已作废：挂的事件已关闭，或不挂事件的方案过了批准期限
+	CodePlanExpired ViewErrorCode = "plan_expired"
+	// CodeTargetBusy 同一个对象上已经有方案在执行或观察
+	CodeTargetBusy ViewErrorCode = "target_busy"
+	// CodeArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，改动要去 git 里改
+	CodeArgoManaged ViewErrorCode = "argo_managed"
+	// CodeHPAManaged 调副本数而对象归 HPA 管：调的数会被 HPA 改回，要改 HPA 的最少 / 最多副本数
+	CodeHPAManaged ViewErrorCode = "hpa_managed"
+	// CodeTargetMissing 批准时集群最新快照里找不到改动的对象或容器：没有执行，方案留在待批准
+	CodeTargetMissing ViewErrorCode = "target_missing"
+	// CodePostmortemState 事件还没恢复，或复盘已确认
+	CodePostmortemState ViewErrorCode = "postmortem_state"
+	// CodeDrafting 这起事件的复盘正在起草
+	CodeDrafting ViewErrorCode = "drafting"
+	// CodeInternal 服务端出错（原因只进日志）
+	CodeInternal ViewErrorCode = "internal"
+	// CodeNoSnapshot 集群还没上报快照（Agent 刚接入或一直没连上）
+	CodeNoSnapshot ViewErrorCode = "no_snapshot"
+	// CodeBadCredentials 账号或密码不对；CodeAccountLocked 连续输错已锁定（见登录接口）
+	CodeBadCredentials ViewErrorCode = "bad_credentials"
+	CodeAccountLocked  ViewErrorCode = "account_locked"
+	// CodeAnalysisNotConfigured 深度分析还没有分配模型（改档位要先分配）
+	CodeAnalysisNotConfigured ViewErrorCode = "analysis_not_configured"
+	// CodeLoginRequired 没登录；CodeSessionExpired 登录已失效（过期、退出、作废、停用）：认证中间件与刷新接口用，取值定义在中间件
+	CodeLoginRequired  ViewErrorCode = middleware.CodeLoginRequired
+	CodeSessionExpired ViewErrorCode = middleware.CodeSessionExpired
+)
+
+// ViewError 出错响应：{"error": "…", "code": "…"}
+type ViewError struct {
+	Error string        `json:"error"`
+	Code  ViewErrorCode `json:"code"`
+}
+
+// FieldError 表单某一项不合格（规格 FieldError）：界面把提示标在 field 那一项上
+type FieldError struct {
+	Error string        `json:"error"`
+	Code  ViewErrorCode `json:"code"`
+	Field string        `json:"field"` // 请求里不合格的那个字段名
+	// Problem 不合格的原因代码（如 too_short），Params 它的参数（如 {"min": 12}）：页面照着说，规则只在后端；没细分时不给
+	Problem string         `json:"problem,omitempty"`
+	Params  map[string]any `json:"params,omitempty"`
+}
+
+// WriteFieldError 某一项不合格：400 + invalid_params + 字段名
+func WriteFieldError(w http.ResponseWriter, field, message string) {
+	WriteJSON(w, http.StatusBadRequest, FieldError{Error: message, Code: CodeInvalidParams, Field: field})
+}
+
+// WriteFieldProblem 某一项不合格，并给出原因代码与参数
+func WriteFieldProblem(w http.ResponseWriter, field, problem string, params map[string]any, message string) {
+	WriteJSON(w, http.StatusBadRequest, FieldError{Error: message, Code: CodeInvalidParams, Field: field, Problem: problem, Params: params})
+}
+
+// WriteViewError 写带原因代码的出错响应
+func WriteViewError(w http.ResponseWriter, status int, code ViewErrorCode, message string) {
+	WriteJSON(w, status, ViewError{Error: message, Code: code})
+}

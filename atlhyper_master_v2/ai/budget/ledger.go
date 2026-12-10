@@ -39,14 +39,14 @@ func (l *Ledger) Current(ctx context.Context, role string) (*database.AIRoleBudg
 		if err := l.repo.ResetDailyUsage(ctx, role); err != nil {
 			return nil, fmt.Errorf("重置角色 %s 的日用量: %w", role, err)
 		}
-		b.DailyInputTokensUsed, b.DailyOutputTokensUsed, b.DailyCallsUsed = 0, 0, 0
+		b.DailyInputTokensUsed, b.DailyOutputTokensUsed, b.DailyCallsUsed, b.DailyCacheReadTokensUsed = 0, 0, 0, 0
 		log.Info("角色预算跨日清零", "role", role)
 	}
 	if monthlyRolloverDue(b.MonthlyResetAt, now) {
 		if err := l.repo.ResetMonthlyUsage(ctx, role); err != nil {
 			return nil, fmt.Errorf("重置角色 %s 的月用量: %w", role, err)
 		}
-		b.MonthlyInputTokensUsed, b.MonthlyOutputTokensUsed, b.MonthlyCallsUsed = 0, 0, 0
+		b.MonthlyInputTokensUsed, b.MonthlyOutputTokensUsed, b.MonthlyCallsUsed, b.MonthlyCacheReadTokensUsed = 0, 0, 0, 0
 		log.Info("角色预算跨月清零", "role", role)
 	}
 	return b, nil
@@ -89,4 +89,54 @@ func monthlyRolloverDue(resetAt *time.Time, now time.Time) bool {
 	ry, rm, _ := resetAt.UTC().Date()
 	ny, nm, _ := now.Date()
 	return time.Date(ny, nm, 1, 0, 0, 0, 0, time.UTC).After(time.Date(ry, rm, 1, 0, 0, 0, 0, time.UTC))
+}
+
+// 用完的是哪个周期的额度
+const (
+	PeriodDaily   = "daily"   // 每天的额度：UTC 次日 0 点恢复
+	PeriodMonthly = "monthly" // 每月的额度：UTC 下月 1 日 0 点恢复
+)
+
+// 用完的是哪一项
+const (
+	LimitCalls        = "calls"         // 调用次数
+	LimitInputTokens  = "input_tokens"  // 输入 token
+	LimitOutputTokens = "output_tokens" // 输出 token
+)
+
+// Exhaustion 额度用完了：哪个用途、哪个周期、哪一项、什么时候恢复
+type Exhaustion struct {
+	Role     string    `json:"role"`
+	Period   string    `json:"period"`
+	Limit    string    `json:"limit"`
+	ResetsAt time.Time `json:"resetsAt"`
+}
+
+// ExhaustionOf 当前周期额度用完时说清是哪个周期、哪一项、什么时候恢复（与 HasRemaining 同一组限额）；还有余额或不限额为 nil。
+// 日与月都用完时按月（恢复得晚）；同一周期几项都用完时按次数、输入 token、输出 token 的顺序取第一项
+func ExhaustionOf(b *database.AIRoleBudget, now time.Time) *Exhaustion {
+	if b == nil || HasRemaining(b) {
+		return nil
+	}
+	now = now.UTC()
+	y, m, d := now.Date()
+	if limit := firstOver(b.MonthlyCallLimit, b.MonthlyCallsUsed, b.MonthlyInputTokenLimit, b.MonthlyInputTokensUsed, b.MonthlyOutputTokenLimit, b.MonthlyOutputTokensUsed); limit != "" {
+		return &Exhaustion{Role: b.Role, Period: PeriodMonthly, Limit: limit, ResetsAt: time.Date(y, m+1, 1, 0, 0, 0, 0, time.UTC)}
+	}
+	limit := firstOver(b.DailyCallLimit, b.DailyCallsUsed, b.DailyInputTokenLimit, b.DailyInputTokensUsed, b.DailyOutputTokenLimit, b.DailyOutputTokensUsed)
+	return &Exhaustion{Role: b.Role, Period: PeriodDaily, Limit: limit, ResetsAt: time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC)}
+}
+
+// firstOver 一个周期里第一项用完的（次数、输入 token、输出 token）；都没用完为空串
+func firstOver(callLimit, calls, inLimit, in, outLimit, out int) string {
+	over := func(limit, used int) bool { return limit > 0 && used >= limit }
+	switch {
+	case over(callLimit, calls):
+		return LimitCalls
+	case over(inLimit, in):
+		return LimitInputTokens
+	case over(outLimit, out):
+		return LimitOutputTokens
+	}
+	return ""
 }

@@ -18,6 +18,7 @@ type aIOpsIncidentDialect struct{}
 var incidentColumns = []string{
 	"id", "cluster_id", "state", "severity", "subject", "root_cause", "peak_risk",
 	"started_at", "escalated_at", "resolved_at", "close_reason", "duration_s", "recurrence", "summary", "created_at",
+	"source", "condition_id", "detector_key", "detector_target", "previous_incident_id", "cogroup_id", "cogroup_rule",
 }
 
 func (d *aIOpsIncidentDialect) IncidentColumns(prefix string) string {
@@ -25,10 +26,44 @@ func (d *aIOpsIncidentDialect) IncidentColumns(prefix string) string {
 }
 
 func (d *aIOpsIncidentDialect) InsertIncident(inc *database.AIOpsIncident) (string, []any) {
-	return `INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, summary, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	source := inc.Source
+	if source == "" {
+		source = database.IncidentSourceDetected
+	}
+	return `INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, summary, created_at, source, condition_id, detector_key, detector_target, previous_incident_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		[]any{inc.ID, inc.ClusterID, inc.State, inc.Severity, inc.Subject, inc.RootCause, inc.PeakRisk,
-			utcStamp(inc.StartedAt), inc.Summary, utcStamp(inc.CreatedAt)}
+			utcStamp(inc.StartedAt), inc.Summary, utcStamp(inc.CreatedAt), source, inc.ConditionID, inc.DetectorKey, inc.DetectorTarget, inc.PreviousIncidentID}
+}
+
+// SelectFollowing 接在这一起后面另开的那一起（按前一起反查；不止一起时取最早开始的）
+func (d *aIOpsIncidentDialect) SelectFollowing(id string) (string, []any) {
+	return `SELECT ` + d.IncidentColumns("") + ` FROM aiops_incidents WHERE previous_incident_id = ? AND previous_incident_id != '' ORDER BY started_at LIMIT 1`, []any{id}
+}
+
+// SetCoGroup 把几起事件记进同一组（同一时刻一起出问题的）
+func (d *aIOpsIncidentDialect) SetCoGroup(groupID string, incidentIDs []string) (string, []any) {
+	args := []any{groupID}
+	for _, id := range incidentIDs {
+		args = append(args, id)
+	}
+	return `UPDATE aiops_incidents SET cogroup_id = ? WHERE id IN (?` + strings.Repeat(", ?", len(incidentIDs)-1) + `)`, args
+}
+
+// SetCoGroupRule 记下一起事件按副本归组的规则
+func (d *aIOpsIncidentDialect) SetCoGroupRule(incidentID, rule string) (string, []any) {
+	return `UPDATE aiops_incidents SET cogroup_rule = ? WHERE id = ?`, []any{rule, incidentID}
+}
+
+// SelectCoGroup 一组里的各起，按开立先后
+func (d *aIOpsIncidentDialect) SelectCoGroup(groupID string) (string, []any) {
+	return `SELECT ` + d.IncidentColumns("") + ` FROM aiops_incidents WHERE cogroup_id = ? AND cogroup_id != '' ORDER BY created_at, subject, id`, []any{groupID}
+}
+
+// SelectForCoGroups 启动时放回归组判断要的事件：since 之后开立的（窗口判断），以及没关闭、在组里的
+func (d *aIOpsIncidentDialect) SelectForCoGroups(since time.Time) (string, []any) {
+	return `SELECT ` + d.IncidentColumns("") + ` FROM aiops_incidents WHERE created_at >= ? OR (cogroup_id != '' AND resolved_at IS NULL) ORDER BY created_at`,
+		[]any{database.Stamp(since)}
 }
 
 func (d *aIOpsIncidentDialect) SelectByID(id string) (string, []any) {
@@ -107,27 +142,28 @@ func (d *aIOpsIncidentDialect) SelectTimeline(incidentID string) (string, []any)
 
 func (d *aIOpsIncidentDialect) UpsertSignal(signal *database.AIOpsIncidentSignal) (string, []any) {
 	return `INSERT INTO aiops_incident_signals
-			(incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail)
-		VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+			(incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason)
+		VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
 		ON CONFLICT(incident_id, entity_key, metric) DO UPDATE SET
 			last_seen = excluded.last_seen,
 			hits = aiops_incident_signals.hits + 1,
 			max_score = MAX(aiops_incident_signals.max_score, excluded.max_score),
-			detail = excluded.detail`,
+			detail = excluded.detail,
+			reason = excluded.reason`,
 		[]any{signal.IncidentID, signal.EntityKey, signal.Metric,
 			utcStamp(signal.LastSeen), utcStamp(signal.LastSeen),
-			signal.MaxScore, signal.Detail}
+			signal.MaxScore, signal.Detail, signal.Reason}
 }
 
 func (d *aIOpsIncidentDialect) SelectSignals(incidentID string) (string, []any) {
-	return `SELECT incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail
+	return `SELECT incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason
 		FROM aiops_incident_signals WHERE incident_id = ? ORDER BY max_score DESC, metric, entity_key`, []any{incidentID}
 }
 
 func (d *aIOpsIncidentDialect) ScanSignal(rows *sql.Rows) (*database.AIOpsIncidentSignal, error) {
 	s := &database.AIOpsIncidentSignal{}
 	var firstSeen, lastSeen string
-	if err := rows.Scan(&s.IncidentID, &s.EntityKey, &s.Metric, &firstSeen, &lastSeen, &s.Hits, &s.MaxScore, &s.Detail); err != nil {
+	if err := rows.Scan(&s.IncidentID, &s.EntityKey, &s.Metric, &firstSeen, &lastSeen, &s.Hits, &s.MaxScore, &s.Detail, &s.Reason); err != nil {
 		return nil, err
 	}
 	s.FirstSeen, _ = time.Parse(time.RFC3339, firstSeen)
@@ -161,6 +197,14 @@ func (d *aIOpsIncidentDialect) SelectActiveLinks(clusterID string) (string, []an
 	return query + ` AND cluster_id = ? ORDER BY linked_at`, []any{clusterID}
 }
 
+func (d *aIOpsIncidentDialect) SelectEverLinks(clusterID string) (string, []any) {
+	query := `SELECT incident_id, cluster_id, root_incident_id, path, linked_at, unlinked_at FROM aiops_incident_links`
+	if clusterID == "" {
+		return query + ` ORDER BY linked_at`, nil
+	}
+	return query + ` WHERE cluster_id = ? ORDER BY linked_at`, []any{clusterID}
+}
+
 func (d *aIOpsIncidentDialect) ScanLink(rows *sql.Rows) (*database.AIOpsIncidentLink, error) {
 	link := &database.AIOpsIncidentLink{}
 	var linkedAt string
@@ -181,7 +225,8 @@ func (d *aIOpsIncidentDialect) ScanIncident(rows *sql.Rows) (*database.AIOpsInci
 	var startedAt, createdAt string
 	var escalatedAt, resolvedAt, rootCause, summary sql.NullString
 	err := rows.Scan(&inc.ID, &inc.ClusterID, &inc.State, &inc.Severity, &inc.Subject, &rootCause, &inc.PeakRisk,
-		&startedAt, &escalatedAt, &resolvedAt, &inc.CloseReason, &inc.DurationS, &inc.Recurrence, &summary, &createdAt)
+		&startedAt, &escalatedAt, &resolvedAt, &inc.CloseReason, &inc.DurationS, &inc.Recurrence, &summary, &createdAt,
+		&inc.Source, &inc.ConditionID, &inc.DetectorKey, &inc.DetectorTarget, &inc.PreviousIncidentID, &inc.CoGroupID, &inc.CoGroupRule)
 	if err != nil {
 		return nil, err
 	}
@@ -222,6 +267,18 @@ func (d *aIOpsIncidentDialect) ScanTimeline(rows *sql.Rows) (*database.AIOpsInci
 	}
 	t.Timestamp, _ = time.Parse(time.RFC3339, timestamp)
 	return t, nil
+}
+
+// resolvedBeforeIDs 要删的事件（与 DeleteResolvedBefore 同一个条件）
+const resolvedBeforeIDs = "SELECT id FROM aiops_incidents WHERE resolved_at IS NOT NULL AND resolved_at < ?"
+
+func (d *aIOpsIncidentDialect) DeleteResolvedChildren() []string {
+	return []string{
+		"DELETE FROM action_plan_steps WHERE plan_id IN (SELECT id FROM action_plans WHERE incident_id != '' AND incident_id IN (" + resolvedBeforeIDs + "))",
+		"DELETE FROM action_plans WHERE incident_id != '' AND incident_id IN (" + resolvedBeforeIDs + ")",
+		"DELETE FROM incident_owners WHERE incident_id IN (" + resolvedBeforeIDs + ")",
+		"DELETE FROM incident_postmortems WHERE incident_id IN (" + resolvedBeforeIDs + ")",
+	}
 }
 
 func (d *aIOpsIncidentDialect) DeleteResolvedBefore(before time.Time) (string, []any) {

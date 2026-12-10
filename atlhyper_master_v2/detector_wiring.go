@@ -1,0 +1,46 @@
+package atlhyper_master_v2
+
+import (
+	"context"
+	"math"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/baseline"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/probe"
+)
+
+// detectorParams 设置页「怎么判断」的参数，取自各检测自己的常量（不另写一份）
+func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.DetectorParams {
+	return map[model.DetectorKey]model.DetectorParams{
+		model.DetectorBaseline: {
+			Sigma: aiops.AnomalyThreshold,
+			// 指数平均的 α = 2 / (窗口 + 1)
+			WindowSamples: int(math.Round(2/aiops.DefaultAlpha - 1)),
+			WarmupSamples: aiops.ColdStartMinCount,
+			// σ 的下限（与异常检测、平时的范围同一份）：一般指标按平时值的比例，错误率按百分点
+			SigmaFloorPercent:         aiops.UsualSigmaFloorRatio * 100,
+			ErrorRateSigmaFloorPoints: aiops.UsualIngressErrorRateSigmaFloor,
+		},
+		model.DetectorContainer: {
+			Reasons:            baseline.ContainerAnomalyReasons,
+			RecentCrashSeconds: int(baseline.RecentCrashWindow.Seconds()),
+		},
+		model.DetectorJobFailed:        {JobFailedWindowSeconds: int(baseline.RecentJobFailureWindow.Seconds())},
+		model.DetectorAgentOffline:     {OfflineSeconds: int(heartbeatExpire.Seconds())},
+		model.DetectorProbeUnreachable: {FailAfter: probe.DefaultFail, ProbeIntervalSeconds: probe.DefaultInterval, RecoverSeconds: model.ProbeRecoverSeconds},
+		model.DetectorCertExpiring:     {CertWarnDays: model.ProbeCertWarnDays, CertRenewLookbackDays: model.ProbeCertRenewLookbackDays},
+	}
+}
+
+// newDetectorSwitches 自带检测的开关：启动时读库，读不出来就启动失败
+func newDetectorSwitches(ctx context.Context, repo database.NotifyDetectorRepository, heartbeatExpire time.Duration) (*detector.SwitchService, error) {
+	s := detector.NewSwitchService(repo, detectorParams(heartbeatExpire))
+	if err := s.Load(ctx); err != nil {
+		return nil, err
+	}
+	return s, nil
+}

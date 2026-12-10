@@ -18,9 +18,17 @@ func Register(name string, factory ProviderFactory) {
 	providers[name] = factory
 }
 
-// NewLLMClient 根据配置创建 LLMClient
+// NewLLMClient 根据配置创建 LLMClient（每次问模型都记一段链路，见 instrument.go）
 // 上层调用此函数，无需直接依赖具体 provider 包
 func NewLLMClient(cfg Config) (LLMClient, error) {
+	c, err := newProviderClient(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return instrument(c, cfg), nil
+}
+
+func newProviderClient(cfg Config) (LLMClient, error) {
 	factory, ok := providers[cfg.Provider]
 	if !ok {
 		available := make([]string, 0, len(providers))

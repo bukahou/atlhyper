@@ -2,10 +2,21 @@
 // GitHub 集成模块 — 类型定义
 package github
 
-import "time"
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"AtlHyper/common/truncate"
+)
 
 // ConnectionStatus GitHub 连接状态
 type ConnectionStatus struct {
+	// Configured 部署时给了 GitHub App 的凭据；没给时连不上，也没有其余 GitHub 接口
+	Configured     bool   `json:"configured"`
 	Connected      bool   `json:"connected"`
 	AccountLogin   string `json:"accountLogin"`
 	AvatarURL      string `json:"avatarUrl"`
@@ -32,35 +43,48 @@ type Commit struct {
 	Author    string    `json:"author"`
 	AvatarURL string    `json:"avatarUrl"`
 	Date      time.Time `json:"date"`
+	URL       string    `json:"url,omitempty"` // 提交在 GitHub 上的页面（只由比较、按时间列与读一个提交的方法填）
 }
 
-// CompareResult commit 比较结果
-type CompareResult struct {
-	HTMLURL string        `json:"htmlUrl"` // GitHub compare 页面 URL
-	Files   []ChangedFile `json:"files"`
+// Title 说明的标题行：第一行、去掉首尾空白（列提交时只给它，正文可能长达几万字）
+func (c Commit) Title() string {
+	title, _, _ := strings.Cut(c.Message, "\n")
+	return strings.TrimSpace(title)
 }
 
-// PullRequest PR 信息
-type PullRequest struct {
-	Number int    `json:"number"`
-	Title  string `json:"title"`
-	State  string `json:"state"`
-	URL    string `json:"url"`
+// MaxCommitTitleRunes 列提交时标题行最多给多少个字符（标题行本身也可能很长）
+const MaxCommitTitleRunes = 200
+
+// ShortTitle 列提交时给的标题行：超过 MaxCommitTitleRunes 个字符的截短并接上「…」，clipped 表示截短过
+func (c Commit) ShortTitle() (title string, clipped bool) {
+	title = c.Title()
+	if utf8.RuneCountInString(title) <= MaxCommitTitleRunes {
+		return title, false
+	}
+	return truncate.Runes(title, MaxCommitTitleRunes, "…"), true
 }
 
-// ChangedFile 变更文件
-type ChangedFile struct {
-	Filename  string `json:"filename"`
-	Status    string `json:"status"` // added, modified, removed
-	Additions int    `json:"additions"`
-	Deletions int    `json:"deletions"`
+// CommitRange 两个提交之间的提交（按时间从旧到新）；Truncated = GitHub 没全给
+type CommitRange struct {
+	Commits   []Commit
+	Truncated bool
 }
 
-// FileEntry 目录条目
-type FileEntry struct {
-	Name string `json:"name"`
-	Type string `json:"type"` // file, dir
-	Path string `json:"path"`
+// APIError GitHub API 回了非 200（调用方按 StatusCode 判断，⛔ 不比较文案）
+type APIError struct {
+	Path       string
+	StatusCode int
+	Body       string
+}
+
+func (e *APIError) Error() string {
+	return fmt.Sprintf("GitHub API %s: %d %s", e.Path, e.StatusCode, e.Body)
+}
+
+// IsNotFound GitHub 说没有这个东西（仓库、提交、分支）
+func IsNotFound(err error) bool {
+	var e *APIError
+	return errors.As(err, &e) && e.StatusCode == http.StatusNotFound
 }
 
 // CodeSearchResult 代码搜索结果

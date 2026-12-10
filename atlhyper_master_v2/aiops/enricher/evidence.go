@@ -10,8 +10,14 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/entrypath"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -26,10 +32,23 @@ type incidentEvidence struct {
 	historical []*database.AIOpsIncident
 	snapshot   *cluster.ClusterSnapshot // 可为 nil（无 Store 或集群离线）
 
+	location *time.Location // 时间写成哪个时区；nil = 不换算（UTC）
+
 	eventsQueried bool                     // 是否注入了 event 源（未注入则上下文不出现该节）
 	events        []*database.ClusterEvent // 事件窗口内的持久化 event（已排序、已限量）
 	eventsFailed  bool
 	concurrent    []*database.AIOpsIncident // 同时段其他事件
+	plans         []*model.ActionPlan       // 挂在这起事件上的方案（谁批准、改了什么、结果）
+	// conditionTarget 告警条件开的事件：条件盯的对象（已按分析的权限裁好）；不是条件开的为 nil
+	conditionTarget *model.ConditionTargetView
+	// detector 自带检测开的事件：哪条检测、检测目标与它的探测配置；不是自带检测开的为 nil
+	detector *detectorTargetView
+	// entryPath 入口事件从外面到入口经过的组件；不是入口事件或没接上为 nil
+	entryPath *entrypath.Path
+	// coGroup 同一时刻一起出问题的那一组（含这一起，按开立先后）；不在组里为 nil
+	coGroup []*database.AIOpsIncident
+	// resources 事件对象所在节点这段时间的资源走势、事件 Pod 的内存曲线、同类 Pod 的状态
+	resources *resourceEvidence
 }
 
 // assembleIncidentContext 查齐一个事件的全部证据
@@ -50,8 +69,13 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 	if err != nil {
 		return nil, fmt.Errorf("查询时间线失败: %w", err)
 	}
+	if signals, err := e.incidentRepo.GetSignals(ctx, incidentID); err != nil {
+		log.Warn("读事件证据失败，根因实体按库里记的写", "incident", incidentID, "err", err)
+	} else {
+		entities = withSourceRole(entities, incident.RootCause, signals)
+	}
 
-	ev := &incidentEvidence{incident: incident, entities: entities, timeline: timeline}
+	ev := &incidentEvidence{incident: incident, entities: entities, timeline: timeline, location: e.location}
 
 	// 历史按主体查：Pod 重建会换名字，按领头 Pod 查会漏掉同一个工作负载的旧事件
 	historyKey := incident.Subject
@@ -68,13 +92,34 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		ev.eventsQueried = true
 		ev.events, ev.eventsFailed = collectWindowEvents(ctx, e.events, incident.ClusterID, entities, from, to)
 	}
-	ev.concurrent = e.collectConcurrent(ctx, incident)
+	ev.concurrent = e.collectConcurrent(ctx, incident, roundStart(incident, timeline))
+	if e.planSource != nil {
+		plans, err := e.planSource.List(ctx, incident.ClusterID, incidentID)
+		if err != nil {
+			log.Warn("读事件的方案失败，上下文里没有方案", "incident", incidentID, "err", err)
+		}
+		ev.plans = plans
+	}
+
+	if e.targets != nil {
+		content := e.analysisAllow != nil && e.analysisAllow(toolkit.PermTracesRead)
+		ev.conditionTarget = alertcond.DescribeIncidentTarget(ctx, e.targets, incident.Source, incident.ConditionID).ForReader(content)
+	}
+
+	ev.detector = e.readDetectorTarget(ctx, incident)
+	ev.coGroup = e.readCoGroup(ctx, incident)
 
 	if e.store != nil && incident.ClusterID != "" {
 		if snap, err := e.store.GetSnapshot(incident.ClusterID); err == nil {
 			ev.snapshot = snap
 		}
 	}
+	// 测试工具名单：成员、事件、同时段 / 同组 / 历史、快照里名单命名空间的对象去掉（之后的入口路径与资源都按去掉后的算）
+	ev.hideTestTools(e.contextHidden(incident))
+	if e.entryPaths != nil {
+		ev.entryPath = e.entryPaths.ForIncident(ctx, incident.ClusterID, incident.Subject, probeHostsOf(incident, ev.conditionTarget), ev.snapshot)
+	}
+	ev.resources = e.collectResources(ctx, incident, ev.entities, timeline, ev.snapshot)
 	return ev, nil
 }
 
@@ -119,6 +164,7 @@ var truncLevels = []truncLevel{
 // promptContext 按截断档位渲染为 LLM 上下文
 func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptContext {
 	lv := truncLevels[min(level, len(truncLevels)-1)]
+	ev = ev.localized()
 
 	pc := BuildIncidentContext(
 		ev.incident,
@@ -134,10 +180,53 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	}
 	pc.ConcurrentIncidents = buildConcurrent(ev.incident, applyFraction(ev.concurrent, lv.concurrent), len(ev.concurrent))
 
+	pc.TimeZone = modeltime.ZoneNote(ev.location, ev.incident.StartedAt)
+	pc.ConditionTarget = describeConditionTarget(ev.conditionTarget)
+	pc.DetectorTarget = describeDetectorTarget(ev.detector, ev.incident.Subject)
+	pc.EntryPath = ev.entryPath.DescribeForModel()
+	pc.CoGroup = describeCoGroup(ev.incident, ev.coGroup)
+	pc.Plans = buildPlans(ev.plans, ev.location)
+
 	// 快照证据各自有条数上限，不参与截断
 	if ev.snapshot != nil {
-		pc.RecentErrorTraces, pc.SLOContext = buildOTelContext(ev.snapshot.OTel, ev.entities)
-		pc.PodStates = buildPodStateContext(ev.snapshot, ev.entities) // A10：容器状态作为证据
+		pc.RecentErrorTraces, pc.SLOContext = buildOTelContext(ev.snapshot.OTel, ev.entities, ev.incident.StartedAt.Location())
+		pc.PodStates = buildPodStateContext(ev.snapshot, ev.entities, ev.incident.StartedAt) // A10：容器状态作为证据
+		pc.PreviousRuns = buildPreviousRunHint(ev.snapshot, ev.entities)
+		pc.JobStates = buildJobStateContext(ev.snapshot, ev.entities, ev.incident.StartedAt.Location())
 	}
+	// 拿不到快照时也写（写明拿不到）
+	pc.NodeResources = ev.resources.renderNodes(ev.incident.StartedAt.Location())
+	pc.PeerPods = ev.resources.renderPeers(ev.incident.StartedAt.Location())
 	return pc
+}
+
+// localized 一份时间换成显示时区的副本（只换写法，时刻不变）；库里取出来的原值不改。没设时区时按 UTC
+func (ev *incidentEvidence) localized() *incidentEvidence {
+	loc := ev.location
+	out := *ev
+	in := func(inc *database.AIOpsIncident) *database.AIOpsIncident {
+		c := *inc
+		c.StartedAt, c.CreatedAt = modeltime.In(c.StartedAt, loc), modeltime.In(c.CreatedAt, loc)
+		if c.ResolvedAt != nil {
+			r := modeltime.In(*c.ResolvedAt, loc)
+			c.ResolvedAt = &r
+		}
+		return &c
+	}
+	list := func(src []*database.AIOpsIncident) []*database.AIOpsIncident {
+		dst := make([]*database.AIOpsIncident, len(src))
+		for i, inc := range src {
+			dst[i] = in(inc)
+		}
+		return dst
+	}
+	out.incident = in(ev.incident)
+	out.historical, out.concurrent, out.coGroup = list(ev.historical), list(ev.concurrent), list(ev.coGroup)
+	out.timeline = make([]*database.AIOpsIncidentTimeline, len(ev.timeline))
+	for i, t := range ev.timeline {
+		c := *t
+		c.Timestamp = modeltime.In(c.Timestamp, loc)
+		out.timeline[i] = &c
+	}
+	return &out
 }

@@ -7,17 +7,7 @@
  * 接收人与路由规则在 notify-routing.ts。
  */
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
-import {
-  createNotifySilence,
-  expireNotifySilence,
-  getNotifyAlerts,
-  getNotifyDeliveries,
-  getNotifyPolicy,
-  getNotifySilences,
-  updateNotifyPolicy,
-  type NotifyAlertListParams,
-  type NotifyDeliveryListParams,
-} from "@/api/notify";
+import { createNotifySilence, expireNotifySilence, getNotifyDeliveries, getNotifyDeliveryMessage, getNotifyPolicy, getNotifySilences, updateNotifyPolicy, type NotifyDeliveryListParams } from "@/api/notify";
 import type { NotifyPolicy, NotifySilenceBody, NotifySilenceState } from "@/types/notify";
 import { notifyKeys } from "./keys";
 import { isSameFilterOtherPage } from "./previous-data";
@@ -46,30 +36,6 @@ export function saveNotifyPolicyMutation() {
   });
 }
 
-// ============================================================
-// 当前告警与送达记录
-// ============================================================
-
-/**
- * 告警列表（按状态筛选 + 分页）。
- *
- * 慢速轮询：告警会自己触发、结束、被再次通知。翻页时先留着上一页，界面不闪；换状态不留。
- */
-export function notifyAlertsQuery(filter: NotifyAlertListParams, canManageNotifications: boolean) {
-  return queryOptions({
-    queryKey: notifyKeys.alerts(filter),
-    queryFn: async ({ signal }) => {
-      const page = (await getNotifyAlerts(filter, signal)).data;
-      return { items: page.data ?? [], total: page.total ?? 0 };
-    },
-    refetchInterval: REFRESH.slow,
-    staleTime: REFRESH.slow,
-    placeholderData: (previousPage, previousQuery) =>
-      isSameFilterOtherPage(previousQuery, filter) ? previousPage : undefined,
-    enabled: canManageNotifications,
-  });
-}
-
 /** 送达记录（按状态筛选 + 分页）。慢速轮询：等待重试的记录会自己变成成功 / 已放弃 */
 export function notifyDeliveriesQuery(filter: NotifyDeliveryListParams, canManageNotifications: boolean) {
   return queryOptions({
@@ -83,6 +49,16 @@ export function notifyDeliveriesQuery(filter: NotifyDeliveryListParams, canManag
     placeholderData: (previousPage, previousQuery) =>
       isSameFilterOtherPage(previousQuery, filter) ? previousPage : undefined,
     enabled: canManageNotifications,
+  });
+}
+
+/** 一条发送记录发出去的消息：点开时才取；发出去之后不再变（重试中的那条下次点开再取） */
+export function notifyDeliveryMessageQuery(id: number, enabled: boolean) {
+  return queryOptions({
+    queryKey: notifyKeys.deliveryMessage(id),
+    queryFn: async ({ signal }) => (await getNotifyDeliveryMessage(id, signal)).data.data,
+    staleTime: REFRESH.slow,
+    enabled,
   });
 }
 

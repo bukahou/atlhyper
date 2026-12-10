@@ -21,7 +21,7 @@ var notifyT0 = time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
 
 func openNotifyTestDB(t *testing.T) *database.DB {
 	t.Helper()
-	if err := repo.SetEncryptionSecret("test-secret-not-real"); err != nil {
+	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
 	return openTestDB(t)
@@ -245,6 +245,18 @@ func TestNotifyDelivery_LifecycleAndQueries(t *testing.T) {
 	if err != nil || deleted != 2 {
 		t.Errorf("应清理 2 条旧记录，实际 %d (%v)", deleted, err)
 	}
+	// 标题代码与参数原样存取；没写代码的（旧行）读出空代码与空参数
+	titled := newDelivery("b-3", "probe:c1:shop.example.com:unreachable", database.NotifyDeliverySuccess, notifyT0.Add(2*time.Hour))
+	titled.TitleCode, titled.TitleParams = "probe_unreachable", map[string]string{"host": "shop.example.com"}
+	if err := db.NotifyDelivery.Create(ctx, titled); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := db.NotifyDelivery.List(ctx, database.NotifyDeliveryQueryOpts{Fingerprint: titled.Fingerprint}); len(got) != 1 || got[0].TitleCode != "probe_unreachable" || got[0].TitleParams["host"] != "shop.example.com" {
+		t.Errorf("标题代码与参数：%+v", got)
+	}
+	if byFingerprint[0].TitleCode != "" || byFingerprint[0].TitleParams == nil || len(byFingerprint[0].TitleParams) != 0 {
+		t.Errorf("没写代码：空代码、空参数 %+v", byFingerprint[0])
+	}
 }
 
 // ==================== 接收人 ====================
@@ -463,5 +475,80 @@ func TestNotifySilence_CreateExpireAndCleanup(t *testing.T) {
 	deleted, err := db.NotifySilence.DeleteEndedBefore(ctx, notifyT0.Add(-24*time.Hour))
 	if err != nil || deleted != 1 {
 		t.Errorf("应清理 1 条过期已久的静默，实际 %d (%v)", deleted, err)
+	}
+}
+
+// 每个接收人最近的一条（没有接收人的不算）；事件编号与失败类别读得回来
+func TestNotifyDelivery_LatestByReceiver(t *testing.T) {
+	db := openNotifyTestDB(t)
+	ctx := t.Context()
+	rows := []*database.NotifyDelivery{
+		{BatchID: "b1", Fingerprint: "incident:a", AlertTitle: "t", ReceiverID: 1, Kind: "firing", Status: database.NotifyDeliverySuccess, CreatedAt: notifyT0, UpdatedAt: notifyT0},
+		{BatchID: "b2", Fingerprint: "incident:b", AlertTitle: "t", ReceiverID: 1, Kind: "firing", Status: database.NotifyDeliveryFailed, ErrorKind: "timeout", IncidentID: "b", CreatedAt: notifyT0.Add(time.Minute), UpdatedAt: notifyT0},
+		{BatchID: "b3", Fingerprint: "incident:c", AlertTitle: "t", ReceiverID: 2, Kind: "firing", Status: database.NotifyDeliverySuccess, CreatedAt: notifyT0, UpdatedAt: notifyT0},
+		{BatchID: "b4", Fingerprint: "incident:d", AlertTitle: "t", Kind: "firing", Status: database.NotifyDeliveryNoReceiver, CreatedAt: notifyT0.Add(time.Hour), UpdatedAt: notifyT0},
+	}
+	for _, d := range rows {
+		if err := db.NotifyDelivery.Create(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	latest, err := db.NotifyDelivery.LatestByReceiver(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[int64]*database.NotifyDelivery{}
+	for _, d := range latest {
+		got[d.ReceiverID] = d
+	}
+	if len(latest) != 2 || got[1].BatchID != "b2" || got[1].ErrorKind != "timeout" || got[1].IncidentID != "b" || got[2].BatchID != "b3" {
+		t.Errorf("%+v", latest)
+	}
+}
+
+// 发送结果带着消息：写到批次的全部记录上；读回按记录编号；没存过的为空、不存在的记录为 nil
+func TestNotifyDeliveryMessage(t *testing.T) {
+	db := openNotifyTestDB(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)
+	for _, fp := range []string{"incident:a", "incident:b"} {
+		if err := db.NotifyDelivery.Create(ctx, &database.NotifyDelivery{BatchID: "b-1", Fingerprint: fp, AlertTitle: "t", Kind: "firing", Status: "pending", CreatedAt: now, UpdatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := &database.NotifyDelivery{BatchID: "b-0", Fingerprint: "incident:c", AlertTitle: "t", Kind: "firing", Status: "success", CreatedAt: now, UpdatedAt: now}
+	if err := db.NotifyDelivery.Create(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	msg := &database.NotifyDeliveryMessage{Subject: "[prod] 标题", Body: "正文第一行\n第二行", Format: "markdown"}
+	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-1", database.NotifyDeliveryResult{Status: "success", Attempts: 1, UpdatedAt: now, Message: msg}); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := db.NotifyDelivery.List(ctx, database.NotifyDeliveryQueryOpts{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		got, err := db.NotifyDelivery.GetMessage(ctx, row.ID)
+		if err != nil || got == nil {
+			t.Fatalf("记录 %d：%v %v", row.ID, got, err)
+		}
+		want := *msg
+		if row.BatchID == "b-0" {
+			want = database.NotifyDeliveryMessage{}
+		}
+		if *got != want {
+			t.Errorf("记录 %d（批次 %s）的消息 = %+v，want %+v", row.ID, row.BatchID, *got, want)
+		}
+	}
+	// 只更新状态（不带消息）时不冲掉已存的消息
+	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-1", database.NotifyDeliveryResult{Status: "success", Attempts: 2, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := db.NotifyDelivery.GetMessage(ctx, rows[0].ID); rows[0].BatchID == "b-1" && got.Body != msg.Body {
+		t.Errorf("不带消息的更新不应清空：%+v", got)
+	}
+	if got, err := db.NotifyDelivery.GetMessage(ctx, 9999); err != nil || got != nil {
+		t.Errorf("不存在的记录：%v %v", got, err)
 	}
 }

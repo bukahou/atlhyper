@@ -13,6 +13,7 @@ func PVCItem(src *cluster.PersistentVolumeClaim) model.PVCItem {
 		Name:              src.Name,
 		Namespace:         src.Namespace,
 		Phase:             src.Phase,
+		Status:            PVCStatus(src.Phase),
 		VolumeName:        src.VolumeName,
 		StorageClass:      src.StorageClass,
 		AccessModes:       src.AccessModes,
@@ -20,25 +21,6 @@ func PVCItem(src *cluster.PersistentVolumeClaim) model.PVCItem {
 		ActualCapacity:    src.ActualCapacity,
 		CreatedAt:         src.CreatedAt.Format(timeFormat),
 		Age:               formatAge(src.CreatedAt),
-	}
-}
-
-// PVCDetail 转换为详情
-func PVCDetail(src *cluster.PersistentVolumeClaim) model.PVCDetail {
-	return model.PVCDetail{
-		Name:              src.Name,
-		Namespace:         src.Namespace,
-		UID:               src.UID,
-		Phase:             src.Phase,
-		VolumeName:        src.VolumeName,
-		StorageClass:      src.StorageClass,
-		AccessModes:       src.AccessModes,
-		RequestedCapacity: src.RequestedCapacity,
-		ActualCapacity:    src.ActualCapacity,
-		VolumeMode:        src.VolumeMode,
-		CreatedAt:         src.CreatedAt.Format(timeFormat),
-		Age:               formatAge(src.CreatedAt),
-		Labels:            src.Labels,
 	}
 }
 

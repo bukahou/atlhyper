@@ -26,9 +26,15 @@ type ClusterRegistryItem struct {
 
 	Status   string `json:"status"`   // online / offline / never
 	LastSeen string `json:"lastSeen"` // RFC 3339（UTC）；从未上报时为空
+	// AgentVersion 最近一次心跳里自报的 Agent 版本；从未上报或旧版 Agent 为空
+	AgentVersion string `json:"agentVersion"`
 
 	// Authenticated 该集群最近一次上报是否带了有效令牌
 	Authenticated bool `json:"authenticated"`
+
+	// NodeCount / PodCount 最新快照里的节点数与 Pod 数；还没有快照为 null
+	NodeCount *int `json:"nodeCount"`
+	PodCount  *int `json:"podCount"`
 }
 
 // RegisterClusterRequest 登记集群

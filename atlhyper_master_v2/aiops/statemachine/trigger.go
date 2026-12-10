@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // Evaluate 评估一个集群里所有主体的状态转换
@@ -15,7 +17,6 @@ func (sm *StateMachine) Evaluate(
 	ctx context.Context,
 	clusterID string,
 	subjectRisks map[string]*aiops.SubjectRisk,
-	clusterRisk *aiops.ClusterRisk,
 ) {
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
@@ -31,7 +32,7 @@ func (sm *StateMachine) Evaluate(
 		entry.LastEvaluatedAt = now.Unix()
 		entry.GoneSince = 0
 
-		sm.evaluateSubject(ctx, entry, risk, clusterRisk, now)
+		sm.evaluateSubject(ctx, entry, risk, now)
 	}
 
 	sm.handleGoneSubjects(ctx, clusterID, subjectRisks, now)
@@ -84,8 +85,8 @@ type exitCondition struct {
 }
 
 // matchExitCondition 当前状态下第一个满足的出口条件；都不满足返回 nil。
-// 警告有两个出口，先看恢复再看升级：风险已回落时，集群风险再高也不升级这个主体。
-func matchExitCondition(entry *aiops.StateMachineEntry, rFinal float64, clusterRisk *aiops.ClusterRisk) *exitCondition {
+// 警告有两个出口，先看恢复再看升级。
+func matchExitCondition(entry *aiops.StateMachineEntry, rFinal float64) *exitCondition {
 	switch entry.CurrentState {
 	case aiops.StateHealthy:
 		if rFinal > riskRaised {
@@ -95,7 +96,7 @@ func matchExitCondition(entry *aiops.StateMachineEntry, rFinal float64, clusterR
 		if rFinal < riskCleared {
 			return &exitCondition{aiops.StateRecovery, warningClearedHold}
 		}
-		if rFinal > riskEscalated || (clusterRisk != nil && clusterRisk.Risk > clusterRiskEscalated) {
+		if rFinal > riskEscalated {
 			return &exitCondition{aiops.StateIncident, escalatedHold}
 		}
 	case aiops.StateIncident:
@@ -118,14 +119,16 @@ func (sm *StateMachine) evaluateSubject(
 	ctx context.Context,
 	entry *aiops.StateMachineEntry,
 	risk *aiops.SubjectRisk,
-	clusterRisk *aiops.ClusterRisk,
 	now time.Time,
 ) {
 	if entry.IncidentID != "" && risk.RFinal > entry.PeakRisk {
 		entry.PeakRisk = risk.RFinal
 	}
+	if entry.IncidentID != "" && (entry.CurrentState == aiops.StateWarning || entry.CurrentState == aiops.StateIncident) {
+		followRoot(entry, risk, now)
+	}
 
-	cond := matchExitCondition(entry, risk.RFinal, clusterRisk)
+	cond := matchExitCondition(entry, risk.RFinal)
 	if cond == nil {
 		entry.ConditionMetSince, entry.ConditionTarget = 0, ""
 	} else {
@@ -142,7 +145,6 @@ func (sm *StateMachine) evaluateSubject(
 	// 严重度是峰值：警告 / 事件中时，本轮风险落入更高一档就升档
 	if entry.CurrentState == aiops.StateWarning || entry.CurrentState == aiops.StateIncident {
 		if raiseSeverity(entry, risk) {
-			entry.RootCause = leadKey(risk, entry.RootCause)
 			sm.emit(ctx, aiops.TransitionSeverityRaised, entry, entry.CurrentState, risk, now)
 		}
 	}
@@ -167,16 +169,33 @@ func (sm *StateMachine) transition(
 	}
 
 	var kind aiops.TransitionKind
+	var adjust []func(*aiops.IncidentTransition)
+	reopen := from == aiops.StateRecovery && to == aiops.StateWarning && reopensAfterRecovery(entry, onset)
+	if reopen {
+		// 升级过的事件恢复后稳定够久又出问题：旧的一起按已恢复收尾（指向后一起），下面按新事件另开一起（指向前一起）
+		prev, next, stable := entry.IncidentID, sm.newIncidentID(now), onset-entry.RecoveryStartedAt
+		entry.CurrentState = aiops.StateStable
+		sm.emit(ctx, aiops.TransitionClosed, entry, aiops.StateRecovery, nil, now, func(t *aiops.IncidentTransition) {
+			t.NextIncidentID, t.StableSeconds = next, stable
+		})
+		entry.CurrentState, entry.RecoveryStartedAt = to, 0
+		from = aiops.StateHealthy
+		adjust = append(adjust, func(t *aiops.IncidentTransition) { t.PreviousIncidentID = prev })
+		entry.IncidentID = next
+	}
 	switch {
 	case from == aiops.StateHealthy && to == aiops.StateWarning:
 		kind = aiops.TransitionCreated
-		entry.IncidentID = sm.newIncidentID(now)
+		if !reopen {
+			entry.IncidentID = sm.newIncidentID(now)
+		}
 		entry.PeakRisk = risk.RFinal
 		entry.Severity = ""
 		entry.ReachedIncident = false
 		entry.Recurrence = 0
 		entry.OccurrenceTimes = []int64{now.Unix()}
 		entry.EpisodeStartedAt = onset
+		entry.RootCause, entry.RootOnset = "", 0 // 新的一起事件：源头重新取
 
 	case to == aiops.StateIncident:
 		kind = aiops.TransitionEscalated
@@ -197,10 +216,10 @@ func (sm *StateMachine) transition(
 	if kind != aiops.TransitionRecoveryStarted {
 		// 风险抬升类的转换：严重度升档并在这条变化里带出，不另发 severity_raised
 		raiseSeverity(entry, risk)
-		entry.RootCause = leadKey(risk, entry.RootCause)
+		followRoot(entry, risk, now)
 	}
 
-	sm.emit(ctx, kind, entry, from, risk, now)
+	sm.emit(ctx, kind, entry, from, risk, now, adjust...)
 
 	log.Info("状态转换",
 		"cluster", entry.ClusterID,
@@ -210,6 +229,16 @@ func (sm *StateMachine) transition(
 		"to", to,
 		"rFinal", risk.RFinal,
 	)
+}
+
+// reopensAfterRecovery 恢复观察中再出问题时要不要另开一起：按 aiops.RecurRuleOf 只看升级到过「事件中」的事件，与告警条件开的事件同一条规则
+// （model.SameIncidentAfterRecovery：恢复后稳定满 model.IncidentRecurWithinSeconds 才另开）；只到警告的照旧并在同一起，
+// 「反复」按这一起的复发次数数。恢复时刻不知道时不另开
+func reopensAfterRecovery(entry *aiops.StateMachineEntry, onset int64) bool {
+	if aiops.RecurRuleOf(database.IncidentSourceDetected, entry.ReachedIncident) != aiops.RecurRuleReopen || entry.RecoveryStartedAt == 0 {
+		return false
+	}
+	return !model.SameIncidentAfterRecovery(time.Unix(entry.RecoveryStartedAt, 0), time.Unix(onset, 0))
 }
 
 // raiseSeverity 本轮风险对应的严重度高于已记录的峰值时升档，返回是否升了
@@ -222,12 +251,36 @@ func raiseSeverity(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk) bool
 	return true
 }
 
-// leadKey 本轮的领头实体；本轮没有带风险的领头时沿用之前记下的
-func leadKey(risk *aiops.SubjectRisk, previous string) string {
-	if risk.Lead != nil && risk.Lead.RFinal > 0 {
-		return risk.Lead.EntityKey
+// followRoot 事件的根因实体（故障链的源头）跟着本轮的领头走，但只在领头「开始出问题更早」时才换：
+//   - 还没有源头：取本轮带风险的领头
+//   - 领头就是源头：源头开始出问题的时刻取更早的那个
+//   - 领头是别的成员：它开始出问题的时刻早于源头才换；源头的时刻不知道时不换
+//
+// 健康的成员（风险为 0）不当源头。滚动更新新起的 Pod 开始出问题一定晚于源头，所以取代不了它
+func followRoot(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk, now time.Time) {
+	lead := risk.Lead
+	if lead == nil || lead.RFinal <= 0 {
+		return
 	}
-	return previous
+	onset := onsetOf(lead, now)
+	switch {
+	case entry.RootCause == "":
+		entry.RootCause, entry.RootOnset = lead.EntityKey, onset
+	case lead.EntityKey == entry.RootCause:
+		if entry.RootOnset == 0 || onset < entry.RootOnset {
+			entry.RootOnset = onset
+		}
+	case entry.RootOnset != 0 && onset < entry.RootOnset:
+		entry.RootCause, entry.RootOnset = lead.EntityKey, onset
+	}
+}
+
+// onsetOf 成员开始出问题的时刻：风险评分器记下的首次异常；没有（风险只来自依赖传播）时算作现在
+func onsetOf(member *aiops.EntityRisk, now time.Time) int64 {
+	if member.FirstAnomaly > 0 {
+		return member.FirstAnomaly
+	}
+	return now.Unix()
 }
 
 // recentOccurrences 去掉滑出 24 小时窗口的发生时刻

@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -41,11 +43,34 @@ type UserOps interface {
 type UserHandler struct {
 	querySvc UserQuery
 	opsSvc   UserOps
+	sessions handler.SessionStarter // 登录成功后建会话；只有登录用到
+	lockout  *loginLockout
+	now      func() time.Time
 }
 
-// NewUserHandler 创建 UserHandler
-func NewUserHandler(querySvc UserQuery, opsSvc UserOps) *UserHandler {
-	return &UserHandler{querySvc: querySvc, opsSvc: opsSvc}
+// NewUserHandler 创建 UserHandler；sessions 只在登录时用（用户管理的其余接口不需要）
+func NewUserHandler(querySvc UserQuery, opsSvc UserOps, sessions handler.SessionStarter) *UserHandler {
+	return &UserHandler{querySvc: querySvc, opsSvc: opsSvc, sessions: sessions, lockout: newLoginLockout(), now: time.Now}
+}
+
+// LoginFailure 登录失败（401 账号或密码不对 / 429 锁住了）：参数随响应下发，页面照着说
+type LoginFailure struct {
+	Error string                `json:"error"`
+	Code  handler.ViewErrorCode `json:"code"`
+	// MaxAttempts 连续错几次会锁、LockMinutes 锁多久（401 时给）
+	MaxAttempts int `json:"maxAttempts,omitempty"`
+	LockMinutes int `json:"lockMinutes,omitempty"`
+	// RetryAfterSeconds 还要等几秒（429 时给，同 Retry-After 头）
+	RetryAfterSeconds int `json:"retryAfterSeconds,omitempty"`
+}
+
+// wrongCredentials 401：记一次失败，回答里带锁定规则
+func (h *UserHandler) wrongCredentials(w http.ResponseWriter, username string) {
+	h.lockout.recordFailure(username, h.now())
+	handler.WriteJSON(w, http.StatusUnauthorized, LoginFailure{
+		Error: "用户名或密码错误", Code: handler.CodeBadCredentials,
+		MaxAttempts: loginMaxFails, LockMinutes: int(loginLockFor / time.Minute),
+	})
 }
 
 // ==================== 请求/响应结构 ====================
@@ -54,12 +79,6 @@ func NewUserHandler(querySvc UserQuery, opsSvc UserOps) *UserHandler {
 type LoginRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
-}
-
-// LoginResponse 登录响应
-type LoginResponse struct {
-	Token string   `json:"token"`
-	User  UserInfo `json:"user"`
 }
 
 // UserInfo 用户信息（不含密码）
@@ -81,6 +100,10 @@ type UserDTO struct {
 	Status      int    `json:"status"` // 1=Active, 0=Disabled
 	CreatedAt   string `json:"createdAt"`
 	Federated   bool   `json:"federated"` // 经外部身份（OIDC）登录建立的账号
+	// LastLoginAt 最近一次登录（UTC RFC 3339）；没登录过不返回
+	LastLoginAt string `json:"lastLoginAt,omitempty"`
+	// LastActiveAdmin 最后一个启用中的管理员：删除、禁用、降级都会被拒绝（409）
+	LastActiveAdmin bool `json:"lastActiveAdmin"`
 }
 
 // RegisterRequest 注册请求（仅 Admin 可调用）
@@ -96,7 +119,8 @@ type RegisterRequest struct {
 // UpdateRoleRequest 更新角色请求
 type UpdateRoleRequest struct {
 	UserID int64 `json:"userId"`
-	Role   int   `json:"role"`
+	// Role 必填：0（Member）是有效值，缺了不能当成 0 去降级
+	Role *int `json:"role"`
 }
 
 // DeleteUserRequest 删除用户请求
@@ -107,7 +131,14 @@ type DeleteUserRequest struct {
 // UpdateStatusRequest 更新用户状态请求
 type UpdateStatusRequest struct {
 	UserID int64 `json:"userId"`
-	Status int   `json:"status"` // 1=Active, 0=Disabled
+	// Status 必填：1=Active, 0=Disabled；缺了不能当成 0 去禁用
+	Status *int `json:"status"`
+}
+
+// userListResponse 用户列表
+type userListResponse struct {
+	Message string    `json:"message"`
+	Data    []UserDTO `json:"data"`
 }
 
 // ==================== Handler 方法 ====================
@@ -139,16 +170,29 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusInternalServerError, "查询用户失败") // 原因只进日志（此接口未登录也能调）
 		return
 	}
+	if user != nil {
+		// 请求本身的主体是访客：账号存在时，成功与失败（密码错、已禁用、锁住）都记到这个人名下，对象也是这个账号
+		middleware.RecordAuditSubject(r.Context(), user.ID, user.Username, user.Role)
+		middleware.RecordAuditTarget(r.Context(), "", user.Username)
+	}
+	// 锁住时不再核对密码（锁住期间猜对了也不放行）；账号不存在时同样处理
+	if wait := h.lockout.lockedFor(req.Username, h.now()); wait > 0 {
+		secs := int((wait + time.Second - 1) / time.Second)
+		w.Header().Set("Retry-After", strconv.Itoa(secs))
+		handler.WriteJSON(w, http.StatusTooManyRequests, LoginFailure{Error: "账号暂时锁住了", Code: handler.CodeAccountLocked, RetryAfterSeconds: secs})
+		return
+	}
 	if user == nil {
-		handler.WriteError(w, http.StatusUnauthorized, "用户名或密码错误")
+		h.wrongCredentials(w, req.Username)
 		return
 	}
 
 	// 验证密码
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
-		handler.WriteError(w, http.StatusUnauthorized, "用户名或密码错误")
+		h.wrongCredentials(w, req.Username)
 		return
 	}
+	h.lockout.reset(req.Username)
 
 	// 检查用户状态
 	if user.Status != 1 {
@@ -156,10 +200,11 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 生成 Token
-	token, err := middleware.GenerateToken(user.ID, user.Username, user.Role)
+	// 建会话：刷新令牌进 Cookie，访问令牌进响应体
+	tokens, err := h.sessions.Start(r.Context(), user, database.AuthMethodPassword)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "生成 Token 失败")
+		log.Error("建会话失败", "user", user.ID, "err", err)
+		handler.WriteError(w, http.StatusInternalServerError, "登录失败，请稍后重试")
 		return
 	}
 
@@ -168,19 +213,7 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 		log.Warn("更新最近登录信息失败", "user", user.ID, "err", err)
 	}
 
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "登录成功",
-		"data": LoginResponse{
-			Token: token,
-			User: UserInfo{
-				ID:          user.ID,
-				Username:    user.Username,
-				DisplayName: user.DisplayName,
-				Email:       user.Email,
-				Role:        user.Role,
-			},
-		},
-	})
+	handler.WriteSession(w, tokens, "登录成功", h.now())
 }
 
 // Register 用户注册
@@ -197,10 +230,11 @@ func (h *UserHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Username == "" || req.Password == "" {
-		handler.WriteError(w, http.StatusBadRequest, "用户名和密码不能为空")
+	if p := newUserProblem(req.Username, req.Password); p != nil {
+		handler.WriteFieldProblem(w, p.field, p.problem, p.params, p.message)
 		return
 	}
+	middleware.RecordAuditTarget(r.Context(), "", req.Username)
 
 	// 检查用户名是否已存在
 	existing, err := h.querySvc.GetUserByUsername(r.Context(), req.Username)
@@ -279,6 +313,7 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 转换为 UserDTO
+	activeAdmins := activeAdminCount(users)
 	result := make([]UserDTO, 0, len(users))
 	for _, u := range users {
 		dto := UserDTO{
@@ -290,14 +325,16 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 			Status:      u.Status,
 			CreatedAt:   u.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 			Federated:   federated[u.ID],
+			// 与 keepsAnActiveAdmin 同一判据：它是启用中的管理员且只剩它一个
+			LastActiveAdmin: isActiveAdmin(u) && activeAdmins <= 1,
+		}
+		if u.LastLoginAt != nil {
+			dto.LastLoginAt = u.LastLoginAt.UTC().Format(time.RFC3339)
 		}
 		result = append(result, dto)
 	}
 
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    result,
-	})
+	handler.WriteJSON(w, http.StatusOK, userListResponse{Message: "获取成功", Data: result})
 }
 
 // UpdateRole 更新用户角色
@@ -319,29 +356,25 @@ func (h *UserHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Role < middleware.RoleMember || req.Role > middleware.RoleAdmin {
-		handler.WriteError(w, http.StatusBadRequest, "无效的角色值")
+	if req.Role == nil || *req.Role < middleware.RoleMember || *req.Role > middleware.RoleAdmin {
+		handler.WriteError(w, http.StatusBadRequest, "role 必填，取 0–3")
 		return
 	}
+	role := *req.Role
 
 	// 查找用户
-	user, err := h.querySvc.GetUserByID(r.Context(), req.UserID)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "查询用户失败")
-		return
-	}
-	if user == nil {
-		handler.WriteError(w, http.StatusNotFound, "用户不存在")
+	user, ok := h.managedUser(w, r.Context(), req.UserID)
+	if !ok {
 		return
 	}
 
 	// 降级最后一个启用中的管理员会让系统里没有人能再管理用户
-	if req.Role < middleware.RoleAdmin && !h.keepsAnActiveAdmin(w, r.Context(), user) {
+	if role < middleware.RoleAdmin && !h.keepsAnActiveAdmin(w, r.Context(), user) {
 		return
 	}
 
 	// 更新角色
-	user.Role = req.Role
+	user.Role = role
 	if err := h.opsSvc.UpdateUser(r.Context(), user); err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "更新角色失败")
 		return
@@ -385,13 +418,8 @@ func (h *UserHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 检查用户是否存在
-	user, err := h.querySvc.GetUserByID(r.Context(), req.UserID)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "查询用户失败")
-		return
-	}
-	if user == nil {
-		handler.WriteError(w, http.StatusNotFound, "用户不存在")
+	user, ok := h.managedUser(w, r.Context(), req.UserID)
+	if !ok {
 		return
 	}
 
@@ -430,10 +458,11 @@ func (h *UserHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Status != 0 && req.Status != 1 {
-		handler.WriteError(w, http.StatusBadRequest, "无效的状态值，必须为 0 或 1")
+	if req.Status == nil || (*req.Status != 0 && *req.Status != 1) {
+		handler.WriteError(w, http.StatusBadRequest, "status 必填，取 0 或 1")
 		return
 	}
+	status := *req.Status
 
 	// 获取当前操作者 ID
 	operatorID, ok := middleware.GetUserID(r.Context())
@@ -443,36 +472,31 @@ func (h *UserHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 不能禁用自己
-	if req.UserID == operatorID && req.Status == 0 {
+	if req.UserID == operatorID && status == 0 {
 		handler.WriteError(w, http.StatusBadRequest, "不能禁用自己")
 		return
 	}
 
 	// 查找用户
-	user, err := h.querySvc.GetUserByID(r.Context(), req.UserID)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "查询用户失败")
-		return
-	}
-	if user == nil {
-		handler.WriteError(w, http.StatusNotFound, "用户不存在")
+	user, ok := h.managedUser(w, r.Context(), req.UserID)
+	if !ok {
 		return
 	}
 
 	// 不能禁用最后一个启用中的管理员
-	if req.Status == 0 && !h.keepsAnActiveAdmin(w, r.Context(), user) {
+	if status == 0 && !h.keepsAnActiveAdmin(w, r.Context(), user) {
 		return
 	}
 
 	// 更新状态
-	user.Status = req.Status
+	user.Status = status
 	if err := h.opsSvc.UpdateUser(r.Context(), user); err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "更新状态失败")
 		return
 	}
 
 	statusText := "已启用"
-	if req.Status == 0 {
+	if status == 0 {
 		statusText = "已禁用"
 	}
 
@@ -481,9 +505,25 @@ func (h *UserHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// managedUser 取用户管理要操作的账号。用户管理只管人：不存在、或该 id 是服务账号时都已写出 404 并返回 false
+func (h *UserHandler) managedUser(w http.ResponseWriter, ctx context.Context, id int64) (*database.User, bool) {
+	user, err := h.querySvc.GetUserByID(ctx, id)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "查询用户失败")
+		return nil, false
+	}
+	if user == nil || user.IsServiceAccount() {
+		handler.WriteError(w, http.StatusNotFound, "用户不存在")
+		return nil, false
+	}
+	// 审计「对象」：被改的那个账号（请求体里只有编号）
+	middleware.RecordAuditTarget(ctx, "", user.Username)
+	return user, true
+}
+
 // keepsAnActiveAdmin 删除 / 禁用 / 降级 target 之后系统里是否还有启用中的管理员；没有时已写出 409 并返回 false
 func (h *UserHandler) keepsAnActiveAdmin(w http.ResponseWriter, ctx context.Context, target *database.User) bool {
-	if target.Role != middleware.RoleAdmin || target.Status != userStatusActive {
+	if !isActiveAdmin(target) {
 		return true
 	}
 	users, err := h.querySvc.ListUsers(ctx)
@@ -491,17 +531,26 @@ func (h *UserHandler) keepsAnActiveAdmin(w http.ResponseWriter, ctx context.Cont
 		handler.WriteError(w, http.StatusInternalServerError, "查询用户失败")
 		return false
 	}
-	active := 0
-	for _, u := range users {
-		if u.Role == middleware.RoleAdmin && u.Status == userStatusActive {
-			active++
-		}
-	}
-	if active <= 1 {
+	if activeAdminCount(users) <= 1 {
 		handler.WriteError(w, http.StatusConflict, "这是最后一个启用中的管理员，不能删除、禁用或降级")
 		return false
 	}
 	return true
+}
+
+func isActiveAdmin(u *database.User) bool {
+	return u.Role == middleware.RoleAdmin && u.Status == userStatusActive
+}
+
+// activeAdminCount 启用中的管理员人数
+func activeAdminCount(users []*database.User) int {
+	n := 0
+	for _, u := range users {
+		if isActiveAdmin(u) {
+			n++
+		}
+	}
+	return n
 }
 
 // userStatusActive 用户启用中（database.User.Status：1=Active, 0=Disabled）

@@ -25,6 +25,7 @@ type retentionJob struct {
 
 // runRetention 启动时清理一次，之后每小时一次；ctx 结束即退出
 func runRetention(ctx context.Context, jobs []retentionJob) {
+	logRetentionPlan(jobs)
 	ticker := time.NewTicker(time.Hour)
 	defer ticker.Stop()
 	for {
@@ -50,5 +51,16 @@ func purgeOnce(ctx context.Context, jobs []retentionJob, now time.Time) {
 		case deleted > 0:
 			log.Info("已清理过期数据", "kind", job.name, "rows", deleted, "retention", job.keep.String())
 		}
+	}
+}
+
+// logRetentionPlan 启动时每类记一行保留期（看得出清理接上了、按多久删；没删到行时平常不写日志）
+func logRetentionPlan(jobs []retentionJob) {
+	for _, job := range jobs {
+		if job.keep <= 0 {
+			log.Info("过期数据不清理", "kind", job.name)
+			continue
+		}
+		log.Info("过期数据清理已启动", "kind", job.name, "retention", job.keep.String(), "every", time.Hour.String())
 	}
 }

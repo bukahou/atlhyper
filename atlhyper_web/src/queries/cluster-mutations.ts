@@ -1,5 +1,5 @@
 /**
- * 集群写操作的描述（重启 Pod、封锁 / 解封节点、Deployment 扩缩容与换镜像）
+ * 集群写操作的描述（重启 Pod、封锁 / 解封节点、Deployment 扩缩容、滚动重启与换镜像）
  *
  * 每个工厂返回一份 mutationOptions，组件用 useMutation 执行。
  *
@@ -8,13 +8,16 @@
  * - 指令到终态（成功 / 失败 / 超时）后再失效一次（组件里用 useCommandSettle，范围取 clusterKeys.resourceScope）
  */
 import { mutationOptions, type QueryClient } from "@tanstack/react-query";
+import type { RestartableWorkload } from "@/api/workload";
 import {
   cordonNode,
+  restartDeployment,
   restartPod,
+  restartWorkload,
   scaleDeployment,
   uncordonNode,
   updateDeploymentImage,
-} from "@/datasource/cluster";
+} from "./cluster-fetch";
 import { clusterKeys, type ClusterResourceKind, type NamespacedTarget } from "./keys";
 
 /** 让某类资源的列表与详情重新取数。不等它们取完：指令已经下发，按钮不必为了刷新继续转圈 */
@@ -83,5 +86,21 @@ export function updateDeploymentImageMutation(clusterId: string) {
         OldImage: oldImage,
       }),
     onSuccess: (_command, _change, _onMutateResult, context) => invalidateResource(context.client, "deployment"),
+  });
+}
+
+/** Deployment 滚动重启 */
+export function restartDeploymentMutation(clusterId: string) {
+  return mutationOptions({
+    mutationFn: ({ namespace, name }: NamespacedTarget) => restartDeployment({ ClusterID: clusterId, Namespace: namespace, Name: name }),
+    onSuccess: (_command, _target, _onMutateResult, context) => invalidateResource(context.client, "deployment"),
+  });
+}
+
+/** StatefulSet / DaemonSet 滚动重启 */
+export function restartWorkloadMutation(clusterId: string, kind: RestartableWorkload) {
+  return mutationOptions({
+    mutationFn: ({ namespace, name }: NamespacedTarget) => restartWorkload(kind, { ClusterID: clusterId, Namespace: namespace, Name: name }),
+    onSuccess: (_command, _target, _onMutateResult, context) => invalidateResource(context.client, kind),
   });
 }

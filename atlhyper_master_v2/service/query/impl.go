@@ -2,24 +2,32 @@
 // Query 层的对外唯一入口与内部组合。
 //
 // 对外：NewQueryService(deps) 返回 *QueryService，满足 service.Query（Facade，调用方只认它）。
-// 对内：按功能域拆成 10 个小服务，各自只持有用到的依赖；*QueryService 嵌入它们，方法经嵌入提升。
+// 对内：按功能域拆成 11 个小服务，各自只持有用到的依赖；*QueryService 嵌入它们，方法经嵌入提升。
 // 新增功能域 = 新增一个小服务 + 在这里嵌入一行，调用方不用改。
 //
 // 各功能域的实现文件:
 //
 //	K8sQuery              k8s.go
-//	OTelQuery             otel.go、metrics_compare.go、metrics_hardware.go、observe_freshness.go
+//	OTelQuery             otel.go、metrics_hardware.go、node_detail.go、node_levels.go、infra_summary.go、overview_signals.go、observe_freshness.go
 //	SLOQuery              slo.go
 //	AIOpsQuery            aiops.go、aiops_incident_view.go
 //	OverviewQuery         overview.go
 //	AdminQuery            admin.go
-//	DeployQuery           deploy.go
+//	GitHubQuery           github.go
 //	UserQuery             user.go
 //	ClusterRegistryQuery  cluster_registry.go
 //	NotifyQuery           notify.go
+//	ServiceAccountQuery   service_account_token.go
+//	AboutQuery            about.go
+//	ChangeQuery           changes.go
+//	ServicesQuery         services.go
+//	SearchQuery           search.go
 package query
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/entrypath"
+	"context"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -27,20 +35,27 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/mq"
+	"AtlHyper/atlhyper_master_v2/service/query/chain"
 )
 
-// QueryService Query 层的对外入口：10 个功能域小服务的组合
+// QueryService Query 层的对外入口：各功能域小服务的组合
 type QueryService struct {
 	*K8sQuery
+	*ResourceDetailQuery
 	*OTelQuery
 	*SLOQuery
 	*AIOpsQuery
 	*OverviewQuery
 	*AdminQuery
-	*DeployQuery
+	*GitHubQuery
 	*UserQuery
 	*ClusterRegistryQuery
 	*NotifyQuery
+	*ServiceAccountQuery
+	*AboutQuery
+	*ChangeQuery
+	*ServicesQuery
+	*SearchQuery
 }
 
 // ==================== 功能域小服务 ====================
@@ -77,57 +92,102 @@ func NewSLOQuery(sloRepo database.SLORepository) *SLOQuery {
 
 // AIOpsQuery AIOps 风险、依赖图、基线、事件与 AI 报告查询（满足 service.QueryAIOps）；事件详情按快照补成员状态
 type AIOpsQuery struct {
+	startedAt    time.Time                             // Master 这次启动的时刻（变更记录从这时起才连续）
+	owners       database.IncidentOwnerRepository      // 可选：事件的处理人（处理流程模块写）
+	conditions   database.AlertConditionRepository     // 可选：告警条件（条件开立的事件补名字）
+	targets      ConditionTargetDescriber              // 可选：条件盯的对象（事件详情、AI 的事件工具）
+	postmortems  database.IncidentPostmortemRepository // 可选：复盘状态
+	deliveries   database.NotifyDeliveryLister         // 可选：没人认领的事件，通知发出去多久了
+	podSeries    chain.PodSeriesReader                 // 可选：故障链 Pod 一环的内存曲线
+	probeSeries  chain.ProbeSeriesReader               // 可选：故障链「外部」一行的探测曲线
+	history      chain.HistoryReader                   // 可选：快照盖不住时间轴时，服务、入口、依赖行的历史曲线
+	runtime      chain.RuntimeSeriesReader             // 可选：故障链「运行时」一行的曲线
+	changes      changeLister                          // 可选：故障链底部「这段时间的变更和作业」
+	entryPaths   entrypath.IncidentPaths               // 可选：入口事件的路径（路径上组件的变更算有关）
+	evidence     EvidenceSources                       // 可选：故障链证据在快照之外的几样数
+	plans        incidentPlanLister                    // 可选：没人认领就恢复的事件，看有没有达标的方案（按方案恢复）
+	planTitles   planGetter                            // 可选：审计「对象」一栏的方案标题
+	hardware     hardwareReader                        // 节点一环的硬件检查（同一个 QueryService 的 OTelQuery）
 	store        datahub.Store
 	aiopsEngine  aiops.Engine
-	aiopsAI      *enricher.Enricher
+	aiopsAI      incidentAnalyzer // nil = AI 增强没启用
 	aiReportRepo database.AIReportRepository
+	toolView     toolbase.ViewPolicy // 调查步骤读回的规则（与对话消息同一份；零值 = 不过期，权限与占位照裁）
+	errorNames   ErrorGroupNamer     // 可选：调查步骤按指纹查错误时写这种错误的名字；nil = 写指纹的前 8 位
+}
+
+// ErrorGroupNamer 错误指纹 → 这种错误在步骤里写的名字（errorgroups.Service 满足）；库里没有时 ok = false
+type ErrorGroupNamer interface {
+	ErrorGroupName(ctx context.Context, clusterID, fingerprint string) (string, bool)
+}
+
+// incidentPlanLister 挂在事件上的方案（database.ActionPlanRepository 满足）
+type incidentPlanLister interface {
+	List(ctx context.Context, q database.ActionPlanQuery) ([]*database.ActionPlan, error)
+}
+
+// planGetter 按编号取一个方案（database.ActionPlanRepository 满足）
+type planGetter interface {
+	Get(ctx context.Context, id string) (*database.ActionPlan, error) // 没有时 (nil, nil)
+}
+
+// incidentAnalyzer 事件的 AI 摘要与深度分析状态（实现：aiops/enricher.Enricher）
+type incidentAnalyzer interface {
+	Summarize(ctx context.Context, incidentID string) (*enricher.SummarizeResponse, error)
+	// AnalysisStatus 正在查的那一次与它的各步（内存）
+	AnalysisStatus(incidentID string) (enricher.AnalysisJob, bool)
+	// LatestAnalysisFailure 最近一次没查完的深度分析（事件时间线里记下的；没有为 nil）
+	LatestAnalysisFailure(ctx context.Context, incidentID string) (*aiops.InvestigationFailedDetail, error)
+	// LatestBudgetSkip 最近一次因深度分析的额度用完没有自动调查（事件时间线里记下的；没有为 nil）
+	LatestBudgetSkip(ctx context.Context, incidentID string) (*aiops.InvestigationSkip, error)
 }
 
 // NewAIOpsQuery 创建 AIOpsQuery
 func NewAIOpsQuery(store datahub.Store, aiopsEngine aiops.Engine, aiopsAI *enricher.Enricher, aiReportRepo database.AIReportRepository) *AIOpsQuery {
-	return &AIOpsQuery{store: store, aiopsEngine: aiopsEngine, aiopsAI: aiopsAI, aiReportRepo: aiReportRepo}
+	q := &AIOpsQuery{store: store, aiopsEngine: aiopsEngine, aiReportRepo: aiReportRepo}
+	if aiopsAI != nil { // 不把 nil 指针装进接口（装进去就不等于 nil 了）
+		q.aiopsAI = aiopsAI
+	}
+	return q
 }
 
 // OverviewQuery 集群概览、Agent 状态、指令状态与 K8s 事件查询（满足 service.QueryOverview）
 type OverviewQuery struct {
-	store     datahub.Store
-	bus       mq.Producer
-	eventRepo database.ClusterEventRepository
+	store       datahub.Store
+	bus         mq.Producer
+	eventRepo   database.ClusterEventRepository
+	commandRepo database.CommandHistoryRepository // 指令已不在内存队列里时查历史；可为 nil
 }
 
 // NewOverviewQuery 创建 OverviewQuery
-func NewOverviewQuery(store datahub.Store, bus mq.Producer, eventRepo database.ClusterEventRepository) *OverviewQuery {
-	return &OverviewQuery{store: store, bus: bus, eventRepo: eventRepo}
+func NewOverviewQuery(store datahub.Store, bus mq.Producer, eventRepo database.ClusterEventRepository, commandRepo database.CommandHistoryRepository) *OverviewQuery {
+	return &OverviewQuery{store: store, bus: bus, eventRepo: eventRepo, commandRepo: commandRepo}
 }
 
-// AdminQuery 审计、指令历史、事件历史与 AI 设置查询（满足 service.QueryAdmin）
+// AdminQuery 审计、指令历史、事件历史与 AI 提供商 / 模型 / 预算查询（满足 service.QueryAdmin）
 type AdminQuery struct {
 	eventRepo      database.ClusterEventRepository
 	auditRepo      database.AuditRepository
-	commandRepo    database.CommandHistoryRepository
 	aiProviderRepo database.AIProviderRepository
-	aiSettingsRepo database.AISettingsRepository
 	aiModelRepo    database.AIProviderModelRepository
 	aiBudgetRepo   database.AIRoleBudgetRepository
-	aiReportRepo   database.AIReportRepository
 }
 
 // NewAdminQuery 创建 AdminQuery
-func NewAdminQuery(eventRepo database.ClusterEventRepository, auditRepo database.AuditRepository, commandRepo database.CommandHistoryRepository, aiProviderRepo database.AIProviderRepository, aiSettingsRepo database.AISettingsRepository, aiModelRepo database.AIProviderModelRepository, aiBudgetRepo database.AIRoleBudgetRepository, aiReportRepo database.AIReportRepository) *AdminQuery {
-	return &AdminQuery{eventRepo: eventRepo, auditRepo: auditRepo, commandRepo: commandRepo, aiProviderRepo: aiProviderRepo, aiSettingsRepo: aiSettingsRepo, aiModelRepo: aiModelRepo, aiBudgetRepo: aiBudgetRepo, aiReportRepo: aiReportRepo}
+func NewAdminQuery(eventRepo database.ClusterEventRepository, auditRepo database.AuditRepository, aiProviderRepo database.AIProviderRepository, aiModelRepo database.AIProviderModelRepository, aiBudgetRepo database.AIRoleBudgetRepository) *AdminQuery {
+	return &AdminQuery{eventRepo: eventRepo, auditRepo: auditRepo, aiProviderRepo: aiProviderRepo, aiModelRepo: aiModelRepo, aiBudgetRepo: aiBudgetRepo}
 }
 
-// DeployQuery 部署配置、部署历史与 GitHub 集成查询（满足 service.QueryDeploy）；未启用 GitOps 时各仓库为 nil
-type DeployQuery struct {
-	deployConfigRepo  database.DeployConfigRepository
-	deployHistoryRepo database.DeployHistoryRepository
+// GitHubQuery GitHub 集成查询：App 安装信息与仓库配置（满足 service.QueryGitHub）
+type GitHubQuery struct {
 	githubInstallRepo database.GitHubInstallationRepository
 	repoConfigRepo    database.RepoConfigRepository
+	repoServiceRepo   database.RepoServiceRepository
 }
 
-// NewDeployQuery 创建 DeployQuery
-func NewDeployQuery(deployConfigRepo database.DeployConfigRepository, deployHistoryRepo database.DeployHistoryRepository, githubInstallRepo database.GitHubInstallationRepository, repoConfigRepo database.RepoConfigRepository) *DeployQuery {
-	return &DeployQuery{deployConfigRepo: deployConfigRepo, deployHistoryRepo: deployHistoryRepo, githubInstallRepo: githubInstallRepo, repoConfigRepo: repoConfigRepo}
+// NewGitHubQuery 创建 GitHubQuery
+func NewGitHubQuery(repos GitHubRepos) *GitHubQuery {
+	return &GitHubQuery{githubInstallRepo: repos.GitHubInstall, repoConfigRepo: repos.RepoConfig, repoServiceRepo: repos.RepoServices}
 }
 
 // UserQuery 用户与外部身份查询（满足 service.QueryUser）
@@ -164,6 +224,21 @@ func NewNotifyQuery(notify NotifyRepos, now func() time.Time) *NotifyQuery {
 	return &NotifyQuery{notify: notify, now: now}
 }
 
+// ServiceAccountQuery 服务账号管理页：账号 + 令牌元数据 + 后端判定的状态；访问令牌校验的按哈希取令牌（满足 service.QueryServiceAccounts）
+type ServiceAccountQuery struct {
+	accounts ServiceAccountReader
+	tokens   APITokenReader
+	clock    func() time.Time // 不叫 now：嵌入 QueryService 后会与 NotifyQuery.now 撞名
+}
+
+// NewServiceAccountQuery 创建 ServiceAccountQuery；now 为 nil 时用 time.Now
+func NewServiceAccountQuery(accounts ServiceAccountReader, tokens APITokenReader, now func() time.Time) *ServiceAccountQuery {
+	if now == nil {
+		now = time.Now
+	}
+	return &ServiceAccountQuery{accounts: accounts, tokens: tokens, clock: now}
+}
+
 // ==================== 依赖与构造 ====================
 
 // AdminRepos 管理查询所需的 Repository 集合
@@ -172,19 +247,17 @@ type AdminRepos struct {
 	Audit      database.AuditRepository
 	Command    database.CommandHistoryRepository
 	AIProvider database.AIProviderRepository
-	AISettings database.AISettingsRepository
 	AIModel    database.AIProviderModelRepository
 	AIBudget   database.AIRoleBudgetRepository
 	AIReport   database.AIReportRepository
 }
 
-// DeployRepos 部署与 GitHub 集成所需的 Repository 集合
-// 对应 QueryDeploy 接口的所有方法所需依赖
-type DeployRepos struct {
-	DeployConfig  database.DeployConfigRepository
-	DeployHistory database.DeployHistoryRepository
+// GitHubRepos GitHub 集成所需的 Repository 集合
+// 对应 QueryGitHub 接口的所有方法所需依赖
+type GitHubRepos struct {
 	GitHubInstall database.GitHubInstallationRepository
 	RepoConfig    database.RepoConfigRepository
+	RepoServices  database.RepoServiceRepository
 }
 
 // QueryServiceDeps QueryService 全部依赖
@@ -197,7 +270,7 @@ type QueryServiceDeps struct {
 	AIOpsEngine  aiops.Engine                    // 可选，nil = AIOps 查询返回空
 	AIOpsAI      *enricher.Enricher              // 可选，nil = AI 增强禁用
 	AdminRepos   AdminRepos                      // 必需（管理查询）
-	DeployRepos  DeployRepos                     // 可选，未启用 GitOps 时各 repo 为 nil
+	GitHubRepos  GitHubRepos                     // 必需（GitHub 集成）
 	UserRepo     database.UserRepository         // 必需（用户管理）
 	IdentityRepo database.UserIdentityRepository // 必需（外部身份）
 
@@ -205,23 +278,81 @@ type QueryServiceDeps struct {
 	ClusterAuthStatus ClusterAuthStatus     // 可选，nil = 认证状态一律显示为未认证
 
 	NotifyRepos NotifyRepos // 必需（通知设置页）
+
+	ServiceAccountRepo ServiceAccountReader // 必需（服务账号管理页）
+	APITokenRepo       APITokenReader       // 必需（服务账号管理页、访问令牌校验）
+
+	About AboutDeps // 关于页：表结构版本、启动时间
+
+	ChangeEventRepo database.ChangeEventRepository // 必需（变更时间线）
+
+	IncidentOwnerRepo  database.IncidentOwnerRepository  // 可选（事件列表与详情的处理人），nil = 不补
+	AlertConditionRepo database.AlertConditionRepository // 可选（条件开立的事件补条件名），nil = 不补
+	// ConditionTargets 条件盯的对象（alertcond.Service 满足）；nil = 事件详情不带 conditionTarget
+	ConditionTargets ConditionTargetDescriber
+	PostmortemRepo   database.IncidentPostmortemRepository // 可选（事件列表与详情的复盘状态），nil = 不补
+	DeliveryRepo     database.NotifyDeliveryRepository     // 可选（没人认领时通知发出去多久了），nil = 不补
+	PodSeries        chain.PodSeriesReader                 // 可选（故障链 Pod 一环的内存曲线），nil = Pod 一环没有曲线
+	ProbeSeries      chain.ProbeSeriesReader               // 可选（故障链「外部」一行的探测曲线），nil = 外部一行没有曲线
+	EntryPaths       entrypath.IncidentPaths               // 可选（入口事件路径上组件的变更算有关），nil = 按原来的规则
+	History          chain.HistoryReader                   // 可选（快照盖不住时间轴时的历史曲线），nil = 这些行只写「只有最近 1 小时」
+	ProbeStatus      ProbeStatusReader                     // 可选（Ingress 抽屉的证书），nil = 证书都是「探测里没有」
+	RuntimeSeries    chain.RuntimeSeriesReader             // 可选（故障链「运行时」一行的曲线），nil = 运行时一行没有曲线
+	ErrorGroups      ErrorSearchSource                     // 可选（⌘K 搜错误），nil = 不搜错误
+	ErrorGroupNames  ErrorGroupNamer                       // 可选（调查步骤里按指纹查错误时写名字），nil = 写指纹的前 8 位
+	ActionPlanRepo   database.ActionPlanRepository         // 可选（变更时间线里的方案执行 / 已改回），nil = 不列
+	Evidence         EvidenceSources                       // 可选（故障链证据：探测、接口与语句统计、日志、剖析、容量），没接的那类环只有快照里的几节
+	AIToolView       toolbase.ViewPolicy                   // 调查步骤读回的规则（内容档的保留期），与 AI 对话同一份
 }
 
 // NewQueryService 创建 QueryService：按依赖构造各功能域小服务并组合
 func NewQueryService(deps QueryServiceDeps) *QueryService {
-	return &QueryService{
+	q := &QueryService{
 		K8sQuery:      NewK8sQuery(deps.Store),
 		OTelQuery:     NewOTelQuery(deps.Store),
 		SLOQuery:      NewSLOQuery(deps.SLORepo),
 		AIOpsQuery:    NewAIOpsQuery(deps.Store, deps.AIOpsEngine, deps.AIOpsAI, deps.AdminRepos.AIReport),
-		OverviewQuery: NewOverviewQuery(deps.Store, deps.Bus, deps.EventRepo),
-		AdminQuery: NewAdminQuery(deps.EventRepo, deps.AdminRepos.Audit, deps.AdminRepos.Command,
-			deps.AdminRepos.AIProvider, deps.AdminRepos.AISettings, deps.AdminRepos.AIModel,
-			deps.AdminRepos.AIBudget, deps.AdminRepos.AIReport),
-		DeployQuery: NewDeployQuery(deps.DeployRepos.DeployConfig, deps.DeployRepos.DeployHistory,
-			deps.DeployRepos.GitHubInstall, deps.DeployRepos.RepoConfig),
+		OverviewQuery: NewOverviewQuery(deps.Store, deps.Bus, deps.EventRepo, deps.AdminRepos.Command),
+		AdminQuery: NewAdminQuery(deps.EventRepo, deps.AdminRepos.Audit,
+			deps.AdminRepos.AIProvider, deps.AdminRepos.AIModel, deps.AdminRepos.AIBudget),
+		GitHubQuery:          NewGitHubQuery(deps.GitHubRepos),
 		UserQuery:            NewUserQuery(deps.UserRepo, deps.IdentityRepo),
 		ClusterRegistryQuery: NewClusterRegistryQuery(deps.Store, deps.ClusterRepo, deps.ClusterAuthStatus),
 		NotifyQuery:          NewNotifyQuery(deps.NotifyRepos, nil),
+		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
 	}
+	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
+	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
+	q.ChangeQuery.plans = deps.ActionPlanRepo
+	if deps.AdminRepos.Audit != nil {
+		q.ChangeQuery.audit = deps.AdminRepos.Audit
+	}
+	q.AIOpsQuery.plans = deps.ActionPlanRepo
+	q.AIOpsQuery.planTitles = deps.ActionPlanRepo
+	q.ResourceDetailQuery = NewResourceDetailQuery(deps.Store, q.ChangeQuery)
+	q.ResourceDetailQuery.probes = deps.ProbeStatus
+	q.ResourceDetailQuery.sloDomains = q.SLOQuery
+	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
+	q.ServicesQuery.sloTargets = q.SLOQuery
+	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
+	if deps.ErrorGroups != nil {
+		q.SearchQuery.SetErrorSource(deps.ErrorGroups)
+	}
+	q.AIOpsQuery.owners = deps.IncidentOwnerRepo
+	q.AIOpsQuery.conditions = deps.AlertConditionRepo
+	q.AIOpsQuery.targets = deps.ConditionTargets
+	q.AIOpsQuery.postmortems = deps.PostmortemRepo
+	q.AIOpsQuery.deliveries = deps.DeliveryRepo
+	q.AIOpsQuery.podSeries = deps.PodSeries
+	q.AIOpsQuery.probeSeries = deps.ProbeSeries
+	q.AIOpsQuery.entryPaths = deps.EntryPaths
+	q.AIOpsQuery.history = deps.History
+	q.AIOpsQuery.runtime = deps.RuntimeSeries
+	q.AIOpsQuery.changes = q.ChangeQuery
+	q.AIOpsQuery.evidence = deps.Evidence
+	q.AIOpsQuery.hardware = q.OTelQuery
+	q.AIOpsQuery.startedAt = deps.About.StartedAt
+	q.AIOpsQuery.toolView = deps.AIToolView
+	q.AIOpsQuery.errorNames = deps.ErrorGroupNames
+	return q
 }

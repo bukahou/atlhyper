@@ -1,0 +1,114 @@
+package database
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+)
+
+// ActionPlan 方案的一行（改动、原值、条件以 JSON 存）
+type ActionPlan struct {
+	ID           string
+	ClusterID    string
+	IncidentID   string
+	Source       string
+	ReportID     int64
+	Title        string
+	Rationale    string
+	ChangeJSON   string
+	BeforeJSON   string // 空串 = 还没记原值
+	CriteriaJSON string
+	CriteriaNote string // 条件的说明（model.CriteriaNote*）；没有为空串
+	WatchSeconds int
+	Reversible   bool
+	Status       string
+	TargetKey    string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	ApprovedBy   string
+	ApprovedAt   time.Time // 零值 = 没批准
+	ReasonJSON   string    // 规则建的方案为什么建（model.Phrase 的 JSON）；其余为空串
+}
+
+// ActionPlanStep 方案的一步
+type ActionPlanStep struct {
+	PlanID    string
+	Seq       int
+	At        time.Time
+	Status    string
+	Actor     string
+	CommandID string
+	Code      string
+}
+
+// ActionPlanQuery 方案列表的条件；空字段 = 不限
+type ActionPlanQuery struct {
+	ClusterID  string
+	IncidentID string
+	// IncidentIDs 挂在这几起事件之一上（与 IncidentID 同时给时两条都要满足）
+	IncidentIDs []string
+	Statuses    []string
+	Limit       int
+}
+
+// ActionPlanStepQuery 按时间窗取方案步骤的条件（变更时间线用）；TargetKey 空 = 不限；时间窗左闭右开
+type ActionPlanStepQuery struct {
+	ClusterID string
+	TargetKey string
+	Statuses  []string
+	Since     time.Time
+	Until     time.Time
+	Limit     int
+}
+
+// ActionPlanStepRow 一步，带上所属方案里时间线要的字段
+type ActionPlanStepRow struct {
+	ActionPlanStep
+	TargetKey  string
+	ChangeJSON string
+	ApprovedBy string
+}
+
+// ActionPlanRepository 方案
+type ActionPlanRepository interface {
+	// Create 新建方案并记下第一步，全部成功或全部不写
+	Create(ctx context.Context, p *ActionPlan, first ActionPlanStep) error
+	Get(ctx context.Context, id string) (*ActionPlan, error) // 没有时 (nil, nil)
+	List(ctx context.Context, q ActionPlanQuery) ([]*ActionPlan, error)
+	Steps(ctx context.Context, planID string) ([]ActionPlanStep, error)
+	// Transition 状态从 from 改成 p.Status（顺带写 p 的其它可变字段）并追加一步；当前状态不是 from 时返回 false（已被别人改过）
+	Transition(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep) (bool, error)
+	// CountActive 同一集群同一对象处在 statuses 里的方案数
+	CountActive(ctx context.Context, clusterID, targetKey string, statuses []string) (int, error)
+	// DeleteDetachedBefore 删不挂在事件上、状态不在 keep 里、最后一次改状态早于 before 的方案（连同步骤，一个事务），返回删了几个
+	DeleteDetachedBefore(ctx context.Context, before time.Time, keep []string) (int64, error)
+	// StepsBetween 时间窗里处在 q.Statuses 的步骤（新的在前，最多 q.Limit 条）与满足条件的总数
+	StepsBetween(ctx context.Context, q ActionPlanStepQuery) ([]ActionPlanStepRow, int64, error)
+	// PlanCommandIDs 给定的指令编号里，哪些是方案的步骤下发的
+	PlanCommandIDs(ctx context.Context, commandIDs []string) (map[string]bool, error)
+}
+
+// ActionPlanDialect 方案的 SQL 方言
+type ActionPlanDialect interface {
+	Insert(p *ActionPlan) (query string, args []any)
+	InsertStep(s ActionPlanStep) (query string, args []any)
+	SelectByID(id string) (query string, args []any)
+	List(q ActionPlanQuery) (query string, args []any)
+	SelectSteps(planID string) (query string, args []any)
+	UpdateFrom(p *ActionPlan, from string) (query string, args []any)
+	CountActive(clusterID, targetKey string, statuses []string) (query string, args []any)
+	// DeleteDetachedBefore 依次执行的两条删除（先步骤、后方案），共用 args
+	DeleteDetachedBefore(before time.Time, keep []string) (steps, plans string, args []any)
+	// StepsBetween 取行与数总数的两条查询，共用 args（取行那条另在末尾加 limit）
+	StepsBetween(q ActionPlanStepQuery) (rows, count string, args []any)
+	SelectPlanCommandIDs(commandIDs []string) (query string, args []any)
+	ScanStepRow(rows *sql.Rows) (ActionPlanStepRow, error)
+	ScanPlan(row interface{ Scan(...any) error }) (*ActionPlan, error)
+	ScanStep(rows *sql.Rows) (ActionPlanStep, error)
+	// IsTargetBusy 该错误是否由「同一对象只能有一个进行中的方案」这条约束引起
+	IsTargetBusy(err error) bool
+}
+
+// ErrActionPlanTargetBusy 迁到进行中时，同一对象已有另一个进行中的方案（并发批准时由数据库约束挡下）
+var ErrActionPlanTargetBusy = errors.New("同一对象已有进行中的方案")

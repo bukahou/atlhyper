@@ -4,48 +4,68 @@
  * window 是 SLO 的预聚合窗口（1h / 6h / 24h / 3d / 7d），由页面把全局时间范围贴合后传进来
  * （见 hooks/useObserveTimeRange 的 sloWindows）。集群由调用方用 useCurrentCluster 得到。
  */
+import type { TimeRangeParams } from "@/lib/time-range";
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { getDataSourceMode } from "@/config/data-source";
 import {
+  getSLODomainErrors,
   getSLODomainHistory,
   getSLODomains,
   getSLOLatencyDistribution,
   upsertSLOTarget,
-} from "@/datasource/slo";
-import { clusterDataAvailable } from "./availability";
+} from "./slo-fetch";
 import { sloKeys } from "./keys";
+import { insightKeys } from "./keys-ui";
 import { REFRESH } from "./refresh";
 
 /** 域名 SLO 清单 + 汇总 */
 export function sloDomainsQuery(clusterId: string, window: string) {
-  const mode = getDataSourceMode("slo");
   return queryOptions({
-    queryKey: sloKeys.domains(clusterId, mode, window),
+    queryKey: sloKeys.domains(clusterId, window),
     queryFn: ({ signal }) => getSLODomains({ clusterId, timeRange: window }, signal),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
-    enabled: clusterDataAvailable(clusterId, mode),
+    enabled: clusterId !== "",
+  });
+}
+
+/** SLO 页：按顶栏的时间范围取，后端换成预先算好的一档（响应里 window、windowNote 说用了哪档、怎么换的） */
+export function sloDomainsForRangeQuery(clusterId: string, range: TimeRangeParams) {
+  return queryOptions({
+    queryKey: sloKeys.domainsForRange(clusterId, range),
+    queryFn: ({ signal }) =>
+      getSLODomains({ clusterId, ...(range.since ? { since: range.since } : { from: range.startTime, to: range.endTime }) }, signal),
+    refetchInterval: REFRESH.slow,
+    staleTime: REFRESH.slow,
+    enabled: clusterId !== "",
   });
 }
 
 /** 某个域名的 SLO 历史点（展开行的「预算」标签页用；只在标签页打开时取） */
 export function sloDomainHistoryQuery(clusterId: string, host: string, window: string) {
-  const mode = getDataSourceMode("slo");
   return queryOptions({
-    queryKey: sloKeys.domainHistory(clusterId, mode, host, window),
-    queryFn: async ({ signal }) =>
-      (await getSLODomainHistory({ clusterId, host, timeRange: window }, signal)).history ?? [],
-    enabled: clusterDataAvailable(clusterId, mode) && host !== "",
+    queryKey: sloKeys.domainHistory(clusterId, host, window),
+    queryFn: async ({ signal }) => await getSLODomainHistory({ clusterId, host, timeRange: window }, signal),
+    enabled: clusterId !== "" && host !== "",
   });
 }
 
 /** 某个域名的延迟分布（展开行的「延迟」标签页用；只在标签页打开时取） */
 export function sloLatencyDistributionQuery(clusterId: string, domain: string, window: string) {
-  const mode = getDataSourceMode("slo");
   return queryOptions({
-    queryKey: sloKeys.latency(clusterId, mode, domain, window),
+    queryKey: sloKeys.latency(clusterId, domain, window),
     queryFn: ({ signal }) => getSLOLatencyDistribution({ clusterId, domain, timeRange: window }, signal),
-    enabled: clusterDataAvailable(clusterId, mode) && domain !== "",
+    enabled: clusterId !== "" && domain !== "",
+  });
+}
+
+/** 某个域名在查看窗口里的 5xx 按时间的分布（入口详情；取快照，与页面一起按 slow 刷新） */
+export function sloDomainErrorsQuery(clusterId: string, host: string, window: string) {
+  return queryOptions({
+    queryKey: sloKeys.errors(clusterId, host, window),
+    queryFn: ({ signal }) => getSLODomainErrors({ clusterId, host, timeRange: window }, signal),
+    refetchInterval: REFRESH.slow,
+    staleTime: REFRESH.slow,
+    enabled: clusterId !== "" && host !== "",
   });
 }
 
@@ -68,6 +88,9 @@ export function upsertSLOTargetMutation(clusterId: string) {
     mutationFn: (target: SLOTargetChange) => upsertSLOTarget({ clusterId, ...target }),
     onSuccess: (_saved, _target, _onMutateResult, context) => {
       void context.client.invalidateQueries({ queryKey: sloKeys.all });
+      // 结论句按目标判（「在目标内」「目标 300 毫秒」），目标改了要一起重取
+      void context.client.invalidateQueries({ queryKey: [...insightKeys.all, "slo"] });
+      void context.client.invalidateQueries({ queryKey: [...insightKeys.all, "slo.domain"] });
     },
   });
 }

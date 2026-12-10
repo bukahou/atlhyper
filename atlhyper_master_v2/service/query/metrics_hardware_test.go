@@ -324,37 +324,4 @@ func TestHardwareRow_DiskUsageUsesPrimaryDisk(t *testing.T) {
 	}
 }
 
-// 网络「错误」列只看真错误。虚拟接口的 drop 常态非零（组播噪声），
-// 实测 7 台全部 0.50/s —— 全黄等于没有信号。
-func TestNetErrCell_IgnoresDrops(t *testing.T) {
-	nets := []metrics.NodeNetwork{
-		{Interface: "lxc123", RxDropPerSec: 0.5},
-		{Interface: "eno1", RxDropPerSec: 0.2},
-	}
-	if cell := netErrCell(nets); cell.Status != model.HardwareGood {
-		t.Errorf("只有 drop 不该报警: %+v", cell)
-	}
-
-	withErr := []metrics.NodeNetwork{
-		{Interface: "eno1", RxErrPerSec: 0.3, RxDropPerSec: 5},
-	}
-	cell := netErrCell(withErr)
-	if cell.Status != model.HardwareWarn || cell.Value == nil || *cell.Value != 0.3 {
-		t.Errorf("有真错误要报警且只计 err: %+v", cell)
-	}
-}
-
-// PSI 阈值：K8s 节点上 cpu-some 常态 20–60%，50% 判 crit 会把正常节点标红。
-func TestPsiThresholds(t *testing.T) {
-	if c := pctCell(53.6, psiWarnPct, psiCritPct); c.Status != model.HardwareWarn {
-		t.Errorf("53.6%% PSI 应为 warn（明显高于同集群其他节点，但未到危险）: %+v", c)
-	}
-	if c := pctCell(5, psiWarnPct, psiCritPct); c.Status != model.HardwareGood {
-		t.Errorf("5%% PSI 应为 good: %+v", c)
-	}
-	if c := pctCell(85, psiWarnPct, psiCritPct); c.Status != model.HardwareCrit {
-		t.Errorf("85%% PSI 应为 crit: %+v", c)
-	}
-}
-
 func floatPtr(v float64) *float64 { return &v }

@@ -13,6 +13,7 @@ func TestParseTimeRangeMinutes(t *testing.T) {
 	}{
 		{"15m", 15, true},
 		{"24h", 1440, true},
+		{"7d", 7 * 1440, true}, // 界面的预设写成整天
 		{"720h", maxWindowMinutes, true},
 		{"8760h", maxWindowMinutes, true}, // 一年：按上限查
 		{"0m", 0, false},

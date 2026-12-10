@@ -4,17 +4,24 @@
 package ai
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/common/truncate"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/apm"
 )
 
 var log = logger.Module("AI-Chat")
@@ -49,13 +56,14 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 		dbMsgs = dbMsgs[recentTurnsStart(len(dbMsgs), maxHistoryMessages, func(i int) string { return dbMsgs[i].Role }):]
 	}
 
-	// 4. 转换为 LLM 消息格式
-	messages := buildLLMMessages(dbMsgs)
+	// 4. 转换为 LLM 消息格式：工具结果按这一次提问人的权限与保留期裁剪
+	messages := s.replayMessages(ctx, dbMsgs, req.Allow, time.Now())
 
-	// 5. 追加用户消息
+	// 5. 追加用户消息（现在的时刻、设备时区与回答的语言只附在发给模型的这一条里，落库的是原话）
+	content := modeltime.Localize(req.Message, askerZone(req.TimeZone)) + prompts.AskerLine(req.TimeZone, time.Now(), req.Language)
 	messages = append(messages, llm.Message{
 		Role:    "user",
-		Content: req.Message,
+		Content: content,
 	})
 
 	// 6. 持久化用户消息
@@ -69,27 +77,36 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 		log.Warn("持久化用户消息失败", "err", err)
 	}
 
-	// 7. 启动异步 Chat 循环（带全局超时）
+	// 7. 启动异步 Chat 循环（带全局超时）：工具按提问人本人当前的权限执行
+	caller := toolbase.Caller{
+		Actor:   toolbase.UserActor(req.UserID, req.Username, req.Level),
+		Channel: toolbase.ChannelChat,
+		Allow:   req.Allow,
+		Via:     toolbase.ViaConversation(req.ConversationID),
+		// 工具返回的时间与提问时那一行同一个时区（没给设备时区时那一行写 UTC）
+		TimeZone: askerZone(req.TimeZone),
+	}
 	chatCtx, cancel := context.WithTimeout(ctx, chatTimeout)
 	ch := make(chan *ChatChunk, 64)
 	go func() {
 		defer close(ch)
 		defer cancel()
-		s.chatLoop(chatCtx, req.ClusterID, req.ConversationID, req.Allow, messages, ch)
+		s.chatLoop(chatCtx, req.ClusterID, req.ConversationID, caller, messages, ch)
 	}()
 
 	return ch, nil
 }
 
 // chatLoop 多轮 Tool Calling 循环
-func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID int64, allow PermissionCheck, messages []llm.Message, ch chan<- *ChatChunk) {
+func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID int64, caller toolbase.Caller, messages []llm.Message, ch chan<- *ChatChunk) {
+	allow := caller.Allow
 	startTime := time.Now()
 
 	// 每次 Chat 从 DB 获取最新配置并创建 LLM Client（支持热更新）
 	roleCfg, err := s.loadAIConfigForRole(ctx, RoleChat)
 	if err != nil {
 		log.Warn("对话没有可用的 AI 配置", "err", err)
-		sendError(ch, configErrorCode(err))
+		sendErrorFor(ch, configErrorCode(err), err)
 		return
 	}
 
@@ -100,6 +117,20 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		return
 	}
 	defer llmClient.Close()
+
+	// 这次提问记一段 invoke_agent（每一轮问模型、每次工具调用都是它下面的段）
+	ctx, agent := startAgentSpan(ctx, apm.GenAIAgentInvestigate, roleCfg.Config, convID, "")
+	var agentErr error // 问模型失败的原因
+	finished := false
+	defer func() {
+		if !finished && agentErr == nil {
+			agentErr = ctx.Err() // 用户停止或对话整体超时
+		}
+		if !finished && agentErr == nil {
+			agentErr = llm.ErrStreamIncomplete // 没有正常收尾的其它出口
+		}
+		agent.end(agentErr)
+	}()
 
 	// 根据 Provider 上下文窗口创建 ContextManager
 	ctxMgr := NewContextManager(roleCfg.ContextWindow)
@@ -114,14 +145,16 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 
 	// 系统提示词在整个对话里逐字不变（缓存断点打在它上面）；轮次预算附在每轮最后一条工具结果上
 	systemPrompt := prompts.BuildChatPrompt(MaxToolCallsPerRound)
-	tools := s.tools.Definitions(allow) // 已注册 ∩ 调用者有权限
+	tools := s.toolDefinitions(caller) // 已注册 ∩ 调用者看得见 ∩ 通道放行
 
 	var finalText string      // 最终回答：最后一次调模型的正文（前几轮的正文已随各自的工具调用落库）
 	var totalToolCalls int    // 统计总指令数
 	var toolRounds int        // 统计有 Tool 调用的轮次（用户关心的）
 	var totalInputTokens int  // 累计输入 Token
 	var totalOutputTokens int // 累计输出 Token
+	var totalCacheRead int    // 累计输入里读缓存的部分（预算单独记）
 	callRound := 0            // 第几次调模型（流里的 round）
+	var cited []toolkit.Ref   // 成功的工具调用查过的对象（按先后），回答结束时取成「引用的数据」
 
 	// 用量记账：只要调过模型，不论成功、出错还是被中途停止都记一次（预算与对话统计）。
 	// 成功时在发 done 之前记，让前端收到 done 后重取的统计是新的；其余出口由 defer 兜底。
@@ -133,7 +166,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		}
 		acctCtx := context.WithoutCancel(ctx)
 		s.accumulateConversationStats(acctCtx, convID, totalInputTokens, totalOutputTokens, totalToolCalls)
-		s.RecordUsage(acctCtx, RoleChat, roleCfg.ProviderID, totalInputTokens, totalOutputTokens)
+		s.RecordUsage(acctCtx, RoleChat, roleCfg.ProviderID, llm.Usage{InputTokens: totalInputTokens, OutputTokens: totalOutputTokens, CacheReadInputTokens: totalCacheRead})
 	})
 	defer settleUsage()
 
@@ -144,8 +177,14 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		round := callRound
 		stream, err := llmClient.ChatStream(ctx, req)
 		if err != nil {
+			agentErr = err
+			if ctx.Err() != nil { // 用户停止或对话整体超时：不是提供商的问题
+				log.Info("对话被中止", "conv", convID, "err", ctx.Err())
+				return llm.StreamResult{}, false
+			}
 			code := ErrorCode(err)
 			log.Error("调用模型失败", "conv", convID, "provider", roleCfg.Provider, "code", code, "err", err)
+			s.markProviderError(ctx, roleCfg.ProviderID, code)
 			sendError(ch, code)
 			return llm.StreamResult{}, false
 		}
@@ -155,14 +194,17 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		if res.Usage != nil {
 			totalInputTokens += res.Usage.InputTokens
 			totalOutputTokens += res.Usage.OutputTokens
+			totalCacheRead += res.Usage.CacheReadInputTokens
 		}
 		if err != nil {
+			agentErr = err
 			switch {
 			case ctx.Err() != nil:
 				log.Info("对话被中止", "conv", convID, "err", ctx.Err())
 			default:
 				code := ErrorCode(err)
 				log.Error("模型的流出错", "conv", convID, "provider", roleCfg.Provider, "code", code, "err", err)
+				s.markProviderError(ctx, roleCfg.ProviderID, code)
 				sendError(ch, code)
 			}
 			return res, false
@@ -183,8 +225,14 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 	}
 
 	finish := func() {
-		s.persistFinalAssistantMessage(ctx, convID, finalText)
+		finished = true
+		refs := s.resolveRefs(ctx, clusterID, allow, cited)
+		if refs != nil {
+			ch <- &ChatChunk{Type: "refs", Refs: refs}
+		}
+		s.persistFinalAssistantMessage(ctx, convID, finalText, refs)
 		settleUsage()
+		s.clearProviderError(ctx, roleCfg.ProviderID) // 整轮对话成功：清掉之前留下的错误状态
 		ch <- &ChatChunk{
 			Type: "done",
 			Stats: &ChatStats{
@@ -236,21 +284,50 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		remaining := maxToolRounds - round - 1
 		for i := range toolCalls {
 			tc := toolCalls[i]
-			ch <- &ChatChunk{Type: "tool_call", Round: callRound, CallID: tc.ID, Tool: tc.Name, Params: tc.Params}
+			ch <- &ChatChunk{Type: "tool_call", Round: callRound, CallID: tc.ID, Tool: tc.Name, Params: tc.Params, Target: s.callTarget(ctx, clusterID, tc.Params)}
 
-			result, err := s.tools.Execute(ctx, clusterID, allow, &tc)
+			res, err := s.invokeTool(ctx, caller, clusterID, &tc)
 			isError := err != nil
-			if isError {
+			var result string
+			var stored *toolbase.Stored
+			var withheld *toolbase.Withheld
+			var held *toolbase.WithheldError
+			errorKind := ""
+			switch {
+			case errors.As(err, &held):
+				// 不交给 AI（没有执行）：模型拿到哪一类没交出、改看什么；页面按原因出文案；库里存占位（带要的权限与档）
+				result = held.Error()
+				w := held.Withheld
+				withheld = &w
+				stored = &toolbase.Stored{Access: held.Access, Label: held.Label, Withheld: &w, CreatedAt: time.Now()}
+			case isError:
 				result = fmt.Sprintf("Tool 执行失败: %v", err)
+				errorKind = toolErrorType(err)
+			default:
+				result = res.ForModel
+				cited = append(cited, res.Refs...)
+				// 带图的结果：图推给前端，模型只拿到那一句；存不存照留存策略
+				if len(res.Figure) > 0 {
+					ch <- &ChatChunk{Type: "figure", Round: callRound, CallID: tc.ID, Tool: tc.Name, Figure: res.Figure}
+				}
 			}
-			ch <- &ChatChunk{
+			chunk := &ChatChunk{
 				Type: "tool_result", Round: callRound, CallID: tc.ID, Tool: tc.Name,
-				Content: clipToolResult(result, 4000), IsError: isError,
+				Content: clipToolResult(result, 4000), IsError: isError, ErrorKind: errorKind, Withheld: withheld,
 			}
+			if res != nil {
+				chunk.Redacted, chunk.Narrowed = scrub.Total(res.Redactions), res.Narrowed.OrNil()
+			}
+			ch <- chunk
 
-			// 落库的是干净的结果；本次请求的记录里，本轮最后一条结果附上轮次预算（之后几轮原样保留，前缀不变）
-			toolResult := &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: clipToolResult(result, maxToolResult), IsError: isError}
-			s.persistToolResultMessage(ctx, convID, toolResult)
+			// 落库的是干净的结果（按留存策略：凭据档只存占位）；本次请求的记录里，本轮最后一条结果附上轮次预算（之后几轮原样保留，前缀不变）
+			toolResult := &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: clipToolResult(result, maxToolResult), IsError: isError, ErrorKind: errorKind}
+			if res != nil {
+				st := res.Stored(time.Now())
+				st.Content = clipToolResult(st.Content, maxToolResult)
+				stored = &st
+			}
+			s.persistToolResultMessage(ctx, convID, toolResult, stored)
 			inRequest := *toolResult
 			if i == len(toolCalls)-1 {
 				inRequest.Content += roundBudgetHint(remaining)
@@ -259,14 +336,32 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		}
 	}
 
-	// 轮次用尽：最后一次调模型不给工具，强制给出文字结论（最后一条工具结果上已附「已用完」）
-	res, ok := readRound(&llm.Request{SystemPrompt: systemPrompt, Messages: fit(), Tools: nil})
-	if !ok {
-		return
+	// 轮次用尽：工具清单照旧给（中途换清单会让之前各轮的思考块失效，Anthropic 直接 400），最后一条工具结果上已附「已用完」。
+	// 模型还要调工具时不执行、回它「已用完」，再要一次文字结论（至多一次）
+	for attempt := 0; ; attempt++ {
+		res, ok := readRound(&llm.Request{SystemPrompt: systemPrompt, Messages: fit(), Tools: tools})
+		if !ok {
+			return
+		}
+		if len(res.ToolCalls) == 0 || attempt > 0 {
+			finalText = res.Text
+			finish()
+			return
+		}
+		messages = append(messages, llm.Message{Role: "assistant", Content: res.Text, ToolCalls: res.ToolCalls, ProviderTurn: res.ProviderTurn})
+		s.persistAssistantWithToolCalls(ctx, convID, res.Text, res.ToolCalls)
+		for _, tc := range res.ToolCalls {
+			ch <- &ChatChunk{Type: "tool_call", Round: callRound, CallID: tc.ID, Tool: tc.Name, Params: tc.Params, Target: s.callTarget(ctx, clusterID, tc.Params)}
+			refused := &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: toolBudgetSpent, IsError: true}
+			ch <- &ChatChunk{Type: "tool_result", Round: callRound, CallID: tc.ID, Tool: tc.Name, Content: toolBudgetSpent, IsError: true}
+			s.persistToolResultMessage(ctx, convID, refused, nil)
+			messages = append(messages, llm.Message{Role: "tool", ToolResult: refused})
+		}
 	}
-	finalText = res.Text
-	finish()
 }
+
+// toolBudgetSpent 轮次用尽后模型仍调工具时回给它的话（不执行）
+const toolBudgetSpent = "工具调用次数已用完，这次调用没有执行。请根据已获取的信息直接给出结论。"
 
 // roundBudgetHint 附在一轮最后一条工具结果上的轮次预算（系统提示词保持逐字不变）
 func roundBudgetHint(remaining int) string {
@@ -276,9 +371,26 @@ func roundBudgetHint(remaining int) string {
 	return fmt.Sprintf("\n\n[系统提示] 你还有 %d 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。", remaining)
 }
 
-// persistFinalAssistantMessage 持久化最终的 assistant 消息（纯文本回答）
+// refsTimeout 回答结束时取引用的上限（多数在内存与库里，毫秒级；Pod 的内存曲线经 Agent 取，超时就不带曲线）
+const refsTimeout = 5 * time.Second
+
+// resolveRefs 没有注入取法、或没有查过任何对象时为 nil（不发 refs 分段、不存）
+func (s *aiServiceImpl) resolveRefs(ctx context.Context, clusterID string, allow PermissionCheck, cited []toolkit.Ref) *model.ChatRefs {
+	if s.refs == nil || len(cited) == 0 {
+		return nil
+	}
+	rctx, cancel := context.WithTimeout(ctx, refsTimeout)
+	defer cancel()
+	refs := s.refs.ResolveRefs(rctx, clusterID, allow, cited)
+	if len(refs.Refs) == 0 && len(refs.Actions) == 0 {
+		return nil
+	}
+	return &refs
+}
+
+// persistFinalAssistantMessage 持久化最终的 assistant 消息（纯文本回答，带引用时一起存）
 // tool_use 相关的 assistant 消息已在 persistAssistantWithToolCalls 中保存
-func (s *aiServiceImpl) persistFinalAssistantMessage(ctx context.Context, convID int64, content string) {
+func (s *aiServiceImpl) persistFinalAssistantMessage(ctx context.Context, convID int64, content string, refs *model.ChatRefs) {
 	// 只有当有内容时才保存（避免空消息）
 	if content != "" {
 		msg := &database.AIMessage{
@@ -286,6 +398,13 @@ func (s *aiServiceImpl) persistFinalAssistantMessage(ctx context.Context, convID
 			Role:           "assistant",
 			Content:        content,
 			CreatedAt:      time.Now(),
+		}
+		if refs != nil {
+			if b, err := json.Marshal(refs); err == nil {
+				msg.Refs = string(b)
+			} else {
+				log.Warn("引用序列化失败", "conv", convID, "err", err)
+			}
 		}
 
 		if err := s.msgRepo.Create(ctx, msg); err != nil {
@@ -332,18 +451,14 @@ func (s *aiServiceImpl) accumulateConversationStats(ctx context.Context, convID 
 	}
 }
 
-// persistToolResultMessage 持久化 tool 结果消息
+// persistToolResultMessage 持久化 tool 结果消息（stored 为 nil = 失败或没执行的说明）
 // Anthropic 要求 tool_use 后必须有 tool_result，所以必须保存以便历史加载
-func (s *aiServiceImpl) persistToolResultMessage(ctx context.Context, convID int64, toolResult *llm.ToolResult) {
-	// 用 JSON 存储 tool_result 结构
-	trJSON, _ := json.Marshal(toolResult)
-	msg := &database.AIMessage{
-		ConversationID: convID,
-		Role:           "tool",
-		Content:        string(trJSON), // tool_result JSON
-		CreatedAt:      time.Now(),
+func (s *aiServiceImpl) persistToolResultMessage(ctx context.Context, convID int64, toolResult *llm.ToolResult, stored *toolbase.Stored) {
+	msg, err := toolMessageRow(convID, *toolResult, stored, time.Now())
+	if err != nil {
+		log.Warn("序列化 tool 结果失败", "err", err)
+		return
 	}
-
 	if err := s.msgRepo.Create(ctx, msg); err != nil {
 		log.Warn("持久化 tool 结果消息失败", "err", err)
 	}
@@ -369,13 +484,53 @@ func (s *aiServiceImpl) persistAssistantWithToolCalls(ctx context.Context, convI
 	}
 }
 
-// buildLLMMessages 将 DB 消息转换为 LLM 消息格式
-func buildLLMMessages(dbMsgs []*database.AIMessage) []llm.Message {
-	messages := make([]llm.Message, 0, len(dbMsgs))
-	for _, m := range dbMsgs {
-		messages = append(messages, decodeStoredMessage(m))
+// storedToolResult 库里 tool 消息的形态：工具结果 + 回答里的图（没有图时不写这个键）
+type storedToolResult struct {
+	*llm.ToolResult
+	Figure json.RawMessage `json:"figure,omitempty"`
+	// ViewAt 没交给 AI 的一步：人到资源页上哪个对象去看（随占位存下）
+	ViewAt *model.AIToolViewAt `json:"viewAt,omitempty"`
+}
+
+// storedRefs 库里最终回答带的引用；没有或解析不了为 nil
+func storedRefs(m *database.AIMessage) *model.ChatRefs {
+	if m.Role != "assistant" || m.Refs == "" {
+		return nil
 	}
-	return messages
+	var refs model.ChatRefs
+	if err := json.Unmarshal([]byte(m.Refs), &refs); err != nil {
+		log.Warn("库里的引用解析失败", "message", m.ID, "err", err)
+		return nil
+	}
+	return &refs
+}
+
+// storedFigure 库里一条 tool 消息带的图；没有为 nil
+func storedFigure(m *database.AIMessage) json.RawMessage {
+	if m.Role != "tool" || m.Content == "" {
+		return nil
+	}
+	var s struct {
+		Figure json.RawMessage `json:"figure"`
+	}
+	if json.Unmarshal([]byte(m.Content), &s) != nil || len(s.Figure) == 0 {
+		return nil
+	}
+	return s.Figure
+}
+
+// storedViewAt 库里一条没交给 AI 的工具结果存下的「到资源页查看」；没有为 nil
+func storedViewAt(m *database.AIMessage) *model.AIToolViewAt {
+	if m.Role != "tool" || m.Content == "" {
+		return nil
+	}
+	var s struct {
+		ViewAt *model.AIToolViewAt `json:"viewAt"`
+	}
+	if json.Unmarshal([]byte(m.Content), &s) != nil {
+		return nil
+	}
+	return s.ViewAt
 }
 
 // decodeStoredMessage 库里的一条消息 → 结构化形态：assistant 的工具调用、tool 消息的结果在库里以 JSON 存放。
@@ -407,7 +562,51 @@ func sendError(ch chan<- *ChatChunk, code string) {
 	ch <- &ChatChunk{Type: "error", Code: code, Content: errorSummary(code)}
 }
 
+// sendErrorFor 同 sendError；额度用完时另带是哪个用途、哪个周期、什么时候恢复（从错误的结构化字段取）
+func sendErrorFor(ch chan<- *ChatChunk, code string, err error) {
+	chunk := &ChatChunk{Type: "error", Code: code, Content: errorSummary(code)}
+	var exhausted *BudgetExhaustedError
+	if errors.As(err, &exhausted) {
+		e := exhausted.Exhaustion
+		chunk.Budget = &e
+	}
+	ch <- chunk
+}
+
 // clipToolResult 工具结果按字符截断后交给模型
 func clipToolResult(s string, maxLen int) string {
 	return truncate.Runes(s, maxLen, "...(已截断)")
+}
+
+// toolDefinitions 发给模型的工具清单（底座没接上时一个也不给）
+func (s *aiServiceImpl) toolDefinitions(c toolbase.Caller) []llm.ToolDefinition {
+	if s.base == nil {
+		return nil
+	}
+	return s.base.Definitions(c)
+}
+
+// invokeTool 经底座执行一次工具调用（记一段链路）；底座没接上时拒绝
+func (s *aiServiceImpl) invokeTool(ctx context.Context, c toolbase.Caller, clusterID string, tc *llm.ToolCall) (*toolbase.Result, error) {
+	var res *toolbase.Result
+	_, err := runTracedTool(ctx, tc, func(ctx context.Context, tc *llm.ToolCall) (string, error) {
+		if s.base == nil {
+			return "", fmt.Errorf("%w：工具底座没有接上", toolkit.ErrUnknownTool)
+		}
+		r, err := s.base.Invoke(ctx, c, toolbase.Call{ClusterID: clusterID, CallID: tc.ID, Name: tc.Name, Params: tc.Params})
+		if err != nil {
+			return "", err
+		}
+		res = r
+		return r.ForModel, nil
+	})
+	return res, err
+}
+
+// askerZone 提问人的时区：没给设备时区时按 UTC（与提问时那一行同一个说法）
+func askerZone(loc *time.Location) *time.Location {
+	if loc == nil {
+		return time.UTC
+	}
+	return loc
 }

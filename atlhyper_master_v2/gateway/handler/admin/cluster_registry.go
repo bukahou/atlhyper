@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 )
@@ -30,6 +31,25 @@ type ClusterRegistryOps interface {
 	UpdateClusterProfile(ctx context.Context, clusterID string, req *model.UpdateClusterProfileRequest) error
 	IssueClusterToken(ctx context.Context, clusterID string) (*model.ClusterTokenIssued, error)
 	UnregisterCluster(ctx context.Context, clusterID string) error
+}
+
+// clusterRowResponse 写操作的响应：带上该集群最新的那一行（读回失败时没有 data）
+type clusterRowResponse struct {
+	Message string                     `json:"message"`
+	Data    *model.ClusterRegistryItem `json:"data,omitempty"`
+}
+
+// clusterRegistryListResponse 集群管理页的全部行
+type clusterRegistryListResponse struct {
+	Message string                      `json:"message"`
+	Data    []model.ClusterRegistryItem `json:"data"`
+	Total   int                         `json:"total"`
+}
+
+// clusterTokenResponse 令牌签发的响应
+type clusterTokenResponse struct {
+	Message string                    `json:"message"`
+	Data    *model.ClusterTokenIssued `json:"data"`
 }
 
 // ClusterRegistryHandler 集群注册表管理 Handler
@@ -61,11 +81,7 @@ func (h *ClusterRegistryHandler) List(w http.ResponseWriter, r *http.Request) {
 		items = []model.ClusterRegistryItem{}
 	}
 
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    items,
-		"total":   len(items),
-	})
+	handler.WriteJSON(w, http.StatusOK, clusterRegistryListResponse{Message: "获取成功", Data: items, Total: len(items)})
 }
 
 // Register 登记集群
@@ -86,6 +102,8 @@ func (h *ClusterRegistryHandler) Register(w http.ResponseWriter, r *http.Request
 		h.writeOpsError(w, "登记集群失败", err)
 		return
 	}
+	// 集群 ID 在请求体里、不在路径上：交给审计当对象（与修改、注销时路径上的 {clusterId} 同一种写法）
+	middleware.RecordAuditTarget(r.Context(), "", req.ClusterID)
 
 	handler.WriteJSON(w, http.StatusCreated, h.withCurrentRow(r.Context(), "已登记", req.ClusterID))
 }
@@ -129,10 +147,7 @@ func (h *ClusterRegistryHandler) IssueToken(w http.ResponseWriter, r *http.Reque
 
 	// 响应体里有令牌明文：不允许浏览器或中间代理缓存
 	w.Header().Set("Cache-Control", "no-store")
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "已签发",
-		"data":    issued,
-	})
+	handler.WriteJSON(w, http.StatusOK, clusterTokenResponse{Message: "已签发", Data: issued})
 }
 
 // Unregister 删除登记（令牌随之失效；不删除该集群的历史数据）
@@ -156,17 +171,13 @@ func (h *ClusterRegistryHandler) Unregister(w http.ResponseWriter, r *http.Reque
 // withCurrentRow 写操作成功后的响应：带上该集群最新的那一行，前端不必再拉一次列表。
 //
 // 读回失败不改变结果 —— 写入已经生效，这时报错会让调用方误以为没写进去；只是不带 data。
-func (h *ClusterRegistryHandler) withCurrentRow(ctx context.Context, message, clusterID string) map[string]interface{} {
-	response := map[string]interface{}{"message": message}
+func (h *ClusterRegistryHandler) withCurrentRow(ctx context.Context, message, clusterID string) clusterRowResponse {
 	item, err := h.querySvc.GetClusterRegistryItem(ctx, clusterID)
 	if err != nil {
 		clusterRegistryLog.Warn("写入成功，但读回集群信息失败", "cluster", clusterID, "err", err)
-		return response
+		return clusterRowResponse{Message: message}
 	}
-	if item != nil {
-		response["data"] = item
-	}
-	return response
+	return clusterRowResponse{Message: message, Data: item}
 }
 
 // writeOpsError 把 service 返回的错误映射为状态码。

@@ -23,7 +23,7 @@ func (m *mockStore) SetSnapshot(clusterID string, snapshot *cluster.ClusterSnaps
 	return nil
 }
 func (m *mockStore) GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error) { return nil, nil }
-func (m *mockStore) UpdateHeartbeat(clusterID string) error                         { return nil }
+func (m *mockStore) UpdateHeartbeat(clusterID, version string) error                { return nil }
 func (m *mockStore) GetAgentStatus(clusterID string) (*agentmodel.AgentStatus, error) {
 	return nil, nil
 }
@@ -110,16 +110,26 @@ func (m *mockAIOpsEngine) GetIncidents(ctx context.Context, opts aiops.IncidentQ
 func (m *mockAIOpsEngine) GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail {
 	return nil
 }
+func (m *mockAIOpsEngine) GetClusterRiskSeries(ctx context.Context, clusterID string, since time.Time) ([]aiops.RiskPoint, error) {
+	return nil, nil
+}
+func (m *mockAIOpsEngine) GetIncidentSignals(ctx context.Context, incidentID string) ([]aiops.MemberSignal, error) {
+	return nil, nil
+}
 func (m *mockAIOpsEngine) GetIncidentStats(ctx context.Context, clusterID string, since time.Time) *aiops.IncidentStats {
 	return nil
 }
-func (m *mockAIOpsEngine) GetIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) []*aiops.IncidentPattern {
-	return nil
+func (m *mockAIOpsEngine) GetIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*aiops.IncidentPattern, error) {
+	return nil, nil
 }
 func (m *mockAIOpsEngine) SubscribeTransitions(func(aiops.IncidentTransition)) {}
-func (m *mockAIOpsEngine) SubscribeLinks(func(aiops.IncidentLink))             {}
-func (m *mockAIOpsEngine) Start(ctx context.Context) error                     { return nil }
-func (m *mockAIOpsEngine) Stop() error                                         { return nil }
+func (m *mockAIOpsEngine) RecordExternalTransition(context.Context, aiops.IncidentTransition, *aiops.SubjectRisk) {
+}
+func (m *mockAIOpsEngine) SubscribeLinks(func(aiops.IncidentLink)) {}
+func (m *mockAIOpsEngine) SubscribeCoGroups(func(aiops.IncidentCoGroupMember)) {}
+func (m *mockAIOpsEngine) CoGroupHold(string) aiops.CoGroupHold { return aiops.CoGroupHold{} }
+func (m *mockAIOpsEngine) Start(ctx context.Context) error         { return nil }
+func (m *mockAIOpsEngine) Stop() error                             { return nil }
 
 var _ aiops.Engine = (*mockAIOpsEngine)(nil)
 
@@ -179,11 +189,6 @@ func (m *mockAIProviderRepo) UpdateStatus(ctx context.Context, id int64, status,
 	return nil
 }
 
-type mockAISettingsRepo struct{}
-
-func (m *mockAISettingsRepo) Get(ctx context.Context) (*database.AISettings, error)      { return nil, nil }
-func (m *mockAISettingsRepo) Update(ctx context.Context, cfg *database.AISettings) error { return nil }
-
 type mockAIModelRepo struct{}
 
 func (m *mockAIModelRepo) Create(ctx context.Context, mod *database.AIProviderModel) error {
@@ -215,7 +220,7 @@ func (m *mockAIBudgetRepo) Upsert(ctx context.Context, budget *database.AIRoleBu
 	return nil
 }
 func (m *mockAIBudgetRepo) Delete(ctx context.Context, role string) error { return nil }
-func (m *mockAIBudgetRepo) IncrementUsage(ctx context.Context, role string, inputTokens, outputTokens int) error {
+func (m *mockAIBudgetRepo) IncrementUsage(ctx context.Context, role string, usage database.AIBudgetUsage) error {
 	return nil
 }
 func (m *mockAIBudgetRepo) ResetDailyUsage(ctx context.Context, role string) error   { return nil }
@@ -237,6 +242,9 @@ func (m *mockAIReportRepo) ListRecent(ctx context.Context, role string, limit, o
 	return nil, 0, nil
 }
 func (m *mockAIReportRepo) CountByClusterAndRole(ctx context.Context, clusterID, role string, since time.Time) (int, error) {
+	return 0, nil
+}
+func (m *mockAIReportRepo) ClearStepContentBefore(context.Context, time.Time) (int64, error) {
 	return 0, nil
 }
 func (m *mockAIReportRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
@@ -261,7 +269,6 @@ func TestNewQueryService_AllDeps(t *testing.T) {
 	auditRepo := &mockAuditRepo{}
 	commandRepo := &mockCommandRepo{}
 	aiProviderRepo := &mockAIProviderRepo{}
-	aiSettingsRepo := &mockAISettingsRepo{}
 	aiModelRepo := &mockAIModelRepo{}
 	aiBudgetRepo := &mockAIBudgetRepo{}
 	aiReportRepo := &mockAIReportRepo{}
@@ -276,7 +283,6 @@ func TestNewQueryService_AllDeps(t *testing.T) {
 			Audit:      auditRepo,
 			Command:    commandRepo,
 			AIProvider: aiProviderRepo,
-			AISettings: aiSettingsRepo,
 			AIModel:    aiModelRepo,
 			AIBudget:   aiBudgetRepo,
 			AIReport:   aiReportRepo,
@@ -296,12 +302,9 @@ func TestNewQueryService_AllDeps(t *testing.T) {
 		"OverviewQuery.eventRepo":   svc.OverviewQuery.eventRepo == eventRepo,
 		"AdminQuery.eventRepo":      svc.AdminQuery.eventRepo == eventRepo,
 		"AdminQuery.auditRepo":      svc.AdminQuery.auditRepo == auditRepo,
-		"AdminQuery.commandRepo":    svc.AdminQuery.commandRepo == commandRepo,
 		"AdminQuery.aiProviderRepo": svc.AdminQuery.aiProviderRepo == aiProviderRepo,
-		"AdminQuery.aiSettingsRepo": svc.AdminQuery.aiSettingsRepo == aiSettingsRepo,
 		"AdminQuery.aiModelRepo":    svc.AdminQuery.aiModelRepo == aiModelRepo,
 		"AdminQuery.aiBudgetRepo":   svc.AdminQuery.aiBudgetRepo == aiBudgetRepo,
-		"AdminQuery.aiReportRepo":   svc.AdminQuery.aiReportRepo == aiReportRepo,
 	}
 	for name, ok := range checks {
 		if !ok {
@@ -310,7 +313,7 @@ func TestNewQueryService_AllDeps(t *testing.T) {
 	}
 	// 10 个小服务都已构造（方法经嵌入提升，任何一个为 nil 都会在调用时 panic）
 	if svc.K8sQuery == nil || svc.OTelQuery == nil || svc.SLOQuery == nil || svc.AIOpsQuery == nil ||
-		svc.OverviewQuery == nil || svc.AdminQuery == nil || svc.DeployQuery == nil || svc.UserQuery == nil ||
+		svc.OverviewQuery == nil || svc.AdminQuery == nil || svc.GitHubQuery == nil || svc.UserQuery == nil ||
 		svc.ClusterRegistryQuery == nil || svc.NotifyQuery == nil {
 		t.Error("有功能域小服务没有构造")
 	}
@@ -334,7 +337,6 @@ func TestNewQueryService_OptionalNil(t *testing.T) {
 			Audit:      &mockAuditRepo{},
 			Command:    &mockCommandRepo{},
 			AIProvider: &mockAIProviderRepo{},
-			AISettings: &mockAISettingsRepo{},
 			AIModel:    &mockAIModelRepo{},
 			AIBudget:   &mockAIBudgetRepo{},
 			AIReport:   &mockAIReportRepo{},

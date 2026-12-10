@@ -1,0 +1,126 @@
+"use client";
+
+/**
+ * 日志正文（要 logs.read）：最新的在上面，点一行展开看服务、来源、所在请求与字段；「加载更早的」按后端给的下一页往前翻（到上限为止）。
+ * 展开一行或往前翻时列表暂停刷新（时间窗按后端给的起止固定住），顶上写明并给「回到最新」。
+ */
+import { useState } from "react";
+import { rowTime } from "@/ui/format/time";
+import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
+import type { LogEntry, LogQueryResult } from "@/types/model/log";
+import { useI18n } from "@/i18n/context";
+import { useCan } from "@/hooks/useCan";
+import { fill } from "@/ui/format/template";
+import { grouped } from "@/ui/format/number";
+import { Btn, Tag } from "@/ui/primitives/basic";
+import { logLevelTone } from "@/ui/logs/log-level";
+import { Kv } from "@/ui/primitives/layout";
+import { Locked } from "@/ui/states/Locked";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+
+function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onToggle: () => void; withDate: boolean }) {
+  const { t } = useI18n();
+  const s = t.ui.logs;
+  const attrs = Object.entries(e.attributes ?? {});
+  return (
+    <>
+      <button type="button" className={`logrow${open ? " open" : ""}${withDate ? " dated" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
+        <span className="num">{rowTime(e.timestamp, withDate, true)}</span>
+        <Tag tone={logLevelTone(e.level)}>{s.levels[e.level] ?? e.severity}</Tag>
+        <span className="mono mut">{e.serviceName}</span>
+        <code>{e.body}</code>
+      </button>
+      {open && (
+        <div className="logdetail">
+          <Kv
+            rows={[
+              [s.fields.time, <span key="t" className="mono">{e.timestamp}</span>],
+              [s.fields.service, <span key="s" className="mono">{e.serviceName || "—"}</span>],
+              [s.fields.scope, <span key="c" className="mono">{e.scopeName || "—"}</span>],
+              [s.fields.trace, <span key="r" className="mono">{e.traceId || "—"}</span>],
+              ...(attrs.length > 0 ? ([[s.fields.attributes, <span key="a" className="mono">{attrs.map(([k, v]) => `${k}=${v}`).join(" · ")}</span>]] as [string, React.ReactNode][]) : []),
+            ]}
+          />
+          <div className="codeblk wrapblk">{e.body}</div>
+        </div>
+      )}
+    </>
+  );
+}
+
+type Pages = InfiniteData<LogQueryResult, unknown>;
+
+/**
+ * paused：暂停时这段时间的终点（后端给的 window.to），实时时为 null。
+ * onPause：展开一行时先暂停（已暂停时不做什么）；onMore：往前翻一页（实时时先暂停再翻）；onResume：回到最新
+ */
+export function LogList({
+  query,
+  paused,
+  onPause,
+  onMore,
+  onResume,
+  withDate,
+}: {
+  query: UseInfiniteQueryResult<Pages>;
+  paused: string | null;
+  onPause: () => void;
+  onMore: () => void;
+  onResume: () => void;
+  withDate: boolean;
+}) {
+  const { t } = useI18n();
+  const s = t.ui.logs;
+  const can = useCan();
+  const [open, setOpen] = useState<string | null>(null);
+  if (!can("logs.read")) {
+    return (
+      <section className="card c9">
+        <div className="card-bd" style={{ paddingTop: 16 }}>
+          <Locked need="logs.read" />
+        </div>
+      </section>
+    );
+  }
+  const pages = query.data?.pages ?? [];
+  const rows = pages.flatMap((p) => p.logs);
+  const first = pages[0];
+  const last = pages[pages.length - 1];
+  const total = first?.total ?? 0;
+  // 后端不再给下一页、而这段时间里还有更多：到了能翻的上限
+  const capped = last !== undefined && last.nextOffset == null && rows.length < total;
+  return (
+    <section className="card c9">
+      <header className="card-hd">
+        <h2>{s.list.title}</h2>
+        <span>{first && total > rows.length ? fill(s.list.shown, { total: grouped(total), count: grouped(rows.length) }) : s.list.hint}</span>
+      </header>
+      {paused !== null && (
+        <div className="card-bd alignrow">
+          <span className="mut">{fill(s.list.paused, { to: rowTime(paused, withDate) })}</span>
+          <Btn small onClick={() => { setOpen(null); onResume(); }}>{s.list.resume}</Btn>
+        </div>
+      )}
+      <QueryBlock signal="logs" query={query} requireCluster isEmpty={(d) => d.pages[0].logs.length === 0} empty={s.list.empty}>
+        {() => (
+          <>
+            {rows.map((e, i) => {
+              const key = `${e.timestamp}-${e.spanId}-${i}`;
+              const toggle = () => {
+                if (open !== key) onPause();
+                setOpen(open === key ? null : key);
+              };
+              return <Row key={key} e={e} open={open === key} onToggle={toggle} withDate={withDate} />;
+            })}
+            {(query.hasNextPage || (paused === null && first?.nextOffset != null)) && (
+              <div className="card-bd">
+                <Btn small onClick={onMore} disabled={query.isFetchingNextPage}>{s.list.more}</Btn>
+              </div>
+            )}
+            {capped && <div className="card-bd mut2 sm">{fill(s.list.capped, { max: grouped(last.maxRows ?? rows.length) })}</div>}
+          </>
+        )}
+      </QueryBlock>
+    </section>
+  );
+}

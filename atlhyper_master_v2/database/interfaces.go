@@ -17,6 +17,9 @@ type DB struct {
 	Audit          AuditRepository
 	User           UserRepository
 	UserIdentity   UserIdentityRepository
+	ServiceAccount ServiceAccountRepository // 服务账号与访问令牌的接口定义见 interfaces_service_account.go
+	APIToken       APITokenRepository
+	AuthSessions   AuthSessionRepository // 网页登录的会话与刷新令牌，接口定义见 interfaces_auth_session.go
 	Event          ClusterEventRepository
 	NotifyPolicy   NotifyPolicyRepository // 通知模块六个仓库的接口定义见 interfaces_notify.go
 	NotifyAlert    NotifyAlertRepository
@@ -25,29 +28,55 @@ type DB struct {
 	NotifyRule     NotifyRuleRepository
 	NotifySilence  NotifySilenceRepository
 	NotifySMTP     NotifySMTPRepository
-	Cluster        ClusterRepository
-	Command        CommandHistoryRepository
-	Settings       SettingsRepository
-	AIConversation AIConversationRepository
-	AIMessage      AIMessageRepository
-	AIProvider     AIProviderRepository
-	AISettings     AISettingsRepository
-	AIModel        AIProviderModelRepository
-	SLO            SLORepository
+	NotifyNotice   NotifyNoticeRepository   // 说明类消息（认领、方案的结果），接口定义见 interfaces_notify_notice.go
+	NotifyDetector NotifyDetectorRepository // 系统自带检测的开关，接口定义见 interfaces_notify_detector.go
+	Profile        ProfileRepository        // 按需剖析的结果，接口定义见 interfaces_profile.go
+	CapacityResult CapacityResultRepository // 容量的计算结果，接口定义见 interfaces_capacity.go
+	ErrorGroups    ErrorGroupRepository     // 错误合并的种类与每一回，接口定义见 interfaces_error_group.go
+	ProbeTarget    ProbeTargetRepository    // 外部探测的配置，接口定义见 interfaces_probe_target.go
+	// EntryComponents 入口路径上的共用组件（按集群的清单，接口定义见 interfaces_entry_component.go）
+	EntryComponents EntryComponentRepository
+	Cluster         ClusterRepository
+	Command         CommandHistoryRepository
+	Settings        SettingsRepository
+	AIConversation  AIConversationRepository
+	AIMessage       AIMessageRepository
+	AIProvider      AIProviderRepository
+	AIModel         AIProviderModelRepository
+	SLO             SLORepository
 
 	AIOpsBaseline AIOpsBaselineRepository
 	AIOpsGraph    AIOpsGraphRepository
 	AIOpsIncident AIOpsIncidentRepository
+	// AIOpsRiskHistory 集群风险分的历史（接口定义见 interfaces_risk_history.go）
+	AIOpsRiskHistory AIOpsRiskHistoryRepository
+	// ActionPlans 方案（接口定义见 interfaces_action_plan.go）
+	ActionPlans ActionPlanRepository
+	// IncidentOwners 事件的处理人（接口定义见 interfaces_incident_owner.go）
+	IncidentOwners IncidentOwnerRepository
+	// AIAutonomy AtlHyper 能做到哪一步（接口定义见 interfaces_ai_autonomy.go）
+	AIAutonomy AIAutonomyRepository
+	// AlertConditions 告警条件（接口定义见 interfaces_alert_condition.go）
+	AlertConditions AlertConditionRepository
+	// Postmortems 复盘（接口定义见 interfaces_postmortem.go）
+	Postmortems IncidentPostmortemRepository
+	// TracedServiceWorkloads 链路服务名与 Deployment 的对应（接口定义见 interfaces_traced_service_workload.go）
+	TracedServiceWorkloads TracedServiceWorkloadRepository
 
 	AIRoleBudget AIRoleBudgetRepository
 	AIReport     AIReportRepository
 
 	GitHubInstall GitHubInstallationRepository
 	RepoConfig    RepoConfigRepository
-	DeployConfig  DeployConfigRepository
-	DeployHistory DeployHistoryRepository
+	RepoServices  RepoServiceRepository
+	ChangeEvents  ChangeEventRepository // 接口定义见 interfaces_change.go
+	// NodeBoots 节点上次见到的开机编号与内核版本（接口定义见 interfaces_node_boot.go）
+	NodeBoots NodeBootRepository
 
 	Conn *sql.DB // 导出供 repo 包使用
+
+	// SchemaVersion 启动时迁移完成后的表结构版本（关于页显示）
+	SchemaVersion int64
 }
 
 // Close 关闭数据库连接
@@ -66,16 +95,25 @@ type AuditRepository interface {
 	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
 }
 
-// UserRepository 用户接口
+// UserRepository 用户接口。
+//
+// users 表里人与服务账号共用（kind 区分）：按 id、按用户名读单个账号不分种类；
+// 建号、修改、删除、列表、密码登录只作用于人（服务账号另见 ServiceAccountRepository）。
 type UserRepository interface {
+	// Create 建一个人的账号（种类一律为 human，调用方给的不作数），成功后回填 ID
 	Create(ctx context.Context, user *User) error
+	// Update 只改人的账号；id 是服务账号时什么也不改
 	Update(ctx context.Context, user *User) error
+	// Delete 只删人的账号；id 是服务账号时什么也不删
 	Delete(ctx context.Context, id int64) error
+	// GetByID 任何种类；不存在返回 (nil, nil)
 	GetByID(ctx context.Context, id int64) (*User, error)
+	// GetByUsername 任何种类（判重名用）；不存在返回 (nil, nil)
 	GetByUsername(ctx context.Context, username string) (*User, error)
-	// GetByUsernameForPasswordLogin 密码登录专用：外部身份账号视为不存在
+	// GetByUsernameForPasswordLogin 密码登录专用：外部身份账号与服务账号视为不存在
 	GetByUsernameForPasswordLogin(ctx context.Context, username string) (*User, error)
-	List(ctx context.Context) ([]*User, error)
+	// ListHumans 人的账号（不含服务账号）
+	ListHumans(ctx context.Context) ([]*User, error)
 	UpdateLastLogin(ctx context.Context, id int64, ip string) error
 }
 
@@ -164,6 +202,8 @@ type AIConversationRepository interface {
 	Delete(ctx context.Context, id int64) error
 	GetByID(ctx context.Context, id int64) (*AIConversation, error)
 	ListByUser(ctx context.Context, userID int64, limit, offset int) ([]*AIConversation, error)
+	// DeleteInactiveBefore 最后一次提问（updated_at）早于 before 的对话连同消息一起删，返回删了几个对话
+	DeleteInactiveBefore(ctx context.Context, before time.Time) (int64, error)
 }
 
 // AIMessageRepository AI 消息接口
@@ -171,13 +211,15 @@ type AIMessageRepository interface {
 	Create(ctx context.Context, msg *AIMessage) error
 	ListByConversation(ctx context.Context, convID int64) ([]*AIMessage, error)
 	DeleteByConversation(ctx context.Context, convID int64) error
+	// ClearToolContentBefore 早于 before 的内容档工具结果清原文（行保留），返回清了几行
+	ClearToolContentBefore(ctx context.Context, before time.Time) (int64, error)
 }
 
 // AIProviderRepository AI 提供商配置接口
 type AIProviderRepository interface {
 	Create(ctx context.Context, p *AIProvider) error
 	Update(ctx context.Context, p *AIProvider) error
-	Delete(ctx context.Context, id int64) error // 软删除
+	Delete(ctx context.Context, id int64) error // 软删除，同时清空 API Key（没有恢复已删除的入口，再用要重新添加）
 	GetByID(ctx context.Context, id int64) (*AIProvider, error)
 	List(ctx context.Context) ([]*AIProvider, error) // deleted_at IS NULL
 
@@ -188,12 +230,6 @@ type AIProviderRepository interface {
 	// 统计更新
 	IncrementUsage(ctx context.Context, id int64, requests, tokens int64, cost float64) error
 	UpdateStatus(ctx context.Context, id int64, status, errorMsg string) error
-}
-
-// AISettingsRepository AI 全局设置接口
-type AISettingsRepository interface {
-	Get(ctx context.Context) (*AISettings, error)
-	Update(ctx context.Context, cfg *AISettings) error
 }
 
 // AIProviderModelRepository 提供商模型管理接口
@@ -221,7 +257,8 @@ type SLORepository interface {
 	GetRouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*SLORouteMapping, error)
 	GetAllRouteMappings(ctx context.Context, clusterID string) ([]*SLORouteMapping, error)
 	GetAllDomains(ctx context.Context, clusterID string) ([]string, error)
-	DeleteRouteMapping(ctx context.Context, clusterID, serviceKey string) error
+	// DeleteRouteMapping 删一条（集群 + 域名 + 路径，与表的唯一键相同）
+	DeleteRouteMapping(ctx context.Context, clusterID, domain, pathPrefix string) error
 }
 
 // ==================== AI Role Budget Repository 接口 ====================
@@ -232,7 +269,7 @@ type AIRoleBudgetRepository interface {
 	ListAll(ctx context.Context) ([]*AIRoleBudget, error)
 	Upsert(ctx context.Context, budget *AIRoleBudget) error
 	Delete(ctx context.Context, role string) error
-	IncrementUsage(ctx context.Context, role string, inputTokens, outputTokens int) error
+	IncrementUsage(ctx context.Context, role string, usage AIBudgetUsage) error
 	ResetDailyUsage(ctx context.Context, role string) error
 	ResetMonthlyUsage(ctx context.Context, role string) error
 }
@@ -242,12 +279,12 @@ type AIRoleBudgetRepository interface {
 // AIReportRepository AI 分析报告接口
 type AIReportRepository interface {
 	Create(ctx context.Context, report *AIReport) error
-	GetByID(ctx context.Context, id int64) (*AIReport, error)
 	ListByIncident(ctx context.Context, incidentID string) ([]*AIReport, error)
 	ListByCluster(ctx context.Context, clusterID, role string, limit int) ([]*AIReport, error)
-	ListRecent(ctx context.Context, role string, limit, offset int) ([]*AIReport, int, error)
 	CountByClusterAndRole(ctx context.Context, clusterID, role string, since time.Time) (int, error)
 	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
+	// ClearStepContentBefore 早于 before 的深度分析报告：调查步骤里内容档的结果摘要清空（标「已过保留期」），返回改了几份报告
+	ClearStepContentBefore(ctx context.Context, before time.Time) (int64, error)
 	UpdateInvestigationSteps(ctx context.Context, id int64, steps string) error
 	UpdateResult(ctx context.Context, id int64, report *AIReport) error
 }
@@ -273,10 +310,21 @@ type AIOpsGraphRepository interface {
 
 // AIOpsIncidentRepository 事件数据访问接口
 type AIOpsIncidentRepository interface {
-	// DeleteResolvedBefore 删除恢复时间早于 before 的事件（子表随外键级联删除），返回删除的事件数；未恢复的不删
+	// DeleteResolvedBefore 删除恢复时间早于 before 的事件，返回删除的事件数；未恢复的不删。
+	// 有外键的子表随外键级联；没有外键的（处理人、复盘、方案与方案的步骤）在同一个事务里先删
 	DeleteResolvedBefore(ctx context.Context, before time.Time) (int64, error)
 	CreateIncident(ctx context.Context, inc *AIOpsIncident) error
 	GetByID(ctx context.Context, id string) (*AIOpsIncident, error)
+	// GetFollowing 接在这一起后面另开的那一起（恢复后稳定够久又出问题）；没有为 nil, nil
+	GetFollowing(ctx context.Context, id string) (*AIOpsIncident, error)
+	// SetCoGroup 把几起事件记进同一组（同一时刻一起出问题的；groupID = 代表的事件号）
+	SetCoGroup(ctx context.Context, groupID string, incidentIDs []string) error
+	// SetCoGroupRule 记下一起事件按副本归组的规则（重启后放回时照它判断）
+	SetCoGroupRule(ctx context.Context, incidentID, rule string) error
+	// ListCoGroup 一组里的各起（含代表），按开立先后；没有这一组为空
+	ListCoGroup(ctx context.Context, groupID string) ([]*AIOpsIncident, error)
+	// ListForCoGroups 启动时放回归组判断要的事件：since 之后开立的，以及没关闭、在组里的
+	ListForCoGroups(ctx context.Context, since time.Time) ([]*AIOpsIncident, error)
 	// UpdateState 只改状态；严重度是峰值，由 RaiseSeverity 单独维护
 	UpdateState(ctx context.Context, id, state string) error
 	// RaiseSeverity 严重度与峰值风险只升不降：传入更低的值不改动
@@ -307,6 +355,8 @@ type AIOpsIncidentRepository interface {
 	UnlinkIncident(ctx context.Context, incidentID string, at time.Time) error
 	// ListActiveLinks 某个集群当前有效的关联；clusterID 为空 = 全部集群
 	ListActiveLinks(ctx context.Context, clusterID string) ([]*AIOpsIncidentLink, error)
+	// ListEverLinks 某个集群曾经有过的关联（含已解除的）：归并过的事件一直算在源头下（列表、计数、详情）
+	ListEverLinks(ctx context.Context, clusterID string) ([]*AIOpsIncidentLink, error)
 	GetIncidentStats(ctx context.Context, clusterID string, since time.Time) (*AIOpsIncidentStatsRaw, error)
 	TopRootCauses(ctx context.Context, clusterID string, since time.Time, limit int) ([]AIOpsRootCauseCount, error)
 	// ListByEntity 某个集群里与指定实体相关的事件：主体是它，或成员实体里有它（键只在集群内唯一）
@@ -322,29 +372,20 @@ type GitHubInstallationRepository interface {
 	Delete(ctx context.Context) error
 }
 
+// RepoServiceRepository GitHub 仓库与服务的对应
+type RepoServiceRepository interface {
+	// List 全部对应，按仓库、命名空间、服务排序
+	List(ctx context.Context) ([]RepoService, error)
+	// Replace 把一个仓库的对应整组换成 services（空 = 清掉）；先删后插在同一个事务里
+	Replace(ctx context.Context, repo string, services []RepoService) error
+}
+
 // RepoConfigRepository 仓库映射配置接口
 type RepoConfigRepository interface {
 	Upsert(ctx context.Context, config *RepoConfig) error
 	GetByRepo(ctx context.Context, repo string) (*RepoConfig, error)
 	List(ctx context.Context) ([]*RepoConfig, error)
 	Delete(ctx context.Context, repo string) error
-}
-
-// DeployConfigRepository 部署配置接口
-type DeployConfigRepository interface {
-	Upsert(ctx context.Context, config *DeployConfig) error
-	GetByCluster(ctx context.Context, clusterID string) (*DeployConfig, error)
-	List(ctx context.Context) ([]*DeployConfig, error)
-	Delete(ctx context.Context, clusterID string) error
-}
-
-// DeployHistoryRepository 部署历史接口
-type DeployHistoryRepository interface {
-	Create(ctx context.Context, record *DeployHistory) error
-	GetByID(ctx context.Context, id int64) (*DeployHistory, error)
-	List(ctx context.Context, opts DeployHistoryQueryOpts) ([]*DeployHistory, error)
-	Count(ctx context.Context, opts DeployHistoryQueryOpts) (int, error)
-	GetLatestByPath(ctx context.Context, clusterID, path string) (*DeployHistory, error)
 }
 
 // ==================== Dialect 接口 ====================
@@ -356,6 +397,9 @@ type Dialect interface {
 	Audit() AuditDialect
 	User() UserDialect
 	UserIdentity() UserIdentityDialect
+	ServiceAccount() ServiceAccountDialect
+	APIToken() APITokenDialect
+	AuthSession() AuthSessionDialect
 	Event() EventDialect
 	NotifyPolicy() NotifyPolicyDialect
 	NotifyAlert() NotifyAlertDialect
@@ -364,13 +408,19 @@ type Dialect interface {
 	NotifyRule() NotifyRuleDialect
 	NotifySilence() NotifySilenceDialect
 	NotifySMTP() NotifySMTPDialect
+	NotifyNotice() NotifyNoticeDialect
+	ProbeTarget() ProbeTargetDialect
+	EntryComponent() EntryComponentDialect
+	NotifyDetector() NotifyDetectorDialect
+	Profile() ProfileDialect
+	CapacityResult() CapacityResultDialect
+	ErrorGroup() ErrorGroupDialect
 	Cluster() ClusterDialect
 	Command() CommandDialect
 	Settings() SettingsDialect
 	AIConversation() AIConversationDialect
 	AIMessage() AIMessageDialect
 	AIProvider() AIProviderDialect
-	AISettings() AISettingsDialect
 	AIProviderModel() AIProviderModelDialect
 	SLO() SLODialect
 	AIRoleBudget() AIRoleBudgetDialect
@@ -379,11 +429,29 @@ type Dialect interface {
 	AIOpsBaseline() AIOpsBaselineDialect
 	AIOpsGraph() AIOpsGraphDialect
 	AIOpsIncident() AIOpsIncidentDialect
+	AIOpsRiskHistory() AIOpsRiskHistoryDialect
+	ActionPlan() ActionPlanDialect
+	IncidentOwner() IncidentOwnerDialect
+	AIAutonomy() AIAutonomyDialect
+	AlertCondition() AlertConditionDialect
+	Postmortem() IncidentPostmortemDialect
+	TracedServiceWorkload() TracedServiceWorkloadDialect
+	NodeBoot() NodeBootDialect
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect
-	DeployConfig() DeployConfigDialect
-	DeployHistory() DeployHistoryDialect
+	RepoService() RepoServiceDialect
+	ChangeEvent() ChangeEventDialect
 	Migrate(db *sql.DB) error
+	// SchemaVersion 已执行到的表结构迁移编号
+	SchemaVersion(db *sql.DB) (int64, error)
+}
+
+// RepoServiceDialect 仓库与服务对应的 SQL 方言
+type RepoServiceDialect interface {
+	SelectAll() (query string, args []any)
+	DeleteByRepo(repo string) (query string, args []any)
+	Insert(s RepoService) (query string, args []any)
+	ScanRow(rows *sql.Rows) (RepoService, error)
 }
 
 // AuditDialect 审计日志 SQL 方言
@@ -397,13 +465,14 @@ type AuditDialect interface {
 
 // UserDialect 用户 SQL 方言
 type UserDialect interface {
+	// Insert 写入人的账号（kind = human）
 	Insert(user *User) (query string, args []any)
 	Update(user *User) (query string, args []any)
 	Delete(id int64) (query string, args []any)
 	SelectByID(id int64) (query string, args []any)
 	SelectByUsername(username string) (query string, args []any)
 	SelectByUsernameForPasswordLogin(username string) (query string, args []any)
-	SelectAll() (query string, args []any)
+	SelectHumans() (query string, args []any)
 	UpdateLastLogin(id int64, ip string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*User, error)
 }
@@ -478,6 +547,8 @@ type AIConversationDialect interface {
 	SelectByID(id int64) (query string, args []any)
 	SelectByUser(userID int64, limit, offset int) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIConversation, error)
+	// DeleteInactiveBefore 先删消息、再删对话的两条语句（参数都是 before 的时刻）
+	DeleteInactiveBefore() (deleteMessages, deleteConversations string)
 }
 
 // AIMessageDialect AI 消息 SQL 方言
@@ -485,6 +556,7 @@ type AIMessageDialect interface {
 	Insert(msg *AIMessage) (query string, args []any)
 	SelectByConversation(convID int64) (query string, args []any)
 	DeleteByConversation(convID int64) (query string, args []any)
+	ClearToolContentBefore(before time.Time) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIMessage, error)
 }
 
@@ -492,20 +564,18 @@ type AIMessageDialect interface {
 type AIProviderDialect interface {
 	Insert(p *AIProvider) (query string, args []any)
 	Update(p *AIProvider) (query string, args []any)
+	// Delete 软删除，同时清空 API Key
 	Delete(id int64) (query string, args []any)
 	SelectByID(id int64) (query string, args []any)
 	SelectAll() (query string, args []any)
+	// SelectAllIncludingDeleted 连同软删除的行（换加密密钥后重新加密时整张表都看；软删除的行删除时已清空 API Key，空值不写）
+	SelectAllIncludingDeleted() (query string, args []any)
 	UpdateRoles(id int64, rolesJSON string) (query string, args []any)
 	IncrementUsage(id int64, requests, tokens int64, cost float64) (query string, args []any)
 	UpdateStatus(id int64, status, errorMsg string) (query string, args []any)
+	// UpdateAPIKey 只改密文（换加密密钥后重新加密用），⛔ 不动其他字段与 updated_at
+	UpdateAPIKey(id int64, sealedAPIKey string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIProvider, error)
-}
-
-// AISettingsDialect AI 全局设置 SQL 方言
-type AISettingsDialect interface {
-	Select() (query string, args []any)
-	Update(cfg *AISettings) (query string, args []any)
-	ScanRow(rows *sql.Rows) (*AISettings, error)
 }
 
 // AIProviderModelDialect 提供商模型 SQL 方言
@@ -525,7 +595,7 @@ type AIRoleBudgetDialect interface {
 	SelectByRole(role string) (query string, args []any)
 	SelectAll() (query string, args []any)
 	Delete(role string) (query string, args []any)
-	IncrementUsage(role string, inputTokens, outputTokens int) (query string, args []any)
+	IncrementUsage(role string, usage AIBudgetUsage) (query string, args []any)
 	ResetDailyUsage(role string) (query string, args []any)
 	ResetMonthlyUsage(role string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIRoleBudget, error)
@@ -534,13 +604,11 @@ type AIRoleBudgetDialect interface {
 // AIReportDialect AI 分析报告 SQL 方言
 type AIReportDialect interface {
 	Insert(r *AIReport) (query string, args []any)
-	SelectByID(id int64) (query string, args []any)
 	SelectByIncident(incidentID string) (query string, args []any)
 	SelectByCluster(clusterID, role string, limit int) (query string, args []any)
-	SelectRecent(role string, limit, offset int) (query string, args []any)
-	CountRecent(role string) (query string, args []any)
 	CountByClusterAndRole(clusterID, role string, since time.Time) (query string, args []any)
 	DeleteBefore(before time.Time) (query string, args []any)
+	ClearStepContentBefore(before time.Time) (query string, args []any)
 	UpdateInvestigationSteps(id int64, steps string) (query string, args []any)
 	UpdateResult(id int64, r *AIReport) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIReport, error)
@@ -562,7 +630,7 @@ type SLODialect interface {
 	SelectRouteMappingsByDomain(clusterID, domain string) (query string, args []any)
 	SelectAllRouteMappings(clusterID string) (query string, args []any)
 	SelectAllDomains(clusterID string) (query string, args []any)
-	DeleteRouteMapping(clusterID, serviceKey string) (query string, args []any)
+	DeleteRouteMapping(clusterID, domain, pathPrefix string) (query string, args []any)
 	ScanRouteMapping(rows *sql.Rows) (*SLORouteMapping, error)
 }
 
@@ -589,8 +657,15 @@ type AIOpsGraphDialect interface {
 // AIOpsIncidentDialect 事件 SQL 方言
 type AIOpsIncidentDialect interface {
 	DeleteResolvedBefore(before time.Time) (string, []any)
+	// DeleteResolvedChildren 依次执行的几条删除（没有外键的子表），每条只有一个参数：截止时刻
+	DeleteResolvedChildren() []string
 	InsertIncident(inc *AIOpsIncident) (string, []any)
 	SelectByID(id string) (string, []any)
+	SelectFollowing(id string) (string, []any)
+	SetCoGroup(groupID string, incidentIDs []string) (string, []any)
+	SetCoGroupRule(incidentID, rule string) (string, []any)
+	SelectCoGroup(groupID string) (string, []any)
+	SelectForCoGroups(since time.Time) (string, []any)
 	UpdateState(id, state string) (string, []any)
 	RaiseSeverity(id, severity string, peakRisk float64) (string, []any)
 	MarkEscalated(id string, escalatedAt time.Time) (string, []any)
@@ -609,6 +684,7 @@ type AIOpsIncidentDialect interface {
 	SaveLink(link *AIOpsIncidentLink) (string, []any)
 	UnlinkIncident(incidentID string, at time.Time) (string, []any)
 	SelectActiveLinks(clusterID string) (string, []any)
+	SelectEverLinks(clusterID string) (string, []any)
 	ScanLink(rows *sql.Rows) (*AIOpsIncidentLink, error)
 	// IncidentColumns 事件表的列清单（逗号分隔），顺序与 ScanIncident 一致；prefix 为表别名（如 "i."），可为空
 	IncidentColumns(prefix string) string
@@ -634,23 +710,4 @@ type RepoConfigDialect interface {
 	SelectAll() (query string, args []any)
 	Delete(repo string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*RepoConfig, error)
-}
-
-// DeployConfigDialect 部署配置 SQL 方言
-type DeployConfigDialect interface {
-	Upsert(config *DeployConfig) (query string, args []any)
-	SelectByCluster(clusterID string) (query string, args []any)
-	SelectAll() (query string, args []any)
-	Delete(clusterID string) (query string, args []any)
-	ScanRow(rows *sql.Rows) (*DeployConfig, error)
-}
-
-// DeployHistoryDialect 部署历史 SQL 方言
-type DeployHistoryDialect interface {
-	Insert(record *DeployHistory) (query string, args []any)
-	SelectByID(id int64) (query string, args []any)
-	SelectWithOpts(opts DeployHistoryQueryOpts) (query string, args []any)
-	CountWithOpts(opts DeployHistoryQueryOpts) (query string, args []any)
-	SelectLatestByPath(clusterID, path string) (query string, args []any)
-	ScanRow(rows *sql.Rows) (*DeployHistory, error)
 }

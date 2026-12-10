@@ -39,6 +39,9 @@ func containerStateLevel(c *cluster.PodContainerDetail) model.StatusLevel {
 	}
 }
 
+// PodStatusReason 第一个处于故障状态的容器的原因代码（K8s 的原因，如 CrashLoopBackOff，页面按代码翻译）；没有为空
+func PodStatusReason(p *cluster.Pod) string { return failingContainerReason(p) }
+
 // failingContainerReason 第一个处于故障状态的容器的原因代码；没有为空
 func failingContainerReason(p *cluster.Pod) string {
 	for i := range p.Containers {
@@ -49,8 +52,9 @@ func failingContainerReason(p *cluster.Pod) string {
 	return ""
 }
 
-// podStatusLevel Pod → 显示等级。阶段是 Running 的 Pod 也可能有容器在 CrashLoopBackOff，要看容器
-func podStatusLevel(p *cluster.Pod) model.StatusLevel {
+// PodStatusLevel Pod → 显示等级。阶段是 Running 的 Pod 也可能有容器在 CrashLoopBackOff，要看容器
+// （清单的「不正常的在前」排序与列表行的状态点共用这一条规则）
+func PodStatusLevel(p *cluster.Pod) model.StatusLevel {
 	switch p.Status.Phase {
 	case "Failed":
 		return model.StatusError

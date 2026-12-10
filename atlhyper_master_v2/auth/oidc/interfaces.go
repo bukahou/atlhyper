@@ -3,7 +3,7 @@
 //
 // 对外只暴露 Module 的三个 HTTP handler（Providers / Start / Callback）。
 // 协议细节（state / nonce / PKCE / 验签）交给 oidcrp；本模块只负责
-// 「上游身份 → 本地用户」与「签发本系统 token」。
+// 「上游身份 → 本地用户」与「建本系统的登录」。
 package oidc
 
 import (
@@ -35,8 +35,12 @@ type AdmitAll struct{}
 // Admit 总是允许
 func (AdmitAll) Admit(oidcrp.Identity) bool { return true }
 
-// TokenIssuer 签发本系统的登录 token（由网关注入，避免本模块反向依赖网关）
-type TokenIssuer func(userID int64, username string, role int) (string, error)
+// SessionStarter 给这个用户建一次网页登录，把刷新令牌写进 w 的 Cookie（由网关注入，避免本模块反向依赖网关）。
+// 访问令牌不经地址传：页面到回调页后用刷新接口换
+type SessionStarter func(w http.ResponseWriter, r *http.Request, user *database.User) error
+
+// LoginRecorder 登录成功时把是谁交给调用方（网关用来记审计：回调请求本身的主体是访客、响应一律 302）
+type LoginRecorder func(ctx context.Context, userID int64, username string, role int)
 
 // flowHandler oidcrp.Flow 的最小能力（测试替身用）
 type flowHandler interface {

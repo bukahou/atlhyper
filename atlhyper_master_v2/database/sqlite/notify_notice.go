@@ -1,0 +1,43 @@
+package sqlite
+
+import (
+	"database/sql"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/database"
+)
+
+type notifyNoticeDialect struct{}
+
+const notifyNoticeColumns = `id, kind, cluster_id, incident_id, severity, subject, title, details, created_at`
+
+func (d *Dialect) NotifyNotice() database.NotifyNoticeDialect { return &notifyNoticeDialect{} }
+
+func (d *notifyNoticeDialect) Insert(n *database.NotifyNotice) (string, []any) {
+	details := n.Details
+	if details == nil {
+		details = map[string]string{}
+	}
+	return `INSERT INTO notify_notices (` + notifyNoticeColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		[]any{n.ID, n.Kind, n.ClusterID, n.IncidentID, n.Severity, n.Subject, n.Title, encodeJSON(details), utcStamp(n.CreatedAt)}
+}
+
+func (d *notifyNoticeDialect) SelectByID(id string) (string, []any) {
+	return "SELECT " + notifyNoticeColumns + " FROM notify_notices WHERE id = ?", []any{id}
+}
+
+func (d *notifyNoticeDialect) DeleteBefore(before time.Time) (string, []any) {
+	return "DELETE FROM notify_notices WHERE created_at < ?", []any{utcStamp(before)}
+}
+
+func (d *notifyNoticeDialect) ScanRow(row *sql.Row) (*database.NotifyNotice, error) {
+	n := &database.NotifyNotice{}
+	var details, createdAt string
+	if err := row.Scan(&n.ID, &n.Kind, &n.ClusterID, &n.IncidentID, &n.Severity, &n.Subject, &n.Title, &details, &createdAt); err != nil {
+		return nil, err
+	}
+	n.Details, n.CreatedAt = decodeStringMap(details), parseStamp(createdAt)
+	return n, nil
+}
+
+var _ database.NotifyNoticeDialect = (*notifyNoticeDialect)(nil)

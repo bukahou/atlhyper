@@ -54,14 +54,14 @@ func newOwnerTestService() (*aiServiceImpl, *fakeConvRepo, *fakeMsgRepo) {
 func TestConversation_OnlyOwnerCanRead(t *testing.T) {
 	s, _, _ := newOwnerTestService()
 
-	msgs, err := s.GetMessages(context.Background(), ownerID, convOfA)
+	msgs, err := s.GetMessages(context.Background(), ownerID, convOfA, allowEverything)
 	if err != nil || len(msgs) != 1 || msgs[0].Content != ownerMsg {
 		t.Fatalf("创建者读自己的会话：msgs=%v err=%v", msgs, err)
 	}
 	for _, c := range []struct {
 		user, conv int64
 	}{{otherID, convOfA}, {ownerID, missing}} {
-		if _, err := s.GetMessages(context.Background(), c.user, c.conv); !errors.Is(err, ErrConversationNotFound) {
+		if _, err := s.GetMessages(context.Background(), c.user, c.conv, allowEverything); !errors.Is(err, ErrConversationNotFound) {
 			t.Errorf("user %d 读会话 %d：err=%v, want ErrConversationNotFound", c.user, c.conv, err)
 		}
 	}
@@ -88,5 +88,44 @@ func TestConversation_OnlyOwnerCanDelete(t *testing.T) {
 	}
 	if len(convs.deleted) != 1 || len(msgs.deleted) != 1 {
 		t.Errorf("创建者删除应删掉会话与消息：convs=%v msgs=%v", convs.deleted, msgs.deleted)
+	}
+}
+
+// 带图的 tool 消息：回放给模型时只按工具结果解（图被忽略），对外的消息带上图
+func TestStoredFigure(t *testing.T) {
+	content := `{"callId":"c1","name":"show_figure","content":"已放图","isError":false,"figure":{"kind":"series"}}`
+	m := &database.AIMessage{ID: 1, Role: "tool", Content: content, Sensitivity: "S0", ViewPermission: "aiops.read"}
+	decoded := decodeStoredMessage(m)
+	if decoded.ToolResult == nil || decoded.ToolResult.Content != "已放图" {
+		t.Fatalf("回放：%+v", decoded.ToolResult)
+	}
+	if msg := testToMessage(m); string(msg.Figure) != `{"kind":"series"}` {
+		t.Errorf("对外消息的图：%s", msg.Figure)
+	}
+	if storedFigure(&database.AIMessage{Role: "tool", Content: `{"callId":"c2","content":"x"}`}) != nil {
+		t.Error("没有图时为 nil")
+	}
+}
+
+type fakeErrorNames map[string]string
+
+func (f fakeErrorNames) ErrorGroupName(_ context.Context, clusterID, fp string) (string, bool) {
+	n, ok := f[clusterID+"/"+fp]
+	return n, ok
+}
+
+// 读回对话时，按指纹查一种错误的那一步写出这种错误的名字（在对话所在的集群里查）；查不到时写指纹的前 8 位
+func TestGetMessages_ErrorStepTargetNamed(t *testing.T) {
+	convs := &fakeConvRepo{convs: map[int64]*database.AIConversation{convOfA: {ID: convOfA, UserID: ownerID, ClusterID: "c1"}}}
+	msgs := &fakeMsgRepo{msgs: map[int64][]*database.AIMessage{convOfA: {{ConversationID: convOfA, Role: "assistant", Content: "查",
+		ToolCalls: `[{"ID":"a","Name":"query_errors","Params":"{\"action\":\"detail\",\"fingerprint\":\"01be612507c1cd57\"}"},` +
+			`{"ID":"b","Name":"query_errors","Params":"{\"action\":\"detail\",\"fingerprint\":\"ffffffffffffffff\"}"}]`}}}}
+	s := &aiServiceImpl{convRepo: convs, msgRepo: msgs, errorNames: fakeErrorNames{"c1/01be612507c1cd57": "shop/checkout · TimeoutError"}}
+	got, err := s.GetMessages(context.Background(), ownerID, convOfA, allowEverything)
+	if err != nil || len(got) != 1 || len(got[0].ToolCalls) != 2 {
+		t.Fatalf("%v %v", got, err)
+	}
+	if got[0].ToolCalls[0].Target != "shop/checkout · TimeoutError" || got[0].ToolCalls[1].Target != "ffffffff" {
+		t.Errorf("%+v", got[0].ToolCalls)
 	}
 }

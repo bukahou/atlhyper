@@ -16,15 +16,29 @@ import (
 // Master 在创建指令时调用，Agent 在执行前再调用一次：目标会成为 K8s API 请求的一部分，
 // 两端都只接受合法的资源名。
 func ValidateTarget(namespace, name string) error {
-	if namespace != "" {
-		if len(validation.IsDNS1123Label(namespace)) > 0 {
-			return fmt.Errorf("invalid target namespace: %q", namespace)
-		}
+	return firstErr(TargetProblems(namespace, name))
+}
+
+// TargetProblems 同 ValidateTarget，命名空间与名字各报各的（Field 为 namespace / name）
+func TargetProblems(namespace, name string) []Problem {
+	var problems []Problem
+	if namespace != "" && len(validation.IsDNS1123Label(namespace)) > 0 {
+		problems = append(problems, Problem{Field: "namespace", Code: ProblemInvalidName, Value: namespace, Err: fmt.Errorf("invalid target namespace: %q", namespace)})
 	}
-	if name != "" {
-		if len(validation.IsDNS1123Subdomain(name)) > 0 {
-			return fmt.Errorf("invalid target name: %q", name)
-		}
+	if name != "" && len(validation.IsDNS1123Subdomain(name)) > 0 {
+		problems = append(problems, Problem{Field: "name", Code: ProblemInvalidName, Value: name, Err: fmt.Errorf("invalid target name: %q", name)})
+	}
+	return problems
+}
+
+// DeletableKind delete 动作唯一支持的资源类型（重启 Pod 即删掉后由控制器重建）
+const DeletableKind = "Pod"
+
+// ValidateDeleteKind delete 只接受 Pod。Master 创建指令时与 Agent 执行前各校验一次：
+// 其他资源类型的删除没有实现，⛔ 不下发、不执行
+func ValidateDeleteKind(kind string) error {
+	if kind != DeletableKind {
+		return fmt.Errorf("delete only supports kind %q, got %q", DeletableKind, kind)
 	}
 	return nil
 }

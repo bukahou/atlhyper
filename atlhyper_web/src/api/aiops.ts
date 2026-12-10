@@ -3,7 +3,6 @@
  */
 
 import { get, post } from "./request";
-import type { AnalysisStatus } from "@/lib/analysis-poll";
 import type { IncidentDetailGrouping, IncidentListGrouping } from "@/types/incident-grouping";
 import type { IncidentDetailView } from "@/types/incident-view";
 
@@ -140,12 +139,37 @@ export interface GraphEdge {
 }
 
 // 事件相关
+/** 开立事件的自带检测：哪一项、哪个域名 */
+export interface IncidentDetector {
+  key: "probe_unreachable" | "cert_expiring";
+  target: string;
+}
+
 /** 事件为什么关闭：空串 = 还没关闭；recovered = 观察期满未复发；stale = 主体失联（对象已删除或 Agent 断连） */
 export type IncidentCloseReason = "" | "recovered" | "stale";
 
 /** 列表里的事件；拓扑归并新增的 rootIncidentId / linkedCount / impacted 见 types/incident-grouping.ts */
 export interface Incident extends IncidentListGrouping {
   id: string;
+  /** 处理人（认领 / 转交后）；没人认领为 null。旧版主控不给这个字段 */
+  owner?: IncidentOwner | null;
+  /** 处理人一栏显示哪种（后端判）：有人认领 / 进行中没人认领 / 没人认领、按方案恢复 / 没人认领就恢复了 */
+  ownerStatus?: "claimed" | "unclaimed" | "plan_recovered" | "self_recovered";
+  /** ownerStatus = plan_recovered 时：几份方案达标、哪些人批准的（看不到操作人时为空）、有没有 AtlHyper 自己执行的；其余为 null */
+  planRecovery?: { plans: number; approvedBy: string[]; auto: boolean } | null;
+  /** 进行中、没人认领时：第一条通知发出去多少秒了；不适用或还没发出过通知为 null。旧版主控不给 */
+  waitingSeconds?: number | null;
+  /** detected = 系统自己发现；condition = 用户定的告警条件过线（conditionName 为空 = 条件已删除）；
+   *  detector = 自带检测（从外面打不开、证书快到期）过线（哪一项、哪个域名在 detector）。旧版主控不给 */
+  source?: "detected" | "condition" | "detector";
+  conditionId?: string;
+  conditionName?: string;
+  /** 条件开的事件，看的人没有通知设置权限：名字与阈值不给（conditionName 为空，不是条件已删除） */
+  conditionHidden?: boolean;
+  /** source = detector 时：哪一项、哪个域名；其余为 null */
+  detector?: IncidentDetector | null;
+  /** 复盘状态：none / draft / confirmed / skipped；还在进行为空串。旧版主控不给 */
+  postmortemStatus?: string;
   clusterId: string;
   state: string;
   /** 峰值严重度（low / medium / high / critical）：只升不降，关闭后保留 */
@@ -164,6 +188,8 @@ export interface Incident extends IncidentListGrouping {
   peakRisk: number;
   /** 峰值风险的等级（后端按实体风险同一分档判定：healthy / low / medium / high / critical） */
   peakRiskLevel: string;
+  /** 风险的来历（后端给）：severity = 条件 / 自带检测开的事件，峰值风险与成员风险是按严重度换算的常数，不当风险显示，写严重度 */
+  riskBasis: "engine" | "severity";
   startedAt: string;
   resolvedAt: string | null;
   /** 首次升级为「事件中」的时间；没升级过为 null */
@@ -176,6 +202,16 @@ export interface Incident extends IncidentListGrouping {
   durationS: number;
   /** 复发次数；警告级的反复也计入 */
   recurrence: number;
+  /** 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它从新到旧排） */
+  lastActiveAt: string;
+  /** 实际出问题的时长（秒）：开始与每次复发各起一段、进入恢复观察止一段，各段相加（后端算，⛔ 前端不另算） */
+  activeSeconds: number;
+  /** 出问题的段数（= 复发次数 + 1） */
+  episodes: number;
+  /** 这一轮的起点：从最后一段往前，与上一段的恢复相隔不到同一起的门槛的几段算同一轮（后端算）；没复发过为开始时刻 */
+  roundStartedAt: string;
+  /** 这一轮从第几段起（从 1 算）；没复发过为 1 */
+  roundFirstEpisode: number;
   createdAt: string;
 }
 
@@ -189,7 +225,11 @@ export interface IncidentDetail extends Omit<Incident, "root" | "impacted">, Inc
   impacted: IncidentDetailGrouping["impacted"];
   entities: IncidentEntity[];
   timeline: IncidentTimeline[];
+  /** 告警条件开的事件：条件盯的对象（调用别人出的错，被调的路径按权限由后端裁）；不是条件开的为 null。旧版主控不给 */
+  conditionTarget?: ConditionTargetView | null;
 }
+
+export type ConditionTargetView = import("@/types/api.gen").components["schemas"]["ConditionTargetView"];
 
 export interface IncidentEntity {
   incidentId: string;
@@ -288,43 +328,21 @@ export interface IncidentListParams {
   offset?: number;
   /** true：受影响事件折叠进源头的 impacted，不单独出现；不传或 false 时平铺 */
   grouped?: boolean;
+  /** active = 进行中；resolved = 已恢复 */
+  phase?: "active" | "resolved";
+  /** none = 进行中且没人认领 */
+  owner?: "none";
+  /** pending = 已恢复、复盘还没完成 */
+  postmortem?: "pending";
 }
 
-// ==================== API 方法 ====================
-// 读函数最后一个参数是可选的 AbortSignal：查询被取消（参数变化、组件卸载）时中止请求
-
-// 风险
-export async function getClusterRisk(cluster: string, signal?: AbortSignal): Promise<ClusterRisk> {
-  const data = (await get<ClusterRisk | null>("/api/v2/aiops/risk/cluster", { cluster_id: cluster }, signal)).data;
-  return data ?? {
-    clusterId: cluster, risk: 0, level: "healthy",
-    topEntities: [], totalEntities: 0, anomalyCount: 0, updatedAt: Date.now(),
-  };
-}
-
-export async function getEntityRisks(
-  cluster: string, sort = "r_final", limit = 20, signal?: AbortSignal
-): Promise<EntityRisk[]> {
-  return (await get<EntityRisk[] | null>("/api/v2/aiops/risk/entities", { cluster_id: cluster, sort, limit }, signal)).data ?? [];
-}
-
-export async function getEntityRiskDetail(
-  cluster: string, entityKey: string, signal?: AbortSignal
-): Promise<EntityRiskDetail> {
-  const detail = (await get<EntityRiskDetail>("/api/v2/aiops/risk/entity", { cluster_id: cluster, entity: entityKey }, signal)).data;
-  // Go nil slice → JSON null，兜底为空数组
-  detail.metrics = detail.metrics ?? [];
-  detail.propagation = detail.propagation ?? [];
-  detail.causalChain = detail.causalChain ?? [];
-  return detail;
-}
-
-// 实体基线（EMA 学习状态）
-export async function getEntityBaseline(
-  cluster: string, entityKey: string, signal?: AbortSignal
-): Promise<EntityBaseline> {
-  const data = (await get<EntityBaseline>("/api/v2/aiops/baseline", { cluster_id: cluster, entity: entityKey }, signal)).data;
-  return { ...data, states: data.states ?? [] };
+/** 事件列表各筛选的个数（后端随列表一起给） */
+export interface IncidentCounts {
+  all: number;
+  active: number;
+  resolved: number;
+  unowned: number;
+  postmortemPending: number;
 }
 
 // 依赖图追踪（G3 接线，2026-08-29）：从某实体出发沿边遍历上/下游。
@@ -335,28 +353,11 @@ export interface GraphTraceResult {
   depth: number;
 }
 
-export async function getGraphTrace(
-  cluster: string,
-  fromKey: string,
-  direction: "upstream" | "downstream",
-  depth = 3,
-  signal?: AbortSignal
-): Promise<GraphTraceResult> {
-  const data = (await get<GraphTraceResult>("/api/v2/aiops/graph/trace", {
-    cluster_id: cluster, from: fromKey, direction, depth,
-  }, signal)).data;
-  return { nodes: data.nodes ?? [], edges: data.edges ?? [], depth: data.depth ?? 0 };
-}
-
-// 依赖图
-export async function getGraph(cluster: string, signal?: AbortSignal): Promise<DependencyGraph> {
-  return (await get<DependencyGraph>("/api/v2/aiops/graph", { cluster_id: cluster }, signal)).data;
-}
-
 // 事件
-export async function getIncidents({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<Incident[]> {
-  const resp = (await get<{ data: Incident[]; total: number }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
-  return resp?.data ?? [];
+/** 事件列表的一页与总数（总数由后端数，不受 limit 约束） */
+export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<{ incidents: Incident[]; total: number; counts?: IncidentCounts }> {
+  const resp = (await get<{ data: Incident[]; total: number; counts?: IncidentCounts }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
+  return { incidents: resp?.data ?? [], total: resp?.total ?? 0, counts: resp?.counts };
 }
 
 // 历史事件模式（G2 接线，2026-08-29）：同一实体过去反复出的事件归组。
@@ -370,15 +371,6 @@ export interface IncidentPattern {
   incidents: Incident[];
 }
 
-export async function getIncidentPatterns(
-  cluster: string, entityKey: string, period = "30d", signal?: AbortSignal
-): Promise<IncidentPattern[]> {
-  const data = (await get<IncidentPattern[]>("/api/v2/aiops/incidents/patterns", {
-    cluster_id: cluster, entity: entityKey, period,
-  }, signal)).data;
-  return data ?? [];
-}
-
 export async function getIncidentDetail(id: string, signal?: AbortSignal): Promise<IncidentDetail> {
   return (await get<IncidentDetail>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}`, undefined, signal)).data;
 }
@@ -387,26 +379,63 @@ export async function getIncidentStats(cluster: string, period = "7d", signal?: 
   return (await get<IncidentStats>("/api/v2/aiops/incidents/stats", { cluster_id: cluster, period }, signal)).data;
 }
 
-// AI 增强
-export async function summarizeIncident(incidentId: string): Promise<SummarizeResponse> {
-  return (await post<SummarizeResponse>("/api/v2/aiops/ai/summarize", { incidentId })).data;
+type AnalyzeRequest = import("@/types/api.gen").components["schemas"]["AIAnalyzeRequest"];
+type AnalyzeAccepted = import("@/types/api.gen").components["schemas"]["AIAnalyzeAccepted"];
+
+/** 发起深度分析；带 note 时是「补充说明后重新调查」，说明交给这一次分析 */
+export async function triggerAnalysis(incidentId: string, note?: string): Promise<AnalyzeAccepted> {
+  const body: AnalyzeRequest = note ? { incidentId, note } : { incidentId };
+  return (await post<AnalyzeAccepted>("/api/v2/aiops/ai/analyze", body)).data;
 }
 
-// AI 报告
-export async function getAIReports(incidentId: string, signal?: AbortSignal): Promise<AIReport[]> {
-  const resp = (await get<{ data: AIReport[] }>(`/api/v2/aiops/ai/reports`, { incident_id: incidentId }, signal)).data;
-  return resp?.data ?? [];
+/** 新界面事件页的汇总（四个数、最近 7 天每天几起、反复出现的主体）。类型由 api/openapi.yaml 生成 */
+export type IncidentsOverview = import("@/types/api.gen").components["schemas"]["IncidentsOverview"];
+
+export async function getIncidentsOverview(clusterId: string, tz: string, signal?: AbortSignal): Promise<IncidentsOverview> {
+  return (await get<IncidentsOverview>("/api/v2/aiops/incidents/overview", { cluster_id: clusterId, tz }, signal)).data;
 }
 
-export async function getAIReportDetail(reportId: number, signal?: AbortSignal): Promise<AIReportDetail> {
-  return (await get<{ data: AIReportDetail }>(`/api/v2/aiops/ai/reports/${reportId}`, undefined, signal)).data.data;
+/** 一起事件的故障链（成员一环一行，共用时间轴） */
+export type IncidentChain = import("@/types/api.gen").components["schemas"]["IncidentChain"];
+export type ChainLane = import("@/types/api.gen").components["schemas"]["ChainLane"];
+
+export async function getIncidentChain(id: string, signal?: AbortSignal): Promise<IncidentChain> {
+  return (await get<IncidentChain>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/chain`, undefined, signal)).data;
 }
 
-export async function triggerAnalysis(incidentId: string): Promise<{ message: string; alreadyRunning: boolean }> {
-  return (await post<{ message: string; alreadyRunning: boolean }>("/api/v2/aiops/ai/analyze", { incidentId })).data;
+/** 故障链一环的证据（几节原始证据 + 一句判断） */
+export type LaneEvidence = import("@/types/api.gen").components["schemas"]["LaneEvidence"];
+export type EvidenceRow = import("@/types/api.gen").components["schemas"]["EvidenceRow"];
+
+export async function getLaneEvidence(id: string, lane: string, signal?: AbortSignal): Promise<LaneEvidence> {
+  return (await get<LaneEvidence>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/evidence`, { lane }, signal)).data;
 }
 
-/** 深度分析状态（running / succeeded / failed / none）—— GET /api/v2/aiops/ai/analyze/status */
-export async function getAnalysisStatus(incidentId: string, signal?: AbortSignal): Promise<AnalysisStatus> {
-  return (await get<{ message: string; data: AnalysisStatus }>("/api/v2/aiops/ai/analyze/status", { incidentId }, signal)).data.data;
+/** 事件最近一次调查（ai.analyze） */
+export type IncidentInvestigation = import("@/types/api.gen").components["schemas"]["IncidentInvestigation"];
+export type InvestigationPoint = import("@/types/api.gen").components["schemas"]["InvestigationPoint"];
+export type InvestigationHistoryItem = import("@/types/api.gen").components["schemas"]["InvestigationHistoryItem"];
+
+export async function getIncidentInvestigation(id: string, signal?: AbortSignal): Promise<IncidentInvestigation> {
+  return (await get<IncidentInvestigation>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/investigation`, undefined, signal)).data;
+}
+
+/** 事件的处理人（A3） */
+export type IncidentOwner = import("@/types/api.gen").components["schemas"]["OwnerReply"]["owner"] & {};
+export type Assignee = import("@/types/api.gen").components["schemas"]["AssigneeList"]["users"][number];
+
+export async function claimIncident(id: string): Promise<IncidentOwner | null> {
+  return (await post<{ owner: IncidentOwner | null }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/claim`, {})).data.owner;
+}
+
+export async function handoffIncident(id: string, toUserId: number, note: string): Promise<IncidentOwner | null> {
+  return (await post<{ owner: IncidentOwner | null }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/handoff`, { toUserId, note })).data.owner;
+}
+
+export async function releaseIncident(id: string): Promise<void> {
+  await post(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/release`, {});
+}
+
+export async function listAssignable(signal?: AbortSignal): Promise<Assignee[]> {
+  return (await get<{ users: Assignee[] }>("/api/v2/users/assignable", undefined, signal)).data.users;
 }

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strings"
+	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
 
@@ -15,16 +17,11 @@ import (
 const maxAIOpsListSize = 50
 
 type analyzeIncidentParams struct {
-	IncidentID string `json:"incident_id" jsonschema:"事件 ID，如 inc-1737364200（从 get_recent_incidents 取）"`
+	IncidentID string `json:"incident_id" jsonschema:"事件 ID，如 inc-1737364200"`
 }
 
 type clusterRiskParams struct {
 	TopN int `json:"top_n,omitempty" jsonschema:"返回风险最高的前 N 个实体（不填为 10）"`
-}
-
-type recentIncidentsParams struct {
-	State string `json:"state,omitempty" jsonschema:"按状态过滤，不填返回全部"`
-	Limit int    `json:"limit,omitempty" jsonschema:"返回数量（不填为 10）"`
 }
 
 type entityDetailParams struct {
@@ -43,8 +40,12 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 	return []*toolkit.Tool{
 		toolkit.MustDefine(toolkit.Spec[analyzeIncidentParams]{
 			Name:        "analyze_incident",
+			Refs:        func(p analyzeIncidentParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
 			Description: "对指定事件做 AI 分析：根因、影响面、处置建议。用户要深入了解某个事件时用。",
+			Mentions:    []toolkit.Mention{{Tools: []string{"get_recent_incidents"}, Text: "事件 ID 从 %s 取。"}},
 			Permission:  toolkit.PermAIAnalyze,
+			Sensitivity: toolkit.S0Shape,     // 输出是模型写的摘要
+			Effect:      toolkit.EffectWrite, // 会调用大模型（有费用）并写入分析报告
 			Handler: func(ctx context.Context, _ string, p analyzeIncidentParams) (string, error) {
 				result, err := d.SummarizeIncident(ctx, p.IncidentID)
 				if err != nil {
@@ -57,51 +58,49 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 			Name:        "get_cluster_risk",
 			Description: "集群当前的风险评分（0–100）与风险最高的实体。想知道「现在整体健康吗、哪里最可疑」时先用它。",
 			Permission:  toolkit.PermAIOpsRead,
+			Sensitivity: toolkit.S0Shape,
 			Refine:      listLimit("top_n"),
-			Handler: func(_ context.Context, clusterID string, p clusterRiskParams) (string, error) {
+			Handler: func(ctx context.Context, clusterID string, p clusterRiskParams) (string, error) {
 				topN := orDefault(p.TopN, 10)
-				risk := d.AIOps.GetClusterRisk(clusterID)
-				entities := d.AIOps.GetEntityRisks(clusterID, "r_final", topN)
-				return marshal(map[string]any{
-					"clusterRisk": scaleClusterRisk(risk),
-					"topEntities": scaleEntityRisks(entities),
-					"entityCount": len(entities),
-				})
-			},
-		}),
-		toolkit.MustDefine(toolkit.Spec[recentIncidentsParams]{
-			Name:        "get_recent_incidents",
-			Description: "最近的事件列表（AIOps 检测到的异常），可按状态过滤。了解近期发生过什么时用。",
-			Permission:  toolkit.PermAIOpsRead,
-			Refine: func(s *jsonschema.Schema) {
-				s.Properties["state"].Enum = []any{"warning", "incident", "recovery", "stable"}
-				listLimit("limit")(s)
-			},
-			Handler: func(ctx context.Context, clusterID string, p recentIncidentsParams) (string, error) {
-				incidents, total, err := d.AIOps.GetIncidents(ctx, aiops.IncidentQueryOpts{
-					ClusterID: clusterID, State: p.State, Limit: orDefault(p.Limit, 10),
-				})
-				if err != nil {
-					return "", fmt.Errorf("获取事件列表失败: %w", err)
+				hidden := hiddenOf(ctx)
+				// 名单命名空间里的实体去掉后仍给满 topN（多取名单那几个命名空间可能占掉的位置）
+				top := visibleEntityRisks(hidden, d.AIOps.GetEntityRisks(clusterID, "r_final", topN*2))
+				if len(top) > topN {
+					top = top[:topN]
 				}
-				return marshal(map[string]any{"incidents": incidents, "total": total})
+				return describeClusterRisk(d.AIOps.GetClusterRisk(clusterID), top), nil
 			},
 		}),
+		recentIncidentsTool(d, listLimit),
+		incidentDetailTool(d),
 		toolkit.MustDefine(toolkit.Spec[entityDetailParams]{
 			Name: "get_entity_detail",
+			Refs: func(p entityDetailParams) []toolkit.Ref { return kindRef(p.EntityType, p.Namespace, p.EntityName) },
 			Description: "某个实体（Pod / Service / Node / Ingress）的风险详情：风险分数、异常指标、因果树（上下游的异常实体）、传播路径。" +
 				"深挖某个实体为什么异常时用。",
-			Permission: toolkit.PermAIOpsRead,
+			Permission:  toolkit.PermAIOpsRead,
+			Sensitivity: toolkit.S0Shape,
 			Refine: func(s *jsonschema.Schema) {
 				s.Properties["entity_type"].Enum = []any{"pod", "service", "node", "ingress"}
 			},
-			Handler: func(_ context.Context, clusterID string, p entityDetailParams) (string, error) {
+			Handler: func(ctx context.Context, clusterID string, p entityDetailParams) (string, error) {
 				entityKey := entityKeyFor(p.EntityType, p.Namespace, p.EntityName)
+				if p.EntityType == "service" && d.Snapshots != nil {
+					// 引擎里 K8s Service 并到了链路名的实体上：给 K8s 名时换成那个实体（规则同 ClusterSnapshot.TracedName）
+					snap, err := d.Snapshots.GetSnapshot(clusterID)
+					if err != nil {
+						return "", fmt.Errorf("读集群快照失败: %w", err)
+					}
+					if snap != nil {
+						ns, _, name := aiops.SplitEntityKey(entityKey)
+						entityKey = aiops.EntityKey(ns, "service", snap.TracedName(ns, name))
+					}
+				}
 				detail := d.AIOps.GetEntityRisk(clusterID, entityKey)
 				if detail == nil {
-					return fmt.Sprintf("未找到实体 %s（不在依赖图中，或没有异常数据）", entityKey), nil
+					return fmt.Sprintf("没有 %s 的风险数据（不在依赖图中，或没有异常数据）", aiops.DescribeEntity(entityKey)), nil
 				}
-				return marshal(simplifyEntityDetail(detail))
+				return describeEntityRisk(visibleEntityDetail(hiddenOf(ctx), detail)), nil
 			},
 		}),
 	}
@@ -115,61 +114,86 @@ func entityKeyFor(entityType, namespace, name string) string {
 	return aiops.EntityKey(namespace, entityType, name)
 }
 
-// simplifyEntityDetail 只留异常指标，减少模型上下文消耗；分数换成百分制
-func simplifyEntityDetail(detail *aiops.EntityRiskDetail) map[string]any {
-	var anomalyMetrics []map[string]any
-	for _, m := range detail.Metrics {
+// 风险相关的两个工具给模型的结果按「能直接写进正文」的说法写：对象是「类型 名字」，指标、关系、等级都用叫法（aiops 的显示名），
+// 分数换成百分制，时间是带 Z 的 UTC。实体键只在实体详情的第一行注明「调工具时用」，别处不出现，免得被抄进正文
+
+// riskText 风险分（百分制）与等级
+func riskText(rFinal float64, level string) string {
+	return fmt.Sprintf("风险分 %.0f（%s）", math.Round(rFinal*100), aiops.RiskLevelLabel(level))
+}
+
+// describeEntityRisk 一个实体的风险详情：对象、风险分、异常的指标、依赖图上下游、风险从哪传过来
+func describeEntityRisk(detail *aiops.EntityRiskDetail) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "对象：%s（调工具时用的实体键：%s）\n", aiops.DescribeEntity(detail.EntityKey), detail.EntityKey)
+	fmt.Fprintf(&b, "%s\n", riskText(detail.RFinal, detail.RiskLevel))
+	writeAnomalies(&b, "", detail.Metrics)
+	if len(detail.CausalTree) > 0 {
+		b.WriteString("依赖图上下游：\n")
+		for _, n := range detail.CausalTree {
+			writeCausalNode(&b, "", n)
+		}
+	}
+	if len(detail.Propagation) > 0 {
+		b.WriteString("风险从哪传过来：\n")
+		for _, p := range detail.Propagation {
+			fmt.Fprintf(&b, "- %s → %s（关系：%s），贡献 %.2f\n", aiops.DescribeEntity(p.From), aiops.DescribeEntity(p.To), aiops.EdgeLabel(p.EdgeType), p.Contribution)
+		}
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+// writeAnomalies 异常的指标，一条一行（没有异常时不写）
+func writeAnomalies(b *strings.Builder, indent string, metrics []*aiops.AnomalyResult) {
+	var lines []string
+	for _, m := range metrics {
 		if m.IsAnomaly {
-			anomalyMetrics = append(anomalyMetrics, map[string]any{
-				"metricName":   m.MetricName,
-				"currentValue": m.CurrentValue,
-				"baseline":     m.Baseline,
-				"deviation":    m.Deviation,
-			})
+			lines = append(lines, aiops.DescribeAnomaly(m))
 		}
 	}
-	return map[string]any{
-		"entityKey":   detail.EntityKey,
-		"entityType":  detail.EntityType,
-		"namespace":   detail.Namespace,
-		"name":        detail.Name,
-		"rFinal":      math.Round(detail.RFinal * 100),
-		"riskLevel":   detail.RiskLevel,
-		"metrics":     anomalyMetrics,
-		"causalTree":  detail.CausalTree,
-		"propagation": detail.Propagation,
+	if len(lines) == 0 {
+		return
+	}
+	b.WriteString(indent + "异常：\n")
+	for _, l := range lines {
+		b.WriteString(indent + "- " + l + "\n")
 	}
 }
 
-// scaleEntityRisks 实体风险分数从 [0,1] 换成 [0,100]
-func scaleEntityRisks(src []*aiops.EntityRisk) []map[string]any {
-	result := make([]map[string]any, len(src))
-	for i, r := range src {
-		result[i] = map[string]any{
-			"entityKey":    r.EntityKey,
-			"entityType":   r.EntityType,
-			"namespace":    r.Namespace,
-			"name":         r.Name,
-			"rFinal":       math.Round(r.RFinal * 100),
-			"riskLevel":    r.RiskLevel,
-			"firstAnomaly": r.FirstAnomaly,
-		}
+// writeCausalNode 因果树的一个节点与它往外的几层
+func writeCausalNode(b *strings.Builder, indent string, n *aiops.CausalTreeNode) {
+	fmt.Fprintf(b, "%s- %s（关系：%s）%s · 风险分 %.0f\n", indent, aiops.DirectionLabel(n.Direction), aiops.EdgeLabel(n.EdgeType),
+		aiops.DescribeEntity(n.EntityKey), math.Round(n.RFinal*100))
+	writeAnomalies(b, indent+"  ", n.Metrics)
+	for _, c := range n.Children {
+		writeCausalNode(b, indent+"  ", c)
 	}
-	return result
 }
 
-// scaleClusterRisk 集群风险（Risk 已是 0–100）
-func scaleClusterRisk(src *aiops.ClusterRisk) map[string]any {
-	if src == nil {
-		return nil
+// describeClusterRisk 集群风险与风险最高的几个实体
+func describeClusterRisk(cluster *aiops.ClusterRisk, top []*aiops.EntityRisk) string {
+	var b strings.Builder
+	if cluster != nil {
+		fmt.Fprintf(&b, "集群风险分 %.0f（%s）；共 %d 个实体，有异常的 %d 个\n", cluster.Risk, aiops.RiskLevelLabel(cluster.Level), cluster.TotalEntities, cluster.AnomalyCount)
+	} else {
+		b.WriteString("集群风险分：还没有算出来\n")
 	}
-	return map[string]any{
-		"clusterId":     src.ClusterID,
-		"risk":          src.Risk,
-		"level":         src.Level,
-		"totalEntities": src.TotalEntities,
-		"anomalyCount":  src.AnomalyCount,
+	if len(top) == 0 {
+		b.WriteString("没有有风险的实体")
+		return b.String()
 	}
+	fmt.Fprintf(&b, "风险最高的 %d 个实体：\n", len(top))
+	for i, r := range top {
+		fmt.Fprintf(&b, "%d. %s · %s", i+1, aiops.DescribeEntity(r.EntityKey), riskText(r.RFinal, r.RiskLevel))
+		if r.FirstAnomaly > 0 {
+			fmt.Fprintf(&b, " · 首次异常 %s", time.Unix(r.FirstAnomaly, 0).UTC().Format(time.RFC3339))
+		}
+		for _, sig := range r.Signals {
+			fmt.Fprintf(&b, "\n   - %s", sig.Detail)
+		}
+		b.WriteString("\n")
+	}
+	return strings.TrimRight(b.String(), "\n")
 }
 
 func marshal(v any) (string, error) {

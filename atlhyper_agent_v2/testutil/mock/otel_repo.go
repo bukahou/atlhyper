@@ -41,15 +41,25 @@ func (m *OTelSummaryRepository) GetMetricsSummary(ctx context.Context) (monitore
 
 // TraceQueryRepository mock
 type TraceQueryRepository struct {
-	ListTracesFn           func(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error)
-	GetTraceDetailFn       func(ctx context.Context, traceID string) (*apm.TraceDetail, error)
-	ListServicesFn         func(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error)
-	GetTopologyFn          func(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.Topology, error)
-	ListOperationsFn       func(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.OperationStats, error)
-	GetHTTPStatsFn         func(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)
-	GetDBStatsFn           func(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)
-	GetServiceTimeSeriesFn func(ctx context.Context, service string, since time.Duration) ([]apm.TimePoint, error)
-	GetTraceCorrelationsFn func(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
+	ListTracesFn             func(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error)
+	GetTraceDetailFn         func(ctx context.Context, traceID string) (*apm.TraceDetail, error)
+	ListServicesFn           func(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error)
+	GetTopologyFn            func(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.Topology, error)
+	ListOperationsFn         func(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.OperationStats, error)
+	GetHTTPStatsFn           func(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)
+	GetDBStatsFn             func(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)
+	GetServiceTimeSeriesFn   func(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error)
+	GetEdgeSeriesFn          func(ctx context.Context, namespace, startTime, endTime string, stepSeconds int64) (*apm.EdgeSeries, error)
+	ListServicesTimeSeriesFn func(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error)
+	GetTraceCorrelationsFn   func(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
+	GetErrorGroupsFn         func(ctx context.Context, q repository.ErrorGroupsQuery) (*apm.ErrorGroupsResult, error)
+}
+
+func (m *TraceQueryRepository) GetErrorGroups(ctx context.Context, q repository.ErrorGroupsQuery) (*apm.ErrorGroupsResult, error) {
+	if m.GetErrorGroupsFn != nil {
+		return m.GetErrorGroupsFn(ctx, q)
+	}
+	return &apm.ErrorGroupsResult{Groups: []apm.ErrorGroupStat{}, Baseline: []apm.ErrorGroupBaseline{}, ServiceRequests: map[string]int64{}, Dimensions: []apm.ErrorDimension{}}, nil
 }
 
 func (m *TraceQueryRepository) ListTraces(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {
@@ -101,11 +111,25 @@ func (m *TraceQueryRepository) GetDBStats(ctx context.Context, service string, s
 	return []apm.DBOperationStats{}, nil
 }
 
-func (m *TraceQueryRepository) GetServiceTimeSeries(ctx context.Context, service string, since time.Duration) ([]apm.TimePoint, error) {
-	if m.GetServiceTimeSeriesFn != nil {
-		return m.GetServiceTimeSeriesFn(ctx, service, since)
+func (m *TraceQueryRepository) GetEdgeSeries(ctx context.Context, namespace, startTime, endTime string, stepSeconds int64) (*apm.EdgeSeries, error) {
+	if m.GetEdgeSeriesFn != nil {
+		return m.GetEdgeSeriesFn(ctx, namespace, startTime, endTime, stepSeconds)
 	}
-	return []apm.TimePoint{}, nil
+	return &apm.EdgeSeries{}, nil
+}
+
+func (m *TraceQueryRepository) GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error) {
+	if m.GetServiceTimeSeriesFn != nil {
+		return m.GetServiceTimeSeriesFn(ctx, service, namespace, since, startTime, endTime, stepSeconds)
+	}
+	return &apm.ServiceTimeSeries{Service: service, Namespace: namespace, Points: []apm.TimePoint{}}, nil
+}
+
+func (m *TraceQueryRepository) ListServicesTimeSeries(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error) {
+	if m.ListServicesTimeSeriesFn != nil {
+		return m.ListServicesTimeSeriesFn(ctx, since, startTime, endTime)
+	}
+	return &apm.ServicesTimeSeries{Services: []apm.ServiceTimeSeries{}}, nil
 }
 
 func (m *TraceQueryRepository) GetTraceCorrelations(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error) {
@@ -145,11 +169,12 @@ func (m *LogQueryRepository) GetSummary(ctx context.Context) (*log.Summary, erro
 
 // MetricsQueryRepository mock
 type MetricsQueryRepository struct {
-	ListAllNodeMetricsFn    func(ctx context.Context) ([]metrics.NodeMetrics, error)
-	GetNodeMetricsFn        func(ctx context.Context, nodeName string) (*metrics.NodeMetrics, error)
-	GetNodeMetricsSeriesFn  func(ctx context.Context, nodeName string, metric string, since time.Duration) ([]metrics.Point, error)
-	GetMetricsSummaryFn     func(ctx context.Context) (*metrics.Summary, error)
-	GetNodeMetricsHistoryFn func(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error)
+	ListAllNodeMetricsFn        func(ctx context.Context) ([]metrics.NodeMetrics, error)
+	GetNodeMetricsFn            func(ctx context.Context, nodeName string) (*metrics.NodeMetrics, error)
+	GetNodeMetricsSeriesFn      func(ctx context.Context, nodeName string, metric string, since time.Duration) ([]metrics.Point, error)
+	GetMetricsSummaryFn         func(ctx context.Context) (*metrics.Summary, error)
+	GetNodeMetricsHistoryFn     func(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error)
+	GetNodeDiskFullestHistoryFn func(ctx context.Context, nodeName string, since time.Duration) ([]metrics.Point, error)
 }
 
 func (m *MetricsQueryRepository) ListAllNodeMetrics(ctx context.Context) ([]metrics.NodeMetrics, error) {
@@ -187,6 +212,13 @@ func (m *MetricsQueryRepository) GetNodeMetricsHistory(ctx context.Context, node
 	return map[string][]metrics.Point{}, nil
 }
 
+func (m *MetricsQueryRepository) GetNodeDiskFullestHistory(ctx context.Context, nodeName string, since time.Duration) ([]metrics.Point, error) {
+	if m.GetNodeDiskFullestHistoryFn != nil {
+		return m.GetNodeDiskFullestHistoryFn(ctx, nodeName, since)
+	}
+	return []metrics.Point{}, nil
+}
+
 // SLOQueryRepository mock
 type SLOQueryRepository struct {
 	ListIngressSLOFn         func(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
@@ -212,5 +244,9 @@ func (m *SLOQueryRepository) GetIngressSLOHistory(ctx context.Context, since, bu
 	if m.GetIngressSLOHistoryFn != nil {
 		return m.GetIngressSLOHistoryFn(ctx, since, bucket)
 	}
+	return []slo.SLOHistoryPoint{}, nil
+}
+
+func (m *SLOQueryRepository) IngressSeries(ctx context.Context, from, to time.Time, step time.Duration) ([]slo.SLOHistoryPoint, error) {
 	return []slo.SLOHistoryPoint{}, nil
 }

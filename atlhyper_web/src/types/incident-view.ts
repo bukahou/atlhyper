@@ -4,6 +4,7 @@
  * 后端只给结构化的码与数值；一句话结论、信号名称、状态名都由前端按 i18n 渲染。
  * 风险一律 0–100 整数；时间一律 UTC（RFC 3339），前端按浏览器时区显示。
  */
+import type { components } from "@/types/api.gen";
 
 /** 信号类型：由基线 / 风险模块的指标名归类（契约「信号类型」表） */
 export type IncidentSignal =
@@ -17,6 +18,14 @@ export type IncidentSignal =
   | "apm_errors"
   | "apm_latency"
   | "log_errors"
+  /** 用户设的告警条件过线；reason 为指标键（如 pod.memory_limit_pct） */
+  | "alert_condition"
+  /** 服务自己上报的运行时异常（协程、堆、连接池占满） */
+  | "runtime"
+  /** Job 判定失败；reason 为 K8s 的失败原因（BackoffLimitExceeded、DeadlineExceeded …） */
+  | "job_failed"
+  /** 节点不就绪或重启过（主体是节点的那一起）；reason 为 not_ready / rebooted */
+  | "node_down"
   | "other";
 
 /** 结论那一句话的素材：主证据（evidence 里分数最高的一条） */
@@ -44,7 +53,7 @@ export interface IncidentImpact {
 }
 
 /** 关键证据：按信号类型去重，按最高分数从高到低 */
-export interface IncidentEvidence {
+interface IncidentEvidence {
   signal: IncidentSignal;
   reason: string;
   affectedMembers: number;
@@ -58,7 +67,7 @@ export interface IncidentEvidence {
 }
 
 /** 成员：与 entities 一一对应，补上当前快照里的状态 */
-export interface IncidentMember {
+interface IncidentMember {
   entityKey: string;
   entityType: string;
   namespace: string;
@@ -72,8 +81,16 @@ export interface IncidentMember {
   /** 当前快照里还在；false 时 status / restarts / ready 为空 */
   present: boolean;
   status: string;
+  /** 状态的配色分组（后端判）；不在快照里或这类成员没有状态时为空串 */
+  statusTone: "ok" | "pending" | "bad" | "";
   restarts: number | null;
   ready: string;
+  /** Pod 的创建时刻（RFC 3339）；不是 Pod、已不在、或不知道时为 null */
+  createdAt: string | null;
+  /** Pod 在事件开始之后才建（后端判）：restarts 只从重建算起 */
+  createdAfterStart: boolean;
+  /** 入口：经过它的对外域名（后端对好）；按 K8s Ingress 名记的入口没有 */
+  host?: string;
 }
 
 /** 时间线展示形态的条目类型 */
@@ -85,7 +102,27 @@ export type IncidentTimelineKind =
   | "recurred"
   | "closed"
   | "closed_stale"
-  | "anomaly";
+  | "anomaly"
+  /** 其余（旧版本写下的类型），原文在 detail */
+  | "note"
+  | "claimed"
+  | "handed_off"
+  | "released"
+  /** 告警条件命中了这起事件的对象，并进来（条件名在 condition，严重度在 severity） */
+  | "condition_matched"
+  /** 方案的几步（内容在 plan，批准人在 actor）：批准 / 执行完成 / 达标 / 没成功 / 已改回 / 改回也失败 */
+  | "plan_approved"
+  | "plan_executed"
+  | "plan_succeeded"
+  | "plan_failed"
+  | "plan_rolled_back"
+  | "plan_rollback_failed"
+  /** 复发了、但没有重新自动调查（原因与上次的时刻在 skip） */
+  | "investigation_skipped"
+  /** 恢复后稳定够久又出问题，另开了一起，这一起到此结束（后一起与稳定了多久在 followedBy） */
+  | "followed_by"
+  /** 调查没产出结论就结束了（原因在 failure；人点的谁点的在 actor、补充说明在 note） */
+  | "investigation_failed";
 
 /** 时间线展示形态：状态与严重度的变化 + 合并后的检测记录 */
 export interface IncidentTimelineItem {
@@ -103,13 +140,45 @@ export interface IncidentTimelineItem {
   lastAt?: string | null;
   /** recovery_started：subject_deleted = 对象已删除（不是风险回落） */
   reason?: string | null;
+  /** claimed / handed_off / released：谁做的 */
+  actor?: string | null;
+  /** handed_off：转给谁 */
+  target?: string | null;
+  /** handed_off：留言 */
+  note?: string | null;
+  /** condition_matched：哪条告警条件 */
+  condition?: string | null;
+  /** condition_matched：看的人没有通知设置权限，条件名不给（condition 为空） */
+  conditionHidden?: boolean;
+  /** condition_matched：自带检测并进来时是哪一项、哪个域名 */
+  detector?: { key: "probe_unreachable" | "cert_expiring"; target: string } | null;
+  /** plan_*：哪个方案、改什么、改哪个对象、结果的说明代码 */
+  plan?: IncidentTimelinePlan | null;
+  /** investigation_skipped：为什么没有（重新）自动调查（距上次太近 / 24 小时内次数够了 / 归成一组 / 额度用完）、上次在几点、当时的间隔与上限（结构见规格） */
+  skip?: components["schemas"]["InvestigationSkip"] | null;
+  /** followed_by：另开的后一起、恢复后稳定了多久（秒）、当时「多久之内算同一起」的门槛（秒） */
+  followedBy?: { nextIncidentId: string; stableSeconds: number; recurWithinSeconds: number } | null;
+  /** investigation_failed：哪一步、人点的还是自动、原因（错误码）、开始时刻与退回的情况（结构见规格） */
+  failure?: components["schemas"]["IncidentInvestigationFailure"] | null;
+}
+
+/** 时间线里方案那几条的内容 */
+export interface IncidentTimelinePlan {
+  id: string;
+  change: string;
+  namespace: string;
+  name: string;
+  /** 结果的说明代码；没有为空串 */
+  code: string;
+  /** plan_approved：AtlHyper 按白名单自己执行的（不是人批准的） */
+  auto: boolean;
 }
 
 /**
  * 证据的情况：recorded = 有证据；propagation_only = 只有依赖传播、本主体没有本地异常；
  * not_recorded = 改版前的事件，当时没有记录证据
  */
-export type IncidentEvidenceStatus = "recorded" | "propagation_only" | "not_recorded";
+type IncidentEvidenceStatus = "recorded" | "propagation_only" | "not_recorded";
 
 /** 详情响应在原有字段之外新增的几项 */
 export interface IncidentDetailView {
@@ -118,9 +187,41 @@ export interface IncidentDetailView {
   evidenceStatus: IncidentEvidenceStatus;
   /** 主体的对象在当前快照里是否还在；false = 已删除；null / 缺省 = 不知道 */
   subjectPresent?: boolean | null;
-  /** 后端在集群快照不可用时给 null；经 withDetailViewDefaults 补成全部为 null 的影响项 */
+  /** 始终是对象；各项为 null = 不知道或不适用（如集群快照不可用） */
   impact: IncidentImpact;
   evidence: IncidentEvidence[];
   members: IncidentMember[];
   timelineView: IncidentTimelineItem[];
+  /** 顶上那句结论用哪个模板、填什么（后端选好） */
+  verdict: import("@/lib/incident/view-format").IncidentVerdict;
+  /** 同一主体在这起之前出过的事件；null = 读不到（不是没出过） */
+  similar: IncidentSimilar | null;
+  /** 这一起接在哪一起后面（那一起恢复后稳定够久又出问题，另开了这一起）；没有为 null */
+  previous: IncidentNeighbor | null;
+  /** 这一起后面另开了哪一起；没有为 null */
+  next: IncidentNeighbor | null;
+  /** 恢复后再出问题算不算同一起（后端按推进事件时同一条规则判）：reopen = 稳定满 recurWithinSeconds 另开一起；same = 一直记在这一起（只到过警告） */
+  recurRule: IncidentRecurRule;
+  /** 另开一起的门槛（秒） */
+  recurWithinSeconds: number;
+}
+
+export type IncidentRecurRule = "reopen" | "same";
+
+/** 同一对象前后相接的另一起：编号、开始、异常结束（还在异常中为 null）、两起之间稳定了多久（秒，后端算好；不知道为 null） */
+export interface IncidentNeighbor {
+  id: string;
+  startedAt: string;
+  endedAt: string | null;
+  gapSeconds: number | null;
+}
+
+/** 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起），后端算好 */
+interface IncidentSimilar {
+  windowDays: number;
+  count: number;
+  /** 平均持续秒数；没有时为 0 */
+  avgDurationS: number;
+  /** 最近的几起，新的在前 */
+  recent: { id: string; startedAt: string; durationS: number; severity: string; state: string }[];
 }

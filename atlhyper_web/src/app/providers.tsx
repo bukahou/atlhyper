@@ -1,25 +1,66 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { I18nProvider } from "@/i18n/context";
-import { ThemeProvider } from "@/theme/context";
-import { EntityDetailProvider } from "@/components/common/entity-detail";
-import { SessionLoader } from "@/components/session/SessionLoader";
+import { Toaster, toast } from "sonner";
+import { useSessionExpiry } from "@/hooks/useSessionExpiry";
+import { paths } from "@/ui/paths";
+import { I18nProvider, useI18n } from "@/i18n/context";
+import { useSessionBootstrap } from "@/hooks/useSessionBootstrap";
 import { createQueryClient } from "@/queries/client";
+import { UiThemeProvider, useUiTheme } from "@/ui/theme";
 
-export function Providers({ children }: { children: React.ReactNode }) {
-  // 每个浏览器会话一份；放在 state 里，重新渲染时不会重建
+/** 会话级数据（权限、集群列表）；要在 QueryClientProvider 之内 */
+function SessionBootstrap() {
+  useSessionBootstrap();
+  return null;
+}
+
+/** <html lang> 跟着界面语言走（根布局里不写死） */
+function HtmlLang() {
+  const { language } = useI18n();
+  useEffect(() => {
+    document.documentElement.lang = language === "ja" ? "ja" : "zh-CN";
+  }, [language]);
+  return null;
+}
+
+/** 登录过期：后端不再认这个身份时提示一次，并给去登录的按钮（登录后回到当前页） */
+function SessionExpiryNotice() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const pathname = usePathname();
+  const onExpired = useCallback(
+    () =>
+      toast(t.ui.common.sessionExpired, {
+        duration: Infinity,
+        action: { label: t.ui.common.login, onClick: () => router.push(paths.login(pathname + window.location.search)) },
+      }),
+    [t, router, pathname],
+  );
+  useSessionExpiry(onExpired);
+  return null;
+}
+
+function ThemedToaster() {
+  const { theme } = useUiTheme();
+  return <Toaster theme={theme} position="bottom-center" toastOptions={{ className: "ui-toast" }} />;
+}
+
+export function NextProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(createQueryClient);
-
   return (
     <QueryClientProvider client={queryClient}>
-      <SessionLoader />
-      <ThemeProvider>
+      <SessionBootstrap />
+      <UiThemeProvider>
         <I18nProvider>
-          <EntityDetailProvider>{children}</EntityDetailProvider>
+          <HtmlLang />
+          <ThemedToaster />
+          <SessionExpiryNotice />
+          {children}
         </I18nProvider>
-      </ThemeProvider>
+      </UiThemeProvider>
     </QueryClientProvider>
   );
 }

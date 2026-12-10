@@ -2,6 +2,8 @@
  * AI 设置页的演示数据（无 ai.settings.read 权限时整页展示，均为虚构）
  */
 import type { AIReportItem, ProviderListResponse, RoleBudget, RoleOverview } from "@/api/ai-provider";
+import type { AIWritingLanguage } from "@/api/ai-writing-language";
+import type { AIAutonomy } from "@/api/ai-autonomy";
 
 // Mock: 角色总览
 export const mockRolesOverview: RoleOverview[] = [
@@ -32,17 +34,19 @@ export const mockBudgets: RoleBudget[] = [
     dailyInputTokensUsed: 234567,
     dailyOutputTokensUsed: 45678,
     dailyCallsUsed: 23,
+    dailyCacheReadTokensUsed: 1890000,
     dailyResetAt: "2026-03-13T00:00:00+09:00",
     monthlyInputTokenLimit: 10000000,
     monthlyOutputTokenLimit: 2000000,
     monthlyCallLimit: 1000,
     monthlyInputTokensUsed: 4567890,
     monthlyOutputTokensUsed: 890123,
-    monthlyCallsUsed: 456,
+    monthlyCallsUsed: 456, monthlyCacheReadTokensUsed: 10234567, monthlyInputTone: "", monthlyOutputTone: "",
     monthlyResetAt: "2026-04-01T00:00:00+09:00",
     autoTriggerMinSeverity: "high",
     autoTriggerMode: "auto",
     fallbackProviderId: 2,
+    provider: { id: 1, name: "Gemini 本番", model: "gemini-2.0-flash" },
   },
   {
     role: "chat",
@@ -52,17 +56,19 @@ export const mockBudgets: RoleBudget[] = [
     dailyInputTokensUsed: 87654,
     dailyOutputTokensUsed: 12345,
     dailyCallsUsed: 8,
+    dailyCacheReadTokensUsed: 650000,
     dailyResetAt: "2026-03-13T00:00:00+09:00",
     monthlyInputTokenLimit: 5000000,
     monthlyOutputTokenLimit: 1000000,
     monthlyCallLimit: 500,
     monthlyInputTokensUsed: 1234567,
     monthlyOutputTokensUsed: 234567,
-    monthlyCallsUsed: 120,
+    monthlyCallsUsed: 120, monthlyCacheReadTokensUsed: 3456789, monthlyInputTone: "", monthlyOutputTone: "",
     monthlyResetAt: "2026-04-01T00:00:00+09:00",
     autoTriggerMinSeverity: "off",
     autoTriggerMode: "manual",
     fallbackProviderId: null,
+    provider: { id: 1, name: "Gemini 本番", model: "gemini-2.0-flash" },
   },
   {
     role: "analysis",
@@ -72,19 +78,21 @@ export const mockBudgets: RoleBudget[] = [
     dailyInputTokensUsed: 0,
     dailyOutputTokensUsed: 0,
     dailyCallsUsed: 0,
+    dailyCacheReadTokensUsed: 0,
     dailyResetAt: "2026-03-13T00:00:00+09:00",
     monthlyInputTokenLimit: 20000000,
     monthlyOutputTokenLimit: 4000000,
     monthlyCallLimit: 400,
     monthlyInputTokensUsed: 0,
     monthlyOutputTokensUsed: 0,
-    monthlyCallsUsed: 0,
+    monthlyCallsUsed: 0, monthlyCacheReadTokensUsed: 0, monthlyInputTone: "", monthlyOutputTone: "",
     monthlyResetAt: "2026-04-01T00:00:00+09:00",
     autoTriggerMinSeverity: "critical",
     autoTriggerMode: "schedule",
     scheduleStartTime: "02:00",
     scheduleEndTime: "06:00",
     fallbackProviderId: null,
+    provider: null,
   },
 ];
 
@@ -152,7 +160,7 @@ export const mockProviderList: ProviderListResponse = {
       apiKeySet: true,
       roles: ["background", "chat"],
       contextWindowOverride: 0,
-      status: "healthy",
+      status: "active",
       totalRequests: 1234,
       totalTokens: 456789,
       totalCost: 12.34,
@@ -179,23 +187,28 @@ export const mockProviderList: ProviderListResponse = {
     },
   ],
   settings: {
-    toolTimeout: 30,
     chatReady: true,
   },
   models: [
     {
       provider: "gemini",
       name: "Google Gemini",
+      keyRequirement: "required",
+      creatable: false,
       models: ["gemini-2.0-flash", "gemini-2.0-flash-thinking-exp", "gemini-1.5-pro"],
     },
     {
       provider: "openai",
       name: "OpenAI",
+      keyRequirement: "required",
+      creatable: true,
       models: ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo"],
     },
     {
       provider: "anthropic",
       name: "Anthropic Claude",
+      keyRequirement: "clusterIdentity",
+      creatable: true,
       models: [
         "claude-sonnet-4-20250514",
         "claude-opus-4-5-20251101",
@@ -208,7 +221,30 @@ export const mockProviderList: ProviderListResponse = {
     {
       provider: "bedrock",
       name: "AWS Bedrock",
+      keyRequirement: "required",
+      creatable: false,
       models: ["qwen.qwen3-235b-a22b-2507-v1:0", "openai.gpt-oss-120b-1:0", "minimax.minimax-m2.5"],
     },
   ],
+  defaultProvider: "anthropic",
 };
+
+// Mock: AtlHyper 能做到哪一步（演示：批准后动手，白名单里一条）
+export const mockAutonomy: AIAutonomy = {
+  level: 2,
+  triggerMode: "auto",
+  levelWhenManual: 0,
+  levelWhenAuto: 2,
+  allowlist: [{ change: "restart", targetKinds: ["Deployment"], namespaces: ["web"] }],
+  allowedChanges: ["restart", "scale"],
+  allowedTargets: [
+    { change: "restart", targetKinds: ["Deployment", "StatefulSet", "DaemonSet"] },
+    { change: "scale", targetKinds: ["Deployment", "StatefulSet"] },
+  ],
+  limits: { maxRounds: 8, maxToolsPerRound: 5, toolTimeoutSeconds: 30, chatMinLevel: 1, maxTargetsPerRun: 1, watchMinutes: 10, reinvestigateAfterSeconds: 21600, autoInvestigationsPerDay: 3 },
+  updatedAt: "",
+  updatedBy: "",
+};
+
+// Mock: 后台调查与复盘的写作语言（演示：中文）
+export const mockWritingLanguage: AIWritingLanguage = { language: "zh", default: "zh", options: ["zh", "ja"] };

@@ -9,7 +9,7 @@ import (
 
 func TestValidateTargetRequest(t *testing.T) {
 	valid := func() model.UpdateSLOTargetRequest {
-		return model.UpdateSLOTargetRequest{Host: "example.com", WindowDays: 7, AvailabilityTarget: 99.9, P95LatencyTarget: 300}
+		return model.UpdateSLOTargetRequest{ClusterID: "c1", Host: "example.com", WindowDays: 7, AvailabilityTarget: 99.9, P95LatencyTarget: 300}
 	}
 	cases := []struct {
 		name    string
@@ -33,13 +33,22 @@ func TestValidateTargetRequest(t *testing.T) {
 		{"延迟为 0", func(r *model.UpdateSLOTargetRequest) { r.P95LatencyTarget = 0 }, true},
 		{"延迟超过 10 分钟", func(r *model.UpdateSLOTargetRequest) { r.P95LatencyTarget = 600_001 }, true},
 		{"集群 ID 超长", func(r *model.UpdateSLOTargetRequest) { r.ClusterID = strings.Repeat("c", 129) }, true},
+		{"缺集群 ID（不回落到「第一个集群」）", func(r *model.UpdateSLOTargetRequest) { r.ClusterID = "" }, true},
 	}
 	for _, c := range cases {
 		req := valid()
 		c.mutate(&req)
-		err := validateTargetRequest(&req)
-		if (err != nil) != c.wantErr {
-			t.Errorf("%s: err = %v, wantErr %v", c.name, err, c.wantErr)
+		field, err := validateTargetRequest(&req)
+		if (err != nil) != c.wantErr || (err != nil) != (field != "") {
+			t.Errorf("%s: field = %q err = %v, wantErr %v", c.name, field, err, c.wantErr)
 		}
+	}
+}
+
+// 不合格时指出是哪一项（界面标在那一项上，不显示后端的文字）
+func TestValidateTargetRequest_Field(t *testing.T) {
+	req := model.UpdateSLOTargetRequest{ClusterID: "c1", Host: "shop.example.com", WindowDays: 7, AvailabilityTarget: 120, P95LatencyTarget: 300}
+	if field, _ := validateTargetRequest(&req); field != "availabilityTarget" {
+		t.Errorf("field = %q", field)
 	}
 }

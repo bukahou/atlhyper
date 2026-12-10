@@ -47,6 +47,7 @@ func TestClassify(t *testing.T) {
 		{"地址解析失败", wrap(&net.DNSError{Err: "no such host", Name: "api.example.com"}), ErrKindUnreachable},
 		{"中途断开", wrap(io.ErrUnexpectedEOF), ErrKindConnectionLost},
 		{"连接被重置", wrap(&net.OpError{Op: "read", Err: syscall.ECONNRESET}), ErrKindConnectionLost},
+		{"读到已关闭的连接", wrap(fmt.Errorf("decode event: %w", &net.OpError{Op: "read", Net: "tcp", Err: net.ErrClosed})), ErrKindConnectionLost},
 		{"文字里有 401 也不算", errors.New("unexpected 401 in body"), ErrKindUnknown},
 		{"nil", nil, ""},
 	}

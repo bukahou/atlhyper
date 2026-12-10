@@ -1,0 +1,99 @@
+/**
+ * 一条变更 → 抽屉里的两行字（粗体那行 + 补充）。只做文案映射与拼接，判断都在后端。
+ */
+import type { ChangeItem } from "@/api/changes";
+import type { resourcesZh } from "@/i18n/locales/ui-resources-zh";
+import { fill } from "@/ui/format/template";
+
+type Text = typeof resourcesZh;
+
+/** 秒数 → 「45 秒 / 3 分钟 / 2 小时」 */
+export function durationText(sec: number | null | undefined, s: Pick<Text, "durationS" | "durationM" | "durationH" | "none">): string {
+  if (sec === null || sec === undefined) return s.none;
+  if (sec < 120) return fill(s.durationS, { n: sec });
+  if (sec < 7200) return fill(s.durationM, { n: Math.round(sec / 60) });
+  return fill(s.durationH, { n: Math.round(sec / 3600) });
+}
+
+/** 指令、方案、设置的修改本身就是 AtlHyper 做的：不另写来源，操作人照「某人操作」写 */
+const SELF_EVIDENT_ORIGIN = new Set<ChangeItem["kind"]>(["command", "plan_executed", "plan_rolled_back", "setting_changed"]);
+
+/** 来源那一行（后端判好来源与依据，这里只拼文案）；没有时、或后端说不写（none：认不出谁起的作业）时为空串 */
+export function originText(item: ChangeItem, s: Text): string {
+  if (SELF_EVIDENT_ORIGIN.has(item.kind) || !item.origin || item.origin === "none") return "";
+  const c = s.change;
+  const d = item.detail;
+  let text = c.origin[item.origin] ?? item.origin;
+  if (item.origin === "argocd" && d.argoApp) {
+    if (d.argoAutomated === true) text = fill(c.argoAuto, { app: d.argoApp });
+    else if (d.argoAutomated === false) text = fill(c.argoManual, { app: d.argoApp });
+    if (d.argoRevision) text = fill(c.argoRevision, { sync: text, revision: d.argoRevision });
+  } else if (d.client) {
+    text = fill(c.originClient, { origin: text, client: d.client });
+  } else if (d.clients?.length) {
+    text = fill(c.originClients, { origin: text, clients: d.clients.join("、") });
+  }
+  if (item.actor) text = fill(c.originBy, { origin: text, actor: item.actor });
+  return fill(c.originLabel, { origin: text });
+}
+
+export function changeText(item: ChangeItem, s: Text): { title: string; sub: string[] } {
+  const c = s.change;
+  const d = item.detail;
+  const sub: string[] = [];
+  let title: string;
+  switch (item.kind) {
+    case "rollout":
+      title = c.rollout;
+      if (d.restarted) sub.push(c.restarted);
+      for (const img of d.images ?? []) sub.push(fill(c.image, { container: img.container, from: img.from, to: img.to }));
+      if (d.resourcesChanged) sub.push(c.resources);
+      if (d.envCount) sub.push(fill(c.env, { from: d.envCount.from, to: d.envCount.to }));
+      if (d.envChanged) sub.push(c.envChanged);
+      for (const p of d.parts ?? []) sub.push(c.part[p] ?? p);
+      // 后端没认出改了什么（包括更早记下的发布）：写明镜像没变，不留空
+      if (sub.length === 0) sub.push(c.otherSettings);
+      break;
+    case "scale": {
+      // HPA 调的写在标题里；其余是谁做的在来源那一行
+      const tpl = d.scaledBy === "hpa" ? c.scaleHpa : c.scale;
+      title = d.replicas ? fill(tpl, { from: d.replicas.from, to: d.replicas.to }) : c.rollout;
+      // 归 HPA 管、却是手动调的：会被 HPA 改回
+      if (d.scaledBy === "manual" && d.hpa) sub.push(fill(c.hpaReverts, { hpa: d.hpa }));
+      break;
+    }
+    case "job_finished":
+      title = c.job_finished;
+      if (d.result) sub.push(`${c.jobResult[d.result] ?? d.result} · ${durationText(d.durationSeconds, s)}`);
+      break;
+    case "cronjob_started":
+      title = fill(c.cronjob_started, { job: d.job ?? "" });
+      break;
+    case "node_rebooted":
+      title = c.node_rebooted;
+      if (d.kernel) sub.push(fill(c.kernelChanged, { from: d.kernel.from, to: d.kernel.to }));
+      else if (d.kernelVersion) sub.push(fill(c.kernelSame, { version: d.kernelVersion }));
+      break;
+    case "command":
+      title = fill(c.command, { action: (d.action && c.commandAction[d.action]) || d.action || "" });
+      if (d.status) sub.push(c.commandStatus[d.status] ?? d.status);
+      break;
+    case "setting_changed":
+      title = fill(c.setting_changed, { op: (d.op && c.settingOp[d.op]) || d.op || "", setting: (d.setting && c.setting[d.setting]) || d.setting || "" });
+      if (d.conditionName) sub.push(fill(c.conditionName, { name: d.conditionName }));
+      for (const f of d.fields ?? []) {
+        sub.push(f.from === null ? fill(c.settingFieldNew, { key: f.key, to: f.to }) : fill(c.settingField, { key: f.key, from: f.from, to: f.to }));
+      }
+      break;
+    case "plan_executed":
+    case "plan_rolled_back":
+      title = fill(c[item.kind], { change: (d.change && c.planChange[d.change]) || d.change || "" });
+      break;
+    default:
+      title = c[item.kind];
+  }
+  const origin = originText(item, s);
+  if (origin) sub.push(origin);
+  else if (item.actor) sub.push(fill(s.drawer.by, { actor: item.actor }));
+  return { title, sub };
+}

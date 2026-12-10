@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
+	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
 
@@ -16,9 +19,10 @@ import (
 
 // 观测查询返回给模型的上限（工具说明从这里渲染，⛔ 不在提示词里另写一份）
 const (
-	maxTraces       = 10
-	maxLogs         = 20
-	maxLogBodyRunes = 200
+	maxTraces = 10
+	maxLogs   = 20
+	// maxLogBodyRunes 日志正文截到多少个字符：与按名单收窄时 exception.message 的截法同一个数
+	maxLogBodyRunes = command.AILogTextRunes
 	maxSLOServices  = 50
 	defaultSince    = "1h"
 )
@@ -30,8 +34,11 @@ type queryTracesParams struct {
 	Service       string  `json:"service,omitempty" jsonschema:"服务名"`
 	Operation     string  `json:"operation,omitempty" jsonschema:"操作名，如 GET /api/v1/users"`
 	MinDurationMs float64 `json:"min_duration_ms,omitempty" jsonschema:"最小耗时（毫秒），找慢请求用"`
-	StatusCode    string  `json:"status_code,omitempty" jsonschema:"HTTP 状态码，如 500"`
-	Since         string  `json:"since,omitempty" jsonschema:"时间范围，如 5m、1h、24h（不填为 1h）"`
+	StatusCode    string  `json:"status_code,omitempty" jsonschema:"某一个 HTTP 状态码，如 503"`
+	StatusClass   string  `json:"status_class,omitempty" jsonschema:"一类 HTTP 状态码，如 5xx（所有服务端错误）、4xx；与 status_code 只给一个"`
+	Since         string  `json:"since,omitempty" jsonschema:"最近多久，如 5m、1h、24h（不填为 1h）；只看最近一段时用它，与 start / end 只给一种"`
+	Start         string  `json:"start,omitempty" jsonschema:"要看某一段时间（如用户说的 17:30–17:45）时的开始：RFC 3339，按用户的时区带偏移，如 2026-12-04T17:30:00+09:00；与 end 成对给"`
+	End           string  `json:"end,omitempty" jsonschema:"那一段的结束（RFC 3339，带偏移）"`
 }
 
 type queryLogsParams struct {
@@ -39,28 +46,45 @@ type queryLogsParams struct {
 	Service string `json:"service,omitempty" jsonschema:"服务名"`
 	Level   string `json:"level,omitempty" jsonschema:"日志级别"`
 	TraceID string `json:"trace_id,omitempty" jsonschema:"按 TraceId 过滤（与链路关联）"`
-	Since   string `json:"since,omitempty" jsonschema:"时间范围，如 15m、1h、24h（不填为 1h）"`
+	Since   string `json:"since,omitempty" jsonschema:"最近多久，如 15m、1h、24h（不填为 1h）；只看最近一段时用它，与 start / end 只给一种"`
+	Start   string `json:"start,omitempty" jsonschema:"要看某一段时间（如用户说的 17:30–17:45）时的开始：RFC 3339，按用户的时区带偏移，如 2026-12-04T17:30:00+09:00；与 end 成对给"`
+	End     string `json:"end,omitempty" jsonschema:"那一段的结束（RFC 3339，带偏移）"`
 }
 
 type querySLOParams struct {
-	Domain string `json:"domain,omitempty" jsonschema:"入口的域名或服务标识（namespace/service），不填返回全部"`
+	Domain string `json:"domain,omitempty" jsonschema:"入口的域名；也可以写背后的服务：namespace/service、事件主体的 namespace/ingress/name、只有名字。不填返回全部"`
 	Window string `json:"window,omitempty" jsonschema:"时间窗口（不填为默认窗口）"`
 }
 
 func observeTools(d Deps) []*toolkit.Tool {
 	since := func(s *jsonschema.Schema) { s.Properties["since"].Pattern = sincePattern }
+	statusClasses := make([]any, 0, len(command.TraceStatusClasses))
+	for c := range command.TraceStatusClasses {
+		statusClasses = append(statusClasses, c)
+	}
+	slices.SortFunc(statusClasses, func(a, b any) int { return strings.Compare(a.(string), b.(string)) })
 	return []*toolkit.Tool{
 		toolkit.MustDefine(toolkit.Spec[queryTracesParams]{
 			Name: "query_traces",
-			Description: fmt.Sprintf("查询 APM 分布式链路：可按服务、操作、耗时、状态码过滤，返回链路摘要（耗时、Span 数、错误信息），最多 %d 条。"+
-				"服务之间的调用、慢请求、报错的请求用它查。", maxTraces),
-			Permission: toolkit.PermTracesRead,
-			Refine:     since,
+			Refs: func(p queryTracesParams) []toolkit.Ref { return serviceRef(p.Service) },
+			Description: fmt.Sprintf("查询 APM 分布式链路：可按服务、操作、耗时、状态码（某一个码或一类，如 5xx）过滤，返回链路摘要（耗时、Span 数、错误信息），最多 %d 条。"+
+				"服务之间的调用、慢请求、报错的请求用它查。时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。", maxTraces, spanText(maxAbsoluteSpan), spanText(absoluteRetention)),
+			Permission:  toolkit.PermTracesRead,
+			Sensitivity: toolkit.S1Content,
+			Label:       toolkit.LabelTraces,
+			Refine: func(s *jsonschema.Schema) {
+				since(s)
+				s.Properties["status_class"].Enum = statusClasses
+			},
 			Handler: func(ctx context.Context, clusterID string, p queryTracesParams) (string, error) {
+				window, err := commandWindow(p.Since, p.Start, p.End, time.Now())
+				if err != nil {
+					return "", err
+				}
 				query := command.QueryTracesParams{
 					SubAction: command.TraceListTraces, Limit: maxTraces,
-					TimeWindow: command.TimeWindow{Since: orDefaultString(p.Since, defaultSince)},
-					Service:    p.Service, Operation: p.Operation, StatusCode: p.StatusCode, MinDurationMs: p.MinDurationMs,
+					TimeWindow: window,
+					Service:    p.Service, Operation: p.Operation, StatusCode: p.StatusCode, StatusClass: p.StatusClass, MinDurationMs: p.MinDurationMs,
 				}
 				if err := query.Validate(); err != nil {
 					return "", fmt.Errorf("%w: %v", toolkit.ErrInvalidParams, err)
@@ -71,22 +95,31 @@ func observeTools(d Deps) []*toolkit.Tool {
 				if err != nil {
 					return "", err
 				}
-				return clipTraces(out), nil
+				return clipTraces(out)
 			},
 		}),
 		toolkit.MustDefine(toolkit.Spec[queryLogsParams]{
 			Name: "query_logs",
-			Description: fmt.Sprintf("查询 OpenTelemetry 结构化日志：全文搜索，按服务 / 级别 / TraceId 过滤，最多 %d 条，日志正文截到 %d 个字符。",
-				maxLogs, maxLogBodyRunes),
-			Permission: toolkit.PermLogsRead,
+			Refs: func(p queryLogsParams) []toolkit.Ref { return serviceRef(p.Service) },
+			Description: fmt.Sprintf("查询 OpenTelemetry 结构化日志：全文搜索，按服务 / 级别 / TraceId 过滤，最多 %d 条，日志正文截到 %d 个字符。"+
+				"属性只留结构字段（服务、K8s 对象、代码位置、异常类型与信息、HTTP 方法 / 路由 / 状态码、RPC、数据库与消息的系统与操作名），其余不给，每条的 droppedAttributes 是去掉的个数。"+
+				"时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。",
+				maxLogs, maxLogBodyRunes, spanText(maxAbsoluteSpan), spanText(absoluteRetention)),
+			Permission:  toolkit.PermLogsRead,
+			Sensitivity: toolkit.S1Content,
+			Label:       toolkit.LabelLogs,
 			Refine: func(s *jsonschema.Schema) {
 				since(s)
 				s.Properties["level"].Enum = []any{"DEBUG", "INFO", "WARN", "ERROR"}
 			},
 			Handler: func(ctx context.Context, clusterID string, p queryLogsParams) (string, error) {
+				window, err := commandWindow(p.Since, p.Start, p.End, time.Now())
+				if err != nil {
+					return "", err
+				}
 				query := command.QueryLogsParams{
 					Limit:      maxLogs,
-					TimeWindow: command.TimeWindow{Since: orDefaultString(p.Since, defaultSince)},
+					TimeWindow: window,
 					Query:      p.Query, Service: p.Service, Level: p.Level, TraceID: p.TraceID,
 				}
 				if err := query.Validate(); err != nil {
@@ -98,89 +131,51 @@ func observeTools(d Deps) []*toolkit.Tool {
 				if err != nil {
 					return "", err
 				}
-				return clipLogs(out), nil
+				return clipLogs(out)
 			},
 		}),
 		toolkit.MustDefine(toolkit.Spec[querySLOParams]{
-			Name: "query_slo",
-			Description: "查询入口（ingress）的 SLO：可用性、错误率（百分数）、延迟分位数（P50 / P90 / P99）、RPS。" +
-				"看对外服务质量时用；服务之间的调用质量用 query_traces。",
-			Permission: toolkit.PermSLORead,
+			Name:        "query_slo",
+			Description: sloDescription(),
+			Mentions:    []toolkit.Mention{{Tools: []string{"query_traces", "query_service"}, Text: "服务之间的调用质量用 %s。"}},
+			Permission:  toolkit.PermSLORead,
+			Sensitivity: toolkit.S0Shape,
 			Refine: func(s *jsonschema.Schema) {
 				s.Properties["window"].Enum = anySlice(slomodel.Windows)
 			},
-			Handler: func(_ context.Context, clusterID string, p querySLOParams) (string, error) {
-				return querySLO(d, clusterID, p)
+			Refs: func(p querySLOParams) []toolkit.Ref {
+				if p.Domain == "" {
+					return nil
+				}
+				return []toolkit.Ref{{Kind: toolkit.RefIngress, Name: p.Domain}}
+			},
+			Handler: func(ctx context.Context, clusterID string, p querySLOParams) (string, error) {
+				return querySLO(ctx, d, clusterID, p)
 			},
 		}),
 	}
 }
 
-func querySLO(d Deps, clusterID string, p querySLOParams) (string, error) {
-	window := orDefaultString(p.Window, slomodel.DefaultWindow)
-	snapshot, err := d.Snapshots.GetSnapshot(clusterID)
-	if err != nil {
-		return "", fmt.Errorf("读取快照失败: %w", err)
-	}
-	if snapshot == nil || snapshot.OTel == nil {
-		return "当前没有 OTel 数据", nil
-	}
-	otel := snapshot.OTel
-
-	// 窗口数据还没算好（如 Agent 刚启动）时用实时数据，并如实标成 realtime
-	source := otel.SLOIngress
-	label := "realtime（" + window + " 窗口的数据还没有算好）"
-	if windowData, ok := otel.SLOWindows[window]; ok && windowData != nil {
-		source, label = windowData.Current, window
-	}
-
-	services := make([]map[string]any, 0, len(source))
-	for i := range source {
-		s := &source[i]
-		if p.Domain != "" && !s.MatchesHost(p.Domain) {
-			continue
-		}
-		services = append(services, map[string]any{
-			"service":     s.ServiceKey,
-			"domains":     s.DisplayName,
-			"rps":         s.RPS,
-			"successRate": s.SuccessRate, // 百分数
-			"errorRate":   s.ErrorRate,   // 百分数
-			"p50Ms":       s.P50Ms,
-			"p90Ms":       s.P90Ms,
-			"p99Ms":       s.P99Ms,
-		})
-		if len(services) == maxSLOServices {
-			break
-		}
-	}
-	return marshal(map[string]any{"window": label, "services": services, "count": len(services)})
-}
-
-// clipTraces 链路最多留 maxTraces 条
-func clipTraces(raw string) string {
+// clipTraces 链路最多留 maxTraces 条；解析不了报错（⛔ 原样交出）
+func clipTraces(raw string) (string, error) {
 	var traces []json.RawMessage
 	if err := json.Unmarshal([]byte(raw), &traces); err != nil {
-		return raw
+		return "", fmt.Errorf("解析链路结果失败: %w", err)
 	}
 	if len(traces) > maxTraces {
 		traces = traces[:maxTraces]
 	}
-	out, err := marshal(map[string]any{"traces": traces, "showing": len(traces)})
-	if err != nil {
-		return raw
-	}
-	return out
+	return marshal(map[string]any{"traces": traces, "showing": len(traces)})
 }
 
-// clipLogs 日志最多留 maxLogs 条，正文按字符截断
-func clipLogs(raw string) string {
+// clipLogs 日志最多留 maxLogs 条，正文按字符截断；解析不了报错（⛔ 原样交出）
+func clipLogs(raw string) (string, error) {
 	var qr struct {
 		Logs  []json.RawMessage `json:"logs"`
 		Total int64             `json:"total"`
 	}
 	if err := json.Unmarshal([]byte(raw), &qr); err != nil {
-		return raw
+		return "", fmt.Errorf("解析日志结果失败: %w", err)
 	}
 	logs := make([]json.RawMessage, 0, min(len(qr.Logs), maxLogs))
 	for _, entryRaw := range qr.Logs {
@@ -189,27 +184,21 @@ func clipLogs(raw string) string {
 		}
 		var entry map[string]any
 		if err := json.Unmarshal(entryRaw, &entry); err != nil {
-			logs = append(logs, entryRaw)
-			continue
+			return "", fmt.Errorf("解析日志条目失败: %w", err)
 		}
 		if body, ok := entry["body"].(string); ok {
 			entry["body"] = truncate.Runes(body, maxLogBodyRunes, "(truncated)")
 		}
 		clipped, err := json.Marshal(entry)
 		if err != nil {
-			logs = append(logs, entryRaw)
-			continue
+			return "", err
 		}
 		logs = append(logs, clipped)
 	}
-	out, err := marshal(map[string]any{
+	return marshal(map[string]any{
 		"logs": logs, "total": qr.Total, "showing": len(logs),
 		"hint": fmt.Sprintf("共 %d 条日志，显示最近 %d 条", qr.Total, len(logs)),
 	})
-	if err != nil {
-		return raw
-	}
-	return out
 }
 
 func orDefaultString(v, def string) string {

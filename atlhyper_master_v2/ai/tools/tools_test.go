@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/command"
@@ -25,6 +24,15 @@ func (r *recordingRunner) ExecuteCommandSync(_ context.Context, req *model.Creat
 	if r.result != nil {
 		return r.result, nil
 	}
+	// 没指定结果时按动作给 Agent 真实会给的形状（Master 要按形状再收窄一次）
+	switch {
+	case req.Action == command.ActionDynamic && (req.Params["command"] == "get" || req.Params["command"] == "describe"):
+		return &command.Result{Success: true, Output: `{"apiVersion":"v1","kind":"` + req.TargetKind + `","metadata":{"name":"` + req.TargetName + `"}}`}, nil
+	case req.Action == command.ActionQueryLogs:
+		return &command.Result{Success: true, Output: `{"logs":[],"total":0}`}, nil
+	case req.Action == command.ActionQueryTraces:
+		return &command.Result{Success: true, Output: `[]`}, nil
+	}
 	return &command.Result{Success: true, Output: "ok"}, nil
 }
 
@@ -37,7 +45,7 @@ func clusterRegistry(runner *recordingRunner) *toolkit.Registry {
 func allowAll(string) bool { return true }
 
 func call(reg *toolkit.Registry, allow toolkit.PermissionCheck, params string) (string, error) {
-	return reg.Execute(context.Background(), "c1", allow, &llm.ToolCall{Name: "query_cluster", Params: params})
+	return execTool(context.Background(), reg, "c1", allow, "query_cluster", params)
 }
 
 // query_cluster 用允许名单：动作与资源类型都在 schema 的枚举里，服务端按同一份 schema 拦下名单外的
@@ -76,7 +84,7 @@ func TestQueryCluster_PermissionByAction(t *testing.T) {
 			t.Errorf("%s: err = %v, want ErrPermissionDenied", params, err)
 		}
 	}
-	if _, err := call(reg, onlyWorkload, `{"action":"get","kind":"Pod","namespace":"ns","name":"p"}`); err != nil {
+	if _, err := call(reg, onlyWorkload, `{"action":"get","kind":"Deployment","namespace":"ns","name":"p"}`); err != nil {
 		t.Errorf("读工作负载对象应通过: %v", err)
 	}
 }
@@ -120,7 +128,7 @@ func TestRegister_OptionalToolsAndDefinitions(t *testing.T) {
 	reg := toolkit.NewRegistry()
 	Register(reg, Deps{})
 	names := reg.Names()
-	for _, optional := range []string{"get_deploy_history", "github_read_file", "github_search_code", "github_recent_commits"} {
+	for _, optional := range []string{"github_read_file", "github_search_code", "github_recent_commits", "github_read_commit"} {
 		if slices.Contains(names, optional) {
 			t.Errorf("没有配置时不应注册 %s", optional)
 		}
@@ -133,13 +141,51 @@ func TestRegister_OptionalToolsAndDefinitions(t *testing.T) {
 
 	all := toolkit.NewRegistry()
 	all.Register(catalog()...)
-	for _, def := range all.Definitions(allowAll) {
+	for _, tool := range all.Tools() {
+		def := tool.Definition()
 		var schema map[string]any
 		if err := json.Unmarshal(def.Parameters, &schema); err != nil || schema["type"] != "object" {
 			t.Errorf("%s 的参数 schema 不合法: %s", def.Name, def.Parameters)
 		}
 		if def.Description == "" {
 			t.Errorf("%s 没有说明", def.Name)
+		}
+	}
+}
+
+// 调查与复盘起草只给只读工具：会再调大模型、写报告的只有 analyze_incident 一个，其余都是只读
+func TestCatalog_OnlyAnalyzeIncidentWrites(t *testing.T) {
+	var writes []string
+	for _, tool := range catalog() {
+		if tool.Effect() != toolkit.EffectRead {
+			writes = append(writes, tool.Name())
+		}
+	}
+	if !slices.Equal(writes, []string{"analyze_incident"}) {
+		t.Errorf("不是只读的工具：%v", writes)
+	}
+}
+
+// 查链路可以按一类状态码（如 5xx）过滤：下发的参数是 status_class，不用模型把 500、502、503、504 一个个查
+func TestQueryTraces_StatusClass(t *testing.T) {
+	runner := &recordingRunner{result: &command.Result{Success: true, Output: "[]"}}
+	reg := toolkit.NewRegistry()
+	for _, tool := range observeTools(Deps{Commands: runner, ToolTimeout: time.Second}) {
+		reg.Register(tool)
+	}
+	exec := func(params string) error {
+		_, err := execTool(context.Background(), reg, "c1", allowAll, "query_traces", params)
+		return err
+	}
+	if err := exec(`{"status_class":"5xx","service":"checkout"}`); err != nil {
+		t.Fatalf("按 5xx 查：%v", err)
+	}
+	if len(runner.reqs) != 1 || runner.reqs[0].Params["status_class"] != "5xx" || runner.reqs[0].Params["status_code"] != nil {
+		t.Fatalf("下发的参数：%+v", runner.reqs)
+	}
+	for _, bad := range []string{`{"status_class":"6xx"}`, `{"status_class":"5xx","status_code":"503"}`} {
+		if err := exec(bad); !errors.Is(err, toolkit.ErrInvalidParams) {
+			t.Errorf("%s：%v", bad, err)
 		}
 	}
 }

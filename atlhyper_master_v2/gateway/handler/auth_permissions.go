@@ -22,6 +22,12 @@ type PermissionTableResponse struct {
 
 // GetPermissionTable 返回完整权限表
 // GET /api/v2/auth/permissions
+// permissionTableEnvelope GET /api/v2/auth/permissions 的响应
+type permissionTableEnvelope struct {
+	Message string                  `json:"message"`
+	Data    PermissionTableResponse `json:"data"`
+}
+
 func GetPermissionTable(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -37,8 +43,5 @@ func GetPermissionTable(w http.ResponseWriter, r *http.Request) {
 		resp.Rows[i] = PermissionTableRow{Permission: string(g.Permission), MinLevel: g.MinLevel}
 	}
 
-	WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    resp,
-	})
+	WriteJSON(w, http.StatusOK, permissionTableEnvelope{Message: "获取成功", Data: resp})
 }

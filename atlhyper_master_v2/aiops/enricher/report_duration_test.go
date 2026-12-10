@@ -32,9 +32,12 @@ func (d *durationAIService) Complete(ctx context.Context, req *ai.CompleteReques
 	return r, err
 }
 
-func (d *durationAIService) Analyze(context.Context, *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
-	return &ai.AnalyzeResult{Response: `{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`,
-		ProviderName: "p", Model: "m", Duration: 11 * time.Second}, nil
+// Analyze 像真的模型一样用交报告的工具交一份
+func (d *durationAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
+	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(goodReport)); err != nil {
+		return nil, err
+	}
+	return &ai.AnalyzeResult{Finished: true, ProviderName: "p", Model: "m", Duration: 11 * time.Second}, nil
 }
 
 // A6：报告耗时曾恒为 0.0s（保存报告时没写 DurationMs）
@@ -47,7 +50,7 @@ func TestReports_RecordLLMDuration(t *testing.T) {
 	if _, err := e.SummarizeBackground(context.Background(), "inc-test-001", "manual"); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.runAnalysis(context.Background(), "inc-test-001", "manual"); err != nil {
+	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}); err != nil {
 		t.Fatal(err)
 	}
 	if len(reports.saved) != 2 {
@@ -69,7 +72,7 @@ func TestTriggerAnalysis_RecordsTriggerSource(t *testing.T) {
 		reports := &captureReportRepo{}
 		e := NewEnricher(repo, reports, &durationAIService{newMockAIService(`{}`)})
 
-		if !e.TriggerAnalysis("inc-test-001", trigger) {
+		if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: trigger}) {
 			t.Fatal("应启动")
 		}
 		deadline := time.Now().Add(2 * time.Second)

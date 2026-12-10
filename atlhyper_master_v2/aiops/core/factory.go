@@ -7,22 +7,31 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
+	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
+	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
+	"AtlHyper/atlhyper_master_v2/detector"
 )
 
 // EngineConfig AIOps 引擎配置
 type EngineConfig struct {
-	Store         datahub.Store
-	GraphRepo     database.AIOpsGraphRepository
-	BaselineRepo  database.AIOpsBaselineRepository
-	IncidentRepo  database.AIOpsIncidentRepository
-	SLORepo       database.SLORepository
-	FlushInterval time.Duration
+	Store        datahub.Store
+	GraphRepo    database.AIOpsGraphRepository
+	BaselineRepo database.AIOpsBaselineRepository
+	IncidentRepo database.AIOpsIncidentRepository
+	SLORepo      database.SLORepository
+	// RiskHistoryRepo 集群风险分的历史；为 nil 时不记
+	RiskHistoryRepo database.AIOpsRiskHistoryRepository
+	FlushInterval   time.Duration
+	// Detectors 自带检测的开关（和平时比、容器出问题）；nil = 全开
+	Detectors detector.Gate
+	// NodeReboots 变更记录器比出来的节点重启（节点不就绪或重启当根因）；nil = 只看节点的 Ready 条件
+	NodeReboots NodeReboots
 }
 
 // NewEngine 创建 AIOps 引擎
@@ -41,9 +50,17 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		incidentStore: incStore,
 		graphRepo:     cfg.GraphRepo,
 		sloRepo:       cfg.SLORepo,
+		riskRepo:      cfg.RiskHistoryRepo,
+		detectors:     cfg.Detectors,
 		anomalyCache:  make(map[string][]*aiops.AnomalyResult),
+		coGroups:      cogroup.NewTracker(),
+		nodeDowns:     nodedown.NewTracker(),
+		reboots:       cfg.NodeReboots,
 		flushInterval: cfg.FlushInterval,
 	}
+
+	// 已挂到因果源头下的事件不归进「同时 / 先后出同样的事」的组
+	e.coGroups.SetExclude(e.links.hasCausalRoot)
 
 	// 创建状态机，engine 本身作为 TransitionHandler；事件号由事件存储一侧分配
 	e.sm = statemachine.NewStateMachine(e, incident.NewIncidentID)

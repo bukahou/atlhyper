@@ -32,6 +32,7 @@ type Client struct {
 //     AWS_BEARER_TOKEN_BEDROCK 并覆盖 Options 字面量中的 token；写在 optFn 里则以我方为准
 //
 // extra 供测试替换端点 / HTTP 客户端；鉴权设置总在最后执行，不会被覆盖。
+// HTTP 客户端（SDK 解析好的，或 extra 换上的）外面再包一层 requestBodyCopier，见该类型的说明。
 func NewBedrockClient(cfg llm.Config, extra ...func(*bedrockruntime.Options)) (*Client, error) {
 	switch {
 	case cfg.APIKey == "":
@@ -46,6 +47,7 @@ func NewBedrockClient(cfg llm.Config, extra ...func(*bedrockruntime.Options)) (*
 	optFns := append(extra, func(o *bedrockruntime.Options) {
 		o.BearerAuthTokenProvider = bearer.StaticTokenProvider{Token: bearer.Token{Value: apiKey}}
 		o.AuthSchemePreference = []string{"httpBearerAuth"}
+		o.HTTPClient = requestBodyCopier{next: o.HTTPClient}
 	})
 	api := bedrockruntime.New(bedrockruntime.Options{Region: cfg.Region}, optFns...)
 	return &Client{api: api, model: cfg.Model}, nil

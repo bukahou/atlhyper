@@ -8,6 +8,7 @@ import (
 	"os"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/caarlos0/env/v11"
 
@@ -18,6 +19,21 @@ var log = logger.Module("Config")
 
 // oidcCookieSecretMinBytes 状态 cookie 签名密钥的最短长度
 const oidcCookieSecretMinBytes = 32
+
+// jwtSecretMinBytes 访问令牌签名密钥的最短长度（HS256 的密钥不短于哈希输出的 32 字节）
+const jwtSecretMinBytes = 32
+
+// 登录三个期限的取值范围：访问令牌短（每个请求都核对会话，令牌长短不影响作废的时效，只影响刷新的频率）；
+// 闲置不短于 10 分钟（短于此，看一页的工夫就被踢出）；最长不超过一年
+const (
+	sessionAccessTTLMin   = time.Minute
+	sessionAccessTTLMax   = time.Hour
+	sessionIdleTimeoutMin = 10 * time.Minute
+	sessionMaxLifetimeMax = 365 * 24 * time.Hour
+)
+
+// encryptionKeyMinBytes 凭据加密密钥的最短长度（与 Cookie 签名密钥同一条线）
+const encryptionKeyMinBytes = 32
 
 // Load 从环境变量读取配置。
 // 格式写错、必填缺失都返回错误并指出变量名，⛔ 不静默用默认值；为空的变量按未设置处理（取默认值）。
@@ -45,16 +61,41 @@ func LoadConfig() {
 		"agentSDKPort", cfg.Server.AgentSDKPort,
 		"dbType", cfg.Database.Type,
 		"admin", cfg.Admin.Username,
-		"oidc", cfg.OIDC.Enabled())
+		"oidc", cfg.OIDC.Enabled(),
+		"mcpOAuth", cfg.MCP.OAuth.Enabled(),
+		"sessionAccessTTL", cfg.Session.AccessTTL.String(),
+		"sessionIdleTimeout", cfg.Session.IdleTimeout.String(),
+		"sessionMaxLifetime", cfg.Session.MaxLifetime.String())
+	// 名单本身（不是凭据）：空时写「空」，配了就能在启动日志里核对生效的是哪几项
+	log.Info("测试工具名单", "namespaces", listText(cfg.TestTools.Namespaces), "eventApiPrefixes", listText(cfg.TestTools.EventAPIPrefixes))
 }
 
-// validate 跨字段的校验（单个字段的必填已由标签声明）
+// listText 名单写进日志的样子：空为「空」
+func listText(items []string) string {
+	if len(items) == 0 {
+		return "空"
+	}
+	return strings.Join(items, ",")
+}
+
+// validate 取值范围与跨字段的校验（单个字段的必填已由标签声明）
 func (c AppConfig) validate() error {
+	var errs []error
+	if len(c.JWT.SecretKey) < jwtSecretMinBytes {
+		errs = append(errs, fmt.Errorf("MASTER_JWT_SECRET: 过短（需 ≥ %d 字节）", jwtSecretMinBytes))
+	}
+	if len(c.Encryption.Key) < encryptionKeyMinBytes {
+		errs = append(errs, fmt.Errorf("MASTER_ENCRYPTION_KEY: 过短（需 ≥ %d 字节）", encryptionKeyMinBytes))
+	}
+	if c.AI.ToolTimeout <= 0 {
+		errs = append(errs, fmt.Errorf("MASTER_AI_TOOL_TIMEOUT: 须大于 0（工具等结果的上限）"))
+	}
+	errs = append(errs, c.Session.validate()...)
+	errs = append(errs, c.MCP.validateOAuth()...)
 	if !c.OIDC.Enabled() {
-		return nil
+		return errors.Join(errs...)
 	}
 	// 启用 OIDC 时凭证类配置必填：忘配时启动即失败，优于「默默登不进去」
-	var errs []error
 	for key, value := range map[string]string{
 		"MASTER_OIDC_CLIENT_ID":     c.OIDC.ClientID,
 		"MASTER_OIDC_CLIENT_SECRET": c.OIDC.ClientSecret,
@@ -69,6 +110,24 @@ func (c AppConfig) validate() error {
 		errs = append(errs, fmt.Errorf("MASTER_OIDC_COOKIE_SECRET: 过短（需 ≥ %d 字节）", oidcCookieSecretMinBytes))
 	}
 	return errors.Join(errs...)
+}
+
+// validate 登录三个期限：各自的范围，且访问令牌 < 闲置 ≤ 最长
+func (s SessionConfig) validate() []error {
+	var errs []error
+	if s.AccessTTL < sessionAccessTTLMin || s.AccessTTL > sessionAccessTTLMax {
+		errs = append(errs, fmt.Errorf("MASTER_SESSION_ACCESS_TTL: 须在 %s 到 %s 之间，实际 %s", sessionAccessTTLMin, sessionAccessTTLMax, s.AccessTTL))
+	}
+	if s.MaxLifetime <= 0 || s.MaxLifetime > sessionMaxLifetimeMax {
+		errs = append(errs, fmt.Errorf("MASTER_SESSION_MAX_LIFETIME: 须大于 0、不超过 %s，实际 %s", sessionMaxLifetimeMax, s.MaxLifetime))
+	}
+	if s.IdleTimeout < sessionIdleTimeoutMin || s.IdleTimeout > s.MaxLifetime {
+		errs = append(errs, fmt.Errorf("MASTER_SESSION_IDLE_TIMEOUT: 须不短于 %s、不超过 MASTER_SESSION_MAX_LIFETIME（%s），实际 %s", sessionIdleTimeoutMin, s.MaxLifetime, s.IdleTimeout))
+	}
+	if s.AccessTTL >= s.IdleTimeout {
+		errs = append(errs, fmt.Errorf("MASTER_SESSION_ACCESS_TTL: 须短于 MASTER_SESSION_IDLE_TIMEOUT（%s），实际 %s", s.IdleTimeout, s.AccessTTL))
+	}
+	return errs
 }
 
 // withEnvKeys 解析错误只带 Go 字段名，换成运维认得的环境变量名

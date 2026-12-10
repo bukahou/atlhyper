@@ -23,6 +23,10 @@ func NotifyPolicy(src *database.NotifyPolicy) model.NotifyPolicy {
 		RepeatIntervalSeconds: src.RepeatIntervalSeconds,
 		K8sEventAlertsEnabled: src.K8sEventAlertsEnabled,
 		DefaultReceiverIDs:    nonNilInt64s(src.DefaultReceiverIDs),
+
+		ReoccurWindowSeconds:         src.ReoccurWindowSeconds,
+		ReoccurSettleSeconds:         src.ReoccurSettleSeconds,
+		ReoccurNoticeIntervalSeconds: src.ReoccurNoticeIntervalSeconds,
 	}
 }
 
@@ -59,21 +63,42 @@ func NotifyAlertItems(src []*database.NotifyAlert) []model.NotifyAlert {
 
 // NotifyDeliveryItem 一条送达记录
 func NotifyDeliveryItem(src *database.NotifyDelivery) model.NotifyDelivery {
-	return model.NotifyDelivery{
-		ID:           src.ID,
-		BatchID:      src.BatchID,
-		Fingerprint:  src.Fingerprint,
-		AlertTitle:   src.AlertTitle,
-		ReceiverID:   src.ReceiverID,
-		ReceiverName: src.ReceiverName,
-		ReceiverType: src.ReceiverType,
-		Kind:         src.Kind,
-		Status:       src.Status,
-		Attempts:     src.Attempts,
-		LastError:    src.LastError,
-		CreatedAt:    formatUTC(src.CreatedAt),
-		UpdatedAt:    formatUTC(src.UpdatedAt),
+	var title *model.NotifyTitle
+	if src.TitleCode != "" {
+		params := alert.UpgradeTitleParams(src.TitleCode, src.TitleParams)
+		if params == nil {
+			params = map[string]string{}
+		}
+		title = &model.NotifyTitle{Code: src.TitleCode, Params: params}
 	}
+	return model.NotifyDelivery{
+		ID:            src.ID,
+		BatchID:       src.BatchID,
+		Fingerprint:   src.Fingerprint,
+		AlertTitle:    src.AlertTitle,
+		Title:         title,
+		ReceiverID:    src.ReceiverID,
+		ReceiverName:  src.ReceiverName,
+		ReceiverType:  src.ReceiverType,
+		Kind:          src.Kind,
+		Status:        src.Status,
+		Attempts:      src.Attempts,
+		LastError:     src.LastError,
+		ErrorKind:     src.ErrorKind,
+		IncidentID:    src.IncidentID,
+		Reoccurrences: reoccurrencesOf(src),
+		CreatedAt:     formatUTC(src.CreatedAt),
+		UpdatedAt:     formatUTC(src.UpdatedAt),
+	}
+}
+
+// reoccurrencesOf 反复出现的第几次；库里为 0（其余种类、改版前的记录）时没有这个数
+func reoccurrencesOf(src *database.NotifyDelivery) *int {
+	if src.Reoccurrences <= 0 {
+		return nil
+	}
+	n := src.Reoccurrences
+	return &n
 }
 
 // NotifyDeliveryItems 批量转换

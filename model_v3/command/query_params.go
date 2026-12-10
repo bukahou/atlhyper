@@ -3,7 +3,10 @@ package command
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"time"
+
+	"AtlHyper/model_v3/metrics"
 )
 
 // 查询类指令（链路 / 日志 / 指标）的共享参数。
@@ -28,6 +31,13 @@ const (
 	TraceHTTPStats      = "http_stats"
 	TraceDBStats        = "db_stats"
 	TraceServiceSeries  = "service_series"
+	TraceServicesSeries = "services_series" // 各服务按时间桶的统计（服务列表的迷你曲线）
+	TraceErrorGroups    = "error_groups"    // 错误合并：按服务 + 错误类型 + 出错的操作分组计数
+	// 调用大模型的链路（大模型约定的 span）
+	TraceGenAIUses    = "genai_uses"    // 每天每个用途的用量
+	TraceGenAICalls   = "genai_calls"   // 时间范围里的每次调用
+	TraceGenAICall    = "genai_call"    // 一次调用的每一段（不含内容）
+	TraceGenAIContent = "genai_content" // 一次调用的每一段带提示词和回答（服务采集了才有）
 )
 
 // 日志查询的子动作
@@ -43,24 +53,55 @@ const (
 	MetricsGetNode    = "get_node"
 	MetricsGetSeries  = "get_series"
 	MetricsGetHistory = "get_history"
+	// MetricsCapacityDaily 容量：节点内存、节点各分区与 PVC 每天的最大用量（since 为回看多久）
+	MetricsCapacityDaily = "capacity_daily"
+	// MetricsCapacityUsage 容量：各容器在窗口内 CPU 与内存的 P95 和最大值（since 为窗口）
+	MetricsCapacityUsage = "capacity_usage"
+	// MetricsGetRuntime 一个服务自己上报的运行时指标（协程、内存、回收、连接池）
+	MetricsGetRuntime = "get_runtime"
+	// MetricsGetPodSeries 一个 Pod 的 CPU 或内存曲线（kubelet 统计）
+	MetricsGetPodSeries = "get_pod_series"
+	// MetricsGetWorkloadSeries 一个工作负载所有 Pod 的 CPU 或内存曲线（每格的平均与最高）
+	MetricsGetWorkloadSeries = "get_workload_series"
+	// MetricsVolumeSeries 一个命名空间里各 PVC（或给定的一个）按格的用量（告警条件回放）
+	MetricsVolumeSeries = "volume_series"
+	// MetricsNodeDiskFullest 一个节点每格里最满的已挂载分区的用量（告警条件「磁盘」回放；与实时读数同一批分区，
+	// 节点详情的磁盘曲线另是根分区，见 get_history）
+	MetricsNodeDiskFullest = "node_disk_fullest"
 )
 
 // 取值范围（Agent 侧仓库也按这些上限截断）
 const (
 	MaxTraceLimit = 2000
 	MaxLogLimit   = 500
+	// MaxLogRows 日志列表往前翻最多到第几条（offset + limit 不超过它）：再往前请缩小时间范围或加筛选
+	MaxLogRows = 2000
 	maxIDLength   = 128
+	// maxUseNameLength 大模型调用的用途名（智能体名、入口段名）最多多少字节
+	maxUseNameLength = 256
+	// MaxCapacitySince 容量两个子动作最多回看多久（ClickHouse 只留 7 天，多给也取不到）
+	MaxCapacitySince = 8 * 24 * time.Hour
+
+	// error_groups：时间范围上限（ClickHouse 只留 7 天）、过去几天的「同一时段」、每组样例条数
+	MaxErrorGroupsWindow = 7 * 24 * time.Hour
+	MaxErrorBaselineDays = 7
+	MaxErrorSamples      = 10
+	// 指定分桶宽度时：最细 1 分钟，最多 2100 个桶（7 天按 5 分钟是 2016 个）
+	MinErrorStepSeconds = 60
+	MaxErrorStepBuckets = 2100
 )
 
 // TraceSortDurationDesc 链路列表按耗时倒序；不填按时间倒序
 const TraceSortDurationDesc = "duration_desc"
 
 var (
-	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries)
-	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries)
-	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory)
-	correlationModes  = setOf("", "failure", "latency")
-	traceSorts        = setOf("", TraceSortDurationDesc)
+	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceServicesSeries, TraceEdgeSeries, TraceErrorGroups, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
+	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
+	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
+	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime,
+		MetricsGetPodSeries, MetricsGetWorkloadSeries, MetricsVolumeSeries, MetricsIngressSeries, MetricsNodeDiskFullest)
+	correlationModes = setOf("", "failure", "latency")
+	traceSorts       = setOf("", TraceSortDurationDesc)
 )
 
 func setOf(items ...string) map[string]bool {
@@ -80,7 +121,7 @@ type TimeWindow struct {
 
 // SinceOr since 换成时长；没给时用 def（Validate 已保证格式正确）
 func (w TimeWindow) SinceOr(def time.Duration) time.Duration {
-	if d, err := time.ParseDuration(w.Since); err == nil && d > 0 {
+	if d, err := ParseSince(w.Since); err == nil {
 		return d
 	}
 	return def
@@ -88,8 +129,8 @@ func (w TimeWindow) SinceOr(def time.Duration) time.Duration {
 
 func (w TimeWindow) validate() error {
 	if w.Since != "" {
-		if d, err := time.ParseDuration(w.Since); err != nil || d <= 0 {
-			return fmt.Errorf("since 须为正的时长（如 15m），收到 %q", w.Since)
+		if _, err := ParseSince(w.Since); err != nil {
+			return err
 		}
 	}
 	if (w.StartTime == "") != (w.EndTime == "") {
@@ -116,15 +157,46 @@ func (w TimeWindow) validate() error {
 type QueryTracesParams struct {
 	SubAction string `json:"sub_action,omitempty"` // 见 Trace* 常量；空 = list_traces
 	TimeWindow
-	Service       string  `json:"service,omitempty"`
+	Service string `json:"service,omitempty"`
+	// Namespace service_series：只看这个命名空间里的服务（与服务列表同一个命名空间取法）；空 = 不分命名空间
+	Namespace     string  `json:"namespace,omitempty"`
 	Operation     string  `json:"operation,omitempty"`
 	MinDurationMs float64 `json:"min_duration_ms,omitempty"`
 	Limit         int     `json:"limit,omitempty"`
 	Sort          string  `json:"sort,omitempty"` // 空 = 按时间倒序；duration_desc = 按耗时倒序
 	StatusCode    string  `json:"status_code,omitempty"`
-	Method        string  `json:"method,omitempty"`
-	Mode          string  `json:"mode,omitempty"` // get_correlations：failure（默认）/ latency
+	// StatusClass list_traces：按一类 HTTP 状态码查（1xx–5xx），与 StatusCode 二选一
+	StatusClass string `json:"status_class,omitempty"`
+	Method      string `json:"method,omitempty"`
+	Mode        string `json:"mode,omitempty"` // get_correlations：failure（默认）/ latency
+
+	// 以下只给 error_groups 用
+	// Group 为 true 时 Service + Operation + ErrorType + Peer 恰好指定一种错误（ErrorType 可以是空串 = 没有异常事件的那一种；
+	// Peer 可以是空串 = 收请求一侧的段）
+	Group        bool   `json:"group,omitempty"`
+	ErrorType    string `json:"error_type,omitempty"`
+	Peer         string `json:"peer,omitempty"`
+	Class        string `json:"class,omitempty"`         // Group 时：错误的类别（apm.ErrorGroupKey.Class；空串 = 服务端的）
+	Series       bool   `json:"series,omitempty"`        // 要每个分组的分桶次数
+	BaselineDays int    `json:"baseline_days,omitempty"` // 再查过去几天同一时段的次数（0 = 不查）
+	Samples      int    `json:"samples,omitempty"`       // 每个分组带几条样例（0 = 1 条）
+	// StepSeconds 分桶的宽度（只在 group + series 时可给，告警条件回放按它数一段时间里的次数）；0 = 按时间范围自动定
+	StepSeconds int `json:"step_seconds,omitempty"`
+	// TraceID genai_call / genai_content：哪一条链路
+	TraceID string `json:"trace_id,omitempty"`
+	// TZ genai_uses：按这个时区切天（IANA 名，如 Asia/Tokyo；空 = UTC）
+	TZ string `json:"tz,omitempty"`
+	// Agent / Entry genai_calls：只要一种用途的调用（二选一）。Agent = invoke_agent 段的智能体名；
+	// Entry = 没有智能体名的调用里这个服务最早那一段的名字
+	Agent string `json:"agent,omitempty"`
+	Entry string `json:"entry,omitempty"`
 }
+
+// TraceStatusClasses 链路列表能按哪几类 HTTP 状态码查
+var TraceStatusClasses = map[string]bool{"1xx": true, "2xx": true, "3xx": true, "4xx": true, "5xx": true}
+
+// tzName IANA 时区名的写法（字母、数字、_ + - /，最多 64 个字符）：执行方把它作为参数交给 ClickHouse 的 toDate
+var tzName = regexp.MustCompile(`^[A-Za-z0-9_+\-/]{1,64}$`)
 
 // Action 子动作（空按默认）
 func (p QueryTracesParams) Action() string {
@@ -146,6 +218,12 @@ func (p QueryTracesParams) Validate() error {
 	if tracesNeedService[action] && p.Service == "" {
 		return fmt.Errorf("%s 须给出 service", action)
 	}
+	if tracesNeedTraceID[action] && p.TraceID == "" {
+		return fmt.Errorf("%s 须给出 trace_id", action)
+	}
+	if len(p.TraceID) > maxIDLength {
+		return errors.New("trace_id 不超过 128 个字符")
+	}
 	if p.Limit < 0 || p.Limit > MaxTraceLimit {
 		return fmt.Errorf("limit 须在 0–%d 之间，收到 %d", MaxTraceLimit, p.Limit)
 	}
@@ -158,7 +236,72 @@ func (p QueryTracesParams) Validate() error {
 	if !traceSorts[p.Sort] {
 		return fmt.Errorf("未知的 sort: %q", p.Sort)
 	}
-	return p.TimeWindow.validate()
+	if err := p.TimeWindow.validate(); err != nil {
+		return err
+	}
+	if p.TZ != "" && (action != TraceGenAIUses || !tzName.MatchString(p.TZ)) {
+		return fmt.Errorf("tz 只给 %s、要是 IANA 时区名，收到 %q", TraceGenAIUses, p.TZ)
+	}
+	if p.StatusClass != "" {
+		switch {
+		case !TraceStatusClasses[p.StatusClass]:
+			return fmt.Errorf("status_class 只能是 1xx–5xx，收到 %q", p.StatusClass)
+		case p.StatusCode != "":
+			return errors.New("status_code 与 status_class 只能给一个")
+		case action != TraceListTraces:
+			return fmt.Errorf("status_class 只给 %s", TraceListTraces)
+		}
+	}
+	if p.Agent != "" || p.Entry != "" {
+		switch {
+		case action != TraceGenAICalls:
+			return fmt.Errorf("agent / entry 只给 %s", TraceGenAICalls)
+		case p.Agent != "" && p.Entry != "":
+			return errors.New("agent 与 entry 只能给一个")
+		case len(p.Agent) > maxUseNameLength || len(p.Entry) > maxUseNameLength:
+			return fmt.Errorf("agent / entry 不超过 %d 个字节", maxUseNameLength)
+		}
+	}
+	if err := p.validateTraceStep(action); err != nil {
+		return err
+	}
+	if action == TraceErrorGroups {
+		return p.validateErrorGroups()
+	}
+	return nil
+}
+
+// validateErrorGroups error_groups 只认起止时间（分桶与「同一时段」要对齐到确定的时刻），最多 7 天
+func (p QueryTracesParams) validateErrorGroups() error {
+	if p.StartTime == "" {
+		return errors.New("error_groups 须给出 start_time 与 end_time")
+	}
+	start, _ := time.Parse(time.RFC3339Nano, p.StartTime) // 格式已由 TimeWindow.validate 核对
+	end, _ := time.Parse(time.RFC3339Nano, p.EndTime)
+	if end.Sub(start) > MaxErrorGroupsWindow {
+		return fmt.Errorf("error_groups 的时间范围最多 %s", MaxErrorGroupsWindow)
+	}
+	if p.Group && (p.Service == "" || p.Operation == "") {
+		return errors.New("group 须同时给出 service 与 operation")
+	}
+	if p.BaselineDays < 0 || p.BaselineDays > MaxErrorBaselineDays {
+		return fmt.Errorf("baseline_days 须在 0–%d 之间，收到 %d", MaxErrorBaselineDays, p.BaselineDays)
+	}
+	if p.Samples < 0 || p.Samples > MaxErrorSamples {
+		return fmt.Errorf("samples 须在 0–%d 之间，收到 %d", MaxErrorSamples, p.Samples)
+	}
+	if p.StepSeconds != 0 {
+		if !p.Group || !p.Series {
+			return errors.New("step_seconds 只能与 group、series 一起给")
+		}
+		if p.StepSeconds < MinErrorStepSeconds || p.StepSeconds%MinErrorStepSeconds != 0 {
+			return fmt.Errorf("step_seconds 须是 %d 的整数倍，收到 %d", MinErrorStepSeconds, p.StepSeconds)
+		}
+		if end.Sub(start)/(time.Duration(p.StepSeconds)*time.Second) > MaxErrorStepBuckets {
+			return fmt.Errorf("按 step_seconds 分桶最多 %d 个", MaxErrorStepBuckets)
+		}
+	}
+	return nil
 }
 
 // QueryTraceDetailParams query_trace_detail 指令的参数
@@ -183,12 +326,14 @@ type QueryLogsParams struct {
 	TimeWindow
 	Query   string `json:"query,omitempty"`
 	Service string `json:"service,omitempty"`
-	Level   string `json:"level,omitempty"`
-	Scope   string `json:"scope,omitempty"`
-	TraceID string `json:"trace_id,omitempty"`
-	SpanID  string `json:"span_id,omitempty"`
-	Limit   int    `json:"limit,omitempty"`
-	Offset  int    `json:"offset,omitempty"`
+	// Namespace 服务所在的命名空间（service.namespace，其次 k8s.namespace.name）
+	Namespace string `json:"namespace,omitempty"`
+	Level     string `json:"level,omitempty"`
+	Scope     string `json:"scope,omitempty"`
+	TraceID   string `json:"trace_id,omitempty"`
+	SpanID    string `json:"span_id,omitempty"`
+	Limit     int    `json:"limit,omitempty"`
+	Offset    int    `json:"offset,omitempty"`
 }
 
 // ToParams 转成 Command.Params
@@ -205,11 +350,20 @@ func (p QueryLogsParams) Validate() error {
 	if p.Offset < 0 {
 		return errors.New("offset 不能为负")
 	}
+	if p.Offset+p.Limit > MaxLogRows {
+		return fmt.Errorf("最多往前翻到第 %d 条（offset + limit），收到 %d + %d", MaxLogRows, p.Offset, p.Limit)
+	}
 	if len(p.TraceID) > maxIDLength || len(p.SpanID) > maxIDLength {
 		return errors.New("trace_id / span_id 不超过 128 个字符")
 	}
+	if len(p.Namespace) > maxNamespaceLength {
+		return fmt.Errorf("namespace 不超过 %d 个字符", maxNamespaceLength)
+	}
 	return p.TimeWindow.validate()
 }
+
+// maxNamespaceLength K8s 命名空间名字的上限（DNS label）
+const maxNamespaceLength = 63
 
 // QueryMetricsParams query_metrics 指令的参数
 type QueryMetricsParams struct {
@@ -217,6 +371,17 @@ type QueryMetricsParams struct {
 	NodeName  string `json:"node_name,omitempty"`
 	Metric    string `json:"metric,omitempty"`
 	Since     string `json:"since,omitempty"`
+	// get_runtime：哪个服务（service.name）、在哪个命名空间（空 = 不筛）、绝对时间（成对，优先于 since）
+	Service   string `json:"service,omitempty"`
+	Namespace string `json:"namespace,omitempty"`
+	StartTime string `json:"start_time,omitempty"`
+	EndTime   string `json:"end_time,omitempty"`
+	// get_pod_series：哪个 Pod；get_workload_series：名下 Pod 的起名规则。两者的 Metric 是 cpu / memory
+	Pod         string             `json:"pod,omitempty"`
+	Owners      []metrics.PodOwner `json:"owners,omitempty"`
+	StepSeconds int                `json:"step_seconds,omitempty"`
+	// volume_series：哪个 PVC（空 = 命名空间里所有，最多 MaxVolumeSeriesPVCs 个）
+	PVC string `json:"pvc,omitempty"`
 }
 
 // Action 子动作（空按默认）
@@ -242,7 +407,7 @@ func (p QueryMetricsParams) Validate() error {
 		return fmt.Errorf("未知的指标查询 sub_action: %q", p.SubAction)
 	}
 	switch action {
-	case MetricsGetNode, MetricsGetHistory:
+	case MetricsGetNode, MetricsGetHistory, MetricsNodeDiskFullest:
 		if p.NodeName == "" {
 			return fmt.Errorf("%s 须给出 node_name", action)
 		}
@@ -250,6 +415,56 @@ func (p QueryMetricsParams) Validate() error {
 		if p.NodeName == "" || p.Metric == "" {
 			return fmt.Errorf("%s 须给出 node_name 与 metric", action)
 		}
+	case MetricsCapacityDaily, MetricsCapacityUsage:
+		if d, err := ParseSince(p.Since); err == nil && d > MaxCapacitySince {
+			return fmt.Errorf("%s 的 since 最多 %s，收到 %q", action, MaxCapacitySince, p.Since)
+		}
+	case MetricsGetRuntime:
+		if p.Service == "" {
+			return fmt.Errorf("%s 须给出 service", action)
+		}
+	case MetricsGetPodSeries, MetricsGetWorkloadSeries:
+		if err := p.validatePodSeries(action); err != nil {
+			return err
+		}
+	case MetricsVolumeSeries:
+		if err := p.validateVolumeSeries(); err != nil {
+			return err
+		}
+	case MetricsIngressSeries:
+		if err := validateHistoryStep(action, TimeWindow{StartTime: p.StartTime, EndTime: p.EndTime}, p.StepSeconds); err != nil {
+			return err
+		}
 	}
-	return TimeWindow{Since: p.Since}.validate()
+	if len(p.Namespace) > maxNamespaceLength {
+		return fmt.Errorf("namespace 不超过 %d 个字符", maxNamespaceLength)
+	}
+	return TimeWindow{Since: p.Since, StartTime: p.StartTime, EndTime: p.EndTime}.validate()
+}
+
+// volume_series 的上限：最多几个 PVC、几格（7 天按 5 分钟是 2016 格）
+const (
+	MaxVolumeSeriesPVCs    = 20
+	MaxVolumeSeriesBuckets = 2100
+)
+
+// validateVolumeSeries 命名空间必填、名字合法；since 不超过容量的回看上限；格宽是整分钟，格数有上限
+func (p QueryMetricsParams) validateVolumeSeries() error {
+	if p.Namespace == "" {
+		return fmt.Errorf("%s 须给出 namespace", MetricsVolumeSeries)
+	}
+	if err := ValidateTarget(p.Namespace, p.PVC); err != nil {
+		return err
+	}
+	since, err := ParseSince(p.Since)
+	if err != nil || since <= 0 || since > MaxCapacitySince {
+		return fmt.Errorf("%s 的 since 须在 0–%s 之间，收到 %q", MetricsVolumeSeries, MaxCapacitySince, p.Since)
+	}
+	if p.StepSeconds < 60 || p.StepSeconds%60 != 0 {
+		return fmt.Errorf("%s 的 step_seconds 须是 60 的整数倍，收到 %d", MetricsVolumeSeries, p.StepSeconds)
+	}
+	if since/(time.Duration(p.StepSeconds)*time.Second) > MaxVolumeSeriesBuckets {
+		return fmt.Errorf("%s 最多 %d 格", MetricsVolumeSeries, MaxVolumeSeriesBuckets)
+	}
+	return nil
 }

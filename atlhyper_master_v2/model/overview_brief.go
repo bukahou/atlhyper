@@ -1,0 +1,96 @@
+// atlhyper_master_v2/model/overview_brief.go
+// 总览简报（GET /api/v2/overview/brief）与生成它用的全站数据
+package model
+
+import "time"
+
+// 简报的状态
+const (
+	BriefStateIncident = "incident" // 有进行中的事件
+	BriefStateCalm     = "calm"
+)
+
+// 左上徽章说什么（与标题、色调同一个判断）
+const (
+	BriefPillIncident = "incident"  // 事件进行中
+	BriefPillAllClear = "all_clear" // 没有事件，也没有异常信号、入口都达标：一切正常
+	BriefPillWatch    = "watch"     // 没有事件，但有异常信号或有入口没达标
+	BriefPillUnknown  = "unknown"   // 读不到事件汇总：不知道有没有事件
+)
+
+// 简报里读不到的部分（OverviewBrief.Unavailable）：其余照出，这几部分标出来
+const (
+	BriefPartSignals        = "signals"         // 全站请求量、错误率、P95 与入口（快照）
+	BriefPartIncidents      = "incidents"       // 事件汇总（有没有进行中的事件）
+	BriefPartRisk           = "risk"            // 集群风险
+	BriefPartIncidentDetail = "incident_detail" // 进行中那起事件的详情
+	BriefPartInvestigation  = "investigation"   // 进行中那起事件的调查结论（只对有 ai.analyze 的人取）
+	BriefPartSLO            = "slo"             // 入口达标情况（与 SLO 页同一份汇总）
+)
+
+// OverviewBrief 总览顶上的简报：状态、一句标题、几句正文、建议的问题、四个数。都按规则生成，后端只给代码和参数
+type OverviewBrief struct {
+	State string `json:"state"`
+	// Pill 徽章说哪一种：incident / all_clear / watch
+	Pill string `json:"pill"`
+	// Since 有事件时 = 最早那起进行中事件开始的时刻；平静时 = 上一起事件异常结束的时刻（含恢复观察中的；14 天内没有为 null）
+	Since       *string  `json:"since"`
+	GeneratedAt string   `json:"generatedAt"`
+	Basis       []string `json:"basis"` // 这份简报依据了哪些信号：traces / metrics / logs / k8s_events
+	Tone        Tone     `json:"tone"`
+	Title       Phrase   `json:"title"`
+	Body        []Phrase `json:"body"`
+	// IncidentID 有事件时指向最早那起进行中的事件，否则为 null
+	IncidentID  *string  `json:"incidentId"`
+	Suggestions []Phrase `json:"suggestions"`
+	// Minutes 四个数的曲线共用的时间轴：最近 1 小时每分钟（UTC 的 RFC 3339），各曲线与它一一对应
+	Minutes []string   `json:"minutes"`
+	KPIs    []BriefKPI `json:"kpis"`
+	// Window 曲线（四个数的迷你曲线、主图）覆盖的时间；ValueWindow 四个数本身（最后一分钟）
+	Window      DataWindow `json:"window"`
+	ValueWindow DataWindow `json:"valueWindow"`
+	// Unavailable 读不到的部分（见 BriefPart*），按读的先后；都读到为空数组
+	Unavailable []string `json:"unavailable"`
+}
+
+// BriefKPI 四个数之一：请求量 / 错误率 / P95 延迟 / 风险分
+type BriefKPI struct {
+	Key string `json:"key"` // rps / error_rate / p95 / risk
+	// Value 最近一分钟的值；没有数据为 null
+	Value *float64 `json:"value"`
+	Unit  string   `json:"unit"` // rps / percent / ms / score
+	Tone  Tone     `json:"tone"`
+	// Note 数下面那句（平稳 / 升高 / 被谁拉高……）
+	Note Phrase `json:"note"`
+	// Series 与 OverviewBrief.Minutes 一一对应，缺的为 null
+	Series []*float64 `json:"series"`
+}
+
+// OverviewSignals 简报用的全站数据（查询层从快照算出，不直接对外）
+type OverviewSignals struct {
+	// Minutes 最近 1 小时每分钟（以快照里最新的一分钟为止），下面三条序列与它一一对应
+	Minutes []time.Time
+	// RPS 全站请求量（各入口相加）；ErrorPct 全站错误率（按请求量加权，百分数，没有请求为 nil）；
+	// P95Ms 全站 P95（Agent 把各入口的延迟桶相加后取的分位；旧版 Agent 或桶边界不一样时为 nil）
+	RPS      []*float64
+	ErrorPct []*float64
+	P95Ms    []*float64
+	// Ingresses 各入口最近的请求量与 P95
+	Ingresses []IngressNow
+	// Tightest 内存用得最多的节点；没有节点指标为 nil
+	Tightest *NodeUsage
+	Basis    []string
+}
+
+// IngressNow 一个入口最近的请求量与 P95
+type IngressNow struct {
+	Name  string
+	RPS   float64
+	P95Ms float64
+}
+
+// NodeUsage 一个节点的内存使用率
+type NodeUsage struct {
+	Name   string
+	MemPct float64
+}

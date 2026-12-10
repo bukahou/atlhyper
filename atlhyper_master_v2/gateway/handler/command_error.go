@@ -6,20 +6,61 @@ import (
 	"net/http"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
 )
 
 // WriteCommandError 把创建 / 等待指令的错误映射成状态码（按错误类别，⛔ 不比对文案）
 func WriteCommandError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, model.ErrInvalidCommand):
-		WriteError(w, http.StatusBadRequest, err.Error())
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrClusterOffline):
-		WriteError(w, http.StatusServiceUnavailable, "集群不在线：没有可接收指令的 Agent")
+		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线：没有可接收指令的 Agent")
 	case errors.Is(err, model.ErrEnqueueFailed):
-		WriteError(w, http.StatusServiceUnavailable, "指令未能下发，请稍后重试")
+		WriteViewError(w, http.StatusServiceUnavailable, CodeUpstreamUnavailable, "指令未能下发，请稍后重试")
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
-		WriteError(w, http.StatusGatewayTimeout, "等待 Agent 结果超时，请稍后重试")
+		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Agent 结果超时，请稍后重试")
 	default:
-		WriteError(w, http.StatusInternalServerError, "指令执行失败")
+		WriteInternalError(w, "指令执行失败", err)
 	}
+}
+
+// AgentFailureStatus Agent 执行失败的类别 → 状态码（观测查询与经指令通道的读操作共用）
+func AgentFailureStatus(code string) int {
+	switch code {
+	case command.CodeNotConfigured:
+		return http.StatusConflict
+	case command.CodeInvalidParams:
+		return http.StatusBadRequest
+	case command.CodeTimeout:
+		return http.StatusGatewayTimeout
+	case command.CodeUnavailable:
+		return http.StatusServiceUnavailable
+	case command.CodeNotFound:
+		return http.StatusNotFound
+	default:
+		// rejected / forbidden / failed：不用 403（那是「当前用户没有权限」，界面会按登录 / 权限处理）
+		return http.StatusBadGateway
+	}
+}
+
+// WriteAgentFailure 经指令通道同步执行失败：原始错误只进日志，响应给类别（code）与一句说明
+func WriteAgentFailure(w http.ResponseWriter, result *command.Result) {
+	code := result.Code
+	if !command.IsKnownResultCode(code) {
+		code = command.CodeFailed
+	}
+	handlerLog.Warn("Agent 执行失败", "command", result.CommandID, "code", code, "err", result.Error)
+	WriteJSON(w, AgentFailureStatus(code), map[string]string{"error": agentFailureMessage[code], "code": code})
+}
+
+var agentFailureMessage = map[string]string{
+	command.CodeNotConfigured: "Agent 没有接入所需的数据源",
+	command.CodeInvalidParams: "参数不合法",
+	command.CodeTimeout:       "Agent 执行超时",
+	command.CodeUnavailable:   "暂时连不上数据源",
+	command.CodeRejected:      "Agent 拒绝执行",
+	command.CodeForbidden:     "Agent 的服务账号没有这项操作的 K8s 权限",
+	command.CodeNotFound:      "要读的对象不存在",
+	command.CodeFailed:        "Agent 执行失败",
 }

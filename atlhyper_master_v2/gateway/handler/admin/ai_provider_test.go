@@ -36,26 +36,39 @@ func (s *stubProviderSvc) UpdateAIProvider(_ context.Context, p *database.AIProv
 	return nil
 }
 
+// postJSON 经过与线上相同的路由模式调用（路径参数照常解析）
 func postJSON(t *testing.T, h http.HandlerFunc, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
+	mux := http.NewServeMux()
+	for _, pattern := range []string{"/api/v2/ai/providers", "/api/v2/ai/providers/{id}", "/api/v2/ai/providers/{id}/roles",
+		"/api/v2/ai/budgets", "/api/v2/ai/budgets/{role}", "/api/v2/ai/settings"} {
+		mux.HandleFunc(pattern, h)
+	}
 	rec := httptest.NewRecorder()
-	h(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
+	mux.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
 	return rec
 }
 
-func TestCreateProvider_BedrockSupportedAndKeyRequired(t *testing.T) {
+// 不可新建的厂商（已停用的 Bedrock、Gemini）：新建一律拒绝；已接入的照常能改（厂商不变），把别家换成它同样拒绝
+func TestProvider_NotCreatableVendor(t *testing.T) {
 	h := NewAIProviderHandler(&stubProviderSvc{})
-
 	rec := postJSON(t, h.ProvidersHandler, http.MethodPost, "/api/v2/ai/providers",
-		`{"name":"tokyo","provider":"bedrock","model":"qwen.qwen3-235b-a22b-2507-v1:0"}`)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("bedrock 缺 key 应 400，得到 %d %s", rec.Code, rec.Body.String())
+		`{"name":"tokyo","provider":"bedrock","apiKey":"ABSKexamplekey1234","model":"qwen.qwen3-235b-a22b-2507-v1:0"}`)
+	assertNotCreatable(t, rec)
+
+	svc := &stubProviderSvc{saved: &database.AIProvider{ID: 1, Provider: "bedrock", APIKey: "ENC:k", Model: "qwen.qwen3-235b-a22b-2507-v1:0"}}
+	h = NewAIProviderHandler(svc)
+	rec = postJSON(t, h.ProviderHandler, http.MethodPut, "/api/v2/ai/providers/1", `{"name":"tokyo","provider":"bedrock","model":"m2"}`)
+	if rec.Code != http.StatusOK || svc.saved.Model != "m2" {
+		t.Errorf("已接入的 bedrock 厂商不变时照常能改，得到 %d %s", rec.Code, rec.Body)
 	}
 
-	rec = postJSON(t, h.ProvidersHandler, http.MethodPost, "/api/v2/ai/providers",
-		`{"name":"tokyo","provider":"bedrock","apiKey":"ABSKexamplekey1234","model":"qwen.qwen3-235b-a22b-2507-v1:0"}`)
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("bedrock 应可创建，得到 %d %s", rec.Code, rec.Body.String())
+	svc = &stubProviderSvc{saved: &database.AIProvider{ID: 1, Provider: "openai", APIKey: "ENC:k", Model: "gpt-4o"}}
+	h = NewAIProviderHandler(svc)
+	rec = postJSON(t, h.ProviderHandler, http.MethodPut, "/api/v2/ai/providers/1", `{"provider":"gemini"}`)
+	assertNotCreatable(t, rec)
+	if svc.saved.Provider != "openai" {
+		t.Errorf("被拒时不改：%q", svc.saved.Provider)
 	}
 }
 
@@ -121,12 +134,12 @@ func TestNormalizeAPIKey(t *testing.T) {
 	}
 }
 
-func TestCreateProvider_NormalizesKeyBeforeSave(t *testing.T) {
-	svc := &stubProviderSvc{}
+// 换密钥时同样先清理（已接入的 bedrock）
+func TestUpdateProvider_NormalizesKeyBeforeSave(t *testing.T) {
+	svc := &stubProviderSvc{saved: &database.AIProvider{ID: 1, Provider: "bedrock", APIKey: "ENC:k", Model: "m"}}
 	h := NewAIProviderHandler(svc)
-	rec := postJSON(t, h.ProvidersHandler, http.MethodPost, "/api/v2/ai/providers",
-		`{"name":"b","provider":"bedrock","apiKey":"  Bearer ABSKexamplekey1234\n","model":"m"}`)
-	if rec.Code != http.StatusCreated {
+	rec := postJSON(t, h.ProviderHandler, http.MethodPut, "/api/v2/ai/providers/1", `{"apiKey":"  Bearer ABSKexamplekey1234\n"}`)
+	if rec.Code != http.StatusOK {
 		t.Fatalf("code = %d %s", rec.Code, rec.Body.String())
 	}
 	var resp ProviderResponse
@@ -135,8 +148,7 @@ func TestCreateProvider_NormalizesKeyBeforeSave(t *testing.T) {
 		t.Errorf("应保存清理后的 key，掩码 = %q", resp.APIKeyMasked)
 	}
 
-	rec = postJSON(t, h.ProvidersHandler, http.MethodPost, "/api/v2/ai/providers",
-		`{"name":"b","provider":"bedrock","apiKey":"\"ABSKexamplekey1234\"","model":"m"}`)
+	rec = postJSON(t, h.ProviderHandler, http.MethodPut, "/api/v2/ai/providers/1", `{"apiKey":"\"ABSKexamplekey1234\""}`)
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "引号") {
 		t.Errorf("含引号应 400 并提示，得到 %d %s", rec.Code, rec.Body.String())
 	}

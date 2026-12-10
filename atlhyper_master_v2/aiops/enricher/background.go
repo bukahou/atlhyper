@@ -4,8 +4,11 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -32,6 +35,8 @@ type triggerEvent struct {
 	IncidentID string
 	Severity   string
 	Trigger    string // TriggerIncidentCreated / TriggerStateEscalated
+	// Recurrence 这起事件复发过几次（大于 0 时按 recurrence_gate 节流）
+	Recurrence int
 }
 
 // newBackgroundTrigger 创建后台触发器
@@ -54,15 +59,11 @@ func newBackgroundTrigger(enricher *Enricher, budgetRepo db.AIRoleBudgetReposito
 }
 
 // Submit 提交触发事件（非阻塞）
-func (bt *backgroundTrigger) Submit(incidentID, severity, trigger string) {
+func (bt *backgroundTrigger) Submit(evt triggerEvent) {
 	select {
-	case bt.queue <- triggerEvent{
-		IncidentID: incidentID,
-		Severity:   severity,
-		Trigger:    trigger,
-	}:
+	case bt.queue <- evt:
 	default:
-		log.Warn("后台分析队列已满，丢弃事件", "incident", incidentID)
+		log.Warn("后台分析队列已满，丢弃事件", "incident", evt.IncidentID)
 	}
 }
 
@@ -83,8 +84,33 @@ func (bt *backgroundTrigger) worker() {
 	}
 }
 
+// skipAuto 这次自动调查要不要跳过：复发后的升级按这一起事件的间隔与次数，新开的一起按同一对象同一条检测的每天上限
+func (bt *backgroundTrigger) skipAuto(evt triggerEvent) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if evt.Recurrence > 0 {
+		return bt.enricher.skipRecurrence(ctx, evt)
+	}
+	return bt.enricher.skipSubjectCap(ctx, evt)
+}
+
+// skipTestTool 主体在测试工具名单里的事件不自动调查（见 Enricher.skipTestTool）
+func (bt *backgroundTrigger) skipTestTool(evt triggerEvent) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return bt.enricher.skipTestTool(ctx, evt.IncidentID)
+}
+
 // process 处理单个触发事件
 func (bt *backgroundTrigger) process(evt triggerEvent) {
+	// 0. 同一时刻一起出问题的一组：还说不准的先等（到点交回队列，不算已触发）
+	wait, grouped := bt.enricher.coGroupGate(evt)
+	if wait > 0 {
+		log.Info("自动调查先等：同一时刻同一条检测开的事件可能归成一组", "incident", evt.IncidentID, "wait", wait.String())
+		time.AfterFunc(wait, func() { bt.Submit(evt) })
+		return
+	}
+
 	// 1. 去重：同一事件 5 分钟内不重复触发
 	bt.mu.Lock()
 	if last, ok := bt.seen[evt.IncidentID]; ok && time.Since(last) < 5*time.Minute {
@@ -101,72 +127,99 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	}
 	bt.mu.Unlock()
 
-	// 2. 预算配置里的最低严重度 + 余额（跨日 / 跨月清零在 budget.Ledger 里；防止自动触发导致成本失控）
+	// 主体在测试工具名单里的：不自动调查，时间线记一条（同上，只记一次）
+	if bt.skipTestTool(evt) {
+		return
+	}
+
+	// 组里不是代表的：不查，时间线记一条（建事件与紧接着的升级只记一次：上面的去重先挡掉第二次）
+	if grouped != "" {
+		bt.enricher.skipGrouped(evt.IncidentID, grouped)
+		return
+	}
+
+	// 复发后的升级：同一起事件刚自动调查过（或 24 小时内次数够了）不整套重跑，深度分析也不带出；
+	// 新开的一起：同一个对象、同一条检测 24 小时内（跨事件算）自动调查够次数也不再查
+	if bt.skipAuto(evt) {
+		return
+	}
+
+	// 2. 后台分析（摘要）。做成了（或冷却挡下 = 同一起的摘要刚由别的一次做完）：深度分析照原来的规则带出；
+	// 没做成（后台额度用完、严重度没到后台门槛、后台设为 off、读不出后台预算、调模型出错）：深度分析照样按它自己的规则判断，
+	// 这时它就是这次自动调查本身，记成这次开立 / 升级的触发（复发限次与按对象的每天上限按它计数，见 autoRunsOf）
+	if bt.summarize(evt) {
+		bt.maybeTriggerAnalysis(evt)
+		return
+	}
+	bt.maybeTriggerAnalysisAs(evt, evt.Trigger)
+}
+
+// summarize 后台分析：预算配置里的最低严重度 + 能不能调（跨日 / 跨月清零在 budget.Ledger 里；防止自动触发导致成本失控），再调模型。
+// 能不能调与人点的调查同一处判断（额度用完而备用提供商可用时照常查）；严重度够、额度用完又没有可用备用的在时间线记一条（budget_skip.go）。
+// 返回这起事件现在有没有摘要：做成了，或冷却挡下（同一起的摘要刚由别的一次做完，如人刚点过）
+func (bt *backgroundTrigger) summarize(evt triggerEvent) bool {
 	if bt.budgets != nil {
 		current, err := bt.budgets.Current(context.Background(), "background")
 		if err != nil {
-			log.Warn("读取后台分析预算失败，本次跳过", "incident", evt.IncidentID, "err", err)
-			return
+			log.Warn("读取后台分析预算失败，本次不做后台分析", "incident", evt.IncidentID, "err", err)
+			return false
 		}
 		if current != nil {
 			minSeverity := current.AutoTriggerMinSeverity
 			if minSeverity == "off" {
 				log.Info("后台分析已禁用（配置=off）", "incident", evt.IncidentID)
-				return
+				return false
 			}
 			if minSeverity != "" && !meetsMinSeverity(evt.Severity, minSeverity) {
 				log.Info("严重度不足，跳过后台分析",
 					"incident", evt.IncidentID,
 					"severity", evt.Severity,
 					"min", minSeverity)
-				return
+				return false
 			}
 		}
-		if !budget.HasRemaining(current) {
-			log.Warn("后台分析预算已用尽，跳过", "incident", evt.IncidentID)
-			return
+		if !bt.enricher.autoCallable(evt.IncidentID, ai.RoleBackground) {
+			return false
 		}
 	}
 
-	// 4. 触发 background 分析
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
 	log.Info("后台自动分析触发", "incident", evt.IncidentID, "trigger", evt.Trigger)
 
+	startedAt := time.Now()
 	result, err := bt.enricher.SummarizeBackground(ctx, evt.IncidentID, evt.Trigger)
 	if err != nil {
-		switch bt.unconfigured.levelFor(err) {
-		case failureLevelWarnOnce:
-			log.Warn("后台分析跳过：AI 未配置（background 角色未分配提供商）。在「AI 设置」里配置后自动恢复，之后不再重复提示",
-				"incident", evt.IncidentID)
-		case failureLevelError:
-			log.Error("后台分析失败", "incident", evt.IncidentID, "err", err)
-		}
-		return
+		bt.enricher.recordFailure(evt.IncidentID, failureOf(aiops.InvestigationRoleBackground, evt.Trigger, "", "", startedAt, err), err)
+		bt.logFailure(evt.IncidentID, err)
+		return errors.Is(err, ai.ErrCooldown)
 	}
 	bt.unconfigured.succeeded()
 
 	log.Info("后台分析完成", "incident", evt.IncidentID, "summary_len", len(result.Summary))
-
-	// 5. 检查是否需要触发 analysis 深度分析
-	bt.maybeTriggerAnalysis(evt)
+	return true
 }
 
 // maybeTriggerAnalysis 检查是否需要触发 analysis 深度分析
 func (bt *backgroundTrigger) maybeTriggerAnalysis(evt triggerEvent) {
+	bt.maybeTriggerAnalysisAs(evt, TriggerAutoEscalation)
+}
+
+// maybeTriggerAnalysisAs 同上，记成 trigger 这种自动触发（模式、定时窗口、严重度、额度与备用提供商的规则相同）；返回带没带出
+func (bt *backgroundTrigger) maybeTriggerAnalysisAs(evt triggerEvent, trigger string) bool {
 	if bt.budgets == nil {
-		return
+		return false
 	}
 
 	// 读取 analysis 角色的自动触发阈值（同时完成跨日 / 跨月清零）
 	current, err := bt.budgets.Current(context.Background(), "analysis")
 	if err != nil {
 		log.Warn("读取深度分析预算失败，本次不自动触发", "incident", evt.IncidentID, "err", err)
-		return
+		return false
 	}
 	if current == nil {
-		return
+		return false
 	}
 
 	// 触发模式判断
@@ -177,29 +230,28 @@ func (bt *backgroundTrigger) maybeTriggerAnalysis(evt triggerEvent) {
 	switch mode {
 	case "manual":
 		log.Info("深度分析设为手动模式，跳过自动触发", "incident", evt.IncidentID)
-		return
+		return false
 	case "schedule":
 		if !isWithinSchedule(current.ScheduleStartTime, current.ScheduleEndTime, time.Now().In(bt.location)) {
 			log.Info("深度分析不在定时窗口内，跳过",
 				"incident", evt.IncidentID,
 				"window", current.ScheduleStartTime+"~"+current.ScheduleEndTime)
-			return
+			return false
 		}
 	}
 
 	minSeverity := current.AutoTriggerMinSeverity
 	if minSeverity == "" || minSeverity == "off" {
-		return
+		return false
 	}
 
 	if !meetsMinSeverity(evt.Severity, minSeverity) {
-		return
+		return false
 	}
 
-	// analysis 预算前置检查
-	if !budget.HasRemaining(current) {
-		log.Warn("analysis 预算已用尽，跳过深度分析", "incident", evt.IncidentID)
-		return
+	// 能不能调（额度、备用提供商）：与人点的调查同一处判断
+	if !bt.enricher.autoCallable(evt.IncidentID, ai.RoleAnalysis) {
+		return false
 	}
 
 	log.Info("触发 analysis 深度分析",
@@ -209,7 +261,7 @@ func (bt *backgroundTrigger) maybeTriggerAnalysis(evt triggerEvent) {
 		"mode", mode)
 
 	// 通过 Enricher.TriggerAnalysis 异步执行深度分析
-	bt.enricher.TriggerAnalysis(evt.IncidentID, TriggerAutoEscalation)
+	return bt.enricher.TriggerAnalysis(AnalysisRequest{IncidentID: evt.IncidentID, Trigger: trigger})
 }
 
 // isWithinSchedule 检查当前时间是否在定时窗口内（HH:MM 格式，支持跨午夜）
@@ -247,5 +299,3 @@ func parseHHMM(s string) int {
 func meetsMinSeverity(incidentSeverity, minSeverity string) bool {
 	return severity.AtLeast(incidentSeverity, minSeverity)
 }
-
-// isBudgetAvailable 检查预算是否还有余额（多维度：input/output × 日/月）

@@ -16,6 +16,8 @@ type Deployment struct {
 	ReplicaSets []ReplicaSetBrief  `json:"replicaSets,omitempty"`
 	Annotations map[string]string  `json:"annotations,omitempty"`
 	Labels      map[string]string  `json:"labels,omitempty"`
+	// FieldManagers 谁最近改过它（Master 判变更的来源用）；旧版 Agent 不报
+	FieldManagers []FieldManager `json:"fieldManagers,omitempty"`
 }
 
 // DeploymentSummary 摘要信息
@@ -105,6 +107,10 @@ type ReplicaSet struct {
 	ReadyReplicas     int32             `json:"readyReplicas"`
 	AvailableReplicas int32             `json:"availableReplicas"`
 	Selector          map[string]string `json:"selector,omitempty"`
+	// Revision Deployment 的版本号（deployment.kubernetes.io/revision 注解）；不是 Deployment 的或旧版 Agent 为空
+	Revision string `json:"revision,omitempty"`
+	// Image 模板里第一个容器的镜像
+	Image string `json:"image,omitempty"`
 }
 
 func (d *Deployment) GetName() string      { return d.Summary.Name }

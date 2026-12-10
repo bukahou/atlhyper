@@ -114,18 +114,35 @@ func TestBurnRateStatus(t *testing.T) {
 	}
 }
 
-// 预算耗尽预估：按当前燃烧率，还有多久烧完剩余预算。
+// 预算耗尽预估：按当前燃烧率，还有多久烧完剩余预算；没在烧、已用完时不给
 func TestEstimateExhaustHours(t *testing.T) {
 	// 窗口 7 天 = 168 小时，剩 50% 预算，燃烧率 2× → 168 × 0.5 / 2 = 42 小时
-	if got := EstimateExhaustHours(50, 2, 7); !almost(got, 42) {
-		t.Errorf("= %v, want 42", got)
+	if got, ok := EstimateExhaustHours(50, 2, 7); !ok || !almost(got, 42) {
+		t.Errorf("= %v %v, want 42", got, ok)
 	}
-	// 燃烧率 <= 1 时窗口内烧不完，返回 0 表示「不会耗尽」
-	if got := EstimateExhaustHours(50, 0.5, 7); got != 0 {
-		t.Errorf("燃烧率低于 1 应返回 0（不会耗尽），得到 %v", got)
+	// 燃烧率 <= 1 时窗口内烧不完：不给
+	for _, rate := range []float64{0, 0.5, 1} {
+		if got, ok := EstimateExhaustHours(50, rate, 7); ok {
+			t.Errorf("燃烧率 %v 没在烧，不该给多久用完，得到 %v", rate, got)
+		}
 	}
-	// 预算已用完
-	if got := EstimateExhaustHours(0, 5, 7); got != 0 {
-		t.Errorf("预算已耗尽应返回 0，得到 %v", got)
+	// 预算已用完（含超支）：不给
+	for _, left := range []float64{0, -100} {
+		if got, ok := EstimateExhaustHours(left, 5, 7); ok {
+			t.Errorf("预算剩 %v 已用完，不该给多久用完，得到 %v", left, got)
+		}
+	}
+}
+
+// 估多久用完的燃烧率窗口：不长于目标窗口的最长一档
+func TestExhaustWindow(t *testing.T) {
+	for days, want := range map[int]string{1: "24h", 3: "3d", 7: "3d"} { // 燃烧率最长只有 3d
+		got, ok := ExhaustWindow(days)
+		if !ok || got != want {
+			t.Errorf("%d 天目标 → %q %v，want %q", days, got, ok, want)
+		}
+	}
+	if got, ok := ExhaustWindow(0); ok {
+		t.Errorf("没有目标窗口时不给：%q", got)
 	}
 }

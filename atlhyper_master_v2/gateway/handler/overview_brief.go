@@ -1,0 +1,40 @@
+package handler
+
+import (
+	"errors"
+	"net/http"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/insight"
+)
+
+// OverviewBriefHandler 总览简报
+type OverviewBriefHandler struct {
+	briefs insight.BriefBuilder
+}
+
+// NewOverviewBriefHandler 创建总览简报 Handler
+func NewOverviewBriefHandler(briefs insight.BriefBuilder) *OverviewBriefHandler {
+	return &OverviewBriefHandler{briefs: briefs}
+}
+
+// Brief GET /api/v2/overview/brief?cluster_id=
+func (h *OverviewBriefHandler) Brief(w http.ResponseWriter, r *http.Request) {
+	clusterID := r.URL.Query().Get("cluster_id")
+	if clusterID == "" {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+		return
+	}
+	// 调查那一句是大模型写的话：与调查接口同一个权限
+	withInvestigation := middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, middleware.PermAIAnalyze)
+	out, err := h.briefs.Brief(r.Context(), clusterID, time.Now(), withInvestigation)
+	switch {
+	case errors.Is(err, insight.ErrNotReady):
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有数据")
+	case err != nil:
+		WriteInternalError(w, "生成简报失败", err)
+	default:
+		WriteJSON(w, http.StatusOK, out)
+	}
+}

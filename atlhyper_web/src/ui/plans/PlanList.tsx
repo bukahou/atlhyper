@@ -1,0 +1,173 @@
+"use client";
+
+/**
+ * 方案列表（事件的「下一步」与容量页共用）：每个方案一行——改动、理由、怎么算达标（后端给的条件逐条写成话）、
+ * 四步进度（方案已生成 → 等你批准 → 执行 → 执行后 / 滚动完成后盯 N 分钟），结束后写结果。批准并执行、只要方案要 cluster.operate（没有时上锁）；批准前弹窗说清会做什么、怎么算达标、没达标会怎样。
+ * 抓剖析的方案（只读）：三步（已生成 → 等你批准 → 抓取），不写达标条件，写会连哪个 Pod 抓、抓到了什么（PlanCapture）。
+ * 调副本数而对象归 HPA 管（后端给 hpa）：写明会被 HPA 改回、去哪里改，不给批准按钮。
+ */
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { toast } from "sonner";
+import type { ActionPlan } from "@/api/plans";
+import { useI18n } from "@/i18n/context";
+import { useCan } from "@/hooks/useCan";
+import { approvePlanMutation, keepPlanMutation } from "@/queries/plans";
+import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { changeText } from "@/ui/incidents/plan-text";
+import { criteriaLines, criteriaNotes, watchText } from "./criteria-text";
+import { PlanArgo } from "./PlanArgo";
+import { hpaLead } from "./hpa-text";
+import { CaptureResult, CaptureWhat } from "./PlanCapture";
+import { usePhraseText } from "@/ui/insight/usePhraseText";
+import { PlanImpact } from "./PlanImpact";
+import { confirmRevertText, planNote } from "./plan-note";
+import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
+import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
+import { LockedAction } from "@/ui/states/Locked";
+
+const STATUS_TONE: Record<string, Tone> = { succeeded: "ok", failed: "crit", rollback_failed: "crit", rolled_back: "warn", rolling_back: "warn", watching: "", executing: "" };
+// 四步进度里走到了第几步（0 起）；结束的状态走完
+const STEP_OF: Record<string, number> = { proposed: 1, executing: 2, watching: 3 };
+const CAPTURE_STEP_OF: Record<string, number> = { proposed: 1, executing: 2 };
+
+function failureText(err: unknown, errors: Record<string, string>, fallback: string): string {
+  const code = isAxiosError(err) ? err.response?.data?.code : undefined;
+  return (typeof code === "string" && errors[code]) || fallback;
+}
+
+export function PlanList({ plans }: { plans: ActionPlan[] }) {
+  const { t } = useI18n();
+  const s = t.ui.incidents.plans;
+  const can = useCan();
+  const now = useNow(60_000);
+  const approve = useMutation(approvePlanMutation());
+  const keep = useMutation(keepPlanMutation());
+  const [confirming, setConfirming] = useState<ActionPlan | null>(null);
+  const operate = can("cluster.operate");
+  const phrase = usePhraseText();
+  const kinds = t.ui.profiles.kindShort;
+
+  const row = (p: ActionPlan) => {
+    const capture = p.change.kind === "capture_profile";
+    const at = capture ? (CAPTURE_STEP_OF[p.status] ?? 3) : (STEP_OF[p.status] ?? 4);
+    const steps = capture ? [s.steps.proposed, s.steps.approve, s.steps.capture] : [s.steps.proposed, s.steps.approve, s.steps.execute, watchText(p, s)];
+    const status = (capture && s.captureStatus[p.status]) || s.status[p.status] || p.status;
+    return (
+      <div key={p.id} className="plan">
+        <div className="plan-hd">
+          <b>{p.title || changeText(p.change, s.change, kinds)}</b>
+          <Tag tone={STATUS_TONE[p.status] ?? ""}>{status}</Tag>
+        </div>
+        {p.title && <p className="plan-change mono">{changeText(p.change, s.change, kinds)}</p>}
+        {p.rationale && <p className="mut2">{p.rationale}</p>}
+        {p.reason && <p className="mut2">{phrase(p.reason)}</p>}
+        {p.reasonHidden && <p className="xs mut2">{s.reasonHidden}</p>}
+        {p.changeGone && <p className="sm warn">{s.changeGone}</p>}
+        {capture && p.status === "proposed" && <CaptureWhat plan={p} />}
+        {capture && <CaptureResult plan={p} />}
+        {p.status === "proposed" && p.argo && <PlanArgo argo={p.argo} />}
+        {p.status === "proposed" && p.hpa && (
+          <div className="plan-argo stack crit">
+            <p className="xs">{hpaLead(p.hpa, s.hpa)}</p>
+          </div>
+        )}
+        {p.status === "proposed" && p.impact && <PlanImpact impact={p.impact} />}
+        {!capture && p.status !== "kept" && p.status !== "expired" && (
+          <details className="xs mut2">
+            <summary>{fill(s.criteriaTitle, { watch: watchText(p, s) })}</summary>
+            <ul>
+              {criteriaLines(p, s).map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+            {criteriaNotes(p, s).map((note, i) => (
+              <p key={i}>{note}</p>
+            ))}
+          </details>
+        )}
+        {(() => {
+          const note = planNote(p, s, now);
+          return note ? <p className="xs mut2">{note}</p> : null;
+        })()}
+        {p.status !== "kept" && p.status !== "expired" && (
+          <ol className="flow4">
+            {steps.map((label, i) => (
+              <li key={i} className={i < at ? "done" : i === at ? "now" : undefined}>
+                {label}
+              </li>
+            ))}
+          </ol>
+        )}
+        <div className="row wrap plan-ft">
+          {p.approvedAt && <span className="mut2">{p.approvedBy ? fill(s.approvedBy, { who: p.approvedBy, time: shortDateTime(p.approvedAt, now) }) : fill(s.approvedAt, { time: shortDateTime(p.approvedAt, now) })}</span>}
+          {p.status === "proposed" &&
+            (operate ? (
+              <>
+                {!p.argo?.blocked && !p.hpa && (
+                  <Btn small variant="primary" onClick={() => setConfirming(p)} disabled={approve.isPending}>
+                    {s.approve}
+                  </Btn>
+                )}
+                <Btn
+                  small
+                  disabled={keep.isPending}
+                  onClick={() =>
+                    keep.mutate(p.id, {
+                      onSuccess: () => toast(s.kept),
+                      onError: (e) => toast.error(failureText(e, s.errors, s.failed)),
+                    })
+                  }
+                >
+                  {s.keep}
+                </Btn>
+              </>
+            ) : (
+              <LockedAction need="cluster.operate">{s.approve}</LockedAction>
+            ))}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      <div className="plans">{plans.map(row)}</div>
+      {confirming && (
+        <ConfirmModal
+          title={s.confirmTitle}
+          confirm={s.approve}
+          pending={approve.isPending}
+          onClose={() => setConfirming(null)}
+          onConfirm={() =>
+            approve.mutate(confirming.id, {
+              onSuccess: () => {
+                toast(s.approved);
+                setConfirming(null);
+              },
+              onError: (e) => toast.error(failureText(e, s.errors, s.failed)),
+            })
+          }
+        >
+          <p>
+            <b>{s.confirmWhat}</b>：{changeText(confirming.change, s.change, kinds)}
+          </p>
+          {confirming.change.kind === "capture_profile" && <CaptureWhat plan={confirming} />}
+          {confirming.argo && <PlanArgo argo={confirming.argo} />}
+          {confirming.impact && <PlanImpact impact={confirming.impact} />}
+          {confirming.criteria.length > 0 && <p>{fill(s.confirmWatch, { watch: watchText(confirming, s), criteria: criteriaLines(confirming, s).join("、") })}</p>}
+          {criteriaNotes(confirming, s).map((note, i) => (
+            <p key={i} className="mut2">
+              {note}
+            </p>
+          ))}
+          <p className="mut2">{confirmRevertText(confirming, s)}</p>
+          <p className="mut2">{t.ui.common.auditNote}</p>
+        </ConfirmModal>
+      )}
+    </>
+  );
+}

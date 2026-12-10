@@ -1,0 +1,168 @@
+package handler
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+type fakeServiceList struct {
+	out    *model.ServiceListView
+	detail *model.ServiceDetailView
+	graph  *model.ServiceMapView
+}
+
+func (f fakeServiceList) GetServiceMap(context.Context, string, *model.APMWindow) (*model.ServiceMapView, error) {
+	return f.graph, nil
+}
+
+func (f fakeServiceList) ListServiceRows(context.Context, string, *model.APMWindow) (*model.ServiceListView, error) {
+	return f.out, nil
+}
+
+func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string, _ *model.APMWindow) (*model.ServiceDetailView, error) {
+	if f.detail == nil || f.detail.Service.Namespace != ns || f.detail.Service.Name != name {
+		return nil, nil
+	}
+	return f.detail, nil
+}
+
+func TestServices_Responses(t *testing.T) {
+	ok := &model.ServiceListView{
+		Items: []model.ServiceRow{{Name: "checkout", Namespace: "shop", Traced: true, RPS: 12.5, ErrorPct: 0.4, P50Ms: 20, P95Ms: 80, P99Ms: 120,
+			Pods:   &model.ServicePods{Ready: 2, Total: 3},
+			Series: model.ServiceSeries{RPS: []float64{1, 2}, P95Ms: []float64{70, 80}},
+			Status: model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceAffected}, AlsoServices: []string{}},
+			{Name: "batch", Namespace: "ops", Traced: true, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, AlsoServices: []string{}}},
+		Untraced: []model.ServiceRow{{Name: "controller", Namespace: "ops", Pods: &model.ServicePods{Ready: 1, Total: 1},
+			Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, AlsoServices: []string{"controller-metrics"}}},
+		Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{{Name: "shop", Count: 1}, {Name: "ops", Count: 1}}},
+	}
+	for name, c := range map[string]struct {
+		query string
+		out   *model.ServiceListView
+		code  int
+	}{
+		"成功":           {"cluster_id=c1", ok, http.StatusOK},
+		"缺 cluster_id": {"", ok, http.StatusBadRequest},
+		"还没有链路数据":      {"cluster_id=c1", nil, http.StatusNotFound},
+	} {
+		rec := httptest.NewRecorder()
+		NewServicesHandler(fakeServiceList{out: c.out}, nil).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?"+c.query, nil))
+		if rec.Code != c.code {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
+		if c.code == http.StatusOK {
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services", http.StatusOK, rec.Body.Bytes())
+		}
+	}
+}
+
+func TestServiceDetail_Responses(t *testing.T) {
+	d := &model.ServiceDetailView{
+		LatencyTarget: &model.ServiceLatencyTarget{Host: "shop.example.com", P95Ms: 300},
+		Abnormal:      []model.ServiceAbnormalMetric{{Metric: "apm_error_rate", Unit: "pct", Current: 5, Baseline: 0.1}},
+		Ranges:        []model.ServiceMetricRange{{Metric: "apm_error_rate", Unit: "pct", Baseline: 0.1, Low: 0, High: 0.4, Samples: 500, LearnAfter: 100}},
+		Service:       model.ServiceRow{Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, AlsoServices: []string{}},
+		Workload: &model.ServiceWorkload{Kind: "deployment", Name: "checkout", Ready: 3, Desired: 3,
+			Containers: []model.ServiceContainerSpec{{Name: "app", Image: "app:v1", CPURequest: "200m", MemoryLimit: "512Mi", Envs: []model.DetailEnv{{Name: "MODE", Value: "prod"}, {Name: "PASS", ValueFrom: "secret:db"}}, EnvFromSecrets: []string{"checkout-secret"}}}, ConfigMaps: []string{"checkout-config"}, EnvCount: 6},
+		Series: model.ServiceDetailSeries{At: []string{"2026-12-01T00:00:00Z"}, RPS: []float64{1}, ErrorPct: []float64{0}, P50Ms: []float64{10}, P95Ms: []float64{20}, P99Ms: []float64{30},
+			P99Band: &model.ServiceMetricRange{Metric: "apm_p99_latency", Unit: "ms", Baseline: 30, Low: 20, High: 40, Samples: 500, LearnAfter: 100}},
+		Usage:      model.ServiceUsage{CPU: &model.ServiceUsageTop{Pod: "checkout-0", Pct: 20}, Memory: &model.ServiceUsageTop{Pod: "checkout-1", Pct: 97.7}, TightPct: 95},
+		Operations: []model.ServiceOperation{{Name: "POST /checkout", RPS: 3, P95Ms: 410}},
+		Callers:    []model.ServiceCall{{Name: "gateway", Namespace: "shop", Type: "service", RPS: 3}},
+		EntryHosts: []string{"shop.example.com"},
+		Callees:    []model.ServiceCall{{Name: "postgresql:inventory", Type: "database", RPS: 9, AvgMs: 4, TimeSharePct: 38}},
+		Events: []model.EventLog{{ClusterID: "c1", Category: "Warning", EventTime: "2026-12-01T00:00:00Z", Kind: "Pod", Message: "Readiness probe failed",
+			Name: "checkout-1", Namespace: "shop", Node: "node-a", Source: "kubelet", Count: 3, Reason: "Unhealthy", Severity: model.EventSeverityWarning, Time: "2026-12-01T00:00:00Z"}},
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/observe/services/{namespace}/{name}", NewServicesHandler(fakeServiceList{detail: d}, nil).Detail)
+	for name, c := range map[string]struct {
+		path string
+		code int
+	}{
+		"成功":           {"/api/v2/observe/services/shop/checkout?cluster_id=c1", http.StatusOK},
+		"缺 cluster_id": {"/api/v2/observe/services/shop/checkout", http.StatusBadRequest},
+		"没有这个服务":       {"/api/v2/observe/services/shop/nope?cluster_id=c1", http.StatusNotFound},
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, c.path, nil))
+		if rec.Code != c.code {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
+		if c.code == http.StatusOK {
+			// valueHidden 只在没有 workload.env.read 时由中间件加上
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services/{namespace}/{name}", http.StatusOK, rec.Body.Bytes(), "workload.containers[].envs[].valueHidden")
+		}
+	}
+}
+
+func TestServiceMap_Responses(t *testing.T) {
+	g := &model.ServiceMapView{
+		Nodes: []model.ServiceMapNode{
+			{ID: "entry:shop.example.com", Kind: "entry", Tier: model.MapTierEntry, Name: "shop.example.com", Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, NodeNames: []string{}},
+			{ID: "shop/gateway", Kind: "service", Tier: model.MapTierEdge, Name: "gateway", Namespace: "shop", RPS: 10, ErrorPct: 0.1, P95Ms: 80, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, NodeNames: []string{"worker-1"}},
+		},
+		Edges: []model.ServiceMapEdge{{Source: "entry:shop.example.com", Target: "shop/gateway", RPS: 10, TimeSharePct: 0, Tone: model.ToneOK}},
+		Hosts: []model.ServiceMapHost{{Node: "worker-1", ServiceIDs: []string{"shop/gateway"}}},
+	}
+	for name, c := range map[string]struct {
+		query string
+		g     *model.ServiceMapView
+		code  int
+	}{
+		"成功":           {"cluster_id=c1", g, http.StatusOK},
+		"缺 cluster_id": {"", g, http.StatusBadRequest},
+		"还没有拓扑":        {"cluster_id=c1", nil, http.StatusNotFound},
+	} {
+		rec := httptest.NewRecorder()
+		NewServicesHandler(fakeServiceList{graph: c.g}, nil).Map(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services/map?"+c.query, nil))
+		if rec.Code != c.code {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
+		if c.code == http.StatusOK {
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services/map", http.StatusOK, rec.Body.Bytes())
+		}
+	}
+}
+
+type windowList struct {
+	fakeServiceList
+	got *model.APMWindow
+}
+
+func (f *windowList) ListServiceRows(_ context.Context, _ string, win *model.APMWindow) (*model.ServiceListView, error) {
+	f.got = win
+	return &model.ServiceListView{Items: []model.ServiceRow{}}, nil
+}
+
+type fakeWindow struct {
+	win *model.APMWindow
+	err error
+}
+
+func (f fakeWindow) FetchAPMWindow(*http.Request, string, APMRequest) (*model.APMWindow, error) {
+	return f.win, f.err
+}
+
+// 顶栏选了别的时间窗：按窗口查到的统计交给服务层；查询失败按类别写出（不给原文）
+func TestServicesList_FollowsWindow(t *testing.T) {
+	svc := &windowList{}
+	win := &model.APMWindow{}
+	rec := httptest.NewRecorder()
+	NewServicesHandler(svc, fakeWindow{win: win}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?cluster_id=c1&time_range=6h", nil))
+	if rec.Code != http.StatusOK || svc.got != win {
+		t.Errorf("%d %v", rec.Code, svc.got)
+	}
+	rec = httptest.NewRecorder()
+	NewServicesHandler(svc, fakeWindow{err: &WindowError{Status: http.StatusGatewayTimeout, Code: "upstream_timeout", Message: "等待 Agent 结果超时"}}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?cluster_id=c1&time_range=6h", nil))
+	if rec.Code != http.StatusGatewayTimeout || !strings.Contains(rec.Body.String(), `"code":"upstream_timeout"`) {
+		t.Errorf("%d %s", rec.Code, rec.Body)
+	}
+}

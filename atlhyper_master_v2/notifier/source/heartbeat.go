@@ -19,6 +19,9 @@ type HeartbeatConfig struct {
 	CheckInterval time.Duration // 检测间隔；0 = 30 秒
 	OfflineAfter  time.Duration // 心跳多久没更新算离线；0 = 60 秒
 	Now           func() time.Time
+	// Enabled 「Agent 失联」这项自带检测此刻开没开；nil = 开着。
+	// 关着时不再触发新的离线告警，已经在持续的照常在恢复时结束
+	Enabled func() bool
 }
 
 // HeartbeatSource 定期检查各集群 Agent 的心跳。
@@ -104,12 +107,16 @@ func (s *HeartbeatSource) check() {
 	for _, agent := range agents {
 		offline := s.isOffline(agent, now)
 		switch {
-		case offline && !alerted[agent.ClusterID]:
+		case offline && !alerted[agent.ClusterID] && s.enabled():
 			s.submitter.Submit(heartbeatOfflineAlert(agent, now))
 		case !offline && alerted[agent.ClusterID]:
 			s.submitter.Submit(heartbeatRecoveredAlert(agent.ClusterID, now))
 		}
 	}
+}
+
+func (s *HeartbeatSource) enabled() bool {
+	return s.config.Enabled == nil || s.config.Enabled()
 }
 
 // isOffline 判断是否离线：状态已标为离线、从未有过心跳、或心跳超过阈值没更新

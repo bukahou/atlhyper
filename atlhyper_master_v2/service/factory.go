@@ -13,10 +13,11 @@ type serviceImpl struct {
 	*operations.CommandService
 	*operations.AdminService
 	*operations.SLOService
-	*operations.DeployService
+	*operations.GitHubService
 	*operations.UserService
 	*operations.ClusterRegistryService
 	*operations.NotifyService
+	*operations.ServiceAccountService
 }
 
 // NewService 创建统一 Service 实例
@@ -25,20 +26,22 @@ func NewService(
 	cmd *operations.CommandService,
 	admin *operations.AdminService,
 	slo *operations.SLOService,
-	deploy *operations.DeployService,
+	github *operations.GitHubService,
 	user *operations.UserService,
 	clusterRegistry *operations.ClusterRegistryService,
 	notify *operations.NotifyService,
+	serviceAccounts *operations.ServiceAccountService,
 ) Service {
 	return &serviceImpl{
 		QueryService:   q,
 		CommandService: cmd,
 		AdminService:   admin,
 		SLOService:     slo,
-		DeployService:  deploy,
+		GitHubService:  github,
 		UserService:    user,
 
 		ClusterRegistryService: clusterRegistry,
 		NotifyService:          notify,
+		ServiceAccountService:  serviceAccounts,
 	}
 }

@@ -25,10 +25,18 @@ export const aiopsKeys = {
     ["aiops", "graph-trace", { clusterId, entityKey, direction }] as const,
 
   /** state 为空串 = 不按状态过滤；grouped = 受影响事件折叠进源头（false 为平铺），两种视图各用各的缓存 */
+  incidentsOverview: (clusterId: string, tz: string) => ["aiops", "incidents-overview", { clusterId, tz }] as const,
   incidents: (clusterId: string, state: string, grouped: boolean) =>
     ["aiops", "incidents", { clusterId, state, grouped }] as const,
   incidentStats: (clusterId: string) => ["aiops", "incident-stats", { clusterId }] as const,
   incidentDetail: (incidentId: string) => ["aiops", "incident-detail", { incidentId }] as const,
+  /** 一起事件的复盘 */
+  postmortem: (incidentId: string) => ["aiops", "postmortem", { incidentId }] as const,
+  incidentChain: (incidentId: string) => ["aiops", "incident-chain", { incidentId }] as const,
+  laneEvidence: (incidentId: string, lane: string) => ["aiops", "lane-evidence", { incidentId, lane }] as const,
+  investigation: (incidentId: string) => ["aiops", "investigation", { incidentId }] as const,
+  assignable: () => ["aiops", "assignable"] as const,
+  incidentPage: (clusterId: string, limit: number, filter: string) => ["aiops", "incident-page", { clusterId, limit, filter }] as const,
   incidentPatterns: (clusterId: string, entityKey: string) =>
     ["aiops", "incident-patterns", { clusterId, entityKey }] as const,
 
@@ -36,7 +44,6 @@ export const aiopsKeys = {
   aiReports: (incidentId: string) => ["aiops", "ai-reports", { incidentId }] as const,
   aiReportDetail: (reportId: number) => ["aiops", "ai-report-detail", { reportId }] as const,
   /** 某个事件最近一次深度分析的状态 */
-  analysisStatus: (incidentId: string) => ["aiops", "analysis-status", { incidentId }] as const,
 };
 
 export const aiChatKeys = {

@@ -26,10 +26,11 @@ type namespacedName struct {
 
 // ResolveSubjects 从快照得出「实体键 → 主体键」；不在返回值里的实体，主体就是它自己。
 //
-// 只有 Pod 会归到别的主体：
+// Pod 与 Job 会归到别的主体：
 //   - 上级是 ReplicaSet 且该 ReplicaSet 属于某个 Deployment → Deployment
 //   - 上级是 StatefulSet / DaemonSet → 该工作负载
 //   - 上级是 Job → 所属 CronJob；Job 没有 CronJob 上级时归到 Job
+//   - Job 自己：属于 CronJob 时归到 CronJob；否则主体是它自己
 //
 // 没有上级、上级在快照里找不到的 Pod 不归并。
 func ResolveSubjects(snap *cluster.ClusterSnapshot) map[string]string {
@@ -54,6 +55,13 @@ func ResolveSubjects(snap *cluster.ClusterSnapshot) map[string]string {
 			owner = job.OwnerName
 		}
 		cronJobOfJob[namespacedName{job.Namespace, job.Name}] = owner
+	}
+
+	// Job 自己（确定性信号「Job 失败」落在 Job 上）：有定时任务的归到定时任务
+	for job, cronJob := range cronJobOfJob {
+		if cronJob != "" {
+			subjects[aiops.EntityKey(job.namespace, TypeJob, job.name)] = aiops.EntityKey(job.namespace, TypeCronJob, cronJob)
+		}
 	}
 
 	for i := range snap.Pods {
@@ -132,4 +140,17 @@ func ranksBefore(a, b *aiops.EntityRisk) bool {
 		return a.RFinal > b.RFinal
 	}
 	return a.EntityKey < b.EntityKey
+}
+
+// k8sKinds 主体类型 → K8s 的工作负载类型（只有这三类是服务背后的工作负载）
+var k8sKinds = map[string]string{TypeDeployment: "Deployment", TypeStatefulSet: "StatefulSet", TypeDaemonSet: "DaemonSet"}
+
+// WorkloadKey 主体是 Deployment / StatefulSet / DaemonSet 时它的「K8s 类型/名字」（与 cluster.ServiceTarget.WorkloadKey 同一格式，
+// 用来按服务名对应规则认出主体是哪个服务的）；不是时为空串
+func WorkloadKey(subjectKey string) string {
+	_, kind, name := aiops.SplitEntityKey(subjectKey)
+	if k, ok := k8sKinds[kind]; ok && name != "" {
+		return k + "/" + name
+	}
+	return ""
 }

@@ -3,13 +3,18 @@
 package observe
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
-	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
 
@@ -22,7 +27,7 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 	}
 	clusterID, ok := requireClusterID(r)
 	if !ok {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
+		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 
@@ -34,29 +39,33 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 	if startTime != "" && endTime != "" {
 		params := traceListParams(r)
 		params.TimeWindow = command.TimeWindow{StartTime: startTime, EndTime: endTime}
-		h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, 30*time.Second)
+		h.writeTraceList(w, r, clusterID, params, 30*time.Second)
 		return
 	}
 
 	if timeRange != "" && timeRange != "15m" {
 		minutes, ok := parseTimeRangeMinutes(timeRange)
 		if !ok {
-			handler.WriteError(w, http.StatusBadRequest, "invalid time_range")
+			writeInvalidQuery(w, "invalid time_range")
 			return
 		}
 		params := traceListParams(r)
 		params.TimeWindow = command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}
-		h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
+		h.writeTraceList(w, r, clusterID, params, cacheTTLForMinutes(minutes))
 		return
 	}
 
 	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-	if err != nil || otel == nil || len(otel.RecentTraces) == 0 {
-		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
+	if err != nil || otel == nil {
+		writeSnapshotMissing(w, err)
 		return
 	}
 
+	// 快照到了、只是最近没有链路：是「没有」，不是「没取到」
 	traces := otel.RecentTraces
+	if traces == nil {
+		traces = []apm.TraceSummary{}
+	}
 
 	// 客户端过滤
 	if svc := r.URL.Query().Get("service"); svc != "" {
@@ -82,6 +91,17 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	switch r.URL.Query().Get("sort") {
+	case "":
+	case command.TraceSortDurationDesc:
+		sorted := append(traces[:0:0], traces...)
+		sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].DurationMs > sorted[j].DurationMs })
+		traces = sorted
+	default:
+		writeInvalidQuery(w, "invalid sort")
+		return
+	}
+
 	// 分页
 	total := len(traces)
 	offset := 0
@@ -97,7 +117,7 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if offset >= total {
-		traces = nil
+		traces = traces[:0]
 	} else {
 		end := offset + limit
 		if end > total {
@@ -106,184 +126,84 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 		traces = traces[offset:end]
 	}
 
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data": map[string]interface{}{
-			"traces": traces,
-			"total":  total,
-		},
-	})
+	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: traceList{Traces: traces, Total: total}})
 }
 
-// TracesServices GET /api/v2/observe/traces/services (Dashboard: 快照直读 / 自定义时间: Command)
-func (h *ObserveHandler) TracesServices(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-	clusterID, ok := requireClusterID(r)
-	if !ok {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
-		return
-	}
-
-	timeRange := r.URL.Query().Get("time_range")
-	startTime := r.URL.Query().Get("start_time")
-	endTime := r.URL.Query().Get("end_time")
-
-	if startTime != "" && endTime != "" {
-		params := command.QueryTracesParams{SubAction: command.TraceListServices, TimeWindow: command.TimeWindow{StartTime: startTime, EndTime: endTime}}
-		h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, 30*time.Second)
-		return
-	}
-
-	if timeRange != "" && timeRange != "15m" {
-		minutes, ok := parseTimeRangeMinutes(timeRange)
-		if !ok {
-			handler.WriteError(w, http.StatusBadRequest, "invalid time_range")
-			return
-		}
-		params := command.QueryTracesParams{SubAction: command.TraceListServices, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
-		h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
-		return
-	}
-
-	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-	if err != nil || otel == nil || otel.APMServices == nil {
-		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
-		return
-	}
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    otel.APMServices,
-	})
+// traceList 链路列表：快照直读与经指令通道同一种形状
+type traceList struct {
+	Traces []apm.TraceSummary `json:"traces"`
+	Total  int                `json:"total"`
 }
 
-// TracesTopology GET /api/v2/observe/traces/topology (Dashboard: 快照直读 / 自定义时间: Command)
-func (h *ObserveHandler) TracesTopology(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-	clusterID, ok := requireClusterID(r)
-	if !ok {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
-		return
-	}
-
-	timeRange := r.URL.Query().Get("time_range")
-	startTime := r.URL.Query().Get("start_time")
-	endTime := r.URL.Query().Get("end_time")
-
-	if startTime != "" && endTime != "" {
-		params := command.QueryTracesParams{SubAction: command.TraceTopology, TimeWindow: command.TimeWindow{StartTime: startTime, EndTime: endTime}}
-		h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, 30*time.Second)
-		return
-	}
-
-	if timeRange != "" && timeRange != "15m" {
-		minutes, ok := parseTimeRangeMinutes(timeRange)
-		if !ok {
-			handler.WriteError(w, http.StatusBadRequest, "invalid time_range")
-			return
-		}
-		params := command.QueryTracesParams{SubAction: command.TraceTopology, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
-		h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
-		return
-	}
-
-	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-	if err != nil || otel == nil || otel.APMTopology == nil {
-		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
-		return
-	}
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    otel.APMTopology,
-	})
+type traceListResponse struct {
+	Message string    `json:"message"`
+	Data    traceList `json:"data"`
 }
 
-// TracesOperations GET /api/v2/observe/traces/operations (Dashboard: 快照直读 / 自定义时间: Command)
-// 返回操作级聚合统计，支持 ?service=xxx 过滤
-func (h *ObserveHandler) TracesOperations(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
+// writeTraceList 经指令通道查链路列表（Agent 给数组），包成与快照直读相同的 {traces, total}
+func (h *ObserveHandler) writeTraceList(w http.ResponseWriter, r *http.Request, clusterID string, params command.QueryTracesParams, ttl time.Duration) {
+	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryTraces, params, ttl)
+	if err != nil {
+		writeQueryError(w, err)
 		return
 	}
-	clusterID, ok := requireClusterID(r)
-	if !ok {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
-		return
-	}
-
-	timeRange := r.URL.Query().Get("time_range")
-	startTime := r.URL.Query().Get("start_time")
-	endTime := r.URL.Query().Get("end_time")
-
-	if startTime != "" && endTime != "" {
-		params := command.QueryTracesParams{SubAction: command.TraceListOperations, TimeWindow: command.TimeWindow{StartTime: startTime, EndTime: endTime}}
-		h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, 30*time.Second)
-		return
-	}
-
-	if timeRange != "" && timeRange != "15m" {
-		minutes, ok := parseTimeRangeMinutes(timeRange)
-		if !ok {
-			handler.WriteError(w, http.StatusBadRequest, "invalid time_range")
+	var traces []apm.TraceSummary
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &traces); err != nil {
+			handler.WriteInternalError(w, "Agent 返回的链路列表无法解析", err)
 			return
 		}
-		params := command.QueryTracesParams{SubAction: command.TraceListOperations, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
-		h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
-		return
 	}
-
-	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-	if err != nil || otel == nil || otel.APMOperations == nil {
-		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
-		return
+	if traces == nil {
+		traces = []apm.TraceSummary{}
 	}
-
-	ops := otel.APMOperations
-
-	// 按 service 过滤
-	if svc := r.URL.Query().Get("service"); svc != "" {
-		filtered := ops[:0:0]
-		for _, o := range ops {
-			if o.ServiceName == svc {
-				filtered = append(filtered, o)
-			}
-		}
-		ops = filtered
-	}
-
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    ops,
-	})
+	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: traceList{Traces: traces, Total: len(traces)}})
 }
 
 // TracesDetail GET /api/v2/observe/traces/{id}
 func (h *ObserveHandler) TracesDetail(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
 	clusterID, ok := requireClusterID(r)
 	if !ok {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
+		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 
-	// 解析 trace ID
-	traceID := strings.TrimPrefix(r.URL.Path, "/api/v2/observe/traces/")
-	traceID = strings.TrimSuffix(traceID, "/")
+	traceID := r.PathValue("id")
 	if traceID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "trace_id is required")
+		writeInvalidQuery(w, "trace_id is required")
 		return
 	}
 
-	h.executeQuery(w, r, clusterID, command.ActionQueryTraceDetail, command.QueryTraceDetailParams{TraceID: traceID}, 30*time.Second)
+	d, err := h.TraceDetail(r.Context(), clusterID, traceID)
+	if err != nil {
+		var parseErr *traceParseError
+		if errors.As(err, &parseErr) {
+			handler.WriteInternalError(w, "Agent 返回的链路详情无法解析", err)
+			return
+		}
+		writeQueryError(w, err)
+		return
+	}
+	handler.WriteJSON(w, http.StatusOK, traceDetailResponse{Message: "获取成功", Data: traceDetailView{TraceDetail: d, HasError: d.FirstErrorSpan() != nil, FocusSpanID: d.FocusSpanID()}})
 }
+
+// traceDetailView 链路详情页：Agent 的结果加上「这条链路失败了没有」与默认选中的一段（判法在 apm 包，页面不另算）
+type traceDetailView struct {
+	*apm.TraceDetail
+	HasError    bool   `json:"hasError"`
+	FocusSpanID string `json:"focusSpanId"`
+}
+
+type traceDetailResponse struct {
+	Message string          `json:"message"`
+	Data    traceDetailView `json:"data"`
+}
+
+// traceParseError Agent 给的链路详情解析不了（与查询失败分开报）
+type traceParseError struct{ err error }
+
+func (e *traceParseError) Error() string { return e.err.Error() }
+func (e *traceParseError) Unwrap() error { return e.err }
 
 // TracesCorrelations GET /api/v2/observe/traces/correlations
 //
@@ -296,7 +216,7 @@ func (h *ObserveHandler) TracesCorrelations(w http.ResponseWriter, r *http.Reque
 	}
 	clusterID, ok := requireClusterID(r)
 	if !ok {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
+		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 
@@ -312,7 +232,7 @@ func (h *ObserveHandler) TracesCorrelations(w http.ResponseWriter, r *http.Reque
 	if tr := q.Get("time_range"); tr != "" {
 		minutes, ok := parseTimeRangeMinutes(tr)
 		if !ok {
-			handler.WriteError(w, http.StatusBadRequest, "invalid time_range")
+			writeInvalidQuery(w, "invalid time_range")
 			return
 		}
 		params.Since = fmt.Sprintf("%dm", minutes)
@@ -321,118 +241,114 @@ func (h *ObserveHandler) TracesCorrelations(w http.ResponseWriter, r *http.Reque
 	h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, 30*time.Second)
 }
 
-// TracesStats GET /api/v2/observe/traces/stats
-// 通过 Command/MQ 查询 HTTP 状态码分布和数据库操作统计
-func (h *ObserveHandler) TracesStats(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-	clusterID, ok := requireClusterID(r)
-	if !ok {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
-		return
-	}
-
-	subAction := r.URL.Query().Get("sub_action")
-	if subAction != command.TraceHTTPStats && subAction != command.TraceDBStats {
-		handler.WriteError(w, http.StatusBadRequest, "sub_action 须为 http_stats 或 db_stats")
-		return
-	}
-	service := r.URL.Query().Get("service")
-	if service == "" {
-		handler.WriteError(w, http.StatusBadRequest, "service is required")
-		return
-	}
-
-	startTime := r.URL.Query().Get("start_time")
-	endTime := r.URL.Query().Get("end_time")
-
-	if startTime != "" && endTime != "" {
-		params := command.QueryTracesParams{SubAction: subAction, Service: service, TimeWindow: command.TimeWindow{StartTime: startTime, EndTime: endTime}}
-		h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, 30*time.Second)
-		return
-	}
-
-	minutes := 15
-	if tr := r.URL.Query().Get("time_range"); tr != "" {
-		if m, valid := parseTimeRangeMinutes(tr); valid {
-			minutes = m
-		}
-	}
-
-	params := command.QueryTracesParams{SubAction: subAction, Service: service, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
-
-	h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
-}
-
 // APMServiceSeries GET /api/v2/observe/traces/services/{name}/series
-// ≤60min: 从 Concentrator 预聚合读取；>60min: Command/MQ 查询 ClickHouse
+// 一个服务按时间桶的曲线（经 Agent 查 ClickHouse，桶长随范围变粗；每点是那一桶里的请求）
 func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
 	clusterID, ok := requireClusterID(r)
 	if !ok {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
+		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
-
-	// 解析路径: /api/v2/observe/traces/services/{name}/series
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/observe/traces/services/")
-	path = strings.TrimSuffix(path, "/series")
-	path = strings.TrimSuffix(path, "/")
-	serviceName := path
-	if serviceName == "" {
-		handler.WriteError(w, http.StatusBadRequest, "service name is required")
-		return
-	}
-
+	serviceName := r.PathValue("name")
+	namespace := r.URL.Query().Get("namespace") // 可选：同名服务在别的命名空间不混进来
 	minutes := windowMinutesParam(r, "minutes", 60)
 
-	// >60min: 走 Command/MQ 查询 ClickHouse（Concentrator 只存 60 分钟）
-	if minutes > 60 {
-		params := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: serviceName, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
-		h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
+	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
+	if err != nil {
+		// 快照只用来补命名空间：读不到不挡查询，原因记日志
+		log.Warn("读观测快照失败，服务时序的命名空间留空", "cluster", clusterID, "err", err)
+		otel = nil
+	}
+
+	params := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: serviceName, Namespace: namespace, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
+	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
+	if err != nil {
+		writeQueryError(w, err)
 		return
 	}
-
-	// ≤60min: 优先从 Concentrator 预聚合读取，无数据时回退 ClickHouse
-	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-	if err == nil && otel != nil && otel.APMTimeSeries != nil {
-		for _, s := range otel.APMTimeSeries {
-			if s.ServiceName == serviceName {
-				points := filterAPMPointsByMinutes(s.Points, minutes)
-				if len(points) > 0 {
-					handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-						"message": "获取成功",
-						"data": map[string]interface{}{
-							"service":   serviceName,
-							"namespace": s.Namespace,
-							"points":    points,
-						},
-					})
-					return
-				}
-			}
+	var fromAgent struct {
+		Points []apm.TimePoint `json:"points"`
+	}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &fromAgent); err != nil {
+			handler.WriteInternalError(w, "Agent 返回的服务时序无法解析", err)
+			return
 		}
 	}
+	if fromAgent.Points == nil {
+		fromAgent.Points = []apm.TimePoint{}
+	}
+	handler.WriteJSON(w, http.StatusOK, serviceSeriesResponse{Message: "获取成功",
+		Data: serviceSeries{Service: serviceName, Namespace: namespaceOfService(otel, serviceName), Points: fromAgent.Points}})
+}
 
-	// Concentrator 无数据（如最近无流量），回退到 ClickHouse 查询
-	params := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: serviceName, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
-	h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
+// serviceSeries 一个服务的时序（成功率 0–1）
+type serviceSeries struct {
+	Service   string          `json:"service"`
+	Namespace string          `json:"namespace"`
+	Points    []apm.TimePoint `json:"points"`
+}
+
+type serviceSeriesResponse struct {
+	Message string        `json:"message"`
+	Data    serviceSeries `json:"data"`
+}
+
+// namespaceOfService 快照里这个服务名所在的命名空间；没有快照、对不上或同名服务不止一个命名空间时为空串
+func namespaceOfService(otel *cluster.OTelSnapshot, service string) string {
+	if otel == nil {
+		return ""
+	}
+	ns, found := "", false
+	for _, s := range otel.APMServices {
+		if s.Name != service {
+			continue
+		}
+		if found && s.Namespace != ns {
+			return ""
+		}
+		ns, found = s.Namespace, true
+	}
+	return ns
 }
 
 // traceListParams 链路列表的筛选条件（时间范围由调用方补）
+// traceListParams 指令通道的链路列表参数：sort 取值由指令的 Validate 按允许名单核对（不认识的 400）；
+// limit 不给时取 500（原来的默认），给了按给的（超过指令的上限同样 400）；min_duration 解析不了时不过滤
 func traceListParams(r *http.Request) command.QueryTracesParams {
 	q := r.URL.Query()
-	return command.QueryTracesParams{
+	p := command.QueryTracesParams{
 		SubAction:  command.TraceListTraces,
 		Limit:      500,
 		Service:    q.Get("service"),
 		Operation:  q.Get("operation"),
 		StatusCode: q.Get("status_code"),
 		Method:     q.Get("method"),
+		Sort:       q.Get("sort"),
 	}
+	if v, err := strconv.Atoi(q.Get("limit")); err == nil && v > 0 {
+		p.Limit = v
+	}
+	if v, err := strconv.ParseFloat(q.Get("min_duration"), 64); err == nil && v > 0 {
+		p.MinDurationMs = v
+	}
+	return p
+}
+
+// traceDetailTTL 链路详情的缓存期（详情页与它的结论句共用同一份）
+const traceDetailTTL = 30 * time.Second
+
+// TraceDetail 一条链路的详情（insight.TraceSource）：与 GET /api/v2/observe/traces/{id} 同一个查询、同一份缓存，
+// 详情页随后来要结论句时不再给 Agent 多发一条指令
+func (h *ObserveHandler) TraceDetail(ctx context.Context, clusterID, traceID string) (*apm.TraceDetail, error) {
+	raw, err := h.queries.run(ctx, clusterID, command.ActionQueryTraceDetail, command.QueryTraceDetailParams{TraceID: traceID}, traceDetailTTL)
+	if err != nil {
+		return nil, err
+	}
+	var d apm.TraceDetail
+	if err := json.Unmarshal(raw, &d); err != nil {
+		return nil, &traceParseError{fmt.Errorf("解析链路 %s: %w", traceID, err)}
+	}
+	d.DropGenAIEventContent() // 旧版 Agent 不去，这里兜底
+	return &d, nil
 }

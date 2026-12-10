@@ -11,6 +11,11 @@ const savedRule: NotifyRule = {
   sources: ["incident"],
   minSeverity: "high",
   receiverIds: [1, 2],
+  receivers: [
+    { id: 1, name: "值班频道", type: "slack", enabled: true },
+    { id: 2, name: "值班邮箱", type: "email", enabled: true },
+  ],
+  missingReceiverIds: [],
   groupWaitSeconds: null,
   groupIntervalSeconds: null,
   repeatIntervalSeconds: 3600,

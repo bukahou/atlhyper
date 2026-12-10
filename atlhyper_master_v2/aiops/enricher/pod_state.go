@@ -2,26 +2,27 @@
 // 后台分析上下文：事件涉及 Pod 的容器状态（A10）
 //
 // 后台分析不能调工具，只看得到风险与时间线，原因只能写「未知（证据不足）」。
-// Agent 快照里本就有每个容器的当前状态与上次终止信息 —— 带进上下文，零额外查询。
+// Agent 快照里本就有每个容器的当前状态与上次终止的原因 —— 带进上下文，零额外查询。
 // ⛔ 不带日志：日志要额外查 ClickHouse（dev / prod 共用），每次自动分析都多一次查询。
 package enricher
 
 import (
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"fmt"
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/model_v3/cluster"
 )
 
-const (
-	maxPodStateEntries     = 5   // 最多带几个 Pod
-	maxTerminationMsgChars = 200 // 终止信息截断长度（可能含栈 / 配置内容）
-)
+const maxPodStateEntries = 5 // 最多带几个 Pod
 
-// buildPodStateContext 事件中 Pod 类实体的容器状态；无快照或找不到 Pod 时返回空串
-func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity) string {
+// buildPodStateContext 事件中 Pod 类实体的容器状态；无快照或找不到 Pod 时返回空串。
+// startedAt 为事件开始：上一次退出早于它（超过 baseline.RecentCrashWindow）的写明不是这次的原因；零值不写。
+// 有容器重启 0 次、没有上一次结束的记录时写 Pod 的创建时刻，创建晚于 startedAt 时写明之前实例的结束记录看不到
+func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity, startedAt time.Time) string {
 	if snap == nil {
 		return ""
 	}
@@ -55,15 +56,63 @@ func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AI
 		if owner := describeOwner(pod, replicaSets); owner != "" {
 			b.WriteString("  " + owner + "\n")
 		}
+		if d, ok := pod.Deletion(); ok {
+			b.WriteString("  " + aiops.DescribePodDeletion(d) + "\n")
+		}
+		if anyNoTerminationRecord(pod.Containers) {
+			b.WriteString("  " + aiops.DescribePodInstance(pod.Summary.CreatedAt, startedAt, "这次事件开始") + "\n")
+		}
 		for _, c := range pod.Containers {
-			b.WriteString(describeContainer(c))
+			b.WriteString(describeContainer(c, startedAt))
 		}
 	}
 	return b.String()
 }
 
-// describeContainer 一行描述：当前状态 | 重启次数 | 上次退出（原因 @ 时间：信息）
-func describeContainer(c cluster.PodContainerDetail) string {
+// buildPreviousRunHint 事件 Pod（与容器状态一节同一批，最多 maxPodStateEntries 个）里被结束后又重启过的容器，每行一个；
+// 原因与时刻在容器状态一节里，这里不重复。没有快照或没有这样的容器时为空串
+func buildPreviousRunHint(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity) string {
+	var b strings.Builder
+	for _, pod := range snapshotIncidentPods(snap, entities) {
+		for _, c := range pod.Containers {
+			if c.RestartCount > 0 && c.LastTerminationReason != "" {
+				fmt.Fprintf(&b, "- Pod %s/%s 的容器 %s\n", pod.Summary.Namespace, pod.Summary.Name, c.Name)
+			}
+		}
+	}
+	return b.String()
+}
+
+// snapshotIncidentPods 事件里的 Pod 类实体在快照里的 Pod（按实体顺序，最多 maxPodStateEntries 个）
+func snapshotIncidentPods(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity) []*cluster.Pod {
+	if snap == nil {
+		return nil
+	}
+	pods := make(map[string]*cluster.Pod, len(snap.Pods))
+	for i := range snap.Pods {
+		p := &snap.Pods[i]
+		pods[p.Summary.Namespace+"/"+p.Summary.Name] = p
+	}
+	var out []*cluster.Pod
+	for _, e := range entities {
+		ns, entityType, name := aiops.SplitEntityKey(e.EntityKey)
+		if entityType != "pod" {
+			continue
+		}
+		if pod := pods[ns+"/"+name]; pod != nil {
+			out = append(out, pod)
+		}
+		if len(out) == maxPodStateEntries {
+			break
+		}
+	}
+	return out
+}
+
+// describeContainer 一行描述：当前状态 | 重启次数 | 上次退出（原因 @ 时间；重启 0 次且没有记录时写只说明这个实例上没有）。startedAt 不为零时，上次退出早于
+// startedAt − baseline.RecentCrashWindow 的加一句「早于这次事件开始，不是这次的原因」（上一次退出的原因一直留在状态里，直到下一次退出）。
+// ⛔ 不带终止信息的文字：容器可以把日志尾部写成终止信息（terminationMessagePolicy: FallbackToLogsOnError），属于凭据档，不交给 AI
+func describeContainer(c cluster.PodContainerDetail, startedAt time.Time) string {
 	state := c.State
 	if c.StateReason != "" {
 		state += "(" + c.StateReason + ")"
@@ -74,14 +123,23 @@ func describeContainer(c cluster.PodContainerDetail) string {
 		if c.LastTerminationTime != "" {
 			line += " @ " + c.LastTerminationTime
 		}
-		if msg := strings.TrimSpace(c.LastTerminationMessage); msg != "" {
-			if r := []rune(msg); len(r) > maxTerminationMsgChars {
-				msg = string(r[:maxTerminationMsgChars]) + "…"
-			}
-			line += "（" + msg + "）"
+		if at, ok := c.LastTerminatedAt(); ok && !startedAt.IsZero() && at.Before(startedAt.Add(-baseline.RecentCrashWindow)) {
+			line += "（早于这次事件开始，不是这次的原因）"
 		}
+	} else if aiops.HasNoTerminationRecord(c.RestartCount, c.LastTerminationReason) {
+		line += " | " + aiops.NoTerminationRecord
 	}
 	return line + "\n"
+}
+
+// anyNoTerminationRecord 有容器重启 0 次且没有上一次结束的记录（这时要写 Pod 的创建时刻：重建过的 Pod 从 0 算）
+func anyNoTerminationRecord(containers []cluster.PodContainerDetail) bool {
+	for _, c := range containers {
+		if aiops.HasNoTerminationRecord(c.RestartCount, c.LastTerminationReason) {
+			return true
+		}
+	}
+	return false
 }
 
 // describeOwner Pod 的归属工作负载：Pod → ReplicaSet → Deployment 按快照逐级解析。
@@ -90,6 +148,9 @@ func describeOwner(pod *cluster.Pod, replicaSets map[string]*cluster.ReplicaSet)
 	kind, name, ns := pod.Summary.OwnerKind, pod.Summary.OwnerName, pod.Summary.Namespace
 	if kind == "" || name == "" {
 		return ""
+	}
+	if !cluster.IsBuiltinKind(kind) {
+		return fmt.Sprintf("所属: %s %s/%s（自定义资源：AtlHyper 不记录它的变更，查对象的工具也读不了它；查变更与对象时按 Pod 查）", kind, ns, name)
 	}
 	if kind != "ReplicaSet" {
 		return fmt.Sprintf("所属: %s %s/%s", kind, ns, name)

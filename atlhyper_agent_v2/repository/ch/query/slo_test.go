@@ -264,3 +264,13 @@ func TestAddHistogramDelta_MultipleInstancesAccumulate(t *testing.T) {
 		t.Errorf("sum = %v，期望 500", hist.sum)
 	}
 }
+
+// 超出最后一个边界的那一桶标 inf（上界取最后一个边界），不再写成 LE 0（会排到最前面、显示成「≤0 毫秒」）
+func TestHistToLatency_OverflowBucket(t *testing.T) {
+	hist := &svcHistogram{bounds: []float64{10, 50}, counts: []uint64{1, 2, 7}}
+	_, _, _, _, buckets := histToLatency(hist)
+	last := buckets[len(buckets)-1]
+	if len(buckets) != 3 || !last.Inf || last.LE != 50 || last.Count != 7 || buckets[0].Inf {
+		t.Errorf("%+v", buckets)
+	}
+}

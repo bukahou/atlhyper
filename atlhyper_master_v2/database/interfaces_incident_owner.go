@@ -1,0 +1,32 @@
+package database
+
+import (
+	"context"
+	"time"
+)
+
+// IncidentOwner 事件的处理人
+type IncidentOwner struct {
+	IncidentID string
+	UserID     int64
+	Name       string
+	ClaimedAt  time.Time
+}
+
+// IncidentOwnerRepository 事件的处理人
+type IncidentOwnerRepository interface {
+	Get(ctx context.Context, incidentID string) (*IncidentOwner, error) // 没人认领时 (nil, nil)
+	// GetMany 一批事件的处理人（事件编号 → 处理人；没人认领的不在里面）
+	GetMany(ctx context.Context, incidentIDs []string) (map[string]*IncidentOwner, error)
+	Set(ctx context.Context, owner *IncidentOwner) error
+	Delete(ctx context.Context, incidentID string) error
+}
+
+// IncidentOwnerDialect 处理人的 SQL 方言
+type IncidentOwnerDialect interface {
+	Select(incidentID string) (query string, args []any)
+	SelectMany(incidentIDs []string) (query string, args []any)
+	Upsert(o *IncidentOwner) (query string, args []any)
+	Delete(incidentID string) (query string, args []any)
+	ScanRow(row interface{ Scan(...any) error }) (*IncidentOwner, error)
+}

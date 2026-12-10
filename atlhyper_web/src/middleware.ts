@@ -9,17 +9,8 @@ import { NextRequest, NextResponse } from "next/server";
  *    src/config/env.ts 的注释曾指错文件，两处现已互相指向，避免再找错地方。
  */
 export function middleware(request: NextRequest) {
+  // 只在下面 config.matcher 列的前缀上运行（前缀只写在那一处）
   const { pathname } = request.nextUrl;
-
-  // 需要代理的路径前缀
-  const proxyPaths = ["/api/v2", "/api/github", "/api/deploy", "/uiapi", "/ingest", "/ai"];
-
-  // 检查是否需要代理
-  const shouldProxy = proxyPaths.some((prefix) => pathname.startsWith(prefix));
-
-  if (!shouldProxy) {
-    return NextResponse.next();
-  }
 
   // 从环境变量读取后端地址（运行时）
   const apiUrl = process.env.API_URL || "http://localhost:8080";
@@ -40,7 +31,7 @@ export function middleware(request: NextRequest) {
   });
 }
 
-// 配置 middleware 匹配的路径
+// 代理到后端的前缀：网关的路由都在这两个前缀下（Next 要求 matcher 是字面值，不能从变量算出来）
 export const config = {
-  matcher: ["/api/v2/:path*", "/api/github/:path*", "/api/deploy/:path*", "/uiapi/:path*", "/ingest/:path*", "/ai/:path*"],
+  matcher: ["/api/v2/:path*", "/api/github/:path*"],
 };

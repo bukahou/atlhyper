@@ -4,6 +4,7 @@ package query
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -30,6 +31,8 @@ type NotifyAlertReader interface {
 type NotifyDeliveryReader interface {
 	List(ctx context.Context, opts database.NotifyDeliveryQueryOpts) ([]*database.NotifyDelivery, error)
 	Count(ctx context.Context, opts database.NotifyDeliveryQueryOpts) (int, error)
+	LatestByReceiver(ctx context.Context) ([]*database.NotifyDelivery, error)
+	GetMessage(ctx context.Context, id int64) (*database.NotifyDeliveryMessage, error)
 }
 
 // NotifyReceiverReader 接收人（只读）
@@ -86,20 +89,6 @@ func (q *NotifyQuery) GetNotifySMTP(ctx context.Context) (*model.NotifySMTP, err
 	return &view, nil
 }
 
-// ListNotifyAlerts 告警列表（开始时间新的在前）与符合条件的总数
-func (q *NotifyQuery) ListNotifyAlerts(ctx context.Context, opts model.NotifyAlertQuery) ([]model.NotifyAlert, int, error) {
-	filter := database.NotifyAlertQueryOpts{Status: opts.Status, ClusterID: opts.ClusterID, Limit: opts.Limit, Offset: opts.Offset}
-	rows, err := q.notify.Alerts.List(ctx, filter)
-	if err != nil {
-		return nil, 0, err
-	}
-	total, err := q.notify.Alerts.Count(ctx, filter)
-	if err != nil {
-		return nil, 0, err
-	}
-	return convert.NotifyAlertItems(rows), total, nil
-}
-
 // ListNotifyDeliveries 送达记录（新的在前）与符合条件的总数
 func (q *NotifyQuery) ListNotifyDeliveries(ctx context.Context, opts model.NotifyDeliveryQuery) ([]model.NotifyDelivery, int, error) {
 	filter := database.NotifyDeliveryQueryOpts{Fingerprint: opts.Fingerprint, Status: opts.Status, Limit: opts.Limit, Offset: opts.Offset}
@@ -114,13 +103,37 @@ func (q *NotifyQuery) ListNotifyDeliveries(ctx context.Context, opts model.Notif
 	return convert.NotifyDeliveryItems(rows), total, nil
 }
 
+// GetNotifyDeliveryMessage 一条送达记录发出去的消息；没有这条记录时返回 (nil, nil)
+func (q *NotifyQuery) GetNotifyDeliveryMessage(ctx context.Context, id int64) (*model.NotifyDeliveryMessage, error) {
+	m, err := q.notify.Deliveries.GetMessage(ctx, id)
+	if err != nil || m == nil {
+		return nil, err
+	}
+	return &model.NotifyDeliveryMessage{ID: id, Stored: m.Body != "", Subject: m.Subject, Body: m.Body, Format: m.Format}, nil
+}
+
 // ListNotifyReceivers 全部接收人。凭据不在结果里
 func (q *NotifyQuery) ListNotifyReceivers(ctx context.Context) ([]model.NotifyReceiver, error) {
 	receivers, err := q.notify.Receivers.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return convert.NotifyReceiverItems(receivers), nil
+	items := convert.NotifyReceiverItems(receivers)
+	// 「最近一次」：发送记录里每个接收人最近的一条
+	latest, err := q.notify.Deliveries.LatestByReceiver(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byReceiver := make(map[int64]*database.NotifyDelivery, len(latest))
+	for _, d := range latest {
+		byReceiver[d.ReceiverID] = d
+	}
+	for i := range items {
+		if d := byReceiver[items[i].ID]; d != nil {
+			items[i].LastDelivery = &model.NotifyReceiverLastDelivery{At: d.CreatedAt.UTC().Format(time.RFC3339), Status: d.Status, ErrorKind: d.ErrorKind}
+		}
+	}
+	return items, nil
 }
 
 // GetNotifyReceiver 单个接收人；不存在时返回 (nil, nil)
@@ -139,7 +152,34 @@ func (q *NotifyQuery) ListNotifyRules(ctx context.Context) ([]model.NotifyRule, 
 	if err != nil {
 		return nil, err
 	}
-	return convert.NotifyRuleItems(rules), nil
+	items := convert.NotifyRuleItems(rules)
+	if err := q.withRuleReceivers(ctx, items); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// withRuleReceivers 给规则补上接收人的名字与类型；已删除的接收人列进 MissingReceiverIDs
+func (q *NotifyQuery) withRuleReceivers(ctx context.Context, rules []model.NotifyRule) error {
+	receivers, err := q.notify.Receivers.List(ctx)
+	if err != nil {
+		return fmt.Errorf("读接收人: %w", err)
+	}
+	byID := make(map[int64]model.NotifyReceiverRef, len(receivers))
+	for _, r := range receivers {
+		byID[r.ID] = convert.NotifyReceiverRef(r)
+	}
+	for i := range rules {
+		rules[i].Receivers, rules[i].MissingReceiverIDs = []model.NotifyReceiverRef{}, []int64{}
+		for _, id := range rules[i].ReceiverIDs {
+			if ref, ok := byID[id]; ok {
+				rules[i].Receivers = append(rules[i].Receivers, ref)
+			} else {
+				rules[i].MissingReceiverIDs = append(rules[i].MissingReceiverIDs, id)
+			}
+		}
+	}
+	return nil
 }
 
 // GetNotifyRule 单条路由规则；不存在时返回 (nil, nil)
@@ -148,8 +188,11 @@ func (q *NotifyQuery) GetNotifyRule(ctx context.Context, id int64) (*model.Notif
 	if err != nil || rule == nil {
 		return nil, err
 	}
-	item := convert.NotifyRuleItem(rule)
-	return &item, nil
+	items := []model.NotifyRule{convert.NotifyRuleItem(rule)}
+	if err := q.withRuleReceivers(ctx, items); err != nil {
+		return nil, err
+	}
+	return &items[0], nil
 }
 
 // ListNotifySilences 静默列表（开始时间新的在前）。state 为 pending / active / expired 时只返回该状态的，空 = 全部

@@ -45,6 +45,69 @@ func (r *aiopsIncidentRepo) GetByID(ctx context.Context, id string) (*database.A
 	return r.dialect.ScanIncident(rows)
 }
 
+// GetFollowing 接在这一起后面另开的那一起；没有为 nil, nil
+func (r *aiopsIncidentRepo) GetFollowing(ctx context.Context, id string) (*database.AIOpsIncident, error) {
+	query, args := r.dialect.SelectFollowing(id)
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return nil, rows.Err()
+	}
+	return r.dialect.ScanIncident(rows)
+}
+
+// SetCoGroup 把几起事件记进同一组
+func (r *aiopsIncidentRepo) SetCoGroup(ctx context.Context, groupID string, incidentIDs []string) error {
+	if len(incidentIDs) == 0 {
+		return nil
+	}
+	query, args := r.dialect.SetCoGroup(groupID, incidentIDs)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
+// SetCoGroupRule 记下一起事件按副本归组的规则
+func (r *aiopsIncidentRepo) SetCoGroupRule(ctx context.Context, incidentID, rule string) error {
+	query, args := r.dialect.SetCoGroupRule(incidentID, rule)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
+// ListCoGroup 一组里的各起，按开立先后
+func (r *aiopsIncidentRepo) ListCoGroup(ctx context.Context, groupID string) ([]*database.AIOpsIncident, error) {
+	if groupID == "" {
+		return nil, nil
+	}
+	query, args := r.dialect.SelectCoGroup(groupID)
+	return r.queryIncidents(ctx, query, args)
+}
+
+// ListForCoGroups 启动时放回归组判断要的事件
+func (r *aiopsIncidentRepo) ListForCoGroups(ctx context.Context, since time.Time) ([]*database.AIOpsIncident, error) {
+	query, args := r.dialect.SelectForCoGroups(since)
+	return r.queryIncidents(ctx, query, args)
+}
+
+func (r *aiopsIncidentRepo) queryIncidents(ctx context.Context, query string, args []any) ([]*database.AIOpsIncident, error) {
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*database.AIOpsIncident
+	for rows.Next() {
+		inc, err := r.dialect.ScanIncident(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, inc)
+	}
+	return out, rows.Err()
+}
+
 // UpdateState 更新事件状态（不动严重度）
 func (r *aiopsIncidentRepo) UpdateState(ctx context.Context, id, state string) error {
 	query, args := r.dialect.UpdateState(id, state)
@@ -230,6 +293,16 @@ func (r *aiopsIncidentRepo) UnlinkIncident(ctx context.Context, incidentID strin
 // ListActiveLinks 当前有效的关联
 func (r *aiopsIncidentRepo) ListActiveLinks(ctx context.Context, clusterID string) ([]*database.AIOpsIncidentLink, error) {
 	query, args := r.dialect.SelectActiveLinks(clusterID)
+	return r.listLinks(ctx, query, args)
+}
+
+// ListEverLinks 曾经有过的关联（含已解除的）
+func (r *aiopsIncidentRepo) ListEverLinks(ctx context.Context, clusterID string) ([]*database.AIOpsIncidentLink, error) {
+	query, args := r.dialect.SelectEverLinks(clusterID)
+	return r.listLinks(ctx, query, args)
+}
+
+func (r *aiopsIncidentRepo) listLinks(ctx context.Context, query string, args []any) ([]*database.AIOpsIncidentLink, error) {
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -396,6 +469,9 @@ func (r *aiopsIncidentRepo) ListByEntity(ctx context.Context, clusterID, entityK
 	return result, rows.Err()
 }
 
+// lastActiveExpr 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（时间都是 UTC 的 RFC 3339 串，按字符串比）
+const lastActiveExpr = `COALESCE((SELECT MAX(t.timestamp) FROM aiops_incident_timeline t WHERE t.incident_id = aiops_incidents.id AND t.event_type = 'recurrence'), started_at)`
+
 // buildIncidentListQuery 构建事件列表查询（动态 WHERE 条件）；columns 为方言给出的列清单，只统计数量时不用
 func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts, countOnly bool) (string, []any) {
 	var conditions []string
@@ -421,8 +497,41 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		conditions = append(conditions, "started_at <= ?")
 		args = append(args, database.Stamp(opts.To))
 	}
+	const activeStates, resolvedStates = "state IN ('warning', 'incident')", "state IN ('recovery', 'stable')"
 	if opts.ExcludeLinked {
-		conditions = append(conditions, "id NOT IN (SELECT incident_id FROM aiops_incident_links WHERE unlinked_at IS NULL)")
+		if opts.Phase == "active" || opts.Unowned {
+			// 只看进行中的：源头也在进行中才折叠到它下面。归组只在进行中的事件之间做，源头一进恢复观察，
+			// 受影响的那起就解除关联、自己接着进行；这时源头不在这份清单里，再折叠它就哪里都不算了
+			conditions = append(conditions, "id NOT IN (SELECT l.incident_id FROM aiops_incident_links l JOIN aiops_incidents r ON r.id = l.root_incident_id WHERE r."+activeStates+")")
+			// 同一时刻一起出问题的一组：代表也在进行中才折叠到它下面（代表恢复了、这一起还在进行时单独列出）
+			conditions = append(conditions, "NOT (cogroup_id != '' AND cogroup_id != id AND cogroup_id IN (SELECT r.id FROM aiops_incidents r WHERE r."+activeStates+"))")
+		} else {
+			conditions = append(conditions, "id NOT IN (SELECT incident_id FROM aiops_incident_links)") // 解除了的也算归并过
+			conditions = append(conditions, "(cogroup_id = '' OR cogroup_id = id)")
+		}
+	}
+	switch opts.Phase {
+	case "active":
+		conditions = append(conditions, activeStates)
+	case "resolved":
+		conditions = append(conditions, resolvedStates)
+	}
+	if opts.Unowned {
+		conditions = append(conditions, activeStates, "id NOT IN (SELECT incident_id FROM incident_owners)")
+	}
+	if opts.PostmortemPending {
+		recorded := "id IN (SELECT incident_id FROM incident_postmortems WHERE status IN (" + placeholders(len(opts.PostmortemPendingStatuses)) + "))"
+		for _, s := range opts.PostmortemPendingStatuses {
+			args = append(args, s)
+		}
+		pending := recorded
+		if len(opts.PostmortemRequiredSeverities) > 0 {
+			pending = "(" + recorded + " OR (id NOT IN (SELECT incident_id FROM incident_postmortems) AND severity IN (" + placeholders(len(opts.PostmortemRequiredSeverities)) + ")))"
+			for _, s := range opts.PostmortemRequiredSeverities {
+				args = append(args, s)
+			}
+		}
+		conditions = append(conditions, resolvedStates, pending)
 	}
 
 	where := ""
@@ -434,7 +543,7 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		return "SELECT COUNT(*) FROM aiops_incidents" + where, args
 	}
 
-	query := `SELECT ` + columns + ` FROM aiops_incidents` + where + ` ORDER BY started_at DESC`
+	query := `SELECT ` + columns + ` FROM aiops_incidents` + where + ` ORDER BY ` + lastActiveExpr + ` DESC, started_at DESC`
 
 	if opts.Limit > 0 {
 		query += fmt.Sprintf(" LIMIT %d", opts.Limit)
@@ -450,10 +559,34 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 var _ database.AIOpsIncidentRepository = (*aiopsIncidentRepo)(nil)
 
 func (r *aiopsIncidentRepo) DeleteResolvedBefore(ctx context.Context, before time.Time) (int64, error) {
-	query, args := r.dialect.DeleteResolvedBefore(before)
-	result, err := r.db.ExecContext(ctx, query, args...)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
-	return result.RowsAffected()
+	defer func() { _ = tx.Rollback() }()
+	// 没有外键的子表先删（同一个条件），再删事件本身；有外键的随它级联
+	at := database.Stamp(before)
+	for _, q := range r.dialect.DeleteResolvedChildren() {
+		if _, err := tx.ExecContext(ctx, q, at); err != nil {
+			return 0, fmt.Errorf("删事件的子表: %w", err)
+		}
+	}
+	query, args := r.dialect.DeleteResolvedBefore(before)
+	result, err := tx.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	return n, tx.Commit()
+}
+
+// placeholders n 个 ?，逗号分隔；n 为 0 时给 NULL（IN (NULL) 什么都不匹配）
+func placeholders(n int) string {
+	if n == 0 {
+		return "NULL"
+	}
+	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")
 }

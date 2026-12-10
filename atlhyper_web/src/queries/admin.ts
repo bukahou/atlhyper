@@ -8,6 +8,7 @@
  * 集群注册表在 cluster-registry.ts。
  */
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import {
   deleteUser,
   getAuditLogs,
@@ -17,9 +18,8 @@ import {
   updateUserRole,
   updateUserStatus,
 } from "@/api/auth";
-import { getCommandHistory } from "@/api/commands";
-import { adminKeys, type CommandHistoryFilter } from "./keys";
-import { isQueryOfCluster } from "./previous-data";
+import { getCommandStatus } from "@/api/commands";
+import { adminKeys, type AuditPageFilter } from "./keys";
 import { REFRESH } from "./refresh";
 
 /** 权限表（后端唯一权限源）。不随时间变化，不轮询 */
@@ -68,7 +68,7 @@ export function registerUserMutation() {
 /** 修改用户角色（唯一的提权入口） */
 export function updateUserRoleMutation() {
   return mutationOptions({
-    mutationFn: (change: { userId: number; role: number }) => updateUserRole(change),
+    mutationFn: (change: Parameters<typeof updateUserRole>[0]) => updateUserRole(change),
     onSuccess: (_updated, _change, _onMutateResult, context) => invalidateUserList(context.client),
   });
 }
@@ -76,7 +76,7 @@ export function updateUserRoleMutation() {
 /** 启用 / 禁用用户 */
 export function updateUserStatusMutation() {
   return mutationOptions({
-    mutationFn: (change: { userId: number; status: number }) => updateUserStatus(change),
+    mutationFn: (change: Parameters<typeof updateUserStatus>[0]) => updateUserStatus(change),
     onSuccess: (_updated, _change, _onMutateResult, context) => invalidateUserList(context.client),
   });
 }
@@ -89,40 +89,37 @@ export function deleteUserMutation() {
   });
 }
 
-// ============================================================
-// 审计
-// ============================================================
-
-/** 审计日志（需要 audit.read）。时间、用户、结果的筛选在页面上对已加载的记录做 */
-export function auditLogsQuery(canReadAudit: boolean) {
+/**
+ * 审计的一页：筛选与分页在后端（列表与总数同一份条件）。翻页时先留着上一页。
+ * 需要 audit.read。
+ */
+export function auditPageQuery(filter: AuditPageFilter, canReadAudit: boolean) {
   return queryOptions({
-    queryKey: adminKeys.auditLogs(),
-    queryFn: async ({ signal }) => (await getAuditLogs(undefined, signal)).data.data ?? [],
+    queryKey: adminKeys.auditPage(filter),
+    queryFn: async ({ signal }) => {
+      const page = (await getAuditLogs(filter, signal)).data;
+      return { items: page.data ?? [], total: page.total, retentionDays: page.retentionDays };
+    },
+    placeholderData: (previous) => previous,
     enabled: canReadAudit,
   });
 }
 
-// ============================================================
-// 指令历史
-// ============================================================
-
 /**
- * 指令历史（内容级数据，需要 commands.read）。
- *
- * clusterId 为空串时后端返回全部集群的指令，所以这里不要求选定集群。
- * 翻页、换筛选条件时先留着上一份结果（同一个集群内）。
+ * 一条指令的执行结果（审计展开时取）。没有这条指令（404）返回 null，与「没取到」（抛错）分开。
  */
-export function commandHistoryQuery(clusterId: string, filter: CommandHistoryFilter, canReadCommands: boolean) {
+export function commandStatusQuery(commandId: string, enabled: boolean) {
   return queryOptions({
-    queryKey: adminKeys.commandHistory(clusterId, filter),
+    queryKey: adminKeys.commandStatus(commandId),
     queryFn: async ({ signal }) => {
-      const page = (await getCommandHistory({ clusterId, ...filter }, signal)).data;
-      return { commands: page.commands ?? [], total: page.total ?? 0 };
+      try {
+        return (await getCommandStatus(commandId, signal)).data;
+      } catch (error) {
+        if (isAxiosError(error) && error.response?.status === 404) return null;
+        throw error;
+      }
     },
-    refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    placeholderData: (previousPage, previousQuery) =>
-      isQueryOfCluster(previousQuery, clusterId) ? previousPage : undefined,
-    enabled: canReadCommands,
+    enabled: enabled && commandId !== "",
   });
 }

@@ -5,6 +5,7 @@ package incident
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -53,6 +54,20 @@ func (s *Store) activeLinks(ctx context.Context, clusterID string) []aiops.Incid
 	return links
 }
 
+// everLinks 曾经有过的关联（含已解除的）；读不到时为空
+func (s *Store) everLinks(ctx context.Context, clusterID string) []aiops.IncidentLink {
+	rows, err := s.repo.ListEverLinks(ctx, clusterID)
+	if err != nil {
+		log.Warn("读取事件关联失败", "cluster", clusterID, "err", err)
+		return nil
+	}
+	links := make([]aiops.IncidentLink, 0, len(rows))
+	for _, row := range rows {
+		links = append(links, toAIOpsLink(row))
+	}
+	return links
+}
+
 // ActiveLinksWithSubjects 同 ActiveLinks，并补上受影响事件的主体（启动时发给订阅者：通知里列影响范围要用）
 func (s *Store) ActiveLinksWithSubjects(ctx context.Context) []aiops.IncidentLink {
 	links := s.activeLinks(ctx, "")
@@ -76,7 +91,7 @@ func toAIOpsLink(row *database.AIOpsIncidentLink) aiops.IncidentLink {
 
 // annotateLinks 列表里的每条事件带上关联：受影响的写源头、源头写受影响数；grouped 时源头再带上受影响事件的摘要
 func (s *Store) annotateLinks(ctx context.Context, clusterID string, incidents []*aiops.Incident, grouped bool) {
-	links := s.activeLinks(ctx, clusterID)
+	links := s.everLinks(ctx, clusterID) // 归并过的一直算在源头下（解除了也算）
 	if len(links) == 0 {
 		return
 	}
@@ -108,7 +123,7 @@ func (s *Store) annotateLinks(ctx context.Context, clusterID string, incidents [
 
 // annotateDetailLinks 详情：归到的源头（带路径），以及归到它下面的受影响事件（带路径）
 func (s *Store) annotateDetailLinks(ctx context.Context, detail *aiops.IncidentDetail) {
-	links := s.activeLinks(ctx, detail.ClusterID)
+	links := s.everLinks(ctx, detail.ClusterID)
 	var children []aiops.IncidentLink
 	for _, link := range links {
 		switch {
@@ -133,12 +148,7 @@ func (s *Store) linkRefs(ctx context.Context, links []aiops.IncidentLink, withPa
 		if err != nil || inc == nil {
 			continue
 		}
-		view := toAIOpsIncident(inc)
-		ref := aiops.IncidentLinkRef{
-			IncidentID: view.ID, Subject: view.Subject, SubjectType: view.SubjectType,
-			SubjectNamespace: view.SubjectNamespace, SubjectName: view.SubjectName,
-			State: view.State, Severity: view.Severity,
-		}
+		ref := refOf(toAIOpsIncident(inc))
 		if withPath {
 			at := link.At
 			ref.Path, ref.LinkedAt = link.Path, &at
@@ -146,4 +156,29 @@ func (s *Store) linkRefs(ctx context.Context, links []aiops.IncidentLink, withPa
 		refs = append(refs, ref)
 	}
 	return refs
+}
+
+// ApplyCoGroup 把几起事件记进同一组（同一时刻一起出问题的；经写入队列，排在建事件那一行之后）
+func (s *Store) ApplyCoGroup(ctx context.Context, groupID string, incidentIDs []string) {
+	ids := append([]string(nil), incidentIDs...)
+	s.submit(ctx, pendingWrite{"记下同时发生的一组 " + groupID, func(ctx context.Context) error {
+		return s.repo.SetCoGroup(ctx, groupID, ids)
+	}})
+}
+
+// ApplyCoGroupRule 记下一起事件按副本归组的规则（排进同一个写入队列，在记组之前）
+func (s *Store) ApplyCoGroupRule(ctx context.Context, incidentID, rule string) {
+	s.submit(ctx, pendingWrite{"记下事件 " + incidentID + " 的归组规则", func(ctx context.Context) error {
+		return s.repo.SetCoGroupRule(ctx, incidentID, rule)
+	}})
+}
+
+// CoGroupRows 启动时放回归组判断要的事件（since 之后开立的、没关闭的组员）；读不到时为空（只留日志）
+func (s *Store) CoGroupRows(ctx context.Context, since time.Time) []*database.AIOpsIncident {
+	rows, err := s.repo.ListForCoGroups(ctx, since)
+	if err != nil {
+		log.Warn("读同时发生的组失败，之后开立的事件照常归组，已有的组员通知不合并", "err", err)
+		return nil
+	}
+	return rows
 }

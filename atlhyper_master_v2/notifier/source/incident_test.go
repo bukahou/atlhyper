@@ -123,6 +123,9 @@ func TestIncidentAlert_Content(t *testing.T) {
 	if got.Severity != alert.SeverityHigh || !got.StartsAt.Equal(sourceNow) || got.Title == "" || got.Summary == "" {
 		t.Errorf("基本字段不对: %+v", got)
 	}
+	if got.Title != "Deployment shop/api 风险异常" {
+		t.Errorf("标题与页面同一种说法（类型 命名空间/名字 风险异常），实际 %q", got.Title)
+	}
 	wantLabels := map[string]string{alert.LabelNamespace: "shop", alert.LabelSubject: "shop/deployment/api", alert.LabelSubjectType: "deployment"}
 	for key, want := range wantLabels {
 		if got.Labels[key] != want {
@@ -268,5 +271,73 @@ func TestIncidentAlert_RecoveryBecauseSubjectDeleted(t *testing.T) {
 	got, ok := IncidentAlert(gone, database.DefaultNotifyPolicy())
 	if !ok || got.Status != alert.StatusResolved || got.Quiet || !strings.Contains(got.Summary, "对象已删除") {
 		t.Errorf("对象删除应发恢复通知并写明原因: ok=%v %+v", ok, got)
+	}
+}
+
+func TestIncidentAlert_ConditionIncident(t *testing.T) {
+	policy := database.DefaultNotifyPolicy()
+	cond := &aiops.ConditionTrigger{ID: "cond-1", Name: "下单错误率", Op: "gt", Threshold: 5, Unit: "percent", Value: 8.25, ForSeconds: 300}
+	base := aiops.IncidentTransition{IncidentID: "inc-1", ClusterID: "c1", SubjectKey: "shop/service/checkout", RootCause: "shop/service/checkout",
+		Severity: "critical", ReachedIncident: true, Condition: cond, At: time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)}
+
+	esc := base
+	esc.Kind = aiops.TransitionEscalated
+	a, ok := IncidentAlert(esc, policy)
+	if !ok || a.Summary != "告警条件「下单错误率」过线：现在 8.2%，高于 5.0%，已持续 5 分钟" {
+		t.Errorf("过线：%v %q", ok, a.Summary)
+	}
+	rec := base
+	rec.Kind = aiops.TransitionRecurred
+	if _, ok := IncidentAlert(rec, policy); ok {
+		t.Error("条件事件的复发由紧接着的升级通知，不发两条")
+	}
+	back := base
+	back.Kind = aiops.TransitionRecoveryStarted
+	if a, ok := IncidentAlert(back, policy); !ok || a.Summary != "告警条件「下单错误率」回到线内，进入恢复观察" {
+		t.Errorf("回到线内：%v %q", ok, a.Summary)
+	}
+}
+
+// 自带检测（从外面打不开、证书快到期）开的事件：标题按域名写（与页面送达记录同一种说法），过线与回到线内各一句；
+// 复发由紧接着的升级通知；值只在过线类变化里写（恢复时保留上一次的）
+func TestIncidentAlert_DetectorIncident(t *testing.T) {
+	policy := database.DefaultNotifyPolicy()
+	base := aiops.IncidentTransition{IncidentID: "inc-1", ClusterID: "c1", SubjectKey: "shop/ingress/web", RootCause: "shop/ingress/web",
+		Severity: "critical", ReachedIncident: true, At: time.Date(2026, 12, 5, 6, 0, 0, 0, time.UTC),
+		Detector: &aiops.DetectorTrigger{Key: "probe_unreachable", Target: "shop.example.com", Value: 4}}
+
+	esc := base
+	esc.Kind = aiops.TransitionEscalated
+	a, ok := IncidentAlert(esc, policy)
+	if !ok || a.Title != "shop.example.com 从外面打不开" || a.Summary != "shop.example.com 从外面连续 4 次探测失败" {
+		t.Errorf("过线：%v %q %q", ok, a.Title, a.Summary)
+	}
+	if a.Details[alert.DetailProbeHost] != "shop.example.com" || a.Details[alert.DetailProbeCheck] != alert.ProbeCheckUnreachable || a.Details[alert.DetailProbeFailures] != "4" {
+		t.Errorf("详情：%v", a.Details)
+	}
+	if code, params := alert.TitlePhraseOf(a); code != alert.TitleProbeUnreachable || params["host"] != "shop.example.com" {
+		t.Errorf("送达记录的标题：%s %v", code, params)
+	}
+	rec := base
+	rec.Kind = aiops.TransitionRecurred
+	if _, ok := IncidentAlert(rec, policy); ok {
+		t.Error("复发由紧接着的升级通知，不发两条")
+	}
+	back := base
+	back.Kind = aiops.TransitionRecoveryStarted
+	a, ok = IncidentAlert(back, policy)
+	if !ok || a.Summary != "shop.example.com 从外面打得开了，进入恢复观察" || a.Details[alert.DetailProbeFailures] != "" {
+		t.Errorf("回到线内：%v %q %v", ok, a.Summary, a.Details)
+	}
+
+	cert := base
+	cert.Kind, cert.Severity = aiops.TransitionEscalated, "medium"
+	cert.Detector = &aiops.DetectorTrigger{Key: "cert_expiring", Target: "shop.example.com", Value: 5}
+	a, ok = IncidentAlert(cert, policy)
+	if !ok || a.Title != "shop.example.com 的证书快到期" || a.Summary != "shop.example.com 的证书还剩 5 天，没有续期的迹象" || a.Details[alert.DetailCertDaysLeft] != "5" {
+		t.Errorf("证书：%v %q %q %v", ok, a.Title, a.Summary, a.Details)
+	}
+	if code, _ := alert.TitlePhraseOf(a); code != alert.TitleCertExpiring {
+		t.Errorf("证书的送达标题：%s", code)
 	}
 }

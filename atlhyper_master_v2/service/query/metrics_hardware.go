@@ -19,7 +19,7 @@ import (
 // GetHardwareHealth 产出硬件健康矩阵 + 速览。
 // 快照缺失返回空结果而非错误 —— 集群刚接入时页面显示空表，不该报错。
 func (q *OTelQuery) GetHardwareHealth(ctx context.Context, clusterID string) (*model.HardwareHealthResponse, error) {
-	resp := &model.HardwareHealthResponse{Rows: []model.HardwareRow{}}
+	resp := &model.HardwareHealthResponse{Rows: []model.HardwareRow{}, Issues: []model.HardwareIssue{}}
 
 	otel, err := q.GetOTelSnapshot(ctx, clusterID)
 	if err != nil {
@@ -33,6 +33,7 @@ func (q *OTelQuery) GetHardwareHealth(ctx context.Context, clusterID string) (*m
 		resp.Rows = append(resp.Rows, buildHardwareRow(&otel.MetricsNodes[i]))
 	}
 	resp.Summary = buildHardwareSummary(otel.MetricsNodes, resp.Rows)
+	resp.Issues, resp.Checks = hardwareIssues(resp.Rows)
 	return resp, nil
 }
 

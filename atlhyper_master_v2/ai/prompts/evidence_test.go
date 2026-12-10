@@ -10,7 +10,7 @@ import (
 func TestAllRolePrompts_ShareEvidenceRules(t *testing.T) {
 	prompts := map[string]string{
 		"chat":       BuildChatPrompt(5),
-		"analysis":   BuildAnalysisPrompt(5),
+		"analysis":   BuildAnalysisPrompt(5, "submit_report"),
 		"background": BuildBackgroundPrompt(&IncidentPromptContext{}).System,
 	}
 	for role, p := range prompts {
@@ -58,7 +58,7 @@ func TestAnalysisUserPrompt_SharesEvidence(t *testing.T) {
 func TestSystemPrompts_ExactResourceNames(t *testing.T) {
 	for name, sys := range map[string]string{
 		"background": BuildBackgroundPrompt(&IncidentPromptContext{}).System,
-		"analysis":   BuildAnalysisPrompt(5),
+		"analysis":   BuildAnalysisPrompt(5, "submit_report"),
 	} {
 		if !strings.Contains(sys, "资源名称只能使用上下文中出现的完整名称") {
 			t.Errorf("%s 系统提示词缺资源名规则", name)
@@ -86,9 +86,63 @@ func TestPrompts_RenderEventsAndConcurrent(t *testing.T) {
 
 // 规则：不再说「事件只保留 1 小时」了事；同时段多工作负载出事要考虑共同依赖且须有证据
 func TestEvidenceRules_PersistedEventsAndCommonDependency(t *testing.T) {
-	for _, want := range []string{"get_event_history", "K8s 事件（atlhyper 持久化）", "共同依赖", "待验证假设"} {
+	for _, want := range []string{"持久化事件的查询", "K8s 事件（atlhyper 持久化）", "共同依赖", "待验证假设"} {
 		if !strings.Contains(EvidenceRules, want) {
 			t.Errorf("EvidenceRules 缺 %q", want)
 		}
+	}
+}
+
+// 写给人看的文字：时间按上下文给的时区写、不写工具名与字段名（调查、复盘、对话都一样）
+func TestRolePrompts_WritingRules(t *testing.T) {
+	for role, p := range map[string]string{
+		"chat":       BuildChatPrompt(5),
+		"analysis":   BuildAnalysisPrompt(5, "submit_report"),
+		"postmortem": BuildPostmortemPrompt(5, 5, "submit_postmortem"),
+	} {
+		if !strings.Contains(p, WritingRules) {
+			t.Errorf("%s 提示词缺少写法规则", role)
+		}
+	}
+}
+
+// 事件证据的第一行说明时间是哪个时区（工具返回的是 UTC）；没给时区时不写这一行
+func TestIncidentEvidence_TimeZoneLine(t *testing.T) {
+	with := BuildAnalysisUserPrompt(&IncidentPromptContext{TimeZone: "Asia/Tokyo（UTC+09:00）", IncidentSummary: "事件概要"})
+	if !strings.Contains(with, "Asia/Tokyo（UTC+09:00）") || strings.Index(with, "Asia/Tokyo") > strings.Index(with, "事件概要") {
+		t.Errorf("时区说明在证据最前面：\n%s", with)
+	}
+	if strings.Contains(BuildPostmortemUserPrompt(&IncidentPromptContext{}, PostmortemTimes{}, ""), "时区") {
+		t.Error("没给时区时不写")
+	}
+}
+
+// 写法规则也管对象与指标的写法：对象写「类型 名字」、不写实体键；指标、关系写叫法、不写代码名；交上去的各段文字一样
+func TestWritingRules_CoverEntityKeysAndCodeNames(t *testing.T) {
+	for _, want := range []string{"实体键", "_cluster/node/", "container_anomaly", "runs_on", "节点 desk-zero", "依据"} {
+		if !strings.Contains(WritingRules, want) {
+			t.Errorf("WritingRules 缺 %q", want)
+		}
+	}
+	// 分析提示词自己也按这套说法写：方向用上游 / 下游，不用代码名
+	for _, internal := range []string{"upstream", "downstream"} {
+		if strings.Contains(BuildAnalysisPrompt(5, "submit_report"), internal) {
+			t.Errorf("analysis 提示词里有 %q", internal)
+		}
+	}
+}
+
+// 交报告、交复盘稿的两份提示词说清：说查过什么、没查到什么时也不写工具名（交上去会按注册表核对、退回）
+func TestSubmitPrompts_NoToolNameWhenSayingWhatWasChecked(t *testing.T) {
+	for role, p := range map[string]string{
+		"analysis":   BuildAnalysisPrompt(5, "submit_report"),
+		"postmortem": BuildPostmortemPrompt(5, 5, "submit_postmortem"),
+	} {
+		if !strings.Contains(p, "没查到什么时也一样") || !strings.Contains(p, "出现工具名会退回") {
+			t.Errorf("%s 提示词没说清查过什么时也不写工具名", role)
+		}
+	}
+	if strings.Contains(BuildChatPrompt(5), "出现工具名会退回") {
+		t.Error("对话没有交报告这一步，不写会退回")
 	}
 }

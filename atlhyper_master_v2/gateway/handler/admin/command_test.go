@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -40,7 +39,9 @@ func TestGetStatus_StripsOutput(t *testing.T) {
 	h := NewCommandHandler(&stubCommandSvc{status: &command.Status{CommandID: "c1", Status: "success", Result: inBus}})
 
 	rec := httptest.NewRecorder()
-	h.GetStatus(rec, httptest.NewRequest(http.MethodGet, "/api/v2/commands/c1", nil))
+	req := httptest.NewRequest(http.MethodGet, "/api/v2/commands/c1", nil)
+	req.SetPathValue("id", "c1")
+	h.GetStatus(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("code = %d", rec.Code)
@@ -50,23 +51,5 @@ func TestGetStatus_StripsOutput(t *testing.T) {
 	}
 	if inBus.Output != secretOutput {
 		t.Error("不得修改 bus 内存里的原始结果")
-	}
-}
-
-// 早期版本写入的行可能含 output：列表接口返回前统一剥离。
-func TestListHistory_RedactsLegacyOutput(t *testing.T) {
-	legacy, _ := json.Marshal(command.Result{CommandID: "c1", Success: true, Output: secretOutput})
-	h := NewCommandHandler(&stubCommandSvc{history: []*database.CommandHistory{
-		{CommandID: "c1", Action: command.ActionGetSecret, Result: string(legacy)},
-	}})
-
-	rec := httptest.NewRecorder()
-	h.ListHistory(rec, httptest.NewRequest(http.MethodGet, "/api/v2/commands/history", nil))
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("code = %d", rec.Code)
-	}
-	if strings.Contains(rec.Body.String(), "hunter2") {
-		t.Errorf("响应不得含旧行的 output，得到 %s", rec.Body.String())
 	}
 }

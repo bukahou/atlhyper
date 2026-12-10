@@ -14,6 +14,10 @@ import (
 
 // 使用 server.go 中定义的 log 变量
 
+// maxResultBytes 一条执行结果的上限：读类指令的输出（日志、链路、大模型内容）各有条数与字数上限，正常远到不了；
+// 防的是异常的 Agent 一次把 Master 的内存吃满
+const maxResultBytes = 64 << 20
+
 // handleResult 处理执行结果上报
 // POST /agent/result
 func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
@@ -22,31 +26,28 @@ func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req ResultRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	// Agent 上报的就是 command.Result（同一个结构，⛔ 不另定义一份：此前另一份漏了失败类别、执行时间的单位也对不上）
+	var result command.Result
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxResultBytes)).Decode(&result); err != nil {
 		log.Error("解析执行结果失败", "err", err)
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
 
-	if req.CommandID == "" {
-		http.Error(w, "command_id is required", http.StatusBadRequest)
+	if result.CommandID == "" {
+		http.Error(w, "commandId is required", http.StatusBadRequest)
 		return
 	}
-
-	// 转换为 Model 格式
-	result := &command.Result{
-		CommandID: req.CommandID,
-		Success:   req.Success,
-		Output:    req.Output,
-		Error:     req.Error,
+	// 不认识的类别（比 Master 新的 Agent）按「其他失败」，⛔ 不把不认识的值传给界面
+	if result.Code != "" && !command.IsKnownResultCode(result.Code) {
+		result.Code = command.CodeFailed
 	}
 
 	// 确认指令完成。回报方的集群交给队列核对：指令不属于它时不写入结果
 	reporter := clusterFor(r, r.Header.Get("X-Cluster-ID"))
-	if err := s.bus.AckCommand(reporter, req.CommandID, result); err != nil {
+	if err := s.bus.AckCommand(reporter, result.CommandID, &result); err != nil {
 		if errors.Is(err, command.ErrNotOwnedByCluster) {
-			log.Warn("拒绝回报不属于自己集群的指令结果", "cmd", req.CommandID, "reporter", reporter)
+			log.Warn("拒绝回报不属于自己集群的指令结果", "cmd", result.CommandID, "reporter", reporter)
 			http.Error(w, "command does not belong to this cluster", http.StatusForbidden)
 			return
 		}
@@ -56,9 +57,9 @@ func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 持久化执行结果到数据库
-	s.persistResult(req.CommandID, result)
+	s.persistResult(result.CommandID, &result)
 
-	log.Debug("已收到执行结果", "cmd", req.CommandID, "success", req.Success)
+	log.Debug("已收到执行结果", "cmd", result.CommandID, "success", result.Success)
 
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(ResultResponse{Status: "ok"})
@@ -79,7 +80,7 @@ func (s *Server) persistResult(cmdID string, result *command.Result) {
 		return
 	}
 	if history == nil {
-		// 不经指令服务下发的指令（如部署器）没有历史记录，无需更新
+		// 没有历史记录，无需更新：Web 发起的观测查询不写历史（见 command.RecordsHistory），写历史失败的指令也没有
 		log.Debug("指令没有历史记录，跳过", "cmd", cmdID)
 		return
 	}

@@ -1,0 +1,64 @@
+/**
+ * 每页顶上那句结论（GET /api/v2/insights/{scope}）。只有代码与参数，句子模板在 i18n（t.ui.insight）。类型由 api/openapi.yaml 生成。
+ */
+import type { components, operations } from "@/types/api.gen";
+import { get } from "./request";
+
+export type Insight = components["schemas"]["Insight"];
+export type InsightPhrase = components["schemas"]["InsightPhrase"];
+export type InsightCode = components["schemas"]["InsightCode"];
+export type InsightAction = components["schemas"]["InsightAction"];
+
+/** 已经有规则的 scope */
+export type InsightScope =
+  | "infra"
+  | "node"
+  | "resource"
+  | "services"
+  | "service"
+  | "map"
+  | "logs"
+  | "traces"
+  | "trace"
+  | "incidents"
+  | "slo"
+  | "slo.domain"
+  | "capacity"
+  | "errors"
+  | "error";
+
+/** window 只有 slo.domain 用（与 SLO 页同一个统计窗口） */
+/** 顶栏的时间（日志、链路、服务、依赖图、错误几页的结论用）：相对范围 since，或绝对范围 from / to */
+export interface InsightRange {
+  since?: string;
+  from?: string;
+  to?: string;
+}
+
+/** 错误页的结论与列表同样按服务、类别筛 */
+export type ErrorsInsightFilter = NonNullable<operations["getErrorsInsight"]["parameters"]["query"]>;
+export type InsightFilter = Pick<ErrorsInsightFilter, "service" | "class">;
+
+export function getInsight(
+  scope: InsightScope,
+  clusterId: string,
+  key?: string,
+  signal?: AbortSignal,
+  window?: string,
+  range?: InsightRange,
+  filter?: InsightFilter,
+) {
+  return get<Insight>(
+    `/api/v2/insights/${scope}`,
+    { cluster_id: clusterId, ...(key ? { key } : {}), ...(window ? { window } : {}), ...(range ?? {}), ...(filter ?? {}) },
+    signal,
+  );
+}
+
+/** 总览简报（GET /api/v2/overview/brief）：状态、标题与正文、建议的问题、四个数与共用时间轴，都是代码 + 参数 */
+export type OverviewBrief = components["schemas"]["OverviewBrief"];
+export type BriefKPI = components["schemas"]["BriefKPI"];
+
+export async function getOverviewBrief(clusterId: string, signal?: AbortSignal): Promise<OverviewBrief> {
+  return (await get<OverviewBrief>("/api/v2/overview/brief", { cluster_id: clusterId }, signal)).data;
+}

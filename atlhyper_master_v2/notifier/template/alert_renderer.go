@@ -11,9 +11,11 @@ import (
 	"text/template"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/channel"
+	"AtlHyper/model_v3/probe"
 )
 
 //go:embed templates/alert_*.tmpl
@@ -24,8 +26,8 @@ const (
 	slackBodyLimit = 2900
 	// groupItemLimit 一条分组消息里最多逐条列出多少条告警，其余只报数量
 	groupItemLimit = 20
-	// incidentDetailPath 事件详情页在前端的路径（事件号作为查询参数）
-	incidentDetailPath = "/aiops/incidents?incident="
+	// incidentDetailPath 事件详情页在前端的路径（后面接事件号，作为路径的一段转义）
+	incidentDetailPath = "/incidents/"
 )
 
 // Item 一条通知里的一条告警，以及这次要告诉收件人的变化。
@@ -93,7 +95,7 @@ func NewAlertRenderer(publicURL string, location *time.Location) (*AlertRenderer
 // Render 把一批告警渲染成发给某类接收人的一条消息。一条用单条模板，多条用分组模板
 func (r *AlertRenderer) Render(receiverType string, items []Item, now time.Time) (*channel.Message, error) {
 	if len(items) == 0 {
-		return nil, fmt.Errorf("没有可渲染的告警")
+		return nil, fmt.Errorf("没有可渲染的通知")
 	}
 	layout := "single"
 	if len(items) > 1 {
@@ -143,7 +145,7 @@ func (r *AlertRenderer) RenderTest(receiverName string, now time.Time) *channel.
 	}
 }
 
-// messageTitle 单条：[集群] 严重度 · 主体 · 一句话摘要；分组：[集群] N 条告警（最高严重度）
+// messageTitle 单条：[集群] 严重度 · 主体 · 一句话摘要；分组：[集群] N 条通知（最高严重度）
 func messageTitle(items []Item) string {
 	first := items[0].Alert
 	if len(items) == 1 {
@@ -153,12 +155,13 @@ func messageTitle(items []Item) string {
 	for _, item := range items[1:] {
 		highest = alert.MaxSeverity(highest, item.Alert.Severity)
 	}
-	return fmt.Sprintf("[%s] %d 条告警（最高%s）", first.ClusterID, len(items), SeverityText(highest))
+	return fmt.Sprintf("[%s] %d 条通知（最高%s）", first.ClusterID, len(items), SeverityText(highest))
 }
 
-// itemHead 严重度 · 主体 · 摘要。没有主体的告警（如心跳）用告警标题占位
+// itemHead 严重度 · 主体 · 摘要。主体写成「类型 命名空间/名字」（aiops.DescribeEntity，与页面同一种说法；
+// 不是实体键的如域名原样）；没有主体的告警（如心跳）用告警标题占位
 func itemHead(a *alert.Alert) string {
-	subject := a.Label(alert.LabelSubject)
+	subject := aiops.DescribeEntity(a.Label(alert.LabelSubject))
 	if subject == "" {
 		subject = a.Title
 	}
@@ -177,8 +180,9 @@ func (r *AlertRenderer) itemView(item Item, now time.Time, escape func(string) s
 			fields = append(fields, fieldView{label, escape(value)})
 		}
 	}
-	add("主体", a.Label(alert.LabelSubject))
-	add("根因实体", a.Detail(alert.DetailRootCause))
+	// 主体、根因实体、影响范围与标题同一种说法（aiops.DescribeEntity；不是实体键的如域名原样）
+	add("主体", aiops.DescribeEntity(a.Label(alert.LabelSubject)))
+	add("根因实体", aiops.DescribeEntity(a.Detail(alert.DetailRootCause)))
 	add("成员数", a.Detail(alert.DetailMemberCount))
 	add("峰值风险", a.Detail(alert.DetailPeakRisk))
 	add("持续时间", formatDuration(alertDuration(a, now)))
@@ -188,9 +192,17 @@ func (r *AlertRenderer) itemView(item Item, now time.Time, escape func(string) s
 	if item.Kind == alert.KindFlapping {
 		add("近 24 小时发生次数", a.Detail(alert.DetailOccurrences24h))
 	}
+	if item.Kind == alert.KindReoccurring {
+		add("这一轮反复第几次", a.Detail(alert.DetailReoccurrences))
+	}
 	add("最后心跳", r.formatStamp(a.Detail(alert.DetailLastHeartbeat)))
 	add("事件原因", a.Detail(alert.DetailEventReason))
 	add("事件次数", a.Detail(alert.DetailEventCount))
+	add("连续失败次数", a.Detail(alert.DetailProbeFailures))
+	add("最近一次失败", probeErrorText(a.Detail(alert.DetailProbeError)))
+	add("证书还剩天数", a.Detail(alert.DetailCertDaysLeft))
+	add("证书到期时间", r.formatStamp(a.Detail(alert.DetailCertNotAfter)))
+	add("同时出问题的对象", a.Detail(alert.DetailCoGroupTargets))
 	add("开始时间", r.formatTime(a.StartsAt))
 	add("影响范围", impactedText(item.Impacted))
 
@@ -212,11 +224,15 @@ func (r *AlertRenderer) itemView(item Item, now time.Time, escape func(string) s
 
 // incidentLink 事件详情页的链接；没配对外地址、或告警不对应事件时为空
 func (r *AlertRenderer) incidentLink(a *alert.Alert) string {
-	incidentID := a.Detail(alert.DetailIncidentID)
+	return r.incidentLinkByID(a.Detail(alert.DetailIncidentID))
+}
+
+// incidentLinkByID 事件详情页的链接；没配对外地址或没有事件号时为空
+func (r *AlertRenderer) incidentLinkByID(incidentID string) string {
 	if r.publicURL == "" || incidentID == "" {
 		return ""
 	}
-	return r.publicURL + incidentDetailPath + url.QueryEscape(incidentID)
+	return r.publicURL + incidentDetailPath + url.PathEscape(incidentID)
 }
 
 // alertDuration 已结束的告警算到结束时刻，持续中的算到现在
@@ -242,6 +258,8 @@ func KindText(kind alert.Kind) string {
 		return "恢复"
 	case alert.KindRepeat:
 		return "重复提醒"
+	case alert.KindReoccurring:
+		return "反复出现"
 	default:
 		return string(kind)
 	}
@@ -261,6 +279,25 @@ func SeverityText(severity alert.Severity) string {
 	default:
 		return string(severity)
 	}
+}
+
+// probeErrorText 外部探测最近一次失败：失败类别的中文说法，或状态码（收到了回应但不算打得开）
+func probeErrorText(code string) string {
+	switch code {
+	case "":
+		return ""
+	case probe.ErrorDNS:
+		return "域名解析失败"
+	case probe.ErrorConnect:
+		return "连不上"
+	case probe.ErrorTLS:
+		return "加密握手失败（证书有问题）"
+	case probe.ErrorTimeout:
+		return "超时"
+	case probe.ErrorOther:
+		return "其它错误"
+	}
+	return "状态码 " + code
 }
 
 // formatDuration 把时长写成「2 天 1 小时」「1 小时 5 分钟」「5 分钟」；最多两段
@@ -319,7 +356,7 @@ func (r *AlertRenderer) formatStamp(stamp string) string {
 // maxImpactedListed 影响范围里最多列几个对象，其余写「等」
 const maxImpactedListed = 5
 
-// impactedText 「N 个对象：a、b、c 等」；没有时为空串（不显示这一行）
+// impactedText 「N 个对象：a、b、c 等」，每个写成「类型 命名空间/名字」；没有时为空串（不显示这一行）
 func impactedText(subjects []string) string {
 	if len(subjects) == 0 {
 		return ""
@@ -329,5 +366,9 @@ func impactedText(subjects []string) string {
 	if len(listed) > maxImpactedListed {
 		listed, suffix = listed[:maxImpactedListed], " 等"
 	}
-	return fmt.Sprintf("%d 个对象：%s%s", len(subjects), strings.Join(listed, "、"), suffix)
+	names := make([]string, len(listed))
+	for i, subject := range listed {
+		names[i] = aiops.DescribeEntity(subject)
+	}
+	return fmt.Sprintf("%d 个对象：%s%s", len(subjects), strings.Join(names, "、"), suffix)
 }

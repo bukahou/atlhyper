@@ -1,0 +1,266 @@
+// atlhyper_master_v2/model/capacity.go
+// 容量（S6）：什么东西多久会用完；申请的资源和实际用的差多少
+package model
+
+import "errors"
+
+// 预测对象的种类
+const (
+	CapacityKindVolume     = "volume"      // 一个 PVC
+	CapacityKindNodeMemory = "node_memory" // 一个节点的内存
+	CapacityKindNodeDisk   = "node_disk"   // 一个节点的系统盘（主磁盘：根分区，没有时取最大的已挂载分区）
+	CapacityKindPodSlots   = "pod_slots"   // 整个集群按内存申请量还能放多少
+)
+
+// 多久用完的几种情况
+const (
+	CapacityEtaDays         = "days"              // 照现在的涨法若干天后满
+	CapacityEtaNever        = "never"             // 不涨或在降
+	CapacityEtaInsufficient = "insufficient_data" // 数据不到 MinDays 天，不预测
+	CapacityEtaAlready      = "already"           // 已经满了
+	// CapacityEtaAfterJump 最后一天刚跳上去、之后还没有数据：看不出是一次性的还是开始持续地涨，先不估
+	CapacityEtaAfterJump = "after_jump"
+)
+
+// 「现在用了多少」的出处（CapacityForecast.NowSource）
+const (
+	CapacityNowLive     = "live"      // 实时读数：节点的与节点页同一个（指标快照），存储卷取 kubelet 统计，集群申请量取 K8s 快照
+	CapacityNowDailyMax = "daily_max" // 没有实时读数：最近一次计算时当天的最大值
+)
+
+// 申请的和实际用的：一项资源的判断
+const (
+	RightsizeTight     = "tight"      // 实际 P95 顶着上限
+	RightsizeUnder     = "under"      // 实际 P95 超过申请
+	RightsizeOver      = "over"       // 实际 P95 不到申请的 OverRatio
+	RightsizeFine      = "fine"       // 合适
+	RightsizeNoRequest = "no_request" // 没写申请，没法比
+	RightsizeNoData    = "no_data"    // 实际用量的数据不够
+)
+
+// 建议的代码
+const (
+	SuggestRaiseLimit   = "raise_limit"   // 上限调高（顶着上限在用）
+	SuggestRaiseRequest = "raise_request" // 申请调高（实际比申请多）
+	SuggestLowerRequest = "lower_request" // 申请调低（实际不到一半）；只降申请，不降上限
+)
+
+var (
+	// ErrCapacityNotFound 没有这个预测对象 / 这个工作负载没有建议
+	ErrCapacityNotFound = errors.New("没有这一项")
+	// ErrCapacityNotPlanable 这个对象不能生成方案（类型不在方案能改的类型里）
+	ErrCapacityNotPlanable = errors.New("这个对象现在不能生成方案")
+)
+
+// CapacityParams 容量的参数：都由后端定，随接口下发（页面上的说明按它写，⛔ 前端不另写一份）
+type CapacityParams struct {
+	HistoryDays     int     `json:"historyDays"`     // 预测看最近多少天每天的最大值
+	MinDays         int     `json:"minDays"`         // 少于这么多天的数据不预测
+	HorizonDays     int     `json:"horizonDays"`     // 往后推多少天
+	WarnDays        int     `json:"warnDays"`        // 这么多天内会满：要处理
+	CritDays        int     `json:"critDays"`        // 这么多天内会满：紧急
+	AlertPct        float64 `json:"alertPct"`        // 用到这个比例就算吃紧（图上的告警线）
+	DiskFullPct     float64 `json:"diskFullPct"`     // 节点系统盘用到这个比例算满（kubelet 默认剩 10% 时驱逐 Pod）；其余种类按 100
+	UsageWindowDays int     `json:"usageWindowDays"` // 实际用量取最近多少天
+	MinUsageHours   int     `json:"minUsageHours"`   // 实际用量少于这么多小时不判
+	OverRatio       float64 `json:"overRatio"`       // 实际 P95 < 申请 × 它 → 申请多了
+	TightRatio      float64 `json:"tightRatio"`      // 实际 P95 ≥ 上限 × 它 → 顶着上限
+	SuggestFactor   float64 `json:"suggestFactor"`   // 建议的申请 = 实际 P95 × 它
+	LimitFactor     float64 `json:"limitFactor"`     // 建议的上限 = 实际最大值 × 它
+	MemStepBytes    int64   `json:"memStepBytes"`    // 内存建议值向上取整到它的倍数
+	CPUStepCores    float64 `json:"cpuStepCores"`    // CPU 建议值向上取整到它的倍数
+	// JumpMinPct / JumpFactor 一次性的跳变：相邻两天（系统盘与存储卷另看今天的最大值与现在）差了至少 JumpMinPct 个百分点，
+	// 且是平常每天变化（中位数）的 JumpFactor 倍以上。跳变不算进涨速；连着两天往同一个方向大涨大降算持续的涨跌，不算跳变
+	JumpMinPct float64 `json:"jumpMinPct"`
+	JumpFactor float64 `json:"jumpFactor"`
+}
+
+// DefaultCapacityParams 设计文档的取值；实际用量的窗口受 ClickHouse 保留期（7 天）限制
+func DefaultCapacityParams() CapacityParams {
+	return CapacityParams{
+		HistoryDays: 30, MinDays: 7, HorizonDays: 30, WarnDays: 30, CritDays: 7, AlertPct: 85, DiskFullPct: 90,
+		UsageWindowDays: 7, MinUsageHours: 24,
+		OverRatio: 0.5, TightRatio: 0.95, SuggestFactor: 1.3, LimitFactor: 1.2,
+		MemStepBytes: 64 << 20, CPUStepCores: 0.05,
+		JumpMinPct: 5, JumpFactor: 5,
+	}
+}
+
+// CapacitySubject 预测的是谁：PVC 是命名空间 + 名字，节点只有名字，集群两个都是空串
+type CapacitySubject struct {
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+}
+
+// CapacityEta 多久用完。日期都是 UTC 的日历日（YYYY-MM-DD）
+type CapacityEta struct {
+	State string   `json:"state"`
+	Days  *float64 `json:"days"` // state = days 时的中间估计，其余为 null
+	// Earliest / Latest 80% 可能的范围里最早、最晚满的日期；Latest 为空串表示范围的下沿不涨（可能不会满）
+	Earliest string `json:"earliest"`
+	Latest   string `json:"latest"`
+}
+
+// CapacityForecast 列表里的一行
+type CapacityForecast struct {
+	Key     string          `json:"key"`
+	Kind    string          `json:"kind"`
+	Subject CapacitySubject `json:"subject"`
+	// Mount 节点系统盘的挂载点；其余种类为空串
+	Mount         string  `json:"mount"`
+	CapacityBytes int64   `json:"capacityBytes"` // 卷的容量 / 节点的内存或系统盘 / 集群可分配的内存
+	UsedBytes     int64   `json:"usedBytes"`     // 现在用了（或申请了）多少
+	NowPct        float64 `json:"nowPct"`
+	// FullPct 用到多少算满（预测与图上的满线都按它）：节点系统盘是 CapacityParams.DiskFullPct，其余 100
+	FullPct float64 `json:"fullPct"`
+	// NowSource 「现在」（nowPct、usedBytes）的出处：live / daily_max
+	NowSource string `json:"nowSource"`
+	// WeeklyGrowthPct 每周涨几个百分点（不含一次性的跳变）；数据不够、刚跳上去时为 null
+	WeeklyGrowthPct *float64    `json:"weeklyGrowthPct"`
+	Days            int         `json:"days"` // 有几天的数据（每天一个最大值）
+	Eta             CapacityEta `json:"eta"`
+	Tone            string      `json:"tone"` // "" / warn / crit
+	// Jumps 一次性的跳变（不算进涨速），从早到晚；没有为空数组
+	Jumps []CapacityJump `json:"jumps"`
+}
+
+// CapacityJump 一次性的跳变
+type CapacityJump struct {
+	// Day 跳到的那一天（UTC 的日历日）：这一天的最大值比前一天差了 DeltaPct；Live 时是今天（今天的最大值之后到现在）
+	Day      string  `json:"day"`
+	DeltaPct float64 `json:"deltaPct"` // 百分点，正数是涨、负数是降
+	// Live 是现在的实时读数比今天的最大值差了这么多（今天之内降下来了），不是两天之间
+	Live bool `json:"live"`
+}
+
+// CapacityPoint 一天的最大用量
+type CapacityPoint struct {
+	Day   string  `json:"day"`
+	Value float64 `json:"value"`
+}
+
+// CapacityProjectionPoint 往后推的一天：中间估计与 80% 可能的范围
+type CapacityProjectionPoint struct {
+	Day   string  `json:"day"`
+	Value float64 `json:"value"`
+	Low   float64 `json:"low"`
+	High  float64 `json:"high"`
+}
+
+// CapacityForecastDetail GET /capacity/forecasts/{key}
+type CapacityForecastDetail struct {
+	Item       CapacityForecast          `json:"item"`
+	History    []CapacityPoint           `json:"history"`
+	Projection []CapacityProjectionPoint `json:"projection"`
+	FullAt     string                    `json:"fullAt"` // 中间估计满的日期；不会满或数据不够为空串
+	AlertLine  float64                   `json:"alertLine"`
+	ComputedAt string                    `json:"computedAt"`
+}
+
+// CapacityFirst 最先用完的那一项
+type CapacityFirst struct {
+	Key  string  `json:"key"`
+	Days float64 `json:"days"`
+}
+
+// CapacityOverRequested 申请多了的合计（只算内存）
+type CapacityOverRequested struct {
+	Bytes    int64 `json:"bytes"`
+	Services int   `json:"services"`
+}
+
+// CapacityUnderRequested 申请不够或顶着上限的工作负载
+type CapacityUnderRequested struct {
+	Count int                `json:"count"`
+	Items []CapacityWorkload `json:"items"`
+}
+
+// CapacitySummary 页面顶上的四个数
+type CapacitySummary struct {
+	First *CapacityFirst `json:"first"` // 没有会满的为 null
+	// RequestedPct 内存的申请量占集群可分配内存的比例；没有快照时为 null
+	RequestedPct     *float64               `json:"requestedPct"`
+	RequestedBytes   int64                  `json:"requestedBytes"`
+	AllocatableBytes int64                  `json:"allocatableBytes"`
+	OverRequested    CapacityOverRequested  `json:"overRequested"`
+	UnderRequested   CapacityUnderRequested `json:"underRequested"`
+	// Compared 有足够的实际用量、比得了「申请的和实际用的」的工作负载个数；0 时上面两项是「还比不了」，不是「没有」
+	Compared int `json:"compared"`
+}
+
+// CapacityForecastList GET /capacity/forecasts
+type CapacityForecastList struct {
+	Items      []CapacityForecast `json:"items"`
+	Summary    CapacitySummary    `json:"summary"`
+	ComputedAt string             `json:"computedAt"` // 最近一次算的时刻；还没算过为空串
+	// DataDays 各项里最长有几天每天的最大值（预测最多看 Params.HistoryDays 天）；还没算过为 0
+	DataDays int            `json:"dataDays"`
+	Params   CapacityParams `json:"params"`
+}
+
+// CapacityWorkload 一个工作负载
+type CapacityWorkload struct {
+	Kind      string `json:"kind"` // Deployment / StatefulSet / DaemonSet
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+}
+
+// ResourceUse 一项资源：申请、上限、实际（CPU 单位是核，内存是字节；没有为 null）
+type ResourceUse struct {
+	Request *float64 `json:"request"`
+	Limit   *float64 `json:"limit"`
+	P95     *float64 `json:"p95"`
+	Max     *float64 `json:"max"`
+	Verdict string   `json:"verdict"`
+}
+
+// RightsizingContainer 一个容器的 CPU 与内存
+type RightsizingContainer struct {
+	Name   string      `json:"name"`
+	CPU    ResourceUse `json:"cpu"`
+	Memory ResourceUse `json:"memory"`
+}
+
+// RightsizingSuggestion 建议改成多少（只针对最要紧的一项）
+type RightsizingSuggestion struct {
+	Code      string   `json:"code"`
+	Container string   `json:"container"`
+	Resource  string   `json:"resource"` // cpu / memory
+	From      *float64 `json:"from"`     // 现在的值；没写为 null
+	To        float64  `json:"to"`
+	// Savings 申请调低时所有 Pod 合计省下多少（CPU 是核，内存是字节）；其余为 0
+	Savings float64 `json:"savings"`
+}
+
+// RightsizingItem 一个工作负载
+type RightsizingItem struct {
+	Workload   CapacityWorkload       `json:"workload"`
+	Pods       int                    `json:"pods"`
+	Containers []RightsizingContainer `json:"containers"`
+	Suggestion *RightsizingSuggestion `json:"suggestion"`
+	Verdict    string                 `json:"verdict"`
+	// Planable 能不能直接生成方案（对象类型在方案能改的类型里，见 PlanTargetKinds）
+	Planable bool `json:"planable"`
+	// PlanOpen 这一项已有从容量页生成、还没结束的方案（看不到方案的人一律 false）
+	PlanOpen  bool    `json:"planOpen"`
+	DataHours float64 `json:"dataHours"` // 实际用量覆盖了多少小时
+}
+
+// RightsizingRest 列表之外的工作负载
+type RightsizingRest struct {
+	Fine   int `json:"fine"`   // 合适
+	NoData int `json:"noData"` // 实际用量的数据不够或没写申请
+}
+
+// CapacityRightsizing GET /capacity/rightsizing
+type CapacityRightsizing struct {
+	Items      []RightsizingItem `json:"items"`
+	Rest       RightsizingRest   `json:"rest"`
+	ComputedAt string            `json:"computedAt"`
+	Params     CapacityParams    `json:"params"`
+	// Plans 从容量页生成的方案（最近的在前，最多 CapacityPlansShown 个）；读的时候现取，不存
+	Plans []ActionPlan `json:"plans"`
+}
+
+// CapacityPlansShown 容量页列出最近几个从这里生成的方案
+const CapacityPlansShown = 10

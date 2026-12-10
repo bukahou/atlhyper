@@ -1,0 +1,253 @@
+// atlhyper_master_v2/service/query/service_map.go
+// 依赖图：拓扑的服务与数据库 + Ingress 的域名作为入口，分成 入口 / 网关与前端 / 业务 / 数据 四层，业务层再按调用深度分列
+package query
+
+import (
+	"context"
+	"sort"
+	"strings"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/service/query/sloview"
+	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
+)
+
+// GetServiceMap 依赖图；集群还没有快照时返回 (nil, nil)，有快照但没有拓扑数据时节点与线都是空的
+func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error) {
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil || snap == nil {
+		return nil, err
+	}
+	snap = withAPMWindow(snap, win)
+	if snap.OTel == nil || snap.OTel.APMTopology == nil {
+		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{}}, nil
+	}
+	risks := map[string]*aiops.EntityRisk{}
+	if q.aiopsEngine != nil {
+		for _, r := range q.aiopsEngine.GetEntityRisks(clusterID, "", 0) {
+			risks[r.EntityKey] = r
+		}
+	}
+	m := serviceMap(snap, risks, q.entryJudge(ctx, clusterID, snap))
+	markIncidentPath(m, activeIncidentRoots(ctx, q.aiopsEngine, clusterID).byNode(snap, m))
+	return m, nil
+}
+
+// entryJudge 入口节点按 SLO 目标判状态用（快照里最近 5 分钟的入口数据 + 集群的 SLO 目标）；目标没读到时为 nil（入口一律未知）
+func (q *ServicesQuery) entryJudge(ctx context.Context, clusterID string, snap *cluster.ClusterSnapshot) *sloview.EntryJudge {
+	if q.sloTargets == nil || snap.OTel == nil {
+		return nil
+	}
+	targets, err := q.sloTargets.GetSLOTargets(ctx, clusterID)
+	if err != nil {
+		servicesLog.Warn("读 SLO 目标失败，依赖图入口的状态写未知", "cluster", clusterID, "err", err)
+		return nil
+	}
+	return sloview.NewEntryJudge(snap.OTel.SLOIngress, targets)
+}
+
+// serviceMap judge 为 nil 时入口的状态都是未知
+func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk, judge *sloview.EntryJudge) *model.ServiceMapView {
+	topo := snap.OTel.APMTopology
+	out := &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{}}
+	apmByID := map[string]int{}
+	for i := range snap.OTel.APMServices {
+		a := &snap.OTel.APMServices[i]
+		apmByID[a.Namespace+"/"+a.Name] = i
+	}
+
+	// 入口：对外域名 → 后端服务（HTTPRoute 与 Ingress 合并后的那份；只连到拓扑里有的服务）。
+	// 路由的后端是 K8s Service 名，拓扑节点是链路名：名字对不上时按服务名对应规则连到同一个服务
+	inTopo := map[string]bool{}
+	topoByWorkload := map[string][]string{} // 命名空间/类型/名字 → 拓扑里的服务节点
+	for _, n := range topo.Nodes {
+		inTopo[n.Id] = true
+		if n.Type == "" || n.Type == "service" {
+			if k := snap.ResolveService(n.Namespace, n.Name).WorkloadKey(); k != "" {
+				topoByWorkload[n.Namespace+"/"+k] = append(topoByWorkload[n.Namespace+"/"+k], n.Id)
+			}
+		}
+	}
+	topoTargets := func(backend string) []string {
+		if inTopo[backend] {
+			return []string{backend}
+		}
+		ns, name, ok := strings.Cut(backend, "/")
+		if !ok {
+			return nil
+		}
+		if k := snap.ResolveService(ns, name).WorkloadKey(); k != "" {
+			return topoByWorkload[ns+"/"+k]
+		}
+		return nil
+	}
+	edgeTier := map[string]bool{}
+	entries := map[string]bool{}
+	entryBackends := map[string][]string{} // 入口 → 路由里它的全部后端（判状态用，不只拓扑里有的）
+	linked := map[string]bool{}            // 入口 → 节点，去重（同一个服务的几个 K8s Service 都在路由里时）
+	for _, route := range snap.EntryRoutes() {
+		entryBackends[route.Host] = append(entryBackends[route.Host], route.Backends...)
+		for _, backend := range route.Backends {
+			for _, target := range topoTargets(backend) {
+				if linked[route.Host+"→"+target] {
+					continue
+				}
+				linked[route.Host+"→"+target] = true
+				entryID := "entry:" + route.Host
+				if !entries[entryID] {
+					entries[entryID] = true
+					out.Nodes = append(out.Nodes, model.ServiceMapNode{ID: entryID, Kind: "entry", Tier: model.MapTierEntry, Name: route.Host, NodeNames: []string{}})
+				}
+				edgeTier[target] = true
+				out.Edges = append(out.Edges, model.ServiceMapEdge{Source: entryID, Target: target, Tone: model.ToneOK})
+			}
+		}
+	}
+
+	for i := range out.Nodes {
+		if n := &out.Nodes[i]; n.Kind == "entry" {
+			n.Status = entryStatus(judge.Status(n.Name, entryBackends[n.Name]))
+		}
+	}
+
+	status := map[string]model.ViewStatus{}
+	riskOf := newServiceRiskIndex(snap, risks)
+	for _, n := range topo.Nodes {
+		node := model.ServiceMapNode{ID: n.Id, Name: n.Name, Namespace: n.Namespace, RPS: n.RPS, ErrorPct: round2((1 - n.SuccessRate) * 100), P95Ms: n.P95Ms,
+			NodeNames: []string{}}
+		if n.Type == "database" {
+			node.Kind, node.Tier, node.Namespace = "database", model.MapTierData, ""
+			node.Status = healthStatus(n.Status)
+		} else {
+			node.Kind, node.Tier = "service", model.MapTierApp
+			if edgeTier[n.Id] {
+				node.Tier = model.MapTierEdge
+			}
+			node.Status = ServiceStatus(riskOf.of(n.Namespace, n.Name))
+			if i, ok := apmByID[n.Id]; ok {
+				node.P95Ms = snap.OTel.APMServices[i].P95Ms // 与服务列表同一个口径（15 分钟窗口）
+			}
+			node.NodeNames = serviceNodeNames(snap, n.Namespace, n.Name)
+		}
+		status[n.Id] = node.Status
+		out.Nodes = append(out.Nodes, node)
+	}
+	for _, e := range topo.Edges {
+		tone := model.ToneOK
+		if st := status[e.Target]; st.Code == model.ServiceSlow || st.Tone == model.ToneCrit {
+			tone = st.Tone
+		}
+		out.Edges = append(out.Edges, model.ServiceMapEdge{Source: e.Source, Target: e.Target, RPS: e.RPS, TimeSharePct: e.TimeSharePct, Tone: tone})
+	}
+	out.Hosts = mapHosts(out.Nodes)
+	setAppDepths(out.Nodes, topo.Edges)
+	tierOrder := map[string]int{model.MapTierEntry: 0, model.MapTierEdge: 1, model.MapTierApp: 2, model.MapTierData: 3}
+	sort.SliceStable(out.Nodes, func(i, j int) bool {
+		a, b := out.Nodes[i], out.Nodes[j]
+		if tierOrder[a.Tier] != tierOrder[b.Tier] {
+			return tierOrder[a.Tier] < tierOrder[b.Tier]
+		}
+		if a.Depth != b.Depth {
+			return a.Depth < b.Depth
+		}
+		return a.Name < b.Name
+	})
+	return out
+}
+
+// setAppDepths 业务层的每个服务排在第几列（appDepths）；网关与前端直接调用的服务从入口一侧开始分
+func setAppDepths(nodes []model.ServiceMapNode, edges []apm.TopologyEdge) {
+	app, edgeTier := map[string]bool{}, map[string]bool{}
+	for _, n := range nodes {
+		switch n.Tier {
+		case model.MapTierApp:
+			app[n.ID] = true
+		case model.MapTierEdge:
+			edgeTier[n.ID] = true
+		}
+	}
+	fromEdge := map[string]bool{}
+	for _, e := range edges {
+		if edgeTier[e.Source] && app[e.Target] {
+			fromEdge[e.Target] = true
+		}
+	}
+	depth := appDepths(app, edges, fromEdge)
+	for i := range nodes {
+		nodes[i].Depth = depth[nodes[i].ID]
+	}
+}
+
+// serviceNodeNames 服务的 Pod 落在哪些节点（按 ClusterSnapshot.ServicePods 认，排序、去重）；对不上时为空数组
+func serviceNodeNames(snap *cluster.ClusterSnapshot, namespace, name string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, p := range snap.ServicePods(namespace, name) {
+		if n := p.Summary.NodeName; n != "" && !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// mapHosts 按节点归组：每个节点上的服务方块（按名字），有异常（warn / crit）的服务多的节点在前，再按节点名
+func mapHosts(nodes []model.ServiceMapNode) []model.ServiceMapHost {
+	byNode := map[string]*model.ServiceMapHost{}
+	for _, n := range nodes {
+		troubled := n.Status.Tone == model.ToneWarn || n.Status.Tone == model.ToneCrit
+		for _, host := range n.NodeNames {
+			h := byNode[host]
+			if h == nil {
+				h = &model.ServiceMapHost{Node: host, ServiceIDs: []string{}}
+				byNode[host] = h
+			}
+			h.ServiceIDs = append(h.ServiceIDs, n.ID)
+			if troubled {
+				h.Troubled++
+			}
+		}
+	}
+	out := make([]model.ServiceMapHost, 0, len(byNode))
+	for _, h := range byNode {
+		sort.Strings(h.ServiceIDs)
+		out = append(out, *h)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Troubled != out[j].Troubled {
+			return out[i].Troubled > out[j].Troubled
+		}
+		return out[i].Node < out[j].Node
+	})
+	return out
+}
+
+// entryStatus 入口按 SLO 目标判出的状态（sloview.EntryJudge）→ 界面状态
+func entryStatus(sloStatus string) model.ViewStatus {
+	switch model_v3.HealthStatus(sloStatus) {
+	case model_v3.HealthStatusCritical:
+		return model.ViewStatus{Tone: model.ToneCrit, Code: model.EntryErrorsOverTarget}
+	case model_v3.HealthStatusWarning:
+		return model.ViewStatus{Tone: model.ToneWarn, Code: model.EntrySlowOverTarget}
+	case model_v3.HealthStatusHealthy:
+		return model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}
+	}
+	return model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}
+}
+
+// healthStatus 拓扑里数据库节点的健康（Agent 按成功率给）→ 界面状态
+func healthStatus(h model_v3.HealthStatus) model.ViewStatus {
+	switch h {
+	case model_v3.HealthStatusCritical:
+		return model.ViewStatus{Tone: model.ToneCrit, Code: model.ServiceSlow}
+	case model_v3.HealthStatusWarning:
+		return model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceSlow}
+	case model_v3.HealthStatusHealthy:
+		return model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}
+	}
+	return model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}
+}

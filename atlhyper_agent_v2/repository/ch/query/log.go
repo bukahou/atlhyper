@@ -2,7 +2,10 @@ package query
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -128,9 +131,21 @@ func (r *logRepository) buildWhere(since int64, opts repository.LogQueryOptions)
 		conditions = append(conditions, "ServiceName = ?")
 		args = append(args, opts.Service)
 	}
+	if opts.Namespace != "" {
+		conditions = append(conditions, serviceNamespaceExpr("")+" = ?")
+		args = append(args, opts.Namespace)
+	}
 	if opts.Level != "" {
-		conditions = append(conditions, "SeverityText = ?")
-		args = append(args, opts.Level)
+		// 级别按类别展开（选「错误」= ERROR、SEVERE、FATAL 与 CRITICAL），与各处的错误计数同一张表
+		// 「其他」= 不属于三类的（含没写级别的空串），与计数的归类同一张表
+		op, sevs := "IN", log.SeveritiesOf(opts.Level)
+		if strings.EqualFold(opts.Level, log.LevelOther) {
+			op, sevs = "NOT IN", log.ClassifiedSeverities()
+		}
+		conditions = append(conditions, "SeverityText "+op+" ("+strings.TrimSuffix(strings.Repeat("?, ", len(sevs)), ", ")+")")
+		for _, s := range sevs {
+			args = append(args, s)
+		}
 	}
 	if opts.Scope != "" {
 		conditions = append(conditions, "ScopeName = ?")
@@ -183,6 +198,7 @@ func (r *logRepository) queryEntries(ctx context.Context, where string, args []a
 		}
 		e.Attributes = attrs
 		e.Resource = resource
+		e.Level = log.LevelOf(e.Severity)
 		entries = append(entries, e)
 	}
 	if entries == nil {
@@ -313,10 +329,99 @@ func (r *logRepository) QueryHistogram(ctx context.Context, opts repository.LogQ
 		buckets = []log.HistogramBucket{}
 	}
 
-	return &log.HistogramResult{
-		Buckets:    buckets,
-		IntervalMs: interval * 1000,
-	}, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("query histogram: %w", err)
+	}
+
+	out := &log.HistogramResult{Buckets: buckets, IntervalMs: interval * 1000}
+	out.Points, out.Total, out.Levels = histogramPoints(buckets)
+	if out.Services, out.Namespaces, err = r.queryHistogramFacets(ctx, where, args); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// 柱图旁边的分布最多带几个服务、几个命名空间
+const (
+	maxHistogramServices   = 10
+	maxHistogramNamespaces = 20
+)
+
+// histogramFacetsQueries 按服务、按命名空间的条数：与柱图同一个 WHERE（时间窗与筛选条件），同数时按名字排
+func histogramFacetsQueries(where string) (services, namespaces string) {
+	services = fmt.Sprintf(`
+		SELECT ServiceName, count() AS cnt
+		FROM otel_logs
+		%s
+		GROUP BY ServiceName
+		ORDER BY cnt DESC, ServiceName
+		LIMIT %d`, where, maxHistogramServices)
+	namespaces = fmt.Sprintf(`
+		SELECT `+serviceNamespaceExpr("")+` AS ns, count() AS cnt
+		FROM otel_logs
+		%s
+		GROUP BY ns
+		ORDER BY cnt DESC, ns
+		LIMIT %d`, where, maxHistogramNamespaces)
+	return services, namespaces
+}
+
+// queryHistogramFacets 柱图那段时间、同样筛选条件下按服务、按命名空间的条数（日志页左侧的分布）
+func (r *logRepository) queryHistogramFacets(ctx context.Context, where string, args []any) ([]log.ServiceCount, []log.NamespaceCount, error) {
+	svcQ, nsQ := histogramFacetsQueries(where)
+	services := []log.ServiceCount{}
+	rows, err := r.client.Query(ctx, svcQ, args...)
+	if err != nil {
+		return nil, nil, fmt.Errorf("query histogram services: %w", err)
+	}
+	for rows.Next() {
+		var c log.ServiceCount
+		if err := rows.Scan(&c.Service, &c.Count); err != nil {
+			rows.Close()
+			return nil, nil, fmt.Errorf("scan histogram services: %w", err)
+		}
+		services = append(services, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	namespaces := []log.NamespaceCount{}
+	nsRows, err := r.client.Query(ctx, nsQ, args...)
+	if err != nil {
+		return nil, nil, fmt.Errorf("query histogram namespaces: %w", err)
+	}
+	defer nsRows.Close()
+	for nsRows.Next() {
+		var c log.NamespaceCount
+		if err := nsRows.Scan(&c.Namespace, &c.Count); err != nil {
+			return nil, nil, fmt.Errorf("scan histogram namespaces: %w", err)
+		}
+		namespaces = append(namespaces, c)
+	}
+	return services, namespaces, nsRows.Err()
+}
+
+// histogramPoints 把（时间, 级别, 条数）的桶按时间合成一点一行，并算出总数与各级别条数
+func histogramPoints(buckets []log.HistogramBucket) ([]log.HistogramPoint, int64, log.LevelCounts) {
+	points := []log.HistogramPoint{}
+	index := map[int64]int{}
+	var total int64
+	var levels log.LevelCounts
+	for _, b := range buckets {
+		key := b.Timestamp.UnixMilli()
+		i, ok := index[key]
+		if !ok {
+			i = len(points)
+			index[key] = i
+			points = append(points, log.HistogramPoint{Timestamp: b.Timestamp})
+		}
+		points[i].Add(b.Severity, b.Count)
+		levels.Add(b.Severity, b.Count)
+		total += b.Count
+	}
+	sort.Slice(points, func(i, j int) bool { return points[i].Timestamp.Before(points[j].Timestamp) })
+	return points, total, levels
 }
 
 // histogramBucketSeconds 自适应桶间隔：目标 ~30 桶，最小 10 秒
@@ -328,32 +433,92 @@ func histogramBucketSeconds(sinceSeconds int64) int64 {
 	return interval
 }
 
-// GetSummary 获取日志统计摘要（5 分钟窗口）
+// 日志概要的统计口径：时间窗与「什么算 ERROR」。总的 ERROR 计数（SeverityCounts["ERROR"]）与按服务的
+// 错误数都由这两段拼出，同一批日志在两处的数才对得上
+var logSummaryWindow = fmt.Sprintf("Timestamp >= now() - INTERVAL %d SECOND", int64(log.SummaryWindow.Seconds()))
+
+// logErrorCondition 什么算错误：取自 model_v3/log 的级别类别表（与筛选、计数同一份）
+var logErrorCondition = severityInSQL("error")
+
+// severityInSQL 一个级别类别写成 SeverityText IN ('A', 'B')（取值来自固定的类别表，不来自请求）
+func severityInSQL(level string) string {
+	sevs := log.SeveritiesOf(level)
+	quoted := make([]string, len(sevs))
+	for i, s := range sevs {
+		quoted[i] = "'" + s + "'"
+	}
+	return "SeverityText IN (" + strings.Join(quoted, ", ") + ")"
+}
+
+// logSummaryAggQuery 日志概要的聚合：总数 + 各级别计数 + 最新时间
+var logSummaryAggQuery = `
+		SELECT count() AS total,
+		       countIf(` + logErrorCondition + `) AS errors,
+		       countIf(` + severityInSQL("warn") + `) AS warns,
+		       countIf(SeverityText = 'INFO') AS infos,
+		       countIf(SeverityText = 'DEBUG') AS debugs,
+		       max(Timestamp) AS latest_at
+		FROM otel_logs
+		WHERE ` + logSummaryWindow + `
+	`
+
+// logTopServicesQuery 日志量最多的 10 个服务
+var logTopServicesQuery = `
+		SELECT ServiceName, count() AS cnt
+		FROM otel_logs
+		WHERE ` + logSummaryWindow + `
+		GROUP BY ServiceName
+		ORDER BY cnt DESC
+		LIMIT 10
+	`
+
+// maxLogNamespaces 日志概要里按命名空间的条数最多带几个命名空间
+const maxLogNamespaces = 20
+
+// logNamespacesQuery 按命名空间的日志条数（命名空间与 APM 服务同一取法），同数时按名字排
+var logNamespacesQuery = `
+		SELECT ` + serviceNamespaceExpr("") + ` AS ns, count() AS cnt
+		FROM otel_logs
+		WHERE ` + logSummaryWindow + `
+		GROUP BY ns
+		ORDER BY cnt DESC, ns
+		LIMIT ` + strconv.Itoa(maxLogNamespaces) + `
+	`
+
+// maxServiceErrors 日志概要里按服务的错误数最多带几个服务（错误数最多的前几名），控制快照大小
+const maxServiceErrors = 50
+
+// serviceErrorsQuery 按服务的 ERROR 日志数：错误数最多的前 maxServiceErrors 个服务，同数时按名字排（截断处稳定）。
+// 命名空间与 APM 服务同一取法，主控据此拼服务实体键；没有服务名的日志归不到任何服务，不计入
+var serviceErrorsQuery = `
+		SELECT ServiceName, ` + serviceNamespaceExpr("") + ` AS ns, count() AS errors
+		FROM otel_logs
+		WHERE ` + logSummaryWindow + ` AND ` + logErrorCondition + ` AND ServiceName != ''
+		GROUP BY ServiceName, ns
+		ORDER BY errors DESC, ServiceName, ns
+		LIMIT ` + strconv.Itoa(maxServiceErrors) + `
+	`
+
+// GetSummary 获取日志统计摘要（log.SummaryWindow 窗口）
 func (r *logRepository) GetSummary(ctx context.Context) (*log.Summary, error) {
 	summary := &log.Summary{
 		SeverityCounts: make(map[string]int64),
 	}
 
 	// 聚合查询：总数 + 各级别计数 + 最新时间
-	aggQuery := `
-		SELECT count() AS total,
-		       countIf(SeverityText IN ('ERROR', 'SEVERE')) AS errors,
-		       countIf(SeverityText IN ('WARN', 'WARNING')) AS warns,
-		       countIf(SeverityText = 'INFO') AS infos,
-		       countIf(SeverityText = 'DEBUG') AS debugs,
-		       max(Timestamp) AS latest_at
-		FROM otel_logs
-		WHERE Timestamp >= now() - INTERVAL 5 MINUTE
-	`
 	var total, errors, warns, infos, debugs int64
 	var latestAt time.Time
-	err := r.client.QueryRow(ctx, aggQuery).Scan(&total, &errors, &warns, &infos, &debugs, &latestAt)
+	err := r.client.QueryRow(ctx, logSummaryAggQuery).Scan(&total, &errors, &warns, &infos, &debugs, &latestAt)
 	if err != nil {
 		return nil, fmt.Errorf("query log summary: %w", err)
 	}
 
 	summary.TotalEntries = total
-	summary.LatestAt = latestAt
+	// 窗口里没有日志时 max(Timestamp) 是纪元起点（1970-01-01），不是「最新一条」
+	if total > 0 && latestAt.Unix() > 0 {
+		at := latestAt.UTC()
+		summary.LatestAt = &at
+	}
 	if errors > 0 {
 		summary.SeverityCounts["ERROR"] = errors
 	}
@@ -367,25 +532,27 @@ func (r *logRepository) GetSummary(ctx context.Context) (*log.Summary, error) {
 		summary.SeverityCounts["DEBUG"] = debugs
 	}
 
+	// 按服务的错误数（口径同上面的 ERROR 计数）
+	serviceErrors, err := r.queryServiceErrors(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("日志按服务错误数查询: %w", err)
+	}
+	summary.ServiceErrors = serviceErrors
+
 	// Top 10 服务
-	topQuery := `
-		SELECT ServiceName, count() AS cnt
-		FROM otel_logs
-		WHERE Timestamp >= now() - INTERVAL 5 MINUTE
-		GROUP BY ServiceName
-		ORDER BY cnt DESC
-		LIMIT 10
-	`
-	rows, err := r.client.Query(ctx, topQuery)
+	rows, err := r.client.Query(ctx, logTopServicesQuery)
 	if err != nil {
 		return nil, fmt.Errorf("日志 Top 服务查询: %w", err)
 	}
 	defer rows.Close()
 
+	skips := newScanSkips("logTopServices")
+	defer skips.report()
 	for rows.Next() {
 		var sc log.ServiceCount
 		if err := rows.Scan(&sc.Service, &sc.Count); err != nil {
-			break
+			skips.add(err)
+			continue
 		}
 		summary.TopServices = append(summary.TopServices, sc)
 	}
@@ -393,5 +560,63 @@ func (r *logRepository) GetSummary(ctx context.Context) (*log.Summary, error) {
 		summary.TopServices = []log.ServiceCount{}
 	}
 
+	byNamespace, err := r.queryLogNamespaces(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("日志按命名空间查询: %w", err)
+	}
+	summary.ByNamespace = byNamespace
+
 	return summary, nil
+}
+
+// queryLogNamespaces 按命名空间的日志条数；查询成功但没有行时返回空切片
+func (r *logRepository) queryLogNamespaces(ctx context.Context) ([]log.NamespaceCount, error) {
+	rows, err := r.client.Query(ctx, logNamespacesQuery)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	skips := newScanSkips("logNamespaces")
+	defer skips.report()
+	result := []log.NamespaceCount{}
+	for rows.Next() {
+		var nc log.NamespaceCount
+		if err := rows.Scan(&nc.Namespace, &nc.Count); err != nil {
+			skips.add(err)
+			continue
+		}
+		result = append(result, nc)
+	}
+	return result, rows.Err()
+}
+
+// queryServiceErrors 按服务的 ERROR 日志数（serviceErrorsQuery）
+func (r *logRepository) queryServiceErrors(ctx context.Context) ([]log.ServiceErrorCount, error) {
+	rows, err := r.client.Query(ctx, serviceErrorsQuery)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	skips := newScanSkips("queryServiceErrors")
+	defer skips.report()
+	return scanServiceErrors(rows, skips)
+}
+
+// scanServiceErrors 逐行读出按服务的错误数，解析不了的行跳过并记入 skips。
+// 查询成功但没有行时返回空切片：空 = 没有服务出错，nil 留给「没有这项数据」（旧版 Agent）
+func scanServiceErrors(rows *sql.Rows, skips *scanSkips) ([]log.ServiceErrorCount, error) {
+	result := []log.ServiceErrorCount{}
+	for rows.Next() {
+		var se log.ServiceErrorCount
+		if err := rows.Scan(&se.Service, &se.Namespace, &se.Count); err != nil {
+			skips.add(err)
+			continue
+		}
+		result = append(result, se)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return result, nil
 }

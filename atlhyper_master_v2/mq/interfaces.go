@@ -22,6 +22,7 @@ var (
 	ErrUnknownTopic = contract.ErrUnknownTopic
 	ErrQueueFull    = contract.ErrQueueFull
 	ErrWaitTimeout  = contract.ErrWaitTimeout
+	ErrNotDelivered = contract.ErrNotDelivered
 )
 
 // Producer 指令发送端 (上层: Gateway/Service 使用)

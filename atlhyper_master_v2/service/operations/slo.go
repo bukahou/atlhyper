@@ -4,6 +4,7 @@ package operations
 
 import (
 	"context"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -28,12 +29,15 @@ func (s *SLOService) UpsertSLOTarget(ctx context.Context, req *model.UpdateSLOTa
 	if req.WindowDays <= 0 {
 		req.WindowDays = defaultSLOWindowDays
 	}
+	now := time.Now().UTC()
 	target := &database.SLOTarget{
 		ClusterID:          req.ClusterID,
 		Host:               req.Host,
 		WindowDays:         req.WindowDays,
 		AvailabilityTarget: req.AvailabilityTarget,
 		P95LatencyTarget:   req.P95LatencyTarget,
+		CreatedAt:          now, // 已有的那条保留第一次的创建时间（只改 updated_at）
+		UpdatedAt:          now,
 	}
 	return s.sloRepo.UpsertTarget(ctx, target)
 }

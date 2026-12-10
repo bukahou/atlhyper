@@ -1,0 +1,255 @@
+// atlhyper_master_v2/model/service_view.go
+// 新界面的服务列表（GET /api/v2/observe/services）：每行是前端可直接渲染的形态，按影响排序
+package model
+
+// 服务的状态代码（ViewStatus.Code）
+const (
+	ServiceSlow     = "slow"     // 自己有异常信号（延迟 / 错误率偏离基线）
+	ServiceAffected = "affected" // 自己没有异常信号，风险是依赖传过来的
+	ServiceOK       = "ok"
+	ServiceUnknown  = "unknown" // AIOps 还没有这个服务的风险数据
+)
+
+// 依赖图入口（域名）节点的状态代码：最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标；
+// 达标为 ServiceOK，这 5 分钟没有请求或目标没读到为 ServiceUnknown
+const (
+	EntryErrorsOverTarget = "errors_over_target" // 错误率超过目标（可用性低于目标）
+	EntrySlowOverTarget   = "slow_over_target"   // 错误率在目标内，P95 超过目标
+)
+
+// ServiceListView 服务列表
+type ServiceListView struct {
+	// Items 链路数据里的服务，按影响排序
+	Items []ServiceRow `json:"items"`
+	// Untraced 没有链路数据的服务：带选择器、链路里没有的 K8s Service，背后是同一个工作负载的并成一行，按命名空间、名字排序
+	Untraced []ServiceRow `json:"untraced"`
+	// Facets 只数 Items
+	Facets ServiceFacets `json:"facets"`
+	// SeriesStepSeconds 每行迷你曲线每点覆盖多长（秒）
+	SeriesStepSeconds int64 `json:"seriesStepSeconds"`
+	// Window 数与曲线取的哪段时间
+	Window DataWindow `json:"window"`
+}
+
+// ServiceRow 一个服务：链路数据里的服务，或带选择器的 K8s Service（最近 15 分钟的数）
+type ServiceRow struct {
+	Name      string `json:"name"`
+	Namespace string `json:"namespace"`
+	// Traced 有没有链路数据；没有时请求量、错误率、延迟都是 0，曲线为空
+	Traced   bool    `json:"traced"`
+	RPS      float64 `json:"rps"`
+	ErrorPct float64 `json:"errorPct"` // 0–100
+	P50Ms    float64 `json:"p50Ms"`
+	P95Ms    float64 `json:"p95Ms"`
+	P99Ms    float64 `json:"p99Ms"`
+	// Pods 服务的 Pod（按 ClusterSnapshot.ResolveService 认）；认不出时为 null
+	Pods   *ServicePods  `json:"pods"`
+	Series ServiceSeries `json:"series"`
+	Status ViewStatus    `json:"status"`
+	// IncidentID 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串
+	IncidentID string `json:"incidentId"`
+	// AlsoServices 没有链路数据的服务按背后的工作负载并成一行时，同一个工作负载的其它 K8s Service（按名字排）；
+	// 没有并的、链路里的服务为空数组
+	AlsoServices []string `json:"alsoServices"`
+}
+
+// ServiceSeries 与列表同一个时间窗的分桶曲线（约 30 点，桶长见 ServiceListView.SeriesStepSeconds；没有时为空数组）
+type ServiceSeries struct {
+	RPS   []float64 `json:"rps"`
+	P95Ms []float64 `json:"p95Ms"`
+}
+
+// ServiceFacets 列表顶上的筛选标签与个数
+type ServiceFacets struct {
+	Namespaces []NamespaceFacet `json:"namespaces"`
+}
+
+// NamespaceFacet 一个命名空间里有几个服务
+type NamespaceFacet struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// ServiceDetailView 一个服务的详情（GET /api/v2/observe/services/{namespace}/{name}）
+type ServiceDetailView struct {
+	Service ServiceRow `json:"service"`
+	// Workload 服务的 Deployment / StatefulSet / DaemonSet（按 ClusterSnapshot.ResolveService 认，Name 是 K8s 里的名字）；认不出时为 null
+	Workload *ServiceWorkload    `json:"workload"`
+	Series   ServiceDetailSeries `json:"series"`
+	// Operations 接口，按 P95 从慢到快
+	Operations []ServiceOperation `json:"operations"`
+	// Callers 谁调用它（按每秒调用数）；Callees 它调用谁（按时间占比）
+	Callers []ServiceCall `json:"callers"`
+	Callees []ServiceCall `json:"callees"`
+	// Events 工作负载、它的 ReplicaSet 与 Pod 的 K8s 事件，新的在前
+	Events []EventLog `json:"events"`
+	// Abnormal 概览「不正常的指标」：引擎按基线判出的异常（值已换成显示单位）；没有时为空数组
+	Abnormal []ServiceAbnormalMetric `json:"abnormal"`
+	// Ranges 每项有基线的指标平时的范围（不只异常的），按指标名排序
+	Ranges []ServiceMetricRange `json:"ranges"`
+	// EntryHosts 转到这个服务的对外入口（域名，排序；与目标线同一套对应规则）；不是入口背后的服务时为空数组
+	EntryHosts []string `json:"entryHosts"`
+	// LatencyTarget 延迟图的目标线：转到它的对外域名里最紧的 P95 目标（与 SLO 页同一套取法）；没有域名转到它时为 null
+	LatencyTarget *ServiceLatencyTarget `json:"latencyTarget"`
+	// Usage 「自己的资源」：Pod 现在的 CPU 与内存占上限的比例
+	Usage ServiceUsage `json:"usage"`
+}
+
+// ServiceAbnormalMetric 一项不正常的指标：现在的值与平时的值（基线），unit 为 pct / ms / rps / count
+type ServiceAbnormalMetric struct {
+	Metric   string  `json:"metric"` // 引擎的指标名（如 apm_error_rate、apm_p99_latency），前端按语言文件写成话
+	Unit     string  `json:"unit"`
+	Current  float64 `json:"current"`
+	Baseline float64 `json:"baseline"`
+}
+
+// ServiceMetricRange 一项指标平时的范围：基线 ± 3σ（与引擎判异常同一个阈值），已换成显示单位，下限不低于 0
+type ServiceMetricRange struct {
+	Metric   string  `json:"metric"`
+	Unit     string  `json:"unit"`
+	Baseline float64 `json:"baseline"`
+	Low      float64 `json:"low"`
+	High     float64 `json:"high"`
+	// Learning 点数还不够（前 LearnAfter 个点只学习不判异常），范围仅供参考
+	Learning   bool  `json:"learning"`
+	Samples    int64 `json:"samples"`
+	LearnAfter int   `json:"learnAfter"`
+}
+
+// ServiceLatencyTarget 服务的延迟目标与它来自哪个域名
+type ServiceLatencyTarget struct {
+	Host  string  `json:"host"`
+	P95Ms float64 `json:"p95Ms"`
+}
+
+// ServiceDetailSeries 与详情同一个时间窗的分桶曲线，每点是那一桶里的请求（At 是 UTC 的 RFC 3339，桶的起点；桶长 StepSeconds）
+type ServiceDetailSeries struct {
+	StepSeconds int64     `json:"stepSeconds"`
+	At          []string  `json:"at"`
+	RPS         []float64 `json:"rps"`
+	ErrorPct    []float64 `json:"errorPct"`
+	P50Ms       []float64 `json:"p50Ms"`
+	P95Ms       []float64 `json:"p95Ms"`
+	P99Ms       []float64 `json:"p99Ms"`
+	// P99Band 延迟图上 P99 平时的范围（基线里只有 P99）；冷启动时 Learning（页面不画带）；没有基线时为 null
+	P99Band *ServiceMetricRange `json:"p99Band"`
+}
+
+// ServiceUsage 这个服务的 Pod 现在的用量占上限的比例（快照里的 metrics-server 用量，按服务名对应规则认 Pod）
+type ServiceUsage struct {
+	// CPU / Memory 占上限最高的那个 Pod；没有 Pod 同时有用量和上限时为 null
+	CPU    *ServiceUsageTop `json:"cpu"`
+	Memory *ServiceUsageTop `json:"memory"`
+	// TightPct 用到上限的这个百分比算顶着上限（与容量页「顶着上限」同一个线）
+	TightPct float64 `json:"tightPct"`
+}
+
+// ServiceUsageTop 占上限最高的 Pod 与占比（一位小数）
+type ServiceUsageTop struct {
+	Pod string  `json:"pod"`
+	Pct float64 `json:"pct"`
+}
+
+// ServiceWorkload 服务背后的工作负载（配置页签用）
+type ServiceWorkload struct {
+	Kind       string                 `json:"kind"` // deployment / statefulset / daemonset
+	Name       string                 `json:"name"`
+	Ready      int32                  `json:"ready"`
+	Desired    int32                  `json:"desired"`
+	Containers []ServiceContainerSpec `json:"containers"`
+	ConfigMaps []string               `json:"configMaps"` // 挂载或引用的 ConfigMap 名字
+	EnvCount   int                    `json:"envCount"`
+}
+
+// ServiceContainerSpec 一个容器的镜像与资源申请 / 上限（K8s 的写法，如 200m、512Mi；没写为空串）
+type ServiceContainerSpec struct {
+	Name          string `json:"name"`
+	Image         string `json:"image"`
+	CPURequest    string `json:"cpuRequest"`
+	CPULimit      string `json:"cpuLimit"`
+	MemoryRequest string `json:"memoryRequest"`
+	MemoryLimit   string `json:"memoryLimit"`
+	// Envs 环境变量：字面值没有 workload.env.read 时由网关剥掉并标 valueHidden；引用（valueFrom）照给
+	Envs []DetailEnv `json:"envs"`
+	// EnvFromSecrets 用 envFrom 整份引用的 Secret 的名字（去重，按出现顺序）：它们的键名就是环境变量名，
+	// 只给能看 Secret 的人，这里不展开、不算进 EnvCount；没有为空数组
+	EnvFromSecrets []string `json:"envFromSecrets"`
+}
+
+// ServiceOperation 一个接口（最近 15 分钟）
+type ServiceOperation struct {
+	Name     string  `json:"name"`
+	RPS      float64 `json:"rps"`
+	ErrorPct float64 `json:"errorPct"`
+	P50Ms    float64 `json:"p50Ms"`
+	P95Ms    float64 `json:"p95Ms"`
+	P99Ms    float64 `json:"p99Ms"`
+}
+
+// ServiceCall 一条调用关系的另一端
+type ServiceCall struct {
+	Name      string  `json:"name"`
+	Namespace string  `json:"namespace"` // 数据库等非服务节点为空串
+	Type      string  `json:"type"`      // service / database
+	RPS       float64 `json:"rps"`
+	AvgMs     float64 `json:"avgMs"`
+	ErrorPct  float64 `json:"errorPct"`
+	// TimeSharePct 只有 callees 有意义：它处理请求的时间里花在这个下游上的占比（0–100）
+	TimeSharePct float64 `json:"timeSharePct"`
+}
+
+// 依赖图的层（从左到右）
+const (
+	MapTierEntry = "entry" // 对外的入口（Ingress 的域名）
+	MapTierEdge  = "edge"  // 入口直接转给的服务（网关与前端）
+	MapTierApp   = "app"   // 其余服务
+	MapTierData  = "data"  // 数据库
+)
+
+// ServiceMapView 依赖图（GET /api/v2/observe/services/map）
+type ServiceMapView struct {
+	Nodes []ServiceMapNode `json:"nodes"`
+	Edges []ServiceMapEdge `json:"edges"`
+	// Hosts 按 K8s 节点归组的服务（「显示所在节点」用）：有异常的服务多的节点在前
+	Hosts []ServiceMapHost `json:"hosts"`
+}
+
+// ServiceMapHost 一个 K8s 节点与跑在它上面的服务
+type ServiceMapHost struct {
+	Node       string   `json:"node"`
+	ServiceIDs []string `json:"serviceIds"` // 方块的 id
+	Troubled   int      `json:"troubled"`   // 其中状态不是正常（warn / crit）的个数
+}
+
+// ServiceMapNode 一个方块
+type ServiceMapNode struct {
+	ID        string `json:"id"`
+	Kind      string `json:"kind"` // entry / service / database
+	Tier      string `json:"tier"`
+	Name      string `json:"name"`
+	Namespace string `json:"namespace"` // 入口与数据库为空串
+	// 入口没有链路统计，三个数为 0（入口的状态另按 SLO 目标判，见 EntryErrorsOverTarget）
+	RPS      float64    `json:"rps"`
+	ErrorPct float64    `json:"errorPct"`
+	P95Ms    float64    `json:"p95Ms"`
+	Status   ViewStatus `json:"status"`
+	// IncidentID 它是某起进行中事件的源头时为那起事件的编号，否则为空串
+	IncidentID string `json:"incidentId"`
+	// NodeNames 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组
+	NodeNames []string `json:"nodeNames"`
+	// Depth 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算），
+	// 最多 4 列；其余层为 0
+	Depth int `json:"depth"`
+}
+
+// ServiceMapEdge 一条调用（入口 → 服务的边只有 source / target）
+type ServiceMapEdge struct {
+	Source       string  `json:"source"`
+	Target       string  `json:"target"`
+	RPS          float64 `json:"rps"`
+	TimeSharePct float64 `json:"timeSharePct"`
+	// Tone 目标自己有异常信号时取目标的颜色（这条线要亮），否则为 ok
+	Tone Tone `json:"tone"`
+	// OnIncidentPath 从入口一路调到某起进行中事件的源头的那几条线（出事的那条路径）
+	OnIncidentPath bool `json:"onIncidentPath"`
+}

@@ -1,0 +1,182 @@
+// atlhyper_master_v2/aiops/enricher/timeline_text.go
+// 时间线、同时段事件写成给人读的话：库里的原文带状态码（incident、critical）与 JSON（认领、方案），
+// 原样给模型会被抄进调查与复盘的正文
+package enricher
+
+import (
+	"fmt"
+
+	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/ai/budget"
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/incident"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/truncate"
+)
+
+// timelineText 时间线一条写成一句话（按结构化读回的种类写；检测记录的原文本来就是给人读的信号说明）
+func timelineText(row *database.AIOpsIncidentTimeline) string {
+	if row.EventType == aiops.TimelineAnomalyDetected {
+		return "发现异常：" + truncate.Runes(row.Detail, 200, "...")
+	}
+	it := incident.TimelineItemOf(row)
+	risk := ""
+	if it.Risk != nil {
+		risk = fmt.Sprintf("（风险分 %d）", *it.Risk)
+	}
+	switch it.Kind {
+	case aiops.TimelineItemCreated:
+		return "开立事件"
+	case aiops.TimelineItemEscalated:
+		return "升级为事件中" + risk
+	case aiops.TimelineItemSeverityRaised:
+		return "严重度升到 " + aiops.SeverityLabel(it.Severity) + risk
+	case aiops.TimelineItemRecoveryStarted:
+		if it.Reason == incident.TimelineReasonSubjectDeleted {
+			return "对象已删除，进入恢复观察"
+		}
+		return "风险回落，进入恢复观察" + risk
+	case aiops.TimelineItemRecurred:
+		return "复发" + risk
+	case aiops.TimelineItemClosed:
+		return "恢复观察期满，事件关闭"
+	case aiops.TimelineItemClosedStale:
+		return "主体长时间没有数据（对象已删除或 Agent 断连），事件关闭"
+	case aiops.TimelineItemClaimed:
+		return who(it.Actor) + " 认领了这起事件"
+	case aiops.TimelineItemHandedOff:
+		text := who(it.Actor) + " 把事件转给 " + who(it.Target)
+		if it.Note != "" {
+			text += "（留言：" + it.Note + "）"
+		}
+		return text
+	case aiops.TimelineItemReleased:
+		return who(it.Actor) + " 放手了这起事件"
+	case aiops.TimelineItemFollowedBy:
+		if f := it.FollowedBy; f != nil {
+			return fmt.Sprintf("恢复后稳定了 %s 又出问题（超过 %s 算新的一起），另开了一起事件 %s，这一起到此结束",
+				formatDuration(f.StableSeconds), formatDuration(int64(f.RecurWithinSeconds)), f.NextIncidentID)
+		}
+	case aiops.TimelineItemInvestigationSkipped:
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipGrouped {
+			return groupedSkipText(it.Skip)
+		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipTestTool {
+			return "按设置这一起不自动调查（可以手动调查）"
+		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipBudget && it.Skip.Budget != nil {
+			b := it.Skip.Budget
+			return fmt.Sprintf("额度用完了，没有自动做%s（%s的%s上限）", budgetWords[b.Role], budgetWords[b.Period], budgetWords[b.Limit])
+		}
+		if it.Skip != nil && it.Skip.Scope == aiops.InvestigationScopeSubject {
+			return fmt.Sprintf("新开的这一起没有自动调查：同一对象、同一条检测 24 小时内已自动调查 %d 次（跨事件算）", it.Skip.Runs)
+		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipDailyCap {
+			return fmt.Sprintf("复发了，没有重新自动调查：24 小时内已自动调查 %d 次", it.Skip.Runs)
+		}
+		return "复发了，没有重新自动调查：距上次自动调查还在间隔内"
+	case aiops.TimelineItemInvestigationFailed:
+		if f := it.Failure; f != nil {
+			return failedTimelineText(f, it.Actor, it.Note)
+		}
+	case aiops.TimelineItemConditionMatched:
+		if d := it.Detector; d != nil {
+			return fmt.Sprintf("自带检测「%s」（%s）命中，并进这起事件（严重度 %s）", model.DetectorLabel(d.Key), d.Target, aiops.SeverityLabel(it.Severity))
+		}
+		return fmt.Sprintf("告警条件「%s」命中，并进这起事件（严重度 %s）", it.Condition, aiops.SeverityLabel(it.Severity))
+	}
+	if it.Plan != nil {
+		return planTimelineText(it)
+	}
+	return truncate.Runes(it.Detail, 200, "...")
+}
+
+// planTimelineText 方案那几条时间线（改什么写叫法，结果写说明代码的意思）
+func planTimelineText(it aiops.IncidentTimelineItem) string {
+	if it.Plan.Change == model.ChangeCaptureProfile {
+		return captureTimelineText(it)
+	}
+	change := "（" + model.PlanChangeLabel(it.Plan.Change) + "）"
+	switch it.Kind {
+	case aiops.TimelinePlanApproved:
+		if it.Actor == planActorSystem {
+			return "AtlHyper 按白名单自己执行了方案" + change
+		}
+		return who(it.Actor) + " 批准了方案，开始执行" + change
+	case aiops.TimelinePlanExecuted:
+		text := "方案执行完成，开始观察" + change
+		if it.Plan.Code != "" {
+			text += "：" + planCodeText(it.Plan.Code)
+		}
+		return text
+	case aiops.TimelinePlanSucceeded:
+		return "方案观察期满，达标，改动保留" + change
+	case aiops.TimelinePlanRolledBack:
+		return "方案没达标，已改回原值" + change
+	case aiops.TimelinePlanRollbackFailed:
+		return "方案没达标，改回原值也失败了" + change
+	}
+	text := "方案失败" + change
+	if it.Plan.Code != "" {
+		text += "：" + planCodeText(it.Plan.Code)
+	}
+	return text
+}
+
+// captureTimelineText 抓剖析的方案（只读：没有观察、没有达标与改回）
+func captureTimelineText(it aiops.IncidentTimelineItem) string {
+	target := it.Plan.Namespace + "/" + it.Plan.Name
+	switch it.Kind {
+	case aiops.TimelinePlanApproved:
+		if it.Actor == planActorSystem {
+			return "AtlHyper 按白名单自己抓了一次协程剖析（" + target + "）"
+		}
+		return who(it.Actor) + " 批准抓一次协程剖析（" + target + "）"
+	case aiops.TimelinePlanSucceeded:
+		return "抓到了协程剖析（" + target + "）"
+	}
+	text := "没抓到协程剖析（" + target + "）"
+	if it.Plan.Code != "" {
+		text += "：" + planCodeText(it.Plan.Code)
+	}
+	return text
+}
+
+// failedTimelineText 调查没有完成：自动的写「自动调查」，人点的写谁点的与补充说明；原因写说法，不给错误码
+func failedTimelineText(f *aiops.InvestigationFailure, actor, note string) string {
+	reason := ai.ErrorSummary(f.ErrorCode)
+	if f.Auto {
+		return "自动调查没有完成：" + reason
+	}
+	text := who(actor) + " 发起的调查没有完成：" + reason
+	if note != "" {
+		text += "（补充说明：" + note + "）"
+	}
+	return text
+}
+
+// budgetWords 额度用完那一条给模型的叫法：用途、周期、哪一项（不给代码）
+var budgetWords = map[string]string{
+	ai.RoleBackground: "后台分析", ai.RoleAnalysis: "深度分析",
+	budget.PeriodDaily: "每天", budget.PeriodMonthly: "每月",
+	budget.LimitCalls: "调用次数", budget.LimitInputTokens: "输入 token", budget.LimitOutputTokens: "输出 token",
+}
+
+// who 操作人；记录里没有名字时写「有人」
+func who(name string) string {
+	if name == "" {
+		return "有人"
+	}
+	return name
+}
+
+// concurrentLine 同时段的一起事件：开始时刻、根因实体、峰值风险、状态（都写叫法）
+func concurrentLine(inc *database.AIOpsIncident) string {
+	risk := "峰值风险 " + riskScore(inc.PeakRisk)
+	if aiops.RiskBasisOf(inc.Source) == aiops.RiskBasisSeverity {
+		risk = "严重度 " + aiops.SeverityLabel(inc.Severity) + "（条件定的）"
+	}
+	return fmt.Sprintf("  - %s %s | %s | %s\n",
+		stamp(inc.StartedAt), aiops.DescribeEntity(inc.RootCause), risk, aiops.IncidentStateLabel(inc.State))
+}

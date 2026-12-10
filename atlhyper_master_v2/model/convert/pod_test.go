@@ -51,8 +51,8 @@ func TestPodItem_FieldMapping(t *testing.T) {
 	if result.CPUText != "100m" {
 		t.Errorf("CPUText: got %q, want %q", result.CPUText, "100m")
 	}
-	if result.MemoryText != "256Mi" {
-		t.Errorf("MemoryText: got %q, want %q", result.MemoryText, "256Mi")
+	if result.MemoryText != "256 MiB" {
+		t.Errorf("MemoryText: got %q, want %q", result.MemoryText, "256 MiB")
 	}
 	if result.Node != "node-1" {
 		t.Errorf("Node: got %q, want %q", result.Node, "node-1")
@@ -99,71 +99,6 @@ func TestPodItem_DeploymentInference(t *testing.T) {
 				t.Errorf("got %q, want %q", result.Deployment, tt.want)
 			}
 		})
-	}
-}
-
-func TestPodDetail_FieldMapping(t *testing.T) {
-	src := cluster.Pod{
-		Summary: cluster.PodSummary{
-			Name:      "web-pod",
-			Namespace: "production",
-			NodeName:  "node-2",
-			OwnerKind: "Deployment",
-			OwnerName: "web",
-			CreatedAt: time.Date(2025, 2, 1, 8, 0, 0, 0, time.UTC),
-			Age:       "10d",
-		},
-		Spec: cluster.PodSpec{
-			RestartPolicy:      "Always",
-			ServiceAccountName: "default",
-			DNSPolicy:          "ClusterFirst",
-		},
-		Status: cluster.PodStatus{
-			Phase:       "Running",
-			Ready:       "2/2",
-			Restarts:    0,
-			QoSClass:    "Burstable",
-			PodIP:       "10.0.0.5",
-			HostIP:      "192.168.1.1",
-			CPUUsage:    "200m",
-			MemoryUsage: "512Mi",
-		},
-		Containers: []cluster.PodContainerDetail{
-			{
-				Name:                  "app",
-				Image:                 "nginx:1.25",
-				State:                 "running",
-				RestartCount:          0,
-				LastTerminationReason: "OOMKilled",
-			},
-		},
-		Volumes: []cluster.VolumeSpec{
-			{Name: "config", Type: "ConfigMap", Source: "app-config"},
-		},
-	}
-
-	result := PodDetail(&src)
-
-	if result.Controller != "Deployment/web" {
-		t.Errorf("Controller: got %q, want %q", result.Controller, "Deployment/web")
-	}
-	if result.PodIP != "10.0.0.5" {
-		t.Errorf("PodIP: got %q, want %q", result.PodIP, "10.0.0.5")
-	}
-	if result.MemUsage != "512Mi" {
-		t.Errorf("MemUsage: got %q, want %q (renamed from MemoryUsage)", result.MemUsage, "512Mi")
-	}
-	if len(result.Containers) != 1 {
-		t.Fatalf("Containers length: got %d, want 1", len(result.Containers))
-	}
-	if result.Containers[0].LastTerminatedReason != "OOMKilled" {
-		t.Errorf("Container LastTerminatedReason: got %q, want %q", result.Containers[0].LastTerminatedReason, "OOMKilled")
-	}
-	if len(result.Volumes) != 1 {
-		t.Fatalf("Volumes length: got %d, want 1", len(result.Volumes))
-	}
-	if result.Volumes[0].SourceBrief != "app-config" {
-		t.Errorf("Volume SourceBrief: got %q, want %q", result.Volumes[0].SourceBrief, "app-config")
 	}
 }
 

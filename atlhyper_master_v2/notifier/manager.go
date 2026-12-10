@@ -35,7 +35,9 @@ type Config struct {
 
 	HeartbeatCheckInterval time.Duration // 心跳检测间隔；0 = 30 秒
 	HeartbeatOfflineAfter  time.Duration // 心跳多久没更新算离线；0 = 60 秒
-	K8sEventCheckInterval  time.Duration // K8s 事件轮询间隔；0 = 30 秒
+	// HeartbeatEnabled 「Agent 失联」这项自带检测此刻开没开；nil = 开着
+	HeartbeatEnabled      func() bool
+	K8sEventCheckInterval time.Duration // K8s 事件轮询间隔；0 = 30 秒
 
 	// 以下两项只在测试里设置
 	Sender               pipeline.Sender // nil = 按接收人的配置真实发送
@@ -90,6 +92,7 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 		heartbeat: source.NewHeartbeatSource(cfg.Agents, cfg.Repos.Alerts, alertPipeline, source.HeartbeatConfig{
 			CheckInterval: cfg.HeartbeatCheckInterval,
 			OfflineAfter:  cfg.HeartbeatOfflineAfter,
+			Enabled:       cfg.HeartbeatEnabled,
 		}),
 		k8sEvents: source.NewK8sEventSource(cfg.Events, cfg.Repos.Policy, cfg.Repos.Alerts, alertPipeline, source.K8sEventConfig{
 			CheckInterval: cfg.K8sEventCheckInterval,
@@ -139,6 +142,21 @@ func (m *Manager) OnIncidentLink(link aiops.IncidentLink) {
 		root = alert.IncidentFingerprint(link.RootIncidentID)
 	}
 	m.pipeline.SubmitLink(alert.IncidentFingerprint(link.IncidentID), root, link.Subject)
+}
+
+// OnIncidentCoGroup 同一时刻一起出问题的一组多了一个组员（组员的通知合成组的那一条），或组员的事件关闭了：只入队
+func (m *Manager) OnIncidentCoGroup(member aiops.IncidentCoGroupMember) {
+	if member.Closed {
+		m.pipeline.SubmitCoGroupMemberClosed(alert.IncidentFingerprint(member.IncidentID), alert.CoGroupFingerprint(member.GroupID))
+		return
+	}
+	m.pipeline.SubmitCoGroupMember(alert.IncidentFingerprint(member.IncidentID), alert.CoGroupFingerprint(member.GroupID),
+		member.GroupID, member.Subject, member.Rule)
+}
+
+// OnIncidentActivity 事件处理的一步：只入队
+func (m *Manager) OnIncidentActivity(activity aiops.IncidentActivity) {
+	m.pipeline.SubmitNotice(source.ActivityNotice(activity))
 }
 
 // TestReceiver 给指定接收人发一条测试消息。不经过管道：不产生告警，也不留送达记录

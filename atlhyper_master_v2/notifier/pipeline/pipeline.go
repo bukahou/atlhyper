@@ -1,5 +1,6 @@
 // atlhyper_master_v2/notifier/pipeline/pipeline.go
-// 通知管道：告警入队 → 路由 → 静默 → 抑制 → 分组 → 重复提醒 → 发送与重试 → 送达记录
+// 通知管道：告警入队 → 路由 → 静默 → 抑制 → 分组 → 重复提醒 → 发送与重试 → 送达记录。
+// 说明类消息（认领、方案的结果）走旁边一条短路：跟着事件告警路由，直接成批次发出（见 notice.go）
 //
 // 并发模型：全部状态由一个后台协程独占，不加锁。外部只通过 Submit / SubmitDeferred 往有界队列里放东西，
 // 放不进去就丢弃并计数 —— 调用方（快照处理主路径）永远不会被通知拖住。
@@ -46,6 +47,8 @@ const (
 	SuppressedByClusterOffline = "cluster-offline"
 	// SuppressedByRootIncident 抑制原因：拓扑归并里它归到的源头事件的告警正在持续
 	SuppressedByRootIncident = "root-incident"
+	// SuppressedByCoGroup 抑制原因：它与同一时刻一起出问题的几起归成了一组，通知合成组的那一条（见 cogroup.go）
+	SuppressedByCoGroup = "co-group"
 )
 
 // retryBackoff 发送失败后的重试间隔：30 秒、2 分钟、10 分钟；三次重试都失败即放弃
@@ -59,6 +62,8 @@ type Sender interface {
 // Renderer 把一批告警渲染成发给某类接收人的一条消息
 type Renderer interface {
 	Render(receiverType string, items []template.Item, now time.Time) (*channel.Message, error)
+	// RenderNotice 把一条说明渲染成发给某类接收人的一条消息
+	RenderNotice(receiverType string, notice *alert.Notice, now time.Time) (*channel.Message, error)
 }
 
 // Repos 管道读写的仓库
@@ -69,6 +74,7 @@ type Repos struct {
 	Receivers  database.NotifyReceiverRepository
 	Rules      database.NotifyRuleRepository
 	Silences   database.NotifySilenceRepository
+	Notices    database.NotifyNoticeRepository
 }
 
 // Config 管道的依赖与参数。时钟与发送器可替换，便于测试
@@ -86,11 +92,13 @@ type Config struct {
 	SendConcurrency int
 }
 
-// submission 队列里的一项：一条告警，或一个「拿到当前策略后再产出告警」的构造函数
+// submission 队列里的一项：一条告警、一个「拿到当前策略后再产出告警」的构造函数、一条拓扑关联变化，或一条说明
 type submission struct {
-	alert *alert.Alert
-	build func(policy *database.NotifyPolicy) (alert.Alert, bool)
-	link  *linkUpdate
+	alert    *alert.Alert
+	build    func(policy *database.NotifyPolicy) (alert.Alert, bool)
+	link     *linkUpdate
+	coMember *coMemberUpdate
+	notice   *alert.Notice
 }
 
 // linkUpdate 拓扑归并的关联变化：child 归到 root（root 为空 = 解除）。subject 是受影响事件的主体，用于源头消息的影响范围
@@ -128,6 +136,11 @@ type AlertPipeline struct {
 
 	// inhibitors 拓扑归并：受影响告警指纹 → 归到的源头（与受影响主体）。源头告警持续时，受影响告警被抑制
 	inhibitors map[string]linkUpdate
+	// coMembers 同一时刻一起出问题的一组：组员告警指纹 → 组（组员一律不单独发，组合成一条）。
+	// 一组收尾后清掉，最多记 coMemberLimit 个（见 cogroup.go）
+	coMembers     map[string]coMemberUpdate
+	coMemberSeq   uint64
+	coMemberLimit int
 
 	// noReceiverWarnings 「没有任何可用的接收人」日志的限频（按集群）
 	noReceiverWarnings *repeatLogLimiter
@@ -161,6 +174,8 @@ func NewAlertPipeline(cfg Config) *AlertPipeline {
 		groups:          make(map[groupKey]*groupState),
 		batches:         make(map[string]*batchState),
 		inhibitors:      make(map[string]linkUpdate),
+		coMembers:       make(map[string]coMemberUpdate),
+		coMemberLimit:   defaultCoMemberLimit,
 
 		noReceiverWarnings: newRepeatLogLimiter(noReceiverWarnWindow, cfg.Now),
 	}
@@ -229,6 +244,16 @@ func (p *AlertPipeline) SubmitLink(child, root, subject string) bool {
 	return p.offer(submission{link: &linkUpdate{child: child, root: root, subject: subject}})
 }
 
+// SubmitCoGroupMember 提交一条组员变化：member 归进 group（同一时刻一起出问题的一组）。只做入队
+func (p *AlertPipeline) SubmitCoGroupMember(member, group, representative, subject, rule string) bool {
+	return p.offer(submission{coMember: &coMemberUpdate{member: member, group: group, representative: representative, subject: subject, rule: rule}})
+}
+
+// SubmitCoGroupMemberClosed 提交「组员的事件关闭了」：这一组整个收尾后组员表里清掉。只做入队
+func (p *AlertPipeline) SubmitCoGroupMemberClosed(member, group string) bool {
+	return p.offer(submission{coMember: &coMemberUpdate{member: member, group: group, closed: true}})
+}
+
 // Dropped 因队列已满（或管道已停止）而丢弃的提交总数
 func (p *AlertPipeline) Dropped() uint64 { return p.dropped.Load() }
 
@@ -266,8 +291,21 @@ func (p *AlertPipeline) process(item submission) {
 		p.applyLink(*item.link)
 		return
 	}
+	if item.coMember != nil {
+		p.applyCoMember(*item.coMember)
+		return
+	}
 	now := p.now()
 	current, err := p.loadSettings()
+
+	if item.notice != nil {
+		if err != nil {
+			log.Error("读取通知配置失败，本条说明未发送", "incident", item.notice.IncidentID, "kind", item.notice.Kind, "err", err)
+			return
+		}
+		p.dispatchNotice(*item.notice, current, now)
+		return
+	}
 
 	incoming := item.alert
 	if item.build != nil {
@@ -282,7 +320,8 @@ func (p *AlertPipeline) process(item submission) {
 		incoming = &built
 	}
 
-	p.apply(*incoming, now)
+	p.stampCoGroup(incoming)
+	p.apply(*incoming, now, reoccurTimingOf(current))
 	if err != nil {
 		// 告警已经落下，待通知的标记还在：下一轮读到配置后再路由
 		log.Error("读取通知配置失败，稍后重试路由", "err", err)
@@ -295,6 +334,7 @@ func (p *AlertPipeline) process(item submission) {
 func (p *AlertPipeline) tick() {
 	now := p.now()
 	defer p.cleanupIfDue(now)
+	p.pruneCoMembers() // 没有告警时也要清：从来没有告警的组只在这里收尾
 	if p.idle() {
 		return
 	}
@@ -304,7 +344,9 @@ func (p *AlertPipeline) tick() {
 		return
 	}
 	p.refreshHolds(current, now)
+	p.syncCoGroups(now, reoccurTimingOf(current))
 	p.scheduleRepeats(current, now)
+	p.releaseHeldRecoveries(now)
 	p.routePending(current, now)
 	p.flushDueGroups(current, now)
 	p.sendDueBatches(current, now)

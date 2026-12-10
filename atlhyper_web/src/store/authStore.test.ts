@@ -2,6 +2,16 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const getMe = vi.fn();
 vi.mock("@/api/auth", () => ({ getMe: () => getMe() }));
+const logoutSession = vi.fn();
+const sessionClear = vi.fn();
+const sessionSet = vi.fn();
+const sessionRenew = vi.fn();
+let hooks: { isLoggedIn: () => boolean; onRenewed: (s: unknown) => void; onExpired: () => void } | null = null;
+vi.mock("@/api/session", () => ({
+  logoutSession: () => logoutSession(),
+  session: { clear: () => sessionClear(), set: (...a: unknown[]) => sessionSet(...a), renew: () => sessionRenew() },
+  connectSession: (h: typeof hooks) => (hooks = h),
+}));
 
 // node 环境没有 localStorage：给一个内存实现
 const mem = new Map<string, string>();
@@ -14,18 +24,32 @@ globalThis.localStorage = {
   length: 0,
 } as Storage;
 
+mem.set("token", "old-jwt-placeholder");
 const { useAuthStore } = await import("./authStore");
+
+describe("旧版本留下的令牌", () => {
+  it("加载时清掉 localStorage 里的旧令牌", () => {
+    // 模块加载时（上面的 import）已执行；beforeEach 会清 mem，所以这里单独看导入后的那一刻
+    expect(tokenAtImport).toBe(false);
+  });
+});
+
+const tokenAtImport = mem.has("token");
 
 /** 权限列表里有没有这一项（组件里用 useCan 读同一份列表） */
 const hasPermission = (permission: string) =>
   (useAuthStore.getState().permissions as string[]).includes(permission);
 
 const guestMe = { user: null, level: 0, permissions: ["cluster.read", "logs.stats.read"] };
+const alice = { id: 7, username: "alice", displayName: "Alice", email: "", role: 1 };
 
 beforeEach(() => {
   mem.clear();
   getMe.mockReset();
-  useAuthStore.setState({ token: null, user: null, isAuthenticated: false, permissions: [], meLoaded: false });
+  logoutSession.mockReset();
+  sessionClear.mockReset();
+  sessionSet.mockReset();
+  useAuthStore.setState({ user: null, isAuthenticated: false, permissions: [], meLoaded: false });
 });
 
 describe("refreshMe", () => {
@@ -37,19 +61,20 @@ describe("refreshMe", () => {
     expect(hasPermission("logs.read")).toBe(false);
   });
 
-  it("本地有 token 但后端不认（过期 / 禁用）→ 清掉本地登录态", async () => {
-    mem.set("token", "stale");
-    useAuthStore.setState({ token: "stale", isAuthenticated: true });
+  it("本地记着登录但后端不认（过期 / 禁用）→ 清掉本地登录态与内存里的令牌", async () => {
+    mem.set("user", JSON.stringify(alice));
+    useAuthStore.setState({ user: alice, isAuthenticated: true });
     getMe.mockResolvedValue({ data: { data: guestMe } });
     await useAuthStore.getState().refreshMe();
     const st = useAuthStore.getState();
     expect(st.isAuthenticated).toBe(false);
-    expect(st.token).toBeNull();
-    expect(mem.has("token")).toBe(false);
+    expect(st.user).toBeNull();
+    expect(mem.has("user")).toBe(false);
+    expect(sessionClear).toHaveBeenCalled();
   });
 
   it("已登录：用后端的当前用户与权限覆盖本地（角色调整即时反映）", async () => {
-    useAuthStore.setState({ token: "t", isAuthenticated: true });
+    useAuthStore.setState({ user: alice, isAuthenticated: true });
     const user = { id: 7, username: "alice", displayName: "Alice", email: "", role: 1 };
     getMe.mockResolvedValue({ data: { data: { user, level: 1, permissions: ["cluster.read", "logs.read"] } } });
     await useAuthStore.getState().refreshMe();
@@ -63,5 +88,52 @@ describe("refreshMe", () => {
     await useAuthStore.getState().refreshMe();
     expect(useAuthStore.getState().meLoaded).toBe(true);
     expect(hasPermission("logs.read")).toBe(false);
+  });
+});
+
+describe("登录态：令牌不进 localStorage", () => {
+  it("登录成功：访问令牌交给内存保管，本地只记用户", () => {
+    getMe.mockResolvedValue({ data: { data: guestMe } });
+    useAuthStore.getState().setSession({ accessToken: "access-placeholder", expiresIn: 900, user: alice as never });
+    expect(sessionSet).toHaveBeenCalledWith("access-placeholder", 900);
+    expect([...mem.keys()]).toEqual(["user"]);
+    expect([...mem.values()].join()).not.toContain("access-placeholder");
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
+  it("退出：服务端作废成功才清本地；作废不了时报错、登录态不变", async () => {
+    getMe.mockResolvedValue({ data: { data: guestMe } });
+    useAuthStore.setState({ user: alice, isAuthenticated: true });
+    logoutSession.mockResolvedValue(false);
+    await expect(useAuthStore.getState().logout()).rejects.toThrow();
+    expect(useAuthStore.getState().user).not.toBeNull();
+    logoutSession.mockResolvedValue(true);
+    await useAuthStore.getState().logout();
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(sessionClear).toHaveBeenCalled();
+  });
+
+  it("续期换不到（会话模块报过期）：回到访客；换到了更新显示的用户", () => {
+    getMe.mockResolvedValue({ data: { data: guestMe } });
+    useAuthStore.setState({ user: alice, isAuthenticated: true });
+    expect(hooks?.isLoggedIn()).toBe(true);
+    hooks?.onRenewed({ accessToken: "a", expiresIn: 900, user: { ...alice, displayName: "Alice2" } });
+    expect(useAuthStore.getState().user?.displayName).toBe("Alice2");
+    hooks?.onExpired();
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(hooks?.isLoggedIn()).toBe(false);
+  });
+});
+
+describe("外部登录回来", () => {
+  it("用 Cookie 换到访问令牌才算登录完成；换不到为 false", async () => {
+    getMe.mockResolvedValue({ data: { data: guestMe } });
+    sessionRenew.mockResolvedValueOnce("access-placeholder");
+    expect(await useAuthStore.getState().completeExternalLogin()).toBe(true);
+    expect(getMe).toHaveBeenCalled();
+    sessionRenew.mockResolvedValueOnce(null);
+    expect(await useAuthStore.getState().completeExternalLogin()).toBe(false);
+    sessionRenew.mockRejectedValueOnce(new Error("unavailable"));
+    expect(await useAuthStore.getState().completeExternalLogin()).toBe(false);
   });
 });

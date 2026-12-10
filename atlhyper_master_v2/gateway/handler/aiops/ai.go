@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
-	"strings"
+	"time"
 
 	aiPkg "AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -23,11 +23,20 @@ var aiLog = logger.Module("AI-Handler")
 // AIHandler AI Handler
 type AIHandler struct {
 	aiService aiPkg.AIService
+	// conversationRetention 多久没再提问的对话自动删除（<= 0 不清理），随列表下发给页面照着说
+	conversationRetention time.Duration
 }
 
 // NewAIHandler 创建 AIHandler
-func NewAIHandler(aiService aiPkg.AIService) *AIHandler {
-	return &AIHandler{aiService: aiService}
+func NewAIHandler(aiService aiPkg.AIService, conversationRetention time.Duration) *AIHandler {
+	return &AIHandler{aiService: aiService, conversationRetention: conversationRetention}
+}
+
+// conversationListResponse GET /api/v2/ai/conversations
+type conversationListResponse struct {
+	Conversations []*aiPkg.Conversation `json:"conversations"`
+	// RetentionDays 多少天没再提问的对话会自动删除；0 = 不清理
+	RetentionDays int `json:"retentionDays"`
 }
 
 // ==================== 对话管理 ====================
@@ -61,12 +70,12 @@ func (h *AIHandler) createConversation(w http.ResponseWriter, r *http.Request) {
 
 	var req createConversationRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid request body")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "invalid request body")
 		return
 	}
 
 	if req.ClusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id required")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id required")
 		return
 	}
 
@@ -77,7 +86,7 @@ func (h *AIHandler) createConversation(w http.ResponseWriter, r *http.Request) {
 
 	conv, err := h.aiService.CreateConversation(r.Context(), userID, req.ClusterID, title)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteInternalError(w, "新建对话失败", err)
 		return
 	}
 
@@ -97,44 +106,38 @@ func (h *AIHandler) listConversations(w http.ResponseWriter, r *http.Request) {
 
 	convs, err := h.aiService.GetConversations(r.Context(), userID, limit, offset)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteInternalError(w, "读取对话失败", err)
 		return
 	}
+	if convs == nil {
+		convs = []*aiPkg.Conversation{}
+	}
 
-	handler.WriteJSON(w, http.StatusOK, convs)
+	handler.WriteJSON(w, http.StatusOK, conversationListResponse{Conversations: convs, RetentionDays: handler.RetentionDays(h.conversationRetention)})
 }
 
-// ConversationByID 处理 /api/v2/ai/conversations/{id}...
-// GET .../messages: 获取消息, DELETE: 删除对话
-func (h *AIHandler) ConversationByID(w http.ResponseWriter, r *http.Request) {
-	// 解析路径: /api/v2/ai/conversations/{id} 或 /api/v2/ai/conversations/{id}/messages
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/ai/conversations/")
-	parts := strings.SplitN(path, "/", 2)
-
-	if len(parts) == 0 || parts[0] == "" {
-		handler.WriteError(w, http.StatusBadRequest, "conversation id required")
-		return
-	}
-
-	convID, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid conversation id")
-		return
-	}
-
-	// /api/v2/ai/conversations/{id}/messages
-	if len(parts) == 2 && parts[1] == "messages" {
+// ConversationMessages GET /api/v2/ai/conversations/{id}/messages
+func (h *AIHandler) ConversationMessages(w http.ResponseWriter, r *http.Request) {
+	if convID, ok := conversationIDOf(w, r); ok {
 		h.getMessages(w, r, convID)
-		return
 	}
+}
 
-	// /api/v2/ai/conversations/{id}
-	switch r.Method {
-	case http.MethodDelete:
+// DeleteConversation DELETE /api/v2/ai/conversations/{id}
+func (h *AIHandler) DeleteConversation(w http.ResponseWriter, r *http.Request) {
+	if convID, ok := conversationIDOf(w, r); ok {
 		h.deleteConversation(w, r, convID)
-	default:
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
+}
+
+// conversationIDOf 路径里的对话编号；不是正整数时已写出 400
+func conversationIDOf(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	convID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || convID <= 0 {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "invalid conversation id")
+		return 0, false
+	}
+	return convID, true
 }
 
 // getMessages 获取对话消息
@@ -150,7 +153,11 @@ func (h *AIHandler) getMessages(w http.ResponseWriter, r *http.Request, convID i
 		return
 	}
 
-	msgs, err := h.aiService.GetMessages(r.Context(), userID, convID)
+	// 工具结果按看的人现在的权限裁剪（降级后旧对话里看不到的那几步显示原因）
+	level := middleware.GetPrincipal(r.Context()).Level
+	msgs, err := h.aiService.GetMessages(r.Context(), userID, convID, func(p string) bool {
+		return middleware.Allowed(level, middleware.Permission(p))
+	})
 	if err != nil {
 		writeConversationError(w, err)
 		return
@@ -184,6 +191,8 @@ type chatRequest struct {
 	// Alerts 告警分析（与 message 二选一）：只传结构化的告警，提示词由后端按 language 拼
 	Alerts   []prompts.Alert `json:"alerts"`
 	Language string          `json:"language"`
+	// TimeZone 提问人设备的时区（IANA 名）：只附在这一次发给模型的消息里，回答里的时间按它写；不带时回答写明 UTC
+	TimeZone string `json:"timeZone"`
 }
 
 // Chat 处理 /api/v2/ai/chat (SSE 流式响应)
@@ -201,29 +210,43 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 
 	var req chatRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid request body")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "invalid request body")
 		return
 	}
 
 	if req.ConversationID == 0 || (req.Message == "" && len(req.Alerts) == 0) {
-		handler.WriteError(w, http.StatusBadRequest, "conversationId and message (or alerts) required")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "conversationId and message (or alerts) required")
 		return
 	}
 	if len(req.Alerts) > prompts.MaxAlertsPerAnalysis {
-		handler.WriteError(w, http.StatusBadRequest, fmt.Sprintf("alerts 最多 %d 条", prompts.MaxAlertsPerAnalysis))
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, fmt.Sprintf("alerts 最多 %d 条", prompts.MaxAlertsPerAnalysis))
 		return
+	}
+
+	var asker *time.Location
+	if req.TimeZone != "" {
+		loc, err := handler.ParseTimeZone(req.TimeZone)
+		if err != nil {
+			handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "timeZone 要用 IANA 时区名，如 Asia/Tokyo")
+			return
+		}
+		asker = loc
 	}
 
 	// 调用 AIService.Chat
 	// 工具结果会出现在回复里，所以工具按调用者本人的权限过滤（与网关同名接口一致）
-	level := middleware.GetPrincipal(r.Context()).Level
+	principal := middleware.GetPrincipal(r.Context())
+	level := principal.Level
 	ch, err := h.aiService.Chat(r.Context(), &aiPkg.ChatRequest{
 		ConversationID: req.ConversationID,
 		ClusterID:      req.ClusterID,
 		UserID:         userID,
+		Username:       principal.Username,
+		Level:          level,
 		Message:        req.Message,
 		Alerts:         req.Alerts,
 		Language:       req.Language,
+		TimeZone:       asker,
 		Allow: func(p string) bool {
 			return middleware.Allowed(level, middleware.Permission(p))
 		},
@@ -248,12 +271,12 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 // writeConversationError 会话不存在与不属于当前用户同样返回 404（不暴露别人的会话是否存在）
 func writeConversationError(w http.ResponseWriter, err error) {
 	if errors.Is(err, aiPkg.ErrConversationNotFound) {
-		handler.WriteError(w, http.StatusNotFound, err.Error())
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 		return
 	}
 	if errors.Is(err, aiPkg.ErrEmptyMessage) {
-		handler.WriteError(w, http.StatusBadRequest, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		return
 	}
-	handler.WriteError(w, http.StatusInternalServerError, err.Error())
+	handler.WriteInternalError(w, "处理对话失败", err)
 }

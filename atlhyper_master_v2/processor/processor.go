@@ -22,12 +22,19 @@ type Processor interface {
 	ProcessSnapshot(clusterID string, snapshot *cluster.ClusterSnapshot) error
 
 	// ProcessHeartbeat 处理心跳
-	ProcessHeartbeat(clusterID string) error
+	ProcessHeartbeat(clusterID, version string) error
+}
+
+// SnapshotEnricher 快照写入 DataHub 之前补上 Agent 没带全的信息（serviceworkload.Memory：Master 记下的链路服务名对应）。
+// 实现方自己负责持久化，Processor 不碰数据库
+type SnapshotEnricher interface {
+	EnrichSnapshot(clusterID string, snapshot *cluster.ClusterSnapshot)
 }
 
 // processorImpl Processor 实现
 type processorImpl struct {
 	store              datahub.Store
+	enricher           SnapshotEnricher       // nil 时不补
 	onSnapshotReceived func(clusterID string) // 快照接收回调（触发 Event/Metrics/SLO 持久化）
 
 	// 状态追踪（用于变化检测）
@@ -44,7 +51,9 @@ type snapshotCounts struct {
 
 // Config Processor 配置
 type Config struct {
-	Store              datahub.Store
+	Store datahub.Store
+	// Enricher 写入之前补快照；nil 时不补
+	Enricher           SnapshotEnricher
 	OnSnapshotReceived func(clusterID string)
 }
 
@@ -52,6 +61,7 @@ type Config struct {
 func NewProcessor(cfg Config) Processor {
 	return &processorImpl{
 		store:              cfg.Store,
+		enricher:           cfg.Enricher,
 		onSnapshotReceived: cfg.OnSnapshotReceived,
 		lastCounts:         make(map[string]snapshotCounts),
 		lastStale:          make(map[string]string),
@@ -67,6 +77,11 @@ func (p *processorImpl) ProcessSnapshot(clusterID string, snapshot *cluster.Clus
 
 	// 2. 清洗：整份清单副本类注解不进入存储（不依赖上报方已经清理过）
 	snapshot.DropManifestCopyAnnotations()
+
+	// 2.1 补上 Master 记下的（链路服务名对应等），之后读快照的各处看到同一份
+	if p.enricher != nil {
+		p.enricher.EnrichSnapshot(clusterID, snapshot)
+	}
 
 	// 3. 写入 DataHub
 	if err := p.store.SetSnapshot(clusterID, snapshot); err != nil {
@@ -117,11 +132,11 @@ func (p *processorImpl) ProcessSnapshot(clusterID string, snapshot *cluster.Clus
 }
 
 // ProcessHeartbeat 处理心跳
-func (p *processorImpl) ProcessHeartbeat(clusterID string) error {
+func (p *processorImpl) ProcessHeartbeat(clusterID, version string) error {
 	if clusterID == "" {
 		return fmt.Errorf("cluster_id required")
 	}
-	return p.store.UpdateHeartbeat(clusterID)
+	return p.store.UpdateHeartbeat(clusterID, version)
 }
 
 // validateSnapshot 校验快照

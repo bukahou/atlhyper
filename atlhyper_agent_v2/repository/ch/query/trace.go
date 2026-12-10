@@ -4,6 +4,8 @@ package query
 import (
 	"context"
 	"fmt"
+	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -12,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/command"
 )
 
 // traceRepository Trace 查询仓库
@@ -53,16 +56,40 @@ func traceTimeSec(since time.Duration, startTime, endTime string) int64 {
 	return sinceSeconds(since)
 }
 
-// entrySpanRootExpr 生成「入口 span」字段取值表达式（≈ Elastic APM 的 Transaction）。
-//
-// 规则：优先 SpanKind = Server 的最早 span；trace 没有 Server span 时
-// 退化到无父 span 的最早 span。所有需要「trace 的根是谁」的查询必须
-// 用本函数，禁止各自内联变体 —— 2026-08-28 曾因该逻辑作用在被过滤的
-// 残缺集合上，把叶子服务错判成根服务。
-func entrySpanRootExpr(column string) string {
-	server := "argMinIf(" + column + ", Timestamp, SpanKind = " + apm.SQLSpanKindServer + ")"
-	orphan := "argMinIf(" + column + ", Timestamp, ParentSpanId = '')"
-	return "if(" + server + " != '', " + server + ", " + orphan + ")"
+// rootCandidateCols 认根要的列：这条链路全部段的 SpanId，与可能是根的段（入口段或没有父段的段）的
+// 开始时刻、SpanId、父段、服务、操作名。根由 Go 按 apm.PickRoot 认（与链路详情的瀑布图同一个判法），
+// ⛔ 不在 SQL 里按「最早的入口段」认：各节点时钟差几毫秒时会认成下游的入口段。
+// 只收入口段与没有父段的段做候选，聚合时不必带上每一段的全部字段。
+func rootCandidateCols() string {
+	cands := "groupArrayIf((toUnixTimestamp64Nano(Timestamp), SpanId, ParentSpanId, ServiceName, " + operationExpr() + "), " +
+		"SpanKind = " + apm.SQLSpanKindServer + " OR ParentSpanId = '') AS cands"
+	return "groupArray(SpanId) AS ids,\n" +
+		"\t\t       arrayMap(x -> x.1, " + cands + ") AS candTs,\n" +
+		"\t\t       arrayMap(x -> x.2, cands) AS candId,\n" +
+		"\t\t       arrayMap(x -> x.3, cands) AS candParent,\n" +
+		"\t\t       arrayMap(x -> x.4, cands) AS candSvc,\n" +
+		"\t\t       arrayMap(x -> x.5, cands) AS candOp"
+}
+
+// rootColumns rootCandidateCols 的扫描目标
+type rootColumns struct {
+	ids, candID, candParent, candSvc, candOp []string
+	candTs                                   []int64
+}
+
+func (c *rootColumns) dest() []any {
+	return []any{&c.ids, &c.candTs, &c.candID, &c.candParent, &c.candSvc, &c.candOp}
+}
+
+// root 认出的根请求（服务、操作名）；没有候选时为空串
+func (c *rootColumns) root() (service, operation string) {
+	n := min(len(c.candTs), len(c.candID), len(c.candParent), len(c.candSvc), len(c.candOp))
+	cands := make([]apm.RootCandidate, n)
+	for i := range n {
+		cands[i] = apm.RootCandidate{SpanID: c.candID[i], ParentSpanID: c.candParent[i], Service: c.candSvc[i], Operation: c.candOp[i], Timestamp: time.Unix(0, c.candTs[i])}
+	}
+	r, _ := apm.PickRoot(c.ids, cands)
+	return r.Service, r.Operation
 }
 
 // buildListTracesQuery 构造 trace 列表聚合查询。
@@ -79,8 +106,7 @@ func buildListTracesQuery(where, orderBy string, limit int) string {
 	return fmt.Sprintf(`
 		SELECT TraceId,
 		       min(Timestamp) AS ts,
-		       %s AS rootSvc,
-		       %s AS rootOp,
+		       %s,
 		       max(Duration) / 1e6 AS durationMs,
 		       count() AS spanCount,
 		       count(DISTINCT ServiceName) AS serviceCount,
@@ -101,10 +127,20 @@ func buildListTracesQuery(where, orderBy string, limit int) string {
 		GROUP BY TraceId
 		ORDER BY %s
 		LIMIT %d
-	`, entrySpanRootExpr("ServiceName"), entrySpanRootExpr("SpanName"), where, orderBy, limit)
+	`, rootCandidateCols(), where, orderBy, limit)
 }
 
-// ListTraces 查询 Trace 列表（按 TraceId 聚合）
+// traceStatusCondition 状态码条件：statusCode 是具体的码（如 503）时按原值比；
+// 是一类（如 5xx，见 command.TraceStatusClasses）时比首位、且是三位数
+func traceStatusCondition(statusCode string) (string, []any) {
+	attr := httpStatusExpr()
+	if command.TraceStatusClasses[statusCode] {
+		return "startsWith(" + attr + ", ?) AND length(" + attr + ") = 3", []any{statusCode[:1]}
+	}
+	return attr + " = ?", []any{statusCode}
+}
+
+// ListTraces 查询 Trace 列表（按 TraceId 聚合）。statusCode 可以是具体的码，也可以是一类（如 5xx）
 func (r *traceRepository) ListTraces(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sortBy string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {
 	if limit <= 0 {
 		limit = 50
@@ -123,7 +159,7 @@ func (r *traceRepository) ListTraces(ctx context.Context, service, operation str
 		args = append(args, service)
 	}
 	if operation != "" {
-		conditions = append(conditions, "SpanName = ?")
+		conditions = append(conditions, operationExpr()+" = ?") // 操作名与接口统计同一条规则
 		args = append(args, operation)
 	}
 	if minDurationMs > 0 {
@@ -131,11 +167,12 @@ func (r *traceRepository) ListTraces(ctx context.Context, service, operation str
 		args = append(args, int64(minDurationMs*1e6)) // ms → ns
 	}
 	if statusCode != "" {
-		conditions = append(conditions, "SpanAttributes['http.response.status_code'] = ?")
-		args = append(args, statusCode)
+		cond, condArgs := traceStatusCondition(statusCode)
+		conditions = append(conditions, cond)
+		args = append(args, condArgs...)
 	}
 	if method != "" {
-		conditions = append(conditions, "SpanAttributes['http.request.method'] = ?")
+		conditions = append(conditions, spanAttrExpr(apm.AttrHTTPMethod)+" = ?")
 		args = append(args, method)
 	}
 
@@ -158,13 +195,13 @@ func (r *traceRepository) ListTraces(ctx context.Context, service, operation str
 	for rows.Next() {
 		var t apm.TraceSummary
 		var hasErr uint8
-		if err := rows.Scan(
-			&t.TraceId, &t.Timestamp, &t.RootService, &t.RootOperation,
-			&t.DurationMs, &t.SpanCount, &t.ServiceCount, &t.Services, &hasErr,
-			&t.ErrorType, &t.ErrorMessage,
-		); err != nil {
+		var rc rootColumns
+		dest := append([]any{&t.TraceId, &t.Timestamp}, rc.dest()...)
+		dest = append(dest, &t.DurationMs, &t.SpanCount, &t.ServiceCount, &t.Services, &hasErr, &t.ErrorType, &t.ErrorMessage)
+		if err := rows.Scan(dest...); err != nil {
 			continue
 		}
+		t.RootService, t.RootOperation = rc.root()
 		t.HasError = hasErr > 0
 		t.DurationMs = roundTo(t.DurationMs, 2)
 		result = append(result, t)
@@ -186,11 +223,15 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 		       ServiceName, Duration, StatusCode, StatusMessage,
 		       SpanAttributes, ResourceAttributes, Events.Timestamp, Events.Name, Events.Attributes
 		FROM otel_traces
-		WHERE TraceId = ?
+		WHERE TraceId = ? AND Timestamp >= ? AND Timestamp <= ?
 		ORDER BY Timestamp
 	`
 
-	rows, err := r.client.Query(ctx, query, traceID)
+	from, to, err := traceWindow(ctx, r.client, traceID, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.client.Query(ctx, query, traceID, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("get trace detail: %w", err)
 	}
@@ -220,32 +261,12 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 		s.DurationMs = parseDurationNanos(s.Duration)
 		serviceSet[s.ServiceName] = true
 
-		// 解析 HTTP 属性
-		if method := spanAttrs["http.method"]; method != "" {
-			s.HTTP = &apm.SpanHTTP{
-				Method: method,
-				Route:  spanAttrs["http.route"],
-				URL:    spanAttrs["http.url"],
-				Server: spanAttrs["server.address"],
-			}
-			if code := spanAttrs["http.status_code"]; code != "" {
-				fmt.Sscanf(code, "%d", &s.HTTP.StatusCode)
-			}
-			if port := spanAttrs["server.port"]; port != "" {
-				fmt.Sscanf(port, "%d", &s.HTTP.ServerPort)
-			}
-		}
-
-		// 解析 DB 属性
-		if sys := spanAttrs["db.system"]; sys != "" {
-			s.DB = &apm.SpanDB{
-				System:    sys,
-				Name:      spanAttrs["db.name"],
-				Operation: spanAttrs["db.operation"],
-				Table:     spanAttrs["db.sql.table"],
-				Statement: spanAttrs["db.statement"],
-			}
-		}
+		// 属性的新旧名字都认（apm/semconv.go）
+		s.Operation = apm.OperationOf(s.SpanKind, s.SpanName, spanAttrs)
+		s.HTTP = apm.HTTPOf(s.SpanKind, spanAttrs)
+		s.DB = apm.DBOf(spanAttrs)
+		s.RPC = apm.RPCOf(spanAttrs)
+		s.Peer = apm.SpanPeerOf(s.SpanKind, spanAttrs)
 
 		// 解析 Resource 属性
 		s.Resource = apm.SpanResource{
@@ -254,7 +275,7 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 			PodName:        resAttrs["k8s.pod.name"],
 			NodeName:       resAttrs["k8s.node.name"],
 			DeploymentName: resAttrs["k8s.deployment.name"],
-			NamespaceName:  resAttrs["k8s.namespace.name"],
+			NamespaceName:  resAttrs[apm.ResAttrK8sNamespace],
 			ClusterName:    resAttrs["k8s.cluster.name"],
 		}
 
@@ -272,11 +293,11 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 
 		// 从 Events 提取结构化错误信息
 		for _, evt := range s.Events {
-			if evt.Name == "exception" {
+			if evt.Name == apm.EventNameException {
 				s.Error = &apm.SpanError{
-					Type:       evt.Attributes["exception.type"],
-					Message:    evt.Attributes["exception.message"],
-					Stacktrace: evt.Attributes["exception.stacktrace"],
+					Type:       evt.Attributes[apm.AttrExceptionType],
+					Message:    evt.Attributes[apm.AttrExceptionMessage],
+					Stacktrace: evt.Attributes[apm.AttrExceptionStacktrace],
 				}
 				break
 			}
@@ -288,6 +309,8 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 	if len(spans) == 0 {
 		return nil, fmt.Errorf("trace not found: %s", traceID)
 	}
+
+	apm.AttachPeerServices(spans)
 
 	// 错误证据链：用同 trace 的 ERROR 日志为缺少错误详情的 Error span
 	// 回填证据（见 trace_errors.go）。查询失败只损失增强信息，不影响详情。
@@ -301,13 +324,15 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 		}
 	}
 
-	return &apm.TraceDetail{
+	detail := &apm.TraceDetail{
 		TraceId:      traceID,
 		DurationMs:   roundTo(maxDuration, 2),
 		ServiceCount: len(serviceSet),
 		SpanCount:    len(spans),
-		Spans:        spans,
-	}, rows.Err()
+		Spans:        apm.LayoutSpans(spans),
+	}
+	detail.DropGenAIEventContent() // 提示词与回答不经链路详情传出
+	return detail, rows.Err()
 }
 
 // ListServices 查询服务列表（聚合统计）
@@ -322,14 +347,17 @@ func (r *traceRepository) ListServices(ctx context.Context, since time.Duration,
 
 	query := fmt.Sprintf(`
 		SELECT ServiceName,
-		       if(ResourceAttributes['service.namespace'] != '', ResourceAttributes['service.namespace'], if(ResourceAttributes['k8s.namespace.name'] != '', ResourceAttributes['k8s.namespace.name'], 'default')) AS ns,
+		       `+serviceNamespaceExpr("")+` AS ns,
 		       anyLast(ResourceAttributes['deployment.environment']) AS env,
+		       anyLast(ResourceAttributes['k8s.deployment.name']) AS workload,
 		       count() AS spanCount,
-		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) AS errorCount,
-		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
+		       countIf(`+serverFailureCond()+`) AS errorCount,
+		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
 		       avg(Duration) / 1e6 AS avgMs,
-		       quantile(0.50)(Duration) / 1e6 AS p50Ms,
-		       quantile(0.99)(Duration) / 1e6 AS p99Ms,
+		       quantiles(0.50, 0.95, 0.99)(Duration) AS qs,
+		       qs[1] / 1e6 AS p50Ms,
+		       qs[2] / 1e6 AS p95Ms,
+		       qs[3] / 1e6 AS p99Ms,
 		       count() / %d AS rps
 		FROM otel_traces
 		WHERE %s
@@ -342,18 +370,23 @@ func (r *traceRepository) ListServices(ctx context.Context, since time.Duration,
 	}
 	defer rows.Close()
 
+	skips := newScanSkips("listServices")
+	defer skips.report()
 	var result []apm.APMService
 	for rows.Next() {
 		var s apm.APMService
+		var qs []float64
 		if err := rows.Scan(
-			&s.Name, &s.Namespace, &s.Environment, &s.SpanCount, &s.ErrorCount,
-			&s.SuccessRate, &s.AvgDurationMs, &s.P50Ms, &s.P99Ms, &s.RPS,
+			&s.Name, &s.Namespace, &s.Environment, &s.Workload, &s.SpanCount, &s.ErrorCount,
+			&s.SuccessRate, &s.AvgDurationMs, &qs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &s.RPS,
 		); err != nil {
+			skips.add(err)
 			continue
 		}
 		s.SuccessRate = roundTo(s.SuccessRate, 4)
 		s.AvgDurationMs = roundTo(s.AvgDurationMs, 2)
 		s.P50Ms = roundTo(s.P50Ms, 2)
+		s.P95Ms = roundTo(s.P95Ms, 2)
 		s.P99Ms = roundTo(s.P99Ms, 2)
 		s.RPS = roundRPS(s.RPS)
 		result = append(result, s)
@@ -376,17 +409,19 @@ func (r *traceRepository) ListOperations(ctx context.Context, since time.Duratio
 
 	query := fmt.Sprintf(`
 		SELECT ServiceName,
-		       SpanName AS operation,
+		       `+operationExpr()+` AS operation,
 		       count() AS spanCount,
-		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) AS errorCount,
-		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
+		       countIf(`+serverFailureCond()+`) AS errorCount,
+		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
 		       avg(Duration) / 1e6 AS avgMs,
-		       quantile(0.50)(Duration) / 1e6 AS p50Ms,
-		       quantile(0.99)(Duration) / 1e6 AS p99Ms,
+		       quantiles(0.50, 0.95, 0.99)(Duration) AS qs,
+		       qs[1] / 1e6 AS p50Ms,
+		       qs[2] / 1e6 AS p95Ms,
+		       qs[3] / 1e6 AS p99Ms,
 		       count() / %d AS rps
 		FROM otel_traces
 		WHERE %s
-		GROUP BY ServiceName, SpanName
+		GROUP BY ServiceName, operation
 		ORDER BY spanCount DESC
 	`, sec, whereClause)
 
@@ -396,18 +431,23 @@ func (r *traceRepository) ListOperations(ctx context.Context, since time.Duratio
 	}
 	defer rows.Close()
 
+	skips := newScanSkips("listOperations")
+	defer skips.report()
 	var result []apm.OperationStats
 	for rows.Next() {
 		var o apm.OperationStats
+		var qs []float64
 		if err := rows.Scan(
 			&o.ServiceName, &o.OperationName, &o.SpanCount, &o.ErrorCount,
-			&o.SuccessRate, &o.AvgDurationMs, &o.P50Ms, &o.P99Ms, &o.RPS,
+			&o.SuccessRate, &o.AvgDurationMs, &qs, &o.P50Ms, &o.P95Ms, &o.P99Ms, &o.RPS,
 		); err != nil {
+			skips.add(err)
 			continue
 		}
 		o.SuccessRate = roundTo(o.SuccessRate, 4)
 		o.AvgDurationMs = roundTo(o.AvgDurationMs, 2)
 		o.P50Ms = roundTo(o.P50Ms, 2)
+		o.P95Ms = roundTo(o.P95Ms, 2)
 		o.P99Ms = roundTo(o.P99Ms, 2)
 		o.RPS = roundRPS(o.RPS)
 		result = append(result, o)
@@ -431,10 +471,13 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	// 节点: 所有服务
 	serviceQuery := fmt.Sprintf(`
 		SELECT ServiceName,
-		       if(ResourceAttributes['service.namespace'] != '', ResourceAttributes['service.namespace'], if(ResourceAttributes['k8s.namespace.name'] != '', ResourceAttributes['k8s.namespace.name'], 'default')) AS ns,
+		       `+serviceNamespaceExpr("")+` AS ns,
 		       count() / %d AS rps,
-		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
-		       quantile(0.99)(Duration) / 1e6 AS p99Ms
+		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
+		       quantiles(0.95, 0.99)(Duration) AS qs,
+		       qs[1] / 1e6 AS p95Ms,
+		       qs[2] / 1e6 AS p99Ms,
+		       sum(Duration) AS totalNs
 		FROM otel_traces
 		WHERE %s
 		GROUP BY ServiceName, ns
@@ -445,13 +488,19 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	}
 	defer svcRows.Close()
 
+	skips := newScanSkips("GetTopology")
+	defer skips.report()
 	var nodes []apm.TopologyNode
 	nodeSet := make(map[string]bool)
+	// 各服务服务端 span 的时长之和（纳秒），算下游时间占比用
+	ownNs := map[string]float64{}
 
 	for svcRows.Next() {
 		var name, ns string
-		var rps, successRate, p99Ms float64
-		if err := svcRows.Scan(&name, &ns, &rps, &successRate, &p99Ms); err != nil {
+		var rps, successRate, p95Ms, p99Ms, totalNs float64
+		var qs []float64
+		if err := svcRows.Scan(&name, &ns, &rps, &successRate, &qs, &p95Ms, &p99Ms, &totalNs); err != nil {
+			skips.add(err)
 			continue
 		}
 		if ns == "" {
@@ -459,6 +508,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		}
 		id := ns + "/" + name
 		nodeSet[id] = true
+		ownNs[id] = totalNs
 		node := apm.TopologyNode{
 			Id:          id,
 			Name:        name,
@@ -466,6 +516,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 			Type:        "service",
 			RPS:         roundRPS(rps),
 			SuccessRate: roundTo(successRate, 4),
+			P95Ms:       roundTo(p95Ms, 2),
 			P99Ms:       roundTo(p99Ms, 2),
 			Status:      nodeStatus(successRate),
 		}
@@ -489,11 +540,13 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	edgeArgs = append(edgeArgs, timeArgs...)
 
 	edgeQuery := fmt.Sprintf(`
-		SELECT concat(if(t1.ResourceAttributes['service.namespace'] != '', t1.ResourceAttributes['service.namespace'], if(t1.ResourceAttributes['k8s.namespace.name'] != '', t1.ResourceAttributes['k8s.namespace.name'], 'default')), '/', t1.ServiceName) AS source,
-		       concat(if(t2.ResourceAttributes['service.namespace'] != '', t2.ResourceAttributes['service.namespace'], if(t2.ResourceAttributes['k8s.namespace.name'] != '', t2.ResourceAttributes['k8s.namespace.name'], 'default')), '/', t2.ServiceName) AS target,
+		SELECT concat(`+serviceNamespaceExpr("t1")+`, '/', t1.ServiceName) AS source,
+		       concat(`+serviceNamespaceExpr("t2")+`, '/', t2.ServiceName) AS target,
 		       count() AS callCount,
 		       avg(t2.Duration) / 1e6 AS avgMs,
-		       countIf(t2.StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate
+		       quantile(0.95)(t2.Duration) / 1e6 AS p95Ms,
+		       countIf(t2.StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate,
+		       sum(t2.Duration) AS childNs
 		FROM otel_traces t1
 		JOIN otel_traces t2 ON t1.SpanId = t2.ParentSpanId AND t1.TraceId = t2.TraceId
 		WHERE %s
@@ -510,7 +563,9 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	for edgeRows.Next() {
 		var e apm.TopologyEdge
 		var source, target string
-		if err := edgeRows.Scan(&source, &target, &e.CallCount, &e.AvgMs, &e.ErrorRate); err != nil {
+		var childNs float64
+		if err := edgeRows.Scan(&source, &target, &e.CallCount, &e.AvgMs, &e.P95Ms, &e.ErrorRate, &childNs); err != nil {
+			skips.add(err)
 			continue
 		}
 		if !nodeSet[source] || !nodeSet[target] {
@@ -518,8 +573,11 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		}
 		e.Source = source
 		e.Target = target
+		e.RPS = roundRPS(float64(e.CallCount) / float64(sec))
 		e.AvgMs = roundTo(e.AvgMs, 2)
+		e.P95Ms = roundTo(e.P95Ms, 2)
 		e.ErrorRate = roundTo(e.ErrorRate, 4)
+		e.TimeSharePct = timeSharePct(childNs, ownNs[source])
 		edges = append(edges, e)
 	}
 	if edges == nil {
@@ -527,33 +585,42 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	}
 
 	// DB 节点: 从 CLIENT span 中提取数据库调用
-	dbWhere := "SpanKind = " + apm.SQLSpanKindClient + " AND SpanAttributes['db.system'] != ''"
+	dbWhere := "SpanKind = " + apm.SQLSpanKindClient + " AND " + spanAttrExpr(apm.AttrDBSystem) + " != ''"
 	for _, c := range timeConds {
 		dbWhere += " AND " + c
 	}
 
 	dbQuery := fmt.Sprintf(`
 		SELECT ServiceName,
-		       if(ResourceAttributes['service.namespace'] != '', ResourceAttributes['service.namespace'], if(ResourceAttributes['k8s.namespace.name'] != '', ResourceAttributes['k8s.namespace.name'], 'default')) AS ns,
-		       SpanAttributes['db.system'] AS dbSystem,
-		       SpanAttributes['db.name'] AS dbName,
+		       `+serviceNamespaceExpr("")+` AS ns,
+		       `+spanAttrExpr(apm.AttrDBSystem)+` AS dbSystem,
+		       `+spanAttrExpr(apm.AttrDBNamespace)+` AS dbName,
 		       count() AS callCount,
 		       avg(Duration) / 1e6 AS avgMs,
-		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate
+		       quantiles(0.95, 0.99)(Duration) AS qs,
+		       qs[1] / 1e6 AS p95Ms,
+		       qs[2] / 1e6 AS p99Ms,
+		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate,
+		       sum(Duration) AS childNs
 		FROM otel_traces
 		WHERE %s
 		GROUP BY ServiceName, ns, dbSystem, dbName
 	`, dbWhere)
 
 	dbRows, err := r.client.Query(ctx, dbQuery, timeArgs...)
-	if err == nil {
+	if err != nil {
+		// 数据库节点取不到时服务之间的图照样返回，但要留痕
+		skips.add(fmt.Errorf("拓扑数据库节点查询: %w", err))
+	} else {
 		defer dbRows.Close()
 		dbNodeSet := make(map[string]bool)
 		for dbRows.Next() {
 			var svcName, svcNs, dbSystem, dbName string
 			var callCount int64
-			var avgMs, errorRate float64
-			if err := dbRows.Scan(&svcName, &svcNs, &dbSystem, &dbName, &callCount, &avgMs, &errorRate); err != nil {
+			var avgMs, p95Ms, p99Ms, errorRate, childNs float64
+			var qs []float64
+			if err := dbRows.Scan(&svcName, &svcNs, &dbSystem, &dbName, &callCount, &avgMs, &qs, &p95Ms, &p99Ms, &errorRate, &childNs); err != nil {
+				skips.add(err)
 				continue
 			}
 			// 创建 DB 节点
@@ -567,7 +634,8 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 					Type:        "database",
 					RPS:         roundRPS(float64(callCount) / float64(sec)),
 					SuccessRate: roundTo(successRate, 4),
-					P99Ms:       roundTo(avgMs, 2),
+					P95Ms:       roundTo(p95Ms, 2),
+					P99Ms:       roundTo(p99Ms, 2),
 					Status:      nodeStatus(successRate),
 				})
 			}
@@ -575,11 +643,14 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 			svcID := svcNs + "/" + svcName
 			if nodeSet[svcID] {
 				edges = append(edges, apm.TopologyEdge{
-					Source:    svcID,
-					Target:    dbID,
-					CallCount: callCount,
-					AvgMs:     roundTo(avgMs, 2),
-					ErrorRate: roundTo(errorRate, 4),
+					Source:       svcID,
+					Target:       dbID,
+					CallCount:    callCount,
+					RPS:          roundRPS(float64(callCount) / float64(sec)),
+					AvgMs:        roundTo(avgMs, 2),
+					P95Ms:        roundTo(p95Ms, 2),
+					ErrorRate:    roundTo(errorRate, 4),
+					TimeSharePct: timeSharePct(childNs, ownNs[svcID]),
 				})
 			}
 		}
@@ -593,21 +664,29 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	return &apm.Topology{Nodes: nodes, Edges: edges}, nil
 }
 
+// timeSharePct 下游时长之和占调用方服务端时长之和的百分比（0–100，保留一位小数）；调用方没有服务端时长时为 0
+func timeSharePct(childNs, ownNs float64) float64 {
+	if ownNs <= 0 {
+		return 0
+	}
+	return roundTo(math.Min(100, childNs/ownNs*100), 1)
+}
+
 // GetHTTPStats 获取 HTTP 状态码分布
 func (r *traceRepository) GetHTTPStats(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error) {
 	skips := newScanSkips("GetHTTPStats")
 	defer skips.report()
 	timeConds, timeArgs := traceTimeCondition("Timestamp", since, startTime, endTime)
 
-	whereClause := "SpanKind = " + apm.SQLSpanKindServer + " AND SpanAttributes['http.response.status_code'] != '' AND ServiceName = ?"
+	whereClause := "SpanKind = " + apm.SQLSpanKindServer + " AND " + httpStatusExpr() + " != '' AND ServiceName = ?"
 	for _, c := range timeConds {
 		whereClause += " AND " + c
 	}
 
 	query := fmt.Sprintf(`
-		SELECT toInt32OrZero(SpanAttributes['http.response.status_code']) AS statusCode,
-		       SpanAttributes['http.request.method'] AS method,
-		       SpanName AS operation,
+		SELECT toInt32OrZero(`+httpStatusExpr()+`) AS statusCode,
+		       `+spanAttrExpr(apm.AttrHTTPMethod)+` AS method,
+		       `+operationExpr()+` AS operation,
 		       count() AS cnt
 		FROM otel_traces
 		WHERE %s
@@ -643,16 +722,16 @@ func (r *traceRepository) GetDBStats(ctx context.Context, service string, since 
 	defer skips.report()
 	timeConds, timeArgs := traceTimeCondition("Timestamp", since, startTime, endTime)
 
-	whereClause := "SpanKind = " + apm.SQLSpanKindClient + " AND SpanAttributes['db.system'] != '' AND ServiceName = ?"
+	whereClause := "SpanKind = " + apm.SQLSpanKindClient + " AND " + spanAttrExpr(apm.AttrDBSystem) + " != '' AND ServiceName = ?"
 	for _, c := range timeConds {
 		whereClause += " AND " + c
 	}
 
 	query := fmt.Sprintf(`
-		SELECT SpanAttributes['db.system'] AS dbSystem,
-		       SpanAttributes['db.name'] AS dbName,
-		       SpanAttributes['db.operation'] AS operation,
-		       SpanAttributes['db.sql.table'] AS tableName,
+		SELECT `+spanAttrExpr(apm.AttrDBSystem)+` AS dbSystem,
+		       `+spanAttrExpr(apm.AttrDBNamespace)+` AS dbName,
+		       `+spanAttrExpr(apm.AttrDBOperation)+` AS operation,
+		       `+spanAttrExpr(apm.AttrDBCollection)+` AS tableName,
 		       count() AS callCount,
 		       avg(Duration) / 1e6 AS avgMs,
 		       quantile(0.99)(Duration) / 1e6 AS p99Ms,
@@ -688,67 +767,187 @@ func (r *traceRepository) GetDBStats(ctx context.Context, service string, since 
 	return result, rows.Err()
 }
 
-// GetServiceTimeSeries 获取服务时序趋势（ClickHouse 按需聚合）
-//
-// 根据 since 自动选择时间桶大小，目标 60-180 个数据点。
-func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service string, since time.Duration) ([]apm.TimePoint, error) {
+// maxServiceSeriesPoints 一个服务的曲线最多读多少个桶；maxServicesSeriesRows 各服务的曲线一共最多读多少行
+const (
+	maxServiceSeriesPoints = command.MaxHistoryBuckets
+	maxServicesSeriesRows  = 6000
+)
+
+// detailSeriesStep 服务详情曲线的桶长（秒）：随范围变粗，60–180 个点
+func detailSeriesStep(sec int64) int64 {
+	switch {
+	case sec <= 3600:
+		return 60
+	case sec <= 21600:
+		return 300
+	case sec <= 86400:
+		return 900
+	case sec <= 604800:
+		return 3600
+	default:
+		return 14400
+	}
+}
+
+// listSeriesSteps 服务列表迷你曲线可取的桶长（秒）：取整的分钟、小时，页面写得出「每点 6 小时」
+var listSeriesSteps = []int64{60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400}
+
+// listSeriesStep 服务列表迷你曲线的桶长（秒）：不少于范围的 1/30（不超过约 30 个点）的最短一档
+func listSeriesStep(sec int64) int64 {
+	for _, step := range listSeriesSteps {
+		if step*30 >= sec {
+			return step
+		}
+	}
+	return listSeriesSteps[len(listSeriesSteps)-1]
+}
+
+// seriesBounds 时间窗的起止：给了起止时刻时照用，否则到 now 为止 since 那么长
+func seriesBounds(since time.Duration, startTime, endTime string, now time.Time) (time.Time, time.Time) {
+	if startTime != "" && endTime != "" {
+		if startT, err := time.Parse(time.RFC3339Nano, startTime); err == nil {
+			if endT, err := time.Parse(time.RFC3339Nano, endTime); err == nil {
+				return startT, endT
+			}
+		}
+	}
+	return now.Add(-time.Duration(sinceSeconds(since)) * time.Second), now
+}
+
+// bucketSeconds 一个桶在 [from, to] 里实际覆盖的秒数（至少 1 秒）：每秒请求数的分母
+func bucketSeconds(bucket time.Time, step int64, from, to time.Time) float64 {
+	lo, hi := bucket, bucket.Add(time.Duration(step)*time.Second)
+	if from.After(lo) {
+		lo = from
+	}
+	if to.Before(hi) {
+		hi = to
+	}
+	if s := hi.Sub(lo).Seconds(); s > 1 {
+		return s
+	}
+	return 1
+}
+
+// GetServiceTimeSeries 一个服务按时间桶的统计（ClickHouse 按需聚合）：桶长随范围变粗（detailSeriesStep），
+// 每个点是那一桶里的请求
+func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error) {
 	skips := newScanSkips("GetServiceTimeSeries")
 	defer skips.report()
-	sec := sinceSeconds(since)
-
-	// 根据总时长选择桶大小（秒），目标 60-180 点
-	bucketSec := int64(60) // 默认 1 分钟
-	switch {
-	case sec <= 3600: // ≤1h → 1min 桶
-		bucketSec = 60
-	case sec <= 21600: // ≤6h → 5min 桶
-		bucketSec = 300
-	case sec <= 86400: // ≤24h → 15min 桶
-		bucketSec = 900
-	case sec <= 604800: // ≤7d → 1h 桶
-		bucketSec = 3600
-	default: // >7d → 4h 桶
-		bucketSec = 14400
+	step := detailSeriesStep(traceTimeSec(since, startTime, endTime))
+	if stepSeconds > 0 { // 调用方指定格宽（按事件的时间轴取历史时与它的格对齐）
+		step = stepSeconds
 	}
+	from, to := seriesBounds(since, startTime, endTime, time.Now())
+	conds, timeArgs := traceTimeCondition("Timestamp", since, startTime, endTime)
 
 	query := fmt.Sprintf(`
 		SELECT toStartOfInterval(Timestamp, INTERVAL %d SECOND) AS bucket,
-		       count() / %d AS rps,
-		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
+		       count() AS n,
+		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
 		       avg(Duration) / 1e6 AS avgMs,
-		       quantile(0.99)(Duration) / 1e6 AS p99Ms,
-		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) AS errorCount
+		       quantiles(0.5, 0.95, 0.99)(Duration) AS qs,
+		       qs[1] / 1e6 AS p50Ms,
+		       qs[2] / 1e6 AS p95Ms,
+		       qs[3] / 1e6 AS p99Ms,
+		       countIf(`+serverFailureCond()+`) AS errorCount
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindServer+`
 		  AND ServiceName = ?
-		  AND Timestamp >= now() - INTERVAL %d SECOND
+		  AND (? = '' OR `+serviceNamespaceExpr("")+` = ?)
+		  AND %s
 		GROUP BY bucket
-		ORDER BY bucket ASC
-	`, bucketSec, bucketSec, sec)
+		ORDER BY bucket DESC
+		LIMIT %d
+	`, step, strings.Join(conds, " AND "), maxServiceSeriesPoints)
 
-	rows, err := r.client.Query(ctx, query, service)
+	args := append([]any{service, namespace, namespace}, timeArgs...)
+	rows, err := r.client.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("get service time series: %w", err)
 	}
 	defer rows.Close()
 
-	var result []apm.TimePoint
+	out := &apm.ServiceTimeSeries{Service: service, Namespace: namespace, StepSeconds: step, Points: []apm.TimePoint{}}
 	for rows.Next() {
 		var pt apm.TimePoint
-		if err := rows.Scan(&pt.Timestamp, &pt.RPS, &pt.SuccessRate, &pt.AvgMs, &pt.P99Ms, &pt.ErrorCount); err != nil {
+		var n uint64
+		var qs []float64
+		if err := rows.Scan(&pt.Timestamp, &n, &pt.SuccessRate, &pt.AvgMs, &qs, &pt.P50Ms, &pt.P95Ms, &pt.P99Ms, &pt.ErrorCount); err != nil {
 			skips.add(err)
 			continue
 		}
-		pt.RPS = roundRPS(pt.RPS)
+		pt.RPS = roundRPS(float64(n) / bucketSeconds(pt.Timestamp, step, from, to))
 		pt.SuccessRate = roundTo(pt.SuccessRate, 4)
 		pt.AvgMs = roundTo(pt.AvgMs, 2)
+		pt.P50Ms = roundTo(pt.P50Ms, 2)
+		pt.P95Ms = roundTo(pt.P95Ms, 2)
 		pt.P99Ms = roundTo(pt.P99Ms, 2)
-		result = append(result, pt)
+		out.Points = append(out.Points, pt)
 	}
-	if result == nil {
-		result = []apm.TimePoint{}
+	// 按时间倒序取（截断时留下最新的），给出去时从早到晚
+	slices.Reverse(out.Points)
+	return out, rows.Err()
+}
+
+// servicesSeriesQuery 各服务按时间桶的请求数、成功率、P95（一条查询，按服务、命名空间、桶分组）
+func servicesSeriesQuery(step int64, timeConds []string) string {
+	return fmt.Sprintf(`
+		SELECT ServiceName, `+serviceNamespaceExpr("")+` AS ns,
+		       toStartOfInterval(Timestamp, INTERVAL %d SECOND) AS bucket,
+		       count() AS n,
+		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
+		       quantile(0.95)(Duration) / 1e6 AS p95Ms
+		FROM otel_traces
+		WHERE SpanKind = `+apm.SQLSpanKindServer+`
+		  AND %s
+		GROUP BY ServiceName, ns, bucket
+		ORDER BY ServiceName, ns, bucket
+		LIMIT %d
+	`, step, strings.Join(timeConds, " AND "), maxServicesSeriesRows+1)
+}
+
+// ListServicesTimeSeries 各服务按时间桶的统计（服务列表的迷你曲线，约 30 个点）；行数到了上限时去掉最后一个（可能不全的）服务并标 Truncated
+func (r *traceRepository) ListServicesTimeSeries(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error) {
+	skips := newScanSkips("ListServicesTimeSeries")
+	defer skips.report()
+	step := listSeriesStep(traceTimeSec(since, startTime, endTime))
+	from, to := seriesBounds(since, startTime, endTime, time.Now())
+	conds, args := traceTimeCondition("Timestamp", since, startTime, endTime)
+	rows, err := r.client.Query(ctx, servicesSeriesQuery(step, conds), args...)
+	if err != nil {
+		return nil, fmt.Errorf("list services time series: %w", err)
 	}
-	return result, rows.Err()
+	defer rows.Close()
+
+	out := &apm.ServicesTimeSeries{StepSeconds: step, Services: []apm.ServiceTimeSeries{}}
+	n := 0
+	for rows.Next() {
+		n++
+		if n > maxServicesSeriesRows {
+			out.Truncated = true
+			break
+		}
+		var name, ns string
+		var pt apm.TimePoint
+		var count uint64
+		if err := rows.Scan(&name, &ns, &pt.Timestamp, &count, &pt.SuccessRate, &pt.P95Ms); err != nil {
+			skips.add(err)
+			continue
+		}
+		pt.RPS = roundRPS(float64(count) / bucketSeconds(pt.Timestamp, step, from, to))
+		pt.SuccessRate = roundTo(pt.SuccessRate, 4)
+		pt.P95Ms = roundTo(pt.P95Ms, 2)
+		if k := len(out.Services); k == 0 || out.Services[k-1].Service != name || out.Services[k-1].Namespace != ns {
+			out.Services = append(out.Services, apm.ServiceTimeSeries{Service: name, Namespace: ns, StepSeconds: step, Points: []apm.TimePoint{}})
+		}
+		last := &out.Services[len(out.Services)-1]
+		last.Points = append(last.Points, pt)
+	}
+	if out.Truncated && len(out.Services) > 0 {
+		out.Services = out.Services[:len(out.Services)-1]
+	}
+	return out, rows.Err()
 }
 
 // nodeStatus 根据成功率判断节点健康状态

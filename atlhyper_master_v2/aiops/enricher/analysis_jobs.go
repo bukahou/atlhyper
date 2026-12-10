@@ -7,10 +7,13 @@
 package enricher
 
 import (
+	"errors"
+	"slices"
 	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 )
 
 // 分析状态
@@ -30,6 +33,14 @@ type AnalysisJob struct {
 	ErrorCode  string     `json:"errorCode,omitempty"` // 失败时：ai.Code*
 	StartedAt  time.Time  `json:"startedAt"`
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+	// RequestedBy 手动发起的人（自动触发为空）；Note 发起时补充的说明
+	RequestedBy string `json:"requestedBy,omitempty"`
+	Note        string `json:"note,omitempty"`
+	// Steps 已完成的各轮（成功后以报告里存的为准；失败时就是这一次的全部步骤）
+	Steps []ai.AnalyzeStep `json:"steps,omitempty"`
+	// ReportRejections 交的报告被退回了几次（errorCode = ai_report_rejected 时）；RejectedParts 最后一次不合格的栏（Section*）
+	ReportRejections int      `json:"reportRejections,omitempty"`
+	RejectedParts    []string `json:"rejectedParts,omitempty"`
 }
 
 type analysisJobs struct {
@@ -42,15 +53,15 @@ func newAnalysisJobs(now func() time.Time) *analysisJobs {
 	return &analysisJobs{jobs: map[string]*AnalysisJob{}, now: now}
 }
 
-// start 登记开始；同一事件已在进行中则返回 false（不重复启动）
-func (a *analysisJobs) start(incidentID string) bool {
+// start 登记开始；同一事件已在进行中则返回 false（不重复启动，说明也不排队）
+func (a *analysisJobs) start(req AnalysisRequest) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.pruneLocked()
-	if j, ok := a.jobs[incidentID]; ok && j.State == JobRunning {
+	if j, ok := a.jobs[req.IncidentID]; ok && j.State == JobRunning {
 		return false
 	}
-	a.jobs[incidentID] = &AnalysisJob{IncidentID: incidentID, State: JobRunning, StartedAt: a.now()}
+	a.jobs[req.IncidentID] = &AnalysisJob{IncidentID: req.IncidentID, State: JobRunning, StartedAt: a.now(), RequestedBy: req.RequestedBy, Note: req.Note}
 	return true
 }
 
@@ -66,9 +77,22 @@ func (a *analysisJobs) finish(incidentID string, err error) {
 	j.FinishedAt = &t
 	if err != nil {
 		j.State, j.ErrorCode = JobFailed, ai.ErrorCode(err)
+		var rejected *ai.ReportRejectedError
+		if errors.As(err, &rejected) {
+			j.ReportRejections, j.RejectedParts = rejected.Rejections, rejectedParts(rejected.Issues)
+		}
 		return
 	}
 	j.State, j.ErrorCode = JobSucceeded, ""
+}
+
+// addStep 记下进行中的分析完成了一轮（不在进行中的忽略）
+func (a *analysisJobs) addStep(incidentID string, step ai.AnalyzeStep) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if j, ok := a.jobs[incidentID]; ok && j.State == JobRunning {
+		j.Steps = append(j.Steps, step)
+	}
 }
 
 // get 返回状态副本
@@ -79,7 +103,25 @@ func (a *analysisJobs) get(incidentID string) (AnalysisJob, bool) {
 	if !ok {
 		return AnalysisJob{}, false
 	}
-	return *j, true
+	cp := *j
+	cp.Steps = slices.Clone(j.Steps)
+	cp.RejectedParts = slices.Clone(j.RejectedParts)
+	return cp, true
+}
+
+// rejectedParts 退回的各处属于哪几栏（去重、按出现的先后；分不出栏的算结构不合）
+func rejectedParts(issues []toolkit.ParamIssue) []string {
+	var parts []string
+	for _, is := range issues {
+		part := is.Section
+		if part == "" {
+			part = SectionStructure
+		}
+		if !slices.Contains(parts, part) {
+			parts = append(parts, part)
+		}
+	}
+	return parts
 }
 
 func (a *analysisJobs) pruneLocked() {

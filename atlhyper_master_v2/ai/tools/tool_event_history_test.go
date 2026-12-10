@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -91,8 +90,7 @@ func TestEventHistory_ByClusterFilters(t *testing.T) {
 func TestEventHistory_SinceOverLimitRejected(t *testing.T) {
 	reg := toolkit.NewRegistry()
 	reg.Register(eventHistoryTool(&fakeEventLog{}))
-	_, err := reg.Execute(context.Background(), "c1", func(string) bool { return true },
-		&llm.ToolCall{Name: "get_event_history", Params: `{"since_minutes":999999}`})
+	_, err := execTool(context.Background(), reg, "c1", func(string) bool { return true }, "get_event_history", `{"since_minutes":999999}`)
 	if !errors.Is(err, toolkit.ErrInvalidParams) {
 		t.Errorf("err = %v, want ErrInvalidParams", err)
 	}

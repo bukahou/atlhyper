@@ -4,13 +4,17 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
-	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master_v2/auth/oidc"
+	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -22,11 +26,20 @@ type stubRouterSvc struct {
 	service.Service
 	users          map[int64]*database.User
 	tokenIssuedFor []string // 记录签发令牌时收到的集群 ID
+
+	apiTokenIssuedFor []int64 // 记录签发访问令牌时收到的服务账号 id
+	apiTokenIssuedBy  string
 }
 
 func (s *stubRouterSvc) IssueClusterToken(_ context.Context, clusterID string) (*model.ClusterTokenIssued, error) {
 	s.tokenIssuedFor = append(s.tokenIssuedFor, clusterID)
 	return &model.ClusterTokenIssued{Token: "atlk_placeholder-not-a-real-token", TokenPrefix: "atlk_pla"}, nil
+}
+
+func (s *stubRouterSvc) IssueAPIToken(_ context.Context, accountID int64, _ *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error) {
+	s.apiTokenIssuedFor = append(s.apiTokenIssuedFor, accountID)
+	s.apiTokenIssuedBy = issuedBy
+	return &model.APITokenIssued{Token: "atlp_placeholder-not-a-real-token", TokenPrefix: "atlp_pla"}, nil
 }
 
 func (s *stubRouterSvc) GetUserByID(_ context.Context, id int64) (*database.User, error) {
@@ -36,6 +49,46 @@ func (s *stubRouterSvc) GetUserByID(_ context.Context, id int64) (*database.User
 type stubAudit struct{ database.AuditRepository }
 
 func (stubAudit) Create(context.Context, *database.AuditLog) error { return nil }
+
+// recordingAudit 把写入的审计记录送进 channel（审计中间件是异步写的）
+type recordingAudit struct {
+	database.AuditRepository
+	records chan *database.AuditLog
+}
+
+func (a *recordingAudit) Create(_ context.Context, entry *database.AuditLog) error {
+	a.records <- entry
+	return nil
+}
+
+func (a *recordingAudit) wait(t *testing.T) *database.AuditLog {
+	t.Helper()
+	select {
+	case entry := <-a.records:
+		return entry
+	case <-time.After(2 * time.Second):
+		t.Fatal("没有写审计")
+		return nil
+	}
+}
+
+// stubSessions 访问令牌「test-access-<id>」认作替身里的那个用户（令牌的签发与核对在 auth/session 里测）；
+// 建会话、刷新、退出在这些路由测试里用不到
+type stubSessions struct {
+	handler.SessionAPI
+	svc *stubRouterSvc
+}
+
+func (s stubSessions) VerifyAccessToken(_ context.Context, token string) (*database.User, error) {
+	id, err := strconv.ParseInt(strings.TrimPrefix(token, "test-access-"), 10, 64)
+	if err != nil || s.svc.users[id] == nil {
+		return nil, session.ErrInvalidToken
+	}
+	return s.svc.users[id], nil
+}
+
+// testBearer 替身用户 id 的 Authorization 头
+func testBearer(userID int64) string { return "Bearer test-access-" + strconv.FormatInt(userID, 10) }
 
 type stubAI struct{ ai.AIService }
 type stubGitHub struct{ github.Client }
@@ -53,20 +106,19 @@ func testRouterWithSpecs(t *testing.T) (*Router, http.Handler) {
 	return r, h
 }
 
-// testRouterWithStub 同 testRouterWithSpecs，另返回 service 替身，供核对 handler 收到的参数
+// testRouterWithStub 同 testRouterWithSpecs，另返回 service 替身，供核对 handler 收到的参数。
+// 按模块条件注册的几组全部打开（AI 对话、GitHub、外部身份登录），与 FullRouteTable 注册同一批路由，
+// 遍历全部路由的守卫才看得到它们；外部身份登录的处理函数是空模块，⛔ 别在这里真的调用 oidc 的两个地址
 func testRouterWithStub(t *testing.T) (*Router, http.Handler, *stubRouterSvc) {
 	t.Helper()
-	prev := config.GlobalConfig.JWT
-	config.GlobalConfig.JWT.SecretKey = "test-secret-not-real"
-	t.Cleanup(func() { config.GlobalConfig.JWT = prev })
-
 	svc := &stubRouterSvc{users: map[int64]*database.User{
 		1: {ID: 1, Username: "member", Role: middleware.RoleMember, Status: 1},
 		2: {ID: 2, Username: "viewer", Role: middleware.RoleViewer, Status: 1},
 		3: {ID: 3, Username: "operator", Role: middleware.RoleOperator, Status: 1},
 		4: {ID: 4, Username: "admin", Role: middleware.RoleAdmin, Status: 1},
 	}}
-	r := NewRouter(svc, &database.DB{Audit: stubAudit{}}, stubAI{}, nil, stubGitHub{}, nil)
+	r := NewRouter(svc, &database.DB{Audit: stubAudit{}}, stubAI{}, nil, stubGitHub{}, stubSessions{svc: svc})
+	r.SetOIDC(&oidc.Module{})
 	return r, r.Handler(), svc
 }
 
@@ -82,11 +134,7 @@ func call(t *testing.T, h http.Handler, method, path string, userID int64) int {
 	t.Helper()
 	req := httptest.NewRequest(method, path, nil)
 	if userID > 0 {
-		tok, err := middleware.GenerateToken(userID, "x", middleware.RoleAdmin) // token 里的角色不被信任
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header.Set("Authorization", "Bearer "+tok)
+		req.Header.Set("Authorization", testBearer(userID))
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -106,13 +154,11 @@ func TestRoutes_LevelZeroCannotReachSensitive(t *testing.T) {
 		{"GET", "/api/v2/ai/conversations"},
 		{"POST", "/api/v2/ai/chat"},
 		{"GET", "/api/github/connection"},
-		{"GET", "/api/deploy/history"},
 		{"GET", "/api/v2/secrets"},
-		{"GET", "/api/v2/configmaps/x"},
+		{"GET", "/api/v2/secrets/detail"},
 		{"POST", "/api/v2/ops/secrets/data"},
 		{"POST", "/api/v2/ops/pods/logs"},
 		{"GET", "/api/v2/audit/logs"},
-		{"GET", "/api/v2/aiops/ai/analyze/status?incidentId=x"},
 		{"GET", "/api/v2/ai/providers"},
 		{"GET", "/api/v2/user/list"},
 		{"POST", "/api/v2/user/update-role"},
@@ -121,6 +167,15 @@ func TestRoutes_LevelZeroCannotReachSensitive(t *testing.T) {
 		{"PUT", "/api/v2/admin/clusters/c1"},
 		{"POST", "/api/v2/admin/clusters/c1/token"},
 		{"DELETE", "/api/v2/admin/clusters/c1"},
+		{"GET", "/api/v2/admin/clusters/c1/entry-path"},
+		{"POST", "/api/v2/admin/clusters/c1/entry-path/components"},
+		{"DELETE", "/api/v2/admin/clusters/c1/entry-path/components/3"},
+		{"GET", "/api/v2/admin/service-accounts"},
+		{"POST", "/api/v2/admin/service-accounts"},
+		{"PUT", "/api/v2/admin/service-accounts/7"},
+		{"DELETE", "/api/v2/admin/service-accounts/7"},
+		{"POST", "/api/v2/admin/service-accounts/7/tokens"},
+		{"DELETE", "/api/v2/admin/service-accounts/7/tokens/3"},
 	}
 	for _, c := range sensitive {
 		if got := call(t, h, c.method, c.path, 0); got != http.StatusUnauthorized {
@@ -148,6 +203,14 @@ func TestRoutes_LevelBoundaries(t *testing.T) {
 		{"GET", "/api/v2/admin/clusters", 3, http.StatusForbidden},
 		{"POST", "/api/v2/admin/clusters/c1/token", 3, http.StatusForbidden},
 		{"DELETE", "/api/v2/admin/clusters/c1", 3, http.StatusForbidden},
+		// 入口路径与集群注册表同一权限：Operator 看不到、也改不了
+		{"GET", "/api/v2/admin/clusters/c1/entry-path", 3, http.StatusForbidden},
+		{"POST", "/api/v2/admin/clusters/c1/entry-path/components", 3, http.StatusForbidden},
+		{"DELETE", "/api/v2/admin/clusters/c1/entry-path/components/3", 3, http.StatusForbidden},
+		// 服务账号与访问令牌和用户管理同一权限：Operator 看不到、也签发不了
+		{"GET", "/api/v2/admin/service-accounts", 3, http.StatusForbidden},
+		{"POST", "/api/v2/admin/service-accounts/7/tokens", 3, http.StatusForbidden},
+		{"DELETE", "/api/v2/admin/service-accounts/7/tokens/3", 3, http.StatusForbidden},
 	}
 	for _, c := range cases {
 		if got := call(t, h, c.method, c.path, c.userID); got != c.want {
@@ -168,12 +231,25 @@ func TestRoutes_WritePermissionIndependentOfRead(t *testing.T) {
 		{"PUT", "/api/v2/slo/targets", 2, http.StatusForbidden},    // Viewer 也不能
 		{"PUT", "/api/v2/slo/targets", 3, http.StatusBadRequest},   // Operator 过了权限，空请求体被校验拦下
 		{"POST", "/api/v2/ai/providers", 3, http.StatusForbidden},  // Operator 能看 AI 配置，不能新建
-		{"PUT", "/api/v2/ai/settings", 3, http.StatusForbidden},
-		{"PATCH", "/api/v2/ai/settings", 3, http.StatusForbidden},
 	}
 	for _, c := range cases {
 		if got := call(t, h, c.method, c.path, c.userID); got != c.want {
 			t.Errorf("user %d %s %s = %d, want %d", c.userID, c.method, c.path, got, c.want)
+		}
+	}
+}
+
+// SLO 目标只剩写：页面从 SLO 入口列表里每个域名自带的目标取值，没有单独读目标的接口（GET 由 ServeMux 405）
+func TestRoutes_SLOTargetsWriteOnly(t *testing.T) {
+	r, h := testRouterWithSpecs(t)
+	for _, s := range r.specs {
+		if s.path == "/api/v2/slo/targets" && s.method != http.MethodPut {
+			t.Errorf("不应登记 %s %s", s.method, s.path)
+		}
+	}
+	for _, userID := range []int64{0, 4} {
+		if got := call(t, h, http.MethodGet, "/api/v2/slo/targets?cluster_id=c1", userID); got != http.StatusMethodNotAllowed {
+			t.Errorf("user %d GET /api/v2/slo/targets = %d, want 405", userID, got)
 		}
 	}
 }
@@ -197,10 +273,6 @@ func TestRoutes_UndeclaredMethodRejected(t *testing.T) {
 		}
 		declared[s.path][s.method] = true
 	}
-	tok, err := middleware.GenerateToken(4, "admin", middleware.RoleAdmin)
-	if err != nil {
-		t.Fatal(err)
-	}
 	methods := []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}
 	for path, allowed := range declared {
 		for _, m := range methods {
@@ -208,7 +280,7 @@ func TestRoutes_UndeclaredMethodRejected(t *testing.T) {
 				continue
 			}
 			req := httptest.NewRequest(m, probePath(path), nil)
-			req.Header.Set("Authorization", "Bearer "+tok)
+			req.Header.Set("Authorization", testBearer(4))
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 			redirect := rec.Code == http.StatusTemporaryRedirect || rec.Code == http.StatusPermanentRedirect
@@ -245,7 +317,9 @@ func wildcardSiblingDeclares(declared map[string]map[string]bool, path, method s
 func TestRoutes_GuestCannotWrite(t *testing.T) {
 	r, h := testRouterWithSpecs(t)
 	openWrites := map[string]bool{
-		"POST /api/v2/user/login": true,
+		"POST /api/v2/user/login":           true,
+		"POST /api/v2/auth/session/refresh": true, // 凭 Cookie 里的刷新令牌，另有防跨站的请求头
+		"POST /api/v2/auth/session/logout":  true,
 	}
 	for _, s := range r.specs {
 		if s.method == http.MethodGet {
@@ -310,8 +384,10 @@ func TestRoutes_OpenRoutesIgnoreBadToken(t *testing.T) {
 }
 
 // 未启用 OIDC：providers 返回空列表，start / callback 不存在 —— 对现有部署零影响
+// （testRouter 打开了外部身份登录，这里另建一个不设 OIDC 的）
 func TestRoutes_OIDCDisabled(t *testing.T) {
-	h := testRouter(t)
+	_, _, svc := testRouterWithStub(t)
+	h := NewRouter(svc, &database.DB{Audit: stubAudit{}}, stubAI{}, nil, stubGitHub{}, stubSessions{svc: svc}).Handler()
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/auth/providers", nil))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"data":[]`) {
@@ -353,6 +429,10 @@ func TestRoutes_ClusterRegistryDeclared(t *testing.T) {
 		"PUT /api/v2/admin/clusters/{clusterId}":        true,
 		"POST /api/v2/admin/clusters/{clusterId}/token": true,
 		"DELETE /api/v2/admin/clusters/{clusterId}":     true,
+		// 入口路径：看与改都与集群注册表同一权限，写方法审计
+		"GET /api/v2/admin/clusters/{clusterId}/entry-path":                    false,
+		"POST /api/v2/admin/clusters/{clusterId}/entry-path/components":        true,
+		"DELETE /api/v2/admin/clusters/{clusterId}/entry-path/components/{id}": true,
 	}
 	found := map[string]bool{}
 	for _, s := range r.specs {
@@ -389,6 +469,77 @@ func TestRoutes_ClusterRegistryPathParamReachesHandler(t *testing.T) {
 	}
 }
 
+// 服务账号的六个接口都已登记，全部要求 user.manage（不另设权限），写方法一律审计。
+func TestRoutes_ServiceAccountsDeclared(t *testing.T) {
+	r, _ := testRouterWithSpecs(t)
+	want := map[string]bool{ // 方法 路径 → 是否审计
+		"GET /api/v2/admin/service-accounts":                          false,
+		"POST /api/v2/admin/service-accounts":                         true,
+		"PUT /api/v2/admin/service-accounts/{id}":                     true,
+		"DELETE /api/v2/admin/service-accounts/{id}":                  true,
+		"POST /api/v2/admin/service-accounts/{id}/tokens":             true,
+		"DELETE /api/v2/admin/service-accounts/{id}/tokens/{tokenId}": true,
+	}
+	found := map[string]bool{}
+	for _, s := range r.specs {
+		key := s.method + " " + s.path
+		audited, expected := want[key]
+		if !expected {
+			continue
+		}
+		found[key] = true
+		if s.perm != middleware.PermUserManage {
+			t.Errorf("%s 的权限 = %q, want user.manage", key, s.perm)
+		}
+		if s.audited != audited {
+			t.Errorf("%s 的审计 = %v, want %v", key, s.audited, audited)
+		}
+	}
+	for key := range want {
+		if !found[key] {
+			t.Errorf("路由未登记: %s", key)
+		}
+	}
+}
+
+// 签发访问令牌：路径里的账号 id 与当前管理员的用户名穿过审计与权限两层包装后到达 handler；
+// 审计记下的只有请求体与状态码，响应里的明文不进审计
+func TestRoutes_IssueAPITokenThroughAuditAndPermission(t *testing.T) {
+	_, _, svc := testRouterWithStub(t) // 设好测试用的用户
+	audit := &recordingAudit{records: make(chan *database.AuditLog, 1)}
+	h := NewRouter(svc, &database.DB{Audit: audit}, stubAI{}, nil, stubGitHub{}, stubSessions{svc: svc}).Handler()
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v2/admin/service-accounts/7/tokens", strings.NewReader(`{"name":"prod"}`))
+	req.Header.Set("Authorization", testBearer(4))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), "atlp_placeholder-not-a-real-token") {
+		t.Fatalf("Admin 签发 = %d：%s", rec.Code, rec.Body)
+	}
+	if len(svc.apiTokenIssuedFor) != 1 || svc.apiTokenIssuedFor[0] != 7 || svc.apiTokenIssuedBy != "admin" {
+		t.Errorf("handler 收到的账号 id = %v，签发人 = %q", svc.apiTokenIssuedFor, svc.apiTokenIssuedBy)
+	}
+	entry := audit.wait(t)
+	if entry.Action != "create" || entry.Resource != "api_token" || entry.Path != "/api/v2/admin/service-accounts/7/tokens" ||
+		entry.StatusCode != http.StatusCreated {
+		t.Errorf("审计记录不对：%+v", entry)
+	}
+	if strings.Contains(entry.RequestBody+entry.ErrorMessage, "atlp_") {
+		t.Errorf("审计里不应出现令牌明文：%+v", entry)
+	}
+}
+
+// 服务账号的等级上限（model）与网关的角色等级一致：上限是 Operator，服务账号拿不到系统配置权限
+func TestServiceAccountMaxRoleIsOperator(t *testing.T) {
+	if model.ServiceAccountMaxRole != middleware.RoleOperator {
+		t.Errorf("model.ServiceAccountMaxRole = %d, want RoleOperator(%d)", model.ServiceAccountMaxRole, middleware.RoleOperator)
+	}
+	if middleware.Allowed(model.ServiceAccountMaxRole, middleware.PermUserManage) {
+		t.Error("服务账号的最高等级不应拿到 user.manage")
+	}
+}
+
 // 没有通用的「下发任意指令」接口：每个操作走自己的专用接口、按动作声明权限。
 // 管理员 POST /api/v2/commands 也落不到任何处理函数上。
 func TestRoutes_NoGenericCommandEndpoint(t *testing.T) {
@@ -397,6 +548,32 @@ func TestRoutes_NoGenericCommandEndpoint(t *testing.T) {
 		got := call(t, h, "POST", path, 4)
 		if got != http.StatusNotFound && got != http.StatusMethodNotAllowed {
 			t.Errorf("管理员 POST %s = %d, want 404 或 405", path, got)
+		}
+	}
+}
+
+// 没有部署接口：/api/deploy/* 不登记任何路由，管理员请求也落不到处理函数上（GitHub 连接接口照常登记）。
+func TestRoutes_NoDeployEndpoints(t *testing.T) {
+	r, h := testRouterWithSpecs(t)
+	githubDeclared := false
+	for _, s := range r.specs {
+		if strings.HasPrefix(s.path, "/api/deploy") {
+			t.Errorf("不应登记 %s %s", s.method, s.path)
+		}
+		if s.path == "/api/github/connection" {
+			githubDeclared = true
+		}
+	}
+	if !githubDeclared {
+		t.Error("GET /api/github/connection 未登记")
+	}
+	for _, c := range []struct{ method, path string }{
+		{"GET", "/api/deploy/history"},
+		{"PUT", "/api/deploy/config"},
+		{"POST", "/api/deploy/sync"},
+	} {
+		if got := call(t, h, c.method, c.path, 4); got != http.StatusNotFound {
+			t.Errorf("管理员 %s %s = %d, want 404", c.method, c.path, got)
 		}
 	}
 }

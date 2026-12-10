@@ -23,6 +23,8 @@ type Engine interface {
 
 	// GetClusterRisk 获取集群风险评分
 	GetClusterRisk(clusterID string) *ClusterRisk
+	// GetClusterRiskSeries 集群风险分 since 之后每分钟的点（按时间升序；读库失败返回 error）
+	GetClusterRiskSeries(ctx context.Context, clusterID string, since time.Time) ([]RiskPoint, error)
 
 	// GetEntityRisks 获取实体风险列表（支持排序和分页）
 	GetEntityRisks(clusterID, sortBy string, limit int) []*EntityRisk
@@ -35,21 +37,34 @@ type Engine interface {
 
 	// GetIncidentDetail 获取事件详情
 	GetIncidentDetail(ctx context.Context, incidentID string) *IncidentDetail
+	// GetIncidentSignals 事件里每个成员各自的异常指标（不按信号类型合并；取不到时返回 error）
+	GetIncidentSignals(ctx context.Context, incidentID string) ([]MemberSignal, error)
 
 	// GetIncidentStats 获取事件统计
 	GetIncidentStats(ctx context.Context, clusterID string, since time.Time) *IncidentStats
 
-	// GetIncidentPatterns 获取历史事件模式
-	GetIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) []*IncidentPattern
+	// GetIncidentPatterns 与这个实体相关的历史事件（主体是它或成员里有它）；读库失败返回错误，没有时为空
+	GetIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*IncidentPattern, error)
 
 	// SubscribeTransitions 订阅事件变化（须在 Start 之前调用）。
 	// 订阅者被同步调用：多数在快照处理主路径上，关闭类变化在引擎的定期检查协程里；
 	// 各次调用先后有序、不会并发。只允许做「放进队列」这类不阻塞的事
 	SubscribeTransitions(fn func(IncidentTransition))
 
+	// RecordExternalTransition 引擎外（告警条件）开立 / 推进的事件：先落库，再发给订阅者，与状态机的变化走同一条路
+	RecordExternalTransition(ctx context.Context, transition IncidentTransition, risk *SubjectRisk)
+
 	// SubscribeLinks 订阅拓扑归并的关联变化（须在 Start 之前调用）：受影响事件归到源头、换源头、解除（RootIncidentID 为空）。
 	// Start 时会把库里恢复的有效关联逐条发一次，订阅者据此重建状态。约束同 SubscribeTransitions
 	SubscribeLinks(fn func(IncidentLink))
+
+	// SubscribeCoGroups 订阅「同一时刻一起出问题的一组」的组员变化（须在 Start 之前调用）：组成时每起各发一条，之后加入的各发一条。
+	// Start 时会把库里没关闭的组员逐条发一次。约束同 SubscribeTransitions
+	SubscribeCoGroups(fn func(IncidentCoGroupMember))
+
+	// CoGroupHold 这一起事件的自动调查等到什么时候再定：在组里不是代表的不用等（不自动调查）；代表等到窗口结束；
+	// 还说不准会不会归组的等到说得准。不是检测开的、或已出了窗口的不用等
+	CoGroupHold(incidentID string) CoGroupHold
 
 	// Start 启动引擎（加载 DB 状态 + 定时 flush + Recovery 检查）
 	Start(ctx context.Context) error

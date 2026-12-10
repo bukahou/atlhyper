@@ -4,13 +4,16 @@ package correlator
 
 import (
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/slo"
 )
 
 // BuildFromSnapshot 从快照构建完整依赖图
-// otel 参数独立传入（而非从 snap.OTel 读取），便于 AIOps 引擎控制数据源
-func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cluster.OTelSnapshot) *aiops.DependencyGraph {
+// otel 参数独立传入（而非从 snap.OTel 读取），便于 AIOps 引擎控制数据源。
+// names：K8s Service 名与链路里的服务名不同时，K8s Service 的边（选中的 Pod、Ingress 对象与入口转给它）挂到链路名的实体上，
+// 一个服务只有一个实体；nil 时每个 K8s Service 按自己的名字成实体
+func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cluster.OTelSnapshot, names aiops.ServiceEntityNames) *aiops.DependencyGraph {
 	g := aiops.NewDependencyGraph(clusterID)
 
 	// 1. Pod → Node (runs_on)
@@ -26,11 +29,13 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 		}
 	}
 
-	// 2. Service → Pod (selects)
+	// 2. Service → Pod (selects)：几个 K8s Service 并到同一个实体、选中同一个 Pod 时只连一条
+	selects := make(map[string]bool)
 	for i := range snap.Services {
 		svc := &snap.Services[i]
-		svcKey := aiops.EntityKey(svc.Summary.Namespace, "service", svc.Summary.Name)
-		g.AddNode(svcKey, "service", svc.Summary.Namespace, svc.Summary.Name, nil)
+		name := names.NameOf(svc.Summary.Namespace, svc.Summary.Name)
+		svcKey := aiops.EntityKey(svc.Summary.Namespace, "service", name)
+		g.AddNode(svcKey, "service", svc.Summary.Namespace, name, nil)
 
 		if len(svc.Selector) == 0 {
 			continue
@@ -42,6 +47,10 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 			}
 			if matchSelector(svc.Selector, pod.Labels) {
 				podKey := aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)
+				if selects[svcKey+"->"+podKey] {
+					continue
+				}
+				selects[svcKey+"->"+podKey] = true
 				g.AddEdge(svcKey, podKey, "selects", 1.0)
 			}
 		}
@@ -56,15 +65,15 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 		for _, rule := range ing.Spec.Rules {
 			for _, path := range rule.Paths {
 				if path.Backend != nil && path.Backend.Service != nil {
-					svcKey := aiops.EntityKey(ing.Summary.Namespace, "service", path.Backend.Service.Name)
+					svcKey := aiops.EntityKey(ing.Summary.Namespace, "service", names.NameOf(ing.Summary.Namespace, path.Backend.Service.Name))
 					g.AddEdge(ingKey, svcKey, "routes_to", 1.0)
 				}
 			}
 		}
 	}
 
-	// 4. 入口（SLO）→ Service (routes_to)：入口指标按服务标识上报，落到该服务的入口实体上，
-	// 与服务连起来，入口的异常才能沿依赖图传到后端
+	// 4. 入口（SLO）→ Service (routes_to)：入口指标按服务标识（K8s Service 名）上报，落到该服务的入口实体上，
+	// 与服务连起来，入口的异常才能沿依赖图传到后端。入口实体的键仍按 K8s 名（它的基线在这个键上）
 	if otel != nil {
 		for i := range otel.SLOIngress {
 			serviceKey := otel.SLOIngress[i].ServiceKey
@@ -73,58 +82,57 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 			}
 			ns, svcName := slo.SplitServiceKey(serviceKey)
 			ingKey := aiops.IngressEntityKey(serviceKey)
-			svcKey := aiops.EntityKey(ns, "service", svcName)
+			entityName := names.NameOf(ns, svcName)
+			svcKey := aiops.EntityKey(ns, "service", entityName)
 			g.AddNode(ingKey, "ingress", ns, svcName, nil)
-			g.AddNode(svcKey, "service", ns, svcName, nil)
+			g.AddNode(svcKey, "service", ns, entityName, nil)
 			g.AddEdge(ingKey, svcKey, "routes_to", 1.0)
 		}
 	}
 
 	// 5. Service → Service (calls，来自 APM 拓扑，去重)
-	if otel != nil {
-		edgeSet := make(map[string]bool) // "srcKey->dstKey" 去重
-
-		if otel.APMTopology != nil {
-			// 构建 nodeId → namespace 索引
-			nsIndex := make(map[string]string, len(otel.APMTopology.Nodes))
-			for _, n := range otel.APMTopology.Nodes {
-				nsIndex[n.Id] = n.Namespace
-			}
-
-			for _, edge := range otel.APMTopology.Edges {
-				srcNs := nsIndex[edge.Source]
-				dstNs := nsIndex[edge.Target]
-				if srcNs == "" {
-					srcNs = aiops.ClusterScope
-				}
-				if dstNs == "" {
-					dstNs = aiops.ClusterScope
-				}
-				srcKey := aiops.EntityKey(srcNs, "service", edge.Source)
-				dstKey := aiops.EntityKey(dstNs, "service", edge.Target)
-				dedupKey := srcKey + "->" + dstKey
-				if edgeSet[dedupKey] {
-					continue
-				}
-				edgeSet[dedupKey] = true
-				g.AddNode(srcKey, "service", srcNs, edge.Source, nil)
-				g.AddNode(dstKey, "service", dstNs, edge.Target, nil)
-				g.AddEdge(srcKey, dstKey, "calls", 1.0)
-			}
+	// 边的两端是拓扑节点 Id（Agent 写作「命名空间/服务名」），先经节点表还原命名空间与服务名再拼实体键，
+	// 与 APM / 日志的服务指标同一拼法；非服务节点（如数据库）没有对应的实体类型，跳过
+	if otel != nil && otel.APMTopology != nil {
+		nodesByID := make(map[string]apm.TopologyNode, len(otel.APMTopology.Nodes))
+		for _, n := range otel.APMTopology.Nodes {
+			nodesByID[n.Id] = n
 		}
-	}
-
-	// 确保 Node 节点存在（可能没有 Pod 调度到的独立节点）
-	for i := range snap.Nodes {
-		node := &snap.Nodes[i]
-		nodeKey := aiops.EntityKey(aiops.ClusterScope, "node", node.GetName())
-		g.AddNode(nodeKey, "node", aiops.ClusterScope, node.GetName(), nil)
+		edgeSet := make(map[string]bool) // "srcKey->dstKey" 去重
+		for _, edge := range otel.APMTopology.Edges {
+			src, srcOK := apmServiceNode(nodesByID, edge.Source)
+			dst, dstOK := apmServiceNode(nodesByID, edge.Target)
+			if !srcOK || !dstOK {
+				continue
+			}
+			srcKey := aiops.EntityKey(src.Namespace, "service", src.Name)
+			dstKey := aiops.EntityKey(dst.Namespace, "service", dst.Name)
+			dedupKey := srcKey + "->" + dstKey
+			if edgeSet[dedupKey] {
+				continue
+			}
+			edgeSet[dedupKey] = true
+			g.AddNode(srcKey, "service", entityNamespace(src.Namespace), src.Name, nil)
+			g.AddNode(dstKey, "service", entityNamespace(dst.Namespace), dst.Name, nil)
+			g.AddEdge(srcKey, dstKey, "calls", 1.0)
+		}
 	}
 
 	// 6. 虚拟实体：logs/global（OTel 日志聚合节点）
 	if otel != nil && otel.LogsSummary != nil {
 		logsKey := aiops.EntityKey(aiops.ClusterScope, "logs", "global")
 		g.AddNode(logsKey, "logs", aiops.ClusterScope, "Log Summary", nil)
+	}
+
+	// 7. 定时任务与 Job：没有依赖边，只是确定性信号「Job 失败」的落点；定时任务一直在图里，
+	// 它名下一个 Pod 都没有时（OnFailure 超限后 Pod 被删）主体仍然在，不会被当成「对象已删除」
+	for i := range snap.CronJobs {
+		cj := &snap.CronJobs[i]
+		g.AddNode(aiops.EntityKey(cj.Namespace, "cronjob", cj.Name), "cronjob", cj.Namespace, cj.Name, nil)
+	}
+	for i := range snap.Jobs {
+		job := &snap.Jobs[i]
+		g.AddNode(aiops.EntityKey(job.Namespace, "job", job.Name), "job", job.Namespace, job.Name, nil)
 	}
 
 	g.RebuildIndex()
@@ -142,4 +150,22 @@ func matchSelector(selector, labels map[string]string) bool {
 		}
 	}
 	return true
+}
+
+// apmServiceNode 按 Id 取 APM 拓扑里的服务节点。不认识的 Id、非服务节点（如数据库）返回 false；
+// 旧版 Agent 不填 Type，按服务处理
+func apmServiceNode(nodesByID map[string]apm.TopologyNode, id string) (apm.TopologyNode, bool) {
+	node, ok := nodesByID[id]
+	if !ok || (node.Type != "" && node.Type != "service") {
+		return apm.TopologyNode{}, false
+	}
+	return node, true
+}
+
+// entityNamespace 实体所在的命名空间：空值按集群级（与 aiops.EntityKey 一致）
+func entityNamespace(namespace string) string {
+	if namespace == "" {
+		return aiops.ClusterScope
+	}
+	return namespace
 }

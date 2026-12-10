@@ -1,0 +1,147 @@
+"use client";
+
+/**
+ * 服务详情（/services/{namespace}/{name}?tab=）：标题与状态、页签（概览、接口、运行时、K8s 事件、配置），
+ * 整页数据来自一个详情接口；最近的变更按同名工作负载取。没有链路数据的服务标题旁标出来，链路那几块显示各自的空状态。
+ */
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { useI18n } from "@/i18n/context";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import type { ServiceDetailView } from "@/api/observe-services";
+import { insightQuery } from "@/queries/insight";
+import { serviceDetailQuery } from "@/queries/services";
+import { InsightLine } from "@/ui/insight/InsightLine";
+import { fill } from "@/ui/format/template";
+import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
+import { Card, Empty, PageHeader, Tabs } from "@/ui/primitives/layout";
+import { RecentChanges } from "@/ui/resources/RecentChanges";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+import { useCrumbs } from "@/ui/shell/crumbs";
+import { paths, SERVICE_TABS, type ServiceTab } from "@/ui/paths";
+import { ServiceCalls } from "./_parts/ServiceCalls";
+import { ServiceChartsWithReleases } from "./_parts/ServiceReleases";
+import { ServiceConfig } from "./_parts/ServiceConfig";
+import { ServiceEvents } from "./_parts/ServiceEvents";
+import { ServiceOperations } from "./_parts/ServiceOperations";
+import { ServiceNoTracesNote, ServicePodResources } from "./_parts/ServicePodResources";
+import { ServiceProfiles } from "./_parts/ServiceProfiles";
+import { ServiceRuntimeTab } from "./_parts/ServiceRuntime";
+import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { ServiceAbnormal } from "./_parts/ServiceAbnormal";
+import { ServiceSlowTraces } from "./_parts/ServiceSlowTraces";
+import { AskButton } from "@/ui/ask/AskButton";
+
+const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
+
+export default function ServiceDetailPage() {
+  const { t } = useI18n();
+  const s = t.ui.services;
+  const d = s.detail;
+  const params = useParams<{ ns: string; name: string }>();
+  const ns = decodeURIComponent(params.ns ?? "");
+  const name = decodeURIComponent(params.name ?? "");
+  const router = useRouter();
+  const raw = useSearchParams().get("tab");
+  const tab: ServiceTab = SERVICE_TABS.includes(raw as ServiceTab) ? (raw as ServiceTab) : "overview";
+  useCrumbs([{ label: s.crumb, href: paths.services() }, { label: name }]);
+  const { clusterId } = useCurrentCluster();
+  const [range] = useUiRange();
+  const query = useQuery(serviceDetailQuery(clusterId, ns, name, uiRangeParams(range)));
+  const insight = useQuery(insightQuery("service", clusterId, `${ns}/${name}`, true, uiRangeParams(range)));
+  const detail = query.data;
+  const status = detail?.service.status;
+  const w = detail?.workload;
+  // 只有 404 算「没有这个服务」；其余错误照常显示取数失败与重试
+  const notFound = !detail && query.isError && isAxiosError(query.error) && query.error.response?.status === 404;
+
+  const title = (
+    <span className="row wrap">
+      <span className="mono">{name}</span>
+      {status && <Pill tone={toneOf(status.tone)}>{s.status[status.code] ?? status.code}</Pill>}
+      {detail && !detail.service.traced && <Tag>{s.untraced.tag}</Tag>}
+      <Tag line>{ns}</Tag>
+      {w && <Tag line>{fill(d.workloadTag, { kind: t.ui.resources.kinds[w.kind] ?? w.kind, ready: w.ready, desired: w.desired })}</Tag>}
+    </span>
+  );
+  return (
+    <main className="content">
+      <PageHeader
+        className="c12"
+        title={title}
+        actions={
+          <span className="row wrap">
+            <Btn small icon="trace" href={paths.traces(name)}>{d.traces}</Btn>
+            <Btn small icon="logs" href={paths.logs(name)}>{d.logs}</Btn>
+            <AskButton>{d.ask}</AskButton>
+          </span>
+        }
+      />
+      {!notFound && <InsightLine query={insight} />}
+      <Tabs
+        className="c12"
+        value={tab}
+        onChange={(next) => router.replace(paths.service(ns, name, next), { scroll: false })}
+        tabs={[
+          { value: "overview", label: d.tabs.overview },
+          { value: "operations", label: d.tabs.operations, count: detail?.operations.length },
+          { value: "runtime", label: d.tabs.runtime },
+          { value: "profiles", label: d.tabs.profiles },
+          { value: "events", label: d.tabs.events, count: detail?.events.length },
+          { value: "config", label: d.tabs.config },
+        ]}
+      />
+      {notFound ? (
+        <Card className="c12">
+          <Empty>{d.notFound}</Empty>
+          <div className="card-bd">
+            <Btn small href={paths.services()}>{s.title}</Btn>
+          </div>
+        </Card>
+      ) : !detail ? (
+        <Card className="c12">
+          <QueryBlock query={query} requireCluster>
+            {() => null}
+          </QueryBlock>
+        </Card>
+      ) : (
+        <ServiceBody detail={detail} tab={tab} />
+      )}
+    </main>
+  );
+}
+
+/** 页签下面的内容（数据都在详情接口里；最近的变更按服务的工作负载另取，认不出工作负载时照样占位） */
+function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: ServiceTab }) {
+  const { t } = useI18n();
+  const d = t.ui.services.detail;
+  const ns = v.service.namespace;
+  if (tab === "operations") return <ServiceOperations operations={v.operations} />;
+  if (tab === "runtime") return <ServiceRuntimeTab namespace={ns} name={v.service.name} />;
+  if (tab === "events") return <ServiceEvents detail={v} />;
+  if (tab === "config") return <ServiceConfig detail={v} />;
+  if (tab === "profiles") return <ServiceProfiles namespace={ns} service={v.service.name} />;
+  return (
+    <>
+      <ServiceAbnormal items={v.abnormal} ranges={v.ranges} />
+      {v.service.traced ? (
+        <ServiceChartsWithReleases detail={v} />
+      ) : (
+        // 没有链路：三张空图收成一行说明
+        <ServiceNoTracesNote namespace={ns} workload={v.workload} />
+      )}
+      <ServicePodResources namespace={ns} workload={v.workload} />
+      <ServiceCalls callers={v.callers} callees={v.callees} entryHosts={v.entryHosts} />
+      <ServiceOperations operations={v.operations} limit={5} className="c7" />
+      <ServiceSlowTraces service={v.service.name} />
+      <Card title={d.changes} className="c5" pad>
+        {v.workload ? (
+          <RecentChanges target={{ kind: v.workload.kind, namespace: ns, name: v.workload.name }} title={false} />
+        ) : (
+          <Empty>{d.changesNoWorkload}</Empty>
+        )}
+      </Card>
+    </>
+  );
+}

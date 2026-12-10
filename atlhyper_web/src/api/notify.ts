@@ -6,24 +6,7 @@
  */
 
 import { del, get, post, put } from "./request";
-import type {
-  NotifyAlert,
-  NotifyAlertStatus,
-  NotifyDelivery,
-  NotifyDeliveryStatus,
-  NotifyPolicy,
-  NotifyReceiver,
-  NotifyReceiverBody,
-  NotifyRule,
-  NotifyRuleBody,
-  NotifyRuleMatchRequest,
-  NotifyRuleMatchResult,
-  NotifySilence,
-  NotifySilenceBody,
-  NotifySilenceState,
-  NotifySMTP,
-  NotifySMTPBody,
-} from "@/types/notify";
+import type { NotifyAlertStatus, NotifyDelivery, NotifyDeliveryMessage, NotifyDeliveryStatus, NotifyPolicy, NotifyReceiver, NotifyReceiverBody, NotifyRule, NotifyRuleBody, NotifyRuleMatchRequest, NotifyRuleMatchResult, NotifySilence, NotifySilenceBody, NotifySilenceState, NotifySMTP, NotifySMTPBody } from "@/types/notify";
 
 // ============================================================
 // 查询参数
@@ -82,15 +65,6 @@ export function updateNotifyPolicy(policy: NotifyPolicy) {
   return put<ItemResponse<NotifyPolicy>>("/api/v2/notify/policy", policy);
 }
 
-// ============================================================
-// 告警与送达记录
-// ============================================================
-
-/** GET /api/v2/notify/alerts?status=&limit=&offset= */
-export function getNotifyAlerts(params: NotifyAlertListParams, signal?: AbortSignal) {
-  return get<ListResponse<NotifyAlert>>("/api/v2/notify/alerts", params, signal);
-}
-
 /** GET /api/v2/notify/deliveries?status=&limit=&offset= */
 export function getNotifyDeliveries(params: NotifyDeliveryListParams, signal?: AbortSignal) {
   const { status, limit, offset } = params;
@@ -100,6 +74,11 @@ export function getNotifyDeliveries(params: NotifyDeliveryListParams, signal?: A
     status === "" ? { limit, offset } : { status, limit, offset },
     signal,
   );
+}
+
+/** GET /api/v2/notify/deliveries/{id}/message：这条记录发出去的消息（没有这条记录 404） */
+export function getNotifyDeliveryMessage(id: number, signal?: AbortSignal) {
+  return get<ItemResponse<NotifyDeliveryMessage>>(`/api/v2/notify/deliveries/${encodeURIComponent(String(id))}/message`, undefined, signal);
 }
 
 // ============================================================

@@ -144,3 +144,30 @@ func (r *trackingReader) Read(p []byte) (int, error) {
 func utf8Valid(s string) bool { return utf8.ValidString(s) }
 
 func errorsAs(err error, target any) bool { return errors.As(err, target) }
+
+// 处理函数下发了指令，就把指令编号记进这条审计；没有下发的为空（审计里展开看执行结果靠它）
+func TestAudit_RecordsCommandIDFromHandler(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		id   string
+	}{{"下发了指令", "cmd-7"}, {"没有指令", ""}} {
+		t.Run(c.name, func(t *testing.T) {
+			repo := &recordingAuditRepo{records: make(chan *database.AuditLog, 1)}
+			h := Audit(repo, AuditConfig{Action: "execute", Resource: "deployment"})(func(w http.ResponseWriter, r *http.Request) {
+				if c.id != "" {
+					RecordCommandID(r.Context(), c.id)
+				}
+				w.WriteHeader(http.StatusOK)
+			})
+			h(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/v2/ops/deployments/restart", strings.NewReader(`{}`)))
+			if got := waitRecord(t, repo).CommandID; got != c.id {
+				t.Errorf("CommandID = %q, want %q", got, c.id)
+			}
+		})
+	}
+}
+
+// 没经过审计中间件的请求上下文里记指令编号不会出错（处理函数不必关心自己有没有被审计）
+func TestRecordCommandID_WithoutAuditIsNoop(t *testing.T) {
+	RecordCommandID(httptest.NewRequest(http.MethodGet, "/", nil).Context(), "cmd-1")
+}

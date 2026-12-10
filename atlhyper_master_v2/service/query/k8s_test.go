@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,7 +27,7 @@ func (m *mockStoreForK8s) GetSnapshot(clusterID string) (*cluster.ClusterSnapsho
 	}
 	return nil, nil
 }
-func (m *mockStoreForK8s) UpdateHeartbeat(clusterID string) error { return nil }
+func (m *mockStoreForK8s) UpdateHeartbeat(clusterID, version string) error { return nil }
 func (m *mockStoreForK8s) GetAgentStatus(clusterID string) (*agentmodel.AgentStatus, error) {
 	return nil, nil
 }
@@ -66,44 +67,6 @@ func TestGetSnapshot_NoData(t *testing.T) {
 	svc := &K8sQuery{store: store}
 
 	result, err := svc.GetSnapshot(context.Background(), "unknown")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result != nil {
-		t.Errorf("expected nil, got %+v", result)
-	}
-}
-
-func TestGetNodes_Found(t *testing.T) {
-	store := &mockStoreForK8s{
-		snapshots: map[string]*cluster.ClusterSnapshot{
-			"cluster-1": {
-				Nodes: []cluster.Node{
-					{Summary: cluster.NodeSummary{Name: "node-1"}},
-					{Summary: cluster.NodeSummary{Name: "node-2"}},
-				},
-			},
-		},
-	}
-	svc := &K8sQuery{store: store}
-
-	result, err := svc.GetNodes(context.Background(), "cluster-1")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(result) != 2 {
-		t.Fatalf("expected 2 nodes, got %d", len(result))
-	}
-	if result[0].GetName() != "node-1" {
-		t.Errorf("expected node-1, got %s", result[0].GetName())
-	}
-}
-
-func TestGetNodes_NoSnapshot(t *testing.T) {
-	store := &mockStoreForK8s{snapshots: map[string]*cluster.ClusterSnapshot{}}
-	svc := &K8sQuery{store: store}
-
-	result, err := svc.GetNodes(context.Background(), "unknown")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -353,52 +316,16 @@ func TestGetPods_Pagination(t *testing.T) {
 	}
 }
 
-func TestGetPods_MetricsFormat(t *testing.T) {
+func TestGetPods_RawUsageForLaterParsing(t *testing.T) {
 	svc := newK8sSvcWithPods()
 
 	result, err := svc.GetPods(context.Background(), "cluster-1", model.PodQueryOpts{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-
-	// pod-1: 100000000n → 100m, 2097152Ki → 2.00Gi
-	if result[0].Status.CPUUsage != "100m" {
-		t.Errorf("pod-1 CPU: expected 100m, got %s", result[0].Status.CPUUsage)
-	}
-	if result[0].Status.MemoryUsage != "2.00Gi" {
-		t.Errorf("pod-1 Memory: expected 2.00Gi, got %s", result[0].Status.MemoryUsage)
-	}
-
-	// pod-2: 2500m → 2.50, 128Mi → 128Mi
-	if result[1].Status.CPUUsage != "2.50" {
-		t.Errorf("pod-2 CPU: expected 2.50, got %s", result[1].Status.CPUUsage)
-	}
-	if result[1].Status.MemoryUsage != "128Mi" {
-		t.Errorf("pod-2 Memory: expected 128Mi, got %s", result[1].Status.MemoryUsage)
-	}
-
-	// pod-3: 50m → 50m, 64Mi → 64Mi
-	if result[2].Status.CPUUsage != "50m" {
-		t.Errorf("pod-3 CPU: expected 50m, got %s", result[2].Status.CPUUsage)
-	}
-	if result[2].Status.MemoryUsage != "64Mi" {
-		t.Errorf("pod-3 Memory: expected 64Mi, got %s", result[2].Status.MemoryUsage)
-	}
-
-	// pod-4: "" → "", "" → ""
-	if result[3].Status.CPUUsage != "" {
-		t.Errorf("pod-4 CPU: expected empty, got %s", result[3].Status.CPUUsage)
-	}
-	if result[3].Status.MemoryUsage != "" {
-		t.Errorf("pod-4 Memory: expected empty, got %s", result[3].Status.MemoryUsage)
-	}
-
-	// pod-5: 1500000000n → 1.50, 2048Mi → 2.00Gi
-	if result[4].Status.CPUUsage != "1.50" {
-		t.Errorf("pod-5 CPU: expected 1.50, got %s", result[4].Status.CPUUsage)
-	}
-	if result[4].Status.MemoryUsage != "2.00Gi" {
-		t.Errorf("pod-5 Memory: expected 2.00Gi, got %s", result[4].Status.MemoryUsage)
+	// 用量不在查询层改写：占上限的百分比、节点合计等都按原始的 K8s 数量解析
+	if result[0].Status.CPUUsage != "100000000n" || result[0].Status.MemoryUsage != "2097152Ki" {
+		t.Errorf("pod-1 用量照原样：%q %q", result[0].Status.CPUUsage, result[0].Status.MemoryUsage)
 	}
 }
 
@@ -764,5 +691,26 @@ func TestNamespaceFilter_SmokeFiltered(t *testing.T) {
 				t.Errorf("expected %d in default, got %d", tt.wantAll, count)
 			}
 		})
+	}
+}
+
+// 不正常的在前：出错（Failed）→ 有问题（Pending）→ 其余；同一档里重启多的在前，再按快照顺序
+func TestGetPods_SortAbnormal(t *testing.T) {
+	svc := newK8sSvcWithPods()
+	snap, _ := svc.store.GetSnapshot("cluster-1")
+	for i := 0; i < 3; i++ { // pod-1..3 正常运行
+		snap.Pods[i].Status.Conditions = []cluster.PodCondition{{Type: "Ready", Status: "True"}}
+	}
+	snap.Pods[2].Status.Restarts = 7 // pod-3 正常但重启多
+	result, err := svc.GetPods(context.Background(), "cluster-1", model.PodQueryOpts{SortBy: model.PodSortAbnormal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, p := range result {
+		names = append(names, p.Summary.Name)
+	}
+	if want := "pod-5 pod-4 pod-3 pod-1 pod-2"; strings.Join(names, " ") != want {
+		t.Errorf("顺序 %v，要 %s", names, want)
 	}
 }

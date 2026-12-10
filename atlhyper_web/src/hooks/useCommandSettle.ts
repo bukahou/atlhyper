@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { getCommandStatus } from "@/api/commands";
-import { toast } from "@/components/common/Toast";
+import { toast } from "@/lib/toast";
 import { useI18n } from "@/i18n/context";
 import { commandOutcomeMessage, waitForCommand, type CommandOutcome } from "@/lib/command-settle";
 
@@ -30,7 +30,7 @@ export function useCommandSettle() {
           { signal: controller.signal },
         );
         for (const queryKey of queryKeys) void queryClient.invalidateQueries({ queryKey });
-        const message = commandOutcomeMessage(outcome, t.commands);
+        const message = commandOutcomeMessage(outcome, { ...t.commands, failCodes: t.ui.audit.failCodes });
         if (message) {
           console.error("指令没有成功完成", commandId, outcome);
           toast.error(message);

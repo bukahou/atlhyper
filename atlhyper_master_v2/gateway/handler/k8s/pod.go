@@ -5,7 +5,6 @@ package k8s
 import (
 	"net/http"
 	"strconv"
-	"strings"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -33,7 +32,10 @@ func (h *PodHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	clusterID := r.URL.Query().Get("cluster_id")
 	if clusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
+		return
+	}
+	if !requireSnapshot(w, r, h.svc, clusterID) {
 		return
 	}
 
@@ -42,6 +44,15 @@ func (h *PodHandler) List(w http.ResponseWriter, r *http.Request) {
 		Namespace: r.URL.Query().Get("namespace"),
 		NodeName:  r.URL.Query().Get("node"),
 		Phase:     r.URL.Query().Get("phase"),
+		SortBy:    r.URL.Query().Get("sort"),
+	}
+	switch opts.SortBy {
+	case "":
+		opts.SortBy = model.PodSortAbnormal // 清单默认：不正常的在前
+	case model.PodSortMemory, model.PodSortAbnormal:
+	default:
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "sort 只支持 memory、abnormal")
+		return
 	}
 
 	if limit := r.URL.Query().Get("limit"); limit != "" {
@@ -69,49 +80,31 @@ func (h *PodHandler) List(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Get 获取单个 Pod 详情
-// GET /api/v2/pods/{name}?cluster_id=xxx&namespace=xxx
-func (h *PodHandler) Get(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
+// OnNode 节点详情的 Pod 表：没结束的与已结束的分两组，用量与占上限分列
+// GET /api/v2/pods/on-node?cluster_id=xxx&node=xxx&sort=memory|memory_pct|cpu|cpu_pct（不给时 memory）
+func (h *PodHandler) OnNode(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	clusterID, node := q.Get("cluster_id"), q.Get("node")
+	if clusterID == "" || node == "" {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id 与 node 必填")
 		return
 	}
-
-	// 从路径提取 name: /api/v2/pods/{name}
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/pods/")
-	name := strings.TrimSuffix(path, "/")
-	if name == "" {
-		handler.WriteError(w, http.StatusBadRequest, "pod name is required")
+	sortKey := q.Get("sort")
+	if sortKey == "" {
+		sortKey = model.NodePodSortMemory
+	}
+	if !model.ValidNodePodSort(sortKey) {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "sort 只支持 memory、memory_pct、cpu、cpu_pct")
 		return
 	}
-
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
-		return
-	}
-
-	namespace := r.URL.Query().Get("namespace")
-
-	// 获取 Pod 列表并查找
-	pods, err := h.svc.GetPods(r.Context(), clusterID, model.PodQueryOpts{
-		Namespace: namespace,
-	})
+	out, err := h.svc.GetNodePods(r.Context(), clusterID, node, sortKey)
 	if err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "查询 Pod 失败")
 		return
 	}
-
-	for _, pod := range pods {
-		if pod.GetName() == name {
-			detail := convert.PodDetail(&pod)
-			handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-				"message": "获取成功",
-				"data":    detail,
-			})
-			return
-		}
+	if out == nil {
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNoSnapshot, "这个集群还没有上报数据")
+		return
 	}
-
-	handler.WriteError(w, http.StatusNotFound, "Pod not found")
+	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": out})
 }

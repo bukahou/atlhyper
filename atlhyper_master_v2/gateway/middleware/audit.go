@@ -22,6 +22,8 @@ var auditLog = logger.Module("Audit")
 type AuditConfig struct {
 	Action   string // 操作类型：login, create, delete, update, execute
 	Resource string // 资源类型：user, command, notify, cluster
+	// OnDemand 只在处理函数调了 KeepAuditRecord 时才记（高频、绝大多数不值得记的入口用，如刷新登录）
+	OnDemand bool
 }
 
 // AuditRepository 审计日志仓库接口（避免循环依赖）
@@ -76,8 +78,16 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 			// 包装 ResponseWriter
 			rw := &auditResponseWriter{ResponseWriter: w, statusCode: http.StatusOK}
 
-			// 处理请求
+			// 处理请求；处理函数可以经上下文把下发的指令编号交给审计
+			ctx, note := withAuditNote(r.Context())
+			r = r.WithContext(ctx)
 			next.ServeHTTP(rw, r)
+			if config.OnDemand && !note.kept() {
+				return
+			}
+			commandID := note.CommandID()
+			subject, outcome, targetNote, clusterID := note.snapshot()
+			target := auditTarget(r, config.Resource, targetNote)
 
 			var sanitizedBody string
 			if captured != nil {
@@ -97,6 +107,13 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 				userID, _ := GetUserID(r.Context())
 				username, _ := GetUsername(r.Context())
 				role, _ := GetRole(r.Context())
+				if subject != nil {
+					userID, username, role = subject.userID, subject.username, subject.role
+				}
+				success := rw.statusCode >= 200 && rw.statusCode < 300
+				if outcome != nil {
+					success = *outcome
+				}
 
 				log := &database.AuditLog{
 					Timestamp:   start,
@@ -110,10 +127,13 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 					Path:        r.URL.Path, // 只记路径：查询串可能带凭据
 					RequestBody: sanitizedBody,
 					StatusCode:  rw.statusCode,
-					Success:     rw.statusCode >= 200 && rw.statusCode < 300,
+					Success:     success,
 					IP:          ip,
 					UserAgent:   r.Header.Get("User-Agent"),
 					DurationMs:  time.Since(start).Milliseconds(),
+					CommandID:   commandID,
+					Target:      target,
+					ClusterID:   clusterID,
 				}
 
 				// 如果失败，记录错误信息

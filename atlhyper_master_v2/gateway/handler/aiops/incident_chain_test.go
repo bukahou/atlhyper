@@ -1,0 +1,239 @@
+package aiops
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/ai/budget"
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/service"
+	"AtlHyper/model_v3/command"
+)
+
+type chainStub struct {
+	service.Query
+	out  *model.IncidentChain
+	ev   *model.LaneEvidence
+	inv  *model.IncidentInvestigation
+	err  error
+	id   string
+	lane string
+	// access 证据接口交下去的调用人权限
+	access model.EvidenceAccess
+}
+
+func (s *chainStub) GetIncidentInvestigation(_ context.Context, id string, _ func(string) bool) (*model.IncidentInvestigation, error) {
+	s.id = id
+	return s.inv, s.err
+}
+
+func (s *chainStub) GetLaneEvidence(_ context.Context, id, lane string, _ time.Time, access model.EvidenceAccess) (*model.LaneEvidence, error) {
+	s.id, s.lane, s.access = id, lane, access
+	return s.ev, s.err
+}
+
+func (s *chainStub) GetIncidentChain(_ context.Context, id string, _ time.Time) (*model.IncidentChain, error) {
+	s.id = id
+	return s.out, s.err
+}
+
+func TestIncidentChain_Responses(t *testing.T) {
+	var full model.IncidentChain
+	contract.Fill(&full)
+	// 枚举字段换成规格里的取值
+	lane := &full.Lanes[0]
+	lane.Type, lane.Role, lane.Status, lane.Reason = "service", model.ChainRoleRoot, "ok", ""
+	lane.Metric.Key, lane.Metric.Unit = "service.p95", "ms"
+	lane.Marks[0].Kind = "backoff"
+	lane.Note, lane.Current.At = model.ChainNoteOnset, "2026-11-30T05:00:00Z"
+	ch := &full.Changes[0]
+	ch.Kind, ch.At, ch.Detail, ch.Source, ch.Entity.Kind = "rollout", "2026-11-30T05:00:00Z", json.RawMessage(`{"images":[{"container":"app","from":"a:1","to":"a:2"}],"resourcesChanged":true,"envChanged":true,"restarted":true,"envCount":{"from":1,"to":2},"replicas":{"from":1,"to":2},"scaledBy":"manual","hpa":"web-hpa","kind":"configmap","job":"j-1","result":"succeeded","durationSeconds":30,"kernel":{"from":"6.8.0-1","to":"6.8.0-2"},"kernelVersion":"6.8.0-2","action":"scale","status":"success","commandId":"cmd-1","planId":"plan-1","change":"scale","parts":["probes"],"client":"kubectl-edit","clients":["helm"],"argoApp":"shop","argoRevision":"abc1234","argoAutomated":true,"setting":"probe","op":"update","host":"shop.example.com","conditionId":"c","conditionName":"n","detector":"d","fields":[{"key":"path","from":null,"to":"/"}],"usualAtRelease":{"web":[{"metric":"p99Ms","high":400,"learning":false}]}}`), "k8s", "deployment"
+	ch.Origin = "argocd"
+	related := model.NewPhrase("changes.related_entry_declared_note", map[string]any{"note": "公网流量先经过它"}) // 入口路径上的组件才有
+	ch.Related = &related
+	full.OtherChanges = []model.ChangeItem{*ch} // 与这起事件无关的一组，形状相同
+	full.ChangeSummary = []model.Phrase{model.NewPhrase("changes.no_deploy_24h", nil)}
+	full.Timestamps = []string{"2026-11-30T05:00:00Z"}
+	full.Window.From, full.Window.To = "2026-11-30T05:00:00Z", "2026-11-30T05:00:00Z"
+	full.EmptyReason = model.ChainEmptyNoDrawableMembers
+	before := int64(720)
+	ch.BeforeStartSeconds = &before // 早于开始才有
+	ended := "2026-11-30T05:09:00Z"
+	full.Round.Segments = []model.ChainRoundSegment{{Episode: 2, StartedAt: "2026-11-30T05:00:00Z", EndedAt: &ended}, {Episode: 3, StartedAt: "2026-11-30T05:30:00Z"}}
+	for name, c := range map[string]struct {
+		stub *chainStub
+		code int
+	}{
+		"成功":     {&chainStub{out: &full}, http.StatusOK},
+		"没有这起事件": {&chainStub{err: model.ErrIncidentNotFound}, http.StatusNotFound},
+		"读取失败":   {&chainStub{err: errors.New("db down")}, http.StatusInternalServerError},
+	} {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/aiops/incidents/{id}/chain", NewAIOpsIncidentHandler(c.stub).Chain)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-7/chain", nil))
+		if rec.Code != c.code {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
+		if c.stub.id != "inc-7" {
+			t.Errorf("%s：编号要交下去，拿到 %q", name, c.stub.id)
+		}
+		if name == "成功" {
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/chain", http.StatusOK, rec.Body.Bytes())
+		}
+	}
+}
+
+func TestLaneEvidence_Responses(t *testing.T) {
+	v := 6.0
+	sub := model.NewPhrase("evidence.last_at", map[string]any{"at": "2026-11-30T05:20:00Z"})
+	full := &model.LaneEvidence{LaneKey: "lane-data/pod/db-0", Sections: []model.EvidenceSection{{Kind: model.EvidenceKindKV, Title: model.NewPhrase("evidence.containers", nil),
+		Items: []model.EvidenceItem{{Tone: model.ToneCrit, Text: model.NewPhrase("evidence.event", map[string]any{"reason": "OOMKilling", "count": 6}), Sub: &sub}},
+		Rows:  []model.EvidenceRow{{Label: model.NewPhrase("kv.restarts", map[string]any{"container": "db"}), Value: &v, Unit: "", Text: "", Tone: model.ToneWarn}}}},
+		Why:               &model.EvidenceWhy{Tone: model.ToneCrit, Phrase: model.NewPhrase("why.root_first", nil), Source: "rules"},
+		InvestigationHeld: &model.EvidenceHeld{Pct: 60, MinPct: 70}}
+	for name, c := range map[string]struct {
+		query string
+		stub  *chainStub
+		code  int
+	}{
+		"成功":      {"lane=data%2Fpod%2Fdb-0", &chainStub{ev: full}, http.StatusOK},
+		"缺 lane":  {"", &chainStub{ev: full}, http.StatusBadRequest},
+		"链里没有这一环": {"lane=x", &chainStub{err: model.ErrLaneNotFound}, http.StatusNotFound},
+		"读取失败":    {"lane=x", &chainStub{err: errors.New("db")}, http.StatusInternalServerError},
+	} {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/aiops/incidents/{id}/evidence", NewAIOpsIncidentHandler(c.stub).Evidence)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-7/evidence?"+c.query, nil))
+		if rec.Code != c.code {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
+		if name == "成功" {
+			if c.stub.lane != "data/pod/db-0" {
+				t.Errorf("lane 要原样交下去：%q", c.stub.lane)
+			}
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/evidence", http.StatusOK, rec.Body.Bytes())
+		}
+	}
+}
+
+var rejectedPoints = []aiops.InvestigationRejectedPoint{{Round: 2, Field: "proposals[0].change.image", Section: "change", Category: "invalid_value", Detail: "写成 shop/web:latest"}}
+
+func TestInvestigation_Responses(t *testing.T) {
+	full := &model.IncidentInvestigation{Status: model.InvestigationDone, ReportID: 7, StartedAt: "2026-11-30T05:21:00Z", Trigger: "auto", DurationMs: 41000, Structured: true,
+		Findings: model.InvestigationFindings{Summary: "s", RootCause: model.InvestigationRoot{Statement: "内存不够", EntityKey: "data/pod/db-0"},
+			Confirmed: []model.InvestigationPoint{{Statement: "最早", Basis: "早 1 分钟", EntityKey: "data/pod/db-0"}}, RuledOut: []model.InvestigationPoint{{Statement: "不是发布", Basis: "24 小时没变更", EntityKey: "x"}}, Open: []model.InvestigationPoint{{Statement: "为什么涨得快", Basis: "缺数据", EntityKey: "y"}}, Confidence: 0.8},
+		Proposals: []model.InvestigationProposal{{Title: "调到 1Gi", Rationale: "估算", Command: "kubectl ...", Change: func() *model.PlanChange {
+			three := int32(3)
+			return &model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "db"}, Container: "postgres",
+				Replicas: &three, Image: "postgres:16", Requests: map[string]string{"cpu": "1"}, Limits: map[string]string{"memory": "1Gi"}}
+		}()}},
+		Steps: []model.InvestigationStep{{Round: 1, Tool: "get_cluster_risk", Summary: "62", Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}},
+			{Round: 1, Tool: "query_logs", Summary: "<REDACTED:url_userinfo>", Redacted: 1, Narrowed: &command.Narrowing{Attributes: 3, Fields: 0, Rows: 1},
+				Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}},
+			{Round: 1, Tool: "query_logs", Withheld: &model.AIToolWithheld{Reason: model.AIToolWithheldExpired, Label: "logs", Permission: "logs.read", RetentionDays: 30},
+				Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}},
+			{Round: 1, Tool: "query_cluster", Target: "shop/web-1", Withheld: &model.AIToolWithheld{Reason: model.AIToolWithheldCeiling, Label: "container_logs",
+				ViewAt: &model.AIToolViewAt{Kind: "pod", Namespace: "shop", Name: "web-1"}},
+				Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}},
+			{Round: 2, Tool: "submit_report", Summary: "执行失败", Changes: []model.InvestigationSubmittedChange{{Proposal: 0, Change: `{"kind":"set_resources"}`}},
+				Rejections: []model.InvestigationRejection{{Field: "proposals[0].change.container", Category: "invalid_value", Detail: "没写"}}}},
+		Model: "m", TokensIn: 1, TokensOut: 1, RequestedBy: "alice", Note: "dd 是故意的", NoteMaxLength: 500,
+		History:       []model.InvestigationHistoryItem{{ReportID: 6, StartedAt: "2026-11-30T05:00:00Z", Trigger: "auto_escalation", RootCause: "内存上限不够", Confidence: 0.88, Structured: true}},
+		RejectedParts: []string{},
+		// 之后又查了一次没查完：结论仍是这一份
+		LastFailure: &model.InvestigationFailure{ErrorCode: "ai_budget_exhausted", StartedAt: "2026-11-30T06:00:00Z", RequestedBy: "bob", Note: "看一下 DNS",
+			RejectedParts: []string{"change"}, ReportRejections: 1, Rejections: rejectedPoints},
+		// 形状核对用：done 时实际为空数组，各处只在 failed 且各步不在时给
+		Rejections: rejectedPoints, RejectedAt: model.RejectedAtList}
+	// 交的报告都被退回：失败也带各步（交上去的改动与退回的各处）、退回次数与不合格的栏
+	rejected := &model.IncidentInvestigation{Status: model.InvestigationFailed, ErrorCode: "ai_report_rejected", StartedAt: "2026-12-04T13:21:00Z",
+		Findings:  model.InvestigationFindings{Confirmed: []model.InvestigationPoint{}, RuledOut: []model.InvestigationPoint{}, Open: []model.InvestigationPoint{}},
+		Proposals: []model.InvestigationProposal{}, History: []model.InvestigationHistoryItem{}, NoteMaxLength: 500,
+		Steps: []model.InvestigationStep{{Round: 7, Tool: "submit_report", Summary: "执行失败",
+			Changes:    []model.InvestigationSubmittedChange{{Proposal: 0, Change: `{"kind":"set_resources","limits":{"memory":"64MiB"}}`}},
+			Rejections: []model.InvestigationRejection{{Field: "proposals[0].change.limits.memory", Category: "invalid_value", Detail: "写成 \"64MiB\"……"}}}},
+		ReportRejections: 6, RejectedParts: []string{"change", "confirmed", "structure"}, Rejections: []aiops.InvestigationRejectedPoint{}, RejectedAt: model.RejectedAtSteps}
+	// 还没查过：自动调查因额度用完没调用，带上哪一项
+	skipped := &model.IncidentInvestigation{Status: model.InvestigationNone,
+		Findings:  model.InvestigationFindings{Confirmed: []model.InvestigationPoint{}, RuledOut: []model.InvestigationPoint{}, Open: []model.InvestigationPoint{}},
+		Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{}, History: []model.InvestigationHistoryItem{}, RejectedParts: []string{}, NoteMaxLength: 500,
+		Rejections: []aiops.InvestigationRejectedPoint{},
+		BudgetSkip: &budget.Exhaustion{Role: "analysis", Period: budget.PeriodDaily, Limit: budget.LimitCalls, ResetsAt: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)}}
+	for name, c := range map[string]struct {
+		stub *chainStub
+		code int
+	}{
+		"成功":    {&chainStub{inv: full}, http.StatusOK},
+		"报告被退回": {&chainStub{inv: rejected}, http.StatusOK},
+		"额度用完":  {&chainStub{inv: skipped}, http.StatusOK},
+		"读取失败":  {&chainStub{err: errors.New("db")}, http.StatusInternalServerError},
+	} {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/aiops/incidents/{id}/investigation", NewAIOpsIncidentHandler(c.stub).Investigation)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-7/investigation", nil))
+		if rec.Code != c.code {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
+		switch name {
+		case "成功":
+			// 调查提不了抓剖析（交报告工具里没有这四项），改动里不会出现
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes(),
+				"budgetSkip.role", "budgetSkip.period", "budgetSkip.limit", "budgetSkip.resetsAt", // 只在 status = none 时有，见「额度用完」
+				"proposals[].change.service", "proposals[].change.pod", "proposals[].change.profileKind", "proposals[].change.seconds")
+		case "报告被退回", "额度用完":
+			contract.AssertValid(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes())
+		}
+	}
+}
+
+// 证据按调用人的权限裁：调查结论要 ai.analyze（与调查接口同一个权限），日志正文要 logs.read，剖析要 profiles.read
+func TestLaneEvidence_AccessByLevel(t *testing.T) {
+	ev := &model.LaneEvidence{LaneKey: "lane-data/pod/db-0", Sections: []model.EvidenceSection{{Kind: model.EvidenceKindList, Title: model.NewPhrase("evidence.logs_at_onset", nil),
+		Items: []model.EvidenceItem{}, Rows: []model.EvidenceRow{}, Locked: true, Permission: model.EvidencePermLogs}},
+		Why: &model.EvidenceWhy{Tone: model.ToneCrit, Source: "investigation", Phrase: model.NewPhrase("why.investigation_root", map[string]any{"statement": "内存上限太小"})}}
+	for _, c := range []struct {
+		principal                     middleware.Principal
+		investigation, logs, profiles bool
+	}{
+		{middleware.Principal{Level: middleware.RoleMember}, false, false, false},
+		{middleware.Principal{UserID: 1, Level: middleware.RoleViewer}, false, true, true},
+		{middleware.Principal{UserID: 1, Level: middleware.RoleOperator}, true, true, true},
+	} {
+		stub := &chainStub{ev: ev}
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/aiops/incidents/{id}/evidence", NewAIOpsIncidentHandler(stub).Evidence)
+		req := httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-7/evidence?lane=data%2Fpod%2Fdb-0", nil)
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), c.principal))
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		got := []bool{stub.access.Allowed(model.EvidencePermInvestigation), stub.access.Allowed(model.EvidencePermLogs), stub.access.Allowed(model.EvidencePermProfiles)}
+		if rec.Code != http.StatusOK || got[0] != c.investigation || got[1] != c.logs || got[2] != c.profiles {
+			t.Errorf("level %d：%d %v", c.principal.Level, rec.Code, got)
+		}
+		contract.AssertValid(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/evidence", rec.Code, rec.Body.Bytes())
+	}
+}
+
+// 证据里裁剪用的权限名与网关的权限表是同一份
+func TestEvidencePermissions_MatchGateway(t *testing.T) {
+	for model, gw := range map[string]middleware.Permission{
+		model.EvidencePermInvestigation: middleware.PermAIAnalyze,
+		model.EvidencePermLogs:          middleware.PermLogsRead,
+		model.EvidencePermProfiles:      middleware.PermProfilesRead,
+	} {
+		if model != string(gw) {
+			t.Errorf("%q ≠ %q", model, gw)
+		}
+	}
+}

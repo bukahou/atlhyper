@@ -73,7 +73,9 @@ func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, nod
 	}
 	VerifyEnumContracts(ctx, client)
 	VerifyMetricsCollected(ctx, client)
+	VerifyKubeletStatsCollected(ctx, client)
 	VerifyNodeHostIDs(ctx, client, nodes)
+	VerifyOptionalSignals(ctx, client)
 
 	if interval <= 0 {
 		return
@@ -87,7 +89,9 @@ func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, nod
 		case <-ticker.C:
 			VerifyEnumContracts(ctx, client)
 			VerifyMetricsCollected(ctx, client)
+			VerifyKubeletStatsCollected(ctx, client)
 			VerifyNodeHostIDs(ctx, client, nodes)
+			VerifyOptionalSignals(ctx, client)
 		}
 	}
 }
@@ -210,6 +214,45 @@ func VerifyMetricsCollected(ctx context.Context, client sdk.ClickHouseClient) {
 	}
 	logger.Info("[契约自检] 通过", "table", "otel_metrics", "column", "MetricName",
 		"清单", len(NodeExporterMetrics), "缺失", 0)
+}
+
+// VerifyKubeletStatsCollected 核对容量查询用到的 kubeletstats 指标采到了没有。
+// 采集器没开 kubeletstats 时这里报警告：容量页的存储卷预测与「申请的和实际用的」会一直显示数据不够
+func VerifyKubeletStatsCollected(ctx context.Context, client sdk.ClickHouseClient) {
+	if client == nil {
+		return
+	}
+	rows, err := client.Query(ctx, kubeletStatsCollectedQuery())
+	if err != nil {
+		logger.Warn("[契约自检] kubeletstats 采集核对查询失败", "err", err)
+		return
+	}
+	defer rows.Close()
+	seen := map[string]bool{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			logger.Warn("[契约自检] kubeletstats 采集核对读结果失败", "err", err)
+			return
+		}
+		seen[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		logger.Warn("[契约自检] kubeletstats 采集核对读结果失败", "err", err)
+		return
+	}
+	var missing []string
+	for _, m := range KubeletStatsMetrics {
+		if !seen[m] {
+			missing = append(missing, m)
+		}
+	}
+	if len(missing) > 0 {
+		logger.Warn("[契约自检] kubeletstats 指标没有采到，容量页的存储卷与实际用量显示数据不够",
+			"缺失", strings.Join(missing, ","), "处理", "核对采集器的 receiver_creator/kubeletstats 与 filter/kubeletstats")
+		return
+	}
+	logger.Info("[契约自检] 通过", "清单", "kubeletstats", "数量", len(KubeletStatsMetrics))
 }
 
 // missingMetrics 把清单里近期没有数据的指标分成两类：

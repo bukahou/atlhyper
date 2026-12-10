@@ -306,3 +306,98 @@ func TestNewIncidentID_Unique(t *testing.T) {
 		seen[id] = true
 	}
 }
+
+// 告警条件并入：严重度只升不降、时间线记一条结构化的并入；状态不变
+func TestApplyTransition_ConditionMatched(t *testing.T) {
+	s, _ := openSQLiteStore(t)
+	ctx := context.Background()
+
+	created := workloadRisk(podRisk(podA, 0.3))
+	s.ApplyTransition(ctx, change(aiops.TransitionCreated, transitionEpoch, created), created)
+	matched := workloadRisk(podRisk(podA, 0.8))
+	s.ApplyTransition(ctx, change(aiops.TransitionConditionMatched, transitionEpoch.Add(time.Minute), matched, func(tr *aiops.IncidentTransition) {
+		tr.Severity, tr.PeakRisk = "critical", 0.8
+		tr.Condition = &aiops.ConditionTrigger{ID: "cond-1", Name: "下单错误率"}
+	}), matched)
+
+	detail := loadDetail(t, s)
+	if detail.State != aiops.StateWarning || detail.Severity != "critical" {
+		t.Errorf("状态不变、严重度升到条件的档位：%s / %s", detail.State, detail.Severity)
+	}
+	var item *aiops.IncidentTimelineItem
+	for _, it := range BuildTimelineView(detail.Timeline) {
+		if it.Kind == aiops.TimelineItemConditionMatched {
+			it := it
+			item = &it
+		}
+	}
+	if item == nil || item.Condition != "下单错误率" || item.Severity != "critical" {
+		t.Errorf("时间线的并入条目：%+v", item)
+	}
+}
+
+// 同一条件在同一段里再报一次（如 Master 重启后）：时间线不重复；事件恢复观察过之后再并入照常记
+func TestApplyTransition_ConditionMatchedOncePerEpisode(t *testing.T) {
+	s, _ := openSQLiteStore(t)
+	ctx := context.Background()
+	created := workloadRisk(podRisk(podA, 0.3))
+	s.ApplyTransition(ctx, change(aiops.TransitionCreated, transitionEpoch, created), created)
+	match := func(at time.Time) {
+		s.ApplyTransition(ctx, change(aiops.TransitionConditionMatched, at, created, func(tr *aiops.IncidentTransition) {
+			tr.Severity, tr.Condition = "high", &aiops.ConditionTrigger{ID: "cond-1", Name: "内存"}
+		}), created)
+	}
+	count := func() int {
+		n := 0
+		for _, e := range loadDetail(t, s).Timeline {
+			if e.EventType == aiops.TimelineConditionMatched {
+				n++
+			}
+		}
+		return n
+	}
+	match(transitionEpoch.Add(time.Minute))
+	match(transitionEpoch.Add(2 * time.Minute))
+	if n := count(); n != 1 {
+		t.Fatalf("同一段里只记一次，实际 %d", n)
+	}
+	s.ApplyTransition(ctx, change(aiops.TransitionRecoveryStarted, transitionEpoch.Add(3*time.Minute), nil), nil)
+	s.ApplyTransition(ctx, change(aiops.TransitionRecurred, transitionEpoch.Add(4*time.Minute), created), created)
+	match(transitionEpoch.Add(5 * time.Minute))
+	if n := count(); n != 2 {
+		t.Fatalf("复发之后再并入照常记，实际 %d", n)
+	}
+}
+
+// 自带检测开的事件：来源 detector、记下哪一项与域名（读出来带 Detector）；并入别的事件时时间线写明是哪一项、哪个域名，
+// 同一项对同一个域名同一段里只记一次，换一项照常记
+func TestApplyTransition_Detector(t *testing.T) {
+	s, _ := openSQLiteStore(t)
+	ctx := context.Background()
+	created := workloadRisk(podRisk(podA, 0.9))
+	s.ApplyTransition(ctx, change(aiops.TransitionCreated, transitionEpoch, created, func(tr *aiops.IncidentTransition) {
+		tr.Detector = &aiops.DetectorTrigger{Key: "probe_unreachable", Target: "shop.example.com", Value: 3}
+	}), created)
+	detail := loadDetail(t, s)
+	if detail.Source != database.IncidentSourceDetector || detail.Detector == nil || detail.Detector.Key != "probe_unreachable" || detail.Detector.Target != "shop.example.com" || detail.ConditionID != "" {
+		t.Fatalf("来源与自带检测：%s %+v %q", detail.Source, detail.Detector, detail.ConditionID)
+	}
+
+	match := func(at time.Time, key string) {
+		s.ApplyTransition(ctx, change(aiops.TransitionConditionMatched, at, created, func(tr *aiops.IncidentTransition) {
+			tr.Severity, tr.Detector = "medium", &aiops.DetectorTrigger{Key: key, Target: "shop.example.com"}
+		}), created)
+	}
+	match(transitionEpoch.Add(time.Minute), "cert_expiring")
+	match(transitionEpoch.Add(2*time.Minute), "cert_expiring")
+	match(transitionEpoch.Add(3*time.Minute), "probe_unreachable")
+	var items []aiops.IncidentTimelineItem
+	for _, it := range BuildTimelineView(loadDetail(t, s).Timeline) {
+		if it.Kind == aiops.TimelineItemConditionMatched {
+			items = append(items, it)
+		}
+	}
+	if len(items) != 2 || items[0].Detector == nil || items[0].Detector.Key != "cert_expiring" || items[0].Detector.Target != "shop.example.com" || items[0].Condition != "" {
+		t.Errorf("并入的时间线：%+v", items)
+	}
+}

@@ -5,7 +5,9 @@
  */
 
 import { get, post } from "./request";
-import type { NamespaceOverview, NamespaceDetail, ConfigMapDTO, SecretDTO, NamespaceItem } from "@/types/cluster";
+import type { OpsTargetRequest } from "./commands";
+import type { components } from "@/types/api.gen";
+import type { ConfigMapDTO, SecretDTO, NamespaceItem } from "@/types/cluster";
 
 // ============================================================
 // 查询参数类型
@@ -53,60 +55,11 @@ export function getNamespaceList(params: NamespaceListParams, signal?: AbortSign
 }
 
 /**
- * 获取 Namespace 详情
- * GET /api/v2/namespaces/{name}?cluster_id=xxx
- */
-export async function getNamespaceDetail(data: { ClusterID: string; Namespace: string }, signal?: AbortSignal) {
-  return get<{ message: string; data: NamespaceDetail }>(
-    `/api/v2/namespaces/${encodeURIComponent(data.Namespace)}`,
-    { cluster_id: data.ClusterID },
-    signal,
-  );
-}
-
-/**
  * 获取 ConfigMap 列表
  * GET /api/v2/configmaps?cluster_id=xxx&namespace=xxx
  */
 export function getConfigMapList(params: ConfigMapListParams, signal?: AbortSignal) {
   return get<ConfigMapListResponse>("/api/v2/configmaps", params, signal);
-}
-
-// ============================================================
-// 概览聚合（前端从扁平列表计算统计卡片）
-// ============================================================
-
-/**
- * 获取 Namespace 概览（包含统计卡片和列表）
- */
-export async function getNamespaceOverview(data: { ClusterID: string }, signal?: AbortSignal) {
-  const response = await getNamespaceList({ cluster_id: data.ClusterID }, signal);
-  const items = response.data.data || [];
-
-  let activeCount = 0;
-  let terminating = 0;
-  let totalPods = 0;
-
-  for (const item of items) {
-    if (item.status === "Active") activeCount++;
-    else if (item.status === "Terminating") terminating++;
-    totalPods += item.podCount ?? 0;
-  }
-
-  const overview: NamespaceOverview = {
-    cards: {
-      totalNamespaces: items.length,
-      activeCount,
-      terminating,
-      totalPods,
-    },
-    rows: items,
-  };
-
-  return {
-    ...response,
-    data: { data: overview },
-  };
 }
 
 // ============================================================
@@ -132,15 +85,8 @@ export function getSecretList(params: { cluster_id: string; namespace: string },
 // ConfigMap/Secret 数据获取 (需要 Operator 权限)
 // ============================================================
 
-interface ConfigMapDataResponse {
-  message: string;
-  data: string; // JSON 字符串，需要 parse
-}
-
-interface SecretDataResponse {
-  message: string;
-  data: string; // JSON 字符串，需要 parse
-}
+/** 键 → 值（Secret 为解码后的明文）；后端已解开，没有键时为空对象 */
+type KeyValuesResponse = components["schemas"]["OpsKeyValuesResponse"];
 
 /**
  * 获取 ConfigMap 数据内容
@@ -151,16 +97,12 @@ export async function getConfigMapData(
   data: { ClusterID: string; Namespace: string; Name: string },
   signal?: AbortSignal,
 ): Promise<Record<string, string>> {
-  const res = await post<ConfigMapDataResponse>(
+  const res = await post<KeyValuesResponse>(
     "/api/v2/ops/configmaps/data",
-    { clusterId: data.ClusterID, namespace: data.Namespace, name: data.Name },
+    { clusterId: data.ClusterID, namespace: data.Namespace, name: data.Name } satisfies OpsTargetRequest,
     signal,
   );
-  try {
-    return JSON.parse(res.data.data || "{}");
-  } catch {
-    return {};
-  }
+  return res.data.data;
 }
 
 /**
@@ -172,14 +114,10 @@ export async function getSecretData(
   data: { ClusterID: string; Namespace: string; Name: string },
   signal?: AbortSignal,
 ): Promise<Record<string, string>> {
-  const res = await post<SecretDataResponse>(
+  const res = await post<KeyValuesResponse>(
     "/api/v2/ops/secrets/data",
-    { clusterId: data.ClusterID, namespace: data.Namespace, name: data.Name },
+    { clusterId: data.ClusterID, namespace: data.Namespace, name: data.Name } satisfies OpsTargetRequest,
     signal,
   );
-  try {
-    return JSON.parse(res.data.data || "{}");
-  } catch {
-    return {};
-  }
+  return res.data.data;
 }

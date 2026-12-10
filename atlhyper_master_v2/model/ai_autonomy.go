@@ -1,0 +1,149 @@
+// atlhyper_master_v2/model/ai_autonomy.go
+// AtlHyper 能做到哪一步（A2）：0 只看 / 1 调查 / 2 批准后动手 / 3 白名单里的自己动手
+package model
+
+import (
+	"errors"
+	"fmt"
+
+	"AtlHyper/model_v3/command"
+)
+
+// 档位
+const (
+	AutonomyWatch       = 0 // 只看：不自动调查（深度分析的触发方式为手动）
+	AutonomyInvestigate = 1 // 调查：按触发方式自动调查，不生成方案
+	AutonomyPropose     = 2 // 批准后动手：调查给出的改动建成待批准方案
+	AutonomyAct         = 3 // 自己动手：白名单里的方案不等批准直接执行，其余照 2 档
+)
+
+// 白名单的上限
+const maxAutonomyRules = 20
+
+// ErrAutonomyInvalid 设置不合格（档位越界、白名单写错、3 档却没有白名单）
+var ErrAutonomyInvalid = errors.New("设置不合格")
+
+// ErrAnalysisNotConfigured 深度分析还没有分配模型：档位改不了（档位的「自动 / 手动」存在它的触发方式里）
+var ErrAnalysisNotConfigured = errors.New("深度分析还没有分配模型")
+
+// AutonomyRule 白名单的一条：这种改动、对这些类型的对象、在这些命名空间里（空 = 所有命名空间）可以不等批准
+type AutonomyRule struct {
+	Change      string   `json:"change"`      // scale / update_image / restart / set_resources
+	TargetKinds []string `json:"targetKinds"` // Deployment / StatefulSet / DaemonSet（DaemonSet 不能 scale）
+	Namespaces  []string `json:"namespaces"`  // 空 = 所有命名空间
+}
+
+// AutonomyChanges 允许进 3 档白名单（不经人批准就执行）的改动，只在这里定。
+// 换镜像（镜像名由模型给出）、改资源（没有容量检查）一律要人批准；回到上一次的镜像（镜像取自对象的版本历史）可以；
+// 抓协程剖析（只读：进程短暂停一下，函数名存 30 天）是可选项，默认不在白名单里
+var AutonomyChanges = []string{ChangeRestart, ChangeScale, ChangeRollbackImage, ChangeCaptureProfile}
+
+// AutonomyTarget 一种改动能对哪些对象类型做
+type AutonomyTarget struct {
+	Change      string   `json:"change"`
+	TargetKinds []string `json:"targetKinds"`
+}
+
+// AutonomyTargetsNow 白名单里每种改动能选的对象类型（DaemonSet 不能 scale，回到上一次的镜像只对 Deployment）
+func AutonomyTargetsNow() []AutonomyTarget {
+	out := make([]AutonomyTarget, 0, len(AutonomyChanges))
+	for _, c := range AutonomyChanges {
+		out = append(out, AutonomyTarget{Change: c, TargetKinds: ChangeTargetKinds(c)})
+	}
+	return out
+}
+
+// Matches 这个改动在不在这条规则里；不在允许名单里的改动类型一律不算（库里旧的规则也不生效）
+func (r AutonomyRule) Matches(c PlanChange) bool {
+	if !contains(AutonomyChanges, r.Change) || r.Change != c.Kind || !contains(r.TargetKinds, c.Target.Kind) {
+		return false
+	}
+	return len(r.Namespaces) == 0 || contains(r.Namespaces, c.Target.Namespace)
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// AutonomyLimits 「限制」卡片上的几项（后端给，前端只显示）
+type AutonomyLimits struct {
+	MaxRounds          int `json:"maxRounds"`          // 一次调查最多几轮
+	MaxToolsPerRound   int `json:"maxToolsPerRound"`   // 每轮最多查几处
+	ToolTimeoutSeconds int `json:"toolTimeoutSeconds"` // 查一处最多等多久
+	ChatMinLevel       int `json:"chatMinLevel"`       // 谁能提问：最低角色等级
+	MaxTargetsPerRun   int `json:"maxTargetsPerRun"`   // 一次最多动几个对象（同一对象等观察期过了才能动下一个）
+	WatchMinutes       int `json:"watchMinutes"`       // 改动后观察多久
+	// ReinvestigateAfterSeconds / AutoInvestigationsPerDay 同一起事件复发时自动调查的节流（见 AutoReinvestigateAfterSeconds）
+	ReinvestigateAfterSeconds int `json:"reinvestigateAfterSeconds"`
+	AutoInvestigationsPerDay  int `json:"autoInvestigationsPerDay"`
+}
+
+// 同一起事件复发时自动调查的节流：一次自动调查 = 后台分析与它带出的深度分析；人点的重新调查不受限。
+// 严重度比上次自动调查时高、或成员比上次多时照常查
+const (
+	AutoReinvestigateAfterSeconds = 6 * 3600 // 上次自动调查之后这么久内再复发，不自动重查
+	AutoInvestigationsPerDay      = 3        // 同一起事件 24 小时内最多自动调查几次
+)
+
+// AIAutonomy 设置 · AI 的「AtlHyper 能做到哪一步」与「限制」
+type AIAutonomy struct {
+	Level int `json:"level"`
+	// TriggerMode 深度分析现在的触发方式（manual / auto / schedule）；0 档就是手动
+	TriggerMode string         `json:"triggerMode"`
+	Allowlist   []AutonomyRule `json:"allowlist"`
+	// LevelWhenManual / LevelWhenAuto 把深度分析的触发方式改成手动 / 自动（或定时）后档位是几：
+	// 档位由触发方式与两个开关一起推出，在预算弹窗改触发方式时据此写明档位会不会变
+	LevelWhenManual int `json:"levelWhenManual"`
+	LevelWhenAuto   int `json:"levelWhenAuto"`
+	// AllowedChanges 允许进白名单的改动（设置页的可选项；Allowlist 里不在其中的规则不生效）
+	AllowedChanges []string `json:"allowedChanges"`
+	// AllowedTargets 每种允许的改动能选哪些对象类型（设置页「对象类型」的可选项）
+	AllowedTargets []AutonomyTarget `json:"allowedTargets"`
+	Limits         AutonomyLimits   `json:"limits"`
+	UpdatedAt      string           `json:"updatedAt"` // 没改过为空串
+	UpdatedBy      string           `json:"updatedBy"`
+}
+
+// AutonomyUpdate 改档位与白名单
+type AutonomyUpdate struct {
+	Level     *int           `json:"level"`
+	Allowlist []AutonomyRule `json:"allowlist"`
+}
+
+// Validate 档位 0–3；白名单每条的改动类型、对象类型、命名空间都要合法；3 档至少一条
+func (u AutonomyUpdate) Validate() error {
+	if u.Level == nil || *u.Level < AutonomyWatch || *u.Level > AutonomyAct {
+		return fmt.Errorf("%w：level 要在 0–3 之间", ErrAutonomyInvalid)
+	}
+	if len(u.Allowlist) > maxAutonomyRules {
+		return fmt.Errorf("%w：白名单最多 %d 条", ErrAutonomyInvalid, maxAutonomyRules)
+	}
+	for i, r := range u.Allowlist {
+		if !contains(AutonomyChanges, r.Change) {
+			return fmt.Errorf("%w：allowlist[%d].change %q 不允许不经批准执行（只允许 %v）", ErrAutonomyInvalid, i, r.Change, AutonomyChanges)
+		}
+		if len(r.TargetKinds) == 0 {
+			return fmt.Errorf("%w：allowlist[%d].targetKinds 至少一个", ErrAutonomyInvalid, i)
+		}
+		allowed := ChangeTargetKinds(r.Change)
+		for _, k := range r.TargetKinds {
+			if !contains(allowed, k) {
+				return fmt.Errorf("%w：allowlist[%d] 的对象类型 %q 不能做 %s", ErrAutonomyInvalid, i, k, r.Change)
+			}
+		}
+		for _, ns := range r.Namespaces {
+			if ns == "" || command.ValidateTarget(ns, "") != nil {
+				return fmt.Errorf("%w：allowlist[%d] 的命名空间 %q 不合法", ErrAutonomyInvalid, i, ns)
+			}
+		}
+	}
+	if *u.Level == AutonomyAct && len(u.Allowlist) == 0 {
+		return fmt.Errorf("%w：3 档要至少一条白名单", ErrAutonomyInvalid)
+	}
+	return nil
+}

@@ -1,0 +1,164 @@
+"use client";
+
+/**
+ * 时间折线图（一条线 + 面积）：量出容器宽度后按像素画，文字不变形；悬停显示竖线、圆点和时间与数值。
+ */
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { clockText, seriesCrossesDays } from "@/ui/format/time";
+import type { FreshnessSignal } from "@/types/observe";
+import { StaleMark } from "@/ui/states/Stale";
+import { nearestIndex, timeChartGeometry, type TimePoint, type UsualBand } from "./timechart";
+
+const HEIGHT = 170;
+
+
+/**
+ * refLine：一条虚线参考线（如上限、目标），标签写在线的右端上方。
+ * extra：附加的细线（如 P50 / P99），与主线同一纵轴、同一时间点；悬停时一起显示
+ * band：平时的范围（后端按基线算好的上下沿），画成一条横带，标签写在带的右端上方
+ */
+/** 竖标记（如发布）：时刻、提示文字、点了做什么、是不是选中的那一个 */
+export interface TimeMark {
+  t: number;
+  label: string;
+  on?: boolean;
+  onSelect?: () => void;
+}
+
+export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band, marks = [] }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string }; marks?: TimeMark[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [hover, setHover] = useState<number | null>(null);
+  const gid = useId();
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, extra.map((e) => e.points), band);
+  // 跨天的范围（如 7 天）刻度与提示带日期
+  const withDate = seriesCrossesDays(points.map((p) => p.t));
+  const clock = (t: number) => clockText(t, withDate);
+
+  return (
+    <div className={`chart${hover !== null ? " hov" : ""}`} ref={box} role="img" aria-label={label}>
+      {!g ? (
+        width > 0 && <div className="empty">{empty}</div>
+      ) : (
+        <>
+          <svg width={width} height={HEIGHT} onMouseMove={(e) => setHover(nearestIndex(g.coords, e.nativeEvent.offsetX))} onMouseLeave={() => setHover(null)}>
+            <defs>
+              <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" style={{ stopColor: "var(--series)", stopOpacity: 0.25 }} />
+                <stop offset="1" style={{ stopColor: "var(--series)", stopOpacity: 0 }} />
+              </linearGradient>
+            </defs>
+            {g.yTicks.map((t, i) => (
+              <g key={i}>
+                <line className={`gl${i === 0 ? " z" : ""}`} x1={g.plot.left} x2={g.plot.right} y1={t.y} y2={t.y} />
+                <text className="yl" x={g.plot.left - 6} y={t.y + 4} textAnchor="end">{format(t.v)}</text>
+              </g>
+            ))}
+            {g.xTicks.map((t, i) => (
+              <text key={i} className="xl" x={t.x} y={HEIGHT - 4} textAnchor={i === 0 ? "start" : i === g.xTicks.length - 1 ? "end" : "middle"}>{clock(t.t)}</text>
+            ))}
+            {band && g.band && (
+              <>
+                <rect className="bd" x={g.plot.left} y={g.band.top} width={g.plot.right - g.plot.left} height={Math.max(g.band.bottom - g.band.top, 1)} />
+                <text className="thl" x={g.plot.right - 4} y={g.band.top - 4} textAnchor="end">
+                  {band.label}
+                </text>
+              </>
+            )}
+            {refLine && g.refY !== null && (
+              <>
+                <line className="th" x1={g.plot.left} x2={g.plot.right} y1={g.refY} y2={g.refY} />
+                <text className="thl" x={g.plot.right} y={g.refY - 4} textAnchor="end">{refLine.label}</text>
+              </>
+            )}
+            <path d={g.area} fill={`url(#${gid})`} />
+            {g.extraLines.map((d, i) => d && <path key={i} className={`ln s${i + 2} dim`} d={d} />)}
+            <path className="ln" d={g.line} />
+            {hover !== null && (
+              <>
+                <line className="ch" x1={g.coords[hover].x} x2={g.coords[hover].x} y1={g.plot.top} y2={g.plot.bottom} />
+                <circle className="hd" cx={g.coords[hover].x} cy={g.coords[hover].y} r={4} />
+              </>
+            )}
+            <rect className="hit" x={g.plot.left} y={g.plot.top} width={g.plot.right - g.plot.left} height={g.plot.bottom - g.plot.top} />
+            {/* 竖标记画在悬停层上面：点得到 */}
+            {marks.map((m, i) => {
+              const mx = g.xAt(m.t);
+              if (mx === null) return null;
+              return (
+                <g
+                  key={i}
+                  className={`rel${m.on ? " on" : ""}`}
+                  role={m.onSelect ? "button" : undefined}
+                  tabIndex={m.onSelect ? 0 : undefined}
+                  aria-label={m.label}
+                  onClick={m.onSelect}
+                  onKeyDown={(e) => {
+                    if (m.onSelect && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      m.onSelect();
+                    }
+                  }}
+                >
+                  <title>{m.label}</title>
+                  <line x1={mx} x2={mx} y1={g.plot.top} y2={g.plot.bottom} />
+                  <path d={`M${mx - 5},${g.plot.top - 2}L${mx + 5},${g.plot.top - 2}L${mx},${g.plot.top + 5}Z`} />
+                  <rect className="rh" x={mx - 6} y={g.plot.top - 4} width={12} height={g.plot.bottom - g.plot.top + 4} />
+                </g>
+              );
+            })}
+          </svg>
+          {hover !== null && (
+            <div className="tt" style={{ left: Math.min(g.coords[hover].x + 14, width - 150), top: 0 }}>
+              <b>{clock(points[hover].t)}</b>
+              <span>
+                <i />
+                {label}
+                <em>{format(points[hover].v)}</em>
+              </span>
+              {extra.map((e, i) => {
+                const p = e.points.find((q) => q.t === points[hover].t);
+                return p ? (
+                  <span key={e.label}>
+                    <i className={`s${i + 2}`} />
+                    {e.label}
+                    <em>{format(p.v)}</em>
+                  </span>
+                ) : null;
+              })}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 图表卡片：标题、说明、当前值 + 图 */
+/** signal：图的数据来自哪个信号（后端判它断了时图变淡并标「数据旧了」） */
+export function ChartCard({ title, sub, value, unit, className = "c4", signal, children }: { title: ReactNode; sub?: ReactNode; value?: ReactNode; unit?: ReactNode; className?: string; signal?: FreshnessSignal; children: ReactNode }) {
+  return (
+    <section className={`card cc ${className}`}>
+      <div className="cc-hd">
+        <div>
+          <b>{title}</b>
+          <span>{sub}</span>
+        </div>
+        {value !== undefined && (
+          <strong>
+            {value}
+            {unit && <small>{unit}</small>}
+          </strong>
+        )}
+      </div>
+      <StaleMark signal={signal}>{children}</StaleMark>
+    </section>
+  );
+}

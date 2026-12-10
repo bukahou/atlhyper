@@ -1,0 +1,124 @@
+package incidentflow
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/incident"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/database/repo"
+	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+func setup(t *testing.T) (*Service, *database.DB) {
+	t.Helper()
+	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Conn.Close() })
+	repo.Init(db, sqlite.NewDialect())
+	ctx := context.Background()
+	at := time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
+	for _, inc := range []*database.AIOpsIncident{
+		{ID: "inc-live", ClusterID: "c1", State: "incident", Severity: "high", Subject: "shop/deployment/checkout", StartedAt: at, CreatedAt: at},
+		{ID: "inc-done", ClusterID: "c1", State: "stable", Severity: "low", Subject: "shop/deployment/web", StartedAt: at, CreatedAt: at},
+	} {
+		if err := db.AIOpsIncident.CreateIncident(ctx, inc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, u := range []*database.User{
+		{Username: "alice", DisplayName: "Alice", Role: 2, Status: 1, Kind: "human"},
+		{Username: "bob", Role: 2, Status: 1, Kind: "human"},
+		{Username: "viewer", Role: 1, Status: 1, Kind: "human"},
+		{Username: "gone", Role: 3, Status: 0, Kind: "human"},
+	} {
+		if err := db.User.Create(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := NewIncidentFlow(db.IncidentOwners, db.AIOpsIncident, db.User, func(role int) bool { return role >= 2 })
+	s.now = func() time.Time { return at.Add(time.Minute) }
+	return s, db
+}
+
+func userID(t *testing.T, db *database.DB, name string) int64 {
+	t.Helper()
+	u, err := db.User.GetByUsername(context.Background(), name)
+	if err != nil || u == nil {
+		t.Fatalf("用户 %s：%v", name, err)
+	}
+	return u.ID
+}
+
+func TestFlow(t *testing.T) {
+	s, db := setup(t)
+	ctx := context.Background()
+	alice, bob, viewer, gone := userID(t, db, "alice"), userID(t, db, "bob"), userID(t, db, "viewer"), userID(t, db, "gone")
+	var published []aiops.IncidentActivity
+	s.SubscribeActivity(func(a aiops.IncidentActivity) { published = append(published, a) })
+
+	if _, err := s.Claim(ctx, "inc-done", alice); !errors.Is(err, ErrNotActive) {
+		t.Errorf("已恢复的不能认领：%v", err)
+	}
+	if err := s.Release(ctx, "inc-done", alice); !errors.Is(err, ErrNotActive) {
+		t.Errorf("已恢复的不能放手（关闭后处理人保留）：%v", err)
+	}
+	if _, err := s.Claim(ctx, "nope", alice); !errors.Is(err, model.ErrIncidentNotFound) {
+		t.Errorf("没有的事件：%v", err)
+	}
+	o, err := s.Claim(ctx, "inc-live", alice)
+	if err != nil || o.Name != "Alice" {
+		t.Fatalf("认领：%+v %v", o, err)
+	}
+	for name, to := range map[string]int64{"只读的人": viewer, "已停用": gone} {
+		if _, err := s.Handoff(ctx, "inc-live", alice, to, ""); !errors.Is(err, ErrTargetNotAllowed) {
+			t.Errorf("转交给%s：%v", name, err)
+		}
+	}
+	if o, err = s.Handoff(ctx, "inc-live", alice, bob, "我去开会"); err != nil || o.Name != "bob" {
+		t.Fatalf("转交：%+v %v", o, err)
+	}
+	if err := s.Release(ctx, "inc-live", bob); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Release(ctx, "inc-live", bob); !errors.Is(err, ErrNoOwner) {
+		t.Errorf("没人认领时放手：%v", err)
+	}
+
+	// 时间线：三条，结构化读回
+	rows, _ := db.AIOpsIncident.GetTimeline(ctx, "inc-live")
+	tl := []*aiops.IncidentTimeline{}
+	for _, r := range rows {
+		tl = append(tl, &aiops.IncidentTimeline{Timestamp: r.Timestamp, EventType: r.EventType, Detail: r.Detail})
+	}
+	items := incident.BuildTimelineView(tl)
+	if len(items) != 3 || items[0].Kind != aiops.TimelineItemClaimed || items[0].Actor != "Alice" ||
+		items[1].Kind != aiops.TimelineItemHandedOff || items[1].Target != "bob" || items[1].Note != "我去开会" || items[2].Kind != aiops.TimelineItemReleased {
+		t.Errorf("时间线：%+v", items)
+	}
+
+	// 成功的三步各通知一次（失败的不通知），内容是结构化的
+	if len(published) != 3 ||
+		published[0].Kind != aiops.ActivityClaimed || published[0].Actor != "Alice" || published[0].IncidentID != "inc-live" ||
+		published[1].Kind != aiops.ActivityHandedOff || published[1].Actor != "Alice" || published[1].To != "bob" || published[1].Note != "我去开会" ||
+		published[2].Kind != aiops.ActivityReleased || published[2].Actor != "bob" {
+		t.Errorf("通知监听者：%+v", published)
+	}
+
+	list, err := s.Assignable(ctx, 0)
+	if err != nil || len(list) != 2 {
+		t.Errorf("能接手的人（有权限且在用）：%+v %v", list, err)
+	}
+	// 转交的人选里没有自己
+	list, err = s.Assignable(ctx, alice)
+	if err != nil || len(list) != 1 || list[0].ID == alice {
+		t.Errorf("不含自己：%+v %v", list, err)
+	}
+}

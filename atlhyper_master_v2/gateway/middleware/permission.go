@@ -22,31 +22,36 @@ const (
 	PermAIOpsRead      Permission = "aiops.read"       // 依赖图、基线、风险、事件
 
 	// ---------- 1 级：内容级数据 ----------
-	PermWorkloadEnvRead   Permission = "workload.env.read"   // 资源详情中的 env 字面值
-	PermLogsRead          Permission = "logs.read"           // 日志正文
-	PermTracesRead        Permission = "traces.read"         // 链路列表 / 详情 / 属性相关性
-	PermCommandsRead      Permission = "commands.read"       // 指令历史与状态
-	PermDeployHistoryRead Permission = "deploy.history.read" // 部署历史
-	PermGitHubStatusRead  Permission = "github.status.read"  // GitHub 连接状态
-	PermAIChat            Permission = "ai.chat"             // AI 对话（有 LLM 成本）
+	PermWorkloadEnvRead  Permission = "workload.env.read"  // 资源详情中的 env 字面值
+	PermLogsRead         Permission = "logs.read"          // 日志正文
+	PermTracesRead       Permission = "traces.read"        // 链路列表 / 详情 / 属性相关性
+	PermCommandsRead     Permission = "commands.read"      // 指令历史与状态
+	PermGitHubStatusRead Permission = "github.status.read" // GitHub 连接状态
+	PermAIChat           Permission = "ai.chat"            // AI 对话（有 LLM 成本）
+	PermProfilesRead     Permission = "profiles.read"      // 剖析结果（调用栈里的函数名与代码结构）
+	PermCodeRead         Permission = "code.read"          // 代码改动：发布带进来的提交（提交说明与作者）
+	// PermCapacityRefresh 容量页手动重算一项预测：经 Agent 查 ClickHouse、改写算好的结果，不改集群（不记审计）
+	PermCapacityRefresh Permission = "capacity.refresh"
+	// PermAIConversationDelete 删除自己的 AI 对话（只能删自己的，由服务层核对归属；记审计：谁、对话编号、时间）
+	PermAIConversationDelete Permission = "ai.conversation.delete"
 
 	// ---------- 2 级：凭据与写操作 ----------
-	PermSecretRead     Permission = "secret.read"      // Secret 列表 / 内容、ConfigMap 详情 / 内容
-	PermPodLogsRead    Permission = "pod.logs.read"    // Pod 容器日志
-	PermClusterOperate Permission = "cluster.operate"  // 指令下发、重启、扩缩容、改镜像、cordon
-	PermAuditRead      Permission = "audit.read"       // 审计日志
-	PermNotifyManage   Permission = "notify.manage"    // 通知设置：策略、告警、送达记录、接收人、规则、静默（读 + 写）
-	PermSLOManage      Permission = "slo.manage"       // SLO 目标写入（运维配置，与通知渠道同档）
-	PermAIAnalyze      Permission = "ai.analyze"       // AIOps AI 总结 / 建议 / 报告 / 深度分析
-	PermAISettingsRead Permission = "ai.settings.read" // AI 配置查看
-	// PermAIConversationDelete 删除自己的 AI 对话（只能删自己的，由服务层核对归属）
-	PermAIConversationDelete Permission = "ai.conversation.delete"
+	PermSecretRead     Permission = "secret.read"     // Secret 列表 / 详情 / 内容、ConfigMap 内容（ConfigMap 详情只有键名与谁在用，属 cluster.read）
+	PermPodLogsRead    Permission = "pod.logs.read"   // Pod 容器日志
+	PermClusterOperate Permission = "cluster.operate" // 指令下发、重启、扩缩容、改镜像、cordon
+	PermAuditRead      Permission = "audit.read"      // 审计日志
+	PermNotifyManage   Permission = "notify.manage"   // 通知设置：策略、告警、送达记录、接收人、规则、静默（读 + 写）
+	PermSLOManage      Permission = "slo.manage"      // SLO 目标写入（运维配置，与通知渠道同档）
+	PermAIAnalyze      Permission = "ai.analyze"      // AIOps AI 总结 / 建议 / 报告 / 深度分析
+	PermIncidentManage Permission = "incident.manage" // 事件的认领、转交、放手（与复盘）
+	// PermGenAIContentRead 服务调大模型时采集的提示词和回答（可能带业务数据与个人信息；每次查看都记审计）
+	PermGenAIContentRead Permission = "genai.content.read"
+	PermAISettingsRead   Permission = "ai.settings.read" // AI 配置查看
 
 	// ---------- 3 级：系统配置 ----------
 	PermUserManage      Permission = "user.manage"       // 用户管理（唯一的提权入口）
 	PermAISettingsWrite Permission = "ai.settings.write" // AI 配置写入
 	PermGitHubManage    Permission = "github.manage"     // GitHub 连接与仓库
-	PermDeployManage    Permission = "deploy.manage"     // 部署配置与操作
 	PermClustersManage  Permission = "clusters.manage"   // 集群注册表：登记、改名、签发 Agent 令牌、删除登记
 )
 
@@ -58,16 +63,26 @@ var levelGrants = map[int][]Permission{
 	},
 	RoleViewer: {
 		PermWorkloadEnvRead, PermLogsRead, PermTracesRead, PermCommandsRead,
-		PermDeployHistoryRead, PermGitHubStatusRead, PermAIChat,
+		PermGitHubStatusRead, PermAIChat, PermProfilesRead, PermCodeRead, PermCapacityRefresh,
+		PermAIConversationDelete,
 	},
 	RoleOperator: {
 		PermSecretRead, PermPodLogsRead, PermClusterOperate, PermAuditRead,
-		PermNotifyManage, PermSLOManage, PermAIAnalyze, PermAISettingsRead, PermAIConversationDelete,
+		PermNotifyManage, PermSLOManage, PermAIAnalyze, PermAISettingsRead, PermIncidentManage,
+		PermGenAIContentRead,
 	},
 	RoleAdmin: {
-		PermUserManage, PermAISettingsWrite, PermGitHubManage, PermDeployManage,
-		PermClustersManage,
+		PermUserManage, PermAISettingsWrite, PermGitHubManage, PermClustersManage,
 	},
+}
+
+// RoleLevels 全部角色等级，从低到高
+func RoleLevels() []int {
+	levels := make([]int, 0, RoleAdmin-RoleMember+1)
+	for l := RoleMember; l <= RoleAdmin; l++ {
+		levels = append(levels, l)
+	}
+	return levels
 }
 
 // PermissionsFor 返回某一级拥有的全部权限（越界 level 返回空）

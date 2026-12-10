@@ -78,6 +78,12 @@ type snapshotService struct {
 	// OTel 仓库 (可选，从 ClickHouse 聚合)
 	otelSummaryRepo repository.OTelSummaryRepository
 	dashboardRepo   repository.OTelDashboardRepository
+	runtimeNow      repository.RuntimeNowRepository // 可选：各服务运行时最新值（没配 ClickHouse 时为 nil）
+	argoApps        repository.ArgoAppRepository    // 可选：Argo CD 应用的同步策略
+	hpas            repository.HPARepository        // 可选：集群里的 HPA
+	volumesNow      repository.VolumeNowRepository  // 可选：各 PVC 现在的用量（没配 ClickHouse 时为 nil）
+	// serviceWorkloads 可选：记下的链路服务名 → Deployment（没配 ClickHouse 时为 nil）
+	serviceWorkloads *serviceWorkloadMemory
 
 	// OTel 缓存（分离 TTL：Summary 慢变化 5min / Dashboard 列表快变化 30s）
 	otelCache              *cluster.OTelSnapshot
@@ -93,6 +99,11 @@ type snapshotService struct {
 
 	// Concentrator 预聚合时序（可选）
 	conc concentrator.TimeSeriesAggregator
+
+	// probeCounter 外部探测收到回应的次数（可选；有它时 SLO 扣掉自己的探测）
+	probeCounter repository.ProbeCounter
+	// probeExport 外部探测的结果发不发得出去（cluster.ProbeExport*）；没给时为空串
+	probeExport string
 }
 
 // sloWindowCache SLO 窗口数据缓存
@@ -133,8 +144,10 @@ func NewSnapshotService(
 	otelSummaryRepo repository.OTelSummaryRepository,
 	dashboardRepo repository.OTelDashboardRepository,
 	conc concentrator.TimeSeriesAggregator,
+	probeCounter repository.ProbeCounter,
+	opts ...SnapshotOption,
 ) service.SnapshotService {
-	return &snapshotService{
+	s := &snapshotService{
 		clusterID:          clusterID,
 		podRepo:            podRepo,
 		nodeRepo:           nodeRepo,
@@ -160,7 +173,50 @@ func NewSnapshotService(
 		otelSummaryRepo:    otelSummaryRepo,
 		dashboardRepo:      dashboardRepo,
 		conc:               conc,
+		probeCounter:       probeCounter,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
+}
+
+// SnapshotOption 快照服务的可选依赖
+type SnapshotOption func(*snapshotService)
+
+// WithRuntimeNow 每轮带上各服务运行时的最新值（基线判运行时异常用）
+func WithRuntimeNow(repo repository.RuntimeNowRepository) SnapshotOption {
+	return func(s *snapshotService) { s.runtimeNow = repo }
+}
+
+// WithArgoApps 每轮带上 Argo CD 应用的同步策略（方案改的对象归 Argo 管时用）
+func WithArgoApps(repo repository.ArgoAppRepository) SnapshotOption {
+	return func(s *snapshotService) { s.argoApps = repo }
+}
+
+// WithHPAs 每轮带上集群里的 HPA（Master 判扩缩容是谁调的、调副本数时提醒）
+func WithHPAs(repo repository.HPARepository) SnapshotOption {
+	return func(s *snapshotService) { s.hpas = repo }
+}
+
+// WithServiceWorkloads 每轮带上最近 7 天链路服务名 → Deployment 的对应（Master 的服务名对应规则用）
+func WithServiceWorkloads(repo repository.ServiceWorkloadRepository) SnapshotOption {
+	return func(s *snapshotService) { s.serviceWorkloads = newServiceWorkloadMemory(repo) }
+}
+
+// WithProbeExport 每轮带上外部探测的结果发不发得出去（没配 OTLP 出口时页面说缺什么）
+func WithProbeExport(exporting bool) SnapshotOption {
+	return func(s *snapshotService) {
+		s.probeExport = cluster.ProbeExportNone
+		if exporting {
+			s.probeExport = cluster.ProbeExportOTLP
+		}
+	}
+}
+
+// WithVolumesNow 每轮带上各 PVC 现在的用量（告警条件判存储卷用量）
+func WithVolumesNow(repo repository.VolumeNowRepository) SnapshotOption {
+	return func(s *snapshotService) { s.volumesNow = repo }
 }
 
 // Collect 采集集群快照
@@ -176,8 +232,9 @@ func NewSnapshotService(
 // 整份快照因一类资源失败而作废，会让全部资源一起停止更新，代价远大于某一类数据旧一轮。
 func (s *snapshotService) Collect(ctx context.Context) (*cluster.ClusterSnapshot, error) {
 	snapshot := &cluster.ClusterSnapshot{
-		ClusterID: s.clusterID,
-		FetchedAt: time.Now(),
+		ClusterID:   s.clusterID,
+		FetchedAt:   time.Now(),
+		ProbeExport: s.probeExport,
 	}
 
 	collectors := s.kindCollectors(ctx, snapshot)
@@ -246,7 +303,7 @@ func (s *snapshotService) Collect(ctx context.Context) (*cluster.ClusterSnapshot
 func (s *snapshotService) kindCollectors(ctx context.Context, snapshot *cluster.ClusterSnapshot) []kindCollector {
 	opts := model.ListOptions{}
 	type snap = cluster.ClusterSnapshot
-	return []kindCollector{
+	collectors := []kindCollector{
 		collectorFor("pods", true, snapshot,
 			func(c *snap) *[]cluster.Pod { return &c.Pods },
 			func() ([]cluster.Pod, error) { return s.podRepo.List(ctx, "", opts) }),
@@ -308,6 +365,50 @@ func (s *snapshotService) kindCollectors(ctx context.Context, snapshot *cluster.
 			func(c *snap) *[]cluster.ServiceAccount { return &c.ServiceAccounts },
 			func() ([]cluster.ServiceAccount, error) { return s.serviceAccountRepo.List(ctx, "", opts) }),
 	}
+	if s.routeRepo != nil {
+		// 对外域名 → 后端（HTTPRoute 与 Ingress 合并）：Master 的路由映射只看 Ingress 时，用 Gateway API 的集群一个域名都认不到
+		collectors = append(collectors, collectorFor("routes", false, snapshot,
+			func(c *snap) *[]cluster.HostRoute { return &c.Routes },
+			func() ([]cluster.HostRoute, error) {
+				hostBackends, err := s.routeRepo.GetHostBackends(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return cluster.HostRoutesFrom(hostBackends), nil
+			}))
+		// HTTPRoute 对象本身（资源页列出）：读失败时沿用上一次
+		collectors = append(collectors, collectorFor("httproutes", false, snapshot,
+			func(c *snap) *[]cluster.HTTPRoute { return &c.HTTPRoutes },
+			func() ([]cluster.HTTPRoute, error) { return s.routeRepo.ListHTTPRoutes(ctx) }))
+		// Gateway 对象（资源页列出）：没有读权限时标没采到（不算失败、不沿用）；其余读失败时沿用上一次
+		collectors = append(collectors, kindCollector{
+			kind: "gateways",
+			collect: func() error {
+				gateways, collected, err := s.routeRepo.ListGateways(ctx)
+				if err != nil {
+					return err
+				}
+				snapshot.Gateways, snapshot.GatewaysNotCollected = gateways, !collected
+				return nil
+			},
+			reuse: func(previous *cluster.ClusterSnapshot) {
+				snapshot.Gateways, snapshot.GatewaysNotCollected = previous.Gateways, previous.GatewaysNotCollected
+			},
+		})
+	}
+	if s.argoApps != nil {
+		// 没有读权限时报错、沿用上一次；没装 Argo 时为空
+		collectors = append(collectors, collectorFor("argoapps", false, snapshot,
+			func(c *snap) *[]cluster.ArgoApp { return &c.ArgoApps },
+			func() ([]cluster.ArgoApp, error) { return s.argoApps.List(ctx) }))
+	}
+	if s.hpas != nil {
+		// 读失败（含没有读权限）时报错、记为没采到：Master 据此判「不知道是谁调的」，不当成没有 HPA
+		collectors = append(collectors, collectorFor(cluster.StaleKindHPAs, false, snapshot,
+			func(c *snap) *[]cluster.HorizontalPodAutoscaler { return &c.HPAs },
+			func() ([]cluster.HorizontalPodAutoscaler, error) { return s.hpas.List(ctx) }))
+	}
+	return collectors
 }
 
 // calculateNamespaceResources 统计每个 Namespace 的资源数量

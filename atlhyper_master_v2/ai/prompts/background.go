@@ -7,6 +7,8 @@ import "fmt"
 // IncidentPromptContext LLM 输入上下文（纯文本，不含领域类型）
 // 由 aiops 包构建后传入，prompts 包不依赖 aiops
 type IncidentPromptContext struct {
+	// TimeZone 下面各节与工具返回的时间是哪个时区（modeltime.ZoneNote，如「Asia/Tokyo（UTC+09:00）」）；空 = 不写这一行
+	TimeZone          string
 	IncidentSummary   string // 事件基本信息
 	TimelineText      string // 时间线叙述
 	AffectedEntities  string // 受影响实体及其风险评分
@@ -19,11 +21,46 @@ type IncidentPromptContext struct {
 
 	// 事件涉及 Pod 的容器状态（来自 Agent 快照：当前状态 / 重启次数 / 上次退出）
 	PodStates string
+	// PreviousRuns 事件 Pod 里被结束后又重启过的容器（每行一个）：只在能调工具的深度分析与复盘里提示可以读上一次运行的日志；没有为空
+	PreviousRuns string
+	// 事件涉及 Job 的状态（来自 Agent 快照：为什么失败、留着的 Pod 怎么结束的）
+	JobStates string
 
 	// 事件时间窗内实体的 K8s Warning 事件（master 持久化，同资源同原因合并为一行）
 	K8sEvents string
 	// 开始时间前后 15 分钟内同集群的其他事件（用于识别共同依赖）
 	ConcurrentIncidents string
+	// 挂在这起事件上的方案：谁批准、改了什么、经过与结果
+	Plans string
+	// ConditionTarget 告警条件开的事件：条件盯的对象（一种错误时是哪一种），调查先看它
+	ConditionTarget string
+	// DetectorTarget 自带检测开的事件：哪条检测、检测目标（域名、路径、期望）与判定口径
+	DetectorTarget string
+	// EntryPath 入口事件：从外面到这个入口经过的组件（自动推的网关一段与集群设置里声明的）；其余事件为空
+	EntryPath string
+	// CoGroup 归成一组时（同一时刻同一条检测一起触发的，或同一组副本先后出同样的事的）：组里各起的对象、时刻与该怎么看；不在组里为空
+	CoGroup string
+	// NodeResources 事件对象所在节点在这一轮起点前后的内存可用量与 CPU 走势（后端算好的起止、最低 / 最高、走势），
+	// 以及事件 Pod 自己的内存曲线；拿不到的写明拿不到。没有 Pod / 节点对象时为空
+	NodeResources string
+	// PeerPods 同命名空间、同容器名的其他 Pod 这段时间的状态（重启、被结束的原因、有没有开事件）；没有时为空
+	PeerPods string
+}
+
+// resourceMethod 排除某一层之前先看节点走势与同类对象（写在消息里：系统提示词逐字不变，缓存才不失效）
+const resourceMethod = "做法：写「原因未确定」或排除某一层（如「不是节点层面的问题」）之前，先看上面节点的资源走势，" +
+	"以及同命名空间同类对象这段时间的状态（有没有也重启、也被结束、也开了事件）；拿不到的数据照实写拿不到，不要写成查过了。"
+
+// previousRunMethod 被结束后又重启的容器：上一次运行的日志现在还读得到（写在消息里；后台摘要不能调工具，不写）
+const previousRunMethod = "这些容器被结束的原因与时刻见上面「Pod 容器状态」一节。被结束前那一次运行最后的日志现在还读得到：" +
+	"读容器日志时选上一次运行（previous=true），看它被结束之前在做什么、报了什么错；容器再重启一次，这一段就读不到了。"
+
+// renderPreviousRuns 「被结束后又重启的容器」一节；没有为空串
+func renderPreviousRuns(ctx *IncidentPromptContext) string {
+	if ctx.PreviousRuns == "" {
+		return ""
+	}
+	return "\n\n## 被结束后又重启的容器\n" + ctx.PreviousRuns + previousRunMethod
 }
 
 // PromptPair 系统提示词 + 用户消息
@@ -80,7 +117,24 @@ func BuildBackgroundPrompt(ctx *IncidentPromptContext) *PromptPair {
 
 // renderIncidentEvidence 事件证据正文（后台摘要与深度分析共用，两边看到的事实一致）
 func renderIncidentEvidence(ctx *IncidentPromptContext) string {
-	content := ctx.IncidentSummary + "\n\n" +
+	content := ""
+	if ctx.TimeZone != "" {
+		content = "时区：下面与工具返回的时间都是 " + ctx.TimeZone + "，写成带偏移的完整时刻；正文里按这个时区写成「月-日 时:分」，不写别的时区。" +
+			"多久之前、持续多久用给出的时长与「开始前 / 后多久」，不自己拿两个时刻相减。\n\n"
+	}
+	if ctx.DetectorTarget != "" {
+		content += "## 开立这起事件的自带检测\n" + ctx.DetectorTarget + "\n\n"
+	}
+	if ctx.CoGroup != "" {
+		content += "## 归成一组的几起事件\n" + ctx.CoGroup + "\n\n"
+	}
+	if ctx.ConditionTarget != "" {
+		content += "## 告警条件盯的对象\n" + ctx.ConditionTarget + "\n\n"
+	}
+	if ctx.EntryPath != "" {
+		content += "## 从外面到这个入口经过的组件\n" + ctx.EntryPath + "\n\n"
+	}
+	content += ctx.IncidentSummary + "\n\n" +
 		ctx.RootCauseEntity + "\n\n" +
 		ctx.AffectedEntities + "\n\n" +
 		ctx.TimelineText + "\n\n" +
@@ -96,11 +150,26 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	if ctx.PodStates != "" {
 		content += "\n\n## Pod 容器状态（集群快照）\n" + ctx.PodStates
 	}
+	if ctx.JobStates != "" {
+		content += "\n\n## Job 状态（集群快照）\n" + ctx.JobStates
+	}
 	if ctx.K8sEvents != "" {
 		content += "\n\n## K8s 事件（atlhyper 持久化，同资源同原因合并为一行，次数为累计值）\n" + ctx.K8sEvents
 	}
 	if ctx.ConcurrentIncidents != "" {
 		content += "\n\n## 同时段其他事件\n" + ctx.ConcurrentIncidents
+	}
+	if ctx.NodeResources != "" {
+		content += "\n\n## 节点这段时间的资源（这一轮起点前后）\n" + ctx.NodeResources
+	}
+	if ctx.PeerPods != "" {
+		content += "\n\n## 同命名空间同类的其他 Pod\n" + ctx.PeerPods
+	}
+	if ctx.NodeResources != "" || ctx.PeerPods != "" {
+		content += "\n\n" + resourceMethod
+	}
+	if ctx.Plans != "" {
+		content += "\n\n## 这起事件里的方案（谁批准、改了什么、经过与结果）\n" + ctx.Plans
 	}
 	return content
 }

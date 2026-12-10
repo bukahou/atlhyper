@@ -13,11 +13,11 @@ import (
 type commandDialect struct{}
 
 func (d *commandDialect) Insert(cmd *database.CommandHistory) (string, []any) {
-	query := `INSERT INTO command_history (command_id, cluster_id, source, user_id, action,
+	query := `INSERT INTO command_history (command_id, cluster_id, source, user_id, issuer, action,
 		target_kind, target_namespace, target_name, params, status, created_at)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	args := []any{
-		cmd.CommandID, cmd.ClusterID, cmd.Source, cmd.UserID, cmd.Action,
+		cmd.CommandID, cmd.ClusterID, cmd.Source, cmd.UserID, cmd.Issuer, cmd.Action,
 		cmd.TargetKind, cmd.TargetNamespace, cmd.TargetName, cmd.Params, cmd.Status,
 		utcStamp(cmd.CreatedAt),
 	}
@@ -45,11 +45,11 @@ func (d *commandDialect) DeleteBefore(before time.Time) (string, []any) {
 }
 
 func (d *commandDialect) SelectByCommandID(cmdID string) (string, []any) {
-	return "SELECT id, command_id, cluster_id, source, user_id, action, target_kind, target_namespace, target_name, params, status, result, error_message, created_at, started_at, finished_at, duration_ms FROM command_history WHERE command_id = ?", []any{cmdID}
+	return "SELECT id, command_id, cluster_id, source, user_id, issuer, action, target_kind, target_namespace, target_name, params, status, result, error_message, created_at, started_at, finished_at, duration_ms FROM command_history WHERE command_id = ?", []any{cmdID}
 }
 
 func (d *commandDialect) SelectByCluster(clusterID string, limit, offset int) (string, []any) {
-	return "SELECT id, command_id, cluster_id, source, user_id, action, target_kind, target_namespace, target_name, params, status, result, error_message, created_at, started_at, finished_at, duration_ms FROM command_history WHERE cluster_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?",
+	return "SELECT id, command_id, cluster_id, source, user_id, issuer, action, target_kind, target_namespace, target_name, params, status, result, error_message, created_at, started_at, finished_at, duration_ms FROM command_history WHERE cluster_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?",
 		[]any{clusterID, limit, offset}
 }
 
@@ -63,7 +63,7 @@ func (d *commandDialect) ScanRow(rows *sql.Rows) (*database.CommandHistory, erro
 	var durationMs sql.NullInt64
 
 	err := rows.Scan(
-		&cmd.ID, &cmd.CommandID, &cmd.ClusterID, &source, &cmd.UserID, &cmd.Action,
+		&cmd.ID, &cmd.CommandID, &cmd.ClusterID, &source, &cmd.UserID, &cmd.Issuer, &cmd.Action,
 		&targetKind, &targetNamespace, &targetName, &params, &cmd.Status,
 		&result, &errorMessage, &createdAt, &startedAt, &finishedAt, &durationMs,
 	)
@@ -118,6 +118,32 @@ func (d *commandDialect) buildWhereClause(opts database.CommandQueryOpts) (strin
 		conditions = append(conditions, "target_name LIKE ?")
 		args = append(args, "%"+opts.Search+"%")
 	}
+	if opts.TargetKind != "" {
+		conditions = append(conditions, "LOWER(target_kind) = LOWER(?)")
+		args = append(args, opts.TargetKind)
+	}
+	if opts.TargetNamespace != "" {
+		conditions = append(conditions, "target_namespace = ?")
+		args = append(args, opts.TargetNamespace)
+	}
+	if opts.TargetName != "" {
+		conditions = append(conditions, "target_name = ?")
+		args = append(args, opts.TargetName)
+	}
+	if len(opts.Actions) > 0 {
+		conditions = append(conditions, "action IN ("+strings.TrimSuffix(strings.Repeat("?,", len(opts.Actions)), ",")+")")
+		for _, a := range opts.Actions {
+			args = append(args, a)
+		}
+	}
+	if !opts.Since.IsZero() {
+		conditions = append(conditions, "created_at >= ?")
+		args = append(args, utcStamp(opts.Since))
+	}
+	if !opts.Until.IsZero() {
+		conditions = append(conditions, "created_at < ?")
+		args = append(args, utcStamp(opts.Until))
+	}
 
 	if len(conditions) == 0 {
 		return "", args
@@ -127,7 +153,7 @@ func (d *commandDialect) buildWhereClause(opts database.CommandQueryOpts) (strin
 
 func (d *commandDialect) SelectWithOpts(opts database.CommandQueryOpts) (string, []any) {
 	whereClause, args := d.buildWhereClause(opts)
-	query := `SELECT id, command_id, cluster_id, source, user_id, action, target_kind,
+	query := `SELECT id, command_id, cluster_id, source, user_id, issuer, action, target_kind,
 		target_namespace, target_name, params, status, result, error_message,
 		created_at, started_at, finished_at, duration_ms
 		FROM command_history` + whereClause + ` ORDER BY created_at DESC LIMIT ? OFFSET ?`

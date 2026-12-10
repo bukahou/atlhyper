@@ -97,6 +97,8 @@ type streamChunk struct {
 	CreatedAt string       `json:"created_at"`
 	Message   chunkMessage `json:"message"`
 	Done      bool         `json:"done"`
+	// DoneReason 为什么停（done=true 时：stop / length 等）
+	DoneReason string `json:"done_reason,omitempty"`
 	// 最终 chunk (done=true) 包含统计
 	PromptEvalCount int `json:"prompt_eval_count"`
 	EvalCount       int `json:"eval_count"`
@@ -120,10 +122,7 @@ func (c *Client) ChatStream(ctx context.Context, req *llm.Request) (<-chan *llm.
 	// 消息转换
 	apiReq.Messages = convertMessages(req.Messages, req.SystemPrompt)
 
-	// 工具转换
-	if len(req.Tools) > 0 {
-		apiReq.Tools = convertTools(req.Tools)
-	}
+	apiReq.Tools = toolsFor(req)
 
 	body, err := json.Marshal(apiReq)
 	if err != nil {
@@ -169,7 +168,7 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 	for scanner.Scan() {
 		select {
 		case <-ctx.Done():
-			ch <- &llm.Chunk{Type: llm.ChunkError, Error: ctx.Err()}
+			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Error: ctx.Err()})
 			return
 		default:
 		}
@@ -187,40 +186,48 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 
 		// 文本内容
 		if chunk.Message.Content != "" {
-			ch <- &llm.Chunk{Type: llm.ChunkText, Content: chunk.Message.Content}
+			if !llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkText, Content: chunk.Message.Content}) {
+				return
+			}
 		}
 
 		// Tool Calls
 		for _, tc := range chunk.Message.ToolCalls {
 			toolCallCounter++
 			paramsJSON, _ := json.Marshal(tc.Function.Arguments)
-			ch <- &llm.Chunk{
+			if !llm.SendChunk(ctx, ch, &llm.Chunk{
 				Type: llm.ChunkToolCall,
 				ToolCall: &llm.ToolCall{
 					ID:     fmt.Sprintf("ollama_call_%d", toolCallCounter),
 					Name:   tc.Function.Name,
 					Params: string(paramsJSON),
 				},
+			}) {
+				return
 			}
 		}
 
 		// 完成
 		if chunk.Done {
-			ch <- &llm.Chunk{
+			llm.SendChunk(ctx, ch, &llm.Chunk{
 				Type: llm.ChunkDone,
 				Usage: &llm.Usage{
 					InputTokens:  chunk.PromptEvalCount,
 					OutputTokens: chunk.EvalCount,
 				},
-			}
+				FinishReason: finishReasonOf(chunk.DoneReason, toolCallCounter > 0),
+			})
 			return
 		}
 	}
 
 	if err := scanner.Err(); err != nil {
 		log.Error("Scanner 读取错误", "err", err)
-		ch <- &llm.Chunk{Type: llm.ChunkError, Error: err}
+		llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Error: err})
+		return
 	}
+	// 响应体结束了却没等到 done=true 的那一行：上游没按约定收尾
+	llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Error: llm.ErrStreamIncomplete})
 }
 
 // Close 关闭客户端
@@ -270,6 +277,24 @@ func convertMessages(msgs []llm.Message, systemPrompt string) []messageParam {
 	return result
 }
 
+// toolsFor 这一轮发哪些工具。Ollama 的接口没有 tool_choice：只能调某个工具时只发那一个，不许调时不发
+func toolsFor(req *llm.Request) []toolParam {
+	if len(req.Tools) == 0 {
+		return nil
+	}
+	switch req.ToolChoice.Mode {
+	case llm.ToolChoiceNone:
+		return nil
+	case llm.ToolChoiceRequired:
+		for _, t := range req.Tools {
+			if t.Name == req.ToolChoice.Name {
+				return convertTools([]llm.ToolDefinition{t})
+			}
+		}
+	}
+	return convertTools(req.Tools)
+}
+
 // convertTools 将 llm.ToolDefinition 转换为 Ollama 格式
 func convertTools(tools []llm.ToolDefinition) []toolParam {
 	var result []toolParam
@@ -289,4 +314,18 @@ func convertTools(tools []llm.ToolDefinition) []toolParam {
 		})
 	}
 	return result
+}
+
+// finishReasonOf Ollama 的 done_reason → 通用的停止原因（调了工具时也是 stop，按有没有工具调用分开）
+func finishReasonOf(r string, calledTools bool) llm.FinishReason {
+	switch r {
+	case "stop":
+		if calledTools {
+			return llm.FinishToolCalls
+		}
+		return llm.FinishStop
+	case "length":
+		return llm.FinishLength
+	}
+	return ""
 }

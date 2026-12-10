@@ -52,6 +52,11 @@ type Config struct {
 
 	// HeartbeatTimeout 心跳操作超时
 	HeartbeatTimeout time.Duration
+
+	// ProbeInterval 外部探测：多久看一次哪些域名到时间了
+	ProbeInterval time.Duration
+	// ProbeConfigInterval 外部探测：多久重读一次路由与 Master 上的配置
+	ProbeConfigInterval time.Duration
 }
 
 // Scheduler 调度器
@@ -67,6 +72,7 @@ type Scheduler struct {
 	snapshotSvc service.SnapshotService
 	commandSvc  service.CommandService
 	masterGw    gateway.MasterGateway
+	probeSvc    service.ProbeService // 可选，nil = 不探测
 
 	// 生命周期控制
 	ctx    context.Context
@@ -111,6 +117,9 @@ func New(
 	}
 }
 
+// SetProbeService 接上外部探测（须在 Start 之前调用）
+func (s *Scheduler) SetProbeService(svc service.ProbeService) { s.probeSvc = svc }
+
 // Start 启动调度器
 func (s *Scheduler) Start(ctx context.Context) error {
 	s.ctx, s.cancel = context.WithCancel(ctx)
@@ -123,6 +132,10 @@ func (s *Scheduler) Start(ctx context.Context) error {
 	go s.runCommandLoop("ops") // 系统操作指令轮询
 	go s.runCommandLoop("ai")  // AI 查询指令轮询
 	go s.runHeartbeatLoop()    // 心跳
+	if s.probeSvc != nil {
+		s.wg.Add(1)
+		go s.runProbeLoop() // 外部探测
+	}
 
 	log.Info("调度器已启动")
 	return nil
@@ -134,8 +147,47 @@ func (s *Scheduler) Stop() error {
 		s.cancel() // 通知所有 goroutine 停止
 	}
 	s.wg.Wait() // 等待所有 goroutine 退出
+	if s.probeSvc != nil {
+		if err := s.probeSvc.Close(context.Background()); err != nil {
+			log.Warn("关闭外部探测的导出连接失败", "err", err)
+		}
+	}
 	log.Info("调度器已停止")
 	return nil
+}
+
+// runProbeLoop 外部探测：每 ProbeConfigInterval 重读目标，每 ProbeInterval 打到时间的域名。
+// 一轮探测受调度器的取消约束，不另起 context
+// probeRefreshTimeout 刷新探测目标（读路由、向 Master 拉配置）一次的上限
+const probeRefreshTimeout = 30 * time.Second
+
+// refreshProbeTargets 刷新探测目标，受调度器取消与 probeRefreshTimeout 约束：卡住的请求不会让探测循环停在这里
+func (s *Scheduler) refreshProbeTargets() {
+	ctx, cancel := context.WithTimeout(s.ctx, probeRefreshTimeout)
+	defer cancel()
+	s.probeSvc.RefreshTargets(ctx)
+}
+
+func (s *Scheduler) runProbeLoop() {
+	defer s.wg.Done()
+
+	probeTicker := time.NewTicker(s.config.ProbeInterval)
+	defer probeTicker.Stop()
+	configTicker := time.NewTicker(s.config.ProbeConfigInterval)
+	defer configTicker.Stop()
+
+	s.refreshProbeTargets()
+	s.probeSvc.ProbeDue(s.ctx, time.Now())
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case <-configTicker.C:
+			s.refreshProbeTargets()
+		case now := <-probeTicker.C:
+			s.probeSvc.ProbeDue(s.ctx, now)
+		}
+	}
 }
 
 // =============================================================================

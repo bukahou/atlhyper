@@ -27,11 +27,10 @@ func TestPermissionsFor_CumulativeAndExact(t *testing.T) {
 func TestLevelZero_HasNoSensitivePermission(t *testing.T) {
 	sensitive := []Permission{
 		PermWorkloadEnvRead, PermLogsRead, PermTracesRead, PermCommandsRead,
-		PermDeployHistoryRead, PermGitHubStatusRead, PermAIChat,
+		PermGitHubStatusRead, PermAIChat,
 		PermSecretRead, PermPodLogsRead, PermClusterOperate, PermAuditRead,
 		PermNotifyManage, PermAIAnalyze, PermAISettingsRead,
-		PermUserManage, PermAISettingsWrite, PermGitHubManage, PermDeployManage,
-		PermClustersManage,
+		PermUserManage, PermAISettingsWrite, PermGitHubManage, PermClustersManage,
 	}
 	for _, p := range sensitive {
 		if Allowed(RoleMember, p) {
@@ -88,5 +87,29 @@ func TestClustersManage_IsAdminOnly(t *testing.T) {
 	}
 	if PermClustersManage != "clusters.manage" {
 		t.Errorf("权限名 = %q, want clusters.manage", PermClustersManage)
+	}
+}
+
+// 1 级能删自己的对话（与能对话同一级）：删的只能是自己的，由服务层核对归属；0 级不能
+func TestViewerCanDeleteOwnConversation(t *testing.T) {
+	if MinLevelFor(PermAIConversationDelete) != RoleViewer || MinLevelFor(PermAIConversationDelete) != MinLevelFor(PermAIChat) {
+		t.Errorf("删对话要 %d 级，能对话要 %d 级：应同为 1 级", MinLevelFor(PermAIConversationDelete), MinLevelFor(PermAIChat))
+	}
+	if Allowed(RoleMember, PermAIConversationDelete) {
+		t.Error("0 级不能删对话")
+	}
+}
+
+// 全部角色等级从低到高、连续：MCP 入口按它为每一级备工具清单（成员可以是任何一级）
+func TestRoleLevels_AllLevelsInOrder(t *testing.T) {
+	got := RoleLevels()
+	want := []int{RoleMember, RoleViewer, RoleOperator, RoleAdmin}
+	if len(got) != len(want) {
+		t.Fatalf("RoleLevels() = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("RoleLevels() = %v, want %v", got, want)
+		}
 	}
 }

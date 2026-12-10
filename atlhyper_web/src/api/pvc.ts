@@ -14,6 +14,8 @@ export interface PVCItem {
   name: string;
   namespace: string;
   phase: string;
+  /** 后端判的状态（颜色 + 代码） */
+  status: { tone: "ok" | "warn" | "crit" | "unknown"; code: string };
   volumeName: string;
   storageClass: string;
   accessModes: string[];
@@ -50,11 +52,6 @@ interface ListResponse<T> {
   total: number;
 }
 
-interface DetailResponse<T> {
-  message: string;
-  data: T;
-}
-
 // ============================================================
 // API 查询参数（内部使用）
 // ============================================================
@@ -70,12 +67,4 @@ interface ClusterResourceParams {
 
 export function getPVCList(params: ClusterResourceParams, signal?: AbortSignal) {
   return get<ListResponse<PVCItem>>("/api/v2/pvcs", params, signal);
-}
-
-export function getPVCDetail(params: { ClusterID: string; Namespace: string; Name: string }, signal?: AbortSignal) {
-  return get<DetailResponse<PVCDetail>>(
-    `/api/v2/pvcs/${encodeURIComponent(params.Name)}`,
-    { cluster_id: params.ClusterID, namespace: params.Namespace },
-    signal,
-  );
 }

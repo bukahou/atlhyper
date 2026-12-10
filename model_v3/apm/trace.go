@@ -4,10 +4,15 @@
 package apm
 
 import (
+	"strings"
 	"time"
 
 	model_v3 "AtlHyper/model_v3"
 )
+
+// SnapshotWindow 快照里的服务统计、拓扑、接口与最近链路覆盖的时间：Agent 按它查，
+// Master 据此判断快照能不能当作某段时间的数
+const SnapshotWindow = 15 * time.Minute
 
 // ============================================================
 // Span — otel_traces 行的领域模型
@@ -50,20 +55,45 @@ type Span struct {
 	StatusCode    string    `json:"statusCode"`
 	StatusMessage string    `json:"statusMessage"`
 
+	// Operation 操作名（与接口统计、错误分组、链路列表同一条规则，见 OperationOf）：调用别人的段写成「方法 + 被调的路径」
+	Operation string `json:"operation"`
+
 	HTTP     *SpanHTTP    `json:"http,omitempty"`
 	DB       *SpanDB      `json:"db,omitempty"`
+	RPC      *SpanRPC     `json:"rpc,omitempty"`
+	Peer     *SpanPeer    `json:"peer,omitempty"` // 调用一侧的段：调的是谁
 	Resource SpanResource `json:"resource"`
 	Events   []SpanEvent  `json:"events"`
 	Error    *SpanError   `json:"error,omitempty"`
+
+	// 瀑布图用（LayoutSpans 填）：第几层（根为 0）、从整条链路开始到这一段开始过了多少毫秒
+	Depth    int     `json:"depth"`
+	OffsetMs float64 `json:"offsetMs"`
 }
 
 type SpanHTTP struct {
 	Method     string `json:"method"`
 	Route      string `json:"route,omitempty"`
 	URL        string `json:"url,omitempty"`
+	Path       string `json:"path,omitempty"`
 	StatusCode int    `json:"statusCode,omitempty"`
 	Server     string `json:"server,omitempty"`
 	ServerPort int    `json:"serverPort,omitempty"`
+}
+
+// SpanPeer 调用一侧的段调的是谁
+type SpanPeer struct {
+	// Service 被调的服务：这条链路里它下一段所属的服务；下一段不在链路里时取埋点写明的 peer.service
+	Service string `json:"service,omitempty"`
+	// Address 被调方的主机与端口（server.address:server.port，旧约定 net.peer.*）
+	Address string `json:"address,omitempty"`
+}
+
+// SpanRPC 远程调用的服务与方法
+type SpanRPC struct {
+	System  string `json:"system"`
+	Service string `json:"service,omitempty"`
+	Method  string `json:"method,omitempty"`
 }
 
 type SpanDB struct {
@@ -125,36 +155,91 @@ type TraceDetail struct {
 	Spans        []Span  `json:"spans"`
 }
 
+// FirstErrorSpan 按顺序第一段出错的（与链路列表的 hasError 同一判法：StatusCode = Error）；没有为 nil
+func (d *TraceDetail) FirstErrorSpan() *Span {
+	for i := range d.Spans {
+		if d.Spans[i].IsError() {
+			return &d.Spans[i]
+		}
+	}
+	return nil
+}
+
+// GenAIEventPrefix 按旧约定把大模型的提示词与回答记成 span 事件时的名字前缀（gen_ai.content.prompt 等）
+const GenAIEventPrefix = "gen_ai."
+
+// DropGenAIEventContent 去掉 gen_ai.* 事件的属性（事件名与时间保留）：提示词与回答只经大模型内容接口给出
+// （要 genai.content.read、记审计），链路详情的权限低于它
+func (d *TraceDetail) DropGenAIEventContent() {
+	for i := range d.Spans {
+		for j := range d.Spans[i].Events {
+			if strings.HasPrefix(d.Spans[i].Events[j].Name, GenAIEventPrefix) {
+				d.Spans[i].Events[j].Attributes = nil
+			}
+		}
+	}
+}
+
+// FocusSpanID 详情页默认选中的一段：第一段出错的，没有出错的选第一段（根）；没有段为空串
+func (d *TraceDetail) FocusSpanID() string {
+	if s := d.FirstErrorSpan(); s != nil {
+		return s.SpanId
+	}
+	if len(d.Spans) > 0 {
+		return d.Spans[0].SpanId
+	}
+	return ""
+}
+
 // ============================================================
 // APMService — 服务级聚合统计
 // ============================================================
 
 type APMService struct {
-	Name          string  `json:"name"`
-	Namespace     string  `json:"namespace"`
-	Environment   string  `json:"environment,omitempty"`
+	Name        string `json:"name"`
+	Namespace   string `json:"namespace"`
+	Environment string `json:"environment,omitempty"`
+	// Workload 这个服务的 Pod 所属的 Deployment（采集器 k8sattributes 打的 k8s.deployment.name）；没打时为空
+	Workload      string  `json:"workload,omitempty"`
 	SpanCount     int64   `json:"spanCount"`
 	ErrorCount    int64   `json:"errorCount"`
 	SuccessRate   float64 `json:"successRate"`
 	AvgDurationMs float64 `json:"avgDurationMs"`
 	P50Ms         float64 `json:"p50Ms"`
+	P95Ms         float64 `json:"p95Ms"`
 	P99Ms         float64 `json:"p99Ms"`
 	RPS           float64 `json:"rps"`
 }
 
+// ServiceWorkloadWindow 「最近见过」的长度：Agent 记这么久没见过的服务名就忘；
+// 一个工作负载有几个链路名时，这段时间里见过的优先
+const ServiceWorkloadWindow = 7 * 24 * time.Hour
+
+// ServiceWorkload 链路里的一个服务名与采集器给它标的 Deployment（k8s.deployment.name）。
+// Agent 记下最近 7 天见过的（启动时查一次 7 天，之后每轮从最近 15 分钟的服务列表补），随快照上报；
+// Master 收到快照时补上自己记下的（Deployment 还在就一直记着，Agent 忘了的也在）：
+// 服务闲下来、不在最近 15 分钟的服务列表里时，服务名对应规则照样认得出它的工作负载
+type ServiceWorkload struct {
+	Namespace string    `json:"namespace"`
+	Service   string    `json:"service"`
+	Workload  string    `json:"workload"`
+	LastSeen  time.Time `json:"lastSeen"` // 最近一次在链路里见到（UTC）
+}
+
 // ============================================================
-// OperationStats — 操作级聚合统计（GROUP BY ServiceName, SpanName）
+// OperationStats — 操作级聚合统计（按服务与操作名，操作名规则见 OperationOf）
 // ============================================================
 
 // OperationStats 操作级聚合统计（Kibana 模式：后端 GROUP BY，前端直接展示）
 type OperationStats struct {
 	ServiceName   string  `json:"serviceName"`
-	OperationName string  `json:"operationName"` // SpanName
+	OperationName string  `json:"operationName"` // 操作名（OperationOf）
 	SpanCount     int64   `json:"spanCount"`
 	ErrorCount    int64   `json:"errorCount"`
 	SuccessRate   float64 `json:"successRate"` // 0-1
 	AvgDurationMs float64 `json:"avgDurationMs"`
 	P50Ms         float64 `json:"p50Ms"`
+	P95Ms         float64 `json:"p95Ms"`
 	P99Ms         float64 `json:"p99Ms"`
 	RPS           float64 `json:"rps"`
 }
@@ -170,6 +255,7 @@ type TopologyNode struct {
 	Type        string                `json:"type"` // "service", "database", "external"
 	RPS         float64               `json:"rps"`
 	SuccessRate float64               `json:"successRate"`
+	P95Ms       float64               `json:"p95Ms"`
 	P99Ms       float64               `json:"p99Ms"`
 	Status      model_v3.HealthStatus `json:"status"`
 }
@@ -178,8 +264,12 @@ type TopologyEdge struct {
 	Source    string  `json:"source"`
 	Target    string  `json:"target"`
 	CallCount int64   `json:"callCount"`
+	RPS       float64 `json:"rps"`
 	AvgMs     float64 `json:"avgMs"`
+	P95Ms     float64 `json:"p95Ms"`     // 下游 span 耗时的 P95
 	ErrorRate float64 `json:"errorRate"` // 比率（0-1）
+	// TimeSharePct 调用方处理请求的时间里，花在这个下游上的占比（0–100）：下游 span 时长之和 / 调用方服务端 span 时长之和
+	TimeSharePct float64 `json:"timeSharePct"`
 }
 
 type Topology struct {
@@ -222,6 +312,50 @@ type TimePoint struct {
 	RPS         float64   `json:"rps"`
 	SuccessRate float64   `json:"successRate"` // 0-1
 	AvgMs       float64   `json:"avgMs"`
+	P50Ms       float64   `json:"p50Ms"`
+	P95Ms       float64   `json:"p95Ms"`
 	P99Ms       float64   `json:"p99Ms"`
 	ErrorCount  int64     `json:"errorCount"`
+}
+
+// ServiceTimeSeries 一个服务按时间桶的统计：每个点是那一桶里的请求（不是滚动窗口），桶长 StepSeconds；
+// 每秒请求数按桶在时间窗里实际覆盖的秒数算（头尾两个桶只覆盖一部分）
+type ServiceTimeSeries struct {
+	Service     string      `json:"service"`
+	Namespace   string      `json:"namespace"`
+	StepSeconds int64       `json:"stepSeconds"`
+	Points      []TimePoint `json:"points"`
+}
+
+// ServicesTimeSeries 各服务的按桶统计（服务列表的迷你曲线；每个点只有 RPS、SuccessRate、P95Ms）。
+// Truncated = 行数到了上限，排在后面的服务没有曲线
+type ServicesTimeSeries struct {
+	StepSeconds int64               `json:"stepSeconds"`
+	Truncated   bool                `json:"truncated"`
+	Services    []ServiceTimeSeries `json:"services"`
+}
+
+// EdgeSeries 调用关系按格的统计（故障链依赖行的历史）：调用方 → 下游服务 / 数据库，每个点是那一格里的调用。
+// Truncated = 行数到了上限，排在后面的点没有取到
+type EdgeSeries struct {
+	StepSeconds int64            `json:"stepSeconds"`
+	Truncated   bool             `json:"truncated"`
+	Edges       []EdgeTimeSeries `json:"edges"`
+}
+
+// EdgeTimeSeries 一条调用关系：Source 为「命名空间/服务」；Target 为「命名空间/服务」或数据库「种类:库名」，Kind 为 service / database；
+// Calls 这段时间的调用总数（挑最忙的几条下游用）
+type EdgeTimeSeries struct {
+	Source string      `json:"source"`
+	Target string      `json:"target"`
+	Kind   string      `json:"kind"`
+	Calls  int64       `json:"calls"`
+	Points []EdgePoint `json:"points"`
+}
+
+// EdgePoint 一格里的调用次数与被调方耗时的 P95（毫秒）
+type EdgePoint struct {
+	At    time.Time `json:"at"`
+	Calls int64     `json:"calls"`
+	P95Ms float64   `json:"p95Ms"`
 }

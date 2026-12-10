@@ -10,14 +10,21 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// IngressItems 展开多个 Ingress 为行列表（1 Ingress → N 行）
-func IngressItems(src []cluster.Ingress) []model.IngressItem {
+// IngressItems 展开多个 Ingress 为行列表（1 Ingress → N 行）；services 用来判每行指向的 Service 在不在、有没有就绪的 Pod
+func IngressItems(src []cluster.Ingress, services []cluster.Service) []model.IngressItem {
 	if src == nil {
 		return []model.IngressItem{}
 	}
+	byKey := make(map[string]*cluster.Service, len(services))
+	for i := range services {
+		byKey[services[i].Summary.Namespace+"/"+services[i].Summary.Name] = &services[i]
+	}
 	var rows []model.IngressItem
 	for i := range src {
-		rows = append(rows, expandIngress(&src[i])...)
+		for _, row := range expandIngress(&src[i]) {
+			row.Status = ingressBackendStatus(byKey[row.Namespace+"/"+row.ServiceName], row.ServiceName)
+			rows = append(rows, row)
+		}
 	}
 	if rows == nil {
 		return []model.IngressItem{}
@@ -100,24 +107,4 @@ func extractBackend(b *cluster.IngressBackend) (string, string) {
 		port = fmt.Sprintf("%d", b.Service.PortNumber)
 	}
 	return b.Service.Name, port
-}
-
-// IngressDetail 转换为详情（扁平 + 嵌套 spec/status）
-func IngressDetail(src *cluster.Ingress) model.IngressDetail {
-	return model.IngressDetail{
-		Name:      src.Summary.Name,
-		Namespace: src.Summary.Namespace,
-		Class:     src.Summary.IngressClass,
-		CreatedAt: src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		Age:       src.Summary.Age,
-
-		Hosts:        src.Summary.Hosts,
-		TLSEnabled:   src.Summary.TLSEnabled,
-		LoadBalancer: src.Status.LoadBalancer,
-
-		Spec:   src.Spec,
-		Status: src.Status,
-
-		Annotations: src.Annotations,
-	}
 }

@@ -21,7 +21,9 @@ const (
 
 // ==================== 指标提取 ====================
 
-// extractAPMMetrics 从 APMServices 提取 APM 指标
+// extractAPMMetrics 从 APMServices 提取 APM 指标：请求量每轮都出；
+// P99 与错误率只在窗口里的请求够 aiops.MinServiceRequests 个时出（不够时这一轮没有这两项，不学进基线、也不拿它们判异常，
+// 5% 的硬线随之不判；超过 15% 的确定性判定在 ExtractOTelDeterministicAnomalies，不看请求数）
 func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	if otel == nil || len(otel.APMServices) == 0 {
 		return nil
@@ -30,30 +32,56 @@ func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	points := make([]aiops.MetricDataPoint, 0, len(otel.APMServices)*3)
 	for _, svc := range otel.APMServices {
 		key := aiops.EntityKey(svc.Namespace, "service", svc.Name)
-		errorRate := 1 - svc.SuccessRate
-
-		points = append(points,
-			aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_error_rate", Value: errorRate},
-			aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_p99_latency", Value: svc.P99Ms},
-			aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_rps", Value: svc.RPS},
-		)
+		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_rps", Value: svc.RPS})
+		if svc.SpanCount >= aiops.MinServiceRequests {
+			points = append(points,
+				aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_error_rate", Value: 1 - svc.SuccessRate},
+				aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricAPMP99Latency, Value: svc.P99Ms},
+			)
+		}
 	}
 	return points
 }
 
-// extractLogMetrics 从 LogsSummary 提取日志指标（日志条目不进快照，服务级的计数要等 Agent 在概要里按服务给出）
-func extractLogMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
+// extractRuntimeMetrics 从各服务运行时最新值提取：协程（线程）数、堆、占满的连接池个数，落在服务实体上；没上报的项不出点。
+// 前两项和自己平时比，占满的连接池按绝对阈值（AbsoluteThresholds）直接判
+func extractRuntimeMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	if otel == nil {
 		return nil
 	}
-	if otel.LogsSummary == nil {
+	var points []aiops.MetricDataPoint
+	for _, r := range otel.RuntimeNow {
+		key := aiops.EntityKey(r.Namespace, "service", r.Service)
+		if r.Goroutines != nil {
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricRuntimeGoroutines, Value: *r.Goroutines})
+		}
+		if r.HeapBytes != nil {
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricRuntimeHeapBytes, Value: *r.HeapBytes})
+		}
+		if len(r.Pools) > 0 {
+			saturated := 0
+			for _, p := range r.Pools {
+				if p.Saturated() {
+					saturated++
+				}
+			}
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "db_pool_saturated", Value: float64(saturated)})
+		}
+	}
+	return points
+}
+
+// extractLogMetrics 从 LogsSummary 提取日志指标：集群级的 ERROR / WARN 计数落在 logs/global 上，
+// 按服务的 ERROR 计数落在各服务实体上（旧版 Agent 的概要里没有按服务的计数，此时只有集群级）
+func extractLogMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
+	if otel == nil || otel.LogsSummary == nil {
 		return nil
 	}
 
 	var points []aiops.MetricDataPoint
 
 	// 全局日志计数（来自 Summary）
-	if otel.LogsSummary != nil && len(otel.LogsSummary.SeverityCounts) > 0 {
+	if len(otel.LogsSummary.SeverityCounts) > 0 {
 		globalKey := aiops.EntityKey("_cluster", "logs", "global")
 		if errCount, ok := otel.LogsSummary.SeverityCounts["ERROR"]; ok && errCount > 0 {
 			points = append(points, aiops.MetricDataPoint{
@@ -65,6 +93,18 @@ func extractLogMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 				EntityKey: globalKey, MetricName: "log_warn_count", Value: float64(warnCount),
 			})
 		}
+	}
+
+	// 服务级 ERROR 计数：实体键与 APM 服务指标同一拼法（命名空间 + 服务名），对不上 K8s Service 的也照常发出
+	for _, se := range otel.LogsSummary.ServiceErrors {
+		if se.Count <= 0 {
+			continue
+		}
+		points = append(points, aiops.MetricDataPoint{
+			EntityKey:  aiops.EntityKey(se.Namespace, "service", se.Service),
+			MetricName: "log_error_count",
+			Value:      float64(se.Count),
+		})
 	}
 
 	return points

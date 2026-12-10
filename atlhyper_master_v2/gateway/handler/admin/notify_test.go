@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"AtlHyper/api/contract"
 	"context"
 	"encoding/json"
 	"errors"
@@ -27,11 +28,14 @@ type stubNotifyService struct {
 	policy     *model.NotifyPolicy
 	alerts     []model.NotifyAlert
 	deliveries []model.NotifyDelivery
+	deliveryMessage   *model.NotifyDeliveryMessage
+	deliveryMessageID int64
 	receivers  map[int64]*model.NotifyReceiver
 	rules      map[int64]*model.NotifyRule
 	silences   map[int64]*model.NotifySilence
+	// matchResult 试匹配的结果；不给时返回空结果
+	matchResult *model.NotifyRuleMatchResult
 
-	alertQuery    model.NotifyAlertQuery
 	deliveryQuery model.NotifyDeliveryQuery
 	silenceState  string
 
@@ -67,9 +71,9 @@ func (s *stubNotifyService) UpdateNotifySMTP(_ context.Context, req *model.Updat
 		FromAddress: req.FromAddress, PasswordConfigured: true, UpdatedAt: &updatedAt}
 	return nil
 }
-func (s *stubNotifyService) ListNotifyAlerts(_ context.Context, opts model.NotifyAlertQuery) ([]model.NotifyAlert, int, error) {
-	s.alertQuery = opts
-	return s.alerts, len(s.alerts), nil
+func (s *stubNotifyService) GetNotifyDeliveryMessage(_ context.Context, id int64) (*model.NotifyDeliveryMessage, error) {
+	s.deliveryMessageID = id
+	return s.deliveryMessage, nil
 }
 func (s *stubNotifyService) ListNotifyDeliveries(_ context.Context, opts model.NotifyDeliveryQuery) ([]model.NotifyDelivery, int, error) {
 	s.deliveryQuery = opts
@@ -109,6 +113,9 @@ func (s *stubNotifyService) GetNotifySilence(_ context.Context, id int64) (*mode
 func (s *stubNotifyService) MatchNotifyRule(_ context.Context, req *model.NotifyRuleMatchRequest) (*model.NotifyRuleMatchResult, error) {
 	if err := model.ValidateNotifyRuleMatch(req); err != nil {
 		return nil, err
+	}
+	if s.matchResult != nil {
+		return s.matchResult, nil
 	}
 	return &model.NotifyRuleMatchResult{Receivers: []model.NotifyReceiverRef{}}, nil
 }
@@ -204,7 +211,7 @@ func TestNotifyLists_EmptyIsArrayNotNull(t *testing.T) {
 	h := NewNotifyHandler(svc, svc)
 
 	for name, handle := range map[string]http.HandlerFunc{
-		"alerts": h.ListAlerts, "deliveries": h.ListDeliveries, "receivers": h.ListReceivers, "rules": h.ListRules, "silences": h.ListSilences,
+		"deliveries": h.ListDeliveries, "receivers": h.ListReceivers, "rules": h.ListRules, "silences": h.ListSilences,
 	} {
 		rec := notifyCall(handle, http.MethodGet, "/api/v2/notify/"+name, "", "")
 		if rec.Code != http.StatusOK {
@@ -225,14 +232,6 @@ func TestNotifyLists_QueryParams(t *testing.T) {
 	svc := newStubNotifyService()
 	h := NewNotifyHandler(svc, svc)
 
-	notifyCall(h.ListAlerts, http.MethodGet, "/api/v2/notify/alerts?status=firing&cluster_id=prod&limit=20&offset=40", "", "")
-	if svc.alertQuery != (model.NotifyAlertQuery{Status: "firing", ClusterID: "prod", Limit: 20, Offset: 40}) {
-		t.Errorf("告警查询条件不对: %+v", svc.alertQuery)
-	}
-	notifyCall(h.ListAlerts, http.MethodGet, "/api/v2/notify/alerts", "", "")
-	if svc.alertQuery.Status != "" || svc.alertQuery.Limit != defaultNotifyPageSize || svc.alertQuery.Offset != 0 {
-		t.Errorf("不带参数 = 全部、默认分页: %+v", svc.alertQuery)
-	}
 	notifyCall(h.ListDeliveries, http.MethodGet, "/api/v2/notify/deliveries?fingerprint=incident:inc-1&status=failed&limit=9999", "", "")
 	if svc.deliveryQuery.Fingerprint != "incident:inc-1" || svc.deliveryQuery.Status != "failed" || svc.deliveryQuery.Limit != maxNotifyPageSize {
 		t.Errorf("送达记录查询条件不对（limit 有上限）: %+v", svc.deliveryQuery)
@@ -246,9 +245,6 @@ func TestNotifyLists_QueryParams(t *testing.T) {
 		handle http.HandlerFunc
 		target string
 	}{
-		{h.ListAlerts, "/api/v2/notify/alerts?status=unknown"},
-		{h.ListAlerts, "/api/v2/notify/alerts?limit=abc"},
-		{h.ListAlerts, "/api/v2/notify/alerts?offset=-1"},
 		{h.ListDeliveries, "/api/v2/notify/deliveries?status=sent"},
 		{h.ListSilences, "/api/v2/notify/silences?state=done"},
 	} {
@@ -495,5 +491,68 @@ func TestNotifyBodyTooLarge(t *testing.T) {
 	huge := `{"name":"` + strings.Repeat("x", maxNotifyBodyBytes) + `"}`
 	if rec := notifyCall(h.CreateRule, http.MethodPost, "/api/v2/notify/rules", "", huge); rec.Code != http.StatusBadRequest {
 		t.Errorf("超大的请求体应被拒绝，实际 %d", rec.Code)
+	}
+}
+
+// 发送记录：失败的带类别与事件编号，没失败的为空串；响应与规格一致
+func TestListDeliveries_MatchesSpec(t *testing.T) {
+	svc := newStubNotifyService()
+	svc.deliveries = []model.NotifyDelivery{
+		{ID: 1, BatchID: "b1", Fingerprint: "incident:inc-1", AlertTitle: "t", ReceiverID: 2, ReceiverName: "ops", ReceiverType: "slack",
+			Title: &model.NotifyTitle{Code: "incident_risk", Params: map[string]string{"subject": "shop/service/checkout"}},
+			Kind:  "firing", Status: "failed", Attempts: 2, LastError: "Slack 返回状态码 403", ErrorKind: "rejected", IncidentID: "inc-1",
+			CreatedAt: "2026-12-02T10:00:00Z", UpdatedAt: "2026-12-02T10:01:00Z"},
+		{ID: 2, BatchID: "b2", Fingerprint: "notice:7", AlertTitle: "t", Kind: "owner_claimed", Status: "success",
+			CreatedAt: "2026-12-02T10:00:00Z", UpdatedAt: "2026-12-02T10:00:00Z"},
+	}
+	h := NewNotifyHandler(svc, svc)
+	rec := notifyCall(h.ListDeliveries, http.MethodGet, "/api/v2/notify/deliveries", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/notify/deliveries", http.StatusOK, rec.Body.Bytes())
+}
+
+// 接收人列表：有发过的带「最近一次」，没发过的为 null；响应与规格一致
+func TestListReceivers_MatchesSpec(t *testing.T) {
+	svc := newStubNotifyService()
+	svc.receivers = map[int64]*model.NotifyReceiver{
+		1: {ID: 1, Name: "ops", Type: "slack", Enabled: true, Slack: &model.NotifySlackConfig{WebhookConfigured: true},
+			CreatedAt: "2026-12-01T00:00:00Z", UpdatedAt: "2026-12-01T00:00:00Z",
+			LastDelivery: &model.NotifyReceiverLastDelivery{At: "2026-12-02T10:00:00Z", Status: "failed", ErrorKind: "timeout"}},
+		2: {ID: 2, Name: "mail", Type: "email", Enabled: false, Email: &model.NotifyEmailConfig{ToAddresses: []string{"ops@example.com"}},
+			CreatedAt: "2026-12-01T00:00:00Z", UpdatedAt: "2026-12-01T00:00:00Z"},
+	}
+	h := NewNotifyHandler(svc, svc)
+	rec := notifyCall(h.ListReceivers, http.MethodGet, "/api/v2/notify/receivers", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/notify/receivers", http.StatusOK, rec.Body.Bytes())
+}
+
+// 发送记录的正文：按编号取，响应与规格一致；不存在为 404，编号不对为 400
+func TestDeliveryMessage_MatchesSpec(t *testing.T) {
+	svc := newStubNotifyService()
+	svc.deliveryMessage = &model.NotifyDeliveryMessage{ID: 3, Stored: true, Subject: "[prod] 标题", Body: "正文", Format: "markdown"}
+	h := NewNotifyHandler(svc, svc)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/notify/deliveries/{id}/message", h.GetDeliveryMessage)
+	call := func(path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec
+	}
+	rec := call("/api/v2/notify/deliveries/3/message")
+	if rec.Code != http.StatusOK || svc.deliveryMessageID != 3 {
+		t.Fatalf("status = %d（查的编号 %d）: %s", rec.Code, svc.deliveryMessageID, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/notify/deliveries/{id}/message", http.StatusOK, rec.Body.Bytes())
+	svc.deliveryMessage = nil
+	if rec := call("/api/v2/notify/deliveries/4/message"); rec.Code != http.StatusNotFound {
+		t.Errorf("不存在应为 404，实际 %d", rec.Code)
+	}
+	if rec := call("/api/v2/notify/deliveries/x/message"); rec.Code != http.StatusBadRequest {
+		t.Errorf("编号不对应为 400，实际 %d", rec.Code)
 	}
 }

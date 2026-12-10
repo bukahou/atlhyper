@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import type { ActionPlan } from "@/api/plans";
+import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
+import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
+import { PLAN_IRREVERSIBLE_REASONS, PLAN_STEP_CODES, confirmRevertText, planNote } from "./plan-note";
+
+const now = new Date("2026-12-04T03:00:00Z");
+const plan = (over: Partial<ActionPlan>): ActionPlan =>
+  ({ status: "proposed", expiresAt: "", steps: [{ at: "2026-12-01T00:00:00Z", status: "proposed", actor: "alice", commandId: "", code: "" }], ...over }) as ActionPlan;
+
+describe("planNote", () => {
+  it("不挂事件、待批准的方案写出到期时刻", () => {
+    const at = "2026-12-08T05:00:00Z";
+    const got = planNote(plan({ expiresAt: at }), incidentsZh.plans, now);
+    expect(got).toContain("前没人批准");
+    expect(got).not.toContain("{time}");
+  });
+
+  it("作废的方案按原因说：事件关了 / 过了期限", () => {
+    const expired = (code: "incident_closed" | "not_approved_in_time") =>
+      plan({ status: "expired", steps: [{ at: "2026-12-08T05:00:00Z", status: "expired", actor: "atlhyper", commandId: "", code }] });
+    expect(planNote(expired("incident_closed"), incidentsZh.plans, now)).toContain("事件已经关闭");
+    expect(planNote(expired("not_approved_in_time"), incidentsZh.plans, now)).toContain("没人批准");
+  });
+
+  it("没有说明时为空", () => {
+    expect(planNote(plan({}), incidentsZh.plans, now)).toBe("");
+  });
+
+  it("要另写一句的步骤说明代码都有中日文", () => {
+    for (const code of PLAN_STEP_CODES) {
+      expect(incidentsZh.plans.codes[code], code).toBeTruthy();
+      expect(incidentsJa.plans.codes[code], code).toBeTruthy();
+    }
+  });
+});
+
+describe("confirmRevertText", () => {
+  it("能改回去时说会改回；改不回去时按后端给的原因说", () => {
+    const s = incidentsZh.plans;
+    expect(confirmRevertText(plan({ reversible: true, irreversibleReason: "" }), s)).toBe(s.confirmRevert);
+    expect(confirmRevertText(plan({ reversible: false, irreversibleReason: "unset_before" }), s)).toContain("原来没设");
+    expect(confirmRevertText(plan({ reversible: false, irreversibleReason: "restart" }), s)).toContain("重启");
+    // 批准时再核对一次：还找不到就不执行，方案留在待批准（不再说「没达标只会记下失败」）
+    const missing = confirmRevertText(plan({ reversible: false, irreversibleReason: "target_missing" }), s);
+    expect(missing).toContain("找不到");
+    expect(missing).toContain("不执行");
+    expect(missing).not.toContain("没达标");
+    const missingJa = confirmRevertText(plan({ reversible: false, irreversibleReason: "target_missing" }), incidentsJa.plans);
+    expect(missingJa).toContain("実行しません");
+    expect(missingJa).not.toContain("未達");
+    expect(confirmRevertText(plan({ reversible: false, irreversibleReason: "" }), s)).toBe(s.confirmNoRevert);
+  });
+
+  it("这一类这一轮没采到、核对不了时说照样执行、不会自动改回，不说找不到就不执行", () => {
+    const zh = confirmRevertText(plan({ reversible: false, irreversibleReason: "target_unverified" }), incidentsZh.plans);
+    expect(zh).toContain("核对不了");
+    expect(zh).toContain("照样执行");
+    expect(zh).toContain("不会自动改回");
+    expect(zh).not.toContain("不执行");
+    const ja = confirmRevertText(plan({ reversible: false, irreversibleReason: "target_unverified" }), incidentsJa.plans);
+    expect(ja).toContain("確認できません");
+    expect(ja).toContain("そのまま実行");
+    expect(ja).not.toContain("実行しません");
+  });
+
+  it("规格里改不回去的每一种原因都有中日文", () => {
+    for (const reason of PLAN_IRREVERSIBLE_REASONS) {
+      expect(incidentsZh.plans.irreversible[reason], reason).toBeTruthy();
+      expect(incidentsJa.plans.irreversible[reason], reason).toBeTruthy();
+    }
+  });
+});
+
+describe("批准被拦下的原因", () => {
+  it("批准接口回 409 的原因代码都有中日文", () => {
+    for (const code of ["plan_state", "plan_expired", "target_busy", "argo_managed", "hpa_managed", "target_missing"]) {
+      expect(incidentsZh.plans.errors[code], code).toBeTruthy();
+      expect(incidentsJa.plans.errors[code], code).toBeTruthy();
+    }
+  });
+});

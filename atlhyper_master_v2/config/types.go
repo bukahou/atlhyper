@@ -2,12 +2,18 @@
 // 配置结构体定义：环境变量名、默认值、必填都写在字段标签上（caarlos0/env），这里是唯一出处。
 package config
 
-import "time"
+import (
+	"time"
+
+	"AtlHyper/model_v3/testtools"
+)
 
 // ServerConfig 服务器配置
 type ServerConfig struct {
 	GatewayPort  int `env:"MASTER_GATEWAY_PORT" envDefault:"8080"`  // Gateway 端口（Web/API）
 	AgentSDKPort int `env:"MASTER_AGENTSDK_PORT" envDefault:"8081"` // AgentSDK 端口（Agent 数据上报）
+	// PprofPort 只开 /debug/pprof/ 的剖析端口（给 Agent 按需抓 Master 自己的剖析）；0 = 不开
+	PprofPort int `env:"MASTER_PPROF_PORT" envDefault:"0"`
 	// PublicURL 用户从浏览器访问本系统的地址（如 https://atlhyper.example.com），用来在通知里生成页面链接。
 	// 可空：不配时通知里不带链接
 	PublicURL string `env:"MASTER_PUBLIC_URL"`
@@ -29,7 +35,7 @@ func (s ServerConfig) MaxRequestBodyBytes() int64 { return int64(s.MaxBodyKB) <<
 
 // AgentSDKConfig Agent 入口（AgentSDK）的认证与限额配置
 type AgentSDKConfig struct {
-	AuthMode      string `env:"MASTER_AGENT_AUTH_MODE" envDefault:"warn"`         // Agent 令牌认证模式: off / warn / enforce（启动时校验，未知值启动失败）
+	AuthMode      string `env:"MASTER_AGENT_AUTH_MODE" envDefault:"enforce"`      // Agent 令牌认证模式: off / warn / enforce（启动时校验，未知值启动失败；默认取最严的，放宽要显式写）
 	MaxSnapshotMB int    `env:"MASTER_AGENTSDK_MAX_SNAPSHOT_MB" envDefault:"256"` // 单份快照的大小上限（MB，压缩前后都适用）
 }
 
@@ -47,8 +53,12 @@ type DatabaseConfig struct {
 
 	CommandHistoryRetention time.Duration `env:"MASTER_COMMAND_HISTORY_RETENTION" envDefault:"2160h"` // 90 天
 	AuditRetention          time.Duration `env:"MASTER_AUDIT_RETENTION" envDefault:"4320h"`           // 180 天
-	AIOpsIncidentRetention  time.Duration `env:"MASTER_AIOPS_INCIDENT_RETENTION" envDefault:"4320h"`  // 180 天；只删已恢复的事件，子表随外键级联
+	AIOpsIncidentRetention  time.Duration `env:"MASTER_AIOPS_INCIDENT_RETENTION" envDefault:"4320h"`  // 180 天；只删已恢复的事件，连同它的成员、时间线、处理人、复盘、方案；不挂在事件上的方案按同一个时长、从方案结束时算
 	AIReportRetention       time.Duration `env:"MASTER_AI_REPORT_RETENTION" envDefault:"4320h"`       // 180 天
+	// AIToolResultRetention AI 读到的内容档原文（对话里的工具结果、调查步骤的结果摘要）留多久：到期只清内容、行保留
+	AIToolResultRetention time.Duration `env:"MASTER_AI_TOOL_RESULT_RETENTION" envDefault:"720h"` // 30 天
+	// AIConversationRetention AI 对话留多久：从最后一次提问算（还在用的不删），到期连同消息一起删
+	AIConversationRetention time.Duration `env:"MASTER_AI_CONVERSATION_RETENTION" envDefault:"4320h"` // 180 天
 }
 
 // EventConfig Event 持久化配置
@@ -63,10 +73,57 @@ type TimeoutConfig struct {
 	CommandPoll time.Duration `env:"MASTER_TIMEOUT_COMMAND_POLL" envDefault:"60s"` // 长轮询超时
 }
 
-// JWTConfig JWT 配置
+// JWTConfig 访问令牌（JWT）的签名密钥。凭据加密另用 EncryptionConfig；
+// 此前的加密密钥由它派生，所以启动时它排在最后一把只用于解密的旧密钥（见 master.go）
 type JWTConfig struct {
-	SecretKey   string        `env:"MASTER_JWT_SECRET,required,notEmpty"`      // JWT 密钥（凭证：无默认值）
-	TokenExpiry time.Duration `env:"MASTER_JWT_TOKEN_EXPIRY" envDefault:"24h"` // Token 有效期
+	SecretKey string `env:"MASTER_JWT_SECRET,required,notEmpty"` // JWT 密钥（凭证：无默认值，≥ 32 字节）
+}
+
+// SessionConfig 网页登录的会话：短期的访问令牌 + 可轮换的刷新令牌（会话记在库里，见 auth/session）。
+// 一直在用就一直续；闲置满 IdleTimeout 过期；满 MaxLifetime 必须重新登录。取值范围见 loader.go 的 validate
+type SessionConfig struct {
+	AccessTTL   time.Duration `env:"MASTER_SESSION_ACCESS_TTL" envDefault:"15m"`    // 访问令牌有效期
+	IdleTimeout time.Duration `env:"MASTER_SESSION_IDLE_TIMEOUT" envDefault:"168h"` // 闲置多久过期（7 天）
+	MaxLifetime time.Duration `env:"MASTER_SESSION_MAX_LIFETIME" envDefault:"720h"` // 最长多久必须重新登录（30 天）
+}
+
+// MCPConfig MCP 入口（给外部 AI 客户端调用只读工具；每个请求都要带访问令牌）
+type MCPConfig struct {
+	Port               int `env:"MASTER_MCP_PORT" envDefault:"0"`                    // 监听端口；0 = 不启用
+	RateLimitPerMinute int `env:"MASTER_MCP_RATE_LIMIT_PER_MINUTE" envDefault:"120"` // 每枚令牌每分钟的请求数
+	MaxResultChars     int `env:"MASTER_MCP_MAX_RESULT_CHARS" envDefault:"20000"`    // 单次工具结果的字符上限（超出截断并标记）
+
+	OAuth MCPOAuthConfig
+}
+
+// MCPOAuthConfig MCP 入口当 OAuth 资源服务器：认外部授权服务器签给本入口的访问令牌（RFC 9068 JWT），按令牌里的人认出成员。
+// 三项都不配 = 关闭（只认服务账号令牌、不提供资源元数据）；配了就三项都要配，且都是 https 地址。⛔ 无默认值
+type MCPOAuthConfig struct {
+	Issuer   string `env:"MASTER_MCP_OAUTH_ISSUER"`   // 授权服务器的签发方：令牌的 iss 逐字等于它，也按它查外部身份
+	JWKSURL  string `env:"MASTER_MCP_OAUTH_JWKS_URL"` // 签发方的公钥集（JWKS）地址
+	Resource string `env:"MASTER_MCP_OAUTH_RESOURCE"` // 本入口的资源地址（客户端连的 MCP 地址，逐字）：令牌的 aud 与资源元数据的 resource
+}
+
+// Enabled 三项里配了任何一项即视为开启（缺的由校验报出）
+func (c MCPOAuthConfig) Enabled() bool {
+	return c.Issuer != "" || c.JWKSURL != "" || c.Resource != ""
+}
+
+// TelemetryConfig AtlHyper 自己的链路与运行时指标（OpenTelemetry 的标准变量；导出地址没配时不导出）
+type TelemetryConfig struct {
+	// OTLPEndpoint OTLP gRPC 导出地址（如 http://otel-collector:4317）；空 = 不导出
+	OTLPEndpoint string `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
+	// ServiceName 链路与指标里的 service.name：与集群里 Master 的 K8s Service 同名，服务页才能对上
+	ServiceName string `env:"OTEL_SERVICE_NAME" envDefault:"atlhyper-controller"`
+	// PodNamespace / PodName 所在的命名空间与 Pod（Downward API 注入；没有时留空）
+	PodNamespace string `env:"POD_NAMESPACE"`
+	PodName      string `env:"POD_NAME"`
+}
+
+// EncryptionConfig 凭据加密（模型服务 API Key、通知发件与接收人配置落库前加密）
+type EncryptionConfig struct {
+	Key          string  `env:"MASTER_ENCRYPTION_KEY,required,notEmpty"` // 当前加密密钥（凭证：无默认值，≥ 32 字节）
+	PreviousKeys CSVList `env:"MASTER_ENCRYPTION_PREVIOUS_KEYS"`         // 只用于解密的旧密钥（轮换加密密钥时用，逗号分隔）
 }
 
 // AdminConfig 默认管理员配置
@@ -77,10 +134,10 @@ type AdminConfig struct {
 }
 
 // AIConfig AI 功能配置
-// ToolTimeout 用于首次启动时初始化 ai_settings 表
 // 角色分配即生效：Provider 有角色就使用，无角色就不使用
 type AIConfig struct {
-	ToolTimeout time.Duration `env:"MASTER_AI_TOOL_TIMEOUT" envDefault:"30s"` // Tool 执行超时
+	// ToolTimeout 经 Agent 执行的工具等结果的上限（运行时与设置页「限制」卡都只认这里；须 > 0）
+	ToolTimeout time.Duration `env:"MASTER_AI_TOOL_TIMEOUT" envDefault:"30s"`
 	Seed        AISeed        // 种子配置：首次启动时自动创建 Provider
 
 	BedrockRegion string `env:"MASTER_AI_BEDROCK_REGION" envDefault:"ap-northeast-1"` // AWS Bedrock 区域（所有 bedrock provider 共用）
@@ -146,10 +203,30 @@ type AppConfig struct {
 	EventAlert EventAlertConfig
 	Timeout    TimeoutConfig
 	JWT        JWTConfig
+	Session    SessionConfig
+	Encryption EncryptionConfig
+	MCP        MCPConfig
+	Telemetry  TelemetryConfig
 	Admin      AdminConfig
 	AI         AIConfig
 	GitHub     GitHubConfig
 	OIDC       OIDCConfig
+	TestTools  TestToolsConfig
+}
+
+// TestToolsConfig 测试工具名单（默认空 = 什么也不命中）：名单里命名空间的对象照常检测与展示，但不交给 AtlHyper 自己的 AI
+// （对话、深度分析、后台摘要、复盘；MCP 不在此列），主体在其中的事件不自动调查、不自动起草复盘；
+// 来源命中的 K8s 事件不落库、不通知、不交给 AI、检测不读
+type TestToolsConfig struct {
+	// Namespaces 逗号分隔的命名空间名，如 example-testing,example-tools
+	Namespaces testtools.Namespaces `env:"MASTER_TESTTOOL_NAMESPACES"`
+	// EventAPIPrefixes 逗号分隔的 API 组前缀（「API 组名/」），按 K8s 事件的 involvedObject.apiVersion 前缀比
+	EventAPIPrefixes testtools.EventAPIPrefixes `env:"MASTER_TESTTOOL_EVENT_API_PREFIXES"`
+}
+
+// List 名单本身
+func (c TestToolsConfig) List() testtools.List {
+	return testtools.List{Namespaces: c.Namespaces, EventAPIPrefixes: c.EventAPIPrefixes}
 }
 
 // GlobalConfig 全局配置实例

@@ -9,12 +9,55 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/common/truncate"
+	"AtlHyper/model_v3/apm"
 )
 
 const (
-	defaultAnalyzeMaxRounds = 8               // 默认最大调查轮次
+	DefaultAnalyzeMaxRounds = 8               // 默认最大调查轮次（设置 · AI「限制」卡片显示它）
 	defaultAnalyzeTimeout   = 5 * time.Minute // 默认分析超时
 )
+
+// 交报告被退回时日志里每次最多记几处、说明最多几个字符
+const (
+	maxLoggedIssues   = 20
+	maxLoggedReasonLn = 300
+)
+
+// logFinishRejected 交报告被退回：先记一行哪几处、哪一类，再逐处记字段、被退回的值、为什么不行。
+// 值只有改动、数值这类短值（处理函数只给这些填 Value，已限长）；正文类字段只有字数，⛔ 不带报告原文。
+// schema 没过的说明是校验库的原文，类型不对时会带上交的值（可能是正文），⛔ 不进日志（模型与调查步骤里有）
+func logFinishRejected(incidentID, tool string, err error) {
+	issues := toolkit.Issues(err)
+	if issues == nil {
+		log.Warn("交报告失败", "incident", incidentID, "tool", tool, "kind", toolErrorType(err))
+		return
+	}
+	categories, fields := make([]string, len(issues)), make([]string, len(issues))
+	for i, is := range issues {
+		categories[i], fields[i] = is.Category, is.Field
+	}
+	log.Warn("交报告被退回", "incident", incidentID, "tool", tool, "count", len(issues), "categories", categories, "fields", fields)
+	for i, is := range issues {
+		if i == maxLoggedIssues {
+			log.Warn("交报告被退回的其余各处不再逐条记", "incident", incidentID, "tool", tool, "more", len(issues)-maxLoggedIssues)
+			break
+		}
+		attrs := []any{"incident", incidentID, "tool", tool, "field", is.Field, "category", is.Category}
+		if is.Section != "" {
+			attrs = append(attrs, "section", is.Section)
+		}
+		if is.Value != "" {
+			attrs = append(attrs, "value", toolkit.ClipValue(is.Value))
+		}
+		if is.Category != toolkit.IssueSchema && is.Detail != "" {
+			attrs = append(attrs, "reason", truncate.Runes(is.Detail, maxLoggedReasonLn, "…"))
+		}
+		log.Warn("交报告被退回的一处", attrs...)
+	}
+}
 
 // Analyze 执行非交互式多轮 Tool Calling 分析
 func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*AnalyzeResult, error) {
@@ -22,11 +65,20 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	// 默认值
 	maxRounds := req.MaxRounds
 	if maxRounds <= 0 {
-		maxRounds = defaultAnalyzeMaxRounds
+		maxRounds = DefaultAnalyzeMaxRounds
 	}
 	timeout := req.Timeout
 	if timeout <= 0 {
 		timeout = defaultAnalyzeTimeout
+	}
+
+	// 分析与复盘起草按通道定敏感上限、留存与审计：没说是哪一种就不执行（⛔ 不按某个默认通道放行）
+	if req.Channel != toolbase.ChannelAnalysis && req.Channel != toolbase.ChannelPostmortem {
+		return nil, fmt.Errorf("分析请求的通道不对：%q", req.Channel)
+	}
+	caller := toolbase.Caller{Actor: req.Actor, Channel: req.Channel, Allow: req.Allow, Via: req.Via, TimeZone: req.TimeZone}
+	if req.IncidentID != "" {
+		caller.About = &toolkit.Ref{Kind: toolkit.RefIncident, Name: req.IncidentID}
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -50,6 +102,12 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	}
 	defer llmClient.Close()
 
+	agentName := req.Agent
+	if agentName == "" {
+		agentName = apm.GenAIAgentIncidentAnalysis
+	}
+	ctx, agent := startAgentSpan(ctx, agentName, roleCfg.Config, 0, req.IncidentID)
+
 	log.Info("分析开始",
 		"cluster", req.ClusterID,
 		"role", role,
@@ -58,22 +116,49 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		"maxRounds", maxRounds,
 	)
 
-	exec := func(ctx context.Context, tc *llm.ToolCall) (string, error) {
-		return s.tools.Execute(ctx, req.ClusterID, req.Allow, tc)
+	// 只给只读工具（通道表决定）：分析本身就是这次调查，会再调大模型、写报告的工具（analyze_incident）不给，工具名也就不会进正文
+	tools := s.toolDefinitions(caller)
+	var finish *llm.ToolDefinition
+	if req.Finish != nil {
+		def := req.Finish.Definition()
+		def.Strict = true // 交报告的参数嵌套多层：不约束时模型会把对象写成带标签的字符串，校验不过、反复重交
+		finish = &def
+		tools = append(tools, def)
+	}
+	exec := func(ctx context.Context, tc *llm.ToolCall) (toolOutput, error) {
+		// 交报告的工具方向是模型 → 服务端、不读数据：不经底座，直接调
+		if req.Finish != nil && tc.Name == req.Finish.Name() {
+			out, err := runTracedTool(ctx, tc, func(ctx context.Context, tc *llm.ToolCall) (string, error) {
+				return req.Finish.Call(ctx, req.ClusterID, req.Allow, []byte(tc.Params))
+			})
+			if err != nil {
+				logFinishRejected(req.IncidentID, tc.Name, err)
+			}
+			return finishOutput(out), err
+		}
+		res, err := s.invokeTool(ctx, caller, req.ClusterID, tc)
+		if err != nil {
+			return toolOutput{}, err
+		}
+		return toolOutput{Text: res.ForModel, Access: res.Access, Label: res.Label, Keep: res.Keep, Redactions: res.Redactions, Narrowed: res.Narrowed}, nil
 	}
 	out, err := runToolLoop(ctx, llmClient, exec, loopParams{
-		SystemPrompt:  req.SystemPrompt,
-		UserPrompt:    req.UserPrompt,
+		SystemPrompt: req.SystemPrompt,
+		// 用户消息里有事件证据的原文（链路错误信息、K8s 事件消息）：交给模型之前过兜底
+		UserPrompt:    toolbase.ScrubPrompt(ctx, req.Channel, "prompt", req.UserPrompt),
 		MaxRounds:     maxRounds,
-		Tools:         s.tools.Definitions(req.Allow),
+		Tools:         tools,
 		MaxToolResult: toolResultMaxLen(roleCfg.ContextWindow),
+		Finish:        finish,
+		OnStep:        req.OnStep,
 	})
-	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, out.InputTokens, out.OutputTokens) // 失败与中止也记
+	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, llm.Usage{InputTokens: out.InputTokens, OutputTokens: out.OutputTokens, CacheReadInputTokens: out.CacheReadTokens}) // 失败与中止也记
+	agent.end(err)
 	if err != nil {
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
 		return nil, err
 	}
-	if out.Response != "" {
+	if out.Response != "" || out.Finished {
 		s.clearProviderError(ctx, roleCfg.ProviderID)
 	}
 
@@ -85,6 +170,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	)
 	return &AnalyzeResult{
 		Response:     out.Response,
+		Finished:     out.Finished,
 		ToolCalls:    out.ToolCalls,
 		InputTokens:  out.InputTokens,
 		OutputTokens: out.OutputTokens,
@@ -92,5 +178,8 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		Model:        roleCfg.Config.Model,
 		Steps:        out.Steps,
 		Duration:     time.Since(start),
+
+		ReportRejections: out.ReportRejections,
+		LastReportIssues: out.LastReportIssues,
 	}, nil
 }

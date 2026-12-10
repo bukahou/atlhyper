@@ -56,6 +56,8 @@ func TestResolveSubjects(t *testing.T) {
 		"kube-system/pod/proxy-x1": "kube-system/daemonset/proxy",
 		"shop/pod/report-2900-k1":  "shop/cronjob/report",
 		"shop/pod/migrate-z9":      "shop/job/migrate",
+		// Job 自己：属于定时任务的归到定时任务；独立的 Job（migrate）主体是自身，不出现
+		"shop/job/report-2900":     "shop/cronjob/report",
 		"staging/pod/api-7d9f-abc": "staging/deployment/api-canary",
 	}
 	if !reflect.DeepEqual(got, want) {

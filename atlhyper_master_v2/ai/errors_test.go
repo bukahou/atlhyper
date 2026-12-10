@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/database"
 )
@@ -42,15 +44,51 @@ func TestErrorCode(t *testing.T) {
 		{&llm.HTTPError{StatusCode: 429}, "ai_rate_limited"},
 		{&llm.HTTPError{StatusCode: 504}, "ai_timeout"},
 		{&llm.HTTPError{StatusCode: 500}, "ai_upstream"},
+		{fmt.Errorf("第 4 轮: %w", &llm.HTTPError{StatusCode: 400}), "ai_bad_request"}, // 请求本身不对：不是密钥问题
 		{&llm.KindError{Kind: llm.ErrKindRefused}, "ai_refused"},
 		{fmt.Errorf("x: %w", llm.ErrStreamIncomplete), "ai_interrupted"},
 		{&llm.KindError{Kind: llm.ErrKindConnectionLost}, "ai_interrupted"},
 		{&llm.KindError{Kind: llm.ErrKindUnreachable}, "ai_unreachable"},
+		{fmt.Errorf("x: %w", &CooldownError{Remaining: 30 * time.Second}), "ai_cooldown"},            // 后台分析自己的节流，不是模型出错
+		{fmt.Errorf("x: %w: %w", ErrBackgroundBusy, context.DeadlineExceeded), "ai_background_busy"}, // 等空位到时限：不算超时
 		{nil, ""},
 	}
 	for _, c := range cases {
 		if got := ErrorCode(c.err); got != c.want {
 			t.Errorf("ErrorCode(%v) = %q, want %q", c.err, got, c.want)
+		}
+	}
+}
+
+// 额度用完：错误码不变，错误分段另带是哪个用途、哪个周期、什么时候恢复
+func TestBudgetExhaustedChunk(t *testing.T) {
+	resets := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	err := fmt.Errorf("角色 chat: %w", &BudgetExhaustedError{Exhaustion: budget.Exhaustion{Role: "chat", Period: budget.PeriodDaily, ResetsAt: resets}})
+	if !errors.Is(err, ErrBudgetExhausted) || ErrorCode(err) != CodeBudgetExhausted {
+		t.Fatalf("仍认作额度用完：%v %s", err, ErrorCode(err))
+	}
+	ch := make(chan *ChatChunk, 1)
+	sendErrorFor(ch, configErrorCode(err), err)
+	got := <-ch
+	if got.Code != CodeBudgetExhausted || got.Budget == nil || got.Budget.Role != "chat" || got.Budget.Period != budget.PeriodDaily || !got.Budget.ResetsAt.Equal(resets) {
+		t.Errorf("错误分段：%+v", got)
+	}
+	ch2 := make(chan *ChatChunk, 1)
+	sendErrorFor(ch2, CodeConfig, errors.New("别的"))
+	if other := <-ch2; other.Budget != nil {
+		t.Errorf("别的失败不带额度：%+v", other)
+	}
+}
+
+// 后台分析的两种节流：错误码各自的，给模型的说法不写成「调用模型失败」；冷却的错误文字照旧（人点的经对话工具看到它）
+func TestThrottleErrors(t *testing.T) {
+	cool := &CooldownError{Remaining: 29500 * time.Millisecond}
+	if !errors.Is(cool, ErrCooldown) || cool.Error() != "请等待 30 秒后再试" {
+		t.Errorf("冷却：%v", cool)
+	}
+	for _, code := range []string{CodeCooldown, CodeBackgroundBusy} {
+		if got := ErrorSummary(code); got == errorSummary(CodeUpstream) || got == "" {
+			t.Errorf("%s 的说法：%q", code, got)
 		}
 	}
 }

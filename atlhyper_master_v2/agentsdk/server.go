@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/processor"
 	"AtlHyper/common/httpserve"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/probe"
 )
 
 var log = logger.Module("AgentSDK")
@@ -35,6 +36,12 @@ type Server struct {
 	warnings         *warnLimiter
 	authStatus       *AuthStatusTracker
 	maxSnapshotBytes int64 // 快照压缩前后的大小上限
+	probeTargets     ProbeTargetSource
+}
+
+// ProbeTargetSource 外部探测的配置（probes.Service 满足）
+type ProbeTargetSource interface {
+	Targets(ctx context.Context, clusterID string) ([]probe.Target, error)
 }
 
 const (
@@ -60,6 +67,8 @@ type Config struct {
 	AuthStatus *AuthStatusTracker
 	// MaxSnapshotBytes 快照大小上限；0 表示用默认值
 	MaxSnapshotBytes int64
+	// ProbeTargets 外部探测的配置（可选；nil 时 Agent 拉到空列表，全部用默认值）
+	ProbeTargets ProbeTargetSource
 }
 
 // NewServer 创建 Server
@@ -79,16 +88,18 @@ func NewServer(cfg Config) *Server {
 		warnings:         newWarnLimiter(unauthenticatedWarnWindow, time.Now),
 		authStatus:       cfg.AuthStatus,
 		maxSnapshotBytes: maxSnapshotBytes,
+		probeTargets:     cfg.ProbeTargets,
 	}
 }
 
-// routes 注册全部入口。四条 Agent 通道都先经过认证中间件；健康检查不需要令牌。
+// routes 注册全部入口。Agent 通道都先经过认证中间件；健康检查不需要令牌。
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/agent/snapshot", requireProtocol(s.authenticateAgent(s.handleSnapshot)))
 	mux.HandleFunc("/agent/heartbeat", requireProtocol(s.authenticateAgent(s.handleHeartbeat)))
 	mux.HandleFunc("/agent/commands", requireProtocol(s.authenticateAgent(s.handleCommands)))
 	mux.HandleFunc("/agent/result", requireProtocol(s.authenticateAgent(s.handleResult)))
+	mux.HandleFunc("/agent/probe-targets", requireProtocol(s.authenticateAgent(s.handleProbeTargets)))
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("ok"))

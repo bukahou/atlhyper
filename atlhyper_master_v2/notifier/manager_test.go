@@ -44,7 +44,7 @@ func (noAgents) ListAgents() ([]agentmodel.AgentInfo, error) { return nil, nil }
 
 func newTestManager(t *testing.T, publicURL string) (*Manager, *database.DB, *recordingSender) {
 	t.Helper()
-	if err := repo.SetEncryptionSecret("test-secret-not-real"); err != nil {
+	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
 	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
@@ -58,7 +58,7 @@ func newTestManager(t *testing.T, publicURL string) (*Manager, *database.DB, *re
 	manager, err := NewAlertManager(Config{
 		Repos: pipeline.Repos{
 			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
-			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
+			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence, Notices: db.NotifyNotice,
 		},
 		Events:               db.Event,
 		Agents:               noAgents{},
@@ -113,8 +113,8 @@ func TestIncidentTransitionReachesReceiver(t *testing.T) {
 	sender.mu.Lock()
 	message := sender.messages[0]
 	sender.mu.Unlock()
-	if !strings.Contains(message.Subject, "[prod] 高 · shop/deployment/api") || !strings.Contains(message.Body, "触发") ||
-		!strings.Contains(message.Body, "https://atlhyper.example.com/aiops/incidents?incident=inc-123") {
+	if !strings.Contains(message.Subject, "[prod] 高 · Deployment shop/api") || !strings.Contains(message.Body, "触发") ||
+		!strings.Contains(message.Body, "https://atlhyper.example.com/incidents/inc-123") {
 		t.Errorf("通知内容不对:\n%s\n%s", message.Subject, message.Body)
 	}
 

@@ -1,0 +1,55 @@
+/**
+ * 方案行下面那一句说明（纯函数，只做展示映射）：待批准且有期限的写到期时刻；其余按最后一步的说明代码出话。
+ */
+import type { ActionPlan } from "@/api/plans";
+import type { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
+import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+
+type StepCode = Exclude<ActionPlan["steps"][number]["code"], "">;
+
+// 规格里的全部步骤说明代码与要不要另写一句（达标 / 没达标由状态本身说清）：漏了一个编译不过，测试再核对要写的中日文都有
+const STEP_CODES: Record<StepCode, boolean> = {
+  criteria_met: false,
+  criteria_not_met: false,
+  command_failed: true,
+  resumed: true,
+  not_delivered: true,
+  result_unknown: true,
+  changed_elsewhere: true,
+  no_data: true,
+  target_missing: true,
+  incident_closed: true,
+  not_approved_in_time: true,
+  superseded: true,
+  rollout_done: true,
+  too_few_requests: true,
+  profile_captured: false,
+  profile_unreached: true,
+  no_profile_target: true,
+};
+export const PLAN_STEP_CODES = (Object.keys(STEP_CODES) as StepCode[]).filter((c) => STEP_CODES[c]);
+
+type IrreversibleReason = Exclude<ActionPlan["irreversibleReason"], "">;
+
+// 规格里改不回去的全部原因：漏了一个编译不过，测试再核对每一种都有中日文
+const IRREVERSIBLE_REASONS: Record<IrreversibleReason, true> = {
+  restart: true,
+  unset_before: true,
+  target_missing: true,
+  target_unverified: true,
+  read_only: true,
+};
+export const PLAN_IRREVERSIBLE_REASONS = Object.keys(IRREVERSIBLE_REASONS) as IrreversibleReason[];
+
+/** 批准弹窗里「没达标会怎样」：能改回去说会改回；改不回去按后端给的原因说 */
+export function confirmRevertText(p: ActionPlan, s: (typeof incidentsZh)["plans"]): string {
+  if (p.reversible) return s.confirmRevert;
+  return (p.irreversibleReason && s.irreversible[p.irreversibleReason]) || s.confirmNoRevert;
+}
+
+export function planNote(p: ActionPlan, s: (typeof incidentsZh)["plans"], now: Date): string {
+  if (p.status === "proposed" && p.expiresAt) return fill(s.expiresAt, { time: shortDateTime(p.expiresAt, now) });
+  const code = p.steps.length > 0 ? p.steps[p.steps.length - 1].code : "";
+  return (code && s.codes[code]) || "";
+}

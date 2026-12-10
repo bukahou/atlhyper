@@ -2,57 +2,25 @@
 // AI Provider Management API
 
 import { get, post, put, del } from "./request";
+import type { components } from "@/types/api.gen";
 
 // ============================================================
 // Types
 // ============================================================
 
-export interface AIProvider {
-  id: number;
-  name: string;
-  provider: string;
-  model: string;
-  baseUrl?: string;
-  description: string;
-  apiKeyMasked: string;
-  apiKeySet: boolean;
-  roles: string[];
-  contextWindowOverride: number;
-  status: string;
-  totalRequests: number;
-  totalTokens: number;
-  totalCost: number;
-  lastUsedAt?: string;
-  lastError?: string;
-  createdAt: string;
-  updatedAt: string;
-}
+export type AIProvider = components["schemas"]["AIProvider"];
 
-export interface AISettings {
-  toolTimeout: number;
-  chatReady: boolean;
-}
+export type AISettings = components["schemas"]["AISettings"];
 
-export interface ProviderModelInfo {
-  provider: string;
-  name: string;
-  models: string[];
-}
+export type ProviderModelInfo = components["schemas"]["AIProviderModelInfo"];
 
-export interface ProviderListResponse {
-  providers: AIProvider[];
-  settings: AISettings;
-  models: ProviderModelInfo[];
-}
+export type ProviderListResponse = components["schemas"]["AIProviderListResponse"];
 
-export interface ProviderCreateRequest {
-  name: string;
-  provider: string;
-  apiKey: string;
-  model: string;
-  baseUrl?: string;
-  description?: string;
-}
+/** 支持的厂商（规格里的枚举，与后端清单由测试核对一致） */
+export type AIProviderKind = components["schemas"]["AIProvider"]["provider"];
+
+/** 新建模型的请求体（类型由 api/openapi.yaml 生成） */
+export type ProviderCreateRequest = components["schemas"]["AIProviderCreateRequest"];
 
 export interface ProviderUpdateRequest {
   name?: string;
@@ -74,51 +42,14 @@ export interface RoleOverview {
   } | null;
 }
 
-export interface RoleBudget {
-  role: string;
-  // 日限额
-  dailyInputTokenLimit: number;
-  dailyOutputTokenLimit: number;
-  dailyCallLimit: number;
-  // 日消耗
-  dailyInputTokensUsed: number;
-  dailyOutputTokensUsed: number;
-  dailyCallsUsed: number;
-  dailyResetAt?: string;
-  // 月限额
-  monthlyInputTokenLimit: number;
-  monthlyOutputTokenLimit: number;
-  monthlyCallLimit: number;
-  // 月消耗
-  monthlyInputTokensUsed: number;
-  monthlyOutputTokensUsed: number;
-  monthlyCallsUsed: number;
-  monthlyResetAt?: string;
-  // 配置
-  autoTriggerMinSeverity: string;
-  autoTriggerMode: string; // "auto" | "manual" | "schedule"
-  scheduleStartTime?: string; // HH:MM
-  scheduleEndTime?: string; // HH:MM
-  fallbackProviderId: number | null;
-}
+/** 一个用途的预算：限额、已用、自动触发设置、现在持有它的模型（类型由 api/openapi.yaml 生成） */
+export type RoleBudget = components["schemas"]["AIRoleBudget"];
 
-export interface BudgetUpdateRequest {
-  dailyInputTokenLimit?: number;
-  dailyOutputTokenLimit?: number;
-  dailyCallLimit?: number;
-  monthlyInputTokenLimit?: number;
-  monthlyOutputTokenLimit?: number;
-  monthlyCallLimit?: number;
-  autoTriggerMinSeverity?: string;
-  autoTriggerMode?: string;
-  scheduleStartTime?: string;
-  scheduleEndTime?: string;
-  fallbackProviderId?: number | null;
-}
+/** 模型的用途（规格里的枚举，与后端清单由测试核对一致） */
+export type AIRole = RoleBudget["role"];
 
-export interface AISettingsUpdateRequest {
-  toolTimeout?: number;
-}
+/** 改预算的请求体（只改给了的字段；fallbackProviderId 不给 = 不变，null = 清除）；类型由 api/openapi.yaml 生成 */
+export type BudgetUpdateRequest = components["schemas"]["AIRoleBudgetUpdate"];
 
 export interface AIReportItem {
   id: number;
@@ -164,22 +95,12 @@ export function getAISettings(signal?: AbortSignal) {
   return get<AISettings>("/api/v2/ai/settings", undefined, signal);
 }
 
-// AI 設定更新
-export function updateAISettings(data: AISettingsUpdateRequest) {
-  return put<AISettings>("/api/v2/ai/settings", data);
-}
-
 // 角色分配
-export function updateProviderRoles(id: number, roles: string[]) {
+export function updateProviderRoles(id: number, roles: AIRole[]) {
   return put<{ message: string; roles: string[] }>(
     `/api/v2/ai/providers/${id}/roles`,
     { roles }
   );
-}
-
-// 角色总览
-export function getRolesOverview(signal?: AbortSignal) {
-  return get<{ message: string; data: RoleOverview[] }>("/api/v2/ai/roles", undefined, signal);
 }
 
 // 角色预算列表
@@ -192,19 +113,5 @@ export function updateBudget(role: string, data: BudgetUpdateRequest) {
   return put<{ message: string; role: string }>(
     `/api/v2/ai/budgets/${encodeURIComponent(role)}`,
     data
-  );
-}
-
-// AI Reports (调用历史)
-export function getAIReports(params?: { role?: string; limit?: number; offset?: number }, signal?: AbortSignal) {
-  const query = new URLSearchParams();
-  if (params?.role) query.set("role", params.role);
-  if (params?.limit) query.set("limit", String(params.limit));
-  if (params?.offset) query.set("offset", String(params.offset));
-  const qs = query.toString();
-  return get<{ message: string; data: AIReportItem[]; total: number }>(
-    `/api/v2/ai/reports${qs ? `?${qs}` : ""}`,
-    undefined,
-    signal,
   );
 }

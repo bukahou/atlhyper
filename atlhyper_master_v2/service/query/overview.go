@@ -4,7 +4,10 @@ package query
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"sort"
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -54,18 +57,46 @@ func (q *OverviewQuery) GetAgentStatus(ctx context.Context, clusterID string) (*
 
 // ==================== 指令状态查询 ====================
 
-// GetCommandStatus 获取指令状态
+// GetCommandStatus 获取指令状态：先看内存队列（进行中的以它为准）；已清出或主控重启过时查指令历史。
+// 都没有返回 nil, nil。历史里的结果只留结论与失败类别（RedactStoredResult 去掉输出）。
 func (q *OverviewQuery) GetCommandStatus(ctx context.Context, commandID string) (*command.Status, error) {
-	return q.bus.GetCommandStatus(commandID)
+	status, err := q.bus.GetCommandStatus(commandID)
+	if err != nil || status != nil || q.commandRepo == nil {
+		return status, err
+	}
+	row, err := q.commandRepo.GetByCommandID(ctx, commandID)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	return statusFromHistory(row), nil
+}
+
+func statusFromHistory(row *database.CommandHistory) *command.Status {
+	status := &command.Status{
+		CommandID:  row.CommandID,
+		ClusterID:  row.ClusterID,
+		Status:     row.Status,
+		Issuer:     row.Issuer,
+		CreatedAt:  row.CreatedAt,
+		StartedAt:  row.StartedAt,
+		FinishedAt: row.FinishedAt,
+	}
+	if stored := command.RedactStoredResult(row.Result); stored != "" {
+		var result command.Result
+		if json.Unmarshal([]byte(stored), &result) == nil {
+			status.Result = &result
+		}
+	}
+	return status
 }
 
 // ==================== Event 查询 ====================
 
-// GetEvents 获取实时 Events
-func (q *OverviewQuery) GetEvents(ctx context.Context, clusterID string, opts model.EventQueryOpts) ([]cluster.Event, error) {
+// GetEvents 获取实时 Events：按条件过滤后最新的在前，再分页；total 是分页前符合条件的条数
+func (q *OverviewQuery) GetEvents(ctx context.Context, clusterID string, opts model.EventQueryOpts) ([]cluster.Event, int, error) {
 	events, err := q.store.GetEvents(clusterID)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	result := make([]cluster.Event, 0, len(events))
@@ -83,6 +114,9 @@ func (q *OverviewQuery) GetEvents(ctx context.Context, clusterID string, opts mo
 		result = append(result, e)
 	}
 
+	sort.SliceStable(result, func(i, j int) bool { return result[i].LastTimestamp.After(result[j].LastTimestamp) })
+	total := len(result)
+
 	// 分页
 	if opts.Offset > 0 && opts.Offset < len(result) {
 		result = result[opts.Offset:]
@@ -91,10 +125,10 @@ func (q *OverviewQuery) GetEvents(ctx context.Context, clusterID string, opts mo
 		result = result[:opts.Limit]
 	}
 
-	return result, nil
+	return result, total, nil
 }
 
-// GetEventsByResource 按资源查询 Events
+// GetEventsByResource 按资源查询 Events。kind 不分大小写：旧界面传 K8s 的写法（Deployment），新界面传小写（deployment）
 func (q *OverviewQuery) GetEventsByResource(ctx context.Context, clusterID, kind, namespace, name string) ([]cluster.Event, error) {
 	events, err := q.store.GetEvents(clusterID)
 	if err != nil {
@@ -103,7 +137,7 @@ func (q *OverviewQuery) GetEventsByResource(ctx context.Context, clusterID, kind
 
 	result := make([]cluster.Event, 0)
 	for _, e := range events {
-		if e.InvolvedObject.Kind == kind && e.InvolvedObject.Namespace == namespace && e.InvolvedObject.Name == name {
+		if strings.EqualFold(e.InvolvedObject.Kind, kind) && e.InvolvedObject.Namespace == namespace && e.InvolvedObject.Name == name {
 			result = append(result, e)
 		}
 	}
@@ -305,7 +339,7 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 		if j.Complete && j.Succeeded > 0 {
 			jobSucceeded++
 		}
-		if j.Failed > 0 {
+		if j.IsFailed() {
 			jobFailed++
 		}
 	}

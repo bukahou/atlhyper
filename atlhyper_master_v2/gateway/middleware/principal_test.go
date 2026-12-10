@@ -2,39 +2,38 @@ package middleware
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
-type fakeUserLoader struct {
-	users map[int64]*database.User
-	err   error
+// fakeVerifier 按令牌字符串给出用户或错误（核对的细节在 auth/session，这里只测主体怎么解析）
+type fakeVerifier struct {
+	users map[string]*database.User
+	errs  map[string]error
 }
 
-func (f *fakeUserLoader) GetUserByID(_ context.Context, id int64) (*database.User, error) {
-	if f.err != nil {
-		return nil, f.err
+func (f *fakeVerifier) VerifyAccessToken(_ context.Context, token string) (*database.User, error) {
+	if err, ok := f.errs[token]; ok {
+		return nil, err
 	}
-	return f.users[id], nil
-}
-
-func withTestJWTSecret(t *testing.T) {
-	t.Helper()
-	prev := config.GlobalConfig.JWT
-	config.GlobalConfig.JWT.SecretKey = "test-secret-not-real"
-	t.Cleanup(func() { config.GlobalConfig.JWT = prev })
+	if u, ok := f.users[token]; ok {
+		return u, nil
+	}
+	return nil, session.ErrInvalidToken
 }
 
 // resolve 跑一次 Authenticate，返回 handler 里看到的 Principal。
-func resolve(t *testing.T, loader UserLoader, authHeader string) Principal {
+func resolve(t *testing.T, v AccessVerifier, authHeader string) Principal {
 	t.Helper()
 	var got Principal
-	h := Authenticate(loader)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	h := Authenticate(v)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		got = GetPrincipal(r.Context())
 	}))
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
@@ -45,59 +44,87 @@ func resolve(t *testing.T, loader UserLoader, authHeader string) Principal {
 	return got
 }
 
-func bearer(t *testing.T, userID int64, tokenRole int) string {
-	t.Helper()
-	tok, err := GenerateToken(userID, "u", tokenRole)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return "Bearer " + tok
-}
-
 func TestAuthenticate_NoTokenIsGuest(t *testing.T) {
-	p := resolve(t, &fakeUserLoader{}, "")
-	if !p.IsGuest() || p.Level != RoleMember {
-		t.Errorf("无 token 应为访客 0 级，得到 %+v", p)
+	p := resolve(t, &fakeVerifier{}, "")
+	if !p.IsGuest() || p.Level != RoleMember || p.Rejected != "" {
+		t.Errorf("无 token 应为访客 0 级、没有拒绝原因，得到 %+v", p)
 	}
 }
 
-// 角色以库中当前值为准：token 里写着 Admin，库中已降为 Viewer → Viewer。
+// 角色以库中当前值为准（核对访问令牌时从库里读出的用户）
 func TestAuthenticate_LevelComesFromDatabase(t *testing.T) {
-	withTestJWTSecret(t)
-	loader := &fakeUserLoader{users: map[int64]*database.User{
-		7: {ID: 7, Username: "alice", Role: RoleViewer, Status: 1},
-	}}
-	p := resolve(t, loader, bearer(t, 7, RoleAdmin))
-	if p.UserID != 7 || p.Username != "alice" || p.Level != RoleViewer {
+	v := &fakeVerifier{users: map[string]*database.User{"t-alice": {ID: 7, Username: "alice", Role: RoleViewer, Status: 1}}}
+	p := resolve(t, v, "Bearer t-alice")
+	if p.UserID != 7 || p.Username != "alice" || p.Level != RoleViewer || p.Rejected != "" {
 		t.Errorf("应取库中角色 Viewer，得到 %+v", p)
 	}
 }
 
-// 身份无效一律退化为访客，并记下原因（受限接口据此返回 401 提示重新登录）。
+// 身份不成立一律退化为访客，并记下原因代码：令牌失效、会话结束、账号停用 → 登录过期；核对不了（库出错）→ 另一个代码（不是身份无效）
 func TestAuthenticate_InvalidIdentityDegradesToGuest(t *testing.T) {
-	withTestJWTSecret(t)
+	v := &fakeVerifier{errs: map[string]error{
+		"t-ended":    session.ErrSessionEnded,
+		"t-disabled": session.ErrUserInactive,
+		"t-db":       fmt.Errorf("%w: db down", session.ErrUnavailable),
+	}}
 	cases := []struct {
-		name   string
-		loader *fakeUserLoader
-		header string
+		name, header, code string
 	}{
-		{"格式错误", &fakeUserLoader{}, "Token abc"},
-		{"签名无效", &fakeUserLoader{}, "Bearer not.a.jwt"},
-		{"用户已删除", &fakeUserLoader{users: map[int64]*database.User{}}, ""},
-		{"用户已禁用", &fakeUserLoader{users: map[int64]*database.User{7: {ID: 7, Role: RoleAdmin, Status: 0}}}, ""},
-		{"查库失败：失败即关", &fakeUserLoader{err: errors.New("db down")}, ""},
+		{"格式错误", "Token abc", CodeSessionExpired},
+		{"不认识的令牌", "Bearer not.a.jwt", CodeSessionExpired},
+		{"会话已结束", "Bearer t-ended", CodeSessionExpired},
+		{"账号已停用", "Bearer t-disabled", CodeSessionExpired},
+		{"查库失败：失败即关", "Bearer t-db", rejectedUnavailable},
 	}
 	for _, c := range cases {
-		header := c.header
-		if header == "" {
-			header = bearer(t, 7, RoleAdmin)
-		}
-		p := resolve(t, c.loader, header)
+		p := resolve(t, v, c.header)
 		if !p.IsGuest() || p.Level != RoleMember {
 			t.Errorf("%s: 应退化为访客，得到 %+v", c.name, p)
 		}
-		if p.Rejected == "" {
-			t.Errorf("%s: 应记录拒绝原因", c.name)
+		if p.Rejected != c.code {
+			t.Errorf("%s: 原因代码 %q，期望 %q", c.name, p.Rejected, c.code)
+		}
+	}
+}
+
+// 受限接口按主体回 401 / 403 / 503，401 带原因代码（页面只按代码判断：login_required 弹登录，session_expired 先换一次令牌）
+func TestRequirePermission_Codes(t *testing.T) {
+	ok := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }
+	cases := []struct {
+		name       string
+		p          Principal
+		wantStatus int
+		wantCode   string
+	}{
+		{"没带令牌", Principal{Level: RoleMember}, http.StatusUnauthorized, CodeLoginRequired},
+		{"令牌失效", Principal{Level: RoleMember, Rejected: CodeSessionExpired}, http.StatusUnauthorized, CodeSessionExpired},
+		{"核对不了", Principal{Level: RoleMember, Rejected: rejectedUnavailable}, http.StatusServiceUnavailable, "internal"},
+	}
+	for _, c := range cases {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/x", nil).WithContext(WithPrincipal(context.Background(), c.p))
+		RequirePermission(PermLogsRead, ok)(rec, req)
+		var body struct{ Error, Code string }
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		if rec.Code != c.wantStatus || body.Code != c.wantCode || body.Error == "" || rec.Header().Get("Content-Type") != "application/json" {
+			t.Errorf("%s: %d %+v %q", c.name, rec.Code, body, rec.Header().Get("Content-Type"))
+		}
+	}
+}
+
+// 两个 401 的原因代码在规格的 ViewErrorCode 枚举里（页面的类型由规格生成）
+func TestAuthCodes_InSpec(t *testing.T) {
+	doc, err := contract.Spec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	enum := map[string]bool{}
+	for _, v := range doc.Components.Schemas["ViewErrorCode"].Value.Enum {
+		enum[v.(string)] = true
+	}
+	for _, code := range []string{CodeLoginRequired, CodeSessionExpired, "internal"} {
+		if !enum[code] {
+			t.Errorf("%q 不在 ViewErrorCode", code)
 		}
 	}
 }

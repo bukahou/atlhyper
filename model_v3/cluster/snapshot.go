@@ -31,6 +31,21 @@ type ClusterSnapshot struct {
 	// 网络
 	Services  []Service `json:"services"`
 	Ingresses []Ingress `json:"ingresses"`
+	// Routes 对外域名 → 后端服务（HTTPRoute 与 Ingress 合并）；旧版 Agent 不带
+	Routes []HostRoute `json:"routes,omitempty"`
+	// HTTPRoutes 集群里的 HTTPRoute 对象（资源页列出）；没装 Gateway API 或旧版 Agent 为空
+	HTTPRoutes []HTTPRoute `json:"httpRoutes,omitempty"`
+	// Gateways 集群里的 Gateway 对象（资源页列出）；没装 Gateway API、Agent 没有读权限或旧版 Agent 为空
+	Gateways []Gateway `json:"gateways,omitempty"`
+	// GatewaysNotCollected Agent 没有读 Gateway 的权限：这一类没采到（与「集群里没有 Gateway」分开）
+	GatewaysNotCollected bool `json:"gatewaysNotCollected,omitempty"`
+	// ArgoApps Argo CD 应用的同步策略（方案改的对象归 Argo 管时用）；Agent 读不到应用或集群没装 Argo 时为空
+	ArgoApps []ArgoApp `json:"argoApps,omitempty"`
+	// HPAs 集群里的 HPA（变更记录判扩缩容是谁调的、方案与资源页按它提醒）。不加 omitempty：
+	// 新版 Agent 没有 HPA 时是空数组，旧版 Agent 不带这一项（解出来是 nil），两者要分得开，见 HPAsCollected
+	HPAs []HorizontalPodAutoscaler `json:"hpas"`
+	// ProbeExport Agent 的外部探测结果发不发得出去（ProbeExportOTLP / ProbeExportNone）；旧版 Agent 不带为空串
+	ProbeExport string `json:"probeExport,omitempty"`
 
 	// 配置
 	Namespaces []Namespace `json:"namespaces"`
@@ -57,6 +72,14 @@ type ClusterSnapshot struct {
 	// 摘要
 	Summary ClusterSummary `json:"summary"`
 }
+
+// ProbeExport 的取值
+const (
+	// ProbeExportOTLP 结果以 OTLP 指标发给采集器
+	ProbeExportOTLP = "otlp"
+	// ProbeExportNone 没配 OTLP 出口：探测照跑，结果不发出（页面上没有数据）
+	ProbeExportNone = "none"
+)
 
 // ClusterSummary 集群摘要统计
 type ClusterSummary struct {
@@ -167,10 +190,17 @@ type OTelSnapshot struct {
 	// Metrics Dashboard
 	MetricsSummary *metrics.Summary      `json:"metricsSummary,omitempty"`
 	MetricsNodes   []metrics.NodeMetrics `json:"metricsNodes,omitempty"`
+	// VolumesNow 各 PVC 现在的用量（kubelet 统计，最近几分钟），告警条件按它判存储卷用量；旧版 Agent 不带
+	VolumesNow []metrics.VolumeUsageNow `json:"volumesNow,omitempty"`
 
 	// APM Dashboard
 	APMServices []apm.APMService `json:"apmServices,omitempty"`
-	APMTopology *apm.Topology    `json:"apmTopology,omitempty"`
+	// ServiceWorkloads 链路里见过的服务名 → 采集器标的 Deployment（服务名对应规则的第一步用，不依赖最近 15 分钟）：
+	// Agent 带最近 7 天的，Master 收到时补上自己记下的（Deployment 还在的）；旧版 Agent 不带
+	ServiceWorkloads []apm.ServiceWorkload `json:"serviceWorkloads,omitempty"`
+	// RuntimeNow 各服务运行时的最新值（协程、堆、连接池；最近几分钟各 Pod 合计），基线按它判运行时异常；旧版 Agent 不带
+	RuntimeNow  []apm.ServiceRuntimeNow `json:"runtimeNow,omitempty"`
+	APMTopology *apm.Topology           `json:"apmTopology,omitempty"`
 
 	// SLO Dashboard
 	SLOSummary *slo.SLOSummary  `json:"sloSummary,omitempty"`
@@ -197,8 +227,12 @@ type OTelSnapshot struct {
 	NodeMetricsSeries []NodeMetricsTimeSeries `json:"nodeMetricsSeries,omitempty"`
 	// SLO 服务时序（每个服务最近 1h）
 	SLOTimeSeries []SLOServiceTimeSeries `json:"sloTimeSeries,omitempty"`
+	// SLOSiteSeries 全站时序（最近 1h）：请求量相加、错误率按请求量加权、P95 由各入口的延迟桶相加后取分位；旧版 Agent 不带
+	SLOSiteSeries []SLOSitePoint `json:"sloSiteSeries,omitempty"`
 	// APM 服务时序（每个服务最近 1h）
 	APMTimeSeries []APMServiceTimeSeries `json:"apmTimeSeries,omitempty"`
+	// APM 调用关系时序（每条 调用方 → 下游服务 / 数据库 最近 1h；故障链的「依赖」行）
+	APMEdgeSeries []APMEdgeTimeSeries `json:"apmEdgeSeries,omitempty"`
 
 	// Freshness 各信号最近一条数据的时间。
 	// 用来在页面上区分「没有流量」和「采集挂了」—— 两者在页面上都是空白，
@@ -215,6 +249,8 @@ type SignalFreshness struct {
 	MetricsAt time.Time `json:"metricsAt"`
 	TracesAt  time.Time `json:"tracesAt"`
 	LogsAt    time.Time `json:"logsAt"`
+	// EarliestAt 三个信号都还留着的最早时间（各表最早一条里取最晚的；更早的已过保留期）；查不到为零值
+	EarliestAt time.Time `json:"earliestAt"`
 }
 
 // NodeMetricsTimeSeries 单节点预聚合时序
@@ -271,21 +307,49 @@ type SLOServiceTimeSeries struct {
 	Points      []SLOTimePoint `json:"points"`
 }
 
-// SLOTimePoint SLO 时序数据点（1 分钟粒度，6 字段）
+// SLOTimePoint SLO 时序数据点（1 分钟粒度，7 字段）
+// SLOSitePoint 全站一分钟的点；P95Ms 为 nil = 各入口的桶边界不一样，相加不了
+type SLOSitePoint struct {
+	Timestamp time.Time `json:"timestamp"`
+	RPS       float64   `json:"rps"`
+	ErrorRate float64   `json:"errorRate"` // 百分数
+	P95Ms     *float64  `json:"p95Ms"`
+}
+
 type SLOTimePoint struct {
 	Timestamp   time.Time `json:"timestamp"`
 	RPS         float64   `json:"rps"`
 	SuccessRate float64   `json:"successRate"`
 	P50Ms       float64   `json:"p50Ms"`
-	P99Ms       float64   `json:"p99Ms"`
-	ErrorRate   float64   `json:"errorRate"`
+	// P95Ms 旧版 Agent 不上报，为 0
+	P95Ms     float64 `json:"p95Ms,omitempty"`
+	P99Ms     float64 `json:"p99Ms"`
+	ErrorRate float64 `json:"errorRate"`
 }
 
 // APMServiceTimeSeries 单服务 APM 预聚合时序
 type APMServiceTimeSeries struct {
-	ServiceName string         `json:"serviceName"`
-	Namespace   string         `json:"namespace"`
+	ServiceName string `json:"serviceName"`
+	Namespace   string `json:"namespace"`
+	// StepSeconds 每点覆盖多长；0 = Agent 汇聚的每分钟一点（最近 1 小时的滚动采样）
+	StepSeconds int64          `json:"stepSeconds,omitempty"`
 	Points      []APMTimePoint `json:"points"`
+}
+
+// APMEdgeTimeSeries 一条调用关系最近 1h 的每分钟点（与服务拓扑同一个 15 分钟滚动窗口，每分钟采一次）
+type APMEdgeTimeSeries struct {
+	Source string         `json:"source"` // 调用方：命名空间/服务名
+	Target string         `json:"target"` // 下游：服务为 命名空间/服务名，数据库为 系统:库名
+	Points []APMEdgePoint `json:"points"`
+}
+
+// APMEdgePoint 调用关系时序的一点
+type APMEdgePoint struct {
+	Timestamp time.Time `json:"timestamp"`
+	RPS       float64   `json:"rps"`
+	AvgMs     float64   `json:"avgMs"`
+	P95Ms     float64   `json:"p95Ms"`
+	ErrorRate float64   `json:"errorRate"` // 0–1
 }
 
 // APMTimePoint APM 时序数据点（1 分钟粒度）
@@ -294,6 +358,8 @@ type APMTimePoint struct {
 	RPS         float64   `json:"rps"`
 	SuccessRate float64   `json:"successRate"`
 	AvgMs       float64   `json:"avgMs"`
+	P50Ms       float64   `json:"p50Ms"`
+	P95Ms       float64   `json:"p95Ms"`
 	P99Ms       float64   `json:"p99Ms"`
 	ErrorCount  int64     `json:"errorCount"`
 }

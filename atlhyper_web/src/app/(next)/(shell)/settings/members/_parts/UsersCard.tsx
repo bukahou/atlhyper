@@ -1,0 +1,73 @@
+"use client";
+
+import { parseUserRole, type UserListItem, type UserRoleValue } from "@/types/auth";
+import { useI18n } from "@/i18n/context";
+import { fill } from "@/ui/format/template";
+import { ago } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { Btn, Switch } from "@/ui/primitives/basic";
+import { Card } from "@/ui/primitives/layout";
+import { Table } from "@/ui/primitives/table";
+import { LockedAction } from "@/ui/states/Locked";
+
+export interface UserHandlers {
+  onRole: (u: UserListItem, role: UserRoleValue) => void;
+  onEnabled: (u: UserListItem, enabled: boolean) => void;
+  onDelete: (u: UserListItem) => void;
+}
+
+export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]; levels: number[]; real: boolean } & UserHandlers) {
+  const { t } = useI18n();
+  const m = t.ui.members;
+  const names = t.ui.levels.names as Record<number, string>;
+  const now = useNow(60_000);
+  return (
+    <Card title={m.users} aside={<span>{fill(m.usersAside, { n: users.length })}</span>}>
+      <Table
+        label={m.users}
+        columns={[
+          { key: "user", header: m.colUser, width: "minmax(150px,1.3fr)" },
+          { key: "login", header: m.colLogin, width: "90px" },
+          { key: "level", header: m.colLevel, width: "minmax(130px,1fr)" },
+          { key: "enabled", header: m.colEnabled, width: "50px" },
+          { key: "last", header: m.colLastLogin, width: "minmax(100px,.9fr)" },
+          { key: "ops", header: "", width: "minmax(110px,auto)", align: "right" },
+        ]}
+        rows={users.map((u) => {
+          const pinned = u.lastActiveAdmin;
+          return {
+            key: String(u.id),
+            cells: {
+              user: (
+                <span className="two">
+                  <b>{u.displayName || u.username}</b>
+                  <small className="mono">{u.username}</small>
+                </span>
+              ),
+              login: u.federated ? m.loginFederated : m.loginPassword,
+              level: real ? (
+                <select className="input sel" value={u.role} disabled={pinned} title={pinned ? m.lastAdminHint : undefined} aria-label={`${m.colLevel}: ${u.username}`} onChange={(e) => {
+                  const role = parseUserRole(e.target.value);
+                  if (role !== null) h.onRole(u, role);
+                }}>
+                  {levels.map((l) => <option key={l} value={l}>{`${l} · ${names[l]}`}</option>)}
+                </select>
+              ) : (
+                <span className="chip">{`${u.role} · ${names[u.role]}`}</span>
+              ),
+              enabled: <Switch on={u.status === 1} label={u.status === 1 ? t.ui.common.enabled : t.ui.common.disabled} disabled={pinned} onChange={real && !pinned ? (v) => h.onEnabled(u, v) : undefined} />,
+              last: <span className="mut2">{u.lastLoginAt ? ago(u.lastLoginAt, now, t.ui.time.ago) : m.neverLoggedIn}</span>,
+              ops: pinned ? (
+                <span className="xs mut2" title={m.lastAdminHint}>{m.lastAdmin}</span>
+              ) : real ? (
+                <Btn small variant="ghost" onClick={() => h.onDelete(u)}>{t.ui.common.delete}</Btn>
+              ) : (
+                <LockedAction need="user.manage">{t.ui.common.delete}</LockedAction>
+              ),
+            },
+          };
+        })}
+      />
+    </Card>
+  );
+}

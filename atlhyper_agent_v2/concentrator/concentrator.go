@@ -21,7 +21,9 @@ const ringCapacity = 60 // 60 分钟 = 1 小时
 type Concentrator struct {
 	nodeRings map[string]*nodeMetricsRing
 	sloRings  map[string]*sloMetricsRing
+	siteRing  siteRing // 全站（各入口合起来）
 	apmRings  map[string]*apmMetricsRing
+	edgeRings map[edgeKey]*ring[cluster.APMEdgePoint]
 	mu        sync.RWMutex
 }
 
@@ -31,6 +33,7 @@ func NewConcentrator() TimeSeriesAggregator {
 		nodeRings: make(map[string]*nodeMetricsRing),
 		sloRings:  make(map[string]*sloMetricsRing),
 		apmRings:  make(map[string]*apmMetricsRing),
+		edgeRings: make(map[edgeKey]*ring[cluster.APMEdgePoint]),
 	}
 }
 
@@ -90,7 +93,7 @@ func (c *Concentrator) Ingest(
 
 		// Network（聚合所有活跃非 lo 接口）
 		for _, n := range node.Networks {
-			if n.Up && n.Interface != "lo" {
+			if n.Active() {
 				pt.NetRxBps += n.RxBytesPerSec
 				pt.NetTxBps += n.TxBytesPerSec
 				pt.NetRxPktSec += n.RxPktPerSec
@@ -101,7 +104,7 @@ func (c *Concentrator) Ingest(
 		ring.put(minute, pt)
 	}
 
-	// SLO Ingress（6 字段）
+	// SLO Ingress（7 字段）
 	for i := range sloIngress {
 		svc := &sloIngress[i]
 		ring, ok := c.sloRings[svc.ServiceKey]
@@ -114,24 +117,40 @@ func (c *Concentrator) Ingest(
 			RPS:         svc.RPS,
 			SuccessRate: svc.SuccessRate,
 			P50Ms:       svc.P50Ms,
+			P95Ms:       svc.P95Ms,
 			P99Ms:       svc.P99Ms,
 			ErrorRate:   svc.ErrorRate,
 		})
 	}
 
-	// APM Services（6 字段）
+	// 全站：各入口这一刻合起来（P95 由延迟桶相加后取分位）；这一轮没有入口数据时不记
+	if len(sloIngress) > 0 {
+		site := slo.SiteNow(sloIngress)
+		pt := cluster.SLOSitePoint{Timestamp: truncated, RPS: site.RPS, ErrorRate: site.ErrorRate}
+		if site.P95Known {
+			p95 := site.P95Ms
+			pt.P95Ms = &p95
+		}
+		c.siteRing.put(minute, pt)
+	}
+
+	// APM Services（8 字段）
 	for i := range apmServices {
 		svc := &apmServices[i]
-		ring, ok := c.apmRings[svc.Name]
+		// 按 命名空间/服务名 分：不同命名空间的同名服务各有各的曲线
+		key := svc.Namespace + "/" + svc.Name
+		ring, ok := c.apmRings[key]
 		if !ok {
-			ring = &apmMetricsRing{namespace: svc.Namespace}
-			c.apmRings[svc.Name] = ring
+			ring = &apmMetricsRing{namespace: svc.Namespace, name: svc.Name}
+			c.apmRings[key] = ring
 		}
 		ring.put(minute, cluster.APMTimePoint{
 			Timestamp:   truncated,
 			RPS:         svc.RPS,
 			SuccessRate: svc.SuccessRate,
 			AvgMs:       svc.AvgDurationMs,
+			P50Ms:       svc.P50Ms,
+			P95Ms:       svc.P95Ms,
 			P99Ms:       svc.P99Ms,
 			ErrorCount:  svc.ErrorCount,
 		})
@@ -176,6 +195,13 @@ func (c *Concentrator) FlushSLOSeries() []cluster.SLOServiceTimeSeries {
 	return result
 }
 
+// FlushSiteSeries 输出全站的预聚合时序
+func (c *Concentrator) FlushSiteSeries() []cluster.SLOSitePoint {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.siteRing.flush(alignMinute(time.Now()))
+}
+
 // FlushAPMSeries 输出所有服务的预聚合 APM 时序
 func (c *Concentrator) FlushAPMSeries() []cluster.APMServiceTimeSeries {
 	c.mu.RLock()
@@ -183,11 +209,11 @@ func (c *Concentrator) FlushAPMSeries() []cluster.APMServiceTimeSeries {
 
 	result := make([]cluster.APMServiceTimeSeries, 0, len(c.apmRings))
 	now := alignMinute(time.Now())
-	for name, ring := range c.apmRings {
+	for _, ring := range c.apmRings {
 		points := ring.flush(now)
 		if len(points) > 0 {
 			result = append(result, cluster.APMServiceTimeSeries{
-				ServiceName: name,
+				ServiceName: ring.name,
 				Namespace:   ring.namespace,
 				Points:      points,
 			})
@@ -262,12 +288,39 @@ func (r *sloMetricsRing) flush(nowMinute int64) []cluster.SLOTimePoint {
 	return result
 }
 
+// siteRing 全站一分钟一个点
+type siteRing struct {
+	points  [ringCapacity]cluster.SLOSitePoint
+	minutes [ringCapacity]int64
+}
+
+func (r *siteRing) put(minute int64, pt cluster.SLOSitePoint) {
+	idx := int(minute % ringCapacity)
+	r.minutes[idx], r.points[idx] = minute, pt
+}
+
+func (r *siteRing) flush(nowMinute int64) []cluster.SLOSitePoint {
+	result := make([]cluster.SLOSitePoint, 0, ringCapacity)
+	for i := 0; i < ringCapacity; i++ {
+		m := nowMinute - int64(ringCapacity-1) + int64(i)
+		idx := int(m % ringCapacity)
+		if idx < 0 {
+			idx += ringCapacity
+		}
+		if r.minutes[idx] == m {
+			result = append(result, r.points[idx])
+		}
+	}
+	return result
+}
+
 // ================================================================
 // apmMetricsRing — APM 指标环形缓冲
 // ================================================================
 
 type apmMetricsRing struct {
 	namespace string
+	name      string
 	points    [ringCapacity]cluster.APMTimePoint
 	minutes   [ringCapacity]int64
 }

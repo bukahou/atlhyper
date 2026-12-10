@@ -1,0 +1,92 @@
+package handler
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+type fakeDetectors struct {
+	key     model.DetectorKey
+	enabled *bool
+	err     error
+}
+
+func (f *fakeDetectors) Enabled(model.DetectorKey) bool { return true }
+func (f *fakeDetectors) List() model.DetectorList {
+	return model.DetectorList{Detectors: []model.Detector{
+		{Key: model.DetectorBaseline, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{Sigma: 3, WindowSamples: 60, WarmupSamples: 100, SigmaFloorPercent: 5, ErrorRateSigmaFloorPoints: 0.5}},
+		{Key: model.DetectorContainer, Opens: model.DetectorOpensIncident, Enabled: false, Params: model.DetectorParams{Reasons: []string{"OOMKilled"}, RecentCrashSeconds: 600}},
+		{Key: model.DetectorJobFailed, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{JobFailedWindowSeconds: 900}},
+		{Key: model.DetectorAgentOffline, Opens: model.DetectorOpensAlert, Enabled: true, Params: model.DetectorParams{OfflineSeconds: 60}},
+		{Key: model.DetectorProbeUnreachable, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{FailAfter: 3, ProbeIntervalSeconds: 30, RecoverSeconds: 600}},
+		{Key: model.DetectorCertExpiring, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{CertWarnDays: 7, CertRenewLookbackDays: 3}},
+	}}
+}
+func (f *fakeDetectors) Set(_ context.Context, key model.DetectorKey, enabled bool) (model.Detector, error) {
+	f.key, f.enabled = key, &enabled
+	if f.err != nil {
+		return model.Detector{}, f.err
+	}
+	// 响应里每个参数字段都出现一次（契约核对）
+	return model.Detector{Key: key, Enabled: enabled, Opens: model.DetectorOpens(key), Params: model.DetectorParams{
+		Sigma: 3, WindowSamples: 60, WarmupSamples: 100, SigmaFloorPercent: 5, ErrorRateSigmaFloorPoints: 0.5,
+		Reasons: []string{"NotReady"}, RecentCrashSeconds: 600, JobFailedWindowSeconds: 900, OfflineSeconds: 60,
+		FailAfter: 3, ProbeIntervalSeconds: 30, RecoverSeconds: 600, CertWarnDays: 7, CertRenewLookbackDays: 3,
+	}}, nil
+}
+
+func TestDetectors_Responses(t *testing.T) {
+	serve := func(svc detector.Switches, method, path, body string) *httptest.ResponseRecorder {
+		h := NewDetectorsHandler(svc)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/notify/detectors", h.List)
+		mux.HandleFunc("PUT /api/v2/notify/detectors/{key}", h.Update)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
+		return rec
+	}
+	f := &fakeDetectors{}
+	rec := serve(f, http.MethodGet, "/api/v2/notify/detectors", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("列表：%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/notify/detectors", http.StatusOK, rec.Body.Bytes())
+
+	rec = serve(f, http.MethodPut, "/api/v2/notify/detectors/agent_offline", `{"enabled":false}`)
+	if rec.Code != http.StatusOK || f.key != model.DetectorAgentOffline || f.enabled == nil || *f.enabled {
+		t.Fatalf("关掉：%d %s %+v", rec.Code, rec.Body, f)
+	}
+	contract.AssertResponse(t, http.MethodPut, "/api/v2/notify/detectors/{key}", http.StatusOK, rec.Body.Bytes())
+
+	for name, body := range map[string]string{"缺 enabled（不当成关）": `{}`, "多了字段": `{"enabled":true,"x":1}`, "不是 JSON": `on`} {
+		f := &fakeDetectors{}
+		rec := serve(f, http.MethodPut, "/api/v2/notify/detectors/baseline", body)
+		if rec.Code != http.StatusBadRequest || f.enabled != nil {
+			t.Errorf("%s：期望 400 且没调服务，实际 %d %+v", name, rec.Code, f)
+		}
+		contract.AssertResponse(t, http.MethodPut, "/api/v2/notify/detectors/{key}", http.StatusBadRequest, rec.Body.Bytes())
+	}
+
+	rec = serve(&fakeDetectors{err: detector.ErrUnknownDetector}, http.MethodPut, "/api/v2/notify/detectors/node_offline", `{"enabled":false}`)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("不认识的项：%d", rec.Code)
+	}
+	contract.AssertResponse(t, http.MethodPut, "/api/v2/notify/detectors/{key}", http.StatusNotFound, rec.Body.Bytes())
+
+	rec = serve(&fakeDetectors{err: errors.New("磁盘满")}, http.MethodPut, "/api/v2/notify/detectors/baseline", `{"enabled":false}`)
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("保存失败：%d", rec.Code)
+	}
+	rec = serve(nil, http.MethodGet, "/api/v2/notify/detectors", "")
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("没接上：%d", rec.Code)
+	}
+}

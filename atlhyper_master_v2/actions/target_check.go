@@ -1,0 +1,98 @@
+package actions
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
+)
+
+// CheckTarget 见 Planner：按这个集群的最新快照核对；快照读不到时返回错误（调用方放行，⛔ 不当成不在）
+func (s *PlanService) CheckTarget(clusterID string, c model.PlanChange) (model.ChangeTargetCheck, error) {
+	snap, err := s.snaps.GetSnapshot(clusterID)
+	if err != nil {
+		return model.ChangeTargetCheck{}, fmt.Errorf("读快照: %w", err)
+	}
+	return TargetInSnapshot(snap, c), nil
+}
+
+// TargetInSnapshot 改动的对象与容器在不在这份快照里（对象按类型、命名空间、名字找；容器只看换镜像、改资源、回到上一次的镜像）；
+// 回到上一次的镜像在对象与容器都在时，再按建方案同一套规则看能不能定出镜像。
+// 没有快照、或对象这一类这一轮没采到时不核对：列表是沿用上一轮的或空的，刚建的对象可能不在里面
+func TargetInSnapshot(snap *cluster.ClusterSnapshot, c model.PlanChange) model.ChangeTargetCheck {
+	if snap == nil {
+		return model.ChangeTargetCheck{Skipped: model.TargetCheckNoSnapshot}
+	}
+	if !snap.WorkloadsCollected(c.Target.Kind) {
+		return model.ChangeTargetCheck{Skipped: model.TargetCheckNotCollected}
+	}
+	w := findWorkload(snap, c.Target.Kind, c.Target.Namespace, c.Target.Name)
+	if w == nil {
+		return model.ChangeTargetCheck{TargetMissing: true,
+			SameNameKinds: sameNameKinds(snap, c.Target), Siblings: workloadNames(snap, c.Target.Kind, c.Target.Namespace)}
+	}
+	out := model.ChangeTargetCheck{Containers: make([]string, len(w.template.Containers))}
+	for i, ct := range w.template.Containers {
+		out.Containers[i] = ct.Name
+	}
+	out.ContainerMissing = c.ChangesContainer() && w.container(c.Container) == nil
+	if c.Kind == model.ChangeRollbackImage && !out.ContainerMissing {
+		out.Rollback = rollbackProblem(snap, c)
+		if out.Rollback == model.TargetRollbackNoHistory {
+			out.CurrentImage = w.template.Containers[0].Image
+		}
+	}
+	return out
+}
+
+// rollbackProblem 回到上一次的镜像定不出镜像的原因（model.TargetRollback*）；定得出时为空串。
+// ReplicaSet 这一轮没采到时不判「没有别的镜像」（历史是沿用的或空的），只判是不是第一个容器
+func rollbackProblem(snap *cluster.ClusterSnapshot, c model.PlanChange) string {
+	_, err := previousImage(snap, c.Target.Namespace, c.Target.Name, c.Container)
+	switch {
+	case errors.Is(err, errRollbackNotFirst):
+		return model.TargetRollbackNotFirst
+	case errors.Is(err, errRollbackNoHistory) && snap.ReplicaSetsCollected():
+		return model.TargetRollbackNoHistory
+	}
+	return ""
+}
+
+// sameNameKinds 同一命名空间里同名的别的工作负载类型
+func sameNameKinds(snap *cluster.ClusterSnapshot, t model.PlanTarget) []string {
+	var kinds []string
+	for _, k := range model.PlanTargetKinds {
+		if k != t.Kind && findWorkload(snap, k, t.Namespace, t.Name) != nil {
+			kinds = append(kinds, k)
+		}
+	}
+	return kinds
+}
+
+// workloadNames 这个命名空间里这一类工作负载的名字（按名字排）
+func workloadNames(snap *cluster.ClusterSnapshot, kind, ns string) []string {
+	var names []string
+	add := func(namespace, name string) {
+		if namespace == ns {
+			names = append(names, name)
+		}
+	}
+	switch kind {
+	case "Deployment":
+		for i := range snap.Deployments {
+			add(snap.Deployments[i].Summary.Namespace, snap.Deployments[i].Summary.Name)
+		}
+	case "StatefulSet":
+		for i := range snap.StatefulSets {
+			add(snap.StatefulSets[i].Summary.Namespace, snap.StatefulSets[i].Summary.Name)
+		}
+	case "DaemonSet":
+		for i := range snap.DaemonSets {
+			add(snap.DaemonSets[i].Summary.Namespace, snap.DaemonSets[i].Summary.Name)
+		}
+	}
+	sort.Strings(names)
+	return names
+}

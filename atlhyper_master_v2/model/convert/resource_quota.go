@@ -9,7 +9,10 @@ import (
 
 // ResourceQuotaItem 转换为列表项
 func ResourceQuotaItem(src *cluster.ResourceQuota) model.ResourceQuotaItem {
+	usage, status := quotaUsage(src.Hard, src.Used)
 	return model.ResourceQuotaItem{
+		Status:    status,
+		Usage:     usage,
 		Name:      src.Name,
 		Namespace: src.Namespace,
 		Scopes:    src.Scopes,
@@ -30,19 +33,4 @@ func ResourceQuotaItems(src []cluster.ResourceQuota) []model.ResourceQuotaItem {
 		result[i] = ResourceQuotaItem(&src[i])
 	}
 	return result
-}
-
-// ResourceQuotaDetail 转换为详情
-func ResourceQuotaDetail(src *cluster.ResourceQuota) model.ResourceQuotaDetail {
-	return model.ResourceQuotaDetail{
-		Name:        src.Name,
-		Namespace:   src.Namespace,
-		Scopes:      src.Scopes,
-		Hard:        src.Hard,
-		Used:        src.Used,
-		CreatedAt:   src.CreatedAt,
-		Age:         src.Age,
-		Labels:      src.Labels,
-		Annotations: src.Annotations,
-	}
 }

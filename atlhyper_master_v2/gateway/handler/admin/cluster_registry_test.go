@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"AtlHyper/api/contract"
 	"context"
 	"encoding/json"
 	"errors"
@@ -102,9 +103,12 @@ func decodeBody(t *testing.T, rec *httptest.ResponseRecorder) map[string]json.Ra
 }
 
 func TestClusterRegistryList(t *testing.T) {
+	nodes, pods := 4, 170
 	svc := &stubClusterRegistrySvc{items: []model.ClusterRegistryItem{
 		{ClusterID: "c1", Name: "生产", Registered: true, TokenIssued: true, TokenPrefix: "atlk_Ab3",
-			TokenIssuedAt: "2026-11-14T10:00:00Z", Status: "online", LastSeen: "2026-11-14T10:05:00Z", Authenticated: true},
+			TokenIssuedAt: "2026-11-14T10:00:00Z", Status: "online", LastSeen: "2026-11-14T10:05:00Z", Authenticated: true,
+			NodeCount: &nodes, PodCount: &pods},
+		{ClusterID: "c2", Registered: true, Status: "never"},
 	}}
 	rec := httptest.NewRecorder()
 	newClusterRegistryHandlerForTest(svc).List(rec, clusterRegistryRequest(http.MethodGet, "", ""))
@@ -114,8 +118,11 @@ func TestClusterRegistryList(t *testing.T) {
 	}
 	want := `{"message":"获取成功","data":[{"clusterId":"c1","name":"生产","description":"","registered":true,` +
 		`"tokenIssued":true,"tokenPrefix":"atlk_Ab3","tokenIssuedAt":"2026-11-14T10:00:00Z",` +
-		`"status":"online","lastSeen":"2026-11-14T10:05:00Z","authenticated":true}],"total":1}`
+		`"status":"online","lastSeen":"2026-11-14T10:05:00Z","agentVersion":"","authenticated":true,"nodeCount":4,"podCount":170},` +
+		`{"clusterId":"c2","name":"","description":"","registered":true,"tokenIssued":false,"tokenPrefix":"","tokenIssuedAt":"",` +
+		`"status":"never","lastSeen":"","agentVersion":"","authenticated":false,"nodeCount":null,"podCount":null}],"total":2}`
 	assertSameJSON(t, rec.Body.String(), want)
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/admin/clusters", http.StatusOK, rec.Body.Bytes())
 }
 
 // 没有任何集群时 data 是空数组而不是 null（前端直接渲染）
@@ -164,7 +171,7 @@ func TestClusterRegistryRegister_ReturnsTheNewRow(t *testing.T) {
 		t.Fatalf("交给 service 的请求不对: %+v", svc.registered)
 	}
 	want := `{"message":"已登记","data":{"clusterId":"c1","name":"生产","description":"东京","registered":true,` +
-		`"tokenIssued":false,"tokenPrefix":"","tokenIssuedAt":"","status":"never","lastSeen":"","authenticated":false}}`
+		`"tokenIssued":false,"tokenPrefix":"","tokenIssuedAt":"","status":"never","lastSeen":"","agentVersion":"","authenticated":false,"nodeCount":null,"podCount":null}}`
 	assertSameJSON(t, rec.Body.String(), want)
 }
 

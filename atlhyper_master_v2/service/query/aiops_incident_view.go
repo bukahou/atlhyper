@@ -5,6 +5,7 @@ package query
 import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/slo"
 )
 
 // enrichIncidentDetail 用快照补成员的当前状态（是否还在、状态、重启、就绪）与影响数字。
@@ -17,6 +18,11 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 	for i := range snap.Pods {
 		pod := &snap.Pods[i]
 		pods[aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)] = pod
+	}
+	jobs := make(map[string]*cluster.Job, len(snap.Jobs))
+	for i := range snap.Jobs {
+		job := &snap.Jobs[i]
+		jobs[aiops.EntityKey(job.Namespace, "job", job.Name)] = job
 	}
 	nodes := make(map[string]*cluster.Node, len(snap.Nodes))
 	for i := range snap.Nodes {
@@ -34,12 +40,25 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 				continue
 			}
 			restarts := int(pod.Status.Restarts)
-			member.Present, member.Status, member.Restarts, member.Ready = true, podDisplayStatus(pod), &restarts, pod.Status.Ready
+			member.Present, member.Status, member.Restarts, member.Ready = true, pod.DisplayStatus(), &restarts, pod.Status.Ready
+			if created := pod.Summary.CreatedAt; !created.IsZero() {
+				at := created.UTC()
+				member.CreatedAt, member.CreatedAfterStart = &at, !detail.StartedAt.IsZero() && created.After(detail.StartedAt)
+			}
 			restartsTotal += restarts
 			anyPod = true
+		case "job":
+			if job, ok := jobs[member.EntityKey]; ok {
+				member.Present, member.Status = true, jobMemberStatus(job)
+			}
 		case "node":
 			if node, ok := nodes[member.EntityKey]; ok {
 				member.Present, member.Status = true, node.Summary.Ready
+			}
+		case "ingress":
+			member.Present = true
+			if hosts := snap.HostsOf(slo.ServiceKey(member.Namespace, member.Name)); len(hosts) > 0 {
+				member.Host = hosts[0]
 			}
 		default:
 			// 服务等其他类型：快照里没有可展示的状态，按仍存在处理
@@ -48,6 +67,7 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 		if member.Present {
 			presentCount++
 		}
+		member.StatusTone = aiops.MemberStatusTone(member.Present, member.Status)
 	}
 
 	// 结论里的「N / 总数」：成员表会留着已删除的旧 Pod（重建前的名字），总数按当前还在的成员算，
@@ -56,13 +76,26 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 		detail.Headline.TotalMembers = max(presentCount, detail.Headline.AffectedMembers)
 	}
 
-	impact := &aiops.IncidentImpact{}
+	impact := aiops.IncidentImpact{}
 	if anyPod {
 		impact.RestartsTotal = &restartsTotal
 	}
 	impact.DesiredReplicas, impact.AvailableReplicas = workloadReplicas(detail.Subject, snap)
 	detail.Impact = impact
 	detail.SubjectPresent = subjectPresent(detail.Subject, snap)
+}
+
+// jobMemberStatus Job 成员的状态（K8s 的叫法）：失败 / 完成 / 在跑 / 还没开始
+func jobMemberStatus(j *cluster.Job) string {
+	switch {
+	case j.IsFailed():
+		return "Failed"
+	case j.IsComplete():
+		return "Complete"
+	case j.IsRunning():
+		return "Running"
+	}
+	return "Pending"
 }
 
 // subjectPresent 主体的对象在快照里还在不在；类型不在快照里（如 logs）时为 nil（不知道）
@@ -82,14 +115,24 @@ func subjectPresent(subjectKey string, snap *cluster.ClusterSnapshot) *bool {
 		for _, d := range snap.DaemonSets {
 			found = found || (d.Summary.Namespace == namespace && d.Summary.Name == name)
 		}
+	case "job":
+		for _, j := range snap.Jobs {
+			found = found || (j.Namespace == namespace && j.Name == name)
+		}
+	case "cronjob":
+		for _, c := range snap.CronJobs {
+			found = found || (c.Namespace == namespace && c.Name == name)
+		}
 	case "pod":
 		for _, p := range snap.Pods {
 			found = found || (p.Summary.Namespace == namespace && p.Summary.Name == name)
 		}
 	case "service":
+		// 服务实体以链路名为准：没有同名的 K8s Service 时，链路里见过（含 Agent 与 Master 记下的对应）也算还在
 		for _, s := range snap.Services {
 			found = found || (s.Summary.Namespace == namespace && s.Summary.Name == name)
 		}
+		found = found || snap.SeenInTraces(namespace, name)
 	case "node":
 		for _, n := range snap.Nodes {
 			found = found || n.Summary.Name == name
@@ -98,24 +141,6 @@ func subjectPresent(subjectKey string, snap *cluster.ClusterSnapshot) *bool {
 		return nil
 	}
 	return &found
-}
-
-// podDisplayStatus 与 kubectl 的 STATUS 一列相近：容器在等待且有原因时用原因（CrashLoopBackOff 等），否则用 Pod 的原因或阶段
-func podDisplayStatus(pod *cluster.Pod) string {
-	for _, c := range pod.Containers {
-		if c.State == "waiting" && c.StateReason != "" {
-			return c.StateReason
-		}
-	}
-	for _, c := range pod.Containers {
-		if c.State == "terminated" && c.StateReason != "" {
-			return c.StateReason
-		}
-	}
-	if pod.Status.Reason != "" {
-		return pod.Status.Reason
-	}
-	return pod.Status.Phase
 }
 
 // workloadReplicas 主体是 Deployment / StatefulSet / DaemonSet 时的期望与可用副本数；其余为 nil

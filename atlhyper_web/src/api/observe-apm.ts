@@ -6,7 +6,7 @@
 
 import { get } from "./request";
 import type { ObserveResponse } from "./observe-common";
-import type { TraceSummary, TraceDetail, APMService, Topology, OperationStats, APMServiceSeriesResponse, HTTPStats, DBOperationStats, CorrelationResult } from "@/types/model/apm";
+import type { TraceSummary, TraceDetailView, APMServiceSeriesResponse, CorrelationResult } from "@/types/model/apm";
 
 /** 时间范围的查询参数：相对范围传 time_range（如 "1h"），绝对范围传起止时间（ISO） */
 export interface TraceTimeRangeQuery {
@@ -15,8 +15,11 @@ export interface TraceTimeRangeQuery {
   end_time?: string;
 }
 
-/** 链路列表的两种返回形态：快照直读是 { traces, total }，经指令通道读取是数组 */
-export type TraceListPayload = TraceSummary[] | { traces?: TraceSummary[]; total?: number };
+/** 链路列表：快照直读与经指令通道都是 { traces, total } */
+export interface TraceListPayload {
+  traces: TraceSummary[];
+  total: number;
+}
 
 /** 查询 Trace 列表 */
 export function getTracesList(
@@ -30,25 +33,11 @@ export function getTracesList(
     offset?: number;
     status_code?: string;
     method?: string;
+    sort?: string;
   },
   signal?: AbortSignal,
 ) {
   return get<ObserveResponse<TraceListPayload>>("/api/v2/observe/traces", { cluster_id: clusterId, ...params }, signal);
-}
-
-/** 获取服务列表 */
-export function getTracesServices(clusterId: string, range?: TraceTimeRangeQuery, signal?: AbortSignal) {
-  return get<ObserveResponse<APMService[]>>("/api/v2/observe/traces/services", { cluster_id: clusterId, ...range }, signal);
-}
-
-/** 获取服务拓扑 */
-export function getTracesTopology(clusterId: string, range?: TraceTimeRangeQuery, signal?: AbortSignal) {
-  return get<ObserveResponse<Topology>>("/api/v2/observe/traces/topology", { cluster_id: clusterId, ...range }, signal);
-}
-
-/** 获取操作级聚合统计 */
-export function getTracesOperations(clusterId: string, range?: TraceTimeRangeQuery, signal?: AbortSignal) {
-  return get<ObserveResponse<OperationStats[]>>("/api/v2/observe/traces/operations", { cluster_id: clusterId, ...range }, signal);
 }
 
 /** 获取服务时序趋势 (Concentrator 预聚合) */
@@ -77,37 +66,18 @@ export function getTracesCorrelations(
   );
 }
 
-/** 获取 HTTP 状态码分布 */
-export function getTracesHTTPStats(
-  clusterId: string,
-  params: TraceTimeRangeQuery & { service: string },
-  signal?: AbortSignal,
-) {
-  return get<ObserveResponse<HTTPStats[]>>(
-    "/api/v2/observe/traces/stats",
-    { cluster_id: clusterId, sub_action: "http_stats", ...params },
-    signal,
-  );
-}
-
-/** 获取数据库操作统计 */
-export function getTracesDBStats(
-  clusterId: string,
-  params: TraceTimeRangeQuery & { service: string },
-  signal?: AbortSignal,
-) {
-  return get<ObserveResponse<DBOperationStats[]>>(
-    "/api/v2/observe/traces/stats",
-    { cluster_id: clusterId, sub_action: "db_stats", ...params },
-    signal,
-  );
-}
-
 /** 获取 Trace 详情 */
 export function getTraceDetail(clusterId: string, traceId: string, signal?: AbortSignal) {
-  return get<ObserveResponse<TraceDetail>>(
+  return get<ObserveResponse<TraceDetailView>>(
     `/api/v2/observe/traces/${encodeURIComponent(traceId)}`,
     { cluster_id: clusterId },
     signal,
   );
+}
+
+/** 链路页顶上的四个数（某个服务在这个时间窗的请求数、出错占比、P95、最慢的一段）。类型由 api/openapi.yaml 生成 */
+export type TraceOverview = import("@/types/api.gen").components["schemas"]["TraceOverview"];
+
+export function getTracesOverview(clusterId: string, service: string, range: TraceTimeRangeQuery, signal?: AbortSignal) {
+  return get<TraceOverview>("/api/v2/observe/traces/overview", { cluster_id: clusterId, ...(service ? { service } : {}), ...range }, signal);
 }

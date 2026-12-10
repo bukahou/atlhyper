@@ -34,8 +34,8 @@ const (
 // CorrelationResult 一次相关性分析的结果
 type CorrelationResult struct {
 	Mode            string `json:"mode"`
-	ForegroundCount int64  `json:"foregroundCount"`
-	BackgroundCount int64  `json:"backgroundCount"`
+	ForegroundCount int64  `json:"foregroundCount"` // 前景：慢的（latency）或出错的（error）请求数
+	BackgroundCount int64  `json:"backgroundCount"` // 背景：这段时间的全部请求数（含前景），bgRatio 也是占全部的比例
 	// LowSample 前景样本 < 5：结果仅供参考，前端必须标注 —— 2 条失败请求
 	// 里 100% 是 iPhone 不构成统计显著，但作为线索仍有价值
 	LowSample   bool              `json:"lowSample"`

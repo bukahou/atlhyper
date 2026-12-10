@@ -58,6 +58,12 @@ func (p *AlertPipeline) flushGroup(key groupKey, group *groupState, current *set
 			if item.kind != alert.KindRepeat {
 				state.lastNotifiedKind, state.lastNotifiedSeverity = item.kind, state.alert.Severity
 			}
+			if item.kind == alert.KindReoccurring {
+				state.reoccurNotifiedAt = now
+			}
+		}
+		if state.alert.Status == alert.StatusResolved {
+			state.settledAt = now // 恢复通知交给批次：之后很快又触发的算反复
 		}
 		p.persist(state)
 		if state.alert.Status == alert.StatusResolved {
@@ -71,9 +77,16 @@ func (p *AlertPipeline) recordDeliveries(batchID string, receiver *database.Noti
 	ctx, cancel := p.storeContext()
 	defer cancel()
 	for _, item := range items {
+		state := p.alerts[item.fingerprint]
+		a := state.alert
+		titleCode, titleParams := alert.TitlePhraseOf(a)
 		delivery := &database.NotifyDelivery{
-			BatchID: batchID, Fingerprint: item.fingerprint, AlertTitle: p.alerts[item.fingerprint].alert.Title,
-			Kind: string(item.kind), Status: status, CreatedAt: now, UpdatedAt: now,
+			BatchID: batchID, Fingerprint: item.fingerprint, AlertTitle: a.Title, TitleCode: titleCode, TitleParams: titleParams,
+			IncidentID: a.Detail(alert.DetailIncidentID),
+			Kind:       string(item.kind), Status: status, CreatedAt: now, UpdatedAt: now,
+		}
+		if item.kind == alert.KindReoccurring {
+			delivery.Reoccurrences = state.reoccurrences
 		}
 		if receiver != nil {
 			delivery.ReceiverID, delivery.ReceiverName, delivery.ReceiverType = receiver.ID, receiver.Name, receiver.Type

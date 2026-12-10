@@ -8,11 +8,11 @@ import (
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 
-// apply 把一条提交的告警落到状态上
-func (p *AlertPipeline) apply(incoming alert.Alert, now time.Time) {
+// apply 把一条提交的告警落到状态上；timing 是策略里反复合并的时长（见 reoccur.go）
+func (p *AlertPipeline) apply(incoming alert.Alert, now time.Time, timing reoccurTiming) {
 	state := p.alerts[incoming.Fingerprint]
 	if incoming.Status == alert.StatusResolved {
-		p.applyResolved(state, incoming, now)
+		p.applyResolved(state, incoming, now, timing)
 		return
 	}
 
@@ -22,7 +22,9 @@ func (p *AlertPipeline) apply(incoming alert.Alert, now time.Time) {
 	}
 	switch {
 	case state == nil:
-		p.openEpisode(incoming, now)
+		p.openEpisode(incoming, now, timing)
+	case state.alert.Status == alert.StatusResolved && !state.resolveHeldUntil.IsZero():
+		p.reopenWhileRecoveryHeld(state, incoming, now, timing)
 	case state.alert.Status == alert.StatusResolved:
 		p.reopenBeforeResolvedWasSent(state, incoming)
 	default:
@@ -30,8 +32,8 @@ func (p *AlertPipeline) apply(incoming alert.Alert, now time.Time) {
 	}
 }
 
-// openEpisode 一次新的持续：全新的告警，或结束之后再次触发
-func (p *AlertPipeline) openEpisode(incoming alert.Alert, now time.Time) {
+// openEpisode 一次新的持续：全新的告警，或结束之后再次触发（结束后不久又触发的算这一轮反复的下一次，见 reoccur.go）
+func (p *AlertPipeline) openEpisode(incoming alert.Alert, now time.Time, timing reoccurTiming) {
 	if incoming.StartsAt.IsZero() {
 		incoming.StartsAt = now
 	}
@@ -48,6 +50,10 @@ func (p *AlertPipeline) openEpisode(incoming alert.Alert, now time.Time) {
 		state.notifyCount = previous.NotifyCount
 		if previous.LastNotifiedAt != nil {
 			state.lastNotifiedAt = *previous.LastNotifiedAt
+		}
+		if n := quickReoccurrence(previous, now, timing); n > 0 {
+			state.reoccurrences, state.reoccurNotifiedAt = n, timeOrZero(previous.ReoccurNotifiedAt)
+			p.reoccur(state, alertFromRow(previous), now, timing)
 		}
 	}
 
@@ -88,8 +94,8 @@ func (p *AlertPipeline) updateFiring(state *alertState, incoming alert.Alert) {
 	p.persist(state)
 }
 
-// applyResolved 告警结束。没有在持续的告警时什么也不做
-func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, now time.Time) {
+// applyResolved 告警结束。没有在持续的告警时什么也不做；反复中的恢复通知压着等稳定（见 reoccur.go）
+func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, now time.Time, timing reoccurTiming) {
 	if state == nil || state.alert.Status != alert.StatusFiring {
 		return
 	}
@@ -113,18 +119,29 @@ func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, n
 		state.alert.Details = merged
 	}
 	state.wantKind = ""
-	p.persist(state)
 
 	// 安静结束（并不是真的恢复），或这次持续从没通知过人：不发恢复通知
 	if incoming.Quiet || !state.announced() {
+		p.persist(state)
 		p.finalize(state)
 		return
 	}
+	if p.holdRecovery(state, now, timing) {
+		p.dequeue(state) // 还在分组里没发出去的「反复出现」等不发了：它已经结束
+		p.persist(state)
+		return
+	}
+	p.persist(state)
 	state.wantKind = alert.KindResolved
 }
 
-// finalize 一条已结束的告警不再需要任何通知：撤掉它在分组里待发的内容，从内存里移除（库里的行保留）
+// finalize 一条已结束的告警不再需要任何通知：撤掉它在分组里待发的内容，记下结束的时刻（判断之后是不是很快又触发），
+// 从内存里移除（库里的行保留）
 func (p *AlertPipeline) finalize(state *alertState) {
 	p.dequeue(state)
+	if state.alert.Status == alert.StatusResolved {
+		state.settledAt, state.resolveHeldUntil = p.now(), time.Time{}
+		p.persist(state)
+	}
 	delete(p.alerts, state.alert.Fingerprint)
 }

@@ -75,6 +75,8 @@ func (p *AlertPipeline) updateHold(state *alertState, current *settings, now tim
 		suppressedBy = SuppressedByClusterOffline
 	case p.rootFiring(state.alert.Fingerprint):
 		suppressedBy = SuppressedByRootIncident
+	case p.coGroupOf(state) != "":
+		suppressedBy = SuppressedByCoGroup
 	}
 	if silencedBy != state.silencedBy || suppressedBy != state.suppressedBy {
 		state.silencedBy, state.suppressedBy = silencedBy, suppressedBy

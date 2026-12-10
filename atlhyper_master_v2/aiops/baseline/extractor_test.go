@@ -169,11 +169,26 @@ func TestExtractDeterministic_MultiContainer_TakesWorst(t *testing.T) {
 	}
 }
 
+// Pod 被手动删除、进程卡在关闭、宽限到期被强制结束：容器这一次以 Error 结束，几小时前那次的 OOMKilled 留在上一次的状态里。
+// ⛔ 不报「容器异常 OOMKilled」（也就不会因多一个确定性信号抬高严重度）
+func TestExtractDeterministic_StaleLastOOMNotThisTime(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		Pods: []cluster.Pod{
+			makePod("db", "store-0", "Running", 1,
+				makeContainerWithTime("store", "terminated", "Error", false, 1, "OOMKilled", time.Now().Add(-3*time.Hour-34*time.Minute).Format(time.RFC3339)),
+			),
+		},
+	}
+	if found := findResult(ExtractDeterministicAnomalies(snap), "db/pod/store-0", "container_anomaly"); found != nil {
+		t.Errorf("上一次的旧原因不该当成这次的容器异常：%+v", found)
+	}
+}
+
 func TestExtractDeterministic_TerminatedOOMKilled(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{
 		Pods: []cluster.Pod{
 			makePod("default", "term-oom", "Running", 1,
-				makeContainerWithTime("app", "terminated", "", false, 1, "OOMKilled", ""),
+				makeContainerWithTime("app", "terminated", "OOMKilled", false, 1, "", ""),
 			),
 		},
 	}
@@ -181,7 +196,7 @@ func TestExtractDeterministic_TerminatedOOMKilled(t *testing.T) {
 	results := ExtractDeterministicAnomalies(snap)
 	found := findResult(results, "default/pod/term-oom", "container_anomaly")
 	if found == nil {
-		t.Fatal("terminated + LastTerminationReason=OOMKilled 应生成结果")
+		t.Fatal("这一次因 OOMKilled 结束（state.terminated.reason）应生成结果")
 	}
 	if found.Score != 0.95 {
 		t.Errorf("OOMKilled score 应为 0.95, got %.2f", found.Score)
@@ -284,8 +299,32 @@ func TestClassifyContainerAnomaly(t *testing.T) {
 		},
 		{
 			"terminated_OOMKilled",
-			cluster.PodContainerDetail{State: "terminated", LastTerminationReason: "OOMKilled"},
+			cluster.PodContainerDetail{State: "terminated", StateReason: "OOMKilled"},
 			"OOMKilled",
+		},
+		{
+			// Pod 被删除时进程卡在关闭、宽限到期被强制结束：这一次的原因是 Error，几小时前那次的 OOMKilled 留在上一次的状态里
+			"terminated_by_force_stale_last_oom",
+			cluster.PodContainerDetail{
+				State: "terminated", StateReason: "Error", RestartCount: 1,
+				LastTerminationReason: "OOMKilled",
+				LastTerminationTime:   time.Now().Add(-3*time.Hour - 34*time.Minute).Format(time.RFC3339),
+			},
+			"",
+		},
+		{
+			"terminated_no_reason_stale_last_oom",
+			cluster.PodContainerDetail{
+				State: "terminated", RestartCount: 1,
+				LastTerminationReason: "OOMKilled",
+				LastTerminationTime:   time.Now().Add(-3 * time.Hour).Format(time.RFC3339),
+			},
+			"",
+		},
+		{
+			"running_recent_oom_unknown_time",
+			cluster.PodContainerDetail{State: "running", Ready: true, RestartCount: 1, LastTerminationReason: "OOMKilled"},
+			"",
 		},
 		{
 			"running_recent_crash",
@@ -333,7 +372,7 @@ func TestClassifyContainerAnomaly(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := classifyContainerAnomaly(&tt.container)
+			got := classifyContainerAnomaly(&tt.container, time.Now())
 			if got != tt.wantReason {
 				t.Errorf("classifyContainerAnomaly() = %q, want %q", got, tt.wantReason)
 			}

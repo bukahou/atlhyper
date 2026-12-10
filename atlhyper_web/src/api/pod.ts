@@ -4,9 +4,10 @@
  * 后端已完成 model_v3 → model 扁平化转换，前端直接使用
  */
 
-import type { CommandResponse } from "./commands";
+import type { CommandResponse, OpsTargetRequest } from "./commands";
+import type { components } from "@/types/api.gen";
 import { get, post } from "./request";
-import type { PodOverview, PodDetail, PodItem } from "@/types/cluster";
+import type { PodItem } from "@/types/cluster";
 
 // ============================================================
 // 查询参数类型
@@ -17,6 +18,8 @@ interface PodListParams {
   namespace?: string;
   node?: string;
   phase?: string;
+  /** memory = 按当前内存用量从高到低（后端排） */
+  sort?: "memory";
   limit?: number;
   offset?: number;
 }
@@ -43,35 +46,24 @@ export function getPodList(params: PodListParams, signal?: AbortSignal) {
   return get<PodListResponse>("/api/v2/pods", params, signal);
 }
 
-/**
- * 获取 Pod 详情
- * GET /api/v2/pods/{name}?cluster_id=xxx&namespace=xxx
- */
-export async function getPodDetail(params: {
-  ClusterID: string;
-  Namespace: string;
-  PodName: string;
-}, signal?: AbortSignal) {
-  return get<{ message: string; data: PodDetail }>(
-    `/api/v2/pods/${encodeURIComponent(params.PodName)}`,
-    {
-      cluster_id: params.ClusterID,
-      namespace: params.Namespace,
-    },
-    signal,
-  );
+/** 节点详情的 Pod 表：没结束的与已结束的分两组，用量与占上限分列（排序由后端做） */
+export type NodePods = components["schemas"]["NodePods"];
+export type NodePodRow = components["schemas"]["NodePodRow"];
+export type NodePodSort = NodePods["sort"];
+
+/** GET /api/v2/pods/on-node?cluster_id=xxx&node=xxx&sort=memory */
+export function getNodePods(params: { cluster_id: string; node: string; sort: NodePodSort }, signal?: AbortSignal) {
+  return get<{ message: string; data: NodePods }>("/api/v2/pods/on-node", params, signal);
 }
 
 /**
  * 获取 Pod 日志（需要 Operator 权限）
  * POST /api/v2/ops/pods/logs
  */
-interface PodLogsResponse {
-  message: string;
-  data?: {
-    logs: string;
-  };
-}
+/** 日志与这次实际读的是哪个容器；containers 主容器在前，restarts 为 0 的没有「上一次运行」 */
+export type PodLogsView = components["schemas"]["OpsPodLogsView"];
+
+type PodLogsResponse = components["schemas"]["OpsPodLogsResponse"];
 
 export function getPodLogs(data: {
   ClusterID: string;
@@ -79,6 +71,7 @@ export function getPodLogs(data: {
   Pod: string;
   Container?: string;
   TailLines?: number;
+  Previous?: boolean;
 }, signal?: AbortSignal) {
   return post<PodLogsResponse>(
     "/api/v2/ops/pods/logs",
@@ -88,7 +81,8 @@ export function getPodLogs(data: {
       name: data.Pod,
       container: data.Container,
       tailLines: data.TailLines,
-    },
+      previous: data.Previous || undefined,
+    } satisfies components["schemas"]["OpsPodLogsRequest"],
     signal,
   );
 }
@@ -107,42 +101,5 @@ export function restartPod(data: {
     clusterId: data.ClusterID,
     namespace: data.Namespace,
     name: data.Pod,
-  });
-}
-
-// ============================================================
-// 概览聚合（前端从扁平列表计算统计卡片）
-// ============================================================
-
-/**
- * 获取 Pod 概览（包含统计卡片和列表）
- */
-export async function getPodOverview(data: { ClusterID: string }, signal?: AbortSignal) {
-  const response = await getPodList({ cluster_id: data.ClusterID }, signal);
-  const pods = response.data.data || [];
-
-  let running = 0;
-  let pending = 0;
-  let failed = 0;
-  let unknown = 0;
-
-  for (const pod of pods) {
-    switch (pod.phase) {
-      case "Running": running++; break;
-      case "Pending": pending++; break;
-      case "Failed": failed++; break;
-      case "Succeeded": break;
-      default: unknown++;
-    }
-  }
-
-  const overview: PodOverview = {
-    cards: { running, pending, failed, unknown },
-    pods,
-  };
-
-  return {
-    ...response,
-    data: { data: overview },
-  };
+  } satisfies OpsTargetRequest);
 }

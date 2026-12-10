@@ -36,8 +36,8 @@ var log = logger.Module("SDK")
 //   - config: REST 配置 (用于 exec/logs 等流式操作)
 //   - httpClient: 通用 HTTP 客户端 (用于 Dynamic 查询)
 type Client struct {
-	clientset     *kubernetes.Clientset
-	metricsClient *metricsv.Clientset // 可能为 nil (集群未安装 metrics-server)
+	clientset     kubernetes.Interface // 用接口：测试可换成 client-go 的 fake
+	metricsClient *metricsv.Clientset  // 可能为 nil (集群未安装 metrics-server)
 	config        *rest.Config
 	httpClient    *http.Client // Dynamic 查询用 (已配置 TLS/Auth)
 }

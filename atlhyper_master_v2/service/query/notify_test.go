@@ -18,7 +18,7 @@ var notifyQueryNow = time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
 // newNotifyQueryService 接在真实 SQLite（临时文件）上的查询服务，只装配通知相关的仓库
 func newNotifyQueryService(t *testing.T) (*QueryService, *database.DB) {
 	t.Helper()
-	if err := repo.SetEncryptionSecret("test-secret-not-real"); err != nil {
+	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
 	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
@@ -55,47 +55,6 @@ func TestGetNotifyPolicy_Defaults(t *testing.T) {
 	if !policy.IncidentAlertsEnabled || policy.MinSeverity != "low" || policy.WarningFlapThreshold != 3 || policy.K8sEventAlertsEnabled ||
 		policy.DefaultReceiverIDs == nil {
 		t.Errorf("没保存过策略时应返回出厂值: %+v", policy)
-	}
-}
-
-func TestListNotifyAlertsAndDeliveries(t *testing.T) {
-	q, db := newNotifyQueryService(t)
-	ctx := context.Background()
-	ended := notifyQueryNow
-	for _, row := range []*database.NotifyAlert{
-		{Fingerprint: "incident:a", Source: "incident", ClusterID: "prod", Severity: "high", Status: "firing", Kind: "firing", StartsAt: notifyQueryNow, UpdatedAt: notifyQueryNow},
-		{Fingerprint: "incident:b", Source: "incident", ClusterID: "prod", Severity: "low", Status: "resolved", Kind: "resolved", StartsAt: notifyQueryNow.Add(-time.Hour), EndsAt: &ended, UpdatedAt: notifyQueryNow},
-		{Fingerprint: "heartbeat:test", Source: "heartbeat", ClusterID: "test", Severity: "critical", Status: "firing", Kind: "firing", StartsAt: notifyQueryNow.Add(time.Minute), UpdatedAt: notifyQueryNow},
-	} {
-		if err := db.NotifyAlert.Upsert(ctx, row); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	alerts, total, err := q.ListNotifyAlerts(ctx, model.NotifyAlertQuery{Status: "firing", Limit: 1})
-	if err != nil || total != 2 || len(alerts) != 1 || alerts[0].Fingerprint != "heartbeat:test" {
-		t.Errorf("total 是符合条件的总数，不受分页影响；开始时间新的在前：%+v total=%d (%v)", alerts, total, err)
-	}
-	all, total, _ := q.ListNotifyAlerts(ctx, model.NotifyAlertQuery{})
-	if total != 3 || len(all) != 3 {
-		t.Errorf("不带条件应返回全部，实际 %d / %d", len(all), total)
-	}
-	none, total, err := q.ListNotifyAlerts(ctx, model.NotifyAlertQuery{ClusterID: "nowhere"})
-	if err != nil || none == nil || len(none) != 0 || total != 0 {
-		t.Errorf("没有匹配时应是空数组与 0，实际 %v / %d (%v)", none, total, err)
-	}
-
-	if err := db.NotifyDelivery.Create(ctx, &database.NotifyDelivery{BatchID: "b-1", Fingerprint: "incident:a", AlertTitle: "标题",
-		Kind: "firing", Status: database.NotifyDeliveryNoReceiver, CreatedAt: notifyQueryNow, UpdatedAt: notifyQueryNow}); err != nil {
-		t.Fatal(err)
-	}
-	deliveries, total, err := q.ListNotifyDeliveries(ctx, model.NotifyDeliveryQuery{Fingerprint: "incident:a"})
-	if err != nil || total != 1 || len(deliveries) != 1 || deliveries[0].Status != "no-receiver" || deliveries[0].ReceiverID != 0 {
-		t.Errorf("送达记录不对: %+v total=%d (%v)", deliveries, total, err)
-	}
-	empty, total, _ := q.ListNotifyDeliveries(ctx, model.NotifyDeliveryQuery{Status: "success"})
-	if empty == nil || len(empty) != 0 || total != 0 {
-		t.Errorf("没有匹配时应是空数组与 0，实际 %v / %d", empty, total)
 	}
 }
 
@@ -199,5 +158,72 @@ func TestGetNotifyItems_NotFoundIsNil(t *testing.T) {
 	}
 	if item, err := q.GetNotifySilence(ctx, 999); item != nil || err != nil {
 		t.Errorf("不存在的静默应返回 (nil, nil)，实际 (%v, %v)", item, err)
+	}
+}
+
+func TestListNotifyDeliveries(t *testing.T) {
+	q, db := newNotifyQueryService(t)
+	ctx := context.Background()
+	if err := db.NotifyDelivery.Create(ctx, &database.NotifyDelivery{BatchID: "b-1", Fingerprint: "incident:a", AlertTitle: "标题",
+		Kind: "firing", Status: database.NotifyDeliveryNoReceiver, CreatedAt: notifyQueryNow, UpdatedAt: notifyQueryNow}); err != nil {
+		t.Fatal(err)
+	}
+	deliveries, total, err := q.ListNotifyDeliveries(ctx, model.NotifyDeliveryQuery{Fingerprint: "incident:a"})
+	if err != nil || total != 1 || len(deliveries) != 1 || deliveries[0].Status != "no-receiver" || deliveries[0].ReceiverID != 0 {
+		t.Errorf("送达记录不对: %+v total=%d (%v)", deliveries, total, err)
+	}
+	empty, total, _ := q.ListNotifyDeliveries(ctx, model.NotifyDeliveryQuery{Status: "success"})
+	if empty == nil || len(empty) != 0 || total != 0 {
+		t.Errorf("没有匹配时应是空数组与 0，实际 %v / %d", empty, total)
+	}
+}
+
+// 规则带上接收人的名字与类型（页面不再拿接收人清单自己对）；已删除的列进 missingReceiverIds
+func TestListNotifyRules_ResolvesReceivers(t *testing.T) {
+	q, db := newNotifyQueryService(t)
+	ctx := context.Background()
+	oncall := seedReceiver(t, db, "值班频道", true)
+	if err := db.NotifyRule.Create(ctx, &database.NotifyRule{Name: "全部", Enabled: true, MinSeverity: "low", ReceiverIDs: []int64{oncall, 999}}); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := q.ListNotifyRules(ctx)
+	if err != nil || len(rules) != 1 {
+		t.Fatalf("%v %v", rules, err)
+	}
+	r := rules[0]
+	if len(r.Receivers) != 1 || r.Receivers[0].Name != "值班频道" || len(r.MissingReceiverIDs) != 1 || r.MissingReceiverIDs[0] != 999 {
+		t.Errorf("接收人：%+v 缺 %v", r.Receivers, r.MissingReceiverIDs)
+	}
+}
+
+// 一条送达记录发出去的消息：存过的给原文，改版前的记录 stored=false，不存在的记录为 nil
+func TestGetNotifyDeliveryMessage(t *testing.T) {
+	q, db := newNotifyQueryService(t)
+	ctx := context.Background()
+	for _, batch := range []string{"b-old", "b-new"} {
+		if err := db.NotifyDelivery.Create(ctx, &database.NotifyDelivery{BatchID: batch, Fingerprint: "incident:a", AlertTitle: "标题",
+			Kind: "firing", Status: "pending", CreatedAt: notifyQueryNow, UpdatedAt: notifyQueryNow}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-new", database.NotifyDeliveryResult{Status: "success", Attempts: 1, UpdatedAt: notifyQueryNow,
+		Message: &database.NotifyDeliveryMessage{Subject: "[prod] 标题", Body: "正文", Format: "markdown"}}); err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := db.NotifyDelivery.List(ctx, database.NotifyDeliveryQueryOpts{Limit: 10})
+	for _, row := range rows {
+		got, err := q.GetNotifyDeliveryMessage(ctx, row.ID)
+		if err != nil || got == nil || got.ID != row.ID {
+			t.Fatalf("记录 %d：%+v %v", row.ID, got, err)
+		}
+		if row.BatchID == "b-new" && (!got.Stored || got.Subject != "[prod] 标题" || got.Body != "正文" || got.Format != "markdown") {
+			t.Errorf("存过的：%+v", got)
+		}
+		if row.BatchID == "b-old" && (got.Stored || got.Body != "") {
+			t.Errorf("没存过的：%+v", got)
+		}
+	}
+	if got, err := q.GetNotifyDeliveryMessage(ctx, 9999); got != nil || err != nil {
+		t.Errorf("不存在：%+v %v", got, err)
 	}
 }

@@ -1,0 +1,124 @@
+package alert
+
+import "AtlHyper/atlhyper_master_v2/aiops"
+
+// 送达记录的标题代码：界面按代码与参数写成各自语言的句子（Title 原文只用于发出去的消息）
+const (
+	TitleIncidentRisk = "incident_risk" // {type} {target}（说不出是什么问题时）
+	// TitleIncidentProblem {type} {target} {signal} {cause}：signal 是主证据的信号类型，cause 是原因码（可为空）
+	TitleIncidentProblem = "incident_problem"
+	// TitleIncidentCondition {type} {target} {condition}：告警条件开立 / 推进的事件，condition 是条件名
+	TitleIncidentCondition = "incident_condition"
+	TitleAgentOffline      = "agent_offline"     // {cluster}
+	TitleProbeUnreachable  = "probe_unreachable" // {host}
+	TitleCertExpiring      = "cert_expiring"     // {host}
+	TitleK8sEvent          = "k8s_event"         // {kind} {resource} {reason}
+	// 同一时刻一起出问题的一组合成的那一条：{count} 几起，{targets} 前几个对象（逗号分隔，多于几个时末尾是 …）；条件的另带 {condition}
+	TitleCoGroupProbeUnreachable = "cogroup_probe_unreachable"
+	TitleCoGroupCertExpiring     = "cogroup_cert_expiring"
+	TitleCoGroupCondition        = "cogroup_condition"
+	// TitleCoGroupReplicas 同一组副本先后出同样的事合成的那一条：{count} {targets}，{signal} {cause} 同 incident_problem
+	TitleCoGroupReplicas = "cogroup_replicas"
+	// TitleCoGroupNode 节点不就绪或重启时出的事合成的那一条：{count} {targets} {node}
+	TitleCoGroupNode = "cogroup_node"
+)
+
+// TitleCodes 全部标题代码（与规格的 NotifyTitle.code 一致，测试核对）
+var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent,
+	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas, TitleCoGroupNode}
+
+// TitlePhraseOf 告警的标题代码与参数：按来源与结构化字段取（⛔ 不解析 Title 原文）；认不出的来源给空代码
+func TitlePhraseOf(a Alert) (string, map[string]string) {
+	switch a.Source {
+	case SourceIncident:
+		if check := a.Details[DetailCoGroupCheck]; check != "" { // 同一时刻一起出问题的一组合成的那一条
+			return coGroupTitle(a, check)
+		}
+		if a.Details[DetailProbeCheck] != "" { // 自带检测（外部探测）开立的事件：按域名写
+			return probeTitle(a)
+		}
+		params := incidentTitleParams(a.Labels[LabelSubject])
+		switch {
+		case a.Details[DetailConditionName] != "":
+			params["condition"] = a.Details[DetailConditionName]
+			return TitleIncidentCondition, params
+		case a.Details[DetailProblemSignal] != "":
+			params["signal"], params["cause"] = a.Details[DetailProblemSignal], a.Details[DetailProblemReason]
+			return TitleIncidentProblem, params
+		}
+		return TitleIncidentRisk, params
+	case SourceHeartbeat:
+		return TitleAgentOffline, map[string]string{"cluster": a.ClusterID}
+	case SourceProbe:
+		return probeTitle(a)
+	case SourceK8sEvent:
+		resource := a.Details[DetailEventName]
+		if ns := a.Labels[LabelNamespace]; ns != "" {
+			resource = ns + "/" + resource
+		}
+		return TitleK8sEvent, map[string]string{"kind": a.Details[DetailEventKind], "resource": resource, "reason": a.Details[DetailEventReason]}
+	}
+	return "", map[string]string{}
+}
+
+// coGroupTitle 一组合成的那一条的标题：哪一项检测、几起、前几个对象
+func coGroupTitle(a Alert, check string) (string, map[string]string) {
+	params := map[string]string{"count": a.Details[DetailCoGroupSize], "targets": a.Details[DetailCoGroupTargets]}
+	switch check {
+	case ProbeCheckUnreachable:
+		return TitleCoGroupProbeUnreachable, params
+	case ProbeCheckCertExpiring:
+		return TitleCoGroupCertExpiring, params
+	case CoGroupCheckReplicas:
+		params["signal"], params["cause"] = a.Details[DetailProblemSignal], a.Details[DetailProblemReason]
+		return TitleCoGroupReplicas, params
+	case CoGroupCheckNode:
+		params["node"] = a.Details[DetailCoGroupNode]
+		return TitleCoGroupNode, params
+	}
+	params["condition"] = a.Details[DetailConditionName]
+	return TitleCoGroupCondition, params
+}
+
+// probeTitle 外部探测两项的标题：哪一项、哪个域名
+func probeTitle(a Alert) (string, map[string]string) {
+	host := a.Details[DetailProbeHost]
+	if a.Details[DetailProbeCheck] == ProbeCheckCertExpiring {
+		return TitleCertExpiring, map[string]string{"host": host}
+	}
+	return TitleProbeUnreachable, map[string]string{"host": host}
+}
+
+// incidentTitleParams 事件标题的参数：主体的类型（页面按类型写成话）与「命名空间/名字」（集群级的只有名字）
+func incidentTitleParams(subject string) map[string]string {
+	namespace, entityType, name := aiops.SplitEntityKey(subject)
+	target := name
+	if namespace != "" {
+		target = namespace + "/" + name
+	}
+	return map[string]string{"type": entityType, "target": target}
+}
+
+// UpgradeTitleParams 读出送达记录时补齐旧写法的参数：改版前的事件标题只存了主体键，拆成类型与对象；其余原样
+func UpgradeTitleParams(code string, params map[string]string) map[string]string {
+	if code == TitleIncidentRisk && params["type"] == "" && params["subject"] != "" {
+		return incidentTitleParams(params["subject"])
+	}
+	return params
+}
+
+// NoticeTitleParams 说明在发送记录里的标题参数：事件告警的参数，方案的说明另带改动类型与改的对象
+// （同一起事件几份方案的结果才分得开）。不改传入的参数
+func NoticeTitleParams(base map[string]string, n Notice) map[string]string {
+	out := make(map[string]string, len(base)+2)
+	for k, v := range base {
+		out[k] = v
+	}
+	if change := n.Detail(NoticeDetailPlanChange); change != "" {
+		out["planChange"] = change
+	}
+	if target := n.Detail(NoticeDetailPlanTarget); target != "" {
+		out["planTarget"] = incidentTitleParams(target)["target"]
+	}
+	return out
+}

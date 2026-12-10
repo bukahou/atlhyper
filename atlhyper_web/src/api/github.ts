@@ -5,48 +5,29 @@
  * 功能二：仓库查看
  */
 
-import { get, post, del } from "./request";
+import type { components } from "@/types/api.gen";
+import { get, post, put, del } from "./request";
+
+type Schemas = components["schemas"];
+
+/** 已授权的仓库：对应的服务与默认分支最近一次提交（取不到时 lastCommitStatus=unavailable） */
+export type GitHubRepo = Schemas["GitHubRepo"];
+export type GitHubCommit = Schemas["GitHubCommit"];
+export type RepoServiceRef = Schemas["RepoServiceRef"];
 
 // ============================================================
 // 响应类型
 // ============================================================
 
-interface ConnectionResponse {
-  message: string;
-  data: {
-    connected: boolean;
-    accountLogin: string;
-    avatarUrl: string;
-    installationId: number;
-  };
-}
+/** GitHub App 的连接状态；configured=false 时部署没给 App 凭据，其余 GitHub 接口都不存在 */
+export type GitHubConnection = Schemas["GitHubConnection"];
 
-interface ConnectResponse {
-  data: {
-    authUrl?: string;
-    connected?: boolean;
-    accountLogin?: string;
-    avatarUrl?: string;
-    installationId?: number;
-  };
-}
+type ConnectionResponse = Schemas["GitHubConnectionResponse"];
 
-interface CallbackResponse {
-  data: {
-    connected: boolean;
-    accountLogin: string;
-    avatarUrl: string;
-    installationId: number;
-  };
-}
+/** 发起连接 / 安装回跳的结果：已连上时带账号；还没装 App 时 connected=false 并给 authUrl */
+type ConnectResponse = Schemas["GitHubConnectResponse"];
 
-interface ReposResponse {
-  data: {
-    fullName: string;
-    defaultBranch: string;
-    private: boolean;
-  }[];
-}
+type ReposResponse = Schemas["GitHubRepoListResponse"];
 
 // ============================================================
 // API 方法
@@ -73,10 +54,10 @@ export function connect() {
  * POST /api/github/callback
  */
 export function callback(installationId: number, setupAction: string) {
-  return post<CallbackResponse>("/api/github/callback", {
-    installation_id: installationId,
-    setup_action: setupAction,
-  });
+  return post<ConnectResponse>("/api/github/callback", {
+    installationId,
+    setupAction,
+  } satisfies Schemas["GitHubInstallCallback"]);
 }
 
 /**
@@ -84,7 +65,7 @@ export function callback(installationId: number, setupAction: string) {
  * DELETE /api/github/disconnect
  */
 export function disconnect() {
-  return del<{ message: string }>("/api/github/disconnect");
+  return del<Schemas["MessageResponse"]>("/api/github/disconnect");
 }
 
 /**
@@ -93,4 +74,13 @@ export function disconnect() {
  */
 export function getRepos(signal?: AbortSignal) {
   return get<ReposResponse>("/api/github/repos", undefined, signal);
+}
+
+/**
+ * 把一个仓库对应的服务整组换掉（空数组 = 清掉）
+ * PUT /api/github/repos/{owner}/{repo}/services
+ */
+export function setRepoServices(fullName: string, services: RepoServiceRef[]) {
+  const [owner, repo] = fullName.split("/");
+  return put<{ message: string }>(`/api/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/services`, { services });
 }

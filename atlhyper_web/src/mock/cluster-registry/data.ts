@@ -23,6 +23,9 @@ export const MOCK_CLUSTER_REGISTRY: ClusterRegistryItem[] = [
     status: "online",
     lastSeen: minutesAgo(0),
     authenticated: true,
+    agentVersion: "v1.5.0",
+    nodeCount: 4,
+    podCount: 172,
   },
   {
     clusterId: "demo-staging",
@@ -35,6 +38,9 @@ export const MOCK_CLUSTER_REGISTRY: ClusterRegistryItem[] = [
     status: "online",
     lastSeen: minutesAgo(1),
     authenticated: false,
+    agentVersion: "v1.4.2",
+    nodeCount: 3,
+    podCount: 58,
   },
   {
     clusterId: "demo-edge.site-01",
@@ -47,6 +53,9 @@ export const MOCK_CLUSTER_REGISTRY: ClusterRegistryItem[] = [
     status: "never",
     lastSeen: "",
     authenticated: false,
+    agentVersion: "",
+    nodeCount: null,
+    podCount: null,
   },
   {
     clusterId: "demo-unregistered",
@@ -59,5 +68,8 @@ export const MOCK_CLUSTER_REGISTRY: ClusterRegistryItem[] = [
     status: "online",
     lastSeen: minutesAgo(0),
     authenticated: false,
+    agentVersion: "v1.4.2",
+    nodeCount: 1,
+    podCount: 12,
   },
 ];

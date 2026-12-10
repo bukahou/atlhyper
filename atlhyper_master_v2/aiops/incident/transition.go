@@ -4,12 +4,14 @@ package incident
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sync/atomic"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 事件实体的角色
@@ -50,9 +52,15 @@ func (s *Store) ApplyTransition(ctx context.Context, transition aiops.IncidentTr
 	case aiops.TransitionRecurred:
 		writes = s.recurredWrites(transition, risk)
 	case aiops.TransitionClosed:
+		if transition.NextIncidentID != "" {
+			writes = s.followedByWrites(transition)
+			break
+		}
 		writes = s.closedWrites(transition, aiops.CloseReasonRecovered, "事件已关闭: 恢复观察期满")
 	case aiops.TransitionClosedStale:
 		writes = s.closedWrites(transition, aiops.CloseReasonStale, "事件已关闭: 主体长时间没有数据（对象已删除或 Agent 断连）")
+	case aiops.TransitionConditionMatched:
+		writes = s.conditionMatchedWrites(transition, risk)
 	default:
 		log.Warn("未知的事件变化，未落库", "kind", transition.Kind, "incident", transition.IncidentID)
 		return
@@ -73,6 +81,15 @@ func (s *Store) createdWrites(t aiops.IncidentTransition, risk *aiops.SubjectRis
 		PeakRisk:  t.PeakRisk,
 		StartedAt: t.At,
 		CreatedAt: t.At,
+		Source:    database.IncidentSourceDetected,
+
+		PreviousIncidentID: t.PreviousIncidentID,
+	}
+	switch {
+	case t.Condition != nil:
+		inc.Source, inc.ConditionID = database.IncidentSourceCondition, t.Condition.ID
+	case t.Detector != nil:
+		inc.Source, inc.DetectorKey, inc.DetectorTarget = database.IncidentSourceDetector, t.Detector.Key, t.Detector.Target
 	}
 	// 事件的开始时间 = 异常的起点（条件开始满足的时刻），开事件的时刻记在 CreatedAt
 	if !t.EpisodeStartedAt.IsZero() {
@@ -85,7 +102,7 @@ func (s *Store) createdWrites(t aiops.IncidentTransition, risk *aiops.SubjectRis
 	writes := []pendingWrite{
 		{"创建事件 " + id, func(ctx context.Context) error { return s.repo.CreateIncident(ctx, inc) }},
 	}
-	writes = append(writes, s.memberWrites(id, risk)...)
+	writes = append(writes, s.memberWrites(id, t.RootCause, risk)...)
 	writes = append(writes, s.timelineWrite(id, t.At, aiops.TimelineStateChange, t.RootCause, "状态变更: healthy → warning"))
 	writes = append(writes, s.leadSignalWrites(id, t.At, risk)...)
 
@@ -117,6 +134,65 @@ func (s *Store) severityRaisedWrites(t aiops.IncidentTransition, risk *aiops.Sub
 	return append(writes, s.leadSignalWrites(id, t.At, risk)...)
 }
 
+// conditionMatchedWrites 告警条件并进已有事件：严重度只升不降、条件的信号记进证据、一条时间线；状态、根因与成员都不动
+func (s *Store) conditionMatchedWrites(t aiops.IncidentTransition, risk *aiops.SubjectRisk) []pendingWrite {
+	detail := aiops.ConditionMatchDetail{Severity: t.Severity}
+	if t.Condition != nil {
+		detail.ConditionID, detail.Condition = t.Condition.ID, t.Condition.Name
+	}
+	if t.Detector != nil {
+		detail.DetectorKey, detail.Target = t.Detector.Key, t.Detector.Target
+	}
+	raw, _ := json.Marshal(detail) // 都是字符串字段，编码不会失败
+	entry := &database.AIOpsIncidentTimeline{IncidentID: t.IncidentID, Timestamp: t.At, EventType: aiops.TimelineConditionMatched, EntityKey: t.RootCause, Detail: string(raw)}
+	timeline := pendingWrite{"添加时间线 " + t.IncidentID + " " + aiops.TimelineConditionMatched, func(ctx context.Context) error {
+		existing, err := s.repo.GetTimeline(ctx, t.IncidentID)
+		if err != nil {
+			return err
+		}
+		if conditionAlreadyMatched(existing, detail) {
+			return nil // 条件这边的挂靠只在内存里，重启后会再报一次；同一段里已经记过就不重复
+		}
+		return s.repo.AddTimeline(ctx, entry)
+	}}
+	writes := []pendingWrite{s.severityWrite(t), timeline}
+	if risk != nil {
+		writes = append(writes, s.memberSignalWrites(t.IncidentID, risk.Members, t.At)...)
+	}
+	log.Info("告警条件并入已有事件", "id", t.IncidentID, "condition", detail.Condition, "detector", detail.DetectorKey, "subject", t.SubjectKey)
+	return writes
+}
+
+// conditionAlreadyMatched 这条条件（或这项自带检测对这个域名）在事件的当前一段里（最近一次恢复观察或复发之后）已经记过并入
+func conditionAlreadyMatched(timeline []*database.AIOpsIncidentTimeline, want aiops.ConditionMatchDetail) bool {
+	if want.ConditionID == "" && want.DetectorKey == "" {
+		return false
+	}
+	var last, boundary time.Time
+	for _, e := range timeline {
+		switch e.EventType {
+		case aiops.TimelineRecoveryStarted, aiops.TimelineRecurrence:
+			if e.Timestamp.After(boundary) {
+				boundary = e.Timestamp
+			}
+		case aiops.TimelineConditionMatched:
+			var d aiops.ConditionMatchDetail
+			if json.Unmarshal([]byte(e.Detail), &d) == nil && sameMatcher(d, want) && e.Timestamp.After(last) {
+				last = e.Timestamp
+			}
+		}
+	}
+	return !last.IsZero() && !last.Before(boundary)
+}
+
+// sameMatcher 两条并入记录是不是同一个来源：同一条条件，或同一项自带检测对同一个域名
+func sameMatcher(a, b aiops.ConditionMatchDetail) bool {
+	if b.ConditionID != "" {
+		return a.ConditionID == b.ConditionID
+	}
+	return a.ConditionID == "" && a.DetectorKey == b.DetectorKey && a.Target == b.Target
+}
+
 // recoveryStartedWrites → 恢复观察：状态、至今的峰值风险、时间线。成员不动（这一轮的风险已经回落）
 func (s *Store) recoveryStartedWrites(t aiops.IncidentTransition) []pendingWrite {
 	id := t.IncidentID
@@ -143,9 +219,28 @@ func (s *Store) recurredWrites(t aiops.IncidentTransition, risk *aiops.SubjectRi
 		s.severityWrite(t),
 	}
 	writes = append(writes, s.leadWrites(t, risk)...)
-	writes = append(writes, s.timelineWrite(id, t.At, aiops.TimelineRecurrence, t.RootCause,
+	// 「复发」记在这一段开始出问题的时刻（与建事件时事件的开始时间同一个口径）：按段算的开始、调查的时间窗都从它取
+	at := t.At
+	if !t.EpisodeStartedAt.IsZero() && t.EpisodeStartedAt.Before(at) {
+		at = t.EpisodeStartedAt
+	}
+	writes = append(writes, s.timelineWrite(id, at, aiops.TimelineRecurrence, t.RootCause,
 		fmt.Sprintf("复发 (风险 %s)", displayRisk(t.RFinal))))
 	return append(writes, s.leadSignalWrites(id, t.At, risk)...)
+}
+
+// followedByWrites 恢复后稳定够久又出问题、另开了一起：这一起按已恢复关闭（异常时长沿用进入恢复观察时记下的），
+// 时间线记一条为什么结束、后一起是谁
+func (s *Store) followedByWrites(t aiops.IncidentTransition) []pendingWrite {
+	id := t.IncidentID
+	raw, _ := json.Marshal(aiops.FollowedByDetail{NextIncidentID: t.NextIncidentID, StableSeconds: t.StableSeconds,
+		RecurWithinSeconds: model.IncidentRecurWithinSeconds}) // 字段都是字符串与整数，编码不会失败
+	log.Info("恢复后稳定够久又出问题，另开一起，旧的一起到此结束", "id", id, "next", t.NextIncidentID, "stableSeconds", t.StableSeconds)
+	return []pendingWrite{
+		s.peakRiskWrite(t),
+		{"关闭事件 " + id, func(ctx context.Context) error { return s.repo.Resolve(ctx, id, t.At, aiops.CloseReasonRecovered) }},
+		s.timelineWrite(id, t.At, aiops.TimelineFollowedBy, t.RootCause, string(raw)),
+	}
 }
 
 // closedWrites 关闭：至今的峰值风险、结束时间与关闭原因、时间线。严重度是峰值，关闭时保留
@@ -179,7 +274,7 @@ func (s *Store) peakRiskWrite(t aiops.IncidentTransition) pendingWrite {
 	}}
 }
 
-// leadWrites 风险抬升类变化共有的两步：事件的根因跟到当前领头、成员写入实体表
+// leadWrites 风险抬升类变化共有的两步：事件的根因写成变化里的源头（由状态机定）、成员写入实体表
 func (s *Store) leadWrites(t aiops.IncidentTransition, risk *aiops.SubjectRisk) []pendingWrite {
 	var writes []pendingWrite
 	if t.RootCause != "" {
@@ -187,7 +282,7 @@ func (s *Store) leadWrites(t aiops.IncidentTransition, risk *aiops.SubjectRisk) 
 			return s.repo.UpdateRootCause(ctx, t.IncidentID, t.RootCause)
 		}})
 	}
-	return append(writes, s.memberWrites(t.IncidentID, risk)...)
+	return append(writes, s.memberWrites(t.IncidentID, t.RootCause, risk)...)
 }
 
 // leadSignalWrites 一条「异常检测」时间线：写明领头实体由哪些信号推动
@@ -199,21 +294,18 @@ func (s *Store) leadSignalWrites(incidentID string, at time.Time, risk *aiops.Su
 	return append([]pendingWrite{s.signalTimelineWrite(incidentID, at, risk.Lead)}, s.memberSignalWrites(incidentID, risk.Members, at)...)
 }
 
-// memberWrites 把本轮有风险的成员写进事件实体表：领头为 root_cause，其余为 affected。
+// memberWrites 把本轮有风险的成员写进事件实体表：源头（rootCause，由状态机定）为 root_cause，其余为 affected。
 //
 // 已在表里的成员更新为本轮的风险值，新出现的成员补进去，不在本轮的成员保留原样；
-// 之前的领头若已不是领头（Pod 重建换了名字等），降为 affected，表里始终只有一个 root_cause。
+// 原来的 root_cause 若已不是源头，降为 affected，表里始终只有一个 root_cause。
 //
 // 成员的值在这里就拷贝下来：写入可能被推迟重试，届时评分器里的对象已是下一轮的了。
-func (s *Store) memberWrites(incidentID string, risk *aiops.SubjectRisk) []pendingWrite {
+func (s *Store) memberWrites(incidentID, rootCause string, risk *aiops.SubjectRisk) []pendingWrite {
 	if risk == nil || len(risk.Members) == 0 {
 		return nil
 	}
 
-	leadEntity := ""
-	if risk.Lead != nil && risk.Lead.RFinal > 0 {
-		leadEntity = risk.Lead.EntityKey
-	}
+	leadEntity := rootCause
 	members := make([]*database.AIOpsIncidentEntity, len(risk.Members))
 	for i, member := range risk.Members {
 		role := roleAffected

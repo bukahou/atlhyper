@@ -12,20 +12,16 @@ func TestCheckSource(t *testing.T) {
 		source string
 		want   bool
 	}{
-		// 部署器只能应用清单；应用清单也只有部署器能发
-		{"部署器应用清单", ActionApplyManifests, SourceDeployer, true},
-		{"Web 应用清单", ActionApplyManifests, SourceWeb, false},
-		{"AI 应用清单", ActionApplyManifests, SourceAI, false},
-		{"部署器扩缩容", ActionScale, SourceDeployer, false},
-
 		// AI 只许读
 		{"AI 读日志", ActionGetLogs, SourceAI, true},
 		{"AI 动态只读查询", ActionDynamic, SourceAI, true},
 		{"AI 查链路", ActionQueryTraces, SourceAI, true},
+		{"AI 取一条链路的详情", ActionQueryTraceDetail, SourceAI, true},
 		{"AI 扩缩容", ActionScale, SourceAI, false},
 		{"AI 重启", ActionRestart, SourceAI, false},
 		{"AI 删除", ActionDelete, SourceAI, false},
 		{"AI 改镜像", ActionUpdateImage, SourceAI, false},
+		{"AI 改资源", ActionSetResources, SourceAI, false},
 		{"AI cordon", ActionCordon, SourceAI, false},
 		{"AI 读 Secret", ActionGetSecret, SourceAI, false},
 
@@ -57,9 +53,10 @@ func TestCheckSource(t *testing.T) {
 func TestActionSources_CoversEveryAction(t *testing.T) {
 	all := []string{
 		ActionScale, ActionRestart, ActionDelete, ActionCordon, ActionUncordon,
-		ActionUpdateImage, ActionGetLogs, ActionGetConfigMap, ActionGetSecret,
-		ActionDynamic, ActionApplyManifests,
-		ActionQueryTraces, ActionQueryTraceDetail, ActionQueryLogs, ActionQueryMetrics,
+		ActionUpdateImage, ActionSetResources, ActionGetLogs, ActionGetConfigMap, ActionGetSecret,
+		ActionDynamic,
+		ActionQueryTraces, ActionQueryTraceDetail, ActionQueryLogs, ActionQueryMetrics, ActionQueryProbes,
+		ActionCaptureProfile,
 	}
 	for _, action := range all {
 		if len(actionSources[action]) == 0 {
@@ -75,7 +72,7 @@ func TestIsValidAction(t *testing.T) {
 	if !IsValidAction(ActionRestart) {
 		t.Error("restart 应是有效动作")
 	}
-	for _, removed := range []string{"exec", "drain", "delete_pod", "query_slo", ""} {
+	for _, removed := range []string{"exec", "drain", "delete_pod", "query_slo", "apply_manifests", ""} {
 		if IsValidAction(removed) {
 			t.Errorf("%q 不应是有效动作", removed)
 		}

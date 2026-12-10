@@ -50,7 +50,7 @@ func TestProviderRegistered(t *testing.T) {
 	if err != nil {
 		t.Fatalf("anthropic provider 未注册或创建失败: %v", err)
 	}
-	if _, ok := client.(*Client); !ok {
+	if _, ok := llm.Unwrap(client).(*Client); !ok {
 		t.Errorf("got %T", client)
 	}
 }

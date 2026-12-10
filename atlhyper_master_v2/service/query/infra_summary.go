@@ -1,0 +1,136 @@
+package query
+
+import (
+	"context"
+	"sort"
+	"strconv"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/cluster"
+)
+
+// GetInfraSummary 基础设施页顶上四个数与「按命名空间」；节点指标还没上报时返回 ErrSnapshotNotReady
+func (q *OTelQuery) GetInfraSummary(ctx context.Context, clusterID string) (*model.InfraSummary, error) {
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil {
+		return nil, err
+	}
+	if snap == nil || snap.OTel == nil || snap.OTel.MetricsSummary == nil {
+		return nil, model.ErrSnapshotNotReady
+	}
+	return infraSummary(snap), nil
+}
+
+func infraSummary(snap *cluster.ClusterSnapshot) *model.InfraSummary {
+	out := &model.InfraSummary{Summary: *snap.OTel.MetricsSummary, Namespaces: []model.NamespaceUsage{}}
+
+	var allocCPU, allocMem int64
+	for i := range snap.Nodes {
+		n := &snap.Nodes[i]
+		out.Capacity.CPUCores += float64(model_v3.ParseCPU(n.Capacity.CPU)) / 1000
+		out.Capacity.MemoryBytes += model_v3.ParseMemory(n.Capacity.Memory)
+		allocCPU += model_v3.ParseCPU(n.Allocatable.CPU)
+		allocMem += model_v3.ParseMemory(n.Allocatable.Memory)
+		if pods, err := strconv.Atoi(n.Allocatable.Pods); err == nil {
+			out.Pods.Capacity += pods
+			out.Pods.PerNodeMax = max(out.Pods.PerNodeMax, pods)
+		}
+	}
+	out.Capacity.CPUCores = round1(out.Capacity.CPUCores)
+
+	var diskTotal, diskUsed int64
+	for i := range snap.OTel.MetricsNodes {
+		nm := &snap.OTel.MetricsNodes[i]
+		if d := nm.PrimaryDiskIndex(); d >= 0 {
+			diskTotal += nm.Disks[d].TotalBytes
+			diskUsed += nm.Disks[d].TotalBytes - nm.Disks[d].AvailBytes
+		}
+	}
+	out.Capacity.DiskBytes = diskTotal
+	if diskTotal > 0 {
+		pct := round1(float64(diskUsed) / float64(diskTotal) * 100)
+		out.DiskPct = &pct
+	}
+
+	type nsAcc struct {
+		pods          int
+		cpu, mem      int64
+		hasCPU, hasMm bool
+	}
+	byNS := map[string]*nsAcc{}
+	var reqCPU, reqMem int64
+	out.Pods.Total = len(snap.Pods)
+	for i := range snap.Pods {
+		p := &snap.Pods[i]
+		if p.IsFinished() {
+			out.Pods.Finished++
+			continue
+		}
+		if p.IsRunning() {
+			out.Pods.Running++
+		} else {
+			out.Pods.NotRunning++
+		}
+		// 申请量按容器之和计（init 容器只在启动时占用，不算进长期申请）
+		for _, c := range p.Containers {
+			reqCPU += model_v3.ParseCPU(c.Requests["cpu"])
+			reqMem += model_v3.ParseMemory(c.Requests["memory"])
+		}
+		acc := byNS[p.Summary.Namespace]
+		if acc == nil {
+			acc = &nsAcc{}
+			byNS[p.Summary.Namespace] = acc
+		}
+		acc.pods++
+		if p.Status.CPUUsage != "" {
+			acc.cpu += model_v3.ParseCPU(p.Status.CPUUsage)
+			acc.hasCPU = true
+		}
+		if p.Status.MemoryUsage != "" {
+			acc.mem += model_v3.ParseMemory(p.Status.MemoryUsage)
+			acc.hasMm = true
+		}
+	}
+	out.Requested.CPUPct = pctOf(reqCPU, allocCPU)
+	out.Requested.MemoryPct = pctOf(reqMem, allocMem)
+
+	for name, acc := range byNS {
+		u := model.NamespaceUsage{Name: name, Pods: acc.pods}
+		if acc.hasCPU && allocCPU > 0 {
+			v := pctOf(acc.cpu, allocCPU)
+			u.CPUPct = &v
+		}
+		if acc.hasMm && allocMem > 0 {
+			v := pctOf(acc.mem, allocMem)
+			u.MemoryPct = &v
+		}
+		out.Namespaces = append(out.Namespaces, u)
+	}
+	sort.Slice(out.Namespaces, func(i, j int) bool {
+		a, b := larger(out.Namespaces[i]), larger(out.Namespaces[j])
+		if a != b {
+			return a > b
+		}
+		return out.Namespaces[i].Name < out.Namespaces[j].Name
+	})
+	return out
+}
+
+func pctOf(part, whole int64) float64 {
+	if whole <= 0 {
+		return 0
+	}
+	return round1(float64(part) / float64(whole) * 100)
+}
+
+func larger(u model.NamespaceUsage) float64 {
+	v := -1.0
+	if u.CPUPct != nil {
+		v = *u.CPUPct
+	}
+	if u.MemoryPct != nil && *u.MemoryPct > v {
+		v = *u.MemoryPct
+	}
+	return v
+}

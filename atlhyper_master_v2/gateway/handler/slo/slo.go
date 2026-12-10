@@ -3,27 +3,17 @@
 //
 // 各职责分布在:
 //
-//	slo_domains.go   — Domains / DomainsV2 / DomainDetail / DomainHistory
-//	slo_targets.go   — Targets / StatusHistory
+//	slo_domains.go   — DomainsV2 / DomainDetail / DomainHistory（组装在 service/query/sloview）
+//	slo_targets.go   — UpdateTarget（目标写入与校验）
 //	slo_latency.go   — LatencyDistribution
-//	slo_mesh.go      — MeshTopology / ServiceDetail (独立 Handler)
 package slo
 
 import (
-	"context"
+	"net/http"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/common/logger"
-	model_v3 "AtlHyper/model_v3"
-)
-
-// SLO 状态常量（来源: model_v3.HealthStatus，避免裸字符串硬编码）
-const (
-	statusHealthy  = string(model_v3.HealthStatusHealthy)
-	statusWarning  = string(model_v3.HealthStatusWarning)
-	statusCritical = string(model_v3.HealthStatusCritical)
-	statusUnknown  = string(model_v3.HealthStatusUnknown)
 )
 
 var sloLog = logger.Module("SLO-Handler")
@@ -42,23 +32,12 @@ func NewSLOHandler(querySvc service.Query, opsSvc service.Ops) *SLOHandler {
 	}
 }
 
-// defaultClusterID 获取默认集群 ID
-func (h *SLOHandler) defaultClusterID(_ context.Context) string {
-	agents, err := h.querySvc.ListClusters(context.Background())
-	if err == nil && len(agents) > 0 {
-		return agents[0].ClusterID
+// requireCluster 请求里的 cluster_id；没给时已写出 400（⛔ 不回落到「第一个集群」：多集群时它是随机的，写操作会落错集群）
+func requireCluster(w http.ResponseWriter, r *http.Request) (string, bool) {
+	id := r.URL.Query().Get("cluster_id")
+	if id == "" {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
+		return "", false
 	}
-	return "default"
-}
-
-// buildTargetMap 构建 域名 → 目标 的映射。
-//
-// 一个域名只有一个 SLO 目标（固定窗口 + 可用率 + 延迟），
-// 不再按查看范围分成三套 —— 页面上的时间切换只影响图表画多长，不改变目标。
-func buildTargetMap(targets []model.SLOTargetResponse) map[string]model.SLOTargetResponse {
-	result := make(map[string]model.SLOTargetResponse, len(targets))
-	for _, t := range targets {
-		result[t.Host] = t
-	}
-	return result
+	return id, true
 }

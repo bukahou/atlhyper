@@ -3,11 +3,13 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"testing"
 
+	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
@@ -67,4 +69,32 @@ func TestAuthMe_LoggedIn(t *testing.T) {
 	if got.Level != middleware.RoleViewer || !slices.Contains(got.Permissions, string(middleware.PermLogsRead)) {
 		t.Errorf("Viewer 应含 logs.read，得到 %+v", got)
 	}
+}
+
+type failingUserReader struct{}
+
+func (failingUserReader) GetUserByID(context.Context, int64) (*database.User, error) {
+	return nil, errors.New("db down")
+}
+
+// 登录用户与访客的响应与规格一致；读不到库时报错，不装成访客
+func TestAuthMe_MatchesSpecAndFailsLoudly(t *testing.T) {
+	users := map[int64]*database.User{7: {ID: 7, Username: "ops", DisplayName: "Ops", Email: "ops@example.com", Role: middleware.RoleOperator}}
+	for _, p := range []middleware.Principal{
+		{UserID: 7, Username: "ops", Level: middleware.RoleOperator},
+		{Level: middleware.RoleMember},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v2/auth/me", nil)
+		rec := httptest.NewRecorder()
+		NewAuthMeHandler(&stubUserReader{users: users}).Get(rec, req.WithContext(middleware.WithPrincipal(req.Context(), p)))
+		contract.AssertValid(t, http.MethodGet, "/api/v2/auth/me", rec.Code, rec.Body.Bytes())
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v2/auth/me", nil)
+	rec := httptest.NewRecorder()
+	NewAuthMeHandler(failingUserReader{}).Get(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 7, Level: middleware.RoleOperator})))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("读库失败应 500，得到 %d %s", rec.Code, rec.Body)
+	}
+	contract.AssertValid(t, http.MethodGet, "/api/v2/auth/me", rec.Code, rec.Body.Bytes())
 }

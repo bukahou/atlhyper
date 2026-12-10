@@ -17,13 +17,13 @@ func (h *ObserveHandler) Freshness(w http.ResponseWriter, r *http.Request) {
 	}
 	clusterID, ok := requireClusterID(r)
 	if !ok {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
+		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 
 	freshness, err := h.querySvc.GetSignalFreshness(r.Context(), clusterID)
 	if err != nil || freshness == nil {
-		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
+		writeSnapshotMissing(w, err)
 		return
 	}
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{

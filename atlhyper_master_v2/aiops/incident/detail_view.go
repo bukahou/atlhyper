@@ -6,7 +6,9 @@ package incident
 
 import (
 	"context"
+	"encoding/json"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,13 +16,23 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // SignalOf 指标名 → 信号类型
 func SignalOf(metric string) string {
+	if _, ok := model.ConditionMetricOf(metric); ok {
+		return aiops.SignalAlertCondition // 告警条件的指标键（允许名单只在 model 里有一份）
+	}
 	switch {
+	case strings.HasPrefix(metric, "runtime_") || strings.HasPrefix(metric, "db_pool_"):
+		return aiops.SignalRuntime
 	case metric == "container_anomaly":
 		return aiops.SignalContainerCrash
+	case metric == "job_failed":
+		return aiops.SignalJobFailed
+	case metric == aiops.MetricNodeDown:
+		return aiops.SignalNodeDown
 	case metric == "deployment_impact":
 		return aiops.SignalWorkloadUnavailable
 	case metric == "critical_event":
@@ -84,19 +96,28 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 	type group struct {
 		evidence aiops.IncidentEvidence
 		members  map[string]bool
+		reason   string // 最近一条记录单独给的原因码
 	}
 	groups := map[string]*group{}
 	var order []string
 	for _, s := range signals {
 		signal := SignalOf(s.Metric)
-		g, ok := groups[signal]
+		key := signal
+		if signal == aiops.SignalAlertCondition {
+			key = signal + "\x00" + s.Metric // 告警条件按指标分行：不同指标的条件是不同的证据
+		}
+		g, ok := groups[key]
 		if !ok {
 			g = &group{
 				evidence: aiops.IncidentEvidence{Signal: signal, FirstSeen: s.FirstSeen, LastSeen: s.LastSeen, Detail: s.Detail},
 				members:  map[string]bool{},
+				reason:   s.Reason,
 			}
-			groups[signal] = g
-			order = append(order, signal)
+			if signal == aiops.SignalAlertCondition {
+				g.evidence.Reason = s.Metric
+			}
+			groups[key] = g
+			order = append(order, key)
 		}
 		e := &g.evidence
 		g.members[s.EntityKey] = true
@@ -109,16 +130,23 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 		}
 		if s.LastSeen.After(e.LastSeen) {
 			e.LastSeen, e.Detail = s.LastSeen, s.Detail
+			g.reason = s.Reason
 		}
 	}
 
 	result := make([]aiops.IncidentEvidence, 0, len(order))
-	for _, signal := range order {
-		g := groups[signal]
+	for _, key := range order {
+		g := groups[key]
 		e := g.evidence
 		e.AffectedMembers = len(g.members)
 		e.Detail = cleanSignalDetail(e.Detail)
-		e.Reason = signalReason(signal, e.Detail)
+		switch {
+		case e.Signal == aiops.SignalAlertCondition:
+		case g.reason != "":
+			e.Reason = g.reason
+		default:
+			e.Reason = signalReason(e.Signal, e.Detail) // 没有单独记原因码的旧记录
+		}
 		result = append(result, e)
 	}
 	sort.SliceStable(result, func(i, j int) bool {
@@ -218,6 +246,11 @@ func BuildTimelineView(timeline []*aiops.IncidentTimeline) []aiops.IncidentTimel
 	return items
 }
 
+// TimelineItemOf 库里的一条时间线 → 展示记录（与 BuildTimelineView 同一套读法；检测记录不合并，原文在 Detail）
+func TimelineItemOf(row *database.AIOpsIncidentTimeline) aiops.IncidentTimelineItem {
+	return timelineItem(toAIOpsTimeline([]*database.AIOpsIncidentTimeline{row})[0])
+}
+
 func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 	item := aiops.IncidentTimelineItem{At: t.Timestamp, Risk: parseTimelineRisk(t.Detail)}
 	switch {
@@ -227,12 +260,65 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 			item.Severity = match[1]
 		}
 	case t.EventType == aiops.TimelineRecoveryStarted || (t.EventType == aiops.TimelineStateChange && strings.HasPrefix(t.Detail, legacyRecoveryPrefix)):
-		item.Kind = aiops.TimelineItemRecoveryStarted
+		// 不带风险数：记下的是进入恢复观察前最后一次的值（常是峰值），与「回落」对不上
+		item.Kind, item.Risk = aiops.TimelineItemRecoveryStarted, nil
 		if strings.Contains(t.Detail, subjectGoneNote) {
 			item.Reason = TimelineReasonSubjectDeleted
 		}
 	case t.EventType == aiops.TimelineRecurrence:
 		item.Kind = aiops.TimelineItemRecurred
+	case t.EventType == aiops.TimelineConditionMatched:
+		var d aiops.ConditionMatchDetail
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			break
+		}
+		item.Kind, item.Risk, item.Condition, item.Severity = aiops.TimelineItemConditionMatched, nil, d.Condition, d.Severity
+		if d.DetectorKey != "" {
+			item.Detector = &aiops.IncidentDetector{Key: d.DetectorKey, Target: d.Target}
+		}
+	case slices.Contains(aiops.TimelinePlanKinds, t.EventType):
+		var d aiops.PlanStepDetail
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			break
+		}
+		item.Kind, item.Risk, item.Actor = t.EventType, nil, d.Actor
+		ns, _, name := aiops.SplitEntityKey(t.EntityKey)
+		item.Plan = &aiops.IncidentTimelinePlan{ID: d.PlanID, Change: d.Change, Namespace: ns, Name: name, Code: d.Code,
+			Auto: t.EventType == aiops.TimelinePlanApproved && d.Actor == model.PlanActorSystem}
+		if item.Plan.Auto {
+			item.Actor = "" // 不是人批准的：不当操作人
+		}
+	case t.EventType == aiops.TimelineFollowedBy:
+		var d aiops.FollowedByDetail
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			break
+		}
+		item.Kind, item.Risk, item.FollowedBy = aiops.TimelineItemFollowedBy, nil, &d
+	case t.EventType == aiops.TimelineInvestigationSkipped:
+		var d aiops.InvestigationSkip
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			break
+		}
+		item.Kind, item.Risk, item.Skip = aiops.TimelineItemInvestigationSkipped, nil, &d
+	case t.EventType == aiops.TimelineInvestigationFailed:
+		d, err := aiops.ParseInvestigationFailed(t.Detail)
+		if err != nil {
+			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			break
+		}
+		// 谁点的、补充说明放进 Actor / Note：与认领转交按同一个权限裁
+		item.Kind, item.Risk, item.Failure, item.Actor, item.Note = aiops.TimelineItemInvestigationFailed, nil, &d.InvestigationFailure, d.RequestedBy, d.Note
+	case t.EventType == aiops.TimelineClaimed || t.EventType == aiops.TimelineHandedOff || t.EventType == aiops.TimelineReleased:
+		var d aiops.OwnerChangeDetail
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			break
+		}
+		item.Kind, item.Risk, item.Actor, item.Target, item.Note = ownerKinds[t.EventType], nil, d.Actor, d.To, d.Note
 	case t.EventType == aiops.TimelineStateChange && strings.Contains(t.Detail, "healthy → warning"):
 		item.Kind = aiops.TimelineItemCreated
 	case t.EventType == aiops.TimelineStateChange && strings.Contains(t.Detail, "→ "+string(aiops.StateIncident)):
@@ -245,6 +331,12 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 		item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
 	}
 	return item
+}
+
+var ownerKinds = map[string]string{
+	aiops.TimelineClaimed:   aiops.TimelineItemClaimed,
+	aiops.TimelineHandedOff: aiops.TimelineItemHandedOff,
+	aiops.TimelineReleased:  aiops.TimelineItemReleased,
 }
 
 func parseTimelineRisk(detail string) *int {
@@ -263,22 +355,20 @@ func parseTimelineRisk(detail string) *int {
 func signalRecord(incidentID string, member *aiops.EntityRisk, signal aiops.RiskSignal, at time.Time) *database.AIOpsIncidentSignal {
 	return &database.AIOpsIncidentSignal{
 		IncidentID: incidentID, EntityKey: member.EntityKey, Metric: signal.Metric,
-		LastSeen: at, MaxScore: signal.Score, Detail: signal.Detail,
+		LastSeen: at, MaxScore: signal.Score, Detail: signal.Detail, Reason: signal.Reason,
 	}
 }
 
 // RecordActivity 事件进行中（两次状态变化之间）的一轮记录：
-// 成员表跟上当前成员与领头（Pod 重建换了名字的新成员也能进来），并累计成员的信号（关键证据）。
+// 成员表跟上当前成员（Pod 重建换了名字的新成员也能进来），并累计成员的信号（关键证据）。
+// rootCause 是状态机记下的源头（⛔ 不取本轮的领头：滚动出来的新 Pod 会成为领头，但它不是源头）。
 // 没有本地信号的成员（风险来自依赖传播）不记证据
-func (s *Store) RecordActivity(ctx context.Context, incidentID string, risk *aiops.SubjectRisk, at time.Time) {
+func (s *Store) RecordActivity(ctx context.Context, incidentID, rootCause string, risk *aiops.SubjectRisk, at time.Time) {
 	if risk == nil || len(risk.Members) == 0 {
 		return
 	}
-	lead := aiops.IncidentTransition{IncidentID: incidentID}
-	if risk.Lead != nil {
-		lead.RootCause = risk.Lead.EntityKey
-	}
-	writes := append(s.leadWrites(lead, risk), s.memberSignalWrites(incidentID, risk.Members, at)...)
+	source := aiops.IncidentTransition{IncidentID: incidentID, RootCause: rootCause}
+	writes := append(s.leadWrites(source, risk), s.memberSignalWrites(incidentID, risk.Members, at)...)
 	s.submit(ctx, writes...)
 }
 

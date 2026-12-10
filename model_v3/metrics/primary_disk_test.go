@@ -35,3 +35,15 @@ func TestPrimaryDiskIndex(t *testing.T) {
 		})
 	}
 }
+
+// LVM 等 device-mapper 卷：文件系统一侧叫 /dev/mapper/<卷名>，读写计数一侧叫 dm-N，名字对不上，取不到读写
+func TestNodeDisk_DeviceMapperVolume(t *testing.T) {
+	for dev, want := range map[string]bool{
+		"/dev/mapper/vg0-root": true, "mapper/vg0-root": true, "dm-0": true, "/dev/dm-1": true,
+		"/dev/sda2": false, "nvme0n1p2": false, "/dev/mmcblk0p2": false, "": false,
+	} {
+		if got := (&NodeDisk{Device: dev}).DeviceMapperVolume(); got != want {
+			t.Errorf("%q：%v，want %v", dev, got, want)
+		}
+	}
+}

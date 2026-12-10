@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 )
 
@@ -51,23 +52,90 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) *aiops.Incid
 		Entities: toAIOpsEntities(entities),
 		Timeline: toAIOpsTimeline(timeline),
 	}
+	detail.IncidentEpisodes = ActivityOf(detail.Incident, timeline, time.Now())
+	detail.Segments = SegmentsOf(detail.Incident, timeline)
+	detail.RecurRule, detail.RecurWithinSeconds = detail.Incident.RecurRule(), model.IncidentRecurWithinSeconds
 	detail.Evidence = BuildEvidence(signals)
 	detail.Headline = BuildHeadline(detail.Evidence, len(detail.Entities))
 	detail.EvidenceStatus = BuildEvidenceStatus(detail.Evidence, detail.Timeline)
 	detail.TimelineView = BuildTimelineView(detail.Timeline)
-	detail.Members = baseMembers(detail.Entities)
+	if detail.RiskBasis == aiops.RiskBasisSeverity {
+		// 条件与自带检测的事件：时间线里的「风险 N」是按严重度换算的常数，不当风险写
+		for i := range detail.TimelineView {
+			detail.TimelineView[i].Risk = nil
+		}
+	}
+	detail.Members = baseMembers(detail.Entities, sourceOf(inc.RootCause, entities, signals))
 	s.annotateDetailLinks(ctx, detail)
+	s.withNeighbors(ctx, detail, inc.PreviousIncidentID)
+	if inc.CoGroupID != "" {
+		detail.CoGroup = s.coGroupOf(ctx, inc.ID, inc.CoGroupID, s.coGroupRows(ctx, inc.CoGroupID), true)
+	}
 	return detail
 }
 
-// baseMembers 成员的基础信息（来自实体表）；当前状态由查询层按快照补上
-func baseMembers(entities []*aiops.IncidentEntity) []aiops.IncidentMember {
+// withNeighbors 恢复后稳定够久又出问题时前后另开的那一起：这一起接在谁后面（库里记的前一起）、后面另开了谁（按前一起反查）。
+// 读不到时那一边为空（只留日志）；前一起已被清理（保留期满删除）时同样为空
+func (s *Store) withNeighbors(ctx context.Context, detail *aiops.IncidentDetail, previousID string) {
+	if previousID != "" {
+		prev, err := s.repo.GetByID(ctx, previousID)
+		if err != nil {
+			log.Warn("读前一起事件失败", "id", detail.ID, "previous", previousID, "err", err)
+		}
+		if prev != nil {
+			detail.Previous = neighborOf(prev, detail.StartedAt)
+		}
+	}
+	next, err := s.repo.GetFollowing(ctx, detail.ID)
+	if err != nil {
+		log.Warn("读后一起事件失败", "id", detail.ID, "err", err)
+	}
+	if next == nil {
+		return
+	}
+	detail.Next = neighborOf(next, time.Time{})
+	if ended := anomalyEnd(detail.Incident); ended != nil {
+		gap := int64(next.StartedAt.Sub(*ended) / time.Second)
+		detail.Next.GapSeconds = &gap
+	}
+}
+
+// neighborOf 前后相接的一起：编号、开始、异常结束（还在异常中为 nil）；followingStart 非零时（它是前一起）算到这一起开始稳定了多久
+func neighborOf(row *database.AIOpsIncident, followingStart time.Time) *aiops.IncidentNeighbor {
+	n := &aiops.IncidentNeighbor{ID: row.ID, StartedAt: row.StartedAt, EndedAt: anomalyEnd(toAIOpsIncident(row))}
+	if n.EndedAt != nil && !followingStart.IsZero() {
+		gap := int64(followingStart.Sub(*n.EndedAt) / time.Second)
+		n.GapSeconds = &gap
+	}
+	return n
+}
+
+// anomalyEnd 异常结束（最后一次进入恢复观察）的时刻：已不在异常中且记了时长时 = 开始 + 时长；还在异常中为 nil
+func anomalyEnd(inc aiops.Incident) *time.Time {
+	if inc.State == aiops.StateWarning || inc.State == aiops.StateIncident || inc.DurationS <= 0 {
+		return nil
+	}
+	end := inc.StartedAt.Add(time.Duration(inc.DurationS) * time.Second)
+	return &end
+}
+
+// sourceOf 事件的源头（见 Source）：候选是实体表里的成员
+func sourceOf(rootCause string, entities []*database.AIOpsIncidentEntity, signals []*database.AIOpsIncidentSignal) string {
+	members := make(map[string]bool, len(entities))
+	for _, e := range entities {
+		members[e.EntityKey] = true
+	}
+	return Source(rootCause, SignalOnsets(signals, members))
+}
+
+// baseMembers 成员的基础信息（来自实体表）；source 标为源头。当前状态由查询层按快照补上
+func baseMembers(entities []*aiops.IncidentEntity, source string) []aiops.IncidentMember {
 	members := make([]aiops.IncidentMember, 0, len(entities))
 	for _, e := range entities {
 		members = append(members, aiops.IncidentMember{
 			EntityKey: e.EntityKey, EntityType: e.EntityType, Namespace: e.Namespace, Name: e.Name,
 			// 风险按 0–100 给前端（契约「风险一律 0–100」）；实体表里存的是 0–1
-			Role: e.Role, RFinal: math.Round(e.RFinal * 100), IsLead: e.Role == roleRootCause,
+			Role: e.Role, RFinal: math.Round(e.RFinal * 100), IsLead: e.EntityKey == source,
 		})
 	}
 	return members
@@ -85,6 +153,12 @@ func (s *Store) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) 
 		Offset:    opts.Offset,
 
 		ExcludeLinked: opts.Grouped,
+		Phase:         opts.Phase,
+		Unowned:       opts.Unowned,
+
+		PostmortemPending:            opts.PostmortemPending,
+		PostmortemPendingStatuses:    opts.PostmortemPendingStatuses,
+		PostmortemRequiredSeverities: opts.PostmortemRequiredSeverities,
 	}
 
 	incidents, err := s.repo.List(ctx, dbOpts)
@@ -103,6 +177,8 @@ func (s *Store) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) 
 		result[i] = &v
 	}
 	s.annotateLinks(ctx, opts.ClusterID, result, opts.Grouped)
+	s.annotateCoGroups(ctx, incidents, result, opts.Grouped)
+	s.withActivity(ctx, result, time.Now())
 
 	return result, total, nil
 }
@@ -131,7 +207,19 @@ func toAIOpsIncident(inc *database.AIOpsIncident) aiops.Incident {
 		Recurrence:       inc.Recurrence,
 		Summary:          inc.Summary,
 		CreatedAt:        inc.CreatedAt,
+		Source:           inc.Source,
+		ConditionID:      inc.ConditionID,
+		Detector:         detectorOf(inc),
+		RiskBasis:        aiops.RiskBasisOf(inc.Source),
 	}
+}
+
+// detectorOf 自带检测开立的事件：哪一项、哪个域名；其余来源为 nil
+func detectorOf(inc *database.AIOpsIncident) *aiops.IncidentDetector {
+	if inc.Source != database.IncidentSourceDetector || inc.DetectorKey == "" {
+		return nil
+	}
+	return &aiops.IncidentDetector{Key: inc.DetectorKey, Target: inc.DetectorTarget}
 }
 
 func toAIOpsEntities(entities []*database.AIOpsIncidentEntity) []*aiops.IncidentEntity {
@@ -170,4 +258,17 @@ func toAIOpsTimeline(timeline []*database.AIOpsIncidentTimeline) []*aiops.Incide
 // displayRisk 时间线文字用界面同款 0-100 刻度（核心层为 [0,1]，约定见 gateway/handler/aiops/scale_risk.go）
 func displayRisk(v float64) string {
 	return fmt.Sprintf("%.0f", math.Round(v*100))
+}
+
+// MemberSignals 事件里每个成员各自的异常指标（直接读信号表，不按信号类型合并）
+func (s *Store) MemberSignals(ctx context.Context, incidentID string) ([]aiops.MemberSignal, error) {
+	rows, err := s.repo.GetSignals(ctx, incidentID)
+	if err != nil {
+		return nil, fmt.Errorf("读事件 %s 的成员信号: %w", incidentID, err)
+	}
+	out := make([]aiops.MemberSignal, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, aiops.MemberSignal{EntityKey: r.EntityKey, Metric: r.Metric, FirstSeen: r.FirstSeen, LastSeen: r.LastSeen, Hits: r.Hits, MaxScore: r.MaxScore})
+	}
+	return out, nil
 }

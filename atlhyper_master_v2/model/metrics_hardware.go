@@ -130,37 +130,38 @@ type HardwareSummary struct {
 type HardwareHealthResponse struct {
 	Rows    []HardwareRow   `json:"rows"`
 	Summary HardwareSummary `json:"summary"`
+	// Issues 要注意的硬件项（crit 在前，其余按节点顺序）；基础设施页的「硬件健康」直接列它
+	Issues []HardwareIssue `json:"issues"`
+	// Checks 一共判定了多少项硬件（各节点有读数的硬件格之和）
+	Checks int `json:"checks"`
 }
 
+// HardwareIssue 一处要注意的硬件
+type HardwareIssue struct {
+	NodeName string         `json:"nodeName"`
+	Part     string         `json:"part"` // HardwarePart*
+	Status   HardwareStatus `json:"status"`
+	Value    *float64       `json:"value"`  // 没有数值的项（如欠压）为 null
+	Unit     string         `json:"unit"`   // ms / celsius / rpm / percent；没有数值时为空串
+	Device   string         `json:"device"` // 磁盘设备名或传感器名；没有时为空串
+}
+
+// 硬件部件（顺序即同一节点里谁先说）
+const (
+	HardwarePartDiskAwait = "disk_await"
+	HardwarePartCPUTemp   = "cpu_temp"
+	HardwarePartDiskTemp  = "disk_temp"
+	HardwarePartOtherTemp = "other_temp"
+	HardwarePartUndervolt = "undervolt"
+	HardwarePartFan       = "fan"
+	HardwarePartCPUFreq   = "cpu_freq"
+)
+
 // ──────────────────────────────────────────────────────────────
-// 节点对比表（GET /api/v2/observe/metrics/compare）
+// 节点列表与节点详情（GET /api/v2/observe/metrics/nodes、/nodes/{name}）
 // ──────────────────────────────────────────────────────────────
 //
-// 与硬件矩阵的区别：矩阵只看硬件传感器，对比表把硬件与四大资源放在一张表里，
-// 用来横向找出「哪台不一样」。列顺序由后端固定（硬件优先），前端不重排。
-
-// CompareCell 对比表的一格。Value 为 nil 表示该节点取不到这个信号。
-type CompareCell struct {
-	Value *float64 `json:"value"`
-	// Text 带单位的展示串（"124 ms" / "62.5%"）。只放数字与单位，
-	// 任何需要翻译的文案都由前端按 i18n 出，后端不返回自然语言。
-	Text   string         `json:"text,omitempty"`
-	Status HardwareStatus `json:"status"`
-}
-
-// CompareRow 对比表一行 = 一个节点
-type CompareRow struct {
-	NodeName string                 `json:"nodeName"`
-	Profile  string                 `json:"profile"`
-	Cells    map[string]CompareCell `json:"cells"`
-	Overall  HardwareStatus         `json:"overall"`
-}
-
-// NodeComparisonResponse 完整响应 data
-type NodeComparisonResponse struct {
-	Columns []string     `json:"columns"`
-	Rows    []CompareRow `json:"rows"`
-}
+// 与硬件矩阵的区别：矩阵只看硬件传感器，这里是每台节点各项读数（四大资源、压力、系统）的值与等级。
 
 // NodeDiskLevels 单块盘各读数的等级
 type NodeDiskLevels struct {
@@ -217,4 +218,43 @@ type NodeMetricsView struct {
 	// ConntrackUsagePct 连接跟踪表占用率；取不到上限时为 null
 	ConntrackUsagePct *float64   `json:"conntrackUsagePct"`
 	Levels            NodeLevels `json:"levels"`
+
+	// 以下是基础设施节点表要的（从 K8s 快照与时序补）
+	Role         string           `json:"role"`         // control-plane / worker；K8s 里没有这个节点时为空
+	Pods         int              `json:"pods"`         // 这个节点上还没结束的 Pod
+	FinishedPods int              `json:"finishedPods"` // 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉）
+	Series       *NodeUsageSeries `json:"series"`       // 最近 1 小时每分钟一点；没有时序时为 null
+	Status       ViewStatus       `json:"status"`       // code：memory_tight / disk / ok / unknown
+}
+
+// NodeUsageSeries 节点 CPU 与内存的使用率时序（百分比，按时间先后）
+type NodeUsageSeries struct {
+	CPU    []float64 `json:"cpu"`
+	Memory []float64 `json:"memory"`
+}
+
+// 节点状态代码
+const (
+	NodeStatusMemoryTight = "memory_tight"
+	NodeStatusDisk        = "disk"
+	NodeStatusOK          = "ok"
+	NodeStatusUnknown     = "unknown" // 内存与主磁盘都没有读数：⛔ 不当成正常
+)
+
+// NodeDetailView 单个节点（GET /api/v2/observe/metrics/nodes/{name}）：节点表那一行的全部内容 + 硬件与系统
+type NodeDetailView struct {
+	Node   NodeMetricsView `json:"node"`
+	System NodeSystemInfo  `json:"system"`
+}
+
+// NodeSystemInfo 节点的硬件与系统（来自 K8s 的节点信息与节点指标；取不到的为空串 / 0，前端显示「—」）
+type NodeSystemInfo struct {
+	CPUCores      float64 `json:"cpuCores"`
+	Arch          string  `json:"arch"`
+	MemoryBytes   int64   `json:"memoryBytes"`
+	OS            string  `json:"os"`
+	Kernel        string  `json:"kernel"`
+	Kubelet       string  `json:"kubelet"`
+	UptimeSeconds int64   `json:"uptimeSeconds"`
+	Schedulable   bool    `json:"schedulable"` // 能不能接新 Pod（没被封锁）
 }

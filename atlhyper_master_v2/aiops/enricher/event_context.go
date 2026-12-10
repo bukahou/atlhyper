@@ -6,6 +6,7 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/common/truncate"
 	"context"
@@ -37,9 +38,9 @@ func (e *Enricher) SetEventSource(reader EventHistoryReader) {
 	e.events = reader
 }
 
-// eventWindow 开始前 15min → 异常结束后 5min（仍在异常中则到 now）
+// eventWindow 开始前 15min → 异常结束后 5min（仍在异常中则到 now）；复发过的按这一轮的起点算
 func eventWindow(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline, now time.Time) (from, to time.Time) {
-	from = inc.StartedAt.Add(-eventWindowBefore)
+	from = roundStart(inc, timeline).Add(-eventWindowBefore)
 	if end, recovered := incident.ActiveWindow(timeline); recovered {
 		return from, end.Add(eventWindowAfter)
 	}
@@ -106,7 +107,6 @@ func renderEvents(rows []*database.ClusterEvent, total int, failed bool, loc *ti
 		return fmt.Sprintf("（共 %d 条，因长度限制省略）", total)
 	}
 
-	const ts = "01-02 15:04"
 	var b strings.Builder
 	for _, ev := range rows {
 		target := ev.InvolvedName
@@ -115,7 +115,7 @@ func renderEvents(rows []*database.ClusterEvent, total int, failed bool, loc *ti
 		}
 		fmt.Fprintf(&b, "- [%s %s] %s（累计 %d 次，首次 %s，最近 %s）\n  %s\n",
 			ev.InvolvedKind, target, ev.Reason, ev.Count,
-			ev.FirstTimestamp.In(loc).Format(ts), ev.LastTimestamp.In(loc).Format(ts),
+			modeltime.Stamp(ev.FirstTimestamp, loc), modeltime.Stamp(ev.LastTimestamp, loc),
 			truncate.Runes(strings.TrimSpace(ev.Message), maxEventMessageRunes, "…"))
 	}
 	if omitted := total - len(rows); omitted > 0 {
@@ -127,13 +127,14 @@ func renderEvents(rows []*database.ClusterEvent, total int, failed bool, loc *ti
 	return b.String()
 }
 
-// collectConcurrent 同集群、开始时间前后 15 分钟内的其他事件。
-// started_at 以 RFC3339 字符串比较：上下界由 inc.StartedAt 推出，时区偏移与库中一致
-func (e *Enricher) collectConcurrent(ctx context.Context, inc *database.AIOpsIncident) []*database.AIOpsIncident {
+// collectConcurrent 同集群、开始时间（复发过的是这一轮的起点）前后 15 分钟内的其他事件。
+// started_at 以 RFC3339 字符串比较：上下界与库中同为 UTC
+func (e *Enricher) collectConcurrent(ctx context.Context, inc *database.AIOpsIncident, start time.Time) []*database.AIOpsIncident {
+	start = start.UTC()
 	list, err := e.incidentRepo.List(ctx, database.AIOpsIncidentQueryOpts{
 		ClusterID: inc.ClusterID,
-		From:      inc.StartedAt.Add(-concurrentWindow),
-		To:        inc.StartedAt.Add(concurrentWindow),
+		From:      start.Add(-concurrentWindow),
+		To:        start.Add(concurrentWindow),
 		Limit:     MaxConcurrentEntries + 1, // 多取一条给自身
 	})
 	if err != nil {
@@ -161,8 +162,9 @@ func buildConcurrent(self *database.AIOpsIncident, others []*database.AIOpsIncid
 	namespaces := map[string]bool{namespaceOf(self.RootCause): true}
 	for _, inc := range others {
 		namespaces[namespaceOf(inc.RootCause)] = true
-		fmt.Fprintf(&b, "  - %s %s | 峰值风险 %s | %s\n",
-			inc.StartedAt.In(self.StartedAt.Location()).Format("15:04:05"), inc.RootCause, riskScore(inc.PeakRisk), inc.State)
+		local := *inc
+		local.StartedAt = modeltime.In(inc.StartedAt, self.StartedAt.Location())
+		b.WriteString(concurrentLine(&local))
 	}
 	if n := len(namespaces); n >= 2 {
 		fmt.Fprintf(&b, "  同时段 %d 个不同命名空间出现事件\n", n)

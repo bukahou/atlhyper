@@ -3,17 +3,17 @@
  * 这里只负责把每条事件的 JSON 交给调用方，并判定流是怎么结束的。不依赖 React，便于测试。
  */
 import { createParser } from "eventsource-parser";
-import type { ChatStats, StreamSegment } from "@/components/ai/types";
+import type { ChatStats, StreamSegment } from "@/types/ai-chat";
 
 /** 流没有正常完成的原因；给人看的文案由调用方按界面语言出 */
 export type ChatStreamFailure =
   | { kind: "http"; status: number } // 请求被拒（非 2xx）
-  | { kind: "server"; message: string; code?: string } // 后端发来的错误分段（code 为错误码）
+  | { kind: "server"; message: string; code?: string; budget?: StreamSegment["budget"] } // 后端发来的错误分段（code 为错误码；额度用完时带 budget）
   | { kind: "malformed" } // 某条事件不是合法 JSON
   | { kind: "interrupted" } // 没收到 done / error 就断开
   | { kind: "network"; message: string }; // 请求本身没发出去或连接出错
 
-export interface ChatStreamHandlers {
+interface ChatStreamHandlers {
   onSegment: (segment: StreamSegment) => void;
   onDone: (stats?: ChatStats) => void;
 }
@@ -42,7 +42,7 @@ export async function readChatStream(
         outcome = null;
         onDone(segment.stats);
       } else if (segment.type === "error") {
-        outcome = { kind: "server", message: segment.content ?? "", code: segment.code };
+        outcome = { kind: "server", message: segment.content ?? "", code: segment.code, budget: segment.budget };
       } else {
         onSegment(segment);
       }
@@ -68,7 +68,7 @@ export async function readChatStream(
 }
 
 /** 生成失败提示用到的文案（取自 t.aiChatPage.streamErrors） */
-export interface ChatStreamFailureTexts {
+interface ChatStreamFailureTexts {
   unauthorized: string;
   forbidden: string;
   rateLimited: string;

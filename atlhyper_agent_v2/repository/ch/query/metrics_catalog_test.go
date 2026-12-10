@@ -26,7 +26,7 @@ import (
 var nodeMetricLiteral = regexp.MustCompile(`['"](node_[A-Za-z0-9_]+)['"]`)
 
 // metricsSourceFiles 是所有会出现 node_* 查询字面量的源文件。
-var metricsSourceFiles = []string{"metrics.go", "../summary.go"}
+var metricsSourceFiles = []string{"metrics.go", "../summary.go", "capacity.go"}
 
 func scanSourceMetricNames(t *testing.T) map[string]struct{} {
 	t.Helper()

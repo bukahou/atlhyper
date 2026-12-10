@@ -25,11 +25,13 @@ var githubLog = logger.Module("GitHub-Handler")
 type GitHubQuery interface {
 	GetGitHubInstallation(ctx context.Context) (*database.GitHubInstallation, error)
 	ListRepoConfigs(ctx context.Context) ([]*database.RepoConfig, error)
+	ListRepoServices(ctx context.Context) ([]database.RepoService, error)
 }
 
 type GitHubOps interface {
 	UpsertGitHubInstallation(ctx context.Context, inst *database.GitHubInstallation) error
 	DeleteGitHubInstallation(ctx context.Context) error
+	ReplaceRepoServices(ctx context.Context, repo string, services []database.RepoService) error
 }
 
 type GitHubHandler struct {
@@ -54,6 +56,37 @@ func NewGitHubHandler(
 	}
 }
 
+// connectionResponse GET /api/github/connection 的响应
+type connectionResponse struct {
+	Message string                  `json:"message"`
+	Data    github.ConnectionStatus `json:"data"`
+}
+
+// ConnectResult 发起连接 / 安装回跳的结果：已连上时带账号；还没装 App 时 connected=false 并给授权地址
+type ConnectResult struct {
+	Connected      bool   `json:"connected"`
+	AuthURL        string `json:"authUrl,omitempty"`
+	AccountLogin   string `json:"accountLogin,omitempty"`
+	AvatarURL      string `json:"avatarUrl,omitempty"`
+	InstallationID int64  `json:"installationId,omitempty"`
+}
+
+// connectResponse POST /api/github/connect 与 /api/github/callback 的响应
+type connectResponse struct {
+	Message string        `json:"message"`
+	Data    ConnectResult `json:"data"`
+}
+
+// connectedTo 已接入某个安装
+func connectedTo(accountLogin string, installationID int64) ConnectResult {
+	return ConnectResult{
+		Connected:      true,
+		AccountLogin:   accountLogin,
+		AvatarURL:      "https://github.com/" + accountLogin + ".png",
+		InstallationID: installationID,
+	}
+}
+
 var (
 	errAppOwnerUnavailable = errors.New("无法从 GitHub 确认 App 所有者")
 	errInstallationUnknown = errors.New("GitHub 上找不到这个安装")
@@ -61,7 +94,7 @@ var (
 )
 
 // verifyOwnerInstallation 确认安装属于 App 所有者账号，返回账号名。
-// 部署（GitOps）与 AI 的 GitHub 工具都以这个安装的身份读仓库，
+// AI 的 GitHub 工具以这个安装的身份读仓库，
 // 所以只接入所有者名下的安装：别人账号的安装、随手编的 installation_id 一律拒绝。
 func (h *GitHubHandler) verifyOwnerInstallation(ctx context.Context, installationID int64) (string, error) {
 	owner, err := h.installs.GetAppOwner(ctx)
@@ -94,7 +127,7 @@ func (h *GitHubHandler) Connection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	status := github.ConnectionStatus{Connected: false}
+	status := github.ConnectionStatus{Configured: true, Connected: false}
 	if inst != nil {
 		status.Connected = true
 		status.AccountLogin = inst.AccountLogin
@@ -102,10 +135,16 @@ func (h *GitHubHandler) Connection(w http.ResponseWriter, r *http.Request) {
 		status.AvatarURL = "https://github.com/" + inst.AccountLogin + ".png"
 	}
 
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    status,
-	})
+	handler.WriteJSON(w, http.StatusOK, connectionResponse{Message: "获取成功", Data: status})
+}
+
+// GitHubNotConfigured GET /api/github/connection —— 部署时没给 GitHub App 凭据时用：明说没配置（页面据此提示，而不是当成取失败）
+func GitHubNotConfigured(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	handler.WriteJSON(w, http.StatusOK, connectionResponse{Message: "获取成功", Data: github.ConnectionStatus{Configured: false, Connected: false}})
 }
 
 // Connect POST /api/github/connect — 发起 GitHub App 安装
@@ -133,14 +172,7 @@ func (h *GitHubHandler) Connect(w http.ResponseWriter, r *http.Request) {
 		// 设置 Installation ID 供后续 API 调用使用
 		h.installs.SetInstallationID(inst.InstallationID)
 
-		handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-			"data": github.ConnectionStatus{
-				Connected:      true,
-				AccountLogin:   inst.AccountLogin,
-				AvatarURL:      "https://github.com/" + inst.AccountLogin + ".png",
-				InstallationID: inst.InstallationID,
-			},
-		})
+		handler.WriteJSON(w, http.StatusOK, connectResponse{Message: "已连接", Data: connectedTo(inst.AccountLogin, inst.InstallationID)})
 		return
 	}
 
@@ -148,11 +180,7 @@ func (h *GitHubHandler) Connect(w http.ResponseWriter, r *http.Request) {
 	stateBytes := make([]byte, 16)
 	rand.Read(stateBytes)
 	installURL := h.installs.AuthURL(hex.EncodeToString(stateBytes))
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"data": map[string]string{
-			"authUrl": installURL,
-		},
-	})
+	handler.WriteJSON(w, http.StatusOK, connectResponse{Message: "去 GitHub 安装 App", Data: ConnectResult{AuthURL: installURL}})
 }
 
 // Callback POST /api/github/callback — GitHub App 安装回调
@@ -163,11 +191,11 @@ func (h *GitHubHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		InstallationID int64  `json:"installation_id"`
-		SetupAction    string `json:"setup_action"`
+		InstallationID int64  `json:"installationId"`
+		SetupAction    string `json:"setupAction"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.InstallationID == 0 {
-		handler.WriteError(w, http.StatusBadRequest, "缺少 installation_id 参数")
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.InstallationID <= 0 {
+		handler.WriteError(w, http.StatusBadRequest, "缺少 installationId 参数")
 		return
 	}
 	if h.installs == nil {
@@ -199,14 +227,7 @@ func (h *GitHubHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 	h.installs.SetInstallationID(req.InstallationID)
 
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"data": github.ConnectionStatus{
-			Connected:      true,
-			AccountLogin:   accountLogin,
-			AvatarURL:      "https://github.com/" + accountLogin + ".png",
-			InstallationID: req.InstallationID,
-		},
-	})
+	handler.WriteJSON(w, http.StatusOK, connectResponse{Message: "已连接", Data: connectedTo(accountLogin, req.InstallationID)})
 }
 
 // findOwnerInstallation 在 App 的全部安装里找 App 所有者名下的那个
@@ -269,7 +290,7 @@ func (h *GitHubHandler) Repos(w http.ResponseWriter, r *http.Request) {
 	// 从 GitHub API 获取仓库列表
 	repos, err := h.ghClient.ListRepos(r.Context(), inst.InstallationID)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "获取仓库列表失败: "+err.Error())
+		handler.WriteInternalError(w, "获取仓库列表失败", err)
 		return
 	}
 
@@ -284,71 +305,36 @@ func (h *GitHubHandler) Repos(w http.ResponseWriter, r *http.Request) {
 		configMap[c.Repo] = c.MappingEnabled
 	}
 
+	services, err := h.querySvc.ListRepoServices(r.Context())
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "获取仓库对应的服务失败")
+		return
+	}
+	byRepo := make(map[string][]repoServiceRef)
+	for _, s := range services {
+		byRepo[s.Repo] = append(byRepo[s.Repo], repoServiceRef{Namespace: s.Namespace, Name: s.Service})
+	}
+
+	commits := h.lastCommits(r.Context(), repos)
+
 	// 组合结果
-	result := make([]github.AuthorizedRepo, len(repos))
+	result := make([]repoView, len(repos))
 	for i, repo := range repos {
-		result[i] = github.AuthorizedRepo{
-			Repository:     repo,
-			MappingEnabled: configMap[repo.FullName],
+		v := repoView{
+			AuthorizedRepo:   github.AuthorizedRepo{Repository: repo, MappingEnabled: configMap[repo.FullName]},
+			Services:         byRepo[repo.FullName],
+			LastCommitStatus: lastCommitUnavailable,
 		}
+		if v.Services == nil {
+			v.Services = []repoServiceRef{}
+		}
+		if c, ok := commits[repo.FullName]; ok {
+			v.LastCommit, v.LastCommitStatus = repoLastCommitOf(c), lastCommitOK
+		}
+		result[i] = v
 	}
 
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"data": result,
 	})
-}
-
-// RepoSubRoute 路由分发 /api/github/repos/{owner}/{repo}/{action}
-func (h *GitHubHandler) RepoSubRoute(w http.ResponseWriter, r *http.Request) {
-	path := r.URL.Path
-	if strings.HasSuffix(path, "/dirs") {
-		h.RepoDirs(w, r)
-	} else {
-		handler.WriteError(w, http.StatusNotFound, "未知的路由")
-	}
-}
-
-// RepoDirs GET /api/github/repos/:repo/dirs — 获取仓库顶层目录
-func (h *GitHubHandler) RepoDirs(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
-	repo := extractRepoFromPath(r.URL.Path, "/api/github/repos/", "/dirs")
-	if repo == "" {
-		handler.WriteError(w, http.StatusBadRequest, "缺少仓库名")
-		return
-	}
-
-	dirs, err := h.ghClient.ListTopDirs(r.Context(), repo, "")
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "获取目录失败: "+err.Error())
-		return
-	}
-
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"data": dirs,
-	})
-}
-
-// extractRepoFromPath 从 URL 路径中提取仓库名
-// 例如：/api/github/repos/example-org/shop/mapping → "example-org/shop"
-func extractRepoFromPath(path, prefix, suffix string) string {
-	if !strings.HasPrefix(path, prefix) {
-		return ""
-	}
-	rest := strings.TrimPrefix(path, prefix)
-	if suffix != "" {
-		idx := strings.LastIndex(rest, suffix)
-		if idx >= 0 {
-			rest = rest[:idx]
-		}
-	}
-	// rest should be "owner/repo"
-	parts := strings.SplitN(rest, "/", 3)
-	if len(parts) < 2 {
-		return ""
-	}
-	return parts[0] + "/" + parts[1]
 }

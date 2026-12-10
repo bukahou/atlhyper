@@ -1,0 +1,174 @@
+package settings
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/github"
+)
+
+// repoView 仓库列表的一行：授权信息 + 对应的服务 + 最近一次提交
+type repoView struct {
+	github.AuthorizedRepo
+	Services         []repoServiceRef `json:"services"`
+	LastCommit       *repoLastCommit  `json:"lastCommit,omitempty"`
+	LastCommitStatus string           `json:"lastCommitStatus"` // ok / unavailable（GitHub 没返回，比如限流）
+}
+
+// repoLastCommit 列表里的最近一次提交：说明只给标题行（与列提交的工具同一条截短规则），正文可能长达几万字
+type repoLastCommit struct {
+	SHA    string    `json:"sha"`
+	Title  string    `json:"title"`
+	Author string    `json:"author"`
+	Date   time.Time `json:"date"`
+}
+
+func repoLastCommitOf(c github.Commit) *repoLastCommit {
+	title, _ := c.ShortTitle()
+	return &repoLastCommit{SHA: c.SHA, Title: title, Author: c.Author, Date: c.Date}
+}
+
+type repoServiceRef struct {
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+}
+
+const (
+	lastCommitOK          = "ok"
+	lastCommitUnavailable = "unavailable"
+
+	// 取最近提交：每个仓库一次请求，并发上限与总时限都小，仓库多时不拖慢整个列表
+	lastCommitConcurrency = 4
+	lastCommitTimeout     = 5 * time.Second
+
+	maxServicesPerRepo  = 50
+	maxRepoServicesBody = 16 << 10
+)
+
+// lastCommits 并发取每个仓库默认分支的最近一次提交；取不到的不在结果里
+func (h *GitHubHandler) lastCommits(ctx context.Context, repos []github.Repository) map[string]github.Commit {
+	ctx, cancel := context.WithTimeout(ctx, lastCommitTimeout)
+	defer cancel()
+
+	var (
+		mu  sync.Mutex
+		wg  sync.WaitGroup
+		out = make(map[string]github.Commit, len(repos))
+		sem = make(chan struct{}, lastCommitConcurrency)
+	)
+	for _, repo := range repos {
+		wg.Add(1)
+		go func(repo github.Repository) {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			defer func() { <-sem }()
+			commits, err := h.ghClient.ListCommits(ctx, repo.FullName, repo.DefaultBranch, 1)
+			if err != nil {
+				githubLog.Warn("取最近一次提交失败", "repo", repo.FullName, "err", err)
+				return
+			}
+			if len(commits) == 0 {
+				return
+			}
+			mu.Lock()
+			out[repo.FullName] = commits[0]
+			mu.Unlock()
+		}(repo)
+	}
+	wg.Wait()
+	return out
+}
+
+var (
+	// GitHub 的账号名与仓库名：字母、数字、短横线、下划线、点
+	githubNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,100}$`)
+	// K8s 的命名空间与 Service 名（DNS-1123 label）
+	dnsLabelPattern = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
+)
+
+type setRepoServicesRequest struct {
+	Services *[]repoServiceRef `json:"services"`
+}
+
+// SetRepoServices PUT /api/github/repos/{owner}/{repo}/services — 把一个仓库对应的服务整组换掉
+func (h *GitHubHandler) SetRepoServices(w http.ResponseWriter, r *http.Request) {
+	owner, name := r.PathValue("owner"), r.PathValue("repo")
+	if !githubNamePattern.MatchString(owner) || !githubNamePattern.MatchString(name) {
+		handler.WriteError(w, http.StatusBadRequest, "仓库名不合法")
+		return
+	}
+
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRepoServicesBody))
+	dec.DisallowUnknownFields()
+	var req setRepoServicesRequest
+	if err := dec.Decode(&req); err != nil || req.Services == nil {
+		handler.WriteError(w, http.StatusBadRequest, "请求体要是 {\"services\": [{\"namespace\", \"name\"}]}")
+		return
+	}
+	if len(*req.Services) > maxServicesPerRepo {
+		handler.WriteError(w, http.StatusBadRequest, "一个仓库最多对应 50 个服务")
+		return
+	}
+
+	seen := make(map[repoServiceRef]bool)
+	services := make([]database.RepoService, 0, len(*req.Services))
+	refs := make([]repoServiceRef, 0, len(*req.Services))
+	for _, s := range *req.Services {
+		if !dnsLabelPattern.MatchString(s.Namespace) || !dnsLabelPattern.MatchString(s.Name) {
+			handler.WriteError(w, http.StatusBadRequest, "命名空间和服务名要是小写字母、数字和短横线")
+			return
+		}
+		if seen[s] {
+			continue
+		}
+		seen[s] = true
+		services = append(services, database.RepoService{Namespace: s.Namespace, Service: s.Name})
+		refs = append(refs, s)
+	}
+
+	if ok := h.repoAuthorized(w, r, owner+"/"+name); !ok {
+		return
+	}
+	if err := h.opsSvc.ReplaceRepoServices(r.Context(), owner+"/"+name, services); err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "保存失败")
+		return
+	}
+	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{"services": refs})
+}
+
+// repoAuthorized 仓库在 GitHub 连接的授权范围内（与设置页列出的是同一份）；不在或还没连上时已写出 404
+// （范围外的登记在页面上看不到、也删不掉）
+func (h *GitHubHandler) repoAuthorized(w http.ResponseWriter, r *http.Request, fullName string) bool {
+	inst, err := h.querySvc.GetGitHubInstallation(r.Context())
+	if err != nil {
+		handler.WriteInternalError(w, "读取 GitHub 连接失败", err)
+		return false
+	}
+	if inst == nil {
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "还没有连上 GitHub")
+		return false
+	}
+	repos, err := h.ghClient.ListRepos(r.Context(), inst.InstallationID)
+	if err != nil {
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "暂时取不到 GitHub 的仓库列表")
+		return false
+	}
+	for _, repo := range repos {
+		if strings.EqualFold(repo.FullName, fullName) {
+			return true
+		}
+	}
+	handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个仓库不在 GitHub 连接的授权范围内")
+	return false
+}

@@ -3,8 +3,10 @@
 package baseline
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
+	"reflect"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -21,9 +23,9 @@ func makeOTelSnapshot() *cluster.OTelSnapshot {
 		// APM 服务指标
 		APMServices: []apm.APMService{
 			// 异常：error_rate = 1-0.82 = 0.18 > 15%, P99 = 6000 > 5000ms
-			{Name: "api-gateway", Namespace: "default", SuccessRate: 0.82, P99Ms: 6000, RPS: 150},
+			{Name: "api-gateway", Namespace: "default", SpanCount: 135000, SuccessRate: 0.82, P99Ms: 6000, RPS: 150},
 			// 正常
-			{Name: "user-svc", Namespace: "default", SuccessRate: 0.99, P99Ms: 200, RPS: 80},
+			{Name: "user-svc", Namespace: "default", SpanCount: 72000, SuccessRate: 0.99, P99Ms: 200, RPS: 80},
 		},
 		// APM 拓扑
 		APMTopology: &apm.Topology{
@@ -35,9 +37,12 @@ func makeOTelSnapshot() *cluster.OTelSnapshot {
 				{Source: "api-gateway", Target: "user-svc", CallCount: 1000, AvgMs: 50, ErrorRate: 0.02},
 			},
 		},
-		// 日志摘要
+		// 日志摘要（含按服务的错误数）
 		LogsSummary: &log.Summary{
 			SeverityCounts: map[string]int64{"ERROR": 600, "WARN": 200, "INFO": 5000},
+			ServiceErrors: []log.ServiceErrorCount{
+				{Namespace: "default", Service: "api-gateway", Count: 2},
+			},
 		},
 		// OTel Node 指标（磁盘 + PSI）
 		MetricsNodes: []metrics.NodeMetrics{
@@ -78,6 +83,31 @@ func TestExtractAPMMetrics(t *testing.T) {
 	assertMetric(t, usMetrics, "apm_rps", 80)
 }
 
+// 窗口里请求太少（几个健康检查）时 P99 只是最慢那一两个请求，不出 P99 的点；请求量与错误率照出
+func TestExtractAPMMetrics_FewRequestsOnlyRPS(t *testing.T) {
+	otel := &cluster.OTelSnapshot{APMServices: []apm.APMService{
+		{Name: "gw", Namespace: "web", SpanCount: 2, SuccessRate: 0.5, P99Ms: 0.28, RPS: 0.00222},
+		{Name: "api", Namespace: "web", SpanCount: aiops.MinServiceRequests - 1, SuccessRate: 0.9, P99Ms: 150, RPS: 0.03},
+		{Name: "busy", Namespace: "web", SpanCount: aiops.MinServiceRequests, SuccessRate: 0.9, P99Ms: 160, RPS: 0.04},
+	}}
+	points := extractAPMMetrics(otel)
+	for _, name := range []string{"gw", "api"} {
+		m := indexPoints(points, "web/service/"+name)
+		if _, ok := m[aiops.MetricAPMP99Latency]; ok {
+			t.Errorf("%s 请求不到 %d 个，不该出 P99：%v", name, aiops.MinServiceRequests, m)
+		}
+		if _, ok := m["apm_error_rate"]; ok {
+			t.Errorf("%s 请求不到 %d 个，不该出错误率：%v", name, aiops.MinServiceRequests, m)
+		}
+		if _, ok := m["apm_rps"]; !ok {
+			t.Errorf("%s 请求量照出：%v", name, m)
+		}
+	}
+	busy := indexPoints(points, "web/service/busy")
+	assertMetric(t, busy, aiops.MetricAPMP99Latency, 160)
+	assertMetricApprox(t, busy, "apm_error_rate", 0.1)
+}
+
 func TestExtractAPMMetrics_NilOTel(t *testing.T) {
 	points := extractAPMMetrics(nil)
 	if len(points) != 0 {
@@ -104,6 +134,145 @@ func TestExtractLogMetrics(t *testing.T) {
 	assertMetric(t, globalMetrics, "log_error_count", 600)
 	assertMetric(t, globalMetrics, "log_warn_count", 200)
 
+	// 服务级指标（来自按服务的错误数）
+	gwMetrics := indexPoints(points, "default/service/api-gateway")
+	assertMetric(t, gwMetrics, "log_error_count", 2)
+}
+
+// 按服务的错误数落在各服务实体上（log_error_count），与集群级计数互不依赖
+func TestExtractLogMetrics_ServiceErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		summary *log.Summary
+		want    map[string]float64 // 服务实体键 → log_error_count
+	}{
+		{
+			name: "按服务的错误数落在各服务实体上",
+			summary: &log.Summary{
+				SeverityCounts: map[string]int64{"ERROR": 45},
+				ServiceErrors: []log.ServiceErrorCount{
+					{Namespace: "shop", Service: "checkout", Count: 42},
+					{Namespace: "jobs", Service: "worker", Count: 3},
+				},
+			},
+			want: map[string]float64{"shop/service/checkout": 42, "jobs/service/worker": 3},
+		},
+		{
+			name:    "旧版 Agent 不带按服务的计数：不发，也不出错",
+			summary: &log.Summary{SeverityCounts: map[string]int64{"ERROR": 7}},
+			want:    map[string]float64{},
+		},
+		{
+			name:    "没有服务出错",
+			summary: &log.Summary{SeverityCounts: map[string]int64{"ERROR": 7}, ServiceErrors: []log.ServiceErrorCount{}},
+			want:    map[string]float64{},
+		},
+		{
+			name:    "条数为 0 不发（与集群级计数一致）",
+			summary: &log.Summary{ServiceErrors: []log.ServiceErrorCount{{Namespace: "shop", Service: "checkout", Count: 0}}},
+			want:    map[string]float64{},
+		},
+		{
+			name:    "没有集群级计数也照发按服务的",
+			summary: &log.Summary{ServiceErrors: []log.ServiceErrorCount{{Namespace: "shop", Service: "checkout", Count: 5}}},
+			want:    map[string]float64{"shop/service/checkout": 5},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := serviceLogErrorCounts(t, extractLogMetrics(&cluster.OTelSnapshot{LogsSummary: tt.summary}))
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("服务级 log_error_count = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// 同一个服务的日志指标与 APM 指标落在同一个实体上：两边都按 aiops.EntityKey(命名空间, "service", 服务名) 拼，
+// 命名空间为空时也一样（落到集群级占位）；对不上 K8s Service 的服务两边都照常发出，⛔ 另做映射或丢弃
+func TestExtractLogMetrics_ServiceKeyMatchesAPM(t *testing.T) {
+	tests := []struct {
+		name      string
+		namespace string
+	}{
+		{"有命名空间", "shop"},
+		{"命名空间为空", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			otel := &cluster.OTelSnapshot{
+				APMServices: []apm.APMService{{Name: "checkout", Namespace: tt.namespace, SuccessRate: 0.99}},
+				LogsSummary: &log.Summary{ServiceErrors: []log.ServiceErrorCount{
+					{Namespace: tt.namespace, Service: "checkout", Count: 9},
+				}},
+			}
+			apmKeys := map[string]bool{}
+			for _, p := range extractAPMMetrics(otel) {
+				apmKeys[p.EntityKey] = true
+			}
+			logKeys := serviceLogErrorCounts(t, extractLogMetrics(otel))
+			if len(apmKeys) != 1 || len(logKeys) != 1 {
+				t.Fatalf("APM 实体 %v，日志实体 %v，各应只有一个", apmKeys, logKeys)
+			}
+			for key := range logKeys {
+				if !apmKeys[key] {
+					t.Errorf("日志实体键 %q 与 APM 实体键 %v 不一致", key, apmKeys)
+				}
+			}
+		})
+	}
+}
+
+// 快照按 JSON 从 Agent 传来：旧版 Agent 没有 serviceErrors，照常解出、照常提取集群级指标，不发服务级；
+// 新版 Agent 的字段名是 camelCase
+func TestExtractLogMetrics_AgentPayload(t *testing.T) {
+	tests := []struct {
+		name    string
+		payload string
+		want    map[string]float64 // 服务实体键 → log_error_count
+	}{
+		{
+			name:    "旧版 Agent",
+			payload: `{"logsSummary":{"totalEntries":120,"severityCounts":{"ERROR":7},"topServices":[],"latestAt":"2026-11-20T09:00:00Z"}}`,
+			want:    map[string]float64{},
+		},
+		{
+			name: "新版 Agent",
+			payload: `{"logsSummary":{"totalEntries":120,"severityCounts":{"ERROR":7},"topServices":[],"latestAt":"2026-11-20T09:00:00Z",` +
+				`"serviceErrors":[{"namespace":"shop","service":"checkout","count":5}]}}`,
+			want: map[string]float64{"shop/service/checkout": 5},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var otel cluster.OTelSnapshot
+			if err := json.Unmarshal([]byte(tt.payload), &otel); err != nil {
+				t.Fatalf("快照应能解出: %v", err)
+			}
+			points := extractLogMetrics(&otel)
+			assertMetric(t, indexPoints(points, "_cluster/logs/global"), "log_error_count", 7)
+			if got := serviceLogErrorCounts(t, points); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("服务级 log_error_count = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// serviceLogErrorCounts 取出落在服务实体上的日志指标（实体键 → 值）；服务实体上只该有 log_error_count
+func serviceLogErrorCounts(t *testing.T, points []aiops.MetricDataPoint) map[string]float64 {
+	t.Helper()
+	got := map[string]float64{}
+	for _, p := range points {
+		if aiops.ExtractEntityType(p.EntityKey) != "service" {
+			continue
+		}
+		if p.MetricName != "log_error_count" {
+			t.Errorf("服务实体 %s 上出现了 %s", p.EntityKey, p.MetricName)
+			continue
+		}
+		got[p.EntityKey] = p.Value
+	}
+	return got
 }
 
 func TestExtractLogMetrics_NilOTel(t *testing.T) {
@@ -305,5 +474,30 @@ func assertMetricApprox(t *testing.T, metrics map[string]float64, name string, e
 func dumpPoints(points []aiops.MetricDataPoint) {
 	for _, p := range points {
 		fmt.Printf("  entity=%s metric=%s value=%.2f\n", p.EntityKey, p.MetricName, p.Value)
+	}
+}
+
+// 运行时：协程、堆、占满的连接池个数落在服务实体上；没上报的项不出点
+func TestExtractRuntimeMetrics(t *testing.T) {
+	g, h, used, max, pending := 120.0, 5e8, 10.0, 10.0, 2.0
+	otel := &cluster.OTelSnapshot{RuntimeNow: []apm.ServiceRuntimeNow{
+		{Service: "web", Namespace: "shop", Goroutines: &g, HeapBytes: &h, Pools: []apm.RuntimePoolNow{
+			{Name: "orders", Used: &used, Max: &max, Pending: &pending},
+			{Name: "users", Used: &used},
+		}},
+		{Service: "api", Namespace: "shop"},
+	}}
+	got := map[string]float64{}
+	for _, p := range extractRuntimeMetrics(otel) {
+		if p.EntityKey != "shop/service/web" {
+			t.Fatalf("只有上报了的服务出点：%+v", p)
+		}
+		got[p.MetricName] = p.Value
+	}
+	if len(got) != 3 || got["runtime_goroutines"] != 120 || got["runtime_heap_bytes"] != 5e8 || got["db_pool_saturated"] != 1 {
+		t.Errorf("%v", got)
+	}
+	if aiops.AbsoluteThresholds["db_pool_saturated"] != 1 {
+		t.Error("有一个池占满就触线")
 	}
 }

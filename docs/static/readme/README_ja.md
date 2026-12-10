@@ -195,27 +195,30 @@ Agent ──▶ 定期ハートビート ──▶ Master（接続状態維持�
 export MASTER_ADMIN_USERNAME=admin
 export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
+export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 cd cmd/atlhyper_master_v2
 go run main.go
 # Gateway: :8080, AgentSDK: :8081
 ```
 
-**2. Agent 起動（K8s クラスター内）**
-```bash
-# クラスター ID は自動検出（kube-system UID）、環境変数で指定も可能
-export AGENT_MASTER_URL=http://<MASTER_IP>:8081
-# export AGENT_CLUSTER_ID=my-cluster  # オプション、デフォルトは自動検出
-
-cd cmd/atlhyper_agent_v2
-go run main.go
-```
-
-**3. Web 起動**
+**2. Web 起動**
 ```bash
 cd atlhyper_web
 npm install && npm run dev
 # アクセス: http://localhost:3000
+```
+
+**3. クラスターを登録して Agent 起動（K8s クラスター内）**
+
+管理者でログインし、「管理 → クラスター」でクラスター ID を登録してからトークンを発行する（表示は一度だけ）。トークンがないと Agent は起動しない。
+```bash
+export AGENT_MASTER_URL=http://<MASTER_IP>:8081
+export AGENT_CLUSTER_ID=my-cluster          # 登録したクラスター ID と完全に一致させる
+export AGENT_MASTER_TOKEN=<発行されたトークン>
+
+cd cmd/atlhyper_agent_v2
+go run main.go
 ```
 
 ### 設定リファレンス
@@ -226,23 +229,40 @@ npm install && npm run dev
 |------|------|-----------|------|
 | `MASTER_ADMIN_USERNAME` | はい | - | 管理者ユーザー名 |
 | `MASTER_ADMIN_PASSWORD` | はい | - | 管理者パスワード |
-| `MASTER_JWT_SECRET` | はい | - | JWT 署名キー |
+| `MASTER_JWT_SECRET` | はい | - | JWT 署名キー。32 バイト以上 |
+| `MASTER_ENCRYPTION_KEY` | はい | - | 保存済み認証情報（モデルの API キー、通知設定）の暗号化キー。32 バイト以上 |
+| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | いいえ | - | `MASTER_ENCRYPTION_KEY` のローテーション中に復号にのみ使う旧キー（カンマ区切り）。起動時に現在のキーで再暗号化される |
+| `MASTER_SESSION_ACCESS_TTL` | いいえ | `15m` | Web のアクセストークンの有効期間。画面がリフレッシュトークン（`HttpOnly` Cookie）でバックグラウンド更新するため、使い続けている間はログアウトされません（1 分〜1 時間） |
+| `MASTER_SESSION_IDLE_TIMEOUT` | いいえ | `168h` | この期間使われなかったログインは期限切れ（10 分以上、`MASTER_SESSION_MAX_LIFETIME` 以下） |
+| `MASTER_SESSION_MAX_LIFETIME` | いいえ | `720h` | どれだけ使っていても、この期間を過ぎたら再ログインが必要（最長 1 年）。ログアウトやアカウント停止でログインは即座に無効になります |
 | `MASTER_GATEWAY_PORT` | いいえ | `8080` | Web/API ポート |
 | `MASTER_AGENTSDK_PORT` | いいえ | `8081` | Agent データポート |
+| `MASTER_MCP_PORT` | いいえ | `0` | 外部の AI クライアント向け MCP エンドポイントのポート（`/mcp`、Streamable HTTP、読み取り専用ツール）。`0` で無効。すべてのリクエストにサービスアカウントのアクセストークン（管理 → サービスアカウントで発行）、または `MASTER_MCP_OAUTH_*` 設定時はその認可サーバーが発行したアクセストークンが必要 |
+| `MASTER_MCP_RATE_LIMIT_PER_MINUTE` | いいえ | `120` | サービスアカウントのトークンごと / メンバーごとの 1 分あたりの MCP リクエスト数 |
+| `MASTER_MCP_MAX_RESULT_CHARS` | いいえ | `20000` | MCP ツール結果 1 件の最大文字数。超過分は切り詰めてフラグを付ける |
+| `MASTER_MCP_OAUTH_ISSUER` | いいえ | - | MCP エンドポイントが受け入れる OAuth 認可サーバーの発行者（RFC 9068 の JWT アクセストークン、`RS256`、スコープ `read`）。`MASTER_MCP_OAUTH_*` の 3 つはすべて設定するか、どれも設定しないかのどちらか。設定すると、Claude Code などの MCP クライアントはサービスアカウントのトークンなしで、ログインして許可するだけで接続できる。トークンの `iss` はこの値と完全に一致する必要がある。トークンの `iss` + `sub` は Web ログインで作られた外部 ID（`MASTER_OIDC_ISSUER`、同じ値）と一致する必要があるため、先に同じ ID で Web に一度ログインしておく。ツールはそのメンバーの現在のロールに従い、メンバーが存在しないか無効の場合は拒否される |
+| `MASTER_MCP_OAUTH_JWKS_URL` | いいえ | - | その発行者の公開鍵セット（JWKS）の URL（`https`）。鍵のキャッシュは最長 1 時間 |
+| `MASTER_MCP_OAUTH_RESOURCE` | いいえ | - | この MCP エンドポイントのリソース識別子。クライアントが接続する URL そのもの（例：`https://mcp.example.com/mcp`、末尾スラッシュなし）。トークンの `aud` はこれである必要がある。保護リソースメタデータ（RFC 9728）は `/.well-known/oauth-protected-resource/<パス>` と `/.well-known/oauth-protected-resource` で提供 |
 | `MASTER_PUBLIC_URL` | いいえ | - | ユーザーがブラウザで本システムを開くアドレス（例：`https://atlhyper.example.com`）。通知にインシデントページへのリンクを付けるために使用。未設定の場合、通知にリンクは付きません |
 | `MASTER_TIMEZONE` | いいえ | `UTC` | 通知メッセージ内の時刻を表示するタイムゾーン（IANA 名、例：`Asia/Tokyo`）。保存と API は常に UTC。不正な値の場合は UTC で表示 |
-| `MASTER_AGENT_AUTH_MODE` | いいえ | `warn` | Agent トークン認証モード：`off` / `warn`（有効なトークンのないリクエストも受け付け、警告を記録）/ `enforce`（拒否）。それ以外の値は起動失敗 |
+| `MASTER_AGENT_AUTH_MODE` | いいえ | `enforce` | Agent トークン認証モード：`off` / `warn`（有効なトークンのないリクエストも受け付け、警告を記録）/ `enforce`（拒否）。それ以外の値は起動失敗 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | いいえ | `256` | スナップショット 1 件のサイズ上限（MB、圧縮前後の両方に適用） |
 | `MASTER_LOG_LEVEL` | いいえ | `info` | ログレベル |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | AtlHyper 自身のトレースとランタイム指標の送信先 OTLP アドレス（OpenTelemetry の標準変数）。未設定だと「AI アプリ」やサービスの「ランタイム」に AtlHyper 自身は表示されません |
+| `MASTER_PPROF_PORT` | いいえ | `0` | `/debug/pprof/` だけを公開するポート。Agent が Master 自身のプロファイルを必要時に取得するために使います。`0` で無効 |
+| `MASTER_AI_GITHUB_PRIVATE_REPOS` | いいえ | - | AI の GitHub ツールが読めるプライベートリポジトリ（`owner/repo`、カンマ区切り）。空 = 公開リポジトリのみ。認証情報を含むリポジトリは入れないでください |
 
 #### Agent 環境変数
 
 | 変数 | 必須 | デフォルト | 説明 |
 |------|------|-----------|------|
 | `AGENT_MASTER_URL` | はい | - | Master AgentSDK アドレス |
-| `AGENT_MASTER_TOKEN` | いいえ | - | Master が発行するクラスタートークン（管理者がクラスターレジストリで発行）。すべてのリクエストに `Authorization: Bearer` として付与。Master が `enforce` モードの場合は必須。認証情報として扱うこと |
+| `AGENT_MASTER_TOKEN` | はい | - | Master が発行するクラスタートークン（管理者がクラスターレジストリで発行）。すべてのリクエストに `Authorization: Bearer` として付与。未設定の場合 Agent は起動しない。認証情報として扱うこと |
 | `AGENT_CLUSTER_ID` | いいえ | 自動検出 | クラスター固有識別子（デフォルトは kube-system UID を使用） |
 | `AGENT_CLICKHOUSE_DSN` | いいえ | - | ClickHouse 接続アドレス（OTel クエリを有効化） |
+| `AGENT_PROBE_INTERVAL` | いいえ | `30s` | 外部プローブが期限の来たドメインを確認する間隔（ドメインごとの間隔は Master で設定、最短 30 秒） |
+| `AGENT_PROBE_TIMEOUT` | いいえ | `10s` | 1 回のプローブの上限 |
+| `AGENT_PROBE_CONFIG_INTERVAL` | いいえ | `60s` | Master からプローブ設定を取得し、ルートを読み直す間隔 |
 
 ---
 
@@ -283,7 +303,7 @@ atlhyper/
 ├── model_v3/               # 共有モデル (cluster/agent/metrics/slo/command/apm/log)
 ├── common/                 # ユーティリティ (logger/crypto/gzip)
 ├── cmd/                    # エントリーポイント
-└── docs/                   # ドキュメント
+└── docs/                   # スクリーンショットと翻訳
 ```
 
 ---

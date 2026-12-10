@@ -7,6 +7,18 @@
 package gateway
 
 import (
+	"AtlHyper/atlhyper_master_v2/actions"
+	"AtlHyper/atlhyper_master_v2/alertcond"
+	"AtlHyper/atlhyper_master_v2/capacity"
+	"AtlHyper/atlhyper_master_v2/codechanges"
+	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/atlhyper_master_v2/entrypath"
+	"AtlHyper/atlhyper_master_v2/errorgroups"
+	"AtlHyper/atlhyper_master_v2/incidentflow"
+	"AtlHyper/atlhyper_master_v2/podmetrics"
+	"AtlHyper/atlhyper_master_v2/postmortem"
+	"AtlHyper/atlhyper_master_v2/probes"
+	"AtlHyper/atlhyper_master_v2/profiles"
 	"context"
 	"fmt"
 	"net/http"
@@ -15,7 +27,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/deployer"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	adminHandler "AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master_v2/gateway/handler/aiops"
 	"AtlHyper/atlhyper_master_v2/github"
@@ -30,27 +42,62 @@ var serverLog = logger.Module("Gateway")
 type Server struct {
 	port           int
 	service        service.Service
+	sessions       Sessions
 	database       *database.DB
 	aiService      ai.AIService
 	analyzeTrigger aiopsHandler.AnalyzeTrigger
 	ghClient       github.Client
-	deployer       deployer.Deployer
 	oidc           *oidc.Module
 	notifyTester   adminHandler.NotifyTester
-	httpServer     *http.Server
+	planner        actions.Planner
+	autonomy       actions.AutonomySettings
+	writing        handler.WritingLanguageSettings
+	conditions     alertcond.Conditions
+	detectors      detector.Switches
+	profiles       profiles.Profiles
+	capacity       capacity.Capacity
+	errorGroups    errorgroups.ErrorGroups
+	codeChanges    codechanges.CodeChanges
+	probes         probes.Probes
+	entryPaths     entrypath.EntryPaths
+	postmortems    postmortem.Postmortems
+	incidentFlow   incidentflow.Owners
+	podMetrics     podmetrics.PodMetrics
+	auditRetention time.Duration
+	// conversationRetention AI 对话多久没再提问就删
+	conversationRetention time.Duration
+	httpServer            *http.Server
 }
 
 // Config Server 配置
 type Config struct {
 	Port           int
 	Service        service.Service
+	Sessions       Sessions // 网页登录的会话（必填）
 	Database       *database.DB
 	AIService      ai.AIService                // 可选，nil 表示 AI 功能未启用
 	AnalyzeTrigger aiopsHandler.AnalyzeTrigger // 可选，nil 表示深度分析未启用
 	GitHubClient   github.Client               // 可选，nil 表示 GitHub 集成未配置
-	Deployer       deployer.Deployer           // 可选，nil 表示 Deployer 未启用
 	OIDC           *oidc.Module                // 可选，nil 表示外部身份登录未启用
 	NotifyTester   adminHandler.NotifyTester   // 可选，nil 表示接收人测试发送不可用
+	Planner        actions.Planner             // 可选，nil 表示方案功能没有接上
+	Autonomy       actions.AutonomySettings    // 可选，nil 表示档位设置没有接上
+	// WritingLanguage 后台调查与复盘的写作语言；nil 表示没有接上
+	WritingLanguage handler.WritingLanguageSettings
+	Conditions      alertcond.Conditions    // 可选，nil 表示告警条件没有接上
+	Detectors       detector.Switches       // 可选，nil 表示自带检测的开关没有接上
+	Profiles        profiles.Profiles       // 可选，nil 表示按需剖析没有接上
+	Capacity        capacity.Capacity       // 可选，nil 表示容量没有接上
+	ErrorGroups     errorgroups.ErrorGroups // 可选，nil 表示错误合并没有接上
+	CodeChanges     codechanges.CodeChanges // 可选，nil 表示代码改动没有接上
+	Probes          probes.Probes           // 可选，nil 表示外部探测没有接上
+	EntryPaths      entrypath.EntryPaths    // 可选，nil 表示入口路径没有接上
+	Postmortems     postmortem.Postmortems  // 可选，nil 表示复盘没有接上
+	IncidentFlow    incidentflow.Owners     // 可选，nil 表示事件处理流程没有接上
+	PodMetrics      podmetrics.PodMetrics   // 可选，nil 表示 Pod 的资源曲线没有接上
+	AuditRetention  time.Duration           // 审计记录保留多久（审计页照着说；<= 0 表示不清理）
+	// ConversationRetention AI 对话多久没再提问就删（提问页照着说；<= 0 表示不清理）
+	ConversationRetention time.Duration
 }
 
 // NewServer 创建 Server
@@ -58,22 +105,55 @@ func NewServer(cfg Config) *Server {
 	return &Server{
 		port:           cfg.Port,
 		service:        cfg.Service,
+		sessions:       cfg.Sessions,
 		database:       cfg.Database,
 		aiService:      cfg.AIService,
 		analyzeTrigger: cfg.AnalyzeTrigger,
 		ghClient:       cfg.GitHubClient,
-		deployer:       cfg.Deployer,
 		oidc:           cfg.OIDC,
 		notifyTester:   cfg.NotifyTester,
+		planner:        cfg.Planner,
+		autonomy:       cfg.Autonomy,
+		writing:        cfg.WritingLanguage,
+		conditions:     cfg.Conditions,
+		detectors:      cfg.Detectors,
+		profiles:       cfg.Profiles,
+		capacity:       cfg.Capacity,
+		errorGroups:    cfg.ErrorGroups,
+		codeChanges:    cfg.CodeChanges,
+		probes:         cfg.Probes,
+		entryPaths:     cfg.EntryPaths,
+		postmortems:    cfg.Postmortems,
+		incidentFlow:   cfg.IncidentFlow,
+		podMetrics:     cfg.PodMetrics,
+		auditRetention: cfg.AuditRetention,
+
+		conversationRetention: cfg.ConversationRetention,
 	}
 }
 
 // Start 启动 Server
 func (s *Server) Start() error {
 	// 使用 Router 统一管理路由（见 routes.go）
-	router := NewRouter(s.service, s.database, s.aiService, s.analyzeTrigger, s.ghClient, s.deployer)
+	router := NewRouter(s.service, s.database, s.aiService, s.analyzeTrigger, s.ghClient, s.sessions)
 	router.SetOIDC(s.oidc)
 	router.SetNotifyTester(s.notifyTester)
+	router.SetPlanner(s.planner)
+	router.SetAutonomy(s.autonomy)
+	router.SetWritingLanguage(s.writing)
+	router.SetConditions(s.conditions)
+	router.SetDetectors(s.detectors)
+	router.SetProfiles(s.profiles)
+	router.SetCapacity(s.capacity)
+	router.SetErrorGroups(s.errorGroups)
+	router.SetCodeChanges(s.codeChanges)
+	router.SetProbes(s.probes)
+	router.SetEntryPaths(s.entryPaths)
+	router.SetPostmortems(s.postmortems)
+	router.SetIncidentFlow(s.incidentFlow)
+	router.SetPodMetrics(s.podMetrics)
+	router.SetAuditRetention(s.auditRetention)
+	router.SetConversationRetention(s.conversationRetention)
 
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),

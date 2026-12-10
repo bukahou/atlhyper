@@ -1,1 +1,0 @@
-export { DaemonSetDetailModal } from "./DaemonSetDetailModal";

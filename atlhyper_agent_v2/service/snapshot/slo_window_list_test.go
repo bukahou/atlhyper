@@ -15,5 +15,8 @@ func TestSLOWindowConfigs_MatchSharedList(t *testing.T) {
 		if wc.key != slo.Windows[i] {
 			t.Errorf("第 %d 个窗口 = %q, want %q", i, wc.key, slo.Windows[i])
 		}
+		if wc.bucket != slo.WindowBucket(wc.key) || wc.since != slo.WindowDuration(wc.key) {
+			t.Errorf("%s 的长度 / 格宽 %v / %v，共享的是 %v / %v", wc.key, wc.since, wc.bucket, slo.WindowDuration(wc.key), slo.WindowBucket(wc.key))
+		}
 	}
 }

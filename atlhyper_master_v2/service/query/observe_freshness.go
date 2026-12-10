@@ -15,52 +15,84 @@ import (
 // 各信号的陈旧阈值。
 //
 // metrics 是 Collector 主动拉取的（15 秒一轮），超过 5 分钟没数据只能是链路出问题；
-// traces / logs 由请求触发，凌晨安静一小时完全正常，阈值放宽到 15 分钟，
+// traces / logs / SLO 由请求触发，凌晨安静一小时完全正常，阈值放宽到 15 分钟，
 // 而且超了也只是 idle 而非故障。
 const (
 	metricsStaleAfter = 5 * time.Minute
 	eventStaleAfter   = 15 * time.Minute
+	// K8s 快照 Agent 几十秒推一次，两分钟没新的就是断了
+	k8sStaleAfter = 2 * time.Minute
 )
 
-// GetSignalFreshness 汇报三个信号的数据新鲜度。
+// GetSignalFreshness 汇报各信号的数据新鲜度：指标 / 链路 / 日志（Agent 查 ClickHouse 得到）、
+// SLO（SLO 时序里最近一个有流量的点）、K8s（快照的采集时间）。
 //
-// 快照缺失或旧版 Agent 未上报时，返回三个 absent 占位而不是报错 ——
+// 快照缺失或旧版 Agent 未上报时，对应的项为 absent 而不是报错 ——
 // 页面需要知道「查不到」，这本身就是有用的信息。
 func (q *OTelQuery) GetSignalFreshness(ctx context.Context, clusterID string) (*model.FreshnessResponse, error) {
-	otel, err := q.GetOTelSnapshot(ctx, clusterID)
+	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil {
 		return nil, err
 	}
-
-	var f *cluster.SignalFreshness
-	if otel != nil {
-		f = otel.Freshness
+	var otel *cluster.OTelSnapshot
+	if snap != nil {
+		otel = snap.OTel
 	}
-	if f == nil {
-		return &model.FreshnessResponse{
-			Signals: []model.SignalFreshnessItem{
-				{Signal: "metrics", Status: model.FreshnessAbsent},
-				{Signal: "traces", Status: model.FreshnessAbsent},
-				{Signal: "logs", Status: model.FreshnessAbsent},
-			},
-		}, nil
+	var f cluster.SignalFreshness
+	if otel != nil && otel.Freshness != nil {
+		f = *otel.Freshness
 	}
 
 	now := time.Now()
-	// 先判 metrics：它决定了另外两个信号的「超时」该解释为没流量还是采集异常。
+	// 先判 metrics：它决定了另外几个由请求触发的信号「超时」该解释为没流量还是采集异常。
 	// 它自己传 collectorHealthy=false —— metrics 是拉取式的，它超时没有「没人访问」
-	// 这种解释，只能是链路出了问题。
+	// 这种解释，只能是链路出了问题。K8s 快照是定时推送的，同理。
 	metrics := buildFreshnessItem("metrics", f.MetricsAt, now, metricsStaleAfter, false)
 	collectorHealthy := metrics.Status == model.FreshnessLive
+	var fetchedAt time.Time
+	if snap != nil {
+		fetchedAt = snap.FetchedAt
+	}
+	k8s := buildFreshnessItem("k8s", fetchedAt, now, k8sStaleAfter, false)
 
+	headline := model.FreshnessHeadline{Status: k8s.Status}
+	if k8s.LastDataAt != "" {
+		at := k8s.LastDataAt
+		headline.At = &at
+	}
+	var earliest *string
+	if !f.EarliestAt.IsZero() {
+		e := f.EarliestAt.UTC().Format(time.RFC3339)
+		earliest = &e
+	}
 	return &model.FreshnessResponse{
+		EarliestAt: earliest,
 		Signals: []model.SignalFreshnessItem{
 			metrics,
 			buildFreshnessItem("traces", f.TracesAt, now, eventStaleAfter, collectorHealthy),
 			buildFreshnessItem("logs", f.LogsAt, now, eventStaleAfter, collectorHealthy),
+			buildFreshnessItem("slo", latestSLOTraffic(otel), now, eventStaleAfter, collectorHealthy),
+			k8s,
 		},
 		CollectorHealthy: collectorHealthy,
+		Headline:         headline,
 	}, nil
+}
+
+// latestSLOTraffic SLO 时序里最近一个有请求的点；没有时为零值（absent）
+func latestSLOTraffic(otel *cluster.OTelSnapshot) time.Time {
+	var at time.Time
+	if otel == nil {
+		return at
+	}
+	for _, ts := range otel.SLOTimeSeries {
+		for _, p := range ts.Points {
+			if p.RPS > 0 && p.Timestamp.After(at) {
+				at = p.Timestamp
+			}
+		}
+	}
+	return at
 }
 
 // buildFreshnessItem 判定单个信号。

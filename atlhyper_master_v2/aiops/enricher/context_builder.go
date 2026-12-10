@@ -3,12 +3,13 @@
 package enricher
 
 import (
-	"AtlHyper/common/truncate"
 	slomodel "AtlHyper/model_v3/slo"
 	"fmt"
 	"math"
 	"strings"
 	"time"
+
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -42,7 +43,9 @@ func BuildIncidentContext(
 
 // buildSummary 构建事件概要
 // 异常时长与恢复观察期分开写：recovery 要观察 48h 才关闭，DurationS 一直累计到当前时刻，
-// 曾被模型当成持续时间（18 分钟的异常写成「约 2.4 小时」）
+// 曾被模型当成持续时间（18 分钟的异常写成「约 2.4 小时」）。
+// 复发过的写明最早什么时候开始、这一轮从什么时候开始（第几段到第几段）、最后一段什么时候开始、各段的起止：
+// 只给最早那次时，模型把这一轮之前不久的变更当成「比事件开始晚几个小时」排除掉；只给最后一段时又看不到这一轮第一次变坏之前的变更
 func buildSummary(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) string {
 	if inc == nil {
 		return "事件概要: 无数据"
@@ -52,16 +55,27 @@ func buildSummary(inc *database.AIOpsIncident, timeline []*database.AIOpsInciden
   ID: %s
   状态: %s | 严重度: %s
   集群: %s
-  开始时间: %s
   %s
-  峰值风险: %s（0-100） | 复发次数: %d`,
+  %s
+  峰值风险: %s | 复发次数: %d`,
 		inc.ID,
-		inc.State, inc.Severity,
+		aiops.IncidentStateLabel(inc.State), aiops.SeverityLabel(inc.Severity),
 		inc.ClusterID,
-		inc.StartedAt.Format("2006-01-02 15:04:05"),
+		describeStart(inc, timeline),
 		describeActivePeriod(inc, timeline),
-		riskScore(inc.PeakRisk), inc.Recurrence,
+		peakRiskText(inc), inc.Recurrence,
 	)
+}
+
+// stamp 交给模型的时刻（modeltime.Stamp）：证据里的时间已在 localized 里换到显示时区，按它自己的时区写、带偏移
+func stamp(t time.Time) string { return modeltime.Stamp(t, t.Location()) }
+
+// peakRiskText 峰值风险那一格：条件与自带检测开的事件按严重度定级，风险是换算的常数，不写数
+func peakRiskText(inc *database.AIOpsIncident) string {
+	if aiops.RiskBasisOf(inc.Source) == aiops.RiskBasisSeverity {
+		return "无（这起事件由告警条件或自带检测开立，按严重度定级，没有引擎打分）"
+	}
+	return riskScore(inc.PeakRisk) + "（0-100）"
 }
 
 // describeActivePeriod 「异常持续」一行 + 恢复后的当前阶段
@@ -69,17 +83,29 @@ func describeActivePeriod(inc *database.AIOpsIncident, timeline []*database.AIOp
 	end, recovered := incident.ActiveWindow(timeline)
 	inRecoveryPhase := inc.State == string(aiops.StateRecovery) || inc.State == string(aiops.StateStable)
 
+	start := inc.StartedAt
+	label, note := "异常持续", ""
+	if inc.Recurrence > 0 {
+		segments := segmentsOf(inc, timeline)
+		first := incident.RoundStart(segments)
+		start, label = modeltime.In(segments[first].StartedAt, inc.StartedAt.Location()), "这一轮异常持续"
+		if first < len(segments)-1 {
+			note = "，中间短暂恢复过，各段见上"
+		}
+	}
 	switch {
 	case recovered:
-		active := fmt.Sprintf("异常持续: %s（%s → %s）",
-			formatDuration(int64(end.Sub(inc.StartedAt).Seconds())),
-			inc.StartedAt.Format("15:04:05"), end.Format("15:04:05"))
+		active := fmt.Sprintf("%s: %s（%s → %s%s）", label,
+			formatDuration(int64(end.Sub(start).Seconds())),
+			stamp(start), modeltime.Stamp(end, start.Location()), note)
 		if inc.ResolvedAt != nil {
-			return active + fmt.Sprintf("\n  当前: 已关闭（%s）", inc.ResolvedAt.Format("2006-01-02 15:04"))
+			return active + fmt.Sprintf("\n  当前: 已关闭（%s）", stamp(*inc.ResolvedAt))
 		}
 		return active + fmt.Sprintf("\n  当前: 恢复观察期（距开始 %s；48h 内无复发才关闭）", formatDuration(inc.DurationS))
 	case inRecoveryPhase:
 		return "异常持续: 未记录（时间线中没有恢复时刻）"
+	case inc.Recurrence > 0:
+		return fmt.Sprintf("%s: %s（进行中，从 %s 起）", label, formatDuration(int64(time.Since(start)/time.Second)), stamp(start))
 	default:
 		return fmt.Sprintf("异常持续: %s（进行中）", formatDuration(inc.DurationS))
 	}
@@ -90,9 +116,9 @@ func buildRootCause(entities []*database.AIOpsIncidentEntity) string {
 	for _, e := range entities {
 		if e.Role == "root_cause" {
 			return fmt.Sprintf(`根因实体:
-  %s (角色: root_cause)
-  R_local: %s | R_final: %s（0-100）`,
-				e.EntityKey, riskScore(e.RLocal), riskScore(e.RFinal))
+  %s（角色：%s）
+  自身风险分 %s | 传播后风险分 %s（0-100）`,
+				aiops.DescribeEntity(e.EntityKey), aiops.MemberRoleLabel(e.Role), riskScore(e.RLocal), riskScore(e.RFinal))
 		}
 	}
 	return "根因实体: 未识别"
@@ -113,8 +139,8 @@ func buildEntities(entities []*database.AIOpsIncidentEntity) string {
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf("受影响实体 (%d 个):\n", total))
 	for i, e := range truncated {
-		b.WriteString(fmt.Sprintf("  %d. %-30s %-12s R=%s\n",
-			i+1, e.EntityKey, e.Role, riskScore(e.RFinal)))
+		b.WriteString(fmt.Sprintf("  %d. %s · %s · 风险分 %s\n",
+			i+1, aiops.DescribeEntity(e.EntityKey), aiops.MemberRoleLabel(e.Role), riskScore(e.RFinal)))
 	}
 	if total > MaxEntityEntries {
 		b.WriteString(fmt.Sprintf("  ... 省略 %d 个实体\n", total-MaxEntityEntries))
@@ -141,10 +167,7 @@ func buildTimeline(timeline []*database.AIOpsIncidentTimeline) string {
 		b.WriteString(fmt.Sprintf("  ... 省略前 %d 条记录\n", total-MaxTimelineEntries))
 	}
 	for _, t := range entries {
-		ts := t.Timestamp.Format("15:04:05")
-		detail := truncate.Runes(t.Detail, 200, "...")
-		b.WriteString(fmt.Sprintf("  %s [%s] %s %s\n",
-			ts, t.EventType, t.EntityKey, detail))
+		b.WriteString(fmt.Sprintf("  %s %s：%s\n", stamp(t.Timestamp), aiops.DescribeEntity(t.EntityKey), timelineText(t)))
 	}
 	return b.String()
 }
@@ -166,7 +189,7 @@ func buildHistorical(incidents []*database.AIOpsIncident) string {
 	for i, inc := range entries {
 		duration := formatDuration(inc.DurationS)
 		b.WriteString(fmt.Sprintf("  %d. %s (%s) — %s, 持续 %s\n",
-			i+1, inc.ID, inc.StartedAt.Format("2006-01-02"), inc.RootCause, duration))
+			i+1, inc.ID, stamp(inc.StartedAt), aiops.DescribeEntity(inc.RootCause), duration))
 	}
 	if total > MaxHistoricalEntries {
 		b.WriteString(fmt.Sprintf("  ... 省略 %d 个事件\n", total-MaxHistoricalEntries))
@@ -175,7 +198,7 @@ func buildHistorical(incidents []*database.AIOpsIncident) string {
 }
 
 // buildOTelContext 从 OTelSnapshot 过滤受影响服务的错误 Traces 与入口 SLO（日志不进快照，模型要看用 query_logs 工具）
-func buildOTelContext(otel *cluster.OTelSnapshot, entities []*database.AIOpsIncidentEntity) (traces, sloCtx string) {
+func buildOTelContext(otel *cluster.OTelSnapshot, entities []*database.AIOpsIncidentEntity, loc *time.Location) (traces, sloCtx string) {
 	if otel == nil {
 		return "", ""
 	}
@@ -195,8 +218,8 @@ func buildOTelContext(otel *cluster.OTelSnapshot, entities []*database.AIOpsInci
 		}
 		if t.HasError && containsService(affectedServices, t.RootService) {
 			traceLines = append(traceLines, fmt.Sprintf(
-				"- [%s] %s %s 耗时=%.0fms Spans=%d 错误=%s",
-				t.Timestamp.Format("15:04:05"),
+				"- [%s] %s %s · 耗时 %.0f 毫秒 · %d 段 · 错误：%s",
+				modeltime.Stamp(t.Timestamp, loc),
 				t.RootService, t.RootOperation,
 				t.DurationMs, t.SpanCount, t.ErrorMessage,
 			))
@@ -215,7 +238,7 @@ func buildOTelContext(otel *cluster.OTelSnapshot, entities []*database.AIOpsInci
 		if affectedEntrances[s.ServiceKey] {
 			// SuccessRate / ErrorRate 已是百分数（0-100）
 			sloLines = append(sloLines, fmt.Sprintf(
-				"- %s: SuccessRate=%.2f%% ErrorRate=%.4f%% P99=%.1fms RPS=%.1f",
+				"- %s：成功率 %.2f%% · 错误率 %.4f%% · P99 %.1f 毫秒 · 每秒 %.1f 个请求",
 				s.ServiceKey, s.SuccessRate, s.ErrorRate, s.P99Ms, s.RPS,
 			))
 		}

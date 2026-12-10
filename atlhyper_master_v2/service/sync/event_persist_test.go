@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/datahub/memory"
 	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/testtools"
 )
 
 // fakeEventRepo 只记录 UpsertBatch 收到的批次；其余方法未实现（调用即 panic，测试不应触及）
@@ -165,4 +166,35 @@ func (f *failingEventRepo) UpsertBatch(_ context.Context, _ []*database.ClusterE
 	}
 	f.succeeded++
 	return nil
+}
+
+// 来源命中测试工具名单前缀的 Warning 事件不落库（通知读的就是这张表，随之不通知）；
+// 同一命名空间里 Pod 上的普通 Warning 事件照常落库（阳性对照）；名单为空时照常落库
+func TestSync_SkipsTestToolEventSources(t *testing.T) {
+	last := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	tool := backOffEvent("fault.1", 1, last, "fault applied")
+	tool.Reason = "Failed"
+	tool.InvolvedObject = model_v3.ResourceRef{Kind: "PodFault", Namespace: "default", Name: "fault", APIVersion: "testing.example.com/v1alpha1"}
+	plain := backOffEvent("nginx.1", 3, last, "back-off")
+	plain.InvolvedObject.APIVersion = "v1"
+
+	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	repo := &fakeEventRepo{}
+	svc := NewEventPersistService(store, repo, EventPersistConfig{TestTools: testtools.List{EventAPIPrefixes: testtools.EventAPIPrefixes{"testing.example.com/"}}})
+	setEvents(t, store, tool, plain)
+	if err := svc.Sync("c1"); err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.batches) != 1 || len(repo.batches[0]) != 1 || repo.batches[0][0].InvolvedName != "nginx" {
+		t.Fatalf("只落普通事件：%+v", repo.batches)
+	}
+
+	svc2, store2, repo2 := newSyncFixture(t)
+	setEvents(t, store2, tool, plain)
+	if err := svc2.Sync("c1"); err != nil {
+		t.Fatal(err)
+	}
+	if len(repo2.batches) != 1 || len(repo2.batches[0]) != 2 {
+		t.Fatalf("名单为空时都落库：%+v", repo2.batches)
+	}
 }

@@ -1,0 +1,327 @@
+// atlhyper_master_v2/service/query/service_detail.go
+// 一个服务的详情：都从最新快照里取（链路统计、拓扑、接口、1 小时序列、按对应规则认到的工作负载与它的 K8s 事件）；
+// 没有链路数据的服务（带选择器的 K8s Service）也能取，链路那几部分为空
+package query
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/model/convert"
+	"AtlHyper/atlhyper_master_v2/service/query/sloview"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
+)
+
+// GetServiceDetail 一个服务的详情；没有快照，或链路里（含最近 7 天见过的）没有、也没有同名带选择器的 K8s Service 时返回 (nil, nil)
+func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error) {
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil || snap == nil {
+		return nil, err
+	}
+	snap = withAPMWindow(snap, win)
+	var risk *aiops.EntityRisk
+	if q.aiopsEngine != nil {
+		risks := map[string]*aiops.EntityRisk{}
+		for _, r := range q.aiopsEngine.GetEntityRisks(clusterID, "", 0) {
+			if r.EntityType == "service" {
+				risks[r.EntityKey] = r
+			}
+		}
+		risk = newServiceRiskIndex(snap, risks).of(namespace, name)
+	}
+	out := serviceDetail(snap, clusterID, namespace, name, risk)
+	if out != nil {
+		out.EntryHosts = entryHostsOf(snap, snap.BackendKeysOf(namespace, name))
+	}
+	if out != nil && q.aiopsEngine != nil {
+		baseline := q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name))
+		out.Abnormal, out.Ranges = abnormalMetrics(baseline), metricRanges(baseline)
+		out.Series.P99Band = metricBand(baseline, aiops.MetricAPMP99Latency)
+	}
+	if out != nil && q.sloTargets != nil {
+		targets, err := q.sloTargets.GetSLOTargets(ctx, clusterID)
+		if err != nil {
+			return nil, fmt.Errorf("读 SLO 目标: %w", err)
+		}
+		if host, ms, ok := sloview.ServiceLatencyTarget(snap.EntryRoutes(), targets, snap.BackendKeysOf(namespace, name)...); ok {
+			out.LatencyTarget = &model.ServiceLatencyTarget{Host: host, P95Ms: ms}
+		}
+	}
+	return out, nil
+}
+
+// ServiceUsualRanges 一个服务每项有基线的指标平时的范围（服务名按对应规则认成引擎里的实体，与服务详情同一份）
+func (q *ServicesQuery) ServiceUsualRanges(_ context.Context, clusterID, namespace, name string) ([]model.ServiceMetricRange, error) {
+	if q.aiopsEngine == nil {
+		return []model.ServiceMetricRange{}, nil
+	}
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil {
+		return nil, err
+	}
+	return metricRanges(q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name))), nil
+}
+
+func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, risk *aiops.EntityRisk) *model.ServiceDetailView {
+	otel := snap.OTel
+	if otel == nil {
+		otel = &cluster.OTelSnapshot{}
+	}
+	var a *apm.APMService
+	for i := range otel.APMServices {
+		if otel.APMServices[i].Namespace == ns && otel.APMServices[i].Name == name {
+			a = &otel.APMServices[i]
+		}
+	}
+	var svc *cluster.Service
+	for i := range snap.Services {
+		if snap.Services[i].Summary.Namespace == ns && snap.Services[i].Summary.Name == name {
+			svc = &snap.Services[i]
+		}
+	}
+	// 所选时段里没有请求的链路名：最近 7 天见过就照样打开（没有链路数据的样子），运行时、剖析页签才有地方显示
+	if a == nil && (svc == nil || !isK8sService(svc)) && !snap.SeenInTraces(ns, name) {
+		return nil
+	}
+	var ts *cluster.APMServiceTimeSeries
+	for i := range otel.APMTimeSeries {
+		if otel.APMTimeSeries[i].Namespace == ns && otel.APMTimeSeries[i].ServiceName == name {
+			ts = &otel.APMTimeSeries[i]
+		}
+	}
+	out := &model.ServiceDetailView{
+		Service:    serviceRow(ns, name, a, ts, servicePods(snap, ns, name), risk),
+		Series:     detailSeries(ts),
+		Operations: []model.ServiceOperation{},
+		Callers:    []model.ServiceCall{},
+		EntryHosts: []string{},
+		Abnormal:   []model.ServiceAbnormalMetric{},
+		Ranges:     []model.ServiceMetricRange{},
+		Callees:    []model.ServiceCall{},
+		Events:     []model.EventLog{},
+	}
+	// 接口统计只按服务名记（不带命名空间）：链路里没有它时不取，免得拿到别的命名空间里同名服务的
+	if a != nil {
+		out.Operations = serviceOperations(otel.APMOperations, name)
+		out.Callers, out.Callees = serviceCalls(otel.APMTopology, ns+"/"+name)
+	}
+	out.Usage = serviceUsage(snap.ServicePods(ns, name))
+	wl, refs := serviceWorkload(snap, ns, name)
+	out.Workload = wl
+	if refs != nil {
+		out.Events = convert.EventLogs(eventsAbout(snap.Events, ns, refs), clusterID)
+	}
+	return out
+}
+
+// detailSeries 三张图的曲线：按窗口查的分桶曲线整段给（点数由 Agent 随范围定）；快照的汇聚曲线取最近 60 个点
+func detailSeries(ts *cluster.APMServiceTimeSeries) model.ServiceDetailSeries {
+	s := model.ServiceDetailSeries{StepSeconds: model.SeriesStepOf(ts), At: []string{}, RPS: []float64{}, ErrorPct: []float64{}, P50Ms: []float64{}, P95Ms: []float64{}, P99Ms: []float64{}}
+	if ts == nil {
+		return s
+	}
+	pts := ts.Points
+	if ts.StepSeconds <= 0 && len(pts) > 60 {
+		pts = pts[len(pts)-60:]
+	}
+	for _, p := range pts {
+		s.At = append(s.At, p.Timestamp.UTC().Format(time.RFC3339))
+		s.RPS = append(s.RPS, p.RPS)
+		s.ErrorPct = append(s.ErrorPct, round2((1-p.SuccessRate)*100))
+		s.P50Ms = append(s.P50Ms, p.P50Ms)
+		s.P95Ms = append(s.P95Ms, p.P95Ms)
+		s.P99Ms = append(s.P99Ms, p.P99Ms)
+	}
+	return s
+}
+
+func serviceOperations(ops []apm.OperationStats, service string) []model.ServiceOperation {
+	out := []model.ServiceOperation{}
+	for _, o := range ops {
+		if o.ServiceName != service {
+			continue
+		}
+		out = append(out, model.ServiceOperation{Name: o.OperationName, RPS: o.RPS, ErrorPct: round2((1 - o.SuccessRate) * 100), P50Ms: o.P50Ms, P95Ms: o.P95Ms, P99Ms: o.P99Ms})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].P95Ms > out[j].P95Ms })
+	return out
+}
+
+// serviceCalls 拓扑里以它为终点的（谁调用它）与以它为起点的（它调用谁）
+func serviceCalls(topo *apm.Topology, id string) (callers, callees []model.ServiceCall) {
+	callers, callees = []model.ServiceCall{}, []model.ServiceCall{}
+	if topo == nil {
+		return
+	}
+	nodes := map[string]*apm.TopologyNode{}
+	for i := range topo.Nodes {
+		nodes[topo.Nodes[i].Id] = &topo.Nodes[i]
+	}
+	call := func(otherID string, e *apm.TopologyEdge) model.ServiceCall {
+		c := model.ServiceCall{Name: otherID, Type: "service", RPS: e.RPS, AvgMs: e.AvgMs, ErrorPct: round2(e.ErrorRate * 100), TimeSharePct: e.TimeSharePct}
+		if n := nodes[otherID]; n != nil {
+			c.Name, c.Namespace, c.Type = n.Name, n.Namespace, n.Type
+		}
+		return c
+	}
+	for i := range topo.Edges {
+		e := &topo.Edges[i]
+		if e.Target == id {
+			c := call(e.Source, e)
+			c.TimeSharePct = 0
+			callers = append(callers, c)
+		}
+		if e.Source == id {
+			callees = append(callees, call(e.Target, e))
+		}
+	}
+	sort.SliceStable(callers, func(i, j int) bool { return callers[i].RPS > callers[j].RPS })
+	sort.SliceStable(callees, func(i, j int) bool { return callees[i].TimeSharePct > callees[j].TimeSharePct })
+	return
+}
+
+// serviceWorkload 服务的工作负载（按 ClusterSnapshot.ResolveService 认，链路名与 K8s 名不同也对得上），
+// 以及它名下对象的名字（取事件用：自己、ReplicaSet、Pod）；认不出时都为 nil
+func serviceWorkload(snap *cluster.ClusterSnapshot, ns, service string) (*model.ServiceWorkload, map[string]bool) {
+	target := snap.ResolveService(ns, service)
+	k8sKind, name := target.Kind, target.Workload
+	var kind string
+	var tpl *cluster.PodTemplate
+	var counts convert.WorkloadCounts
+	switch k8sKind {
+	case "Deployment":
+		for i := range snap.Deployments {
+			if d := &snap.Deployments[i]; d.Summary.Namespace == ns && d.Summary.Name == name {
+				kind, tpl, counts = "deployment", &d.Template, convert.DeploymentCounts(d)
+			}
+		}
+	case "StatefulSet":
+		for i := range snap.StatefulSets {
+			if s := &snap.StatefulSets[i]; s.Summary.Namespace == ns && s.Summary.Name == name {
+				kind, tpl, counts = "statefulset", &s.Template, convert.StatefulSetCounts(s)
+			}
+		}
+	case "DaemonSet":
+		for i := range snap.DaemonSets {
+			if d := &snap.DaemonSets[i]; d.Summary.Namespace == ns && d.Summary.Name == name {
+				kind, tpl, counts = "daemonset", &d.Template, convert.DaemonSetCounts(d)
+			}
+		}
+	}
+	if kind == "" {
+		return nil, nil
+	}
+	wl := &model.ServiceWorkload{Kind: kind, Name: name, Ready: counts.Ready, Desired: counts.Desired, Containers: []model.ServiceContainerSpec{}, ConfigMaps: []string{}}
+	cms := map[string]bool{}
+	for _, c := range tpl.Containers {
+		envs := make([]model.DetailEnv, 0, len(c.Envs))
+		for _, e := range c.Envs {
+			envs = append(envs, model.DetailEnv{Name: e.Name, Value: e.Value, ValueFrom: e.ValueFrom})
+		}
+		for _, e := range c.Envs {
+			// Agent 把引用写成「configmap:<名字>」
+			if cm, ok := strings.CutPrefix(e.ValueFrom, "configmap:"); ok {
+				cms[cm] = true
+			}
+		}
+		// envFrom 整份引用的 ConfigMap：每个键（加上前缀）一个环境变量，值来自它（键取快照里的 ConfigMap；找不到时只记来源）。
+		// Secret 的键名只给能看 Secret 的人：只记 Secret 的名字，不展开
+		secrets := []string{}
+		for _, src := range c.EnvFrom {
+			if src.Kind == cluster.EnvFromSecret && !slices.Contains(secrets, src.Name) {
+				secrets = append(secrets, src.Name)
+			}
+			if src.Kind != cluster.EnvFromConfigMap {
+				continue
+			}
+			cms[src.Name] = true
+			for _, key := range configMapKeys(snap, ns, src.Name) {
+				envs = append(envs, model.DetailEnv{Name: src.Prefix + key, ValueFrom: "configmap:" + src.Name})
+			}
+		}
+		wl.Containers = append(wl.Containers, model.ServiceContainerSpec{Name: c.Name, Image: c.Image,
+			CPURequest: c.Requests["cpu"], CPULimit: c.Limits["cpu"], MemoryRequest: c.Requests["memory"], MemoryLimit: c.Limits["memory"], Envs: envs, EnvFromSecrets: secrets})
+		wl.EnvCount += len(envs)
+	}
+	for _, v := range tpl.Volumes {
+		if v.Type == "ConfigMap" && v.Source != "" {
+			cms[v.Source] = true
+		}
+	}
+	for cm := range cms {
+		wl.ConfigMaps = append(wl.ConfigMaps, cm)
+	}
+	sort.Strings(wl.ConfigMaps)
+
+	refs := map[string]bool{k8sKind + "/" + name: true}
+	pods, replicaSets := snap.PodsOwnedBy(ns, k8sKind, name)
+	for _, rs := range replicaSets {
+		refs["ReplicaSet/"+rs] = true
+	}
+	for _, p := range pods {
+		refs["Pod/"+p.Summary.Name] = true
+	}
+	return wl, refs
+}
+
+// configMapKeys 快照里这个 ConfigMap 的键（按名字排）；找不到时为 nil
+func configMapKeys(snap *cluster.ClusterSnapshot, ns, name string) []string {
+	for i := range snap.ConfigMaps {
+		if c := &snap.ConfigMaps[i]; c.Namespace == ns && c.Name == name {
+			keys := slices.Clone(c.DataKeys)
+			sort.Strings(keys)
+			return keys
+		}
+	}
+	return nil
+}
+
+// eventsAbout 涉及这些对象的事件，新的在前
+func eventsAbout(events []cluster.Event, ns string, refs map[string]bool) []cluster.Event {
+	out := []cluster.Event{}
+	for _, e := range events {
+		if e.InvolvedObject.Namespace == ns && refs[e.InvolvedObject.Kind+"/"+e.InvolvedObject.Name] {
+			out = append(out, e)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].LastTimestamp.After(out[j].LastTimestamp) })
+	return out
+}
+
+// serviceUsage 这个服务的 Pod 里 CPU、内存现在占上限最高的那个（convert.PodUsage：每个容器都设了上限、有用量读数才算）
+func serviceUsage(pods []*cluster.Pod) model.ServiceUsage {
+	out := model.ServiceUsage{TightPct: model.DefaultCapacityParams().TightRatio * 100}
+	for _, p := range pods {
+		u := convert.PodUsage(p)
+		if v := u.CPULimitPct; v != nil && (out.CPU == nil || *v > out.CPU.Pct) {
+			out.CPU = &model.ServiceUsageTop{Pod: p.Summary.Name, Pct: *v}
+		}
+		if v := u.MemoryLimitPct; v != nil && (out.Memory == nil || *v > out.Memory.Pct) {
+			out.Memory = &model.ServiceUsageTop{Pod: p.Summary.Name, Pct: *v}
+		}
+	}
+	return out
+}
+
+// entryHostsOf 后端是这几个 K8s Service 之一的对外入口（去重、排序）
+func entryHostsOf(snap *cluster.ClusterSnapshot, backendKeys []string) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, k := range backendKeys {
+		for _, h := range snap.HostsOf(k) {
+			if !seen[h] {
+				seen[h] = true
+				out = append(out, h)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}

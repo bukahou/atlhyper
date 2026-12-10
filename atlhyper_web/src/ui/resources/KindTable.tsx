@@ -1,0 +1,133 @@
+"use client";
+
+/**
+ * 一类 K8s 资源的清单：名字前带状态点，按名字筛、只看不正常的（对已加载的数据即时筛）。
+ * 点一行打开详情抽屉：打开的是谁记在地址的 open 参数里（namespace/name），别处可以直接链过来；浏览器「后退」关掉抽屉。
+ * 每一类的列与取值在 lists/ 里定义。
+ */
+import { useCallback, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import type { UseQueryResult } from "@tanstack/react-query";
+import { useI18n } from "@/i18n/context";
+import { fill } from "@/ui/format/template";
+import { Btn, Dot, type Tone } from "@/ui/primitives/basic";
+import { Card } from "@/ui/primitives/layout";
+import { Table, type Column } from "@/ui/primitives/table";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+import { useCommandSettle } from "@/hooks/useCommandSettle";
+import { changeKeys } from "@/queries/keys-ui";
+import { clusterKeys, type ClusterResourceKind } from "@/queries/keys";
+import { parseResourceRef, paths } from "@/ui/paths";
+import { ResourceDrawer, type DrawerTarget } from "./ResourceDrawer";
+import { KIND_PAGE, pageOf } from "./paging";
+
+export interface KindRow {
+  key: string;
+  /** 显示与按名字筛用的名字 */
+  name: string;
+  tone: Tone;
+  cells: Record<string, ReactNode>;
+  /** 这一行对应的 K8s 对象（集群级的 namespace 为空）；没有的行点不开 */
+  ref?: { namespace: string; name: string };
+  /** 点不开的行（如 K8s 事件）按命名空间筛时用它 */
+  namespace?: string;
+}
+
+
+export interface KindFilter {
+  text: string;
+  abnormal: boolean;
+  /** 空串 = 全部命名空间 */
+  namespace: string;
+}
+
+/** 有写操作的类型 → 它的列表与详情的键前缀（类型名与旧查询键的写法不同的，在这里对上） */
+const SETTLE_SCOPE: Partial<Record<string, ClusterResourceKind>> = { deployment: "deployment", pod: "pod" };
+
+export const toneOf = (tone: string | undefined): Tone => (tone === "warn" || tone === "crit" || tone === "ok" ? tone : "");
+
+export function KindTable<T>({ kind, title, query, columns, toRow, filter, total, empty }: { kind: string; title: string; query: UseQueryResult<T[]>; columns: Column[]; toRow: (item: T) => KindRow; filter: KindFilter; /** 后端只给了一页时，分页前的总数 */ total?: number; /** 没有数据时的说法（默认「暂无」；没采到等另有原因时由清单给） */ empty?: ReactNode }) {
+  const { t } = useI18n();
+  const s = t.ui.resources;
+  const router = useRouter();
+  const open = parseResourceRef(useSearchParams().get("open"));
+  // 打开抽屉记一条历史（浏览器「后退」就关掉）；关掉时替换当前这条，不再多出一步
+  const openDrawer = useCallback((ref: { namespace: string; name: string }) => router.push(paths.resources(kind, ref), { scroll: false }), [router, kind]);
+  const closeDrawer = useCallback(() => router.replace(paths.resources(kind), { scroll: false }), [router, kind]);
+  // 等指令到终态再刷新：放在清单这一层，关掉弹窗和抽屉也照样等
+  const settle = useCommandSettle();
+  const onCommand = (commandId: string) => {
+    const scope = SETTLE_SCOPE[kind];
+    void settle(commandId, [...(scope ? clusterKeys.resourceScope(scope) : []), changeKeys.all]);
+  };
+  const all = (query.data ?? []).map(toRow);
+  const text = filter.text.trim().toLowerCase();
+  const shown = all.filter(
+    (r) =>
+      (!text || r.name.toLowerCase().includes(text)) &&
+      (!filter.abnormal || r.tone === "warn" || r.tone === "crit") &&
+      (!filter.namespace || (r.ref?.namespace ?? r.namespace) === filter.namespace),
+  );
+  // 一次显示一页；换类型或筛选条件时回到第一页
+  const pageKey = `${kind}|${text}|${filter.abnormal}|${filter.namespace}`;
+  const [paging, setPaging] = useState({ key: pageKey, limit: KIND_PAGE });
+  const limit = paging.key === pageKey ? paging.limit : KIND_PAGE;
+  const page = pageOf(shown, limit);
+  const aside = !query.data
+    ? ""
+    : shown.length !== all.length
+      ? fill(s.shown, { count: all.length, shown: shown.length })
+      : total !== undefined && total > all.length
+        ? fill(s.latest, { total, count: all.length })
+        : fill(s.total, { count: all.length });
+  return (
+    <Card title={title} aside={<span>{aside}</span>} className="c12">
+      <QueryBlock signal="k8s" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={empty ?? s.empty}>
+        {() =>
+          shown.length === 0 ? (
+            <div className="empty">{s.noMatch}</div>
+          ) : (
+            <Table
+              label={title}
+              columns={columns}
+              rows={page.rows.map((r) => ({
+                key: r.key,
+                onClick: r.ref ? () => openDrawer(r.ref!) : undefined,
+                cells: {
+                  ...r.cells,
+                  name: (
+                    <span className="nm">
+                      <Dot tone={r.tone} />
+                      <b>{r.name}</b>
+                    </span>
+                  ),
+                },
+              }))}
+            />
+          )
+        }
+      </QueryBlock>
+      {shown.length > KIND_PAGE && (
+        <div className="card-ft">
+          <span>{fill(s.pageShown, { n: page.rows.length, total: shown.length })}</span>
+          {page.next > 0 && (
+            <Btn small onClick={() => setPaging({ key: pageKey, limit: limit + KIND_PAGE })}>
+              {fill(s.pageMore, { n: page.next })}
+            </Btn>
+          )}
+        </div>
+      )}
+      {open && <OpenDrawer target={{ kind, ...open }} rows={all} columns={columns} loaded={query.data !== undefined} onCommand={onCommand} onClose={closeDrawer} />}
+    </Card>
+  );
+}
+
+/** 基本信息就是清单里这一行的各列（表头 → 单元格）；表头为空的那列（状态）放到名字旁边 */
+function OpenDrawer({ target, rows, columns, loaded, onCommand, onClose }: { target: DrawerTarget; rows: KindRow[]; columns: Column[]; loaded: boolean; onCommand: (commandId: string) => void; onClose: () => void }) {
+  const row = rows.find((r) => r.ref && r.ref.namespace === target.namespace && r.ref.name === target.name);
+  const basics: [string, ReactNode][] | null = row
+    ? columns.filter((c) => c.key !== "name" && c.header && row.cells[c.key] !== undefined).map((c) => [String(c.header), row.cells[c.key]])
+    : null;
+  const statusCol = columns.find((c) => !c.header && c.key !== "name");
+  return <ResourceDrawer target={target} status={row && statusCol ? row.cells[statusCol.key] : undefined} basics={loaded ? basics : []} onCommand={onCommand} onClose={onClose} />;
+}

@@ -7,9 +7,8 @@ import (
 
 // 指令来源：由 Master 内部各条下发路径自己填写，⛔ 不取自请求参数
 const (
-	SourceWeb      = "web"      // Web 页面的操作与查询：每个动作有自己的接口，权限按接口（即按动作）声明
-	SourceAI       = "ai"       // AI 工具调用：只许读
-	SourceDeployer = "deployer" // GitOps 部署器：只许应用清单
+	SourceWeb = "web" // Web 页面的操作与查询：每个动作有自己的接口，权限按接口（即按动作）声明
+	SourceAI  = "ai"  // AI 工具调用：只许读
 )
 
 // ErrActionNotPermitted 动作不在允许名单里，或不允许由该来源发起
@@ -24,20 +23,23 @@ var actionSources = map[string][]string{
 	ActionRestart:     {SourceWeb},
 	ActionDelete:      {SourceWeb},
 	ActionUpdateImage: {SourceWeb},
-	ActionCordon:      {SourceWeb},
-	ActionUncordon:    {SourceWeb},
+	// 方案经批准后由 Master 代为下发，通道是 web（批准的人在方案与审计里）；3 档里 AtlHyper 自己批准的，指令历史另记来源 ai
+	ActionSetResources: {SourceWeb},
+	ActionCordon:       {SourceWeb},
+	ActionUncordon:     {SourceWeb},
 
 	ActionGetLogs:      {SourceWeb, SourceAI},
 	ActionGetConfigMap: {SourceWeb, SourceAI},
 	ActionGetSecret:    {SourceWeb},
 	ActionDynamic:      {SourceAI}, // 动作本身只读：Agent 另按动词与资源类型的允许名单核对
 
-	ActionApplyManifests: {SourceDeployer},
-
 	ActionQueryTraces:      {SourceWeb, SourceAI},
-	ActionQueryTraceDetail: {SourceWeb},
+	ActionQueryTraceDetail: {SourceWeb, SourceAI}, // AI 在回答里画一条链路的瀑布图（show_figure）
 	ActionQueryLogs:        {SourceWeb, SourceAI},
 	ActionQueryMetrics:     {SourceWeb},
+	// 人在服务详情里点「抓一次剖析」（cluster.operate）；Agent 只连快照里那个 Pod 自己的剖析端口
+	ActionCaptureProfile: {SourceWeb},
+	ActionQueryProbes:    {SourceWeb}, // 页面与通知模块的检测，都由 Master 自己下发
 }
 
 // telemetryQueries 观测查询：只读、结果直接回给发起方
@@ -46,11 +48,12 @@ var telemetryQueries = map[string]bool{
 	ActionQueryTraceDetail: true,
 	ActionQueryLogs:        true,
 	ActionQueryMetrics:     true,
+	ActionQueryProbes:      true,
 }
 
 // RecordsHistory 这条指令是否写进指令历史。
 // Web 发起的观测查询不写：它们只读、访客也能触发，写库会被刷到无限增长；
-// 操作、内容读取（日志 / ConfigMap / Secret）、AI 与部署器发起的指令照常写。
+// 操作、内容读取（日志 / ConfigMap / Secret）、AI 发起的指令照常写。
 func RecordsHistory(action, source string) bool {
 	return !(source == SourceWeb && telemetryQueries[action])
 }

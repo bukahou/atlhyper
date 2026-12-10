@@ -1,1 +1,0 @@
-export { ResourceQuotaDetailModal } from "./ResourceQuotaDetailModal";

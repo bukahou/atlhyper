@@ -61,7 +61,7 @@ func TestSuppressionAppliesToExistingAlertsAndReleases(t *testing.T) {
 	h.advance(groupWait)
 	messages := h.wantSent(3)
 	last := messages[2]
-	if !strings.Contains(last.subject, "2 条告警") || !strings.Contains(last.body, "恢复") || !strings.Contains(last.body, "触发") {
+	if !strings.Contains(last.subject, "2 条通知") || !strings.Contains(last.body, "恢复") || !strings.Contains(last.body, "触发") {
 		t.Errorf("恢复上线的通知与重新发出的告警应合并在一条里: %+v", last)
 	}
 	h.wantDeliveries("incident:api", "firing/success", "firing/success")
@@ -141,7 +141,7 @@ func TestBelowMinSeverityIsNotSent(t *testing.T) {
 	h.advance(groupWait)
 
 	messages := h.wantSent(1)
-	if !strings.Contains(messages[0].subject, "shop/deployment/db") {
+	if !strings.Contains(messages[0].subject, "Deployment shop/db") {
 		t.Errorf("只有达到门槛的会发出: %+v", messages[0])
 	}
 	h.wantDeliveries("incident:api")

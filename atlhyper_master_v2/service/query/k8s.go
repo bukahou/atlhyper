@@ -4,8 +4,11 @@ package query
 
 import (
 	"context"
+	"sort"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/model/convert"
+	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -36,13 +39,23 @@ func (q *K8sQuery) GetPods(ctx context.Context, clusterID string, opts model.Pod
 			continue
 		}
 
-		// 格式化 metrics 单位
-		pod.Status.CPUUsage = FormatCPU(pod.Status.CPUUsage)
-		pod.Status.MemoryUsage = FormatMemory(pod.Status.MemoryUsage)
-
 		result = append(result, pod)
 	}
 
+	switch opts.SortBy {
+	case model.PodSortMemory:
+		sort.SliceStable(result, func(i, j int) bool {
+			return model_v3.ParseMemory(result[i].Status.MemoryUsage) > model_v3.ParseMemory(result[j].Status.MemoryUsage)
+		})
+	case model.PodSortAbnormal:
+		sort.SliceStable(result, func(i, j int) bool {
+			ri, rj := abnormalRank(convert.PodStatusLevel(&result[i])), abnormalRank(convert.PodStatusLevel(&result[j]))
+			if ri != rj {
+				return ri < rj
+			}
+			return result[i].Status.Restarts > result[j].Status.Restarts
+		})
+	}
 	// 分页
 	if opts.Offset > 0 && opts.Offset < len(result) {
 		result = result[opts.Offset:]
@@ -52,15 +65,6 @@ func (q *K8sQuery) GetPods(ctx context.Context, clusterID string, opts model.Pod
 	}
 
 	return result, nil
-}
-
-// GetNodes 获取 Node 列表
-func (q *K8sQuery) GetNodes(ctx context.Context, clusterID string) ([]cluster.Node, error) {
-	snapshot, err := q.store.GetSnapshot(clusterID)
-	if err != nil || snapshot == nil {
-		return nil, err
-	}
-	return snapshot.Nodes, nil
 }
 
 // GetDeployments 获取 Deployment 列表
@@ -90,17 +94,21 @@ func (q *K8sQuery) GetServices(ctx context.Context, clusterID string, namespace 
 		return nil, err
 	}
 
-	if namespace == "" {
-		return snapshot.Services, nil
-	}
-
-	result := make([]cluster.Service, 0)
+	result := make([]cluster.Service, 0, len(snapshot.Services))
 	for _, s := range snapshot.Services {
-		if s.GetNamespace() == namespace {
+		if namespace == "" || s.GetNamespace() == namespace {
 			result = append(result, s)
 		}
 	}
-	return result, nil
+	return withBackends(snapshot, result), nil
+}
+
+// withBackends 补上每个 Service 后面的 Pod（Agent 没带 EndpointSlice 信息时按选择器从快照推出）；改的是副本，不动快照
+func withBackends(snap *cluster.ClusterSnapshot, services []cluster.Service) []cluster.Service {
+	for i := range services {
+		services[i].Backends = snap.SelectedBackends(&services[i])
+	}
+	return services
 }
 
 // GetIngresses 获取 Ingress 列表
@@ -301,6 +309,44 @@ func (q *K8sQuery) GetNetworkPolicies(ctx context.Context, clusterID string, nam
 	return result, nil
 }
 
+// GetHPAs 快照里的 HPA（namespace 为空 = 全部）
+func (q *K8sQuery) GetHPAs(ctx context.Context, clusterID string, namespace string) ([]cluster.HorizontalPodAutoscaler, error) {
+	snapshot, err := q.store.GetSnapshot(clusterID)
+	if err != nil || snapshot == nil {
+		return nil, err
+	}
+	return inNamespace(snapshot.HPAs, namespace, func(h cluster.HorizontalPodAutoscaler) string { return h.Namespace }), nil
+}
+
+// GetHTTPRoutes 快照里的 HTTPRoute（namespace 为空 = 全部）
+func (q *K8sQuery) GetHTTPRoutes(ctx context.Context, clusterID string, namespace string) ([]cluster.HTTPRoute, error) {
+	snapshot, err := q.store.GetSnapshot(clusterID)
+	if err != nil || snapshot == nil {
+		return nil, err
+	}
+	return inNamespace(snapshot.HTTPRoutes, namespace, func(r cluster.HTTPRoute) string { return r.Namespace }), nil
+}
+
+// GetGateways 快照里的 Gateway（namespace 为空 = 全部）；notCollected = Agent 没有读权限、这一类没采到
+func (q *K8sQuery) GetGateways(ctx context.Context, clusterID string, namespace string) ([]cluster.Gateway, bool, error) {
+	snapshot, err := q.store.GetSnapshot(clusterID)
+	if err != nil || snapshot == nil {
+		return nil, false, err
+	}
+	return inNamespace(snapshot.Gateways, namespace, func(g cluster.Gateway) string { return g.Namespace }), snapshot.GatewaysNotCollected, nil
+}
+
+// inNamespace 只留某个命名空间的（namespace 为空 = 全部）；结果不是 nil
+func inNamespace[T any](items []T, namespace string, nsOf func(T) string) []T {
+	out := make([]T, 0, len(items))
+	for _, x := range items {
+		if namespace == "" || nsOf(x) == namespace {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
 // GetResourceQuotas 获取 ResourceQuota 列表
 func (q *K8sQuery) GetResourceQuotas(ctx context.Context, clusterID string, namespace string) ([]cluster.ResourceQuota, error) {
 	snapshot, err := q.store.GetSnapshot(clusterID)
@@ -359,4 +405,16 @@ func (q *K8sQuery) GetServiceAccounts(ctx context.Context, clusterID string, nam
 		}
 	}
 	return result, nil
+}
+
+// abnormalRank 「不正常的在前」的档位：出错 0，有问题 1，其余 2
+func abnormalRank(level model.StatusLevel) int {
+	switch level {
+	case model.StatusError:
+		return 0
+	case model.StatusWarning:
+		return 1
+	default:
+		return 2
+	}
 }

@@ -1,0 +1,163 @@
+// atlhyper_master_v2/model/aiops_investigation.go
+// 事件的调查结果（GET /api/v2/aiops/incidents/{id}/investigation）。
+// 结论的结构只在这里定义一处：分析时交报告工具 submit_report 的参数 schema 也由它生成
+package model
+
+import (
+	"AtlHyper/atlhyper_master_v2/ai/budget"
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/command"
+)
+
+// 调查的状态
+const (
+	InvestigationRunning = "running" // 正在查（带已完成的步骤为空，前端显示进行中）
+	InvestigationDone    = "done"
+	InvestigationFailed  = "failed" // 带 errorCode
+	InvestigationNone    = "none"   // 还没查过（AI 没开、事件没到触发严重度、额度用完等，额度用完时带 budgetSkip）
+)
+
+// InvestigationFindings 结构化结论
+type InvestigationFindings struct {
+	Summary    string               `json:"summary" jsonschema:"一两句话的事件总结"`
+	RootCause  InvestigationRoot    `json:"rootCause" jsonschema:"根因：一句话，能对到实体时另在 entityKey 给实体键（正文里写「类型 名字」）"`
+	Confirmed  []InvestigationPoint `json:"confirmed" jsonschema:"证实了的判断，每条带依据（查到的数据）"`
+	RuledOut   []InvestigationPoint `json:"ruledOut" jsonschema:"排除了的可能，每条带依据"`
+	Open       []InvestigationPoint `json:"open" jsonschema:"还不确定的，每条说明缺什么、怎么验证"`
+	Confidence float64              `json:"confidence" jsonschema:"对根因的把握，0 到 1"`
+}
+
+// InvestigationRoot 根因
+type InvestigationRoot struct {
+	Statement string `json:"statement" jsonschema:"根因的一句话，区分直接原因与根本原因"`
+	EntityKey string `json:"entityKey,omitempty" jsonschema:"根因实体的键 namespace/type/name（能对上时给；只填在这里，不写进 statement）"`
+}
+
+// InvestigationPoint 一条判断
+type InvestigationPoint struct {
+	Statement string `json:"statement" jsonschema:"判断本身"`
+	Basis     string `json:"basis" jsonschema:"依据：查到了什么数据，写成读得懂的话（如「最近 1 小时重启了 13 次，都是内存超限被终止」），不写工具名、字段名、实体键"`
+	EntityKey string `json:"entityKey,omitempty" jsonschema:"涉及的实体键 namespace/type/name（有时给；只填在这里，不写进 statement 与 basis）"`
+}
+
+// InvestigationProposal 下一步的具体改动（还不执行，由人决定）
+type InvestigationProposal struct {
+	Title     string `json:"title" jsonschema:"改什么，一句话"`
+	Rationale string `json:"rationale" jsonschema:"为什么这么改、预期效果"`
+	Command   string `json:"command,omitempty" jsonschema:"具体的命令或配置改动（如 kubectl 命令）"`
+	// Change 能直接执行的改动（可选）：给了会生成一个待批准的方案，人批准后由 AtlHyper 执行并观察，没达标会自动改回去
+	Change *PlanChange `json:"change,omitempty" jsonschema:"能直接执行的改动（可选；改动类型与对象类型见 kind、target.kind 的可选值，各类型要填的字段见字段说明）"`
+}
+
+// IncidentInvestigation 一起事件最近一次调查
+type IncidentInvestigation struct {
+	Status    string `json:"status"`
+	ErrorCode string `json:"errorCode"` // status = failed 时：ai 的错误分类；其余为空串
+	// ReportID 最近一份分析报告；status = none 或还没写出报告时为 0
+	ReportID   int64  `json:"reportId"`
+	StartedAt  string `json:"startedAt"` // 正在查时是开始时刻，查完是报告时刻；status = none 时为空串
+	Trigger    string `json:"trigger"`
+	DurationMs int64  `json:"durationMs"`
+	// Structured 模型交了结构化报告；false 时只有 summary 与 rootCause.statement（旧报告的文字）
+	Structured bool                    `json:"structured"`
+	Findings   InvestigationFindings   `json:"findings"`
+	Proposals  []InvestigationProposal `json:"proposals"`
+	Steps      []InvestigationStep     `json:"steps"`
+	Model      string                  `json:"model"`
+	TokensIn   int                     `json:"tokensIn"`
+	TokensOut  int                     `json:"tokensOut"`
+	// RequestedBy 这一次是谁发起的（自动触发与还没查过为空串）；Note 这一次带的补充说明（没有为空串）
+	RequestedBy string `json:"requestedBy"`
+	Note        string `json:"note"`
+	// NoteMaxLength 补充说明最多几个字（页面的输入框按它限）
+	NoteMaxLength int `json:"noteMaxLength"`
+	// History 同一事件以前的几次深度分析（新的在前，不含正在显示的这一次；最多 InvestigationHistoryMax 份）
+	History []InvestigationHistoryItem `json:"history"`
+	// ReportRejections 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0，其余为 0）
+	ReportRejections int `json:"reportRejections"`
+	// RejectedParts 最后一次被退回时不合格的栏（summary / rootCause / confirmed / ruledOut / open / confidence / proposals / change / structure）；其余为空数组
+	RejectedParts []string `json:"rejectedParts"`
+	// LastFailure 在显示的这份结论之后又查了一次、没查完（status = done 时才可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null
+	LastFailure *InvestigationFailure `json:"lastFailure"`
+	// Rejections status = failed 且报告都被退回、各步已不在（重启后）时：随没查完那一条存下的被退回各处；其余为空数组。
+	// 原因（detail）按读调查结论的权限给
+	Rejections []aiops.InvestigationRejectedPoint `json:"rejections"`
+	// RejectedAt 被退回的各处在下面哪里看得到：steps = 各步里（交报告那几步），rejections = 上面的 Rejections，空串 = 看不到（页面据此决定原因那句话指不指向下面）
+	RejectedAt string `json:"rejectedAt"`
+	// BudgetSkip status = none 时：自动调查因深度分析的额度用完没有调用（时间线里记的最近那一条：哪个用途、每天 / 每月、哪一项、
+	// 什么时候恢复）；其余为 null
+	BudgetSkip *budget.Exhaustion `json:"budgetSkip"`
+	// GroupJoinedAfter 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（没有自动重查或重查没做成时页面标「可能过时」）；其余为 0
+	GroupJoinedAfter int `json:"groupJoinedAfter"`
+}
+
+// InvestigationFailure 没查完的那一次（从事件时间线里 investigation_failed 那一条读，重启不丢）
+type InvestigationFailure struct {
+	ErrorCode string `json:"errorCode"` // ai 的错误分类
+	StartedAt string `json:"startedAt"`
+	// RequestedBy 谁发起的（自动触发为空串）；Note 这一次带的补充说明（没有为空串）
+	RequestedBy      string   `json:"requestedBy"`
+	Note             string   `json:"note"`
+	ReportRejections int      `json:"reportRejections"`
+	RejectedParts    []string `json:"rejectedParts"`
+	// Rejections 报告都被退回时，每一次交报告被退回的各处；其余为空数组（原因按读调查结论的权限给）
+	Rejections []aiops.InvestigationRejectedPoint `json:"rejections"`
+}
+
+// 被退回的各处在调查结果里哪里看得到（IncidentInvestigation.RejectedAt）
+const (
+	RejectedAtSteps = "steps"      // 各步里（没重启，这一次的各步还在）
+	RejectedAtList  = "rejections" // Rejections（各步已不在，读随没查完那一条存下的）
+	RejectedAtNone  = ""           // 看不到（不是因为报告被退回，或旧记录没存）
+)
+
+// InvestigationPermission 读调查结论（大模型写的根因与判断）要的权限：网页的调查接口、事件证据里引用的结论、
+// AI 与 MCP 工具里的结论字段都认它这一份（与网关的权限名同一个字符串，见 gateway 的对照测试）
+const InvestigationPermission = "ai.analyze"
+
+// InvestigationHistoryMax 调查结果里最多带几份以前的深度分析
+const InvestigationHistoryMax = 10
+
+// InvestigationHistoryItem 以前的一次深度分析（只给结论的概要）
+type InvestigationHistoryItem struct {
+	ReportID    int64   `json:"reportId"`
+	StartedAt   string  `json:"startedAt"` // 报告时刻（RFC 3339）
+	Trigger     string  `json:"trigger"`
+	RequestedBy string  `json:"requestedBy"`
+	Note        string  `json:"note"`
+	RootCause   string  `json:"rootCause"`
+	Confidence  float64 `json:"confidence"` // 0–1；旧的文字报告为 0
+	Structured  bool    `json:"structured"`
+}
+
+// InvestigationStep 调查的一步（调了哪个工具、看到了什么的摘要）
+type InvestigationStep struct {
+	Round int    `json:"round"`
+	Tool  string `json:"tool"`
+	// Target 这一步看的是什么对象（命名空间/名字）；没有对象时为空串
+	Target  string `json:"target"`
+	Summary string `json:"summary"`
+	// Withheld 摘要没给出来的原因（凭据档没存、看的人权限不够、过了保留期）；照常给时为 null
+	Withheld *AIToolWithheld `json:"withheld"`
+	// Changes 交报告那一步交上去的改动（各条建议的 change）；别的步为空数组
+	Changes []InvestigationSubmittedChange `json:"changes"`
+	// Rejections 这一步因参数不合格被退回的各处（交报告被退回时）；没退回为空数组
+	Rejections []InvestigationRejection `json:"rejections"`
+	// Redacted 结果交给 AI 之前兜底换成占位的疑似凭据处数（类别只进审计与指标）；没换为 0
+	Redacted int `json:"redacted"`
+	// Narrowed 结果按共用名单去掉了什么（日志属性、对象字段、系统命名空间的行）；什么也没去掉为 null
+	Narrowed *command.Narrowing `json:"narrowed"`
+}
+
+// InvestigationSubmittedChange 交报告时一条建议里的改动
+type InvestigationSubmittedChange struct {
+	Proposal int    `json:"proposal"` // 第几条建议（从 0 数，与退回说明里 proposals[i] 的 i 相同）
+	Change   string `json:"change"`   // 交上去的改动，原样 JSON（压成一行、限长）
+}
+
+// InvestigationRejection 被退回的一处
+type InvestigationRejection struct {
+	Field    string `json:"field"`    // 在交上去的参数里的位置，如 proposals[0].change.limits.memory
+	Category string `json:"category"` // schema / too_long / empty / too_many / out_of_range / invalid_value
+	Detail   string `json:"detail"`   // 为什么不行（回给模型的那句话）
+}

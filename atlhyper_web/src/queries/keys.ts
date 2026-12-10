@@ -5,9 +5,7 @@
  * - clusterId 进键：切换集群即切换缓存，旧集群的数据不会显示在新集群下
  * - mode 进键：真实数据与演示数据永不共用缓存
  */
-import type { DataSourceMode } from "@/config/data-source";
-import type { CorrelationSubject, TraceFilter } from "@/datasource/apm";
-import type { LogHistogramParams, LogQueryParams } from "@/datasource/logs";
+import type { CorrelationSubject, LogHistogramParams, LogQueryParams, TraceFilter } from "@/types/observe-query";
 import type { TimeRangeParams } from "@/lib/time-range";
 
 export const sessionKeys = {
@@ -19,16 +17,13 @@ export const sessionKeys = {
 // 其余域的键按域分文件，统一从这里导出：使用方只认 keys.ts 这一个入口
 export * from "./keys-aiops";
 export * from "./keys-management";
-
-export const overviewKeys = {
-  cluster: (clusterId: string, mode: DataSourceMode) => ["overview", "cluster", { clusterId, mode }] as const,
-};
+export * from "./keys-probes";
+export * from "./keys-ui";
 
 /**
  * 集群资源的种类。
  *
- * 取值与数据源模块的 key（config/data-source.ts 的注册表）一致，
- * 所以同一个值既用来拼键，也用来读该模块当前是真实数据还是演示数据。
+ * 同一个值既用来拼查询键，也用来决定改动后刷新哪一类清单。
  */
 export type ClusterResourceKind =
   | "pod"
@@ -46,7 +41,10 @@ export type ClusterResourceKind =
   | "netpol"
   | "quota"
   | "limit"
-  | "sa";
+  | "sa"
+  | "hpa"
+  | "gateway"
+  | "httproute";
 
 /** 带 namespace 的资源里的某一个对象（详情弹窗指向的那一行） */
 export interface NamespacedTarget {
@@ -68,6 +66,8 @@ export interface PodLogStream {
   /** 空串 = 不指定容器，由后端取默认容器 */
   containerName: string;
   tailLines: number;
+  /** 读上一次运行（被终止前）的日志 */
+  previous: boolean;
 }
 
 /** 某类资源的全部列表查询（不分集群与数据源）。只用来按前缀失效 */
@@ -76,52 +76,54 @@ const resourceLists = (kind: ClusterResourceKind) => ["cluster", `${kind}-list`]
 const resourceDetails = (kind: ClusterResourceKind) => ["cluster", `${kind}-detail`] as const;
 
 export const clusterKeys = {
-  events: (clusterId: string, mode: DataSourceMode) => ["cluster", "events", { clusterId, mode }] as const,
+  events: (clusterId: string) => ["cluster", "events", { clusterId }] as const,
 
   resourceLists,
-  resourceList: (kind: ClusterResourceKind, clusterId: string, mode: DataSourceMode) =>
-    ["cluster", `${kind}-list`, { clusterId, mode }] as const,
+  resourceList: (kind: ClusterResourceKind, clusterId: string) =>
+    ["cluster", `${kind}-list`, { clusterId }] as const,
+  /** 平铺列表（新界面资源清单）：与带卡片统计的概览数据形状不同，键要分开；前缀相同，写操作后一起失效 */
+  resourceFlatList: (kind: ClusterResourceKind, clusterId: string) =>
+    ["cluster", `${kind}-list`, { clusterId, shape: "flat" }] as const,
 
   resourceDetails,
   /** 详情的键带 namespace 与 name：连续点不同行时，显示的一定是最后点的那一行 */
   resourceDetail: (
     kind: ClusterResourceKind,
     clusterId: string,
-    mode: DataSourceMode,
     target: { namespace?: string; name: string },
-  ) => ["cluster", `${kind}-detail`, { clusterId, mode, namespace: target.namespace ?? "", name: target.name }] as const,
+  ) => ["cluster", `${kind}-detail`, { clusterId, namespace: target.namespace ?? "", name: target.name }] as const,
 
   /** 写操作之后要重新取数的范围：该类资源的全部列表与详情 */
   resourceScope: (kind: ClusterResourceKind) => [resourceLists(kind), resourceDetails(kind)] as const,
 
-  configMapList: (clusterId: string, mode: DataSourceMode, namespace: string) =>
-    ["cluster", "configmap-list", { clusterId, mode, namespace }] as const,
-  secretList: (clusterId: string, mode: DataSourceMode, namespace: string) =>
-    ["cluster", "secret-list", { clusterId, mode, namespace }] as const,
-  configMapData: (clusterId: string, mode: DataSourceMode, target: NamespacedTarget) =>
-    ["cluster", "configmap-data", { clusterId, mode, namespace: target.namespace, name: target.name }] as const,
-  secretData: (clusterId: string, mode: DataSourceMode, target: NamespacedTarget) =>
-    ["cluster", "secret-data", { clusterId, mode, namespace: target.namespace, name: target.name }] as const,
+  configMapList: (clusterId: string, namespace: string) =>
+    ["cluster", "configmap-list", { clusterId, namespace }] as const,
+  secretList: (clusterId: string, namespace: string) =>
+    ["cluster", "secret-list", { clusterId, namespace }] as const,
+  configMapData: (clusterId: string, target: NamespacedTarget) =>
+    ["cluster", "configmap-data", { clusterId, namespace: target.namespace, name: target.name }] as const,
+  secretData: (clusterId: string, target: NamespacedTarget) =>
+    ["cluster", "secret-data", { clusterId, namespace: target.namespace, name: target.name }] as const,
 
-  resourceEvents: (clusterId: string, mode: DataSourceMode, subject: EventSubject) =>
+  resourceEvents: (clusterId: string, subject: EventSubject) =>
     [
       "cluster",
       "resource-events",
-      { clusterId, mode, kind: subject.kind, namespace: subject.namespace ?? "", name: subject.name },
+      { clusterId, kind: subject.kind, namespace: subject.namespace ?? "", name: subject.name },
     ] as const,
 
   /** 行数进键：换行数就是另一份数据。stream 为 null 表示查看器关着，没有要取的日志 */
-  podLogs: (clusterId: string, mode: DataSourceMode, stream: PodLogStream | null) =>
+  podLogs: (clusterId: string, stream: PodLogStream | null) =>
     [
       "cluster",
       "pod-logs",
       {
         clusterId,
-        mode,
         namespace: stream?.namespace ?? "",
         name: stream?.podName ?? "",
         container: stream?.containerName ?? "",
         tailLines: stream?.tailLines ?? 0,
+        previous: stream?.previous ?? false,
       },
     ] as const,
 };
@@ -135,59 +137,61 @@ export const clusterKeys = {
 
 export const observeKeys = {
   /** 各信号的数据新鲜度。不分信号：四个观测页共用同一份 */
-  signalFreshness: (clusterId: string, mode: DataSourceMode) =>
-    ["observe", "signal-freshness", { clusterId, mode }] as const,
+  signalFreshness: (clusterId: string) => ["observe", "signal-freshness", { clusterId }] as const,
 };
 
 export const metricsKeys = {
   all: ["metrics"] as const,
-  snapshot: (clusterId: string, mode: DataSourceMode) => ["metrics", "snapshot", { clusterId, mode }] as const,
-  hardware: (clusterId: string, mode: DataSourceMode) => ["metrics", "hardware", { clusterId, mode }] as const,
+  snapshot: (clusterId: string) => ["metrics", "snapshot", { clusterId }] as const,
+  hardware: (clusterId: string) => ["metrics", "hardware", { clusterId }] as const,
   /** 节点与小时数进键：每个「节点 + 时间范围」各自缓存 */
-  nodeHistory: (clusterId: string, mode: DataSourceMode, nodeName: string, hours: number) =>
-    ["metrics", "node-history", { clusterId, mode, nodeName, hours }] as const,
+  nodeHistory: (clusterId: string, nodeName: string, hours: number) =>
+    ["metrics", "node-history", { clusterId, nodeName, hours }] as const,
 };
 
 export const logsKeys = {
   all: ["logs"] as const,
-  list: (clusterId: string, mode: DataSourceMode, params: LogQueryParams) =>
-    ["logs", "list", { clusterId, mode, ...params }] as const,
-  histogram: (clusterId: string, mode: DataSourceMode, params: LogHistogramParams) =>
-    ["logs", "histogram", { clusterId, mode, ...params }] as const,
+  histogram: (clusterId: string, params: LogHistogramParams) =>
+    ["logs", "histogram", { clusterId, ...params }] as const,
+  /** 日志页的列表（按页往前翻） */
+  pages: (clusterId: string, params: LogQueryParams) =>
+    ["logs", "pages", { clusterId, ...params }] as const,
+  summary: (clusterId: string) => ["logs", "summary", { clusterId }] as const,
   /** 某条链路关联的日志（链路详情里的「日志」标签页） */
-  traceLogs: (clusterId: string, mode: DataSourceMode, traceId: string, limit: number) =>
-    ["logs", "trace-logs", { clusterId, mode, traceId, limit }] as const,
+  traceLogs: (clusterId: string, traceId: string, limit: number) =>
+    ["logs", "trace-logs", { clusterId, traceId, limit }] as const,
 };
 
 export const apmKeys = {
   all: ["apm"] as const,
-  services: (clusterId: string, mode: DataSourceMode, range: TimeRangeParams) =>
-    ["apm", "services", { clusterId, mode, ...range }] as const,
-  topology: (clusterId: string, mode: DataSourceMode, range: TimeRangeParams) =>
-    ["apm", "topology", { clusterId, mode, ...range }] as const,
-  operations: (clusterId: string, mode: DataSourceMode, range: TimeRangeParams) =>
-    ["apm", "operations", { clusterId, mode, ...range }] as const,
-  traces: (clusterId: string, mode: DataSourceMode, filter: TraceFilter, range: TimeRangeParams) =>
-    ["apm", "traces", { clusterId, mode, ...filter, ...range }] as const,
+  services: (clusterId: string, range: TimeRangeParams) =>
+    ["apm", "services", { clusterId, ...range }] as const,
+  topology: (clusterId: string, range: TimeRangeParams) =>
+    ["apm", "topology", { clusterId, ...range }] as const,
+  operations: (clusterId: string, range: TimeRangeParams) =>
+    ["apm", "operations", { clusterId, ...range }] as const,
+  overview: (clusterId: string, service: string, range: TimeRangeParams) =>
+    ["apm", "overview", { clusterId, service, ...range }] as const,
+  traces: (clusterId: string, filter: TraceFilter, range: TimeRangeParams) =>
+    ["apm", "traces", { clusterId, ...filter, ...range }] as const,
   /** 某个操作的链路样本序列（链路详情里前后翻样本用） */
-  operationSamples: (clusterId: string, mode: DataSourceMode, filter: TraceFilter, range: TimeRangeParams) =>
-    ["apm", "operation-samples", { clusterId, mode, ...filter, ...range }] as const,
+  operationSamples: (clusterId: string, filter: TraceFilter, range: TimeRangeParams) =>
+    ["apm", "operation-samples", { clusterId, ...filter, ...range }] as const,
   /** traceId 进键：快速切换链路时，显示的一定是最后点的那条 */
-  traceDetail: (clusterId: string, mode: DataSourceMode, traceId: string) =>
-    ["apm", "trace-detail", { clusterId, mode, traceId }] as const,
-  serviceSeries: (clusterId: string, mode: DataSourceMode, serviceName: string, range: TimeRangeParams) =>
-    ["apm", "service-series", { clusterId, mode, serviceName, ...range }] as const,
-  httpStats: (clusterId: string, mode: DataSourceMode, serviceName: string, range: TimeRangeParams) =>
-    ["apm", "http-stats", { clusterId, mode, serviceName, ...range }] as const,
-  dbStats: (clusterId: string, mode: DataSourceMode, serviceName: string, range: TimeRangeParams) =>
-    ["apm", "db-stats", { clusterId, mode, serviceName, ...range }] as const,
-  correlations: (clusterId: string, mode: DataSourceMode, subject: CorrelationSubject, range: TimeRangeParams) =>
+  traceDetail: (clusterId: string, traceId: string) =>
+    ["apm", "trace-detail", { clusterId, traceId }] as const,
+  serviceSeries: (clusterId: string, serviceName: string, range: TimeRangeParams) =>
+    ["apm", "service-series", { clusterId, serviceName, ...range }] as const,
+  httpStats: (clusterId: string, serviceName: string, range: TimeRangeParams) =>
+    ["apm", "http-stats", { clusterId, serviceName, ...range }] as const,
+  dbStats: (clusterId: string, serviceName: string, range: TimeRangeParams) =>
+    ["apm", "db-stats", { clusterId, serviceName, ...range }] as const,
+  correlations: (clusterId: string, subject: CorrelationSubject, range: TimeRangeParams) =>
     [
       "apm",
       "correlations",
       {
         clusterId,
-        mode,
         serviceName: subject.serviceName,
         correlationMode: subject.correlationMode,
         operation: subject.operation ?? "",
@@ -199,10 +203,13 @@ export const apmKeys = {
 export const sloKeys = {
   all: ["slo"] as const,
   /** window 是 SLO 的预聚合窗口（1h / 6h / 24h / 3d / 7d），不是任意时间范围 */
-  domains: (clusterId: string, mode: DataSourceMode, window: string) =>
-    ["slo", "domains", { clusterId, mode, window }] as const,
-  domainHistory: (clusterId: string, mode: DataSourceMode, host: string, window: string) =>
-    ["slo", "domain-history", { clusterId, mode, host, window }] as const,
-  latency: (clusterId: string, mode: DataSourceMode, domain: string, window: string) =>
-    ["slo", "latency", { clusterId, mode, domain, window }] as const,
+  domains: (clusterId: string, window: string) =>
+    ["slo", "domains", { clusterId, window }] as const,
+  /** 按顶栏的时间范围取（后端选窗口） */
+  domainsForRange: (clusterId: string, range: TimeRangeParams) => ["slo", "domains-range", { clusterId, ...range }] as const,
+  domainHistory: (clusterId: string, host: string, window: string) =>
+    ["slo", "domain-history", { clusterId, host, window }] as const,
+  latency: (clusterId: string, domain: string, window: string) =>
+    ["slo", "latency", { clusterId, domain, window }] as const,
+  errors: (clusterId: string, host: string, window: string) => ["slo", "domain-errors", { clusterId, host, window }] as const,
 };

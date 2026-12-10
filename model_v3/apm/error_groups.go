@@ -1,0 +1,124 @@
+package apm
+
+import "time"
+
+// error_groups.go 错误合并（S4）的查询结果：Agent 按「服务 + 错误类型 + 出错的操作 + 调的是谁」分组计数，Master 据此算指纹与状态。
+//
+// 错误类型取 span 上异常事件的 exception.type；没有异常事件时为空串（仍按服务与操作分开）。
+// 操作按 OperationOf 的规则（路由模板；调用别人的段为「方法 + 被调的路径」；编号折叠），对端按 PeerOf。
+// ⛔ 不按错误信息的文字归并：信息里有编号、地址，按文字归并就得用正则改写信息。
+
+// ErrorGroupScheme 错误分组的分法版本：分组键的规则（OperationOf 的操作名、PeerOf 的对端、类别）改了、
+// 同一批错误会算出不同的指纹时加一。Master 按它认出库里按旧分法记下、现在不会再出现的种类。
+// 1 = 服务 + 类型 + 操作；2 = 调用别人的段加对端、操作名折叠编号；3 = 加类别（调用方的问题）
+const ErrorGroupScheme = 3
+
+// ErrorGroupKey 同一种错误
+type ErrorGroupKey struct {
+	Service   string `json:"service"`
+	ErrorType string `json:"errorType"` // 空串 = 这些出错的 span 没有异常事件
+	Operation string `json:"operation"` // 出错的操作（OperationOf）
+	// Peer 出错的是调用别人的那一段时：调的是谁（PeerOf，被调方的主机等）；收请求一侧的段为空串
+	Peer string `json:"peer,omitempty"`
+	// Class 错误的类别：ErrorClassClient = 调用方的问题；空串 = 服务端的（5xx、超时、连不上、异常等）
+	Class string `json:"class,omitempty"`
+}
+
+// ErrorClassClient 调用方的问题：按 OpenTelemetry 的约定，调用一侧把对方回的 4xx 标成出错（对调用方而言没成功），
+// 这不等于被调的服务坏了。归到这一类的：
+//   - HTTP 状态码 400–499
+//   - gRPC 状态码是调用方的问题的那几种（ClientGRPCStatusCodes）
+//   - AtlHyper 的 AI 调工具时被退回给模型重来的（ToolReturnedErrorTypes，按 error.type）
+const ErrorClassClient = "client"
+
+// ClientGRPCStatusCodes 调用方的问题的 gRPC 状态码：参数不对、找不到、已存在、没权限、前提不满足、越界、没认证
+var ClientGRPCStatusCodes = []int{3, 5, 6, 7, 9, 11, 16}
+
+// 工具调用失败的类别（execute_tool 段的 error.type；AtlHyper 自己记链路时写的值）
+const (
+	ToolErrorUnknownTool      = "unknown_tool"
+	ToolErrorPermissionDenied = "permission_denied"
+	ToolErrorInvalidParams    = "invalid_params"
+	ToolErrorNotFound         = "not_found"
+	// ToolErrorWithheld 这类数据不交给 AI（档超过通道的上限）：没有执行，把替代办法退回给模型
+	ToolErrorWithheld = "withheld"
+	ToolErrorOther    = "tool_error"
+)
+
+// ToolReturnedErrorTypes 工具没有执行、把原因退回给模型让它改了再来的几种：设计里的一步，不是工具坏了
+var ToolReturnedErrorTypes = []string{ToolErrorUnknownTool, ToolErrorPermissionDenied, ToolErrorInvalidParams, ToolErrorNotFound, ToolErrorWithheld}
+
+// ErrorSample 一次出错（样例）
+type ErrorSample struct {
+	TraceID    string    `json:"traceId"`
+	SpanID     string    `json:"spanId"`
+	Timestamp  time.Time `json:"timestamp"`
+	DurationMs float64   `json:"durationMs"`
+	Pod        string    `json:"pod"`
+	// Message 异常事件的 exception.message；没有时取 span 的状态信息（原文，只用于显示）
+	Message string `json:"message"`
+	// StatusCode 这一段的 HTTP 状态码；没有为 0
+	StatusCode int `json:"statusCode,omitempty"`
+	// RootService / RootOperation 这次请求的根（链路里父段不在这条链路里的那一段，与链路详情同一个判法）；
+	// 只在查单个分组时给，查不到时为空串
+	RootService   string `json:"rootService,omitempty"`
+	RootOperation string `json:"rootOperation,omitempty"`
+	// Stacktrace 异常事件的 exception.stacktrace（原文）；没有为空串
+	Stacktrace string `json:"stacktrace"`
+}
+
+// ErrorDimension 出错的 span 在某个维度上的分布（只在查单个分组时给）
+type ErrorDimension struct {
+	Field string `json:"field"` // ErrorDimPod / ErrorDimVersion / ErrorDimNode
+	Value string `json:"value"`
+	Count int64  `json:"count"`
+}
+
+// 分布的维度
+const (
+	ErrorDimPod     = "pod"
+	ErrorDimVersion = "version"
+	ErrorDimNode    = "node"
+)
+
+// ErrorGroupStat 一种错误在窗口内的统计
+type ErrorGroupStat struct {
+	ErrorGroupKey
+	Namespace string    `json:"namespace"`
+	Count     int64     `json:"count"`
+	Traces    int64     `json:"traces"` // 涉及的请求（不同的 TraceId）
+	FirstAt   time.Time `json:"firstAt"`
+	LastAt    time.Time `json:"lastAt"`
+	// StatusCode 这一种里最常见的 HTTP 状态码；都没有为 0
+	StatusCode int `json:"statusCode,omitempty"`
+	// Method 出错那一段的 HTTP 方法（没有为空串）：调用别人的段对没有 traces.read 的人隐去路径时，只留方法
+	Method string `json:"method,omitempty"`
+	// Buckets 按 StepSeconds 分桶的次数（从 ErrorGroupsResult.From 起）；不要曲线时为空
+	Buckets []int64       `json:"buckets,omitempty"`
+	Samples []ErrorSample `json:"samples"`
+}
+
+// ErrorGroupBaseline 过去几天「同一时段」的次数之和
+type ErrorGroupBaseline struct {
+	ErrorGroupKey
+	Count int64 `json:"count"`
+}
+
+// ErrorGroupsResult query_traces / error_groups 的结果
+type ErrorGroupsResult struct {
+	From        time.Time        `json:"from"` // 已按 StepSeconds 向下取整
+	To          time.Time        `json:"to"`
+	StepSeconds int              `json:"stepSeconds"`
+	Groups      []ErrorGroupStat `json:"groups"`
+	// Truncated 分组超过上限时只给了次数最多的那些
+	Truncated bool `json:"truncated"`
+	// Baseline 过去 BaselineDays 天同一时段的次数（没要时为空）
+	BaselineDays int                  `json:"baselineDays"`
+	Baseline     []ErrorGroupBaseline `json:"baseline"`
+	// ServiceRequests 各服务在窗口内的入口请求数（Server span 数），算影响的请求占比
+	ServiceRequests map[string]int64 `json:"serviceRequests"`
+	// Dimensions 只查单个分组时给：出错的 span 在 Pod / 版本 / 节点上的分布
+	Dimensions []ErrorDimension `json:"dimensions"`
+	// Scheme 这份结果按哪一版分法分的组（ErrorGroupScheme）；旧版 Agent 不给，为 0
+	Scheme int `json:"scheme,omitempty"`
+}

@@ -756,3 +756,116 @@ func findStale(kinds []cluster.StaleKind, kind string) *cluster.StaleKind {
 	}
 	return nil
 }
+
+// fakeRoutes 路由仓库：域名 → 后端
+type fakeRoutes struct {
+	hostBackends  map[string][]string
+	httpRoutes    []cluster.HTTPRoute
+	gateways      []cluster.Gateway
+	noGatewayRBAC bool
+}
+
+func (f fakeRoutes) GetServiceHostMap(context.Context) (map[string]string, error) { return nil, nil }
+func (f fakeRoutes) GetHostBackends(context.Context) (map[string][]string, error) {
+	return f.hostBackends, nil
+}
+func (f fakeRoutes) ListHTTPRoutes(context.Context) ([]cluster.HTTPRoute, error) {
+	return f.httpRoutes, nil
+}
+func (f fakeRoutes) ListGateways(context.Context) ([]cluster.Gateway, bool, error) {
+	if f.noGatewayRBAC {
+		return []cluster.Gateway{}, false, nil
+	}
+	return f.gateways, true, nil
+}
+
+// Gateway 对象进快照；Agent 没有读权限的集群上标「没采到」（不当成没有 Gateway，也不算采集失败）
+func TestCollect_Gateways(t *testing.T) {
+	svc := newTestService(func(s *snapshotService) {
+		s.routeRepo = fakeRoutes{gateways: []cluster.Gateway{{Namespace: "infra", Name: "edge"}}}
+	})
+	snap, err := svc.Collect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Gateways) != 1 || snap.Gateways[0].Name != "edge" || snap.GatewaysNotCollected {
+		t.Errorf("快照带上 Gateway：%+v %v", snap.Gateways, snap.GatewaysNotCollected)
+	}
+	svc = newTestService(func(s *snapshotService) { s.routeRepo = fakeRoutes{noGatewayRBAC: true} })
+	snap, err = svc.Collect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Gateways) != 0 || !snap.GatewaysNotCollected || findStale(snap.StaleKinds, "gateways") != nil {
+		t.Errorf("没有读权限：标没采到、不算采集失败 %+v %v %+v", snap.Gateways, snap.GatewaysNotCollected, snap.StaleKinds)
+	}
+}
+
+// 快照带上对外域名 → 后端（HTTPRoute 与 Ingress 合并后的），Master 按它认域名
+func TestCollect_IncludesRoutes(t *testing.T) {
+	svc := newTestService(func(s *snapshotService) {
+		s.routeRepo = fakeRoutes{hostBackends: map[string][]string{"shop.example.com": {"shop/web"}}, httpRoutes: []cluster.HTTPRoute{{Namespace: "shop", Name: "web"}}}
+	})
+	snap, err := svc.Collect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Routes) != 1 || snap.Routes[0].Host != "shop.example.com" || snap.Routes[0].Backends[0] != "shop/web" {
+		t.Errorf("快照里的路由：%+v", snap.Routes)
+	}
+	if len(snap.HTTPRoutes) != 1 || snap.HTTPRoutes[0].Name != "web" {
+		t.Errorf("快照带上 HTTPRoute 对象（资源页列出）：%+v", snap.HTTPRoutes)
+	}
+}
+
+// 外部探测的结果发不发得出去随快照带上（没配 OTLP 出口时页面要说缺什么）
+func TestCollect_ProbeExport(t *testing.T) {
+	for _, c := range []struct {
+		exporting bool
+		want      string
+	}{{true, cluster.ProbeExportOTLP}, {false, cluster.ProbeExportNone}} {
+		svc := newTestService(WithProbeExport(c.exporting))
+		snap, err := svc.Collect(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if snap.ProbeExport != c.want {
+			t.Errorf("exporting=%v：%q，want %q", c.exporting, snap.ProbeExport, c.want)
+		}
+	}
+}
+
+// fakeHPAs HPA 仓库：err 不为空时这一轮读失败
+type fakeHPAs struct {
+	items []cluster.HorizontalPodAutoscaler
+	err   error
+}
+
+func (f *fakeHPAs) List(context.Context) ([]cluster.HorizontalPodAutoscaler, error) {
+	return f.items, f.err
+}
+
+// 快照带上 HPA；读失败（如没有读权限）时这一类记为没采到，⛔ 不当成「没有 HPA」
+func TestCollect_HPAs(t *testing.T) {
+	repo := &fakeHPAs{items: []cluster.HorizontalPodAutoscaler{{Namespace: "shop", Name: "checkout", TargetKind: "Deployment", TargetName: "checkout", MinReplicas: 2, MaxReplicas: 8}}}
+	svc := newTestService(WithHPAs(repo))
+	snap, err := svc.Collect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.HPAs) != 1 || snap.HPAs[0].Name != "checkout" || !snap.HPAsCollected() {
+		t.Fatalf("快照里的 HPA：%+v", snap.HPAs)
+	}
+	repo.err = errors.New("horizontalpodautoscalers.autoscaling is forbidden")
+	snap, err = svc.Collect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if findStale(snap.StaleKinds, cluster.StaleKindHPAs) == nil || snap.HPAsCollected() {
+		t.Errorf("读失败：这一类记为没采到 %+v", snap.StaleKinds)
+	}
+	repo.items, repo.err = []cluster.HorizontalPodAutoscaler{}, nil
+	if snap, _ = svc.Collect(context.Background()); snap.HPAs == nil || !snap.HPAsCollected() {
+		t.Errorf("没有 HPA 时是空数组（与旧版 Agent 不带分得开）：%#v", snap.HPAs)
+	}
+}

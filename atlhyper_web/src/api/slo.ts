@@ -3,6 +3,7 @@
  */
 
 import { get, put } from "./request";
+import type { components } from "@/types/api.gen";
 import type {
   DomainSLOListResponseV2,
   DomainSLOHistoryResponse,
@@ -20,7 +21,7 @@ import type {
 export const getSLODomainsV2 = (params?: SLODomainsParams, signal?: AbortSignal) => {
   return get<DomainSLOListResponseV2>(
     "/api/v2/slo/domains/v2",
-    { cluster_id: params?.clusterId, time_range: params?.timeRange },
+    { cluster_id: params?.clusterId, time_range: params?.timeRange, since: params?.since, from: params?.from, to: params?.to },
     signal,
   );
 };
@@ -34,6 +35,14 @@ export const getSLODomainHistory = (params: SLODomainHistoryParams, signal?: Abo
     { cluster_id: params.clusterId, host: params.host, time_range: params.timeRange },
     signal,
   );
+};
+
+export type SLODomainErrors = components["schemas"]["SLODomainErrorsResponse"];
+export type SLOErrorBucket = components["schemas"]["SLOErrorBucket"];
+
+/** 入口在查看窗口里的 5xx（与 4xx）按时间的分布 */
+export const getSLODomainErrors = (params: SLODomainHistoryParams, signal?: AbortSignal) => {
+  return get<SLODomainErrors>("/api/v2/slo/domains/errors", { cluster_id: params.clusterId, host: params.host, time_range: params.timeRange }, signal);
 };
 
 /**
@@ -51,11 +60,11 @@ export const getSLOLatencyDistribution = (params: SLOLatencyParams, signal?: Abo
  * 创建/更新 SLO 目标
  */
 export const upsertSLOTarget = (params: SLOTargetCreateParams) => {
-  return put<{ status: string }>("/api/v2/slo/targets", {
+  return put<{ status: "ok" }>("/api/v2/slo/targets", {
     clusterId: params.clusterId,
     host: params.host,
     windowDays: params.windowDays,
     availabilityTarget: params.availabilityTarget,
     p95LatencyTarget: params.p95LatencyTarget,
-  });
+  } satisfies components["schemas"]["SLOV2UpdateSLOTargetRequest"]);
 };

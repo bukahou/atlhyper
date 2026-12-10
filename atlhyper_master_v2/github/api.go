@@ -10,6 +10,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -41,7 +43,7 @@ func (c *clientImpl) apiGet(ctx context.Context, path string) ([]byte, error) {
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub API %s: %d %s", path, resp.StatusCode, string(body))
+		return nil, &APIError{Path: path, StatusCode: resp.StatusCode, Body: string(body)}
 	}
 
 	return body, nil
@@ -101,110 +103,6 @@ func (c *clientImpl) ListTopDirs(ctx context.Context, repo, branch string) ([]st
 	return dirs, nil
 }
 
-// ScanKustomizePaths 扫描仓库中所有 kustomization.yaml 路径
-// 使用 Git Tree API（实时，无索引延迟）替代 Search API（有索引延迟）
-func (c *clientImpl) ScanKustomizePaths(ctx context.Context, repo, branch string) ([]string, error) {
-	if branch == "" {
-		branch = "main"
-	}
-
-	// Git Tree API: 一次请求返回整棵文件树
-	path := fmt.Sprintf("/repos/%s/git/trees/%s?recursive=1", repo, url.QueryEscape(branch))
-	data, err := c.apiGet(ctx, path)
-	if err != nil {
-		return nil, fmt.Errorf("git tree API: %w", err)
-	}
-
-	var result struct {
-		Tree []struct {
-			Path string `json:"path"`
-			Type string `json:"type"`
-		} `json:"tree"`
-		Truncated bool `json:"truncated"`
-	}
-	if err := json.Unmarshal(data, &result); err != nil {
-		return nil, err
-	}
-
-	if result.Truncated {
-		log.Warn("Git Tree 结果被截断（仓库文件过多），部分路径可能缺失", "repo", repo)
-	}
-
-	var paths []string
-	for _, item := range result.Tree {
-		if item.Type == "blob" && strings.HasSuffix(item.Path, "/kustomization.yaml") {
-			dir := strings.TrimSuffix(item.Path, "/kustomization.yaml")
-			paths = append(paths, dir)
-		}
-	}
-	return paths, nil
-}
-
-// GetLatestCommitSHA 获取最新 commit SHA
-func (c *clientImpl) GetLatestCommitSHA(ctx context.Context, repo, branch string) (string, error) {
-	path := fmt.Sprintf("/repos/%s/commits?sha=%s&per_page=1", repo, url.QueryEscape(branch))
-	data, err := c.apiGet(ctx, path)
-	if err != nil {
-		return "", err
-	}
-
-	var commits []struct {
-		SHA string `json:"sha"`
-	}
-	if err := json.Unmarshal(data, &commits); err != nil {
-		return "", err
-	}
-	if len(commits) == 0 {
-		return "", fmt.Errorf("no commits found")
-	}
-	return commits[0].SHA, nil
-}
-
-// CompareCommits 比较两个 commit 的差异（仅文件名和状态）
-func (c *clientImpl) CompareCommits(ctx context.Context, repo, base, head string) ([]ChangedFile, error) {
-	result, err := c.CompareCommitsDetail(ctx, repo, base, head)
-	if err != nil {
-		return nil, err
-	}
-	return result.Files, nil
-}
-
-// CompareCommitsDetail 比较两个 commit 的差异（含行数统计和 compare URL）
-func (c *clientImpl) CompareCommitsDetail(ctx context.Context, repo, base, head string) (*CompareResult, error) {
-	path := fmt.Sprintf("/repos/%s/compare/%s...%s", repo, base, head)
-	data, err := c.apiGet(ctx, path)
-	if err != nil {
-		return nil, err
-	}
-
-	var raw struct {
-		HTMLURL string `json:"html_url"`
-		Files   []struct {
-			Filename  string `json:"filename"`
-			Status    string `json:"status"`
-			Additions int    `json:"additions"`
-			Deletions int    `json:"deletions"`
-		} `json:"files"`
-	}
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return nil, err
-	}
-
-	files := make([]ChangedFile, len(raw.Files))
-	for i, f := range raw.Files {
-		files[i] = ChangedFile{
-			Filename:  f.Filename,
-			Status:    f.Status,
-			Additions: f.Additions,
-			Deletions: f.Deletions,
-		}
-	}
-	return &CompareResult{
-		HTMLURL: raw.HTMLURL,
-		Files:   files,
-	}, nil
-}
-
 // IsPrivateRepo 查询仓库是否私有（GET /repos/{owner}/{repo}）
 func (c *clientImpl) IsPrivateRepo(ctx context.Context, repo string) (bool, error) {
 	data, err := c.apiGet(ctx, "/repos/"+repo)
@@ -253,39 +151,15 @@ func (c *clientImpl) ReadFile(ctx context.Context, repo, filePath, ref string) (
 	return result.Content, nil
 }
 
-// ReadDirectory 读取目录内容
-func (c *clientImpl) ReadDirectory(ctx context.Context, repo, dirPath, ref string) ([]FileEntry, error) {
-	path, err := contentsURLPath(repo, dirPath, ref)
-	if err != nil {
-		return nil, err
-	}
-	data, err := c.apiGet(ctx, path)
-	if err != nil {
-		return nil, err
-	}
-
-	var entries []struct {
-		Name string `json:"name"`
-		Type string `json:"type"`
-		Path string `json:"path"`
-	}
-	if err := json.Unmarshal(data, &entries); err != nil {
-		return nil, err
-	}
-
-	result := make([]FileEntry, len(entries))
-	for i, e := range entries {
-		result[i] = FileEntry{Name: e.Name, Type: e.Type, Path: e.Path}
-	}
-	return result, nil
-}
-
 // ListCommits 获取 commit 列表
 func (c *clientImpl) ListCommits(ctx context.Context, repo, branch string, limit int) ([]Commit, error) {
 	if limit <= 0 {
 		limit = 10
 	}
-	path := fmt.Sprintf("/repos/%s/commits?sha=%s&per_page=%d", repo, url.QueryEscape(branch), limit)
+	path, err := listCommitsURLPath(repo, branch, limit)
+	if err != nil {
+		return nil, err
+	}
 	data, err := c.apiGet(ctx, path)
 	if err != nil {
 		return nil, err
@@ -323,74 +197,6 @@ func (c *clientImpl) ListCommits(ctx context.Context, repo, branch string, limit
 		}
 	}
 	return commits, nil
-}
-
-// GetCommitByRef 通过 SHA 或 ref 获取单个 commit 详情
-func (c *clientImpl) GetCommitByRef(ctx context.Context, repo, ref string) (*Commit, error) {
-	path := fmt.Sprintf("/repos/%s/commits/%s", repo, ref)
-	data, err := c.apiGet(ctx, path)
-	if err != nil {
-		return nil, err
-	}
-
-	var gc struct {
-		SHA    string `json:"sha"`
-		Commit struct {
-			Message string `json:"message"`
-			Author  struct {
-				Name string    `json:"name"`
-				Date time.Time `json:"date"`
-			} `json:"author"`
-		} `json:"commit"`
-		Author struct {
-			AvatarURL string `json:"avatar_url"`
-		} `json:"author"`
-	}
-	if err := json.Unmarshal(data, &gc); err != nil {
-		return nil, err
-	}
-
-	sha := gc.SHA
-	if len(sha) > 7 {
-		sha = sha[:7]
-	}
-	return &Commit{
-		SHA:       sha,
-		Message:   gc.Commit.Message,
-		Author:    gc.Commit.Author.Name,
-		AvatarURL: gc.Author.AvatarURL,
-		Date:      gc.Commit.Author.Date,
-	}, nil
-}
-
-// GetPRByCommit 获取 commit 关联的 PR
-func (c *clientImpl) GetPRByCommit(ctx context.Context, repo, sha string) (*PullRequest, error) {
-	path := fmt.Sprintf("/repos/%s/commits/%s/pulls", repo, sha)
-	data, err := c.apiGet(ctx, path)
-	if err != nil {
-		return nil, err
-	}
-
-	var prs []struct {
-		Number int    `json:"number"`
-		Title  string `json:"title"`
-		State  string `json:"state"`
-		URL    string `json:"html_url"`
-	}
-	if err := json.Unmarshal(data, &prs); err != nil {
-		return nil, err
-	}
-
-	if len(prs) == 0 {
-		return nil, nil
-	}
-
-	return &PullRequest{
-		Number: prs[0].Number,
-		Title:  prs[0].Title,
-		State:  prs[0].State,
-		URL:    prs[0].URL,
-	}, nil
 }
 
 // SearchCode 搜索代码
@@ -436,4 +242,148 @@ func contentsURLPath(repo, repoPath, ref string) (string, error) {
 	}
 	return fmt.Sprintf("/repos/%s/%s/contents/%s?ref=%s",
 		url.PathEscape(owner), url.PathEscape(name), strings.Join(segments, "/"), url.QueryEscape(ref)), nil
+}
+
+// shaPattern 提交号：7–40 位十六进制（compare 的两端只认它，⛔ 不认分支名之类会被当成别的东西的写法）
+var shaPattern = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
+
+// repoPath /repos/{owner}/{name}：两段各自转义，格式不对拒绝
+func repoPath(repo string) (string, error) {
+	owner, name, ok := strings.Cut(repo, "/")
+	if !ok || owner == "" || name == "" || strings.Contains(name, "/") {
+		return "", fmt.Errorf("仓库名格式不对，应为 owner/repo: %q", repo)
+	}
+	return "/repos/" + url.PathEscape(owner) + "/" + url.PathEscape(name), nil
+}
+
+// compareURLPath 比较两个提交（base...head）
+func compareURLPath(repo, base, head string) (string, error) {
+	p, err := repoPath(repo)
+	if err != nil {
+		return "", err
+	}
+	if !shaPattern.MatchString(base) || !shaPattern.MatchString(head) {
+		return "", fmt.Errorf("提交号不合格: %q...%q", base, head)
+	}
+	return p + "/compare/" + base + "..." + head, nil
+}
+
+// listCommitsURLPath 一个分支最近的提交
+func listCommitsURLPath(repo, branch string, limit int) (string, error) {
+	p, err := repoPath(repo)
+	if err != nil {
+		return "", err
+	}
+	q := url.Values{}
+	q.Set("sha", branch)
+	q.Set("per_page", strconv.Itoa(limit))
+	return p + "/commits?" + q.Encode(), nil
+}
+
+// commitURLPath 一个提交（只认提交号）
+func commitURLPath(repo, sha string) (string, error) {
+	p, err := repoPath(repo)
+	if err != nil {
+		return "", err
+	}
+	if !shaPattern.MatchString(sha) {
+		return "", fmt.Errorf("提交号不合格: %q", sha)
+	}
+	return p + "/commits/" + sha, nil
+}
+
+// commitsInRangeURLPath 一个分支在 [since, until] 里的提交
+func commitsInRangeURLPath(repo, branch string, since, until time.Time, limit int) (string, error) {
+	p, err := repoPath(repo)
+	if err != nil {
+		return "", err
+	}
+	q := url.Values{}
+	if branch != "" {
+		q.Set("sha", branch)
+	}
+	q.Set("since", since.UTC().Format(time.RFC3339))
+	q.Set("until", until.UTC().Format(time.RFC3339))
+	q.Set("per_page", strconv.Itoa(limit))
+	return p + "/commits?" + q.Encode(), nil
+}
+
+// ghCommit GitHub 提交接口里我们要的字段
+type ghCommit struct {
+	SHA     string `json:"sha"`
+	HTMLURL string `json:"html_url"`
+	Commit  struct {
+		Message string `json:"message"`
+		Author  struct {
+			Name string    `json:"name"`
+			Date time.Time `json:"date"`
+		} `json:"author"`
+	} `json:"commit"`
+}
+
+func (g ghCommit) toCommit() Commit {
+	return Commit{SHA: g.SHA, Message: g.Commit.Message, Author: g.Commit.Author.Name, Date: g.Commit.Author.Date, URL: g.HTMLURL}
+}
+
+// CompareCommits base 之后到 head 为止的提交（不含 base，按时间从旧到新；GitHub 一次最多给 250 个，Truncated 表示还有）
+func (c *clientImpl) CompareCommits(ctx context.Context, repo, base, head string) (*CommitRange, error) {
+	path, err := compareURLPath(repo, base, head)
+	if err != nil {
+		return nil, err
+	}
+	data, err := c.apiGet(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	var res struct {
+		TotalCommits int        `json:"total_commits"`
+		Commits      []ghCommit `json:"commits"`
+	}
+	if err := json.Unmarshal(data, &res); err != nil {
+		return nil, err
+	}
+	out := &CommitRange{Commits: make([]Commit, 0, len(res.Commits)), Truncated: res.TotalCommits > len(res.Commits)}
+	for _, g := range res.Commits {
+		out.Commits = append(out.Commits, g.toCommit())
+	}
+	return out, nil
+}
+
+// ListCommitsInRange 一个分支（空 = 默认分支）在 [since, until] 里的提交（新的在前，最多 limit 个）
+func (c *clientImpl) ListCommitsInRange(ctx context.Context, repo, branch string, since, until time.Time, limit int) ([]Commit, error) {
+	path, err := commitsInRangeURLPath(repo, branch, since, until, limit)
+	if err != nil {
+		return nil, err
+	}
+	data, err := c.apiGet(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	var res []ghCommit
+	if err := json.Unmarshal(data, &res); err != nil {
+		return nil, err
+	}
+	out := make([]Commit, 0, len(res))
+	for _, g := range res {
+		out = append(out, g.toCommit())
+	}
+	return out, nil
+}
+
+// GetCommit 一个提交，带完整说明
+func (c *clientImpl) GetCommit(ctx context.Context, repo, sha string) (*Commit, error) {
+	path, err := commitURLPath(repo, sha)
+	if err != nil {
+		return nil, err
+	}
+	data, err := c.apiGet(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	var g ghCommit
+	if err := json.Unmarshal(data, &g); err != nil {
+		return nil, err
+	}
+	out := g.toCommit()
+	return &out, nil
 }

@@ -7,27 +7,44 @@ package operations
 
 import (
 	"context"
+	"fmt"
 
 	"AtlHyper/atlhyper_master_v2/database"
 )
+
+// SessionRevoker 作废一个用户的全部网页登录（auth/session.Manager 满足）
+type SessionRevoker interface {
+	RevokeUser(ctx context.Context, userID int64, reason string) (int64, error)
+}
 
 // UserService 用户写入操作
 type UserService struct {
 	userRepo     database.UserRepository
 	identityRepo database.UserIdentityRepository
+	sessions     SessionRevoker
 }
 
 // NewUserService 创建 UserService
-func NewUserService(userRepo database.UserRepository, identityRepo database.UserIdentityRepository) *UserService {
-	return &UserService{userRepo: userRepo, identityRepo: identityRepo}
+func NewUserService(userRepo database.UserRepository, identityRepo database.UserIdentityRepository, sessions SessionRevoker) *UserService {
+	return &UserService{userRepo: userRepo, identityRepo: identityRepo, sessions: sessions}
 }
 
 func (s *UserService) CreateUser(ctx context.Context, user *database.User) error {
 	return s.userRepo.Create(ctx, user)
 }
 
+// UpdateUser 改账号；停用时（Status != 1）同时作废这个用户的全部网页登录，重新启用也不复活
 func (s *UserService) UpdateUser(ctx context.Context, user *database.User) error {
-	return s.userRepo.Update(ctx, user)
+	if err := s.userRepo.Update(ctx, user); err != nil {
+		return err
+	}
+	if user.Status == 1 {
+		return nil
+	}
+	if _, err := s.sessions.RevokeUser(ctx, user.ID, database.SessionRevokeUserDisabled); err != nil {
+		return fmt.Errorf("停用后作废登录: %w", err)
+	}
+	return nil
 }
 
 // DeleteUser 删除用户，并清掉其外部身份行（否则同一身份再登录会撞唯一键）

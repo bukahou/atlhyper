@@ -4,28 +4,11 @@
  * 没有 datasource：工厂直接调用 api 层。读需要 ai.settings.read —— 有没有权限由调用方用 useCan 得到后
  * 传进来；没有权限时页面整页显示演示数据（由页面自己取，不经过这里）。
  */
-import { infiniteQueryOptions, mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
-import {
-  createProvider,
-  deleteProvider,
-  getAIReports,
-  getBudgets,
-  getRolesOverview,
-  listProviders,
-  updateAISettings,
-  updateBudget,
-  updateProvider,
-  updateProviderRoles,
-  type AIProvider,
-  type AISettingsUpdateRequest,
-  type BudgetUpdateRequest,
-  type ProviderCreateRequest,
-  type ProviderUpdateRequest,
-} from "@/api/ai-provider";
+import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
+import { createProvider, deleteProvider, getBudgets, listProviders, updateBudget, updateProvider, updateProviderRoles, type AIProvider, type AIRole, type BudgetUpdateRequest, type ProviderCreateRequest, type ProviderUpdateRequest } from "@/api/ai-provider";
+import { getAutonomy, setAutonomy, type AutonomyUpdate } from "@/api/ai-autonomy";
+import { getWritingLanguage, setWritingLanguage } from "@/api/ai-writing-language";
 import { aiSettingsKeys } from "./keys";
-
-/** 调用记录一页多少条 */
-export const USAGE_REPORT_PAGE_SIZE = 10;
 
 // ============================================================
 // 读
@@ -44,42 +27,11 @@ export function aiProvidersQuery(canViewAISettings: boolean) {
   });
 }
 
-/** 各角色当前分配到的 Provider */
-export function aiRolesOverviewQuery(canViewAISettings: boolean) {
-  return queryOptions({
-    queryKey: aiSettingsKeys.roles(),
-    queryFn: async ({ signal }) => (await getRolesOverview(signal)).data.data ?? [],
-    enabled: canViewAISettings,
-  });
-}
-
 /** 各角色的预算与已用量 */
 export function aiBudgetsQuery(canViewAISettings: boolean) {
   return queryOptions({
     queryKey: aiSettingsKeys.budgets(),
     queryFn: async ({ signal }) => (await getBudgets(signal)).data.data ?? [],
-    enabled: canViewAISettings,
-  });
-}
-
-/**
- * AI 调用记录，按「加载更多」一页一页往后取。role 为空串 = 全部角色。
- *
- * 下一页从已加载的条数开始；已加载的条数达到总数就没有下一页。
- */
-export function aiUsageReportsQuery(role: string, canViewAISettings: boolean) {
-  return infiniteQueryOptions({
-    queryKey: aiSettingsKeys.usageReports(role),
-    queryFn: async ({ pageParam, signal }) => {
-      const page = (await getAIReports({ role: role || undefined, limit: USAGE_REPORT_PAGE_SIZE, offset: pageParam }, signal)).data;
-      return { reports: page.data ?? [], total: page.total ?? 0 };
-    },
-    initialPageParam: 0,
-    getNextPageParam: (lastPage, loadedPages) => {
-      const loadedCount = loadedPages.reduce((count, page) => count + page.reports.length, 0);
-      // 最后一页是空的也停下：避免总数与实际条数对不上时一直「还有更多」
-      return lastPage.reports.length > 0 && loadedCount < lastPage.total ? loadedCount : undefined;
-    },
     enabled: canViewAISettings,
   });
 }
@@ -125,16 +77,8 @@ export function deleteAIProviderMutation() {
   });
 }
 
-/** 保存全局设置（工具调用超时） */
-export function updateAIGlobalSettingsMutation() {
-  return mutationOptions({
-    mutationFn: (settings: AISettingsUpdateRequest) => updateAISettings(settings),
-    onSuccess: (_saved, _settings, _onMutateResult, context) => invalidateProviderAssignments(context.client),
-  });
-}
-
 export interface AIRoleAssignment {
-  role: string;
+  role: AIRole;
   /** 分配给哪个 Provider；null = 不分配 */
   providerId: number | null;
   /** 当前的 Provider 列表（用来找出现在持有该角色的 Provider，以及各 Provider 已有的角色） */
@@ -163,6 +107,45 @@ export function assignAIRoleMutation() {
       }
     },
     onSettled: (_result, _error, _assignment, _onMutateResult, context) => invalidateProviderAssignments(context.client),
+  });
+}
+
+/** AtlHyper 能做到哪一步：档位、白名单与「限制」卡片的几项 */
+export function aiAutonomyQuery(canViewAISettings: boolean) {
+  return queryOptions({
+    queryKey: aiSettingsKeys.autonomy(),
+    queryFn: ({ signal }) => getAutonomy(signal),
+    enabled: canViewAISettings,
+  });
+}
+
+/** 改档位与白名单。档位会改深度分析的触发方式，所以预算（含触发方式）一起重取 */
+export function updateAIAutonomyMutation() {
+  return mutationOptions({
+    mutationFn: (update: AutonomyUpdate) => setAutonomy(update),
+    onSuccess: (saved, _update, _onMutateResult, context) => {
+      context.client.setQueryData(aiSettingsKeys.autonomy(), saved);
+      return context.client.invalidateQueries({ queryKey: aiSettingsKeys.budgets() });
+    },
+  });
+}
+
+/** 后台调查与复盘的写作语言（现在的、可选项） */
+export function aiWritingLanguageQuery(canViewAISettings: boolean) {
+  return queryOptions({
+    queryKey: aiSettingsKeys.writingLanguage(),
+    queryFn: ({ signal }) => getWritingLanguage(signal),
+    enabled: canViewAISettings,
+  });
+}
+
+/** 改写作语言：成功后用返回的样子替换缓存 */
+export function updateAIWritingLanguageMutation() {
+  return mutationOptions({
+    mutationFn: (language: string) => setWritingLanguage(language),
+    onSuccess: (saved, _language, _onMutateResult, context) => {
+      context.client.setQueryData(aiSettingsKeys.writingLanguage(), saved);
+    },
   });
 }
 

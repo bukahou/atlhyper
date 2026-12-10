@@ -42,80 +42,6 @@ func computeRateSeries(points []rawPoint) []metrics.Point {
 	return result
 }
 
-// histogramPercentile 从 Prometheus-style histogram 计算百分位数
-//
-// bounds: 桶边界 (ExplicitBounds)，升序排列
-// counts: 每个桶的计数 (BucketCounts)，len(counts) == len(bounds) + 1
-// p: 百分位数 (0.0 - 1.0)
-//
-// 使用线性插值估算百分位值。最后一个桶（+Inf）使用最后一个边界值。
-func histogramPercentile(bounds []float64, counts []uint64, p float64) float64 {
-	if len(bounds) == 0 || len(counts) == 0 {
-		return 0
-	}
-	if p <= 0 {
-		return 0
-	}
-	if p >= 1 {
-		if len(bounds) > 0 {
-			return bounds[len(bounds)-1]
-		}
-		return 0
-	}
-
-	// 计算总数
-	var total uint64
-	for _, c := range counts {
-		total += c
-	}
-	if total == 0 {
-		return 0
-	}
-
-	target := float64(total) * p
-
-	// 累积计数找到目标桶
-	var cumulative uint64
-	for i, c := range counts {
-		cumulative += c
-		if float64(cumulative) >= target {
-			// 在第 i 个桶中找到了
-			var lower, upper float64
-			var prevCumulative uint64
-
-			if i == 0 {
-				lower = 0
-			} else {
-				lower = bounds[i-1]
-				prevCumulative = cumulative - c
-			}
-
-			if i < len(bounds) {
-				upper = bounds[i]
-			} else {
-				// +Inf 桶，使用最后一个边界
-				if len(bounds) > 0 {
-					return bounds[len(bounds)-1]
-				}
-				return 0
-			}
-
-			// 线性插值
-			if c == 0 {
-				return lower
-			}
-			fraction := (target - float64(prevCumulative)) / float64(c)
-			return lower + fraction*(upper-lower)
-		}
-	}
-
-	// 不应到达这里
-	if len(bounds) > 0 {
-		return bounds[len(bounds)-1]
-	}
-	return 0
-}
-
 // parseDurationNanos 将纳秒 Duration 转换为毫秒
 func parseDurationNanos(nanos int64) float64 {
 	return float64(nanos) / 1e6
@@ -207,3 +133,17 @@ func sinceSeconds(since time.Duration) int64 {
 // maxQueryWindow 相对时间窗的上限（与 Master 侧一致的 30 天）：执行方自己守门，
 // ClickHouse 由 dev / prod 共用，不能让一条指令扫几年的数据
 const maxQueryWindow = 30 * 24 * time.Hour
+
+// serviceNamespaceExpr 服务所在命名空间的取值表达式：优先 service.namespace，其次 k8s.namespace.name，
+// 都没有时记为 default。主控按「命名空间 + 服务名」拼服务实体键，所以凡是按服务分组、结果要对上
+// 服务实体的查询（APM 服务、拓扑、按服务的错误日志数）都用本函数，⛔ 不各自内联。
+// alias 是 JOIN 里的表别名，单表查询传空串
+func serviceNamespaceExpr(alias string) string {
+	attrs := "ResourceAttributes"
+	if alias != "" {
+		attrs = alias + "." + attrs
+	}
+	byService := attrs + "['service.namespace']"
+	byPod := attrs + "['k8s.namespace.name']"
+	return "if(" + byService + " != '', " + byService + ", if(" + byPod + " != '', " + byPod + ", 'default'))"
+}

@@ -46,10 +46,10 @@ func (r *notifySMTPRepo) Get(ctx context.Context) (*database.NotifySMTP, error) 
 	if err != nil || !found {
 		return nil, err
 	}
-	if globalEncryptor == nil {
+	if secretsKeyring == nil {
 		return nil, database.ErrNotifyEncryptionUnavailable
 	}
-	plain, err := globalEncryptor.Decrypt(row.encryptedConfig)
+	plain, err := secretsKeyring.Decrypt(row.encryptedConfig)
 	if err != nil {
 		notifySMTPLog.Error("发件设置无法解密，按未配置处理")
 		return nil, nil
@@ -64,14 +64,14 @@ func (r *notifySMTPRepo) Get(ctx context.Context) (*database.NotifySMTP, error) 
 }
 
 func (r *notifySMTPRepo) Save(ctx context.Context, settings *database.NotifySMTP) error {
-	if globalEncryptor == nil {
+	if secretsKeyring == nil {
 		return database.ErrNotifyEncryptionUnavailable
 	}
 	plain, err := json.Marshal(settings)
 	if err != nil {
 		return fmt.Errorf("序列化发件设置失败")
 	}
-	encrypted, err := globalEncryptor.Encrypt(string(plain))
+	encrypted, err := secretsKeyring.Encrypt(string(plain))
 	if err != nil {
 		return fmt.Errorf("加密发件设置失败")
 	}

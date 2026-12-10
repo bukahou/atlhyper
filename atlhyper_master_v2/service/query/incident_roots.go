@@ -1,0 +1,132 @@
+package query
+
+import (
+	"context"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/subject"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/cluster"
+)
+
+var servicesLog = logger.Module("Services")
+
+// incidentRoot 一起进行中事件的源头：领头实体是服务的记服务名；否则记主体（是工作负载时记工作负载）
+type incidentRoot struct {
+	id, namespace string
+	service       string // 领头实体是服务时它的名字（K8s Service 名或链路名）；主体不是工作负载时为主体的名字
+	workloadKey   string // 主体是工作负载时「类型/名字」（与 cluster.ServiceTarget.WorkloadKey 同一格式）
+}
+
+// incidentRoots 进行中事件的源头，按事件列表的顺序
+type incidentRoots []incidentRoot
+
+// activeIncidentRoots 进行中事件的源头；读失败时为空（不标源头）
+func activeIncidentRoots(ctx context.Context, engine aiops.Engine, clusterID string) incidentRoots {
+	if engine == nil {
+		return nil
+	}
+	list, _, err := engine.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive, Grouped: true, Limit: 50})
+	if err != nil {
+		servicesLog.Warn("读进行中的事件失败，不标源头", "cluster", clusterID, "err", err)
+		return nil
+	}
+	return rootsOf(list)
+}
+
+func rootsOf(list []*aiops.Incident) incidentRoots {
+	var out incidentRoots
+	for _, inc := range list {
+		ns, kind, name := aiops.SplitEntityKey(inc.RootCause)
+		r := incidentRoot{id: inc.ID, namespace: ns, service: name}
+		if kind != "service" {
+			sns, _, sname := aiops.SplitEntityKey(inc.Subject)
+			r = incidentRoot{id: inc.ID, namespace: sns, workloadKey: subject.WorkloadKey(inc.Subject)}
+			if r.workloadKey == "" {
+				r.service = sname
+			}
+		}
+		if r.service != "" || r.workloadKey != "" {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// idOf 源头落在这个服务上的第一起事件：名字相同，或按对应规则（ClusterSnapshot.ResolveService）认到同一个工作负载；没有为空串
+func (rs incidentRoots) idOf(snap *cluster.ClusterSnapshot, namespace, name string) string {
+	key, resolved := "", false
+	for _, r := range rs {
+		if r.namespace != namespace {
+			continue
+		}
+		if r.service == name {
+			return r.id
+		}
+		if !resolved {
+			key, resolved = snap.ResolveService(namespace, name).WorkloadKey(), true
+		}
+		if key == "" {
+			continue
+		}
+		rootKey := r.workloadKey
+		if rootKey == "" {
+			rootKey = snap.ResolveService(namespace, r.service).WorkloadKey()
+		}
+		if rootKey == key {
+			return r.id
+		}
+	}
+	return ""
+}
+
+// byNode 依赖图上各服务节点的源头事件（节点 ID → 事件编号）
+func (rs incidentRoots) byNode(snap *cluster.ClusterSnapshot, m *model.ServiceMapView) map[string]string {
+	out := map[string]string{}
+	if len(rs) == 0 {
+		return out
+	}
+	for _, n := range m.Nodes {
+		if n.Kind != "service" {
+			continue
+		}
+		if id := rs.idOf(snap, n.Namespace, n.Name); id != "" {
+			out[n.ID] = id
+		}
+	}
+	return out
+}
+
+// markIncidentPath 在依赖图上标出源头，以及从入口一路调到源头的那几条线（顺着「谁调用它」往上找）
+func markIncidentPath(m *model.ServiceMapView, roots map[string]string) {
+	if len(roots) == 0 {
+		return
+	}
+	callers := map[string][]int{} // 目标 → 指向它的边
+	for i, e := range m.Edges {
+		callers[e.Target] = append(callers[e.Target], i)
+	}
+	onPath := map[string]bool{}
+	for i := range m.Nodes {
+		if id, ok := roots[m.Nodes[i].ID]; ok {
+			m.Nodes[i].IncidentID = id
+			onPath[m.Nodes[i].ID] = true
+		}
+	}
+	queue := make([]string, 0, len(onPath))
+	for id := range onPath {
+		queue = append(queue, id)
+	}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		for _, i := range callers[cur] {
+			m.Edges[i].OnIncidentPath = true
+			if src := m.Edges[i].Source; !onPath[src] {
+				onPath[src] = true
+				queue = append(queue, src)
+			}
+		}
+	}
+}

@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
@@ -18,7 +20,7 @@ var sparseNodes = []metrics.NodeMetrics{
 }
 
 func TestNodeMetricsViews_SparseDataMatchesSpec(t *testing.T) {
-	body, err := json.Marshal(map[string]any{"message": "ok", "data": nodeViews(t, sparseNodes...)})
+	body, err := json.Marshal(map[string]any{"message": "ok", "data": nodeViews(t, sparseNodes...), "window": model.WindowAt(time.Now())})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,4 +40,20 @@ func TestHardwareHealth_SparseDataMatchesSpec(t *testing.T) {
 		t.Fatal(err)
 	}
 	contract.AssertValid(t, http.MethodGet, "/api/v2/observe/metrics/hardware", http.StatusOK, body)
+}
+
+func TestNodePods_MatchesSpec(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{
+		nodePod("limited", "Running", "40m", "100Mi", "1000m", "200Mi"),
+		nodePod("done", "Succeeded", "", "", "", ""),
+	}}
+	out, err := NewK8sQuery(&snapStore{snap: snap}).GetNodePods(context.Background(), "c1", "node-a", model.NodePodSortCPUPct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(map[string]any{"message": "ok", "data": out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	contract.AssertValid(t, http.MethodGet, "/api/v2/pods/on-node", http.StatusOK, body)
 }

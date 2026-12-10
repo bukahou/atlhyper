@@ -50,7 +50,7 @@ func (m *mockSLORepo) GetAllRouteMappings(ctx context.Context, clusterID string)
 func (m *mockSLORepo) GetAllDomains(ctx context.Context, clusterID string) ([]string, error) {
 	return m.domains, m.err
 }
-func (m *mockSLORepo) DeleteRouteMapping(ctx context.Context, clusterID, serviceKey string) error {
+func (m *mockSLORepo) DeleteRouteMapping(ctx context.Context, clusterID, domain, pathPrefix string) error {
 	return m.err
 }
 
@@ -299,7 +299,7 @@ func (m *mockStoreForSLO) SetSnapshot(clusterID string, snapshot *cluster.Cluste
 func (m *mockStoreForSLO) GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error) {
 	return m.snapshot, nil
 }
-func (m *mockStoreForSLO) UpdateHeartbeat(clusterID string) error { return nil }
+func (m *mockStoreForSLO) UpdateHeartbeat(clusterID, version string) error { return nil }
 func (m *mockStoreForSLO) GetAgentStatus(clusterID string) (*agentmodel.AgentStatus, error) {
 	return nil, nil
 }

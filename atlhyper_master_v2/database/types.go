@@ -10,6 +10,13 @@ import (
 // ==================== 模型定义 ====================
 
 // AuditLog 审计日志
+// AuditTarget 审计记录的对象：kind 同记录的 resource（如 secret、deployment、user）；集群级对象没有 namespace
+type AuditTarget struct {
+	Kind      string `json:"kind"`
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+}
+
 type AuditLog struct {
 	ID           int64
 	Timestamp    time.Time
@@ -28,32 +35,117 @@ type AuditLog struct {
 	IP           string
 	UserAgent    string
 	DurationMs   int64
+	CommandID    string       // 这次请求下发的指令编号（运维操作）；没有下发指令时为空
+	Target       *AuditTarget // 这次操作的对象；记不出来时为 nil
+	ClusterID    string       // 改的是哪个集群的设置（按集群的设置才有）；全局设置与其它操作为空
+	// CommandStatus 下发的指令在指令历史里的状态（pending / running / success / failed / timeout）：
+	// 查询时连指令历史取，不存进审计（审计记录写下后不改）；没有指令或历史里没有时为空
+	CommandStatus string
 }
 
 // AuditQueryOpts 审计查询选项
 type AuditQueryOpts struct {
-	UserID int64
-	Source string
-	Action string
-	Since  time.Time
-	Until  time.Time
-	Limit  int
-	Offset int
+	// Resources 只看这些资源类型（空 = 不限）
+	Resources []string
+	// ClusterID 只看改这个集群的；AlsoGlobal 里的资源不分集群（集群为空），也算上
+	ClusterID  string
+	AlsoGlobal []string
+	// TargetName 只看这个对象（审计对象的名字）
+	TargetName string
+	UserID     int64
+	Source     string
+	Action     string
+	Kind       string // 按动作的种类筛选：AuditKindOperation / AuditKindRead；空 = 不筛
+	Success    *bool  // nil = 不筛
+	Since      time.Time
+	Until      time.Time
+	Limit      int
+	Offset     int
 }
 
-// User 用户
+// 审计动作的种类（审计页的「只看操作」等筛选）
+const (
+	AuditKindOperation = "operation" // 改动了东西：新建、修改、删除、执行、吊销
+	AuditKindRead      = "read"      // 读取敏感内容：Secret、ConfigMap、容器日志、AI 报告
+)
+
+// AuditActionsByKind 每个种类包含哪些动作；动作名与路由表登记的一致
+var AuditActionsByKind = map[string][]string{
+	AuditKindOperation: {"create", "update", "delete", "execute", "revoke"},
+	AuditKindRead:      {"read"},
+}
+
+// 审计的资源类型里属于「设置」的几种（路由登记与变更时间线共用这一份）
+const (
+	AuditResourceProbeTarget    = "probe_target"    // 探测配置（按集群）
+	AuditResourceEntryComponent = "entry_component" // 入口路径上声明的共用组件（按集群）
+	AuditResourceSLOTarget      = "slo_target"      // SLO 目标（按集群）
+	AuditResourceAlertCondition = "alert_condition" // 告警条件（按集群）
+	AuditResourceDetector       = "notify_detector" // 自带检测的开关（不分集群）
+	AuditResourceAIAutonomy     = "ai_autonomy"     // AI 能做到哪一步（不分集群）
+	// AuditResourceAIWritingLanguage 后台调查与复盘的写作语言（不分集群）
+	AuditResourceAIWritingLanguage = "ai_writing_language"
+)
+
+// 账号种类（users.kind）
+const (
+	UserKindHuman   = "human"   // 人：密码或外部身份登录
+	UserKindService = "service" // 服务账号：不能登录，只凭访问令牌调用
+)
+
+// 账号状态（users.status）
+const (
+	UserStatusDisabled = 0
+	UserStatusActive   = 1
+)
+
+// ServiceAccountPasswordHash 服务账号的 password_hash 占位：不是合法的 bcrypt 哈希，任何口令都比对不上
+const ServiceAccountPasswordHash = "!service-account-has-no-password"
+
+// User 用户（人与服务账号共用一张表，Kind 区分）
 type User struct {
 	ID           int64
-	Username     string
+	Username     string // 服务账号的账号名也在这里，与人的用户名不能重复
 	PasswordHash string
 	DisplayName  string
 	Email        string
 	Role         int // 0=Member（与访客同权）, 1=Viewer, 2=Operator, 3=Admin（数值越大权限越高）
 	Status       int // 1=Active, 0=Disabled
+	Kind         string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	LastLoginAt  *time.Time
 	LastLoginIP  string
+}
+
+// IsServiceAccount 是否服务账号（种类为空按人处理：建号时不写种类的都是人）
+func (u *User) IsServiceAccount() bool {
+	return u.Kind == UserKindService
+}
+
+// APIToken 访问令牌（服务账号用）。库里只有哈希与显示用前缀，明文只在签发时返回一次
+type APIToken struct {
+	ID          int64
+	UserID      int64
+	Name        string
+	TokenHash   string
+	TokenPrefix string
+	ExpiresAt   *time.Time // nil = 不过期
+	LastUsedAt  *time.Time // nil = 从未使用
+	CreatedBy   string     // 签发人的用户名
+	CreatedAt   time.Time
+	RevokedAt   *time.Time // nil = 未吊销
+}
+
+// IsRevoked 是否已吊销
+func (t *APIToken) IsRevoked() bool {
+	return t.RevokedAt != nil
+}
+
+// IsExpired 在 now 这一刻是否已过期（到期的那一刻起即失效）。
+// 令牌校验与列表里的状态都按这一条判断
+func (t *APIToken) IsExpired(now time.Time) bool {
+	return t.ExpiresAt != nil && !now.Before(*t.ExpiresAt)
 }
 
 // ClusterEvent 集群事件（只存 Warning）
@@ -117,11 +209,13 @@ type Cluster struct {
 
 // CommandHistory 指令历史
 type CommandHistory struct {
-	ID              int64
-	CommandID       string // 指令唯一 ID
-	ClusterID       string
-	Source          string // web / ai
-	UserID          int64
+	ID        int64
+	CommandID string // 指令唯一 ID
+	ClusterID string
+	Source    string // web / ai / mcp
+	UserID    int64
+	// Issuer 下发者（随指令给 Agent 的同一串，见 toolbase 的下发者格式）；早于这一列的行为空串
+	Issuer          string
 	Action          string // scale / restart / delete_pod
 	TargetKind      string
 	TargetNamespace string
@@ -138,13 +232,20 @@ type CommandHistory struct {
 
 // CommandQueryOpts 命令查询选项
 type CommandQueryOpts struct {
-	ClusterID string // 集群 ID
-	Source    string // web / ai
-	Status    string // pending / running / success / failed / timeout
-	Action    string // restart / scale / delete_pod / cordon / uncordon
-	Search    string // 模糊搜索目标名称
-	Limit     int
-	Offset    int
+	ClusterID string   // 集群 ID
+	Source    string   // web / ai
+	Status    string   // pending / running / success / failed / timeout
+	Action    string   // restart / scale / delete_pod / cordon / uncordon
+	Search    string   // 模糊搜索目标名称
+	Actions   []string // 动作属于其中之一（空 = 不限）
+	// 目标对象精确匹配（空 = 不限）；类型不分大小写
+	TargetKind      string
+	TargetNamespace string
+	TargetName      string
+	Since           time.Time // 创建时间不早于（零值 = 不限）
+	Until           time.Time // 创建时间早于（零值 = 不限）
+	Limit           int
+	Offset          int
 }
 
 // Setting 系统设置
@@ -178,10 +279,28 @@ type AIMessage struct {
 	Role           string // user / assistant / tool
 	Content        string
 	ToolCalls      string // JSON: [{id, name, params, result}]
-	CreatedAt      time.Time
+	// Refs 最终回答引用的对象与按钮（model.ChatRefs 的 JSON）；其余消息为空串
+	Refs string
+	// 以下只对 tool 消息有意义：读这条结果要的权限、数据档（S0 / S1 / S2）、用法的稳定键、
+	// 没存的原因（sensitivity = 凭据档只存占位，expired = 内容档过了保留期已清；空串 = 原文在）
+	ViewPermission string
+	Sensitivity    string
+	AccessLabel    string
+	WithheldReason string
+	// Redactions 出口兜底换掉的计数（[{kind,count}] 的 JSON）；Narrowed 来源 AI 的查询按名单去掉了什么（JSON）。空串 = 没有
+	Redactions string
+	Narrowed   string
+	CreatedAt  time.Time
 }
 
 // AIProvider AI 提供商配置
+// AI 提供商的状态：最近一次调用的结果
+const (
+	AIProviderStatusUnknown = "unknown" // 建好后还没调用过
+	AIProviderStatusActive  = "active"  // 最近一次调用成功
+	AIProviderStatusError   = "error"   // 最近一次调用失败
+)
+
 type AIProvider struct {
 	ID          int64
 	Name        string // 显示名称 (例: "Gemini本番", "OpenAI予備")
@@ -203,8 +322,8 @@ type AIProvider struct {
 	LastError     string
 	LastErrorAt   *time.Time
 
-	// 状态
-	Status          string // unknown / healthy / quota_exceeded / auth_error / error
+	// 状态：最近一次调用的结果（AIProviderStatus*）
+	Status          string
 	StatusCheckedAt *time.Time
 
 	// 审计
@@ -213,13 +332,6 @@ type AIProvider struct {
 	UpdatedAt time.Time
 	UpdatedBy int64
 	DeletedAt *time.Time // 软删除
-}
-
-// AISettings AI 全局设置（仅 Tool 超时等运行时配置，不含激活/Provider 选择）
-type AISettings struct {
-	ToolTimeout int // Tool 执行超时(秒)
-	UpdatedAt   time.Time
-	UpdatedBy   int64
 }
 
 // AIProviderModel 提供商支持的模型列表
@@ -243,22 +355,26 @@ type AIRoleBudget struct {
 	DailyOutputTokenLimit int
 	DailyCallLimit        int
 
-	// 日消耗
+	// 日消耗（输入不含读缓存）
 	DailyInputTokensUsed  int
 	DailyOutputTokensUsed int
 	DailyCallsUsed        int
-	DailyResetAt          *time.Time
+	// DailyCacheReadTokensUsed 读缓存的 token：单独记，不设上限
+	DailyCacheReadTokensUsed int
+	DailyResetAt             *time.Time
 
 	// 月限额（0 = 无限制）
 	MonthlyInputTokenLimit  int
 	MonthlyOutputTokenLimit int
 	MonthlyCallLimit        int
 
-	// 月消耗
+	// 月消耗（输入不含读缓存）
 	MonthlyInputTokensUsed  int
 	MonthlyOutputTokensUsed int
 	MonthlyCallsUsed        int
-	MonthlyResetAt          *time.Time
+	// MonthlyCacheReadTokensUsed 读缓存的 token：单独记，不设上限
+	MonthlyCacheReadTokensUsed int
+	MonthlyResetAt             *time.Time
 
 	// 配置
 	FallbackProviderID *int64 // 降级 Provider（可选）
@@ -271,6 +387,13 @@ type AIRoleBudget struct {
 	ScheduleEndTime   string
 
 	UpdatedAt time.Time
+}
+
+// AIBudgetUsage 角色预算的一次记账（次数 +1）
+type AIBudgetUsage struct {
+	InputTokens     int // 计入输入上限：新的输入与写缓存，不含读缓存
+	OutputTokens    int
+	CacheReadTokens int // 读缓存：单独记，不计入任何上限
 }
 
 // AIReport AI 分析报告（background/analysis 的持久化产出）
@@ -290,6 +413,16 @@ type AIReport struct {
 	// analysis 专属
 	InvestigationSteps string // JSON: 调查步骤
 	EvidenceChain      string // JSON: 证据链
+	// Findings 结构化结论（JSON：根因、证实了 / 排除了 / 还不确定）；Proposals 下一步的改动（JSON 数组）。
+	// 模型经 submit_report 交报告时才有，旧报告为空串
+	Findings  string
+	Proposals string
+	// RequestedBy 手动发起的人（自动触发为空）；Note 发起时补充的说明（没有为空）
+	RequestedBy string
+	Note        string
+	// IncidentSeverity / IncidentMembers 调查时事件的严重度与成员数（复发时判断严重度升高、成员变多用）；旧报告为空串 / 0
+	IncidentSeverity string
+	IncidentMembers  int
 
 	// 生成元数据
 	ProviderName string
@@ -371,7 +504,25 @@ type AIOpsIncident struct {
 	Recurrence  int
 	Summary     string
 	CreatedAt   time.Time
+	Source      string // IncidentSourceDetected / IncidentSourceCondition / IncidentSourceDetector
+	ConditionID string // Source = condition 时：开立它的告警条件
+	// DetectorKey / DetectorTarget Source = detector 时：开立它的那项自带检测与域名
+	DetectorKey    string
+	DetectorTarget string
+	// PreviousIncidentID 恢复后稳定够久又出问题时另开的这一起接在哪一起后面；没有为空串（后一起按这一列反查）
+	PreviousIncidentID string
+	// CoGroupID 同一时刻一起出问题的那一组（= 代表那一起的事件号，代表自己也记）；不在组里为空串
+	CoGroupID string
+	// CoGroupRule 状态机开的事件按副本归组的规则（开立时按快照算出；重启后放回时照它判断）；检测开的、认不出的为空串
+	CoGroupRule string
 }
+
+// 事件的来源
+const (
+	IncidentSourceDetected  = "detected"  // 系统自己发现（风险状态机）
+	IncidentSourceCondition = "condition" // 用户定的告警条件过线
+	IncidentSourceDetector  = "detector"  // 自带检测（从外面打不开、证书快到期）过线
+)
 
 // AIOpsIncidentEntity 受影响实体数据库模型
 type AIOpsIncidentEntity struct {
@@ -404,6 +555,7 @@ type AIOpsIncidentSignal struct {
 	Hits       int
 	MaxScore   float64
 	Detail     string // 最近一次的原文
+	Reason     string // 最近一次的原因码（提取器单独给的；旧记录与没有原因码的信号为空）
 }
 
 // AIOpsIncidentLink 拓扑归并：受影响事件归到源头事件。UnlinkedAt 为空表示关联仍有效
@@ -425,8 +577,17 @@ type AIOpsIncidentQueryOpts struct {
 	To        time.Time
 	Limit     int
 	Offset    int
-	// ExcludeLinked 不列出当前归到源头下的受影响事件（拓扑归并的折叠视图）
+	// ExcludeLinked 不列出归到过源头下的受影响事件（拓扑归并的折叠视图；解除了的也算），
+	// 也不列出同一时刻一起出问题那一组里代表以外的几起（折叠到代表下面）
 	ExcludeLinked bool
+	// Phase active = state 为 warning / incident；resolved = recovery / stable；空 = 不限
+	Phase string
+	// Unowned 进行中且 incident_owners 里没有
+	Unowned bool
+	// PostmortemPending 已恢复，且复盘记录的状态在 PostmortemPendingStatuses 里，或没有记录且严重度在 PostmortemRequiredSeverities 里
+	PostmortemPending            bool
+	PostmortemPendingStatuses    []string
+	PostmortemRequiredSeverities []string
 }
 
 // AIOpsIncidentStatsRaw Repository 层返回的统计原始数据
@@ -455,6 +616,13 @@ type GitHubInstallation struct {
 	CreatedAt      time.Time `json:"createdAt"`
 }
 
+// RepoService GitHub 仓库与集群服务的一条对应
+type RepoService struct {
+	Repo      string // owner/name
+	Namespace string
+	Service   string
+}
+
 // RepoConfig 仓库映射配置
 type RepoConfig struct {
 	ID             int64     `json:"id"`
@@ -462,50 +630,4 @@ type RepoConfig struct {
 	MappingEnabled bool      `json:"mappingEnabled"`
 	CreatedAt      time.Time `json:"createdAt"`
 	UpdatedAt      time.Time `json:"updatedAt"`
-}
-
-// DeployConfig 部署配置
-type DeployConfig struct {
-	ID          int64     `json:"id"`
-	ClusterID   string    `json:"clusterId"`
-	RepoURL     string    `json:"repoUrl"`
-	Paths       string    `json:"paths"`
-	IntervalSec int       `json:"intervalSec"`
-	AutoDeploy  bool      `json:"autoDeploy"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
-}
-
-// DeployHistory 部署历史记录
-type DeployHistory struct {
-	ID              int64     `json:"id"`
-	ClusterID       string    `json:"clusterId"`
-	Path            string    `json:"path"`
-	Namespace       string    `json:"namespace"`
-	CommitSHA       string    `json:"commitSha"`
-	CommitMessage   string    `json:"commitMessage"`
-	CommitAuthor    string    `json:"commitAuthor"`
-	CommitAvatarURL string    `json:"commitAvatarUrl"`
-	PRNumber        int       `json:"prNumber"`
-	PRTitle         string    `json:"prTitle"`
-	PRURL           string    `json:"prUrl"`
-	ChangedFiles    string    `json:"changedFiles"`    // JSON array of {filename, status, additions, deletions}
-	CompareURL      string    `json:"compareUrl"`      // GitHub compare URL
-	SourceRepo      string    `json:"sourceRepo"`      // 源码仓库 (e.g. "example-org/shop")
-	SourceCommitSHA string    `json:"sourceCommitSha"` // 源码 commit SHA (e.g. "b572f17")
-	DeployedAt      time.Time `json:"deployedAt"`
-	Trigger         string    `json:"trigger"`
-	Status          string    `json:"status"`
-	DurationMs      int       `json:"durationMs"`
-	ResourceTotal   int       `json:"resourceTotal"`
-	ResourceChanged int       `json:"resourceChanged"`
-	ErrorMessage    string    `json:"errorMessage"`
-}
-
-// DeployHistoryQueryOpts 部署历史查询选项
-type DeployHistoryQueryOpts struct {
-	ClusterID string
-	Path      string
-	Limit     int
-	Offset    int
 }

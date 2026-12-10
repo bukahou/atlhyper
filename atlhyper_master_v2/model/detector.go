@@ -1,0 +1,100 @@
+package model
+
+// DetectorKey 能关的系统自带检测（与规格的 DetectorKey 枚举一致，测试核对）
+type DetectorKey string
+
+const (
+	// DetectorBaseline 和平时比：每项指标与它自己的指数平均比，偏离超过几倍标准差算异常
+	DetectorBaseline DetectorKey = "baseline"
+	// DetectorContainer 容器出问题：反复崩溃、内存超限被杀、拉不到镜像、配置错误、刚崩溃过、就绪检查没过
+	DetectorContainer DetectorKey = "container"
+	// DetectorJobFailed Job 失败：K8s 判定 Job 失败（Failed / FailureTarget 条件）后一段时间内出信号，主体归到它的定时任务（经 AIOps 引擎，开事件）
+	DetectorJobFailed DetectorKey = "job_failed"
+	// DetectorAgentOffline Agent 失联：心跳超过一段时间没更新（通知模块的心跳告警）
+	DetectorAgentOffline DetectorKey = "agent_offline"
+	// DetectorProbeUnreachable 从外面打不开：同一个入口的外部探测连续失败够次数（告警条件模块的自带条件，开事件）；
+	// 之后一段时间里每一次都打得开才算恢复
+	DetectorProbeUnreachable DetectorKey = "probe_unreachable"
+	// DetectorCertExpiring 证书快到期：剩余天数不足且回看期内没有续期迹象（告警条件模块的自带条件，开事件）
+	DetectorCertExpiring DetectorKey = "cert_expiring"
+)
+
+// detectorLabels 各项的叫法（给模型读的上下文、发出的消息用）；与前端设置页的叫法一致
+var detectorLabels = map[DetectorKey]string{
+	DetectorBaseline:         "和平时比",
+	DetectorContainer:        "容器出问题",
+	DetectorJobFailed:        "Job 失败",
+	DetectorAgentOffline:     "Agent 失联",
+	DetectorProbeUnreachable: "从外面打不开",
+	DetectorCertExpiring:     "证书快到期",
+}
+
+// DetectorLabel 一项自带检测的叫法；没登记的原样
+func DetectorLabel(key string) string {
+	if l, ok := detectorLabels[DetectorKey(key)]; ok {
+		return l
+	}
+	return key
+}
+
+// DetectorKeys 页面上的顺序
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorContainer, DetectorJobFailed, DetectorAgentOffline, DetectorProbeUnreachable, DetectorCertExpiring}
+
+// Detector 一项自带检测：开没开、怎么判（参数只读）
+type Detector struct {
+	Key     DetectorKey    `json:"key"`
+	Enabled bool           `json:"enabled"`
+	Opens   string         `json:"opens"` // 过线后开事件（incident）还是只发告警（alert）
+	Params  DetectorParams `json:"params"`
+}
+
+// 自带检测过线后做什么（Detector.Opens）
+const (
+	DetectorOpensIncident = "incident" // 开事件：进故障链、按设置自动调查、可以认领
+	DetectorOpensAlert    = "alert"    // 只发告警
+)
+
+// DetectorOpens 每项过线后做什么：Agent 失联只发告警（通知模块的心跳来源），其余开事件
+// （和平时比、容器出问题、Job 失败经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
+func DetectorOpens(key DetectorKey) string {
+	if key == DetectorAgentOffline {
+		return DetectorOpensAlert
+	}
+	return DetectorOpensIncident
+}
+
+// DetectorParams 判断用的参数，每项只填自己用到的
+type DetectorParams struct {
+	// 和平时比
+	Sigma         float64 `json:"sigma,omitempty"`         // 偏离超过几倍标准差
+	WindowSamples int     `json:"windowSamples,omitempty"` // 指数平均大约看最近多少次采样
+	WarmupSamples int     `json:"warmupSamples,omitempty"` // 新对象先学多少次采样才判
+	// 波动很小时标准差至少按平时值的百分之几算（累计重启次数不设下限）
+	SigmaFloorPercent float64 `json:"sigmaFloorPercent,omitempty"`
+	// 错误率的标准差至少按几个百分点算（错误率平时常是 0，不按比例）
+	ErrorRateSigmaFloorPoints float64 `json:"errorRateSigmaFloorPoints,omitempty"`
+	// 容器出问题
+	Reasons            []string `json:"reasons,omitempty"`            // 算作出问题的容器状态代码
+	RecentCrashSeconds int      `json:"recentCrashSeconds,omitempty"` // 运行中但这么久内崩溃过也算
+	// Job 失败
+	JobFailedWindowSeconds int `json:"jobFailedWindowSeconds,omitempty"` // 判定失败后这么久内算（之后留在历史里的不算）
+	// Agent 失联
+	OfflineSeconds int `json:"offlineSeconds,omitempty"` // 心跳超过这么久没更新算失联
+	// 从外面打不开
+	FailAfter            int `json:"failAfter,omitempty"`            // 默认连续失败几次（每个入口可以单独改）
+	ProbeIntervalSeconds int `json:"probeIntervalSeconds,omitempty"` // 默认多久打一次
+	RecoverSeconds       int `json:"recoverSeconds,omitempty"`       // 之后多久里每一次都打得开才算恢复（中间失败一次重新计时）
+	// 证书快到期
+	CertWarnDays          int `json:"certWarnDays,omitempty"`          // 剩余不到几天
+	CertRenewLookbackDays int `json:"certRenewLookbackDays,omitempty"` // 回看几天有没有续期
+}
+
+// DetectorList 自带检测的列表
+type DetectorList struct {
+	Detectors []Detector `json:"detectors"`
+}
+
+// DetectorUpdate PUT 的请求体；enabled 必填（缺了不当成关）
+type DetectorUpdate struct {
+	Enabled *bool `json:"enabled"`
+}

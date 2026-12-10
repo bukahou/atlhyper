@@ -13,8 +13,8 @@ import (
 // 串起来才看得出「10% 的错误率永远碰不到 5% 的硬线」。
 func TestAPMErrorRate_ExtractThenAbsoluteGuard(t *testing.T) {
 	otel := &cluster.OTelSnapshot{APMServices: []apm.APMService{
-		{Name: "checkout", Namespace: "shop", SuccessRate: 0.90}, // 10% 请求失败
-		{Name: "catalog", Namespace: "shop", SuccessRate: 0.995}, // 0.5% 失败
+		{Name: "checkout", Namespace: "shop", SpanCount: 1000, SuccessRate: 0.90}, // 10% 请求失败
+		{Name: "catalog", Namespace: "shop", SpanCount: 1000, SuccessRate: 0.995}, // 0.5% 失败
 	}}
 	breach := map[string]bool{}
 	for _, p := range extractAPMMetrics(otel) {

@@ -4,16 +4,8 @@
 package agentsdk
 
 import (
-	"time"
-
 	"AtlHyper/model_v3/command"
 )
-
-// HeartbeatRequest 心跳请求
-type HeartbeatRequest struct {
-	ClusterID string    `json:"clusterId"`
-	Timestamp time.Time `json:"timestamp"`
-}
 
 // HeartbeatResponse 心跳响应
 type HeartbeatResponse struct {
@@ -24,16 +16,6 @@ type HeartbeatResponse struct {
 type CommandResponse struct {
 	HasCommand bool             `json:"hasCommand"`
 	Command    *command.Command `json:"command,omitempty"`
-}
-
-// ResultRequest 执行结果请求
-type ResultRequest struct {
-	ClusterID  string `json:"clusterId"`
-	CommandID  string `json:"commandId"`
-	Success    bool   `json:"success"`
-	Output     string `json:"output,omitempty"`
-	Error      string `json:"error,omitempty"`
-	ExecTimeMs int64  `json:"execTime"`
 }
 
 // ResultResponse 执行结果响应

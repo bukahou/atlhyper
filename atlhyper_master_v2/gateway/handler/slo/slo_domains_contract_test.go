@@ -1,0 +1,57 @@
+package slo
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/service"
+)
+
+type domainsQuery struct {
+	service.Query
+	resp *model.SLODomainsResponseV2
+}
+
+func (q domainsQuery) GetSLODomains(context.Context, string, string) (*model.SLODomainsResponseV2, error) {
+	return q.resp, nil
+}
+
+// 入口列表：每个字段都填上（状态取合法值），响应与规格逐项一致
+func TestDomainsV2_MatchesSpec(t *testing.T) {
+	var resp model.SLODomainsResponseV2
+	contract.Fill(&resp)
+	resp.Window = "24h"
+	for i := range resp.Domains {
+		d := &resp.Domains[i]
+		d.Status = "warning"
+		for j := range d.Services {
+			d.Services[j].Status = "healthy"
+			if b := d.Services[j].Budget; b != nil {
+				for k := range b.BurnRates {
+					b.BurnRates[k].Status = "warn"
+				}
+			}
+		}
+		for j := range d.Bars24h {
+			d.Bars24h[j].State = "ok"
+		}
+		for j := range d.Bars7d {
+			d.Bars7d[j].State = "crit"
+		}
+		if d.Budget != nil {
+			for j := range d.Budget.BurnRates {
+				d.Budget.BurnRates[j].Status = "crit"
+			}
+		}
+	}
+	rec := httptest.NewRecorder()
+	NewSLOHandler(domainsQuery{resp: &resp}, nil).DomainsV2(rec, httptest.NewRequest(http.MethodGet, "/api/v2/slo/domains/v2?cluster_id=c1", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/slo/domains/v2", http.StatusOK, rec.Body.Bytes())
+}

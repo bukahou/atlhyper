@@ -4,11 +4,10 @@
  * 列表与直方图是两个独立的查询：直方图只有计数（所有人可见），列表是日志正文（需要 logs.read）。
  * 两者互不依赖 —— 列表的键里只有它自己的查询条件，直方图返回什么都不会让列表重新请求。
  */
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import { getDataSourceMode } from "@/config/data-source";
-import { queryLogHistogram, queryLogs, type LogHistogramParams, type LogQueryParams } from "@/datasource/logs";
-import type { TimeRangeParams } from "@/lib/time-range";
-import { clusterDataAvailable } from "./availability";
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { getLogsSummary, queryLogHistogram, queryLogs } from "./logs-fetch";
+import type { LogHistogramParams, LogQueryParams } from "@/types/observe-query";
+import type { LogQueryResult } from "@/types/model/log";
 import { logsKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -21,51 +20,32 @@ export interface BrushedBuckets {
 }
 
 /**
- * 列表实际查询的时间范围：有 brush 选区时用选区，否则就是页面的时间范围。
- *
- * 选区的结束时间要含最后一个桶的整段（桶的起点 + 桶宽），否则最后一个桶里的日志会被漏掉。
- * 选区是固定的时间段，换算出来的起止时间不随渲染变化，可以放进键。
+ * 日志页的列表：按后端给的 nextOffset 往前翻（翻页由后端做，到 maxRows 为止）。
+ * live = 实时：只取第一页、按 REFRESH.moderate 刷新；暂停时（params 里是固定的 startTime / endTime）不刷新，往前翻的页都在同一段时间里
  */
-export function resolveLogListRange(range: TimeRangeParams, brush: BrushedBuckets | null): TimeRangeParams {
-  if (brush === null) return range;
-  return {
-    ...range,
-    startTime: new Date(brush.firstBucketStartMs).toISOString(),
-    endTime: new Date(brush.lastBucketStartMs + brush.bucketIntervalMs).toISOString(),
-  };
-}
-
-/**
- * 日志列表（正文 + 分面）。
- *
- * canReadLogs 由调用方用 useSessionReady() && useCan()("logs.read") 得到：
- * 没有权限、或权限还没加载完，都不发请求。权限一就绪查询立即启用，不用等下一轮轮询。
- *
- * 翻页、换筛选条件时先沿用上一份结果，表格不闪空。
- */
-export function logListQuery(clusterId: string, params: LogQueryParams, canReadLogs: boolean) {
-  const mode = getDataSourceMode("logs");
-  return queryOptions({
-    queryKey: logsKeys.list(clusterId, mode, params),
-    queryFn: ({ signal }) => queryLogs(clusterId, params, signal),
-    refetchInterval: REFRESH.moderate,
-    staleTime: REFRESH.moderate,
+export function logPagesQuery(clusterId: string, params: Omit<LogQueryParams, "offset">, live: boolean, canReadLogs: boolean) {
+  return infiniteQueryOptions({
+    queryKey: logsKeys.pages(clusterId, params),
+    queryFn: ({ signal, pageParam }) => queryLogs(clusterId, { ...params, offset: pageParam }, signal),
+    initialPageParam: 0,
+    getNextPageParam: (last: LogQueryResult) => last.nextOffset ?? undefined,
+    refetchInterval: live ? REFRESH.moderate : false,
+    staleTime: live ? REFRESH.moderate : Infinity,
     placeholderData: keepPreviousData,
-    enabled: clusterDataAvailable(clusterId, mode) && canReadLogs,
+    enabled: clusterId !== "" && canReadLogs,
   });
 }
 
 /** 日志直方图（按级别分桶的计数）。只有计数，不需要权限 */
 export function logHistogramQuery(clusterId: string, params: LogHistogramParams) {
-  const mode = getDataSourceMode("logs");
   return queryOptions({
-    queryKey: logsKeys.histogram(clusterId, mode, params),
+    queryKey: logsKeys.histogram(clusterId, params),
     queryFn: ({ signal }) => queryLogHistogram(clusterId, params, signal),
     refetchInterval: REFRESH.moderate,
     staleTime: REFRESH.moderate,
     // 换筛选条件时先留着上一份图，不闪成「暂无数据」
     placeholderData: keepPreviousData,
-    enabled: clusterDataAvailable(clusterId, mode),
+    enabled: clusterId !== "",
   });
 }
 
@@ -75,10 +55,20 @@ export function logHistogramQuery(clusterId: string, params: LogHistogramParams)
  * 链路是历史数据，日志只在打开时取一次，不轮询。
  */
 export function traceLogsQuery(clusterId: string, traceId: string, limit: number, canReadLogs: boolean) {
-  const mode = getDataSourceMode("logs");
   return queryOptions({
-    queryKey: logsKeys.traceLogs(clusterId, mode, traceId, limit),
+    queryKey: logsKeys.traceLogs(clusterId, traceId, limit),
     queryFn: async ({ signal }) => (await queryLogs(clusterId, { traceId, limit }, signal)).logs,
-    enabled: clusterDataAvailable(clusterId, mode) && traceId !== "" && canReadLogs,
+    enabled: clusterId !== "" && traceId !== "" && canReadLogs,
+  });
+}
+
+/** 日志摘要（快照里最近 5 分钟的计数：级别、服务、命名空间）。只有计数，不需要权限 */
+export function logsSummaryQuery(clusterId: string) {
+  return queryOptions({
+    queryKey: logsKeys.summary(clusterId),
+    queryFn: ({ signal }) => getLogsSummary(clusterId, signal),
+    refetchInterval: REFRESH.moderate,
+    staleTime: REFRESH.moderate,
+    enabled: clusterId !== "",
   });
 }

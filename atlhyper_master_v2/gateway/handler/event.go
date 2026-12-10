@@ -39,7 +39,7 @@ func (h *EventHandler) List(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	clusterID := params.Get("cluster_id")
 	if clusterID == "" {
-		writeError(w, http.StatusBadRequest, "cluster_id required")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "cluster_id required")
 		return
 	}
 
@@ -88,7 +88,7 @@ func (h *EventHandler) listFromQuery(w http.ResponseWriter, r *http.Request, clu
 		}
 	}
 
-	events, err := h.svc.GetEvents(r.Context(), clusterID, opts)
+	events, total, err := h.svc.GetEvents(r.Context(), clusterID, opts)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to query events")
 		return
@@ -98,7 +98,7 @@ func (h *EventHandler) listFromQuery(w http.ResponseWriter, r *http.Request, clu
 	writeJSON(w, http.StatusOK, model.EventListResponse{
 		Events: rows,
 		Cards:  convert.EventCardsOf(rows),
-		Total:  len(events),
+		Total:  total,
 		Source: "realtime",
 	})
 }
@@ -177,7 +177,7 @@ func (h *EventHandler) ListByResource(w http.ResponseWriter, r *http.Request) {
 	name := params.Get("name")
 
 	if clusterID == "" || kind == "" || name == "" {
-		writeError(w, http.StatusBadRequest, "cluster_id, kind, name required")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "cluster_id, kind, name required")
 		return
 	}
 

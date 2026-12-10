@@ -23,11 +23,28 @@ var log = logger.Module("Migrations")
 
 // migrate 先按版本执行表结构迁移（schema/*.sql，goose），再补齐种子数据。
 // 改表一律在 schema/ 下新增迁移文件；种子函数只补缺的默认值，可重复执行。
-func migrate(db *sql.DB) error {
-	ctx := context.Background()
+func newMigrationProvider(db *sql.DB) (*goose.Provider, error) {
 	provider, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS, goose.WithDisableGlobalRegistry(true))
 	if err != nil {
-		return fmt.Errorf("加载表结构迁移: %w", err)
+		return nil, fmt.Errorf("加载表结构迁移: %w", err)
+	}
+	return provider, nil
+}
+
+// readSchemaVersion 已执行到的表结构迁移编号
+func readSchemaVersion(ctx context.Context, db *sql.DB) (int64, error) {
+	provider, err := newMigrationProvider(db)
+	if err != nil {
+		return 0, err
+	}
+	return provider.GetDBVersion(ctx)
+}
+
+func migrate(db *sql.DB) error {
+	ctx := context.Background()
+	provider, err := newMigrationProvider(db)
+	if err != nil {
+		return err
 	}
 	results, err := provider.Up(ctx)
 	if err != nil {

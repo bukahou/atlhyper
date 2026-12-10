@@ -1,0 +1,195 @@
+// Package incidentflow 事件的处理流程（A3）：认领、转交、放手。
+//
+// 只有进行中的事件（warning / incident）能认领与转交；放手随时可以。每一步记进事件时间线（结构化的谁 / 转给谁 / 留言）。
+// 事件关闭后处理人保留（列表里显示「谁处理的」）。
+package incidentflow
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+var (
+	// ErrNotActive 事件已经不在进行中（只有进行中的能认领、转交）
+	ErrNotActive = errors.New("事件已经不在进行中")
+	// ErrTargetNotAllowed 转交的对象不存在、已停用，或没有处理事件的权限
+	ErrTargetNotAllowed = errors.New("只能转交给有处理事件权限的人")
+	// ErrNoOwner 没人认领，谈不上放手
+	ErrNoOwner = errors.New("这起事件没人认领")
+)
+
+// Owners 处理流程的对外入口（网关只认它）
+type Owners interface {
+	Claim(ctx context.Context, incidentID string, userID int64) (*aiops.IncidentOwner, error)
+	Handoff(ctx context.Context, incidentID string, actorID, toUserID int64, note string) (*aiops.IncidentOwner, error)
+	Release(ctx context.Context, incidentID string, actorID int64) error
+	// Assignable 能接手事件的人（id 与显示名），不含 except（转交的人自己；0 = 不去掉谁）
+	Assignable(ctx context.Context, except int64) ([]Assignee, error)
+}
+
+// Assignee 能接手事件的一个人
+type Assignee struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// Service Owners 的实现
+type Service struct {
+	owners    database.IncidentOwnerRepository
+	incidents database.AIOpsIncidentRepository
+	users     database.UserRepository
+	// canManage 这一级角色有没有处理事件的权限（由网关的权限表给，本包不依赖网关）
+	canManage func(role int) bool
+	now       func() time.Time
+	// listeners 每一步成功后通知谁（通知模块）；只在装配时登记
+	listeners []aiops.ActivityListener
+}
+
+// NewIncidentFlow 创建处理流程服务
+func NewIncidentFlow(owners database.IncidentOwnerRepository, incidents database.AIOpsIncidentRepository, users database.UserRepository, canManage func(role int) bool) *Service {
+	return &Service{owners: owners, incidents: incidents, users: users, canManage: canManage, now: time.Now}
+}
+
+// SubscribeActivity 登记一个监听者：认领、转交、放手成功后各回调一次。只在装配时调用（启动前）
+func (s *Service) SubscribeActivity(fn aiops.ActivityListener) {
+	s.listeners = append(s.listeners, fn)
+}
+
+// Claim 我来处理（已经有人认领时由我接过来，同样记一条「认领」）
+func (s *Service) Claim(ctx context.Context, incidentID string, userID int64) (*aiops.IncidentOwner, error) {
+	if err := s.active(ctx, incidentID); err != nil {
+		return nil, err
+	}
+	u, err := s.users.GetByID(ctx, userID)
+	if err != nil || u == nil {
+		return nil, fmt.Errorf("读用户 %d: %v", userID, err)
+	}
+	d := aiops.OwnerChangeDetail{Actor: displayName(u)}
+	owner, err := s.setOwner(ctx, incidentID, u, aiops.TimelineClaimed, d)
+	if err == nil {
+		s.publish(aiops.ActivityClaimed, incidentID, d)
+	}
+	return owner, err
+}
+
+// Handoff 转交给别人（对方要有处理事件的权限）
+func (s *Service) Handoff(ctx context.Context, incidentID string, actorID, toUserID int64, note string) (*aiops.IncidentOwner, error) {
+	if err := s.active(ctx, incidentID); err != nil {
+		return nil, err
+	}
+	to, err := s.users.GetByID(ctx, toUserID)
+	if err != nil {
+		return nil, fmt.Errorf("读用户 %d: %w", toUserID, err)
+	}
+	if to == nil || to.Status != 1 || !s.canManage(to.Role) {
+		return nil, ErrTargetNotAllowed
+	}
+	actor, err := s.users.GetByID(ctx, actorID)
+	if err != nil || actor == nil {
+		return nil, fmt.Errorf("读用户 %d: %v", actorID, err)
+	}
+	d := aiops.OwnerChangeDetail{Actor: displayName(actor), To: displayName(to), Note: note}
+	owner, err := s.setOwner(ctx, incidentID, to, aiops.TimelineHandedOff, d)
+	if err == nil {
+		s.publish(aiops.ActivityHandedOff, incidentID, d)
+	}
+	return owner, err
+}
+
+// Release 放手：没人处理了
+func (s *Service) Release(ctx context.Context, incidentID string, actorID int64) error {
+	// 关闭后保留处理人（列表里显示「谁处理的」），不能放手
+	if err := s.active(ctx, incidentID); err != nil {
+		return err
+	}
+	cur, err := s.owners.Get(ctx, incidentID)
+	if err != nil {
+		return err
+	}
+	if cur == nil {
+		return ErrNoOwner
+	}
+	actor, err := s.users.GetByID(ctx, actorID)
+	if err != nil || actor == nil {
+		return fmt.Errorf("读用户 %d: %v", actorID, err)
+	}
+	if err := s.owners.Delete(ctx, incidentID); err != nil {
+		return err
+	}
+	d := aiops.OwnerChangeDetail{Actor: displayName(actor)}
+	if err := s.timeline(ctx, incidentID, aiops.TimelineReleased, d); err != nil {
+		return err
+	}
+	s.publish(aiops.ActivityReleased, incidentID, d)
+	return nil
+}
+
+// Assignable 见 Owners
+func (s *Service) Assignable(ctx context.Context, except int64) ([]Assignee, error) {
+	users, err := s.users.ListHumans(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []Assignee{}
+	for _, u := range users {
+		if u.Status == 1 && s.canManage(u.Role) && u.ID != except {
+			out = append(out, Assignee{ID: u.ID, Name: displayName(u)})
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) active(ctx context.Context, incidentID string) error {
+	inc, err := s.incidents.GetByID(ctx, incidentID)
+	if err != nil {
+		return err
+	}
+	if inc == nil {
+		return model.ErrIncidentNotFound
+	}
+	if inc.State != string(aiops.StateWarning) && inc.State != string(aiops.StateIncident) {
+		return ErrNotActive
+	}
+	return nil
+}
+
+func (s *Service) setOwner(ctx context.Context, incidentID string, u *database.User, kind string, d aiops.OwnerChangeDetail) (*aiops.IncidentOwner, error) {
+	now := s.now().UTC()
+	if err := s.owners.Set(ctx, &database.IncidentOwner{IncidentID: incidentID, UserID: u.ID, Name: displayName(u), ClaimedAt: now}); err != nil {
+		return nil, err
+	}
+	if err := s.timeline(ctx, incidentID, kind, d); err != nil {
+		return nil, err
+	}
+	return &aiops.IncidentOwner{UserID: u.ID, Name: displayName(u), ClaimedAt: now}, nil
+}
+
+func (s *Service) timeline(ctx context.Context, incidentID, kind string, d aiops.OwnerChangeDetail) error {
+	b, err := json.Marshal(d)
+	if err != nil {
+		return err
+	}
+	return s.incidents.AddTimeline(ctx, &database.AIOpsIncidentTimeline{IncidentID: incidentID, Timestamp: s.now().UTC(), EventType: kind, Detail: string(b)})
+}
+
+// publish 把这一步交给各监听者
+func (s *Service) publish(kind aiops.ActivityKind, incidentID string, d aiops.OwnerChangeDetail) {
+	activity := aiops.IncidentActivity{Kind: kind, IncidentID: incidentID, At: s.now().UTC(), Actor: d.Actor, To: d.To, Note: d.Note}
+	for _, fn := range s.listeners {
+		fn(activity)
+	}
+}
+
+func displayName(u *database.User) string {
+	if u.DisplayName != "" {
+		return u.DisplayName
+	}
+	return u.Username
+}

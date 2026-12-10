@@ -4,16 +4,42 @@ package log
 
 import "time"
 
-// Summary 日志统计摘要（5 分钟窗口）
+// SummaryWindow 快照里日志摘要覆盖的时间：Agent 按它统计，Master 据此判断摘要能不能当作某段时间的数
+const SummaryWindow = 5 * time.Minute
+
+// Summary 日志统计摘要（SummaryWindow 窗口）
 type Summary struct {
 	TotalEntries   int64            `json:"totalEntries"`
 	SeverityCounts map[string]int64 `json:"severityCounts"` // {"ERROR": 10, "WARN": 50, ...}
 	TopServices    []ServiceCount   `json:"topServices"`    // Top 10 服务按日志量排序
-	LatestAt       time.Time        `json:"latestAt"`       // 最新一条日志时间
+	// LatestAt 最新一条日志的时间；这段时间里没有日志（拿不到时间）时为 nil，⛔ 不给零值
+	LatestAt *time.Time `json:"latestAt"`
+
+	// ServiceErrors 按服务的 ERROR 日志数：时间窗与「什么算 ERROR」同 SeverityCounts["ERROR"]，
+	// 按错误数从多到少，只含错误数最多的若干个服务（条数上限由 Agent 的查询定），没有错误的服务不在其中。
+	// 旧版 Agent 不带此字段，解出来是 nil
+	ServiceErrors []ServiceErrorCount `json:"serviceErrors"`
+
+	// ByNamespace 按命名空间的日志条数（同一时间窗），从多到少，最多若干个；旧版 Agent 不带此字段，解出来是 nil
+	ByNamespace []NamespaceCount `json:"byNamespace"`
+}
+
+// NamespaceCount 一个命名空间的日志条数（命名空间与 APM 服务同一取法）
+type NamespaceCount struct {
+	Namespace string `json:"namespace"`
+	Count     int64  `json:"count"`
 }
 
 // ServiceCount 服务日志计数
 type ServiceCount struct {
 	Service string `json:"service"`
 	Count   int64  `json:"count"`
+}
+
+// ServiceErrorCount 一个服务的 ERROR 日志数。服务按「命名空间 + 服务名」区分，
+// 命名空间与 APM 服务同一取法，主控据此对上同一个服务实体
+type ServiceErrorCount struct {
+	Namespace string `json:"namespace"`
+	Service   string `json:"service"`
+	Count     int64  `json:"count"`
 }

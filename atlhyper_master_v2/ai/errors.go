@@ -4,8 +4,13 @@ package ai
 
 import (
 	"errors"
+	"fmt"
+	"strings"
+	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 )
 
 var (
@@ -17,7 +22,53 @@ var (
 	ErrConversationNotFound = errors.New("对话不存在")
 	// ErrEmptyMessage 既没有用户消息也没有要分析的告警
 	ErrEmptyMessage = errors.New("消息为空")
+	// ErrNoReport 深度分析结束时模型没有用交报告的工具交报告（只输出了文字或什么都没给）
+	ErrNoReport = errors.New("模型没有交报告")
+	// ErrReportRejected 模型交了报告，但每次都因参数不合格被退回，到收尾也没交上（也算 ErrNoReport）
+	ErrReportRejected = errors.New("交的报告都被退回了")
+	// ErrCooldown 同一起事件刚做完一次后台分析（冷却时间内），这次不调模型：后台分析自己的节流，不是模型出错
+	ErrCooldown = errors.New("同一起事件刚分析过")
+	// ErrBackgroundBusy 同时进行的后台分析已满，等空位等到了时限：后台分析自己的节流，不是模型出错
+	ErrBackgroundBusy = errors.New("同时进行的后台分析已满")
 )
+
+// CooldownError 同一起事件刚分析过：还要等多久（errors.Is 对 ErrCooldown 为真）
+type CooldownError struct {
+	Remaining time.Duration
+}
+
+func (e *CooldownError) Error() string {
+	return fmt.Sprintf("请等待 %d 秒后再试", int(e.Remaining.Seconds())+1)
+}
+
+func (e *CooldownError) Is(target error) bool { return target == ErrCooldown }
+
+// BudgetExhaustedError 额度用完：哪个用途、哪个周期、什么时候恢复（errors.Is 对 ErrBudgetExhausted 为真）
+type BudgetExhaustedError struct {
+	budget.Exhaustion
+}
+
+func (e *BudgetExhaustedError) Error() string { return ErrBudgetExhausted.Error() }
+
+func (e *BudgetExhaustedError) Is(target error) bool { return target == ErrBudgetExhausted }
+
+// ReportRejectedError 交了报告但每次都被退回：退回了几次、最后一次退回的各处（errors.Is 对 ErrReportRejected 与 ErrNoReport 都为真）
+type ReportRejectedError struct {
+	Rejections int
+	Issues     []toolkit.ParamIssue
+}
+
+func (e *ReportRejectedError) Error() string {
+	fields := make([]string, len(e.Issues))
+	for i, is := range e.Issues {
+		fields[i] = is.Field
+	}
+	return fmt.Sprintf("%v：退回了 %d 次，最后一次不合格的是 %s", ErrReportRejected, e.Rejections, strings.Join(fields, "、"))
+}
+
+func (e *ReportRejectedError) Is(target error) bool {
+	return target == ErrReportRejected || target == ErrNoReport
+}
 
 // 错误码（网关响应、深度分析状态、对话流的错误分段共用；前端 i18n 按码给出可操作提示）
 const (
@@ -30,7 +81,12 @@ const (
 	CodeUnreachable     = "ai_unreachable"      // 连不上提供商（连接被拒、地址解析失败）
 	CodeInterrupted     = "ai_interrupted"      // 回答在完成前中断（流没结束、连接中途断开）
 	CodeRefused         = "ai_refused"          // 模型拒绝回答（安全审核）
-	CodeUpstream        = "ai_upstream"         // 其余的模型调用失败
+	CodeBadRequest      = "ai_bad_request"      // 提供商拒绝了这次请求（其余 4xx：参数不对、上下文过长、模型不存在；多半是程序的问题，不是密钥）
+	CodeUpstream        = "ai_upstream"         // 其余的模型调用失败（提供商自身出错等）
+	CodeNoReport        = "ai_no_report"        // 深度分析结束时没有交报告（模型没调交报告的工具）
+	CodeReportRejected  = "ai_report_rejected"  // 交了报告但每次都被退回，没交上
+	CodeCooldown        = "ai_cooldown"         // 后台分析：同一起事件刚分析过，冷却时间内不再调模型
+	CodeBackgroundBusy  = "ai_background_busy"  // 后台分析：同时进行的已满，没等到空位
 )
 
 // ErrorCode 把错误归为稳定的错误码；nil → ""。
@@ -43,6 +99,14 @@ func ErrorCode(err error) string {
 		return CodeRoleUnassigned
 	case errors.Is(err, ErrBudgetExhausted):
 		return CodeBudgetExhausted
+	case errors.Is(err, ErrReportRejected):
+		return CodeReportRejected
+	case errors.Is(err, ErrNoReport):
+		return CodeNoReport
+	case errors.Is(err, ErrCooldown):
+		return CodeCooldown
+	case errors.Is(err, ErrBackgroundBusy):
+		return CodeBackgroundBusy
 	}
 	switch llm.Classify(err) {
 	case llm.ErrKindAuth, llm.ErrKindForbidden:
@@ -57,6 +121,8 @@ func ErrorCode(err error) string {
 		return CodeInterrupted
 	case llm.ErrKindRefused:
 		return CodeRefused
+	case llm.ErrKindBadRequest:
+		return CodeBadRequest
 	default:
 		return CodeUpstream
 	}
@@ -69,6 +135,22 @@ func configErrorCode(err error) string {
 		return code
 	default:
 		return CodeConfig
+	}
+}
+
+// ErrorSummary 错误码的简短中文说明（给模型的事件时间线里写「调查没有完成」的原因）：在 errorSummary 之外认得深度分析的两种
+func ErrorSummary(code string) string {
+	switch code {
+	case CodeNoReport:
+		return "模型没有交报告"
+	case CodeReportRejected:
+		return "交的报告都被退回"
+	case CodeCooldown:
+		return "同一起事件刚分析过"
+	case CodeBackgroundBusy:
+		return "同时进行的后台分析已满"
+	default:
+		return errorSummary(code)
 	}
 }
 

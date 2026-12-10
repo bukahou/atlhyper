@@ -5,19 +5,9 @@
  * 详情的键带 namespace 与 name、目标不完整时不启用、不轮询。
  */
 import { queryOptions } from "@tanstack/react-query";
-import { getDataSourceMode } from "@/config/data-source";
-import {
-  getLimitRangeDetail,
-  getLimitRangeList,
-  getNetworkPolicyDetail,
-  getNetworkPolicyList,
-  getResourceQuotaDetail,
-  getResourceQuotaList,
-  getServiceAccountDetail,
-  getServiceAccountList,
-} from "@/datasource/cluster";
-import { clusterKeys, type NamespacedTarget } from "./keys";
-import { clusterDataAvailable } from "./availability";
+import { getLimitRangeList, getNetworkPolicyList, getResourceQuotaList, getServiceAccountList } from "./cluster-fetch";
+import { getHPAList, getGatewayList, getHTTPRouteList } from "@/api/scaling-routing";
+import { clusterKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
 // ============================================================
@@ -26,20 +16,11 @@ import { REFRESH } from "./refresh";
 
 export function networkPolicyListQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("netpol", clusterId, getDataSourceMode("netpol")),
+    queryKey: clusterKeys.resourceList("netpol", clusterId),
     queryFn: ({ signal }) => getNetworkPolicyList({ cluster_id: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("netpol")),
-  });
-}
-
-export function networkPolicyDetailQuery(clusterId: string, target: NamespacedTarget) {
-  return queryOptions({
-    queryKey: clusterKeys.resourceDetail("netpol", clusterId, getDataSourceMode("netpol"), target),
-    queryFn: ({ signal }) =>
-      getNetworkPolicyDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("netpol")) && target.namespace !== "" && target.name !== "",
+    enabled: clusterId !== "",
   });
 }
 
@@ -49,20 +30,11 @@ export function networkPolicyDetailQuery(clusterId: string, target: NamespacedTa
 
 export function resourceQuotaListQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("quota", clusterId, getDataSourceMode("quota")),
+    queryKey: clusterKeys.resourceList("quota", clusterId),
     queryFn: ({ signal }) => getResourceQuotaList({ cluster_id: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("quota")),
-  });
-}
-
-export function resourceQuotaDetailQuery(clusterId: string, target: NamespacedTarget) {
-  return queryOptions({
-    queryKey: clusterKeys.resourceDetail("quota", clusterId, getDataSourceMode("quota"), target),
-    queryFn: ({ signal }) =>
-      getResourceQuotaDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("quota")) && target.namespace !== "" && target.name !== "",
+    enabled: clusterId !== "",
   });
 }
 
@@ -72,20 +44,11 @@ export function resourceQuotaDetailQuery(clusterId: string, target: NamespacedTa
 
 export function limitRangeListQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("limit", clusterId, getDataSourceMode("limit")),
+    queryKey: clusterKeys.resourceList("limit", clusterId),
     queryFn: ({ signal }) => getLimitRangeList({ cluster_id: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("limit")),
-  });
-}
-
-export function limitRangeDetailQuery(clusterId: string, target: NamespacedTarget) {
-  return queryOptions({
-    queryKey: clusterKeys.resourceDetail("limit", clusterId, getDataSourceMode("limit"), target),
-    queryFn: ({ signal }) =>
-      getLimitRangeDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("limit")) && target.namespace !== "" && target.name !== "",
+    enabled: clusterId !== "",
   });
 }
 
@@ -95,19 +58,48 @@ export function limitRangeDetailQuery(clusterId: string, target: NamespacedTarge
 
 export function serviceAccountListQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("sa", clusterId, getDataSourceMode("sa")),
+    queryKey: clusterKeys.resourceList("sa", clusterId),
     queryFn: ({ signal }) => getServiceAccountList({ cluster_id: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("sa")),
+    enabled: clusterId !== "",
   });
 }
 
-export function serviceAccountDetailQuery(clusterId: string, target: NamespacedTarget) {
+// ============================================================
+// HPA / HTTPRoute（只有列表，抽屉用列表这一行的各列）
+// ============================================================
+
+export function hpaListQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceDetail("sa", clusterId, getDataSourceMode("sa"), target),
-    queryFn: ({ signal }) =>
-      getServiceAccountDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("sa")) && target.namespace !== "" && target.name !== "",
+    queryKey: clusterKeys.resourceList("hpa", clusterId),
+    queryFn: async ({ signal }) => (await getHPAList({ cluster_id: clusterId }, signal)).data.data ?? [],
+    refetchInterval: REFRESH.standard,
+    staleTime: REFRESH.standard,
+    enabled: clusterId !== "",
+  });
+}
+
+export function httpRouteListQuery(clusterId: string) {
+  return queryOptions({
+    queryKey: clusterKeys.resourceList("httproute", clusterId),
+    queryFn: async ({ signal }) => (await getHTTPRouteList({ cluster_id: clusterId }, signal)).data.data ?? [],
+    refetchInterval: REFRESH.standard,
+    staleTime: REFRESH.standard,
+    enabled: clusterId !== "",
+  });
+}
+
+/** Gateway：清单与「没采到」（Agent 没有读权限）一起给 */
+export function gatewayListQuery(clusterId: string) {
+  return queryOptions({
+    queryKey: clusterKeys.resourceList("gateway", clusterId),
+    queryFn: async ({ signal }) => {
+      const r = (await getGatewayList({ cluster_id: clusterId }, signal)).data;
+      return { items: r.data ?? [], notCollected: r.notCollected === true };
+    },
+    refetchInterval: REFRESH.standard,
+    staleTime: REFRESH.standard,
+    enabled: clusterId !== "",
   });
 }

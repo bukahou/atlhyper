@@ -1,0 +1,81 @@
+package model
+
+// ServiceReleases GET /api/v2/observe/services/{namespace}/{name}/releases：服务详情图上的发布标记与每次发布前后的对比
+type ServiceReleases struct {
+	// Workload 服务背后的工作负载（实体键）；认不出时为空串，Releases 为空
+	Workload string `json:"workload"`
+	// SideMinutes 发布前后各比多长
+	SideMinutes int `json:"sideMinutes"`
+	// VerdictMinRequests / VerdictMinMinutes 下「变坏」结论的样本门槛：发布后至少这么多请求、这么长时间（不满时只给数）
+	VerdictMinRequests int `json:"verdictMinRequests"`
+	VerdictMinMinutes  int `json:"verdictMinMinutes"`
+	// Releases 时间窗里的发布，新的在前（同一个对象一分钟内的几次发布合成一次）
+	Releases []ServiceRelease `json:"releases"`
+}
+
+// ServiceRelease 一次发布
+type ServiceRelease struct {
+	At     string     `json:"at"`
+	Change ChangeItem `json:"change"`
+	// Compare 前后对比；一次最多比最新的几次，更早的为 null
+	Compare *ReleaseCompare `json:"compare"`
+}
+
+// 前后对比的结果
+const (
+	ReleaseCompareOK     = "ok"
+	ReleaseCompareFailed = "failed" // 查服务统计失败
+)
+
+// ReleaseCompare 发布前、后各一段时间的请求量、错误率、P95、P99（按时间窗现查服务统计），与发布后变没变坏
+type ReleaseCompare struct {
+	Status string         `json:"status"`
+	Before *ReleaseWindow `json:"before"`
+	After  *ReleaseWindow `json:"after"`
+	// Verdict 发布后变没变坏（查不到数时为 null）
+	Verdict *ReleaseVerdict `json:"verdict"`
+}
+
+// 发布后变没变坏
+const (
+	ReleaseVerdictWorse      = "worse"       // 发布后的错误率或 P99 高过这个服务平时范围的上沿
+	ReleaseVerdictNormal     = "normal"      // 都在平时范围以内
+	ReleaseVerdictFewSamples = "few_samples" // 发布后的时长或请求数不满门槛：只给数，不下结论
+	ReleaseVerdictNoBaseline = "no_baseline" // 发布那一刻这个服务还没有学好的平时范围：判不了
+	// ReleaseVerdictNotRecorded 这次发布没有记下当时的平时范围（记下这一项之前的发布）：只给数
+	ReleaseVerdictNotRecorded = "not_recorded"
+)
+
+// ReleaseUsualRange 发布那一刻这个服务一项指标平时的范围（记在发布的变更记录里，之后一直拿它判变没变坏，结论不随基线后来的变化而变）
+type ReleaseUsualRange struct {
+	Metric   string  `json:"metric"`   // errorPct / p99Ms
+	High     float64 `json:"high"`     // 平时范围的上沿（错误率是 0–100 的百分数，P99 是毫秒）
+	Learning bool    `json:"learning"` // 当时基线还在学：这一项判不了
+}
+
+// ReleaseVerdict 发布后变没变坏：按发布那一刻这个服务平时的范围判（与服务详情「不正常的指标」同一个判据），只看错误率与 P99 往上走
+type ReleaseVerdict struct {
+	Status string `json:"status"`
+	// Metrics 判了的几项（样本不够、判不了时为空）
+	Metrics []ReleaseVerdictMetric `json:"metrics"`
+}
+
+// ReleaseVerdictMetric 一项的判法：发布后的值与平时范围的上沿（错误率是 0–100 的百分数，P99 是毫秒）
+type ReleaseVerdictMetric struct {
+	Metric string  `json:"metric"` // errorPct / p99Ms
+	After  float64 `json:"after"`
+	High   float64 `json:"high"`
+	Worse  bool    `json:"worse"`
+}
+
+// ReleaseWindow 一段时间的服务统计；Requests 为 0 时其余为 0（那段时间没有请求）
+type ReleaseWindow struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+	// Partial 发布后还不到 SideMinutes：只算到现在
+	Partial  bool    `json:"partial"`
+	Requests int64   `json:"requests"`
+	ErrorPct float64 `json:"errorPct"` // 0–100
+	P95Ms    float64 `json:"p95Ms"`
+	P99Ms    float64 `json:"p99Ms"`
+}

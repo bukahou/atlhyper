@@ -1,9 +1,13 @@
 package query
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -60,7 +64,7 @@ func TestEnrichIncidentDetail_MembersAndImpact(t *testing.T) {
 		t.Errorf("快照里没有的类型应为 nil（不知道）: %v", *unknown.SubjectPresent)
 	}
 	impact := detail.Impact
-	if impact == nil || impact.RestartsTotal == nil || *impact.RestartsTotal != 10 ||
+	if impact.RestartsTotal == nil || *impact.RestartsTotal != 10 ||
 		impact.DesiredReplicas == nil || *impact.DesiredReplicas != 3 || impact.AvailableReplicas == nil || *impact.AvailableReplicas != 0 {
 		t.Errorf("影响数字不对: %+v", impact)
 	}
@@ -76,24 +80,143 @@ func TestEnrichIncidentDetail_NotApplicable(t *testing.T) {
 	if !detail.Members[0].Present || detail.Members[0].Status != "True" {
 		t.Errorf("节点成员应补上就绪状态: %+v", detail.Members[0])
 	}
-	if detail.Impact == nil || detail.Impact.DesiredReplicas != nil || detail.Impact.RestartsTotal != nil {
+	if detail.Impact.DesiredReplicas != nil || detail.Impact.RestartsTotal != nil {
 		t.Errorf("不适用的影响项应为 nil: %+v", detail.Impact)
 	}
 
 	untouched := detailWithMembers("shop/deployment/api", aiops.IncidentMember{EntityKey: "shop/pod/x", EntityType: "pod"})
 	enrichIncidentDetail(untouched, nil)
-	if untouched.Impact != nil || untouched.Members[0].Present {
-		t.Errorf("快照不可用时不动: %+v", untouched)
+	if untouched.Members[0].Present {
+		t.Errorf("快照不可用时成员不动: %+v", untouched)
+	}
+	// 影响项始终是对象（各项为 null = 不知道），⛔ 不是 null：界面直接读它的字段
+	body, _ := json.Marshal(untouched)
+	if !strings.Contains(string(body), `"impact":{"desiredReplicas":null,"availableReplicas":null,"restartsTotal":null}`) {
+		t.Errorf("快照不可用时 impact 应是各项为 null 的对象: %s", body)
 	}
 }
 
 func TestPodDisplayStatus(t *testing.T) {
 	pod := crashPod("x", 0)
-	if got := podDisplayStatus(&pod); got != "CrashLoopBackOff" {
+	if got := pod.DisplayStatus(); got != "CrashLoopBackOff" {
 		t.Errorf("等待中的容器原因优先，得到 %s", got)
 	}
 	pod.Containers = []cluster.PodContainerDetail{{State: "running"}}
-	if got := podDisplayStatus(&pod); got != "Running" {
+	if got := pod.DisplayStatus(); got != "Running" {
 		t.Errorf("没有原因时用阶段，得到 %s", got)
+	}
+}
+
+// 正在被删除的成员 Pod：状态写 Terminating（与 kubectl 一致），配色按过渡中
+func TestEnrichIncidentDetail_TerminatingMember(t *testing.T) {
+	deadline := time.Date(2026, 12, 9, 6, 7, 53, 0, time.UTC)
+	pod := crashPod("api-a", 2)
+	pod.Containers = []cluster.PodContainerDetail{{Name: "app", State: "running", Ready: true}}
+	pod.Summary.DeletionTimestamp = &deadline
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{pod}}
+	detail := detailWithMembers("shop/deployment/api", aiops.IncidentMember{EntityKey: "shop/pod/api-a", EntityType: "pod"})
+	enrichIncidentDetail(detail, snap)
+	if m := detail.Members[0]; m.Status != cluster.PodStatusTerminating || m.StatusTone != aiops.MemberTonePending {
+		t.Errorf("正在被删除的成员：%+v", m)
+	}
+}
+
+// 入口成员带上经过它的域名（页面链接到域名详情）；按 K8s Ingress 名记的入口对不上域名，不带
+func TestEnrichIncidentDetail_IngressHost(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{Routes: cluster.HostRoutesFrom(map[string][]string{"shop.example.com": {"shop/web"}})}
+	detail := detailWithMembers("shop/service/web",
+		aiops.IncidentMember{EntityKey: "shop/ingress/web", EntityType: "ingress", Namespace: "shop", Name: "web"},
+		aiops.IncidentMember{EntityKey: "shop/ingress/web-ingress", EntityType: "ingress", Namespace: "shop", Name: "web-ingress"},
+	)
+	enrichIncidentDetail(detail, snap)
+	if m := detail.Members[0]; m.Host != "shop.example.com" || !m.Present {
+		t.Errorf("SLO 入口带域名：%+v", m)
+	}
+	if m := detail.Members[1]; m.Host != "" {
+		t.Errorf("K8s Ingress 名的入口不带域名：%+v", m)
+	}
+}
+
+// 主体是服务：同名 K8s Service 在，或链路里见过（链路名主体没有同名的 K8s Service）都算还在
+func TestSubjectPresent_Service(t *testing.T) {
+	snap := renamedSnap()
+	snap.OTel.APMServices = nil
+	snap.OTel.ServiceWorkloads = []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-dev", Workload: "gateway"}}
+	for subject, want := range map[string]bool{
+		"shop/service/gateway-dev": true,  // 链路名，闲着但记着
+		"shop/service/gateway":     true,  // K8s Service
+		"shop/service/ghost-dev":   false, // 两边都没有
+	} {
+		got := subjectPresent(subject, snap)
+		if got == nil || *got != want {
+			t.Errorf("%s 还在不在 = %v, want %v", subject, got, want)
+		}
+	}
+}
+
+// 主体是定时任务、成员是 Job：Job 成员按快照写状态（失败 / 完成 / 在跑），定时任务与 Job 在不在按快照判
+func TestEnrichIncidentDetail_JobMembers(t *testing.T) {
+	failed := cluster.Job{Failed: 1, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}}
+	failed.Namespace, failed.Name, failed.OwnerKind, failed.OwnerName = "shop", "report-2900", "CronJob", "report"
+	snap := &cluster.ClusterSnapshot{Jobs: []cluster.Job{failed}}
+	snap.CronJobs = []cluster.CronJob{{}}
+	snap.CronJobs[0].Namespace, snap.CronJobs[0].Name = "shop", "report"
+
+	detail := detailWithMembers("shop/cronjob/report",
+		aiops.IncidentMember{EntityKey: "shop/job/report-2900", EntityType: "job", Namespace: "shop", Name: "report-2900"},
+		aiops.IncidentMember{EntityKey: "shop/job/report-2800", EntityType: "job", Namespace: "shop", Name: "report-2800"},
+	)
+	enrichIncidentDetail(detail, snap)
+	if m := detail.Members[0]; !m.Present || m.Status != "Failed" || m.StatusTone != aiops.MemberToneBad {
+		t.Errorf("失败的 Job：%+v", m)
+	}
+	if m := detail.Members[1]; m.Present {
+		t.Errorf("已删掉的 Job 应 present=false：%+v", m)
+	}
+	if detail.SubjectPresent == nil || !*detail.SubjectPresent {
+		t.Errorf("定时任务还在：%v", detail.SubjectPresent)
+	}
+	if got := subjectPresent("shop/cronjob/gone", snap); got == nil || *got {
+		t.Errorf("不在快照里的定时任务：%v", got)
+	}
+	if got := subjectPresent("shop/job/report-2900", snap); got == nil || !*got {
+		t.Errorf("还在的 Job：%v", got)
+	}
+}
+
+// 成员 Pod 在事件开始之后才建（被删掉重建过）：标出来并给创建时刻——它的重启次数只从重建算起，之前的看不到；
+// 事件开始之前就在的、创建时刻不知道的不标
+func TestEnrichIncidentDetail_MemberCreatedAfterStart(t *testing.T) {
+	started := time.Date(2026, 12, 9, 21, 24, 0, 0, time.UTC)
+	rebuilt, old, unknown := crashPod("db-0", 0), crashPod("db-1", 7), crashPod("db-2", 1)
+	rebuilt.Summary.CreatedAt = started.Add(3 * time.Minute)
+	old.Summary.CreatedAt = started.Add(-48 * time.Hour)
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{rebuilt, old, unknown}}
+	detail := detailWithMembers("shop/statefulset/db",
+		aiops.IncidentMember{EntityKey: "shop/pod/db-0", EntityType: "pod"},
+		aiops.IncidentMember{EntityKey: "shop/pod/db-1", EntityType: "pod"},
+		aiops.IncidentMember{EntityKey: "shop/pod/db-2", EntityType: "pod"},
+		aiops.IncidentMember{EntityKey: "shop/pod/db-gone", EntityType: "pod"},
+	)
+	detail.StartedAt = started
+	enrichIncidentDetail(detail, snap)
+
+	if m := detail.Members[0]; !m.CreatedAfterStart || m.CreatedAt == nil || !m.CreatedAt.Equal(started.Add(3*time.Minute)) {
+		t.Errorf("事件开始后新建的应标出、带创建时刻：%+v", m)
+	}
+	if m := detail.Members[1]; m.CreatedAfterStart || m.CreatedAt == nil || !m.CreatedAt.Equal(started.Add(-48*time.Hour)) {
+		t.Errorf("事件开始前就在的不标、照给创建时刻：%+v", m)
+	}
+	for _, m := range detail.Members[2:] {
+		if m.CreatedAfterStart || m.CreatedAt != nil {
+			t.Errorf("创建时刻不知道 / 已不在的不标：%+v", m)
+		}
+	}
+	raw, err := json.Marshal(detail.Members[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"createdAfterStart":true`) || !strings.Contains(string(raw), `"createdAt":"2026-12-09T21:27:00Z"`) {
+		t.Errorf("JSON 字段：%s", raw)
 	}
 }

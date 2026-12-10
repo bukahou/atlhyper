@@ -35,6 +35,12 @@ func (d *aiConversationDialect) Delete(id int64) (string, []any) {
 	return "DELETE FROM ai_conversations WHERE id = ?", []any{id}
 }
 
+// DeleteInactiveBefore 最后一次提问早于 before 的对话：先删它们的消息、再删对话（时间都是 RFC 3339 的 UTC，按字符串比即按时间）
+func (d *aiConversationDialect) DeleteInactiveBefore() (string, string) {
+	return `DELETE FROM ai_messages WHERE conversation_id IN (SELECT id FROM ai_conversations WHERE updated_at < ?)`,
+		`DELETE FROM ai_conversations WHERE updated_at < ?`
+}
+
 func (d *aiConversationDialect) SelectByID(id int64) (string, []any) {
 	return "SELECT id, user_id, cluster_id, title, message_count, total_input_tokens, total_output_tokens, total_tool_calls, created_at, updated_at FROM ai_conversations WHERE id = ?", []any{id}
 }
@@ -69,17 +75,37 @@ var _ database.AIConversationDialect = (*aiConversationDialect)(nil)
 type aiMessageDialect struct{}
 
 func (d *aiMessageDialect) Insert(msg *database.AIMessage) (string, []any) {
-	query := `INSERT INTO ai_messages (conversation_id, role, content, tool_calls, created_at)
-	VALUES (?, ?, ?, ?, ?)`
+	query := `INSERT INTO ai_messages (conversation_id, role, content, tool_calls, refs,
+		view_permission, sensitivity, access_label, withheld_reason, redactions, narrowed, created_at)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	args := []any{
-		msg.ConversationID, msg.Role, msg.Content, msg.ToolCalls,
+		msg.ConversationID, msg.Role, msg.Content, msg.ToolCalls, msg.Refs,
+		msg.ViewPermission, msg.Sensitivity, msg.AccessLabel, msg.WithheldReason, msg.Redactions, msg.Narrowed,
 		utcStamp(msg.CreatedAt),
 	}
 	return query, args
 }
 
 func (d *aiMessageDialect) SelectByConversation(convID int64) (string, []any) {
-	return "SELECT id, conversation_id, role, content, tool_calls, created_at FROM ai_messages WHERE conversation_id = ? ORDER BY created_at ASC", []any{convID}
+	return `SELECT id, conversation_id, role, content, tool_calls, refs, view_permission, sensitivity, access_label, withheld_reason,
+		redactions, narrowed, created_at
+		FROM ai_messages WHERE conversation_id = ? ORDER BY created_at ASC, id ASC`, []any{convID}
+}
+
+// toolResultJSONCleared 清掉原文后的工具结果 JSON：只留调用编号、工具名与是否失败（旧行的键可能是 Go 字段名，两种都认）
+const toolResultJSONCleared = `json_object(
+		'callId', CASE WHEN json_valid(content) AND json_type(content) = 'object'
+			THEN COALESCE(json_extract(content, '$.callId'), json_extract(content, '$.CallID'), '') ELSE '' END,
+		'name', CASE WHEN json_valid(content) AND json_type(content) = 'object'
+			THEN COALESCE(json_extract(content, '$.name'), json_extract(content, '$.Name'), '') ELSE '' END,
+		'content', '',
+		'isError', json(CASE WHEN json_valid(content) AND json_type(content) = 'object'
+			AND COALESCE(json_extract(content, '$.isError'), json_extract(content, '$.IsError'), 0) THEN 'true' ELSE 'false' END))`
+
+// ClearToolContentBefore 早于 before 的内容档工具结果：清原文（连同图），标「已过保留期」；行保留（工具调用与结果要成对）
+func (d *aiMessageDialect) ClearToolContentBefore(before time.Time) (string, []any) {
+	return `UPDATE ai_messages SET content = ` + toolResultJSONCleared + `, withheld_reason = 'expired'
+		WHERE role = 'tool' AND sensitivity = 'S1' AND withheld_reason = '' AND created_at < ?`, []any{utcStamp(before)}
 }
 
 func (d *aiMessageDialect) DeleteByConversation(convID int64) (string, []any) {
@@ -90,7 +116,8 @@ func (d *aiMessageDialect) ScanRow(rows *sql.Rows) (*database.AIMessage, error) 
 	msg := &database.AIMessage{}
 	var createdAt string
 	var toolCalls sql.NullString
-	err := rows.Scan(&msg.ID, &msg.ConversationID, &msg.Role, &msg.Content, &toolCalls, &createdAt)
+	err := rows.Scan(&msg.ID, &msg.ConversationID, &msg.Role, &msg.Content, &toolCalls, &msg.Refs,
+		&msg.ViewPermission, &msg.Sensitivity, &msg.AccessLabel, &msg.WithheldReason, &msg.Redactions, &msg.Narrowed, &createdAt)
 	if err != nil {
 		return nil, err
 	}
@@ -132,8 +159,8 @@ func (d *aiProviderDialect) Update(p *database.AIProvider) (string, []any) {
 }
 
 func (d *aiProviderDialect) Delete(id int64) (string, []any) {
-	// 软删除
-	return "UPDATE ai_providers SET deleted_at = ? WHERE id = ?", []any{utcStamp(time.Now()), id}
+	// 软删除，同时清空 API Key：删掉的行没有读取方，密文不留在库里
+	return "UPDATE ai_providers SET deleted_at = ?, api_key = '' WHERE id = ?", []any{utcStamp(time.Now()), id}
 }
 
 func (d *aiProviderDialect) SelectByID(id int64) (string, []any) {
@@ -142,6 +169,10 @@ func (d *aiProviderDialect) SelectByID(id int64) (string, []any) {
 
 func (d *aiProviderDialect) SelectAll() (string, []any) {
 	return selectAIProviderColumns + ` FROM ai_providers WHERE deleted_at IS NULL ORDER BY id ASC`, nil
+}
+
+func (d *aiProviderDialect) SelectAllIncludingDeleted() (string, []any) {
+	return selectAIProviderColumns + ` FROM ai_providers ORDER BY id ASC`, nil
 }
 
 func (d *aiProviderDialect) UpdateRoles(id int64, rolesJSON string) (string, []any) {
@@ -159,13 +190,18 @@ func (d *aiProviderDialect) IncrementUsage(id int64, requests, tokens int64, cos
 		[]any{requests, tokens, cost, utcStamp(time.Now()), id}
 }
 
+func (d *aiProviderDialect) UpdateAPIKey(id int64, sealedAPIKey string) (string, []any) {
+	return `UPDATE ai_providers SET api_key = ? WHERE id = ?`, []any{sealedAPIKey, id}
+}
+
 func (d *aiProviderDialect) UpdateStatus(id int64, status, errorMsg string) (string, []any) {
 	now := utcStamp(time.Now())
 	if errorMsg != "" {
 		return `UPDATE ai_providers SET status = ?, last_error = ?, last_error_at = ?, status_checked_at = ? WHERE id = ?`,
 			[]any{status, errorMsg, now, now, id}
 	}
-	return `UPDATE ai_providers SET status = ?, status_checked_at = ? WHERE id = ?`, []any{status, now, id}
+	// 没有错误说明 = 调用成功：上一次的错误说明与时间一并清掉，否则页面会一直显示旧错误
+	return `UPDATE ai_providers SET status = ?, last_error = NULL, last_error_at = NULL, status_checked_at = ? WHERE id = ?`, []any{status, now, id}
 }
 
 func (d *aiProviderDialect) ScanRow(rows *sql.Rows) (*database.AIProvider, error) {
@@ -241,41 +277,6 @@ func encodeRoles(roles []string) string {
 }
 
 var _ database.AIProviderDialect = (*aiProviderDialect)(nil)
-
-// ==================== AISettings Dialect ====================
-
-type aiSettingsDialect struct{}
-
-func (d *aiSettingsDialect) Select() (string, []any) {
-	return "SELECT tool_timeout, updated_at, updated_by FROM ai_settings WHERE id = 1", nil
-}
-
-func (d *aiSettingsDialect) Update(cfg *database.AISettings) (string, []any) {
-	return `INSERT OR REPLACE INTO ai_settings (id, tool_timeout, updated_at, updated_by) VALUES (1, ?, ?, ?)`,
-		[]any{cfg.ToolTimeout, utcStamp(cfg.UpdatedAt), cfg.UpdatedBy}
-}
-
-func (d *aiSettingsDialect) ScanRow(rows *sql.Rows) (*database.AISettings, error) {
-	cfg := &database.AISettings{}
-	var updatedAt string
-	var updatedBy sql.NullInt64
-
-	err := rows.Scan(&cfg.ToolTimeout, &updatedAt, &updatedBy)
-	if err != nil {
-		return nil, err
-	}
-
-	if t, err := time.Parse(time.RFC3339, updatedAt); err == nil {
-		cfg.UpdatedAt = t
-	}
-	if updatedBy.Valid {
-		cfg.UpdatedBy = updatedBy.Int64
-	}
-
-	return cfg, nil
-}
-
-var _ database.AISettingsDialect = (*aiSettingsDialect)(nil)
 
 // ==================== AIProviderModel Dialect ====================
 

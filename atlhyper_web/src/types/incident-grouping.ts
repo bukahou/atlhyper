@@ -5,13 +5,13 @@
  * 只给当前有效的关联；边类型等码由前端按 i18n 显示。
  */
 
-/** 依赖路径上一步的边类型：空串 = 起点；其余是依赖图的边。没见过的取值原样显示 */
-export type IncidentLinkEdge = "" | "calls" | "selects" | "runs_on" | "routes_to";
-
 /** 依赖路径的一步：实体键 + 从上一步走到这一步经过的边 */
-export interface IncidentPathStep {
+interface IncidentPathStep {
   entityKey: string;
-  /** 取值见 IncidentLinkEdge；后端将来新增边类型时可能出现没见过的取值，所以类型放宽为 string */
+  /**
+   * 边类型：空串 = 起点；其余是依赖图的边（calls / selects / runs_on / routes_to）。
+   * 后端将来新增边类型时可能出现没见过的取值，所以类型放宽为 string，没见过的取值原样显示
+   */
   edge: string;
 }
 
@@ -32,8 +32,9 @@ export interface IncidentLinkSummary {
 /** 详情里的关联：概要 + 归组依据（依赖路径）+ 归入时刻 */
 export interface IncidentLinkDetail extends IncidentLinkSummary {
   /** 从受影响事件的成员沿依赖走到源头的成员；第一步的 edge 为空串 */
-  path: IncidentPathStep[];
-  linkedAt: string;
+  /** 依赖路径；没记下时不给 */
+  path?: IncidentPathStep[];
+  linkedAt?: string | null;
 }
 
 /** 列表每条事件新增的三项 */
@@ -46,6 +47,26 @@ export interface IncidentListGrouping {
   linkedCount: number;
   /** 只在 grouped=true 且本条是源头时给出，否则为空数组 */
   impacted: IncidentLinkSummary[];
+  /** 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。旧版主控不给 */
+  coGroup?: IncidentCoGroup | null;
+}
+
+/**
+ * 同一时刻一起出问题的一组：同一个集群、同一条检测、开立时间相隔很短的几起（规则在后端）。
+ * 只是同时发生，不是因果上的源头（那是 root）；一组只自动调查、自动起草复盘代表那一起
+ */
+export interface IncidentCoGroup {
+  /** 组编号 = 代表那一起的事件号 */
+  id: string;
+  representative: boolean;
+  /** 哪一种组：simultaneous 同一时刻同一条检测一起触发；replicas 同一组副本先后出同样的事。旧版主控不给，按 simultaneous */
+  kind?: "simultaneous" | "replicas" | "node";
+  /** 组里一共几起（含代表） */
+  size: number;
+  /** 开立时间相隔多久之内算同时 */
+  windowSeconds: number;
+  /** 组里各起（含代表，按开立先后）：详情总给；列表只在折叠视图、且这一起是代表时给 */
+  members: IncidentLinkSummary[];
 }
 
 /** 详情新增的两项 */

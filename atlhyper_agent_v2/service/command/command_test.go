@@ -22,7 +22,7 @@ func TestExecute_Scale_Success(t *testing.T) {
 	var calledReplicas int32
 
 	genericRepo := &mock.GenericRepository{
-		ScaleDeploymentFn: func(ctx context.Context, namespace, name string, replicas int32) error {
+		ScaleWorkloadFn: func(ctx context.Context, kind, namespace, name string, replicas int32) error {
 			calledNs = namespace
 			calledName = name
 			calledReplicas = replicas
@@ -38,6 +38,7 @@ func TestExecute_Scale_Success(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-scale-1",
 		Action:    command.ActionScale,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -62,7 +63,7 @@ func TestExecute_Scale_Success(t *testing.T) {
 
 func TestExecute_Scale_InvalidParams(t *testing.T) {
 	genericRepo := &mock.GenericRepository{
-		ScaleDeploymentFn: func(ctx context.Context, namespace, name string, replicas int32) error {
+		ScaleWorkloadFn: func(ctx context.Context, kind, namespace, name string, replicas int32) error {
 			// replicas will be 0 (zero value) since "invalid" can't parse to int32
 			return nil
 		},
@@ -77,6 +78,7 @@ func TestExecute_Scale_InvalidParams(t *testing.T) {
 	cmd := &command.Command{
 		ID:     "cmd-scale-2",
 		Action: command.ActionScale,
+		Kind:   "Deployment",
 		Source: command.SourceWeb,
 		Params: map[string]any{"replicas": make(chan int)},
 	}
@@ -90,7 +92,7 @@ func TestExecute_Scale_InvalidParams(t *testing.T) {
 
 func TestExecute_Scale_RepoError(t *testing.T) {
 	genericRepo := &mock.GenericRepository{
-		ScaleDeploymentFn: func(ctx context.Context, namespace, name string, replicas int32) error {
+		ScaleWorkloadFn: func(ctx context.Context, kind, namespace, name string, replicas int32) error {
 			return fmt.Errorf("deployment not found")
 		},
 	}
@@ -103,6 +105,7 @@ func TestExecute_Scale_RepoError(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-scale-3",
 		Action:    command.ActionScale,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -127,7 +130,7 @@ func TestExecute_Restart_Success(t *testing.T) {
 	var calledNs, calledName string
 
 	genericRepo := &mock.GenericRepository{
-		RestartDeploymentFn: func(ctx context.Context, namespace, name string) error {
+		RestartWorkloadFn: func(ctx context.Context, kind, namespace, name string) error {
 			calledNs = namespace
 			calledName = name
 			return nil
@@ -142,6 +145,7 @@ func TestExecute_Restart_Success(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-restart-1",
 		Action:    command.ActionRestart,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "production",
 		Name:      "api-server",
@@ -168,7 +172,7 @@ func TestExecute_UpdateImage_Success(t *testing.T) {
 	var calledContainer, calledImage string
 
 	genericRepo := &mock.GenericRepository{
-		UpdateDeploymentImageFn: func(ctx context.Context, namespace, name, container, image string) error {
+		UpdateWorkloadImageFn: func(ctx context.Context, kind, namespace, name, container, image string) error {
 			calledContainer = container
 			calledImage = image
 			return nil
@@ -183,6 +187,7 @@ func TestExecute_UpdateImage_Success(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-update-1",
 		Action:    command.ActionUpdateImage,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -213,6 +218,7 @@ func TestExecute_UpdateImage_MissingImage(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-update-2",
 		Action:    command.ActionUpdateImage,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -331,8 +337,8 @@ func TestExecute_GetLogs_TailLinesClamp(t *testing.T) {
 	}{
 		{"ZeroDefaults100", 0, 100},
 		{"NegativeDefaults100", -1, 100},
-		{"Over200ClampedTo200", 500, 200},
-		{"NormalValueKept", 150, 150},
+		{"Over1000ClampedTo1000", 5000, 1000},
+		{"NormalValueKept", 500, 500},
 	}
 
 	for _, tc := range tests {
@@ -558,15 +564,10 @@ func TestExecute_Dynamic_MissingKind(t *testing.T) {
 
 func TestExecute_Delete_Pod(t *testing.T) {
 	var deletePodCalled bool
-	var deleteCalled bool
 
 	genericRepo := &mock.GenericRepository{
 		DeletePodFn: func(ctx context.Context, namespace, name string, opts model.DeleteOptions) error {
 			deletePodCalled = true
-			return nil
-		},
-		DeleteFn: func(ctx context.Context, kind, namespace, name string, opts model.DeleteOptions) error {
-			deleteCalled = true
 			return nil
 		},
 	}
@@ -593,31 +594,21 @@ func TestExecute_Delete_Pod(t *testing.T) {
 	if !deletePodCalled {
 		t.Error("expected DeletePodFn to be called for Pod kind")
 	}
-	if deleteCalled {
-		t.Error("expected DeleteFn NOT to be called for Pod kind")
-	}
 }
 
-func TestExecute_Delete_Generic(t *testing.T) {
+// delete 只实现了删 Pod：其他资源类型直接拒绝，⛔ 不调用任何删除
+func TestExecute_Delete_RejectsNonPodKind(t *testing.T) {
 	var deletePodCalled bool
-	var calledKind string
-
 	genericRepo := &mock.GenericRepository{
 		DeletePodFn: func(ctx context.Context, namespace, name string, opts model.DeleteOptions) error {
 			deletePodCalled = true
 			return nil
 		},
-		DeleteFn: func(ctx context.Context, kind, namespace, name string, opts model.DeleteOptions) error {
-			calledKind = kind
-			return nil
-		},
 	}
-
 	svc := &commandService{
 		podRepo:     &mock.PodRepository{},
 		genericRepo: genericRepo,
 	}
-
 	cmd := &command.Command{
 		ID:        "cmd-delete-deploy",
 		Action:    command.ActionDelete,
@@ -629,14 +620,14 @@ func TestExecute_Delete_Generic(t *testing.T) {
 
 	result := svc.Execute(context.Background(), cmd)
 
-	if !result.Success {
-		t.Fatalf("expected success, got error: %s", result.Error)
+	if result.Success {
+		t.Fatal("删除 Deployment 应失败")
+	}
+	if !strings.Contains(result.Error, "Deployment") {
+		t.Errorf("错误应指出资源类型，实际 %q", result.Error)
 	}
 	if deletePodCalled {
-		t.Error("expected DeletePodFn NOT to be called for Deployment kind")
-	}
-	if calledKind != "Deployment" {
-		t.Errorf("expected DeleteFn called with kind 'Deployment', got '%s'", calledKind)
+		t.Error("不应调用 DeletePod")
 	}
 }
 
@@ -746,6 +737,7 @@ func TestExecute_ResultFormat_CommandID(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-format-123",
 		Action:    command.ActionRestart,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -767,6 +759,7 @@ func TestExecute_ResultFormat_ExecTime(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-format-time",
 		Action:    command.ActionRestart,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -790,6 +783,7 @@ func TestExecute_ResultFormat_ExecutedAt(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-format-at",
 		Action:    command.ActionRestart,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -861,14 +855,14 @@ func TestExecute_Scale_MissingReplicasNotExecuted(t *testing.T) {
 	svc := &commandService{
 		podRepo: &mock.PodRepository{},
 		genericRepo: &mock.GenericRepository{
-			ScaleDeploymentFn: func(ctx context.Context, namespace, name string, replicas int32) error {
+			ScaleWorkloadFn: func(ctx context.Context, kind, namespace, name string, replicas int32) error {
 				called = true
 				return nil
 			},
 		},
 	}
 	result := svc.Execute(context.Background(), &command.Command{
-		ID: "cmd-scale-missing", Action: command.ActionScale, Source: command.SourceWeb,
+		ID: "cmd-scale-missing", Action: command.ActionScale, Kind: "Deployment", Source: command.SourceWeb,
 		Namespace: "default", Name: "nginx", Params: map[string]any{},
 	})
 	if called || result.Success {
@@ -885,7 +879,7 @@ func TestExecute_UpdateImage_InvalidReferenceNotExecuted(t *testing.T) {
 	svc := &commandService{
 		podRepo: &mock.PodRepository{},
 		genericRepo: &mock.GenericRepository{
-			UpdateDeploymentImageFn: func(ctx context.Context, namespace, name, container, image string) error {
+			UpdateWorkloadImageFn: func(ctx context.Context, kind, namespace, name, container, image string) error {
 				called = true
 				return nil
 			},
@@ -898,5 +892,76 @@ func TestExecute_UpdateImage_InvalidReferenceNotExecuted(t *testing.T) {
 	})
 	if called || result.Success {
 		t.Fatalf("不合法的镜像引用不应执行（called=%v success=%v）", called, result.Success)
+	}
+}
+
+// set_resources：参数校验通过才改；不合格的（未知资源项、写错的数量）不执行
+func TestExecute_SetResources(t *testing.T) {
+	var got struct {
+		container       string
+		requests, limit map[string]string
+	}
+	svc := &commandService{podRepo: &mock.PodRepository{}, genericRepo: &mock.GenericRepository{
+		SetWorkloadResourcesFn: func(_ context.Context, _, _, _, container string, requests, limits map[string]string) error {
+			got.container, got.requests, got.limit = container, requests, limits
+			return nil
+		},
+	}}
+	run := func(params map[string]any) *command.Result {
+		return svc.Execute(context.Background(), &command.Command{ID: "c1", Action: command.ActionSetResources, Kind: "Deployment", Source: command.SourceWeb, Namespace: "data", Name: "db", Params: params})
+	}
+	if r := run(map[string]any{"container": "postgres", "limits": map[string]any{"memory": "1Gi"}}); !r.Success {
+		t.Fatalf("应成功：%s", r.Error)
+	}
+	if got.container != "postgres" || got.limit["memory"] != "1Gi" || got.requests != nil {
+		t.Errorf("下到仓库的参数：%+v", got)
+	}
+	for name, params := range map[string]map[string]any{
+		"未知资源项": {"container": "postgres", "limits": map[string]any{"ephemeral-storage": "1Gi"}},
+		"数量写错":  {"container": "postgres", "limits": map[string]any{"memory": "lots"}},
+		"什么都不改": {"container": "postgres"},
+		"缺容器":   {"limits": map[string]any{"memory": "1Gi"}},
+		"非正的数量": {"container": "postgres", "requests": map[string]any{"cpu": "0"}},
+	} {
+		if r := run(params); r.Success {
+			t.Errorf("%s：不该执行", name)
+		}
+	}
+}
+
+// 写动作只对三种工作负载做（按指令里的类型改对应的对象）；DaemonSet 扩缩、别的类型由执行方拒绝
+func TestExecute_WriteActionKinds(t *testing.T) {
+	var gotKind string
+	called := false
+	svc := &commandService{podRepo: &mock.PodRepository{}, genericRepo: &mock.GenericRepository{
+		RestartWorkloadFn: func(_ context.Context, kind, _, _ string) error { called, gotKind = true, kind; return nil },
+		ScaleWorkloadFn:   func(context.Context, string, string, string, int32) error { called = true; return nil },
+	}}
+	result := svc.Execute(context.Background(), &command.Command{ID: "c1", Action: command.ActionRestart, Kind: "StatefulSet", Source: command.SourceWeb, Namespace: "data", Name: "db"})
+	if !called || !result.Success || gotKind != "StatefulSet" {
+		t.Errorf("StatefulSet 能重启，按指令里的类型改：kind=%q %+v", gotKind, result)
+	}
+	for name, cmd := range map[string]*command.Command{
+		"DaemonSet 扩缩": {ID: "c2", Action: command.ActionScale, Kind: "DaemonSet", Source: command.SourceWeb, Namespace: "kube-system", Name: "agent", Params: map[string]any{"replicas": float64(2)}},
+		"Pod 重启":       {ID: "c3", Action: command.ActionRestart, Kind: "Pod", Source: command.SourceWeb, Namespace: "data", Name: "db-0"},
+	} {
+		called = false
+		result := svc.Execute(context.Background(), cmd)
+		if called || result.Success || result.Code != command.CodeRejected {
+			t.Errorf("%s 应拒绝：called=%v %+v", name, called, result)
+		}
+	}
+}
+
+// 写动作的参数多出不认识的键：拒绝，不悄悄丢掉
+func TestExecute_WriteActionRejectsUnknownParams(t *testing.T) {
+	called := false
+	svc := &commandService{podRepo: &mock.PodRepository{}, genericRepo: &mock.GenericRepository{
+		ScaleWorkloadFn: func(context.Context, string, string, string, int32) error { called = true; return nil },
+	}}
+	result := svc.Execute(context.Background(), &command.Command{ID: "c1", Action: command.ActionScale, Kind: "Deployment", Source: command.SourceWeb, Namespace: "data", Name: "db",
+		Params: map[string]any{"replicas": float64(2), "force": true}})
+	if called || result.Success {
+		t.Errorf("多出的参数应拒绝：called=%v %+v", called, result)
 	}
 }

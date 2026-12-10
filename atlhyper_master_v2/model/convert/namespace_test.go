@@ -39,51 +39,6 @@ func TestNamespaceItem_FieldMapping(t *testing.T) {
 	}
 }
 
-func TestNamespaceDetail_FieldMapping(t *testing.T) {
-	src := &cluster.Namespace{
-		Summary: cluster.NamespaceSummary{
-			Name:      "staging",
-			CreatedAt: "2024-03-15T00:00:00Z",
-			Age:       "120d",
-		},
-		Status: cluster.NamespaceStatus{Phase: "Active"},
-		Resources: cluster.NamespaceResources{
-			Pods:        20,
-			PodsRunning: 18,
-			PodsPending: 1,
-			PodsFailed:  1,
-			Deployments: 5,
-			Services:    8,
-			Ingresses:   3,
-			ConfigMaps:  10,
-			Secrets:     4,
-			PVCs:        2,
-		},
-		Labels: map[string]string{"env": "staging"},
-	}
-
-	d := NamespaceDetail(src)
-
-	if d.Phase != "Active" {
-		t.Errorf("Phase = %q, want %q", d.Phase, "Active")
-	}
-	if d.Age != "120d" {
-		t.Errorf("Age = %q, want %q", d.Age, "120d")
-	}
-	if d.Pods != 20 {
-		t.Errorf("Pods = %d, want 20", d.Pods)
-	}
-	if d.PodsRunning != 18 {
-		t.Errorf("PodsRunning = %d, want 18", d.PodsRunning)
-	}
-	if d.Deployments != 5 {
-		t.Errorf("Deployments = %d, want 5", d.Deployments)
-	}
-	if d.PersistentVolumeClaims != 2 {
-		t.Errorf("PVCs = %d, want 2", d.PersistentVolumeClaims)
-	}
-}
-
 func TestNamespaceItems_NilInput(t *testing.T) {
 	result := NamespaceItems(nil)
 	if result == nil {

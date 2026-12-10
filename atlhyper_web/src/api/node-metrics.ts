@@ -21,21 +21,8 @@ export interface NodeMetricsHistoryResult {
   start: Date;
   end: Date;
   data: Record<string, Point[]>;
-}
-
-// ============================================================================
-// API 函数
-// ============================================================================
-
-/**
- * 获取集群所有节点指标（含汇总）
- * @param clusterId 集群 ID
- */
-export async function getClusterNodeMetrics(clusterId: string): Promise<ClusterNodeMetricsResult> {
-  const response = await get<ClusterNodeMetricsResult>("/api/v2/node-metrics", {
-    cluster_id: clusterId,
-  });
-  return response.data;
+  /** 主磁盘的读写取不到的原因（后端按快照判）：lvm_volume = 系统盘是 LVM 等卷；取得到为 null */
+  diskIOUnavailable: "lvm_volume" | null;
 }
 
 /**
@@ -50,7 +37,7 @@ export async function getNodeMetricsHistory(
   hours: number = 24,
   signal?: AbortSignal,
 ): Promise<NodeMetricsHistoryResult> {
-  const response = await get<{ nodeName: string; start: string; end: string; data: Record<string, Point[]> }>(
+  const response = await get<{ nodeName: string; start: string; end: string; data: Record<string, Point[]>; diskIOUnavailable?: "lvm_volume" }>(
     `/api/v2/node-metrics/${encodeURIComponent(nodeName)}/history`,
     { cluster_id: clusterId, hours },
     signal,
@@ -62,5 +49,6 @@ export async function getNodeMetricsHistory(
     start: new Date(data.start),
     end: new Date(data.end),
     data: data.data || {},
+    diskIOUnavailable: data.diskIOUnavailable ?? null,
   };
 }

@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/model_v3/command"
 )
 
@@ -313,8 +314,6 @@ func TestCreateCommand_RejectsActionFromWrongSource(t *testing.T) {
 		action string
 		source string
 	}{
-		{"Web 应用清单", command.ActionApplyManifests, command.SourceWeb},
-		{"AI 应用清单", command.ActionApplyManifests, command.SourceAI},
 		{"AI 扩缩容", command.ActionScale, command.SourceAI},
 		{"AI 读 Secret", command.ActionGetSecret, command.SourceAI},
 		{"没有来源", command.ActionRestart, ""},
@@ -423,6 +422,18 @@ func TestCreateCommand_InvalidRequestIsErrInvalidCommand(t *testing.T) {
 	}
 }
 
+// delete 只接受 Pod：其他资源类型在下发前就以参数错误拒绝（Agent 执行前再核对一次）
+func TestCreateCommand_RejectsDeleteOfNonPod(t *testing.T) {
+	svc := NewCommandService(&mockProducer{}, &mockCommandRepo{}, presenceStub{"c1": true})
+	_, err := svc.CreateCommand(context.Background(), &model.CreateCommandRequest{
+		ClusterID: "c1", Action: command.ActionDelete, Source: command.SourceWeb,
+		TargetKind: "Deployment", TargetNamespace: "default", TargetName: "nginx",
+	})
+	if !errors.Is(err, model.ErrInvalidCommand) {
+		t.Fatalf("删除 Deployment 应返回 ErrInvalidCommand，实际 %v", err)
+	}
+}
+
 func TestPurgeHistory(t *testing.T) {
 	repo := &historyRecorder{}
 	svc := NewCommandService(&mockProducer{}, repo, presenceStub{})
@@ -457,5 +468,30 @@ func TestCreateCommand_RecordsIssuer(t *testing.T) {
 
 	if got := issuer(&model.CreateCommandRequest{Source: command.SourceAI}); got != command.SourceAI {
 		t.Errorf("没有用户时记来源，实际 %q", got)
+	}
+}
+
+// 历史里记的来源可以与下发通道不同（3 档自己执行的方案：通道 web、历史 ai）；没另给时同通道
+func TestCreateCommand_HistorySource(t *testing.T) {
+	producer := &mockProducer{}
+	repo := &mockCommandRepo{}
+	svc := NewCommandService(producer, repo, presenceStub{"c1": true})
+	req := &model.CreateCommandRequest{ClusterID: "c1", Action: command.ActionRestart, TargetKind: "Deployment", TargetNamespace: "ns", TargetName: "d",
+		Source: command.SourceWeb, HistorySource: command.SourceAI, Issuer: "plan:plan-1"}
+	if _, err := svc.CreateCommand(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.created) != 1 || repo.created[0].Source != command.SourceAI {
+		t.Errorf("历史来源应为 ai：%+v", repo.created)
+	}
+	if producer.enqueuedCmd == nil || producer.enqueuedCmd.Source != command.SourceWeb || producer.enqueuedTopic != mq.TopicOps {
+		t.Errorf("下发通道仍是 web：%+v", producer.enqueuedCmd)
+	}
+	req.HistorySource = ""
+	if _, err := svc.CreateCommand(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if repo.created[1].Source != command.SourceWeb {
+		t.Errorf("没另给时同通道：%+v", repo.created[1])
 	}
 }

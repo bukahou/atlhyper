@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import type { ChangeItem } from "@/api/changes";
+import { resourcesJa } from "@/i18n/locales/ui-resources-ja";
+import { resourcesZh } from "@/i18n/locales/ui-resources-zh";
+import { changeText, durationText } from "./change-text";
+
+// 默认不带来源（只看「改了什么」那几行）；来源那一行在各自的用例里给
+const base = { id: "1", at: "2026-11-28T07:02:00Z", entity: { key: "shop/deployment/checkout", kind: "deployment", namespace: "shop", name: "checkout" }, actor: "", source: "k8s", origin: "" as ChangeItem["origin"] } as const;
+const item = (kind: ChangeItem["kind"], detail: ChangeItem["detail"], extra: Partial<ChangeItem> = {}): ChangeItem => ({ ...base, kind, detail, ...extra });
+
+describe("changeText", () => {
+  it("发布：逐个列出换了镜像的容器，再列资源与环境变量的变化", () => {
+    const r = changeText(item("rollout", { images: [{ container: "app", from: "app:v1", to: "app:v2" }], resourcesChanged: true, envCount: { from: 3, to: 4 } }), resourcesZh);
+    expect(r.title).toBe("发布");
+    expect(r.sub).toEqual(["app 的镜像从 app:v1 换成 app:v2", "改了资源申请或上限", "环境变量从 3 个变成 4 个"]);
+  });
+
+  it("镜像没变的发布也有说明：滚动重启、环境变量的值改了；什么都没认出来（含更早的记录）写明镜像没变", () => {
+    expect(changeText(item("rollout", { restarted: true }), resourcesZh).sub).toEqual(["滚动重启"]);
+    expect(changeText(item("rollout", { envChanged: true }), resourcesZh).sub).toEqual(["改了环境变量（个数没变）"]);
+    for (const text of [resourcesZh, resourcesJa]) {
+      const r = changeText(item("rollout", {}), text);
+      expect(r.sub).toHaveLength(1);
+      expect(r.sub[0]).toBe(text.change.otherSettings);
+    }
+    // 有操作人时说明仍在（操作人写进来源那一行）
+    expect(changeText(item("rollout", {}, { actor: "ops-a", origin: "argocd" }), resourcesZh).sub).toEqual([resourcesZh.change.otherSettings, "来源：Argo CD 同步（ops-a 操作）"]);
+  });
+
+  it("调副本：前后的数写进标题", () => {
+    expect(changeText(item("scale", { replicas: { from: 2, to: 3 } }), resourcesZh).title).toBe("副本数从 2 调到 3");
+    // 是谁调的：HPA / 手动（归 HPA 管时提醒会被改回）/ 说不准（那一轮没采到 HPA）照旧
+    expect(changeText(item("scale", { replicas: { from: 2, to: 3 }, scaledBy: "hpa", hpa: "checkout" }, { origin: "hpa" }), resourcesZh)).toEqual({ title: "HPA 自动把副本数从 2 调到 3", sub: ["来源：HPA 自动伸缩"] });
+    expect(changeText(item("scale", { replicas: { from: 2, to: 1 }, scaledBy: "manual", hpa: "checkout", client: "kubectl-scale" }, { origin: "manual" }), resourcesZh)).toEqual({ title: "副本数从 2 调到 1", sub: ["归 HPA checkout 管，会被改回", "来源：手动（kubectl-scale）"] });
+    // 同一次经 AtlHyper 调的只有一行：写清是谁经 AtlHyper 调的
+    expect(changeText(item("scale", { replicas: { from: 2, to: 1 }, scaledBy: "manual", commandId: "c" }, { origin: "atlhyper", actor: "ops-a" }), resourcesZh)).toEqual({ title: "副本数从 2 调到 1", sub: ["来源：AtlHyper 下发（ops-a 操作）"] });
+    expect(changeText(item("scale", { replicas: { from: 2, to: 3 }, scaledBy: "unknown" }), resourcesZh).title).toBe("副本数从 2 调到 3");
+  });
+
+  it("来源：Argo 同步带应用与提交、发布写出改了哪一类、认不出时给出改过它的客户端", () => {
+    expect(changeText(item("rollout", { resourcesChanged: true, argoApp: "shop", argoAutomated: true, argoRevision: "abc1234" }, { origin: "argocd" }), resourcesZh).sub).toEqual(["改了资源申请或上限", "来源：Argo CD 自动同步 shop（提交 abc1234）"]);
+    expect(changeText(item("rollout", { parts: ["probes", "volumes"], clients: ["helm"] }, { origin: "unknown" }), resourcesZh).sub).toEqual(["改了健康检查（探针）", "改了卷或挂载", "来源：认不出是谁改的（改过它的客户端：helm）"]);
+    expect(changeText(item("rollout", { restarted: true, client: "kubectl-rollout" }, { origin: "restart" }), resourcesJa).sub).toEqual(["ローリング再起動", "変更元：ローリング再起動（kubectl-rollout）"]);
+  });
+
+  it("设置的修改：哪一类、怎么改的；有审计权限时有条件的名字与前后的值", () => {
+    const probe = item("setting_changed", { setting: "probe", op: "update", host: "shop.example.com" }, { origin: "atlhyper", source: "atlhyper" });
+    expect(changeText(probe, resourcesZh)).toEqual({ title: "修改了外部探测的配置", sub: [] });
+    expect(changeText(probe, resourcesJa).title).toBe("外形監視の設定を変更");
+    const cond = item("setting_changed", { setting: "alert_condition", op: "disable", conditionName: "支付慢", fields: [{ key: "enabled", from: "true", to: "false" }, { key: "x", from: null, to: "1" }] }, { origin: "atlhyper", actor: "alice", source: "atlhyper" });
+    expect(changeText(cond, resourcesZh)).toEqual({ title: "停用了告警条件", sub: ["条件：支付慢", "enabled：true → false", "x：1（更早的值没有记录）", "alice 操作"] });
+  });
+
+  it("Job 结束：结果与用时", () => {
+    expect(changeText(item("job_finished", { result: "failed", durationSeconds: 300 }), resourcesZh).sub).toEqual(["失败 · 5 分钟"]);
+  });
+
+  it("作业的开始与结束不写「谁改的」：认不出谁起的不写来源，定时任务、手动建的照写", () => {
+    expect(changeText(item("job_finished", { result: "succeeded" }, { origin: "none" }), resourcesZh).sub).toEqual(["成功 · —"]);
+    expect(changeText(item("job_finished", { result: "succeeded", client: "kubectl-create" }, { origin: "manual" }), resourcesZh).sub).toEqual(["成功 · —", "来源：手动（kubectl-create）"]);
+    expect(changeText(item("cronjob_started", { job: "backup-1" }, { origin: "schedule" }), resourcesZh).sub).toEqual(["来源：定时任务"]);
+  });
+
+  it("节点重启：换了内核写前后，没换写当前版本；来源认不出照写；日文同义", () => {
+    const node = { entity: { key: "_cluster/node/n1", kind: "node", namespace: "", name: "n1" } };
+    const r = changeText(item("node_rebooted", { kernel: { from: "7.0.0-43-generic", to: "7.0.0-44-generic" } }, { ...node, origin: "unknown" }), resourcesZh);
+    expect(r.title).toBe("节点重启");
+    expect(r.sub[0]).toBe("内核 7.0.0-43-generic → 7.0.0-44-generic");
+    expect(r.sub).toHaveLength(2);
+    expect(changeText(item("node_rebooted", { kernelVersion: "6.8.0-1" }, node), resourcesZh).sub).toEqual(["内核没变（6.8.0-1）"]);
+    expect(changeText(item("node_rebooted", {}, node), resourcesZh)).toEqual({ title: "节点重启", sub: [] });
+    const ja = changeText(item("node_rebooted", { kernel: { from: "a", to: "b" } }, node), resourcesJa);
+    expect(ja).toEqual({ title: "ノード再起動", sub: ["カーネル a → b"] });
+  });
+
+  it("AtlHyper 的指令：动作、状态与操作人", () => {
+    const r = changeText(item("command", { action: "restart", status: "success" }, { actor: "ops-a", source: "atlhyper" }), resourcesZh);
+    expect(r.title).toBe("AtlHyper 下发的操作：滚动重启");
+    expect(r.sub).toEqual(["成功", "ops-a 操作"]);
+    // 不认识的动作照原样显示
+    expect(changeText(item("command", { action: "new_action" }, { source: "atlhyper" }), resourcesZh).title).toBe("AtlHyper 下发的操作：new_action");
+  });
+
+  it("方案的执行与改回：改动类型写成话", () => {
+    expect(changeText(item("plan_executed", { planId: "plan-1", change: "scale" }, { actor: "alice", source: "atlhyper" }), resourcesZh)).toEqual({ title: "方案执行：调副本数", sub: ["alice 操作"] });
+    expect(changeText(item("plan_rolled_back", { planId: "plan-1", change: "set_resources" }, { source: "atlhyper" }), resourcesZh).title).toBe("方案没达标，已改回：改 CPU / 内存");
+  });
+
+  it("方案的每种改动类型都有中日文（回到上一次的镜像不显示内部名）", () => {
+    expect(changeText(item("plan_executed", { planId: "plan-1", change: "rollback_image" }, { source: "atlhyper" }), resourcesZh).title).toBe("方案执行：回到上一次的镜像");
+    expect(changeText(item("plan_executed", { planId: "plan-1", change: "rollback_image" }, { source: "atlhyper" }), resourcesJa).title).not.toContain("rollback_image");
+    for (const kind of ["scale", "update_image", "restart", "set_resources", "rollback_image"]) {
+      for (const text of [resourcesZh, resourcesJa]) {
+        expect(changeText(item("plan_executed", { planId: "plan-1", change: kind }, { source: "atlhyper" }), text).title).not.toContain(kind);
+      }
+    }
+  });
+
+  it("没有补充信息的种类只有标题", () => {
+    expect(changeText(item("config_changed", { kind: "configmap" }), resourcesZh)).toEqual({ title: "内容改了", sub: [] });
+  });
+});
+
+describe("durationText", () => {
+  it("按大小换单位，没有值显示占位", () => {
+    expect(durationText(45, resourcesZh)).toBe("45 秒");
+    expect(durationText(600, resourcesZh)).toBe("10 分钟");
+    expect(durationText(7200, resourcesZh)).toBe("2 小时");
+    expect(durationText(null, resourcesZh)).toBe("—");
+  });
+});

@@ -31,20 +31,3 @@ func ServiceAccountItems(src []cluster.ServiceAccount) []model.ServiceAccountIte
 	}
 	return result
 }
-
-// ServiceAccountDetail 转换为详情
-func ServiceAccountDetail(src *cluster.ServiceAccount) model.ServiceAccountDetail {
-	return model.ServiceAccountDetail{
-		Name:                         src.Name,
-		Namespace:                    src.Namespace,
-		SecretsCount:                 src.SecretsCount,
-		ImagePullSecretsCount:        src.ImagePullSecretsCount,
-		AutomountServiceAccountToken: src.AutomountServiceAccountToken,
-		SecretNames:                  src.SecretNames,
-		ImagePullSecretNames:         src.ImagePullSecretNames,
-		CreatedAt:                    src.CreatedAt,
-		Age:                          src.Age,
-		Labels:                       src.Labels,
-		Annotations:                  src.Annotations,
-	}
-}

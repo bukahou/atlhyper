@@ -65,7 +65,7 @@ func TestIngressItems_RowExpansion(t *testing.T) {
 		},
 	}
 
-	rows := IngressItems(src)
+	rows := IngressItems(src, nil)
 
 	// 1 Ingress × (2 paths + 1 path) = 3 rows
 	if len(rows) != 3 {
@@ -123,7 +123,7 @@ func TestIngressItems_NoRules(t *testing.T) {
 		},
 	}
 
-	rows := IngressItems(src)
+	rows := IngressItems(src, nil)
 	if len(rows) != 1 {
 		t.Fatalf("len(rows) = %d, want 1", len(rows))
 	}
@@ -136,44 +136,11 @@ func TestIngressItems_NoRules(t *testing.T) {
 }
 
 func TestIngressItems_NilInput(t *testing.T) {
-	result := IngressItems(nil)
+	result := IngressItems(nil, nil)
 	if result == nil {
 		t.Error("IngressItems(nil) should return non-nil empty slice")
 	}
 	if len(result) != 0 {
 		t.Errorf("len = %d, want 0", len(result))
-	}
-}
-
-func TestIngressDetail_FieldMapping(t *testing.T) {
-	src := &cluster.Ingress{
-		Summary: cluster.IngressSummary{
-			Name:         "main",
-			Namespace:    "prod",
-			IngressClass: "traefik",
-			CreatedAt:    time.Date(2024, 6, 1, 0, 0, 0, 0, time.UTC),
-			Age:          "30d",
-			Hosts:        []string{"example.com"},
-			TLSEnabled:   true,
-		},
-		Status: cluster.IngressStatus{
-			LoadBalancer: []string{"1.2.3.4"},
-		},
-		Annotations: map[string]string{"traefik.ingress.kubernetes.io/router.tls": "true"},
-	}
-
-	d := IngressDetail(src)
-
-	if d.Class != "traefik" {
-		t.Errorf("Class = %q, want %q", d.Class, "traefik")
-	}
-	if !d.TLSEnabled {
-		t.Error("TLSEnabled = false, want true")
-	}
-	if len(d.LoadBalancer) != 1 || d.LoadBalancer[0] != "1.2.3.4" {
-		t.Errorf("LoadBalancer = %v, want [1.2.3.4]", d.LoadBalancer)
-	}
-	if len(d.Annotations) != 1 {
-		t.Errorf("Annotations count = %d, want 1", len(d.Annotations))
 	}
 }

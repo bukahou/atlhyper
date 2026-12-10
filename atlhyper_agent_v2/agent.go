@@ -33,6 +33,7 @@ import (
 	chpkg "AtlHyper/atlhyper_agent_v2/sdk/impl/clickhouse"
 	k8spkg "AtlHyper/atlhyper_agent_v2/sdk/impl/k8s"
 	commandsvc "AtlHyper/atlhyper_agent_v2/service/command"
+	probesvc "AtlHyper/atlhyper_agent_v2/service/probe"
 	snapshotsvc "AtlHyper/atlhyper_agent_v2/service/snapshot"
 	"AtlHyper/common/httpserve"
 	"AtlHyper/common/logger"
@@ -43,9 +44,10 @@ var log = logger.Module("Agent")
 // Agent 是 Agent V2 的主结构体
 // 封装调度器，提供启动/运行/停止接口
 type Agent struct {
-	scheduler *scheduler.Scheduler
-	chClient  sdkpkg.ClickHouseClient   // 可选，nil 时不启动
-	nodeRepo  repository.NodeRepository // 契约自检核对节点标识用
+	scheduler   *scheduler.Scheduler
+	chClient    sdkpkg.ClickHouseClient   // 可选，nil 时不启动
+	nodeRepo    repository.NodeRepository // 契约自检核对节点标识用
+	probeExport bool                      // 外部探测的结果有没有发出（发出时契约自检核对它们进了 ClickHouse）
 }
 
 // New 创建并初始化 Agent 实例
@@ -94,8 +96,19 @@ func New() (*Agent, error) {
 	var traceQueryRepo repository.TraceQueryRepository
 	var logQueryRepo repository.LogQueryRepository
 	var metricsQueryRepo repository.MetricsQueryRepository
+	var capacityQueryRepo repository.CapacityQueryRepository
+	var commandOpts []commandsvc.Option // 可选的查询仓库
+	// Argo CD 应用的同步策略：没装 Argo 时为空，没有读权限时快照沿用上一次（方案按「读不到策略」处理）
+	snapshotOpts := []snapshotsvc.SnapshotOption{
+		snapshotsvc.WithArgoApps(k8srepo.NewArgoAppRepository(k8sClient)),
+		// HPA：变更记录判扩缩容是谁调的；读失败时这一类记为没采到
+		snapshotsvc.WithHPAs(k8srepo.NewHPARepository(k8sClient)),
+		// 外部探测的结果要经 OTLP 出口发给采集器；没配时探测照跑、结果发不出去（随快照告诉 Master）
+		snapshotsvc.WithProbeExport(cfg.Probe.OTLPEndpoint != ""),
+	}
 	var sloQueryRepo repository.SLOQueryRepository
 	var dashboardRepo repository.OTelDashboardRepository
+	var probeQueryRepo repository.ProbeQueryRepository
 	var chClient sdkpkg.ClickHouseClient
 	if cfg.ClickHouse.Endpoint != "" {
 		chClient, err = chpkg.NewClient(cfg.ClickHouse.Endpoint, cfg.ClickHouse.Database, cfg.ClickHouse.Timeout)
@@ -106,9 +119,20 @@ func New() (*Agent, error) {
 			traceQueryRepo = chquery.NewTraceQueryRepository(chClient)
 			logQueryRepo = chquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
+			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, repos.node)
+			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo))
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient)
+			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)
+			snapshotOpts = append(snapshotOpts, snapshotsvc.WithRuntimeNow(runtimeRepo),
+				snapshotsvc.WithServiceWorkloads(chquery.NewServiceWorkloadRepository(chClient)))
+			commandOpts = append(commandOpts,
+				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
+				commandsvc.WithRuntimeQuery(runtimeRepo),
+				commandsvc.WithPodSeriesQuery(chquery.NewPodSeriesQueryRepository(chClient)),
+				commandsvc.WithIngressSeriesQuery(sloQueryRepo))
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
+			probeQueryRepo = chquery.NewProbeQueryRepository(chClient)
 			log.Info("ClickHouse 客户端初始化完成", "endpoint", config.RedactedEndpoint(cfg.ClickHouse.Endpoint))
 		}
 	}
@@ -121,6 +145,7 @@ func New() (*Agent, error) {
 	}
 
 	// 4. 初始化 Service (业务逻辑层)
+	routeRepo := k8srepo.NewRouteRepository(k8sClient, repos.ingress)
 	snapshotSvc := snapshotsvc.NewSnapshotService(
 		cfg.Agent.ClusterID,
 		repos.pod, repos.node, repos.deployment,
@@ -130,18 +155,33 @@ func New() (*Agent, error) {
 		repos.job, repos.cronJob, repos.pv, repos.pvc,
 		repos.resourceQuota, repos.limitRange,
 		repos.networkPolicy, repos.serviceAccount,
-		k8srepo.NewRouteRepository(k8sClient, repos.ingress),
+		routeRepo,
 		otelSummaryRepo,
 		dashboardRepo,
 		conc,
+		probeQueryRepo, // SLO 扣掉自己的外部探测
+		snapshotOpts...,
 	)
 
 	commandSvc := commandsvc.NewCommandService(
 		cfg.Agent.ClusterID,
-		k8sClient,
 		repos.pod, repos.generic,
-		traceQueryRepo, logQueryRepo, metricsQueryRepo,
+		traceQueryRepo, logQueryRepo, metricsQueryRepo, capacityQueryRepo, probeQueryRepo,
+		commandOpts...,
 	)
+
+	// 4.1 外部探测：结果以 OTLP 指标发给采集器；没配出口时照跑但不发（页面上没有数据）
+	probeEmitter := probesvc.NewNopEmitter()
+	if cfg.Probe.OTLPEndpoint != "" {
+		probeEmitter, err = probesvc.NewOTLPEmitter(context.Background(), cfg.Probe.OTLPEndpoint, cfg.Agent.ClusterID)
+		if err != nil {
+			return nil, fmt.Errorf("外部探测的 OTLP 出口: %w", err)
+		}
+		log.Info("外部探测已启用", "interval", cfg.Probe.Interval.String(), "otlp", config.RedactedEndpoint(cfg.Probe.OTLPEndpoint))
+	} else {
+		log.Warn("没配 OTEL_EXPORTER_OTLP_ENDPOINT：外部探测照跑，结果不发出，SLO 页「从外面看」没有数据")
+	}
+	probeSvc := probesvc.NewProbeService(routeRepo, masterGw, probesvc.NewHTTPProber(cfg.Probe.Timeout), probeEmitter)
 
 	// 5. 初始化 Scheduler (调度层)
 	schedCfg := scheduler.Config{
@@ -154,13 +194,17 @@ func New() (*Agent, error) {
 		CommandExecTimeout:   cfg.Timeout.CommandExec,
 		CommandReportTimeout: cfg.Timeout.CommandReport,
 		HeartbeatTimeout:     cfg.Timeout.Heartbeat,
+		ProbeInterval:        cfg.Probe.Interval,
+		ProbeConfigInterval:  cfg.Probe.ConfigInterval,
 	}
 	sched := scheduler.New(schedCfg, snapshotSvc, commandSvc, masterGw)
+	sched.SetProbeService(probeSvc)
 
 	return &Agent{
-		scheduler: sched,
-		chClient:  chClient,
-		nodeRepo:  repos.node,
+		scheduler:   sched,
+		chClient:    chClient,
+		nodeRepo:    repos.node,
+		probeExport: cfg.Probe.OTLPEndpoint != "",
 	}, nil
 }
 
@@ -184,6 +228,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	// 每 10 分钟重跑 —— 被观测应用往往在 Agent 启动之后才开始上报，只查一次会错过。
 	if a.chClient != nil {
 		go chquery.RunEnumContractChecks(ctx, a.chClient, a.nodeRepo, 10*time.Minute)
+		if a.probeExport {
+			go chquery.RunProbeContractChecks(ctx, a.chClient, 10*time.Minute)
+		}
 	}
 
 	// 健康检查服务：先确认端口监听成功，失败即启动失败（不留一个探针永远连不上的进程）

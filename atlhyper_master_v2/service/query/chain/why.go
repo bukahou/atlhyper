@@ -1,0 +1,95 @@
+package chain
+
+import (
+	"math"
+
+	"AtlHyper/atlhyper_master_v2/insight"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// WhyFromInvestigation 调查结论里关于这个实体的那条（按实体键对）：根因 > 排除 > 证实 > 不确定；对不上返回 nil。
+// 每条都带调查的把握（pct，百分数）：模型写的结论只是这次调查的判断，页面按把握写，不当成定论
+func WhyFromInvestigation(entityKey string, f model.InvestigationFindings) *model.EvidenceWhy {
+	why, _ := investigationWhy(entityKey, f)
+	return why
+}
+
+// InvestigationWhy 证据栏顶上的「为什么」用不用调查的结论：对得上这一环且把握到 InvestigationWhyMinConfidence 时给调查的那句；
+// 对得上但把握不够时不给，另交回被压下的把握与门槛（「为什么」退回规则，调查的话只在调查卡里看）；对不上都不给
+func InvestigationWhy(entityKey string, f model.InvestigationFindings) (*model.EvidenceWhy, *model.EvidenceHeld) {
+	why, pct := investigationWhy(entityKey, f)
+	if why == nil {
+		return nil, nil
+	}
+	minPct := int(math.Round(model.InvestigationWhyMinConfidence * 100))
+	if pct < minPct {
+		return nil, &model.EvidenceHeld{Pct: pct, MinPct: minPct}
+	}
+	return why, nil
+}
+
+func investigationWhy(entityKey string, f model.InvestigationFindings) (*model.EvidenceWhy, int) {
+	pct := int(math.Round(f.Confidence * 100))
+	why := func(tone model.Tone, code string, params map[string]any) *model.EvidenceWhy {
+		params["pct"] = pct
+		return &model.EvidenceWhy{Tone: tone, Phrase: model.NewPhrase(code, params), Source: "investigation"}
+	}
+	if entityKey == "" {
+		return nil, pct
+	}
+	if f.RootCause.EntityKey == entityKey && f.RootCause.Statement != "" {
+		return why(model.ToneCrit, insight.CodeWhyInvestigationRoot, map[string]any{"statement": f.RootCause.Statement}), pct
+	}
+	for _, g := range []struct {
+		points []model.InvestigationPoint
+		tone   model.Tone
+		code   string
+	}{
+		{f.RuledOut, model.ToneOK, insight.CodeWhyInvestigationRuledOut},
+		{f.Confirmed, model.ToneWarn, insight.CodeWhyInvestigationConfirmed},
+		{f.Open, model.ToneWarn, insight.CodeWhyInvestigationOpen},
+	} {
+		for _, p := range g.points {
+			if p.EntityKey == entityKey {
+				return why(g.tone, g.code, map[string]any{"statement": p.Statement, "basis": p.Basis}), pct
+			}
+		}
+	}
+	return nil, pct
+}
+
+// whyOf 规则：源头被终止过几次 / 是集群里最早出问题的；外部探测比源头早时说外部先发现；其余说比源头晚（或早）多久；节点没有压力且其它 Pod 都正常就排除它；
+// 什么信号都没有的说明只是事件成员
+func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {
+	why := func(tone model.Tone, code string, params map[string]any) *model.EvidenceWhy {
+		return &model.EvidenceWhy{Tone: tone, Phrase: model.NewPhrase(code, params), Source: "rules"}
+	}
+	switch {
+	case lane.Type == "dependency":
+		return why(model.ToneOK, insight.CodeWhyDependency, map[string]any{"via": lane.Via})
+	case lane.Role == model.ChainRoleRoot:
+		// 次数与行上的「×N」同源：一个 K8s 事件对象会合并多次发生，按它的 count 相加
+		killed := 0
+		for _, m := range lane.Marks {
+			if m.Kind == "oom_killed" || m.Kind == "killed" || m.Kind == "backoff" {
+				killed += max(m.Count, 1)
+			}
+		}
+		if killed > 0 {
+			return why(model.ToneCrit, insight.CodeWhyRootKilled, map[string]any{"count": killed})
+		}
+		return why(model.ToneCrit, insight.CodeWhyRootFirst, nil)
+	case lane.Type == "external" && lane.DelayFromRootSeconds != nil && *lane.DelayFromRootSeconds < 0:
+		// 外部探测是从外面看到的症状，不是链上的一环：比源头早时写「先发现」，源头仍是集群里最早出问题的一环
+		return why(model.ToneWarn, insight.CodeWhyExternalFirst, map[string]any{"leadSeconds": -*lane.DelayFromRootSeconds})
+	case lane.Role == model.ChainRolePropagated && lane.DelayFromRootSeconds != nil && *lane.DelayFromRootSeconds < 0:
+		return why(model.ToneWarn, insight.CodeWhyBeforeRoot, map[string]any{"leadSeconds": -*lane.DelayFromRootSeconds})
+	case lane.Role == model.ChainRolePropagated && lane.DelayFromRootSeconds != nil:
+		return why(model.ToneWarn, insight.CodeWhyPropagated, map[string]any{"delaySeconds": *lane.DelayFromRootSeconds})
+	case node != nil && !node.pressured && node.podsOK == node.podsTotal:
+		return why(model.ToneOK, insight.CodeWhyNodeRuledOut, map[string]any{"ok": node.podsOK})
+	case lane.OnsetIndex == nil:
+		return why(model.ToneOK, insight.CodeWhyNoSignal, nil)
+	}
+	return nil
+}

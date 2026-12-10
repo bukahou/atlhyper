@@ -2,6 +2,7 @@
 package correlator
 
 import (
+	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -13,7 +14,7 @@ import (
 
 func TestBuildFromSnapshot_Empty(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{}
-	graph := BuildFromSnapshot("test-cluster", snap, snap.OTel)
+	graph := BuildFromSnapshot("test-cluster", snap, snap.OTel, nil)
 
 	if graph == nil {
 		t.Fatal("graph should not be nil")
@@ -48,7 +49,7 @@ func TestBuildFromSnapshot_PodToNode(t *testing.T) {
 		},
 	}
 
-	graph := BuildFromSnapshot("test", snap, snap.OTel)
+	graph := BuildFromSnapshot("test", snap, snap.OTel, nil)
 
 	// 应有 pod + node 节点
 	if len(graph.Nodes) < 2 {
@@ -88,7 +89,7 @@ func TestBuildFromSnapshot_ServiceSelectsPod(t *testing.T) {
 		},
 	}
 
-	graph := BuildFromSnapshot("test", snap, snap.OTel)
+	graph := BuildFromSnapshot("test", snap, snap.OTel, nil)
 
 	// 应有 selects 边从 service 到匹配的 pod
 	selectsEdges := 0
@@ -140,7 +141,7 @@ func TestBuildFromSnapshot_IngressRoutesToService(t *testing.T) {
 		},
 	}
 
-	graph := BuildFromSnapshot("test", snap, snap.OTel)
+	graph := BuildFromSnapshot("test", snap, snap.OTel, nil)
 
 	// 检查 routes_to 边: ingress 节点 key 使用 ingress 资源名而非 host
 	found := false
@@ -175,7 +176,7 @@ func TestBuildFromSnapshot_APMTopologyEdges(t *testing.T) {
 		},
 	}
 	snap := &cluster.ClusterSnapshot{}
-	graph := BuildFromSnapshot("test", snap, otel)
+	graph := BuildFromSnapshot("test", snap, otel, nil)
 
 	// 检查 calls 边
 	found := false
@@ -195,6 +196,43 @@ func TestBuildFromSnapshot_APMTopologyEdges(t *testing.T) {
 	}
 }
 
+// Agent 实际产出的拓扑：服务节点 Id 是「命名空间/服务名」，数据库节点 Id 是「系统:库名」。
+// calls 边的两端要还原成服务实体键（与服务指标同一拼法），⛔ 不把整个 Id 当服务名；
+// 数据库不是服务实体，⛔ 不当成集群级服务加进图里
+func TestBuildFromSnapshot_APMTopologyEdgesUseServiceEntityKeys(t *testing.T) {
+	otel := &cluster.OTelSnapshot{
+		APMTopology: &apm.Topology{
+			Nodes: []apm.TopologyNode{
+				{Id: "shop/checkout", Name: "checkout", Namespace: "shop", Type: "service"},
+				{Id: "shop/payment", Name: "payment", Namespace: "shop", Type: "service"},
+				{Id: "postgresql:orders", Name: "postgresql:orders", Type: "database"},
+			},
+			Edges: []apm.TopologyEdge{
+				{Source: "shop/checkout", Target: "shop/payment", CallCount: 10},
+				{Source: "shop/checkout", Target: "postgresql:orders", CallCount: 5},
+			},
+		},
+	}
+	graph := BuildFromSnapshot("test", &cluster.ClusterSnapshot{}, otel, nil)
+
+	wantFrom := aiops.EntityKey("shop", "service", "checkout") // 与 APM / 日志服务指标同一拼法
+	wantTo := aiops.EntityKey("shop", "service", "payment")
+	var calls []string
+	for _, edge := range graph.Edges {
+		if edge.Type == "calls" {
+			calls = append(calls, edge.From+" -> "+edge.To)
+		}
+	}
+	if len(calls) != 1 || calls[0] != wantFrom+" -> "+wantTo {
+		t.Fatalf("calls 边 = %v, want [%s -> %s]", calls, wantFrom, wantTo)
+	}
+	for key := range graph.Nodes {
+		if strings.Contains(key, "postgresql") || strings.Count(key, "/") != 2 {
+			t.Errorf("图里不应有节点 %q（数据库或把 Id 当名字拼出的键）", key)
+		}
+	}
+}
+
 func TestBuildFromSnapshot_NilOTel(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{
 		Pods: []cluster.Pod{
@@ -204,7 +242,7 @@ func TestBuildFromSnapshot_NilOTel(t *testing.T) {
 			{Summary: cluster.NodeSummary{Name: "node-1"}},
 		},
 	}
-	graph := BuildFromSnapshot("test", snap, nil)
+	graph := BuildFromSnapshot("test", snap, nil, nil)
 
 	// 不 panic，且 K8s 边仍正常
 	if graph == nil {
@@ -231,7 +269,7 @@ func TestBuildFromSnapshot_LogsGlobalNode(t *testing.T) {
 			SeverityCounts: map[string]int64{"ERROR": 100},
 		},
 	}
-	graph := BuildFromSnapshot("test", snap, otel)
+	graph := BuildFromSnapshot("test", snap, otel, nil)
 
 	logsKey := "_cluster/logs/global"
 	found := false
@@ -249,7 +287,7 @@ func TestBuildFromSnapshot_LogsGlobalNode(t *testing.T) {
 func TestBuildFromSnapshot_NoLogsNodeWhenNilSummary(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{}
 	otel := &cluster.OTelSnapshot{LogsSummary: nil}
-	graph := BuildFromSnapshot("test", snap, otel)
+	graph := BuildFromSnapshot("test", snap, otel, nil)
 
 	for _, n := range graph.Nodes {
 		if n.Type == "logs" {
@@ -262,7 +300,7 @@ func TestBuildFromSnapshot_NoLogsNodeWhenNilSummary(t *testing.T) {
 // 入口的异常才能沿依赖图传到后端（此前键是 _cluster/ingress/<标识>，图里没有任何边连到它）
 func TestBuildFromSnapshot_SLOIngressRoutesToService(t *testing.T) {
 	otel := &cluster.OTelSnapshot{SLOIngress: []slo.IngressSLO{{ServiceKey: "shop/web"}}}
-	g := BuildFromSnapshot("c1", &cluster.ClusterSnapshot{}, otel)
+	g := BuildFromSnapshot("c1", &cluster.ClusterSnapshot{}, otel, nil)
 
 	ingKey := aiops.IngressEntityKey("shop/web")
 	if ingKey != "shop/ingress/web" {
@@ -279,5 +317,68 @@ func TestBuildFromSnapshot_SLOIngressRoutesToService(t *testing.T) {
 	}
 	if !found {
 		t.Error("入口应有一条 routes_to 边连到 shop/service/web")
+	}
+}
+
+// K8s Service 名与链路名不同时，K8s Service 的边（选中的 Pod、Ingress 对象与入口转给它）挂到链路名的实体上；
+// 几个 K8s Service 并到同一个实体时 selects 边不重复
+func TestBuildFromSnapshot_MergesK8sServicesIntoTracedName(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "gateway-a"}, Labels: map[string]string{"app": "gateway"}}},
+		Services: []cluster.Service{
+			{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "gateway"}, Selector: map[string]string{"app": "gateway"}},
+			{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "gateway-headless"}, Selector: map[string]string{"app": "gateway"}},
+			{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "redis"}, Selector: map[string]string{"app": "redis"}},
+		},
+		Ingresses: []cluster.Ingress{{
+			Summary: cluster.IngressSummary{Namespace: "shop", Name: "web"},
+			Spec: cluster.IngressSpec{Rules: []cluster.IngressRule{{Paths: []cluster.IngressPath{
+				{Path: "/", Backend: &cluster.IngressBackend{Service: &cluster.IngressServiceBackend{Name: "gateway"}}},
+			}}}},
+		}},
+	}
+	otel := &cluster.OTelSnapshot{SLOIngress: []slo.IngressSLO{{ServiceKey: "shop/gateway"}}}
+	names := aiops.ServiceEntityNames{"shop/gateway": "gateway-dev", "shop/gateway-headless": "gateway-dev"}
+
+	g := BuildFromSnapshot("c1", snap, otel, names)
+
+	for _, gone := range []string{"shop/service/gateway", "shop/service/gateway-headless"} {
+		if g.Nodes[gone] != nil {
+			t.Errorf("K8s Service 名的实体不应单独存在：%s", gone)
+		}
+	}
+	if n := g.Nodes["shop/service/gateway-dev"]; n == nil || n.Name != "gateway-dev" || n.Namespace != "shop" || n.Type != "service" {
+		t.Errorf("链路名实体：%+v", n)
+	}
+	if g.Nodes["shop/service/redis"] == nil {
+		t.Error("对不上的 K8s Service 仍按 K8s 名成实体")
+	}
+	if g.Nodes["shop/ingress/gateway"] == nil {
+		t.Error("入口实体的键不变（仍按 K8s 名）")
+	}
+	counts := map[string]int{}
+	for _, e := range g.Edges {
+		counts[e.From+" -"+e.Type+"-> "+e.To]++
+	}
+	for edge, want := range map[string]int{
+		"shop/service/gateway-dev -selects-> shop/pod/gateway-a":     1,
+		"shop/ingress/web -routes_to-> shop/service/gateway-dev":     1,
+		"shop/ingress/gateway -routes_to-> shop/service/gateway-dev": 1,
+	} {
+		if counts[edge] != want {
+			t.Errorf("%s 出现 %d 次, want %d（全部边：%v）", edge, counts[edge], want, counts)
+		}
+	}
+}
+
+// 没有要合并的（名字都相同）时与不合并一模一样
+func TestBuildFromSnapshot_EmptyNamesSameGraph(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		Pods:     []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "gateway-a", NodeName: "n1"}, Labels: map[string]string{"app": "gateway"}}},
+		Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "gateway"}, Selector: map[string]string{"app": "gateway"}}},
+	}
+	otel := &cluster.OTelSnapshot{SLOIngress: []slo.IngressSLO{{ServiceKey: "shop/gateway"}}}
+	if a, b := Fingerprint(BuildFromSnapshot("c1", snap, otel, nil)), Fingerprint(BuildFromSnapshot("c1", snap, otel, aiops.ServiceEntityNames{})); a != b {
+		t.Errorf("指纹不同：%s / %s", a, b)
 	}
 }
