@@ -84,6 +84,10 @@ const (
 	DetailCoGroupCheck   = "coGroupCheck"
 	DetailCoGroupSize    = "coGroupSize"
 	DetailCoGroupTargets = "coGroupTargets"
+	// 源头恢复时，归到它下面过的受影响主体：已一并恢复的、仍未恢复的（逗号分隔的主体键；管道写，恢复通知按它写「影响对象」）
+	DetailImpactRecovered = "impactRecovered"
+	DetailImpactOngoing   = "impactOngoing"
+	DetailImpactUnknown   = "impactUnknown" // 读不到当前状态的
 )
 
 // CoGroupCheckCondition 组合成的那一条：由同一条告警条件开立（自带检测两项用 ProbeCheck* 的值）

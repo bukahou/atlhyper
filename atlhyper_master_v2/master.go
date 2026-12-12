@@ -464,6 +464,7 @@ func NewMaster() (*Master, error) {
 		Repos: pipeline.Repos{
 			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
 			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence, Notices: db.NotifyNotice,
+			Incidents: db.AIOpsIncident,
 		},
 		SMTP:                   db.NotifySMTP,
 		Events:                 db.Event,
@@ -479,6 +480,7 @@ func NewMaster() (*Master, error) {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}
 	// 事件变化交给通知模块。回调只入队：引擎在持有状态机锁时调用它
+	aiopsEnricher.SetNotifyPolicy(alertMgr) // 起草复盘时这起事件适用的通知策略（从通知的实际配置渲染）
 	aiopsEngine.SubscribeTransitions(alertMgr.OnIncidentTransition)
 	aiopsEngine.SubscribeLinks(alertMgr.OnIncidentLink)
 	aiopsEngine.SubscribeCoGroups(alertMgr.OnIncidentCoGroup)

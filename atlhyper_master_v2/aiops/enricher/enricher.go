@@ -42,6 +42,7 @@ type Enricher struct {
 	nodeHistory  AgentQuerySource            // 可选：调查上下文的节点走势在快照盖不住时经 Agent 查节点历史
 	regroup      regroupOnce                 // 一组的代表因组员加入自动重查过的（每组最多一次）
 	events       EventHistoryReader          // 持久化 K8s event（可选）
+	notifyPolicy NotifyPolicyDescriber       // 可选：起草复盘时这起事件适用的通知策略
 	// testTools 测试工具名单：调查上下文里去掉名单命名空间的对象；主体在其中的事件不自动调查（空 = 不藏）
 	testTools testtools.List
 
@@ -106,6 +107,16 @@ func NewEnricher(
 		cacheTTL:       defaultCacheTTL,
 		jobs:           newAnalysisJobs(time.Now),
 	}
+}
+
+// NotifyPolicyDescriber 这起事件适用的通知策略：哪些变化会发通知，写成给人读的几行（从通知的实际配置与规则渲染）
+type NotifyPolicyDescriber interface {
+	DescribeIncidentPolicy(ctx context.Context, clusterID, severity string) ([]string, error)
+}
+
+// SetNotifyPolicy 起草复盘时把这起事件适用的通知策略交给模型（nil = 写明读不到）
+func (e *Enricher) SetNotifyPolicy(describer NotifyPolicyDescriber) {
+	e.notifyPolicy = describer
 }
 
 // SetStore 设置数据存储（用于读取 OTelSnapshot 丰富事件上下文）

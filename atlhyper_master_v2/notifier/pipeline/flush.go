@@ -35,6 +35,11 @@ func (p *AlertPipeline) flushGroup(key groupKey, group *groupState, current *set
 	if len(items) == 0 {
 		return
 	}
+	for _, item := range items {
+		if item.kind == alert.KindResolved {
+			p.noteImpactOutcome(p.alerts[item.fingerprint])
+		}
+	}
 
 	receivers := routing.ReceiversForRule(current.policy, current.rules, current.receivers, key.ruleID)
 	if len(receivers) == 0 {

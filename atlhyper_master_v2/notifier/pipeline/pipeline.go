@@ -49,6 +49,9 @@ const (
 	SuppressedByRootIncident = "root-incident"
 	// SuppressedByCoGroup 抑制原因：它与同一时刻一起出问题的几起归成了一组，通知合成组的那一条（见 cogroup.go）
 	SuppressedByCoGroup = "co-group"
+	// SuppressedByRootCovered 不再归在持续中的源头下面，但源头的通知已经把它列进影响范围（或它在源头下面时已经结束）：
+	// 之前的变化不再单独补发，只有它自己的新变化才发
+	SuppressedByRootCovered = "root-covered"
 )
 
 // retryBackoff 发送失败后的重试间隔：30 秒、2 分钟、10 分钟；三次重试都失败即放弃
@@ -75,6 +78,13 @@ type Repos struct {
 	Rules      database.NotifyRuleRepository
 	Silences   database.NotifySilenceRepository
 	Notices    database.NotifyNoticeRepository
+	// Incidents 事件的当前状态（只读）：放出被源头压住的告警、写源头恢复通知里的影响对象之前核对；nil = 不核对
+	Incidents IncidentStateReader
+}
+
+// IncidentStateReader 按事件号读事件（只用它的当前状态）；没有为 nil, nil
+type IncidentStateReader interface {
+	GetByID(ctx context.Context, id string) (*database.AIOpsIncident, error)
 }
 
 // Config 管道的依赖与参数。时钟与发送器可替换，便于测试
@@ -136,6 +146,8 @@ type AlertPipeline struct {
 
 	// inhibitors 拓扑归并：受影响告警指纹 → 归到的源头（与受影响主体）。源头告警持续时，受影响告警被抑制
 	inhibitors map[string]linkUpdate
+	// rootImpacts 源头告警指纹 → 归到它下面过的受影响告警指纹 → 主体（关联解除后仍记着，源头恢复时写影响对象；见 root_cover.go）
+	rootImpacts map[string]map[string]string
 	// coMembers 同一时刻一起出问题的一组：组员告警指纹 → 组（组员一律不单独发，组合成一条）。
 	// 一组收尾后清掉，最多记 coMemberLimit 个（见 cogroup.go）
 	coMembers     map[string]coMemberUpdate
@@ -174,6 +186,7 @@ func NewAlertPipeline(cfg Config) *AlertPipeline {
 		groups:          make(map[groupKey]*groupState),
 		batches:         make(map[string]*batchState),
 		inhibitors:      make(map[string]linkUpdate),
+		rootImpacts:     make(map[string]map[string]string),
 		coMembers:       make(map[string]coMemberUpdate),
 		coMemberLimit:   defaultCoMemberLimit,
 
@@ -335,6 +348,7 @@ func (p *AlertPipeline) tick() {
 	now := p.now()
 	defer p.cleanupIfDue(now)
 	p.pruneCoMembers() // 没有告警时也要清：从来没有告警的组只在这里收尾
+	p.pruneRootImpacts()
 	if p.idle() {
 		return
 	}

@@ -205,12 +205,15 @@ func (r *AlertRenderer) itemView(item Item, now time.Time, escape func(string) s
 	add("同时出问题的对象", a.Detail(alert.DetailCoGroupTargets))
 	add("开始时间", r.formatTime(a.StartsAt))
 	add("影响范围", impactedText(item.Impacted))
+	if item.Kind == alert.KindResolved {
+		add("影响对象", impactOutcomeText(a))
+	}
 
-	// 分组消息里每条只占一行：变化、根因、峰值风险、持续时间
+	// 分组消息里每条只占一行：变化、根因、峰值风险、持续时间；源头恢复时还有影响对象
 	var brief []string
 	for _, field := range fields {
 		switch field.Label {
-		case "变化", "根因实体", "峰值风险", "持续时间":
+		case "变化", "根因实体", "峰值风险", "持续时间", "影响对象":
 			brief = append(brief, field.Label+": "+field.Value)
 		}
 	}
@@ -361,6 +364,26 @@ func impactedText(subjects []string) string {
 	if len(subjects) == 0 {
 		return ""
 	}
+	return fmt.Sprintf("%d 个对象：%s", len(subjects), listedSubjects(subjects))
+}
+
+// impactOutcomeText 源头恢复时归到它下面过的受影响主体现在怎样：「已一并恢复 N 个：…；仍未恢复 M 个：…」；
+// 读不到状态的单写一段；都没有时为空串（不显示这一行）
+func impactOutcomeText(a *alert.Alert) string {
+	var parts []string
+	for _, part := range []struct{ label, key string }{
+		{"已一并恢复", alert.DetailImpactRecovered}, {"仍未恢复", alert.DetailImpactOngoing}, {"状态未知", alert.DetailImpactUnknown},
+	} {
+		if value := a.Detail(part.key); value != "" {
+			subjects := strings.Split(value, ",")
+			parts = append(parts, fmt.Sprintf("%s %d 个：%s", part.label, len(subjects), listedSubjects(subjects)))
+		}
+	}
+	return strings.Join(parts, "；")
+}
+
+// listedSubjects 「a、b、c 等」，每个写成「类型 命名空间/名字」，过多时只列前几个
+func listedSubjects(subjects []string) string {
 	listed := subjects
 	suffix := ""
 	if len(listed) > maxImpactedListed {
@@ -370,5 +393,5 @@ func impactedText(subjects []string) string {
 	for i, subject := range listed {
 		names[i] = aiops.DescribeEntity(subject)
 	}
-	return fmt.Sprintf("%d 个对象：%s%s", len(subjects), strings.Join(names, "、"), suffix)
+	return strings.Join(names, "、") + suffix
 }

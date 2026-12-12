@@ -112,7 +112,7 @@ func TestIncidentEvidence_TimeZoneLine(t *testing.T) {
 	if !strings.Contains(with, "Asia/Tokyo（UTC+09:00）") || strings.Index(with, "Asia/Tokyo") > strings.Index(with, "事件概要") {
 		t.Errorf("时区说明在证据最前面：\n%s", with)
 	}
-	if strings.Contains(BuildPostmortemUserPrompt(&IncidentPromptContext{}, PostmortemTimes{}, ""), "时区") {
+	if strings.Contains(BuildPostmortemUserPrompt(&IncidentPromptContext{}, PostmortemTimes{}, "", nil), "时区") {
 		t.Error("没给时区时不写")
 	}
 }

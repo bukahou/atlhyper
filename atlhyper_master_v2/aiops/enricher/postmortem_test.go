@@ -41,7 +41,7 @@ func TestPostmortemTool_ValidatesAndKeeps(t *testing.T) {
 
 func TestPostmortemUserPrompt_Times(t *testing.T) {
 	n := int64(185)
-	p := prompts.BuildPostmortemUserPrompt(&prompts.IncidentPromptContext{}, prompts.PostmortemTimes{Notify: &n}, "")
+	p := prompts.BuildPostmortemUserPrompt(&prompts.IncidentPromptContext{}, prompts.PostmortemTimes{Notify: &n}, "", nil)
 	for _, want := range []string{"通知（开立 → 第一次发出通知）：3 分 5 秒", "接手（第一次通知 → 有人认领；没人认领时取第一次有人批准方案）：没有人认领、也没有人批准方案", "这起事件没有调查结论"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("用户消息里应有 %q", want)
