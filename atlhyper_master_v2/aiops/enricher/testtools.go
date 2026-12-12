@@ -10,10 +10,11 @@ import (
 	"AtlHyper/model_v3/testtools"
 )
 
-// 测试工具名单在调查上下文上的规则：上下文里名单命名空间的对象一律去掉（成员、时间线里写成员的条目、K8s 事件、同时段事件、同一组的事件、快照）。
+// 测试工具名单在调查上下文上的规则：上下文里名单命名空间的对象一律去掉（成员、时间线里写成员的条目、K8s 事件、同时段事件、同一组的事件、快照）；
+// 快照里对象上键命中注解前缀的注解去掉（对象本身照留）。
 // 这一起事件自己的主体所在的命名空间除外（只有人手动调查主体在名单里的事件时才会碰到）。工具结果另由工具底座按同一份名单去掉。
 
-// contextHidden 这一起事件的上下文要藏的名单：去掉主体自己的命名空间
+// contextHidden 这一起事件的上下文要藏的名单：去掉主体自己的命名空间（注解前缀照留：主体自己身上测试工具写的注解同样去掉）
 func (e *Enricher) contextHidden(inc *database.AIOpsIncident) testtools.List {
 	if e.testTools.IsEmpty() {
 		return e.testTools
@@ -22,7 +23,7 @@ func (e *Enricher) contextHidden(inc *database.AIOpsIncident) testtools.List {
 	if own == "" {
 		own = namespaceOf(inc.RootCause)
 	}
-	l := testtools.List{EventAPIPrefixes: e.testTools.EventAPIPrefixes}
+	l := testtools.List{EventAPIPrefixes: e.testTools.EventAPIPrefixes, AnnotationPrefixes: e.testTools.AnnotationPrefixes}
 	for _, ns := range e.testTools.Namespaces {
 		if ns != own {
 			l.Namespaces = append(l.Namespaces, ns)

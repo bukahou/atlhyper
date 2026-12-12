@@ -67,7 +67,7 @@ export const askJa: typeof askZh = {
   egress: {
     redacted: "認証情報らしき箇所を {n} か所伏せました",
     attributes: "許可リスト外のログ属性を {n} 個除きました",
-    fields: "オブジェクトのフィールドを {n} 個除きました（終了メッセージ、前回 apply の設定）",
+    fields: "オブジェクトのフィールドを {n} 個除きました（終了メッセージ、前回 apply の設定、テストツールが付けたアノテーション）",
     rows: "システム名前空間の {n} 行は渡していません",
   },
   withheld: {

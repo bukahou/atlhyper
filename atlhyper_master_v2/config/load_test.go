@@ -401,13 +401,18 @@ func TestLoad_TestTools(t *testing.T) {
 	}
 	t.Setenv("MASTER_TESTTOOL_NAMESPACES", "example-testing, example-tools")
 	t.Setenv("MASTER_TESTTOOL_EVENT_API_PREFIXES", "testing.example.com/")
+	t.Setenv("MASTER_TESTTOOL_ANNOTATION_PREFIXES", "testing.example.com/, example-injector-")
 	l := mustLoad(t).TestTools.List()
 	if !l.HasNamespace("example-tools") || !l.HasEventSource("testing.example.com/v1") || l.HasNamespace("shop") {
 		t.Fatalf("名单没取对：%+v", l)
 	}
+	if !l.HasAnnotation("testing.example.com/exp-normal-image") || !l.HasAnnotation("example-injector-x") || l.HasAnnotation("example.com/keep") {
+		t.Fatalf("注解前缀没取对：%+v", l)
+	}
 	for key, bad := range map[string]string{
-		"MASTER_TESTTOOL_NAMESPACES":         "example-testing,,x",
-		"MASTER_TESTTOOL_EVENT_API_PREFIXES": "testing.example.com",
+		"MASTER_TESTTOOL_NAMESPACES":          "example-testing,,x",
+		"MASTER_TESTTOOL_EVENT_API_PREFIXES":  "testing.example.com",
+		"MASTER_TESTTOOL_ANNOTATION_PREFIXES": "Testing.example.com/",
 	} {
 		t.Run(key, func(t *testing.T) {
 			clearEnv(t)

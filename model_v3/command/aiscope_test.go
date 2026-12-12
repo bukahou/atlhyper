@@ -197,3 +197,34 @@ func TestFilterAIItemsHidesTestTools(t *testing.T) {
 		t.Fatalf("空名单不应去掉任何行：%d", rows)
 	}
 }
+
+// 名单里的注解前缀：对象与列表里每个 annotations 去掉命中的键（计入 Fields），不命中的照留；容器镜像照常（那是看得到的故障形态）；
+// 名单里没有注解前缀时原样（阳性对照）；不是 JSON 的报错（失败即关）
+func TestDropHiddenAnnotations(t *testing.T) {
+	hidden := testtools.List{AnnotationPrefixes: testtools.AnnotationPrefixes{"testing.example.com/"}}
+	pod := `{"kind":"Pod","metadata":{"name":"web","namespace":"shop","annotations":{"testing.example.com/exp-1-pod-failure-web-normal-image":"registry.example.com/web:1.0","example.com/keep":"k"}},
+		"spec":{"containers":[{"name":"web","image":"registry.example.com/pause:3"}]}}`
+	out, n, err := DropHiddenAnnotations([]byte(pod), hidden)
+	if err != nil || n != 1 {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+	if s := string(out); strings.Contains(s, "normal-image") || !strings.Contains(s, "example.com/keep") || !strings.Contains(s, "pause:3") {
+		t.Fatalf("对象：%s", s)
+	}
+	list := `{"kind":"PodList","items":[{"metadata":{"name":"a","annotations":{"testing.example.com/x":"1"}}},{"metadata":{"name":"b","annotations":{"example.com/keep":"k"}}}]}`
+	out, n, err = DropHiddenAnnotations([]byte(list), hidden)
+	if err != nil || n != 1 || strings.Contains(string(out), "testing.example.com/x") || strings.Contains(string(out), `"annotations":{}`) || !strings.Contains(string(out), "example.com/keep") {
+		t.Fatalf("列表：n=%d err=%v %s", n, err, out)
+	}
+	// 阳性对照：名单里没有注解前缀时原样
+	if out, n, err := DropHiddenAnnotations([]byte(pod), testtools.List{Namespaces: testtools.Namespaces{"example-testing"}}); err != nil || n != 0 || string(out) != pod {
+		t.Fatalf("没有注解前缀时应原样：n=%d err=%v", n, err)
+	}
+	// 再过一遍不变（幂等）
+	if again, n, _ := DropHiddenAnnotations(out, hidden); n != 0 || string(again) != string(out) {
+		t.Fatalf("幂等：%d", n)
+	}
+	if _, _, err := DropHiddenAnnotations([]byte("NAME READY"), hidden); err == nil {
+		t.Fatal("不是 JSON 应报错")
+	}
+}

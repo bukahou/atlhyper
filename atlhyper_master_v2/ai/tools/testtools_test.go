@@ -171,6 +171,10 @@ func (a *hiddenAgent) ExecuteCommandSync(_ context.Context, req *model.CreateCom
 	out := `{}`
 	switch req.Action {
 	case command.ActionDynamic:
+		if verb, _ := req.Params["command"].(string); verb == "get" || verb == "describe" {
+			// 原始对象：Pod 上带测试工具写的注解与一个别的注解（Agent 端的去除另有测试；这里按旧版 Agent 原样给，看主控那一道）
+			return &command.Result{Success: true, Output: annotatedObject(req.TargetKind, req.TargetNamespace, req.TargetName)}, nil
+		}
 		items := []string{`{"metadata":{"namespace":"shop","name":"e1"},"involvedObject":{"kind":"Pod","namespace":"shop","name":"web","apiVersion":"v1"},"reason":"BackOff"}`}
 		if hidden {
 			items = append(items,
