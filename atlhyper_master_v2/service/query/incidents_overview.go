@@ -5,6 +5,8 @@ package query
 import (
 	"context"
 	"math"
+	"slices"
+	"sort"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -88,13 +90,22 @@ func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stat
 			}
 		}
 	}
+	out.ActiveList = []model.ActiveIncidentRef{}
+	active = slices.Clone(active)
+	sort.SliceStable(active, func(i, j int) bool { return active[i].StartedAt.Before(active[j].StartedAt) })
 	for _, inc := range active {
 		out.Active++
 		if out.ActiveFirst == nil || inc.StartedAt.Before(firstAt) {
 			out.ActiveFirst = &model.IncidentRefSummary{ID: inc.ID, SubjectName: inc.SubjectName, Severity: inc.Severity}
 			firstAt = inc.StartedAt
 		}
+		ref := model.ActiveIncidentRef{ID: inc.ID, SubjectName: inc.SubjectName, Clearing: inc.Clearing != nil, RootIncidentID: inc.RootIncidentID}
+		if inc.Root != nil {
+			ref.RootSubjectName = inc.Root.SubjectName
+		}
+		out.ActiveList = append(out.ActiveList, ref)
 	}
+
 	out.LastResolvedAt = lastResolved(ended)
 	out.MTTRSeconds, out.MTTR = meanRecovery(thisWeek)
 	out.MTTRPrevWeekSeconds, out.MTTRPrevWeek = meanRecovery(prevWeek)
@@ -110,7 +121,7 @@ func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stat
 	return out
 }
 
-// meanRecovery 已经恢复的事件（已关闭的 + 恢复观察中的）从开始到进入恢复观察的平均秒数（DurationS：恢复观察中的是进入观察期时记下的，
+// meanRecovery 已经恢复的事件（已关闭的 + 恢复观察中的）从开始到异常结束的平均秒数（DurationS：恢复观察中的是进入观察期时记下的，
 // 观察期满关闭的沿用它，不含观察期）；还在异常中的不算。没有已恢复的为 nil。口径一并返回
 func meanRecovery(list []*aiops.Incident) (*float64, model.RecoveryBasis) {
 	basis := model.RecoveryBasis{WindowDays: 7, Measure: model.RecoveryMeasureToRecovery}

@@ -265,6 +265,8 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 		if strings.Contains(t.Detail, subjectGoneNote) {
 			item.Reason = TimelineReasonSubjectDeleted
 		}
+	case t.EventType == aiops.TimelineRiskCleared:
+		item.Kind, item.Risk = aiops.TimelineItemRiskCleared, nil
 	case t.EventType == aiops.TimelineRecurrence:
 		item.Kind = aiops.TimelineItemRecurred
 	case t.EventType == aiops.TimelineConditionMatched:

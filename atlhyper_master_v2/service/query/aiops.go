@@ -253,7 +253,11 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 		// 快照读不到不影响详情本身：成员状态与影响数字留空
 		if snap, err := q.store.GetSnapshot(detail.ClusterID); err == nil {
 			enrichIncidentDetail(detail, snap)
+			detail.ActualRecovery = actualRecoveryOf(detail, snap, time.Now())
 		}
+	}
+	if detail != nil && detail.ActualRecovery == nil {
+		detail.ActualRecovery = actualRecoveryOf(detail, nil, time.Now()) // 快照读不到：回落了的写未知
 	}
 	if detail != nil {
 		detail.Verdict = aiops.VerdictOf(detail) // 成员数与影响数字补完之后再选模板
@@ -286,16 +290,14 @@ func (q *AIOpsQuery) similarIncidents(ctx context.Context, detail *aiops.Inciden
 	}
 	sort.Slice(past, func(i, j int) bool { return past[i].StartedAt.After(past[j].StartedAt) })
 	out := &aiops.IncidentSimilar{WindowDays: similarWindowDays, Count: len(past), Recent: []aiops.IncidentSimilarItem{}}
-	var total int64
+	durations := make([]int64, 0, len(past))
 	for i, inc := range past {
-		total += inc.DurationS
+		durations = append(durations, inc.DurationS)
 		if i < similarRecent {
 			out.Recent = append(out.Recent, aiops.IncidentSimilarItem{ID: inc.ID, StartedAt: inc.StartedAt, DurationS: inc.DurationS, Severity: inc.Severity, State: string(inc.State)})
 		}
 	}
-	if len(past) > 0 {
-		out.AvgDurationS = total / int64(len(past))
-	}
+	out.MedianDurationS, out.MaxDurationS = durationSpread(durations)
 	return out
 }
 

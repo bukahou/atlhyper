@@ -30,7 +30,7 @@ func incidentsInsight(o *model.IncidentsOverview) *model.Insight {
 	case o.Active > 0 && o.ActiveFirst != nil:
 		out.Tone = model.ToneCrit
 		out.Headline = model.NewPhrase(CodeIncidentsActive, map[string]any{"count": o.Active, "subject": o.ActiveFirst.SubjectName})
-		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: o.ActiveFirst.ID}})
+		out.Detail, out.Actions = activeIncidentLines(o)
 	case o.Last7d == 0:
 		out.Headline = model.NewPhrase(CodeIncidentsQuietWeek, nil)
 	default:
@@ -46,4 +46,34 @@ func incidentsInsight(o *model.IncidentsOverview) *model.Insight {
 		}
 	}
 	return out
+}
+
+// maxActiveLinks 顶上那句最多给几起进行中的事件各一个「查看」按钮
+const maxActiveLinks = 5
+
+// activeIncidentLines 进行中的每一起一个「查看」按钮（写主体名）：挂在源头下的不单独成行，列表里找不到，按钮直接去它的事件页；
+// 并说一句它挂在哪一起下面、几起已回落正在确认。没有逐起名单时（旧数据）只给最早那一起
+func activeIncidentLines(o *model.IncidentsOverview) ([]model.Phrase, []model.InsightAction) {
+	list := o.ActiveList
+	if len(list) == 0 {
+		list = []model.ActiveIncidentRef{{ID: o.ActiveFirst.ID, SubjectName: o.ActiveFirst.SubjectName}}
+	}
+	var detail []model.Phrase
+	var actions []model.InsightAction
+	clearing := 0
+	for i, inc := range list {
+		if inc.Clearing {
+			clearing++
+		}
+		if i < maxActiveLinks {
+			actions = append(actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: inc.ID, Name: inc.SubjectName}})
+		}
+		if inc.RootIncidentID != "" && inc.RootSubjectName != "" {
+			detail = append(detail, model.NewPhrase(CodeIncidentsMember, map[string]any{"subject": inc.SubjectName, "root": inc.RootSubjectName}))
+		}
+	}
+	if clearing > 0 {
+		detail = append(detail, model.NewPhrase(CodeIncidentsClearing, map[string]any{"count": clearing}))
+	}
+	return detail, actions
 }

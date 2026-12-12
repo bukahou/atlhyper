@@ -8,11 +8,13 @@ type IncidentsOverview struct {
 	// Active 仍在异常中的（warning / incident）；ActiveFirst 其中开始得最早的一起，没有时为 null
 	Active      int                 `json:"active"`
 	ActiveFirst *IncidentRefSummary `json:"activeFirst"`
+	// ActiveList 仍在异常中的每一起（按开始从早到晚），顶上那句的「查看」按钮按它给；挂在源头下的带上源头
+	ActiveList []ActiveIncidentRef `json:"activeList"`
 	// Last7d 最近 7 天开始的事件数，其中严重度在 SevereFrom 及以上的几起（Daily 的 critical 同一口径）
 	Last7d       int    `json:"last7d"`
 	Last7dSevere int    `json:"last7dSevere"`
 	SevereFrom   string `json:"severeFrom"`
-	// MTTRSeconds 最近 7 天开始、已经恢复的事件从开始到进入恢复观察的平均时长；MTTRPrevWeekSeconds 再往前 7 天的；没有已恢复的为 null。
+	// MTTRSeconds 最近 7 天开始、已经恢复的事件从开始到风险回落（异常结束）的平均时长；MTTRPrevWeekSeconds 再往前 7 天的；没有已恢复的为 null。
 	// 口径（算了几起、几起没算）在 MTTR / MTTRPrevWeek
 	MTTRSeconds         *float64      `json:"mttrSeconds"`
 	MTTRPrevWeekSeconds *float64      `json:"mttrPrevWeekSeconds"`
@@ -27,7 +29,7 @@ type IncidentsOverview struct {
 }
 
 // 平均恢复时间量的是哪一段（RecoveryBasis.Measure）
-const RecoveryMeasureToRecovery = "started_to_recovery" // 从开始到风险回落、进入恢复观察（不含之后的观察期）
+const RecoveryMeasureToRecovery = "started_to_recovery" // 从开始到风险回落（不含确认稳定的保持期与之后的观察期）
 
 // RecoveryBasis 平均恢复时间的口径：哪几天开始的事件、量哪一段、算了几起
 type RecoveryBasis struct {
@@ -44,6 +46,15 @@ type IncidentRefSummary struct {
 	ID          string `json:"id"`
 	SubjectName string `json:"subjectName"`
 	Severity    string `json:"severity"`
+}
+
+// ActiveIncidentRef 一起进行中的事件：编号、主体名、风险是否已回落正在确认、挂在哪一起源头下（不是组员为空串）
+type ActiveIncidentRef struct {
+	ID              string `json:"id"`
+	SubjectName     string `json:"subjectName"`
+	Clearing        bool   `json:"clearing"`
+	RootIncidentID  string `json:"rootIncidentId"`
+	RootSubjectName string `json:"rootSubjectName"`
 }
 
 // SubjectCount 一个实体与它的次数

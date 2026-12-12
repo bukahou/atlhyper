@@ -138,6 +138,8 @@ const (
 	CodeIncidentsQuietWeek = "incidents.quiet_week" // {}：最近 7 天没有事件
 	CodeIncidentsMTTR      = "incidents.mttr"       // {count, mttrSeconds}：已恢复的几起、从开始到进入恢复观察的平均秒数
 	CodeIncidentsRecurring = "incidents.recurring"  // {name, count}：30 天内出事最多的主体（≥ 2 次才提）
+	CodeIncidentsClearing  = "incidents.clearing"   // {count}：进行中的里有几起风险已回落、正在确认
+	CodeIncidentsMember    = "incidents.member"     // {subject, root}：进行中的这一起挂在哪一起源头下（列表里在源头那一行下面）
 	// 总览简报：标题
 	CodeBriefIncidentRoot   = "brief.incident_root"   // {subject, root}：源头与主体不同
 	CodeBriefIncidentSignal = "brief.incident_signal" // {subject, signal}：signal 是事件主证据的信号代码
@@ -150,6 +152,7 @@ const (
 	CodeBriefIncidentMembers       = "brief.incident_members"       // {affected, total}
 	CodeBriefIncidentRestarts      = "brief.incident_restarts"      // {pods, count, span}：上一次重启在近 span 秒（RecentTerminationWindow）内的成员 Pod 几个、它们累计重启几次
 	CodeBriefIncidentMore          = "brief.incident_more"          // {count}：另外还有几起在进行
+	CodeBriefIncidentClearing      = "brief.incident_clearing"      // {remainingSeconds}：风险已回落，再保持多少秒没回升就进入恢复观察
 	CodeBriefIncidentInvestigation = "brief.incident_investigation" // {statement}：调查定的根因（大模型写的话，只给有 ai.analyze 的人）
 	// CodeBriefIncidentInvestigationEarlier {statement, at}：调查定的根因，但这份结论早于这一轮的起点（at 为结论的时刻），这一轮还没有结论
 	CodeBriefIncidentInvestigationEarlier = "brief.incident_investigation_earlier"
@@ -429,9 +432,9 @@ func AllCodes() []string {
 		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
-		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring,
+		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,
 		CodeBriefIncidentRoot, CodeBriefIncidentSignal, CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmPlain, CodeBriefCalmAnomalies, CodeBriefCalmIngress,
-		CodeBriefIncidentMembers, CodeBriefIncidentRestarts, CodeBriefIncidentMore, CodeBriefIngressStatus,
+		CodeBriefIncidentMembers, CodeBriefIncidentRestarts, CodeBriefIncidentMore, CodeBriefIncidentClearing, CodeBriefIngressStatus,
 		CodeBriefIncidentInvestigation, CodeBriefIncidentInvestigationEarlier, CodeBriefIncidentsUnknown,
 		CodeBriefRecentIncidents, CodeBriefQuietWeek, CodeBriefTightestNode,
 		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData, CodeKPIRiskUp, CodeKPIRiskDown,

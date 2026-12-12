@@ -420,12 +420,25 @@ func (e *engine) buildCausalTree(clusterID, entityKey string) []*aiops.CausalTre
 
 // GetIncidents 查询事件列表
 func (e *engine) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
-	return e.incidentStore.GetIncidents(ctx, opts)
+	list, total, err := e.incidentStore.GetIncidents(ctx, opts)
+	if err == nil {
+		withClearing(e.sm, list, time.Now())
+	}
+	return list, total, err
+}
+
+// IncidentRecoveryStartedAt 事件最近一次进入恢复观察的时刻
+func (e *engine) IncidentRecoveryStartedAt(ctx context.Context, incidentID string) (time.Time, bool) {
+	return e.incidentStore.RecoveryStartedAt(ctx, incidentID)
 }
 
 // GetIncidentDetail 获取事件详情
 func (e *engine) GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail {
-	return e.incidentStore.GetIncident(ctx, incidentID)
+	detail := e.incidentStore.GetIncident(ctx, incidentID)
+	if detail != nil {
+		withClearing(e.sm, []*aiops.Incident{&detail.Incident}, time.Now())
+	}
+	return detail
 }
 
 // GetClusterRiskSeries 集群风险分 since 之后每分钟的点

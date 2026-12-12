@@ -59,7 +59,7 @@ func (st *condState) toProgress(conditionID string, evaluatedAt time.Time) *data
 
 // stateFromProgress 进度表的一行 → 进度；ok = false 表示不再接着管（阶段认不出，或自己开的事件已经不在进行）。
 // 停机超过 outageTolerance 时计时与恢复观察从 now 起重新算
-func stateFromProgress(p *database.AlertConditionProgress, now time.Time, open map[string]*aiops.Incident) (*condState, bool) {
+func stateFromProgress(p *database.AlertConditionProgress, now time.Time, open map[string]*aiops.Incident, recovered recoveryStarts) (*condState, bool) {
 	ph, ok := phaseByName(p.Phase)
 	if !ok {
 		return nil, false
@@ -78,7 +78,7 @@ func stateFromProgress(p *database.AlertConditionProgress, now time.Time, open m
 	if ph == phaseRecovering {
 		// 判同一起还是另开一起按真正的恢复时刻：库里事件记下的为准（停机重算观察期时进度里的会被改成重启时刻）
 		st.recoveredAt = st.recovering
-		if at := recoveredAtOf(open[p.IncidentID]); !at.IsZero() {
+		if at := recovered.of(open[p.IncidentID]); !at.IsZero() {
 			st.recoveredAt = at
 		}
 	}
@@ -91,12 +91,29 @@ func stateFromProgress(p *database.AlertConditionProgress, now time.Time, open m
 	return st, true
 }
 
-// recoveredAtOf 恢复观察中的事件真正进入恢复观察的时刻（开始 + 进入观察时记下的异常时长）；不在恢复观察或没记时长为零
-func recoveredAtOf(inc *aiops.Incident) time.Time {
-	if inc == nil || inc.State != aiops.StateRecovery || inc.DurationS <= 0 {
+// recoveryStarts 恢复观察中的事件真正进入恢复观察的时刻（库里时间线记的；事件时长只到异常结束，比它早一个保持期）
+type recoveryStarts map[string]time.Time
+
+// loadRecoveryStarts 读出这些事件里恢复观察中的那几起进入观察的时刻；读不到的不放（按不知道）
+func loadRecoveryStarts(ctx context.Context, sink IncidentSink, open map[string]*aiops.Incident) recoveryStarts {
+	out := recoveryStarts{}
+	for id, inc := range open {
+		if inc.State != aiops.StateRecovery {
+			continue
+		}
+		if at, ok := sink.IncidentRecoveryStartedAt(ctx, id); ok {
+			out[id] = at
+		}
+	}
+	return out
+}
+
+// of 事件进入恢复观察的时刻；不在恢复观察或不知道为零
+func (r recoveryStarts) of(inc *aiops.Incident) time.Time {
+	if inc == nil || inc.State != aiops.StateRecovery {
 		return time.Time{}
 	}
-	return inc.StartedAt.Add(time.Duration(inc.DurationS) * time.Second)
+	return r[inc.ID]
 }
 
 // saveProgress 这一轮之后还有进度的条件整体存进库；上一轮和这一轮都没有时不写

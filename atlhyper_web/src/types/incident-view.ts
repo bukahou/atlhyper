@@ -102,6 +102,8 @@ export type IncidentTimelineKind =
   | "created"
   | "escalated"
   | "severity_raised"
+  /** 风险降到门槛以下、这一段异常到此结束（之后保持一段时间没回升才进入恢复观察） */
+  | "risk_cleared"
   | "recovery_started"
   | "recurred"
   | "closed"
@@ -186,6 +188,8 @@ type IncidentEvidenceStatus = "recorded" | "propagation_only" | "not_recorded";
 
 /** 详情响应在原有字段之外新增的几项 */
 export interface IncidentDetailView {
+  /** 服务实际恢复（后端按快照给）：风险已回落时给；at 为 null 时写「未知」；还在异常中为 null */
+  actualRecovery: { at: string | null; basis: "" | "pod_ready" | "pods_ready" } | null;
   /** null = 没有证据（原因见 evidenceStatus） */
   headline: IncidentHeadline | null;
   evidenceStatus: IncidentEvidenceStatus;
@@ -225,7 +229,10 @@ interface IncidentSimilar {
   windowDays: number;
   count: number;
   /** 平均持续秒数；没有时为 0 */
-  avgDurationS: number;
+  /** 一般持续多久（中位数，后端算）；不到 2 起为 null */
+  medianDurationS: number | null;
+  /** 最长的一起（后端算） */
+  maxDurationS: number;
   /** 最近的几起，新的在前 */
   recent: { id: string; startedAt: string; durationS: number; severity: string; state: string }[];
 }

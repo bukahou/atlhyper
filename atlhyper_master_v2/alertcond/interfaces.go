@@ -34,6 +34,8 @@ type Conditions interface {
 type IncidentSink interface {
 	RecordExternalTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk)
 	GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
+	// IncidentRecoveryStartedAt 事件最近一次进入恢复观察的时刻（重启后判同一起还是另开一起用）；ok = false 不知道
+	IncidentRecoveryStartedAt(ctx context.Context, incidentID string) (time.Time, bool)
 }
 
 // ProbeReader 从外面探测（S1）：各域名的最新状态（每轮判断）与分桶结果（回放）；probes.Service 满足，自带短缓存

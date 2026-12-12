@@ -82,12 +82,13 @@ func (s *Service) restore() {
 			latestOwn[owner] = inc
 		}
 	}
+	recovered := loadRecoveryStarts(ctx, s.sink, open)
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	behind := 0
 	for _, p := range progress {
-		st, ok := stateFromProgress(p, now, open)
+		st, ok := stateFromProgress(p, now, open, recovered)
 		if !ok {
 			continue
 		}
@@ -95,7 +96,7 @@ func (s *Service) restore() {
 			behind++ // 进度落后于库里的条件事件：下面按事件接
 			continue
 		}
-		if ownOpen[p.ConditionID][st.incidentID] && st.alignWithIncident(open[st.incidentID], now) {
+		if ownOpen[p.ConditionID][st.incidentID] && st.alignWithIncident(open[st.incidentID], now, recovered) {
 			behind++
 		}
 		s.states[p.ConditionID] = st
@@ -111,7 +112,7 @@ func (s *Service) restore() {
 			st.detector = &aiops.DetectorTrigger{Key: inc.Detector.Key, Target: inc.Detector.Target}
 		}
 		if inc.State == aiops.StateRecovery {
-			st.phase, st.recovering, st.recoveredAt = phaseRecovering, now, recoveredAtOf(inc)
+			st.phase, st.recovering, st.recoveredAt = phaseRecovering, now, recovered.of(inc)
 		}
 		s.states[id] = st
 	}
@@ -120,11 +121,11 @@ func (s *Service) restore() {
 
 // alignWithIncident 进度里的阶段与库里自己那起事件的状态对不上（进入恢复观察或复发已写、进度没存上）：按事件的状态接着管，
 // 不再发一次同样的变化。返回是否改过；恢复观察从现在起计
-func (st *condState) alignWithIncident(inc *aiops.Incident, now time.Time) bool {
+func (st *condState) alignWithIncident(inc *aiops.Incident, now time.Time, recovered recoveryStarts) bool {
 	ongoing := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
 	switch {
 	case inc.State == aiops.StateRecovery && st.phase == phaseFiring:
-		st.phase, st.recovering, st.recoveredAt = phaseRecovering, now, recoveredAtOf(inc)
+		st.phase, st.recovering, st.recoveredAt = phaseRecovering, now, recovered.of(inc)
 	case ongoing && st.phase == phaseRecovering:
 		st.phase, st.recovering = phaseFiring, time.Time{}
 		st.recurrence = max(st.recurrence, inc.Recurrence)

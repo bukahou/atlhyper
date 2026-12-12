@@ -80,7 +80,7 @@ func peakRiskText(inc *database.AIOpsIncident) string {
 
 // describeActivePeriod 「异常持续」一行 + 恢复后的当前阶段
 func describeActivePeriod(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) string {
-	end, recovered := incident.ActiveWindow(timeline)
+	end, recovered := incident.AnomalyEnd(timeline)
 	inRecoveryPhase := inc.State == string(aiops.StateRecovery) || inc.State == string(aiops.StateStable)
 
 	start := inc.StartedAt

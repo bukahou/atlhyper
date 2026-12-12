@@ -25,6 +25,8 @@ export const incidentsZh = {
   table: { loaded: "已加载 {n} 起，共 {total} 起", more: "再加载 {n} 起", title: "全部事件", hint: "按最近一次出问题的时间排（复发算新的一次）", incident: "事件", severity: "严重度", started: "开始", duration: "出问题的时长", lastActive: "复发 {n} 次 · 最近 {at}", episodesSum: "（{n} 段相加）", risk: "峰值风险", riskBySeverity: "按严重度定级，不打分", state: "现在", empty: "没有事件。" },
   severity: { critical: "严重", high: "高", medium: "中", low: "低" } as Record<string, string>,
   state: { warning: "进行中", incident: "进行中", recovery: "恢复观察中", stable: "已恢复", healthy: "已恢复" } as Record<string, string>,
+  /** 还在警告 / 事件中、但风险已回落正在确认（后端给 clearing 时） */
+  stateClearing: "已回落，确认中",
   subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "服务", node: "节点", ingress: "入口", dependency: "依赖", external: "外部", runtime: "运行时" } as Record<string, string>,
   detail: { notFound: "找不到这起事件（可能已经过了保留期）。" },
   chain: {
@@ -346,7 +348,7 @@ export const incidentsZh = {
       plan_failed_capture: "没抓到剖析：{object}",
     } as Record<string, string>,
   },
-  similar: { title: "以前出过类似的", aside: "同一对象 · 往前 {days} 天", summary: "这个对象出过 {count} 起，平均持续 {avg}。最近的：", none: "往前 {days} 天里这个对象没出过事件。", unavailable: "读不到这个对象以前的事件。" },
+  similar: { title: "以前出过类似的", aside: "同一对象 · 往前 {days} 天", summary: "这个对象出过 {count} 起，一般持续 {median}，最长 {max}。最近的：", summaryOne: "这个对象出过 1 起，持续 {max}。", none: "往前 {days} 天里这个对象没出过事件。", unavailable: "读不到这个对象以前的事件。" },
   duration: { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", hOnly: "{h} 小时", d: "{d} 天 {h} 小时", dOnly: "{d} 天" },
   coGroup: {
     title: "同一时刻一起出问题",

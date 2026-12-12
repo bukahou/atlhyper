@@ -68,11 +68,13 @@ func (sm *StateMachine) handleGoneSubjects(ctx context.Context, clusterID string
 		case entry.IncidentID == "":
 			delete(sm.entries, ref)
 		case entry.CurrentState == aiops.StateWarning || entry.CurrentState == aiops.StateIncident:
-			from := entry.CurrentState
+			from, goneSince := entry.CurrentState, time.Unix(entry.GoneSince, 0).In(now.Location())
 			entry.CurrentState = aiops.StateRecovery
 			entry.RecoveryStartedAt = now.Unix()
 			entry.ConditionMetSince, entry.ConditionTarget = 0, ""
-			sm.emit(ctx, aiops.TransitionRecoveryStarted, entry, from, nil, now, func(t *aiops.IncidentTransition) { t.SubjectGone = true })
+			sm.emit(ctx, aiops.TransitionRecoveryStarted, entry, from, nil, now, func(t *aiops.IncidentTransition) {
+				t.SubjectGone, t.ClearedAt = true, goneSince
+			})
 			log.Info("主体的对象已删除，进入恢复观察", "cluster", clusterID, "subject", ref.subjectKey, "incident", entry.IncidentID)
 		}
 	}
@@ -204,6 +206,9 @@ func (sm *StateMachine) transition(
 	case to == aiops.StateRecovery:
 		kind = aiops.TransitionRecoveryStarted
 		entry.RecoveryStartedAt = now.Unix()
+		// 异常的终点与起点对称：风险降到清除门槛以下、一直保持到现在的那一刻（保持期里回升过的，计时已清零，取最后一次）
+		clearedAt := time.Unix(onset, 0).In(now.Location())
+		adjust = append(adjust, func(t *aiops.IncidentTransition) { t.ClearedAt = clearedAt })
 
 	case from == aiops.StateRecovery && to == aiops.StateWarning:
 		kind = aiops.TransitionRecurred

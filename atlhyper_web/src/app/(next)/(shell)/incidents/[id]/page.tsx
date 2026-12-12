@@ -15,6 +15,7 @@ import { isActive, SEVERITY_TONE } from "@/ui/incidents/format";
 import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
 import { AiLine, Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
@@ -81,12 +82,18 @@ export default function IncidentDetailPage() {
           <span className="row wrap">
             <span className="mono">{x.subjectName}</span>
             <Pill tone={SEVERITY_TONE[x.severity] ?? ""} pulse={live}>{s.severity[x.severity] ?? x.severity}</Pill>
-            <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>
+            {x.clearing ? <Tag tone="warn">{s.stateClearing}</Tag> : <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>}
           </span>
         }
         desc={
           <>
             {[typeLabel + (x.subjectNamespace ? ` · ${x.subjectNamespace}` : ""), ...verdictMetaParts(x, d, s.duration, now)].join(" · ")}
+            {/* 服务实际恢复：后端按快照给，拿不到写未知；还在异常中不写 */}
+            {x.actualRecovery && (
+              <small className="mut2" style={{ display: "block" }}>
+                {x.actualRecovery.at ? fill(d.actualRecovery, { time: shortDateTime(x.actualRecovery.at, now) }) : d.actualRecoveryUnknown}
+              </small>
+            )}
             {/* 再出问题算不算同一起：规则与门槛由后端给 */}
             <small className="mut2" style={{ display: "block" }}>{recurRuleText(x, d, t.ui.insight.span)}</small>
           </>

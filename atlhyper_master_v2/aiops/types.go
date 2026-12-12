@@ -461,7 +461,19 @@ type IncidentTransition struct {
 	Detector *DetectorTrigger
 	// Problem 这一轮风险说明的是什么问题（与事件页的主证据同一个判断）；引擎发给订阅者前按主体风险补上，关闭类为 nil
 	Problem *IncidentProblem
-	At      time.Time
+	// ClearedAt 进入恢复观察：风险最后一次降到清除门槛以下、一直保持到这次变化的那一刻（对象删除的为开始不在的那一刻，
+	// 告警条件为回到线内的那一刻）；其余为零
+	ClearedAt time.Time
+	At        time.Time
+}
+
+// AnomalyEndedAt 这一轮异常结束的时刻，与开始对称：开始扣回了建事件要持续的时间，结束也扣回清除保持期。
+// 事件时长、出问题的各段、通知里的结束时刻都按它；不知道回落时刻时为 At
+func (t IncidentTransition) AnomalyEndedAt() time.Time {
+	if !t.ClearedAt.IsZero() && t.ClearedAt.Before(t.At) {
+		return t.ClearedAt
+	}
+	return t.At
 }
 
 // NodeReboot 一台节点的一次重启（变更记录器按开机编号 / 内核版本比出来的，见 changes 模块）
@@ -590,6 +602,35 @@ type Incident struct {
 
 	// IncidentEpisodes 实际出问题的几段：最近一次（开始或复发）的时刻、各段相加的时长、几段（查询层按时间线补）
 	IncidentEpisodes
+
+	// Clearing 还在警告 / 事件中、但风险已降到清除门槛以下、正在等清除保持期（页面写「已回落，确认中」）；其余为 null。
+	// 只在内存里的判断进度，状态本身不变；有它时出问题的时长只算到回落的那一刻
+	Clearing *IncidentClearing `json:"clearing"`
+}
+
+// IncidentClearing 风险已回落、正在确认：从哪一刻降到门槛以下、保持到哪一刻没回升就进入恢复观察、出接口时还要等几秒
+type IncidentClearing struct {
+	Since            time.Time `json:"since"`
+	ConfirmAt        time.Time `json:"confirmAt"`
+	RemainingSeconds int64     `json:"remainingSeconds"`
+}
+
+// IncidentActualRecovery 服务实际恢复：主体对象再次就绪的时刻（快照里对象自己的就绪条件给的，落在这一轮异常期间才算）
+type IncidentActualRecovery struct {
+	At *time.Time `json:"at"` // 拿不到为 null（页面写「未知」）
+	// Basis 时刻从哪来：pod_ready（Pod 就绪）/ pods_ready（工作负载名下的 Pod 都就绪，取最后一个就绪的）；拿不到为空串
+	Basis string `json:"basis"`
+}
+
+// 服务实际恢复的时刻从哪来
+const (
+	ActualRecoveryPodReady  = "pod_ready"
+	ActualRecoveryPodsReady = "pods_ready"
+)
+
+// NewIncidentClearing 按回落时刻、确认到期的时刻与现在组装（还要等的秒数不小于 0）
+func NewIncidentClearing(since, confirmAt, now time.Time) *IncidentClearing {
+	return &IncidentClearing{Since: since, ConfirmAt: confirmAt, RemainingSeconds: max(0, int64(confirmAt.Sub(now).Seconds()))}
 }
 
 // IncidentCoGroup 同一时刻一起出问题的一组：同一个集群、同一条检测（同一项自带检测，或同一条告警条件）、
@@ -726,8 +767,11 @@ const (
 	TimelineMetricSpike         = "metric_spike"
 	TimelineRootCauseIdentified = "root_cause_identified"
 	TimelineRecoveryStarted     = "recovery_started"
-	TimelineRecurrence          = "recurrence"
-	TimelineSeverityRaised      = "severity_raised"
+	// TimelineRiskCleared 这一段异常结束：风险降到清除门槛以下、之后一直保持到进入恢复观察的那一刻（进入恢复观察时补记，
+	// 时刻早于同时写的 recovery_started；之前的版本没有这一条，异常结束按 recovery_started 算）。展示条目的种类与它同名
+	TimelineRiskCleared    = "risk_cleared"
+	TimelineRecurrence     = "recurrence"
+	TimelineSeverityRaised = "severity_raised"
 	// 处理流程（A3）：Detail 是 OwnerChangeDetail 的 JSON
 	TimelineClaimed   = "claimed"
 	TimelineHandedOff = "handed_off"
@@ -824,6 +868,9 @@ type IncidentDetail struct {
 	Incident
 	Entities []*IncidentEntity   `json:"entities"`
 	Timeline []*IncidentTimeline `json:"timeline"`
+
+	// ActualRecovery 服务实际恢复（查询层按当前快照补）：风险已回落（确认中、恢复观察中或已关闭）时给；还在异常中为 null
+	ActualRecovery *IncidentActualRecovery `json:"actualRecovery"`
 
 	// 以下为详情页的展示形态。
 	// Headline / Evidence / TimelineView 由事件存储按库里的记录算出；Impact / Members 由查询层按当前快照补上
@@ -948,6 +995,7 @@ const (
 	TimelineItemEscalated        = "escalated"
 	TimelineItemSeverityRaised   = "severity_raised"
 	TimelineItemRecoveryStarted  = "recovery_started"
+	TimelineItemRiskCleared      = TimelineRiskCleared
 	TimelineItemRecurred         = "recurred"
 	TimelineItemClosed           = "closed"
 	TimelineItemClosedStale      = "closed_stale"
@@ -1040,10 +1088,13 @@ type RootCauseCount struct {
 // IncidentPattern 历史事件模式
 // IncidentSimilar 同一主体在这起事件开始前 WindowDays 天里出过的事件（不含这一起）
 type IncidentSimilar struct {
-	WindowDays   int                   `json:"windowDays"`
-	Count        int                   `json:"count"`
-	AvgDurationS int64                 `json:"avgDurationS"` // 没有时为 0
-	Recent       []IncidentSimilarItem `json:"recent"`       // 最近的几起，新的在前
+	WindowDays int `json:"windowDays"`
+	Count      int `json:"count"`
+	// MedianDurationS 一般持续多久（中位数，一起很长的不会把它拉高）；不到 2 起为 null。MaxDurationS 最长的一起；没有时为 0。
+	// 时长都是异常持续（到风险回落），旧事件含当时的清除保持期
+	MedianDurationS *int64                `json:"medianDurationS"`
+	MaxDurationS    int64                 `json:"maxDurationS"`
+	Recent          []IncidentSimilarItem `json:"recent"` // 最近的几起，新的在前
 }
 
 // IncidentSimilarItem 以前的一起

@@ -91,10 +91,11 @@ func TestService_RestartKeepsRecoveredAtForSplit(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := openThenRecover(t, h)
-	opened := h.sink.transitions[0]
+	opened, recovered := h.sink.transitions[0], h.sink.transitions[2]
 	recoveredAt := h.clock
 	h.sink.open = []*aiops.Incident{{ID: old, ClusterID: "c1", State: aiops.StateRecovery, Subject: opened.SubjectKey, Source: database.IncidentSourceCondition,
-		ConditionID: c.ID, StartedAt: opened.EpisodeStartedAt, DurationS: int64(recoveredAt.Sub(opened.EpisodeStartedAt).Seconds())}}
+		ConditionID: c.ID, StartedAt: opened.EpisodeStartedAt, DurationS: int64(recovered.AnomalyEndedAt().Sub(opened.EpisodeStartedAt).Seconds())}}
+	h.sink.recoveryStarted = map[string]time.Time{old: recoveredAt}
 
 	h.restart(recoveredAt.Add(70 * time.Minute))
 	h.snaps.snap = snapWith(9)
@@ -151,5 +152,43 @@ func TestReplay_RetriggerAfterWindowIsNewIncident(t *testing.T) {
 	}
 	if !fires[0].newIncident || fires[1].newIncident || !fires[2].newIncident {
 		t.Errorf("第 1、3 次是新的一起，第 2 次是复发：%+v", fires)
+	}
+}
+
+// 回到线内时记下回落的时刻：异常的结束取它（与开始扣回「持续多久」对称），进入恢复观察仍在保持期满的这一刻
+func TestService_RecoveryCarriesClearedAt(t *testing.T) {
+	h := newHarness(t)
+	if _, err := h.svc.Create(context.Background(), errorRateInput(300), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	openThenRecover(t, h)
+	rec := h.sink.transitions[2]
+	if !rec.At.Equal(h.clock) || !rec.AnomalyEndedAt().Equal(h.clock.Add(-clearHold)) {
+		t.Errorf("结束应是回到线内的时刻 %v，实际 %v（进入恢复观察 %v）", h.clock.Add(-clearHold), rec.AnomalyEndedAt(), rec.At)
+	}
+}
+
+// 重启后判「同一起还是另开」：从库里记的进入恢复观察的时刻算，不从异常结束（更早）算
+func TestService_RestartRecurWindowFromRecoveryStart(t *testing.T) {
+	h := newHarness(t)
+	c, err := h.svc.Create(context.Background(), errorRateInput(300), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := openThenRecover(t, h)
+	opened, recovered := h.sink.transitions[0], h.sink.transitions[2]
+	recoveredAt := h.clock
+	h.sink.open = []*aiops.Incident{{ID: old, ClusterID: "c1", State: aiops.StateRecovery, Subject: opened.SubjectKey, Source: database.IncidentSourceCondition,
+		ConditionID: c.ID, StartedAt: opened.EpisodeStartedAt, DurationS: int64(recovered.AnomalyEndedAt().Sub(opened.EpisodeStartedAt).Seconds())}}
+	h.sink.recoveryStarted = map[string]time.Time{old: recoveredAt}
+
+	// 进入恢复观察 57 分钟后（异常结束 62 分钟后）再过线：还不满 60 分钟，记复发
+	h.restart(recoveredAt.Add(57 * time.Minute))
+	h.snaps.snap = snapWith(9)
+	h.advance(0)
+	h.advance(5 * time.Minute)
+	k := h.sink.kinds()
+	if len(k) != 5 || k[3] != aiops.TransitionRecurred || h.sink.transitions[3].IncidentID != old {
+		t.Fatalf("应记成同一起的复发：%v", k)
 	}
 }

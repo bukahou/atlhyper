@@ -112,11 +112,13 @@ export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
       </section>
     );
   }
-  const incident = b.state === "incident";
+  // 风险已回落、正在确认时徽章不闪（后端换了徽章种类）
+  const incident = b.state === "incident" && b.pill === "incident";
   const since = b.since ? durationLabel((now.getTime() - Date.parse(b.since)) / 1000, t.ui.incidents.duration) : null;
   // 徽章说哪一种由后端定（与标题同一个判断），这里只按它取模板
   const [withSince, noSince] = {
     incident: [h.pill.incident, h.pill.incidentNoSince],
+    clearing: [h.pill.clearing, h.pill.clearing],
     all_clear: [h.pill.calm, h.pill.calmNoSince],
     watch: [h.pill.watch, h.pill.watchNoSince],
     unknown: [h.pill.unknown, h.pill.unknownNoSince],

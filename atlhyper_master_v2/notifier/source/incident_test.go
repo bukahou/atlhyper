@@ -341,3 +341,13 @@ func TestIncidentAlert_DetectorIncident(t *testing.T) {
 		t.Errorf("证书的送达标题：%s", code)
 	}
 }
+
+// 恢复的结束时刻是风险降下去的那一刻（与事件时长同一个值），不是保持期满进入恢复观察的这一刻
+func TestIncidentAlert_RecoveryEndsWhenRiskCleared(t *testing.T) {
+	cleared := sourceNow.Add(-10 * time.Minute)
+	rec := transition(aiops.TransitionRecoveryStarted, func(t *aiops.IncidentTransition) { t.ReachedIncident, t.ClearedAt = true, cleared })
+	got, _ := IncidentAlert(rec, database.DefaultNotifyPolicy())
+	if got.EndsAt == nil || !got.EndsAt.Equal(cleared) {
+		t.Errorf("结束时间应为风险降下去的 %v，实际 %v", cleared, got.EndsAt)
+	}
+}

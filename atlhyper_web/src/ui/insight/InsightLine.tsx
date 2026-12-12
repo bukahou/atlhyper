@@ -70,7 +70,7 @@ export function InsightView({ insight, className = "c12" }: { insight: Insight; 
       className={className}
       action={actions.map(({ a, href }) => (
         <Btn key={a.code + a.target.ref} small href={href}>
-          {fill(ti.actions[a.code], { ref: a.target.ref })}
+          {a.target.name ? fill(ti.actions.view_incident_named, { name: a.target.name }) : fill(ti.actions[a.code], { ref: a.target.ref })}
         </Btn>
       ))}
     >

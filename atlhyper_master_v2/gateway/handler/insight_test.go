@@ -27,7 +27,7 @@ func (f *fakeBuilder) Build(_ context.Context, req insight.Request) (*model.Insi
 func TestInsight_Responses(t *testing.T) {
 	ok := &model.Insight{Scope: "infra", Tone: model.ToneWarn, Headline: model.NewPhrase("infra.ok", map[string]any{"total": 6}),
 		Detail:  []model.Phrase{model.NewPhrase("infra.hardware", map[string]any{"node": "node-03", "part": "disk_await"})},
-		Actions: []model.InsightAction{{Code: "view_capacity", Target: model.InsightTarget{Kind: "capacity"}}}}
+		Actions: []model.InsightAction{{Code: "view_capacity", Target: model.InsightTarget{Kind: "capacity"}}, {Code: "view_incident", Target: model.InsightTarget{Kind: "incident", Ref: "inc-1", Name: "checkout"}}}}
 	for name, c := range map[string]struct {
 		query string
 		b     *fakeBuilder

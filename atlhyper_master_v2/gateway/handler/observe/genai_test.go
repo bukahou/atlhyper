@@ -73,7 +73,8 @@ func TestGenAI_Responses(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s：%d %s", c.path, rec.Code, rec.Body)
 		}
-		contract.AssertResponse(t, http.MethodGet, c.spec, http.StatusOK, rec.Body.Bytes())
+		// 用量页的结论按钮是去看某一次调用，用编号就能定位，不另给名字
+		contract.AssertResponse(t, http.MethodGet, c.spec, http.StatusOK, rec.Body.Bytes(), "insight.actions[].target.name")
 	}
 }
 

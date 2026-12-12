@@ -209,6 +209,11 @@ func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail
 		out.Tone = model.ToneCrit
 	}
 	out.Title = model.NewPhrase(CodeBriefIncidentPlain, map[string]any{"subject": first.SubjectName})
+	if detail != nil && detail.Clearing != nil {
+		// 风险已回落、正在确认：不再说「进行中」，正文第一句写还要多久（秒数由后端给）
+		out.Pill, out.Tone = model.BriefPillClearing, model.ToneWarn
+		out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentClearing, map[string]any{"remainingSeconds": detail.Clearing.RemainingSeconds}))
+	}
 	if detail != nil {
 		since := detail.StartedAt.UTC().Format(time.RFC3339)
 		out.Since = &since

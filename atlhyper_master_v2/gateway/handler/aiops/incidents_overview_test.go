@@ -27,6 +27,7 @@ func TestIncidentsOverview_Responses(t *testing.T) {
 	mttr, prev := 540.0, 720.0
 	full := &model.IncidentsOverview{TZ: "Asia/Tokyo", Active: 1,
 		ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "critical"},
+		ActiveList:  []model.ActiveIncidentRef{{ID: "inc-1", SubjectName: "checkout", Clearing: true, RootIncidentID: "inc-0", RootSubjectName: "db"}},
 		Last7d:      6, Last7dSevere: 1, SevereFrom: "high", MTTRSeconds: &mttr, MTTRPrevWeekSeconds: &prev,
 		MTTR:         model.RecoveryBasis{WindowDays: 7, Measure: model.RecoveryMeasureToRecovery, Closed: 2, Recovering: 3, Ongoing: 1},
 		MTTRPrevWeek: model.RecoveryBasis{WindowDays: 7, Measure: model.RecoveryMeasureToRecovery, Closed: 4},
