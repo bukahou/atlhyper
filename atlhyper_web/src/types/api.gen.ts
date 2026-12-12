@@ -4478,8 +4478,10 @@ export interface components {
             similar: {
                 windowDays: number;
                 count: number;
-                /** @description 平均持续秒数；没有时为 0 */
-                avgDurationS: number;
+                /** @description 一般持续多久（中位数秒数，一起很长的不会把它拉高）；不到 2 起为 null */
+                medianDurationS: number | null;
+                /** @description 最长的一起持续秒数；没有时为 0 */
+                maxDurationS: number;
                 /** @description 最近的几起，新的在前 */
                 recent: {
                     id: string;

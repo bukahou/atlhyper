@@ -1088,10 +1088,13 @@ type RootCauseCount struct {
 // IncidentPattern 历史事件模式
 // IncidentSimilar 同一主体在这起事件开始前 WindowDays 天里出过的事件（不含这一起）
 type IncidentSimilar struct {
-	WindowDays   int                   `json:"windowDays"`
-	Count        int                   `json:"count"`
-	AvgDurationS int64                 `json:"avgDurationS"` // 没有时为 0
-	Recent       []IncidentSimilarItem `json:"recent"`       // 最近的几起，新的在前
+	WindowDays int `json:"windowDays"`
+	Count      int `json:"count"`
+	// MedianDurationS 一般持续多久（中位数，一起很长的不会把它拉高）；不到 2 起为 null。MaxDurationS 最长的一起；没有时为 0。
+	// 时长都是异常持续（到风险回落），旧事件含当时的清除保持期
+	MedianDurationS *int64                `json:"medianDurationS"`
+	MaxDurationS    int64                 `json:"maxDurationS"`
+	Recent          []IncidentSimilarItem `json:"recent"` // 最近的几起，新的在前
 }
 
 // IncidentSimilarItem 以前的一起

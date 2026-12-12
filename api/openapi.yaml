@@ -9564,15 +9564,19 @@ components:
           nullable: true
           description: 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起）；读库失败为 null（页面说读不到，不说成以前没出过）
           additionalProperties: false
-          required: [windowDays, count, avgDurationS, recent]
+          required: [windowDays, count, medianDurationS, maxDurationS, recent]
           properties:
             windowDays:
               type: integer
             count:
               type: integer
-            avgDurationS:
+            medianDurationS:
               type: integer
-              description: 平均持续秒数；没有时为 0
+              nullable: true
+              description: 一般持续多久（中位数秒数，一起很长的不会把它拉高）；不到 2 起为 null
+            maxDurationS:
+              type: integer
+              description: 最长的一起持续秒数；没有时为 0
             recent:
               type: array
               description: 最近的几起，新的在前

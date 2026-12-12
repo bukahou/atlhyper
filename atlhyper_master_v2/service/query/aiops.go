@@ -290,16 +290,14 @@ func (q *AIOpsQuery) similarIncidents(ctx context.Context, detail *aiops.Inciden
 	}
 	sort.Slice(past, func(i, j int) bool { return past[i].StartedAt.After(past[j].StartedAt) })
 	out := &aiops.IncidentSimilar{WindowDays: similarWindowDays, Count: len(past), Recent: []aiops.IncidentSimilarItem{}}
-	var total int64
+	durations := make([]int64, 0, len(past))
 	for i, inc := range past {
-		total += inc.DurationS
+		durations = append(durations, inc.DurationS)
 		if i < similarRecent {
 			out.Recent = append(out.Recent, aiops.IncidentSimilarItem{ID: inc.ID, StartedAt: inc.StartedAt, DurationS: inc.DurationS, Severity: inc.Severity, State: string(inc.State)})
 		}
 	}
-	if len(past) > 0 {
-		out.AvgDurationS = total / int64(len(past))
-	}
+	out.MedianDurationS, out.MaxDurationS = durationSpread(durations)
 	return out
 }
 

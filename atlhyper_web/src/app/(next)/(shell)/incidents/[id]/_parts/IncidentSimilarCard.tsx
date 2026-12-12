@@ -27,7 +27,11 @@ export function IncidentSimilarCard({ detail }: { detail: IncidentDetail }) {
         <Empty>{fill(s.none, { days: x.windowDays })}</Empty>
       ) : (
         <>
-          <p className="sm">{fill(s.summary, { count: x.count, avg: durationLabel(x.avgDurationS, t.ui.incidents.duration) })}</p>
+          <p className="sm">
+            {x.medianDurationS === null
+              ? fill(s.summaryOne, { max: durationLabel(x.maxDurationS, t.ui.incidents.duration) })
+              : fill(s.summary, { count: x.count, median: durationLabel(x.medianDurationS, t.ui.incidents.duration), max: durationLabel(x.maxDurationS, t.ui.incidents.duration) })}
+          </p>
           {x.recent.map((r) => (
             <div key={r.id} className="dep">
               <UiLink href={paths.incident(r.id)} className="mono">{shortDateTime(r.startedAt, now)}</UiLink>

@@ -229,7 +229,10 @@ interface IncidentSimilar {
   windowDays: number;
   count: number;
   /** 平均持续秒数；没有时为 0 */
-  avgDurationS: number;
+  /** 一般持续多久（中位数，后端算）；不到 2 起为 null */
+  medianDurationS: number | null;
+  /** 最长的一起（后端算） */
+  maxDurationS: number;
   /** 最近的几起，新的在前 */
   recent: { id: string; startedAt: string; durationS: number; severity: string; state: string }[];
 }

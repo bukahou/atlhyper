@@ -91,7 +91,7 @@ func TestIncidentSimilar(t *testing.T) {
 	if engine.entity != "shop/deployment/web" || !engine.since.Equal(start.Add(-30*24*time.Hour)) {
 		t.Errorf("按主体、往前 30 天查：%s %v", engine.entity, engine.since)
 	}
-	if s == nil || s.WindowDays != 30 || s.Count != 7 || s.AvgDurationS != 240 || len(s.Recent) != 5 || s.Recent[0].ID != "inc-1" || s.Recent[4].ID != "inc-5" {
+	if s == nil || s.WindowDays != 30 || s.Count != 7 || s.MedianDurationS == nil || *s.MedianDurationS != 240 || s.MaxDurationS != 420 || len(s.Recent) != 5 || s.Recent[0].ID != "inc-1" || s.Recent[4].ID != "inc-5" {
 		t.Fatalf("以前的 7 起、最近 5 起新的在前：%+v", s)
 	}
 

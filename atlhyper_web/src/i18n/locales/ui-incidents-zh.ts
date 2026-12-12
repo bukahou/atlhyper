@@ -348,7 +348,7 @@ export const incidentsZh = {
       plan_failed_capture: "没抓到剖析：{object}",
     } as Record<string, string>,
   },
-  similar: { title: "以前出过类似的", aside: "同一对象 · 往前 {days} 天", summary: "这个对象出过 {count} 起，平均持续 {avg}。最近的：", none: "往前 {days} 天里这个对象没出过事件。", unavailable: "读不到这个对象以前的事件。" },
+  similar: { title: "以前出过类似的", aside: "同一对象 · 往前 {days} 天", summary: "这个对象出过 {count} 起，一般持续 {median}，最长 {max}。最近的：", summaryOne: "这个对象出过 1 起，持续 {max}。", none: "往前 {days} 天里这个对象没出过事件。", unavailable: "读不到这个对象以前的事件。" },
   duration: { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", hOnly: "{h} 小时", d: "{d} 天 {h} 小时", dOnly: "{d} 天" },
   coGroup: {
     title: "同一时刻一起出问题",
