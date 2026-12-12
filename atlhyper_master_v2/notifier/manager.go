@@ -52,6 +52,7 @@ type Manager struct {
 	k8sEvents *source.K8sEventSource
 
 	receivers receiverReader
+	settings  pipeline.Repos // 读策略、规则、接收人（说明这起事件适用的通知策略用）
 	renderer  *template.AlertRenderer
 	sender    pipeline.Sender
 }
@@ -98,6 +99,7 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 			CheckInterval: cfg.K8sEventCheckInterval,
 		}),
 		receivers: cfg.Repos.Receivers,
+		settings:  cfg.Repos,
 		renderer:  renderer,
 		sender:    sender,
 	}, nil

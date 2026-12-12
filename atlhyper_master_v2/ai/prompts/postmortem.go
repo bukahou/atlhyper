@@ -15,6 +15,7 @@ const postmortemSystem = `你是 AtlHyper 的复盘起草助手。事件已经�
 - 根因：以调查结论为准；没有调查结论时根据证据给出最可能的原因，并说明依据
 - 怎么恢复的：看时间线与「这起事件里的方案」—— 有人认领、批准并执行了方案的，写谁在什么时候做了什么、方案的结果（达标或改回）；都没有才写是自己恢复的
 - 可以更好的：看四个时间里哪一段慢（发现、通知、接手、恢复），对应写改进
+- 通知那一段先对照[通知策略]：策略本来就不发的变化（如只到警告）不算通知慢，从策略上会发的那次变化算起再看；觉得策略本身该改时，写成对策略的建议
 - 后续要做的：具体到能交给一个人去做的事，最多 %[1]d 条
 - 证据已经够用时不必再查；需要补查时每轮最多调用 %[2]d 个工具
 
@@ -35,8 +36,9 @@ type PostmortemTimes struct {
 	Detect, Notify, Ack, Recover *int64
 }
 
-// BuildPostmortemUserPrompt 复盘起草的用户消息：事件证据 + 四个时间 + 调查结论（已写成给人读的几行，没有为空串）
-func BuildPostmortemUserPrompt(ctx *IncidentPromptContext, times PostmortemTimes, findings string) string {
+// BuildPostmortemUserPrompt 复盘起草的用户消息：事件证据 + 四个时间 + 这起事件适用的通知策略（从通知的实际配置渲染，
+// 读不到为 nil）+ 调查结论（已写成给人读的几行，没有为空串）
+func BuildPostmortemUserPrompt(ctx *IncidentPromptContext, times PostmortemTimes, findings string, policy []string) string {
 	var b strings.Builder
 	b.WriteString("请为以下已经恢复的事件起草复盘:\n\n")
 	b.WriteString(renderIncidentEvidence(ctx))
@@ -57,6 +59,13 @@ func BuildPostmortemUserPrompt(ctx *IncidentPromptContext, times PostmortemTimes
 		} else {
 			fmt.Fprintf(&b, "- %s：%s\n", row.name, secondsText(*row.v))
 		}
+	}
+	b.WriteString("\n[通知策略（这起事件适用的：哪些变化会发通知、什么时候发）]\n")
+	if len(policy) == 0 {
+		b.WriteString("读不到这起事件适用的通知策略。\n")
+	}
+	for _, line := range policy {
+		fmt.Fprintf(&b, "- %s\n", line)
 	}
 	b.WriteString("\n[调查结论]\n")
 	if findings == "" {

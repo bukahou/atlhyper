@@ -46,7 +46,7 @@ func TestContextHasEntryPath(t *testing.T) {
 
 	background := prompts.BuildBackgroundPrompt(pc)
 	deep := prompts.BuildAnalysisUserPrompt(pc)
-	postmortem := prompts.BuildPostmortemUserPrompt(pc, prompts.PostmortemTimes{}, "")
+	postmortem := prompts.BuildPostmortemUserPrompt(pc, prompts.PostmortemTimes{}, "", nil)
 	for _, want := range []string{"## 从外面到这个入口经过的组件", "shop.example.com", "Deployment edge/tunnel", "公网流量先经过它", "所有从外面进来的入口都经过", "gw/main"} {
 		for name, text := range map[string]string{"后台分析": background.User, "深度分析": deep, "复盘": postmortem} {
 			if !strings.Contains(text, want) {

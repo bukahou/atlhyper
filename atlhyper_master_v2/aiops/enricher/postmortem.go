@@ -132,7 +132,7 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 		IncidentID:   incidentID,
 		SystemPrompt: prompts.BuildPostmortemPrompt(model.MaxPostmortemItems, ai.MaxToolCallsPerRound, PostmortemToolName),
 		UserPrompt: e.forModel(prompts.BuildPostmortemUserPrompt(ev.promptContext(0), prompts.PostmortemTimes{
-			Detect: times.DetectSeconds, Notify: times.NotifySeconds, Ack: times.AckSeconds, Recover: times.RecoverSeconds}, findings) +
+			Detect: times.DetectSeconds, Notify: times.NotifySeconds, Ack: times.AckSeconds, Recover: times.RecoverSeconds}, findings, e.notifyPolicyLines(ctx, ev.incident.ClusterID, ev.incident.Severity)) +
 			e.writingLanguageLine(ctx)),
 		MaxRounds: postmortemMaxRounds,
 		Allow:     e.analysisAllow,
@@ -150,6 +150,19 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 		return nil, fmt.Errorf("%w：没有交复盘稿（%d 次工具调用）", ai.ErrNoReport, result.ToolCalls)
 	}
 	return &model.DraftedPostmortem{Sections: got.Sections, ActionItems: got.items(), Model: result.Model}, nil
+}
+
+// notifyPolicyLines 这起事件适用的通知策略；没接上或读不到时为 nil（用户消息里写明读不到）
+func (e *Enricher) notifyPolicyLines(ctx context.Context, clusterID, severity string) []string {
+	if e.notifyPolicy == nil {
+		return nil
+	}
+	lines, err := e.notifyPolicy.DescribeIncidentPolicy(ctx, clusterID, severity)
+	if err != nil {
+		log.Warn("读取通知策略失败，复盘材料里写明读不到", "cluster", clusterID, "err", err)
+		return nil
+	}
+	return lines
 }
 
 // latestFindings 最近一次带结构化结论的深度分析，写成给人读的几行（⛔ 不给 JSON：字段名会被抄进复盘正文）；没有为空串

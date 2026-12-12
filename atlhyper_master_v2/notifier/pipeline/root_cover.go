@@ -17,6 +17,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 
+// RootCoverPolicy 源头覆盖写成给人读的一句（起草复盘等给模型的材料用，与上面的做法是同一件事）
+const RootCoverPolicy = "归在源头事件下面的受影响事件不单独发：列在源头那条的影响范围里，源头恢复时写出它们是否已一并恢复；只有它自己在源头恢复之后的新变化才单独发"
+
 // heldByRoot 这条告警此刻是否被它归到的源头压住。源头的告警在持续且已通知过人时，记下它已由源头覆盖
 func (p *AlertPipeline) heldByRoot(state *alertState) bool {
 	link, ok := p.inhibitors[state.alert.Fingerprint]
