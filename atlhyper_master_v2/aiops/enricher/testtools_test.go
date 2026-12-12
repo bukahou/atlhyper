@@ -157,3 +157,37 @@ func lineDiff(got, want string) string {
 	}
 	return b.String()
 }
+
+// 名单里的注解前缀：调查上下文的快照里（含主体自己所在命名空间的对象）命中的注解去掉、不命中的与被换掉的镜像照留；
+// 名单为空时两个注解都在（阳性对照）
+func TestIncidentContextDropsTestToolAnnotations(t *testing.T) {
+	const toolKey, keepKey = "testing.example.com/exp-1-pod-failure-app-normal-image", "example.com/keep"
+	annotate := func(l testtools.List) *incidentEvidence {
+		e, id := evidenceEnricher(l, false)
+		store := e.store.(*snapshotStore)
+		store.snap.Pods[0].Annotations = map[string]string{toolKey: "registry.example.com/app:1.0", keepKey: "k"}
+		store.snap.Pods[0].Containers[0].Image = "registry.example.com/pause:3"
+		ev, err := e.assembleIncidentContext(context.Background(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p := e.buildPromptWithTruncation(ev); strings.Contains(p.System+p.User, toolKey) {
+			t.Errorf("上下文里有测试工具的注解")
+		}
+		return ev
+	}
+	// 主体自己的命名空间在名单里（手动调查名单里的事件）：命名空间按例外保留，注解照样去掉
+	l := testtools.List{Namespaces: testtools.Namespaces{"default"}, AnnotationPrefixes: testtools.AnnotationPrefixes{"testing.example.com/"}}
+	ev := annotate(l)
+	if len(ev.snapshot.Pods) != 1 {
+		t.Fatalf("主体所在命名空间的 Pod 应留下：%d", len(ev.snapshot.Pods))
+	}
+	ann := ev.snapshot.Pods[0].Annotations
+	if _, ok := ann[toolKey]; ok || ann[keepKey] != "k" || ev.snapshot.Pods[0].Containers[0].Image != "registry.example.com/pause:3" {
+		t.Errorf("快照：命中的应去掉、不命中的与镜像应留下：%v %s", ann, ev.snapshot.Pods[0].Containers[0].Image)
+	}
+	empty := annotate(testtools.List{})
+	if ann := empty.snapshot.Pods[0].Annotations; ann[toolKey] == "" || ann[keepKey] == "" {
+		t.Errorf("阳性对照：名单为空时两个注解都在：%v", ann)
+	}
+}

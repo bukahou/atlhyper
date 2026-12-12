@@ -14,7 +14,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/truncate"
-	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/testtools"
 )
 
@@ -157,13 +156,13 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 		b.egress.record(ctx, c.Channel, call.Name, rec.Redactions)
 		return finish(nil, err, access.Sensitivity, false)
 	}
-	// 名单里的条目从结果里去掉；结果本身就是名单里的对象时按查不到回答
-	out, hiddenRows, whole := toolkit.HideTestTools(out, inv.Hidden)
+	// 名单里的条目与命中的注解从结果里去掉；结果本身就是名单里的对象时按查不到回答
+	out, hidden, whole := toolkit.HideTestTools(out, inv.Hidden)
 	if whole {
 		return finish(nil, fmt.Errorf("%w：%s", toolkit.ErrNotFound, call.Name), access.Sensitivity, false)
 	}
-	if hiddenRows > 0 {
-		inv.RecordNarrowed(command.Narrowing{Rows: hiddenRows})
+	if !hidden.IsZero() {
+		inv.RecordNarrowed(hidden)
 	}
 	res := &Result{ForModel: out, Refs: resolved.Refs, Access: access, Label: label, Narrowed: inv.Narrowed(),
 		Keep: retentionFor(p, access.Sensitivity, label, b.view.ContentRetention)}

@@ -216,17 +216,19 @@ type AppConfig struct {
 
 // TestToolsConfig 测试工具名单（默认空 = 什么也不命中）：名单里命名空间的对象照常检测与展示，但不交给 AtlHyper 自己的 AI
 // （对话、深度分析、后台摘要、复盘；MCP 不在此列），主体在其中的事件不自动调查、不自动起草复盘；
-// 来源命中的 K8s 事件不落库、不通知、不交给 AI、检测不读
+// 来源命中的 K8s 事件不落库、不通知、不交给 AI、检测不读；键命中注解前缀的注解不交给 AI（对象本身照常）
 type TestToolsConfig struct {
 	// Namespaces 逗号分隔的命名空间名，如 example-testing,example-tools
 	Namespaces testtools.Namespaces `env:"MASTER_TESTTOOL_NAMESPACES"`
 	// EventAPIPrefixes 逗号分隔的 API 组前缀（「API 组名/」），按 K8s 事件的 involvedObject.apiVersion 前缀比
 	EventAPIPrefixes testtools.EventAPIPrefixes `env:"MASTER_TESTTOOL_EVENT_API_PREFIXES"`
+	// AnnotationPrefixes 逗号分隔的注解键前缀（「前缀段/」或「前缀段/名字开头」）：测试工具写在目标对象上的注解，交给 AI 的对象上去掉这些键
+	AnnotationPrefixes testtools.AnnotationPrefixes `env:"MASTER_TESTTOOL_ANNOTATION_PREFIXES"`
 }
 
 // List 名单本身
 func (c TestToolsConfig) List() testtools.List {
-	return testtools.List{Namespaces: c.Namespaces, EventAPIPrefixes: c.EventAPIPrefixes}
+	return testtools.List{Namespaces: c.Namespaces, EventAPIPrefixes: c.EventAPIPrefixes, AnnotationPrefixes: c.AnnotationPrefixes}
 }
 
 // GlobalConfig 全局配置实例

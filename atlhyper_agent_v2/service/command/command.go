@@ -378,7 +378,8 @@ func (s *commandService) handleGetSecret(ctx context.Context, cmd *command.Comma
 //   - involved_name: 事件关联资源名称 (get_events 时使用)
 //
 // 动态查询只有来源 AI 能发（command.CheckSource）：结果按 command 包的名单收窄（aiscope.go）——
-// get / describe 的对象去掉 last-applied 注解与容器终止信息的文字；list / get_events 去掉系统命名空间（与指令带来的测试工具名单）的行。
+// get / describe 的对象去掉 last-applied 注解与容器终止信息的文字；list / get_events 去掉系统命名空间（与指令带来的测试工具名单）的行；
+// 指令带来的名单里有注解前缀时，各动作的结果都去掉命中的注解。
 // 返回去掉了什么（只计数）
 func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command) (string, command.Narrowing, error) {
 	var narrowed command.Narrowing
@@ -388,7 +389,7 @@ func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command
 		LabelSelector string `json:"label_selector"`
 		InvolvedKind  string `json:"involved_kind"`
 		InvolvedName  string `json:"involved_name"`
-		// Hidden Master 的测试工具名单（只在交给 Master 自己的 AI 时带）：list / get_events 的结果再去掉这些行
+		// Hidden Master 的测试工具名单（只在交给 Master 自己的 AI 时带）：list / get_events 的结果再去掉这些行，各动作的结果去掉命中的注解
 		Hidden testtools.List `json:"hidden"`
 	}
 	if err := s.parseParams(cmd.Params, &params); err != nil {
@@ -455,6 +456,12 @@ func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command
 			return "", command.Narrowing{}, fmt.Errorf("narrow dynamic object: %w", err)
 		}
 	}
+	// 名单里的注解前缀：对象与列表里命中的注解去掉（排表格之前；名单没有注解前缀时原样）
+	var annotations int
+	if out, annotations, err = command.DropHiddenAnnotations(out, params.Hidden); err != nil {
+		return "", command.Narrowing{}, fmt.Errorf("narrow dynamic annotations: %w", err)
+	}
+	narrowed.Fields += annotations
 
 	// list 转为表格摘要（大幅压缩体积）
 	if params.Command == "list" {

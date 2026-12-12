@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"strings"
 
+	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/testtools"
 )
 
 // 测试工具名单在交给 AtlHyper 自己的 AI 的结构化数据上的规则（只在这一处；工具结果与调查上下文的快照共用）：
-// 名单命名空间里的对象、来源命中名单前缀的 K8s 事件去掉。按 JSON 结构判（字段名 + 键的命名空间段），⛔ 不按文本找词。
+// 名单命名空间里的对象、来源命中名单前缀的 K8s 事件去掉；对象上键命中注解前缀的注解去掉（对象本身照留）。
+// 按 JSON 结构判（字段名 + 键的命名空间段），⛔ 不按文本找词。
 
 // namespaceFields 值是命名空间名的字段
 var namespaceFields = []string{"namespace", "subjectNamespace", "involvedNamespace", "targetNamespace", "claimRefNamespace", "namespaceName", "k8s.namespace.name"}
@@ -25,48 +27,50 @@ var eventSourceFields = []string{"involvedObject", "regarding"}
 // namespaceListFields 值是「命名空间本身」的列表：其中名字在名单里的那一项去掉
 var namespaceListFields = []string{"namespaces"}
 
-// HideTestTools 去掉 JSON 文本里属于名单的条目；返回处理后的文本、去掉了几处、整份本身是不是名单里的对象。
-// 名单为空或不是 JSON 时原样
-func HideTestTools(text string, l testtools.List) (string, int, bool) {
+// HideTestTools 去掉 JSON 文本里属于名单的条目与命中注解前缀的注解；返回处理后的文本、去掉了什么（条目计 Rows、注解计 Fields）、
+// 整份本身是不是名单里的对象。名单为空或不是 JSON 时原样
+func HideTestTools(text string, l testtools.List) (string, command.Narrowing, bool) {
+	var n command.Narrowing
 	if l.IsEmpty() {
-		return text, 0, false
+		return text, n, false
 	}
 	var root any
 	if err := json.Unmarshal([]byte(text), &root); err != nil {
-		return text, 0, false
+		return text, n, false
 	}
 	if m, ok := root.(map[string]any); ok && objectHidden(m, l) {
-		return "", 0, true
+		return "", n, true
 	}
-	root, dropped := pruneHidden(root, "", l)
-	if dropped == 0 {
-		return text, 0, false
+	n.Fields = l.DropAnnotations(root)
+	root, n.Rows = pruneHidden(root, "", l)
+	if n.IsZero() {
+		return text, n, false
 	}
 	b, err := json.Marshal(root)
 	if err != nil {
-		return text, 0, false
+		return text, command.Narrowing{}, false
 	}
-	return string(b), dropped, false
+	return string(b), n, false
 }
 
-// HideTestToolsIn 一个结构体（如集群快照）按同一条规则去掉名单里的条目，返回去掉后的副本与去掉了几处；名单为空或没去掉什么时返回 src 本身
-func HideTestToolsIn[T any](src *T, l testtools.List) (*T, int) {
+// HideTestToolsIn 一个结构体（如集群快照）按同一条规则去掉名单里的条目与命中的注解，返回去掉后的副本与去掉了什么；名单为空或没去掉什么时返回 src 本身
+func HideTestToolsIn[T any](src *T, l testtools.List) (*T, command.Narrowing) {
 	if src == nil || l.IsEmpty() {
-		return src, 0
+		return src, command.Narrowing{}
 	}
 	b, err := json.Marshal(src)
 	if err != nil {
-		return src, 0
+		return src, command.Narrowing{}
 	}
-	out, dropped, _ := HideTestTools(string(b), l)
-	if dropped == 0 {
-		return src, 0
+	out, n, _ := HideTestTools(string(b), l)
+	if n.IsZero() {
+		return src, n
 	}
 	var copied T
 	if err := json.Unmarshal([]byte(out), &copied); err != nil {
-		return src, 0
+		return src, command.Narrowing{}
 	}
-	return &copied, dropped
+	return &copied, n
 }
 
 // pruneHidden 递归去掉数组里属于名单的条目、以名单命名空间为键的表项；parent 是这个值所在的字段名

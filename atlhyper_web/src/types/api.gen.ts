@@ -7510,7 +7510,7 @@ export interface components {
         AINarrowed: {
             /** @description 日志里名单外的属性（请求头、完整网址、SQL 语句、用户信息、堆栈等） */
             attributes: number;
-            /** @description 资源对象里不交给 AI 的字段（last-applied 注解、容器终止信息的文字） */
+            /** @description 资源对象里不交给 AI 的字段（last-applied 注解、容器终止信息的文字、测试工具名单里注解前缀命中的注解） */
             fields: number;
             /** @description 不带命名空间的列表里系统命名空间的行 */
             rows: number;
