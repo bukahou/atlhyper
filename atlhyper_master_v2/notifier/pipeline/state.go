@@ -22,6 +22,9 @@ type alertState struct {
 	notifyCount          int
 	suppressedBy         string
 	silencedBy           int64
+	// rootCovered 归在源头下面时已由源头的通知覆盖（或在那时已经结束）：不再被源头压住后，之前的变化也不单独补发。
+	// 落库为 suppressedBy = root-covered；自己的新变化清掉它
+	rootCovered bool
 	// 反复的合并（见 reoccur.go）：这一轮反复的次数、最近一次发「反复出现」的时刻、恢复通知压到何时、这次结束后不再有通知的时刻
 	reoccurrences     int
 	reoccurNotifiedAt time.Time
@@ -79,6 +82,8 @@ func stateFromRow(row *database.NotifyAlert) *alertState {
 		notifyCount:          row.NotifyCount,
 		suppressedBy:         row.SuppressedBy,
 		silencedBy:           row.SilencedBy,
+		// 重启前被源头压住的：关联要等引擎重新发来，这之前不当成刚放出来的补发
+		rootCovered: row.SuppressedBy == SuppressedByRootCovered || row.SuppressedBy == SuppressedByRootIncident,
 	}
 	if row.LastNotifiedAt != nil {
 		state.lastNotifiedAt = *row.LastNotifiedAt

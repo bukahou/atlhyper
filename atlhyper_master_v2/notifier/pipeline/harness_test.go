@@ -103,6 +103,31 @@ type harness struct {
 	clock  *fakeClock
 	sender *fakeSender
 	p      *AlertPipeline
+	// incidents 事件的当前状态（假的）：事件号 → 状态；没登记的读作不存在
+	incidents *fakeIncidents
+}
+
+// fakeIncidents 假的事件状态读取
+type fakeIncidents struct {
+	mu     sync.Mutex
+	states map[string]string
+}
+
+func (f *fakeIncidents) GetByID(_ context.Context, id string) (*database.AIOpsIncident, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	state, ok := f.states[id]
+	if !ok {
+		return nil, nil
+	}
+	return &database.AIOpsIncident{ID: id, State: state}, nil
+}
+
+// setIncidentState 登记事件的当前状态（warning / incident / recovery / stable）
+func (h *harness) setIncidentState(id, state string) {
+	h.incidents.mu.Lock()
+	defer h.incidents.mu.Unlock()
+	h.incidents.states[id] = state
 }
 
 func newHarness(t *testing.T) *harness {
@@ -117,7 +142,7 @@ func newHarness(t *testing.T) *harness {
 	t.Cleanup(func() { db.Conn.Close() })
 	repo.Init(db, sqlite.NewDialect())
 
-	h := &harness{t: t, db: db, clock: &fakeClock{current: testStart}, sender: &fakeSender{}}
+	h := &harness{t: t, db: db, clock: &fakeClock{current: testStart}, sender: &fakeSender{}, incidents: &fakeIncidents{states: map[string]string{}}}
 	h.p = h.newPipeline()
 	return h
 }
@@ -131,6 +156,7 @@ func (h *harness) newPipeline() *AlertPipeline {
 		Repos: Repos{
 			Policy: h.db.NotifyPolicy, Alerts: h.db.NotifyAlert, Deliveries: h.db.NotifyDelivery,
 			Receivers: h.db.NotifyReceiver, Rules: h.db.NotifyRule, Silences: h.db.NotifySilence, Notices: h.db.NotifyNotice,
+			Incidents: h.incidents,
 		},
 		Sender:   h.sender,
 		Renderer: renderer,

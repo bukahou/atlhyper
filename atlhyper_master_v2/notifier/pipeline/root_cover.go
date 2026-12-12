@@ -1,0 +1,127 @@
+// atlhyper_master_v2/notifier/pipeline/root_cover.go
+// 源头覆盖：归到源头下面的告警由源头那一条代为通知。
+//
+//   - 压住：源头的告警在持续时，组员不单独发；组员的反复（只到警告）只要还归在一个进行中的源头下面就不单独发，
+//     源头还没升级时也一样（源头升级后它在源头那条的影响范围里）
+//   - 放出：不再归在持续中的源头下面时，先核对一次 —— 源头发过通知（它已在影响范围里），或组员自己已经不在进行
+//     （进入恢复观察或关闭），之前的变化都不再单独补发（root-covered）；只有组员自己的新变化（升级成事件、严重度升高、
+//     结束后再开一轮）才单独发。源头从没发过通知、组员仍在进行的，照旧按新告警发出
+//   - 源头的恢复通知写出归到它下面的受影响主体现在怎样：已一并恢复的、仍未恢复的
+package pipeline
+
+import (
+	"sort"
+	"strings"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/notifier/alert"
+)
+
+// heldByRoot 这条告警此刻是否被它归到的源头压住。源头的告警在持续且已通知过人时，记下它已由源头覆盖
+func (p *AlertPipeline) heldByRoot(state *alertState) bool {
+	link, ok := p.inhibitors[state.alert.Fingerprint]
+	if !ok {
+		return false
+	}
+	if root := p.alerts[link.root]; root != nil && root.alert.Status == alert.StatusFiring {
+		if root.announced() {
+			state.rootCovered = true
+		}
+		return true
+	}
+	// 源头还没有在持续的告警（只到警告）：反复算在源头里；组员自己升级成了事件照常发
+	return state.alert.Kind == alert.KindFlapping
+}
+
+// coveredByRoot 不再被源头压住之后，之前的变化是否仍不单独发。
+// 刚从源头下面放出来时核对组员自己的当前状态：已经不在进行的不补发
+func (p *AlertPipeline) coveredByRoot(state *alertState) bool {
+	if state.rootCovered {
+		return true
+	}
+	if state.suppressedBy != SuppressedByRootIncident {
+		return false
+	}
+	if active, known := p.incidentActive(state.alert.Detail(alert.DetailIncidentID)); known && !active {
+		state.rootCovered = true
+		return true
+	}
+	return false
+}
+
+// incidentActive 事件此刻是否还在进行（警告 / 事件中）；读不到（没配、没有这一起、读库失败）时 known 为假
+func (p *AlertPipeline) incidentActive(incidentID string) (active, known bool) {
+	if p.repos.Incidents == nil || incidentID == "" {
+		return false, false
+	}
+	ctx, cancel := p.storeContext()
+	defer cancel()
+	row, err := p.repos.Incidents.GetByID(ctx, incidentID)
+	if err != nil {
+		log.Warn("读取事件的当前状态失败", "incident", incidentID, "err", err)
+		return false, false
+	}
+	if row == nil {
+		return false, false
+	}
+	return row.State == string(aiops.StateWarning) || row.State == string(aiops.StateIncident), true
+}
+
+// rememberImpact 记下归到源头下面过的受影响事件（源头恢复时写影响对象用；关联解除后仍记着）
+func (p *AlertPipeline) rememberImpact(update linkUpdate) {
+	impacts := p.rootImpacts[update.root]
+	if impacts == nil {
+		impacts = map[string]string{}
+		p.rootImpacts[update.root] = impacts
+	}
+	if update.subject != "" || impacts[update.child] == "" {
+		impacts[update.child] = update.subject
+	}
+}
+
+// noteImpactOutcome 源头的恢复要发出：按受影响事件此刻的状态写进告警详情（发出与重试都按详情渲染）
+func (p *AlertPipeline) noteImpactOutcome(state *alertState) {
+	impacts := p.rootImpacts[state.alert.Fingerprint]
+	if len(impacts) == 0 || p.repos.Incidents == nil {
+		return
+	}
+	var recovered, ongoing, unknown []string
+	for child, subject := range impacts {
+		incidentID := strings.TrimPrefix(child, alert.IncidentFingerprint(""))
+		if subject == "" {
+			subject = incidentID
+		}
+		switch active, known := p.incidentActive(incidentID); {
+		case !known:
+			unknown = append(unknown, subject)
+		case active:
+			ongoing = append(ongoing, subject)
+		default:
+			recovered = append(recovered, subject)
+		}
+	}
+	details := state.alert.Details
+	for key, subjects := range map[string][]string{
+		alert.DetailImpactRecovered: recovered, alert.DetailImpactOngoing: ongoing, alert.DetailImpactUnknown: unknown,
+	} {
+		sort.Strings(subjects)
+		details = withDetail(details, key, strings.Join(subjects, ","))
+	}
+	state.alert.Details = details
+}
+
+// pruneRootImpacts 源头的告警不在了、也没有关联指向它：它的影响记录没用了
+func (p *AlertPipeline) pruneRootImpacts() {
+	if len(p.rootImpacts) == 0 {
+		return
+	}
+	linked := map[string]bool{}
+	for _, link := range p.inhibitors {
+		linked[link.root] = true
+	}
+	for root := range p.rootImpacts {
+		if p.alerts[root] == nil && !linked[root] {
+			delete(p.rootImpacts, root)
+		}
+	}
+}

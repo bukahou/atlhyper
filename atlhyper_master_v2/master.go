@@ -464,6 +464,7 @@ func NewMaster() (*Master, error) {
 		Repos: pipeline.Repos{
 			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
 			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence, Notices: db.NotifyNotice,
+			Incidents: db.AIOpsIncident,
 		},
 		SMTP:                   db.NotifySMTP,
 		Events:                 db.Event,
