@@ -9299,7 +9299,7 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, peakRiskLevel, riskBasis]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, peakRiskLevel, riskBasis, clearing]
       properties:
         id:
           type: string
@@ -9343,6 +9343,11 @@ components:
           type: string
           enum: ["", recovered, stale]
           description: 空串未关闭 / 恢复观察期满 / 失联
+        clearing:
+          nullable: true
+          description: 还在警告 / 事件中、但风险已降到清除门槛以下、正在等保持期（「已回落，确认中」）；其余为 null。有它时出问题的时长只算到回落
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentClearing'
         durationS:
           type: integer
           description: 异常持续秒数：开始 → 风险回落（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件到进入恢复观察）；还在异常中的算到现在
@@ -9530,7 +9535,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds]
       properties:
         recurRule:
           type: string
@@ -9586,6 +9591,11 @@ components:
                     type: string
                   state:
                     type: string
+        actualRecovery:
+          nullable: true
+          description: 服务实际恢复（按当前快照）：风险已回落（确认中、恢复观察中或已关闭）时给；还在异常中为 null
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentActualRecovery'
         verdict:
           $ref: '#/components/schemas/AIOpsIncidentVerdict'
         id:
@@ -9627,6 +9637,11 @@ components:
         closeReason:
           type: string
           enum: ["", recovered, stale]
+        clearing:
+          nullable: true
+          description: 还在警告 / 事件中、但风险已降到清除门槛以下、正在等保持期（「已回落，确认中」）；其余为 null。有它时出问题的时长只算到回落
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentClearing'
         durationS:
           type: integer
           description: 异常持续秒数：开始 → 风险回落（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件到进入恢复观察）；还在异常中的算到现在
@@ -16071,7 +16086,7 @@ components:
           enum: [incident, calm]
         pill:
           type: string
-          enum: [incident, all_clear, watch, unknown]
+          enum: [incident, clearing, all_clear, watch, unknown]
           description: 左上徽章说哪一种（与标题、色调同一个判断）：incident 事件进行中；all_clear 一切正常；watch 没有事件，但有异常信号或有入口没达标；unknown 读不到事件汇总，不知道有没有事件
         since:
           type: string
@@ -16214,6 +16229,36 @@ components:
           description: 这一轮的各段（从早到晚）
           items:
             $ref: '#/components/schemas/ChainRoundSegment'
+    AIOpsIncidentClearing:
+      type: object
+      additionalProperties: false
+      required: [since, confirmAt, remainingSeconds]
+      properties:
+        since:
+          type: string
+          format: date-time
+          description: 风险降到清除门槛以下的时刻（异常到此结束）
+        confirmAt:
+          type: string
+          format: date-time
+          description: 保持到这一刻仍没回升就进入恢复观察
+        remainingSeconds:
+          type: integer
+          description: 出接口时距 confirmAt 还有几秒（不小于 0）
+    AIOpsIncidentActualRecovery:
+      type: object
+      additionalProperties: false
+      required: [at, basis]
+      properties:
+        at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 主体对象再次就绪的时刻（快照里就绪条件给的，落在这一轮异常期间才算）；拿不到为 null
+        basis:
+          type: string
+          enum: ['', pod_ready, pods_ready]
+          description: pod_ready = Pod 就绪；pods_ready = 工作负载名下的 Pod 都就绪、取最后一个；拿不到为空串
     ChainRoundSegment:
       type: object
       additionalProperties: false
@@ -16377,13 +16422,33 @@ components:
     IncidentsOverview:
       type: object
       additionalProperties: false
-      required: [tz, active, activeFirst, last7d, last7dSevere, severeFrom, mttrSeconds, mttrPrevWeekSeconds, mttr, mttrPrevWeek, lastResolvedAt, recurring, daily]
+      required: [tz, active, activeList, activeFirst, last7d, last7dSevere, severeFrom, mttrSeconds, mttrPrevWeekSeconds, mttr, mttrPrevWeek, lastResolvedAt, recurring, daily]
       properties:
         tz:
           type: string
         active:
           type: integer
           description: 仍在异常中的（warning / incident）
+        activeList:
+          type: array
+          description: 仍在异常中的每一起（按开始从早到晚）；挂在源头下的带上源头
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, subjectName, clearing, rootIncidentId, rootSubjectName]
+            properties:
+              id:
+                type: string
+              subjectName:
+                type: string
+              clearing:
+                type: boolean
+                description: 风险已回落、正在确认
+              rootIncidentId:
+                type: string
+                description: 挂在哪一起源头下；不是组员为空串
+              rootSubjectName:
+                type: string
         activeFirst:
           type: object
           nullable: true
@@ -18725,6 +18790,8 @@ components:
       - incidents.quiet_week
       - incidents.mttr
       - incidents.recurring
+      - incidents.clearing
+      - incidents.member
       - ask.error_budget
       - ask.happened_before
       - ask.how_to_fix
@@ -18737,6 +18804,7 @@ components:
       - brief.calm_ingress
       - brief.incident_members
       - brief.incident_more
+      - brief.incident_clearing
       - brief.incident_plain
       - brief.incident_restarts
       - brief.incident_root
@@ -18954,6 +19022,9 @@ components:
               type: string
             ref:
               type: string
+            name:
+              type: string
+              description: 按钮上写的对象名（ref 是编号、不便给人看时给，如事件按主体名）
     NodeDetailResponse:
       type: object
       additionalProperties: false

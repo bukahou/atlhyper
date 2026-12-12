@@ -8,7 +8,7 @@ import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import type { components } from "@/types/api.gen";
 import type { IncidentImpact, IncidentSignal } from "@/types/incident-view";
 import { shortDateTime } from "@/ui/format/time";
-import { activeDurationText, type DurationUnits } from "@/ui/incidents/format";
+import { activeDurationText, durationLabel, type DurationUnits } from "@/ui/incidents/format";
 
 /** 把模板里的 {key} 换成对应的值；没提供的占位原样保留，方便发现漏填 */
 export function fillTemplate(template: string, values: Record<string, string | number>): string {
@@ -166,6 +166,8 @@ interface VerdictMetaSource {
   roundFirstEpisode: number;
   escalatedAt: string | null;
   recurrence: number;
+  /** 风险已回落、正在确认（后端给，还要等几秒也由后端给） */
+  clearing?: { remainingSeconds: number } | null;
 }
 
 /**
@@ -182,8 +184,11 @@ export function verdictMetaParts(
   const ongoing = incident.state === "warning" || incident.state === "incident";
   // 时长与日期与列表、时间线同一种写法
   const duration = activeDurationText(incident, durationText, texts.episodesSum);
+  const first = incident.clearing
+    ? fillTemplate(texts.clearingFor, { duration, remaining: durationLabel(incident.clearing.remainingSeconds, durationText) })
+    : fillTemplate(ongoing ? texts.ongoingFor : texts.lastedFor, { duration });
   return [
-    fillTemplate(ongoing ? texts.ongoingFor : texts.lastedFor, { duration }),
+    first,
     fillTemplate(texts.startedAtShort, { time: shortDateTime(incident.startedAt, now) }),
     // 这一轮只有最后一段、或从事件开始起时，与「开始」「最后一段」重复，不写
     ...(incident.roundFirstEpisode > 1 && incident.roundFirstEpisode < incident.episodes

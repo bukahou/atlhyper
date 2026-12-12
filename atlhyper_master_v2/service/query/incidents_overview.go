@@ -5,6 +5,8 @@ package query
 import (
 	"context"
 	"math"
+	"slices"
+	"sort"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -88,13 +90,22 @@ func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stat
 			}
 		}
 	}
+	out.ActiveList = []model.ActiveIncidentRef{}
+	active = slices.Clone(active)
+	sort.SliceStable(active, func(i, j int) bool { return active[i].StartedAt.Before(active[j].StartedAt) })
 	for _, inc := range active {
 		out.Active++
 		if out.ActiveFirst == nil || inc.StartedAt.Before(firstAt) {
 			out.ActiveFirst = &model.IncidentRefSummary{ID: inc.ID, SubjectName: inc.SubjectName, Severity: inc.Severity}
 			firstAt = inc.StartedAt
 		}
+		ref := model.ActiveIncidentRef{ID: inc.ID, SubjectName: inc.SubjectName, Clearing: inc.Clearing != nil, RootIncidentID: inc.RootIncidentID}
+		if inc.Root != nil {
+			ref.RootSubjectName = inc.Root.SubjectName
+		}
+		out.ActiveList = append(out.ActiveList, ref)
 	}
+
 	out.LastResolvedAt = lastResolved(ended)
 	out.MTTRSeconds, out.MTTR = meanRecovery(thisWeek)
 	out.MTTRPrevWeekSeconds, out.MTTRPrevWeek = meanRecovery(prevWeek)

@@ -58,6 +58,9 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	detail.Incident = inc
 	// 规格里是枚举的纯字符串字段：填合法值
 	detail.EvidenceStatus = "recorded"
+	if detail.ActualRecovery != nil {
+		detail.ActualRecovery.Basis = aiops.ActualRecoveryPodsReady
+	}
 	detail.Verdict.Template, detail.Verdict.MemberNoun, detail.Verdict.Suffix = "some_members", "pod", "unavailable_percent"
 	for i := range detail.Members {
 		detail.Members[i].StatusTone = "ok"

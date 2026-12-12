@@ -93,3 +93,46 @@ func TestAnomalyEndedAt_FallsBackToAt(t *testing.T) {
 		}
 	}
 }
+
+// 风险回落、正在等保持期：给出回落的时刻与确认到期的时刻；回升后不再给；进入恢复观察后不再给
+func TestClearingOf(t *testing.T) {
+	f := newFixture(t)
+	f.openIncident(svc, 0.6)
+	id := f.handler.last(t).IncidentID
+	if _, _, ok := f.sm.ClearingOf(testCluster, svc, id); ok {
+		t.Fatal("风险还高时不在确认中")
+	}
+
+	clearedAt := f.clock.Now()
+	f.hold(3*time.Minute, selfRisk(svc, 0.05))
+	since, confirmAt, ok := f.sm.ClearingOf(testCluster, svc, id)
+	if !ok || !since.Equal(clearedAt) || !confirmAt.Equal(clearedAt.Add(10*time.Minute)) {
+		t.Errorf("事件中：回落于 %v、%v 到期，实际 %v %v %v", clearedAt, clearedAt.Add(10*time.Minute), since, confirmAt, ok)
+	}
+	if _, _, ok := f.sm.ClearingOf(testCluster, svc, "inc-other"); ok {
+		t.Error("别的事件号不给")
+	}
+
+	f.clock.Advance(10 * time.Second)
+	f.evaluate(selfRisk(svc, 0.3))
+	if _, _, ok := f.sm.ClearingOf(testCluster, svc, id); ok {
+		t.Error("回升后不在确认中")
+	}
+
+	f.recover(svc, 10*time.Minute)
+	if _, _, ok := f.sm.ClearingOf(testCluster, svc, id); ok {
+		t.Error("进入恢复观察后不在确认中")
+	}
+}
+
+// 警告的保持期是 5 分钟
+func TestClearingOf_WarningHold(t *testing.T) {
+	f := newFixture(t)
+	f.openWarning(svc, 0.3)
+	id := f.handler.last(t).IncidentID
+	clearedAt := f.clock.Now()
+	f.hold(time.Minute, selfRisk(svc, 0.05))
+	if _, confirmAt, ok := f.sm.ClearingOf(testCluster, svc, id); !ok || !confirmAt.Equal(clearedAt.Add(5*time.Minute)) {
+		t.Errorf("警告：%v 到期，实际 %v %v", clearedAt.Add(5*time.Minute), confirmAt, ok)
+	}
+}

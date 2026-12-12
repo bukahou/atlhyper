@@ -178,6 +178,14 @@ describe("verdictMetaParts", () => {
     ).toEqual(["已持续 12 分钟", "11-15 14:53 开始", "11-15 14:58 升级", "未复发"]);
   });
 
+  // 风险已回落、正在确认：不说「已持续」；还要等多久用后端给的秒数（前端不按 confirmAt 自己算）
+  it("已回落，确认中：持续到回落 · 还要稳多久（后端给）", () => {
+    const base = { state: "incident", durationS: 23 * 60, activeSeconds: 23 * 60, episodes: 1, startedAt, lastActiveAt: startedAt, roundStartedAt: startedAt, roundFirstEpisode: 1, escalatedAt, recurrence: 0 };
+    expect(verdictMetaParts({ ...base, clearing: { remainingSeconds: 6 * 60 } }, zhIncidentDetail, dur, now)[0]).toBe("持续 23 分钟后风险回落，再稳 6 分钟进入恢复观察");
+    // 阳性对照：没有 clearing 时照旧
+    expect(verdictMetaParts({ ...base, clearing: null }, zhIncidentDetail, dur, now)[0]).toBe("已持续 23 分钟");
+  });
+
   it("恢复观察 / 已关闭：时长已定下，说「持续了」；未升级；复发次数；复发过的时长是各段相加（不算中间恢复的时间）", () => {
     expect(
       verdictMetaParts({ state: "recovery", durationS: 95 * 60 + 40, activeSeconds: 75 * 60, episodes: 4, startedAt, lastActiveAt, roundStartedAt: startedAt, roundFirstEpisode: 1, escalatedAt: null, recurrence: 3 }, zhIncidentDetail, dur, now),

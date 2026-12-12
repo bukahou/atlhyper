@@ -253,7 +253,11 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 		// 快照读不到不影响详情本身：成员状态与影响数字留空
 		if snap, err := q.store.GetSnapshot(detail.ClusterID); err == nil {
 			enrichIncidentDetail(detail, snap)
+			detail.ActualRecovery = actualRecoveryOf(detail, snap, time.Now())
 		}
+	}
+	if detail != nil && detail.ActualRecovery == nil {
+		detail.ActualRecovery = actualRecoveryOf(detail, nil, time.Now()) // 快照读不到：回落了的写未知
 	}
 	if detail != nil {
 		detail.Verdict = aiops.VerdictOf(detail) // 成员数与影响数字补完之后再选模板

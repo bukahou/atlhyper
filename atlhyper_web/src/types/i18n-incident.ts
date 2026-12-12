@@ -11,6 +11,11 @@ export interface IncidentDetailTranslations {
 
   // 结论
   ongoingFor: string;
+  /** 风险已回落、正在确认：{duration} 持续了多久（到回落为止），{remaining} 还要稳多久（后端给） */
+  clearingFor: string;
+  /** 服务实际恢复：{time}；拿不到时用 actualRecoveryUnknown */
+  actualRecovery: string;
+  actualRecoveryUnknown: string;
   lastedFor: string;
   startedAtShort: string;
   escalatedAtShort: string;

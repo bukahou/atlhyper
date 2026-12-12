@@ -21,3 +21,31 @@ func TestIncidentsInsight(t *testing.T) {
 		t.Errorf("7 天没有事件：%+v", quiet)
 	}
 }
+
+// 进行中的每一起都有一个「查看」按钮（写主体名）；挂在源头下的说一句在哪一起下面；有几起已回落在确认也说一句
+func TestIncidentsInsight_EveryActiveLinked(t *testing.T) {
+	ov := &model.IncidentsOverview{Active: 2, ActiveFirst: &model.IncidentRefSummary{ID: "inc-2", SubjectName: "gateway"},
+		ActiveList: []model.ActiveIncidentRef{
+			{ID: "inc-2", SubjectName: "gateway", RootIncidentID: "inc-1", RootSubjectName: "favorite"},
+			{ID: "inc-3", SubjectName: "media", Clearing: true},
+		}}
+	got := incidentsInsight(ov)
+	if len(got.Actions) != 2 {
+		t.Fatalf("每一起一个按钮：%+v", got.Actions)
+	}
+	for i, want := range []struct{ ref, name string }{{"inc-2", "gateway"}, {"inc-3", "media"}} {
+		if a := got.Actions[i]; a.Code != ActionViewIncident || a.Target.Ref != want.ref || a.Target.Name != want.name {
+			t.Errorf("第 %d 个按钮：%+v", i, a)
+		}
+	}
+	codes := map[string]map[string]any{}
+	for _, p := range got.Detail {
+		codes[p.Code] = p.Params
+	}
+	if p := codes[CodeIncidentsMember]; p == nil || p["subject"] != "gateway" || p["root"] != "favorite" {
+		t.Errorf("挂在源头下：%+v", got.Detail)
+	}
+	if p := codes[CodeIncidentsClearing]; p == nil || p["count"] != 1 {
+		t.Errorf("已回落在确认：%+v", got.Detail)
+	}
+}

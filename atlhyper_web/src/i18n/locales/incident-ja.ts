@@ -5,6 +5,9 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   clusterLabel: "クラスター {cluster}",
 
   ongoingFor: "{duration} 継続中",
+  clearingFor: "{duration} 継続後にリスク低下、あと {remaining} 安定すれば回復観察へ",
+  actualRecovery: "サービスの実際の回復：{time}",
+  actualRecoveryUnknown: "サービスの実際の回復：不明",
   lastedFor: "{duration} 継続",
   startedAtShort: "{time} 開始",
   escalatedAtShort: "{time} 昇格",

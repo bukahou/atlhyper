@@ -5,6 +5,9 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   clusterLabel: "集群 {cluster}",
 
   ongoingFor: "已持续 {duration}",
+  clearingFor: "持续 {duration}后风险回落，再稳 {remaining}进入恢复观察",
+  actualRecovery: "服务实际恢复：{time}",
+  actualRecoveryUnknown: "服务实际恢复：未知",
   lastedFor: "持续了 {duration}",
   startedAtShort: "{time} 开始",
   escalatedAtShort: "{time} 升级",

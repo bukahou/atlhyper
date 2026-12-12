@@ -116,7 +116,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
               <span className="mut2">{x.ownerStatus === "plan_recovered" ? s.owner.planRecoveredShort : x.ownerStatus === "self_recovered" ? s.owner.selfRecovered : "—"}</span>
             ),
             postmortem: x.postmortemStatus ? <span className={x.postmortemStatus === "none" ? "hot" : x.postmortemStatus === "skipped" ? "mut2" : undefined}>{s.postmortem.status[x.postmortemStatus] ?? x.postmortemStatus}</span> : <span className="mut2">—</span>,
-            state: <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>,
+            state: x.clearing ? <Tag tone="warn">{s.stateClearing}</Tag> : <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>,
           },
         };
         return [main, ...foldRows(x)];

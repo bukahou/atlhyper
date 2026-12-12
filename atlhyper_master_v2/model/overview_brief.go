@@ -13,6 +13,7 @@ const (
 // 左上徽章说什么（与标题、色调同一个判断）
 const (
 	BriefPillIncident = "incident"  // 事件进行中
+	BriefPillClearing = "clearing"  // 最早那起事件的风险已回落，正在确认（保持够了才进入恢复观察）
 	BriefPillAllClear = "all_clear" // 没有事件，也没有异常信号、入口都达标：一切正常
 	BriefPillWatch    = "watch"     // 没有事件，但有异常信号或有入口没达标
 	BriefPillUnknown  = "unknown"   // 读不到事件汇总：不知道有没有事件

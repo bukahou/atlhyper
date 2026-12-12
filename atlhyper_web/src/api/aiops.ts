@@ -204,7 +204,7 @@ export interface Incident extends IncidentListGrouping {
   recurrence: number;
   /** 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它从新到旧排） */
   lastActiveAt: string;
-  /** 实际出问题的时长（秒）：开始与每次复发各起一段、进入恢复观察止一段，各段相加（后端算，⛔ 前端不另算） */
+  /** 实际出问题的时长（秒）：开始与每次复发各起一段、风险回落止一段，各段相加（后端算，⛔ 前端不另算） */
   activeSeconds: number;
   /** 出问题的段数（= 复发次数 + 1） */
   episodes: number;
@@ -212,6 +212,8 @@ export interface Incident extends IncidentListGrouping {
   roundStartedAt: string;
   /** 这一轮从第几段起（从 1 算）；没复发过为 1 */
   roundFirstEpisode: number;
+  /** 风险已回落、正在确认（「已回落，确认中」）；其余为 null。还要等几秒由后端给（⛔ 前端不另算） */
+  clearing: { since: string; confirmAt: string; remainingSeconds: number } | null;
   createdAt: string;
 }
 

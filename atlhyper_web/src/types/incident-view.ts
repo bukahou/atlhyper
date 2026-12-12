@@ -188,6 +188,8 @@ type IncidentEvidenceStatus = "recorded" | "propagation_only" | "not_recorded";
 
 /** 详情响应在原有字段之外新增的几项 */
 export interface IncidentDetailView {
+  /** 服务实际恢复（后端按快照给）：风险已回落时给；at 为 null 时写「未知」；还在异常中为 null */
+  actualRecovery: { at: string | null; basis: "" | "pod_ready" | "pods_ready" } | null;
   /** null = 没有证据（原因见 evidenceStatus） */
   headline: IncidentHeadline | null;
   evidenceStatus: IncidentEvidenceStatus;

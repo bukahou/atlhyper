@@ -88,6 +88,27 @@ func (sm *StateMachine) GetEntry(clusterID, subjectKey string) *aiops.StateMachi
 	return sm.entries[subjectRef{clusterID, subjectKey}]
 }
 
+// ClearingOf 这起事件的风险是否已降到清除门槛以下、正在等清除保持期：回落的时刻与保持到哪一刻进入恢复观察。
+// 条目不是这起事件、不在警告 / 事件中、或没在计这一项时 ok = false
+func (sm *StateMachine) ClearingOf(clusterID, subjectKey, incidentID string) (since, confirmAt time.Time, ok bool) {
+	sm.mu.RLock()
+	defer sm.mu.RUnlock()
+	entry := sm.entries[subjectRef{clusterID, subjectKey}]
+	if entry == nil || entry.IncidentID != incidentID || entry.ConditionMetSince == 0 || entry.ConditionTarget != aiops.StateRecovery {
+		return time.Time{}, time.Time{}, false
+	}
+	if entry.CurrentState != aiops.StateWarning && entry.CurrentState != aiops.StateIncident {
+		return time.Time{}, time.Time{}, false
+	}
+	// 保持多久与评估时同一条规则：风险为 0 时这一状态的出口就是进入恢复观察那一项
+	cond := matchExitCondition(entry, 0)
+	if cond == nil || cond.to != aiops.StateRecovery {
+		return time.Time{}, time.Time{}, false
+	}
+	since = time.Unix(entry.ConditionMetSince, 0)
+	return since, since.Add(cond.minDuration), true
+}
+
 // ActiveIncidents 某个集群里处于警告 / 事件中的条目（副本，按主体键排序）
 func (sm *StateMachine) ActiveIncidents(clusterID string) []aiops.StateMachineEntry {
 	sm.mu.RLock()

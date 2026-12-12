@@ -318,3 +318,22 @@ func TestBrief_RestartsWithinRecentWindow(t *testing.T) {
 		}
 	}
 }
+
+// 最早那起风险已回落、正在确认：徽章换成「已回落，确认中」，正文第一句写还要多久（后端给秒数）；色调不再是红
+func TestBrief_IncidentClearing(t *testing.T) {
+	ov := &model.IncidentsOverview{Active: 1, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"}}
+	detail := &aiops.IncidentDetail{Incident: aiops.Incident{StartedAt: briefNow.Add(-30 * time.Minute)}}
+	detail.Clearing = aiops.NewIncidentClearing(briefNow.Add(-4*time.Minute), briefNow.Add(6*time.Minute), briefNow)
+	b := briefOf(ov, detail, nil, nil, &model.OverviewSignals{}, nil, briefNow)
+	if b.Pill != model.BriefPillClearing || b.Tone != model.ToneWarn || b.IncidentID == nil {
+		t.Fatalf("确认中：%+v", b)
+	}
+	if len(b.Body) == 0 || b.Body[0].Code != CodeBriefIncidentClearing || b.Body[0].Params["remainingSeconds"] != int64(360) {
+		t.Errorf("正文第一句写还要多久：%+v", b.Body)
+	}
+	// 阳性对照：没回落的照旧是进行中
+	detail.Clearing = nil
+	if b := briefOf(ov, detail, nil, nil, &model.OverviewSignals{}, nil, briefNow); b.Pill != model.BriefPillIncident || b.Tone != model.ToneCrit {
+		t.Errorf("没回落：%+v", b)
+	}
+}
