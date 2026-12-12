@@ -54,6 +54,9 @@ type Engine interface {
 	// RecordExternalTransition 引擎外（告警条件）开立 / 推进的事件：先落库，再发给订阅者，与状态机的变化走同一条路
 	RecordExternalTransition(ctx context.Context, transition IncidentTransition, risk *SubjectRisk)
 
+	// IncidentRecoveryStartedAt 事件最近一次进入恢复观察的时刻（时间线记的）；不在恢复观察或读不到时 ok = false
+	IncidentRecoveryStartedAt(ctx context.Context, incidentID string) (time.Time, bool)
+
 	// SubscribeLinks 订阅拓扑归并的关联变化（须在 Start 之前调用）：受影响事件归到源头、换源头、解除（RootIncidentID 为空）。
 	// Start 时会把库里恢复的有效关联逐条发一次，订阅者据此重建状态。约束同 SubscribeTransitions
 	SubscribeLinks(fn func(IncidentLink))

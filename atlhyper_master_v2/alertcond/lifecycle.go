@@ -269,6 +269,9 @@ func (st *condState) emit(kind aiops.TransitionKind, now time.Time, c *model.Ale
 	if n := len(st.occurrences); n > 0 {
 		t.EpisodeStartedAt = st.occurrences[n-1]
 	}
+	if kind == aiops.TransitionRecoveryStarted {
+		t.ClearedAt = st.clearSince // 异常的终点：回到线内、一直保持到现在的那一刻
+	}
 	out := emit{transition: t}
 	switch kind {
 	case aiops.TransitionCreated, aiops.TransitionEscalated, aiops.TransitionRecurred, aiops.TransitionConditionMatched:

@@ -102,6 +102,8 @@ export type IncidentTimelineKind =
   | "created"
   | "escalated"
   | "severity_raised"
+  /** 风险降到门槛以下、这一段异常到此结束（之后保持一段时间没回升才进入恢复观察） */
+  | "risk_cleared"
   | "recovery_started"
   | "recurred"
   | "closed"

@@ -200,14 +200,19 @@ func (s *Store) recoveryStartedWrites(t aiops.IncidentTransition) []pendingWrite
 	if t.SubjectGone {
 		detail = fmt.Sprintf("状态变更 → %s (%s)", aiops.StateRecovery, subjectGoneNote)
 	}
-	return []pendingWrite{
-		// 时长先于状态写：读的一方把「恢复观察中且时长已记」当成时长已定
-		{"记录异常时长 " + id, func(ctx context.Context) error { return s.repo.SetAnomalyDuration(ctx, id, t.At) }},
+	ended := t.AnomalyEndedAt()
+	writes := []pendingWrite{
+		// 时长先于状态写：读的一方把「恢复观察中且时长已记」当成时长已定。时长到异常结束为止（与开始对称，不含清除保持期）
+		{"记录异常时长 " + id, func(ctx context.Context) error { return s.repo.SetAnomalyDuration(ctx, id, ended) }},
 		s.stateWrite(id, aiops.StateRecovery),
 		s.peakRiskWrite(t),
-		// 独立类型：异常时长据此结构化识别（文案前缀不变，旧数据仍靠它兼容）
-		s.timelineWrite(id, t.At, aiops.TimelineRecoveryStarted, t.RootCause, detail),
 	}
+	if ended.Before(t.At) {
+		// 复发过的事件按时间线分段，每一段的结束取这一条
+		writes = append(writes, s.timelineWrite(id, ended, aiops.TimelineRiskCleared, t.RootCause, ""))
+	}
+	// 独立类型：进入恢复观察的时刻据此结构化识别（文案前缀不变，旧数据仍靠它兼容）
+	return append(writes, s.timelineWrite(id, t.At, aiops.TimelineRecoveryStarted, t.RootCause, detail))
 }
 
 // recurredWrites 恢复观察 → 警告：复发次数、状态、峰值严重度、根因与成员、时间线

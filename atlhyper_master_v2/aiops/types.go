@@ -461,7 +461,19 @@ type IncidentTransition struct {
 	Detector *DetectorTrigger
 	// Problem 这一轮风险说明的是什么问题（与事件页的主证据同一个判断）；引擎发给订阅者前按主体风险补上，关闭类为 nil
 	Problem *IncidentProblem
-	At      time.Time
+	// ClearedAt 进入恢复观察：风险最后一次降到清除门槛以下、一直保持到这次变化的那一刻（对象删除的为开始不在的那一刻，
+	// 告警条件为回到线内的那一刻）；其余为零
+	ClearedAt time.Time
+	At        time.Time
+}
+
+// AnomalyEndedAt 这一轮异常结束的时刻，与开始对称：开始扣回了建事件要持续的时间，结束也扣回清除保持期。
+// 事件时长、出问题的各段、通知里的结束时刻都按它；不知道回落时刻时为 At
+func (t IncidentTransition) AnomalyEndedAt() time.Time {
+	if !t.ClearedAt.IsZero() && t.ClearedAt.Before(t.At) {
+		return t.ClearedAt
+	}
+	return t.At
 }
 
 // NodeReboot 一台节点的一次重启（变更记录器按开机编号 / 内核版本比出来的，见 changes 模块）
@@ -726,8 +738,11 @@ const (
 	TimelineMetricSpike         = "metric_spike"
 	TimelineRootCauseIdentified = "root_cause_identified"
 	TimelineRecoveryStarted     = "recovery_started"
-	TimelineRecurrence          = "recurrence"
-	TimelineSeverityRaised      = "severity_raised"
+	// TimelineRiskCleared 这一段异常结束：风险降到清除门槛以下、之后一直保持到进入恢复观察的那一刻（进入恢复观察时补记，
+	// 时刻早于同时写的 recovery_started；之前的版本没有这一条，异常结束按 recovery_started 算）。展示条目的种类与它同名
+	TimelineRiskCleared    = "risk_cleared"
+	TimelineRecurrence     = "recurrence"
+	TimelineSeverityRaised = "severity_raised"
 	// 处理流程（A3）：Detail 是 OwnerChangeDetail 的 JSON
 	TimelineClaimed   = "claimed"
 	TimelineHandedOff = "handed_off"
@@ -948,6 +963,7 @@ const (
 	TimelineItemEscalated        = "escalated"
 	TimelineItemSeverityRaised   = "severity_raised"
 	TimelineItemRecoveryStarted  = "recovery_started"
+	TimelineItemRiskCleared      = TimelineRiskCleared
 	TimelineItemRecurred         = "recurred"
 	TimelineItemClosed           = "closed"
 	TimelineItemClosedStale      = "closed_stale"

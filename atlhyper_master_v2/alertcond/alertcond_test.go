@@ -25,6 +25,13 @@ type fakeSink struct {
 	transitions []aiops.IncidentTransition
 	risks       []*aiops.SubjectRisk
 	open        []*aiops.Incident
+	// recoveryStarted 事件进入恢复观察的时刻（库里时间线记的）；没有的按不知道
+	recoveryStarted map[string]time.Time
+}
+
+func (f *fakeSink) IncidentRecoveryStartedAt(_ context.Context, incidentID string) (time.Time, bool) {
+	at, ok := f.recoveryStarted[incidentID]
+	return at, ok
 }
 
 func (f *fakeSink) RecordExternalTransition(_ context.Context, t aiops.IncidentTransition, r *aiops.SubjectRisk) {

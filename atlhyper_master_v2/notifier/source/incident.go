@@ -153,7 +153,7 @@ func openingAlert(transition aiops.IncidentTransition, policy *database.NotifyPo
 // closingAlert 一条「结束」的告警
 func closingAlert(transition aiops.IncidentTransition, summary string, quiet bool) alert.Alert {
 	base := incidentAlertBase(transition)
-	endsAt := transition.At
+	endsAt := transition.AnomalyEndedAt() // 与事件时长同一个结束时刻：通知里的持续时间与事件页一致
 	base.Status, base.Kind, base.Summary, base.EndsAt, base.Quiet = alert.StatusResolved, alert.KindResolved, summary, &endsAt, quiet
 	return base
 }

@@ -423,6 +423,11 @@ func (e *engine) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts)
 	return e.incidentStore.GetIncidents(ctx, opts)
 }
 
+// IncidentRecoveryStartedAt 事件最近一次进入恢复观察的时刻
+func (e *engine) IncidentRecoveryStartedAt(ctx context.Context, incidentID string) (time.Time, bool) {
+	return e.incidentStore.RecoveryStartedAt(ctx, incidentID)
+}
+
 // GetIncidentDetail 获取事件详情
 func (e *engine) GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail {
 	return e.incidentStore.GetIncident(ctx, incidentID)

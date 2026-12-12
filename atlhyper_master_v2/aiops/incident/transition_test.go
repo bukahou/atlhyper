@@ -401,3 +401,45 @@ func TestApplyTransition_Detector(t *testing.T) {
 		t.Errorf("并入的时间线：%+v", items)
 	}
 }
+
+// 进入恢复观察：时长到风险降下去的那一刻为止，时间线另记一条「风险回落」在那一刻；「开始恢复观察」仍记在保持期满的这一刻
+func TestApplyTransition_RecoveryRecordsAnomalyEnd(t *testing.T) {
+	s, repo := openSQLiteStore(t)
+	ctx := context.Background()
+	risk := workloadRisk(podRisk(podA, 0.6))
+	cleared := workloadRisk(podRisk(podA, 0.05))
+	start, clearedAt, recoveredAt := transitionEpoch, transitionEpoch.Add(15*time.Minute), transitionEpoch.Add(25*time.Minute)
+
+	s.ApplyTransition(ctx, change(aiops.TransitionCreated, start.Add(2*time.Minute), risk, func(tr *aiops.IncidentTransition) { tr.EpisodeStartedAt = start }), risk)
+	s.ApplyTransition(ctx, change(aiops.TransitionRecoveryStarted, recoveredAt, cleared, func(tr *aiops.IncidentTransition) { tr.ClearedAt = clearedAt }), cleared)
+
+	detail := loadDetail(t, s)
+	if detail.DurationS != int64(clearedAt.Sub(start).Seconds()) || detail.ActiveSeconds != detail.DurationS {
+		t.Errorf("时长应到风险降下去为止 %d 秒，实际 durationS=%d activeSeconds=%d", int64(clearedAt.Sub(start).Seconds()), detail.DurationS, detail.ActiveSeconds)
+	}
+	rows, err := repo.GetTimeline(ctx, "inc-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := map[string]time.Time{}
+	for _, r := range rows {
+		at[r.EventType] = r.Timestamp
+	}
+	if !at[aiops.TimelineRiskCleared].Equal(clearedAt) || !at[aiops.TimelineRecoveryStarted].Equal(recoveredAt) {
+		t.Errorf("风险回落记在 %v、开始恢复观察记在 %v，实际 %v / %v", clearedAt, recoveredAt, at[aiops.TimelineRiskCleared], at[aiops.TimelineRecoveryStarted])
+	}
+	if got, ok := s.RecoveryStartedAt(ctx, "inc-1"); !ok || !got.Equal(recoveredAt) {
+		t.Errorf("观察期仍从保持期满的这一刻算 %v，实际 %v", recoveredAt, got)
+	}
+
+	// 复发后再恢复：每一段都到它自己风险降下去的那一刻为止
+	s.ApplyTransition(ctx, change(aiops.TransitionRecurred, transitionEpoch.Add(40*time.Minute), risk, func(tr *aiops.IncidentTransition) {
+		tr.EpisodeStartedAt = transitionEpoch.Add(38 * time.Minute)
+	}), risk)
+	s.ApplyTransition(ctx, change(aiops.TransitionRecoveryStarted, transitionEpoch.Add(60*time.Minute), cleared, func(tr *aiops.IncidentTransition) {
+		tr.ClearedAt = transitionEpoch.Add(50 * time.Minute)
+	}), cleared)
+	if got := loadDetail(t, s).ActiveSeconds; got != int64((15+12)*60) {
+		t.Errorf("两段相加 15 + 12 分钟，实际 %d 秒", got)
+	}
+}

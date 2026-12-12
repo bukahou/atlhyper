@@ -4342,6 +4342,7 @@ export interface components {
              * @enum {string}
              */
             closeReason: "" | "recovered" | "stale";
+            /** @description 异常持续秒数：开始 → 风险回落（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件到进入恢复观察）；还在异常中的算到现在 */
             durationS: number;
             recurrence: number;
             /**
@@ -4351,7 +4352,7 @@ export interface components {
             lastActiveAt: string;
             /**
              * Format: int64
-             * @description 实际出问题的时长：开始与每次复发各起一段、进入恢复观察止一段，各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
+             * @description 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
              */
             activeSeconds: number;
             /** @description 出问题的段数（= 复发次数 + 1） */
@@ -4510,6 +4511,7 @@ export interface components {
             resolvedAt: string | null;
             /** @enum {string} */
             closeReason: "" | "recovered" | "stale";
+            /** @description 异常持续秒数：开始 → 风险回落（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件到进入恢复观察）；还在异常中的算到现在 */
             durationS: number;
             recurrence: number;
             /**
@@ -4519,7 +4521,7 @@ export interface components {
             lastActiveAt: string;
             /**
              * Format: int64
-             * @description 实际出问题的时长：开始与每次复发各起一段、进入恢复观察止一段，各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
+             * @description 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
              */
             activeSeconds: number;
             /** @description 出问题的段数（= 复发次数 + 1） */
@@ -4703,7 +4705,7 @@ export interface components {
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "investigation_skipped" | "followed_by" | "investigation_failed";
+            kind: "created" | "escalated" | "severity_raised" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "investigation_skipped" | "followed_by" | "investigation_failed";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -4789,7 +4791,7 @@ export interface components {
             startedAt: string;
             /**
              * Format: date-time
-             * @description 异常结束（最后一次进入恢复观察）的时刻；还在异常中为 null
+             * @description 异常结束（最后一段风险回落；旧事件为最后一次进入恢复观察）的时刻；还在异常中为 null
              */
             endedAt: string | null;
             /**
@@ -7841,7 +7843,7 @@ export interface components {
             startedAt: string;
             /**
              * Format: date-time
-             * @description 进入恢复观察的时刻；还在异常中为 null
+             * @description 这一段异常结束（风险回落；旧事件为进入恢复观察）的时刻；还在异常中为 null
              */
             endedAt: string | null;
         };
@@ -7924,7 +7926,7 @@ export interface components {
             /** @description 最近几天开始的事件（按看的人的日历） */
             windowDays: number;
             /**
-             * @description started_to_recovery = 从开始到风险回落、进入恢复观察（不含之后的观察期）
+             * @description started_to_recovery = 从开始到风险回落（不含确认稳定的保持期与之后的观察期；旧事件到进入恢复观察）
              * @enum {string}
              */
             measure: "started_to_recovery";
@@ -7951,7 +7953,7 @@ export interface components {
             last7dSevere: number;
             /** @enum {string} */
             severeFrom: "critical" | "high" | "medium" | "low";
-            /** @description 最近 7 天开始、已经恢复的事件（已关闭 + 恢复观察中）从开始到进入恢复观察的平均秒数；没有已恢复的为 null。口径见 mttr */
+            /** @description 最近 7 天开始、已经恢复的事件（已关闭 + 恢复观察中）从开始到风险回落的平均秒数；没有已恢复的为 null。口径见 mttr */
             mttrSeconds: number | null;
             mttrPrevWeekSeconds: number | null;
             mttr: components["schemas"]["RecoveryBasis"];

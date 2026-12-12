@@ -35,7 +35,7 @@ func ActivityOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline, 
 	return out
 }
 
-// Segment 事件出问题的一段：从什么时候开始、什么时候进入恢复观察（还在异常中为 nil）
+// Segment 事件出问题的一段：从什么时候开始、什么时候结束（还在异常中为 nil）
 type Segment = aiops.IncidentSegment
 
 // RoundStart 这一轮从第几段起（下标，从 0 算）：从最后一段往前，这一段的开始与上一段的恢复相隔不到 model.IncidentRecurWithinSeconds
@@ -56,7 +56,7 @@ func RoundStart(segments []Segment) int {
 }
 
 // SegmentsOf 事件出问题的各段（从早到晚，至少一段）：事件的开始与每次复发（时间线里「复发」记在那一段开始出问题的时刻）各起一段，
-// 进入恢复观察止一段；漏记了恢复的，上一段算到下一次复发为止；失联关闭时还在异常中的那段止于关闭时刻。
+// 风险回落止一段（「风险回落」记在风险降下去的那一刻；之前的版本没有这一条，止于进入恢复观察）；漏记了恢复的，上一段算到下一次复发为止；失联关闭时还在异常中的那段止于关闭时刻。
 // 没复发过的不读时间线：进入恢复观察的时刻 = 开始 + durationS
 func SegmentsOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline) []Segment {
 	ongoing := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
@@ -82,7 +82,7 @@ func SegmentsOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline) 
 				cur.EndedAt = &end
 			}
 			out = append(out, Segment{StartedAt: t.Timestamp})
-		case cur.EndedAt == nil && isRecoveryEntry(t) && !t.Timestamp.Before(cur.StartedAt):
+		case cur.EndedAt == nil && endsSegment(t) && !t.Timestamp.Before(cur.StartedAt):
 			end := t.Timestamp
 			cur.EndedAt = &end
 		}

@@ -51,7 +51,7 @@ func signalDetail(risk *aiops.EntityRisk) string {
 // legacyRecoveryPrefix 2026-10-14 之前 recovery 以 state_change 记录，只能靠文案识别
 const legacyRecoveryPrefix = "状态变更 → recovery"
 
-// ActiveWindow 异常段的结束时刻：最后一次复发之后的首个恢复（恢复观察期不算异常）。
+// ActiveWindow 最后一次复发之后进入恢复观察的时刻（首个恢复记录；异常本身在这之前已结束，见 AnomalyEnd）。
 // recovered=false 表示仍在异常中（或时间线未记录恢复）
 func ActiveWindow(timeline []*database.AIOpsIncidentTimeline) (end time.Time, recovered bool) {
 	sorted := make([]*database.AIOpsIncidentTimeline, len(timeline))
@@ -67,6 +67,36 @@ func ActiveWindow(timeline []*database.AIOpsIncidentTimeline) (end time.Time, re
 		}
 	}
 	return end, recovered
+}
+
+// AnomalyEnd 异常段的结束时刻：最后一次复发之后的那一段风险回落的时刻（没记「风险回落」的旧数据取进入恢复观察的时刻）。
+// recovered=false 表示仍在异常中（或时间线未记录恢复）。与 SegmentsOf 的段尾同一个口径
+func AnomalyEnd(timeline []*database.AIOpsIncidentTimeline) (end time.Time, recovered bool) {
+	sorted := make([]*database.AIOpsIncidentTimeline, len(timeline))
+	copy(sorted, timeline)
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Timestamp.Before(sorted[j].Timestamp) })
+
+	cleared := false
+	for _, t := range sorted {
+		switch {
+		case t.EventType == aiops.TimelineRecurrence:
+			end, recovered, cleared = time.Time{}, false, false
+		case recovered:
+		case t.EventType == aiops.TimelineRiskCleared:
+			end, cleared = t.Timestamp, true
+		case isRecoveryEntry(t):
+			if !cleared {
+				end = t.Timestamp
+			}
+			recovered = true
+		}
+	}
+	return end, recovered
+}
+
+// endsSegment 这一条是不是一段异常的结束：风险回落，或（没记风险回落的旧数据）进入恢复观察
+func endsSegment(t *database.AIOpsIncidentTimeline) bool {
+	return t.EventType == aiops.TimelineRiskCleared || isRecoveryEntry(t)
 }
 
 func isRecoveryEntry(t *database.AIOpsIncidentTimeline) bool {

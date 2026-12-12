@@ -37,6 +37,8 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 			return "对象已删除，进入恢复观察"
 		}
 		return "风险回落，进入恢复观察" + risk
+	case aiops.TimelineItemRiskCleared:
+		return "风险降到门槛以下，这一段异常到此结束（之后保持一段时间没回升才进入恢复观察）"
 	case aiops.TimelineItemRecurred:
 		return "复发" + risk
 	case aiops.TimelineItemClosed:

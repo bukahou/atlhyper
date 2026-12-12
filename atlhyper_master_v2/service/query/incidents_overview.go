@@ -110,7 +110,7 @@ func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stat
 	return out
 }
 
-// meanRecovery 已经恢复的事件（已关闭的 + 恢复观察中的）从开始到进入恢复观察的平均秒数（DurationS：恢复观察中的是进入观察期时记下的，
+// meanRecovery 已经恢复的事件（已关闭的 + 恢复观察中的）从开始到异常结束的平均秒数（DurationS：恢复观察中的是进入观察期时记下的，
 // 观察期满关闭的沿用它，不含观察期）；还在异常中的不算。没有已恢复的为 nil。口径一并返回
 func meanRecovery(list []*aiops.Incident) (*float64, model.RecoveryBasis) {
 	basis := model.RecoveryBasis{WindowDays: 7, Measure: model.RecoveryMeasureToRecovery}

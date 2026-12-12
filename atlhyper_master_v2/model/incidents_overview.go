@@ -12,7 +12,7 @@ type IncidentsOverview struct {
 	Last7d       int    `json:"last7d"`
 	Last7dSevere int    `json:"last7dSevere"`
 	SevereFrom   string `json:"severeFrom"`
-	// MTTRSeconds 最近 7 天开始、已经恢复的事件从开始到进入恢复观察的平均时长；MTTRPrevWeekSeconds 再往前 7 天的；没有已恢复的为 null。
+	// MTTRSeconds 最近 7 天开始、已经恢复的事件从开始到风险回落（异常结束）的平均时长；MTTRPrevWeekSeconds 再往前 7 天的；没有已恢复的为 null。
 	// 口径（算了几起、几起没算）在 MTTR / MTTRPrevWeek
 	MTTRSeconds         *float64      `json:"mttrSeconds"`
 	MTTRPrevWeekSeconds *float64      `json:"mttrPrevWeekSeconds"`
@@ -27,7 +27,7 @@ type IncidentsOverview struct {
 }
 
 // 平均恢复时间量的是哪一段（RecoveryBasis.Measure）
-const RecoveryMeasureToRecovery = "started_to_recovery" // 从开始到风险回落、进入恢复观察（不含之后的观察期）
+const RecoveryMeasureToRecovery = "started_to_recovery" // 从开始到风险回落（不含确认稳定的保持期与之后的观察期）
 
 // RecoveryBasis 平均恢复时间的口径：哪几天开始的事件、量哪一段、算了几起
 type RecoveryBasis struct {
