@@ -5,6 +5,7 @@ package pipeline
 import (
 	"fmt"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 
@@ -14,11 +15,9 @@ func coGroupCheckTitle(member alert.Alert, count int, g *coGroupView) (string, s
 		return alert.CoGroupCheckNode, fmt.Sprintf("节点 %s 不就绪或重启：%d 起事件归成一组", g.node, count)
 	}
 	if g.replicas {
-		problem := member.Details[alert.DetailProblemReason]
-		if problem == "" {
-			problem = member.Details[alert.DetailProblemSignal]
-		}
-		return alert.CoGroupCheckReplicas, fmt.Sprintf("%d 个 Pod 先后出同样的问题（%s）", count, problem)
+		// 什么问题与单起事件的标题同一个说法（信号 + 原因码写成话）
+		problem := aiops.ProblemLabel(member.Details[alert.DetailProblemSignal], member.Details[alert.DetailProblemReason])
+		return alert.CoGroupCheckReplicas, fmt.Sprintf("%d 个 Pod 先后出同样的问题：%s", count, problem)
 	}
 	switch member.Details[alert.DetailProbeCheck] {
 	case alert.ProbeCheckUnreachable:

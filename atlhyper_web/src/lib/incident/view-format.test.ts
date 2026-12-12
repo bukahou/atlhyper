@@ -2,7 +2,8 @@ import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import { describe, expect, it } from "vitest";
 import { jaIncidentDetail } from "@/i18n/locales/incident-ja";
 import { zhIncidentDetail } from "@/i18n/locales/incident-zh";
-import { podReasonsZh } from "@/i18n/locales/pod-reasons";
+import { podReasonsJa, podReasonsZh } from "@/i18n/locales/pod-reasons";
+import type { components } from "@/types/api.gen";
 import type { IncidentImpact, IncidentSignal } from "@/types/incident-view";
 import {
   evidenceTone,
@@ -17,6 +18,8 @@ import {
   memberStatusText,
   peakText,
 } from "./view-format";
+
+type DetectorReason = NonNullable<components["schemas"]["DetectorParams"]["reasons"]>[number];
 
 const NO_IMPACT: IncidentImpact = { desiredReplicas: null, availableReplicas: null, restartedPods: null, restartsTotal: null, restartWindowSeconds: 86400 };
 const ALL_SIGNALS: IncidentSignal[] = [
@@ -36,10 +39,10 @@ describe("fillTemplate", () => {
 });
 
 describe("signalReasonText", () => {
-  it("Job 失败的原因写成话，没列到的原样", () => {
+  it("Job 失败的原因写成话，没列到的写通用说法（不露原码）", () => {
     const jobReasons = zhIncidentDetail.jobFailureReasons;
     expect(signalReasonText("job_failed", "BackoffLimitExceeded", { jobReasons })).toBe("重试次数用完");
-    expect(signalReasonText("job_failed", "SomethingNew", { jobReasons })).toBe("SomethingNew");
+    expect(signalReasonText("job_failed", "SomethingNew", { jobReasons, otherReason: zhIncidentDetail.otherReason })).toBe("其他原因");
     expect(Object.keys(jaIncidentDetail.jobFailureReasons).sort()).toEqual(Object.keys(jobReasons).sort());
   });
 
@@ -57,8 +60,8 @@ describe("signalReasonText", () => {
     expect(signalReasonText("workload_unavailable", "")).toBe("");
   });
 
-  it("容器异常的原因与 K8s 事件的原因写成话（与资源页同一份），没列到的原样", () => {
-    const texts = { podReasons: podReasonsZh, eventReasons: { BackOff: "等待重启（退避）" } };
+  it("容器异常的原因与 K8s 事件的原因写成话（与资源页同一份）；K8s 事件没列到的原样（K8s 自己的叫法）", () => {
+    const texts = { podReasons: podReasonsZh, eventReasons: { BackOff: "等待重启（退避）" }, otherReason: zhIncidentDetail.otherReason };
     expect(signalReasonText("container_crash", "CrashLoopBackOff", texts)).toBe("反复被终止");
     expect(signalReasonText("container_crash", "OOMKilled", texts)).toBe("内存超限被终止");
     expect(signalReasonText("k8s_event", "BackOff", texts)).toBe("等待重启（退避）");
@@ -71,7 +74,32 @@ describe("signalReasonText", () => {
     const texts = { podReasons: podReasonsZh };
     expect(signalReasonText("not_ready", "Terminating", texts)).toBe("Pod 正在被删除");
     expect(signalReasonText("container_crash", "Terminating", texts)).toBe("Pod 正在被删除");
-    expect(signalReasonText("not_ready", "SomethingNew", texts)).toBe("SomethingNew");
+    expect(signalReasonText("not_ready", "SomethingNew", { ...texts, otherReason: zhIncidentDetail.otherReason })).toBe("其他原因");
+  });
+
+  // 检测会给的每个原因码（规格 DetectorParams.reasons 的枚举，少列一个 tsc 报错）与 Pod 正在被删除：中日文都写成话，不露原码、不落到通用说法；
+  // 没登记的码写通用说法；已登记的说法不变（阳性对照）
+  const DETECTOR_CODES: Record<DetectorReason, true> = {
+    CrashLoopBackOff: true, OOMKilled: true, ImagePullBackOff: true, ErrImagePull: true, CreateContainerConfigError: true, RecentCrash: true, NotReady: true,
+  };
+  it("检测给的每个原因码在各出口都写成话", () => {
+    const codes = [...Object.keys(DETECTOR_CODES), "Terminating"];
+    for (const [podReasons, detail] of [[podReasonsZh, zhIncidentDetail], [podReasonsJa, jaIncidentDetail]] as const) {
+      const texts = { podReasons, otherReason: detail.otherReason };
+      for (const code of codes) {
+        for (const signal of ["container_crash", "not_ready"] as const) {
+          const words = signalReasonText(signal, code, texts);
+          expect(words, code).not.toBe(code);
+          expect(words, code).not.toBe(detail.otherReason);
+          expect(words, code).not.toContain(code);
+          const verdict: IncidentVerdict = { template: "single", affected: 1, total: 1, percent: null, signal, reason: code, memberNoun: "pod" };
+          expect(headlineSentence({ verdict, subjectTypeLabel: "Pod", reasonTexts: texts }, detail), code).not.toContain(code);
+        }
+      }
+      expect(signalReasonText("container_crash", "SomethingNew", texts)).toBe(detail.otherReason);
+    }
+    expect(signalReasonText("container_crash", "CrashLoopBackOff", { podReasons: podReasonsZh })).toBe("反复被终止");
+    expect(zhIncidentDetail.otherReason).toBe("其他原因");
   });
 });
 

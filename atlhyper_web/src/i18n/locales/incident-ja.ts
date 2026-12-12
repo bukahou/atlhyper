@@ -93,6 +93,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     other: "指標の異常",
   },
   nodeDownReasons: { not_ready: "NotReady", rebooted: "再起動あり" },
+  otherReason: "その他の理由",
   jobFailureReasons: {
     BackoffLimitExceeded: "再試行の回数を使い切った",
     DeadlineExceeded: "実行期限を超えた",

@@ -1,7 +1,20 @@
 package aiops
 
-// 通知（发往 Slack / 邮件，只有中文）里「什么问题」的写法：信号类型 + 原因码。
-// 页面上的同一组叫法在前端的语言文件里（发送记录的标题按代码与参数由前端写）
+import (
+	"maps"
+	"sync"
+
+	"AtlHyper/common/logger"
+)
+
+// 「什么问题」的写法：信号类型 + 原因码（通知标题与升级那句、检测写下的 Detail（时间线、证据原文、给模型的上下文）都经这里）。
+// 页面上的同一组叫法在前端的语言文件里（容器原因：atlhyper_web/src/i18n/locales/pod-reasons.ts），中文逐条相同由测试核对。
+// 没登记的原因码写成「其他原因」并留日志，⛔ 不把原码直接写给人看
+
+var reasonLog = logger.Module("AIOps-Reason")
+
+// otherReason 没登记的原因码的说法
+const otherReason = "其他原因"
 
 // signalLabel 证据信号类型的叫法
 var signalLabel = map[string]string{
@@ -22,7 +35,7 @@ var signalLabel = map[string]string{
 	SignalOther:               "其他指标异常",
 }
 
-// containerReasonLabel 容器 / Pod 的 K8s 原因（容器异常、容器未就绪的原因码）
+// containerReasonLabel 容器 / Pod 的原因（K8s 的原因与检测自己的 RecentCrash / NotReady）：容器异常、容器未就绪、Job 失败里各容器的结束原因
 var containerReasonLabel = map[string]string{
 	"CrashLoopBackOff":           "反复被终止",
 	"OOMKilled":                  "内存超限被终止",
@@ -34,10 +47,20 @@ var containerReasonLabel = map[string]string{
 	"RunContainerError":          "容器起不来",
 	"ContainerCannotRun":         "容器起不来",
 	"StartError":                 "启动出错",
+	"ContainerCreating":          "正在创建",
+	"PodInitializing":            "正在初始化",
 	"Error":                      "出错退出",
+	"Completed":                  "正常结束",
+	"DeadlineExceeded":           "超过时限被终止",
 	"Evicted":                    "被驱逐",
+	"ContainerStatusUnknown":     "状态不明",
 	ReasonPodTerminating:         "Pod 正在被删除",
+	"RecentCrash":                "刚崩溃过，已重启",
+	"NotReady":                   "没就绪",
 }
+
+// ContainerReasonWords 容器原因 → 说法的整张表（副本；核对页面的同一份用）
+func ContainerReasonWords() map[string]string { return maps.Clone(containerReasonLabel) }
 
 // jobFailureReasonLabel Job 失败的 K8s 原因
 var jobFailureReasonLabel = map[string]string{
@@ -50,7 +73,7 @@ var jobFailureReasonLabel = map[string]string{
 // nodeDownReasonLabel 节点不就绪或重启的原因码（aiops/nodedown 的 Reason*）
 var nodeDownReasonLabel = map[string]string{"not_ready": "不就绪", "rebooted": "重启过"}
 
-// ProblemLabel 一个问题（信号类型 + 原因码）写成话，如「容器异常（内存超限被终止）」；没登记的原因码原样放进括号
+// ProblemLabel 一个问题（信号类型 + 原因码）写成话，如「容器异常（内存超限被终止）」；原因码经 ReasonWords
 func ProblemLabel(signal, reason string) string {
 	label, ok := signalLabel[signal]
 	if !ok {
@@ -59,21 +82,38 @@ func ProblemLabel(signal, reason string) string {
 	if reason == "" {
 		return label
 	}
-	switch signal {
-	case SignalWorkloadUnavailable:
-		reason += "%"
-	case SignalContainerCrash, SignalNotReady:
-		if l, ok := containerReasonLabel[reason]; ok {
-			reason = l
-		}
-	case SignalJobFailed:
-		if l, ok := jobFailureReasonLabel[reason]; ok {
-			reason = l
-		}
-	case SignalNodeDown:
-		if l, ok := nodeDownReasonLabel[reason]; ok {
-			reason = l
-		}
+	return label + "（" + ReasonWords(signal, reason) + "）"
+}
+
+// reasonTables 有固定码表的信号：原因码 → 说法
+var reasonTables = map[string]map[string]string{
+	SignalContainerCrash: containerReasonLabel,
+	SignalNotReady:       containerReasonLabel,
+	SignalJobFailed:      jobFailureReasonLabel,
+	SignalNodeDown:       nodeDownReasonLabel,
+}
+
+// unknownReasons 已经留过日志的没登记原因码（每个只记一次）
+var unknownReasons sync.Map
+
+// ReasonWords 一个原因码写成话（不带信号名）：工作负载不可用的取值是百分比；有码表的信号查表，没登记的写「其他原因」并留日志；
+// 其余信号（K8s 事件的原因、告警条件的指标等，本身就是给人看的叫法）原样
+func ReasonWords(signal, reason string) string {
+	if reason == "" {
+		return ""
 	}
-	return label + "（" + reason + "）"
+	if signal == SignalWorkloadUnavailable {
+		return reason + "%"
+	}
+	table, ok := reasonTables[signal]
+	if !ok {
+		return reason
+	}
+	if words, ok := table[reason]; ok {
+		return words
+	}
+	if _, seen := unknownReasons.LoadOrStore(signal+"/"+reason, true); !seen {
+		reasonLog.Warn("原因码没有登记说法，写成「其他原因」", "signal", signal, "reason", reason)
+	}
+	return otherReason
 }

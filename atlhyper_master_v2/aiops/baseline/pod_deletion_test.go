@@ -64,13 +64,13 @@ func TestMarkPodDeletion(t *testing.T) {
 	}
 }
 
-// 容器异常单独给原因码（与 Detail 里的写法一致），不再让下游从 Detail 的文字里取
+// 容器异常单独给原因码，Detail 里写成话（给人与模型看，不露原码）；下游取原因码只认 Reason
 func TestExtractContainerAnomalies_ReasonCode(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{
 		makePod("data", "db-0", "Running", 3, makeContainer("db", "waiting", "CrashLoopBackOff", false, 3, "Error")),
 	}}
 	got := extractContainerAnomalies(snap, time.Now().Unix())
-	if len(got) != 1 || got[0].Reason != "CrashLoopBackOff" || got[0].Detail != "容器 db: CrashLoopBackOff" {
+	if len(got) != 1 || got[0].Reason != "CrashLoopBackOff" || got[0].Detail != "容器 db: 反复被终止" {
 		t.Fatalf("got %+v", got)
 	}
 }
