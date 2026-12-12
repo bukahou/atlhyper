@@ -66,8 +66,9 @@ func TestExtractJobFailures_PodReason(t *testing.T) {
 	if got == nil {
 		t.Fatal("应出「Job 失败」信号")
 	}
-	if !strings.Contains(got.Detail, "BackoffLimitExceeded") || !strings.Contains(got.Detail, "runner") || !strings.Contains(got.Detail, "OOMKilled") {
-		t.Errorf("原文应写出失败原因与容器结束的原因：%q", got.Detail)
+	if !strings.Contains(got.Detail, "重试次数用完") || !strings.Contains(got.Detail, "runner") || !strings.Contains(got.Detail, "内存超限被终止") ||
+		strings.Contains(got.Detail, "BackoffLimitExceeded") || strings.Contains(got.Detail, "OOMKilled") {
+		t.Errorf("原文应写出失败原因与容器结束的原因（写成话，不露原码）：%q", got.Detail)
 	}
 	// 失败结束的 Pod 本身不另出容器异常（Pod 留在历史里多久就会被判多久；失败由 Job 这一条报）
 	if c := findResult(ExtractDeterministicAnomalies(snap), "sim/pod/load-1-abcde", "container_anomaly"); c != nil {

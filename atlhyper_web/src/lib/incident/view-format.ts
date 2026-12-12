@@ -29,11 +29,14 @@ export interface ReasonTexts {
   jobReasons?: Record<string, string>;
   /** 节点不就绪或重启的原因 */
   nodeDownReasons?: Record<string, string>;
+  /** 有码表的信号（容器、Job、节点）里没登记的原因码的通用说法（⛔ 不露原码）；不给时原样 */
+  otherReason?: string;
 }
 
 /**
  * 信号的原因码 / 取值怎么显示：工作负载不可用的取值是百分比整数；告警条件的是指标键，换成指标名；
- * 容器异常、容器没就绪（如 Pod 正在被删除）与 K8s 事件的原因写成话；表里没有的原样
+ * 容器异常、容器没就绪（如 Pod 正在被删除）与 K8s 事件的原因写成话。容器、Job、节点的原因是固定的码表，表里没有的写通用说法
+ * （与后端 aiops.ReasonWords 同一份，中文逐条相同由后端测试核对）；K8s 事件的原因是 K8s 自己的叫法，表里没有的原样
  */
 export function signalReasonText(signal: IncidentSignal, reason: string, texts: ReasonTexts = {}): string {
   if (reason === "") return "";
@@ -44,13 +47,13 @@ export function signalReasonText(signal: IncidentSignal, reason: string, texts: 
       return texts.conditionMetrics?.[reason] ?? reason;
     case "container_crash":
     case "not_ready":
-      return texts.podReasons?.[reason] ?? reason;
+      return texts.podReasons?.[reason] ?? texts.otherReason ?? reason;
     case "k8s_event":
       return texts.eventReasons?.[reason] ?? reason;
     case "job_failed":
-      return texts.jobReasons?.[reason] ?? reason;
+      return texts.jobReasons?.[reason] ?? texts.otherReason ?? reason;
     case "node_down":
-      return texts.nodeDownReasons?.[reason] ?? reason;
+      return texts.nodeDownReasons?.[reason] ?? texts.otherReason ?? reason;
   }
   return reason;
 }

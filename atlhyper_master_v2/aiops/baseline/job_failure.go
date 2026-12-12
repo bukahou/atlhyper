@@ -41,7 +41,7 @@ func extractJobFailures(snap *cluster.ClusterSnapshot, now int64) []*aiops.Anoma
 		if observed.Sub(failure.At) > RecentJobFailureWindow {
 			continue // 条件时刻比采集时刻晚（两边时钟差）的算刚失败
 		}
-		detail := job.Name + " " + failure.Reason
+		detail := job.Name + " " + aiops.ReasonWords(aiops.SignalJobFailed, failure.Reason)
 		if msg := strings.TrimSpace(failure.Message); msg != "" {
 			detail += "（" + truncateRunes(msg, maxEventDetailRunes) + "）"
 		}
@@ -77,7 +77,7 @@ func jobPodReasons(snap *cluster.ClusterSnapshot, job *cluster.Job) []string {
 			if c.State != "terminated" || reason == "" {
 				continue
 			}
-			line := "容器 " + c.Name + ": " + reason
+			line := "容器 " + c.Name + ": " + aiops.ReasonWords(aiops.SignalContainerCrash, reason)
 			if !slices.Contains(out, line) {
 				out = append(out, line)
 			}

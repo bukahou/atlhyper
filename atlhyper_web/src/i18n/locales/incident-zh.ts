@@ -93,6 +93,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     other: "指标异常",
   },
   nodeDownReasons: { not_ready: "不就绪", rebooted: "重启过" },
+  otherReason: "其他原因",
   jobFailureReasons: {
     BackoffLimitExceeded: "重试次数用完",
     DeadlineExceeded: "超过运行期限",

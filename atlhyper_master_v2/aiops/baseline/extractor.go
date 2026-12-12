@@ -206,7 +206,7 @@ func extractContainerAnomalies(snap *cluster.ClusterSnapshot, now int64) []*aiop
 				Score:        worstScore,
 				IsAnomaly:    true,
 				DetectedAt:   now,
-				Detail:       "容器 " + worstContainer + ": " + worstReason,
+				Detail:       "容器 " + worstContainer + ": " + aiops.ReasonWords(aiops.SignalContainerCrash, worstReason),
 				Reason:       worstReason,
 			})
 		}
