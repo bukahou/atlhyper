@@ -23,7 +23,7 @@ func (f *fakeDetectors) Enabled(model.DetectorKey) bool { return true }
 func (f *fakeDetectors) List() model.DetectorList {
 	return model.DetectorList{Detectors: []model.Detector{
 		{Key: model.DetectorBaseline, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{Sigma: 3, WindowSamples: 60, WarmupSamples: 100, SigmaFloorPercent: 5, ErrorRateSigmaFloorPoints: 0.5}},
-		{Key: model.DetectorContainer, Opens: model.DetectorOpensIncident, Enabled: false, Params: model.DetectorParams{Reasons: []string{"OOMKilled"}, RecentCrashSeconds: 600}},
+		{Key: model.DetectorContainer, Opens: model.DetectorOpensIncident, Enabled: false, Params: model.DetectorParams{Reasons: []string{"OOMKilled"}, RecentCrashSeconds: 600, RecentCrashStableSeconds: 300}},
 		{Key: model.DetectorJobFailed, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{JobFailedWindowSeconds: 900}},
 		{Key: model.DetectorAgentOffline, Opens: model.DetectorOpensAlert, Enabled: true, Params: model.DetectorParams{OfflineSeconds: 60}},
 		{Key: model.DetectorProbeUnreachable, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{FailAfter: 3, ProbeIntervalSeconds: 30, RecoverSeconds: 600}},
@@ -38,7 +38,7 @@ func (f *fakeDetectors) Set(_ context.Context, key model.DetectorKey, enabled bo
 	// 响应里每个参数字段都出现一次（契约核对）
 	return model.Detector{Key: key, Enabled: enabled, Opens: model.DetectorOpens(key), Params: model.DetectorParams{
 		Sigma: 3, WindowSamples: 60, WarmupSamples: 100, SigmaFloorPercent: 5, ErrorRateSigmaFloorPoints: 0.5,
-		Reasons: []string{"NotReady"}, RecentCrashSeconds: 600, JobFailedWindowSeconds: 900, OfflineSeconds: 60,
+		Reasons: []string{"NotReady"}, RecentCrashSeconds: 600, RecentCrashStableSeconds: 300, JobFailedWindowSeconds: 900, OfflineSeconds: 60,
 		FailAfter: 3, ProbeIntervalSeconds: 30, RecoverSeconds: 600, CertWarnDays: 7, CertRenewLookbackDays: 3,
 	}}, nil
 }
