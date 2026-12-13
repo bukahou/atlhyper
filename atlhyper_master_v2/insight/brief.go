@@ -165,7 +165,7 @@ func recentMemberRestarts(detail *aiops.IncidentDetail, pods []cluster.Pod, cuto
 // briefOf 规则本身（纯函数）。restarts 为 nil = 没有近期重启过的成员 Pod（或读不到），不说重启那句；sloSum 为 nil = 入口达标情况没读到（不说入口那句）
 func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, restarts *memberRestarts, risk *aiops.ClusterRisk, sig *model.OverviewSignals, sloSum *model.SLOSummary, now time.Time) *model.OverviewBrief {
 	grid := kpiGrid(sig, now)
-	out := &model.OverviewBrief{GeneratedAt: now.UTC().Format(time.RFC3339), Basis: sig.Basis, Body: []model.Phrase{}, Minutes: make([]string, len(grid)), KPIs: briefKPIs(sig, risk, grid),
+	out := &model.OverviewBrief{GeneratedAt: now.UTC().Format(time.RFC3339), Basis: sig.Basis, Body: []model.Phrase{}, Minutes: make([]string, len(grid)), KPIs: briefKPIs(sig, risk, grid, now),
 		Unavailable: []string{}}
 	if out.Basis == nil {
 		out.Basis = []string{}
@@ -175,7 +175,7 @@ func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, restarts
 	}
 	if n := len(grid); n > 0 {
 		end := grid[n-1].Add(time.Minute) // 每格是一分钟的开始，最后一格算到它的末尾
-		out.Window, out.ValueWindow = model.WindowBetween(grid[0], end), model.WindowBetween(grid[n-1], end)
+		out.Window = model.WindowBetween(grid[0], end)
 	}
 	if ov != nil && ov.Active > 0 && ov.ActiveFirst != nil {
 		incidentBrief(out, ov, detail, restarts)

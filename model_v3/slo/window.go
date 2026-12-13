@@ -9,6 +9,10 @@ import (
 	"time"
 )
 
+// IngressRecentWindow 入口「现在」的读数（请求量、错误率、延迟分位）按最近这么久算：Agent 每次刷新时查这一段，
+// 全站与各入口每分钟的点记的是那一分钟里最后一次查到的值
+const IngressRecentWindow = 5 * time.Minute
+
 // Windows Agent 预先算好的 SLO 统计窗口（只有这些，按长度排序）。
 // Agent 的采集配置、Master 的接口参数校验、AI 工具的参数枚举都以这一份为准；
 // 前端 lib/time-range.ts 的 SLO_WINDOWS 需与它一致。

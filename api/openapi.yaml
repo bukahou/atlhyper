@@ -16083,11 +16083,9 @@ components:
     OverviewBrief:
       type: object
       additionalProperties: false
-      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis, unavailable, window, valueWindow]
+      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis, unavailable, window]
       properties:
         window:
-          $ref: '#/components/schemas/DataWindow'
-        valueWindow:
           $ref: '#/components/schemas/DataWindow'
         state:
           type: string
@@ -16147,7 +16145,7 @@ components:
     BriefKPI:
       type: object
       additionalProperties: false
-      required: [key, value, unit, tone, note, series]
+      required: [key, value, valueWindow, unit, tone, note, series]
       properties:
         key:
           type: string
@@ -16155,7 +16153,9 @@ components:
         value:
           type: number
           nullable: true
-          description: 最近一分钟的值；没有数据为 null
+          description: 曲线最后一个有数的点；没有数据为 null
+        valueWindow:
+          $ref: '#/components/schemas/DataWindow'
         unit:
           type: string
           enum: [rps, percent, ms, score]

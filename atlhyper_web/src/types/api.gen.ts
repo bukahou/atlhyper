@@ -7768,7 +7768,6 @@ export interface components {
         };
         OverviewBrief: {
             window: components["schemas"]["DataWindow"];
-            valueWindow: components["schemas"]["DataWindow"];
             /** @enum {string} */
             state: "incident" | "calm";
             /**
@@ -7802,8 +7801,9 @@ export interface components {
         BriefKPI: {
             /** @enum {string} */
             key: "rps" | "error_rate" | "p95" | "risk";
-            /** @description 最近一分钟的值；没有数据为 null */
+            /** @description 曲线最后一个有数的点；没有数据为 null */
             value: number | null;
+            valueWindow: components["schemas"]["DataWindow"];
             /** @enum {string} */
             unit: "rps" | "percent" | "ms" | "score";
             /** @enum {string} */
