@@ -168,7 +168,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		// RecentLogs 不再缓存到快照（日志走 Command → ClickHouse 按需查询）
 		snapshot.LogsSummary = cached.LogsSummary
 	} else if s.dashboardRepo != nil {
-		defaultSince := 5 * time.Minute
+		defaultSince := slo.IngressRecentWindow
 
 		// 7 路：APMOperations / MetricsNodes(+Summary) / APMServices / APMTopology /
 		// SLOIngress(+Summary) / RecentTraces / LogsSummary。

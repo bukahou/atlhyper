@@ -17,7 +17,7 @@ export const homeZh = {
   p95: { title: "全站 · P95 延迟", sub: "{window}，各入口的延迟分布相加后取 P95", empty: "{window}没有入口的延迟数据。" },
   // 各块的时间窗（长度由后端随数据给，这里只是写法）
   win: { last: "最近 {span}", now: "现在的读数", m: "{n} 分钟", h: "{n} 小时", d: "{n} 天", hm: "{h} 小时 {m} 分钟" },
-  kpiWindow: "数是最后 1 分钟 · 曲线{window}",
+  kpiWindow: "数是{value} · 曲线{window}",
   unavailable: "还生成不了简报：这个集群还没有数据。",
   kpi: { rps: "入口请求量", error_rate: "入口错误率", p95: "入口 P95 延迟", risk: "风险分" } as Record<string, string>,
   units: { percent: "%", score: "/ 100" } as Record<string, string>,

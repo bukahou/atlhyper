@@ -76,6 +76,8 @@ type DetectorParams struct {
 	// 容器出问题
 	Reasons            []string `json:"reasons,omitempty"`            // 算作出问题的容器状态代码
 	RecentCrashSeconds int      `json:"recentCrashSeconds,omitempty"` // 运行中但这么久内崩溃过也算
+	// 崩溃之后重新就绪、一直就绪满这么久的，不等满 RecentCrashSeconds 就不再算
+	RecentCrashStableSeconds int `json:"recentCrashStableSeconds,omitempty"`
 	// Job 失败
 	JobFailedWindowSeconds int `json:"jobFailedWindowSeconds,omitempty"` // 判定失败后这么久内算（之后留在历史里的不算）
 	// Agent 失联

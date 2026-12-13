@@ -216,6 +216,35 @@ func TestRootRecoveryListsImpactOutcome(t *testing.T) {
 	}
 }
 
+// 源头的恢复通知：组员还在警告 / 事件中、但风险已回落在确认中的写「已回落，确认中」（与事件页同一个判断，按状态机的回落状态，不比文案），
+// 真的还没回落的才写「仍未恢复」
+func TestRootRecoveryListsClearingMember(t *testing.T) {
+	h := newHarness(t)
+	h.addReceiver("值班频道")
+	h.setIncidentState("gw", "incident")
+	h.setIncidentState("db", "warning")
+	h.setIncidentState("mq", "incident")
+	h.link("gw", "deploy", "shop/service/gw")
+	h.link("db", "deploy", "shop/service/db")
+	h.link("mq", "deploy", "shop/service/mq")
+	h.submit(incidentAlert("deploy", "prod", alert.SeverityHigh))
+	h.advance(groupWait)
+	h.wantSent(1)
+
+	h.setIncidentClearing("gw", true)
+	h.setIncidentClearing("db", true)
+	h.advance(time.Minute)
+	h.submit(resolved(incidentAlert("deploy", "prod", alert.SeverityHigh)))
+	h.link("gw", "", "")
+	h.link("db", "", "")
+	h.link("mq", "", "")
+	h.advance(groupInterval)
+	body := h.wantSent(2)[1].body
+	if !strings.Contains(body, "已回落，确认中 2 个：服务 shop/db、服务 shop/gw") || !strings.Contains(body, "仍未恢复 1 个：服务 shop/mq") {
+		t.Errorf("恢复通知的影响对象不对: %s", body)
+	}
+}
+
 // 阳性对照：没有源头的反复照旧单独发
 func TestFlappingWithoutRootStillSent(t *testing.T) {
 	h := newHarness(t)

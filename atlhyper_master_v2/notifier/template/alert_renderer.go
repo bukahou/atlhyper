@@ -367,12 +367,13 @@ func impactedText(subjects []string) string {
 	return fmt.Sprintf("%d 个对象：%s", len(subjects), listedSubjects(subjects))
 }
 
-// impactOutcomeText 源头恢复时归到它下面过的受影响主体现在怎样：「已一并恢复 N 个：…；仍未恢复 M 个：…」；
+// impactOutcomeText 源头恢复时归到它下面过的受影响主体现在怎样：「已一并恢复 N 个：…；已回落，确认中 K 个：…；仍未恢复 M 个：…」；
 // 读不到状态的单写一段；都没有时为空串（不显示这一行）
 func impactOutcomeText(a *alert.Alert) string {
 	var parts []string
 	for _, part := range []struct{ label, key string }{
-		{"已一并恢复", alert.DetailImpactRecovered}, {"仍未恢复", alert.DetailImpactOngoing}, {"状态未知", alert.DetailImpactUnknown},
+		{"已一并恢复", alert.DetailImpactRecovered}, {"已回落，确认中", alert.DetailImpactClearing},
+		{"仍未恢复", alert.DetailImpactOngoing}, {"状态未知", alert.DetailImpactUnknown},
 	} {
 		if value := a.Detail(part.key); value != "" {
 			subjects := strings.Split(value, ",")

@@ -80,11 +80,19 @@ type Repos struct {
 	Notices    database.NotifyNoticeRepository
 	// Incidents 事件的当前状态（只读）：放出被源头压住的告警、写源头恢复通知里的影响对象之前核对；nil = 不核对
 	Incidents IncidentStateReader
+	// Clearing 进行中的事件风险是否已回落、在确认中（只读）：源头恢复通知里把这样的影响对象写成「已回落，确认中」；nil = 不分
+	Clearing IncidentClearingReader
 }
 
 // IncidentStateReader 按事件号读事件（只用它的当前状态）；没有为 nil, nil
 type IncidentStateReader interface {
 	GetByID(ctx context.Context, id string) (*database.AIOpsIncident, error)
+}
+
+// IncidentClearingReader 进行中（警告 / 事件中）的这起事件风险是否已降到清除门槛以下、正在等保持期进入恢复观察
+// （与事件页「已回落，确认中」同一个判断）；是时返回回落的时刻
+type IncidentClearingReader interface {
+	IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool)
 }
 
 // Config 管道的依赖与参数。时钟与发送器可替换，便于测试

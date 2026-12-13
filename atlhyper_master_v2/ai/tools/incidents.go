@@ -248,7 +248,7 @@ func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentD
 	} else {
 		out["headline"] = detail.Headline
 	}
-	out["evidenceStatus"], out["impact"] = detail.EvidenceStatus, detail.Impact
+	out["evidenceStatus"], out["impact"] = detail.EvidenceStatus, detail.Impact.ForModel()
 	ev := detail.Evidence[:min(len(detail.Evidence), maxIncidentEvidence)]
 	evidence := make([]aiops.IncidentEvidence, len(ev))
 	for i := range ev {

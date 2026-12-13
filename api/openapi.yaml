@@ -13091,6 +13091,9 @@ components:
         recentCrashSeconds:
           type: integer
           description: 容器出问题：运行中但这么久内崩溃过也算
+        recentCrashStableSeconds:
+          type: integer
+          description: 容器出问题：崩溃之后重新就绪、一直就绪满这么久的，不等满 recentCrashSeconds 就不再算
         jobFailedWindowSeconds:
           type: integer
           description: Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算）
@@ -16080,11 +16083,9 @@ components:
     OverviewBrief:
       type: object
       additionalProperties: false
-      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis, unavailable, window, valueWindow]
+      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis, unavailable, window]
       properties:
         window:
-          $ref: '#/components/schemas/DataWindow'
-        valueWindow:
           $ref: '#/components/schemas/DataWindow'
         state:
           type: string
@@ -16144,7 +16145,7 @@ components:
     BriefKPI:
       type: object
       additionalProperties: false
-      required: [key, value, unit, tone, note, series]
+      required: [key, value, valueWindow, unit, tone, note, series]
       properties:
         key:
           type: string
@@ -16152,7 +16153,9 @@ components:
         value:
           type: number
           nullable: true
-          description: 最近一分钟的值；没有数据为 null
+          description: 曲线最后一个有数的点；没有数据为 null
+        valueWindow:
+          $ref: '#/components/schemas/DataWindow'
         unit:
           type: string
           enum: [rps, percent, ms, score]

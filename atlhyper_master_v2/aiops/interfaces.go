@@ -57,6 +57,10 @@ type Engine interface {
 	// IncidentRecoveryStartedAt 事件最近一次进入恢复观察的时刻（时间线记的）；不在恢复观察或读不到时 ok = false
 	IncidentRecoveryStartedAt(ctx context.Context, incidentID string) (time.Time, bool)
 
+	// IncidentClearingSince 进行中（警告 / 事件中）的这起事件风险已降到清除门槛以下、正在等保持期进入恢复观察时，回落的时刻
+	// （与事件页「已回落，确认中」同一个判断）；不是时 ok = false
+	IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool)
+
 	// SubscribeLinks 订阅拓扑归并的关联变化（须在 Start 之前调用）：受影响事件归到源头、换源头、解除（RootIncidentID 为空）。
 	// Start 时会把库里恢复的有效关联逐条发一次，订阅者据此重建状态。约束同 SubscribeTransitions
 	SubscribeLinks(fn func(IncidentLink))

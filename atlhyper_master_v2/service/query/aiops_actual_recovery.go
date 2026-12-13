@@ -54,7 +54,7 @@ func lastReady(pods []*cluster.Pod) (time.Time, bool) {
 		if p.IsFinished() {
 			continue
 		}
-		at, ok := readySince(p)
+		at, ok := p.ReadySince()
 		if !ok {
 			return time.Time{}, false
 		}
@@ -64,19 +64,4 @@ func lastReady(pods []*cluster.Pod) (time.Time, bool) {
 		}
 	}
 	return last, n > 0
-}
-
-// readySince Pod 就绪的话，就绪条件变成 True 的时刻
-func readySince(p *cluster.Pod) (time.Time, bool) {
-	for _, c := range p.Status.Conditions {
-		if c.Type != "Ready" {
-			continue
-		}
-		if c.Status != "True" {
-			return time.Time{}, false
-		}
-		at, err := time.Parse(time.RFC3339, c.LastTransitionTime)
-		return at, err == nil
-	}
-	return time.Time{}, false
 }

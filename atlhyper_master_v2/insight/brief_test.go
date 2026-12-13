@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/slo"
 )
 
 var briefNow = time.Date(2026, 11, 30, 5, 32, 0, 0, time.UTC)
@@ -107,7 +108,7 @@ func TestBriefKPIs(t *testing.T) {
 	risk := &aiops.ClusterRisk{Risk: 62, Level: "critical", TopEntities: []*aiops.EntityRisk{{Name: "inventory-db-0", RFinal: 0.8}},
 		Series: []aiops.RiskPoint{{At: briefNow.Add(-2 * time.Minute), Score: 40}, {At: briefNow, Score: 62}}}
 	grid := kpiGrid(&model.OverviewSignals{}, briefNow)
-	k := briefKPIs(sig, risk, grid)
+	k := briefKPIs(sig, risk, grid, briefNow)
 	if len(k) != 4 || k[0].Key != "rps" || k[1].Key != "error_rate" || k[2].Key != "p95" || k[3].Key != "risk" {
 		t.Fatalf("顺序：%+v", k)
 	}
@@ -124,7 +125,7 @@ func TestBriefKPIs(t *testing.T) {
 		t.Errorf("风险分：%+v", k[3])
 	}
 
-	empty := briefKPIs(&model.OverviewSignals{}, nil, grid)
+	empty := briefKPIs(&model.OverviewSignals{}, nil, grid, briefNow)
 	for _, x := range empty {
 		if x.Value != nil || x.Note.Code != CodeKPINoData || len(x.Series) != 60 {
 			t.Errorf("没有数据：%+v", x)
@@ -142,12 +143,22 @@ func TestBrief_SharedAxis(t *testing.T) {
 			t.Errorf("%s 的曲线与轴不一样长：%d", k.Key, len(k.Series))
 		}
 	}
-	// 页面照写的窗口：曲线最近 60 分钟（到最后一分钟的末尾），四个数是最后一分钟
+	// 页面照写的窗口：曲线最近 60 分钟（到最后一分钟的末尾）
 	if b.Window.Minutes != 60 || b.Window.From.Format(time.RFC3339) != "2026-11-30T04:33:00Z" || b.Window.To.Format(time.RFC3339) != "2026-11-30T05:33:00Z" {
 		t.Errorf("曲线的窗口：%+v", b.Window)
 	}
-	if b.ValueWindow.Minutes != 1 || b.ValueWindow.From.Format(time.RFC3339) != "2026-11-30T05:32:00Z" {
-		t.Errorf("四个数的窗口：%+v", b.ValueWindow)
+	// 数本身：入口的三个数是 Agent 按最近 slo.IngressRecentWindow 算的（到最后一分钟的末尾），风险分是现在的读数
+	for _, k := range b.KPIs {
+		if k.Key == "risk" {
+			if k.ValueWindow.Minutes != 0 {
+				t.Errorf("风险分的数是现在的读数：%+v", k.ValueWindow)
+			}
+			continue
+		}
+		if k.ValueWindow.Minutes != int(slo.IngressRecentWindow/time.Minute) ||
+			k.ValueWindow.From.Format(time.RFC3339) != "2026-11-30T05:28:00Z" || k.ValueWindow.To.Format(time.RFC3339) != "2026-11-30T05:33:00Z" {
+			t.Errorf("%s 的数的窗口：%+v", k.Key, k.ValueWindow)
+		}
 	}
 }
 

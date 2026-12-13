@@ -6302,6 +6302,8 @@ export interface components {
             reasons?: ("CrashLoopBackOff" | "OOMKilled" | "ImagePullBackOff" | "ErrImagePull" | "CreateContainerConfigError" | "RecentCrash" | "NotReady")[];
             /** @description 容器出问题：运行中但这么久内崩溃过也算 */
             recentCrashSeconds?: number;
+            /** @description 容器出问题：崩溃之后重新就绪、一直就绪满这么久的，不等满 recentCrashSeconds 就不再算 */
+            recentCrashStableSeconds?: number;
             /** @description Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算） */
             jobFailedWindowSeconds?: number;
             /** @description Agent 失联：心跳超过这么久没更新 */
@@ -7766,7 +7768,6 @@ export interface components {
         };
         OverviewBrief: {
             window: components["schemas"]["DataWindow"];
-            valueWindow: components["schemas"]["DataWindow"];
             /** @enum {string} */
             state: "incident" | "calm";
             /**
@@ -7800,8 +7801,9 @@ export interface components {
         BriefKPI: {
             /** @enum {string} */
             key: "rps" | "error_rate" | "p95" | "risk";
-            /** @description 最近一分钟的值；没有数据为 null */
+            /** @description 曲线最后一个有数的点；没有数据为 null */
             value: number | null;
+            valueWindow: components["schemas"]["DataWindow"];
             /** @enum {string} */
             unit: "rps" | "percent" | "ms" | "score";
             /** @enum {string} */

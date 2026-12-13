@@ -372,7 +372,7 @@ func TestClassifyContainerAnomaly(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := classifyContainerAnomaly(&tt.container, time.Now())
+			got := classifyContainerAnomaly(&tt.container, time.Time{}, time.Now())
 			if got != tt.wantReason {
 				t.Errorf("classifyContainerAnomaly() = %q, want %q", got, tt.wantReason)
 			}

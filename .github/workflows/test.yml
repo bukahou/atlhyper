@@ -2,7 +2,7 @@
 ## test —— 门禁，不产出任何东西
 ##
 ## 触发：
-##   - push 到 feature/** 与 fix/**（开发中随时 commit，这里给快速反馈）
+##   - push 到 feat/**、feature/** 与 fix/**（开发中随时 commit，这里给快速反馈）
 ##   - PR 到 main                   （dev → main 那一步的守门人）
 ##   - 被 release.yml 调用          （push dev / main 出镜像之前先过这里，测试不过就不出镜像）
 ##   ⚠️ dev 不在 push 触发里：push dev 时由 release.yml 调用本文件，避免同一次提交跑两遍
@@ -15,6 +15,7 @@ name: test
 on:
   push:
     branches:
+      - "feat/**"
       - "feature/**"
       - "fix/**"
     paths-ignore:
@@ -56,9 +57,11 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      # -race 需要 cgo，ubuntu-latest 自带 gcc；-count=1 不用缓存结果，每次真跑
+      # -race 需要 cgo，ubuntu-latest 自带 gcc；-count=1 不用缓存结果，每次真跑。
+      # -timeout 20m：go test 默认每个包 10 分钟；带竞态检测时用 SQLite 的几个包（database/sqlite、actions、database/repo）
+      # 单包已接近 10 分钟，到点会被当成失败
       - name: Test
-        run: go test -race -count=1 ./...
+        run: go test -race -count=1 -timeout 20m ./...
 
   web:
     name: next build

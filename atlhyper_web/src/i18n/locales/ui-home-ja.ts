@@ -18,7 +18,7 @@ export const homeJa: typeof homeZh = {
   chain: { title: "障害はどう伝わったか", sub: "赤い点は各段で問題が始まった時刻", fromRoot: "発生源から最後の段まで" },
   p95: { title: "全体 · P95 レイテンシ", sub: "{window}、各入口のレイテンシ分布を合算して求めた P95", empty: "{window}の入口のレイテンシデータがありません。" },
   win: { last: "直近 {span}", now: "現在の値", m: "{n} 分", h: "{n} 時間", d: "{n} 日", hm: "{h} 時間 {m} 分" },
-  kpiWindow: "値は最後の 1 分 · グラフは{window}",
+  kpiWindow: "値は{value} · グラフは{window}",
   unavailable: "このクラスターにはまだデータがないため、ブリーフを作成できません。",
   kpi: { rps: "入口のリクエスト数", error_rate: "入口のエラー率", p95: "入口の P95 レイテンシ", risk: "リスクスコア" },
   units: { percent: "%", score: "/ 100" },

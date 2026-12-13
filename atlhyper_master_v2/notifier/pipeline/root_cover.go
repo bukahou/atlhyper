@@ -6,7 +6,7 @@
 //   - 放出：不再归在持续中的源头下面时，先核对一次 —— 源头发过通知（它已在影响范围里），或组员自己已经不在进行
 //     （进入恢复观察或关闭），之前的变化都不再单独补发（root-covered）；只有组员自己的新变化（升级成事件、严重度升高、
 //     结束后再开一轮）才单独发。源头从没发过通知、组员仍在进行的，照旧按新告警发出
-//   - 源头的恢复通知写出归到它下面的受影响主体现在怎样：已一并恢复的、仍未恢复的
+//   - 源头的恢复通知写出归到它下面的受影响主体现在怎样：已一并恢复的、风险已回落在确认中的、仍未恢复的
 package pipeline
 
 import (
@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 
@@ -54,20 +55,39 @@ func (p *AlertPipeline) coveredByRoot(state *alertState) bool {
 
 // incidentActive 事件此刻是否还在进行（警告 / 事件中）；读不到（没配、没有这一起、读库失败）时 known 为假
 func (p *AlertPipeline) incidentActive(incidentID string) (active, known bool) {
-	if p.repos.Incidents == nil || incidentID == "" {
+	row := p.incidentRow(incidentID)
+	if row == nil {
 		return false, false
+	}
+	return isActiveIncident(row), true
+}
+
+// incidentRow 事件此刻的那一行；读不到（没配、没有这一起、读库失败）时为 nil
+func (p *AlertPipeline) incidentRow(incidentID string) *database.AIOpsIncident {
+	if p.repos.Incidents == nil || incidentID == "" {
+		return nil
 	}
 	ctx, cancel := p.storeContext()
 	defer cancel()
 	row, err := p.repos.Incidents.GetByID(ctx, incidentID)
 	if err != nil {
 		log.Warn("读取事件的当前状态失败", "incident", incidentID, "err", err)
-		return false, false
+		return nil
 	}
-	if row == nil {
-		return false, false
+	return row
+}
+
+func isActiveIncident(row *database.AIOpsIncident) bool {
+	return row.State == string(aiops.StateWarning) || row.State == string(aiops.StateIncident)
+}
+
+// incidentClearing 进行中的事件风险是否已回落、在确认中（状态机的回落状态，与事件页「已回落，确认中」同一个判断）；没配时为假
+func (p *AlertPipeline) incidentClearing(row *database.AIOpsIncident) bool {
+	if p.repos.Clearing == nil {
+		return false
 	}
-	return row.State == string(aiops.StateWarning) || row.State == string(aiops.StateIncident), true
+	_, ok := p.repos.Clearing.IncidentClearingSince(row.ClusterID, row.Subject, row.ID)
+	return ok
 }
 
 // rememberImpact 记下归到源头下面过的受影响事件（源头恢复时写影响对象用；关联解除后仍记着）
@@ -88,24 +108,26 @@ func (p *AlertPipeline) noteImpactOutcome(state *alertState) {
 	if len(impacts) == 0 || p.repos.Incidents == nil {
 		return
 	}
-	var recovered, ongoing, unknown []string
+	var recovered, clearing, ongoing, unknown []string
 	for child, subject := range impacts {
 		incidentID := strings.TrimPrefix(child, alert.IncidentFingerprint(""))
 		if subject == "" {
 			subject = incidentID
 		}
-		switch active, known := p.incidentActive(incidentID); {
-		case !known:
+		switch row := p.incidentRow(incidentID); {
+		case row == nil:
 			unknown = append(unknown, subject)
-		case active:
-			ongoing = append(ongoing, subject)
-		default:
+		case !isActiveIncident(row):
 			recovered = append(recovered, subject)
+		case p.incidentClearing(row):
+			clearing = append(clearing, subject)
+		default:
+			ongoing = append(ongoing, subject)
 		}
 	}
 	details := state.alert.Details
 	for key, subjects := range map[string][]string{
-		alert.DetailImpactRecovered: recovered, alert.DetailImpactOngoing: ongoing, alert.DetailImpactUnknown: unknown,
+		alert.DetailImpactRecovered: recovered, alert.DetailImpactClearing: clearing, alert.DetailImpactOngoing: ongoing, alert.DetailImpactUnknown: unknown,
 	} {
 		sort.Strings(subjects)
 		details = withDetail(details, key, strings.Join(subjects, ","))
