@@ -117,3 +117,21 @@ func (p *Pod) IsReady() bool {
 	}
 	return false
 }
+
+// ReadySince Pod 就绪时，就绪条件最近一次变成 True 的时刻（之后一直就绪）；没就绪、或时刻读不到（含零值）时 ok = false
+func (p *Pod) ReadySince() (time.Time, bool) {
+	for _, c := range p.Status.Conditions {
+		if c.Type != "Ready" {
+			continue
+		}
+		if c.Status != "True" {
+			return time.Time{}, false
+		}
+		at, err := time.Parse(time.RFC3339, c.LastTransitionTime)
+		if err != nil || at.IsZero() {
+			return time.Time{}, false
+		}
+		return at, true
+	}
+	return time.Time{}, false
+}

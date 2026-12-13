@@ -75,6 +75,17 @@ type engine struct {
 	bgCtx         context.Context
 	cancel        context.CancelFunc
 	wg            sync.WaitGroup
+
+	// now 确定性检测用的时钟；nil = time.Now（测试换成模拟的时钟）
+	now func() time.Time
+}
+
+// clockNow 这一轮检测的时刻
+func (e *engine) clockNow() time.Time {
+	if e.now != nil {
+		return e.now()
+	}
+	return time.Now()
 }
 
 // SubscribeTransitions 订阅事件变化（须在 Start 之前调用）
@@ -150,7 +161,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 	}
 
 	// 路径 B: 确定性异常直注（绕过冷启动）
-	deterministicResults := baseline.ExtractDeterministicAnomalies(snap)
+	deterministicResults := baseline.ExtractDeterministicAnomaliesAt(snap, e.clockNow())
 	if !e.detectorOn(model.DetectorContainer) {
 		deterministicResults = withoutMetric(deterministicResults, containerAnomalyMetric, keepOpen)
 	}

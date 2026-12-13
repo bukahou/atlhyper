@@ -107,10 +107,15 @@ func extractPodMetrics(snap *cluster.ClusterSnapshot) []aiops.MetricDataPoint {
 	return points
 }
 
-// ExtractDeterministicAnomalies 从快照中提取确定性异常（绕过 EMA 冷启动）
-// 扫描容器状态和关联 Event，对 CrashLoopBackOff/OOMKilled 等确定性异常直接生成 AnomalyResult
+// ExtractDeterministicAnomalies 从快照中提取确定性异常（绕过 EMA 冷启动），检测时刻取当前时刻
 func ExtractDeterministicAnomalies(snap *cluster.ClusterSnapshot) []*aiops.AnomalyResult {
-	now := time.Now().Unix()
+	return ExtractDeterministicAnomaliesAt(snap, time.Now())
+}
+
+// ExtractDeterministicAnomaliesAt 从快照中提取确定性异常，at 为这次检测的时刻。
+// 扫描容器状态和关联 Event，对 CrashLoopBackOff/OOMKilled 等确定性异常直接生成 AnomalyResult
+func ExtractDeterministicAnomaliesAt(snap *cluster.ClusterSnapshot, at time.Time) []*aiops.AnomalyResult {
+	now := at.Unix()
 	var results []*aiops.AnomalyResult
 
 	// 路径 B1: 容器状态异常
@@ -180,11 +185,12 @@ func extractContainerAnomalies(snap *cluster.ClusterSnapshot, now int64) []*aiop
 		}
 		key := aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)
 		beingReplaced := replaced[pod.Summary.Namespace+"/"+pod.Summary.Name]
+		readySince, _ := pod.ReadySince()
 
 		var worstReason, worstContainer string
 		var worstScore float64
 		for j := range pod.Containers {
-			reason := classifyContainerAnomaly(&pod.Containers[j], time.Unix(now, 0))
+			reason := classifyContainerAnomaly(&pod.Containers[j], readySince, time.Unix(now, 0))
 			if reason == "" || (beingReplaced && reason == "NotReady") {
 				continue
 			}
@@ -223,10 +229,11 @@ func containerReasonLine(container, reason string, words reasonWording) string {
 	return "容器 " + container + ": " + words(aiops.SignalContainerCrash, reason)
 }
 
-// classifyContainerAnomaly 判断容器异常原因（now 为这次检测的时刻）；返回空字符串表示无异常。
+// classifyContainerAnomaly 判断容器异常原因（readySince 为 Pod 就绪条件变成 True 的时刻，没就绪或读不到为零值；now 为这次检测的时刻）；
+// 返回空字符串表示无异常。
 // 上一次结束的原因（lastState）会一直留在状态里直到下一次结束：只有结束时刻在 RecentCrashWindow 内才当作这次的原因，
 // 已经结束的容器只看这一次结束的原因（state.terminated.reason）
-func classifyContainerAnomaly(c *cluster.PodContainerDetail, now time.Time) string {
+func classifyContainerAnomaly(c *cluster.PodContainerDetail, readySince, now time.Time) string {
 	// waiting 状态异常（最明确的信号）
 	if c.State == "waiting" {
 		switch c.StateReason {
@@ -242,8 +249,10 @@ func classifyContainerAnomaly(c *cluster.PodContainerDetail, now time.Time) stri
 		return "OOMKilled"
 	}
 
-	// running + 近期崩溃：容器刚重启回来，快照恰好抓到 running 瞬间；结束时刻不在 RecentCrashWindow 内的不算
-	if c.State == "running" && c.RestartCount > 0 && c.LastTerminationWithin(now.Add(-RecentCrashWindow), now.Add(clockSkew)) {
+	// running + 近期崩溃：容器刚重启回来，快照恰好抓到 running 瞬间；结束时刻不在 RecentCrashWindow 内的不算，
+	// 结束之后已经稳定就绪的也不算
+	if c.State == "running" && c.RestartCount > 0 && c.LastTerminationWithin(now.Add(-RecentCrashWindow), now.Add(clockSkew)) &&
+		!stablyReadyAfterCrash(c, readySince, now) {
 		if c.LastTerminationReason == "OOMKilled" {
 			return "OOMKilled"
 		}
@@ -260,6 +269,24 @@ func classifyContainerAnomaly(c *cluster.PodContainerDetail, now time.Time) stri
 
 // RecentCrashWindow 运行中的容器上次终止在这段时间内，算「刚崩溃过」
 const RecentCrashWindow = 10 * time.Minute
+
+// RecentCrashStableReady 上次终止之后 Pod 重新就绪、并一直就绪了这么久，「刚崩溃过」提前结束（不等满 RecentCrashWindow）。
+// 取状态机升级要保持的时长：从开事件到升级至少要 2 + 5 分钟，崩溃后两分钟内重新就绪的，信号在升级之前结束；
+// 反复崩溃的每次重启后就绪不到这么久就又结束，信号与原来一样一直挂着
+const RecentCrashStableReady = 5 * time.Minute
+
+// stablyReadyAfterCrash 上一次终止之后 Pod 已重新就绪、并一直就绪满 RecentCrashStableReady（期间没有再终止）。
+// 就绪之后又终止过的，上一次终止的时刻会晚于就绪时刻；就绪时刻早于上一次终止（没看到它掉过就绪）或读不到的不算
+func stablyReadyAfterCrash(c *cluster.PodContainerDetail, readySince, now time.Time) bool {
+	if !c.Ready || readySince.IsZero() {
+		return false
+	}
+	at, ok := c.LastTerminatedAt()
+	if !ok || readySince.Before(at) {
+		return false
+	}
+	return now.Sub(readySince) >= RecentCrashStableReady
+}
 
 // clockSkew 结束时刻由 K8s 写、检测时刻由 Master 取，两边的钟差这么多以内照样算在这段时间里
 const clockSkew = time.Minute

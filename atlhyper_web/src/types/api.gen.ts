@@ -6302,6 +6302,8 @@ export interface components {
             reasons?: ("CrashLoopBackOff" | "OOMKilled" | "ImagePullBackOff" | "ErrImagePull" | "CreateContainerConfigError" | "RecentCrash" | "NotReady")[];
             /** @description 容器出问题：运行中但这么久内崩溃过也算 */
             recentCrashSeconds?: number;
+            /** @description 容器出问题：崩溃之后重新就绪、一直就绪满这么久的，不等满 recentCrashSeconds 就不再算 */
+            recentCrashStableSeconds?: number;
             /** @description Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算） */
             jobFailedWindowSeconds?: number;
             /** @description Agent 失联：心跳超过这么久没更新 */

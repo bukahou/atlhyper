@@ -26,8 +26,9 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 			ErrorRateSigmaFloorPoints: aiops.UsualIngressErrorRateSigmaFloor,
 		},
 		model.DetectorContainer: {
-			Reasons:            baseline.ContainerAnomalyReasons,
-			RecentCrashSeconds: int(baseline.RecentCrashWindow.Seconds()),
+			Reasons:                  baseline.ContainerAnomalyReasons,
+			RecentCrashSeconds:       int(baseline.RecentCrashWindow.Seconds()),
+			RecentCrashStableSeconds: int(baseline.RecentCrashStableReady.Seconds()),
 		},
 		model.DetectorJobFailed:        {JobFailedWindowSeconds: int(baseline.RecentJobFailureWindow.Seconds())},
 		model.DetectorAgentOffline:     {OfflineSeconds: int(heartbeatExpire.Seconds())},

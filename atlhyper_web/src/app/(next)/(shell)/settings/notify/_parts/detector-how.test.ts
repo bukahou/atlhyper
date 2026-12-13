@@ -43,6 +43,12 @@ describe("detectorHow", () => {
     expect(detectorHow(d, uiJa.notify)).toContain("その後 10 分のあいだ毎回アクセスできて初めて回復");
   });
 
+  it("容器出问题：刚崩溃过写明算多久、重新就绪后稳定多久提前不算（时长取自后端参数）", () => {
+    const d: Detector = { key: "container", enabled: true, opens: "incident", params: { reasons: ["RecentCrash"], recentCrashSeconds: 600, recentCrashStableSeconds: 300 } };
+    expect(detectorHow(d, uiZh.notify)).toBe("容器出现以下任一情况：10 分钟内崩溃过（之后重新就绪、一直就绪满 5 分钟的，提前不算）");
+    expect(detectorHow(d, uiJa.notify)).toContain("10 分以内にクラッシュした（その後 Ready に戻って 5 分続いたら、その時点で対象外）");
+  });
+
   it("Agent 失联不足一分钟时写秒", () => {
     expect(detectorHow({ key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } }, uiZh.notify)).toBe("Agent 超过 45 秒没有上报心跳");
   });

@@ -10,7 +10,7 @@ export const MOCK_DETECTORS: DetectorList = {
       key: "container",
       enabled: true,
       opens: "incident",
-      params: { reasons: ["CrashLoopBackOff", "OOMKilled", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError", "RecentCrash", "NotReady"], recentCrashSeconds: 600 },
+      params: { reasons: ["CrashLoopBackOff", "OOMKilled", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError", "RecentCrash", "NotReady"], recentCrashSeconds: 600, recentCrashStableSeconds: 300 },
     },
     { key: "job_failed", enabled: true, opens: "incident", params: { jobFailedWindowSeconds: 900 } },
     { key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } },

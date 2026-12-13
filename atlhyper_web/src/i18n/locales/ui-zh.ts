@@ -262,7 +262,7 @@ export const uiZh = {
           ImagePullBackOff: podReasonsZh.ImagePullBackOff,
           ErrImagePull: podReasonsZh.ErrImagePull,
           CreateContainerConfigError: podReasonsZh.CreateContainerConfigError,
-          RecentCrash: "{d}内崩溃过",
+          RecentCrash: "{d}内崩溃过（之后重新就绪、一直就绪满 {s}的，提前不算）",
           NotReady: "就绪检查没过",
         },
         reasonSep: "、",
