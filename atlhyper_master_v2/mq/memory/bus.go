@@ -46,6 +46,9 @@ type commandQueue struct {
 	lastActive time.Time // 最近一次入队或被取的时间（受 mu 保护）
 }
 
+// FinishedRetention 已完成的指令状态（结论；没人取走的结果连同输出）在内存里保留多久
+const FinishedRetention = 5 * time.Minute
+
 const (
 	defaultMaxQueueLen    = 1000
 	defaultIdleQueueTTL   = 10 * time.Minute
@@ -212,6 +215,12 @@ func (b *MemoryBus) AckCommand(clusterID, cmdID string, result *command.Result) 
 		b.commandsMu.Unlock()
 		return command.ErrNotOwnedByCluster
 	}
+	if cs.Result != nil {
+		// 已经有结果：同一条结果重复回报以第一次为准，不改状态、不再唤醒（等待方可能已取走并释放了输出）
+		b.commandsMu.Unlock()
+		log.Debug("重复回报的结果已忽略", "cmd", cmdID)
+		return nil
+	}
 
 	now := time.Now()
 	cs.FinishedAt = &now
@@ -277,6 +286,7 @@ func (b *MemoryBus) WaitCommandResult(ctx context.Context, cmdID string, timeout
 	if cs, ok := b.commands[cmdID]; ok && cs.Result != nil {
 		result := cs.Result
 		b.commandsMu.RUnlock()
+		b.releaseOutput(cmdID)
 		return result, nil
 	}
 	b.commandsMu.RUnlock()
@@ -284,6 +294,7 @@ func (b *MemoryBus) WaitCommandResult(ctx context.Context, cmdID string, timeout
 	// 等待结果、超时、或 ctx 取消
 	select {
 	case result := <-ch:
+		b.releaseOutput(cmdID)
 		return result, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -292,6 +303,17 @@ func (b *MemoryBus) WaitCommandResult(ctx context.Context, cmdID string, timeout
 			return nil, contract.ErrNotDelivered
 		}
 		return nil, contract.ErrWaitTimeout
+	}
+}
+
+// releaseOutput 结果已交给同步等待方：状态里换成不含输出的结论（换指针，不改已交出去的那份），
+// 大的输出不再跟着状态留到保留期满
+func (b *MemoryBus) releaseOutput(cmdID string) {
+	b.commandsMu.Lock()
+	defer b.commandsMu.Unlock()
+	if cs, ok := b.commands[cmdID]; ok && cs.Result != nil && cs.Result.Output != "" {
+		meta := cs.Result.Metadata()
+		cs.Result = &meta
 	}
 }
 
@@ -336,12 +358,10 @@ func (b *MemoryBus) cleanupLoop() {
 // cleanup 清理三类东西：完成超过 5 分钟的状态记录；超过上限仍未完成的状态记录
 // （结果再也不会来的指令）；空闲超过上限的空队列（任意集群 ID 的长轮询建出来的）
 func (b *MemoryBus) cleanup(now time.Time) {
-	const finishedRetention = 5 * time.Minute
-
 	b.commandsMu.Lock()
 	for id, cs := range b.commands {
 		switch {
-		case cs.FinishedAt != nil && now.Sub(*cs.FinishedAt) > finishedRetention:
+		case cs.FinishedAt != nil && now.Sub(*cs.FinishedAt) > FinishedRetention:
 			delete(b.commands, id)
 		case cs.FinishedAt == nil && now.Sub(cs.CreatedAt) > b.staleStatusTTL:
 			delete(b.commands, id)
