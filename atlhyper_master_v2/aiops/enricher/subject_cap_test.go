@@ -48,7 +48,7 @@ func TestBackgroundTrigger_SubjectDailyCapAcrossIncidents(t *testing.T) {
 	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[string]time.Time{}}
 
-	bt.process(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
 	if svc.callCount != 0 {
 		t.Fatalf("同一对象同一条检测 24 小时内已 3 次：不应再调模型（调了 %d 次）", svc.callCount)
 	}
@@ -64,7 +64,7 @@ func TestBackgroundTrigger_SubjectDailyCapAcrossIncidents(t *testing.T) {
 	// 最早那次滑出 24 小时：照常查
 	reports.runs["inc-a"][0].CreatedAt = now.Add(-25 * time.Hour)
 	bt.seen = map[string]time.Time{}
-	bt.process(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
 	if svc.callCount != 1 || len(repo.added) != 1 {
 		t.Errorf("24 小时内只有 2 次：照常查（调了 %d 次、时间线 %d 条）", svc.callCount, len(repo.added))
 	}
@@ -97,7 +97,7 @@ func TestBackgroundTrigger_SubjectDailyCapForDetectedIncidents(t *testing.T) {
 	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[string]time.Time{}}
 
-	bt.process(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
 	if svc.callCount != 0 || len(repo.added) != 1 || repo.added[0].EventType != aiops.TimelineInvestigationSkipped {
 		t.Errorf("同一主体的状态机事件 24 小时内已 3 次：跳过并记时间线（调了 %d 次、时间线 %+v）", svc.callCount, repo.added)
 	}

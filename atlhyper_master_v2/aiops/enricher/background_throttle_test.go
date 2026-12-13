@@ -29,7 +29,7 @@ func TestAutoInvestigation_CooldownNotRecorded(t *testing.T) {
 		t.Fatalf("冷却挡下的错误码应是 %s：%v（%s）", ai.CodeCooldown, err, ai.ErrorCode(err))
 	}
 
-	budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-cd", Severity: "high", Trigger: TriggerIncidentCreated})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-cd", Severity: "high", Trigger: TriggerIncidentCreated})
 	if svc.callCount != 0 {
 		t.Fatalf("冷却时间内不调模型（调了 %d 次）", svc.callCount)
 	}
@@ -68,7 +68,7 @@ func TestBackgroundBusy_WaitsForSlot(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-busy", Severity: "high", Trigger: TriggerIncidentCreated})
+		budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-busy", Severity: "high", Trigger: TriggerIncidentCreated})
 		close(done)
 	}()
 	time.Sleep(100 * time.Millisecond)
@@ -137,7 +137,7 @@ func TestAutoInvestigation_CooldownStillLeadsToDeepAnalysis(t *testing.T) {
 			e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
 			e.recordCall("inc-cd2") // 同一起的后台分析刚做完（例如人刚点过）
-			budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-cd2", Severity: c.severity, Trigger: TriggerStateEscalated})
+			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-cd2", Severity: c.severity, Trigger: TriggerStateEscalated})
 			if svc.callCount != 0 {
 				t.Fatalf("冷却时间内不调后台模型（调了 %d 次）", svc.callCount)
 			}

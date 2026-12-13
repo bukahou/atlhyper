@@ -34,8 +34,8 @@ func TestBackgroundTrigger_GroupedMemberSkipped(t *testing.T) {
 	e.SetCoGroups(fixedHolds{"inc-b": {GroupID: "inc-a"}})
 	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
 
-	bt.process(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerIncidentCreated})
-	bt.process(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerStateEscalated})
+	bt.processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerStateEscalated})
 	if svc.callCount != 0 {
 		t.Fatalf("组里不是代表的不自动调查（调了 %d 次）", svc.callCount)
 	}
@@ -71,8 +71,8 @@ func TestBackgroundTrigger_RepresentativeCappedNobodyInvestigated(t *testing.T) 
 	e.SetCoGroups(fixedHolds{"inc-a": {GroupID: "inc-a", Representative: true}, "inc-b": {GroupID: "inc-a"}})
 	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
 
-	bt.process(triggerEvent{IncidentID: "inc-a", Severity: "high", Trigger: TriggerIncidentCreated})
-	bt.process(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: "inc-a", Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerIncidentCreated})
 	if svc.callCount != 0 {
 		t.Fatalf("代表被上限挡住，组里其余的也不查（调了 %d 次）", svc.callCount)
 	}
@@ -96,7 +96,7 @@ func TestBackgroundTrigger_HoldResubmits(t *testing.T) {
 	e.SetCoGroups(fixedHolds{"inc-a": {Until: now.Add(50 * time.Millisecond), GroupID: "inc-a", Representative: true}})
 	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}, queue: make(chan triggerEvent, 4)}
 
-	bt.process(triggerEvent{IncidentID: "inc-a", Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: "inc-a", Severity: "high", Trigger: TriggerIncidentCreated})
 	if svc.callCount != 0 || len(bt.seen) != 0 {
 		t.Fatalf("还在等：不查、不记已触发（调了 %d 次）", svc.callCount)
 	}

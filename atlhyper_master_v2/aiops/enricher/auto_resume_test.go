@@ -55,7 +55,7 @@ func restartWith(t *testing.T, db *database.DB, svc ai.AIService) *backgroundTri
 	e.bgTrigger = bt
 	e.ResumeAutoInvestigations(ctx)
 	for len(bt.queue) > 0 {
-		bt.process(<-bt.queue)
+		bt.processSync(<-bt.queue)
 	}
 	return bt
 }

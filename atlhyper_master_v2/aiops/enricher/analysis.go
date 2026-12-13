@@ -30,6 +30,16 @@ type AnalysisRequest struct {
 	Requester *toolbase.Actor
 	// Note 人补充的说明：只附在这一次发给模型的用户消息里（连同上一次的结论），记进报告
 	Note string
+	// alongside 自动调查里与它并行的那次摘要（没有为 nil）：落库（报告或没查完）那一刻摘要已确定没做成，就记成这次开立 / 升级的触发
+	alongside *summaryRun
+}
+
+// recordedTrigger 报告与没查完那一条记的触发
+func (r AnalysisRequest) recordedTrigger() string {
+	if r.alongside != nil && r.alongside.failedSoFar() {
+		return r.alongside.evt.Trigger
+	}
+	return r.Trigger
 }
 
 // TriggerAnalysis 触发深度分析（异步）
@@ -49,7 +59,7 @@ func (e *Enricher) TriggerAnalysis(req AnalysisRequest) bool {
 		if err != nil {
 			// 先落库再标结束：调查结果看到「不在进行中」时，没查完的那一条已经读得到
 			job, _ := e.jobs.get(req.IncidentID)
-			e.recordFailure(req.IncidentID, failureOf(aiops.InvestigationRoleAnalysis, req.Trigger, req.RequestedBy, req.Note, job.StartedAt, err), err)
+			e.recordFailure(req.IncidentID, failureOf(aiops.InvestigationRoleAnalysis, req.recordedTrigger(), req.RequestedBy, req.Note, job.StartedAt, err), err)
 		}
 		e.jobs.finish(req.IncidentID, err)
 		if err != nil {
@@ -166,7 +176,7 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, 
 		IncidentID:         incidentID,
 		ClusterID:          incident.ClusterID,
 		Role:               "analysis",
-		Trigger:            req.Trigger,
+		Trigger:            req.recordedTrigger(),
 		RequestedBy:        req.RequestedBy,
 		Note:               req.Note,
 		Summary:            parsed.Summary,

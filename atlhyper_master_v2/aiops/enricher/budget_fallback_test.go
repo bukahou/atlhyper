@@ -89,7 +89,7 @@ func TestAutoInvestigation_UsesFallbackWhenPrimaryBudgetExhausted(t *testing.T) 
 		FallbackProviderID: &ids.anFallback})
 
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
-	budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-fb", Severity: "high", Trigger: TriggerIncidentCreated})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-fb", Severity: "high", Trigger: TriggerIncidentCreated})
 
 	if n := len(budgetSkipsOf(t, db, "inc-fb")); n != 0 {
 		t.Errorf("备用可用时不记额度用完（%d 条）", n)
@@ -136,7 +136,7 @@ func TestAutoInvestigation_BudgetSkipWhenNoUsableFallback(t *testing.T) {
 		putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium", FallbackProviderID: c.fallback})
 		putBudget(t, db, analysisAuto("high", "manual")) // 只看后台分析
 		e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
-		budgetTrigger(e, db).process(triggerEvent{IncidentID: c.id, Severity: "high", Trigger: TriggerIncidentCreated})
+		budgetTrigger(e, db).processSync(triggerEvent{IncidentID: c.id, Severity: "high", Trigger: TriggerIncidentCreated})
 		if n := routeCallsTotal(); n != 0 {
 			t.Fatalf("%s：不调模型（调了 %d 次）", c.id, n)
 		}
