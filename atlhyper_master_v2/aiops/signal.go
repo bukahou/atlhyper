@@ -27,6 +27,16 @@ func DescribeAnomaly(a *AnomalyResult) string {
 	return text
 }
 
+// DescribeAnomalyForModel 同上，交给模型的写法：原文取 ModelDetail（没有时同 DescribeAnomaly）
+func DescribeAnomalyForModel(a *AnomalyResult) string {
+	if a.ModelDetail == "" {
+		return DescribeAnomaly(a)
+	}
+	modelOnly := *a
+	modelOnly.Detail = a.ModelDetail
+	return DescribeAnomaly(&modelOnly)
+}
+
 func describeAnomalyBody(a *AnomalyResult) string {
 	if a.Detail != "" {
 		if cat, ok := signalCategory[a.MetricName]; ok {

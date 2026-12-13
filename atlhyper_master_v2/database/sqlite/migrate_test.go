@@ -1342,3 +1342,37 @@ func TestMigrate_NodeBoots_ExistingV60Database(t *testing.T) {
 		t.Errorf("读回：%q", got)
 	}
 }
+
+// 第 62 版：已有的时间线与证据行升级后给模型的原文为空串（读的一方退回原文），新列可写
+func TestMigrate_IncidentModelDetail_ExistingV61Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 61); err != nil {
+		t.Fatalf("迁到第 61 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO aiops_incident_timeline (incident_id, timestamp, event_type, entity_key, detail)
+		VALUES ('inc-1', '2026-12-01T00:00:00Z', 'anomaly_detected', 'ns-a/pod/web-1', '容器异常: 容器 web: 内存超限被终止')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO aiops_incident_signals (incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason)
+		VALUES ('inc-1', 'ns-a/pod/web-1', 'container_anomaly', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z', 1, 0.95, '容器 web: 内存超限被终止', 'OOMKilled')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	var timelineModel, signalModel string
+	if err := db.QueryRow(`SELECT model_detail FROM aiops_incident_timeline WHERE incident_id = 'inc-1'`).Scan(&timelineModel); err != nil || timelineModel != "" {
+		t.Errorf("旧时间线行：%q %v", timelineModel, err)
+	}
+	if err := db.QueryRow(`SELECT model_detail FROM aiops_incident_signals WHERE incident_id = 'inc-1'`).Scan(&signalModel); err != nil || signalModel != "" {
+		t.Errorf("旧证据行：%q %v", signalModel, err)
+	}
+	if _, err := db.Exec(`UPDATE aiops_incident_signals SET model_detail = '容器 web: OOMKilled' WHERE incident_id = 'inc-1'`); err != nil {
+		t.Errorf("新列可写：%v", err)
+	}
+}

@@ -41,13 +41,6 @@ func extractJobFailures(snap *cluster.ClusterSnapshot, now int64) []*aiops.Anoma
 		if observed.Sub(failure.At) > RecentJobFailureWindow {
 			continue // 条件时刻比采集时刻晚（两边时钟差）的算刚失败
 		}
-		detail := job.Name + " " + aiops.ReasonWords(aiops.SignalJobFailed, failure.Reason)
-		if msg := strings.TrimSpace(failure.Message); msg != "" {
-			detail += "（" + truncateRunes(msg, maxEventDetailRunes) + "）"
-		}
-		if reasons := jobPodReasons(snap, job); len(reasons) > 0 {
-			detail += "；" + strings.Join(reasons, "；")
-		}
 		results = append(results, &aiops.AnomalyResult{
 			EntityKey:    aiops.EntityKey(job.Namespace, "job", job.Name),
 			MetricName:   JobFailedMetric,
@@ -56,16 +49,29 @@ func extractJobFailures(snap *cluster.ClusterSnapshot, now int64) []*aiops.Anoma
 			Score:        jobFailedScore,
 			IsAnomaly:    true,
 			DetectedAt:   now,
-			Detail:       detail,
+			Detail:       jobFailureDetail(snap, job, failure, aiops.ReasonWords),
+			ModelDetail:  jobFailureDetail(snap, job, failure, aiops.ReasonForModel),
 			Reason:       failure.Reason,
 		})
 	}
 	return results
 }
 
+// jobFailureDetail 「<Job> <失败原因>（<说明>）；容器 <名>: <结束原因>…」，原因码按 words 写
+func jobFailureDetail(snap *cluster.ClusterSnapshot, job *cluster.Job, failure cluster.JobFailure, words reasonWording) string {
+	detail := job.Name + " " + words(aiops.SignalJobFailed, failure.Reason)
+	if msg := strings.TrimSpace(failure.Message); msg != "" {
+		detail += "（" + truncateRunes(msg, maxEventDetailRunes) + "）"
+	}
+	if reasons := jobPodReasons(snap, job, words); len(reasons) > 0 {
+		detail += "；" + strings.Join(reasons, "；")
+	}
+	return detail
+}
+
 // jobPodReasons 这个 Job 的失败 Pod 还在快照里时（restartPolicy: Never 时留着），各容器为什么结束：
 // 「容器 <名>: <原因>」，去重、最多 maxJobPodReasons 条。OnFailure 超限时 Pod 已被删掉，没有这一项
-func jobPodReasons(snap *cluster.ClusterSnapshot, job *cluster.Job) []string {
+func jobPodReasons(snap *cluster.ClusterSnapshot, job *cluster.Job, words reasonWording) []string {
 	var out []string
 	for i := range snap.Pods {
 		pod := &snap.Pods[i]
@@ -77,7 +83,7 @@ func jobPodReasons(snap *cluster.ClusterSnapshot, job *cluster.Job) []string {
 			if c.State != "terminated" || reason == "" {
 				continue
 			}
-			line := "容器 " + c.Name + ": " + aiops.ReasonWords(aiops.SignalContainerCrash, reason)
+			line := containerReasonLine(c.Name, reason, words)
 			if !slices.Contains(out, line) {
 				out = append(out, line)
 			}

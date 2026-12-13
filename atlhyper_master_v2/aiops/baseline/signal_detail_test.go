@@ -99,3 +99,26 @@ func TestExtractContainerAnomalies_DetailWordsForDetectorCodes(t *testing.T) {
 		}
 	}
 }
+
+// 给模型的原文（ModelDetail）：K8s 原因名原样、自己的码「说法（原码）」；给人的 Detail 不变（阳性对照）
+func TestExtractContainerAnomalies_ModelDetailKeepsK8sNames(t *testing.T) {
+	recent := makeContainerWithTime("app", "running", "", true, 2, "Error", time.Now().Add(-time.Minute).Format(time.RFC3339))
+	oom := makeContainerWithTime("app", "running", "", true, 2, "OOMKilled", time.Now().Add(-time.Minute).Format(time.RFC3339))
+	notReady := makeContainer("app", "running", "", false, 0, "")
+	crashLoop := makeContainer("app", "waiting", "CrashLoopBackOff", false, 3, "")
+	for _, c := range []struct {
+		code, model, human string
+		container          cluster.PodContainerDetail
+	}{
+		{"RecentCrash", "容器 app: 刚崩溃过，已重启（RecentCrash）", "容器 app: 刚崩溃过，已重启", recent},
+		{"NotReady", "容器 app: 没就绪（NotReady）", "容器 app: 没就绪", notReady},
+		{"OOMKilled", "容器 app: OOMKilled", "容器 app: 内存超限被终止", oom},
+		{"CrashLoopBackOff", "容器 app: CrashLoopBackOff", "容器 app: 反复被终止", crashLoop},
+	} {
+		snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{makePod("default", "p", "Running", 1, c.container)}}
+		r := findResult(extractContainerAnomalies(snap, time.Now().Unix()), "default/pod/p", "container_anomaly")
+		if r == nil || r.Reason != c.code || r.ModelDetail != c.model || r.Detail != c.human {
+			t.Errorf("%s：%+v", c.code, r)
+		}
+	}
+}

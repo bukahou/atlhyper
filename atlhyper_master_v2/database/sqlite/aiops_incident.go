@@ -130,40 +130,41 @@ func (d *aIOpsIncidentDialect) SelectEntities(incidentID string) (string, []any)
 }
 
 func (d *aIOpsIncidentDialect) InsertTimeline(entry *database.AIOpsIncidentTimeline) (string, []any) {
-	return `INSERT INTO aiops_incident_timeline (incident_id, timestamp, event_type, entity_key, detail)
-		VALUES (?, ?, ?, ?, ?)`,
-		[]any{entry.IncidentID, utcStamp(entry.Timestamp), entry.EventType, entry.EntityKey, entry.Detail}
+	return `INSERT INTO aiops_incident_timeline (incident_id, timestamp, event_type, entity_key, detail, model_detail)
+		VALUES (?, ?, ?, ?, ?, ?)`,
+		[]any{entry.IncidentID, utcStamp(entry.Timestamp), entry.EventType, entry.EntityKey, entry.Detail, entry.ModelDetail}
 }
 
 func (d *aIOpsIncidentDialect) SelectTimeline(incidentID string) (string, []any) {
-	return `SELECT id, incident_id, timestamp, event_type, entity_key, detail
+	return `SELECT id, incident_id, timestamp, event_type, entity_key, detail, model_detail
 		FROM aiops_incident_timeline WHERE incident_id = ? ORDER BY timestamp ASC`, []any{incidentID}
 }
 
 func (d *aIOpsIncidentDialect) UpsertSignal(signal *database.AIOpsIncidentSignal) (string, []any) {
 	return `INSERT INTO aiops_incident_signals
-			(incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason)
-		VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
+			(incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason, model_detail)
+		VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
 		ON CONFLICT(incident_id, entity_key, metric) DO UPDATE SET
 			last_seen = excluded.last_seen,
 			hits = aiops_incident_signals.hits + 1,
 			max_score = MAX(aiops_incident_signals.max_score, excluded.max_score),
 			detail = excluded.detail,
-			reason = excluded.reason`,
+			reason = excluded.reason,
+			model_detail = excluded.model_detail`,
 		[]any{signal.IncidentID, signal.EntityKey, signal.Metric,
 			utcStamp(signal.LastSeen), utcStamp(signal.LastSeen),
-			signal.MaxScore, signal.Detail, signal.Reason}
+			signal.MaxScore, signal.Detail, signal.Reason, signal.ModelDetail}
 }
 
 func (d *aIOpsIncidentDialect) SelectSignals(incidentID string) (string, []any) {
-	return `SELECT incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason
+	return `SELECT incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason, model_detail
 		FROM aiops_incident_signals WHERE incident_id = ? ORDER BY max_score DESC, metric, entity_key`, []any{incidentID}
 }
 
 func (d *aIOpsIncidentDialect) ScanSignal(rows *sql.Rows) (*database.AIOpsIncidentSignal, error) {
 	s := &database.AIOpsIncidentSignal{}
 	var firstSeen, lastSeen string
-	if err := rows.Scan(&s.IncidentID, &s.EntityKey, &s.Metric, &firstSeen, &lastSeen, &s.Hits, &s.MaxScore, &s.Detail, &s.Reason); err != nil {
+	if err := rows.Scan(&s.IncidentID, &s.EntityKey, &s.Metric, &firstSeen, &lastSeen, &s.Hits, &s.MaxScore, &s.Detail, &s.Reason, &s.ModelDetail); err != nil {
 		return nil, err
 	}
 	s.FirstSeen, _ = time.Parse(time.RFC3339, firstSeen)
@@ -261,7 +262,7 @@ func (d *aIOpsIncidentDialect) ScanEntity(rows *sql.Rows) (*database.AIOpsIncide
 func (d *aIOpsIncidentDialect) ScanTimeline(rows *sql.Rows) (*database.AIOpsIncidentTimeline, error) {
 	t := &database.AIOpsIncidentTimeline{}
 	var timestamp string
-	err := rows.Scan(&t.ID, &t.IncidentID, &timestamp, &t.EventType, &t.EntityKey, &t.Detail)
+	err := rows.Scan(&t.ID, &t.IncidentID, &timestamp, &t.EventType, &t.EntityKey, &t.Detail, &t.ModelDetail)
 	if err != nil {
 		return nil, err
 	}
