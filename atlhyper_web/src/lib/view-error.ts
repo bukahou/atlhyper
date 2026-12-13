@@ -9,6 +9,7 @@ const VIEW_ERROR_CODES = [
   "cluster_offline",
   "upstream_timeout",
   "upstream_unavailable",
+  "history_unavailable",
   "forbidden_field",
   "plan_state",
   "plan_expired",

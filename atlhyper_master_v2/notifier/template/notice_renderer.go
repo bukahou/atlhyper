@@ -91,6 +91,8 @@ func NoticeSentence(n *alert.Notice) string {
 			return fmt.Sprintf("方案%s下发失败", plan)
 		case model.PlanCodeNotDelivered:
 			return fmt.Sprintf("方案%s的指令没被 Agent 及时取走，已撤回，集群没有改动", plan)
+		case model.PlanCodeNotIssued:
+			return fmt.Sprintf("方案%s的指令没能下发，集群没有改动", plan)
 		case model.PlanCodeChangedElsewhere:
 			return fmt.Sprintf("方案%s没达标，但对象在观察期内被别处改过，没有自动改回，需要人看", plan)
 		case model.PlanCodeNoData:

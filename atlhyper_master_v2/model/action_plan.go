@@ -32,6 +32,8 @@ const (
 	PlanCodeResumed        = "resumed" // Master 重启后接着观察
 	// PlanCodeNotDelivered 指令到时限没被 Agent 取走、已撤回：什么都没改
 	PlanCodeNotDelivered = "not_delivered"
+	// PlanCodeNotIssued 指令没能下发（指令历史写不进、入队失败、集群不在线等）：什么都没改
+	PlanCodeNotIssued = "not_issued"
 	// PlanCodeResultUnknown 指令已被取走、结果没回来：照常观察
 	PlanCodeResultUnknown = "result_unknown"
 	// PlanCodeChangedElsewhere 观察期内对象被别处改过：不自动改回，要人看

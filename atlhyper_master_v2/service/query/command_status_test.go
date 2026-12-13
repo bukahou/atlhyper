@@ -54,3 +54,15 @@ func TestGetCommandStatus_FallsBackToHistory(t *testing.T) {
 		t.Errorf("内存里有时以内存为准")
 	}
 }
+
+// 历史里记为结果未知的（主控重启或结果写不进历史）：状态查询照样给结果未知，不给等待执行
+func TestGetCommandStatus_UnknownFromHistory(t *testing.T) {
+	history := &stubCommandHistory{rows: map[string]*database.CommandHistory{
+		"cmd-lost": {CommandID: "cmd-lost", ClusterID: "demo", Status: command.StatusUnknown, CreatedAt: time.Now().Add(-time.Hour)},
+	}}
+	q := NewOverviewQuery(nil, &mockBusForOverview{}, nil, history)
+	got, err := q.GetCommandStatus(context.Background(), "cmd-lost")
+	if err != nil || got == nil || got.Status != command.StatusUnknown || got.Result != nil {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}

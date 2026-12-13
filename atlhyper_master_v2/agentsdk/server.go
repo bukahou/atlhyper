@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -37,6 +38,12 @@ type Server struct {
 	authStatus       *AuthStatusTracker
 	maxSnapshotBytes int64 // 快照压缩前后的大小上限
 	probeTargets     ProbeTargetSource
+
+	// 执行结果写不进历史时的后台重试：随 Stop 结束
+	life               context.Context
+	stopLife           context.CancelFunc
+	persistRetries     sync.WaitGroup
+	persistRetryDelays []time.Duration // 为空用 defaultPersistRetryDelays
 }
 
 // ProbeTargetSource 外部探测的配置（probes.Service 满足）
@@ -77,7 +84,10 @@ func NewServer(cfg Config) *Server {
 	if maxSnapshotBytes <= 0 {
 		maxSnapshotBytes = defaultMaxSnapshotBytes
 	}
+	life, stopLife := context.WithCancel(context.Background())
 	return &Server{
+		life:             life,
+		stopLife:         stopLife,
 		port:             cfg.Port,
 		timeout:          cfg.CommandTimeout,
 		bus:              cfg.Bus,
@@ -124,14 +134,19 @@ func (s *Server) Start() error {
 	return nil
 }
 
-// Stop 停止 Server
+// Stop 停止 Server：先停入口，再打断还在等下一次的结果重试
 func (s *Server) Stop() error {
+	var err error
 	if s.httpServer != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		return s.httpServer.Shutdown(ctx)
+		err = s.httpServer.Shutdown(ctx)
 	}
-	return nil
+	if s.stopLife != nil {
+		s.stopLife()
+	}
+	s.persistRetries.Wait()
+	return err
 }
 
 // requireProtocol 只接受当前协议版本的代理请求：不带或版本不对 → 426，⛔ 不按零值继续处理。

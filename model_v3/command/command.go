@@ -57,6 +57,8 @@ const (
 	StatusSuccess = "success"
 	StatusFailed  = "failed"
 	StatusTimeout = "timeout"
+	// StatusUnknown 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来——可能已经执行
+	StatusUnknown = "unknown"
 )
 
 // 指令动作常量

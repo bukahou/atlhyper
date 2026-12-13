@@ -21,7 +21,8 @@ export interface CommandStatus {
   commandId: string;
   /** 指令所属的集群 */
   clusterId?: string;
-  status: "pending" | "running" | "success" | "failed" | "timeout";
+  /** unknown = 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来，可能已经执行 */
+  status: components["schemas"]["CmdStatus"]["status"];
   /** code = 失败类别（not_configured / invalid_params / timeout / unavailable / rejected / forbidden / not_found / failed）；页面按它说原因，不显示 error 原文 */
   result?: { success: boolean; error?: string; code?: string; execTime?: number };
   createdAt?: string;
@@ -46,7 +47,7 @@ export interface CommandHistory {
   targetNamespace: string;
   targetName: string;
   params: string; // JSON
-  status: string; // pending / running / success / failed / timeout
+  status: string; // pending / running / success / failed / timeout / unknown
   result: string; // JSON
   errorMessage: string;
   createdAt: string;

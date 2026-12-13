@@ -14,7 +14,7 @@ import { mockAuditPage } from "@/mock/audit";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Btn, Chip, Seg, Tag } from "@/ui/primitives/basic";
+import { Btn, Chip, Seg, Tag, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -26,6 +26,8 @@ const PAGE = 50;
 type Filter = "all" | "failed" | "operation" | "read";
 type Range = "day" | "week" | "month" | "all";
 const RANGE_HOURS: Record<Range, number | null> = { day: 24, week: 24 * 7, month: 24 * 30, all: null };
+// 指令状态的标签色：失败、超时标红；结果未知（可能已执行、结果没记下来）标黄，要人去看
+const COMMAND_STATUS_TONE: Partial<Record<string, Tone>> = { failed: "crit", timeout: "crit", unknown: "warn" };
 
 export default function AuditPage() {
   const { t } = useI18n();
@@ -126,7 +128,7 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
           target: log.target ? <TargetCell target={log.target} named={log.targetName} subjectTypes={t.ui.incidents.subjectType} /> : <span className="mut2">—</span>,
           // 下发了指令的按指令的执行结果显示（请求被接受不等于执行成功）；其余按请求本身
           result: log.commandStatus ? (
-            <Tag tone={log.commandStatus === "failed" || log.commandStatus === "timeout" ? "crit" : ""}>{a.commandStatus[log.commandStatus]}</Tag>
+            <Tag tone={COMMAND_STATUS_TONE[log.commandStatus] ?? ""}>{a.commandStatus[log.commandStatus]}</Tag>
           ) : log.success ? (
             <Tag>{a.ok}</Tag>
           ) : (

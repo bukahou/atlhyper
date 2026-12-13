@@ -2,6 +2,7 @@ package actions
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -203,7 +204,11 @@ func (s *PlanService) rollback(plan *model.ActionPlan, resumed bool) {
 			return
 		}
 		log.Warn("改回去失败", "plan", plan.ID, "err", err)
-		s.transition(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
+		code := model.PlanCodeCommandFailed
+		if errors.Is(err, errNotIssued) {
+			code = model.PlanCodeNotIssued
+		}
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, actorSystem, cmdID, code)
 		return
 	}
 	s.transition(plan.ID, model.PlanRollingBack, model.PlanRolledBack, actorSystem, cmdID, "")

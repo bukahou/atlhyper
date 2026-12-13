@@ -15,6 +15,7 @@ const STEP_CODES: Record<StepCode, boolean> = {
   command_failed: true,
   resumed: true,
   not_delivered: true,
+  not_issued: true,
   result_unknown: true,
   changed_elsewhere: true,
   no_data: true,

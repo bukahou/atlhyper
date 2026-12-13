@@ -41,4 +41,10 @@ describe("opsFailure", () => {
     expect(opsFailure(httpError(502, "不认识"))).toBe("agentFailed");
     expect(opsFailure(httpError(400, "invalid_params"))).toBe("invalid");
   });
+
+  it("指令历史写不进（history_unavailable）：说没下发、集群没有改动，不说集群不在线", () => {
+    expect(opsFailure(httpError(503, "history_unavailable"))).toBe("notRecorded");
+    expect(opsFailure(httpError(503, "upstream_unavailable"))).toBe("offline");
+    expect(opsFailure(httpError(503, "cluster_offline"))).toBe("offline");
+  });
 });

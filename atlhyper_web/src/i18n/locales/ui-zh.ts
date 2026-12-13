@@ -100,6 +100,7 @@ export const uiZh = {
       cluster_offline: "这个集群的 Agent 现在连不上",
       upstream_timeout: "Agent 没在时限内回答，请缩小范围后再试",
       upstream_unavailable: "Agent 那边暂时取不到这项数据",
+      history_unavailable: "指令历史暂时写不进，为了留痕没有下发，集群没有改动",
       forbidden_field: "这个筛选条件要更高的权限",
       plan_state: "方案现在的状态不允许这样做",
       plan_expired: "方案已经作废",
@@ -838,7 +839,7 @@ export const uiZh = {
       clusterAgent: "集群 {cluster} 的 Agent",
       took: "{status}，用时 {time}",
     },
-    commandStatus: { pending: "排队中", running: "执行中", success: "成功", failed: "失败", timeout: "超时" },
+    commandStatus: { pending: "排队中", running: "执行中", success: "成功", failed: "失败", timeout: "超时", unknown: "结果未知" },
     failCodes: {
       not_configured: "执行方缺少所需的数据源",
       invalid_params: "参数不合规",

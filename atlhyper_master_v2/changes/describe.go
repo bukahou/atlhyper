@@ -93,6 +93,7 @@ var commandStatusText = map[string]string{
 	command.StatusSuccess: "成功",
 	command.StatusFailed:  "失败",
 	command.StatusTimeout: "超时",
+	command.StatusUnknown: "结果未知",
 }
 
 // commandActionText 写指令的动作

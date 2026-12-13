@@ -18,6 +18,8 @@ func WriteCommandError(w http.ResponseWriter, err error) {
 		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线：没有可接收指令的 Agent")
 	case errors.Is(err, model.ErrEnqueueFailed):
 		WriteViewError(w, http.StatusServiceUnavailable, CodeUpstreamUnavailable, "指令未能下发，请稍后重试")
+	case errors.Is(err, model.ErrHistoryNotRecorded):
+		WriteViewError(w, http.StatusServiceUnavailable, CodeHistoryUnavailable, "指令历史暂时写不进，为了留痕没有下发，请稍后重试")
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
 		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Agent 结果超时，请稍后重试")
 	default:

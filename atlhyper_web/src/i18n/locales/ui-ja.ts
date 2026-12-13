@@ -98,6 +98,7 @@ export const uiJa: UiTranslations = {
       cluster_offline: "このクラスターの Agent に接続できません",
       upstream_timeout: "Agent が時間内に応答しませんでした。範囲を狭めてお試しください",
       upstream_unavailable: "Agent 側で一時的にこのデータを取得できません",
+      history_unavailable: "コマンド履歴に一時的に書き込めないため、記録を残せるまで送信していません。クラスターは変更されていません",
       forbidden_field: "この絞り込みには上位の権限が必要です",
       plan_state: "現在のプランの状態ではこの操作はできません",
       plan_expired: "このプランは無効になっています",
@@ -827,7 +828,7 @@ export const uiJa: UiTranslations = {
       clusterAgent: "クラスター {cluster} の Agent",
       took: "{status}、所要 {time}",
     },
-    commandStatus: { pending: "待機中", running: "実行中", success: "成功", failed: "失敗", timeout: "タイムアウト" },
+    commandStatus: { pending: "待機中", running: "実行中", success: "成功", failed: "失敗", timeout: "タイムアウト", unknown: "結果不明" },
     failCodes: {
       not_configured: "実行側に必要なデータソースがありません",
       invalid_params: "パラメーターが不正です",

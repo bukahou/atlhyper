@@ -16,6 +16,8 @@ const (
 	CodeUpstreamTimeout     ViewErrorCode = "upstream_timeout"
 	CodeUpstreamUnavailable ViewErrorCode = "upstream_unavailable"
 	CodeForbiddenField      ViewErrorCode = "forbidden_field"
+	// CodeHistoryUnavailable 会改集群的操作写不进指令历史：为了留痕没有下发，集群没有改动
+	CodeHistoryUnavailable ViewErrorCode = "history_unavailable"
 	// CodePlanState 方案当前的状态不允许这样做（如已经批准过）
 	CodePlanState ViewErrorCode = "plan_state"
 	// CodePlanExpired 方案已作废：挂的事件已关闭，或不挂事件的方案过了批准期限
