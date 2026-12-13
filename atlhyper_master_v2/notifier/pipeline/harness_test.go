@@ -107,10 +107,27 @@ type harness struct {
 	incidents *fakeIncidents
 }
 
-// fakeIncidents 假的事件状态读取
+// fakeIncidents 假的事件状态读取；clearing 里的事件读作风险已回落、在确认中
 type fakeIncidents struct {
-	mu     sync.Mutex
-	states map[string]string
+	mu       sync.Mutex
+	states   map[string]string
+	clearing map[string]bool
+}
+
+func (f *fakeIncidents) IncidentClearingSince(_, _, incidentID string) (time.Time, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.clearing[incidentID] {
+		return testStart, true
+	}
+	return time.Time{}, false
+}
+
+// setIncidentClearing 登记事件的风险已回落、在确认中（状态仍是 warning / incident）
+func (h *harness) setIncidentClearing(id string, clearing bool) {
+	h.incidents.mu.Lock()
+	defer h.incidents.mu.Unlock()
+	h.incidents.clearing[id] = clearing
 }
 
 func (f *fakeIncidents) GetByID(_ context.Context, id string) (*database.AIOpsIncident, error) {
@@ -142,7 +159,7 @@ func newHarness(t *testing.T) *harness {
 	t.Cleanup(func() { db.Conn.Close() })
 	repo.Init(db, sqlite.NewDialect())
 
-	h := &harness{t: t, db: db, clock: &fakeClock{current: testStart}, sender: &fakeSender{}, incidents: &fakeIncidents{states: map[string]string{}}}
+	h := &harness{t: t, db: db, clock: &fakeClock{current: testStart}, sender: &fakeSender{}, incidents: &fakeIncidents{states: map[string]string{}, clearing: map[string]bool{}}}
 	h.p = h.newPipeline()
 	return h
 }
@@ -156,7 +173,7 @@ func (h *harness) newPipeline() *AlertPipeline {
 		Repos: Repos{
 			Policy: h.db.NotifyPolicy, Alerts: h.db.NotifyAlert, Deliveries: h.db.NotifyDelivery,
 			Receivers: h.db.NotifyReceiver, Rules: h.db.NotifyRule, Silences: h.db.NotifySilence, Notices: h.db.NotifyNotice,
-			Incidents: h.incidents,
+			Incidents: h.incidents, Clearing: h.incidents,
 		},
 		Sender:   h.sender,
 		Renderer: renderer,

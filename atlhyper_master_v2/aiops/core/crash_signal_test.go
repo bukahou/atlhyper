@@ -315,3 +315,44 @@ func TestCrashSignal_CrashAgainAfterEarlyEnd(t *testing.T) {
 		t.Errorf("第二次的信号在 %v 结束（ok=%v），want 就绪满 5 分钟（%v）后的第一轮", end, ok, stableAt)
 	}
 }
+
+// 事件风险已回落、在确认中时读得到回落的时刻（源头恢复通知写「已回落，确认中」用，与事件页同一个判断）：
+// 只崩一次的事件在信号结束后、进入恢复观察前是；信号还在时、别的事件号不是
+func TestIncidentClearingSince(t *testing.T) {
+	start := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)
+	sc := crashScenario{crashes: []time.Duration{0}, readyDelay: 15 * time.Second}
+	m := newMergeEngine(t)
+	m.clock = start.Add(-20 * time.Minute)
+	m.scorer.SetClock(func() time.Time { return m.clock })
+	m.engine.now = func() time.Time { return m.clock }
+	var incidentID string
+	m.SubscribeTransitions(func(tr aiops.IncidentTransition) {
+		if tr.Kind == aiops.TransitionCreated && tr.SubjectKey == crashSubject {
+			incidentID = tr.IncidentID
+		}
+	})
+	feedUntil := func(end time.Duration) {
+		for !m.clock.After(start.Add(end)) {
+			if err := m.store.SetSnapshot(mergeCluster, sc.snapshot(start, m.clock, false)); err != nil {
+				t.Fatal(err)
+			}
+			m.OnSnapshot(mergeCluster)
+			m.clock = m.clock.Add(crashInterval)
+		}
+	}
+	feedUntil(4 * time.Minute)
+	if incidentID == "" {
+		t.Fatal("应已建事件")
+	}
+	if _, ok := m.IncidentClearingSince(mergeCluster, crashSubject, incidentID); ok {
+		t.Error("信号还在时不应在确认中")
+	}
+	feedUntil(8 * time.Minute)
+	since, ok := m.IncidentClearingSince(mergeCluster, crashSubject, incidentID)
+	if want := start.Add(roundAtOrAfter(sc.readyDelay + 5*time.Minute)); !ok || !since.Equal(want) {
+		t.Errorf("回落时刻 = %v（ok=%v），want %v", since, ok, want)
+	}
+	if _, ok := m.IncidentClearingSince(mergeCluster, crashSubject, "inc-other"); ok {
+		t.Error("别的事件号不应在确认中")
+	}
+}

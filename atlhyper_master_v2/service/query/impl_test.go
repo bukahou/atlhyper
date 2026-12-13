@@ -123,6 +123,10 @@ func (m *mockAIOpsEngine) GetIncidentPatterns(ctx context.Context, clusterID, en
 	return nil, nil
 }
 func (m *mockAIOpsEngine) SubscribeTransitions(func(aiops.IncidentTransition)) {}
+func (m *mockAIOpsEngine) IncidentClearingSince(string, string, string) (time.Time, bool) {
+	return time.Time{}, false
+}
+
 func (m *mockAIOpsEngine) IncidentRecoveryStartedAt(context.Context, string) (time.Time, bool) {
 	return time.Time{}, false
 }

@@ -438,6 +438,15 @@ func (e *engine) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts)
 	return list, total, err
 }
 
+// IncidentClearingSince 见 aiops.Engine：与事件页同一个判断（状态机的 ClearingOf）
+func (e *engine) IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool) {
+	if e.sm == nil {
+		return time.Time{}, false
+	}
+	since, _, ok := e.sm.ClearingOf(clusterID, subjectKey, incidentID)
+	return since, ok
+}
+
 // IncidentRecoveryStartedAt 事件最近一次进入恢复观察的时刻
 func (e *engine) IncidentRecoveryStartedAt(ctx context.Context, incidentID string) (time.Time, bool) {
 	return e.incidentStore.RecoveryStartedAt(ctx, incidentID)

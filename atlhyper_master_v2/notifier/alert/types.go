@@ -84,8 +84,9 @@ const (
 	DetailCoGroupCheck   = "coGroupCheck"
 	DetailCoGroupSize    = "coGroupSize"
 	DetailCoGroupTargets = "coGroupTargets"
-	// 源头恢复时，归到它下面过的受影响主体：已一并恢复的、仍未恢复的（逗号分隔的主体键；管道写，恢复通知按它写「影响对象」）
+	// 源头恢复时，归到它下面过的受影响主体：已一并恢复的、风险已回落在确认中的、仍未恢复的（逗号分隔的主体键；管道写，恢复通知按它写「影响对象」）
 	DetailImpactRecovered = "impactRecovered"
+	DetailImpactClearing  = "impactClearing"
 	DetailImpactOngoing   = "impactOngoing"
 	DetailImpactUnknown   = "impactUnknown" // 读不到当前状态的
 )
