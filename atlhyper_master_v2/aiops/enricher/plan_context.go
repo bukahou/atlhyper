@@ -21,6 +21,7 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeCriteriaNotMet:    "没达标",
 	model.PlanCodeCommandFailed:     "指令执行失败",
 	model.PlanCodeNotDelivered:      "指令没被 Agent 取走，什么都没改",
+	model.PlanCodeNotIssued:         "指令没能下发，什么都没改",
 	model.PlanCodeResultUnknown:     "指令的结果没回来，照常观察",
 	model.PlanCodeResumed:           "Master 重启后接着观察",
 	model.PlanCodeChangedElsewhere:  "观察期内对象被别处改过，没有自动改回",

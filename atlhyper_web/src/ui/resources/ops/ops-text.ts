@@ -37,6 +37,8 @@ export function opsFailure(error: unknown): OpsFailure {
   const code = (error.response?.data as { code?: unknown } | undefined)?.code;
   // 带 Agent 失败类别的：Agent 执行了但失败；502 不带类别的（旧版 Agent）当成一般失败；其余照状态码
   if (typeof code === "string" && code in AGENT_FAILURE) return AGENT_FAILURE[code];
+  // 指令历史写不进：为了留痕没有下发（与集群不在线同为 503，按代码分开说）
+  if (code === "history_unavailable") return "notRecorded";
   if (error.response?.status === 502) return "agentFailed";
   switch (error.response?.status) {
     case 400:

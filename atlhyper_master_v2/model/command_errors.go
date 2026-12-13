@@ -10,4 +10,6 @@ var (
 	ErrClusterOffline = errors.New("集群没有在线的 Agent")
 	// ErrEnqueueFailed 指令没能放进队列
 	ErrEnqueueFailed = errors.New("指令未能入队")
+	// ErrHistoryNotRecorded 会改集群的指令写不进指令历史：为了留痕，没有下发
+	ErrHistoryNotRecorded = errors.New("指令历史写不进，指令没有下发")
 )

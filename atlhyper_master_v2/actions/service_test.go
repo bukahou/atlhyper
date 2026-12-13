@@ -24,16 +24,25 @@ type fakeCmds struct {
 	fail  bool
 	err   error // 等结果时的错误（如超时）
 	block bool  // 一直等到 ctx 取消（模拟停机）
+	// createErr 下发时的错误（指令没下发）；waited 等过几次结果
+	createErr error
+	waited    int
 }
 
 func (f *fakeCmds) CreateCommand(_ context.Context, req *model.CreateCommandRequest) (*model.CreateCommandResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reqs = append(f.reqs, req)
+	if f.createErr != nil {
+		return nil, f.createErr
+	}
 	return &model.CreateCommandResponse{CommandID: req.CommandID, Status: "pending"}, nil
 }
 
 func (f *fakeCmds) WaitCommandResult(ctx context.Context, cmdID string, _ time.Duration) (*command.Result, error) {
+	f.mu.Lock()
+	f.waited++
+	f.mu.Unlock()
 	if f.block {
 		<-ctx.Done()
 		return nil, ctx.Err()

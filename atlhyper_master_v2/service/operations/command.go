@@ -97,6 +97,11 @@ func (s *CommandService) CreateCommand(ctx context.Context, req *model.CreateCom
 		// 写历史不随请求取消：指令可能照样入队，历史必须跟上
 		historyErr = s.cmdRepo.Create(context.WithoutCancel(ctx), history)
 		if historyErr != nil {
+			// 会改集群的指令必须留痕：历史写不进就不下发。只读指令照常下发（只是这一条查不到历史）
+			if command.IsWriteAction(req.Action) {
+				log.Error("指令历史写不进，写指令不下发", "cmd", commandID, "action", req.Action, "err", historyErr)
+				return nil, fmt.Errorf("%w: %w", model.ErrHistoryNotRecorded, historyErr)
+			}
 			log.Error("指令历史持久化失败", "err", historyErr)
 		}
 	}

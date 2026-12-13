@@ -31,6 +31,7 @@ export const opsZh = {
   failed: {
     invalid: "后端没有接受这次操作（参数不对或这个对象不支持）。",
     offline: "集群现在收不到指令（不在线或指令没能下发），请稍后重试。",
+    notRecorded: "指令历史暂时写不进，为了留痕这次没有下发，集群没有改动。请稍后重试。",
     timeout: "等待超时，请稍后重试。",
     forbidden: "没有权限做这个操作。",
     unknown: "没下发成功。",

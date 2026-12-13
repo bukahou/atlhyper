@@ -382,8 +382,8 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 	}
 	s.recordTimeline(context.WithoutCancel(ctx), row, now, model.PlanExecuting, actor.Name, "")
 	if err := s.issue(context.WithoutCancel(ctx), planRef{row.ClusterID, id, row.ApprovedBy}, plan.Change, cmdID, actor.UserID); err != nil {
-		log.Warn("方案的指令没能入队", "plan", id, "err", err)
-		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
+		log.Warn("方案的指令没能下发", "plan", id, "err", err)
+		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeNotIssued)
 		return s.Get(ctx, id)
 	}
 	s.await(id, cmdID)
@@ -489,11 +489,14 @@ func (s *PlanService) relaunch(plan *model.ActionPlan) {
 	s.await(plan.ID, cmdID)
 }
 
-// runSync 下发并等结果（改回去用：在观察循环里同步做）
+// errNotIssued 指令没能下发（指令历史写不进、入队失败、集群不在线等）：集群没有改动
+var errNotIssued = errors.New("指令没能下发")
+
+// runSync 下发并等结果（改回去用：在观察循环里同步做）。没能下发时返回的错误满足 errors.Is(err, errNotIssued)
 func (s *PlanService) runSync(ctx context.Context, plan *model.ActionPlan, c model.PlanChange) (string, error) {
 	cmdID := uuid.NewString()
 	if err := s.issue(ctx, refOf(plan), c, cmdID, 0); err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", errNotIssued, err)
 	}
 	res, err := s.cmds.WaitCommandResult(ctx, cmdID, commandTimeout)
 	if err != nil {

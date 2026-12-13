@@ -3752,7 +3752,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed";
         /**
@@ -5818,7 +5818,7 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /** @enum {string} */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests" | "pods_rebuilt" | "profile_captured" | "profile_unreached" | "no_profile_target";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests" | "pods_rebuilt" | "profile_captured" | "profile_unreached" | "no_profile_target";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;
@@ -17956,7 +17956,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 集群不在线，或指令没能入队 */
+            /** @description 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动） */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -17998,7 +17998,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 集群不在线，或指令没能入队 */
+            /** @description 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动） */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -18040,7 +18040,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 集群不在线，或指令没能入队 */
+            /** @description 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动） */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -18082,7 +18082,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 集群不在线，或指令没能入队 */
+            /** @description 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动） */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -18124,7 +18124,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 集群不在线，或指令没能入队 */
+            /** @description 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动） */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -18166,7 +18166,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 集群不在线，或指令没能入队 */
+            /** @description 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动） */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -18208,7 +18208,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 集群不在线，或指令没能入队 */
+            /** @description 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动） */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -18250,7 +18250,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 集群不在线，或指令没能入队 */
+            /** @description 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动） */
             503: {
                 headers: {
                     [name: string]: unknown;

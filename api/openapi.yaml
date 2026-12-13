@@ -6419,7 +6419,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '503':
-          description: 集群不在线，或指令没能入队
+          description: 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动）
           content:
             application/json:
               schema:
@@ -6449,7 +6449,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '503':
-          description: 集群不在线，或指令没能入队
+          description: 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动）
           content:
             application/json:
               schema:
@@ -6479,7 +6479,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '503':
-          description: 集群不在线，或指令没能入队
+          description: 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动）
           content:
             application/json:
               schema:
@@ -6509,7 +6509,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '503':
-          description: 集群不在线，或指令没能入队
+          description: 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动）
           content:
             application/json:
               schema:
@@ -6539,7 +6539,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '503':
-          description: 集群不在线，或指令没能入队
+          description: 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动）
           content:
             application/json:
               schema:
@@ -6569,7 +6569,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '503':
-          description: 集群不在线，或指令没能入队
+          description: 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动）
           content:
             application/json:
               schema:
@@ -6599,7 +6599,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '503':
-          description: 集群不在线，或指令没能入队
+          description: 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动）
           content:
             application/json:
               schema:
@@ -6629,7 +6629,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '503':
-          description: 集群不在线，或指令没能入队
+          description: 集群不在线、指令没能入队（cluster_offline / upstream_unavailable），或指令历史写不进（history_unavailable：为了留痕没有下发，集群没有改动）
           content:
             application/json:
               schema:
@@ -8168,6 +8168,7 @@ components:
       - cluster_offline
       - upstream_timeout
       - upstream_unavailable
+      - history_unavailable
       - forbidden_field
       - plan_state
       - plan_expired
@@ -12173,7 +12174,7 @@ components:
                 type: string
               code:
                 type: string
-                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, result_unknown, changed_elsewhere, no_data, target_missing, incident_closed, not_approved_in_time, superseded, rollout_done, too_few_requests, pods_rebuilt, profile_captured, profile_unreached, no_profile_target]
+                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, not_issued, result_unknown, changed_elsewhere, no_data, target_missing, incident_closed, not_approved_in_time, superseded, rollout_done, too_few_requests, pods_rebuilt, profile_captured, profile_unreached, no_profile_target]
         reasonHidden:
           type: boolean
           description: 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空
