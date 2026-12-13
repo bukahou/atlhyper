@@ -20,8 +20,8 @@ import (
 const (
 	metricsStaleAfter = 5 * time.Minute
 	eventStaleAfter   = 15 * time.Minute
-	// K8s 快照 Agent 几十秒推一次，两分钟没新的就是断了
-	k8sStaleAfter = 2 * time.Minute
+	// K8s 快照多久没新的算断了：与方案观察同一个阈值
+	k8sStaleAfter = cluster.SnapshotStaleAfter
 )
 
 // GetSignalFreshness 汇报各信号的数据新鲜度：指标 / 链路 / 日志（Agent 查 ClickHouse 得到）、

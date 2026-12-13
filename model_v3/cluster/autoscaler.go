@@ -1,7 +1,6 @@
 package cluster
 
 import (
-	"slices"
 	"strings"
 	"time"
 )
@@ -59,7 +58,7 @@ func (s *ClusterSnapshot) HPAFor(kind, namespace, name string) *HorizontalPodAut
 
 // HPAsCollected 这份快照里的 HPA 可以当真：Agent 带了这一类（旧版 Agent 不带，解出来是 nil；新版没有 HPA 时是空数组）且这一轮采到了
 func (s *ClusterSnapshot) HPAsCollected() bool {
-	return s.HPAs != nil && !slices.ContainsFunc(s.StaleKinds, func(k StaleKind) bool { return k.Kind == StaleKindHPAs })
+	return s.HPAs != nil && s.collected(StaleKindHPAs)
 }
 
 func laterScale(a, b *time.Time) bool {

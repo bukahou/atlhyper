@@ -50,7 +50,7 @@ func (s *PlanService) tick() {
 // judge 每轮判一次：只增不减的条件（重启、内存超限，从执行完成起数）随时可判没达标；其余期满才判。
 // 有服务指标条件时先等滚动完成（记一步），从那一刻起盯 WatchSeconds，期满时按「滚动完成到期满」经 Agent 现查一次服务指标；
 // 执行完成后 WatchSeconds 内一直没滚动完 → 按期满判（可用副本没达标）。
-// 读不到快照或服务指标不判，期满后最多顺延 noDataGrace；服务指标请求太少记「数据不够」，不改回
+// 这一轮没有能拿来判的数据（见 judgeable）或读不到服务指标时不判，期满后最多顺延 noDataGrace；服务指标请求太少记「数据不够」，不改回
 func (s *PlanService) judge(plan *model.ActionPlan) {
 	countFrom := watchStart(plan)
 	if countFrom.IsZero() {
@@ -58,15 +58,17 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 	}
 	now := s.now()
 	watch := time.Duration(plan.WatchSeconds) * time.Second
+	rolloutDone := rolloutDoneAt(plan, countFrom)
 	snap, err := s.snaps.GetSnapshot(plan.ClusterID)
-	if err != nil || snap == nil {
-		if now.Sub(countFrom) >= watch+noDataGrace {
-			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeNoData)
-		}
+	if err != nil {
+		snap = nil
+	}
+	// 读不到、太旧、或对象那一类这一轮没采到：在不在、滚没滚完、副本与模板都不能认
+	if !judgeable(snap, now, plan.Change.Target) {
+		s.awaitData(plan, dueFrom(plan, countFrom, rolloutDone), watch, now)
 		return
 	}
 	// 滚动完成不论从哪起盯都记一步：之后才建的 Pod 是被删掉重建的（重启、内存超限看不全）；从滚动完成起盯的从这一刻起算
-	rolloutDone := rolloutDoneAt(plan, countFrom)
 	if rolloutDone.IsZero() && freshSince(snap, countFrom) && rolledOut(snap, plan.Change) {
 		s.transition(plan.ID, model.PlanWatching, model.PlanWatching, actorSystem, "", model.PlanCodeRolloutDone)
 		if plan.WatchFrom == model.WatchFromRolloutDone {
@@ -74,14 +76,11 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		}
 		rolloutDone = now
 	}
-	dueFrom := countFrom
-	if plan.WatchFrom == model.WatchFromRolloutDone && !rolloutDone.IsZero() {
-		dueFrom = rolloutDone
-	}
-	due := now.Sub(dueFrom) >= watch
+	from := dueFrom(plan, countFrom, rolloutDone)
+	due := now.Sub(from) >= watch
 	var service map[string]Reading
-	if due && dueFrom != countFrom {
-		service = s.readServiceCriteria(plan, dueFrom, now)
+	if due && from != countFrom {
+		service = s.readServiceCriteria(plan, from, now)
 	}
 	outcome, missing := evaluate(snap, plan.Change, plan.Criteria, countFrom, rolloutDone, due, service)
 	switch {
@@ -97,11 +96,9 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		}
 		s.transition(plan.ID, model.PlanWatching, model.PlanSucceeded, actorSystem, "", model.PlanCodeCriteriaMet)
 	case outcome == OutcomeNoData:
-		if now.Sub(dueFrom) >= watch+noDataGrace {
-			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeNoData)
-		}
+		s.awaitData(plan, from, watch, now)
 	case outcome == OutcomePartial:
-		if now.Sub(dueFrom) >= watch+noDataGrace {
+		if now.Sub(from) >= watch+noDataGrace {
 			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodePodsRebuilt)
 		}
 	case outcome == OutcomeTooFew:
@@ -115,6 +112,21 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		}
 		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeCriteriaNotMet)
 	}
+}
+
+// awaitData 这一轮没有能拿来判的数据：期满后最多顺延 noDataGrace，过了记 no_data（不改回，留给人看）
+func (s *PlanService) awaitData(plan *model.ActionPlan, dueFrom time.Time, watch time.Duration, now time.Time) {
+	if now.Sub(dueFrom) >= watch+noDataGrace {
+		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeNoData)
+	}
+}
+
+// dueFrom 观察期从哪起算：从滚动完成起盯的、已滚动完成时从那一刻，否则从进入观察
+func dueFrom(plan *model.ActionPlan, countFrom, rolloutDone time.Time) time.Time {
+	if plan.WatchFrom == model.WatchFromRolloutDone && !rolloutDone.IsZero() {
+		return rolloutDone
+	}
+	return countFrom
 }
 
 // readServiceCriteria 期满时按判定窗口现查服务指标（每个服务一次）；查失败的为读不到（下一轮再查，期满后最多顺延 noDataGrace）
@@ -158,7 +170,7 @@ func (s *PlanService) readServiceCriteria(plan *model.ActionPlan, from, to time.
 }
 
 // rollback 用批准时记下的原值改回去。先核对对象现值：已不是方案设的值（别处改过）就不覆盖，记失败等人看；
-// 读不到快照下一轮再试；停机打断时留在改回去中，重启后重试。
+// 这一轮没有能拿来核对的数据（见 judgeable）下一轮再试；停机打断时留在改回去中，重启后重试。
 // resumed = 接着上一轮留下的「改回去中」：上一次的指令可能已经执行（停机时正在等结果），现值已是原值就记已改回
 func (s *PlanService) rollback(plan *model.ActionPlan, resumed bool) {
 	if plan.Before == nil {
@@ -166,7 +178,7 @@ func (s *PlanService) rollback(plan *model.ActionPlan, resumed bool) {
 		return
 	}
 	snap, err := s.snaps.GetSnapshot(plan.ClusterID)
-	if err != nil || snap == nil {
+	if err != nil || !judgeable(snap, s.now(), plan.Change.Target) {
 		return
 	}
 	if resumed {
@@ -198,7 +210,8 @@ func (s *PlanService) rollback(plan *model.ActionPlan, resumed bool) {
 }
 
 // adopt 没人接着跑的「执行中」（停机打断、或重启前留下的）：看对象现值。
-// 已是目标值、或是重启这类不能重复的 → 进观察；还是原值且能重复下发 → 重新下发；读不到快照 → 下一轮再看
+// 重启这类不能重复、也不看现值的 → 进观察；已是目标值 → 进观察；还是原值且能重复下发 → 重新下发；
+// 读不到快照、或这一轮没有能拿来核对的数据（见 judgeable）→ 下一轮再看
 func (s *PlanService) adopt(plan *model.ActionPlan) {
 	if plan.Change.IsReadOnly() {
 		s.adoptCapture(plan) // 只读，重抓一次
@@ -208,9 +221,16 @@ func (s *PlanService) adopt(plan *model.ActionPlan) {
 	if err != nil || snap == nil {
 		return
 	}
+	if plan.Change.Kind == model.ChangeRestart {
+		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, "", model.PlanCodeResumed)
+		return
+	}
+	if !judgeable(snap, s.now(), plan.Change.Target) {
+		return
+	}
 	match, known := currentMatches(snap, plan.Change)
 	switch {
-	case plan.Change.Kind == model.ChangeRestart || match:
+	case match:
 		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, "", model.PlanCodeResumed)
 	case !known:
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)

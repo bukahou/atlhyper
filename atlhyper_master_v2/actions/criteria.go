@@ -102,7 +102,7 @@ func combineOutcomes(outcomes []Outcome) Outcome {
 
 // evaluate 一轮判断：工作负载指标从快照读（重启与内存超限从 countFrom 起数），服务指标用期满时现查的读数（没查时为读不到）。
 // rolloutDone 滚动完成的时刻（还没完为零值）：之后才建的 Pod 是被删掉重建的，重启与内存超限看不全。
-// 对象不在快照里时 missing = true
+// 要用的数据这一轮没采到的条件按读不到算（见 criterionCollected）。对象不在快照里时 missing = true（调用方先用 judgeable 核过这一类采到了）
 func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []model.PlanCriterion, countFrom, rolloutDone time.Time, due bool, service map[string]Reading) (Outcome, bool) {
 	w := findWorkload(snap, c.Target.Kind, c.Target.Namespace, c.Target.Name)
 	if w == nil {
@@ -111,10 +111,15 @@ func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []mode
 	outcomes := make([]Outcome, 0, len(criteria))
 	for _, cr := range criteria {
 		var r Reading
-		if model.IsServiceCriterion(cr.Metric) {
+		switch {
+		case model.IsServiceCriterion(cr.Metric):
 			r = service[cr.Metric] // 没现查（还没到期）时为读不到：期满前判「等」
-		} else if v, ok := measure(snap, w, c.Target, cr.Metric, countFrom); ok {
-			r = Reading{Value: v, Known: true, Samples: -1, Partial: readsTerminations[cr.Metric] && rebuiltSince(snap, c.Target, rolloutDone)}
+		case !criterionCollected(snap, c.Target, cr.Metric):
+			// 读不到：沿用的记录可能漏了新的终止，留空的会数成零
+		default:
+			if v, ok := measure(snap, w, c.Target, cr.Metric, countFrom); ok {
+				r = Reading{Value: v, Known: true, Samples: -1, Partial: readsTerminations[cr.Metric] && rebuiltSince(snap, c.Target, rolloutDone)}
+			}
 		}
 		outcomes = append(outcomes, JudgeCriterion(cr, r, due))
 	}
