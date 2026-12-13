@@ -839,7 +839,7 @@ export const uiZh = {
       clusterAgent: "集群 {cluster} 的 Agent",
       took: "{status}，用时 {time}",
     },
-    commandStatus: { pending: "排队中", running: "执行中", success: "成功", failed: "失败", timeout: "超时" },
+    commandStatus: { pending: "排队中", running: "执行中", success: "成功", failed: "失败", timeout: "超时", unknown: "结果未知" },
     failCodes: {
       not_configured: "执行方缺少所需的数据源",
       invalid_params: "参数不合规",

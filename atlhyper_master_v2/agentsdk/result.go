@@ -56,8 +56,10 @@ func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 持久化执行结果到数据库
-	s.persistResult(result.CommandID, &result)
+	// 持久化执行结果到数据库；写不进时后台按指令号重试（Agent 不会重发，⛔ 不靠它补）
+	if err := s.persistResult(context.WithoutCancel(r.Context()), result.CommandID, &result); err != nil {
+		s.retryPersist(result.CommandID, &result)
+	}
 
 	log.Debug("已收到执行结果", "cmd", result.CommandID, "success", result.Success)
 
@@ -65,24 +67,62 @@ func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(ResultResponse{Status: "ok"})
 }
 
-// persistResult 持久化指令执行结果
-func (s *Server) persistResult(cmdID string, result *command.Result) {
-	if s.cmdRepo == nil {
-		return
-	}
+// defaultPersistRetryDelays 执行结果写不进历史时的重试间隔：合计约 1 分钟，远短于内存队列保留已完成状态的时长
+// （memory.FinishedRetention），重试期间状态查询仍读得到结论。重试都失败时历史留在等待中，之后按结果未知处理
+var defaultPersistRetryDelays = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 15 * time.Second, 30 * time.Second}
 
-	ctx := context.Background()
+// retryPersist 后台重试写执行结果：按指令号幂等（已有最终结果的不再改），随 Stop 结束
+func (s *Server) retryPersist(cmdID string, result *command.Result) {
+	if s.life == nil {
+		return // 没经 NewServer 建（只在测试里），没有可约束重试的生命周期
+	}
+	delays := s.persistRetryDelays
+	if len(delays) == 0 {
+		delays = defaultPersistRetryDelays
+	}
+	kept := result.Metadata() // 历史只存结论；重试期间不拿着输出
+	s.persistRetries.Add(1)
+	go func() {
+		defer s.persistRetries.Done()
+		for i, d := range delays {
+			timer := time.NewTimer(d)
+			select {
+			case <-s.life.Done():
+				timer.Stop()
+				log.Warn("停机打断了执行结果的重试，历史留在等待中", "cmd", cmdID)
+				return
+			case <-timer.C:
+			}
+			if err := s.persistResult(s.life, cmdID, &kept); err == nil {
+				log.Info("执行结果重试后已记入历史", "cmd", cmdID, "attempt", i+2)
+				return
+			}
+		}
+		log.Error("执行结果重试到上限仍没记入历史，之后按结果未知处理", "cmd", cmdID, "attempts", len(delays)+1)
+	}()
+}
+
+// persistResult 持久化指令执行结果
+func (s *Server) persistResult(ctx context.Context, cmdID string, result *command.Result) error {
+	if s.cmdRepo == nil {
+		return nil
+	}
 
 	// 获取现有记录
 	history, err := s.cmdRepo.GetByCommandID(ctx, cmdID)
 	if err != nil {
 		log.Error("读取指令历史失败，执行结果未记入历史", "cmd", cmdID, "err", err)
-		return
+		return err
 	}
 	if history == nil {
 		// 没有历史记录，无需更新：Web 发起的观测查询不写历史（见 command.RecordsHistory），写历史失败的指令也没有
 		log.Debug("指令没有历史记录，跳过", "cmd", cmdID)
-		return
+		return nil
+	}
+	if finalHistoryStatus[history.Status] {
+		// 已有最终结果：同一条结果的重复回报或重试，不改已存的（结果未知不算最终，迟到的结果照常补上）
+		log.Debug("指令历史已有最终结果，跳过", "cmd", cmdID, "status", history.Status)
+		return nil
 	}
 
 	// 更新结果
@@ -92,8 +132,8 @@ func (s *Server) persistResult(cmdID string, result *command.Result) {
 		history.Status = command.StatusSuccess
 	} else {
 		history.Status = command.StatusFailed
-		history.ErrorMessage = result.Error
 	}
+	history.ErrorMessage = result.Error
 
 	// 只存执行结论：Output 只交给同步等待方，不进入持久化
 	resultJSON, _ := json.Marshal(result.Metadata())
@@ -106,8 +146,13 @@ func (s *Server) persistResult(cmdID string, result *command.Result) {
 
 	if err := s.cmdRepo.Update(ctx, history); err != nil {
 		log.Error("更新指令历史失败", "cmd", cmdID, "err", err)
+		return err
 	}
+	return nil
 }
+
+// finalHistoryStatus 历史里不再被执行结果改写的状态
+var finalHistoryStatus = map[string]bool{command.StatusSuccess: true, command.StatusFailed: true, command.StatusTimeout: true}
 
 // persistExpired 把未被执行的过期指令在历史里标成 timeout
 func (s *Server) persistExpired(cmdID, reason string) {

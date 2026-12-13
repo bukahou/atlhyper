@@ -3530,10 +3530,10 @@ export interface components {
             /** @description 这次操作下发的指令；展开时用它取 /api/v2/commands/{id}。没有下发指令时不出现 */
             commandId?: string;
             /**
-             * @description 下发的指令的执行状态（列表的「结果」按它显示；「只看失败」包括指令失败或超时的）。没有下发指令时不出现
+             * @description 下发的指令的执行状态（列表的「结果」按它显示；「只看失败」包括指令失败、超时或结果未知的）。unknown = 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来，可能已经执行。没有下发指令时不出现
              * @enum {string}
              */
-            commandStatus?: "pending" | "running" | "success" | "failed" | "timeout";
+            commandStatus?: "pending" | "running" | "success" | "failed" | "timeout" | "unknown";
             /** @description 集群操作是哪一种（scale 调副本数 / restart 重启 / image 换镜像 / cordon / uncordon / logs 读日志 / data 读内容，取自操作接口路径的最后一段）；别的记录不出现 */
             operation?: string;
             /** @description AI / MCP 的工具调用：哪个工具（如 query_cluster）；别的记录不出现 */
@@ -3858,7 +3858,7 @@ export interface components {
             };
             /** @description command：动作；快照比对的变更：认出的那条指令的动作 */
             action?: string;
-            /** @description command：pending / running / success / failed / timeout */
+            /** @description command：pending / running / success / failed / timeout / unknown（结果未知） */
             status?: string;
             /** @description command：指令编号（审计展开时用它取执行结果）；快照比对的变更：认出是这条指令造成的（这条指令不再另列） */
             commandId?: string;
@@ -7414,7 +7414,7 @@ export interface components {
             commandId: string;
             clusterId?: string;
             /** @enum {string} */
-            status: "pending" | "running" | "success" | "failed" | "timeout";
+            status: "pending" | "running" | "success" | "failed" | "timeout" | "unknown";
             result?: components["schemas"]["CmdResult"];
             /** @description 下发者：页面上的操作为 user:<用户 id>；AI 读集群时为 <通道>:<经由>:<谁>，如 chat:conv:<对话编号>:user:<用户 id>、 analysis:incident:<事件编号>:user:<用户 id>（手动发起的深度分析，复盘为 postmortem:…）、analysis:incident:<事件编号>:system（自动触发）、 mcp:token:<令牌编号>:service_account:<服务账号 id>；早于记下发者的历史为空串 */
             issuer: string;

@@ -104,6 +104,7 @@ type Master struct {
 	aiopsEnricher *enricher.Enricher
 	// 只增不减的数据定期按保留期清理
 	retentionJobs []retentionJob
+	lostResults   *operations.CommandService // 把执行结果没记下来的指令在历史里记为结果未知（启动时与之后每分钟）
 	planner       *actions.PlanService
 	profileHints  *actions.ProfileSuggester // 服务慢而 CPU 不高时建议抓一次协程剖析
 	conditions    *alertcond.Service
@@ -687,6 +688,8 @@ func NewMaster() (*Master, error) {
 
 		serviceWorkloads: serviceWorkloads,
 
+		lostResults: cmdOps,
+
 		retentionJobs: []retentionJob{
 			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: cmdOps.PurgeHistoryBefore},
 			{name: "审计记录", keep: cfg.Database.AuditRetention, purge: db.Audit.DeleteBefore},
@@ -750,6 +753,9 @@ func (m *Master) Run(ctx context.Context) error {
 
 	// 只增不减的数据按保留期定期清理（随 ctx 结束）
 	go runRetention(ctx, m.retentionJobs)
+
+	// 执行结果没记下来的指令（重启丢了队列、结果写不进历史）记为结果未知，随 ctx 结束
+	go m.lostResults.RunLostResultSweep(ctx)
 
 	// 读回记下的服务名对应：须在开始收快照之前
 	m.serviceWorkloads.Start(ctx)

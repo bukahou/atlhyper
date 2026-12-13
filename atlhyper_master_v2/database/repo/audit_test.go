@@ -166,3 +166,28 @@ func TestAudit_CommandStatusAndFailedFilter(t *testing.T) {
 		}
 	}
 }
+
+// 指令结果未知（可能已执行、结果没记下来）：「只看失败」里有它（要人去看），「只看成功」里没有
+func TestAudit_UnknownCommandIsNotSuccess(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	if err := db.Command.Create(ctx, &database.CommandHistory{CommandID: "cmd-lost", ClusterID: "c1", Source: "web", Action: "restart", Status: "unknown", CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	seedAudit(t, db, []database.AuditLog{{Timestamp: now, Action: "execute", Resource: "deployment", Method: "POST", Path: "/lost", StatusCode: 200, Success: true, CommandID: "cmd-lost"}})
+	yes, no := true, false
+	for _, c := range []struct {
+		name string
+		opts database.AuditQueryOpts
+		want int
+	}{{"只看失败", database.AuditQueryOpts{Success: &no}, 1}, {"只看成功", database.AuditQueryOpts{Success: &yes}, 0}} {
+		logs, err := db.Audit.List(ctx, c.opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if total, _ := db.Audit.Count(ctx, c.opts); len(logs) != c.want || int(total) != c.want {
+			t.Errorf("%s：%d 条（总数 %d），应为 %d", c.name, len(logs), total, c.want)
+		}
+	}
+}

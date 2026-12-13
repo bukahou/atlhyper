@@ -828,7 +828,7 @@ export const uiJa: UiTranslations = {
       clusterAgent: "クラスター {cluster} の Agent",
       took: "{status}、所要 {time}",
     },
-    commandStatus: { pending: "待機中", running: "実行中", success: "成功", failed: "失敗", timeout: "タイムアウト" },
+    commandStatus: { pending: "待機中", running: "実行中", success: "成功", failed: "失敗", timeout: "タイムアウト", unknown: "結果不明" },
     failCodes: {
       not_configured: "実行側に必要なデータソースがありません",
       invalid_params: "パラメーターが不正です",

@@ -7747,8 +7747,8 @@ components:
           description: 这次操作下发的指令；展开时用它取 /api/v2/commands/{id}。没有下发指令时不出现
         commandStatus:
           type: string
-          enum: [pending, running, success, failed, timeout]
-          description: 下发的指令的执行状态（列表的「结果」按它显示；「只看失败」包括指令失败或超时的）。没有下发指令时不出现
+          enum: [pending, running, success, failed, timeout, unknown]
+          description: 下发的指令的执行状态（列表的「结果」按它显示；「只看失败」包括指令失败、超时或结果未知的）。unknown = 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来，可能已经执行。没有下发指令时不出现
         operation:
           type: string
           description: 集群操作是哪一种（scale 调副本数 / restart 重启 / image 换镜像 / cordon / uncordon / logs 读日志 / data 读内容，取自操作接口路径的最后一段）；别的记录不出现
@@ -8405,7 +8405,7 @@ components:
           description: command：动作；快照比对的变更：认出的那条指令的动作
         status:
           type: string
-          description: command：pending / running / success / failed / timeout
+          description: command：pending / running / success / failed / timeout / unknown（结果未知）
         commandId:
           type: string
           description: command：指令编号（审计展开时用它取执行结果）；快照比对的变更：认出是这条指令造成的（这条指令不再另列）
@@ -15395,7 +15395,7 @@ components:
           type: string
         status:
           type: string
-          enum: [pending, running, success, failed, timeout]
+          enum: [pending, running, success, failed, timeout, unknown]
         result:
           $ref: '#/components/schemas/CmdResult'
         issuer:

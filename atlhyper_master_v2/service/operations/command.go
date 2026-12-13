@@ -26,6 +26,7 @@ type CommandService struct {
 	bus      mq.Producer
 	cmdRepo  database.CommandHistoryRepository
 	presence ClusterPresence
+	bootAt   time.Time // 本进程开始的时刻：内存队列此前的内容都已丢失
 }
 
 // ClusterPresence 判断集群是否有在线的 Agent
@@ -39,6 +40,7 @@ func NewCommandService(bus mq.Producer, cmdRepo database.CommandHistoryRepositor
 		bus:      bus,
 		cmdRepo:  cmdRepo,
 		presence: presence,
+		bootAt:   time.Now(),
 	}
 }
 
@@ -250,4 +252,90 @@ func issuer(req *model.CreateCommandRequest) string {
 		return fmt.Sprintf("user:%d", req.UserID)
 	}
 	return req.Source
+}
+
+// ResultUnknownAfter 本进程里建的指令，历史停在等待 / 执行中、内存队列也不再跟踪多久之后记结果未知（远长于写历史到入队之间）
+const ResultUnknownAfter = time.Minute
+
+// lostResultSweepEvery 扫一遍「结果没记下来」的间隔（启动时先扫一遍）
+const lostResultSweepEvery = time.Minute
+
+// lostResultPage 一次从历史里取多少条来判
+const lostResultPage = 200
+
+// lostResultMessage 记为结果未知时写进历史的说明
+const lostResultMessage = "执行结果没记下来（主控重启过，或结果写不进指令历史）：指令可能已经执行"
+
+// resultLost 历史里这条指令的结果是不是已经没法再等到：结果未知的规则只在这里。
+// 历史停在等待 / 执行中，且内存队列不再跟踪它（没在排队、没在执行、也没有待写入的结果），
+// 且它建于本进程开始之前（重启丢了队列）或建了超过 ResultUnknownAfter。
+// 没被 Agent 取走而撤回 / 过期的，撤回与过期时已记超时（没执行），不在此列
+func resultLost(row *database.CommandHistory, tracked bool, bootAt, now time.Time) bool {
+	if tracked || (row.Status != command.StatusPending && row.Status != command.StatusRunning) {
+		return false
+	}
+	return row.CreatedAt.Before(bootAt) || now.Sub(row.CreatedAt) >= ResultUnknownAfter
+}
+
+// MarkLostResults 把结果已经没法再等到的指令在历史里记为结果未知，返回记了几条
+func (s *CommandService) MarkLostResults(ctx context.Context, now time.Time) (int, error) {
+	// 只看建于本进程开始之前、或建了超过 ResultUnknownAfter 的；更新的那些要么还在队列里，要么还在写历史到入队之间
+	until := now.Add(-ResultUnknownAfter)
+	if s.bootAt.After(until) {
+		until = s.bootAt
+	}
+	marked := 0
+	for _, status := range []string{command.StatusPending, command.StatusRunning} {
+		offset := 0 // 跳过的（还在跟踪的）条数；记过的已不再是这个状态，不占位置
+		for {
+			rows, err := s.cmdRepo.List(ctx, database.CommandQueryOpts{Status: status, Until: until, Limit: lostResultPage, Offset: offset})
+			if err != nil {
+				return marked, fmt.Errorf("读指令历史: %w", err)
+			}
+			for _, row := range rows {
+				tracked, err := s.bus.GetCommandStatus(row.CommandID)
+				if err != nil {
+					return marked, fmt.Errorf("查内存队列: %w", err)
+				}
+				if !resultLost(row, tracked != nil, s.bootAt, now) {
+					offset++
+					continue
+				}
+				row.Status = command.StatusUnknown
+				row.ErrorMessage = lostResultMessage
+				if err := s.cmdRepo.Update(ctx, row); err != nil {
+					return marked, fmt.Errorf("记结果未知 %s: %w", row.CommandID, err)
+				}
+				marked++
+			}
+			if len(rows) < lostResultPage {
+				break
+			}
+		}
+	}
+	return marked, nil
+}
+
+// RunLostResultSweep 启动时扫一遍，之后每 lostResultSweepEvery 扫一遍，随 ctx 结束
+func (s *CommandService) RunLostResultSweep(ctx context.Context) {
+	sweep := func() {
+		n, err := s.MarkLostResults(ctx, time.Now())
+		switch {
+		case err != nil && ctx.Err() == nil:
+			log.Error("把结果没记下来的指令记为结果未知失败，下一轮再试", "marked", n, "err", err)
+		case n > 0:
+			log.Warn("指令的执行结果没记下来，已记为结果未知", "count", n)
+		}
+	}
+	sweep()
+	ticker := time.NewTicker(lostResultSweepEvery)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			sweep()
+		}
+	}
 }
