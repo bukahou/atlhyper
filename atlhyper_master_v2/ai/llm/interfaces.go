@@ -26,7 +26,18 @@ type Request struct {
 	Tools        []ToolDefinition // Function Calling 定义
 	// ToolChoice 这一轮对调用工具的要求；零值 = 模型自己决定
 	ToolChoice ToolChoice
+	// Thinking 这次调用要多强的思考（调用方按用途定）；零值 = 厂商 / 型号的默认。
+	// 各适配层自己决定怎么表达；没有对应概念、或这个型号没登记接受的，按默认发（不报错）
+	Thinking ThinkingLevel
 }
+
+// ThinkingLevel 思考强度（通用层只表达用途要多强，厂商的参数名与取值留在适配层）
+type ThinkingLevel string
+
+const (
+	ThinkingDefault ThinkingLevel = ""        // 厂商 / 型号的默认
+	ThinkingMinimal ThinkingLevel = "minimal" // 最低一档：看着给好的材料写一段这类简单活（事件摘要）
+)
 
 // ToolChoice 一轮对调用工具的要求。工具清单每轮照发（多轮工具往来中换清单会让之前各轮的思考块失效），只用它收窄这一轮能调什么。
 //

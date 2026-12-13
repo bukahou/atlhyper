@@ -17,7 +17,7 @@ import (
 // skippedToolResult 原样回放的那一轮里被工具循环截掉的调用：补这条结果（Claude 要求每个 tool_use 都有结果）
 const skippedToolResult = "未执行：本轮工具调用过多，已截断"
 
-// buildParams 组装一次请求。思考按模型默认（当前型号为自适应）；不传采样参数（新型号拒收）。
+// buildParams 组装一次请求。思考方式按模型默认（当前型号为自适应），强度按 req.Thinking（effortFor）；不传采样参数（新型号拒收）。
 func buildParams(model string, req *llm.Request) (anthropicsdk.MessageNewParams, error) {
 	params := anthropicsdk.MessageNewParams{
 		Model:     anthropicsdk.Model(model),
@@ -25,6 +25,9 @@ func buildParams(model string, req *llm.Request) (anthropicsdk.MessageNewParams,
 		Messages:  convertMessages(req.Messages),
 		// 请求级自动缓存：断点落在最后一个可缓存块上，工具循环的下一轮从缓存读之前的全部内容
 		CacheControl: anthropicsdk.NewCacheControlEphemeralParam(),
+	}
+	if effort, ok := effortFor(model, req.Thinking); ok {
+		params.OutputConfig = anthropicsdk.OutputConfigParam{Effort: effort}
 	}
 	if req.SystemPrompt != "" {
 		// 断点：工具定义 + 系统提示词（同一角色的请求之间不变）
@@ -54,6 +57,32 @@ func buildParams(model string, req *llm.Request) (anthropicsdk.MessageNewParams,
 		}
 	}
 	return params, nil
+}
+
+// lowEffortModels 接受 output_config.effort = "low" 的型号（effort 是 GA 参数，取值 low / medium / high / xhigh / max）。
+// 没登记的型号不发：Haiku 4.5、Sonnet 4.5 这类老型号收到 effort 会 400
+var lowEffortModels = map[string]bool{
+	"claude-haiku-5-5":  true,
+	"claude-sonnet-5-5": true,
+	"claude-sonnet-5":   true,
+	"claude-sonnet-4-6": true,
+	"claude-opus-5-5":   true,
+	"claude-opus-5":     true,
+	"claude-opus-4-8":   true,
+	"claude-opus-4-7":   true,
+	"claude-opus-4-6":   true,
+	"claude-fable-5":    true,
+	"claude-fable-5-1":  true,
+	"claude-fable-5-2":  true,
+}
+
+// effortFor 通用层的思考强度 → Claude 的 output_config.effort；不需要带时 ok = false（默认强度：不发，请求与原来相同）。
+// 只调强度、不改思考方式（不发 thinking）：新型号对 disabled 与 budget_tokens 回 400
+func effortFor(model string, level llm.ThinkingLevel) (anthropicsdk.OutputConfigEffort, bool) {
+	if level == llm.ThinkingMinimal && lowEffortModels[model] {
+		return anthropicsdk.OutputConfigEffortLow, true
+	}
+	return "", false
 }
 
 // forcedToolChoiceModels 接受强制选工具（tool_choice 为 tool）的型号；思考开着时也接受。
