@@ -21,9 +21,6 @@ func TestReasonForModel_KeepsK8sNamesAndExplainsOwnCodes(t *testing.T) {
 			if got := aiops.ReasonWords(signal, code); got != human {
 				t.Errorf("给人的说法变了：%s %s → %q", signal, code, got)
 			}
-			if got := aiops.IsOwnReasonCode(signal, code); got != own[code] {
-				t.Errorf("IsOwnReasonCode(%s, %s) = %v", signal, code, got)
-			}
 		}
 	}
 	cases := []struct{ signal, code, model, human string }{

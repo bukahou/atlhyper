@@ -110,12 +110,6 @@ var reasonTables = map[string]reasonTable{
 	SignalNodeDown:       {nodeDownReasonLabel, allOwnCode}, // aiops/nodedown 的 Reason*
 }
 
-// IsOwnReasonCode 这个原因码是 AtlHyper 自己造的（K8s 里没有这个名字）；没有码表的信号一律不是
-func IsOwnReasonCode(signal, reason string) bool {
-	table, ok := reasonTables[signal]
-	return ok && reason != "" && table.own(reason)
-}
-
 // unknownReasons 已经留过日志的没登记原因码（每个只记一次）
 var unknownReasons sync.Map
 
