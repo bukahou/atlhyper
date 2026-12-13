@@ -83,7 +83,7 @@ func TestNodeResources_WithData(t *testing.T) {
 	got := ev.renderNodes(time.UTC)
 	for _, want := range []string{
 		"节点 n1（Pod shop/cache-0 在这台节点上）",
-		"可用内存：起 30.0%（约 2.4 GiB）→ 止 5.0%（约 0.4 GiB）",
+		"可用内存：起 30.0%（约 2.4 GiB）→ 止 5.0%（约 410 MiB）",
 		"最低 5.0%", "最高 30.0%", "持续下降",
 		"CPU 使用率：起 20.0% → 止 20.0%", "基本平稳",
 		"41 点",

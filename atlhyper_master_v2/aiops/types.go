@@ -144,6 +144,9 @@ type AnomalyResult struct {
 	// Detail 人可读的证据（确定性异常由提取器填写，如 event 原文 / 容器原因）；
 	// 统计异常留空，由 DescribeAnomaly 按当前值 / 基线 / 偏离渲染
 	Detail string `json:"detail,omitempty"`
+	// ModelDetail 同一条证据交给模型的写法（原因码经 ReasonForModel：K8s 原因名原样，自己的码带说法）；
+	// 没有单独的写法时为空（读的一方退回 Detail）。由提取器与 Detail 用同一个模板写出，⛔ 不从 Detail 的文字里转
+	ModelDetail string `json:"-"`
 	// Reason 原因码（K8s 的枚举等），与 Detail 分开给：要按原因显示、归类的地方读它，⛔ 不从 Detail 的文字里取
 	Reason string `json:"reason,omitempty"`
 	// Note 附注（如 Pod 正在被删除），DescribeAnomaly 接在原文后面；不影响是否异常与分数
@@ -192,6 +195,19 @@ type RiskSignal struct {
 	Score  float64 `json:"score"`
 	Detail string  `json:"detail"`           // 已渲染好的人可读文本
 	Reason string  `json:"reason,omitempty"` // 原因码（AnomalyResult.Reason）；没有为空
+	// ModelDetail 交给模型的写法（DescribeAnomalyForModel）；没有单独的写法时为空
+	ModelDetail string `json:"-"`
+}
+
+// ForModel 这条信号交给模型的原文（没有单独的写法时就是 Detail）
+func (s RiskSignal) ForModel() string { return orDetail(s.ModelDetail, s.Detail) }
+
+// orDetail 给模型的写法为空时退回给人的原文（两者相同、或旧记录没有单独的写法）
+func orDetail(model, detail string) string {
+	if model != "" {
+		return model
+	}
+	return detail
 }
 
 // ClusterRisk 集群整体风险
@@ -956,14 +972,29 @@ type IncidentImpact struct {
 
 // IncidentEvidence 一类信号的证据
 type IncidentEvidence struct {
-	Signal          string    `json:"signal"`
-	Reason          string    `json:"reason"`
-	AffectedMembers int       `json:"affectedMembers"`
-	Detail          string    `json:"detail"` // 最近一次的原文（已去掉 Pod UID 等噪音）
-	FirstSeen       time.Time `json:"firstSeen"`
-	LastSeen        time.Time `json:"lastSeen"`
-	Hits            int       `json:"hits"`
-	MaxScore        float64   `json:"maxScore"`
+	Signal          string `json:"signal"`
+	Reason          string `json:"reason"`
+	AffectedMembers int    `json:"affectedMembers"`
+	Detail          string `json:"detail"` // 最近一次的原文（已去掉 Pod UID 等噪音）
+	// ModelDetail 最近一次交给模型的原文（同样去掉噪音）；没有单独写法为空，ForModel 退回 Detail
+	ModelDetail string    `json:"-"`
+	FirstSeen   time.Time `json:"firstSeen"`
+	LastSeen    time.Time `json:"lastSeen"`
+	Hits        int       `json:"hits"`
+	MaxScore    float64   `json:"maxScore"`
+}
+
+// ForModel 这条证据交给模型的形态：原因码经 ReasonForModel，原文取给模型的那一句
+func (e IncidentEvidence) ForModel() IncidentEvidence {
+	e.Reason = ReasonForModel(e.Signal, e.Reason)
+	e.Detail, e.ModelDetail = orDetail(e.ModelDetail, e.Detail), ""
+	return e
+}
+
+// ForModel 主证据交给模型的形态：原因码经 ReasonForModel
+func (h IncidentHeadline) ForModel() IncidentHeadline {
+	h.Reason = ReasonForModel(h.Signal, h.Reason)
+	return h
 }
 
 // IncidentMember 成员实体 + 当前快照里的状态

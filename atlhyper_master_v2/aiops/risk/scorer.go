@@ -231,7 +231,16 @@ func attachSignals(entityRisks map[string]*aiops.EntityRisk, anomalies []*aiops.
 		}
 		er.Signals = make([]aiops.RiskSignal, len(list))
 		for i, a := range list {
-			er.Signals[i] = aiops.RiskSignal{Metric: a.MetricName, Score: a.Score, Detail: aiops.DescribeAnomaly(a), Reason: a.Reason}
+			er.Signals[i] = riskSignalOf(a)
 		}
 	}
+}
+
+// riskSignalOf 一条异常 → 风险信号：给人的原文与给模型的原文各按各的写法渲染（没有单独的给模型原文时留空）
+func riskSignalOf(a *aiops.AnomalyResult) aiops.RiskSignal {
+	signal := aiops.RiskSignal{Metric: a.MetricName, Score: a.Score, Detail: aiops.DescribeAnomaly(a), Reason: a.Reason}
+	if a.ModelDetail != "" {
+		signal.ModelDetail = aiops.DescribeAnomalyForModel(a)
+	}
+	return signal
 }

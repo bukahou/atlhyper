@@ -542,6 +542,16 @@ type AIOpsIncidentTimeline struct {
 	EventType  string
 	EntityKey  string
 	Detail     string
+	// ModelDetail 同一条记录交给模型的原文（检测记录的原因码按模型的写法）；没有单独写法与旧记录为空，读的一方退回 Detail
+	ModelDetail string
+}
+
+// DetailForModel 交给模型的原文：有单独的写法用它，否则就是 Detail
+func (t *AIOpsIncidentTimeline) DetailForModel() string {
+	if t.ModelDetail != "" {
+		return t.ModelDetail
+	}
+	return t.Detail
 }
 
 // AIOpsIncidentSignal 事件里某个成员的某个指标的累计异常记录（关键证据的来源）。
@@ -556,6 +566,8 @@ type AIOpsIncidentSignal struct {
 	MaxScore   float64
 	Detail     string // 最近一次的原文
 	Reason     string // 最近一次的原因码（提取器单独给的；旧记录与没有原因码的信号为空）
+	// ModelDetail 最近一次交给模型的原文；没有单独写法与旧记录为空，读的一方退回 Detail
+	ModelDetail string
 }
 
 // AIOpsIncidentLink 拓扑归并：受影响事件归到源头事件。UnlinkedAt 为空表示关联仍有效

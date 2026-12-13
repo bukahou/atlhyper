@@ -22,6 +22,12 @@ const (
 // ValidRoles 有效角色列表
 var ValidRoles = []string{RoleBackground, RoleChat, RoleAnalysis}
 
+// roleThinking 各用途要多强的思考：摘要是看着给好的证据写一段，用最低一档（快、输出少）；提问与深度分析照模型默认
+var roleThinking = map[string]llm.ThinkingLevel{RoleBackground: llm.ThinkingMinimal}
+
+// thinkingFor 这个用途的思考强度（没登记的照默认）
+func thinkingFor(role string) llm.ThinkingLevel { return roleThinking[role] }
+
 // IsValidRole 检查角色是否有效
 func IsValidRole(role string) bool {
 	for _, r := range ValidRoles {

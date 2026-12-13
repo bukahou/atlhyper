@@ -98,8 +98,8 @@ func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
 	e := NewEnricher(repo, &reportsByIncident{}, svc)
 	e.SetTestTools(hiddenList)
 	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
-	bt.process(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: TriggerIncidentCreated})
-	bt.process(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: TriggerStateEscalated})
+	bt.processSync(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: TriggerStateEscalated})
 	if svc.callCount != 0 {
 		t.Fatalf("主体在名单里的不自动调查（调了 %d 次）", svc.callCount)
 	}
@@ -122,7 +122,7 @@ func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
 	e2 := NewEnricher(repo2, &reportsByIncident{}, svc2)
 	e2.SetTestTools(hiddenList)
 	bt2 := &backgroundTrigger{enricher: e2, seen: map[string]time.Time{}}
-	bt2.process(triggerEvent{IncidentID: "inc-s", Severity: "critical", Trigger: TriggerIncidentCreated})
+	bt2.processSync(triggerEvent{IncidentID: "inc-s", Severity: "critical", Trigger: TriggerIncidentCreated})
 	if svc2.callCount == 0 {
 		t.Fatal("名单外的应照常自动调查")
 	}

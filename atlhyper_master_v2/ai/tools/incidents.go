@@ -241,9 +241,20 @@ func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentD
 	out := incidentRow(&detail.Incident)
 	content := toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermTracesRead, Sensitivity: toolkit.S1Content})
 	out["conditionTarget"] = d.Incidents.GetIncidentConditionTarget(ctx, &detail.Incident).ForReader(content)
-	out["headline"], out["evidenceStatus"], out["impact"] = detail.Headline, detail.EvidenceStatus, detail.Impact
-	ev := detail.Evidence
-	out["evidence"] = ev[:min(len(ev), maxIncidentEvidence)]
+	// 原因码给模型的写法（K8s 原因名原样、自己的码带说法）与给模型的原文：在副本上换，页面那一份不动
+	if detail.Headline != nil {
+		headline := detail.Headline.ForModel()
+		out["headline"] = &headline
+	} else {
+		out["headline"] = detail.Headline
+	}
+	out["evidenceStatus"], out["impact"] = detail.EvidenceStatus, detail.Impact
+	ev := detail.Evidence[:min(len(detail.Evidence), maxIncidentEvidence)]
+	evidence := make([]aiops.IncidentEvidence, len(ev))
+	for i := range ev {
+		evidence[i] = ev[i].ForModel()
+	}
+	out["evidence"] = evidence
 	tl := detail.TimelineView
 	out["timeline"] = tl[max(0, len(tl)-maxIncidentTimeline):]
 	if conclusionAllowed(ctx) {

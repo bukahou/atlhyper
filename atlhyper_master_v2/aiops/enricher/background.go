@@ -28,6 +28,31 @@ type backgroundTrigger struct {
 	seen  map[string]time.Time // incidentID → 最后触发时间
 	mu    sync.Mutex
 	done  chan struct{}
+
+	// 摘要另排一个队列、由一个协程按顺序做（与原来一样一次一个），工作协程不等它：深度分析不排在摘要后面
+	summaryOnce  sync.Once
+	summaryQueue chan *summaryRun
+	summaryWG    sync.WaitGroup // 排着与正在做的摘要
+}
+
+// summaryQueueSize 排着的摘要最多几个（与触发队列同样大）
+const summaryQueueSize = 64
+
+// summaryRun 排上的一次摘要。done 在做完（或没排上）时关闭；failed 为没做成（调模型出错、没排上等；冷却挡下不算，见 runSummary）
+type summaryRun struct {
+	evt    triggerEvent
+	done   chan struct{}
+	failed bool
+}
+
+// failedSoFar 到这一刻为止摘要已经确定没做成（还在做的不算）
+func (r *summaryRun) failedSoFar() bool {
+	select {
+	case <-r.done:
+		return r.failed
+	default:
+		return false
+	}
 }
 
 // triggerEvent 触发事件
@@ -144,20 +169,57 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 		return
 	}
 
-	// 2. 后台分析（摘要）。做成了（或冷却挡下 = 同一起的摘要刚由别的一次做完）：深度分析照原来的规则带出；
-	// 没做成（后台额度用完、严重度没到后台门槛、后台设为 off、读不出后台预算、调模型出错）：深度分析照样按它自己的规则判断，
-	// 这时它就是这次自动调查本身，记成这次开立 / 升级的触发（复发限次与按对象的每天上限按它计数，见 autoRunsOf）
-	if bt.summarize(evt) {
-		bt.maybeTriggerAnalysis(evt)
+	// 2. 后台分析（摘要）与深度分析互不等待：摘要排进自己的队列，深度分析照它自己的规则马上判断。
+	// 摘要能做（额度、严重度门槛、开关都过了）：深度分析记成 auto_escalation（与摘要算同一次自动调查）；
+	// 但它落库那一刻摘要已确定没做成（调模型出错等）时，改记成这次开立 / 升级的触发（它就是这次自动调查本身，复发限次与
+	// 按对象的每天上限按它计数，见 autoRunsOf）。摘要不能做：深度分析直接记成这次的触发
+	if bt.summaryAllowed(evt) {
+		run := bt.enqueueSummary(evt)
+		bt.maybeTriggerAnalysisReq(evt, AnalysisRequest{IncidentID: evt.IncidentID, Trigger: TriggerAutoEscalation, alongside: run})
 		return
 	}
 	bt.maybeTriggerAnalysisAs(evt, evt.Trigger)
 }
 
-// summarize 后台分析：预算配置里的最低严重度 + 能不能调（跨日 / 跨月清零在 budget.Ledger 里；防止自动触发导致成本失控），再调模型。
-// 能不能调与人点的调查同一处判断（额度用完而备用提供商可用时照常查）；严重度够、额度用完又没有可用备用的在时间线记一条（budget_skip.go）。
-// 返回这起事件现在有没有摘要：做成了，或冷却挡下（同一起的摘要刚由别的一次做完，如人刚点过）
-func (bt *backgroundTrigger) summarize(evt triggerEvent) bool {
+// enqueueSummary 摘要排进队列（第一次用时起做摘要的协程）；队列满了不排，当作没做成
+func (bt *backgroundTrigger) enqueueSummary(evt triggerEvent) *summaryRun {
+	bt.summaryOnce.Do(func() {
+		bt.summaryQueue = make(chan *summaryRun, summaryQueueSize)
+		go bt.summaryWorker()
+	})
+	run := &summaryRun{evt: evt, done: make(chan struct{})}
+	bt.summaryWG.Add(1)
+	select {
+	case bt.summaryQueue <- run:
+	default:
+		log.Warn("后台摘要队列已满，这次不做摘要", "incident", evt.IncidentID)
+		run.failed = true
+		close(run.done)
+		bt.summaryWG.Done()
+	}
+	return run
+}
+
+// summaryWorker 按顺序做排上的摘要
+func (bt *backgroundTrigger) summaryWorker() {
+	for {
+		select {
+		case <-bt.done:
+			return
+		case run := <-bt.summaryQueue:
+			run.failed = !bt.runSummary(run.evt)
+			close(run.done)
+			bt.summaryWG.Done()
+		}
+	}
+}
+
+// waitSummaries 等排着与正在做的摘要都做完
+func (bt *backgroundTrigger) waitSummaries() { bt.summaryWG.Wait() }
+
+// summaryAllowed 这次能不能做后台分析：预算配置里的最低严重度 + 能不能调（跨日 / 跨月清零在 budget.Ledger 里；防止自动触发导致成本失控）。
+// 能不能调与人点的调查同一处判断（额度用完而备用提供商可用时照常查）；严重度够、额度用完又没有可用备用的在时间线记一条（budget_skip.go）
+func (bt *backgroundTrigger) summaryAllowed(evt triggerEvent) bool {
 	if bt.budgets != nil {
 		current, err := bt.budgets.Current(context.Background(), "background")
 		if err != nil {
@@ -182,7 +244,11 @@ func (bt *backgroundTrigger) summarize(evt triggerEvent) bool {
 			return false
 		}
 	}
+	return true
+}
 
+// runSummary 调模型做摘要（时限从开始做算起，不含排队）。返回这起事件现在有没有摘要：做成了，或冷却挡下（同一起的摘要刚由别的一次做完，如人刚点过）
+func (bt *backgroundTrigger) runSummary(evt triggerEvent) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
@@ -208,6 +274,11 @@ func (bt *backgroundTrigger) maybeTriggerAnalysis(evt triggerEvent) {
 
 // maybeTriggerAnalysisAs 同上，记成 trigger 这种自动触发（模式、定时窗口、严重度、额度与备用提供商的规则相同）；返回带没带出
 func (bt *backgroundTrigger) maybeTriggerAnalysisAs(evt triggerEvent, trigger string) bool {
+	return bt.maybeTriggerAnalysisReq(evt, AnalysisRequest{IncidentID: evt.IncidentID, Trigger: trigger})
+}
+
+// maybeTriggerAnalysisReq 同上，带出时发 req
+func (bt *backgroundTrigger) maybeTriggerAnalysisReq(evt triggerEvent, req AnalysisRequest) bool {
 	if bt.budgets == nil {
 		return false
 	}
@@ -261,7 +332,7 @@ func (bt *backgroundTrigger) maybeTriggerAnalysisAs(evt triggerEvent, trigger st
 		"mode", mode)
 
 	// 通过 Enricher.TriggerAnalysis 异步执行深度分析
-	return bt.enricher.TriggerAnalysis(AnalysisRequest{IncidentID: evt.IncidentID, Trigger: trigger})
+	return bt.enricher.TriggerAnalysis(req)
 }
 
 // isWithinSchedule 检查当前时间是否在定时窗口内（HH:MM 格式，支持跨午夜）

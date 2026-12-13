@@ -15,10 +15,10 @@ import (
 	"AtlHyper/common/truncate"
 )
 
-// timelineText 时间线一条写成一句话（按结构化读回的种类写；检测记录的原文本来就是给人读的信号说明）
+// timelineText 时间线一条写成一句话（按结构化读回的种类写；检测记录用给模型的原文：K8s 原因名原样、自己的码带说法）
 func timelineText(row *database.AIOpsIncidentTimeline) string {
 	if row.EventType == aiops.TimelineAnomalyDetected {
-		return "发现异常：" + truncate.Runes(row.Detail, 200, "...")
+		return "发现异常：" + truncate.Runes(row.DetailForModel(), 200, "...")
 	}
 	it := incident.TimelineItemOf(row)
 	risk := ""

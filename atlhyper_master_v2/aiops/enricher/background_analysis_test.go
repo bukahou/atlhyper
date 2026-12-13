@@ -55,7 +55,7 @@ func TestAutoDeepAnalysis_RunsWhenSummaryNotDone(t *testing.T) {
 			svc, _ := routedAI(t, db)
 			e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
-			budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-x", Severity: "high", Trigger: TriggerIncidentCreated})
+			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-x", Severity: "high", Trigger: TriggerIncidentCreated})
 			if _, ok := e.AnalysisStatus("inc-x"); !ok {
 				t.Fatal("摘要没做成时深度分析应照样自动发起")
 			}
@@ -77,7 +77,18 @@ func TestAutoDeepAnalysis_RunsWhenSummaryNotDone(t *testing.T) {
 	}
 }
 
-// 摘要调模型出错：失败照记（后台分析），深度分析照样判断
+// analyzeAfterSummary 深度分析等排上的摘要做完再出错返回（摘要与深度分析并行，先后由它定）
+type analyzeAfterSummary struct {
+	*mockAIService
+	wait func()
+}
+
+func (a *analyzeAfterSummary) Analyze(context.Context, *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
+	a.wait()
+	return nil, errors.New("模型出错")
+}
+
+// 摘要调模型出错：失败照记（后台分析），深度分析照样判断；深度分析落库时摘要已确定没做成 ⇒ 记成这次升级的自动调查
 func TestAutoDeepAnalysis_RunsWhenSummaryFails(t *testing.T) {
 	db := openResumeDB(t)
 	createBudgetIncident(t, db, "inc-err")
@@ -85,9 +96,12 @@ func TestAutoDeepAnalysis_RunsWhenSummaryFails(t *testing.T) {
 	putBudget(t, db, analysisAuto("high", "auto"))
 	mock := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	mock.completeErr = errors.New("模型出错")
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, analyzeErrAI{mock})
+	svc := &analyzeAfterSummary{mockAIService: mock}
+	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	bt := budgetTrigger(e, db)
+	svc.wait = bt.waitSummaries // 摘要与深度分析并行：这里让摘要先确定没做成，深度分析再落库
 
-	budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-err", Severity: "high", Trigger: TriggerStateEscalated})
+	bt.processSync(triggerEvent{IncidentID: "inc-err", Severity: "high", Trigger: TriggerStateEscalated})
 	if _, ok := e.AnalysisStatus("inc-err"); !ok {
 		t.Fatal("摘要出错时深度分析应照样自动发起")
 	}
@@ -127,7 +141,7 @@ func TestAutoDeepAnalysis_SummaryNotDoneStillFollowsAnalysisRules(t *testing.T) 
 			svc, _ := routedAI(t, db)
 			e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
-			budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-y", Severity: "high", Trigger: TriggerIncidentCreated})
+			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-y", Severity: "high", Trigger: TriggerIncidentCreated})
 			if _, ok := e.AnalysisStatus("inc-y"); ok {
 				t.Fatal("深度分析自己的规则不让，不应发起")
 			}
@@ -150,7 +164,7 @@ func TestAutoDeepAnalysis_BothBudgetsExhausted(t *testing.T) {
 	svc, _ := routedAI(t, db)
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
-	budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-z", Severity: "high", Trigger: TriggerIncidentCreated})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-z", Severity: "high", Trigger: TriggerIncidentCreated})
 	if _, ok := e.AnalysisStatus("inc-z"); ok {
 		t.Fatal("深度分析额度也用完，不应发起")
 	}
@@ -177,9 +191,9 @@ func TestAutoDeepAnalysis_SummaryDoneUnchanged(t *testing.T) {
 	bt := budgetTrigger(e, db)
 
 	evt := triggerEvent{IncidentID: "inc-ok", Severity: "high", Trigger: TriggerIncidentCreated}
-	bt.process(evt)
+	bt.processSync(evt)
 	waitAnalysisDone(t, e, "inc-ok")
-	bt.process(evt) // 5 分钟内同一起再提交：去重
+	bt.processSync(evt) // 5 分钟内同一起再提交：去重
 	waitAnalysisDone(t, e, "inc-ok")
 
 	reports, err := db.AIReport.ListByIncident(context.Background(), "inc-ok")
@@ -228,7 +242,7 @@ func TestAutoDeepAnalysis_RecurrenceGateCountsDeepOnlyRun(t *testing.T) {
 	svc, _ := routedAI(t, db)
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
-	budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-r", Severity: "high", Trigger: TriggerStateEscalated, Recurrence: 1})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-r", Severity: "high", Trigger: TriggerStateEscalated, Recurrence: 1})
 	if _, ok := e.AnalysisStatus("inc-r"); ok {
 		t.Fatal("刚自动调查过（深度分析），复发后不重跑")
 	}

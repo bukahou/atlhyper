@@ -109,7 +109,7 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 		g, ok := groups[key]
 		if !ok {
 			g = &group{
-				evidence: aiops.IncidentEvidence{Signal: signal, FirstSeen: s.FirstSeen, LastSeen: s.LastSeen, Detail: s.Detail},
+				evidence: aiops.IncidentEvidence{Signal: signal, FirstSeen: s.FirstSeen, LastSeen: s.LastSeen, Detail: s.Detail, ModelDetail: s.ModelDetail},
 				members:  map[string]bool{},
 				reason:   s.Reason,
 			}
@@ -129,7 +129,7 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 			e.FirstSeen = s.FirstSeen
 		}
 		if s.LastSeen.After(e.LastSeen) {
-			e.LastSeen, e.Detail = s.LastSeen, s.Detail
+			e.LastSeen, e.Detail, e.ModelDetail = s.LastSeen, s.Detail, s.ModelDetail
 			g.reason = s.Reason
 		}
 	}
@@ -140,6 +140,9 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 		e := g.evidence
 		e.AffectedMembers = len(g.members)
 		e.Detail = cleanSignalDetail(e.Detail)
+		if e.ModelDetail != "" {
+			e.ModelDetail = cleanSignalDetail(e.ModelDetail)
+		}
 		switch {
 		case e.Signal == aiops.SignalAlertCondition:
 		case g.reason != "":
@@ -357,7 +360,7 @@ func parseTimelineRisk(detail string) *int {
 func signalRecord(incidentID string, member *aiops.EntityRisk, signal aiops.RiskSignal, at time.Time) *database.AIOpsIncidentSignal {
 	return &database.AIOpsIncidentSignal{
 		IncidentID: incidentID, EntityKey: member.EntityKey, Metric: signal.Metric,
-		LastSeen: at, MaxScore: signal.Score, Detail: signal.Detail, Reason: signal.Reason,
+		LastSeen: at, MaxScore: signal.Score, Detail: signal.Detail, Reason: signal.Reason, ModelDetail: signal.ModelDetail,
 	}
 }
 

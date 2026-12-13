@@ -4,6 +4,7 @@ package enricher
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -74,11 +75,11 @@ func (n nodeResource) render(from time.Time, loc *time.Location) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s：共 %d 点（%s – %s）；%s\n", name, n.memAvail.points, modeltime.Stamp(n.memAvail.firstAt, loc), modeltime.Stamp(n.memAvail.lastAt, loc),
 		n.sourceText(from, loc))
-	gib := func(pct float64) string {
+	approx := func(pct float64) string {
 		if n.totalBytes <= 0 {
 			return ""
 		}
-		return fmt.Sprintf("（约 %.1f GiB）", float64(n.totalBytes)*pct/100/(1<<30))
+		return "（约 " + memoryText(float64(n.totalBytes)*pct/100) + "）"
 	}
 	m := n.memAvail
 	arrow := " → "
@@ -86,7 +87,7 @@ func (n nodeResource) render(from time.Time, loc *time.Location) string {
 		arrow = "→ " // 前面是全角括号
 	}
 	fmt.Fprintf(&b, "- 可用内存：起 %.1f%%%s%s止 %.1f%%%s；最低 %.1f%%（%s）、最高 %.1f%%（%s）；%s\n",
-		m.first, gib(m.first), arrow, m.last, gib(m.last), m.min, modeltime.Stamp(m.minAt, loc), m.max, modeltime.Stamp(m.maxAt, loc), m.trend)
+		m.first, approx(m.first), arrow, m.last, approx(m.last), m.min, modeltime.Stamp(m.minAt, loc), m.max, modeltime.Stamp(m.maxAt, loc), m.trend)
 	c := n.cpu
 	fmt.Fprintf(&b, "- CPU 使用率：起 %.1f%% → 止 %.1f%%；最低 %.1f%%（%s）、最高 %.1f%%（%s）；%s\n",
 		c.first, c.last, c.min, modeltime.Stamp(c.minAt, loc), c.max, modeltime.Stamp(c.maxAt, loc), c.trend)
@@ -104,10 +105,10 @@ func (p podMemory) render(loc *time.Location) string {
 		return name + "：这个 Pod 没有内存曲线（没采到），它这段时间的内存走势不知道"
 	}
 	s := p.sum
-	line := fmt.Sprintf("%s：内存起 %s → 止 %s；最低 %s（%s）、最高 %s（%s）；%s", name, gibText(s.first), gibText(s.last),
-		gibText(s.min), modeltime.Stamp(s.minAt, loc), gibText(s.max), modeltime.Stamp(s.maxAt, loc), s.trend)
+	line := fmt.Sprintf("%s：内存起 %s → 止 %s；最低 %s（%s）、最高 %s（%s）；%s", name, memoryText(s.first), memoryText(s.last),
+		memoryText(s.min), modeltime.Stamp(s.minAt, loc), memoryText(s.max), modeltime.Stamp(s.maxAt, loc), s.trend)
 	if p.limit != nil {
-		line += "；上限 " + gibText(*p.limit)
+		line += "；上限 " + memoryText(*p.limit)
 	}
 	if p.maxRatio != nil {
 		line += fmt.Sprintf("，最高占上限 %.1f%%", *p.maxRatio)
@@ -115,4 +116,11 @@ func (p podMemory) render(loc *time.Location) string {
 	return line
 }
 
-func gibText(bytes float64) string { return fmt.Sprintf("%.1f GiB", bytes/(1<<30)) }
+// memoryText 给模型的内存读数：不到 1 GiB 写整数 MiB（GiB 一位小数会把 128 MiB 一类的小容器都写成 0.1 GiB、几十 MiB 写成 0.0 GiB），
+// 1 GiB 及以上写 GiB 一位小数；同一行里的用量与上限都经它，单位规则一致
+func memoryText(bytes float64) string {
+	if mib := math.Round(bytes / (1 << 20)); mib < 1024 {
+		return fmt.Sprintf("%.0f MiB", mib)
+	}
+	return fmt.Sprintf("%.1f GiB", bytes/(1<<30))
+}

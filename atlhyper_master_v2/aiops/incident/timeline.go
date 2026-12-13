@@ -14,13 +14,18 @@ import (
 
 // timelineWrite 一条时间线写入。timestamp 是事情发生的时刻，重试时不变。
 func (s *Store) timelineWrite(incidentID string, timestamp time.Time, eventType, entityKey, detail string) pendingWrite {
-	entry := &database.AIOpsIncidentTimeline{
+	return s.timelineEntryWrite(&database.AIOpsIncidentTimeline{
 		IncidentID: incidentID,
 		Timestamp:  timestamp,
 		EventType:  eventType,
 		EntityKey:  entityKey,
 		Detail:     detail,
-	}
+	})
+}
+
+// timelineEntryWrite 同上，整条记录由调用方组好
+func (s *Store) timelineEntryWrite(entry *database.AIOpsIncidentTimeline) pendingWrite {
+	eventType, incidentID := entry.EventType, entry.IncidentID
 	return pendingWrite{"添加时间线 " + incidentID + " " + eventType, func(ctx context.Context) error {
 		return s.repo.AddTimeline(ctx, entry)
 	}}
@@ -31,19 +36,36 @@ func (s *Store) AddTimeline(ctx context.Context, incidentID string, timestamp ti
 	s.submit(ctx, s.timelineWrite(incidentID, timestamp, eventType, entityKey, detail))
 }
 
-// signalTimelineWrite 一条「异常检测」时间线：写明本次状态变化由哪些信号推动
+// signalTimelineWrite 一条「异常检测」时间线：写明本次状态变化由哪些信号推动；有信号带单独的给模型写法时另存一份给模型的原文
 func (s *Store) signalTimelineWrite(incidentID string, now time.Time, risk *aiops.EntityRisk) pendingWrite {
-	return s.timelineWrite(incidentID, now, aiops.TimelineAnomalyDetected, risk.EntityKey, signalDetail(risk))
+	entry := &database.AIOpsIncidentTimeline{IncidentID: incidentID, Timestamp: now, EventType: aiops.TimelineAnomalyDetected,
+		EntityKey: risk.EntityKey, Detail: signalDetail(risk, humanSignalText)}
+	if hasModelDetail(risk) {
+		entry.ModelDetail = signalDetail(risk, aiops.RiskSignal.ForModel)
+	}
+	return s.timelineEntryWrite(entry)
 }
 
-// signalDetail 信号逐条以「；」连接；本地无异常时说明风险来自依赖传播
-func signalDetail(risk *aiops.EntityRisk) string {
+func humanSignalText(sig aiops.RiskSignal) string { return sig.Detail }
+
+// hasModelDetail 这一轮的信号里有没有单独的给模型写法
+func hasModelDetail(risk *aiops.EntityRisk) bool {
+	for _, sig := range risk.Signals {
+		if sig.ModelDetail != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// signalDetail 信号逐条以「；」连接（每条按 text 取给人或给模型的原文）；本地无异常时说明风险来自依赖传播
+func signalDetail(risk *aiops.EntityRisk, text func(aiops.RiskSignal) string) string {
 	if risk.RLocal == 0 || len(risk.Signals) == 0 {
 		return propagationOnlyDetail
 	}
 	parts := make([]string, len(risk.Signals))
 	for i, sig := range risk.Signals {
-		parts[i] = sig.Detail
+		parts[i] = text(sig)
 	}
 	return strings.Join(parts, "；")
 }

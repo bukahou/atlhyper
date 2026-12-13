@@ -206,12 +206,21 @@ func extractContainerAnomalies(snap *cluster.ClusterSnapshot, now int64) []*aiop
 				Score:        worstScore,
 				IsAnomaly:    true,
 				DetectedAt:   now,
-				Detail:       "容器 " + worstContainer + ": " + aiops.ReasonWords(aiops.SignalContainerCrash, worstReason),
+				Detail:       containerReasonLine(worstContainer, worstReason, aiops.ReasonWords),
+				ModelDetail:  containerReasonLine(worstContainer, worstReason, aiops.ReasonForModel),
 				Reason:       worstReason,
 			})
 		}
 	}
 	return results
+}
+
+// reasonWording 原因码的一种写法：给人（aiops.ReasonWords）或给模型（aiops.ReasonForModel）；原文的模板只写一份，两种写法各套一次
+type reasonWording func(signal, reason string) string
+
+// containerReasonLine 「容器 <名>: <原因>」
+func containerReasonLine(container, reason string, words reasonWording) string {
+	return "容器 " + container + ": " + words(aiops.SignalContainerCrash, reason)
 }
 
 // classifyContainerAnomaly 判断容器异常原因（now 为这次检测的时刻）；返回空字符串表示无异常。

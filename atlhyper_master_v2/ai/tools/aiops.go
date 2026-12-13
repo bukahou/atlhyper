@@ -148,7 +148,7 @@ func writeAnomalies(b *strings.Builder, indent string, metrics []*aiops.AnomalyR
 	var lines []string
 	for _, m := range metrics {
 		if m.IsAnomaly {
-			lines = append(lines, aiops.DescribeAnomaly(m))
+			lines = append(lines, aiops.DescribeAnomalyForModel(m))
 		}
 	}
 	if len(lines) == 0 {
@@ -189,7 +189,7 @@ func describeClusterRisk(cluster *aiops.ClusterRisk, top []*aiops.EntityRisk) st
 			fmt.Fprintf(&b, " · 首次异常 %s", time.Unix(r.FirstAnomaly, 0).UTC().Format(time.RFC3339))
 		}
 		for _, sig := range r.Signals {
-			fmt.Fprintf(&b, "\n   - %s", sig.Detail)
+			fmt.Fprintf(&b, "\n   - %s", sig.ForModel())
 		}
 		b.WriteString("\n")
 	}
