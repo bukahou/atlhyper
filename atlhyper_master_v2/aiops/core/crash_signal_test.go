@@ -356,3 +356,39 @@ func TestIncidentClearingSince(t *testing.T) {
 		t.Error("别的事件号不应在确认中")
 	}
 }
+
+// 慢的反复崩溃（每次就绪 5～10 分钟又崩）：就绪满 5 分钟时信号提前结束、下一次崩溃又出现，与只看 10 分钟窗口的做法不再逐轮相同。
+// 两次崩溃之间信号断开不到 5 分钟，事件一直停在警告、不进恢复观察；但每一段信号只有「退避 + 就绪前 + 5 分钟」那么长，
+// 风险过 0.5 后撑不满升级要的 5 分钟，要等 kubelet 的退避长到够了的那一段才升级 —— 比对照组晚好几个崩溃周期（实测见日志）
+func TestCrashSignal_SlowCrashLoopEscalatesLater(t *testing.T) {
+	const total = 60 * time.Minute
+	cases := []struct {
+		name string
+		run  time.Duration
+	}{
+		{"就绪 7 分钟又崩", 7 * time.Minute},
+		{"就绪 9 分半又崩", 9*time.Minute + 30*time.Second},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sc := crashLoop(tc.run, total)
+			got := runCrashScenario(t, sc, false, total)
+			old := runCrashScenario(t, sc, true, total)
+			oldAt, ok := old.changeAt(aiops.TransitionEscalated)
+			if !ok {
+				t.Fatalf("对照组应升级，实际 %+v", old.changes)
+			}
+			at, ok := got.changeAt(aiops.TransitionEscalated)
+			if !ok {
+				t.Fatalf("%v 内应升级，实际 %+v", total, got.changes)
+			}
+			if at <= sc.crashes[1]+5*time.Minute {
+				t.Errorf("升级在 %v，按实况应晚于第二次崩溃（%v）+ 5 分钟", at, sc.crashes[1])
+			}
+			if rec, ok := got.changeAt(aiops.TransitionRecoveryStarted); ok && rec < at {
+				t.Errorf("升级之前不应进恢复观察（%v）", rec)
+			}
+			t.Logf("崩溃时刻 %v；升级 %v（对照组 %v）；事件变化：%+v", sc.crashes, at, oldAt, got.changes)
+		})
+	}
+}
