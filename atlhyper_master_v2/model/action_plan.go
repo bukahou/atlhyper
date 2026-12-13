@@ -36,7 +36,7 @@ const (
 	PlanCodeResultUnknown = "result_unknown"
 	// PlanCodeChangedElsewhere 观察期内对象被别处改过：不自动改回，要人看
 	PlanCodeChangedElsewhere = "changed_elsewhere"
-	// PlanCodeNoData 观察期满后一直读不到快照：没法判，不改回
+	// PlanCodeNoData 观察期满后一直没有能拿来判的新数据（快照读不到或太旧、要看的那类这一轮没采到、服务指标查不到）：没法判，不改回
 	PlanCodeNoData = "no_data"
 	// PlanCodeTargetMissing 对象不在了
 	PlanCodeTargetMissing = "target_missing"

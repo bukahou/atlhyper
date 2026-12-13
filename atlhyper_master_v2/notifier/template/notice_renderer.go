@@ -94,7 +94,7 @@ func NoticeSentence(n *alert.Notice) string {
 		case model.PlanCodeChangedElsewhere:
 			return fmt.Sprintf("方案%s没达标，但对象在观察期内被别处改过，没有自动改回，需要人看", plan)
 		case model.PlanCodeNoData:
-			return fmt.Sprintf("方案%s观察期满后一直读不到集群快照，没法判断，没有改回，需要人看", plan)
+			return fmt.Sprintf("方案%s观察期满后一直没拿到能拿来判断的新数据，没法判断，没有改回，需要人看", plan)
 		case model.PlanCodeTargetMissing:
 			return fmt.Sprintf("方案%s要改的对象已经不在了", plan)
 		case model.PlanCodeTooFewRequests:
