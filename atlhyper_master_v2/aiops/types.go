@@ -3,6 +3,8 @@
 package aiops
 
 import (
+	"fmt"
+	"math"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/budget"
@@ -968,6 +970,28 @@ type IncidentImpact struct {
 	RestartedPods        *int `json:"restartedPods"`
 	RestartsTotal        *int `json:"restartsTotal"`
 	RestartWindowSeconds int  `json:"restartWindowSeconds"`
+}
+
+// IncidentImpactForModel 影响数字交给模型的写法：重启次数是这些 Pod 起来以来的总数（窗口内重启了几次没有这个数），
+// 字段名与那一句都照这个意思写，免得读成窗口内的次数
+type IncidentImpactForModel struct {
+	DesiredReplicas       *int   `json:"desiredReplicas"`
+	AvailableReplicas     *int   `json:"availableReplicas"`
+	RestartedPods         *int   `json:"restartedPods,omitempty"`
+	RestartsSincePodStart *int   `json:"restartsSincePodStart,omitempty"`
+	RestartWindowSeconds  int    `json:"restartWindowSeconds"`
+	Restarts              string `json:"restarts,omitempty"` // 「近 N 小时内重启过的成员 Pod M 个（这些 Pod 起来以来共重启 K 次）」
+}
+
+// ForModel 见 IncidentImpactForModel
+func (i IncidentImpact) ForModel() IncidentImpactForModel {
+	out := IncidentImpactForModel{DesiredReplicas: i.DesiredReplicas, AvailableReplicas: i.AvailableReplicas, RestartWindowSeconds: i.RestartWindowSeconds}
+	if i.RestartedPods != nil && i.RestartsTotal != nil {
+		out.RestartedPods, out.RestartsSincePodStart = i.RestartedPods, i.RestartsTotal
+		hours := int(math.Round(float64(i.RestartWindowSeconds) / 3600))
+		out.Restarts = fmt.Sprintf("近 %d 小时内重启过的成员 Pod %d 个（这些 Pod 起来以来共重启 %d 次）", hours, *i.RestartedPods, *i.RestartsTotal)
+	}
+	return out
 }
 
 // IncidentEvidence 一类信号的证据

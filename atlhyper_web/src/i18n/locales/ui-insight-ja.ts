@@ -122,7 +122,7 @@ export const insightJa: typeof insightZh = {
     "brief.calm_anomalies": "インシデントはありませんが、{count} 件の対象に異常シグナルがあります（インシデントにはまだ至っていません）",
     "brief.calm_ingress": "インシデントはありませんが、リクエストのあった {total} 個の入口のうち {count} 個が目標を満たしていません",
     "brief.incident_members": "{total} 個のメンバーのうち {affected} 個に問題があります。",
-    "brief.incident_restarts": "メンバー Pod のうち {pods} 個が直近 {span}以内に再起動しています（累計 {count} 回）。",
+    "brief.incident_restarts": "メンバー Pod のうち {pods} 個が直近 {span}以内に再起動しています（これらの Pod の起動以来の再起動は計 {count} 回）。",
     "brief.incident_more": "ほかに {count} 件のインシデントが進行中です。",
     "brief.incident_clearing": "リスクは下がりました。あと {remainingSeconds} 再上昇しなければ回復観察に入ります。",
     "brief.ingress_status": "目標期間（{span}）で見ると、リクエストのあった {total} 個の入口のうち {healthy} 個が目標を満たしています。",

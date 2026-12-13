@@ -62,3 +62,31 @@ func TestRiskToolsUseModelDetail(t *testing.T) {
 		t.Errorf("实体详情：%s", out)
 	}
 }
+
+// 交给模型的影响数字：累计重启次数是这些 Pod 起来以来的总数，字段名与那一句都照这个意思写（不读成窗口内的次数）；
+// 没有近期重启过的成员时不写这一项；页面那一份原样（阳性对照）
+func TestIncidentDetailForModel_RestartsSincePodStart(t *testing.T) {
+	f := newQuestionFixture()
+	pods, total := 2, 30
+	f.incidentDetail = &aiops.IncidentDetail{Incident: *f.incidents[0],
+		Impact: aiops.IncidentImpact{RestartedPods: &pods, RestartsTotal: &total, RestartWindowSeconds: 86400}}
+	got := askTool(t, f, "get_incident", `{"incident_id":"inc-0000000000000001"}`, allowAll)
+	if s := pathOf(got, "impact", "restarts"); s != "近 24 小时内重启过的成员 Pod 2 个（这些 Pod 起来以来共重启 30 次）" {
+		t.Errorf("重启那一句：%v", s)
+	}
+	if n := pathOf(got, "impact", "restartsSincePodStart"); n != float64(30) {
+		t.Errorf("起来以来的重启次数：%v", n)
+	}
+	if v := pathOf(got, "impact", "restartsTotal"); v != nil {
+		t.Errorf("不应再有容易读成窗口内次数的 restartsTotal：%v", v)
+	}
+	if d := f.incidentDetail; d.Impact.RestartsTotal == nil || *d.Impact.RestartsTotal != 30 {
+		t.Errorf("页面的详情被改了：%+v", d.Impact)
+	}
+
+	f.incidentDetail = &aiops.IncidentDetail{Incident: *f.incidents[0], Impact: aiops.IncidentImpact{RestartWindowSeconds: 86400}}
+	got = askTool(t, f, "get_incident", `{"incident_id":"inc-0000000000000001"}`, allowAll)
+	if s := pathOf(got, "impact", "restarts"); s != nil {
+		t.Errorf("没有近期重启过的成员时不写：%v", s)
+	}
+}

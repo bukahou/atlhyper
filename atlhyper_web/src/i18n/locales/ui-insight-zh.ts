@@ -123,7 +123,7 @@ export const insightZh = {
     "brief.calm_anomalies": "没有事件，但有 {count} 个对象有异常信号，还没到开事件的程度",
     "brief.calm_ingress": "没有事件，但 {total} 个有请求的入口里有 {count} 个没达标",
     "brief.incident_members": "{total} 个成员里有 {affected} 个出了问题。",
-    "brief.incident_restarts": "成员 Pod 里有 {pods} 个在近 {span}内重启过，累计重启 {count} 次。",
+    "brief.incident_restarts": "成员 Pod 里有 {pods} 个在近 {span}内重启过（这些 Pod 起来以来共重启 {count} 次）。",
     "brief.incident_more": "另外还有 {count} 起事件在进行。",
     "brief.incident_clearing": "风险已经回落，再稳 {remainingSeconds} 没回升就进入恢复观察。",
     "brief.ingress_status": "按目标窗口（{span}）算，{total} 个有请求的入口里 {healthy} 个达标。",
