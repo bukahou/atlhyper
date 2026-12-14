@@ -15,21 +15,24 @@ import (
 // Pod 镜像就地改动 / 与模板不一致（一处规则：变更记录与故障链的证据共用）。
 //
 // Pod 的 spec 里只有镜像能就地改（kubectl set image pod、准入改写），正常发布是建新 Pod，所以同一个 Pod（命名空间 + 名字 + 创建时刻）
-// 前后两份快照里某个容器的 spec 镜像不同，就是一次就地改动。主控刚启动、没见过上一份时，按库里这个 Pod 最近记下的镜像比；
+// 前后两份快照里某个容器的镜像不同，就是一次就地改动。主控刚启动、没见过上一份时，按库里这个 Pod 最近记下的镜像比；
 // 库里没有时按模板比（只比模板里有的同名容器，注入的旁路容器不比；滚动更新中、属主这一轮没采到时不比模板）。
+//
+// 快照里容器的镜像是 Agent 从容器状态取的运行中的镜像（容器还没起来时是 spec 里写的）：钉了摘要的镜像跑起来后常报成镜像 ID（sha256:…），
+// 运行时还会补全默认仓库与标签。所以比之前先认写法：镜像 ID 只和镜像 ID 比，与引用（含模板）不比；引用之间按 SameImage 比。
 
 // podImageHistoryLimit 主控启动时读回最近的就地改动记录的条数上限（保留期内）
 const podImageHistoryLimit = 2000
 
-// podImageState 一个 Pod 的各容器 spec 镜像与能比的模板
+// podImageState 一个 Pod 的各容器镜像与能比的模板
 type podImageState struct {
 	created time.Time
-	images  map[string]string // 容器名 → spec 镜像
+	images  map[string]string // 容器名 → 镜像（运行中的；没起来时是 spec 里写的）
 	// templates 模板里同名容器的镜像；比不了模板（见 PodTemplateImages）时为 nil
 	templates map[string]string
 }
 
-// ImageDrift 一个容器的 spec 镜像与模板不一致
+// ImageDrift 一个容器现在的镜像与模板不一致
 type ImageDrift struct {
 	Container string
 	Image     string
@@ -44,7 +47,7 @@ func PodImageDrifts(snap *cluster.ClusterSnapshot, pod *cluster.Pod) []ImageDrif
 	}
 	var out []ImageDrift
 	for _, c := range pod.Containers {
-		if tpl, ok := templates[c.Name]; ok && !SameImage(c.Image, tpl) {
+		if tpl, ok := templates[c.Name]; ok && imageDiffers(c.Image, tpl) {
 			out = append(out, ImageDrift{Container: c.Name, Image: c.Image, Template: tpl})
 		}
 	}
@@ -144,10 +147,21 @@ func containerImages(tpl cluster.PodTemplate) map[string]string {
 	return out
 }
 
-// SameImage 两个镜像引用指的是同一个：默认仓库的前缀（docker.io/、docker.io/library/）不算差别；
+// imageDiffers 两个镜像能比、且确实不同：有一边为空、或一边是镜像 ID 另一边是引用（写法不同，比不了）时不算不同
+func imageDiffers(a, b string) bool {
+	if a == "" || b == "" || isImageID(a) != isImageID(b) {
+		return false
+	}
+	return !SameImage(a, b)
+}
+
+// isImageID 是镜像 ID（sha256:…，容器运行时给的），不是仓库引用
+func isImageID(ref string) bool { return strings.HasPrefix(ref, "sha256:") }
+
+// SameImage 两个镜像引用指的是同一个：默认仓库的前缀（docker.io/、docker.io/library/）与没写的 latest 标签不算差别；
 // 一边带摘要、另一边没带时只比摘要之前的部分（准入把标签钉成摘要不算改动）
 func SameImage(a, b string) bool {
-	a, b = trimDefaultRegistry(a), trimDefaultRegistry(b)
+	a, b = withDefaultTag(trimDefaultRegistry(a)), withDefaultTag(trimDefaultRegistry(b))
 	if a == b {
 		return true
 	}
@@ -165,6 +179,17 @@ func trimDefaultRegistry(ref string) string {
 		}
 	}
 	return ref
+}
+
+// withDefaultTag 引用没写标签也没写摘要时补上 latest（镜像 ID 原样）
+func withDefaultTag(ref string) string {
+	if ref == "" || isImageID(ref) || strings.Contains(ref, "@") {
+		return ref
+	}
+	if strings.Contains(ref[strings.LastIndex(ref, "/")+1:], ":") {
+		return ref
+	}
+	return ref + ":latest"
 }
 
 func beforeDigest(ref string) string {
@@ -212,7 +237,7 @@ func diffPodImages(prev, curr snapshotState) []change {
 			continue // 新建的、同名重建的不算就地改动
 		}
 		for name, img := range now.images {
-			if old, ok := before.images[name]; ok && old != img {
+			if old, ok := before.images[name]; ok && imageDiffers(old, img) {
 				out = append(out, change{kind: KindPodImageChanged, entityKey: key, detail: podImageDetail(name, old, img, now.templates), since: prev.at})
 			}
 		}
@@ -253,12 +278,12 @@ func (r *ChangeRecorder) baselinePodImages(ctx context.Context, clusterID string
 		for name, img := range pod.images {
 			rec, ok := latest[key+"\x00"+name]
 			if ok && !rec.at.Before(pod.created) { // 记录晚于这个 Pod 创建：是这个 Pod 的
-				if rec.to != img {
+				if imageDiffers(rec.to, img) {
 					out = append(out, change{kind: KindPodImageChanged, entityKey: key, detail: podImageDetail(name, rec.to, img, pod.templates), since: rec.at})
 				}
 				continue
 			}
-			if tpl, ok := pod.templates[name]; ok && !SameImage(img, tpl) {
+			if tpl, ok := pod.templates[name]; ok && imageDiffers(img, tpl) {
 				out = append(out, change{kind: KindPodImageChanged, entityKey: key, detail: podImageDetail(name, "", img, pod.templates), since: pod.created})
 			}
 		}

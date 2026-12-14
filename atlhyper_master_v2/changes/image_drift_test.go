@@ -229,3 +229,27 @@ func TestSameImage(t *testing.T) {
 		}
 	}
 }
+
+// Agent 报的是运行中的镜像（容器状态里的；容器还没起来时是 spec 里写的）：钉了摘要的镜像跑起来后报成镜像 ID（sha256:…），
+// 与模板的写法不同，不能当成不一致；同一个 Pod 从「还没起来」到「跑起来」写法变了，也不是就地改动
+func TestImageDrift_RunningImageIDNotADrift(t *testing.T) {
+	const pinned = "registry.example.com/net/agent:v1.2@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+	const runningID = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+	snap := func(image string) *cluster.ClusterSnapshot {
+		return driftSnap(pinned, driftPod("checkout-7d9f-abc", "checkout-7d9f", image, podBorn))
+	}
+	rounds := feedPods(t, &historyRepo{}, snap(runningID), snap(pinned), snap(runningID))
+	wantDrift(t, "跑起来报镜像 ID：不比模板", rounds[0])
+	wantDrift(t, "写法在 spec 与镜像 ID 之间变：不是就地改动", append(rounds[1], rounds[2]...))
+	// 镜像 ID 变了（两边都是 ID）：照记
+	rounds = feedPods(t, &historyRepo{}, snap(runningID), snap("sha256:3333333333333333333333333333333333333333333333333333333333333333"))
+	wantDrift(t, "镜像 ID 变了", rounds[1], map[string]any{"from": runningID})
+	// 运行时补全了默认仓库与标签：不是就地改动、也不算与模板不一致
+	short := driftSnap("nginx", driftPod("checkout-7d9f-abc", "checkout-7d9f", "nginx", podBorn))
+	full := driftSnap("nginx", driftPod("checkout-7d9f-abc", "checkout-7d9f", "docker.io/library/nginx:latest", podBorn))
+	rounds = feedPods(t, &historyRepo{}, full, short, full)
+	wantDrift(t, "补全的写法", append(append(rounds[0], rounds[1]...), rounds[2]...))
+	// 容器状态里暂时没有镜像（空串）：不比
+	rounds = feedPods(t, &historyRepo{}, snap(pinned), snap(""), snap(pinned))
+	wantDrift(t, "空串", append(append(rounds[0], rounds[1]...), rounds[2]...))
+}
