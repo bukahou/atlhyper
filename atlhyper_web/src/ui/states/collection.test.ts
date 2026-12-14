@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { uiJa } from "@/i18n/locales/ui-ja";
 import { uiZh } from "@/i18n/locales/ui-zh";
 import type { ListCollection } from "@/api/list-collection";
-import { collectionView } from "./collection";
+import { fill } from "@/ui/format/template";
+import { collectionView, detailMissingText } from "./collection";
 
 const s = uiZh.states.collection;
 const time = (iso: string) => `T(${iso})`;
@@ -50,5 +51,34 @@ describe("资源列表这一类这一轮采没采到（只看后端给的枚举�
       expect(uiZh.states.collection.reasons[reason]).toBeTruthy();
       expect(uiJa.states.collection.reasons[reason]).toBeTruthy();
     }
+  });
+});
+
+describe("详情找不到对象、而这一类这一轮没采到（404 not_collected）", () => {
+  it("带最后一次采到的时刻，不说对象不在了", () => {
+    const text = detailMissingText(of({ state: "not_collected", lastSuccessAt: at }), s, time);
+    expect(text).toBe(fill(s.detailMissingSince, { time: `T(${at})` }));
+    expect(text).not.toContain(uiZh.resources.detail.gone);
+  });
+
+  it("从没采到过：只说这一轮没采到这一类", () => {
+    expect(detailMissingText(of({ state: "not_collected" }), s, time)).toBe(s.detailMissing);
+  });
+
+  it("沿用上次、里面没有这个对象：同样不说对象不在了，时刻是沿用的那一次", () => {
+    expect(detailMissingText(of({ state: "reused", lastSuccessAt: at }), s, time)).toBe(fill(s.detailMissingSince, { time: `T(${at})` }));
+  });
+
+  it("知道原因时带上原因", () => {
+    const text = detailMissingText(of({ state: "reused", lastSuccessAt: at, reason: "agent_silent" }), s, time);
+    expect(text).toContain(s.reasons.agent_silent);
+  });
+
+  it("中日文都有详情的两句", () => {
+    for (const k of ["detailMissing", "detailMissingSince"] as const) {
+      expect(uiZh.states.collection[k]).toBeTruthy();
+      expect(uiJa.states.collection[k]).toBeTruthy();
+    }
+    expect(uiJa.states.collection.detailMissingSince).toContain("{time}");
   });
 });

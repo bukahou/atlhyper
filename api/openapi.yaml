@@ -5467,7 +5467,7 @@ paths:
     get:
       operationId: getDeploymentDetail
       summary: Deployment 抽屉：副本、更新方式、容器、Pod、选中它的 Service
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5489,12 +5489,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/DeploymentDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -5502,16 +5504,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/statefulsets/detail:
     get:
       operationId: getStatefulSetDetail
       summary: StatefulSet 抽屉：副本、更新方式、存储模板、容器、Pod
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5533,12 +5537,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/StatefulSetDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -5546,16 +5552,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/daemonsets/detail:
     get:
       operationId: getDaemonSetDetail
       summary: DaemonSet 抽屉：应有 / 就绪 / 没调度上的、容器、Pod
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5577,12 +5585,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/DaemonSetDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -5590,16 +5600,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/jobs/detail:
     get:
       operationId: getJobDetail
       summary: Job 抽屉：结果、用时与平时用时、容器、Pod
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5621,12 +5633,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/JobDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -5634,16 +5648,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/cronjobs/detail:
     get:
       operationId: getCronJobDetail
       summary: CronJob 抽屉：什么时候跑、并发策略、最近几次
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5665,12 +5681,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/CronJobDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -5678,16 +5696,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/pods/detail:
     get:
       operationId: getPodDetail
       summary: Pod 抽屉：属于谁、各容器的模板与状态、环境变量
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5709,12 +5729,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/PodDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -5722,16 +5744,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/services/detail:
     get:
       operationId: getK8sServiceDetail
       summary: Service 抽屉：类型、地址、端口映射、选择器、后面的 Pod
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5753,12 +5777,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/K8sServiceDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -5766,16 +5792,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/ingresses/detail:
     get:
       operationId: getIngressDetail
       summary: Ingress 抽屉：规则（各自的后端状态）、证书、入口类
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5797,12 +5825,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/IngressDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -5810,16 +5840,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/network-policies/detail:
     get:
       operationId: getNetworkPolicyDetail
       summary: NetworkPolicy 抽屉：管哪些 Pod、每个方向放行谁
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5841,12 +5873,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/NetworkPolicyDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -5854,16 +5888,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/pvs/detail:
     get:
       operationId: getPVDetail
       summary: PersistentVolume 抽屉：容量、怎么挂、删除后、绑定到谁、谁在用
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5880,12 +5916,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/PVDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -5893,16 +5931,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/pvcs/detail:
     get:
       operationId: getPVCDetail
       summary: PersistentVolumeClaim 抽屉：申请与实际、绑定的卷、谁在用
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5924,12 +5964,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/PVCDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -5937,16 +5979,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/configmaps/detail:
     get:
       operationId: getConfigMapDetail
       summary: ConfigMap 抽屉：键、上次改动、谁在用（内容另走 2 级）
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5968,12 +6012,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/ConfigMapDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -5981,16 +6027,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/service-accounts/detail:
     get:
       operationId: getServiceAccountDetail
       summary: ServiceAccount 抽屉：令牌挂载、镜像仓库凭证、谁在用
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -6012,12 +6060,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/ServiceAccountDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -6025,16 +6075,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/resource-quotas/detail:
     get:
       operationId: getResourceQuotaDetail
       summary: ResourceQuota 抽屉：每项用了多少
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -6056,12 +6108,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/ResourceQuotaDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -6069,16 +6123,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/limit-ranges/detail:
     get:
       operationId: getLimitRangeDetail
       summary: LimitRange 抽屉：默认申请 / 上限、最少、最多
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -6100,12 +6156,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/LimitRangeDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -6113,16 +6171,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/namespaces/detail:
     get:
       operationId: getNamespaceDetail
       summary: Namespace 抽屉：里面有什么（含不正常的个数）、配额、网络策略
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -6139,12 +6199,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/NamespaceDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -6152,16 +6214,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/secrets/detail:
     get:
       operationId: getSecretDetail
       summary: Secret 抽屉：类型、键、上次改动、谁在用（内容另走读内容接口）
-      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      description: 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
       x-permission: secret.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -6183,12 +6247,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data]
+                required: [message, data, collection]
                 properties:
                   message:
                     type: string
                   data:
                     $ref: '#/components/schemas/SecretDetail'
+                  collection:
+                    $ref: '#/components/schemas/K8sListCollection'
         '400':
           description: 参数不对
           content:
@@ -6196,11 +6262,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          description: 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/DetailNotCollected'
   /api/v2/services:
     get:
       operationId: listK8sServices
@@ -8225,6 +8293,7 @@ components:
       - drafting
       - internal
       - no_snapshot
+      - not_collected
       - bad_credentials
       - account_locked
       - analysis_not_configured
@@ -11019,6 +11088,19 @@ components:
           nullable: true
           enum: [no_permission, agent_silent, not_reported]
           description: no_permission Agent 没有读这一类的权限；agent_silent Agent 太久没上报（整份快照旧了）；not_reported 这个 Agent 不报这一类；不知道为 null
+    DetailNotCollected:
+      type: object
+      additionalProperties: false
+      required: [error, code, collection]
+      description: 详情接口找不到对象、而这一类这一轮没采到（code 为 not_collected）：不能说对象不在了，页面据 collection 说最后一次采到的时刻与原因
+      properties:
+        error:
+          type: string
+          description: 给人看的错误说明（程序判断看 code，不看这段文字）
+        code:
+          $ref: '#/components/schemas/ViewErrorCode'
+        collection:
+          $ref: '#/components/schemas/K8sListCollection'
     K8sGatewayItem:
       type: object
       additionalProperties: false

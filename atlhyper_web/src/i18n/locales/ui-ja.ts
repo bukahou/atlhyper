@@ -97,6 +97,8 @@ export const uiJa: UiTranslations = {
       reusedUnknown: "今回は収集できませんでした。以前に収集したものを表示しています",
       missing: "今回は収集できませんでした。クラスターに無いという意味ではありません",
       missingSince: "今回は収集できませんでした（最後に収集できたのは {time}）。クラスターに無いという意味ではありません",
+      detailMissing: "今回はこの種類を収集できませんでした。このオブジェクトが無くなったという意味ではありません",
+      detailMissingSince: "今回はこの種類を収集できませんでした（最後に収集できたのは {time}）。このオブジェクトが無くなったという意味ではありません",
       withReason: "{base}。{reason}",
       reasons: {
         no_permission: "Agent にこの種類を読む権限がありません",
@@ -122,6 +124,7 @@ export const uiJa: UiTranslations = {
       drafting: "AI が下書き中です。しばらくしてからお試しください",
       internal: "サーバーでエラーが発生しました。しばらくしてからお試しください",
       no_snapshot: "このクラスターからはまだデータが届いていません",
+      not_collected: "今回はこの種類を収集できなかったため、オブジェクトがあるかどうか分かりません",
       bad_credentials: "アカウントまたはパスワードが正しくありません",
       account_locked: "アカウントは一時的にロックされています",
       analysis_not_configured: "詳細分析にモデルがまだ割り当てられていません",

@@ -21,6 +21,7 @@ const VIEW_ERROR_CODES = [
   "drafting",
   "internal",
   "no_snapshot",
+  "not_collected",
   "bad_credentials",
   "account_locked",
   "analysis_not_configured",

@@ -30,3 +30,9 @@ export function collectionView(c: ListCollection | undefined, s: CollectionTexts
   const text = withReason(c.lastSuccessAt ? fill(s.missingSince, { time: time(c.lastSuccessAt) }) : s.missing);
   return { note: text, empty: text, faded: false };
 }
+
+/** 详情找不到对象、而这一类这一轮没采到（404 not_collected，沿用的上一轮里也没有或已留空）：不说对象不在了 */
+export function detailMissingText(c: ListCollection, s: CollectionTexts, time: (iso: string) => string): string {
+  const base = c.lastSuccessAt ? fill(s.detailMissingSince, { time: time(c.lastSuccessAt) }) : s.detailMissing;
+  return c.reason ? fill(s.withReason, { base, reason: s.reasons[c.reason] }) : base;
+}

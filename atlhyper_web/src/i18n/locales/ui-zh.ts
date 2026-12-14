@@ -100,6 +100,9 @@ export const uiZh = {
       reusedUnknown: "这一轮没采到，显示的是之前采到的",
       missing: "这一轮没采到，不代表集群里没有",
       missingSince: "这一轮没采到（最后一次采到是 {time}），不代表集群里没有",
+      // 详情：找不到这个对象，而这一类这一轮没采到
+      detailMissing: "这一轮没采到这一类，不代表这个对象不在了",
+      detailMissingSince: "这一轮没采到这一类（最后一次采到是 {time}），不代表这个对象不在了",
       // {base}：上面几句；{reason}：下面的原因
       withReason: "{base}。{reason}",
       reasons: {
@@ -127,6 +130,7 @@ export const uiZh = {
       drafting: "AI 正在起草，稍后再试",
       internal: "服务出错了，稍后再试",
       no_snapshot: "这个集群还没有上报数据",
+      not_collected: "这一轮没采到这一类，不能确定对象还在不在",
       bad_credentials: "账号或密码不对",
       account_locked: "账号暂时锁住了",
       analysis_not_configured: "深度分析还没有分配模型",

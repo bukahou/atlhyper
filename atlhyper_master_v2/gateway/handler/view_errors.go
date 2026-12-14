@@ -38,6 +38,8 @@ const (
 	CodeInternal ViewErrorCode = "internal"
 	// CodeNoSnapshot 集群还没上报快照（Agent 刚接入或一直没连上）
 	CodeNoSnapshot ViewErrorCode = "no_snapshot"
+	// CodeNotCollected 对象不在快照里，而这一类这一轮没采到（沿用的上一轮里也没有，或已留空）：不能说对象不在了
+	CodeNotCollected ViewErrorCode = "not_collected"
 	// CodeBadCredentials 账号或密码不对；CodeAccountLocked 连续输错已锁定（见登录接口）
 	CodeBadCredentials ViewErrorCode = "bad_credentials"
 	CodeAccountLocked  ViewErrorCode = "account_locked"
