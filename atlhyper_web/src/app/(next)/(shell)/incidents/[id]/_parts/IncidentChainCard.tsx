@@ -44,13 +44,13 @@ export function IncidentChainCard({ id }: { id: string }) {
         }
       >
         {(x) => {
-          // 没点过时选源头；点过的那一环不在了（链变了）也回到源头
-          const rootIndex = Math.max(0, x.lanes.findIndex((l) => l.role === "root"));
+          // 没点过时选本事件的源头（组员页上是这一起的起点）；点过的那一环不在了（链变了）也回到它
+          const rootIndex = Math.max(0, x.lanes.findIndex((l) => l.role === "root" || l.role === "local_root"));
           const index = picked === null ? rootIndex : Math.max(0, x.lanes.findIndex((l) => l.entity.key === picked));
           const lane = x.lanes[index];
           return (
             <>
-              <ChainChart lanes={lanes(x)} times={x.timestamps} label={c.title} selected={index} onSelect={(k) => setPicked(x.lanes[k].entity.key)} />
+              <ChainChart lanes={lanes(x)} times={x.timestamps} label={c.title} selected={index} onSelect={(k) => x.lanes[k].type !== "more" && setPicked(x.lanes[k].entity.key)} />
               {x.round && <p className="sm mut">{roundAxisText(x.round, c)}</p>}
               <div className="chain-ft">
                 <span className="legend">

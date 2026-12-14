@@ -203,6 +203,8 @@ export interface IncidentGroupingTranslations {
   affectedFailed: Record<"caller_edge" | "ingress_slo" | "probe", string>;
   /** {pct} */
   affectedPeak: string;
+  /** 被连带对象到了上限：{n} */
+  affectedLimit: string;
   /** {first} {last} */
   affectedSeen: string;
 

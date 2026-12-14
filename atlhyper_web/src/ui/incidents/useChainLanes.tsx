@@ -11,6 +11,8 @@ import { formatBytes } from "@/lib/format";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Tag, UiLink } from "@/ui/primitives/basic";
+import { paths } from "@/ui/paths";
+import { linkedLaneText, localRootText } from "@/lib/incident/chain-linked";
 import { delayLabel } from "./format";
 import { memberHref } from "./links";
 
@@ -23,26 +25,33 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
   const { t } = useI18n();
   const s = t.ui.incidents;
   const c = s.chain;
+  const g = t.aiops.grouping;
   const toLane = (l: ChainLane, times: string[]): ChainChartLane => {
-    // 对象已经不在集群里时名字不做成链接：点这一行只有「看这一环的证据」一种结果
-    const href = l.entity.present !== false ? memberHref(l.entity.kind, l.entity.namespace, l.entity.name, l.entity.host) : null;
+    // 拓扑归并带出来的行（源头、受影响、被连带、合成的「另有 N」）：角色与数由后端给，这里只取说法
+    const linked = linkedLaneText(l, c.linked, g, clock);
+    const local = l.role === "local_root" ? localRootText(c.linked) : null;
+    // 对象已经不在集群里时名字不做成链接：点这一行只有「看这一环的证据」一种结果；合成的一行没有对象
+    const href = l.entity.present !== false && !linked?.name ? memberHref(l.entity.kind, l.entity.namespace, l.entity.name, l.entity.host) : null;
     const unit = l.metric?.unit;
     const percent = unit === "percent";
     const delay = l.delayFromRootSeconds;
-    const type = s.subjectType[l.type] ?? l.type;
-    const what = l.status === "ok" && l.metric ? (c.metric[l.metric.key] ?? l.metric.key) : (c.reason[l.reason] ?? l.reason);
-    const name = href ? <UiLink href={href}>{l.entity.name}</UiLink> : l.entity.name;
-    const root = l.role === "root" && <Tag tone="crit">{c.root}</Tag>;
+    const type = l.type === "more" ? "" : (s.subjectType[l.type] ?? l.type);
+    const curve = l.status === "ok" && l.metric ? (c.metric[l.metric.key] ?? l.metric.key) : (c.reason[l.reason] ?? l.reason);
+    const what = linked ? [l.metric ? curve : "", linked.what].filter(Boolean).join(" · ") : curve;
+    const name = linked?.name ?? (href ? <UiLink href={href}>{l.entity.name}</UiLink> : l.entity.name);
+    const tag = linked?.tag ?? local?.tag ?? (l.role === "root" ? { text: c.root, tone: "crit" as const } : null);
+    const root = tag && <Tag tone={tag.tone}>{tag.text}</Tag>;
     const format = (v: number) =>
       percent ? `${Math.round(v)}%` : unit === "bytes" ? formatBytes(v, 0) : unit === "count" ? String(Math.round(v)) : msText(v, t.ui.services.units);
     // 与源头的先后：源头自己 / 晚 X / 比源头早 X（起点比源头还早的照实写，不夹成 0）
     // 外部一行不是链上的一环（从外面看到的症状）：比源头早时写「从外面先发现」
     const before = l.type === "external" ? c.externalBefore : c.before;
     const relation =
-      l.role === "root" ? c.root : delay == null ? "" : delay < 0 ? fill(before, { d: delayLabel(-delay, c.delay) }) : fill(c.after, { d: delayLabel(delay, c.delay) });
+      l.role === "root" ? c.root : local ? local.relation : delay == null ? "" : delay < 0 ? fill(before, { d: delayLabel(-delay, c.delay) }) : fill(c.after, { d: delayLabel(delay, c.delay) });
     const onsetText = l.onsetIndex != null && times[l.onsetIndex] ? fill(c.onsetAt, { time: clock(times[l.onsetIndex]) }) : "";
-    const note =
-      l.note === "killed"
+    const note = linked
+      ? [linked.note, l.role === "linked_root" ? "" : relation].filter(Boolean).join(" · ")
+      : l.note === "killed"
         ? c.killed
         : l.note === "onset"
           ? [onsetText, relation].filter(Boolean).join(" · ")
@@ -62,21 +71,19 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
         const label = c.mark[m.kind] ?? m.kind;
         return { index: m.index, label: m.count > 1 ? fill(c.markCount, { label, n: m.count }) : label };
       }),
-      dim: l.role === "context",
+      dim: l.role === "context" || l.role === "impacted_more" || l.role === "affected_more",
       format,
       left: compact ? (
         <>
           <b>
             {name} {root}
           </b>
-          <small>
-            {type} · {what}
-          </small>
+          <small>{[type, what].filter(Boolean).join(" · ")}</small>
         </>
       ) : (
         <>
           <span className="row">
-            <span className="tag line">{type}</span>
+            {type && <span className="tag line">{type}</span>}
             {root}
           </span>
           <b>{name}</b>
@@ -87,7 +94,15 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
       right: (
         <>
           <strong>{l.current ? format(l.current.value) : "—"}</strong>
-          <small>{note}</small>
+          <small>
+            {note}
+            {linked?.incidentId && (
+              <>
+                {note && " · "}
+                <UiLink href={paths.incident(linked.incidentId)}>{c.linked.viewIncident}</UiLink>
+              </>
+            )}
+          </small>
         </>
       ),
     };

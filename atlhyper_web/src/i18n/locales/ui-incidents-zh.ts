@@ -27,7 +27,7 @@ export const incidentsZh = {
   state: { warning: "进行中", incident: "进行中", recovery: "恢复观察中", stable: "已恢复", healthy: "已恢复" } as Record<string, string>,
   /** 还在警告 / 事件中、但风险已回落正在确认（后端给 clearing 时） */
   stateClearing: "已回落，确认中",
-  subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "服务", node: "节点", ingress: "入口", dependency: "依赖", external: "外部", runtime: "运行时" } as Record<string, string>,
+  subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "服务", node: "节点", ingress: "入口", dependency: "依赖", external: "外部", runtime: "运行时", logs: "日志", host: "域名" } as Record<string, string>,
   detail: { notFound: "找不到这起事件（可能已经过了保留期）。" },
   chain: {
     title: "故障链",
@@ -52,7 +52,7 @@ export const incidentsZh = {
     noSignal: "没有异常信号",
     calledBy: "{via} 调用的下游",
     onsetAt: "{time} 开始",
-    metric: { "runtime.goroutines": "协程 / 线程数", "runtime.heap_bytes": "堆内存", "db.pool.used": "连接池在用", "external.total_ms": "从外面打开", "ingress.error_rate": "错误率", "service.p95": "P95 延迟", "dependency.p95": "调用 P95", "node.memory": "内存使用率", "pod.memory_limit": "内存占上限", "pod.memory": "内存" } as Record<string, string>,
+    metric: { "runtime.goroutines": "协程 / 线程数", "runtime.heap_bytes": "堆内存", "db.pool.used": "连接池在用", "external.total_ms": "从外面打开", "ingress.error_rate": "错误率", "service.p95": "P95 延迟", "dependency.p95": "调用 P95", "call.error_rate": "调它失败的比例", "node.memory": "内存使用率", "pod.memory_limit": "内存占上限", "pod.memory": "内存" } as Record<string, string>,
     reason: { no_pod_metrics: "这段时间里没有这个 Pod 的资源数据", query_failed: "取曲线失败（查询出错）", no_series: "这段时间里没有它的数据", no_history: "只保留最近 1 小时的曲线，事件那一段已经不在了", too_long: "时间轴太长（约 5 天以上），曲线一次取不完", beyond_retention: "事件那一段早于数据的保留期（约 7 天），曲线取不到了", timeout: "取曲线超时，稍后再看", agent_offline: "集群的 Agent 不在线，取不了曲线" } as Record<string, string>,
     legend: { onset: "开始出问题之后", prop: "按时间连起各环的起点", mark: "K8s 事件" },
     mark: { oom_killed: "内存超限被终止", killed: "被终止", backoff: "退避重启", unhealthy: "健康检查失败" } as Record<string, string>,
@@ -61,8 +61,23 @@ export const incidentsZh = {
     toEvidence: "看下面的关键证据 ↓",
     pickHint: "点一行，下面换成这一环的证据",
     delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分钟", h: "{h} 小时 {m} 分钟", hOnly: "{h} 小时" },
+    // 拓扑归并带出来的行（哪些行、角色、合掉几个由后端定）
+    linked: {
+      linkedRoot: "源头事件",
+      linkedRootWhat: "这一起归到它下面",
+      localRoot: "这一起的起点",
+      impacted: "受影响",
+      impactedWhat: "归到这一起下面的事件",
+      impactedMore: "另有 {n} 起受影响的事件",
+      affected: "被连带",
+      affectedWhat: "没开事件",
+      affectedMore: "另有 {n} 个被连带的对象",
+      startedAt: "{time} 开始",
+      firstSeen: "{time} 起",
+      viewIncident: "看那一起",
+    },
   },
-  evidence: { errorGroup: { countTitle: "这种错误每个时段出现几次", countUnit: "{n} 次", total: "这段时间共 {n} 次 · 看这种错误", samplesTitle: "这种错误的样例请求", regrouped: "按旧的分法记的，现在查不到：分法改了以后，同一批错误可能记在别的种类下。", regroupedLink: "看 {service} 现在的错误" }, traces: { slowTitle: "这段时间最慢的请求", slowEmpty: "这段时间没有这个服务的链路。", diffTitle: "慢请求和全部请求差在哪", diffEmpty: "慢请求里没有明显超标的属性。", diffLine: "慢请求里 {slow}%，全部请求里 {all}%" }, logs: { title: "容器日志", open: "看这个 Pod 的日志" }, title: "这一环的证据", investigationHeld: "调查对这一环也有结论，但把握只有 {pct}%（不到 {min}%），没有放在这里。", investigationLink: "看「AtlHyper 的调查」", empty: "快照里没有这一环的原始证据（对象可能已经不在了）。" },
+  evidence: { errorGroup: { countTitle: "这种错误每个时段出现几次", countUnit: "{n} 次", total: "这段时间共 {n} 次 · 看这种错误", samplesTitle: "这种错误的样例请求", regrouped: "按旧的分法记的，现在查不到：分法改了以后，同一批错误可能记在别的种类下。", regroupedLink: "看 {service} 现在的错误" }, traces: { slowTitle: "这段时间最慢的请求", slowEmpty: "这段时间没有这个服务的链路。", diffTitle: "慢请求和全部请求差在哪", diffEmpty: "慢请求里没有明显超标的属性。", diffLine: "慢请求里 {slow}%，全部请求里 {all}%" }, logs: { title: "容器日志", open: "看这个 Pod 的日志" }, recorded: "事件发生时记下的", title: "这一环的证据", investigationHeld: "调查对这一环也有结论，但把握只有 {pct}%（不到 {min}%），没有放在这里。", investigationLink: "看「AtlHyper 的调查」", empty: "快照里没有这一环的原始证据（对象可能已经不在了）。" },
   investigation: {
     title: "AtlHyper 的调查",
     groupJoined: "这份结论之后又有 {n} 起同类事件加入这一组，这份结论可能过时；可以在下面重新调查",
