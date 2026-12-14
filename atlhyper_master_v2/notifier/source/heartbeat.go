@@ -108,9 +108,9 @@ func (s *HeartbeatSource) check() {
 		offline := s.isOffline(agent, now)
 		switch {
 		case offline && !alerted[agent.ClusterID] && s.enabled():
-			s.submitter.Submit(heartbeatOfflineAlert(agent, now))
+			submitAlert(s.submitter, heartbeatOfflineAlert(agent, now))
 		case !offline && alerted[agent.ClusterID]:
-			s.submitter.Submit(heartbeatRecoveredAlert(agent.ClusterID, now))
+			submitAlert(s.submitter, heartbeatRecoveredAlert(agent.ClusterID, now))
 		}
 	}
 }

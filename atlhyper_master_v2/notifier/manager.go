@@ -132,6 +132,14 @@ func (m *Manager) Stop() {
 	log.Info("通知模块已停止")
 }
 
+// notQueued 事件的一项变化没进管道（队列满或管道已停止）：不补发、不阻塞（回调在快照处理的主路径上），
+// 每一条留一条 WARN，写明哪种变化、哪一起事件（不写内容）
+func notQueued(queued bool, change, incidentID string) {
+	if !queued {
+		log.Warn("通知队列已满或管道已停止，这项事件变化没有入队，不会补发", "change", change, "incident", incidentID)
+	}
+}
+
 // OnIncidentTransition 事件变化的订阅回调：只入队
 func (m *Manager) OnIncidentTransition(transition aiops.IncidentTransition) {
 	m.incidents.OnTransition(transition)
@@ -143,27 +151,28 @@ func (m *Manager) OnIncidentLink(link aiops.IncidentLink) {
 	if link.RootIncidentID != "" {
 		root = alert.IncidentFingerprint(link.RootIncidentID)
 	}
-	m.pipeline.SubmitLink(alert.IncidentFingerprint(link.IncidentID), root, link.Subject)
+	notQueued(m.pipeline.SubmitLink(alert.IncidentFingerprint(link.IncidentID), root, link.Subject), "link", link.IncidentID)
 }
 
 // OnIncidentImpacts 一起事件的被连带对象多了：只入队（源头那条的影响范围写上，不单独发）
 func (m *Manager) OnIncidentImpacts(update aiops.IncidentAffectedUpdate) {
-	m.pipeline.SubmitAffected(alert.IncidentFingerprint(update.IncidentID), update.EntityKeys)
+	notQueued(m.pipeline.SubmitAffected(alert.IncidentFingerprint(update.IncidentID), update.EntityKeys), "impacts", update.IncidentID)
 }
 
 // OnIncidentCoGroup 同一时刻一起出问题的一组多了一个组员（组员的通知合成组的那一条），或组员的事件关闭了：只入队
 func (m *Manager) OnIncidentCoGroup(member aiops.IncidentCoGroupMember) {
 	if member.Closed {
-		m.pipeline.SubmitCoGroupMemberClosed(alert.IncidentFingerprint(member.IncidentID), alert.CoGroupFingerprint(member.GroupID))
+		notQueued(m.pipeline.SubmitCoGroupMemberClosed(alert.IncidentFingerprint(member.IncidentID), alert.CoGroupFingerprint(member.GroupID)),
+			"cogroup_member_closed", member.IncidentID)
 		return
 	}
-	m.pipeline.SubmitCoGroupMember(alert.IncidentFingerprint(member.IncidentID), alert.CoGroupFingerprint(member.GroupID),
-		member.GroupID, member.Subject, member.Rule)
+	notQueued(m.pipeline.SubmitCoGroupMember(alert.IncidentFingerprint(member.IncidentID), alert.CoGroupFingerprint(member.GroupID),
+		member.GroupID, member.Subject, member.Rule), "cogroup_member", member.IncidentID)
 }
 
 // OnIncidentActivity 事件处理的一步：只入队
 func (m *Manager) OnIncidentActivity(activity aiops.IncidentActivity) {
-	m.pipeline.SubmitNotice(source.ActivityNotice(activity))
+	notQueued(m.pipeline.SubmitNotice(source.ActivityNotice(activity)), "activity", activity.IncidentID)
 }
 
 // TestReceiver 给指定接收人发一条测试消息。不经过管道：不产生告警，也不留送达记录

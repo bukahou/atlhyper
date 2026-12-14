@@ -125,7 +125,7 @@ func (s *K8sEventSource) reportNewEvents(ctx context.Context, enabled bool) {
 			s.lastSeenID = event.ID
 		}
 		if enabled {
-			s.submitter.Submit(K8sEventAlert(event))
+			submitAlert(s.submitter, K8sEventAlert(event))
 		}
 	}
 }
@@ -147,11 +147,11 @@ func (s *K8sEventSource) expireStaleAlerts(ctx context.Context, enabled bool) {
 		}
 		if enabled {
 			if recurring := s.recentOccurrence(ctx, row, now); recurring != nil {
-				s.submitter.Submit(K8sEventAlert(recurring)) // 内容相同：管道只刷新更新时间，不另发通知
+				submitAlert(s.submitter, K8sEventAlert(recurring)) // 内容相同：管道只刷新更新时间，不另发通知
 				continue
 			}
 		}
-		s.submitter.Submit(alert.Alert{
+		submitAlert(s.submitter, alert.Alert{
 			Fingerprint: row.Fingerprint, Source: alert.SourceK8sEvent, ClusterID: row.ClusterID,
 			Status: alert.StatusResolved, Kind: alert.KindResolved, EndsAt: &now,
 			Quiet: true, // 只是不再出现，并不代表问题解决了：不发恢复通知

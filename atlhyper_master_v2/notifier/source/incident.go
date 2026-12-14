@@ -34,16 +34,20 @@ func NewIncidentSource(submitter AlertSubmitter) *IncidentSource {
 //
 // 调用方持有状态机的锁，且可能在快照处理的主路径上：这里只把变化放进管道的有界队列就返回。
 // 「要不要产生告警」取决于通知策略（开关、反复阈值），读库与判断都推迟到管道的协程里做。
-// 队列满时这次变化被丢弃，由管道计数并限频记日志
+// 队列满时这次变化被丢弃、不会补发：管道计数并限频记日志，这里另记一条写明哪种变化、哪一起事件
 func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 	if transition.Kind == aiops.TransitionCreated {
 		return // 建事件永远不产生告警，不必占队列
 	}
 	// 成员切片可能被引擎复用：留一份自己的
 	transition.Members = append([]string(nil), transition.Members...)
-	s.submitter.SubmitDeferred(func(policy *database.NotifyPolicy) (alert.Alert, bool) {
+	queued := s.submitter.SubmitDeferred(func(policy *database.NotifyPolicy) (alert.Alert, bool) {
 		return IncidentAlert(transition, policy)
 	})
+	if !queued {
+		log.Warn("通知队列已满或管道已停止，这次事件变化没有入队，不会补发",
+			"kind", string(transition.Kind), "incident", transition.IncidentID, "cluster", transition.ClusterID, "subject", transition.SubjectKey)
+	}
 }
 
 // IncidentAlert 按当前策略把一次事件变化变成告警；第二个返回值为假表示这次变化不产生告警。
