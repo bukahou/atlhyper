@@ -49,6 +49,22 @@ func (s *Store) FlushPending(ctx context.Context) {
 	s.flushLocked(ctx)
 }
 
+// FlushPendingBeforeExit 停机前最后一次补写：不看退避期，真的去写一次（存储刚恢复时，退避期里的积压也能写进去）。
+// 返回仍没写进去的各步（给调用方留痕）；队列只在内存里，进程退出后这些就丢了
+func (s *Store) FlushPendingBeforeExit(ctx context.Context) []string {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if !s.retryAfter.IsZero() {
+		s.retryAfter = s.now()
+	}
+	s.flushLocked(ctx)
+	left := make([]string, len(s.pending))
+	for i, w := range s.pending {
+		left[i] = w.describe
+	}
+	return left
+}
+
 // PendingWrites 当前积压的写入步数
 func (s *Store) PendingWrites() int {
 	s.writeMu.Lock()

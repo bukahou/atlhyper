@@ -215,22 +215,25 @@ func (s *Store) recoveryStartedWrites(t aiops.IncidentTransition) []pendingWrite
 	return append(writes, s.timelineWrite(id, t.At, aiops.TimelineRecoveryStarted, t.RootCause, detail))
 }
 
-// recurredWrites 恢复观察 → 警告：复发次数、状态、峰值严重度、根因与成员、时间线
+// recurredWrites 恢复观察 → 警告：复发次数、状态与复发时间线（一步、同一个事务），再写峰值严重度、根因与成员、信号。
+// 前三项拆成几步时，中途写失败、之后停机丢了积压，库里会留下「次数加了、状态还是恢复观察、没有复发时间线」，
+// 重启后同一次复发还会再加一次
 func (s *Store) recurredWrites(t aiops.IncidentTransition, risk *aiops.SubjectRisk) []pendingWrite {
 	id := t.IncidentID
-	writes := []pendingWrite{
-		{"递增复发次数 " + id, func(ctx context.Context) error { return s.repo.IncrementRecurrence(ctx, id) }},
-		s.stateWrite(id, aiops.StateWarning),
-		s.severityWrite(t),
-	}
-	writes = append(writes, s.leadWrites(t, risk)...)
 	// 「复发」记在这一段开始出问题的时刻（与建事件时事件的开始时间同一个口径）：按段算的开始、调查的时间窗都从它取
 	at := t.At
 	if !t.EpisodeStartedAt.IsZero() && t.EpisodeStartedAt.Before(at) {
 		at = t.EpisodeStartedAt
 	}
-	writes = append(writes, s.timelineWrite(id, at, aiops.TimelineRecurrence, t.RootCause,
-		fmt.Sprintf("复发 (风险 %s)", displayRisk(t.RFinal))))
+	entry := &database.AIOpsIncidentTimeline{IncidentID: id, Timestamp: at, EventType: aiops.TimelineRecurrence,
+		EntityKey: t.RootCause, Detail: fmt.Sprintf("复发 (风险 %s)", displayRisk(t.RFinal))}
+	writes := []pendingWrite{
+		{"记录复发 " + id, func(ctx context.Context) error {
+			return s.repo.RecordRecurrence(ctx, id, string(aiops.StateWarning), entry)
+		}},
+		s.severityWrite(t),
+	}
+	writes = append(writes, s.leadWrites(t, risk)...)
 	return append(writes, s.leadSignalWrites(id, t.At, risk)...)
 }
 

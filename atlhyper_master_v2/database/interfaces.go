@@ -342,7 +342,8 @@ type AIOpsIncidentRepository interface {
 	Resolve(ctx context.Context, id string, resolvedAt time.Time, reason string) error
 	UpdateRootCause(ctx context.Context, id, rootCause string) error
 	UpdatePeakRisk(ctx context.Context, id string, peakRisk float64) error
-	IncrementRecurrence(ctx context.Context, id string) error
+	// RecordRecurrence 复发：复发次数加一、状态改成 state、写入一条复发时间线，同一个事务（要么都成、要么都不成）
+	RecordRecurrence(ctx context.Context, id, state string, entry *AIOpsIncidentTimeline) error
 	List(ctx context.Context, opts AIOpsIncidentQueryOpts) ([]*AIOpsIncident, error)
 	Count(ctx context.Context, opts AIOpsIncidentQueryOpts) (int, error)
 	AddEntity(ctx context.Context, entity *AIOpsIncidentEntity) error

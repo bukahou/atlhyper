@@ -72,7 +72,9 @@ func (m *mockIncidentRepo) UpdateRootCause(ctx context.Context, id, rootCause st
 func (m *mockIncidentRepo) UpdatePeakRisk(ctx context.Context, id string, peakRisk float64) error {
 	return nil
 }
-func (m *mockIncidentRepo) IncrementRecurrence(ctx context.Context, id string) error { return nil }
+func (m *mockIncidentRepo) RecordRecurrence(context.Context, string, string, *database.AIOpsIncidentTimeline) error {
+	return nil
+}
 func (m *mockIncidentRepo) List(ctx context.Context, opts database.AIOpsIncidentQueryOpts) ([]*database.AIOpsIncident, error) {
 	if m.listN == 0 {
 		m.listOpts = opts

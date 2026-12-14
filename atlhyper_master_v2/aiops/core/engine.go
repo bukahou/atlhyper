@@ -568,6 +568,9 @@ func (e *engine) Start(ctx context.Context) error {
 	return nil
 }
 
+// finalFlushTimeout 停机前补写积压的事件写入最多等多久（存储仍卡住时不拖住停机）
+const finalFlushTimeout = 10 * time.Second
+
 // Stop 停止引擎
 func (e *engine) Stop() error {
 	if e.cancel != nil {
@@ -581,11 +584,13 @@ func (e *engine) Stop() error {
 		e.riskHistory.wait()
 	}
 
-	// 退出前再试一次积压的事件写入；仍写不进去的只能丢弃（队列只在内存里）
+	// 退出前再真的试一次积压的事件写入（退避期内也试，限时）；仍写不进去的只能丢弃（队列只在内存里），逐步留痕
 	if e.incidentStore != nil {
-		e.incidentStore.FlushPending(context.Background())
-		if left := e.incidentStore.PendingWrites(); left > 0 {
-			log.Error("退出时仍有事件写入未完成，已丢弃", "pending", left)
+		ctx, cancel := context.WithTimeout(context.Background(), finalFlushTimeout)
+		left := e.incidentStore.FlushPendingBeforeExit(ctx)
+		cancel()
+		if len(left) > 0 {
+			log.Error("退出时仍有事件写入未完成，已丢弃", "pending", len(left), "writes", left)
 		}
 	}
 
