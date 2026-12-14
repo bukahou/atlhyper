@@ -47,3 +47,14 @@ export function detailMissingText(c: ListCollection, s: CollectionTexts, time: (
   const base = c.lastSuccessAt ? fill(s.detailMissingSince, { time: time(c.lastSuccessAt) }) : s.detailMissing;
   return c.reason ? fill(s.withReason, { base, reason: s.reasons[c.reason] }) : base;
 }
+
+/**
+ * 详情里一节关联资源（工作负载的 Pod、「谁在用」等）这一轮采没采到：后端随详情给这一节的 collection（那几类里最差的一类）。
+ * 判断与清单相同；与抽屉整体的 collection 完全一样时（如 Agent 太久没上报）上方那句已经说过，这一节不再重复、也不再变淡，
+ * 但空的时候仍不说「没有」。
+ */
+export function relatedView(section: ListCollection | undefined, owner: ListCollection | undefined, s: CollectionTexts, time: (iso: string) => string): CollectionView {
+  const v = collectionView(section, s, time);
+  const same = !!section && !!owner && section.state === owner.state && section.lastSuccessAt === owner.lastSuccessAt && section.reason === owner.reason;
+  return same ? { note: null, empty: v.empty, faded: false } : v;
+}

@@ -5,6 +5,7 @@
  */
 import type { ReactNode } from "react";
 import type { DetailContainer, DetailPod, DetailProbe, DetailRef, DetailResources } from "@/api/resource-detail";
+import type { ListCollection } from "@/api/list-collection";
 import { useI18n } from "@/i18n/context";
 import { formatBytes } from "@/lib/format";
 import { fill } from "@/ui/format/template";
@@ -12,6 +13,7 @@ import { ago } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Dot, UiLink, type Tone } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
+import { Related } from "./Related";
 
 export type DetailTexts = ReturnType<typeof useI18n>["t"]["ui"]["resources"]["detail"];
 
@@ -85,27 +87,28 @@ export function ContainerCard({ c, tone = "", extra }: { c: DetailContainer; ton
 
 const LEVEL_TONE: Record<string, Tone> = { error: "crit", warning: "warn", success: "ok" };
 
-/** 工作负载下面的 Pod：点了打开那个 Pod 的抽屉 */
-export function PodRows({ pods }: { pods: DetailPod[] }) {
+/** 工作负载下面的 Pod：点了打开那个 Pod 的抽屉；collection 是 Pod 那一节这一轮采没采到 */
+export function PodRows({ pods, collection }: { pods: DetailPod[]; collection: ListCollection }) {
   const { t } = useI18n();
   const d = t.ui.resources.detail;
   const reasons = t.ui.infra.node.pods.reasons;
   const now = useNow(60_000);
-  if (pods.length === 0) return <p className="sm mut2">{d.noPods}</p>;
   return (
-    <div>
-      {pods.map((p) => (
-        <UiLink key={p.name} className="inc" href={paths.resources("pod", { namespace: p.namespace, name: p.name })}>
-          <Dot tone={LEVEL_TONE[p.statusLevel] ?? ""} />
-          <b className="mono">{p.name}</b>
-          <span>
-            {[p.node, p.statusReason ? (reasons[p.statusReason] ?? p.statusReason) : null, ago(p.createdAt, now, t.ui.time.ago), p.restarts > 0 ? `${d.restarts} ${fill(d.restartsN, { n: p.restarts })}` : d.noRestart]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        </UiLink>
-      ))}
-    </div>
+    <Related collection={collection} empty={d.noPods} isEmpty={pods.length === 0}>
+      <div>
+        {pods.map((p) => (
+          <UiLink key={p.name} className="inc" href={paths.resources("pod", { namespace: p.namespace, name: p.name })}>
+            <Dot tone={LEVEL_TONE[p.statusLevel] ?? ""} />
+            <b className="mono">{p.name}</b>
+            <span>
+              {[p.node, p.statusReason ? (reasons[p.statusReason] ?? p.statusReason) : null, ago(p.createdAt, now, t.ui.time.ago), p.restarts > 0 ? `${d.restarts} ${fill(d.restartsN, { n: p.restarts })}` : d.noRestart]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </UiLink>
+        ))}
+      </div>
+    </Related>
   );
 }
 
@@ -125,19 +128,20 @@ export function OwnerLine({ owner, text }: { owner: DetailRef; text: string }) {
   );
 }
 
-/** 「谁在用」：点了打开那个对象的抽屉 */
-export function RefRows({ refs, empty }: { refs: DetailRef[]; empty: string }) {
+/** 「谁在用」：点了打开那个对象的抽屉；collection 是这一节这一轮采没采到 */
+export function RefRows({ refs, empty, collection }: { refs: DetailRef[]; empty: string; collection: ListCollection }) {
   const { t } = useI18n();
-  if (refs.length === 0) return <p className="sm mut2">{empty}</p>;
   return (
-    <div>
-      {refs.map((r) => (
-        <UiLink key={`${r.kind}/${r.namespace}/${r.name}`} className="inc done" href={paths.resources(r.kind, { namespace: r.namespace, name: r.name })}>
-          <Dot tone="" />
-          <b className="mono">{r.name}</b>
-          <span>{t.ui.resources.kinds[r.kind] ?? r.kind}</span>
-        </UiLink>
-      ))}
-    </div>
+    <Related collection={collection} empty={empty} isEmpty={refs.length === 0}>
+      <div>
+        {refs.map((r) => (
+          <UiLink key={`${r.kind}/${r.namespace}/${r.name}`} className="inc done" href={paths.resources(r.kind, { namespace: r.namespace, name: r.name })}>
+            <Dot tone="" />
+            <b className="mono">{r.name}</b>
+            <span>{t.ui.resources.kinds[r.kind] ?? r.kind}</span>
+          </UiLink>
+        ))}
+      </div>
+    </Related>
   );
 }

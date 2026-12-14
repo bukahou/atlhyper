@@ -51,7 +51,7 @@ func TestDeploymentDetail_PodsServicesStrategy(t *testing.T) {
 		Spec:     cluster.DeploymentSpec{Strategy: &cluster.DeploymentStrategy{Type: "RollingUpdate", RollingUpdate: &cluster.RollingUpdateStrategy{MaxUnavailable: "1", MaxSurge: "25%"}}, Selector: &cluster.LabelSelector{MatchLabels: map[string]string{"tier": "web", "app": "api"}}},
 		Template: cluster.PodTemplate{Labels: map[string]string{"app": "api", "tier": "web"}, Containers: []cluster.ContainerDetail{{Name: "app", Image: "api:v2", Requests: map[string]string{"cpu": "200m", "memory": "256Mi"}, ReadinessProbe: &cluster.Probe{Type: "httpGet", Path: "/healthz", Port: 8080}, LivenessProbe: &cluster.Probe{Type: "tcpSocket", Port: 8080}}}},
 	}
-	got := DeploymentDetail(&d, snap, nil)
+	got := DeploymentDetail(&d, snap, nil, relatedNow)
 	if len(got.Pods) != 2 || got.Pods[0].Name != "api-abc-2" {
 		t.Errorf("Pod（经 ReplicaSet 找、有问题的在前）：%+v", got.Pods)
 	}
@@ -73,11 +73,11 @@ func TestDeploymentDetail_PodsServicesStrategy(t *testing.T) {
 func TestJobAndCronJobDetail(t *testing.T) {
 	snap := detailSnap()
 	running := &snap.Jobs[3]
-	j := JobDetail(running, snap)
+	j := JobDetail(running, snap, relatedNow)
 	if j.Owner == nil || j.Owner.Kind != "cronjob" || j.TypicalSeconds == nil || *j.TypicalSeconds != 720 || j.Result.Code != model.JobRunning {
 		t.Errorf("Job：%+v", j)
 	}
-	cj := CronJobDetail(&cluster.CronJob{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "sync"}, Schedule: "30 13 * * *", ConcurrencyPolicy: "Forbid"}, snap)
+	cj := CronJobDetail(&cluster.CronJob{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "sync"}, Schedule: "30 13 * * *", ConcurrencyPolicy: "Forbid"}, snap, relatedNow)
 	if len(cj.Runs) != 4 || cj.Runs[0].Job != "sync-4" || cj.ConcurrencyPolicy != "forbid" || *cj.TypicalSeconds != 720 {
 		t.Errorf("CronJob：%+v", cj)
 	}

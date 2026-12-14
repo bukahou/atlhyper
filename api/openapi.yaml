@@ -17832,7 +17832,7 @@ components:
     DeploymentDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, status, replicas, strategy, selector, paused, createdAt, updatedAt, containers, pods, services]
+      required: [name, namespace, status, replicas, strategy, selector, paused, createdAt, updatedAt, containers, pods, podsCollection, services]
       properties:
         name:
           type: string
@@ -17863,6 +17863,8 @@ components:
           items:
             $ref: '#/components/schemas/DetailPod'
           description: 不正常的在前
+        podsCollection:
+          $ref: '#/components/schemas/K8sListCollection'
         services:
           type: array
           items:
@@ -17886,7 +17888,7 @@ components:
     StatefulSetDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, status, replicas, strategy, serviceName, createdAt, volumeClaims, containers, pods]
+      required: [name, namespace, status, replicas, strategy, serviceName, createdAt, volumeClaims, containers, pods, podsCollection]
       properties:
         name:
           type: string
@@ -17914,10 +17916,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DetailPod'
+        podsCollection:
+          $ref: '#/components/schemas/K8sListCollection'
     DaemonSetDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, status, desired, ready, available, updated, unscheduled, misscheduled, strategy, createdAt, containers, pods]
+      required: [name, namespace, status, desired, ready, available, updated, unscheduled, misscheduled, strategy, createdAt, containers, pods, podsCollection]
       properties:
         name:
           type: string
@@ -17951,10 +17955,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DetailPod'
+        podsCollection:
+          $ref: '#/components/schemas/K8sListCollection'
     JobDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, owner, result, startTime, finishTime, durationSeconds, typicalSeconds, active, succeeded, failed, completions, parallelism, backoffLimit, createdAt, containers, pods]
+      required: [name, namespace, owner, result, startTime, finishTime, durationSeconds, typicalSeconds, active, succeeded, failed, completions, parallelism, backoffLimit, createdAt, containers, pods, podsCollection]
       properties:
         name:
           type: string
@@ -18006,6 +18012,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DetailPod'
+        podsCollection:
+          $ref: '#/components/schemas/K8sListCollection'
     CronJobRun:
       type: object
       additionalProperties: false
@@ -18024,7 +18032,7 @@ components:
     CronJobDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, schedule, suspend, concurrencyPolicy, successfulKeep, failedKeep, lastScheduleTime, lastSuccessfulTime, active, runs, typicalSeconds, createdAt, containers, nextRunAt]
+      required: [name, namespace, schedule, suspend, concurrencyPolicy, successfulKeep, failedKeep, lastScheduleTime, lastSuccessfulTime, active, runs, runsCollection, typicalSeconds, createdAt, containers, nextRunAt]
       properties:
         nextRunAt:
           type: string
@@ -18062,6 +18070,8 @@ components:
           items:
             $ref: '#/components/schemas/CronJobRun'
           description: 集群里还留着的它创建的 Job，最新的在前
+        runsCollection:
+          $ref: '#/components/schemas/K8sListCollection'
         typicalSeconds:
           type: integer
           nullable: true
@@ -18208,7 +18218,7 @@ components:
     K8sServiceDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, status, type, clusterIP, externalIPs, loadBalancerIngress, externalName, ports, selector, sessionAffinity, createdAt, backends]
+      required: [name, namespace, status, type, clusterIP, externalIPs, loadBalancerIngress, externalName, ports, selector, sessionAffinity, createdAt, backends, backendsCollection]
       properties:
         name:
           type: string
@@ -18246,6 +18256,8 @@ components:
           items:
             $ref: '#/components/schemas/DetailBackend'
           description: 就绪的在前
+        backendsCollection:
+          $ref: '#/components/schemas/K8sListCollection'
     DetailIngressRule:
       type: object
       additionalProperties: false
@@ -18390,7 +18402,7 @@ components:
     PVDetail:
       type: object
       additionalProperties: false
-      required: [name, status, capacity, accessModes, reclaimPolicy, storageClass, source, claim, usedBy, createdAt]
+      required: [name, status, capacity, accessModes, reclaimPolicy, storageClass, source, claim, usedBy, usedByCollection, createdAt]
       properties:
         name:
           type: string
@@ -18416,12 +18428,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DetailRef'
+        usedByCollection:
+          $ref: '#/components/schemas/K8sListCollection'
         createdAt:
           type: string
     PVCDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, status, requested, actual, storageClass, accessModes, volumeMode, volume, usedBy, createdAt]
+      required: [name, namespace, status, requested, actual, storageClass, accessModes, volumeMode, volume, usedBy, usedByCollection, createdAt]
       properties:
         name:
           type: string
@@ -18449,12 +18463,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DetailRef'
+        usedByCollection:
+          $ref: '#/components/schemas/K8sListCollection'
         createdAt:
           type: string
     ConfigMapDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, keys, keySizes, lastChange, usedBy, createdAt]
+      required: [name, namespace, keys, keySizes, lastChange, usedBy, usedByCollection, createdAt]
       properties:
         name:
           type: string
@@ -18486,12 +18502,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DetailRef'
+        usedByCollection:
+          $ref: '#/components/schemas/K8sListCollection'
         createdAt:
           type: string
     SecretDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, type, keys, lastChange, usedBy, createdAt]
+      required: [name, namespace, type, keys, lastChange, usedBy, usedByCollection, createdAt]
       properties:
         name:
           type: string
@@ -18510,12 +18528,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DetailRef'
+        usedByCollection:
+          $ref: '#/components/schemas/K8sListCollection'
         createdAt:
           type: string
     ServiceAccountDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, automount, secrets, imagePullSecrets, usedBy, createdAt]
+      required: [name, namespace, automount, secrets, imagePullSecrets, usedBy, usedByCollection, createdAt]
       properties:
         name:
           type: string
@@ -18536,6 +18556,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DetailRef'
+        usedByCollection:
+          $ref: '#/components/schemas/K8sListCollection'
         createdAt:
           type: string
     ResourceQuotaDetail:

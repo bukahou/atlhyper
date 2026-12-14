@@ -8646,6 +8646,7 @@ export interface components {
             containers: components["schemas"]["DetailContainer"][];
             /** @description 不正常的在前 */
             pods: components["schemas"]["DetailPod"][];
+            podsCollection: components["schemas"]["K8sListCollection"];
             /** @description 选中它的 Pod 的 Service */
             services: components["schemas"]["DetailRef"][];
         };
@@ -8666,6 +8667,7 @@ export interface components {
             volumeClaims: components["schemas"]["DetailVolumeClaim"][];
             containers: components["schemas"]["DetailContainer"][];
             pods: components["schemas"]["DetailPod"][];
+            podsCollection: components["schemas"]["K8sListCollection"];
         };
         DaemonSetDetail: {
             name: string;
@@ -8683,6 +8685,7 @@ export interface components {
             createdAt: string;
             containers: components["schemas"]["DetailContainer"][];
             pods: components["schemas"]["DetailPod"][];
+            podsCollection: components["schemas"]["K8sListCollection"];
         };
         JobDetail: {
             name: string;
@@ -8705,6 +8708,7 @@ export interface components {
             createdAt: string;
             containers: components["schemas"]["DetailContainer"][];
             pods: components["schemas"]["DetailPod"][];
+            podsCollection: components["schemas"]["K8sListCollection"];
         };
         CronJobRun: {
             job: string;
@@ -8732,6 +8736,7 @@ export interface components {
             active: number;
             /** @description 集群里还留着的它创建的 Job，最新的在前 */
             runs: components["schemas"]["CronJobRun"][];
+            runsCollection: components["schemas"]["K8sListCollection"];
             typicalSeconds: number | null;
             createdAt: string;
             containers: components["schemas"]["DetailContainer"][];
@@ -8812,6 +8817,7 @@ export interface components {
             createdAt: string;
             /** @description 就绪的在前 */
             backends: components["schemas"]["DetailBackend"][];
+            backendsCollection: components["schemas"]["K8sListCollection"];
         };
         DetailIngressRule: {
             host: string;
@@ -8886,6 +8892,7 @@ export interface components {
             source: string;
             claim: components["schemas"]["DetailRef"] | null;
             usedBy: components["schemas"]["DetailRef"][];
+            usedByCollection: components["schemas"]["K8sListCollection"];
             createdAt: string;
         };
         PVCDetail: {
@@ -8899,6 +8906,7 @@ export interface components {
             volumeMode: string;
             volume: components["schemas"]["DetailRef"] | null;
             usedBy: components["schemas"]["DetailRef"][];
+            usedByCollection: components["schemas"]["K8sListCollection"];
             createdAt: string;
         };
         ConfigMapDetail: {
@@ -8914,6 +8922,7 @@ export interface components {
             }[];
             lastChange: string | null;
             usedBy: components["schemas"]["DetailRef"][];
+            usedByCollection: components["schemas"]["K8sListCollection"];
             createdAt: string;
         };
         SecretDetail: {
@@ -8923,6 +8932,7 @@ export interface components {
             keys: string[];
             lastChange: string | null;
             usedBy: components["schemas"]["DetailRef"][];
+            usedByCollection: components["schemas"]["K8sListCollection"];
             createdAt: string;
         };
         ServiceAccountDetail: {
@@ -8932,6 +8942,7 @@ export interface components {
             secrets: string[];
             imagePullSecrets: string[];
             usedBy: components["schemas"]["DetailRef"][];
+            usedByCollection: components["schemas"]["K8sListCollection"];
             createdAt: string;
         };
         ResourceQuotaDetail: {
