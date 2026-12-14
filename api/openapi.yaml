@@ -16564,7 +16564,7 @@ components:
         key:
           type: string
           enum: [external.total_ms, ingress.error_rate, service.p95, runtime.goroutines, runtime.heap_bytes, db.pool.used, dependency.p95, node.memory, pod.memory_limit, pod.memory]
-          description: pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95
+          description: pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95（调用方记的出站段为准；旧版 Agent 时为被调方记的）
         unit:
           type: string
           enum: [ms, percent, bytes, count]
@@ -19170,6 +19170,12 @@ components:
       - profile.top_own
       - profile.top_lib
       - evidence.dependency_now
+      - kv.callee_error_rate
+      - kv.callee_p95
+      - evidence.callee_no_record
+      - evidence.call_not_reached
+      - evidence.call_response_lost
+      - evidence.call_basis_callee
       - changes.none_in_window
       - changes.deploy_before_onset
       - changes.no_deploy_24h

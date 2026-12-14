@@ -399,7 +399,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	if !full {
 		c := chain.Build(ctx, detail, signals, snap, nil, now)
 		chain.PreferHosts(c, snap, hosts)
-		chain.WithHistory(ctx, c, detail, q.history, now) // 依赖行按那一段的调用关系挑，取证据时要与整条链同一组（同一份缓存）
+		chain.WithHistory(ctx, c, detail, q.history, snap, now) // 依赖行按那一段的调用关系挑，取证据时要与整条链同一组（同一份缓存）
 		chain.WithExternal(ctx, c, detail, signals, probeSeries, now)
 		chain.WithRuntime(ctx, c, detail, signals, nil, now)
 		chain.MarkEmpty(c, detail)
@@ -409,7 +409,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	c := chain.Build(ctx, detail, signals, snap, q.podSeries, now)
 	c.RootDisagreement = disagree
 	chain.PreferHosts(c, snap, hosts)
-	if st := chain.WithHistory(ctx, c, detail, q.history, now); st.Asks > 0 {
+	if st := chain.WithHistory(ctx, c, detail, q.history, snap, now); st.Asks > 0 {
 		chainLog.Info("故障链按时间轴取历史曲线", "incident", detail.ID, "asks", st.Asks, "elapsed", st.Elapsed, "window", c.Window.From+"/"+c.Window.To)
 	}
 	chain.WithExternal(ctx, c, detail, signals, probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）

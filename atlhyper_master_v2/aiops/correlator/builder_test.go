@@ -382,3 +382,31 @@ func TestBuildFromSnapshot_EmptyNamesSameGraph(t *testing.T) {
 		t.Errorf("指纹不同：%s / %s", a, b)
 	}
 }
+
+// 依赖图的调用边读合成的调用边（callgraph）：被调方这段时间没有自己的段（没起来）时，调用方记的出站段照样连出这条边；
+// 同名服务在不同命名空间各是各的实体；认不出的对端不连边
+func TestBuildFromSnapshot_CallerEdgeWhenCalleeHasNoSpans(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{Services: []cluster.Service{
+		{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout"}},
+		{Summary: cluster.ServiceSummary{Namespace: "pay", Name: "checkout"}},
+	}}
+	otel := &cluster.OTelSnapshot{APMTopology: &apm.Topology{
+		Nodes:      []apm.TopologyNode{{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service"}},
+		CallerSide: true,
+		CallerEdges: []apm.CallerEdge{
+			{Namespace: "shop", Service: "gateway", PeerHost: "checkout.shop.svc.cluster.local", Calls: 50, Errors: 50},
+			{Namespace: "shop", Service: "gateway", PeerHost: "api.example.com", Calls: 5},
+		},
+	}}
+	graph := BuildFromSnapshot("test", snap, otel, nil)
+	var calls []string
+	for _, edge := range graph.Edges {
+		if edge.Type == "calls" {
+			calls = append(calls, edge.From+" -> "+edge.To)
+		}
+	}
+	want := aiops.EntityKey("shop", "service", "gateway") + " -> " + aiops.EntityKey("shop", "service", "checkout")
+	if len(calls) != 1 || calls[0] != want {
+		t.Fatalf("calls 边 = %v, want [%s]", calls, want)
+	}
+}

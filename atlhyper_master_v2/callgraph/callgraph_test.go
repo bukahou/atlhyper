@@ -179,3 +179,38 @@ func TestCallerEdges_JoinOnlyEdgeKeepsCalleeBasis(t *testing.T) {
 		t.Error("CallerSide 照 Agent 给的")
 	}
 }
+
+// 按格的历史：调用一侧解析后合并（每格相加、P95 取最大），同一条 JOIN 边不另列；被调方没起来的那条照样在；
+// 旧版 Agent 照旧只有 JOIN 的边
+func TestSeries_CallerPreferred(t *testing.T) {
+	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	join := apm.EdgeTimeSeries{Source: "shop/gateway", Target: "shop/checkout", Kind: "service", Calls: 9, Points: []apm.EdgePoint{{At: at, Calls: 9, P95Ms: 27}}}
+	db := apm.EdgeTimeSeries{Source: "shop/gateway", Target: "postgresql:orders", Kind: "database", Calls: 3, Points: []apm.EdgePoint{{At: at, Calls: 3, P95Ms: 2}}}
+	s := &apm.EdgeSeries{
+		Edges:      []apm.EdgeTimeSeries{join, db},
+		CallerSide: true,
+		Callers: []apm.CallerEdgeSeries{
+			{Namespace: "shop", Service: "gateway", PeerHost: "checkout", Calls: 10, Points: []apm.EdgePoint{{At: at, Calls: 10, Errors: 4, P95Ms: 10004}}},
+			{Namespace: "shop", Service: "gateway", PeerHost: "checkout.shop.svc.cluster.local", PeerPort: "8080", Calls: 5,
+				Points: []apm.EdgePoint{{At: at, Calls: 2, Errors: 1, P95Ms: 40}, {At: at.Add(time.Minute), Calls: 3, Errors: 3, P95Ms: 10002}}},
+			{Namespace: "shop", Service: "gateway", PeerHost: "api.example.com", Calls: 7, Points: []apm.EdgePoint{{At: at, Calls: 7}}},
+		},
+	}
+	got := Series(snapshotWith(), s)
+	if len(got) != 2 {
+		t.Fatalf("%+v", got)
+	}
+	var svc *apm.EdgeTimeSeries
+	for i := range got {
+		if got[i].Target == "shop/checkout" {
+			svc = &got[i]
+		}
+	}
+	if svc == nil || svc.Calls != 15 || len(svc.Points) != 2 || svc.Points[0].Calls != 12 || svc.Points[0].Errors != 5 || svc.Points[0].P95Ms != 10004 || svc.Points[1].Calls != 3 {
+		t.Errorf("调用一侧合并：%+v", svc)
+	}
+	s.CallerSide = false
+	if got := Series(snapshotWith(), s); len(got) != 2 || got[0].Points[0].P95Ms != 27 {
+		t.Errorf("旧版 Agent：%+v", got)
+	}
+}

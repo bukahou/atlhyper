@@ -4,6 +4,8 @@ package correlator
 
 import (
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/callgraph"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/slo"
@@ -90,30 +92,40 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 		}
 	}
 
-	// 5. Service → Service (calls，来自 APM 拓扑，去重)
-	// 边的两端是拓扑节点 Id（Agent 写作「命名空间/服务名」），先经节点表还原命名空间与服务名再拼实体键，
-	// 与 APM / 日志的服务指标同一拼法；非服务节点（如数据库）没有对应的实体类型，跳过
+	// 5. Service → Service (calls，来自合成的调用边 callgraph，去重)
+	// 调用方记的出站段为准：被调方这段时间没有自己的段（没起来）时边照样在。调用方须是拓扑里的服务节点（有服务端的段），
+	// 只有被调方记录的边两端都须是拓扑里的服务节点（与原来一致）；两端按命名空间 + 服务名拼实体键，数据库不是服务实体，跳过
 	if otel != nil && otel.APMTopology != nil {
 		nodesByID := make(map[string]apm.TopologyNode, len(otel.APMTopology.Nodes))
 		for _, n := range otel.APMTopology.Nodes {
 			nodesByID[n.Id] = n
 		}
 		edgeSet := make(map[string]bool) // "srcKey->dstKey" 去重
-		for _, edge := range otel.APMTopology.Edges {
-			src, srcOK := apmServiceNode(nodesByID, edge.Source)
-			dst, dstOK := apmServiceNode(nodesByID, edge.Target)
-			if !srcOK || !dstOK {
+		for _, edge := range callgraph.Build(snap, otel.APMTopology).Edges {
+			if edge.Kind != callgraph.KindService {
 				continue
 			}
+			src, srcOK := apmServiceNode(nodesByID, edge.Source)
+			if !srcOK {
+				continue
+			}
+			dstNs, dstName := edge.TargetNamespace, edge.TargetName
+			if edge.Basis == model.CallBasisCallee {
+				dst, dstOK := apmServiceNode(nodesByID, edge.Target)
+				if !dstOK {
+					continue
+				}
+				dstNs, dstName = dst.Namespace, dst.Name
+			}
 			srcKey := aiops.EntityKey(src.Namespace, "service", src.Name)
-			dstKey := aiops.EntityKey(dst.Namespace, "service", dst.Name)
+			dstKey := aiops.EntityKey(dstNs, "service", dstName)
 			dedupKey := srcKey + "->" + dstKey
 			if edgeSet[dedupKey] {
 				continue
 			}
 			edgeSet[dedupKey] = true
 			g.AddNode(srcKey, "service", entityNamespace(src.Namespace), src.Name, nil)
-			g.AddNode(dstKey, "service", entityNamespace(dst.Namespace), dst.Name, nil)
+			g.AddNode(dstKey, "service", entityNamespace(dstNs), dstName, nil)
 			g.AddEdge(srcKey, dstKey, "calls", 1.0)
 		}
 	}

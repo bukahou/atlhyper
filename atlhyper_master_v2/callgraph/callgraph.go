@@ -164,6 +164,18 @@ func MismatchOf(callerCalls, callerErrors int64, callee *CalleeRecord) string {
 	return model.CallMismatchResponseLost
 }
 
+// Tone 这条调用的色调（故障链依赖行的错误率、依赖图的线）：两边对不上 ⇒ 出问题；
+// 失败够多（model.CallMismatchMinFailures）且错误率到 model.CallErrorWarnRate ⇒ 注意；其余正常
+func (e Edge) Tone() model.Tone {
+	switch {
+	case e.Mismatch != "":
+		return model.ToneCrit
+	case float64(e.Calls)*e.ErrorRate >= model.CallMismatchMinFailures && e.ErrorRate >= model.CallErrorWarnRate:
+		return model.ToneWarn
+	}
+	return model.ToneOK
+}
+
 // callerAgg 调用方对一个已认出的服务的各组之和
 type callerAgg struct {
 	srcNs, srcName, dstNs, dstName string
@@ -240,4 +252,63 @@ func peerLabel(r apm.CallerEdge) string {
 func round(v float64, decimals int) float64 {
 	p := math.Pow(10, float64(decimals))
 	return math.Round(v*p) / p
+}
+
+// Series 一段时间里按格的调用边（故障链依赖行的历史）：调用一侧的各组按对端解析成服务后按（调用方、被调方）合并
+// （每格次数、失败相加，P95 取最大），被调方 JOIN 出来的同一条边不再另列；其余（只有被调方记的、数据库）照旧。
+// 认不出的对端不成边。s 为 nil 时为 nil
+func Series(snap *cluster.ClusterSnapshot, s *apm.EdgeSeries) []apm.EdgeTimeSeries {
+	if s == nil {
+		return nil
+	}
+	merged := map[[2]string]*apm.EdgeTimeSeries{}
+	var order [][2]string
+	if s.CallerSide && snap != nil {
+		for _, c := range s.Callers {
+			ns, name, ok := snap.ResolvePeer(c.Namespace, c.PeerService, c.PeerHost)
+			if !ok || (ns == c.Namespace && name == c.Service) {
+				continue
+			}
+			k := [2]string{c.Namespace + "/" + c.Service, ns + "/" + name}
+			e := merged[k]
+			if e == nil {
+				e = &apm.EdgeTimeSeries{Source: k[0], Target: k[1], Kind: KindService}
+				merged[k] = e
+				order = append(order, k)
+			}
+			e.Calls += c.Calls
+			e.Points = mergePoints(e.Points, c.Points)
+		}
+	}
+	out := make([]apm.EdgeTimeSeries, 0, len(s.Edges)+len(order))
+	for _, e := range s.Edges {
+		if _, ok := merged[[2]string{e.Source, e.Target}]; ok && e.Kind != KindDatabase {
+			continue
+		}
+		out = append(out, e)
+	}
+	for _, k := range order {
+		out = append(out, *merged[k])
+	}
+	return out
+}
+
+// mergePoints 两组按格的点合并：同一格次数、失败相加，P95 取最大；按时刻排
+func mergePoints(a, b []apm.EdgePoint) []apm.EdgePoint {
+	idx := make(map[int64]int, len(a))
+	for i, p := range a {
+		idx[p.At.UnixNano()] = i
+	}
+	for _, p := range b {
+		if i, ok := idx[p.At.UnixNano()]; ok {
+			a[i].Calls += p.Calls
+			a[i].Errors += p.Errors
+			a[i].P95Ms = math.Max(a[i].P95Ms, p.P95Ms)
+			continue
+		}
+		idx[p.At.UnixNano()] = len(a)
+		a = append(a, p)
+	}
+	sort.Slice(a, func(i, j int) bool { return a[i].At.Before(a[j].At) })
+	return a
 }

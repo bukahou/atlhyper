@@ -44,6 +44,8 @@ func serviceTools(d Deps) []*toolkit.Tool {
 			Name: "query_service",
 			Description: fmt.Sprintf("一个服务的详情，与服务详情页同一份（默认最近 %s，与服务页一样可以给 time_range 或 start / end 看别的时间，数与服务页顶栏选同一段时间时相同）：每秒请求、错误率、P50 / P95 / P99 延迟（毫秒）、状态、"+
 				"它对应的工作负载（类型、名字、副本、容器的镜像与资源申请 / 上限）、接口按 P95 从慢到快（最多 %d 个）、谁调用它、它调用谁以及处理请求的时间里花在每个下游上的占比、"+
+				"每条调用的错误率与 P95（basis=caller 时按调用方记的出站段，被调方连不上、回包丢了也算失败；basis=callee 时只有被调方的记录，调用失败可能漏算；"+
+				"被调方自己记的另给，两边对不上时 mismatch 为 not_reached = 请求可能没到被调方、response_lost = 回包可能没回来）、认不出是哪个服务的对端的个数、"+
 				"按基线判出的不正常指标、延迟目标（来自转到它的对外域名）。问「某服务慢不慢、慢在哪」时先用它。",
 				serviceWindowText, maxServiceOperations),
 			Mentions:    []toolkit.Mention{{Tools: []string{"query_traces"}, Text: "要看具体的慢请求再用 %s。"}},
@@ -194,6 +196,9 @@ func serviceForModel(d *model.ServiceDetailView, window string) map[string]any {
 		"window": window, "name": s.Name, "namespace": s.Namespace, "traced": s.Traced,
 		"rps": s.RPS, "errorPct": s.ErrorPct, "p50Ms": s.P50Ms, "p95Ms": s.P95Ms, "p99Ms": s.P99Ms, "status": s.Status.Code,
 		"incidentId": s.IncidentID, "workload": d.Workload, "operations": ops, "callers": d.Callers, "callees": d.Callees,
+		// 调用的数按 basis 那一方的记录（caller = 调用方记的出站段；callee = 只有被调方记的，调用失败可能漏算），
+		// 被调方记的另给（calleeCalls / calleeErrorPct / calleeP95Ms），对不上时 mismatch 给码；认不出的对端只有个数
+		"calleesUnresolved": d.CalleesUnresolved, "callsTruncated": d.CallsTruncated,
 		"abnormal": d.Abnormal, "latencyTarget": d.LatencyTarget,
 	}
 	return out

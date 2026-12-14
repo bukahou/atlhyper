@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/callgraph"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	model_v3 "AtlHyper/model_v3"
@@ -135,15 +136,35 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 		status[n.Id] = node.Status
 		out.Nodes = append(out.Nodes, node)
 	}
-	for _, e := range topo.Edges {
+	// 线读合成的调用边（callgraph）：调用方记的为准；被调方这段时间没有自己的段（没起来）时补上它的方块，线照样连上
+	calls := callgraph.Build(snap, topo).Edges
+	depthEdges := make([]apm.TopologyEdge, 0, len(calls))
+	for _, e := range calls {
+		if !inTopo[e.Source] {
+			continue
+		}
+		if !inTopo[e.Target] {
+			if e.Kind != callgraph.KindService {
+				continue
+			}
+			inTopo[e.Target] = true
+			node := model.ServiceMapNode{ID: e.Target, Kind: "service", Tier: model.MapTierApp, Name: e.TargetName, Namespace: e.TargetNamespace,
+				Status: ServiceStatus(riskOf.of(e.TargetNamespace, e.TargetName)), NodeNames: serviceNodeNames(snap, e.TargetNamespace, e.TargetName)}
+			status[e.Target] = node.Status
+			out.Nodes = append(out.Nodes, node)
+		}
 		tone := model.ToneOK
 		if st := status[e.Target]; st.Code == model.ServiceSlow || st.Tone == model.ToneCrit {
 			tone = st.Tone
 		}
+		if ct := e.Tone(); ct == model.ToneCrit || ct == model.ToneWarn && tone == model.ToneOK {
+			tone = ct
+		}
 		out.Edges = append(out.Edges, model.ServiceMapEdge{Source: e.Source, Target: e.Target, RPS: e.RPS, TimeSharePct: e.TimeSharePct, Tone: tone})
+		depthEdges = append(depthEdges, apm.TopologyEdge{Source: e.Source, Target: e.Target})
 	}
 	out.Hosts = mapHosts(out.Nodes)
-	setAppDepths(out.Nodes, topo.Edges)
+	setAppDepths(out.Nodes, depthEdges)
 	tierOrder := map[string]int{model.MapTierEntry: 0, model.MapTierEdge: 1, model.MapTierApp: 2, model.MapTierData: 3}
 	sort.SliceStable(out.Nodes, func(i, j int) bool {
 		a, b := out.Nodes[i], out.Nodes[j]

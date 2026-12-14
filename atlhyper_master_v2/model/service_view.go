@@ -232,6 +232,9 @@ const (
 	CallMismatchRatio       = 0.5
 )
 
+// CallErrorWarnRate 一条调用失败够多（CallMismatchMinFailures）且错误率到这个比例时，故障链依赖行的错误率标注意
+const CallErrorWarnRate = 0.01
+
 // ServiceCallsUnresolved 它调用的、认不出是哪个服务的对端（主机不是 K8s Service 的 DNS 形态、快照里没有那个 Service、只有 IP，
 // 或出站段上没写对端）：这些调用不在 callees 里，只给个数
 type ServiceCallsUnresolved struct {
