@@ -343,7 +343,7 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 		return nil, model.ErrPlanTargetBusy
 	}
 	if plan.Change.IsReadOnly() {
-		return s.approveCapture(ctx, row, plan, actor)
+		return s.startApproved(ctx, row, plan, actor, nil) // 抓剖析：只读，不记原值
 	}
 	snap, err := s.snaps.GetSnapshot(row.ClusterID)
 	if err != nil {
@@ -362,7 +362,14 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 	if HPAFor(snap, plan.Change) != nil {
 		return nil, model.ErrPlanHPAManaged
 	}
-	before := beforeOf(snap, plan.Change)
+	return s.startApproved(ctx, row, plan, actor, beforeOf(snap, plan.Change))
+}
+
+// startApproved 迁到执行中（这一步带上指令编号）并开始执行：改动的指令同步入队、结果在后台等；抓剖析在后台抓。
+// 执行权（markRunning）在「执行中」写进库之前占住：观察循环一看到「执行中」，本进程已登记在处理，不会当成重启前留下的去接手。
+// 当场结束的路径在返回前放掉执行权；交给后台的（等结果、抓剖析）由后台做完时放掉
+func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPlan, plan *model.ActionPlan, actor model.PlanActor, before *model.PlanChange) (*model.ActionPlan, error) {
+	id := row.ID
 	now := s.now().UTC()
 	row.Status, row.ApprovedBy, row.ApprovedAt, row.UpdatedAt = model.PlanExecuting, actor.Name, now, now
 	row.Reversible = before != nil
@@ -373,10 +380,19 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 		}
 		row.BeforeJSON = string(b)
 	}
+	if !s.markRunning(id) {
+		return nil, model.ErrPlanState // 同一方案的另一次批准正在处理
+	}
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			s.unmarkRunning(id)
+		}
+	}()
 	cmdID := uuid.NewString()
 	ok, err := s.repo.Transition(ctx, row, model.PlanProposed, database.ActionPlanStep{At: now, Status: model.PlanExecuting, Actor: actor.Name, CommandID: cmdID})
 	if errors.Is(err, database.ErrActionPlanTargetBusy) {
-		return nil, model.ErrPlanTargetBusy // 与上面的计数之间被别人抢先批准了同一对象
+		return nil, model.ErrPlanTargetBusy // 与批准前的计数之间被别人抢先批准了同一对象
 	}
 	if err != nil {
 		return nil, err
@@ -385,12 +401,19 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 		return nil, model.ErrPlanState
 	}
 	s.recordTimeline(context.WithoutCancel(ctx), row, now, model.PlanExecuting, actor.Name, "")
-	if err := s.issue(context.WithoutCancel(ctx), planRef{row.ClusterID, id, row.ApprovedBy}, plan.Change, cmdID, actor.UserID); err != nil {
+	plan.ApprovedBy = actor.Name
+	if plan.Change.IsReadOnly() {
+		s.launchCapture(plan, cmdID, actor.UserID)
+		handedOff = true
+		return s.Get(ctx, id)
+	}
+	if err := s.issue(context.WithoutCancel(ctx), refOf(plan), plan.Change, cmdID, actor.UserID); err != nil {
 		log.Warn("方案的指令没能下发", "plan", id, "err", err)
 		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeNotIssued)
 		return s.Get(ctx, id)
 	}
 	s.await(id, cmdID)
+	handedOff = true
 	return s.Get(ctx, id)
 }
 
@@ -419,9 +442,9 @@ func (s *PlanService) issue(ctx context.Context, plan planRef, c model.PlanChang
 	return err
 }
 
-// await 在后台等这条指令的结果并迁状态；等的期间观察循环不碰这个方案
+// await 在后台等这条指令的结果并迁状态。调用方已占住执行权（见 startApproved、adopt），由这里等完时放掉；
+// 等的期间观察循环不碰这个方案
 func (s *PlanService) await(id, cmdID string) {
-	s.markRunning(id)
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
@@ -434,7 +457,8 @@ func (s *PlanService) await(id, cmdID string) {
 	}()
 }
 
-// markRunning 记下本进程正在后台处理这个方案；已经在处理时返回 false
+// markRunning 占住这个方案的执行权（本进程正在处理它）；已被占住时返回 false。
+// 批准与观察循环的接手都先占它，占到的才能下发
 func (s *PlanService) markRunning(id string) bool {
 	s.runningMu.Lock()
 	defer s.runningMu.Unlock()
@@ -481,16 +505,18 @@ func (s *PlanService) settle(id, cmdID string, err error) {
 	}
 }
 
-// relaunch 重启前没做完、对象还是原值的方案：用新的指令编号重新下发（以 atlhyper 的名义）
-func (s *PlanService) relaunch(plan *model.ActionPlan) {
+// relaunch 重启前没做完、对象还是原值的方案：用新的指令编号重新下发（以 atlhyper 的名义）。
+// 入队了返回 true（执行权交给 await）；没入队返回 false，执行权仍在调用方
+func (s *PlanService) relaunch(plan *model.ActionPlan) bool {
 	cmdID := uuid.NewString()
 	if err := s.issue(s.ctx, refOf(plan), plan.Change, cmdID, 0); err != nil {
 		if s.ctx.Err() == nil {
 			log.Warn("重新下发没能入队，下一轮再试", "plan", plan.ID, "err", err)
 		}
-		return
+		return false
 	}
 	s.await(plan.ID, cmdID)
+	return true
 }
 
 // errNotIssued 指令没能下发（指令历史写不进、入队失败、集群不在线等）：集群没有改动
@@ -512,29 +538,31 @@ func (s *PlanService) runSync(ctx context.Context, plan *model.ActionPlan, c mod
 	return cmdID, nil
 }
 
-// transition 状态 from → to 并追加一步；状态已经被别人改过时什么都不做
-func (s *PlanService) transition(id, from, to, actor, cmdID, code string) {
+// transition 状态 from → to 并追加一步；写成了返回 true。状态已经被别人改过（影响 0 行）或读写出错时什么都没写，返回 false
+func (s *PlanService) transition(id, from, to, actor, cmdID, code string) bool {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ctx), 10*time.Second)
 	defer cancel()
 	row, err := s.repo.Get(ctx, id)
 	if err != nil || row == nil {
 		log.Error("读方案失败", "plan", id, "err", err)
-		return
+		return false
 	}
 	now := s.now().UTC()
 	row.Status, row.UpdatedAt = to, now
 	ok, err := s.repo.Transition(ctx, row, from, database.ActionPlanStep{At: now, Status: to, Actor: actor, CommandID: cmdID, Code: code})
 	if err != nil {
 		log.Error("改方案状态失败", "plan", id, "to", to, "err", err)
-		return
+		return false
 	}
-	if ok {
-		s.recordTimeline(ctx, row, now, to, "", code)
+	if !ok {
+		return false
 	}
-	if kind, notify := outcomeActivity[to]; ok && notify {
+	s.recordTimeline(ctx, row, now, to, "", code)
+	if kind, notify := outcomeActivity[to]; notify {
 		change := changeKindOf(row)
 		s.publish(kind, row.IncidentID, actor, aiops.PlanActivity{ID: row.ID, Title: planNoticeTitle(row, change), Target: row.TargetKey, Code: code, Change: change})
 	}
+	return true
 }
 
 // Keep 见 Planner

@@ -29,6 +29,10 @@ func (s *PlanService) tick() {
 		if ctx.Err() != nil {
 			return
 		}
+		if row.Status == model.PlanExecuting {
+			s.adopt(ctx, row.ID) // 先占执行权再重读：列表取出之后批准或后台任务可能已经把它做完了
+			continue
+		}
 		if s.isRunning(row.ID) {
 			continue // 本进程正在下发它
 		}
@@ -42,8 +46,6 @@ func (s *PlanService) tick() {
 			s.judge(plan)
 		case model.PlanRollingBack:
 			s.rollback(plan, true)
-		case model.PlanExecuting:
-			s.adopt(plan)
 		}
 	}
 }
@@ -214,12 +216,35 @@ func (s *PlanService) rollback(plan *model.ActionPlan, resumed bool) {
 	s.transition(plan.ID, model.PlanRollingBack, model.PlanRolledBack, actorSystem, cmdID, "")
 }
 
-// adopt 没人接着跑的「执行中」（停机打断、或重启前留下的）：看对象现值。
+// adopt 没人接着跑的「执行中」（停机打断、或重启前留下的）：先占执行权（本进程正在批准或等结果的占不到，不碰），
+// 再从库里重读——列表取出之后原来的任务可能已经做完、放掉了执行权，只接仍在执行中的。然后看对象现值：
 // 重启这类不能重复、也不看现值的 → 进观察；已是目标值 → 进观察；还是原值且能重复下发 → 重新下发；
-// 读不到快照、或这一轮没有能拿来核对的数据（见 judgeable）→ 下一轮再看
-func (s *PlanService) adopt(plan *model.ActionPlan) {
+// 读不到方案或快照、或这一轮没有能拿来核对的数据（见 judgeable）→ 下一轮再看
+func (s *PlanService) adopt(ctx context.Context, id string) {
+	if !s.markRunning(id) {
+		return
+	}
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			s.unmarkRunning(id)
+		}
+	}()
+	row, err := s.repo.Get(ctx, id)
+	if err != nil {
+		log.Error("重读执行中的方案失败，下一轮再看", "plan", id, "err", err)
+		return
+	}
+	if row == nil || row.Status != model.PlanExecuting {
+		return
+	}
+	plan, err := s.withSteps(ctx, row)
+	if err != nil {
+		log.Error("读方案失败", "plan", id, "err", err)
+		return
+	}
 	if plan.Change.IsReadOnly() {
-		s.adoptCapture(plan) // 只读，重抓一次
+		handedOff = s.adoptCapture(plan) // 只读，重抓一次
 		return
 	}
 	snap, err := s.snaps.GetSnapshot(plan.ClusterID)
@@ -241,7 +266,7 @@ func (s *PlanService) adopt(plan *model.ActionPlan) {
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
 	default:
 		log.Info("重新下发重启前没做完的方案", "plan", plan.ID)
-		s.relaunch(plan)
+		handedOff = s.relaunch(plan)
 	}
 }
 
