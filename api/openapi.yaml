@@ -16611,7 +16611,7 @@ components:
     IncidentsOverview:
       type: object
       additionalProperties: false
-      required: [tz, active, activeList, activeFirst, last7d, last7dSevere, severeFrom, mttrSeconds, mttrPrevWeekSeconds, mttr, mttrPrevWeek, lastResolvedAt, recurring, daily]
+      required: [tz, active, activeList, activeFirst, activeLead, last7d, last7dSevere, severeFrom, mttrSeconds, mttrPrevWeekSeconds, mttr, mttrPrevWeek, lastResolvedAt, recurring, daily]
       properties:
         tz:
           type: string
@@ -16652,6 +16652,35 @@ components:
             severity:
               type: string
               enum: [critical, high, medium, low]
+        activeLead:
+          type: object
+          nullable: true
+          description: >-
+            总览简报说的那一起：activeFirst 归在还在进行的拓扑源头下时取源头、是同组组员而代表还在进行时取代表，否则就是它；
+            源头 / 代表已经恢复的不改取。没有进行中的为 null
+          additionalProperties: false
+          required: [id, subjectName, severity, via, impacted, impactedActive, coGroupOthers]
+          properties:
+            id:
+              type: string
+            subjectName:
+              type: string
+            severity:
+              type: string
+              enum: [critical, high, medium, low]
+            via:
+              type: string
+              enum: [self, root, cogroup]
+              description: 从 activeFirst 怎么走到这一起：self 就是它；root 取了它的源头；cogroup 取了它所在组的代表
+            impacted:
+              type: integer
+              description: 归到它下面的受影响事件（曾经归到过的都算，与列表的 linkedCount 同一份）
+            impactedActive:
+              type: integer
+              description: 其中还在进行的（warning / incident）
+            coGroupOthers:
+              type: integer
+              description: 它是同组代表时组里另外几起；不是代表为 0
         last7d:
           type: integer
         last7dSevere:
@@ -19050,6 +19079,8 @@ components:
       - brief.incident_more
       - brief.incident_clearing
       - brief.incident_plain
+      - brief.incident_group
+      - brief.incident_cogroup
       - brief.incident_restarts
       - brief.incident_root
       - brief.incident_signal

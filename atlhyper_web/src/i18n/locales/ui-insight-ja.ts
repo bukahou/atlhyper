@@ -117,6 +117,8 @@ export const insightJa: typeof insightZh = {
     "brief.incident_root": "{subject} に問題が起きています。発生源は {root} です",
     "brief.incident_signal": "{subject}：{signal}",
     "brief.incident_plain": "{subject} に問題が起きています",
+    "brief.incident_group": "{root} に問題が起きています。ほかに {impacted} 件がその影響を受けています",
+    "brief.incident_cogroup": "{subject} に問題が起きています。ほかに {others} 件が同時に問題になっています",
     "brief.calm": "すべて正常です。{entities} 個のエンティティがいつもの範囲内です",
     "brief.calm_plain": "すべて正常です",
     "brief.calm_anomalies": "インシデントはありませんが、{count} 件の対象に異常シグナルがあります（インシデントにはまだ至っていません）",

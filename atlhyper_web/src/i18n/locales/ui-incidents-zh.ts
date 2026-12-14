@@ -355,6 +355,10 @@ export const incidentsZh = {
   },
   similar: { title: "以前出过类似的", aside: "同一对象 · 往前 {days} 天", summary: "这个对象出过 {count} 起，一般持续 {median}，最长 {max}。最近的：", summaryOne: "这个对象出过 1 起，持续 {max}。", none: "往前 {days} 天里这个对象没出过事件。", unavailable: "读不到这个对象以前的事件。" },
   duration: { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", hOnly: "{h} 小时", d: "{d} 天 {h} 小时", dOnly: "{d} 天" },
+  // 拓扑归并：归到这一起（源头）下面的受影响事件（几起由后端给，曾经归到过的都算）
+  linked: {
+    fold: "受影响 {n} 起",
+  },
   coGroup: {
     title: "同一时刻一起出问题",
     head: "这一组的调查在这里：同一时刻同一条检测在 {n} 起事件的对象上一起触发，只自动调查、自动起草复盘这一起",

@@ -118,6 +118,8 @@ export const insightZh = {
     "brief.incident_root": "{subject} 出了问题，源头是 {root}",
     "brief.incident_signal": "{subject}：{signal}",
     "brief.incident_plain": "{subject} 出了问题",
+    "brief.incident_group": "{root} 出了问题，另有 {impacted} 起受它影响",
+    "brief.incident_cogroup": "{subject} 出了问题，另有 {others} 起同时出问题",
     "brief.calm": "一切正常，{entities} 个实体都在平时的范围内",
     "brief.calm_plain": "一切正常",
     "brief.calm_anomalies": "没有事件，但有 {count} 个对象有异常信号，还没到开事件的程度",

@@ -144,10 +144,14 @@ const (
 	CodeBriefIncidentRoot   = "brief.incident_root"   // {subject, root}：源头与主体不同
 	CodeBriefIncidentSignal = "brief.incident_signal" // {subject, signal}：signal 是事件主证据的信号代码
 	CodeBriefIncidentPlain  = "brief.incident_plain"  // {subject}
-	CodeBriefCalm           = "brief.calm"            // {entities}：AIOps 看着的实体数
-	CodeBriefCalmPlain      = "brief.calm_plain"      // {}
-	CodeBriefCalmAnomalies  = "brief.calm_anomalies"  // {count}：没有事件，但有几个实体有异常信号（还没到开事件）
-	CodeBriefCalmIngress    = "brief.calm_ingress"    // {count, total}：没有事件，但判得出的入口里有几个没达标（与 SLO 页同一份汇总）
+	// CodeBriefIncidentGroup {root, impacted}：说的这一起是拓扑源头，归到它下面的受影响事件有几起（曾经归到过的都算，与列表的 linkedCount 同一份）
+	CodeBriefIncidentGroup = "brief.incident_group"
+	// CodeBriefIncidentCoGroup {subject, others}：说的这一起是同组代表，组里另外几起（同时出问题，不是受它影响）
+	CodeBriefIncidentCoGroup = "brief.incident_cogroup"
+	CodeBriefCalm            = "brief.calm"           // {entities}：AIOps 看着的实体数
+	CodeBriefCalmPlain       = "brief.calm_plain"     // {}
+	CodeBriefCalmAnomalies   = "brief.calm_anomalies" // {count}：没有事件，但有几个实体有异常信号（还没到开事件）
+	CodeBriefCalmIngress     = "brief.calm_ingress"   // {count, total}：没有事件，但判得出的入口里有几个没达标（与 SLO 页同一份汇总）
 	// 总览简报：正文
 	CodeBriefIncidentMembers       = "brief.incident_members"       // {affected, total}
 	CodeBriefIncidentRestarts      = "brief.incident_restarts"      // {pods, count, span}：上一次重启在近 span 秒（RecentTerminationWindow）内的成员 Pod 几个、它们累计重启几次
@@ -441,7 +445,7 @@ func AllCodes() []string {
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
 		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,
-		CodeBriefIncidentRoot, CodeBriefIncidentSignal, CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmPlain, CodeBriefCalmAnomalies, CodeBriefCalmIngress,
+		CodeBriefIncidentRoot, CodeBriefIncidentSignal, CodeBriefIncidentPlain, CodeBriefIncidentGroup, CodeBriefIncidentCoGroup, CodeBriefCalm, CodeBriefCalmPlain, CodeBriefCalmAnomalies, CodeBriefCalmIngress,
 		CodeBriefIncidentMembers, CodeBriefIncidentRestarts, CodeBriefIncidentMore, CodeBriefIncidentClearing, CodeBriefIngressStatus,
 		CodeBriefIncidentInvestigation, CodeBriefIncidentInvestigationEarlier, CodeBriefIncidentsUnknown,
 		CodeBriefRecentIncidents, CodeBriefQuietWeek, CodeBriefTightestNode,

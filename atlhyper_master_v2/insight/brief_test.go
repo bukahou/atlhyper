@@ -25,7 +25,8 @@ func flat(n int, v float64) []*float64 {
 
 func TestBrief_Incident(t *testing.T) {
 	restarts := 6
-	ov := &model.IncidentsOverview{Active: 2, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"}}
+	ov := &model.IncidentsOverview{Active: 2, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"},
+		ActiveLead: &model.ActiveLead{ID: "inc-1", SubjectName: "checkout", Severity: "high", Via: model.ActiveLeadViaSelf}}
 	detail := &aiops.IncidentDetail{Incident: aiops.Incident{StartedAt: briefNow.Add(-12 * time.Minute), RootCause: "data/pod/inventory-db-0"},
 		Headline: &aiops.IncidentHeadline{Signal: "container_crash", AffectedMembers: 1, TotalMembers: 3},
 		Impact:   aiops.IncidentImpact{RestartsTotal: &restarts}}
@@ -197,7 +198,8 @@ func (s briefSourceStub) GetIncidentsOverview(context.Context, string, *time.Loc
 	if s.ovErr != nil {
 		return nil, s.ovErr
 	}
-	return &model.IncidentsOverview{Active: 1, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"}}, nil
+	return &model.IncidentsOverview{Active: 1, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"},
+		ActiveLead: &model.ActiveLead{ID: "inc-1", SubjectName: "checkout", Severity: "high", Via: model.ActiveLeadViaSelf}}, nil
 }
 func (s briefSourceStub) GetIncidentInvestigation(context.Context, string, func(string) bool) (*model.IncidentInvestigation, error) {
 	if s.invAsked != nil {
@@ -332,7 +334,8 @@ func TestBrief_RestartsWithinRecentWindow(t *testing.T) {
 
 // 最早那起风险已回落、正在确认：徽章换成「已回落，确认中」，正文第一句写还要多久（后端给秒数）；色调不再是红
 func TestBrief_IncidentClearing(t *testing.T) {
-	ov := &model.IncidentsOverview{Active: 1, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"}}
+	ov := &model.IncidentsOverview{Active: 1, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"},
+		ActiveLead: &model.ActiveLead{ID: "inc-1", SubjectName: "checkout", Severity: "high", Via: model.ActiveLeadViaSelf}}
 	detail := &aiops.IncidentDetail{Incident: aiops.Incident{StartedAt: briefNow.Add(-30 * time.Minute)}}
 	detail.Clearing = aiops.NewIncidentClearing(briefNow.Add(-4*time.Minute), briefNow.Add(6*time.Minute), briefNow)
 	b := briefOf(ov, detail, nil, nil, &model.OverviewSignals{}, nil, briefNow)
