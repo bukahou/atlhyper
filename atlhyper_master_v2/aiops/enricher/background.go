@@ -48,9 +48,42 @@ const summaryQueueSize = 64
 
 // summaryRun 排上的一次摘要。done 在做完（或没排上）时关闭；failed 为没做成（调模型出错、没排上等；冷却挡下不算，见 runSummary）
 type summaryRun struct {
-	evt    triggerEvent
-	done   chan struct{}
+	evt  triggerEvent
+	done chan struct{}
+	// mu 摘要做完（finish）与并行的深度分析落库（saveAnalysis）互斥：两者谁先谁后，这次自动调查都落在库里的一行上
+	mu     sync.Mutex
 	failed bool
+	// analysisReport 摘要还没结果时落库的那一份深度分析的编号（记成 auto_escalation）；摘要之后没做成时改记成这次的触发。没有为 0
+	analysisReport int64
+}
+
+// finish 摘要做完（failed = 没做成），返回摘要还没结果时已落库的那一份深度分析的编号（没有为 0）
+func (r *summaryRun) finish(failed bool) int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.failed = failed
+	close(r.done)
+	return r.analysisReport
+}
+
+// saveAnalysis 并行的深度分析落库：摘要已确定没做成 ⇒ 记成这次开立 / 升级的触发（它就是这次自动调查）；
+// 否则记成 trigger（auto_escalation，由摘要那一份代表这次自动调查），摘要还没结果时记下它的编号，摘要之后没做成由 finish 的调用方改记
+func (r *summaryRun) saveAnalysis(trigger string, save func(trigger string) (int64, error)) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.failedSoFar() {
+		_, err := save(r.evt.Trigger)
+		return err
+	}
+	id, err := save(trigger)
+	if err == nil {
+		select {
+		case <-r.done:
+		default:
+			r.analysisReport = id
+		}
+	}
+	return err
 }
 
 // failedSoFar 到这一刻为止摘要已经确定没做成（还在做的不算）
@@ -222,8 +255,7 @@ func (bt *backgroundTrigger) enqueueSummary(evt triggerEvent) (run *summaryRun, 
 		return run, true
 	default:
 		log.Warn("后台摘要队列已满，这次不做摘要", "incident", evt.IncidentID)
-		run.failed = true
-		close(run.done)
+		run.finish(true) // 还没发起深度分析，没有要改记的
 		bt.summaryWG.Done()
 		return run, false
 	}
@@ -236,8 +268,10 @@ func (bt *backgroundTrigger) summaryWorker() {
 		case <-bt.done:
 			return
 		case run := <-bt.summaryQueue:
-			run.failed = !bt.runSummary(run.evt)
-			close(run.done)
+			failed := !bt.runSummary(run.evt)
+			if report := run.finish(failed); failed && report != 0 {
+				bt.enricher.recountAnalysisAsAuto(report, run.evt)
+			}
 			bt.summaryWG.Done()
 		}
 	}

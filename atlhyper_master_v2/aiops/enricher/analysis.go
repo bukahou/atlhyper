@@ -34,6 +34,23 @@ type AnalysisRequest struct {
 	alongside *summaryRun
 }
 
+// recountAnalysisAsAuto 摘要在深度分析落库之后才没做成：那份深度分析（auto_escalation）改记成这次开立 / 升级的触发，
+// 这次自动调查按它计数（复发限次、按对象每天上限）。改不成只能留日志：深度分析本身已存下
+func (e *Enricher) recountAnalysisAsAuto(reportID int64, evt triggerEvent) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	n, err := e.reportRepo.ReplaceTrigger(ctx, reportID, TriggerAutoEscalation, evt.Trigger)
+	switch {
+	case err != nil:
+		log.Error("摘要没做成，已存下的深度分析没能改记成这次的自动调查（复发限次与每天上限会少数这一次）",
+			"incident", evt.IncidentID, "report", reportID, "trigger", evt.Trigger, "err", err)
+	case n == 0:
+		log.Warn("摘要没做成，已存下的深度分析已不是 auto_escalation，没有改记", "incident", evt.IncidentID, "report", reportID)
+	default:
+		log.Info("摘要没做成，已存下的深度分析改记成这次的自动调查", "incident", evt.IncidentID, "report", reportID, "trigger", evt.Trigger)
+	}
+}
+
 // recordedTrigger 报告与没查完那一条记的触发
 func (r AnalysisRequest) recordedTrigger() string {
 	if r.alongside != nil && r.alongside.failedSoFar() {
@@ -176,7 +193,6 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, 
 		IncidentID:         incidentID,
 		ClusterID:          incident.ClusterID,
 		Role:               "analysis",
-		Trigger:            req.recordedTrigger(),
 		RequestedBy:        req.RequestedBy,
 		Note:               req.Note,
 		Summary:            parsed.Summary,
@@ -195,7 +211,17 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, 
 		CreatedAt:          time.Now(),
 	}
 
-	if err := e.reportRepo.Create(ctx, report); err != nil {
+	create := func(trigger string) (int64, error) {
+		report.Trigger = trigger
+		err := e.reportRepo.Create(ctx, report)
+		return report.ID, err
+	}
+	if req.alongside != nil {
+		err = req.alongside.saveAnalysis(req.Trigger, create)
+	} else {
+		_, err = create(req.Trigger)
+	}
+	if err != nil {
 		return fmt.Errorf("保存分析报告: %w", err)
 	}
 	if e.plans != nil {

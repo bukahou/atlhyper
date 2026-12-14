@@ -97,6 +97,10 @@ func (d *aiReportDialect) UpdateInvestigationSteps(id int64, steps string) (stri
 	return `UPDATE ai_reports SET investigation_steps = ? WHERE id = ?`, []any{steps, id}
 }
 
+func (d *aiReportDialect) ReplaceTrigger(id int64, from, to string) (string, []any) {
+	return `UPDATE ai_reports SET trigger = ? WHERE id = ? AND trigger = ?`, []any{to, id, from}
+}
+
 func (d *aiReportDialect) ScanRow(rows *sql.Rows) (*database.AIReport, error) {
 	r := &database.AIReport{}
 	var incidentID sql.NullString
