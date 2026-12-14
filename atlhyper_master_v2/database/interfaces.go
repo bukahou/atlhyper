@@ -270,8 +270,10 @@ type AIRoleBudgetRepository interface {
 	Upsert(ctx context.Context, budget *AIRoleBudget) error
 	Delete(ctx context.Context, role string) error
 	IncrementUsage(ctx context.Context, role string, usage AIBudgetUsage) error
-	ResetDailyUsage(ctx context.Context, role string) error
-	ResetMonthlyUsage(ctx context.Context, role string) error
+	// ResetDailyUsage / ResetMonthlyUsage 只在库里记的上次重置早于 periodStart（或从没重置过）时清零并把重置时间记为 now，
+	// 判断与清零是同一条语句；返回这次是否清了（false = 本期已经有人清过，库里的用量是本期的）
+	ResetDailyUsage(ctx context.Context, role string, periodStart, now time.Time) (bool, error)
+	ResetMonthlyUsage(ctx context.Context, role string, periodStart, now time.Time) (bool, error)
 }
 
 // ==================== AI Report Repository 接口 ====================
@@ -614,8 +616,8 @@ type AIRoleBudgetDialect interface {
 	SelectAll() (query string, args []any)
 	Delete(role string) (query string, args []any)
 	IncrementUsage(role string, usage AIBudgetUsage) (query string, args []any)
-	ResetDailyUsage(role string) (query string, args []any)
-	ResetMonthlyUsage(role string) (query string, args []any)
+	ResetDailyUsage(role string, periodStart, now time.Time) (query string, args []any)
+	ResetMonthlyUsage(role string, periodStart, now time.Time) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIRoleBudget, error)
 }
 

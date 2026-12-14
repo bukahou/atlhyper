@@ -79,22 +79,25 @@ func (d *aiRoleBudgetDialect) IncrementUsage(role string, u database.AIBudgetUsa
 		[]any{u.InputTokens, u.OutputTokens, u.CacheReadTokens, u.InputTokens, u.OutputTokens, u.CacheReadTokens, now, role}
 }
 
-func (d *aiRoleBudgetDialect) ResetDailyUsage(role string) (string, []any) {
-	now := utcStamp(time.Now())
+// ResetDailyUsage 上次日重置早于 periodStart 才清零：两次读取交错时，后到的那次不抹掉本期已经记下的用量
+// （重置时间按 database.Stamp 存，同一格式的字符串比较即时间先后）
+func (d *aiRoleBudgetDialect) ResetDailyUsage(role string, periodStart, now time.Time) (string, []any) {
+	stamp := utcStamp(now)
 	return `UPDATE ai_role_budget SET
 		daily_input_tokens_used = 0, daily_output_tokens_used = 0, daily_calls_used = 0, daily_cache_read_tokens_used = 0,
 		daily_reset_at = ?, updated_at = ?
-		WHERE role = ?`,
-		[]any{now, now, role}
+		WHERE role = ? AND (daily_reset_at IS NULL OR daily_reset_at < ?)`,
+		[]any{stamp, stamp, role, utcStamp(periodStart)}
 }
 
-func (d *aiRoleBudgetDialect) ResetMonthlyUsage(role string) (string, []any) {
-	now := utcStamp(time.Now())
+// ResetMonthlyUsage 上次月重置早于 periodStart 才清零（同 ResetDailyUsage）
+func (d *aiRoleBudgetDialect) ResetMonthlyUsage(role string, periodStart, now time.Time) (string, []any) {
+	stamp := utcStamp(now)
 	return `UPDATE ai_role_budget SET
 		monthly_input_tokens_used = 0, monthly_output_tokens_used = 0, monthly_calls_used = 0, monthly_cache_read_tokens_used = 0,
 		monthly_reset_at = ?, updated_at = ?
-		WHERE role = ?`,
-		[]any{now, now, role}
+		WHERE role = ? AND (monthly_reset_at IS NULL OR monthly_reset_at < ?)`,
+		[]any{stamp, stamp, role, utcStamp(periodStart)}
 }
 
 func (d *aiRoleBudgetDialect) ScanRow(rows *sql.Rows) (*database.AIRoleBudget, error) {

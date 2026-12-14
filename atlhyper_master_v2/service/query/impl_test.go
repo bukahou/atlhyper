@@ -244,8 +244,12 @@ func (m *mockAIBudgetRepo) Delete(ctx context.Context, role string) error { retu
 func (m *mockAIBudgetRepo) IncrementUsage(ctx context.Context, role string, usage database.AIBudgetUsage) error {
 	return nil
 }
-func (m *mockAIBudgetRepo) ResetDailyUsage(ctx context.Context, role string) error   { return nil }
-func (m *mockAIBudgetRepo) ResetMonthlyUsage(ctx context.Context, role string) error { return nil }
+func (m *mockAIBudgetRepo) ResetDailyUsage(context.Context, string, time.Time, time.Time) (bool, error) {
+	return true, nil
+}
+func (m *mockAIBudgetRepo) ResetMonthlyUsage(context.Context, string, time.Time, time.Time) (bool, error) {
+	return true, nil
+}
 
 type mockAIReportRepo struct{}
 
