@@ -201,6 +201,10 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) {
 		s.publish(aiops.ActivityPlanAuto, approved.IncidentID, actorSystem,
 			aiops.PlanActivity{ID: approved.ID, Title: title, Target: approved.Change.EntityKey(), Change: approved.Change.Kind})
 		entry.CommandID = executingCommand(approved) // 与人批准时网关记的一样：审计带上下发的指令
+		if approved.NotIssued() {
+			// 指令没能下发：指令历史里没有这条指令，与网关一样记失败、不带指令号
+			entry.Success, entry.CommandID = false, ""
+		}
 	}
 	if err != nil {
 		log.Warn("白名单里的方案没能自己执行，留在待批准", "plan", plan.ID, "err", err)

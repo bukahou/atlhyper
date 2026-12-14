@@ -35,3 +35,22 @@ func TestPlan_RollbackNotIssued(t *testing.T) {
 		t.Errorf("改回去没下发：%s %q，期望 rollback_failed / %s", got.Status, lastCode(got), model.PlanCodeNotIssued)
 	}
 }
+
+// 3 档白名单里的方案自己批准、指令没能下发：自己写的审计记失败、不带指令号（与人批准时网关记的一样）
+func TestPlan_AutoApproveNotIssuedAuditedAsFailure(t *testing.T) {
+	h := newHarness(t)
+	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+		{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}, Namespaces: []string{"data"}},
+	}}
+	h.cmds.createErr = fmt.Errorf("%w: disk I/O error", model.ErrHistoryNotRecorded)
+	p := h.propose(t, scaleChange(3))
+	h.svc.wg.Wait()
+	if got := h.get(t, p.ID); got.Status != model.PlanFailed || lastCode(got) != model.PlanCodeNotIssued {
+		t.Fatalf("前置：没下发，方案记失败：%s %q", got.Status, lastCode(got))
+	}
+	h.audit.mu.Lock()
+	defer h.audit.mu.Unlock()
+	if len(h.audit.logs) != 1 || h.audit.logs[0].Success || h.audit.logs[0].CommandID != "" {
+		t.Errorf("没下发：审计记失败、不带指令号：%+v", h.audit.logs)
+	}
+}

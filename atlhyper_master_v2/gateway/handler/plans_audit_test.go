@@ -1,0 +1,70 @@
+package handler
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// planAuditRepo 收下审计记录
+type planAuditRepo struct{ records chan *database.AuditLog }
+
+func (r *planAuditRepo) Create(_ context.Context, l *database.AuditLog) error {
+	r.records <- l
+	return nil
+}
+
+// approveAudited 经审计中间件批准一个方案，返回响应与这次的审计记录
+func approveAudited(t *testing.T, plan *model.ActionPlan) (*httptest.ResponseRecorder, *database.AuditLog) {
+	t.Helper()
+	repo := &planAuditRepo{records: make(chan *database.AuditLog, 1)}
+	h := NewPlansHandler(&fakePlanner{plan: plan})
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.Audit(repo, middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/approve", nil))
+	select {
+	case l := <-repo.records:
+		return rec, l
+	case <-time.After(2 * time.Second):
+		t.Fatal("没有写入审计记录")
+		return nil, nil
+	}
+}
+
+// 批准后指令没能下发（方案失败、代码 not_issued）：审计记失败、不带指令号（指令历史里没有这条）；响应照旧给方案
+func TestPlans_ApproveNotIssuedAuditedAsFailure(t *testing.T) {
+	plan := fullPlan()
+	plan.Status = model.PlanFailed
+	plan.Steps = []model.PlanStep{
+		{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-9"},
+		{At: "2026-12-01T05:01:00Z", Status: model.PlanFailed, Actor: "atlhyper", CommandID: "cmd-9", Code: model.PlanCodeNotIssued},
+	}
+	rec, l := approveAudited(t, plan)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("响应照旧 200 给方案：%d %s", rec.Code, rec.Body)
+	}
+	if l.Success || l.CommandID != "" {
+		t.Errorf("没下发：审计记失败、不带指令号，实际 success=%v commandId=%q", l.Success, l.CommandID)
+	}
+	if l.ErrorMessage == http.StatusText(http.StatusOK) {
+		t.Errorf("错误信息不写成状态码的「OK」：%q", l.ErrorMessage)
+	}
+}
+
+// 阳性对照：真的下发了的，审计照旧记成功并带指令号（指令后来失败时审计跟着显示失败）
+func TestPlans_ApproveIssuedAuditedWithCommand(t *testing.T) {
+	plan := fullPlan()
+	plan.Status = model.PlanExecuting
+	plan.Steps = []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-8"}}
+	_, l := approveAudited(t, plan)
+	if !l.Success || l.CommandID != "cmd-8" {
+		t.Errorf("下发了：审计记成功、带指令号，实际 success=%v commandId=%q", l.Success, l.CommandID)
+	}
+}
