@@ -23,7 +23,7 @@ type Store struct {
 
 	// 写入的重试队列（见 write_queue.go）
 	writeMu    sync.Mutex
-	pending    []pendingWrite
+	pending    []queuedStep
 	retryAfter time.Time        // 上次暂时性失败后，到这个时刻之前不再尝试写库
 	now        func() time.Time // 可替换的时钟，测试用
 }

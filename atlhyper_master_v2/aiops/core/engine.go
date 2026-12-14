@@ -252,14 +252,17 @@ func (e *engine) evaluateSubjects(
 // ==================== TransitionHandler 实现 ====================
 
 // OnTransition 状态机的每一次事件变化：先落库，再发给订阅者。
-// 顺序不能反：订阅者（AI 后台分析、通知）拿到变化后会回头读这条事件。
+// 顺序不能反：订阅者（AI 后台分析、复盘、通知）拿到变化后会回头读这条事件。写库进了重试队列（存储卡住）时，
+// 这次变化排在这些写入后面，写成之后才发；各次变化按发生的先后发出
 func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	e.incidentStore.ApplyTransition(ctx, transition, risk)
 	e.trackCoGroup(ctx, transition, risk) // 建事件那一行落库之后再记组，组员变化先于这次变化发给订阅者
 	if transition.Problem == nil {
 		transition.Problem = incident.ProblemOf(risk) // 通知标题写「什么问题」：与事件页的主证据同一个判断
 	}
-	e.publishTransition(transition)
+	e.incidentStore.AfterPendingWrites(ctx, "发出事件变化 "+string(transition.Kind)+" "+transition.IncidentID, func() {
+		e.publishTransition(transition)
+	})
 }
 
 // RecordExternalTransition 见 aiops.Engine：与状态机的变化走同一条路（先落库，再发给订阅者）
