@@ -4010,8 +4010,7 @@ export interface components {
                     count: number;
                     /** @description 不正常的个数（与清单里状态点是黄 / 红的行一致）；这一类没有正常与否之分时为 null */
                     abnormal: number | null;
-                    /** @description Agent 没有读这一类的权限、没采到（个数为 0 不代表集群里没有）；采到了时没有这一项 */
-                    notCollected?: boolean;
+                    collection: components["schemas"]["K8sListCollection"];
                 }[];
             }[];
         };
@@ -5235,6 +5234,21 @@ export interface components {
             accepted: boolean | null;
             createdAt: string;
             age: string;
+        };
+        /** @description 资源列表这一类这一轮的采集情况（各类列表同一个结构）。列表为空时据 state 分「集群里没有」与「没采到」，不从说法里猜 */
+        K8sListCollection: {
+            /**
+             * @description collected 这一轮采到（空 = 集群里没有）；reused 这一轮没采到，列表是上次采到的；not_collected 这一轮没采到、也没有可沿用的（空不代表没有）
+             * @enum {string}
+             */
+            state: "collected" | "reused" | "not_collected";
+            /** @description 这一类最后一次采到的时刻（UTC RFC 3339）；不知道或从没采到过为 null */
+            lastSuccessAt: string | null;
+            /**
+             * @description no_permission Agent 没有读这一类的权限；agent_silent Agent 太久没上报（整份快照旧了）；not_reported 这个 Agent 不报这一类；不知道为 null
+             * @enum {string|null}
+             */
+            reason: "no_permission" | "agent_silent" | "not_reported" | null;
         };
         K8sGatewayItem: {
             name: string;
@@ -9267,6 +9281,8 @@ export interface components {
         };
         /** @description 事件列表响应 */
         EventListResponse: {
+            /** @description 实时事件这一轮采没采到（与资源列表同一个结构）；历史（source=history）没有这一项 */
+            collection?: components["schemas"]["K8sListCollection"];
             /** @description 本次返回的事件的统计 */
             cards: components["schemas"]["EventCards"];
             events: components["schemas"]["EventLog"][];
@@ -9977,6 +9993,15 @@ export interface operations {
             };
             /** @description 缺少或错误的参数 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 实时（source=realtime）且这个集群还没有上报数据（no_snapshot） */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14696,6 +14721,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sIngressItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -14723,6 +14749,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sPVItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -14752,6 +14779,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sPVCItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -14781,6 +14809,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sNetworkPolicyItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -14810,6 +14839,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sHPAItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -14839,6 +14869,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sHTTPRouteItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -14868,8 +14899,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sGatewayItem"][];
                         total: number;
-                        /** @description Agent 没有读 Gateway 的权限，这一类没采到（data 为空不代表集群里没有） */
-                        notCollected: boolean;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -14899,6 +14929,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sResourceQuotaItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -14928,6 +14959,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sLimitRangeItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -14957,6 +14989,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sServiceAccountItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -14986,6 +15019,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sRawConfigMap"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -15013,6 +15047,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sNamespaceItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -15042,6 +15077,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sRawSecret"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -16661,6 +16697,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sDeploymentItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -16690,6 +16727,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sStatefulSetItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -16719,6 +16757,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sDaemonSetItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -16748,6 +16787,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sJobItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -16777,6 +16817,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sCronJobItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -16810,6 +16851,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sPodItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -16839,6 +16881,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["NodePods"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17666,6 +17709,7 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sServiceItem"][];
                         total: number;
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };

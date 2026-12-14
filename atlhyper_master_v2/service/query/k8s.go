@@ -327,13 +327,13 @@ func (q *K8sQuery) GetHTTPRoutes(ctx context.Context, clusterID string, namespac
 	return inNamespace(snapshot.HTTPRoutes, namespace, func(r cluster.HTTPRoute) string { return r.Namespace }), nil
 }
 
-// GetGateways 快照里的 Gateway（namespace 为空 = 全部）；notCollected = Agent 没有读权限、这一类没采到
-func (q *K8sQuery) GetGateways(ctx context.Context, clusterID string, namespace string) ([]cluster.Gateway, bool, error) {
+// GetGateways 快照里的 Gateway（namespace 为空 = 全部）；Agent 没有读权限时为空，这一类采没采到见 cluster.CollectionOf
+func (q *K8sQuery) GetGateways(ctx context.Context, clusterID string, namespace string) ([]cluster.Gateway, error) {
 	snapshot, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snapshot == nil {
-		return nil, false, err
+		return nil, err
 	}
-	return inNamespace(snapshot.Gateways, namespace, func(g cluster.Gateway) string { return g.Namespace }), snapshot.GatewaysNotCollected, nil
+	return inNamespace(snapshot.Gateways, namespace, func(g cluster.Gateway) string { return g.Namespace }), nil
 }
 
 // inNamespace 只留某个命名空间的（namespace 为空 = 全部）；结果不是 nil

@@ -27,8 +27,8 @@ type moreStub struct {
 	gateways   []cluster.Gateway
 }
 
-func (s moreStub) GetGateways(context.Context, string, string) ([]cluster.Gateway, bool, error) {
-	return s.gateways, s.gateways == nil, nil
+func (s moreStub) GetGateways(context.Context, string, string) ([]cluster.Gateway, error) {
+	return s.gateways, nil
 }
 
 func (s moreStub) GetHPAs(context.Context, string, string) ([]cluster.HorizontalPodAutoscaler, error) {

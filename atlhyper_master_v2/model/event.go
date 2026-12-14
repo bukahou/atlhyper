@@ -47,4 +47,6 @@ type EventListResponse struct {
 	Source string     `json:"source"`
 	Limit  int        `json:"limit,omitempty"`
 	Offset int        `json:"offset,omitempty"`
+	// Collection 实时事件这一轮采没采到（与资源列表同一个结构）；历史（source=history）没有这一项
+	Collection *ListCollection `json:"collection,omitempty"`
 }

@@ -2,6 +2,7 @@ package query
 
 import (
 	"testing"
+	"time"
 
 	"AtlHyper/model_v3/cluster"
 )
@@ -22,7 +23,7 @@ func TestResourceCounts_GroupsAndSections(t *testing.T) {
 		Namespaces:      make([]cluster.Namespace, 6),
 		Events:          make([]cluster.Event, 7),
 	}
-	got := resourceCounts(snap)
+	got := resourceCounts(snap, time.Now())
 
 	groups := map[string]int{}
 	order := []string{}
@@ -55,14 +56,14 @@ func TestResourceCounts_GroupsAndSections(t *testing.T) {
 		t.Errorf("HPA：%+v", h)
 	}
 	// Gateway 在 Service 之后、HTTPRoute 之前（路由挂在 Gateway 上）；状态不正常的算进「不正常的」
-	if g := got.Sections[2].Kinds[1]; g.Kind != "gateway" || g.Group != "network" || g.Count != 1 || g.Abnormal == nil || *g.Abnormal != 1 || g.NotCollected {
+	if g := got.Sections[2].Kinds[1]; g.Kind != "gateway" || g.Group != "network" || g.Count != 1 || g.Abnormal == nil || *g.Abnormal != 1 || g.Collection.State != cluster.CollectionCollected {
 		t.Errorf("Gateway：%+v", g)
 	}
 	if r := got.Sections[2].Kinds[2]; r.Kind != "httproute" || r.Group != "network" || r.Count != 3 || r.Abnormal != nil {
 		t.Errorf("HTTPRoute：%+v", r)
 	}
 	snap.Gateways, snap.GatewaysNotCollected = nil, true
-	if g := resourceCounts(snap).Sections[2].Kinds[1]; !g.NotCollected {
+	if g := resourceCounts(snap, time.Now()).Sections[2].Kinds[1]; g.Collection.State != cluster.CollectionNotCollected || g.Collection.Reason == nil || *g.Collection.Reason != cluster.CollectionReasonNoPermission {
 		t.Errorf("Agent 没有读权限：标没采到 %+v", g)
 	}
 	if ns := got.Sections[5].Kinds[2]; ns.Kind != "namespace" || ns.Group != "config" || ns.Count != 6 {
@@ -83,7 +84,7 @@ func TestResourceCounts_Abnormal(t *testing.T) {
 		ConfigMaps:             make([]cluster.ConfigMap, 3),
 	}
 	got := map[string]*int{}
-	for _, s := range resourceCounts(snap).Sections {
+	for _, s := range resourceCounts(snap, time.Now()).Sections {
 		for _, k := range s.Kinds {
 			got[k.Kind] = k.Abnormal
 		}
@@ -96,6 +97,38 @@ func TestResourceCounts_Abnormal(t *testing.T) {
 	for _, kind := range []string{"configmap", "secret", "networkpolicy", "serviceaccount", "limitrange", "namespace"} {
 		if got[kind] != nil {
 			t.Errorf("%s 没有正常与否之分，应为 null：%d", kind, *got[kind])
+		}
+	}
+}
+
+// 每类个数带这一类的采集情况（与列表同一个函数）：没采到的类个数为 0 不代表没有；别的类照常是采到
+func TestResourceCounts_Collection(t *testing.T) {
+	fetched := time.Now()
+	snap := &cluster.ClusterSnapshot{FetchedAt: fetched, HPAs: []cluster.HorizontalPodAutoscaler{}, Services: make([]cluster.Service, 2),
+		StaleKinds: []cluster.StaleKind{{Kind: cluster.StaleKindDeployments, Unavailable: true}, {Kind: cluster.StaleKindServices, LastSuccessAt: fetched.Add(-time.Minute)}}}
+	got := map[string]string{}
+	for _, s := range resourceCounts(snap, fetched).Sections {
+		for _, k := range s.Kinds {
+			got[k.Kind] = k.Collection.State
+		}
+	}
+	if len(got) != 21 {
+		t.Fatalf("%d 类", len(got))
+	}
+	for kind, want := range got {
+		switch kind {
+		case "deployment":
+			if want != cluster.CollectionNotCollected {
+				t.Errorf("deployment：%s", want)
+			}
+		case "service":
+			if want != cluster.CollectionReused {
+				t.Errorf("service：%s", want)
+			}
+		default:
+			if want != cluster.CollectionCollected {
+				t.Errorf("%s：%s，别的类没采到不影响它", kind, want)
+			}
 		}
 	}
 }

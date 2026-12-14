@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/atlhyper_master_v2/service"
+	"AtlHyper/model_v3/cluster"
 )
 
 // JobHandler Job Handler
@@ -33,7 +34,8 @@ func (h *JobHandler) List(w http.ResponseWriter, r *http.Request) {
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
 		return
 	}
-	if !requireSnapshot(w, r, h.svc, clusterID) {
+	snap, ok := requireSnapshot(w, r, h.svc, clusterID)
+	if !ok {
 		return
 	}
 
@@ -46,9 +48,5 @@ func (h *JobHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	items := convert.JobItems(jobs)
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    items,
-		"total":   len(items),
-	})
+	writeList(w, snap, cluster.StaleKindJobs, items, len(items))
 }

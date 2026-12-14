@@ -23,7 +23,7 @@ func DetailHandler[T any](svc snapshotReader, namespaced bool, read detailFunc[T
 		if !namespaced {
 			namespace = ""
 		}
-		if !requireSnapshot(w, r, svc, clusterID) {
+		if _, ok := requireSnapshot(w, r, svc, clusterID); !ok {
 			return
 		}
 		out, err := read(r.Context(), clusterID, namespace, name)

@@ -5,11 +5,13 @@ package k8s
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/atlhyper_master_v2/service"
+	"AtlHyper/model_v3/cluster"
 )
 
 // PodHandler Pod Handler
@@ -35,7 +37,8 @@ func (h *PodHandler) List(w http.ResponseWriter, r *http.Request) {
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
 		return
 	}
-	if !requireSnapshot(w, r, h.svc, clusterID) {
+	snap, ok := requireSnapshot(w, r, h.svc, clusterID)
+	if !ok {
 		return
 	}
 
@@ -73,11 +76,7 @@ func (h *PodHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	items := convert.PodItems(pods)
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    items,
-		"total":   len(items),
-	})
+	writeList(w, snap, cluster.StaleKindPods, items, len(items))
 }
 
 // OnNode 节点详情的 Pod 表：没结束的与已结束的分两组，用量与占上限分列
@@ -97,6 +96,10 @@ func (h *PodHandler) OnNode(w http.ResponseWriter, r *http.Request) {
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "sort 只支持 memory、memory_pct、cpu、cpu_pct")
 		return
 	}
+	snap, ok := requireSnapshot(w, r, h.svc, clusterID)
+	if !ok {
+		return
+	}
 	out, err := h.svc.GetNodePods(r.Context(), clusterID, node, sortKey)
 	if err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "查询 Pod 失败")
@@ -106,5 +109,6 @@ func (h *PodHandler) OnNode(w http.ResponseWriter, r *http.Request) {
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNoSnapshot, "这个集群还没有上报数据")
 		return
 	}
-	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": out})
+	// 与 Pod 列表同一个采集情况（这个节点上的 Pod 就是快照里 Pod 那一类的一部分）
+	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": out, "collection": convert.ListCollectionOf(snap, cluster.StaleKindPods, time.Now())})
 }
