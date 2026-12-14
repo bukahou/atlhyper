@@ -808,6 +808,9 @@ type IncidentLinkRef struct {
 	Severity         string         `json:"severity"`
 	Path             []LinkPathStep `json:"path,omitempty"`     // 详情里给：从受影响事件走到源头的依赖路径
 	LinkedAt         *time.Time     `json:"linkedAt,omitempty"` // 详情里给
+	// StartedAt、RootCause 那一起的开始与根因实体（故障链画受影响 / 源头那一行用；不进接口）
+	StartedAt time.Time `json:"-"`
+	RootCause string    `json:"-"`
 }
 
 // IncidentEntity 受影响实体
