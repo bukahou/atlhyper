@@ -220,12 +220,23 @@ export const jaIncidentGrouping: IncidentGroupingTranslations = {
   impactHint: "依存チェーン上でこのインシデントの影響を受け、配下にまとめられたインシデント。経路がまとめた根拠です",
   impactOpenHint: "クリックでこのインシデントを表示",
 
+  affectedTitle: "巻き込まれた対象（{count}）",
+  affectedHint: "呼び出し失敗・入口の 5xx・外部プローブの失敗がしきい値を超え、自身はインシデントになっていない対象。インシデントではなく、個別の通知もしない（発生源の通知の影響範囲に記載）",
+  affectedNoData: "呼び出しデータを取得できず：このインシデントの進行中に呼び出し・入口・プローブのデータを取得できなかったため、巻き込まれた対象の有無は不明",
+  affectedUnchecked: "取得できず：{sources}（これらの対象は記録されていない可能性あり）",
+  affectedKind: { service: "サービス", ingress: "入口", external: "ドメイン" },
+  affectedSource: { caller_edge: "呼び出し側の記録", ingress_slo: "入口のリクエスト統計", probe: "外部プローブ" },
+  affectedFailed: { caller_edge: "呼び出し失敗 {count} 回", ingress_slo: "5xx {count} 回", probe: "連続失敗 {count} 回" },
+  affectedPeak: "ピークエラー率 {pct}%",
+  affectedSeen: "初回 {first} · 最新 {last}",
+
   edge: {
     calls: "呼び出し",
     selects: "セレクト",
     runs_on: "稼働先",
     routes_to: "ルーティング",
     logs_from: "ログの発生元",
+    serves: "経由",
   },
   pathGap: "（{count} 個省略）",
   pathExpand: "経路を展開",
