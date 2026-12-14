@@ -19,6 +19,12 @@ func (f *fakeOwners) GetMany(context.Context, []string) (map[string]*database.In
 }
 func (f *fakeOwners) Set(context.Context, *database.IncidentOwner) error { return nil }
 func (f *fakeOwners) Delete(context.Context, string) error               { return nil }
+func (f *fakeOwners) SetWithTimeline(context.Context, *database.IncidentOwner, *database.AIOpsIncidentTimeline) error {
+	return nil
+}
+func (f *fakeOwners) DeleteWithTimeline(context.Context, string, *database.AIOpsIncidentTimeline) error {
+	return nil
+}
 
 type fakeDeliveries struct {
 	sent map[string]time.Time

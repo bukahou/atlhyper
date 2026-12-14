@@ -20,6 +20,10 @@ type IncidentOwnerRepository interface {
 	GetMany(ctx context.Context, incidentIDs []string) (map[string]*IncidentOwner, error)
 	Set(ctx context.Context, owner *IncidentOwner) error
 	Delete(ctx context.Context, incidentID string) error
+	// SetWithTimeline 改处理人并记一条事件时间线，同一个事务：要么都写成，要么都不写
+	SetWithTimeline(ctx context.Context, owner *IncidentOwner, entry *AIOpsIncidentTimeline) error
+	// DeleteWithTimeline 清掉处理人并记一条事件时间线，同一个事务
+	DeleteWithTimeline(ctx context.Context, incidentID string, entry *AIOpsIncidentTimeline) error
 }
 
 // IncidentOwnerDialect 处理人的 SQL 方言
