@@ -77,8 +77,8 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 	var detail *aiops.IncidentDetail
 	var restarts *memberRestarts
 	var finding *model.Phrase
-	if ov != nil && ov.Active > 0 && ov.ActiveFirst != nil {
-		if detail, err = b.src.GetAIOpsIncidentDetail(ctx, ov.ActiveFirst.ID); err != nil {
+	if ov != nil && ov.Active > 0 && ov.ActiveLead != nil {
+		if detail, err = b.src.GetAIOpsIncidentDetail(ctx, ov.ActiveLead.ID); err != nil {
 			failed(model.BriefPartIncidentDetail, err)
 			detail = nil
 		}
@@ -90,7 +90,7 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 			}
 		}
 		if withInvestigation {
-			inv, err := b.src.GetIncidentInvestigation(ctx, ov.ActiveFirst.ID, nil) // 只用结论，不用步骤
+			inv, err := b.src.GetIncidentInvestigation(ctx, ov.ActiveLead.ID, nil) // 只用结论，不用步骤
 			switch {
 			case err != nil:
 				failed(model.BriefPartInvestigation, err)
@@ -177,7 +177,7 @@ func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, restarts
 		end := grid[n-1].Add(time.Minute) // 每格是一分钟的开始，最后一格算到它的末尾
 		out.Window = model.WindowBetween(grid[0], end)
 	}
-	if ov != nil && ov.Active > 0 && ov.ActiveFirst != nil {
+	if ov != nil && ov.Active > 0 && ov.ActiveLead != nil {
 		incidentBrief(out, ov, detail, restarts)
 	} else {
 		calmBrief(out, ov, risk, sig, sloSum)
@@ -199,8 +199,10 @@ func unknownBrief(out *model.OverviewBrief, sig *model.OverviewSignals) {
 	out.Body = body
 }
 
+// incidentBrief 说的是 ActiveLead（开始最早的进行中事件，归在还在进行的源头下 / 是同组组员时取源头 / 代表）：
+// 标题、右边的链（IncidentID）、详情与调查结论都取它的
 func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail *aiops.IncidentDetail, restarts *memberRestarts) {
-	first := ov.ActiveFirst
+	first := ov.ActiveLead
 	out.State = model.BriefStateIncident
 	out.Pill = model.BriefPillIncident
 	out.IncidentID = &first.ID
@@ -231,6 +233,13 @@ func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentRestarts,
 				map[string]any{"pods": restarts.pods, "count": restarts.restarts, "span": int(RecentTerminationWindow / time.Second)}))
 		}
+	}
+	// 是源头 / 同组代表时，标题改说归到它下面（同时出问题）的几起：源头的说法优先（因果），其次同组
+	switch {
+	case first.Impacted > 0:
+		out.Title = model.NewPhrase(CodeBriefIncidentGroup, map[string]any{"root": first.SubjectName, "impacted": first.Impacted})
+	case first.CoGroupOthers > 0:
+		out.Title = model.NewPhrase(CodeBriefIncidentCoGroup, map[string]any{"subject": first.SubjectName, "others": first.CoGroupOthers})
 	}
 	if ov.Active > 1 {
 		out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentMore, map[string]any{"count": ov.Active - 1}))

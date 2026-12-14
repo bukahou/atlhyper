@@ -351,6 +351,9 @@ export const incidentsJa: typeof incidentsZh = {
   },
   similar: { title: "過去の類似インシデント", aside: "同じ対象 · 過去 {days} 日", summary: "この対象で {count} 件発生、通常 {median} 継続、最長 {max}。最近のもの：", summaryOne: "この対象で 1 件発生、{max} 継続。", none: "過去 {days} 日間、この対象でのインシデントはありません。", unavailable: "この対象の過去のインシデントを読み込めません。" },
   duration: { s: "{n} 秒", m: "{n} 分", h: "{h} 時間 {m} 分", hOnly: "{h} 時間", d: "{d} 日 {h} 時間", dOnly: "{d} 日" },
+  linked: {
+    fold: "影響を受けた {n} 件",
+  },
   coGroup: {
     title: "同時に起きた問題",
     head: "このグループの調査はここです：同じ検出が同時に {n} 件のインシデントの対象で発火したため、このインシデントだけを自動調査し、振り返りも自動で起草します",

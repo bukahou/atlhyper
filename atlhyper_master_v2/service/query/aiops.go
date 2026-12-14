@@ -261,6 +261,7 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 	}
 	if detail != nil {
 		detail.Verdict = aiops.VerdictOf(detail) // 成员数与影响数字补完之后再选模板
+		detail.RootNote = aiops.RootNoteOf(detail)
 		detail.Similar = q.similarIncidents(ctx, detail)
 	}
 	return detail, nil

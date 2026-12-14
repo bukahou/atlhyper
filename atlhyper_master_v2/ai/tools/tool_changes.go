@@ -33,7 +33,7 @@ type ChangesReader interface {
 
 type changesParams struct {
 	Entity       string   `json:"entity,omitempty" jsonschema:"只看这个对象：namespace/type/name，type 写对象实际的类型（如 shop/deployment/checkout、shop/statefulset/db）；节点写 _cluster/node/<名称>。Pod 写 namespace/pod/<名字>，会按它的属主（Deployment、StatefulSet、DaemonSet、Job 等）一起查；不知道属主时按 Pod 查，不要拿 Pod 名当 Deployment 名"`
-	Kinds        []string `json:"kinds,omitempty" jsonschema:"只看这些种类：rollout（发布）、scale（扩缩容）、config_changed（改了 ConfigMap / Secret）、cronjob_started、job_finished、node_cordoned、node_uncordoned、command（AtlHyper 下发的写指令）、setting_changed（AtlHyper 自己的设置：外部探测、SLO 目标、告警条件、自带检测、AI 档位）"`
+	Kinds        []string `json:"kinds,omitempty" jsonschema:"只看这些种类：rollout（发布）、scale（扩缩容）、config_changed（改了 ConfigMap / Secret）、cronjob_started、job_finished、node_cordoned、node_uncordoned、command（AtlHyper 下发的写指令）、setting_changed（AtlHyper 自己的设置：外部探测、SLO 目标、告警条件、自带检测、AI 档位）、pod_image_changed（Pod 的镜像被就地改动、换回，或主控启动时发现与模板不一致）"`
 	SinceMinutes int      `json:"since_minutes,omitempty" jsonschema:"回看多少分钟，不填为 180"`
 	Limit        int      `json:"limit,omitempty" jsonschema:"最多返回条数，不填为 30"`
 	IncidentID   string   `json:"incident_id,omitempty" jsonschema:"按这起事件看：每条写明在它这一轮开始前 / 后多久（已算好，直接引用）；不填只写时刻"`
@@ -44,7 +44,7 @@ func changesTool(reader ChangesReader, incidents IncidentReader, snapshots Snaps
 		Name:               "list_changes",
 		ReadsWithoutHidden: true,
 		Refs:               func(p changesParams) []toolkit.Ref { return entityKeyRef(p.Entity) },
-		Description: "查询最近的变更：发布（镜像、资源、环境变量个数的前后，Pod 模板里改了哪一类）、扩缩容、ConfigMap / Secret 改过、定时任务开始与 Job 结束、封锁节点，" +
+		Description: "查询最近的变更：发布（镜像、资源、环境变量个数的前后，Pod 模板里改了哪一类）、扩缩容、ConfigMap / Secret 改过、定时任务开始与 Job 结束、封锁节点、Pod 的镜像被就地改动（不经发布，记在 Pod 上），" +
 			"AtlHyper 下发的写指令，以及 AtlHyper 自己的设置修改（外部探测的配置、SLO 目标、告警条件、自带检测的开关、AI 档位；入口事件要看对外域名的探测配置有没有被改）。" +
 			"每条写明来源（AtlHyper 下发、Argo CD 同步、HPA、滚动重启、手动、认不出）。按时间倒序。排查故障时先看出事前后改过什么；" +
 			"给 incident_id 时每条写明在这起事件这一轮开始前 / 后多久，说早晚多久照它写，不要自己拿两个时刻相减。",

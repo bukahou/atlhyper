@@ -12,7 +12,8 @@ import { Card } from "@/ui/primitives/layout";
 import { SEVERITY_TONE } from "@/ui/incidents/format";
 import { paths } from "@/ui/paths";
 
-function Path({ link }: { link: IncidentLinkDetail }) {
+/** 依赖路径「经 A → 调用 → B」（事件页顶上那一行也用） */
+export function LinkPath({ link }: { link: IncidentLinkDetail }) {
   const { t } = useI18n();
   const g = t.aiops.grouping;
   return (
@@ -36,7 +37,7 @@ export function IncidentLinksCard({ detail }: { detail: IncidentDetail }) {
     <UiLink key={l.incidentId} href={paths.incident(l.incidentId)} className="inc">
       <Dot tone={SEVERITY_TONE[l.severity] ?? ""} />
       <b>{l.subjectName || l.subject}</b>
-      <Path link={l} />
+      <LinkPath link={l} />
     </UiLink>
   );
   return detail.root ? (

@@ -8,6 +8,8 @@ type IncidentsOverview struct {
 	// Active 仍在异常中的（warning / incident）；ActiveFirst 其中开始得最早的一起，没有时为 null
 	Active      int                 `json:"active"`
 	ActiveFirst *IncidentRefSummary `json:"activeFirst"`
+	// ActiveLead 总览简报说的那一起：ActiveFirst 归在还在进行的源头下、或是同组组员而代表还在进行时改取源头 / 代表，否则就是它；没有进行中的为 null
+	ActiveLead *ActiveLead `json:"activeLead"`
 	// ActiveList 仍在异常中的每一起（按开始从早到晚），顶上那句的「查看」按钮按它给；挂在源头下的带上源头
 	ActiveList []ActiveIncidentRef `json:"activeList"`
 	// Last7d 最近 7 天开始的事件数，其中严重度在 SevereFrom 及以上的几起（Daily 的 critical 同一口径）
@@ -46,6 +48,25 @@ type IncidentRefSummary struct {
 	ID          string `json:"id"`
 	SubjectName string `json:"subjectName"`
 	Severity    string `json:"severity"`
+}
+
+// ActiveLead.Via：开始最早的那一起怎么走到简报说的这一起
+const (
+	ActiveLeadViaSelf    = "self"    // 就是它自己
+	ActiveLeadViaRoot    = "root"    // 它归在还在进行的拓扑源头下，取源头
+	ActiveLeadViaCoGroup = "cogroup" // 它是同组的组员、代表还在进行，取代表
+)
+
+// ActiveLead 简报说的那一起。Impacted 归到它下面的受影响事件（曾经归到过的都算，与列表的 linkedCount 同一份），
+// ImpactedActive 其中还在进行的；CoGroupOthers 它是同组代表时组里另外几起
+type ActiveLead struct {
+	ID             string `json:"id"`
+	SubjectName    string `json:"subjectName"`
+	Severity       string `json:"severity"`
+	Via            string `json:"via"`
+	Impacted       int    `json:"impacted"`
+	ImpactedActive int    `json:"impactedActive"`
+	CoGroupOthers  int    `json:"coGroupOthers"`
 }
 
 // ActiveIncidentRef 一起进行中的事件：编号、主体名、风险是否已回落正在确认、挂在哪一起源头下（不是组员为空串）

@@ -105,6 +105,7 @@ func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stat
 		}
 		out.ActiveList = append(out.ActiveList, ref)
 	}
+	out.ActiveLead = activeLead(active)
 
 	out.LastResolvedAt = lastResolved(ended)
 	out.MTTRSeconds, out.MTTR = meanRecovery(thisWeek)
@@ -117,6 +118,44 @@ func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stat
 			_, _, name := aiops.SplitEntityKey(rc.EntityKey)
 			out.Recurring = append(out.Recurring, model.SubjectCount{EntityKey: rc.EntityKey, Name: name, Count: rc.Count})
 		}
+	}
+	return out
+}
+
+func liveState(s aiops.EntityState) bool { return s == aiops.StateWarning || s == aiops.StateIncident }
+
+// activeLead 简报说的那一起：从开始最早的进行中事件（active 已按开始排好）出发，它归在还在进行的拓扑源头下时取源头，
+// 是同组的组员而代表还在进行时取代表，否则取它自己。源头 / 代表已经恢复的不改取（说的是「现在」还在进行的）。
+// active 是归并视图：源头 / 代表还在进行时组员本已折叠掉，这两步只在库里的关联与清单相差一轮时起作用
+func activeLead(active []*aiops.Incident) *model.ActiveLead {
+	if len(active) == 0 {
+		return nil
+	}
+	byID := make(map[string]*aiops.Incident, len(active))
+	for _, inc := range active {
+		byID[inc.ID] = inc
+	}
+	lead, via := active[0], model.ActiveLeadViaSelf
+	if r := lead.Root; r != nil && liveState(r.State) {
+		if row, ok := byID[r.IncidentID]; ok {
+			lead, via = row, model.ActiveLeadViaRoot
+		} else {
+			// 源头还在进行却不在这份清单里（它自己折叠在别处）：只有摘要，不数它下面的几起
+			return &model.ActiveLead{ID: r.IncidentID, SubjectName: r.SubjectName, Severity: r.Severity, Via: model.ActiveLeadViaRoot}
+		}
+	} else if g := lead.CoGroup; g != nil && !g.Representative && g.ID != lead.ID {
+		if row, ok := byID[g.ID]; ok && liveState(row.State) {
+			lead, via = row, model.ActiveLeadViaCoGroup
+		}
+	}
+	out := &model.ActiveLead{ID: lead.ID, SubjectName: lead.SubjectName, Severity: lead.Severity, Via: via, Impacted: lead.LinkedCount}
+	for _, ref := range lead.Impacted {
+		if liveState(ref.State) {
+			out.ImpactedActive++
+		}
+	}
+	if g := lead.CoGroup; g != nil && g.Representative && g.Size > 1 {
+		out.CoGroupOthers = g.Size - 1
 	}
 	return out
 }

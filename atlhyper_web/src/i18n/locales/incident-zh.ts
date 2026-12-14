@@ -208,6 +208,12 @@ export const zhIncidentGrouping: IncidentGroupingTranslations = {
   rootLabel: "源头：",
   via: "经",
   rootLinkHint: "这个事件归到了依赖链上游的源头事件之下（路径是归组依据）。点击查看源头事件",
+  rootNote: {
+    under: "这一起按依赖路径归到 {root} 下（受它影响），调查与复盘见源头",
+    root_recovered: "这一起按依赖路径归到过 {root} 下；源头已恢复，这一起还在进行",
+    was_under: "这一起曾按依赖路径归到 {root} 下（受它影响），调查与复盘见源头",
+  },
+  rootNoteView: "看源头",
   linkedAt: "{time} 归入",
 
   impactTitle: "影响范围（{count}）",

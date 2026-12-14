@@ -91,6 +91,9 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 		}
 	}
 	detail.RecurRule = aiops.RecurRuleSame
+	if detail.RootNote != nil {
+		detail.RootNote.Code = aiops.RootNoteUnder
+	}
 	var stats aiops.IncidentStats
 	contract.Fill(&stats)
 	target := model.ConditionTargetOfError("0123456789abcdef", &model.ErrorGroupBrief{Fingerprint: "0123456789abcdef", Service: "s", Namespace: "n", Type: "T", Operation: "op"})

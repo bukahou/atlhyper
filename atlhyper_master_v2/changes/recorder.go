@@ -100,7 +100,10 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 		curr = carryStale(prev, curr)
 	} else {
 		curr.jobsUnseen = curr.stale[staleJobs]
+		curr.podsUnseen = !curr.podsKnown
 	}
+	// 第一份采到 Pod 的快照没有上一份可比：按库里最近的记录与模板比（baselinePodImages）
+	podBaseline := curr.podsKnown && (!seen || prev.podsUnseen)
 	r.prev[clusterID] = curr
 	r.mu.Unlock()
 
@@ -126,7 +129,9 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 				log.Info("补记了停机期间的发布", "cluster", clusterID, "count", len(missed))
 			}
 		}
-		return
+	}
+	if podBaseline {
+		found = append(found, r.baselinePodImages(ctx, clusterID, curr)...)
 	}
 	if len(found) == 0 {
 		return

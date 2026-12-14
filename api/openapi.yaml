@@ -8322,6 +8322,7 @@ components:
       - plan_executed
       - plan_rolled_back
       - setting_changed
+      - pod_image_changed
     ChangeOrigin:
       type: string
       description: >-
@@ -8515,6 +8516,21 @@ components:
         kernelVersion:
           type: string
           description: node_rebooted：内核没变时的当前版本（旧版 Agent 不报开机编号、只能按内核认重启时也可能没有）
+        container:
+          type: string
+          description: pod_image_changed：哪个容器
+        from:
+          type: string
+          description: pod_image_changed：之前的镜像；空串 = 没见过之前的（主控启动时只知道与模板不一致）
+        to:
+          type: string
+          description: pod_image_changed：现在的镜像
+        template:
+          type: string
+          description: pod_image_changed：模板里同名容器的镜像；比不了模板（滚动更新中、属主这一轮没采到等）时没有
+        restored:
+          type: boolean
+          description: pod_image_changed：换回了模板写的镜像
         usualAtRelease:
           type: object
           description: rollout：发布那一刻工作负载背后各链路服务（键为服务名）平时的范围，发布前后的对比按它判变没变坏；记这一项之前的发布没有；为空对象表示当时认不出背后的服务
@@ -9672,8 +9688,25 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, rootNote]
       properties:
+        rootNote:
+          type: object
+          nullable: true
+          description: >-
+            组员页顶上那一行：这一起归到了哪个拓扑源头下（与 root 同一份：曾经归到过的都算，解除了也算），说法按两起现在的状态由后端定；
+            「经 …」按 root.path 画。没有归到过源头下（含源头自己）为 null
+          additionalProperties: false
+          required: [code, rootIncidentId, rootSubjectName]
+          properties:
+            code:
+              type: string
+              enum: [under, root_recovered, was_under]
+              description: under = 两起都还在进行；root_recovered = 源头已恢复、这一起还在进行；was_under = 这一起已恢复（曾归到源头下）
+            rootIncidentId:
+              type: string
+            rootSubjectName:
+              type: string
         recurRule:
           type: string
           enum: [reopen, same]
@@ -16611,7 +16644,7 @@ components:
     IncidentsOverview:
       type: object
       additionalProperties: false
-      required: [tz, active, activeList, activeFirst, last7d, last7dSevere, severeFrom, mttrSeconds, mttrPrevWeekSeconds, mttr, mttrPrevWeek, lastResolvedAt, recurring, daily]
+      required: [tz, active, activeList, activeFirst, activeLead, last7d, last7dSevere, severeFrom, mttrSeconds, mttrPrevWeekSeconds, mttr, mttrPrevWeek, lastResolvedAt, recurring, daily]
       properties:
         tz:
           type: string
@@ -16652,6 +16685,35 @@ components:
             severity:
               type: string
               enum: [critical, high, medium, low]
+        activeLead:
+          type: object
+          nullable: true
+          description: >-
+            总览简报说的那一起：activeFirst 归在还在进行的拓扑源头下时取源头、是同组组员而代表还在进行时取代表，否则就是它；
+            源头 / 代表已经恢复的不改取。没有进行中的为 null
+          additionalProperties: false
+          required: [id, subjectName, severity, via, impacted, impactedActive, coGroupOthers]
+          properties:
+            id:
+              type: string
+            subjectName:
+              type: string
+            severity:
+              type: string
+              enum: [critical, high, medium, low]
+            via:
+              type: string
+              enum: [self, root, cogroup]
+              description: 从 activeFirst 怎么走到这一起：self 就是它；root 取了它的源头；cogroup 取了它所在组的代表
+            impacted:
+              type: integer
+              description: 归到它下面的受影响事件（曾经归到过的都算，与列表的 linkedCount 同一份）
+            impactedActive:
+              type: integer
+              description: 其中还在进行的（warning / incident）
+            coGroupOthers:
+              type: integer
+              description: 它是同组代表时组里另外几起；不是代表为 0
         last7d:
           type: integer
         last7dSevere:
@@ -19050,6 +19112,8 @@ components:
       - brief.incident_more
       - brief.incident_clearing
       - brief.incident_plain
+      - brief.incident_group
+      - brief.incident_cogroup
       - brief.incident_restarts
       - brief.incident_root
       - brief.incident_signal
@@ -19080,6 +19144,8 @@ components:
       - evidence.others_ok
       - evidence.pod_deletion
       - evidence.pod_terminating
+      - evidence.pod_image
+      - evidence.pod_image_drift
       - evidence.pod_being_deleted
       - kv.memory_limit
       - kv.memory_request

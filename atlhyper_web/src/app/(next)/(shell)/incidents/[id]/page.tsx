@@ -2,7 +2,8 @@
 
 /**
  * 一起事件（/incidents/{id}）：主体与严重度、状态说明（含再出问题算不算同一起）、顶上那句（按后端的主证据与影响数字拼）、影响数字、
- * 故障链（点一环看证据）、AtlHyper 的调查、关键证据、成员、归并关系、时间线。
+ * 归到源头下的组员在顶上那句下面多一行「归到 <源头> 下（经 …）· 看源头」；同组与归并关系两块排在故障链之前；
+ * 故障链（点一环看证据）、AtlHyper 的调查、关键证据、成员、时间线。
  */
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -28,6 +29,7 @@ import { NextStepsCard } from "./_parts/NextStepsCard";
 import { OwnerBar } from "./_parts/OwnerBar";
 import { PostmortemCard } from "./_parts/PostmortemCard";
 import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
+import { IncidentRootBar } from "./_parts/IncidentRootBar";
 import { IncidentCoGroupCard } from "./_parts/IncidentCoGroupCard";
 import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
@@ -143,7 +145,9 @@ export default function IncidentDetailPage() {
         <b>{d.impact.then}{sentence}</b>
         <span>{impactLine(x.impact, peakText(x, s.severity[x.severity] ?? x.severity, d), d)}</span>
       </AiLine>
+      <IncidentRootBar detail={x} />
       <IncidentCoGroupCard detail={x} />
+      <IncidentLinksCard detail={x} />
       <IncidentChainCard id={id} />
       <ChainChangesCard id={id} />
       <InvestigationCard id={id} subject={x.subjectName} coGroup={x.coGroup ?? null} />
@@ -152,7 +156,6 @@ export default function IncidentDetailPage() {
       <IncidentEvidenceCard detail={x} />
       <IncidentSimilarCard detail={x} />
       <IncidentMembersCard detail={x} />
-      <IncidentLinksCard detail={x} />
       <IncidentTimelineCard detail={x} />
     </main>
   );

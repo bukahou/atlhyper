@@ -176,6 +176,10 @@ export interface IncidentGroupingTranslations {
   rootLabel: string;
   via: string;
   rootLinkHint: string;
+  /** 组员页顶上那一行（说法码由后端定）：{root} */
+  rootNote: Record<"under" | "root_recovered" | "was_under", string>;
+  /** 那一行右边的按钮 */
+  rootNoteView: string;
   /** 归入时刻：{time} */
   linkedAt: string;
 

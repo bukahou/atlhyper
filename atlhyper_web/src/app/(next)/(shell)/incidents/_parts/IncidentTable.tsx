@@ -3,10 +3,12 @@
 /**
  * 全部事件：主体名与类型、严重度、开始（复发过的另写复发几次与最近一次）、实际出问题的时长（后端给的各段相加）、峰值风险（百分制，后端给）、状态。点一行打开那起事件。
  * 同一时刻一起出问题的一组只占一行（代表那一起，后端折叠好并带上组里各起）：下面一行「另有 N 起同时发生」，点开列出其余几起。
+ * 拓扑归并的源头同样只占一行：下面一行「受影响 N 起」（N 是后端给的 linkedCount），点开列出归到它下面的各起（后端带的 impacted）。
  */
 import { useState } from "react";
 import type { Incident } from "@/api/aiops";
 import { listFoldText } from "@/lib/incident/cogroup";
+import { listImpactedFoldText } from "@/lib/incident/linked";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -24,23 +26,24 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
   const s = t.ui.incidents;
   const now = useNow(60_000);
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  // 代表那一行下面：「另有 N 起同时发生」一行（点开 / 收起），展开时列出组里其余几起
-  const foldRows = (x: Incident): Row[] => {
-    const text = listFoldText(x.coGroup, s.coGroup);
-    if (!text || !x.coGroup) return [];
-    const expanded = !!open[x.id];
+  type FoldMember = { incidentId: string; subject: string; subjectType: string; subjectName?: string; state: string; severity: string };
+  // 一行下面的折叠行（点开 / 收起），展开时列出那几起：同组的代表下面「另有 N 起同时发生」，源头下面「受影响 N 起」
+  const fold = (x: Incident, kind: "group" | "linked", text: string, members: FoldMember[]): Row[] => {
+    if (!text) return [];
+    const openKey = `${x.id}:${kind}`;
+    const expanded = !!open[openKey];
     const rows: Row[] = [
       {
-        key: `${x.id}-fold`,
-        onClick: () => setOpen((o) => ({ ...o, [x.id]: !expanded })),
+        key: `${x.id}-${kind}-fold`,
+        onClick: () => setOpen((o) => ({ ...o, [openKey]: !expanded })),
         cells: { incident: <small className="mut2">{text} · {expanded ? s.coGroup.collapse : s.coGroup.expand}</small> },
       },
     ];
     if (!expanded) return rows;
-    for (const m of x.coGroup.members) {
+    for (const m of members) {
       if (m.incidentId === x.id) continue;
       rows.push({
-        key: `${x.id}-m-${m.incidentId}`,
+        key: `${x.id}-${kind}-${m.incidentId}`,
         href: paths.incident(m.incidentId),
         cells: {
           incident: (
@@ -56,6 +59,10 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
     }
     return rows;
   };
+  const foldRows = (x: Incident): Row[] => [
+    ...fold(x, "group", listFoldText(x.coGroup, s.coGroup), x.coGroup?.members ?? []),
+    ...fold(x, "linked", listImpactedFoldText(x, s.linked.fold), x.impacted ?? []),
+  ];
   return (
     <Table
       label={s.table.title}

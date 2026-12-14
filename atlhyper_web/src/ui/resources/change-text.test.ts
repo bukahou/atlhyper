@@ -73,6 +73,26 @@ describe("changeText", () => {
     expect(ja).toEqual({ title: "ノード再起動", sub: ["カーネル a → b"] });
   });
 
+  it("Pod 镜像就地改动：改了带模板写的；换回来不再写模板；只知道与模板不一致时写现在是什么；日文同义", () => {
+    const pod = { entity: { key: "shop/pod/checkout-1", kind: "pod", namespace: "shop", name: "checkout-1" } };
+    const changed = { container: "app", from: "registry.example.com/shop/checkout:1.4", to: "registry.example.com/pause:3.10", template: "registry.example.com/shop/checkout:1.4", restored: false };
+    expect(changeText(item("pod_image_changed", changed, pod), resourcesZh)).toEqual({
+      title: "Pod 的镜像被就地改动",
+      sub: ["app 的镜像从 registry.example.com/shop/checkout:1.4 换成 registry.example.com/pause:3.10", "模板写的是 registry.example.com/shop/checkout:1.4"],
+    });
+    const back = { ...changed, from: changed.to, to: changed.from, restored: true };
+    expect(changeText(item("pod_image_changed", back, pod), resourcesZh)).toEqual({
+      title: "Pod 的镜像被就地换回了模板写的",
+      sub: ["app 的镜像从 registry.example.com/pause:3.10 换成 registry.example.com/shop/checkout:1.4"],
+    });
+    const mismatch = { ...changed, from: "" };
+    expect(changeText(item("pod_image_changed", mismatch, pod), resourcesZh)).toEqual({
+      title: "Pod 的镜像与模板不一致",
+      sub: ["app 现在是 registry.example.com/pause:3.10", "模板写的是 registry.example.com/shop/checkout:1.4"],
+    });
+    expect(changeText(item("pod_image_changed", mismatch, pod), resourcesJa).title).toBe("Pod のイメージがテンプレートと一致しません");
+  });
+
   it("AtlHyper 的指令：动作、状态与操作人", () => {
     const r = changeText(item("command", { action: "restart", status: "success" }, { actor: "ops-a", source: "atlhyper" }), resourcesZh);
     expect(r.title).toBe("AtlHyper 下发的操作：滚动重启");

@@ -108,6 +108,7 @@ func diffStates(prev, curr snapshotState) []change {
 			out = append(out, change{kind: kind, entityKey: key, detail: map[string]any{}, since: prev.at})
 		}
 	}
+	out = append(out, diffPodImages(prev, curr)...)
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].entityKey != out[j].entityKey {
 			return out[i].entityKey < out[j].entityKey
@@ -166,6 +167,9 @@ func carryStale(prev, curr snapshotState) snapshotState {
 	}
 	if curr.stale[staleNodes] {
 		curr.nodes = prev.nodes
+	}
+	if !curr.podsKnown {
+		curr.pods, curr.podsUnseen = prev.pods, prev.podsUnseen
 	}
 	return curr
 }
