@@ -23,7 +23,8 @@ type RiskConfig struct {
 	MetricConfigs map[string]map[string]MetricConfig
 
 	// Stage 2: 时序参数
-	TemporalHalfLife float64 // τ (秒)，默认 300 (5 分钟)
+	// TemporalTimeConstant τ（秒），时序权重指数增长的时间常数（持续 τ 秒增长到 1 − 1/e，不是半衰期），默认 300（5 分钟）
+	TemporalTimeConstant float64
 
 	// Stage 3: 传播参数
 	SelfWeight float64 // α，默认 0.6 (自身 60%，传播 40%)
@@ -89,10 +90,10 @@ func DefaultRiskConfig() *RiskConfig {
 				"log_error_spike": {Weight: 0.40, Channel: ChannelDeterministic},
 			},
 		},
-		TemporalHalfLife: 300,
-		SelfWeight:       0.6,
-		ClusterWeightMax: 0.5,
-		ClusterWeightSLO: 0.3,
+		TemporalTimeConstant: 300,
+		SelfWeight:           0.6,
+		ClusterWeightMax:     0.5,
+		ClusterWeightSLO:     0.3,
 	}
 }
 
