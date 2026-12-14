@@ -180,8 +180,9 @@ func LimitRangeDetail(src *cluster.LimitRange) model.LimitRangeDetail {
 // namespaceKinds 命名空间抽屉里「里面有什么」的顺序
 var namespaceKinds = []string{"pod", "deployment", "statefulset", "daemonset", "job", "cronjob", "service", "ingress", "persistentvolumeclaim", "configmap", "secret", "serviceaccount", "networkpolicy", "resourcequota", "limitrange"}
 
-// NamespaceDetail Namespace 抽屉：各类有几个、不正常的几个（与资源个数同一套规则）、配额用得最多的一项、网络策略各管什么
-func NamespaceDetail(src *cluster.Namespace, snap *cluster.ClusterSnapshot) model.NamespaceDetail {
+// NamespaceDetail Namespace 抽屉：各类有几个、不正常的几个（与资源个数同一套规则）、配额用得最多的一项、网络策略各管什么。
+// 各类带到 now 为止这一轮的采集情况；不是这一轮采到的类即使是 0 也列出（不能当成这个命名空间里没有），采到且为 0 的不列
+func NamespaceDetail(src *cluster.Namespace, snap *cluster.ClusterSnapshot, now time.Time) model.NamespaceDetail {
 	sub := namespaceSnapshot(snap, src.Summary.Name)
 	abnormal := AbnormalCounts(sub)
 	n := map[string]int{
@@ -192,8 +193,9 @@ func NamespaceDetail(src *cluster.Namespace, snap *cluster.ClusterSnapshot) mode
 	}
 	counts := []model.NamespaceCount{}
 	for _, k := range namespaceKinds {
-		if n[k] > 0 {
-			counts = append(counts, model.NamespaceCount{Kind: k, Count: n[k], Abnormal: abnormal[k]})
+		collection := KindCollectionOf(snap, k, now)
+		if n[k] > 0 || collection.State != cluster.CollectionCollected {
+			counts = append(counts, model.NamespaceCount{Kind: k, Count: n[k], Abnormal: abnormal[k], Collection: collection})
 		}
 	}
 	quotas := []model.NamespaceQuota{}

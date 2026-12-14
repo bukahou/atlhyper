@@ -15,6 +15,7 @@ import { Dot, MeterValue, UiLink, type Tone } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
 import { toneOf } from "../KindTable";
 import { statusTag } from "../lists/status";
+import { CollectedCount } from "@/ui/states/Collection";
 import { Kv, mono, RefRows, Section } from "./blocks";
 
 function useTexts() {
@@ -176,10 +177,12 @@ export function NamespaceBody({ x }: { x: NamespaceDetail }) {
         <Kv
           rows={x.counts.map((c) => [
             s.kinds[c.kind] ?? c.kind,
-            <span key={c.kind}>
-              {fill(d.countN, { n: c.count })}
-              {c.abnormal ? <span className="hot">{fill(d.abnormalN, { n: c.abnormal })}</span> : null}
-            </span>,
+            <CollectedCount key={c.kind} collection={c.collection}>
+              <span>
+                {fill(d.countN, { n: c.count })}
+                {c.abnormal ? <span className="hot">{fill(d.abnormalN, { n: c.abnormal })}</span> : null}
+              </span>
+            </CollectedCount>,
           ])}
         />
       </Section>

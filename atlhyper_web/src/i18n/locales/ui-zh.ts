@@ -103,6 +103,8 @@ export const uiZh = {
       // 详情：找不到这个对象，而这一类这一轮没采到
       detailMissing: "这一轮没采到这一类，不代表这个对象不在了",
       detailMissingSince: "这一轮没采到这一类（最后一次采到是 {time}），不代表这个对象不在了",
+      // 从某一类数出来的个数（命名空间里的 Pod 数等）沿用上次时标在个数旁
+      countReused: "上次的",
       // {base}：上面几句；{reason}：下面的原因
       withReason: "{base}。{reason}",
       reasons: {

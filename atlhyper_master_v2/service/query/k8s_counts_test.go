@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -183,5 +184,21 @@ func TestResourceCounts_GroupIncomplete_AgentSilent(t *testing.T) {
 				t.Errorf("%s/%s：%+v", g.Key, k.Kind, k.Collection)
 			}
 		}
+	}
+}
+
+// 资源页的 21 类都认得出采集器类别（认不出时只会一直算「采到」）
+func TestResourceLayout_StaleKinds(t *testing.T) {
+	n := 0
+	for _, sec := range resourceLayout {
+		for _, k := range sec.kinds {
+			n++
+			if convert.StaleKindOf(k.kind) == "" {
+				t.Errorf("%s 没有采集器类别", k.kind)
+			}
+		}
+	}
+	if n != 21 {
+		t.Errorf("%d 类", n)
 	}
 }

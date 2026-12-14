@@ -81,6 +81,8 @@ type NamespaceCount struct {
 	Kind     string `json:"kind"` // 小写的 K8s 类型
 	Count    int    `json:"count"`
 	Abnormal *int   `json:"abnormal"` // 不正常的个数；这一类没有正常与否之分为 null
+	// Collection 这一类这一轮的采集情况（与这一类的列表同一个）：没采到时个数是 0 不代表这个命名空间里没有
+	Collection ListCollection `json:"collection"`
 }
 
 // NamespaceQuota 命名空间里的一个配额（用得最多的那一项）

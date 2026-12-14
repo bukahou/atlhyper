@@ -182,3 +182,38 @@ func TestDeploymentList_FromStoredSnapshot(t *testing.T) {
 		}
 	}
 }
+
+// 命名空间清单的 Pod 个数是从 Pod 这一类数的：清单带 Pod 这一类的采集情况（countCollection.pods），没采到时页面不把 0 当成没有 Pod
+func TestNamespaceList_PodCountCollection(t *testing.T) {
+	fetched := time.Now().UTC().Truncate(time.Second)
+	last := fetched.Add(-2 * time.Minute)
+	type body struct {
+		Collection      struct{ State string } `json:"collection"`
+		CountCollection struct {
+			Pods struct {
+				State         string  `json:"state"`
+				LastSuccessAt *string `json:"lastSuccessAt"`
+			} `json:"pods"`
+		} `json:"countCollection"`
+	}
+	cases := []struct {
+		name, pods, namespaces string
+		stale                  []cluster.StaleKind
+	}{
+		{"Pod 没采到", "not_collected", "collected", []cluster.StaleKind{{Kind: cluster.StaleKindPods, LastSuccessAt: last, Unavailable: true}}},
+		{"Pod 沿用上次", "reused", "collected", []cluster.StaleKind{{Kind: cluster.StaleKindPods, LastSuccessAt: last}}},
+		{"阳性对照：都采到", "collected", "collected", nil},
+		{"命名空间没采到不影响 Pod 个数的状态", "collected", "not_collected", []cluster.StaleKind{{Kind: cluster.StaleKindNamespaces, Unavailable: true}}},
+	}
+	for _, c := range cases {
+		stub := collectionStub{snap: &cluster.ClusterSnapshot{FetchedAt: fetched, StaleKinds: c.stale}}
+		stub.namespaces = []cluster.Namespace{{Summary: cluster.NamespaceSummary{Name: "shop"}}}
+		var got body
+		if err := json.Unmarshal(listBody(t, NewNamespaceHandler(stub).List, "/api/v2/namespaces"), &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.CountCollection.Pods.State != c.pods || got.Collection.State != c.namespaces {
+			t.Errorf("%s：pods %s、namespaces %s", c.name, got.CountCollection.Pods.State, got.Collection.State)
+		}
+	}
+}

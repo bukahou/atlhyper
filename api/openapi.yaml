@@ -3974,7 +3974,7 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data, total, collection]
+                required: [message, data, total, collection, countCollection]
                 properties:
                   message:
                     type: string
@@ -3986,6 +3986,14 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+                  countCollection:
+                    type: object
+                    additionalProperties: false
+                    required: [pods]
+                    description: 各行个数取自的那一类这一轮的采集情况（podCount 从 Pod 这一类数）：not_collected 时个数是 0 不代表命名空间里没有，reused 时是上次采到的数
+                    properties:
+                      pods:
+                        $ref: '#/components/schemas/K8sListCollection'
   /api/v2/secrets:
     get:
       operationId: listSecrets
@@ -18359,7 +18367,8 @@ components:
     NamespaceCount:
       type: object
       additionalProperties: false
-      required: [kind, count, abnormal]
+      required: [kind, count, abnormal, collection]
+      description: 命名空间里一类有几个。这一轮采到且为 0 的类不列；没采到 / 沿用的类即使是 0 也列出（看 collection，不能当成没有）
       properties:
         kind:
           type: string
@@ -18368,6 +18377,8 @@ components:
         abnormal:
           type: integer
           nullable: true
+        collection:
+          $ref: '#/components/schemas/K8sListCollection'
     NamespaceQuota:
       type: object
       additionalProperties: false

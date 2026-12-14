@@ -3,7 +3,7 @@ import { uiJa } from "@/i18n/locales/ui-ja";
 import { uiZh } from "@/i18n/locales/ui-zh";
 import type { ListCollection } from "@/api/list-collection";
 import { fill } from "@/ui/format/template";
-import { collectionView, detailMissingText } from "./collection";
+import { collectionView, countView, detailMissingText } from "./collection";
 
 const s = uiZh.states.collection;
 const time = (iso: string) => `T(${iso})`;
@@ -80,5 +80,29 @@ describe("详情找不到对象、而这一类这一轮没采到（404 not_colle
       expect(uiJa.states.collection[k]).toBeTruthy();
     }
     expect(uiJa.states.collection.detailMissingSince).toContain("{time}");
+  });
+});
+
+describe("从某一类数出来的个数（命名空间里的 Pod 数等）：按那一类这一轮采没采到标", () => {
+  it("采到或还没取到：照常显示个数，不标（阳性对照）", () => {
+    expect(countView(of({ lastSuccessAt: at }), s, time)).toEqual({ missing: false, reused: false, note: null });
+    expect(countView(undefined, s, time)).toEqual({ missing: false, reused: false, note: null });
+  });
+
+  it("没采到：不把 0 当成没有", () => {
+    const v = countView(of({ state: "not_collected", lastSuccessAt: at }), s, time);
+    expect(v.missing).toBe(true);
+    expect(v.note).toContain(`T(${at})`);
+  });
+
+  it("沿用上次：标「上次的」，悬停写是哪一次采到的", () => {
+    const v = countView(of({ state: "reused", lastSuccessAt: at }), s, time);
+    expect(v).toMatchObject({ missing: false, reused: true });
+    expect(v.note).toContain(`T(${at})`);
+  });
+
+  it("中日文都有「上次的」", () => {
+    expect(uiZh.states.collection.countReused).toBeTruthy();
+    expect(uiJa.states.collection.countReused).toBeTruthy();
   });
 });

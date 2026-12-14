@@ -140,6 +140,9 @@ func TestDetailHandlers_NetworkStorageConfig_MatchSpec(t *testing.T) {
 	for i := range ns.Policies {
 		ns.Policies[i].Ingress, ns.Policies[i].Egress = "not_managed", "listed"
 	}
+	for i := range ns.Counts {
+		ns.Counts[i].Collection = model.ListCollection{State: "reused"}
+	}
 	ret := func(v any) func(context.Context, string, string, string) (*any, error) {
 		return func(context.Context, string, string, string) (*any, error) { return &v, nil }
 	}

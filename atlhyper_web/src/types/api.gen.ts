@@ -8801,10 +8801,12 @@ export interface components {
             groups: components["schemas"]["LimitRangeGroup"][];
             createdAt: string;
         };
+        /** @description 命名空间里一类有几个。这一轮采到且为 0 的类不列；没采到 / 沿用的类即使是 0 也列出（看 collection，不能当成没有） */
         NamespaceCount: {
             kind: string;
             count: number;
             abnormal: number | null;
+            collection: components["schemas"]["K8sListCollection"];
         };
         NamespaceQuota: {
             name: string;
@@ -15068,6 +15070,10 @@ export interface operations {
                         data: components["schemas"]["K8sNamespaceItem"][];
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
+                        /** @description 各行个数取自的那一类这一轮的采集情况（podCount 从 Pod 这一类数）：not_collected 时个数是 0 不代表命名空间里没有，reused 时是上次采到的数 */
+                        countCollection: {
+                            pods: components["schemas"]["K8sListCollection"];
+                        };
                     };
                 };
             };

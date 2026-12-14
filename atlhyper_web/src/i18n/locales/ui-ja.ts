@@ -99,6 +99,7 @@ export const uiJa: UiTranslations = {
       missingSince: "今回は収集できませんでした（最後に収集できたのは {time}）。クラスターに無いという意味ではありません",
       detailMissing: "今回はこの種類を収集できませんでした。このオブジェクトが無くなったという意味ではありません",
       detailMissingSince: "今回はこの種類を収集できませんでした（最後に収集できたのは {time}）。このオブジェクトが無くなったという意味ではありません",
+      countReused: "前回の値",
       withReason: "{base}。{reason}",
       reasons: {
         no_permission: "Agent にこの種類を読む権限がありません",

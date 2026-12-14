@@ -17,6 +17,7 @@ import { networkPolicyListQuery, serviceAccountListQuery } from "@/queries/clust
 import { pvcListQuery, pvListQuery } from "@/queries/cluster-storage";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
+import { CollectedCount } from "@/ui/states/Collection";
 import { KindTable, toneOf, type KindFilter } from "../KindTable";
 import { statusTag, type ResourceTexts } from "./status";
 
@@ -183,6 +184,9 @@ export function NamespaceList({ clusterId, filter }: Props) {
   const s = useS();
   const now = useNow(60_000);
   const query = useQuery(namespaceListQuery(clusterId));
+  // Pod 数是从 Pod 这一类数的：那一类没采到 / 沿用上次时列上照它标（后端随清单给）
+  const pods = query.data?.countCollection.pods;
+  const podsMarked = pods !== undefined && pods.state !== "collected";
   return (
     <KindTable<NamespaceItem>
       kind="namespace"
@@ -192,7 +196,7 @@ export function NamespaceList({ clusterId, filter }: Props) {
       columns={[
         { ...NAME, header: s.cols.name },
         { key: "phase", header: s.cols.phase, width: "80px" },
-        { key: "pods", header: s.cols.pods, width: "56px", align: "right" },
+        { key: "pods", header: s.cols.pods, width: podsMarked ? "96px" : "56px", align: "right" },
         { key: "labels", header: s.cols.labels, width: "56px", align: "right" },
         { key: "created", header: s.cols.created, width: "100px", align: "right" },
       ]}
@@ -201,7 +205,7 @@ export function NamespaceList({ clusterId, filter }: Props) {
         ref: { namespace: "", name: n.name },
         name: n.name,
         tone: "",
-        cells: { phase: mut(s.nsPhase[n.status] ?? n.status), pods: num(n.podCount), labels: num(n.labelCount), created: <span className="num">{shortDateTime(n.createdAt, now) || s.none}</span> },
+        cells: { phase: mut(s.nsPhase[n.status] ?? n.status), pods: <CollectedCount collection={pods}>{num(n.podCount)}</CollectedCount>, labels: num(n.labelCount), created: <span className="num">{shortDateTime(n.createdAt, now) || s.none}</span> },
       })}
     />
   );

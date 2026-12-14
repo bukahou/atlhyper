@@ -4,8 +4,10 @@ package k8s
 
 import (
 	"net/http"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/model_v3/cluster"
@@ -46,5 +48,8 @@ func (h *NamespaceHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	items := convert.NamespaceItems(namespaces)
-	writeList(w, snap, cluster.StaleKindNamespaces, items, len(items))
+	body := listResponse(snap, cluster.StaleKindNamespaces, items, len(items))
+	// podCount 是 Agent 从这一轮快照里的 Pod 数的：Pod 没采到时是 0、沿用时是上次的数
+	body["countCollection"] = model.NamespaceCountCollection{Pods: convert.ListCollectionOf(snap, cluster.StaleKindPods, time.Now())}
+	handler.WriteJSON(w, http.StatusOK, body)
 }
