@@ -178,7 +178,7 @@ func TestGroupsOf_LinkedMembersJoinRoot(t *testing.T) {
 	}
 }
 
-// 同一个对象多轮只有一行：首次是第一次过门槛的那一轮，最近、失败次数、峰值取大；没有变大时一分钟内不重写；
+// 同一个对象多轮只有一行（第一次算时另记「算过」与取到的证据类别）：首次是第一次过门槛的那一轮，最近、失败次数、峰值取大；没有变大时一分钟内不重写；
 // 只在多了对象时发出；这一轮不在组里的事件（恢复观察、关闭）不再更新
 func TestTracker_OneRowPerObject(t *testing.T) {
 	tr := NewTracker()
@@ -188,7 +188,8 @@ func TestTracker_OneRowPerObject(t *testing.T) {
 	checked := []string{aiops.ImpactSourceCallerEdge}
 
 	r1 := tr.Observe("c1", []string{"inc-co"}, checked, []Finding{gw}, t0)
-	if len(r1.Impacts) != 1 || len(r1.Checks) != 1 || len(r1.Changed) != 1 || !reflect.DeepEqual(r1.Changed[0].EntityKeys, []string{gatewaySvc}) {
+	if len(r1.Impacts) != 1 || len(r1.Checks) != 2 || r1.Checks[0].Source != aiops.ImpactRoundEvaluated || len(r1.Changed) != 1 ||
+		!reflect.DeepEqual(r1.Changed[0].EntityKeys, []string{gatewaySvc}) {
 		t.Fatalf("第一轮：%+v", r1)
 	}
 	r2 := tr.Observe("c1", []string{"inc-co"}, checked, []Finding{gw}, t0.Add(10*time.Second))

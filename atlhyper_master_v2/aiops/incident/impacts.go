@@ -64,8 +64,9 @@ func affectedOf(row *database.AIOpsIncidentImpact) aiops.IncidentAffected {
 
 // annotateImpacts 详情：被连带对象、这一栏的情况、没取到过的证据类别。须在 annotateDetailLinks 之后（要看有没有归到源头下）
 func (s *Store) annotateImpacts(ctx context.Context, detail *aiops.IncidentDetail) {
-	detail.Impacts, detail.ImpactsUnchecked = ImpactsView(s.IncidentImpacts(ctx, detail.ID))
-	detail.ImpactsStatus = ImpactsStatusOf(detail.Impacts, detail.ImpactsUnchecked, detail.Root != nil)
+	impacts, checked := s.IncidentImpacts(ctx, detail.ID)
+	detail.Impacts, detail.ImpactsUnchecked = ImpactsView(impacts, checked)
+	detail.ImpactsStatus = ImpactsStatusOf(detail.Impacts, detail.ImpactsUnchecked, detail.Root != nil, slices.Contains(checked, aiops.ImpactRoundEvaluated))
 }
 
 // ImpactsView 读到的记录 → 详情的两项：被连带对象（原样）与没取到过的证据类别（排序）
@@ -79,15 +80,18 @@ func ImpactsView(impacts []aiops.IncidentAffected, checked []string) ([]aiops.In
 	return impacts, unchecked
 }
 
-// ImpactsStatusOf 被连带一栏的情况：有记录或取到过证据 = ok；都没有时，归到过源头下 = under_root（记在源头那一起），否则 no_data
-func ImpactsStatusOf(impacts []aiops.IncidentAffected, unchecked []string, underRoot bool) string {
+// ImpactsStatusOf 被连带一栏的情况：有记录或取到过证据 = ok；都没有时，归到过源头下 = under_root（记在源头那一起），
+// 算过（evaluated）= no_data（没取到调用数据），没算过 = not_recorded
+func ImpactsStatusOf(impacts []aiops.IncidentAffected, unchecked []string, underRoot, evaluated bool) string {
 	switch {
 	case len(impacts) > 0 || len(unchecked) < len(aiops.ImpactSources):
 		return aiops.ImpactsStatusOK
 	case underRoot:
 		return aiops.ImpactsStatusUnderRoot
+	case evaluated:
+		return aiops.ImpactsStatusNoData
 	}
-	return aiops.ImpactsStatusNoData
+	return aiops.ImpactsStatusNotRecorded
 }
 
 // ActiveImpactOwners 某个集群里还在进行的事件的被连带对象：实体键 → 事件号（同一个对象被几起连带时取最早记下的）；读不到时为空

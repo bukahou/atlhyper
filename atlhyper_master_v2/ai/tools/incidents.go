@@ -60,7 +60,7 @@ const linksFieldText = "拓扑归并的关系带 root（这一起归到的源头
 	"这是按依赖与先后的判定，不是逐条请求的证明。受影响的一起不另外自动调查，原因先看源头。" +
 	"impacts 是被这一起连带、自己没开事件的对象（entityKey、kind、via 经哪个对象、edge、failedCalls 失败次数、peakErrorPct 峰值错误率、" +
 	"source：caller_edge 调用方自己记的失败 / ingress_slo 入口 5xx / probe 外部探测连续失败，firstSeen / lastSeen）；它们不是事件。" +
-	"impactsStatus：ok 取到过证据（impacts 为空就是没有被连带的）、no_data 没取到调用数据（不是没有）、under_root 记在源头那一起。"
+	"impactsStatus：ok 取到过证据（impacts 为空就是没有被连带的）、no_data 没取到调用数据（不是没有）、under_root 记在源头那一起、not_recorded 没算过（改版前就结束的事件）。"
 
 // coGroupFieldText 两个查事件的工具里 coGroup 字段的说明
 const coGroupFieldText = "在同一时刻一起出问题的一组里的带 coGroup（id 是组编号、即代表那一起的事件号，representative 这一起是不是代表，size 组里几起，详情另给 members 各起的事件号）：" +

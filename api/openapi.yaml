@@ -9699,10 +9699,10 @@ components:
             $ref: '#/components/schemas/AIOpsIncidentAffected'
         impactsStatus:
           type: string
-          enum: [ok, no_data, under_root]
+          enum: [ok, no_data, under_root, not_recorded]
           description: >-
-            被连带一栏的情况：ok = 进行期间取到过证据（impacts 为空就是没有被连带的）；no_data = 一类证据都没取到过（写「没取到调用数据」，不是「没有」）；
-            under_root = 归到了源头下、自己没有记录（被连带的对象记在源头那一起）
+            被连带一栏的情况：ok = 进行期间取到过证据（impacts 为空就是没有被连带的）；no_data = 算过、一类证据都没取到过（写「没取到调用数据」，不是「没有」）；
+            under_root = 归到了源头下、自己没有记录（被连带的对象记在源头那一起）；not_recorded = 没算过（改版前就结束的事件）
         impactsUnchecked:
           type: array
           description: 进行期间一次都没取到的证据类别（那几类的对象可能没记上）
