@@ -38,16 +38,22 @@ var phrases = map[string]string{
 	KindPlanExecuted:   "方案执行：{change}",
 	KindPlanRolledBack: "方案没达标，已改回：{change}",
 	KindSettingChanged: "{op}了{setting}",
-	"conditionName":    "条件：{name}",
-	"settingField":     "{key}：{from} → {to}",
-	"settingFieldNew":  "{key}：{to}（更早的值没有记录）",
-	"originLabel":      "来源：{origin}",
-	"originBy":         "{origin}（{actor} 操作）",
-	"originClient":     "{origin}（{client}）",
-	"originClients":    "{origin}（改过它的客户端：{clients}）",
-	"argoAuto":         "Argo CD 自动同步 {app}",
-	"argoManual":       "Argo CD 手动同步 {app}",
-	"argoRevision":     "{sync}（提交 {revision}）",
+	// Pod 镜像就地改动：改了 / 换回了模板写的 / 主控启动时只知道与模板不一致（没见过之前的镜像）
+	KindPodImageChanged: "Pod 的镜像被就地改动",
+	"podImageRestored":  "Pod 的镜像被就地换回了模板写的",
+	"podImageMismatch":  "Pod 的镜像与模板不一致",
+	"podImageNow":       "{container} 现在是 {to}",
+	"podImageTemplate":  "模板写的是 {template}",
+	"conditionName":     "条件：{name}",
+	"settingField":      "{key}：{from} → {to}",
+	"settingFieldNew":   "{key}：{to}（更早的值没有记录）",
+	"originLabel":       "来源：{origin}",
+	"originBy":          "{origin}（{actor} 操作）",
+	"originClient":      "{origin}（{client}）",
+	"originClients":     "{origin}（改过它的客户端：{clients}）",
+	"argoAuto":          "Argo CD 自动同步 {app}",
+	"argoManual":        "Argo CD 手动同步 {app}",
+	"argoRevision":      "{sync}（提交 {revision}）",
 }
 
 // partText 发布时 Pod 模板里还改了哪一类
@@ -141,6 +147,12 @@ type describedDetail struct {
 	Fields           []model.SettingField `json:"fields"`
 	Kernel           *kernelChange        `json:"kernel"`
 	KernelVersion    string               `json:"kernelVersion"`
+	// Pod 镜像就地改动（pod_image_changed）：一个容器的前后镜像与模板；from 为空 = 只知道与模板不一致
+	Container string `json:"container"`
+	From      string `json:"from"`
+	To        string `json:"to"`
+	Template  string `json:"template"`
+	Restored  bool   `json:"restored"`
 }
 
 // kernelChange 节点重启前后的内核版本
@@ -260,6 +272,21 @@ func describeWhat(kind string, d describedDetail) (title string, sub []string) {
 			} else {
 				sub = append(sub, fill(phrases["settingField"], "key", f.Key, "from", *f.From, "to", f.To))
 			}
+		}
+	case KindPodImageChanged:
+		switch {
+		case d.From == "":
+			title = phrases["podImageMismatch"]
+			sub = append(sub, fill(phrases["podImageNow"], "container", d.Container, "to", d.To))
+		case d.Restored:
+			title = phrases["podImageRestored"]
+			sub = append(sub, fill(phrases["image"], "container", d.Container, "from", d.From, "to", d.To))
+		default:
+			title = phrases[KindPodImageChanged]
+			sub = append(sub, fill(phrases["image"], "container", d.Container, "from", d.From, "to", d.To))
+		}
+		if d.Template != "" && !d.Restored {
+			sub = append(sub, fill(phrases["podImageTemplate"], "template", d.Template))
 		}
 	case KindPlanExecuted, KindPlanRolledBack:
 		change := ""

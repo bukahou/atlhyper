@@ -199,6 +199,10 @@ const (
 	CodeEvidencePodBeingDeleted = "evidence.pod_being_deleted"
 	// CodeEvidencePodTerminating {at, graceSeconds, deadlineAt}：at 为发起删除的时刻，deadlineAt 为宽限期到期的时刻
 	CodeEvidencePodTerminating = "evidence.pod_terminating"
+	// CodeEvidencePodImage Pod：镜像与模板不一致（与变更记录的 pod_image_changed 同一条规则，按现在的快照）
+	CodeEvidencePodImage = "evidence.pod_image"
+	// CodeEvidencePodImageDrift {container, image, template}：这个容器现在的 spec 镜像与模板里同名容器的不一致
+	CodeEvidencePodImageDrift = "evidence.pod_image_drift"
 	// 证据：kv 的名称
 	CodeKVMemoryLimit     = "kv.memory_limit"     // {container}
 	CodeKVMemoryRequest   = "kv.memory_request"   // {container}
@@ -453,7 +457,7 @@ func AllCodes() []string {
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
-		CodeEvidencePodDeletion, CodeEvidencePodTerminating, CodeEvidencePodBeingDeleted,
+		CodeEvidencePodDeletion, CodeEvidencePodTerminating, CodeEvidencePodBeingDeleted, CodeEvidencePodImage, CodeEvidencePodImageDrift,
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVLastTerminationEarlier, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
 		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,

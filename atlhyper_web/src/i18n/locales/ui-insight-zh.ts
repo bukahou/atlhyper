@@ -162,6 +162,8 @@ export const insightZh = {
     "evidence.pod_being_deleted": "{name}：正在被删除",
     "evidence.pod_deletion": "正在被删除",
     "evidence.pod_terminating": "{at} 发起删除，宽限 {graceSeconds}，到 {deadlineAt} 仍未结束会被强制结束",
+    "evidence.pod_image": "镜像与模板不一致",
+    "evidence.pod_image_drift": "{container} 现在是 {image}，模板写的是 {template}",
     "kv.memory_limit": "{container} 内存上限",
     "kv.memory_request": "{container} 内存请求",
     "kv.restarts": "{container} 重启次数",

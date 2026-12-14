@@ -319,6 +319,11 @@ export const resourcesJa: typeof resourcesZh = {
     node_rebooted: "ノード再起動",
     kernelChanged: "カーネル {from} → {to}",
     kernelSame: "カーネルは変わらず（{version}）",
+    pod_image_changed: "Pod のイメージがその場で変更されました",
+    podImageRestored: "Pod のイメージがその場でテンプレートのものに戻されました",
+    podImageMismatch: "Pod のイメージがテンプレートと一致しません",
+    podImageNow: "{container} は現在 {to}",
+    podImageTemplate: "テンプレートでは {template}",
     command: "AtlHyper からの操作：{action}",
     plan_executed: "プランを実行：{change}",
     plan_rolled_back: "プランが未達のため元に戻しました：{change}",
@@ -351,7 +356,7 @@ export const resourcesJa: typeof resourcesZh = {
     kinds: {
       rollout: "リリース", scale: "スケール", config_changed: "ConfigMap / Secret の変更", cronjob_started: "定期ジョブ開始", job_finished: "Job 終了",
       node_cordoned: "ノード封鎖", node_uncordoned: "ノード封鎖解除", node_rebooted: "ノード再起動", command: "AtlHyper からの操作", plan_executed: "プラン実行", plan_rolled_back: "プランの差し戻し",
-      setting_changed: "AtlHyper の設定",
+      setting_changed: "AtlHyper の設定", pod_image_changed: "Pod イメージのその場変更",
     },
   },
 };

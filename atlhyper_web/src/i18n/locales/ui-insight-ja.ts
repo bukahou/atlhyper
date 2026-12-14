@@ -161,6 +161,8 @@ export const insightJa: typeof insightZh = {
     "evidence.pod_being_deleted": "{name}：削除中",
     "evidence.pod_deletion": "削除中",
     "evidence.pod_terminating": "{at} に削除が要求され、猶予は {graceSeconds}。{deadlineAt} までに終わらなければ強制終了される",
+    "evidence.pod_image": "イメージがテンプレートと一致しない",
+    "evidence.pod_image_drift": "{container} は現在 {image}、テンプレートでは {template}",
     "kv.memory_limit": "{container} のメモリ上限",
     "kv.memory_request": "{container} のメモリ要求",
     "kv.restarts": "{container} の再起動回数",

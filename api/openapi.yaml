@@ -8322,6 +8322,7 @@ components:
       - plan_executed
       - plan_rolled_back
       - setting_changed
+      - pod_image_changed
     ChangeOrigin:
       type: string
       description: >-
@@ -8515,6 +8516,21 @@ components:
         kernelVersion:
           type: string
           description: node_rebooted：内核没变时的当前版本（旧版 Agent 不报开机编号、只能按内核认重启时也可能没有）
+        container:
+          type: string
+          description: pod_image_changed：哪个容器
+        from:
+          type: string
+          description: pod_image_changed：之前的镜像；空串 = 没见过之前的（主控启动时只知道与模板不一致）
+        to:
+          type: string
+          description: pod_image_changed：现在的镜像
+        template:
+          type: string
+          description: pod_image_changed：模板里同名容器的镜像；比不了模板（滚动更新中、属主这一轮没采到等）时没有
+        restored:
+          type: boolean
+          description: pod_image_changed：换回了模板写的镜像
         usualAtRelease:
           type: object
           description: rollout：发布那一刻工作负载背后各链路服务（键为服务名）平时的范围，发布前后的对比按它判变没变坏；记这一项之前的发布没有；为空对象表示当时认不出背后的服务
@@ -19111,6 +19127,8 @@ components:
       - evidence.others_ok
       - evidence.pod_deletion
       - evidence.pod_terminating
+      - evidence.pod_image
+      - evidence.pod_image_drift
       - evidence.pod_being_deleted
       - kv.memory_limit
       - kv.memory_request
