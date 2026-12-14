@@ -3,6 +3,7 @@
 /**
  * 日志正文（要 logs.read）：最新的在上面，点一行展开看服务、来源、所在请求与字段；「加载更早的」按后端给的下一页往前翻（到上限为止）。
  * 展开一行或往前翻时列表暂停刷新（时间窗按后端给的起止固定住），顶上写明并给「回到最新」。
+ * 暂停时显示的还是上一组条件的占位结果（waiting）：不显示它，先显示加载中，等这组条件的结果回来。
  */
 import { useState } from "react";
 import { rowTime } from "@/ui/format/time";
@@ -12,7 +13,7 @@ import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { fill } from "@/ui/format/template";
 import { grouped } from "@/ui/format/number";
-import { Btn, Tag } from "@/ui/primitives/basic";
+import { Btn, Skeleton, Tag } from "@/ui/primitives/basic";
 import { logLevelTone } from "@/ui/logs/log-level";
 import { Kv } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
@@ -52,11 +53,13 @@ type Pages = InfiniteData<LogQueryResult, unknown>;
 
 /**
  * paused：暂停时这段时间的终点（后端给的 window.to），实时时为 null。
+ * waiting：点了暂停、这组条件的结果还没回来（列表里是上一组条件的占位结果，不显示）。
  * onPause：展开一行时先暂停（已暂停时不做什么）；onMore：往前翻一页（实时时先暂停再翻）；onResume：回到最新
  */
 export function LogList({
   query,
   paused,
+  waiting,
   onPause,
   onMore,
   onResume,
@@ -64,6 +67,7 @@ export function LogList({
 }: {
   query: UseInfiniteQueryResult<Pages>;
   paused: string | null;
+  waiting: boolean;
   onPause: () => void;
   onMore: () => void;
   onResume: () => void;
@@ -82,7 +86,7 @@ export function LogList({
       </section>
     );
   }
-  const pages = query.data?.pages ?? [];
+  const pages = waiting ? [] : (query.data?.pages ?? []);
   const rows = pages.flatMap((p) => p.logs);
   const first = pages[0];
   const last = pages[pages.length - 1];
@@ -101,26 +105,34 @@ export function LogList({
           <Btn small onClick={() => { setOpen(null); onResume(); }}>{s.list.resume}</Btn>
         </div>
       )}
-      <QueryBlock signal="logs" query={query} requireCluster isEmpty={(d) => d.pages[0].logs.length === 0} empty={s.list.empty}>
-        {() => (
-          <>
-            {rows.map((e, i) => {
-              const key = `${e.timestamp}-${e.spanId}-${i}`;
-              const toggle = () => {
-                if (open !== key) onPause();
-                setOpen(open === key ? null : key);
-              };
-              return <Row key={key} e={e} open={open === key} onToggle={toggle} withDate={withDate} />;
-            })}
-            {(query.hasNextPage || (paused === null && first?.nextOffset != null)) && (
-              <div className="card-bd">
-                <Btn small onClick={onMore} disabled={query.isFetchingNextPage}>{s.list.more}</Btn>
-              </div>
-            )}
-            {capped && <div className="card-bd mut2 sm">{fill(s.list.capped, { max: grouped(last.maxRows ?? rows.length) })}</div>}
-          </>
-        )}
-      </QueryBlock>
+      {waiting ? (
+        <div className="card-bd" aria-busy="true" aria-label={t.ui.states.loading}>
+          <Skeleton width="40%" />
+          <Skeleton width="100%" />
+          <Skeleton width="80%" />
+        </div>
+      ) : (
+        <QueryBlock signal="logs" query={query} requireCluster isEmpty={(d) => d.pages[0].logs.length === 0} empty={s.list.empty}>
+          {() => (
+            <>
+              {rows.map((e, i) => {
+                const key = `${e.timestamp}-${e.spanId}-${i}`;
+                const toggle = () => {
+                  if (open !== key) onPause();
+                  setOpen(open === key ? null : key);
+                };
+                return <Row key={key} e={e} open={open === key} onToggle={toggle} withDate={withDate} />;
+              })}
+              {(query.hasNextPage || (paused === null && first?.nextOffset != null)) && (
+                <div className="card-bd">
+                  <Btn small onClick={onMore} disabled={query.isFetchingNextPage}>{s.list.more}</Btn>
+                </div>
+              )}
+              {capped && <div className="card-bd mut2 sm">{fill(s.list.capped, { max: grouped(last.maxRows ?? rows.length) })}</div>}
+            </>
+          )}
+        </QueryBlock>
+      )}
     </section>
   );
 }
