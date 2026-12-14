@@ -228,7 +228,8 @@ func (s *PlanService) rollback(plan *model.ActionPlan, resumed bool) {
 
 // adopt 没人接着跑的「执行中」（停机打断、或重启前留下的）：先占执行权（本进程正在批准或等结果的占不到，不碰），
 // 再从库里重读——列表取出之后原来的任务可能已经做完、放掉了执行权，只接仍在执行中的。然后看对象现值：
-// 重启这类不能重复、也不看现值的 → 进观察；已是目标值 → 进观察；还是原值且能重复下发 → 重新下发；
+// 重启这类不能重复、也不看现值的 → 按上一条指令的结果记失败或进观察（见 adoptRestart）；已是目标值 → 进观察；
+// 还不是目标值 → 先核对上一条指令的结果、托管与原值再决定重发、进观察还是停下等人看（见 adoptNotYetApplied）；
 // 读不到方案或快照、或这一轮没有能拿来核对的数据（见 judgeable）→ 下一轮再看
 func (s *PlanService) adopt(ctx context.Context, id string) {
 	if !s.markRunning(id) {
@@ -262,7 +263,7 @@ func (s *PlanService) adopt(ctx context.Context, id string) {
 		return
 	}
 	if plan.Change.Kind == model.ChangeRestart {
-		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, "", model.PlanCodeResumed)
+		s.adoptRestart(plan)
 		return
 	}
 	if !judgeable(snap, s.now(), plan.Change.Target) {
@@ -275,8 +276,7 @@ func (s *PlanService) adopt(ctx context.Context, id string) {
 	case !known:
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
 	default:
-		log.Info("重新下发重启前没做完的方案", "plan", plan.ID)
-		handedOff = s.relaunch(plan)
+		handedOff = s.adoptNotYetApplied(plan, snap)
 	}
 }
 

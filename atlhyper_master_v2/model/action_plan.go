@@ -57,6 +57,11 @@ const (
 	// PlanCodeRestartUnconfirmed 重启的观察期满、服务指标达标，但重启有没有执行没法确认（没有执行回执，也没看到下发之后新起的 Pod）：
 	// 不把效果记在这次重启上，状态记失败
 	PlanCodeRestartUnconfirmed = "restart_unconfirmed"
+	// PlanCodeResumeUnverified 主控重启后接手：上一条指令有没有执行查不清（指令历史查不到或结果不明，宽限期内也没等到），
+	// 对象还不是方案设的值：没有重发，记失败等人看
+	PlanCodeResumeUnverified = "resume_unverified"
+	// PlanCodeResumeManaged 主控重启后接手：对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，重发会被改回：没有重发，记失败等人看
+	PlanCodeResumeManaged = "resume_managed"
 	// PlanCodeProfileCaptured 抓剖析：抓到了
 	PlanCodeProfileCaptured = "profile_captured"
 	// PlanCodeProfileUnreached 抓剖析：连不上剖析端口或超时

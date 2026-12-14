@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/command"
 )
 
 // interleaveRepo 在批准把方案写成「执行中」（事务已提交）之后插一段动作：
@@ -266,7 +267,7 @@ func TestPlan_AdoptNeedsFreshState(t *testing.T) {
 			} else {
 				id = h.propose(t, scaleChange(3)).ID
 			}
-			h.planInState(t, id, model.PlanProposed, model.PlanExecuting)
+			h.orphanExecuting(t, id, command.StatusTimeout)
 			h.setSnap(takenAt(deploySnap(2, "512Mi"), h.clock, false))
 			base := h.svc.repo
 			h.svc.repo = &adoptReadFaultRepo{ActionPlanRepository: base, readErr: !capture, writeErr: capture}
@@ -311,12 +312,12 @@ func TestPlan_AdoptReleasesExecutionRight(t *testing.T) {
 			s.Deployments = nil
 			return s
 		}, false, model.PlanFailed},
-		{"重新下发没入队：下一轮再试", scaleChange(3), func(h *harness) *cluster.ClusterSnapshot { return takenAt(deploySnap(2, "512Mi"), h.clock, false) }, true, model.PlanExecuting},
+		{"重新下发没入队：记没下发", scaleChange(3), func(h *harness) *cluster.ClusterSnapshot { return takenAt(deploySnap(2, "512Mi"), h.clock, false) }, true, model.PlanFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)
 			p := h.propose(t, tc.change)
-			h.planInState(t, p.ID, model.PlanProposed, model.PlanExecuting)
+			h.orphanExecuting(t, p.ID, command.StatusTimeout)
 			h.setSnap(tc.snap(h))
 			if tc.createErr {
 				h.cmds.createErr = errors.New("入队被拒")

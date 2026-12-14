@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/command"
 )
 
 // takenAt 快照在 at 取的、这几类这一轮没采到：unavailable = 已留空（列表清空），否则沿用上一轮（列表照旧）
@@ -337,7 +338,7 @@ func TestPlan_AdoptWaitsForCollectedData(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			h := newHarness(t)
 			p := h.propose(t, memChange("1Gi"))
-			h.planInState(t, p.ID, model.PlanProposed, model.PlanExecuting)
+			h.orphanExecuting(t, p.ID, command.StatusTimeout) // 上一条确定没执行：采到后才可以重发
 			at := h.clock.Add(time.Minute)
 			h.setSnap(c.snap(at))
 			h.tickAt(at)

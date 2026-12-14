@@ -524,13 +524,18 @@ func (s *PlanService) settle(id, cmdID string, err error) {
 	}
 }
 
-// relaunch 重启前没做完、对象还是原值的方案：用新的指令编号重新下发（以 atlhyper 的名义）。
-// 入队了返回 true（执行权交给 await）；没入队返回 false，执行权仍在调用方
+// relaunch 重启前没做完、上一条指令确定没执行、对象还是原值的方案：用新的指令编号重新下发（以 atlhyper 的名义）。
+// 下发前先记一步「接着做」带上新的指令编号（写不进就不发）：再重启时能按这个编号查到这一次。
+// 入队了返回 true（执行权交给 await）；没入队记没下发（集群没有改动），返回 false，执行权仍在调用方
 func (s *PlanService) relaunch(plan *model.ActionPlan) bool {
 	cmdID := uuid.NewString()
+	if !s.transition(plan.ID, model.PlanExecuting, model.PlanExecuting, actorSystem, cmdID, model.PlanCodeResumed) {
+		return false
+	}
 	if err := s.issue(s.ctx, refOf(plan), plan.Change, cmdID, 0); err != nil {
 		if s.ctx.Err() == nil {
-			log.Warn("重新下发没能入队，下一轮再试", "plan", plan.ID, "err", err)
+			log.Warn("重新下发没能入队，记没下发", "plan", plan.ID, "err", err)
+			s.settleStep(plan.ID, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeNotIssued)
 		}
 		return false
 	}
