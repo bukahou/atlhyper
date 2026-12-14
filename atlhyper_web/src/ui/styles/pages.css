@@ -170,6 +170,9 @@
 /* ---------- 服务 ---------- */
 .dep{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(40px,1fr) 64px;align-items:center;gap:12px;height:32px;font-size:13px}
 .dep em{font:400 12.5px var(--f-mono);font-style:normal;color:var(--fg2);text-align:right}
+.dep-facts{display:flex;flex-wrap:wrap;gap:2px 12px;margin:-4px 0 6px 18px;font-variant-numeric:tabular-nums}
+.dep-facts .dep-callee{color:var(--fg4)}
+.dep-facts .dep-note{flex-basis:100%;margin:0} .dep-facts .dep-note.warn{color:var(--warn)}
 .deps h3,.mapside h3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em;margin:12px 0 4px}
 .deps h3:first-child{margin-top:4px}
 .mapside{display:flex;flex-direction:column;gap:6px;align-self:start}

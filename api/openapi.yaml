@@ -16869,8 +16869,13 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, workload, series, operations, callers, callees, entryHosts, events, latencyTarget, abnormal, ranges, usage]
+      required: [service, workload, series, operations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, usage]
       properties:
+        calleesUnresolved:
+          $ref: '#/components/schemas/ServiceCallsUnresolved'
+        callsTruncated:
+          type: boolean
+          description: 调用一侧的聚合这一轮到了行数上限，调用少的那些没有取到
         entryHosts:
           type: array
           description: 转到这个服务的对外入口（域名，排序；与延迟目标线同一套对应规则）；不是入口背后的服务时为空数组
@@ -17149,7 +17154,11 @@ components:
     ServiceCall:
       type: object
       additionalProperties: false
-      required: [name, namespace, type, rps, avgMs, errorPct, timeSharePct]
+      description: |
+        一条调用。rps / avgMs / errorPct / p95Ms / timeSharePct 按 basis 那一方的记录算：
+        caller = 调用方自己记的出站段（被调方连不上、回包丢了也算失败）；callee = 只有被调方记的（旧版 Agent，
+        或调用方的出站段上没写对端），调用失败可能漏算。服务调数据库一律是 caller。
+      required: [name, namespace, type, rps, avgMs, errorPct, p95Ms, timeSharePct, basis, calleeCalls, calleeErrorPct, calleeP95Ms, mismatch]
       properties:
         name:
           type: string
@@ -17165,9 +17174,52 @@ components:
           type: number
         errorPct:
           type: number
+        p95Ms:
+          type: number
         timeSharePct:
           type: number
           description: 只对 callees 有意义：它处理请求的时间里花在这个下游上的占比（0–100）
+        basis:
+          $ref: '#/components/schemas/CallBasis'
+        calleeCalls:
+          type: integer
+          nullable: true
+          description: 被调方自己记到的这条调用的次数（basis 为 caller、被调方有链路数据时才有；一次都没记到时为 0）；没有可对照的记录时为 null
+        calleeErrorPct:
+          type: number
+          nullable: true
+          description: 被调方自己记的错误率；calleeCalls 为 null 或 0 时为 null
+        calleeP95Ms:
+          type: number
+          nullable: true
+          description: 被调方自己记的 P95；calleeCalls 为 null 或 0 时为 null
+        mismatch:
+          $ref: '#/components/schemas/CallMismatch'
+    CallBasis:
+      type: string
+      enum: [caller, callee]
+      description: 调用的数按谁的记录算：caller = 调用方自己记的出站段；callee = 只有被调方记的（调用失败可能漏算）
+    CallMismatch:
+      type: string
+      enum: ["", not_reached, response_lost]
+      description: |
+        调用方与被调方的记录对不上时的说法码（后端判，页面按码取说法）：
+        not_reached = 调用方失败多、被调方几乎没有记录（请求可能没到被调方）；
+        response_lost = 被调方记到了且多数成功、调用方却失败（回包可能没回来）；
+        空串 = 对得上，或没有可对照的被调方记录
+    ServiceCallsUnresolved:
+      type: object
+      additionalProperties: false
+      description: 它调用的、认不出是哪个服务的对端（主机不是 K8s Service 的 DNS 形态、快照里没有那个 Service、只有 IP，或出站段上没写对端）；这些调用不在 callees 里
+      required: [peers, calls, errorPct]
+      properties:
+        peers:
+          type: integer
+          description: 几个不同的对端（按主机，没有主机按 peer.service）
+        calls:
+          type: integer
+        errorPct:
+          type: number
     K8sDeploymentItem:
       type: object
       additionalProperties: false

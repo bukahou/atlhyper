@@ -8,6 +8,7 @@ export type ServiceListView = components["schemas"]["ServiceListView"];
 export type ServiceRow = components["schemas"]["ServiceRow"];
 export type ServiceDetailView = components["schemas"]["ServiceDetailView"];
 export type ServiceCall = components["schemas"]["ServiceCall"];
+export type ServiceCallsUnresolved = components["schemas"]["ServiceCallsUnresolved"];
 export type ServiceMapView = components["schemas"]["ServiceMapView"];
 export type ServiceMapNode = ServiceMapView["nodes"][number];
 

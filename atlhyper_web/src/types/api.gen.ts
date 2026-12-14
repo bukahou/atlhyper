@@ -8138,6 +8138,9 @@ export interface components {
             pct: number;
         };
         ServiceDetailView: {
+            calleesUnresolved: components["schemas"]["ServiceCallsUnresolved"];
+            /** @description 调用一侧的聚合这一轮到了行数上限，调用少的那些没有取到 */
+            callsTruncated: boolean;
             /** @description 转到这个服务的对外入口（域名，排序；与延迟目标线同一套对应规则）；不是入口背后的服务时为空数组 */
             entryHosts: string[];
             /** @description 每项有基线的指标平时的范围，按指标名排序 */
@@ -8262,6 +8265,11 @@ export interface components {
                 tone: "ok" | "warn" | "crit" | "unknown";
             }[];
         };
+        /**
+         * @description 一条调用。rps / avgMs / errorPct / p95Ms / timeSharePct 按 basis 那一方的记录算：
+         *     caller = 调用方自己记的出站段（被调方连不上、回包丢了也算失败）；callee = 只有被调方记的（旧版 Agent，
+         *     或调用方的出站段上没写对端），调用失败可能漏算。服务调数据库一律是 caller。
+         */
         ServiceCall: {
             name: string;
             /** @description 数据库等非服务节点为空串 */
@@ -8271,8 +8279,37 @@ export interface components {
             rps: number;
             avgMs: number;
             errorPct: number;
+            p95Ms: number;
             /** @description 只对 callees 有意义：它处理请求的时间里花在这个下游上的占比（0–100） */
             timeSharePct: number;
+            basis: components["schemas"]["CallBasis"];
+            /** @description 被调方自己记到的这条调用的次数（basis 为 caller、被调方有链路数据时才有；一次都没记到时为 0）；没有可对照的记录时为 null */
+            calleeCalls: number | null;
+            /** @description 被调方自己记的错误率；calleeCalls 为 null 或 0 时为 null */
+            calleeErrorPct: number | null;
+            /** @description 被调方自己记的 P95；calleeCalls 为 null 或 0 时为 null */
+            calleeP95Ms: number | null;
+            mismatch: components["schemas"]["CallMismatch"];
+        };
+        /**
+         * @description 调用的数按谁的记录算：caller = 调用方自己记的出站段；callee = 只有被调方记的（调用失败可能漏算）
+         * @enum {string}
+         */
+        CallBasis: "caller" | "callee";
+        /**
+         * @description 调用方与被调方的记录对不上时的说法码（后端判，页面按码取说法）：
+         *     not_reached = 调用方失败多、被调方几乎没有记录（请求可能没到被调方）；
+         *     response_lost = 被调方记到了且多数成功、调用方却失败（回包可能没回来）；
+         *     空串 = 对得上，或没有可对照的被调方记录
+         * @enum {string}
+         */
+        CallMismatch: "" | "not_reached" | "response_lost";
+        /** @description 它调用的、认不出是哪个服务的对端（主机不是 K8s Service 的 DNS 形态、快照里没有那个 Service、只有 IP，或出站段上没写对端）；这些调用不在 callees 里 */
+        ServiceCallsUnresolved: {
+            /** @description 几个不同的对端（按主机，没有主机按 peer.service） */
+            peers: number;
+            calls: number;
+            errorPct: number;
         };
         K8sDeploymentItem: {
             name: string;

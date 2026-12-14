@@ -81,6 +81,10 @@ type ServiceDetailView struct {
 	// Callers 谁调用它（按每秒调用数）；Callees 它调用谁（按时间占比）
 	Callers []ServiceCall `json:"callers"`
 	Callees []ServiceCall `json:"callees"`
+	// CalleesUnresolved 它调用的、认不出是哪个服务的对端（不在 callees 里）
+	CalleesUnresolved ServiceCallsUnresolved `json:"calleesUnresolved"`
+	// CallsTruncated 调用一侧的聚合这一轮到了行数上限，调用少的那些没有取到
+	CallsTruncated bool `json:"callsTruncated"`
 	// Events 工作负载、它的 ReplicaSet 与 Pod 的 K8s 事件，新的在前
 	Events []EventLog `json:"events"`
 	// Abnormal 概览「不正常的指标」：引擎按基线判出的异常（值已换成显示单位）；没有时为空数组
@@ -194,8 +198,46 @@ type ServiceCall struct {
 	RPS       float64 `json:"rps"`
 	AvgMs     float64 `json:"avgMs"`
 	ErrorPct  float64 `json:"errorPct"`
+	P95Ms     float64 `json:"p95Ms"`
 	// TimeSharePct 只有 callees 有意义：它处理请求的时间里花在这个下游上的占比（0–100）
 	TimeSharePct float64 `json:"timeSharePct"`
+	// Basis 上面几个数按谁的记录算：CallBasisCaller（调用方记的出站段）/ CallBasisCallee（只有被调方记的，调用失败可能漏算）
+	Basis string `json:"basis"`
+	// CalleeCalls 被调方自己记到的这条调用的次数（Basis 为 caller、被调方有链路数据时才有；被调方一次都没记到时为 0）；
+	// 没有可对照的记录时为 null
+	CalleeCalls *int64 `json:"calleeCalls"`
+	// CalleeErrorPct / CalleeP95Ms 被调方自己记的错误率与 P95；CalleeCalls 为 null 或 0 时为 null
+	CalleeErrorPct *float64 `json:"calleeErrorPct"`
+	CalleeP95Ms    *float64 `json:"calleeP95Ms"`
+	// Mismatch 两边对不上时的说法码（CallMismatch*）；对得上或没法对照时为空串
+	Mismatch string `json:"mismatch"`
+}
+
+// 一条调用边的数按谁的记录算
+const (
+	CallBasisCaller = "caller" // 调用方自己记的出站段（被调方连不上、回包丢了也算失败）
+	CallBasisCallee = "callee" // 只有被调方记的（旧版 Agent，或调用方没有带对端的出站段）
+)
+
+// 调用方与被调方的记录对不上时的说法码（callgraph 判，页面只按码取说法）
+const (
+	CallMismatchNotReached   = "not_reached"   // 调用方失败多、被调方几乎没有记录：请求可能没到被调方
+	CallMismatchResponseLost = "response_lost" // 被调方记到了、多数成功，调用方却失败：回包可能没回来
+)
+
+// 判对不上的门槛：调用方失败至少 CallMismatchMinFailures 次，且被调方记的失败不到调用方的 CallMismatchRatio；
+// 再按被调方记到的次数是否不到调用方的 CallMismatchRatio 分成没到被调方 / 回包没回来
+const (
+	CallMismatchMinFailures = 5
+	CallMismatchRatio       = 0.5
+)
+
+// ServiceCallsUnresolved 它调用的、认不出是哪个服务的对端（主机不是 K8s Service 的 DNS 形态、快照里没有那个 Service、只有 IP，
+// 或出站段上没写对端）：这些调用不在 callees 里，只给个数
+type ServiceCallsUnresolved struct {
+	Peers    int     `json:"peers"`
+	Calls    int64   `json:"calls"`
+	ErrorPct float64 `json:"errorPct"`
 }
 
 // 依赖图的层（从左到右）

@@ -114,6 +114,18 @@ export const servicesZh = {
       fromEntryToo: "另有请求从对外入口进来：",
       entrySep: "、",
       mapLink: "依赖图",
+      // 一条调用的数：以调用方记的为准，被调方自己记的另一小格；两边对不上时后端给码
+      figures: "错误 {err}% · P95 {p95}",
+      callee: "被调方记的：错误 {err}% · P95 {p95}",
+      calleeNone: "被调方没有记到这些调用",
+      calleeUntraced: "被调方没有链路数据，没法对照",
+      basisCallee: "按被调方记录算，调用失败可能漏算",
+      mismatch: {
+        not_reached: "调用方记到的失败，被调方几乎没有记录：请求可能没到被调方。",
+        response_lost: "被调方记到了这些请求且多数成功，调用方却失败了：回包可能没回来。",
+      },
+      unresolved: "另有 {peers} 个认不出是哪个服务的对端（{calls} 次调用，错误 {err}%），不在上面。",
+      truncated: "调用关系太多，这一轮只取了调用次数多的那些。",
     },
     operations: { title: "接口", count: "{count} 个 · 按 P95 从慢到快", top: "最慢的 {count} 个", all: "全部接口", empty: "这段时间没有接口数据。" },
     events: { title: "K8s 事件", all: "全部 K8s 事件", empty: "现在没有这个服务的事件。", noWorkload: "认不出这个服务的工作负载，没法取它的事件。" },

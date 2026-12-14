@@ -75,9 +75,11 @@ func TestServiceDetail_Responses(t *testing.T) {
 			P99Band: &model.ServiceMetricRange{Metric: "apm_p99_latency", Unit: "ms", Baseline: 30, Low: 20, High: 40, Samples: 500, LearnAfter: 100}},
 		Usage:      model.ServiceUsage{CPU: &model.ServiceUsageTop{Pod: "checkout-0", Pct: 20}, Memory: &model.ServiceUsageTop{Pod: "checkout-1", Pct: 97.7}, TightPct: 95},
 		Operations: []model.ServiceOperation{{Name: "POST /checkout", RPS: 3, P95Ms: 410}},
-		Callers:    []model.ServiceCall{{Name: "gateway", Namespace: "shop", Type: "service", RPS: 3}},
-		EntryHosts: []string{"shop.example.com"},
-		Callees:    []model.ServiceCall{{Name: "postgresql:inventory", Type: "database", RPS: 9, AvgMs: 4, TimeSharePct: 38}},
+		Callers: []model.ServiceCall{{Name: "gateway", Namespace: "shop", Type: "service", RPS: 3, ErrorPct: 30, P95Ms: 10004, Basis: model.CallBasisCaller,
+			CalleeCalls: int64Ptr(98), CalleeErrorPct: fptr(0), CalleeP95Ms: fptr(27.1), Mismatch: model.CallMismatchResponseLost}},
+		EntryHosts:        []string{"shop.example.com"},
+		Callees:           []model.ServiceCall{{Name: "postgresql:inventory", Type: "database", RPS: 9, AvgMs: 4, TimeSharePct: 38, Basis: model.CallBasisCaller}},
+		CalleesUnresolved: model.ServiceCallsUnresolved{Peers: 2, Calls: 40, ErrorPct: 7.5},
 		Events: []model.EventLog{{ClusterID: "c1", Category: "Warning", EventTime: "2026-12-01T00:00:00Z", Kind: "Pod", Message: "Readiness probe failed",
 			Name: "checkout-1", Namespace: "shop", Node: "node-a", Source: "kubelet", Count: 3, Reason: "Unhealthy", Severity: model.EventSeverityWarning, Time: "2026-12-01T00:00:00Z"}},
 	}
@@ -166,3 +168,5 @@ func TestServicesList_FollowsWindow(t *testing.T) {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 }
+
+func int64Ptr(v int64) *int64 { return &v }
