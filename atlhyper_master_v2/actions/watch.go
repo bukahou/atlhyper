@@ -108,7 +108,11 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeTooFewRequests)
 	default: // 没达标
 		if plan.Reversible && plan.Before != nil {
-			s.transition(plan.ID, model.PlanWatching, model.PlanRollingBack, actorSystem, "", model.PlanCodeCriteriaNotMet)
+			// 「改回去中」写成了才下发：写不进的这一轮不发（下一轮还在观察中，重判后再写）；
+			// 影响 0 行 = 已被别处改成别的状态，以库里的为准，不发
+			if !s.transition(plan.ID, model.PlanWatching, model.PlanRollingBack, actorSystem, "", model.PlanCodeCriteriaNotMet) {
+				return
+			}
 			plan.Status = model.PlanRollingBack
 			s.rollback(plan, false)
 			return
