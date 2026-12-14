@@ -64,8 +64,8 @@ func TestBackgroundTrigger_NodeGroupInvestigatedOnce(t *testing.T) {
 		bt.processSync(triggerEvent{IncidentID: row.ID, Severity: row.Severity, Trigger: TriggerIncidentCreated})
 	}
 	bt.processSync(triggerEvent{IncidentID: "inc-node", Severity: "high", Trigger: TriggerIncidentCreated})
-	if svc.callCount != 1 {
-		t.Fatalf("只调查节点那一起：调了 %d 次", svc.callCount)
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("只调查节点那一起：调了 %d 次", svc.callCount.Load())
 	}
 	skips := 0
 	for _, a := range repo.added {

@@ -89,8 +89,8 @@ func TestBackgroundTrigger_RecurrenceSkipsReinvestigation(t *testing.T) {
 	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
 
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerStateEscalated, Recurrence: 1})
-	if svc.callCount != 0 {
-		t.Fatalf("刚自动调查过：不应再调模型（调了 %d 次）", svc.callCount)
+	if svc.callCount.Load() != 0 {
+		t.Fatalf("刚自动调查过：不应再调模型（调了 %d 次）", svc.callCount.Load())
 	}
 	if len(repo.added) != 1 || repo.added[0].EventType != aiops.TimelineInvestigationSkipped {
 		t.Fatalf("时间线记一条：%+v", repo.added)
@@ -105,8 +105,8 @@ func TestBackgroundTrigger_RecurrenceSkipsReinvestigation(t *testing.T) {
 	repo.entities = append(makeTestEntities(), &database.AIOpsIncidentEntity{IncidentID: inc.ID, EntityKey: "default/pod/api-new"})
 	bt.seen = map[string]time.Time{}
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerStateEscalated, Recurrence: 2})
-	if svc.callCount != 1 || len(repo.added) != 1 {
-		t.Fatalf("成员变多照常查：调了 %d 次、时间线 %d 条", svc.callCount, len(repo.added))
+	if svc.callCount.Load() != 1 || len(repo.added) != 1 {
+		t.Fatalf("成员变多照常查：调了 %d 次、时间线 %d 条", svc.callCount.Load(), len(repo.added))
 	}
 	if n := len(reports.saved); n != 1 || reports.saved[0].IncidentSeverity != inc.Severity || reports.saved[0].IncidentMembers != 4 {
 		t.Errorf("报告记下调查时的严重度与成员数：%+v", reports.saved)
@@ -123,8 +123,8 @@ func TestBackgroundTrigger_FirstEscalationNotThrottled(t *testing.T) {
 	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[string]time.Time{}}
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerStateEscalated})
-	if svc.callCount != 1 || len(repo.added) != 0 {
-		t.Errorf("没复发过：照常查（调了 %d 次、时间线 %d 条）", svc.callCount, len(repo.added))
+	if svc.callCount.Load() != 1 || len(repo.added) != 0 {
+		t.Errorf("没复发过：照常查（调了 %d 次、时间线 %d 条）", svc.callCount.Load(), len(repo.added))
 	}
 }
 

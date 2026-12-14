@@ -100,8 +100,8 @@ func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
 	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
 	bt.processSync(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: TriggerIncidentCreated})
 	bt.processSync(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: TriggerStateEscalated})
-	if svc.callCount != 0 {
-		t.Fatalf("主体在名单里的不自动调查（调了 %d 次）", svc.callCount)
+	if svc.callCount.Load() != 0 {
+		t.Fatalf("主体在名单里的不自动调查（调了 %d 次）", svc.callCount.Load())
 	}
 	if len(repo.added) != 1 || repo.added[0].EventType != aiops.TimelineInvestigationSkipped {
 		t.Fatalf("时间线记一条：%+v", repo.added)
@@ -123,7 +123,7 @@ func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
 	e2.SetTestTools(hiddenList)
 	bt2 := &backgroundTrigger{enricher: e2, seen: map[string]time.Time{}}
 	bt2.processSync(triggerEvent{IncidentID: "inc-s", Severity: "critical", Trigger: TriggerIncidentCreated})
-	if svc2.callCount == 0 {
+	if svc2.callCount.Load() == 0 {
 		t.Fatal("名单外的应照常自动调查")
 	}
 	for _, row := range repo2.added {
