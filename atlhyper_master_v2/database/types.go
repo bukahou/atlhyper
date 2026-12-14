@@ -618,10 +618,11 @@ type AIOpsIncidentQueryOpts struct {
 	ClusterID string
 	State     string
 	Severity  string
-	From      time.Time
-	To        time.Time
-	Limit     int
-	Offset    int
+	// From / To 按开始时间切，左闭右开 [From, To)；零值不限
+	From   time.Time
+	To     time.Time
+	Limit  int
+	Offset int
 	// ExcludeLinked 不列出归到过源头下的受影响事件（拓扑归并的折叠视图；解除了的也算），
 	// 也不列出同一时刻一起出问题那一组里代表以外的几起（折叠到代表下面）
 	ExcludeLinked bool

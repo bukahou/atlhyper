@@ -559,8 +559,9 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		conditions = append(conditions, "started_at >= ?")
 		args = append(args, database.Stamp(opts.From))
 	}
+	// 按开始时间切的周期左闭右开 [From, To)：正好在分界上的事件只算进后一个周期，相邻周期不重复计数
 	if !opts.To.IsZero() {
-		conditions = append(conditions, "started_at <= ?")
+		conditions = append(conditions, "started_at < ?")
 		args = append(args, database.Stamp(opts.To))
 	}
 	const activeStates, resolvedStates = "state IN ('warning', 'incident')", "state IN ('recovery', 'stable')"

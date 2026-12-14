@@ -1255,10 +1255,11 @@ type IncidentQueryOpts struct {
 	ClusterID string
 	State     string
 	Severity  string
-	From      time.Time
-	To        time.Time
-	Limit     int
-	Offset    int
+	// From / To 按开始时间切，左闭右开 [From, To)；零值不限
+	From   time.Time
+	To     time.Time
+	Limit  int
+	Offset int
 	// Grouped 受影响事件不单独列出（折叠到源头的 Impacted 里）
 	Grouped bool
 	// Phase PhaseActive = 进行中（warning / incident）；PhaseResolved = 已恢复（recovery / stable）；空 = 不限
