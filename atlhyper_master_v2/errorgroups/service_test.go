@@ -81,6 +81,8 @@ func (f fakeIncidents) GetIncidents(context.Context, aiops.IncidentQueryOpts) ([
 	return f.list, len(f.list), nil
 }
 
+func (f fakeIncidents) ActiveImpactOwners(context.Context, string) map[string]string { return nil }
+
 type fakeSnaps struct{ snap *cluster.ClusterSnapshot }
 
 func (f fakeSnaps) GetSnapshot(string) (*cluster.ClusterSnapshot, error) { return f.snap, nil }

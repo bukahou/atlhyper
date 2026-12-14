@@ -81,6 +81,12 @@ func (d *errorGroupDialect) AddToEpisode(clusterID, fingerprint string, startedA
 		[]any{n, clusterID, fingerprint, utcStamp(startedAt)}
 }
 
+// FillEpisodeIncident 只补空的：已有事件号的一回不改
+func (d *errorGroupDialect) FillEpisodeIncident(clusterID, fingerprint string, startedAt time.Time, incidentID string) (string, []any) {
+	return `UPDATE error_group_episodes SET incident_id = ? WHERE cluster_id = ? AND fingerprint = ? AND started_at = ? AND incident_id = ''`,
+		[]any{incidentID, clusterID, fingerprint, utcStamp(startedAt)}
+}
+
 func (d *errorGroupDialect) CloseQuietEpisodes(clusterID string, quietSince time.Time) (string, []any) {
 	return `UPDATE error_group_episodes SET ended_at = (
 			SELECT g.last_seen FROM error_groups g WHERE g.cluster_id = error_group_episodes.cluster_id AND g.fingerprint = error_group_episodes.fingerprint)

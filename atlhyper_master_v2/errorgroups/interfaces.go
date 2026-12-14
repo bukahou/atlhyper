@@ -60,6 +60,8 @@ type AgentLister interface {
 // IncidentReader 进行中的事件（aiops.Engine 满足）：一回开始时记下同一时间段的事件
 type IncidentReader interface {
 	GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
+	// ActiveImpactOwners 进行中事件的被连带对象：实体键 → 事件号
+	ActiveImpactOwners(ctx context.Context, clusterID string) map[string]string
 }
 
 // SnapshotReader 集群快照（datahub.Store 满足）：同一段时间被终止的容器
