@@ -86,9 +86,9 @@ type exitCondition struct {
 	minDuration time.Duration
 }
 
-// matchExitCondition 当前状态下第一个满足的出口条件；都不满足返回 nil。
+// matchExitCondition 当前状态下第一个满足的出口条件；都不满足返回 nil（now 为这一轮评估的时刻）。
 // 警告有两个出口，先看恢复再看升级。
-func matchExitCondition(entry *aiops.StateMachineEntry, rFinal float64) *exitCondition {
+func matchExitCondition(entry *aiops.StateMachineEntry, rFinal float64, now time.Time) *exitCondition {
 	switch entry.CurrentState {
 	case aiops.StateHealthy:
 		if rFinal > riskRaised {
@@ -107,9 +107,10 @@ func matchExitCondition(entry *aiops.StateMachineEntry, rFinal float64) *exitCon
 		}
 	case aiops.StateRecovery:
 		if rFinal > riskRaised {
-			if entry.ReachedIncident {
-				return &exitCondition{aiops.StateWarning, 0} // 升级过的事件：复发立即生效
+			if entry.ReachedIncident && !reopensAfterRecovery(entry, recurOnset(entry, now)) {
+				return &exitCondition{aiops.StateWarning, 0} // 升级过的事件：恢复后不久的复发立即生效
 			}
+			// 没升级过的复发，以及升级过的恢复后稳定够久、要另开一起的：与新事件一样持续 raisedHold
 			return &exitCondition{aiops.StateWarning, raisedHold}
 		}
 	}
@@ -130,7 +131,7 @@ func (sm *StateMachine) evaluateSubject(
 		followRoot(entry, risk, now)
 	}
 
-	cond := matchExitCondition(entry, risk.RFinal)
+	cond := matchExitCondition(entry, risk.RFinal, now)
 	if cond == nil {
 		entry.ConditionMetSince, entry.ConditionTarget = 0, ""
 	} else {
@@ -234,6 +235,15 @@ func (sm *StateMachine) transition(
 		"to", to,
 		"rFinal", risk.RFinal,
 	)
+}
+
+// recurOnset 恢复观察中这一次超门槛从什么时候开始：已经在计「回到警告」时取开始计的时刻，否则就是这一轮。
+// 另开一起还是并在同一起按它判（与 transition 里的 onset 同一个时刻）
+func recurOnset(entry *aiops.StateMachineEntry, now time.Time) int64 {
+	if entry.ConditionMetSince != 0 && entry.ConditionTarget == aiops.StateWarning {
+		return entry.ConditionMetSince
+	}
+	return now.Unix()
 }
 
 // reopensAfterRecovery 恢复观察中再出问题时要不要另开一起：按 aiops.RecurRuleOf 只看升级到过「事件中」的事件，与告警条件开的事件同一条规则
