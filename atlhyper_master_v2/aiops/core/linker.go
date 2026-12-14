@@ -74,7 +74,8 @@ func (s *linkState) restore(links []aiops.IncidentLink) {
 	}
 }
 
-// updateLinks 本轮评估之后对本集群的活跃事件归组，变化落库并发布
+// updateLinks 本轮评估之后对本集群的活跃事件归组，变化落库并发布。
+// 候选 = 状态机的活跃条目 + 引擎外（告警条件、自带检测）开的、还在进行的事件（只能挂到别人下面）
 func (e *engine) updateLinks(clusterID string, subjects map[string]string, now time.Time) {
 	if e.sm == nil || e.incidentStore == nil || e.corr == nil {
 		return
@@ -83,7 +84,9 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 	if graph == nil {
 		return
 	}
-	candidates := linkCandidates(e.sm.ActiveIncidents(clusterID), subjectMembers(graph, subjects), now)
+	members := subjectMembers(graph, subjects)
+	candidates := linkCandidates(e.sm.ActiveIncidents(clusterID), members, now)
+	candidates = append(candidates, externalCandidates(e.external.list(clusterID), members)...)
 	changes := e.links.diff(clusterID, grouping.Group(candidates, graph), now)
 	subjectOf := make(map[string]string, len(candidates))
 	for _, c := range candidates {
