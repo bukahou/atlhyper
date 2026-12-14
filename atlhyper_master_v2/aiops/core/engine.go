@@ -466,6 +466,14 @@ func (e *engine) GetIncidentDetail(ctx context.Context, incidentID string) *aiop
 	return detail
 }
 
+// IncidentLinks 见 aiops.Engine
+func (e *engine) IncidentLinks(ctx context.Context, clusterID, incidentID string) (*aiops.IncidentLinkRef, []aiops.IncidentLinkRef) {
+	if e.incidentStore == nil {
+		return nil, nil
+	}
+	return e.incidentStore.IncidentLinks(ctx, clusterID, incidentID)
+}
+
 // GetClusterRiskSeries 集群风险分 since 之后每分钟的点
 func (e *engine) GetClusterRiskSeries(ctx context.Context, clusterID string, since time.Time) ([]aiops.RiskPoint, error) {
 	if e.riskRepo == nil {

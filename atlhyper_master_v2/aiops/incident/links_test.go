@@ -2,6 +2,7 @@ package incident
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -86,4 +87,42 @@ func TestLinks_ListAndDetail(t *testing.T) {
 	if active := s.ActiveLinks(ctx); len(active) != 0 {
 		t.Errorf("解除后不应有有效关联: %+v", active)
 	}
+}
+
+// IncidentLinks 与详情的 root / impacted 同一份：源头那一起给受影响的各起（带路径），受影响的一起给源头；解除之后照样算；无关的为空
+func TestIncidentLinks_SameAsDetail(t *testing.T) {
+	s, _ := openSQLiteStore(t)
+	ctx := context.Background()
+	openIncidentFor(t, s, "inc-root", "shop/deployment/api", transitionEpoch)
+	openIncidentFor(t, s, "inc-svc", "shop/service/api", transitionEpoch.Add(time.Minute))
+	openIncidentFor(t, s, "inc-solo", "other/deployment/x", transitionEpoch.Add(2*time.Minute))
+	path := []aiops.LinkPathStep{{EntityKey: "shop/service/api"}, {EntityKey: "shop/pod/api-1", Edge: "selects"}}
+	s.ApplyLinks(ctx, []aiops.IncidentLink{{ClusterID: "c1", IncidentID: "inc-svc", RootIncidentID: "inc-root", Path: path, At: transitionEpoch.Add(time.Minute)}})
+	s.ApplyLinks(ctx, []aiops.IncidentLink{{ClusterID: "c1", IncidentID: "inc-svc", At: transitionEpoch.Add(5 * time.Minute)}}) // 解除
+
+	for _, id := range []string{"inc-root", "inc-svc", "inc-solo"} {
+		detail := s.GetIncident(ctx, id)
+		root, impacted := s.IncidentLinks(ctx, "c1", id)
+		if mustJSON(t, root) != mustJSON(t, detail.Root) || mustJSON(t, impacted) != mustJSON(t, detail.Impacted) {
+			t.Errorf("%s：IncidentLinks = %s / %s，详情 = %s / %s", id, mustJSON(t, root), mustJSON(t, impacted), mustJSON(t, detail.Root), mustJSON(t, detail.Impacted))
+		}
+	}
+	if _, impacted := s.IncidentLinks(ctx, "c1", "inc-root"); len(impacted) != 1 || impacted[0].IncidentID != "inc-svc" || len(impacted[0].Path) != 2 {
+		t.Errorf("源头的受影响事件：%+v", impacted)
+	}
+	if root, _ := s.IncidentLinks(ctx, "c1", "inc-svc"); root == nil || root.IncidentID != "inc-root" {
+		t.Errorf("受影响的一起的源头：%+v", root)
+	}
+	if root, impacted := s.IncidentLinks(ctx, "c1", "inc-solo"); root != nil || len(impacted) != 0 {
+		t.Errorf("无关的一起：%+v / %+v", root, impacted)
+	}
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
