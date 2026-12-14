@@ -5,19 +5,23 @@ package baseline
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
 // ==================== 确定性异常阈值 ====================
 
 const (
-	apmErrorRateThreshold  = 0.15 // APM error rate > 15%
-	apmP99LatencyThreshold = 5000 // APM P99 > 5000ms
-	logErrorCountThreshold = 500  // 全局 ERROR 日志 > 500 条/5min
+	// apmErrorRatePercent 确定性高错误率：错误率超过 15%（正好等于不算）；判定见 apmErrorRateOver
+	apmErrorRatePercent    = 15
+	apmErrorRateThreshold  = apmErrorRatePercent / 100.0 // 同一个门槛的小数写法（异常结果里的基线与偏离）
+	apmP99LatencyThreshold = 5000                        // APM P99 > 5000ms
+	logErrorCountThreshold = 500                         // 全局 ERROR 日志 > 500 条/5min
 )
 
 // ==================== 指标提取 ====================
@@ -178,8 +182,8 @@ func ExtractOTelDeterministicAnomalies(otel *cluster.OTelSnapshot) []*aiops.Anom
 		key := aiops.EntityKey(svc.Namespace, "service", svc.Name)
 		errorRate := 1 - svc.SuccessRate
 
-		// 高错误率 > 15%
-		if errorRate > apmErrorRateThreshold {
+		// 高错误率：超过 15%
+		if apmErrorRateOver(svc) {
 			results = append(results, &aiops.AnomalyResult{
 				EntityKey:    key,
 				MetricName:   "apm_high_error_rate",
@@ -227,6 +231,23 @@ func ExtractOTelDeterministicAnomalies(otel *cluster.OTelSnapshot) []*aiops.Anom
 	}
 
 	return results
+}
+
+// apmErrorRateOver 错误率是否超过 apmErrorRatePercent。
+// 有次数（请求数、错误数）且与成功率对得上时按次数做整数比较；没有次数（旧 Agent）或对不上时按成功率的万分位整数比较。
+// 成功率是 Agent 四舍五入到四位的，1 - 成功率在浮点里会略大于门槛（3/20 得 0.150000…02），不能直接拿它比
+func apmErrorRateOver(svc apm.APMService) bool {
+	if svc.SpanCount > 0 && countsMatchRate(svc) {
+		return svc.ErrorCount*100 > apmErrorRatePercent*svc.SpanCount
+	}
+	errorBasisPoints := 10000 - int64(math.Round(svc.SuccessRate*10000))
+	return errorBasisPoints > apmErrorRatePercent*100
+}
+
+// countsMatchRate 次数算出的成功率与上报的成功率（四舍五入到四位）一致：不一致说明次数不可信（缺字段）
+func countsMatchRate(svc apm.APMService) bool {
+	fromCounts := 1 - float64(svc.ErrorCount)/float64(svc.SpanCount)
+	return math.Abs(fromCounts-svc.SuccessRate) <= 0.00005+1e-9
 }
 
 // ==================== 评分函数 ====================
