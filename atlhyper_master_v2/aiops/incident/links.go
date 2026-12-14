@@ -123,21 +123,36 @@ func (s *Store) annotateLinks(ctx context.Context, clusterID string, incidents [
 
 // annotateDetailLinks 详情：归到的源头（带路径），以及归到它下面的受影响事件（带路径）
 func (s *Store) annotateDetailLinks(ctx context.Context, detail *aiops.IncidentDetail) {
-	links := s.everLinks(ctx, detail.ClusterID)
-	var children []aiops.IncidentLink
-	for _, link := range links {
+	root, children, impacted := s.linksOf(ctx, detail.ClusterID, detail.ID)
+	if root != nil {
+		detail.Root = root
+		detail.RootIncidentID = root.IncidentID
+	}
+	detail.LinkedCount = children
+	detail.Impacted = impacted
+}
+
+// IncidentLinks 一起事件的归并关系：归到的源头与归到它下面的受影响事件（都带路径与关联时刻），与详情的 root / impacted 同一份
+// （曾经有过的关联，解除了也算）。调查与复盘的上下文、AI 工具都读它
+func (s *Store) IncidentLinks(ctx context.Context, clusterID, incidentID string) (root *aiops.IncidentLinkRef, impacted []aiops.IncidentLinkRef) {
+	root, _, impacted = s.linksOf(ctx, clusterID, incidentID)
+	return root, impacted
+}
+
+// linksOf 见 IncidentLinks；children 是归到它下面的关联条数（含事件已读不到的）
+func (s *Store) linksOf(ctx context.Context, clusterID, incidentID string) (root *aiops.IncidentLinkRef, children int, impacted []aiops.IncidentLinkRef) {
+	var below []aiops.IncidentLink
+	for _, link := range s.everLinks(ctx, clusterID) {
 		switch {
-		case link.IncidentID == detail.ID:
+		case link.IncidentID == incidentID:
 			if refs := s.linkRefs(ctx, []aiops.IncidentLink{{IncidentID: link.RootIncidentID, Path: link.Path, At: link.At}}, true); len(refs) == 1 {
-				detail.Root = &refs[0]
-				detail.RootIncidentID = link.RootIncidentID
+				root = &refs[0]
 			}
-		case link.RootIncidentID == detail.ID:
-			children = append(children, link)
+		case link.RootIncidentID == incidentID:
+			below = append(below, link)
 		}
 	}
-	detail.LinkedCount = len(children)
-	detail.Impacted = s.linkRefs(ctx, children, true)
+	return root, len(below), s.linkRefs(ctx, below, true)
 }
 
 // linkRefs 关联另一端事件的摘要（按 IncidentID 取事件）；withPath 时带上路径与关联时刻。事件读不到的跳过

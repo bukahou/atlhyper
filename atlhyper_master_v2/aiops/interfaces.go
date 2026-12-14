@@ -37,6 +37,10 @@ type Engine interface {
 
 	// GetIncidentDetail 获取事件详情
 	GetIncidentDetail(ctx context.Context, incidentID string) *IncidentDetail
+	// IncidentLinks 一起事件的归并关系：归到的源头与归到它下面的受影响事件（带路径与关联时刻），与 GetIncidentDetail 的 root / impacted 同一份
+	IncidentLinks(ctx context.Context, clusterID, incidentID string) (root *IncidentLinkRef, impacted []IncidentLinkRef)
+	// LinkedRoot 这一起现在归在哪个源头下（引擎这一轮的拓扑归并结果，与通知的源头覆盖同一份）；没归到源头下为空串
+	LinkedRoot(incidentID string) string
 	// GetIncidentSignals 事件里每个成员各自的异常指标（不按信号类型合并；取不到时返回 error）
 	GetIncidentSignals(ctx context.Context, incidentID string) ([]MemberSignal, error)
 

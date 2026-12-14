@@ -65,7 +65,7 @@ func tracesInsight(snap *cluster.ClusterSnapshot, service string) (*model.Insigh
 	if snap.OTel == nil {
 		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(CodeTracesNone, nil)}, nil
 	}
-	o := convert.TraceOverview(snap.OTel.APMServices, snap.OTel.APMTopology, service)
+	o := convert.TraceOverview(snap, snap.OTel.APMServices, snap.OTel.APMTopology, service)
 	if o == nil {
 		return nil, ErrNotFound
 	}

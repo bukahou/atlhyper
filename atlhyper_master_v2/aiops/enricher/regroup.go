@@ -64,6 +64,10 @@ func (e *Enricher) reinvestigateOnRegroup(groupID string) {
 	if e.bgTrigger == nil || e.reportRepo == nil {
 		return
 	}
+	if root := e.linkedRoot(groupID); root != "" {
+		log.Info("代表归到了源头下，调查见源头，不为组员加入重查", "group", groupID, "root", root)
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), recordTimeout)
 	defer cancel()
 	reports, err := e.reportRepo.ListByIncident(ctx, groupID)

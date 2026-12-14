@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/testtools"
 )
 
 // 事件类问题先用事件自己的事实：页面上的阶段（进行中 / 恢复观察 / 已关闭）、处理人与是否按方案恢复、调查结论与把握、方案与结果。
@@ -52,6 +53,11 @@ var recurWithinText = fmt.Sprintf("%d 分钟", model.IncidentRecurWithinSeconds/
 
 // riskPct 风险分写成百分制（与页面同一个写法）
 func riskPct(r float64) int { return int(math.Round(r * 100)) }
+
+// linksFieldText get_incident 里 root / impacted 的说明（与事件详情的同名字段同一份）
+const linksFieldText = "拓扑归并的关系带 root（这一起归到的源头：事件号、主体、阶段、严重度、path 从这一起沿依赖走到源头的路径、linkedAt 归过去的时刻）与 " +
+	"impacted（归到这一起下面的受影响事件，每项同样的字段）：依赖图上走得到、且源头开始不晚于受影响的一起几分钟，AtlHyper 判定为受源头影响；" +
+	"这是按依赖与先后的判定，不是逐条请求的证明。受影响的一起不另外自动调查，原因先看源头。"
 
 // coGroupFieldText 两个查事件的工具里 coGroup 字段的说明
 const coGroupFieldText = "在同一时刻一起出问题的一组里的带 coGroup（id 是组编号、即代表那一起的事件号，representative 这一起是不是代表，size 组里几起，详情另给 members 各起的事件号）：" +
@@ -188,7 +194,7 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 		Name: "get_incident",
 		Refs: func(p incidentDetailParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
 		Description: fmt.Sprintf("一起事件的详情，与事件详情页同一份：阶段、严重度、峰值风险分（0–100）、开始与关闭时间、"+
-			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+
+			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+linksFieldText+
 			"有读调查结论的权限（与事件页的调查同一个）时带调查结论（根因、把握、证实 / 排除 / 还不确定、做过的各步、时间；之后又查了一次没查完的带 lastFailure：原因代码、时间、谁、补充说明），"+
 			"没有时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果，最多 %d 个）。"+
 			"问某起事件的原因、现在怎么样时先用它，已经有的结论与方案不要重查一遍。",
@@ -257,6 +263,7 @@ func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentD
 	out["evidence"] = evidence
 	tl := detail.TimelineView
 	out["timeline"] = tl[max(0, len(tl)-maxIncidentTimeline):]
+	out["root"], out["impacted"] = linksOf(hiddenOf(ctx), detail)
 	if conclusionAllowed(ctx) {
 		out["conclusion"] = fullConclusionOf(ctx, d, detail.ID)
 	} else {
@@ -288,4 +295,22 @@ func plansOf(ctx context.Context, d Deps, detail *aiops.IncidentDetail) any {
 			"approvedBy": pl.ApprovedBy, "approvedAt": pl.ApprovedAt, "steps": pl.Steps})
 	}
 	return out
+}
+
+// linksOf 拓扑归并的源头与受影响事件（与事件详情的 root / impacted 同一份）；另一端的主体在测试工具名单命名空间里的去掉
+func linksOf(l testtools.List, detail *aiops.IncidentDetail) (*aiops.IncidentLinkRef, []aiops.IncidentLinkRef) {
+	visible := func(ref *aiops.IncidentLinkRef) bool {
+		return !incidentHidden(l, &aiops.Incident{Subject: ref.Subject, SubjectNamespace: ref.SubjectNamespace})
+	}
+	root := detail.Root
+	if root != nil && !visible(root) {
+		root = nil
+	}
+	impacted := make([]aiops.IncidentLinkRef, 0, len(detail.Impacted))
+	for i := range detail.Impacted {
+		if visible(&detail.Impacted[i]) {
+			impacted = append(impacted, detail.Impacted[i])
+		}
+	}
+	return root, impacted
 }

@@ -38,6 +38,8 @@ type IncidentPromptContext struct {
 	DetectorTarget string
 	// EntryPath 入口事件：从外面到这个入口经过的组件（自动推的网关一段与集群设置里声明的）；其余事件为空
 	EntryPath string
+	// Links 拓扑归并（依赖链上的源头与受影响的事件）：这一起归到哪个源头下、或哪些事件归到它下面，带判定口径；没有关联为空
+	Links string
 	// CoGroup 归成一组时（同一时刻同一条检测一起触发的，或同一组副本先后出同样的事的）：组里各起的对象、时刻与该怎么看；不在组里为空
 	CoGroup string
 	// NodeResources 事件对象所在节点在这一轮起点前后的内存可用量与 CPU 走势（后端算好的起止、最低 / 最高、走势），
@@ -46,6 +48,9 @@ type IncidentPromptContext struct {
 	// PeerPods 同命名空间、同容器名的其他 Pod 这段时间的状态（重启、被结束的原因、有没有开事件）；没有时为空
 	PeerPods string
 }
+
+// LinksSection 「归并关系」一节的标题（复盘系统提示词按这个名字指它）
+const LinksSection = "归并关系（依赖链上的源头与受影响的事件）"
 
 // resourceMethod 排除某一层之前先看节点走势与同类对象（写在消息里：系统提示词逐字不变，缓存才不失效）
 const resourceMethod = "做法：写「原因未确定」或排除某一层（如「不是节点层面的问题」）之前，先看上面节点的资源走势，" +
@@ -127,6 +132,9 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	}
 	if ctx.CoGroup != "" {
 		content += "## 归成一组的几起事件\n" + ctx.CoGroup + "\n\n"
+	}
+	if ctx.Links != "" {
+		content += "## " + LinksSection + "\n" + ctx.Links + "\n\n"
 	}
 	if ctx.ConditionTarget != "" {
 		content += "## 告警条件盯的对象\n" + ctx.ConditionTarget + "\n\n"

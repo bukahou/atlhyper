@@ -92,7 +92,13 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 		}
 	}
 
-	// 5. Service → Service (calls，来自合成的调用边 callgraph，去重)
+	// 5. 有链路数据的服务（服务清单）都是服务实体：没有调用边、集群里也没有对应 K8s Service 的服务照样在图上，
+	// 它的异常（与服务指标同一拼法：命名空间 + 服务名）才评得到分
+	if otel != nil {
+		addTracedServices(g, snap, otel.APMServices)
+	}
+
+	// 6. Service → Service (calls，来自合成的调用边 callgraph，去重)
 	// 调用方记的出站段为准：被调方这段时间没有自己的段（没起来）时边照样在。调用方须是拓扑里的服务节点（有服务端的段），
 	// 只有被调方记录的边两端都须是拓扑里的服务节点（与原来一致）；两端按命名空间 + 服务名拼实体键，数据库不是服务实体，跳过
 	if otel != nil && otel.APMTopology != nil {
@@ -130,13 +136,13 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 		}
 	}
 
-	// 6. 虚拟实体：logs/global（OTel 日志聚合节点）
+	// 7. 虚拟实体：logs/global（OTel 日志聚合节点）
 	if otel != nil && otel.LogsSummary != nil {
 		logsKey := aiops.EntityKey(aiops.ClusterScope, "logs", "global")
 		g.AddNode(logsKey, "logs", aiops.ClusterScope, "Log Summary", nil)
 	}
 
-	// 7. 定时任务与 Job：没有依赖边，只是确定性信号「Job 失败」的落点；定时任务一直在图里，
+	// 8. 定时任务与 Job：没有依赖边，只是确定性信号「Job 失败」的落点；定时任务一直在图里，
 	// 它名下一个 Pod 都没有时（OnFailure 超限后 Pod 被删）主体仍然在，不会被当成「对象已删除」
 	for i := range snap.CronJobs {
 		cj := &snap.CronJobs[i]
@@ -162,6 +168,42 @@ func matchSelector(selector, labels map[string]string) bool {
 		}
 	}
 	return true
+}
+
+// addTracedServices 把服务清单里还不在图上的服务加成服务实体。按服务名对应规则（cluster.ClusterSnapshot.ResolveService）
+// 与某个 K8s Service 认到同一个工作负载的，那个 K8s Service 已有实体（第 2 步，按链路名合并过），不另成节点：
+// 一个服务只有一个实体，不会因为链路里有两个名字（如改名前后）开两起事件
+func addTracedServices(g *aiops.DependencyGraph, snap *cluster.ClusterSnapshot, services []apm.APMService) {
+	var k8sWorkloads map[string]bool // 「命名空间|工作负载」→ 有 K8s Service 认到它；用到时才算
+	for i := range services {
+		svc := &services[i]
+		if svc.Name == "" {
+			continue
+		}
+		key := aiops.EntityKey(svc.Namespace, "service", svc.Name)
+		if g.Nodes[key] != nil {
+			continue
+		}
+		if k8sWorkloads == nil {
+			k8sWorkloads = k8sServiceWorkloads(snap)
+		}
+		if w := snap.ResolveService(svc.Namespace, svc.Name).WorkloadKey(); w != "" && k8sWorkloads[svc.Namespace+"|"+w] {
+			continue
+		}
+		g.AddNode(key, "service", entityNamespace(svc.Namespace), svc.Name, nil)
+	}
+}
+
+// k8sServiceWorkloads 各 K8s Service 按对应规则认到的工作负载（「命名空间|类型/名字」）；认不出的不列
+func k8sServiceWorkloads(snap *cluster.ClusterSnapshot) map[string]bool {
+	out := map[string]bool{}
+	for i := range snap.Services {
+		svc := &snap.Services[i].Summary
+		if w := snap.ResolveService(svc.Namespace, svc.Name).WorkloadKey(); w != "" {
+			out[svc.Namespace+"|"+w] = true
+		}
+	}
+	return out
 }
 
 // apmServiceNode 按 Id 取 APM 拓扑里的服务节点。不认识的 Id、非服务节点（如数据库）返回 false；

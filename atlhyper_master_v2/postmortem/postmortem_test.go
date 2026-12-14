@@ -346,3 +346,32 @@ func TestPostmortem_TestToolSubjectNotAutoDrafted(t *testing.T) {
 	}
 	s.wg.Wait()
 }
+
+// 按依赖路径归到源头下的一起：不自动起草，复盘位置写在源头那一起（linkedTo）；人仍可以在这一起起草；没归到源头下的照常自动起草
+func TestPostmortem_LinkedMemberNotAutoDrafted(t *testing.T) {
+	member := detail(aiops.StateRecovery, "critical")
+	member.RootIncidentID = "inc-root"
+	dr := &fakeDrafter{}
+	s, _ := newService(t, member, dr, 1)
+	s.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, IncidentID: "inc-1", ReachedIncident: true})
+	s.wg.Wait()
+	p, err := s.Get(context.Background(), "inc-1")
+	if err != nil || dr.calls != 0 || p.Status != model.PostmortemNone || p.LinkedTo != "inc-root" {
+		t.Fatalf("归到源头下的不自动起草、写明复盘在源头：%+v %v calls=%d", p, err, dr.calls)
+	}
+	if _, err := s.Draft(context.Background(), "inc-1", toolbase.Actor{}); err != nil {
+		t.Fatalf("人点起草不受限：%v", err)
+	}
+	s.wg.Wait()
+	if dr.calls != 1 {
+		t.Errorf("人点的起草照常：%d", dr.calls)
+	}
+
+	dr2 := &fakeDrafter{}
+	s2, _ := newService(t, detail(aiops.StateRecovery, "critical"), dr2, 1)
+	s2.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, IncidentID: "inc-1", ReachedIncident: true})
+	s2.wg.Wait()
+	if p, _ := s2.Get(context.Background(), "inc-1"); dr2.calls != 1 || p.LinkedTo != "" {
+		t.Errorf("没归到源头下的照常自动起草：calls=%d %+v", dr2.calls, p)
+	}
+}

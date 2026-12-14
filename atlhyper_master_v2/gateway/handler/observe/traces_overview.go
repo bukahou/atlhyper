@@ -31,14 +31,15 @@ func (h *ObserveHandler) TracesOverview(w http.ResponseWriter, r *http.Request) 
 
 	var services []apm.APMService
 	var topo *apm.Topology
+	// 快照：默认窗口的服务与拓扑都从它取；选了时间段时只用它认调用方记的对端（K8s Service）
+	snap, err := h.querySvc.GetSnapshot(r.Context(), clusterID)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "读取快照失败")
+		return
+	}
 	if window == nil {
-		otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-		if err != nil {
-			handler.WriteError(w, http.StatusInternalServerError, "读取快照失败")
-			return
-		}
-		if otel != nil {
-			services, topo = otel.APMServices, otel.APMTopology
+		if snap != nil && snap.OTel != nil {
+			services, topo = snap.OTel.APMServices, snap.OTel.APMTopology
 		}
 	} else {
 		raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryTraces, command.QueryTracesParams{SubAction: command.TraceListServices, TimeWindow: *window}, ttl)
@@ -60,7 +61,7 @@ func (h *ObserveHandler) TracesOverview(w http.ResponseWriter, r *http.Request) 
 			log.Warn("链路汇总取不到拓扑，最慢的一段留空", "cluster", clusterID, "err", err)
 		}
 	}
-	out := convert.TraceOverview(services, topo, service)
+	out := convert.TraceOverview(snap, services, topo, service)
 	if out == nil {
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个时间窗里没有这个服务的链路")
 		return

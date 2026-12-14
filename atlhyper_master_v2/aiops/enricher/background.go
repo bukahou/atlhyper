@@ -103,6 +103,8 @@ type triggerEvent struct {
 	Trigger    string // TriggerIncidentCreated / TriggerStateEscalated
 	// Recurrence 这起事件复发过几次（大于 0 时按 recurrence_gate 节流）
 	Recurrence int
+	// FromSeverity TriggerSeverityRaised：升档之前的那一档（判断是不是第一次够到深度分析的门槛）
+	FromSeverity string
 }
 
 // newBackgroundTrigger 创建后台触发器
@@ -183,6 +185,11 @@ func (bt *backgroundTrigger) recordTestToolSkip(evt triggerEvent) {
 
 // process 处理单个触发事件
 func (bt *backgroundTrigger) process(evt triggerEvent) {
+	// 严重度升档：只有开立时没到、这一次第一次够到深度分析的自动门槛才算一次触发（不是的不留痕：本来就不该查）
+	if evt.Trigger == TriggerSeverityRaised && !bt.firstReachesAnalysis(evt) {
+		return
+	}
+
 	// 0. 同一时刻一起出问题的一组：还说不准的先等（到点交回队列，不算已触发）
 	wait, grouped := bt.enricher.coGroupGate(evt)
 	if wait > 0 {
@@ -218,6 +225,15 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 		return
 	}
 
+	// 按依赖路径归到源头下的：调查与复盘见源头，不另外查，时间线记一条（同上，只记一条）。
+	// 归并在开立之后才算出来：已经开始的调查照查完，挂上之后才到的触发才在这里挡下
+	if root := bt.enricher.linkedRoot(evt.IncidentID); root != "" {
+		if bt.noteSkipOnce(evt.IncidentID, aiops.InvestigationSkipLinked, now) {
+			bt.enricher.skipLinked(evt.IncidentID, root)
+		}
+		return
+	}
+
 	// 复发后的升级：同一起事件刚自动调查过（或 24 小时内次数够了）不整套重跑，深度分析也不带出；
 	// 新开的一起：同一个对象、同一条检测 24 小时内（跨事件算）自动调查够次数也不再查
 	if bt.skipAuto(evt) {
@@ -229,7 +245,8 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	// 但它落库那一刻摘要已确定没做成（调模型出错等）时，改记成这次开立 / 升级的触发（它就是这次自动调查本身，复发限次与
 	// 按对象的每天上限按它计数，见 autoRunsOf）。摘要不能做：深度分析直接记成这次的触发
 	// 真的去调了模型（摘要排上了，或深度分析开始了）才占这种触发的去重窗口
-	if bt.summaryAllowed(evt) {
+	// 严重度升档的触发只补深度分析（摘要在开立 / 升级时已按后台分析的门槛做过或挡过）
+	if evt.Trigger != TriggerSeverityRaised && bt.summaryAllowed(evt) {
 		run, queued := bt.enqueueSummary(evt)
 		started := bt.maybeTriggerAnalysisReq(evt, AnalysisRequest{IncidentID: evt.IncidentID, Trigger: TriggerAutoEscalation, alongside: run})
 		if queued || started {
@@ -328,6 +345,30 @@ func (bt *backgroundTrigger) runSummary(evt triggerEvent) bool {
 
 	log.Info("后台分析完成", "incident", evt.IncidentID, "summary_len", len(result.Summary))
 	return true
+}
+
+// firstReachesAnalysis 这次严重度升档是不是第一次够到深度分析的自动门槛：升档之前没到、升档之后到了（深度分析不是手动、门槛没关）。
+// 峰值严重度只升不降，同一起事件对同一个门槛只会跨过一次；读不到预算时不算
+func (bt *backgroundTrigger) firstReachesAnalysis(evt triggerEvent) bool {
+	if bt.budgets == nil {
+		return false
+	}
+	current, err := bt.budgets.Current(context.Background(), "analysis")
+	if err != nil || current == nil {
+		if err != nil {
+			log.Warn("读取深度分析预算失败，严重度升档这次不自动调查", "incident", evt.IncidentID, "err", err)
+		}
+		return false
+	}
+	minSeverity := current.AutoTriggerMinSeverity
+	if current.AutoTriggerMode == "manual" || minSeverity == "" || minSeverity == "off" {
+		return false
+	}
+	first := !meetsMinSeverity(evt.FromSeverity, minSeverity) && meetsMinSeverity(evt.Severity, minSeverity)
+	if first {
+		log.Info("严重度升档后第一次够到深度分析的门槛，自动调查一次", "incident", evt.IncidentID, "from", evt.FromSeverity, "to", evt.Severity, "min", minSeverity)
+	}
+	return first
 }
 
 // maybeTriggerAnalysis 检查是否需要触发 analysis 深度分析

@@ -17,10 +17,12 @@ import (
 )
 
 const (
-	maxDepth  = 4               // 下游到直接上游最多走几步
-	pathDepth = 4 * maxDepth    // 下游到最上游（可能隔几层）的路径最多走几步
-	startSkew = 2 * time.Minute // 上游最多可以比下游晚多久开始
+	maxDepth  = 4            // 下游到直接上游最多走几步
+	pathDepth = 4 * maxDepth // 下游到最上游（可能隔几层）的路径最多走几步
 )
+
+// StartSkew 上游最多可以比下游晚多久开始（调查上下文写判定口径时按它写）
+const StartSkew = 2 * time.Minute
 
 // Candidate 一个活跃事件
 type Candidate struct {
@@ -49,7 +51,7 @@ func Group(candidates []Candidate, graph *aiops.DependencyGraph) map[string]Link
 	upstream := make([][]int, len(candidates))
 	for y := range candidates {
 		for _, x := range g.reachableCandidates(y, maxDepth) {
-			if !candidates[x].StartedAt.After(candidates[y].StartedAt.Add(startSkew)) {
+			if !candidates[x].StartedAt.After(candidates[y].StartedAt.Add(StartSkew)) {
 				upstream[y] = append(upstream[y], x)
 			}
 		}

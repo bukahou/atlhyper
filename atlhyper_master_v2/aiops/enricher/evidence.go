@@ -47,6 +47,8 @@ type incidentEvidence struct {
 	entryPath *entrypath.Path
 	// coGroup 同一时刻一起出问题的那一组（含这一起，按开立先后）；不在组里为 nil
 	coGroup []*database.AIOpsIncident
+	// links 拓扑归并：归到的源头、或归到它下面的受影响事件；没有关联为 nil
+	links *incidentLinks
 	// resources 事件对象所在节点这段时间的资源走势、事件 Pod 的内存曲线、同类 Pod 的状态
 	resources *resourceEvidence
 }
@@ -108,6 +110,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 
 	ev.detector = e.readDetectorTarget(ctx, incident)
 	ev.coGroup = e.readCoGroup(ctx, incident)
+	ev.links = e.readLinks(ctx, incident)
 
 	if e.store != nil && incident.ClusterID != "" {
 		if snap, err := e.store.GetSnapshot(incident.ClusterID); err == nil {
@@ -178,13 +181,15 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	if ev.eventsQueried {
 		pc.K8sEvents = renderEvents(applyFraction(ev.events, lv.events), len(ev.events), ev.eventsFailed, ev.incident.StartedAt.Location())
 	}
-	pc.ConcurrentIncidents = buildConcurrent(ev.incident, applyFraction(ev.concurrent, lv.concurrent), len(ev.concurrent))
+	concurrent := withoutLinked(ev.concurrent, ev.links.linkedIDs()) // 已在归并关系里的不重复列
+	pc.ConcurrentIncidents = buildConcurrent(ev.incident, applyFraction(concurrent, lv.concurrent), len(concurrent))
 
 	pc.TimeZone = modeltime.ZoneNote(ev.location, ev.incident.StartedAt)
 	pc.ConditionTarget = describeConditionTarget(ev.conditionTarget)
 	pc.DetectorTarget = describeDetectorTarget(ev.detector, ev.incident.Subject)
 	pc.EntryPath = ev.entryPath.DescribeForModel()
 	pc.CoGroup = describeCoGroup(ev.incident, ev.coGroup)
+	pc.Links = describeLinks(ev.links, ev.location)
 	pc.Plans = buildPlans(ev.plans, ev.location)
 
 	// 快照证据各自有条数上限，不参与截断

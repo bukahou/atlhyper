@@ -917,3 +917,23 @@ func TestEpisodeStartedAt_SurvivesBeyondTwentyFourHours(t *testing.T) {
 		t.Errorf("30 小时后的恢复仍应带原来的起点 %d，实际 %v（%+v）", start, got.EpisodeStartedAt.Unix(), got)
 	}
 }
+
+// 严重度升高时带出升高之前的那一档：单独升档、并进升级那一条的都带；新开的一起（从空升起）与没升高的不带
+func TestSeverity_PreviousSeverityCarried(t *testing.T) {
+	f := newFixture(t)
+	f.openWarning(svc, 0.3) // low
+	if got := f.handler.last(t); got.Kind != aiops.TransitionCreated || got.PreviousSeverity != "" {
+		t.Fatalf("新开的一起不带升高之前的：%+v", got)
+	}
+	f.evaluate(selfRisk(svc, 0.55)) // medium：单独升档
+	if got := f.handler.last(t); got.Kind != aiops.TransitionSeverityRaised || got.PreviousSeverity != "low" || got.Severity != "medium" {
+		t.Fatalf("单独升档带出 low → medium：%+v", got)
+	}
+	f.clock.Advance(5 * time.Minute)
+	f.evaluate(selfRisk(svc, 0.75)) // 升级那一轮落入 high：并进升级那一条
+	if got := f.handler.last(t); got.Kind != aiops.TransitionEscalated || got.PreviousSeverity != "medium" || got.Severity != "high" {
+		t.Fatalf("并进升级那一条带出 medium → high：%+v", got)
+	}
+	f.evaluate(selfRisk(svc, 0.75)) // 同一档：不发
+	f.wantKinds(aiops.TransitionCreated, aiops.TransitionSeverityRaised, aiops.TransitionEscalated)
+}

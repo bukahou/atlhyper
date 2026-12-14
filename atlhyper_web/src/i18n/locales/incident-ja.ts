@@ -173,8 +173,9 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     grouped_unknown: "このインシデントは同じ検出で同時に発火したいくつかのインシデントとグループにまとめられ、代表のインシデントだけを自動調査しました",
     budget: "利用枠を使い切ったため「{role}」を自動で実行していません（{period}の{limit}の上限。{time} に回復します。回復後に自動でやり直すことはありません）",
     same_trigger: "今回の{trigger}では自動調査していません：同じ種類のきっかけで {after}以内に自動調査したばかりです（前回は {time}）",
+    linked: "このインシデントは依存経路で発生源の配下にまとめられたため、別に自動調査していません：調査と振り返りは発生源のインシデントを見てください",
   },
-  timelineSkipTriggers: { incident_created: "起票", state_escalated: "昇格" },
+  timelineSkipTriggers: { incident_created: "起票", state_escalated: "昇格", severity_raised: "重大度の引き上げ" },
   budgetSkipPeriods: { daily: "1 日", monthly: "1 か月" },
   budgetSkipLimits: { calls: "呼び出し回数", input_tokens: "入力トークン", output_tokens: "出力トークン" },
   timelineInvestigationFailed: {
@@ -223,4 +224,7 @@ export const jaIncidentGrouping: IncidentGroupingTranslations = {
   pathExpand: "経路を展開",
   pathCollapse: "経路を折りたたむ",
   pathEmpty: "経路の記録なし",
+
+  viewRoot: "発生源のインシデントを表示",
+  postmortemAtRoot: "このインシデントは依存経路で発生源の配下にまとめられたため、振り返りは発生源のものだけ自動で起草します：",
 };

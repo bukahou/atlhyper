@@ -133,11 +133,15 @@ func (m *mockAIOpsEngine) IncidentRecoveryStartedAt(context.Context, string) (ti
 
 func (m *mockAIOpsEngine) RecordExternalTransition(context.Context, aiops.IncidentTransition, *aiops.SubjectRisk) {
 }
-func (m *mockAIOpsEngine) SubscribeLinks(func(aiops.IncidentLink)) {}
+func (m *mockAIOpsEngine) SubscribeLinks(func(aiops.IncidentLink))             {}
 func (m *mockAIOpsEngine) SubscribeCoGroups(func(aiops.IncidentCoGroupMember)) {}
-func (m *mockAIOpsEngine) CoGroupHold(string) aiops.CoGroupHold { return aiops.CoGroupHold{} }
-func (m *mockAIOpsEngine) Start(ctx context.Context) error         { return nil }
-func (m *mockAIOpsEngine) Stop() error                             { return nil }
+func (m *mockAIOpsEngine) CoGroupHold(string) aiops.CoGroupHold                { return aiops.CoGroupHold{} }
+func (m *mockAIOpsEngine) LinkedRoot(string) string                            { return "" }
+func (m *mockAIOpsEngine) IncidentLinks(context.Context, string, string) (*aiops.IncidentLinkRef, []aiops.IncidentLinkRef) {
+	return nil, nil
+}
+func (m *mockAIOpsEngine) Start(ctx context.Context) error { return nil }
+func (m *mockAIOpsEngine) Stop() error                     { return nil }
 
 var _ aiops.Engine = (*mockAIOpsEngine)(nil)
 

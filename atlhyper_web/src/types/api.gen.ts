@@ -4751,10 +4751,10 @@ export interface components {
              */
             role: "analysis" | "background";
             /**
-             * @description incident_created / state_escalated = 事件开立 / 升级时的自动调查（后台分析；后台分析没做成时直接做的深度分析也是这两个）；auto_escalation = 后台分析做完后自动带出的深度分析；auto_regroup = 这一起是一组的代表，结论之后又有组员加入，自动重查的那一次（每组最多一次）
+             * @description incident_created / state_escalated = 事件开立 / 升级时的自动调查（后台分析；后台分析没做成时直接做的深度分析也是这两个）；severity_raised = 开立时严重度没到深度分析的自动门槛、之后升档第一次够到时自动做的深度分析（每起一次，不另做后台分析）；auto_escalation = 后台分析做完后自动带出的深度分析；auto_regroup = 这一起是一组的代表，结论之后又有组员加入，自动重查的那一次（每组最多一次）
              * @enum {string}
              */
-            trigger: "manual" | "auto_escalation" | "auto_regroup" | "incident_created" | "state_escalated";
+            trigger: "manual" | "auto_escalation" | "auto_regroup" | "incident_created" | "state_escalated" | "severity_raised";
             /** @description 自动发起的（不是人点的） */
             auto: boolean;
             /** @description 没查完的原因（ai 的错误分类，与调查结果的 errorCode 同一套） */
@@ -4832,10 +4832,10 @@ export interface components {
         };
         InvestigationSkip: {
             /**
-             * @description interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
+             * @description linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
              * @enum {string}
              */
-            reason: "interval" | "daily_cap" | "grouped" | "budget" | "test_tool" | "same_trigger";
+            reason: "interval" | "daily_cap" | "grouped" | "budget" | "test_tool" | "same_trigger" | "linked";
             /** @description 上次自动调查的时刻（UTC 的 RFC 3339） */
             lastAt: string;
             /** @description 24 小时内已自动调查几次 */
@@ -4861,10 +4861,12 @@ export interface components {
             /** @description reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复 */
             budget?: components["schemas"]["AIBudgetExhaustion"];
             /**
-             * @description reason = same_trigger：被挡下的是哪一种触发（incident_created = 开立，state_escalated = 升级）
+             * @description reason = same_trigger：被挡下的是哪一种触发（incident_created = 开立，state_escalated = 升级，severity_raised = 严重度升档后第一次够到深度分析的门槛）
              * @enum {string}
              */
-            trigger?: "incident_created" | "state_escalated";
+            trigger?: "incident_created" | "state_escalated" | "severity_raised";
+            /** @description reason = linked：归到的源头（调查与复盘在它那里） */
+            rootIncidentId?: string;
         };
         IncidentDetector: {
             /** @enum {string} */
@@ -5895,6 +5897,8 @@ export interface components {
         Postmortem: {
             /** @description 这一起与同一时刻一起出问题的几起归成一组、它不是代表：复盘在代表那一起（事件号），只自动起草代表的；其余为空串 */
             groupedWith: string;
+            /** @description 这一起按依赖路径归到了源头下（与事件的 rootIncidentId 同一份，解除了也算）：复盘在源头那一起（事件号），只自动起草源头的；其余为空串 */
+            linkedTo: string;
             /** @description 起草之后又有了新的调查结论，稿子可能过时（只对待确认的稿） */
             draftStale: boolean;
             incidentId: string;

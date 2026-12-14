@@ -103,6 +103,7 @@ func (ev *incidentEvidence) hideTestTools(l testtools.List) {
 	ev.events = hideEvents(l, ev.events)
 	ev.concurrent = hideIncidents(l, ev.concurrent)
 	ev.coGroup = hideIncidents(l, ev.coGroup)
+	ev.links.hide(l)
 	ev.snapshot, _ = toolkit.HideTestToolsIn(ev.snapshot, l)
 }
 
