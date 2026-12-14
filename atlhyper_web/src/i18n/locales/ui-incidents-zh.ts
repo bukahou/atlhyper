@@ -191,6 +191,7 @@ export const incidentsZh = {
       rollout_done: "滚动已完成（从滚动完成起盯的，从这时开始算）。",
       too_few_requests: "判定窗口里请求太少，没法判延迟 / 错误率；没有改回，请人看一眼。",
       pods_rebuilt: "滚动完成之后对象的 Pod 又被删掉重建过，之前的重启 / 内存超限记录看不到，没法判断；没有改回，需要人看。",
+      restart_unconfirmed: "服务指标达标，但重启有没有执行没法确认：没有拿到执行回执，也没看到下发之后新起的 Pod。达标不算这次重启的效果，需要人看。",
       profile_unreached: "连不上剖析端口或超时，没抓到。",
       no_profile_target: "这个服务已经没有能抓的 Pod 了。",
     } as Record<string, string>,

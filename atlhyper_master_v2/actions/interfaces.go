@@ -57,6 +57,12 @@ type CommandRunner interface {
 	WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error)
 }
 
+// CommandRecords 按指令号查指令历史（database.CommandHistoryRepository 满足）：结果没回来的重启核对后来有没有回执，
+// 主控重启后接手时核对上一条指令
+type CommandRecords interface {
+	GetByCommandID(ctx context.Context, cmdID string) (*database.CommandHistory, error)
+}
+
 // SnapshotReader 集群快照（记原值、判成功条件用）
 type SnapshotReader interface {
 	GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error)

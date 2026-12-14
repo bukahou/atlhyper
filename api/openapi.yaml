@@ -12447,7 +12447,8 @@ components:
                 type: string
               code:
                 type: string
-                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, not_issued, result_unknown, changed_elsewhere, no_data, target_missing, incident_closed, not_approved_in_time, superseded, rollout_done, too_few_requests, pods_rebuilt, profile_captured, profile_unreached, no_profile_target]
+                description: 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果
+                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, not_issued, result_unknown, changed_elsewhere, no_data, target_missing, incident_closed, not_approved_in_time, superseded, rollout_done, too_few_requests, pods_rebuilt, restart_unconfirmed, profile_captured, profile_unreached, no_profile_target]
         reasonHidden:
           type: boolean
           description: 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空

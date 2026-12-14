@@ -26,6 +26,7 @@ const STEP_CODES: Record<StepCode, boolean> = {
   rollout_done: true,
   too_few_requests: true,
   pods_rebuilt: true,
+  restart_unconfirmed: true,
   profile_captured: false,
   profile_unreached: true,
   no_profile_target: true,

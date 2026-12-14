@@ -98,6 +98,11 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
 			return
 		}
+		// 重启没有现值可比：没有执行回执、也没看到能对上这次下发的迹象时，达标不记在它头上
+		if plan.Change.Kind == model.ChangeRestart && !s.restartConfirmed(plan, snap) {
+			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeRestartUnconfirmed)
+			return
+		}
 		s.transition(plan.ID, model.PlanWatching, model.PlanSucceeded, actorSystem, "", model.PlanCodeCriteriaMet)
 	case outcome == OutcomeNoData:
 		s.awaitData(plan, from, watch, now)

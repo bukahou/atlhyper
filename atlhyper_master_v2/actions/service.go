@@ -63,7 +63,12 @@ type PlanService struct {
 	routing IncidentRouting
 	// profiles 抓剖析的方案用的剖析服务；只在装配时设
 	profiles ProfileCapturer
+	// records 指令历史；没接上时不按它核对（当作查不到）。只在装配时设
+	records CommandRecords
 }
+
+// SetCommandRecords 接上指令历史。只在装配时调用（Start 之前）
+func (s *PlanService) SetCommandRecords(r CommandRecords) { s.records = r }
 
 // SetIncidentRouting 接上「方案按改动的对象挂到它自己的事件」要的两样。只在装配时调用（Start 之前）
 func (s *PlanService) SetIncidentRouting(r IncidentRouting) { s.routing = r }
