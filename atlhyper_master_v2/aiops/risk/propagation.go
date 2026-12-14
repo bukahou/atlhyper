@@ -1,6 +1,6 @@
 // atlhyper_master_v2/aiops/risk/propagation.go
 // Stage 3: 沿依赖图传播风险
-// 按层级排序: Node(先算) → Pod → Service → Ingress(后算)
+// 按依赖先后计算: 依赖先算（Node → Pod → Service → Ingress，服务调服务时被调方先算）
 // R_final(v) = α × R_weighted(v) + (1-α) × avg(R_final of dependencies)
 package risk
 
@@ -11,6 +11,10 @@ import (
 )
 
 // Propagate 沿依赖图传播风险
+// 计算顺序按依赖：一个实体的全部依赖算完了才算它（Node → Pod → Service → Ingress，服务调服务时被调方先算），
+// 结果与 map 遍历顺序、名字、加入顺序都无关。
+// 依赖成环（服务互相调用）时，环内的依赖读它「不算环内传播」的分（环内依赖按 0 计，环外依赖照常），
+// 分沿环只走一跳、不会绕回起点放大。
 func Propagate(
 	graph *aiops.DependencyGraph,
 	weightedRisks map[string]float64,
@@ -19,21 +23,19 @@ func Propagate(
 	finalRisks := make(map[string]float64, len(graph.Nodes))
 	var paths []*aiops.PropagationPath
 
-	// 拓扑排序（按层级: node=0, pod=1, service=2, ingress=3）
-	sorted := topologicalSort(graph)
-
 	// 预建边索引: from -> edges
 	edgeByFrom := make(map[string][]*aiops.GraphEdge)
 	for _, edge := range graph.Edges {
 		edgeByFrom[edge.From] = append(edgeByFrom[edge.From], edge)
 	}
+	adjacency := graph.Adjacency()
 
-	// 从底层（Node）到顶层（Ingress）依次计算
-	for _, entityKey := range sorted {
+	// mix 按依赖当前可读的分算一个实体；record 为 true 时记下传播路径
+	mix := func(entityKey string, depRisk func(string) float64, record bool) float64 {
 		rWeighted := weightedRisks[entityKey]
 
 		// 获取该实体的下游依赖（adjacency: from -> [to...]）
-		deps := graph.Adjacency()[entityKey]
+		deps := adjacency[entityKey]
 		var propagatedRisk float64
 		if len(deps) > 0 {
 			var totalWeight float64
@@ -46,10 +48,11 @@ func Propagate(
 						break
 					}
 				}
-				propagatedRisk += edgeWeight * finalRisks[depKey]
+				r := depRisk(depKey)
+				propagatedRisk += edgeWeight * r
 				totalWeight += edgeWeight
 
-				if finalRisks[depKey] > 0 {
+				if record && r > 0 {
 					// 找边类型
 					edgeType := ""
 					for _, edge := range edgeByFrom[entityKey] {
@@ -62,7 +65,7 @@ func Propagate(
 						From:         depKey,
 						To:           entityKey,
 						EdgeType:     edgeType,
-						Contribution: edgeWeight * finalRisks[depKey],
+						Contribution: edgeWeight * r,
 					})
 				}
 			}
@@ -73,46 +76,116 @@ func Propagate(
 
 		// R_final = max(R_weighted, α × R_weighted + (1-α) × propagated)
 		// max 确保传播不会稀释实体自身风险（健康依赖不应压低本体异常）
-		mixed := selfWeight*rWeighted + (1-selfWeight)*propagatedRisk
-		if rWeighted > mixed {
-			finalRisks[entityKey] = rWeighted
-		} else {
-			finalRisks[entityKey] = mixed
+		final := selfWeight*rWeighted + (1-selfWeight)*propagatedRisk
+		if rWeighted > final {
+			final = rWeighted
 		}
-		if finalRisks[entityKey] > 1.0 {
-			finalRisks[entityKey] = 1.0
+		if final > 1.0 {
+			final = 1.0
+		}
+		return final
+	}
+	readFinal := func(key string) float64 { return finalRisks[key] }
+
+	for _, comp := range dependencyOrder(graph) {
+		if !comp.cyclic {
+			key := comp.keys[0]
+			finalRisks[key] = mix(key, readFinal, true)
+			continue
+		}
+		inComp := make(map[string]bool, len(comp.keys))
+		for _, key := range comp.keys {
+			inComp[key] = true
+		}
+		// 先算每个成员不算环内传播的分（环内依赖按 0 计），再让环内依赖读这个分
+		base := make(map[string]float64, len(comp.keys))
+		for _, key := range comp.keys {
+			base[key] = mix(key, func(dep string) float64 {
+				if inComp[dep] {
+					return 0
+				}
+				return finalRisks[dep]
+			}, false)
+		}
+		for _, key := range comp.keys {
+			finalRisks[key] = mix(key, func(dep string) float64 {
+				if inComp[dep] {
+					return base[dep]
+				}
+				return finalRisks[dep]
+			}, true)
 		}
 	}
 
 	return finalRisks, paths
 }
 
-// topologicalSort 按层级排序
-func topologicalSort(graph *aiops.DependencyGraph) []string {
-	layerOrder := map[string]int{
-		"node":    0,
-		"pod":     1,
-		"service": 2,
-		"ingress": 3,
-	}
+// dependencyComponent 依赖图的一个强连通分量；cyclic 表示成员之间依赖成环（含自己依赖自己）
+type dependencyComponent struct {
+	keys   []string
+	cyclic bool
+}
 
-	type entry struct {
-		key   string
-		layer int
+// dependencyOrder 把图上的实体分成强连通分量，按依赖先后排好：一个分量依赖的分量都排在它前面。
+// 起点按键排序、分量内按键排序，顺序本身也确定；指向图外键的边不参与（读到的分为 0）
+func dependencyOrder(graph *aiops.DependencyGraph) []dependencyComponent {
+	keys := make([]string, 0, len(graph.Nodes))
+	for key := range graph.Nodes {
+		keys = append(keys, key)
 	}
-	entries := make([]entry, 0, len(graph.Nodes))
-	for key, node := range graph.Nodes {
-		layer := layerOrder[node.Type]
-		entries = append(entries, entry{key, layer})
-	}
+	sort.Strings(keys)
+	adjacency := graph.Adjacency()
 
-	sort.Slice(entries, func(i, j int) bool {
-		return entries[i].layer < entries[j].layer
-	})
+	// Tarjan：一个分量在它能到达的分量都输出之后才输出，边是「依赖方 → 依赖」，正好是先依赖后依赖方
+	index := make(map[string]int, len(keys))
+	low := make(map[string]int, len(keys))
+	onStack := make(map[string]bool, len(keys))
+	var stack []string
+	var out []dependencyComponent
+	next := 0
 
-	result := make([]string, len(entries))
-	for i, e := range entries {
-		result[i] = e.key
+	var visit func(key string)
+	visit = func(key string) {
+		index[key] = next
+		low[key] = next
+		next++
+		stack = append(stack, key)
+		onStack[key] = true
+		selfLoop := false
+		for _, dep := range adjacency[key] {
+			if graph.Nodes[dep] == nil {
+				continue
+			}
+			if dep == key {
+				selfLoop = true
+			}
+			if _, seen := index[dep]; !seen {
+				visit(dep)
+				low[key] = min(low[key], low[dep])
+			} else if onStack[dep] {
+				low[key] = min(low[key], index[dep])
+			}
+		}
+		if low[key] != index[key] {
+			return
+		}
+		var members []string
+		for {
+			top := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			onStack[top] = false
+			members = append(members, top)
+			if top == key {
+				break
+			}
+		}
+		sort.Strings(members)
+		out = append(out, dependencyComponent{keys: members, cyclic: len(members) > 1 || selfLoop})
 	}
-	return result
+	for _, key := range keys {
+		if _, seen := index[key]; !seen {
+			visit(key)
+		}
+	}
+	return out
 }
