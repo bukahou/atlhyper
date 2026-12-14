@@ -32,10 +32,15 @@ func requireSnapshot(w http.ResponseWriter, r *http.Request, svc snapshotReader,
 // writeList 资源列表的统一响应：data、total 与这一类这一轮的采集情况（collection，各类同一个函数给）。
 // staleKind 是这一类在快照里的采集器类别名（cluster.StaleKind*）
 func writeList(w http.ResponseWriter, snap *cluster.ClusterSnapshot, staleKind string, items any, total int) {
-	handler.WriteJSON(w, http.StatusOK, map[string]any{
+	handler.WriteJSON(w, http.StatusOK, listResponse(snap, staleKind, items, total))
+}
+
+// listResponse 资源列表响应体（writeList 写的那一份）；要另加字段的列表在它上面加
+func listResponse(snap *cluster.ClusterSnapshot, staleKind string, items any, total int) map[string]any {
+	return map[string]any{
 		"message":    "获取成功",
 		"data":       items,
 		"total":      total,
 		"collection": convert.ListCollectionOf(snap, staleKind, time.Now()),
-	})
+	}
 }

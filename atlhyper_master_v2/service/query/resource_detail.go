@@ -422,7 +422,7 @@ func (q *ResourceDetailQuery) GetNamespaceDetail(_ context.Context, clusterID, _
 	}
 	for i := range snap.Namespaces {
 		if n := &snap.Namespaces[i]; n.Summary.Name == name {
-			out := convert.NamespaceDetail(n, snap)
+			out := convert.NamespaceDetail(n, snap, time.Now())
 			return &out, nil
 		}
 	}

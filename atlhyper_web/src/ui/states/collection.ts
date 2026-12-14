@@ -30,3 +30,20 @@ export function collectionView(c: ListCollection | undefined, s: CollectionTexts
   const text = withReason(c.lastSuccessAt ? fill(s.missingSince, { time: time(c.lastSuccessAt) }) : s.missing);
   return { note: text, empty: text, faded: false };
 }
+
+/** 从某一类数出来的个数（命名空间里的 Pod 数等）怎么标：没采到时不显示 0，沿用时标「上次的」；note 是悬停的那句 */
+export interface CountView {
+  missing: boolean;
+  reused: boolean;
+  note: string | null;
+}
+
+export function countView(c: ListCollection | undefined, s: CollectionTexts, time: (iso: string) => string): CountView {
+  return { missing: c?.state === "not_collected", reused: c?.state === "reused", note: collectionView(c, s, time).note };
+}
+
+/** 详情找不到对象、而这一类这一轮没采到（404 not_collected，沿用的上一轮里也没有或已留空）：不说对象不在了 */
+export function detailMissingText(c: ListCollection, s: CollectionTexts, time: (iso: string) => string): string {
+  const base = c.lastSuccessAt ? fill(s.detailMissingSince, { time: time(c.lastSuccessAt) }) : s.detailMissing;
+  return c.reason ? fill(s.withReason, { base, reason: s.reasons[c.reason] }) : base;
+}

@@ -164,6 +164,8 @@ export async function getIngressList(params: NamespacedListParams, signal?: Abor
   return listed((await ingressApi.getIngressList(params, signal)).data);
 }
 
+/** 命名空间清单另带各行个数取自的那一类的采集情况（countCollection） */
 export async function getNamespaceList(params: { cluster_id: string }, signal?: AbortSignal) {
-  return listed((await namespaceApi.getNamespaceList(params, signal)).data);
+  const r = (await namespaceApi.getNamespaceList(params, signal)).data;
+  return { ...listed(r), countCollection: r.countCollection };
 }

@@ -2472,7 +2472,7 @@ export interface paths {
         };
         /**
          * Deployment 抽屉：副本、更新方式、容器、Pod、选中它的 Service
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getDeploymentDetail"];
         put?: never;
@@ -2492,7 +2492,7 @@ export interface paths {
         };
         /**
          * StatefulSet 抽屉：副本、更新方式、存储模板、容器、Pod
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getStatefulSetDetail"];
         put?: never;
@@ -2512,7 +2512,7 @@ export interface paths {
         };
         /**
          * DaemonSet 抽屉：应有 / 就绪 / 没调度上的、容器、Pod
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getDaemonSetDetail"];
         put?: never;
@@ -2532,7 +2532,7 @@ export interface paths {
         };
         /**
          * Job 抽屉：结果、用时与平时用时、容器、Pod
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getJobDetail"];
         put?: never;
@@ -2552,7 +2552,7 @@ export interface paths {
         };
         /**
          * CronJob 抽屉：什么时候跑、并发策略、最近几次
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getCronJobDetail"];
         put?: never;
@@ -2572,7 +2572,7 @@ export interface paths {
         };
         /**
          * Pod 抽屉：属于谁、各容器的模板与状态、环境变量
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getPodDetail"];
         put?: never;
@@ -2592,7 +2592,7 @@ export interface paths {
         };
         /**
          * Service 抽屉：类型、地址、端口映射、选择器、后面的 Pod
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getK8sServiceDetail"];
         put?: never;
@@ -2612,7 +2612,7 @@ export interface paths {
         };
         /**
          * Ingress 抽屉：规则（各自的后端状态）、证书、入口类
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getIngressDetail"];
         put?: never;
@@ -2632,7 +2632,7 @@ export interface paths {
         };
         /**
          * NetworkPolicy 抽屉：管哪些 Pod、每个方向放行谁
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getNetworkPolicyDetail"];
         put?: never;
@@ -2652,7 +2652,7 @@ export interface paths {
         };
         /**
          * PersistentVolume 抽屉：容量、怎么挂、删除后、绑定到谁、谁在用
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getPVDetail"];
         put?: never;
@@ -2672,7 +2672,7 @@ export interface paths {
         };
         /**
          * PersistentVolumeClaim 抽屉：申请与实际、绑定的卷、谁在用
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getPVCDetail"];
         put?: never;
@@ -2692,7 +2692,7 @@ export interface paths {
         };
         /**
          * ConfigMap 抽屉：键、上次改动、谁在用（内容另走 2 级）
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getConfigMapDetail"];
         put?: never;
@@ -2712,7 +2712,7 @@ export interface paths {
         };
         /**
          * ServiceAccount 抽屉：令牌挂载、镜像仓库凭证、谁在用
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getServiceAccountDetail"];
         put?: never;
@@ -2732,7 +2732,7 @@ export interface paths {
         };
         /**
          * ResourceQuota 抽屉：每项用了多少
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getResourceQuotaDetail"];
         put?: never;
@@ -2752,7 +2752,7 @@ export interface paths {
         };
         /**
          * LimitRange 抽屉：默认申请 / 上限、最少、最多
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getLimitRangeDetail"];
         put?: never;
@@ -2772,7 +2772,7 @@ export interface paths {
         };
         /**
          * Namespace 抽屉：里面有什么（含不正常的个数）、配额、网络策略
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getNamespaceDetail"];
         put?: never;
@@ -2792,7 +2792,7 @@ export interface paths {
         };
         /**
          * Secret 抽屉：类型、键、上次改动、谁在用（内容另走读内容接口）
-         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         * @description 还没有快照 404 no_snapshot；对象不在快照里时，这一类这一轮采到 404 not_found，没采到 404 not_collected（带 collection，不能说对象不在了）；200 带这一类这一轮的采集情况 collection（reused 时详情是 lastSuccessAt 那一次采到的）
          */
         get: operations["getSecretDetail"];
         put?: never;
@@ -3752,7 +3752,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed";
         /**
@@ -3997,8 +3997,14 @@ export interface components {
             /** @description 页签，按显示顺序 */
             groups: {
                 key: components["schemas"]["ResourceGroup"];
+                /** @description 这个页签下各类个数之和（没采到的按 0、沿用的按上次的数算） */
                 count: number;
                 first: components["schemas"]["ResourceKind"];
+                /** @description 这个页签里不是这一轮采到的那几类（按左侧顺序；都采到时为空数组）。非空时 count 不全，页面在合计旁标出 */
+                incomplete: {
+                    kind: components["schemas"]["ResourceKind"];
+                    collection: components["schemas"]["K8sListCollection"];
+                }[];
             }[];
             /** @description K8s 资源左侧的分类，按显示顺序 */
             sections: {
@@ -5254,6 +5260,13 @@ export interface components {
              * @enum {string|null}
              */
             reason: "no_permission" | "agent_silent" | "not_reported" | null;
+        };
+        /** @description 详情接口找不到对象、而这一类这一轮没采到（code 为 not_collected）：不能说对象不在了，页面据 collection 说最后一次采到的时刻与原因 */
+        DetailNotCollected: {
+            /** @description 给人看的错误说明（程序判断看 code，不看这段文字） */
+            error: string;
+            code: components["schemas"]["ViewErrorCode"];
+            collection: components["schemas"]["K8sListCollection"];
         };
         K8sGatewayItem: {
             name: string;
@@ -8788,10 +8801,12 @@ export interface components {
             groups: components["schemas"]["LimitRangeGroup"][];
             createdAt: string;
         };
+        /** @description 命名空间里一类有几个。这一轮采到且为 0 的类不列；没采到 / 沿用的类即使是 0 也列出（看 collection，不能当成没有） */
         NamespaceCount: {
             kind: string;
             count: number;
             abnormal: number | null;
+            collection: components["schemas"]["K8sListCollection"];
         };
         NamespaceQuota: {
             name: string;
@@ -15055,6 +15070,10 @@ export interface operations {
                         data: components["schemas"]["K8sNamespaceItem"][];
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
+                        /** @description 各行个数取自的那一类这一轮的采集情况（podCount 从 Pod 这一类数）：not_collected 时个数是 0 不代表命名空间里没有，reused 时是上次采到的数 */
+                        countCollection: {
+                            pods: components["schemas"]["K8sListCollection"];
+                        };
                     };
                 };
             };
@@ -16935,6 +16954,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["DeploymentDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -16947,13 +16967,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -16981,6 +17001,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["StatefulSetDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -16993,13 +17014,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17027,6 +17048,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["DaemonSetDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17039,13 +17061,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17073,6 +17095,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["JobDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17085,13 +17108,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17119,6 +17142,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["CronJobDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17131,13 +17155,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17165,6 +17189,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["PodDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17177,13 +17202,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17211,6 +17236,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["K8sServiceDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17223,13 +17249,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17257,6 +17283,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["IngressDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17269,13 +17296,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17303,6 +17330,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["NetworkPolicyDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17315,13 +17343,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17348,6 +17376,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["PVDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17360,13 +17389,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17394,6 +17423,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["PVCDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17406,13 +17436,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17440,6 +17470,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["ConfigMapDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17452,13 +17483,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17486,6 +17517,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["ServiceAccountDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17498,13 +17530,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17532,6 +17564,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["ResourceQuotaDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17544,13 +17577,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17578,6 +17611,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["LimitRangeDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17590,13 +17624,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17623,6 +17657,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["NamespaceDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17635,13 +17670,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };
@@ -17669,6 +17704,7 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["SecretDetail"];
+                        collection: components["schemas"]["K8sListCollection"];
                     };
                 };
             };
@@ -17681,13 +17717,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            /** @description 还没有快照（no_snapshot）、对象不在了（not_found），或对象不在快照里而这一类这一轮没采到（not_collected，DetailNotCollected） */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["DetailNotCollected"];
                 };
             };
         };

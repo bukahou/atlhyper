@@ -43,3 +43,15 @@ func TestListCollection(t *testing.T) {
 		})
 	}
 }
+
+// 命名空间抽屉里列的每一类都认得出采集器类别（认不出时只会一直算「采到」）
+func TestStaleKindOf_NamespaceKinds(t *testing.T) {
+	for _, k := range namespaceKinds {
+		if StaleKindOf(k) == "" {
+			t.Errorf("%s 没有采集器类别", k)
+		}
+	}
+	if StaleKindOf("nosuchkind") != "" {
+		t.Error("不认识的类型应为空串")
+	}
+}

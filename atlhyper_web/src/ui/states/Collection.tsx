@@ -9,7 +9,7 @@ import type { ListCollection } from "@/api/list-collection";
 import { useI18n } from "@/i18n/context";
 import { shortDateTime } from "@/ui/format/time";
 import { Icon } from "@/ui/primitives/icons";
-import { collectionView, type CollectionView } from "./collection";
+import { collectionView, countView, type CollectionView } from "./collection";
 
 export function useCollectionView(c: ListCollection | undefined): CollectionView {
   const { t } = useI18n();
@@ -35,4 +35,25 @@ export function CollectedBody({ view, children }: { view: CollectionView; childr
       <div className={view.faded ? "stale-body" : undefined}>{children}</div>
     </div>
   );
+}
+
+/** 从某一类数出来的个数（children 是照常显示的个数）：那一类没采到时写「没采到」不写 0，沿用上次时个数变淡、旁边标「上次的」，悬停写是哪一次采到的 */
+export function CollectedCount({ collection, children }: { collection: ListCollection | undefined; children: ReactNode }) {
+  const { t } = useI18n();
+  const v = countView(collection, t.ui.states.collection, (iso) => shortDateTime(iso, new Date()));
+  if (v.missing) {
+    return (
+      <span className="mut2" title={v.note ?? undefined}>
+        {t.ui.resources.notCollected}
+      </span>
+    );
+  }
+  if (v.reused) {
+    return (
+      <span className="mut2" title={v.note ?? undefined}>
+        {children} {t.ui.states.collection.countReused}
+      </span>
+    );
+  }
+  return <>{children}</>;
 }

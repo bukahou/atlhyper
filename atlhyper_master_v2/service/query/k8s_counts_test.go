@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -130,5 +132,73 @@ func TestResourceCounts_Collection(t *testing.T) {
 				t.Errorf("%s：%s，别的类没采到不影响它", kind, want)
 			}
 		}
+	}
+}
+
+// 页签合计照算（没采到的按 0、沿用的按上次的数），另给这个页签里不是这一轮采到的那几类（按左侧顺序），页面据它标「数不全」
+func TestResourceCounts_GroupIncomplete(t *testing.T) {
+	fetched := time.Now()
+	last := fetched.Add(-time.Minute)
+	snap := &cluster.ClusterSnapshot{FetchedAt: fetched, HPAs: []cluster.HorizontalPodAutoscaler{},
+		Deployments: make([]cluster.Deployment, 3), Jobs: make([]cluster.Job, 2), Services: make([]cluster.Service, 4), Pods: make([]cluster.Pod, 5),
+		StaleKinds: []cluster.StaleKind{
+			{Kind: cluster.StaleKindJobs, LastSuccessAt: last, Unavailable: true},
+			{Kind: cluster.StaleKindDeployments, LastSuccessAt: last},
+		}}
+	groups := map[string]model.ResourceGroupCount{}
+	for _, g := range resourceCounts(snap, fetched).Groups {
+		groups[g.Key] = g
+	}
+	w := groups["workloads"]
+	if w.Count != 5 {
+		t.Errorf("工作负载合计照算（3 个沿用的 Deployment + 2 个 Job）：%d", w.Count)
+	}
+	if len(w.Incomplete) != 2 || w.Incomplete[0].Kind != "deployment" || w.Incomplete[0].Collection.State != cluster.CollectionReused ||
+		w.Incomplete[1].Kind != "job" || w.Incomplete[1].Collection.State != cluster.CollectionNotCollected {
+		t.Errorf("工作负载里不是这一轮采到的：%+v", w.Incomplete)
+	}
+	if w.Incomplete[1].Collection.LastSuccessAt == nil {
+		t.Errorf("带最后一次采到的时刻：%+v", w.Incomplete[1].Collection)
+	}
+	// 阳性对照：别的页签都是这一轮采到的 → 空数组（不是 null），合计不变
+	for _, key := range []string{"pods", "network", "storage", "config", "events"} {
+		if g := groups[key]; g.Incomplete == nil || len(g.Incomplete) != 0 {
+			t.Errorf("%s：%+v", key, g.Incomplete)
+		}
+	}
+	if groups["pods"].Count != 5 || groups["network"].Count != 4 {
+		t.Errorf("pods %d，network %d", groups["pods"].Count, groups["network"].Count)
+	}
+}
+
+// Agent 太久没上报：每个页签的每一类都算沿用，原因是 Agent 太久没上报
+func TestResourceCounts_GroupIncomplete_AgentSilent(t *testing.T) {
+	fetched := time.Now().Add(-10 * time.Minute)
+	snap := &cluster.ClusterSnapshot{FetchedAt: fetched, HPAs: []cluster.HorizontalPodAutoscaler{}}
+	for _, g := range resourceCounts(snap, time.Now()).Groups {
+		if len(g.Incomplete) == 0 {
+			t.Errorf("%s：没标", g.Key)
+		}
+		for _, k := range g.Incomplete {
+			if k.Collection.State != cluster.CollectionReused || k.Collection.Reason == nil || *k.Collection.Reason != cluster.CollectionReasonAgentSilent {
+				t.Errorf("%s/%s：%+v", g.Key, k.Kind, k.Collection)
+			}
+		}
+	}
+}
+
+// 资源页的 21 类都认得出采集器类别（认不出时只会一直算「采到」）
+func TestResourceLayout_StaleKinds(t *testing.T) {
+	n := 0
+	for _, sec := range resourceLayout {
+		for _, k := range sec.kinds {
+			n++
+			if convert.StaleKindOf(k.kind) == "" {
+				t.Errorf("%s 没有采集器类别", k.kind)
+			}
+		}
+	}
+	if n != 21 {
+		t.Errorf("%d 类", n)
 	}
 }

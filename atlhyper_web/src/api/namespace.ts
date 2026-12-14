@@ -6,7 +6,7 @@
 
 import { get, post } from "./request";
 import type { OpsTargetRequest } from "./commands";
-import type { components } from "@/types/api.gen";
+import type { components, operations } from "@/types/api.gen";
 import type { ConfigMapDTO, SecretDTO, NamespaceItem } from "@/types/cluster";
 import type { CollectedList } from "./list-collection";
 
@@ -31,7 +31,10 @@ interface ConfigMapListParams {
 // 响应类型（后端返回扁平结构）
 // ============================================================
 
-type NamespaceListResponse = CollectedList<NamespaceItem>;
+/** 各行个数取自的那一类这一轮的采集情况（podCount 从 Pod 这一类数） */
+export type NamespaceCountCollection = operations["listNamespaces"]["responses"][200]["content"]["application/json"]["countCollection"];
+
+type NamespaceListResponse = CollectedList<NamespaceItem> & { countCollection: NamespaceCountCollection };
 
 type ConfigMapListResponse = CollectedList<ConfigMapDTO>;
 
