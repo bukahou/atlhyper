@@ -48,8 +48,17 @@ func (f *flakyRepo) MarkEscalated(_ context.Context, id string, _ time.Time) err
 func (f *flakyRepo) UpdatePeakRisk(_ context.Context, id string, _ float64) error {
 	return f.write("peak:" + id)
 }
-func (f *flakyRepo) IncrementRecurrence(_ context.Context, id string) error {
-	return f.write("recurrence:" + id)
+
+// RecordRecurrence 一个事务：一次尝试，成功时次数、状态、时间线三处一起记下
+func (f *flakyRepo) RecordRecurrence(_ context.Context, id, state string, t *database.AIOpsIncidentTimeline) error {
+	f.attempts++
+	if f.failNext > 0 {
+		f.failNext--
+		return f.failWith
+	}
+	f.writes = append(f.writes, "recurrence:"+id, "state:"+id+":"+state, "timeline:"+id+":"+t.EventType)
+	f.timeline = append(f.timeline, t)
+	return nil
 }
 func (f *flakyRepo) SetAnomalyDuration(context.Context, string, time.Time) error { return nil }
 

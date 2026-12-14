@@ -107,6 +107,7 @@ func (m *mockAIOpsEngine) GetEntityRisk(clusterID, entityKey string) *aiops.Enti
 func (m *mockAIOpsEngine) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
 	return nil, 0, nil
 }
+func (m *mockAIOpsEngine) OpenIncidents(context.Context) ([]*aiops.Incident, error) { return nil, nil }
 func (m *mockAIOpsEngine) GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail {
 	return nil
 }

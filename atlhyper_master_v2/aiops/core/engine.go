@@ -91,6 +91,8 @@ type engine struct {
 
 	// now 确定性检测用的时钟；nil = time.Now（测试换成模拟的时钟）
 	now func() time.Time
+	// retrySleep 启动恢复重试之间的等待；nil = 真等（测试换成不等的）
+	retrySleep func(ctx context.Context, d time.Duration) error
 
 	// crashes 各容器最近一次结束（近期已经结束过的「刚崩溃过」不提前结束）；nil = 不记，都按只结束过一次算
 	crashes *baseline.CrashMemory
@@ -250,14 +252,17 @@ func (e *engine) evaluateSubjects(
 // ==================== TransitionHandler 实现 ====================
 
 // OnTransition 状态机的每一次事件变化：先落库，再发给订阅者。
-// 顺序不能反：订阅者（AI 后台分析、通知）拿到变化后会回头读这条事件。
+// 顺序不能反：订阅者（AI 后台分析、复盘、通知）拿到变化后会回头读这条事件。写库进了重试队列（存储卡住）时，
+// 这次变化排在这些写入后面，写成之后才发；各次变化按发生的先后发出
 func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	e.incidentStore.ApplyTransition(ctx, transition, risk)
 	e.trackCoGroup(ctx, transition, risk) // 建事件那一行落库之后再记组，组员变化先于这次变化发给订阅者
 	if transition.Problem == nil {
 		transition.Problem = incident.ProblemOf(risk) // 通知标题写「什么问题」：与事件页的主证据同一个判断
 	}
-	e.publishTransition(transition)
+	e.incidentStore.AfterPendingWrites(ctx, "发出事件变化 "+string(transition.Kind)+" "+transition.IncidentID, func() {
+		e.publishTransition(transition)
+	})
 }
 
 // RecordExternalTransition 见 aiops.Engine：与状态机的变化走同一条路（先落库，再发给订阅者）
@@ -440,6 +445,11 @@ func (e *engine) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts)
 	return list, total, err
 }
 
+// OpenIncidents 见 aiops.Engine
+func (e *engine) OpenIncidents(ctx context.Context) ([]*aiops.Incident, error) {
+	return e.incidentStore.OpenIncidents(ctx)
+}
+
 // IncidentClearingSince 见 aiops.Engine：与事件页同一个判断（状态机的 ClearingOf）
 func (e *engine) IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool) {
 	if e.sm == nil {
@@ -530,9 +540,11 @@ func (e *engine) Start(ctx context.Context) error {
 	}
 	log.Info("依赖图恢复完成", "clusters", len(clusterIDs))
 
-	// 3. 从数据库恢复活跃事件到状态机
+	// 3. 从数据库恢复活跃事件到状态机：读不出来时重试，仍读不出来启动失败（不带着空的状态评估）
 	if e.sm != nil {
-		e.reloadActiveIncidents(ctx)
+		if err := e.restoreActiveIncidents(ctx); err != nil {
+			return fmt.Errorf("从库里恢复进行中的事件失败: %w", err)
+		}
 	}
 
 	// 4. 启动定期 flush + Recovery→Stable 检查 goroutine
@@ -559,6 +571,9 @@ func (e *engine) Start(ctx context.Context) error {
 	return nil
 }
 
+// finalFlushTimeout 停机前补写积压的事件写入最多等多久（存储仍卡住时不拖住停机）
+const finalFlushTimeout = 10 * time.Second
+
 // Stop 停止引擎
 func (e *engine) Stop() error {
 	if e.cancel != nil {
@@ -572,11 +587,13 @@ func (e *engine) Stop() error {
 		e.riskHistory.wait()
 	}
 
-	// 退出前再试一次积压的事件写入；仍写不进去的只能丢弃（队列只在内存里）
+	// 退出前再真的试一次积压的事件写入（退避期内也试，限时）；仍写不进去的只能丢弃（队列只在内存里），逐步留痕
 	if e.incidentStore != nil {
-		e.incidentStore.FlushPending(context.Background())
-		if left := e.incidentStore.PendingWrites(); left > 0 {
-			log.Error("退出时仍有事件写入未完成，已丢弃", "pending", left)
+		ctx, cancel := context.WithTimeout(context.Background(), finalFlushTimeout)
+		left := e.incidentStore.FlushPendingBeforeExit(ctx)
+		cancel()
+		if len(left) > 0 {
+			log.Error("退出时仍有事件写入未完成，已丢弃", "pending", len(left), "writes", left)
 		}
 	}
 
@@ -695,13 +712,47 @@ func mergeAnomalyResults(emaResults []*aiops.AnomalyResult, deterministicResults
 	return emaResults
 }
 
+// restoreRetryWaits 启动时读没关闭的事件失败后，隔多久再读（逐次加长）；全部用完仍失败则启动失败
+var restoreRetryWaits = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}
+
+// restoreActiveIncidents 按 restoreRetryWaits 重试 reloadActiveIncidents；读失败之前不改状态机，重试是安全的
+func (e *engine) restoreActiveIncidents(ctx context.Context) error {
+	err := e.reloadActiveIncidents(ctx)
+	for _, wait := range restoreRetryWaits {
+		if err == nil {
+			return nil
+		}
+		log.Warn("读没关闭的事件失败，稍后重试", "after", wait, "err", err)
+		if e.waitRetry(ctx, wait) != nil {
+			return err
+		}
+		err = e.reloadActiveIncidents(ctx)
+	}
+	return err
+}
+
+// waitRetry 等 d 再重试；ctx 结束时提前返回它的错误。测试换成不等的
+func (e *engine) waitRetry(ctx context.Context, d time.Duration) error {
+	if e.retrySleep != nil {
+		return e.retrySleep(ctx, d)
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
 // reloadActiveIncidents 从 DB 加载未关闭事件，按主体恢复到状态机。
-// 条目里随事件走的各项（是否升级过、峰值、严重度、复发次数、发生时刻、观察期起点）都从库里取回
-func (e *engine) reloadActiveIncidents(ctx context.Context) {
-	incidents, _, err := e.incidentStore.GetIncidents(ctx, aiops.IncidentQueryOpts{})
+// 条目里随事件走的各项（是否升级过、峰值、严重度、复发次数、发生时刻、观察期起点）都从库里取回。
+// 读不出来时返回 error、不动状态机（与「库里没有进行中的事件」区分开）
+func (e *engine) reloadActiveIncidents(ctx context.Context) error {
+	incidents, err := e.incidentStore.OpenIncidents(ctx)
 	if err != nil {
-		log.Warn("加载活跃事件失败", "err", err)
-		return
+		return err
 	}
 
 	count := 0
@@ -747,6 +798,7 @@ func (e *engine) reloadActiveIncidents(ctx context.Context) {
 		count++
 	}
 	log.Info("活跃事件恢复到状态机", "count", count)
+	return nil
 }
 
 // isK8sOnlyEntity 只由 K8s 资源决定在不在的实体（Pod、节点、Job、定时任务）

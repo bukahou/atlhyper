@@ -25,7 +25,13 @@ type backgroundTrigger struct {
 	unconfigured unconfiguredNotice // AI 没配时只提示一次
 
 	queue chan triggerEvent
-	done  chan struct{}
+
+	// ctx 生命周期：Stop 时取消，工作协程与循环里每一步的上下文都从它派生（见 lifetime）
+	ctx    context.Context
+	cancel context.CancelFunc
+	// lifeMu 守着 stopped：停止与入队互斥，停止之后不再有新的入队
+	lifeMu  sync.Mutex
+	stopped bool
 
 	// 去重（background_dedup.go）：同一起、同一种触发真的调过模型的时刻；被挡下后已在时间线记过的；
 	// 测试工具名单 / 组里不是代表已在时间线记过的。都只在内存里，按 autoDedupRetention 清
@@ -112,11 +118,13 @@ func newBackgroundTrigger(enricher *Enricher, budgetRepo db.AIRoleBudgetReposito
 	if location == nil {
 		location = time.UTC
 	}
+	ctx, cancel := context.WithCancel(context.Background())
 	bt := &backgroundTrigger{
 		enricher: enricher,
 		location: location,
 		queue:    make(chan triggerEvent, 64),
-		done:     make(chan struct{}),
+		ctx:      ctx,
+		cancel:   cancel,
 	}
 	if budgetRepo != nil {
 		bt.budgets = budget.NewLedger(budgetRepo)
@@ -125,18 +133,46 @@ func newBackgroundTrigger(enricher *Enricher, budgetRepo db.AIRoleBudgetReposito
 	return bt
 }
 
-// Submit 提交触发事件（非阻塞）
-func (bt *backgroundTrigger) Submit(evt triggerEvent) {
+// errTriggerStopped 后台分析已停止，不再接新的调查
+var errTriggerStopped = errors.New("后台分析已停止")
+
+// errTriggerQueueFull 后台分析的队列满了，这次没有入队
+var errTriggerQueueFull = errors.New("后台分析队列已满")
+
+// Submit 提交触发事件（非阻塞）。停止之后（含停止前排下、停止后才到点的延时重投）一律拒绝并留痕
+func (bt *backgroundTrigger) Submit(evt triggerEvent) error {
+	bt.lifeMu.Lock()
+	defer bt.lifeMu.Unlock()
+	if bt.stopped {
+		log.Warn("后台分析已停止，不再接新的调查", "incident", evt.IncidentID, "trigger", evt.Trigger)
+		return errTriggerStopped
+	}
 	select {
 	case bt.queue <- evt:
+		return nil
 	default:
 		log.Warn("后台分析队列已满，丢弃事件", "incident", evt.IncidentID)
+		return errTriggerQueueFull
 	}
 }
 
-// Stop 停止后台触发器
+// Stop 停止后台触发器：先关闭入队，再取消生命周期（正在进行的读取随之返回）。可重复调用
 func (bt *backgroundTrigger) Stop() {
-	close(bt.done)
+	bt.lifeMu.Lock()
+	bt.stopped = true
+	bt.lifeMu.Unlock()
+	if bt.cancel != nil {
+		bt.cancel()
+	}
+}
+
+// lifetime 循环里每一步的上下文都从它派生，Stop 时一起取消。
+// 只有测试里按零值直接拼出来的触发器没有生命周期（也不会被停止），按不取消
+func (bt *backgroundTrigger) lifetime() context.Context {
+	if bt.ctx == nil {
+		return context.Background()
+	}
+	return bt.ctx
 }
 
 // clockNow 去重用的当前时刻
@@ -149,11 +185,15 @@ func (bt *backgroundTrigger) clockNow() time.Time {
 
 // worker 后台处理协程
 func (bt *backgroundTrigger) worker() {
+	life := bt.lifetime()
 	for {
 		select {
-		case <-bt.done:
+		case <-life.Done():
 			return
 		case evt := <-bt.queue:
+			if life.Err() != nil {
+				return // 停止与队列同时就绪时 select 随机挑一个：先看停没停
+			}
 			bt.process(evt)
 		}
 	}
@@ -161,7 +201,7 @@ func (bt *backgroundTrigger) worker() {
 
 // skipAuto 这次自动调查要不要跳过：复发后的升级按这一起事件的间隔与次数，新开的一起按同一对象同一条检测的每天上限
 func (bt *backgroundTrigger) skipAuto(evt triggerEvent) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(bt.lifetime(), 10*time.Second)
 	defer cancel()
 	if evt.Recurrence > 0 {
 		return bt.enricher.skipRecurrence(ctx, evt)
@@ -171,14 +211,14 @@ func (bt *backgroundTrigger) skipAuto(evt triggerEvent) bool {
 
 // testToolSubject 主体在测试工具名单里的事件不自动调查（见 Enricher.testToolSubject）
 func (bt *backgroundTrigger) testToolSubject(evt triggerEvent) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(bt.lifetime(), 10*time.Second)
 	defer cancel()
 	return bt.enricher.testToolSubject(ctx, evt.IncidentID)
 }
 
 // recordTestToolSkip 时间线记一条：主体在测试工具名单里，没有自动调查
 func (bt *backgroundTrigger) recordTestToolSkip(evt triggerEvent) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(bt.lifetime(), 10*time.Second)
 	defer cancel()
 	bt.enricher.recordSkip(ctx, evt.IncidentID, time.Now(), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipTestTool})
 }
@@ -194,7 +234,7 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	wait, grouped := bt.enricher.coGroupGate(evt)
 	if wait > 0 {
 		log.Info("自动调查先等：同一时刻同一条检测开的事件可能归成一组", "incident", evt.IncidentID, "wait", wait.String())
-		time.AfterFunc(wait, func() { bt.Submit(evt) })
+		time.AfterFunc(wait, func() { _ = bt.Submit(evt) }) // 到点时已停止的不再入队（Submit 留痕）
 		return
 	}
 
@@ -220,7 +260,7 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	// 组里不是代表的：不查，时间线记一条（同上，只记一条）
 	if grouped != "" {
 		if bt.noteSkipOnce(evt.IncidentID, aiops.InvestigationSkipGrouped, now) {
-			bt.enricher.skipGrouped(evt.IncidentID, grouped)
+			bt.enricher.skipGrouped(bt.lifetime(), evt.IncidentID, grouped)
 		}
 		return
 	}
@@ -229,7 +269,7 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	// 归并在开立之后才算出来：已经开始的调查照查完，挂上之后才到的触发才在这里挡下
 	if root := bt.enricher.linkedRoot(evt.IncidentID); root != "" {
 		if bt.noteSkipOnce(evt.IncidentID, aiops.InvestigationSkipLinked, now) {
-			bt.enricher.skipLinked(evt.IncidentID, root)
+			bt.enricher.skipLinked(bt.lifetime(), evt.IncidentID, root)
 		}
 		return
 	}
@@ -280,9 +320,10 @@ func (bt *backgroundTrigger) enqueueSummary(evt triggerEvent) (run *summaryRun, 
 
 // summaryWorker 按顺序做排上的摘要
 func (bt *backgroundTrigger) summaryWorker() {
+	life := bt.lifetime()
 	for {
 		select {
-		case <-bt.done:
+		case <-life.Done():
 			return
 		case run := <-bt.summaryQueue:
 			failed := !bt.runSummary(run.evt)
@@ -301,7 +342,7 @@ func (bt *backgroundTrigger) waitSummaries() { bt.summaryWG.Wait() }
 // 能不能调与人点的调查同一处判断（额度用完而备用提供商可用时照常查）；严重度够、额度用完又没有可用备用的在时间线记一条（budget_skip.go）
 func (bt *backgroundTrigger) summaryAllowed(evt triggerEvent) bool {
 	if bt.budgets != nil {
-		current, err := bt.budgets.Current(context.Background(), "background")
+		current, err := bt.budgets.Current(bt.lifetime(), "background")
 		if err != nil {
 			log.Warn("读取后台分析预算失败，本次不做后台分析", "incident", evt.IncidentID, "err", err)
 			return false
@@ -320,7 +361,7 @@ func (bt *backgroundTrigger) summaryAllowed(evt triggerEvent) bool {
 				return false
 			}
 		}
-		if !bt.enricher.autoCallable(evt.IncidentID, ai.RoleBackground) {
+		if !bt.enricher.autoCallable(bt.lifetime(), evt.IncidentID, ai.RoleBackground) {
 			return false
 		}
 	}
@@ -329,13 +370,18 @@ func (bt *backgroundTrigger) summaryAllowed(evt triggerEvent) bool {
 
 // runSummary 调模型做摘要（时限从开始做算起，不含排队）。返回这起事件现在有没有摘要：做成了，或冷却挡下（同一起的摘要刚由别的一次做完，如人刚点过）
 func (bt *backgroundTrigger) runSummary(evt triggerEvent) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(bt.lifetime(), 2*time.Minute)
 	defer cancel()
 
 	log.Info("后台自动分析触发", "incident", evt.IncidentID, "trigger", evt.Trigger)
 
 	startedAt := time.Now()
 	result, err := bt.enricher.SummarizeBackground(ctx, evt.IncidentID, evt.Trigger)
+	if err != nil && bt.lifetime().Err() != nil {
+		// 停机打断的不记「没有完成」：重启后接着定时按没定的接着查
+		log.Info("停机，正在做的后台分析中断", "incident", evt.IncidentID, "err", err)
+		return false
+	}
 	if err != nil {
 		bt.enricher.recordFailure(evt.IncidentID, failureOf(aiops.InvestigationRoleBackground, evt.Trigger, "", "", startedAt, err), err)
 		bt.logFailure(evt.IncidentID, err)
@@ -353,7 +399,7 @@ func (bt *backgroundTrigger) firstReachesAnalysis(evt triggerEvent) bool {
 	if bt.budgets == nil {
 		return false
 	}
-	current, err := bt.budgets.Current(context.Background(), "analysis")
+	current, err := bt.budgets.Current(bt.lifetime(), "analysis")
 	if err != nil || current == nil {
 		if err != nil {
 			log.Warn("读取深度分析预算失败，严重度升档这次不自动调查", "incident", evt.IncidentID, "err", err)
@@ -388,7 +434,7 @@ func (bt *backgroundTrigger) maybeTriggerAnalysisReq(evt triggerEvent, req Analy
 	}
 
 	// 读取 analysis 角色的自动触发阈值（同时完成跨日 / 跨月清零）
-	current, err := bt.budgets.Current(context.Background(), "analysis")
+	current, err := bt.budgets.Current(bt.lifetime(), "analysis")
 	if err != nil {
 		log.Warn("读取深度分析预算失败，本次不自动触发", "incident", evt.IncidentID, "err", err)
 		return false
@@ -425,7 +471,7 @@ func (bt *backgroundTrigger) maybeTriggerAnalysisReq(evt triggerEvent, req Analy
 	}
 
 	// 能不能调（额度、备用提供商）：与人点的调查同一处判断
-	if !bt.enricher.autoCallable(evt.IncidentID, ai.RoleAnalysis) {
+	if !bt.enricher.autoCallable(bt.lifetime(), evt.IncidentID, ai.RoleAnalysis) {
 		return false
 	}
 

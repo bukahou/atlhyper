@@ -49,8 +49,8 @@ func (e *Enricher) linkedRoot(incidentID string) string {
 }
 
 // skipLinked 归到源头下的这一起不自动调查：时间线记一条（调查与复盘见源头）
-func (e *Enricher) skipLinked(incidentID, rootID string) {
-	ctx, cancel := context.WithTimeout(context.Background(), recordTimeout)
+func (e *Enricher) skipLinked(ctx context.Context, incidentID, rootID string) {
+	ctx, cancel := context.WithTimeout(ctx, recordTimeout)
 	defer cancel()
 	log.Info("这一起归到源头下，调查与复盘见源头，不另外自动调查", "incident", incidentID, "root", rootID)
 	e.recordSkip(ctx, incidentID, time.Now(), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipLinked, RootIncidentID: rootID})

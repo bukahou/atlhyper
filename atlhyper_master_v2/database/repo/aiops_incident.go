@@ -157,11 +157,24 @@ func (r *aiopsIncidentRepo) UpdatePeakRisk(ctx context.Context, id string, peakR
 	return err
 }
 
-// IncrementRecurrence 递增复发次数
-func (r *aiopsIncidentRepo) IncrementRecurrence(ctx context.Context, id string) error {
-	query, args := r.dialect.IncrementRecurrence(id)
-	_, err := r.db.ExecContext(ctx, query, args...)
-	return err
+// RecordRecurrence 复发的次数、状态与时间线在同一个事务里写：中途失败整体回滚，库里不会出现次数加了、状态没变
+func (r *aiopsIncidentRepo) RecordRecurrence(ctx context.Context, id, state string, entry *database.AIOpsIncidentTimeline) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, build := range []func() (string, []any){
+		func() (string, []any) { return r.dialect.IncrementRecurrence(id) },
+		func() (string, []any) { return r.dialect.UpdateState(id, state) },
+		func() (string, []any) { return r.dialect.InsertTimeline(entry) },
+	} {
+		query, args := build()
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // List 按条件查询事件列表
@@ -585,6 +598,9 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 	}
 	if opts.Unowned {
 		conditions = append(conditions, activeStates, "id NOT IN (SELECT incident_id FROM incident_owners)")
+	}
+	if opts.Open {
+		conditions = append(conditions, "state != 'stable'", "resolved_at IS NULL")
 	}
 	if opts.PostmortemPending {
 		recorded := "id IN (SELECT incident_id FROM incident_postmortems WHERE status IN (" + placeholders(len(opts.PostmortemPendingStatuses)) + "))"

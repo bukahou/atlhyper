@@ -630,6 +630,8 @@ type AIOpsIncidentQueryOpts struct {
 	Phase string
 	// Unowned 进行中且 incident_owners 里没有
 	Unowned bool
+	// Open 没关闭的（警告 / 事件中 / 恢复观察中，且没有结束时间）：启动时把还在进行的事件放回内存用
+	Open bool
 	// PostmortemPending 已恢复，且复盘记录的状态在 PostmortemPendingStatuses 里，或没有记录且严重度在 PostmortemRequiredSeverities 里
 	PostmortemPending            bool
 	PostmortemPendingStatuses    []string

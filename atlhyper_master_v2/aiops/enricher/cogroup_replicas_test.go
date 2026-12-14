@@ -1,6 +1,7 @@
 package enricher
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -49,7 +50,7 @@ func TestSkipGrouped_CarriesKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService("{}"))
-	e.skipGrouped("inc-2", "inc-1")
+	e.skipGrouped(context.Background(), "inc-2", "inc-1")
 	timeline, err := db.AIOpsIncident.GetTimeline(t.Context(), "inc-2")
 	if err != nil {
 		t.Fatal(err)

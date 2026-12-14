@@ -172,7 +172,7 @@ func TestLatestBudgetSkip_OnlyAnalysisRole(t *testing.T) {
 	createBudgetIncident(t, db, "inc-l")
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(`{}`))
 	bg := &budget.Exhaustion{Role: "background", Period: budget.PeriodDaily, Limit: budget.LimitOutputTokens, ResetsAt: time.Now().Add(time.Hour)}
-	e.skipBudget("inc-l", bg)
+	e.skipBudget(ctx, "inc-l", bg)
 	got, err := e.LatestBudgetSkip(ctx, "inc-l")
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestLatestBudgetSkip_OnlyAnalysisRole(t *testing.T) {
 		t.Fatalf("只有摘要的额度用完：不算没调查的原因：%+v", got)
 	}
 	an := &budget.Exhaustion{Role: "analysis", Period: budget.PeriodMonthly, Limit: budget.LimitCalls, ResetsAt: time.Now().Add(time.Hour)}
-	e.skipBudget("inc-l", an)
+	e.skipBudget(ctx, "inc-l", an)
 	got, err = e.LatestBudgetSkip(ctx, "inc-l")
 	if err != nil {
 		t.Fatal(err)

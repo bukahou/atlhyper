@@ -34,6 +34,8 @@ type Engine interface {
 
 	// GetIncidents 查询事件列表
 	GetIncidents(ctx context.Context, opts IncidentQueryOpts) ([]*Incident, int, error)
+	// OpenIncidents 没关闭的事件（警告 / 事件中 / 恢复观察中），按最近活动倒序；读库失败返回 error（不当成「没有」）
+	OpenIncidents(ctx context.Context) ([]*Incident, error)
 
 	// GetIncidentDetail 获取事件详情
 	GetIncidentDetail(ctx context.Context, incidentID string) *IncidentDetail
@@ -91,7 +93,8 @@ type Engine interface {
 	// 还说不准会不会归组的等到说得准。不是检测开的、或已出了窗口的不用等
 	CoGroupHold(incidentID string) CoGroupHold
 
-	// Start 启动引擎（加载 DB 状态 + 定时 flush + Recovery 检查）
+	// Start 启动引擎（加载 DB 状态 + 定时 flush + Recovery 检查）。
+	// 库里没关闭的事件读不出来时重试几次，仍读不出来返回 error：不带着空的状态评估（否则同一个持续的故障会另开一起）
 	Start(ctx context.Context) error
 
 	// Stop 停止引擎（最终 flush + 清理）

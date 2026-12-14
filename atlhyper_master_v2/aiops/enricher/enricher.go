@@ -196,8 +196,8 @@ func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 	default:
 		return
 	}
-	e.bgTrigger.Submit(triggerEvent{IncidentID: transition.IncidentID, Severity: transition.Severity, Trigger: trigger, Recurrence: transition.Recurrence,
-		FromSeverity: transition.PreviousSeverity})
+	_ = e.bgTrigger.Submit(triggerEvent{IncidentID: transition.IncidentID, Severity: transition.Severity, Trigger: trigger, Recurrence: transition.Recurrence,
+		FromSeverity: transition.PreviousSeverity}) // 停止或队列满时 Submit 自己留痕
 }
 
 // 分析的触发来源（写入报告的 trigger 字段，前端据此显示触发方式）

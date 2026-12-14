@@ -42,11 +42,13 @@ func (e *Enricher) ResumeAutoInvestigations(ctx context.Context) {
 			continue
 		}
 		if inc.CoGroupID != "" && inc.CoGroupID != inc.ID {
-			e.skipGrouped(inc.ID, inc.CoGroupID)
+			e.skipGrouped(ctx, inc.ID, inc.CoGroupID)
 			grouped++
 			continue
 		}
-		e.bgTrigger.Submit(triggerEvent{IncidentID: inc.ID, Severity: inc.Severity, Trigger: TriggerIncidentCreated, Recurrence: inc.Recurrence})
+		if e.bgTrigger.Submit(triggerEvent{IncidentID: inc.ID, Severity: inc.Severity, Trigger: TriggerIncidentCreated, Recurrence: inc.Recurrence}) != nil {
+			continue // 已停止或队列满（Submit 留痕）
+		}
 		resumed++
 	}
 	if resumed+grouped > 0 {

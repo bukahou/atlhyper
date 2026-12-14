@@ -22,6 +22,13 @@ type pendingWrite struct {
 	run      func(ctx context.Context) error
 }
 
+// queuedStep 队列里的一步：写库，或者（publish 为真）只把变化发给订阅者（见 AfterPendingWrites）。
+// 「发出」排在它前面的写入都写成（或放弃）之后才跑；积压超上限被挤掉、停机时还没轮到，也照样跑（宁可库里没写上也要让人知道出了事）
+type queuedStep struct {
+	pendingWrite
+	publish bool
+}
+
 // submit 把若干步写入按顺序放进队列并尝试执行。
 //
 // 事件的状态只在内存里的状态机往前走；如果写库失败就丢弃，库里和页面上会一直停在旧状态。
@@ -34,12 +41,43 @@ func (s *Store) submit(ctx context.Context, writes ...pendingWrite) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	s.pending = append(s.pending, writes...)
+	for _, w := range writes {
+		s.pending = append(s.pending, queuedStep{pendingWrite: w})
+	}
+	s.enqueuedLocked(ctx)
+}
+
+// enqueuedLocked 入队之后：超上限丢最旧的（其中的「发出」照样发出），再尝试执行
+func (s *Store) enqueuedLocked(ctx context.Context) {
 	if overflow := len(s.pending) - maxPendingWrites; overflow > 0 {
 		log.Error("待重试的事件写入超过上限，丢弃最旧的", "dropped", overflow, "limit", maxPendingWrites)
-		s.pending = append([]pendingWrite(nil), s.pending[overflow:]...)
+		runPublishes(ctx, s.pending[:overflow])
+		s.pending = append([]queuedStep(nil), s.pending[overflow:]...)
 	}
 	s.flushLocked(ctx)
+}
+
+// AfterPendingWrites 排一步「发出」：此刻已排进队列的写入都写成（或放弃）之后调用 publish。
+// 队列为空时立即调用（与直接调用没有区别）；存储卡住时等积压补上再调用，先后与入队顺序一致。
+// publish 在写入锁内调用：只能做「放进队列」这类不阻塞、不回头写事件库的事
+func (s *Store) AfterPendingWrites(ctx context.Context, describe string, publish func()) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	s.pending = append(s.pending, queuedStep{publish: true, pendingWrite: pendingWrite{describe: describe, run: func(context.Context) error {
+		publish()
+		return nil
+	}}})
+	s.enqueuedLocked(ctx)
+}
+
+// runPublishes 跑掉这些步骤里的「发出」（写入的那几步不再试）
+func runPublishes(ctx context.Context, steps []queuedStep) {
+	for _, step := range steps {
+		if step.publish {
+			log.Error("事件变化在写库完成之前发出（积压的写入被丢弃）", "step", step.describe)
+			_ = step.run(ctx)
+		}
+	}
 }
 
 // FlushPending 重试队列里积压的写入。由引擎在每份快照到来时调用；队列为空时没有开销。
@@ -49,11 +87,44 @@ func (s *Store) FlushPending(ctx context.Context) {
 	s.flushLocked(ctx)
 }
 
-// PendingWrites 当前积压的写入步数
+// FlushPendingBeforeExit 停机前最后一次补写：不看退避期，真的去写一次（存储刚恢复时，退避期里的积压也能写进去）。
+// 仍没写进去的写入丢弃（队列只在内存里），其中排着的「发出」照样发出；返回丢弃的写入（给调用方留痕）
+func (s *Store) FlushPendingBeforeExit(ctx context.Context) []string {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if !s.retryAfter.IsZero() {
+		s.retryAfter = s.now()
+	}
+	s.flushLocked(ctx)
+	var left []string
+	for _, w := range s.pending {
+		if !w.publish {
+			left = append(left, w.describe)
+		}
+	}
+	runPublishes(ctx, s.pending)
+	s.pending = nil
+	return left
+}
+
+// SetClock 换掉重试退避用的时钟（测试用）；须在写入开始之前调用
+func (s *Store) SetClock(now func() time.Time) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	s.now = now
+}
+
+// PendingWrites 当前积压的写入步数（排着的「发出」不算）
 func (s *Store) PendingWrites() int {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	return len(s.pending)
+	n := 0
+	for _, step := range s.pending {
+		if !step.publish {
+			n++
+		}
+	}
+	return n
 }
 
 func (s *Store) flushLocked(ctx context.Context) {
@@ -73,7 +144,7 @@ func (s *Store) flushLocked(ctx context.Context) {
 		if err != nil {
 			log.Error("事件写入失败，已放弃", "write", write.describe, "err", err)
 		}
-		s.pending[0] = pendingWrite{}
+		s.pending[0] = queuedStep{}
 		s.pending = s.pending[1:]
 	}
 
