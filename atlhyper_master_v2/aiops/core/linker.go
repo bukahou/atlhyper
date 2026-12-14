@@ -47,6 +47,18 @@ func (s *linkState) diff(clusterID string, next map[string]grouping.Link, now ti
 	return changes
 }
 
+// rootOf 这一起现在归在哪个源头下；没有为空串
+func (s *linkState) rootOf(incidentID string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, links := range s.current {
+		if link, ok := links[incidentID]; ok {
+			return link.RootIncidentID
+		}
+	}
+	return ""
+}
+
 // restore 启动时放入库里恢复的有效关联
 func (s *linkState) restore(links []aiops.IncidentLink) {
 	s.mu.Lock()
@@ -119,6 +131,11 @@ func linkCandidates(entries []aiops.StateMachineEntry, members map[string][]stri
 		})
 	}
 	return candidates
+}
+
+// LinkedRoot 见 aiops.Engine
+func (e *engine) LinkedRoot(incidentID string) string {
+	return e.links.rootOf(incidentID)
 }
 
 // SubscribeLinks 订阅关联变化（须在 Start 之前调用）

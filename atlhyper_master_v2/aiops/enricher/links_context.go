@@ -26,13 +26,33 @@ const MaxLinkedEntries = 20
 // maxLinkedDetailRunes 受影响事件主证据原文的长度上限
 const maxLinkedDetailRunes = 160
 
-// LinkReader 一起事件的归并关系（aiops.Engine 满足：与事件详情的 root / impacted 同一份）
+// LinkReader 一起事件的归并关系（aiops.Engine 满足）
 type LinkReader interface {
+	// IncidentLinks 与事件详情的 root / impacted 同一份（曾经有过的关联，解除了也算）
 	IncidentLinks(ctx context.Context, clusterID, incidentID string) (root *aiops.IncidentLinkRef, impacted []aiops.IncidentLinkRef)
+	// LinkedRoot 这一起现在归在哪个源头下；没有为空串
+	LinkedRoot(incidentID string) string
 }
 
-// SetLinks 接上归并关系：调查与复盘的上下文写明这起事件归到哪个源头下、或哪些事件归到它下面（不接时没有这一节）
+// SetLinks 接上归并关系：调查与复盘的上下文写明这起事件归到哪个源头下、或哪些事件归到它下面；
+// 现在归在源头下的一起不另外自动调查（不接时都没有）
 func (e *Enricher) SetLinks(r LinkReader) { e.links = r }
+
+// linkedRoot 这一起现在归在哪个源头下（不接归并关系时为空串）
+func (e *Enricher) linkedRoot(incidentID string) string {
+	if e.links == nil {
+		return ""
+	}
+	return e.links.LinkedRoot(incidentID)
+}
+
+// skipLinked 归到源头下的这一起不自动调查：时间线记一条（调查与复盘见源头）
+func (e *Enricher) skipLinked(incidentID, rootID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), recordTimeout)
+	defer cancel()
+	log.Info("这一起归到源头下，调查与复盘见源头，不另外自动调查", "incident", incidentID, "root", rootID)
+	e.recordSkip(ctx, incidentID, time.Now(), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipLinked, RootIncidentID: rootID})
+}
 
 // linkedIncident 归并关系里的另一起：它的记录、从受影响的一起走到源头的路径、主证据那一句（给模型的写法；没有证据为空）
 type linkedIncident struct {
@@ -197,6 +217,7 @@ func describeLinks(l *incidentLinks, loc *time.Location) string {
 		if l.root.headline != "" {
 			fmt.Fprintf(&b, "源头的主证据：%s\n", l.root.headline)
 		}
+		b.WriteString("归到源头下的事件不另外自动调查、不自动起草复盘，以源头为准；查这一起时先看源头的问题是不是也解释了它，解释不了的再查它自己的原因。\n")
 		if f := l.finding; f != nil {
 			fmt.Fprintf(&b, "源头的调查结论（%s）：%s（把握 %.0f%%）\n", stamp(f.at.In(locOr(loc, f.at))), f.statement, f.confidence*100)
 		} else {
@@ -220,6 +241,7 @@ func describeLinks(l *incidentLinks, loc *time.Location) string {
 		if omitted := l.total - len(l.impacted); omitted > 0 {
 			fmt.Fprintf(&b, "… 另有 %d 起因长度限制或读不到没有列出\n", omitted)
 		}
+		b.WriteString("这些受影响的事件不另外自动调查、不自动起草复盘：这一起的调查与复盘要把它们算进来（影响、范围）。\n")
 	}
 	b.WriteString(linkBasisText)
 	return b.String()

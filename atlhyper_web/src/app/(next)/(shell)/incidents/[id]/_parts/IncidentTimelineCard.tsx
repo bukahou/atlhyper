@@ -82,6 +82,12 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                       <UiLink href={paths.incident(x.followedBy.nextIncidentId)} className="mono">{d.nextIncident.view}</UiLink>
                     </>
                   )}
+                  {x.kind === "investigation_skipped" && x.skip?.reason === "linked" && x.skip.rootIncidentId && (
+                    <>
+                      {" · "}
+                      <UiLink href={paths.incident(x.skip.rootIncidentId)} className="mono">{t.aiops.grouping.viewRoot}</UiLink>
+                    </>
+                  )}
                   {x.kind === "investigation_skipped" && x.skip?.reason === "grouped" && x.skip.groupIncidentId && (
                     <>
                       {" · "}

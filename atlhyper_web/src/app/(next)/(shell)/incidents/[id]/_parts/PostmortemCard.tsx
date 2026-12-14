@@ -89,6 +89,11 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
 
   return (
     <div className="pm">
+      {p.linkedTo && (
+        <p className="pm-note">
+          {t.aiops.grouping.postmortemAtRoot} <UiLink href={paths.incident(p.linkedTo)}>{t.aiops.grouping.viewRoot}</UiLink>
+        </p>
+      )}
       {p.groupedWith && (
         <p className="pm-note">
           {t.ui.incidents.coGroup.postmortem} <UiLink href={paths.incident(p.groupedWith)}>{t.ui.incidents.coGroup.view}</UiLink>

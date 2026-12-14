@@ -65,6 +65,9 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipGrouped {
 			return groupedSkipText(it.Skip)
 		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipLinked {
+			return fmt.Sprintf("这一起按依赖路径归到源头 %s 下，没有另外自动调查：调查与复盘见源头", it.Skip.RootIncidentID)
+		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipTestTool {
 			return "按设置这一起不自动调查（可以手动调查）"
 		}

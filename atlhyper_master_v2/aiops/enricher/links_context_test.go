@@ -33,11 +33,14 @@ func (r *linksRepo) GetSignals(ctx context.Context, id string) ([]*database.AIOp
 	return r.mockIncidentRepo.GetSignals(ctx, id)
 }
 
-// fakeLinks 固定的归并关系：事件号 → 源头 / 受影响的各起
+// fakeLinks 固定的归并关系：事件号 → 源头 / 受影响的各起；active 是现在归在哪个源头下
 type fakeLinks struct {
 	root     map[string]*aiops.IncidentLinkRef
 	impacted map[string][]aiops.IncidentLinkRef
+	active   map[string]string
 }
+
+func (f fakeLinks) LinkedRoot(incidentID string) string { return f.active[incidentID] }
 
 func (f fakeLinks) IncidentLinks(_ context.Context, _, incidentID string) (*aiops.IncidentLinkRef, []aiops.IncidentLinkRef) {
 	return f.root[incidentID], f.impacted[incidentID]

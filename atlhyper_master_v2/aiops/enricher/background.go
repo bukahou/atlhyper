@@ -218,6 +218,15 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 		return
 	}
 
+	// 按依赖路径归到源头下的：调查与复盘见源头，不另外查，时间线记一条（同上，只记一条）。
+	// 归并在开立之后才算出来：已经开始的调查照查完，挂上之后才到的触发才在这里挡下
+	if root := bt.enricher.linkedRoot(evt.IncidentID); root != "" {
+		if bt.noteSkipOnce(evt.IncidentID, aiops.InvestigationSkipLinked, now) {
+			bt.enricher.skipLinked(evt.IncidentID, root)
+		}
+		return
+	}
+
 	// 复发后的升级：同一起事件刚自动调查过（或 24 小时内次数够了）不整套重跑，深度分析也不带出；
 	// 新开的一起：同一个对象、同一条检测 24 小时内（跨事件算）自动调查够次数也不再查
 	if bt.skipAuto(evt) {

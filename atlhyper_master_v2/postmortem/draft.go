@@ -65,6 +65,11 @@ func (s *Service) onRecovered(incidentID string) {
 		log.Info("同一组只自动起草代表的复盘，这一起不起草", "incident", incidentID, "group", g.ID)
 		return
 	}
+	if d.RootIncidentID != "" {
+		// 按依赖路径归到源头下的：复盘在源头那一起（源头的复盘把受影响的各起算进影响；人仍可以在这一起起草）
+		log.Info("归到源头下的事件不自动起草复盘，复盘见源头", "incident", incidentID, "root", d.RootIncidentID)
+		return
+	}
 	a, err := s.level.GetAutonomy(ctx)
 	if err != nil {
 		log.Warn("读档位失败，不自动起草复盘", "incident", incidentID, "err", err)

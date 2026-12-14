@@ -49,3 +49,28 @@ func TestLinkState_RestoreThenDiff(t *testing.T) {
 		t.Errorf("恢复的关联仍成立不应重复发，不成立应解除: %+v", changes)
 	}
 }
+
+// 现在归在哪个源头下：归入后给源头，换源头后给新的，解除后为空；别的集群里的照样找得到
+func TestLinkState_RootOf(t *testing.T) {
+	var s linkState
+	now := time.Now()
+	s.diff("c1", map[string]grouping.Link{"inc-b": {RootIncidentID: "inc-a"}}, now)
+	s.diff("c2", map[string]grouping.Link{"inc-y": {RootIncidentID: "inc-x"}}, now)
+	if got := s.rootOf("inc-b"); got != "inc-a" {
+		t.Errorf("归入后：%q", got)
+	}
+	if got := s.rootOf("inc-y"); got != "inc-x" {
+		t.Errorf("别的集群：%q", got)
+	}
+	s.diff("c1", map[string]grouping.Link{"inc-b": {RootIncidentID: "inc-z"}}, now)
+	if got := s.rootOf("inc-b"); got != "inc-z" {
+		t.Errorf("换源头后：%q", got)
+	}
+	s.diff("c1", map[string]grouping.Link{}, now)
+	if got := s.rootOf("inc-b"); got != "" {
+		t.Errorf("解除后：%q", got)
+	}
+	if got := s.rootOf("inc-a"); got != "" {
+		t.Errorf("源头自己不归在谁下面：%q", got)
+	}
+}

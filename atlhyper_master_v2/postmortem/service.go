@@ -169,6 +169,7 @@ func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *databa
 	if g := d.CoGroup; g != nil && !g.Representative {
 		out.GroupedWith = g.ID
 	}
+	out.LinkedTo = d.RootIncidentID
 	if err := json.Unmarshal([]byte(row.SectionsJSON), &out.Sections); err != nil {
 		return nil, fmt.Errorf("复盘正文: %w", err)
 	}

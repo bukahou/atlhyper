@@ -173,6 +173,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     grouped_node_unknown: "这一起的对象在节点不就绪或重启的那台节点上，归到节点那一起，只自动调查节点那一起",
     budget: "额度用完了，「{role}」没有自动做（{period}的{limit}上限，{time} 恢复；恢复后不会自动补查）",
     same_trigger: "这次{trigger}没有再自动调查：同一种触发 {after}内刚自动调查过（上次在 {time}）",
+    linked: "这一起按依赖路径归到了源头下，没有另外自动调查：调查与复盘见源头那一起",
   },
   timelineSkipTriggers: { incident_created: "开立", state_escalated: "升级" },
   budgetSkipPeriods: { daily: "每天", monthly: "每月" },
@@ -223,4 +224,7 @@ export const zhIncidentGrouping: IncidentGroupingTranslations = {
   pathExpand: "展开路径",
   pathCollapse: "收起路径",
   pathEmpty: "没有记录路径",
+
+  viewRoot: "看源头那一起",
+  postmortemAtRoot: "这一起按依赖路径归到了源头下，只自动起草源头那一起的复盘：",
 };

@@ -193,4 +193,9 @@ export interface IncidentGroupingTranslations {
   pathExpand: string;
   pathCollapse: string;
   pathEmpty: string;
+
+  // 归到源头下的事件：时间线「调查与复盘见源头」后面、复盘卡片里指向源头的链接
+  viewRoot: string;
+  /** 复盘卡片：这一起只在源头那一起自动起草复盘 */
+  postmortemAtRoot: string;
 }
