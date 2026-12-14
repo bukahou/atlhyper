@@ -119,3 +119,46 @@ func TestGetTopology_CallerEdges(t *testing.T) {
 		}
 	})
 }
+
+// 调用关系的按格统计：调用一侧的段一次扫描，数据库调用照旧并进 Edges，其余按（调用方、对端）成 Callers 并带失败数；
+// 这条查询失败时服务之间的照样返回、CallerSide 为 false
+func TestGetEdgeSeries_CallerSide(t *testing.T) {
+	start, end := "2026-01-01T00:00:00Z", "2026-01-01T01:00:00Z"
+	t1, _ := traceTimeCondition("t1.Timestamp", 0, start, end)
+	t2, _ := traceTimeCondition("t2.Timestamp", 0, start, end)
+	conds, _ := traceTimeCondition("Timestamp", 0, start, end)
+	q := edgeSeriesClientQuery(60, conds)
+	for _, must := range []string{"SpanKind = " + apm.SQLSpanKindClient, "GROUP BY ServiceName, ns, dbSystem, dbName, peerService, peerHost, peerPort, bucket", serverFailureCond(), "'server.address'", "'url.full'"} {
+		if !strings.Contains(q, must) {
+			t.Errorf("缺少 %q：\n%s", must, q)
+		}
+	}
+	// 时刻列要从 DATETIME 列读出来才扫得进 time.Time
+	run := func(t *testing.T, clientRows string) *apm.EdgeSeries {
+		t.Helper()
+		db := sqliteDB(t)
+		mustExec(t, db, `CREATE TABLE ts(k TEXT, at DATETIME)`)
+		mustExec(t, db, `INSERT INTO ts VALUES ('a', '2026-01-01 00:00:00'), ('b', '2026-01-01 00:01:00')`)
+		canned := map[string]string{edgeSeriesServiceQuery(60, t1, t2): `SELECT 'shop/gateway', 'shop/checkout', at, 9, 27.0 FROM ts WHERE k = 'a'`}
+		if clientRows != "" {
+			canned[q] = clientRows
+		}
+		s, err := NewTraceQueryRepository(&cannedClient{db: db, canned: canned}).GetEdgeSeries(context.Background(), "shop", start, end, 60)
+		if err != nil {
+			t.Fatalf("GetEdgeSeries: %v", err)
+		}
+		return s
+	}
+	s := run(t, `SELECT 'gateway', 'shop', '', '', '', 'checkout', '8080', at, 10, 4, 10004.0 FROM ts WHERE k = 'a'
+		UNION ALL SELECT 'gateway', 'shop', '', '', '', 'checkout', '8080', at, 5, 5, 10004.0 FROM ts WHERE k = 'b'
+		UNION ALL SELECT 'gateway', 'shop', 'redis', '0', '', '', '', at, 7, 0, 1.0 FROM ts WHERE k = 'a'`)
+	if !s.CallerSide || len(s.Callers) != 1 || s.Callers[0].Calls != 15 || len(s.Callers[0].Points) != 2 || s.Callers[0].Points[1].Errors != 5 {
+		t.Errorf("调用一侧：%+v", s.Callers)
+	}
+	if len(s.Edges) != 2 {
+		t.Errorf("服务之间与数据库照旧：%+v", s.Edges)
+	}
+	if s := run(t, ""); s.CallerSide || len(s.Callers) != 0 || len(s.Edges) != 1 {
+		t.Errorf("调用一侧查询失败：%+v", s)
+	}
+}

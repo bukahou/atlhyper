@@ -365,11 +365,28 @@ type ServicesTimeSeries struct {
 }
 
 // EdgeSeries 调用关系按格的统计（故障链依赖行的历史）：调用方 → 下游服务 / 数据库，每个点是那一格里的调用。
+// Edges 里服务之间的由父段 JOIN 子段得出（被调方记的），服务调数据库的取调用一侧的段；
+// Callers 是调用一侧的段（不含数据库调用）按（调用方、对端的原始属性）的按格统计，对端由主控解析。
 // Truncated = 行数到了上限，排在后面的点没有取到
 type EdgeSeries struct {
 	StepSeconds int64            `json:"stepSeconds"`
 	Truncated   bool             `json:"truncated"`
 	Edges       []EdgeTimeSeries `json:"edges"`
+	// Callers 旧版 Agent 没有（CallerSide = false）
+	Callers []CallerEdgeSeries `json:"callers,omitempty"`
+	// CallerSide 这一次取到了调用一侧的按格统计
+	CallerSide bool `json:"callerSide,omitempty"`
+}
+
+// CallerEdgeSeries 调用方（Namespace/Service）调一个对端（CallerEdge 的那几项原始属性）按格的统计；Calls 是这段时间的调用总数
+type CallerEdgeSeries struct {
+	Namespace   string      `json:"namespace"`
+	Service     string      `json:"service"`
+	PeerService string      `json:"peerService"`
+	PeerHost    string      `json:"peerHost"`
+	PeerPort    string      `json:"peerPort"`
+	Calls       int64       `json:"calls"`
+	Points      []EdgePoint `json:"points"`
 }
 
 // EdgeTimeSeries 一条调用关系：Source 为「命名空间/服务」；Target 为「命名空间/服务」或数据库「种类:库名」，Kind 为 service / database；
@@ -382,9 +399,11 @@ type EdgeTimeSeries struct {
 	Points []EdgePoint `json:"points"`
 }
 
-// EdgePoint 一格里的调用次数与被调方耗时的 P95（毫秒）
+// EdgePoint 一格里的调用次数与耗时的 P95（毫秒；Edges 里服务之间的是被调方的，其余是调用一侧的）
 type EdgePoint struct {
 	At    time.Time `json:"at"`
 	Calls int64     `json:"calls"`
 	P95Ms float64   `json:"p95Ms"`
+	// Errors 失败的次数（只有调用一侧的按格统计有，规则与 CallerEdge.Errors 相同）
+	Errors int64 `json:"errors,omitempty"`
 }

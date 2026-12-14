@@ -19,7 +19,7 @@ func TestHistorySeriesQueries_Bounded(t *testing.T) {
 		args int
 	}{
 		"服务之间": {edgeSeriesServiceQuery(300, t1, t2), 2*len(args) + 2},
-		"调数据库": {edgeSeriesDBQuery(300, conds), len(args) + 2},
+		"调用一侧": {edgeSeriesClientQuery(300, conds), len(args) + 2},
 		"入口":   {buildIngressHistoryQuery(ingressSeriesTimeFilter, 300), 2},
 	}
 	for name, q := range queries {
