@@ -6,6 +6,7 @@
 
 import { get } from "./request";
 import type { IngressItem } from "@/types/cluster";
+import type { CollectedList } from "./list-collection";
 
 // ============================================================
 // 查询参数类型
@@ -22,11 +23,7 @@ interface IngressListParams {
 // 响应类型（后端返回已展开的扁平行）
 // ============================================================
 
-interface IngressListResponse {
-  message: string;
-  data: IngressItem[];
-  total: number;
-}
+type IngressListResponse = CollectedList<IngressItem>;
 
 // ============================================================
 // API 方法

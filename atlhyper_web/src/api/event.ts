@@ -60,7 +60,7 @@ export async function getEventOverview(
   return {
     ...response,
     data: {
-      data: { cards: response.data.cards, rows: response.data.events || [], total: response.data.total } satisfies EventOverview,
+      data: { cards: response.data.cards, rows: response.data.events || [], total: response.data.total, collection: response.data.collection } satisfies EventOverview,
     },
   };
 }

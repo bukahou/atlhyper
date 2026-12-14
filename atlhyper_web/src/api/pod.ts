@@ -8,6 +8,7 @@ import type { CommandResponse, OpsTargetRequest } from "./commands";
 import type { components } from "@/types/api.gen";
 import { get, post } from "./request";
 import type { PodItem } from "@/types/cluster";
+import type { CollectedList, ListCollection } from "./list-collection";
 
 // ============================================================
 // 查询参数类型
@@ -28,11 +29,7 @@ interface PodListParams {
 // 响应类型（后端返回扁平结构）
 // ============================================================
 
-interface PodListResponse {
-  message: string;
-  data: PodItem[];
-  total: number;
-}
+type PodListResponse = CollectedList<PodItem>;
 
 // ============================================================
 // API 方法
@@ -53,7 +50,7 @@ export type NodePodSort = NodePods["sort"];
 
 /** GET /api/v2/pods/on-node?cluster_id=xxx&node=xxx&sort=memory */
 export function getNodePods(params: { cluster_id: string; node: string; sort: NodePodSort }, signal?: AbortSignal) {
-  return get<{ message: string; data: NodePods }>("/api/v2/pods/on-node", params, signal);
+  return get<{ message: string; data: NodePods; collection: ListCollection }>("/api/v2/pods/on-node", params, signal);
 }
 
 /**

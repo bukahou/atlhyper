@@ -89,7 +89,6 @@ export const resourcesJa: typeof resourcesZh = {
   abnormalNone: "この種類には正常・異常の区別がありません",
   gatewayListener: "{protocol} {port} · {host}",
   gatewayAnyHost: "任意のドメイン",
-  gatewayNotCollected: "Agent に Gateway を読む権限がないため、この種類は収集されていません（クラスタに存在しないという意味ではありません）。",
   notCollected: "未収集",
   hpaReplicas: "{current} / {desired}（{min}–{max}）",
   hpaNeverScaled: "変更なし",

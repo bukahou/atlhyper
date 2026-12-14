@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { uiJa } from "@/i18n/locales/ui-ja";
+import { uiZh } from "@/i18n/locales/ui-zh";
+import type { ListCollection } from "@/api/list-collection";
+import { collectionView } from "./collection";
+
+const s = uiZh.states.collection;
+const time = (iso: string) => `T(${iso})`;
+const at = "2026-01-02T03:04:05Z";
+const of = (c: Partial<ListCollection>): ListCollection => ({ state: "collected", lastSuccessAt: null, reason: null, ...c });
+
+describe("资源列表这一类这一轮采没采到（只看后端给的枚举）", () => {
+  it("这一轮采到：不加说明，空的时候照常说「没有」", () => {
+    expect(collectionView(of({ lastSuccessAt: at }), s, time)).toEqual({ note: null, empty: null, faded: false });
+  });
+
+  it("还没取到采集情况（加载中、旧接口）：按采到处理，不凭空说没采到", () => {
+    expect(collectionView(undefined, s, time)).toEqual({ note: null, empty: null, faded: false });
+  });
+
+  it("沿用上次：照常显示，标出是哪一次采到的、这一轮没采到；内容变淡", () => {
+    const v = collectionView(of({ state: "reused", lastSuccessAt: at }), s, time);
+    expect(v.note).toContain(`T(${at})`);
+    expect(v.empty).toBeNull();
+    expect(v.faded).toBe(true);
+  });
+
+  it("没采到、没有可沿用的：空的时候不说「没有」，说这一轮没采到，带上次采到的时刻", () => {
+    const v = collectionView(of({ state: "not_collected", lastSuccessAt: at }), s, time);
+    expect(v.empty).not.toBeNull();
+    expect(v.empty).toContain(`T(${at})`);
+    expect(v.empty).not.toBe(uiZh.resources.empty);
+  });
+
+  it("没采到、从没采到过：只说这一轮没采到", () => {
+    expect(collectionView(of({ state: "not_collected" }), s, time).empty).toBe(s.missing);
+  });
+
+  it("知道原因时带上原因（没权限 / Agent 太久没上报 / 不报这一类）", () => {
+    for (const reason of ["no_permission", "agent_silent", "not_reported"] as const) {
+      const missing = collectionView(of({ state: "not_collected", reason }), s, time);
+      expect(missing.empty).toContain(s.reasons[reason]);
+      const reused = collectionView(of({ state: "reused", lastSuccessAt: at, reason }), s, time);
+      expect(reused.note).toContain(s.reasons[reason]);
+    }
+  });
+
+  it("中日文都有每个原因的说法", () => {
+    for (const reason of ["no_permission", "agent_silent", "not_reported"] as const) {
+      expect(uiZh.states.collection.reasons[reason]).toBeTruthy();
+      expect(uiJa.states.collection.reasons[reason]).toBeTruthy();
+    }
+  });
+});

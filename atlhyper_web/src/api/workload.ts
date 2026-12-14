@@ -7,6 +7,7 @@
 import type { paths } from "@/types/api.gen";
 import type { CommandResponse, OpsTargetRequest } from "./commands";
 import { get, post } from "./request";
+import type { CollectedList } from "./list-collection";
 
 // ============================================================
 // 嵌套子结构类型（匹配 model_v3 JSON 结构）
@@ -190,17 +191,9 @@ interface ListParams {
   namespace?: string;
 }
 
-interface StatefulSetListResponse {
-  message: string;
-  data: StatefulSetListItem[];
-  total: number;
-}
+type StatefulSetListResponse = CollectedList<StatefulSetListItem>;
 
-interface DaemonSetListResponse {
-  message: string;
-  data: DaemonSetListItem[];
-  total: number;
-}
+type DaemonSetListResponse = CollectedList<DaemonSetListItem>;
 
 // ============================================================
 // StatefulSet API

@@ -6,6 +6,7 @@
 
 import { get } from "./request";
 import type { ServiceItem } from "@/types/cluster";
+import type { CollectedList } from "./list-collection";
 
 // ============================================================
 // 查询参数类型
@@ -22,11 +23,7 @@ interface ServiceListParams {
 // 响应类型（后端返回扁平结构）
 // ============================================================
 
-interface ServiceListResponse {
-  message: string;
-  data: ServiceItem[];
-  total: number;
-}
+type ServiceListResponse = CollectedList<ServiceItem>;
 
 // ============================================================
 // API 方法

@@ -23,6 +23,7 @@ import { sloZh } from "./ui-slo-zh";
 import { incidentsZh } from "./ui-incidents-zh";
 import { homeZh } from "./ui-home-zh";
 import { askZh } from "./ui-ask-zh";
+import type { CollectionReason } from "@/api/list-collection";
 
 export const uiZh = {
   insight: insightZh,
@@ -93,6 +94,20 @@ export const uiZh = {
     demoBanner: "这一页是演示数据：{need}。{hint}",
     stale: "数据旧了 · 最后是 {time}",
     staleNever: "数据旧了 · 这个来源还没有过数据",
+    // 资源列表这一类这一轮采没采到（按后端给的 collection.state / reason）
+    collection: {
+      reused: "这一轮没采到，显示的是 {time} 采到的",
+      reusedUnknown: "这一轮没采到，显示的是之前采到的",
+      missing: "这一轮没采到，不代表集群里没有",
+      missingSince: "这一轮没采到（最后一次采到是 {time}），不代表集群里没有",
+      // {base}：上面几句；{reason}：下面的原因
+      withReason: "{base}。{reason}",
+      reasons: {
+        no_permission: "Agent 没有读这一类的权限",
+        agent_silent: "Agent 太久没有上报",
+        not_reported: "这个 Agent 不上报这一类",
+      } satisfies Record<CollectionReason, string>,
+    },
     // 新接口出错时的原因（按 ViewError.code）；缺一个码类型检查不过
     viewErrors: {
       invalid_params: "查询条件不对，请调整后再试",

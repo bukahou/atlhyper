@@ -7,6 +7,7 @@
 import type { CommandResponse, OpsImageRequest, OpsScaleRequest, OpsTargetRequest } from "./commands";
 import { get, post } from "./request";
 import type { DeploymentItem } from "@/types/cluster";
+import type { CollectedList } from "./list-collection";
 
 // ============================================================
 // 查询参数类型
@@ -23,11 +24,7 @@ interface DeploymentListParams {
 // 响应类型（后端返回扁平结构）
 // ============================================================
 
-interface DeploymentListResponse {
-  message: string;
-  data: DeploymentItem[];
-  total: number;
-}
+type DeploymentListResponse = CollectedList<DeploymentItem>;
 
 // ============================================================
 // 操作请求类型

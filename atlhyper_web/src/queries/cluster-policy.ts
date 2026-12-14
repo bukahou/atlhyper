@@ -7,6 +7,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getLimitRangeList, getNetworkPolicyList, getResourceQuotaList, getServiceAccountList } from "./cluster-fetch";
 import { getHPAList, getGatewayList, getHTTPRouteList } from "@/api/scaling-routing";
+import { listed } from "@/api/list-collection";
 import { clusterKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -73,7 +74,7 @@ export function serviceAccountListQuery(clusterId: string) {
 export function hpaListQuery(clusterId: string) {
   return queryOptions({
     queryKey: clusterKeys.resourceList("hpa", clusterId),
-    queryFn: async ({ signal }) => (await getHPAList({ cluster_id: clusterId }, signal)).data.data ?? [],
+    queryFn: async ({ signal }) => listed((await getHPAList({ cluster_id: clusterId }, signal)).data),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",
@@ -83,21 +84,18 @@ export function hpaListQuery(clusterId: string) {
 export function httpRouteListQuery(clusterId: string) {
   return queryOptions({
     queryKey: clusterKeys.resourceList("httproute", clusterId),
-    queryFn: async ({ signal }) => (await getHTTPRouteList({ cluster_id: clusterId }, signal)).data.data ?? [],
+    queryFn: async ({ signal }) => listed((await getHTTPRouteList({ cluster_id: clusterId }, signal)).data),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",
   });
 }
 
-/** Gateway：清单与「没采到」（Agent 没有读权限）一起给 */
+/** Gateway：Agent 没有读权限时 collection 是没采到、原因 no_permission */
 export function gatewayListQuery(clusterId: string) {
   return queryOptions({
     queryKey: clusterKeys.resourceList("gateway", clusterId),
-    queryFn: async ({ signal }) => {
-      const r = (await getGatewayList({ cluster_id: clusterId }, signal)).data;
-      return { items: r.data ?? [], notCollected: r.notCollected === true };
-    },
+    queryFn: async ({ signal }) => listed((await getGatewayList({ cluster_id: clusterId }, signal)).data),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",

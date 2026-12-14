@@ -3,16 +3,13 @@
  */
 import { get } from "./request";
 import type { components } from "@/types/api.gen";
+import type { CollectedList } from "./list-collection";
 
 export type HPAItem = components["schemas"]["K8sHPAItem"];
 export type HTTPRouteItem = components["schemas"]["K8sHTTPRouteItem"];
 export type GatewayItem = components["schemas"]["K8sGatewayItem"];
 
-interface ListResponse<T> {
-  message: string;
-  data: T[];
-  total: number;
-}
+type ListResponse<T> = CollectedList<T>;
 
 interface ClusterResourceParams {
   cluster_id: string;
@@ -27,7 +24,7 @@ export function getHTTPRouteList(params: ClusterResourceParams, signal?: AbortSi
   return get<ListResponse<HTTPRouteItem>>("/api/v2/httproutes", params, signal);
 }
 
-/** Gateway 列表另带 notCollected：Agent 没有读权限、这一类没采到 */
+/** Agent 没有读 Gateway 的权限时 collection 是没采到、原因 no_permission */
 export function getGatewayList(params: ClusterResourceParams, signal?: AbortSignal) {
-  return get<ListResponse<GatewayItem> & { notCollected: boolean }>("/api/v2/gateways", params, signal);
+  return get<ListResponse<GatewayItem>>("/api/v2/gateways", params, signal);
 }

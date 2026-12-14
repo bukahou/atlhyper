@@ -3,6 +3,7 @@
  */
 
 import type { components } from "./api.gen";
+import type { ListCollection } from "@/api/list-collection";
 
 type ApiSchemas = components["schemas"];
 
@@ -90,4 +91,6 @@ export interface EventOverview {
   rows: EventLog[];
   /** 分页前符合条件的条数（rows 只是最新的一页） */
   total: number;
+  /** 实时事件这一轮采没采到（与资源列表同一个结构） */
+  collection?: ListCollection;
 }

@@ -92,6 +92,18 @@ export const uiJa: UiTranslations = {
     demoBanner: "このページはデモデータです：{need}。{hint}",
     stale: "データが古くなっています · 最終 {time}",
     staleNever: "データが古くなっています · このデータ源にはまだデータがありません",
+    collection: {
+      reused: "今回は収集できませんでした。{time} に収集したものを表示しています",
+      reusedUnknown: "今回は収集できませんでした。以前に収集したものを表示しています",
+      missing: "今回は収集できませんでした。クラスターに無いという意味ではありません",
+      missingSince: "今回は収集できませんでした（最後に収集できたのは {time}）。クラスターに無いという意味ではありません",
+      withReason: "{base}。{reason}",
+      reasons: {
+        no_permission: "Agent にこの種類を読む権限がありません",
+        agent_silent: "Agent から長い間データが届いていません",
+        not_reported: "この Agent はこの種類を送っていません",
+      },
+    },
     viewErrors: {
       invalid_params: "条件が正しくありません。調整してもう一度お試しください",
       not_found: "対象が見つかりません",

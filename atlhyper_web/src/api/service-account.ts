@@ -5,6 +5,7 @@
  */
 
 import { get } from "./request";
+import type { CollectedList } from "./list-collection";
 
 // ============================================================
 // 类型定义（匹配后端 model 响应）
@@ -38,11 +39,7 @@ export interface ServiceAccountDetail {
 // 响应类型（内部使用）
 // ============================================================
 
-interface ListResponse<T> {
-  message: string;
-  data: T[];
-  total: number;
-}
+type ListResponse<T> = CollectedList<T>;
 
 // ============================================================
 // API 查询参数（内部使用）

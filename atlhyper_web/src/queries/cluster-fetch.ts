@@ -17,6 +17,7 @@ import * as resourceQuotaApi from "@/api/resource-quota";
 import * as serviceAccountApi from "@/api/service-account";
 import * as serviceApi from "@/api/service";
 import * as workloadApi from "@/api/workload";
+import { listed } from "@/api/list-collection";
 
 /** 列表查询：按集群取，namespace 可选（不传 = 全部 namespace） */
 export interface NamespacedListParams {
@@ -47,12 +48,12 @@ export async function getPodLogs(
 
 /** namespace 为空字符串时取全部命名空间 */
 export async function getConfigMapList(params: { cluster_id: string; namespace: string }, signal?: AbortSignal) {
-  return (await namespaceApi.getConfigMapList(params, signal)).data.data ?? [];
+  return listed((await namespaceApi.getConfigMapList(params, signal)).data);
 }
 
 /** namespace 为空字符串时取全部命名空间 */
 export async function getSecretList(params: { cluster_id: string; namespace: string }, signal?: AbortSignal) {
-  return (await namespaceApi.getSecretList(params, signal)).data.data ?? [];
+  return listed((await namespaceApi.getSecretList(params, signal)).data);
 }
 
 /** ConfigMap 的键值内容。没有演示数据：内容经指令通道由 Agent 现场读取 */
@@ -103,11 +104,11 @@ export { restartWorkload } from "@/api/workload";
 // ============================================================
 
 export async function getStatefulSetList(params: NamespacedListParams, signal?: AbortSignal) {
-  return (await workloadApi.getStatefulSetList(params, signal)).data.data ?? [];
+  return listed((await workloadApi.getStatefulSetList(params, signal)).data);
 }
 
 export async function getDaemonSetList(params: NamespacedListParams, signal?: AbortSignal) {
-  return (await workloadApi.getDaemonSetList(params, signal)).data.data ?? [];
+  return listed((await workloadApi.getDaemonSetList(params, signal)).data);
 }
 
 // ============================================================
@@ -115,54 +116,54 @@ export async function getDaemonSetList(params: NamespacedListParams, signal?: Ab
 // ============================================================
 
 export async function getJobList(params: NamespacedListParams, signal?: AbortSignal) {
-  return (await jobApi.getJobList(params, signal)).data.data ?? [];
+  return listed((await jobApi.getJobList(params, signal)).data);
 }
 
 export async function getCronJobList(params: NamespacedListParams, signal?: AbortSignal) {
-  return (await cronJobApi.getCronJobList(params, signal)).data.data ?? [];
+  return listed((await cronJobApi.getCronJobList(params, signal)).data);
 }
 
 export async function getPVList(params: { cluster_id: string }, signal?: AbortSignal) {
-  return (await pvApi.getPVList(params, signal)).data.data ?? [];
+  return listed((await pvApi.getPVList(params, signal)).data);
 }
 
 export async function getPVCList(params: { cluster_id: string; namespace?: string }, signal?: AbortSignal) {
-  return (await pvcApi.getPVCList(params, signal)).data.data ?? [];
+  return listed((await pvcApi.getPVCList(params, signal)).data);
 }
 
 export async function getNetworkPolicyList(params: NamespacedListParams, signal?: AbortSignal) {
-  return (await networkPolicyApi.getNetworkPolicyList(params, signal)).data.data ?? [];
+  return listed((await networkPolicyApi.getNetworkPolicyList(params, signal)).data);
 }
 
 export async function getResourceQuotaList(params: NamespacedListParams, signal?: AbortSignal) {
-  return (await resourceQuotaApi.getResourceQuotaList(params, signal)).data.data ?? [];
+  return listed((await resourceQuotaApi.getResourceQuotaList(params, signal)).data);
 }
 
 export async function getLimitRangeList(params: NamespacedListParams, signal?: AbortSignal) {
-  return (await limitRangeApi.getLimitRangeList(params, signal)).data.data ?? [];
+  return listed((await limitRangeApi.getLimitRangeList(params, signal)).data);
 }
 
 export async function getServiceAccountList(params: NamespacedListParams, signal?: AbortSignal) {
-  return (await serviceAccountApi.getServiceAccountList(params, signal)).data.data ?? [];
+  return listed((await serviceAccountApi.getServiceAccountList(params, signal)).data);
 }
 
 // 新界面资源清单用的平铺列表（旧界面用的是带卡片统计的概览接口）
 export async function getDeploymentList(params: NamespacedListParams, signal?: AbortSignal) {
-  return (await deploymentApi.getDeploymentList(params, signal)).data.data ?? [];
+  return listed((await deploymentApi.getDeploymentList(params, signal)).data);
 }
 
 export async function getServiceList(params: NamespacedListParams, signal?: AbortSignal) {
-  return (await serviceApi.getServiceList(params, signal)).data.data ?? [];
+  return listed((await serviceApi.getServiceList(params, signal)).data);
 }
 
 export async function getPodList(params: NamespacedListParams, signal?: AbortSignal) {
-  return (await podApi.getPodList(params, signal)).data.data ?? [];
+  return listed((await podApi.getPodList(params, signal)).data);
 }
 
 export async function getIngressList(params: NamespacedListParams, signal?: AbortSignal) {
-  return (await ingressApi.getIngressList(params, signal)).data.data ?? [];
+  return listed((await ingressApi.getIngressList(params, signal)).data);
 }
 
 export async function getNamespaceList(params: { cluster_id: string }, signal?: AbortSignal) {
-  return (await namespaceApi.getNamespaceList(params, signal)).data.data ?? [];
+  return listed((await namespaceApi.getNamespaceList(params, signal)).data);
 }
