@@ -3,7 +3,8 @@
 /**
  * 日志（/logs）：搜索与筛选、每个时段的条数（按级别叠）、左侧的分布、日志正文（要 logs.read）。
  * 时间范围跟顶栏；筛选只在后端做（后端一次只接受一个级别、一个服务）。
- * 列表实时刷新；展开一行或往前翻时暂停：时间窗固定成后端给的这一页的起止，往前翻的页都在同一段时间里，筛选或时间范围一变就回到实时。
+ * 列表实时刷新；展开一行或往前翻时暂停：时间窗固定成后端给的这一页的起止，往前翻的页都在同一段时间里，集群、筛选或时间范围一变就回到实时。
+ * 换了条件、新结果还没回来时点暂停，不固定上一组条件留着的占位结果：停在这组条件的第一份结果上、回来之前显示加载中（见 ui/logs/log-pause.ts）。
  */
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,6 +28,7 @@ import { fill } from "@/ui/format/template";
 import { useInitialParam } from "@/ui/hooks/useInitialParam";
 import { LogList } from "./_parts/LogList";
 import { AskButton } from "@/ui/ask/AskButton";
+import { activePin, logListView, pauseStep, pinScope, type LogPin, type PauseStep } from "@/ui/logs/log-pause";
 
 const PAGE = 50;
 
@@ -55,35 +57,38 @@ export default function LogsPage() {
     ...(namespace ? { namespace } : {}),
   };
   const filter = { ...uiRangeParams(range), ...conditions };
-  // 暂停时固定住的时间窗（后端给的这一页的起止），记下是在哪组条件下停的：条件或时间范围一变就回到实时
-  const filterKey = JSON.stringify(filter);
-  const [pinned, setPinned] = useState<{ from: string; to: string; key: string } | null>(null);
-  const pin = pinned?.key === filterKey ? pinned : null;
+  // 暂停：记下是在哪个集群、哪组条件下停的（集群、条件或时间范围一变就回到实时），固定的时间窗是后端给的这一页的起止
+  const scope = pinScope(clusterId, filter);
+  const [pinned, setPinned] = useState<LogPin | null>(null);
+  const pin = activePin(pinned, scope);
+  const fixed = pin?.window ?? null;
   const pinnedParams = (w: { from: string; to: string }) => ({ ...conditions, startTime: w.from, endTime: w.to, limit: PAGE });
   const canRead = ready && can("logs.read");
   const queryClient = useQueryClient();
-  const list = useInfiniteQuery(logPagesQuery(clusterId, pin ? pinnedParams(pin) : { ...filter, limit: PAGE }, pin === null, canRead));
-  // 暂停：把正在看的这一页原样放进固定时间窗的缓存（不重取、行不跳），之后不再刷新
-  const pause = (): boolean => {
-    if (pin) return true;
-    const first = list.data?.pages[0];
-    if (!first?.window) return false;
-    const key = logPagesQuery(clusterId, pinnedParams(first.window), false, canRead).queryKey;
-    queryClient.setQueryData(key, { pages: [first], pageParams: [0] });
-    setPinned({ ...first.window, key: filterKey });
-    return true;
+  const list = useInfiniteQuery(logPagesQuery(clusterId, fixed ? pinnedParams(fixed) : { ...filter, limit: PAGE }, pin === null, canRead));
+  const view = logListView(pin, list);
+  const pause = (): PauseStep["kind"] => {
+    const step = pauseStep(pin, list);
+    if (step.kind === "pin") {
+      // 把这组条件下正在看的这一页原样放进固定时间窗的缓存（不重取、行不跳），之后不再刷新
+      queryClient.setQueryData(logPagesQuery(clusterId, pinnedParams(step.window), false, canRead).queryKey, { pages: [step.page], pageParams: [0] });
+      setPinned({ scope, window: step.window });
+    }
+    // 显示的是上一组条件的占位结果：只停在这组条件的第一份结果上，回来之前显示加载中
+    if (step.kind === "wait") setPinned({ scope, window: null });
+    return step.kind;
   };
-  // 实时时点「加载更早的」：先暂停，换到固定时间窗那份之后再翻一页
+  // 实时时点「加载更早的」：先固定时间窗，换到固定时间窗那份之后再翻一页
   const moreAfterPin = useRef(false);
   useEffect(() => {
-    if (moreAfterPin.current && pin && list.hasNextPage && !list.isFetching) {
+    if (moreAfterPin.current && fixed && list.hasNextPage && !list.isFetching) {
       moreAfterPin.current = false;
       void list.fetchNextPage();
     }
   });
   const onMore = () => {
-    if (pin) void list.fetchNextPage();
-    else if (pause()) moreAfterPin.current = true;
+    if (fixed) void list.fetchNextPage();
+    else if (pause() === "pin") moreAfterPin.current = true;
   };
   const histogram = useQuery(logHistogramQuery(clusterId, filter));
   const rangeParams = uiRangeParams(range);
@@ -93,6 +98,7 @@ export default function LogsPage() {
   const reset = (fn: () => void) => {
     fn();
     setPinned(null);
+    moreAfterPin.current = false;
   };
   const filtered = search !== "" || level !== "" || service !== "" || namespace !== "";
   return (
@@ -133,7 +139,7 @@ export default function LogsPage() {
         onService={(v) => reset(() => setService(v))}
         onNamespace={(v) => reset(() => setNamespace(v))}
       />
-      <LogList query={list} paused={pin?.to ?? null} onPause={() => void pause()} onMore={onMore} onResume={() => setPinned(null)} withDate={withDate} />
+      <LogList query={list} paused={view.pausedAt} waiting={view.waiting} onPause={() => void pause()} onMore={onMore} onResume={() => setPinned(null)} withDate={withDate} />
     </main>
   );
 }

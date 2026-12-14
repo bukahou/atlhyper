@@ -9,10 +9,20 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// 资源抽屉：工作负载与 Pod 的详情。snap 用来找它名下的 Pod、选中它的 Service、同一个 CronJob 的其它 Job
+// 资源抽屉：工作负载与 Pod 的详情。snap 用来找它名下的 Pod、选中它的 Service、同一个 CronJob 的其它 Job；
+// now 用来判关联资源那几类这一轮采没采到（RelatedCollectionOf）
+
+// ownedPodsCollection 工作负载名下的 Pod 那一节这一轮采没采到：PodsOwnedBy 用到的几类（Pod；Deployment 还经 ReplicaSet），
+// 与 cluster.OwnedPodsCollected 同一组
+func ownedPodsCollection(snap *cluster.ClusterSnapshot, ownerKind string, now time.Time) model.ListCollection {
+	if ownerKind == "Deployment" {
+		return RelatedCollectionOf(snap, now, cluster.StaleKindPods, cluster.StaleKindReplicaSets)
+	}
+	return RelatedCollectionOf(snap, now, cluster.StaleKindPods)
+}
 
 // DeploymentDetail Deployment 抽屉；updatedAt 为最近一次发布（变更记录，没有为 nil）
-func DeploymentDetail(src *cluster.Deployment, snap *cluster.ClusterSnapshot, updatedAt *time.Time) model.DeploymentDetail {
+func DeploymentDetail(src *cluster.Deployment, snap *cluster.ClusterSnapshot, updatedAt *time.Time, now time.Time) model.DeploymentDetail {
 	c := DeploymentCounts(src)
 	pods, _ := snap.PodsOwnedBy(src.Summary.Namespace, "Deployment", src.Summary.Name)
 	st := model.DetailStrategy{Type: "rolling_update"}
@@ -28,15 +38,16 @@ func DeploymentDetail(src *cluster.Deployment, snap *cluster.ClusterSnapshot, up
 	}
 	return model.DeploymentDetail{
 		Name: src.Summary.Name, Namespace: src.Summary.Namespace, Status: c.Status,
-		Replicas:   model.WorkloadReplicas{Desired: c.Desired, Ready: c.Ready, Available: src.Summary.Available, Updated: c.Updated},
-		Strategy:   st,
-		Selector:   selector,
-		Paused:     src.Summary.Paused,
-		CreatedAt:  stamp(src.Summary.CreatedAt),
-		UpdatedAt:  stampPtr(updatedAt),
-		Containers: detailContainers(src.Template.Containers),
-		Pods:       detailPods(pods),
-		Services:   servicesSelecting(snap, src.Summary.Namespace, src.Template.Labels),
+		Replicas:       model.WorkloadReplicas{Desired: c.Desired, Ready: c.Ready, Available: src.Summary.Available, Updated: c.Updated},
+		Strategy:       st,
+		Selector:       selector,
+		Paused:         src.Summary.Paused,
+		CreatedAt:      stamp(src.Summary.CreatedAt),
+		UpdatedAt:      stampPtr(updatedAt),
+		Containers:     detailContainers(src.Template.Containers),
+		Pods:           detailPods(pods),
+		PodsCollection: ownedPodsCollection(snap, "Deployment", now),
+		Services:       servicesSelecting(snap, src.Summary.Namespace, src.Template.Labels),
 	}
 }
 
@@ -53,7 +64,7 @@ func servicesSelecting(snap *cluster.ClusterSnapshot, namespace string, labels m
 }
 
 // StatefulSetDetail StatefulSet 抽屉
-func StatefulSetDetail(src *cluster.StatefulSet, snap *cluster.ClusterSnapshot) model.StatefulSetDetail {
+func StatefulSetDetail(src *cluster.StatefulSet, snap *cluster.ClusterSnapshot, now time.Time) model.StatefulSetDetail {
 	c := StatefulSetCounts(src)
 	pods, _ := snap.PodsOwnedBy(src.Summary.Namespace, "StatefulSet", src.Summary.Name)
 	claims := make([]model.DetailVolumeClaim, 0, len(src.Spec.VolumeClaimTemplates))
@@ -66,18 +77,19 @@ func StatefulSetDetail(src *cluster.StatefulSet, snap *cluster.ClusterSnapshot) 
 	}
 	return model.StatefulSetDetail{
 		Name: src.Summary.Name, Namespace: src.Summary.Namespace, Status: c.Status,
-		Replicas:     model.WorkloadReplicas{Desired: c.Desired, Ready: c.Ready, Available: src.Summary.Available, Updated: c.Updated},
-		Strategy:     detailStrategy(src.Spec.UpdateStrategy),
-		ServiceName:  svc,
-		CreatedAt:    stamp(src.Summary.CreatedAt),
-		VolumeClaims: claims,
-		Containers:   detailContainers(src.Template.Containers),
-		Pods:         detailPods(pods),
+		Replicas:       model.WorkloadReplicas{Desired: c.Desired, Ready: c.Ready, Available: src.Summary.Available, Updated: c.Updated},
+		Strategy:       detailStrategy(src.Spec.UpdateStrategy),
+		ServiceName:    svc,
+		CreatedAt:      stamp(src.Summary.CreatedAt),
+		VolumeClaims:   claims,
+		Containers:     detailContainers(src.Template.Containers),
+		Pods:           detailPods(pods),
+		PodsCollection: ownedPodsCollection(snap, "StatefulSet", now),
 	}
 }
 
 // DaemonSetDetail DaemonSet 抽屉
-func DaemonSetDetail(src *cluster.DaemonSet, snap *cluster.ClusterSnapshot) model.DaemonSetDetail {
+func DaemonSetDetail(src *cluster.DaemonSet, snap *cluster.ClusterSnapshot, now time.Time) model.DaemonSetDetail {
 	c := DaemonSetCounts(src)
 	sm := src.Summary
 	pods, _ := snap.PodsOwnedBy(sm.Namespace, "DaemonSet", sm.Name)
@@ -89,15 +101,16 @@ func DaemonSetDetail(src *cluster.DaemonSet, snap *cluster.ClusterSnapshot) mode
 		Name: sm.Name, Namespace: sm.Namespace, Status: c.Status,
 		Desired: sm.DesiredNumberScheduled, Ready: sm.NumberReady, Available: sm.NumberAvailable, Updated: sm.UpdatedNumberScheduled,
 		Unscheduled: unscheduled, Misscheduled: sm.NumberMisscheduled,
-		Strategy:   detailStrategy(src.Spec.UpdateStrategy),
-		CreatedAt:  stamp(sm.CreatedAt),
-		Containers: detailContainers(src.Template.Containers),
-		Pods:       detailPods(pods),
+		Strategy:       detailStrategy(src.Spec.UpdateStrategy),
+		CreatedAt:      stamp(sm.CreatedAt),
+		Containers:     detailContainers(src.Template.Containers),
+		Pods:           detailPods(pods),
+		PodsCollection: ownedPodsCollection(snap, "DaemonSet", now),
 	}
 }
 
 // JobDetail Job 抽屉
-func JobDetail(src *cluster.Job, snap *cluster.ClusterSnapshot) model.JobDetail {
+func JobDetail(src *cluster.Job, snap *cluster.ClusterSnapshot, now time.Time) model.JobDetail {
 	pods, _ := snap.PodsOwnedBy(src.Namespace, "Job", src.Name)
 	var owner *model.DetailRef
 	var typical *int64
@@ -114,9 +127,10 @@ func JobDetail(src *cluster.Job, snap *cluster.ClusterSnapshot) model.JobDetail 
 		TypicalSeconds:  typical,
 		Active:          src.Active, Succeeded: src.Succeeded, Failed: src.Failed,
 		Completions: src.Completions, Parallelism: src.Parallelism, BackoffLimit: src.BackoffLimit,
-		CreatedAt:  stamp(src.CreatedAt),
-		Containers: detailContainers(src.Template.Containers),
-		Pods:       detailPods(pods),
+		CreatedAt:      stamp(src.CreatedAt),
+		Containers:     detailContainers(src.Template.Containers),
+		Pods:           detailPods(pods),
+		PodsCollection: ownedPodsCollection(snap, "Job", now),
 	}
 }
 
@@ -155,7 +169,7 @@ func concurrencyCode(p string) string {
 }
 
 // CronJobDetail CronJob 抽屉：最近几次取集群里还留着的它创建的 Job（最新的在前）
-func CronJobDetail(src *cluster.CronJob, snap *cluster.ClusterSnapshot) model.CronJobDetail {
+func CronJobDetail(src *cluster.CronJob, snap *cluster.ClusterSnapshot, now time.Time) model.CronJobDetail {
 	var owned []*cluster.Job
 	for i := range snap.Jobs {
 		j := &snap.Jobs[i]
@@ -175,9 +189,10 @@ func CronJobDetail(src *cluster.CronJob, snap *cluster.ClusterSnapshot) model.Cr
 		FailedKeep:         src.FailedJobsHistoryLimit,
 		LastScheduleTime:   stampPtr(src.LastScheduleTime),
 		LastSuccessfulTime: stampPtr(src.LastSuccessfulTime),
-		NextRunAt:          CronJobNextRun(src, time.Now()),
+		NextRunAt:          CronJobNextRun(src, now),
 		Active:             src.ActiveJobs,
 		Runs:               runs,
+		RunsCollection:     RelatedCollectionOf(snap, now, cluster.StaleKindJobs),
 		TypicalSeconds:     TypicalJobSeconds(snap.Jobs, src.Namespace, src.Name, ""),
 		CreatedAt:          stamp(src.CreatedAt),
 		Containers:         detailContainers(src.Template.Containers),

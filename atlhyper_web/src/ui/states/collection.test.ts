@@ -3,7 +3,7 @@ import { uiJa } from "@/i18n/locales/ui-ja";
 import { uiZh } from "@/i18n/locales/ui-zh";
 import type { ListCollection } from "@/api/list-collection";
 import { fill } from "@/ui/format/template";
-import { collectionView, countView, detailMissingText } from "./collection";
+import { collectionView, countView, detailMissingText, relatedView } from "./collection";
 
 const s = uiZh.states.collection;
 const time = (iso: string) => `T(${iso})`;
@@ -104,5 +104,42 @@ describe("从某一类数出来的个数（命名空间里的 Pod 数等）：�
   it("中日文都有「上次的」", () => {
     expect(uiZh.states.collection.countReused).toBeTruthy();
     expect(uiJa.states.collection.countReused).toBeTruthy();
+  });
+});
+
+describe("详情里一节关联资源这一轮采没采到（后端随详情给这一节的 collection）", () => {
+  const owner = of({ lastSuccessAt: at });
+
+  it("这一节没采到：空的时候说这一轮没采到，不说「现在没有」", () => {
+    const v = relatedView(of({ state: "not_collected", lastSuccessAt: at }), owner, s, time);
+    expect(v.empty).not.toBeNull();
+    expect(v.empty).toContain(`T(${at})`);
+    expect(v.note).toBe(v.empty);
+  });
+
+  it("对照：这一节采到了、确实没有：照常用这一节自己的「没有」", () => {
+    expect(relatedView(of({ lastSuccessAt: at }), owner, s, time)).toEqual({ note: null, empty: null, faded: false });
+  });
+
+  it("这一节沿用上次、对象本身是这一轮采到的：标出是哪一次采到的，内容变淡", () => {
+    const v = relatedView(of({ state: "reused", lastSuccessAt: at }), owner, s, time);
+    expect(v.note).toContain(`T(${at})`);
+    expect(v.faded).toBe(true);
+  });
+
+  it("与抽屉整体的采集情况完全一样（Agent 太久没上报）：上方已经说过，这一节不重复、不再变淡", () => {
+    const silent = of({ state: "reused", lastSuccessAt: at, reason: "agent_silent" });
+    expect(relatedView(silent, silent, s, time)).toEqual({ note: null, empty: null, faded: false });
+  });
+
+  it("与抽屉整体相同但都是没采到：空的时候仍不说「没有」", () => {
+    const missing = of({ state: "not_collected", lastSuccessAt: at });
+    const v = relatedView(missing, missing, s, time);
+    expect(v.note).toBeNull();
+    expect(v.empty).toContain(`T(${at})`);
+  });
+
+  it("旧接口没有这一节的 collection：按采到处理", () => {
+    expect(relatedView(undefined, owner, s, time)).toEqual({ note: null, empty: null, faded: false });
   });
 });

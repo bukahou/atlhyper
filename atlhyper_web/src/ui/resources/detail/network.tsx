@@ -13,6 +13,7 @@ import { paths } from "@/ui/paths";
 import { statusTag } from "../lists/status";
 import { toneOf } from "../KindTable";
 import { Kv, mono, RefRows, Section } from "./blocks";
+import { Related } from "./Related";
 
 function useTexts() {
   const { t } = useI18n();
@@ -46,9 +47,7 @@ export function ServiceBody({ x }: { x: K8sServiceDetail }) {
         />
       </Section>
       <Section title={d.backends}>
-        {x.backends.length === 0 ? (
-          <p className="sm mut2">{d.noBackends}</p>
-        ) : (
+        <Related collection={x.backendsCollection} empty={d.noBackends} isEmpty={x.backends.length === 0}>
           <div>
             {x.backends.map((b) => {
               const body = (
@@ -69,7 +68,7 @@ export function ServiceBody({ x }: { x: K8sServiceDetail }) {
               );
             })}
           </div>
-        )}
+        </Related>
       </Section>
     </>
   );
@@ -206,7 +205,7 @@ export function PVBody({ x }: { x: PVDetail }) {
         />
       </Section>
       <Section title={d.usedBy}>
-        <RefRows refs={x.usedBy} empty={d.nobody} />
+        <RefRows refs={x.usedBy} empty={d.nobody} collection={x.usedByCollection} />
       </Section>
     </>
   );
@@ -229,7 +228,7 @@ export function PVCBody({ x }: { x: PVCDetail }) {
         />
       </Section>
       <Section title={d.usedBy}>
-        <RefRows refs={x.usedBy} empty={d.nobody} />
+        <RefRows refs={x.usedBy} empty={d.nobody} collection={x.usedByCollection} />
       </Section>
     </>
   );

@@ -228,10 +228,10 @@ type ClusterRisk struct {
 // EntityRiskDetail 实体风险详情
 type EntityRiskDetail struct {
 	EntityRisk
-	Metrics     []*AnomalyResult   `json:"metrics"`              // 各指标异常详情
-	Propagation []*PropagationPath `json:"propagation"`          // 传播路径
-	CausalChain []*CausalEntry     `json:"causalChain"`          // 因果链（按时间排序，向后兼容）
-	CausalTree  []*CausalTreeNode  `json:"causalTree,omitempty"` // 因果树（依赖图驱动）
+	Metrics     []*AnomalyResult   `json:"metrics"`     // 各指标异常详情
+	Propagation []*PropagationPath `json:"propagation"` // 传播路径
+	// CausalTree 依赖图上的上下游异常实体（以这个实体为中心沿边展开）；与它没有边的同期异常不在这里
+	CausalTree []*CausalTreeNode `json:"causalTree,omitempty"`
 }
 
 // CausalTreeNode 因果树节点（以查询实体为中心，按依赖图展开）
@@ -251,14 +251,6 @@ type PropagationPath struct {
 	To           string  `json:"to"`
 	EdgeType     string  `json:"edgeType"`
 	Contribution float64 `json:"contribution"`
-}
-
-// CausalEntry 因果链条目
-type CausalEntry struct {
-	EntityKey  string  `json:"entityKey"`
-	MetricName string  `json:"metricName"`
-	Deviation  float64 `json:"deviation"`
-	DetectedAt int64   `json:"detectedAt"`
 }
 
 // RiskLevel 从 R_final 映射到风险等级

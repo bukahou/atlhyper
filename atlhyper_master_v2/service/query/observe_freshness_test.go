@@ -201,3 +201,26 @@ func TestGetSignalFreshness_EarliestAt(t *testing.T) {
 		t.Errorf("查不到时为 null：%v", *resp.EarliestAt)
 	}
 }
+
+// 阈值边界（固定时钟）：离上一次数据正好等于阈值的仍算新鲜，超过 1 秒才算断
+func TestGetSignalFreshness_LagAtThresholdStillLive(t *testing.T) {
+	now := time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name       string
+		lag        time.Duration
+		staleAfter time.Duration
+		healthy    bool
+		want       model.FreshnessStatus
+	}{
+		{"指标正好 5 分钟：新鲜", metricsStaleAfter, metricsStaleAfter, false, model.FreshnessLive},
+		{"指标 5 分 1 秒、采集链路坏了：断了", metricsStaleAfter + time.Second, metricsStaleAfter, false, model.FreshnessStale},
+		{"链路正好 15 分钟：新鲜", eventStaleAfter, eventStaleAfter, true, model.FreshnessLive},
+		{"链路 15 分 1 秒、采集链路正常：没有请求", eventStaleAfter + time.Second, eventStaleAfter, true, model.FreshnessIdle},
+	}
+	for _, c := range cases {
+		got := buildFreshnessItem("x", now.Add(-c.lag), now, c.staleAfter, c.healthy)
+		if got.Status != c.want || got.LagSeconds != int64(c.lag.Seconds()) {
+			t.Errorf("%s：%s / 滞后 %d 秒，要 %s / %d 秒", c.name, got.Status, got.LagSeconds, c.want, int64(c.lag.Seconds()))
+		}
+	}
+}

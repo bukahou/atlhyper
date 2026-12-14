@@ -22,8 +22,14 @@ func (withSnapshot) GetSnapshot(context.Context, string) (*cluster.ClusterSnapsh
 }
 
 // 详情接口：输入填满时响应与规格逐项一致；参数缺了 400，对象不在 404 not_found
+// relatedSample 关联资源那一节的采集情况：每个属性都有值（null 的那一面由列表的契约测试核）
+func relatedSample() model.ListCollection {
+	last, reason := "2026-01-02T03:04:05Z", cluster.CollectionReasonNoPermission
+	return model.ListCollection{State: cluster.CollectionNotCollected, LastSuccessAt: &last, Reason: &reason}
+}
+
 func TestDetailHandlers_MatchSpec(t *testing.T) {
-	samples := []any{model.StatusSuccess, model.ToneOK}
+	samples := []any{model.StatusSuccess, model.ToneOK, relatedSample()}
 	probe := func(p **model.DetailProbe) { (*p).Type = "http" }
 	fixContainers := func(cs []model.DetailContainer) {
 		for i := range cs {
@@ -103,7 +109,7 @@ func TestDetailHandler_ParamsAndNotFound(t *testing.T) {
 }
 
 func TestDetailHandlers_NetworkStorageConfig_MatchSpec(t *testing.T) {
-	samples := []any{model.StatusSuccess, model.ToneOK}
+	samples := []any{model.StatusSuccess, model.ToneOK, relatedSample()}
 	var svc model.K8sServiceDetail
 	contract.Fill(&svc, samples...)
 	var ing model.IngressDetail

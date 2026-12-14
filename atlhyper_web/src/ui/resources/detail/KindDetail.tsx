@@ -21,6 +21,7 @@ import { PodBody } from "./pod";
 import { CronJobBody, DaemonSetBody, DeploymentBody, JobBody, StatefulSetBody } from "./workloads";
 import { IngressBody, NetworkPolicyBody, PVBody, PVCBody, ServiceBody } from "./network";
 import { ConfigMapBody, LimitRangeBody, NamespaceBody, ResourceQuotaBody, SecretBody, ServiceAccountBody } from "./config";
+import { OwnerCollection } from "./Related";
 
 interface Target {
   namespace: string;
@@ -41,9 +42,13 @@ function Detail<K extends DetailKind>({ kind, target, render }: { kind: K; targe
   );
 }
 
-/** 沿用上次时内容变淡、上方写一句是哪一次采到的；这一轮采到时原样 */
+/** 沿用上次时内容变淡、上方写一句是哪一次采到的；这一轮采到时原样。各节关联资源据它不重复同一句 */
 function Collected({ collection, children }: { collection: ListCollection; children: ReactNode }) {
-  return <CollectedBody view={useCollectionView(collection)}>{children}</CollectedBody>;
+  return (
+    <OwnerCollection.Provider value={collection}>
+      <CollectedBody view={useCollectionView(collection)}>{children}</CollectedBody>
+    </OwnerCollection.Provider>
+  );
 }
 
 export function KindDetail({ kind, target }: { kind: DetailKind; target: Target }) {

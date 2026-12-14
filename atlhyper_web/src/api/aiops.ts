@@ -59,7 +59,6 @@ export interface CausalTreeNode {
 export interface EntityRiskDetail extends EntityRisk {
   metrics: AnomalyResult[];
   propagation: PropagationPath[];
-  causalChain: CausalEntry[];
   causalTree?: CausalTreeNode[];
 }
 
@@ -106,13 +105,6 @@ export interface PropagationPath {
   to: string;
   edgeType: string;
   contribution: number;
-}
-
-export interface CausalEntry {
-  entityKey: string;
-  metricName: string;
-  deviation: number;
-  detectedAt: number;
 }
 
 // 依赖图相关

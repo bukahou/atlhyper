@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
@@ -13,9 +14,14 @@ import (
 // 资源抽屉：网络与存储几类的详情
 
 // K8sServiceDetail Service 抽屉；后面的 Pod 用 snap.SelectedBackends（Agent 没带 EndpointSlice 时按选择器推）
-func K8sServiceDetail(src *cluster.Service, snap *cluster.ClusterSnapshot) model.K8sServiceDetail {
+func K8sServiceDetail(src *cluster.Service, snap *cluster.ClusterSnapshot, now time.Time) model.K8sServiceDetail {
 	svc := *src
 	svc.Backends = snap.SelectedBackends(src)
+	// 后端来自 EndpointSlice 时随 Service 那一类采；没有时 SelectedBackends 按选择器从 Pod 找
+	backendsFrom := cluster.StaleKindServices
+	if src.Backends == nil {
+		backendsFrom = cluster.StaleKindPods
+	}
 	ports := make([]model.DetailServicePort, 0, len(src.Ports))
 	for _, p := range src.Ports {
 		ports = append(ports, model.DetailServicePort{Name: p.Name, Port: p.Port, TargetPort: p.TargetPort, Protocol: p.Protocol, NodePort: p.NodePort})
@@ -51,6 +57,7 @@ func K8sServiceDetail(src *cluster.Service, snap *cluster.ClusterSnapshot) model
 		SessionAffinity:     src.Spec.SessionAffinity,
 		CreatedAt:           stamp(src.Summary.CreatedAt),
 		Backends:            backends,
+		BackendsCollection:  RelatedCollectionOf(snap, now, backendsFrom),
 	}
 }
 
@@ -182,22 +189,25 @@ func selectorFromText(s string) string {
 }
 
 // PVDetail PersistentVolume 抽屉
-func PVDetail(src *cluster.PersistentVolume, snap *cluster.ClusterSnapshot) model.PVDetail {
+func PVDetail(src *cluster.PersistentVolume, snap *cluster.ClusterSnapshot, now time.Time) model.PVDetail {
 	var claim *model.DetailRef
 	usedBy := []model.DetailRef{}
+	// 没绑定申领时没人能用它，「谁在用」只取决于 PV 自己
+	usedByFrom := cluster.StaleKindPersistentVolumes
 	if src.ClaimRefName != "" {
 		claim = &model.DetailRef{Kind: "persistentvolumeclaim", Namespace: src.ClaimRefNS, Name: src.ClaimRefName}
 		usedBy = podsUsingClaim(snap, src.ClaimRefNS, src.ClaimRefName)
+		usedByFrom = cluster.StaleKindPods
 	}
 	return model.PVDetail{
 		Name: src.Name, Status: PVStatus(src.Phase), Capacity: src.Capacity, AccessModes: nonNil(src.AccessModes),
 		ReclaimPolicy: src.ReclaimPolicy, StorageClass: src.StorageClass, Source: src.VolumeSourceType,
-		Claim: claim, UsedBy: usedBy, CreatedAt: stamp(src.CreatedAt),
+		Claim: claim, UsedBy: usedBy, UsedByCollection: RelatedCollectionOf(snap, now, usedByFrom), CreatedAt: stamp(src.CreatedAt),
 	}
 }
 
 // PVCDetail PersistentVolumeClaim 抽屉
-func PVCDetail(src *cluster.PersistentVolumeClaim, snap *cluster.ClusterSnapshot) model.PVCDetail {
+func PVCDetail(src *cluster.PersistentVolumeClaim, snap *cluster.ClusterSnapshot, now time.Time) model.PVCDetail {
 	var vol *model.DetailRef
 	if src.VolumeName != "" {
 		vol = &model.DetailRef{Kind: "persistentvolume", Name: src.VolumeName}
@@ -206,7 +216,8 @@ func PVCDetail(src *cluster.PersistentVolumeClaim, snap *cluster.ClusterSnapshot
 		Name: src.Name, Namespace: src.Namespace, Status: PVCStatus(src.Phase),
 		Requested: src.RequestedCapacity, Actual: src.ActualCapacity, StorageClass: src.StorageClass,
 		AccessModes: nonNil(src.AccessModes), VolumeMode: src.VolumeMode, Volume: vol,
-		UsedBy: podsUsingClaim(snap, src.Namespace, src.Name), CreatedAt: stamp(src.CreatedAt),
+		UsedBy: podsUsingClaim(snap, src.Namespace, src.Name), UsedByCollection: RelatedCollectionOf(snap, now, cluster.StaleKindPods),
+		CreatedAt: stamp(src.CreatedAt),
 	}
 }
 

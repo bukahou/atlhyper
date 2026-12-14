@@ -18,6 +18,9 @@ type workloadTemplate struct {
 	template *cluster.PodTemplate
 }
 
+// templateKinds workloadTemplates 读的那几类（「谁在用」这一节这一轮采没采到看它们）
+var templateKinds = []string{cluster.StaleKindDeployments, cluster.StaleKindStatefulSets, cluster.StaleKindDaemonSets, cluster.StaleKindCronJobs}
+
 func workloadTemplates(snap *cluster.ClusterSnapshot, namespace string) []workloadTemplate {
 	var out []workloadTemplate
 	add := func(kind, ns, name string, t *cluster.PodTemplate) {
@@ -62,7 +65,7 @@ func templateUses(t *cluster.PodTemplate, volumeType, envPrefix, name string) bo
 }
 
 // ConfigMapDetail ConfigMap 抽屉；lastChange 为最近一次改动（变更记录，没有为 nil）
-func ConfigMapDetail(src *cluster.ConfigMap, snap *cluster.ClusterSnapshot, lastChange *time.Time) model.ConfigMapDetail {
+func ConfigMapDetail(src *cluster.ConfigMap, snap *cluster.ClusterSnapshot, lastChange *time.Time, now time.Time) model.ConfigMapDetail {
 	used := []model.DetailRef{}
 	for _, w := range workloadTemplates(snap, src.Namespace) {
 		if templateUses(w.template, "ConfigMap", "configmap:", src.Name) {
@@ -71,7 +74,8 @@ func ConfigMapDetail(src *cluster.ConfigMap, snap *cluster.ClusterSnapshot, last
 	}
 	return model.ConfigMapDetail{
 		Name: src.Name, Namespace: src.Namespace, Keys: sortedStrings(src.DataKeys), KeySizes: configMapKeySizes(src),
-		LastChange: stampPtr(lastChange), UsedBy: used, CreatedAt: stamp(src.CreatedAt),
+		LastChange: stampPtr(lastChange), UsedBy: used, UsedByCollection: RelatedCollectionOf(snap, now, templateKinds...),
+		CreatedAt: stamp(src.CreatedAt),
 	}
 }
 
@@ -87,7 +91,7 @@ func configMapKeySizes(src *cluster.ConfigMap) []model.ConfigMapKeySize {
 }
 
 // SecretDetail Secret 抽屉：谁在用 = 引用它的工作负载 + 拉镜像用它的 ServiceAccount + 用它做证书的 Ingress
-func SecretDetail(src *cluster.Secret, snap *cluster.ClusterSnapshot, lastChange *time.Time) model.SecretDetail {
+func SecretDetail(src *cluster.Secret, snap *cluster.ClusterSnapshot, lastChange *time.Time, now time.Time) model.SecretDetail {
 	used := []model.DetailRef{}
 	for _, w := range workloadTemplates(snap, src.Namespace) {
 		pulls := false
@@ -124,12 +128,14 @@ func SecretDetail(src *cluster.Secret, snap *cluster.ClusterSnapshot, lastChange
 	}
 	return model.SecretDetail{
 		Name: src.Name, Namespace: src.Namespace, Type: src.Type, Keys: sortedStrings(src.DataKeys),
-		LastChange: stampPtr(lastChange), UsedBy: used, CreatedAt: stamp(src.CreatedAt),
+		LastChange: stampPtr(lastChange), UsedBy: used,
+		UsedByCollection: RelatedCollectionOf(snap, now, append(slices.Clone(templateKinds), cluster.StaleKindServiceAccounts, cluster.StaleKindIngresses)...),
+		CreatedAt:        stamp(src.CreatedAt),
 	}
 }
 
 // ServiceAccountDetail ServiceAccount 抽屉：谁在用 = 模板里写了它的工作负载（没写的用 default）
-func ServiceAccountDetail(src *cluster.ServiceAccount, snap *cluster.ClusterSnapshot) model.ServiceAccountDetail {
+func ServiceAccountDetail(src *cluster.ServiceAccount, snap *cluster.ClusterSnapshot, now time.Time) model.ServiceAccountDetail {
 	used := []model.DetailRef{}
 	for _, w := range workloadTemplates(snap, src.Namespace) {
 		name := w.template.ServiceAccountName
@@ -143,7 +149,7 @@ func ServiceAccountDetail(src *cluster.ServiceAccount, snap *cluster.ClusterSnap
 	return model.ServiceAccountDetail{
 		Name: src.Name, Namespace: src.Namespace, Automount: src.AutomountServiceAccountToken,
 		Secrets: nonNil(src.SecretNames), ImagePullSecrets: nonNil(src.ImagePullSecretNames),
-		UsedBy: used, CreatedAt: src.CreatedAt,
+		UsedBy: used, UsedByCollection: RelatedCollectionOf(snap, now, templateKinds...), CreatedAt: src.CreatedAt,
 	}
 }
 

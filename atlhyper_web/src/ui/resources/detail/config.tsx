@@ -64,7 +64,7 @@ export function ConfigMapBody({ x }: { x: ConfigMapDetail }) {
         <KeySizeList x={x} d={d} />
       </Section>
       <Section title={d.usedBy}>
-        <RefRows refs={x.usedBy} empty={d.nobody} />
+        <RefRows refs={x.usedBy} empty={d.nobody} collection={x.usedByCollection} />
       </Section>
     </>
   );
@@ -88,7 +88,7 @@ export function SecretBody({ x }: { x: SecretDetail }) {
         <KeyList keys={x.keys} empty={d.noKeys} />
       </Section>
       <Section title={d.usedBy}>
-        <RefRows refs={x.usedBy} empty={d.nobody} />
+        <RefRows refs={x.usedBy} empty={d.nobody} collection={x.usedByCollection} />
       </Section>
     </>
   );
@@ -109,7 +109,7 @@ export function ServiceAccountBody({ x }: { x: ServiceAccountDetail }) {
         />
       </Section>
       <Section title={d.usedBy}>
-        <RefRows refs={x.usedBy} empty={d.nobody} />
+        <RefRows refs={x.usedBy} empty={d.nobody} collection={x.usedByCollection} />
       </Section>
     </>
   );

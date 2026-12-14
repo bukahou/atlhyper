@@ -76,7 +76,7 @@ func (q *ResourceDetailQuery) GetDeploymentDetail(ctx context.Context, clusterID
 				updated = &t
 			}
 		}
-		out := convert.DeploymentDetail(d, snap, updated)
+		out := convert.DeploymentDetail(d, snap, updated, time.Now())
 		return &out, nil
 	}
 	return nil, nil
@@ -90,7 +90,7 @@ func (q *ResourceDetailQuery) GetStatefulSetDetail(_ context.Context, clusterID,
 	}
 	for i := range snap.StatefulSets {
 		if s := &snap.StatefulSets[i]; s.Summary.Namespace == namespace && s.Summary.Name == name {
-			out := convert.StatefulSetDetail(s, snap)
+			out := convert.StatefulSetDetail(s, snap, time.Now())
 			return &out, nil
 		}
 	}
@@ -105,7 +105,7 @@ func (q *ResourceDetailQuery) GetDaemonSetDetail(_ context.Context, clusterID, n
 	}
 	for i := range snap.DaemonSets {
 		if d := &snap.DaemonSets[i]; d.Summary.Namespace == namespace && d.Summary.Name == name {
-			out := convert.DaemonSetDetail(d, snap)
+			out := convert.DaemonSetDetail(d, snap, time.Now())
 			return &out, nil
 		}
 	}
@@ -120,7 +120,7 @@ func (q *ResourceDetailQuery) GetJobDetail(_ context.Context, clusterID, namespa
 	}
 	for i := range snap.Jobs {
 		if j := &snap.Jobs[i]; j.Namespace == namespace && j.Name == name {
-			out := convert.JobDetail(j, snap)
+			out := convert.JobDetail(j, snap, time.Now())
 			return &out, nil
 		}
 	}
@@ -135,7 +135,7 @@ func (q *ResourceDetailQuery) GetCronJobDetail(_ context.Context, clusterID, nam
 	}
 	for i := range snap.CronJobs {
 		if c := &snap.CronJobs[i]; c.Namespace == namespace && c.Name == name {
-			out := convert.CronJobDetail(c, snap)
+			out := convert.CronJobDetail(c, snap, time.Now())
 			return &out, nil
 		}
 	}
@@ -180,7 +180,7 @@ func (q *ResourceDetailQuery) GetK8sServiceDetail(_ context.Context, clusterID, 
 	}
 	for i := range snap.Services {
 		if s := &snap.Services[i]; s.Summary.Namespace == namespace && s.Summary.Name == name {
-			out := convert.K8sServiceDetail(s, snap)
+			out := convert.K8sServiceDetail(s, snap, time.Now())
 			return &out, nil
 		}
 	}
@@ -309,7 +309,7 @@ func (q *ResourceDetailQuery) GetPVDetail(_ context.Context, clusterID, _, name 
 	}
 	for i := range snap.PersistentVolumes {
 		if p := &snap.PersistentVolumes[i]; p.Name == name {
-			out := convert.PVDetail(p, snap)
+			out := convert.PVDetail(p, snap, time.Now())
 			return &out, nil
 		}
 	}
@@ -324,7 +324,7 @@ func (q *ResourceDetailQuery) GetPVCDetail(_ context.Context, clusterID, namespa
 	}
 	for i := range snap.PersistentVolumeClaims {
 		if p := &snap.PersistentVolumeClaims[i]; p.Namespace == namespace && p.Name == name {
-			out := convert.PVCDetail(p, snap)
+			out := convert.PVCDetail(p, snap, time.Now())
 			return &out, nil
 		}
 	}
@@ -343,7 +343,7 @@ func (q *ResourceDetailQuery) GetConfigMapDetail(ctx context.Context, clusterID,
 			if err != nil {
 				return nil, err
 			}
-			out := convert.ConfigMapDetail(c, snap, last)
+			out := convert.ConfigMapDetail(c, snap, last, time.Now())
 			return &out, nil
 		}
 	}
@@ -362,7 +362,7 @@ func (q *ResourceDetailQuery) GetSecretDetail(ctx context.Context, clusterID, na
 			if err != nil {
 				return nil, err
 			}
-			out := convert.SecretDetail(s, snap, last)
+			out := convert.SecretDetail(s, snap, last, time.Now())
 			return &out, nil
 		}
 	}
@@ -377,7 +377,7 @@ func (q *ResourceDetailQuery) GetServiceAccountDetail(_ context.Context, cluster
 	}
 	for i := range snap.ServiceAccounts {
 		if s := &snap.ServiceAccounts[i]; s.Namespace == namespace && s.Name == name {
-			out := convert.ServiceAccountDetail(s, snap)
+			out := convert.ServiceAccountDetail(s, snap, time.Now())
 			return &out, nil
 		}
 	}
