@@ -9575,8 +9575,8 @@ components:
           - $ref: '#/components/schemas/AIOpsIncidentCoGroup'
         ownerStatus:
           type: string
-          enum: [claimed, unclaimed, plan_recovered, self_recovered]
-          description: 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了）；没接处理流程时不给
+          enum: [claimed, unclaimed, plan_recovered, self_recovered, lost_closed]
+          description: 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复）；没接处理流程时不给
         planRecovery:
           nullable: true
           description: ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null
@@ -9910,7 +9910,7 @@ components:
           - $ref: '#/components/schemas/AIOpsIncidentCoGroup'
         ownerStatus:
           type: string
-          enum: [claimed, unclaimed, plan_recovered, self_recovered]
+          enum: [claimed, unclaimed, plan_recovered, self_recovered, lost_closed]
           description: 处理人一栏显示哪种；没接处理流程时不给
         planRecovery:
           nullable: true
@@ -12573,7 +12573,7 @@ components:
         times:
           type: object
           additionalProperties: false
-          required: [detectSeconds, notifySeconds, ackSeconds, recoverSeconds]
+          required: [detectSeconds, notifySeconds, ackSeconds, recoverSeconds, lostClosedAt]
           properties:
             detectSeconds:
               type: integer
@@ -12588,6 +12588,12 @@ components:
             recoverSeconds:
               type: integer
               nullable: true
+              description: 恢复：开立 → 风险回落；失联关闭的为 null（见 lostClosedAt）
+            lostClosedAt:
+              type: string
+              format: date-time
+              nullable: true
+              description: 事件因失联（主体长时间没有数据）而关闭的时刻；这时 recoverSeconds 为 null，实际何时恢复不知道。其余为 null
         sections:
           $ref: '#/components/schemas/PostmortemSections'
         actionItems:
@@ -16744,7 +16750,7 @@ components:
       type: object
       additionalProperties: false
       description: 平均恢复时间的口径
-      required: [windowDays, measure, closed, recovering, ongoing]
+      required: [windowDays, measure, closed, recovering, ongoing, lost]
       properties:
         windowDays:
           type: integer
@@ -16762,6 +16768,9 @@ components:
         ongoing:
           type: integer
           description: 没算的：还在异常中的
+        lost:
+          type: integer
+          description: 没算的：失联关闭的（主体长时间没有数据而关闭，关闭不等于恢复，实际何时恢复不知道）
     IncidentsOverview:
       type: object
       additionalProperties: false
@@ -16846,7 +16855,7 @@ components:
         mttrSeconds:
           type: number
           nullable: true
-          description: 最近 7 天开始、已经恢复的事件（已关闭 + 恢复观察中）从开始到风险回落的平均秒数；没有已恢复的为 null。口径见 mttr
+          description: 最近 7 天开始、已经恢复的事件（已关闭 + 恢复观察中；失联关闭的不算）从开始到风险回落的平均秒数；没有已恢复的为 null。口径见 mttr
         mttrPrevWeekSeconds:
           type: number
           nullable: true
@@ -16858,7 +16867,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: 最近 14 天里最后一起事件恢复的时刻；没有时为 null
+          description: 最近 14 天里最后一起事件恢复的时刻（失联关闭的不算恢复）；没有时为 null
         recurring:
           type: array
           description: 30 天内出事最多的主体，最多 3 个
@@ -19214,6 +19223,7 @@ components:
       - trace.shape
       - incidents.active
       - incidents.calm
+      - incidents.calm_lost
       - incidents.quiet_week
       - incidents.mttr
       - incidents.recurring
@@ -19244,6 +19254,7 @@ components:
       - brief.incidents_unknown
       - brief.quiet_week
       - brief.recent_incidents
+      - brief.recent_incidents_lost
       - brief.tightest_node
       - kpi.down
       - kpi.no_data

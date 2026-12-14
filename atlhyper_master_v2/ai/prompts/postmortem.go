@@ -32,16 +32,21 @@ func BuildPostmortemPrompt(maxItems, maxCallsPerRound int, finishTool string) st
 	return Security + "\n\n" + fmt.Sprintf(postmortemSystem, maxItems, maxCallsPerRound, finishTool) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
 }
 
-// PostmortemTimes 四个时间（秒）；nil = 算不出
+// PostmortemTimes 四个时间（秒）；nil = 算不出。LostClosedAt 非空：事件因失联而关闭（已写成给模型的时刻），不算恢复
 type PostmortemTimes struct {
 	Detect, Notify, Ack, Recover *int64
+	LostClosedAt                 string
 }
 
 // BuildPostmortemUserPrompt 复盘起草的用户消息：事件证据 + 四个时间 + 这起事件适用的通知策略（从通知的实际配置渲染，
 // 读不到为 nil）+ 调查结论（已写成给人读的几行，没有为空串）
 func BuildPostmortemUserPrompt(ctx *IncidentPromptContext, times PostmortemTimes, findings string, policy []string) string {
 	var b strings.Builder
-	b.WriteString("请为以下已经恢复的事件起草复盘:\n\n")
+	if times.LostClosedAt == "" {
+		b.WriteString("请为以下已经恢复的事件起草复盘:\n\n")
+	} else {
+		b.WriteString("请为以下已经关闭的事件起草复盘（它因失联而关闭，不知道是否已经恢复）:\n\n")
+	}
 	b.WriteString(renderIncidentEvidence(ctx))
 	b.WriteString(renderPreviousRuns(ctx))
 	b.WriteString("\n\n[四个时间]\n")
@@ -53,7 +58,7 @@ func BuildPostmortemUserPrompt(ctx *IncidentPromptContext, times PostmortemTimes
 		{"发现（第一条异常 → 开立事件）", times.Detect, "算不出"},
 		{"通知（开立 → 第一次发出通知）", times.Notify, "没有发出过通知"},
 		{"接手（第一次通知 → 有人认领；没人认领时取第一次有人批准方案）", times.Ack, "没有人认领、也没有人批准方案，或没有发出过通知"},
-		{"恢复（开立 → 进入恢复观察）", times.Recover, "算不出"},
+		{"恢复（开立 → 进入恢复观察）", times.Recover, recoverUnknown(times.LostClosedAt)},
 	} {
 		if row.v == nil {
 			fmt.Fprintf(&b, "- %s：%s\n", row.name, row.none)
@@ -75,6 +80,14 @@ func BuildPostmortemUserPrompt(ctx *IncidentPromptContext, times PostmortemTimes
 		b.WriteString(strings.TrimRight(findings, "\n") + "\n")
 	}
 	return b.String()
+}
+
+// recoverUnknown 恢复那一行算不出时的写法：失联关闭的写明关闭时刻与「不知道」（关闭时刻不是恢复时刻）
+func recoverUnknown(lostClosedAt string) string {
+	if lostClosedAt == "" {
+		return "算不出"
+	}
+	return "因失联关闭于 " + lostClosedAt + "（主体长时间没有数据：对象已删除或 Agent 断连），实际何时恢复不知道"
 }
 
 func secondsText(s int64) string {

@@ -120,11 +120,13 @@ func (s *Service) Release(ctx context.Context, incidentID string, actorID int64)
 	if err != nil || actor == nil {
 		return fmt.Errorf("读用户 %d: %v", actorID, err)
 	}
-	if err := s.owners.Delete(ctx, incidentID); err != nil {
+	d := aiops.OwnerChangeDetail{Actor: displayName(actor)}
+	entry, err := s.timelineEntry(incidentID, aiops.TimelineReleased, d)
+	if err != nil {
 		return err
 	}
-	d := aiops.OwnerChangeDetail{Actor: displayName(actor)}
-	if err := s.timeline(ctx, incidentID, aiops.TimelineReleased, d); err != nil {
+	// 清处理人与记时间线同一个事务：时间线写不成时处理人也不变，返回的失败与库里的状态一致
+	if err := s.owners.DeleteWithTimeline(ctx, incidentID, entry); err != nil {
 		return err
 	}
 	s.publish(aiops.ActivityReleased, incidentID, d)
@@ -162,21 +164,24 @@ func (s *Service) active(ctx context.Context, incidentID string) error {
 
 func (s *Service) setOwner(ctx context.Context, incidentID string, u *database.User, kind string, d aiops.OwnerChangeDetail) (*aiops.IncidentOwner, error) {
 	now := s.now().UTC()
-	if err := s.owners.Set(ctx, &database.IncidentOwner{IncidentID: incidentID, UserID: u.ID, Name: displayName(u), ClaimedAt: now}); err != nil {
+	entry, err := s.timelineEntry(incidentID, kind, d)
+	if err != nil {
 		return nil, err
 	}
-	if err := s.timeline(ctx, incidentID, kind, d); err != nil {
+	// 改处理人与记时间线同一个事务：时间线写不成时处理人也不变，返回的失败与库里的状态一致
+	if err := s.owners.SetWithTimeline(ctx, &database.IncidentOwner{IncidentID: incidentID, UserID: u.ID, Name: displayName(u), ClaimedAt: now}, entry); err != nil {
 		return nil, err
 	}
 	return &aiops.IncidentOwner{UserID: u.ID, Name: displayName(u), ClaimedAt: now}, nil
 }
 
-func (s *Service) timeline(ctx context.Context, incidentID, kind string, d aiops.OwnerChangeDetail) error {
+// timelineEntry 这一步在事件时间线上的那一条（结构化的谁 / 转给谁 / 留言）
+func (s *Service) timelineEntry(incidentID, kind string, d aiops.OwnerChangeDetail) (*database.AIOpsIncidentTimeline, error) {
 	b, err := json.Marshal(d)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.incidents.AddTimeline(ctx, &database.AIOpsIncidentTimeline{IncidentID: incidentID, Timestamp: s.now().UTC(), EventType: kind, Detail: string(b)})
+	return &database.AIOpsIncidentTimeline{IncidentID: incidentID, Timestamp: s.now().UTC(), EventType: kind, Detail: string(b)}, nil
 }
 
 // publish 把这一步交给各监听者

@@ -408,10 +408,10 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 		return nil, fmt.Errorf("统计活跃事件数失败: %w", err)
 	}
 
-	// 平均修复时间（MTTR），仅计算已解决的事件
+	// 平均修复时间（MTTR），仅计算已解决的事件；失联关闭的（close_reason = stale，与 aiops.ClosedLost 同一判断）不算恢复
 	var mttr sql.NullFloat64
 	err = r.db.QueryRowContext(ctx,
-		`SELECT AVG(duration_s) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND state = 'stable' AND duration_s > 0`,
+		`SELECT AVG(duration_s) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND state = 'stable' AND duration_s > 0 AND close_reason != 'stale'`,
 		clusterID, sinceStr).Scan(&mttr)
 	if err != nil {
 		return nil, fmt.Errorf("统计 MTTR 失败: %w", err)
@@ -559,8 +559,9 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		conditions = append(conditions, "started_at >= ?")
 		args = append(args, database.Stamp(opts.From))
 	}
+	// 按开始时间切的周期左闭右开 [From, To)：正好在分界上的事件只算进后一个周期，相邻周期不重复计数
 	if !opts.To.IsZero() {
-		conditions = append(conditions, "started_at <= ?")
+		conditions = append(conditions, "started_at < ?")
 		args = append(args, database.Stamp(opts.To))
 	}
 	const activeStates, resolvedStates = "state IN ('warning', 'incident')", "state IN ('recovery', 'stable')"

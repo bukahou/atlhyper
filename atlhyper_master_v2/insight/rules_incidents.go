@@ -33,11 +33,13 @@ func incidentsInsight(o *model.IncidentsOverview) *model.Insight {
 		out.Detail, out.Actions = activeIncidentLines(o)
 	case o.Last7d == 0:
 		out.Headline = model.NewPhrase(CodeIncidentsQuietWeek, nil)
+	case o.MTTR.Lost > 0:
+		// 有失联关闭的：不说「都已恢复」（关闭不等于恢复，aiops.ClosedLost）
+		out.Headline = model.NewPhrase(CodeIncidentsCalmLost, map[string]any{"count": o.Last7d, "lost": o.MTTR.Lost})
+		out.Detail = mttrLine(o)
 	default:
 		out.Headline = model.NewPhrase(CodeIncidentsCalm, map[string]any{"count": o.Last7d})
-		if o.MTTRSeconds != nil {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeIncidentsMTTR, map[string]any{"count": o.MTTR.Closed + o.MTTR.Recovering, "mttrSeconds": *o.MTTRSeconds}))
-		}
+		out.Detail = mttrLine(o)
 	}
 	if len(o.Recurring) > 0 && o.Recurring[0].Count >= 2 {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeIncidentsRecurring, map[string]any{"name": o.Recurring[0].Name, "count": o.Recurring[0].Count}))
@@ -46,6 +48,14 @@ func incidentsInsight(o *model.IncidentsOverview) *model.Insight {
 		}
 	}
 	return out
+}
+
+// mttrLine 平均恢复时间那一句（只数已恢复的）；没有已恢复的为 nil
+func mttrLine(o *model.IncidentsOverview) []model.Phrase {
+	if o.MTTRSeconds == nil {
+		return nil
+	}
+	return []model.Phrase{model.NewPhrase(CodeIncidentsMTTR, map[string]any{"count": o.MTTR.Closed + o.MTTR.Recovering, "mttrSeconds": *o.MTTRSeconds})}
 }
 
 // maxActiveLinks 顶上那句最多给几起进行中的事件各一个「查看」按钮

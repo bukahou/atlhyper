@@ -727,6 +727,8 @@ const (
 	OwnerUnclaimed     = "unclaimed"
 	OwnerPlanRecovered = "plan_recovered"
 	OwnerSelfRecovered = "self_recovered"
+	// OwnerLostClosed 没人认领、因失联关闭（ClosedLost）：关闭不等于恢复，不说自己恢复的
+	OwnerLostClosed = "lost_closed"
 )
 
 // IncidentPlanRecovery 没人认领、按方案恢复的事件：达标的方案几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 按白名单自己执行的
@@ -1253,10 +1255,11 @@ type IncidentQueryOpts struct {
 	ClusterID string
 	State     string
 	Severity  string
-	From      time.Time
-	To        time.Time
-	Limit     int
-	Offset    int
+	// From / To 按开始时间切，左闭右开 [From, To)；零值不限
+	From   time.Time
+	To     time.Time
+	Limit  int
+	Offset int
 	// Grouped 受影响事件不单独列出（折叠到源头的 Impacted 里）
 	Grouped bool
 	// Phase PhaseActive = 进行中（warning / incident）；PhaseResolved = 已恢复（recovery / stable）；空 = 不限

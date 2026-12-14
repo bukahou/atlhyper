@@ -15,6 +15,7 @@ export const incidentsZh = {
     mttrBasis: "{n} 起已恢复的（含恢复观察中 {recovering} 起），从开始到进入恢复观察；进行中的不算",
     mttrPrev: "上一周 {d}",
     mttrNone: "最近 7 天没有恢复的事件",
+    mttrLost: "失联关闭的 {n} 起没算（关闭不等于恢复，不知道何时恢复）",
     top: "最常出事",
     topNote: "30 天内 {n} 次",
     unit: "起",
@@ -27,6 +28,8 @@ export const incidentsZh = {
   state: { warning: "进行中", incident: "进行中", recovery: "恢复观察中", stable: "已恢复", healthy: "已恢复" } as Record<string, string>,
   /** 还在警告 / 事件中、但风险已回落正在确认（后端给 clearing 时） */
   stateClearing: "已回落，确认中",
+  /** 因失联（主体长时间没有数据）而关闭的：关闭不等于恢复 */
+  stateLost: "失联关闭",
   subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "服务", node: "节点", ingress: "入口", dependency: "依赖", external: "外部", runtime: "运行时", logs: "日志", host: "域名" } as Record<string, string>,
   detail: { notFound: "找不到这起事件（可能已经过了保留期）。" },
   chain: {
@@ -296,6 +299,7 @@ export const incidentsZh = {
     skippedNote: "已标为这次不需要复盘。",
     times: { detect: "发现", notify: "通知到人", ack: "有人接手", recover: "恢复" },
     timesHint: { detect: "第一条异常 → 开立", notify: "开立 → 第一次发出通知", ack: "通知 → 有人认领（没人认领时：有人批准方案）", recover: "开立 → 恢复" },
+    recoverLost: "因失联关闭于 {at}，实际何时恢复不知道",
     unknown: "—",
     sections: { summary: "发生了什么", impact: "影响", rootCause: "根因", recovery: "怎么恢复的", improvements: "可以更好的" },
     actionItems: "后续要做的",
@@ -332,6 +336,8 @@ export const incidentsZh = {
     label: "处理人",
     none: "没人认领",
     selfRecovered: "自己恢复的（没人认领）",
+    lostClosed: "没人认领，因失联关闭（不知道有没有恢复）",
+    lostClosedShort: "失联关闭",
     planRecovered: "按方案恢复：{names} 批准了 {n} 份方案",
     planRecoveredHidden: "按方案恢复：{n} 份方案达标",
     planRecoveredShort: "按方案恢复",

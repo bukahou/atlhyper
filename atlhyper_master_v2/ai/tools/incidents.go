@@ -70,7 +70,8 @@ func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)
 	return toolkit.MustDefine(toolkit.Spec[recentIncidentsParams]{
 		Name: "get_recent_incidents",
 		Description: "事件列表，与事件页同一份：每起的主体、严重度、峰值风险分（0–100）、阶段（active 进行中 / recovering 恢复观察 / closed 已关闭）、" +
-			"开始与关闭时间、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 没人认领 / 按方案恢复 / 自己恢复）、" +
+			"开始与关闭时间、关闭原因（closeReason：recovered 观察期满关闭 / stale 失联关闭——主体长时间没有数据，关闭时刻不是恢复时刻，实际何时恢复不知道）、" +
+			"是否已恢复（recovered：恢复观察中的与观察期满关闭的为真，失联关闭的为假）、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 没人认领 / 按方案恢复 / 自己恢复 / 没人认领而失联关闭）、" +
 			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中与恢复观察中各几起。" + coGroupFieldText +
 			"复发过的多给 segments（共几段）、segmentStartedAt（最后一段的开始）、roundStartedAt 与 roundFirstSegment（这一轮的起点、从第几段起：" +
 			"往前各段与上一段的恢复相隔不到 " + recurWithinText + " 的算同一轮）；判断什么时候开始、哪些变更在它之前，以 roundStartedAt 为准。" +
@@ -167,6 +168,11 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 	if basis == aiops.RiskBasisEngine {
 		row["peakRisk"] = riskPct(inc.PeakRisk)
 	}
+	// 算不算已恢复与事件页同一个判断（aiops.RecoveryOf）：失联关闭的不算，关闭时刻不是恢复时刻
+	row["recovered"] = inc.Recovery().Recovered
+	if inc.CloseReason != "" {
+		row["closeReason"] = inc.CloseReason
+	}
 	if g := inc.CoGroup; g != nil {
 		row["coGroup"] = coGroupOf(g)
 	}
@@ -197,6 +203,7 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 		Name: "get_incident",
 		Refs: func(p incidentDetailParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
 		Description: fmt.Sprintf("一起事件的详情，与事件详情页同一份：阶段、严重度、峰值风险分（0–100）、开始与关闭时间、"+
+			"关闭原因与是否已恢复（closeReason、recovered，与事件列表同一个写法：stale 失联关闭的不算恢复，实际何时恢复不知道）、"+
 			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+linksFieldText+
 			"有读调查结论的权限（与事件页的调查同一个）时带调查结论（根因、把握、证实 / 排除 / 还不确定、做过的各步、时间；之后又查了一次没查完的带 lastFailure：原因代码、时间、谁、补充说明），"+
 			"没有时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果，最多 %d 个）。"+

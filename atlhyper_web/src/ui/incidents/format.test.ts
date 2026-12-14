@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeDurationText, delayLabel, durationLabel, isActive } from "./format";
+import { activeDurationText, delayLabel, durationLabel, incidentStateText, isActive } from "./format";
 
 const u = { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", hOnly: "{h} 小时", d: "{d} 天 {h} 小时", dOnly: "{d} 天" };
 
@@ -46,5 +46,18 @@ describe("activeDurationText", () => {
   });
   it("只有一段：只写时长", () => {
     expect(activeDurationText({ activeSeconds: 580, episodes: 1 }, u, "（{n} 段相加）")).toBe("10 分钟");
+  });
+});
+
+describe("incidentStateText", () => {
+  const copy = { state: { incident: "进行中", stable: "已恢复" } as Record<string, string>, stateLost: "失联关闭" };
+  it("因失联关闭的写失联关闭，不写已恢复", () => {
+    expect(incidentStateText({ state: "stable", closeReason: "stale" }, copy)).toBe("失联关闭");
+  });
+  it("对照：观察期满关闭的、关闭原因没记下的、进行中的照旧", () => {
+    expect(incidentStateText({ state: "stable", closeReason: "recovered" }, copy)).toBe("已恢复");
+    expect(incidentStateText({ state: "stable", closeReason: "" }, copy)).toBe("已恢复");
+    expect(incidentStateText({ state: "incident" }, copy)).toBe("进行中");
+    expect(incidentStateText({ state: "odd" }, copy)).toBe("odd");
   });
 });

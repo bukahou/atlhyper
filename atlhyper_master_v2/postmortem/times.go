@@ -9,7 +9,8 @@ import (
 )
 
 // computeTimes 四个时间：发现 = 第一条异常 → 开立；通知 = 开立 → 第一次发出通知；
-// 接手 = 第一次发出通知 → 第一次认领（没人认领时取第一次有人批准方案）；恢复 = 开立 → 进入恢复观察。算不出的为 nil
+// 接手 = 第一次发出通知 → 第一次认领（没人认领时取第一次有人批准方案）；恢复 = 开立 → 进入恢复观察。算不出的为 nil。
+// 失联关闭的事件不算恢复（aiops.RecoveryOf）：恢复为 nil，另记关闭的时刻
 func computeTimes(d *aiops.IncidentDetail, firstNotified time.Time) model.PostmortemTimes {
 	var t model.PostmortemTimes
 	t.DetectSeconds = span(d.StartedAt, d.CreatedAt)
@@ -23,14 +24,18 @@ func computeTimes(d *aiops.IncidentDetail, firstNotified time.Time) model.Postmo
 			t.AckSeconds = span(firstNotified, claimed)
 		}
 	}
-	if recovered(d.State) && d.DurationS > 0 {
-		t.RecoverSeconds = span(d.CreatedAt, d.StartedAt.Add(time.Duration(d.DurationS)*time.Second))
+	switch r := d.Recovery(); {
+	case r.Lost && d.ResolvedAt != nil:
+		at := d.ResolvedAt.UTC().Format(time.RFC3339)
+		t.LostClosedAt = &at
+	case r.Recovered && d.DurationS > 0:
+		t.RecoverSeconds = span(d.CreatedAt, r.End)
 	}
 	return t
 }
 
-// recovered 事件已经恢复（恢复观察或已关闭）
-func recovered(state aiops.EntityState) bool {
+// ended 事件已经不在异常中（恢复观察或已关闭，含失联关闭的）：之后才能起草、确认复盘
+func ended(state aiops.EntityState) bool {
 	return state == aiops.StateRecovery || state == aiops.StateStable
 }
 

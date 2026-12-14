@@ -12,6 +12,8 @@ export interface PostmortemMdCopy {
   owner: string;
   nothing: string;
   unknown: string;
+  /** 失联关闭的事件恢复那一行（{at} = 关闭时刻） */
+  recoverLost: string;
 }
 
 export interface PostmortemMdContext {
@@ -19,6 +21,8 @@ export interface PostmortemMdContext {
   severity: string;
   started: string;
   duration: (seconds: number) => string;
+  /** 时刻的显示写法（失联关闭的时刻） */
+  stamp: (iso: string) => string;
 }
 
 export function postmortemMarkdown(p: Postmortem, ctx: PostmortemMdContext, c: PostmortemMdCopy): string {
@@ -33,6 +37,8 @@ export function postmortemMarkdown(p: Postmortem, ctx: PostmortemMdContext, c: P
   ] as const) {
     lines.push(`- ${label}：${v == null ? c.unknown : ctx.duration(v)}`);
   }
+  // 失联关闭的事件：后端不给恢复时长（关闭不等于恢复），写明关闭时刻与不知道何时恢复
+  if (t.lostClosedAt) lines[lines.length - 1] += `（${fill(c.recoverLost, { at: ctx.stamp(t.lostClosedAt) })}）`;
   lines.push("");
   const s = p.sections;
   for (const [title, text] of [

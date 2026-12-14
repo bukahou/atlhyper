@@ -62,7 +62,7 @@ func (s *Scorer) Calculate(
 	localRisks := ComputeLocalRisks(anomalies, s.config)
 
 	// Stage 2: 时序权重
-	weightedRisks := ApplyTemporalWeights(localRisks, firstAnomaly, now, s.config.TemporalHalfLife)
+	weightedRisks := ApplyTemporalWeights(localRisks, firstAnomaly, now, s.config.TemporalTimeConstant)
 
 	// Stage 3: 图传播
 	finalRisks, paths := Propagate(graph, weightedRisks, s.config.SelfWeight)

@@ -174,6 +174,10 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 			inc.OwnerStatus = aiops.OwnerClaimed
 			continue
 		}
+		if !active && inc.Recovery().Lost {
+			inc.OwnerStatus = aiops.OwnerLostClosed
+			continue
+		}
 		if !active {
 			inc.OwnerStatus = aiops.OwnerSelfRecovered
 			recovered = append(recovered, inc)

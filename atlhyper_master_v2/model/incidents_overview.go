@@ -17,12 +17,12 @@ type IncidentsOverview struct {
 	Last7dSevere int    `json:"last7dSevere"`
 	SevereFrom   string `json:"severeFrom"`
 	// MTTRSeconds 最近 7 天开始、已经恢复的事件从开始到风险回落（异常结束）的平均时长；MTTRPrevWeekSeconds 再往前 7 天的；没有已恢复的为 null。
-	// 口径（算了几起、几起没算）在 MTTR / MTTRPrevWeek
+	// 失联关闭的不算恢复。口径（算了几起、几起没算、其中失联关闭的几起）在 MTTR / MTTRPrevWeek
 	MTTRSeconds         *float64      `json:"mttrSeconds"`
 	MTTRPrevWeekSeconds *float64      `json:"mttrPrevWeekSeconds"`
 	MTTR                RecoveryBasis `json:"mttr"`
 	MTTRPrevWeek        RecoveryBasis `json:"mttrPrevWeek"`
-	// LastResolvedAt 最近 14 天里最后一起事件恢复的时刻（UTC 的 RFC 3339）；没有时为 null
+	// LastResolvedAt 最近 14 天里最后一起事件恢复的时刻（UTC 的 RFC 3339；失联关闭的不算恢复）；没有时为 null
 	LastResolvedAt *string `json:"lastResolvedAt"`
 	// Recurring 30 天内出事最多的主体（根因实体），最多 3 个
 	Recurring []SubjectCount `json:"recurring"`
@@ -37,10 +37,12 @@ const RecoveryMeasureToRecovery = "started_to_recovery" // 从开始到风险回
 type RecoveryBasis struct {
 	WindowDays int    `json:"windowDays"`
 	Measure    string `json:"measure"`
-	// Closed / Recovering 算进去的：已关闭的、还在恢复观察中的；Ongoing 没算的：还在异常中的
+	// Closed / Recovering 算进去的：已关闭的、还在恢复观察中的；Ongoing 没算的：还在异常中的；
+	// Lost 没算的：失联关闭的（主体长时间没有数据而关闭，实际何时恢复不知道）
 	Closed     int `json:"closed"`
 	Recovering int `json:"recovering"`
 	Ongoing    int `json:"ongoing"`
+	Lost       int `json:"lost"`
 }
 
 // IncidentRefSummary 一起事件的编号与主体名

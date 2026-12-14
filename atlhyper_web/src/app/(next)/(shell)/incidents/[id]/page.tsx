@@ -12,7 +12,7 @@ import { useI18n } from "@/i18n/context";
 import { headlineSentence, impactLine, peakText, verdictMetaParts } from "@/lib/incident/view-format";
 import type { ConditionTargetView } from "@/api/aiops";
 import { incidentDetailQuery } from "@/queries/aiops";
-import { isActive, SEVERITY_TONE } from "@/ui/incidents/format";
+import { incidentStateText, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
 import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { fill } from "@/ui/format/template";
@@ -84,7 +84,7 @@ export default function IncidentDetailPage() {
           <span className="row wrap">
             <span className="mono">{x.subjectName}</span>
             <Pill tone={SEVERITY_TONE[x.severity] ?? ""} pulse={live}>{s.severity[x.severity] ?? x.severity}</Pill>
-            {x.clearing ? <Tag tone="warn">{s.stateClearing}</Tag> : <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>}
+            {x.clearing ? <Tag tone="warn">{s.stateClearing}</Tag> : <Tag tone={live ? "crit" : ""}>{incidentStateText(x, s)}</Tag>}
           </span>
         }
         desc={

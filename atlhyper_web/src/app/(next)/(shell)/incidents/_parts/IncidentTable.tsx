@@ -13,7 +13,7 @@ import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { activeDurationText, durationLabel, isActive, SEVERITY_TONE, severityStrong } from "@/ui/incidents/format";
+import { activeDurationText, durationLabel, incidentStateText, isActive, SEVERITY_TONE, severityStrong } from "@/ui/incidents/format";
 import { MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table, type Row } from "@/ui/primitives/table";
 import { paths } from "@/ui/paths";
@@ -120,10 +120,10 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
               // 进行中没人认领：标红，带上通知发出去多久了
               <span className="hot">{x.waitingSeconds != null ? fill(s.owner.waitingShort, { d: durationLabel(x.waitingSeconds, s.duration) }) : s.owner.none}</span>
             ) : (
-              <span className="mut2">{x.ownerStatus === "plan_recovered" ? s.owner.planRecoveredShort : x.ownerStatus === "self_recovered" ? s.owner.selfRecovered : "—"}</span>
+              <span className="mut2">{x.ownerStatus === "plan_recovered" ? s.owner.planRecoveredShort : x.ownerStatus === "self_recovered" ? s.owner.selfRecovered : x.ownerStatus === "lost_closed" ? s.owner.lostClosedShort : "—"}</span>
             ),
             postmortem: x.postmortemStatus ? <span className={x.postmortemStatus === "none" ? "hot" : x.postmortemStatus === "skipped" ? "mut2" : undefined}>{s.postmortem.status[x.postmortemStatus] ?? x.postmortemStatus}</span> : <span className="mut2">—</span>,
-            state: x.clearing ? <Tag tone="warn">{s.stateClearing}</Tag> : <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>,
+            state: x.clearing ? <Tag tone="warn">{s.stateClearing}</Tag> : <Tag tone={live ? "crit" : ""}>{incidentStateText(x, s)}</Tag>,
           },
         };
         return [main, ...foldRows(x)];
