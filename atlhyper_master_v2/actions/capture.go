@@ -36,12 +36,12 @@ func (s *PlanService) launchCapture(plan *model.ActionPlan, cmdID string, userID
 		code, err := s.capture(ctx, plan, cmdID, userID)
 		switch {
 		case err == nil:
-			s.transition(plan.ID, model.PlanExecuting, model.PlanSucceeded, actorSystem, cmdID, model.PlanCodeProfileCaptured)
+			s.settleStep(plan.ID, model.PlanExecuting, model.PlanSucceeded, cmdID, model.PlanCodeProfileCaptured)
 		case s.ctx.Err() != nil:
 			log.Info("停机打断了抓剖析，重启后重抓", "plan", plan.ID)
 		default:
 			log.Warn("方案没抓到剖析", "plan", plan.ID, "code", code, "err", err)
-			s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, code)
+			s.settleStep(plan.ID, model.PlanExecuting, model.PlanFailed, cmdID, code)
 		}
 	}()
 }

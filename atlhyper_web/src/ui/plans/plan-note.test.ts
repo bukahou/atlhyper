@@ -79,4 +79,9 @@ describe("批准被拦下的原因", () => {
       expect(incidentsJa.plans.errors[code], code).toBeTruthy();
     }
   });
+  it("没下发、记失败暂时写不进库（503 plan_result_pending）：中日文都说集群没有改动、不会再下发", () => {
+    expect(incidentsZh.plans.errors.plan_result_pending).toContain("集群没有改动");
+    expect(incidentsZh.plans.errors.plan_result_pending).toContain("不会再下发");
+    expect(incidentsJa.plans.errors.plan_result_pending).toContain("クラスターは変更されていません");
+  });
 });

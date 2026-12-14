@@ -14,11 +14,12 @@ import (
 // noDataGrace 观察期满后读不到快照时最多再等多久（Master 刚重启时快照要等 Agent 推上来）
 const noDataGrace = 10 * time.Minute
 
-// tick 观察循环的一轮：该作废的待批准方案标已过期；观察中的逐轮判；改回去中的重试；
+// tick 观察循环的一轮：先补写还没写进库的执行结果；该作废的待批准方案标已过期；观察中的逐轮判；改回去中的重试；
 // 没人接着跑的「执行中」（停机或重启前留下的）按现值接上
 func (s *PlanService) tick() {
 	ctx, cancel := context.WithTimeout(s.ctx, watchTick)
 	defer cancel()
+	s.retryPendingResults(ctx)
 	s.expireStale(ctx)
 	rows, err := s.repo.List(ctx, database.ActionPlanQuery{Statuses: []string{model.PlanWatching, model.PlanRollingBack, model.PlanExecuting}})
 	if err != nil {
@@ -214,10 +215,10 @@ func (s *PlanService) rollback(plan *model.ActionPlan, resumed bool) {
 		if errors.Is(err, errNotIssued) {
 			code = model.PlanCodeNotIssued
 		}
-		s.transition(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, actorSystem, cmdID, code)
+		s.settleStep(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, cmdID, code)
 		return
 	}
-	s.transition(plan.ID, model.PlanRollingBack, model.PlanRolledBack, actorSystem, cmdID, "")
+	s.settleStep(plan.ID, model.PlanRollingBack, model.PlanRolledBack, cmdID, "")
 }
 
 // adopt 没人接着跑的「执行中」（停机打断、或重启前留下的）：先占执行权（本进程正在批准或等结果的占不到，不碰），

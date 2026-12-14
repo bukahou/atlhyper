@@ -2,11 +2,14 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -66,5 +69,27 @@ func TestPlans_ApproveIssuedAuditedWithCommand(t *testing.T) {
 	_, l := approveAudited(t, plan)
 	if !l.Success || l.CommandID != "cmd-8" {
 		t.Errorf("下发了：审计记成功、带指令号，实际 success=%v commandId=%q", l.Success, l.CommandID)
+	}
+}
+
+// 批准后指令没能下发、记失败也暂时写不进库：503 plan_result_pending（不当成批准成功），审计记失败、不带指令号
+func TestPlans_ApproveResultPendingAuditedAsFailure(t *testing.T) {
+	repo := &planAuditRepo{records: make(chan *database.AuditLog, 1)}
+	h := NewPlansHandler(&fakePlanner{err: fmt.Errorf("%w: 入队失败", model.ErrPlanResultPending)})
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.Audit(repo, middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/approve", nil))
+	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"code":"plan_result_pending"`) {
+		t.Fatalf("响应：%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/plans/{id}/approve", http.StatusServiceUnavailable, rec.Body.Bytes())
+	select {
+	case l := <-repo.records:
+		if l.Success || l.CommandID != "" {
+			t.Errorf("审计记失败、不带指令号：success=%v commandId=%q", l.Success, l.CommandID)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("没有写入审计记录")
 	}
 }

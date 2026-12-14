@@ -562,6 +562,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 指令没能下发（集群没有改动），把方案记成失败时暂时写不进库（plan_result_pending）：方案先显示执行中、不会再下发，库恢复后补记成没下发（not_issued）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/plans/{id}/keep:
     post:
       operationId: keepPlan
@@ -8297,6 +8303,7 @@ components:
       - argo_managed
       - hpa_managed
       - target_missing
+      - plan_result_pending
       - postmortem_state
       - drafting
       - internal

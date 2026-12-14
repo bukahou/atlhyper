@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -46,6 +47,9 @@ type PlanService struct {
 	// running 本进程正在后台下发的方案（观察循环不碰它们）
 	running   map[string]bool
 	runningMu sync.Mutex
+	// pendingResults 已经拿到执行结果、写库出错还没写进去的方案（runningMu 保护）：观察循环每轮先补写，期间不碰这些方案、不重新执行。
+	// 只在本进程内存里，主控重启后没有了（重启后接手见 adopt）
+	pendingResults map[string]pendingResult
 
 	// listeners 方案有了结果、3 档自己执行时通知谁（通知模块）；只在装配时登记
 	listeners []aiops.ActivityListener
@@ -206,7 +210,11 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) {
 			entry.Success, entry.CommandID = false, ""
 		}
 	}
-	if err != nil {
+	switch {
+	case errors.Is(err, model.ErrPlanResultPending):
+		log.Warn("白名单里的方案没能下发，记失败暂时写不进库，之后补记", "plan", plan.ID, "err", err)
+		entry.StatusCode, entry.ErrorMessage = 503, err.Error()
+	case err != nil:
 		log.Warn("白名单里的方案没能自己执行，留在待批准", "plan", plan.ID, "err", err)
 		entry.StatusCode, entry.ErrorMessage = 409, err.Error()
 		if !isApproveConflict(err) {
@@ -316,7 +324,8 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 }
 
 // Approve 见 Planner：记原值、迁到执行中（这一步带上指令编号）、同步入队，结果在后台等（受服务的 ctx 约束）。
-// 入队失败（集群不在线等）当场记失败、什么都没改；返回的方案里「执行中」那一步的指令编号供网关记进审计
+// 入队失败（集群不在线等）当场记失败、什么都没改；记失败也写不进库时返回 ErrPlanResultPending（方案在库里还是执行中，之后补记）。
+// 返回的方案里「执行中」那一步的指令编号供网关记进审计
 func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanActor) (*model.ActionPlan, error) {
 	row, plan, err := s.load(ctx, id)
 	if err != nil {
@@ -409,7 +418,10 @@ func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPla
 	}
 	if err := s.issue(context.WithoutCancel(ctx), refOf(plan), plan.Change, cmdID, actor.UserID); err != nil {
 		log.Warn("方案的指令没能下发", "plan", id, "err", err)
-		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeNotIssued)
+		if errors.Is(s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeNotIssued), errResultPending) {
+			// 方案在库里还是执行中：不能当成批准成功返回（页面与审计会以为下发了）
+			return nil, fmt.Errorf("%w: %w", model.ErrPlanResultPending, err)
+		}
 		return s.Get(ctx, id)
 	}
 	s.await(id, cmdID)
@@ -465,7 +477,7 @@ func (s *PlanService) markRunning(id string) bool {
 	if s.running == nil {
 		s.running = map[string]bool{}
 	}
-	if s.running[id] {
+	if _, pending := s.pendingResults[id]; s.running[id] || pending {
 		return false
 	}
 	s.running[id] = true
@@ -478,10 +490,12 @@ func (s *PlanService) unmarkRunning(id string) {
 	s.runningMu.Unlock()
 }
 
+// isRunning 本进程正在处理这个方案，或它有还没写进库的执行结果
 func (s *PlanService) isRunning(id string) bool {
 	s.runningMu.Lock()
 	defer s.runningMu.Unlock()
-	return s.running[id]
+	_, pending := s.pendingResults[id]
+	return s.running[id] || pending
 }
 
 // settle 按下发结果迁状态：
@@ -490,18 +504,18 @@ func (s *PlanService) isRunning(id string) bool {
 func (s *PlanService) settle(id, cmdID string, err error) {
 	switch {
 	case err == nil:
-		s.transition(id, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, "")
+		s.settleStep(id, model.PlanExecuting, model.PlanWatching, cmdID, "")
 	case s.ctx.Err() != nil:
 		log.Info("停机打断了方案执行，重启后接着处理", "plan", id)
 	case errors.Is(err, mq.ErrNotDelivered):
 		log.Warn("方案的指令没被 Agent 取走，已撤回", "plan", id)
-		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeNotDelivered)
+		s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeNotDelivered)
 	case errors.Is(err, mq.ErrWaitTimeout):
 		log.Warn("方案的指令已被取走、结果没回来，照常观察", "plan", id)
-		s.transition(id, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, model.PlanCodeResultUnknown)
+		s.settleStep(id, model.PlanExecuting, model.PlanWatching, cmdID, model.PlanCodeResultUnknown)
 	default:
 		log.Warn("方案执行失败", "plan", id, "err", err)
-		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
+		s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeCommandFailed)
 	}
 }
 
@@ -538,31 +552,94 @@ func (s *PlanService) runSync(ctx context.Context, plan *model.ActionPlan, c mod
 	return cmdID, nil
 }
 
-// transition 状态 from → to 并追加一步；写成了返回 true。状态已经被别人改过（影响 0 行）或读写出错时什么都没写，返回 false
+// transition 状态 from → to 并追加一步（这一步记现在的时刻）；写成了返回 true。
+// 状态已经被别人改过（影响 0 行）或读写出错时什么都没写，返回 false
 func (s *PlanService) transition(id, from, to, actor, cmdID, code string) bool {
+	ok, _ := s.writeStepNow(id, from, database.ActionPlanStep{At: s.now().UTC(), Status: to, Actor: actor, CommandID: cmdID, Code: code})
+	return ok
+}
+
+// pendingResult 一个还没写进库的执行结果：从哪个状态出去、写哪一步（指令号与拿到结果的时刻都是原来的）
+type pendingResult struct {
+	from string
+	step database.ActionPlanStep
+}
+
+// errResultPending 执行结果写库出错，留在本进程里等观察循环补写
+var errResultPending = errors.New("执行结果还没写进库，等补写")
+
+// settleStep 把已经知道的执行结果写成 from → to 的一步（atlhyper 记的）。写库出错时把这一步原样留在本进程里，
+// 观察循环每轮先补写，期间不碰这个方案、不重新执行，返回 errResultPending；影响 0 行（状态已被别处改过）时以库里的为准
+func (s *PlanService) settleStep(id, from, to, cmdID, code string) error {
+	step := database.ActionPlanStep{At: s.now().UTC(), Status: to, Actor: actorSystem, CommandID: cmdID, Code: code}
+	if _, err := s.writeStepNow(id, from, step); err != nil {
+		s.runningMu.Lock()
+		if s.pendingResults == nil {
+			s.pendingResults = map[string]pendingResult{}
+		}
+		s.pendingResults[id] = pendingResult{from: from, step: step}
+		s.runningMu.Unlock()
+		log.Warn("方案的执行结果没写进库，之后只补写、不重新执行", "plan", id, "to", to, "command", cmdID)
+		return errResultPending
+	}
+	return nil
+}
+
+// retryPendingResults 观察循环每轮先补写还没写进库的执行结果：写成了、或方案已被别处改成别的状态（以库里的为准，丢掉）都不再留；
+// 仍写不进的留到下一轮
+func (s *PlanService) retryPendingResults(ctx context.Context) {
+	s.runningMu.Lock()
+	pending := maps.Clone(s.pendingResults)
+	s.runningMu.Unlock()
+	for id, r := range pending {
+		if ctx.Err() != nil {
+			return
+		}
+		ok, err := s.writeStep(ctx, id, r.from, r.step)
+		if err != nil {
+			continue
+		}
+		if !ok {
+			log.Info("补写执行结果之前方案已被改成别的状态，以库里的为准", "plan", id, "to", r.step.Status)
+		}
+		s.runningMu.Lock()
+		delete(s.pendingResults, id)
+		s.runningMu.Unlock()
+	}
+}
+
+func (s *PlanService) writeStepNow(id, from string, step database.ActionPlanStep) (bool, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ctx), 10*time.Second)
 	defer cancel()
+	return s.writeStep(ctx, id, from, step)
+}
+
+// writeStep 方案仍在 from 时改成 step.Status 并追加这一步，写成了记时间线、有结果的通知；
+// 返回 (true, nil) 写成了，(false, nil) 方案不在了或已不在 from（影响 0 行），(false, err) 读写出错
+func (s *PlanService) writeStep(ctx context.Context, id, from string, step database.ActionPlanStep) (bool, error) {
 	row, err := s.repo.Get(ctx, id)
-	if err != nil || row == nil {
-		log.Error("读方案失败", "plan", id, "err", err)
-		return false
-	}
-	now := s.now().UTC()
-	row.Status, row.UpdatedAt = to, now
-	ok, err := s.repo.Transition(ctx, row, from, database.ActionPlanStep{At: now, Status: to, Actor: actor, CommandID: cmdID, Code: code})
 	if err != nil {
-		log.Error("改方案状态失败", "plan", id, "to", to, "err", err)
-		return false
+		log.Error("读方案失败", "plan", id, "err", err)
+		return false, err
+	}
+	if row == nil || row.Status != from {
+		return false, nil
+	}
+	row.Status, row.UpdatedAt = step.Status, step.At
+	ok, err := s.repo.Transition(ctx, row, from, step)
+	if err != nil {
+		log.Error("改方案状态失败", "plan", id, "to", step.Status, "err", err)
+		return false, err
 	}
 	if !ok {
-		return false
+		return false, nil
 	}
-	s.recordTimeline(ctx, row, now, to, "", code)
-	if kind, notify := outcomeActivity[to]; notify {
+	s.recordTimeline(ctx, row, step.At, step.Status, "", step.Code)
+	if kind, notify := outcomeActivity[step.Status]; notify {
 		change := changeKindOf(row)
-		s.publish(kind, row.IncidentID, actor, aiops.PlanActivity{ID: row.ID, Title: planNoticeTitle(row, change), Target: row.TargetKey, Code: code, Change: change})
+		s.publish(kind, row.IncidentID, step.Actor, aiops.PlanActivity{ID: row.ID, Title: planNoticeTitle(row, change), Target: row.TargetKey, Code: step.Code, Change: change})
 	}
-	return true
+	return true, nil
 }
 
 // Keep 见 Planner
