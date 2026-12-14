@@ -41,7 +41,7 @@ func (f *fakeCapacity) Forecasts(context.Context, string) (*model.CapacityForeca
 	return &model.CapacityForecastList{Items: []model.CapacityForecast{capacityItem(), disk}, ComputedAt: "2026-12-01T10:00:00Z", DataDays: 30, Params: model.DefaultCapacityParams(),
 		Summary: model.CapacitySummary{First: &model.CapacityFirst{Key: "volume:data:db", Days: 17.3}, RequestedPct: fptr(71), RequestedBytes: 136 << 30, AllocatableBytes: 192 << 30,
 			OverRequested:  model.CapacityOverRequested{Bytes: 5 << 30, Services: 3},
-			UnderRequested: model.CapacityUnderRequested{Count: 1, Items: []model.CapacityWorkload{{Kind: "StatefulSet", Namespace: "data", Name: "db"}}}}}, f.err
+			UnderRequested: model.CapacityUnderRequested{Count: 1, Items: model.ListedWorkloads([]model.CapacityWorkload{{Kind: "StatefulSet", Namespace: "data", Name: "db"}})}}}, f.err
 }
 
 func (f *fakeCapacity) ForecastDetail(_ context.Context, _, key string) (*model.CapacityForecastDetail, error) {

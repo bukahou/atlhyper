@@ -420,6 +420,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .fc-cone{fill:var(--series);opacity:.12}
 .fc-area{fill:var(--series);opacity:.1}
 .fc-now{stroke:var(--fg3);stroke-width:1;stroke-dasharray:2 3}
+.fc-eta{display:grid;justify-items:end;gap:4px}
 .wf .llm u{background:var(--s2)}
 .sub3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em;margin:16px 0 8px}
 .codeblk.wrapblk{white-space:pre-wrap;margin-top:8px}

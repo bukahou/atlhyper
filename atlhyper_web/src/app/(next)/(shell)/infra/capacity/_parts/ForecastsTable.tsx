@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 多久会用完：每一项现在用了多少、每周涨多少、多久用完、标签；点一行在左边看它的趋势。顺序由后端排好（最快的在前）。
+ * 多久会用完：每一项现在用了多少、每周涨多少、多久用完（下面是标签）；点一行在左边看它的趋势。顺序由后端排好（最快的在前）。
  */
 import type { CapacityForecastList } from "@/api/capacity";
 import { useI18n } from "@/i18n/context";
@@ -22,11 +22,11 @@ export function ForecastsTable({ list, picked, onPick }: { list: CapacityForecas
         <Table
           label={f.title}
           columns={[
-            { key: "what", header: f.colWhat, width: "minmax(140px,1.4fr)", wrap: true },
-            { key: "now", header: f.colNow, width: "minmax(110px,1fr)" },
-            { key: "weekly", header: f.colWeekly, width: "64px", align: "right" },
-            { key: "eta", header: f.colEta, width: "84px", align: "right" },
-            { key: "tag", header: "", width: "minmax(64px,auto)", align: "right" },
+            // 卡片只占五列宽：标签放在「多久用完」那一格里（不单独占一列），窄的列允许换行，整张表在卡片里放得下
+            { key: "what", header: f.colWhat, width: "minmax(100px,1.4fr)", wrap: true },
+            { key: "now", header: f.colNow, width: "minmax(102px,1fr)" },
+            { key: "weekly", header: f.colWeekly, width: "64px", align: "right", wrap: true },
+            { key: "eta", header: f.colEta, width: "84px", align: "right", wrap: true },
           ]}
           rows={list.items.map((it) => {
             const tag = forecastTag(it);
@@ -53,8 +53,12 @@ export function ForecastsTable({ list, picked, onPick }: { list: CapacityForecas
                   </MeterValue>
                 ),
                 weekly: reason ? null : <span className="num">{weeklyText(it, s)}</span>,
-                eta: reason ? null : <span className={`num${hot ? " hot" : ""}`}>{etaText(it, s)}</span>,
-                tag: reason && !hot ? null : <Tag tone={tag.tone}>{f.tags[tag.key]}</Tag>,
+                eta: (
+                  <span className="fc-eta">
+                    {!reason && <span className={`num${hot ? " hot" : ""}`}>{etaText(it, s)}</span>}
+                    {(!reason || hot) && <Tag tone={tag.tone}>{f.tags[tag.key]}</Tag>}
+                  </span>
+                ),
               },
             };
           })}

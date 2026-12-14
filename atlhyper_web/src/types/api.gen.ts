@@ -6658,7 +6658,16 @@ export interface components {
         };
         CapacityUnderRequested: {
             count: number;
-            items: components["schemas"]["CapacityWorkload"][];
+            items: components["schemas"]["CapacityListedWorkload"][];
+        };
+        /** @description 列给人看的工作负载（顺序由后端排好） */
+        CapacityListedWorkload: {
+            /** @enum {string} */
+            kind: "Deployment" | "StatefulSet" | "DaemonSet";
+            namespace: string;
+            name: string;
+            /** @description 显示的名字：命名空间/名字；同一命名空间里有同名的不同类型时为 命名空间/类型（小写）/名字。一份列表里互不相同 */
+            label: string;
         };
         CapacitySummary: {
             /** @description 最先用完的那一项；没有会满的为 null */

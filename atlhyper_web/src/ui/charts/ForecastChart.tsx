@@ -53,11 +53,11 @@ export function ForecastChart({ history, projection, alertLine, fullLine = 100, 
               </g>
             ))}
             <line className="th" x1={g.plot.left} x2={g.plot.right} y1={g.fullY} y2={g.fullY} />
-            <text className="thl" x={g.plot.left + 6} y={g.fullY - 5}>{text.full}</text>
-            {g.alertY !== null && (
+            <text className="thl" x={g.plot.left + 6} y={g.fullLabelY}>{text.full}</text>
+            {g.alertY !== null && g.alertLabelY !== null && (
               <>
                 <line className="th" x1={g.plot.left} x2={g.plot.right} y1={g.alertY} y2={g.alertY} />
-                <text className="thl" x={g.plot.left + 6} y={g.alertY - 5}>{text.alert}</text>
+                <text className="thl" x={g.plot.left + 6} y={g.alertLabelY}>{text.alert}</text>
               </>
             )}
             {g.cone && <path className="fc-cone" d={g.cone} />}

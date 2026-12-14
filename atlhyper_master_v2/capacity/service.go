@@ -423,7 +423,7 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 		return nil, err
 	}
 	out := &model.CapacityForecastList{Items: []model.CapacityForecast{}, Params: s.cfg.Params,
-		Summary: model.CapacitySummary{UnderRequested: model.CapacityUnderRequested{Items: []model.CapacityWorkload{}}}}
+		Summary: model.CapacitySummary{UnderRequested: model.CapacityUnderRequested{Items: []model.CapacityListedWorkload{}}}}
 	var latest time.Time
 	snap, _ := s.snaps.GetSnapshot(clusterID)
 	for _, r := range rows {
@@ -455,16 +455,18 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 	}
 	// 列出的都是有实际用量、判过的（合适的与数据不够的不列）
 	out.Summary.Compared = rs.Rest.Fine + len(rs.Items)
+	var under []model.CapacityWorkload
 	for _, it := range rs.Items {
 		if sg := it.Suggestion; sg != nil && sg.Code == model.SuggestLowerRequest && sg.Resource == resourceMemory {
 			out.Summary.OverRequested.Bytes += int64(sg.Savings)
 			out.Summary.OverRequested.Services++
 		}
 		if it.Verdict == model.RightsizeTight || it.Verdict == model.RightsizeUnder {
-			out.Summary.UnderRequested.Count++
-			out.Summary.UnderRequested.Items = append(out.Summary.UnderRequested.Items, it.Workload)
+			under = append(under, it.Workload)
 		}
 	}
+	out.Summary.UnderRequested.Count = len(under)
+	out.Summary.UnderRequested.Items = model.ListedWorkloads(under)
 	return out, nil
 }
 
