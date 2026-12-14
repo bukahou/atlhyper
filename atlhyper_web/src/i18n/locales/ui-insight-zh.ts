@@ -91,6 +91,7 @@ export const insightZh = {
     "service.memory_ok": "它自己的内存没顶着上限（最高用到上限的 {memoryPct}%）；CPU 没写上限或没有读数，判断不了。",
     "map.trouble": "{count} 个服务自己出了问题，先看 {first}。",
     "map.ok": "{calls} 条调用都正常。",
+    "map.calls_failing": "{count} 条调用有问题，先看 {source} → {target}。",
     "map.busiest": "最忙的一条是 {source} → {target}（{rps}）。",
     "services.none": "这 {span}没有服务端的链路数据，说不出各服务的情况。",
     "map.none": "这 {span}没有拓扑数据，画不出谁调用谁。",

@@ -19226,6 +19226,7 @@ components:
       - service.memory_ok
       - map.trouble
       - map.ok
+      - map.calls_failing
       - map.busiest
       - services.none
       - map.none
