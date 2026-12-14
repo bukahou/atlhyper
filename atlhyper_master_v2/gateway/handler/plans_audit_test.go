@@ -73,7 +73,7 @@ func TestPlans_ApproveIssuedAuditedWithCommand(t *testing.T) {
 }
 
 // 批准后指令没能下发、记失败也暂时写不进库：503 plan_result_pending（不当成批准成功），审计记失败、不带指令号
-func TestPlans_ApproveResultPendingAuditedAsFailure(t *testing.T) {
+func TestPlans_ApproveResultPendingRecordedAsFailure(t *testing.T) {
 	repo := &planAuditRepo{records: make(chan *database.AuditLog, 1)}
 	h := NewPlansHandler(&fakePlanner{err: fmt.Errorf("%w: 入队失败", model.ErrPlanResultPending)})
 	mux := http.NewServeMux()
