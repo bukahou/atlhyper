@@ -18,6 +18,14 @@ export const infraJa: typeof infraZh = {
     config: "設定",
     events: "K8s イベント",
   },
+  tabGaps: {
+    mark: "件数が不完全",
+    title: "件数が不完全です：{kinds}",
+    missing: "{kind} は今回収集できず、0 件として数えています",
+    reused: "{kind} は {time} に収集した件数です",
+    reusedUnknown: "{kind} は以前に収集した件数です",
+    separator: "、",
+  },
   stats: {
     cpu: "CPU",
     cpuNote: "全 {cores} コア、要求済み {pct}%",

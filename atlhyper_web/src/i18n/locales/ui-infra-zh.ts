@@ -17,6 +17,15 @@ export const infraZh = {
     config: "配置",
     events: "K8s 事件",
   },
+  // 页签合计旁的「数不全」：这个页签里有不是这一轮采到的类（哪几类由后端给）
+  tabGaps: {
+    mark: "数不全",
+    title: "数不全：{kinds}",
+    missing: "{kind} 这一轮没采到，按 0 算",
+    reused: "{kind} 用的是 {time} 采到的数",
+    reusedUnknown: "{kind} 用的是之前采到的数",
+    separator: "；",
+  },
   stats: {
     cpu: "CPU",
     cpuNote: "共 {cores} 核，已申请 {pct}%",

@@ -52,20 +52,28 @@ func resourceCounts(snap *cluster.ClusterSnapshot, now time.Time) *model.Resourc
 	out := &model.ResourceCounts{Groups: []model.ResourceGroupCount{}, Sections: []model.ResourceSection{}}
 	groupCount := map[string]int{}
 	groupFirst := map[string]string{}
+	groupGaps := map[string][]model.ResourceGroupGap{}
 	for _, sec := range resourceLayout {
 		s := model.ResourceSection{Key: sec.section, Kinds: []model.ResourceKindCount{}}
 		for _, k := range sec.kinds {
-			s.Kinds = append(s.Kinds, model.ResourceKindCount{Kind: k.kind, Group: k.group, Count: n[k.kind], Abnormal: abnormal[k.kind],
-				Collection: convert.ListCollectionOf(snap, k.staleKind, now)})
+			collection := convert.ListCollectionOf(snap, k.staleKind, now)
+			s.Kinds = append(s.Kinds, model.ResourceKindCount{Kind: k.kind, Group: k.group, Count: n[k.kind], Abnormal: abnormal[k.kind], Collection: collection})
 			groupCount[k.group] += n[k.kind]
 			if groupFirst[k.group] == "" {
 				groupFirst[k.group] = k.kind
+			}
+			if collection.State != cluster.CollectionCollected {
+				groupGaps[k.group] = append(groupGaps[k.group], model.ResourceGroupGap{Kind: k.kind, Collection: collection})
 			}
 		}
 		out.Sections = append(out.Sections, s)
 	}
 	for _, g := range resourceGroups {
-		out.Groups = append(out.Groups, model.ResourceGroupCount{Key: g, Count: groupCount[g], First: groupFirst[g]})
+		gaps := groupGaps[g]
+		if gaps == nil {
+			gaps = []model.ResourceGroupGap{}
+		}
+		out.Groups = append(out.Groups, model.ResourceGroupCount{Key: g, Count: groupCount[g], First: groupFirst[g], Incomplete: gaps})
 	}
 	return out
 }

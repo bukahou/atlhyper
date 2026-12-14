@@ -3997,8 +3997,14 @@ export interface components {
             /** @description 页签，按显示顺序 */
             groups: {
                 key: components["schemas"]["ResourceGroup"];
+                /** @description 这个页签下各类个数之和（没采到的按 0、沿用的按上次的数算） */
                 count: number;
                 first: components["schemas"]["ResourceKind"];
+                /** @description 这个页签里不是这一轮采到的那几类（按左侧顺序；都采到时为空数组）。非空时 count 不全，页面在合计旁标出 */
+                incomplete: {
+                    kind: components["schemas"]["ResourceKind"];
+                    collection: components["schemas"]["K8sListCollection"];
+                }[];
             }[];
             /** @description K8s 资源左侧的分类，按显示顺序 */
             sections: {
