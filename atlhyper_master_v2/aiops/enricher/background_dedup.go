@@ -89,7 +89,7 @@ func (bt *backgroundTrigger) pruneLocked(now time.Time) {
 
 // recordSameTriggerSkip 同一种触发刚自动调查过、这次被挡下：时间线记一条（哪一种触发、上次在几点、间隔）
 func (bt *backgroundTrigger) recordSameTriggerSkip(evt triggerEvent, last, now time.Time) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(bt.lifetime(), 10*time.Second)
 	defer cancel()
 	bt.enricher.recordSkip(ctx, evt.IncidentID, now, aiops.InvestigationSkip{
 		Reason: aiops.InvestigationSkipSameTrigger, Trigger: evt.Trigger, LastAt: last.UTC(), AfterSeconds: int(autoDedupWindow.Seconds()),

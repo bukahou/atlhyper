@@ -51,7 +51,7 @@ func restartWith(t *testing.T, db *database.DB, svc ai.AIService) *backgroundTri
 	tracker.Restore(opened)
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 	e.SetCoGroups(trackerHolds{tracker})
-	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}, queue: make(chan triggerEvent, 16), done: make(chan struct{})}
+	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}, queue: make(chan triggerEvent, 16)}
 	e.bgTrigger = bt
 	e.ResumeAutoInvestigations(ctx)
 	for len(bt.queue) > 0 {

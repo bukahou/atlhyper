@@ -41,8 +41,8 @@ func (e *Enricher) coGroupGate(evt triggerEvent) (time.Duration, string) {
 }
 
 // skipGrouped 组里不是代表的这一起不自动调查：时间线记一条（调查在代表那一起、组里几起）。读不到组里几起时只少写这个数
-func (e *Enricher) skipGrouped(incidentID, groupID string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+func (e *Enricher) skipGrouped(ctx context.Context, incidentID, groupID string) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	size, kind := 0, ""
 	if rows, err := e.incidentRepo.ListCoGroup(ctx, groupID); err != nil {
