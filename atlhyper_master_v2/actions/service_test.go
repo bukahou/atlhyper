@@ -27,12 +27,17 @@ type fakeCmds struct {
 	// createErr 下发时的错误（指令没下发）；waited 等过几次结果
 	createErr error
 	waited    int
+	// onCreate 每建一条指令调一次（在锁里，只能做不阻塞的事）：测试用它当卡点
+	onCreate func()
 }
 
 func (f *fakeCmds) CreateCommand(_ context.Context, req *model.CreateCommandRequest) (*model.CreateCommandResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reqs = append(f.reqs, req)
+	if f.onCreate != nil {
+		f.onCreate()
+	}
 	if f.createErr != nil {
 		return nil, f.createErr
 	}

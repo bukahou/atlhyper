@@ -546,20 +546,20 @@ func (s *PlanService) relaunch(plan *model.ActionPlan) bool {
 // errNotIssued 指令没能下发（指令历史写不进、入队失败、集群不在线等）：集群没有改动
 var errNotIssued = errors.New("指令没能下发")
 
-// runSync 下发并等结果（改回去用：在观察循环里同步做）。没能下发时返回的错误满足 errors.Is(err, errNotIssued)
-func (s *PlanService) runSync(ctx context.Context, plan *model.ActionPlan, c model.PlanChange) (string, error) {
-	cmdID := uuid.NewString()
+// runSync 用调用方给的指令号（已记进方案的步骤）下发并等结果（改回去用：在观察循环里同步做）。
+// 没能下发时返回的错误满足 errors.Is(err, errNotIssued)
+func (s *PlanService) runSync(ctx context.Context, plan *model.ActionPlan, c model.PlanChange, cmdID string) error {
 	if err := s.issue(ctx, refOf(plan), c, cmdID, 0); err != nil {
-		return "", fmt.Errorf("%w: %w", errNotIssued, err)
+		return fmt.Errorf("%w: %w", errNotIssued, err)
 	}
 	res, err := s.cmds.WaitCommandResult(ctx, cmdID, commandTimeout)
 	if err != nil {
-		return cmdID, err
+		return err
 	}
 	if !res.Success {
-		return cmdID, fmt.Errorf("Agent 执行失败: %s", res.Error)
+		return fmt.Errorf("Agent 执行失败: %s", res.Error)
 	}
-	return cmdID, nil
+	return nil
 }
 
 // transition 状态 from → to 并追加一步（这一步记现在的时刻）；写成了返回 true。

@@ -9,6 +9,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+
+	"github.com/google/uuid"
 )
 
 // noDataGrace 观察期满后读不到快照时最多再等多久（Master 刚重启时快照要等 Agent 推上来）
@@ -46,7 +48,7 @@ func (s *PlanService) tick() {
 		case model.PlanWatching:
 			s.judge(plan)
 		case model.PlanRollingBack:
-			s.rollback(plan, true)
+			s.rollback(plan, "")
 		}
 	}
 }
@@ -116,11 +118,13 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		if plan.Reversible && plan.Before != nil {
 			// 「改回去中」写成了才下发：写不进的这一轮不发（下一轮还在观察中，重判后再写）；
 			// 影响 0 行 = 已被别处改成别的状态，以库里的为准，不发
-			if !s.transition(plan.ID, model.PlanWatching, model.PlanRollingBack, actorSystem, "", model.PlanCodeCriteriaNotMet) {
+			// 改回的指令号先记进「改回去中」这一步再下发：主控重启后能按它查到这一次发没发、结果如何
+			cmdID := uuid.NewString()
+			if !s.transition(plan.ID, model.PlanWatching, model.PlanRollingBack, actorSystem, cmdID, model.PlanCodeCriteriaNotMet) {
 				return
 			}
 			plan.Status = model.PlanRollingBack
-			s.rollback(plan, false)
+			s.rollback(plan, cmdID)
 			return
 		}
 		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeCriteriaNotMet)
@@ -183,9 +187,10 @@ func (s *PlanService) readServiceCriteria(plan *model.ActionPlan, from, to time.
 }
 
 // rollback 用批准时记下的原值改回去。先核对对象现值：已不是方案设的值（别处改过）就不覆盖，记失败等人看；
-// 这一轮没有能拿来核对的数据（见 judgeable）下一轮再试；停机打断时留在改回去中，重启后重试。
-// resumed = 接着上一轮留下的「改回去中」：上一次的指令可能已经执行（停机时正在等结果），现值已是原值就记已改回
-func (s *PlanService) rollback(plan *model.ActionPlan, resumed bool) {
+// 这一轮没有能拿来核对的数据（见 judgeable）下一轮再试；停机打断时留在改回去中，重启后由观察循环接着处理。
+// intentCmd 非空：judge 刚把方案写成改回去中、那一步记了这个指令号、还没下发；
+// 空：接着处理库里的「改回去中」（上一轮没做完、停机或重启前留下的），先按记下的改回指令核对（见 resumeRollback）
+func (s *PlanService) rollback(plan *model.ActionPlan, intentCmd string) {
 	if plan.Before == nil {
 		s.transition(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, actorSystem, "", "")
 		return
@@ -194,9 +199,10 @@ func (s *PlanService) rollback(plan *model.ActionPlan, resumed bool) {
 	if err != nil || !judgeable(snap, s.now(), plan.Change.Target) {
 		return
 	}
-	if resumed {
-		if reverted, known := currentMatches(snap, *plan.Before); known && reverted {
-			s.transition(plan.ID, model.PlanRollingBack, model.PlanRolledBack, actorSystem, "", "")
+	cmdID := intentCmd
+	if cmdID == "" {
+		var ok bool
+		if cmdID, ok = s.resumeRollback(plan, snap); !ok {
 			return
 		}
 	}
@@ -209,18 +215,17 @@ func (s *PlanService) rollback(plan *model.ActionPlan, resumed bool) {
 		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
 		return
 	}
-	cmdID, err := s.runSync(s.ctx, plan, *plan.Before)
-	if err != nil {
+	if err := s.runSync(s.ctx, plan, *plan.Before, cmdID); err != nil {
 		if s.ctx.Err() != nil {
-			log.Info("停机打断了改回去，重启后重试", "plan", plan.ID)
+			log.Info("停机打断了改回去，重启后接着处理", "plan", plan.ID)
 			return
 		}
 		log.Warn("改回去失败", "plan", plan.ID, "err", err)
-		code := model.PlanCodeCommandFailed
+		code, stepCmd := model.PlanCodeCommandFailed, cmdID
 		if errors.Is(err, errNotIssued) {
-			code = model.PlanCodeNotIssued
+			code, stepCmd = model.PlanCodeNotIssued, ""
 		}
-		s.settleStep(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, cmdID, code)
+		s.settleStep(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, stepCmd, code)
 		return
 	}
 	s.settleStep(plan.ID, model.PlanRollingBack, model.PlanRolledBack, cmdID, "")

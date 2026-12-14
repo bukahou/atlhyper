@@ -7,6 +7,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+
+	"github.com/google/uuid"
 )
 
 // 主控重启后接手「执行中」的方案：重发之前先按方案上记的指令号核对上一条指令。
@@ -21,6 +23,8 @@ const (
 	prevSucceeded                    // Agent 回报成功
 	prevFailed                       // Agent 回报失败，或没能入队：没改
 	prevNotTaken                     // 到时限没被 Agent 取走、已撤回：没执行
+	// prevNotRecorded 接上了指令历史、查询没出错，但没有这条：写操作的历史在入队前写，写不进就不下发，所以这条没发过
+	prevNotRecorded
 )
 
 // lastIssued 方案最后一次带指令号进入执行中的那一步：指令号与时刻；没有时为空
@@ -48,7 +52,7 @@ func (s *PlanService) previousOutcome(planID, cmdID string) prevOutcome {
 		return prevUnknown
 	}
 	if row == nil {
-		return prevUnknown
+		return prevNotRecorded
 	}
 	switch row.Status {
 	case command.StatusSuccess:
@@ -86,6 +90,9 @@ func (s *PlanService) adoptRestart(plan *model.ActionPlan) {
 func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) bool {
 	cmdID, issuedAt := lastIssued(plan)
 	prev := s.previousOutcome(plan.ID, cmdID)
+	if prev == prevNotRecorded {
+		prev = prevUnknown // 往前执行这一侧按不明处理（宽限期内先不重发）
+	}
 	switch prev {
 	case prevSucceeded:
 		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, model.PlanCodeResumed)
@@ -121,4 +128,70 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 func blockedByArgo(snap *cluster.ClusterSnapshot, c model.PlanChange) bool {
 	a := argoOf(snap, c)
 	return a != nil && a.Blocked
+}
+
+// lastRollbackIntent 最后一次写成「改回去中」的那一步：记的改回指令号（改版前进的改回去中没有）与时刻
+func lastRollbackIntent(plan *model.ActionPlan) (string, time.Time) {
+	for i := len(plan.Steps) - 1; i >= 0; i-- {
+		if st := plan.Steps[i]; st.Status == model.PlanRollingBack {
+			at, _ := time.Parse(time.RFC3339, st.At)
+			return st.CommandID, at
+		}
+	}
+	return "", time.Time{}
+}
+
+// resumeRollback 接着处理库里的「改回去中」（这一轮数据能用）：返回能不能下发、用哪个指令号（已记进步骤）。
+//   - 现值已是原值 → 记已改回；
+//   - 记下的改回指令已回报成功 → 记已改回（快照可能还没跟上）；回报失败 → 记改回去失败；
+//   - 对象已归 HPA / 自动纠偏的 Argo CD 管 → 不重发，记 resume_managed；对象不在 / 现值不是方案设的值 → 记失败（不覆盖别处的改动）；
+//   - 记下的指令号历史里没有（没发过）→ 用同一个编号下发；没被取走、已撤回 → 先记一步新的指令号再下发；
+//   - 结果不明、或改版前进的改回去中没记指令号：宽限期（noDataGrace，从那一步起）内先不重发，过了仍不明记 resume_unverified
+func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) (string, bool) {
+	if reverted, known := currentMatches(snap, *plan.Before); known && reverted {
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanRolledBack, actorSystem, "", "")
+		return "", false
+	}
+	cmdID, at := lastRollbackIntent(plan)
+	prev := prevUnknown
+	if cmdID != "" {
+		prev = s.previousOutcome(plan.ID, cmdID)
+	}
+	switch prev {
+	case prevSucceeded:
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanRolledBack, actorSystem, cmdID, "")
+		return "", false
+	case prevFailed:
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
+		return "", false
+	}
+	if (plan.Change.Kind == model.ChangeScale && HPAFor(snap, plan.Change) != nil) || blockedByArgo(snap, plan.Change) {
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeResumeManaged)
+		return "", false
+	}
+	switch match, known := currentMatches(snap, plan.Change); {
+	case !known:
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
+		return "", false
+	case !match:
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
+		return "", false
+	}
+	switch prev {
+	case prevNotRecorded:
+		return cmdID, true
+	case prevNotTaken:
+		next := uuid.NewString()
+		if !s.transition(plan.ID, model.PlanRollingBack, model.PlanRollingBack, actorSystem, next, "") {
+			return "", false
+		}
+		log.Info("上一条改回的指令没被取走、对象还是方案设的值，重新下发", "plan", plan.ID, "previous", cmdID)
+		return next, true
+	}
+	if !at.IsZero() && s.now().Sub(at) < noDataGrace {
+		return "", false // 结果可能还会回来，下一轮再核对
+	}
+	log.Warn("接着改回去时上一条改回的指令有没有执行查不清，没有重发", "plan", plan.ID, "previous", cmdID)
+	s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeResumeUnverified)
+	return "", false
 }

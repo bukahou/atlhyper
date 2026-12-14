@@ -297,7 +297,7 @@ func TestPlan_ResumedRollbackWaitsForCollectedData(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			h := newHarness(t)
 			p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
-			h.planInState(t, p.ID, model.PlanWatching, model.PlanRollingBack)
+			h.rollingBackWithIntent(t, p.ID) // 改回去中、记了还没发出的改回指令号
 			before := h.issued()
 			at := h.clock.Add(time.Minute)
 			h.setSnap(c.snap(at))
