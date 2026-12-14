@@ -751,7 +751,9 @@ func (m *Master) Run(ctx context.Context) error {
 	m.planner.Start()
 	m.profileHints.Start()
 	// 告警条件：从没关闭的条件事件接着管，开始每 30 秒的判断（在引擎启动之后）
-	m.conditions.Start()
+	if err := m.conditions.Start(); err != nil {
+		return fmt.Errorf("failed to start alert conditions: %w", err)
+	}
 	// 容量：启动后等一会儿算第一次
 	m.capacity.Start()
 	// 错误合并：每分钟刷新在线集群，每小时清理过了保留期的

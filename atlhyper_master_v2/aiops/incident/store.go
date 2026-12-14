@@ -142,6 +142,21 @@ func baseMembers(entities []*aiops.IncidentEntity, source string) []aiops.Incide
 	return members
 }
 
+// OpenIncidents 没关闭的事件（警告 / 事件中 / 恢复观察中），按最近活动倒序，与事件列表同一个顺序。
+// 只读这些行本身（不数总数、不补关联与分段）：启动时据此把还在进行的事件放回内存，读失败要报出来，不能当成「没有」
+func (s *Store) OpenIncidents(ctx context.Context) ([]*aiops.Incident, error) {
+	rows, err := s.repo.List(ctx, database.AIOpsIncidentQueryOpts{Open: true})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*aiops.Incident, len(rows))
+	for i, row := range rows {
+		v := toAIOpsIncident(row)
+		out[i] = &v
+	}
+	return out, nil
+}
+
 // GetIncidents 查询事件列表
 func (s *Store) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
 	dbOpts := database.AIOpsIncidentQueryOpts{

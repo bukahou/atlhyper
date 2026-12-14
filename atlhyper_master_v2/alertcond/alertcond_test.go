@@ -27,6 +27,24 @@ type fakeSink struct {
 	open        []*aiops.Incident
 	// recoveryStarted 事件进入恢复观察的时刻（库里时间线记的）；没有的按不知道
 	recoveryStarted map[string]time.Time
+	// openFails 启动恢复读没关闭的事件时先失败几次；-1 = 一直失败
+	openFails int
+}
+
+var errOpenReadFailed = errors.New("读没关闭的事件失败")
+
+// failOpenRead 这一次读没关闭的事件要不要失败（按 openFails 计）
+func (f *fakeSink) failOpenRead() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	switch {
+	case f.openFails < 0:
+		return true
+	case f.openFails > 0:
+		f.openFails--
+		return true
+	}
+	return false
 }
 
 func (f *fakeSink) IncidentRecoveryStartedAt(_ context.Context, incidentID string) (time.Time, bool) {
@@ -43,6 +61,13 @@ func (f *fakeSink) RecordExternalTransition(_ context.Context, t aiops.IncidentT
 
 func (f *fakeSink) GetIncidents(context.Context, aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
 	return f.open, len(f.open), nil
+}
+
+func (f *fakeSink) OpenIncidents(context.Context) ([]*aiops.Incident, error) {
+	if f.failOpenRead() {
+		return nil, errOpenReadFailed
+	}
+	return f.open, nil
 }
 
 func (f *fakeSink) kinds() []aiops.TransitionKind {

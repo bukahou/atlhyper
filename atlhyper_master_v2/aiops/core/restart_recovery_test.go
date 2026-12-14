@@ -33,7 +33,9 @@ func restartedEngine(t *testing.T, incidentRepo database.AIOpsIncidentRepository
 	t.Helper()
 	after := newIncidentEngine(incidentRepo)
 	after.sm.SetClock(func() time.Time { return *clock })
-	after.reloadActiveIncidents(context.Background())
+	if err := after.reloadActiveIncidents(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	if entry := after.sm.GetEntry("c1", apiSubject); entry == nil || entry.CurrentState != aiops.StateRecovery {
 		t.Fatalf("恢复观察中的事件应恢复到状态机: %+v", entry)
 	}

@@ -586,6 +586,9 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 	if opts.Unowned {
 		conditions = append(conditions, activeStates, "id NOT IN (SELECT incident_id FROM incident_owners)")
 	}
+	if opts.Open {
+		conditions = append(conditions, "state != 'stable'", "resolved_at IS NULL")
+	}
 	if opts.PostmortemPending {
 		recorded := "id IN (SELECT incident_id FROM incident_postmortems WHERE status IN (" + placeholders(len(opts.PostmortemPendingStatuses)) + "))"
 		for _, s := range opts.PostmortemPendingStatuses {

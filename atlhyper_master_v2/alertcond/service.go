@@ -40,6 +40,8 @@ type Service struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+	// retrySleep 启动恢复重试之间的等待；nil = 真等（测试换成不等的）
+	retrySleep func(ctx context.Context, d time.Duration) error
 }
 
 // NewConditionService 创建告警条件服务；Start 之后才判断
