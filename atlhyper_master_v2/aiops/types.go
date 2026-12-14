@@ -915,6 +915,8 @@ type IncidentDetail struct {
 	TimelineView   []IncidentTimelineItem `json:"timelineView"` // 状态与严重度的变化 + 合并后的检测记录
 	// Verdict 顶上那句结论用哪个模板、填什么（查询层按证据与影响数字算好，页面只取模板）
 	Verdict IncidentVerdict `json:"verdict"`
+	// RootNote 组员页顶上那一行：归到了哪个源头下、按两起现在的状态取哪种说法（查询层补；没有归到过源头下为 nil）
+	RootNote *IncidentRootNote `json:"rootNote"`
 	// Similar 同一主体在这起之前出过的事件（查询层补；查不到为 nil）
 	Similar *IncidentSimilar `json:"similar"`
 	// Previous / Next 恢复后稳定够久又出问题时前后另开的那一起（这一起接在谁后面 / 后面另开了谁）；没有为 null

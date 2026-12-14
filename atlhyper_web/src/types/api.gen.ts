@@ -4476,6 +4476,16 @@ export interface components {
             suffix?: "no_available_replicas" | "unavailable_percent";
         };
         AIOpsIncidentDetail: {
+            /** @description 组员页顶上那一行：这一起归到了哪个拓扑源头下（与 root 同一份：曾经归到过的都算，解除了也算），说法按两起现在的状态由后端定； 「经 …」按 root.path 画。没有归到过源头下（含源头自己）为 null */
+            rootNote: {
+                /**
+                 * @description under = 两起都还在进行；root_recovered = 源头已恢复、这一起还在进行；was_under = 这一起已恢复（曾归到源头下）
+                 * @enum {string}
+                 */
+                code: "under" | "root_recovered" | "was_under";
+                rootIncidentId: string;
+                rootSubjectName: string;
+            } | null;
             /**
              * @description 这起事件恢复后再出问题算不算同一起（与推进事件时同一条规则）：reopen = 恢复后稳定满 recurWithinSeconds 再出问题另开一起，不到算这一起的复发（告警条件与自带检测开的、风险状态机开的升级到过「事件中」的）；same = 再出问题一直记在这一起（风险状态机开的、只到过警告的）
              * @enum {string}

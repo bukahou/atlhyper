@@ -208,6 +208,12 @@ export const jaIncidentGrouping: IncidentGroupingTranslations = {
   rootLabel: "発生源：",
   via: "経路",
   rootLinkHint: "このインシデントは依存チェーン上流の発生源インシデントの配下にまとめられています（経路がまとめた根拠）。クリックで発生源インシデントを表示",
+  rootNote: {
+    under: "このインシデントは依存経路により {root} の配下にまとめられています（その影響を受けています）。調査と振り返りは発生源を見てください",
+    root_recovered: "このインシデントは依存経路により {root} の配下にまとめられていました。発生源は回復しましたが、このインシデントはまだ続いています",
+    was_under: "このインシデントは依存経路により {root} の配下にまとめられていました（その影響を受けていました）。調査と振り返りは発生源を見てください",
+  },
+  rootNoteView: "発生源を見る",
   linkedAt: "{time} に集約",
 
   impactTitle: "影響範囲（{count}）",

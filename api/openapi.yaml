@@ -9688,8 +9688,25 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, rootNote]
       properties:
+        rootNote:
+          type: object
+          nullable: true
+          description: >-
+            组员页顶上那一行：这一起归到了哪个拓扑源头下（与 root 同一份：曾经归到过的都算，解除了也算），说法按两起现在的状态由后端定；
+            「经 …」按 root.path 画。没有归到过源头下（含源头自己）为 null
+          additionalProperties: false
+          required: [code, rootIncidentId, rootSubjectName]
+          properties:
+            code:
+              type: string
+              enum: [under, root_recovered, was_under]
+              description: under = 两起都还在进行；root_recovered = 源头已恢复、这一起还在进行；was_under = 这一起已恢复（曾归到源头下）
+            rootIncidentId:
+              type: string
+            rootSubjectName:
+              type: string
         recurRule:
           type: string
           enum: [reopen, same]

@@ -69,8 +69,18 @@ export interface IncidentCoGroup {
   members: IncidentLinkSummary[];
 }
 
-/** 详情新增的两项 */
+/** 组员页顶上那一行：归到了哪个源头下；说法码由后端按两起现在的状态定 */
+export interface IncidentRootNote {
+  /** under 两起都还在进行；root_recovered 源头已恢复、这一起还在进行；was_under 这一起已恢复（曾归到源头下） */
+  code: "under" | "root_recovered" | "was_under";
+  rootIncidentId: string;
+  rootSubjectName: string;
+}
+
+/** 详情新增的几项 */
 export interface IncidentDetailGrouping {
+  /** 组员页顶上那一行（与 root 同一份，曾经归到过的都算）；没有归到过源头下为 null */
+  rootNote: IncidentRootNote | null;
   /** 本事件归到某个源头时给出，否则 null */
   root: IncidentLinkDetail | null;
   /** 本事件是源头时：归到它下面的受影响事件；否则空数组 */

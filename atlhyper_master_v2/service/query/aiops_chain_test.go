@@ -218,3 +218,19 @@ func TestLaneEvidence_ErrorGroupFocus(t *testing.T) {
 		t.Errorf("不是条件开的照旧：%+v", ev)
 	}
 }
+
+// 组员的详情带顶上那一行（源头还在进行）；没有关联的没有
+func TestIncidentDetail_RootNote(t *testing.T) {
+	member := &aiops.IncidentDetail{Incident: aiops.Incident{ID: "inc-m", ClusterID: "c1", Subject: "shop/service/checkout", State: aiops.StateIncident,
+		RootIncidentID: "inc-root", Root: &aiops.IncidentLinkRef{IncidentID: "inc-root", SubjectName: "node-a", State: aiops.StateIncident}}}
+	q := NewAIOpsQuery(nil, &similarEngine{chainEngine: chainEngine{detail: member}}, nil, nil)
+	got, err := q.GetAIOpsIncidentDetail(context.Background(), "inc-m")
+	if err != nil || got.RootNote == nil || got.RootNote.Code != aiops.RootNoteUnder || got.RootNote.RootIncidentID != "inc-root" {
+		t.Fatalf("组员：%+v %v", got.RootNote, err)
+	}
+	alone := &aiops.IncidentDetail{Incident: aiops.Incident{ID: "inc-a", ClusterID: "c1", Subject: "shop/service/gateway", State: aiops.StateIncident}}
+	q = NewAIOpsQuery(nil, &similarEngine{chainEngine: chainEngine{detail: alone}}, nil, nil)
+	if got, _ := q.GetAIOpsIncidentDetail(context.Background(), "inc-a"); got.RootNote != nil {
+		t.Errorf("没有关联：%+v", got.RootNote)
+	}
+}
