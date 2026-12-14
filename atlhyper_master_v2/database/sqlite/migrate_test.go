@@ -1376,3 +1376,42 @@ func TestMigrate_IncidentModelDetail_ExistingV61Database(t *testing.T) {
 		t.Errorf("新列可写：%v", err)
 	}
 }
+
+// 第 63 版：删掉把镜像 ID 与镜像引用比成不一致的就地改动记录（from 为空、to 是镜像 ID、模板是引用）；
+// 前后都是镜像 ID 的、两边都是引用的、别的种类都留着。空库照常迁
+func TestMigrate_PodImageIDVsRefCleared_ExistingV62Database(t *testing.T) {
+	ctx := context.Background()
+	empty := openTestDB(t)
+	if err := migrate(empty); err != nil {
+		t.Fatalf("空库 migrate: %v", err)
+	}
+
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 62); err != nil {
+		t.Fatalf("迁到第 62 版: %v", err)
+	}
+	rows := map[string][2]string{
+		"id-vs-ref": {"pod_image_changed", `{"container":"app","from":"","to":"sha256:0000000000000000000000000000000000000000000000000000000000000001","restored":false,"template":"registry.example.com/shop/app:1.2"}`},
+		"id-to-id":  {"pod_image_changed", `{"container":"app","from":"sha256:0000000000000000000000000000000000000000000000000000000000000001","to":"sha256:0000000000000000000000000000000000000000000000000000000000000002","restored":false,"template":"registry.example.com/shop/app:1.2"}`},
+		"ref-only":  {"pod_image_changed", `{"container":"app","from":"","to":"registry.example.com/shop/app:debug","restored":false,"template":"registry.example.com/shop/app:1.2"}`},
+		"no-tpl":    {"pod_image_changed", `{"container":"sidecar","from":"","to":"sha256:0000000000000000000000000000000000000000000000000000000000000003","restored":false}`},
+		"rollout":   {"rollout", `{"from":"","to":"sha256:0000000000000000000000000000000000000000000000000000000000000004","template":"registry.example.com/shop/app:1.2"}`},
+		"bad-json":  {"pod_image_changed", `not json`},
+	}
+	for id, r := range rows {
+		if _, err := db.Exec(`INSERT INTO change_events (id, cluster_id, at, kind, entity_key, detail, actor, source, origin)
+			VALUES (?, 'c1', '2026-12-01T00:00:00Z', ?, 'shop/pod/app-1', ?, '', 'k8s', 'unknown')`, id, r[0], r[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got, want := scalar(t, db, `SELECT group_concat(id, ',') FROM (SELECT id FROM change_events ORDER BY id)`), "bad-json,id-to-id,no-tpl,ref-only,rollout"; got != want {
+		t.Errorf("剩下 %q，期望 %q", got, want)
+	}
+}
