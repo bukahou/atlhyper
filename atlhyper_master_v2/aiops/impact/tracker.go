@@ -44,7 +44,8 @@ func NewTracker() *Tracker {
 	return &Tracker{clusters: map[string]map[string]*incidentState{}}
 }
 
-// Observe 一轮：groups 是这一轮在算的事件，checked 是这一轮取到了的证据类别，findings 是这一轮被连带的对象
+// Observe 一轮：groups 是这一轮在算的事件，checked 是这一轮取到了的证据类别，findings 是这一轮被连带的对象。
+// 每起第一次算时另记一条 aiops.ImpactRoundEvaluated（算过；哪一类都没取到时据此写「没取到」而不是「没算过」）
 func (t *Tracker) Observe(clusterID string, groups []string, checked []string, findings []Finding, now time.Time) Result {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -57,7 +58,7 @@ func (t *Tracker) Observe(clusterID string, groups []string, checked []string, f
 			st = &incidentState{rows: map[string]*database.AIOpsIncidentImpact{}, checked: map[string]bool{}}
 		}
 		current[id] = st
-		for _, source := range checked {
+		for _, source := range append([]string{aiops.ImpactRoundEvaluated}, checked...) {
 			if !st.checked[source] {
 				st.checked[source] = true
 				res.Checks = append(res.Checks, Check{IncidentID: id, Source: source, At: now})

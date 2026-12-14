@@ -755,11 +755,16 @@ const (
 // ImpactSources 全部证据来源（排序）
 var ImpactSources = []string{ImpactSourceCallerEdge, ImpactSourceIngressSLO, ImpactSourceProbe}
 
+// ImpactRoundEvaluated 一起事件算过被连带对象（哪一类证据都没取到也记），与证据类别记在同一处：
+// 有它而一类证据都没取到 = 没取到调用数据；连它都没有 = 没算过（改版前就结束的事件）
+const ImpactRoundEvaluated = "evaluated"
+
 // 被连带一栏的情况（IncidentDetail.ImpactsStatus）
 const (
-	ImpactsStatusOK        = "ok"
-	ImpactsStatusNoData    = "no_data"
-	ImpactsStatusUnderRoot = "under_root"
+	ImpactsStatusOK          = "ok"
+	ImpactsStatusNoData      = "no_data"
+	ImpactsStatusUnderRoot   = "under_root"
+	ImpactsStatusNotRecorded = "not_recorded"
 )
 
 // IncidentAffected 被一起事件连带、自己没开事件的对象：不是事件，不单独发通知，只作为源头的影响范围出现
@@ -971,7 +976,8 @@ type IncidentDetail struct {
 	// Impacts 被这一起连带、自己没开事件的对象（调用它失败的服务、5xx 的入口、探测失败的域名；记在源头或没有归到别人下面的那一起下，按首次先后）
 	Impacts []IncidentAffected `json:"impacts"`
 	// ImpactsStatus 被连带一栏的情况：ok = 进行期间取到过证据（Impacts 为空就是没有被连带的）；
-	// no_data = 一类证据都没取到过（没取到调用数据，不是没有）；under_root = 归到了源头下、自己没有记录（被连带的对象记在源头那一起）
+	// no_data = 算过、一类证据都没取到过（没取到调用数据，不是没有）；under_root = 归到了源头下、自己没有记录（被连带的对象记在源头那一起）；
+	// not_recorded = 没算过（改版前就结束的事件）
 	ImpactsStatus string `json:"impactsStatus"`
 	// ImpactsUnchecked 进行期间一次都没取到的证据类别（ImpactSource*，排序）：那几类的对象可能没记上
 	ImpactsUnchecked []string `json:"impactsUnchecked"`

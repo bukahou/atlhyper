@@ -86,7 +86,7 @@ export type IncidentAffected = components["schemas"]["AIOpsIncidentAffected"];
 export interface IncidentDetailGrouping {
   /** 被这一起连带、自己没开事件的对象（记在源头或没有归到别人下面的那一起下） */
   impacts: IncidentAffected[];
-  /** ok = 取到过证据（impacts 为空就是没有）；no_data = 没取到调用数据；under_root = 记在源头那一起 */
+  /** ok = 取到过证据（impacts 为空就是没有）；no_data = 没取到调用数据；under_root = 记在源头那一起；not_recorded = 没算过（改版前） */
   impactsStatus: components["schemas"]["AIOpsIncidentDetail"]["impactsStatus"];
   /** 进行期间一次都没取到的证据类别 */
   impactsUnchecked: components["schemas"]["AIOpsIncidentDetail"]["impactsUnchecked"];

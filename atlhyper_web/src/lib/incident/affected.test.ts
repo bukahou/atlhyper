@@ -28,11 +28,12 @@ describe("affectedRowText", () => {
 });
 
 describe("showAffected / affectedUncheckedText", () => {
-  it("有记录或没取到调用数据才出这一栏；取到过而没有、记在源头的不出", () => {
+  it("有记录或没取到调用数据才出这一栏；取到过而没有、记在源头的、没算过的（改版前）不出", () => {
     expect(showAffected({ impacts: [gateway], impactsStatus: "ok" })).toBe(true);
     expect(showAffected({ impacts: [], impactsStatus: "no_data" })).toBe(true);
     expect(showAffected({ impacts: [], impactsStatus: "ok" })).toBe(false);
     expect(showAffected({ impacts: [], impactsStatus: "under_root" })).toBe(false);
+    expect(showAffected({ impacts: [], impactsStatus: "not_recorded" })).toBe(false);
   });
   it("没取到过的证据类别写成一句；都取到过为空串", () => {
     expect(affectedUncheckedText(["ingress_slo", "probe"], zhIncidentGrouping)).toBe("没取到：入口的请求统计 / 外部探测（这几类的对象可能没记上）");

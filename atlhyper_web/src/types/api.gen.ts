@@ -4479,10 +4479,10 @@ export interface components {
             /** @description 被这一起连带、自己没开事件的对象（调用它失败的服务、5xx 的入口、探测失败的域名；门槛：失败至少 5 次且错误率至少 1%，域名连续失败至少 2 次）。 记在源头（或没有归到别人下面的那一起）下，按首次先后；事件进行期间每轮更新，进入恢复观察后不再更新 */
             impacts: components["schemas"]["AIOpsIncidentAffected"][];
             /**
-             * @description 被连带一栏的情况：ok = 进行期间取到过证据（impacts 为空就是没有被连带的）；no_data = 一类证据都没取到过（写「没取到调用数据」，不是「没有」）； under_root = 归到了源头下、自己没有记录（被连带的对象记在源头那一起）
+             * @description 被连带一栏的情况：ok = 进行期间取到过证据（impacts 为空就是没有被连带的）；no_data = 算过、一类证据都没取到过（写「没取到调用数据」，不是「没有」）； under_root = 归到了源头下、自己没有记录（被连带的对象记在源头那一起）；not_recorded = 没算过（改版前就结束的事件）
              * @enum {string}
              */
-            impactsStatus: "ok" | "no_data" | "under_root";
+            impactsStatus: "ok" | "no_data" | "under_root" | "not_recorded";
             /** @description 进行期间一次都没取到的证据类别（那几类的对象可能没记上） */
             impactsUnchecked: ("caller_edge" | "ingress_slo" | "probe")[];
             /** @description 组员页顶上那一行：这一起归到了哪个拓扑源头下（与 root 同一份：曾经归到过的都算，解除了也算），说法按两起现在的状态由后端定； 「经 …」按 root.path 画。没有归到过源头下（含源头自己）为 null */
