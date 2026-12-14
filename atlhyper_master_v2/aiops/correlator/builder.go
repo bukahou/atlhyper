@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	logmodel "AtlHyper/model_v3/log"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -92,10 +93,13 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 		}
 	}
 
-	// 5. 有链路数据的服务（服务清单）都是服务实体：没有调用边、集群里也没有对应 K8s Service 的服务照样在图上，
-	// 它的异常（与服务指标同一拼法：命名空间 + 服务名）才评得到分
+	// 5. 有链路数据的服务（服务清单）与日志里有错误的服务都是服务实体：没有调用边、集群里也没有对应 K8s Service 的服务照样在图上，
+	// 它的异常（与服务指标同一拼法：命名空间 + 服务名）才评得到分。先认链路里的，再认只靠错误日志露面的
 	if otel != nil {
-		addTracedServices(g, snap, otel.APMServices)
+		addServiceEntities(g, snap, tracedServiceRefs(otel.APMServices))
+		if otel.LogsSummary != nil {
+			addServiceEntities(g, snap, loggedServiceRefs(otel.LogsSummary.ServiceErrors))
+		}
 	}
 
 	// 6. Service → Service (calls，来自合成的调用边 callgraph，去重)
@@ -170,13 +174,32 @@ func matchSelector(selector, labels map[string]string) bool {
 	return true
 }
 
-// addTracedServices 把服务清单里还不在图上的服务加成服务实体。按服务名对应规则（cluster.ClusterSnapshot.ResolveService）
-// 与某个 K8s Service 认到同一个工作负载的，那个 K8s Service 已有实体（第 2 步，按链路名合并过），不另成节点：
-// 一个服务只有一个实体，不会因为链路里有两个名字（如改名前后）开两起事件
-func addTracedServices(g *aiops.DependencyGraph, snap *cluster.ClusterSnapshot, services []apm.APMService) {
-	var k8sWorkloads map[string]bool // 「命名空间|工作负载」→ 有 K8s Service 认到它；用到时才算
+// serviceRef 一个服务（命名空间 + 服务名，命名空间与 APM 服务同一取法）
+type serviceRef struct{ Namespace, Name string }
+
+func tracedServiceRefs(services []apm.APMService) []serviceRef {
+	out := make([]serviceRef, 0, len(services))
 	for i := range services {
-		svc := &services[i]
+		out = append(out, serviceRef{services[i].Namespace, services[i].Name})
+	}
+	return out
+}
+
+// loggedServiceRefs 日志概要里按服务的 ERROR 条数列到的服务（旧版 Agent 不带时为空）
+func loggedServiceRefs(counts []logmodel.ServiceErrorCount) []serviceRef {
+	out := make([]serviceRef, 0, len(counts))
+	for _, c := range counts {
+		out = append(out, serviceRef{c.Namespace, c.Service})
+	}
+	return out
+}
+
+// addServiceEntities 把还不在图上的服务加成服务实体。按服务名对应规则（cluster.ClusterSnapshot.ResolveService）
+// 与某个 K8s Service 认到同一个工作负载的，那个 K8s Service 已有实体（第 2 步，按链路名合并过），不另成节点：
+// 一个服务只有一个实体，不会因为链路或日志里有两个名字（如改名前后）开两起事件
+func addServiceEntities(g *aiops.DependencyGraph, snap *cluster.ClusterSnapshot, services []serviceRef) {
+	var k8sWorkloads map[string]bool // 「命名空间|工作负载」→ 有 K8s Service 认到它；用到时才算
+	for _, svc := range services {
 		if svc.Name == "" {
 			continue
 		}
