@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
 	modelv3 "AtlHyper/model_v3"
@@ -70,11 +69,11 @@ func TestPlan_OrphanExecutingByCurrentValue(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			h := newHarness(t)
 			p := h.propose(t, c.change)
-			row, _ := h.svc.repo.Get(context.Background(), p.ID)
-			row.Status, row.UpdatedAt = model.PlanExecuting, h.clock
-			if ok, err := h.svc.repo.Transition(context.Background(), row, model.PlanProposed, database.ActionPlanStep{At: h.clock, Status: model.PlanExecuting, Actor: "alice"}); !ok || err != nil {
-				t.Fatal(err)
+			prev := command.StatusTimeout // 上一条确定没执行（没被取走、已撤回）
+			if c.change.Kind == model.ChangeRestart {
+				prev = command.StatusUnknown // 重启：上一条结果不明（明确失败 / 没被取走的另见 TestPlan_AdoptRestartByPreviousCommand）
 			}
+			h.orphanExecuting(t, p.ID, prev)
 			h.setSnap(c.snap)
 			h.svc.tick()
 			h.svc.wg.Wait()

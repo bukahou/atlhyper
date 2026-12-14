@@ -30,6 +30,8 @@ const (
 	CodeHPAManaged ViewErrorCode = "hpa_managed"
 	// CodeTargetMissing 批准时集群最新快照里找不到改动的对象或容器：没有执行，方案留在待批准
 	CodeTargetMissing ViewErrorCode = "target_missing"
+	// CodePlanResultPending 批准后指令没能下发（集群没有改动），记成失败时暂时写不进库：方案先显示执行中，恢复后补记成没下发
+	CodePlanResultPending ViewErrorCode = "plan_result_pending"
 	// CodePostmortemState 事件还没恢复，或复盘已确认
 	CodePostmortemState ViewErrorCode = "postmortem_state"
 	// CodeDrafting 这起事件的复盘正在起草

@@ -54,6 +54,14 @@ const (
 	PlanCodeTooFewRequests = "too_few_requests"
 	// PlanCodePodsRebuilt 滚动完成之后对象的 Pod 又被删掉重建过：读容器结束记录的条件（重启、内存超限）看不全，期满顺延后仍看不全，不改回
 	PlanCodePodsRebuilt = "pods_rebuilt"
+	// PlanCodeRestartUnconfirmed 重启的观察期满、服务指标达标，但重启有没有执行没法确认（没有执行回执，也没看到下发之后新起的 Pod）：
+	// 不把效果记在这次重启上，状态记失败
+	PlanCodeRestartUnconfirmed = "restart_unconfirmed"
+	// PlanCodeResumeUnverified 主控重启后接手：上一条指令有没有执行查不清（指令历史查不到或结果不明，宽限期内也没等到），
+	// 对象还不是方案设的值：没有重发，记失败等人看
+	PlanCodeResumeUnverified = "resume_unverified"
+	// PlanCodeResumeManaged 主控重启后接手：对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，重发会被改回：没有重发，记失败等人看
+	PlanCodeResumeManaged = "resume_managed"
 	// PlanCodeProfileCaptured 抓剖析：抓到了
 	PlanCodeProfileCaptured = "profile_captured"
 	// PlanCodeProfileUnreached 抓剖析：连不上剖析端口或超时
@@ -159,6 +167,8 @@ var (
 	ErrPlanHPAManaged = errors.New("对象归 HPA 管，调的副本数会被 HPA 改回，请去改 HPA 的最少 / 最多副本数")
 	// ErrPlanTargetMissing 批准时集群最新快照里找不到改动的对象或容器：不执行，方案留在待批准
 	ErrPlanTargetMissing = errors.New("集群最新快照里找不到改动的对象或容器，没有执行")
+	// ErrPlanResultPending 批准后指令没能下发（集群没有改动），记成失败时写不进库：方案暂时还是执行中，库恢复后补记成没下发
+	ErrPlanResultPending = errors.New("指令没能下发，集群没有改动；记成失败时暂时写不进库，恢复后补记")
 )
 
 // PlanTarget 改哪个对象

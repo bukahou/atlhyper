@@ -14,11 +14,12 @@ import (
 // noDataGrace 观察期满后读不到快照时最多再等多久（Master 刚重启时快照要等 Agent 推上来）
 const noDataGrace = 10 * time.Minute
 
-// tick 观察循环的一轮：该作废的待批准方案标已过期；观察中的逐轮判；改回去中的重试；
+// tick 观察循环的一轮：先补写还没写进库的执行结果；该作废的待批准方案标已过期；观察中的逐轮判；改回去中的重试；
 // 没人接着跑的「执行中」（停机或重启前留下的）按现值接上
 func (s *PlanService) tick() {
 	ctx, cancel := context.WithTimeout(s.ctx, watchTick)
 	defer cancel()
+	s.retryPendingResults(ctx)
 	s.expireStale(ctx)
 	rows, err := s.repo.List(ctx, database.ActionPlanQuery{Statuses: []string{model.PlanWatching, model.PlanRollingBack, model.PlanExecuting}})
 	if err != nil {
@@ -28,6 +29,10 @@ func (s *PlanService) tick() {
 	for _, row := range rows {
 		if ctx.Err() != nil {
 			return
+		}
+		if row.Status == model.PlanExecuting {
+			s.adopt(ctx, row.ID) // 先占执行权再重读：列表取出之后批准或后台任务可能已经把它做完了
+			continue
 		}
 		if s.isRunning(row.ID) {
 			continue // 本进程正在下发它
@@ -42,8 +47,6 @@ func (s *PlanService) tick() {
 			s.judge(plan)
 		case model.PlanRollingBack:
 			s.rollback(plan, true)
-		case model.PlanExecuting:
-			s.adopt(plan)
 		}
 	}
 }
@@ -95,6 +98,11 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
 			return
 		}
+		// 重启没有现值可比：没有执行回执、也没看到能对上这次下发的迹象时，达标不记在它头上
+		if plan.Change.Kind == model.ChangeRestart && !s.restartConfirmed(plan, snap) {
+			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeRestartUnconfirmed)
+			return
+		}
 		s.transition(plan.ID, model.PlanWatching, model.PlanSucceeded, actorSystem, "", model.PlanCodeCriteriaMet)
 	case outcome == OutcomeNoData:
 		s.awaitData(plan, from, watch, now)
@@ -106,7 +114,11 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeTooFewRequests)
 	default: // 没达标
 		if plan.Reversible && plan.Before != nil {
-			s.transition(plan.ID, model.PlanWatching, model.PlanRollingBack, actorSystem, "", model.PlanCodeCriteriaNotMet)
+			// 「改回去中」写成了才下发：写不进的这一轮不发（下一轮还在观察中，重判后再写）；
+			// 影响 0 行 = 已被别处改成别的状态，以库里的为准，不发
+			if !s.transition(plan.ID, model.PlanWatching, model.PlanRollingBack, actorSystem, "", model.PlanCodeCriteriaNotMet) {
+				return
+			}
 			plan.Status = model.PlanRollingBack
 			s.rollback(plan, false)
 			return
@@ -208,18 +220,42 @@ func (s *PlanService) rollback(plan *model.ActionPlan, resumed bool) {
 		if errors.Is(err, errNotIssued) {
 			code = model.PlanCodeNotIssued
 		}
-		s.transition(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, actorSystem, cmdID, code)
+		s.settleStep(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, cmdID, code)
 		return
 	}
-	s.transition(plan.ID, model.PlanRollingBack, model.PlanRolledBack, actorSystem, cmdID, "")
+	s.settleStep(plan.ID, model.PlanRollingBack, model.PlanRolledBack, cmdID, "")
 }
 
-// adopt 没人接着跑的「执行中」（停机打断、或重启前留下的）：看对象现值。
-// 重启这类不能重复、也不看现值的 → 进观察；已是目标值 → 进观察；还是原值且能重复下发 → 重新下发；
-// 读不到快照、或这一轮没有能拿来核对的数据（见 judgeable）→ 下一轮再看
-func (s *PlanService) adopt(plan *model.ActionPlan) {
+// adopt 没人接着跑的「执行中」（停机打断、或重启前留下的）：先占执行权（本进程正在批准或等结果的占不到，不碰），
+// 再从库里重读——列表取出之后原来的任务可能已经做完、放掉了执行权，只接仍在执行中的。然后看对象现值：
+// 重启这类不能重复、也不看现值的 → 按上一条指令的结果记失败或进观察（见 adoptRestart）；已是目标值 → 进观察；
+// 还不是目标值 → 先核对上一条指令的结果、托管与原值再决定重发、进观察还是停下等人看（见 adoptNotYetApplied）；
+// 读不到方案或快照、或这一轮没有能拿来核对的数据（见 judgeable）→ 下一轮再看
+func (s *PlanService) adopt(ctx context.Context, id string) {
+	if !s.markRunning(id) {
+		return
+	}
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			s.unmarkRunning(id)
+		}
+	}()
+	row, err := s.repo.Get(ctx, id)
+	if err != nil {
+		log.Error("重读执行中的方案失败，下一轮再看", "plan", id, "err", err)
+		return
+	}
+	if row == nil || row.Status != model.PlanExecuting {
+		return
+	}
+	plan, err := s.withSteps(ctx, row)
+	if err != nil {
+		log.Error("读方案失败", "plan", id, "err", err)
+		return
+	}
 	if plan.Change.IsReadOnly() {
-		s.adoptCapture(plan) // 只读，重抓一次
+		handedOff = s.adoptCapture(plan) // 只读，重抓一次
 		return
 	}
 	snap, err := s.snaps.GetSnapshot(plan.ClusterID)
@@ -227,7 +263,7 @@ func (s *PlanService) adopt(plan *model.ActionPlan) {
 		return
 	}
 	if plan.Change.Kind == model.ChangeRestart {
-		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, "", model.PlanCodeResumed)
+		s.adoptRestart(plan)
 		return
 	}
 	if !judgeable(snap, s.now(), plan.Change.Target) {
@@ -240,8 +276,7 @@ func (s *PlanService) adopt(plan *model.ActionPlan) {
 	case !known:
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
 	default:
-		log.Info("重新下发重启前没做完的方案", "plan", plan.ID)
-		s.relaunch(plan)
+		handedOff = s.adoptNotYetApplied(plan, snap)
 	}
 }
 

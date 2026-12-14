@@ -94,13 +94,19 @@ func NoticeSentence(n *alert.Notice) string {
 		case model.PlanCodeNotIssued:
 			return fmt.Sprintf("方案%s的指令没能下发，集群没有改动", plan)
 		case model.PlanCodeChangedElsewhere:
-			return fmt.Sprintf("方案%s没达标，但对象在观察期内被别处改过，没有自动改回，需要人看", plan)
+			return fmt.Sprintf("方案%s的对象被别处改过，为了不覆盖别人的改动，没有自动改回或重发，需要人看", plan)
 		case model.PlanCodeNoData:
 			return fmt.Sprintf("方案%s观察期满后一直没拿到能拿来判断的新数据，没法判断，没有改回，需要人看", plan)
 		case model.PlanCodeTargetMissing:
 			return fmt.Sprintf("方案%s要改的对象已经不在了", plan)
 		case model.PlanCodeTooFewRequests:
 			return fmt.Sprintf("方案%s观察期满，判定窗口里请求太少，没法判延迟 / 错误率；没有改回，需要人看", plan)
+		case model.PlanCodeResumeUnverified:
+			return fmt.Sprintf("方案%s在 Master 重启后接手时，查不清上一条指令有没有执行，对象也还不是方案设的值，没有重发，需要人看", plan)
+		case model.PlanCodeResumeManaged:
+			return fmt.Sprintf("方案%s在 Master 重启后接手时，对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，重发会被改回，没有重发，需要人看", plan)
+		case model.PlanCodeRestartUnconfirmed:
+			return fmt.Sprintf("方案%s观察期满，服务指标达标，但重启有没有执行没法确认（没有执行回执，也没看到下发之后新起的 Pod），达标不记在这次重启上，需要人看", plan)
 		case model.PlanCodePodsRebuilt:
 			return fmt.Sprintf("方案%s观察期满，滚动完成之后 Pod 又被删掉重建过，重启 / 内存超限看不全，没法判断；没有改回，需要人看", plan)
 		}

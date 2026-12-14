@@ -310,6 +310,7 @@ func NewMaster() (*Master, error) {
 	// 成功条件按事件里出过的信号推（基线定平时上沿），期满时经 Agent 现查服务指标
 	planner.SetCriteriaSources(actions.CriteriaSources{Signals: db.AIOpsIncident, Baselines: aiopsEngine, Services: agentEvidence})
 	planner.SetIncidentTimeline(db.AIOpsIncident) // 批准、执行完成与结果记进事件时间线
+	planner.SetCommandRecords(db.Command)         // 结果没回来的重启期满时、主控重启后接手时按指令号核对指令历史
 	// 调查给的方案按改动的对象挂到它自己的事件；新结论按报告认这起事件的调查更早给的方案
 	planner.SetIncidentRouting(actions.IncidentRouting{Entities: db.AIOpsIncident, Reports: db.AIReport})
 	aiopsEnricher.SetPlanSink(planner)

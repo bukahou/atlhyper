@@ -1,0 +1,124 @@
+package actions
+
+import (
+	"context"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/command"
+)
+
+// 主控重启后接手「执行中」的方案：重发之前先按方案上记的指令号核对上一条指令。
+// 指令历史在下发前就写下（见 operations.CommandService.CreateCommand），结果由 Agent 回报写入；
+// 重启丢了内存队列的指令会被记成结果未知（可能已经执行）。
+
+// prevOutcome 上一条指令在指令历史里的结果
+type prevOutcome int
+
+const (
+	prevUnknown   prevOutcome = iota // 查不到、查出错、还在等、结果未知：不知道执行了没有
+	prevSucceeded                    // Agent 回报成功
+	prevFailed                       // Agent 回报失败，或没能入队：没改
+	prevNotTaken                     // 到时限没被 Agent 取走、已撤回：没执行
+)
+
+// lastIssued 方案最后一次带指令号进入执行中的那一步：指令号与时刻；没有时为空
+func lastIssued(plan *model.ActionPlan) (string, time.Time) {
+	for i := len(plan.Steps) - 1; i >= 0; i-- {
+		st := plan.Steps[i]
+		if st.Status == model.PlanExecuting && st.CommandID != "" {
+			at, _ := time.Parse(time.RFC3339, st.At)
+			return st.CommandID, at
+		}
+	}
+	return "", time.Time{}
+}
+
+// previousOutcome 按指令号查上一条指令的结果；没接上指令历史、没有指令号时为 prevUnknown
+func (s *PlanService) previousOutcome(planID, cmdID string) prevOutcome {
+	if s.records == nil || cmdID == "" {
+		return prevUnknown
+	}
+	ctx, cancel := context.WithTimeout(s.ctx, 10*time.Second)
+	defer cancel()
+	row, err := s.records.GetByCommandID(ctx, cmdID)
+	if err != nil {
+		log.Warn("接手时查上一条指令的历史失败，按结果不明算", "plan", planID, "command", cmdID, "err", err)
+		return prevUnknown
+	}
+	if row == nil {
+		return prevUnknown
+	}
+	switch row.Status {
+	case command.StatusSuccess:
+		return prevSucceeded
+	case command.StatusFailed:
+		return prevFailed
+	case command.StatusTimeout:
+		return prevNotTaken
+	}
+	return prevUnknown
+}
+
+// adoptRestart 重启不能重复、也没有现值可比：上一条明确失败 / 没被取走的记失败；其余进观察（效果记不记在它头上期满时再核对，见 restartConfirmed）
+func (s *PlanService) adoptRestart(plan *model.ActionPlan) {
+	cmdID, _ := lastIssued(plan)
+	switch s.previousOutcome(plan.ID, cmdID) {
+	case prevFailed:
+		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
+	case prevNotTaken:
+		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeNotDelivered)
+	default:
+		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, "", model.PlanCodeResumed)
+	}
+}
+
+// adoptNotYetApplied 接手时对象还不是方案设的值（这一轮的数据能用、对象在）：
+//   - 上一条已回报成功 → 进观察（之后被改走的由观察按「别处改过」处理）；回报失败 → 记失败；
+//   - 对象已归 HPA / 自动纠偏的 Argo CD 管 → 不重发，记 resume_managed；
+//   - 现值既不是方案设的值也不是批准时记的原值 → 别处改过，不重发，记 changed_elsewhere；
+//   - 上一条确定没执行（没被取走、已撤回）且现值是原值 → 重新下发；
+//   - 上一条结果不明：宽限期（noDataGrace，从上一次下发起）内先不重发、下一轮再核对；过了仍不明 → 记 resume_unverified；
+//     记不下原值的方案同样不重发。
+//
+// 重新下发了返回 true（执行权交给 await）
+func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) bool {
+	cmdID, issuedAt := lastIssued(plan)
+	prev := s.previousOutcome(plan.ID, cmdID)
+	switch prev {
+	case prevSucceeded:
+		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, model.PlanCodeResumed)
+		return false
+	case prevFailed:
+		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
+		return false
+	}
+	if (plan.Change.Kind == model.ChangeScale && HPAFor(snap, plan.Change) != nil) || blockedByArgo(snap, plan.Change) {
+		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeResumeManaged)
+		return false
+	}
+	original, known := false, false
+	if plan.Before != nil {
+		original, known = currentMatches(snap, *plan.Before)
+	}
+	switch {
+	case known && !original:
+		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
+		return false
+	case prev == prevNotTaken && original:
+		log.Info("上一条指令没被取走、对象还是原值，重新下发", "plan", plan.ID, "previous", cmdID)
+		return s.relaunch(plan)
+	case prev == prevUnknown && original && !issuedAt.IsZero() && s.now().Sub(issuedAt) < noDataGrace:
+		return false // 结果可能还会回来（迟到的回报、快照跟上），下一轮再核对
+	}
+	log.Warn("接手时上一条指令有没有执行查不清，没有重发", "plan", plan.ID, "previous", cmdID)
+	s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeResumeUnverified)
+	return false
+}
+
+// blockedByArgo 对象归开了自动同步或自动纠偏的 Argo CD 管（改动会被改回去）
+func blockedByArgo(snap *cluster.ClusterSnapshot, c model.PlanChange) bool {
+	a := argoOf(snap, c)
+	return a != nil && a.Blocked
+}

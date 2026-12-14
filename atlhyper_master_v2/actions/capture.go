@@ -24,32 +24,9 @@ const captureTimeout = 45 * time.Second
 // SetProfiles 接上剖析服务（抓剖析的方案用）；没接上时这种方案批准后记「连不上」。只在装配时调用（Start 之前）
 func (s *PlanService) SetProfiles(p ProfileCapturer) { s.profiles = p }
 
-// approveCapture 批准抓剖析：迁到执行中（这一步带上指令编号）就返回，抓取在后台做（受服务的 ctx 约束）
-func (s *PlanService) approveCapture(ctx context.Context, row *database.ActionPlan, plan *model.ActionPlan, actor model.PlanActor) (*model.ActionPlan, error) {
-	now := s.now().UTC()
-	row.Status, row.ApprovedBy, row.ApprovedAt, row.UpdatedAt, row.Reversible = model.PlanExecuting, actor.Name, now, now, false
-	cmdID := uuid.NewString()
-	ok, err := s.repo.Transition(ctx, row, model.PlanProposed, database.ActionPlanStep{At: now, Status: model.PlanExecuting, Actor: actor.Name, CommandID: cmdID})
-	if errors.Is(err, database.ErrActionPlanTargetBusy) {
-		return nil, model.ErrPlanTargetBusy
-	}
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, model.ErrPlanState
-	}
-	s.recordTimeline(context.WithoutCancel(ctx), row, now, model.PlanExecuting, actor.Name, "")
-	plan.ApprovedBy = actor.Name
-	s.launchCapture(plan, cmdID, actor.UserID)
-	return s.Get(ctx, plan.ID)
-}
-
-// launchCapture 在后台抓；抓的期间观察循环不碰这个方案
+// launchCapture 在后台抓（受服务的 ctx 约束）。调用方已占住执行权（见 startApproved、adopt），由这里抓完时放掉；
+// 抓的期间观察循环不碰这个方案
 func (s *PlanService) launchCapture(plan *model.ActionPlan, cmdID string, userID int64) {
-	if !s.markRunning(plan.ID) {
-		return
-	}
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
@@ -59,12 +36,12 @@ func (s *PlanService) launchCapture(plan *model.ActionPlan, cmdID string, userID
 		code, err := s.capture(ctx, plan, cmdID, userID)
 		switch {
 		case err == nil:
-			s.transition(plan.ID, model.PlanExecuting, model.PlanSucceeded, actorSystem, cmdID, model.PlanCodeProfileCaptured)
+			s.settleStep(plan.ID, model.PlanExecuting, model.PlanSucceeded, cmdID, model.PlanCodeProfileCaptured)
 		case s.ctx.Err() != nil:
 			log.Info("停机打断了抓剖析，重启后重抓", "plan", plan.ID)
 		default:
 			log.Warn("方案没抓到剖析", "plan", plan.ID, "code", code, "err", err)
-			s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, code)
+			s.settleStep(plan.ID, model.PlanExecuting, model.PlanFailed, cmdID, code)
 		}
 	}()
 }
@@ -116,11 +93,15 @@ func pickCapturePod(t *model.ProfileTargets, preferred string) string {
 // profileRequester 方案抓的剖析记在谁名下（profiles.requested_by）
 func profileRequester(planID string) string { return "plan:" + planID }
 
-// adoptCapture 重启前留在执行中的抓剖析：用新的指令编号重抓一次（记一步「接着做」，不另记批准）
-func (s *PlanService) adoptCapture(plan *model.ActionPlan) {
+// adoptCapture 重启前留在执行中的抓剖析：用新的指令编号重抓一次（记一步「接着做」，不另记批准）。
+// 那一步没写成就不抓（下一轮再看）；抓了返回 true（执行权交给 launchCapture）
+func (s *PlanService) adoptCapture(plan *model.ActionPlan) bool {
 	cmdID := uuid.NewString()
-	s.transition(plan.ID, model.PlanExecuting, model.PlanExecuting, actorSystem, cmdID, model.PlanCodeResumed)
+	if !s.transition(plan.ID, model.PlanExecuting, model.PlanExecuting, actorSystem, cmdID, model.PlanCodeResumed) {
+		return false
+	}
 	s.launchCapture(plan, cmdID, 0)
+	return true
 }
 
 // captureResult 抓剖析的方案的结果：执行完成的按要求者现查（查不到 = 过了保留期已删）；其余与别的方案为 nil
