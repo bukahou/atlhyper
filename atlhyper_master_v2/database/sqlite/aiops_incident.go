@@ -288,13 +288,16 @@ func (d *aIOpsIncidentDialect) DeleteResolvedBefore(before time.Time) (string, [
 
 const impactCols = `incident_id, cluster_id, entity_key, kind, via, edge, source, first_seen, last_seen, failed_calls, peak_error_pct`
 
-// UpsertImpact 首次与经哪条路取第一次的；最近时刻、失败次数、峰值错误率取大（时刻是同一格式的 UTC 文本，按字符串比即按时间比）
-func (d *aIOpsIncidentDialect) UpsertImpact(impact *database.AIOpsIncidentImpact) (string, []any) {
+// UpsertImpact 首次与经哪条路取第一次的；最近时刻、失败次数、峰值错误率取大（时刻是同一格式的 UTC 文本，按字符串比即按时间比）。
+// 这起事件已有 limit 个对象、且这个对象还没有时不插入（影响 0 行）；已有的照常更新
+func (d *aIOpsIncidentDialect) UpsertImpact(impact *database.AIOpsIncidentImpact, limit int) (string, []any) {
 	var peak any
 	if impact.PeakErrorPct != nil {
 		peak = *impact.PeakErrorPct
 	}
-	return `INSERT INTO aiops_incident_impacts (` + impactCols + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	return `INSERT INTO aiops_incident_impacts (` + impactCols + `) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+		WHERE (SELECT COUNT(*) FROM aiops_incident_impacts WHERE incident_id = ?) < ?
+			OR EXISTS (SELECT 1 FROM aiops_incident_impacts WHERE incident_id = ? AND entity_key = ?)
 		ON CONFLICT(incident_id, entity_key) DO UPDATE SET
 			last_seen = MAX(last_seen, excluded.last_seen),
 			failed_calls = MAX(failed_calls, excluded.failed_calls),
@@ -303,7 +306,8 @@ func (d *aIOpsIncidentDialect) UpsertImpact(impact *database.AIOpsIncidentImpact
 				WHEN peak_error_pct IS NULL THEN excluded.peak_error_pct
 				ELSE MAX(peak_error_pct, excluded.peak_error_pct) END`,
 		[]any{impact.IncidentID, impact.ClusterID, impact.EntityKey, impact.Kind, impact.Via, impact.Edge, impact.Source,
-			utcStamp(impact.FirstSeen), utcStamp(impact.LastSeen), impact.FailedCalls, peak}
+			utcStamp(impact.FirstSeen), utcStamp(impact.LastSeen), impact.FailedCalls, peak,
+			impact.IncidentID, limit, impact.IncidentID, impact.EntityKey}
 }
 
 func (d *aIOpsIncidentDialect) MarkImpactChecked(incidentID, source string, at time.Time) (string, []any) {

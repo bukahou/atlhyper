@@ -325,7 +325,7 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 			continue
 		}
 		lane := &c.Lanes[i]
-		ev := chain.Evidence(lane, snap, c.Window)
+		ev := chain.EvidenceWithRecorded(lane, snap, c.Window, q.recordedK8sEvents(ctx, incidentID, lane))
 		q.moreEvidence(ctx, ev, c, lane, snap, clusterID, now, access)
 		if lane.Type == "service" {
 			ev.TraceFocus, ev.ErrorGroup = q.traceFocus(ctx, incidentID, lane)
@@ -346,6 +346,14 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 		return ev, nil
 	}
 	return nil, model.ErrLaneNotFound
+}
+
+// recordedK8sEvents Pod 一环要用的、事件进行期间记下的 K8s 事件（快照里已经没有时读它）；别的种类不读库
+func (q *AIOpsQuery) recordedK8sEvents(ctx context.Context, incidentID string, lane *model.ChainLane) []aiops.IncidentK8sEvent {
+	if lane.Type != "pod" || q.aiopsEngine == nil {
+		return nil
+	}
+	return q.aiopsEngine.IncidentK8sEvents(ctx, incidentID)
 }
 
 // traceFocus 服务一环的链路证据看什么：条件开的事件盯的是这个服务的一种错误时看那一种错误，其余看最慢的请求

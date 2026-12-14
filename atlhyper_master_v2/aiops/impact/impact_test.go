@@ -1,6 +1,7 @@
 package impact
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -215,5 +216,39 @@ func TestTracker_OneRowPerObject(t *testing.T) {
 	r5 := tr.Observe("c1", nil, checked, []Finding{bigger}, t0.Add(3*time.Minute))
 	if len(r5.Impacts) != 0 || len(r5.Checks) != 0 {
 		t.Errorf("事件不在组里（恢复观察 / 关闭）之后不再更新：%+v", r5)
+	}
+}
+
+// 被连带对象每起最多 aiops.IncidentImpactsMax 个：到上限后新对象不记、记一笔 capped（只一次），已有的照常更新；
+// 对照：没到上限时与原来一样（上面 TestTracker_OneRowPerObject，不出 capped）
+func TestTracker_CapNewObjects(t *testing.T) {
+	tr := NewTracker()
+	t0 := time.Date(2026, 1, 1, 0, 0, 10, 0, time.UTC)
+	checked := []string{aiops.ImpactSourceCallerEdge}
+	var findings []Finding
+	for i := 0; i <= aiops.IncidentImpactsMax; i++ {
+		findings = append(findings, Finding{IncidentID: "inc-co", EntityKey: fmt.Sprintf("shop/service/caller-%03d", i), Kind: KindService,
+			Via: checkoutSvc, Edge: "calls", Source: aiops.ImpactSourceCallerEdge, Failed: 6})
+	}
+	r1 := tr.Observe("c1", []string{"inc-co"}, checked, findings, t0)
+	capped := 0
+	for _, c := range r1.Checks {
+		if c.Source == aiops.ImpactRoundCapped {
+			capped++
+		}
+	}
+	if len(r1.Impacts) != aiops.IncidentImpactsMax || capped != 1 || len(r1.Changed) != 1 || len(r1.Changed[0].EntityKeys) != aiops.IncidentImpactsMax {
+		t.Fatalf("到上限：记 %d 个、capped %d 次、发出 %+v", len(r1.Impacts), capped, len(r1.Changed))
+	}
+	for _, row := range r1.Impacts {
+		if row.EntityKey == findings[aiops.IncidentImpactsMax].EntityKey {
+			t.Fatalf("第 %d 个不该记", aiops.IncidentImpactsMax+1)
+		}
+	}
+	first := findings[0]
+	first.Failed = 27
+	r2 := tr.Observe("c1", []string{"inc-co"}, checked, []Finding{first, findings[aiops.IncidentImpactsMax]}, t0.Add(10*time.Second))
+	if len(r2.Impacts) != 1 || r2.Impacts[0].EntityKey != first.EntityKey || r2.Impacts[0].FailedCalls != 27 || len(r2.Checks) != 0 {
+		t.Errorf("到上限后已有的照常更新、capped 不重复记：%+v", r2)
 	}
 }

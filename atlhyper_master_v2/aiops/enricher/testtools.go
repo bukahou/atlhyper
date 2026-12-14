@@ -2,6 +2,7 @@ package enricher
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
@@ -101,6 +102,7 @@ func (ev *incidentEvidence) hideTestTools(l testtools.List) {
 	ev.timeline = hideTimeline(l, ev.timeline)
 	ev.historical = hideIncidents(l, ev.historical)
 	ev.events = hideEvents(l, ev.events)
+	ev.recordedEvents = slices.DeleteFunc(ev.recordedEvents, func(r *database.AIOpsIncidentK8sEvent) bool { return l.HasNamespace(r.Namespace) })
 	ev.concurrent = hideIncidents(l, ev.concurrent)
 	ev.coGroup = hideIncidents(l, ev.coGroup)
 	ev.links.hide(l)

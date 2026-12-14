@@ -11,12 +11,14 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/impact"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
+	"AtlHyper/atlhyper_master_v2/aiops/k8sevents"
 	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/model_v3/testtools"
 )
 
 // EngineConfig AIOps 引擎配置
@@ -33,6 +35,8 @@ type EngineConfig struct {
 	Detectors detector.Gate
 	// NodeReboots 变更记录器比出来的节点重启（节点不就绪或重启当根因）；nil = 只看节点的 Ready 条件
 	NodeReboots NodeReboots
+	// TestTools 测试工具名单：来源命中名单前缀的 K8s 事件不记进事件（与 K8s 事件落库同一份）；空 = 都记
+	TestTools testtools.List
 }
 
 // NewEngine 创建 AIOps 引擎
@@ -56,6 +60,8 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		anomalyCache:  make(map[string][]*aiops.AnomalyResult),
 		coGroups:      cogroup.NewTracker(),
 		impacts:       impact.NewTracker(),
+		k8sEvents:     k8sevents.NewTracker(),
+		testTools:     cfg.TestTools,
 		nodeDowns:     nodedown.NewTracker(),
 		crashes:       baseline.NewCrashMemory(),
 		reboots:       cfg.NodeReboots,

@@ -143,6 +143,9 @@ func (m *mockAIOpsEngine) IncidentImpacts(context.Context, string) []aiops.Incid
 	return nil
 }
 func (m *mockAIOpsEngine) ActiveImpactOwners(context.Context, string) map[string]string { return nil }
+func (m *mockAIOpsEngine) IncidentK8sEvents(context.Context, string) []aiops.IncidentK8sEvent {
+	return nil
+}
 func (m *mockAIOpsEngine) IncidentLinks(context.Context, string, string) (*aiops.IncidentLinkRef, []aiops.IncidentLinkRef) {
 	return nil, nil
 }

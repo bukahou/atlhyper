@@ -4476,6 +4476,8 @@ export interface components {
             suffix?: "no_available_replicas" | "unavailable_percent";
         };
         AIOpsIncidentDetail: {
+            /** @description 被连带对象到了上限、有新对象没记上时为上限 N（页面写「只记了前 N 个」）；没到上限为 null */
+            impactsLimit: number | null;
             /** @description 被这一起连带、自己没开事件的对象（调用它失败的服务、5xx 的入口、探测失败的域名；门槛：失败至少 5 次且错误率至少 1%，域名连续失败至少 2 次）。 记在源头（或没有归到别人下面的那一起）下，按首次先后；事件进行期间每轮更新，进入恢复观察后不再更新 */
             impacts: components["schemas"]["AIOpsIncidentAffected"][];
             /**
@@ -7830,6 +7832,8 @@ export interface components {
             permission: "" | "logs.read" | "profiles.read";
         };
         EvidenceItem: {
+            /** @description 这一条快照里已经没有了，取自事件进行期间记下的（K8s 事件过期后）；页面加一句「事件发生时记下的」 */
+            recorded: boolean;
             /** @enum {string} */
             tone: "ok" | "warn" | "crit";
             text: components["schemas"]["InsightPhrase"];

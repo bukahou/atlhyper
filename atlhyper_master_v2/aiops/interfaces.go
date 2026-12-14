@@ -73,6 +73,8 @@ type Engine interface {
 
 	// IncidentImpacts 一起事件的被连带对象（与 GetIncidentDetail 的 impacts 同一份）；读不到时为空
 	IncidentImpacts(ctx context.Context, incidentID string) []IncidentAffected
+	// IncidentK8sEvents 一起事件进行期间记下的成员 K8s 事件（最近的在前；快照里已经没有时故障链证据与调查上下文读它）；读不到时为空
+	IncidentK8sEvents(ctx context.Context, incidentID string) []IncidentK8sEvent
 
 	// ActiveImpactOwners 某个集群里还在进行的事件的被连带对象：实体键 → 事件号；读不到时为空
 	ActiveImpactOwners(ctx context.Context, clusterID string) map[string]string

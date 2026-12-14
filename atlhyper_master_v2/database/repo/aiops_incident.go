@@ -320,11 +320,15 @@ func (r *aiopsIncidentRepo) listLinks(ctx context.Context, query string, args []
 	return result, rows.Err()
 }
 
-// UpsertImpact 记一个被连带的对象（各项取大）
-func (r *aiopsIncidentRepo) UpsertImpact(ctx context.Context, impact *database.AIOpsIncidentImpact) error {
-	query, args := r.dialect.UpsertImpact(impact)
-	_, err := r.db.ExecContext(ctx, query, args...)
-	return err
+// UpsertImpact 记一个被连带的对象（各项取大）；已有 limit 个对象而它是新的时不插入，stored 为假
+func (r *aiopsIncidentRepo) UpsertImpact(ctx context.Context, impact *database.AIOpsIncidentImpact, limit int) (bool, error) {
+	query, args := r.dialect.UpsertImpact(impact, limit)
+	res, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // MarkImpactChecked 记下这一类证据取到过

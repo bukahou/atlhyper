@@ -759,6 +759,13 @@ var ImpactSources = []string{ImpactSourceCallerEdge, ImpactSourceIngressSLO, Imp
 // 有它而一类证据都没取到 = 没取到调用数据；连它都没有 = 没算过（改版前就结束的事件）
 const ImpactRoundEvaluated = "evaluated"
 
+// IncidentImpactsMax 每起事件最多记几个被连带的对象（与记下的 K8s 事件同一个量级）：到上限后不再新增（已有的照常更新），
+// 并记一条 ImpactRoundCapped，详情据此写「只记了前 N 个」
+const IncidentImpactsMax = IncidentK8sEventsMax
+
+// ImpactRoundCapped 一起事件的被连带对象到了上限、有新对象没记上（与证据类别记在同一处）
+const ImpactRoundCapped = "capped"
+
 // 被连带一栏的情况（IncidentDetail.ImpactsStatus）
 const (
 	ImpactsStatusOK          = "ok"
@@ -981,6 +988,8 @@ type IncidentDetail struct {
 	ImpactsStatus string `json:"impactsStatus"`
 	// ImpactsUnchecked 进行期间一次都没取到的证据类别（ImpactSource*，排序）：那几类的对象可能没记上
 	ImpactsUnchecked []string `json:"impactsUnchecked"`
+	// ImpactsLimit 被连带对象到了上限、有新对象没记上时为上限 N（页面写「只记了前 N 个」）；没到上限为 nil
+	ImpactsLimit *int `json:"impactsLimit"`
 }
 
 // 证据的情况（IncidentDetail.EvidenceStatus）

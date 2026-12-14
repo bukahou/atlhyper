@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/impact"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
+	"AtlHyper/atlhyper_master_v2/aiops/k8sevents"
 	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
@@ -27,6 +28,7 @@ import (
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/slo"
+	"AtlHyper/model_v3/testtools"
 )
 
 var log = logger.Module("AIOps")
@@ -63,6 +65,10 @@ type engine struct {
 	impacts           *impact.Tracker
 	probes            aiops.ProbeFailureSource
 	impactSubscribers []func(aiops.IncidentAffectedUpdate)
+
+	// 事件成员的 K8s 事件：各事件已记下的行；testTools 来源命中名单前缀的不记（与 K8s 事件落库同一份名单）
+	k8sEvents *k8sevents.Tracker
+	testTools testtools.List
 
 	// 同一时刻一起出问题的一组：归组规则的内存状态与组员变化的订阅者
 	coGroups           *cogroup.Tracker
@@ -239,6 +245,7 @@ func (e *engine) evaluateSubjects(
 	e.recordActiveSignals(clusterID, subjectRisks, now)
 	round := e.updateLinks(clusterID, subjects, now)
 	e.updateImpacts(clusterID, snap, round, now)
+	e.recordK8sEvents(clusterID, snap, round, now)
 }
 
 // ==================== TransitionHandler 实现 ====================

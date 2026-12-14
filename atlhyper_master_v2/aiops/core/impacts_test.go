@@ -99,8 +99,8 @@ func TestImpacts_RecordedUnderIncident(t *testing.T) {
 	for _, a := range detail.Impacts {
 		byKey[a.EntityKey] = a
 	}
-	if len(detail.Impacts) != 3 {
-		t.Fatalf("被连带的 = %+v", detail.Impacts)
+	if len(detail.Impacts) != 3 || detail.ImpactsLimit != nil {
+		t.Fatalf("被连带的 = %+v（没到上限 impactsLimit 为空：%v）", detail.Impacts, detail.ImpactsLimit)
 	}
 	gw := byKey[impactGateway]
 	if gw.Via != impactCheckout || gw.Edge != "calls" || gw.Source != aiops.ImpactSourceCallerEdge || gw.FailedCalls != 27 ||
