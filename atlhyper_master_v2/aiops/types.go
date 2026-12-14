@@ -838,6 +838,9 @@ const (
 	InvestigationSkipBudget = "budget"
 	// InvestigationSkipTestTool 这起事件的主体在测试工具名单的命名空间里：照常检测、照常开事件，但不自动调查（人可以手动调查）
 	InvestigationSkipTestTool = "test_tool"
+	// InvestigationSkipSameTrigger 同一起事件、同一种触发（开立 / 升级，在 Trigger）不久前刚自动调查过（LastAt，间隔 AfterSeconds 内），
+	// 这次不重复查。同一起、同一种触发在一个间隔里只记一条
+	InvestigationSkipSameTrigger = "same_trigger"
 )
 
 // InvestigationSkip 复发时没有重新自动调查那一条：为什么、上次自动调查在几点、当时的间隔与上限（结构化，读回时不解析文字）
@@ -857,6 +860,8 @@ type InvestigationSkip struct {
 	GroupKind string `json:"groupKind,omitempty"`
 	// Budget reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复
 	Budget *budget.Exhaustion `json:"budget,omitempty"`
+	// Trigger reason = same_trigger：被挡下的是哪一种触发（incident_created / state_escalated）
+	Trigger string `json:"trigger,omitempty"`
 }
 
 // InvestigationScopeSubject 每天上限按同一个对象、同一条检测算（跨事件）

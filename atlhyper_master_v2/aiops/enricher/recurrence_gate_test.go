@@ -86,7 +86,7 @@ func TestBackgroundTrigger_RecurrenceSkipsReinvestigation(t *testing.T) {
 	}}
 	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	e := NewEnricher(repo, reports, svc)
-	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
+	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerStateEscalated, Recurrence: 1})
 	if svc.callCount.Load() != 0 {
@@ -103,7 +103,7 @@ func TestBackgroundTrigger_RecurrenceSkipsReinvestigation(t *testing.T) {
 
 	// 成员变多：照常查
 	repo.entities = append(makeTestEntities(), &database.AIOpsIncidentEntity{IncidentID: inc.ID, EntityKey: "default/pod/api-new"})
-	bt.seen = map[string]time.Time{}
+	bt.seen = map[autoDedupKey]time.Time{}
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerStateEscalated, Recurrence: 2})
 	if svc.callCount.Load() != 1 || len(repo.added) != 1 {
 		t.Fatalf("成员变多照常查：调了 %d 次、时间线 %d 条", svc.callCount.Load(), len(repo.added))
@@ -121,7 +121,7 @@ func TestBackgroundTrigger_FirstEscalationNotThrottled(t *testing.T) {
 		{IncidentID: inc.ID, Role: "background", Trigger: TriggerIncidentCreated, IncidentSeverity: "high", IncidentMembers: 3, CreatedAt: time.Now().Add(-10 * time.Minute)},
 	}}
 	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
-	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[string]time.Time{}}
+	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[autoDedupKey]time.Time{}}
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerStateEscalated})
 	if svc.callCount.Load() != 1 || len(repo.added) != 0 {
 		t.Errorf("没复发过：照常查（调了 %d 次、时间线 %d 条）", svc.callCount.Load(), len(repo.added))

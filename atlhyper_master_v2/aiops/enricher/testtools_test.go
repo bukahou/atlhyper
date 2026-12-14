@@ -97,7 +97,7 @@ func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
 	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	e := NewEnricher(repo, &reportsByIncident{}, svc)
 	e.SetTestTools(hiddenList)
-	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
+	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 	bt.processSync(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: TriggerIncidentCreated})
 	bt.processSync(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: TriggerStateEscalated})
 	if svc.callCount.Load() != 0 {
@@ -121,7 +121,7 @@ func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
 	svc2 := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	e2 := NewEnricher(repo2, &reportsByIncident{}, svc2)
 	e2.SetTestTools(hiddenList)
-	bt2 := &backgroundTrigger{enricher: e2, seen: map[string]time.Time{}}
+	bt2 := &backgroundTrigger{enricher: e2, seen: map[autoDedupKey]time.Time{}}
 	bt2.processSync(triggerEvent{IncidentID: "inc-s", Severity: "critical", Trigger: TriggerIncidentCreated})
 	if svc2.callCount.Load() == 0 {
 		t.Fatal("名单外的应照常自动调查")

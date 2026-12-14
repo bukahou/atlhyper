@@ -46,7 +46,7 @@ func TestAutoInvestigationFailure_RecordedAndNotRetriedAfterRestart(t *testing.T
 
 	svc := newMockAIServiceErr(fmt.Errorf("调模型: %w", context.DeadlineExceeded))
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
-	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
+	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 	bt.processSync(triggerEvent{IncidentID: "inc-x", Severity: "high", Trigger: TriggerIncidentCreated})
 	if svc.callCount.Load() != 1 {
 		t.Fatalf("应调一次模型（%d 次）", svc.callCount.Load())
@@ -80,7 +80,7 @@ func TestAutoInvestigation_UnconfiguredNotRecorded(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIServiceErr(ai.ErrRoleNotAssigned))
-	(&backgroundTrigger{enricher: e, seen: map[string]time.Time{}}).processSync(triggerEvent{IncidentID: "inc-y", Severity: "high", Trigger: TriggerIncidentCreated})
+	(&backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}).processSync(triggerEvent{IncidentID: "inc-y", Severity: "high", Trigger: TriggerIncidentCreated})
 	if n := len(failuresOf(t, db, "inc-y")); n != 0 {
 		t.Fatalf("AI 没配不记（%d 条）", n)
 	}

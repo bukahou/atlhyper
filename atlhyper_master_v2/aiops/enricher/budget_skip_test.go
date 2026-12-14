@@ -54,7 +54,7 @@ func createBudgetIncident(t *testing.T, db *database.DB, id string) {
 }
 
 func budgetTrigger(e *Enricher, db *database.DB) *backgroundTrigger {
-	return &backgroundTrigger{enricher: e, budgets: budget.NewLedger(db.AIRoleBudget), location: time.UTC, seen: map[string]time.Time{}}
+	return &backgroundTrigger{enricher: e, budgets: budget.NewLedger(db.AIRoleBudget), location: time.UTC, seen: map[autoDedupKey]time.Time{}}
 }
 
 // 后台分析的额度用完、没配备用提供商：不调模型，时间线记一条 investigation_skipped（budget，哪个用途、每天 / 每月、哪一项）；

@@ -46,7 +46,7 @@ func TestBackgroundTrigger_SubjectDailyCapAcrossIncidents(t *testing.T) {
 		"inc-c": {autoReport("inc-c", TriggerIncidentCreated, now.Add(-time.Hour)), autoReport("inc-c", TriggerIncidentCreated, now.Add(-30*time.Minute))},
 	}}
 	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
-	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[string]time.Time{}}
+	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[autoDedupKey]time.Time{}}
 
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
 	if svc.callCount.Load() != 0 {
@@ -63,7 +63,7 @@ func TestBackgroundTrigger_SubjectDailyCapAcrossIncidents(t *testing.T) {
 
 	// 最早那次滑出 24 小时：照常查
 	reports.runs["inc-a"][0].CreatedAt = now.Add(-25 * time.Hour)
-	bt.seen = map[string]time.Time{}
+	bt.seen = map[autoDedupKey]time.Time{}
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
 	if svc.callCount.Load() != 1 || len(repo.added) != 1 {
 		t.Errorf("24 小时内只有 2 次：照常查（调了 %d 次、时间线 %d 条）", svc.callCount.Load(), len(repo.added))
@@ -95,7 +95,7 @@ func TestBackgroundTrigger_SubjectDailyCapForDetectedIncidents(t *testing.T) {
 		"inc-b": {autoReport("inc-b", TriggerIncidentCreated, now.Add(-3*time.Hour))},
 	}}
 	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
-	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[string]time.Time{}}
+	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[autoDedupKey]time.Time{}}
 
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
 	if svc.callCount.Load() != 0 || len(repo.added) != 1 || repo.added[0].EventType != aiops.TimelineInvestigationSkipped {

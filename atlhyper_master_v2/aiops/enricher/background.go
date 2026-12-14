@@ -25,9 +25,17 @@ type backgroundTrigger struct {
 	unconfigured unconfiguredNotice // AI 没配时只提示一次
 
 	queue chan triggerEvent
-	seen  map[string]time.Time // incidentID → 最后触发时间
-	mu    sync.Mutex
 	done  chan struct{}
+
+	// 去重（background_dedup.go）：同一起、同一种触发真的调过模型的时刻；被挡下后已在时间线记过的；
+	// 测试工具名单 / 组里不是代表已在时间线记过的。都只在内存里，按 autoDedupRetention 清
+	mu           sync.Mutex
+	seen         map[autoDedupKey]time.Time
+	blockedNoted map[autoDedupKey]time.Time
+	skipNoted    map[skipNoteKey]time.Time
+
+	// now 去重用的时钟；nil = time.Now（测试换成模拟的时钟）
+	now func() time.Time
 
 	// 摘要另排一个队列、由一个协程按顺序做（与原来一样一次一个），工作协程不等它：深度分析不排在摘要后面
 	summaryOnce  sync.Once
@@ -73,7 +81,6 @@ func newBackgroundTrigger(enricher *Enricher, budgetRepo db.AIRoleBudgetReposito
 		enricher: enricher,
 		location: location,
 		queue:    make(chan triggerEvent, 64),
-		seen:     make(map[string]time.Time),
 		done:     make(chan struct{}),
 	}
 	if budgetRepo != nil {
@@ -95,6 +102,14 @@ func (bt *backgroundTrigger) Submit(evt triggerEvent) {
 // Stop 停止后台触发器
 func (bt *backgroundTrigger) Stop() {
 	close(bt.done)
+}
+
+// clockNow 去重用的当前时刻
+func (bt *backgroundTrigger) clockNow() time.Time {
+	if bt.now != nil {
+		return bt.now()
+	}
+	return time.Now()
 }
 
 // worker 后台处理协程
@@ -119,11 +134,18 @@ func (bt *backgroundTrigger) skipAuto(evt triggerEvent) bool {
 	return bt.enricher.skipSubjectCap(ctx, evt)
 }
 
-// skipTestTool 主体在测试工具名单里的事件不自动调查（见 Enricher.skipTestTool）
-func (bt *backgroundTrigger) skipTestTool(evt triggerEvent) bool {
+// testToolSubject 主体在测试工具名单里的事件不自动调查（见 Enricher.testToolSubject）
+func (bt *backgroundTrigger) testToolSubject(evt triggerEvent) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return bt.enricher.skipTestTool(ctx, evt.IncidentID)
+	return bt.enricher.testToolSubject(ctx, evt.IncidentID)
+}
+
+// recordTestToolSkip 时间线记一条：主体在测试工具名单里，没有自动调查
+func (bt *backgroundTrigger) recordTestToolSkip(evt triggerEvent) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	bt.enricher.recordSkip(ctx, evt.IncidentID, time.Now(), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipTestTool})
 }
 
 // process 处理单个触发事件
@@ -136,30 +158,30 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 		return
 	}
 
-	// 1. 去重：同一事件 5 分钟内不重复触发
-	bt.mu.Lock()
-	if last, ok := bt.seen[evt.IncidentID]; ok && time.Since(last) < 5*time.Minute {
-		bt.mu.Unlock()
-		log.Info("后台分析去重跳过（5分钟内已触发）", "incident", evt.IncidentID)
-		return
-	}
-	bt.seen[evt.IncidentID] = time.Now()
-	// 清理过期条目
-	for id, t := range bt.seen {
-		if time.Since(t) > 30*time.Minute {
-			delete(bt.seen, id)
+	// 1. 去重：同一起事件、同一种触发（开立挡开立、升级挡升级）5 分钟内真的调过模型的，这次不再查；
+	// 挡下时在时间线记一条（同一个窗口只记一条）
+	now := bt.clockNow()
+	if last, note, blocked := bt.sameTriggerRan(evt, now); blocked {
+		log.Info("后台分析去重跳过（同一种触发 5 分钟内已自动调查）", "incident", evt.IncidentID, "trigger", evt.Trigger, "last", last)
+		if note {
+			bt.recordSameTriggerSkip(evt, last, now)
 		}
-	}
-	bt.mu.Unlock()
-
-	// 主体在测试工具名单里的：不自动调查，时间线记一条（同上，只记一次）
-	if bt.skipTestTool(evt) {
 		return
 	}
 
-	// 组里不是代表的：不查，时间线记一条（建事件与紧接着的升级只记一次：上面的去重先挡掉第二次）
+	// 主体在测试工具名单里的：不自动调查，时间线记一条（开立与之后的升级只记一条）
+	if bt.testToolSubject(evt) {
+		if bt.noteSkipOnce(evt.IncidentID, aiops.InvestigationSkipTestTool, now) {
+			bt.recordTestToolSkip(evt)
+		}
+		return
+	}
+
+	// 组里不是代表的：不查，时间线记一条（同上，只记一条）
 	if grouped != "" {
-		bt.enricher.skipGrouped(evt.IncidentID, grouped)
+		if bt.noteSkipOnce(evt.IncidentID, aiops.InvestigationSkipGrouped, now) {
+			bt.enricher.skipGrouped(evt.IncidentID, grouped)
+		}
 		return
 	}
 
@@ -173,31 +195,38 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	// 摘要能做（额度、严重度门槛、开关都过了）：深度分析记成 auto_escalation（与摘要算同一次自动调查）；
 	// 但它落库那一刻摘要已确定没做成（调模型出错等）时，改记成这次开立 / 升级的触发（它就是这次自动调查本身，复发限次与
 	// 按对象的每天上限按它计数，见 autoRunsOf）。摘要不能做：深度分析直接记成这次的触发
+	// 真的去调了模型（摘要排上了，或深度分析开始了）才占这种触发的去重窗口
 	if bt.summaryAllowed(evt) {
-		run := bt.enqueueSummary(evt)
-		bt.maybeTriggerAnalysisReq(evt, AnalysisRequest{IncidentID: evt.IncidentID, Trigger: TriggerAutoEscalation, alongside: run})
+		run, queued := bt.enqueueSummary(evt)
+		started := bt.maybeTriggerAnalysisReq(evt, AnalysisRequest{IncidentID: evt.IncidentID, Trigger: TriggerAutoEscalation, alongside: run})
+		if queued || started {
+			bt.markRan(evt, now)
+		}
 		return
 	}
-	bt.maybeTriggerAnalysisAs(evt, evt.Trigger)
+	if bt.maybeTriggerAnalysisAs(evt, evt.Trigger) {
+		bt.markRan(evt, now)
+	}
 }
 
-// enqueueSummary 摘要排进队列（第一次用时起做摘要的协程）；队列满了不排，当作没做成
-func (bt *backgroundTrigger) enqueueSummary(evt triggerEvent) *summaryRun {
+// enqueueSummary 摘要排进队列（第一次用时起做摘要的协程）；队列满了不排，当作没做成（queued = false）
+func (bt *backgroundTrigger) enqueueSummary(evt triggerEvent) (run *summaryRun, queued bool) {
 	bt.summaryOnce.Do(func() {
 		bt.summaryQueue = make(chan *summaryRun, summaryQueueSize)
 		go bt.summaryWorker()
 	})
-	run := &summaryRun{evt: evt, done: make(chan struct{})}
+	run = &summaryRun{evt: evt, done: make(chan struct{})}
 	bt.summaryWG.Add(1)
 	select {
 	case bt.summaryQueue <- run:
+		return run, true
 	default:
 		log.Warn("后台摘要队列已满，这次不做摘要", "incident", evt.IncidentID)
 		run.failed = true
 		close(run.done)
 		bt.summaryWG.Done()
+		return run, false
 	}
-	return run
 }
 
 // summaryWorker 按顺序做排上的摘要

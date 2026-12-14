@@ -59,7 +59,7 @@ func TestBackgroundTrigger_NodeGroupInvestigatedOnce(t *testing.T) {
 		holds[row.ID] = aiops.CoGroupHold{GroupID: "inc-node"}
 	}
 	e.SetCoGroups(holds)
-	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
+	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 	for _, row := range rows[1:] {
 		bt.processSync(triggerEvent{IncidentID: row.ID, Severity: row.Severity, Trigger: TriggerIncidentCreated})
 	}
