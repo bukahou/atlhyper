@@ -171,3 +171,25 @@ func TestAudit_RecordsCommandIDFromHandler(t *testing.T) {
 func TestRecordCommandID_WithoutAuditIsNoop(t *testing.T) {
 	RecordCommandID(httptest.NewRequest(http.MethodGet, "/", nil).Context(), "cmd-1")
 }
+
+// 处理函数说没成而状态码是 2xx：记失败，错误信息不写状态码的说法「OK」；状态码本身是失败的照旧写状态码的说法
+func TestAudit_HandlerOutcomeFailureOn2xx(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		status  int
+		wantMsg string
+	}{{"200 但没成", http.StatusOK, ""}, {"500", http.StatusInternalServerError, http.StatusText(http.StatusInternalServerError)}} {
+		t.Run(c.name, func(t *testing.T) {
+			repo := &recordingAuditRepo{records: make(chan *database.AuditLog, 1)}
+			h := Audit(repo, AuditConfig{Action: "approve", Resource: "plan"})(func(w http.ResponseWriter, r *http.Request) {
+				RecordAuditOutcome(r.Context(), false)
+				w.WriteHeader(c.status)
+			})
+			h(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/v2/plans/p1/approve", nil))
+			l := waitRecord(t, repo)
+			if l.Success || l.ErrorMessage != c.wantMsg {
+				t.Errorf("success=%v errorMessage=%q，want false / %q", l.Success, l.ErrorMessage, c.wantMsg)
+			}
+		})
+	}
+}

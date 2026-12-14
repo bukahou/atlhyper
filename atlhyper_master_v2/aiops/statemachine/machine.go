@@ -101,7 +101,7 @@ func (sm *StateMachine) ClearingOf(clusterID, subjectKey, incidentID string) (si
 		return time.Time{}, time.Time{}, false
 	}
 	// 保持多久与评估时同一条规则：风险为 0 时这一状态的出口就是进入恢复观察那一项
-	cond := matchExitCondition(entry, 0)
+	cond := matchExitCondition(entry, 0, sm.now())
 	if cond == nil || cond.to != aiops.StateRecovery {
 		return time.Time{}, time.Time{}, false
 	}

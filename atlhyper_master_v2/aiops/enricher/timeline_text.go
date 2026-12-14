@@ -5,6 +5,7 @@ package enricher
 
 import (
 	"fmt"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/budget"
@@ -66,6 +67,10 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipTestTool {
 			return "按设置这一起不自动调查（可以手动调查）"
+		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipSameTrigger {
+			return fmt.Sprintf("这次%s没有再自动调查：同一种触发 %s 内刚自动调查过（上次在 %s）",
+				triggerWords[it.Skip.Trigger], formatDuration(int64(it.Skip.AfterSeconds)), it.Skip.LastAt.UTC().Format(time.RFC3339))
 		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipBudget && it.Skip.Budget != nil {
 			b := it.Skip.Budget
@@ -164,6 +169,9 @@ var budgetWords = map[string]string{
 	budget.PeriodDaily: "每天", budget.PeriodMonthly: "每月",
 	budget.LimitCalls: "调用次数", budget.LimitInputTokens: "输入 token", budget.LimitOutputTokens: "输出 token",
 }
+
+// triggerWords 自动调查的触发给模型的叫法（不给代码）
+var triggerWords = map[string]string{TriggerIncidentCreated: "开立", TriggerStateEscalated: "升级"}
 
 // who 操作人；记录里没有名字时写「有人」
 func who(name string) string {

@@ -32,12 +32,12 @@ func TestBackgroundTrigger_GroupedMemberSkipped(t *testing.T) {
 	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	e := NewEnricher(repo, &reportsByIncident{}, svc)
 	e.SetCoGroups(fixedHolds{"inc-b": {GroupID: "inc-a"}})
-	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
+	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 
 	bt.processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerIncidentCreated})
 	bt.processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerStateEscalated})
-	if svc.callCount != 0 {
-		t.Fatalf("组里不是代表的不自动调查（调了 %d 次）", svc.callCount)
+	if svc.callCount.Load() != 0 {
+		t.Fatalf("组里不是代表的不自动调查（调了 %d 次）", svc.callCount.Load())
 	}
 	if len(repo.added) != 1 || repo.added[0].EventType != aiops.TimelineInvestigationSkipped {
 		t.Fatalf("时间线记一条：%+v", repo.added)
@@ -69,12 +69,12 @@ func TestBackgroundTrigger_RepresentativeCappedNobodyInvestigated(t *testing.T) 
 	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	e := NewEnricher(repo, reports, svc)
 	e.SetCoGroups(fixedHolds{"inc-a": {GroupID: "inc-a", Representative: true}, "inc-b": {GroupID: "inc-a"}})
-	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
+	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 
 	bt.processSync(triggerEvent{IncidentID: "inc-a", Severity: "high", Trigger: TriggerIncidentCreated})
 	bt.processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerIncidentCreated})
-	if svc.callCount != 0 {
-		t.Fatalf("代表被上限挡住，组里其余的也不查（调了 %d 次）", svc.callCount)
+	if svc.callCount.Load() != 0 {
+		t.Fatalf("代表被上限挡住，组里其余的也不查（调了 %d 次）", svc.callCount.Load())
 	}
 	reasons := []string{}
 	for _, row := range repo.added {
@@ -94,11 +94,11 @@ func TestBackgroundTrigger_HoldResubmits(t *testing.T) {
 	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	e := NewEnricher(repo, &reportsByIncident{}, svc)
 	e.SetCoGroups(fixedHolds{"inc-a": {Until: now.Add(50 * time.Millisecond), GroupID: "inc-a", Representative: true}})
-	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}, queue: make(chan triggerEvent, 4)}
+	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}, queue: make(chan triggerEvent, 4)}
 
 	bt.processSync(triggerEvent{IncidentID: "inc-a", Severity: "high", Trigger: TriggerIncidentCreated})
-	if svc.callCount != 0 || len(bt.seen) != 0 {
-		t.Fatalf("还在等：不查、不记已触发（调了 %d 次）", svc.callCount)
+	if svc.callCount.Load() != 0 || len(bt.seen) != 0 {
+		t.Fatalf("还在等：不查、不记已触发（调了 %d 次）", svc.callCount.Load())
 	}
 	select {
 	case evt := <-bt.queue:

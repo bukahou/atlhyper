@@ -136,8 +136,8 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 					ClusterID:   clusterID,
 				}
 
-				// 如果失败，记录错误信息
-				if !log.Success {
+				// 如果失败，记录错误信息（处理函数说没成、状态码却是 2xx 时，状态码的说法是「OK」，不写）
+				if !log.Success && (rw.statusCode < 200 || rw.statusCode >= 300) {
 					log.ErrorMessage = http.StatusText(rw.statusCode)
 				}
 

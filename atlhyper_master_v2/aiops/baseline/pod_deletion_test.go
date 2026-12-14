@@ -69,7 +69,7 @@ func TestExtractContainerAnomalies_ReasonCode(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{
 		makePod("data", "db-0", "Running", 3, makeContainer("db", "waiting", "CrashLoopBackOff", false, 3, "Error")),
 	}}
-	got := extractContainerAnomalies(snap, time.Now().Unix())
+	got := extractContainerAnomalies(snap, time.Now().Unix(), nil)
 	if len(got) != 1 || got[0].Reason != "CrashLoopBackOff" || got[0].Detail != "容器 db: 反复被终止" {
 		t.Fatalf("got %+v", got)
 	}

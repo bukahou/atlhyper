@@ -172,7 +172,9 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     grouped_node_unknown: "このインシデントの対象は NotReady・再起動したノード上にあり、ノードのインシデントにまとめられ、ノードのインシデントだけを自動調査しました",
     grouped_unknown: "このインシデントは同じ検出で同時に発火したいくつかのインシデントとグループにまとめられ、代表のインシデントだけを自動調査しました",
     budget: "利用枠を使い切ったため「{role}」を自動で実行していません（{period}の{limit}の上限。{time} に回復します。回復後に自動でやり直すことはありません）",
+    same_trigger: "今回の{trigger}では自動調査していません：同じ種類のきっかけで {after}以内に自動調査したばかりです（前回は {time}）",
   },
+  timelineSkipTriggers: { incident_created: "起票", state_escalated: "昇格" },
   budgetSkipPeriods: { daily: "1 日", monthly: "1 か月" },
   budgetSkipLimits: { calls: "呼び出し回数", input_tokens: "入力トークン", output_tokens: "出力トークン" },
   timelineInvestigationFailed: {

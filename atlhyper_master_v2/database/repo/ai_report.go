@@ -108,4 +108,13 @@ func (r *aiReportRepo) UpdateInvestigationSteps(ctx context.Context, id int64, s
 	return err
 }
 
+func (r *aiReportRepo) ReplaceTrigger(ctx context.Context, id int64, from, to string) (int64, error) {
+	query, args := r.dialect.ReplaceTrigger(id, from, to)
+	result, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 var _ database.AIReportRepository = (*aiReportRepo)(nil)

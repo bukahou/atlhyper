@@ -264,6 +264,9 @@ func (m *mockAIReportRepo) UpdateInvestigationSteps(ctx context.Context, id int6
 func (m *mockAIReportRepo) UpdateResult(ctx context.Context, id int64, report *database.AIReport) error {
 	return nil
 }
+func (m *mockAIReportRepo) ReplaceTrigger(context.Context, int64, string, string) (int64, error) {
+	return 0, nil
+}
 
 // ==================== 测试用例 ====================
 

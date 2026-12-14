@@ -4826,10 +4826,10 @@ export interface components {
         };
         InvestigationSkip: {
             /**
-             * @description interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）
+             * @description interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
              * @enum {string}
              */
-            reason: "interval" | "daily_cap" | "grouped" | "budget" | "test_tool";
+            reason: "interval" | "daily_cap" | "grouped" | "budget" | "test_tool" | "same_trigger";
             /** @description 上次自动调查的时刻（UTC 的 RFC 3339） */
             lastAt: string;
             /** @description 24 小时内已自动调查几次 */
@@ -4854,6 +4854,11 @@ export interface components {
             groupKind?: "simultaneous" | "replicas" | "node";
             /** @description reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复 */
             budget?: components["schemas"]["AIBudgetExhaustion"];
+            /**
+             * @description reason = same_trigger：被挡下的是哪一种触发（incident_created = 开立，state_escalated = 升级）
+             * @enum {string}
+             */
+            trigger?: "incident_created" | "state_escalated";
         };
         IncidentDetector: {
             /** @enum {string} */
@@ -6318,6 +6323,8 @@ export interface components {
             recentCrashSeconds?: number;
             /** @description 容器出问题：崩溃之后重新就绪、一直就绪满这么久的，不等满 recentCrashSeconds 就不再算 */
             recentCrashStableSeconds?: number;
+            /** @description 容器出问题：这一次崩溃之前这么久里还崩过的（近期第二次起），不提前结束、照旧算满 recentCrashSeconds */
+            recentCrashRepeatSeconds?: number;
             /** @description Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算） */
             jobFailedWindowSeconds?: number;
             /** @description Agent 失联：心跳超过这么久没更新 */

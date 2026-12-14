@@ -29,6 +29,7 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 			Reasons:                  baseline.ContainerAnomalyReasons,
 			RecentCrashSeconds:       int(baseline.RecentCrashWindow.Seconds()),
 			RecentCrashStableSeconds: int(baseline.RecentCrashStableReady.Seconds()),
+			RecentCrashRepeatSeconds: int(baseline.RepeatCrashWindow.Seconds()),
 		},
 		model.DetectorJobFailed:        {JobFailedWindowSeconds: int(baseline.RecentJobFailureWindow.Seconds())},
 		model.DetectorAgentOffline:     {OfflineSeconds: int(heartbeatExpire.Seconds())},

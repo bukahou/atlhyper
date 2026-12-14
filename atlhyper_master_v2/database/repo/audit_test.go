@@ -191,3 +191,31 @@ func TestAudit_UnknownCommandIsNotSuccess(t *testing.T) {
 		}
 	}
 }
+
+// 请求本身 200、处理函数说没成（方案批准后指令没能下发）、不带指令号：「只看失败」里有它，「只看成功」里没有
+func TestAudit_FailedOutcomeWithoutCommandInFailedFilter(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	seedAudit(t, db, []database.AuditLog{
+		{Timestamp: now, Action: "approve", Resource: "plan", Method: "POST", Path: "/api/v2/plans/p1/approve", StatusCode: 200, Success: false},
+		{Timestamp: now.Add(-time.Minute), Action: "approve", Resource: "plan", Method: "POST", Path: "/api/v2/plans/p2/approve", StatusCode: 200, Success: true},
+	})
+	yes, no := true, false
+	for _, c := range []struct {
+		name string
+		opts database.AuditQueryOpts
+		want string
+	}{
+		{"只看失败", database.AuditQueryOpts{Success: &no}, "/api/v2/plans/p1/approve"},
+		{"只看成功", database.AuditQueryOpts{Success: &yes}, "/api/v2/plans/p2/approve"},
+	} {
+		logs, err := db.Audit.List(ctx, c.opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(logs) != 1 || logs[0].Path != c.want {
+			t.Errorf("%s：%+v，应只有 %s", c.name, logs, c.want)
+		}
+	}
+}

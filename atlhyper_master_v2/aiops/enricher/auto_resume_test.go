@@ -51,7 +51,7 @@ func restartWith(t *testing.T, db *database.DB, svc ai.AIService) *backgroundTri
 	tracker.Restore(opened)
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 	e.SetCoGroups(trackerHolds{tracker})
-	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}, queue: make(chan triggerEvent, 16), done: make(chan struct{})}
+	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}, queue: make(chan triggerEvent, 16), done: make(chan struct{})}
 	e.bgTrigger = bt
 	e.ResumeAutoInvestigations(ctx)
 	for len(bt.queue) > 0 {
@@ -116,8 +116,8 @@ func TestResumeAutoInvestigations_WaitingGroupSurvivesRestart(t *testing.T) {
 
 	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	restartWith(t, db, svc)
-	if svc.callCount != 2 {
-		t.Fatalf("重启后只查代表与只有它自己的那一起（调了 %d 次）", svc.callCount)
+	if svc.callCount.Load() != 2 {
+		t.Fatalf("重启后只查代表与只有它自己的那一起（调了 %d 次）", svc.callCount.Load())
 	}
 	if autoReportsOf(t, db, "inc-a") != 1 || autoReportsOf(t, db, "inc-x") != 1 {
 		t.Errorf("代表与单独的一起各一份自动调查")
@@ -133,8 +133,8 @@ func TestResumeAutoInvestigations_WaitingGroupSurvivesRestart(t *testing.T) {
 
 	again := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	restartWith(t, db, again)
-	if again.callCount != 0 {
-		t.Errorf("已查过的重启后不再查（调了 %d 次）", again.callCount)
+	if again.callCount.Load() != 0 {
+		t.Errorf("已查过的重启后不再查（调了 %d 次）", again.callCount.Load())
 	}
 	for _, id := range []string{"inc-b", "inc-c"} {
 		if skipsOf(t, db, id) != 1 {
@@ -160,8 +160,8 @@ func TestResumeAutoInvestigations_RepresentativeStillWaits(t *testing.T) {
 	}
 	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	bt := restartWith(t, db, svc)
-	if svc.callCount != 0 || len(bt.seen) != 0 {
-		t.Errorf("窗口没结束：先不查、不算已触发（调了 %d 次）", svc.callCount)
+	if svc.callCount.Load() != 0 || len(bt.seen) != 0 {
+		t.Errorf("窗口没结束：先不查、不算已触发（调了 %d 次）", svc.callCount.Load())
 	}
 	if skipsOf(t, db, "inc-b") != 1 {
 		t.Errorf("组员照样记一条 grouped")

@@ -67,6 +67,7 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                         after: spanText(x.skip.afterSeconds, t.ui.notify.duration),
                         n: x.skip.runs,
                         perDay: x.skip.perDay,
+                        trigger: d.timelineSkipTriggers[x.skip.trigger ?? ""] ?? "",
                       })
                     : x.kind === "condition_matched" && x.detector
                       ? fill(d.timelineDetectorMatched, { name: t.ui.notify.cond.builtin.names[x.detector.key] ?? x.detector.key, host: x.detector.target })

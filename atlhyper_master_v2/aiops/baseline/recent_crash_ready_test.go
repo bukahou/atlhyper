@@ -46,7 +46,7 @@ func TestContainerAnomaly_RecentCrashEndsWhenStablyReady(t *testing.T) {
 			}
 			snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{pod}}
 			got := ""
-			if r := findResult(extractContainerAnomalies(snap, now.Unix()), "default/pod/p", "container_anomaly"); r != nil {
+			if r := findResult(extractContainerAnomalies(snap, now.Unix(), nil), "default/pod/p", "container_anomaly"); r != nil {
 				got = r.Reason
 			}
 			if got != tc.want {
@@ -69,7 +69,7 @@ func TestContainerAnomaly_RecentCrashReturnsAfterNewCrash(t *testing.T) {
 			LastTerminationReason: "OOMKilled", LastTerminationTime: ts(now.Add(-20 * time.Second))}},
 	}
 	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{pod}}
-	r := findResult(extractContainerAnomalies(snap, now.Unix()), "default/pod/p", "container_anomaly")
+	r := findResult(extractContainerAnomalies(snap, now.Unix(), nil), "default/pod/p", "container_anomaly")
 	if r == nil || r.Reason != "OOMKilled" {
 		t.Fatalf("又结束过一次应重新报 OOMKilled，实际 %+v", r)
 	}

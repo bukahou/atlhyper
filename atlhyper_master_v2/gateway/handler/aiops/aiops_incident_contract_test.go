@@ -80,7 +80,7 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 			p.Change = "set_resources"
 		}
 		if sk := detail.TimelineView[i].Skip; sk != nil {
-			sk.Reason, sk.Scope, sk.GroupKind = aiops.InvestigationSkipDailyCap, aiops.InvestigationScopeSubject, "replicas"
+			sk.Reason, sk.Scope, sk.GroupKind, sk.Trigger = aiops.InvestigationSkipDailyCap, aiops.InvestigationScopeSubject, "replicas", "state_escalated"
 			if sk.Budget != nil {
 				sk.Budget.Period, sk.Budget.Limit = "daily", "calls"
 			}

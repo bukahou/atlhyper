@@ -108,6 +108,15 @@ func (ev *incidentEvidence) hideTestTools(l testtools.List) {
 
 // skipTestTool 主体在测试工具名单命名空间里的事件：不自动调查，时间线记一条（reason = test_tool）。读不到事件时照常（只留日志）
 func (e *Enricher) skipTestTool(ctx context.Context, incidentID string) bool {
+	if !e.testToolSubject(ctx, incidentID) {
+		return false
+	}
+	e.recordSkip(ctx, incidentID, time.Now(), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipTestTool})
+	return true
+}
+
+// testToolSubject 主体在测试工具名单命名空间里的事件不自动调查（只判断，不记时间线）。读不到事件时照常（只留日志）
+func (e *Enricher) testToolSubject(ctx context.Context, incidentID string) bool {
 	if len(e.testTools.Namespaces) == 0 {
 		return false
 	}
@@ -124,6 +133,5 @@ func (e *Enricher) skipTestTool(ctx context.Context, incidentID string) bool {
 		return false
 	}
 	log.Info("主体在测试工具名单里，不自动调查", "incident", incidentID)
-	e.recordSkip(ctx, incidentID, time.Now(), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipTestTool})
 	return true
 }

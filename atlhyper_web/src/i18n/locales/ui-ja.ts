@@ -271,7 +271,7 @@ export const uiJa: UiTranslations = {
           ImagePullBackOff: podReasonsJa.ImagePullBackOff,
           ErrImagePull: podReasonsJa.ErrImagePull,
           CreateContainerConfigError: podReasonsJa.CreateContainerConfigError,
-          RecentCrash: "{d}以内にクラッシュした（その後 Ready に戻って {s}続いたら、その時点で対象外）",
+          RecentCrash: "{d}以内にクラッシュした（その後 Ready に戻って {s}続いたら、その時点で対象外。ただし、その前 {r}以内にもクラッシュしていた場合は早めに外さない）",
           NotReady: "Readiness Probe に失敗",
         },
         reasonSep: "、",

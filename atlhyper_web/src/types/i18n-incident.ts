@@ -129,8 +129,10 @@ export interface IncidentDetailTranslations {
   /** condition_matched：看的人没有通知设置权限，条件名不给 */
   timelineConditionMatchedHidden: string;
   timelineDetectorMatched: string;
-  /** investigation_skipped：按原因（interval / daily_cap；按对象算的每天上限是 daily_cap_subject；grouped 同一组只查代表，{others} 另外几起，组里几起不知道时用 grouped_unknown；budget 额度用完，见 budgetSkipPeriods；test_tool 主体在测试工具名单里）；{time} 上次自动调查、{after} 间隔、{n} 24 小时内次数、{perDay} 上限 */
+  /** investigation_skipped：按原因（interval / daily_cap；按对象算的每天上限是 daily_cap_subject；grouped 同一组只查代表，{others} 另外几起，组里几起不知道时用 grouped_unknown；budget 额度用完，见 budgetSkipPeriods；test_tool 主体在测试工具名单里；same_trigger 同一种触发刚自动调查过）；{time} 上次自动调查、{after} 间隔、{n} 24 小时内次数、{perDay} 上限、{trigger} 被挡下的触发 */
   timelineInvestigationSkipped: Record<string, string>;
+  /** investigation_skipped 且 reason = same_trigger 那一句里被挡下的触发（incident_created / state_escalated）；模板里是 {trigger} */
+  timelineSkipTriggers: Record<string, string>;
   /** investigation_skipped 且 reason = budget 那一句里的周期（daily / monthly）与哪一项（calls / input_tokens / output_tokens）；
    * 模板是 timelineInvestigationSkipped.budget：{role} 用途、{period}、{limit}、{time} 恢复时刻 */
   budgetSkipPeriods: Record<string, string>;

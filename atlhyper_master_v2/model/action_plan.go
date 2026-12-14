@@ -344,6 +344,15 @@ type PlanStep struct {
 	Code string `json:"code"`
 }
 
+// NotIssued 方案的最后一步是「指令没能下发」（失败、代码 PlanCodeNotIssued）：集群没有改动，指令历史里也没有这条指令
+func (p *ActionPlan) NotIssued() bool {
+	if p == nil || len(p.Steps) == 0 {
+		return false
+	}
+	last := p.Steps[len(p.Steps)-1]
+	return last.Status == PlanFailed && last.Code == PlanCodeNotIssued
+}
+
 // ActionPlan 一个方案
 type ActionPlan struct {
 	ID         string     `json:"id"`

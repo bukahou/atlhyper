@@ -55,6 +55,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		anomalyCache:  make(map[string][]*aiops.AnomalyResult),
 		coGroups:      cogroup.NewTracker(),
 		nodeDowns:     nodedown.NewTracker(),
+		crashes:       baseline.NewCrashMemory(),
 		reboots:       cfg.NodeReboots,
 		flushInterval: cfg.FlushInterval,
 	}

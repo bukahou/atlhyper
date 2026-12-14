@@ -172,7 +172,9 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     grouped_node: "这一起的对象在节点不就绪或重启的那台节点上，与另外 {others} 起归成一组，只自动调查节点那一起",
     grouped_node_unknown: "这一起的对象在节点不就绪或重启的那台节点上，归到节点那一起，只自动调查节点那一起",
     budget: "额度用完了，「{role}」没有自动做（{period}的{limit}上限，{time} 恢复；恢复后不会自动补查）",
+    same_trigger: "这次{trigger}没有再自动调查：同一种触发 {after}内刚自动调查过（上次在 {time}）",
   },
+  timelineSkipTriggers: { incident_created: "开立", state_escalated: "升级" },
   budgetSkipPeriods: { daily: "每天", monthly: "每月" },
   budgetSkipLimits: { calls: "调用次数", input_tokens: "输入 token", output_tokens: "输出 token" },
   timelineInvestigationFailed: {

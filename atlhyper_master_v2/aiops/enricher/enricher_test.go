@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -125,7 +126,7 @@ func (m *mockIncidentRepo) ListByEntity(ctx context.Context, clusterID, entityKe
 type mockAIService struct {
 	completeResponse string
 	completeErr      error
-	callCount        int
+	callCount        atomic.Int64 // 摘要可能在多个协程里同时调
 }
 
 func (m *mockAIService) CreateConversation(ctx context.Context, userID int64, clusterID, title string) (*ai.Conversation, error) {
@@ -156,7 +157,7 @@ func (m *mockAIService) RouteRole(context.Context, string) (*ai.RoleRoute, error
 	return &ai.RoleRoute{ProviderID: 1, ProviderName: "test"}, nil
 }
 func (m *mockAIService) Complete(ctx context.Context, req *ai.CompleteRequest) (*ai.CompleteResult, error) {
-	m.callCount++
+	m.callCount.Add(1)
 	if m.completeErr != nil {
 		return nil, m.completeErr
 	}
@@ -464,8 +465,8 @@ func TestRateLimit_Cooldown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first call should succeed: %v", err)
 	}
-	if svc.callCount != 1 {
-		t.Fatalf("expected 1 LLM call, got %d", svc.callCount)
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("expected 1 LLM call, got %d", svc.callCount.Load())
 	}
 
 	// 立即再次调用同一事件应被 rate limit 拒绝
@@ -476,8 +477,8 @@ func TestRateLimit_Cooldown(t *testing.T) {
 	if !errors.Is(err, ai.ErrCooldown) {
 		t.Fatalf("expected rate limit error, got: %v", err)
 	}
-	if svc.callCount != 1 {
-		t.Fatalf("LLM should not be called again, count=%d", svc.callCount)
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("LLM should not be called again, count=%d", svc.callCount.Load())
 	}
 
 	// 不同事件不受影响
@@ -517,8 +518,8 @@ func TestRateLimit_CooldownExpired(t *testing.T) {
 	if err != nil {
 		t.Fatalf("call after cooldown should succeed: %v", err)
 	}
-	if svc.callCount != 2 {
-		t.Fatalf("expected 2 LLM calls, got %d", svc.callCount)
+	if svc.callCount.Load() != 2 {
+		t.Fatalf("expected 2 LLM calls, got %d", svc.callCount.Load())
 	}
 }
 
@@ -544,8 +545,8 @@ func TestCache_StableIncident(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first call failed: %v", err)
 	}
-	if svc.callCount != 1 {
-		t.Fatalf("expected 1 LLM call, got %d", svc.callCount)
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("expected 1 LLM call, got %d", svc.callCount.Load())
 	}
 
 	// 第二次调用 → 缓存命中，不调 LLM
@@ -553,8 +554,8 @@ func TestCache_StableIncident(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second call failed: %v", err)
 	}
-	if svc.callCount != 1 {
-		t.Fatalf("expected still 1 LLM call (cached), got %d", svc.callCount)
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("expected still 1 LLM call (cached), got %d", svc.callCount.Load())
 	}
 
 	// 缓存返回同一结果
@@ -588,8 +589,8 @@ func TestCache_RecoveryIncident(t *testing.T) {
 		t.Fatalf("second call failed: %v", err)
 	}
 
-	if svc.callCount != 1 {
-		t.Fatalf("expected 1 LLM call for recovery state, got %d", svc.callCount)
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("expected 1 LLM call for recovery state, got %d", svc.callCount.Load())
 	}
 }
 
@@ -619,8 +620,8 @@ func TestCache_ActiveIncident_NoCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second call failed: %v", err)
 	}
-	if svc.callCount != 2 {
-		t.Fatalf("expected 2 LLM calls (no cache for active), got %d", svc.callCount)
+	if svc.callCount.Load() != 2 {
+		t.Fatalf("expected 2 LLM calls (no cache for active), got %d", svc.callCount.Load())
 	}
 }
 
@@ -642,8 +643,8 @@ func TestCache_WarningState_NoCache(t *testing.T) {
 	_, _ = e.Summarize(context.Background(), "inc-test-001")
 	_, _ = e.Summarize(context.Background(), "inc-test-001")
 
-	if svc.callCount != 2 {
-		t.Fatalf("expected 2 LLM calls (no cache for warning), got %d", svc.callCount)
+	if svc.callCount.Load() != 2 {
+		t.Fatalf("expected 2 LLM calls (no cache for warning), got %d", svc.callCount.Load())
 	}
 }
 
@@ -673,8 +674,8 @@ func TestCache_SkipsRateLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("cached call should not be rate limited: %v", err)
 	}
-	if svc.callCount != 1 {
-		t.Fatalf("expected 1 LLM call, got %d", svc.callCount)
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("expected 1 LLM call, got %d", svc.callCount.Load())
 	}
 }
 
