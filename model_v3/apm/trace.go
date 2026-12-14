@@ -272,9 +272,38 @@ type TopologyEdge struct {
 	TimeSharePct float64 `json:"timeSharePct"`
 }
 
+// Topology 服务拓扑。Edges 里服务之间的边由父段 JOIN 子段得出，数取子段（被调方自己记的）；
+// 服务调数据库的边取调用一侧的段。CallerEdges 是调用一侧的段按（调用方、对端）的聚合，与 Edges 并存
 type Topology struct {
 	Nodes []TopologyNode `json:"nodes"`
 	Edges []TopologyEdge `json:"edges"`
+	// CallerEdges 调用一侧的段（不含数据库调用）按调用方的命名空间、服务名与对端的原始属性分组；对端由主控解析
+	CallerEdges []CallerEdge `json:"callerEdges,omitempty"`
+	// CallerSide 这一轮取到了调用一侧的聚合。旧版 Agent、或那条查询失败时为 false：服务之间的边只能按被调方的记录算
+	CallerSide bool `json:"callerSide,omitempty"`
+	// CallerEdgesTruncated 调用一侧的聚合行数到了上限，调用次数少的那些没有取
+	CallerEdgesTruncated bool `json:"callerEdgesTruncated,omitempty"`
+}
+
+// CallerEdge 调用方（Namespace/Service）记下的、调一个对端的段的统计。
+// 对端只记段上的结构化属性（PeerOf 的那几项，新旧名都认），Agent 不把它解析成服务
+type CallerEdge struct {
+	Namespace string `json:"namespace"`
+	Service   string `json:"service"`
+	// PeerService 埋点写明的被调服务名（peer.service）
+	PeerService string `json:"peerService"`
+	// PeerHost / PeerPort 被调方的主机与端口：server.address / server.port（旧 net.peer.*），没有时取 url.full（旧 http.url）里的
+	PeerHost string `json:"peerHost"`
+	PeerPort string `json:"peerPort"`
+	Calls    int64  `json:"calls"`
+	// Errors 失败的段：标了出错且不是调用方的问题（与服务的错误率同一条规则；连不上、超时都算）
+	Errors int64   `json:"errors"`
+	RPS    float64 `json:"rps"`
+	P95Ms  float64 `json:"p95Ms"`
+	// DurationNs 这些段的时长之和（纳秒），合并几组时算平均耗时用
+	DurationNs float64 `json:"durationNs"`
+	// TimeSharePct 调用方处理请求的时间里花在这一组上的占比（0–100，分母是调用方服务端段的时长之和）；同一个被调方的几组可以相加
+	TimeSharePct float64 `json:"timeSharePct"`
 }
 
 // ============================================================
@@ -336,11 +365,28 @@ type ServicesTimeSeries struct {
 }
 
 // EdgeSeries 调用关系按格的统计（故障链依赖行的历史）：调用方 → 下游服务 / 数据库，每个点是那一格里的调用。
+// Edges 里服务之间的由父段 JOIN 子段得出（被调方记的），服务调数据库的取调用一侧的段；
+// Callers 是调用一侧的段（不含数据库调用）按（调用方、对端的原始属性）的按格统计，对端由主控解析。
 // Truncated = 行数到了上限，排在后面的点没有取到
 type EdgeSeries struct {
 	StepSeconds int64            `json:"stepSeconds"`
 	Truncated   bool             `json:"truncated"`
 	Edges       []EdgeTimeSeries `json:"edges"`
+	// Callers 旧版 Agent 没有（CallerSide = false）
+	Callers []CallerEdgeSeries `json:"callers,omitempty"`
+	// CallerSide 这一次取到了调用一侧的按格统计
+	CallerSide bool `json:"callerSide,omitempty"`
+}
+
+// CallerEdgeSeries 调用方（Namespace/Service）调一个对端（CallerEdge 的那几项原始属性）按格的统计；Calls 是这段时间的调用总数
+type CallerEdgeSeries struct {
+	Namespace   string      `json:"namespace"`
+	Service     string      `json:"service"`
+	PeerService string      `json:"peerService"`
+	PeerHost    string      `json:"peerHost"`
+	PeerPort    string      `json:"peerPort"`
+	Calls       int64       `json:"calls"`
+	Points      []EdgePoint `json:"points"`
 }
 
 // EdgeTimeSeries 一条调用关系：Source 为「命名空间/服务」；Target 为「命名空间/服务」或数据库「种类:库名」，Kind 为 service / database；
@@ -353,9 +399,11 @@ type EdgeTimeSeries struct {
 	Points []EdgePoint `json:"points"`
 }
 
-// EdgePoint 一格里的调用次数与被调方耗时的 P95（毫秒）
+// EdgePoint 一格里的调用次数与耗时的 P95（毫秒；Edges 里服务之间的是被调方的，其余是调用一侧的）
 type EdgePoint struct {
 	At    time.Time `json:"at"`
 	Calls int64     `json:"calls"`
 	P95Ms float64   `json:"p95Ms"`
+	// Errors 失败的次数（只有调用一侧的按格统计有，规则与 CallerEdge.Errors 相同）
+	Errors int64 `json:"errors,omitempty"`
 }

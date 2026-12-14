@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/callgraph"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/atlhyper_master_v2/service/query/sloview"
@@ -110,8 +111,9 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 	// 接口统计只按服务名记（不带命名空间）：链路里没有它时不取，免得拿到别的命名空间里同名服务的
 	if a != nil {
 		out.Operations = serviceOperations(otel.APMOperations, name)
-		out.Callers, out.Callees = serviceCalls(otel.APMTopology, ns+"/"+name)
 	}
+	// 调用关系两头都带命名空间（callgraph）：被调方没起来、这段时间没有它自己的段时，调用方记的照样列出
+	out.Callers, out.Callees, out.CalleesUnresolved, out.CallsTruncated = serviceCalls(callgraph.Build(snap, otel.APMTopology), ns+"/"+name)
 	out.Usage = serviceUsage(snap.ServicePods(ns, name))
 	wl, refs := serviceWorkload(snap, ns, name)
 	out.Workload = wl
@@ -154,37 +156,43 @@ func serviceOperations(ops []apm.OperationStats, service string) []model.Service
 	return out
 }
 
-// serviceCalls 拓扑里以它为终点的（谁调用它）与以它为起点的（它调用谁）
-func serviceCalls(topo *apm.Topology, id string) (callers, callees []model.ServiceCall) {
+// serviceCalls 合成的调用边里以它为终点的（谁调用它）与以它为起点的（它调用谁），以及它调的认不出的对端
+func serviceCalls(g *callgraph.Graph, id string) (callers, callees []model.ServiceCall, unresolved model.ServiceCallsUnresolved, truncated bool) {
 	callers, callees = []model.ServiceCall{}, []model.ServiceCall{}
-	if topo == nil {
-		return
-	}
-	nodes := map[string]*apm.TopologyNode{}
-	for i := range topo.Nodes {
-		nodes[topo.Nodes[i].Id] = &topo.Nodes[i]
-	}
-	call := func(otherID string, e *apm.TopologyEdge) model.ServiceCall {
-		c := model.ServiceCall{Name: otherID, Type: "service", RPS: e.RPS, AvgMs: e.AvgMs, ErrorPct: round2(e.ErrorRate * 100), TimeSharePct: e.TimeSharePct}
-		if n := nodes[otherID]; n != nil {
-			c.Name, c.Namespace, c.Type = n.Name, n.Namespace, n.Type
-		}
-		return c
-	}
-	for i := range topo.Edges {
-		e := &topo.Edges[i]
+	for _, e := range g.Edges {
 		if e.Target == id {
-			c := call(e.Source, e)
+			c := serviceCallOf(e, e.SourceNamespace, e.SourceName, callgraph.KindService)
 			c.TimeSharePct = 0
 			callers = append(callers, c)
 		}
 		if e.Source == id {
-			callees = append(callees, call(e.Target, e))
+			callees = append(callees, serviceCallOf(e, e.TargetNamespace, e.TargetName, e.Kind))
 		}
 	}
 	sort.SliceStable(callers, func(i, j int) bool { return callers[i].RPS > callers[j].RPS })
 	sort.SliceStable(callees, func(i, j int) bool { return callees[i].TimeSharePct > callees[j].TimeSharePct })
-	return
+	if u, ok := g.Unresolved[id]; ok {
+		unresolved = model.ServiceCallsUnresolved{Peers: u.Peers, Calls: u.Calls}
+		if u.Calls > 0 {
+			unresolved.ErrorPct = round2(float64(u.Errors) / float64(u.Calls) * 100)
+		}
+	}
+	return callers, callees, unresolved, g.Truncated
+}
+
+// serviceCallOf 合成的一条调用边写成调用表的一行（另一头是 namespace/name）：数按 Basis 那一方的，被调方自己记的另给
+func serviceCallOf(e callgraph.Edge, namespace, name, kind string) model.ServiceCall {
+	c := model.ServiceCall{Name: name, Namespace: namespace, Type: kind, RPS: e.RPS, AvgMs: e.AvgMs, ErrorPct: round2(e.ErrorRate * 100), P95Ms: e.P95Ms,
+		TimeSharePct: e.TimeSharePct, Basis: e.Basis, Mismatch: e.Mismatch}
+	if e.Callee != nil {
+		calls := e.Callee.Calls
+		c.CalleeCalls = &calls
+		if calls > 0 {
+			errPct, p95 := round2(e.Callee.ErrorRate*100), e.Callee.P95Ms
+			c.CalleeErrorPct, c.CalleeP95Ms = &errPct, &p95
+		}
+	}
+	return c
 }
 
 // serviceWorkload 服务的工作负载（按 ClusterSnapshot.ResolveService 认，链路名与 K8s 名不同也对得上），

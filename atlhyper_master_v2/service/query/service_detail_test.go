@@ -60,6 +60,13 @@ func TestServiceDetail(t *testing.T) {
 	if len(d.Callees) != 2 || d.Callees[0].Name != "postgresql:inv" || d.Callees[0].Type != "database" || d.Callees[0].Namespace != "" || d.Callees[0].ErrorPct != 1 {
 		t.Errorf("它调用谁，按时间占比：%+v", d.Callees)
 	}
+	// 旧版 Agent（拓扑里没有调用一侧的聚合）：服务之间按被调方的记录算并标明，⛔ 不当成没有；数据库本来就按调用一侧
+	if c := d.Callers[0]; c.Basis != model.CallBasisCallee || c.CalleeCalls != nil || c.Mismatch != "" {
+		t.Errorf("旧版 Agent 的依据：%+v", c)
+	}
+	if c := d.Callees[0]; c.Basis != model.CallBasisCaller {
+		t.Errorf("数据库的依据：%+v", c)
+	}
 	w := d.Workload
 	if w == nil || w.Kind != "deployment" || w.Ready != 2 || w.Desired != 3 || w.EnvCount != 3 {
 		t.Fatalf("工作负载：%+v", w)
@@ -202,5 +209,49 @@ func TestServiceDetail_EnvFromConfigMap(t *testing.T) {
 	}
 	if len(envs) != 4 || got["LOG_LEVEL"] != "configmap:checkout-env" || got["PORT"] != "configmap:checkout-env" || got["S_REGION"] != "configmap:shared" {
 		t.Errorf("逐条：%+v", envs)
+	}
+}
+
+// 新版 Agent：它调用谁以调用方记的为准，被调方另一格；被调方没起来（没有它的段）时照样列出并说明；
+// 认不出的对端只给个数。被调方的详情页「谁调用它」也列出（这段时间它自己没有段）
+func TestServiceDetail_CallerSide(t *testing.T) {
+	now := time.Now()
+	snap := &cluster.ClusterSnapshot{
+		FetchedAt: now,
+		Services:  []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout"}}, {Summary: cluster.ServiceSummary{Namespace: "shop", Name: "auth"}}},
+		OTel: &cluster.OTelSnapshot{
+			APMServices:      []apm.APMService{{Name: "gateway", Namespace: "shop", RPS: 2, SuccessRate: 1}, {Name: "auth", Namespace: "shop", RPS: 2, SuccessRate: 1}},
+			ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "checkout", LastSeen: now.Add(-time.Hour)}},
+			APMTopology: &apm.Topology{
+				Nodes:      []apm.TopologyNode{{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service"}, {Id: "shop/auth", Name: "auth", Namespace: "shop", Type: "service"}},
+				Edges:      []apm.TopologyEdge{{Source: "shop/gateway", Target: "shop/auth", CallCount: 100, RPS: 1, P95Ms: 8, ErrorRate: 0}},
+				CallerSide: true,
+				CallerEdges: []apm.CallerEdge{
+					{Namespace: "shop", Service: "gateway", PeerHost: "checkout", Calls: 60, Errors: 60, RPS: 0.6, P95Ms: 10004, DurationNs: 6e11, TimeSharePct: 70},
+					{Namespace: "shop", Service: "gateway", PeerHost: "auth.shop.svc.cluster.local", PeerPort: "80", Calls: 100, Errors: 0, RPS: 1, P95Ms: 9, DurationNs: 9e8, TimeSharePct: 3},
+					{Namespace: "shop", Service: "gateway", PeerHost: "api.example.com", Calls: 8, Errors: 2},
+				},
+			},
+		},
+	}
+	d := serviceDetail(snap, "c1", "shop", "gateway", nil)
+	if d == nil || len(d.Callees) != 2 {
+		t.Fatalf("它调用谁：%+v", d)
+	}
+	down := d.Callees[0]
+	if down.Name != "checkout" || down.Basis != model.CallBasisCaller || down.ErrorPct != 100 || down.P95Ms != 10004 ||
+		down.CalleeCalls == nil || *down.CalleeCalls != 0 || down.CalleeErrorPct != nil || down.Mismatch != model.CallMismatchNotReached {
+		t.Errorf("被调方没起来：%+v", down)
+	}
+	ok := d.Callees[1]
+	if ok.Name != "auth" || ok.CalleeCalls == nil || *ok.CalleeCalls != 100 || ok.CalleeP95Ms == nil || *ok.CalleeP95Ms != 8 || ok.Mismatch != "" {
+		t.Errorf("两边一致：%+v", ok)
+	}
+	if u := d.CalleesUnresolved; u.Peers != 1 || u.Calls != 8 || u.ErrorPct != 25 {
+		t.Errorf("认不出的对端：%+v", u)
+	}
+	callee := serviceDetail(snap, "c1", "shop", "checkout", nil)
+	if callee == nil || len(callee.Callers) != 1 || callee.Callers[0].Name != "gateway" || callee.Callers[0].ErrorPct != 100 {
+		t.Errorf("被调方的页面上谁调用它：%+v", callee)
 	}
 }

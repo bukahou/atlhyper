@@ -3,13 +3,16 @@ package chain
 import (
 	"context"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/callgraph"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/slo"
 )
@@ -71,8 +74,9 @@ func historyLimit(to time.Time, cells int, now time.Time) string {
 
 // WithHistory 服务、入口、依赖行（Build 都标了 no_history）：按事件自己的时间轴、同样的格宽经 Agent 另取。
 // 每类各问一次：入口一次（各入口一起）、每个服务一次、依赖按调用方的命名空间各一次；依赖行按那一段的调用关系重新挑。
+// 依赖行的调用关系按 callgraph.Series 合成（调用方记的为准，snap 用来解析对端；为 nil 时只有被调方记的）。
 // 取不到时写真实原因（不在线 / 超时 / 查询出错 / 没有数据 / 早于保留期 / 时间轴太长）。须在 WithExternal、WithRuntime 之前调用
-func WithHistory(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, hist HistoryReader, now time.Time) HistoryStats {
+func WithHistory(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, hist HistoryReader, snap *cluster.ClusterSnapshot, now time.Time) HistoryStats {
 	var stats HistoryStats
 	if hist == nil || len(c.Timestamps) == 0 {
 		return stats
@@ -148,9 +152,7 @@ func WithHistory(ctx context.Context, c *model.IncidentChain, detail *aiops.Inci
 				return
 			}
 			edgeOK++
-			if s != nil {
-				edges = append(edges, s.Edges...)
-			}
+			edges = append(edges, callgraph.Series(snap, s)...)
 		})
 	}
 	wg.Wait()
@@ -245,7 +247,11 @@ func historyDependencyLanes(members []aiops.IncidentMember, callers map[string]b
 	}
 	out := make([]model.ChainLane, 0, len(picked))
 	for _, e := range picked {
-		entity := dependencyEntity(dependencyTarget{edge: apm.TopologyEdge{Source: e.Source, Target: e.Target, CallCount: e.Calls}, kind: e.Kind})
+		dstNs, dstName, _ := strings.Cut(e.Target, "/")
+		if e.Kind != callgraph.KindService {
+			dstNs, dstName = "", e.Target
+		}
+		entity := dependencyEntity(dependencyTarget{edge: callgraph.Edge{Source: e.Source, Target: e.Target, TargetNamespace: dstNs, TargetName: dstName, Kind: e.Kind, Calls: e.Calls}})
 		lane := model.ChainLane{
 			Key: "lane-dep-" + entity.Key, Type: "dependency", Entity: entity, Via: e.Source,
 			Values: make([]*float64, n), Role: model.ChainRoleContext, Marks: []model.ChainMark{}, Status: "unavailable",

@@ -1,0 +1,164 @@
+package query
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"AtlHyper/model_v3/apm"
+)
+
+// 调用一侧的聚合：只扫调用一侧的段、带时间条件与行数上限，按（命名空间、服务名）与对端的结构化属性分组，
+// 对端的主机与端口新旧名都认（没有 server.address 时取 url.full 里的），失败按服务错误率同一条规则数
+func TestTopologyClientQuery_Shape(t *testing.T) {
+	conds, _ := traceTimeCondition("Timestamp", 15*time.Minute, "", "")
+	q := topologyClientQuery(conds)
+	for _, must := range []string{
+		"SpanKind = " + apm.SQLSpanKindClient,
+		"Timestamp >= now() - INTERVAL 900 SECOND",
+		"GROUP BY ServiceName, ns, dbSystem, dbName, peerService, peerHost, peerPort",
+		"ORDER BY calls DESC",
+		"LIMIT 2001",
+		serviceNamespaceExpr(""),
+		serverFailureCond(),
+		"'peer.service'", "'server.address'", "'net.peer.name'", "'server.port'", "'net.peer.port'", "'url.full'", "'http.url'",
+		"domain(", "port(",
+	} {
+		if !strings.Contains(q, must) {
+			t.Errorf("缺少 %q：\n%s", must, q)
+		}
+	}
+	if strings.Contains(q, "?") {
+		t.Errorf("查询里有字面的 ?（会被当成占位符）：\n%s", q)
+	}
+}
+
+// 一行一组：数据库调用成数据库节点与边（错误率照旧按标了出错的），其余成调用一侧的边（失败不算调用方的问题）；
+// 同名服务在不同命名空间里各是一组；时间占比的分母是调用方自己服务端段的时长之和
+func TestFoldClientRows(t *testing.T) {
+	rows := []clientRow{
+		{service: "gateway", ns: "shop", peerHost: "checkout", peerPort: "8080", calls: 100, errAll: 30, failures: 20, p95Ms: 10004, durNs: 4e11},
+		{service: "gateway", ns: "pay", peerHost: "checkout", calls: 10, errAll: 0, failures: 0, p95Ms: 12, durNs: 1e8},
+		{service: "gateway", ns: "shop", dbSystem: "postgresql", dbName: "orders", calls: 50, errAll: 5, failures: 5, p95Ms: 3, p99Ms: 9, durNs: 1e8},
+		{service: "worker", ns: "jobs", peerService: "ledger", calls: 0},
+	}
+	nodeSet := map[string]bool{"shop/gateway": true}
+	ownNs := map[string]float64{"shop/gateway": 8e11}
+	dbNodes, dbEdges, callers := foldClientRows(rows, nodeSet, ownNs, 100)
+
+	want := []apm.CallerEdge{
+		{Namespace: "shop", Service: "gateway", PeerHost: "checkout", PeerPort: "8080", Calls: 100, Errors: 20, RPS: 1, P95Ms: 10004, DurationNs: 4e11, TimeSharePct: 50},
+		{Namespace: "pay", Service: "gateway", PeerHost: "checkout", Calls: 10, Errors: 0, RPS: 0.1, P95Ms: 12, DurationNs: 1e8, TimeSharePct: 0},
+	}
+	if !reflect.DeepEqual(callers, want) {
+		t.Errorf("调用一侧的边：\n got %+v\nwant %+v", callers, want)
+	}
+	if len(dbNodes) != 1 || dbNodes[0].Id != "postgresql:orders" || dbNodes[0].SuccessRate != 0.9 {
+		t.Errorf("数据库节点：%+v", dbNodes)
+	}
+	if len(dbEdges) != 1 || dbEdges[0].Source != "shop/gateway" || dbEdges[0].ErrorRate != 0.1 || dbEdges[0].AvgMs != 2 {
+		t.Errorf("服务 → 数据库的边：%+v", dbEdges)
+	}
+}
+
+// GetTopology 带上调用一侧的边并标 CallerSide；行数到上限时标截断；这条查询失败时服务之间的图照样返回、CallerSide 为 false
+func TestGetTopology_CallerEdges(t *testing.T) {
+	sec := sinceSeconds(15 * time.Minute)
+	timeConds, _ := traceTimeCondition("Timestamp", 15*time.Minute, "", "")
+	svcWhere := "SpanKind = " + apm.SQLSpanKindServer + " AND " + strings.Join(timeConds, " AND ")
+	c1, _ := traceTimeCondition("t1.Timestamp", 15*time.Minute, "", "")
+	c2, _ := traceTimeCondition("t2.Timestamp", 15*time.Minute, "", "")
+	edgeWhere := "t1.ServiceName != t2.ServiceName AND " + c1[0] + " AND " + c2[0]
+	base := map[string]string{
+		topologyNodesQuery(sec, svcWhere): `SELECT 'gateway', 'shop', 1.0, 1.0, 0, 1.0, 2.0, 1.0 WHERE 0`,
+		topologyEdgesQuery(edgeWhere):     `SELECT 'a', 'b', 1, 1.0, 1.0, 0.0, 1.0 WHERE 0`,
+	}
+	clientQ := topologyClientQuery(timeConds)
+	run := func(t *testing.T, clientRows string) *apm.Topology {
+		t.Helper()
+		canned := map[string]string{}
+		for k, v := range base {
+			canned[k] = v
+		}
+		if clientRows != "" {
+			canned[clientQ] = clientRows
+		}
+		topo, err := NewTraceQueryRepository(&cannedClient{db: sqliteDB(t), canned: canned}).GetTopology(context.Background(), 15*time.Minute, "", "")
+		if err != nil {
+			t.Fatalf("GetTopology: %v", err)
+		}
+		return topo
+	}
+
+	t.Run("带上调用一侧的边", func(t *testing.T) {
+		topo := run(t, `SELECT 'gateway', 'shop', '', '', '', 'checkout.shop.svc.cluster.local', '8080', 120, 30, 30, 10004.0, 10010.0, 1.2e12
+			UNION ALL SELECT 'gateway', 'shop', 'redis', '0', '', '', '', 40, 0, 0, 1.0, 2.0, 4.0e7`)
+		if !topo.CallerSide || topo.CallerEdgesTruncated {
+			t.Errorf("CallerSide=%v Truncated=%v", topo.CallerSide, topo.CallerEdgesTruncated)
+		}
+		if len(topo.CallerEdges) != 1 || topo.CallerEdges[0].PeerHost != "checkout.shop.svc.cluster.local" || topo.CallerEdges[0].Errors != 30 {
+			t.Errorf("调用一侧的边：%+v", topo.CallerEdges)
+		}
+		if len(topo.Nodes) != 1 || topo.Nodes[0].Id != "redis:0" {
+			t.Errorf("数据库节点照旧：%+v", topo.Nodes)
+		}
+	})
+	t.Run("到上限标截断", func(t *testing.T) {
+		topo := run(t, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2001)
+			SELECT 'gateway', 'shop', '', '', '', 'host-' || i, '', 10, 0, 0, 1.0, 2.0, 100.0 FROM n`)
+		if !topo.CallerEdgesTruncated || len(topo.CallerEdges) != maxCallerEdgeRows {
+			t.Errorf("Truncated=%v，%d 行", topo.CallerEdgesTruncated, len(topo.CallerEdges))
+		}
+	})
+	t.Run("查询失败", func(t *testing.T) {
+		topo := run(t, "")
+		if topo.CallerSide || len(topo.CallerEdges) != 0 {
+			t.Errorf("查询失败时不能说取到了：CallerSide=%v %+v", topo.CallerSide, topo.CallerEdges)
+		}
+	})
+}
+
+// 调用关系的按格统计：调用一侧的段一次扫描，数据库调用照旧并进 Edges，其余按（调用方、对端）成 Callers 并带失败数；
+// 这条查询失败时服务之间的照样返回、CallerSide 为 false
+func TestGetEdgeSeries_CallerSide(t *testing.T) {
+	start, end := "2026-01-01T00:00:00Z", "2026-01-01T01:00:00Z"
+	t1, _ := traceTimeCondition("t1.Timestamp", 0, start, end)
+	t2, _ := traceTimeCondition("t2.Timestamp", 0, start, end)
+	conds, _ := traceTimeCondition("Timestamp", 0, start, end)
+	q := edgeSeriesClientQuery(60, conds)
+	for _, must := range []string{"SpanKind = " + apm.SQLSpanKindClient, "GROUP BY ServiceName, ns, dbSystem, dbName, peerService, peerHost, peerPort, bucket", serverFailureCond(), "'server.address'", "'url.full'"} {
+		if !strings.Contains(q, must) {
+			t.Errorf("缺少 %q：\n%s", must, q)
+		}
+	}
+	// 时刻列要从 DATETIME 列读出来才扫得进 time.Time
+	run := func(t *testing.T, clientRows string) *apm.EdgeSeries {
+		t.Helper()
+		db := sqliteDB(t)
+		mustExec(t, db, `CREATE TABLE ts(k TEXT, at DATETIME)`)
+		mustExec(t, db, `INSERT INTO ts VALUES ('a', '2026-01-01 00:00:00'), ('b', '2026-01-01 00:01:00')`)
+		canned := map[string]string{edgeSeriesServiceQuery(60, t1, t2): `SELECT 'shop/gateway', 'shop/checkout', at, 9, 27.0 FROM ts WHERE k = 'a'`}
+		if clientRows != "" {
+			canned[q] = clientRows
+		}
+		s, err := NewTraceQueryRepository(&cannedClient{db: db, canned: canned}).GetEdgeSeries(context.Background(), "shop", start, end, 60)
+		if err != nil {
+			t.Fatalf("GetEdgeSeries: %v", err)
+		}
+		return s
+	}
+	s := run(t, `SELECT 'gateway', 'shop', '', '', '', 'checkout', '8080', at, 10, 4, 10004.0 FROM ts WHERE k = 'a'
+		UNION ALL SELECT 'gateway', 'shop', '', '', '', 'checkout', '8080', at, 5, 5, 10004.0 FROM ts WHERE k = 'b'
+		UNION ALL SELECT 'gateway', 'shop', 'redis', '0', '', '', '', at, 7, 0, 1.0 FROM ts WHERE k = 'a'`)
+	if !s.CallerSide || len(s.Callers) != 1 || s.Callers[0].Calls != 15 || len(s.Callers[0].Points) != 2 || s.Callers[0].Points[1].Errors != 5 {
+		t.Errorf("调用一侧：%+v", s.Callers)
+	}
+	if len(s.Edges) != 2 {
+		t.Errorf("服务之间与数据库照旧：%+v", s.Edges)
+	}
+	if s := run(t, ""); s.CallerSide || len(s.Callers) != 0 || len(s.Edges) != 1 {
+		t.Errorf("调用一侧查询失败：%+v", s)
+	}
+}

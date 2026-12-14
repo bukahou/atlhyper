@@ -2,6 +2,7 @@ package query
 
 import (
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -246,5 +247,35 @@ func TestServiceMap_AppDepth(t *testing.T) {
 		if depth[name] != d {
 			t.Errorf("%s：第 %d 列，期望 %d（全部：%v）", name, depth[name], d, depth)
 		}
+	}
+}
+
+// 线读合成的调用边：被调方这段时间没有自己的段（没起来）时补上它的方块并连上线，两边对不上时线标出问题
+func TestServiceMap_CallerSideCalleeDown(t *testing.T) {
+	now := time.Now()
+	snap := &cluster.ClusterSnapshot{
+		FetchedAt: now,
+		Services:  []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout"}}},
+		OTel: &cluster.OTelSnapshot{
+			ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "checkout", LastSeen: now.Add(-time.Hour)}},
+			APMTopology: &apm.Topology{
+				Nodes:       []apm.TopologyNode{{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service", SuccessRate: 1}},
+				CallerSide:  true,
+				CallerEdges: []apm.CallerEdge{{Namespace: "shop", Service: "gateway", PeerHost: "checkout", Calls: 30, Errors: 30, RPS: 0.3}},
+			},
+		},
+	}
+	m := serviceMap(snap, nil, nil)
+	var down *model.ServiceMapNode
+	for i := range m.Nodes {
+		if m.Nodes[i].ID == "shop/checkout" {
+			down = &m.Nodes[i]
+		}
+	}
+	if down == nil || down.Kind != "service" || down.Name != "checkout" {
+		t.Fatalf("补上被调方的方块：%+v", m.Nodes)
+	}
+	if len(m.Edges) != 1 || m.Edges[0].Source != "shop/gateway" || m.Edges[0].Target != "shop/checkout" || m.Edges[0].Tone != model.ToneCrit {
+		t.Errorf("线：%+v", m.Edges)
 	}
 }

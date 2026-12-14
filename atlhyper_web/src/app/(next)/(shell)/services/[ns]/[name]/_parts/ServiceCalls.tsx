@@ -2,14 +2,17 @@
 
 /**
  * 调用关系：谁调用它（每秒调用数）、它调用谁（时间花在哪：下游时长占它处理时间的比例）。
+ * 每一行下面一行小字：错误率与 P95 以调用方记的为准，被调方自己记的另一小格，两边对不上时一句说明（码由后端判）；
+ * 只有被调方的记录时（旧版 Agent）写明依据。认不出是哪个服务的对端只给个数。
  * 服务点进去是那个服务的详情；数据库等没有详情页的只显示名字。入口背后的服务（后端给 entryHosts）写出来自哪些入口，点了到 SLO 页那一行。
  */
-import type { ServiceCall } from "@/api/observe-services";
+import type { ServiceCall, ServiceCallsUnresolved } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
 import { rpsText } from "@/ui/format/number";
 import { Dot, Meter, UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { paths } from "@/ui/paths";
+import { callFacts, unresolvedText } from "./call-facts";
 
 function CallName({ c }: { c: ServiceCall }) {
   const body = (
@@ -21,11 +24,32 @@ function CallName({ c }: { c: ServiceCall }) {
   return c.type === "service" && c.namespace ? <UiLink href={paths.service(c.namespace, c.name)}>{body}</UiLink> : body;
 }
 
-export function ServiceCalls({ callers, callees, entryHosts = [] }: { callers: ServiceCall[]; callees: ServiceCall[]; entryHosts?: string[] }) {
+/** 一行下面的小字：调用方的数、被调方的一小格、说明 */
+function CallFactsLine({ c }: { c: ServiceCall }) {
+  const { t } = useI18n();
+  const s = t.ui.services;
+  const f = callFacts(c, s.detail.calls, s.units);
+  return (
+    <div className="dep-facts xs mut2">
+      <span>{f.figures}</span>
+      {f.callee && <span className="dep-callee">{f.callee}</span>}
+      {f.note && <p className={c.mismatch ? "dep-note warn" : "dep-note"}>{f.note}</p>}
+    </div>
+  );
+}
+
+export function ServiceCalls({ callers, callees, unresolved, truncated, entryHosts = [] }: {
+  callers: ServiceCall[];
+  callees: ServiceCall[];
+  unresolved: ServiceCallsUnresolved;
+  truncated: boolean;
+  entryHosts?: string[];
+}) {
   const { t } = useI18n();
   const s = t.ui.services;
   const k = s.detail.calls;
   const maxRps = Math.max(1, ...callers.map((c) => c.rps));
+  const unresolvedLine = unresolvedText(unresolved, k);
   return (
     <Card title={k.title} aside={<UiLink href={paths.serviceMap()}>{k.mapLink} →</UiLink>} className="c5">
       <div className="card-bd deps">
@@ -43,22 +67,30 @@ export function ServiceCalls({ callers, callees, entryHosts = [] }: { callers: S
           </p>
         )}
         {callers.map((c) => (
-          <div key={`${c.namespace}/${c.name}`} className="dep">
-            <CallName c={c} />
-            <Meter value={(c.rps / maxRps) * 100} />
-            <em>{rpsText(c.rps, s.units.perSec)}</em>
+          <div key={`${c.namespace}/${c.name}`}>
+            <div className="dep">
+              <CallName c={c} />
+              <Meter value={(c.rps / maxRps) * 100} />
+              <em>{rpsText(c.rps, s.units.perSec)}</em>
+            </div>
+            <CallFactsLine c={c} />
           </div>
         ))}
         <h3>{k.callees}</h3>
-        {callees.length === 0 && <p className="sm mut2">{k.none}</p>}
+        {callees.length === 0 && !unresolvedLine && <p className="sm mut2">{k.none}</p>}
         {callees.map((c) => (
-          <div key={`${c.namespace}/${c.name}`} className="dep">
-            <CallName c={c} />
-            <Meter value={c.timeSharePct} />
-            <em>{Math.round(c.timeSharePct)}%</em>
+          <div key={`${c.namespace}/${c.name}`}>
+            <div className="dep">
+              <CallName c={c} />
+              <Meter value={c.timeSharePct} />
+              <em>{Math.round(c.timeSharePct)}%</em>
+            </div>
+            <CallFactsLine c={c} />
           </div>
         ))}
+        {unresolvedLine && <p className="xs mut2">{unresolvedLine}</p>}
         {callees.length > 1 && <p className="xs mut2">{k.calleesNote}</p>}
+        {truncated && <p className="xs mut2">{k.truncated}</p>}
       </div>
     </Card>
   );

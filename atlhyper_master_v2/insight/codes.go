@@ -206,6 +206,14 @@ const (
 	CodeKVRPS                    = "kv.rps"
 	CodeKVErrorRate              = "kv.error_rate"
 	CodeKVP95                    = "kv.p95"
+	// 依赖行：被调方自己记的错误率、P95（调用方记的为主，见 callgraph）
+	CodeKVCalleeErrorRate = "kv.callee_error_rate"
+	CodeKVCalleeP95       = "kv.callee_p95"
+	// 依赖行的说明：被调方有链路数据、这段时间一次都没记到 / 请求可能没到被调方 / 回包可能没回来 / 只有被调方的记录
+	CodeEvidenceCalleeNoRecord   = "evidence.callee_no_record"
+	CodeEvidenceCallNotReached   = "evidence.call_not_reached"
+	CodeEvidenceCallResponseLost = "evidence.call_response_lost"
+	CodeEvidenceCallBasisCallee  = "evidence.call_basis_callee"
 	// 为什么说是它 / 为什么排除它
 	CodeWhyRootKilled   = "why.root_killed"        // {count}：源头被终止 / 退避了几次
 	CodeWhyRootFirst    = "why.root_first"         // {}：集群里最早出问题的一环（链上的成员中；外部探测不算）
@@ -459,7 +467,8 @@ func AllCodes() []string {
 		CodeKVGoroutines, CodeKVHeap, CodeKVPoolUsed, CodeKVPoolMax, CodeKVPoolPending, CodeKVGCPauseP99,
 		// 证据里剖析那一条的结论与剖析页同一套代码
 		model.ProfileNoteBlockedOnDB, model.ProfileNoteBlockedMost, model.ProfileNoteTopOwn, model.ProfileNoteTopLib,
-		CodeEvidenceDependencyNow,
+		CodeEvidenceDependencyNow, CodeKVCalleeErrorRate, CodeKVCalleeP95,
+		CodeEvidenceCalleeNoRecord, CodeEvidenceCallNotReached, CodeEvidenceCallResponseLost, CodeEvidenceCallBasisCallee,
 		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap, CodeChangesOwnerUnrecorded,
 		CodeChangesRelatedEntryDeclared, CodeChangesRelatedEntryDeclaredNote, CodeChangesRelatedEntryGateway,
 		CodeChangesRelatedEntryGatewayWorkload, CodeChangesRelatedEntryRoute,
