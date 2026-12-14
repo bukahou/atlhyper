@@ -25,7 +25,7 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeResultUnknown:      "指令的结果没回来，照常观察",
 	model.PlanCodeResumed:            "Master 重启后接着观察",
 	model.PlanCodeChangedElsewhere:   "对象被别处改过，没有自动改回或重发",
-	model.PlanCodeResumeUnverified:   "Master 重启后接手时查不清上一条指令有没有执行，对象还不是方案设的值，没有重发",
+	model.PlanCodeResumeUnverified:   "Master 重启后接手时查不清上一条下发的指令（执行或改回去）有没有执行，对象还不是那条指令要设的值，没有重发",
 	model.PlanCodeResumeManaged:      "Master 重启后接手时对象已归 HPA 或自动纠偏的 Argo CD 管，没有重发",
 	model.PlanCodeNoData:             "观察期满后读不到数据，没法判断",
 	model.PlanCodeTargetMissing:      "对象不在了",
