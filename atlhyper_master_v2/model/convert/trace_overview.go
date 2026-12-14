@@ -4,13 +4,15 @@ import (
 	"math"
 	"sort"
 
+	"AtlHyper/atlhyper_master_v2/callgraph"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 )
 
 // TraceOverview 链路页的四个数：service 为空时取请求最多的服务（这个时间窗里一个服务都没有时，service 为空串、各数为 0）；
-// 指定的服务不在这个时间窗里时返回 nil
-func TraceOverview(services []apm.APMService, topo *apm.Topology, service string) *model.TraceOverview {
+// 指定的服务不在这个时间窗里时返回 nil。snap 用来认调用方记的对端（为 nil 时只有数据库与被调方记的边）
+func TraceOverview(snap *cluster.ClusterSnapshot, services []apm.APMService, topo *apm.Topology, service string) *model.TraceOverview {
 	if len(services) == 0 {
 		if service != "" {
 			return nil
@@ -39,24 +41,18 @@ func TraceOverview(services []apm.APMService, topo *apm.Topology, service string
 	for _, s := range ordered {
 		out.Services = append(out.Services, s.Name)
 	}
-	if topo != nil {
-		names := map[string]apm.TopologyNode{}
-		for _, n := range topo.Nodes {
-			names[n.Id] = n
+	// 最花时间的下游：读合成的调用边（与服务详情、依赖图同一处 callgraph，调用方记的为准）
+	id := pick.Namespace + "/" + pick.Name
+	for _, e := range callgraph.Build(snap, topo).Edges {
+		if e.Source != id || e.TimeSharePct <= 0 {
+			continue
 		}
-		id := pick.Namespace + "/" + pick.Name
-		for _, e := range topo.Edges {
-			if e.Source != id || e.TimeSharePct <= 0 {
-				continue
+		if out.Slowest == nil || e.TimeSharePct > out.Slowest.SharePct {
+			typ := "service"
+			if e.Kind == callgraph.KindDatabase {
+				typ = "database"
 			}
-			if out.Slowest == nil || e.TimeSharePct > out.Slowest.SharePct {
-				n := names[e.Target]
-				name, typ := n.Name, n.Type
-				if name == "" {
-					name, typ = e.Target, "service"
-				}
-				out.Slowest = &model.TraceSegment{Name: name, Type: typ, SharePct: e.TimeSharePct}
-			}
+			out.Slowest = &model.TraceSegment{Name: e.TargetName, Type: typ, SharePct: e.TimeSharePct}
 		}
 	}
 	return out
