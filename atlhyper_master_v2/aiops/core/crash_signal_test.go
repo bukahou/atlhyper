@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
@@ -28,6 +29,18 @@ func (sc crashScenario) backoffOf(k int) time.Duration {
 	}
 	return 0
 }
+
+// crashMode 跑同一段经历时引擎用哪种做法（对照用）
+type crashMode int
+
+const (
+	// crashCurrent 现在的做法：就绪满 5 分钟提前结束，近期已经结束过的不提前
+	crashCurrent crashMode = iota
+	// crashNoMemory 只看这一次结束之后的就绪（不记之前的结束，= 主控刚重启、或记结束之前的做法）
+	crashNoMemory
+	// crashWindowOnly 只看 10 分钟窗口（快照不带就绪时刻，不提前结束 = 最早的做法）
+	crashWindowOnly
+)
 
 // pod 某一刻 Pod 的样子。hideReadyTime = 就绪条件不带变成就绪的时刻（读不到时刻时不提前结束，与只看 10 分钟窗口的做法相同）
 func (sc crashScenario) pod(start, now time.Time, hideReadyTime bool) cluster.Pod {
@@ -111,13 +124,23 @@ type crashRun struct {
 
 const crashInterval = 10 * time.Second
 
-func runCrashScenario(t *testing.T, sc crashScenario, hideReadyTime bool, total time.Duration) crashRun {
+func runCrashScenario(t *testing.T, sc crashScenario, mode crashMode, total time.Duration) crashRun {
 	t.Helper()
+	return runCrashScenarioForgetAt(t, sc, mode, total, nil)
+}
+
+// runCrashScenarioForgetAt 同 runCrashScenario；forget 里的时刻（从开始算）之前清空容器结束的记录（= 主控在那一刻重启过）
+func runCrashScenarioForgetAt(t *testing.T, sc crashScenario, mode crashMode, total time.Duration, forget []time.Duration) crashRun {
+	t.Helper()
+	hideReadyTime := mode == crashWindowOnly
 	start := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)
 	m := newMergeEngine(t)
 	m.clock = start.Add(-20 * time.Minute)
 	m.scorer.SetClock(func() time.Time { return m.clock })
 	m.engine.now = func() time.Time { return m.clock }
+	if mode == crashCurrent {
+		m.engine.crashes = baseline.NewCrashMemory()
+	}
 	var run crashRun
 	m.SubscribeTransitions(func(tr aiops.IncidentTransition) {
 		if tr.SubjectKey == crashSubject {
@@ -125,6 +148,12 @@ func runCrashScenario(t *testing.T, sc crashScenario, hideReadyTime bool, total 
 		}
 	})
 	for !m.clock.After(start.Add(total)) {
+		if len(forget) > 0 && m.clock.Sub(start) >= forget[0] {
+			forget = forget[1:]
+			if m.engine.crashes != nil {
+				m.engine.crashes = baseline.NewCrashMemory()
+			}
+		}
 		if err := m.store.SetSnapshot(mergeCluster, sc.snapshot(start, m.clock, hideReadyTime)); err != nil {
 			t.Fatal(err)
 		}
@@ -217,8 +246,8 @@ func TestCrashSignal_CrashLoopUnchanged(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			sc := crashLoop(tc.run, total)
-			got := runCrashScenario(t, sc, false, total)
-			want := runCrashScenario(t, sc, true, total)
+			got := runCrashScenario(t, sc, crashCurrent, total)
+			want := runCrashScenario(t, sc, crashWindowOnly, total)
 			if _, ok := want.changeAt(aiops.TransitionEscalated); !ok {
 				t.Fatalf("对照组应升级，实际 %+v", want.changes)
 			}
@@ -245,8 +274,8 @@ func TestCrashSignal_CrashLoopUnchanged(t *testing.T) {
 func TestCrashSignal_SingleCrashStablyReadyEndsEarly(t *testing.T) {
 	const total = 30 * time.Minute
 	sc := crashScenario{crashes: []time.Duration{0}, readyDelay: 15 * time.Second}
-	got := runCrashScenario(t, sc, false, total)
-	old := runCrashScenario(t, sc, true, total)
+	got := runCrashScenario(t, sc, crashCurrent, total)
+	old := runCrashScenario(t, sc, crashWindowOnly, total)
 
 	if _, ok := got.lastSignal(0); !ok {
 		t.Fatal("崩溃后应有信号")
@@ -283,8 +312,8 @@ func TestCrashSignal_UnstableReadyKeepsWindow(t *testing.T) {
 	const total = 15 * time.Minute
 	sc := crashScenario{crashes: []time.Duration{0}, readyDelay: 15 * time.Second,
 		notReady: [][2]time.Duration{{4 * time.Minute, 6 * time.Minute}}}
-	got := runCrashScenario(t, sc, false, total)
-	old := runCrashScenario(t, sc, true, total)
+	got := runCrashScenario(t, sc, crashCurrent, total)
+	old := runCrashScenario(t, sc, crashWindowOnly, total)
 	for i := range old.at {
 		if got.reason[i] != old.reason[i] {
 			t.Fatalf("%v：信号 %q，want %q（与只看 10 分钟窗口相同）", old.at[i], got.reason[i], old.reason[i])
@@ -295,12 +324,14 @@ func TestCrashSignal_UnstableReadyKeepsWindow(t *testing.T) {
 	}
 }
 
-// 提前结束之后又崩了：信号照常重新出现
+// 提前结束之后又崩了（两次相隔 8 分钟，在 RepeatCrashWindow 内）：信号照常重新出现，而且这一次是近期第二次，
+// 不再提前结束，与只看 10 分钟窗口的做法一样挂满 10 分钟
 func TestCrashSignal_CrashAgainAfterEarlyEnd(t *testing.T) {
-	const total = 20 * time.Minute
+	const total = 25 * time.Minute
 	second := 8 * time.Minute
 	sc := crashScenario{crashes: []time.Duration{0, second}, backoff: []time.Duration{0, 10 * time.Second}, readyDelay: 15 * time.Second}
-	got := runCrashScenario(t, sc, false, total)
+	got := runCrashScenario(t, sc, crashCurrent, total)
+	old := runCrashScenario(t, sc, crashWindowOnly, total)
 	quiet, ok := got.firstQuiet(0)
 	if !ok || quiet >= second {
 		t.Fatalf("第一次的信号应在第二次崩溃前结束，第一轮没有信号的是 %v（ok=%v）", quiet, ok)
@@ -309,10 +340,77 @@ func TestCrashSignal_CrashAgainAfterEarlyEnd(t *testing.T) {
 		if at == second && got.reason[i] == "" {
 			t.Errorf("第二次崩溃那一轮（%v）应重新有信号", at)
 		}
+		if at >= second && got.reason[i] != old.reason[i] {
+			t.Errorf("%v：信号 %q，want %q（近期第二次，与只看 10 分钟窗口相同）", at, got.reason[i], old.reason[i])
+		}
 	}
-	stableAt := second + 10*time.Second + sc.readyDelay + 5*time.Minute
+	if end, ok := got.firstQuiet(second); !ok || end != second+baseline.RecentCrashWindow+crashInterval {
+		t.Errorf("第二次的信号在 %v 结束（ok=%v），want 挂满 10 分钟（%v）", end, ok, second+baseline.RecentCrashWindow+crashInterval)
+	}
+}
+
+// 两次崩溃相隔超过 RepeatCrashWindow（31 分钟）：第二次按只崩一次算，就绪满 5 分钟又提前结束；
+// 与不记之前结束的做法逐轮相同
+func TestCrashSignal_CrashAgainAfterLongGapEndsEarly(t *testing.T) {
+	const total = 45 * time.Minute
+	second := 31 * time.Minute
+	sc := crashScenario{crashes: []time.Duration{0, second}, backoff: []time.Duration{0, 10 * time.Second}, readyDelay: 15 * time.Second}
+	got := runCrashScenario(t, sc, crashCurrent, total)
+	forgot := runCrashScenario(t, sc, crashNoMemory, total)
+	assertSameRun(t, got, forgot)
+	stableAt := second + 10*time.Second + sc.readyDelay + baseline.RecentCrashStableReady
 	if end, ok := got.firstQuiet(second); !ok || end != roundAtOrAfter(stableAt) {
 		t.Errorf("第二次的信号在 %v 结束（ok=%v），want 就绪满 5 分钟（%v）后的第一轮", end, ok, stableAt)
+	}
+}
+
+// 只崩一次：记不记之前的结束，信号、风险与事件变化逐轮相同（仍在就绪满 5 分钟时结束、不升级）
+func TestCrashSignal_SingleCrashSameWithMemory(t *testing.T) {
+	const total = 30 * time.Minute
+	sc := crashScenario{crashes: []time.Duration{0}, readyDelay: 15 * time.Second}
+	got := runCrashScenario(t, sc, crashCurrent, total)
+	assertSameRun(t, got, runCrashScenario(t, sc, crashNoMemory, total))
+	if at, ok := got.changeAt(aiops.TransitionEscalated); ok {
+		t.Errorf("只崩一次不应升级，实际在 %v 升级", at)
+	}
+}
+
+// 主控重启（结束的记录清空）后看到的第一次结束按只崩一次算：在第二次崩溃的信号还挂着时重启，
+// 这一段与不记之前结束的做法相同、提前结束；之后的第三次与重启后看到的那一次相隔不到 30 分钟，又不提前结束
+func TestCrashSignal_RestartForgetsEarlierCrashes(t *testing.T) {
+	const total = 30 * time.Minute
+	sc := crashLoop(7*time.Minute, total)
+	restartAt := sc.crashes[1] + 30*time.Second
+	got := runCrashScenarioForgetAt(t, sc, crashCurrent, total, []time.Duration{restartAt})
+	forgot := runCrashScenario(t, sc, crashNoMemory, total)
+	for i, at := range got.at {
+		if at < sc.crashes[2] && got.reason[i] != forgot.reason[i] {
+			t.Fatalf("%v：信号 %q，want %q（重启后第一次看到的结束按只崩一次算）", at, got.reason[i], forgot.reason[i])
+		}
+	}
+	if quiet, ok := got.firstQuiet(sc.crashes[1]); !ok || quiet >= sc.crashes[2] {
+		t.Errorf("重启后看到的那一次应提前结束，第一轮没有信号的是 %v（ok=%v）", quiet, ok)
+	}
+	if quiet, ok := got.firstQuiet(sc.crashes[2]); ok && quiet < sc.crashes[3] {
+		t.Errorf("第三次与上一次相隔不到 30 分钟，不应提前结束（%v 没有信号）", quiet)
+	}
+}
+
+// assertSameRun 两次运行逐轮相同：信号原因、Pod 风险、主体的事件变化
+func assertSameRun(t *testing.T, got, want crashRun) {
+	t.Helper()
+	for i := range want.at {
+		if got.reason[i] != want.reason[i] || got.risk[i] != want.risk[i] {
+			t.Fatalf("%v：信号 %q 风险 %.4f，want 信号 %q 风险 %.4f", want.at[i], got.reason[i], got.risk[i], want.reason[i], want.risk[i])
+		}
+	}
+	if len(got.changes) != len(want.changes) {
+		t.Fatalf("事件变化 = %+v，want %+v", got.changes, want.changes)
+	}
+	for i := range want.changes {
+		if got.changes[i] != want.changes[i] {
+			t.Errorf("第 %d 次变化 = %+v，want %+v", i, got.changes[i], want.changes[i])
+		}
 	}
 }
 
@@ -357,10 +455,9 @@ func TestIncidentClearingSince(t *testing.T) {
 	}
 }
 
-// 慢的反复崩溃（每次就绪 5～10 分钟又崩）：就绪满 5 分钟时信号提前结束、下一次崩溃又出现，与只看 10 分钟窗口的做法不再逐轮相同。
-// 两次崩溃之间信号断开不到 5 分钟，事件一直停在警告、不进恢复观察；但每一段信号只有「退避 + 就绪前 + 5 分钟」那么长，
-// 风险过 0.5 后撑不满升级要的 5 分钟，要等 kubelet 的退避长到够了的那一段才升级 —— 比对照组晚好几个崩溃周期（实测见日志）
-func TestCrashSignal_SlowCrashLoopEscalatesLater(t *testing.T) {
+// 慢的反复崩溃（每次就绪 5～10 分钟又崩）：第一次就绪满 5 分钟时信号提前结束；第二次崩溃起是近期第二次，不再提前结束，
+// 升级不晚于第二次崩溃 + 8 分钟。不记之前结束的做法要等 kubelet 的退避长到够了的那一段才升级（对照，晚好几个崩溃周期）
+func TestCrashSignal_SlowCrashLoopEscalatesFromSecondCrash(t *testing.T) {
 	const total = 60 * time.Minute
 	cases := []struct {
 		name string
@@ -372,23 +469,25 @@ func TestCrashSignal_SlowCrashLoopEscalatesLater(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			sc := crashLoop(tc.run, total)
-			got := runCrashScenario(t, sc, false, total)
-			old := runCrashScenario(t, sc, true, total)
-			oldAt, ok := old.changeAt(aiops.TransitionEscalated)
-			if !ok {
-				t.Fatalf("对照组应升级，实际 %+v", old.changes)
-			}
+			got := runCrashScenario(t, sc, crashCurrent, total)
+			forgot := runCrashScenario(t, sc, crashNoMemory, total)
+			old := runCrashScenario(t, sc, crashWindowOnly, total)
 			at, ok := got.changeAt(aiops.TransitionEscalated)
 			if !ok {
 				t.Fatalf("%v 内应升级，实际 %+v", total, got.changes)
 			}
-			if at <= sc.crashes[1]+5*time.Minute {
-				t.Errorf("升级在 %v，按实况应晚于第二次崩溃（%v）+ 5 分钟", at, sc.crashes[1])
+			if limit := sc.crashes[1] + 8*time.Minute; at > limit {
+				t.Errorf("升级在 %v，want 不晚于第二次崩溃（%v）+ 8 分钟", at, sc.crashes[1])
 			}
 			if rec, ok := got.changeAt(aiops.TransitionRecoveryStarted); ok && rec < at {
 				t.Errorf("升级之前不应进恢复观察（%v）", rec)
 			}
-			t.Logf("崩溃时刻 %v；升级 %v（对照组 %v）；事件变化：%+v", sc.crashes, at, oldAt, got.changes)
+			forgotAt, _ := forgot.changeAt(aiops.TransitionEscalated)
+			oldAt, _ := old.changeAt(aiops.TransitionEscalated)
+			if forgotAt <= at {
+				t.Errorf("对照：不记之前结束时升级在 %v，应晚于现在的 %v", forgotAt, at)
+			}
+			t.Logf("崩溃时刻 %v；升级 %v（不记之前结束 %v，只看 10 分钟窗口 %v）；事件变化：%+v", sc.crashes[:4], at, forgotAt, oldAt, got.changes)
 		})
 	}
 }

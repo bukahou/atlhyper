@@ -6318,6 +6318,8 @@ export interface components {
             recentCrashSeconds?: number;
             /** @description 容器出问题：崩溃之后重新就绪、一直就绪满这么久的，不等满 recentCrashSeconds 就不再算 */
             recentCrashStableSeconds?: number;
+            /** @description 容器出问题：这一次崩溃之前这么久里还崩过的（近期第二次起），不提前结束、照旧算满 recentCrashSeconds */
+            recentCrashRepeatSeconds?: number;
             /** @description Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算） */
             jobFailedWindowSeconds?: number;
             /** @description Agent 失联：心跳超过这么久没更新 */

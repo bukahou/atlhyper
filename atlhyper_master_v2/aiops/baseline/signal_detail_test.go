@@ -42,7 +42,7 @@ func TestExtractContainerAnomalies_DetailNamesContainer(t *testing.T) {
 			makeContainer("app", "waiting", "CrashLoopBackOff", false, 3, ""),
 		),
 	}}
-	r := findResult(extractContainerAnomalies(snap, time.Now().Unix()), "default/pod/p", "container_anomaly")
+	r := findResult(extractContainerAnomalies(snap, time.Now().Unix(), nil), "default/pod/p", "container_anomaly")
 	if r == nil || r.Detail != "容器 app: 反复被终止" {
 		t.Errorf("Detail 应指明最严重的容器，原因写成话，got %+v", r)
 	}
@@ -93,7 +93,7 @@ func TestExtractContainerAnomalies_DetailWordsForDetectorCodes(t *testing.T) {
 	notReady := makeContainer("app", "running", "", false, 0, "")
 	for code, c := range map[string]cluster.PodContainerDetail{"RecentCrash": recent, "NotReady": notReady} {
 		snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{makePod("default", "p", "Running", 1, c)}}
-		r := findResult(extractContainerAnomalies(snap, time.Now().Unix()), "default/pod/p", "container_anomaly")
+		r := findResult(extractContainerAnomalies(snap, time.Now().Unix(), nil), "default/pod/p", "container_anomaly")
 		if r == nil || r.Reason != code || strings.Contains(r.Detail, code) || r.Detail != "容器 app: "+aiops.ReasonWords(aiops.SignalContainerCrash, code) {
 			t.Errorf("%s：%+v", code, r)
 		}
@@ -116,7 +116,7 @@ func TestExtractContainerAnomalies_ModelDetailKeepsK8sNames(t *testing.T) {
 		{"CrashLoopBackOff", "容器 app: CrashLoopBackOff", "容器 app: 反复被终止", crashLoop},
 	} {
 		snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{makePod("default", "p", "Running", 1, c.container)}}
-		r := findResult(extractContainerAnomalies(snap, time.Now().Unix()), "default/pod/p", "container_anomaly")
+		r := findResult(extractContainerAnomalies(snap, time.Now().Unix(), nil), "default/pod/p", "container_anomaly")
 		if r == nil || r.Reason != c.code || r.ModelDetail != c.model || r.Detail != c.human {
 			t.Errorf("%s：%+v", c.code, r)
 		}

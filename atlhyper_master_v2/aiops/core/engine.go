@@ -78,6 +78,9 @@ type engine struct {
 
 	// now 确定性检测用的时钟；nil = time.Now（测试换成模拟的时钟）
 	now func() time.Time
+
+	// crashes 各容器最近一次结束（近期已经结束过的「刚崩溃过」不提前结束）；nil = 不记，都按只结束过一次算
+	crashes *baseline.CrashMemory
 }
 
 // clockNow 这一轮检测的时刻
@@ -161,7 +164,9 @@ func (e *engine) OnSnapshot(clusterID string) {
 	}
 
 	// 路径 B: 确定性异常直注（绕过冷启动）
-	deterministicResults := baseline.ExtractDeterministicAnomaliesAt(snap, e.clockNow())
+	detectAt := e.clockNow()
+	repeats := e.crashes.Observe(clusterID, snap, detectAt)
+	deterministicResults := baseline.ExtractDeterministicAnomaliesAt(snap, detectAt, repeats)
 	if !e.detectorOn(model.DetectorContainer) {
 		deterministicResults = withoutMetric(deterministicResults, containerAnomalyMetric, keepOpen)
 	}

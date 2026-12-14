@@ -25,7 +25,11 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
     case "container": {
       // 两个代码同一个说法（拉不到镜像）时只写一次
       const labels = (p.reasons ?? []).map((r: DetectorReason) =>
-        fill(b.reasons[r], { d: span(p.recentCrashSeconds ?? 0), s: span(p.recentCrashStableSeconds ?? 0) }),
+        fill(b.reasons[r], {
+          d: span(p.recentCrashSeconds ?? 0),
+          s: span(p.recentCrashStableSeconds ?? 0),
+          r: span(p.recentCrashRepeatSeconds ?? 0),
+        }),
       );
       return fill(b.how.container, { reasons: Array.from(new Set(labels)).join(b.reasonSep) });
     }
