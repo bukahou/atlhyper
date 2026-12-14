@@ -191,7 +191,7 @@ export interface IncidentGroupingTranslations {
 
   // 依赖路径
   /** 边类型的文案；起点（空串）没有边 */
-  edge: Record<"calls" | "selects" | "runs_on" | "routes_to", string>;
+  edge: Record<"calls" | "selects" | "runs_on" | "routes_to" | "logs_from", string>;
   /** 折叠起来的中间实体：{count} */
   pathGap: string;
   pathExpand: string;

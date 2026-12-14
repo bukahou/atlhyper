@@ -5,6 +5,7 @@ package baseline
 
 import (
 	"fmt"
+	"sort"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -85,7 +86,7 @@ func extractLogMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 		globalKey := aiops.EntityKey("_cluster", "logs", "global")
 		if errCount, ok := otel.LogsSummary.SeverityCounts["ERROR"]; ok && errCount > 0 {
 			points = append(points, aiops.MetricDataPoint{
-				EntityKey: globalKey, MetricName: "log_error_count", Value: float64(errCount),
+				EntityKey: globalKey, MetricName: LogErrorMetric, Value: float64(errCount),
 			})
 		}
 		if warnCount, ok := otel.LogsSummary.SeverityCounts["WARN"]; ok && warnCount > 0 {
@@ -102,12 +103,34 @@ func extractLogMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 		}
 		points = append(points, aiops.MetricDataPoint{
 			EntityKey:  aiops.EntityKey(se.Namespace, "service", se.Service),
-			MetricName: "log_error_count",
+			MetricName: LogErrorMetric,
 			Value:      float64(se.Count),
 		})
 	}
 
 	return points
+}
+
+// LogErrorMetric 错误日志条数这项指标：集群级落在 logs/global 上，按服务的落在各服务实体上
+const LogErrorMetric = "log_error_count"
+
+// ElevatedLogServices 这一轮按服务的错误日志条数判成异常（高于基线，或触了硬线）的服务实体键，按键排、不重复。
+// 判断就是基线检测的结果（AnomalyResult.IsAnomaly），这里不另设门槛；冷启动还在学的没有结果，不在其中
+func ElevatedLogServices(results []*aiops.AnomalyResult) []string {
+	seen := map[string]bool{}
+	var keys []string
+	for _, r := range results {
+		if r == nil || !r.IsAnomaly || r.MetricName != LogErrorMetric || seen[r.EntityKey] {
+			continue
+		}
+		if _, typ, _ := aiops.SplitEntityKey(r.EntityKey); typ != "service" {
+			continue
+		}
+		seen[r.EntityKey] = true
+		keys = append(keys, r.EntityKey)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 // extractEnhancedNodeMetrics 从 OTel MetricsNodes 提取深度 Node 指标（磁盘 + PSI）
