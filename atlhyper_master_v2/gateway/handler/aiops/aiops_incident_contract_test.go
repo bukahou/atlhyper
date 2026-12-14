@@ -91,6 +91,10 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 		}
 	}
 	detail.RecurRule = aiops.RecurRuleSame
+	detail.ImpactsStatus, detail.ImpactsUnchecked = aiops.ImpactsStatusOK, []string{aiops.ImpactSourceProbe}
+	for i := range detail.Impacts {
+		detail.Impacts[i].Kind, detail.Impacts[i].Edge, detail.Impacts[i].Source = "service", "calls", aiops.ImpactSourceCallerEdge
+	}
 	if detail.RootNote != nil {
 		detail.RootNote.Code = aiops.RootNoteUnder
 	}

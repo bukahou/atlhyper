@@ -115,6 +115,7 @@ type submission struct {
 	alert    *alert.Alert
 	build    func(policy *database.NotifyPolicy) (alert.Alert, bool)
 	link     *linkUpdate
+	affected *affectedUpdate
 	coMember *coMemberUpdate
 	notice   *alert.Notice
 }
@@ -156,6 +157,8 @@ type AlertPipeline struct {
 	inhibitors map[string]linkUpdate
 	// rootImpacts 源头告警指纹 → 归到它下面过的受影响告警指纹 → 主体（关联解除后仍记着，源头恢复时写影响对象；见 root_cover.go）
 	rootImpacts map[string]map[string]string
+	// rootAffected 告警指纹 → 被这一起连带、自己没开事件的对象（源头那条的影响范围写上；见 affected.go）
+	rootAffected map[string]*affectedEntry
 	// coMembers 同一时刻一起出问题的一组：组员告警指纹 → 组（组员一律不单独发，组合成一条）。
 	// 一组收尾后清掉，最多记 coMemberLimit 个（见 cogroup.go）
 	coMembers     map[string]coMemberUpdate
@@ -195,6 +198,7 @@ func NewAlertPipeline(cfg Config) *AlertPipeline {
 		batches:         make(map[string]*batchState),
 		inhibitors:      make(map[string]linkUpdate),
 		rootImpacts:     make(map[string]map[string]string),
+		rootAffected:    make(map[string]*affectedEntry),
 		coMembers:       make(map[string]coMemberUpdate),
 		coMemberLimit:   defaultCoMemberLimit,
 
@@ -312,6 +316,10 @@ func (p *AlertPipeline) process(item submission) {
 		p.applyLink(*item.link)
 		return
 	}
+	if item.affected != nil {
+		p.applyAffected(*item.affected)
+		return
+	}
 	if item.coMember != nil {
 		p.applyCoMember(*item.coMember)
 		return
@@ -357,6 +365,7 @@ func (p *AlertPipeline) tick() {
 	defer p.cleanupIfDue(now)
 	p.pruneCoMembers() // 没有告警时也要清：从来没有告警的组只在这里收尾
 	p.pruneRootImpacts()
+	p.pruneRootAffected()
 	if p.idle() {
 		return
 	}

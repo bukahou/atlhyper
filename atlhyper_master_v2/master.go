@@ -264,6 +264,7 @@ func NewMaster() (*Master, error) {
 
 	// 6.1 外部探测：配置存这里（Agent 拉），结果经指令通道查 Agent
 	probeSvc := probes.NewProbeService(db.ProbeTarget, db.SLO, cmdOps, store)
+	aiopsEngine.SetProbeFailures(probeSvc) // 被连带对象的域名一层：读自带检测已经读到的探测结果，不另查
 	// 6.1.1 入口路径：声明的共用组件存库，网关那一段每次从快照推（集群设置、故障链的变更关联、调查的上下文共用）
 	entryPaths := entrypath.NewEntryPathService(db.EntryComponents, store, db.Cluster)
 
@@ -485,6 +486,7 @@ func NewMaster() (*Master, error) {
 	aiopsEnricher.SetNotifyPolicy(alertMgr) // 起草复盘时这起事件适用的通知策略（从通知的实际配置渲染）
 	aiopsEngine.SubscribeTransitions(alertMgr.OnIncidentTransition)
 	aiopsEngine.SubscribeLinks(alertMgr.OnIncidentLink)
+	aiopsEngine.SubscribeImpacts(alertMgr.OnIncidentImpacts) // 被连带的对象写进源头那条的影响范围
 	aiopsEngine.SubscribeCoGroups(alertMgr.OnIncidentCoGroup)
 	// 方案有了结果、3 档自己执行时发一条说明（跟着事件告警的路由）
 	planner.SubscribeActivity(alertMgr.OnIncidentActivity)

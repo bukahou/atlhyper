@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
+	"AtlHyper/atlhyper_master_v2/aiops/impact"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
@@ -54,6 +55,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		detectors:     cfg.Detectors,
 		anomalyCache:  make(map[string][]*aiops.AnomalyResult),
 		coGroups:      cogroup.NewTracker(),
+		impacts:       impact.NewTracker(),
 		nodeDowns:     nodedown.NewTracker(),
 		crashes:       baseline.NewCrashMemory(),
 		reboots:       cfg.NodeReboots,

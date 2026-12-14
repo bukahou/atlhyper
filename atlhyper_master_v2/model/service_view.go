@@ -235,6 +235,12 @@ const (
 // CallErrorWarnRate 一条调用失败够多（CallMismatchMinFailures）且错误率到这个比例时，故障链依赖行的错误率标注意
 const CallErrorWarnRate = 0.01
 
+// CallFailing 一条调用（或一个入口的请求）失败够多：失败至少 CallMismatchMinFailures 次且错误率（0–1）至少 CallErrorWarnRate。
+// 故障链依赖行的色调、事件的被连带对象（调用方、入口）都按它判
+func CallFailing(failures int64, errorRate float64) bool {
+	return failures >= CallMismatchMinFailures && errorRate >= CallErrorWarnRate
+}
+
 // ServiceCallsUnresolved 它调用的、认不出是哪个服务的对端（主机不是 K8s Service 的 DNS 形态、快照里没有那个 Service、只有 IP，
 // 或出站段上没写对端）：这些调用不在 callees 里，只给个数
 type ServiceCallsUnresolved struct {

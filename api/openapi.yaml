@@ -9688,8 +9688,27 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, rootNote]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, rootNote, impacts, impactsStatus, impactsUnchecked]
       properties:
+        impacts:
+          type: array
+          description: >-
+            被这一起连带、自己没开事件的对象（调用它失败的服务、5xx 的入口、探测失败的域名；门槛：失败至少 5 次且错误率至少 1%，域名连续失败至少 2 次）。
+            记在源头（或没有归到别人下面的那一起）下，按首次先后；事件进行期间每轮更新，进入恢复观察后不再更新
+          items:
+            $ref: '#/components/schemas/AIOpsIncidentAffected'
+        impactsStatus:
+          type: string
+          enum: [ok, no_data, under_root]
+          description: >-
+            被连带一栏的情况：ok = 进行期间取到过证据（impacts 为空就是没有被连带的）；no_data = 一类证据都没取到过（写「没取到调用数据」，不是「没有」）；
+            under_root = 归到了源头下、自己没有记录（被连带的对象记在源头那一起）
+        impactsUnchecked:
+          type: array
+          description: 进行期间一次都没取到的证据类别（那几类的对象可能没记上）
+          items:
+            type: string
+            enum: [caller_edge, ingress_slo, probe]
         rootNote:
           type: object
           nullable: true
@@ -10009,6 +10028,41 @@ components:
         restartWindowSeconds:
           type: integer
           description: 算「近期重启过」的窗口（秒）
+    AIOpsIncidentAffected:
+      type: object
+      additionalProperties: false
+      required: [entityKey, kind, via, edge, firstSeen, lastSeen, failedCalls, peakErrorPct, source]
+      properties:
+        entityKey:
+          type: string
+        kind:
+          type: string
+          enum: [service, ingress, external]
+        via:
+          type: string
+          description: 经它连带上的那个对象（成员或路径上的上一个对象，实体键）
+        edge:
+          type: string
+          enum: [calls, routes_to, serves]
+          description: 那一步的边：calls = 调用，routes_to = 入口转给，serves = 域名经过入口
+        firstSeen:
+          type: string
+          format: date-time
+        lastSeen:
+          type: string
+          format: date-time
+        failedCalls:
+          type: integer
+          format: int64
+          description: 各轮里最大的失败次数：服务 = 调它失败的次数（最近 15 分钟），入口 = 5xx 次数（最近 5 分钟），域名 = 连续失败次数
+        peakErrorPct:
+          type: number
+          nullable: true
+          description: 各轮里最高的错误率（百分数）；域名为 null
+        source:
+          type: string
+          enum: [caller_edge, ingress_slo, probe]
+          description: 证据来源：caller_edge = 调用方自己的记录，ingress_slo = 入口的请求统计，probe = 外部探测
     AIOpsIncidentLinkRef:
       type: object
       additionalProperties: false

@@ -67,6 +67,7 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) *aiops.Incid
 	}
 	detail.Members = baseMembers(detail.Entities, sourceOf(inc.RootCause, entities, signals))
 	s.annotateDetailLinks(ctx, detail)
+	s.annotateImpacts(ctx, detail)
 	s.withNeighbors(ctx, detail, inc.PreviousIncidentID)
 	if inc.CoGroupID != "" {
 		detail.CoGroup = s.coGroupOf(ctx, inc.ID, inc.CoGroupID, s.coGroupRows(ctx, inc.CoGroupID), true)

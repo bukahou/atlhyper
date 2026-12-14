@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/agentquery"
@@ -49,6 +50,16 @@ type Service struct {
 	// snaps 最新快照（看探测结果发不发得出去）；nil = 不判断
 	snaps SnapshotReader
 	now   func() time.Time
+
+	// recent 各集群最近一次 ProbeStatuses 读到的各域名连续失败次数（被连带对象的域名一层读它，不另查）
+	recentMu sync.Mutex
+	recent   map[string]recentFailures
+}
+
+// recentFailures 一次读到的探测结果：这段时间有探测结果的域名 → 连续失败次数
+type recentFailures struct {
+	at       time.Time
+	failures map[string]int
 }
 
 // NewProbeService 创建外部探测服务；cmds 为 nil 时页面与检测都没有探测结果（只有配置）；snaps 为 nil 时列表不带「为什么没有数据」
@@ -194,10 +205,36 @@ func (s *Service) ProbeStatuses(ctx context.Context, clusterID string) ([]model.
 	}
 	now := s.now()
 	out := make([]model.ProbeHostStatus, 0, len(latest))
+	failures := map[string]int{}
 	for _, h := range sortedHosts(boolSet(latest)) {
-		out = append(out, statusOf(effectiveTarget(h, stored), latest[h], now))
+		st := statusOf(effectiveTarget(h, stored), latest[h], now)
+		out = append(out, st)
+		if st.Known {
+			failures[h] = st.ConsecutiveFailures
+		}
 	}
+	s.recentMu.Lock()
+	if s.recent == nil {
+		s.recent = map[string]recentFailures{}
+	}
+	s.recent[clusterID] = recentFailures{at: now, failures: failures}
+	s.recentMu.Unlock()
 	return out, nil
+}
+
+// RecentProbeFailures 见 aiops.ProbeFailureSource：最近一次 ProbeStatuses（自带检测、探测条件每轮都读）读到的；不另查
+func (s *Service) RecentProbeFailures(clusterID string, maxAge time.Duration) (map[string]int, bool) {
+	s.recentMu.Lock()
+	defer s.recentMu.Unlock()
+	r, ok := s.recent[clusterID]
+	if !ok || s.now().Sub(r.at) > maxAge {
+		return nil, false
+	}
+	out := make(map[string]int, len(r.failures))
+	for h, n := range r.failures {
+		out[h] = n
+	}
+	return out, true
 }
 
 // ProbeHost 一个域名最近几次探测、最近一次的耗时与证书（故障链外部一环的证据；与探测页同一份查询与判断）

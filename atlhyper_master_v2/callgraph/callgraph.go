@@ -164,13 +164,18 @@ func MismatchOf(callerCalls, callerErrors int64, callee *CalleeRecord) string {
 	return model.CallMismatchResponseLost
 }
 
+// Failures 失败的次数（次数 × 错误率，四舍五入）
+func (e Edge) Failures() int64 {
+	return int64(math.Round(float64(e.Calls) * e.ErrorRate))
+}
+
 // Tone 这条调用的色调（故障链依赖行的错误率、依赖图的线）：两边对不上 ⇒ 出问题；
-// 失败够多（model.CallMismatchMinFailures）且错误率到 model.CallErrorWarnRate ⇒ 注意；其余正常
+// 失败够多（model.CallFailing）⇒ 注意；其余正常
 func (e Edge) Tone() model.Tone {
 	switch {
 	case e.Mismatch != "":
 		return model.ToneCrit
-	case float64(e.Calls)*e.ErrorRate >= model.CallMismatchMinFailures && e.ErrorRate >= model.CallErrorWarnRate:
+	case model.CallFailing(e.Failures(), e.ErrorRate):
 		return model.ToneWarn
 	}
 	return model.ToneOK

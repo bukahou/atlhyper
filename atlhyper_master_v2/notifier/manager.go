@@ -146,6 +146,11 @@ func (m *Manager) OnIncidentLink(link aiops.IncidentLink) {
 	m.pipeline.SubmitLink(alert.IncidentFingerprint(link.IncidentID), root, link.Subject)
 }
 
+// OnIncidentImpacts 一起事件的被连带对象多了：只入队（源头那条的影响范围写上，不单独发）
+func (m *Manager) OnIncidentImpacts(update aiops.IncidentAffectedUpdate) {
+	m.pipeline.SubmitAffected(alert.IncidentFingerprint(update.IncidentID), update.EntityKeys)
+}
+
 // OnIncidentCoGroup 同一时刻一起出问题的一组多了一个组员（组员的通知合成组的那一条），或组员的事件关闭了：只入队
 func (m *Manager) OnIncidentCoGroup(member aiops.IncidentCoGroupMember) {
 	if member.Closed {

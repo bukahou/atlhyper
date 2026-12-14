@@ -96,6 +96,21 @@ func (m *mockIncidentRepo) SaveLink(ctx context.Context, link *database.AIOpsInc
 func (m *mockIncidentRepo) UnlinkIncident(ctx context.Context, incidentID string, at time.Time) error {
 	return nil
 }
+func (m *mockIncidentRepo) UpsertImpact(context.Context, *database.AIOpsIncidentImpact) error {
+	return nil
+}
+func (m *mockIncidentRepo) MarkImpactChecked(context.Context, string, string, time.Time) error {
+	return nil
+}
+func (m *mockIncidentRepo) ListImpacts(context.Context, string) ([]*database.AIOpsIncidentImpact, error) {
+	return nil, nil
+}
+func (m *mockIncidentRepo) ListImpactChecks(context.Context, string) ([]string, error) {
+	return nil, nil
+}
+func (m *mockIncidentRepo) ListActiveImpacts(context.Context, string) ([]*database.AIOpsIncidentImpact, error) {
+	return nil, nil
+}
 func (m *mockIncidentRepo) ListEverLinks(context.Context, string) ([]*database.AIOpsIncidentLink, error) {
 	return nil, nil
 }

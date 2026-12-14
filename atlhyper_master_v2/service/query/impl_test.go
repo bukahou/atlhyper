@@ -137,6 +137,12 @@ func (m *mockAIOpsEngine) SubscribeLinks(func(aiops.IncidentLink))             {
 func (m *mockAIOpsEngine) SubscribeCoGroups(func(aiops.IncidentCoGroupMember)) {}
 func (m *mockAIOpsEngine) CoGroupHold(string) aiops.CoGroupHold                { return aiops.CoGroupHold{} }
 func (m *mockAIOpsEngine) LinkedRoot(string) string                            { return "" }
+func (m *mockAIOpsEngine) SetProbeFailures(aiops.ProbeFailureSource)           {}
+func (m *mockAIOpsEngine) SubscribeImpacts(func(aiops.IncidentAffectedUpdate)) {}
+func (m *mockAIOpsEngine) IncidentImpacts(context.Context, string) []aiops.IncidentAffected {
+	return nil
+}
+func (m *mockAIOpsEngine) ActiveImpactOwners(context.Context, string) map[string]string { return nil }
 func (m *mockAIOpsEngine) IncidentLinks(context.Context, string, string) (*aiops.IncidentLinkRef, []aiops.IncidentLinkRef) {
 	return nil, nil
 }

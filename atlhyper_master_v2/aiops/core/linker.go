@@ -77,21 +77,24 @@ func (s *linkState) restore(links []aiops.IncidentLink) {
 }
 
 // updateLinks 本轮评估之后对本集群的活跃事件归组，变化落库并发布。
-// 候选 = 状态机的活跃条目 + 引擎外（告警条件、自带检测）开的、还在进行的事件（只能挂到别人下面）
-func (e *engine) updateLinks(clusterID string, subjects map[string]string, now time.Time) {
+// 候选 = 状态机的活跃条目 + 引擎外（告警条件、自带检测）开的、还在进行的事件（只能挂到别人下面）。
+// 返回这一轮归并用到的（被连带对象接着用）；没有归并时为 nil
+func (e *engine) updateLinks(clusterID string, subjects map[string]string, now time.Time) *linkRound {
 	if e.sm == nil || e.incidentStore == nil || e.corr == nil {
-		return
+		return nil
 	}
 	graph := e.corr.GetGraph(clusterID)
 	if graph == nil {
-		return
+		return nil
 	}
 	// 集群级的错误日志激增：经这一轮错误日志明显变多的服务走到源头（只加在归并用的这一份图上）
 	graph = correlator.WithLogSources(graph, baseline.ElevatedLogServices(e.cachedAnomalies(clusterID)))
 	members := subjectMembers(graph, subjects)
 	candidates := linkCandidates(e.sm.ActiveIncidents(clusterID), members, now)
 	candidates = append(candidates, externalCandidates(e.external.list(clusterID), members)...)
-	changes := e.links.diff(clusterID, grouping.Group(candidates, graph), now)
+	grouped := grouping.Group(candidates, graph)
+	round := &linkRound{graph: graph, candidates: candidates, links: grouped}
+	changes := e.links.diff(clusterID, grouped, now)
 	subjectOf := make(map[string]string, len(candidates))
 	for _, c := range candidates {
 		subjectOf[c.IncidentID] = c.SubjectKey
@@ -100,12 +103,13 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 		changes[i].Subject = subjectOf[changes[i].IncidentID]
 	}
 	if len(changes) == 0 {
-		return
+		return round
 	}
 	e.incidentStore.ApplyLinks(e.bgCtx, changes)
 	for _, change := range changes {
 		e.publishLink(change)
 	}
+	return round
 }
 
 // cachedAnomalies 这一轮的异常结果（评分之前缓存的那一份）
