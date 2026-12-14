@@ -5,6 +5,7 @@ package repo
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 )
@@ -69,16 +70,27 @@ func (r *aiRoleBudgetRepo) IncrementUsage(ctx context.Context, role string, usag
 	return err
 }
 
-func (r *aiRoleBudgetRepo) ResetDailyUsage(ctx context.Context, role string) error {
-	query, args := r.dialect.ResetDailyUsage(role)
-	_, err := r.db.ExecContext(ctx, query, args...)
-	return err
+func (r *aiRoleBudgetRepo) ResetDailyUsage(ctx context.Context, role string, periodStart, now time.Time) (bool, error) {
+	query, args := r.dialect.ResetDailyUsage(role, periodStart, now)
+	return r.execReset(ctx, query, args)
 }
 
-func (r *aiRoleBudgetRepo) ResetMonthlyUsage(ctx context.Context, role string) error {
-	query, args := r.dialect.ResetMonthlyUsage(role)
-	_, err := r.db.ExecContext(ctx, query, args...)
-	return err
+func (r *aiRoleBudgetRepo) ResetMonthlyUsage(ctx context.Context, role string, periodStart, now time.Time) (bool, error) {
+	query, args := r.dialect.ResetMonthlyUsage(role, periodStart, now)
+	return r.execReset(ctx, query, args)
+}
+
+// execReset 执行带周期条件的清零，按影响行数说这次是否清了
+func (r *aiRoleBudgetRepo) execReset(ctx context.Context, query string, args []any) (bool, error) {
+	res, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
 }
 
 var _ database.AIRoleBudgetRepository = (*aiRoleBudgetRepo)(nil)

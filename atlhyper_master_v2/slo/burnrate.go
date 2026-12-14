@@ -10,6 +10,8 @@ package slo
 
 import (
 	"math"
+	"math/big"
+	"strconv"
 	"time"
 
 	slomodel "AtlHyper/model_v3/slo"
@@ -85,8 +87,7 @@ func CalculateBurnRate(errorRate, targetAvailability float64) float64 {
 // CalculateErrorBudget 按事件计数算预算。
 // totalRequests 为 0 时返回满预算 —— 没有流量不等于出了问题。
 func CalculateErrorBudget(totalRequests, badRequests int64, targetAvailability float64) ErrorBudget {
-	allowedRatio := (100 - targetAvailability) / 100
-	allowed := int64(math.Floor(float64(totalRequests) * allowedRatio))
+	allowed := allowedBadEvents(totalRequests, targetAvailability)
 
 	b := ErrorBudget{
 		AllowedEvents:  allowed,
@@ -108,6 +109,27 @@ func CalculateErrorBudget(totalRequests, badRequests int64, targetAvailability f
 	}
 	b.RemainingPct = remaining
 	return b
+}
+
+// allowedBadEvents 允许出错的次数：floor(请求数 × (100 − 目标) / 100)，按目标的十进制写法精确计算。
+// 浮点里 100 − 99.9 = 0.0999…，直接相乘再向下取整会在整数边界少一次（1,000 次请求得 0、10,000 次得 9）
+func allowedBadEvents(totalRequests int64, targetAvailability float64) int64 {
+	if totalRequests <= 0 {
+		return 0
+	}
+	target, ok := new(big.Rat).SetString(strconv.FormatFloat(targetAvailability, 'f', -1, 64))
+	if !ok {
+		return 0
+	}
+	hundred := big.NewRat(100, 1)
+	allowed := new(big.Rat).Sub(hundred, target)
+	if allowed.Sign() <= 0 {
+		return 0
+	}
+	allowed.Mul(allowed, new(big.Rat).SetInt64(totalRequests))
+	allowed.Quo(allowed, hundred)
+	// 非负有理数：分子整除分母即向下取整
+	return new(big.Int).Quo(allowed.Num(), allowed.Denom()).Int64()
 }
 
 // burnRateStatus 按窗口阈值判定。1h 窗口只有 crit 一档（超了就该呼叫），

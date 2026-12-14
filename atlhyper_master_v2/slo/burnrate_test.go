@@ -146,3 +146,47 @@ func TestExhaustWindow(t *testing.T) {
 		t.Errorf("没有目标窗口时不给：%q", got)
 	}
 }
+
+// 允许出错次数按十进制的本意算：floor(请求数 × (100 − 目标) / 100)，不因浮点相减少一
+func TestCalculateErrorBudget_AllowedEventsDecimal(t *testing.T) {
+	cases := []struct {
+		target      float64
+		total       int64
+		wantAllowed int64
+	}{
+		{99, 99, 0}, {99, 100, 1}, {99, 150, 1}, {99, 1000, 10}, {99, 10000, 100},
+		{99.5, 199, 0}, {99.5, 200, 1}, {99.5, 1000, 5}, {99.5, 1420, 7},
+		{99.9, 999, 0}, {99.9, 1000, 1}, {99.9, 1001, 1}, {99.9, 3000, 3}, {99.9, 10000, 10},
+		{99.95, 1999, 0}, {99.95, 2000, 1}, {99.95, 10000, 5}, {99.95, 1_000_000, 500},
+		{99.99, 9999, 0}, {99.99, 10000, 1}, {99.99, 100000, 10},
+		{100, 1_000_000, 0},
+		{99.9, 0, 0},
+	}
+	for _, c := range cases {
+		b := CalculateErrorBudget(c.total, 0, c.target)
+		if b.AllowedEvents != c.wantAllowed {
+			t.Errorf("target %v%% requests %d: AllowedEvents = %d, want %d", c.target, c.total, b.AllowedEvents, c.wantAllowed)
+		}
+	}
+}
+
+// 剩余百分比按改正后的允许次数算
+func TestCalculateErrorBudget_RemainingUsesDecimalAllowance(t *testing.T) {
+	cases := []struct {
+		total, bad int64
+		target     float64
+		want       float64
+	}{
+		{10000, 5, 99.9, 50},
+		{1000, 1, 99.9, 0},
+		{1000, 0, 99.9, 100},
+		{1000, 2, 99.9, -100},
+		{10000, 2, 99.95, 60},
+	}
+	for _, c := range cases {
+		b := CalculateErrorBudget(c.total, c.bad, c.target)
+		if !almost(b.RemainingPct, c.want) {
+			t.Errorf("total %d bad %d target %v: RemainingPct = %v, want %v", c.total, c.bad, c.target, b.RemainingPct, c.want)
+		}
+	}
+}

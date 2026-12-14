@@ -26,14 +26,14 @@ func (f *fakeRepo) Get(context.Context, string) (*database.AIRoleBudget, error) 
 	return &copied, f.getErr
 }
 
-func (f *fakeRepo) ResetDailyUsage(context.Context, string) error {
+func (f *fakeRepo) ResetDailyUsage(context.Context, string, time.Time, time.Time) (bool, error) {
 	f.dailyResets++
-	return nil
+	return true, nil
 }
 
-func (f *fakeRepo) ResetMonthlyUsage(context.Context, string) error {
+func (f *fakeRepo) ResetMonthlyUsage(context.Context, string, time.Time, time.Time) (bool, error) {
 	f.monthlyReset++
-	return nil
+	return true, nil
 }
 
 func at(s string) *time.Time {

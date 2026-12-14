@@ -332,7 +332,7 @@ func (s *ClusterSnapshot) PodsOwnedBy(namespace, ownerKind, owner string) (pods 
 	return pods, replicaSets
 }
 
-// PodsSelectedBy 同命名空间里标签满足选择器的 Pod（Service 认 Pod 的规则）；选择器为空时返回 nil：没有选择器的 Service 不指向 Pod
+// PodsSelectedBy 同命名空间里标签满足选择器的 Pod（Service 认 Pod 的规则，见 SelectorMatches）；选择器为空时返回 nil：没有选择器的 Service 不指向 Pod
 func (s *ClusterSnapshot) PodsSelectedBy(namespace string, selector map[string]string) []*Pod {
 	if len(selector) == 0 {
 		return nil
@@ -340,16 +340,22 @@ func (s *ClusterSnapshot) PodsSelectedBy(namespace string, selector map[string]s
 	var out []*Pod
 	for i := range s.Pods {
 		p := &s.Pods[i]
-		if p.Summary.Namespace == namespace && labelsMatch(selector, p.Labels) {
+		if p.Summary.Namespace == namespace && SelectorMatches(selector, p.Labels) {
 			out = append(out, p)
 		}
 	}
 	return out
 }
 
-func labelsMatch(selector, labels map[string]string) bool {
+// SelectorMatches Service 选择器是否选中这组标签（Service 认 Pod 的唯一规则）：与 K8s 的等值选择器相同，
+// 每一项都要求标签里有这个键且值相等，要求的值是空串时也必须有这个键；
+// 空选择器不选任何标签（ServiceSpec：没有选择器的 Service 由外部维护端点，不指向 Pod）
+func SelectorMatches(selector, labels map[string]string) bool {
+	if len(selector) == 0 {
+		return false
+	}
 	for k, v := range selector {
-		if labels[k] != v {
+		if got, ok := labels[k]; !ok || got != v {
 			return false
 		}
 	}

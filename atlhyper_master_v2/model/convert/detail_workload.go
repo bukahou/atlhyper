@@ -40,22 +40,12 @@ func DeploymentDetail(src *cluster.Deployment, snap *cluster.ClusterSnapshot, up
 	}
 }
 
-// servicesSelecting 选中这组 Pod 标签的 Service（选择器的每一项都在标签里）
+// servicesSelecting 选中这组 Pod 标签的 Service（规则见 cluster.SelectorMatches）
 func servicesSelecting(snap *cluster.ClusterSnapshot, namespace string, labels map[string]string) []model.DetailRef {
 	out := []model.DetailRef{}
 	for i := range snap.Services {
 		s := &snap.Services[i]
-		if s.Summary.Namespace != namespace || len(s.Selector) == 0 {
-			continue
-		}
-		match := true
-		for k, v := range s.Selector {
-			if labels[k] != v {
-				match = false
-				break
-			}
-		}
-		if match {
+		if s.Summary.Namespace == namespace && cluster.SelectorMatches(s.Selector, labels) {
 			out = append(out, model.DetailRef{Kind: "service", Namespace: namespace, Name: s.Summary.Name})
 		}
 	}
