@@ -160,22 +160,26 @@ func activeLead(active []*aiops.Incident) *model.ActiveLead {
 	return out
 }
 
-// meanRecovery 已经恢复的事件（已关闭的 + 恢复观察中的）从开始到异常结束的平均秒数（DurationS：恢复观察中的是进入观察期时记下的，
-// 观察期满关闭的沿用它，不含观察期）；还在异常中的不算。没有已恢复的为 nil。口径一并返回
+// meanRecovery 已经恢复的事件（已关闭的 + 恢复观察中的，判断见 aiops.RecoveryOf）从开始到异常结束的平均秒数（DurationS：恢复观察中的是进入观察期时记下的，
+// 观察期满关闭的沿用它，不含观察期）；还在异常中的、失联关闭的（实际何时恢复不知道）不算，各数几起。没有已恢复的为 nil。口径一并返回
 func meanRecovery(list []*aiops.Incident) (*float64, model.RecoveryBasis) {
 	basis := model.RecoveryBasis{WindowDays: 7, Measure: model.RecoveryMeasureToRecovery}
 	var sum float64
 	for _, inc := range list {
+		r := inc.Recovery()
 		switch {
-		case inc.ResolvedAt != nil && inc.DurationS > 0:
-			basis.Closed++
-		case inc.State == aiops.StateRecovery && inc.DurationS > 0:
-			basis.Recovering++
-		case inc.ResolvedAt == nil && inc.State != aiops.StateRecovery:
+		case r.Lost:
+			basis.Lost++
+			continue
+		case !r.Recovered:
 			basis.Ongoing++
 			continue
-		default:
+		case inc.DurationS <= 0:
 			continue
+		case r.Closed:
+			basis.Closed++
+		default:
+			basis.Recovering++
 		}
 		sum += float64(inc.DurationS)
 	}
@@ -187,16 +191,13 @@ func meanRecovery(list []*aiops.Incident) (*float64, model.RecoveryBasis) {
 	return &v, basis
 }
 
-// lastResolved 这些事件里最后一起结束的时刻（异常结束 = 开始 + 持续；不用 ResolvedAt：那是观察期满关闭的时刻，
+// lastResolved 这些事件里最后一起恢复的时刻（异常结束 = 开始 + 持续；不用 ResolvedAt：那是观察期满关闭的时刻，
 // 比异常结束晚一两天，拿它算「已经连续多久没事」会少算）；都没恢复时为 nil。
-// 恢复观察中的事件异常已经结束（持续时长是进入观察期时记下的），同样算；还在异常中的没有结束时刻，不算
+// 恢复观察中的事件异常已经结束（持续时长是进入观察期时记下的），同样算；还在异常中的、失联关闭的（实际何时恢复不知道）不算
 func lastResolved(list []*aiops.Incident) *string {
 	var last time.Time
 	for _, inc := range list {
-		if inc.ResolvedAt == nil && inc.State != aiops.StateRecovery {
-			continue
-		}
-		if end := inc.StartedAt.Add(time.Duration(inc.DurationS) * time.Second); end.After(last) {
+		if end := inc.Recovery().End; end.After(last) {
 			last = end
 		}
 	}

@@ -76,7 +76,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
       },
     );
   const exportMd = () => {
-    const md = postmortemMarkdown(p, { subject: incident.subjectName, severity: incident.severityLabel, started: shortDateTime(incident.startedAt, new Date()), duration }, s);
+    const md = postmortemMarkdown(p, { subject: incident.subjectName, severity: incident.severityLabel, started: shortDateTime(incident.startedAt, new Date()), duration, stamp: (iso) => shortDateTime(iso, new Date()) }, s);
     const url = URL.createObjectURL(new Blob([md], { type: "text/markdown;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
@@ -106,7 +106,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
             <div key={k} className="pm-time">
               <span className="mut2">{s.times[k]}</span>
               <b className="num">{v == null ? s.unknown : duration(v)}</b>
-              <small className="mut2">{s.timesHint[k]}</small>
+              <small className="mut2">{k === "recover" && p.times.lostClosedAt ? fill(s.recoverLost, { at: shortDateTime(p.times.lostClosedAt, new Date()) }) : s.timesHint[k]}</small>
             </div>
           );
         })}

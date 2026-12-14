@@ -73,6 +73,9 @@ type PostmortemTimes struct {
 	AckSeconds *int64 `json:"ackSeconds"`
 	// RecoverSeconds 恢复：开立 → 进入恢复观察
 	RecoverSeconds *int64 `json:"recoverSeconds"`
+	// LostClosedAt 事件因失联（主体长时间没有数据）而关闭的时刻（UTC 的 RFC 3339）：这时 RecoverSeconds 为 null，实际何时恢复不知道；
+	// 其余为 null
+	LostClosedAt *string `json:"lostClosedAt"`
 }
 
 // PostmortemSections 正文

@@ -8,18 +8,21 @@ import { fill } from "@/ui/format/template";
 export interface OwnerCopy {
   none: string;
   selfRecovered: string;
+  /** 没人认领、因失联关闭的（关闭不等于恢复） */
+  lostClosed: string;
   planRecovered: string;
   planRecoveredHidden: string;
   atlhyper: string;
   namesSep: string;
 }
 
-/** 没人认领时处理人一栏的那句：按方案恢复（谁批准了几份）/ 自己恢复的 / 没人认领 */
+/** 没人认领时处理人一栏的那句：按方案恢复（谁批准了几份）/ 自己恢复的 / 因失联关闭的 / 没人认领 */
 export function recoveredText(status: Incident["ownerStatus"], rec: Incident["planRecovery"], copy: OwnerCopy): string {
   if (status === "plan_recovered" && rec) {
     const names = [...rec.approvedBy, ...(rec.auto ? [copy.atlhyper] : [])];
     return names.length > 0 ? fill(copy.planRecovered, { names: names.join(copy.namesSep), n: rec.plans }) : fill(copy.planRecoveredHidden, { n: rec.plans });
   }
+  if (status === "lost_closed") return copy.lostClosed;
   return status === "self_recovered" ? copy.selfRecovered : copy.none;
 }
 

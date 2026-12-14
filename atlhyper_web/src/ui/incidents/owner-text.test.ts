@@ -4,6 +4,7 @@ import { planTimelineText, recoveredText } from "./owner-text";
 const owner = {
   none: "没人认领",
   selfRecovered: "自己恢复的（没人认领）",
+  lostClosed: "没人认领，因失联关闭（不知道有没有恢复）",
   planRecovered: "按方案恢复：{names} 批准了 {n} 份方案",
   planRecoveredHidden: "按方案恢复：{n} 份方案达标",
   atlhyper: "AtlHyper",
@@ -23,6 +24,9 @@ describe("recoveredText", () => {
     expect(recoveredText("plan_recovered", { plans: 2, approvedBy: ["bukahou"], auto: false }, owner)).toBe("按方案恢复：bukahou 批准了 2 份方案");
     expect(recoveredText("plan_recovered", { plans: 3, approvedBy: ["alice", "bob"], auto: true }, owner)).toBe("按方案恢复：alice、bob、AtlHyper 批准了 3 份方案");
     expect(recoveredText("plan_recovered", { plans: 2, approvedBy: [], auto: false }, owner)).toBe("按方案恢复：2 份方案达标");
+  });
+  it("没人认领、因失联关闭的：不说自己恢复的", () => {
+    expect(recoveredText("lost_closed", null, owner)).toBe("没人认领，因失联关闭（不知道有没有恢复）");
   });
   it("其余照旧", () => {
     expect(recoveredText("self_recovered", null, owner)).toBe("自己恢复的（没人认领）");

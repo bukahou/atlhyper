@@ -86,7 +86,7 @@ func (s *Service) Update(ctx context.Context, incidentID string, upd model.Postm
 	if err != nil {
 		return nil, err
 	}
-	if !recovered(d.State) || row.Status == model.PostmortemConfirmed {
+	if !ended(d.State) || row.Status == model.PostmortemConfirmed {
 		return nil, model.ErrPostmortemState
 	}
 	if err := s.checkOwners(ctx, upd.ActionItems); err != nil {
@@ -108,7 +108,7 @@ func (s *Service) Confirm(ctx context.Context, incidentID, actor string) (*model
 	if err != nil {
 		return nil, err
 	}
-	if !recovered(d.State) || row.Status == model.PostmortemConfirmed {
+	if !ended(d.State) || row.Status == model.PostmortemConfirmed {
 		return nil, model.ErrPostmortemState
 	}
 	times, err := s.times(ctx, d)
@@ -133,7 +133,7 @@ func (s *Service) Skip(ctx context.Context, incidentID, actor string) (*model.Po
 	if err != nil {
 		return nil, err
 	}
-	if !recovered(d.State) || row.Status == model.PostmortemConfirmed {
+	if !ended(d.State) || row.Status == model.PostmortemConfirmed {
 		return nil, model.ErrPostmortemState
 	}
 	row.Status, row.UpdatedAt = model.PostmortemSkipped, s.now().UTC()
@@ -163,7 +163,7 @@ func (s *Service) load(ctx context.Context, incidentID string) (*aiops.IncidentD
 
 func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *database.IncidentPostmortem) (*model.Postmortem, error) {
 	out := &model.Postmortem{IncidentID: d.ID, ClusterID: d.ClusterID, Status: row.Status, Required: model.PostmortemRequired(d.Severity),
-		Ready: recovered(d.State), ActionItems: []model.PostmortemActionItem{}, DraftError: row.DraftError, ConfirmedBy: row.ConfirmedBy,
+		Ready: ended(d.State), ActionItems: []model.PostmortemActionItem{}, DraftError: row.DraftError, ConfirmedBy: row.ConfirmedBy,
 		UpdatedAt: row.UpdatedAt.UTC().Format(time.RFC3339)}
 	out.Sections.Improvements = []string{}
 	if g := d.CoGroup; g != nil && !g.Representative {

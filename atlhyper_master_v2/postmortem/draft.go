@@ -19,7 +19,7 @@ func (s *Service) Draft(ctx context.Context, incidentID string, by toolbase.Acto
 	if err != nil {
 		return nil, err
 	}
-	if !recovered(d.State) || row.Status == model.PostmortemConfirmed {
+	if !ended(d.State) || row.Status == model.PostmortemConfirmed {
 		return nil, model.ErrPostmortemState
 	}
 	if !s.startDraft(incidentID, &by) {

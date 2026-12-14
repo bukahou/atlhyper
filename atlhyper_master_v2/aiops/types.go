@@ -727,6 +727,8 @@ const (
 	OwnerUnclaimed     = "unclaimed"
 	OwnerPlanRecovered = "plan_recovered"
 	OwnerSelfRecovered = "self_recovered"
+	// OwnerLostClosed 没人认领、因失联关闭（ClosedLost）：关闭不等于恢复，不说自己恢复的
+	OwnerLostClosed = "lost_closed"
 )
 
 // IncidentPlanRecovery 没人认领、按方案恢复的事件：达标的方案几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 按白名单自己执行的

@@ -134,7 +134,8 @@ const (
 	CodeTraceShape   = "trace.shape"   // {durationMs, spans, services}：整条链路多长、几段、经过几个服务
 	// 事件页
 	CodeIncidentsActive    = "incidents.active"     // {count, subject}：进行中几起、最早的那起的主体
-	CodeIncidentsCalm      = "incidents.calm"       // {count}：没有进行中的，最近 7 天几起
+	CodeIncidentsCalm      = "incidents.calm"       // {count}：没有进行中的，最近 7 天几起（都已恢复）
+	CodeIncidentsCalmLost  = "incidents.calm_lost"  // {count, lost}：没有进行中的，最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
 	CodeIncidentsQuietWeek = "incidents.quiet_week" // {}：最近 7 天没有事件
 	CodeIncidentsMTTR      = "incidents.mttr"       // {count, mttrSeconds}：已恢复的几起、从开始到进入恢复观察的平均秒数
 	CodeIncidentsRecurring = "incidents.recurring"  // {name, count}：30 天内出事最多的主体（≥ 2 次才提）
@@ -160,11 +161,12 @@ const (
 	CodeBriefIncidentInvestigation = "brief.incident_investigation" // {statement}：调查定的根因（大模型写的话，只给有 ai.analyze 的人）
 	// CodeBriefIncidentInvestigationEarlier {statement, at}：调查定的根因，但这份结论早于这一轮的起点（at 为结论的时刻），这一轮还没有结论
 	CodeBriefIncidentInvestigationEarlier = "brief.incident_investigation_earlier"
-	CodeBriefIncidentsUnknown             = "brief.incidents_unknown" // {}：读不到事件汇总，不知道有没有事件
-	CodeBriefIngressStatus                = "brief.ingress_status"    // {healthy, total, span}：按目标窗口（span，各入口不同时为 mixed）判得出的入口里几个达标
-	CodeBriefRecentIncidents              = "brief.recent_incidents"  // {count}：最近 7 天几起（都已恢复）
-	CodeBriefQuietWeek                    = "brief.quiet_week"        // {}
-	CodeBriefTightestNode                 = "brief.tightest_node"     // {node, pct}：内存用得最多的节点
+	CodeBriefIncidentsUnknown             = "brief.incidents_unknown"     // {}：读不到事件汇总，不知道有没有事件
+	CodeBriefIngressStatus                = "brief.ingress_status"        // {healthy, total, span}：按目标窗口（span，各入口不同时为 mixed）判得出的入口里几个达标
+	CodeBriefRecentIncidents              = "brief.recent_incidents"      // {count}：最近 7 天几起（都已恢复）
+	CodeBriefRecentIncidentsLost          = "brief.recent_incidents_lost" // {count, lost}：最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
+	CodeBriefQuietWeek                    = "brief.quiet_week"            // {}
+	CodeBriefTightestNode                 = "brief.tightest_node"         // {node, pct}：内存用得最多的节点
 	// 总览四个数下面那句
 	CodeKPISteady   = "kpi.steady"    // {}
 	CodeKPIUp       = "kpi.up"        // {pct}：最近 5 分钟比 1 小时平均高多少
@@ -448,11 +450,11 @@ func AllCodes() []string {
 		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
-		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,
+		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsCalmLost, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,
 		CodeBriefIncidentRoot, CodeBriefIncidentSignal, CodeBriefIncidentPlain, CodeBriefIncidentGroup, CodeBriefIncidentCoGroup, CodeBriefCalm, CodeBriefCalmPlain, CodeBriefCalmAnomalies, CodeBriefCalmIngress,
 		CodeBriefIncidentMembers, CodeBriefIncidentRestarts, CodeBriefIncidentMore, CodeBriefIncidentClearing, CodeBriefIngressStatus,
 		CodeBriefIncidentInvestigation, CodeBriefIncidentInvestigationEarlier, CodeBriefIncidentsUnknown,
-		CodeBriefRecentIncidents, CodeBriefQuietWeek, CodeBriefTightestNode,
+		CodeBriefRecentIncidents, CodeBriefRecentIncidentsLost, CodeBriefQuietWeek, CodeBriefTightestNode,
 		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData, CodeKPIRiskUp, CodeKPIRiskDown,
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,

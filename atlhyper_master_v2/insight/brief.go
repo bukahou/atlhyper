@@ -272,9 +272,13 @@ func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiop
 	}
 	if ov != nil {
 		out.Since = ov.LastResolvedAt
-		if ov.Last7d > 0 {
+		switch {
+		case ov.Last7d > 0 && ov.MTTR.Lost > 0:
+			// 有失联关闭的：不说「都已恢复」（关闭不等于恢复，aiops.ClosedLost）
+			out.Body = append(out.Body, model.NewPhrase(CodeBriefRecentIncidentsLost, map[string]any{"count": ov.Last7d, "lost": ov.MTTR.Lost}))
+		case ov.Last7d > 0:
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefRecentIncidents, map[string]any{"count": ov.Last7d}))
-		} else {
+		default:
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefQuietWeek, nil))
 		}
 	}

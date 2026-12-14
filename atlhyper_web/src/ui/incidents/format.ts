@@ -44,3 +44,9 @@ export function delayLabel(seconds: number, u: { s: string; ms: string; m: strin
   const m = Math.floor((s % 3600) / 60);
   return m === 0 ? fill(u.hOnly, { h }) : fill(u.h, { h, m });
 }
+
+/** 事件「现在」那一格：因失联关闭的（后端给的关闭原因 stale）写失联关闭，不写已恢复（关闭不等于恢复）；其余按状态 */
+export function incidentStateText(x: { state: string; closeReason?: string | null }, copy: { state: Record<string, string>; stateLost: string }): string {
+  if (x.closeReason === "stale") return copy.stateLost;
+  return copy.state[x.state] ?? x.state;
+}

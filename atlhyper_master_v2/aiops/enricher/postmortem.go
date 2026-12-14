@@ -10,10 +10,12 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -131,8 +133,7 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 		Agent:        apm.GenAIAgentPostmortem,
 		IncidentID:   incidentID,
 		SystemPrompt: prompts.BuildPostmortemPrompt(model.MaxPostmortemItems, ai.MaxToolCallsPerRound, PostmortemToolName),
-		UserPrompt: e.forModel(prompts.BuildPostmortemUserPrompt(ev.promptContext(0), prompts.PostmortemTimes{
-			Detect: times.DetectSeconds, Notify: times.NotifySeconds, Ack: times.AckSeconds, Recover: times.RecoverSeconds}, findings, e.notifyPolicyLines(ctx, ev.incident.ClusterID, ev.incident.Severity)) +
+		UserPrompt: e.forModel(prompts.BuildPostmortemUserPrompt(ev.promptContext(0), e.postmortemTimes(times), findings, e.notifyPolicyLines(ctx, ev.incident.ClusterID, ev.incident.Severity)) +
 			e.writingLanguageLine(ctx)),
 		MaxRounds: postmortemMaxRounds,
 		Allow:     e.analysisAllow,
@@ -150,6 +151,19 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 		return nil, fmt.Errorf("%w：没有交复盘稿（%d 次工具调用）", ai.ErrNoReport, result.ToolCalls)
 	}
 	return &model.DraftedPostmortem{Sections: got.Sections, ActionItems: got.items(), Model: result.Model}, nil
+}
+
+// postmortemTimes 四个时间交给模型的写法：失联关闭的时刻按显示时区写
+func (e *Enricher) postmortemTimes(times model.PostmortemTimes) prompts.PostmortemTimes {
+	out := prompts.PostmortemTimes{Detect: times.DetectSeconds, Notify: times.NotifySeconds, Ack: times.AckSeconds, Recover: times.RecoverSeconds}
+	if times.LostClosedAt != nil {
+		if at, err := time.Parse(time.RFC3339, *times.LostClosedAt); err == nil {
+			out.LostClosedAt = modeltime.Stamp(at, e.displayZone())
+		} else {
+			out.LostClosedAt = *times.LostClosedAt
+		}
+	}
+	return out
 }
 
 // notifyPolicyLines 这起事件适用的通知策略；没接上或读不到时为 nil（用户消息里写明读不到）

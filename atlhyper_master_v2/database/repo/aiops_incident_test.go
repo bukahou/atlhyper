@@ -281,3 +281,24 @@ func TestIncidentStats_ActiveExcludesRecoveryAndTopGroupsBySubject(t *testing.T)
 		t.Errorf("期望按主体归并且 api 居首（2 次），实际 %+v", top)
 	}
 }
+
+// 统计接口的平均修复时间不含失联关闭的（关闭时刻不是恢复时刻）；对照：观察期满关闭的照算
+func TestIncidentStats_MTTRExcludesLostClosed(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	storeSubjectIncident(t, db, "inc-1", "c1", "shop/deployment/api", "low")
+	storeSubjectIncident(t, db, "inc-2", "c1", "shop/deployment/web", "low")
+	if err := db.AIOpsIncident.Resolve(ctx, "inc-1", incidentStartedAt.Add(10*time.Minute), "recovered"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AIOpsIncident.Resolve(ctx, "inc-2", incidentStartedAt.Add(9*time.Hour), "stale"); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := db.AIOpsIncident.GetIncidentStats(ctx, "c1", incidentStartedAt.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.MTTR != 600 {
+		t.Errorf("只算观察期满关闭的 600 秒，实际 %v", stats.MTTR)
+	}
+}
