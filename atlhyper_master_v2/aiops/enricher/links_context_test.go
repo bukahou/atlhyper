@@ -46,7 +46,7 @@ func (f fakeLinks) IncidentLinks(_ context.Context, _, incidentID string) (*aiop
 	return f.root[incidentID], f.impacted[incidentID]
 }
 
-// perIncidentReports 按事件号给报告
+// perIncidentReports 按事件号给调查记录
 type perIncidentReports struct {
 	historyReportRepo
 	of map[string][]*database.AIReport
