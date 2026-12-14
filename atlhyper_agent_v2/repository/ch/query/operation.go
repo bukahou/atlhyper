@@ -71,6 +71,22 @@ func peerExpr() string {
 		svc + " != '', " + svc + ", " + addr + " != '', " + addr + ", " + spanAttrExpr(apm.AttrDBSystem) + "), '')"
 }
 
+// peerServiceExpr 调用一侧：埋点写明的被调服务名（peer.service）
+func peerServiceExpr() string { return spanAttrExpr(apm.AttrPeerService) }
+
+// peerHostExpr 调用一侧：被调方的主机。server.address（旧 net.peer.name），没有时取 url.full（旧 http.url）里的主机
+func peerHostExpr() string {
+	addr := spanAttrExpr(apm.AttrServerAddress)
+	return "if(" + addr + " != '', " + addr + ", domain(" + spanAttrExpr(apm.AttrURLFull) + "))"
+}
+
+// peerPortExpr 调用一侧：被调方的端口（与 peerHostExpr 取自同一处）；没写时为空串
+func peerPortExpr() string {
+	full := spanAttrExpr(apm.AttrURLFull)
+	return "if(" + spanAttrExpr(apm.AttrServerAddress) + " != '', " + spanAttrExpr(apm.AttrServerPort) +
+		", if(port(" + full + ") > 0, toString(port(" + full + ")), ''))"
+}
+
 // httpStatusExpr HTTP 状态码（字符串；没有为空串）
 func httpStatusExpr() string { return spanAttrExpr(apm.AttrHTTPStatus) }
 

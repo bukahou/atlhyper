@@ -469,20 +469,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	}
 
 	// 节点: 所有服务
-	serviceQuery := fmt.Sprintf(`
-		SELECT ServiceName,
-		       `+serviceNamespaceExpr("")+` AS ns,
-		       count() / %d AS rps,
-		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
-		       quantiles(0.95, 0.99)(Duration) AS qs,
-		       qs[1] / 1e6 AS p95Ms,
-		       qs[2] / 1e6 AS p99Ms,
-		       sum(Duration) AS totalNs
-		FROM otel_traces
-		WHERE %s
-		GROUP BY ServiceName, ns
-	`, sec, svcWhere)
-	svcRows, err := r.client.Query(ctx, serviceQuery, timeArgs...)
+	svcRows, err := r.client.Query(ctx, topologyNodesQuery(sec, svcWhere), timeArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("topology nodes: %w", err)
 	}
@@ -539,21 +526,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	edgeArgs = append(edgeArgs, timeArgs...)
 	edgeArgs = append(edgeArgs, timeArgs...)
 
-	edgeQuery := fmt.Sprintf(`
-		SELECT concat(`+serviceNamespaceExpr("t1")+`, '/', t1.ServiceName) AS source,
-		       concat(`+serviceNamespaceExpr("t2")+`, '/', t2.ServiceName) AS target,
-		       count() AS callCount,
-		       avg(t2.Duration) / 1e6 AS avgMs,
-		       quantile(0.95)(t2.Duration) / 1e6 AS p95Ms,
-		       countIf(t2.StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate,
-		       sum(t2.Duration) AS childNs
-		FROM otel_traces t1
-		JOIN otel_traces t2 ON t1.SpanId = t2.ParentSpanId AND t1.TraceId = t2.TraceId
-		WHERE %s
-		GROUP BY source, target
-	`, edgeWhere)
-
-	edgeRows, err := r.client.Query(ctx, edgeQuery, edgeArgs...)
+	edgeRows, err := r.client.Query(ctx, topologyEdgesQuery(edgeWhere), edgeArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("拓扑边查询: %w", err)
 	}
@@ -584,76 +557,37 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		edges = []apm.TopologyEdge{}
 	}
 
-	// DB 节点: 从 CLIENT span 中提取数据库调用
-	dbWhere := "SpanKind = " + apm.SQLSpanKindClient + " AND " + spanAttrExpr(apm.AttrDBSystem) + " != ''"
-	for _, c := range timeConds {
-		dbWhere += " AND " + c
-	}
-
-	dbQuery := fmt.Sprintf(`
-		SELECT ServiceName,
-		       `+serviceNamespaceExpr("")+` AS ns,
-		       `+spanAttrExpr(apm.AttrDBSystem)+` AS dbSystem,
-		       `+spanAttrExpr(apm.AttrDBNamespace)+` AS dbName,
-		       count() AS callCount,
-		       avg(Duration) / 1e6 AS avgMs,
-		       quantiles(0.95, 0.99)(Duration) AS qs,
-		       qs[1] / 1e6 AS p95Ms,
-		       qs[2] / 1e6 AS p99Ms,
-		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate,
-		       sum(Duration) AS childNs
-		FROM otel_traces
-		WHERE %s
-		GROUP BY ServiceName, ns, dbSystem, dbName
-	`, dbWhere)
-
-	dbRows, err := r.client.Query(ctx, dbQuery, timeArgs...)
+	// 调用一侧的段（一次扫描）：数据库调用成数据库节点与服务 → 数据库的边，其余成调用一侧的边（CallerEdges）
+	topo := &apm.Topology{CallerEdges: []apm.CallerEdge{}}
+	clientRows, err := r.client.Query(ctx, topologyClientQuery(timeConds), timeArgs...)
 	if err != nil {
-		// 数据库节点取不到时服务之间的图照样返回，但要留痕
-		skips.add(fmt.Errorf("拓扑数据库节点查询: %w", err))
+		// 取不到时服务之间的图照样返回（只有被调方记的边、没有数据库节点），但要留痕；CallerSide 为 false
+		skips.add(fmt.Errorf("拓扑调用一侧的查询: %w", err))
 	} else {
-		defer dbRows.Close()
-		dbNodeSet := make(map[string]bool)
-		for dbRows.Next() {
-			var svcName, svcNs, dbSystem, dbName string
-			var callCount int64
-			var avgMs, p95Ms, p99Ms, errorRate, childNs float64
-			var qs []float64
-			if err := dbRows.Scan(&svcName, &svcNs, &dbSystem, &dbName, &callCount, &avgMs, &qs, &p95Ms, &p99Ms, &errorRate, &childNs); err != nil {
+		defer clientRows.Close()
+		var rows []clientRow
+		for clientRows.Next() {
+			if len(rows) == maxCallerEdgeRows {
+				topo.CallerEdgesTruncated = true
+				break
+			}
+			var c clientRow
+			if err := clientRows.Scan(&c.service, &c.ns, &c.dbSystem, &c.dbName, &c.peerService, &c.peerHost, &c.peerPort,
+				&c.calls, &c.errAll, &c.failures, &c.p95Ms, &c.p99Ms, &c.durNs); err != nil {
 				skips.add(err)
 				continue
 			}
-			// 创建 DB 节点
-			dbID := dbSystem + ":" + dbName
-			if !dbNodeSet[dbID] {
-				dbNodeSet[dbID] = true
-				successRate := 1 - errorRate
-				nodes = append(nodes, apm.TopologyNode{
-					Id:          dbID,
-					Name:        dbID,
-					Type:        "database",
-					RPS:         roundRPS(float64(callCount) / float64(sec)),
-					SuccessRate: roundTo(successRate, 4),
-					P95Ms:       roundTo(p95Ms, 2),
-					P99Ms:       roundTo(p99Ms, 2),
-					Status:      nodeStatus(successRate),
-				})
-			}
-			// 创建 service → DB 边
-			svcID := svcNs + "/" + svcName
-			if nodeSet[svcID] {
-				edges = append(edges, apm.TopologyEdge{
-					Source:       svcID,
-					Target:       dbID,
-					CallCount:    callCount,
-					RPS:          roundRPS(float64(callCount) / float64(sec)),
-					AvgMs:        roundTo(avgMs, 2),
-					P95Ms:        roundTo(p95Ms, 2),
-					ErrorRate:    roundTo(errorRate, 4),
-					TimeSharePct: timeSharePct(childNs, ownNs[svcID]),
-				})
-			}
+			rows = append(rows, c)
 		}
+		if err := clientRows.Err(); err != nil {
+			skips.add(fmt.Errorf("拓扑调用一侧的查询: %w", err))
+		} else {
+			topo.CallerSide = true
+		}
+		dbNodes, dbEdges, callerEdges := foldClientRows(rows, nodeSet, ownNs, sec)
+		nodes = append(nodes, dbNodes...)
+		edges = append(edges, dbEdges...)
+		topo.CallerEdges = callerEdges
 	}
 
 	// 排序节点
@@ -661,7 +595,122 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		return nodes[i].Name < nodes[j].Name
 	})
 
-	return &apm.Topology{Nodes: nodes, Edges: edges}, nil
+	topo.Nodes, topo.Edges = nodes, edges
+	return topo, nil
+}
+
+// topologyNodesQuery 拓扑的服务节点：服务端的段按命名空间、服务名聚合
+func topologyNodesQuery(sec int64, where string) string {
+	return fmt.Sprintf(`
+		SELECT ServiceName,
+		       `+serviceNamespaceExpr("")+` AS ns,
+		       count() / %d AS rps,
+		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
+		       quantiles(0.95, 0.99)(Duration) AS qs,
+		       qs[1] / 1e6 AS p95Ms,
+		       qs[2] / 1e6 AS p99Ms,
+		       sum(Duration) AS totalNs
+		FROM otel_traces
+		WHERE %s
+		GROUP BY ServiceName, ns
+	`, sec, where)
+}
+
+// topologyEdgesQuery 服务之间的边（被调方的视角）：父段 JOIN 子段，两端按命名空间/服务名，数取子段
+func topologyEdgesQuery(where string) string {
+	return fmt.Sprintf(`
+		SELECT concat(`+serviceNamespaceExpr("t1")+`, '/', t1.ServiceName) AS source,
+		       concat(`+serviceNamespaceExpr("t2")+`, '/', t2.ServiceName) AS target,
+		       count() AS callCount,
+		       avg(t2.Duration) / 1e6 AS avgMs,
+		       quantile(0.95)(t2.Duration) / 1e6 AS p95Ms,
+		       countIf(t2.StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate,
+		       sum(t2.Duration) AS childNs
+		FROM otel_traces t1
+		JOIN otel_traces t2 ON t1.SpanId = t2.ParentSpanId AND t1.TraceId = t2.TraceId
+		WHERE %s
+		GROUP BY source, target
+	`, where)
+}
+
+// maxCallerEdgeRows 调用一侧的查询最多读多少行（按调用次数从多到少；dev / prod 共用 ClickHouse）
+const maxCallerEdgeRows = 2000
+
+// topologyClientQuery 调用一侧的段按（调用方的命名空间、服务名，数据库种类与库名，对端的 peer.service、主机、端口）一次扫描聚合。
+// 数据库调用只按数据库分组（对端几列为空），别的调用只按对端分组（数据库两列为空），各组的分位数都是精确的。
+// 失败数两种：errAll 是标了出错的（数据库的错误率照旧按它），failures 是不算调用方的问题的（与服务的错误率同一条规则）。
+// 按调用次数从多到少，多取一行看是否到了上限
+func topologyClientQuery(timeConds []string) string {
+	db := spanAttrExpr(apm.AttrDBSystem)
+	q := "quantiles(0.95, 0.99)(Duration)"
+	return fmt.Sprintf(`
+		SELECT ServiceName,
+		       `+serviceNamespaceExpr("")+` AS ns,
+		       `+db+` AS dbSystem,
+		       if(dbSystem != '', `+spanAttrExpr(apm.AttrDBNamespace)+`, '') AS dbName,
+		       if(dbSystem = '', `+peerServiceExpr()+`, '') AS peerService,
+		       if(dbSystem = '', `+peerHostExpr()+`, '') AS peerHost,
+		       if(dbSystem = '', `+peerPortExpr()+`, '') AS peerPort,
+		       count() AS calls,
+		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) AS errAll,
+		       countIf(`+serverFailureCond()+`) AS failures,
+		       arrayElement(`+q+`, 1) / 1e6 AS p95Ms,
+		       arrayElement(`+q+`, 2) / 1e6 AS p99Ms,
+		       toFloat64(sum(Duration)) AS durNs
+		FROM otel_traces
+		WHERE SpanKind = `+apm.SQLSpanKindClient+` AND %s
+		GROUP BY ServiceName, ns, dbSystem, dbName, peerService, peerHost, peerPort
+		ORDER BY calls DESC
+		LIMIT %d
+	`, strings.Join(timeConds, " AND "), maxCallerEdgeRows+1)
+}
+
+// clientRow topologyClientQuery 的一行
+type clientRow struct {
+	service, ns, dbSystem, dbName, peerService, peerHost, peerPort string
+	calls, errAll, failures                                     uint64
+	p95Ms, p99Ms, durNs                                         float64
+}
+
+// foldClientRows 调用一侧的各组 → 数据库节点（一个库一个，取调用最多的那组的数）、服务 → 数据库的边（调用方是拓扑里的服务时）、调用一侧的边。
+// ownNs 是各服务服务端段的时长之和（时间占比的分母），sec 是时间窗的秒数
+func foldClientRows(rows []clientRow, nodeSet map[string]bool, ownNs map[string]float64, sec int64) (dbNodes []apm.TopologyNode, dbEdges []apm.TopologyEdge, callerEdges []apm.CallerEdge) {
+	callerEdges = []apm.CallerEdge{}
+	dbNodeSet := map[string]bool{}
+	for _, c := range rows {
+		if c.calls == 0 {
+			continue
+		}
+		calls := int64(c.calls)
+		rps := roundRPS(float64(calls) / float64(sec))
+		svcID := c.ns + "/" + c.service
+		if c.dbSystem == "" {
+			callerEdges = append(callerEdges, apm.CallerEdge{
+				Namespace: c.ns, Service: c.service, PeerService: c.peerService, PeerHost: c.peerHost, PeerPort: c.peerPort,
+				Calls: calls, Errors: int64(c.failures), RPS: rps, P95Ms: roundTo(c.p95Ms, 2), DurationNs: c.durNs,
+				TimeSharePct: timeSharePct(c.durNs, ownNs[svcID]),
+			})
+			continue
+		}
+		errorRate := float64(c.errAll) / float64(calls)
+		dbID := c.dbSystem + ":" + c.dbName
+		if !dbNodeSet[dbID] {
+			dbNodeSet[dbID] = true
+			successRate := 1 - errorRate
+			dbNodes = append(dbNodes, apm.TopologyNode{
+				Id: dbID, Name: dbID, Type: "database", RPS: rps,
+				SuccessRate: roundTo(successRate, 4), P95Ms: roundTo(c.p95Ms, 2), P99Ms: roundTo(c.p99Ms, 2), Status: nodeStatus(successRate),
+			})
+		}
+		if nodeSet[svcID] {
+			dbEdges = append(dbEdges, apm.TopologyEdge{
+				Source: svcID, Target: dbID, CallCount: calls, RPS: rps,
+				AvgMs: roundTo(c.durNs/float64(calls)/1e6, 2), P95Ms: roundTo(c.p95Ms, 2), ErrorRate: roundTo(errorRate, 4),
+				TimeSharePct: timeSharePct(c.durNs, ownNs[svcID]),
+			})
+		}
+	}
+	return dbNodes, dbEdges, callerEdges
 }
 
 // timeSharePct 下游时长之和占调用方服务端时长之和的百分比（0–100，保留一位小数）；调用方没有服务端时长时为 0
