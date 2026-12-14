@@ -414,7 +414,6 @@ interface AIOpsTranslations {
   nodeDetail: string;
   upstream: string;
   downstream: string;
-  causalChain: string;
   causalTree: string;
   propagation: string;
   selectNode: string;

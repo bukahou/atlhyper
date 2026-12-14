@@ -5,7 +5,6 @@ package core
 import (
 	"context"
 	"fmt"
-	"sort"
 	"sync"
 	"time"
 
@@ -314,24 +313,6 @@ func (e *engine) GetEntityRisk(clusterID, entityKey string) *aiops.EntityRiskDet
 	// 获取传播路径
 	propagation := e.scorer.GetPropagationPaths(clusterID, entityKey)
 
-	// 构建因果链（按时间排序）
-	var causalChain []*aiops.CausalEntry
-	e.anomalyMu.RLock()
-	for _, a := range e.anomalyCache[clusterID] {
-		if a.IsAnomaly {
-			causalChain = append(causalChain, &aiops.CausalEntry{
-				EntityKey:  a.EntityKey,
-				MetricName: a.MetricName,
-				Deviation:  a.Deviation,
-				DetectedAt: a.DetectedAt,
-			})
-		}
-	}
-	e.anomalyMu.RUnlock()
-	sort.Slice(causalChain, func(i, j int) bool {
-		return causalChain[i].DetectedAt < causalChain[j].DetectedAt
-	})
-
 	// 构建因果树：以查询实体为中心，BFS 依赖图，收集关联异常实体
 	causalTree := e.buildCausalTree(clusterID, entityKey)
 
@@ -339,7 +320,6 @@ func (e *engine) GetEntityRisk(clusterID, entityKey string) *aiops.EntityRiskDet
 		EntityRisk:  *entityRisk,
 		Metrics:     metrics,
 		Propagation: propagation,
-		CausalChain: causalChain,
 		CausalTree:  causalTree,
 	}
 }
