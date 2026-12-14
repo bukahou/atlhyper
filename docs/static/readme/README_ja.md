@@ -6,94 +6,136 @@
 
 ---
 
-AtlHyper は AI 時代の次世代 SRE プラットフォームです。Master-Agent アーキテクチャを採用し、マルチクラスター Kubernetes 環境を管理します。四信号ドメインのフルスタックオブザーバビリティ（Metrics / APM / Logs / SLO）、アルゴリズム駆動の AIOps エンジン、AI アシスタント運用を提供し、「システム動作認知モデル」を構築してシステムが自らを理解できるようにすることを目指しています。
+AtlHyper は Kubernetes 向けの SRE プラットフォームです。1 つまたは複数のクラスターを見守り、メトリクス・トレース・ログ・SLO・変更・Kubernetes の状態を、障害チェーン付きのインシデントにまとめます。AI モデルに調査させ、人が承認する変更を提案させることもできます。
+
+解決したいのはよくある問題です。これらのシグナルは普通ばらばらのツールにあり、障害のときにそれをつなぎ合わせるのは当番の人の仕事になっています。AtlHyper はすべてのシグナルを同じ対象（入口・サービス・Pod・ノード）に結び付け、対象同士の依存グラフを持ち、どの問題が最初に起き、何に影響したかを割り出します。
+
+構成は Master–Agent です。Master が 1 つで状態・API・Web 画面を受け持ち、クラスターごとに 1 つの Agent がデータを集めてコマンドを実行します。
 
 ---
 
 ## 機能
 
-- **マルチクラスター管理** — 単一のダッシュボードで複数の Kubernetes クラスターを管理、Agent 自動登録
-- **リアルタイム監視** — Pod、Node、Deployment など 21 種類の K8s リソースのリアルタイムステータスとメトリクス可視化
-- **四信号ドメインオブザーバビリティ** — ClickHouse + OTel Collector ベースの Metrics / APM / Logs / SLO フルスタックオブザーバビリティ
-- **分散トレーシング (APM)** — Trace ウォーターフォール図、Span 詳細、サービストポロジー、レイテンシ分布、データベース呼出分析
-- **ログクエリ** — 多次元フィルタ（サービス/レベル/ソースクラス）、ヒストグラムタイムライン、構造化ログ詳細、Trace 関連付け
-- **SLO 監視** — Ingress（Traefik）+ サービスメッシュ（Linkerd）二層 SLO トラッキング、レイテンシ分布、エラーバジェット、ステータスコード分布
-- **AIOps エンジン** — 依存グラフ構築、EMA 動的ベースライン、三段階リスクスコアリング、ステートマシン、インシデントライフサイクル管理
-- **因果トポロジーグラフ** — 四層有向非巡回グラフ（Ingress→Service→Pod→Node）、リスク伝播可視化
-- **AI アシスタント** — マルチモデル駆動の自然言語運用（Chat + Tool Use）、Gemini / OpenAI / Claude / Ollama / AWS Bedrock（ローカル）対応、インシデント要約と根本原因分析
-- **AI マルチロールルーティング** — 3つの AI ロール（background / chat / analysis）、ロール別プロバイダールーティング、日次トークン/コール予算制御
-- **AI インシデント分析** — インシデント作成時に自動バックグラウンド分析、マルチラウンド Tool Calling による深層調査（最大8ラウンド）、信頼度スコア付き構造化レポート
-- **アラート通知** — メール (SMTP) と Slack (Webhook) に対応
-- **リモート運用** — kubectl コマンドのリモート実行、Pod 再起動、レプリカ数調整、ノード隔離
-- **監査ログ** — 完全な操作履歴とユーザー追跡
-- **多言語対応** — 中国語、日本語
+### インシデント
+
+- **概要のブリーフ** — ホーム画面の上部に、ルールで生成した要約（状態、見出し、数文の本文、おすすめの質問）と、リクエスト数・エラー率・P95 レイテンシ・リスクスコアを表示します。
+- **インシデントと障害チェーン** — インシデントは AIOps エンジン、組み込みの検知、自分で決めたアラート条件のいずれかで開かれます。各インシデントには障害チェーンがあり、影響を受けたメンバーを共通の時間軸に並べ、それぞれがいつ始まり発生源から何分遅れたかを示し、各段に根拠を添えます。
+- **まとめ** — 同じ障害から生じたインシデントは関連付けられます。下流のインシデントは依存グラフに沿って発生源のインシデントの配下に入り、同時に始まったもの（同じ検知、ノードの停止、同じワークロードのレプリカ）は 1 つのグループになり、調査も通知も 1 回で済みます。回復してすぐに問題が戻った場合は同じインシデントとして扱います。
+- **担当と引き継ぎ** — インシデントを担当する、メモを付けて別の人に引き継ぐ、担当を外れる。どの操作もインシデントのタイムラインに残ります。
+- **振り返り** — 回復後に振り返りを書きます。検知・通知・対応開始・回復の 4 つの時刻、影響、根本原因、今後の対応を含みます。下書きは AI モデルが書き、人が直して確定するか、「不要」にします。
+
+### AI による調査と変更
+
+- **調査** — AI モデルが読み取り専用のツール（クラスターの状態、メトリクス、トレース、ログ、変更、GitHub 接続時はコード）でインシデントを調べ、根本原因、確かめたこと、除外したこと、まだ不確かなこと、調査の手順を示します。
+- **質問** — クラスターについて対話形式で質問できます。同じツールを使い、回答はストリーミングで返ります。
+- **変更プラン** — 調査が具体的な変更（再起動、スケール、ひとつ前のイメージへの戻し、イメージの更新、リソースの設定、プロファイルの取得）を挙げた場合、AtlHyper はそれをプランにできます。人が承認すると AtlHyper がコマンドを送り、しばらく結果を見守り、効果がなく元に戻せる変更なら元に戻します。レプリカ数を HPA が管理しているオブジェクトや、自動同期の Argo CD アプリケーションが管理しているオブジェクトは直接変更しません。
+- **自動化の段階** — AtlHyper にどこまで任せるかは管理者が決めます。[自動化と AI](#自動化と-ai) を参照してください。
+
+### シグナル
+
+- **サービスと依存グラフ** — 影響の大きい順のサービス一覧、4 層の依存グラフ（入口、ゲートウェイとフロントエンド、業務サービス、データ）、サービス詳細（エンドポイント、ランタイムメトリクス〔スレッドまたは goroutine、メモリ、GC 停止、コネクションプール〕、K8s イベント、設定、前後比較付きのリリースマーカー）。
+- **トレース** — サービスと所要時間で絞り込むトレース一覧、ウォーターフォール表示、各スパンの属性、同じリクエストのログ。
+- **ログ** — 検索と絞り込み、レベル別の件数の推移、トレースとつながった構造化ログ。
+- **エラー** — サービス・エラーの種類・操作ごとに同じエラーを 1 件にまとめ、新規・再発・増加・継続を示し、発生箇所、失敗したリクエストの共通点、サンプル、最近のコード変更を添えます。
+- **変更** — ロールアウト、スケール、設定の変更、Job、ノードの cordon と再起動、Pod イメージのその場での変更、AtlHyper が送ったコマンドとプラン、設定の変更を 1 本のタイムラインにまとめます。判別できる場合は誰が行ったか（AtlHyper、Argo CD、HPA、ロールアウト再起動、kubectl、スケジュール）を示します。
+- **SLO と外形監視** — 公開ドメインごとの SLO 目標、エラーバジェット、レイテンシ分布を、入口のメトリクスから出します。Agent は各公開ドメインへのプローブも行い、開けるかどうかと証明書の期限を記録します。
+- **インフラと容量** — ノードのハードウェアメトリクスと健全性、21 種類の Kubernetes リソース。ボリューム・ノードのメモリ・スケジュール可能なメモリがいつ尽きるかの予測と、リクエスト量と実際の使用量が離れているワークロード（直す変更をプランにできます）。
+- **AI アプリ** — クラスター内で LLM を呼び出しているサービス（AtlHyper 自身を含む）。OpenTelemetry の GenAI の規約に沿ったトレースから、呼び出し回数、トークン使用量、エラー、サービスが記録していればプロンプトと応答を表示します。
+- **オンデマンドのプロファイル** — コンテナに `pprof` という名前のポートを持つ Pod から、CPU・ヒープ・goroutine のプロファイルを取得します。
+- **収集状況** — 上部バーに、各シグナル（メトリクス、トレース、ログ、SLO、Kubernetes）のデータの新しさと、コレクターがオンラインかどうかを表示します。
+
+### 運用と管理
+
+- **マルチクラスター** — クラスターを登録し、Agent ごとにトークンを発行します。
+- **クラスター操作** — Pod とワークロードの再起動、スケール、イメージの更新、ノードの cordon / uncordon。送る前に、関係する事実と注意点をダイアログに表示します。
+- **通知** — メール（SMTP）と Slack（Webhook）。ルーティングルール、サイレンス、抑制、グループ化、繰り返し通知、再送、送信記録に対応します。組み込みの検知は 1 つずつ止められます。
+- **権限とログイン** — 4 段階の権限レベル。ローカルアカウントと OpenID Connect プロバイダーでのログイン。サービスアカウントのトークンは MCP エンドポイントで使います。
+- **監査ログ** — 誰がいつ何をし、結果がどうだったか。
+- **MCP サーバー** — 外部の AI クライアントが AtlHyper の読み取り専用ツールを使えるようにする、任意のエンドポイントです。
+- **GitHub** — GitHub App を接続すると、AI がコードとコミットを読めるようになり、リリースに含まれたコミットも表示されます。
+- **多言語** — Web 画面は中国語と日本語に対応しています。
+
+---
+
+## 自動化と AI
+
+AI の機能はすべてモデルを必要とします。管理者が **設定 → AI** でモデルのプロバイダーを追加し用途に割り当てるまで、AI の機能は動きません。対応プロバイダーは OpenAI（と互換 API）、Anthropic、Google Gemini、Ollama、AWS Bedrock です。モデルは自由に設定でき、AtlHyper は特定のモデルに依存しません。
+
+| 用途 | 使われる場所 |
+|------|--------------|
+| background | インシデントの短い要約 |
+| chat | 質問ページ |
+| analysis | インシデントの調査と振り返りの下書き |
+
+用途ごとに、プロバイダー、1 日と 1 か月のトークン数・呼び出し回数の上限、予備のプロバイダーを設定できます。
+
+AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決まります。
+
+| 段階 | 何が起きるか | 既定 |
+|------|--------------|------|
+| 0 見るだけ | 自動では調査しません。調査は人が手動で始めます | |
+| 1 調査 | 選んだ重大度以上のインシデントを自動で調査します。プランは作りません | はい（`analysis` にモデルを割り当てた後） |
+| 2 承認後に実行 | 調査が挙げた変更をプランにし、人の承認を待ちます | オフ。管理者がオンにします |
+| 3 自分で実行 | 許可リストに合うプランは承認を待たずに実行します。それ以外は段階 2 と同じく承認を待ちます | オフ。管理者がオンにします |
+
+段階 3 の許可リストに入れられるのは、再起動、スケール、ひとつ前のイメージへの戻し、プロファイルの取得だけで、それぞれ対象の種類と名前空間を限定します。イメージの更新とリソースの変更は常に人の承認が必要です。
 
 ---
 
 ## 技術スタック
 
 | コンポーネント | 技術 | 説明 |
-|---------------|------|------|
-| **Master** | Go 1.24 + net/http + SQLite | 中央制御、データ集約、API サーバー、AIOps エンジン |
-| **Agent** | Go 1.24 + client-go + ClickHouse | クラスターデータ収集、OTel データクエリ、コマンド実行 |
-| **Web** | Next.js 16 + React 19 + Tailwind CSS 4 + ECharts + G6 | 可視化管理インターフェース |
-| **オブザーバビリティ** | ClickHouse + OTel Collector + Linkerd | 時系列ストレージ、テレメトリ収集、サービスメッシュ |
-| **AI** | Gemini / OpenAI / Claude / Ollama / AWS Bedrock (Chat + Tool Use) | AI チャット運用、マルチロールルーティング、インシデント分析 |
+|----------------|------|------|
+| **Master** | Go 1.26 + net/http + SQLite | API、状態、AIOps エンジン、AI、プラン、通知、MCP エンドポイント |
+| **Agent** | Go 1.26 + client-go + ClickHouse クライアント | クラスターのスナップショット、ClickHouse クエリ、外形監視、コマンド実行 |
+| **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web 画面。グラフと依存グラフは SVG で描画 |
+| **テレメトリ** | OpenTelemetry Collector + ClickHouse | トレース・ログ・メトリクスの保存先。Agent がクエリします |
+| **AI** | OpenAI（と互換）/ Anthropic / Gemini / Ollama / AWS Bedrock | 調査、対話、要約、振り返りの下書き |
 
 ---
 
 ## システムアーキテクチャ
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                         AtlHyper プラットフォーム                                  │
-├──────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                  │
-│  ┌──────────┐    ┌──────────────────────────────────────────────────────────┐    │
-│  │  Web UI  │───▶│                        Master                           │    │
-│  │(Next.js) │◀───│                                                          │    │
-│  └──────────┘    │  ┌─────────┐ ┌────────┐ ┌─────────┐ ┌────────────────┐  │    │
-│                  │  │ Gateway │ │DataHub │ │ Service │ │   Database     │  │    │
-│                  │  │  (API)  │ │(メモリ) │ │(業務層) │ │   (SQLite)     │  │    │
-│                  │  └─────────┘ └────────┘ └─────────┘ └────────────────┘  │    │
-│                  │  ┌──────────────────┐   ┌──────────────────────────┐     │    │
-│                  │  │  AIOps Engine    │   │ AI (Multi-LLM+ロール)   │     │    │
-│                  │  │依存グラフ│基線│ﾘｽｸ│   │ Gemini│OpenAI│Claude   │     │    │
-│                  │  │ｽﾃｰﾄﾏｼﾝ│ｲﾝｼﾃﾞﾝﾄ   │   │ Ollama│ロールルーティング│     │    │
-│                  │  │       │          │   └──────────────────────────┘     │    │
-│                  │  └──────────────────┘                                    │    │
-│                  └──────────────────────────────────────────────────────────┘    │
-│                                          │                                       │
-│         ┌────────────────────────────────┼────────────────────────────────┐      │
-│         │                                │                                │      │
-│         ▼                                ▼                                ▼      │
-│  ┌──────────────────┐         ┌──────────────────┐         ┌──────────────────┐  │
-│  │Agent (クラスタA) │         │Agent (クラスタB) │         │Agent (クラスタN) │  │
-│  │                  │         │                  │         │                  │  │
-│  │ SDK (K8s+CH)     │         │ SDK (K8s+CH)     │         │ SDK (K8s+CH)     │  │
-│  │ Repository       │         │ Repository       │         │ Repository       │  │
-│  │ Concentrator     │         │ Concentrator     │         │ Concentrator     │  │
-│  │ Service          │         │ Service          │         │ Service          │  │
-│  │ Scheduler        │         │ Scheduler        │         │ Scheduler        │  │
-│  └────────┬─────────┘         └────────┬─────────┘         └────────┬─────────┘  │
-│           │                            │                            │            │
-│           ▼                            ▼                            ▼            │
-│  ┌──────────────────┐         ┌──────────────────┐         ┌──────────────────┐  │
-│  │ Kubernetes クラスタ│         │ Kubernetes クラスタ│         │ Kubernetes クラスタ│  │
-│  │                  │         │                  │         │                  │  │
-│  │ ┌──────────────┐ │         │ ┌──────────────┐ │         │ ┌──────────────┐ │  │
-│  │ │OTel Collector│ │         │ │OTel Collector│ │         │ │OTel Collector│ │  │
-│  │ │node_exporter │ │         │ │node_exporter │ │         │ │node_exporter │ │  │
-│  │ │   Linkerd    │ │         │ │   Linkerd    │ │         │ │   Linkerd    │ │  │
-│  │ │  ClickHouse  │ │         │ │  ClickHouse  │ │         │ │  ClickHouse  │ │  │
-│  │ └──────────────┘ │         │ └──────────────┘ │         │ └──────────────┘ │  │
-│  └──────────────────┘         └──────────────────┘         └──────────────────┘  │
-└──────────────────────────────────────────────────────────────────────────────────┘
+  Browser ──▶ Web (Next.js) ── /api/v2 ──┐        External AI clients ── MCP ──┐
+                                         ▼                                      ▼
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│ Master                                                                              │
+│                                                                                     │
+│   Gateway (HTTP API, sign-in, permissions)        MCP endpoint (read-only tools)    │
+│        │                                                                            │
+│   Service (queries and operations)                                                  │
+│        │                                                                            │
+│   DataHub (latest snapshots, in memory) · SQLite · Command queue                    │
+│                                                                                     │
+│   AIOps engine · AI (models, tools) · Plans · Notifications · Errors · Changes      │
+│   SLO · Capacity · Probes · Postmortems · Profiles · ...                            │
+│                                                                                     │
+│   AgentSDK (snapshots, commands, heartbeats)                                        │
+└────────────────────────────────────────▲────────────────────────────────────────────┘
+                                         │  HTTP, one token per cluster
+              ┌──────────────────────────┼──────────────────────────┐
+              │                          │                          │
+     ┌────────┴────────┐        ┌────────┴────────┐        ┌────────┴────────┐
+     │ Agent (cluster A)│       │ Agent (cluster B)│       │ Agent (cluster N)│
+     │ Kubernetes API   │       │       ...        │       │       ...        │
+     │ ClickHouse query │       │                  │       │                  │
+     │ External probes  │       │                  │       │                  │
+     │ Commands         │       │                  │       │                  │
+     └────────┬─────────┘       └──────────────────┘       └──────────────────┘
+              │
+     ┌────────┴──────────────────────────────────────────────┐
+     │ Cluster: OpenTelemetry Collector ──▶ ClickHouse         │
+     │ (traces, logs, node and kubelet metrics, ingress        │
+     │  metrics, probe results)                                │
+     └─────────────────────────────────────────────────────────┘
 ```
 
 ---
 
 ## スクリーンショット
+
+> 以下のスクリーンショットは以前の Web 画面です。今後差し替えます。
 
 ### クラスター概要
 クラスター健全性、ワークロード概要、SLO 概要、ノードリソース使用量、最近のアラート。
@@ -149,33 +191,36 @@ AtlHyper は AI 時代の次世代 SRE プラットフォームです。Master-A
 
 ## データフロー
 
-### Agent → Master（スナップショット送信 + コマンド実行）
+### Agent ↔ Master
 
 ```
-[スナップショットストリーム]
-K8s SDK ──▶ Repository ──▶ SnapshotService ──▶ Scheduler ──▶ Master
-• K8s リソース: Pod、Node、Deployment、Service、Ingress など 21 種類
-• OTel データ: ClickHouse クエリで Metrics / APM / Logs / SLO 四信号ドメインを取得
-• 時系列集約: Concentrator リングバッファ（1 時間 × 1 分粒度）
+[スナップショット]  Agent ──▶ Master
+                    Kubernetes のリソースとイベントに、ClickHouse から取得した時間窓ごとの集計
+                    （サービス、サービス間の呼び出し、入口の SLO、ノードのメトリクス、ログ）を加えたもの
 
-[コマンドストリーム]
-Master ──▶ Agent Poll ──▶ CommandService ──▶ K8s SDK ──▶ 結果 → Master
+[コマンド]          Master のキュー ◀── Agent がポーリング ──▶ 実行 ──▶ 結果 ──▶ Master
+                    書き込み：再起動、スケール、イメージの更新、リソースの設定、cordon / uncordon
+                    読み取り：トレース・ログ・メトリクス・プローブ結果のクエリ、Pod のログ、
+                              ConfigMap と Secret の値、プロファイルの取得
 
-[ハートビートストリーム]
-Agent ──▶ 定期ハートビート ──▶ Master（接続状態維持）
+[ハートビート]      Agent ──▶ Master（接続状態）
 ```
 
-### オブザーバビリティパイプライン（OTel → ClickHouse → Agent）
+ClickHouse にしかないデータ（個々のトレース、ログ本文、長い時間範囲）は必要なときにコマンド経路で取り寄せるので、Master 自身が ClickHouse に接続することはありません。
+
+### テレメトリパイプライン
 
 ```
-[ノードメトリクス]  node_exporter ──▶ OTel Collector ──▶ ClickHouse
-[Ingress]          Traefik ──▶ OTel Collector ──▶ ClickHouse
-[Mesh]             Linkerd Proxy ──▶ OTel Collector ──▶ ClickHouse
-[Traces]           アプリ SDK ──▶ OTel Collector ──▶ ClickHouse
-[Logs]             アプリログ ──▶ Filebeat ──▶ OTel Collector ──▶ ClickHouse
+[トレース・ログ]    アプリケーション ─────────▶ OTel Collector ──▶ ClickHouse
+[ノードメトリクス]  node_exporter ────────────▶ OTel Collector ──▶ ClickHouse
+[Pod メトリクス]    kubelet stats ────────────▶ OTel Collector ──▶ ClickHouse
+[入口メトリクス]    Ingress またはゲートウェイ ─▶ OTel Collector ──▶ ClickHouse
+[プローブ結果]      Agent（OTLP）─────────────▶ OTel Collector ──▶ ClickHouse
 
-                    ClickHouse ◀── Agent 定期クエリ
+                    ClickHouse ◀── Agent がクエリ
 ```
+
+Agent は Collector の ClickHouse exporter が書く標準のテーブルを読みます。入口のメトリクスは特定の実装に依存しない名前（`ingress_request_total`、`ingress_request_duration_bucket`）でクエリするので、クラスターがどの Ingress やゲートウェイを使っていても、Collector 側でこの名前に揃えます。サービス間の呼び出しはトレースから得るため、サービスメッシュは不要です。
 
 ---
 
@@ -183,86 +228,115 @@ Agent ──▶ 定期ハートビート ──▶ Master（接続状態維持�
 
 ### 前提条件
 
-- Go 1.24+
-- Node.js 20+
-- Kubernetes クラスター（Agent デプロイ用）
-- ClickHouse（オブザーバビリティデータストレージ）
+- Go 1.26（`go.mod` を参照）
+- Node.js 20
+- Agent を動かす Kubernetes クラスター
+- 任意：ClickHouse に書き込む OpenTelemetry Collector。ない場合、Agent は Kubernetes のみのモードで動きます（リソース、イベント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO は空になります）。
 
-### クイックスタート（開発環境）
+### クイックスタート（開発）
 
-**1. Master 起動**
+コマンドはすべてリポジトリのルートで実行します。
+
+**1. Master を起動**
 ```bash
 export MASTER_ADMIN_USERNAME=admin
 export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
 export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
-cd cmd/atlhyper_master_v2
-go run main.go
-# Gateway: :8080, AgentSDK: :8081
+go run ./cmd/atlhyper_master_v2
+# Web/API: :8080, Agent エンドポイント: :8081
+# SQLite ファイル: atlhyper_master_v2/database/sqlite/data/master.db
 ```
 
-**2. Web 起動**
+**2. Web 画面を起動**
 ```bash
 cd atlhyper_web
-npm install && npm run dev
-# アクセス: http://localhost:3000
+npm ci --legacy-peer-deps
+API_URL=http://localhost:8080 npm run dev
+# http://localhost:3000 を開く
 ```
 
-**3. クラスターを登録して Agent 起動（K8s クラスター内）**
+**3. クラスターを登録して Agent を起動**
 
-管理者でログインし、「管理 → クラスター」でクラスター ID を登録してからトークンを発行する（表示は一度だけ）。トークンがないと Agent は起動しない。
+管理者でログインし、**設定 → クラスター** でクラスター ID を登録してトークンを発行します（トークンは一度だけ表示されます）。トークンがないと Agent は起動しません。
 ```bash
-export AGENT_MASTER_URL=http://<MASTER_IP>:8081
-export AGENT_CLUSTER_ID=my-cluster          # 登録したクラスター ID と完全に一致させる
-export AGENT_MASTER_TOKEN=<発行されたトークン>
+export AGENT_MASTER_URL=http://localhost:8081
+export AGENT_MASTER_TOKEN=<issued-token>
+export AGENT_CLUSTER_ID=my-cluster          # 登録したクラスター ID と一致させる
+export AGENT_KUBECONFIG=$HOME/.kube/config  # クラスター内で動かす場合は不要
+# 任意: export AGENT_CLICKHOUSE_ENDPOINT=clickhouse://localhost:9000
 
-cd cmd/atlhyper_agent_v2
-go run main.go
+go run ./cmd/atlhyper_agent_v2
 ```
+
+### コンテナイメージ
+
+Dockerfile は `deploy/docker/` にあります。リポジトリのルートでビルドします。
+
+```bash
+docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   # Master
+docker build -f deploy/docker/Dockerfile.agent      -t atlhyper-agent .
+docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
+```
+
+Master のデータベースは 1 つの SQLite ファイルなので、同時に動かせるレプリカは 1 つだけです。
 
 ### 設定リファレンス
 
-#### Master 環境変数
+ここに載せていない既定値（各種の上限、保持期間、タイムアウト）は `atlhyper_master_v2/config/types.go` と `atlhyper_agent_v2/config/types.go` にあります。
+
+#### Master
 
 | 変数 | 必須 | デフォルト | 説明 |
-|------|------|-----------|------|
-| `MASTER_ADMIN_USERNAME` | はい | - | 管理者ユーザー名 |
-| `MASTER_ADMIN_PASSWORD` | はい | - | 管理者パスワード |
-| `MASTER_JWT_SECRET` | はい | - | JWT 署名キー。32 バイト以上 |
-| `MASTER_ENCRYPTION_KEY` | はい | - | 保存済み認証情報（モデルの API キー、通知設定）の暗号化キー。32 バイト以上 |
-| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | いいえ | - | `MASTER_ENCRYPTION_KEY` のローテーション中に復号にのみ使う旧キー（カンマ区切り）。起動時に現在のキーで再暗号化される |
-| `MASTER_SESSION_ACCESS_TTL` | いいえ | `15m` | Web のアクセストークンの有効期間。画面がリフレッシュトークン（`HttpOnly` Cookie）でバックグラウンド更新するため、使い続けている間はログアウトされません（1 分〜1 時間） |
-| `MASTER_SESSION_IDLE_TIMEOUT` | いいえ | `168h` | この期間使われなかったログインは期限切れ（10 分以上、`MASTER_SESSION_MAX_LIFETIME` 以下） |
-| `MASTER_SESSION_MAX_LIFETIME` | いいえ | `720h` | どれだけ使っていても、この期間を過ぎたら再ログインが必要（最長 1 年）。ログアウトやアカウント停止でログインは即座に無効になります |
-| `MASTER_GATEWAY_PORT` | いいえ | `8080` | Web/API ポート |
-| `MASTER_AGENTSDK_PORT` | いいえ | `8081` | Agent データポート |
-| `MASTER_MCP_PORT` | いいえ | `0` | 外部の AI クライアント向け MCP エンドポイントのポート（`/mcp`、Streamable HTTP、読み取り専用ツール）。`0` で無効。すべてのリクエストにサービスアカウントのアクセストークン（管理 → サービスアカウントで発行）、または `MASTER_MCP_OAUTH_*` 設定時はその認可サーバーが発行したアクセストークンが必要 |
-| `MASTER_MCP_RATE_LIMIT_PER_MINUTE` | いいえ | `120` | サービスアカウントのトークンごと / メンバーごとの 1 分あたりの MCP リクエスト数 |
-| `MASTER_MCP_MAX_RESULT_CHARS` | いいえ | `20000` | MCP ツール結果 1 件の最大文字数。超過分は切り詰めてフラグを付ける |
-| `MASTER_MCP_OAUTH_ISSUER` | いいえ | - | MCP エンドポイントが受け入れる OAuth 認可サーバーの発行者（RFC 9068 の JWT アクセストークン、`RS256`、スコープ `read`）。`MASTER_MCP_OAUTH_*` の 3 つはすべて設定するか、どれも設定しないかのどちらか。設定すると、Claude Code などの MCP クライアントはサービスアカウントのトークンなしで、ログインして許可するだけで接続できる。トークンの `iss` はこの値と完全に一致する必要がある。トークンの `iss` + `sub` は Web ログインで作られた外部 ID（`MASTER_OIDC_ISSUER`、同じ値）と一致する必要があるため、先に同じ ID で Web に一度ログインしておく。ツールはそのメンバーの現在のロールに従い、メンバーが存在しないか無効の場合は拒否される |
-| `MASTER_MCP_OAUTH_JWKS_URL` | いいえ | - | その発行者の公開鍵セット（JWKS）の URL（`https`）。鍵のキャッシュは最長 1 時間 |
-| `MASTER_MCP_OAUTH_RESOURCE` | いいえ | - | この MCP エンドポイントのリソース識別子。クライアントが接続する URL そのもの（例：`https://mcp.example.com/mcp`、末尾スラッシュなし）。トークンの `aud` はこれである必要がある。保護リソースメタデータ（RFC 9728）は `/.well-known/oauth-protected-resource/<パス>` と `/.well-known/oauth-protected-resource` で提供 |
-| `MASTER_PUBLIC_URL` | いいえ | - | ユーザーがブラウザで本システムを開くアドレス（例：`https://atlhyper.example.com`）。通知にインシデントページへのリンクを付けるために使用。未設定の場合、通知にリンクは付きません |
-| `MASTER_TIMEZONE` | いいえ | `UTC` | 通知メッセージ内の時刻を表示するタイムゾーン（IANA 名、例：`Asia/Tokyo`）。保存と API は常に UTC。不正な値の場合は UTC で表示 |
-| `MASTER_AGENT_AUTH_MODE` | いいえ | `enforce` | Agent トークン認証モード：`off` / `warn`（有効なトークンのないリクエストも受け付け、警告を記録）/ `enforce`（拒否）。それ以外の値は起動失敗 |
-| `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | いいえ | `256` | スナップショット 1 件のサイズ上限（MB、圧縮前後の両方に適用） |
-| `MASTER_LOG_LEVEL` | いいえ | `info` | ログレベル |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | AtlHyper 自身のトレースとランタイム指標の送信先 OTLP アドレス（OpenTelemetry の標準変数）。未設定だと「AI アプリ」やサービスの「ランタイム」に AtlHyper 自身は表示されません |
-| `MASTER_PPROF_PORT` | いいえ | `0` | `/debug/pprof/` だけを公開するポート。Agent が Master 自身のプロファイルを必要時に取得するために使います。`0` で無効 |
-| `MASTER_AI_GITHUB_PRIVATE_REPOS` | いいえ | - | AI の GitHub ツールが読めるプライベートリポジトリ（`owner/repo`、カンマ区切り）。空 = 公開リポジトリのみ。認証情報を含むリポジトリは入れないでください |
+|------|------|------------|------|
+| `MASTER_ADMIN_USERNAME` | はい | - | 管理者のユーザー名。初回起動時に作成 |
+| `MASTER_ADMIN_PASSWORD` | はい | - | 管理者のパスワード |
+| `MASTER_JWT_SECRET` | はい | - | Web セッションの署名鍵。32 バイト以上 |
+| `MASTER_ENCRYPTION_KEY` | はい | - | 保存する認証情報（モデルの API キー、通知設定）を暗号化する鍵。32 バイト以上 |
+| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | いいえ | - | カンマ区切りの古い鍵。`MASTER_ENCRYPTION_KEY` のローテーション中に復号だけに使い、起動時に現在の鍵で暗号化し直します |
+| `MASTER_GATEWAY_PORT` | いいえ | `8080` | Web/API のポート |
+| `MASTER_AGENTSDK_PORT` | いいえ | `8081` | Agent エンドポイントのポート |
+| `MASTER_DB_PATH` | いいえ | `atlhyper_master_v2/database/sqlite/data/master.db` | SQLite ファイル |
+| `MASTER_PUBLIC_URL` | いいえ | - | ユーザーが AtlHyper を開くアドレス（例 `https://atlhyper.example.com`）。通知にインシデントへのリンクを付けるのに使います |
+| `MASTER_TIMEZONE` | いいえ | `UTC` | 通知で時刻を表示する IANA タイムゾーン。保存と API は常に UTC |
+| `MASTER_GATEWAY_CLIENT_IP_HEADER` | いいえ | - | 最も外側の入口（CDN など）が実際のクライアントアドレスを書くヘッダー名。空のときは TCP の接続元アドレスを使います。`X-Forwarded-For` はクライアントが偽装できるので使わないでください |
+| `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_MAX_BODY_KB` | いいえ | 設定を参照 | Web API のリクエスト制限 |
+| `MASTER_SESSION_ACCESS_TTL`、`MASTER_SESSION_IDLE_TIMEOUT`、`MASTER_SESSION_MAX_LIFETIME` | いいえ | 設定を参照 | Web セッションの有効期間。画面は `HttpOnly` Cookie のリフレッシュトークンでアクセストークンをバックグラウンドで更新します。ログアウトやアカウントの停止で、そのセッションはすぐに終わります |
+| `MASTER_OIDC_ISSUER` | いいえ | - | OpenID Connect プロバイダーでのログインを有効にします。設定すると `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_REDIRECT_URL`（`https://<web-host>/api/v2/auth/oidc/callback`）、`MASTER_OIDC_COOKIE_SECRET`（32 バイト以上）が必須になります。`MASTER_OIDC_DISPLAY_NAME` でログインボタンの文言を設定します |
+| `MASTER_AGENT_AUTH_MODE` | いいえ | `enforce` | Agent トークンの検証：`off` / `warn` / `enforce`。それ以外の値では起動に失敗します |
+| `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | いいえ | 設定を参照 | スナップショット 1 件の最大サイズ |
+| `MASTER_MCP_PORT` | いいえ | `0` | MCP エンドポイント（`/mcp`、Streamable HTTP、読み取り専用ツール）のポート。`0` で無効。リクエストにはサービスアカウントのトークン（**設定 → メンバーと権限**）か、`MASTER_MCP_OAUTH_*` を設定した場合は OAuth のアクセストークンを付けます |
+| `MASTER_MCP_OAUTH_ISSUER`、`MASTER_MCP_OAUTH_JWKS_URL`、`MASTER_MCP_OAUTH_RESOURCE` | いいえ | - | OAuth 認可サーバーが発行する JWT アクセストークン（RFC 9068、`RS256`、scope `read`）を受け付け、MCP クライアントがログインして接続できるようにします。3 つとも設定するか、どれも設定しないかのどちらかです。resource はクライアントが接続する正確な URL（例 `https://mcp.example.com/mcp`）。保護リソースのメタデータ（RFC 9728）は `/.well-known/oauth-protected-resource` 以下で提供します。トークンの発行者と主体は、`MASTER_OIDC_ISSUER` での Web ログインで作られたアカウントと一致する必要があり、ツールはそのメンバーの現在のレベルに従います |
+| `MASTER_MCP_RATE_LIMIT_PER_MINUTE`、`MASTER_MCP_MAX_RESULT_CHARS` | いいえ | 設定を参照 | MCP エンドポイントの制限 |
+| `MASTER_AI_SEED_PROVIDER`、`MASTER_AI_SEED_NAME`、`MASTER_AI_SEED_MODEL`、`MASTER_AI_SEED_API_KEY`、`MASTER_AI_SEED_BASE_URL` | いいえ | - | 初回起動時、プロバイダーがまだなければ 1 つ作成します（`gemini` / `openai` / `anthropic` / `ollama`）。用途の割り当ては **設定 → AI** で行います |
+| `MASTER_AI_BEDROCK_REGION` | いいえ | 設定を参照 | Bedrock プロバイダーが使う AWS リージョン |
+| `MASTER_AI_GITHUB_PRIVATE_REPOS` | いいえ | - | AI の GitHub ツールが読めるプライベートリポジトリ（`owner/repo`、カンマ区切り）。空なら公開リポジトリのみ。認証情報を置いているリポジトリは入れないでください |
+| `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | いいえ | - | GitHub 接続に使う GitHub App。コールバックは `<Web のアドレス>/auth/github/callback` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | AtlHyper 自身のトレースとランタイムメトリクスを送る OTLP エンドポイント。未設定のときは、AtlHyper 自身は AI アプリにもサービスのランタイムタブにも出ません |
+| `MASTER_PPROF_PORT` | いいえ | `0` | `/debug/pprof/` だけを提供するポート。Agent が Master をプロファイルできるようにします。`0` で無効 |
+| `MASTER_LOG_LEVEL`、`MASTER_LOG_FORMAT` | いいえ | `info`、`text` | ログレベルと形式（`text` / `json`） |
 
-#### Agent 環境変数
+#### Agent
 
 | 変数 | 必須 | デフォルト | 説明 |
-|------|------|-----------|------|
-| `AGENT_MASTER_URL` | はい | - | Master AgentSDK アドレス |
-| `AGENT_MASTER_TOKEN` | はい | - | Master が発行するクラスタートークン（管理者がクラスターレジストリで発行）。すべてのリクエストに `Authorization: Bearer` として付与。未設定の場合 Agent は起動しない。認証情報として扱うこと |
-| `AGENT_CLUSTER_ID` | いいえ | 自動検出 | クラスター固有識別子（デフォルトは kube-system UID を使用） |
-| `AGENT_CLICKHOUSE_DSN` | いいえ | - | ClickHouse 接続アドレス（OTel クエリを有効化） |
-| `AGENT_PROBE_INTERVAL` | いいえ | `30s` | 外部プローブが期限の来たドメインを確認する間隔（ドメインごとの間隔は Master で設定、最短 30 秒） |
-| `AGENT_PROBE_TIMEOUT` | いいえ | `10s` | 1 回のプローブの上限 |
-| `AGENT_PROBE_CONFIG_INTERVAL` | いいえ | `60s` | Master からプローブ設定を取得し、ルートを読み直す間隔 |
+|------|------|------------|------|
+| `AGENT_MASTER_URL` | いいえ | `http://localhost:8081` | Master の Agent エンドポイント |
+| `AGENT_MASTER_TOKEN` | はい | - | **設定 → クラスター** で発行したクラスタートークン。すべてのリクエストで `Authorization: Bearer` として送ります。認証情報として扱ってください |
+| `AGENT_CLUSTER_ID` | いいえ | kube-system の UID | クラスター ID。登録したものと一致させます |
+| `AGENT_KUBECONFIG` | いいえ | - | kubeconfig のパス。空なら `KUBECONFIG`、それも空ならクラスター内の設定を使います |
+| `AGENT_CLICKHOUSE_ENDPOINT` | いいえ | - | ClickHouse のアドレス（例 `clickhouse://localhost:9000`）。空なら Kubernetes のみのモード |
+| `AGENT_CLICKHOUSE_DATABASE` | いいえ | `atlhyper` | ClickHouse のデータベース |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | Agent が外形監視の結果を送る先。未設定でもプローブは動きますが、SLO に外からの視点のデータが出ません |
+| `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | いいえ | 設定を参照 | 外形監視のタイミング。ドメインごとの間隔は Web 画面で設定します |
+| `AGENT_HEALTH_ADDR` | いいえ | `:8082` | ヘルスチェックのアドレス |
+| `AGENT_LOG_LEVEL`、`AGENT_LOG_FORMAT` | いいえ | `info`、`text` | ログレベルと形式 |
+
+#### Web
+
+| 変数 | 必須 | デフォルト | 説明 |
+|------|------|------------|------|
+| `API_URL` | いいえ | `http://localhost:8080` | Master の Web/API のアドレス。実行時に読み込み、`/api/v2` と `/api/github` 以下のリクエストを転送します |
 
 ---
 
@@ -270,39 +344,45 @@ go run main.go
 
 ```
 atlhyper/
-├── atlhyper_master_v2/     # Master（中央制御）— 41k 行
-│   ├── gateway/            #   HTTP API ゲートウェイ
-│   │   └── handler/        #     Handler（k8s/observe/aiops/admin/slo サブディレクトリ）
-│   ├── service/            #   ビジネスロジック（query + operations）
-│   ├── datahub/            #   メモリデータストア
-│   ├── database/           #   永続化 (SQLite)
-│   ├── processor/          #   データ処理
-│   ├── agentsdk/           #   Agent 通信層
-│   ├── mq/                 #   メッセージキュー
-│   ├── aiops/              #   AIOps エンジン
-│   ├── ai/                 #   AI アシスタント (Gemini/OpenAI/Claude/Ollama/Bedrock)
-│   ├── slo/                #   SLO ルート更新
-│   ├── notifier/           #   アラート通知
-│   └── config/             #   設定
+├── atlhyper_master_v2/     # Master
+│   ├── gateway/            #   HTTP API、ログイン、権限表
+│   ├── service/            #   ゲートウェイが使うクエリと操作の入口
+│   ├── agentsdk/           #   Agent エンドポイント（スナップショット、コマンド、ハートビート）
+│   ├── processor/          #   スナップショットの処理
+│   ├── datahub/            #   最新スナップショットのメモリ上の保存先
+│   ├── mq/                 #   コマンドキュー
+│   ├── database/           #   SQLite の保存とマイグレーション
+│   ├── aiops/              #   AIOps エンジン（依存グラフ、ベースライン、リスク、状態機械、インシデント）
+│   ├── ai/                 #   モデルのアダプター、ツール、調査、対話
+│   ├── actions/            #   変更プラン（承認、実行、監視、元に戻す）
+│   ├── notifier/           #   通知パイプラインとチャネル
+│   ├── mcpserver/          #   MCP エンドポイント
+│   ├── auth/               #   セッション、OIDC、トークン
+│   └── ...                 #   機能ごとに 1 ディレクトリ：changes、errorgroups、capacity、
+│                           #   probes、slo、postmortem、profiles、genai、insight、github など
 │
-├── atlhyper_agent_v2/      # Agent（クラスタープロキシ）— 20k 行
-│   ├── sdk/                #   K8s + ClickHouse SDK
-│   ├── repository/         #   データリポジトリ (K8s + CH クエリ)
-│   ├── service/            #   スナップショット/コマンドサービス
-│   ├── concentrator/       #   OTel 時系列集約（リングバッファ）
-│   ├── scheduler/          #   スケジューラー
-│   └── gateway/            #   Agent↔Master 通信
+├── atlhyper_agent_v2/      # Agent
+│   ├── sdk/                #   Kubernetes と ClickHouse のクライアント
+│   ├── repository/         #   Kubernetes リソースと ClickHouse クエリ
+│   ├── service/            #   スナップショット、コマンド、外形監視
+│   ├── concentrator/       #   時系列の集約
+│   ├── scheduler/          #   スナップショット・コマンド・ハートビートのループ
+│   └── gateway/            #   Master との通信
 │
-├── atlhyper_web/           # Web フロントエンド — 55k 行
-│   ├── src/app/            #   Next.js ページ
-│   ├── src/components/     #   React コンポーネント
-│   ├── src/api/            #   API クライアント
-│   ├── src/datasource/     #   データソース層（API + mock フォールバック）
-│   └── src/i18n/           #   国際化 (中国語/日本語)
+├── atlhyper_web/           # Web 画面（Next.js）
+│   └── src/
+│       ├── app/            #   ページ
+│       ├── ui/             #   画面の領域ごとのコンポーネント
+│       ├── queries/        #   データ取得
+│       ├── api/            #   API クライアント
+│       └── i18n/           #   中国語と日本語
 │
-├── model_v3/               # 共有モデル (cluster/agent/metrics/slo/command/apm/log)
-├── common/                 # ユーティリティ (logger/crypto/gzip)
+├── api/                    # OpenAPI 仕様（openapi.yaml）。フロントエンドの型はここから生成
+├── model_v3/               # Master と Agent が共有するデータモデル
+├── common/                 # 共通パッケージ（logger、crypto、gzip など）
 ├── cmd/                    # エントリーポイント
+├── deploy/docker/          # Dockerfile
+├── tools/                  # 開発用ツール
 └── docs/                   # スクリーンショットと翻訳
 ```
 
@@ -310,116 +390,65 @@ atlhyper/
 
 ## AIOps エンジン
 
-アルゴリズム駆動の AIOps エンジンで、自動化された異常検知、根本原因特定、インシデントライフサイクル管理を実現。コア設計原則：**説明可能なアルゴリズム** — すべてのリスクスコアは具体的な計算式と入力メトリクスに遡及可能、ML ブラックボックスではない。
+エンジンはスナップショットが届くたびに動きます。設計の原則は、どのスコアも説明できることです。リスクの値はどれも、それを生んだ入力とルールまでたどれます。ブラックボックスのモデルは使いません。
 
-### M1 — 依存グラフ（Correlator）
+### 依存グラフ
 
-`ClusterSnapshot` から四層の有向非巡回グラフ（DAG）を自動構築：
-
-```
-Ingress ──routes_to──▶ Service ──selects──▶ Pod ──runs_on──▶ Node
-                         │
-                         └──calls──▶ Service（Linkerd サービス間トラフィック）
-```
-
-- **データソース**: K8s API（リソース関係）+ Linkerd outbound（サービス間呼出）+ OTel Traces（トレースチェーン）
-- **グラフ構造**: 正方向/逆方向隣接リスト、BFS によるチェーントレーシング対応
-- **永続化**: 各スナップショット後に非同期で SQLite へ書き込み
-
-### M2 — ベースラインエンジン（Baseline）
-
-**EMA（指数移動平均）+ 3σ 動的ベースライン**、二チャネル異常検知：
-
-**チャネル A — 統計型検知：**
+スナップショットごとに構築します。
 
 ```
-EMA_t = α × x_t + (1-α) × EMA_{t-1}     (α = 0.033, 60 サンプルポイント相当)
-異常スコア = sigmoid(|x - EMA| / σ - 3)    (偏差 > 3σ で異常)
+Ingress / entry ──routes_to──▶ Service ──selects──▶ Pod ──runs_on──▶ Node
+                                 │
+                                 └──calls──▶ Service (from traces)
 ```
 
-| エンティティ | 監視メトリクス |
-|-------------|--------------|
-| Node | cpu_usage, memory_usage, disk_usage, psi_cpu/memory/io |
-| Pod | restart_count, is_running, not_ready_containers |
-| Service (Linkerd) | error_rate, avg_latency, request_rate |
-| Ingress (Traefik) | error_rate, avg_latency |
+トレースやログにだけ現れるサービスもグラフに入ります。Job と CronJob も、失敗を記録する場所としてグラフに入ります。
 
-**チャネル B — 確定的検知（コールドスタートバイパス）：**
+### ベースラインとシグナル
 
-| 検知項目 | スコア |
-|---------|-------|
-| OOMKilled | 0.95 |
-| CrashLoopBackOff | 0.90 |
-| 設定エラー | 0.80 |
-| K8s Critical Event（5 分以内） | 0.85 |
-| Deployment 利用不可 ≥75% | 0.95 |
+- **統計型** — 対象ごとのメトリクス（ノードの使用率と圧迫、Pod の再起動と準備状態、トレースから得るサービスのリクエスト数・エラー率・レイテンシ、入口のエラー率とレイテンシ、ログの件数）を、対象ごとに学習した指数移動平均とそのばらつきと比べます。
+- **確定的** — はっきりした障害にはベースラインは要りません：OOMKilled、CrashLoopBackOff、イメージ取得や設定のエラー、コンテナのクラッシュの繰り返し、Deployment が利用できない、Job の失敗、重要な Kubernetes イベント、エラーログの急増。
 
-### M3 — リスクスコアリング（Risk Scorer）
+### リスクスコア
 
-三段階パイプライン、ローカルメトリクスからグローバルトポロジーへ：
+3 段階で求めます。対象自身のシグナルからローカルなリスクを出し、新しい問題ほど重く見るための時間の重みを掛け、依存グラフに沿って伝播させて、依存先の状態を対象のリスクに反映します。
+
+### 状態機械とインシデント
 
 ```
-Stage 1 — ローカルリスク:  R_local = max(R_stat, R_det)
-Stage 2 — 時系列減衰:     W_time = 0.7 + 0.3 × (1 - exp(-Δt / τ))
-Stage 3 — グラフ伝播:     R_final = f(R_weighted, avg(R_final(deps)), SLO_context)
+Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
+               ▲                         │
+               └──── problem returns ────┘
 ```
 
-| R_final | レベル |
-|---------|--------|
-| ≥ 0.8 | Critical |
-| ≥ 0.6 | High |
-| ≥ 0.4 | Medium |
-| ≥ 0.2 | Low |
-| < 0.2 | Healthy |
-
-### M4 — ステートマシン（State Machine）
-
-```
-                    R>0.2 持続≥2min           R>0.5 持続≥5min
-  Healthy ──────────────────▶ Warning ──────────────────▶ Incident
-     ▲  R<0.15 持続≥5min       │                            │
-     └──────────────────────────┘          R<0.15 持続≥10min │
-                                                             ▼
-                               R>0.2 即時再発             Recovery
-                    Warning ◀─────────────────────────────── │
-                                                             │
-                                         定期チェック（10min）│
-                                              Stable ◀───────┘
-```
-
-### M5 — インシデントストア（Incident Store）
-
-SQLite で永続化、構造化されたインシデント記録：
-
-| データ | 内容 |
-|--------|------|
-| **Incident** | ID、クラスター、状態、重大度、根本原因エンティティ、ピークリスク、持続時間 |
-| **Entity** | 影響を受けたエンティティリスト（R_local / R_final / ロールを含む） |
-| **Timeline** | 状態変更タイムライン |
-| **Statistics** | MTTR、再発率、重大度分布、Top 根本原因 |
-
-### M6 — AI 強化（AI Enhancer）
-
-LLM 駆動のインシデント分析、3つの AI ロール：
-
-| ロール | トリガー | 説明 |
-|--------|---------|------|
-| **background** | 自動（インシデント作成/エスカレーション時） | 高速要約、対処提案、類似インシデント。レートリミット（60秒/インシデント）、結果24時間キャッシュ |
-| **chat** | ユーザー起動 | インタラクティブな自然言語運用、SSE ストリーミング |
-| **analysis** | ユーザー起動 | マルチラウンド深層調査（最大8ラウンド × 5 Tool Call）、信頼度スコア付き構造化レポート |
-
-- **マルチプロバイダー**: Gemini / OpenAI / Claude / Ollama / AWS Bedrock（ローカル）、各ロールは異なるプロバイダーにルーティング可能
-- **ロール予算**: ロール毎の日次トークンリミットとコールリミット、予算枯渇時にフォールバックプロバイダーへ切り替え
-- **レポート永続化**: すべての AI レポート（要約、根本原因分析、調査ステップ）を SQLite に永続化
+状態が変わるには、リスクがしきい値の上または下に一定時間とどまる必要があるので、短いスパイクではインシデントは開きません。インシデントはメンバー、タイムライン、担当者、根拠、調査結果、プラン、振り返りとともに SQLite に保存します。
 
 ---
 
 ## セキュリティ
 
-- API キー、パスワード、シークレットをコードに**ハードコード禁止**
-- すべての認証情報は環境変数を使用
-- AI API キーはデータベースに暗号化して保存（Web UI で設定）
-- K8s Secret 内容はマスク表示
+### 権限レベル
+
+権限の出どころはサーバーだけです。すべての API が必要な権限を宣言し、呼び出し元が見られない項目はサーバー側で取り除きます。
+
+| レベル | 対象 | 見られるもの・できること |
+|--------|------|--------------------------|
+| 0 | ログインしていない訪問者と新しいメンバー | クラスターの状態と形：リソース、イベント、メトリクス、ハードウェア、SLO、サービスの集計、AIOps、ログの件数 |
+| 1 Viewer | 管理者が引き上げる | さらに内容：ログ本文、トレース、環境変数の値、コマンド履歴、プロファイル、コードの変更、質問ページ |
+| 2 Operator | 管理者が引き上げる | さらに認証情報と変更：Secret と ConfigMap の内容、Pod のログ、クラスター操作、プランの承認、調査の開始、インシデント対応と振り返り、通知、SLO 目標、監査ログ、AI 設定の閲覧、記録された LLM のプロンプト |
+| 3 Admin | 管理者が引き上げる | さらにシステム設定：メンバーとレベル、AI 設定、GitHub、クラスターの登録 |
+
+ログインしていない訪問者はレベル 0 です。このデータを見せたくない場合は、ネットワークの段階で Web のアドレスへのアクセスを制限してください。
+
+### その他の対策
+
+- **ログイン** — ローカルアカウント（bcrypt）または OpenID Connect プロバイダー。OIDC で初めてログインするとレベル 0 のメンバーが作られます。レベルとアカウントの状態はリクエストのたびにデータベースから読み、トークンの中身は信用しません。ログインの試行には回数の制限があり、監査に記録されます。
+- **Secret** — Secret の値は Operator が求めたときにだけ Agent 経由で読み取り、読み取りのたびに監査ログに書きます。
+- **監査** — ログイン、操作、プランの承認、設定の変更、機密性の高い内容の閲覧を監査に記録します。
+- **保存する認証情報** — モデルの API キーと通知用の認証情報は `MASTER_ENCRYPTION_KEY` で暗号化して保存します。クラスタートークンとサービスアカウントのトークンはハッシュだけを保存し、発行時に一度だけ表示します。
+- **Agent** — Agent のすべてのリクエストは自分のクラスターのトークンを付けます。有効なトークンのないリクエストは既定で拒否します。
+- **AI への出力** — 外部のモデルや MCP クライアントに渡すテキストは、送る前に認証情報らしい文字列を置き換えます。他のサービスから記録したプロンプトと応答は Operator 以上だけが見られ、閲覧のたびに監査に記録します。
+- **コード** — コードに認証情報を書き込みません。認証情報はすべて環境変数か、暗号化して保存した設定から来ます。
 
 ---
 
