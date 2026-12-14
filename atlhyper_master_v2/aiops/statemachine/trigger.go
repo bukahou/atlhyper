@@ -147,8 +147,9 @@ func (sm *StateMachine) evaluateSubject(
 
 	// 严重度是峰值：警告 / 事件中时，本轮风险落入更高一档就升档
 	if entry.CurrentState == aiops.StateWarning || entry.CurrentState == aiops.StateIncident {
+		before := entry.Severity
 		if raiseSeverity(entry, risk) {
-			sm.emit(ctx, aiops.TransitionSeverityRaised, entry, entry.CurrentState, risk, now)
+			sm.emit(ctx, aiops.TransitionSeverityRaised, entry, entry.CurrentState, risk, now, func(t *aiops.IncidentTransition) { t.PreviousSeverity = before })
 		}
 	}
 }
@@ -220,8 +221,11 @@ func (sm *StateMachine) transition(
 	}
 
 	if kind != aiops.TransitionRecoveryStarted {
-		// 风险抬升类的转换：严重度升档并在这条变化里带出，不另发 severity_raised
-		raiseSeverity(entry, risk)
+		// 风险抬升类的转换：严重度升档并在这条变化里带出，不另发 severity_raised（升高之前的那一档一起带出；新开的一起从空升起，不算升高）
+		before := entry.Severity
+		if raiseSeverity(entry, risk) && before != "" {
+			adjust = append(adjust, func(t *aiops.IncidentTransition) { t.PreviousSeverity = before })
+		}
 		followRoot(entry, risk, now)
 	}
 

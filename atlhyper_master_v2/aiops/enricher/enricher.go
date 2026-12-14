@@ -175,7 +175,8 @@ func (e *Enricher) EnableBackgroundTrigger(budgetRepo database.AIRoleBudgetRepos
 	log.Info("后台自动分析触发器已启用")
 }
 
-// OnIncidentTransition 订阅 AIOps 引擎的事件变化（Engine.SubscribeTransitions）：建事件与升级时触发后台分析。
+// OnIncidentTransition 订阅 AIOps 引擎的事件变化（Engine.SubscribeTransitions）：建事件与升级时触发后台分析；
+// 严重度升高（单独升档，或复发时一起升的）交一次 severity_raised，是不是第一次够到深度分析的门槛在处理时判断。
 // 引擎在快照处理主路径上同步调用，这里只把触发放进队列，队列满了就丢弃。
 func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 	if e.bgTrigger == nil {
@@ -187,19 +188,27 @@ func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 		trigger = TriggerIncidentCreated
 	case aiops.TransitionEscalated:
 		trigger = TriggerStateEscalated
+	case aiops.TransitionSeverityRaised, aiops.TransitionRecurred:
+		if transition.PreviousSeverity == "" {
+			return // 复发时严重度没升
+		}
+		trigger = TriggerSeverityRaised
 	default:
 		return
 	}
-	e.bgTrigger.Submit(triggerEvent{IncidentID: transition.IncidentID, Severity: transition.Severity, Trigger: trigger, Recurrence: transition.Recurrence})
+	e.bgTrigger.Submit(triggerEvent{IncidentID: transition.IncidentID, Severity: transition.Severity, Trigger: trigger, Recurrence: transition.Recurrence,
+		FromSeverity: transition.PreviousSeverity})
 }
 
 // 分析的触发来源（写入报告的 trigger 字段，前端据此显示触发方式）
 const (
 	TriggerIncidentCreated = "incident_created" // 自动调查：建事件时（后台分析；后台分析没做成时直接做的深度分析也记这个）
 	TriggerStateEscalated  = "state_escalated"  // 自动调查：事件升级时（同上）
-	TriggerManual          = "manual"           // 深度分析：用户点「深入调查」
-	TriggerAutoEscalation  = "auto_escalation"  // 深度分析：后台分析做完后按角色预算配置自动带出
-	TriggerAutoRegroup     = "auto_regroup"     // 深度分析：一组的代表有结论之后又有组员加入，自动重查一次（每组最多一次）
+	// TriggerSeverityRaised 自动调查：严重度升档后第一次够到深度分析的自动门槛（开立时没到），只做深度分析、不另做摘要
+	TriggerSeverityRaised = "severity_raised"
+	TriggerManual         = "manual"          // 深度分析：用户点「深入调查」
+	TriggerAutoEscalation = "auto_escalation" // 深度分析：后台分析做完后按角色预算配置自动带出
+	TriggerAutoRegroup    = "auto_regroup"    // 深度分析：一组的代表有结论之后又有组员加入，自动重查一次（每组最多一次）
 )
 
 // Stop 停止后台任务

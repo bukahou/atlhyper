@@ -4751,10 +4751,10 @@ export interface components {
              */
             role: "analysis" | "background";
             /**
-             * @description incident_created / state_escalated = 事件开立 / 升级时的自动调查（后台分析；后台分析没做成时直接做的深度分析也是这两个）；auto_escalation = 后台分析做完后自动带出的深度分析；auto_regroup = 这一起是一组的代表，结论之后又有组员加入，自动重查的那一次（每组最多一次）
+             * @description incident_created / state_escalated = 事件开立 / 升级时的自动调查（后台分析；后台分析没做成时直接做的深度分析也是这两个）；severity_raised = 开立时严重度没到深度分析的自动门槛、之后升档第一次够到时自动做的深度分析（每起一次，不另做后台分析）；auto_escalation = 后台分析做完后自动带出的深度分析；auto_regroup = 这一起是一组的代表，结论之后又有组员加入，自动重查的那一次（每组最多一次）
              * @enum {string}
              */
-            trigger: "manual" | "auto_escalation" | "auto_regroup" | "incident_created" | "state_escalated";
+            trigger: "manual" | "auto_escalation" | "auto_regroup" | "incident_created" | "state_escalated" | "severity_raised";
             /** @description 自动发起的（不是人点的） */
             auto: boolean;
             /** @description 没查完的原因（ai 的错误分类，与调查结果的 errorCode 同一套） */
@@ -4861,10 +4861,10 @@ export interface components {
             /** @description reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复 */
             budget?: components["schemas"]["AIBudgetExhaustion"];
             /**
-             * @description reason = same_trigger：被挡下的是哪一种触发（incident_created = 开立，state_escalated = 升级）
+             * @description reason = same_trigger：被挡下的是哪一种触发（incident_created = 开立，state_escalated = 升级，severity_raised = 严重度升档后第一次够到深度分析的门槛）
              * @enum {string}
              */
-            trigger?: "incident_created" | "state_escalated";
+            trigger?: "incident_created" | "state_escalated" | "severity_raised";
             /** @description reason = linked：归到的源头（调查与复盘在它那里） */
             rootIncidentId?: string;
         };

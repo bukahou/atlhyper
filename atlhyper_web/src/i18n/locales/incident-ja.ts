@@ -175,7 +175,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     same_trigger: "今回の{trigger}では自動調査していません：同じ種類のきっかけで {after}以内に自動調査したばかりです（前回は {time}）",
     linked: "このインシデントは依存経路で発生源の配下にまとめられたため、別に自動調査していません：調査と振り返りは発生源のインシデントを見てください",
   },
-  timelineSkipTriggers: { incident_created: "起票", state_escalated: "昇格" },
+  timelineSkipTriggers: { incident_created: "起票", state_escalated: "昇格", severity_raised: "重大度の引き上げ" },
   budgetSkipPeriods: { daily: "1 日", monthly: "1 か月" },
   budgetSkipLimits: { calls: "呼び出し回数", input_tokens: "入力トークン", output_tokens: "出力トークン" },
   timelineInvestigationFailed: {

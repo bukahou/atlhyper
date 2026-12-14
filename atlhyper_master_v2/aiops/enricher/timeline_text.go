@@ -174,7 +174,7 @@ var budgetWords = map[string]string{
 }
 
 // triggerWords 自动调查的触发给模型的叫法（不给代码）
-var triggerWords = map[string]string{TriggerIncidentCreated: "开立", TriggerStateEscalated: "升级"}
+var triggerWords = map[string]string{TriggerIncidentCreated: "开立", TriggerStateEscalated: "升级", TriggerSeverityRaised: "严重度升档"}
 
 // who 操作人；记录里没有名字时写「有人」
 func who(name string) string {

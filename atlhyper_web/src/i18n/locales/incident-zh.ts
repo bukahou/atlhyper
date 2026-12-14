@@ -175,7 +175,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     same_trigger: "这次{trigger}没有再自动调查：同一种触发 {after}内刚自动调查过（上次在 {time}）",
     linked: "这一起按依赖路径归到了源头下，没有另外自动调查：调查与复盘见源头那一起",
   },
-  timelineSkipTriggers: { incident_created: "开立", state_escalated: "升级" },
+  timelineSkipTriggers: { incident_created: "开立", state_escalated: "升级", severity_raised: "严重度升档" },
   budgetSkipPeriods: { daily: "每天", monthly: "每月" },
   budgetSkipLimits: { calls: "调用次数", input_tokens: "输入 token", output_tokens: "输出 token" },
   timelineInvestigationFailed: {

@@ -467,6 +467,8 @@ type IncidentTransition struct {
 	EpisodeStartedAt time.Time
 	// SubjectGone 这次进入恢复观察是因为主体的对象已被删除（不是风险回落）
 	SubjectGone bool
+	// PreviousSeverity 这次变化把严重度升高了（严重度升档，或复发 / 升级时一起升的）：升高之前的那一档；没升高为空
+	PreviousSeverity string
 	// PreviousIncidentID 建事件（与紧接着的升级）：恢复后稳定够久又出问题、另开的这一起接在哪一起后面；其余为空
 	PreviousIncidentID string
 	// NextIncidentID 关闭：恢复后稳定够久又出问题，另开了这一起，旧的到此结束；其余为空
@@ -862,7 +864,7 @@ type InvestigationSkip struct {
 	GroupKind string `json:"groupKind,omitempty"`
 	// Budget reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复
 	Budget *budget.Exhaustion `json:"budget,omitempty"`
-	// Trigger reason = same_trigger：被挡下的是哪一种触发（incident_created / state_escalated）
+	// Trigger reason = same_trigger：被挡下的是哪一种触发（incident_created / state_escalated / severity_raised）
 	Trigger string `json:"trigger,omitempty"`
 	// RootIncidentID reason = linked：归到的源头（调查与复盘在它那里）
 	RootIncidentID string `json:"rootIncidentId,omitempty"`
