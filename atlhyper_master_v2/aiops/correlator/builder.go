@@ -48,7 +48,7 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 			if svc.Summary.Namespace != pod.Summary.Namespace {
 				continue
 			}
-			if matchSelector(svc.Selector, pod.Labels) {
+			if cluster.SelectorMatches(svc.Selector, pod.Labels) {
 				podKey := aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)
 				if selects[svcKey+"->"+podKey] {
 					continue
@@ -130,19 +130,6 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 
 	g.RebuildIndex()
 	return g
-}
-
-// matchSelector 检查 Pod Labels 是否匹配 Service Selector
-func matchSelector(selector, labels map[string]string) bool {
-	if len(selector) == 0 {
-		return false
-	}
-	for k, v := range selector {
-		if labels[k] != v {
-			return false
-		}
-	}
-	return true
 }
 
 // serviceRef 一个服务（命名空间 + 服务名，命名空间与 APM 服务同一取法）
