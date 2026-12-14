@@ -225,6 +225,7 @@ export const jaIncidentGrouping: IncidentGroupingTranslations = {
     selects: "セレクト",
     runs_on: "稼働先",
     routes_to: "ルーティング",
+    logs_from: "ログの発生元",
   },
   pathGap: "（{count} 個省略）",
   pathExpand: "経路を展開",

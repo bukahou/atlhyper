@@ -27,7 +27,7 @@ type GraphNode struct {
 type GraphEdge struct {
 	From   string  `json:"from"`   // source node key
 	To     string  `json:"to"`     // target node key
-	Type   string  `json:"type"`   // "routes_to" | "calls" | "runs_on" | "selects"
+	Type   string  `json:"type"`   // "routes_to" | "calls" | "runs_on" | "selects"（归并用的那一份图另有 "logs_from"）
 	Weight float64 `json:"weight"` // 边权重 (默认 1.0)
 }
 
@@ -548,7 +548,7 @@ type ConditionTrigger struct {
 // LinkPathStep 归组依据路径上的一步：从受影响事件的成员沿依赖走到源头事件的成员
 type LinkPathStep struct {
 	EntityKey string `json:"entityKey"`
-	Edge      string `json:"edge"` // 到达这一步经过的边：""（起点）/ calls / selects / runs_on / routes_to
+	Edge      string `json:"edge"` // 到达这一步经过的边：""（起点）/ calls / selects / runs_on / routes_to / logs_from
 }
 
 // IncidentLink 受影响事件归到源头事件

@@ -1,0 +1,35 @@
+// atlhyper_master_v2/aiops/correlator/logs_edges.go
+// 日志汇总节点（logs/global）到「此刻错误日志明显变多的服务」的边：集群级的错误日志激增经它们沿依赖方向走到源头
+package correlator
+
+import "AtlHyper/atlhyper_master_v2/aiops"
+
+// EdgeLogsFrom logs/global → 服务：集群的错误日志里有一部分来自这个服务（方向与依赖相同：日志汇总的异常取决于它）
+const EdgeLogsFrom = "logs_from"
+
+// LogsGlobalKey 日志汇总的虚拟实体
+var LogsGlobalKey = aiops.EntityKey(aiops.ClusterScope, "logs", "global")
+
+// WithLogSources 在依赖图上加 logs/global → 各服务的边，返回加过边的一份（节点表与原图共用，只读）；
+// 原图不改（它还供评分、拓扑页与图快照用）。图里没有 logs/global（快照没带日志概要）、服务不在图上、
+// 一个服务都没有时原样返回
+func WithLogSources(g *aiops.DependencyGraph, services []string) *aiops.DependencyGraph {
+	if g == nil || g.Nodes[LogsGlobalKey] == nil {
+		return g
+	}
+	var added []*aiops.GraphEdge
+	for _, key := range services {
+		if key == LogsGlobalKey || g.Nodes[key] == nil {
+			continue
+		}
+		added = append(added, &aiops.GraphEdge{From: LogsGlobalKey, To: key, Type: EdgeLogsFrom, Weight: 1.0})
+	}
+	if len(added) == 0 {
+		return g
+	}
+	out := &aiops.DependencyGraph{ClusterID: g.ClusterID, Nodes: g.Nodes, UpdatedAt: g.UpdatedAt}
+	out.Edges = make([]*aiops.GraphEdge, 0, len(g.Edges)+len(added))
+	out.Edges = append(append(out.Edges, g.Edges...), added...)
+	out.RebuildIndex()
+	return out
+}

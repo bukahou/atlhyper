@@ -225,6 +225,7 @@ export const zhIncidentGrouping: IncidentGroupingTranslations = {
     selects: "选中",
     runs_on: "运行在",
     routes_to: "路由到",
+    logs_from: "日志来自",
   },
   pathGap: "（省略 {count} 个）",
   pathExpand: "展开路径",

@@ -55,6 +55,8 @@ type engine struct {
 	// 拓扑归并：各集群当前有效的关联与关联变化的订阅者
 	links           linkState
 	linkSubscribers []func(aiops.IncidentLink)
+	// external 引擎外（告警条件、自带检测）开的、还在进行的事件：归并的另一类候选（只能挂到别人下面）
+	external externalActive
 
 	// 同一时刻一起出问题的一组：归组规则的内存状态与组员变化的订阅者
 	coGroups           *cogroup.Tracker
@@ -248,6 +250,7 @@ func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTran
 // RecordExternalTransition 见 aiops.Engine：与状态机的变化走同一条路（先落库，再发给订阅者）
 func (e *engine) RecordExternalTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	e.OnTransition(ctx, transition, risk)
+	e.external.observe(transition)
 }
 
 // ==================== 查询方法 ====================
@@ -710,8 +713,11 @@ func (e *engine) reloadActiveIncidents(ctx context.Context) {
 	count := 0
 	now := time.Now()
 	for _, inc := range incidents {
-		if inc.State == aiops.StateStable || inc.Source == database.IncidentSourceCondition || inc.Source == database.IncidentSourceDetector {
-			continue // 告警条件、自带检测（外部探测）开的事件由条件模块自己恢复，不交给状态机
+		if inc.State == aiops.StateStable {
+			continue
+		}
+		if e.restoreExternal(ctx, inc) {
+			continue // 告警条件、自带检测（外部探测）开的事件由条件模块自己恢复，不交给状态机；还在进行的放回归并的候选
 		}
 		if existing := e.sm.GetEntry(inc.ClusterID, inc.Subject); existing != nil {
 			continue // 列表按开始时间倒序：同一主体只恢复最新的那条

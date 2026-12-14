@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/baseline"
+	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/grouping"
 )
 
@@ -74,7 +76,8 @@ func (s *linkState) restore(links []aiops.IncidentLink) {
 	}
 }
 
-// updateLinks 本轮评估之后对本集群的活跃事件归组，变化落库并发布
+// updateLinks 本轮评估之后对本集群的活跃事件归组，变化落库并发布。
+// 候选 = 状态机的活跃条目 + 引擎外（告警条件、自带检测）开的、还在进行的事件（只能挂到别人下面）
 func (e *engine) updateLinks(clusterID string, subjects map[string]string, now time.Time) {
 	if e.sm == nil || e.incidentStore == nil || e.corr == nil {
 		return
@@ -83,7 +86,11 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 	if graph == nil {
 		return
 	}
-	candidates := linkCandidates(e.sm.ActiveIncidents(clusterID), subjectMembers(graph, subjects), now)
+	// 集群级的错误日志激增：经这一轮错误日志明显变多的服务走到源头（只加在归并用的这一份图上）
+	graph = correlator.WithLogSources(graph, baseline.ElevatedLogServices(e.cachedAnomalies(clusterID)))
+	members := subjectMembers(graph, subjects)
+	candidates := linkCandidates(e.sm.ActiveIncidents(clusterID), members, now)
+	candidates = append(candidates, externalCandidates(e.external.list(clusterID), members)...)
 	changes := e.links.diff(clusterID, grouping.Group(candidates, graph), now)
 	subjectOf := make(map[string]string, len(candidates))
 	for _, c := range candidates {
@@ -99,6 +106,13 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 	for _, change := range changes {
 		e.publishLink(change)
 	}
+}
+
+// cachedAnomalies 这一轮的异常结果（评分之前缓存的那一份）
+func (e *engine) cachedAnomalies(clusterID string) []*aiops.AnomalyResult {
+	e.anomalyMu.RLock()
+	defer e.anomalyMu.RUnlock()
+	return e.anomalyCache[clusterID]
 }
 
 // subjectMembers 主体 → 成员实体：依赖图里的每个实体按主体归类；没有上级主体的实体，主体就是自己

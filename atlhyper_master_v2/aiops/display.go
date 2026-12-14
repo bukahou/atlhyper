@@ -88,6 +88,7 @@ var edgeLabel = map[string]string{
 	"calls":     "调用",
 	"selects":   "选中",
 	"routes_to": "转发到",
+	"logs_from": "日志来自",
 }
 
 // EdgeLabel 边的叫法；没登记的原样返回
