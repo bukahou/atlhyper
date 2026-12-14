@@ -38,6 +38,7 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
     const type = l.type === "more" ? "" : (s.subjectType[l.type] ?? l.type);
     const curve = l.status === "ok" && l.metric ? (c.metric[l.metric.key] ?? l.metric.key) : (c.reason[l.reason] ?? l.reason);
     const what = linked ? [l.metric ? curve : "", linked.what].filter(Boolean).join(" · ") : curve;
+    const compactWhat = [type, what].filter(Boolean).join(" · ");
     const name = linked?.name ?? (href ? <UiLink href={href}>{l.entity.name}</UiLink> : l.entity.name);
     const tag = linked?.tag ?? local?.tag ?? (l.role === "root" ? { text: c.root, tone: "crit" as const } : null);
     const root = tag && <Tag tone={tag.tone}>{tag.text}</Tag>;
@@ -78,7 +79,7 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
           <b>
             {name} {root}
           </b>
-          <small>{[type, what].filter(Boolean).join(" · ")}</small>
+          <small title={compactWhat}>{compactWhat}</small>
         </>
       ) : (
         <>
@@ -87,7 +88,8 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
             {root}
           </span>
           <b>{name}</b>
-          <small>{what}</small>
+          {/* 一行放不下时省略号截断（行高固定）：悬停看全文 */}
+          <small title={what}>{what}</small>
         </>
       ),
       // 右侧：现在的值 + 一句说明（说明按后端给的码出字）

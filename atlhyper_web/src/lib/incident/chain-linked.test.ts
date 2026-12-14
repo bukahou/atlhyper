@@ -28,7 +28,7 @@ describe("linkedLaneText", () => {
   it("合成的一行：后端给的数填进去，没有对象", () => {
     const more = linkedLaneText({ ...base, type: "more", role: "impacted_more", linked: { ...linked, more: 30 } }, incidentsZh.chain.linked, zhIncidentGrouping, clock);
     expect(more).toEqual({ tag: null, name: "另有 30 起受影响的事件", what: "", note: "", incidentId: null });
-    expect(linkedLaneText({ ...base, type: "more", role: "affected_more", linked: { ...linked, more: 3 } }, incidentsJa.chain.linked, jaIncidentGrouping, clock)?.name).toBe("巻き添えの対象がほかに 3 件");
+    expect(linkedLaneText({ ...base, type: "more", role: "affected_more", linked: { ...linked, more: 3 } }, incidentsJa.chain.linked, jaIncidentGrouping, clock)?.name).toBe("ほかに巻き添え 3 件");
   });
   it("被连带的服务：经哪个对象、失败次数、峰值与首次，与详情一栏同一套说法", () => {
     const gw = linkedLaneText(
@@ -46,6 +46,36 @@ describe("linkedLaneText", () => {
     expect(incidentsJa.chain.metric["call.error_rate"]).toBeTruthy();
     expect(incidentsJa.evidence.recorded).toBeTruthy();
   });
+});
+
+// 故障链左栏放得下的宽度（pages.css：.chain 左栏最宽 230px、紧凑版 190px，减去左右内边距）。小字 11.5px、名字 13px，不换行、超出就省略号。
+// 估宽：全角（汉字、假名、全角标点）按 1 个字号宽，其余按 0.6 个字号宽（偏宽地估）
+const LEFT = { full: 230 - 28, compact: 190 - 16 };
+const textWidth = (text: string, px: number) => [...text].reduce((w, ch) => w + (/[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 1 : 0.6) * px, 0);
+
+describe("故障链左栏的角色说法放得下（中日文）", () => {
+  const langs = [
+    ["zh", incidentsZh, zhIncidentGrouping],
+    ["ja", incidentsJa, jaIncidentGrouping],
+  ] as const;
+  for (const [lang, ui, g] of langs) {
+    const c = ui.chain.linked;
+    const role = (r: ChainLane["role"], more = 0) =>
+      linkedLaneText({ ...base, type: more ? "more" : "service", role: r, note: "linked", linked: { ...linked, incidentId: "inc-1", startedAt: "2026-01-01T12:00:00Z", more } }, c, g, clock)!;
+    it(`${lang}：源头事件、受影响的一行的小字，带上类型（紧凑版）或曲线名（事件页）都放得下`, () => {
+      for (const r of ["linked_root", "impacted"] as const) {
+        const what = role(r).what;
+        expect(textWidth([ui.subjectType.service, what].join(" · "), 11.5), `${r}：${what}`).toBeLessThanOrEqual(LEFT.compact);
+        expect(textWidth([ui.chain.metric["service.p95"], what].join(" · "), 11.5), `${r}：${what}`).toBeLessThanOrEqual(LEFT.full);
+      }
+    });
+    it(`${lang}：合成的「另有 N」一行（名字一栏）在紧凑版里放得下`, () => {
+      for (const r of ["impacted_more", "affected_more"] as const) {
+        const name = role(r, 99).name!;
+        expect(textWidth(name, 13), name).toBeLessThanOrEqual(LEFT.compact);
+      }
+    });
+  }
 });
 
 describe("affectedLimitText", () => {

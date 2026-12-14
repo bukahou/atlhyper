@@ -112,12 +112,13 @@ const (
 	CodeServiceCPUOK        = "service.cpu_ok"         // {cpuPct}：只有 CPU 能判（内存没写上限或没有读数），没顶着
 	CodeServiceMemoryOK     = "service.memory_ok"      // {memoryPct}：只有内存能判，没顶着
 	// 依赖图
-	CodeMapTrouble  = "map.trouble"   // {count, first}
-	CodeMapOK       = "map.ok"        // {calls}
-	CodeMapBusiest  = "map.busiest"   // {source, target, rps}
-	CodeMapNone     = "map.none"      // {}：最近 15 分钟没有拓扑数据
-	CodeMapRoot     = "map.root"      // {name}：有进行中的事件，源头是 name，从入口到它的调用已标出
-	CodeMapRootPath = "map.root_path" // {source, target, pct}：出事的那条路上时间花得最多的一段
+	CodeMapTrouble      = "map.trouble"       // {count, first}
+	CodeMapOK           = "map.ok"            // {calls}：图上画的线（含入口到服务、服务到数据库）都正常，calls 是线的条数
+	CodeMapCallsFailing = "map.calls_failing" // {count, source, target}：服务自己都正常，但有调用的线是 warn / crit（与线的色调同一个判断），先看最重的那条
+	CodeMapBusiest      = "map.busiest"       // {source, target, rps}
+	CodeMapNone         = "map.none"          // {}：最近 15 分钟没有拓扑数据
+	CodeMapRoot         = "map.root"          // {name}：有进行中的事件，源头是 name，从入口到它的调用已标出
+	CodeMapRootPath     = "map.root_path"     // {source, target, pct}：出事的那条路上时间花得最多的一段
 	// 日志
 	CodeLogsNone       = "logs.none"        // {}：最近 5 分钟没有日志
 	CodeLogsOK         = "logs.ok"          // {total}
@@ -447,7 +448,7 @@ func AllCodes() []string {
 		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
 		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceTimeIn, CodeServicePodsNotReady, CodeServiceSlowestOp,
 		CodeServiceVsUsual, CodeServiceCPUTight, CodeServiceMemoryTight, CodeServiceUsageOK, CodeServiceCPUOK, CodeServiceMemoryOK,
-		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
+		CodeMapTrouble, CodeMapOK, CodeMapCallsFailing, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
 		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsCalmLost, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,

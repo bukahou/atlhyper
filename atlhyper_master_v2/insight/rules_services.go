@@ -2,6 +2,7 @@ package insight
 
 import (
 	"context"
+	"sort"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
@@ -179,7 +180,7 @@ func usagePhrases(u model.ServiceUsage, explain bool) (out []model.Phrase, tight
 	return out, false
 }
 
-// buildMap 依赖图：哪些服务自己出了问题；都正常时说有几条调用、最忙的一条（时间窗同 buildServices）
+// buildMap 依赖图：哪些服务自己出了问题；服务都正常但有调用的线失败时点出最重的那条；都正常时说图上几条线、最忙的一条（时间窗同 buildServices）
 func buildMap(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
 	g, err := src.GetServiceMap(ctx, req.ClusterID, req.APM)
 	if err != nil {
@@ -222,14 +223,9 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 			rootPhrases = append(rootPhrases, model.NewPhrase(CodeMapRootPath, map[string]any{"source": names[heaviest.Source], "target": names[heaviest.Target], "pct": heaviest.TimeSharePct}))
 		}
 	}
-	calls := 0
 	var busiest *model.ServiceMapEdge
 	for i := range g.Edges {
-		e := &g.Edges[i]
-		if e.RPS > 0 {
-			calls++
-		}
-		if busiest == nil || e.RPS > busiest.RPS {
+		if e := &g.Edges[i]; busiest == nil || e.RPS > busiest.RPS {
 			busiest = e
 		}
 	}
@@ -256,9 +252,33 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 		out.Detail = append(out.Detail, rootPhrases...)
 		return out
 	}
-	out.Headline = model.NewPhrase(CodeMapOK, map[string]any{"calls": calls})
+	// 线的色调由依赖图按「目标有异常 / 这条调用本身失败」判好（ServiceMapEdge.Tone），结论句读同一个结果
+	if failing := failingEdges(g.Edges); len(failing) > 0 {
+		out.Tone = failing[0].Tone
+		out.Headline = model.NewPhrase(CodeMapCallsFailing, map[string]any{"count": len(failing), "source": names[failing[0].Source], "target": names[failing[0].Target]})
+		return out
+	}
+	// 条数与图上画的线一致：入口到服务、服务到数据库、流量取整后为 0 的线都算
+	out.Headline = model.NewPhrase(CodeMapOK, map[string]any{"calls": len(g.Edges)})
 	if busiest != nil && busiest.RPS > 0 {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeMapBusiest, map[string]any{"source": names[busiest.Source], "target": names[busiest.Target], "rps": busiest.RPS}))
 	}
+	return out
+}
+
+// failingEdges 色调是 warn / crit 的线：crit 在前，同样重的流量大的在前（同样大的保持原来的先后）
+func failingEdges(edges []model.ServiceMapEdge) []model.ServiceMapEdge {
+	var out []model.ServiceMapEdge
+	for _, e := range edges {
+		if e.Tone == model.ToneWarn || e.Tone == model.ToneCrit {
+			out = append(out, e)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if ci, cj := out[i].Tone == model.ToneCrit, out[j].Tone == model.ToneCrit; ci != cj {
+			return ci
+		}
+		return out[i].RPS > out[j].RPS
+	})
 	return out
 }

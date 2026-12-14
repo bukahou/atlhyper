@@ -13859,7 +13859,23 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/CapacityWorkload'
+            $ref: '#/components/schemas/CapacityListedWorkload'
+    CapacityListedWorkload:
+      type: object
+      additionalProperties: false
+      description: 列给人看的工作负载（顺序由后端排好）
+      required: [kind, namespace, name, label]
+      properties:
+        kind:
+          type: string
+          enum: [Deployment, StatefulSet, DaemonSet]
+        namespace:
+          type: string
+        name:
+          type: string
+        label:
+          type: string
+          description: 显示的名字：命名空间/名字；同一命名空间里有同名的不同类型时为 命名空间/类型（小写）/名字。一份列表里互不相同
     CapacitySummary:
       type: object
       additionalProperties: false
@@ -19226,6 +19242,7 @@ components:
       - service.memory_ok
       - map.trouble
       - map.ok
+      - map.calls_failing
       - map.busiest
       - services.none
       - map.none

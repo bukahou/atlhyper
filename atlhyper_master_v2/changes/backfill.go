@@ -2,6 +2,7 @@ package changes
 
 import (
 	"context"
+	"encoding/json"
 	"sort"
 	"strconv"
 	"time"
@@ -12,7 +13,8 @@ import (
 
 // baselineRollouts Master 启动后的第一份快照只能当基线，比不出停机期间的发布（Master 自己的发布必在其中）。
 // 这一轮按 Deployment 名下的 ReplicaSet 补记：保留期内创建、晚于库里这个对象最近一次发布记录、
-// 不是第一个版本（那是创建，不是发布）的，各记一次发布，时间取 ReplicaSet 的创建时间。回滚复用旧 ReplicaSet（创建时间早），补不出来
+// 不是第一个版本（那是创建，不是发布）的，各记一次发布，时间取 ReplicaSet 的创建时间；与库里这个对象最近一条前后值相同的不补（sameAsRecorded）。
+// 回滚复用旧 ReplicaSet（创建时间早），补不出来
 func (r *ChangeRecorder) baselineRollouts(ctx context.Context, clusterID string, snap *cluster.ClusterSnapshot, stale map[string]bool) []database.ChangeEvent {
 	if stale[staleDeployments] || len(snap.Deployments) == 0 || len(snap.ReplicaSets) == 0 {
 		return nil
@@ -38,7 +40,18 @@ func (r *ChangeRecorder) baselineRollouts(ctx context.Context, clusterID string,
 		if len(d.Template.Containers) > 0 {
 			container = d.Template.Containers[0].Name
 		}
-		for _, c := range missedRollouts(owned[key], d.Summary.CreatedAt, latest[key], cutoff) {
+		missed := missedRollouts(owned[key], d.Summary.CreatedAt, latest[key], cutoff)
+		if len(missed) == 0 {
+			continue
+		}
+		recorded, ok := r.lastRolloutImages(ctx, clusterID, key, cutoff)
+		if !ok {
+			continue
+		}
+		for _, c := range missed {
+			if sameAsRecorded(c, container, recorded) {
+				continue
+			}
 			detail := map[string]any{}
 			if c.from != "" && c.to != "" && c.from != c.to {
 				detail["images"] = []imageChange{{Container: container, From: c.from, To: c.to}}
@@ -50,6 +63,41 @@ func (r *ChangeRecorder) baselineRollouts(ctx context.Context, clusterID string,
 		}
 	}
 	return out
+}
+
+// lastRolloutImages 库里这个对象最近一条发布记下的镜像改动；读库失败时 ok 为 false（这一轮不补这个对象，免得重复记）
+func (r *ChangeRecorder) lastRolloutImages(ctx context.Context, clusterID, key string, since time.Time) ([]imageChange, bool) {
+	rows, err := r.repo.List(ctx, database.ChangeEventQuery{ClusterID: clusterID, EntityKey: key, Kinds: []string{KindRollout}, Since: since, Limit: 1})
+	if err != nil {
+		log.Warn("读这个对象最近的发布记录失败，这次不补记它停机期间的发布", "cluster", clusterID, "entity", key, "err", err)
+		return nil, false
+	}
+	if len(rows) == 0 {
+		return nil, true
+	}
+	var d struct {
+		Images []imageChange `json:"images"`
+	}
+	if err := json.Unmarshal([]byte(rows[0].Detail), &d); err != nil {
+		log.Warn("最近的发布记录详情解析不了，按没有镜像改动比", "cluster", clusterID, "entity", key, "err", err)
+		return nil, true
+	}
+	return d.Images, true
+}
+
+// sameAsRecorded 补记的这一次与库里这个对象最近一条发布是同一次变化：镜像的前后值都相同。
+// Recreate 的新 ReplicaSet 等旧 Pod 停掉才建，晚于旧主控按模板变化记下的那一条，只按时间认不出来（主控自己的发布就是这样）。
+// 镜像没变的那次发布（只改了环境变量等）比不出前后值，不算同一次，照常补记
+func sameAsRecorded(c missedRollout, container string, recorded []imageChange) bool {
+	if c.from == "" || c.to == "" || SameImage(c.from, c.to) {
+		return false
+	}
+	for _, rec := range recorded {
+		if rec.Container == container && SameImage(rec.From, c.from) && SameImage(rec.To, c.to) {
+			return true
+		}
+	}
+	return false
 }
 
 type missedRollout struct {

@@ -2,7 +2,10 @@
 // 容量（S6）：什么东西多久会用完；申请的资源和实际用的差多少
 package model
 
-import "errors"
+import (
+	"errors"
+	"strings"
+)
 
 // 预测对象的种类
 const (
@@ -184,8 +187,31 @@ type CapacityOverRequested struct {
 
 // CapacityUnderRequested 申请不够或顶着上限的工作负载
 type CapacityUnderRequested struct {
-	Count int                `json:"count"`
-	Items []CapacityWorkload `json:"items"`
+	Count int                      `json:"count"`
+	Items []CapacityListedWorkload `json:"items"`
+}
+
+// CapacityListedWorkload 列给人看的工作负载：Label 是显示的名字（命名空间/名字；同一命名空间里有同名的不同类型时为 命名空间/类型/名字），一份列表里互不相同
+type CapacityListedWorkload struct {
+	CapacityWorkload
+	Label string `json:"label"`
+}
+
+// ListedWorkloads 给一组工作负载配上显示的名字（顺序不变）
+func ListedWorkloads(ws []CapacityWorkload) []CapacityListedWorkload {
+	same := map[string]int{}
+	for _, w := range ws {
+		same[w.Namespace+"/"+w.Name]++
+	}
+	out := make([]CapacityListedWorkload, 0, len(ws))
+	for _, w := range ws {
+		label := w.Namespace + "/" + w.Name
+		if same[label] > 1 {
+			label = w.Namespace + "/" + strings.ToLower(w.Kind) + "/" + w.Name
+		}
+		out = append(out, CapacityListedWorkload{CapacityWorkload: w, Label: label})
+	}
+	return out
 }
 
 // CapacitySummary 页面顶上的四个数
