@@ -32,6 +32,8 @@ type LinkReader interface {
 	IncidentLinks(ctx context.Context, clusterID, incidentID string) (root *aiops.IncidentLinkRef, impacted []aiops.IncidentLinkRef)
 	// LinkedRoot 这一起现在归在哪个源头下；没有为空串
 	LinkedRoot(incidentID string) string
+	// IncidentImpacts 被这一起连带、自己没开事件的对象（与事件详情的 impacts 同一份）
+	IncidentImpacts(ctx context.Context, incidentID string) []aiops.IncidentAffected
 }
 
 // SetLinks 接上归并关系：调查与复盘的上下文写明这起事件归到哪个源头下、或哪些事件归到它下面；
@@ -74,10 +76,14 @@ type incidentLinks struct {
 	finding  *rootFinding
 	impacted []linkedIncident
 	total    int // 归到它下面的一共几起（impacted 可能截断）
+	// affected 被这一起连带、自己没开事件的对象（见 impacts_context.go）
+	affected []aiops.IncidentAffected
 }
 
-// empty 没有任何归并关系
-func (l *incidentLinks) empty() bool { return l == nil || (l.root == nil && l.total == 0) }
+// empty 没有任何归并关系，也没有被连带的对象
+func (l *incidentLinks) empty() bool {
+	return l == nil || (l.root == nil && l.total == 0 && len(l.affected) == 0)
+}
 
 // readLinks 读这起事件的归并关系；没接上、没有关联时为 nil。另一端的事件读不到的跳过
 func (e *Enricher) readLinks(ctx context.Context, inc *database.AIOpsIncident) *incidentLinks {
@@ -85,10 +91,11 @@ func (e *Enricher) readLinks(ctx context.Context, inc *database.AIOpsIncident) *
 		return nil
 	}
 	root, impacted := e.links.IncidentLinks(ctx, inc.ClusterID, inc.ID)
-	if root == nil && len(impacted) == 0 {
+	affected := e.links.IncidentImpacts(ctx, inc.ID)
+	if root == nil && len(impacted) == 0 && len(affected) == 0 {
 		return nil
 	}
-	out := &incidentLinks{total: len(impacted)}
+	out := &incidentLinks{total: len(impacted), affected: affected}
 	if root != nil {
 		out.root = e.linkedOf(ctx, *root)
 		if out.root != nil {
@@ -179,6 +186,7 @@ func (l *incidentLinks) hide(list testtools.List) {
 		kept = append(kept, li)
 	}
 	l.impacted = kept
+	l.affected = visibleAffected(l.affected, list)
 }
 
 // linkedIDs 归并关系里列出的事件号（「同时段其他事件」里不再重复列它们）
@@ -243,6 +251,7 @@ func describeLinks(l *incidentLinks, loc *time.Location) string {
 		}
 		b.WriteString("这些受影响的事件不另外自动调查、不自动起草复盘：这一起的调查与复盘要把它们算进来（影响、范围）。\n")
 	}
+	writeAffected(&b, l.affected, loc)
 	b.WriteString(linkBasisText)
 	return b.String()
 }

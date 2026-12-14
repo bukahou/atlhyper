@@ -580,6 +580,23 @@ type AIOpsIncidentLink struct {
 	UnlinkedAt     *time.Time
 }
 
+// AIOpsIncidentImpact 被一起事件连带、自己没开事件的对象（aiops_incident_impacts 一行）
+type AIOpsIncidentImpact struct {
+	IncidentID string
+	ClusterID  string
+	EntityKey  string
+	Kind       string // service / ingress / external
+	Via        string // 经它连带上的那个对象（实体键）
+	Edge       string // 那一步的边：calls / routes_to / serves
+	Source     string // 证据来源：caller_edge / ingress_slo / probe
+	FirstSeen  time.Time
+	LastSeen   time.Time
+	// FailedCalls 各轮里最大的失败次数（调用、入口为窗口内的失败次数，域名为连续失败次数）
+	FailedCalls int64
+	// PeakErrorPct 各轮里最高的错误率（百分数）；域名没有错误率为 nil
+	PeakErrorPct *float64
+}
+
 // AIOpsIncidentQueryOpts 事件查询选项
 type AIOpsIncidentQueryOpts struct {
 	ClusterID string

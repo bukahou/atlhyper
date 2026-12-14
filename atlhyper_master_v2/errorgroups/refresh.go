@@ -142,16 +142,15 @@ func (s *Service) refreshSegment(ctx context.Context, clusterID string) (more bo
 	return true, nil
 }
 
-// merge 先结束安静够久的回合，再合入这一段的每一种：种类的第一次 / 最近一次、按哪一版分法记的；有没结束的一回就加次数，没有就开新的一回
+// merge 先结束安静够久的回合，再合入这一段的每一种：种类的第一次 / 最近一次、按哪一版分法记的；有没结束的一回就加次数
+// （那一回的事件号还空着、这时对上了进行中的事件就补上一次），没有就开新的一回
 func (s *Service) merge(ctx context.Context, clusterID string, end time.Time, scheme int, groups []apm.ErrorGroupStat) error {
 	if _, err := s.repo.CloseQuietEpisodes(ctx, clusterID, end.Add(-model.ErrorQuietHours*time.Hour)); err != nil {
 		return fmt.Errorf("结束安静的回合: %w", err)
 	}
-	var active []*aiops.Incident
-	var snap *cluster.ClusterSnapshot
+	var m incidentMatcher
 	if len(groups) > 0 {
-		active = s.activeIncidents(ctx, clusterID)
-		snap = s.snapshot(clusterID)
+		m = s.matcher(ctx, clusterID)
 	}
 	for i := range groups {
 		g := &groups[i]
@@ -171,11 +170,18 @@ func (s *Service) merge(ctx context.Context, clusterID string, end time.Time, sc
 			if err := s.repo.AddToEpisode(ctx, clusterID, fp, open.StartedAt, g.Count); err != nil {
 				return fmt.Errorf("回合加次数: %w", err)
 			}
+			if open.IncidentID == "" {
+				if id := m.incidentOf(g); id != "" {
+					if _, err := s.repo.FillEpisodeIncident(ctx, clusterID, fp, open.StartedAt, id); err != nil {
+						return fmt.Errorf("回合补上事件: %w", err)
+					}
+				}
+			}
 			continue
 		}
 		if err := s.repo.InsertEpisode(ctx, &database.ErrorGroupEpisode{
 			ClusterID: clusterID, Fingerprint: fp, StartedAt: g.FirstAt, Count: g.Count,
-			IncidentID: incidentFor(snap, active, g.Namespace, g.Service),
+			IncidentID: m.incidentOf(g),
 		}); err != nil {
 			return fmt.Errorf("开新的一回: %w", err)
 		}
@@ -206,6 +212,41 @@ func (s *Service) snapshot(clusterID string) *cluster.ClusterSnapshot {
 		return nil
 	}
 	return snap
+}
+
+// incidentMatcher 一段里认错误属于哪起进行中的事件要用的：进行中的事件、最新快照、进行中事件的被连带对象
+type incidentMatcher struct {
+	snap   *cluster.ClusterSnapshot
+	active []*aiops.Incident
+	owners map[string]string
+}
+
+// matcher 这个集群此刻的；读不到的那一项为空（只按剩下的认）
+func (s *Service) matcher(ctx context.Context, clusterID string) incidentMatcher {
+	m := incidentMatcher{active: s.activeIncidents(ctx, clusterID), snap: s.snapshot(clusterID)}
+	if s.incidents != nil {
+		m.owners = s.incidents.ActiveImpactOwners(ctx, clusterID)
+	}
+	return m
+}
+
+// incidentOf 一种错误属于哪起进行中的事件：先认出错的服务自己；再认对端（调用别人那一段出错、不是调用方的问题时，
+// 对端按调用边同一个函数 ClusterSnapshot.ResolvePeer 解析成服务）；再认「这个服务是某起事件的被连带对象」。都没有为空串
+func (m incidentMatcher) incidentOf(g *apm.ErrorGroupStat) string {
+	if id := incidentFor(m.snap, m.active, g.Namespace, g.Service); id != "" {
+		return id
+	}
+	if g.Peer != "" && g.Class != apm.ErrorClassClient && m.snap != nil {
+		if ns, name, ok := m.snap.ResolvePeer(g.Namespace, g.Peer, g.Peer); ok {
+			if id := incidentFor(m.snap, m.active, ns, name); id != "" {
+				return id
+			}
+		}
+	}
+	if g.Namespace != "" {
+		return m.owners[aiops.EntityKey(g.Namespace, "service", g.Service)]
+	}
+	return ""
 }
 
 // incidentFor 主体就是这个服务的进行中事件：同一个命名空间、同名，或按服务名对应规则（ClusterSnapshot.ResolveService）

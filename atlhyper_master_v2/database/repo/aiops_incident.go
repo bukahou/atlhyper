@@ -320,6 +320,68 @@ func (r *aiopsIncidentRepo) listLinks(ctx context.Context, query string, args []
 	return result, rows.Err()
 }
 
+// UpsertImpact 记一个被连带的对象（各项取大）
+func (r *aiopsIncidentRepo) UpsertImpact(ctx context.Context, impact *database.AIOpsIncidentImpact) error {
+	query, args := r.dialect.UpsertImpact(impact)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
+// MarkImpactChecked 记下这一类证据取到过
+func (r *aiopsIncidentRepo) MarkImpactChecked(ctx context.Context, incidentID, source string, at time.Time) error {
+	query, args := r.dialect.MarkImpactChecked(incidentID, source, at)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
+// ListImpacts 一起事件的被连带对象
+func (r *aiopsIncidentRepo) ListImpacts(ctx context.Context, incidentID string) ([]*database.AIOpsIncidentImpact, error) {
+	query, args := r.dialect.SelectImpacts(incidentID)
+	return r.listImpacts(ctx, query, args)
+}
+
+// ListActiveImpacts 还在进行的事件的被连带对象
+func (r *aiopsIncidentRepo) ListActiveImpacts(ctx context.Context, clusterID string) ([]*database.AIOpsIncidentImpact, error) {
+	query, args := r.dialect.SelectActiveImpacts(clusterID)
+	return r.listImpacts(ctx, query, args)
+}
+
+func (r *aiopsIncidentRepo) listImpacts(ctx context.Context, query string, args []any) ([]*database.AIOpsIncidentImpact, error) {
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []*database.AIOpsIncidentImpact{}
+	for rows.Next() {
+		impact, err := r.dialect.ScanImpact(rows)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, impact)
+	}
+	return result, rows.Err()
+}
+
+// ListImpactChecks 取到过的证据类别
+func (r *aiopsIncidentRepo) ListImpactChecks(ctx context.Context, incidentID string) ([]string, error) {
+	query, args := r.dialect.SelectImpactChecks(incidentID)
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	sources := []string{}
+	for rows.Next() {
+		var source string
+		if err := rows.Scan(&source); err != nil {
+			return nil, err
+		}
+		sources = append(sources, source)
+	}
+	return sources, rows.Err()
+}
+
 // GetIncidentStats 获取事件统计信息
 func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID string, since time.Time) (*database.AIOpsIncidentStatsRaw, error) {
 	sinceStr := database.Stamp(since)

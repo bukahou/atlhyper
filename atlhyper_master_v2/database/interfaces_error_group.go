@@ -65,6 +65,8 @@ type ErrorGroupRepository interface {
 	InsertEpisode(ctx context.Context, e *ErrorGroupEpisode) error
 	// AddToEpisode 这一回的次数加 n
 	AddToEpisode(ctx context.Context, clusterID, fingerprint string, startedAt time.Time, n int64) error
+	// FillEpisodeIncident 这一回的事件号还空着时补上（已有的不改）；返回补了没有
+	FillEpisodeIncident(ctx context.Context, clusterID, fingerprint string, startedAt time.Time, incidentID string) (bool, error)
 	// CloseQuietEpisodes 最近一次早于 quietSince 的种类：还没结束的那一回以最近一次为结束；返回结束了几回
 	CloseQuietEpisodes(ctx context.Context, clusterID string, quietSince time.Time) (int64, error)
 	// ListEpisodes 一种错误的各回（开始时间倒序，最多 limit 条）
@@ -89,6 +91,7 @@ type ErrorGroupDialect interface {
 	SelectOpenEpisode(clusterID, fingerprint string) (string, []any)
 	InsertEpisode(e *ErrorGroupEpisode) (string, []any)
 	AddToEpisode(clusterID, fingerprint string, startedAt time.Time, n int64) (string, []any)
+	FillEpisodeIncident(clusterID, fingerprint string, startedAt time.Time, incidentID string) (string, []any)
 	CloseQuietEpisodes(clusterID string, quietSince time.Time) (string, []any)
 	SelectEpisodes(clusterID, fingerprint string, limit int) (string, []any)
 	ScanEpisode(row interface{ Scan(...any) error }) (*ErrorGroupEpisode, error)

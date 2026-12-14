@@ -106,6 +106,16 @@ func (r *errorGroupRepo) InsertEpisode(ctx context.Context, e *database.ErrorGro
 	return err
 }
 
+func (r *errorGroupRepo) FillEpisodeIncident(ctx context.Context, clusterID, fingerprint string, startedAt time.Time, incidentID string) (bool, error) {
+	q, args := r.dialect.FillEpisodeIncident(clusterID, fingerprint, startedAt, incidentID)
+	res, err := r.db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
 func (r *errorGroupRepo) AddToEpisode(ctx context.Context, clusterID, fingerprint string, startedAt time.Time, n int64) error {
 	q, args := r.dialect.AddToEpisode(clusterID, fingerprint, startedAt, n)
 	res, err := r.db.ExecContext(ctx, q, args...)

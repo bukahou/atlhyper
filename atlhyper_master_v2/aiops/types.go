@@ -745,6 +745,46 @@ type IncidentOwner struct {
 	Mine bool `json:"mine"`
 }
 
+// 被连带对象的证据来源（IncidentAffected.Source、IncidentDetail.ImpactsUnchecked）
+const (
+	ImpactSourceCallerEdge = "caller_edge" // 调用一侧的边：它调成员（或路径上的服务）失败
+	ImpactSourceIngressSLO = "ingress_slo" // 入口的请求统计：5xx
+	ImpactSourceProbe      = "probe"       // 外部探测：连续失败
+)
+
+// ImpactSources 全部证据来源（排序）
+var ImpactSources = []string{ImpactSourceCallerEdge, ImpactSourceIngressSLO, ImpactSourceProbe}
+
+// 被连带一栏的情况（IncidentDetail.ImpactsStatus）
+const (
+	ImpactsStatusOK        = "ok"
+	ImpactsStatusNoData    = "no_data"
+	ImpactsStatusUnderRoot = "under_root"
+)
+
+// IncidentAffected 被一起事件连带、自己没开事件的对象：不是事件，不单独发通知，只作为源头的影响范围出现
+type IncidentAffected struct {
+	EntityKey string `json:"entityKey"`
+	Kind      string `json:"kind"` // service / ingress / external
+	// Via 经它连带上的那个对象（成员或路径上的上一个对象，实体键）；Edge 那一步的边：calls / routes_to / serves
+	Via       string    `json:"via"`
+	Edge      string    `json:"edge"`
+	FirstSeen time.Time `json:"firstSeen"`
+	LastSeen  time.Time `json:"lastSeen"`
+	// FailedCalls 各轮里最大的失败次数：服务 = 调它失败的次数（最近 15 分钟），入口 = 5xx 次数（最近 5 分钟），域名 = 连续失败次数
+	FailedCalls int64 `json:"failedCalls"`
+	// PeakErrorPct 各轮里最高的错误率（百分数）；域名为 nil
+	PeakErrorPct *float64 `json:"peakErrorPct"`
+	Source       string   `json:"source"` // ImpactSource*
+}
+
+// IncidentAffectedUpdate 一起事件的被连带对象变了（发给通知：源头那条的影响范围写上）；EntityKeys 是这起事件进行期间记下的全部
+type IncidentAffectedUpdate struct {
+	ClusterID  string
+	IncidentID string
+	EntityKeys []string
+}
+
 // IncidentLinkRef 关联另一端的事件摘要
 type IncidentLinkRef struct {
 	IncidentID       string         `json:"incidentId"`
@@ -928,6 +968,13 @@ type IncidentDetail struct {
 	// RecurWithinSeconds 另开的门槛（model.IncidentRecurWithinSeconds），页面据此写说明
 	RecurRule          string `json:"recurRule"`
 	RecurWithinSeconds int    `json:"recurWithinSeconds"`
+	// Impacts 被这一起连带、自己没开事件的对象（调用它失败的服务、5xx 的入口、探测失败的域名；记在源头或没有归到别人下面的那一起下，按首次先后）
+	Impacts []IncidentAffected `json:"impacts"`
+	// ImpactsStatus 被连带一栏的情况：ok = 进行期间取到过证据（Impacts 为空就是没有被连带的）；
+	// no_data = 一类证据都没取到过（没取到调用数据，不是没有）；under_root = 归到了源头下、自己没有记录（被连带的对象记在源头那一起）
+	ImpactsStatus string `json:"impactsStatus"`
+	// ImpactsUnchecked 进行期间一次都没取到的证据类别（ImpactSource*，排序）：那几类的对象可能没记上
+	ImpactsUnchecked []string `json:"impactsUnchecked"`
 }
 
 // 证据的情况（IncidentDetail.EvidenceStatus）

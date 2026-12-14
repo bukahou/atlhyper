@@ -42,6 +42,8 @@ const (
 	// ProbeRecoverSeconds 打不开之后多久算恢复：这么长时间里每一次探测都打得开，中间失败一次重新计时
 	// （自带检测「从外面打不开」与看「从外面连续失败次数」的条件共用；时好时坏期间事件一直进行中）
 	ProbeRecoverSeconds = 600
+	// ProbeImpactMinFailures 连续失败到几次，域名算被一起事件连带（事件的被连带对象；与开事件的门槛 FailAfter 无关）
+	ProbeImpactMinFailures = 2
 )
 
 // ProbeLast 最近一次探测

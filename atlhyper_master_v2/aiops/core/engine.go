@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
+	"AtlHyper/atlhyper_master_v2/aiops/impact"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
@@ -57,6 +58,11 @@ type engine struct {
 	linkSubscribers []func(aiops.IncidentLink)
 	// external 引擎外（告警条件、自带检测）开的、还在进行的事件：归并的另一类候选（只能挂到别人下面）
 	external externalActive
+
+	// 被连带的对象：各事件已记的、取到过的证据类别；探测结果的来源（nil = 域名那一类记成没取到）；变化的订阅者
+	impacts           *impact.Tracker
+	probes            aiops.ProbeFailureSource
+	impactSubscribers []func(aiops.IncidentAffectedUpdate)
 
 	// 同一时刻一起出问题的一组：归组规则的内存状态与组员变化的订阅者
 	coGroups           *cogroup.Tracker
@@ -231,7 +237,8 @@ func (e *engine) evaluateSubjects(
 	e.sm.Evaluate(e.bgCtx, clusterID, subjectRisks)
 	now := time.Now()
 	e.recordActiveSignals(clusterID, subjectRisks, now)
-	e.updateLinks(clusterID, subjects, now)
+	round := e.updateLinks(clusterID, subjects, now)
+	e.updateImpacts(clusterID, snap, round, now)
 }
 
 // ==================== TransitionHandler 实现 ====================

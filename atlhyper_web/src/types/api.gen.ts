@@ -4476,6 +4476,15 @@ export interface components {
             suffix?: "no_available_replicas" | "unavailable_percent";
         };
         AIOpsIncidentDetail: {
+            /** @description 被这一起连带、自己没开事件的对象（调用它失败的服务、5xx 的入口、探测失败的域名；门槛：失败至少 5 次且错误率至少 1%，域名连续失败至少 2 次）。 记在源头（或没有归到别人下面的那一起）下，按首次先后；事件进行期间每轮更新，进入恢复观察后不再更新 */
+            impacts: components["schemas"]["AIOpsIncidentAffected"][];
+            /**
+             * @description 被连带一栏的情况：ok = 进行期间取到过证据（impacts 为空就是没有被连带的）；no_data = 一类证据都没取到过（写「没取到调用数据」，不是「没有」）； under_root = 归到了源头下、自己没有记录（被连带的对象记在源头那一起）
+             * @enum {string}
+             */
+            impactsStatus: "ok" | "no_data" | "under_root";
+            /** @description 进行期间一次都没取到的证据类别（那几类的对象可能没记上） */
+            impactsUnchecked: ("caller_edge" | "ingress_slo" | "probe")[];
             /** @description 组员页顶上那一行：这一起归到了哪个拓扑源头下（与 root 同一份：曾经归到过的都算，解除了也算），说法按两起现在的状态由后端定； 「经 …」按 root.path 画。没有归到过源头下（含源头自己）为 null */
             rootNote: {
                 /**
@@ -4643,6 +4652,34 @@ export interface components {
             restartsTotal: number | null;
             /** @description 算「近期重启过」的窗口（秒） */
             restartWindowSeconds: number;
+        };
+        AIOpsIncidentAffected: {
+            entityKey: string;
+            /** @enum {string} */
+            kind: "service" | "ingress" | "external";
+            /** @description 经它连带上的那个对象（成员或路径上的上一个对象，实体键） */
+            via: string;
+            /**
+             * @description 那一步的边：calls = 调用，routes_to = 入口转给，serves = 域名经过入口
+             * @enum {string}
+             */
+            edge: "calls" | "routes_to" | "serves";
+            /** Format: date-time */
+            firstSeen: string;
+            /** Format: date-time */
+            lastSeen: string;
+            /**
+             * Format: int64
+             * @description 各轮里最大的失败次数：服务 = 调它失败的次数（最近 15 分钟），入口 = 5xx 次数（最近 5 分钟），域名 = 连续失败次数
+             */
+            failedCalls: number;
+            /** @description 各轮里最高的错误率（百分数）；域名为 null */
+            peakErrorPct: number | null;
+            /**
+             * @description 证据来源：caller_edge = 调用方自己的记录，ingress_slo = 入口的请求统计，probe = 外部探测
+             * @enum {string}
+             */
+            source: "caller_edge" | "ingress_slo" | "probe";
         };
         AIOpsIncidentLinkRef: {
             incidentId: string;

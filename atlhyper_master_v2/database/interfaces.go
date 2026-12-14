@@ -359,6 +359,16 @@ type AIOpsIncidentRepository interface {
 	ListActiveLinks(ctx context.Context, clusterID string) ([]*AIOpsIncidentLink, error)
 	// ListEverLinks 某个集群曾经有过的关联（含已解除的）：归并过的事件一直算在源头下（列表、计数、详情）
 	ListEverLinks(ctx context.Context, clusterID string) ([]*AIOpsIncidentLink, error)
+	// UpsertImpact 记一个被连带的对象：没有就插入；有就最近时刻、失败次数、峰值错误率各取大，首次与经哪条路不变
+	UpsertImpact(ctx context.Context, impact *AIOpsIncidentImpact) error
+	// MarkImpactChecked 记下这起事件进行期间这一类证据取到过（已记过的不变）
+	MarkImpactChecked(ctx context.Context, incidentID, source string, at time.Time) error
+	// ListImpacts 一起事件的被连带对象（按首次先后）
+	ListImpacts(ctx context.Context, incidentID string) ([]*AIOpsIncidentImpact, error)
+	// ListImpactChecks 一起事件进行期间取到过的证据类别
+	ListImpactChecks(ctx context.Context, incidentID string) ([]string, error)
+	// ListActiveImpacts 某个集群里还在进行（警告 / 事件中）的事件的被连带对象
+	ListActiveImpacts(ctx context.Context, clusterID string) ([]*AIOpsIncidentImpact, error)
 	GetIncidentStats(ctx context.Context, clusterID string, since time.Time) (*AIOpsIncidentStatsRaw, error)
 	TopRootCauses(ctx context.Context, clusterID string, since time.Time, limit int) ([]AIOpsRootCauseCount, error)
 	// ListByEntity 某个集群里与指定实体相关的事件：主体是它，或成员实体里有它（键只在集群内唯一）
@@ -689,6 +699,12 @@ type AIOpsIncidentDialect interface {
 	SelectActiveLinks(clusterID string) (string, []any)
 	SelectEverLinks(clusterID string) (string, []any)
 	ScanLink(rows *sql.Rows) (*AIOpsIncidentLink, error)
+	UpsertImpact(impact *AIOpsIncidentImpact) (string, []any)
+	MarkImpactChecked(incidentID, source string, at time.Time) (string, []any)
+	SelectImpacts(incidentID string) (string, []any)
+	SelectImpactChecks(incidentID string) (string, []any)
+	SelectActiveImpacts(clusterID string) (string, []any)
+	ScanImpact(rows *sql.Rows) (*AIOpsIncidentImpact, error)
 	// IncidentColumns 事件表的列清单（逗号分隔），顺序与 ScanIncident 一致；prefix 为表别名（如 "i."），可为空
 	IncidentColumns(prefix string) string
 	ScanIncident(rows *sql.Rows) (*AIOpsIncident, error)

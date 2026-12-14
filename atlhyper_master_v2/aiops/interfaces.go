@@ -65,6 +65,18 @@ type Engine interface {
 	// （与事件页「已回落，确认中」同一个判断）；不是时 ok = false
 	IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool)
 
+	// SetProbeFailures 接上各域名最近读到的探测结果（被连带对象的域名一层用）；不接时那一类记成没取到
+	SetProbeFailures(src ProbeFailureSource)
+
+	// SubscribeImpacts 订阅被连带对象的变化（须在 Start 之前调用）：一起事件多了被连带的对象时发一次，带这起事件进行期间记下的全部
+	SubscribeImpacts(fn func(IncidentAffectedUpdate))
+
+	// IncidentImpacts 一起事件的被连带对象（与 GetIncidentDetail 的 impacts 同一份）；读不到时为空
+	IncidentImpacts(ctx context.Context, incidentID string) []IncidentAffected
+
+	// ActiveImpactOwners 某个集群里还在进行的事件的被连带对象：实体键 → 事件号；读不到时为空
+	ActiveImpactOwners(ctx context.Context, clusterID string) map[string]string
+
 	// SubscribeLinks 订阅拓扑归并的关联变化（须在 Start 之前调用）：受影响事件归到源头、换源头、解除（RootIncidentID 为空）。
 	// Start 时会把库里恢复的有效关联逐条发一次，订阅者据此重建状态。约束同 SubscribeTransitions
 	SubscribeLinks(fn func(IncidentLink))
@@ -82,4 +94,10 @@ type Engine interface {
 
 	// Stop 停止引擎（最终 flush + 清理）
 	Stop() error
+}
+
+// ProbeFailureSource 各域名最近读到的探测结果（探测模块满足）：只读已经读到的，不另查。
+// maxAge 内读过时 ok = true，返回这段时间有探测结果的域名 → 连续失败次数；没读过或太旧时 ok = false
+type ProbeFailureSource interface {
+	RecentProbeFailures(clusterID string, maxAge time.Duration) (failures map[string]int, ok bool)
 }

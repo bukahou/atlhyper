@@ -38,9 +38,14 @@ type fakeLinks struct {
 	root     map[string]*aiops.IncidentLinkRef
 	impacted map[string][]aiops.IncidentLinkRef
 	active   map[string]string
+	affected map[string][]aiops.IncidentAffected
 }
 
 func (f fakeLinks) LinkedRoot(incidentID string) string { return f.active[incidentID] }
+
+func (f fakeLinks) IncidentImpacts(_ context.Context, incidentID string) []aiops.IncidentAffected {
+	return f.affected[incidentID]
+}
 
 func (f fakeLinks) IncidentLinks(_ context.Context, _, incidentID string) (*aiops.IncidentLinkRef, []aiops.IncidentLinkRef) {
 	return f.root[incidentID], f.impacted[incidentID]
@@ -85,8 +90,42 @@ func linkFixture(self string) (*linksRepo, fakeLinks) {
 	links := fakeLinks{
 		root:     map[string]*aiops.IncidentLinkRef{"inc-gw": &rootFromGW},
 		impacted: map[string][]aiops.IncidentLinkRef{"inc-root": {ref("inc-gw", gwPath), ref("inc-web", webPath)}},
+		affected: map[string][]aiops.IncidentAffected{"inc-root": affectedFixture()},
 	}
 	return repo, links
+}
+
+// affectedFixture 源头那一起记下的被连带对象：调它失败的服务、5xx 的入口、探测失败的域名
+func affectedFixture() []aiops.IncidentAffected {
+	t0 := time.Date(2026, 12, 1, 10, 0, 10, 0, time.UTC)
+	pct := func(v float64) *float64 { return &v }
+	return []aiops.IncidentAffected{
+		{EntityKey: "shop/service/storefront", Kind: "service", Via: "shop/service/checkout", Edge: "calls", Source: aiops.ImpactSourceCallerEdge,
+			FirstSeen: t0, LastSeen: t0.Add(17 * time.Second), FailedCalls: 27, PeakErrorPct: pct(4.4)},
+		{EntityKey: "shop/ingress/storefront", Kind: "ingress", Via: "shop/service/storefront", Edge: "routes_to", Source: aiops.ImpactSourceIngressSLO,
+			FirstSeen: t0, LastSeen: t0.Add(17 * time.Second), FailedCalls: 29, PeakErrorPct: pct(1.7)},
+		{EntityKey: "_cluster/host/shop.example.com", Kind: "external", Via: "shop/ingress/storefront", Edge: "serves", Source: aiops.ImpactSourceProbe,
+			FirstSeen: t0, LastSeen: t0.Add(20 * time.Second), FailedCalls: 3},
+	}
+}
+
+// 源头的上下文在「归并关系」一节里列被连带、没开事件的对象：每个一行（经哪条路、失败次数、峰值、首次与最近）；受影响的一起不列（记在源头下）
+func TestDescribeLinks_AffectedListed(t *testing.T) {
+	pc := linkContext(t, "inc-root", true, nil)
+	for _, want := range []string{
+		"被这起事件连带、自己没开事件的对象 3 个",
+		"- 服务 shop/storefront：调 服务 shop/checkout 失败 27 次（峰值错误率 4.4%）",
+		"首次 2026-12-01T10:00:10+00:00、最近 2026-12-01T10:00:27+00:00",
+		"- 入口 shop/storefront：转给 服务 shop/storefront 的请求 5xx 29 次（峰值错误率 1.7%）",
+		"- 对外域名 shop.example.com：经 入口 shop/storefront，外部探测连续失败 3 次",
+	} {
+		if !strings.Contains(pc.Links, want) {
+			t.Errorf("归并关系一节里应有 %q\n%s", want, pc.Links)
+		}
+	}
+	if gw := linkContext(t, "inc-gw", true, nil); strings.Contains(gw.Links, "被这起事件连带") {
+		t.Errorf("受影响的一起不列被连带对象（记在源头下）：%s", gw.Links)
+	}
 }
 
 func linkContext(t *testing.T, self string, withLinks bool, reports *perIncidentReports) *prompts.IncidentPromptContext {

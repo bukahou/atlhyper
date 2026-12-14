@@ -5,6 +5,8 @@
  * 只给当前有效的关联；边类型等码由前端按 i18n 显示。
  */
 
+import type { components } from "./api.gen";
+
 /** 依赖路径的一步：实体键 + 从上一步走到这一步经过的边 */
 interface IncidentPathStep {
   entityKey: string;
@@ -77,8 +79,17 @@ export interface IncidentRootNote {
   rootSubjectName: string;
 }
 
+/** 被这一起连带、自己没开事件的对象（kind / edge / source 是后端给的码，页面只按码取说法） */
+export type IncidentAffected = components["schemas"]["AIOpsIncidentAffected"];
+
 /** 详情新增的几项 */
 export interface IncidentDetailGrouping {
+  /** 被这一起连带、自己没开事件的对象（记在源头或没有归到别人下面的那一起下） */
+  impacts: IncidentAffected[];
+  /** ok = 取到过证据（impacts 为空就是没有）；no_data = 没取到调用数据；under_root = 记在源头那一起 */
+  impactsStatus: components["schemas"]["AIOpsIncidentDetail"]["impactsStatus"];
+  /** 进行期间一次都没取到的证据类别 */
+  impactsUnchecked: components["schemas"]["AIOpsIncidentDetail"]["impactsUnchecked"];
   /** 组员页顶上那一行（与 root 同一份，曾经归到过的都算）；没有归到过源头下为 null */
   rootNote: IncidentRootNote | null;
   /** 本事件归到某个源头时给出，否则 null */

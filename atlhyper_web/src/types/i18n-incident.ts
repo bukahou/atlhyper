@@ -189,9 +189,26 @@ export interface IncidentGroupingTranslations {
   impactHint: string;
   impactOpenHint: string;
 
+  // 详情：被连带、自己没开事件的对象（码由后端给）
+  /** {count} */
+  affectedTitle: string;
+  affectedHint: string;
+  /** impactsStatus = no_data */
+  affectedNoData: string;
+  /** 有几类证据没取到过：{sources} */
+  affectedUnchecked: string;
+  affectedKind: Record<"service" | "ingress" | "external", string>;
+  affectedSource: Record<"caller_edge" | "ingress_slo" | "probe", string>;
+  /** 失败次数：{count} */
+  affectedFailed: Record<"caller_edge" | "ingress_slo" | "probe", string>;
+  /** {pct} */
+  affectedPeak: string;
+  /** {first} {last} */
+  affectedSeen: string;
+
   // 依赖路径
   /** 边类型的文案；起点（空串）没有边 */
-  edge: Record<"calls" | "selects" | "runs_on" | "routes_to" | "logs_from", string>;
+  edge: Record<"calls" | "selects" | "runs_on" | "routes_to" | "logs_from" | "serves", string>;
   /** 折叠起来的中间实体：{count} */
   pathGap: string;
   pathExpand: string;

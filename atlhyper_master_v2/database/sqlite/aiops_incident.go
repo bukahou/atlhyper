@@ -285,3 +285,60 @@ func (d *aIOpsIncidentDialect) DeleteResolvedChildren() []string {
 func (d *aIOpsIncidentDialect) DeleteResolvedBefore(before time.Time) (string, []any) {
 	return "DELETE FROM aiops_incidents WHERE resolved_at IS NOT NULL AND resolved_at < ?", []any{utcStamp(before)}
 }
+
+const impactCols = `incident_id, cluster_id, entity_key, kind, via, edge, source, first_seen, last_seen, failed_calls, peak_error_pct`
+
+// UpsertImpact 首次与经哪条路取第一次的；最近时刻、失败次数、峰值错误率取大（时刻是同一格式的 UTC 文本，按字符串比即按时间比）
+func (d *aIOpsIncidentDialect) UpsertImpact(impact *database.AIOpsIncidentImpact) (string, []any) {
+	var peak any
+	if impact.PeakErrorPct != nil {
+		peak = *impact.PeakErrorPct
+	}
+	return `INSERT INTO aiops_incident_impacts (` + impactCols + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(incident_id, entity_key) DO UPDATE SET
+			last_seen = MAX(last_seen, excluded.last_seen),
+			failed_calls = MAX(failed_calls, excluded.failed_calls),
+			peak_error_pct = CASE
+				WHEN excluded.peak_error_pct IS NULL THEN peak_error_pct
+				WHEN peak_error_pct IS NULL THEN excluded.peak_error_pct
+				ELSE MAX(peak_error_pct, excluded.peak_error_pct) END`,
+		[]any{impact.IncidentID, impact.ClusterID, impact.EntityKey, impact.Kind, impact.Via, impact.Edge, impact.Source,
+			utcStamp(impact.FirstSeen), utcStamp(impact.LastSeen), impact.FailedCalls, peak}
+}
+
+func (d *aIOpsIncidentDialect) MarkImpactChecked(incidentID, source string, at time.Time) (string, []any) {
+	return `INSERT OR IGNORE INTO aiops_incident_impact_checks (incident_id, source, checked_at) VALUES (?, ?, ?)`,
+		[]any{incidentID, source, utcStamp(at)}
+}
+
+func (d *aIOpsIncidentDialect) SelectImpacts(incidentID string) (string, []any) {
+	return `SELECT ` + impactCols + ` FROM aiops_incident_impacts WHERE incident_id = ? ORDER BY first_seen, entity_key`,
+		[]any{incidentID}
+}
+
+func (d *aIOpsIncidentDialect) SelectImpactChecks(incidentID string) (string, []any) {
+	return `SELECT source FROM aiops_incident_impact_checks WHERE incident_id = ? ORDER BY source`, []any{incidentID}
+}
+
+func (d *aIOpsIncidentDialect) SelectActiveImpacts(clusterID string) (string, []any) {
+	return `SELECT i.incident_id, i.cluster_id, i.entity_key, i.kind, i.via, i.edge, i.source, i.first_seen, i.last_seen, i.failed_calls, i.peak_error_pct
+		FROM aiops_incident_impacts i JOIN aiops_incidents r ON r.id = i.incident_id
+		WHERE i.cluster_id = ? AND r.state IN ('warning', 'incident') ORDER BY i.first_seen, i.incident_id, i.entity_key`,
+		[]any{clusterID}
+}
+
+func (d *aIOpsIncidentDialect) ScanImpact(rows *sql.Rows) (*database.AIOpsIncidentImpact, error) {
+	impact := &database.AIOpsIncidentImpact{}
+	var firstSeen, lastSeen string
+	var peak sql.NullFloat64
+	if err := rows.Scan(&impact.IncidentID, &impact.ClusterID, &impact.EntityKey, &impact.Kind, &impact.Via, &impact.Edge, &impact.Source,
+		&firstSeen, &lastSeen, &impact.FailedCalls, &peak); err != nil {
+		return nil, err
+	}
+	impact.FirstSeen, impact.LastSeen = parseStamp(firstSeen), parseStamp(lastSeen)
+	if peak.Valid {
+		v := peak.Float64
+		impact.PeakErrorPct = &v
+	}
+	return impact, nil
+}

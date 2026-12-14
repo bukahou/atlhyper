@@ -397,3 +397,26 @@ func TestPointState(t *testing.T) {
 		}
 	}
 }
+
+// 被连带对象读的探测结果：只给最近一次 ProbeStatuses 读到的（有结果的域名 → 连续失败次数），太旧或没读过时没取到；读它不发指令
+func TestRecentProbeFailures(t *testing.T) {
+	cmds := &fakeCmds{}
+	s, _ := newTestService(cmds)
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return t0 }
+	if _, ok := s.RecentProbeFailures("c1", time.Minute); ok {
+		t.Fatal("没读过：没取到")
+	}
+	if _, err := s.ProbeStatuses(context.Background(), "c1"); err != nil {
+		t.Fatal(err)
+	}
+	calls := cmds.calls
+	got, ok := s.RecentProbeFailures("c1", time.Minute)
+	if !ok || len(got) != 1 || got["shop.example.com"] != 0 || cmds.calls != calls {
+		t.Errorf("最近一次读到的：%v %v（指令 %d → %d）", got, ok, calls, cmds.calls)
+	}
+	s.now = func() time.Time { return t0.Add(2 * time.Minute) }
+	if _, ok := s.RecentProbeFailures("c1", time.Minute); ok {
+		t.Error("太旧：没取到")
+	}
+}

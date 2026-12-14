@@ -102,41 +102,12 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 		}
 	}
 
-	// 6. Service → Service (calls，来自合成的调用边 callgraph，去重)
-	// 调用方记的出站段为准：被调方这段时间没有自己的段（没起来）时边照样在。调用方须是拓扑里的服务节点（有服务端的段），
-	// 只有被调方记录的边两端都须是拓扑里的服务节点（与原来一致）；两端按命名空间 + 服务名拼实体键，数据库不是服务实体，跳过
-	if otel != nil && otel.APMTopology != nil {
-		nodesByID := make(map[string]apm.TopologyNode, len(otel.APMTopology.Nodes))
-		for _, n := range otel.APMTopology.Nodes {
-			nodesByID[n.Id] = n
-		}
-		edgeSet := make(map[string]bool) // "srcKey->dstKey" 去重
-		for _, edge := range callgraph.Build(snap, otel.APMTopology).Edges {
-			if edge.Kind != callgraph.KindService {
-				continue
-			}
-			src, srcOK := apmServiceNode(nodesByID, edge.Source)
-			if !srcOK {
-				continue
-			}
-			dstNs, dstName := edge.TargetNamespace, edge.TargetName
-			if edge.Basis == model.CallBasisCallee {
-				dst, dstOK := apmServiceNode(nodesByID, edge.Target)
-				if !dstOK {
-					continue
-				}
-				dstNs, dstName = dst.Namespace, dst.Name
-			}
-			srcKey := aiops.EntityKey(src.Namespace, "service", src.Name)
-			dstKey := aiops.EntityKey(dstNs, "service", dstName)
-			dedupKey := srcKey + "->" + dstKey
-			if edgeSet[dedupKey] {
-				continue
-			}
-			edgeSet[dedupKey] = true
-			g.AddNode(srcKey, "service", entityNamespace(src.Namespace), src.Name, nil)
-			g.AddNode(dstKey, "service", entityNamespace(dstNs), dstName, nil)
-			g.AddEdge(srcKey, dstKey, "calls", 1.0)
+	// 6. Service → Service (calls，来自合成的调用边 callgraph，去重；规则见 ServiceCalls)
+	if otel != nil {
+		for _, call := range ServiceCalls(snap, otel.APMTopology) {
+			g.AddNode(call.From, "service", entityNamespace(call.FromNamespace), call.FromName, nil)
+			g.AddNode(call.To, "service", entityNamespace(call.ToNamespace), call.ToName, nil)
+			g.AddEdge(call.From, call.To, "calls", 1.0)
 		}
 	}
 
@@ -245,4 +216,54 @@ func entityNamespace(namespace string) string {
 		return aiops.ClusterScope
 	}
 	return namespace
+}
+
+// ServiceCall 依赖图上的一条 calls 边（两端的实体键）与合成它的那条调用边（callgraph）
+type ServiceCall struct {
+	From, To                string
+	FromNamespace, FromName string
+	ToNamespace, ToName     string
+	Edge                    callgraph.Edge
+}
+
+// ServiceCalls 依赖图里服务之间的 calls 边（第 6 步；事件的被连带对象按同一份边取调用一侧的证据）。
+// 调用方记的出站段为准：被调方这段时间没有自己的段（没起来）时边照样在。调用方须是拓扑里的服务节点（有服务端的段），
+// 只有被调方记录的边两端都须是拓扑里的服务节点；两端按命名空间 + 服务名拼实体键，数据库不是服务实体，跳过；
+// 同一对实体只留第一条。topo 为 nil 时为空
+func ServiceCalls(snap *cluster.ClusterSnapshot, topo *apm.Topology) []ServiceCall {
+	if topo == nil {
+		return nil
+	}
+	nodesByID := make(map[string]apm.TopologyNode, len(topo.Nodes))
+	for _, n := range topo.Nodes {
+		nodesByID[n.Id] = n
+	}
+	var out []ServiceCall
+	seen := make(map[[2]string]bool)
+	for _, edge := range callgraph.Build(snap, topo).Edges {
+		if edge.Kind != callgraph.KindService {
+			continue
+		}
+		src, srcOK := apmServiceNode(nodesByID, edge.Source)
+		if !srcOK {
+			continue
+		}
+		dstNs, dstName := edge.TargetNamespace, edge.TargetName
+		if edge.Basis == model.CallBasisCallee {
+			dst, dstOK := apmServiceNode(nodesByID, edge.Target)
+			if !dstOK {
+				continue
+			}
+			dstNs, dstName = dst.Namespace, dst.Name
+		}
+		srcKey := aiops.EntityKey(src.Namespace, "service", src.Name)
+		dstKey := aiops.EntityKey(dstNs, "service", dstName)
+		if seen[[2]string{srcKey, dstKey}] {
+			continue
+		}
+		seen[[2]string{srcKey, dstKey}] = true
+		out = append(out, ServiceCall{From: srcKey, To: dstKey, FromNamespace: src.Namespace, FromName: src.Name,
+			ToNamespace: dstNs, ToName: dstName, Edge: edge})
+	}
+	return out
 }

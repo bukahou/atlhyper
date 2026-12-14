@@ -220,12 +220,23 @@ export const zhIncidentGrouping: IncidentGroupingTranslations = {
   impactHint: "依赖链上受这个事件影响、归到它下面的事件；路径是归组依据",
   impactOpenHint: "点击查看这个事件",
 
+  affectedTitle: "被连带（{count}）",
+  affectedHint: "调用它失败、入口 5xx、外部探测失败过了门槛，自己没开事件的对象；它们不是事件，不单独发通知（写在源头那条通知的影响范围里）",
+  affectedNoData: "没取到调用数据：这起事件进行期间没取到调用、入口与探测的数据，不知道有没有被连带的对象",
+  affectedUnchecked: "没取到：{sources}（这几类的对象可能没记上）",
+  affectedKind: { service: "服务", ingress: "入口", external: "域名" },
+  affectedSource: { caller_edge: "调用方的记录", ingress_slo: "入口的请求统计", probe: "外部探测" },
+  affectedFailed: { caller_edge: "调它失败 {count} 次", ingress_slo: "5xx {count} 次", probe: "连续失败 {count} 次" },
+  affectedPeak: "峰值错误率 {pct}%",
+  affectedSeen: "首次 {first} · 最近 {last}",
+
   edge: {
     calls: "调用",
     selects: "选中",
     runs_on: "运行在",
     routes_to: "路由到",
     logs_from: "日志来自",
+    serves: "经过",
   },
   pathGap: "（省略 {count} 个）",
   pathExpand: "展开路径",
