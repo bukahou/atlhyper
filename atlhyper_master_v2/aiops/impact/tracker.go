@@ -76,6 +76,14 @@ func (t *Tracker) Observe(clusterID string, groups []string, checked []string, f
 			Source: f.Source, FirstSeen: now, LastSeen: now, FailedCalls: f.Failed, PeakErrorPct: f.ErrorPct,
 		}
 		old := st.rows[f.EntityKey]
+		if old == nil && len(st.rows) >= aiops.IncidentImpactsMax {
+			// 到了上限：新对象不记（已有的照常更新），记一笔「有没记上的」（库里也按同一个上限再判一次，重启后内存从零数起）
+			if !st.checked[aiops.ImpactRoundCapped] {
+				st.checked[aiops.ImpactRoundCapped] = true
+				res.Checks = append(res.Checks, Check{IncidentID: f.IncidentID, Source: aiops.ImpactRoundCapped, At: now})
+			}
+			continue
+		}
 		if old == nil {
 			grew[f.IncidentID] = true
 		} else if !needsWrite(old, row, now) {

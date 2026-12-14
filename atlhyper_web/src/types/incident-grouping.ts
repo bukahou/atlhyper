@@ -90,6 +90,8 @@ export interface IncidentDetailGrouping {
   impactsStatus: components["schemas"]["AIOpsIncidentDetail"]["impactsStatus"];
   /** 进行期间一次都没取到的证据类别 */
   impactsUnchecked: components["schemas"]["AIOpsIncidentDetail"]["impactsUnchecked"];
+  /** 被连带对象到了上限、有对象没记上时为上限 N（写「只记了前 N 个」）；否则 null */
+  impactsLimit: number | null;
   /** 组员页顶上那一行（与 root 同一份，曾经归到过的都算）；没有归到过源头下为 null */
   rootNote: IncidentRootNote | null;
   /** 本事件归到某个源头时给出，否则 null */

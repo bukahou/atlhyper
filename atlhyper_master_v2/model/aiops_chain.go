@@ -67,6 +67,42 @@ const (
 	ChainRoleContext    = "context"    // 事件成员，但没有自己的异常信号
 )
 
+// 拓扑归并带出来的行（ChainLane.Role；这几种的 ChainLane.Linked 不为空）：源头页在本事件的行之后列受影响的事件与被连带的对象，
+// 组员页在最上面列归到的源头。各最多 ChainLinkedMaxLanes 行，其余合成一行「另有 N 起 / 个」
+const (
+	ChainRoleLinkedRoot   = "linked_root"   // 组员页顶上：这一起归到的源头事件（取它的根因实体）
+	ChainRoleLocalRoot    = "local_root"    // 组员页：本事件原本标「源头」的那一环，改叫「这一起的起点」（源头是最上面一行）
+	ChainRoleImpacted     = "impacted"      // 源头页：归到它下面的受影响事件，一起一行（取它的根因实体），按开始先后
+	ChainRoleImpactedMore = "impacted_more" // 受影响事件超出上限的合成一行（Linked.More 起）
+	ChainRoleAffected     = "affected"      // 被这一起连带、自己没开事件的对象，按首次先后
+	ChainRoleAffectedMore = "affected_more" // 被连带对象超出上限的合成一行（Linked.More 个）
+)
+
+// ChainLinkedMaxLanes 受影响、被连带的行各最多几行（被连带的服务、入口行查看时各取一次曲线，行数上限即查询上限）
+const ChainLinkedMaxLanes = 8
+
+// ChainLaneTypeMore 合成一行「另有 N 起 / 个」的类型（没有对象，不能点开看证据）
+const ChainLaneTypeMore = "more"
+
+// ChainLinked 拓扑归并带出来的一行的说明
+type ChainLinked struct {
+	// IncidentID linked_root / impacted：那一起事件；其余为空串
+	IncidentID string `json:"incidentId"`
+	// State、Severity linked_root / impacted：那一起现在的状态与严重度；其余为空串
+	State    string `json:"state"`
+	Severity string `json:"severity"`
+	// StartedAt linked_root / impacted：那一起的开始；affected：首次被连带（UTC 的 RFC 3339）；合成的一行为 null
+	StartedAt *string `json:"startedAt"`
+	// Via、Edge、Source、FailedCalls、PeakErrorPct affected：经哪个对象、哪种边连带上的，证据来源，各轮里最多的失败次数与最高错误率（同详情的 impacts）
+	Via          string   `json:"via"`
+	Edge         string   `json:"edge"`
+	Source       string   `json:"source"`
+	FailedCalls  *int64   `json:"failedCalls"`
+	PeakErrorPct *float64 `json:"peakErrorPct"`
+	// More impacted_more / affected_more：合掉了几起 / 几个；其余为 0
+	More int `json:"more"`
+}
+
 // 取不到曲线的原因（status = unavailable 时）
 const (
 	ChainReasonNoPodMetrics    = "no_pod_metrics"   // 这段时间里没有这个 Pod 的资源数据（采集器没采到，或超过保留期）
@@ -88,6 +124,7 @@ const (
 	ChainMetricDependencyP95    = "dependency.p95"   // 依赖行：调用这个下游的 P95（毫秒）
 	ChainMetricPodMemoryLimit   = "pod.memory_limit" // Pod 内存占上限的百分比（所有容器都设了上限时）
 	ChainMetricPodMemory        = "pod.memory"       // Pod 内存（字节，没有上限时）
+	ChainMetricCallErrorRate    = "call.error_rate"  // 被连带的服务行：它调那个对象失败的比例（百分数，调用一侧的记录）
 )
 
 // ChainLane 一环
@@ -113,6 +150,8 @@ type ChainLane struct {
 	Note   string `json:"note"`
 	Status string `json:"status"` // ok / unavailable
 	Reason string `json:"reason"` // status = unavailable 时的原因，否则空串
+	// Linked 拓扑归并带出来的行（Role 是 linked_root / impacted / impacted_more / affected / affected_more）的说明；本事件自己的行为 null
+	Linked *ChainLinked `json:"linked"`
 }
 
 // ChainEntity 一环对应的实体
@@ -155,4 +194,5 @@ const (
 	ChainNoteKilled      = "killed"      // 这段时间里被终止过
 	ChainNoteNoSignal    = "no_signal"   // 事件成员，但自己没有异常信号
 	ChainNoteUnavailable = "unavailable" // 取不到曲线（原因见 Reason）
+	ChainNoteLinked      = "linked"      // 拓扑归并带出来的行：按角色与 Linked 写
 )

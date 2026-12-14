@@ -97,6 +97,8 @@ export function EvidencePanel({ incidentId, lane, name, kind, namespace, present
                           <span>
                             {text(it.text)}
                             {it.sub && <small>{text(it.sub)}</small>}
+                            {/* 快照里已经没有、取自事件进行期间记下的（后端标） */}
+                            {it.recorded && <small className="mut2">{e.recorded}</small>}
                           </span>
                         </li>
                       ))}

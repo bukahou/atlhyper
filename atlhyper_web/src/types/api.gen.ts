@@ -4476,6 +4476,8 @@ export interface components {
             suffix?: "no_available_replicas" | "unavailable_percent";
         };
         AIOpsIncidentDetail: {
+            /** @description 被连带对象到了上限、有新对象没记上时为上限 N（页面写「只记了前 N 个」）；没到上限为 null */
+            impactsLimit: number | null;
             /** @description 被这一起连带、自己没开事件的对象（调用它失败的服务、5xx 的入口、探测失败的域名；门槛：失败至少 5 次且错误率至少 1%，域名连续失败至少 2 次）。 记在源头（或没有归到别人下面的那一起）下，按首次先后；事件进行期间每轮更新，进入恢复观察后不再更新 */
             impacts: components["schemas"]["AIOpsIncidentAffected"][];
             /**
@@ -7830,6 +7832,8 @@ export interface components {
             permission: "" | "logs.read" | "profiles.read";
         };
         EvidenceItem: {
+            /** @description 这一条快照里已经没有了，取自事件进行期间记下的（K8s 事件过期后）；页面加一句「事件发生时记下的」 */
+            recorded: boolean;
             /** @enum {string} */
             tone: "ok" | "warn" | "crit";
             text: components["schemas"]["InsightPhrase"];
@@ -7988,10 +7992,10 @@ export interface components {
         ChainLane: {
             key: string;
             /**
-             * @description dependency = 事件里的服务调用的下游（服务或数据库，不是事件成员，没有起点，曲线只供对照）
+             * @description dependency = 事件里的服务调用的下游（服务或数据库，不是事件成员，没有起点，曲线只供对照）； linked_root / impacted 行是那一起的根因实体的类型（logs、host 只出现在这两种行）；more = 合成的「另有 N 起 / 个」一行（没有对象，不能点开）
              * @enum {string}
              */
-            type: "external" | "ingress" | "service" | "runtime" | "dependency" | "pod" | "node";
+            type: "external" | "ingress" | "service" | "runtime" | "dependency" | "pod" | "node" | "logs" | "host" | "more";
             /** @description 依赖行：调用这个下游的服务（命名空间/服务名）；其余行不给 */
             via?: string;
             entity: components["schemas"]["ChainEntity"];
@@ -8003,8 +8007,11 @@ export interface components {
             onsetIndex: number | null;
             /** @description 比源头晚多久开始出问题；源头自己为 0，没有起点为 null */
             delayFromRootSeconds: number | null;
-            /** @enum {string} */
-            role: "root" | "propagated" | "context";
+            /**
+             * @description root 源头；propagated 在源头之后出问题的成员；context 没有自己异常信号的成员。 拓扑归并带出来的行（linked 不为空）：linked_root 组员页最上面一行、这一起归到的源头事件（取它的根因实体），此时本事件原本的源头一环为 local_root（这一起的起点）； impacted 源头页、归到它下面的受影响事件一起一行（取它的根因实体，按开始先后，最多 8 行），impacted_more 其余合成的一行； affected 被这一起连带、自己没开事件的对象（按首次先后，最多 8 行），affected_more 其余合成的一行
+             * @enum {string}
+             */
+            role: "root" | "propagated" | "context" | "local_root" | "linked_root" | "impacted" | "impacted_more" | "affected" | "affected_more";
             marks: components["schemas"]["ChainMark"][];
             /** @description 最后一个有值的点（每行右侧「现在的值」）；没有曲线时为 null */
             current: {
@@ -8014,10 +8021,10 @@ export interface components {
                 at: string;
             } | null;
             /**
-             * @description 每行右侧那句话的代码
+             * @description 每行右侧那句话的代码；linked = 拓扑归并带出来的行，按 role 与 linked 写
              * @enum {string}
              */
-            note: "onset" | "killed" | "no_signal" | "unavailable";
+            note: "onset" | "killed" | "no_signal" | "unavailable" | "linked";
             /** @enum {string} */
             status: "ok" | "unavailable";
             /**
@@ -8025,6 +8032,36 @@ export interface components {
              * @enum {string}
              */
             reason: "" | "no_pod_metrics" | "no_series" | "no_history" | "too_long" | "beyond_retention" | "query_failed" | "timeout" | "agent_offline";
+            /** @description 拓扑归并带出来的行的说明（role 是 linked_root / impacted / impacted_more / affected / affected_more 时有）；本事件自己的行为 null */
+            linked: components["schemas"]["ChainLinked"] | null;
+        };
+        ChainLinked: {
+            /** @description linked_root / impacted：那一起事件；其余为空串 */
+            incidentId: string;
+            /** @description linked_root / impacted：那一起现在的状态；其余为空串 */
+            state: string;
+            /** @description linked_root / impacted：那一起的严重度；其余为空串 */
+            severity: string;
+            /**
+             * Format: date-time
+             * @description linked_root / impacted：那一起的开始；affected：首次被连带；合成的一行为 null
+             */
+            startedAt: string | null;
+            /** @description affected：经哪个对象连带上的（实体键）；其余为空串 */
+            via: string;
+            /** @description affected：那一步的边（calls / routes_to / serves）；其余为空串 */
+            edge: string;
+            /** @description affected：证据来源（caller_edge / ingress_slo / probe）；其余为空串 */
+            source: string;
+            /**
+             * Format: int64
+             * @description affected：各轮里最多的失败次数（同详情 impacts 的 failedCalls）；其余为 null
+             */
+            failedCalls: number | null;
+            /** @description affected：各轮里最高的错误率（百分数）；域名与其余为 null */
+            peakErrorPct: number | null;
+            /** @description impacted_more / affected_more：合掉了几起 / 几个；其余为 0 */
+            more: number;
         };
         ChainEntity: {
             /** @description 这个对象现在还在集群里（Pod、节点、K8s Service 按快照判；没有快照时为 true；不是 K8s 对象的环总为 true）；不在时页面不把名字做成链接、不给看日志。故障链总带它；对话里存下的旧图没有，当作 true */
@@ -8038,10 +8075,10 @@ export interface components {
         };
         ChainMetric: {
             /**
-             * @description pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95（调用方记的出站段为准；旧版 Agent 时为被调方记的）
+             * @description pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95（调用方记的出站段为准；旧版 Agent 时为被调方记的）；call.error_rate 为被连带的服务调那个对象失败的比例（百分数，调用一侧的记录）
              * @enum {string}
              */
-            key: "external.total_ms" | "ingress.error_rate" | "service.p95" | "runtime.goroutines" | "runtime.heap_bytes" | "db.pool.used" | "dependency.p95" | "node.memory" | "pod.memory_limit" | "pod.memory";
+            key: "external.total_ms" | "ingress.error_rate" | "service.p95" | "runtime.goroutines" | "runtime.heap_bytes" | "db.pool.used" | "dependency.p95" | "node.memory" | "pod.memory_limit" | "pod.memory" | "call.error_rate";
             /** @enum {string} */
             unit: "ms" | "percent" | "bytes" | "count";
         };

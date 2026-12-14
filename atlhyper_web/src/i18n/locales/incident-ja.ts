@@ -228,6 +228,7 @@ export const jaIncidentGrouping: IncidentGroupingTranslations = {
   affectedSource: { caller_edge: "呼び出し側の記録", ingress_slo: "入口のリクエスト統計", probe: "外部プローブ" },
   affectedFailed: { caller_edge: "呼び出し失敗 {count} 回", ingress_slo: "5xx {count} 回", probe: "連続失敗 {count} 回" },
   affectedPeak: "ピークエラー率 {pct}%",
+  affectedLimit: "最初の {n} 件のみ記録（上限に達したため、それ以降の対象は記録されていません）",
   affectedSeen: "初回 {first} · 最新 {last}",
 
   edge: {

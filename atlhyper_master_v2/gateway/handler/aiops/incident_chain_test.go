@@ -54,6 +54,8 @@ func TestIncidentChain_Responses(t *testing.T) {
 	lane.Metric.Key, lane.Metric.Unit = "service.p95", "ms"
 	lane.Marks[0].Kind = "backoff"
 	lane.Note, lane.Current.At = model.ChainNoteOnset, "2026-11-30T05:00:00Z"
+	linkedAt := "2026-11-30T05:00:00Z"
+	lane.Linked.StartedAt = &linkedAt // 拓扑归并带出来的行才有 linked（这里只核对形状）
 	ch := &full.Changes[0]
 	ch.Kind, ch.At, ch.Detail, ch.Source, ch.Entity.Kind = "rollout", "2026-11-30T05:00:00Z", json.RawMessage(`{"images":[{"container":"app","from":"a:1","to":"a:2"}],"resourcesChanged":true,"envChanged":true,"restarted":true,"envCount":{"from":1,"to":2},"replicas":{"from":1,"to":2},"scaledBy":"manual","hpa":"web-hpa","kind":"configmap","job":"j-1","result":"succeeded","durationSeconds":30,"kernel":{"from":"6.8.0-1","to":"6.8.0-2"},"kernelVersion":"6.8.0-2","container":"app","from":"a:1","to":"a:2","template":"a:1","restored":false,"action":"scale","status":"success","commandId":"cmd-1","planId":"plan-1","change":"scale","parts":["probes"],"client":"kubectl-edit","clients":["helm"],"argoApp":"shop","argoRevision":"abc1234","argoAutomated":true,"setting":"probe","op":"update","host":"shop.example.com","conditionId":"c","conditionName":"n","detector":"d","fields":[{"key":"path","from":null,"to":"/"}],"usualAtRelease":{"web":[{"metric":"p99Ms","high":400,"learning":false}]}}`), "k8s", "deployment"
 	ch.Origin = "argocd"

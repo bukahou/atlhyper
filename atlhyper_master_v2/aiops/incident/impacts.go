@@ -30,7 +30,12 @@ func (s *Store) ApplyImpacts(ctx context.Context, impacts []*database.AIOpsIncid
 	for _, impact := range impacts {
 		impact := impact
 		writes = append(writes, pendingWrite{"记下事件 " + impact.IncidentID + " 连带的 " + impact.EntityKey, func(ctx context.Context) error {
-			return s.repo.UpsertImpact(ctx, impact)
+			stored, err := s.repo.UpsertImpact(ctx, impact, aiops.IncidentImpactsMax)
+			if err != nil || stored {
+				return err
+			}
+			// 到了上限没记上（重启后内存里的计数从零开始时由库判）：记一笔，详情写「只记了前 N 个」
+			return s.repo.MarkImpactChecked(ctx, impact.IncidentID, aiops.ImpactRoundCapped, impact.LastSeen)
 		}})
 	}
 	if len(writes) > 0 {
@@ -67,6 +72,16 @@ func (s *Store) annotateImpacts(ctx context.Context, detail *aiops.IncidentDetai
 	impacts, checked := s.IncidentImpacts(ctx, detail.ID)
 	detail.Impacts, detail.ImpactsUnchecked = ImpactsView(impacts, checked)
 	detail.ImpactsStatus = ImpactsStatusOf(detail.Impacts, detail.ImpactsUnchecked, detail.Root != nil, slices.Contains(checked, aiops.ImpactRoundEvaluated))
+	detail.ImpactsLimit = ImpactsLimitOf(checked)
+}
+
+// ImpactsLimitOf 有对象因到了上限没记上时为上限（详情的 impactsLimit）；否则为 nil
+func ImpactsLimitOf(checked []string) *int {
+	if !slices.Contains(checked, aiops.ImpactRoundCapped) {
+		return nil
+	}
+	n := aiops.IncidentImpactsMax
+	return &n
 }
 
 // ImpactsView 读到的记录 → 详情的两项：被连带对象（原样）与没取到过的证据类别（排序）

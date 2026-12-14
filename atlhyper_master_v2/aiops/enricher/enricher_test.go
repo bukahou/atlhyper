@@ -30,6 +30,8 @@ type mockIncidentRepo struct {
 	listOpts database.AIOpsIncidentQueryOpts // List 第一次收到的条件（同时段那一次；之后认同类 Pod 有没有开事件的那次不覆盖）
 	listN    int
 	coGroup  []*database.AIOpsIncident // ListCoGroup 的返回
+	// k8sEvents ListK8sEvents 的返回（事件进行期间记下的成员 K8s 事件）
+	k8sEvents []*database.AIOpsIncidentK8sEvent
 }
 
 func (m *mockIncidentRepo) CreateIncident(ctx context.Context, inc *database.AIOpsIncident) error {
@@ -96,8 +98,14 @@ func (m *mockIncidentRepo) SaveLink(ctx context.Context, link *database.AIOpsInc
 func (m *mockIncidentRepo) UnlinkIncident(ctx context.Context, incidentID string, at time.Time) error {
 	return nil
 }
-func (m *mockIncidentRepo) UpsertImpact(context.Context, *database.AIOpsIncidentImpact) error {
+func (m *mockIncidentRepo) UpsertImpact(context.Context, *database.AIOpsIncidentImpact, int) (bool, error) {
+	return true, nil
+}
+func (m *mockIncidentRepo) UpsertK8sEvent(context.Context, *database.AIOpsIncidentK8sEvent, int) error {
 	return nil
+}
+func (m *mockIncidentRepo) ListK8sEvents(context.Context, string) ([]*database.AIOpsIncidentK8sEvent, error) {
+	return m.k8sEvents, nil
 }
 func (m *mockIncidentRepo) MarkImpactChecked(context.Context, string, string, time.Time) error {
 	return nil

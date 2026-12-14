@@ -597,6 +597,22 @@ type AIOpsIncidentImpact struct {
 	PeakErrorPct *float64
 }
 
+// AIOpsIncidentK8sEvent 一起事件进行期间记下的、成员的一条 K8s 事件（aiops_incident_k8s_events 一行）。
+// FirstAt / LastAt / Count 是 K8s 事件自己记的（同一条在连续几轮快照里都在时不累加）
+type AIOpsIncidentK8sEvent struct {
+	IncidentID   string
+	InvolvedKind string // Pod / Node / Deployment / ReplicaSet …（K8s 原样）
+	Namespace    string // 集群级对象为空串
+	Name         string
+	Type         string // Normal / Warning
+	Reason       string
+	Message      string // 截到 1 KB
+	MessageHash  string // 截断前全文的哈希（去重键的一部分）
+	FirstAt      time.Time
+	LastAt       time.Time
+	Count        int64
+}
+
 // AIOpsIncidentQueryOpts 事件查询选项
 type AIOpsIncidentQueryOpts struct {
 	ClusterID string

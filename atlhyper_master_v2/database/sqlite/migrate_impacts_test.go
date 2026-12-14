@@ -53,7 +53,7 @@ func checkImpactTables(t *testing.T, db *sql.DB) {
 	t0 := time.Date(2026, 1, 1, 0, 0, 10, 0, time.UTC)
 	pct := func(v float64) *float64 { return &v }
 	upsert := func(row database.AIOpsIncidentImpact) {
-		q, args := d.UpsertImpact(&row)
+		q, args := d.UpsertImpact(&row, 200)
 		if _, err := db.Exec(q, args...); err != nil {
 			t.Fatal(err)
 		}

@@ -228,6 +228,7 @@ export const zhIncidentGrouping: IncidentGroupingTranslations = {
   affectedSource: { caller_edge: "调用方的记录", ingress_slo: "入口的请求统计", probe: "外部探测" },
   affectedFailed: { caller_edge: "调它失败 {count} 次", ingress_slo: "5xx {count} 次", probe: "连续失败 {count} 次" },
   affectedPeak: "峰值错误率 {pct}%",
+  affectedLimit: "只记了前 {n} 个（到了上限，之后的对象没记上）",
   affectedSeen: "首次 {first} · 最近 {last}",
 
   edge: {

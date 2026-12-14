@@ -6,7 +6,7 @@
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { affectedRowText, affectedUncheckedText } from "@/lib/incident/affected";
+import { affectedLimitText, affectedRowText, affectedUncheckedText } from "@/lib/incident/affected";
 import { fillTemplate } from "@/lib/incident/view-format";
 import { Tag } from "@/ui/primitives/basic";
 import { rowTime } from "@/ui/format/time";
@@ -18,6 +18,7 @@ export function IncidentAffectedList({ detail }: { detail: IncidentDetail }) {
     return <p className="sm mut2">{g.affectedNoData}</p>;
   }
   const unchecked = affectedUncheckedText(detail.impactsUnchecked, g);
+  const limit = affectedLimitText(detail.impactsLimit, g);
   return (
     <>
       {detail.impacts.map((a) => {
@@ -34,6 +35,7 @@ export function IncidentAffectedList({ detail }: { detail: IncidentDetail }) {
           </div>
         );
       })}
+      {limit && <p className="sm mut2">{limit}</p>}
       {unchecked && <p className="sm mut2">{unchecked}</p>}
     </>
   );

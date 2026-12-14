@@ -230,6 +230,8 @@ func NewMaster() (*Master, error) {
 		RiskHistoryRepo: db.AIOpsRiskHistory,
 		// 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
 		NodeReboots: changeRecorder,
+		// 事件成员的 K8s 事件：测试工具名单前缀的来源不记（与 K8s 事件落库同一份名单）
+		TestTools: cfg.TestTools.List(),
 	})
 	log.Info("AIOps 引擎初始化完成")
 

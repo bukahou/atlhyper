@@ -44,6 +44,11 @@ export function affectedUncheckedText(unchecked: string[], g: IncidentGroupingTr
   return fillTemplate(g.affectedUnchecked, { sources: names.join(" / ") });
 }
 
+/** 被连带对象到了上限（后端给上限 N）时的一句；没到上限为空串 */
+export function affectedLimitText(limit: number | null | undefined, g: IncidentGroupingTranslations): string {
+  return limit == null ? "" : fillTemplate(g.affectedLimit, { n: limit });
+}
+
 /** 这一栏要不要出：有记录，或一类证据都没取到过（写「没取到调用数据」）；取到过而没有被连带的、记在源头那一起的不出 */
 export function showAffected(detail: { impacts: IncidentAffected[]; impactsStatus: string }): boolean {
   return detail.impacts.length > 0 || detail.impactsStatus === "no_data";
