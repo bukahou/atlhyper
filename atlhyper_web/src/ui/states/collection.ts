@@ -1,0 +1,32 @@
+/**
+ * 资源列表这一类这一轮采没采到 → 页面上怎么说（各类清单、节点上的 Pod 表共用）。
+ * 只看后端给的 collection.state / reason（枚举），⛔ 不从说法或数量里猜。
+ */
+import type { ListCollection } from "@/api/list-collection";
+import type { UiTranslations } from "@/types/i18n-ui";
+import { fill } from "@/ui/format/template";
+
+export type CollectionTexts = UiTranslations["states"]["collection"];
+
+export interface CollectionView {
+  /** 列表照常显示时写在上方的一句（沿用上次 / 没采到）；这一轮采到时为 null */
+  note: string | null;
+  /** 列表为空时代替「没有…」的那句（没采到时）；为 null 用清单自己的空状态 */
+  empty: string | null;
+  /** 内容是上次采到的：变淡（与「数据旧了」同一个样式） */
+  faded: boolean;
+}
+
+const COLLECTED: CollectionView = { note: null, empty: null, faded: false };
+
+/** time：把 RFC 3339 的时刻按设备时区写成短格式 */
+export function collectionView(c: ListCollection | undefined, s: CollectionTexts, time: (iso: string) => string): CollectionView {
+  if (!c || c.state === "collected") return COLLECTED;
+  const withReason = (base: string) => (c.reason ? fill(s.withReason, { base, reason: s.reasons[c.reason] }) : base);
+  if (c.state === "reused") {
+    const base = c.lastSuccessAt ? fill(s.reused, { time: time(c.lastSuccessAt) }) : s.reusedUnknown;
+    return { note: withReason(base), empty: null, faded: true };
+  }
+  const text = withReason(c.lastSuccessAt ? fill(s.missingSince, { time: time(c.lastSuccessAt) }) : s.missing);
+  return { note: text, empty: text, faded: false };
+}

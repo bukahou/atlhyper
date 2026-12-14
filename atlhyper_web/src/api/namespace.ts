@@ -8,6 +8,7 @@ import { get, post } from "./request";
 import type { OpsTargetRequest } from "./commands";
 import type { components } from "@/types/api.gen";
 import type { ConfigMapDTO, SecretDTO, NamespaceItem } from "@/types/cluster";
+import type { CollectedList } from "./list-collection";
 
 // ============================================================
 // 查询参数类型
@@ -30,17 +31,9 @@ interface ConfigMapListParams {
 // 响应类型（后端返回扁平结构）
 // ============================================================
 
-interface NamespaceListResponse {
-  message: string;
-  data: NamespaceItem[];
-  total: number;
-}
+type NamespaceListResponse = CollectedList<NamespaceItem>;
 
-interface ConfigMapListResponse {
-  message: string;
-  data: ConfigMapDTO[];
-  total: number;
-}
+type ConfigMapListResponse = CollectedList<ConfigMapDTO>;
 
 // ============================================================
 // API 方法
@@ -66,11 +59,7 @@ export function getConfigMapList(params: ConfigMapListParams, signal?: AbortSign
 // Secret 列表 (需要 Operator 权限)
 // ============================================================
 
-interface SecretListResponse {
-  message: string;
-  data: SecretDTO[];
-  total: number;
-}
+type SecretListResponse = CollectedList<SecretDTO>;
 
 /**
  * 获取 Secret 列表

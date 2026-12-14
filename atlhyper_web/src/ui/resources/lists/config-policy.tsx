@@ -167,7 +167,7 @@ export function EventList({ clusterId, filter }: Props) {
   const now = useNow(30_000);
   // 只用事件行；统计卡片属于旧界面
   const overview = useQuery(eventOverviewQuery(clusterId));
-  const query = useQuery({ ...eventOverviewQuery(clusterId), select: (d) => d.rows });
+  const query = useQuery({ ...eventOverviewQuery(clusterId), select: (d) => ({ items: d.rows, collection: d.collection }) });
   return (
     <KindTable<EventLog>
       kind="event"

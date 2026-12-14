@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/atlhyper_master_v2/service"
+	"AtlHyper/model_v3/cluster"
 )
 
 // EventHandler Event Handler
@@ -88,6 +89,17 @@ func (h *EventHandler) listFromQuery(w http.ResponseWriter, r *http.Request, clu
 		}
 	}
 
+	// 实时事件就是快照里的这一类：还没上报过与资源列表一样 404 no_snapshot（不说成「没有事件」）
+	snap, err := h.svc.GetSnapshot(r.Context(), clusterID)
+	if err != nil {
+		WriteInternalError(w, "读快照失败", err)
+		return
+	}
+	if snap == nil {
+		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "这个集群还没有上报数据")
+		return
+	}
+
 	events, total, err := h.svc.GetEvents(r.Context(), clusterID, opts)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to query events")
@@ -95,11 +107,13 @@ func (h *EventHandler) listFromQuery(w http.ResponseWriter, r *http.Request, clu
 	}
 
 	rows := convert.EventLogs(events, clusterID)
+	collection := convert.ListCollectionOf(snap, cluster.StaleKindEvents, time.Now())
 	writeJSON(w, http.StatusOK, model.EventListResponse{
-		Events: rows,
-		Cards:  convert.EventCardsOf(rows),
-		Total:  total,
-		Source: "realtime",
+		Events:     rows,
+		Cards:      convert.EventCardsOf(rows),
+		Total:      total,
+		Source:     "realtime",
+		Collection: &collection,
 	})
 }
 

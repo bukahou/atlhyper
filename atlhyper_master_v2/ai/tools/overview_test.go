@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -120,5 +121,45 @@ func TestOverviewTools_Permission(t *testing.T) {
 	}
 	if len(reg.Tools()) != 2 {
 		t.Fatalf("概览工具应有 2 个，实际 %d", len(reg.Tools()))
+	}
+}
+
+// 概览里的数量各自带这一类这一轮采没采到（与资源列表同一个结构）：Pod 没采到时 Pod 数是 0 不代表没有；
+// 采到的类照常是 collected；说明里告诉模型「没采到 ≠ 没有」
+func TestGetClusterOverview_Collection(t *testing.T) {
+	fetched := time.Now().UTC().Truncate(time.Second)
+	snap := &cluster.ClusterSnapshot{FetchedAt: fetched, StaleKinds: []cluster.StaleKind{
+		{Kind: cluster.StaleKindPods, LastSuccessAt: fetched.Add(-2 * time.Minute), Unavailable: true},
+		{Kind: cluster.StaleKindDeployments, LastSuccessAt: fetched.Add(-20 * time.Second)},
+	}}
+	reg := overviewRegistry(Deps{
+		Overview:  fakeOverviewReader{overviews: map[string]*cluster.ClusterOverview{"c1": {ClusterID: "c1"}}},
+		Snapshots: fakeSnaps{snap: snap},
+	})
+	out, err := execTool(context.Background(), reg, "c1", allowAll, "get_cluster_overview", "{}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Collection map[string]struct {
+			State         string  `json:"state"`
+			LastSuccessAt *string `json:"lastSuccessAt"`
+		} `json:"collection"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("%v（%s）", err, out)
+	}
+	want := map[string]string{"nodes": "collected", "pods": "not_collected", "deployments": "reused", "daemonSets": "collected", "statefulSets": "collected", "jobs": "collected"}
+	for kind, state := range want {
+		if c, ok := got.Collection[kind]; !ok || c.State != state || c.LastSuccessAt == nil {
+			t.Errorf("%s：%+v，要 %s", kind, c, state)
+		}
+	}
+	if len(got.Collection) != len(want) {
+		t.Errorf("collection 有 %d 类：%s", len(got.Collection), out)
+	}
+	tool, _ := reg.Lookup("get_cluster_overview")
+	if !strings.Contains(tool.Description(), "没采到") {
+		t.Errorf("说明里没告诉模型没采到不等于没有：%s", tool.Description())
 	}
 }

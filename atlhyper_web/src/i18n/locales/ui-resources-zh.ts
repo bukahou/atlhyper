@@ -89,7 +89,6 @@ export const resourcesZh = {
   abnormalNone: "这一类没有正常与否之分",
   gatewayListener: "{protocol} {port} · {host}",
   gatewayAnyHost: "任意域名",
-  gatewayNotCollected: "Agent 没有读 Gateway 的权限，这一类没采到（不代表集群里没有）。",
   notCollected: "没采到",
   hpaReplicas: "{current} / {desired}（{min}–{max}）",
   hpaNeverScaled: "没调过",

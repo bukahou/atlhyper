@@ -33,7 +33,8 @@ func (h *ConfigMapHandler) List(w http.ResponseWriter, r *http.Request) {
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
 		return
 	}
-	if !requireSnapshot(w, r, h.svc, clusterID) {
+	snap, ok := requireSnapshot(w, r, h.svc, clusterID)
+	if !ok {
 		return
 	}
 
@@ -52,9 +53,5 @@ func (h *ConfigMapHandler) List(w http.ResponseWriter, r *http.Request) {
 		out[i] = c
 	}
 	configmaps = out
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    configmaps,
-		"total":   len(configmaps),
-	})
+	writeList(w, snap, cluster.StaleKindConfigMaps, configmaps, len(configmaps))
 }

@@ -2,23 +2,28 @@ package query
 
 import (
 	"context"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/cluster"
 )
+
+// layoutKind 一类资源：小写的 K8s 类型、属于哪个页签、在快照里的采集器类别名
+type layoutKind struct{ kind, group, staleKind string }
 
 // resourceLayout 21 类资源属于哪个页签、在左侧哪个分类下（顺序即显示顺序）
 var resourceLayout = []struct {
 	section string
-	kinds   []struct{ kind, group string }
+	kinds   []layoutKind
 }{
-	{"workloads", []struct{ kind, group string }{{"deployment", "workloads"}, {"statefulset", "workloads"}, {"daemonset", "workloads"}, {"job", "workloads"}, {"cronjob", "workloads"}, {"hpa", "workloads"}}},
-	{"instances", []struct{ kind, group string }{{"pod", "pods"}}},
-	{"network", []struct{ kind, group string }{{"service", "network"}, {"gateway", "network"}, {"httproute", "network"}, {"ingress", "network"}, {"networkpolicy", "network"}}},
-	{"storage", []struct{ kind, group string }{{"persistentvolume", "storage"}, {"persistentvolumeclaim", "storage"}}},
-	{"config", []struct{ kind, group string }{{"configmap", "config"}, {"secret", "config"}, {"serviceaccount", "config"}}},
-	{"policy", []struct{ kind, group string }{{"resourcequota", "config"}, {"limitrange", "config"}, {"namespace", "config"}}},
-	{"records", []struct{ kind, group string }{{"event", "events"}}},
+	{"workloads", []layoutKind{{"deployment", "workloads", cluster.StaleKindDeployments}, {"statefulset", "workloads", cluster.StaleKindStatefulSets}, {"daemonset", "workloads", cluster.StaleKindDaemonSets}, {"job", "workloads", cluster.StaleKindJobs}, {"cronjob", "workloads", cluster.StaleKindCronJobs}, {"hpa", "workloads", cluster.StaleKindHPAs}}},
+	{"instances", []layoutKind{{"pod", "pods", cluster.StaleKindPods}}},
+	{"network", []layoutKind{{"service", "network", cluster.StaleKindServices}, {"gateway", "network", cluster.StaleKindGateways}, {"httproute", "network", cluster.StaleKindHTTPRoutes}, {"ingress", "network", cluster.StaleKindIngresses}, {"networkpolicy", "network", cluster.StaleKindNetworkPolicies}}},
+	{"storage", []layoutKind{{"persistentvolume", "storage", cluster.StaleKindPersistentVolumes}, {"persistentvolumeclaim", "storage", cluster.StaleKindPersistentVolumeClaims}}},
+	{"config", []layoutKind{{"configmap", "config", cluster.StaleKindConfigMaps}, {"secret", "config", cluster.StaleKindSecrets}, {"serviceaccount", "config", cluster.StaleKindServiceAccounts}}},
+	{"policy", []layoutKind{{"resourcequota", "config", cluster.StaleKindResourceQuotas}, {"limitrange", "config", cluster.StaleKindLimitRanges}, {"namespace", "config", cluster.StaleKindNamespaces}}},
+	{"records", []layoutKind{{"event", "events", cluster.StaleKindEvents}}},
 }
 
 // resourceGroups 页签顺序
@@ -30,10 +35,10 @@ func (q *K8sQuery) GetResourceCounts(ctx context.Context, clusterID string) (*mo
 	if err != nil || snap == nil {
 		return nil, err
 	}
-	return resourceCounts(snap), nil
+	return resourceCounts(snap, time.Now()), nil
 }
 
-func resourceCounts(snap *cluster.ClusterSnapshot) *model.ResourceCounts {
+func resourceCounts(snap *cluster.ClusterSnapshot, now time.Time) *model.ResourceCounts {
 	n := map[string]int{
 		"deployment": len(snap.Deployments), "statefulset": len(snap.StatefulSets), "daemonset": len(snap.DaemonSets),
 		"job": len(snap.Jobs), "cronjob": len(snap.CronJobs), "pod": len(snap.Pods),
@@ -43,8 +48,6 @@ func resourceCounts(snap *cluster.ClusterSnapshot) *model.ResourceCounts {
 		"resourcequota": len(snap.ResourceQuotas), "limitrange": len(snap.LimitRanges), "namespace": len(snap.Namespaces),
 		"event": len(snap.Events), "hpa": len(snap.HPAs), "httproute": len(snap.HTTPRoutes), "gateway": len(snap.Gateways),
 	}
-	// Agent 没有读权限、没采到的类（与「集群里没有」分开）
-	notCollected := map[string]bool{"gateway": snap.GatewaysNotCollected}
 	abnormal := abnormalCounts(snap)
 	out := &model.ResourceCounts{Groups: []model.ResourceGroupCount{}, Sections: []model.ResourceSection{}}
 	groupCount := map[string]int{}
@@ -52,7 +55,8 @@ func resourceCounts(snap *cluster.ClusterSnapshot) *model.ResourceCounts {
 	for _, sec := range resourceLayout {
 		s := model.ResourceSection{Key: sec.section, Kinds: []model.ResourceKindCount{}}
 		for _, k := range sec.kinds {
-			s.Kinds = append(s.Kinds, model.ResourceKindCount{Kind: k.kind, Group: k.group, Count: n[k.kind], Abnormal: abnormal[k.kind], NotCollected: notCollected[k.kind]})
+			s.Kinds = append(s.Kinds, model.ResourceKindCount{Kind: k.kind, Group: k.group, Count: n[k.kind], Abnormal: abnormal[k.kind],
+				Collection: convert.ListCollectionOf(snap, k.staleKind, now)})
 			groupCount[k.group] += n[k.kind]
 			if groupFirst[k.group] == "" {
 				groupFirst[k.group] = k.kind

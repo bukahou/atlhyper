@@ -104,7 +104,7 @@ function ChangesBody({
             )}
             <select className="input sel" value={namespace} onChange={(e) => setNamespace(e.target.value)} aria-label={s.namespace}>
               <option value="">{s.allNamespaces}</option>
-              {(namespaces.data ?? []).map((n) => (
+              {(namespaces.data?.items ?? []).map((n) => (
                 <option key={n.name} value={n.name}>
                   {n.name}
                 </option>

@@ -16,6 +16,7 @@ import { Card } from "@/ui/primitives/layout";
 import { SortHeader } from "@/ui/primitives/SortHeader";
 import { Table, type Row } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { CollectedBody, collectionEmpty, useCollectionView } from "@/ui/states/Collection";
 import { paths } from "@/ui/paths";
 
 const LEVEL_TONE: Record<string, Tone> = { error: "crit", warning: "warn", success: "ok" };
@@ -27,6 +28,7 @@ export function NodePodsCard({ clusterId, name, counts }: { clusterId: string; n
   const [sort, setSort] = useState<NodePodSort>("memory");
   const [showFinished, setShowFinished] = useState(false);
   const query = useQuery(nodePodsQuery(clusterId, name, sort));
+  const view = useCollectionView(query.data?.collection);
   const statusText = (p: NodePodRow) => (p.statusReason && s.reasons[p.statusReason]) || s.phases[p.phase] || p.phase;
   const head = (key: NodePodSort) => <SortHeader label={s.cols[SORT_COL[key]]} sortKey={key} current={sort} onSort={setSort} hint={s.sortHint} />;
   const pct = (v: number | null) => (v === null ? null : <MeterValue value={v}>{Math.round(v)}%</MeterValue>);
@@ -59,9 +61,10 @@ export function NodePodsCard({ clusterId, name, counts }: { clusterId: string; n
       aside={<span>{counts ? fill(counts.finishedPods > 0 ? s.asideFinished : s.aside, { count: counts.pods, finished: counts.finishedPods, sort: sortLabel }) : ""}</span>}
       className="c8"
     >
-      <QueryBlock signal="k8s" query={query} requireCluster isEmpty={(d) => d.pods.length + d.finished.length === 0} empty={s.empty}>
+      {/* 整份快照旧了也在 collection 里（agent_silent），不再另挂 K8s 新鲜度 */}
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.pods.length + d.finished.length === 0} empty={collectionEmpty(view, s.empty)}>
         {(d) => (
-          <>
+          <CollectedBody view={view}>
             <Table
               label={s.title}
               columns={[
@@ -84,7 +87,7 @@ export function NodePodsCard({ clusterId, name, counts }: { clusterId: string; n
               )}
               <p className="sm mut2">{s.limitNote}</p>
             </div>
-          </>
+          </CollectedBody>
         )}
       </QueryBlock>
     </Card>

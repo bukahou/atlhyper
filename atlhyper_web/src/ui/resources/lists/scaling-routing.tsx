@@ -115,15 +115,14 @@ function GatewayLinks({ parents }: { parents: string[] }) {
 export function GatewayList({ clusterId, filter }: Props) {
   const { t } = useI18n();
   const s = t.ui.resources;
-  const items = useQuery({ ...gatewayListQuery(clusterId), select: (d) => d.items });
-  const notCollected = useQuery({ ...gatewayListQuery(clusterId), select: (d) => d.notCollected }).data === true;
+  // Agent 没有读权限时由 collection（没采到、原因 no_permission）说，与其余各类同一处
+  const query = useQuery(gatewayListQuery(clusterId));
   return (
     <KindTable<GatewayItem>
       kind="gateway"
       title={s.kinds.gateway}
-      query={items}
+      query={query}
       filter={filter}
-      empty={notCollected ? s.gatewayNotCollected : undefined}
       columns={[
         { ...NAME, header: s.cols.name },
         { ...NS, header: s.cols.namespace },

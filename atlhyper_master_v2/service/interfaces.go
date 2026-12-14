@@ -50,7 +50,7 @@ type QueryK8s interface {
 	// GetHTTPRoutes 快照里的 HTTPRoute（namespace 为空 = 全部）
 	GetHTTPRoutes(ctx context.Context, clusterID string, namespace string) ([]cluster.HTTPRoute, error)
 	// GetGateways 快照里的 Gateway（namespace 为空 = 全部）；notCollected = Agent 没有读权限、这一类没采到
-	GetGateways(ctx context.Context, clusterID string, namespace string) (gateways []cluster.Gateway, notCollected bool, err error)
+	GetGateways(ctx context.Context, clusterID string, namespace string) ([]cluster.Gateway, error)
 	GetResourceQuotas(ctx context.Context, clusterID string, namespace string) ([]cluster.ResourceQuota, error)
 	GetLimitRanges(ctx context.Context, clusterID string, namespace string) ([]cluster.LimitRange, error)
 	GetServiceAccounts(ctx context.Context, clusterID string, namespace string) ([]cluster.ServiceAccount, error)

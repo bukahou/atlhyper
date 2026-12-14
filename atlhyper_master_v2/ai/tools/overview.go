@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 )
@@ -45,7 +48,7 @@ func overviewTools(d Deps) []*toolkit.Tool {
 		toolkit.MustDefine(toolkit.Spec[clusterOverviewParams]{
 			Name: "get_cluster_overview",
 			Description: "集群概览：健康状态与原因、节点与 Pod 的就绪情况、各类工作负载数量、最近的告警。" +
-				"想知道「集群现在整体怎么样」时先用它。",
+				"想知道「集群现在整体怎么样」时先用它。" + collectionNote,
 			Mentions: []toolkit.Mention{
 				{Tools: []string{"get_cluster_risk"}, Text: "要找出最可疑的实体用 %s。"},
 				{Tools: []string{"query_nodes"}, Text: "节点的 CPU、内存、磁盘、温度用 %s（与基础设施页同一份）。"},
@@ -60,10 +63,37 @@ func overviewTools(d Deps) []*toolkit.Tool {
 				if overview == nil {
 					return "", fmt.Errorf("%w：%s", ErrNoClusterData, clusterID)
 				}
-				return marshal(overviewForModel(overview))
+				out := overviewForModel(overview)
+				if d.Snapshots != nil {
+					snap, err := d.Snapshots.GetSnapshot(clusterID)
+					if err != nil {
+						return "", fmt.Errorf("读集群快照失败: %w", err)
+					}
+					if snap != nil {
+						out["collection"] = overviewCollection(snap, time.Now())
+					}
+				}
+				return marshal(out)
 			},
 		}),
 	}
+}
+
+// collectionNote 交给模型的数量 / 清单里 collection 的读法（各工具同一句）
+const collectionNote = "collection 是各类这一轮采没采到（state：collected 这一轮采到 / reused 这一轮没采到、是 lastSuccessAt 那次采到的 / " +
+	"not_collected 没采到、也没有可沿用的）：没采到的那类数量是 0 不代表集群里没有，⛔ 不要说成「没有」；reason 是知道时的原因。"
+
+// overviewCollection 概览里各个数量所依据的那几类这一轮采没采到（与资源列表同一个函数）；键与 workloads.summary 的写法一致
+func overviewCollection(snap *cluster.ClusterSnapshot, now time.Time) map[string]model.ListCollection {
+	kinds := map[string]string{
+		"nodes": cluster.StaleKindNodes, "pods": cluster.StaleKindPods, "deployments": cluster.StaleKindDeployments,
+		"daemonSets": cluster.StaleKindDaemonSets, "statefulSets": cluster.StaleKindStatefulSets, "jobs": cluster.StaleKindJobs,
+	}
+	out := make(map[string]model.ListCollection, len(kinds))
+	for key, staleKind := range kinds {
+		out[key] = convert.ListCollectionOf(snap, staleKind, now)
+	}
+	return out
 }
 
 // overviewForModel 概览去掉节点用量（概览里的是 K8s 的资源用量，与基础设施页、总览的节点读数不是一个出处；节点读数只由 query_nodes 给）。

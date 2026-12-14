@@ -24,6 +24,8 @@ import { ConfigMapList, EventList, LimitRangeList, ResourceQuotaList, SecretList
 import { GatewayList, HPAList, HTTPRouteList } from "@/ui/resources/lists/scaling-routing";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
+import type { ListCollection } from "@/api/list-collection";
+import { useCollectionView } from "@/ui/states/Collection";
 
 /** 没有命名空间的 K8s 类型 */
 const CLUSTER_SCOPED = new Set(["persistentvolume", "namespace"]);
@@ -83,8 +85,7 @@ export default function ResourcesPage() {
             {sec.kinds.map((k) => (
               <UiLink key={k.kind} href={paths.resources(k.kind)} className={k.kind === kind ? "on" : undefined}>
                 <span>{s.kinds[k.kind] ?? k.kind}</span>
-                {/* Agent 没有读权限、没采到的类：不写 0（不代表集群里没有） */}
-                {k.notCollected ? <b className="mut2" title={s.gatewayNotCollected}>{s.notCollected}</b> : <b>{k.count}</b>}
+                <KindCount count={k.count} collection={k.collection} />
               </UiLink>
             ))}
           </div>
@@ -99,7 +100,7 @@ export default function ResourcesPage() {
           {namespaced && (
             <select className="input sel" value={namespace} onChange={(e) => setNamespace(e.target.value)} aria-label={s.namespaceFilter}>
               <option value="">{s.allNamespaces}</option>
-              {(namespaces.data ?? []).map((n) => (
+              {(namespaces.data?.items ?? []).map((n) => (
                 <option key={n.name} value={n.name}>
                   {n.name}
                 </option>
@@ -122,4 +123,18 @@ export default function ResourcesPage() {
       </div>
     </main>
   );
+}
+
+/** 左侧一类的个数：这一轮没采到的不写 0（不代表集群里没有）；沿用上次的照写个数，悬停说是哪一次采到的（都按后端给的 collection） */
+function KindCount({ count, collection }: { count: number; collection: ListCollection }) {
+  const { t } = useI18n();
+  const view = useCollectionView(collection);
+  if (collection.state === "not_collected") {
+    return (
+      <b className="mut2" title={view.note ?? undefined}>
+        {t.ui.resources.notCollected}
+      </b>
+    );
+  }
+  return <b title={view.note ?? undefined}>{count}</b>;
 }
