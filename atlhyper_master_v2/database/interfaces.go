@@ -381,7 +381,8 @@ type AIOpsIncidentRepository interface {
 	GetIncidentStats(ctx context.Context, clusterID string, since time.Time) (*AIOpsIncidentStatsRaw, error)
 	TopRootCauses(ctx context.Context, clusterID string, since time.Time, limit int) ([]AIOpsRootCauseCount, error)
 	// ListByEntity 某个集群里与指定实体相关的事件：主体是它，或成员实体里有它（键只在集群内唯一）
-	ListByEntity(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*AIOpsIncident, error)
+	// entityKeys 同一个实体的几种写法（服务实体键带环境时加上去掉环境的旧键），任一个对上就算
+	ListByEntity(ctx context.Context, clusterID string, entityKeys []string, since time.Time) ([]*AIOpsIncident, error)
 }
 
 // ==================== GitHub Integration Repository 接口 ====================

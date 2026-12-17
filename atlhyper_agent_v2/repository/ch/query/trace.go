@@ -12,6 +12,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/common/logger"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
@@ -507,24 +508,27 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	// 各服务服务端 span 的时长之和（纳秒），算下游时间占比用
 	ownNs := map[string]float64{}
 
+	nodeRows := 0
 	for svcRows.Next() {
-		var name, ns string
+		nodeRows++
+		var name, ns, env string
 		var rps, successRate, p95Ms, p99Ms, totalNs float64
 		var qs []float64
-		if err := svcRows.Scan(&name, &ns, &rps, &successRate, &qs, &p95Ms, &p99Ms, &totalNs); err != nil {
+		if err := svcRows.Scan(&name, &ns, &env, &rps, &successRate, &qs, &p95Ms, &p99Ms, &totalNs); err != nil {
 			skips.add(err)
 			continue
 		}
 		if ns == "" {
 			ns = "default"
 		}
-		id := ns + "/" + name
+		id := apm.ServiceNodeID(ns, name, env)
 		nodeSet[id] = true
 		ownNs[id] = totalNs
 		node := apm.TopologyNode{
 			Id:          id,
 			Name:        name,
 			Namespace:   ns,
+			Environment: env,
 			Type:        "service",
 			RPS:         roundRPS(rps),
 			SuccessRate: roundTo(successRate, 4),
@@ -533,6 +537,10 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 			Status:      nodeStatus(successRate),
 		}
 		nodes = append(nodes, node)
+	}
+
+	if nodeRows >= maxTopologyNodes {
+		logger.Warn("拓扑的服务节点到了行数上限，后面的没有取", "limit", maxTopologyNodes)
 	}
 
 	// 边: 跨服务调用（parent-child 关系）
@@ -558,14 +566,17 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	defer edgeRows.Close()
 
 	var edges []apm.TopologyEdge
+	edgeRowCount := 0
 	for edgeRows.Next() {
+		edgeRowCount++
 		var e apm.TopologyEdge
-		var source, target string
+		var srcNs, srcName, srcEnv, dstNs, dstName, dstEnv string
 		var childNs float64
-		if err := edgeRows.Scan(&source, &target, &e.CallCount, &e.AvgMs, &e.P95Ms, &e.ErrorRate, &childNs); err != nil {
+		if err := edgeRows.Scan(&srcNs, &srcName, &srcEnv, &dstNs, &dstName, &dstEnv, &e.CallCount, &e.AvgMs, &e.P95Ms, &e.ErrorRate, &childNs); err != nil {
 			skips.add(err)
 			continue
 		}
+		source, target := apm.ServiceNodeID(srcNs, srcName, srcEnv), apm.ServiceNodeID(dstNs, dstName, dstEnv)
 		if !nodeSet[source] || !nodeSet[target] {
 			continue
 		}
@@ -577,6 +588,9 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		e.ErrorRate = roundTo(e.ErrorRate, 4)
 		e.TimeSharePct = timeSharePct(childNs, ownNs[source])
 		edges = append(edges, e)
+	}
+	if edgeRowCount >= maxTopologyEdges {
+		logger.Warn("拓扑的服务之间的边到了行数上限，后面的没有取", "limit", maxTopologyEdges)
 	}
 	if edges == nil {
 		edges = []apm.TopologyEdge{}
@@ -597,7 +611,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 				break
 			}
 			var c clientRow
-			if err := clientRows.Scan(&c.service, &c.ns, &c.dbSystem, &c.dbName, &c.peerService, &c.peerHost, &c.peerPort,
+			if err := clientRows.Scan(&c.service, &c.ns, &c.env, &c.k8sNs, &c.dbSystem, &c.dbName, &c.peerService, &c.peerHost, &c.peerPort,
 				&c.calls, &c.errAll, &c.failures, &c.p95Ms, &c.p99Ms, &c.durNs); err != nil {
 				skips.add(err)
 				continue
@@ -607,7 +621,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		if err := clientRows.Err(); err != nil {
 			skips.add(fmt.Errorf("拓扑调用一侧的查询: %w", err))
 		} else {
-			topo.CallerSide = true
+			topo.CallerSide, topo.CallerK8s = true, true
 		}
 		dbNodes, dbEdges, callerEdges := foldClientRows(rows, nodeSet, ownNs, sec)
 		nodes = append(nodes, dbNodes...)
@@ -624,11 +638,12 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	return topo, nil
 }
 
-// topologyNodesQuery 拓扑的服务节点：服务端的段按命名空间、服务名聚合
+// topologyNodesQuery 拓扑的服务节点：服务端的段按命名空间、服务名、环境聚合
 func topologyNodesQuery(sec int64, where string) string {
 	return fmt.Sprintf(`
 		SELECT ServiceName,
 		       `+serviceNamespaceExpr("")+` AS ns,
+		       `+envExpr("")+` AS env,
 		       count() / %d AS rps,
 		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
 		       quantiles(0.95, 0.99)(Duration) AS qs,
@@ -637,15 +652,17 @@ func topologyNodesQuery(sec int64, where string) string {
 		       sum(Duration) AS totalNs
 		FROM otel_traces
 		WHERE %s
-		GROUP BY ServiceName, ns
-	`, sec, where)
+		GROUP BY ServiceName, ns, env
+		LIMIT %d
+	`, sec, where, maxTopologyNodes)
 }
 
-// topologyEdgesQuery 服务之间的边（被调方的视角）：父段 JOIN 子段，两端按命名空间/服务名，数取子段
+// topologyEdgesQuery 服务之间的边（被调方的视角）：父段 JOIN 子段，两端按命名空间、服务名、环境，数取子段
+// （两端的 Id 由 apm.ServiceNodeID 在 Go 里拼，与节点同一拼法）
 func topologyEdgesQuery(where string) string {
 	return fmt.Sprintf(`
-		SELECT concat(`+serviceNamespaceExpr("t1")+`, '/', t1.ServiceName) AS source,
-		       concat(`+serviceNamespaceExpr("t2")+`, '/', t2.ServiceName) AS target,
+		SELECT `+serviceNamespaceExpr("t1")+` AS srcNs, t1.ServiceName AS srcName, `+envExpr("t1")+` AS srcEnv,
+		       `+serviceNamespaceExpr("t2")+` AS dstNs, t2.ServiceName AS dstName, `+envExpr("t2")+` AS dstEnv,
 		       count() AS callCount,
 		       avg(t2.Duration) / 1e6 AS avgMs,
 		       quantile(0.95)(t2.Duration) / 1e6 AS p95Ms,
@@ -654,9 +671,16 @@ func topologyEdgesQuery(where string) string {
 		FROM otel_traces t1
 		JOIN otel_traces t2 ON t1.SpanId = t2.ParentSpanId AND t1.TraceId = t2.TraceId
 		WHERE %s
-		GROUP BY source, target
-	`, where)
+		GROUP BY srcNs, srcName, srcEnv, dstNs, dstName, dstEnv
+		LIMIT %d
+	`, where, maxTopologyEdges)
 }
+
+// 拓扑的服务节点、被调方记的边一次最多读多少行（远多于正常集群；到了上限记一条告警）
+const (
+	maxTopologyNodes = 5000
+	maxTopologyEdges = 20000
+)
 
 // maxCallerEdgeRows 调用一侧的查询最多读多少行（按调用次数从多到少；dev / prod 共用 ClickHouse）
 const maxCallerEdgeRows = 2000
@@ -671,6 +695,8 @@ func topologyClientQuery(timeConds []string) string {
 	return fmt.Sprintf(`
 		SELECT ServiceName,
 		       `+serviceNamespaceExpr("")+` AS ns,
+		       `+envExpr("")+` AS env,
+		       `+k8sNamespaceExpr("")+` AS k8sNs,
 		       `+db+` AS dbSystem,
 		       if(dbSystem != '', `+spanAttrExpr(apm.AttrDBNamespace)+`, '') AS dbName,
 		       if(dbSystem = '', `+peerServiceExpr()+`, '') AS peerService,
@@ -684,7 +710,7 @@ func topologyClientQuery(timeConds []string) string {
 		       toFloat64(sum(Duration)) AS durNs
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindClient+` AND %s
-		GROUP BY ServiceName, ns, dbSystem, dbName, peerService, peerHost, peerPort
+		GROUP BY ServiceName, ns, env, k8sNs, dbSystem, dbName, peerService, peerHost, peerPort
 		ORDER BY calls DESC
 		LIMIT %d
 	`, strings.Join(timeConds, " AND "), maxCallerEdgeRows+1)
@@ -692,9 +718,9 @@ func topologyClientQuery(timeConds []string) string {
 
 // clientRow topologyClientQuery 的一行
 type clientRow struct {
-	service, ns, dbSystem, dbName, peerService, peerHost, peerPort string
-	calls, errAll, failures                                     uint64
-	p95Ms, p99Ms, durNs                                         float64
+	service, ns, env, k8sNs, dbSystem, dbName, peerService, peerHost, peerPort string
+	calls, errAll, failures                                                    uint64
+	p95Ms, p99Ms, durNs                                                        float64
 }
 
 // foldClientRows 调用一侧的各组 → 数据库节点（一个库一个，取调用最多的那组的数）、服务 → 数据库的边（调用方是拓扑里的服务时）、调用一侧的边。
@@ -708,10 +734,11 @@ func foldClientRows(rows []clientRow, nodeSet map[string]bool, ownNs map[string]
 		}
 		calls := int64(c.calls)
 		rps := roundRPS(float64(calls) / float64(sec))
-		svcID := c.ns + "/" + c.service
+		svcID := apm.ServiceNodeID(c.ns, c.service, c.env)
 		if c.dbSystem == "" {
 			callerEdges = append(callerEdges, apm.CallerEdge{
-				Namespace: c.ns, Service: c.service, PeerService: c.peerService, PeerHost: c.peerHost, PeerPort: c.peerPort,
+				Namespace: c.ns, Service: c.service, Environment: c.env, K8sNamespace: c.k8sNs,
+				PeerService: c.peerService, PeerHost: c.peerHost, PeerPort: c.peerPort,
 				Calls: calls, Errors: int64(c.failures), RPS: rps, P95Ms: roundTo(c.p95Ms, 2), DurationNs: c.durNs,
 				TimeSharePct: timeSharePct(c.durNs, ownNs[svcID]),
 			})

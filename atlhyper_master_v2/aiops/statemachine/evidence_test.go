@@ -114,3 +114,42 @@ func TestEvidence_ClearingWaitsForCollection(t *testing.T) {
 		t.Fatalf("采集回来满 5 分钟应进入恢复观察：%s", f.state(svc))
 	}
 }
+
+// 主体的实体刚换了键、新键的基线还在从零学（Relearning）：风险降下来也不进恢复观察，计时不当成缺口；
+// 学完之后（不再标 Relearning）照常回落。抬升照常（这一轮的风险就是新证据）
+func TestEvidence_RelearningHoldsClearing(t *testing.T) {
+	f := newFixture(t)
+	f.openWarning(svc, 0.3)
+	id := f.sm.GetEntry(testCluster, svc).IncidentID
+	relearning := func(r float64) *aiops.SubjectRisk {
+		sr := selfRisk(svc, r)
+		sr.Evidence = &aiops.SubjectEvidence{FreshRFinal: r, Relearning: true}
+		return sr
+	}
+	f.hold(10*time.Minute, relearning(0.05))
+	if f.state(svc) != aiops.StateWarning {
+		t.Fatalf("基线还在学，不应进入恢复观察：%s", f.state(svc))
+	}
+	if gaps := f.sm.EvidenceGapsOf(testCluster, svc, id); gaps != nil {
+		t.Fatalf("不算采集断了，不应有缺口：%v", gaps)
+	}
+	f.hold(6*time.Minute, selfRisk(svc, 0.05))
+	if f.state(svc) != aiops.StateRecovery {
+		t.Fatalf("学完之后照常回落：%s", f.state(svc))
+	}
+}
+
+// 阳性对照：OpenIncidentOf 只给没结束的事件
+func TestOpenIncidentOf(t *testing.T) {
+	f := newFixture(t)
+	if id := f.sm.OpenIncidentOf(testCluster, svc); id != "" {
+		t.Fatalf("没有条目：%q", id)
+	}
+	f.openWarning(svc, 0.3)
+	if id := f.sm.OpenIncidentOf(testCluster, svc); id == "" || id != f.sm.GetEntry(testCluster, svc).IncidentID {
+		t.Fatalf("警告中的事件：%q", id)
+	}
+	if id := f.sm.OpenIncidentOf("other", svc); id != "" {
+		t.Fatalf("别的集群：%q", id)
+	}
+}

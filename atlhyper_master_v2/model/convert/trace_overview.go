@@ -42,7 +42,7 @@ func TraceOverview(snap *cluster.ClusterSnapshot, services []apm.APMService, top
 		out.Services = append(out.Services, s.Name)
 	}
 	// 最花时间的下游：读合成的调用边（与服务详情、依赖图同一处 callgraph，调用方记的为准）
-	id := pick.Namespace + "/" + pick.Name
+	id := apm.ServiceNodeID(pick.Namespace, pick.Name, pick.Environment)
 	for _, e := range callgraph.Build(snap, topo).Edges {
 		if e.Source != id || e.TimeSharePct <= 0 {
 			continue

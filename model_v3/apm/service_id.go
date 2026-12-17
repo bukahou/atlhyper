@@ -1,0 +1,48 @@
+package apm
+
+import (
+	"net/url"
+	"strings"
+)
+
+// 服务身份 =（命名空间，服务名，环境）。环境不参与「是谁」，但信号按环境分开算，所以键里要带上它。
+//
+// 键里「名字」那一段的写法（主控的实体键、Agent 拓扑节点的 Id 都用它）：
+//   - 没有环境、名字里也没有 '@'：就是名字本身，与环境进键之前逐字相同
+//   - 其余：名字与环境各自百分号转义（'@'、'/'、'%' 一定转义）后用 '@' 连起来；环境为空时 '@' 后面为空
+//
+// 拆的时候看有没有 '@'：转义后的名字与环境里不会出现 '@'，所以最后一个 '@' 就是分隔
+const serviceEnvSep = "@"
+
+// EncodeServiceName 键里「名字」那一段：名字 + 环境（规则见上）
+func EncodeServiceName(name, env string) string {
+	if env == "" && !strings.Contains(name, serviceEnvSep) {
+		return name
+	}
+	return escapeServiceSegment(name) + serviceEnvSep + escapeServiceSegment(env)
+}
+
+// DecodeServiceName EncodeServiceName 的反向：拆出名字与环境。没有分隔、或转义写错时整段当名字、环境为空
+func DecodeServiceName(segment string) (name, env string) {
+	i := strings.LastIndex(segment, serviceEnvSep)
+	if i < 0 {
+		return segment, ""
+	}
+	n, errName := url.PathUnescape(segment[:i])
+	e, errEnv := url.PathUnescape(segment[i+1:])
+	if errName != nil || errEnv != nil {
+		return segment, ""
+	}
+	return n, e
+}
+
+// escapeServiceSegment 百分号转义：PathEscape 不转义 '@'，这里另行转义，保证分隔符不出现在段里
+func escapeServiceSegment(s string) string {
+	return strings.ReplaceAll(url.PathEscape(s), serviceEnvSep, "%40")
+}
+
+// ServiceNodeID 拓扑里服务节点的 Id：「命名空间/名字段」（名字段见 EncodeServiceName）；
+// 没有环境时与以前的「命名空间/服务名」相同
+func ServiceNodeID(namespace, name, env string) string {
+	return namespace + "/" + EncodeServiceName(name, env)
+}

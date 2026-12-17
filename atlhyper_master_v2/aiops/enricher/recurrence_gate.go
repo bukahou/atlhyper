@@ -137,7 +137,7 @@ func (e *Enricher) skipSubjectCap(ctx context.Context, evt triggerEvent) bool {
 		return false
 	}
 	now := time.Now()
-	siblings, err := e.incidentRepo.ListByEntity(ctx, inc.ClusterID, inc.Subject, now.Add(-subjectLookback))
+	siblings, err := e.incidentRepo.ListByEntity(ctx, inc.ClusterID, aiops.ServiceKeyAliases(inc.Subject), now.Add(-subjectLookback))
 	if err != nil {
 		log.Warn("读同一对象的事件失败，照常自动调查", "incident", evt.IncidentID, "err", err)
 		return false

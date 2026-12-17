@@ -180,7 +180,7 @@ func (s *PlanService) incidentOf(ctx context.Context, clusterID, objectKey, inve
 	if s.routing.Entities == nil {
 		return investigated
 	}
-	rows, err := s.routing.Entities.ListByEntity(ctx, clusterID, objectKey, time.Time{})
+	rows, err := s.routing.Entities.ListByEntity(ctx, clusterID, []string{objectKey}, time.Time{})
 	if err != nil {
 		log.Warn("查改动对象自己的事件失败，方案挂在调查所在的事件", "incident", investigated, "object", objectKey, "err", err)
 		return investigated

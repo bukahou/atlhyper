@@ -1,0 +1,129 @@
+package core
+
+import (
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/cluster"
+)
+
+// withEnv 把快照里的服务（服务清单、拓扑节点与边）标上环境：模拟服务实体键带上环境之后同一批服务的样子
+func withEnv(snap *cluster.ClusterSnapshot, env string) *cluster.ClusterSnapshot {
+	otel := snap.OTel
+	for i := range otel.APMServices {
+		otel.APMServices[i].Environment = env
+	}
+	ids := map[string]string{}
+	for i := range otel.APMTopology.Nodes {
+		n := &otel.APMTopology.Nodes[i]
+		n.Environment = env
+		old := n.Id
+		n.Id = n.Id + "@" + env
+		ids[old] = n.Id
+	}
+	for i := range otel.APMTopology.Edges {
+		e := &otel.APMTopology.Edges[i]
+		e.Source, e.Target = ids[e.Source], ids[e.Target]
+	}
+	return snap
+}
+
+// recordTransitions 记下每一次事件变化（种类、主体、是否「对象已删除」）
+func recordTransitions(m *mergeEngine) *[]aiops.IncidentTransition {
+	var out []aiops.IncidentTransition
+	m.SubscribeTransitions(func(tr aiops.IncidentTransition) { out = append(out, tr) })
+	return &out
+}
+
+// 换键之前开的事件（主体是不带环境的旧键）在换键之后：不被当成对象已删除进恢复观察，新键不另开一起，
+// 事件照旧在旧键上走；那起事件之外的服务换成新键
+func TestServiceKeyChange_InFlightIncidentStaysOnLegacyKey(t *testing.T) {
+	m := newMergeEngine(t)
+	m.clock = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m.engine.now = func() time.Time { return m.clock }
+	transitions := recordTransitions(m)
+	const legacy = "shop/service/gateway"
+	for range 4 {
+		m.round(t, mergeSnap(""))
+	}
+	if !containsString(m.createdSubjects(), legacy) {
+		t.Fatalf("换键之前应在旧键上开了事件：%v", m.createdSubjects())
+	}
+	id := m.sm.OpenIncidentOf(mergeCluster, legacy)
+	before := len(*transitions)
+
+	for range 6 { // 超过「对象已删除」的 2 分钟
+		m.round(t, withEnv(mergeSnap(""), "dev"))
+	}
+	if got := m.sm.OpenIncidentOf(mergeCluster, legacy); got != id {
+		t.Fatalf("旧键上的事件应接着走：%q，want %q（状态 %v）", got, id, m.sm.GetEntry(mergeCluster, legacy))
+	}
+	for _, tr := range (*transitions)[before:] {
+		if tr.SubjectGone {
+			t.Errorf("不应按对象已删除处理：%+v", tr)
+		}
+		if tr.Kind == aiops.TransitionCreated && tr.SubjectKey == "shop/service/gateway@dev" {
+			t.Errorf("新键不应另开一起：%+v", tr)
+		}
+	}
+	if m.baselineCount("shop/service/gateway@dev", "apm_rps") == 0 {
+		t.Error("新键的基线从零学起")
+	}
+	if containsString(m.riskKeys(), legacy) {
+		t.Errorf("旧键不再是实体（实体是带环境的新键，只是并到旧键的主体上）：%v", m.riskKeys())
+	}
+}
+
+// 新键基线没学完时并过去的主体不确认回落；学完或超过上限后照常
+func TestLegacyServiceSubjects_Alias(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	sm := fakeOpen{"c1|shop/service/gateway": "inc-1"}
+	learning := fakeStates{}
+	var l legacyServiceSubjects
+	risks := map[string]*aiops.EntityRisk{
+		"shop/service/gateway@dev":  {},
+		"shop/service/checkout@dev": {},
+		"ops/service/legacy":        {},
+	}
+	subjects := map[string]string{}
+	re := l.alias("c1", risks, subjects, sm, learning, now)
+	if subjects["shop/service/gateway@dev"] != "shop/service/gateway" || len(subjects) != 1 {
+		t.Fatalf("只并旧键有没结束事件的：%v", subjects)
+	}
+	if !re["shop/service/gateway"] {
+		t.Fatalf("新键基线没学完应标上：%v", re)
+	}
+	// 基线学完
+	warm := fakeStates{"shop/service/gateway@dev": int64(aiops.ColdStartMinCount) + 1}
+	if re := l.alias("c1", risks, map[string]string{}, sm, warm, now.Add(time.Minute)); re["shop/service/gateway"] {
+		t.Error("学完之后不再标")
+	}
+	// 超过上限
+	if re := l.alias("c1", risks, map[string]string{}, sm, learning, now.Add(relearnHoldMax+time.Minute)); re["shop/service/gateway"] {
+		t.Error("超过上限之后不再标")
+	}
+	// 那起事件结束：不再并
+	subjects = map[string]string{}
+	l.alias("c1", risks, subjects, fakeOpen{}, learning, now)
+	if len(subjects) != 0 {
+		t.Errorf("事件结束后不再并：%v", subjects)
+	}
+}
+
+type fakeOpen map[string]string
+
+func (f fakeOpen) OpenIncidentOf(clusterID, subjectKey string) string {
+	return f[clusterID+"|"+subjectKey]
+}
+
+// fakeStates 实体 → 各项基线的点数（没列的实体没有基线）
+type fakeStates map[string]int64
+
+func (f fakeStates) GetStates(_, entityKey string) *aiops.EntityBaseline {
+	n, ok := f[entityKey]
+	if !ok {
+		return nil
+	}
+	return &aiops.EntityBaseline{EntityKey: entityKey, States: []*aiops.BaselineState{{MetricName: "apm_rps", Count: n}}}
+}

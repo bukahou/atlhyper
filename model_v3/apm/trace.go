@@ -320,9 +320,12 @@ type OperationStats struct {
 // ============================================================
 
 type TopologyNode struct {
-	Id          string                `json:"id"`
-	Name        string                `json:"name"`
-	Namespace   string                `json:"namespace"`
+	// Id 服务节点为 ServiceNodeID（命名空间/名字段，没有环境时就是「命名空间/服务名」）；数据库节点为「种类:库名」
+	Id        string `json:"id"`
+	Name      string `json:"name"`
+	Namespace string `json:"namespace"`
+	// Environment 服务节点的环境；空串 = 未标环境（旧版 Agent 不带）
+	Environment string                `json:"environment,omitempty"`
 	Type        string                `json:"type"` // "service", "database", "external"
 	RPS         float64               `json:"rps"`
 	SuccessRate float64               `json:"successRate"`
@@ -354,6 +357,9 @@ type Topology struct {
 	CallerSide bool `json:"callerSide,omitempty"`
 	// CallerEdgesTruncated 调用一侧的聚合行数到了上限，调用次数少的那些没有取
 	CallerEdgesTruncated bool `json:"callerEdgesTruncated,omitempty"`
+	// CallerK8s 调用一侧的聚合带了调用方的 K8s 命名空间（CallerEdge.K8sNamespace；为空 = 调用方不在 K8s 里）。
+	// 旧版 Agent 为 false：调用方的 K8s 命名空间只能按它的服务命名空间算
+	CallerK8s bool `json:"callerK8s,omitempty"`
 }
 
 // CallerEdge 调用方（Namespace/Service）记下的、调一个对端的段的统计。
@@ -361,6 +367,10 @@ type Topology struct {
 type CallerEdge struct {
 	Namespace string `json:"namespace"`
 	Service   string `json:"service"`
+	// Environment 调用方的环境；K8sNamespace 调用方的段实际来自哪个 K8s 命名空间（k8s.namespace.name，认短主机名用）。
+	// 旧版 Agent 都不带
+	Environment  string `json:"environment,omitempty"`
+	K8sNamespace string `json:"k8sNamespace,omitempty"`
 	// PeerService 埋点写明的被调服务名（peer.service）
 	PeerService string `json:"peerService"`
 	// PeerHost / PeerPort 被调方的主机与端口：server.address / server.port（旧 net.peer.*），没有时取 url.full（旧 http.url）里的
@@ -449,17 +459,22 @@ type EdgeSeries struct {
 	Callers []CallerEdgeSeries `json:"callers,omitempty"`
 	// CallerSide 这一次取到了调用一侧的按格统计
 	CallerSide bool `json:"callerSide,omitempty"`
+	// CallerK8s 同 Topology.CallerK8s
+	CallerK8s bool `json:"callerK8s,omitempty"`
 }
 
 // CallerEdgeSeries 调用方（Namespace/Service）调一个对端（CallerEdge 的那几项原始属性）按格的统计；Calls 是这段时间的调用总数
 type CallerEdgeSeries struct {
-	Namespace   string      `json:"namespace"`
-	Service     string      `json:"service"`
-	PeerService string      `json:"peerService"`
-	PeerHost    string      `json:"peerHost"`
-	PeerPort    string      `json:"peerPort"`
-	Calls       int64       `json:"calls"`
-	Points      []EdgePoint `json:"points"`
+	Namespace string `json:"namespace"`
+	Service   string `json:"service"`
+	// Environment / K8sNamespace 同 CallerEdge（旧版 Agent 不带）
+	Environment  string      `json:"environment,omitempty"`
+	K8sNamespace string      `json:"k8sNamespace,omitempty"`
+	PeerService  string      `json:"peerService"`
+	PeerHost     string      `json:"peerHost"`
+	PeerPort     string      `json:"peerPort"`
+	Calls        int64       `json:"calls"`
+	Points       []EdgePoint `json:"points"`
 }
 
 // EdgeTimeSeries 一条调用关系：Source 为「命名空间/服务」；Target 为「命名空间/服务」或数据库「种类:库名」，Kind 为 service / database；

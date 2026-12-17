@@ -45,8 +45,10 @@ type ServiceRow struct {
 	P50Ms    float64 `json:"p50Ms"`
 	P95Ms    float64 `json:"p95Ms"`
 	P99Ms    float64 `json:"p99Ms"`
-	// Pods 服务的 Pod（按 ClusterSnapshot.ResolveService 认）；认不出时为 null
-	Pods   *ServicePods  `json:"pods"`
+	// Pods 服务的 Pod（按 ClusterSnapshot.ResolveServiceEnv 认，有环境时只看这个环境）；认不出时为 null
+	Pods *ServicePods `json:"pods"`
+	// K8s 服务对到的 K8s 对象（落点，与服务的命名空间是两回事）；没对上 K8s 对象时为 null
+	K8s    *ServiceK8sRef `json:"k8s"`
 	Series ServiceSeries `json:"series"`
 	Status ViewStatus    `json:"status"`
 	// IncidentID 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串
@@ -54,6 +56,16 @@ type ServiceRow struct {
 	// AlsoServices 没有链路数据的服务按背后的工作负载并成一行时，同一个工作负载的其它 K8s Service（按名字排）；
 	// 没有并的、链路里的服务为空数组
 	AlsoServices []string `json:"alsoServices"`
+}
+
+// ServiceK8sRef 服务对到的 K8s 对象：在哪个 K8s 命名空间、哪个工作负载，按哪一步认出
+type ServiceK8sRef struct {
+	Namespace string `json:"namespace"`
+	// Kind Deployment / StatefulSet / DaemonSet；Workload 是它在 K8s 里的名字。Pod 不全属于同一个工作负载时两者为空串
+	Kind     string `json:"kind"`
+	Workload string `json:"workload"`
+	// Basis pod（数据带的 Pod 按所有者认）/ workload（数据带的工作负载名）/ name（同名 K8s Service 或工作负载）
+	Basis string `json:"basis"`
 }
 
 // ServiceSeries 与列表同一个时间窗的分桶曲线（约 30 点，桶长见 ServiceListView.SeriesStepSeconds；没有时为空数组）
@@ -301,6 +313,8 @@ type ServiceMapNode struct {
 	Tier      string `json:"tier"`
 	Name      string `json:"name"`
 	Namespace string `json:"namespace"` // 入口与数据库为空串
+	// Environment 服务节点的环境（同一个命名空间与服务名几个环境是几个节点）；空串 = 未标环境，入口与数据库为空串
+	Environment string `json:"environment"`
 	// 入口没有链路统计，三个数为 0（入口的状态另按 SLO 目标判，见 EntryErrorsOverTarget）
 	RPS      float64    `json:"rps"`
 	ErrorPct float64    `json:"errorPct"`

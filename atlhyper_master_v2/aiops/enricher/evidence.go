@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+	"AtlHyper/atlhyper_master_v2/aiops"
 
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
@@ -87,7 +88,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		historyKey = incident.RootCause
 	}
 	if historyKey != "" {
-		historical, _ := e.incidentRepo.ListByEntity(ctx, incident.ClusterID, historyKey, time.Now().Add(-historyLookback))
+		historical, _ := e.incidentRepo.ListByEntity(ctx, incident.ClusterID, aiops.ServiceKeyAliases(historyKey), time.Now().Add(-historyLookback))
 		ev.historical = excludeIncident(historical, incident.ID)
 	}
 

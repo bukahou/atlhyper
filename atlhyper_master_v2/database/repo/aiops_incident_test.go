@@ -2,6 +2,8 @@ package repo_test
 
 import (
 	"context"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -189,7 +191,7 @@ func TestIncidentListByEntity_MatchesSubjectAndMembers(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			incidents, err := db.AIOpsIncident.ListByEntity(ctx, "c1", tt.entity, since)
+			incidents, err := db.AIOpsIncident.ListByEntity(ctx, "c1", []string{tt.entity}, since)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -300,5 +302,41 @@ func TestIncidentStats_MTTRExcludesLostClosed(t *testing.T) {
 	}
 	if stats.MTTR != 600 {
 		t.Errorf("只算观察期满关闭的 600 秒，实际 %v", stats.MTTR)
+	}
+}
+
+// 同一个实体的几种写法一起查（服务实体键带环境时加上去掉环境的旧键）：主体或成员是其中任一个都算，同一起只出现一次
+func TestIncidentListByEntity_Aliases(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	storeSubjectIncident(t, db, "inc-old", "c1", "shop/service/checkout", "low")
+	storeSubjectIncident(t, db, "inc-new", "c1", "shop/service/checkout@dev", "low")
+	storeSubjectIncident(t, db, "inc-prod", "c1", "shop/service/checkout@prod", "low")
+	if err := db.AIOpsIncident.AddEntity(ctx, &database.AIOpsIncidentEntity{
+		IncidentID: "inc-old", EntityKey: "shop/service/checkout", EntityType: "service", Role: "root_cause",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	since := incidentStartedAt.Add(-time.Hour)
+	ids := func(keys ...string) []string {
+		list, err := db.AIOpsIncident.ListByEntity(ctx, "c1", keys, since)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, inc := range list {
+			out = append(out, inc.ID)
+		}
+		sort.Strings(out)
+		return out
+	}
+	if got := ids("shop/service/checkout@dev", "shop/service/checkout"); strings.Join(got, ",") != "inc-new,inc-old" {
+		t.Errorf("新键与旧键一起查：%v", got)
+	}
+	if got := ids("shop/service/checkout@dev"); strings.Join(got, ",") != "inc-new" {
+		t.Errorf("只查新键：%v", got)
+	}
+	if got := ids(); len(got) != 0 {
+		t.Errorf("没有键：%v", got)
 	}
 }

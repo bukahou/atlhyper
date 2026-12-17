@@ -7,6 +7,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -95,7 +96,9 @@ func (v *readingViews) errorReadings(c *model.AlertCondition) []reading {
 	}
 	r := reading{entityKey: aiops.EntityKey("", "error_group", c.Target.Name), kind: "error_group", name: c.Target.Name, value: float64(n.Count)}
 	if n.Service != "" {
-		r.entityKey, r.kind, r.namespace, r.name = aiops.EntityKey(n.Namespace, "service", n.Service), "service", n.Namespace, n.Service
+		// 错误分组还不分环境：服务实体按这一轮服务清单认环境（只有一个环境时就是它）
+		key := aiops.NewServiceKeyIndex(apmServicesOf(v.of(c.ClusterID).snap)).Key(n.Namespace, n.Service)
+		r.entityKey, r.kind, r.namespace, r.name = key, "service", n.Namespace, n.Service
 	}
 	return []reading{r}
 }
@@ -112,4 +115,12 @@ func (v *readingViews) verdict(c *model.AlertCondition) verdict {
 		}
 	}
 	return out
+}
+
+// apmServicesOf 快照的服务清单；没有快照或没带 OTel 时为空
+func apmServicesOf(snap *cluster.ClusterSnapshot) []apm.APMService {
+	if snap == nil || snap.OTel == nil {
+		return nil
+	}
+	return snap.OTel.APMServices
 }

@@ -8270,6 +8270,18 @@ export interface components {
             p50Ms: number;
             p95Ms: number;
             p99Ms: number;
+            /** @description 服务对到的 K8s 对象（落点，与服务的命名空间是两回事；按对应规则认，有环境时按这个环境）；没对上 K8s 对象时为 null */
+            k8s: {
+                namespace: string;
+                /** @description Deployment / StatefulSet / DaemonSet；Pod 不全属于同一个工作负载时为空串 */
+                kind: string;
+                workload: string;
+                /**
+                 * @description pod（数据带的 Pod 按所有者认）/ workload（数据带的工作负载名）/ name（同名 K8s Service 或工作负载）
+                 * @enum {string}
+                 */
+                basis: "pod" | "workload" | "name";
+            } | null;
             /** @description 服务的 Pod（按服务名对应规则认）；认不出时为 null */
             pods: {
                 ready: number;
@@ -8403,6 +8415,8 @@ export interface components {
             }[];
             /** @description 按层（entry → edge → app → data）、业务层再按 depth、最后按名字排 */
             nodes: {
+                /** @description 服务节点的环境（同一个命名空间与服务名几个环境是几个节点，id 各不相同）；空串 = 未标环境，入口与数据库为空串 */
+                environment: string;
                 /** @description 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算；没有业务服务调用它的为 1），最多 4 列；其余层为 0 */
                 depth: number;
                 /** @description 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组 */

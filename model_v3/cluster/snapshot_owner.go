@@ -14,7 +14,18 @@ type ServiceTarget struct {
 	// Kind 拥有这些 Pod 的工作负载类型（Deployment / StatefulSet / DaemonSet），Workload 是它在 K8s 里的名字；
 	// Pod 不全属于同一个工作负载、或认不出时都为空
 	Kind, Workload string
+	// K8sNamespace 认到的 Pod / 工作负载所在的 K8s 命名空间（落点，与服务的命名空间是两回事）；认不出时为空
+	K8sNamespace string
+	// Basis 按哪一步认出的：BasisPod / BasisWorkload / BasisName；认不出为空串
+	Basis string
 }
+
+// 对应规则认出 K8s 对象的依据（ServiceTarget.Basis）
+const (
+	BasisPod      = "pod"      // 数据带的 k8s.pod.name，按 Pod 的所有者认
+	BasisWorkload = "workload" // 数据带的工作负载名（k8s.deployment.name 等）
+	BasisName     = "name"     // 通用退路：同名 K8s Service 的选择器、同名工作负载
+)
 
 // WorkloadKey 「类型/名字」；认不出工作负载时为空串
 func (t ServiceTarget) WorkloadKey() string {
@@ -27,41 +38,118 @@ func (t ServiceTarget) WorkloadKey() string {
 // serviceWorkloadKinds 服务背后可能是的工作负载类型，同名查找按这个顺序
 var serviceWorkloadKinds = []string{"Deployment", "StatefulSet", "DaemonSet"}
 
-// ResolveService 一个服务（链路里的服务名，或 K8s Service 名）按对应规则认到的 Pod 与工作负载，依次：
-//  1. 链路里给这个服务标了 Deployment（采集器打的 k8s.deployment.name）时，认这个 Deployment——服务名与 K8s 对象名不同也对得上；
-//  2. 同名 K8s Service 有选择器时，认它选中的 Pod（这些 Pod 同属一个工作负载时也认出这个工作负载）；
-//  3. 同名的 Deployment / StatefulSet / DaemonSet。
+// ResolveService 一个服务（链路里的服务名，或 K8s Service 名）按对应规则认到的 Pod 与工作负载（不分环境，见 ResolveServiceEnv）
+func (s *ClusterSnapshot) ResolveService(namespace, name string) ServiceTarget {
+	return s.ResolveServiceEnv(namespace, name, nil)
+}
+
+// ResolveServiceEnv 一个服务按对应规则认到的 Pod 与工作负载。服务的身份是（命名空间，服务名，环境），K8s 落点另取自数据带的
+// k8s.*（服务清单里这个服务的行；env 为 nil 时看全部环境的行，几行的落点不一致时不用）；K8s 对象只在落点的 K8s 命名空间里找，
+// 数据没带 K8s 命名空间时按服务的命名空间（OTel 的 K8s 属性说明：应用没另设时 service.namespace 默认取 k8s.namespace.name）。依次：
+//  1. 数据带的 Pod（k8s.pod.name）：按 Pod 的所有者认工作负载（Deployment / StatefulSet / DaemonSet），最准；
+//  2. 数据带的工作负载名（k8s.deployment.name、k8s.statefulset.name、k8s.daemonset.name，或 Agent 与主控记下的 Deployment）；
+//  3. 通用退路：同名 K8s Service 有选择器时认它选中的 Pod（同属一个工作负载时也认出它），再看同名的 Deployment / StatefulSet / DaemonSet
+//     （OTel 的说明：应用没另设时 service.name 默认取工作负载名，所以同名是标准默认值的反推）；
+//  4. 都认不出：空（「没对上 K8s 对象」），⛔ 不猜。
 //
 // 前面某一步认出的工作负载名下没有 Pod（副本为 0）时接着看后面几步；都没有 Pod 时给出最先认出的工作负载、Pods 为 nil。
 // 服务列表、依赖图、服务详情、运行时、剖析、错误、代码改动都按这一个规则认，不另写按同名找
-func (s *ClusterSnapshot) ResolveService(namespace, name string) ServiceTarget {
+func (s *ClusterSnapshot) ResolveServiceEnv(namespace, name string, env *string) ServiceTarget {
+	p := s.placementOf(namespace, name, env)
+	k8sNs := p.k8sNamespace
+	if k8sNs == "" {
+		k8sNs = namespace
+	}
 	var idle ServiceTarget // 认出了工作负载、但名下没有 Pod
-	if w := s.tracedWorkload(namespace, name); w != "" {
-		if pods, _ := s.PodsOwnedBy(namespace, "Deployment", w); len(pods) > 0 {
-			return ServiceTarget{Pods: pods, Kind: "Deployment", Workload: w}
+	if p.pod != "" {
+		if kind, w := s.PodWorkload(k8sNs, p.pod); w != "" {
+			if pods, _ := s.PodsOwnedBy(k8sNs, kind, w); len(pods) > 0 {
+				return ServiceTarget{Pods: pods, Kind: kind, Workload: w, K8sNamespace: k8sNs, Basis: BasisPod}
+			}
 		}
-		if s.hasWorkload(namespace, "Deployment", w) {
-			idle = ServiceTarget{Kind: "Deployment", Workload: w}
+	}
+	for _, wl := range p.workloads {
+		if pods, _ := s.PodsOwnedBy(k8sNs, wl[0], wl[1]); len(pods) > 0 {
+			return ServiceTarget{Pods: pods, Kind: wl[0], Workload: wl[1], K8sNamespace: k8sNs, Basis: BasisWorkload}
+		}
+		if idle.Workload == "" && s.hasWorkload(k8sNs, wl[0], wl[1]) {
+			idle = ServiceTarget{Kind: wl[0], Workload: wl[1], K8sNamespace: k8sNs, Basis: BasisWorkload}
 		}
 	}
 	for i := range s.Services {
 		svc := &s.Services[i]
-		if svc.Summary.Namespace == namespace && svc.Summary.Name == name && len(svc.Selector) > 0 {
-			if pods := s.PodsSelectedBy(namespace, svc.Selector); len(pods) > 0 {
+		if svc.Summary.Namespace == k8sNs && svc.Summary.Name == name && len(svc.Selector) > 0 {
+			if pods := s.PodsSelectedBy(k8sNs, svc.Selector); len(pods) > 0 {
 				kind, w := s.commonOwner(pods)
-				return ServiceTarget{Pods: pods, Kind: kind, Workload: w}
+				return ServiceTarget{Pods: pods, Kind: kind, Workload: w, K8sNamespace: k8sNs, Basis: BasisName}
 			}
 		}
 	}
 	for _, kind := range serviceWorkloadKinds {
-		if pods, _ := s.PodsOwnedBy(namespace, kind, name); len(pods) > 0 {
-			return ServiceTarget{Pods: pods, Kind: kind, Workload: name}
+		if pods, _ := s.PodsOwnedBy(k8sNs, kind, name); len(pods) > 0 {
+			return ServiceTarget{Pods: pods, Kind: kind, Workload: name, K8sNamespace: k8sNs, Basis: BasisName}
 		}
-		if idle.Workload == "" && s.hasWorkload(namespace, kind, name) {
-			idle = ServiceTarget{Kind: kind, Workload: name}
+		if idle.Workload == "" && s.hasWorkload(k8sNs, kind, name) {
+			idle = ServiceTarget{Kind: kind, Workload: name, K8sNamespace: k8sNs, Basis: BasisName}
 		}
 	}
 	return idle
+}
+
+// servicePlacement 数据自己带的 K8s 落点：K8s 命名空间、任一个 Pod、标的工作负载（种类、名字，按先后）
+type servicePlacement struct {
+	k8sNamespace string
+	pod          string
+	workloads    [][2]string
+}
+
+// placementOf 服务清单里这个服务的行带的落点（env 为 nil 时看全部环境的行：几行的 K8s 命名空间不一致时都不认）；
+// 行里没标工作负载时用 Agent 与主控记下的 Deployment（服务闲下来、不在最近的服务列表里时）
+func (s *ClusterSnapshot) placementOf(namespace, name string, env *string) servicePlacement {
+	var p servicePlacement
+	if s.OTel == nil {
+		return p
+	}
+	addWorkload := func(kind, w string) {
+		if w == "" {
+			return
+		}
+		for _, x := range p.workloads {
+			if x == [2]string{kind, w} {
+				return
+			}
+		}
+		p.workloads = append(p.workloads, [2]string{kind, w})
+	}
+	conflict := false
+	for i := range s.OTel.APMServices {
+		a := &s.OTel.APMServices[i]
+		if a.Namespace != namespace || a.Name != name || (env != nil && a.Environment != *env) {
+			continue
+		}
+		if a.K8sNamespace != "" {
+			if p.k8sNamespace != "" && p.k8sNamespace != a.K8sNamespace {
+				conflict = true
+			}
+			if p.k8sNamespace == "" {
+				p.k8sNamespace, p.pod = a.K8sNamespace, a.Pod
+			}
+		}
+		addWorkload(a.WorkloadKind, a.WorkloadName)
+		addWorkload("Deployment", a.Workload)
+	}
+	if conflict {
+		p = servicePlacement{}
+	}
+	if len(p.workloads) > 0 {
+		return p // 最近的服务列表里标了的为准（刚改过工作负载时记下的是旧的）
+	}
+	for i := range s.OTel.ServiceWorkloads {
+		if w := &s.OTel.ServiceWorkloads[i]; w.Namespace == namespace && w.Service == name {
+			addWorkload("Deployment", w.Workload)
+		}
+	}
+	return p
 }
 
 // ServicePods 一个服务有哪些 Pod（按 ResolveService 的规则）；都对不上时为 nil（不知道）
@@ -223,25 +311,6 @@ func (s *ClusterSnapshot) BackendKeysOf(namespace, name string) []string {
 func (s *ClusterSnapshot) SeenInTraces(namespace, name string) bool {
 	_, ok := s.tracedRecency(namespace)[name]
 	return ok
-}
-
-// tracedWorkload 链路里给这个服务标的 Deployment：先看最近的服务列表（顶栏选了时间段时是那一段的），
-// 没有再看 Agent 与 Master 记下的对应（服务闲下来、不在最近 15 分钟的列表里时）；都没标为空串
-func (s *ClusterSnapshot) tracedWorkload(namespace, name string) string {
-	if s.OTel == nil {
-		return ""
-	}
-	for i := range s.OTel.APMServices {
-		if a := &s.OTel.APMServices[i]; a.Namespace == namespace && a.Name == name && a.Workload != "" {
-			return a.Workload
-		}
-	}
-	for i := range s.OTel.ServiceWorkloads {
-		if w := &s.OTel.ServiceWorkloads[i]; w.Namespace == namespace && w.Service == name && w.Workload != "" {
-			return w.Workload
-		}
-	}
-	return ""
 }
 
 // hasWorkload 快照里有没有这个工作负载

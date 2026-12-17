@@ -27,23 +27,24 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 	if err != nil || snap == nil {
 		return nil, err
 	}
+	// 引擎的实体按最新的快照建：不带环境时按最新快照里这个服务的环境认实体（只有一个环境时就是它）
+	live := snap
+	entityKey := serviceEntityKey(live, namespace, name, env)
 	snap = withAPMWindow(snap, win)
 	var risk *aiops.EntityRisk
 	if q.aiopsEngine != nil {
-		risks := map[string]*aiops.EntityRisk{}
 		for _, r := range q.aiopsEngine.GetEntityRisks(clusterID, "", 0) {
-			if r.EntityType == "service" {
-				risks[r.EntityKey] = r
+			if r.EntityType == "service" && r.EntityKey == entityKey {
+				risk = r
 			}
 		}
-		risk = newServiceRiskIndex(snap, risks).of(namespace, name)
 	}
 	out := serviceDetail(snap, clusterID, namespace, name, risk, env)
 	if out != nil {
 		out.EntryHosts = entryHostsOf(snap, snap.BackendKeysOf(namespace, name))
 	}
 	if out != nil && q.aiopsEngine != nil {
-		baseline := q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name))
+		baseline := q.aiopsEngine.GetBaseline(clusterID, entityKey)
 		out.Abnormal, out.Ranges = abnormalMetrics(baseline), metricRanges(baseline)
 		out.Series.P99Band = metricBand(baseline, aiops.MetricAPMP99Latency)
 	}
@@ -60,7 +61,7 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 }
 
 // ServiceUsualRanges 一个服务每项有基线的指标平时的范围（服务名按对应规则认成引擎里的实体，与服务详情同一份）
-func (q *ServicesQuery) ServiceUsualRanges(_ context.Context, clusterID, namespace, name string) ([]model.ServiceMetricRange, error) {
+func (q *ServicesQuery) ServiceUsualRanges(_ context.Context, clusterID, namespace, name string, env *string) ([]model.ServiceMetricRange, error) {
 	if q.aiopsEngine == nil {
 		return []model.ServiceMetricRange{}, nil
 	}
@@ -68,7 +69,7 @@ func (q *ServicesQuery) ServiceUsualRanges(_ context.Context, clusterID, namespa
 	if err != nil {
 		return nil, err
 	}
-	return metricRanges(q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name))), nil
+	return metricRanges(q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name, env))), nil
 }
 
 func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, risk *aiops.EntityRisk, env *string) *model.ServiceDetailView {
@@ -92,8 +93,16 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 	if !pick.required {
 		ts = detailSeriesOf(otel.APMTimeSeries, ns, name, pick.env)
 	}
-	row := serviceRow(ns, name, a, ts, servicePods(snap, ns, name), risk)
+	// K8s 对象按这个环境的落点认（要先选环境时不分环境）
+	var target cluster.ServiceTarget
+	if pick.required {
+		target = snap.ResolveService(ns, name)
+	} else {
+		target = snap.ResolveServiceEnv(ns, name, &pick.env)
+	}
+	row := serviceRow(ns, name, a, ts, servicePods(target.Pods), risk)
 	row.Environment = pick.env
+	row.K8s = serviceK8sRef(target)
 	out := &model.ServiceDetailView{
 		Service:             row,
 		Environments:        pick.environments,
@@ -112,12 +121,12 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 		out.Operations = serviceOperations(apm.OperationsOf(otel.APMOperations, name, apm.ServiceScope{Namespace: ns, Env: &pick.env}))
 	}
 	// 调用关系两头都带命名空间（callgraph）：被调方没起来、这段时间没有它自己的段时，调用方记的照样列出
-	out.Callers, out.Callees, out.CalleesUnresolved, out.CallsTruncated = serviceCalls(callgraph.Build(snap, otel.APMTopology), ns+"/"+name)
-	out.Usage = serviceUsage(snap.ServicePods(ns, name))
-	wl, refs := serviceWorkload(snap, ns, name)
+	out.Callers, out.Callees, out.CalleesUnresolved, out.CallsTruncated = serviceCalls(callgraph.Build(snap, otel.APMTopology), apm.ServiceNodeID(ns, name, pick.env))
+	out.Usage = serviceUsage(target.Pods)
+	wl, refs := serviceWorkload(snap, target)
 	out.Workload = wl
 	if refs != nil {
-		out.Events = convert.EventLogs(eventsAbout(snap.Events, ns, refs), clusterID)
+		out.Events = convert.EventLogs(eventsAbout(snap.Events, target.K8sNamespace, refs), clusterID)
 	}
 	return out
 }
@@ -254,8 +263,8 @@ func serviceCallOf(e callgraph.Edge, namespace, name, kind string) model.Service
 
 // serviceWorkload 服务的工作负载（按 ClusterSnapshot.ResolveService 认，链路名与 K8s 名不同也对得上），
 // 以及它名下对象的名字（取事件用：自己、ReplicaSet、Pod）；认不出时都为 nil
-func serviceWorkload(snap *cluster.ClusterSnapshot, ns, service string) (*model.ServiceWorkload, map[string]bool) {
-	target := snap.ResolveService(ns, service)
+func serviceWorkload(snap *cluster.ClusterSnapshot, target cluster.ServiceTarget) (*model.ServiceWorkload, map[string]bool) {
+	ns := target.K8sNamespace // 工作负载在落点的 K8s 命名空间里
 	k8sKind, name := target.Kind, target.Workload
 	var kind string
 	var tpl *cluster.PodTemplate

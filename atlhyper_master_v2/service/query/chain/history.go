@@ -130,11 +130,11 @@ func WithHistory(ctx context.Context, c *model.IncidentChain, detail *aiops.Inci
 	if needIngress {
 		ask(func() { ingress, ingressErr = hist.IngressSeries(ctx, detail.ClusterID, from, to, step) })
 	}
-	callers := map[string]bool{}
+	callers := aiops.ServiceNodeIDSet{}
 	namespaces := map[string]bool{}
 	for _, m := range detail.Members {
 		if m.EntityType == "service" {
-			callers[m.Namespace+"/"+m.Name] = true
+			callers.AddKey(m.EntityKey)
 			namespaces[m.Namespace] = true
 		}
 	}
@@ -221,11 +221,11 @@ func WithHistory(ctx context.Context, c *model.IncidentChain, detail *aiops.Inci
 }
 
 // historyDependencyLanes 那一段里成员服务调用的下游（下游本身是成员的不算）：几个成员调同一个下游取调用最多的那条，最多 maxDependencyLanes 个
-func historyDependencyLanes(members []aiops.IncidentMember, callers map[string]bool, edges []apm.EdgeTimeSeries, n int, index func(time.Time) *int, times []time.Time,
+func historyDependencyLanes(members []aiops.IncidentMember, callers aiops.ServiceNodeIDSet, edges []apm.EdgeTimeSeries, n int, index func(time.Time) *int, times []time.Time,
 	fill func(*model.ChainLane, *model.ChainMetric, []point, error)) []model.ChainLane {
 	best := map[string]apm.EdgeTimeSeries{}
 	for _, e := range edges {
-		if !callers[e.Source] || callers[e.Target] || e.Source == e.Target {
+		if !callers.Has(e.Source) || callers.Has(e.Target) || e.Source == e.Target {
 			continue
 		}
 		if cur, ok := best[e.Target]; !ok || e.Calls > cur.Calls {

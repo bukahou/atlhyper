@@ -29,6 +29,12 @@ export const servicesZh = {
     switchLabel: "环境",
     required: "这个服务在几个环境里都有数据。先选一个环境（不同环境的请求不合在一起算）。",
   },
+  // 服务对到的 K8s 对象（落点）：与服务的命名空间不同时标出；依据由后端给
+  k8s: {
+    runsIn: "跑在 {namespace}",
+    none: "没对上 K8s 对象",
+    basis: { pod: "按数据带的 Pod 认出", workload: "按数据带的工作负载名认出", name: "按同名的 Service 或工作负载认出" } as Record<string, string>,
+  },
   cols: { service: "服务", namespace: "命名空间", env: "环境", rps: "请求量", error: "错误率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "变慢", affected: "受波及", ok: "正常", unknown: "未知", errors_over_target: "错误率超过目标", slow_over_target: "P95 超过目标" } as Record<string, string>,
   root: "源头",

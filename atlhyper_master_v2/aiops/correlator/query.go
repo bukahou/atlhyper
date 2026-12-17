@@ -89,9 +89,23 @@ func (c *Correlator) Update(clusterID string, newGraph *aiops.DependencyGraph) {
 		cache[eKey] = entry
 	}
 
-	// 2. 注入缓存中未过期且不在新图中的 calls 边
+	// 2. 注入缓存中未过期且不在新图中的 calls 边。服务实体键带上环境之前缓存的边（端点是不带环境的旧键），
+	// 新图里这个（命名空间，服务名）只有一个带环境的实体时换到它上面，免得旧键作为没有数据的实体留在图里
 	injected := 0
+	byName := envKeyedServices(newGraph)
+	moved := map[string]*callsEdgeEntry{}
 	for eKey, entry := range cache {
+		if src, dst := rekeyLegacy(newGraph, byName, entry.srcKey), rekeyLegacy(newGraph, byName, entry.dstKey); src != entry.srcKey || dst != entry.dstKey {
+			delete(cache, eKey) // 换到新键上：新图里已有这条边就不再补；没有的话下面按新键补，缓存按新键记（循环结束后放回）
+			rekeyed := *entry
+			rekeyed.srcKey, rekeyed.dstKey = src, dst
+			eKey = src + "|" + dst
+			if currentCalls[eKey] || cache[eKey] != nil || moved[eKey] != nil {
+				continue
+			}
+			entry = &rekeyed
+			moved[eKey] = entry
+		}
 		if currentCalls[eKey] {
 			continue
 		}
@@ -113,6 +127,10 @@ func (c *Correlator) Update(clusterID string, newGraph *aiops.DependencyGraph) {
 		newGraph.AddNode(entry.dstKey, "service", entry.dstNamespace, entry.dstName, nil)
 		newGraph.AddEdge(entry.srcKey, entry.dstKey, "calls", 1.0)
 		injected++
+	}
+
+	for k, e := range moved {
+		cache[k] = e
 	}
 
 	if injected > 0 {
@@ -220,4 +238,31 @@ func (c *Correlator) Trace(clusterID, fromKey, direction string, maxDepth int) *
 	}
 
 	return result
+}
+
+// envKeyedServices 图里带环境的服务实体，按（命名空间，服务名）归：旧键换新键用
+func envKeyedServices(g *aiops.DependencyGraph) map[[2]string][]string {
+	out := map[[2]string][]string{}
+	for key := range g.Nodes {
+		if id, ok := aiops.ParseServiceKey(key); ok && id.Env != "" {
+			k := [2]string{id.Namespace, id.Name}
+			out[k] = append(out[k], key)
+		}
+	}
+	return out
+}
+
+// rekeyLegacy 缓存边的一端是不带环境的旧服务键、新图里没有它而同一个（命名空间，服务名）只有一个带环境的实体时换成那个；否则原样
+func rekeyLegacy(g *aiops.DependencyGraph, byName map[[2]string][]string, key string) string {
+	if g.Nodes[key] != nil {
+		return key
+	}
+	id, ok := aiops.ParseServiceKey(key)
+	if !ok || id.Env != "" {
+		return key
+	}
+	if keys := byName[[2]string{id.Namespace, id.Name}]; len(keys) == 1 {
+		return keys[0]
+	}
+	return key
 }

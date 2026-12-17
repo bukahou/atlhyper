@@ -232,3 +232,18 @@ func (sm *StateMachine) getOrCreate(ref subjectRef) *aiops.StateMachineEntry {
 	}
 	return entry
 }
+
+// OpenIncidentOf 这个主体在状态机里还没结束的事件（警告、事件中、恢复观察）；没有为空串
+func (sm *StateMachine) OpenIncidentOf(clusterID, subjectKey string) string {
+	sm.mu.RLock()
+	defer sm.mu.RUnlock()
+	entry := sm.entries[subjectRef{clusterID, subjectKey}]
+	if entry == nil {
+		return ""
+	}
+	switch entry.CurrentState {
+	case aiops.StateWarning, aiops.StateIncident, aiops.StateRecovery:
+		return entry.IncidentID
+	}
+	return ""
+}

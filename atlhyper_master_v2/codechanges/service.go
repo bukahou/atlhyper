@@ -184,7 +184,7 @@ func workloadKeysOf(snap *cluster.ClusterSnapshot, q Query) []string {
 		return nil
 	}
 	if t := snap.ResolveService(q.Namespace, q.Service); t.Workload != "" {
-		return []string{q.Namespace + "/" + strings.ToLower(t.Kind) + "/" + t.Workload}
+		return []string{t.K8sNamespace + "/" + strings.ToLower(t.Kind) + "/" + t.Workload} // 工作负载在落点的 K8s 命名空间里
 	}
 	return workloadsOf(snap, q.Namespace, q.Service)
 }

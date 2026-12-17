@@ -1,0 +1,99 @@
+package aiops
+
+import (
+	"slices"
+	"testing"
+
+	"AtlHyper/model_v3/apm"
+)
+
+func TestServiceKey_NoEnvSameAsBefore(t *testing.T) {
+	if got, want := ServiceKey("shop", "checkout", ""), EntityKey("shop", "service", "checkout"); got != want {
+		t.Fatalf("环境为空 = %q，应与以前的键 %q 相同", got, want)
+	}
+	if got := ServiceKey("shop", "checkout", "dev"); got != "shop/service/checkout@dev" {
+		t.Fatalf("带环境 = %q", got)
+	}
+}
+
+func TestParseServiceKey(t *testing.T) {
+	for _, id := range []ServiceID{
+		{"shop", "checkout", ""},
+		{"shop", "checkout", "dev"},
+		{"", "batch", "prod"},
+		{"shop", "a/b", "team/x"},
+		{"shop", "user@host", ""},
+	} {
+		got, ok := ParseServiceKey(id.Key())
+		if !ok || got != id {
+			t.Errorf("%+v → %q → %+v ok=%v", id, id.Key(), got, ok)
+		}
+		ns, typ, name := SplitEntityKey(id.Key())
+		if ns != id.Namespace || typ != "service" || name != id.Name {
+			t.Errorf("SplitEntityKey(%q) = (%q,%q,%q)，名称应是服务名本身", id.Key(), ns, typ, name)
+		}
+	}
+	if _, ok := ParseServiceKey("shop/pod/api-1"); ok {
+		t.Error("Pod 的键不是服务实体键")
+	}
+}
+
+func TestServiceKeyAliases(t *testing.T) {
+	if got := ServiceKeyAliases("shop/service/checkout@dev"); !slices.Equal(got, []string{"shop/service/checkout@dev", "shop/service/checkout"}) {
+		t.Errorf("带环境 = %v", got)
+	}
+	if got := ServiceKeyAliases("shop/service/checkout"); !slices.Equal(got, []string{"shop/service/checkout"}) {
+		t.Errorf("没带环境 = %v", got)
+	}
+	if got := ServiceKeyAliases("shop/pod/x"); !slices.Equal(got, []string{"shop/pod/x"}) {
+		t.Errorf("Pod = %v", got)
+	}
+}
+
+func TestServiceKeyIndex_Resolve(t *testing.T) {
+	idx := NewServiceKeyIndex([]apm.APMService{
+		{Namespace: "shop", Name: "checkout", Environment: "dev", K8sNamespace: "shop-dev"},
+		{Namespace: "shop", Name: "gateway", Environment: "dev", K8sNamespace: "shop-dev"},
+		{Namespace: "shop", Name: "gateway", Environment: "prod", K8sNamespace: "shop-prod"},
+		{Namespace: "ops", Name: "legacy"},
+	})
+	if got := idx.Key("shop", "checkout"); got != "shop/service/checkout@dev" {
+		t.Errorf("只有一个环境 = %q", got)
+	}
+	if got := idx.Key("shop", "gateway"); got != "shop/service/gateway" {
+		t.Errorf("几个环境认不准时退回不带环境 = %q", got)
+	}
+	if got := idx.ResolveAt("shop", "gateway", "shop-prod").Key(); got != "shop/service/gateway@prod" {
+		t.Errorf("按 K8s 落点认 = %q", got)
+	}
+	if got := idx.Key("ops", "legacy"); got != "ops/service/legacy" {
+		t.Errorf("没报环境 = %q", got)
+	}
+	if got := idx.Key("ops", "unknown"); got != "ops/service/unknown" {
+		t.Errorf("这一轮没见过 = %q", got)
+	}
+	var nilIdx *ServiceKeyIndex
+	if got := nilIdx.Key("shop", "checkout"); got != "shop/service/checkout" {
+		t.Errorf("nil 索引 = %q", got)
+	}
+}
+
+// 成员的键带环境时只认那个环境的节点；不带环境的（换键之前开的事件、旧版 Agent）认这个服务名的所有环境
+func TestServiceNodeIDSet(t *testing.T) {
+	s := ServiceNodeIDSet{}
+	s.AddKey("shop/service/gateway@dev")
+	s.AddKey("ops/service/legacy")
+	s.AddKey("shop/pod/x")
+	for id, want := range map[string]bool{
+		"shop/gateway@dev":  true,
+		"shop/gateway@prod": false,
+		"shop/gateway":      false,
+		"ops/legacy":        true,
+		"ops/legacy@dev":    true,
+		"shop/x":            false,
+	} {
+		if got := s.Has(id); got != want {
+			t.Errorf("Has(%q) = %v，want %v", id, got, want)
+		}
+	}
+}

@@ -15,11 +15,12 @@ import (
 const maxEdgeSeriesRows = 20000
 
 // edgeSeriesServiceQuery 服务之间的调用按格统计：与拓扑的边同一个认法（父段与子段属于不同服务），格按子段的时刻分；
+// 两端按（命名空间，服务名，环境），Id 由 apm.ServiceNodeID 在 Go 里拼（与拓扑同一拼法）；
 // 调用方的命名空间给了才筛（参数顺序：t1 的起止、t2 的起止、命名空间两次）
 func edgeSeriesServiceQuery(step int64, t1Conds, t2Conds []string) string {
 	return fmt.Sprintf(`
-		SELECT concat(`+serviceNamespaceExpr("t1")+`, '/', t1.ServiceName) AS source,
-		       concat(`+serviceNamespaceExpr("t2")+`, '/', t2.ServiceName) AS target,
+		SELECT `+serviceNamespaceExpr("t1")+` AS srcNs, t1.ServiceName AS srcName, `+envExpr("t1")+` AS srcEnv,
+		       `+serviceNamespaceExpr("t2")+` AS dstNs, t2.ServiceName AS dstName, `+envExpr("t2")+` AS dstEnv,
 		       toStartOfInterval(t2.Timestamp, INTERVAL %d SECOND) AS bucket,
 		       count() AS calls,
 		       quantile(0.95)(t2.Duration) / 1e6 AS p95Ms
@@ -27,8 +28,8 @@ func edgeSeriesServiceQuery(step int64, t1Conds, t2Conds []string) string {
 		JOIN otel_traces t2 ON t1.SpanId = t2.ParentSpanId AND t1.TraceId = t2.TraceId
 		WHERE t1.ServiceName != t2.ServiceName AND %s AND %s
 		  AND (? = '' OR `+serviceNamespaceExpr("t1")+` = ?)
-		GROUP BY source, target, bucket
-		ORDER BY source, target, bucket
+		GROUP BY srcNs, srcName, srcEnv, dstNs, dstName, dstEnv, bucket
+		ORDER BY srcNs, srcName, srcEnv, dstNs, dstName, dstEnv, bucket
 		LIMIT %d
 	`, step, strings.Join(t1Conds, " AND "), strings.Join(t2Conds, " AND "), maxEdgeSeriesRows)
 }
@@ -40,6 +41,8 @@ func edgeSeriesClientQuery(step int64, conds []string) string {
 	return fmt.Sprintf(`
 		SELECT ServiceName,
 		       `+serviceNamespaceExpr("")+` AS ns,
+		       `+envExpr("")+` AS env,
+		       `+k8sNamespaceExpr("")+` AS k8sNs,
 		       `+spanAttrExpr(apm.AttrDBSystem)+` AS dbSystem,
 		       if(dbSystem != '', `+spanAttrExpr(apm.AttrDBNamespace)+`, '') AS dbName,
 		       if(dbSystem = '', `+peerServiceExpr()+`, '') AS peerService,
@@ -52,8 +55,8 @@ func edgeSeriesClientQuery(step int64, conds []string) string {
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindClient+` AND %s
 		  AND (? = '' OR `+serviceNamespaceExpr("")+` = ?)
-		GROUP BY ServiceName, ns, dbSystem, dbName, peerService, peerHost, peerPort, bucket
-		ORDER BY ServiceName, ns, dbSystem, dbName, peerService, peerHost, peerPort, bucket
+		GROUP BY ServiceName, ns, env, k8sNs, dbSystem, dbName, peerService, peerHost, peerPort, bucket
+		ORDER BY ServiceName, ns, env, k8sNs, dbSystem, dbName, peerService, peerHost, peerPort, bucket
 		LIMIT %d
 	`, step, strings.Join(conds, " AND "), maxEdgeSeriesRows)
 }
@@ -87,15 +90,16 @@ func (r *traceRepository) GetEdgeSeries(ctx context.Context, namespace, startTim
 	}
 	n := 0
 	for rows.Next() {
-		var source, target string
+		var srcNs, srcName, srcEnv, dstNs, dstName, dstEnv string
 		var at time.Time
 		var calls uint64
 		var p95 float64
-		if err := rows.Scan(&source, &target, &at, &calls, &p95); err != nil {
+		if err := rows.Scan(&srcNs, &srcName, &srcEnv, &dstNs, &dstName, &dstEnv, &at, &calls, &p95); err != nil {
 			skips.add(err)
 			continue
 		}
 		n++
+		source, target := apm.ServiceNodeID(srcNs, srcName, srcEnv), apm.ServiceNodeID(dstNs, dstName, dstEnv)
 		add(source, target, "service", apm.EdgePoint{At: at.UTC(), Calls: int64(calls), P95Ms: roundTo(p95, 2)})
 	}
 	err = rows.Err()
@@ -112,7 +116,7 @@ func (r *traceRepository) GetEdgeSeries(ctx context.Context, namespace, startTim
 		// 调用一侧那一部分取不到时服务之间的照样返回（没有数据库与调用方的视角），但要留痕；CallerSide 为 false
 		skips.add(fmt.Errorf("edge series 调用一侧: %w", err))
 	} else {
-		out.Callers, out.CallerSide = callers, true
+		out.Callers, out.CallerSide, out.CallerK8s = callers, true, true
 		out.Truncated = out.Truncated || truncated
 	}
 
@@ -138,24 +142,26 @@ func (r *traceRepository) readClientSeries(ctx context.Context, query string, ar
 	callers := []apm.CallerEdgeSeries{}
 	n := 0
 	for rows.Next() {
-		var svc, ns, dbSystem, dbName, peerSvc, host, port string
+		var svc, ns, env, k8sNs, dbSystem, dbName, peerSvc, host, port string
 		var at time.Time
 		var calls, errs uint64
 		var p95 float64
-		if err := rows.Scan(&svc, &ns, &dbSystem, &dbName, &peerSvc, &host, &port, &at, &calls, &errs, &p95); err != nil {
+		if err := rows.Scan(&svc, &ns, &env, &k8sNs, &dbSystem, &dbName, &peerSvc, &host, &port, &at, &calls, &errs, &p95); err != nil {
 			skips.add(err)
 			continue
 		}
 		n++
 		p := apm.EdgePoint{At: at.UTC(), Calls: int64(calls), P95Ms: roundTo(p95, 2)}
 		if dbSystem != "" {
-			addDB(ns+"/"+svc, dbSystem+":"+dbName, "database", p)
+			addDB(apm.ServiceNodeID(ns, svc, env), dbSystem+":"+dbName, "database", p)
 			continue
 		}
 		p.Errors = int64(errs)
 		k := len(callers) - 1
-		if k < 0 || callers[k].Namespace != ns || callers[k].Service != svc || callers[k].PeerService != peerSvc || callers[k].PeerHost != host || callers[k].PeerPort != port {
-			callers = append(callers, apm.CallerEdgeSeries{Namespace: ns, Service: svc, PeerService: peerSvc, PeerHost: host, PeerPort: port})
+		if k < 0 || callers[k].Namespace != ns || callers[k].Service != svc || callers[k].Environment != env || callers[k].K8sNamespace != k8sNs ||
+			callers[k].PeerService != peerSvc || callers[k].PeerHost != host || callers[k].PeerPort != port {
+			callers = append(callers, apm.CallerEdgeSeries{Namespace: ns, Service: svc, Environment: env, K8sNamespace: k8sNs,
+				PeerService: peerSvc, PeerHost: host, PeerPort: port})
 			k++
 		}
 		callers[k].Calls += p.Calls

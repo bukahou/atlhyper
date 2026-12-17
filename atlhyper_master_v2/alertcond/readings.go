@@ -103,13 +103,16 @@ func serviceReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, met
 		if !ok {
 			continue
 		}
-		out = append(out, reading{entityKey: aiops.EntityKey(s.Namespace, "service", s.Name), kind: "service", namespace: s.Namespace, name: s.Name, value: v,
+		// 条件的目标不带环境 = 各环境都算：每个环境一个读数，实体键带各自的环境
+		out = append(out, reading{entityKey: aiops.ServiceKey(s.Namespace, s.Name, s.Environment), kind: "service", namespace: s.Namespace, name: s.Name, value: v,
 			notNew: aiops.ServiceStatsNotNew(snap.OTel, s)})
 	}
-	if len(out) == 0 && metric == "service.rps" && recentlySeen(snap.OTel.APMTimeSeries, t.Namespace, t.Name) {
+	if len(out) == 0 && metric == "service.rps" {
 		// 服务列表只含最近 15 分钟有请求的服务：流量全停后它会从列表消失。最近一小时的服务曲线里还有它，
-		// 说明是没有请求了，请求量按 0 算（否则「请求量低于 N」恰在流量归零时没有读数、计时断开）
-		out = append(out, reading{entityKey: aiops.EntityKey(t.Namespace, "service", t.Name), kind: "service", namespace: t.Namespace, name: t.Name})
+		// 说明是没有请求了，请求量按 0 算（否则「请求量低于 N」恰在流量归零时没有读数、计时断开）；曲线按环境分，各环境一个
+		for _, env := range recentEnvs(snap.OTel.APMTimeSeries, t.Namespace, t.Name) {
+			out = append(out, reading{entityKey: aiops.ServiceKey(t.Namespace, t.Name, env), kind: "service", namespace: t.Namespace, name: t.Name})
+		}
 	}
 	return out
 }
@@ -128,14 +131,15 @@ func serviceMetric(metric string, rps, successRate, p95Ms float64) (float64, boo
 	return 0, false
 }
 
-// recentlySeen 这个服务在最近一小时的服务曲线里（一小时内出现在服务列表里过）
-func recentlySeen(series []cluster.APMServiceTimeSeries, namespace, name string) bool {
+// recentEnvs 这个服务在最近一小时的服务曲线里有数据的环境（一小时内出现在服务列表里过）
+func recentEnvs(series []cluster.APMServiceTimeSeries, namespace, name string) []string {
+	var out []string
 	for _, s := range series {
-		if s.Namespace == namespace && s.ServiceName == name && len(s.Points) > 0 {
-			return true
+		if s.Namespace == namespace && s.ServiceName == name && len(s.Points) > 0 && !slices.Contains(out, s.Environment) {
+			out = append(out, s.Environment)
 		}
 	}
-	return false
+	return out
 }
 
 // podReadings 用量占上限的比例：每个容器都设了上限、且有用量时才算（缺一个上限，总上限就不是真的上限）

@@ -12,7 +12,7 @@ import (
 
 // GetPatterns 获取与指定实体相关的历史事件模式
 func (s *Store) GetPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*aiops.IncidentPattern, error) {
-	incidents, err := s.repo.ListByEntity(ctx, clusterID, entityKey, since)
+	incidents, err := s.repo.ListByEntity(ctx, clusterID, aiops.ServiceKeyAliases(entityKey), since)
 	if err != nil {
 		return nil, fmt.Errorf("查实体 %s 的事件历史: %w", entityKey, err)
 	}

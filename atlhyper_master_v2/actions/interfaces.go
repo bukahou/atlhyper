@@ -75,7 +75,7 @@ type IncidentReader interface {
 
 // EntityIncidentLister 与某个对象相关的事件，按开始时间从新到旧（database.AIOpsIncidentRepository 满足）
 type EntityIncidentLister interface {
-	ListByEntity(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*database.AIOpsIncident, error)
+	ListByEntity(ctx context.Context, clusterID string, entityKeys []string, since time.Time) ([]*database.AIOpsIncident, error)
 }
 
 // ReportLister 一起事件的调查报告（database.AIReportRepository 满足）
