@@ -96,14 +96,14 @@ func serviceReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, met
 	}
 	var out []reading
 	for _, s := range snap.OTel.APMServices {
-		if !aiops.ServiceNamespaceMatches(t.Namespace, s.Namespace) || s.Name != t.Name {
+		if !aiops.ServiceNamespaceMatches(t.Namespace, s.Namespace) || s.Name != t.Name || !t.MatchesEnv(s.Environment) {
 			continue
 		}
 		v, ok := serviceMetric(metric, s.RPS, s.SuccessRate, s.P95Ms)
 		if !ok {
 			continue
 		}
-		// 条件的目标不带环境 = 各环境都算：每个环境一个读数，实体键带各自的环境
+		// 条件的目标不带环境 = 各环境都算：每个环境一个读数，实体键带各自的环境；带了环境只算那一个
 		out = append(out, reading{entityKey: aiops.ServiceKey(s.Namespace, s.Name, s.Environment), kind: "service", namespace: s.Namespace, name: s.Name, value: v,
 			notNew: aiops.ServiceStatsNotNew(snap.OTel, s)})
 	}
@@ -111,6 +111,9 @@ func serviceReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, met
 		// 服务列表只含最近 15 分钟有请求的服务：流量全停后它会从列表消失。最近一小时的服务曲线里还有它，
 		// 说明是没有请求了，请求量按 0 算（否则「请求量低于 N」恰在流量归零时没有读数、计时断开）；曲线按环境分，各环境一个
 		for _, at := range recentEnvs(snap.OTel.APMTimeSeries, t.Namespace, t.Name) {
+			if !t.MatchesEnv(at.env) {
+				continue
+			}
 			out = append(out, reading{entityKey: aiops.ServiceKey(at.namespace, t.Name, at.env), kind: "service", namespace: at.namespace, name: t.Name})
 		}
 	}

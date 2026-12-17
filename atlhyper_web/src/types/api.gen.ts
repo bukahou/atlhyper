@@ -6049,6 +6049,8 @@ export interface components {
             namespace: string;
             /** @description service：服务名；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）；host：域名；error_group：错误的指纹；pvc：PVC 名（空 = 命名空间里所有） */
             name: string;
+            /** @description 只对 service：只看这个环境（空串 = 只看没报环境的）；不给 = 各环境都算（以前建的条件都是这样） */
+            env?: string;
         };
         /**
          * @description metric = 快照里的当前值；probe = 从外面探测；error_group = 某一种错误的次数

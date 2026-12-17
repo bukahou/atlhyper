@@ -109,7 +109,15 @@ type ConditionTarget struct {
 	Namespace string `json:"namespace"`
 	// Name service：服务名（必填）；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）；host：域名（必填）；error_group：错误的指纹（必填）；pvc：PVC 名（空 = 命名空间里所有）
 	Name string `json:"name"`
+	// Env 只对 service：只看这个环境（指向空串 = 只看没报环境的）；nil = 各环境都算（环境进服务身份之前存下的条件都是这样，照旧生效）
+	Env *string `json:"env,omitempty"`
 }
+
+// maxConditionEnvLen 条件目标里环境名的上限（与 Agent 指令的 env 上限一致）
+const maxConditionEnvLen = 128
+
+// MatchesEnv 这个环境的服务算不算进条件：不带环境的条件各环境都算
+func (t ConditionTarget) MatchesEnv(env string) bool { return t.Env == nil || *t.Env == env }
 
 // ConditionThreshold 线在哪（单位由指标决定）
 type ConditionThreshold struct {
@@ -269,10 +277,16 @@ func (in ConditionInput) Validate() error {
 	if in.Target.Kind != spec.TargetKind {
 		return bad("指标 %s 只能看 %s", in.Metric, spec.TargetKind)
 	}
+	if in.Target.Env != nil && in.Target.Kind != ConditionTargetService {
+		return bad("只有服务的条件能带环境")
+	}
 	switch in.Target.Kind {
 	case ConditionTargetService:
 		if in.Target.Namespace == "" || in.Target.Name == "" {
 			return bad("服务要给命名空间和名字")
+		}
+		if in.Target.Env != nil && len(*in.Target.Env) > maxConditionEnvLen {
+			return bad("环境名太长")
 		}
 	case ConditionTargetPod:
 		if in.Target.Namespace == "" {
