@@ -10,7 +10,7 @@ import (
 
 // UsualRanges 服务每项指标平时的范围（service.Query 满足；与服务详情的 ranges 同一份）
 type UsualRanges interface {
-	ServiceUsualRanges(ctx context.Context, clusterID, namespace, name string) ([]model.ServiceMetricRange, error)
+	ServiceUsualRanges(ctx context.Context, clusterID, namespace, name string, env *string) ([]model.ServiceMetricRange, error)
 }
 
 // ReleaseBaselines 发布那一刻记下工作负载背后各服务平时的范围（changes.ReleaseBaselines 的实现）：
@@ -44,7 +44,7 @@ func (b *ReleaseBaselines) UsualAtRelease(ctx context.Context, clusterID, worklo
 		return out
 	}
 	for _, service := range snap.TracedNamesOf(namespace, kind, name) {
-		ranges, err := b.ranges.ServiceUsualRanges(ctx, clusterID, namespace, service)
+		ranges, err := b.ranges.ServiceUsualRanges(ctx, clusterID, namespace, service, nil)
 		if err != nil {
 			continue
 		}

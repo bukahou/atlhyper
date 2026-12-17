@@ -301,6 +301,8 @@ type ServiceMapNode struct {
 	Tier      string `json:"tier"`
 	Name      string `json:"name"`
 	Namespace string `json:"namespace"` // 入口与数据库为空串
+	// Environment 服务节点的环境（同一个命名空间与服务名几个环境是几个节点）；空串 = 未标环境，入口与数据库为空串
+	Environment string `json:"environment"`
 	// 入口没有链路统计，三个数为 0（入口的状态另按 SLO 目标判，见 EntryErrorsOverTarget）
 	RPS      float64    `json:"rps"`
 	ErrorPct float64    `json:"errorPct"`

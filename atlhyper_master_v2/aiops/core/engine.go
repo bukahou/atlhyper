@@ -824,6 +824,10 @@ func isK8sOnlyEntity(entityKey string) bool {
 // K8s Service 按 names 换成它并到的链路名实体（与依赖图同一拼法），服务闲着时链路名实体也一直在
 func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSnapshot, names aiops.ServiceEntityNames) map[string]bool {
 	keys := make(map[string]bool, len(snap.Pods)+len(snap.Nodes)+len(snap.Services))
+	var svcKeys *aiops.ServiceKeyIndex // 服务实体键带环境，与依赖图同一认法（correlator.BuildFromSnapshot）
+	if otel != nil {
+		svcKeys = aiops.NewServiceKeyIndex(otel.APMServices)
+	}
 
 	for i := range snap.Pods {
 		pod := &snap.Pods[i]
@@ -835,7 +839,7 @@ func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSn
 	}
 	for i := range snap.Services {
 		svc := &snap.Services[i]
-		keys[aiops.EntityKey(svc.Summary.Namespace, "service", names.NameOf(svc.Summary.Namespace, svc.Summary.Name))] = true
+		keys[svcKeys.K8sServiceKey(names, svc.Summary.Namespace, svc.Summary.Name)] = true
 	}
 	for i := range snap.Ingresses {
 		ing := &snap.Ingresses[i]
@@ -853,14 +857,14 @@ func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSn
 		}
 		// Enhanced: APM 服务实体
 		for _, svc := range otel.APMServices {
-			keys[aiops.EntityKey(svc.Namespace, "service", svc.Name)] = true
+			keys[aiops.ServiceKey(svc.Namespace, svc.Name, svc.Environment)] = true
 		}
 		// Enhanced: logs 虚拟实体 + 有错误日志的服务实体（与 APM 服务同一拼法；
 		// 只靠日志露面的服务不登记就会每轮被当成已消失，基线永远停在冷启动）
 		if otel.LogsSummary != nil {
 			keys[aiops.EntityKey(aiops.ClusterScope, "logs", "global")] = true
 			for _, se := range otel.LogsSummary.ServiceErrors {
-				keys[aiops.EntityKey(se.Namespace, "service", se.Service)] = true
+				keys[svcKeys.Key(se.Namespace, se.Service)] = true
 			}
 		}
 	}

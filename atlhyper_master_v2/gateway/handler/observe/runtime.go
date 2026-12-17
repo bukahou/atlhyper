@@ -64,7 +64,7 @@ func (h *ObserveHandler) ServiceRuntime(w http.ResponseWriter, r *http.Request) 
 	snap, _ := h.querySvc.GetSnapshot(r.Context(), clusterID)
 	out := runtimeview.Build(&data, runtimeview.TotalPods(snap, ns, service), from, to)
 	// 平时的范围读不到时曲线照画、不画带（带为 null），记日志
-	if ranges, err := h.querySvc.ServiceUsualRanges(r.Context(), clusterID, ns, service); err != nil {
+	if ranges, err := h.querySvc.ServiceUsualRanges(r.Context(), clusterID, ns, service, params.Env); err != nil {
 		log.Warn("读服务基线失败，运行时曲线不画平时的范围", "cluster", clusterID, "service", ns+"/"+service, "err", err)
 	} else {
 		runtimeview.AttachBands(out, ranges)

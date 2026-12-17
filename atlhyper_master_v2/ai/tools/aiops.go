@@ -93,7 +93,11 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 					}
 					if snap != nil {
 						ns, _, name := aiops.SplitEntityKey(entityKey)
-						entityKey = aiops.EntityKey(ns, "service", snap.TracedName(ns, name))
+						traced := snap.TracedName(ns, name)
+						entityKey = aiops.ServiceKey(ns, traced, "")
+						if snap.OTel != nil { // 实体键带环境：这一轮只有一个环境时就是它
+							entityKey = aiops.NewServiceKeyIndex(snap.OTel.APMServices).Key(ns, traced)
+						}
 					}
 				}
 				detail := d.AIOps.GetEntityRisk(clusterID, entityKey)

@@ -126,7 +126,7 @@ type fakeRanges struct {
 	ranges map[string][]model.ServiceMetricRange
 }
 
-func (f fakeRanges) ServiceUsualRanges(_ context.Context, _, _, name string) ([]model.ServiceMetricRange, error) {
+func (f fakeRanges) ServiceUsualRanges(_ context.Context, _, _, name string, _ *string) ([]model.ServiceMetricRange, error) {
 	return f.ranges[name], nil
 }
 

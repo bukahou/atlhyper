@@ -40,7 +40,7 @@ func (q snapQuery) GetSnapshot(context.Context, string) (*cluster.ClusterSnapsho
 	return q.snap, nil
 }
 
-func (q snapQuery) ServiceUsualRanges(context.Context, string, string, string) ([]model.ServiceMetricRange, error) {
+func (q snapQuery) ServiceUsualRanges(context.Context, string, string, string, *string) ([]model.ServiceMetricRange, error) {
 	return q.ranges, nil
 }
 

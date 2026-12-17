@@ -27,7 +27,7 @@ func EvidenceFrom(snap *cluster.ClusterSnapshot, probes map[string]int, probesOK
 	if otel := snap.OTel; otel != nil {
 		if topo := otel.APMTopology; topo != nil && topo.CallerSide {
 			ev.Calls = map[[2]string]CallStat{}
-			for _, c := range correlator.ServiceCalls(snap, topo) {
+			for _, c := range correlator.ServiceCalls(snap, topo, aiops.NewServiceKeyIndex(otel.APMServices)) {
 				if c.Edge.Basis == model.CallBasisCaller {
 					ev.Calls[[2]string{c.From, c.To}] = CallStat{Failures: c.Edge.Failures(), ErrorRate: c.Edge.ErrorRate}
 				}

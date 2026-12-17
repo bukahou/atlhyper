@@ -38,7 +38,7 @@ func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 
 	points := make([]aiops.MetricDataPoint, 0, len(otel.APMServices)*3)
 	for _, svc := range otel.APMServices {
-		key := aiops.EntityKey(svc.Namespace, "service", svc.Name)
+		key := aiops.ServiceKey(svc.Namespace, svc.Name, svc.Environment)
 		// 与上一次是同一批请求的（Repeated）照出点，但只沿用上一次的判定、不学进基线
 		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_rps", Value: svc.RPS, Repeat: svc.Repeated})
 		if svc.SpanCount >= aiops.MinServiceRequests {
@@ -58,8 +58,9 @@ func extractRuntimeMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 		return nil
 	}
 	var points []aiops.MetricDataPoint
+	keys := aiops.NewServiceKeyIndex(otel.APMServices) // 运行时最新值还不分环境：按这一轮服务清单认
 	for _, r := range otel.RuntimeNow {
-		key := aiops.EntityKey(r.Namespace, "service", r.Service)
+		key := keys.Key(r.Namespace, r.Service)
 		if r.Goroutines != nil {
 			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricRuntimeGoroutines, Value: *r.Goroutines})
 		}
@@ -105,8 +106,9 @@ func extractLogMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 
 	// 服务级 ERROR 计数：实体键与 APM 服务指标同一拼法（命名空间 + 服务名），对不上 K8s Service 的也照常发出
 	listed := make(map[string]bool, len(otel.LogsSummary.ServiceErrors))
+	keys := aiops.NewServiceKeyIndex(otel.APMServices) // 日志还不分环境：按这一轮服务清单认
 	for _, se := range otel.LogsSummary.ServiceErrors {
-		key := aiops.EntityKey(se.Namespace, "service", se.Service)
+		key := keys.Key(se.Namespace, se.Service)
 		listed[key] = true
 		if se.Count <= 0 {
 			continue
@@ -118,7 +120,7 @@ func extractLogMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	// 冷启动的「连续 10 个 0 之后第一个非零值立即检测」用不上
 	if completeServiceErrors(otel) {
 		for _, svc := range otel.APMServices {
-			key := aiops.EntityKey(svc.Namespace, "service", svc.Name)
+			key := aiops.ServiceKey(svc.Namespace, svc.Name, svc.Environment)
 			if listed[key] {
 				continue
 			}
@@ -203,7 +205,7 @@ func ExtractOTelDeterministicAnomalies(otel *cluster.OTelSnapshot) []*aiops.Anom
 
 	// APM 确定性异常
 	for _, svc := range otel.APMServices {
-		key := aiops.EntityKey(svc.Namespace, "service", svc.Name)
+		key := aiops.ServiceKey(svc.Namespace, svc.Name, svc.Environment)
 		errorRate := 1 - svc.SuccessRate
 
 		// 高错误率：超过 15%

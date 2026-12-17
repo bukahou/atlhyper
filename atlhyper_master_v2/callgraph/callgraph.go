@@ -29,11 +29,13 @@ type CalleeRecord struct {
 
 // Edge 合成后的一条调用边
 type Edge struct {
-	// Source 调用方「命名空间/服务名」；Target 被调方「命名空间/服务名」，数据库为「种类:库名」
+	// Source 调用方的节点 Id（apm.ServiceNodeID：没有环境时就是「命名空间/服务名」）；Target 被调方同一拼法，数据库为「种类:库名」
 	Source, Target              string
 	SourceNamespace, SourceName string
 	// TargetNamespace 数据库为空串；TargetName 数据库为 Target
 	TargetNamespace, TargetName string
+	// SourceEnv / TargetEnv 两端的环境（空 = 未标环境或认不准）
+	SourceEnv, TargetEnv string
 	Kind                        string // KindService / KindDatabase
 	Calls                       int64
 	RPS, AvgMs, P95Ms           float64
@@ -76,12 +78,13 @@ func Build(snap *cluster.ClusterSnapshot, topo *apm.Topology) *Graph {
 	for _, n := range topo.Nodes {
 		nodes[n.Id] = n
 	}
-	nameOf := func(id string) (string, string) {
+	nameOf := func(id string) (string, string, string) {
 		if n, ok := nodes[id]; ok && n.Name != "" {
-			return n.Namespace, n.Name
+			return n.Namespace, n.Name, n.Environment
 		}
-		ns, name, _ := strings.Cut(id, "/")
-		return ns, name
+		ns, seg, _ := strings.Cut(id, "/")
+		name, env := apm.DecodeServiceName(seg)
+		return ns, name, env
 	}
 
 	// 被调方的视角（父段 JOIN 子段）；服务调数据库的边本来就是调用一侧的段
@@ -89,9 +92,9 @@ func Build(snap *cluster.ClusterSnapshot, topo *apm.Topology) *Graph {
 	var joinOrder [][2]string
 	for _, e := range topo.Edges {
 		if n, ok := nodes[e.Target]; ok && n.Type == KindDatabase {
-			srcNs, srcName := nameOf(e.Source)
+			srcNs, srcName, srcEnv := nameOf(e.Source)
 			g.Edges = append(g.Edges, Edge{
-				Source: e.Source, Target: e.Target, SourceNamespace: srcNs, SourceName: srcName, TargetName: e.Target, Kind: KindDatabase,
+				Source: e.Source, Target: e.Target, SourceNamespace: srcNs, SourceName: srcName, SourceEnv: srcEnv, TargetName: e.Target, Kind: KindDatabase,
 				Calls: e.CallCount, RPS: e.RPS, AvgMs: e.AvgMs, P95Ms: e.P95Ms, ErrorRate: e.ErrorRate, TimeSharePct: e.TimeSharePct,
 				Basis: model.CallBasisCaller,
 			})
@@ -106,7 +109,7 @@ func Build(snap *cluster.ClusterSnapshot, topo *apm.Topology) *Graph {
 
 	// 调用方的视角：对端解析成服务，几种写法指向同一个服务的合并
 	if topo.CallerSide {
-		callers, unresolvedPeers := mergeCallerEdges(snap, topo.CallerEdges, g.Unresolved)
+		callers, unresolvedPeers := mergeCallerEdges(snap, topo.CallerEdges, topo.CallerK8s, g.Unresolved)
 		for src, peers := range unresolvedPeers {
 			u := g.Unresolved[src]
 			u.Peers = len(peers)
@@ -131,10 +134,11 @@ func Build(snap *cluster.ClusterSnapshot, topo *apm.Topology) *Graph {
 		if !ok {
 			continue
 		}
-		srcNs, srcName := nameOf(j.Source)
-		dstNs, dstName := nameOf(j.Target)
+		srcNs, srcName, srcEnv := nameOf(j.Source)
+		dstNs, dstName, dstEnv := nameOf(j.Target)
 		g.Edges = append(g.Edges, Edge{
 			Source: j.Source, Target: j.Target, SourceNamespace: srcNs, SourceName: srcName, TargetNamespace: dstNs, TargetName: dstName,
+			SourceEnv: srcEnv, TargetEnv: dstEnv,
 			Kind: KindService, Calls: j.CallCount, RPS: j.RPS, AvgMs: j.AvgMs, P95Ms: j.P95Ms, ErrorRate: j.ErrorRate, TimeSharePct: j.TimeSharePct,
 			Basis: model.CallBasisCallee,
 		})
@@ -183,15 +187,16 @@ func (e Edge) Tone() model.Tone {
 
 // callerAgg 调用方对一个已认出的服务的各组之和
 type callerAgg struct {
-	srcNs, srcName, dstNs, dstName string
+	srcNs, srcName, srcEnv, dstNs, dstName, dstEnv string
 	calls, errors                  int64
 	rps, durNs, share, p95         float64
 }
 
 func (c *callerAgg) edge() Edge {
 	e := Edge{
-		Source: c.srcNs + "/" + c.srcName, Target: c.dstNs + "/" + c.dstName,
+		Source: apm.ServiceNodeID(c.srcNs, c.srcName, c.srcEnv), Target: apm.ServiceNodeID(c.dstNs, c.dstName, c.dstEnv),
 		SourceNamespace: c.srcNs, SourceName: c.srcName, TargetNamespace: c.dstNs, TargetName: c.dstName,
+		SourceEnv: c.srcEnv, TargetEnv: c.dstEnv,
 		Kind: KindService, Calls: c.calls, RPS: round(c.rps, 3), P95Ms: c.p95,
 		TimeSharePct: round(math.Min(100, c.share), 1), Basis: model.CallBasisCaller,
 	}
@@ -202,18 +207,26 @@ func (c *callerAgg) edge() Edge {
 	return e
 }
 
+// PeerCallerOf 调用一侧的一组是谁发的：callerK8s 为 false（旧版 Agent 没带调用方的 K8s 命名空间）时按服务命名空间算，与以前一样
+func PeerCallerOf(namespace, k8sNamespace string, callerK8s bool) cluster.PeerCaller {
+	if !callerK8s {
+		k8sNamespace = namespace
+	}
+	return cluster.PeerCaller{Namespace: namespace, K8sNamespace: k8sNamespace}
+}
+
 // mergeCallerEdges 各组的对端解析成服务后按（调用方、被调方）合并；认不出的计进 unresolved（次数、失败），
 // 并返回各调用方认不出的不同对端
-func mergeCallerEdges(snap *cluster.ClusterSnapshot, rows []apm.CallerEdge, unresolved map[string]Unresolved) ([]*callerAgg, map[string]map[string]bool) {
+func mergeCallerEdges(snap *cluster.ClusterSnapshot, rows []apm.CallerEdge, callerK8s bool, unresolved map[string]Unresolved) ([]*callerAgg, map[string]map[string]bool) {
 	byKey := map[[2]string]*callerAgg{}
 	var order []*callerAgg
 	peers := map[string]map[string]bool{}
 	for _, r := range rows {
-		src := r.Namespace + "/" + r.Service
-		var ns, name string
+		src := apm.ServiceNodeID(r.Namespace, r.Service, r.Environment)
+		var peer cluster.PeerTarget
 		ok := false
 		if snap != nil {
-			ns, name, ok = snap.ResolvePeer(r.Namespace, r.PeerService, r.PeerHost)
+			peer, ok = snap.ResolvePeer(PeerCallerOf(r.Namespace, r.K8sNamespace, callerK8s), r.PeerService, r.PeerHost)
 		}
 		if !ok {
 			u := unresolved[src]
@@ -226,13 +239,13 @@ func mergeCallerEdges(snap *cluster.ClusterSnapshot, rows []apm.CallerEdge, unre
 			peers[src][peerLabel(r)] = true
 			continue
 		}
-		if ns == r.Namespace && name == r.Service {
+		if peer.Namespace == r.Namespace && peer.Name == r.Service && (peer.Env == "" || peer.Env == r.Environment) {
 			continue // 调自己（经 Service 绕回来的）不算服务之间的边
 		}
-		k := [2]string{src, ns + "/" + name}
+		k := [2]string{src, apm.ServiceNodeID(peer.Namespace, peer.Name, peer.Env)}
 		a := byKey[k]
 		if a == nil {
-			a = &callerAgg{srcNs: r.Namespace, srcName: r.Service, dstNs: ns, dstName: name}
+			a = &callerAgg{srcNs: r.Namespace, srcName: r.Service, srcEnv: r.Environment, dstNs: peer.Namespace, dstName: peer.Name, dstEnv: peer.Env}
 			byKey[k] = a
 			order = append(order, a)
 		}
@@ -270,11 +283,11 @@ func Series(snap *cluster.ClusterSnapshot, s *apm.EdgeSeries) []apm.EdgeTimeSeri
 	var order [][2]string
 	if s.CallerSide && snap != nil {
 		for _, c := range s.Callers {
-			ns, name, ok := snap.ResolvePeer(c.Namespace, c.PeerService, c.PeerHost)
-			if !ok || (ns == c.Namespace && name == c.Service) {
+			peer, ok := snap.ResolvePeer(PeerCallerOf(c.Namespace, c.K8sNamespace, s.CallerK8s), c.PeerService, c.PeerHost)
+			if !ok || (peer.Namespace == c.Namespace && peer.Name == c.Service && (peer.Env == "" || peer.Env == c.Environment)) {
 				continue
 			}
-			k := [2]string{c.Namespace + "/" + c.Service, ns + "/" + name}
+			k := [2]string{apm.ServiceNodeID(c.Namespace, c.Service, c.Environment), apm.ServiceNodeID(peer.Namespace, peer.Name, peer.Env)}
 			e := merged[k]
 			if e == nil {
 				e = &apm.EdgeTimeSeries{Source: k[0], Target: k[1], Kind: KindService}

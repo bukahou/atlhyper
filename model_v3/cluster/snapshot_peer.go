@@ -61,21 +61,113 @@ func PeerHostCandidates(host, callerNamespace string) []ServiceRef {
 	return out
 }
 
-// ResolvePeer 调用一侧的段调的是哪个服务（命名空间、链路里的服务名）：
-//  1. 被调方主机按 PeerHostCandidates 的形态认快照里真有的 K8s Service，再按对应规则（TracedName）落到链路名；
-//  2. 主机认不出时，埋点写明的服务名（peer.service，约定上就是对方的 service.name）在调用方所在命名空间的链路里有时认它。
+// PeerCaller 调用一侧的段是谁发的：Namespace 调用方的服务命名空间（身份）；K8sNamespace 调用方实际跑在哪个 K8s 命名空间
+// （认短主机名用；不在 K8s 里为空）。两者各是各的，⛔ 不拿一个当另一个用
+type PeerCaller struct {
+	Namespace    string
+	K8sNamespace string
+}
+
+// PeerTarget 认出的被调方：服务身份（命名空间，链路里的服务名，环境）。环境认不准时为空
+type PeerTarget struct {
+	Namespace, Name, Env string
+}
+
+// ResolvePeer 调用一侧的段调的是哪个服务：
+//  1. 被调方主机是 IP 时，只认快照里某个 K8s Service 的 ClusterIP（⛔ 不认 Pod IP、外部 IP）；
+//     不是 IP 时按 PeerHostCandidates 的形态认快照里真有的 K8s Service（短主机名在调用方的 K8s 命名空间里认，没有就不认）；
+//     认出 K8s Service 后按 K8s 落点反查被调方的服务身份（ServiceAt）；
+//  2. 主机认不出时，埋点写明的服务名（peer.service，约定上就是对方的 service.name）在调用方的服务命名空间的链路里有时认它。
 //
 // 都认不出时 ok = false
-func (s *ClusterSnapshot) ResolvePeer(callerNamespace, peerService, host string) (namespace, name string, ok bool) {
-	for _, ref := range PeerHostCandidates(host, callerNamespace) {
+func (s *ClusterSnapshot) ResolvePeer(caller PeerCaller, peerService, host string) (PeerTarget, bool) {
+	if ref, ok := s.serviceByClusterIP(host); ok {
+		return s.ServiceAt(ref.Namespace, ref.Name), true
+	}
+	for _, ref := range PeerHostCandidates(host, caller.K8sNamespace) {
 		if s.hasService(ref.Namespace, ref.Name) {
-			return ref.Namespace, s.TracedName(ref.Namespace, ref.Name), true
+			return s.ServiceAt(ref.Namespace, ref.Name), true
 		}
 	}
-	if peerService != "" && callerNamespace != "" && s.SeenInTraces(callerNamespace, peerService) {
-		return callerNamespace, peerService, true
+	if peerService != "" && caller.Namespace != "" && s.SeenInTraces(caller.Namespace, peerService) {
+		return PeerTarget{Namespace: caller.Namespace, Name: peerService, Env: s.onlyEnv(caller.Namespace, peerService)}, true
 	}
-	return "", "", false
+	return PeerTarget{}, false
+}
+
+// ServiceAt K8s Service（K8s 命名空间、名字）背后的服务身份：链路名按对应规则（TracedName）；
+// 服务清单里带这个 K8s 落点、这个链路名的行只有一个（命名空间，环境）时就是它——服务命名空间与 K8s 命名空间不同也认得出；
+// 旧版 Agent 不带 K8s 落点时，按服务命名空间 = K8s 命名空间找；都认不准时命名空间取 K8s 命名空间、环境为空
+func (s *ClusterSnapshot) ServiceAt(k8sNamespace, k8sName string) PeerTarget {
+	traced := s.TracedName(k8sNamespace, k8sName)
+	if s.OTel != nil {
+		var hit []PeerTarget
+		for i := range s.OTel.APMServices {
+			a := &s.OTel.APMServices[i]
+			if a.Name == traced && a.K8sNamespace == k8sNamespace {
+				hit = appendPeer(hit, PeerTarget{Namespace: a.Namespace, Name: a.Name, Env: a.Environment})
+			}
+		}
+		if len(hit) == 1 {
+			return hit[0]
+		}
+		if len(hit) == 0 {
+			return PeerTarget{Namespace: k8sNamespace, Name: traced, Env: s.onlyEnv(k8sNamespace, traced)}
+		}
+	}
+	return PeerTarget{Namespace: k8sNamespace, Name: traced}
+}
+
+func appendPeer(list []PeerTarget, t PeerTarget) []PeerTarget {
+	for _, x := range list {
+		if x == t {
+			return list
+		}
+	}
+	return append(list, t)
+}
+
+// onlyEnv 服务清单里这个（命名空间，服务名）只有一个环境时给它，否则空串
+func (s *ClusterSnapshot) onlyEnv(namespace, name string) string {
+	if s.OTel == nil {
+		return ""
+	}
+	env, n := "", 0
+	seen := map[string]bool{}
+	for i := range s.OTel.APMServices {
+		a := &s.OTel.APMServices[i]
+		if a.Namespace == namespace && a.Name == name && !seen[a.Environment] {
+			seen[a.Environment] = true
+			env = a.Environment
+			n++
+		}
+	}
+	if n != 1 {
+		return ""
+	}
+	return env
+}
+
+// serviceByClusterIP 主机是 IP 时，快照里 ClusterIP（含双栈的几个）是它的 K8s Service；无头 Service（None）不算
+func (s *ClusterSnapshot) serviceByClusterIP(host string) (ServiceRef, bool) {
+	host = strings.TrimSpace(host)
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	if ip == nil {
+		return ServiceRef{}, false
+	}
+	for i := range s.Services {
+		svc := &s.Services[i]
+		ips := append(append([]string{svc.Summary.ClusterIP}, svc.Spec.ClusterIPs...), svc.Network.ClusterIPs...)
+		for _, v := range ips {
+			if v != "" && v != "None" && net.ParseIP(v).Equal(ip) {
+				return ServiceRef{Namespace: svc.Summary.Namespace, Name: svc.Summary.Name}, true
+			}
+		}
+	}
+	return ServiceRef{}, false
 }
 
 // hasService 快照里有没有这个 K8s Service

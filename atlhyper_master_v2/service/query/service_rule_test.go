@@ -96,7 +96,7 @@ func TestServiceStatus_ByServiceRule(t *testing.T) {
 			t.Errorf("依赖图节点同样：%+v", n.Status)
 		}
 	}
-	d := serviceDetail(snap, "c1", "shop", "gateway-dev", newServiceRiskIndex(snap, risks).of("shop", "gateway-dev"), nil)
+	d := serviceDetail(snap, "c1", "shop", "gateway-dev", newServiceRiskIndex(snap, risks).of("shop", "gateway-dev", nil), nil)
 	if d == nil || d.Service.Status.Code != model.ServiceAffected {
 		t.Errorf("服务详情同样：%+v", d)
 	}
@@ -121,7 +121,7 @@ func TestServiceStatus_ByServiceRule(t *testing.T) {
 	// 只认一个实体：引擎里已不存在的 K8s 名实体不再拿来比
 	k8sKey := aiops.EntityKey("shop", "service", "gateway")
 	stale := map[string]*aiops.EntityRisk{k8sKey: {EntityKey: k8sKey, EntityType: "service", RFinal: 0.9, RiskLevel: "high"}}
-	if got := newServiceRiskIndex(snap, stale).of("shop", "gateway-dev"); got != nil {
+	if got := newServiceRiskIndex(snap, stale).of("shop", "gateway-dev", nil); got != nil {
 		t.Errorf("链路名的状态不取 K8s 名实体：%+v", got)
 	}
 }
@@ -152,14 +152,14 @@ func TestServiceMap_EntryByServiceRule(t *testing.T) {
 func TestIncidentRoots_ByServiceRule(t *testing.T) {
 	snap := renamedSnap()
 	byWorkload := rootsOf([]*aiops.Incident{{ID: "inc-1", RootCause: "shop/pod/gateway-7d-a", Subject: "shop/deployment/gateway"}})
-	if id := byWorkload.idOf(snap, "shop", "gateway-dev"); id != "inc-1" {
+	if id := byWorkload.idOf(snap, "shop", "gateway-dev", nil); id != "inc-1" {
 		t.Errorf("主体是 Deployment gateway：落到 gateway-dev，得到 %q", id)
 	}
-	if id := byWorkload.idOf(snap, "shop", "user-dev"); id != "" {
+	if id := byWorkload.idOf(snap, "shop", "user-dev", nil); id != "" {
 		t.Errorf("别的服务不算：%q", id)
 	}
 	byK8sName := rootsOf([]*aiops.Incident{{ID: "inc-2", RootCause: "shop/service/gateway", Subject: "shop/service/gateway"}})
-	if id := byK8sName.idOf(snap, "shop", "gateway-dev"); id != "inc-2" {
+	if id := byK8sName.idOf(snap, "shop", "gateway-dev", nil); id != "inc-2" {
 		t.Errorf("源头是 K8s Service gateway：落到 gateway-dev，得到 %q", id)
 	}
 	v := serviceListView(snap, nil, byWorkload, nil)

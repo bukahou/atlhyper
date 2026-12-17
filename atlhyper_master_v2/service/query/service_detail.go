@@ -27,23 +27,24 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 	if err != nil || snap == nil {
 		return nil, err
 	}
+	// 引擎的实体按最新的快照建：不带环境时按最新快照里这个服务的环境认实体（只有一个环境时就是它）
+	live := snap
+	entityKey := serviceEntityKey(live, namespace, name, env)
 	snap = withAPMWindow(snap, win)
 	var risk *aiops.EntityRisk
 	if q.aiopsEngine != nil {
-		risks := map[string]*aiops.EntityRisk{}
 		for _, r := range q.aiopsEngine.GetEntityRisks(clusterID, "", 0) {
-			if r.EntityType == "service" {
-				risks[r.EntityKey] = r
+			if r.EntityType == "service" && r.EntityKey == entityKey {
+				risk = r
 			}
 		}
-		risk = newServiceRiskIndex(snap, risks).of(namespace, name)
 	}
 	out := serviceDetail(snap, clusterID, namespace, name, risk, env)
 	if out != nil {
 		out.EntryHosts = entryHostsOf(snap, snap.BackendKeysOf(namespace, name))
 	}
 	if out != nil && q.aiopsEngine != nil {
-		baseline := q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name))
+		baseline := q.aiopsEngine.GetBaseline(clusterID, entityKey)
 		out.Abnormal, out.Ranges = abnormalMetrics(baseline), metricRanges(baseline)
 		out.Series.P99Band = metricBand(baseline, aiops.MetricAPMP99Latency)
 	}
@@ -60,7 +61,7 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 }
 
 // ServiceUsualRanges 一个服务每项有基线的指标平时的范围（服务名按对应规则认成引擎里的实体，与服务详情同一份）
-func (q *ServicesQuery) ServiceUsualRanges(_ context.Context, clusterID, namespace, name string) ([]model.ServiceMetricRange, error) {
+func (q *ServicesQuery) ServiceUsualRanges(_ context.Context, clusterID, namespace, name string, env *string) ([]model.ServiceMetricRange, error) {
 	if q.aiopsEngine == nil {
 		return []model.ServiceMetricRange{}, nil
 	}
@@ -68,7 +69,7 @@ func (q *ServicesQuery) ServiceUsualRanges(_ context.Context, clusterID, namespa
 	if err != nil {
 		return nil, err
 	}
-	return metricRanges(q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name))), nil
+	return metricRanges(q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name, env))), nil
 }
 
 func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, risk *aiops.EntityRisk, env *string) *model.ServiceDetailView {
@@ -112,7 +113,7 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 		out.Operations = serviceOperations(apm.OperationsOf(otel.APMOperations, name, apm.ServiceScope{Namespace: ns, Env: &pick.env}))
 	}
 	// 调用关系两头都带命名空间（callgraph）：被调方没起来、这段时间没有它自己的段时，调用方记的照样列出
-	out.Callers, out.Callees, out.CalleesUnresolved, out.CallsTruncated = serviceCalls(callgraph.Build(snap, otel.APMTopology), ns+"/"+name)
+	out.Callers, out.Callees, out.CalleesUnresolved, out.CallsTruncated = serviceCalls(callgraph.Build(snap, otel.APMTopology), apm.ServiceNodeID(ns, name, pick.env))
 	out.Usage = serviceUsage(snap.ServicePods(ns, name))
 	wl, refs := serviceWorkload(snap, ns, name)
 	out.Workload = wl

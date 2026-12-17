@@ -72,9 +72,56 @@ func TestResolvePeer(t *testing.T) {
 		{"peer.service 在调用方命名空间里没有", "billing", "", "", "", false},
 		{"什么都没写", "", "", "", "", false},
 	} {
-		ns, name, ok := s.ResolvePeer("shop", c.peerService, c.host)
-		if ns != c.wantNs || name != c.wantName || ok != c.wantOK {
-			t.Errorf("%s：(%q, %q, %v)，want (%q, %q, %v)", c.name, ns, name, ok, c.wantNs, c.wantName, c.wantOK)
+		got, ok := s.ResolvePeer(PeerCaller{Namespace: "shop", K8sNamespace: "shop"}, c.peerService, c.host)
+		if got.Namespace != c.wantNs || got.Name != c.wantName || ok != c.wantOK {
+			t.Errorf("%s：(%+v, %v)，want (%q, %q, %v)", c.name, got, ok, c.wantNs, c.wantName, c.wantOK)
 		}
+	}
+}
+
+// 服务命名空间（身份）与 K8s 命名空间（落点）不同：短主机名在调用方的 K8s 命名空间里认；认出的 K8s Service 按 K8s 落点
+// 反查被调方的服务身份（命名空间、环境），⛔ 不把 K8s 命名空间当成被调方的服务命名空间；不在 K8s 里的调用方短主机名不认
+func TestResolvePeer_K8sPlacement(t *testing.T) {
+	s := &ClusterSnapshot{
+		Services: []Service{
+			{Summary: ServiceSummary{Namespace: "shop-dev", Name: "checkout", ClusterIP: "10.96.0.10"}},
+			{Summary: ServiceSummary{Namespace: "shop-prod", Name: "checkout", ClusterIP: "10.96.0.20"}, Spec: ServiceSpec{ClusterIPs: []string{"10.96.0.20", "fd00::20"}}},
+			{Summary: ServiceSummary{Namespace: "shop", Name: "checkout"}},
+			{Summary: ServiceSummary{Namespace: "shop-dev", Name: "db-headless", ClusterIP: "None"}},
+		},
+		OTel: &OTelSnapshot{APMServices: []apm.APMService{
+			{Name: "checkout", Namespace: "shop", Environment: "dev", K8sNamespace: "shop-dev"},
+			{Name: "checkout", Namespace: "shop", Environment: "prod", K8sNamespace: "shop-prod"},
+			{Name: "gateway", Namespace: "shop", Environment: "dev", K8sNamespace: "shop-dev"},
+		}},
+	}
+	dev := PeerCaller{Namespace: "shop", K8sNamespace: "shop-dev"}
+	for _, c := range []struct {
+		name   string
+		caller PeerCaller
+		host   string
+		want   PeerTarget
+		wantOK bool
+	}{
+		{"短名在调用方的 K8s 命名空间里认，身份按落点反查", dev, "checkout", PeerTarget{"shop", "checkout", "dev"}, true},
+		{"带命名空间的主机", dev, "checkout.shop-prod.svc.cluster.local", PeerTarget{"shop", "checkout", "prod"}, true},
+		{"ClusterIP", dev, "10.96.0.20:8080", PeerTarget{"shop", "checkout", "prod"}, true},
+		{"双栈的第二个 ClusterIP", dev, "[fd00::20]:8080", PeerTarget{"shop", "checkout", "prod"}, true},
+		{"Pod IP 与外部 IP 不认", dev, "10.244.1.7", PeerTarget{}, false},
+		{"不在 K8s 里的调用方短名不认", PeerCaller{Namespace: "shop"}, "checkout", PeerTarget{}, false},
+		{"不在 K8s 里的调用方 ClusterIP 照认", PeerCaller{Namespace: "shop"}, "10.96.0.10", PeerTarget{"shop", "checkout", "dev"}, true},
+	} {
+		got, ok := s.ResolvePeer(c.caller, "", c.host)
+		if got != c.want || ok != c.wantOK {
+			t.Errorf("%s：(%+v, %v)，want (%+v, %v)", c.name, got, ok, c.want, c.wantOK)
+		}
+	}
+	// peer.service：调用方服务命名空间里只有一个环境时带上它
+	if got, ok := s.ResolvePeer(dev, "gateway", ""); !ok || got != (PeerTarget{"shop", "gateway", "dev"}) {
+		t.Errorf("peer.service：%+v %v", got, ok)
+	}
+	// 几个环境认不准时环境为空（不猜）
+	if got, ok := s.ResolvePeer(dev, "checkout", ""); !ok || got != (PeerTarget{"shop", "checkout", ""}) {
+		t.Errorf("peer.service 几个环境：%+v %v", got, ok)
 	}
 }

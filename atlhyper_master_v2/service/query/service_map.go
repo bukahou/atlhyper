@@ -57,24 +57,26 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 	apmByID := map[string]int{}
 	for i := range snap.OTel.APMServices {
 		a := &snap.OTel.APMServices[i]
-		apmByID[a.Namespace+"/"+a.Name] = i
+		apmByID[apm.ServiceNodeID(a.Namespace, a.Name, a.Environment)] = i
 	}
 
 	// 入口：对外域名 → 后端服务（HTTPRoute 与 Ingress 合并后的那份；只连到拓扑里有的服务）。
 	// 路由的后端是 K8s Service 名，拓扑节点是链路名：名字对不上时按服务名对应规则连到同一个服务
 	inTopo := map[string]bool{}
 	topoByWorkload := map[string][]string{} // 命名空间/类型/名字 → 拓扑里的服务节点
+	topoByName := map[string][]string{}     // 命名空间/服务名 → 拓扑里的服务节点（几个环境是几个节点）
 	for _, n := range topo.Nodes {
 		inTopo[n.Id] = true
 		if n.Type == "" || n.Type == "service" {
+			topoByName[n.Namespace+"/"+n.Name] = append(topoByName[n.Namespace+"/"+n.Name], n.Id)
 			if k := snap.ResolveService(n.Namespace, n.Name).WorkloadKey(); k != "" {
 				topoByWorkload[n.Namespace+"/"+k] = append(topoByWorkload[n.Namespace+"/"+k], n.Id)
 			}
 		}
 	}
 	topoTargets := func(backend string) []string {
-		if inTopo[backend] {
-			return []string{backend}
+		if ids := topoByName[backend]; len(ids) > 0 {
+			return ids
 		}
 		ns, name, ok := strings.Cut(backend, "/")
 		if !ok {
@@ -127,7 +129,8 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 			if edgeTier[n.Id] {
 				node.Tier = model.MapTierEdge
 			}
-			node.Status = ServiceStatus(riskOf.of(n.Namespace, n.Name))
+			node.Environment = n.Environment
+			node.Status = ServiceStatus(riskOf.of(n.Namespace, n.Name, &n.Environment))
 			if i, ok := apmByID[n.Id]; ok {
 				node.P95Ms = snap.OTel.APMServices[i].P95Ms // 与服务列表同一个口径（15 分钟窗口）
 			}
@@ -149,7 +152,8 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 			}
 			inTopo[e.Target] = true
 			node := model.ServiceMapNode{ID: e.Target, Kind: "service", Tier: model.MapTierApp, Name: e.TargetName, Namespace: e.TargetNamespace,
-				Status: ServiceStatus(riskOf.of(e.TargetNamespace, e.TargetName)), NodeNames: serviceNodeNames(snap, e.TargetNamespace, e.TargetName)}
+				Environment: e.TargetEnv,
+				Status:      ServiceStatus(riskOf.of(e.TargetNamespace, e.TargetName, envOrUnknown(e.TargetEnv))), NodeNames: serviceNodeNames(snap, e.TargetNamespace, e.TargetName)}
 			status[e.Target] = node.Status
 			out.Nodes = append(out.Nodes, node)
 		}
@@ -271,4 +275,12 @@ func healthStatus(h model_v3.HealthStatus) model.ViewStatus {
 		return model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}
 	}
 	return model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}
+}
+
+// envOrUnknown 调用边一端的环境：空串是「认不准」（对端解析没认出环境），按 nil（这一轮只有一个环境时就是它）
+func envOrUnknown(env string) *string {
+	if env == "" {
+		return nil
+	}
+	return &env
 }

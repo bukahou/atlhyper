@@ -237,16 +237,32 @@ func (m incidentMatcher) incidentOf(g *apm.ErrorGroupStat) string {
 		return id
 	}
 	if g.Peer != "" && g.Class != apm.ErrorClassClient && m.snap != nil {
-		if ns, name, ok := m.snap.ResolvePeer(g.Namespace, g.Peer, g.Peer); ok {
-			if id := incidentFor(m.snap, m.active, ns, name); id != "" {
+		// 错误分组还不带调用方的 K8s 命名空间：短主机名按服务命名空间认（与以前一样）
+		if peer, ok := m.snap.ResolvePeer(cluster.PeerCaller{Namespace: g.Namespace, K8sNamespace: g.Namespace}, g.Peer, g.Peer); ok {
+			if id := incidentFor(m.snap, m.active, peer.Namespace, peer.Name); id != "" {
 				return id
 			}
 		}
 	}
 	if g.Namespace != "" {
-		return m.owners[aiops.EntityKey(g.Namespace, "service", g.Service)]
+		return ownerOfService(m.owners, g.Namespace, g.Service)
 	}
 	return ""
+}
+
+// ownerOfService 被连带对象表里这个（命名空间，服务名）的事件：错误分组还不分环境，带环境的服务实体键按命名空间与服务名认；
+// 几个环境各有一起时取键最小的那个（结果稳定）
+func ownerOfService(owners map[string]string, namespace, service string) string {
+	if id, ok := owners[aiops.EntityKey(namespace, "service", service)]; ok {
+		return id
+	}
+	best, bestKey := "", ""
+	for key, id := range owners {
+		if sid, ok := aiops.ParseServiceKey(key); ok && sid.Namespace == namespace && sid.Name == service && (bestKey == "" || key < bestKey) {
+			best, bestKey = id, key
+		}
+	}
+	return best
 }
 
 // incidentFor 主体就是这个服务的进行中事件：同一个命名空间、同名，或按服务名对应规则（ClusterSnapshot.ResolveService）

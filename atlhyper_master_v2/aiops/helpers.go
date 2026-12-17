@@ -5,6 +5,7 @@ package aiops
 import (
 	"strings"
 
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -56,6 +57,7 @@ func IngressEntityKey(serviceKey string) string {
 
 // SplitEntityKey 把实体键或主体键拆成命名空间、类型、名称。
 // 集群级对象的命名空间返回空串；格式认不出时类型为空、名称为整个键。
+// 服务实体的名称是服务名本身（键里带的环境不在名称里，要环境用 ParseServiceKey）
 func SplitEntityKey(key string) (namespace, entityType, name string) {
 	parts := strings.SplitN(key, "/", 3)
 	if len(parts) != 3 {
@@ -64,6 +66,9 @@ func SplitEntityKey(key string) (namespace, entityType, name string) {
 	namespace, entityType, name = parts[0], parts[1], parts[2]
 	if namespace == ClusterScope {
 		namespace = ""
+	}
+	if entityType == "service" {
+		name, _ = apm.DecodeServiceName(name)
 	}
 	return namespace, entityType, name
 }

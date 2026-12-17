@@ -18,6 +18,8 @@ import (
 // 一个服务只有一个实体；nil 时每个 K8s Service 按自己的名字成实体
 func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cluster.OTelSnapshot, names aiops.ServiceEntityNames) *aiops.DependencyGraph {
 	g := aiops.NewDependencyGraph(clusterID)
+	// 服务实体键带环境（aiops.ServiceID）：只知道命名空间与服务名的来源（K8s Service、入口、日志）按这一轮服务清单认环境
+	keys := serviceKeyIndex(otel)
 
 	// 1. Pod → Node (runs_on)
 	for i := range snap.Pods {
@@ -37,7 +39,7 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 	for i := range snap.Services {
 		svc := &snap.Services[i]
 		name := names.NameOf(svc.Summary.Namespace, svc.Summary.Name)
-		svcKey := aiops.EntityKey(svc.Summary.Namespace, "service", name)
+		svcKey := keys.K8sServiceKey(names, svc.Summary.Namespace, svc.Summary.Name)
 		g.AddNode(svcKey, "service", svc.Summary.Namespace, name, nil)
 
 		if len(svc.Selector) == 0 {
@@ -68,7 +70,7 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 		for _, rule := range ing.Spec.Rules {
 			for _, path := range rule.Paths {
 				if path.Backend != nil && path.Backend.Service != nil {
-					svcKey := aiops.EntityKey(ing.Summary.Namespace, "service", names.NameOf(ing.Summary.Namespace, path.Backend.Service.Name))
+					svcKey := keys.K8sServiceKey(names, ing.Summary.Namespace, path.Backend.Service.Name)
 					g.AddEdge(ingKey, svcKey, "routes_to", 1.0)
 				}
 			}
@@ -86,7 +88,7 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 			ns, svcName := slo.SplitServiceKey(serviceKey)
 			ingKey := aiops.IngressEntityKey(serviceKey)
 			entityName := names.NameOf(ns, svcName)
-			svcKey := aiops.EntityKey(ns, "service", entityName)
+			svcKey := keys.K8sServiceKey(names, ns, svcName)
 			g.AddNode(ingKey, "ingress", ns, svcName, nil)
 			g.AddNode(svcKey, "service", ns, entityName, nil)
 			g.AddEdge(ingKey, svcKey, "routes_to", 1.0)
@@ -98,13 +100,13 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 	if otel != nil {
 		addServiceEntities(g, snap, tracedServiceRefs(otel.APMServices))
 		if otel.LogsSummary != nil {
-			addServiceEntities(g, snap, loggedServiceRefs(otel.LogsSummary.ServiceErrors))
+			addServiceEntities(g, snap, loggedServiceRefs(otel.LogsSummary.ServiceErrors, keys))
 		}
 	}
 
 	// 6. Service → Service (calls，来自合成的调用边 callgraph，去重；规则见 ServiceCalls)
 	if otel != nil {
-		for _, call := range ServiceCalls(snap, otel.APMTopology) {
+		for _, call := range ServiceCalls(snap, otel.APMTopology, keys) {
 			g.AddNode(call.From, "service", entityNamespace(call.FromNamespace), call.FromName, nil)
 			g.AddNode(call.To, "service", entityNamespace(call.ToNamespace), call.ToName, nil)
 			g.AddEdge(call.From, call.To, "calls", 1.0)
@@ -132,22 +134,31 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 	return g
 }
 
-// serviceRef 一个服务（命名空间 + 服务名，命名空间与 APM 服务同一取法）
-type serviceRef struct{ Namespace, Name string }
+// serviceRef 一个服务（命名空间 + 服务名 + 环境，命名空间与 APM 服务同一取法）
+type serviceRef struct{ Namespace, Name, Env string }
+
+// serviceKeyIndex 这一轮服务清单的（命名空间，服务名）→ 环境；没带 OTel 时为空索引（键都不带环境）
+func serviceKeyIndex(otel *cluster.OTelSnapshot) *aiops.ServiceKeyIndex {
+	if otel == nil {
+		return aiops.NewServiceKeyIndex(nil)
+	}
+	return aiops.NewServiceKeyIndex(otel.APMServices)
+}
 
 func tracedServiceRefs(services []apm.APMService) []serviceRef {
 	out := make([]serviceRef, 0, len(services))
 	for i := range services {
-		out = append(out, serviceRef{services[i].Namespace, services[i].Name})
+		out = append(out, serviceRef{services[i].Namespace, services[i].Name, services[i].Environment})
 	}
 	return out
 }
 
-// loggedServiceRefs 日志概要里按服务的 ERROR 条数列到的服务（旧版 Agent 不带时为空）
-func loggedServiceRefs(counts []logmodel.ServiceErrorCount) []serviceRef {
+// loggedServiceRefs 日志概要里按服务的 ERROR 条数列到的服务（旧版 Agent 不带时为空）；日志还不分环境，按这一轮服务清单认环境
+func loggedServiceRefs(counts []logmodel.ServiceErrorCount, keys *aiops.ServiceKeyIndex) []serviceRef {
 	out := make([]serviceRef, 0, len(counts))
 	for _, c := range counts {
-		out = append(out, serviceRef{c.Namespace, c.Service})
+		id := keys.Resolve(c.Namespace, c.Service)
+		out = append(out, serviceRef{id.Namespace, id.Name, id.Env})
 	}
 	return out
 }
@@ -161,7 +172,7 @@ func addServiceEntities(g *aiops.DependencyGraph, snap *cluster.ClusterSnapshot,
 		if svc.Name == "" {
 			continue
 		}
-		key := aiops.EntityKey(svc.Namespace, "service", svc.Name)
+		key := aiops.ServiceKey(svc.Namespace, svc.Name, svc.Env)
 		if g.Nodes[key] != nil {
 			continue
 		}
@@ -215,9 +226,9 @@ type ServiceCall struct {
 
 // ServiceCalls 依赖图里服务之间的 calls 边（第 6 步；事件的被连带对象按同一份边取调用一侧的证据）。
 // 调用方记的出站段为准：被调方这段时间没有自己的段（没起来）时边照样在。调用方须是拓扑里的服务节点（有服务端的段），
-// 只有被调方记录的边两端都须是拓扑里的服务节点；两端按命名空间 + 服务名拼实体键，数据库不是服务实体，跳过；
-// 同一对实体只留第一条。topo 为 nil 时为空
-func ServiceCalls(snap *cluster.ClusterSnapshot, topo *apm.Topology) []ServiceCall {
+// 只有被调方记录的边两端都须是拓扑里的服务节点；两端按（命名空间，服务名，环境）拼实体键（对端认不准环境时按 keys 认），
+// 数据库不是服务实体，跳过；同一对实体只留第一条。topo 为 nil 时为空
+func ServiceCalls(snap *cluster.ClusterSnapshot, topo *apm.Topology, keys *aiops.ServiceKeyIndex) []ServiceCall {
 	if topo == nil {
 		return nil
 	}
@@ -235,16 +246,20 @@ func ServiceCalls(snap *cluster.ClusterSnapshot, topo *apm.Topology) []ServiceCa
 		if !srcOK {
 			continue
 		}
-		dstNs, dstName := edge.TargetNamespace, edge.TargetName
+		dstNs, dstName, dstEnv := edge.TargetNamespace, edge.TargetName, edge.TargetEnv
 		if edge.Basis == model.CallBasisCallee {
 			dst, dstOK := apmServiceNode(nodesByID, edge.Target)
 			if !dstOK {
 				continue
 			}
-			dstNs, dstName = dst.Namespace, dst.Name
+			dstNs, dstName, dstEnv = dst.Namespace, dst.Name, dst.Environment
 		}
-		srcKey := aiops.EntityKey(src.Namespace, "service", src.Name)
-		dstKey := aiops.EntityKey(dstNs, "service", dstName)
+		srcKey := aiops.ServiceKey(src.Namespace, src.Name, src.Environment)
+		dstID := aiops.ServiceID{Namespace: dstNs, Name: dstName, Env: dstEnv}
+		if dstEnv == "" {
+			dstID = keys.Resolve(dstNs, dstName)
+		}
+		dstKey := dstID.Key()
 		if seen[[2]string{srcKey, dstKey}] {
 			continue
 		}

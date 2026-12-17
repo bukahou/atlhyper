@@ -104,7 +104,7 @@ func (s *PlanService) criteriaFor(ctx context.Context, p *model.ActionPlan, snap
 		if w == nil {
 			continue
 		}
-		entity := aiops.EntityKey(p.Change.Target.Namespace, "service", name)
+		entity := serviceKeyIn(snap, p.Change.Target.Namespace, name)
 		for _, m := range []struct {
 			on               bool
 			criterion, state string
@@ -185,4 +185,12 @@ func countTerminations(snap *cluster.ClusterSnapshot, t model.PlanTarget, since 
 		}
 	}
 	return n
+}
+
+// serviceKeyIn 服务实体键：环境按快照的服务清单认（这一轮只有一个环境时就是它，否则不带环境）
+func serviceKeyIn(snap *cluster.ClusterSnapshot, namespace, name string) string {
+	if snap == nil || snap.OTel == nil {
+		return aiops.ServiceKey(namespace, name, "")
+	}
+	return aiops.NewServiceKeyIndex(snap.OTel.APMServices).Key(namespace, name)
 }

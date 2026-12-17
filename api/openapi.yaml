@@ -17402,8 +17402,11 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, kind, tier, name, namespace, rps, errorPct, p95Ms, status, incidentId, nodeNames, depth]
+            required: [id, kind, tier, name, namespace, environment, rps, errorPct, p95Ms, status, incidentId, nodeNames, depth]
             properties:
+              environment:
+                type: string
+                description: 服务节点的环境（同一个命名空间与服务名几个环境是几个节点，id 各不相同）；空串 = 未标环境，入口与数据库为空串
               depth:
                 type: integer
                 minimum: 0

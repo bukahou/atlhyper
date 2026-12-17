@@ -79,7 +79,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		if env != nil && a.Environment != *env {
 			continue
 		}
-		risk := riskOf.of(a.Namespace, a.Name)
+		risk := riskOf.of(a.Namespace, a.Name, &a.Environment)
 		row := serviceRow(a.Namespace, a.Name, a, series[a.Ref()], servicePods(snap, a.Namespace, a.Name), risk)
 		r := ranked{row: row}
 		if risk != nil {
@@ -116,10 +116,10 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	}
 	for i := range rows {
 		out.Items[i] = rows[i].row
-		out.Items[i].IncidentID = roots.idOf(snap, rows[i].row.Namespace, rows[i].row.Name)
+		out.Items[i].IncidentID = roots.idOf(snap, rows[i].row.Namespace, rows[i].row.Name, rowEnv(rows[i].row))
 	}
 	for _, g := range groupByWorkload(snap, untracedServices(snap)) {
-		row := serviceRow(g.namespace, g.name, nil, nil, servicePods(snap, g.namespace, g.name), riskOf.of(g.namespace, g.name))
+		row := serviceRow(g.namespace, g.name, nil, nil, servicePods(snap, g.namespace, g.name), riskOf.of(g.namespace, g.name, nil))
 		row.AlsoServices = g.also
 		out.Untraced = append(out.Untraced, row)
 	}

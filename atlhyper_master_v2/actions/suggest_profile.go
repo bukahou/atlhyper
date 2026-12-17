@@ -212,9 +212,10 @@ func (s *ProfileSuggester) p99(clusterID string, svc serviceRef, snap *cluster.C
 	return now, usual
 }
 
-type serviceRef struct{ namespace, name string }
+// serviceRef 信号里的服务实体：键原样留着（带环境），命名空间与服务名供剖析与按名字的查找用
+type serviceRef struct{ namespace, name, entityKey string }
 
-func (r serviceRef) key() string { return aiops.EntityKey(r.namespace, "service", r.name) }
+func (r serviceRef) key() string { return r.entityKey }
 
 // slowServices 事件信号里出过延迟类信号的服务（按出现顺序去重）
 func slowServices(signals []*database.AIOpsIncidentSignal) []serviceRef {
@@ -229,7 +230,7 @@ func slowServices(signals []*database.AIOpsIncidentSignal) []serviceRef {
 			continue
 		}
 		seen[sig.EntityKey] = true
-		out = append(out, serviceRef{ns, name})
+		out = append(out, serviceRef{ns, name, sig.EntityKey})
 	}
 	return out
 }
@@ -295,7 +296,7 @@ func ownSource(root, namespace, service string, target cluster.ServiceTarget) bo
 	if root == "" {
 		return false
 	}
-	if root == aiops.EntityKey(namespace, "service", service) || root == aiops.EntityKey(namespace, strings.ToLower(target.Kind), target.Workload) {
+	if id, ok := aiops.ParseServiceKey(root); (ok && id.Namespace == namespace && id.Name == service) || root == aiops.EntityKey(namespace, strings.ToLower(target.Kind), target.Workload) {
 		return true
 	}
 	for _, p := range target.Pods {

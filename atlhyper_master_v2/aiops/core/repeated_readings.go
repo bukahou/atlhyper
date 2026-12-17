@@ -18,7 +18,7 @@ func repeatedServiceKeys(otel *cluster.OTelSnapshot) map[string]bool {
 		if keys == nil {
 			keys = make(map[string]bool)
 		}
-		keys[aiops.EntityKey(row.Namespace, "service", row.Name)] = true
+		keys[aiops.ServiceKey(row.Namespace, row.Name, row.Environment)] = true
 	}
 	return keys
 }

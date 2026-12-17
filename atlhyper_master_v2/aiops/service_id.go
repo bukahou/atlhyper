@@ -1,0 +1,140 @@
+package aiops
+
+import (
+	"strings"
+
+	"AtlHyper/model_v3/apm"
+)
+
+// ServiceID 一个服务实体是谁：（命名空间，服务名，环境）。环境为空 = 没报环境（或旧版 Agent），
+// 这时实体键与环境进键之前逐字相同
+type ServiceID struct {
+	Namespace string
+	Name      string
+	Env       string
+}
+
+// Key 服务实体键：「命名空间/service/名字段」，名字段见 apm.EncodeServiceName（环境进名字段，不进类型位）
+func (id ServiceID) Key() string {
+	return EntityKey(id.Namespace, "service", apm.EncodeServiceName(id.Name, id.Env))
+}
+
+// LegacyKey 去掉环境的键（环境进键之前这个服务用的键）。读环境进键之前记下的历史时当别名一起查
+func (id ServiceID) LegacyKey() string {
+	return EntityKey(id.Namespace, "service", id.Name)
+}
+
+// ServiceKey 服务实体键的简写：ServiceID{namespace, name, env}.Key()
+func ServiceKey(namespace, name, env string) string {
+	return ServiceID{Namespace: namespace, Name: name, Env: env}.Key()
+}
+
+// ParseServiceKey 拆服务实体键；不是服务实体键时 ok = false
+func ParseServiceKey(key string) (id ServiceID, ok bool) {
+	parts := strings.SplitN(key, "/", 3)
+	if len(parts) != 3 || parts[1] != "service" {
+		return ServiceID{}, false
+	}
+	ns := parts[0]
+	if ns == ClusterScope {
+		ns = ""
+	}
+	name, env := apm.DecodeServiceName(parts[2])
+	return ServiceID{Namespace: ns, Name: name, Env: env}, true
+}
+
+// ServiceKeyAliases 读历史时这个键要一起查的键：服务实体键带环境时加上去掉环境的旧键（环境进键之前记下的）；
+// 其余原样一个
+func ServiceKeyAliases(key string) []string {
+	id, ok := ParseServiceKey(key)
+	if !ok || id.Env == "" {
+		return []string{key}
+	}
+	if legacy := id.LegacyKey(); legacy != key {
+		return []string{key, legacy}
+	}
+	return []string{key}
+}
+
+// ServiceKeyIndex 这一轮各（命名空间，服务名）有哪些环境，供只知道命名空间与服务名的来源（日志、旧版 Agent 的拓扑、
+// K8s Service、入口）认到带环境的实体键
+type ServiceKeyIndex struct {
+	envs map[[2]string][]string
+	// k8sNs（命名空间，服务名，环境）→ 数据自己带的 K8s 命名空间（旧版 Agent 不带时为空）
+	k8sNs map[ServiceID]string
+}
+
+// NewServiceKeyIndex 按服务清单的行建索引
+func NewServiceKeyIndex(services []apm.APMService) *ServiceKeyIndex {
+	idx := &ServiceKeyIndex{envs: map[[2]string][]string{}, k8sNs: map[ServiceID]string{}}
+	for i := range services {
+		s := &services[i]
+		idx.Add(s.Namespace, s.Name, s.Environment, s.K8sNamespace)
+	}
+	return idx
+}
+
+// Add 记一个（命名空间，服务名，环境）；重复的不重复记
+func (idx *ServiceKeyIndex) Add(namespace, name, env, k8sNamespace string) {
+	if idx == nil || name == "" {
+		return
+	}
+	k := [2]string{namespace, name}
+	id := ServiceID{Namespace: namespace, Name: name, Env: env}
+	if _, seen := idx.k8sNs[id]; !seen {
+		idx.envs[k] = append(idx.envs[k], env)
+	}
+	if k8sNamespace != "" || idx.k8sNs[id] == "" {
+		idx.k8sNs[id] = k8sNamespace
+	}
+}
+
+// Envs 这个（命名空间，服务名）这一轮有哪些环境（按加入的先后）
+func (idx *ServiceKeyIndex) Envs(namespace, name string) []string {
+	if idx == nil {
+		return nil
+	}
+	return idx.envs[[2]string{namespace, name}]
+}
+
+// Resolve 只知道命名空间与服务名时认哪个服务：这一轮只有一个环境就是它；一个都没有、或有几个环境认不准时环境为空
+// （与环境进键之前一样，按命名空间与服务名一个实体）
+func (idx *ServiceKeyIndex) Resolve(namespace, name string) ServiceID {
+	id := ServiceID{Namespace: namespace, Name: name}
+	if envs := idx.Envs(namespace, name); len(envs) == 1 {
+		id.Env = envs[0]
+	}
+	return id
+}
+
+// ResolveAt 同 Resolve，但几个环境时按 K8s 落点认：只有一个环境的数据带的 K8s 命名空间是 k8sNamespace 时就是它
+func (idx *ServiceKeyIndex) ResolveAt(namespace, name, k8sNamespace string) ServiceID {
+	envs := idx.Envs(namespace, name)
+	if len(envs) <= 1 || k8sNamespace == "" {
+		return idx.Resolve(namespace, name)
+	}
+	match := ""
+	n := 0
+	for _, env := range envs {
+		if idx.k8sNs[ServiceID{Namespace: namespace, Name: name, Env: env}] == k8sNamespace {
+			match = env
+			n++
+		}
+	}
+	id := ServiceID{Namespace: namespace, Name: name}
+	if n == 1 {
+		id.Env = match
+	}
+	return id
+}
+
+// Key Resolve 认到的实体键
+func (idx *ServiceKeyIndex) Key(namespace, name string) string {
+	return idx.Resolve(namespace, name).Key()
+}
+
+// K8sServiceKey K8s Service（K8s 命名空间、名字）的服务实体键：名字按 names 换成它并到的链路名，
+// 环境按这一轮这个链路名的环境认（几个环境时按 K8s 落点认，认不准时不带环境）
+func (idx *ServiceKeyIndex) K8sServiceKey(names ServiceEntityNames, namespace, k8sService string) string {
+	return idx.ResolveAt(namespace, names.NameOf(namespace, k8sService), namespace).Key()
+}
