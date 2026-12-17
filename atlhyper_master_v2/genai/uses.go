@@ -95,7 +95,7 @@ func buildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to ti
 		return out
 	}
 	out.Truncated = list.Truncated
-	out.Services, out.Models = filterOptions(list.Calls)
+	out.Services, out.Models = filterOptions(list.Calls, filter)
 
 	type useAgg struct {
 		item      model.GenAIUseItem
@@ -306,8 +306,42 @@ func filterDaily(daily []apm.GenAIDailyUsage, f model.GenAIUsesFilter) []apm.Gen
 	return out
 }
 
-// filterOptions 筛选下拉：调过的服务（按命名空间 + 服务分）与用到的模型，次数多的在前（同次数按名字、命名空间）
-func filterOptions(calls []apm.GenAICallRow) (services, models []model.GenAIFilterOption) {
+// filterOptions 筛选下拉：调过的服务（按命名空间 + 服务 + 环境分）与用到的模型，次数多的在前（同次数按名字、命名空间、环境）；
+// 服务那一组带上同名时靠什么分开；当前筛的服务这段时间没调用时也列在最后（0 次），并标出当前筛的那一项
+func filterOptions(calls []apm.GenAICallRow, f model.GenAIUsesFilter) (services, models []model.GenAIFilterOption) {
+	services, models = countFilterOptions(calls)
+	if f.Service != "" && !slices.ContainsFunc(services, func(o model.GenAIFilterOption) bool { return serviceOptionMatches(o, f) }) {
+		opt := model.GenAIFilterOption{Name: f.Service, Namespace: f.Namespace}
+		if f.Env != nil {
+			opt.Environment = *f.Env
+		}
+		services = append(services, opt)
+	}
+	ids := make([]model.ServiceIdentity, len(services))
+	for i, o := range services {
+		ids[i] = model.ServiceIdentity{Name: o.Name, Namespace: o.Namespace, Environment: o.Environment}
+	}
+	for i, d := range model.DistinguishSameNames(ids) {
+		services[i].DistinguishBy = d
+	}
+	if f.Service != "" {
+		if i := slices.IndexFunc(services, func(o model.GenAIFilterOption) bool { return serviceOptionMatches(o, f) }); i >= 0 {
+			services[i].Selected = true
+		}
+	}
+	for i := range models {
+		models[i].Selected = f.Model != "" && models[i].Name == f.Model
+	}
+	return services, models
+}
+
+// serviceOptionMatches 下拉的一项是不是当前筛的服务（与 matchesFilter 同一种比法：筛选没带命名空间、环境时不比）
+func serviceOptionMatches(o model.GenAIFilterOption, f model.GenAIUsesFilter) bool {
+	return (f.Namespace == "" || o.Namespace == f.Namespace) && o.Name == f.Service && (f.Env == nil || o.Environment == *f.Env)
+}
+
+// countFilterOptions 调过的服务与用到的模型各几次，次数多的在前
+func countFilterOptions(calls []apm.GenAICallRow) (services, models []model.GenAIFilterOption) {
 	bySvc, byModel := map[model.GenAIFilterOption]int{}, map[model.GenAIFilterOption]int{}
 	for _, c := range calls {
 		bySvc[model.GenAIFilterOption{Name: c.Service, Namespace: c.Namespace, Environment: c.Environment}]++

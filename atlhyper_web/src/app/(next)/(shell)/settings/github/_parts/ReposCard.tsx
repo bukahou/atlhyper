@@ -37,7 +37,16 @@ export function ReposCard({ repos, real, onEdit }: { repos: GitHubRepo[]; real: 
                   {r.private && <Tag line>{g.private}</Tag>}
                 </span>
               ),
-              services: r.services.length > 0 ? <span className="mono">{r.services.map(serviceRefText).join("、")}</span> : <span className="mut2">{g.noServices}</span>,
+              services:
+                r.services.length > 0 ? (
+                  <span className="mono">
+                    {r.services
+                      .map((x) => (x.environment === undefined ? serviceRefText(x) : fill(g.serviceWithEnv, { ref: serviceRefText(x), env: x.environment || t.ui.services.env.unlabeled })))
+                      .join("、")}
+                  </span>
+                ) : (
+                  <span className="mut2">{g.noServices}</span>
+                ),
               commit:
                 r.lastCommitStatus === "ok" && r.lastCommit ? (
                   <span className="mut2">{fill(g.commitLine, { time: shortDateTime(r.lastCommit.date, now), title: r.lastCommit.title, author: r.lastCommit.author })}</span>

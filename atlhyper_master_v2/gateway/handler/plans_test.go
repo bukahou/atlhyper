@@ -70,11 +70,12 @@ func fullPlan() *model.ActionPlan {
 func capturePlan() *model.ActionPlan {
 	return &model.ActionPlan{ID: "plan-2", ClusterID: "c1", IncidentID: "inc-1", Source: model.PlanSourceProfileSuggestion,
 		Change: model.PlanChange{Kind: model.ChangeCaptureProfile, Target: model.PlanTarget{Kind: "Deployment", Namespace: "shop", Name: "checkout"},
-			Service: "checkout", Pod: "checkout-7d9f-x2k8p", ProfileKind: "cpu", Seconds: 10},
+			Service: "checkout", Pod: "checkout-7d9f-x2k8p", ProfileKind: "cpu", Seconds: 10, ServiceNamespace: strPtr("shop"), Environment: strPtr("prod")},
 		Criteria: []model.PlanCriterion{}, WatchFrom: model.WatchFromExecuted, Status: model.PlanSucceeded,
 		CreatedAt: "2026-12-01T05:00:00Z", UpdatedAt: "2026-12-01T05:01:00Z", ApprovedBy: "alice", ApprovedAt: "2026-12-01T05:00:30Z",
 		Reason: &model.Phrase{Code: "plan.reason.slow_cpu_low", Params: map[string]any{"service": "checkout", "times": 3.2}},
 		Result: &model.PlanProfileResult{ProfileID: "prof-1", CapturedAt: "2026-12-01T05:01:00Z", Kind: "cpu", Pod: "checkout-7d9f-x2k8p",
+			Namespace: "shop", Service: "checkout", Environment: strPtr("prod"),
 			Note: &model.ProfileNote{Code: "profile.blocked_on_db", Params: map[string]any{"count": 16}}},
 		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanSucceeded, Actor: "atlhyper", CommandID: "cmd-2", Code: model.PlanCodeProfileCaptured}}}
 }
@@ -82,7 +83,7 @@ func capturePlan() *model.ActionPlan {
 // captureOnly 只有抓剖析的方案才有的字段（原值里从来没有；别的方案的响应里也没有）
 func captureOnly(prefix string, change bool) []string {
 	out := []string{}
-	fields := []string{"service", "pod", "profileKind", "seconds"}
+	fields := model.CaptureProfileFields
 	for _, f := range fields {
 		out = append(out, prefix+"before."+f)
 		if change {
@@ -91,7 +92,7 @@ func captureOnly(prefix string, change bool) []string {
 	}
 	if change {
 		out = append(out, prefix+"reason.code", prefix+"reason.params", prefix+"result.profileId", prefix+"result.capturedAt", prefix+"result.kind",
-			prefix+"result.pod", prefix+"result.note", prefix+"result.note.code", prefix+"result.note.params", prefix+"result.locked", prefix+"result.expired")
+			prefix+"result.pod", prefix+"result.namespace", prefix+"result.service", prefix+"result.environment", prefix+"result.note", prefix+"result.note.code", prefix+"result.note.params", prefix+"result.locked", prefix+"result.expired")
 	}
 	return out
 }
@@ -245,3 +246,5 @@ func TestPlans_Create(t *testing.T) {
 		}
 	}
 }
+
+func strPtr(s string) *string { return &s }

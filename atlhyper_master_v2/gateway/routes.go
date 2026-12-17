@@ -632,6 +632,7 @@ func (r *Router) registerRoutes() {
 		r.routeAudited(mDelete, pGitHubManage, "/api/github/disconnect", "delete", "github", githubH.Disconnect)
 		r.route(mGet, pGitHubManage, "/api/github/repos", githubH.Repos)
 		r.routeAudited(mPut, pGitHubManage, "/api/github/repos/{owner}/{repo}/services", "update", "github_repo_services", githubH.SetRepoServices)
+		r.route(mGet, pGitHubManage, "/api/github/service-options", githubH.ServiceOptions)
 	} else {
 		r.route(mGet, pGitHubStatusRead, "/api/github/connection", settingsHandler.GitHubNotConfigured)
 	}

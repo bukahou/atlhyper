@@ -146,6 +146,10 @@ type GenAIFilterOption struct {
 	// Environment 服务的环境（服务的下拉才有；空串 = 没报环境）
 	Environment string `json:"environment"`
 	Calls       int    `json:"calls"`
+	// DistinguishBy 服务那一组里有同名的时这一项靠什么分开（DistinguishSameNames）；名字唯一、模型那一组为空串
+	DistinguishBy string `json:"distinguishBy"`
+	// Selected 当前筛的就是这一项（服务那一组与筛选同一种比法，筛选没带命名空间或环境时取第一个对得上的；模型按名字）
+	Selected bool `json:"selected"`
 }
 
 // GenAIUsesFilter 只看某个命名空间 / 服务 / 模型（空串 = 全部）、某个环境（nil = 全部，指向空串 = 没报环境的）；

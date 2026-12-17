@@ -6,19 +6,19 @@ import { captureProfile, getProfile, getProfileTargets, listProfiles, type Profi
 import { profileKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
-export function profileTargetsQuery({ clusterId, namespace, service }: ProfileService) {
+export function profileTargetsQuery({ clusterId, namespace, service, env }: ProfileService) {
   return queryOptions({
-    queryKey: profileKeys.targets(clusterId, namespace, service),
-    queryFn: ({ signal }) => getProfileTargets({ clusterId, namespace, service }, signal),
+    queryKey: profileKeys.targets(clusterId, namespace, service, env),
+    queryFn: ({ signal }) => getProfileTargets({ clusterId, namespace, service, env }, signal),
     refetchInterval: REFRESH.minute,
     enabled: clusterId !== "",
   });
 }
 
-export function profileListQuery({ clusterId, namespace, service }: ProfileService, canRead: boolean) {
+export function profileListQuery({ clusterId, namespace, service, env }: ProfileService, canRead: boolean) {
   return queryOptions({
-    queryKey: profileKeys.list(clusterId, namespace, service),
-    queryFn: ({ signal }) => listProfiles({ clusterId, namespace, service }, signal),
+    queryKey: profileKeys.list(clusterId, namespace, service, env),
+    queryFn: ({ signal }) => listProfiles({ clusterId, namespace, service, env }, signal),
     enabled: canRead && clusterId !== "",
   });
 }

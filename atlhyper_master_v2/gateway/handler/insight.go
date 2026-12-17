@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
@@ -27,7 +28,7 @@ type InsightHandler struct {
 // （与页面上的柱图、服务统计同一套查询；窗口写法与页面相同，落到同一份缓存）
 type InsightWindowFetcher interface {
 	APMIn(ctx context.Context, clusterID string, w command.TimeWindow, detail bool) (*model.APMWindow, error)
-	LogsIn(ctx context.Context, clusterID string, w command.TimeWindow) (*model.LogsWindow, error)
+	LogsIn(ctx context.Context, clusterID string, w command.TimeWindow, f model.LogsFilter) (*model.LogsWindow, error)
 }
 
 // NewInsightHandler 创建结论 Handler；window 为 nil 时日志、链路、服务三页的结论一律用快照
@@ -111,10 +112,19 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 			Scope: scope, ClusterID: clusterID, Key: r.URL.Query().Get("key"), From: rng.from, To: rng.to,
 			Window: r.URL.Query().Get("window"), Service: r.URL.Query().Get("service"), Namespace: ns, ErrorClass: r.URL.Query().Get("class"), Env: env,
 		}
-		if h.windowed(scope, rng) {
+		logsFilter := model.LogsFilter{}
+		if scope == insight.ScopeLogs {
+			var msg string
+			if logsFilter, msg = logsInsightFilter(r, ns, env); msg != "" {
+				WriteViewError(w, http.StatusForbidden, CodeForbiddenField, msg)
+				return
+			}
+		}
+		// 日志页带了筛选时，快照里的摘要（不分筛选）说不了这组条件下的数：一律按窗口与筛选现查（与柱图同一组参数）
+		if h.windowed(scope, rng) || h.window != nil && logsFilter.Any() {
 			var werr error
 			if scope == insight.ScopeLogs {
-				req.Logs, werr = h.window.LogsIn(r.Context(), clusterID, rng.agent)
+				req.Logs, werr = h.window.LogsIn(r.Context(), clusterID, rng.agent, logsFilter)
 			} else {
 				req.APM, werr = h.window.APMIn(r.Context(), clusterID, rng.agent, scope == insight.ScopeService)
 			}
@@ -140,4 +150,18 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 			writeJSON(w, http.StatusOK, out)
 		}
 	}
+}
+
+// logsInsightFilter 日志页那句结论的筛选：与柱图同一组（服务、命名空间、级别、关键词、环境）；按关键词数要 logs.read（与柱图同一条），
+// 没有时 msg 非空
+func logsInsightFilter(r *http.Request, ns, env *string) (model.LogsFilter, string) {
+	q := r.URL.Query()
+	f := model.LogsFilter{Service: q.Get("service"), Level: q.Get("level"), Query: q.Get("query"), Env: env}
+	if ns != nil {
+		f.Namespace = *ns
+	}
+	if f.Query != "" && !middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, middleware.PermLogsRead) {
+		return f, "按关键词统计要有查看日志正文的权限"
+	}
+	return f, ""
 }

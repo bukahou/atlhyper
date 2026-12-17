@@ -68,8 +68,9 @@ export interface LogHistogramResult {
   /** 这个时间窗的总数与各级别条数（新版 Agent 才有） */
   total?: number;
   levels?: LogLevelCounts;
-  /** 同一个时间窗、同样筛选条件下按服务、按命名空间的条数（从多到少；旧版 Agent 没有） */
-  services?: { service: string; count: number }[] | null;
+  /** 同一个时间窗、同样筛选条件下按（服务，环境）、按命名空间的条数（从多到少；旧版 Agent 没有） */
+  /** 按（服务，环境）一行；同名的几行靠什么分开由后端给（distinguishBy） */
+  services?: { service: string; environment: string; count: number; distinguishBy: "" | "environment" | "namespace" | "both" }[] | null;
   namespaces?: { namespace: string; count: number }[] | null;
   /** 按环境的条数（同一个时间窗、同样筛选条件；没报环境的是空串一项；旧版 Agent 没有）：两个以上时给环境筛选 */
   environments?: { environment: string; count: number }[] | null;

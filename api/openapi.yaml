@@ -7033,13 +7033,43 @@ paths:
   /api/v2/insights/logs:
     get:
       operationId: getLogsInsight
-      summary: 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗时用快照的日志摘要，给了时按窗口统计、不点名服务；标题带 span）
+      summary: 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗也不带筛选时用快照的日志摘要（错误最多的服务按全部环境算），给了时间窗或带了任何一项筛选时按窗口与筛选统计（与柱图同一组参数）、不点名服务；标题带 span）
       x-permission: logs.stats.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/InsightSince'
+      - name: service
+        in: query
+        schema:
+          type: string
+        description: 与柱图的 service 同样筛
+      - name: namespace
+        in: query
+        required: false
+        description: 与柱图的 namespace 同样筛
+        schema:
+          type: string
+          maxLength: 253
+      - name: level
+        in: query
+        schema:
+          type: string
+        description: 与柱图的 level 同样筛
+      - name: query
+        in: query
+        schema:
+          type: string
+        description: 与柱图的 query 同样筛（按关键词数要 logs.read，没有时 403）
+      - name: env
+        in: query
+        required: false
+        description: 与柱图的 env 同样筛（带空值为未标环境；不带 = 全部环境）
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 128
       responses:
         '200':
           description: 成功
@@ -7049,6 +7079,12 @@ paths:
                 $ref: '#/components/schemas/Insight'
         '400':
           description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '403':
+          description: 按关键词统计而没有 logs.read
           content:
             application/json:
               schema:
@@ -7513,6 +7549,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GitHubRepoListResponse'
+        '500':
+          description: 服务端错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/github/service-options:
+    get:
+      operationId: listGitHubServiceOptions
+      summary: 登记仓库对应的服务时的选项（与告警条件「看哪个服务」同一处给）：有两个以上环境的服务带环境选项，不选 = 各环境都算
+      x-permission: github.manage
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitHubServiceOptionsResponse'
+        '400':
+          description: 缺少 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:
@@ -8066,6 +8128,35 @@ components:
         setupAction:
           type: string
           description: GitHub 回跳带的 setup_action（install / update），只记录
+    ServiceTargetOption:
+      type: object
+      description: 选一个服务时的一项（告警条件「看哪个服务」、设置 · GitHub 登记服务同一处给）
+      additionalProperties: false
+      required: [namespace, name, workload, environments]
+      properties:
+        namespace:
+          type: string
+        name:
+          type: string
+        workload:
+          type: string
+          description: 背后的工作负载「类型/名字」（K8s 里的名字，可能与链路名不同）；认不出时为空串
+        environments:
+          type: array
+          items:
+            type: string
+          description: 这个服务有两个以上环境时的环境选项（空串 = 未标环境，排最后）；只有一个环境时为空数组（不用选，页面不出现环境选择）
+    GitHubServiceOptionsResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          description: 这个集群链路里的服务（最近一小时），按命名空间、名字排；没有快照时为空数组
+          items:
+            $ref: '#/components/schemas/ServiceTargetOption'
     GitHubRepoListResponse:
       type: object
       additionalProperties: false
@@ -12592,7 +12683,7 @@ components:
           nullable: true
           description: 抓剖析的方案抓到了什么（按剖析的要求者 plan:<方案编号> 现查）；其余与还没抓到的为 null
           additionalProperties: false
-          required: [profileId, capturedAt, kind, pod, note, locked, expired]
+          required: [profileId, capturedAt, kind, pod, namespace, service, note, locked, expired]
           properties:
             profileId:
               type: string
@@ -12603,6 +12694,15 @@ components:
               type: string
             pod:
               type: string
+            namespace:
+              type: string
+              description: 抓的是哪个服务（剖析记下的服务命名空间；页面「看剖析」按它去服务详情）；过期时为空串
+            service:
+              type: string
+              description: 服务的链路名；过期时为空串
+            environment:
+              type: string
+              description: 服务的环境（空串 = 没报环境）；加环境之前抓的不知道，不给
             note:
               nullable: true
               description: 那一句结论（含函数名）；看的人没有 profiles.read 时为 null 且 locked
@@ -14741,7 +14841,7 @@ components:
     GenAIFilterOption:
       type: object
       additionalProperties: false
-      required: [name, namespace, environment, calls]
+      required: [name, namespace, environment, calls, distinguishBy, selected]
       properties:
         name:
           type: string
@@ -14753,6 +14853,14 @@ components:
           description: 服务的环境（空串 = 没报环境；模型那一组为空串）
         calls:
           type: integer
+          description: 这段时间调用了几次（当前筛的服务这段时间没调用时也列出，为 0）
+        distinguishBy:
+          type: string
+          enum: ['', environment, namespace, both]
+          description: 服务那一组里有同名的时这一项靠什么分开（名字唯一、模型那一组为空串）；页面按它标环境或命名空间
+        selected:
+          type: boolean
+          description: 当前筛的就是这一项
     GenAIUses:
       type: object
       additionalProperties: false
@@ -15284,22 +15392,7 @@ components:
           type: array
           description: 新建服务类条件时「看哪个服务」的选项：这个集群最近一小时链路里的服务（条件按链路里的服务名读数），按命名空间、名字排；没有快照时为空数组
           items:
-            type: object
-            additionalProperties: false
-            required: [namespace, name, workload, environments]
-            properties:
-              namespace:
-                type: string
-              name:
-                type: string
-              workload:
-                type: string
-                description: 背后的工作负载「类型/名字」（K8s 里的名字，可能与链路名不同）；认不出时为空串
-              environments:
-                type: array
-                items:
-                  type: string
-                description: 这个服务有两个以上环境时的环境选项（空串 = 未标环境，排最后）；只有一个环境时为空数组（不用选，页面不出现环境选择）
+            $ref: '#/components/schemas/ServiceTargetOption'
         options:
           type: object
           additionalProperties: false
@@ -16457,6 +16550,14 @@ components:
         seconds:
           type: integer
           description: capture_profile：CPU 剖析的秒数（别的种类为 0）
+        serviceNamespace:
+          type: string
+          maxLength: 253
+          description: capture_profile：服务的命名空间（链路里的，可能与 K8s 落点不同；target 是服务背后的 K8s 工作负载）。不带的是加这一项之前建的方案，那时 target.namespace 记的是服务的命名空间
+        environment:
+          type: string
+          maxLength: 128
+          description: capture_profile：服务的环境（空串 = 没报环境）；不带 = 不分环境（以前建的方案都是这样）
     LaneEvidence:
       type: object
       additionalProperties: false
@@ -20024,9 +20125,9 @@ components:
             $ref: '#/components/schemas/LogEnvironmentCount'
         services:
           type: array
-          description: 同一个时间窗、同样筛选条件下按服务的条数（从多到少，最多 10 个）
+          description: 同一个时间窗、同样筛选条件下按（服务，环境）的条数（从多到少，最多 10 行）；同名服务几个环境各一行，distinguishBy 说靠什么分开
           items:
-            $ref: '#/components/schemas/LogServiceCount'
+            $ref: '#/components/schemas/LogServiceFacet'
         namespaces:
           type: array
           description: 同一个时间窗、同样筛选条件下按命名空间的条数（从多到少，最多 20 个）
@@ -20078,6 +20179,22 @@ components:
           type: string
         count:
           type: integer
+    LogServiceFacet:
+      type: object
+      additionalProperties: false
+      required: [service, environment, count, distinguishBy]
+      properties:
+        service:
+          type: string
+        environment:
+          type: string
+          description: 这一行的环境（空串 = 没报环境；旧版 Agent 不分环境，一律空串）
+        count:
+          type: integer
+        distinguishBy:
+          type: string
+          enum: ['', environment, namespace, both]
+          description: 同名的服务在几个环境各一行时靠什么分开（名字唯一为空串；日志分布不分命名空间，只会是 environment）
     LogServiceCount:
       type: object
       additionalProperties: false

@@ -39,8 +39,8 @@ export const paths = {
     return ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}${qs ? `?${qs}` : ""}`);
   },
   /** 服务详情的剖析页签，直接打开某一次剖析 */
-  serviceProfile: (namespace: string, name: string, profileId: string) =>
-    ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}?tab=profiles&profile=${encodeURIComponent(profileId)}`),
+  serviceProfile: (namespace: string, name: string, profileId: string, env?: string) =>
+    ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}?tab=profiles&profile=${encodeURIComponent(profileId)}${env !== undefined ? `&env=${encodeURIComponent(env)}` : ""}`),
   /** service：只看这个服务 */
   /** 全集群的变更时间线；entity / namespace 只看一个对象 / 命名空间，from / to 固定时间窗（不跟顶栏） */
   changes: (q: { entity?: string; namespace?: string; from?: string; to?: string } = {}) => {

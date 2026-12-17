@@ -351,22 +351,22 @@ func (r *logRepository) QueryHistogram(ctx context.Context, opts repository.LogQ
 	return out, nil
 }
 
-// 柱图旁边的分布最多带几个服务、几个命名空间；命名空间 × 环境最多取几行（命名空间与环境的选项都从这些行合成）
+// 柱图旁边的分布最多带几个（服务，环境）、几个命名空间；命名空间 × 环境最多取几行（命名空间与环境的选项都从这些行合成）
 const (
 	maxHistogramServices   = 10
 	maxHistogramNamespaces = 20
 	maxHistogramNsEnvRows  = 100
 )
 
-// histogramFacetsQueries 按服务、按命名空间 × 环境的条数：与柱图同一个 WHERE（时间窗与筛选条件），同数时按名字排。
+// histogramFacetsQueries 按服务 × 环境、按命名空间 × 环境的条数：与柱图同一个 WHERE（时间窗与筛选条件），同数时按名字排。
 // 命名空间的分布与环境的选项出自同一条查询（不多发一条）
 func histogramFacetsQueries(where string) (services, namespaces string) {
 	services = fmt.Sprintf(`
-		SELECT ServiceName, count() AS cnt
+		SELECT ServiceName, `+envExpr("")+` AS env, count() AS cnt
 		FROM otel_logs
 		%s
-		GROUP BY ServiceName
-		ORDER BY cnt DESC, ServiceName
+		GROUP BY ServiceName, env
+		ORDER BY cnt DESC, ServiceName, env
 		LIMIT %d`, where, maxHistogramServices)
 	namespaces = fmt.Sprintf(`
 		SELECT `+serviceNamespaceExpr("")+` AS ns, `+envExpr("")+` AS env, count() AS cnt
@@ -418,16 +418,16 @@ func foldNamespaceEnvRows(rows []nsEnvCount) ([]log.NamespaceCount, []log.Enviro
 }
 
 // queryHistogramFacets 柱图那段时间、同样筛选条件下按服务、按命名空间的条数（日志页左侧的分布）与环境的选项
-func (r *logRepository) queryHistogramFacets(ctx context.Context, where string, args []any) ([]log.ServiceCount, []log.NamespaceCount, []log.EnvironmentCount, error) {
+func (r *logRepository) queryHistogramFacets(ctx context.Context, where string, args []any) ([]log.ServiceEnvCount, []log.NamespaceCount, []log.EnvironmentCount, error) {
 	svcQ, nsQ := histogramFacetsQueries(where)
-	services := []log.ServiceCount{}
+	services := []log.ServiceEnvCount{}
 	rows, err := r.client.Query(ctx, svcQ, args...)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("query histogram services: %w", err)
 	}
 	for rows.Next() {
-		var c log.ServiceCount
-		if err := rows.Scan(&c.Service, &c.Count); err != nil {
+		var c log.ServiceEnvCount
+		if err := rows.Scan(&c.Service, &c.Environment, &c.Count); err != nil {
 			rows.Close()
 			return nil, nil, nil, fmt.Errorf("scan histogram services: %w", err)
 		}

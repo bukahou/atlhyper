@@ -3133,7 +3133,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗时用快照的日志摘要，给了时按窗口统计、不点名服务；标题带 span） */
+        /** 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗也不带筛选时用快照的日志摘要（错误最多的服务按全部环境算），给了时间窗或带了任何一项筛选时按窗口与筛选统计（与柱图同一组参数）、不点名服务；标题带 span） */
         get: operations["getLogsInsight"];
         put?: never;
         post?: never;
@@ -3381,6 +3381,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/github/service-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 登记仓库对应的服务时的选项（与告警条件「看哪个服务」同一处给）：有两个以上环境的服务带环境选项，不选 = 各环境都算 */
+        get: operations["listGitHubServiceOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/github/repos/{owner}/{repo}/services": {
         parameters: {
             query?: never;
@@ -3580,6 +3597,19 @@ export interface components {
             installationId: number;
             /** @description GitHub 回跳带的 setup_action（install / update），只记录 */
             setupAction?: string;
+        };
+        /** @description 选一个服务时的一项（告警条件「看哪个服务」、设置 · GitHub 登记服务同一处给） */
+        ServiceTargetOption: {
+            namespace: string;
+            name: string;
+            /** @description 背后的工作负载「类型/名字」（K8s 里的名字，可能与链路名不同）；认不出时为空串 */
+            workload: string;
+            /** @description 这个服务有两个以上环境时的环境选项（空串 = 未标环境，排最后）；只有一个环境时为空数组（不用选，页面不出现环境选择） */
+            environments: string[];
+        };
+        GitHubServiceOptionsResponse: {
+            /** @description 这个集群链路里的服务（最近一小时），按命名空间、名字排；没有快照时为空数组 */
+            data: components["schemas"]["ServiceTargetOption"][];
         };
         GitHubRepoListResponse: {
             data: components["schemas"]["GitHubRepo"][];
@@ -5945,6 +5975,12 @@ export interface components {
                 capturedAt: string;
                 kind: string;
                 pod: string;
+                /** @description 抓的是哪个服务（剖析记下的服务命名空间；页面「看剖析」按它去服务详情）；过期时为空串 */
+                namespace: string;
+                /** @description 服务的链路名；过期时为空串 */
+                service: string;
+                /** @description 服务的环境（空串 = 没报环境）；加环境之前抓的不知道，不给 */
+                environment?: string;
                 /** @description 那一句结论（含函数名）；看的人没有 profiles.read 时为 null 且 locked */
                 note: components["schemas"]["ProfileNote"] | null;
                 locked: boolean;
@@ -7034,7 +7070,15 @@ export interface components {
             namespace: string;
             /** @description 服务的环境（空串 = 没报环境；模型那一组为空串） */
             environment: string;
+            /** @description 这段时间调用了几次（当前筛的服务这段时间没调用时也列出，为 0） */
             calls: number;
+            /**
+             * @description 服务那一组里有同名的时这一项靠什么分开（名字唯一、模型那一组为空串）；页面按它标环境或命名空间
+             * @enum {string}
+             */
+            distinguishBy: "" | "environment" | "namespace" | "both";
+            /** @description 当前筛的就是这一项 */
+            selected: boolean;
         };
         GenAIUses: {
             /** @description 筛选下拉：这段时间调过的服务（按命名空间 + 服务分，次数多的在前，不受筛选影响） */
@@ -7274,14 +7318,7 @@ export interface components {
         ConditionList: {
             conditions: components["schemas"]["AlertCondition"][];
             /** @description 新建服务类条件时「看哪个服务」的选项：这个集群最近一小时链路里的服务（条件按链路里的服务名读数），按命名空间、名字排；没有快照时为空数组 */
-            services: {
-                namespace: string;
-                name: string;
-                /** @description 背后的工作负载「类型/名字」（K8s 里的名字，可能与链路名不同）；认不出时为空串 */
-                workload: string;
-                /** @description 这个服务有两个以上环境时的环境选项（空串 = 未标环境，排最后）；只有一个环境时为空数组（不用选，页面不出现环境选择） */
-                environments: string[];
-            }[];
+            services: components["schemas"]["ServiceTargetOption"][];
             options: {
                 metrics: {
                     key: components["schemas"]["ConditionMetric"];
@@ -7868,6 +7905,10 @@ export interface components {
             profileKind?: "cpu" | "heap" | "goroutine";
             /** @description capture_profile：CPU 剖析的秒数（别的种类为 0） */
             seconds?: number;
+            /** @description capture_profile：服务的命名空间（链路里的，可能与 K8s 落点不同；target 是服务背后的 K8s 工作负载）。不带的是加这一项之前建的方案，那时 target.namespace 记的是服务的命名空间 */
+            serviceNamespace?: string;
+            /** @description capture_profile：服务的环境（空串 = 没报环境）；不带 = 不分环境（以前建的方案都是这样） */
+            environment?: string;
         };
         LaneEvidence: {
             /** @description 调查对这一环有结论、但把握低于门槛：why 用规则那句，调查的话只在调查卡里看；其余为 null */
@@ -9473,8 +9514,8 @@ export interface components {
             window: components["schemas"]["DataWindow"];
             /** @description 同一个时间窗、同样筛选条件下按环境的条数（从多到少；没报环境的是 environment 为空串的一项）。页面在有两个以上时给环境筛选；旧版 Agent 时为空 */
             environments: components["schemas"]["LogEnvironmentCount"][];
-            /** @description 同一个时间窗、同样筛选条件下按服务的条数（从多到少，最多 10 个） */
-            services: components["schemas"]["LogServiceCount"][];
+            /** @description 同一个时间窗、同样筛选条件下按（服务，环境）的条数（从多到少，最多 10 行）；同名服务几个环境各一行，distinguishBy 说靠什么分开 */
+            services: components["schemas"]["LogServiceFacet"][];
             /** @description 同一个时间窗、同样筛选条件下按命名空间的条数（从多到少，最多 20 个） */
             namespaces: components["schemas"]["LogNamespaceCount"][];
             /** @description 按级别的原始桶（points 已按桶分好级别，页面画 points） */
@@ -9497,6 +9538,17 @@ export interface components {
         LogNamespaceCount: {
             namespace: string;
             count: number;
+        };
+        LogServiceFacet: {
+            service: string;
+            /** @description 这一行的环境（空串 = 没报环境；旧版 Agent 不分环境，一律空串） */
+            environment: string;
+            count: number;
+            /**
+             * @description 同名的服务在几个环境各一行时靠什么分开（名字唯一为空串；日志分布不分命名空间，只会是 environment）
+             * @enum {string}
+             */
+            distinguishBy: "" | "environment" | "namespace" | "both";
         };
         LogServiceCount: {
             service: string;
@@ -19012,6 +19064,16 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照；错误两页按它统计。结论句说的那段时间在标题的 span 参数里（秒） */
                 since?: components["parameters"]["InsightSince"];
+                /** @description 与柱图的 service 同样筛 */
+                service?: string;
+                /** @description 与柱图的 namespace 同样筛 */
+                namespace?: string;
+                /** @description 与柱图的 level 同样筛 */
+                level?: string;
+                /** @description 与柱图的 query 同样筛（按关键词数要 logs.read，没有时 403） */
+                query?: string;
+                /** @description 与柱图的 env 同样筛（带空值为未标环境；不带 = 全部环境） */
+                env?: string;
             };
             header?: never;
             path?: never;
@@ -19030,6 +19092,15 @@ export interface operations {
             };
             /** @description 参数不对 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 按关键词统计而没有 logs.read */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19628,6 +19699,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitHubRepoListResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listGitHubServiceOptions: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubServiceOptionsResponse"];
+                };
+            };
+            /** @description 缺少 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 服务端错误 */

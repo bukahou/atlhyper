@@ -97,7 +97,15 @@ export default function LogsPage() {
   const rangeParams = uiRangeParams(range);
   const compareOn = service !== "" && can("apm.summary.read") && !!rangeParams.since;
   const compare = useQuery({ ...apmServiceSeriesQuery(clusterId, service, rangeParams), enabled: compareOn && clusterId !== "" });
-  const insight = useQuery(insightQuery("logs", clusterId, "", true, uiRangeParams(range)));
+  // 那句结论与柱图同一组筛选（后端按同一组参数现查，落到同一份缓存）
+  const insightFilter = {
+    ...(search && canSearch ? { query: search } : {}),
+    ...(level ? { level: LEVEL_PARAM[level] } : {}),
+    ...(service ? { service } : {}),
+    ...(namespace ? { namespace } : {}),
+    ...(env !== null ? { env } : {}),
+  };
+  const insight = useQuery(insightQuery("logs", clusterId, "", true, uiRangeParams(range), insightFilter));
   const reset = (fn: () => void) => {
     fn();
     setPinned(null);
@@ -145,6 +153,7 @@ export default function LogsPage() {
         onService={(v) => reset(() => setService(v))}
         onNamespace={(v) => reset(() => setNamespace(v))}
         onEnv={(v) => reset(() => setEnv(v))}
+        onServiceEnv={(svc, v) => reset(() => { setService(svc); setEnv(v); })}
       />
       <LogList query={list} paused={view.pausedAt} waiting={view.waiting} onPause={() => void pause()} onMore={onMore} onResume={() => setPinned(null)} withDate={withDate} />
     </main>

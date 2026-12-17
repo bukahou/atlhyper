@@ -44,3 +44,53 @@ func TestBuildUses_Environment(t *testing.T) {
 		t.Errorf("没报环境：与以前一样一项：%+v %+v", old.Items, old.Services)
 	}
 }
+
+// 服务下拉的显示由后端定：同名服务两个环境靠环境分开、名字唯一的不标；当前筛的那一项标出来；
+// 当前筛的服务这段时间没调用时也列在最后（0 次）
+func TestFilterOptions_DistinguishAndSelected(t *testing.T) {
+	a := row("t1", "worker", "", "POST /a", t0.Add(time.Hour), 1, 100, 0, 10, 100)
+	b := row("t2", "worker", "", "POST /a", t0.Add(2*time.Hour), 1, 200, 0, 20, 100)
+	c := row("t3", "gateway", "", "POST /b", t0.Add(3*time.Hour), 1, 200, 0, 20, 100)
+	a.Namespace, b.Namespace, c.Namespace = "shop", "shop", "shop"
+	a.Environment, b.Environment = "prod", "dev"
+	calls := []apm.GenAICallRow{a, a, b, c}
+	dev := "dev"
+	services, models := filterOptions(calls, model.GenAIUsesFilter{Namespace: "shop", Service: "worker", Env: &dev})
+	want := []model.GenAIFilterOption{
+		{Name: "worker", Namespace: "shop", Environment: "prod", Calls: 2, DistinguishBy: model.DistinguishEnvironment},
+		{Name: "gateway", Namespace: "shop", Calls: 1},
+		{Name: "worker", Namespace: "shop", Environment: "dev", Calls: 1, DistinguishBy: model.DistinguishEnvironment, Selected: true},
+	}
+	if len(services) != len(want) {
+		t.Fatalf("%+v", services)
+	}
+	for i := range want {
+		if services[i] != want[i] {
+			t.Errorf("第 %d 项：%+v want %+v", i, services[i], want[i])
+		}
+	}
+	for _, m := range models {
+		if m.Selected || m.DistinguishBy != "" {
+			t.Errorf("没筛模型：%+v", m)
+		}
+	}
+
+	// 筛的服务这段时间没调用：列在最后、0 次、标为当前
+	services, _ = filterOptions(calls, model.GenAIUsesFilter{Namespace: "jobs", Service: "batch"})
+	last := services[len(services)-1]
+	if last != (model.GenAIFilterOption{Name: "batch", Namespace: "jobs", Selected: true}) {
+		t.Errorf("没调用的当前服务：%+v", services)
+	}
+	// 筛选没带环境（旧链接）：任一环境的第一项标为当前，不另加
+	services, _ = filterOptions(calls, model.GenAIUsesFilter{Namespace: "shop", Service: "worker"})
+	if len(services) != 3 || !services[0].Selected || services[2].Selected {
+		t.Errorf("不带环境：%+v", services)
+	}
+	// 不筛：都不标
+	services, _ = filterOptions(calls, model.GenAIUsesFilter{})
+	for _, o := range services {
+		if o.Selected {
+			t.Errorf("不筛：%+v", o)
+		}
+	}
+}

@@ -11,6 +11,8 @@ export const aiAppsJa: typeof aiAppsZh = {
   filterModel: "モデル",
   allServices: "すべてのサービス",
   allModels: "すべてのモデル",
+  option: "{name}（{calls}）",
+  optionTagged: "{name} · {tag}（{calls}）",
   stats: {
     calls: "呼び出し回数",
     callsUnit: "回",

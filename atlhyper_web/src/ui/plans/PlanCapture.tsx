@@ -30,8 +30,8 @@ export function CaptureResult({ plan }: { plan: ActionPlan }) {
   return (
     <div className="row wrap">
       <span className="grow">{r.locked ? <span className="mut2">{c.locked}</span> : r.note ? noteText(r.note) : null}</span>
-      {plan.change.service && r.profileId && (
-        <Btn small href={paths.serviceProfile(plan.change.target.namespace, plan.change.service, r.profileId)}>
+      {r.service && r.profileId && (
+        <Btn small href={paths.serviceProfile(r.namespace, r.service, r.profileId, r.environment)}>
           {c.view}
         </Btn>
       )}

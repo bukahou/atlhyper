@@ -15,9 +15,11 @@ export interface ProfileService {
   clusterId: string;
   namespace: string;
   service: string;
+  /** 页面选的环境（空串 = 未标环境）；不带 = 不分环境（后端按环境列时，加环境之前抓的也列出） */
+  env?: string;
 }
 
-const params = (s: ProfileService) => ({ cluster_id: s.clusterId, namespace: s.namespace, service: s.service });
+const params = (s: ProfileService) => ({ cluster_id: s.clusterId, namespace: s.namespace, service: s.service, ...(s.env !== undefined ? { env: s.env } : {}) });
 
 export async function getProfileTargets(s: ProfileService, signal?: AbortSignal): Promise<ProfileTargets> {
   return (await get<ProfileTargets>("/api/v2/profiles/targets", params(s), signal)).data;

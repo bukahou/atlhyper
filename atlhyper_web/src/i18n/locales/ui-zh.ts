@@ -812,6 +812,12 @@ export const uiZh = {
     invalid: "格式要是「命名空间/名称」，小写字母、数字和 -",
     duplicate: "已经有了",
     tooMany: "最多 {max} 个",
+    // 环境：这个服务有几个环境时才出现；不选 = 各环境都算（与以前一样）
+    envLabel: "环境",
+    envAny: "各环境都算",
+    envHint: "这个服务有几个环境：选一个只对它；不选 = 各环境都算",
+    serviceWithEnv: "{ref}（{env}）",
+    remove: "去掉 {ref}",
     saved: "已保存",
     disconnectTitle: "断开 GitHub",
     disconnectBody: "断开后，AtlHyper 调查时就看不到代码和提交了。仓库对应的服务会保留，重新连接后继续用。",

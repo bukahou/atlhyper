@@ -172,12 +172,13 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params.SubAction = command.LogsHistogram
-	params.Service, params.Namespace, params.Level = q.Get("service"), q.Get("namespace"), q.Get("level")
-	params.Scope, params.Query = q.Get("scope"), q.Get("query")
+	filter := model.LogsFilter{Service: q.Get("service"), Namespace: q.Get("namespace"), Level: q.Get("level"), Query: q.Get("query")}
 	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
 		env := q.Get("env")
-		params.Env = &env
+		filter.Env = &env
 	}
+	applyLogsFilter(&params, filter)
+	params.Scope = q.Get("scope")
 	if err := params.Validate(); err != nil {
 		writeInvalidQuery(w, err.Error())
 		return
@@ -190,7 +191,9 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	}
 	var view struct {
 		logmodel.HistogramResult
-		Window model.DataWindow `json:"window"`
+		// Services 盖过 Agent 给的那一项：按（服务，环境）一行，带上同名时靠什么分开
+		Services []model.LogServiceFacet `json:"services"`
+		Window   model.DataWindow        `json:"window"`
 	}
 	if err := json.Unmarshal(raw, &view.HistogramResult); err != nil {
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的柱图无法解析")
@@ -199,11 +202,17 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	if view.Environments == nil {
 		view.Environments = []logmodel.EnvironmentCount{} // 旧版 Agent 不带：没有环境选项
 	}
+	view.Services = model.LogServiceFacetsOf(view.HistogramResult.Services)
 	view.Window = dataWindowOf(params.TimeWindow, time.Now())
 	if params.Since == "" && params.StartTime == "" {
 		view.Window = model.WindowLast(minutes, time.Now()) // 都没给：默认的 15 分钟
 	}
 	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": view})
+}
+
+// applyLogsFilter 柱图的筛选条件写进指令：柱图与日志页那句结论走这同一处（参数相同，落到同一份缓存）
+func applyLogsFilter(p *command.QueryLogsParams, f model.LogsFilter) {
+	p.Service, p.Namespace, p.Level, p.Query, p.Env = f.Service, f.Namespace, f.Level, f.Query, f.Env
 }
 
 // histogramWindow 柱图（与日志页那句结论）的时间窗：since 换成分钟数（超过上限按上限），给了起止时刻时照用；

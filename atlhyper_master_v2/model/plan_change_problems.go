@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"AtlHyper/model_v3/command"
 )
 
 // 改动这一层的不合格类别（参数这一层的见 command.Problem*）
 const (
+	ChangeProblemTooLong     = "too_long"     // capture_profile 的服务命名空间、环境超过上限
 	ChangeProblemTargetKind  = "target_kind"  // 这类对象不能做这种改动（或对象类型不认得）
 	ChangeProblemUnknownKind = "unknown_kind" // 不认得的改动类型
 	ChangeProblemNotForKind  = "not_for_kind" // 这种改动不带的字段带了（rollback_image 只带 container；只有 capture_profile 带 service 等四项）
@@ -44,8 +46,8 @@ func (c PlanChange) Problems() []command.Problem {
 	if c.Kind == ChangeCaptureProfile {
 		return append(problems, c.captureProblems()...)
 	}
-	if c.Service != "" || c.Pod != "" || c.ProfileKind != "" || c.Seconds != 0 {
-		problems = append(problems, command.Problem{Code: ChangeProblemNotForKind, Err: errors.New("service、pod、profileKind、seconds 只有 capture_profile 用")})
+	if c.Service != "" || c.Pod != "" || c.ProfileKind != "" || c.Seconds != 0 || c.ServiceNamespace != nil || c.Environment != nil {
+		problems = append(problems, command.Problem{Code: ChangeProblemNotForKind, Err: fmt.Errorf("%s 只有 capture_profile 用", strings.Join(CaptureProfileFields, "、"))})
 	}
 	action, params, err := c.Command()
 	if err != nil {
@@ -65,8 +67,12 @@ func (c PlanChange) Problems() []command.Problem {
 	return problems
 }
 
-// maxServiceName 服务（链路名）名字的上限
-const maxServiceName = 253
+// maxServiceName 服务（链路名）名字的上限；服务命名空间与环境的上限与网关参数、Agent 指令的一致
+const (
+	maxServiceName        = 253
+	maxServiceNamespace   = 253
+	maxServiceEnvironment = 128
+)
 
 // captureProblems 抓剖析：要给服务（链路名）、种类在名单里且秒数合规（与 Agent 执行前同一套）；不带改动类的字段。
 // 对象是三种工作负载之一（开头已查），Pod 可空（批准时再选）
@@ -82,6 +88,12 @@ func (c PlanChange) captureProblems() []command.Problem {
 				problems = append(problems, p)
 			}
 		}
+	}
+	if c.ServiceNamespace != nil && len(*c.ServiceNamespace) > maxServiceNamespace {
+		problems = append(problems, command.Problem{Field: "serviceNamespace", Code: ChangeProblemTooLong, Err: fmt.Errorf("serviceNamespace 不超过 %d 个字符", maxServiceNamespace)})
+	}
+	if c.Environment != nil && len(*c.Environment) > maxServiceEnvironment {
+		problems = append(problems, command.Problem{Field: "environment", Code: ChangeProblemTooLong, Err: fmt.Errorf("environment 不超过 %d 个字符", maxServiceEnvironment)})
 	}
 	if err := (command.CaptureProfileParams{Kind: c.ProfileKind, Seconds: c.Seconds}).Validate(); err != nil {
 		problems = append(problems, command.Problem{Field: "profileKind", Code: ChangeProblemProfileKind, Value: c.ProfileKind, Err: err})
