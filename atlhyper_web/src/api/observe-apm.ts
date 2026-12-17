@@ -26,6 +26,8 @@ export function getTracesList(
   clusterId: string,
   params?: TraceTimeRangeQuery & {
     service?: string;
+    namespace?: string;
+    env?: string;
     operation?: string;
     min_duration?: string;
     max_duration?: string;

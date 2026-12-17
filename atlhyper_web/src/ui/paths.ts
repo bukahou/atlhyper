@@ -30,9 +30,14 @@ export const paths = {
   incident: (id: string, lane?: string) => ui(`/incidents/${encodeURIComponent(id)}${lane ? `?lane=${encodeURIComponent(lane)}` : ""}`),
   services: () => ui("/services"),
   serviceMap: () => ui("/services/map"),
-  /** 服务详情；tab 不给时是概览 */
-  service: (namespace: string, name: string, tab?: ServiceTab) =>
-    ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}${tab && tab !== "overview" ? `?tab=${tab}` : ""}`),
+  /** 服务详情；tab 不给时是概览；env 给了时看这个环境（空串 = 未标环境），不给时后端按这个服务有几个环境定 */
+  service: (namespace: string, name: string, tab?: ServiceTab, env?: string) => {
+    const q = new URLSearchParams();
+    if (tab && tab !== "overview") q.set("tab", tab);
+    if (env !== undefined) q.set("env", env);
+    const qs = q.toString();
+    return ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}${qs ? `?${qs}` : ""}`);
+  },
   /** 服务详情的剖析页签，直接打开某一次剖析 */
   serviceProfile: (namespace: string, name: string, profileId: string) =>
     ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}?tab=profiles&profile=${encodeURIComponent(profileId)}`),

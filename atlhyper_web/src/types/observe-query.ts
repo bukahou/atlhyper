@@ -6,6 +6,10 @@ import type { CorrelationMode } from "@/types/model/apm";
 /** 链路列表的筛选条件 */
 export interface TraceFilter {
   service?: string;
+  /** 与 service 一起用：只要这个命名空间里的（两个命名空间里同名的服务分开） */
+  namespace?: string;
+  /** 与 service 一起用：只要这个环境的；空串 = 未标环境，不给 = 全部环境 */
+  env?: string;
   operation?: string;
   minDurationMs?: number;
   limit?: number;

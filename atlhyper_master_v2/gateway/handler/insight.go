@@ -97,9 +97,14 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 			return
 		}
+		env, ok := envParam(r)
+		if !ok {
+			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
+			return
+		}
 		req := insight.Request{
 			Scope: scope, ClusterID: clusterID, Key: r.URL.Query().Get("key"), From: rng.from, To: rng.to,
-			Window: r.URL.Query().Get("window"), Service: r.URL.Query().Get("service"), ErrorClass: r.URL.Query().Get("class"),
+			Window: r.URL.Query().Get("window"), Service: r.URL.Query().Get("service"), ErrorClass: r.URL.Query().Get("class"), Env: env,
 		}
 		if h.windowed(scope, rng) {
 			var werr error

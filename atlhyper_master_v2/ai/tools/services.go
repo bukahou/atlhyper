@@ -60,7 +60,7 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				if err != nil {
 					return "", err
 				}
-				detail, err := d.Services.GetServiceDetail(ctx, clusterID, p.Namespace, p.Name, win)
+				detail, err := d.Services.GetServiceDetail(ctx, clusterID, p.Namespace, p.Name, win, nil)
 				if err != nil {
 					return "", fmt.Errorf("读服务详情失败: %w", err)
 				}

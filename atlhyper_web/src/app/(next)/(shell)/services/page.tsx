@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * 服务列表（/services）：命名空间标签（个数由后端给）、列表 / 依赖图切换、全部服务（按影响排序），
- * 下面另列没有链路数据的服务（命名空间标签同样筛它）。
+ * 服务列表（/services）：命名空间标签与环境标签（个数由后端给；有两个以上环境时才出环境标签）、列表 / 依赖图切换、
+ * 全部服务（一行 = 命名空间 + 服务名 + 环境，按影响排序），下面另列没有链路数据的服务（命名空间标签同样筛它）。
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -32,7 +32,10 @@ export default function ServicesPage() {
   const query = useQuery(serviceRowsQuery(clusterId, uiRangeParams(range)));
   const insight = useQuery(insightQuery("services", clusterId, "", true, uiRangeParams(range)));
   const [ns, setNs] = useState("");
+  // null = 全部环境；空串 = 未标环境
+  const [env, setEnv] = useState<string | null>(null);
   const total = query.data?.items.length ?? 0;
+  const envFacets = query.data?.facets.environments ?? [];
   return (
     <main className="content">
       <PageHeader
@@ -49,6 +52,18 @@ export default function ServicesPage() {
                 {f.name} <b>{f.count}</b>
               </Chip>
             ))}
+            {envFacets.length > 1 && (
+              <span className="row wrap" role="group" aria-label={s.env.switchLabel}>
+                <Chip on={env === null} onClick={() => setEnv(null)}>
+                  {s.env.all}
+                </Chip>
+                {envFacets.map((f) => (
+                  <Chip key={`env:${f.name}`} on={env === f.name} onClick={() => setEnv(f.name)}>
+                    {f.name || s.env.unlabeled} <b>{f.count}</b>
+                  </Chip>
+                ))}
+              </span>
+            )}
             <span className="seg">
               <UiLink href={paths.services()} className="on">
                 <Icon name="list" />
@@ -70,7 +85,7 @@ export default function ServicesPage() {
       >
         <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.empty}>
           {(d) => {
-            const rows = ns ? d.items.filter((r) => r.namespace === ns) : d.items;
+            const rows = d.items.filter((r) => (!ns || r.namespace === ns) && (env === null || r.environment === env));
             return rows.length === 0 ? <div className="empty">{s.noMatch}</div> : <ServicesTable rows={rows} />;
           }}
         </QueryBlock>

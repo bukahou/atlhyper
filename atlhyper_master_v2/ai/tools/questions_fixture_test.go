@@ -177,7 +177,7 @@ func (p fixturePages) ListNodeMetricsViews(context.Context, string) ([]model.Nod
 func (p fixturePages) GetInfraSummary(context.Context, string) (*model.InfraSummary, error) {
 	return &model.InfraSummary{}, nil
 }
-func (p fixturePages) GetServiceDetail(_ context.Context, _, ns, name string, _ *model.APMWindow) (*model.ServiceDetailView, error) {
+func (p fixturePages) GetServiceDetail(_ context.Context, _, ns, name string, _ *model.APMWindow, _ *string) (*model.ServiceDetailView, error) {
 	if ns != p.f.service.Service.Namespace || name != p.f.service.Service.Name {
 		return nil, nil
 	}

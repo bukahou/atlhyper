@@ -10,8 +10,8 @@ import (
 
 // ServicesSource 服务三页的数据：就是这三页自己显示的视图（结论与页面同一份数，不会说岔）
 type ServicesSource interface {
-	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceListView, error)
-	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error)
+	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error)
+	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow, env *string) (*model.ServiceDetailView, error)
 	GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error)
 }
 
@@ -20,7 +20,7 @@ func bad(st model.ViewStatus) bool { return st.Tone == model.ToneCrit || st.Tone
 // buildServices 服务列表：几个不正常、最要紧的是谁；都正常时说最忙与最慢的。
 // 网关按页面的时间窗现查过时（req.APM）与页面同一份数，否则用快照（apm.SnapshotWindow）
 func buildServices(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
-	v, err := src.ListServiceRows(ctx, req.ClusterID, req.APM)
+	v, err := src.ListServiceRows(ctx, req.ClusterID, req.APM, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +97,7 @@ func buildService(ctx context.Context, src ServicesSource, req Request) (*model.
 	if !ok || k.namespace == "" {
 		return nil, ErrNotFound
 	}
-	d, err := src.GetServiceDetail(ctx, req.ClusterID, k.namespace, k.name, req.APM)
+	d, err := src.GetServiceDetail(ctx, req.ClusterID, k.namespace, k.name, req.APM, req.Env)
 	if err != nil {
 		return nil, err
 	}

@@ -41,7 +41,7 @@ func (h *ObserveHandler) FetchAPMWindow(r *http.Request, clusterID string, want 
 		minutes := int(apm.SnapshotWindow.Minutes())
 		sw, sttl = &command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}, cacheTTLForMinutes(minutes)
 	}
-	series, err := h.apmSeries(r.Context(), clusterID, *sw, sttl, want.Service, want.Namespace)
+	series, err := h.apmSeries(r.Context(), clusterID, *sw, sttl, want.Service, want.Namespace, want.Env)
 	if err != nil {
 		return nil, err
 	}
@@ -71,8 +71,8 @@ func dataWindowOf(w command.TimeWindow, now time.Time) model.DataWindow {
 func (h *ObserveHandler) APMQuerier() apmwindow.Querier { return h.queries }
 
 // apmSeries 一个时间窗的分桶曲线：给了服务时只查它（服务详情），否则查各服务的（服务列表）
-func (h *ObserveHandler) apmSeries(ctx context.Context, clusterID string, window command.TimeWindow, ttl time.Duration, service, namespace string) ([]cluster.APMServiceTimeSeries, error) {
-	series, truncated, err := apmwindow.Series(ctx, h.queries, clusterID, window, ttl, service, namespace)
+func (h *ObserveHandler) apmSeries(ctx context.Context, clusterID string, window command.TimeWindow, ttl time.Duration, service, namespace string, env *string) ([]cluster.APMServiceTimeSeries, error) {
+	series, truncated, err := apmwindow.Series(ctx, h.queries, clusterID, window, ttl, service, namespace, env)
 	if err != nil {
 		return nil, windowError(err)
 	}

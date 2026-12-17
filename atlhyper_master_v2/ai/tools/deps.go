@@ -128,7 +128,7 @@ type NodeMetricsReader interface {
 
 // ServiceDetailReader 服务详情页（service.Query 满足）；win 为 nil = 快照覆盖的默认窗口
 type ServiceDetailReader interface {
-	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error)
+	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow, env *string) (*model.ServiceDetailView, error)
 }
 
 // IncidentReader 事件页的读接口（service.Query 满足：列表与详情带查询层补的条件名、处理人、复盘状态）

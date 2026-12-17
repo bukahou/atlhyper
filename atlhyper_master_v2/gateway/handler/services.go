@@ -10,8 +10,8 @@ import (
 
 // serviceListReader 只用这两个方法（service.Query 满足）
 type serviceListReader interface {
-	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceListView, error)
-	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error)
+	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error)
+	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow, env *string) (*model.ServiceDetailView, error)
 	GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error)
 }
 
@@ -32,11 +32,26 @@ type APMWindowFetcher interface {
 	FetchAPMWindow(r *http.Request, clusterID string, want APMRequest) (*model.APMWindow, error)
 }
 
-// APMRequest 这一页要哪些：Detail 另查接口统计；Series 查同一个时间窗的分桶曲线（Service 非空时只查这个服务的）
+// APMRequest 这一页要哪些：Detail 另查接口统计；Series 查同一个时间窗的分桶曲线（Service 非空时只查这个服务的，
+// Env 非 nil 时只查这个环境的）
 type APMRequest struct {
 	Detail             bool
 	Series             bool
 	Service, Namespace string
+	Env                *string
+}
+
+// maxEnvParamLen env 参数的长度上限（与 Agent 指令的上限一致）
+const maxEnvParamLen = 128
+
+// envParam 查询参数 env：不带 = nil（全部环境）；带了（含空值 env=，表示未标环境）= 指向它。超长时 ok 为假
+func envParam(r *http.Request) (env *string, ok bool) {
+	q := r.URL.Query()
+	if !q.Has("env") {
+		return nil, true
+	}
+	v := q.Get("env")
+	return &v, len(v) <= maxEnvParamLen
 }
 
 // WindowError 按时间窗查询失败：状态码、原因代码与一句说明（不含 Agent 原文）
@@ -73,11 +88,16 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
 		return
 	}
+	env, ok := envParam(r)
+	if !ok {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
+		return
+	}
 	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Series: true})
 	if !ok {
 		return
 	}
-	out, err := h.svc.ListServiceRows(r.Context(), clusterID, win)
+	out, err := h.svc.ListServiceRows(r.Context(), clusterID, win, env)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取服务列表失败")
 		return
@@ -96,11 +116,16 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要带 cluster_id、命名空间与服务名")
 		return
 	}
-	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Detail: true, Series: true, Service: name, Namespace: ns})
+	env, ok := envParam(r)
+	if !ok {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
+		return
+	}
+	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Detail: true, Series: true, Service: name, Namespace: ns, Env: env})
 	if !ok {
 		return
 	}
-	out, err := h.svc.GetServiceDetail(r.Context(), clusterID, ns, name, win)
+	out, err := h.svc.GetServiceDetail(r.Context(), clusterID, ns, name, win, env)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取服务详情失败")
 		return

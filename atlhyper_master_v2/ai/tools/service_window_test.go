@@ -16,7 +16,7 @@ import (
 // windowPage 服务详情页那一份：给了时间窗时用窗口里的服务统计（与真实的查询层同一个约定）
 type windowPage struct{ got *model.APMWindow }
 
-func (p *windowPage) GetServiceDetail(_ context.Context, _, ns, name string, win *model.APMWindow) (*model.ServiceDetailView, error) {
+func (p *windowPage) GetServiceDetail(_ context.Context, _, ns, name string, win *model.APMWindow, _ *string) (*model.ServiceDetailView, error) {
 	p.got = win
 	v := &model.ServiceDetailView{Service: model.ServiceRow{Name: name, Namespace: ns, P95Ms: 57.78}}
 	if win != nil {

@@ -48,7 +48,7 @@ func renamedSnap() *cluster.ClusterSnapshot {
 
 // 服务详情按对应规则找工作负载：链路名与 K8s 名不同也能取到标题的类型与就绪数、配置、K8s 事件
 func TestServiceDetail_WorkloadByServiceRule(t *testing.T) {
-	d := serviceDetail(renamedSnap(), "c1", "shop", "gateway-dev", nil)
+	d := serviceDetail(renamedSnap(), "c1", "shop", "gateway-dev", nil, nil)
 	if d == nil {
 		t.Fatal("链路里有的服务应当找到")
 	}
@@ -63,7 +63,7 @@ func TestServiceDetail_WorkloadByServiceRule(t *testing.T) {
 
 // 服务列表：链路里的服务与「没有链路数据的服务」按对应规则去重，同一个服务只出现一次
 func TestServiceListView_UntracedDedupByRule(t *testing.T) {
-	v := serviceListView(renamedSnap(), nil, nil)
+	v := serviceListView(renamedSnap(), nil, nil, nil)
 	for _, r := range v.Untraced {
 		if r.Namespace == "shop" && r.Name == "gateway" {
 			t.Errorf("K8s Service gateway 与链路里的 gateway-dev 是同一个服务，不再另列一行：%+v", v.Untraced)
@@ -81,7 +81,7 @@ func TestServiceStatus_ByServiceRule(t *testing.T) {
 	risks := map[string]*aiops.EntityRisk{traceKey: {EntityKey: traceKey, EntityType: "service", RFinal: 0.5, RiskLevel: "medium"}}
 	snap := renamedSnap()
 
-	v := serviceListView(snap, risks, nil)
+	v := serviceListView(snap, risks, nil, nil)
 	for _, r := range v.Items {
 		if r.Name == "gateway-dev" && (r.Status.Tone != model.ToneWarn || r.Status.Code != model.ServiceAffected) {
 			t.Errorf("链路名那一行：%+v", r.Status)
@@ -96,7 +96,7 @@ func TestServiceStatus_ByServiceRule(t *testing.T) {
 			t.Errorf("依赖图节点同样：%+v", n.Status)
 		}
 	}
-	d := serviceDetail(snap, "c1", "shop", "gateway-dev", newServiceRiskIndex(snap, risks).of("shop", "gateway-dev"))
+	d := serviceDetail(snap, "c1", "shop", "gateway-dev", newServiceRiskIndex(snap, risks).of("shop", "gateway-dev"), nil)
 	if d == nil || d.Service.Status.Code != model.ServiceAffected {
 		t.Errorf("服务详情同样：%+v", d)
 	}
@@ -106,7 +106,7 @@ func TestServiceStatus_ByServiceRule(t *testing.T) {
 	idle.OTel.APMServices = idle.OTel.APMServices[1:]
 	idle.OTel.ServiceWorkloads = []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-dev", Workload: "gateway"}}
 	found := false
-	for _, r := range serviceListView(idle, risks, nil).Untraced {
+	for _, r := range serviceListView(idle, risks, nil, nil).Untraced {
 		if r.Namespace == "shop" && r.Name == "gateway" {
 			found = true
 			if r.Status.Code != model.ServiceAffected {
@@ -162,7 +162,7 @@ func TestIncidentRoots_ByServiceRule(t *testing.T) {
 	if id := byK8sName.idOf(snap, "shop", "gateway-dev"); id != "inc-2" {
 		t.Errorf("源头是 K8s Service gateway：落到 gateway-dev，得到 %q", id)
 	}
-	v := serviceListView(snap, nil, byWorkload)
+	v := serviceListView(snap, nil, byWorkload, nil)
 	for _, r := range v.Items {
 		if r.Name == "gateway-dev" && r.IncidentID != "inc-1" {
 			t.Errorf("列表行标源头：%+v", r)
@@ -187,7 +187,7 @@ func (f fakeSLOTargets) GetSLOTargets(context.Context, string) ([]model.SLOTarge
 func TestServiceDetail_LatencyTargetByServiceRule(t *testing.T) {
 	q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": renamedSnap()}}, nil)
 	q.sloTargets = fakeSLOTargets{{Host: "api.example.com", P95LatencyTarget: 300}}
-	d, err := q.GetServiceDetail(context.Background(), "c1", "shop", "gateway-dev", nil)
+	d, err := q.GetServiceDetail(context.Background(), "c1", "shop", "gateway-dev", nil, nil)
 	if err != nil || d == nil {
 		t.Fatalf("%v %v", d, err)
 	}
@@ -205,14 +205,14 @@ func TestServiceDetail_LatencyTargetByServiceRule(t *testing.T) {
 func TestServiceDetail_IdleTracedService(t *testing.T) {
 	snap := renamedSnap()
 	snap.OTel = &cluster.OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-dev", Workload: "gateway"}}}
-	d := serviceDetail(snap, "c1", "shop", "gateway-dev", nil)
+	d := serviceDetail(snap, "c1", "shop", "gateway-dev", nil, nil)
 	if d == nil {
 		t.Fatal("最近 7 天见过的链路名应当能打开")
 	}
 	if d.Service.Traced || d.Workload == nil || d.Workload.Name != "gateway" || d.Service.Pods == nil || d.Service.Pods.Total != 1 {
 		t.Errorf("没有链路数据的样子，工作负载与 Pod 照样认：%+v %+v", d.Service, d.Workload)
 	}
-	if serviceDetail(snap, "c1", "shop", "never-seen", nil) != nil {
+	if serviceDetail(snap, "c1", "shop", "never-seen", nil, nil) != nil {
 		t.Error("没见过的名字照旧找不到")
 	}
 }

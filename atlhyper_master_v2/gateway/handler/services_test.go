@@ -21,11 +21,11 @@ func (f fakeServiceList) GetServiceMap(context.Context, string, *model.APMWindow
 	return f.graph, nil
 }
 
-func (f fakeServiceList) ListServiceRows(context.Context, string, *model.APMWindow) (*model.ServiceListView, error) {
+func (f fakeServiceList) ListServiceRows(context.Context, string, *model.APMWindow, *string) (*model.ServiceListView, error) {
 	return f.out, nil
 }
 
-func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string, _ *model.APMWindow) (*model.ServiceDetailView, error) {
+func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string, _ *model.APMWindow, _ *string) (*model.ServiceDetailView, error) {
 	if f.detail == nil || f.detail.Service.Namespace != ns || f.detail.Service.Name != name {
 		return nil, nil
 	}
@@ -41,7 +41,8 @@ func TestServices_Responses(t *testing.T) {
 			{Name: "batch", Namespace: "ops", Traced: true, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, AlsoServices: []string{}}},
 		Untraced: []model.ServiceRow{{Name: "controller", Namespace: "ops", Pods: &model.ServicePods{Ready: 1, Total: 1},
 			Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, AlsoServices: []string{"controller-metrics"}}},
-		Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{{Name: "shop", Count: 1}, {Name: "ops", Count: 1}}},
+		Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{{Name: "shop", Count: 1}, {Name: "ops", Count: 1}},
+			Environments: []model.EnvironmentFacet{{Name: "dev", Count: 1}, {Name: "", Count: 1}}},
 	}
 	for name, c := range map[string]struct {
 		query string
@@ -65,6 +66,7 @@ func TestServices_Responses(t *testing.T) {
 
 func TestServiceDetail_Responses(t *testing.T) {
 	d := &model.ServiceDetailView{
+		Environments:  []model.ServiceEnvironment{{Name: "dev", Current: true}},
 		LatencyTarget: &model.ServiceLatencyTarget{Host: "shop.example.com", P95Ms: 300},
 		Abnormal:      []model.ServiceAbnormalMetric{{Metric: "apm_error_rate", Unit: "pct", Current: 5, Baseline: 0.1}},
 		Ranges:        []model.ServiceMetricRange{{Metric: "apm_error_rate", Unit: "pct", Baseline: 0.1, Low: 0, High: 0.4, Samples: 500, LearnAfter: 100}},
@@ -139,7 +141,7 @@ type windowList struct {
 	got *model.APMWindow
 }
 
-func (f *windowList) ListServiceRows(_ context.Context, _ string, win *model.APMWindow) (*model.ServiceListView, error) {
+func (f *windowList) ListServiceRows(_ context.Context, _ string, win *model.APMWindow, _ *string) (*model.ServiceListView, error) {
 	f.got = win
 	return &model.ServiceListView{Items: []model.ServiceRow{}}, nil
 }
@@ -170,3 +172,22 @@ func TestServicesList_FollowsWindow(t *testing.T) {
 }
 
 func int64Ptr(v int64) *int64 { return &v }
+
+// env 参数：不带 = 全部环境（nil）；带空值 = 未标环境；超长不认
+func TestEnvParam(t *testing.T) {
+	get := func(q string) (*string, bool) {
+		return envParam(httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?cluster_id=c1"+q, nil))
+	}
+	if env, ok := get(""); env != nil || !ok {
+		t.Errorf("不带：%v %v", env, ok)
+	}
+	if env, ok := get("&env="); env == nil || *env != "" || !ok {
+		t.Errorf("带空值：%v %v", env, ok)
+	}
+	if env, ok := get("&env=prod"); env == nil || *env != "prod" || !ok {
+		t.Errorf("带值：%v %v", env, ok)
+	}
+	if _, ok := get("&env=" + strings.Repeat("x", maxEnvParamLen+1)); ok {
+		t.Error("超长应当不认")
+	}
+}

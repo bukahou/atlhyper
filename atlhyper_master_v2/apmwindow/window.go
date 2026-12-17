@@ -92,15 +92,19 @@ func Fetch(ctx context.Context, q Querier, clusterID string, w command.TimeWindo
 	return win, nil
 }
 
-// Series 一个时间窗的分桶曲线：给了服务时只查它（服务详情），否则查各服务的（服务列表）；truncated = 行数到了上限
-func Series(ctx context.Context, q Querier, clusterID string, w command.TimeWindow, ttl time.Duration, service, namespace string) (series []cluster.APMServiceTimeSeries, truncated bool, err error) {
+// Series 一个时间窗的分桶曲线：给了服务时只查它（服务详情；env 非 nil 时只查这个环境的），否则查各服务的（服务列表）；
+// truncated = 行数到了上限
+func Series(ctx context.Context, q Querier, clusterID string, w command.TimeWindow, ttl time.Duration, service, namespace string, env *string) (series []cluster.APMServiceTimeSeries, truncated bool, err error) {
 	if service != "" {
 		var one apm.ServiceTimeSeries
-		p := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: service, Namespace: namespace, TimeWindow: w}
+		p := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: service, Namespace: namespace, Env: env, TimeWindow: w}
 		if err := into(ctx, q, clusterID, p, ttl, &one); err != nil {
 			return nil, false, err
 		}
 		one.Service, one.Namespace = service, namespace
+		if env != nil {
+			one.Environment = *env
+		}
 		return model.ServiceSeriesOf([]apm.ServiceTimeSeries{one}), false, nil
 	}
 	var all apm.ServicesTimeSeries

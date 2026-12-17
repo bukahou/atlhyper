@@ -50,7 +50,7 @@ func TestServiceListView(t *testing.T) {
 		aiops.EntityKey("shop", "service", "checkout"): {RiskLevel: "high", RFinal: 0.8, Signals: []aiops.RiskSignal{{}}},
 		aiops.EntityKey("shop", "service", "busy"):     {RiskLevel: "healthy", RFinal: 0.1},
 	}
-	got := serviceListView(snap, risks, incidentRoots{{id: "inc-9", namespace: "shop", service: "checkout"}})
+	got := serviceListView(snap, risks, incidentRoots{{id: "inc-9", namespace: "shop", service: "checkout"}}, nil)
 	order := []string{}
 	for _, r := range got.Items {
 		order = append(order, r.Name)
@@ -117,7 +117,7 @@ func TestServiceListView_Untraced(t *testing.T) {
 		Pods:     []cluster.Pod{pod("ops", "x-1", true), pod("ops", "x-2", false), pod("argo", "x-1", true), pod("argo", "x-2", false)},
 		OTel:     &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", RPS: 1, SpanCount: 1, SuccessRate: 1}}},
 	}
-	got := serviceListView(snap, nil, nil)
+	got := serviceListView(snap, nil, nil, nil)
 	if len(got.Items) != 1 || got.Items[0].Name != "checkout" {
 		t.Fatalf("链路里的服务照旧：%+v", got.Items)
 	}
@@ -138,20 +138,20 @@ func TestServiceListView_Untraced(t *testing.T) {
 
 func TestServicesQuery_NoTraceData(t *testing.T) {
 	q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": {}}}, nil)
-	v, err := q.ListServiceRows(t.Context(), "c1", nil)
+	v, err := q.ListServiceRows(t.Context(), "c1", nil, nil)
 	if err != nil || v == nil || len(v.Items) != 0 || v.Items == nil || v.Facets.Namespaces == nil || v.Untraced == nil {
 		t.Errorf("有快照但没有链路数据：空列表，不是 nil：%+v %v", v, err)
 	}
 	withSvc := &cluster.ClusterSnapshot{Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "controller"}, Selector: map[string]string{"app": "c"}}}}
 	q2 := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": withSvc}}, nil)
-	if d, err := q2.GetServiceDetail(t.Context(), "c1", "ops", "controller", nil); err != nil || d == nil || d.Service.Traced {
+	if d, err := q2.GetServiceDetail(t.Context(), "c1", "ops", "controller", nil, nil); err != nil || d == nil || d.Service.Traced {
 		t.Errorf("快照里完全没有链路数据时，有同名 Service 的详情照样能取：%+v %v", d, err)
 	}
 	m, err := q.GetServiceMap(t.Context(), "c1", nil)
 	if err != nil || m == nil || len(m.Nodes) != 0 || m.Nodes == nil || m.Edges == nil {
 		t.Errorf("有快照但没有拓扑：空图：%+v %v", m, err)
 	}
-	if v, _ := q.ListServiceRows(t.Context(), "nope", nil); v != nil {
+	if v, _ := q.ListServiceRows(t.Context(), "nope", nil, nil); v != nil {
 		t.Error("没有快照时返回 nil")
 	}
 }
@@ -172,7 +172,7 @@ func TestServiceListView_UntracedMergedByWorkload(t *testing.T) {
 		StatefulSets: []cluster.StatefulSet{{Summary: cluster.StatefulSetSummary{Namespace: "ops", Name: "collector"}}},
 		OTel:         &cluster.OTelSnapshot{},
 	}
-	got := serviceListView(snap, nil, nil).Untraced
+	got := serviceListView(snap, nil, nil, nil).Untraced
 	if len(got) != 2 {
 		t.Fatalf("同一个工作负载的 3 个 Service 并成一行，另一个照列：%+v", got)
 	}

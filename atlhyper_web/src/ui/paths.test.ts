@@ -47,3 +47,12 @@ describe("带时间段跳到错误页、链路页", () => {
     expect(paths.errors("a b")).toBe("/errors?service=a+b");
   });
 });
+
+describe("paths.service", () => {
+  it("页签与环境：不给环境时不带 env；给空串是未标环境", () => {
+    expect(paths.service("shop", "checkout")).toBe("/services/shop/checkout");
+    expect(paths.service("shop", "checkout", "runtime")).toBe("/services/shop/checkout?tab=runtime");
+    expect(paths.service("shop", "checkout", undefined, "prod")).toBe("/services/shop/checkout?env=prod");
+    expect(paths.service("shop", "checkout", "operations", "")).toBe("/services/shop/checkout?tab=operations&env=");
+  });
+});

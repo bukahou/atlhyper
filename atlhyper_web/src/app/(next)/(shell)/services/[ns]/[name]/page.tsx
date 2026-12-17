@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * 服务详情（/services/{namespace}/{name}?tab=）：标题与状态、页签（概览、接口、运行时、K8s 事件、配置），
+ * 服务详情（/services/{namespace}/{name}?tab=&env=）：标题与状态、环境、页签（概览、接口、运行时、K8s 事件、配置），
  * 整页数据来自一个详情接口；最近的变更按同名工作负载取。没有链路数据的服务标题旁标出来，链路那几块显示各自的空状态。
+ * 没带 env 而这个服务有几个环境时，后端不合在一起算（environmentRequired），页面先让人在标题里选环境。
  */
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -31,6 +32,7 @@ import { ServiceRuntimeTab } from "./_parts/ServiceRuntime";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { ServiceAbnormal } from "./_parts/ServiceAbnormal";
 import { ServiceSlowTraces } from "./_parts/ServiceSlowTraces";
+import { ServiceEnvironments } from "./_parts/ServiceEnvironments";
 import { AskButton } from "@/ui/ask/AskButton";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
@@ -43,13 +45,16 @@ export default function ServiceDetailPage() {
   const ns = decodeURIComponent(params.ns ?? "");
   const name = decodeURIComponent(params.name ?? "");
   const router = useRouter();
-  const raw = useSearchParams().get("tab");
+  const search = useSearchParams();
+  const raw = search.get("tab");
   const tab: ServiceTab = SERVICE_TABS.includes(raw as ServiceTab) ? (raw as ServiceTab) : "overview";
+  // 带了 env（含空值 = 未标环境）才按环境看；不带时后端定
+  const env = search.has("env") ? (search.get("env") ?? "") : undefined;
   useCrumbs([{ label: s.crumb, href: paths.services() }, { label: name }]);
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
-  const query = useQuery(serviceDetailQuery(clusterId, ns, name, uiRangeParams(range)));
-  const insight = useQuery(insightQuery("service", clusterId, `${ns}/${name}`, true, uiRangeParams(range)));
+  const query = useQuery(serviceDetailQuery(clusterId, ns, name, uiRangeParams(range), env));
+  const insight = useQuery(insightQuery("service", clusterId, `${ns}/${name}`, true, uiRangeParams(range), env !== undefined ? { env } : undefined));
   const detail = query.data;
   const status = detail?.service.status;
   const w = detail?.workload;
@@ -62,6 +67,7 @@ export default function ServiceDetailPage() {
       {status && <Pill tone={toneOf(status.tone)}>{s.status[status.code] ?? status.code}</Pill>}
       {detail && !detail.service.traced && <Tag>{s.untraced.tag}</Tag>}
       <Tag line>{ns}</Tag>
+      {detail && <ServiceEnvironments detail={detail} tab={tab} />}
       {w && <Tag line>{fill(d.workloadTag, { kind: t.ui.resources.kinds[w.kind] ?? w.kind, ready: w.ready, desired: w.desired })}</Tag>}
     </span>
   );
@@ -82,7 +88,7 @@ export default function ServiceDetailPage() {
       <Tabs
         className="c12"
         value={tab}
-        onChange={(next) => router.replace(paths.service(ns, name, next), { scroll: false })}
+        onChange={(next) => router.replace(paths.service(ns, name, next, env), { scroll: false })}
         tabs={[
           { value: "overview", label: d.tabs.overview },
           { value: "operations", label: d.tabs.operations, count: detail?.operations.length },
@@ -104,6 +110,10 @@ export default function ServiceDetailPage() {
           <QueryBlock query={query} requireCluster>
             {() => null}
           </QueryBlock>
+        </Card>
+      ) : detail.environmentRequired ? (
+        <Card className="c12">
+          <Empty>{s.env.required}</Empty>
         </Card>
       ) : (
         <ServiceBody detail={detail} tab={tab} />
@@ -134,7 +144,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
       <ServicePodResources namespace={ns} workload={v.workload} />
       <ServiceCalls callers={v.callers} callees={v.callees} unresolved={v.calleesUnresolved} truncated={v.callsTruncated} entryHosts={v.entryHosts} />
       <ServiceOperations operations={v.operations} limit={5} className="c7" />
-      <ServiceSlowTraces service={v.service.name} />
+      <ServiceSlowTraces service={v.service.name} namespace={ns} env={v.service.environment} />
       <Card title={d.changes} className="c5" pad>
         {v.workload ? (
           <RecentChanges target={{ kind: v.workload.kind, namespace: ns, name: v.workload.name }} title={false} />

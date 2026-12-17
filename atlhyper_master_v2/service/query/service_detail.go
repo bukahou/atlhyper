@@ -20,8 +20,9 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// GetServiceDetail 一个服务的详情；没有快照，或链路里（含最近 7 天见过的）没有、也没有同名带选择器的 K8s Service 时返回 (nil, nil)
-func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error) {
+// GetServiceDetail 一个服务的详情；没有快照，或链路里（含最近 7 天见过的）没有、也没有同名带选择器的 K8s Service 时返回 (nil, nil)。
+// env 为 nil = 没指定环境：只有一个环境时就用它，有几个时 EnvironmentRequired（链路那几部分不合在一起算）；指向一个值 = 看这个环境（空串 = 未标环境）
+func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow, env *string) (*model.ServiceDetailView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return nil, err
@@ -37,7 +38,7 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 		}
 		risk = newServiceRiskIndex(snap, risks).of(namespace, name)
 	}
-	out := serviceDetail(snap, clusterID, namespace, name, risk)
+	out := serviceDetail(snap, clusterID, namespace, name, risk, env)
 	if out != nil {
 		out.EntryHosts = entryHostsOf(snap, snap.BackendKeysOf(namespace, name))
 	}
@@ -70,17 +71,13 @@ func (q *ServicesQuery) ServiceUsualRanges(_ context.Context, clusterID, namespa
 	return metricRanges(q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name))), nil
 }
 
-func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, risk *aiops.EntityRisk) *model.ServiceDetailView {
+func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, risk *aiops.EntityRisk, env *string) *model.ServiceDetailView {
 	otel := snap.OTel
 	if otel == nil {
 		otel = &cluster.OTelSnapshot{}
 	}
-	var a *apm.APMService
-	for i := range otel.APMServices {
-		if otel.APMServices[i].Namespace == ns && otel.APMServices[i].Name == name {
-			a = &otel.APMServices[i]
-		}
-	}
+	pick := pickServiceEnvironment(otel.APMServices, ns, name, env)
+	a := pick.row
 	var svc *cluster.Service
 	for i := range snap.Services {
 		if snap.Services[i].Summary.Namespace == ns && snap.Services[i].Summary.Name == name {
@@ -92,13 +89,15 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 		return nil
 	}
 	var ts *cluster.APMServiceTimeSeries
-	for i := range otel.APMTimeSeries {
-		if otel.APMTimeSeries[i].Namespace == ns && otel.APMTimeSeries[i].ServiceName == name {
-			ts = &otel.APMTimeSeries[i]
-		}
+	if !pick.required {
+		ts = detailSeriesOf(otel.APMTimeSeries, ns, name, pick.env)
 	}
+	row := serviceRow(ns, name, a, ts, servicePods(snap, ns, name), risk)
+	row.Environment = pick.env
 	out := &model.ServiceDetailView{
-		Service:    serviceRow(ns, name, a, ts, servicePods(snap, ns, name), risk),
+		Service:             row,
+		Environments:        pick.environments,
+		EnvironmentRequired: pick.required,
 		Series:     detailSeries(ts),
 		Operations: []model.ServiceOperation{},
 		Callers:    []model.ServiceCall{},
@@ -108,9 +107,9 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 		Callees:    []model.ServiceCall{},
 		Events:     []model.EventLog{},
 	}
-	// 接口统计只按服务名记（不带命名空间）：链路里没有它时不取，免得拿到别的命名空间里同名服务的
+	// 接口统计按（命名空间，服务名，环境）取；旧版 Agent 的行不带命名空间，只按服务名记：链路里没有它时不取，免得拿到别的命名空间里同名服务的
 	if a != nil {
-		out.Operations = serviceOperations(otel.APMOperations, name)
+		out.Operations = serviceOperations(apm.OperationsOf(otel.APMOperations, name, apm.ServiceScope{Namespace: ns, Env: &pick.env}))
 	}
 	// 调用关系两头都带命名空间（callgraph）：被调方没起来、这段时间没有它自己的段时，调用方记的照样列出
 	out.Callers, out.Callees, out.CalleesUnresolved, out.CallsTruncated = serviceCalls(callgraph.Build(snap, otel.APMTopology), ns+"/"+name)
@@ -121,6 +120,67 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 		out.Events = convert.EventLogs(eventsAbout(snap.Events, ns, refs), clusterID)
 	}
 	return out
+}
+
+// servicePick 详情看的是哪个环境
+type servicePick struct {
+	row          *apm.APMService // 这个环境的统计；这段时间没有请求或要先选环境时为 nil
+	env          string          // 看的环境（空串 = 未标环境）
+	required     bool            // 没指定环境而有几个环境：先选
+	environments []model.ServiceEnvironment
+}
+
+// pickServiceEnvironment 同一个（命名空间，服务名）的几行里挑详情看的那一行（规则见 GetServiceDetail）
+func pickServiceEnvironment(rows []apm.APMService, ns, name string, env *string) servicePick {
+	var p servicePick
+	var mine []*apm.APMService
+	for i := range rows {
+		if rows[i].Namespace == ns && rows[i].Name == name {
+			mine = append(mine, &rows[i])
+		}
+	}
+	switch {
+	case env != nil:
+		p.env = *env
+	case len(mine) == 1:
+		p.env = mine[0].Environment
+	case len(mine) > 1:
+		p.required = true
+	}
+	names := map[string]bool{}
+	for _, r := range mine {
+		names[r.Environment] = true
+		if !p.required && r.Environment == p.env {
+			p.row = r
+		}
+	}
+	if env != nil {
+		names[*env] = true
+	}
+	p.environments = make([]model.ServiceEnvironment, 0, len(names))
+	for n := range names {
+		p.environments = append(p.environments, model.ServiceEnvironment{Name: n, Current: !p.required && n == p.env})
+	}
+	sort.Slice(p.environments, func(i, j int) bool {
+		a, b := p.environments[i].Name, p.environments[j].Name
+		if (a == "") != (b == "") {
+			return b == ""
+		}
+		return a < b
+	})
+	return p
+}
+
+// detailSeriesOf 详情的曲线：快照里按（命名空间，服务名，环境）对上的那条；按时间窗只查这个服务的那一条
+// （单个服务的查询给了环境时已按环境筛；没给环境时这个服务只有一个环境）
+func detailSeriesOf(all []cluster.APMServiceTimeSeries, ns, name, env string) *cluster.APMServiceTimeSeries {
+	if ts := seriesByRef(all)[apm.ServiceRef{Namespace: ns, Name: name, Environment: env}]; ts != nil {
+		return ts
+	}
+	if len(all) == 1 && all[0].Namespace == ns && all[0].ServiceName == name && all[0].StepSeconds > 0 {
+		return &all[0]
+	}
+	return nil
 }
 
 // detailSeries 三张图的曲线：按窗口查的分桶曲线整段给（点数由 Agent 随范围定）；快照的汇聚曲线取最近 60 个点
@@ -144,12 +204,9 @@ func detailSeries(ts *cluster.APMServiceTimeSeries) model.ServiceDetailSeries {
 	return s
 }
 
-func serviceOperations(ops []apm.OperationStats, service string) []model.ServiceOperation {
+func serviceOperations(ops []apm.OperationStats) []model.ServiceOperation {
 	out := []model.ServiceOperation{}
 	for _, o := range ops {
-		if o.ServiceName != service {
-			continue
-		}
 		out = append(out, model.ServiceOperation{Name: o.OperationName, RPS: o.RPS, ErrorPct: round2((1 - o.SuccessRate) * 100), P50Ms: o.P50Ms, P95Ms: o.P95Ms, P99Ms: o.P99Ms})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].P95Ms > out[j].P95Ms })

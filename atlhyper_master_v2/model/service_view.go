@@ -35,6 +35,9 @@ type ServiceListView struct {
 type ServiceRow struct {
 	Name      string `json:"name"`
 	Namespace string `json:"namespace"`
+	// Environment 环境（deployment.environment.name，旧名 deployment.environment）；空串 = 未标环境。
+	// 同一个服务在几个环境里有数据时列表上是几行；没有链路数据的服务为空串
+	Environment string `json:"environment"`
 	// Traced 有没有链路数据；没有时请求量、错误率、延迟都是 0，曲线为空
 	Traced   bool    `json:"traced"`
 	RPS      float64 `json:"rps"`
@@ -61,7 +64,22 @@ type ServiceSeries struct {
 
 // ServiceFacets 列表顶上的筛选标签与个数
 type ServiceFacets struct {
+	// Namespaces 只数所选环境里的行（没选环境时数全部）
 	Namespaces []NamespaceFacet `json:"namespaces"`
+	// Environments 全部行按环境数（name 为空串 = 未标环境），按个数从多到少、同数按名字，未标环境排最后
+	Environments []EnvironmentFacet `json:"environments"`
+}
+
+// EnvironmentFacet 一个环境里有几行服务
+type EnvironmentFacet struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// ServiceEnvironment 这个服务在所选时段里有数据的一个环境（name 为空串 = 未标环境）；current = 详情显示的是它
+type ServiceEnvironment struct {
+	Name    string `json:"name"`
+	Current bool   `json:"current"`
 }
 
 // NamespaceFacet 一个命名空间里有几个服务
@@ -73,6 +91,10 @@ type NamespaceFacet struct {
 // ServiceDetailView 一个服务的详情（GET /api/v2/observe/services/{namespace}/{name}）
 type ServiceDetailView struct {
 	Service ServiceRow `json:"service"`
+	// Environments 同一个（命名空间，服务名）在所选时段里有数据的环境（按名字排，未标环境排最后；请求里指定了、但这段时间没有数据的也列上）
+	Environments []ServiceEnvironment `json:"environments"`
+	// EnvironmentRequired 没指定环境而这个服务有几个环境：链路那几部分（统计、曲线、接口）不合在一起算、为空，页面先让人选环境
+	EnvironmentRequired bool `json:"environmentRequired"`
 	// Workload 服务的 Deployment / StatefulSet / DaemonSet（按 ClusterSnapshot.ResolveService 认，Name 是 K8s 里的名字）；认不出时为 null
 	Workload *ServiceWorkload    `json:"workload"`
 	Series   ServiceDetailSeries `json:"series"`

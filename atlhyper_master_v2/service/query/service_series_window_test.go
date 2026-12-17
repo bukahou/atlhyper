@@ -26,7 +26,7 @@ func TestServiceSeries_FollowWindow(t *testing.T) {
 	}
 	win := &model.APMWindow{Series: []cluster.APMServiceTimeSeries{{ServiceName: "checkout", Namespace: "shop", StepSeconds: 3600, Points: week}}}
 
-	list := serviceListView(withAPMWindow(snap, win), nil, nil)
+	list := serviceListView(withAPMWindow(snap, win), nil, nil, nil)
 	if len(list.Items) != 1 {
 		t.Fatalf("列表：%+v", list)
 	}
@@ -37,7 +37,7 @@ func TestServiceSeries_FollowWindow(t *testing.T) {
 		t.Errorf("列表给出曲线的桶长：%d", list.SeriesStepSeconds)
 	}
 
-	d := serviceDetail(withAPMWindow(snap, win), "c1", "shop", "checkout", nil)
+	d := serviceDetail(withAPMWindow(snap, win), "c1", "shop", "checkout", nil, nil)
 	if d == nil {
 		t.Fatal("详情")
 	}
