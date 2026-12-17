@@ -86,7 +86,7 @@ func TestBuildFromSnapshot_ServiceEnvironments(t *testing.T) {
 func TestBuildFromSnapshot_LegacyAgentKeysUnchanged(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{
 		Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout"}, Selector: map[string]string{"app": "checkout"}}},
-		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-1"}, Labels: map[string]string{"app": "checkout"}}},
+		Pods:     []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-1"}, Labels: map[string]string{"app": "checkout"}}},
 		OTel: &cluster.OTelSnapshot{
 			APMServices: []apm.APMService{{Namespace: "shop", Name: "gateway"}, {Namespace: "shop", Name: "checkout"}},
 			APMTopology: &apm.Topology{
@@ -110,5 +110,36 @@ func TestBuildFromSnapshot_LegacyAgentKeysUnchanged(t *testing.T) {
 	}
 	if calls != 1 || selects != 1 {
 		t.Errorf("calls=%d selects=%d", calls, selects)
+	}
+}
+
+// 换键之前缓存的调用边（端点是不带环境的旧键）：新图里同一个（命名空间，服务名）只有一个带环境的实体时换到它上面补，
+// 旧键不作为没有数据的实体留在图里
+func TestCorrelatorCache_RekeysLegacyServiceEdges(t *testing.T) {
+	c := NewCorrelator()
+	old := aiops.NewDependencyGraph("c1")
+	old.AddNode("shop/service/gateway", "service", "shop", "gateway", nil)
+	old.AddNode("shop/service/checkout", "service", "shop", "checkout", nil)
+	old.AddEdge("shop/service/gateway", "shop/service/checkout", "calls", 1)
+	old.RebuildIndex()
+	c.Update("c1", old)
+
+	next := aiops.NewDependencyGraph("c1") // 这一轮没流量、没有调用边，两端换成了带环境的键
+	next.AddNode("shop/service/gateway@dev", "service", "shop", "gateway", nil)
+	next.AddNode("shop/service/checkout@dev", "service", "shop", "checkout", nil)
+	next.RebuildIndex()
+	c.Update("c1", next)
+	g := c.GetGraph("c1")
+	if g.Nodes["shop/service/gateway"] != nil || g.Nodes["shop/service/checkout"] != nil {
+		t.Errorf("旧键不应留在图里：%v", serviceKeysOf(g))
+	}
+	found := false
+	for _, e := range g.Edges {
+		if e.Type == "calls" && e.From == "shop/service/gateway@dev" && e.To == "shop/service/checkout@dev" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("缓存的调用边换到新键上：%+v", g.Edges)
 	}
 }

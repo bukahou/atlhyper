@@ -521,17 +521,29 @@ func (r *aiopsIncidentRepo) TopRootCauses(ctx context.Context, clusterID string,
 	return result, rows.Err()
 }
 
-// ListByEntity 查询某个集群里与指定实体相关的事件：主体是它，或成员实体里有它
-func (r *aiopsIncidentRepo) ListByEntity(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*database.AIOpsIncident, error) {
+// ListByEntity 查询某个集群里与指定实体相关的事件：主体是其中一个键，或成员实体里有其中一个键
+// （几个键 = 同一个实体的几种写法，如服务实体键带环境时加上去掉环境的旧键）；没有键时为空
+func (r *aiopsIncidentRepo) ListByEntity(ctx context.Context, clusterID string, entityKeys []string, since time.Time) ([]*database.AIOpsIncident, error) {
+	if len(entityKeys) == 0 {
+		return nil, nil
+	}
 	sinceStr := database.Stamp(since)
+	in := strings.TrimSuffix(strings.Repeat("?,", len(entityKeys)), ",")
+	args := []any{clusterID, sinceStr}
+	for _, k := range entityKeys {
+		args = append(args, k)
+	}
+	for _, k := range entityKeys {
+		args = append(args, k)
+	}
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT `+r.dialect.IncidentColumns("i.")+`
 		FROM aiops_incidents i
 		WHERE i.cluster_id = ? AND i.started_at >= ?
-			AND (i.subject = ? OR EXISTS (
-				SELECT 1 FROM aiops_incident_entities e WHERE e.incident_id = i.id AND e.entity_key = ?))
+			AND (i.subject IN (`+in+`) OR EXISTS (
+				SELECT 1 FROM aiops_incident_entities e WHERE e.incident_id = i.id AND e.entity_key IN (`+in+`)))
 		ORDER BY i.started_at DESC`,
-		clusterID, sinceStr, entityKey, entityKey)
+		args...)
 	if err != nil {
 		return nil, err
 	}

@@ -35,18 +35,20 @@ var log = logger.Module("AIOps")
 // engine AIOps 引擎实现
 // 同时实现 statemachine.TransitionHandler 接口
 type engine struct {
-	store         datahub.Store
-	corr          *correlator.Correlator
-	stateManager  *baseline.StateManager
-	scorer        *risk.Scorer
-	sm            *statemachine.StateMachine
-	incidentStore *incident.Store
-	graphRepo     database.AIOpsGraphRepository
-	graphSaver    *graphSnapshotSaver // Start 时创建
-	riskRepo      database.AIOpsRiskHistoryRepository
-	riskHistory   *riskHistoryRecorder // Start 时创建；riskRepo 为 nil 时不记
-	sloRepo       database.SLORepository
-	detectors     detector.Gate // 自带检测的开关；nil = 全开
+	store        datahub.Store
+	corr         *correlator.Correlator
+	stateManager *baseline.StateManager
+	// legacyServices 服务实体键带上环境之前开的事件接着在旧键上走（service_key_change.go）
+	legacyServices legacyServiceSubjects
+	scorer         *risk.Scorer
+	sm             *statemachine.StateMachine
+	incidentStore  *incident.Store
+	graphRepo      database.AIOpsGraphRepository
+	graphSaver     *graphSnapshotSaver // Start 时创建
+	riskRepo       database.AIOpsRiskHistoryRepository
+	riskHistory    *riskHistoryRecorder // Start 时创建；riskRepo 为 nil 时不记
+	sloRepo        database.SLORepository
+	detectors      detector.Gate // 自带检测的开关；nil = 全开
 
 	// 事件进行中累计证据的节流（同一事件每分钟最多一次）
 	signalThrottle signalThrottle
@@ -245,8 +247,10 @@ func (e *engine) evaluateSubjects(
 	downs []nodedown.Episode,
 ) {
 	subjects := subject.ResolveSubjects(snap)
+	relearning := e.legacyServices.alias(clusterID, entityRisks, subjects, e.sm, e.stateManager, e.clockNow())
 	subjectRisks := subject.AggregateBySubject(entityRisks, subjects)
 	ev.attach(subjectRisks, subjects)
+	markRelearning(subjectRisks, relearning)
 	overlayNodeDowns(subjectRisks, snap, downs)
 	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
 	now := time.Now()

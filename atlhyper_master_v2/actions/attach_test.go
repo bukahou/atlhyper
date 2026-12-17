@@ -14,8 +14,12 @@ type fakeEntityIncidents struct {
 	byKey map[string][]*database.AIOpsIncident
 }
 
-func (f *fakeEntityIncidents) ListByEntity(_ context.Context, _, entityKey string, _ time.Time) ([]*database.AIOpsIncident, error) {
-	return f.byKey[entityKey], nil
+func (f *fakeEntityIncidents) ListByEntity(_ context.Context, _ string, entityKeys []string, _ time.Time) ([]*database.AIOpsIncident, error) {
+	var out []*database.AIOpsIncident
+	for _, k := range entityKeys {
+		out = append(out, f.byKey[k]...)
+	}
+	return out, nil
 }
 
 // 一起事件的调查报告

@@ -16,6 +16,9 @@ type SubjectEvidence struct {
 	FreshRFinal float64
 	// Gaps 主体所依据的来源里这一轮采集断了的（沿用上一份或没采到）；有它时不确认回落（不进恢复观察）
 	Gaps []EvidenceGap
+	// Relearning 主体是实体键换了写法之前开的事件（服务实体键带上环境之前），新键的基线还在从零学：
+	// 学完之前「风险降下来」可能只是基线还判不了，不确认回落（不进恢复观察）；不算采集断了，页面不显示缺口
+	Relearning bool
 }
 
 // EvidenceSource 判断所依据的一路数据：K8s 的取采集器类别名（cluster.StaleKind*），OTel 的见下

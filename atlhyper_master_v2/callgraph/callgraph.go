@@ -36,11 +36,11 @@ type Edge struct {
 	TargetNamespace, TargetName string
 	// SourceEnv / TargetEnv 两端的环境（空 = 未标环境或认不准）
 	SourceEnv, TargetEnv string
-	Kind                        string // KindService / KindDatabase
-	Calls                       int64
-	RPS, AvgMs, P95Ms           float64
-	ErrorRate                   float64 // 0–1
-	TimeSharePct                float64
+	Kind                 string // KindService / KindDatabase
+	Calls                int64
+	RPS, AvgMs, P95Ms    float64
+	ErrorRate            float64 // 0–1
+	TimeSharePct         float64
 	// Basis model.CallBasisCaller / model.CallBasisCallee
 	Basis string
 	// Callee 被调方自己记的，作对照；Basis 为 callee、数据库、被调方没有链路数据时为 nil
@@ -188,8 +188,8 @@ func (e Edge) Tone() model.Tone {
 // callerAgg 调用方对一个已认出的服务的各组之和
 type callerAgg struct {
 	srcNs, srcName, srcEnv, dstNs, dstName, dstEnv string
-	calls, errors                  int64
-	rps, durNs, share, p95         float64
+	calls, errors                                  int64
+	rps, durNs, share, p95                         float64
 }
 
 func (c *callerAgg) edge() Edge {

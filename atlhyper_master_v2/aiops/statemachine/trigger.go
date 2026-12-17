@@ -202,7 +202,7 @@ func conditionSupported(entry *aiops.StateMachineEntry, cond *exitCondition, ris
 		return true
 	}
 	if cond.to == aiops.StateRecovery {
-		return len(risk.Evidence.Gaps) == 0
+		return len(risk.Evidence.Gaps) == 0 && !risk.Evidence.Relearning
 	}
 	fresh := matchExitCondition(entry, risk.Evidence.FreshRFinal, now)
 	return fresh != nil && fresh.to == cond.to
