@@ -46,7 +46,7 @@ func (f *fakeEvidenceAgent) Logs(context.Context, string, string, string, time.T
 
 type fakeProfiles struct{ calls int }
 
-func (f *fakeProfiles) List(context.Context, string, string, string) (*model.ProfileList, error) {
+func (f *fakeProfiles) List(context.Context, string, string, string, *string) (*model.ProfileList, error) {
 	f.calls++
 	return &model.ProfileList{Items: []model.ProfileSummary{{Kind: "goroutine", CapturedAt: "2026-12-03T05:00:00Z"}}}, nil
 }

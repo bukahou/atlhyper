@@ -168,7 +168,7 @@ func (s *Service) repoOf(ctx context.Context, snap *cluster.ClusterSnapshot, q Q
 		parts := strings.SplitN(q.Workload, "/", 3)
 		want = workloadKinds[parts[1]] + "/" + parts[2]
 	}
-	if repos := ReposForService(rows, snap, q.Namespace, q.Service, want); len(repos) > 0 {
+	if repos := ReposForService(rows, snap, q.Namespace, q.Service, q.Env, want); len(repos) > 0 {
 		return repos[0], nil
 	}
 	return "", nil
@@ -183,7 +183,7 @@ func workloadKeysOf(snap *cluster.ClusterSnapshot, q Query) []string {
 	if snap == nil {
 		return nil
 	}
-	if t := snap.ResolveService(q.Namespace, q.Service); t.Workload != "" {
+	if t := snap.ResolveServiceEnv(q.Namespace, q.Service, q.Env); t.Workload != "" {
 		return []string{t.K8sNamespace + "/" + strings.ToLower(t.Kind) + "/" + t.Workload} // 工作负载在落点的 K8s 命名空间里
 	}
 	return workloadsOf(snap, q.Namespace, q.Service)

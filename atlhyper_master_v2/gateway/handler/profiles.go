@@ -31,27 +31,31 @@ func (h *ProfilesHandler) ready(w http.ResponseWriter) bool {
 	return true
 }
 
-// serviceParams cluster_id、namespace、service 都要给
-func serviceParams(w http.ResponseWriter, r *http.Request) (clusterID, namespace, service string, ok bool) {
+// serviceParams cluster_id、namespace、service 都要给；env 可不带（不带 = 不分环境）
+func serviceParams(w http.ResponseWriter, r *http.Request) (clusterID, namespace, service string, env *string, ok bool) {
 	q := r.URL.Query()
 	clusterID, namespace, service = q.Get("cluster_id"), q.Get("namespace"), q.Get("service")
 	if clusterID == "" || namespace == "" || service == "" {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "cluster_id、namespace、service 都要给")
-		return "", "", "", false
+		return "", "", "", nil, false
 	}
-	return clusterID, namespace, service, true
+	if env, ok = envParam(r); !ok {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
+		return "", "", "", nil, false
+	}
+	return clusterID, namespace, service, env, true
 }
 
-// Targets GET /api/v2/profiles/targets?cluster_id&namespace&service
+// Targets GET /api/v2/profiles/targets?cluster_id&namespace&service&env
 func (h *ProfilesHandler) Targets(w http.ResponseWriter, r *http.Request) {
 	if !h.ready(w) {
 		return
 	}
-	clusterID, namespace, service, ok := serviceParams(w, r)
+	clusterID, namespace, service, env, ok := serviceParams(w, r)
 	if !ok {
 		return
 	}
-	t, err := h.svc.Targets(r.Context(), clusterID, namespace, service)
+	t, err := h.svc.Targets(r.Context(), clusterID, namespace, service, env)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "读取能抓的 Pod 失败")
 		return
@@ -59,16 +63,16 @@ func (h *ProfilesHandler) Targets(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, t)
 }
 
-// List GET /api/v2/profiles?cluster_id&namespace&service
+// List GET /api/v2/profiles?cluster_id&namespace&service&env
 func (h *ProfilesHandler) List(w http.ResponseWriter, r *http.Request) {
 	if !h.ready(w) {
 		return
 	}
-	clusterID, namespace, service, ok := serviceParams(w, r)
+	clusterID, namespace, service, env, ok := serviceParams(w, r)
 	if !ok {
 		return
 	}
-	l, err := h.svc.List(r.Context(), clusterID, namespace, service)
+	l, err := h.svc.List(r.Context(), clusterID, namespace, service, env)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "读取剖析列表失败")
 		return

@@ -180,9 +180,15 @@ func TestEnvSplit_LegacyDetail(t *testing.T) {
 	if d.Group.Fingerprint != legacy || d.Group.Count != 8 || d.Group.Environment != "" || len(d.SplitInto) != 2 || d.Regrouped || !d.Group.Known {
 		t.Errorf("旧指纹的详情：%+v splitInto=%+v", d.Group, d.SplitInto)
 	}
+	if d.CodeWindow.Env != nil {
+		t.Errorf("旧指纹（几个环境合起来）找仓库不分环境：%v", *d.CodeWindow.Env)
+	}
 	d, err = s.Detail(ctx, DetailQuery{ClusterID: "c1", Fingerprint: Fingerprint(keyLibProd), From: t0.Add(-time.Hour), To: t0, CanReadContent: true})
 	if err != nil || d.Group.Count != 5 || d.Group.Environment != "prod" || len(d.SplitInto) != 0 {
 		t.Errorf("新指纹的详情只看这一种：%+v %v", d, err)
+	}
+	if d.CodeWindow.Env == nil || *d.CodeWindow.Env != "prod" {
+		t.Errorf("报了环境的按这个环境找仓库：%+v", d.CodeWindow)
 	}
 
 	// 旧那一行过了保留期：按现在分成的几种认

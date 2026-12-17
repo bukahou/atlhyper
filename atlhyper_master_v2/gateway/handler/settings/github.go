@@ -312,7 +312,7 @@ func (h *GitHubHandler) Repos(w http.ResponseWriter, r *http.Request) {
 	}
 	byRepo := make(map[string][]repoServiceRef)
 	for _, s := range services {
-		byRepo[s.Repo] = append(byRepo[s.Repo], repoServiceRef{Namespace: s.Namespace, Name: s.Service})
+		byRepo[s.Repo] = append(byRepo[s.Repo], repoServiceRef{Namespace: s.Namespace, Name: s.Service, Environment: s.Env})
 	}
 
 	commits := h.lastCommits(r.Context(), repos)

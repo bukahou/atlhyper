@@ -3608,6 +3608,8 @@ export interface components {
         RepoServiceRef: {
             namespace: string;
             name: string;
+            /** @description 只对这个环境的服务（空串 = 只对没报环境的）；不带 = 各环境都算（加环境之前的登记都是这样） */
+            environment?: string;
         };
         AboutResponse: {
             master: {
@@ -6335,6 +6337,8 @@ export interface components {
             from: string;
             /** Format: date-time */
             to: string;
+            /** @description 按这个环境找仓库登记（代码改动接口的 env）；没报环境、旧指纹那一种（几个环境合起来）不给，不分环境 */
+            env?: string;
         };
         /** @enum {string} */
         ProfileKind: "cpu" | "heap" | "goroutine";
@@ -6378,6 +6382,8 @@ export interface components {
         ProfileSummary: {
             id: string;
             kind: components["schemas"]["ProfileKind"];
+            /** @description 抓的是哪个环境的服务（空串 = 没报环境）；加环境之前抓的不知道，不给 */
+            environment?: string;
             pod: string;
             seconds: number;
             /** Format: date-time */
@@ -6422,6 +6428,8 @@ export interface components {
             clusterId: string;
             namespace: string;
             service: string;
+            /** @description 服务的环境（空串 = 没报环境）；不带时按快照认（这个服务只有一个环境时就是它，否则记不知道） */
+            environment?: string;
             pod: string;
             kind: components["schemas"]["ProfileKind"];
             /** @description 只有 CPU 用（取 targets 的 cpuSeconds 之一），其余为 0 */
@@ -11991,6 +11999,8 @@ export interface operations {
                 cluster_id: string;
                 namespace: string;
                 service: string;
+                /** @description 这个环境的服务的 Pod（带空值 env= 为未标环境）；不带 = 不分环境 */
+                env?: string;
             };
             header?: never;
             path?: never;
@@ -12024,6 +12034,8 @@ export interface operations {
                 cluster_id: string;
                 namespace: string;
                 service: string;
+                /** @description 只列这个环境的（带空值 env= 为未标环境），加上不知道环境的（加环境之前抓的）；不带 = 不分环境 */
+                env?: string;
             };
             header?: never;
             path?: never;
@@ -12606,6 +12618,8 @@ export interface operations {
                 namespace?: string;
                 /** @description 服务名（链路名或 K8s Service 名，按服务名对应规则认工作负载与仓库）；与 workload 二选一 */
                 service?: string;
+                /** @description 按服务问时这个服务的环境（带空值 env= 为未标环境）：只用对这个环境算数的仓库登记（不带环境的登记各环境都算）；不带 = 不分环境 */
+                env?: string;
                 /** @description 按工作负载问：实体键 命名空间/deployment|statefulset|daemonset/名字（变更时间线里发布的 entity.key）；仓库按服务名对应规则反查。给了时不用 namespace、service */
                 workload?: string;
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */

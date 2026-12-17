@@ -57,3 +57,26 @@ func TestRepoServices_ReplaceIsAtomic(t *testing.T) {
 		t.Errorf("写入失败后应保留旧的一组，got %+v", got)
 	}
 }
+
+// 登记可带环境：同一个仓库同一个服务按环境登记几次各一行，读回环境原样（nil = 各环境都算、空串 = 只对没报环境的）
+func TestRepoServices_Env(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	dev, none := "dev", ""
+	in := []database.RepoService{{Namespace: "shop", Service: "checkout", Env: &dev}, {Namespace: "shop", Service: "checkout"}, {Namespace: "shop", Service: "checkout", Env: &none}}
+	if err := db.RepoServices.Replace(ctx, "example-org/shop", in); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.RepoServices.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []database.RepoService{
+		{Repo: "example-org/shop", Namespace: "shop", Service: "checkout"},
+		{Repo: "example-org/shop", Namespace: "shop", Service: "checkout", Env: &none},
+		{Repo: "example-org/shop", Namespace: "shop", Service: "checkout", Env: &dev},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+}

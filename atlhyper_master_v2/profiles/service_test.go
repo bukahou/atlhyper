@@ -51,7 +51,7 @@ func (m *memProfiles) GetByRequester(_ context.Context, requestedBy string) (*da
 	}
 	return out, nil
 }
-func (m *memProfiles) ListByService(_ context.Context, _, _, service string, _ int) ([]*database.Profile, error) {
+func (m *memProfiles) ListByService(_ context.Context, _, _, service string, _ *string, _ int) ([]*database.Profile, error) {
 	out := []*database.Profile{}
 	for _, r := range m.rows {
 		if r.Service == service {
@@ -83,14 +83,14 @@ func shopSnapshot() *cluster.ClusterSnapshot {
 func TestTargets(t *testing.T) {
 	s := NewProfileService(&memProfiles{}, &fakeCommands{}, fakeSnaps{shopSnapshot()}, testClassifier)
 	ctx := context.Background()
-	got, _ := s.Targets(ctx, "c1", "shop", "checkout")
+	got, _ := s.Targets(ctx, "c1", "shop", "checkout", nil)
 	if !got.Instrumented || len(got.Pods) != 1 || got.Pods[0].Name != "checkout-1" || !got.Pods[0].Ready {
 		t.Errorf("同命名空间、选择器选中、有 pprof 端口：%+v", got)
 	}
-	if got, _ := s.Targets(ctx, "c1", "shop", "cart"); got.Instrumented || got.Reason != "no_pprof_port" {
+	if got, _ := s.Targets(ctx, "c1", "shop", "cart", nil); got.Instrumented || got.Reason != "no_pprof_port" {
 		t.Errorf("没有剖析端口：%+v", got)
 	}
-	if got, _ := s.Targets(ctx, "c1", "shop", "nope"); got.Instrumented || got.Reason != "no_pods" || got.Pods == nil {
+	if got, _ := s.Targets(ctx, "c1", "shop", "nope", nil); got.Instrumented || got.Reason != "no_pods" || got.Pods == nil {
 		t.Errorf("没有这个服务：%+v", got)
 	}
 }
@@ -103,7 +103,7 @@ func TestTargets_IdleRenamedService(t *testing.T) {
 	snap.Pods[0].Summary.OwnerKind, snap.Pods[0].Summary.OwnerName = "ReplicaSet", "checkout-7d"
 	snap.OTel = &cluster.OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "checkout-dev", Workload: "checkout"}}}
 	s := NewProfileService(&memProfiles{}, &fakeCommands{}, fakeSnaps{snap}, testClassifier)
-	if got, _ := s.Targets(context.Background(), "c1", "shop", "checkout-dev"); !got.Instrumented || len(got.Pods) != 1 {
+	if got, _ := s.Targets(context.Background(), "c1", "shop", "checkout-dev", nil); !got.Instrumented || len(got.Pods) != 1 {
 		t.Errorf("认出 checkout-dev 的 Pod：%+v", got)
 	}
 }
@@ -130,7 +130,7 @@ func TestCapture(t *testing.T) {
 	if err != nil || back.Tree.Value != 3 || back.Note == nil {
 		t.Errorf("读回：%+v %v", back, err)
 	}
-	list, _ := s.List(ctx, "c1", "shop", "checkout")
+	list, _ := s.List(ctx, "c1", "shop", "checkout", nil)
 	if len(list.Items) != 1 || list.Items[0].ID != p.ID {
 		t.Errorf("列表：%+v", list)
 	}

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
@@ -28,6 +29,9 @@ const Retention = 30 * 24 * time.Hour
 
 // listLimit 一个服务的列表最多列多少次
 const listLimit = 50
+
+// maxEnvLen 环境名的上限（与告警条件、Agent 指令的环境上限一致）
+const maxEnvLen = 128
 
 // captureMargin 等 Agent 回结果的时间 = 抓取秒数 + Agent 连 Pod 的余量 + 回传的余量
 const captureMargin = 20 * time.Second
@@ -43,10 +47,11 @@ type SnapshotReader interface {
 }
 
 // Profiles 网关用的入口
+// env 是服务的环境：nil = 不分环境（与加环境之前一样）
 type Profiles interface {
-	Targets(ctx context.Context, clusterID, namespace, service string) (*model.ProfileTargets, error)
+	Targets(ctx context.Context, clusterID, namespace, service string, env *string) (*model.ProfileTargets, error)
 	Capture(ctx context.Context, req model.ProfileCaptureRequest, actor string, userID int64) (*model.Profile, error)
-	List(ctx context.Context, clusterID, namespace, service string) (*model.ProfileList, error)
+	List(ctx context.Context, clusterID, namespace, service string, env *string) (*model.ProfileList, error)
 	Get(ctx context.Context, id string) (*model.Profile, error)
 }
 
@@ -66,20 +71,31 @@ func NewProfileService(repo database.ProfileRepository, commands CommandRunner, 
 
 var _ Profiles = (*Service)(nil)
 
-// Targets 一个服务的 Pod（按服务名对应规则 ClusterSnapshot.ServicePods 认）里，容器上有名为 pprof 的端口的
-func (s *Service) Targets(_ context.Context, clusterID, namespace, service string) (*model.ProfileTargets, error) {
-	out := &model.ProfileTargets{Pods: []model.ProfileTargetPod{}, Kinds: command.ProfileKinds, CPUSeconds: command.ProfileCPUSeconds, PortName: command.ProfilePortName}
+// Targets 一个服务的 Pod（按服务名对应规则 ClusterSnapshot.ResolveServiceEnv 认）里，容器上有名为 pprof 的端口的
+func (s *Service) Targets(_ context.Context, clusterID, namespace, service string, env *string) (*model.ProfileTargets, error) {
 	snap, err := s.snaps.GetSnapshot(clusterID)
 	if err != nil {
 		return nil, err
 	}
+	out, _ := targetsOf(snap, namespace, service, env)
+	return out, nil
+}
+
+// targetsOf 见 Targets；另给 Pod 所在的 K8s 命名空间（服务的命名空间可以与它不同，抓取指令按它下发）
+func targetsOf(snap *cluster.ClusterSnapshot, namespace, service string, env *string) (*model.ProfileTargets, string) {
+	out := &model.ProfileTargets{Pods: []model.ProfileTargetPod{}, Kinds: command.ProfileKinds, CPUSeconds: command.ProfileCPUSeconds, PortName: command.ProfilePortName}
 	var pods []*cluster.Pod
+	k8sNs := namespace
 	if snap != nil {
-		pods = snap.ServicePods(namespace, service) // 与服务列表、运行时同一个规则
+		t := snap.ResolveServiceEnv(namespace, service, env) // 与服务列表、运行时同一个规则
+		pods = t.Pods
+		if t.K8sNamespace != "" {
+			k8sNs = t.K8sNamespace
+		}
 	}
 	if len(pods) == 0 {
 		out.Reason = "no_pods"
-		return out, nil
+		return out, k8sNs
 	}
 	for _, p := range pods {
 		if hasProfilePort(p) {
@@ -88,11 +104,23 @@ func (s *Service) Targets(_ context.Context, clusterID, namespace, service strin
 	}
 	if len(out.Pods) == 0 {
 		out.Reason = "no_pprof_port"
-		return out, nil
+		return out, k8sNs
 	}
 	sort.Slice(out.Pods, func(i, j int) bool { return out.Pods[i].Name < out.Pods[j].Name })
 	out.Instrumented = true
-	return out, nil
+	return out, k8sNs
+}
+
+// envOfCapture 存下的环境：请求带了就用它；没带时这个服务在快照的服务清单里只有一个环境就是它，否则不知道（nil）
+func envOfCapture(snap *cluster.ClusterSnapshot, namespace, service string, env *string) *string {
+	if env != nil || snap == nil {
+		return env
+	}
+	if envs := aiops.ServiceKeyIndexOf(snap.OTel).Envs(namespace, service); len(envs) == 1 {
+		e := envs[0]
+		return &e
+	}
+	return nil
 }
 
 func hasProfilePort(p *cluster.Pod) bool {
@@ -129,16 +157,20 @@ func (s *Service) CaptureFor(ctx context.Context, req model.ProfileCaptureReques
 	if req.ClusterID == "" || req.Namespace == "" || req.Service == "" || req.Pod == "" {
 		return nil, fmt.Errorf("%w：集群、命名空间、服务、Pod 都要给", model.ErrProfileInvalid)
 	}
-	targets, err := s.Targets(ctx, req.ClusterID, req.Namespace, req.Service)
+	if req.Environment != nil && len(*req.Environment) > maxEnvLen {
+		return nil, fmt.Errorf("%w：环境名太长", model.ErrProfileInvalid)
+	}
+	snap, err := s.snaps.GetSnapshot(req.ClusterID)
 	if err != nil {
 		return nil, err
 	}
+	targets, k8sNs := targetsOf(snap, req.Namespace, req.Service, req.Environment)
 	if !slices.ContainsFunc(targets.Pods, func(p model.ProfileTargetPod) bool { return p.Name == req.Pod }) {
 		return nil, model.ErrProfileTarget
 	}
 	res, err := s.commands.ExecuteCommandSync(ctx, &model.CreateCommandRequest{
 		ClusterID: req.ClusterID, Action: command.ActionCaptureProfile, TargetKind: "Pod",
-		TargetNamespace: req.Namespace, TargetName: req.Pod, Params: params.ToParams(),
+		TargetNamespace: k8sNs, TargetName: req.Pod, Params: params.ToParams(),
 		Source: command.SourceWeb, UserID: by.UserID, CommandID: by.CommandID, Issuer: by.Issuer, HistorySource: by.HistorySource,
 	}, time.Duration(req.Seconds)*time.Second+captureMargin)
 	if err != nil {
@@ -165,7 +197,7 @@ func (s *Service) CaptureFor(ctx context.Context, req model.ProfileCaptureReques
 		return nil, err
 	}
 	row := &database.Profile{
-		ID: id, ClusterID: req.ClusterID, Namespace: req.Namespace, Service: req.Service, Pod: req.Pod,
+		ID: id, ClusterID: req.ClusterID, Namespace: req.Namespace, Service: req.Service, Env: envOfCapture(snap, req.Namespace, req.Service, req.Environment), Pod: req.Pod,
 		Kind: req.Kind, Seconds: req.Seconds, RequestedBy: by.Requester, CapturedAt: s.now().UTC(),
 		TreeGz: parsed.TreeGz, TopJSON: string(topJSON), SizeBytes: len(parsed.TreeGz),
 	}
@@ -175,9 +207,9 @@ func (s *Service) CaptureFor(ctx context.Context, req model.ProfileCaptureReques
 	return toProfile(row)
 }
 
-// List 一个服务的剖析，新的在前（不带树）
-func (s *Service) List(ctx context.Context, clusterID, namespace, service string) (*model.ProfileList, error) {
-	rows, err := s.repo.ListByService(ctx, clusterID, namespace, service, listLimit)
+// List 一个服务的剖析，新的在前（不带树）；env 给了时只列这个环境的与不知道环境的（加环境之前抓的）
+func (s *Service) List(ctx context.Context, clusterID, namespace, service string, env *string) (*model.ProfileList, error) {
+	rows, err := s.repo.ListByService(ctx, clusterID, namespace, service, env, listLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +253,7 @@ func toSummary(r *database.Profile) (*model.Profile, error) {
 	}
 	return &model.Profile{
 		ProfileSummary: model.ProfileSummary{
-			ID: r.ID, Kind: r.Kind, Pod: r.Pod, Seconds: r.Seconds, CapturedAt: r.CapturedAt.UTC().Format(time.RFC3339),
+			ID: r.ID, Kind: r.Kind, Environment: r.Env, Pod: r.Pod, Seconds: r.Seconds, CapturedAt: r.CapturedAt.UTC().Format(time.RFC3339),
 			RequestedBy: requesterOf(r.RequestedBy), Total: st.Total, Note: st.Note, SizeBytes: r.SizeBytes,
 		},
 		Namespace: r.Namespace, Service: r.Service, Top: st.Top,

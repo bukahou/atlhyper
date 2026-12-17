@@ -31,7 +31,7 @@ type EvidenceAgentReader interface {
 
 // ProfileLister 一个服务的剖析，最近的在前（profiles.Service 满足）
 type ProfileLister interface {
-	List(ctx context.Context, clusterID, namespace, service string) (*model.ProfileList, error)
+	List(ctx context.Context, clusterID, namespace, service string, env *string) (*model.ProfileList, error)
 }
 
 // PlanProfileReader 方案抓到的剖析（按要求者 plan:<方案编号>；profiles.Service 满足）；没有时为 nil
@@ -183,7 +183,11 @@ func (q *AIOpsQuery) latestProfile(ctx context.Context, clusterID string, lane *
 	if !allowed || q.evidence.Profiles == nil {
 		return chain.ProfileSection(nil, nil, allowed)
 	}
-	list, err := q.evidence.Profiles.List(ctx, clusterID, lane.Entity.Namespace, lane.Entity.Name)
+	var env *string // 键里带了环境时只列这个环境的（与不知道环境的旧剖析）；不带时与以前一样不分环境
+	if lane.Entity.Environment != "" {
+		env = &lane.Entity.Environment
+	}
+	list, err := q.evidence.Profiles.List(ctx, clusterID, lane.Entity.Namespace, lane.Entity.Name, env)
 	if err != nil {
 		chainLog.Warn("取证据失败，这一节写查询出错", "what", "profiles", "lane", lane.Entity.Key, "err", err)
 		return chain.ProfileSection(nil, err, true)

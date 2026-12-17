@@ -315,6 +315,8 @@ type ErrorGroupDetail struct {
 type ErrorCodeWindowRange struct {
 	From string `json:"from"`
 	To   string `json:"to"`
+	// Env 按这个环境找仓库登记（代码改动接口的 env）；没报环境、旧指纹那一种不给（不分环境）
+	Env *string `json:"env,omitempty"`
 }
 
 // ErrorFingerprintLen 一种错误的指纹：sha256 十六进制的前 16 位（errorgroups.Fingerprint 算出）

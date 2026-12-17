@@ -46,7 +46,7 @@ type profileProposer interface {
 
 // ProfileTargetReader 一个服务里能抓的 Pod（profiles.Service 满足）
 type ProfileTargetReader interface {
-	Targets(ctx context.Context, clusterID, namespace, service string) (*model.ProfileTargets, error)
+	Targets(ctx context.Context, clusterID, namespace, service string, env *string) (*model.ProfileTargets, error)
 }
 
 // ProfileSuggestDeps 判门槛要的数
@@ -168,7 +168,7 @@ func (s *ProfileSuggester) handle(t aiops.IncidentTransition) {
 		root = t.SubjectKey
 	}
 	for _, svc := range services {
-		targets, err := s.deps.Targets.Targets(ctx, t.ClusterID, svc.namespace, svc.name)
+		targets, err := s.deps.Targets.Targets(ctx, t.ClusterID, svc.namespace, svc.name, svc.env())
 		if err != nil {
 			log.Warn("读能抓的 Pod 失败，这个服务不判", "incident", t.IncidentID, "service", svc.name, "err", err)
 			continue
@@ -216,6 +216,14 @@ func (s *ProfileSuggester) p99(clusterID string, svc serviceRef, snap *cluster.C
 type serviceRef struct{ namespace, name, entityKey string }
 
 func (r serviceRef) key() string { return r.entityKey }
+
+// env 键里带的环境；不带（没报环境，或环境进键之前开的事件）时为 nil：不分环境认 Pod，与以前一样
+func (r serviceRef) env() *string {
+	if id, ok := aiops.ParseServiceKey(r.entityKey); ok && id.Env != "" {
+		return &id.Env
+	}
+	return nil
+}
 
 // slowServices 事件信号里出过延迟类信号的服务（按出现顺序去重）
 func slowServices(signals []*database.AIOpsIncidentSignal) []serviceRef {
