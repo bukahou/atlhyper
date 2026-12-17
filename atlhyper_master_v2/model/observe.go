@@ -16,6 +16,10 @@ const (
 	FreshnessStale FreshnessStatus = "stale"
 	// FreshnessAbsent 从未有过数据（新集群，或该信号未接入）
 	FreshnessAbsent FreshnessStatus = "absent"
+	// FreshnessClockSkew 数据时刻比主控现在还晚、超过容许的时钟偏差：来源时钟异常，不算新鲜
+	FreshnessClockSkew FreshnessStatus = "clock_skew"
+	// FreshnessSilent 超过阈值没有新日志、但链路还在来（有请求）：不是「没有请求」，可能是日志管道断了，也可能是应用本来就少打日志
+	FreshnessSilent FreshnessStatus = "silent"
 )
 
 // SignalFreshnessItem 单个信号的新鲜度

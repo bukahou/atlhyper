@@ -4047,10 +4047,10 @@ export interface components {
             data: components["schemas"]["FreshnessResponse"];
         };
         /**
-         * @description live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据
+         * @description live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据；clock_skew 数据时刻比主控现在还晚一分钟以上（来源时钟异常，不算新鲜）；silent 只用于日志：超时但链路还在来（有请求，可能是日志管道断了，也可能是本来就少打日志）
          * @enum {string}
          */
-        FreshnessStatus: "live" | "idle" | "stale" | "absent";
+        FreshnessStatus: "live" | "idle" | "stale" | "absent" | "clock_skew" | "silent";
         FreshnessResponse: {
             /** @description 指标、链路、日志都还留着的最早时间（RFC 3339）；更早的已过保留期。查不到为 null */
             earliestAt: string | null;
