@@ -3,6 +3,7 @@
 package aiops
 
 import (
+	"AtlHyper/model_v3/cluster"
 	"strings"
 
 	"AtlHyper/model_v3/apm"
@@ -32,16 +33,17 @@ func EntityKey(namespace, entityType, name string) string {
 	return namespace + "/" + entityType + "/" + name
 }
 
-// ServiceEntityNames K8s Service（键「命名空间/名字」）→ 它的服务实体用的名字（链路里的服务名），只含两者不同的；
-// 由 cluster.ClusterSnapshot.TracedServiceNames 给出。nil 或空表示不合并：每个 K8s Service 按自己的名字成实体
-type ServiceEntityNames map[string]string
+// ServiceEntityNames K8s Service（键「K8s 命名空间/名字」）→ 它的服务实体是链路里的哪个服务（命名空间，服务名，环境），
+// 只含与 K8s Service 的命名空间或名字不同的；由 cluster.ClusterSnapshot.TracedServiceNames 给出（按 K8s 落点反查）。
+// nil 或空表示不合并：每个 K8s Service 按自己的命名空间与名字成实体
+type ServiceEntityNames map[string]cluster.TracedIdentity
 
-// NameOf 这个 K8s Service 的服务实体用的名字：并到链路名上的给链路名，否则就是它自己
-func (n ServiceEntityNames) NameOf(namespace, k8sService string) string {
-	if name, ok := n[namespace+"/"+k8sService]; ok {
-		return name
+// IdentityOf 这个 K8s Service 的服务实体是谁：并到链路服务上的给那个服务，否则就是它自己（命名空间、名字，环境不知道）
+func (n ServiceEntityNames) IdentityOf(k8sNamespace, k8sService string) ServiceID {
+	if id, ok := n[k8sNamespace+"/"+k8sService]; ok {
+		return ServiceID{Namespace: id.Namespace, Name: id.Name, Env: id.Env}
 	}
-	return k8sService
+	return ServiceID{Namespace: k8sNamespace, Name: k8sService}
 }
 
 // ClusterScope 集群级对象（节点等）在实体键里占命名空间位置的占位

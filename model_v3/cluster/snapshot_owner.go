@@ -144,12 +144,43 @@ func (s *ClusterSnapshot) placementOf(namespace, name string, env *string) servi
 	if len(p.workloads) > 0 {
 		return p // 最近的服务列表里标了的为准（刚改过工作负载时记下的是旧的）
 	}
-	for i := range s.OTel.ServiceWorkloads {
-		if w := &s.OTel.ServiceWorkloads[i]; w.Namespace == namespace && w.Service == name {
-			addWorkload("Deployment", w.Workload)
+	// 闲下来的服务按记下的对应：给了环境时先认那个环境的行，没有再认不带环境的（应用报环境之前记下的）；
+	// 落点用行里记的 K8s 命名空间（几行不一致时不用，与服务清单同一规则）
+	rows := s.recordedWorkloads(namespace, name, env)
+	ns := ""
+	for _, w := range rows {
+		if ns == "" {
+			ns = w.PlacementNamespace()
+		} else if ns != w.PlacementNamespace() {
+			conflict = true
 		}
+		addWorkload("Deployment", w.Workload)
+	}
+	if p.k8sNamespace == "" && !conflict && ns != namespace {
+		p.k8sNamespace = ns
 	}
 	return p
+}
+
+// recordedWorkloads Agent 与主控记下的这个服务的对应：env 为 nil 时全部行；给了环境时那个环境的行，没有时不带环境的行
+func (s *ClusterSnapshot) recordedWorkloads(namespace, name string, env *string) []*apm.ServiceWorkload {
+	var exact, legacy []*apm.ServiceWorkload
+	for i := range s.OTel.ServiceWorkloads {
+		w := &s.OTel.ServiceWorkloads[i]
+		if w.Namespace != namespace || w.Service != name {
+			continue
+		}
+		switch {
+		case env == nil || w.Environment == *env:
+			exact = append(exact, w)
+		case w.Environment == "":
+			legacy = append(legacy, w)
+		}
+	}
+	if len(exact) > 0 {
+		return exact
+	}
+	return legacy
 }
 
 // ServicePods 一个服务有哪些 Pod（按 ResolveService 的规则）；都对不上时为 nil（不知道）
@@ -176,50 +207,143 @@ func (s *ClusterSnapshot) TracedName(namespace, name string) string {
 	return name
 }
 
-// TracedService 这个服务有没有链路数据、链路里叫什么（规则同 TracedName）；对不上任何链路里的服务时 ok = false。
+// TracedService 这个服务有没有链路数据、链路里叫什么（规则见 TracedIdentityOf）；对不上任何链路里的服务时 ok = false。
 // SLO 入口的 5xx 按时间的分布据此决定能不能带着时间段跳到错误页、链路页
 func (s *ClusterSnapshot) TracedService(namespace, name string) (traced string, ok bool) {
-	recent := s.tracedRecency(namespace)
-	if _, ok := recent[name]; ok {
-		return name, true
-	}
-	k := s.ResolveService(namespace, name).WorkloadKey()
-	if k == "" {
-		return "", false
-	}
-	if best := s.indexTraced(namespace, recent).pick(k); best != "" {
-		return best, true
-	}
-	return "", false
+	id, ok := s.TracedIdentityOf(namespace, name)
+	return id.Name, ok
 }
 
-// TracedServiceNames 每个 K8s Service（键「命名空间/名字」）在链路里的名字，只列两者不同的（规则同 TracedName）。
-// AIOps 引擎据此把 K8s Service 的实体（选中的 Pod、入口转给它）并到链路名的实体上；名字都相同时为空
-func (s *ClusterSnapshot) TracedServiceNames() map[string]string {
-	out := map[string]string{}
-	indexes := map[string]tracedIndex{}
+// TracedIdentity 链路里的一个服务身份：（命名空间，服务名，环境）；环境为空 = 没报环境或认不准哪一个
+type TracedIdentity struct {
+	Namespace, Name, Env string
+}
+
+// TracedIdentityOf K8s Service（K8s 命名空间、名字）在链路里是哪个服务。K8s → 链路的反查按 K8s 落点：
+//  1. 链路里同名、落在这个 K8s 命名空间（或服务命名空间就是它）的服务就是它；
+//  2. 否则按对应规则认出这个 K8s Service 的工作负载，链路里按对应规则落在同一个 K8s 命名空间、同一个工作负载的服务就是它
+//     （几个时按 tracedPlacements.pick 挑）。
+//
+// 同一个（命名空间，服务名）在这里有几个环境时环境为空（认不准）。服务的命名空间与 K8s 命名空间相同时与以前按名字认的一样
+func (s *ClusterSnapshot) TracedIdentityOf(k8sNamespace, k8sName string) (TracedIdentity, bool) {
+	return s.tracedPlacements().lookup(s, k8sNamespace, k8sName)
+}
+
+// TracedServiceNames 每个 K8s Service（键「K8s 命名空间/名字」）在链路里的服务身份（规则同 TracedIdentityOf），
+// 只列命名空间或名字与 K8s Service 不同的。AIOps 引擎据此把 K8s Service 的实体（选中的 Pod、入口转给它）并到链路实体上；都相同时为空
+func (s *ClusterSnapshot) TracedServiceNames() map[string]TracedIdentity {
+	out := map[string]TracedIdentity{}
+	idx := s.tracedPlacements()
+	if len(idx) == 0 {
+		return out
+	}
 	for i := range s.Services {
 		svc := &s.Services[i].Summary
-		idx, ok := indexes[svc.Namespace]
-		if !ok {
-			idx = s.indexTraced(svc.Namespace, s.tracedRecency(svc.Namespace))
-			indexes[svc.Namespace] = idx
-		}
-		if len(idx.workload) == 0 {
-			continue
-		}
-		if _, traced := idx.recent[svc.Name]; traced {
-			continue
-		}
-		k := s.ResolveService(svc.Namespace, svc.Name).WorkloadKey()
-		if k == "" {
-			continue
-		}
-		if best := idx.pick(k); best != "" {
-			out[svc.Namespace+"/"+svc.Name] = best
+		if id, ok := idx.lookup(s, svc.Namespace, svc.Name); ok && (id.Namespace != svc.Namespace || id.Name != svc.Name) {
+			out[svc.Namespace+"/"+svc.Name] = id
 		}
 	}
 	return out
+}
+
+// tracedPlacement 一个链路服务按对应规则落在哪：K8s 命名空间（认不出时按服务的命名空间）与工作负载（类型/名字，认不出为空）
+type tracedPlacement struct {
+	id       TracedIdentity
+	recent   bool // 最近 7 天见过（在最近的服务列表里的算见过）
+	k8sNs    string
+	workload string
+}
+
+type tracedPlacementIndex []tracedPlacement
+
+// tracedPlacements 快照里知道的每个链路服务（服务清单、Agent 与主控记下的对应、见过的服务环境）各自的落点
+func (s *ClusterSnapshot) tracedPlacements() tracedPlacementIndex {
+	if s.OTel == nil {
+		return nil
+	}
+	recent := map[TracedIdentity]bool{}
+	var order []TracedIdentity
+	see := func(id TracedIdentity, seen bool) {
+		if id.Name == "" {
+			return
+		}
+		if _, ok := recent[id]; !ok {
+			order = append(order, id)
+		}
+		recent[id] = recent[id] || seen
+	}
+	for i := range s.OTel.APMServices {
+		a := &s.OTel.APMServices[i]
+		see(TracedIdentity{a.Namespace, a.Name, a.Environment}, true)
+	}
+	for i := range s.OTel.ServiceWorkloads {
+		w := &s.OTel.ServiceWorkloads[i]
+		see(TracedIdentity{w.Namespace, w.Service, w.Environment}, s.FetchedAt.IsZero() || s.FetchedAt.Sub(w.LastSeen) <= apm.ServiceWorkloadWindow)
+	}
+	for i := range s.OTel.KnownServiceEnvs {
+		k := &s.OTel.KnownServiceEnvs[i]
+		see(TracedIdentity{k.Namespace, k.Name, k.Environment}, true)
+	}
+	out := make(tracedPlacementIndex, 0, len(order))
+	for _, id := range order {
+		env := id.Env
+		t := s.ResolveServiceEnv(id.Namespace, id.Name, &env)
+		k8sNs := t.K8sNamespace
+		if k8sNs == "" {
+			k8sNs = id.Namespace
+		}
+		out = append(out, tracedPlacement{id: id, recent: recent[id], k8sNs: k8sNs, workload: t.WorkloadKey()})
+	}
+	return out
+}
+
+// lookup 见 TracedIdentityOf
+func (idx tracedPlacementIndex) lookup(s *ClusterSnapshot, k8sNamespace, k8sName string) (TracedIdentity, bool) {
+	var same []tracedPlacement
+	for _, p := range idx {
+		if p.id.Name == k8sName && (p.k8sNs == k8sNamespace || p.id.Namespace == k8sNamespace) {
+			same = append(same, p)
+		}
+	}
+	if len(same) > 0 {
+		return pickTraced(same), true
+	}
+	if len(idx) == 0 {
+		return TracedIdentity{}, false
+	}
+	k := s.ResolveService(k8sNamespace, k8sName).WorkloadKey()
+	if k == "" {
+		return TracedIdentity{}, false
+	}
+	var hits []tracedPlacement
+	for _, p := range idx {
+		if p.k8sNs == k8sNamespace && p.workload == k {
+			hits = append(hits, p)
+		}
+	}
+	if len(hits) == 0 {
+		return TracedIdentity{}, false
+	}
+	return pickTraced(hits), true
+}
+
+// pickTraced 几个链路服务都对得上时挑一个：最近 7 天见过的优先（改名前的旧名字不会一直占着），再按名字、命名空间的字母序
+// （几个名字同时在用时结果稳定，不随谁更晚来回换）；挑中的（命名空间，服务名）在这里有几个环境时环境为空
+func pickTraced(cands []tracedPlacement) TracedIdentity {
+	best := cands[0]
+	for _, c := range cands[1:] {
+		if c.recent && !best.recent || c.recent == best.recent && (c.id.Name < best.id.Name || c.id.Name == best.id.Name && c.id.Namespace < best.id.Namespace) {
+			best = c
+		}
+	}
+	id := best.id
+	for _, c := range cands {
+		if c.id.Namespace == id.Namespace && c.id.Name == id.Name && c.id.Env != id.Env {
+			id.Env = ""
+			break
+		}
+	}
+	return id
 }
 
 // TracedNamesOf 这个工作负载在链路里的服务名（对应规则的反向：按 ResolveService 认到它的那些链路名，排好序）；认不出时为空。
@@ -292,15 +416,20 @@ func (idx tracedIndex) pick(workloadKey string) string {
 // BackendKeysOf 路由里这个服务可能写成的后端（namespace/K8s Service 名，与 HostRoute.Backends 同一格式），排序：
 // 它自己的名字，加上按对应规则与它是同一个服务的 K8s Service
 func (s *ClusterSnapshot) BackendKeysOf(namespace, name string) []string {
-	keys := []string{namespace + "/" + name}
-	k := s.ResolveService(namespace, name).WorkloadKey()
+	t := s.ResolveService(namespace, name)
+	k8sNs := t.K8sNamespace // 后端写的是 K8s Service：在服务的 K8s 落点里找（认不出落点时按服务的命名空间，与以前一样）
+	if k8sNs == "" {
+		k8sNs = namespace
+	}
+	keys := []string{k8sNs + "/" + name}
+	k := t.WorkloadKey()
 	for i := range s.Services {
 		svc := &s.Services[i].Summary
-		if svc.Namespace != namespace || svc.Name == name || k == "" {
+		if svc.Namespace != k8sNs || svc.Name == name || k == "" {
 			continue
 		}
-		if s.ResolveService(namespace, svc.Name).WorkloadKey() == k {
-			keys = append(keys, namespace+"/"+svc.Name)
+		if s.ResolveService(k8sNs, svc.Name).WorkloadKey() == k {
+			keys = append(keys, k8sNs+"/"+svc.Name)
 		}
 	}
 	sort.Strings(keys)

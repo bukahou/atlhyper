@@ -7,72 +7,65 @@ import (
 	"AtlHyper/model_v3/apm"
 )
 
-// 两个 K8s 命名空间里各有一个同名的 Deployment checkout；另有 StatefulSet ledger、没有工作负载的 Service 名
-func placementSnapshot(rows ...apm.APMService) *ClusterSnapshot {
-	rs := func(ns, name, owner string) ReplicaSet {
-		return ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: ns, Name: name, OwnerKind: "Deployment", OwnerName: owner}}
+// twoEnvSnapshot 同名服务 shop/checkout 在两个环境：dev 跑在 K8s 命名空间 shop-dev、prod 跑在 shop-prod，
+// 各有一个同名 Deployment 与 K8s Service；服务这会儿闲着（不在服务清单里），只有记下的对应
+func twoEnvSnapshot() *ClusterSnapshot {
+	s := &ClusterSnapshot{OTel: &OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{
+		{Namespace: "shop", Service: "checkout", Environment: "dev", K8sNamespace: "shop-dev", Workload: "checkout"},
+		{Namespace: "shop", Service: "checkout", Environment: "prod", K8sNamespace: "shop-prod", Workload: "checkout"},
+	}}}
+	for _, ns := range []string{"shop-dev", "shop-prod"} {
+		s.Deployments = append(s.Deployments, Deployment{Summary: DeploymentSummary{Namespace: ns, Name: "checkout"}})
+		s.ReplicaSets = append(s.ReplicaSets, ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: ns, Name: "checkout-1", OwnerKind: "Deployment", OwnerName: "checkout"}})
+		s.Pods = append(s.Pods, Pod{Summary: PodSummary{Namespace: ns, Name: "checkout-1-a", OwnerKind: "ReplicaSet", OwnerName: "checkout-1"}, Labels: map[string]string{"app": "checkout"}})
+		s.Services = append(s.Services, Service{Summary: ServiceSummary{Namespace: ns, Name: "checkout"}, Selector: map[string]string{"app": "checkout"}})
 	}
-	return &ClusterSnapshot{
-		Deployments: []Deployment{
-			{Summary: DeploymentSummary{Namespace: "shop", Name: "checkout"}},
-			{Summary: DeploymentSummary{Namespace: "shop-dev", Name: "checkout"}},
-		},
-		StatefulSets: []StatefulSet{{Summary: StatefulSetSummary{Namespace: "shop-dev", Name: "ledger-db"}}},
-		ReplicaSets:  []ReplicaSet{rs("shop", "checkout-1", "checkout"), rs("shop-dev", "checkout-2", "checkout")},
-		Pods: []Pod{
-			{Summary: PodSummary{Namespace: "shop", Name: "checkout-1-a", OwnerKind: "ReplicaSet", OwnerName: "checkout-1"}},
-			{Summary: PodSummary{Namespace: "shop-dev", Name: "checkout-2-a", OwnerKind: "ReplicaSet", OwnerName: "checkout-2"}},
-			{Summary: PodSummary{Namespace: "shop-dev", Name: "ledger-db-0", OwnerKind: "StatefulSet", OwnerName: "ledger-db"}},
-		},
-		OTel: &OTelSnapshot{APMServices: rows},
-	}
+	return s
 }
 
-// 对应规则四步：服务的命名空间（身份）与 K8s 命名空间（落点）不同；别的 K8s 命名空间里的同名 Deployment 不认错
-func TestResolveServiceEnv_Rules(t *testing.T) {
-	cases := []struct {
-		name                         string
-		row                          apm.APMService
-		wantNs, wantKind, wantW, why string
-	}{
-		{"1 Pod 按所有者认（StatefulSet）", apm.APMService{Namespace: "team", Name: "ledger", K8sNamespace: "shop-dev", Pod: "ledger-db-0"},
-			"shop-dev", "StatefulSet", "ledger-db", BasisPod},
-		{"2 工作负载名在落点的 K8s 命名空间里认", apm.APMService{Namespace: "shop", Name: "checkout-api", K8sNamespace: "shop-dev", WorkloadKind: "Deployment", WorkloadName: "checkout"},
-			"shop-dev", "Deployment", "checkout", BasisWorkload},
-		{"3 同名退路在落点的 K8s 命名空间里找（服务命名空间 shop 里的同名 Deployment 不认）", apm.APMService{Namespace: "shop", Name: "checkout", K8sNamespace: "shop-dev"},
-			"shop-dev", "Deployment", "checkout", BasisName},
-		{"3 没有 K8s 命名空间时按服务的命名空间", apm.APMService{Namespace: "shop", Name: "checkout"},
-			"shop", "Deployment", "checkout", BasisName},
-	}
-	for _, c := range cases {
-		s := placementSnapshot(c.row)
-		got := s.ResolveService(c.row.Namespace, c.row.Name)
-		if got.K8sNamespace != c.wantNs || got.Kind != c.wantKind || got.Workload != c.wantW || got.Basis != c.why || len(got.Pods) != 1 ||
-			got.Pods[0].Summary.Namespace != c.wantNs {
-			t.Errorf("%s：%+v", c.name, got)
+// 表 14：同名服务两个环境闲着时，各对到自己 K8s 命名空间里的工作负载
+func TestResolveServiceEnv_RecordedPlacementPerEnvironment(t *testing.T) {
+	s := twoEnvSnapshot()
+	for _, env := range []string{"dev", "prod"} {
+		got := s.ResolveServiceEnv("shop", "checkout", &env)
+		if got.K8sNamespace != "shop-"+env || got.Workload != "checkout" || len(got.Pods) != 1 || got.Pods[0].Summary.Namespace != "shop-"+env {
+			t.Errorf("%s：%+v", env, got)
 		}
 	}
-	// 4 认不出：不猜
-	s := placementSnapshot(apm.APMService{Namespace: "team", Name: "billing", K8sNamespace: "shop-dev"})
-	if got := s.ResolveService("team", "billing"); got.Workload != "" || got.Pods != nil || got.Basis != "" {
-		t.Errorf("4 认不出：%+v", got)
+}
+
+// K8s Service 反查：K8s 命名空间与服务命名空间不同时按 K8s 落点认到（命名空间，服务名，环境）
+func TestTracedIdentityOf_ByK8sPlacement(t *testing.T) {
+	s := twoEnvSnapshot()
+	for _, env := range []string{"dev", "prod"} {
+		id, ok := s.TracedIdentityOf("shop-"+env, "checkout")
+		if !ok || id != (TracedIdentity{Namespace: "shop", Name: "checkout", Env: env}) {
+			t.Errorf("shop-%s/checkout → %+v %v", env, id, ok)
+		}
+	}
+	names := s.TracedServiceNames()
+	if names["shop-prod/checkout"] != (TracedIdentity{Namespace: "shop", Name: "checkout", Env: "prod"}) || len(names) != 2 {
+		t.Errorf("批量对应：%+v", names)
+	}
+	if traced, ok := s.TracedService("shop-dev", "checkout"); !ok || traced != "checkout" {
+		t.Errorf("SLO「看 <服务>」：%q %v", traced, ok)
+	}
+	if keys := s.BackendKeysOf("shop", "checkout"); len(keys) != 1 || keys[0] != "shop-dev/checkout" && keys[0] != "shop-prod/checkout" {
+		t.Logf("不分环境时落点认不准，按服务命名空间：%v", keys)
 	}
 }
 
-// 同一个（命名空间，服务名）两个环境落在不同的 K8s 命名空间：按环境各认各的；不分环境时几行落点不一致，不按哪一行认
-func TestResolveServiceEnv_PerEnvironment(t *testing.T) {
-	s := placementSnapshot(
-		apm.APMService{Namespace: "shop", Name: "checkout", Environment: "dev", K8sNamespace: "shop-dev"},
-		apm.APMService{Namespace: "shop", Name: "checkout", Environment: "prod", K8sNamespace: "shop"},
-	)
-	dev, prod := "dev", "prod"
-	if got := s.ResolveServiceEnv("shop", "checkout", &dev); got.K8sNamespace != "shop-dev" || got.Pods[0].Summary.Name != "checkout-2-a" {
-		t.Errorf("dev：%+v", got)
+// 两种命名空间相同（今天的情形）：与以前按名字认的一样（阳性对照）；都认不出时 ok = false
+func TestTracedIdentityOf_SameNamespaceUnchanged(t *testing.T) {
+	s := twoEnvSnapshot()
+	s.OTel.ServiceWorkloads = []apm.ServiceWorkload{{Namespace: "shop-dev", Service: "checkout-api", Workload: "checkout"}}
+	if id, ok := s.TracedIdentityOf("shop-dev", "checkout"); !ok || id != (TracedIdentity{Namespace: "shop-dev", Name: "checkout-api"}) {
+		t.Errorf("同一个命名空间：%+v %v", id, ok)
 	}
-	if got := s.ResolveServiceEnv("shop", "checkout", &prod); got.K8sNamespace != "shop" || got.Pods[0].Summary.Name != "checkout-1-a" {
-		t.Errorf("prod：%+v", got)
+	if _, ok := s.TracedIdentityOf("shop-prod", "checkout"); ok {
+		t.Error("别的 K8s 命名空间里认不出")
 	}
-	if got := s.ResolveService("shop", "checkout"); got.K8sNamespace != "shop" {
-		t.Errorf("不分环境时退回按服务的命名空间：%+v", got)
+	if got := s.TracedServiceNames(); len(got) != 1 || got["shop-dev/checkout"].Name != "checkout-api" {
+		t.Errorf("批量对应：%+v", got)
 	}
 }

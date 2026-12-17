@@ -1457,3 +1457,47 @@ func TestMigrate_ErrorGroupsEnv_ExistingV65Database(t *testing.T) {
 		t.Errorf("空库也有新列：%v", err)
 	}
 }
+
+// 第 67 版：链路服务与 Deployment 的对应按环境分、带 K8s 命名空间（主键加环境，重建表），另记见过的服务环境。
+// 第 66 版的已有库：已有的行环境与 K8s 命名空间为空串、其余不变；同名服务两个环境各一行；空库同样
+func TestMigrate_TracedWorkloadsEnv_ExistingV66Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 66); err != nil {
+		t.Fatalf("迁到第 66 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO traced_service_workloads (cluster_id, namespace, service, deployment, last_seen, confirmed_at)
+		VALUES ('c1', 'shop', 'checkout', 'checkout', '2026-12-04T00:00:00Z', '2026-12-04T01:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("从第 66 版升级: %v", err)
+	}
+	if got := scalar(t, db, `SELECT environment || '|' || k8s_namespace || '|' || deployment || '|' || last_seen || '|' || confirmed_at FROM traced_service_workloads WHERE service = 'checkout'`); got != "||checkout|2026-12-04T00:00:00Z|2026-12-04T01:00:00Z" {
+		t.Errorf("已有的一行：%q", got)
+	}
+	fresh := openTestDB(t)
+	if err := migrate(fresh); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	for name, d := range map[string]*sql.DB{"第 66 版的已有库": db, "空库": fresh} {
+		for _, env := range []string{"dev", "prod"} {
+			if _, err := d.Exec(`INSERT INTO traced_service_workloads (cluster_id, namespace, service, environment, k8s_namespace, deployment, last_seen, confirmed_at)
+				VALUES ('c1', 'shop', 'cart', ?, ?, 'cart', '2026-12-04T00:00:00Z', '2026-12-04T00:00:00Z')`, env, "shop-"+env); err != nil {
+				t.Errorf("%s：同名服务两个环境各一行：%v", name, err)
+			}
+		}
+		if _, err := d.Exec(`INSERT INTO traced_service_workloads (cluster_id, namespace, service, environment, k8s_namespace, deployment, last_seen, confirmed_at)
+			VALUES ('c1', 'shop', 'cart', 'dev', 'x', 'cart', '2026-12-04T00:00:00Z', '2026-12-04T00:00:00Z')`); err == nil {
+			t.Errorf("%s：同一个（命名空间，服务名，环境）只能一行", name)
+		}
+		if _, err := d.Exec(`INSERT INTO known_service_envs (cluster_id, namespace, service, k8s_namespace, environment, last_seen)
+			VALUES ('c1', 'shop', 'cart', 'shop-dev', 'dev', '2026-12-04T00:00:00Z')`); err != nil {
+			t.Errorf("%s：见过的服务环境可写：%v", name, err)
+		}
+	}
+}

@@ -171,10 +171,15 @@ func (idx *ServiceKeyIndex) Key(namespace, name string) string {
 	return idx.Resolve(namespace, name).Key()
 }
 
-// K8sServiceKey K8s Service（K8s 命名空间、名字）的服务实体键：名字按 names 换成它并到的链路名，
-// 环境按这一轮这个链路名的环境认（几个环境时按 K8s 落点认，认不准时不带环境）
-func (idx *ServiceKeyIndex) K8sServiceKey(names ServiceEntityNames, namespace, k8sService string) string {
-	return idx.ResolveAt(namespace, names.NameOf(namespace, k8sService), namespace).Key()
+// K8sServiceKey K8s Service（K8s 命名空间、名字）的服务实体键：按 names 换成它并到的链路服务（按 K8s 落点反查，
+// 服务的命名空间可以与 K8s 命名空间不同）；反查认出了环境就用它，否则按这一轮这个服务的环境认（几个环境时按 K8s 落点认，
+// 认不准时不带环境）
+func (idx *ServiceKeyIndex) K8sServiceKey(names ServiceEntityNames, k8sNamespace, k8sService string) string {
+	id := names.IdentityOf(k8sNamespace, k8sService)
+	if id.Env != "" {
+		return id.Key()
+	}
+	return idx.ResolveAt(id.Namespace, id.Name, k8sNamespace).Key()
 }
 
 // ServiceNodeIDSet 一组服务实体在拓扑 / 调用边里的节点 Id（apm.ServiceNodeID），用来认边的哪一端是它们。

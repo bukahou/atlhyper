@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/model_v3/apm"
 )
 
 const (
@@ -24,12 +25,13 @@ func (m *memory) Start(ctx context.Context) {
 		m.mu.Lock()
 		for i := range rows {
 			stored := rows[i]
-			k := rowKey{stored.ClusterID, stored.Namespace, stored.Service}
-			m.entries[k] = &entry{deployment: stored.Deployment, lastSeen: stored.LastSeen, confirmedAt: stored.ConfirmedAt, stored: &stored}
+			k := rowKey{stored.ClusterID, stored.Namespace, stored.Service, stored.Environment}
+			m.entries[k] = &entry{deployment: stored.Deployment, k8sNamespace: stored.K8sNamespace, lastSeen: stored.LastSeen, confirmedAt: stored.ConfirmedAt, stored: &stored}
 		}
 		m.mu.Unlock()
 		log.Info("已读回链路服务名与 Deployment 的对应", "rows", len(rows))
 	}
+	m.loadKnownEnvs(ctx)
 
 	m.stop, m.done = make(chan struct{}), make(chan struct{})
 	go m.flushLoop()
@@ -80,7 +82,7 @@ func (m *memory) flush(ctx context.Context) error {
 	}
 	deletes := make([]database.TracedServiceWorkloadKey, 0, len(m.removed))
 	for k := range m.removed {
-		deletes = append(deletes, database.TracedServiceWorkloadKey{ClusterID: k.cluster, Namespace: k.namespace, Service: k.service})
+		deletes = append(deletes, database.TracedServiceWorkloadKey{ClusterID: k.cluster, Namespace: k.namespace, Service: k.service, Environment: k.env})
 	}
 	var upserts []database.TracedServiceWorkload
 	for k, e := range m.entries {
@@ -89,6 +91,14 @@ func (m *memory) flush(ctx context.Context) error {
 		}
 	}
 	purge := now.Sub(m.purgedAt) >= persistStep
+	envUpserts := m.knownEnvsToWrite()
+	m.mu.Unlock()
+
+	if err := m.repo.UpsertKnownEnvs(ctx, envUpserts); err != nil {
+		return fmt.Errorf("写见过的服务环境 %d 行: %w", len(envUpserts), err)
+	}
+	m.mu.Lock()
+	m.markKnownEnvsWritten(envUpserts)
 	m.mu.Unlock()
 
 	if err := m.repo.Delete(ctx, deletes); err != nil {
@@ -96,7 +106,7 @@ func (m *memory) flush(ctx context.Context) error {
 	}
 	m.mu.Lock()
 	for _, d := range deletes {
-		delete(m.removed, rowKey{d.ClusterID, d.Namespace, d.Service})
+		delete(m.removed, rowKey{d.ClusterID, d.Namespace, d.Service, d.Environment})
 	}
 	m.mu.Unlock()
 
@@ -106,7 +116,7 @@ func (m *memory) flush(ctx context.Context) error {
 	m.mu.Lock()
 	for i := range upserts {
 		written := upserts[i]
-		if e := m.entries[rowKey{written.ClusterID, written.Namespace, written.Service}]; e != nil {
+		if e := m.entries[rowKey{written.ClusterID, written.Namespace, written.Service, written.Environment}]; e != nil {
 			e.stored = &written
 		}
 	}
@@ -116,6 +126,9 @@ func (m *memory) flush(ctx context.Context) error {
 		// 读回失败时内存里没有、库里还有的行，也按同一条规则清
 		if _, err := m.repo.DeleteConfirmedBefore(ctx, now.Add(-abandonAfter)); err != nil {
 			return fmt.Errorf("清很久没确认的行: %w", err)
+		}
+		if _, err := m.repo.DeleteKnownEnvsSeenBefore(ctx, now.Add(-apm.ServiceWorkloadWindow)); err != nil {
+			return fmt.Errorf("清 7 天没见过的服务环境: %w", err)
 		}
 		m.mu.Lock()
 		m.purgedAt = now

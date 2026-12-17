@@ -127,7 +127,7 @@ func objectNodes(snap *cluster.ClusterSnapshot, keys []string) map[string]bool {
 		case "service":
 			for i := range snap.Services {
 				svc := &snap.Services[i]
-				if svc.Summary.Namespace != ns || (svc.Summary.Name != name && traced.NameOf(ns, svc.Summary.Name) != name) {
+				if id := traced.IdentityOf(svc.Summary.Namespace, svc.Summary.Name); (svc.Summary.Namespace != ns || svc.Summary.Name != name) && (id.Namespace != ns || id.Name != name) {
 					continue
 				}
 				if b := snap.SelectedBackends(svc); b != nil {
