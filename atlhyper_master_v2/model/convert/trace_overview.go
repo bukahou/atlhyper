@@ -12,14 +12,22 @@ import (
 
 // TraceOverview 链路页的四个数：service 为空时取请求最多的服务（这个时间窗里一个服务都没有时，service 为空串、各数为 0）；
 // 指定的服务不在这个时间窗里时返回 nil。snap 用来认调用方记的对端（为 nil 时只有数据库与被调方记的边）
-func TraceOverview(snap *cluster.ClusterSnapshot, services []apm.APMService, topo *apm.Topology, service string) *model.TraceOverview {
-	if len(services) == 0 {
+func TraceOverview(snap *cluster.ClusterSnapshot, services []apm.APMService, topo *apm.Topology, service string, env *string) *model.TraceOverview {
+	envCount := map[string]int{}
+	ordered := make([]apm.APMService, 0, len(services))
+	for _, s := range services {
+		envCount[s.Environment]++
+		if env == nil || *env == s.Environment {
+			ordered = append(ordered, s)
+		}
+	}
+	envs := model.EnvironmentFacetsOf(envCount)
+	if len(ordered) == 0 {
 		if service != "" {
 			return nil
 		}
-		return &model.TraceOverview{Services: []string{}}
+		return &model.TraceOverview{Services: []string{}, Environments: envs}
 	}
-	ordered := append([]apm.APMService(nil), services...)
 	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].SpanCount > ordered[j].SpanCount })
 	pick := &ordered[0]
 	if service != "" {
@@ -34,12 +42,17 @@ func TraceOverview(snap *cluster.ClusterSnapshot, services []apm.APMService, top
 			return nil
 		}
 	}
-	out := &model.TraceOverview{Service: pick.Name, Namespace: pick.Namespace, Requests: pick.SpanCount, P95Ms: pick.P95Ms, Services: []string{}}
+	out := &model.TraceOverview{Service: pick.Name, Namespace: pick.Namespace, Environment: pick.Environment, Requests: pick.SpanCount, P95Ms: pick.P95Ms,
+		Services: []string{}, Environments: envs}
 	if pick.SpanCount > 0 {
 		out.ErrorPct = math.Round((1-pick.SuccessRate)*10000) / 100
 	}
+	listed := map[string]bool{}
 	for _, s := range ordered {
-		out.Services = append(out.Services, s.Name)
+		if !listed[s.Name] { // 同名服务几个命名空间 / 环境时下拉里只出现一次
+			listed[s.Name] = true
+			out.Services = append(out.Services, s.Name)
+		}
 	}
 	// 最花时间的下游：读合成的调用边（与服务详情、依赖图同一处 callgraph，调用方记的为准）
 	id := apm.ServiceNodeID(pick.Namespace, pick.Name, pick.Environment)

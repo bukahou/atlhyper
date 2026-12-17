@@ -19,8 +19,9 @@ type fakeConditions struct {
 }
 
 func fullCondition(current bool) *model.AlertCondition {
+	env := "prod"
 	c := &model.AlertCondition{ID: "cond-1", ClusterID: "c1", Name: "下单错误率", Source: "metric",
-		Target: model.ConditionTarget{Kind: "service", Namespace: "shop", Name: "checkout"}, Metric: "service.error_rate", Op: "gt",
+		Target: model.ConditionTarget{Kind: "service", Namespace: "shop", Name: "checkout", Env: &env}, Metric: "service.error_rate", Op: "gt",
 		Threshold: model.ConditionThreshold{Value: 5, Unit: "percent"}, ForSeconds: 300, Severity: "critical", Enabled: true,
 		IncidentID: "inc-1", CreatedBy: "alice", CreatedAt: "2026-12-01T05:00:00Z", UpdatedAt: "2026-12-01T05:00:00Z"}
 	if current {

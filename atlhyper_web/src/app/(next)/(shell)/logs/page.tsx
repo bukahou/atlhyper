@@ -48,6 +48,8 @@ export default function LogsPage() {
   // 从服务详情点「看日志」过来时（?service=）先按那个服务筛
   useInitialParam("service", setService);
   const [namespace, setNamespace] = useState("");
+  // 环境：null = 全部环境，空串 = 未标环境（选项由后端随柱图给）
+  const [env, setEnv] = useState<string | null>(null);
   // 按关键词数日志等于在读正文：没有 logs.read 时不带关键词（后端同样会拒）
   const canSearch = can("logs.read");
   const conditions = {
@@ -55,6 +57,7 @@ export default function LogsPage() {
     ...(level ? { severities: [LEVEL_PARAM[level]] } : {}),
     ...(service ? { services: [service] } : {}),
     ...(namespace ? { namespace } : {}),
+    ...(env !== null ? { env } : {}),
   };
   const filter = { ...uiRangeParams(range), ...conditions };
   // 暂停：记下是在哪个集群、哪组条件下停的（集群、条件或时间范围一变就回到实时），固定的时间窗是后端给的这一页的起止
@@ -100,7 +103,8 @@ export default function LogsPage() {
     setPinned(null);
     moreAfterPin.current = false;
   };
-  const filtered = search !== "" || level !== "" || service !== "" || namespace !== "";
+  const filtered = search !== "" || level !== "" || service !== "" || namespace !== "" || env !== null;
+  const se = t.ui.services.env;
   return (
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={s.desc} />
@@ -126,6 +130,7 @@ export default function LogsPage() {
             {level && <Chip on onClick={() => reset(() => setLevel(""))}>{s.filters.level}：{s.levels[level]} ✕</Chip>}
             {service && <Chip on onClick={() => reset(() => setService(""))}>{s.filters.service}：{service} ✕</Chip>}
             {namespace && <Chip on onClick={() => reset(() => setNamespace(""))}>{s.filters.namespace}：{namespace} ✕</Chip>}
+            {env !== null && <Chip on onClick={() => reset(() => setEnv(null))}>{se.switchLabel}：{env || se.unlabeled} ✕</Chip>}
           </div>
         )}
       </section>
@@ -135,9 +140,11 @@ export default function LogsPage() {
         level={level}
         service={service}
         namespace={namespace}
+        env={env}
         onLevel={(v) => reset(() => setLevel(v))}
         onService={(v) => reset(() => setService(v))}
         onNamespace={(v) => reset(() => setNamespace(v))}
+        onEnv={(v) => reset(() => setEnv(v))}
       />
       <LogList query={list} paused={view.pausedAt} waiting={view.waiting} onPause={() => void pause()} onMore={onMore} onResume={() => setPinned(null)} withDate={withDate} />
     </main>

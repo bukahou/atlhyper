@@ -40,10 +40,12 @@ type ServiceCount struct {
 	Count   int64  `json:"count"`
 }
 
-// ServiceErrorCount 一个服务的 ERROR 日志数。服务按「命名空间 + 服务名」区分，
-// 命名空间与 APM 服务同一取法，主控据此对上同一个服务实体
+// ServiceErrorCount 一个服务的 ERROR 日志数。服务按（命名空间，服务名，环境）区分，
+// 三项与 APM 服务同一取法，主控据此对上同一个服务实体
 type ServiceErrorCount struct {
 	Namespace string `json:"namespace"`
 	Service   string `json:"service"`
-	Count     int64  `json:"count"`
+	// Environment 日志带的环境；没报环境、或旧版 Agent（不按环境分）为空串，主控按这一轮的服务清单认环境
+	Environment string `json:"environment,omitempty"`
+	Count       int64  `json:"count"`
 }

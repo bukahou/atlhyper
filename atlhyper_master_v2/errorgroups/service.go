@@ -275,6 +275,12 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 		it := s.item(itemInput{stat: g, fp: Fingerprint(g.ErrorGroupKey), baseline: baseline[g.ErrorGroupKey], requests: requests.of(g.ErrorGroupKey, false)},
 			stored, res.From, rules, q.CanReadContent)
 		it.Related = relatedFor(related, it.Fingerprint)
+		if q.Class == "" || q.Class == it.Class {
+			envKinds[it.Environment]++ // 环境筛选的选项：按类别筛、不按环境筛
+		}
+		if q.Env != nil && *q.Env != it.Environment {
+			continue // 概况的每一项（两类各几种、调用方变多、汇总、按服务计数、每格次数）都只算这个环境
+		}
 		countClass(&out.Summary.ByClass, it)
 		if it.Class == model.ErrorClassClient && it.State == model.ErrorStateRising {
 			if out.ClientRising == nil {
@@ -284,11 +290,7 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 			out.ClientRising.Occurrences += it.Count
 		}
 		if q.Class != "" && q.Class != it.Class {
-			continue // 汇总、按服务计数、每格次数都只算这一类
-		}
-		envKinds[it.Environment]++
-		if q.Env != nil && *q.Env != it.Environment {
-			continue // 汇总、按服务计数、每格次数都只算这个环境（环境筛选的选项不受它影响）
+			continue // 汇总、按服务计数、每格次数都只算这一类（两类各几种不随类别筛选变）
 		}
 		countState(&out.Summary.ByState, it.State)
 		out.Summary.Kinds++

@@ -110,7 +110,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	})
 
 	out := &model.ServiceListView{Items: make([]model.ServiceRow, len(rows)), Untraced: []model.ServiceRow{},
-		Facets:            model.ServiceFacets{Namespaces: []model.NamespaceFacet{}, Environments: environmentFacets(envCount)},
+		Facets:            model.ServiceFacets{Namespaces: []model.NamespaceFacet{}, Environments: model.EnvironmentFacetsOf(envCount)},
 		SeriesStepSeconds: model.SnapshotSeriesStepSeconds}
 	for _, ts := range series {
 		out.SeriesStepSeconds = model.SeriesStepOf(ts) // 同一次查询的曲线桶长相同
@@ -152,25 +152,6 @@ func seriesByRef(all []cluster.APMServiceTimeSeries) map[apm.ServiceRef]*cluster
 		ts := &all[i]
 		out[apm.ServiceRef{Namespace: ts.Namespace, Name: ts.ServiceName, Environment: ts.Environment}] = ts
 	}
-	return out
-}
-
-// environmentFacets 各环境几行：按个数从多到少、同数按名字，未标环境（空串）排最后
-func environmentFacets(count map[string]int) []model.EnvironmentFacet {
-	out := make([]model.EnvironmentFacet, 0, len(count))
-	for name, n := range count {
-		out = append(out, model.EnvironmentFacet{Name: name, Count: n})
-	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		if (a.Name == "") != (b.Name == "") {
-			return b.Name == ""
-		}
-		if a.Count != b.Count {
-			return a.Count > b.Count
-		}
-		return a.Name < b.Name
-	})
 	return out
 }
 

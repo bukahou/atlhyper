@@ -154,7 +154,7 @@ func tracedServiceRefs(services []apm.APMService) []serviceRef {
 func loggedServiceRefs(counts []logmodel.ServiceErrorCount, keys *aiops.ServiceKeyIndex) []serviceRef {
 	out := make([]serviceRef, 0, len(counts))
 	for _, c := range counts {
-		id := keys.Resolve(c.Namespace, c.Service)
+		id := keys.ResolveReported(c.Namespace, c.Service, c.Environment)
 		out = append(out, serviceRef{id.Namespace, id.Name, id.Env})
 	}
 	return out

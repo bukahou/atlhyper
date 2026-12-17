@@ -23,6 +23,7 @@ export function queryLogs(params: {
   query?: string;
   service?: string;
   namespace?: string;
+  env?: string;
   level?: string;
   scope?: string;
   trace_id?: string;
@@ -42,6 +43,7 @@ export function getLogsHistogram(params: {
   since?: string;
   service?: string;
   namespace?: string;
+  env?: string;
   level?: string;
   scope?: string;
   query?: string;

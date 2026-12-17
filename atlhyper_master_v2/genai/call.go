@@ -68,7 +68,7 @@ func factsOf(cs *apm.GenAICallSpans) (*callFacts, error) {
 		return nil, ErrCallNotFound
 	}
 	f.totalMs = float64(end.Sub(f.start)) / float64(time.Millisecond)
-	f.use = useOf(cs.Service, cs.Namespace, agent, spans[0].Name)
+	f.use = useOf(cs.Service, cs.Namespace, cs.Environment, agent, spans[0].Name)
 	return f, nil
 }
 
@@ -222,7 +222,7 @@ func usualOf(history []apm.GenAICallRow, use model.GenAIUse, exceptTrace string)
 		if r.TraceID == exceptTrace {
 			continue
 		}
-		if u := rowUse(r); u.Service == use.Service && u.Namespace == use.Namespace && u.Key == use.Key {
+		if u := rowUse(r); u.Service == use.Service && u.Namespace == use.Namespace && u.Key == use.Key && (use.Environment == "" || u.Environment == use.Environment) {
 			same = append(same, r)
 		}
 	}

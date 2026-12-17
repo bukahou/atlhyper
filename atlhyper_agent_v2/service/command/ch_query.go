@@ -100,7 +100,7 @@ func (s *commandService) handleGenAIQuery(ctx context.Context, p command.QueryTr
 	}
 	opts := repository.GenAIQueryOptions{
 		Service: p.Service, Since: p.SinceOr(24 * time.Hour), StartTime: p.StartTime, EndTime: p.EndTime, Limit: p.Limit, TZ: p.TZ,
-		Namespace: p.Namespace, Agent: p.Agent, Entry: p.Entry,
+		Namespace: p.Namespace, Agent: p.Agent, Entry: p.Entry, Env: p.Env,
 	}
 	switch p.Action() {
 	case command.TraceGenAIUses:
@@ -141,6 +141,7 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 		Query:     p.Query,
 		Service:   p.Service,
 		Namespace: p.Namespace,
+		Env:       p.Env,
 		Level:     p.Level,
 		Scope:     p.Scope,
 		Since:     p.SinceOr(15 * time.Minute),

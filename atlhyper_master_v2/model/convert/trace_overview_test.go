@@ -20,7 +20,7 @@ func TestTraceOverview(t *testing.T) {
 			{Source: "shop/gateway", Target: "shop/checkout", TimeSharePct: 99},
 		},
 	}
-	got := TraceOverview(nil, services, topo, "checkout")
+	got := TraceOverview(nil, services, topo, "checkout", nil)
 	if got.Requests != 412 || got.ErrorPct != 34 || got.P95Ms != 1820 {
 		t.Errorf("四个数：%+v", got)
 	}
@@ -30,16 +30,16 @@ func TestTraceOverview(t *testing.T) {
 	if len(got.Services) != 2 || got.Services[0] != "gateway" {
 		t.Errorf("服务按请求数从多到少：%v", got.Services)
 	}
-	if def := TraceOverview(nil, services, topo, ""); def.Service != "gateway" {
+	if def := TraceOverview(nil, services, topo, "", nil); def.Service != "gateway" {
 		t.Errorf("没指定服务时取请求最多的：%s", def.Service)
 	}
-	if TraceOverview(nil, services, topo, "nope") != nil || TraceOverview(nil, nil, nil, "nope") != nil {
+	if TraceOverview(nil, services, topo, "nope", nil) != nil || TraceOverview(nil, nil, nil, "nope", nil) != nil {
 		t.Error("指定的服务不在这个时间窗里时返回 nil")
 	}
-	if empty := TraceOverview(nil, nil, nil, ""); empty == nil || empty.Service != "" || empty.Services == nil || len(empty.Services) != 0 {
+	if empty := TraceOverview(nil, nil, nil, "", nil); empty == nil || empty.Service != "" || empty.Services == nil || len(empty.Services) != 0 {
 		t.Errorf("一个服务都没有、也没指定时：空的汇总（不是取不到）：%+v", empty)
 	}
-	if noTopo := TraceOverview(nil, services, nil, "checkout"); noTopo.Slowest != nil {
+	if noTopo := TraceOverview(nil, services, nil, "checkout", nil); noTopo.Slowest != nil {
 		t.Error("没有拓扑时最慢的一段为 null")
 	}
 }
@@ -56,12 +56,12 @@ func TestTraceOverview_SlowestFromCallerSide(t *testing.T) {
 		},
 	}
 	snap := &cluster.ClusterSnapshot{Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "payment"}}}}
-	got := TraceOverview(snap, services, topo, "checkout")
+	got := TraceOverview(snap, services, topo, "checkout", nil)
 	if got.Slowest == nil || got.Slowest.Name != "payment" || got.Slowest.Type != "service" || got.Slowest.SharePct != 70 {
 		t.Errorf("最花时间的下游应是调用方记的 payment（70%%）：%+v", got.Slowest)
 	}
 	// 快照拿不到时认不出对端：只剩数据库那一条
-	if got := TraceOverview(nil, services, topo, "checkout"); got.Slowest == nil || got.Slowest.Name != "postgresql:inv" {
+	if got := TraceOverview(nil, services, topo, "checkout", nil); got.Slowest == nil || got.Slowest.Name != "postgresql:inv" {
 		t.Errorf("没有快照：%+v", got.Slowest)
 	}
 }

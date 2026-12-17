@@ -24,6 +24,7 @@ export async function queryLogs(
       level: singleSelected(params.severities),
       service: singleSelected(params.services),
       namespace: params.namespace,
+      env: params.env,
       scope: singleSelected(params.scopes),
       limit: params.limit,
       offset: params.offset,
@@ -63,6 +64,7 @@ export async function queryLogHistogram(
       level: singleSelected(params.severities),
       service: singleSelected(params.services),
       namespace: params.namespace,
+      env: params.env,
       scope: singleSelected(params.scopes),
       since: params.since,
       start_time: params.startTime,
@@ -80,6 +82,7 @@ export async function queryLogHistogram(
     levels: histogram?.levels,
     services: histogram?.services,
     namespaces: histogram?.namespaces,
+    environments: histogram?.environments,
     window: histogram?.window,
   };
 }

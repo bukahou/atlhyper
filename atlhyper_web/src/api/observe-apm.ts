@@ -56,6 +56,8 @@ export function getTracesCorrelations(
   clusterId: string,
   params: TraceTimeRangeQuery & {
     service: string;
+    namespace?: string;
+    env?: string;
     operation?: string;
     mode: "latency" | "failure";
   },
@@ -80,6 +82,6 @@ export function getTraceDetail(clusterId: string, traceId: string, signal?: Abor
 /** 链路页顶上的四个数（某个服务在这个时间窗的请求数、出错占比、P95、最慢的一段）。类型由 api/openapi.yaml 生成 */
 export type TraceOverview = import("@/types/api.gen").components["schemas"]["TraceOverview"];
 
-export function getTracesOverview(clusterId: string, service: string, range: TraceTimeRangeQuery, signal?: AbortSignal) {
-  return get<TraceOverview>("/api/v2/observe/traces/overview", { cluster_id: clusterId, ...(service ? { service } : {}), ...range }, signal);
+export function getTracesOverview(clusterId: string, service: string, env: string | null, range: TraceTimeRangeQuery, signal?: AbortSignal) {
+  return get<TraceOverview>("/api/v2/observe/traces/overview", { cluster_id: clusterId, ...(service ? { service } : {}), ...(env !== null ? { env } : {}), ...range }, signal);
 }

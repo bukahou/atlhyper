@@ -180,6 +180,14 @@ func (idx *ServiceKeyIndex) ResolveAt(namespace, name, k8sNamespace string) Serv
 	return id
 }
 
+// ResolveReported 来源自己带了环境（新版 Agent 的日志等）时就用它；没带（应用没报、或旧版 Agent）时按 Resolve 认
+func (idx *ServiceKeyIndex) ResolveReported(namespace, name, env string) ServiceID {
+	if env != "" {
+		return ServiceID{Namespace: namespace, Name: name, Env: env}
+	}
+	return idx.Resolve(namespace, name)
+}
+
 // Key Resolve 认到的实体键
 func (idx *ServiceKeyIndex) Key(namespace, name string) string {
 	return idx.Resolve(namespace, name).Key()

@@ -2,6 +2,8 @@
 // 新界面的服务列表（GET /api/v2/observe/services）：每行是前端可直接渲染的形态，按影响排序
 package model
 
+import "sort"
+
 // 服务的状态代码（ViewStatus.Code）
 const (
 	ServiceSlow     = "slow"     // 自己有异常信号（延迟 / 错误率偏离基线）
@@ -89,6 +91,25 @@ type ServiceFacets struct {
 type EnvironmentFacet struct {
 	Name  string `json:"name"`
 	Count int    `json:"count"`
+}
+
+// EnvironmentFacetsOf 各环境几个：按个数从多到少、同数按名字，未标环境（空串）排最后
+func EnvironmentFacetsOf(count map[string]int) []EnvironmentFacet {
+	out := make([]EnvironmentFacet, 0, len(count))
+	for name, n := range count {
+		out = append(out, EnvironmentFacet{Name: name, Count: n})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if (a.Name == "") != (b.Name == "") {
+			return b.Name == ""
+		}
+		if a.Count != b.Count {
+			return a.Count > b.Count
+		}
+		return a.Name < b.Name
+	})
+	return out
 }
 
 // ServiceEnvironment 这个服务在所选时段里有数据的一个环境（name 为空串 = 未标环境）；current = 详情显示的是它

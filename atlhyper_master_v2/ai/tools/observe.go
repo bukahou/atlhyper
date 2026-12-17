@@ -32,6 +32,7 @@ const sincePattern = `^[1-9][0-9]*(m|h)$`
 
 type queryTracesParams struct {
 	Service       string  `json:"service,omitempty" jsonschema:"服务名"`
+	Environment   string  `json:"environment,omitempty"`
 	Operation     string  `json:"operation,omitempty" jsonschema:"操作名，如 GET /api/v1/users"`
 	MinDurationMs float64 `json:"min_duration_ms,omitempty" jsonschema:"最小耗时（毫秒），找慢请求用"`
 	StatusCode    string  `json:"status_code,omitempty" jsonschema:"某一个 HTTP 状态码，如 503"`
@@ -42,13 +43,14 @@ type queryTracesParams struct {
 }
 
 type queryLogsParams struct {
-	Query   string `json:"query,omitempty" jsonschema:"全文搜索关键词（模糊匹配日志正文）"`
-	Service string `json:"service,omitempty" jsonschema:"服务名"`
-	Level   string `json:"level,omitempty" jsonschema:"日志级别"`
-	TraceID string `json:"trace_id,omitempty" jsonschema:"按 TraceId 过滤（与链路关联）"`
-	Since   string `json:"since,omitempty" jsonschema:"最近多久，如 15m、1h、24h（不填为 1h）；只看最近一段时用它，与 start / end 只给一种"`
-	Start   string `json:"start,omitempty" jsonschema:"要看某一段时间（如用户说的 17:30–17:45）时的开始：RFC 3339，按用户的时区带偏移，如 2026-12-04T17:30:00+09:00；与 end 成对给"`
-	End     string `json:"end,omitempty" jsonschema:"那一段的结束（RFC 3339，带偏移）"`
+	Query       string `json:"query,omitempty" jsonschema:"全文搜索关键词（模糊匹配日志正文）"`
+	Service     string `json:"service,omitempty" jsonschema:"服务名"`
+	Environment string `json:"environment,omitempty"`
+	Level       string `json:"level,omitempty" jsonschema:"日志级别"`
+	TraceID     string `json:"trace_id,omitempty" jsonschema:"按 TraceId 过滤（与链路关联）"`
+	Since       string `json:"since,omitempty" jsonschema:"最近多久，如 15m、1h、24h（不填为 1h）；只看最近一段时用它，与 start / end 只给一种"`
+	Start       string `json:"start,omitempty" jsonschema:"要看某一段时间（如用户说的 17:30–17:45）时的开始：RFC 3339，按用户的时区带偏移，如 2026-12-04T17:30:00+09:00；与 end 成对给"`
+	End         string `json:"end,omitempty" jsonschema:"那一段的结束（RFC 3339，带偏移）"`
 }
 
 type querySLOParams struct {
@@ -75,6 +77,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Refine: func(s *jsonschema.Schema) {
 				since(s)
 				s.Properties["status_class"].Enum = statusClasses
+				environmentProp(s)
 			},
 			Handler: func(ctx context.Context, clusterID string, p queryTracesParams) (string, error) {
 				window, err := commandWindow(p.Since, p.Start, p.End, time.Now())
@@ -85,6 +88,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 					SubAction: command.TraceListTraces, Limit: maxTraces,
 					TimeWindow: window,
 					Service:    p.Service, Operation: p.Operation, StatusCode: p.StatusCode, StatusClass: p.StatusClass, MinDurationMs: p.MinDurationMs,
+					Env: envFilter(p.Environment),
 				}
 				if err := query.Validate(); err != nil {
 					return "", fmt.Errorf("%w: %v", toolkit.ErrInvalidParams, err)
@@ -111,6 +115,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Refine: func(s *jsonschema.Schema) {
 				since(s)
 				s.Properties["level"].Enum = []any{"DEBUG", "INFO", "WARN", "ERROR"}
+				environmentProp(s)
 			},
 			Handler: func(ctx context.Context, clusterID string, p queryLogsParams) (string, error) {
 				window, err := commandWindow(p.Since, p.Start, p.End, time.Now())
@@ -120,7 +125,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 				query := command.QueryLogsParams{
 					Limit:      maxLogs,
 					TimeWindow: window,
-					Query:      p.Query, Service: p.Service, Level: p.Level, TraceID: p.TraceID,
+					Query:      p.Query, Service: p.Service, Level: p.Level, TraceID: p.TraceID, Env: envFilter(p.Environment),
 					// 名单命名空间的日志由 Agent 在查询里就排除：总数与列出的都不含它们
 					HiddenNamespaces: hiddenOf(ctx).Namespaces,
 				}

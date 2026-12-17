@@ -103,7 +103,7 @@ func (s *Service) Calls(ctx context.Context, clusterID string, from, to time.Tim
 // BuildCallList 按命名空间、服务、模型（与汇总同一个 matchesFilter）与用途键筛、取前 limit 条
 func BuildCallList(rows *apm.GenAICallList, filter model.GenAICallsFilter, limit int) *model.GenAICallList {
 	out := &model.GenAICallList{Items: []model.GenAICallItem{}, Truncated: rows.Truncated}
-	same := model.GenAIUsesFilter{Namespace: filter.Namespace, Service: filter.Service, Model: filter.Model}
+	same := model.GenAIUsesFilter{Namespace: filter.Namespace, Service: filter.Service, Model: filter.Model, Env: filter.Env}
 	for _, r := range rows.Calls {
 		u := rowUse(r)
 		if !matchesFilter(r, same) || (filter.Use != "" && u.Key != filter.Use) {
@@ -144,6 +144,9 @@ func (s *Service) Call(ctx context.Context, clusterID, traceID, spanID, service 
 	now := time.Now()
 	hp := command.QueryTracesParams{SubAction: command.TraceGenAICalls, Service: service, Namespace: f.use.Namespace,
 		TimeWindow: window(now.Add(-historyWindow), now.Truncate(time.Hour)), Limit: usualBasis + 1}
+	if env := f.use.Environment; env != "" { // 报了环境才只取这个环境的（没报时与以前一样不分）
+		hp.Env = &env
+	}
 	if f.use.Agent != "" {
 		hp.Agent = f.use.Agent
 	} else {

@@ -68,6 +68,14 @@ type HistogramResult struct {
 	// 旧版 Agent 不带，解出来是 nil
 	Services   []ServiceCount   `json:"services"`
 	Namespaces []NamespaceCount `json:"namespaces"`
+	// Environments 同一个时间窗、同样筛选条件下按环境的条数（没报环境的是空串一项）：日志页的环境选项；旧版 Agent 不带，解出来是 nil
+	Environments []EnvironmentCount `json:"environments"`
+}
+
+// EnvironmentCount 一个环境的日志条数（空串 = 没报环境）
+type EnvironmentCount struct {
+	Environment string `json:"environment"`
+	Count       int64  `json:"count"`
 }
 
 // HistogramPoint 一个桶里各级别的条数
