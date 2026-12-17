@@ -72,6 +72,8 @@ export const errorsJa: typeof errorsZh = {
     quiet: "この期間には発生していません",
     regrouped: "このエラーは旧い分類方法で記録されたもので、分類方法が変わってからは一度も現れていません。同じエラーは今は別の種類として記録されている可能性があります。",
     regroupedLink: "{service} の今のエラーを見る",
+    splitInto: "エラーは名前空間と環境ごとに分けて記録するようになりました。この種類は今 {n} 種類に分かれており、下の数はそれらの合計です。",
+    splitOpen: "{namespace} · {env} を見る",
     actions: { traces: "トレースを見る", logs: "ログを見る", ask: "AtlHyper に聞く", known: "既知にする", isKnown: "既知にしました", knownToast: "既知にしました", failed: "設定できませんでした。もう一度お試しください", askQ: "{service} の「{type}」エラー（{operation}）はどういうものですか？なぜ起きていて、どう対処すればよいですか？", askQNoType: "{service} のエラー（{operation}）はどういうものですか？なぜ起きていて、どう対処すればよいですか？" },
     stats: {
       count: "この期間",

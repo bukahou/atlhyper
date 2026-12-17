@@ -27,6 +27,15 @@ func (r *errorGroupRepo) UpsertGroup(ctx context.Context, g *database.ErrorGroup
 
 func (r *errorGroupRepo) ListGroups(ctx context.Context, clusterID string, limit int) ([]*database.ErrorGroup, error) {
 	q, args := r.dialect.SelectGroups(clusterID, limit)
+	return r.queryGroups(ctx, q, args)
+}
+
+func (r *errorGroupRepo) ListSuccessors(ctx context.Context, clusterID, legacyFingerprint string, limit int) ([]*database.ErrorGroup, error) {
+	q, args := r.dialect.SelectSuccessors(clusterID, legacyFingerprint, limit)
+	return r.queryGroups(ctx, q, args)
+}
+
+func (r *errorGroupRepo) queryGroups(ctx context.Context, q string, args []any) ([]*database.ErrorGroup, error) {
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err

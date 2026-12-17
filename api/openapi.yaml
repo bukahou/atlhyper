@@ -1887,6 +1887,14 @@ paths:
         schema:
           $ref: '#/components/schemas/ErrorGroupState'
         description: 只留这一种状态的（概况仍是全部）
+      - name: env
+        in: query
+        required: false
+        description: 只要这个环境的（带空值 env= 为未标环境；概况、按服务计数与每格次数也只算它；environments 不随它变）；不带 = 全部环境
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 128
       - name: class
         in: query
         schema:
@@ -12802,8 +12810,11 @@ components:
     ErrorGroupItem:
       type: object
       additionalProperties: false
-      required: [fingerprint, service, namespace, type, operation, operationHidden, method, call, class, peer, peerHidden, statusCode, sampleMessage, count, series, affectedRequests, firstSeen, lastSeen, state, known, incidentId, related]
+      required: [fingerprint, service, namespace, environment, type, operation, operationHidden, method, call, class, peer, peerHidden, statusCode, sampleMessage, count, series, affectedRequests, firstSeen, lastSeen, state, known, incidentId, related]
       properties:
+        environment:
+          type: string
+          description: 服务的环境（同名服务的几个环境是几种错误）；没报环境、按旧指纹打开的那一种（几个环境合起来）为空串
         related:
           type: array
           description: 同一次失败在上下游各算了一种：按操作名（与类别）对上的另一种；没有 traces.read 时为空数组
@@ -12966,8 +12977,20 @@ components:
     ErrorGroupList:
       type: object
       additionalProperties: false
-      required: [from, to, stepSeconds, rules, summary, perStep, items, truncated, contentHidden, services, clientRising]
+      required: [from, to, stepSeconds, rules, summary, perStep, items, truncated, contentHidden, services, environments, clientRising]
       properties:
+        environments:
+          type: array
+          description: 环境筛选的选项：这段时间出过错的各环境与种数（空串 = 未标环境；不受环境筛选影响）。页面只在两个以上时出筛选
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, count]
+            properties:
+              name:
+                type: string
+              count:
+                type: integer
         clientRising:
           type: object
           nullable: true
@@ -13155,10 +13178,26 @@ components:
     ErrorGroupDetail:
       type: object
       additionalProperties: false
-      required: [group, quiet, regrouped, from, to, stepSeconds, rules, kills, dimensions, dimensionsOnly, stack, samples, logs, episodes, locks, codeWindow]
+      required: [group, quiet, regrouped, splitInto, from, to, stepSeconds, rules, kills, dimensions, dimensionsOnly, stack, samples, logs, episodes, locks, codeWindow]
       properties:
         group:
           $ref: '#/components/schemas/ErrorGroupItem'
+        splitInto:
+          type: array
+          description: 打开的是分法加命名空间与环境之前的指纹（旧链接、告警条件）时，这一种现在分成的几种（最近出现的在前；详情里的数是它们合起来的）；不是旧指纹时为空数组
+          items:
+            type: object
+            additionalProperties: false
+            required: [fingerprint, service, namespace, environment]
+            properties:
+              fingerprint:
+                type: string
+              service:
+                type: string
+              namespace:
+                type: string
+              environment:
+                type: string
         quiet:
           type: boolean
           description: 这段时间一次都没有出现（页面标「这段时间没有出现」，不显示状态）

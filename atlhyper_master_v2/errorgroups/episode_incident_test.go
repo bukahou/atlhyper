@@ -25,10 +25,10 @@ func (f *liveIncidents) ActiveImpactOwners(context.Context, string) map[string]s
 // 与 Agent 报上来的同形：gateway 调 checkout 那一段出错（调用一侧的段，对端按 PeerOf 记被调方的主机）；
 // gateway、catalog 自己收请求那一段出错（对端为空）；gateway 调 checkout 被回 404（调用方的问题）
 var (
-	keyGatewayCall   = apm.ErrorGroupKey{Service: "gateway", ErrorType: "", Operation: "POST checkout.shop.svc.cluster.local/reserve", Peer: "checkout.shop.svc.cluster.local"}
-	keyGatewayServer = apm.ErrorGroupKey{Service: "gateway", ErrorType: "", Operation: "POST /order"}
-	keyCatalogServer = apm.ErrorGroupKey{Service: "catalog", ErrorType: "", Operation: "GET /items"}
-	keyGateway404    = apm.ErrorGroupKey{Service: "gateway", ErrorType: "", Operation: "GET checkout.shop.svc.cluster.local/cart", Peer: "checkout.shop.svc.cluster.local", Class: apm.ErrorClassClient}
+	keyGatewayCall   = apm.ErrorGroupKey{Service: "gateway", Namespace: "shop", ErrorType: "", Operation: "POST checkout.shop.svc.cluster.local/reserve", Peer: "checkout.shop.svc.cluster.local"}
+	keyGatewayServer = apm.ErrorGroupKey{Service: "gateway", Namespace: "shop", ErrorType: "", Operation: "POST /order"}
+	keyCatalogServer = apm.ErrorGroupKey{Service: "catalog", Namespace: "shop", ErrorType: "", Operation: "GET /items"}
+	keyGateway404    = apm.ErrorGroupKey{Service: "gateway", Namespace: "shop", ErrorType: "", Operation: "GET checkout.shop.svc.cluster.local/cart", Peer: "checkout.shop.svc.cluster.local", Class: apm.ErrorClassClient}
 )
 
 // peerSnap 快照里有 checkout 与 gateway 两个 K8s Service（对端按调用边同一个函数解析）

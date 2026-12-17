@@ -33,7 +33,7 @@ const (
 	TraceDBStats        = "db_stats"
 	TraceServiceSeries  = "service_series"
 	TraceServicesSeries = "services_series" // 各服务按时间桶的统计（服务列表的迷你曲线）
-	TraceErrorGroups    = "error_groups"    // 错误合并：按服务 + 错误类型 + 出错的操作分组计数
+	TraceErrorGroups    = "error_groups"    // 错误合并：按服务（命名空间、服务名、环境）+ 错误类型 + 出错的操作分组计数
 	// 调用大模型的链路（大模型约定的 span）
 	TraceGenAIUses    = "genai_uses"    // 每天每个用途的用量
 	TraceGenAICalls   = "genai_calls"   // 时间范围里的每次调用
@@ -159,7 +159,7 @@ type QueryTracesParams struct {
 	SubAction string `json:"sub_action,omitempty"` // 见 Trace* 常量；空 = list_traces
 	TimeWindow
 	Service string `json:"service,omitempty"`
-	// Namespace service_series / list_traces / http_stats / db_stats / correlations：只看这个命名空间里的服务（与服务列表同一个命名空间取法）；
+	// Namespace service_series / list_traces / http_stats / db_stats / correlations / error_groups：只看这个命名空间里的服务（与服务列表同一个命名空间取法）；
 	// 空 = 不分命名空间
 	Namespace string `json:"namespace,omitempty"`
 	// Env 与 Namespace 同几个子动作：只看这个环境（deployment.environment.name，旧名 deployment.environment）的；

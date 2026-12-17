@@ -13,7 +13,7 @@ import (
 
 // trace_error_groups.go — 错误合并（S4）
 //
-// 同一种错误 = 服务 + 错误类型 + 出错的操作 + 调的是谁。错误类型取 span 上第一个异常事件的 exception.type，
+// 同一种错误 = 服务（服务名、命名空间、环境）+ 错误类型 + 出错的操作 + 调的是谁。错误类型取 span 上第一个异常事件的 exception.type，
 // 没有异常事件时为空串；操作与对端按 apm.OperationOf / apm.PeerOf 的规则（operation.go 的 SQL 写法）：
 // 调用别人的段不再都叫 HTTP POST，路径里的编号折叠。⛔ 不按错误信息的文字归并（信息里有编号、地址）。
 //
@@ -38,9 +38,11 @@ var (
 	errorTypeExpr  = exceptionAttrs + "['" + apm.AttrExceptionType + "']"
 	errorMsgExpr   = "if(" + exceptionAttrs + "['" + apm.AttrExceptionMessage + "'] != '', " + exceptionAttrs + "['" + apm.AttrExceptionMessage + "'], StatusMessage)"
 	errorStackExpr = exceptionAttrs + "['" + apm.AttrExceptionStacktrace + "']"
-	// errorKeyCols 分组键的五列（与 apm.ErrorGroupKey 同序）：类别也是「同一种」的一部分（同一个操作的 404 与 500 是两种错误）
-	errorKeyCols    = "ServiceName, " + errorTypeExpr + " AS err_type, " + operationExpr() + " AS op, " + peerExpr() + " AS peer, " + errorClassExpr() + " AS cls"
-	errorGroupByCol = "ServiceName, err_type, op, peer, cls"
+	// errorKeyCols 分组键的七列（与 apm.ErrorGroupKey 同序）：命名空间与环境按服务清单同一个取法；
+	// 类别也是「同一种」的一部分（同一个操作的 404 与 500 是两种错误）
+	errorKeyCols = "ServiceName, " + serviceNamespaceExpr("") + " AS ns, " + envExpr("") + " AS env, " +
+		errorTypeExpr + " AS err_type, " + operationExpr() + " AS op, " + peerExpr() + " AS peer, " + errorClassExpr() + " AS cls"
+	errorGroupByCol = "ServiceName, ns, env, err_type, op, peer, cls"
 )
 
 // errorGroupStep 分桶的宽度：一个窗口大约 60 个桶
@@ -69,8 +71,16 @@ func errorGroupsWhere(q repository.ErrorGroupsQuery, from, to time.Time) (string
 	return strings.Join(conds, " AND "), args
 }
 
-// errorKeyConds 按操作筛；Group 时再按类型与对端精确到一种（对端可以是空串）
+// errorKeyConds 按命名空间、环境、操作筛；Group 时再按类型与对端精确到一种（对端可以是空串）
 func errorKeyConds(q repository.ErrorGroupsQuery, conds []string, args []any) ([]string, []any) {
+	if q.Namespace != "" {
+		conds = append(conds, serviceNamespaceExpr("")+" = ?")
+		args = append(args, q.Namespace)
+	}
+	if q.Env != nil {
+		conds = append(conds, envExpr("")+" = ?")
+		args = append(args, *q.Env)
+	}
 	if q.Operation != "" {
 		conds = append(conds, operationExpr()+" = ?")
 		args = append(args, q.Operation)
@@ -85,7 +95,6 @@ func errorKeyConds(q repository.ErrorGroupsQuery, conds []string, args []any) ([
 func errorGroupsSQL(where string) string {
 	return `
 		SELECT ` + errorKeyCols + `,
-		       any(` + serviceNamespaceExpr("") + `) AS ns,
 		       count() AS n, uniqExact(TraceId) AS traces,
 		       min(Timestamp) AS first_at, max(Timestamp) AS last_at,
 		       toInt32OrZero(topKIf(1)(` + httpStatusExpr() + `, ` + httpStatusExpr() + ` != '')[1]) AS status,
@@ -148,14 +157,15 @@ func errorBaselineSQL(q repository.ErrorGroupsQuery, from, to time.Time, days in
 	`, errorKeyCols, strings.Join(conds, " AND "), errorGroupByCol, errorBaselineRowLimit), args
 }
 
+// errorRequestsSQL 各服务（服务名、命名空间、环境）的入口请求数
 func errorRequestsSQL() string {
 	return fmt.Sprintf(`
-		SELECT ServiceName, count() AS n
+		SELECT ServiceName, %s AS ns, %s AS env, count() AS n
 		FROM otel_traces
 		WHERE SpanKind = %s AND Timestamp >= ? AND Timestamp < ?
-		GROUP BY ServiceName
+		GROUP BY ServiceName, ns, env
 		LIMIT %d
-	`, apm.SQLSpanKindServer, errorRequestsRowLimit)
+	`, serviceNamespaceExpr(""), envExpr(""), apm.SQLSpanKindServer, errorRequestsRowLimit)
 }
 
 // errorDimensionsSQL 出错的 span 在 Pod / 版本 / 节点上的分布（只在查单个分组时用）
@@ -200,7 +210,7 @@ func (r *traceRepository) GetErrorGroups(ctx context.Context, q repository.Error
 	out := &apm.ErrorGroupsResult{
 		From: from, To: to, StepSeconds: step,
 		Groups: []apm.ErrorGroupStat{}, Baseline: []apm.ErrorGroupBaseline{},
-		ServiceRequests: map[string]int64{}, Dimensions: []apm.ErrorDimension{},
+		ServiceRequests: map[string]int64{}, ServiceEnvRequests: []apm.ServiceRequestCount{}, Dimensions: []apm.ErrorDimension{},
 		Scheme: apm.ErrorGroupScheme,
 	}
 	where, args := errorGroupsWhere(q, from, to)
@@ -240,7 +250,7 @@ func (r *traceRepository) GetErrorGroups(ctx context.Context, q repository.Error
 			return nil, err
 		}
 	}
-	if out.ServiceRequests, err = r.scanServiceRequests(ctx, from, to); err != nil {
+	if out.ServiceRequests, out.ServiceEnvRequests, err = r.scanServiceRequests(ctx, from, to); err != nil {
 		return nil, err
 	}
 	if q.Group {
@@ -264,7 +274,7 @@ func (r *traceRepository) scanErrorGroups(ctx context.Context, where string, arg
 		var g apm.ErrorGroupStat
 		var n, traces uint64
 		var status int32
-		if err := rows.Scan(&g.Service, &g.ErrorType, &g.Operation, &g.Peer, &g.Class, &g.Namespace, &n, &traces, &g.FirstAt, &g.LastAt, &status, &g.Method); err != nil {
+		if err := rows.Scan(&g.Service, &g.Namespace, &g.Environment, &g.ErrorType, &g.Operation, &g.Peer, &g.Class, &n, &traces, &g.FirstAt, &g.LastAt, &status, &g.Method); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -292,7 +302,7 @@ func (r *traceRepository) scanErrorSeries(ctx context.Context, query string, arg
 		var k apm.ErrorGroupKey
 		var bucket time.Time
 		var n uint64
-		if err := rows.Scan(&k.Service, &k.ErrorType, &k.Operation, &k.Peer, &k.Class, &bucket, &n); err != nil {
+		if err := rows.Scan(&k.Service, &k.Namespace, &k.Environment, &k.ErrorType, &k.Operation, &k.Peer, &k.Class, &bucket, &n); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -321,7 +331,7 @@ func (r *traceRepository) scanErrorSamples(ctx context.Context, query string, ar
 		var s apm.ErrorSample
 		var duration int64
 		var status int32
-		if err := rows.Scan(&k.Service, &k.ErrorType, &k.Operation, &k.Peer, &k.Class, &s.TraceID, &s.SpanID, &s.Timestamp, &duration, &s.Pod, &s.Message, &s.Stacktrace, &status); err != nil {
+		if err := rows.Scan(&k.Service, &k.Namespace, &k.Environment, &k.ErrorType, &k.Operation, &k.Peer, &k.Class, &s.TraceID, &s.SpanID, &s.Timestamp, &duration, &s.Pod, &s.Message, &s.Stacktrace, &status); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -345,7 +355,7 @@ func (r *traceRepository) scanErrorBaseline(ctx context.Context, query string, a
 	for rows.Next() {
 		var b apm.ErrorGroupBaseline
 		var n uint64
-		if err := rows.Scan(&b.Service, &b.ErrorType, &b.Operation, &b.Peer, &b.Class, &n); err != nil {
+		if err := rows.Scan(&b.Service, &b.Namespace, &b.Environment, &b.ErrorType, &b.Operation, &b.Peer, &b.Class, &n); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -357,25 +367,28 @@ func (r *traceRepository) scanErrorBaseline(ctx context.Context, query string, a
 	return out, rows.Err()
 }
 
-func (r *traceRepository) scanServiceRequests(ctx context.Context, from, to time.Time) (map[string]int64, error) {
+// scanServiceRequests 按服务名的合计（旧版主控用）与按（命名空间，服务名，环境）分开的
+func (r *traceRepository) scanServiceRequests(ctx context.Context, from, to time.Time) (map[string]int64, []apm.ServiceRequestCount, error) {
 	rows, err := r.client.Query(ctx, errorRequestsSQL(), from, to)
 	if err != nil {
-		return nil, fmt.Errorf("service requests: %w", err)
+		return nil, nil, fmt.Errorf("service requests: %w", err)
 	}
 	defer rows.Close()
 	skips := newScanSkips("errorServiceRequests")
 	defer skips.report()
-	out := map[string]int64{}
+	byName, byService := map[string]int64{}, []apm.ServiceRequestCount{}
 	for rows.Next() {
-		var svc string
+		var c apm.ServiceRequestCount
 		var n uint64
-		if err := rows.Scan(&svc, &n); err != nil {
+		if err := rows.Scan(&c.Service, &c.Namespace, &c.Environment, &n); err != nil {
 			skips.add(err)
 			continue
 		}
-		out[svc] = int64(n)
+		c.Count = int64(n)
+		byName[c.Service] += c.Count
+		byService = append(byService, c)
 	}
-	return out, rows.Err()
+	return byName, byService, rows.Err()
 }
 
 func (r *traceRepository) scanErrorDimensions(ctx context.Context, query string, args []any) ([]apm.ErrorDimension, error) {

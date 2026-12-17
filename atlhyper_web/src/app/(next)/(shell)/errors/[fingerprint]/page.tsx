@@ -117,6 +117,17 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
           <Btn small href={paths.error(r.fingerprint)}>{s.related.open}</Btn>
         </div>
       ))}
+      {d.splitInto.length > 0 && (
+        <div className="owner-bar c12">
+          <Icon name="err" />
+          <span className="grow">{fill(x.splitInto, { n: d.splitInto.length })}</span>
+          {d.splitInto.map((r) => (
+            <Btn key={r.fingerprint} small href={paths.error(r.fingerprint)}>
+              {fill(x.splitOpen, { namespace: r.namespace, env: r.environment || t.ui.services.env.unlabeled })}
+            </Btn>
+          ))}
+        </div>
+      )}
       {d.regrouped && (
         <div className="owner-bar c12">
           <Icon name="err" />

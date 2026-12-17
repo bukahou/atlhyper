@@ -18,6 +18,8 @@ export interface ErrorListFilter {
   state?: ErrorGroupState;
   /** 只要这一类：服务端的 / 调用方的问题 */
   class?: ErrorGroupClass;
+  /** 只要这个环境的（空串 = 未标环境）；不给 = 全部环境 */
+  env?: string;
 }
 
 /** 顶栏的时间范围 → 接口参数：预设传 since，自定义传 from / to */
@@ -27,7 +29,7 @@ function windowParams(range: TimeRangeParams): Record<string, string> {
 }
 
 export async function listErrorGroups(clusterId: string, range: TimeRangeParams, filter: ErrorListFilter, signal?: AbortSignal): Promise<ErrorGroupList> {
-  const params = { cluster_id: clusterId, ...windowParams(range), ...(filter.service ? { service: filter.service } : {}), ...(filter.state ? { state: filter.state } : {}), ...(filter.class ? { class: filter.class } : {}) };
+  const params = { cluster_id: clusterId, ...windowParams(range), ...(filter.service ? { service: filter.service } : {}), ...(filter.state ? { state: filter.state } : {}), ...(filter.class ? { class: filter.class } : {}), ...(filter.env !== undefined ? { env: filter.env } : {}) };
   return (await get<ErrorGroupList>("/api/v2/errors", params, signal)).data;
 }
 

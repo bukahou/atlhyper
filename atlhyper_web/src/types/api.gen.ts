@@ -6083,6 +6083,8 @@ export interface components {
             pct: number;
         };
         ErrorGroupItem: {
+            /** @description 服务的环境（同名服务的几个环境是几种错误）；没报环境、按旧指纹打开的那一种（几个环境合起来）为空串 */
+            environment: string;
             /** @description 同一次失败在上下游各算了一种：按操作名（与类别）对上的另一种；没有 traces.read 时为空数组 */
             related: {
                 fingerprint: string;
@@ -6173,6 +6175,11 @@ export interface components {
             old: number[];
         };
         ErrorGroupList: {
+            /** @description 环境筛选的选项：这段时间出过错的各环境与种数（空串 = 未标环境；不受环境筛选影响）。页面只在两个以上时出筛选 */
+            environments: {
+                name: string;
+                count: number;
+            }[];
             /** @description 调用方的问题里有「变多」的（与服务端同一套门槛，见 rules）：页面单独一句黄色提示，不标红、不开事件；没有为 null，不受类别筛选影响 */
             clientRising: {
                 kinds: number;
@@ -6275,6 +6282,13 @@ export interface components {
         };
         ErrorGroupDetail: {
             group: components["schemas"]["ErrorGroupItem"];
+            /** @description 打开的是分法加命名空间与环境之前的指纹（旧链接、告警条件）时，这一种现在分成的几种（最近出现的在前；详情里的数是它们合起来的）；不是旧指纹时为空数组 */
+            splitInto: {
+                fingerprint: string;
+                service: string;
+                namespace: string;
+                environment: string;
+            }[];
             /** @description 这段时间一次都没有出现（页面标「这段时间没有出现」，不显示状态） */
             quiet: boolean;
             /** @description 这段时间查不到，而库里这一种是按旧分法记的（分法变了以后没再出现）：写「按旧的分法记的，现在查不到」，不写 0 次 */
@@ -12610,6 +12624,8 @@ export interface operations {
                 service?: string;
                 /** @description 只留这一种状态的（概况仍是全部） */
                 state?: components["schemas"]["ErrorGroupState"];
+                /** @description 只要这个环境的（带空值 env= 为未标环境；概况、按服务计数与每格次数也只算它；environments 不随它变）；不带 = 全部环境 */
+                env?: string;
                 /** @description 只要这一类（概况与每格次数也只算这一类；summary.byClass 不随它变） */
                 class?: components["schemas"]["ErrorGroupClass"];
             };

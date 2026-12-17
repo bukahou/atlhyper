@@ -22,7 +22,7 @@ func TestRegrouped_OldSchemeKind(t *testing.T) {
 	ctx := context.Background()
 
 	// 旧分法记下的一种：直接写库（分法版本 0）
-	keyLegacy := apm.ErrorGroupKey{Service: "gateway", Operation: "HTTP POST"}
+	keyLegacy := apm.ErrorGroupKey{Service: "gateway", Namespace: "shop", Operation: "HTTP POST"}
 	fpLegacy := Fingerprint(keyLegacy)
 	if err := r.UpsertGroup(ctx, &database.ErrorGroup{ClusterID: "c1", Fingerprint: fpLegacy, Service: "gateway", Namespace: "shop",
 		Operation: "HTTP POST", FirstSeen: t0.Add(-48 * time.Hour), LastSeen: t0.Add(-24 * time.Hour)}); err != nil {

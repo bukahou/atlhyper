@@ -2,7 +2,8 @@ package apm
 
 import "time"
 
-// error_groups.go 错误合并（S4）的查询结果：Agent 按「服务 + 错误类型 + 出错的操作 + 调的是谁」分组计数，Master 据此算指纹与状态。
+// error_groups.go 错误合并（S4）的查询结果：Agent 按「服务（命名空间、服务名、环境）+ 错误类型 + 出错的操作 + 调的是谁」分组计数，
+// Master 据此算指纹与状态。
 //
 // 错误类型取 span 上异常事件的 exception.type；没有异常事件时为空串（仍按服务与操作分开）。
 // 操作按 OperationOf 的规则（路由模板；调用别人的段为「方法 + 被调的路径」；编号折叠），对端按 PeerOf。
@@ -10,14 +11,22 @@ import "time"
 
 // ErrorGroupScheme 错误分组的分法版本：分组键的规则（OperationOf 的操作名、PeerOf 的对端、类别）改了、
 // 同一批错误会算出不同的指纹时加一。Master 按它认出库里按旧分法记下、现在不会再出现的种类。
-// 1 = 服务 + 类型 + 操作；2 = 调用别人的段加对端、操作名折叠编号；3 = 加类别（调用方的问题）
-const ErrorGroupScheme = 3
+// 1 = 服务 + 类型 + 操作；2 = 调用别人的段加对端、操作名折叠编号；3 = 加类别（调用方的问题）；
+// 4 = 加命名空间与环境（第 3 版的指纹仍能按分组键算出来，作「旧指纹」接上之前记下的）
+const ErrorGroupScheme = 4
+
+// ErrorGroupLegacyScheme 还能按现在的分组键算出指纹的那一版（去掉命名空间与环境就是它）
+const ErrorGroupLegacyScheme = 3
 
 // ErrorGroupKey 同一种错误
 type ErrorGroupKey struct {
-	Service   string `json:"service"`
-	ErrorType string `json:"errorType"` // 空串 = 这些出错的 span 没有异常事件
-	Operation string `json:"operation"` // 出错的操作（OperationOf）
+	Service string `json:"service"`
+	// Namespace 服务的命名空间（与服务列表同一个取法）；Environment 服务的环境（没报为空串）。
+	// 第 3 版之前的 Agent 不按这两项分组：命名空间是这一种里随手取的一个，环境为空
+	Namespace   string `json:"namespace"`
+	Environment string `json:"environment,omitempty"`
+	ErrorType   string `json:"errorType"` // 空串 = 这些出错的 span 没有异常事件
+	Operation   string `json:"operation"` // 出错的操作（OperationOf）
 	// Peer 出错的是调用别人的那一段时：调的是谁（PeerOf，被调方的主机等）；收请求一侧的段为空串
 	Peer string `json:"peer,omitempty"`
 	// Class 错误的类别：ErrorClassClient = 调用方的问题；空串 = 服务端的（5xx、超时、连不上、异常等）
@@ -101,11 +110,10 @@ const (
 // ErrorGroupStat 一种错误在窗口内的统计
 type ErrorGroupStat struct {
 	ErrorGroupKey
-	Namespace string    `json:"namespace"`
-	Count     int64     `json:"count"`
-	Traces    int64     `json:"traces"` // 涉及的请求（不同的 TraceId）
-	FirstAt   time.Time `json:"firstAt"`
-	LastAt    time.Time `json:"lastAt"`
+	Count   int64     `json:"count"`
+	Traces  int64     `json:"traces"` // 涉及的请求（不同的 TraceId）
+	FirstAt time.Time `json:"firstAt"`
+	LastAt  time.Time `json:"lastAt"`
 	// StatusCode 这一种里最常见的 HTTP 状态码；都没有为 0
 	StatusCode int `json:"statusCode,omitempty"`
 	// Method 出错那一段的 HTTP 方法（没有为空串）：调用别人的段对没有 traces.read 的人隐去路径时，只留方法
@@ -132,10 +140,20 @@ type ErrorGroupsResult struct {
 	// Baseline 过去 BaselineDays 天同一时段的次数（没要时为空）
 	BaselineDays int                  `json:"baselineDays"`
 	Baseline     []ErrorGroupBaseline `json:"baseline"`
-	// ServiceRequests 各服务在窗口内的入口请求数（Server span 数），算影响的请求占比
+	// ServiceRequests 各服务（按服务名）在窗口内的入口请求数（Server span 数）；旧版主控用
 	ServiceRequests map[string]int64 `json:"serviceRequests"`
+	// ServiceEnvRequests 同上，按（命名空间，服务名，环境）分开，算影响的请求占比；旧版 Agent 不给（为 nil）
+	ServiceEnvRequests []ServiceRequestCount `json:"serviceEnvRequests,omitempty"`
 	// Dimensions 只查单个分组时给：出错的 span 在 Pod / 版本 / 节点上的分布
 	Dimensions []ErrorDimension `json:"dimensions"`
 	// Scheme 这份结果按哪一版分法分的组（ErrorGroupScheme）；旧版 Agent 不给，为 0
 	Scheme int `json:"scheme,omitempty"`
+}
+
+// ServiceRequestCount 一个服务（命名空间，服务名，环境）在窗口内的入口请求数
+type ServiceRequestCount struct {
+	Namespace   string `json:"namespace"`
+	Service     string `json:"service"`
+	Environment string `json:"environment,omitempty"`
+	Count       int64  `json:"count"`
 }

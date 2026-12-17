@@ -63,6 +63,8 @@ type ErrorGroupItem struct {
 	Fingerprint string `json:"fingerprint"`
 	Service     string `json:"service"`
 	Namespace   string `json:"namespace"`
+	// Environment 服务的环境；没报环境、旧指纹那一种（几个环境合起来）为空串
+	Environment string `json:"environment"`
 	Type        string `json:"type"` // 错误类型（exception.type）；空串 = 没有异常事件
 	// Operation 出错的操作：路由模板，或路径里编号折叠后的段名；出错的是调用别人的那一段时为「方法 + 被调的路径」
 	Operation string `json:"operation"`
@@ -173,6 +175,9 @@ type ErrorGroupList struct {
 	ContentHidden bool `json:"contentHidden"`
 	// Services 「服务」下拉：这段时间出过错的服务与次数（多的在前，不受服务筛选影响）
 	Services []ErrorServiceCount `json:"services"`
+	// Environments 环境筛选：这段时间出过错的各环境与种数（只数服务端与调用方两类筛选后的，不受环境筛选影响；
+	// 空串 = 未标环境）。页面只在两个以上时出筛选
+	Environments []EnvironmentFacet `json:"environments"`
 	// ClientRising 调用方的问题里有「变多」的（与服务端同一套门槛：Rules 的倍数与天数）：页面单独一句黄色提示，
 	// 不标红、不开事件（认证坏了、路由错了时 4xx 会突然变多）；没有或这段时间不判变多时为 null。不受类别筛选影响
 	ClientRising *ErrorClientRising `json:"clientRising"`
@@ -278,7 +283,10 @@ type ErrorGroupDetail struct {
 	Quiet bool `json:"quiet"`
 	// Regrouped 这段时间查不到，而库里这一种是按旧分法记的（分法变了以后没再出现）：
 	// 页面写「按旧的分法记的，现在查不到」，不写「0 次」
-	Regrouped   bool            `json:"regrouped"`
+	Regrouped bool `json:"regrouped"`
+	// SplitInto 打开的是分法加命名空间与环境之前的指纹（旧链接、告警条件）：这一种现在分成的几种（最近出现的在前）。
+	// 详情里的数是这几种合起来的；不是旧指纹时为空数组
+	SplitInto   []ErrorGroupRef `json:"splitInto"`
 	From        string          `json:"from"`
 	To          string          `json:"to"`
 	StepSeconds int             `json:"stepSeconds"`
@@ -339,6 +347,7 @@ type ErrorGroupBrief struct {
 	Fingerprint string
 	Service     string
 	Namespace   string
+	Environment string // 没报环境、旧指纹（几个环境合起来）为空串
 	Type        string
 	Operation   string
 	Call        bool // 出错的是调用别人的那一段（被调的路径对没有 traces.read 的人隐去，见 ErrorCallView）
@@ -377,4 +386,12 @@ func ErrorCallView(call, canReadContent bool, operation, peer string) (op, pr st
 		return operation, peer, false, false
 	}
 	return "", "", true, peer != ""
+}
+
+// ErrorGroupRef 一种错误的名目（详情里「现在分成的几种」）
+type ErrorGroupRef struct {
+	Fingerprint string `json:"fingerprint"`
+	Service     string `json:"service"`
+	Namespace   string `json:"namespace"`
+	Environment string `json:"environment"`
 }
