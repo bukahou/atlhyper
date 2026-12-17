@@ -55,7 +55,7 @@ func callerCan(r *http.Request, perm middleware.Permission) bool {
 	return middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, perm)
 }
 
-// List GET /api/v2/errors?cluster_id&since|from&to&service&state&class
+// List GET /api/v2/errors?cluster_id&since|from&to&service&namespace&state&class&env
 func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "错误合并没有接上")
@@ -82,13 +82,18 @@ func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
 		return
 	}
+	ns, ok := namespaceParam(r)
+	if !ok {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "namespace 太长")
+		return
+	}
 	from, to, err := h.errorsWindow(r)
 	if err != nil {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 		return
 	}
 	list, err := h.svc.List(r.Context(), errorgroups.ListQuery{
-		ClusterID: clusterID, From: from, To: to, Service: q.Get("service"), State: state, Class: class, Env: env,
+		ClusterID: clusterID, From: from, To: to, Service: q.Get("service"), Namespace: ns, State: state, Class: class, Env: env,
 		CanReadContent: callerCan(r, middleware.PermTracesRead),
 	})
 	if err != nil {

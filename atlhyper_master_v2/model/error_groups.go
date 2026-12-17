@@ -189,10 +189,17 @@ type ErrorClientRising struct {
 	Occurrences int64 `json:"occurrences"`
 }
 
-// ErrorServiceCount 一个服务这段时间的出错次数
+// ErrorServiceCount 「服务」下拉的一项：一个服务（命名空间，服务名）这段时间的出错次数
 type ErrorServiceCount struct {
-	Name  string `json:"name"`
-	Count int64  `json:"count"`
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+	Count     int64  `json:"count"`
+	// DistinguishBy 与同名的靠什么分开：名字唯一为空串，否则 namespace（规则同 DistinguishSameNames，下拉不分环境）
+	DistinguishBy string `json:"distinguishBy"`
+	// Selected 当前筛的就是这一项
+	Selected bool `json:"selected"`
+	// AnyNamespace 只带服务名的筛选（旧链接）且这个名字不止一个命名空间、或这段时间没出错：这一项不分命名空间，跳转时不带命名空间
+	AnyNamespace bool `json:"anyNamespace"`
 }
 
 // ErrorStackFrame 堆栈的一帧

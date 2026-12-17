@@ -184,3 +184,19 @@ func TestBuildErrorInsights(t *testing.T) {
 		t.Errorf("没有这一种：%v", err)
 	}
 }
+
+// 错误页的结论与四个数、列表同一个范围：环境筛选、按（命名空间，服务名）筛也跟上
+func TestBuildErrorInsights_EnvAndNamespace(t *testing.T) {
+	now := time.Date(2026, 12, 1, 3, 0, 17, 0, time.UTC)
+	f := &fakeErrors{list: &model.ErrorGroupList{}, detail: &model.ErrorGroupDetail{}}
+	env, ns := "dev", "shop"
+	if _, err := buildErrors(context.Background(), f, Request{ClusterID: "c1", From: now.Add(-time.Hour), To: now, Service: "web", Namespace: &ns, Env: &env}); err != nil {
+		t.Fatal(err)
+	}
+	if f.gotL.Env == nil || *f.gotL.Env != "dev" || f.gotL.Namespace == nil || *f.gotL.Namespace != "shop" {
+		t.Errorf("环境与命名空间：%+v", f.gotL)
+	}
+	if _, err := buildErrors(context.Background(), f, Request{ClusterID: "c1", From: now.Add(-time.Hour), To: now}); err != nil || f.gotL.Env != nil || f.gotL.Namespace != nil {
+		t.Errorf("没选时不筛（与以前一样）：%v %+v", err, f.gotL)
+	}
+}

@@ -9,9 +9,9 @@ import { REFRESH } from "./refresh";
 
 export function insightQuery(scope: InsightScope, clusterId: string, key = "", enabled = true, range?: TimeRangeParams, filter?: InsightFilter) {
   // 跟顶栏时间的几页（日志、链路、服务、依赖图、错误）把时间窗带上（后端在快照覆盖不到时按窗口现查）；时间窗进键
-  // 错误页另带与列表同样的服务、类别筛，服务详情另带与详情同一个环境（进键）
+  // 错误页另带与列表同样的服务（及命名空间）、类别、环境筛，服务详情另带与详情同一个环境（进键）
   const r: InsightRange | undefined = range ? (range.since ? { since: range.since } : { from: range.startTime, to: range.endTime }) : undefined;
-  const f = filter && (filter.service || filter.class || filter.env !== undefined) ? filter : undefined;
+  const f = filter && (filter.service || filter.class || filter.env !== undefined || filter.namespace !== undefined) ? filter : undefined;
   return queryOptions({
     queryKey: f
       ? ([...insightKeys.scope(scope, clusterId, key), r ?? null, f] as const)

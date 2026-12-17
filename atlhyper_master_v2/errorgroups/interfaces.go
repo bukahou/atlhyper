@@ -30,6 +30,8 @@ type ListQuery struct {
 	ClusterID string
 	From, To  time.Time
 	Service   string // 空 = 全部服务
+	// Namespace 与 Service 一起用：只要这个服务命名空间里的（指向空串 = 没有命名空间的）；nil = 不分命名空间（只带服务名的旧链接）
+	Namespace *string
 	State     string // 空 = 全部状态；否则只留这一种状态的
 	Class     string // 空 = 两类都要；model.ErrorClassServer / ErrorClassClient 只要这一类
 	// Env 只要这个环境的（指向空串 = 没报环境的）；nil = 全部环境

@@ -49,7 +49,8 @@ export const paths = {
     return ui(`/changes${tail ? `?${tail}` : ""}`);
   },
   /** service：只看这个服务；from / to：只看这一段（不跟顶栏）；class：只看服务端的 / 调用方的 */
-  errors: (service?: string, q: PathRange & { class?: "server" | "client" } = {}) => withQuery("/errors", { service, from: q.from, to: q.to, class: q.class }),
+  errors: (service?: string, q: PathRange & { class?: "server" | "client"; namespace?: string } = {}) =>
+    withQuery("/errors", { service, namespace: service ? q.namespace : undefined, from: q.from, to: q.to, class: q.class }),
   /** 一种错误（fingerprint：服务 + 错误类型 + 出错的操作 的指纹） */
   error: (fingerprint: string) => ui(`/errors/${encodeURIComponent(fingerprint)}`),
   aiApps: () => ui("/ai-apps"),

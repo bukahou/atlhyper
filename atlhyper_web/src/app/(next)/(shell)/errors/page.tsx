@@ -38,18 +38,27 @@ export default function ErrorsPage() {
   const { range, fixed } = usePageRange(t.ui.time.fixedRangeLock);
   const sp = useSearchParams();
   const service = sp.get("service") ?? "";
+  // 不带 = 不分命名空间（只带服务名的旧链接）
+  const namespace = service && sp.has("namespace") ? (sp.get("namespace") ?? "") : undefined;
   const [state, setState] = useState<ErrorGroupState | "">("");
   const [cls, setCls] = useState<ErrorGroupClass | "">(() => ERROR_CLASSES.find((c) => c === sp.get("class")) ?? "");
   // null = 全部环境；空串 = 未标环境（选项由后端给，两个以上时才出）
   const [env, setEnv] = useState<string | null>(null);
   const keepRange = fixed ? { from: fixed.from, to: fixed.to } : {};
   const list = useQuery(
-    errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service } : {}), ...(cls ? { class: cls } : {}), ...(env !== null ? { env } : {}) }),
+    errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service, namespace } : {}), ...(cls ? { class: cls } : {}), ...(env !== null ? { env } : {}) }),
   );
+  const options = list.data?.services ?? [];
   const envFacets = list.data?.environments ?? [];
   const se = t.ui.services.env;
-  // 结论与下面的四个数、列表同一个范围：同样按服务、类别筛
-  const insight = useQuery(insightQuery("errors", clusterId, "", true, uiRangeParams(range), { ...(service ? { service } : {}), ...(cls ? { class: cls } : {}) }));
+  // 结论与下面的四个数、列表同一个范围：同样按服务（及命名空间）、类别、环境筛（状态标签不筛，四个数也不随它变）
+  const insight = useQuery(
+    insightQuery("errors", clusterId, "", true, uiRangeParams(range), {
+      ...(service ? { service, ...(namespace !== undefined ? { namespace } : {}) } : {}),
+      ...(cls ? { class: cls } : {}),
+      ...(env !== null ? { env } : {}),
+    }),
+  );
   const byState = list.data?.summary.byState;
   const byClass = list.data?.summary.byClass;
 
@@ -86,19 +95,27 @@ export default function ErrorsPage() {
                 ))}
               </span>
             )}
-            <select className="input sel" value={service} onChange={(e) => router.push(paths.errors(e.target.value || undefined, keepRange))} aria-label={s.service}>
-              <option value="">{s.allServices}</option>
-              {/* 当前筛的服务这段时间可能没出错，也留在下拉里 */}
-              {[...(list.data?.services ?? []), ...(service && !list.data?.services.some((x) => x.name === service) ? [{ name: service, count: 0 }] : [])].map((x) => (
-                <option key={x.name} value={x.name}>
-                  {x.name}（{x.count}）
+            {/* 选项、选中哪一项、同名的要不要带命名空间都由后端给；按下标取那一项跳转 */}
+            <select
+              className="input sel"
+              value={String(options.findIndex((x) => x.selected))}
+              onChange={(e) => {
+                const o = options[Number(e.target.value)];
+                router.push(paths.errors(o?.name, { ...keepRange, namespace: o && !o.anyNamespace ? o.namespace : undefined }));
+              }}
+              aria-label={s.service}
+            >
+              <option value="-1">{s.allServices}</option>
+              {options.map((x, i) => (
+                <option key={`${i}`} value={String(i)}>
+                  {fill(x.distinguishBy === "namespace" && !x.anyNamespace ? s.serviceOptionNs : s.serviceOption, { name: x.name, namespace: x.namespace, count: x.count })}
                 </option>
               ))}
             </select>
           </div>
         }
       />
-      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.errors(service || undefined)} />}
+      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.errors(service || undefined, { namespace })} />}
       <InsightLine query={insight} />
       <QueryBlock signal="traces" query={list} requireCluster>
         {(l) => <ErrorsBody list={l} filtered={state !== "" || cls !== ""} onShowClient={cls === "client" ? undefined : () => setCls("client")} />}

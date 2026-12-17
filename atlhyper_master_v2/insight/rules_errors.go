@@ -38,13 +38,13 @@ func errorsWindow(req Request) (time.Time, time.Time) {
 }
 
 // buildErrors 错误页：几种、共几次；新出现 / 又出现 / 变多各几种；出现最多的服务；按钮去最多的那一种或它同时的事件。
-// 页面按服务、类别筛时结论也按同样的筛（与页面的四个数、列表同一个范围）
+// 页面按服务（命名空间，服务名）、类别、环境筛时结论也按同样的筛（与页面的四个数、列表同一个范围）；状态标签不筛（四个数也不随它变）
 func buildErrors(ctx context.Context, src ErrorsSource, req Request) (*model.Insight, error) {
 	if c := req.ErrorClass; c != "" && c != model.ErrorClassServer && c != model.ErrorClassClient {
 		return nil, fmt.Errorf("%w: class 只能是 server 或 client", ErrInvalidParams)
 	}
 	from, to := errorsWindow(req)
-	l, err := src.List(ctx, errorgroups.ListQuery{ClusterID: req.ClusterID, From: from, To: to, Service: req.Service, Class: req.ErrorClass})
+	l, err := src.List(ctx, errorgroups.ListQuery{ClusterID: req.ClusterID, From: from, To: to, Service: req.Service, Namespace: req.Namespace, Class: req.ErrorClass, Env: req.Env})
 	if err != nil {
 		return nil, err
 	}

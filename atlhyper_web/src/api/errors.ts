@@ -15,6 +15,8 @@ export type ErrorDimension = components["schemas"]["ErrorDimension"];
 
 export interface ErrorListFilter {
   service?: string;
+  /** 与 service 一起用：只要这个服务命名空间里的（空串 = 没有命名空间的）；不给 = 不分命名空间 */
+  namespace?: string;
   state?: ErrorGroupState;
   /** 只要这一类：服务端的 / 调用方的问题 */
   class?: ErrorGroupClass;
@@ -29,7 +31,7 @@ function windowParams(range: TimeRangeParams): Record<string, string> {
 }
 
 export async function listErrorGroups(clusterId: string, range: TimeRangeParams, filter: ErrorListFilter, signal?: AbortSignal): Promise<ErrorGroupList> {
-  const params = { cluster_id: clusterId, ...windowParams(range), ...(filter.service ? { service: filter.service } : {}), ...(filter.state ? { state: filter.state } : {}), ...(filter.class ? { class: filter.class } : {}), ...(filter.env !== undefined ? { env: filter.env } : {}) };
+  const params = { cluster_id: clusterId, ...windowParams(range), ...(filter.service ? { service: filter.service } : {}), ...(filter.service && filter.namespace !== undefined ? { namespace: filter.namespace } : {}), ...(filter.state ? { state: filter.state } : {}), ...(filter.class ? { class: filter.class } : {}), ...(filter.env !== undefined ? { env: filter.env } : {}) };
   return (await get<ErrorGroupList>("/api/v2/errors", params, signal)).data;
 }
 

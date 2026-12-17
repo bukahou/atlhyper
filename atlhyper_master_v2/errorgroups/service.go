@@ -122,6 +122,19 @@ func (v *storedView) rowOf(g *apm.ErrorGroupStat, fp string) (*database.ErrorGro
 	return st, ep
 }
 
+// episodeFingerprint 各回记在哪个指纹下：与 rowOf 同一行（还没按新指纹记进库、读旧指纹那一行时是旧指纹）。
+// 回合不并：已按新指纹记进库的只列新指纹的
+func (v *storedView) episodeFingerprint(g *apm.ErrorGroupStat, fp string) string {
+	if _, ok := v.groups[fp]; ok {
+		return fp
+	}
+	legacy := LegacyFingerprint(g.ErrorGroupKey)
+	if old, found := v.groups[legacy]; found && isLegacyRow(old) {
+		return legacy
+	}
+	return fp
+}
+
 // seenRange 第一次 / 最近一次出现：这段时间 Agent 看到的与库里存的（rowOf 那一行），取较早 / 较晚者
 func seenRange(g *apm.ErrorGroupStat, fp string, stored *storedView) (first, last time.Time) {
 	first, last = g.FirstAt, g.LastAt
@@ -247,7 +260,7 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 	}
 	out.PerStep = model.ErrorStepCounts{Fresh: make([]int64, buckets), Old: make([]int64, buckets)}
 
-	byService := map[string]int64{}
+	byService := map[[2]string]int64{}
 	var errTraces, requestTotal int64
 	seenService := map[[3]string]bool{}
 	var related map[string][]model.ErrorRelation
@@ -256,6 +269,9 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 	}
 	for i := range groups {
 		g := &groups[i]
+		if q.Service != "" && q.Namespace != nil && *q.Namespace != g.Namespace {
+			continue // 按（命名空间，服务名）筛：与服务名的筛选一样在一切计数之前
+		}
 		it := s.item(itemInput{stat: g, fp: Fingerprint(g.ErrorGroupKey), baseline: baseline[g.ErrorGroupKey], requests: requests.of(g.ErrorGroupKey, false)},
 			stored, res.From, rules, q.CanReadContent)
 		it.Related = relatedFor(related, it.Fingerprint)
@@ -277,7 +293,7 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 		countState(&out.Summary.ByState, it.State)
 		out.Summary.Kinds++
 		out.Summary.Occurrences += it.Count
-		byService[it.Service] += it.Count
+		byService[[2]string{it.Namespace, it.Service}] += it.Count
 		errTraces += it.Affected.Count
 		if svc := [3]string{it.Namespace, it.Service, it.Environment}; !seenService[svc] {
 			seenService[svc] = true
@@ -298,11 +314,13 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 	}
 	out.Summary.ErrorRequestPct = pct(errTraces, requestTotal)
 	out.Environments = envFacets(envKinds)
+	var topKey [2]string
 	for svc, n := range byService {
-		if n > out.Summary.TopServiceCount || (n == out.Summary.TopServiceCount && svc < out.Summary.TopService) {
-			out.Summary.TopService, out.Summary.TopServiceCount = svc, n
+		if n > out.Summary.TopServiceCount || (n == out.Summary.TopServiceCount && (svc[1] < topKey[1] || (svc[1] == topKey[1] && svc[0] < topKey[0]))) {
+			topKey, out.Summary.TopServiceCount = svc, n
 		}
 	}
+	out.Summary.TopService = topKey[1]
 	out.Summary.TopServicePct = pct(out.Summary.TopServiceCount, out.Summary.Occurrences)
 	// 两类都列，服务端的排前面（同类里按次数从多到少）：调用方的问题次数常常多得多，混排会把真故障压在下面
 	sort.SliceStable(out.Items, func(i, j int) bool {
@@ -329,33 +347,65 @@ func visibleGroups(groups []apm.ErrorGroupStat, hidden testtools.List) []apm.Err
 	return out
 }
 
-// serviceOptions 「服务」下拉：没按服务筛时就是这次的按服务计数；按服务筛时另取不筛的那份（与列表页同一个查询、同一份缓存），
-// 取不到时只列当前这个服务（不让整页失败）
-func (s *Service) serviceOptions(ctx context.Context, q ListQuery, rules model.ErrorGroupRules, byService map[string]int64) []model.ErrorServiceCount {
+// serviceOptions 「服务」下拉，按（命名空间，服务名）一项：没按服务筛时就是这次的计数；按服务筛时另取不筛的那份
+// （与列表页同一个查询、同一份缓存），取不到时只列当前这个服务（不让整页失败）。选中的那一项由这里标出：
+// 带命名空间时是那一项；只带服务名时这个名字只有一个命名空间就是它，否则（或这段时间没出错）另加一项不分命名空间的
+func (s *Service) serviceOptions(ctx context.Context, q ListQuery, rules model.ErrorGroupRules, byService map[[2]string]int64) []model.ErrorServiceCount {
 	if q.Service != "" {
 		all, err := s.query.errorGroups(ctx, q.ClusterID, command.QueryTracesParams{
 			TimeWindow: windowParams(q.From, q.To), Series: true, BaselineDays: baselineDaysFor(rules), Samples: 1, Limit: maxListGroups,
 		}, pageCacheTTL)
 		if err != nil {
 			log.Warn("取「服务」下拉失败，只列当前服务", "cluster", q.ClusterID, "err", err)
-			return []model.ErrorServiceCount{{Name: q.Service, Count: byService[q.Service]}}
-		}
-		byService = map[string]int64{}
-		for _, g := range visibleGroups(all.Groups, q.Hidden) {
-			byService[g.Service] += g.Count
+		} else {
+			byService = map[[2]string]int64{}
+			for _, g := range visibleGroups(all.Groups, q.Hidden) {
+				byService[[2]string{g.Namespace, g.Service}] += g.Count
+			}
 		}
 	}
-	out := make([]model.ErrorServiceCount, 0, len(byService))
-	for name, n := range byService {
-		out = append(out, model.ErrorServiceCount{Name: name, Count: n})
+	out := make([]model.ErrorServiceCount, 0, len(byService)+1)
+	for k, n := range byService {
+		out = append(out, model.ErrorServiceCount{Namespace: k[0], Name: k[1], Count: n})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Count != out[j].Count {
 			return out[i].Count > out[j].Count
 		}
-		return out[i].Name < out[j].Name
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].Namespace < out[j].Namespace
 	})
-	return out
+	ids := make([]model.ServiceIdentity, len(out))
+	for i, o := range out {
+		ids[i] = model.ServiceIdentity{Name: o.Name, Namespace: o.Namespace}
+	}
+	for i, by := range model.DistinguishSameNames(ids) {
+		if by != model.DistinguishNone {
+			out[i].DistinguishBy = model.DistinguishNamespace // 下拉不分环境：同名的只会在命名空间上不同
+		}
+	}
+	if q.Service == "" {
+		return out
+	}
+	var hits []int
+	var sum int64
+	for i, o := range out {
+		if o.Name == q.Service && (q.Namespace == nil || *q.Namespace == o.Namespace) {
+			hits = append(hits, i)
+			sum += o.Count
+		}
+	}
+	if len(hits) == 1 {
+		out[hits[0]].Selected = true
+		return out
+	}
+	opt := model.ErrorServiceCount{Name: q.Service, Count: sum, Selected: true, AnyNamespace: q.Namespace == nil}
+	if q.Namespace != nil {
+		opt.Namespace = *q.Namespace
+	}
+	return append(out, opt)
 }
 
 // ClassOf 一种错误的类别（页面与筛选用的叫法）：调用方的问题 / 服务端的
@@ -461,7 +511,7 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 		out.Logs = s.sampleLogs(ctx, q.ClusterID, stat.Samples[0])
 	}
 	out.Kills = s.killsIn(q.ClusterID, stat.Namespace, stat.Service, res.From, res.To)
-	eps, err := s.repo.ListEpisodes(ctx, q.ClusterID, q.Fingerprint, maxEpisodes)
+	eps, err := s.repo.ListEpisodes(ctx, q.ClusterID, view.episodeFingerprint(&stat, q.Fingerprint), maxEpisodes)
 	if err != nil {
 		return nil, fmt.Errorf("读错误回合: %w", err)
 	}
