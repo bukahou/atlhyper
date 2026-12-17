@@ -33,6 +33,16 @@ export function githubReposQuery(canManageGitHub: boolean, connected: boolean) {
   });
 }
 
+/** 登记服务时的选项（有两个以上环境的服务带环境选项）：编辑对话框打开时取 */
+export function githubServiceOptionsQuery(clusterId: string, enabled: boolean) {
+  return queryOptions({
+    queryKey: githubKeys.serviceOptions(clusterId),
+    queryFn: async ({ signal }) => (await api.getServiceOptions(clusterId, signal)).data.data,
+    staleTime: REFRESH.standard,
+    enabled: enabled && clusterId !== "",
+  });
+}
+
 /** 发起连接。已经装过 App 时后端直接返回 connected：让连接状态重新取数；否则由调用方跳转到授权地址 */
 export function connectGitHubMutation() {
   return mutationOptions({

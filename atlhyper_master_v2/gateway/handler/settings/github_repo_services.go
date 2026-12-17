@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/github"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // repoView 仓库列表的一行：授权信息 + 对应的服务 + 最近一次提交
@@ -188,4 +189,24 @@ func (h *GitHubHandler) repoAuthorized(w http.ResponseWriter, r *http.Request, f
 	}
 	handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个仓库不在 GitHub 连接的授权范围内")
 	return false
+}
+
+// ServiceOptions GET /api/github/service-options?cluster_id= — 登记服务时的选项：这个集群链路里的服务（命名空间、名字），
+// 有两个以上环境的带上环境选项（只有一个环境时为空数组，页面不出现环境选择；不选 = 各环境都算）。与告警条件「看哪个服务」同一处
+func (h *GitHubHandler) ServiceOptions(w http.ResponseWriter, r *http.Request) {
+	clusterID := handler.ClusterIDFromQuery(r)
+	if clusterID == "" {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "缺少 cluster_id")
+		return
+	}
+	options := []model.ConditionServiceOption{}
+	if h.snaps != nil {
+		snap, err := h.snaps.GetSnapshot(r.Context(), clusterID)
+		if err != nil {
+			handler.WriteInternalError(w, "读取集群快照失败", err)
+			return
+		}
+		options = model.ServiceOptionsOf(snap)
+	}
+	handler.WriteJSON(w, http.StatusOK, map[string]any{"data": options})
 }

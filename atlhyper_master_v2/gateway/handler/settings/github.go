@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/cluster"
 )
 
 var githubLog = logger.Module("GitHub-Handler")
@@ -39,6 +40,12 @@ type GitHubHandler struct {
 	installs github.InstallationManager // nil = 客户端不支持安装管理
 	querySvc GitHubQuery
 	opsSvc   GitHubOps
+	snaps    githubSnapshotSource // nil = 拿不到快照（登记服务的选项为空列表）
+}
+
+// githubSnapshotSource 登记服务时的选项从集群快照来（service.Query 满足）
+type githubSnapshotSource interface {
+	GetSnapshot(ctx context.Context, clusterID string) (*cluster.ClusterSnapshot, error)
 }
 
 // NewGitHubHandler 创建 GitHubHandler
@@ -48,11 +55,13 @@ func NewGitHubHandler(
 	opsSvc GitHubOps,
 ) *GitHubHandler {
 	installs, _ := ghClient.(github.InstallationManager)
+	snaps, _ := querySvc.(githubSnapshotSource)
 	return &GitHubHandler{
 		ghClient: ghClient,
 		installs: installs,
 		querySvc: querySvc,
 		opsSvc:   opsSvc,
+		snaps:    snaps,
 	}
 }
 

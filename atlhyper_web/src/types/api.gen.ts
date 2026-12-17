@@ -3381,6 +3381,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/github/service-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 登记仓库对应的服务时的选项（与告警条件「看哪个服务」同一处给）：有两个以上环境的服务带环境选项，不选 = 各环境都算 */
+        get: operations["listGitHubServiceOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/github/repos/{owner}/{repo}/services": {
         parameters: {
             query?: never;
@@ -3580,6 +3597,19 @@ export interface components {
             installationId: number;
             /** @description GitHub 回跳带的 setup_action（install / update），只记录 */
             setupAction?: string;
+        };
+        /** @description 选一个服务时的一项（告警条件「看哪个服务」、设置 · GitHub 登记服务同一处给） */
+        ServiceTargetOption: {
+            namespace: string;
+            name: string;
+            /** @description 背后的工作负载「类型/名字」（K8s 里的名字，可能与链路名不同）；认不出时为空串 */
+            workload: string;
+            /** @description 这个服务有两个以上环境时的环境选项（空串 = 未标环境，排最后）；只有一个环境时为空数组（不用选，页面不出现环境选择） */
+            environments: string[];
+        };
+        GitHubServiceOptionsResponse: {
+            /** @description 这个集群链路里的服务（最近一小时），按命名空间、名字排；没有快照时为空数组 */
+            data: components["schemas"]["ServiceTargetOption"][];
         };
         GitHubRepoListResponse: {
             data: components["schemas"]["GitHubRepo"][];
@@ -7282,14 +7312,7 @@ export interface components {
         ConditionList: {
             conditions: components["schemas"]["AlertCondition"][];
             /** @description 新建服务类条件时「看哪个服务」的选项：这个集群最近一小时链路里的服务（条件按链路里的服务名读数），按命名空间、名字排；没有快照时为空数组 */
-            services: {
-                namespace: string;
-                name: string;
-                /** @description 背后的工作负载「类型/名字」（K8s 里的名字，可能与链路名不同）；认不出时为空串 */
-                workload: string;
-                /** @description 这个服务有两个以上环境时的环境选项（空串 = 未标环境，排最后）；只有一个环境时为空数组（不用选，页面不出现环境选择） */
-                environments: string[];
-            }[];
+            services: components["schemas"]["ServiceTargetOption"][];
             options: {
                 metrics: {
                     key: components["schemas"]["ConditionMetric"];
@@ -19666,6 +19689,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitHubRepoListResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listGitHubServiceOptions: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubServiceOptionsResponse"];
+                };
+            };
+            /** @description 缺少 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 服务端错误 */

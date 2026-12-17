@@ -14,6 +14,7 @@ type Schemas = components["schemas"];
 export type GitHubRepo = Schemas["GitHubRepo"];
 export type GitHubCommit = Schemas["GitHubCommit"];
 export type RepoServiceRef = Schemas["RepoServiceRef"];
+export type ServiceTargetOption = Schemas["ServiceTargetOption"];
 
 // ============================================================
 // 响应类型
@@ -83,4 +84,12 @@ export function getRepos(signal?: AbortSignal) {
 export function setRepoServices(fullName: string, services: RepoServiceRef[]) {
   const [owner, repo] = fullName.split("/");
   return put<{ message: string }>(`/api/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/services`, { services });
+}
+
+/**
+ * 登记服务时的选项：这个集群链路里的服务，有两个以上环境的带环境选项（只有一个环境时为空数组）
+ * GET /api/github/service-options
+ */
+export function getServiceOptions(clusterId: string, signal?: AbortSignal) {
+  return get<Schemas["GitHubServiceOptionsResponse"]>("/api/github/service-options", { cluster_id: clusterId }, signal);
 }

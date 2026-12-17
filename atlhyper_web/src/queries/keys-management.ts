@@ -85,4 +85,5 @@ export const githubKeys = {
   all: ["github"] as const,
   connection: () => ["github", "connection"] as const,
   repos: () => ["github", "repos"] as const,
+  serviceOptions: (clusterId: string) => ["github", "service-options", clusterId] as const,
 };
