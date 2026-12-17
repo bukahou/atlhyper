@@ -155,11 +155,7 @@ func (s *Service) merge(ctx context.Context, clusterID string, end time.Time, sc
 	for i := range groups {
 		g := &groups[i]
 		fp := Fingerprint(g.ErrorGroupKey)
-		if err := s.repo.UpsertGroup(ctx, &database.ErrorGroup{
-			ClusterID: clusterID, Fingerprint: fp, Service: g.Service, Namespace: g.Namespace,
-			ErrorType: g.ErrorType, Operation: g.Operation, Peer: g.Peer, Class: g.Class, FirstSeen: g.FirstAt, LastSeen: g.LastAt, Scheme: scheme,
-			StatusCode: g.StatusCode, Method: g.Method, Environment: g.Environment, LegacyFingerprint: LegacyFingerprint(g.ErrorGroupKey),
-		}); err != nil {
+		if err := s.repo.UpsertGroup(ctx, groupRow(clusterID, scheme, g)); err != nil {
 			return fmt.Errorf("合入错误种类: %w", err)
 		}
 		open, found, err := s.repo.OpenEpisode(ctx, clusterID, fp)

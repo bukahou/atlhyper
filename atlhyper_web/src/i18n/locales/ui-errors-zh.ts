@@ -75,8 +75,12 @@ export const errorsZh = {
     regrouped: "这种错误是按旧的分法记的，分法改了以后还没再出现过：同一批错误现在可能记在别的种类下。",
     regroupedLink: "看 {service} 现在的错误",
     // 打开的是按命名空间与环境分开之前的链接：数是几种合起来的，下面列出现在分成的几种
-    splitInto: "错误现在按命名空间与环境分开记：这一种现在分成了 {n} 种，下面的数是它们合起来的。",
-    splitOpen: "看 {namespace} · {env}",
+    // 这一种怎么分成了几种（后端给 splitBy 码）
+    splitInto: {
+      namespace_env: "错误现在按命名空间与环境分开记：这一种现在分成了 {n} 种，下面的数是它们合起来的。",
+      exception_type: "异常类型现在也认同一段的日志记录：这一种里异常记在日志上的，按异常类型分出了 {n} 种，下面的数只算还留在这一种里的。",
+    } as Record<string, string>,
+    splitOpen: { namespace_env: "看 {namespace} · {env}", exception_type: "看 {type}" } as Record<string, string>,
     actions: { traces: "看链路", logs: "看日志", ask: "问 AtlHyper", known: "标为已知", isKnown: "已标为已知", knownToast: "已标为已知", failed: "没标上，请重试", askQ: "{service} 的「{type}」错误（{operation}）是怎么回事？为什么会出现，该怎么处理？", askQNoType: "{service} 的错误（{operation}）是怎么回事？为什么会出现，该怎么处理？" },
     stats: {
       count: "这段时间",

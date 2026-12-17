@@ -302,9 +302,13 @@ type ErrorGroupDetail struct {
 	// Regrouped 这段时间查不到，而库里这一种是按旧分法记的（分法变了以后没再出现）：
 	// 页面写「按旧的分法记的，现在查不到」，不写「0 次」
 	Regrouped bool `json:"regrouped"`
-	// SplitInto 打开的是分法加命名空间与环境之前的指纹（旧链接、告警条件）：这一种现在分成的几种（最近出现的在前）。
-	// 详情里的数是这几种合起来的；不是旧指纹时为空数组
-	SplitInto   []ErrorGroupRef `json:"splitInto"`
+	// SplitInto 这一种现在分成的几种（最近出现的在前），怎么分的见 SplitBy：
+	//   - 打开的是分法加命名空间与环境之前的指纹（旧链接、告警条件）：详情里的数是这几种合起来的；
+	//   - 打开的是异常类型为空的那一种：按同一段日志记录里的异常类型分出去的几种，详情里的数只算还留在这一种里的。
+	// 都不是时为空数组
+	SplitInto []ErrorGroupRef `json:"splitInto"`
+	// SplitBy SplitInto 是怎么分的：ErrorSplitByNamespaceEnv / ErrorSplitByExceptionType；SplitInto 为空时为空串
+	SplitBy     string          `json:"splitBy"`
 	From        string          `json:"from"`
 	To          string          `json:"to"`
 	StepSeconds int             `json:"stepSeconds"`
@@ -416,4 +420,14 @@ type ErrorGroupRef struct {
 	Service     string `json:"service"`
 	Namespace   string `json:"namespace"`
 	Environment string `json:"environment"`
+	// ErrorType 这一种的异常类型（按异常类型分出去的几种，页面按它写按钮）
+	ErrorType string `json:"errorType"`
 }
+
+// ErrorGroupDetail.SplitBy 取值
+const (
+	// ErrorSplitByNamespaceEnv 分法加命名空间与环境：旧指纹那一种按命名空间与环境分成几种
+	ErrorSplitByNamespaceEnv = "namespace_env"
+	// ErrorSplitByExceptionType 异常类型认同一段日志记录里的：异常类型为空的那一种按日志里的异常类型分出几种
+	ErrorSplitByExceptionType = "exception_type"
+)

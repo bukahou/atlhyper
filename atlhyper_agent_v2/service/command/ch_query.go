@@ -78,7 +78,7 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		to, _ := time.Parse(time.RFC3339Nano, end)
 		return s.traceQueryRepo.GetErrorGroups(ctx, repository.ErrorGroupsQuery{
 			From: from, To: to, Service: p.Service, Namespace: p.Namespace, Env: p.Env, Operation: p.Operation, ErrorType: p.ErrorType, Peer: p.Peer, Class: p.Class, Group: p.Group,
-			Series: p.Series, BaselineDays: p.BaselineDays, Samples: p.Samples, Limit: p.Limit, StepSeconds: p.StepSeconds,
+			Series: p.Series, BaselineDays: p.BaselineDays, Samples: p.Samples, Limit: p.Limit, StepSeconds: p.StepSeconds, EventTypesOnly: p.EventTypesOnly,
 		})
 
 	case command.TraceServiceSeries:

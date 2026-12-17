@@ -1501,3 +1501,46 @@ func TestMigrate_TracedWorkloadsEnv_ExistingV66Database(t *testing.T) {
 		}
 	}
 }
+
+// 第 69 版：错误分组加 split_from（按日志里的异常类型分出来的一种，拆之前是哪一种）。
+// 第 68 版的已有库：已有的行为空串、其余不变（指纹、已知照旧）；空库同样有这一列
+func TestMigrate_ErrorGroupsSplitFrom_ExistingV68Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 68); err != nil {
+		t.Fatalf("迁到第 68 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO error_groups (cluster_id, fingerprint, service, namespace, error_type, operation, first_seen, last_seen, known_by, known_at, scheme, environment, legacy_fingerprint)
+		VALUES ('c1', 'aaaaaaaaaaaaaaaa', 'checkout', 'shop', '', 'POST /pay', '2026-12-01T00:00:00Z', '2026-12-01T01:00:00Z', 'alice', '2026-12-01T02:00:00Z', 4, 'prod', 'cccccccccccccccc')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got, want := schemaVersion(t, db), latestVersion(t); got != want {
+		t.Errorf("版本 = %d, want %d", got, want)
+	}
+	var splitFrom, legacy, knownBy string
+	if err := db.QueryRow(`SELECT split_from, legacy_fingerprint, known_by FROM error_groups WHERE fingerprint = 'aaaaaaaaaaaaaaaa'`).Scan(&splitFrom, &legacy, &knownBy); err != nil {
+		t.Fatal(err)
+	}
+	if splitFrom != "" || legacy != "cccccccccccccccc" || knownBy != "alice" {
+		t.Errorf("已有的一行：拆之前 %q 旧指纹 %q 已知 %q", splitFrom, legacy, knownBy)
+	}
+	if _, err := db.Exec(`INSERT INTO error_groups (cluster_id, fingerprint, service, namespace, error_type, operation, first_seen, last_seen, environment, legacy_fingerprint, split_from)
+		VALUES ('c1', 'bbbbbbbbbbbbbbbb', 'checkout', 'shop', 'CardDeclined', 'POST /pay', '2026-12-02T00:00:00Z', '2026-12-02T00:00:00Z', 'prod', 'dddddddddddddddd', 'aaaaaaaaaaaaaaaa')`); err != nil {
+		t.Errorf("新列可写：%v", err)
+	}
+
+	fresh := openTestDB(t)
+	if err := migrate(fresh); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	if _, err := fresh.Exec(`SELECT split_from FROM error_groups WHERE cluster_id = 'c1' AND split_from = ''`); err != nil {
+		t.Errorf("空库也有新列：%v", err)
+	}
+}
