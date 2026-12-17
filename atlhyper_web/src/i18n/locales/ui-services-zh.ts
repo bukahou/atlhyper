@@ -27,6 +27,8 @@ export const servicesZh = {
     all: "全部环境",
     unlabeled: "未标环境",
     switchLabel: "环境",
+    // 同名的服务靠命名空间与环境都分不开时（后端给 both）两样一起标
+    both: "{namespace} · {env}",
     required: "这个服务在几个环境里都有数据。先选一个环境（不同环境的请求不合在一起算）。",
   },
   // 服务对到的 K8s 对象（落点）：与服务的命名空间不同时标出；依据由后端给

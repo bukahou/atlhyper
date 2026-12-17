@@ -35,15 +35,22 @@ type recentLog struct {
 	chunks       []recentChunk
 }
 
-// recordRecent 刷新成功后记下这一段各种错误的次数；和上一段接不上（中间有一段没查）时从这一段重新算；丢掉超过 recentKeep 的
+// recordRecent 刷新成功后记下这一段各种错误的次数；和上一段接不上（中间有一段没查）时从这一段重新算；丢掉超过 recentKeep 的。
+// 每一种同时记在旧指纹下（几个命名空间 / 环境的合起来）：盯着旧指纹的告警条件读到的与分法改之前一样
 func (s *Service) recordRecent(clusterID string, start, end time.Time, groups []apm.ErrorGroupStat) {
-	c := recentChunk{start: start, end: end, counts: make(map[string]recentEntry, len(groups))}
+	c := recentChunk{start: start, end: end, counts: make(map[string]recentEntry, 2*len(groups))}
+	add := func(fp string, g *apm.ErrorGroupStat) {
+		e, seen := c.counts[fp]
+		if !seen {
+			e.service, e.namespace = g.Service, g.Namespace
+		}
+		e.count += g.Count
+		c.counts[fp] = e
+	}
 	for i := range groups {
 		g := &groups[i]
-		fp := Fingerprint(g.ErrorGroupKey)
-		e := c.counts[fp]
-		e.service, e.namespace, e.count = g.Service, g.Namespace, e.count+g.Count
-		c.counts[fp] = e
+		add(Fingerprint(g.ErrorGroupKey), g)
+		add(LegacyFingerprint(g.ErrorGroupKey), g)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -88,9 +95,9 @@ func (s *Service) RecentErrorCount(ctx context.Context, clusterID, fingerprint s
 	if found {
 		return out, true, nil
 	}
-	st, ok, err := s.repo.GetGroup(ctx, clusterID, fingerprint)
+	st, ok, err := s.storedOrSuccessor(ctx, clusterID, fingerprint)
 	if err != nil {
-		return out, false, fmt.Errorf("读错误种类: %w", err)
+		return out, false, err
 	}
 	if !ok {
 		return out, false, nil
@@ -103,10 +110,33 @@ func (s *Service) RecentErrorCount(ctx context.Context, clusterID, fingerprint s
 	return out, true, nil
 }
 
-// Regrouped 库里这一种是按旧分法记下的：最近一次记下时的分法版本低于现在的（加分法版本之前记的为 0）。
-// 按现在的分法再出现时刷新会把版本更新上来
+// Regrouped 库里这一种是按现在的分法算不出来的旧分法记下的：分法版本低于 apm.ErrorGroupLegacyScheme（加分法版本之前记的为 0）。
+// 第 3 版记下的指纹就是现在的旧指纹（LegacyFingerprint），按它仍认得出现在分成的几种，不算
 func Regrouped(g *database.ErrorGroup) bool {
-	return g != nil && g.Scheme < apm.ErrorGroupScheme
+	return g != nil && g.Scheme < apm.ErrorGroupLegacyScheme
+}
+
+// maxSuccessors 一种旧分法的错误最多认几种现在分成的（命名空间 × 环境）
+const maxSuccessors = 50
+
+// storedOrSuccessor 库里这个指纹的那一行；没有时（分法改之前那一行已过保留期）取旧指纹是它的、最近出现的那一种。
+// 都没有时 found = false
+func (s *Service) storedOrSuccessor(ctx context.Context, clusterID, fingerprint string) (*database.ErrorGroup, bool, error) {
+	st, ok, err := s.repo.GetGroup(ctx, clusterID, fingerprint)
+	if err != nil {
+		return nil, false, fmt.Errorf("读错误种类: %w", err)
+	}
+	if ok {
+		return st, true, nil
+	}
+	next, err := s.repo.ListSuccessors(ctx, clusterID, fingerprint, 1)
+	if err != nil {
+		return nil, false, fmt.Errorf("读旧指纹分成的几种: %w", err)
+	}
+	if len(next) == 0 {
+		return nil, false, nil
+	}
+	return next[0], true, nil
 }
 
 // ErrorCountSeries 一种错误在 [from, to) 里按 step 分桶的次数（告警条件回放用）。
@@ -115,15 +145,15 @@ func (s *Service) ErrorCountSeries(ctx context.Context, clusterID, fingerprint s
 	if !model.ValidErrorFingerprint(fingerprint) {
 		return nil, model.ErrErrorGroupNotFound
 	}
-	key, _, err := s.lookupKey(ctx, clusterID, fingerprint, from, to)
+	ref, err := s.lookupKey(ctx, clusterID, fingerprint, from, to)
 	if err != nil {
 		return nil, err
 	}
 	stepSeconds := int(step / time.Second)
-	res, err := s.query.errorGroups(ctx, clusterID, command.QueryTracesParams{
-		TimeWindow: windowParams(from, to), Service: key.Service, Operation: key.Operation, ErrorType: key.ErrorType, Peer: key.Peer, Class: key.Class, Group: true,
-		Series: true, Samples: 1, Limit: 1, StepSeconds: stepSeconds,
-	}, pageCacheTTL)
+	// 旧指纹（条件是分法加命名空间与环境之前建的）：几个命名空间 / 环境的合起来，与改之前读到的一样
+	res, err := s.query.errorGroups(ctx, clusterID, ref.groupParams(command.QueryTracesParams{
+		TimeWindow: windowParams(from, to), Series: true, Samples: 1, StepSeconds: stepSeconds,
+	}), pageCacheTTL)
 	if err != nil {
 		return nil, err
 	}
@@ -131,8 +161,8 @@ func (s *Service) ErrorCountSeries(ctx context.Context, clusterID, fingerprint s
 		return nil, fmt.Errorf("Agent 没按 %d 秒分桶（收到 %d 秒），需要更新 Agent", stepSeconds, res.StepSeconds)
 	}
 	out := &model.ErrorCountSeries{From: res.From, StepSeconds: res.StepSeconds}
-	if len(res.Groups) > 0 {
-		out.Buckets = res.Groups[0].Buckets
+	if g, ok := ref.pick(res.Groups); ok && len(g.Buckets) > 0 {
+		out.Buckets = g.Buckets
 	} else {
 		out.Buckets = make([]int64, bucketsBetween(res.From, res.To, res.StepSeconds))
 	}

@@ -40,10 +40,14 @@ export default function ErrorsPage() {
   const service = sp.get("service") ?? "";
   const [state, setState] = useState<ErrorGroupState | "">("");
   const [cls, setCls] = useState<ErrorGroupClass | "">(() => ERROR_CLASSES.find((c) => c === sp.get("class")) ?? "");
+  // null = 全部环境；空串 = 未标环境（选项由后端给，两个以上时才出）
+  const [env, setEnv] = useState<string | null>(null);
   const keepRange = fixed ? { from: fixed.from, to: fixed.to } : {};
   const list = useQuery(
-    errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service } : {}), ...(cls ? { class: cls } : {}) }),
+    errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service } : {}), ...(cls ? { class: cls } : {}), ...(env !== null ? { env } : {}) }),
   );
+  const envFacets = list.data?.environments ?? [];
+  const se = t.ui.services.env;
   // 结论与下面的四个数、列表同一个范围：同样按服务、类别筛
   const insight = useQuery(insightQuery("errors", clusterId, "", true, uiRangeParams(range), { ...(service ? { service } : {}), ...(cls ? { class: cls } : {}) }));
   const byState = list.data?.summary.byState;
@@ -70,6 +74,18 @@ export default function ErrorsPage() {
                 {s.classes[c]} <b>{byClass ? byClass[c].kinds : "—"}</b>
               </Chip>
             ))}
+            {envFacets.length > 1 && (
+              <span className="row wrap" role="group" aria-label={se.switchLabel}>
+                <Chip on={env === null} onClick={() => setEnv(null)}>
+                  {se.all}
+                </Chip>
+                {envFacets.map((f) => (
+                  <Chip key={`env:${f.name}`} on={env === f.name} onClick={() => setEnv(env === f.name ? null : f.name)}>
+                    {f.name || se.unlabeled} <b>{f.count}</b>
+                  </Chip>
+                ))}
+              </span>
+            )}
             <select className="input sel" value={service} onChange={(e) => router.push(paths.errors(e.target.value || undefined, keepRange))} aria-label={s.service}>
               <option value="">{s.allServices}</option>
               {/* 当前筛的服务这段时间可能没出错，也留在下拉里 */}

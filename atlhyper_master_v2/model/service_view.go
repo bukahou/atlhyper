@@ -38,6 +38,9 @@ type ServiceRow struct {
 	// Environment 环境（deployment.environment.name，旧名 deployment.environment）；空串 = 未标环境。
 	// 同一个服务在几个环境里有数据时列表上是几行；没有链路数据的服务为空串
 	Environment string `json:"environment"`
+	// DistinguishBy 列表里有同名的服务时这一行靠什么分开（DistinguishSameNames：environment / namespace / both）；
+	// 名字唯一、没有链路数据的为空串
+	DistinguishBy string `json:"distinguishBy"`
 	// Traced 有没有链路数据；没有时请求量、错误率、延迟都是 0，曲线为空
 	Traced   bool    `json:"traced"`
 	RPS      float64 `json:"rps"`
@@ -315,6 +318,8 @@ type ServiceMapNode struct {
 	Namespace string `json:"namespace"` // 入口与数据库为空串
 	// Environment 服务节点的环境（同一个命名空间与服务名几个环境是几个节点）；空串 = 未标环境，入口与数据库为空串
 	Environment string `json:"environment"`
+	// DistinguishBy 图上有同名的服务方块时这一块靠什么分开（DistinguishSameNames）；名字唯一、入口与数据库为空串
+	DistinguishBy string `json:"distinguishBy"`
 	// 入口没有链路统计，三个数为 0（入口的状态另按 SLO 目标判，见 EntryErrorsOverTarget）
 	RPS      float64    `json:"rps"`
 	ErrorPct float64    `json:"errorPct"`

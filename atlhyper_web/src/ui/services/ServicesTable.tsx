@@ -12,6 +12,7 @@ import { msText, rpsText } from "@/ui/format/number";
 import { Dot, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { paths } from "@/ui/paths";
+import { distinguishText } from "./distinguish";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
 
@@ -58,6 +59,8 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
                 ) : (
                   <b>{r.name}</b>
                 )}
+                {/* 窄表没有命名空间与环境两列：同名的行按后端给的码标上靠什么分开 */}
+                {compact && distinguishText(r, s) && <Tag line>{distinguishText(r, s)}</Tag>}
                 {r.incidentId && <Tag tone="crit">{s.root}</Tag>}
               </span>
             ),

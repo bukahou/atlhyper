@@ -7,6 +7,7 @@ import type { ServiceMapView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
 import { msText, rpsText } from "@/ui/format/number";
 import { MAP_NODE, mapEdgePath, mapLayout } from "@/ui/services/map-layout";
+import { distinguishText } from "@/ui/services/distinguish";
 
 const toneClass = (t: string) => (t === "warn" || t === "crit" ? t : "");
 
@@ -15,10 +16,13 @@ export function MapCanvas({ graph, selected, onSelect, highlight }: { graph: Ser
   const s = t.ui.services;
   const g = s.graph;
   const layout = mapLayout(graph.nodes);
+  // 第二行：同名的服务先标靠什么分开（后端给），再是请求量与 P95
   const sub = (n: ServiceMapView["nodes"][number]) => {
     if (n.kind === "entry") return "";
     const rps = rpsText(n.rps, s.units.perSec);
-    return n.kind === "service" ? `${rps} · ${msText(n.p95Ms, s.units)}` : rps;
+    if (n.kind !== "service") return rps;
+    const tag = distinguishText(n, s);
+    return `${tag ? `${tag} · ` : ""}${rps} · ${msText(n.p95Ms, s.units)}`;
   };
   return (
     <div className="mapwrap">

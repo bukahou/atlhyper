@@ -144,7 +144,7 @@ func affectedLane(a aiops.IncidentAffected, snap *cluster.ClusterSnapshot, n int
 	return model.ChainLane{
 		Key: key, Type: a.Kind, Entity: entity, Values: make([]*float64, n), Role: model.ChainRoleAffected, Marks: []model.ChainMark{},
 		Status: "ok", Note: model.ChainNoteLinked, OnsetIndex: index(a.FirstSeen),
-		Linked: &model.ChainLinked{StartedAt: &first, Via: a.Via, Edge: a.Edge, Source: a.Source, FailedCalls: &failed, PeakErrorPct: a.PeakErrorPct},
+		Linked: &model.ChainLinked{StartedAt: &first, Via: a.Via, ViaName: a.ViaName, ViaEnvironment: a.ViaEnvironment, Edge: a.Edge, Source: a.Source, FailedCalls: &failed, PeakErrorPct: a.PeakErrorPct},
 	}, true
 }
 

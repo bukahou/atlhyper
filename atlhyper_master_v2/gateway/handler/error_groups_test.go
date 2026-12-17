@@ -32,8 +32,9 @@ func (f *fakeErrorGroups) List(_ context.Context, q errorgroups.ListQuery) (*mod
 		return nil, f.err
 	}
 	return &model.ErrorGroupList{
-		Services: []model.ErrorServiceCount{{Name: "checkout", Count: 40}},
-		From:     "2026-12-01T02:00:00Z", To: "2026-12-01T03:00:00Z", StepSeconds: 1800,
+		Services:     []model.ErrorServiceCount{{Name: "checkout", Count: 40}},
+		Environments: []model.EnvironmentFacet{{Name: "prod", Count: 1}, {Name: "", Count: 1}},
+		From:         "2026-12-01T02:00:00Z", To: "2026-12-01T03:00:00Z", StepSeconds: 1800,
 		Rules:   model.ErrorGroupRules{QuietHours: 24, RisingFactor: 3, BaselineDays: 7, RisingApplies: true},
 		Summary: model.ErrorGroupSummary{Kinds: 1, Occurrences: 40, ErrorRequestPct: 9.5, TopService: "checkout", TopServiceCount: 40, TopServicePct: 100, ByState: model.ErrorStateCounts{Back: 1}},
 		PerStep: model.ErrorStepCounts{Fresh: []int64{0, 40}, Old: []int64{0, 0}},
@@ -49,6 +50,7 @@ func (f *fakeErrorGroups) Detail(_ context.Context, q errorgroups.DetailQuery) (
 	}
 	return &model.ErrorGroupDetail{
 		Group: fullErrorItem(), From: "2026-12-01T02:00:00Z", To: "2026-12-01T03:00:00Z", StepSeconds: 1800,
+		SplitInto:  []model.ErrorGroupRef{{Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Environment: "prod"}},
 		Rules:      model.ErrorGroupRules{QuietHours: 24, RisingFactor: 3, BaselineDays: 7, RisingApplies: true},
 		Kills:      []model.ErrorKill{{At: "2026-12-01T02:20:00Z", Pod: "inventory-db-0", Container: "db", Reason: "OOMKilled"}},
 		Dimensions: []model.ErrorDimension{{Field: model.ErrorDimPod, Value: "checkout-1", Count: 20, Pct: 50}}, DimensionsOnly: []model.ErrorDimensionValue{{Field: "version", Value: "v1.2.0"}},
@@ -94,6 +96,15 @@ func TestErrorGroups_Responses(t *testing.T) {
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/errors", http.StatusOK, rec.Body.Bytes())
 	if !f.list.To.Equal(time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)) || f.list.To.Sub(f.list.From) != time.Hour || f.list.State != "back" || f.list.Service != "checkout" || f.list.CanReadContent {
 		t.Errorf("since 的终点对齐到 30 秒；访客不给内容：%+v", f.list)
+	}
+	if f.list.Env != nil {
+		t.Errorf("不带 env = 全部环境：%v", *f.list.Env)
+	}
+	if rec := serve(f, http.MethodGet, "/api/v2/errors?cluster_id=c1&since=1h&env="); rec.Code != http.StatusOK || f.list.Env == nil || *f.list.Env != "" {
+		t.Errorf("env= 是未标环境：%d %v", rec.Code, f.list.Env)
+	}
+	if rec := serve(f, http.MethodGet, "/api/v2/errors?cluster_id=c1&since=1h&env=prod"); rec.Code != http.StatusOK || f.list.Env == nil || *f.list.Env != "prod" {
+		t.Errorf("env=prod：%d %v", rec.Code, f.list.Env)
 	}
 
 	rec = serve(f, http.MethodGet, "/api/v2/errors/0123456789abcdef?cluster_id=c1&from=2026-11-30T00:00:00Z&to=2026-11-30T06:00:00Z")

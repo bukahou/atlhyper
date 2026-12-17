@@ -241,6 +241,7 @@ export const jaIncidentGrouping: IncidentGroupingTranslations = {
   affectedPeak: "ピークエラー率 {pct}%",
   affectedLimit: "最初の {n} 件のみ記録（上限に達したため、それ以降の対象は記録されていません）",
   affectedSeen: "初回 {first} · 最新 {last}",
+  nameWithEnv: "{name}（{env}）",
 
   edge: {
     calls: "呼び出し",

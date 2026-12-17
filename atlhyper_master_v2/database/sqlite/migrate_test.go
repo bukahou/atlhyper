@@ -1415,3 +1415,45 @@ func TestMigrate_PodImageIDVsRefCleared_ExistingV62Database(t *testing.T) {
 		t.Errorf("剩下 %q，期望 %q", got, want)
 	}
 }
+
+// 第 66 版：已有的错误种类升级后环境、旧指纹为空串（它自己的指纹就是旧指纹），新列可写；空库照样建出来
+func TestMigrate_ErrorGroupsEnv_ExistingV65Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 65); err != nil {
+		t.Fatalf("迁到第 65 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO error_groups (cluster_id, fingerprint, service, namespace, error_type, operation, first_seen, last_seen, known_by, known_at, scheme)
+		VALUES ('c1', 'aaaaaaaaaaaaaaaa', 'checkout', 'shop', 'Timeout', 'POST /pay', '2026-12-01T00:00:00Z', '2026-12-01T01:00:00Z', 'alice', '2026-12-01T02:00:00Z', 3)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got, want := schemaVersion(t, db), latestVersion(t); got != want {
+		t.Errorf("版本 = %d, want %d", got, want)
+	}
+	var env, legacy, knownBy string
+	if err := db.QueryRow(`SELECT environment, legacy_fingerprint, known_by FROM error_groups WHERE fingerprint = 'aaaaaaaaaaaaaaaa'`).Scan(&env, &legacy, &knownBy); err != nil {
+		t.Fatal(err)
+	}
+	if env != "" || legacy != "" || knownBy != "alice" {
+		t.Errorf("已有的一行：环境 %q 旧指纹 %q 已知 %q", env, legacy, knownBy)
+	}
+	if _, err := db.Exec(`INSERT INTO error_groups (cluster_id, fingerprint, service, namespace, error_type, operation, first_seen, last_seen, environment, legacy_fingerprint)
+		VALUES ('c1', 'bbbbbbbbbbbbbbbb', 'checkout', 'shop', 'Timeout', 'POST /pay', '2026-12-02T00:00:00Z', '2026-12-02T00:00:00Z', 'prod', 'aaaaaaaaaaaaaaaa')`); err != nil {
+		t.Errorf("新列可写：%v", err)
+	}
+
+	fresh := openTestDB(t)
+	if err := migrate(fresh); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	if _, err := fresh.Exec(`SELECT environment, legacy_fingerprint FROM error_groups`); err != nil {
+		t.Errorf("空库也有新列：%v", err)
+	}
+}

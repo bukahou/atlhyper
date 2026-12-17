@@ -279,3 +279,30 @@ func TestServiceMap_CallerSideCalleeDown(t *testing.T) {
 		t.Errorf("线：%+v", m.Edges)
 	}
 }
+
+// 两个命名空间里同名、环境不同的服务：图上是两块，各自标出靠环境分开；名字唯一的、数据库不标
+func TestServiceMap_SameNameDistinguished(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{APMTopology: &apm.Topology{
+		Nodes: []apm.TopologyNode{
+			{Id: apm.ServiceNodeID("shop-dev", "library", "dev"), Name: "library", Namespace: "shop-dev", Environment: "dev", Type: "service", SuccessRate: 1},
+			{Id: apm.ServiceNodeID("shop", "library", "prod"), Name: "library", Namespace: "shop", Environment: "prod", Type: "service", SuccessRate: 1},
+			{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service", SuccessRate: 1},
+			{Id: "postgresql:inv", Name: "postgresql:inv", Type: "database", SuccessRate: 1},
+		},
+		Edges: []apm.TopologyEdge{{Source: "shop/gateway", Target: apm.ServiceNodeID("shop", "library", "prod")}},
+	}}}
+	got := map[string]string{}
+	for _, n := range serviceMap(snap, nil, nil).Nodes {
+		got[n.ID] = n.DistinguishBy
+	}
+	want := map[string]string{
+		apm.ServiceNodeID("shop-dev", "library", "dev"): model.DistinguishEnvironment,
+		apm.ServiceNodeID("shop", "library", "prod"):    model.DistinguishEnvironment,
+		"shop/gateway": "", "postgresql:inv": "",
+	}
+	for id, by := range want {
+		if got[id] != by {
+			t.Errorf("%s：%q，期望 %q（全部：%v）", id, got[id], by, got)
+		}
+	}
+}

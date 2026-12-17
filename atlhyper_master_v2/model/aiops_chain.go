@@ -94,11 +94,14 @@ type ChainLinked struct {
 	// StartedAt linked_root / impacted：那一起的开始；affected：首次被连带（UTC 的 RFC 3339）；合成的一行为 null
 	StartedAt *string `json:"startedAt"`
 	// Via、Edge、Source、FailedCalls、PeakErrorPct affected：经哪个对象、哪种边连带上的，证据来源，各轮里最多的失败次数与最高错误率（同详情的 impacts）
-	Via          string   `json:"via"`
-	Edge         string   `json:"edge"`
-	Source       string   `json:"source"`
-	FailedCalls  *int64   `json:"failedCalls"`
-	PeakErrorPct *float64 `json:"peakErrorPct"`
+	Via string `json:"via"`
+	// ViaName、ViaEnvironment affected：Via 显示用的名字与环境（页面不拆键）；其余为空串
+	ViaName        string   `json:"viaName"`
+	ViaEnvironment string   `json:"viaEnvironment"`
+	Edge           string   `json:"edge"`
+	Source         string   `json:"source"`
+	FailedCalls    *int64   `json:"failedCalls"`
+	PeakErrorPct   *float64 `json:"peakErrorPct"`
 	// More impacted_more / affected_more：合掉了几起 / 几个；其余为 0
 	More int `json:"more"`
 }

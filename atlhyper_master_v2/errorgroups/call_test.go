@@ -15,24 +15,28 @@ import (
 
 // 出错的是调用别人的那一段：按「调的是谁」分开；对端是内容级，只给 traces.read
 var (
-	keyCallMedia = apm.ErrorGroupKey{Service: "gateway", Operation: "POST /media.v1.AlbumService/GetByID", Peer: "media.shop.svc"}
-	keyCallAuth  = apm.ErrorGroupKey{Service: "gateway", Operation: "POST /media.v1.AlbumService/GetByID", Peer: "auth.shop.svc"}
+	keyCallMedia = apm.ErrorGroupKey{Service: "gateway", Namespace: "shop", Operation: "POST /media.v1.AlbumService/GetByID", Peer: "media.shop.svc"}
+	keyCallAuth  = apm.ErrorGroupKey{Service: "gateway", Namespace: "shop", Operation: "POST /media.v1.AlbumService/GetByID", Peer: "auth.shop.svc"}
 )
 
 func TestFingerprint_Peer(t *testing.T) {
 	if Fingerprint(keyCallMedia) == Fingerprint(keyCallAuth) {
 		t.Error("调的对端不同，应是两种错误")
 	}
-	// 收请求一侧（没有对端）的指纹与加对端之前一样：服务、类型、操作三项
+	// 收请求一侧（没有对端）的旧指纹与加对端之前一样：服务、类型、操作三项；指纹另加命名空间（第 4 版），与旧指纹不同
 	b, _ := json.Marshal([3]string{keyTimeout.Service, keyTimeout.ErrorType, keyTimeout.Operation})
 	sum := sha256.Sum256(b)
-	if want := hex.EncodeToString(sum[:])[:model.ErrorFingerprintLen]; Fingerprint(keyTimeout) != want {
-		t.Errorf("没有对端的种类指纹变了：%s，原来 %s", Fingerprint(keyTimeout), want)
+	want := hex.EncodeToString(sum[:])[:model.ErrorFingerprintLen]
+	if LegacyFingerprint(keyTimeout) != want {
+		t.Errorf("没有对端的种类旧指纹变了：%s，原来 %s", LegacyFingerprint(keyTimeout), want)
+	}
+	if Fingerprint(keyTimeout) == want {
+		t.Error("指纹要带命名空间，与旧指纹不同")
 	}
 }
 
 func callStat(k apm.ErrorGroupKey, n int64, at time.Time) apm.ErrorGroupStat {
-	return apm.ErrorGroupStat{ErrorGroupKey: k, Namespace: "shop", Count: n, Traces: n, FirstAt: at, LastAt: at, StatusCode: 404, Method: "POST",
+	return apm.ErrorGroupStat{ErrorGroupKey: k, Count: n, Traces: n, FirstAt: at, LastAt: at, StatusCode: 404, Method: "POST",
 		Samples: []apm.ErrorSample{{TraceID: "t1", SpanID: "s1", Timestamp: at, StatusCode: 404, RootService: "gateway", RootOperation: "GET /api/tracks/{id}"}}}
 }
 

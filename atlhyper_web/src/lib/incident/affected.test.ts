@@ -2,14 +2,16 @@ import { describe, expect, it } from "vitest";
 import { zhIncidentGrouping } from "@/i18n/locales/incident-zh";
 import { jaIncidentGrouping } from "@/i18n/locales/incident-ja";
 import type { IncidentAffected } from "@/types/incident-grouping";
-import { affectedRowText, affectedUncheckedText, showAffected } from "./affected";
+import { affectedRowText, affectedUncheckedText, labelText, showAffected } from "./affected";
 
 const gateway: IncidentAffected = {
-  entityKey: "shop/service/gateway", kind: "service", via: "shop/service/checkout", edge: "calls",
+  entityKey: "shop/service/gateway", name: "gateway", environment: "", kind: "service",
+  via: "shop/service/checkout", viaName: "checkout", viaEnvironment: "", edge: "calls",
   firstSeen: "2026-01-01T00:00:10Z", lastSeen: "2026-01-01T00:00:27Z", failedCalls: 27, peakErrorPct: 4.4, source: "caller_edge",
 };
 const host: IncidentAffected = {
-  entityKey: "_cluster/host/shop.example.com", kind: "external", via: "shop/ingress/gateway", edge: "serves",
+  entityKey: "_cluster/host/shop.example.com", name: "shop.example.com", environment: "", kind: "external",
+  via: "shop/ingress/gateway", viaName: "gateway", viaEnvironment: "", edge: "serves",
   firstSeen: "2026-01-01T00:00:10Z", lastSeen: "2026-01-01T00:00:30Z", failedCalls: 3, peakErrorPct: null, source: "probe",
 };
 
@@ -24,6 +26,23 @@ describe("affectedRowText", () => {
   it("域名：经入口、连续失败次数，没有错误率", () => {
     const row = affectedRowText(host, zhIncidentGrouping);
     expect(row).toMatchObject({ kind: "域名", name: "shop.example.com", via: "经 gateway · 经过", failed: "连续失败 3 次", peak: "", source: "外部探测" });
+  });
+});
+
+describe("带环境的服务：名字与环境由后端分开给，不显示键里的「名字@环境」", () => {
+  const envGateway: IncidentAffected = {
+    ...gateway, entityKey: "shop/service/gateway@prod", name: "gateway", environment: "prod",
+    via: "shop/service/check%40out@dev", viaName: "check@out", viaEnvironment: "dev",
+  };
+  it("名字与经哪个对象都按后端给的名字，环境按说法加上", () => {
+    const row = affectedRowText(envGateway, zhIncidentGrouping);
+    expect(row.name).toBe("gateway（prod）");
+    expect(row.via).toBe("经 check@out（dev） · 调用");
+    expect(row.key).toBe("shop/service/gateway@prod");
+  });
+  it("没报环境时只有名字（与以前一样）", () => {
+    expect(labelText("gateway", "", zhIncidentGrouping)).toBe("gateway");
+    expect(labelText("gateway", "dev", jaIncidentGrouping)).toBe("gateway（dev）");
   });
 });
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
@@ -159,15 +160,17 @@ func (s *PlanService) readServiceCriteria(plan *model.ActionPlan, from, to time.
 		if !model.IsServiceCriterion(cr.Metric) {
 			continue
 		}
-		st, seen := stats[cr.Service]
+		ns, env := serviceOfCriterion(plan, cr)
+		statsKey := cr.EntityKey + "|" + cr.Service
+		st, seen := stats[statsKey]
 		if !seen {
 			var err error
-			st, err = s.src.Services.ServiceStats(ctx, plan.ClusterID, plan.Change.Target.Namespace, cr.Service, from, to)
+			st, err = s.src.Services.ServiceStats(ctx, plan.ClusterID, ns, cr.Service, env, from, to)
 			if err != nil {
 				log.Warn("现查服务指标失败，下一轮再查", "plan", plan.ID, "service", cr.Service, "err", err)
 				continue
 			}
-			stats[cr.Service] = st
+			stats[statsKey] = st
 		}
 		r := Reading{Known: true}
 		if st != nil {
@@ -314,4 +317,18 @@ func rolloutDoneAt(plan *model.ActionPlan, since time.Time) time.Time {
 		}
 	}
 	return at
+}
+
+// serviceOfCriterion 服务指标对的哪个服务：条件记着服务实体键时按它（服务的命名空间与环境）；
+// 键里没有环境（没报环境、或环境进键之前建的方案）时环境不定（ServiceStats 只在一个环境有数据时取它）；
+// 键认不出时按方案目标的命名空间（与以前一样）
+func serviceOfCriterion(plan *model.ActionPlan, cr model.PlanCriterion) (namespace string, env *string) {
+	if id, ok := aiops.ParseServiceKey(cr.EntityKey); ok && id.Name == cr.Service {
+		if id.Env != "" {
+			e := id.Env
+			return id.Namespace, &e
+		}
+		return id.Namespace, nil
+	}
+	return plan.Change.Target.Namespace, nil
 }

@@ -216,6 +216,8 @@ export interface IncidentGroupingTranslations {
   affectedLimit: string;
   /** {first} {last} */
   affectedSeen: string;
+  /** 带环境的服务的名字：{name}、{env}（名字与环境由后端分开给） */
+  nameWithEnv: string;
 
   // 依赖路径
   /** 边类型的文案；起点（空串）没有边 */

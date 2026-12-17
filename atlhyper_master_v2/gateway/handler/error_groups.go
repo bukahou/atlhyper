@@ -77,13 +77,18 @@ func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "class 只能是 server 或 client")
 		return
 	}
+	env, ok := envParam(r)
+	if !ok {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
+		return
+	}
 	from, to, err := h.errorsWindow(r)
 	if err != nil {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 		return
 	}
 	list, err := h.svc.List(r.Context(), errorgroups.ListQuery{
-		ClusterID: clusterID, From: from, To: to, Service: q.Get("service"), State: state, Class: class,
+		ClusterID: clusterID, From: from, To: to, Service: q.Get("service"), State: state, Class: class, Env: env,
 		CanReadContent: callerCan(r, middleware.PermTracesRead),
 	})
 	if err != nil {

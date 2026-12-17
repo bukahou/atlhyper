@@ -24,6 +24,11 @@ type ErrorGroup struct {
 	// StatusCode / Method 最近一次合入时这一种里最常见的 HTTP 状态码与出错那一段的方法；那一段没有时保留上一次的（0 / 空串 = 从没记到）
 	StatusCode int
 	Method     string
+	// Environment 服务的环境（没报为空串）
+	Environment string
+	// LegacyFingerprint 去掉命名空间与环境的旧指纹（errorgroups.LegacyFingerprint）：同一种错误在几个命名空间 / 环境里分成的几种相同。
+	// 分法加命名空间与环境之前记下的那一行为空串（它自己的指纹就是旧指纹）
+	LegacyFingerprint string
 }
 
 // ErrorGroupEpisode 一种错误出现的一回：一段连续出现的时间
@@ -47,8 +52,11 @@ type ErrorEpisodeSummary struct {
 
 // ErrorGroupRepository 错误合并的两张表
 type ErrorGroupRepository interface {
-	// UpsertGroup 合入一种错误这一段的情况：没有就建；有就把第一次取早、最近一次取晚，命名空间取这一次的
+	// UpsertGroup 合入一种错误这一段的情况：没有就建；有就把第一次取早、最近一次取晚，命名空间取这一次的。
+	// 新建时，库里有指纹等于它的旧指纹的那一行（分法改之前记下的）就继承它的第一次出现（取早）与已知标记
 	UpsertGroup(ctx context.Context, g *ErrorGroup) error
+	// ListSuccessors 旧指纹是 legacyFingerprint 的几种（分法改之前的那一种现在分成的；按最近一次倒序，最多 limit 条）
+	ListSuccessors(ctx context.Context, clusterID, legacyFingerprint string, limit int) ([]*ErrorGroup, error)
 	// ListGroups 一个集群的全部种类（按最近一次倒序，最多 limit 条）
 	ListGroups(ctx context.Context, clusterID string, limit int) ([]*ErrorGroup, error)
 	// GetGroup found = false 表示没有这一种
@@ -83,6 +91,7 @@ type ErrorGroupDialect interface {
 	UpsertGroup(g *ErrorGroup) (string, []any)
 	SelectGroups(clusterID string, limit int) (string, []any)
 	SelectGroup(clusterID, fingerprint string) (string, []any)
+	SelectSuccessors(clusterID, legacyFingerprint string, limit int) (string, []any)
 	SetKnown(clusterID, fingerprint, by string, at time.Time) (string, []any)
 	SelectRefreshedUntil(clusterID string) (string, []any)
 	UpsertRefreshedUntil(clusterID string, at time.Time) (string, []any)

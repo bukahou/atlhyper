@@ -10,6 +10,7 @@ import { msText, rpsText } from "@/ui/format/number";
 import { Btn, Dot, Meter, Tag, type Tone } from "@/ui/primitives/basic";
 import { Kv } from "@/ui/primitives/layout";
 import { paths } from "@/ui/paths";
+import { distinguishText } from "@/ui/services/distinguish";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
 
@@ -23,7 +24,13 @@ export function MapSide({ graph, selected }: { graph: ServiceMapView; selected: 
   const callers = graph.edges.filter((e) => e.target === n.id);
   const callees = graph.edges.filter((e) => e.source === n.id);
   const tone = toneOf(n.status.tone);
-  const name = (id: string) => byId.get(id)?.name ?? id;
+  // 同名的方块按后端给的码加上环境 / 命名空间
+  const name = (id: string) => {
+    const x = byId.get(id);
+    if (!x) return id;
+    const tag = distinguishText(x, s);
+    return tag ? `${x.name} · ${tag}` : x.name;
+  };
   return (
     <section className="card c3 pad mapside">
       <div className="row">

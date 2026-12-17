@@ -32,6 +32,8 @@ type ListQuery struct {
 	Service   string // 空 = 全部服务
 	State     string // 空 = 全部状态；否则只留这一种状态的
 	Class     string // 空 = 两类都要；model.ErrorClassServer / ErrorClassClient 只要这一类
+	// Env 只要这个环境的（指向空串 = 没报环境的）；nil = 全部环境
+	Env *string
 	// CanReadContent 调用者有 traces.read：给样例信息原文
 	CanReadContent bool
 	// Hidden 测试工具名单：名单命名空间里的错误不列、不算进任何计数（交给 AtlHyper 自己的 AI 时带；空 = 都算）

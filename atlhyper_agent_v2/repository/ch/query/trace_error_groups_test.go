@@ -91,3 +91,37 @@ func TestErrorClassExpr(t *testing.T) {
 		t.Errorf("服务的失败 = 标了出错且不是调用方的问题：%s", serverFailureCond())
 	}
 }
+
+// 同名的服务在两个命名空间 / 两个环境里的同一种错误分成两种：分组键、各服务的请求数都带命名空间与环境；
+// 只看一种时按命名空间与环境精确筛（查询条数不变）
+func TestErrorGroupQueries_ByNamespaceAndEnv(t *testing.T) {
+	if errorGroupByCol != "ServiceName, ns, env, err_type, op, peer, cls" {
+		t.Errorf("分组键：%s", errorGroupByCol)
+	}
+	for _, want := range []string{serviceNamespaceExpr("") + " AS ns", envExpr("") + " AS env"} {
+		if !strings.Contains(errorKeyCols, want) {
+			t.Errorf("分组键的列缺 %q：%s", want, errorKeyCols)
+		}
+	}
+	if req := errorRequestsSQL(); !strings.Contains(req, "GROUP BY ServiceName, ns, env") || !strings.Contains(req, envExpr("")+" AS env") {
+		t.Errorf("入口请求数要按（服务名，命名空间，环境）：%s", req)
+	}
+	if strings.Contains(errorGroupsSQL("1"), "any(") {
+		t.Errorf("命名空间不再随手取一个：%s", errorGroupsSQL("1"))
+	}
+	from := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	prod := "prod"
+	q := repository.ErrorGroupsQuery{From: from, To: from.Add(time.Hour), Service: "checkout", Namespace: "shop", Env: &prod, Operation: "POST /checkout", Group: true}
+	where, args := errorGroupsWhere(q, q.From, q.To)
+	if len(args) != 9 || !strings.Contains(where, envExpr("")+" = ?") || !strings.Contains(where, serviceNamespaceExpr("")+" = ?") {
+		t.Errorf("起止 + 服务 + 命名空间 + 环境 + 操作 + 类型 + 对端 + 类别 共 9 个参数：%v\n%s", args, where)
+	}
+	if _, bargs := errorBaselineSQL(q, q.From, q.To, 7); len(bargs) != 7*2+7 {
+		t.Errorf("同一时段也按命名空间与环境筛：%d", len(bargs))
+	}
+	// 不给命名空间与环境（旧指纹那一种、列表）时不筛：与以前同样的条件
+	q.Namespace, q.Env = "", nil
+	if _, args := errorGroupsWhere(q, q.From, q.To); len(args) != 7 {
+		t.Errorf("不筛命名空间与环境时 7 个参数：%v", args)
+	}
+}

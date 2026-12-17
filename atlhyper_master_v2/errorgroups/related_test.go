@@ -14,9 +14,9 @@ import (
 // 互相标「下游也出错 / 上游调它时也出错」；只给有 traces.read 的人（调用一侧的路径是内容级）
 func TestList_RelatedAcrossCallAndServer(t *testing.T) {
 	now := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
-	keyMediaServer := apm.ErrorGroupKey{Service: "media", Operation: keyCallMedia.Operation}
-	keyOtherOp := apm.ErrorGroupKey{Service: "media", Operation: "POST /media.v1.AlbumService/List"}
-	keyClientSide := apm.ErrorGroupKey{Service: "media", Operation: keyCallMedia.Operation, Class: apm.ErrorClassClient}
+	keyMediaServer := apm.ErrorGroupKey{Service: "media", Namespace: "shop", Operation: keyCallMedia.Operation}
+	keyOtherOp := apm.ErrorGroupKey{Service: "media", Namespace: "shop", Operation: "POST /media.v1.AlbumService/List"}
+	keyClientSide := apm.ErrorGroupKey{Service: "media", Namespace: "shop", Operation: keyCallMedia.Operation, Class: apm.ErrorClassClient}
 	agent := &fakeAgent{groups: func(command.QueryTracesParams) apm.ErrorGroupsResult {
 		return apm.ErrorGroupsResult{Groups: []apm.ErrorGroupStat{
 			callStat(keyCallMedia, 5, now.Add(-10*time.Minute)), stat(keyMediaServer, 5, now.Add(-10*time.Minute)),

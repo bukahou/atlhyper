@@ -56,13 +56,35 @@ func TestAgentEvidenceReader(t *testing.T) {
 func TestAgentEvidenceReader_ServiceStats(t *testing.T) {
 	q := &fakeQuerier{out: []apm.APMService{{Name: "api", Namespace: "other", P99Ms: 1}, {Name: "api", Namespace: "shop", P99Ms: 280, SpanCount: 500, ErrorCount: 5}}}
 	r := NewAgentEvidenceReader(q)
-	got, err := r.ServiceStats(context.Background(), "c1", "shop", "api", from, to)
+	got, err := r.ServiceStats(context.Background(), "c1", "shop", "api", nil, from, to)
 	p, _ := q.params.(command.QueryTracesParams)
 	if err != nil || got == nil || got.P99Ms != 280 || got.SpanCount != 500 || p.SubAction != command.TraceListServices ||
 		p.StartTime != "2026-12-04T05:00:00Z" || p.EndTime != "2026-12-04T05:30:00Z" || p.Validate() != nil {
 		t.Errorf("服务统计：%+v %v %+v", got, err, p)
 	}
-	if got, err := r.ServiceStats(context.Background(), "c1", "shop", "nope", from, to); got != nil || err != nil {
+	if got, err := r.ServiceStats(context.Background(), "c1", "shop", "nope", nil, from, to); got != nil || err != nil {
 		t.Errorf("没有它的请求：%+v %v", got, err)
+	}
+}
+
+// 同一个命名空间与服务名几个环境都有数据：给了环境按环境取；没给环境时认不准，为 nil（不随手取第一行）
+func TestPickServiceStats_ByEnvironment(t *testing.T) {
+	rows := []apm.APMService{
+		{Name: "api", Namespace: "shop", Environment: "dev", P99Ms: 10},
+		{Name: "api", Namespace: "shop", Environment: "prod", P99Ms: 280},
+		{Name: "web", Namespace: "shop", P99Ms: 5},
+	}
+	prod, test := "prod", "test"
+	if got := pickServiceStats(rows, "shop", "api", &prod); got == nil || got.P99Ms != 280 {
+		t.Errorf("按环境取：%+v", got)
+	}
+	if got := pickServiceStats(rows, "shop", "api", &test); got != nil {
+		t.Errorf("这个环境没有请求：%+v", got)
+	}
+	if got := pickServiceStats(rows, "shop", "api", nil); got != nil {
+		t.Errorf("几个环境、没给环境：认不准为 nil：%+v", got)
+	}
+	if got := pickServiceStats(rows, "shop", "web", nil); got == nil || got.P99Ms != 5 {
+		t.Errorf("只有一个环境（没报环境）时与以前一样：%+v", got)
 	}
 }

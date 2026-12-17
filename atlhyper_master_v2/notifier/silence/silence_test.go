@@ -98,3 +98,21 @@ func TestState_ExpiredBeforeStart(t *testing.T) {
 		}
 	}
 }
+
+// 服务实体键带环境之后：之前按不带环境的服务键建的静默，照样压住这个服务各环境的告警；按带环境的键建的只压那个环境
+func TestMatch_LegacyServiceSubject(t *testing.T) {
+	during := t0.Add(time.Hour)
+	prod := incidentAlert("c1", "shop", "shop/service/checkout@prod")
+	dev := incidentAlert("c1", "shop", "shop/service/checkout@dev")
+	legacy := window(1, "", "", "shop/service/checkout")
+	onlyProd := window(2, "", "", "shop/service/checkout@prod")
+	if Match([]*database.NotifySilence{legacy}, prod, during) != 1 || Match([]*database.NotifySilence{legacy}, dev, during) != 1 {
+		t.Error("不带环境的旧键静默要压住各环境")
+	}
+	if Match([]*database.NotifySilence{onlyProd}, dev, during) != 0 || Match([]*database.NotifySilence{onlyProd}, prod, during) != 2 {
+		t.Error("带环境的静默只压那个环境")
+	}
+	if Match([]*database.NotifySilence{window(3, "", "", "shop/deployment/checkout")}, prod, during) != 0 {
+		t.Error("别的类型不算")
+	}
+}

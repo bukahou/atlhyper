@@ -12,7 +12,7 @@ const base: ChainLane = {
   key: "lane-shop/pod/web-1", type: "pod", entity: { key: "shop/pod/web-1", kind: "pod", namespace: "shop", name: "web-1", present: true },
   metric: null, values: [], onsetIndex: null, delayFromRootSeconds: null, role: "context", marks: [], current: null, note: "no_signal", status: "ok", reason: "", linked: null,
 };
-const linked = { incidentId: "", state: "", severity: "", startedAt: null, via: "", edge: "", source: "", failedCalls: null, peakErrorPct: null, more: 0 };
+const linked = { incidentId: "", state: "", severity: "", startedAt: null, via: "", viaName: "", viaEnvironment: "", edge: "", source: "", failedCalls: null, peakErrorPct: null, more: 0 };
 
 describe("linkedLaneText", () => {
   it("本事件自己的行：不按这里画", () => {
@@ -33,7 +33,7 @@ describe("linkedLaneText", () => {
   it("被连带的服务：经哪个对象、失败次数、峰值与首次，与详情一栏同一套说法", () => {
     const gw = linkedLaneText(
       { ...base, type: "service", entity: { ...base.entity, key: "shop/service/gateway", kind: "service", name: "gateway" }, role: "affected",
-        linked: { ...linked, via: "shop/service/checkout", edge: "calls", source: "caller_edge", failedCalls: 27, peakErrorPct: 4.4, startedAt: "2026-01-01T12:00:10Z" } },
+        linked: { ...linked, via: "shop/service/checkout", viaName: "checkout", edge: "calls", source: "caller_edge", failedCalls: 27, peakErrorPct: 4.4, startedAt: "2026-01-01T12:00:10Z" } },
       incidentsZh.chain.linked, zhIncidentGrouping, clock);
     expect(gw).toEqual({ tag: { text: "被连带", tone: "acc" }, name: null, what: "没开事件 · 经 checkout · 调用", note: "调它失败 27 次 · 峰值错误率 4.4% · 12:00 起", incidentId: null });
   });

@@ -11,14 +11,14 @@ import (
 // 两边互相标出。按操作名对，不查链路（不多一次按 TraceId 的查询）；调用一侧的操作名是内容级，只给有 traces.read 的人
 func relatedOf(groups []apm.ErrorGroupStat) map[string][]model.ErrorRelation {
 	type side struct {
-		fp, service, namespace string
+		fp, service, namespace, env string
 	}
 	key := func(g *apm.ErrorGroupStat) string { return g.Operation + "\x00" + ClassOf(g.ErrorGroupKey) }
 	servers := map[string][]side{}
 	for i := range groups {
 		g := &groups[i]
 		if g.Peer == "" && g.Operation != "" {
-			servers[key(g)] = append(servers[key(g)], side{Fingerprint(g.ErrorGroupKey), g.Service, g.Namespace})
+			servers[key(g)] = append(servers[key(g)], side{Fingerprint(g.ErrorGroupKey), g.Service, g.Namespace, g.Environment})
 		}
 	}
 	out := map[string][]model.ErrorRelation{}
@@ -29,7 +29,8 @@ func relatedOf(groups []apm.ErrorGroupStat) map[string][]model.ErrorRelation {
 		}
 		caller := Fingerprint(g.ErrorGroupKey)
 		for _, s := range servers[key(g)] {
-			if s.service == g.Service {
+			// 两边都报了环境而不同：不是同一次失败（同名操作在另一个环境里）
+			if s.service == g.Service || s.env != "" && g.Environment != "" && s.env != g.Environment {
 				continue
 			}
 			out[caller] = append(out[caller], model.ErrorRelation{Fingerprint: s.fp, Service: s.service, Namespace: s.namespace, Direction: model.ErrorRelatedDownstream})

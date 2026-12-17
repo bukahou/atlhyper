@@ -138,9 +138,11 @@ type BaselineReader interface {
 	GetBaseline(clusterID, entityKey string) *aiops.EntityBaseline
 }
 
-// ServiceMetricsReader 一个服务（命名空间 + 链路名）在一段时间里的统计（经 Agent 现查；chainsource 满足）；这段时间里没有它的请求时为 nil
+// ServiceMetricsReader 一个服务（命名空间 + 链路名 + 环境）在一段时间里的统计（经 Agent 现查；chainsource 满足）。
+// env 为 nil = 不知道环境：这个命名空间与服务名只有一个环境有数据时取它，几个环境都有时认不准、为 nil（不猜）；
+// 这段时间里没有它的请求时为 nil
 type ServiceMetricsReader interface {
-	ServiceStats(ctx context.Context, clusterID, namespace, service string, from, to time.Time) (*apm.APMService, error)
+	ServiceStats(ctx context.Context, clusterID, namespace, service string, env *string, from, to time.Time) (*apm.APMService, error)
 }
 
 // CriteriaSources 按事件推成功条件、期满时判服务指标要的数。都没接上时每个方案只有默认的两条（改内存的另加「不再被 OOM 杀」）

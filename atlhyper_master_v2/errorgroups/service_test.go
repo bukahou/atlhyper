@@ -88,12 +88,12 @@ type fakeSnaps struct{ snap *cluster.ClusterSnapshot }
 func (f fakeSnaps) GetSnapshot(string) (*cluster.ClusterSnapshot, error) { return f.snap, nil }
 
 var (
-	keyTimeout = apm.ErrorGroupKey{Service: "checkout", ErrorType: "TimeoutError", Operation: "POST /checkout"}
-	keyOld     = apm.ErrorGroupKey{Service: "catalog", ErrorType: "", Operation: "GET /items"}
+	keyTimeout = apm.ErrorGroupKey{Service: "checkout", Namespace: "shop", ErrorType: "TimeoutError", Operation: "POST /checkout"}
+	keyOld     = apm.ErrorGroupKey{Service: "catalog", Namespace: "shop", ErrorType: "", Operation: "GET /items"}
 )
 
 func stat(k apm.ErrorGroupKey, n int64, first time.Time) apm.ErrorGroupStat {
-	return apm.ErrorGroupStat{ErrorGroupKey: k, Namespace: "shop", Count: n, Traces: n, FirstAt: first, LastAt: first.Add(30 * time.Second),
+	return apm.ErrorGroupStat{ErrorGroupKey: k, Count: n, Traces: n, FirstAt: first, LastAt: first.Add(30 * time.Second),
 		Samples: []apm.ErrorSample{{TraceID: "t-" + k.Service, SpanID: "s1", Timestamp: first, Message: "context deadline exceeded",
 			Stacktrace: "goroutine 1 [running]:\nexample.com/shop/inventory.(*Client).Reserve(0x1)\n\t/app/inventory/client.go:88 +0x1d\n"}}}
 }
@@ -163,8 +163,8 @@ func TestRefresh_Episodes(t *testing.T) {
 func TestList_States(t *testing.T) {
 	t0 := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	from, to := t0.Add(-time.Hour), t0
-	keyRising := apm.ErrorGroupKey{Service: "checkout", ErrorType: "PoolExhausted", Operation: "SELECT"}
-	keyKnown := apm.ErrorGroupKey{Service: "catalog", ErrorType: "NotFound", Operation: "GET /items/{id}"}
+	keyRising := apm.ErrorGroupKey{Service: "checkout", Namespace: "shop", ErrorType: "PoolExhausted", Operation: "SELECT"}
+	keyKnown := apm.ErrorGroupKey{Service: "catalog", Namespace: "shop", ErrorType: "NotFound", Operation: "GET /items/{id}"}
 	agent := &fakeAgent{groups: func(p command.QueryTracesParams) apm.ErrorGroupsResult {
 		g1 := stat(keyTimeout, 40, from.Add(10*time.Minute))
 		g1.Buckets = []int64{0, 40}
@@ -372,8 +372,8 @@ func TestStateOf(t *testing.T) {
 func TestList_ServiceOptions(t *testing.T) {
 	t0 := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	from, to := t0.Add(-time.Hour), t0
-	a := apm.ErrorGroupKey{Service: "checkout", ErrorType: "Timeout", Operation: "POST /pay"}
-	b := apm.ErrorGroupKey{Service: "catalog", ErrorType: "NotFound", Operation: "GET /items"}
+	a := apm.ErrorGroupKey{Service: "checkout", Namespace: "shop", ErrorType: "Timeout", Operation: "POST /pay"}
+	b := apm.ErrorGroupKey{Service: "catalog", Namespace: "shop", ErrorType: "NotFound", Operation: "GET /items"}
 	agent := &fakeAgent{groups: func(p command.QueryTracesParams) apm.ErrorGroupsResult {
 		groups := []apm.ErrorGroupStat{stat(a, 40, from), stat(b, 7, from)}
 		if p.Service != "" {
@@ -493,17 +493,17 @@ func TestIncidentFor_ByServiceRule(t *testing.T) {
 		OTel:        &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "gateway-dev", Namespace: "shop", Workload: "gateway"}}},
 	}
 	byWorkload := []*aiops.Incident{{ID: "inc-1", Subject: "shop/deployment/gateway", SubjectNamespace: "shop", SubjectName: "gateway"}}
-	if got := incidentFor(snap, byWorkload, "shop", "gateway-dev"); got != "inc-1" {
+	if got := incidentFor(snap, byWorkload, "shop", "gateway-dev", ""); got != "inc-1" {
 		t.Errorf("主体是这个服务的 Deployment：%q", got)
 	}
 	byK8sName := []*aiops.Incident{{ID: "inc-2", Subject: "shop/service/gateway", SubjectNamespace: "shop", SubjectName: "gateway"}}
-	if got := incidentFor(snap, byK8sName, "shop", "gateway-dev"); got != "inc-2" {
+	if got := incidentFor(snap, byK8sName, "shop", "gateway-dev", ""); got != "inc-2" {
 		t.Errorf("主体是同一个服务的 K8s Service：%q", got)
 	}
-	if got := incidentFor(snap, byWorkload, "shop", "user-dev"); got != "" {
+	if got := incidentFor(snap, byWorkload, "shop", "user-dev", ""); got != "" {
 		t.Errorf("别的服务不挂：%q", got)
 	}
-	if got := incidentFor(nil, byK8sName, "shop", "gateway"); got != "inc-2" {
+	if got := incidentFor(nil, byK8sName, "shop", "gateway", ""); got != "inc-2" {
 		t.Errorf("没有快照时照旧按同名：%q", got)
 	}
 }
@@ -512,7 +512,7 @@ func TestIncidentFor_ByServiceRule(t *testing.T) {
 func TestList_HidesTestToolNamespaces(t *testing.T) {
 	t0 := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	from, to := t0.Add(-time.Hour), t0
-	keyTool := apm.ErrorGroupKey{Service: "tool-a", ErrorType: "Injected", Operation: "GET /fault"}
+	keyTool := apm.ErrorGroupKey{Service: "tool-a", Namespace: "shop", ErrorType: "Injected", Operation: "GET /fault"}
 	agent := &fakeAgent{groups: func(p command.QueryTracesParams) apm.ErrorGroupsResult {
 		g1 := stat(keyTimeout, 40, from)
 		g1.Buckets = []int64{10, 30}
