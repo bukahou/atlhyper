@@ -182,12 +182,12 @@ func TestGetTopology_ByEnvironment(t *testing.T) {
 	c2, _ := traceTimeCondition("t2.Timestamp", 15*time.Minute, "", "")
 	edgeWhere := "t1.ServiceName != t2.ServiceName AND " + c1[0] + " AND " + c2[0]
 	nodesQ, edgesQ := topologyNodesQuery(sec, svcWhere), topologyEdgesQuery(edgeWhere)
-	for _, must := range []string{"GROUP BY ServiceName, ns, env", envExpr("")} {
-		if !strings.Contains(nodesQ, must) {
+	for _, must := range []string{"GROUP BY ServiceName, ns, env", envExpr(""), "LIMIT 5000", "Timestamp >= now() - INTERVAL 900 SECOND"} {
+		if !strings.Contains(nodesQ+svcWhere, must) {
 			t.Errorf("节点查询缺 %q", must)
 		}
 	}
-	for _, must := range []string{"GROUP BY srcNs, srcName, srcEnv, dstNs, dstName, dstEnv", envExpr("t1"), envExpr("t2"), "Timestamp >= now() - INTERVAL 900 SECOND"} {
+	for _, must := range []string{"GROUP BY srcNs, srcName, srcEnv, dstNs, dstName, dstEnv", envExpr("t1"), envExpr("t2"), "LIMIT 20000", "Timestamp >= now() - INTERVAL 900 SECOND"} {
 		if !strings.Contains(edgesQ+edgeWhere, must) {
 			t.Errorf("边查询缺 %q", must)
 		}

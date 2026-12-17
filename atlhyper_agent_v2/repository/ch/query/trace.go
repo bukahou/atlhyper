@@ -12,6 +12,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/common/logger"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
@@ -507,7 +508,9 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	// 各服务服务端 span 的时长之和（纳秒），算下游时间占比用
 	ownNs := map[string]float64{}
 
+	nodeRows := 0
 	for svcRows.Next() {
+		nodeRows++
 		var name, ns, env string
 		var rps, successRate, p95Ms, p99Ms, totalNs float64
 		var qs []float64
@@ -536,6 +539,10 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		nodes = append(nodes, node)
 	}
 
+	if nodeRows >= maxTopologyNodes {
+		logger.Warn("拓扑的服务节点到了行数上限，后面的没有取", "limit", maxTopologyNodes)
+	}
+
 	// 边: 跨服务调用（parent-child 关系）
 	edgeTimeConds1, _ := traceTimeCondition("t1.Timestamp", since, startTime, endTime)
 	edgeTimeConds2, _ := traceTimeCondition("t2.Timestamp", since, startTime, endTime)
@@ -559,7 +566,9 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	defer edgeRows.Close()
 
 	var edges []apm.TopologyEdge
+	edgeRowCount := 0
 	for edgeRows.Next() {
+		edgeRowCount++
 		var e apm.TopologyEdge
 		var srcNs, srcName, srcEnv, dstNs, dstName, dstEnv string
 		var childNs float64
@@ -579,6 +588,9 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		e.ErrorRate = roundTo(e.ErrorRate, 4)
 		e.TimeSharePct = timeSharePct(childNs, ownNs[source])
 		edges = append(edges, e)
+	}
+	if edgeRowCount >= maxTopologyEdges {
+		logger.Warn("拓扑的服务之间的边到了行数上限，后面的没有取", "limit", maxTopologyEdges)
 	}
 	if edges == nil {
 		edges = []apm.TopologyEdge{}
@@ -641,7 +653,8 @@ func topologyNodesQuery(sec int64, where string) string {
 		FROM otel_traces
 		WHERE %s
 		GROUP BY ServiceName, ns, env
-	`, sec, where)
+		LIMIT %d
+	`, sec, where, maxTopologyNodes)
 }
 
 // topologyEdgesQuery 服务之间的边（被调方的视角）：父段 JOIN 子段，两端按命名空间、服务名、环境，数取子段
@@ -659,8 +672,15 @@ func topologyEdgesQuery(where string) string {
 		JOIN otel_traces t2 ON t1.SpanId = t2.ParentSpanId AND t1.TraceId = t2.TraceId
 		WHERE %s
 		GROUP BY srcNs, srcName, srcEnv, dstNs, dstName, dstEnv
-	`, where)
+		LIMIT %d
+	`, where, maxTopologyEdges)
 }
+
+// 拓扑的服务节点、被调方记的边一次最多读多少行（远多于正常集群；到了上限记一条告警）
+const (
+	maxTopologyNodes = 5000
+	maxTopologyEdges = 20000
+)
 
 // maxCallerEdgeRows 调用一侧的查询最多读多少行（按调用次数从多到少；dev / prod 共用 ClickHouse）
 const maxCallerEdgeRows = 2000
