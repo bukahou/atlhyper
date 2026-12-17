@@ -217,6 +217,14 @@ type ErrorStack struct {
 	LibFrames int `json:"libFrames"`
 	// Truncated 帧太多，只给了前面的
 	Truncated bool `json:"truncated"`
+	// Source 这份堆栈来自哪里：apm.ErrorSourceSpanEvent / apm.ErrorSourceLogRecord；旧版 Agent 不给，为空串
+	Source string `json:"source"`
+}
+
+// ErrorCodeLocation 源码位置（同一段日志记录上的 code.file.path / code.line.number）
+type ErrorCodeLocation struct {
+	File string `json:"file"`
+	Line int    `json:"line"` // 没有为 0
 }
 
 // ErrorKill 同一段时间里同一个命名空间被终止的容器
@@ -256,6 +264,9 @@ type ErrorSampleView struct {
 	RootOperation string `json:"rootOperation"`
 	// Peer 调的是谁；不是调用时为空串
 	Peer string `json:"peer"`
+	// ErrorSource 这一次的异常来自哪里：apm.ErrorSourceSpanEvent（span 事件）/ apm.ErrorSourceLogRecord（同一段的日志记录）/
+	// apm.ErrorSourceStatusMessage（只有状态）；旧版 Agent 不给，为空串
+	ErrorSource string `json:"errorSource"`
 }
 
 // ErrorLogLine 样例请求的日志
@@ -303,10 +314,12 @@ type ErrorGroupDetail struct {
 	Dimensions     []ErrorDimension      `json:"dimensions"`
 	DimensionsOnly []ErrorDimensionValue `json:"dimensionsOnly"`
 	Stack          *ErrorStack           `json:"stack"` // 样例里没有堆栈或没有 traces.read 时为 null
-	Samples        []ErrorSampleView     `json:"samples"`
-	Logs           []ErrorLogLine        `json:"logs"`
-	Episodes       []ErrorEpisodeView    `json:"episodes"`
-	Locks          ErrorDetailLocks      `json:"locks"`
+	// CodeLocation 没有调用栈时（按操作归类），样例里同一段日志记录上的源码位置；有堆栈、日志里也没有、没有 traces.read 时为 null
+	CodeLocation *ErrorCodeLocation `json:"codeLocation"`
+	Samples      []ErrorSampleView  `json:"samples"`
+	Logs         []ErrorLogLine     `json:"logs"`
+	Episodes     []ErrorEpisodeView `json:"episodes"`
+	Locks        ErrorDetailLocks   `json:"locks"`
 	// CodeWindow 「这段代码最近的改动」查哪段时间：页面原样拿去调代码改动接口
 	CodeWindow ErrorCodeWindowRange `json:"codeWindow"`
 }

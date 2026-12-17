@@ -99,8 +99,11 @@ export const errorsZh = {
       lib: "另外 {n} 层是框架和标准库",
       showLib: "展开",
       hideLib: "收起",
-      empty: "样例里没有带堆栈，或者堆栈的格式认不出来。",
+      empty: "没有调用栈（或格式认不出来），按操作归类。",
       truncated: "层数太多，只列了前面的。",
+      codeLocation: "日志里记的源码位置：{at}",
+      // 异常来自哪里（后端给码）
+      source: { span_event: "异常来自 span 事件", log_record: "异常来自日志记录", status_message: "只有状态" } as Record<string, string>,
     },
     episodes: { title: "以前出现过的", aside: "同一种错误的每一回", started: "{at} 起 · {n} 次", ongoing: "还在出现", ended: "{at} 结束", incident: "看事件", empty: "还没有记下的回合（刚出现的要等一两分钟）。" },
     samples: { title: "样例请求", aside: "全部链路 →", duration: "{at} · {ms}", empty: "这段时间没有出错的请求。", root: "请求 {operation}（{service}）", peer: "调 {peer}", status: "状态码 {code}" },

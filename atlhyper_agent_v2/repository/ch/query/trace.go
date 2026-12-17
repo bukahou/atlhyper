@@ -314,9 +314,9 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 
 	apm.AttachPeerServices(spans)
 
-	// 错误证据链：用同 trace 的 ERROR 日志为缺少错误详情的 Error span
+	// 错误证据链：用同 trace 带异常的日志（WARN 及以上）为没有异常事件的 Error span
 	// 回填证据（见 trace_errors.go）。查询失败只损失增强信息，不影响详情。
-	attachLogErrors(spans, r.queryTraceErrorLogs(ctx, traceID))
+	attachLogErrors(spans, r.queryTraceErrorLogs(ctx, traceID, from, to))
 
 	// 计算整体 duration
 	var maxDuration float64

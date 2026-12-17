@@ -74,6 +74,11 @@ var (
 	AttrGRPCStatus = SpanAttr{Name: "rpc.grpc.status_code"}
 	// AttrConnectRPCErrorCode 旧约定里 Connect 协议的错误码（字符串，小写的状态名，如 not_found）
 	AttrConnectRPCErrorCode = SpanAttr{Name: "rpc.connect_rpc.error_code"}
+
+	// AttrCodeFilePath / AttrCodeLineNumber 记下这条日志（或这一段）的源码位置：现行约定 code.file.path、code.line.number，
+	// 旧约定 code.filepath、code.lineno。没有调用栈时，错误详情按它给出错的位置
+	AttrCodeFilePath   = SpanAttr{Name: "code.file.path", Legacy: []string{"code.filepath"}}
+	AttrCodeLineNumber = SpanAttr{Name: "code.line.number", Legacy: []string{"code.lineno"}}
 )
 
 // URLQuerySep 路径与查询串的分隔符（旧约定 http.target 里带查询串）

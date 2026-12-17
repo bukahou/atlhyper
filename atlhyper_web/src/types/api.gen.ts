@@ -6272,6 +6272,16 @@ export interface components {
             frames: components["schemas"]["ErrorStackFrame"][];
             libFrames: number;
             truncated: boolean;
+            /**
+             * @description 这份堆栈来自 span 事件还是同一段的日志记录；旧版 Agent 不给，为空串
+             * @enum {string}
+             */
+            source: "span_event" | "log_record" | "";
+        };
+        ErrorCodeLocation: {
+            file: string;
+            /** @description 没有为 0 */
+            line: number;
         };
         ErrorKill: {
             /** Format: date-time */
@@ -6305,6 +6315,11 @@ export interface components {
             rootOperation: string;
             /** @description 调的是谁；不是调用时为空串 */
             peer: string;
+            /**
+             * @description 这一次的异常来自 span 事件、同一段的日志记录，还是只有状态；旧版 Agent 不给，为空串
+             * @enum {string}
+             */
+            errorSource?: "span_event" | "log_record" | "status_message" | "";
         };
         ErrorLogLine: {
             /** Format: date-time */
@@ -6361,6 +6376,8 @@ export interface components {
             }[];
             /** @description 样例里没有堆栈、认不出格式或没有 traces.read 时为 null */
             stack: components["schemas"]["ErrorStack"] | null;
+            /** @description 没有调用栈（按操作归类）时，样例里同一段日志记录上的源码位置；有堆栈、日志里也没有、没有 traces.read 时为 null */
+            codeLocation: components["schemas"]["ErrorCodeLocation"] | null;
             samples: components["schemas"]["ErrorSampleView"][];
             logs: components["schemas"]["ErrorLogLine"][];
             episodes: components["schemas"]["ErrorEpisodeView"][];
@@ -7569,10 +7586,10 @@ export interface components {
             message: string;
             stacktrace?: string;
             /**
-             * @description 错误证据从哪一层拿到
+             * @description 错误证据从哪一层拿到：span 事件 / 同一段的日志记录 / 只有状态 / 同链路其他日志（旁证）
              * @enum {string}
              */
-            source?: "span_event" | "status_message" | "trace_log";
+            source?: "span_event" | "log_record" | "status_message" | "trace_log";
             sourceService?: string;
         };
         APMSpanEvent: {

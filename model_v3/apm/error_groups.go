@@ -81,7 +81,7 @@ type ErrorSample struct {
 	Timestamp  time.Time `json:"timestamp"`
 	DurationMs float64   `json:"durationMs"`
 	Pod        string    `json:"pod"`
-	// Message 异常事件的 exception.message；没有时取 span 的状态信息（原文，只用于显示）
+	// Message 异常的 exception.message（span 事件的；没有异常事件时取同一段日志记录的）；都没有时取 span 的状态信息（原文，只用于显示）
 	Message string `json:"message"`
 	// StatusCode 这一段的 HTTP 状态码；没有为 0
 	StatusCode int `json:"statusCode,omitempty"`
@@ -89,8 +89,13 @@ type ErrorSample struct {
 	// 只在查单个分组时给，查不到时为空串
 	RootService   string `json:"rootService,omitempty"`
 	RootOperation string `json:"rootOperation,omitempty"`
-	// Stacktrace 异常事件的 exception.stacktrace（原文）；没有为空串
+	// Stacktrace 异常的 exception.stacktrace（原文，span 事件的；没有时取同一段日志记录的）；没有为空串
 	Stacktrace string `json:"stacktrace"`
+	// Source 异常来自哪里：ErrorSourceSpanEvent / ErrorSourceLogRecord / ErrorSourceStatusMessage（只有状态）；旧版 Agent 不给，为空串
+	Source string `json:"source,omitempty"`
+	// CodeFile / CodeLine 同一段日志记录上的源码位置（AttrCodeFilePath、AttrCodeLineNumber）；没有为空串 / 0
+	CodeFile string `json:"codeFile,omitempty"`
+	CodeLine int    `json:"codeLine,omitempty"`
 }
 
 // ErrorDimension 出错的 span 在某个维度上的分布（只在查单个分组时给）

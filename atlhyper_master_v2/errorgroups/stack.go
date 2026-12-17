@@ -6,7 +6,18 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/codeframe"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 )
+
+// codeLocationOf 没有调用栈时给的源码位置：样例里第一个带源码位置的（同一段日志记录上的）；都没有为 nil
+func codeLocationOf(samples []apm.ErrorSample) *model.ErrorCodeLocation {
+	for _, sm := range samples {
+		if sm.CodeFile != "" {
+			return &model.ErrorCodeLocation{File: sm.CodeFile, Line: sm.CodeLine}
+		}
+	}
+	return nil
+}
 
 // maxStackFrames 堆栈最多给几帧
 const maxStackFrames = 60

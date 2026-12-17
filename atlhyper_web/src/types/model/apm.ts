@@ -58,13 +58,13 @@ interface SpanEvent {
   attributes?: Record<string, string>;
 }
 
-type SpanErrorSource = "span_event" | "status_message" | "trace_log";
+type SpanErrorSource = "span_event" | "log_record" | "status_message" | "trace_log";
 
 interface SpanError {
   type: string;
   message: string;
   stacktrace?: string;
-  /** 证据来源：span 自带事件 / StatusMessage / 同 trace 的 ERROR 日志回填 */
+  /** 证据来源：span 自带事件 / 同一段的日志记录 / 只有状态 / 同 trace 其他日志（旁证） */
   source?: SpanErrorSource;
   /** source=trace_log 时证据日志所属服务（可能是上游，不同于 span 自身） */
   sourceService?: string;

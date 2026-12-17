@@ -490,7 +490,7 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 		Group: s.item(itemInput{stat: &stat, fp: q.Fingerprint, baseline: ref.baselineOf(res.Baseline), requests: requestsOf(res).of(stat.ErrorGroupKey, ref.legacy)},
 			view, res.From, rules, q.CanReadContent),
 		SplitInto: s.splitInto(ctx, q.ClusterID, ref),
-		From:  stamp(res.From), To: stamp(res.To), StepSeconds: res.StepSeconds, Rules: rules,
+		From:      stamp(res.From), To: stamp(res.To), StepSeconds: res.StepSeconds, Rules: rules,
 		Kills: []model.ErrorKill{}, Dimensions: spread, DimensionsOnly: only,
 		Samples: []model.ErrorSampleView{}, Logs: []model.ErrorLogLine{}, Episodes: []model.ErrorEpisodeView{},
 		Locks: model.ErrorDetailLocks{Content: !q.CanReadContent, Logs: !q.CanReadLogs},
@@ -503,10 +503,15 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	if q.CanReadContent {
 		for _, sm := range stat.Samples {
 			if out.Stack == nil && sm.Stacktrace != "" {
-				out.Stack = parseStack(sm.Stacktrace)
+				if out.Stack = parseStack(sm.Stacktrace); out.Stack != nil {
+					out.Stack.Source = sm.Source
+				}
 			}
 			out.Samples = append(out.Samples, model.ErrorSampleView{TraceID: sm.TraceID, SpanID: sm.SpanID, At: stamp(sm.Timestamp), DurationMs: sm.DurationMs, Pod: sm.Pod, Message: sm.Message,
-				StatusCode: sm.StatusCode, RootService: sm.RootService, RootOperation: sm.RootOperation, Peer: stat.Peer})
+				StatusCode: sm.StatusCode, RootService: sm.RootService, RootOperation: sm.RootOperation, Peer: stat.Peer, ErrorSource: sm.Source})
+		}
+		if out.Stack == nil {
+			out.CodeLocation = codeLocationOf(stat.Samples)
 		}
 	}
 	if q.CanReadLogs && len(stat.Samples) > 0 {

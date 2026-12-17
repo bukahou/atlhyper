@@ -13231,7 +13231,7 @@ components:
     ErrorStack:
       type: object
       additionalProperties: false
-      required: [frames, libFrames, truncated]
+      required: [frames, libFrames, truncated, source]
       properties:
         frames:
           type: array
@@ -13242,6 +13242,20 @@ components:
           type: integer
         truncated:
           type: boolean
+        source:
+          type: string
+          enum: [span_event, log_record, ""]
+          description: 这份堆栈来自 span 事件还是同一段的日志记录；旧版 Agent 不给，为空串
+    ErrorCodeLocation:
+      type: object
+      additionalProperties: false
+      required: [file, line]
+      properties:
+        file:
+          type: string
+        line:
+          type: integer
+          description: 没有为 0
     ErrorKill:
       type: object
       additionalProperties: false
@@ -13302,6 +13316,10 @@ components:
         peer:
           type: string
           description: 调的是谁；不是调用时为空串
+        errorSource:
+          type: string
+          enum: [span_event, log_record, status_message, ""]
+          description: 这一次的异常来自 span 事件、同一段的日志记录，还是只有状态；旧版 Agent 不给，为空串
     ErrorLogLine:
       type: object
       additionalProperties: false
@@ -13350,7 +13368,7 @@ components:
     ErrorGroupDetail:
       type: object
       additionalProperties: false
-      required: [group, quiet, regrouped, splitInto, from, to, stepSeconds, rules, kills, dimensions, dimensionsOnly, stack, samples, logs, episodes, locks, codeWindow]
+      required: [group, quiet, regrouped, splitInto, from, to, stepSeconds, rules, kills, dimensions, dimensionsOnly, stack, codeLocation, samples, logs, episodes, locks, codeWindow]
       properties:
         group:
           $ref: '#/components/schemas/ErrorGroupItem'
@@ -13414,6 +13432,11 @@ components:
           - $ref: '#/components/schemas/ErrorStack'
           nullable: true
           description: 样例里没有堆栈、认不出格式或没有 traces.read 时为 null
+        codeLocation:
+          allOf:
+          - $ref: '#/components/schemas/ErrorCodeLocation'
+          nullable: true
+          description: 没有调用栈（按操作归类）时，样例里同一段日志记录上的源码位置；有堆栈、日志里也没有、没有 traces.read 时为 null
         samples:
           type: array
           items:
@@ -15888,8 +15911,8 @@ components:
           type: string
         source:
           type: string
-          enum: [span_event, status_message, trace_log]
-          description: 错误证据从哪一层拿到
+          enum: [span_event, log_record, status_message, trace_log]
+          description: 错误证据从哪一层拿到：span 事件 / 同一段的日志记录 / 只有状态 / 同链路其他日志（旁证）
         sourceService:
           type: string
     APMSpanEvent:

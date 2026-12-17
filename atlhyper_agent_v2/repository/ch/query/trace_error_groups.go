@@ -17,7 +17,11 @@ import (
 // 没有异常事件时为空串；操作与对端按 apm.OperationOf / apm.PeerOf 的规则（operation.go 的 SQL 写法）：
 // 调用别人的段不再都叫 HTTP POST，路径里的编号折叠。⛔ 不按错误信息的文字归并（信息里有编号、地址）。
 //
-// dev / prod 共用 ClickHouse：每条查询都带时间范围（[From, To)）与 LIMIT，只看 StatusCode = Error 的 span。
+// 样例的异常（类型、消息、堆栈、源码位置）也认同一段的日志记录：TraceId + SpanId 相同、带 exception.*、WARN 及以上
+// （errorLogsSubquery，按 TraceId, SpanId 聚合后 LEFT JOIN）。同一段两种都有时以 span 事件为准。
+//
+// dev / prod 共用 ClickHouse：每条查询都带时间范围（[From, To)）与 LIMIT，只看 StatusCode = Error 的 span；
+// 日志子查询同样带时间范围与 LIMIT，只取带异常属性、带 SpanId 的行。
 
 // 各查询的行数上限
 const (
@@ -28,6 +32,10 @@ const (
 	errorRequestsRowLimit   = 1000  // 各服务的入口请求数
 	errorDimensionsPerField = 5     // 每个维度取前几个值
 	errorDimensionsRowLimit = 50
+	// errorLogsRowLimit 日志子查询最多取几段（带异常的段数）：超过时多出来的段按没有日志里的异常算
+	errorLogsRowLimit = 20000
+	// errorLogsLag 日志子查询的时间范围往后多放这么久：段的时间是开始时间，记异常的日志在段结束前后才写
+	errorLogsLag = time.Minute
 	// sampleRootMargin 认样例请求的根时，时间范围前后各放宽多少（根那一段比出错的那一段早开始、晚结束）
 	sampleRootMargin = 10 * time.Minute
 )
@@ -35,15 +43,113 @@ const (
 // 第一个异常事件上的属性（没有异常事件时下标为 0，ClickHouse 取到空 Map，属性为空串）
 var (
 	exceptionAttrs = "Events.Attributes[indexOf(Events.Name, '" + apm.EventNameException + "')]"
-	errorTypeExpr  = exceptionAttrs + "['" + apm.AttrExceptionType + "']"
-	errorMsgExpr   = "if(" + exceptionAttrs + "['" + apm.AttrExceptionMessage + "'] != '', " + exceptionAttrs + "['" + apm.AttrExceptionMessage + "'], StatusMessage)"
-	errorStackExpr = exceptionAttrs + "['" + apm.AttrExceptionStacktrace + "']"
+	hasEventExpr   = "has(Events.Name, '" + apm.EventNameException + "')"
+	eventTypeExpr  = exceptionAttrs + "['" + apm.AttrExceptionType + "']"
+	eventMsgExpr   = exceptionAttrs + "['" + apm.AttrExceptionMessage + "']"
+	eventStackExpr = exceptionAttrs + "['" + apm.AttrExceptionStacktrace + "']"
+	errorTypeExpr  = eventTypeExpr
 	// errorKeyCols 分组键的七列（与 apm.ErrorGroupKey 同序）：命名空间与环境按服务清单同一个取法；
 	// 类别也是「同一种」的一部分（同一个操作的 404 与 500 是两种错误）
 	errorKeyCols = "ServiceName, " + serviceNamespaceExpr("") + " AS ns, " + envExpr("") + " AS env, " +
 		errorTypeExpr + " AS err_type, " + operationExpr() + " AS op, " + peerExpr() + " AS peer, " + errorClassExpr() + " AS cls"
 	errorGroupByCol = "ServiceName, ns, env, err_type, op, peer, cls"
 )
+
+// 同一段日志里的异常（errorLogsSubquery 的列；没对上的段为空串。ifNull：join_use_nulls 打开时没对上的是 NULL）
+var (
+	logTypeCol  = "ifNull(l_type, '')"
+	logMsgCol   = "ifNull(l_msg, '')"
+	logStackCol = "ifNull(l_stack, '')"
+	logFileCol  = "ifNull(l_file, '')"
+	logLineCol  = "ifNull(l_line, '')"
+	hasLogExpr  = "(" + logTypeCol + " != '' OR " + logMsgCol + " != '')"
+	// 样例的消息、堆栈、来源：有异常事件的照旧（消息没有时取状态信息）；没有时取同一段日志的；都没有时只有状态
+	errorMsgExpr = "multiIf(" + eventMsgExpr + " != '', " + eventMsgExpr + ", " + hasEventExpr + ", StatusMessage, " +
+		logMsgCol + " != '', " + logMsgCol + ", StatusMessage)"
+	errorStackExpr  = "if(" + hasEventExpr + ", " + eventStackExpr + ", " + logStackCol + ")"
+	errorSourceExpr = "multiIf(" + hasEventExpr + ", '" + apm.ErrorSourceSpanEvent + "', " + hasLogExpr + ", '" +
+		apm.ErrorSourceLogRecord + "', '" + apm.ErrorSourceStatusMessage + "')"
+)
+
+// timeRange 一段 [from, to)
+type timeRange struct{ from, to time.Time }
+
+// spanRangesCond 段的时间条件：一段时 Timestamp >= ? AND Timestamp < ?；几段时用 OR 连起来
+func spanRangesCond(ranges []timeRange, pad time.Duration) (string, []any) {
+	parts := make([]string, len(ranges))
+	args := make([]any, 0, 2*len(ranges))
+	for i, r := range ranges {
+		parts[i] = "Timestamp >= ? AND Timestamp < ?"
+		args = append(args, r.from, r.to.Add(pad))
+	}
+	if len(parts) == 1 {
+		return parts[0], args
+	}
+	return "((" + strings.Join(parts, ") OR (") + "))", args
+}
+
+// errorLogsSubquery 同一段日志里的异常：同一时间范围（往后多放 errorLogsLag）里带 SpanId、带异常属性、WARN 及以上的日志，
+// 按 TraceId, SpanId 取最早的一条；查一个服务时只取这个服务的
+func errorLogsSubquery(service string, ranges []timeRange) (string, []any) {
+	cond, args := spanRangesCond(ranges, errorLogsLag)
+	conds := []string{cond, "SpanId != ''", logExceptionLevelCondition, logExceptionCondition}
+	if service != "" {
+		conds = append(conds, "ServiceName = ?")
+		args = append(args, service)
+	}
+	first := func(expr, alias string) string { return "argMin(" + expr + ", Timestamp) AS " + alias }
+	return `(
+			SELECT TraceId, SpanId, ` + strings.Join([]string{
+		first("LogAttributes["+sqlString(apm.AttrExceptionType)+"]", "l_type"),
+		first("LogAttributes["+sqlString(apm.AttrExceptionMessage)+"]", "l_msg"),
+		first("LogAttributes["+sqlString(apm.AttrExceptionStacktrace)+"]", "l_stack"),
+		first(logAttrExpr(apm.AttrCodeFilePath), "l_file"),
+		first(logAttrExpr(apm.AttrCodeLineNumber), "l_line"),
+	}, ", ") + `
+			FROM otel_logs
+			WHERE ` + strings.Join(conds, " AND ") + `
+			GROUP BY TraceId, SpanId
+			LIMIT ` + fmt.Sprint(errorLogsRowLimit) + `
+		)`, args
+}
+
+// errorScope 一次查询看的出错的段：时间范围与筛选
+type errorScope struct {
+	q      repository.ErrorGroupsQuery
+	ranges []timeRange
+}
+
+func newErrorScope(q repository.ErrorGroupsQuery, ranges ...timeRange) errorScope {
+	return errorScope{q: q, ranges: ranges}
+}
+
+// source FROM 子句与它的参数：withLogs 时出错的段 LEFT JOIN 同一段日志里的异常
+func (sc errorScope) source(withLogs bool) (string, []any) {
+	if !withLogs {
+		return "otel_traces", nil
+	}
+	sub, args := errorLogsSubquery(sc.q.Service, sc.ranges)
+	return "otel_traces LEFT JOIN " + sub + " AS l USING (TraceId, SpanId)", args
+}
+
+// where 共同的条件：出错的 span、时间范围、可选的服务 / 命名空间 / 环境 / 操作 / 类型
+func (sc errorScope) where() (string, []any) {
+	timeCond, args := spanRangesCond(sc.ranges, 0)
+	conds := []string{"StatusCode = " + apm.SQLStatusCodeError, timeCond}
+	if sc.q.Service != "" {
+		conds = append(conds, "ServiceName = ?")
+		args = append(args, sc.q.Service)
+	}
+	conds, args = errorKeyConds(sc.q, conds, args)
+	return strings.Join(conds, " AND "), args
+}
+
+// sql FROM 与 WHERE 一起：参数 FROM 的在前
+func (sc errorScope) sql(withLogs bool) (from, where string, args []any) {
+	from, fromArgs := sc.source(withLogs)
+	where, whereArgs := sc.where()
+	return from, where, append(fromArgs, whereArgs...)
+}
 
 // errorGroupStep 分桶的宽度：一个窗口大约 60 个桶
 func errorGroupStep(window time.Duration) int {
@@ -61,14 +167,7 @@ func errorGroupStep(window time.Duration) int {
 
 // errorGroupsWhere 共同的条件：出错的 span、时间范围、可选的服务 / 操作 / 类型
 func errorGroupsWhere(q repository.ErrorGroupsQuery, from, to time.Time) (string, []any) {
-	conds := []string{"StatusCode = " + apm.SQLStatusCodeError, "Timestamp >= ?", "Timestamp < ?"}
-	args := []any{from, to}
-	if q.Service != "" {
-		conds = append(conds, "ServiceName = ?")
-		args = append(args, q.Service)
-	}
-	conds, args = errorKeyConds(q, conds, args)
-	return strings.Join(conds, " AND "), args
+	return newErrorScope(q, timeRange{from, to}).where()
 }
 
 // errorKeyConds 按命名空间、环境、操作筛；Group 时再按类型与对端精确到一种（对端可以是空串）
@@ -118,19 +217,21 @@ func errorSeriesSQL(where string, step int) string {
 	`, errorKeyCols, step, where, errorGroupByCol, errorSeriesRowLimit)
 }
 
-// errorSamplesSQL 每种取最近的几条，带堆栈的排前面
-func errorSamplesSQL(where string, perGroup int) string {
+// errorSamplesSQL 每种取最近的几条，带堆栈的排前面；from 带同一段日志里的异常（errorScope.source(true)）
+func errorSamplesSQL(from, where string, perGroup int) string {
 	return fmt.Sprintf(`
 		SELECT %s,
 		       TraceId, SpanId, Timestamp, Duration,
 		       %s AS pod,
-		       %s AS msg, %s AS stack, toInt32OrZero(%s) AS status
-		FROM otel_traces
+		       %s AS msg, %s AS stack, toInt32OrZero(%s) AS status,
+		       %s AS src, %s AS code_file, toInt32OrZero(%s) AS code_line
+		FROM %s
 		WHERE %s
 		ORDER BY (stack != '') DESC, Timestamp DESC
 		LIMIT %d BY %s
 		LIMIT %d
-	`, errorKeyCols, resourceAttrExpr("", apm.ResAttrK8sPod), errorMsgExpr, errorStackExpr, httpStatusExpr(), where, perGroup, errorGroupByCol, errorSampleRowLimit)
+	`, errorKeyCols, resourceAttrExpr("", apm.ResAttrK8sPod), errorMsgExpr, errorStackExpr, httpStatusExpr(),
+		errorSourceExpr, logFileCol, logLineCol, from, where, perGroup, errorGroupByCol, errorSampleRowLimit)
 }
 
 // errorBaselineSQL 过去 days 天的同一时段（每天一段 [from-d天, to-d天)）
@@ -237,7 +338,8 @@ func (r *traceRepository) GetErrorGroups(ctx context.Context, q repository.Error
 			return nil, err
 		}
 	}
-	if err := r.scanErrorSamples(ctx, errorSamplesSQL(where, samples), args, index, out.Groups); err != nil {
+	sampleFrom, sampleWhere, sampleArgs := newErrorScope(q, timeRange{from, to}).sql(true)
+	if err := r.scanErrorSamples(ctx, errorSamplesSQL(sampleFrom, sampleWhere, samples), sampleArgs, index, out.Groups); err != nil {
 		return nil, err
 	}
 	if q.Group {
@@ -330,13 +432,14 @@ func (r *traceRepository) scanErrorSamples(ctx context.Context, query string, ar
 		var k apm.ErrorGroupKey
 		var s apm.ErrorSample
 		var duration int64
-		var status int32
-		if err := rows.Scan(&k.Service, &k.Namespace, &k.Environment, &k.ErrorType, &k.Operation, &k.Peer, &k.Class, &s.TraceID, &s.SpanID, &s.Timestamp, &duration, &s.Pod, &s.Message, &s.Stacktrace, &status); err != nil {
+		var status, codeLine int32
+		if err := rows.Scan(&k.Service, &k.Namespace, &k.Environment, &k.ErrorType, &k.Operation, &k.Peer, &k.Class, &s.TraceID, &s.SpanID, &s.Timestamp, &duration, &s.Pod, &s.Message, &s.Stacktrace, &status,
+			&s.Source, &s.CodeFile, &codeLine); err != nil {
 			skips.add(err)
 			continue
 		}
 		if i, ok := index[k]; ok {
-			s.DurationMs, s.StatusCode = roundTo(parseDurationNanos(duration), 2), int(status)
+			s.DurationMs, s.StatusCode, s.CodeLine = roundTo(parseDurationNanos(duration), 2), int(status), int(codeLine)
 			groups[i].Samples = append(groups[i].Samples, s)
 		}
 	}

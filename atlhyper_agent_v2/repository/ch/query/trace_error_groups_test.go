@@ -20,10 +20,11 @@ func TestErrorGroupQueries_Bounded(t *testing.T) {
 	if len(bargs) != 7*2+5 {
 		t.Errorf("过去 7 天每天一段起止 + 5 个筛选：%d", len(bargs))
 	}
+	sampleFrom, sampleWhere, _ := newErrorScope(q, timeRange{q.From, q.To}).sql(true)
 	queries := map[string]string{
 		"分组":   errorGroupsSQL(where),
 		"分桶":   errorSeriesSQL(where, 60),
-		"样例":   errorSamplesSQL(where, 3),
+		"样例":   errorSamplesSQL(sampleFrom, sampleWhere, 3),
 		"同一时段": baseline,
 		"请求数":  errorRequestsSQL(),
 		"分布":   errorDimensionsSQL(where),
@@ -123,5 +124,44 @@ func TestErrorGroupQueries_ByNamespaceAndEnv(t *testing.T) {
 	q.Namespace, q.Env = "", nil
 	if _, args := errorGroupsWhere(q, q.From, q.To); len(args) != 7 {
 		t.Errorf("不筛命名空间与环境时 7 个参数：%v", args)
+	}
+}
+
+// 样例认同一段日志里的异常：日志子查询带时间范围与 LIMIT，只取带异常属性、带 SpanId、WARN 及以上的行，按 TraceId, SpanId 聚合后 LEFT JOIN
+func TestErrorSamples_SameSpanLogsSubquery(t *testing.T) {
+	from := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	q := repository.ErrorGroupsQuery{From: from, To: from.Add(time.Hour), Service: "shop/checkout"}
+	src, where, args := newErrorScope(q, timeRange{q.From, q.To}).sql(true)
+	sql := errorSamplesSQL(src, where, 3)
+	sub := sql[strings.Index(sql, "FROM otel_logs"):]
+	sub = sub[:strings.Index(sub, ") AS l USING (TraceId, SpanId)")]
+	for _, must := range []string{"Timestamp >= ? AND Timestamp < ?", "SpanId != ''", logExceptionCondition, "'WARN'", "'ERROR'",
+		"ServiceName = ?", "GROUP BY TraceId, SpanId", "LIMIT 20000"} {
+		if !strings.Contains(sub, must) {
+			t.Errorf("日志子查询缺 %s:\n%s", must, sub)
+		}
+	}
+	for _, never := range []string{"'INFO'", "'DEBUG'", "Body"} {
+		if strings.Contains(sub, never) {
+			t.Errorf("日志子查询不该有 %s:\n%s", never, sub)
+		}
+	}
+	if !strings.Contains(sql, "otel_traces LEFT JOIN (") {
+		t.Errorf("出错的段 LEFT JOIN 日志子查询（没有日志的段照样在）:\n%s", sql)
+	}
+	// 参数：日志子查询的起止（止往后放 errorLogsLag）+ 服务，再是段的起止 + 服务
+	if len(args) != 6 || args[1] != q.To.Add(errorLogsLag) || args[3] != q.From || args[4] != q.To {
+		t.Errorf("参数：%v", args)
+	}
+	// 来源：有异常事件为 span_event，没有时同一段日志的为 log_record，都没有为只有状态
+	for _, must := range []string{"'span_event'", "'log_record'", "'status_message'", "AS src", "AS code_file", "AS code_line",
+		"code.file.path", "code.filepath"} {
+		if !strings.Contains(sql, must) {
+			t.Errorf("样例缺 %s:\n%s", must, sql)
+		}
+	}
+	// 不要日志时与以前一样只查出错的段
+	if src, _, args := newErrorScope(q, timeRange{q.From, q.To}).sql(false); src != "otel_traces" || len(args) != 3 {
+		t.Errorf("不带日志：%s %v", src, args)
 	}
 }

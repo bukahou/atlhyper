@@ -2,7 +2,7 @@
 
 /**
  * 选中的那一段：操作、类型、服务、调的是谁、从开始过了多久、耗时、结果（带状态码），HTTP 的地址，
- * 数据库段带库与语句，远程调用带服务与方法，出错带错误信息或状态信息。字段都是后端解析好的，这里只排版。
+ * 数据库段带库与语句，远程调用带服务与方法，出错带错误信息或状态信息、异常来自哪里（后端给码）与调用栈。字段都是后端解析好的，这里只排版。
  */
 import type { Span } from "@/types/model/apm";
 import { useI18n } from "@/i18n/context";
@@ -33,11 +33,17 @@ export function SpanCard({ span }: { span?: Span }) {
   if (span.db) rows.push([f.db, mono("db", [span.db.system, span.db.name, span.db.operation, span.db.table].filter(Boolean).join(" · "))]);
   const errorText = span.error ? [span.error.type, span.error.message].filter(Boolean).join(": ") : "";
   if (errorText) rows.push([f.error, mono("e", errorText)]);
+  const source = span.error?.source;
+  if (source) {
+    const label = d.errorSources[source] ?? source;
+    rows.push([f.errorSource, span.error?.sourceService ? fill(d.errorSourceService, { source: label, service: span.error.sourceService }) : label]);
+  }
   if (span.statusMessage && span.statusMessage !== span.error?.message) rows.push([f.statusMessage, mono("m", span.statusMessage)]);
   return (
     <Card title={d.selected} aside={<span>{span.serviceName}</span>} pad>
       <Kv rows={rows} />
       {span.db?.statement && <div className="codeblk wrapblk" style={{ marginTop: 12 }}>{span.db.statement}</div>}
+      {span.error?.stacktrace && <div className="codeblk wrapblk" style={{ marginTop: 12 }} title={f.stacktrace}>{span.error.stacktrace}</div>}
     </Card>
   );
 }
