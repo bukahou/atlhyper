@@ -192,14 +192,14 @@ func TestDependencySections(t *testing.T) {
 		{DBSystem: "mysql", DBName: "shop", Operation: "UPDATE", Table: "stock", P99Ms: 1500},
 		{DBSystem: "redis", DBName: "", Operation: "GET", P99Ms: 5000},
 	}
-	sec, ok := SlowCallsSection(db, stats, nil, nil, "")
+	sec, ok := SlowCallsSection(db, stats, nil, nil, "", apm.ServiceScope{})
 	if !ok || len(sec.Items) != 2 || sec.Items[0].Text.Params["table"] != "stock" || sec.Items[1].Text.Params["errorPct"] != 2.0 || sec.Items[1].Tone != model.ToneWarn {
 		t.Errorf("数据库按语句：%+v", sec.Items)
 	}
 	svc := laneOf("dependency", "shop", "inventory", model.ChainRoleContext)
 	svc.Entity.Kind = "service"
 	ops := []apm.OperationStats{{ServiceName: "inventory-dev", OperationName: "GET /stock", P99Ms: 800, SuccessRate: 1}, {ServiceName: "x", OperationName: "y", P99Ms: 9000}}
-	sec, ok = SlowCallsSection(svc, nil, ops, nil, "inventory-dev")
+	sec, ok = SlowCallsSection(svc, nil, ops, nil, "inventory-dev", apm.ServiceScope{Namespace: "shop"})
 	if !ok || len(sec.Items) != 1 || sec.Items[0].Text.Code != insight.CodeEvidenceOpCall || sec.Items[0].Text.Params["errorPct"] != 0.0 {
 		t.Errorf("服务按接口（按链路名）：%+v", sec.Items)
 	}
@@ -208,11 +208,20 @@ func TestDependencySections(t *testing.T) {
 		{ServiceName: "inventory-dev", Namespace: "shop", OperationName: "GET /stock", P99Ms: 800, SuccessRate: 1},
 		{ServiceName: "inventory-dev", Namespace: "shop-b", OperationName: "GET /other", P99Ms: 9000, SuccessRate: 1},
 	}
-	if sec, _ = SlowCallsSection(svc, nil, scoped, nil, "inventory-dev"); len(sec.Items) != 1 || sec.Items[0].Text.Params["operation"] != "GET /stock" {
+	if sec, _ = SlowCallsSection(svc, nil, scoped, nil, "inventory-dev", apm.ServiceScope{Namespace: "shop"}); len(sec.Items) != 1 || sec.Items[0].Text.Params["operation"] != "GET /stock" {
 		t.Errorf("只取这一环命名空间里的：%+v", sec.Items)
 	}
+	// 范围带环境时只取这个环境的（两个环境里同名的服务各算各的）
+	dev := "dev"
+	envScoped := []apm.OperationStats{
+		{ServiceName: "inventory-dev", Namespace: "shop", Environment: "dev", OperationName: "GET /stock", P99Ms: 800, SuccessRate: 1},
+		{ServiceName: "inventory-dev", Namespace: "shop", Environment: "prod", OperationName: "GET /other", P99Ms: 9000, SuccessRate: 1},
+	}
+	if sec, _ = SlowCallsSection(svc, nil, envScoped, nil, "inventory-dev", apm.ServiceScope{Namespace: "shop", Env: &dev}); len(sec.Items) != 1 || sec.Items[0].Text.Params["operation"] != "GET /stock" {
+		t.Errorf("只取这个环境的：%+v", sec.Items)
+	}
 	ext := laneOf("dependency", "", "api.stripe.com", model.ChainRoleContext)
-	if _, ok := SlowCallsSection(ext, nil, nil, nil, ""); ok {
+	if _, ok := SlowCallsSection(ext, nil, nil, nil, "", apm.ServiceScope{}); ok {
 		t.Errorf("外部下游没有语句统计，不给这一节")
 	}
 

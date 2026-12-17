@@ -44,7 +44,7 @@ type Planner interface {
 // ProfileCapturer 抓剖析的方案用的剖析服务（profiles.Service 满足）
 type ProfileCapturer interface {
 	// Targets 一个服务里能抓的 Pod（按名字排）
-	Targets(ctx context.Context, clusterID, namespace, service string) (*model.ProfileTargets, error)
+	Targets(ctx context.Context, clusterID, namespace, service string, env *string) (*model.ProfileTargets, error)
 	// CaptureFor 替方案抓一次（指令编号、下发者说明、历史来源由方案给）
 	CaptureFor(ctx context.Context, req model.ProfileCaptureRequest, by model.ProfileCaptureBy) (*model.Profile, error)
 	// ByRequester 方案抓到的那次；没有（没抓到或过了保留期）为 nil

@@ -27,7 +27,7 @@ type fakeProfiles struct {
 	stored   map[string]*model.Profile // 要求者 → 剖析
 }
 
-func (f *fakeProfiles) Targets(context.Context, string, string, string) (*model.ProfileTargets, error) {
+func (f *fakeProfiles) Targets(context.Context, string, string, string, *string) (*model.ProfileTargets, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return &model.ProfileTargets{Pods: append([]model.ProfileTargetPod(nil), f.pods...), Instrumented: len(f.pods) > 0}, nil

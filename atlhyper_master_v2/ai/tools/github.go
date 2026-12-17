@@ -33,6 +33,8 @@ type githubSearchParams struct {
 type githubReposForServiceParams struct {
 	Namespace string `json:"namespace" jsonschema:"服务所在的命名空间"`
 	Service   string `json:"service" jsonschema:"服务名"`
+	// Environment 说明与上限见 environmentProp
+	Environment string `json:"environment,omitempty"`
 }
 
 // reposForServiceHint 不知道仓库全名时先按服务找（清单上有 github_repos_for_service 才点名）
@@ -53,6 +55,7 @@ func githubTools(client github.Client, scope *GitHubRepoScope, repoServices Repo
 			Description: "查一个服务对应的 GitHub 仓库（管理员在「设置 · GitHub」里登记的）。服务名写链路里的名字或 K8s 的名字都行（认到同一个工作负载就对得上）。要看某个服务的代码、提交时先用它找仓库；只列能读的仓库。",
 			Permission:  toolkit.PermCodeRead,
 			Sensitivity: toolkit.S0Shape,
+			Refine:      environmentProp,
 			Handler: func(ctx context.Context, clusterID string, p githubReposForServiceParams) (string, error) {
 				return reposForService(ctx, repoServices, snapshotOf(snapshots, clusterID), check, p)
 			},
@@ -132,7 +135,7 @@ func reposForService(ctx context.Context, repoServices RepoServiceLister, snap *
 	if err != nil {
 		return "", fmt.Errorf("读取仓库与服务的对应失败: %w", err)
 	}
-	matched := codechanges.ReposForService(all, snap, p.Namespace, p.Service, "")
+	matched := codechanges.ReposForService(all, snap, p.Namespace, p.Service, envFilter(p.Environment), "")
 	repos := []string{}
 	for _, repo := range matched {
 		if check(ctx, repo) == nil {

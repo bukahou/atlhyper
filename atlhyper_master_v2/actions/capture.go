@@ -52,7 +52,7 @@ func (s *PlanService) capture(ctx context.Context, plan *model.ActionPlan, cmdID
 		return model.PlanCodeProfileUnreached, errors.New("剖析服务没有接上")
 	}
 	c := plan.Change
-	targets, err := s.profiles.Targets(ctx, plan.ClusterID, c.Target.Namespace, c.Service)
+	targets, err := s.profiles.Targets(ctx, plan.ClusterID, c.Target.Namespace, c.Service, nil) // 方案不记环境：不分环境认 Pod，存下时按快照认环境
 	if err != nil {
 		return model.PlanCodeProfileUnreached, fmt.Errorf("读能抓的 Pod: %w", err)
 	}

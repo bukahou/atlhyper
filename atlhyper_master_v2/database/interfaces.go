@@ -396,7 +396,7 @@ type GitHubInstallationRepository interface {
 
 // RepoServiceRepository GitHub 仓库与服务的对应
 type RepoServiceRepository interface {
-	// List 全部对应，按仓库、命名空间、服务排序
+	// List 全部对应，按仓库、命名空间、服务排序（同一个服务不带环境的在前）
 	List(ctx context.Context) ([]RepoService, error)
 	// Replace 把一个仓库的对应整组换成 services（空 = 清掉）；先删后插在同一个事务里
 	Replace(ctx context.Context, repo string, services []RepoService) error

@@ -23,6 +23,8 @@ type CodeChanges interface {
 // Query 哪个服务、哪段时间（[From, To]，最长 MaxWindow；发布往前多找 Lookback）
 type Query struct {
 	ClusterID, Namespace, Service string
+	// Env 按服务问时这个服务的环境（空串 = 没报环境）；nil = 不分环境（与加环境之前一样）
+	Env *string
 	// Workload 按工作负载问（实体键 namespace/类型/名字，变更时间线里的发布给它）；给了时不用 Namespace、Service
 	Workload string
 	From, To time.Time

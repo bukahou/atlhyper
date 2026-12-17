@@ -43,11 +43,16 @@ func (b *ReleaseBaselines) UsualAtRelease(ctx context.Context, clusterID, worklo
 	if !ok {
 		return out
 	}
-	for _, service := range snap.TracedNamesOf(namespace, kind, name) {
-		ranges, err := b.ranges.ServiceUsualRanges(ctx, clusterID, namespace, service, nil)
+	for _, id := range snap.TracedIdentitiesOf(namespace, kind, name) { // 工作负载键里的是 K8s 命名空间；服务按 K8s 落点反查
+		var env *string // 反查认出了环境就按它取；认不准时按这一轮的环境（与以前一样）
+		if id.Env != "" {
+			env = &id.Env
+		}
+		ranges, err := b.ranges.ServiceUsualRanges(ctx, clusterID, id.Namespace, id.Name, env)
 		if err != nil {
 			continue
 		}
+		service := id.Name // 记下的按服务名分（发布对比按服务名读，旧记录也是这样）
 		byBaseline := map[string]model.ServiceMetricRange{}
 		for _, r := range ranges {
 			byBaseline[r.Metric] = r
@@ -58,7 +63,9 @@ func (b *ReleaseBaselines) UsualAtRelease(ctx context.Context, clusterID, worklo
 				recorded = append(recorded, model.ReleaseUsualRange{Metric: m.name, High: r.High, Learning: r.Learning})
 			}
 		}
-		out[service] = recorded
+		if _, dup := out[service]; !dup { // 两个命名空间里同名的服务背后是同一个工作负载（少见）：记先排到的
+			out[service] = recorded
+		}
 	}
 	return out
 }

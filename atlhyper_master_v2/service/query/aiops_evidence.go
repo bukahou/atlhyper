@@ -31,7 +31,7 @@ type EvidenceAgentReader interface {
 
 // ProfileLister 一个服务的剖析，最近的在前（profiles.Service 满足）
 type ProfileLister interface {
-	List(ctx context.Context, clusterID, namespace, service string) (*model.ProfileList, error)
+	List(ctx context.Context, clusterID, namespace, service string, env *string) (*model.ProfileList, error)
 }
 
 // PlanProfileReader 方案抓到的剖析（按要求者 plan:<方案编号>；profiles.Service 满足）；没有时为 nil
@@ -135,9 +135,9 @@ func (q *AIOpsQuery) moreEvidence(ctx context.Context, ev *model.LaneEvidence, c
 			ops, err = src.Agent.Operations(ctx, clusterID, from, to)
 			warn("operations", err)
 		}
-		// 只取这个命名空间里的服务的接口（两个命名空间里同名的服务各算各的；旧版 Agent 的行不带命名空间，按服务名认）
-		traced := tracedName(snap, lane.Entity.Namespace, lane.Entity.Name)
-		ops = apm.OperationsOf(ops, traced, apm.ServiceScope{Namespace: lane.Entity.Namespace})
+		// 只取入口转给的那个服务的接口（两个命名空间里同名的服务各算各的；旧版 Agent 的行不带命名空间，按服务名认）
+		traced, scope := tracedScope(snap, lane.Entity.Namespace, lane.Entity.Name, "")
+		ops = apm.OperationsOf(ops, traced, scope)
 		ev.Sections = append(ev.Sections, chain.IngressSections(ing, slo.WindowDuration(window), ops, err, traced, from, to)...)
 	case "runtime":
 		var data *apm.RuntimeData
@@ -169,12 +169,23 @@ func (q *AIOpsQuery) moreEvidence(ctx context.Context, ev *model.LaneEvidence, c
 	}
 }
 
-// tracedName 服务在链路里的名字（快照读不到时原样）
-func tracedName(snap *cluster.ClusterSnapshot, namespace, name string) string {
-	if snap == nil {
-		return name
+// tracedScope 证据里按服务取接口统计时，这个服务在链路里叫什么、取哪个范围：K8s Service（入口一环）按 K8s 落点反查成
+// 链路里的服务身份（服务的命名空间可以与 K8s 命名空间不同，TracedIdentityOf）；env 是键里带的环境（依赖一环），
+// 没带时用反查认出的环境；都没有时不分环境（与以前一样）。快照读不到、反查不到时原样
+func tracedScope(snap *cluster.ClusterSnapshot, namespace, name, env string) (string, apm.ServiceScope) {
+	if snap != nil {
+		if id, ok := snap.TracedIdentityOf(namespace, name); ok {
+			namespace, name = id.Namespace, id.Name
+			if env == "" {
+				env = id.Env
+			}
+		}
 	}
-	return snap.TracedName(namespace, name)
+	scope := apm.ServiceScope{Namespace: namespace}
+	if env != "" {
+		scope.Env = &env
+	}
+	return name, scope
 }
 
 // latestProfile 运行时一环：最近一次剖析；没有 profiles.read 时不取
@@ -183,7 +194,11 @@ func (q *AIOpsQuery) latestProfile(ctx context.Context, clusterID string, lane *
 	if !allowed || q.evidence.Profiles == nil {
 		return chain.ProfileSection(nil, nil, allowed)
 	}
-	list, err := q.evidence.Profiles.List(ctx, clusterID, lane.Entity.Namespace, lane.Entity.Name)
+	var env *string // 键里带了环境时只列这个环境的（与不知道环境的旧剖析）；不带时与以前一样不分环境
+	if lane.Entity.Environment != "" {
+		env = &lane.Entity.Environment
+	}
+	list, err := q.evidence.Profiles.List(ctx, clusterID, lane.Entity.Namespace, lane.Entity.Name, env)
 	if err != nil {
 		chainLog.Warn("取证据失败，这一节写查询出错", "what", "profiles", "lane", lane.Entity.Key, "err", err)
 		return chain.ProfileSection(nil, err, true)
@@ -245,7 +260,8 @@ func (q *AIOpsQuery) dependencyEvidence(ctx context.Context, c *model.IncidentCh
 			ops, err = agent.Operations(ctx, clusterID, from, to)
 		}
 		warn("slow_calls", err)
-		if sec, ok := chain.SlowCallsSection(lane, db, ops, err, tracedName(snap, lane.Entity.Namespace, lane.Entity.Name)); ok {
+		traced, scope := tracedScope(snap, lane.Entity.Namespace, lane.Entity.Name, lane.Entity.Environment)
+		if sec, ok := chain.SlowCallsSection(lane, db, ops, err, traced, scope); ok {
 			out = append(out, sec)
 		}
 	}

@@ -1362,6 +1362,14 @@ paths:
       - {name: cluster_id, in: query, required: true, schema: {type: string}}
       - {name: namespace, in: query, required: true, schema: {type: string}}
       - {name: service, in: query, required: true, schema: {type: string}}
+      - name: env
+        in: query
+        required: false
+        description: 这个环境的服务的 Pod（带空值 env= 为未标环境）；不带 = 不分环境
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 128
       responses:
         '200':
           description: 成功
@@ -1384,6 +1392,14 @@ paths:
       - {name: cluster_id, in: query, required: true, schema: {type: string}}
       - {name: namespace, in: query, required: true, schema: {type: string}}
       - {name: service, in: query, required: true, schema: {type: string}}
+      - name: env
+        in: query
+        required: false
+        description: 只列这个环境的（带空值 env= 为未标环境），加上不知道环境的（加环境之前抓的）；不带 = 不分环境
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 128
       responses:
         '200':
           description: 成功
@@ -1832,6 +1848,14 @@ paths:
         schema:
           type: string
         description: 服务名（链路名或 K8s Service 名，按服务名对应规则认工作负载与仓库）；与 workload 二选一
+      - name: env
+        in: query
+        required: false
+        description: 按服务问时这个服务的环境（带空值 env= 为未标环境）：只用对这个环境算数的仓库登记（不带环境的登记各环境都算）；不带 = 不分环境
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 128
       - name: workload
         in: query
         schema:
@@ -8115,6 +8139,10 @@ components:
         name:
           type: string
           pattern: ^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$
+        environment:
+          type: string
+          maxLength: 128
+          description: 只对这个环境的服务（空串 = 只对没报环境的）；不带 = 各环境都算（加环境之前的登记都是这样）
     AboutResponse:
       type: object
       additionalProperties: false
@@ -13314,6 +13342,9 @@ components:
         to:
           type: string
           format: date-time
+        env:
+          type: string
+          description: 按这个环境找仓库登记（代码改动接口的 env）；没报环境、旧指纹那一种（几个环境合起来）不给，不分环境
     ProfileKind:
       type: string
       enum: [cpu, heap, goroutine]
@@ -13380,6 +13411,9 @@ components:
           type: string
         kind:
           $ref: '#/components/schemas/ProfileKind'
+        environment:
+          type: string
+          description: 抓的是哪个环境的服务（空串 = 没报环境）；加环境之前抓的不知道，不给
         pod:
           type: string
         seconds:
@@ -13483,6 +13517,10 @@ components:
           type: string
         service:
           type: string
+        environment:
+          type: string
+          maxLength: 128
+          description: 服务的环境（空串 = 没报环境）；不带时按快照认（这个服务只有一个环境时就是它，否则记不知道）
         pod:
           type: string
         kind:
@@ -15248,7 +15286,7 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [namespace, name, workload]
+            required: [namespace, name, workload, environments]
             properties:
               namespace:
                 type: string
@@ -15257,6 +15295,11 @@ components:
               workload:
                 type: string
                 description: 背后的工作负载「类型/名字」（K8s 里的名字，可能与链路名不同）；认不出时为空串
+              environments:
+                type: array
+                items:
+                  type: string
+                description: 这个服务有两个以上环境时的环境选项（空串 = 未标环境，排最后）；只有一个环境时为空数组（不用选，页面不出现环境选择）
         options:
           type: object
           additionalProperties: false

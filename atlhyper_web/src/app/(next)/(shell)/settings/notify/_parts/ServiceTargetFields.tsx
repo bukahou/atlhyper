@@ -10,9 +10,28 @@ import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { Field, Note } from "@/ui/primitives/layout";
 
-export function ServiceTargetFields({ services, namespace, name, onChange }: { services: ConditionList["services"]; namespace: string; name: string; onChange: (patch: { namespace?: string; name?: string }) => void }) {
+/** 选「各环境都算」时 select 的值（环境名不会是它；空串留给「未标环境」） */
+const ALL_ENVS = "\u0000all";
+
+export function ServiceTargetFields({
+  services,
+  namespace,
+  name,
+  env,
+  onChange,
+}: {
+  services: ConditionList["services"];
+  namespace: string;
+  name: string;
+  /** 只盯这个环境；undefined = 各环境都算 */
+  env: string | undefined;
+  /** 改了命名空间或服务名时环境一并清掉（换了服务，原来选的环境不一定还有） */
+  onChange: (patch: { namespace?: string; name?: string; env?: string | undefined }) => void;
+}) {
   const { t } = useI18n();
   const m = t.ui.notify.cond.modal;
+  // 环境选项由后端给：这个服务有两个以上环境时才有（只有一个时为空数组，不出现选择）
+  const envs = services.find((s) => s.namespace === namespace && s.name === name)?.environments ?? [];
   const namespaces = [...new Set(services.map((s) => s.namespace))];
   const inNamespace = namespace ? services.filter((s) => s.namespace === namespace) : services;
   const known = services.some((s) => s.namespace === namespace && s.name === name);
@@ -21,7 +40,7 @@ export function ServiceTargetFields({ services, namespace, name, onChange }: { s
       <div className="stack" style={{ gap: 6 }}>
         <div className="pform">
           <Field label={m.namespace}>
-            <input className="input mono" list="cond-svc-ns" value={namespace} onChange={(e) => onChange({ namespace: e.target.value.trim() })} />
+            <input className="input mono" list="cond-svc-ns" value={namespace} onChange={(e) => onChange({ namespace: e.target.value.trim(), env: undefined })} />
             <datalist id="cond-svc-ns">
               {namespaces.map((ns) => <option key={ns} value={ns} />)}
             </datalist>
@@ -35,7 +54,7 @@ export function ServiceTargetFields({ services, namespace, name, onChange }: { s
                 const v = e.target.value.trim();
                 // 从选项里挑了一个、命名空间还空着时，一并填上它的命名空间
                 const picked = !namespace ? services.find((s) => s.name === v) : undefined;
-                onChange(picked ? { name: v, namespace: picked.namespace } : { name: v });
+                onChange(picked ? { name: v, namespace: picked.namespace, env: undefined } : { name: v, env: undefined });
               }}
             />
             <datalist id="cond-svc-name">
@@ -45,6 +64,18 @@ export function ServiceTargetFields({ services, namespace, name, onChange }: { s
         </div>
         <small className="xs mut2">{m.servicePickHint}</small>
       </div>
+      {(envs.length > 0 || env !== undefined) && (
+        <Field label={m.environment} hint={m.envHint}>
+          <select className="input" value={env ?? ALL_ENVS} onChange={(e) => onChange({ env: e.target.value === ALL_ENVS ? undefined : e.target.value })}>
+            <option value={ALL_ENVS}>{m.envAll}</option>
+            {(env !== undefined && !envs.includes(env) ? [...envs, env] : envs).map((x) => (
+              <option key={x} value={x}>
+                {x || t.ui.notify.cond.target.envUnlabeled}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       {namespace !== "" && name !== "" && !known && <Note tone="warn">{fill(m.serviceUnknown, { service: `${namespace}/${name}` })}</Note>}
     </>
   );

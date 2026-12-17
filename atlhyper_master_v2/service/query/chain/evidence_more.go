@@ -22,7 +22,7 @@ const (
 
 // SlowCallsSection 依赖一环：数据库按语句（db 是调用方的语句统计，按「系统:库名」对上这个下游）、服务按接口
 // （ops 是各服务的接口统计，traced 是下游在链路里的名字，按这一环的命名空间筛），按 P99 取最慢的几个、带错误率。外部下游没有这类统计，ok 为假
-func SlowCallsSection(lane *model.ChainLane, db []apm.DBOperationStats, ops []apm.OperationStats, err error, traced string) (model.EvidenceSection, bool) {
+func SlowCallsSection(lane *model.ChainLane, db []apm.DBOperationStats, ops []apm.OperationStats, err error, traced string, scope apm.ServiceScope) (model.EvidenceSection, bool) {
 	sec := list(insight.CodeEvidenceSlowCalls)
 	if lane.Entity.Kind != "database" && lane.Entity.Kind != "service" {
 		return sec, false
@@ -45,8 +45,8 @@ func SlowCallsSection(lane *model.ChainLane, db []apm.DBOperationStats, ops []ap
 			}
 		}
 	} else {
-		// 只取这个命名空间里的（两个命名空间里同名的服务各算各的；旧版 Agent 的行不带命名空间，按服务名认）
-		for _, o := range apm.OperationsOf(ops, traced, apm.ServiceScope{Namespace: lane.Entity.Namespace}) {
+		// 只取 scope 里的（两个命名空间、两个环境里同名的服务各算各的；旧版 Agent 的行不带命名空间，按服务名认）
+		for _, o := range apm.OperationsOf(ops, traced, scope) {
 			calls = append(calls, call{code: insight.CodeEvidenceOpCall, p99: o.P99Ms, errPct: round1((1 - o.SuccessRate) * 100),
 				params: map[string]any{"operation": o.OperationName}})
 		}

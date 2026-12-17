@@ -669,6 +669,13 @@ type RepoService struct {
 	Repo      string // owner/name
 	Namespace string
 	Service   string
+	// Env 只对这个环境的服务（空串 = 只对没报环境的）；nil = 各环境都算（加环境之前的登记都是这样）
+	Env *string
+}
+
+// CoversEnv 这条登记算不算这个环境的服务：不带环境的登记各环境都算；env 为 nil（问的一方不分环境）时都算
+func (s RepoService) CoversEnv(env *string) bool {
+	return s.Env == nil || env == nil || *s.Env == *env
 }
 
 // RepoConfig 仓库映射配置

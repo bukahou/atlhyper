@@ -33,8 +33,8 @@ func (r *profileRepo) Get(ctx context.Context, id string) (*database.Profile, er
 	return p, err
 }
 
-func (r *profileRepo) ListByService(ctx context.Context, clusterID, namespace, service string, limit int) ([]*database.Profile, error) {
-	q, args := r.dialect.SelectByService(clusterID, namespace, service, limit)
+func (r *profileRepo) ListByService(ctx context.Context, clusterID, namespace, service string, env *string, limit int) ([]*database.Profile, error) {
+	q, args := r.dialect.SelectByService(clusterID, namespace, service, env, limit)
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err

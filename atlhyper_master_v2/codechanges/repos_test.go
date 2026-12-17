@@ -42,9 +42,38 @@ func TestReposForService(t *testing.T) {
 		{"按工作负载问", []database.RepoService{{Repo: "team/media", Namespace: "app-dev", Service: "media-dev"}}, "", "Deployment/media", snap, []string{"team/media"}},
 	}
 	for _, c := range cases {
-		got := ReposForService(c.rows, c.snap, "app-dev", c.service, c.workload)
+		got := ReposForService(c.rows, c.snap, "app-dev", c.service, nil, c.workload)
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s：%v，want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// 登记带环境：不带环境的旧登记对各环境都算（阳性对照）；带环境的只对那个环境；问的一方不分环境时都算
+func TestReposForService_Env(t *testing.T) {
+	dev, prod, none := "dev", "prod", ""
+	rows := []database.RepoService{
+		{Repo: "team/all", Namespace: "shop", Service: "checkout"},
+		{Repo: "team/dev-only", Namespace: "shop", Service: "checkout", Env: &dev},
+		{Repo: "team/prod-only", Namespace: "shop", Service: "checkout", Env: &prod},
+	}
+	cases := []struct {
+		name string
+		env  *string
+		want []string
+	}{
+		{"问 dev", &dev, []string{"team/all", "team/dev-only"}},
+		{"问 prod", &prod, []string{"team/all", "team/prod-only"}},
+		{"问没报环境的", &none, []string{"team/all"}},
+		{"不分环境", nil, []string{"team/all", "team/dev-only", "team/prod-only"}},
+	}
+	for _, c := range cases {
+		if got := ReposForService(rows, nil, "shop", "checkout", c.env, ""); !slices.Equal(got, c.want) {
+			t.Errorf("%s：%v，want %v", c.name, got, c.want)
+		}
+	}
+	// 旧登记只有不带环境的那一条：问哪个环境都找得到它（与加环境之前一样）
+	if got := ReposForService(rows[:1], nil, "shop", "checkout", &dev, ""); !slices.Equal(got, []string{"team/all"}) {
+		t.Errorf("旧登记问 dev：%v", got)
 	}
 }

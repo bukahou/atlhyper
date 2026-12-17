@@ -85,7 +85,7 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
         </Field>
       </div>
       {kind === "service" ? (
-        <ServiceTargetFields services={list?.services ?? []} namespace={draft.target.namespace} name={draft.target.name} onChange={setTarget} />
+        <ServiceTargetFields services={list?.services ?? []} namespace={draft.target.namespace} name={draft.target.name} env={draft.target.env ?? undefined} onChange={setTarget} />
       ) : (
       <div className="pform">
         {!CLUSTER_WIDE.includes(kind) && (

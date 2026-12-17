@@ -117,6 +117,10 @@ func TestSetRepoServices(t *testing.T) {
 		{"正常，重复的合并", "example-org", "shop", `{"services":[{"namespace":"shop","name":"checkout"},{"namespace":"shop","name":"checkout"},{"namespace":"shop","name":"catalog"}]}`, 200,
 			[]database.RepoService{{Namespace: "shop", Service: "checkout"}, {Namespace: "shop", Service: "catalog"}}},
 		{"清空", "example-org", "shop", `{"services":[]}`, 200, []database.RepoService{}},
+		{"按环境登记：不带、空串、dev 是三种，重复的合并", "example-org", "shop",
+			`{"services":[{"namespace":"shop","name":"checkout"},{"namespace":"shop","name":"checkout","environment":""},{"namespace":"shop","name":"checkout","environment":"dev"},{"namespace":"shop","name":"checkout","environment":"dev"}]}`, 200,
+			[]database.RepoService{{Namespace: "shop", Service: "checkout"}, {Namespace: "shop", Service: "checkout", Env: strPtr("")}, {Namespace: "shop", Service: "checkout", Env: strPtr("dev")}}},
+		{"环境名太长", "example-org", "shop", `{"services":[{"namespace":"shop","name":"checkout","environment":"` + strings.Repeat("x", 129) + `"}]}`, 400, nil},
 		{"服务名不合法", "example-org", "shop", `{"services":[{"namespace":"shop","name":"Check Out"}]}`, 400, nil},
 		{"仓库名不合法", "example-org", "sh%op", `{"services":[]}`, 400, nil},
 		{"多余的字段", "example-org", "shop", `{"services":[],"extra":1}`, 400, nil},
@@ -142,7 +146,8 @@ func TestSetRepoServices(t *testing.T) {
 				t.Fatalf("写入 %+v, want %+v", got, c.want)
 			}
 			for i := range got {
-				if got[i].Namespace != c.want[i].Namespace || got[i].Service != c.want[i].Service {
+				if got[i].Namespace != c.want[i].Namespace || got[i].Service != c.want[i].Service || (got[i].Env == nil) != (c.want[i].Env == nil) ||
+					got[i].Env != nil && *got[i].Env != *c.want[i].Env {
 					t.Errorf("写入 %+v, want %+v", got, c.want)
 				}
 			}
@@ -159,3 +164,5 @@ func TestSetRepoServices_NotConnected(t *testing.T) {
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, store.replaced)
 	}
 }
+
+func strPtr(s string) *string { return &s }

@@ -11,6 +11,8 @@ export interface CodeChangesParams {
   /** 按服务问：命名空间 + 服务名（链路名或 K8s Service 名，后端按对应规则认） */
   namespace?: string;
   service?: string;
+  /** 按服务问时服务的环境（后端给的，原样带上；不给 = 不分环境） */
+  env?: string;
   /** 按工作负载问：实体键（变更时间线里发布的 entity.key）；给了时不用 namespace、service */
   workload?: string;
   /** RFC 3339 */
@@ -21,6 +23,6 @@ export interface CodeChangesParams {
 }
 
 export async function getCodeChanges(clusterId: string, p: CodeChangesParams, signal?: AbortSignal): Promise<CodeChanges> {
-  const who = p.workload ? { workload: p.workload } : { namespace: p.namespace ?? "", service: p.service ?? "" };
+  const who = p.workload ? { workload: p.workload } : { namespace: p.namespace ?? "", service: p.service ?? "", ...(p.env !== undefined ? { env: p.env } : {}) };
   return (await get<CodeChanges>("/api/v2/code/changes", { cluster_id: clusterId, ...who, from: p.from, to: p.to, ...(p.releaseOnly ? { release_only: "true" } : {}) }, signal)).data;
 }

@@ -38,6 +38,17 @@ func repoLastCommitOf(c github.Commit) *repoLastCommit {
 type repoServiceRef struct {
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
+	// Environment 只对这个环境的服务（空串 = 只对没报环境的）；不带 = 各环境都算（加环境之前的登记都是这样）
+	Environment *string `json:"environment,omitempty"`
+}
+
+// key 去重用：同一个命名空间、服务、环境（不带与空串是两种登记）
+func (r repoServiceRef) key() [4]string {
+	env, all := "", "all"
+	if r.Environment != nil {
+		env, all = *r.Environment, ""
+	}
+	return [4]string{r.Namespace, r.Name, env, all}
 }
 
 const (
@@ -50,6 +61,8 @@ const (
 
 	maxServicesPerRepo  = 50
 	maxRepoServicesBody = 16 << 10
+	// maxRepoServiceEnvLen 环境名的上限（与告警条件、Agent 指令的环境上限一致）
+	maxRepoServiceEnvLen = 128
 )
 
 // lastCommits 并发取每个仓库默认分支的最近一次提交；取不到的不在结果里
@@ -113,7 +126,7 @@ func (h *GitHubHandler) SetRepoServices(w http.ResponseWriter, r *http.Request) 
 	dec.DisallowUnknownFields()
 	var req setRepoServicesRequest
 	if err := dec.Decode(&req); err != nil || req.Services == nil {
-		handler.WriteError(w, http.StatusBadRequest, "请求体要是 {\"services\": [{\"namespace\", \"name\"}]}")
+		handler.WriteError(w, http.StatusBadRequest, "请求体要是 {\"services\": [{\"namespace\", \"name\", \"environment\"（可不带）}]}")
 		return
 	}
 	if len(*req.Services) > maxServicesPerRepo {
@@ -121,7 +134,7 @@ func (h *GitHubHandler) SetRepoServices(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	seen := make(map[repoServiceRef]bool)
+	seen := make(map[[4]string]bool)
 	services := make([]database.RepoService, 0, len(*req.Services))
 	refs := make([]repoServiceRef, 0, len(*req.Services))
 	for _, s := range *req.Services {
@@ -129,11 +142,15 @@ func (h *GitHubHandler) SetRepoServices(w http.ResponseWriter, r *http.Request) 
 			handler.WriteError(w, http.StatusBadRequest, "命名空间和服务名要是小写字母、数字和短横线")
 			return
 		}
-		if seen[s] {
+		if s.Environment != nil && len(*s.Environment) > maxRepoServiceEnvLen {
+			handler.WriteError(w, http.StatusBadRequest, "环境名太长")
+			return
+		}
+		if seen[s.key()] {
 			continue
 		}
-		seen[s] = true
-		services = append(services, database.RepoService{Namespace: s.Namespace, Service: s.Name})
+		seen[s.key()] = true
+		services = append(services, database.RepoService{Namespace: s.Namespace, Service: s.Name, Env: s.Environment})
 		refs = append(refs, s)
 	}
 

@@ -530,6 +530,10 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 		codeStart = eps[0].StartedAt
 	}
 	out.CodeWindow = codeWindowFor(codeStart, s.now())
+	if out.Group.Environment != "" { // 报了环境的才按环境找仓库；没报环境、旧指纹那一种（几个环境合起来）与以前一样不分环境
+		env := out.Group.Environment
+		out.CodeWindow.Env = &env
+	}
 	return out, nil
 }
 
