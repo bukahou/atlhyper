@@ -20,13 +20,13 @@ func TestServiceNamespaceExpr(t *testing.T) {
 			"单表查询",
 			"",
 			"if(ResourceAttributes['service.namespace'] != '', ResourceAttributes['service.namespace'], " +
-				"if(ResourceAttributes['k8s.namespace.name'] != '', ResourceAttributes['k8s.namespace.name'], 'default'))",
+				"ResourceAttributes['k8s.namespace.name'])",
 		},
 		{
 			"JOIN 里带表别名",
 			"t1",
 			"if(t1.ResourceAttributes['service.namespace'] != '', t1.ResourceAttributes['service.namespace'], " +
-				"if(t1.ResourceAttributes['k8s.namespace.name'] != '', t1.ResourceAttributes['k8s.namespace.name'], 'default'))",
+				"t1.ResourceAttributes['k8s.namespace.name'])",
 		},
 	}
 	for _, tt := range tests {

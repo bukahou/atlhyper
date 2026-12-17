@@ -13,7 +13,8 @@ import (
 //
 // 换键之前事件的主体是不带环境的旧键。换键之后旧键不再有实体：不处理的话，旧键会被当成「对象已删除」进恢复观察，
 // 新键从零开始、出问题时另开一起。这里做的：
-//   - 带环境的服务实体，它的旧键在状态机里还有没结束的事件（警告、事件中、恢复观察）时，并到旧键这个主体上，
+//   - 带环境的服务实体、没有命名空间的服务实体（以前记成 default），它的旧键（aiops.ServiceID.LegacyKey）在状态机里
+//     还有没结束的事件（警告、事件中、恢复观察）时，并到旧键这个主体上，
 //     事件照旧在旧键上走（计时、复发、恢复都不变）；那起事件结束、条目清掉之后不再并，新键自己成主体
 //   - 新键的基线从零学（前 aiops.ColdStartMinCount 个点只学不判）：学完之前并过去的主体不确认回落，
 //     免得只因基线还判不了就把进行中的事件判成恢复；最多等 relearnHoldMax
@@ -62,7 +63,11 @@ func (l *legacyServiceSubjects) alias(clusterID string, entityRisks map[string]*
 		if _, mapped := subjects[key]; mapped {
 			continue
 		}
-		if id.Env == "" {
+		legacy := id.LegacyKey()
+		if legacy == key || sm == nil || sm.OpenIncidentOf(clusterID, legacy) == "" {
+			legacy = ""
+		}
+		if id.Env == "" && legacy == "" {
 			// 反方向：这一轮认不出环境的服务实体（闲了很久、主控刚重启还没记下它的环境），这个服务名有一起带环境的事件没结束时并过去，
 			// 免得那起事件被当成对象已删除；自己有没结束的事件、或有几起时不并
 			if sm == nil || sm.OpenIncidentOf(clusterID, key) != "" {
@@ -76,8 +81,7 @@ func (l *legacyServiceSubjects) alias(clusterID string, entityRisks map[string]*
 			}
 			continue
 		}
-		legacy := id.LegacyKey()
-		if sm == nil || sm.OpenIncidentOf(clusterID, legacy) == "" {
+		if legacy == "" {
 			continue
 		}
 		subjects[key] = legacy

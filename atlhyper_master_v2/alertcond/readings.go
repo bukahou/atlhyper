@@ -96,7 +96,7 @@ func serviceReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, met
 	}
 	var out []reading
 	for _, s := range snap.OTel.APMServices {
-		if s.Namespace != t.Namespace || s.Name != t.Name {
+		if !aiops.ServiceNamespaceMatches(t.Namespace, s.Namespace) || s.Name != t.Name {
 			continue
 		}
 		v, ok := serviceMetric(metric, s.RPS, s.SuccessRate, s.P95Ms)
@@ -110,8 +110,8 @@ func serviceReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, met
 	if len(out) == 0 && metric == "service.rps" {
 		// 服务列表只含最近 15 分钟有请求的服务：流量全停后它会从列表消失。最近一小时的服务曲线里还有它，
 		// 说明是没有请求了，请求量按 0 算（否则「请求量低于 N」恰在流量归零时没有读数、计时断开）；曲线按环境分，各环境一个
-		for _, env := range recentEnvs(snap.OTel.APMTimeSeries, t.Namespace, t.Name) {
-			out = append(out, reading{entityKey: aiops.ServiceKey(t.Namespace, t.Name, env), kind: "service", namespace: t.Namespace, name: t.Name})
+		for _, at := range recentEnvs(snap.OTel.APMTimeSeries, t.Namespace, t.Name) {
+			out = append(out, reading{entityKey: aiops.ServiceKey(at.namespace, t.Name, at.env), kind: "service", namespace: at.namespace, name: t.Name})
 		}
 	}
 	return out
@@ -131,12 +131,16 @@ func serviceMetric(metric string, rps, successRate, p95Ms float64) (float64, boo
 	return 0, false
 }
 
-// recentEnvs 这个服务在最近一小时的服务曲线里有数据的环境（一小时内出现在服务列表里过）
-func recentEnvs(series []cluster.APMServiceTimeSeries, namespace, name string) []string {
-	var out []string
+// envAt 一个服务曲线的（命名空间，环境）
+type envAt struct{ namespace, env string }
+
+// recentEnvs 这个服务在最近一小时的服务曲线里有数据的（命名空间，环境）（一小时内出现在服务列表里过；命名空间按 ServiceNamespaceMatches 认）
+func recentEnvs(series []cluster.APMServiceTimeSeries, namespace, name string) []envAt {
+	var out []envAt
 	for _, s := range series {
-		if s.Namespace == namespace && s.ServiceName == name && len(s.Points) > 0 && !slices.Contains(out, s.Environment) {
-			out = append(out, s.Environment)
+		at := envAt{s.Namespace, s.Environment}
+		if aiops.ServiceNamespaceMatches(namespace, s.Namespace) && s.ServiceName == name && len(s.Points) > 0 && !slices.Contains(out, at) {
+			out = append(out, at)
 		}
 	}
 	return out

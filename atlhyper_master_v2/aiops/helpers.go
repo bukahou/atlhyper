@@ -29,9 +29,15 @@ type EntityRef struct {
 func EntityKey(namespace, entityType, name string) string {
 	if namespace == "" {
 		namespace = ClusterScope
+		if serviceScoped[entityType] {
+			namespace = NoNamespace
+		}
 	}
 	return namespace + "/" + entityType + "/" + name
 }
+
+// serviceScoped 按链路服务成的实体类型：没有命名空间（不报 service.namespace、也不在 K8s 里）时用 NoNamespace 占位
+var serviceScoped = map[string]bool{"service": true, "runtime": true, "logs": true}
 
 // ServiceEntityNames K8s Service（键「K8s 命名空间/名字」）→ 它的服务实体是链路里的哪个服务（命名空间，服务名，环境），
 // 只含与 K8s Service 的命名空间或名字不同的；由 cluster.ClusterSnapshot.TracedServiceNames 给出（按 K8s 落点反查）。
@@ -48,6 +54,13 @@ func (n ServiceEntityNames) IdentityOf(k8sNamespace, k8sService string) ServiceI
 
 // ClusterScope 集群级对象（节点等）在实体键里占命名空间位置的占位
 const ClusterScope = "_cluster"
+
+// NoNamespace 没有命名空间的服务（不报 service.namespace、也不在 K8s 里）在实体键里占命名空间位置的占位；
+// 以前这样的服务记成 default（legacyNoNamespace），旧键当别名读（ServiceKeyAliases）
+const NoNamespace = "_none"
+
+// legacyNoNamespace 没有命名空间的服务以前记成的命名空间
+const legacyNoNamespace = "default"
 
 // IngressEntityKey 入口（SLO）实体的键：按入口指标的服务标识（model_v3/slo.ServiceKey，"namespace/service"）
 // 落在该服务的命名空间里，名称取服务名，与依赖图里 routes_to 的那一端对得上。
@@ -66,7 +79,7 @@ func SplitEntityKey(key string) (namespace, entityType, name string) {
 		return "", "", key
 	}
 	namespace, entityType, name = parts[0], parts[1], parts[2]
-	if namespace == ClusterScope {
+	if namespace == ClusterScope || namespace == NoNamespace {
 		namespace = ""
 	}
 	if entityType == "service" {

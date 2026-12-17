@@ -13,9 +13,9 @@ import (
 	"AtlHyper/model_v3/apm"
 )
 
-// 没报环境、用旧名的服务（现在的样子）：命名空间的取法与改之前逐字相同（主控按它拼服务实体键）
+// 命名空间的取法：service.namespace，其次 k8s.namespace.name；都没有时为空串（不再记成 default，主控另用占位）
 func TestServiceNamespaceExpr_Unchanged(t *testing.T) {
-	want := "if(ResourceAttributes['service.namespace'] != '', ResourceAttributes['service.namespace'], if(ResourceAttributes['k8s.namespace.name'] != '', ResourceAttributes['k8s.namespace.name'], 'default'))"
+	want := "if(ResourceAttributes['service.namespace'] != '', ResourceAttributes['service.namespace'], ResourceAttributes['k8s.namespace.name'])"
 	if got := serviceNamespaceExpr(""); got != want {
 		t.Errorf("\n got %s\nwant %s", got, want)
 	}
