@@ -105,10 +105,27 @@ func (s *Service) loadStored(ctx context.Context, clusterID string) (*storedView
 	return v, nil
 }
 
-// seenRange 第一次 / 最近一次出现：这段时间 Agent 看到的与库里存的（指纹 fp 那一行），取较早 / 较晚者
+// rowOf 指纹 fp 的这一种在库里记的那一行与各回概况。分法加命名空间与环境之后还没再出现过（还没按新指纹记进库）的，
+// 读它旧指纹那一行（分法改之前记下的）：上线后没再出现的种类，第一次出现、已知、各回与改之前一样
+func (v *storedView) rowOf(g *apm.ErrorGroupStat, fp string) (*database.ErrorGroup, *database.ErrorEpisodeSummary) {
+	st, ok := v.groups[fp]
+	ep := v.episodes[fp]
+	if !ok {
+		legacy := LegacyFingerprint(g.ErrorGroupKey)
+		if old, found := v.groups[legacy]; found && isLegacyRow(old) {
+			st = old
+			if ep == nil {
+				ep = v.episodes[legacy]
+			}
+		}
+	}
+	return st, ep
+}
+
+// seenRange 第一次 / 最近一次出现：这段时间 Agent 看到的与库里存的（rowOf 那一行），取较早 / 较晚者
 func seenRange(g *apm.ErrorGroupStat, fp string, stored *storedView) (first, last time.Time) {
 	first, last = g.FirstAt, g.LastAt
-	if st, ok := stored.groups[fp]; ok {
+	if st, _ := stored.rowOf(g, fp); st != nil {
 		if !st.FirstSeen.IsZero() && st.FirstSeen.Before(first) {
 			first = st.FirstSeen
 		}
@@ -151,10 +168,11 @@ func (s *Service) item(x itemInput, stored *storedView, from time.Time, rules mo
 	first, last := seenRange(g, fp, stored)
 	known, incident := false, ""
 	in := stateInput{windowFrom: from, count: g.Count, baselineCount: x.baseline, baselineDays: baselineDaysFor(rules)}
-	if st, ok := stored.groups[fp]; ok {
+	st, ep := stored.rowOf(g, fp)
+	if st != nil {
 		known = st.KnownBy != ""
 	}
-	if ep, ok := stored.episodes[fp]; ok {
+	if ep != nil {
 		in.episodes, in.latestEpisodeStart = ep.Episodes, ep.LatestStartedAt
 		if ep.LatestOpen {
 			incident = ep.LatestIncidentID
@@ -553,9 +571,45 @@ func (s *Service) MarkKnown(ctx context.Context, clusterID, fingerprint, actor s
 		return fmt.Errorf("标为已知: %w", err)
 	}
 	if !ok {
-		return model.ErrErrorGroupNotFound
+		// 分法加命名空间与环境之后还没再出现过的一种：页面上读的是旧指纹那一行，按新指纹还没记进库。先记进库（按旧指纹继承）再标
+		if err := s.recordUnseen(ctx, clusterID, fingerprint); err != nil {
+			return err
+		}
+		if ok, err = s.repo.SetKnown(ctx, clusterID, fingerprint, actor, s.now()); err != nil {
+			return fmt.Errorf("标为已知: %w", err)
+		}
+		if !ok {
+			return model.ErrErrorGroupNotFound
+		}
 	}
 	return nil
+}
+
+// recordUnseen 按指纹在最近 7 天的分组里找到这一种并记进库（与每分钟刷新同样的写法，按旧指纹继承第一次出现与已知）；
+// 找不到时返回 model.ErrErrorGroupNotFound。只查分组、样例、请求数三条（不要曲线与往日同时段）
+func (s *Service) recordUnseen(ctx context.Context, clusterID, fp string) error {
+	to := s.now().UTC().Truncate(time.Minute)
+	res, err := s.query.errorGroups(ctx, clusterID, command.QueryTracesParams{
+		TimeWindow: windowParams(to.Add(-command.MaxErrorGroupsWindow), to), Samples: 1, Limit: maxListGroups,
+	}, pageCacheTTL)
+	if err != nil {
+		return err
+	}
+	for i := range res.Groups {
+		g := &res.Groups[i]
+		if Fingerprint(g.ErrorGroupKey) != fp {
+			continue
+		}
+		if err := s.repo.UpsertGroup(ctx, &database.ErrorGroup{
+			ClusterID: clusterID, Fingerprint: fp, Service: g.Service, Namespace: g.Namespace, ErrorType: g.ErrorType, Operation: g.Operation,
+			Peer: g.Peer, Class: g.Class, FirstSeen: g.FirstAt, LastSeen: g.LastAt, Scheme: res.Scheme, StatusCode: g.StatusCode, Method: g.Method,
+			Environment: g.Environment, LegacyFingerprint: LegacyFingerprint(g.ErrorGroupKey),
+		}); err != nil {
+			return fmt.Errorf("记下错误种类: %w", err)
+		}
+		return nil
+	}
+	return model.ErrErrorGroupNotFound
 }
 
 var _ ErrorGroups = (*Service)(nil)
