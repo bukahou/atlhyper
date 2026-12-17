@@ -1,0 +1,37 @@
+package query
+
+import (
+	"context"
+
+	"AtlHyper/atlhyper_master_v2/conformance"
+	"AtlHyper/atlhyper_master_v2/datahub"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// ConformanceQuery 接入体检（满足 service.QueryConformance）：读最新快照里的体检结果，判定交给 conformance 包
+type ConformanceQuery struct {
+	store datahub.Store
+}
+
+// NewConformanceQuery 创建 ConformanceQuery
+func NewConformanceQuery(store datahub.Store) *ConformanceQuery {
+	return &ConformanceQuery{store: store}
+}
+
+// GetServiceConformance 见 service.QueryConformance
+func (q *ConformanceQuery) GetServiceConformance(_ context.Context, clusterID, namespace, name string, env *string, canSeeNames bool) (*model.ConformanceView, error) {
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil || snap == nil {
+		return nil, err
+	}
+	return conformance.ServiceView(snap.OTel, namespace, name, env, canSeeNames), nil
+}
+
+// ListConformance 见 service.QueryConformance
+func (q *ConformanceQuery) ListConformance(_ context.Context, clusterID string, env *string) (*model.ConformanceListView, error) {
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil || snap == nil {
+		return nil, err
+	}
+	return conformance.ListView(snap.OTel, env), nil
+}

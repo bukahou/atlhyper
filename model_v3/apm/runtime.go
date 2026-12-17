@@ -38,6 +38,8 @@ type RuntimeSource struct {
 	PoolAttr string
 	// Scale 换成统一单位（字节、毫秒、个）要乘的数
 	Scale float64
+	// Legacy 是旧约定的名字（接入体检据此判「旧名」）
+	Legacy bool
 }
 
 // RuntimeSumSources 求和 / 上下计数类（ClickHouse 的 otel_metrics_sum；UpDownCounter 也在这张表）
@@ -52,17 +54,17 @@ var RuntimeSumSources = []RuntimeSource{
 	{Unified: RuntimePoolMax, Name: "db.client.connection.max", PoolAttr: "db.client.connection.pool.name", Scale: 1},
 	{Unified: RuntimePoolPending, Name: "db.client.connection.pending_requests", PoolAttr: "db.client.connection.pool.name", Scale: 1},
 	// 连接池：旧名
-	{Unified: RuntimePoolUsed, Name: "db.client.connections.usage", Attr: "state", Value: "used", PoolAttr: "pool.name", Scale: 1},
-	{Unified: RuntimePoolIdle, Name: "db.client.connections.usage", Attr: "state", Value: "idle", PoolAttr: "pool.name", Scale: 1},
-	{Unified: RuntimePoolMax, Name: "db.client.connections.max", PoolAttr: "pool.name", Scale: 1},
-	{Unified: RuntimePoolPending, Name: "db.client.connections.pending_requests", PoolAttr: "pool.name", Scale: 1},
+	{Unified: RuntimePoolUsed, Name: "db.client.connections.usage", Attr: "state", Value: "used", PoolAttr: "pool.name", Scale: 1, Legacy: true},
+	{Unified: RuntimePoolIdle, Name: "db.client.connections.usage", Attr: "state", Value: "idle", PoolAttr: "pool.name", Scale: 1, Legacy: true},
+	{Unified: RuntimePoolMax, Name: "db.client.connections.max", PoolAttr: "pool.name", Scale: 1, Legacy: true},
+	{Unified: RuntimePoolPending, Name: "db.client.connections.pending_requests", PoolAttr: "pool.name", Scale: 1, Legacy: true},
 }
 
 // RuntimeHistogramSources 直方图（otel_metrics_histogram），统一成毫秒
 var RuntimeHistogramSources = []RuntimeSource{
 	{Unified: RuntimeGCPause, Name: "jvm.gc.duration", Lang: RuntimeLangJVM, Scale: 1000},
 	{Unified: RuntimePoolWait, Name: "db.client.connection.wait_time", PoolAttr: "db.client.connection.pool.name", Scale: 1000},
-	{Unified: RuntimePoolWait, Name: "db.client.connections.wait_time", PoolAttr: "pool.name", Scale: 1}, // 旧名单位就是毫秒
+	{Unified: RuntimePoolWait, Name: "db.client.connections.wait_time", PoolAttr: "pool.name", Scale: 1, Legacy: true}, // 旧名单位就是毫秒
 }
 
 // RuntimeValue 一个时间桶里一个统一名的值（各 Pod 合计）

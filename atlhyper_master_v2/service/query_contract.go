@@ -22,5 +22,6 @@ var (
 	_ QueryChanges         = (*query.ChangeQuery)(nil)
 	_ QueryServices        = (*query.ServicesQuery)(nil)
 	_ QuerySearch          = (*query.SearchQuery)(nil)
+	_ QueryConformance     = (*query.ConformanceQuery)(nil)
 	_ Query                = (*query.QueryService)(nil)
 )

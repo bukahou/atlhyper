@@ -101,6 +101,9 @@ type snapshotService struct {
 	version snapshotVersioner
 	// apmReadings 服务统计哪些是新读数（进时序用）
 	apmReadings apmReadingMemory
+	// conformance 接入体检的自查（可选；nil 时快照不带体检结果 = 旧版行为）
+	conformance *ConformanceChecker
+
 	// otelSignals 列表各路最后一次查到的时刻（标沿用时带上）
 	otelSignals otelSignalMemory
 
@@ -293,9 +296,7 @@ func (s *snapshotService) Collect(ctx context.Context) (*cluster.ClusterSnapshot
 	enrichNodePodCount(snapshot)
 
 	// OTel 概览：附上最近一次刷新好的结果（刷新在独立循环里，ClickHouse 慢不拖住 K8s 快照）
-	if latest := s.otelLatest.Load(); latest != nil {
-		snapshot.OTel = latest
-	}
+	s.attachOTel(snapshot)
 
 	// 统计每个 Namespace 的资源数量
 	s.calculateNamespaceResources(snapshot)
@@ -305,6 +306,20 @@ func (s *snapshotService) Collect(ctx context.Context) (*cluster.ClusterSnapshot
 	s.version.stamp(snapshot)
 
 	return snapshot, nil
+}
+
+// attachOTel 附上最近一次刷新好的 OTel 概览；有接入体检时附在它的副本上（那一份被几份快照共用，不改它）
+func (s *snapshotService) attachOTel(snapshot *cluster.ClusterSnapshot) {
+	latest := s.otelLatest.Load()
+	if latest == nil {
+		return
+	}
+	snapshot.OTel = latest
+	if s.conformance != nil {
+		withConformance := *latest
+		withConformance.Conformance = s.conformance.attach()
+		snapshot.OTel = &withConformance
+	}
 }
 
 // kindCollectors 20 类 K8s 资源的采集器，结果写入 snapshot

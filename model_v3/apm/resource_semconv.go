@@ -33,6 +33,10 @@ var (
 	ResAttrK8sDeployment  = resourceAttr("k8s.deployment.name")
 	ResAttrK8sStatefulSet = resourceAttr("k8s.statefulset.name")
 	ResAttrK8sDaemonSet   = resourceAttr("k8s.daemonset.name")
+
+	// ResAttrContainerImageTag 容器镜像的标签（采集器的 k8sattributes 取，没报 service.version 时采集器拿它补）。
+	// 接入体检按它认版本是不是与镜像标签相同（采集器补的）
+	ResAttrContainerImageTag = resourceAttr("container.image.tag")
 )
 
 // K8sWorkloadAttr 一种工作负载与标它的资源属性
@@ -53,7 +57,7 @@ func ResourceAttrs() []ResourceAttr {
 	return []ResourceAttr{
 		ResAttrEnvironment, ResAttrServiceNamespace, ResAttrServiceVersion, ResAttrServiceInstance,
 		ResAttrK8sCluster, ResAttrK8sNamespace, ResAttrK8sPod, ResAttrK8sNode,
-		ResAttrK8sDeployment, ResAttrK8sStatefulSet, ResAttrK8sDaemonSet,
+		ResAttrK8sDeployment, ResAttrK8sStatefulSet, ResAttrK8sDaemonSet, ResAttrContainerImageTag,
 	}
 }
 

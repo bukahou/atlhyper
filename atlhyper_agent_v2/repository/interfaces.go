@@ -476,3 +476,9 @@ type SLOQueryRepository interface {
 type IngressSeriesQueryRepository interface {
 	IngressSeries(ctx context.Context, from, to time.Time, step time.Duration) ([]slo.SLOHistoryPoint, error)
 }
+
+// ConformanceRepository 接入体检的自查：[from, to) 里每个服务报了哪些属性名、指标名（只带名字，不带值）。
+// 链路里没有的服务不列；日志或指标查失败时整次返回错误（按「没有」判会误报成缺）
+type ConformanceRepository interface {
+	CheckConformance(ctx context.Context, from, to time.Time) ([]apm.ServiceConformance, error)
+}

@@ -2,7 +2,7 @@
 
 /**
  * 服务详情「运行时」页签：服务自己上报的运行时指标（各 Pod 合计）。连接池的状态、从什么时候起占满、
- * 在上报的 Pod 数都由后端给；这里只按状态代码选句子、画图。没上报时写明怎么接入。时间范围跟顶栏。
+ * 在上报的 Pod 数都由后端给；这里只按状态代码选句子、画图。没上报时先引用接入体检里「运行时指标」那一项，再写怎么接入。时间范围跟顶栏。
  * 协程与内存两张图上的带是平时的范围（服务的基线，后端算好上下沿）；还在学时不画，图头写还在学。
  */
 import { useQuery } from "@tanstack/react-query";
@@ -23,6 +23,7 @@ import { Card, CardBody, Kv } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { InsightView } from "@/ui/insight/InsightLine";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { ConformanceRuntimeLine } from "./ServiceConformance";
 
 const pts = (points: RuntimePoint[]): TimePoint[] => points.map((p) => ({ t: Date.parse(p.at), v: p.value }));
 const lastOf = (points: RuntimePoint[]) => (points.length > 0 ? points[points.length - 1].value : undefined);
@@ -42,7 +43,7 @@ export function ServiceRuntimeTab({ namespace, name, env }: { namespace: string;
       </Card>
     );
   }
-  return query.data.instrumented ? <RuntimeView data={query.data} /> : <NotInstrumented />;
+  return query.data.instrumented ? <RuntimeView data={query.data} /> : <NotInstrumented namespace={namespace} name={name} env={env} />;
 }
 
 function useRuntimeText() {
@@ -176,12 +177,14 @@ function SourceCard({ data: d }: { data: ServiceRuntime }) {
   );
 }
 
-function NotInstrumented() {
+/** 没上报：先引用接入体检里「运行时指标」那一项（收到了什么、类型对不对），再写接入办法 */
+function NotInstrumented({ namespace, name, env }: { namespace: string; name: string; env?: string }) {
   const { r } = useRuntimeText();
   const n = r.none;
   return (
     <Card className="c12" title={n.title}>
       <CardBody>
+        <ConformanceRuntimeLine namespace={namespace} name={name} env={env} />
         <p className="mut">{n.body}</p>
         <Kv rows={[["Go", n.go], ["Java", n.jvm], ["service.name", n.name]]} />
       </CardBody>

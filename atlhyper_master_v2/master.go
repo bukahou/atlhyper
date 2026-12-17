@@ -49,6 +49,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/codeframe"
 	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master_v2/conformance"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
@@ -237,11 +238,13 @@ func NewMaster() (*Master, error) {
 
 	// 4.6 链路服务名与 Deployment 的对应：Deployment 还在就一直记着（Agent 只带最近 7 天的），快照写入之前补进去
 	serviceWorkloads := serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
+	conformanceMemory := conformance.NewMemory()
 
 	// 5. 初始化 Processor（写入路径）
 	proc := processor.NewProcessor(processor.Config{
-		Store:    store,
-		Enricher: serviceWorkloads,
+		Store: store,
+		// 链路服务名对应、接入体检的完整结果（只带摘要的那几份补成记下的）
+		Enricher: processor.ChainEnrichers(serviceWorkloads, conformanceMemory),
 		OnSnapshotReceived: func(clusterID string) {
 			// 同步事件到数据库
 			if err := eventPersist.Sync(clusterID); err != nil {

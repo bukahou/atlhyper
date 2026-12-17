@@ -5300,6 +5300,85 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/services/{namespace}/{name}/conformance:
+    get:
+      operationId: getServiceConformance
+      summary: 服务的接入体检：按 OpenTelemetry 语义约定，Agent 每 10 分钟自查最近 15 分钟这个服务报了哪些属性与指标（只有名字，没有值），各检查项有 / 旧名 / 缺 / 不适用，缺了会失效的功能；「收到了但不认识的名字」只给有 traces.read 的人（其余人 hidden，只给数）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        description: 链路数据里的服务名
+        schema:
+          type: string
+      - name: env
+        in: query
+        required: false
+        description: 只看这个环境（与服务详情同一个 env；带空值 env= 为未标环境）；不带时：这个服务只有一个环境就看它，有几个时 status 为 environment_required
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: 成功（没有结果时 status 说明为什么，items 为空）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConformanceView'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群还没有数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/conformance:
+    get:
+      operationId: listConformance
+      summary: 全部服务的接入体检一览：每个服务一行汇总（缺项多的在前），各检查项缺了与只有旧名的服务数（看哪些服务还没报环境 / 版本）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: env
+        in: query
+        required: false
+        description: 只列这个环境的服务（带空值 env= 为未标环境）；不带 = 全部
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: 成功（没有结果时 status 说明为什么，rows 为空）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConformanceListView'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群还没有数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/deployments:
     get:
       operationId: listDeployments
@@ -14441,6 +14520,294 @@ components:
       - busy
       - saturated
       - unknown
+    ConformanceStatus:
+      type: string
+      description: 体检的状态：ok 有结果；unsupported 这个集群的 Agent 还不支持体检；pending Agent 支持、结果还没到；no_otel 这个集群没有链路数据；not_seen 最近一次自查的时间窗里没有这个服务；environment_required 这个服务有几个环境，先选一个
+      enum:
+      - ok
+      - unsupported
+      - pending
+      - no_otel
+      - not_seen
+      - environment_required
+    ConformanceGrade:
+      type: string
+      description: 一项的等级（汇总与排序按它）
+      enum:
+      - ok
+      - legacy
+      - missing
+      - not_applicable
+    ConformanceWindow:
+      type: object
+      additionalProperties: false
+      required:
+      - minutes
+      properties:
+        minutes:
+          type: integer
+          description: 自查看最近几分钟
+    ConformanceSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - present
+      - legacy
+      - missing
+      - notApplicable
+      properties:
+        present:
+          type: integer
+        legacy:
+          type: integer
+        missing:
+          type: integer
+        notApplicable:
+          type: integer
+    ConformanceNote:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - basis
+      properties:
+        code:
+          type: string
+          description: 说明的代码（页面按代码出说法）
+        basis:
+          type: string
+          enum:
+          - semconv
+          - atlhyper
+          description: semconv = 标准里的规定；atlhyper = AtlHyper 自己的约定（不是标准）
+        params:
+          type: object
+          additionalProperties:
+            type: string
+          description: 说明的参数（如类型不符的指标名 name、收到的类型 type、约定的类型 want）
+    ConformanceItem:
+      type: object
+      additionalProperties: false
+      required:
+      - key
+      - group
+      - state
+      - grade
+      - seen
+      - wanted
+      - affects
+      - notes
+      properties:
+        key:
+          type: string
+          description: 检查项：约定名（service.name、service.namespace、deployment.environment.name、service.version、service.instance.id）或一组属性的代码（k8s、http、peer、rpc、db、messaging、exception、logs、runtime）
+        group:
+          type: string
+          enum:
+          - resource
+          - spans
+          - errors
+          - logs
+          - metrics
+        state:
+          type: string
+          description: present / legacy / missing / not_applicable；异常为 span_event / log_record / status_only；运行时另有 type_mismatch
+        grade:
+          $ref: '#/components/schemas/ConformanceGrade'
+        seen:
+          type: array
+          items:
+            type: string
+          description: 收到了的约定名（现行名与旧名）
+        wanted:
+          type: array
+          items:
+            type: string
+          description: 现行约定里该有、没收到的名字（缺的，或只收到旧名的）
+        source:
+          type: string
+          enum:
+          - app
+          - collector
+          description: 只有 service.version：app 应用自报；collector 与镜像标签相同（采集器从镜像补的）
+        affects:
+          type: array
+          items:
+            type: string
+          description: 缺了会失效的功能（代码列表）
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConformanceNote'
+    ConformanceName:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - reason
+      properties:
+        name:
+          type: string
+        reason:
+          type: string
+          enum:
+          - deprecated
+          - custom
+          - type_mismatch
+          description: deprecated 对照表里没有的旧名；custom 不在约定里的名字；type_mismatch 指标的类型与约定不符
+    ConformanceUnrecognized:
+      type: object
+      additionalProperties: false
+      required:
+      - hidden
+      - count
+      - names
+      - truncated
+      properties:
+        hidden:
+          type: boolean
+          description: 调用者没有 traces.read：名字裁掉（names 为空），count 照给
+        count:
+          type: integer
+        names:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConformanceName'
+        truncated:
+          type: boolean
+          description: 名字太多，只列了前 100 个
+    ConformanceServiceRef:
+      type: object
+      additionalProperties: false
+      required:
+      - namespace
+      - name
+      - environment
+      properties:
+        namespace:
+          type: string
+        name:
+          type: string
+        environment:
+          type: string
+    ConformanceView:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      - checkedAt
+      - window
+      - convention
+      - environments
+      - items
+      - unrecognized
+      - summary
+      - truncated
+      properties:
+        status:
+          $ref: '#/components/schemas/ConformanceStatus'
+        checkedAt:
+          type: string
+          description: 结果是哪次自查的（RFC 3339，UTC）；没有结果时为空串
+        window:
+          $ref: '#/components/schemas/ConformanceWindow'
+        convention:
+          type: string
+          description: 按的约定（otel-semconv）
+        service:
+          $ref: '#/components/schemas/ConformanceServiceRef'
+        environments:
+          type: array
+          items:
+            type: string
+          description: status 为 environment_required 时，这个服务在时间窗里的几个环境
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConformanceItem'
+        unrecognized:
+          $ref: '#/components/schemas/ConformanceUnrecognized'
+        summary:
+          $ref: '#/components/schemas/ConformanceSummary'
+        truncated:
+          type: boolean
+          description: Agent 带的名字有一组到了上限（每组 200 个），没带全
+    ConformanceRow:
+      type: object
+      additionalProperties: false
+      required:
+      - namespace
+      - name
+      - environment
+      - summary
+      - missing
+      - legacy
+      - unrecognized
+      properties:
+        namespace:
+          type: string
+        name:
+          type: string
+        environment:
+          type: string
+        summary:
+          $ref: '#/components/schemas/ConformanceSummary'
+        missing:
+          type: array
+          items:
+            type: string
+          description: 缺的检查项（key）
+        legacy:
+          type: array
+          items:
+            type: string
+          description: 只有旧名的检查项（key）
+        unrecognized:
+          type: integer
+          description: 收到了但不认识的名字有几个
+    ConformanceKeyCount:
+      type: object
+      additionalProperties: false
+      required:
+      - key
+      - missing
+      - legacy
+      properties:
+        key:
+          type: string
+        missing:
+          type: integer
+        legacy:
+          type: integer
+    ConformanceListView:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      - checkedAt
+      - window
+      - convention
+      - rows
+      - keys
+      properties:
+        status:
+          $ref: '#/components/schemas/ConformanceStatus'
+        checkedAt:
+          type: string
+        window:
+          $ref: '#/components/schemas/ConformanceWindow'
+        convention:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConformanceRow'
+          description: 每个服务一行：缺的项多的在前，再按旧名多少、命名空间、服务名、环境
+        keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConformanceKeyCount'
+          description: 各检查项缺了、只有旧名的服务数（按判定表的顺序；没有缺也没有旧名的项不列）
     ServiceRuntimePool:
       type: object
       additionalProperties: false
