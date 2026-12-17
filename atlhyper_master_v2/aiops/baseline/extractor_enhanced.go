@@ -58,7 +58,7 @@ func extractRuntimeMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 		return nil
 	}
 	var points []aiops.MetricDataPoint
-	keys := aiops.NewServiceKeyIndex(otel.APMServices) // 运行时最新值还不分环境：按这一轮服务清单认
+	keys := aiops.ServiceKeyIndexOf(otel) // 运行时最新值还不分环境：按这一轮服务清单认
 	for _, r := range otel.RuntimeNow {
 		key := keys.Key(r.Namespace, r.Service)
 		if r.Goroutines != nil {
@@ -106,7 +106,7 @@ func extractLogMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 
 	// 服务级 ERROR 计数：实体键与 APM 服务指标同一拼法（命名空间 + 服务名），对不上 K8s Service 的也照常发出
 	listed := make(map[string]bool, len(otel.LogsSummary.ServiceErrors))
-	keys := aiops.NewServiceKeyIndex(otel.APMServices) // 日志还不分环境：按这一轮服务清单认
+	keys := aiops.ServiceKeyIndexOf(otel) // 日志还不分环境：按这一轮服务清单认
 	for _, se := range otel.LogsSummary.ServiceErrors {
 		key := keys.Key(se.Namespace, se.Service)
 		listed[key] = true

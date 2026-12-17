@@ -247,3 +247,20 @@ func (sm *StateMachine) OpenIncidentOf(clusterID, subjectKey string) string {
 	}
 	return ""
 }
+
+// OpenSubjects 这个集群里还有没结束事件的主体（警告、事件中、恢复观察）
+func (sm *StateMachine) OpenSubjects(clusterID string) []string {
+	sm.mu.RLock()
+	defer sm.mu.RUnlock()
+	var out []string
+	for ref, entry := range sm.entries {
+		if ref.clusterID != clusterID || entry.IncidentID == "" {
+			continue
+		}
+		switch entry.CurrentState {
+		case aiops.StateWarning, aiops.StateIncident, aiops.StateRecovery:
+			out = append(out, ref.subjectKey)
+		}
+	}
+	return out
+}

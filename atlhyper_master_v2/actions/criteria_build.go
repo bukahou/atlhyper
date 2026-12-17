@@ -189,8 +189,8 @@ func countTerminations(snap *cluster.ClusterSnapshot, t model.PlanTarget, since 
 
 // serviceKeyIn 服务实体键：环境按快照的服务清单认（这一轮只有一个环境时就是它，否则不带环境）
 func serviceKeyIn(snap *cluster.ClusterSnapshot, namespace, name string) string {
-	if snap == nil || snap.OTel == nil {
+	if snap == nil {
 		return aiops.ServiceKey(namespace, name, "")
 	}
-	return aiops.NewServiceKeyIndex(snap.OTel.APMServices).Key(namespace, name)
+	return aiops.ServiceKeyIndexOf(snap.OTel).Key(namespace, name)
 }

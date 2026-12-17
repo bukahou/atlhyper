@@ -203,6 +203,9 @@ type OTelSnapshot struct {
 	// ServiceWorkloads 链路里见过的服务名 → 采集器标的 Deployment（服务名对应规则的第一步用，不依赖最近 15 分钟）：
 	// Agent 带最近 7 天的，Master 收到时补上自己记下的（Deployment 还在的）；旧版 Agent 不带
 	ServiceWorkloads []apm.ServiceWorkload `json:"serviceWorkloads,omitempty"`
+	// KnownServiceEnvs 主控记下的、最近 7 天见过的服务（命名空间，服务名，环境）与当时的 K8s 命名空间（每个落点只留最近一次的环境）；
+	// Agent 不带。服务闲下来、不在最近 15 分钟的服务清单里时，按它认服务实体带哪个环境（实体键不随有没有请求来回变）
+	KnownServiceEnvs []apm.KnownServiceEnv `json:"knownServiceEnvs,omitempty"`
 	// RuntimeNow 各服务运行时的最新值（协程、堆、连接池；最近几分钟各 Pod 合计），基线按它判运行时异常；旧版 Agent 不带
 	RuntimeNow  []apm.ServiceRuntimeNow `json:"runtimeNow,omitempty"`
 	APMTopology *apm.Topology           `json:"apmTopology,omitempty"`

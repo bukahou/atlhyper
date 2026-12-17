@@ -3,6 +3,7 @@ package apm
 import (
 	"net/url"
 	"strings"
+	"time"
 )
 
 // 服务身份 =（命名空间，服务名，环境）。环境不参与「是谁」，但信号按环境分开算，所以键里要带上它。
@@ -45,4 +46,13 @@ func escapeServiceSegment(s string) string {
 // 没有环境时与以前的「命名空间/服务名」相同
 func ServiceNodeID(namespace, name, env string) string {
 	return namespace + "/" + EncodeServiceName(name, env)
+}
+
+// KnownServiceEnv 主控记下的一个服务（命名空间，服务名，环境）最近一次见到的时刻与当时的 K8s 命名空间
+type KnownServiceEnv struct {
+	Namespace    string    `json:"namespace"`
+	Name         string    `json:"name"`
+	Environment  string    `json:"environment"`
+	K8sNamespace string    `json:"k8sNamespace,omitempty"`
+	LastSeen     time.Time `json:"lastSeen"`
 }

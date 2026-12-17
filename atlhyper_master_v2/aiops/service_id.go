@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 )
 
 // ServiceID 一个服务实体是谁：（命名空间，服务名，环境）。环境为空 = 没报环境（或旧版 Agent），
@@ -70,6 +71,33 @@ func NewServiceKeyIndex(services []apm.APMService) *ServiceKeyIndex {
 	for i := range services {
 		s := &services[i]
 		idx.Add(s.Namespace, s.Name, s.Environment, s.K8sNamespace)
+	}
+	return idx
+}
+
+// ServiceKeyIndexOf 这一轮快照的索引：服务清单的行；这一轮不在服务清单里的（闲下来的）按主控记下的（KnownServiceEnvs）
+// 与每分钟曲线补上，实体键不随有没有请求来回变。otel 为 nil 时为空索引
+func ServiceKeyIndexOf(otel *cluster.OTelSnapshot) *ServiceKeyIndex {
+	if otel == nil {
+		return NewServiceKeyIndex(nil)
+	}
+	idx := NewServiceKeyIndex(otel.APMServices)
+	listed := make(map[[2]string]bool, len(otel.APMServices))
+	for i := range otel.APMServices {
+		listed[[2]string{otel.APMServices[i].Namespace, otel.APMServices[i].Name}] = true
+	}
+	for _, k := range otel.KnownServiceEnvs {
+		if !listed[[2]string{k.Namespace, k.Name}] {
+			idx.Add(k.Namespace, k.Name, k.Environment, k.K8sNamespace)
+		}
+	}
+	if len(otel.KnownServiceEnvs) == 0 { // 主控没补（测试、旧路径）时按最近一小时的每分钟曲线
+		for i := range otel.APMTimeSeries {
+			ts := &otel.APMTimeSeries[i]
+			if !listed[[2]string{ts.Namespace, ts.ServiceName}] && len(ts.Points) > 0 {
+				idx.Add(ts.Namespace, ts.ServiceName, ts.Environment, "")
+			}
+		}
 	}
 	return idx
 }

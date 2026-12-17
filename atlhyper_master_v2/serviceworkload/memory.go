@@ -60,6 +60,8 @@ type memory struct {
 	mu      sync.Mutex
 	entries map[rowKey]*entry
 	removed map[rowKey]struct{} // 已忘、库里还没删的
+	// envs 见过的服务环境（service_envs.go），只在内存里
+	envs map[envKey]envSeen
 	// purgedAt 上一次按「很久没确认」清库的时刻
 	purgedAt time.Time
 
@@ -109,6 +111,7 @@ func (m *memory) EnrichSnapshot(clusterID string, snap *cluster.ClusterSnapshot)
 	}
 	if snap.OTel != nil {
 		snap.OTel.ServiceWorkloads = m.merged(clusterID, snap.OTel.ServiceWorkloads, present, judged)
+		snap.OTel.KnownServiceEnvs = m.rememberEnvs(clusterID, snap.OTel, now)
 	}
 }
 

@@ -30,6 +30,7 @@ const relearnHoldMax = 90 * time.Minute
 // openIncidents 状态机里查主体有没有没结束的事件
 type openIncidents interface {
 	OpenIncidentOf(clusterID, subjectKey string) string
+	OpenSubjects(clusterID string) []string
 }
 
 var _ openIncidents = (*statemachine.StateMachine)(nil)
@@ -52,12 +53,27 @@ func (l *legacyServiceSubjects) alias(clusterID string, entityRisks map[string]*
 	}
 	seen := map[aiops.EntityRef]bool{}
 	var relearning map[string]bool
+	var openByName map[[2]string][]string // （命名空间，服务名）→ 带环境、有没结束事件的主体；用到时才取
 	for key := range entityRisks {
 		id, ok := aiops.ParseServiceKey(key)
-		if !ok || id.Env == "" {
+		if !ok {
 			continue
 		}
 		if _, mapped := subjects[key]; mapped {
+			continue
+		}
+		if id.Env == "" {
+			// 反方向：这一轮认不出环境的服务实体（闲了很久、主控刚重启还没记下它的环境），这个服务名有一起带环境的事件没结束时并过去，
+			// 免得那起事件被当成对象已删除；自己有没结束的事件、或有几起时不并
+			if sm == nil || sm.OpenIncidentOf(clusterID, key) != "" {
+				continue
+			}
+			if openByName == nil {
+				openByName = openEnvSubjects(sm.OpenSubjects(clusterID))
+			}
+			if keys := openByName[[2]string{id.Namespace, id.Name}]; len(keys) == 1 {
+				subjects[key] = keys[0]
+			}
 			continue
 		}
 		legacy := id.LegacyKey()
@@ -85,6 +101,17 @@ func (l *legacyServiceSubjects) alias(clusterID string, entityRisks map[string]*
 		}
 	}
 	return relearning
+}
+
+// openEnvSubjects 带环境的服务主体按（命名空间，服务名）归
+func openEnvSubjects(keys []string) map[[2]string][]string {
+	out := map[[2]string][]string{}
+	for _, k := range keys {
+		if id, ok := aiops.ParseServiceKey(k); ok && id.Env != "" {
+			out[[2]string{id.Namespace, id.Name}] = append(out[[2]string{id.Namespace, id.Name}], k)
+		}
+	}
+	return out
 }
 
 // stillLearning 实体的基线还在冷启动：一个状态都没有，或有一项点数还不够

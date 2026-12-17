@@ -828,10 +828,7 @@ func isK8sOnlyEntity(entityKey string) bool {
 // K8s Service 按 names 换成它并到的链路名实体（与依赖图同一拼法），服务闲着时链路名实体也一直在
 func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSnapshot, names aiops.ServiceEntityNames) map[string]bool {
 	keys := make(map[string]bool, len(snap.Pods)+len(snap.Nodes)+len(snap.Services))
-	var svcKeys *aiops.ServiceKeyIndex // 服务实体键带环境，与依赖图同一认法（correlator.BuildFromSnapshot）
-	if otel != nil {
-		svcKeys = aiops.NewServiceKeyIndex(otel.APMServices)
-	}
+	svcKeys := aiops.ServiceKeyIndexOf(otel) // 服务实体键带环境，与依赖图同一认法（correlator.BuildFromSnapshot）
 
 	for i := range snap.Pods {
 		pod := &snap.Pods[i]
