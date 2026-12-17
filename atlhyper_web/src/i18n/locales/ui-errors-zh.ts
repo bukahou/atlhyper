@@ -8,6 +8,10 @@ export const errorsZh = {
   all: "全部",
   service: "服务",
   allServices: "全部服务",
+  /** 「服务」下拉的一项：名字唯一时 */
+  serviceOption: "{name}（{count}）",
+  /** 同名的在几个命名空间里时带上命名空间 */
+  serviceOptionNs: "{name} · {namespace}（{count}）",
   states: { new: "新出现", back: "又出现", rising: "变多", ongoing: "持续", known: "已知" } as Record<string, string>,
   classes: { server: "服务端的", client: "调用方的问题" } as Record<string, string>,
   clientRising: "调用方的问题（4xx 等）变多了：{n} 种这段时间共 {count} 次，是过去 {days} 天同一时段平均的 {factor} 倍以上。不开事件、不标红；认证或路由出了问题时常常这样，值得看一眼。",

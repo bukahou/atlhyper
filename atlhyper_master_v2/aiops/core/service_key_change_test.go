@@ -185,3 +185,15 @@ func TestServiceKeyChange_IdleServiceKeepsEnvKey(t *testing.T) {
 		t.Errorf("基线不丢：闲之前 %d 轮，现在 %d", before, got)
 	}
 }
+
+// 不报命名空间的服务换键（default → 占位）那一刻：记成 default 的旧键有没结束的事件时并过去，事件照旧在旧键上走
+func TestLegacyServiceSubjects_NoNamespaceAlias(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	var l legacyServiceSubjects
+	risks := map[string]*aiops.EntityRisk{"_none/service/batch-job": {}, "_none/service/other": {}}
+	subjects := map[string]string{}
+	l.alias("c1", risks, subjects, fakeOpen{"c1|default/service/batch-job": "inc-1"}, fakeStates{}, now)
+	if subjects["_none/service/batch-job"] != "default/service/batch-job" || len(subjects) != 1 {
+		t.Errorf("并到旧键：%v", subjects)
+	}
+}

@@ -222,15 +222,21 @@ func servicePods(pods []*cluster.Pod) *model.ServicePods {
 func isK8sService(s *cluster.Service) bool { return len(s.Selector) > 0 }
 
 // untracedServices 没有链路数据的服务：带选择器、链路里没有的 K8s Service，按命名空间、名字排序。
-// 链路里的服务按对应规则（ClusterSnapshot.ResolveService）认到同一个工作负载的 K8s Service 算同一个服务，不另列
+// 链路里的服务按对应规则（ClusterSnapshot.ResolveServiceEnv）认到的 K8s 落点里、同一个工作负载的 K8s Service 算同一个服务，不另列
 func untracedServices(snap *cluster.ClusterSnapshot) []*cluster.Service {
 	traced := map[string]bool{}
 	tracedWorkloads := map[string]bool{} // 命名空间/类型/名字
 	if snap.OTel != nil {
 		for _, a := range snap.OTel.APMServices {
-			traced[a.Namespace+"/"+a.Name] = true
-			if k := snap.ResolveService(a.Namespace, a.Name).WorkloadKey(); k != "" {
-				tracedWorkloads[a.Namespace+"/"+k] = true
+			env := a.Environment
+			t := snap.ResolveServiceEnv(a.Namespace, a.Name, &env)
+			placed := t.K8sNamespace // 按 K8s 落点：链路服务的命名空间可以与 K8s 命名空间不同
+			if placed == "" {
+				placed = a.Namespace
+			}
+			traced[a.Namespace+"/"+a.Name], traced[placed+"/"+a.Name] = true, true
+			if k := t.WorkloadKey(); k != "" {
+				tracedWorkloads[placed+"/"+k] = true
 			}
 		}
 	}
@@ -345,8 +351,8 @@ func (q *ServicesQuery) traceLookup(clusterID string) func(namespace, name strin
 	return snap.TracedService
 }
 
-// ServicePageRef 服务页认的名字（namespace/name）：K8s Service 与链路里的服务按对应规则是同一个时给链路名
-// （ClusterSnapshot.TracedName），没有快照或对不上时原样
+// ServicePageRef 服务页认的名字（namespace/name）：K8s Service 与链路里的服务按对应规则是同一个时给链路服务的命名空间与名字
+// （ClusterSnapshot.TracedIdentityOf，按 K8s 落点反查），没有快照或对不上时原样
 func (q *ServicesQuery) ServicePageRef(_ context.Context, clusterID, ref string) string {
 	ns, name, ok := strings.Cut(ref, "/")
 	if !ok {
@@ -356,7 +362,10 @@ func (q *ServicesQuery) ServicePageRef(_ context.Context, clusterID, ref string)
 	if err != nil || snap == nil {
 		return ref
 	}
-	return ns + "/" + snap.TracedName(ns, name)
+	if id, ok := snap.TracedIdentityOf(ns, name); ok {
+		return id.Namespace + "/" + id.Name // 链路服务的命名空间可以与 K8s Service 的不同（按 K8s 落点反查）
+	}
+	return ref
 }
 
 // serviceK8sRef 对应规则认到的 K8s 对象；认不出（第 4 步）时为 nil

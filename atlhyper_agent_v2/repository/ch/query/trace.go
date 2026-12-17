@@ -518,10 +518,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 			skips.add(err)
 			continue
 		}
-		if ns == "" {
-			ns = "default"
-		}
-		id := apm.ServiceNodeID(ns, name, env)
+		id := apm.ServiceNodeID(ns, name, env) // 没有命名空间的服务为空串（不再记成 default）
 		nodeSet[id] = true
 		ownNs[id] = totalNs
 		node := apm.TopologyNode{

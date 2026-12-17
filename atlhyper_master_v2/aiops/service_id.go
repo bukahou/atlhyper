@@ -1,6 +1,7 @@
 package aiops
 
 import (
+	"slices"
 	"strings"
 
 	"AtlHyper/model_v3/apm"
@@ -20,9 +21,19 @@ func (id ServiceID) Key() string {
 	return EntityKey(id.Namespace, "service", apm.EncodeServiceName(id.Name, id.Env))
 }
 
-// LegacyKey 去掉环境的键（环境进键之前这个服务用的键）。读环境进键之前记下的历史时当别名一起查
+// LegacyKey 环境进键之前这个服务用的键：去掉环境；没有命名空间的服务那时记成 default。读那之前记下的历史时当别名一起查
 func (id ServiceID) LegacyKey() string {
-	return EntityKey(id.Namespace, "service", id.Name)
+	ns := id.Namespace
+	if ns == "" {
+		ns = legacyNoNamespace
+	}
+	return EntityKey(ns, "service", id.Name)
+}
+
+// ServiceNamespaceMatches 按（命名空间，服务名）记下的东西（告警条件的目标等）认不认这个服务的命名空间：相同，
+// 或记的是 default 而服务没有命名空间（以前这样的服务记成 default）
+func ServiceNamespaceMatches(recorded, namespace string) bool {
+	return recorded == namespace || recorded == legacyNoNamespace && namespace == ""
 }
 
 // ServiceKey 服务实体键的简写：ServiceID{namespace, name, env}.Key()
@@ -37,7 +48,7 @@ func ParseServiceKey(key string) (id ServiceID, ok bool) {
 		return ServiceID{}, false
 	}
 	ns := parts[0]
-	if ns == ClusterScope {
+	if ns == ClusterScope || ns == NoNamespace {
 		ns = ""
 	}
 	name, env := apm.DecodeServiceName(parts[2])
@@ -54,17 +65,20 @@ func EntityLabel(key string) (name, env string) {
 	return name, ""
 }
 
-// ServiceKeyAliases 读历史时这个键要一起查的键：服务实体键带环境时加上去掉环境的旧键（环境进键之前记下的）；
-// 其余原样一个
+// ServiceKeyAliases 读历史时这个键要一起查的键：服务实体键带环境时加上去掉环境的键；没有命名空间的服务再加记成 default 的旧键
+// （LegacyKey）；其余原样一个
 func ServiceKeyAliases(key string) []string {
 	id, ok := ParseServiceKey(key)
-	if !ok || id.Env == "" {
+	if !ok {
 		return []string{key}
 	}
-	if legacy := id.LegacyKey(); legacy != key {
-		return []string{key, legacy}
+	out := []string{key}
+	for _, k := range []string{ServiceID{Namespace: id.Namespace, Name: id.Name}.Key(), id.LegacyKey()} {
+		if !slices.Contains(out, k) {
+			out = append(out, k)
+		}
 	}
-	return []string{key}
+	return out
 }
 
 // ServiceKeyIndex 这一轮各（命名空间，服务名）有哪些环境，供只知道命名空间与服务名的来源（日志、旧版 Agent 的拓扑、
@@ -171,10 +185,15 @@ func (idx *ServiceKeyIndex) Key(namespace, name string) string {
 	return idx.Resolve(namespace, name).Key()
 }
 
-// K8sServiceKey K8s Service（K8s 命名空间、名字）的服务实体键：名字按 names 换成它并到的链路名，
-// 环境按这一轮这个链路名的环境认（几个环境时按 K8s 落点认，认不准时不带环境）
-func (idx *ServiceKeyIndex) K8sServiceKey(names ServiceEntityNames, namespace, k8sService string) string {
-	return idx.ResolveAt(namespace, names.NameOf(namespace, k8sService), namespace).Key()
+// K8sServiceKey K8s Service（K8s 命名空间、名字）的服务实体键：按 names 换成它并到的链路服务（按 K8s 落点反查，
+// 服务的命名空间可以与 K8s 命名空间不同）；反查认出了环境就用它，否则按这一轮这个服务的环境认（几个环境时按 K8s 落点认，
+// 认不准时不带环境）
+func (idx *ServiceKeyIndex) K8sServiceKey(names ServiceEntityNames, k8sNamespace, k8sService string) string {
+	id := names.IdentityOf(k8sNamespace, k8sService)
+	if id.Env != "" {
+		return id.Key()
+	}
+	return idx.ResolveAt(id.Namespace, id.Name, k8sNamespace).Key()
 }
 
 // ServiceNodeIDSet 一组服务实体在拓扑 / 调用边里的节点 Id（apm.ServiceNodeID），用来认边的哪一端是它们。

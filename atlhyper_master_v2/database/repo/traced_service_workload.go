@@ -75,6 +75,48 @@ func (r *tracedServiceWorkloadRepo) DeleteConfirmedBefore(ctx context.Context, b
 	return res.RowsAffected()
 }
 
+func (r *tracedServiceWorkloadRepo) ListKnownEnvs(ctx context.Context) ([]database.KnownServiceEnv, error) {
+	q, args := r.dialect.SelectKnownEnvs()
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []database.KnownServiceEnv{}
+	for rows.Next() {
+		k, err := r.dialect.ScanKnownEnv(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, k)
+	}
+	return out, rows.Err()
+}
+
+func (r *tracedServiceWorkloadRepo) UpsertKnownEnvs(ctx context.Context, rows []database.KnownServiceEnv) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	return r.inTx(ctx, func(tx *sql.Tx) error {
+		for _, k := range rows {
+			q, args := r.dialect.UpsertKnownEnv(k)
+			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+				return fmt.Errorf("写见过的服务环境 %s/%s/%s: %w", k.ClusterID, k.Namespace, k.Service, err)
+			}
+		}
+		return nil
+	})
+}
+
+func (r *tracedServiceWorkloadRepo) DeleteKnownEnvsSeenBefore(ctx context.Context, before time.Time) (int64, error) {
+	q, args := r.dialect.DeleteKnownEnvsSeenBefore(before)
+	res, err := r.db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // inTx 在一个事务里执行；fn 出错时回滚（提交之后的回滚是空操作）
 func (r *tracedServiceWorkloadRepo) inTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	tx, err := r.db.BeginTx(ctx, nil)

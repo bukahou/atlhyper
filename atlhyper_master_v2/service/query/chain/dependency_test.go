@@ -48,7 +48,7 @@ func TestBuild_DependencyLanes(t *testing.T) {
 	}
 
 	ev := Evidence(orders, snap, model.ChainWindow{})
-	if ev.Why == nil || ev.Why.Phrase.Code != insight.CodeWhyDependency || len(ev.Sections) != 1 || ev.Sections[0].Title.Params["via"] != "shop/checkout" {
+	if ev.Why == nil || ev.Why.Phrase.Code != insight.CodeWhyDependency || len(ev.Sections) != 1 || ev.Sections[0].Title.Params["via"] != "checkout" {
 		t.Errorf("依赖行的证据：%+v", ev)
 	}
 }

@@ -38,9 +38,9 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 	selects := make(map[string]bool)
 	for i := range snap.Services {
 		svc := &snap.Services[i]
-		name := names.NameOf(svc.Summary.Namespace, svc.Summary.Name)
+		id := names.IdentityOf(svc.Summary.Namespace, svc.Summary.Name)
 		svcKey := keys.K8sServiceKey(names, svc.Summary.Namespace, svc.Summary.Name)
-		g.AddNode(svcKey, "service", svc.Summary.Namespace, name, nil)
+		g.AddNode(svcKey, "service", id.Namespace, id.Name, nil)
 
 		if len(svc.Selector) == 0 {
 			continue
@@ -87,10 +87,10 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 			}
 			ns, svcName := slo.SplitServiceKey(serviceKey)
 			ingKey := aiops.IngressEntityKey(serviceKey)
-			entityName := names.NameOf(ns, svcName)
+			id := names.IdentityOf(ns, svcName)
 			svcKey := keys.K8sServiceKey(names, ns, svcName)
 			g.AddNode(ingKey, "ingress", ns, svcName, nil)
-			g.AddNode(svcKey, "service", ns, entityName, nil)
+			g.AddNode(svcKey, "service", id.Namespace, id.Name, nil)
 			g.AddEdge(ingKey, svcKey, "routes_to", 1.0)
 		}
 	}

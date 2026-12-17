@@ -262,10 +262,22 @@ const ServiceWorkloadWindow = 7 * 24 * time.Hour
 // Master 收到快照时补上自己记下的（Deployment 还在就一直记着，Agent 忘了的也在）：
 // 服务闲下来、不在最近 15 分钟的服务列表里时，服务名对应规则照样认得出它的工作负载
 type ServiceWorkload struct {
-	Namespace string    `json:"namespace"`
-	Service   string    `json:"service"`
-	Workload  string    `json:"workload"`
-	LastSeen  time.Time `json:"lastSeen"` // 最近一次在链路里见到（UTC）
+	Namespace string `json:"namespace"`
+	Service   string `json:"service"`
+	// Environment 服务的环境（没报为空串；旧版 Agent 不分环境，也为空串）
+	Environment string `json:"environment,omitempty"`
+	// K8sNamespace Deployment 所在的 K8s 命名空间（数据带的 k8s.namespace.name）；旧版 Agent 与没带时为空串，按服务的命名空间认
+	K8sNamespace string    `json:"k8sNamespace,omitempty"`
+	Workload     string    `json:"workload"`
+	LastSeen     time.Time `json:"lastSeen"` // 最近一次在链路里见到（UTC）
+}
+
+// PlacementNamespace Deployment 所在的 K8s 命名空间：数据带了用它，没带时按服务的命名空间（OTel 的默认取法）
+func (w ServiceWorkload) PlacementNamespace() string {
+	if w.K8sNamespace != "" {
+		return w.K8sNamespace
+	}
+	return w.Namespace
 }
 
 // ============================================================

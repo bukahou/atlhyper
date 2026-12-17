@@ -20,7 +20,9 @@ type Request struct {
 	Window    string // SLO 的统计窗口（slo.domain 用，与页面相同；空 = 默认窗口）
 	// errors 用：与错误页同样只看一个服务、一类（server / client）；空 = 不筛
 	Service, ErrorClass string
-	// service 用：与详情同一个环境（nil = 没指定；指向空串 = 未标环境）
+	// errors 用：与 Service 一起，只看这个服务命名空间的（nil = 不分命名空间）
+	Namespace *string
+	// service 用：与详情同一个环境；errors 用：与错误页同一个环境筛选（nil = 没指定；指向空串 = 未标环境）
 	Env *string
 	// 顶栏选了「最近 15 分钟」以外的时间窗时，网关按窗口现查的数据（为 nil = 用快照）
 	APM  *model.APMWindow  // traces 用

@@ -340,7 +340,7 @@ func TestBuildFromSnapshot_MergesK8sServicesIntoTracedName(t *testing.T) {
 		}},
 	}
 	otel := &cluster.OTelSnapshot{SLOIngress: []slo.IngressSLO{{ServiceKey: "shop/gateway"}}}
-	names := aiops.ServiceEntityNames{"shop/gateway": "gateway-dev", "shop/gateway-headless": "gateway-dev"}
+	names := aiops.ServiceEntityNames{"shop/gateway": {Namespace: "shop", Name: "gateway-dev"}, "shop/gateway-headless": {Namespace: "shop", Name: "gateway-dev"}}
 
 	g := BuildFromSnapshot("c1", snap, otel, names)
 
@@ -565,7 +565,7 @@ func TestBuildFromSnapshot_TracedServiceMappedToK8sServiceOneNode(t *testing.T) 
 		}},
 	}
 	names := aiops.ServiceEntityNames(snap.TracedServiceNames())
-	if names.NameOf("shop", "checkout") != "checkout-dev" {
+	if names.IdentityOf("shop", "checkout").Name != "checkout-dev" {
 		t.Fatalf("前提：K8s Service 应并到 checkout-dev，实际 %v", names)
 	}
 	g := BuildFromSnapshot("c1", snap, snap.OTel, names)

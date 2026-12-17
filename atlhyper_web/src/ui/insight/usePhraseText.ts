@@ -34,6 +34,11 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     if (typeof params.profileKind === "string") params.profileKind = t.ui.profiles.kindShort[params.profileKind] ?? params.profileKind;
     // 抓剖析的理由：CPU 按上限还是申请比
     if (typeof params.cpuOf === "string") params.cpuOf = ti.cpuOf[params.cpuOf] ?? params.cpuOf;
+    // 依赖的调用方：后端给显示名与环境，带环境时按「名字（环境）」的说法
+    if (typeof params.viaEnv === "string") {
+      if (params.viaEnv && typeof params.via === "string") params.via = fill(t.aiops.grouping.nameWithEnv, { name: params.via, env: params.viaEnv });
+      delete params.viaEnv;
+    }
     // 时刻：at / …At 是 RFC 3339，按设备时区写短格式
     for (const [k, v] of Object.entries(params)) {
       if (typeof v === "string" && (k === "at" || k.endsWith("At"))) params[k] = shortDateTime(v, new Date());

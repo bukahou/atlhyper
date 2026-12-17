@@ -48,6 +48,16 @@ func ServiceNodeID(namespace, name, env string) string {
 	return namespace + "/" + EncodeServiceName(name, env)
 }
 
+// ParseServiceNodeID ServiceNodeID 的反向：拆出命名空间、服务名、环境。没有 '/' 的（数据库等）ok = false
+func ParseServiceNodeID(id string) (namespace, name, env string, ok bool) {
+	namespace, seg, ok := strings.Cut(id, "/")
+	if !ok {
+		return "", "", "", false
+	}
+	name, env = DecodeServiceName(seg)
+	return namespace, name, env, true
+}
+
 // KnownServiceEnv 主控记下的一个服务（命名空间，服务名，环境）最近一次见到的时刻与当时的 K8s 命名空间
 type KnownServiceEnv struct {
 	Namespace    string    `json:"namespace"`

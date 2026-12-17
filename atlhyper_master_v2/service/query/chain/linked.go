@@ -109,7 +109,7 @@ func incidentLane(ref aiops.IncidentLinkRef, role string, snap *cluster.ClusterS
 	started := utc(ref.StartedAt)
 	lane := model.ChainLane{
 		Key: key, Type: typ,
-		Entity: model.ChainEntity{Key: ref.RootCause, Kind: typ, Namespace: ns, Name: name,
+		Entity: model.ChainEntity{Key: ref.RootCause, Kind: typ, Namespace: ns, Name: name, Environment: envOfKey(ref.RootCause),
 			Present: presentIn(snap, aiops.IncidentMember{EntityType: typ, Namespace: ns, Name: name})},
 		Values: make([]*float64, n), Role: role, Marks: []model.ChainMark{}, Status: "ok", Note: model.ChainNoteLinked,
 		OnsetIndex: index(ref.StartedAt),
@@ -126,7 +126,7 @@ func affectedLane(a aiops.IncidentAffected, snap *cluster.ClusterSnapshot, n int
 	}
 	taken[key] = true
 	ns, _, name := aiops.SplitEntityKey(a.EntityKey)
-	entity := model.ChainEntity{Key: a.EntityKey, Kind: a.Kind, Namespace: ns, Name: name, Present: true}
+	entity := model.ChainEntity{Key: a.EntityKey, Kind: a.Kind, Namespace: ns, Name: name, Environment: envOfKey(a.EntityKey), Present: true}
 	switch a.Kind {
 	case "service":
 		entity.Present = presentIn(snap, aiops.IncidentMember{EntityType: "service", Namespace: ns, Name: name})

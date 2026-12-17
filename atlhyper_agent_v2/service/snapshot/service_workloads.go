@@ -18,9 +18,9 @@ const (
 	serviceWorkloadSeedTimeout = 30 * time.Second
 )
 
-type serviceKey struct{ namespace, service string }
+type serviceKey struct{ namespace, service, env string }
 
-// serviceWorkloadMemory 链路服务名 → 采集器标的 Deployment：启动时查一次最近 7 天，之后每轮合进最近 15 分钟的服务列表，
+// serviceWorkloadMemory 链路服务（命名空间，服务名，环境）→ 采集器标的 Deployment 与它的 K8s 命名空间：启动时查一次最近 7 天，之后每轮合进最近 15 分钟的服务列表，
 // 7 天没见过的忘掉；随快照带给 Master，服务闲下来（不在最近 15 分钟的列表里）时服务名对应规则照样认得出。
 // 只在 OTel 刷新的那一个 goroutine 里用
 type serviceWorkloadMemory struct {
@@ -46,7 +46,7 @@ func (m *serviceWorkloadMemory) observe(ctx context.Context, now time.Time, serv
 		} else {
 			m.seeded = true
 			for _, w := range rows {
-				k := serviceKey{w.Namespace, w.Service}
+				k := serviceKey{w.Namespace, w.Service, w.Environment}
 				if cur, ok := m.seen[k]; !ok || w.LastSeen.After(cur.LastSeen) {
 					m.seen[k] = w
 				}
@@ -56,7 +56,8 @@ func (m *serviceWorkloadMemory) observe(ctx context.Context, now time.Time, serv
 	}
 	for _, a := range services {
 		if a.Workload != "" {
-			m.seen[serviceKey{a.Namespace, a.Name}] = apm.ServiceWorkload{Namespace: a.Namespace, Service: a.Name, Workload: a.Workload, LastSeen: now.UTC()}
+			m.seen[serviceKey{a.Namespace, a.Name, a.Environment}] = apm.ServiceWorkload{Namespace: a.Namespace, Service: a.Name, Environment: a.Environment,
+				K8sNamespace: a.K8sNamespace, Workload: a.Workload, LastSeen: now.UTC()}
 		}
 	}
 	var out []apm.ServiceWorkload
@@ -71,7 +72,10 @@ func (m *serviceWorkloadMemory) observe(ctx context.Context, now time.Time, serv
 		if out[i].Namespace != out[j].Namespace {
 			return out[i].Namespace < out[j].Namespace
 		}
-		return out[i].Service < out[j].Service
+		if out[i].Service != out[j].Service {
+			return out[i].Service < out[j].Service
+		}
+		return out[i].Environment < out[j].Environment
 	})
 	return out
 }

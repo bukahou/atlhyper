@@ -153,14 +153,14 @@ func resourceAttrExpr(alias string, a apm.ResourceAttr) string {
 }
 
 // serviceNamespaceExpr 服务所在命名空间的取值表达式：优先 service.namespace，其次 k8s.namespace.name，
-// 都没有时记为 default。主控按「命名空间 + 服务名」拼服务实体键，所以凡是按服务分组、结果要对上
-// 服务实体的查询（APM 服务、拓扑、按服务的错误日志数）都用本函数，⛔ 不各自内联。
-// （身份与 K8s 落点分开、不再落 default 是服务实体键带环境那一步的事；在那之前保持与现有的键一致）
+// 都没有时为空串（不在 K8s 里的程序；主控的实体键用自己的占位，不与 K8s 的 default 命名空间混）。
+// 主控按「命名空间 + 服务名」拼服务实体键，所以凡是按服务分组、结果要对上服务实体的查询（APM 服务、拓扑、按服务的错误日志数）
+// 都用本函数，⛔ 不各自内联。
 // alias 是 JOIN 里的表别名，单表查询传空串
 func serviceNamespaceExpr(alias string) string {
 	byService := resourceAttrExpr(alias, apm.ResAttrServiceNamespace)
 	byPod := resourceAttrExpr(alias, apm.ResAttrK8sNamespace)
-	return "if(" + byService + " != '', " + byService + ", if(" + byPod + " != '', " + byPod + ", 'default'))"
+	return "if(" + byService + " != '', " + byService + ", " + byPod + ")"
 }
 
 // envExpr 服务的环境（deployment.environment.name，旧名 deployment.environment）；没报时为空串（未标环境）

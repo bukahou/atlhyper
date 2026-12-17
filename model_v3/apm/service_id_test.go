@@ -47,3 +47,16 @@ func TestDecodeServiceName_NoSeparatorOrBadEscape(t *testing.T) {
 		t.Errorf("转义写错整段当名字 = (%q,%q)", n, e)
 	}
 }
+
+func TestParseServiceNodeID_RoundTrip(t *testing.T) {
+	cases := []struct{ ns, name, env string }{{"shop", "checkout", ""}, {"shop", "checkout", "prod"}, {"", "a@b", "dev"}}
+	for _, c := range cases {
+		ns, name, env, ok := ParseServiceNodeID(ServiceNodeID(c.ns, c.name, c.env))
+		if !ok || ns != c.ns || name != c.name || env != c.env {
+			t.Errorf("%+v → %q %q %q %v", c, ns, name, env, ok)
+		}
+	}
+	if _, _, _, ok := ParseServiceNodeID("mysql:orders"); ok {
+		t.Error("数据库的 Id 不是服务节点")
+	}
+}

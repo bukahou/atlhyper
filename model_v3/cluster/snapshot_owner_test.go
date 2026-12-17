@@ -239,13 +239,13 @@ func TestTracedServiceNames(t *testing.T) {
 			ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-dev", Workload: "gateway"}},
 		},
 	}
-	want := map[string]string{"shop/gateway": "gateway-dev", "shop/gateway-headless": "gateway-dev"}
+	want := map[string]TracedIdentity{"shop/gateway": {Namespace: "shop", Name: "gateway-dev"}, "shop/gateway-headless": {Namespace: "shop", Name: "gateway-dev"}}
 	if got := s.TracedServiceNames(); !reflect.DeepEqual(got, want) {
 		t.Errorf("对应 = %v, want %v", got, want)
 	}
 	for k8s, traced := range want {
 		_, name, _ := strings.Cut(k8s, "/")
-		if got := s.TracedName("shop", name); got != traced {
+		if got := s.TracedName("shop", name); got != traced.Name {
 			t.Errorf("TracedName(%s) = %q，与批量对应不一致", name, got)
 		}
 	}
@@ -278,7 +278,7 @@ func TestTracedName_PrefersRecentlySeen(t *testing.T) {
 	if got := s.TracedName("shop", "gateway"); got != "z-new" {
 		t.Errorf("改名前的旧名字超过 7 天没见过，取新名字：%q", got)
 	}
-	if got := s.TracedServiceNames()["shop/gateway"]; got != "z-new" {
+	if got := s.TracedServiceNames()["shop/gateway"].Name; got != "z-new" {
 		t.Errorf("批量对应同样：%q", got)
 	}
 	s.OTel.ServiceWorkloads[0].LastSeen = now.Add(-2 * 24 * time.Hour)

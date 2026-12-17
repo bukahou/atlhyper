@@ -5,7 +5,7 @@
 import type { ChainLane } from "@/api/aiops";
 import type { IncidentGroupingTranslations } from "@/types/i18n-incident";
 import type { IncidentAffected } from "@/types/incident-grouping";
-import { affectedRowText } from "./affected";
+import { affectedRowText, labelText } from "./affected";
 import { fillTemplate } from "./view-format";
 
 /** 故障链里这几行的说法（ui-incidents 的 chain.linked） */
@@ -59,11 +59,22 @@ export function linkedLaneText(l: ChainLane, c: ChainLinkedTranslations, g: Inci
       return { tag: null, name: fillTemplate(c.affectedMore, { n: x.more }), what: "", note: "", incidentId: null };
     case "affected": {
       // 与详情「被连带」一栏同一套说法（码没见过时原样显示）
-      const affected = { entityKey: l.entity.key, name: l.entity.name, environment: "", kind: l.type, via: x.via, viaName: x.viaName, viaEnvironment: x.viaEnvironment, edge: x.edge, source: x.source, failedCalls: x.failedCalls ?? 0, peakErrorPct: x.peakErrorPct, firstSeen: x.startedAt ?? "", lastSeen: x.startedAt ?? "" };
+      const affected = { entityKey: l.entity.key, name: l.entity.name, environment: l.entity.environment ?? "", kind: l.type, via: x.via, viaName: x.viaName, viaEnvironment: x.viaEnvironment, edge: x.edge, source: x.source, failedCalls: x.failedCalls ?? 0, peakErrorPct: x.peakErrorPct, firstSeen: x.startedAt ?? "", lastSeen: x.startedAt ?? "" };
       const row = affectedRowText(affected as IncidentAffected, g);
       const parts = [row.failed, row.peak, started && fillTemplate(c.firstSeen, { time: started })].filter(Boolean);
       return { tag: { text: c.affected, tone: "acc" }, name: null, what: `${c.affectedWhat} · ${row.via}`, note: parts.join(" · "), incidentId: null };
     }
   }
   return null;
+}
+
+/** 一行显示用的名字：后端给的名字与环境（页面不拆实体键）；没报环境、或对话里存下的旧图没有环境时只有名字 */
+export function laneNameText(l: ChainLane, g: IncidentGroupingTranslations): string {
+  return labelText(l.entity.name, l.entity.environment ?? "", g);
+}
+
+/** 依赖行右侧「被 X 调用」：X 按后端给的显示名与环境；不是依赖行或后端没给显示名时为空串 */
+export function calledByText(l: ChainLane, calledBy: string, g: IncidentGroupingTranslations): string {
+  if (l.type !== "dependency" || !l.viaName) return "";
+  return fillTemplate(calledBy, { via: labelText(l.viaName, l.viaEnvironment ?? "", g) });
 }

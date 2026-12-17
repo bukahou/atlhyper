@@ -6186,11 +6186,21 @@ export interface components {
                 /** Format: int64 */
                 occurrences: number;
             } | null;
-            /** @description 「服务」下拉：这段时间出过错的服务与次数（多的在前，不受服务筛选影响） */
+            /** @description 「服务」下拉：这段时间出过错的服务（命名空间，服务名）与次数（多的在前，不受服务筛选影响）；选中的那一项由后端标出 */
             services: {
+                namespace: string;
                 name: string;
                 /** Format: int64 */
                 count: number;
+                /**
+                 * @description 与同名的靠什么分开：名字唯一为空串，否则 namespace
+                 * @enum {string}
+                 */
+                distinguishBy: "" | "namespace";
+                /** @description 当前筛的就是这一项 */
+                selected: boolean;
+                /** @description 只带服务名的筛选且这个名字不止一个命名空间（或这段时间没出错）时另加的一项：不分命名空间，跳转时不带 namespace */
+                anyNamespace: boolean;
             }[];
             /** Format: date-time */
             from: string;
@@ -8061,8 +8071,12 @@ export interface components {
              * @enum {string}
              */
             type: "external" | "ingress" | "service" | "runtime" | "dependency" | "pod" | "node" | "logs" | "host" | "more";
-            /** @description 依赖行：调用这个下游的服务（命名空间/服务名）；其余行不给 */
+            /** @description 依赖行：调用这个下游的服务在拓扑里的节点 Id（不用作显示）；其余行不给 */
             via?: string;
+            /** @description 依赖行：via 显示用的服务名（不含环境）；其余行不给 */
+            viaName?: string;
+            /** @description 依赖行：via 的环境（没报环境时不给） */
+            viaEnvironment?: string;
             entity: components["schemas"]["ChainEntity"];
             /** @description 这一行画的是什么；取不到曲线时为 null */
             metric: components["schemas"]["ChainMetric"] | null;
@@ -8138,7 +8152,10 @@ export interface components {
             key: string;
             kind: string;
             namespace: string;
+            /** @description 显示用的名字（服务为服务名本身，不含环境） */
             name: string;
+            /** @description 服务（及其运行时、依赖）一行的环境（显示用，页面不拆键）；没报环境与其余类型不给。对话里存下的旧图没有 */
+            environment?: string;
             /** @description 入口行：经过它的对外域名（字母序第一个）；对不上域名时没有 */
             host?: string;
         };
@@ -12622,6 +12639,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description 只看这个服务 */
                 service?: string;
+                /** @description 与 service 一起用：只看这个服务命名空间里的（带空值为没有命名空间的）；不带 = 不分命名空间 */
+                namespace?: string;
                 /** @description 只留这一种状态的（概况仍是全部） */
                 state?: components["schemas"]["ErrorGroupState"];
                 /** @description 只要这个环境的（带空值 env= 为未标环境；概况、按服务计数与每格次数也只算它；environments 不随它变）；不带 = 全部环境 */
@@ -19172,6 +19191,10 @@ export interface operations {
                 service?: string;
                 /** @description 只看这一类（与错误页的 class 同样筛）：server 不再提调用方的问题，client 不说新出现 / 又出现 / 变多 */
                 class?: components["schemas"]["ErrorGroupClass"];
+                /** @description 与错误页的 namespace 同样筛 */
+                namespace?: string;
+                /** @description 与错误页的 env 同样筛（带空值为未标环境；不带 = 全部环境） */
+                env?: string;
             };
             header?: never;
             path?: never;
