@@ -97,6 +97,9 @@ type snapshotService struct {
 	// otelLatest 最近一次刷新好的 OTel 概览：RefreshOTel 写，Collect 读
 	otelLatest atomic.Pointer[cluster.OTelSnapshot]
 
+	// version 给每份快照编进程标识与序号（主控据此认出重复与迟到的）
+	version snapshotVersioner
+
 	// Concentrator 预聚合时序（可选）
 	conc concentrator.TimeSeriesAggregator
 
@@ -295,6 +298,7 @@ func (s *snapshotService) Collect(ctx context.Context) (*cluster.ClusterSnapshot
 
 	// 生成摘要
 	snapshot.Summary = snapshot.GenerateSummary()
+	s.version.stamp(snapshot)
 
 	return snapshot, nil
 }
