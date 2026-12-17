@@ -41,14 +41,14 @@ func (m *OTelSummaryRepository) GetMetricsSummary(ctx context.Context) (monitore
 
 // TraceQueryRepository mock
 type TraceQueryRepository struct {
-	ListTracesFn             func(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error)
+	ListTracesFn             func(ctx context.Context, service string, scope apm.ServiceScope, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error)
 	GetTraceDetailFn         func(ctx context.Context, traceID string) (*apm.TraceDetail, error)
 	ListServicesFn           func(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error)
 	GetTopologyFn            func(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.Topology, error)
 	ListOperationsFn         func(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.OperationStats, error)
-	GetHTTPStatsFn           func(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)
-	GetDBStatsFn             func(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)
-	GetServiceTimeSeriesFn   func(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error)
+	GetHTTPStatsFn           func(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)
+	GetDBStatsFn             func(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)
+	GetServiceTimeSeriesFn   func(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error)
 	GetEdgeSeriesFn          func(ctx context.Context, namespace, startTime, endTime string, stepSeconds int64) (*apm.EdgeSeries, error)
 	ListServicesTimeSeriesFn func(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error)
 	GetTraceCorrelationsFn   func(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
@@ -62,9 +62,9 @@ func (m *TraceQueryRepository) GetErrorGroups(ctx context.Context, q repository.
 	return &apm.ErrorGroupsResult{Groups: []apm.ErrorGroupStat{}, Baseline: []apm.ErrorGroupBaseline{}, ServiceRequests: map[string]int64{}, Dimensions: []apm.ErrorDimension{}}, nil
 }
 
-func (m *TraceQueryRepository) ListTraces(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {
+func (m *TraceQueryRepository) ListTraces(ctx context.Context, service string, scope apm.ServiceScope, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {
 	if m.ListTracesFn != nil {
-		return m.ListTracesFn(ctx, service, operation, minDurationMs, limit, since, sort, startTime, endTime, statusCode, method)
+		return m.ListTracesFn(ctx, service, scope, operation, minDurationMs, limit, since, sort, startTime, endTime, statusCode, method)
 	}
 	return []apm.TraceSummary{}, nil
 }
@@ -97,16 +97,16 @@ func (m *TraceQueryRepository) ListOperations(ctx context.Context, since time.Du
 	return []apm.OperationStats{}, nil
 }
 
-func (m *TraceQueryRepository) GetHTTPStats(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error) {
+func (m *TraceQueryRepository) GetHTTPStats(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error) {
 	if m.GetHTTPStatsFn != nil {
-		return m.GetHTTPStatsFn(ctx, service, since, startTime, endTime)
+		return m.GetHTTPStatsFn(ctx, service, scope, since, startTime, endTime)
 	}
 	return []apm.HTTPStats{}, nil
 }
 
-func (m *TraceQueryRepository) GetDBStats(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error) {
+func (m *TraceQueryRepository) GetDBStats(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error) {
 	if m.GetDBStatsFn != nil {
-		return m.GetDBStatsFn(ctx, service, since, startTime, endTime)
+		return m.GetDBStatsFn(ctx, service, scope, since, startTime, endTime)
 	}
 	return []apm.DBOperationStats{}, nil
 }
@@ -118,11 +118,11 @@ func (m *TraceQueryRepository) GetEdgeSeries(ctx context.Context, namespace, sta
 	return &apm.EdgeSeries{}, nil
 }
 
-func (m *TraceQueryRepository) GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error) {
+func (m *TraceQueryRepository) GetServiceTimeSeries(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error) {
 	if m.GetServiceTimeSeriesFn != nil {
-		return m.GetServiceTimeSeriesFn(ctx, service, namespace, since, startTime, endTime, stepSeconds)
+		return m.GetServiceTimeSeriesFn(ctx, service, scope, since, startTime, endTime, stepSeconds)
 	}
-	return &apm.ServiceTimeSeries{Service: service, Namespace: namespace, Points: []apm.TimePoint{}}, nil
+	return &apm.ServiceTimeSeries{Service: service, Namespace: scope.Namespace, Points: []apm.TimePoint{}}, nil
 }
 
 func (m *TraceQueryRepository) ListServicesTimeSeries(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error) {

@@ -331,3 +331,34 @@ func TestConcentrator_SiteSeries(t *testing.T) {
 		t.Fatalf("全站：%+v", got)
 	}
 }
+
+// 同一个命名空间、同名的服务在两个环境里：各有各的曲线；没报环境的与以前一样按命名空间与服务名分
+func TestConcentrator_APMSeriesPerEnvironment(t *testing.T) {
+	c := NewConcentrator().(*Concentrator)
+	ts := time.Now().Add(-2 * time.Minute)
+	c.Ingest(nil, nil, []apm.APMService{
+		{Name: "checkout", Namespace: "shop", Environment: "dev", RPS: 1},
+		{Name: "checkout", Namespace: "shop", Environment: "prod", RPS: 100},
+		{Name: "gateway", Namespace: "shop", RPS: 5},
+	}, ts)
+	got := map[apm.ServiceRef]float64{}
+	for _, s := range c.FlushAPMSeries() {
+		if len(s.Points) != 1 {
+			t.Fatalf("%s/%s/%s：%d 个点", s.Namespace, s.ServiceName, s.Environment, len(s.Points))
+		}
+		got[apm.ServiceRef{Namespace: s.Namespace, Name: s.ServiceName, Environment: s.Environment}] = s.Points[0].RPS
+	}
+	want := map[apm.ServiceRef]float64{
+		{Namespace: "shop", Name: "checkout", Environment: "dev"}:  1,
+		{Namespace: "shop", Name: "checkout", Environment: "prod"}: 100,
+		{Namespace: "shop", Name: "gateway"}:                       5,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("曲线：%v", got)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%+v：%v，want %v", k, got[k], v)
+		}
+	}
+}

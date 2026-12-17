@@ -253,6 +253,7 @@ func convertPodContainer(spec *corev1.Container, status corev1.ContainerStatus) 
 		// 从 spec 获取
 		Name:            spec.Name,
 		Image:           spec.Image,
+		SpecImage:       spec.Image,
 		ImagePullPolicy: string(spec.ImagePullPolicy),
 		Command:         spec.Command,
 		Args:            spec.Args,
@@ -317,7 +318,8 @@ func convertPodContainer(spec *corev1.Container, status corev1.ContainerStatus) 
 
 	// 从 status 获取运行状态
 	if status.Name != "" {
-		cd.Image = status.Image // 使用实际运行的镜像
+		cd.Image = status.Image // 使用实际运行的镜像（spec 写的另记在 SpecImage）
+		cd.ImageID = status.ImageID
 		cd.Ready = status.Ready
 		cd.RestartCount = status.RestartCount
 

@@ -46,7 +46,7 @@ func (r *runtimeRepository) quantileSeries(ctx context.Context, unified, service
 	where, args := runtimeWhere(service, namespace, histogramNames(unified), since, start, end)
 	q := fmt.Sprintf(`
 		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS b, MetricName,
-		       ResourceAttributes['k8s.pod.name'] AS pod, %s AS sk, any(Attributes) AS attrs, any(AggregationTemporality) AS temp,
+		       `+instanceExpr()+` AS pod, %s AS sk, any(Attributes) AS attrs, any(AggregationTemporality) AS temp,
 		       argMin(BucketCounts, TimeUnix) AS first, argMax(BucketCounts, TimeUnix) AS last,
 		       sumForEach(BucketCounts) AS total, argMax(ExplicitBounds, TimeUnix) AS bounds
 		FROM otel_metrics_histogram

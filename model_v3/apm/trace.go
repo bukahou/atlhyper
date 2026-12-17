@@ -196,11 +196,20 @@ func (d *TraceDetail) FocusSpanID() string {
 // ============================================================
 
 type APMService struct {
-	Name        string `json:"name"`
-	Namespace   string `json:"namespace"`
+	Name      string `json:"name"`
+	Namespace string `json:"namespace"`
+	// Environment 环境（deployment.environment.name，旧名 deployment.environment）；空串 = 未标环境。
+	// 一行 =（命名空间，服务名，环境）：同一个服务在几个环境里有数据时是几行；旧版 Agent 不分环境
 	Environment string `json:"environment,omitempty"`
 	// Workload 这个服务的 Pod 所属的 Deployment（采集器 k8sattributes 打的 k8s.deployment.name）；没打时为空
-	Workload      string  `json:"workload,omitempty"`
+	Workload string `json:"workload,omitempty"`
+	// K8s 落点（数据自己带的 k8s.*，与服务的命名空间是两回事）；旧版 Agent 不带
+	K8sNamespace string `json:"k8sNamespace,omitempty"` // k8s.namespace.name
+	// WorkloadKind / WorkloadName 资源属性标的工作负载（Deployment / StatefulSet / DaemonSet 有哪个用哪个）
+	WorkloadKind string `json:"workloadKind,omitempty"`
+	WorkloadName string `json:"workloadName,omitempty"`
+	// Pod 这个服务的任一个 Pod（k8s.pod.name）：没标工作负载时按 Pod 的所有者认
+	Pod           string  `json:"pod,omitempty"`
 	SpanCount     int64   `json:"spanCount"`
 	ErrorCount    int64   `json:"errorCount"`
 	SuccessRate   float64 `json:"successRate"`
@@ -215,6 +224,19 @@ type APMService struct {
 	// Repeated 接收方自己判定、不随数据传：这一行与上一次收到的是同一批请求（最新 span 时间没往前走）。
 	// 照样给页面显示，但不当新读数学基线、推进状态机、进时序
 	Repeated bool `json:"-"`
+}
+
+// ServiceRef 一行服务数据是谁：（命名空间，服务名，环境）。用作按行聚合、对行的键（曲线、接口统计、服务清单）；
+// AIOps 的服务实体键另由主控拼（环境进实体键之前，同一个命名空间与服务名的几个环境仍是一个实体）
+type ServiceRef struct {
+	Namespace   string
+	Name        string
+	Environment string
+}
+
+// Ref 这一行的（命名空间，服务名，环境）
+func (s *APMService) Ref() ServiceRef {
+	return ServiceRef{Namespace: s.Namespace, Name: s.Name, Environment: s.Environment}
 }
 
 // FreshServices 去掉与上一次是同一批请求的行（Repeated），其余原样
@@ -251,8 +273,37 @@ type ServiceWorkload struct {
 // ============================================================
 
 // OperationStats 操作级聚合统计（Kibana 模式：后端 GROUP BY，前端直接展示）
+// ServiceScope 按服务筛时再按哪个命名空间、哪个环境：Namespace 为空 = 不分命名空间；
+// Env 为 nil = 全部环境，指向空串 = 只要没报环境的（未标环境）
+type ServiceScope struct {
+	Namespace string
+	Env       *string
+}
+
+// Matches 一行（命名空间，环境）在不在这个范围里。行的命名空间为空（旧版 Agent 不带）时不按命名空间筛
+func (s ServiceScope) Matches(namespace, env string) bool {
+	if s.Namespace != "" && namespace != "" && namespace != s.Namespace {
+		return false
+	}
+	return s.Env == nil || *s.Env == env
+}
+
+// OperationsOf 一个服务（服务名 + 范围）的接口统计。旧版 Agent 的行不带命名空间，按服务名认（与以前一样）
+func OperationsOf(ops []OperationStats, service string, scope ServiceScope) []OperationStats {
+	var out []OperationStats
+	for _, o := range ops {
+		if o.ServiceName == service && scope.Matches(o.Namespace, o.Environment) {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
 type OperationStats struct {
-	ServiceName   string  `json:"serviceName"`
+	ServiceName string `json:"serviceName"`
+	// Namespace / Environment 这一行是哪个命名空间、哪个环境里的服务（与 APMService 同一种取法）；旧版 Agent 不带（只按服务名分）
+	Namespace     string  `json:"namespace,omitempty"`
+	Environment   string  `json:"environment,omitempty"`
 	OperationName string  `json:"operationName"` // 操作名（OperationOf）
 	SpanCount     int64   `json:"spanCount"`
 	ErrorCount    int64   `json:"errorCount"`
@@ -370,8 +421,10 @@ type TimePoint struct {
 // ServiceTimeSeries 一个服务按时间桶的统计：每个点是那一桶里的请求（不是滚动窗口），桶长 StepSeconds；
 // 每秒请求数按桶在时间窗里实际覆盖的秒数算（头尾两个桶只覆盖一部分）
 type ServiceTimeSeries struct {
-	Service     string      `json:"service"`
-	Namespace   string      `json:"namespace"`
+	Service   string `json:"service"`
+	Namespace string `json:"namespace"`
+	// Environment 哪个环境的曲线（空串 = 未标环境，或旧版 Agent 不分环境）
+	Environment string      `json:"environment,omitempty"`
 	StepSeconds int64       `json:"stepSeconds"`
 	Points      []TimePoint `json:"points"`
 }

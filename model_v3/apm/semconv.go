@@ -52,6 +52,9 @@ var (
 	AttrServerPort    = SpanAttr{Name: "server.port", Legacy: []string{"net.peer.port"}}
 	// AttrPeerService 调用一侧：埋点里写明的被调服务名
 	AttrPeerService = SpanAttr{Name: "peer.service"}
+	// AttrClientAddress / AttrUserAgent 收请求一侧：调用方的地址与 User-Agent 原文（相关性分析的维度）
+	AttrClientAddress = SpanAttr{Name: "client.address"}
+	AttrUserAgent     = SpanAttr{Name: "user_agent.original"}
 
 	AttrDBSystem     = SpanAttr{Name: "db.system.name", Legacy: []string{"db.system"}}
 	AttrDBNamespace  = SpanAttr{Name: "db.namespace", Legacy: []string{"db.name"}}
@@ -59,11 +62,18 @@ var (
 	AttrDBCollection = SpanAttr{Name: "db.collection.name", Legacy: []string{"db.sql.table"}}
 	AttrDBQueryText  = SpanAttr{Name: "db.query.text", Legacy: []string{"db.statement"}}
 
-	AttrRPCSystem  = SpanAttr{Name: "rpc.system"}
+	// AttrRPCSystem 远程调用的系统（grpc、connect_rpc …）：现行约定改名为 rpc.system.name
+	AttrRPCSystem = SpanAttr{Name: "rpc.system.name", Legacy: []string{"rpc.system"}}
+	// AttrRPCService 旧约定的服务名（现行约定已弃用，服务名并进了 rpc.method 的全名）
 	AttrRPCService = SpanAttr{Name: "rpc.service"}
-	AttrRPCMethod  = SpanAttr{Name: "rpc.method"}
-	// AttrGRPCStatus gRPC 状态码（数字）
+	// AttrRPCMethod 方法：旧约定只有方法名（与 rpc.service 拼），现行约定是全名「服务/方法」
+	AttrRPCMethod = SpanAttr{Name: "rpc.method"}
+	// AttrRPCStatus 现行约定的状态码（字符串，状态的名字，如 UNAVAILABLE）
+	AttrRPCStatus = SpanAttr{Name: "rpc.status_code"}
+	// AttrGRPCStatus 旧约定的 gRPC 状态码（数字）；与名字的对应见 GRPCStatusNames
 	AttrGRPCStatus = SpanAttr{Name: "rpc.grpc.status_code"}
+	// AttrConnectRPCErrorCode 旧约定里 Connect 协议的错误码（字符串，小写的状态名，如 not_found）
+	AttrConnectRPCErrorCode = SpanAttr{Name: "rpc.connect_rpc.error_code"}
 )
 
 // URLQuerySep 路径与查询串的分隔符（旧约定 http.target 里带查询串）
@@ -114,13 +124,32 @@ func DBOf(attrs map[string]string) *SpanDB {
 	}
 }
 
-// RPCOf 段上的远程调用属性；不是远程调用的段为 nil
+// RPCOf 段上的远程调用属性；不是远程调用的段为 nil。
+// 旧约定：rpc.service + rpc.method（方法名）；现行约定：没有 rpc.service，rpc.method 是全名「服务/方法」，拆开后与旧约定同形
 func RPCOf(attrs map[string]string) *SpanRPC {
-	svc := AttrRPCService.From(attrs)
-	if svc == "" {
+	sys, svc, method := AttrRPCSystem.From(attrs), AttrRPCService.From(attrs), AttrRPCMethod.From(attrs)
+	if svc != "" {
+		return &SpanRPC{System: sys, Service: svc, Method: method}
+	}
+	if sys == "" || method == "" {
 		return nil
 	}
-	return &SpanRPC{System: AttrRPCSystem.From(attrs), Service: svc, Method: AttrRPCMethod.From(attrs)}
+	if i := strings.LastIndex(method, FoldPathSep); i > 0 && i < len(method)-1 {
+		return &SpanRPC{System: sys, Service: method[:i], Method: method[i+1:]}
+	}
+	return &SpanRPC{System: sys, Method: method}
+}
+
+// RPCFullMethod 远程调用的操作名「服务/方法」：旧约定把 rpc.service 与 rpc.method 拼起来；
+// 现行约定（有 rpc.system.name 或 rpc.system、没有 rpc.service）rpc.method 本身就是全名。不是远程调用为空串
+func RPCFullMethod(attrs map[string]string) string {
+	if svc := AttrRPCService.From(attrs); svc != "" {
+		return svc + FoldPathSep + AttrRPCMethod.From(attrs)
+	}
+	if AttrRPCSystem.From(attrs) != "" {
+		return AttrRPCMethod.From(attrs)
+	}
+	return ""
 }
 
 // PeerOf 调用一侧的段调的是谁：埋点写明的服务名，没有时取被调方主机，再没有时取数据库种类；
@@ -137,7 +166,7 @@ func PeerOf(kind string, attrs map[string]string) string {
 // ============================================================
 //
 //  1. 段上有路由模板（http.route；调用一侧 url.template）：方法 + 模板
-//  2. 调用一侧的段：远程调用为「服务/方法」；HTTP 为「方法 + 被调的路径」（段名常常只是 HTTP POST）
+//  2. 调用一侧的段：远程调用为「服务/方法」（RPCFullMethod，新旧约定都认）；HTTP 为「方法 + 被调的路径」（段名常常只是 HTTP POST）
 //  3. 其余用段名
 //
 // 2、3 的路径里纯数字的段、UUID 形状的段折成 FoldPlaceholder，别的不动（没有路由模板的服务兜底：
@@ -188,8 +217,8 @@ func OperationOf(kind, spanName string, attrs map[string]string) string {
 		return joinNonEmpty(method, route)
 	}
 	if kind == SpanKindClient {
-		if svc := AttrRPCService.From(attrs); svc != "" {
-			return svc + FoldPathSep + AttrRPCMethod.From(attrs)
+		if m := RPCFullMethod(attrs); m != "" {
+			return m
 		}
 		if p := TargetPathOf(attrs); method != "" && p != "" {
 			return method + " " + FoldPath(p)

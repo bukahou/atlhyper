@@ -29,20 +29,25 @@ var correlationFieldExprs = []struct {
 	{apm.AttrURLPath.Name, targetPathExpr()}, // 属性名的新旧写法都认（operation.go）
 	{apm.AttrHTTPMethod.Name, spanAttrExpr(apm.AttrHTTPMethod)},
 	{apm.AttrHTTPStatus.Name, httpStatusExpr()},
-	{"client.address", "SpanAttributes['client.address']"},
-	{"user_agent.family", `multiIf(
-	        SpanAttributes['user_agent.original'] LIKE '%iPhone%' OR SpanAttributes['user_agent.original'] LIKE '%iPad%', 'iOS',
-	        SpanAttributes['user_agent.original'] LIKE '%Android%', 'Android',
-	        SpanAttributes['user_agent.original'] LIKE '%Windows%', 'Windows',
-	        SpanAttributes['user_agent.original'] LIKE '%Macintosh%', 'macOS',
-	        positionCaseInsensitive(SpanAttributes['user_agent.original'], 'bot') > 0
-	            OR positionCaseInsensitive(SpanAttributes['user_agent.original'], 'spider') > 0, 'bot',
-	        SpanAttributes['user_agent.original'] != '', 'other',
-	        '')`},
-	{"k8s.pod.name", "ResourceAttributes['k8s.pod.name']"},
-	{"k8s.node.name", "ResourceAttributes['k8s.node.name']"},
-	{"service.version", "ResourceAttributes['service.version']"},
-	{"service.instance.id", "ResourceAttributes['service.instance.id']"},
+	{apm.AttrClientAddress.Name, spanAttrExpr(apm.AttrClientAddress)},
+	{"user_agent.family", userAgentFamilyExpr(spanAttrExpr(apm.AttrUserAgent))},
+	{apm.ResAttrK8sPod.Name, resourceAttrExpr("", apm.ResAttrK8sPod)},
+	{apm.ResAttrK8sNode.Name, resourceAttrExpr("", apm.ResAttrK8sNode)},
+	{apm.ResAttrServiceVersion.Name, resourceAttrExpr("", apm.ResAttrServiceVersion)},
+	{apm.ResAttrServiceInstance.Name, resourceAttrExpr("", apm.ResAttrServiceInstance)},
+}
+
+// userAgentFamilyExpr 按 User-Agent 归成几类（iOS / Android / Windows / macOS / bot / other）
+func userAgentFamilyExpr(ua string) string {
+	return `multiIf(
+	        ` + ua + ` LIKE '%iPhone%' OR ` + ua + ` LIKE '%iPad%', 'iOS',
+	        ` + ua + ` LIKE '%Android%', 'Android',
+	        ` + ua + ` LIKE '%Windows%', 'Windows',
+	        ` + ua + ` LIKE '%Macintosh%', 'macOS',
+	        positionCaseInsensitive(` + ua + `, 'bot') > 0
+	            OR positionCaseInsensitive(` + ua + `, 'spider') > 0, 'bot',
+	        ` + ua + ` != '', 'other',
+	        '')`
 }
 
 // buildCorrelationQuery 构造相关性聚合查询。

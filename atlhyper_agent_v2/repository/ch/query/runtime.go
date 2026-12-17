@@ -90,7 +90,7 @@ func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace s
 	// 每格每个 Pod 每条序列取这一格里最后一次上报的值与时刻；按时间倒序取，到了上限截掉的是最早的
 	q := fmt.Sprintf(`
 		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS b, MetricName,
-		       ResourceAttributes['k8s.pod.name'] AS pod, any(Attributes) AS attrs, argMax(Value, TimeUnix) AS v, max(TimeUnix) AS t
+		       `+instanceExpr()+` AS pod, any(Attributes) AS attrs, argMax(Value, TimeUnix) AS v, max(TimeUnix) AS t
 		FROM otel_metrics_sum
 		WHERE %s
 		GROUP BY b, MetricName, pod, %s
@@ -122,7 +122,7 @@ func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace s
 		       sumForEach(BucketCounts) AS total, argMax(ExplicitBounds, TimeUnix) AS bounds
 		FROM otel_metrics_histogram
 		WHERE %s
-		GROUP BY MetricName, ResourceAttributes['k8s.pod.name'], %s
+		GROUP BY MetricName, `+instanceExpr()+`, %s
 		LIMIT %d`, hWhere, runtimeSeriesKey, maxRuntimeHistRows)
 	hrows, err := r.client.Query(ctx, hq, hArgs...)
 	if err != nil {

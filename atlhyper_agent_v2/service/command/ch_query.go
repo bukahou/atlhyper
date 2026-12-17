@@ -48,7 +48,7 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		if p.StatusClass != "" { // 与 StatusCode 二选一（Validate 已核对）
 			status = p.StatusClass
 		}
-		return s.traceQueryRepo.ListTraces(ctx, p.Service, p.Operation, p.MinDurationMs, limit,
+		return s.traceQueryRepo.ListTraces(ctx, p.Service, p.Scope(), p.Operation, p.MinDurationMs, limit,
 			p.SinceOr(5*time.Minute), p.Sort, start, end, status, p.Method)
 
 	case command.TraceListServices:
@@ -68,10 +68,10 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		return s.traceQueryRepo.ListOperations(ctx, p.SinceOr(15*time.Minute), start, end)
 
 	case command.TraceHTTPStats:
-		return s.traceQueryRepo.GetHTTPStats(ctx, p.Service, p.SinceOr(15*time.Minute), start, end)
+		return s.traceQueryRepo.GetHTTPStats(ctx, p.Service, p.Scope(), p.SinceOr(15*time.Minute), start, end)
 
 	case command.TraceDBStats:
-		return s.traceQueryRepo.GetDBStats(ctx, p.Service, p.SinceOr(15*time.Minute), start, end)
+		return s.traceQueryRepo.GetDBStats(ctx, p.Service, p.Scope(), p.SinceOr(15*time.Minute), start, end)
 
 	case command.TraceErrorGroups:
 		from, _ := time.Parse(time.RFC3339Nano, start) // Validate 已核对：error_groups 必有起止
@@ -82,7 +82,7 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		})
 
 	case command.TraceServiceSeries:
-		return s.traceQueryRepo.GetServiceTimeSeries(ctx, p.Service, p.Namespace, p.SinceOr(60*time.Minute), start, end, int64(p.StepSeconds))
+		return s.traceQueryRepo.GetServiceTimeSeries(ctx, p.Service, p.Scope(), p.SinceOr(60*time.Minute), start, end, int64(p.StepSeconds))
 
 	case command.TraceEdgeSeries:
 		return s.traceQueryRepo.GetEdgeSeries(ctx, p.Namespace, start, end, int64(p.StepSeconds))
