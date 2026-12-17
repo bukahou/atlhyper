@@ -209,6 +209,26 @@ type APMService struct {
 	P95Ms         float64 `json:"p95Ms"`
 	P99Ms         float64 `json:"p99Ms"`
 	RPS           float64 `json:"rps"`
+	// LatestSpanUnixNano 窗口里这个服务最新一个服务端 span 的时间（Unix 纳秒）。
+	// 两次读到的这个时间相同 = 这期间没有新请求，统计是同一批请求的；旧版 Agent 不带（0）
+	LatestSpanUnixNano int64 `json:"latestSpanUnixNano,omitempty"`
+	// Repeated 接收方自己判定、不随数据传：这一行与上一次收到的是同一批请求（最新 span 时间没往前走）。
+	// 照样给页面显示，但不当新读数学基线、推进状态机、进时序
+	Repeated bool `json:"-"`
+}
+
+// FreshServices 去掉与上一次是同一批请求的行（Repeated），其余原样
+func FreshServices(rows []APMService) []APMService {
+	if len(rows) == 0 {
+		return rows
+	}
+	out := make([]APMService, 0, len(rows))
+	for _, r := range rows {
+		if !r.Repeated {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // ServiceWorkloadWindow 「最近见过」的长度：Agent 记这么久没见过的服务名就忘；

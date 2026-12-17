@@ -41,6 +41,7 @@ type clusterIngest struct {
 	lastAcceptedAt time.Time // 主控时钟上一次收下的时刻
 	replacedRuns   []string  // 最近被换下的进程，旧的在前
 	loggedRun      string    // 已记过「不收」的那个进程（同一进程只记一次）
+	apm            apmReadings
 }
 
 func validateVersion(s *cluster.ClusterSnapshot) error {

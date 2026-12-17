@@ -170,6 +170,8 @@ type MetricDataPoint struct {
 	EntityKey  string
 	MetricName string
 	Value      float64
+	// Repeat 这一点与上一次是同一份读数（如服务统计的请求没有更新）：沿用上一次的判定，不学进基线
+	Repeat bool
 }
 
 // ==================== 风险评分类型 ====================

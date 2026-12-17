@@ -358,7 +358,8 @@ func (r *traceRepository) ListServices(ctx context.Context, since time.Duration,
 		       qs[1] / 1e6 AS p50Ms,
 		       qs[2] / 1e6 AS p95Ms,
 		       qs[3] / 1e6 AS p99Ms,
-		       count() / %d AS rps
+		       count() / %d AS rps,
+		       max(Timestamp) AS latestSpan
 		FROM otel_traces
 		WHERE %s
 		GROUP BY ServiceName, ns
@@ -376,13 +377,15 @@ func (r *traceRepository) ListServices(ctx context.Context, since time.Duration,
 	for rows.Next() {
 		var s apm.APMService
 		var qs []float64
+		var latestSpan time.Time
 		if err := rows.Scan(
 			&s.Name, &s.Namespace, &s.Environment, &s.Workload, &s.SpanCount, &s.ErrorCount,
-			&s.SuccessRate, &s.AvgDurationMs, &qs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &s.RPS,
+			&s.SuccessRate, &s.AvgDurationMs, &qs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &s.RPS, &latestSpan,
 		); err != nil {
 			skips.add(err)
 			continue
 		}
+		s.LatestSpanUnixNano = latestSpan.UnixNano()
 		s.SuccessRate = roundTo(s.SuccessRate, 4)
 		s.AvgDurationMs = roundTo(s.AvgDurationMs, 2)
 		s.P50Ms = roundTo(s.P50Ms, 2)

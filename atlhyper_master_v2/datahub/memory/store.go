@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/common/logger"
 	agentmodel "AtlHyper/model_v3/agent"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -217,7 +218,7 @@ func lightweightOTelCopy(src *cluster.OTelSnapshot) *cluster.OTelSnapshot {
 
 		// Dashboard 列表（timeline 查询需要）
 		MetricsNodes: src.MetricsNodes,
-		APMServices:  src.APMServices,
+		APMServices:  apm.FreshServices(src.APMServices), // 与上一次是同一批请求的不进时间线
 		SLOIngress:   src.SLOIngress,
 
 		// 以下字段不复制（仅从最新快照读取）:

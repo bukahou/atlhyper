@@ -101,6 +101,10 @@ func (p *processorImpl) ProcessSnapshot(clusterID string, snapshot *cluster.Clus
 
 	// 2. 清洗：整份清单副本类注解不进入存储（不依赖上报方已经清理过）
 	snapshot.DropManifestCopyAnnotations()
+	// 与上一次是同一批请求的服务统计标出来（下游照样显示、不当新读数）
+	if snapshot.OTel != nil {
+		ingest.apm.mark(snapshot.OTel.APMServices)
+	}
 
 	// 2.1 补上 Master 记下的（链路服务名对应等），之后读快照的各处看到同一份
 	if p.enricher != nil {

@@ -37,11 +37,12 @@ func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	points := make([]aiops.MetricDataPoint, 0, len(otel.APMServices)*3)
 	for _, svc := range otel.APMServices {
 		key := aiops.EntityKey(svc.Namespace, "service", svc.Name)
-		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_rps", Value: svc.RPS})
+		// 与上一次是同一批请求的（Repeated）照出点，但只沿用上一次的判定、不学进基线
+		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_rps", Value: svc.RPS, Repeat: svc.Repeated})
 		if svc.SpanCount >= aiops.MinServiceRequests {
 			points = append(points,
-				aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_error_rate", Value: 1 - svc.SuccessRate},
-				aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricAPMP99Latency, Value: svc.P99Ms},
+				aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_error_rate", Value: 1 - svc.SuccessRate, Repeat: svc.Repeated},
+				aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricAPMP99Latency, Value: svc.P99Ms, Repeat: svc.Repeated},
 			)
 		}
 	}

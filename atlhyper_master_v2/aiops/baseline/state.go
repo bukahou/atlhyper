@@ -58,6 +58,14 @@ func (m *StateManager) Update(clusterID string, points []aiops.MetricDataPoint) 
 		key := baselineKey{entity: entity, metricName: p.MetricName}
 		observed[key] = true
 
+		// 同一份读数再到：沿用上一次的判定（没有就不出），不学、不建状态
+		if p.Repeat {
+			if last := resultFor(m.anomalies[entity], p.MetricName); last != nil {
+				results = append(results, last)
+			}
+			continue
+		}
+
 		// 获取或创建状态
 		state, ok := m.states[key]
 		if !ok {
@@ -84,6 +92,16 @@ func (m *StateManager) Update(clusterID string, points []aiops.MetricDataPoint) 
 	m.dropUnobservedAnomalies(clusterID, observed)
 
 	return results
+}
+
+// resultFor 一个实体某个指标上一次的判定（没有为 nil）
+func resultFor(list []*aiops.AnomalyResult, metricName string) *aiops.AnomalyResult {
+	for _, a := range list {
+		if a.MetricName == metricName {
+			return a
+		}
+	}
+	return nil
 }
 
 // dropUnobservedAnomalies 去掉一个集群里这一轮没出点的指标的异常缓存。
