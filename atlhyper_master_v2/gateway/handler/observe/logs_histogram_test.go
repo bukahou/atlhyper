@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/command"
+	logmodel "AtlHyper/model_v3/log"
 )
 
 // histogramOps 记下发给 Agent 的参数
@@ -51,5 +52,18 @@ func TestLogsHistogram_KeywordNeedsLogsRead(t *testing.T) {
 	}
 	if rec, ops := serveHistogram(middleware.RoleViewer, "&query=password"); rec.Code != http.StatusOK || ops.params["query"] != "password" {
 		t.Errorf("1 级带关键词应可用，得到 %d %v", rec.Code, ops.params["query"])
+	}
+}
+
+// 不给时间时柱图与列表的时间窗都是 logmodel.DefaultWindow（结论、Agent 的默认同一个）
+func TestLogsDefaultWindow_OneDefinition(t *testing.T) {
+	if _, minutes, msg := histogramWindow("", "", ""); msg != "" || minutes != int(logmodel.DefaultWindow/time.Minute) {
+		t.Errorf("柱图默认：%d %s", minutes, msg)
+	}
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	p := command.QueryLogsParams{}
+	w, msg := pinLogsWindow(&p, now)
+	if msg != "" || w == nil || w.To.Sub(w.From) != logmodel.DefaultWindow {
+		t.Errorf("列表默认：%+v %s", w, msg)
 	}
 }

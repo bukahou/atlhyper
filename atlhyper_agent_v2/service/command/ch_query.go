@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
+	logmodel "AtlHyper/model_v3/log"
 )
 
 // =============================================================================
@@ -144,7 +145,7 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 		Env:       p.Env,
 		Level:     p.Level,
 		Scope:     p.Scope,
-		Since:     p.SinceOr(15 * time.Minute),
+		Since:     p.SinceOr(logmodel.DefaultWindow),
 		// 测试工具名单的命名空间：查询里就排除，总数与条目都不含
 		ExcludeNamespaces: p.HiddenNamespaces,
 		StartTime:         p.StartTime,

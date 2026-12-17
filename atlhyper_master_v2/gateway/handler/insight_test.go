@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/command"
+	logmodel "AtlHyper/model_v3/log"
 )
 
 type fakeBuilder struct {
@@ -160,5 +161,27 @@ func TestInsight_SinceSameWindowAsPage(t *testing.T) {
 	}
 	if b.got.To.Sub(b.got.From) != 7*24*time.Hour {
 		t.Errorf("交给规则的起止 %v ~ %v", b.got.From, b.got.To)
+	}
+}
+
+// 日志页不带时间、带筛选现查时看的时间窗与柱图的默认同一个（logmodel.DefaultWindow），别的页仍是 insightDefaultWindow
+func TestInsight_LogsDefaultWindowSameAsHistogram(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	f := &fakeInsightWindow{}
+	h := NewInsightHandler(&fakeBuilder{out: &model.Insight{}}, f)
+	h.now = func() time.Time { return now }
+	req := httptest.NewRequest(http.MethodGet, "/api/v2/insights/logs?cluster_id=c1&service=checkout", nil)
+	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: middleware.RoleMember}))
+	h.ForScope(insight.ScopeLogs)(httptest.NewRecorder(), req)
+	if len(f.got) != 1 {
+		t.Fatalf("带筛选现查：%+v", f)
+	}
+	from, _ := time.Parse(time.RFC3339Nano, f.got[0].StartTime)
+	to, _ := time.Parse(time.RFC3339Nano, f.got[0].EndTime)
+	if to.Sub(from) != logmodel.DefaultWindow {
+		t.Errorf("日志页结论的默认时间窗 = %v，want %v", to.Sub(from), logmodel.DefaultWindow)
+	}
+	if defaultWindowFor(insight.ScopeTraces) != time.Hour {
+		t.Errorf("别的页不变：%v", defaultWindowFor(insight.ScopeTraces))
 	}
 }
