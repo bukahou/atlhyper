@@ -25,16 +25,15 @@ func dependencyTargets(members []aiops.IncidentMember, g *callgraph.Graph) []dep
 	if g == nil {
 		return nil
 	}
-	callers, memberSvc := map[string]bool{}, map[string]bool{}
+	memberIDs := aiops.ServiceNodeIDSet{} // 调用边两端的 Id 带环境；成员的键带环境时只认那个环境
 	for _, m := range members {
 		if m.EntityType == "service" {
-			callers[m.Namespace+"/"+m.Name] = true
-			memberSvc[m.Namespace+"/"+m.Name] = true
+			memberIDs.AddKey(m.EntityKey)
 		}
 	}
 	best := map[string]callgraph.Edge{}
 	for _, e := range g.Edges {
-		if !callers[e.Source] || memberSvc[e.Target] || e.Source == e.Target {
+		if !memberIDs.Has(e.Source) || memberIDs.Has(e.Target) || e.Source == e.Target {
 			continue
 		}
 		if cur, ok := best[e.Target]; !ok || e.Calls > cur.Calls {

@@ -77,3 +77,23 @@ func TestServiceKeyIndex_Resolve(t *testing.T) {
 		t.Errorf("nil 索引 = %q", got)
 	}
 }
+
+// 成员的键带环境时只认那个环境的节点；不带环境的（换键之前开的事件、旧版 Agent）认这个服务名的所有环境
+func TestServiceNodeIDSet(t *testing.T) {
+	s := ServiceNodeIDSet{}
+	s.AddKey("shop/service/gateway@dev")
+	s.AddKey("ops/service/legacy")
+	s.AddKey("shop/pod/x")
+	for id, want := range map[string]bool{
+		"shop/gateway@dev":  true,
+		"shop/gateway@prod": false,
+		"shop/gateway":      false,
+		"ops/legacy":        true,
+		"ops/legacy@dev":    true,
+		"shop/x":            false,
+	} {
+		if got := s.Has(id); got != want {
+			t.Errorf("Has(%q) = %v，want %v", id, got, want)
+		}
+	}
+}

@@ -138,3 +138,27 @@ func (idx *ServiceKeyIndex) Key(namespace, name string) string {
 func (idx *ServiceKeyIndex) K8sServiceKey(names ServiceEntityNames, namespace, k8sService string) string {
 	return idx.ResolveAt(namespace, names.NameOf(namespace, k8sService), namespace).Key()
 }
+
+// ServiceNodeIDSet 一组服务实体在拓扑 / 调用边里的节点 Id（apm.ServiceNodeID），用来认边的哪一端是它们。
+// 不带环境的键（环境进键之前开的事件的成员、旧版 Agent）认这个命名空间与服务名的所有环境
+type ServiceNodeIDSet map[string]bool
+
+// AddKey 加一个服务实体键；不是服务实体键的不加
+func (s ServiceNodeIDSet) AddKey(entityKey string) {
+	if id, ok := ParseServiceKey(entityKey); ok {
+		s[apm.ServiceNodeID(id.Namespace, id.Name, id.Env)] = true
+	}
+}
+
+// Has 节点 Id 是不是其中之一（不带环境的成员认所有环境）
+func (s ServiceNodeIDSet) Has(nodeID string) bool {
+	if s[nodeID] {
+		return true
+	}
+	ns, seg, ok := strings.Cut(nodeID, "/")
+	if !ok {
+		return false
+	}
+	name, env := apm.DecodeServiceName(seg)
+	return env != "" && s[apm.ServiceNodeID(ns, name, "")]
+}

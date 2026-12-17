@@ -30,6 +30,8 @@ export function MapSide({ graph, selected }: { graph: ServiceMapView; selected: 
         <span className="nm">
           <Dot tone={tone} />
           <b>{n.name}</b>
+          {/* 同一个命名空间与服务名的几个环境是几个节点：标出这个节点的环境（取值原样，后端给） */}
+          {n.kind === "service" && n.environment && <Tag line>{n.environment}</Tag>}
         </span>
         <span className="end">
           <Tag tone={n.status.code === "ok" ? "" : tone}>{s.status[n.status.code] ?? n.status.code}</Tag>
@@ -64,7 +66,7 @@ export function MapSide({ graph, selected }: { graph: ServiceMapView; selected: 
         </div>
       ))}
       {n.kind === "service" && n.namespace && (
-        <Btn small icon="right" href={paths.service(n.namespace, n.name)}>
+        <Btn small icon="right" href={paths.service(n.namespace, n.name, undefined, n.environment || undefined)}>
           {s.graph.side.open}
         </Btn>
       )}
