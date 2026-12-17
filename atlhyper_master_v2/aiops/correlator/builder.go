@@ -137,12 +137,9 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 // serviceRef 一个服务（命名空间 + 服务名 + 环境，命名空间与 APM 服务同一取法）
 type serviceRef struct{ Namespace, Name, Env string }
 
-// serviceKeyIndex 这一轮服务清单的（命名空间，服务名）→ 环境；没带 OTel 时为空索引（键都不带环境）
+// serviceKeyIndex 这一轮的（命名空间，服务名）→ 环境（aiops.ServiceKeyIndexOf）；没带 OTel 时为空索引（键都不带环境）
 func serviceKeyIndex(otel *cluster.OTelSnapshot) *aiops.ServiceKeyIndex {
-	if otel == nil {
-		return aiops.NewServiceKeyIndex(nil)
-	}
-	return aiops.NewServiceKeyIndex(otel.APMServices)
+	return aiops.ServiceKeyIndexOf(otel)
 }
 
 func tracedServiceRefs(services []apm.APMService) []serviceRef {

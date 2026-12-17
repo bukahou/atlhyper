@@ -1,10 +1,12 @@
 package core
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -117,6 +119,16 @@ func (f fakeOpen) OpenIncidentOf(clusterID, subjectKey string) string {
 	return f[clusterID+"|"+subjectKey]
 }
 
+func (f fakeOpen) OpenSubjects(clusterID string) []string {
+	var out []string
+	for k := range f {
+		if c, key, _ := strings.Cut(k, "|"); c == clusterID {
+			out = append(out, key)
+		}
+	}
+	return out
+}
+
 // fakeStates 实体 → 各项基线的点数（没列的实体没有基线）
 type fakeStates map[string]int64
 
@@ -126,4 +138,50 @@ func (f fakeStates) GetStates(_, entityKey string) *aiops.EntityBaseline {
 		return nil
 	}
 	return &aiops.EntityBaseline{EntityKey: entityKey, States: []*aiops.BaselineState{{MetricName: "apm_rps", Count: n}}}
+}
+
+// 反方向：这一轮认不出环境的服务实体（闲了很久、主控刚重启）并到这个服务名唯一一起带环境、没结束的事件上；有几起时不并
+func TestLegacyServiceSubjects_ReverseAlias(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	var l legacyServiceSubjects
+	risks := map[string]*aiops.EntityRisk{"shop/service/gateway": {}, "shop/service/checkout": {}}
+	subjects := map[string]string{}
+	sm := fakeOpen{"c1|shop/service/gateway@dev": "inc-1", "c1|shop/service/checkout@dev": "inc-2", "c1|shop/service/checkout@prod": "inc-3"}
+	l.alias("c1", risks, subjects, sm, fakeStates{}, now)
+	if subjects["shop/service/gateway"] != "shop/service/gateway@dev" {
+		t.Errorf("并到唯一一起：%v", subjects)
+	}
+	if _, ok := subjects["shop/service/checkout"]; ok {
+		t.Errorf("有几起时不并：%v", subjects)
+	}
+}
+
+// 服务闲下来（不在服务清单里）：K8s Service 的实体按主控记下的环境认，键不变回不带环境的，基线不丢
+func TestServiceKeyChange_IdleServiceKeepsEnvKey(t *testing.T) {
+	m := newMergeEngine(t)
+	m.clock = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m.engine.now = func() time.Time { return m.clock }
+	known := []apm.KnownServiceEnv{
+		{Namespace: "shop", Name: "gateway", Environment: "dev", K8sNamespace: "shop"},
+		{Namespace: "shop", Name: "checkout", Environment: "dev", K8sNamespace: "shop"},
+	}
+	for range 3 {
+		snap := withEnv(mergeSnap(""), "dev")
+		snap.OTel.KnownServiceEnvs = known
+		m.round(t, snap)
+	}
+	before := m.baselineCount("shop/service/checkout@dev", "apm_rps")
+	idle := withEnv(mergeSnap(""), "dev")
+	idle.OTel.APMServices, idle.OTel.APMTopology = nil, nil
+	idle.OTel.KnownServiceEnvs = known
+	for range 3 {
+		m.round(t, idle)
+	}
+	keys := m.riskKeys()
+	if !containsString(keys, "shop/service/checkout@dev") || containsString(keys, "shop/service/checkout") {
+		t.Errorf("闲下来时实体键不变：%v", keys)
+	}
+	if got := m.baselineCount("shop/service/checkout@dev", "apm_rps"); got != before {
+		t.Errorf("基线不丢：闲之前 %d 轮，现在 %d", before, got)
+	}
 }

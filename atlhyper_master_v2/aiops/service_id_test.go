@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 )
 
 func TestServiceKey_NoEnvSameAsBefore(t *testing.T) {
@@ -95,5 +96,26 @@ func TestServiceNodeIDSet(t *testing.T) {
 		if got := s.Has(id); got != want {
 			t.Errorf("Has(%q) = %v，want %v", id, got, want)
 		}
+	}
+}
+
+// 这一轮不在服务清单里的服务按主控记下的环境认；在清单里的以清单为准（记下的旧环境不掺进来）
+func TestServiceKeyIndexOf_KnownEnvs(t *testing.T) {
+	otel := &cluster.OTelSnapshot{
+		APMServices: []apm.APMService{{Namespace: "shop", Name: "gateway", Environment: "dev"}},
+		KnownServiceEnvs: []apm.KnownServiceEnv{
+			{Namespace: "shop", Name: "gateway", Environment: "", K8sNamespace: "shop"},
+			{Namespace: "shop", Name: "checkout", Environment: "dev", K8sNamespace: "shop"},
+		},
+	}
+	idx := ServiceKeyIndexOf(otel)
+	if got := idx.Key("shop", "gateway"); got != "shop/service/gateway@dev" {
+		t.Errorf("清单里的以清单为准：%q", got)
+	}
+	if got := idx.Key("shop", "checkout"); got != "shop/service/checkout@dev" {
+		t.Errorf("闲下来的按记下的：%q", got)
+	}
+	if got := ServiceKeyIndexOf(nil).Key("shop", "checkout"); got != "shop/service/checkout" {
+		t.Errorf("没有 OTel：%q", got)
 	}
 }

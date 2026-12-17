@@ -96,7 +96,7 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 						traced := snap.TracedName(ns, name)
 						entityKey = aiops.ServiceKey(ns, traced, "")
 						if snap.OTel != nil { // 实体键带环境：这一轮只有一个环境时就是它
-							entityKey = aiops.NewServiceKeyIndex(snap.OTel.APMServices).Key(ns, traced)
+							entityKey = aiops.ServiceKeyIndexOf(snap.OTel).Key(ns, traced)
 						}
 					}
 				}

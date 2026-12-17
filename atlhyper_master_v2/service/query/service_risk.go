@@ -2,7 +2,6 @@ package query
 
 import (
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -26,11 +25,10 @@ func (x *serviceRiskIndex) of(namespace, name string, env *string) *aiops.Entity
 
 // serviceKeyIndexOf 快照的服务清单建的（命名空间，服务名）→ 环境的索引
 func serviceKeyIndexOf(snap *cluster.ClusterSnapshot) *aiops.ServiceKeyIndex {
-	var rows []apm.APMService
-	if snap != nil && snap.OTel != nil {
-		rows = snap.OTel.APMServices
+	if snap == nil {
+		return aiops.ServiceKeyIndexOf(nil)
 	}
-	return aiops.NewServiceKeyIndex(rows)
+	return aiops.ServiceKeyIndexOf(snap.OTel)
 }
 
 // serviceEntityKey 服务在 AIOps 引擎里的实体键（链路名或 K8s Service 名都按引擎的合并规则换成同一个；env 规则同 serviceRiskIndex.of）
