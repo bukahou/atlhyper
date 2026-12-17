@@ -241,7 +241,7 @@ func (e *engine) evaluateSubjects(
 	subjects := subject.ResolveSubjects(snap)
 	subjectRisks := subject.AggregateBySubject(entityRisks, subjects)
 	overlayNodeDowns(subjectRisks, snap, downs)
-	e.sm.Evaluate(e.bgCtx, clusterID, subjectRisks)
+	e.sm.Evaluate(e.bgCtx, clusterID, withoutRepeatedEvidence(subjectRisks, repeatedServiceKeys(snap.OTel)))
 	now := time.Now()
 	e.recordActiveSignals(clusterID, subjectRisks, now)
 	round := e.updateLinks(clusterID, subjects, now)

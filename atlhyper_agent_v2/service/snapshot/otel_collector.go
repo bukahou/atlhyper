@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/config"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 	"AtlHyper/model_v3/slo"
@@ -208,6 +209,9 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 				log.Warn("Dashboard APMServices 查询失败", "err", err)
 				return
 			}
+			if result == nil {
+				result = []apm.APMService{} // 查询成功、窗口里没有服务：空切片，不按失败沿用上一份
+			}
 			mu.Lock()
 			snapshot.APMServices = result
 			mu.Unlock()
@@ -367,9 +371,10 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		if restored.SLOIngress {
 			ingestSLO = nil
 		}
-		ingestAPM := snapshot.APMServices
-		if restored.APMServices {
-			ingestAPM = nil
+		// 服务统计只在本轮真查到时进时序，且只进有新请求的服务：命中缓存、沿用上一份、同一批请求都不是新读数
+		var ingestAPM []apm.APMService
+		if !dashboardFresh && !restored.APMServices {
+			ingestAPM = s.apmReadings.newReadings(snapshot.APMServices)
 		}
 		s.conc.Ingest(ingestNodes, ingestSLO, ingestAPM, now)
 		if snapshot.APMTopology != nil && !restored.APMTopology {

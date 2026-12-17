@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/common/logger"
@@ -36,6 +37,11 @@ type processorImpl struct {
 	store              datahub.Store
 	enricher           SnapshotEnricher       // nil 时不补
 	onSnapshotReceived func(clusterID string) // 快照接收回调（触发 Event/Metrics/SLO 持久化）
+	now                func() time.Time
+
+	// 各集群的接收顺序（见 admission.go）
+	ingestMu sync.Mutex
+	ingests  map[string]*clusterIngest
 
 	// 状态追踪（用于变化检测）
 	mu         sync.RWMutex
@@ -55,6 +61,8 @@ type Config struct {
 	// Enricher 写入之前补快照；nil 时不补
 	Enricher           SnapshotEnricher
 	OnSnapshotReceived func(clusterID string)
+	// Now 判断上一个进程停报多久用的时钟；nil 用 time.Now（测试换成固定时钟）
+	Now func() time.Time
 }
 
 // NewProcessor 创建 Processor
@@ -63,6 +71,8 @@ func NewProcessor(cfg Config) Processor {
 		store:              cfg.Store,
 		enricher:           cfg.Enricher,
 		onSnapshotReceived: cfg.OnSnapshotReceived,
+		now:                cfg.Now,
+		ingests:            make(map[string]*clusterIngest),
 		lastCounts:         make(map[string]snapshotCounts),
 		lastStale:          make(map[string]string),
 	}
@@ -75,8 +85,26 @@ func (p *processorImpl) ProcessSnapshot(clusterID string, snapshot *cluster.Clus
 		return fmt.Errorf("validate snapshot: %w", err)
 	}
 
+	// 1.1 同一集群一份一份处理，一直到回调结束；同一 Agent 进程重复送到的、比已收下的更早采集的不再处理
+	ingest := p.ingestFor(clusterID)
+	ingest.mu.Lock()
+	defer ingest.mu.Unlock()
+	prev, err := p.store.GetSnapshot(clusterID)
+	if err != nil {
+		return fmt.Errorf("get snapshot: %w", err)
+	}
+	now := p.clock()
+	if verdict := ingest.decide(prev, snapshot, now); verdict != admitted {
+		logIgnored(ingest, clusterID, verdict, prev, snapshot)
+		return nil
+	}
+
 	// 2. 清洗：整份清单副本类注解不进入存储（不依赖上报方已经清理过）
 	snapshot.DropManifestCopyAnnotations()
+	// 与上一次是同一批请求的服务统计标出来（下游照样显示、不当新读数）
+	if snapshot.OTel != nil {
+		ingest.apm.mark(snapshot.OTel.APMServices)
+	}
 
 	// 2.1 补上 Master 记下的（链路服务名对应等），之后读快照的各处看到同一份
 	if p.enricher != nil {
@@ -86,6 +114,9 @@ func (p *processorImpl) ProcessSnapshot(clusterID string, snapshot *cluster.Clus
 	// 3. 写入 DataHub
 	if err := p.store.SetSnapshot(clusterID, snapshot); err != nil {
 		return fmt.Errorf("set snapshot: %w", err)
+	}
+	if replaced := ingest.accepted(prev, snapshot, now); replaced != "" {
+		log.Info("集群的 Agent 换了进程，之后只收新进程的快照", "cluster", clusterID, "之前", replaced, "现在", snapshot.AgentRunID)
 	}
 
 	// 4. 检测资源数量变化，决定日志级别
@@ -150,7 +181,7 @@ func (p *processorImpl) validateSnapshot(clusterID string, snapshot *cluster.Clu
 	if snapshot.ClusterID != "" && snapshot.ClusterID != clusterID {
 		return fmt.Errorf("cluster_id mismatch: path=%s, body=%s", clusterID, snapshot.ClusterID)
 	}
-	return nil
+	return validateVersion(snapshot)
 }
 
 // staleKindsKey 把没采到的类别写成可比较的字符串：deployments（沿用）/ ingresses（留空）
