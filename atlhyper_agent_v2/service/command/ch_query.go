@@ -59,7 +59,7 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		if mode == "" {
 			mode = apm.CorrelationModeFailure
 		}
-		return s.traceQueryRepo.GetTraceCorrelations(ctx, p.Service, p.Operation, mode, p.SinceOr(60*time.Minute), start, end)
+		return s.traceQueryRepo.GetTraceCorrelations(ctx, p.Service, p.Scope(), p.Operation, mode, p.SinceOr(60*time.Minute), start, end)
 
 	case command.TraceTopology:
 		return s.traceQueryRepo.GetTopology(ctx, p.SinceOr(15*time.Minute), start, end)

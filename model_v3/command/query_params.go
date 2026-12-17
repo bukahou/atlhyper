@@ -159,7 +159,7 @@ type QueryTracesParams struct {
 	SubAction string `json:"sub_action,omitempty"` // 见 Trace* 常量；空 = list_traces
 	TimeWindow
 	Service string `json:"service,omitempty"`
-	// Namespace service_series / list_traces / http_stats / db_stats：只看这个命名空间里的服务（与服务列表同一个命名空间取法）；
+	// Namespace service_series / list_traces / http_stats / db_stats / correlations：只看这个命名空间里的服务（与服务列表同一个命名空间取法）；
 	// 空 = 不分命名空间
 	Namespace string `json:"namespace,omitempty"`
 	// Env 与 Namespace 同几个子动作：只看这个环境（deployment.environment.name，旧名 deployment.environment）的；

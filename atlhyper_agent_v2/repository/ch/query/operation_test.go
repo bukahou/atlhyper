@@ -65,7 +65,7 @@ func TestTraceQueries_ReadBothAttributeConventions(t *testing.T) {
 	_, _ = r.GetHTTPStats(ctx, "gateway", apm.ServiceScope{}, time.Hour, "", "")
 	_, _ = r.GetDBStats(ctx, "gateway", apm.ServiceScope{}, time.Hour, "", "")
 	_, _ = r.GetTopology(ctx, time.Hour, "", "")
-	_, _ = r.GetTraceCorrelations(ctx, "gateway", "GET /api/tracks/{id}", apm.CorrelationModeFailure, time.Hour, "", "")
+	_, _ = r.GetTraceCorrelations(ctx, "gateway", apm.ServiceScope{}, "GET /api/tracks/{id}", apm.CorrelationModeFailure, time.Hour, "", "")
 	_, _ = r.GetErrorGroups(ctx, repository.ErrorGroupsQuery{From: from, To: from.Add(time.Hour), Service: "gateway", Operation: "POST /x", Group: true, Samples: 3})
 
 	quoted := func(n string) string { return "'" + n + "'" }

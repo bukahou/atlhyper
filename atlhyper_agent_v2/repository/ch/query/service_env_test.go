@@ -119,6 +119,29 @@ func TestServiceScopedQueries_FilterByNamespaceAndEnv(t *testing.T) {
 	}
 }
 
+// 相关性分析：给了范围时每一条查询都按命名空间与环境筛；不给时与改之前一样只按服务名
+func TestCorrelations_FilterByNamespaceAndEnv(t *testing.T) {
+	ctx := context.Background()
+	dev := "dev"
+	for _, mode := range []string{apm.CorrelationModeFailure, apm.CorrelationModeLatency} {
+		c := newSQLCapture(t)
+		_, _ = (&traceRepository{client: c}).GetTraceCorrelations(ctx, "checkout", apm.ServiceScope{Namespace: "shop", Env: &dev}, "", mode, time.Hour, "", "")
+		if len(c.queries) == 0 {
+			t.Fatalf("%s：没有查询", mode)
+		}
+		for _, q := range c.queries {
+			if !strings.Contains(q, serviceNamespaceExpr("")+" = ?") || !strings.Contains(q, envExpr("")+" = ?") || !strings.Contains(q, "Timestamp >= ") {
+				t.Errorf("%s 没按命名空间、环境与时间筛：\n%s", mode, q)
+			}
+		}
+	}
+	c := newSQLCapture(t)
+	_, _ = (&traceRepository{client: c}).GetTraceCorrelations(ctx, "checkout", apm.ServiceScope{}, "", apm.CorrelationModeFailure, time.Hour, "", "")
+	if len(c.queries) == 0 || strings.Contains(c.queries[0], "'deployment.environment.name'") || strings.Contains(c.queries[0], "'service.namespace'") {
+		t.Errorf("不给范围时不该按命名空间或环境筛：%v", c.queries)
+	}
+}
+
 // 改过的每一条查询都带时间范围与 LIMIT（dev / prod 共用 ClickHouse）
 func TestChangedQueries_HaveTimeRangeAndLimit(t *testing.T) {
 	conds, _ := traceTimeCondition("Timestamp", 15*time.Minute, "", "")
@@ -221,7 +244,7 @@ func TestAPMQueries_AttributeNamesOnlyFromConventionTables(t *testing.T) {
 	_, _ = r.ListServicesTimeSeries(ctx, time.Hour, "", "")
 	_, _ = r.GetServiceTimeSeries(ctx, "checkout", apm.ServiceScope{Namespace: "shop", Env: &dev}, time.Hour, "", "", 0)
 	_, _ = r.GetTopology(ctx, time.Hour, "", "")
-	_, _ = r.GetTraceCorrelations(ctx, "checkout", "", apm.CorrelationModeFailure, time.Hour, "", "")
+	_, _ = r.GetTraceCorrelations(ctx, "checkout", apm.ServiceScope{Namespace: "shop", Env: &dev}, "", apm.CorrelationModeFailure, time.Hour, "", "")
 	_, _ = r.ListServiceWorkloads(ctx, time.Hour)
 	rt := &runtimeRepository{client: c}
 	_, _ = rt.LatestRuntimeByService(ctx)

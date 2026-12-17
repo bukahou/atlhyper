@@ -139,7 +139,7 @@ func scoreCorrelations(rows []correlationRow, fgTotal, bgTotal int64) []apm.Corr
 
 // GetTraceCorrelations 执行相关性分析。
 func (r *traceRepository) GetTraceCorrelations(
-	ctx context.Context, service, operation, mode string,
+	ctx context.Context, service string, scope apm.ServiceScope, operation, mode string,
 	since time.Duration, startTime, endTime string,
 ) (*apm.CorrelationResult, error) {
 	skips := newScanSkips("GetTraceCorrelations")
@@ -147,8 +147,9 @@ func (r *traceRepository) GetTraceCorrelations(
 	timeConds, args := traceTimeCondition("Timestamp", since, startTime, endTime)
 	conds := timeConds
 	if service != "" {
-		conds = append(conds, "ServiceName = ?")
-		args = append(args, service)
+		svcConds, svcArgs := serviceEnvCond(service, scope.Namespace, scope.Env)
+		conds = append(conds, svcConds...)
+		args = append(args, svcArgs...)
 	}
 	if operation != "" {
 		conds = append(conds, operationExpr()+" = ?") // 操作名与接口统计同一条规则

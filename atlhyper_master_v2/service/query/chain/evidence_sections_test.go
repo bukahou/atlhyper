@@ -203,6 +203,14 @@ func TestDependencySections(t *testing.T) {
 	if !ok || len(sec.Items) != 1 || sec.Items[0].Text.Code != insight.CodeEvidenceOpCall || sec.Items[0].Text.Params["errorPct"] != 0.0 {
 		t.Errorf("服务按接口（按链路名）：%+v", sec.Items)
 	}
+	// 别的命名空间里同名服务的接口不混进来（新版 Agent 的行带命名空间）
+	scoped := []apm.OperationStats{
+		{ServiceName: "inventory-dev", Namespace: "shop", OperationName: "GET /stock", P99Ms: 800, SuccessRate: 1},
+		{ServiceName: "inventory-dev", Namespace: "shop-b", OperationName: "GET /other", P99Ms: 9000, SuccessRate: 1},
+	}
+	if sec, _ = SlowCallsSection(svc, nil, scoped, nil, "inventory-dev"); len(sec.Items) != 1 || sec.Items[0].Text.Params["operation"] != "GET /stock" {
+		t.Errorf("只取这一环命名空间里的：%+v", sec.Items)
+	}
 	ext := laneOf("dependency", "", "api.stripe.com", model.ChainRoleContext)
 	if _, ok := SlowCallsSection(ext, nil, nil, nil, ""); ok {
 		t.Errorf("外部下游没有语句统计，不给这一节")

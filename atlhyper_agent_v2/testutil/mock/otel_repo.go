@@ -51,7 +51,7 @@ type TraceQueryRepository struct {
 	GetServiceTimeSeriesFn   func(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error)
 	GetEdgeSeriesFn          func(ctx context.Context, namespace, startTime, endTime string, stepSeconds int64) (*apm.EdgeSeries, error)
 	ListServicesTimeSeriesFn func(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error)
-	GetTraceCorrelationsFn   func(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
+	GetTraceCorrelationsFn   func(ctx context.Context, service string, scope apm.ServiceScope, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
 	GetErrorGroupsFn         func(ctx context.Context, q repository.ErrorGroupsQuery) (*apm.ErrorGroupsResult, error)
 }
 
@@ -132,9 +132,9 @@ func (m *TraceQueryRepository) ListServicesTimeSeries(ctx context.Context, since
 	return &apm.ServicesTimeSeries{Services: []apm.ServiceTimeSeries{}}, nil
 }
 
-func (m *TraceQueryRepository) GetTraceCorrelations(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error) {
+func (m *TraceQueryRepository) GetTraceCorrelations(ctx context.Context, service string, scope apm.ServiceScope, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error) {
 	if m.GetTraceCorrelationsFn != nil {
-		return m.GetTraceCorrelationsFn(ctx, service, operation, mode, since, startTime, endTime)
+		return m.GetTraceCorrelationsFn(ctx, service, scope, operation, mode, since, startTime, endTime)
 	}
 	return &apm.CorrelationResult{Items: []apm.CorrelationItem{}}, nil
 }
