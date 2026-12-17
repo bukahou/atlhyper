@@ -28,10 +28,11 @@ const pts = (points: RuntimePoint[]): TimePoint[] => points.map((p) => ({ t: Dat
 const lastOf = (points: RuntimePoint[]) => (points.length > 0 ? points[points.length - 1].value : undefined);
 const STATE_TONE: Record<string, "crit" | "warn" | ""> = { saturated: "crit", busy: "warn" };
 
-export function ServiceRuntimeTab({ namespace, name }: { namespace: string; name: string }) {
+/** env：与详情同一个环境（空串 = 未标环境；undefined = 不按环境筛） */
+export function ServiceRuntimeTab({ namespace, name, env }: { namespace: string; name: string; env?: string }) {
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
-  const query = useQuery(serviceRuntimeQuery(clusterId, namespace, name, windowRangeOf(range)));
+  const query = useQuery(serviceRuntimeQuery(clusterId, namespace, name, windowRangeOf(range), env));
   if (!query.data) {
     return (
       <Card className="c12">

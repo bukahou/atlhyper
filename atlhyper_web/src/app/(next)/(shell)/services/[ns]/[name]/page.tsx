@@ -36,6 +36,8 @@ import { ServiceEnvironments } from "./_parts/ServiceEnvironments";
 import { AskButton } from "@/ui/ask/AskButton";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
+/** 详情现在看的环境（后端标的 current）；这段时间没有链路数据、不知道是哪个时为 undefined（运行时、慢请求不按环境筛） */
+const currentEnv = (v: ServiceDetailView): string | undefined => v.environments.find((e) => e.current)?.name;
 
 export default function ServiceDetailPage() {
   const { t } = useI18n();
@@ -128,7 +130,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
   const d = t.ui.services.detail;
   const ns = v.service.namespace;
   if (tab === "operations") return <ServiceOperations operations={v.operations} />;
-  if (tab === "runtime") return <ServiceRuntimeTab namespace={ns} name={v.service.name} />;
+  if (tab === "runtime") return <ServiceRuntimeTab namespace={ns} name={v.service.name} env={currentEnv(v)} />;
   if (tab === "events") return <ServiceEvents detail={v} />;
   if (tab === "config") return <ServiceConfig detail={v} />;
   if (tab === "profiles") return <ServiceProfiles namespace={ns} service={v.service.name} />;
@@ -144,7 +146,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
       <ServicePodResources namespace={ns} workload={v.workload} />
       <ServiceCalls callers={v.callers} callees={v.callees} unresolved={v.calleesUnresolved} truncated={v.callsTruncated} entryHosts={v.entryHosts} />
       <ServiceOperations operations={v.operations} limit={5} className="c7" />
-      <ServiceSlowTraces service={v.service.name} namespace={ns} env={v.service.environment} />
+      <ServiceSlowTraces service={v.service.name} namespace={ns} env={currentEnv(v)} />
       <Card title={d.changes} className="c5" pad>
         {v.workload ? (
           <RecentChanges target={{ kind: v.workload.kind, namespace: ns, name: v.workload.name }} title={false} />

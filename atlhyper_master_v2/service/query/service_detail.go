@@ -98,14 +98,14 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 		Service:             row,
 		Environments:        pick.environments,
 		EnvironmentRequired: pick.required,
-		Series:     detailSeries(ts),
-		Operations: []model.ServiceOperation{},
-		Callers:    []model.ServiceCall{},
-		EntryHosts: []string{},
-		Abnormal:   []model.ServiceAbnormalMetric{},
-		Ranges:     []model.ServiceMetricRange{},
-		Callees:    []model.ServiceCall{},
-		Events:     []model.EventLog{},
+		Series:              detailSeries(ts),
+		Operations:          []model.ServiceOperation{},
+		Callers:             []model.ServiceCall{},
+		EntryHosts:          []string{},
+		Abnormal:            []model.ServiceAbnormalMetric{},
+		Ranges:              []model.ServiceMetricRange{},
+		Callees:             []model.ServiceCall{},
+		Events:              []model.EventLog{},
 	}
 	// 接口统计按（命名空间，服务名，环境）取；旧版 Agent 的行不带命名空间，只按服务名记：链路里没有它时不取，免得拿到别的命名空间里同名服务的
 	if a != nil {

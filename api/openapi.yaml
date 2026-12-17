@@ -4672,6 +4672,14 @@ paths:
         required: true
         schema:
           type: string
+      - name: env
+        in: query
+        required: false
+        description: 只看这个环境的（与服务详情同一个 env；带空值 env= 为未标环境）；不带 = 全部环境
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 128
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       responses:

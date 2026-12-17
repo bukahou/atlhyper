@@ -389,6 +389,8 @@ type QueryMetricsParams struct {
 	// get_runtime：哪个服务（service.name）、在哪个命名空间（空 = 不筛）、绝对时间（成对，优先于 since）
 	Service   string `json:"service,omitempty"`
 	Namespace string `json:"namespace,omitempty"`
+	// Env get_runtime：只看这个环境的（不给 = 全部环境，给空串 = 只要没报环境的）。旧版 Agent 不认这一项（按全部环境查）
+	Env       *string `json:"env,omitempty"`
 	StartTime string `json:"start_time,omitempty"`
 	EndTime   string `json:"end_time,omitempty"`
 	// get_pod_series：哪个 Pod；get_workload_series：名下 Pod 的起名规则。两者的 Metric 是 cpu / memory
@@ -437,6 +439,9 @@ func (p QueryMetricsParams) Validate() error {
 	case MetricsGetRuntime:
 		if p.Service == "" {
 			return fmt.Errorf("%s 须给出 service", action)
+		}
+		if p.Env != nil && len(*p.Env) > maxIDLength {
+			return errors.New("env 不超过 128 个字符")
 		}
 	case MetricsGetPodSeries, MetricsGetWorkloadSeries:
 		if err := p.validatePodSeries(action); err != nil {

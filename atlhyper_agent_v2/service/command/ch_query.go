@@ -235,7 +235,7 @@ func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Co
 		if s.runtimeQueryRepo == nil {
 			return nil, errClickHouseNotConfigured
 		}
-		return s.runtimeQueryRepo.GetRuntime(ctx, p.Service, p.Namespace, p.SinceOr(time.Hour), p.StartTime, p.EndTime)
+		return s.runtimeQueryRepo.GetRuntime(ctx, p.Service, p.Namespace, p.Env, p.SinceOr(time.Hour), p.StartTime, p.EndTime)
 	case command.MetricsGetPodSeries, command.MetricsGetWorkloadSeries:
 		return s.podSeries(ctx, p)
 	case command.MetricsIngressSeries:

@@ -248,7 +248,7 @@ func TestAPMQueries_AttributeNamesOnlyFromConventionTables(t *testing.T) {
 	_, _ = r.ListServiceWorkloads(ctx, time.Hour)
 	rt := &runtimeRepository{client: c}
 	_, _ = rt.LatestRuntimeByService(ctx)
-	_, _ = rt.GetRuntime(ctx, "checkout", "shop", time.Hour, "", "")
+	_, _ = rt.GetRuntime(ctx, "checkout", "shop", &dev, time.Hour, "", "")
 	res := regexp.MustCompile(`ResourceAttributes\['([^']+)'\]`)
 	seen := map[string]bool{}
 	for _, q := range c.queries {

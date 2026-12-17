@@ -272,7 +272,6 @@ type ServiceWorkload struct {
 // OperationStats — 操作级聚合统计（按服务与操作名，操作名规则见 OperationOf）
 // ============================================================
 
-// OperationStats 操作级聚合统计（Kibana 模式：后端 GROUP BY，前端直接展示）
 // ServiceScope 按服务筛时再按哪个命名空间、哪个环境：Namespace 为空 = 不分命名空间；
 // Env 为 nil = 全部环境，指向空串 = 只要没报环境的（未标环境）
 type ServiceScope struct {
@@ -299,6 +298,7 @@ func OperationsOf(ops []OperationStats, service string, scope ServiceScope) []Op
 	return out
 }
 
+// OperationStats 操作级聚合统计（Kibana 模式：后端 GROUP BY，前端直接展示）
 type OperationStats struct {
 	ServiceName string `json:"serviceName"`
 	// Namespace / Environment 这一行是哪个命名空间、哪个环境里的服务（与 APMService 同一种取法）；旧版 Agent 不带（只按服务名分）

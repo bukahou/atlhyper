@@ -259,7 +259,8 @@ type GenAIQueryRepository interface {
 // RuntimeQueryRepository 服务自己上报的运行时指标（协程、内存、回收停顿、连接池）
 type RuntimeQueryRepository interface {
 	// GetRuntime namespace 为空时不按命名空间筛；start / end 成对时优先于 since
-	GetRuntime(ctx context.Context, service, namespace string, since time.Duration, start, end string) (*apm.RuntimeData, error)
+	// env 为 nil = 全部环境，指向空串 = 只要没报环境的
+	GetRuntime(ctx context.Context, service, namespace string, env *string, since time.Duration, start, end string) (*apm.RuntimeData, error)
 	RuntimeNowRepository
 }
 

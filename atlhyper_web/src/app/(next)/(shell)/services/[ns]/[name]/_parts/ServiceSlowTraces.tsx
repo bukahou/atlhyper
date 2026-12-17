@@ -18,7 +18,8 @@ import { paths } from "@/ui/paths";
 import { TraceTable } from "@/ui/traces/TraceTable";
 import { uiRangeParams, useRangeCrossesDays, useUiRange } from "@/ui/hooks/useUiRange";
 
-export function ServiceSlowTraces({ service, namespace, env }: { service: string; namespace: string; env: string }) {
+/** env：与详情同一个环境（空串 = 未标环境；undefined = 不按环境筛） */
+export function ServiceSlowTraces({ service, namespace, env }: { service: string; namespace: string; env?: string }) {
   const { t } = useI18n();
   const s = t.ui.services.detail.slow;
   const can = useCan();

@@ -64,15 +64,19 @@ func placeholders(n int) string {
 }
 
 // runtimeWhere 服务、指标名、时间、（可选）命名空间
-func runtimeWhere(service, namespace string, names []any, since time.Duration, start, end string) (string, []any) {
+func runtimeWhere(service string, scope apm.ServiceScope, names []any, since time.Duration, start, end string) (string, []any) {
 	conds := []string{"ServiceName = ?", "MetricName IN (" + placeholders(len(names)) + ")"}
 	args := append([]any{service}, names...)
 	timeConds, timeArgs := traceTimeCondition("TimeUnix", since, start, end)
 	conds = append(conds, timeConds...)
 	args = append(args, timeArgs...)
-	if namespace != "" {
+	if scope.Namespace != "" {
 		conds = append(conds, serviceNamespaceExpr("")+" = ?")
-		args = append(args, namespace)
+		args = append(args, scope.Namespace)
+	}
+	if scope.Env != nil {
+		conds = append(conds, envExpr("")+" = ?")
+		args = append(args, *scope.Env)
 	}
 	return strings.Join(conds, " AND "), args
 }
@@ -81,12 +85,13 @@ func runtimeWhere(service, namespace string, names []any, since time.Duration, s
 const runtimeSeriesKey = "cityHash64(mapKeys(Attributes), mapValues(Attributes))"
 
 // GetRuntime 一个服务的运行时指标：各 Pod 合计的每个时间点，与直方图在整个时间范围里的分位数
-func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace string, since time.Duration, start, end string) (*apm.RuntimeData, error) {
+func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace string, env *string, since time.Duration, start, end string) (*apm.RuntimeData, error) {
 	if service == "" {
 		return nil, fmt.Errorf("service 必填")
 	}
 	step := runtimeStep(since, start, end)
-	where, args := runtimeWhere(service, namespace, metricNames(apm.RuntimeSumSources), since, start, end)
+	scope := apm.ServiceScope{Namespace: namespace, Env: env}
+	where, args := runtimeWhere(service, scope, metricNames(apm.RuntimeSumSources), since, start, end)
 	// 每格每个 Pod 每条序列取这一格里最后一次上报的值与时刻；按时间倒序取，到了上限截掉的是最早的
 	q := fmt.Sprintf(`
 		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS b, MetricName,
@@ -115,7 +120,7 @@ func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace s
 	}
 	samples, truncated := trimTruncatedRuntime(samples, maxRuntimeRows)
 
-	hWhere, hArgs := runtimeWhere(service, namespace, metricNames(apm.RuntimeHistogramSources), since, start, end)
+	hWhere, hArgs := runtimeWhere(service, scope, metricNames(apm.RuntimeHistogramSources), since, start, end)
 	hq := fmt.Sprintf(`
 		SELECT MetricName, any(Attributes) AS attrs, any(AggregationTemporality) AS temp,
 		       argMin(BucketCounts, TimeUnix) AS first, argMax(BucketCounts, TimeUnix) AS last,
@@ -154,7 +159,7 @@ func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace s
 	}
 	// 回收停顿画曲线：整段时间里有这一项时再按格查一次（Go 服务没有这一项，不多查）
 	if hasHistogram(hists, apm.RuntimeGCPause) {
-		ser, cut, err := r.quantileSeries(ctx, apm.RuntimeGCPause, service, namespace, step, since, start, end)
+		ser, cut, err := r.quantileSeries(ctx, apm.RuntimeGCPause, service, scope, step, since, start, end)
 		if err != nil {
 			return nil, err
 		}
