@@ -296,7 +296,7 @@ func ownSource(root, namespace, service string, target cluster.ServiceTarget) bo
 	if root == "" {
 		return false
 	}
-	if id, ok := aiops.ParseServiceKey(root); (ok && id.Namespace == namespace && id.Name == service) || root == aiops.EntityKey(namespace, strings.ToLower(target.Kind), target.Workload) {
+	if id, ok := aiops.ParseServiceKey(root); (ok && id.Namespace == namespace && id.Name == service) || root == aiops.EntityKey(target.K8sNamespace, strings.ToLower(target.Kind), target.Workload) {
 		return true
 	}
 	for _, p := range target.Pods {

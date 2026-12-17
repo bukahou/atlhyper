@@ -33,6 +33,7 @@ import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { ServiceAbnormal } from "./_parts/ServiceAbnormal";
 import { ServiceSlowTraces } from "./_parts/ServiceSlowTraces";
 import { ServiceEnvironments } from "./_parts/ServiceEnvironments";
+import { ServiceK8sTag } from "./_parts/ServiceK8sTag";
 import { AskButton } from "@/ui/ask/AskButton";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
@@ -70,6 +71,7 @@ export default function ServiceDetailPage() {
       {detail && !detail.service.traced && <Tag>{s.untraced.tag}</Tag>}
       <Tag line>{ns}</Tag>
       {detail && <ServiceEnvironments detail={detail} tab={tab} />}
+      {detail && <ServiceK8sTag service={detail.service} />}
       {w && <Tag line>{fill(d.workloadTag, { kind: t.ui.resources.kinds[w.kind] ?? w.kind, ready: w.ready, desired: w.desired })}</Tag>}
     </span>
   );
@@ -129,6 +131,8 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
   const { t } = useI18n();
   const d = t.ui.services.detail;
   const ns = v.service.namespace;
+  // 工作负载在落点的 K8s 命名空间里（与服务的命名空间是两回事；后端按对应规则认）
+  const k8sNs = v.service.k8s?.namespace ?? ns;
   if (tab === "operations") return <ServiceOperations operations={v.operations} />;
   if (tab === "runtime") return <ServiceRuntimeTab namespace={ns} name={v.service.name} env={currentEnv(v)} />;
   if (tab === "events") return <ServiceEvents detail={v} />;
@@ -141,9 +145,9 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
         <ServiceChartsWithReleases detail={v} />
       ) : (
         // 没有链路：三张空图收成一行说明
-        <ServiceNoTracesNote namespace={ns} workload={v.workload} />
+        <ServiceNoTracesNote namespace={k8sNs} workload={v.workload} />
       )}
-      <ServicePodResources namespace={ns} workload={v.workload} />
+      <ServicePodResources namespace={k8sNs} workload={v.workload} />
       <ServiceCalls callers={v.callers} callees={v.callees} unresolved={v.calleesUnresolved} truncated={v.callsTruncated} entryHosts={v.entryHosts} />
       <ServiceOperations operations={v.operations} limit={5} className="c7" />
       <ServiceSlowTraces service={v.service.name} namespace={ns} env={currentEnv(v)} />

@@ -80,7 +80,9 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 			continue
 		}
 		risk := riskOf.of(a.Namespace, a.Name, &a.Environment)
-		row := serviceRow(a.Namespace, a.Name, a, series[a.Ref()], servicePods(snap, a.Namespace, a.Name), risk)
+		target := snap.ResolveServiceEnv(a.Namespace, a.Name, &a.Environment)
+		row := serviceRow(a.Namespace, a.Name, a, series[a.Ref()], servicePods(target.Pods), risk)
+		row.K8s = serviceK8sRef(target)
 		r := ranked{row: row}
 		if risk != nil {
 			r.risk = risk.RFinal
@@ -119,7 +121,9 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		out.Items[i].IncidentID = roots.idOf(snap, rows[i].row.Namespace, rows[i].row.Name, rowEnv(rows[i].row))
 	}
 	for _, g := range groupByWorkload(snap, untracedServices(snap)) {
-		row := serviceRow(g.namespace, g.name, nil, nil, servicePods(snap, g.namespace, g.name), riskOf.of(g.namespace, g.name, nil))
+		target := snap.ResolveService(g.namespace, g.name)
+		row := serviceRow(g.namespace, g.name, nil, nil, servicePods(target.Pods), riskOf.of(g.namespace, g.name, nil))
+		row.K8s = serviceK8sRef(target)
 		row.AlsoServices = g.also
 		out.Untraced = append(out.Untraced, row)
 	}
@@ -191,9 +195,8 @@ func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSe
 	return row
 }
 
-// servicePods 服务的 Pod 就绪数与总数（按 ClusterSnapshot.ServicePods 认，与依赖图、运行时、剖析同一个规则；已结束的 Pod 不算）；对不上时为 nil
-func servicePods(snap *cluster.ClusterSnapshot, namespace, name string) *model.ServicePods {
-	pods := snap.ServicePods(namespace, name)
+// servicePods 服务的 Pod 就绪数与总数（Pod 按 ClusterSnapshot.ResolveServiceEnv 认，与依赖图、运行时、剖析同一个规则；已结束的 Pod 不算）；对不上时为 nil
+func servicePods(pods []*cluster.Pod) *model.ServicePods {
 	if pods == nil {
 		return nil
 	}
@@ -349,4 +352,12 @@ func (q *ServicesQuery) ServicePageRef(_ context.Context, clusterID, ref string)
 		return ref
 	}
 	return ns + "/" + snap.TracedName(ns, name)
+}
+
+// serviceK8sRef 对应规则认到的 K8s 对象；认不出（第 4 步）时为 nil
+func serviceK8sRef(t cluster.ServiceTarget) *model.ServiceK8sRef {
+	if t.Basis == "" {
+		return nil
+	}
+	return &model.ServiceK8sRef{Namespace: t.K8sNamespace, Kind: t.Kind, Workload: t.Workload, Basis: t.Basis}
 }

@@ -89,7 +89,7 @@ func (c *Comparer) ServiceReleases(ctx context.Context, clusterID, namespace, na
 	if target.Workload == "" {
 		return out, nil
 	}
-	out.Workload = aiops.EntityKey(namespace, strings.ToLower(target.Kind), target.Workload)
+	out.Workload = aiops.EntityKey(target.K8sNamespace, strings.ToLower(target.Kind), target.Workload) // 工作负载在落点的 K8s 命名空间里
 	resp, err := c.d.Changes.ListChanges(ctx, model.ChangeListQuery{ClusterID: clusterID, From: from, To: to.Add(time.Second),
 		EntityKey: out.Workload, Kinds: []string{changes.KindRollout}, Limit: maxReleases})
 	if err != nil {

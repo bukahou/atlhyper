@@ -17066,7 +17066,7 @@ components:
     ServiceRow:
       type: object
       additionalProperties: false
-      required: [name, namespace, environment, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, series, status, incidentId, alsoServices]
+      required: [name, namespace, environment, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, k8s, series, status, incidentId, alsoServices]
       properties:
         environment:
           type: string
@@ -17098,6 +17098,24 @@ components:
           type: number
         p99Ms:
           type: number
+        k8s:
+          type: object
+          nullable: true
+          additionalProperties: false
+          description: 服务对到的 K8s 对象（落点，与服务的命名空间是两回事；按对应规则认，有环境时按这个环境）；没对上 K8s 对象时为 null
+          required: [namespace, kind, workload, basis]
+          properties:
+            namespace:
+              type: string
+            kind:
+              type: string
+              description: Deployment / StatefulSet / DaemonSet；Pod 不全属于同一个工作负载时为空串
+            workload:
+              type: string
+            basis:
+              type: string
+              enum: [pod, workload, name]
+              description: pod（数据带的 Pod 按所有者认）/ workload（数据带的工作负载名）/ name（同名 K8s Service 或工作负载）
         pods:
           type: object
           nullable: true

@@ -93,8 +93,16 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 	if !pick.required {
 		ts = detailSeriesOf(otel.APMTimeSeries, ns, name, pick.env)
 	}
-	row := serviceRow(ns, name, a, ts, servicePods(snap, ns, name), risk)
+	// K8s 对象按这个环境的落点认（要先选环境时不分环境）
+	var target cluster.ServiceTarget
+	if pick.required {
+		target = snap.ResolveService(ns, name)
+	} else {
+		target = snap.ResolveServiceEnv(ns, name, &pick.env)
+	}
+	row := serviceRow(ns, name, a, ts, servicePods(target.Pods), risk)
 	row.Environment = pick.env
+	row.K8s = serviceK8sRef(target)
 	out := &model.ServiceDetailView{
 		Service:             row,
 		Environments:        pick.environments,
@@ -114,11 +122,11 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 	}
 	// 调用关系两头都带命名空间（callgraph）：被调方没起来、这段时间没有它自己的段时，调用方记的照样列出
 	out.Callers, out.Callees, out.CalleesUnresolved, out.CallsTruncated = serviceCalls(callgraph.Build(snap, otel.APMTopology), apm.ServiceNodeID(ns, name, pick.env))
-	out.Usage = serviceUsage(snap.ServicePods(ns, name))
-	wl, refs := serviceWorkload(snap, ns, name)
+	out.Usage = serviceUsage(target.Pods)
+	wl, refs := serviceWorkload(snap, target)
 	out.Workload = wl
 	if refs != nil {
-		out.Events = convert.EventLogs(eventsAbout(snap.Events, ns, refs), clusterID)
+		out.Events = convert.EventLogs(eventsAbout(snap.Events, target.K8sNamespace, refs), clusterID)
 	}
 	return out
 }
@@ -255,8 +263,8 @@ func serviceCallOf(e callgraph.Edge, namespace, name, kind string) model.Service
 
 // serviceWorkload 服务的工作负载（按 ClusterSnapshot.ResolveService 认，链路名与 K8s 名不同也对得上），
 // 以及它名下对象的名字（取事件用：自己、ReplicaSet、Pod）；认不出时都为 nil
-func serviceWorkload(snap *cluster.ClusterSnapshot, ns, service string) (*model.ServiceWorkload, map[string]bool) {
-	target := snap.ResolveService(ns, service)
+func serviceWorkload(snap *cluster.ClusterSnapshot, target cluster.ServiceTarget) (*model.ServiceWorkload, map[string]bool) {
+	ns := target.K8sNamespace // 工作负载在落点的 K8s 命名空间里
 	k8sKind, name := target.Kind, target.Workload
 	var kind string
 	var tpl *cluster.PodTemplate

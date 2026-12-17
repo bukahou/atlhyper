@@ -8270,6 +8270,18 @@ export interface components {
             p50Ms: number;
             p95Ms: number;
             p99Ms: number;
+            /** @description 服务对到的 K8s 对象（落点，与服务的命名空间是两回事；按对应规则认，有环境时按这个环境）；没对上 K8s 对象时为 null */
+            k8s: {
+                namespace: string;
+                /** @description Deployment / StatefulSet / DaemonSet；Pod 不全属于同一个工作负载时为空串 */
+                kind: string;
+                workload: string;
+                /**
+                 * @description pod（数据带的 Pod 按所有者认）/ workload（数据带的工作负载名）/ name（同名 K8s Service 或工作负载）
+                 * @enum {string}
+                 */
+                basis: "pod" | "workload" | "name";
+            } | null;
             /** @description 服务的 Pod（按服务名对应规则认）；认不出时为 null */
             pods: {
                 ready: number;
