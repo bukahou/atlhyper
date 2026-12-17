@@ -31,8 +31,9 @@ export const serviceKeys = {
 };
 
 export const profileKeys = {
-  targets: (clusterId: string, namespace: string, service: string) => ["profiles", "targets", { clusterId, namespace, service }] as const,
-  list: (clusterId: string, namespace: string, service: string) => ["profiles", "list", { clusterId, namespace, service }] as const,
+  targets: (clusterId: string, namespace: string, service: string, env?: string) => ["profiles", "targets", { clusterId, namespace, service, ...(env !== undefined ? { env } : {}) }] as const,
+  // 抓完重取列表时不带 env：按前缀与部分键匹配，各环境的列表都重取
+  list: (clusterId: string, namespace: string, service: string, env?: string) => ["profiles", "list", { clusterId, namespace, service, ...(env !== undefined ? { env } : {}) }] as const,
   detail: (id: string) => ["profiles", "detail", id] as const,
 };
 

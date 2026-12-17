@@ -32,15 +32,18 @@ function useNoteText() {
 export function ServiceProfiles({
   namespace,
   service,
+  env,
 }: {
   namespace: string;
   service: string;
+  /** 页面选的环境（空串 = 未标环境）；不带 = 不分环境 */
+  env?: string;
 }) {
   const { t } = useI18n();
   const p = t.ui.profiles;
   const can = useCan();
   const { clusterId } = useCurrentCluster();
-  const svc = { clusterId, namespace, service };
+  const svc = { clusterId, namespace, service, env };
   const canRead = can("profiles.read");
   const lockText = useLockText("profiles.read", "see");
   const targets = useQuery(profileTargetsQuery(svc));
@@ -122,6 +125,7 @@ export function ServiceProfiles({
           targets={tg}
           namespace={namespace}
           service={service}
+          env={env}
           onClose={() => setCapturing(false)}
           onDone={(id) => setPicked(id)}
         />

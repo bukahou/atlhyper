@@ -19,12 +19,14 @@ export function ProfileCaptureModal({
   targets,
   namespace,
   service,
+  env,
   onClose,
   onDone,
 }: {
   targets: ProfileTargets;
   namespace: string;
   service: string;
+  env?: string;
   onClose: () => void;
   onDone: (id: string) => void;
 }) {
@@ -42,6 +44,7 @@ export function ProfileCaptureModal({
         clusterId,
         namespace,
         service,
+        ...(env !== undefined ? { environment: env } : {}),
         pod,
         kind,
         seconds: kind === "cpu" ? seconds : 0,

@@ -137,7 +137,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
   if (tab === "runtime") return <ServiceRuntimeTab namespace={ns} name={v.service.name} env={currentEnv(v)} />;
   if (tab === "events") return <ServiceEvents detail={v} />;
   if (tab === "config") return <ServiceConfig detail={v} />;
-  if (tab === "profiles") return <ServiceProfiles namespace={ns} service={v.service.name} />;
+  if (tab === "profiles") return <ServiceProfiles namespace={ns} service={v.service.name} env={currentEnv(v)} />;
   return (
     <>
       <ServiceAbnormal items={v.abnormal} ranges={v.ranges} />

@@ -13,3 +13,16 @@ describe("captureProfile", () => {
     expect(timeout).toBeGreaterThan(60_000);
   });
 });
+
+describe("能抓的 Pod 与抓过的列表按页面选的环境取", () => {
+  it("带了环境（含空串 = 未标环境）才传 env；不带时与以前一样不传", async () => {
+    const { getProfileTargets, listProfiles } = await import("./profiles");
+    request.get.mockResolvedValue({ data: {} });
+    await getProfileTargets({ clusterId: "c1", namespace: "shop", service: "api", env: "prod" });
+    await listProfiles({ clusterId: "c1", namespace: "shop", service: "api", env: "" });
+    await listProfiles({ clusterId: "c1", namespace: "shop", service: "api" });
+    expect(request.get.mock.calls[0][1]).toEqual({ cluster_id: "c1", namespace: "shop", service: "api", env: "prod" });
+    expect(request.get.mock.calls[1][1]).toEqual({ cluster_id: "c1", namespace: "shop", service: "api", env: "" });
+    expect(request.get.mock.calls[2][1]).toEqual({ cluster_id: "c1", namespace: "shop", service: "api" });
+  });
+});
