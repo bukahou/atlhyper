@@ -21,11 +21,11 @@ type EvidenceSource string
 
 // OTel 各路（Agent 的服务列表、日志概要、运行时、节点指标、入口 SLO）
 const (
-	SourceAPMServices EvidenceSource = "apm_services"
-	SourceLogs        EvidenceSource = "logs"
-	SourceRuntime     EvidenceSource = "runtime"
-	SourceNodeMetrics EvidenceSource = "node_metrics"
-	SourceIngressSLO  EvidenceSource = "ingress_slo"
+	SourceAPMServices EvidenceSource = cluster.OTelSignalAPMServices
+	SourceLogs        EvidenceSource = cluster.OTelSignalLogs
+	SourceRuntime     EvidenceSource = cluster.OTelSignalRuntime
+	SourceNodeMetrics EvidenceSource = cluster.OTelSignalNodeMetrics
+	SourceIngressSLO  EvidenceSource = cluster.OTelSignalIngressSLO
 )
 
 // OTelSources OTel 的各路（整份 OTel 没带时它们一起没采到）

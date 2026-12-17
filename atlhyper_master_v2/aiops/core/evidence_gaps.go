@@ -22,7 +22,7 @@ type roundEvidence struct {
 	fresh map[string]float64                         // 只按新证据算的各实体风险；nil = 与全部风险相同
 }
 
-// roundEvidence 这一轮各路的采集情况（K8s 按快照的 StaleKinds；整份 OTel 没带时，以前带过的各路算没采到），
+// roundEvidence 这一轮各路的采集情况（K8s 按快照的 StaleKinds；OTel 按 Agent 标的 StaleSignals，整份没带时以前带过的各路算没采到），
 // 并把没有新证据的异常（同一批请求再读到的服务统计、来自采集断了的那一路）拿掉重算一遍风险
 func (e *engine) roundEvidence(clusterID string, snap *cluster.ClusterSnapshot, graph *aiops.DependencyGraph, results []*aiops.AnomalyResult) *roundEvidence {
 	ev := &roundEvidence{gaps: sourceGaps(snap, e.otelSeen.observe(clusterID, snap, e.clockNow()))}
@@ -58,6 +58,20 @@ func sourceGaps(snap *cluster.ClusterSnapshot, otelLast time.Time) map[aiops.Evi
 	if snap.OTel == nil && !otelLast.IsZero() {
 		for _, source := range aiops.OTelSources {
 			gaps[source] = aiops.EvidenceGap{Source: source, State: aiops.EvidenceNotCollected, LastSuccessAt: timeOrNil(otelLast)}
+		}
+	}
+	if snap.OTel != nil {
+		// Agent 标出的这一轮查询失败的几路：沿用上一份的当沿用，没有可沿用的当没采到（旧版 Agent 不带：都按采到）
+		for _, k := range snap.OTel.StaleSignals {
+			source := aiops.EvidenceSource(k.Kind)
+			if !slices.Contains(aiops.OTelSources, source) {
+				continue
+			}
+			state := aiops.EvidenceReused
+			if k.Unavailable {
+				state = aiops.EvidenceNotCollected
+			}
+			gaps[source] = aiops.EvidenceGap{Source: source, State: state, LastSuccessAt: timeOrNil(k.LastSuccessAt)}
 		}
 	}
 	return gaps

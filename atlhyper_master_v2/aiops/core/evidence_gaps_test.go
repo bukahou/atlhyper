@@ -320,3 +320,48 @@ func TestEvidenceGap_OTelNeverSeenIsNotAGap(t *testing.T) {
 		t.Fatalf("各集群各记：%v", gaps)
 	}
 }
+
+// Agent 标了服务列表这一路是沿用的（查询失败、补回上一份）：主控把这一路当这一轮没取到——
+// 读数回到正常也不认回落（12 分钟里没有变化）；不带标记的旧版 Agent 与现在一样，5 分钟后进入恢复观察
+func TestEvidenceGap_AgentMarkedReusedServices(t *testing.T) {
+	const key = "shop/service/gateway"
+	for _, marked := range []bool{true, false} {
+		t.Run(map[bool]string{true: "标了沿用", false: "旧版Agent"}[marked], func(t *testing.T) {
+			m := newMergeEngine(t)
+			for range 4 {
+				m.round(t, mergeSnap(""))
+			}
+			id := m.incidentOf(key)
+			if id == "" {
+				t.Fatal("前置条件：服务应在警告")
+			}
+			var kinds []string
+			m.SubscribeTransitions(func(x aiops.IncidentTransition) {
+				if x.IncidentID == id {
+					kinds = append(kinds, string(x.Kind))
+				}
+			})
+			for range 12 {
+				snap := mergeSnap("")
+				snap.OTel.APMServices[0].SuccessRate = 1
+				if marked {
+					snap.OTel.StaleSignals = []cluster.StaleKind{{Kind: cluster.OTelSignalAPMServices, LastSuccessAt: m.clock.Add(-time.Hour)}}
+				}
+				m.round(t, snap)
+			}
+			t.Logf("12 分钟里的变化 %v", kinds)
+			if marked && len(kinds) != 0 {
+				t.Errorf("沿用的服务列表不应认回落：%v", kinds)
+			}
+			if !marked && !slices.Equal(kinds, []string{string(aiops.TransitionRecoveryStarted)}) {
+				t.Errorf("旧版 Agent 应与现在一样进入恢复观察：%v", kinds)
+			}
+			if marked {
+				gaps := m.GetIncidentDetail(context.Background(), id).EvidenceGaps
+				if len(gaps) == 0 || gaps[0].State != aiops.EvidenceReused || gaps[0].LastSuccessAt == nil {
+					t.Errorf("详情应带服务统计沿用与最后可信时间：%+v", gaps)
+				}
+			}
+		})
+	}
+}

@@ -101,6 +101,8 @@ type snapshotService struct {
 	version snapshotVersioner
 	// apmReadings 服务统计哪些是新读数（进时序用）
 	apmReadings apmReadingMemory
+	// otelSignals 列表各路最后一次查到的时刻（标沿用时带上）
+	otelSignals otelSignalMemory
 
 	// Concentrator 预聚合时序（可选）
 	conc concentrator.TimeSeriesAggregator
