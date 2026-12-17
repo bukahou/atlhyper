@@ -12683,7 +12683,7 @@ components:
           nullable: true
           description: 抓剖析的方案抓到了什么（按剖析的要求者 plan:<方案编号> 现查）；其余与还没抓到的为 null
           additionalProperties: false
-          required: [profileId, capturedAt, kind, pod, note, locked, expired]
+          required: [profileId, capturedAt, kind, pod, namespace, service, note, locked, expired]
           properties:
             profileId:
               type: string
@@ -12694,6 +12694,15 @@ components:
               type: string
             pod:
               type: string
+            namespace:
+              type: string
+              description: 抓的是哪个服务（剖析记下的服务命名空间；页面「看剖析」按它去服务详情）；过期时为空串
+            service:
+              type: string
+              description: 服务的链路名；过期时为空串
+            environment:
+              type: string
+              description: 服务的环境（空串 = 没报环境）；加环境之前抓的不知道，不给
             note:
               nullable: true
               description: 那一句结论（含函数名）；看的人没有 profiles.read 时为 null 且 locked
@@ -16541,6 +16550,14 @@ components:
         seconds:
           type: integer
           description: capture_profile：CPU 剖析的秒数（别的种类为 0）
+        serviceNamespace:
+          type: string
+          maxLength: 253
+          description: capture_profile：服务的命名空间（链路里的，可能与 K8s 落点不同；target 是服务背后的 K8s 工作负载）。不带的是加这一项之前建的方案，那时 target.namespace 记的是服务的命名空间
+        environment:
+          type: string
+          maxLength: 128
+          description: capture_profile：服务的环境（空串 = 没报环境）；不带 = 不分环境（以前建的方案都是这样）
     LaneEvidence:
       type: object
       additionalProperties: false

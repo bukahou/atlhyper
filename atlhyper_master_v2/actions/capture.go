@@ -52,7 +52,9 @@ func (s *PlanService) capture(ctx context.Context, plan *model.ActionPlan, cmdID
 		return model.PlanCodeProfileUnreached, errors.New("剖析服务没有接上")
 	}
 	c := plan.Change
-	targets, err := s.profiles.Targets(ctx, plan.ClusterID, c.Target.Namespace, c.Service, nil) // 方案不记环境：不分环境认 Pod，存下时按快照认环境
+	// 按服务的身份认 Pod（Target 是 K8s 落点，只用来写明对象）；以前建的方案不带服务命名空间与环境：命名空间按 Target 的、不分环境（与以前一样）
+	ns, env := c.ProfileService()
+	targets, err := s.profiles.Targets(ctx, plan.ClusterID, ns, c.Service, env)
 	if err != nil {
 		return model.PlanCodeProfileUnreached, fmt.Errorf("读能抓的 Pod: %w", err)
 	}
@@ -64,7 +66,7 @@ func (s *PlanService) capture(ctx context.Context, plan *model.ActionPlan, cmdID
 	if plan.ApprovedBy == actorSystem {
 		by.HistorySource = command.SourceAI
 	}
-	_, err = s.profiles.CaptureFor(ctx, model.ProfileCaptureRequest{ClusterID: plan.ClusterID, Namespace: c.Target.Namespace, Service: c.Service,
+	_, err = s.profiles.CaptureFor(ctx, model.ProfileCaptureRequest{ClusterID: plan.ClusterID, Namespace: ns, Service: c.Service, Environment: env,
 		Pod: pod, Kind: c.ProfileKind, Seconds: c.Seconds}, by)
 	if errors.Is(err, model.ErrProfileTarget) {
 		return model.PlanCodeNoProfileTarget, err
@@ -116,7 +118,8 @@ func (s *PlanService) captureResult(ctx context.Context, p *model.ActionPlan) (*
 	if prof == nil {
 		return &model.PlanProfileResult{Expired: true}, nil
 	}
-	return &model.PlanProfileResult{ProfileID: prof.ID, CapturedAt: prof.CapturedAt, Kind: prof.Kind, Pod: prof.Pod, Note: prof.Note}, nil
+	return &model.PlanProfileResult{ProfileID: prof.ID, CapturedAt: prof.CapturedAt, Kind: prof.Kind, Pod: prof.Pod, Note: prof.Note,
+		Namespace: prof.Namespace, Service: prof.Service, Environment: prof.Environment}, nil
 }
 
 // planNoticeTitle 通知里方案叫什么：有标题用标题，规则建的（没有标题）写改动的叫法

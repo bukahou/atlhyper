@@ -173,7 +173,7 @@ func (s *ProfileSuggester) handle(t aiops.IncidentTransition) {
 			log.Warn("读能抓的 Pod 失败，这个服务不判", "incident", t.IncidentID, "service", svc.name, "err", err)
 			continue
 		}
-		in := suggestInput{Namespace: svc.namespace, Service: svc.name, RootCause: root, Members: t.Members, Snap: snap, Targets: targets}
+		in := suggestInput{Namespace: svc.namespace, Service: svc.name, Env: svc.env(), RootCause: root, Members: t.Members, Snap: snap, Targets: targets}
 		in.P99Now, in.P99Usual = s.p99(t.ClusterID, svc, snap)
 		out, ok := shouldSuggest(in)
 		if !ok {
@@ -193,8 +193,9 @@ func (s *ProfileSuggester) handle(t aiops.IncidentTransition) {
 // p99 服务现在的 P99 与平时的（基线 EMA，点数够了才算）；不知道为 0
 func (s *ProfileSuggester) p99(clusterID string, svc serviceRef, snap *cluster.ClusterSnapshot) (now, usual float64) {
 	if snap.OTel != nil {
+		env := svc.env()
 		for _, a := range snap.OTel.APMServices {
-			if a.Namespace == svc.namespace && a.Name == svc.name {
+			if a.Namespace == svc.namespace && a.Name == svc.name && (env == nil || a.Environment == *env) {
 				now = a.P99Ms
 			}
 		}
@@ -246,6 +247,7 @@ func slowServices(signals []*database.AIOpsIncidentSignal) []serviceRef {
 // suggestInput 判一个服务要不要建议抓剖析的全部输入（纯函数 shouldSuggest 用）
 type suggestInput struct {
 	Namespace, Service string
+	Env                *string  // 信号实体键里的环境；nil = 键不带环境（不分环境认，与以前一样）
 	RootCause          string   // 事件的源头（实体键）
 	Members            []string // 事件成员（优先抓它们）
 	Snap               *cluster.ClusterSnapshot
@@ -263,9 +265,14 @@ func shouldSuggest(in suggestInput) (suggestion, bool) {
 	if in.Snap == nil || in.Targets == nil || !in.Targets.Instrumented {
 		return suggestion{}, false
 	}
-	target := in.Snap.ResolveService(in.Namespace, in.Service)
+	target := in.Snap.ResolveServiceEnv(in.Namespace, in.Service, in.Env)
 	if target.Workload == "" || len(target.Pods) == 0 {
 		return suggestion{}, false
+	}
+	// 方案的对象是服务背后的 K8s 工作负载：命名空间取它的 K8s 落点（与抓剖析的指令发往的命名空间同一个）
+	k8sNs := target.K8sNamespace
+	if k8sNs == "" {
+		k8sNs = in.Namespace
 	}
 	if !ownSource(in.RootCause, in.Namespace, in.Service, target) {
 		return suggestion{}, false
@@ -281,7 +288,7 @@ func shouldSuggest(in suggestInput) (suggestion, bool) {
 			of = "request"
 		}
 	}
-	pod := choosePod(in.Targets, in.Members, in.Namespace)
+	pod := choosePod(in.Targets, in.Members, k8sNs)
 	if pod == "" {
 		return suggestion{}, false
 	}
@@ -293,8 +300,8 @@ func shouldSuggest(in suggestInput) (suggestion, bool) {
 		params["usualMs"] = math.Round(in.P99Usual*10) / 10
 	}
 	return suggestion{
-		change: model.PlanChange{Kind: model.ChangeCaptureProfile, Target: model.PlanTarget{Kind: target.Kind, Namespace: in.Namespace, Name: target.Workload},
-			Service: in.Service, Pod: pod, ProfileKind: command.ProfileGoroutine},
+		change: model.PlanChange{Kind: model.ChangeCaptureProfile, Target: model.PlanTarget{Kind: target.Kind, Namespace: k8sNs, Name: target.Workload},
+			Service: in.Service, ServiceNamespace: &in.Namespace, Environment: in.Env, Pod: pod, ProfileKind: command.ProfileGoroutine},
 		reason: model.NewPhrase(code, params),
 	}, true
 }
@@ -342,11 +349,11 @@ func podCPUPct(p *cluster.Pod) (pct float64, of string, ok bool) {
 	return 0, "", false
 }
 
-// choosePod 抓哪个：事件成员里属于这个服务、能抓且在运行的优先；没有时取能抓且在运行的、按名字排第一个
-func choosePod(t *model.ProfileTargets, members []string, namespace string) string {
+// choosePod 抓哪个：事件成员里属于这个服务（Pod 的键按 K8s 命名空间）、能抓且在运行的优先；没有时取能抓且在运行的、按名字排第一个
+func choosePod(t *model.ProfileTargets, members []string, k8sNamespace string) string {
 	for _, m := range members {
 		ns, typ, name := aiops.SplitEntityKey(m)
-		if typ != "pod" || ns != namespace {
+		if typ != "pod" || ns != k8sNamespace {
 			continue
 		}
 		if slices.ContainsFunc(t.Pods, func(p model.ProfileTargetPod) bool { return p.Name == name && p.Ready }) {
@@ -375,9 +382,11 @@ func (s *PlanService) ProposeProfile(ctx context.Context, clusterID, incidentID 
 	if err != nil {
 		return nil, err
 	}
+	// 同一起事件同一个服务只建一次（不论状态）；环境进键之前建的方案记的是去掉环境的键，当别名一起认
+	keys := aiops.ServiceKeyAliases(change.EntityKey())
 	for _, r := range existing {
-		if r.Source == model.PlanSourceProfileSuggestion && r.TargetKey == change.EntityKey() {
-			return s.Get(ctx, r.ID) // 同一起事件同一个服务只建一次（不论状态）
+		if r.Source == model.PlanSourceProfileSuggestion && slices.Contains(keys, r.TargetKey) {
+			return s.Get(ctx, r.ID)
 		}
 	}
 	created, err := s.create(ctx, &model.ActionPlan{ClusterID: clusterID, IncidentID: incidentID, Source: model.PlanSourceProfileSuggestion,

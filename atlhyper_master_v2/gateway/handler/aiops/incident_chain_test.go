@@ -189,10 +189,12 @@ func TestInvestigation_Responses(t *testing.T) {
 		}
 		switch name {
 		case "成功":
-			// 调查提不了抓剖析（交报告工具里没有这四项），改动里不会出现
-			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes(),
-				"budgetSkip.role", "budgetSkip.period", "budgetSkip.limit", "budgetSkip.resetsAt", // 只在 status = none 时有，见「额度用完」
-				"proposals[].change.service", "proposals[].change.pod", "proposals[].change.profileKind", "proposals[].change.seconds")
+			// 调查提不了抓剖析（交报告工具里没有只有它用的几项），改动里不会出现
+			absent := []string{"budgetSkip.role", "budgetSkip.period", "budgetSkip.limit", "budgetSkip.resetsAt"} // 只在 status = none 时有，见「额度用完」
+			for _, f := range model.CaptureProfileFields {
+				absent = append(absent, "proposals[].change."+f)
+			}
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes(), absent...)
 		case "报告被退回", "额度用完":
 			contract.AssertValid(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes())
 		}

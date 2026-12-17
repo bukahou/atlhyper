@@ -103,8 +103,8 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker, too
 					changeKinds[i] = k
 				}
 				change.Properties["kind"].Enum = changeKinds
-				// 抓剖析只由规则提：它用的四项不给模型
-				for _, field := range []string{"service", "pod", "profileKind", "seconds"} {
+				// 抓剖析只由规则提：只有它用的几项不给模型
+				for _, field := range model.CaptureProfileFields {
 					delete(change.Properties, field)
 					change.Required = slices.DeleteFunc(change.Required, func(r string) bool { return r == field })
 				}

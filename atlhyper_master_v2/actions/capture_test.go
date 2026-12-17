@@ -40,8 +40,8 @@ func (f *fakeProfiles) CaptureFor(_ context.Context, req model.ProfileCaptureReq
 	if f.err != nil {
 		return nil, f.err
 	}
-	p := &model.Profile{ProfileSummary: model.ProfileSummary{ID: "prof-1", Kind: req.Kind, Pod: req.Pod, CapturedAt: "2026-12-01T05:00:05Z",
-		Note: &model.ProfileNote{Code: model.ProfileNoteBlockedOnDB, Params: map[string]any{"count": 16}}}}
+	p := &model.Profile{ProfileSummary: model.ProfileSummary{ID: "prof-1", Kind: req.Kind, Pod: req.Pod, CapturedAt: "2026-12-01T05:00:05Z", Environment: req.Environment,
+		Note: &model.ProfileNote{Code: model.ProfileNoteBlockedOnDB, Params: map[string]any{"count": 16}}}, Namespace: req.Namespace, Service: req.Service}
 	if f.stored == nil {
 		f.stored = map[string]*model.Profile{}
 	}

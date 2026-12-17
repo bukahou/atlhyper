@@ -5975,6 +5975,12 @@ export interface components {
                 capturedAt: string;
                 kind: string;
                 pod: string;
+                /** @description 抓的是哪个服务（剖析记下的服务命名空间；页面「看剖析」按它去服务详情）；过期时为空串 */
+                namespace: string;
+                /** @description 服务的链路名；过期时为空串 */
+                service: string;
+                /** @description 服务的环境（空串 = 没报环境）；加环境之前抓的不知道，不给 */
+                environment?: string;
                 /** @description 那一句结论（含函数名）；看的人没有 profiles.read 时为 null 且 locked */
                 note: components["schemas"]["ProfileNote"] | null;
                 locked: boolean;
@@ -7899,6 +7905,10 @@ export interface components {
             profileKind?: "cpu" | "heap" | "goroutine";
             /** @description capture_profile：CPU 剖析的秒数（别的种类为 0） */
             seconds?: number;
+            /** @description capture_profile：服务的命名空间（链路里的，可能与 K8s 落点不同；target 是服务背后的 K8s 工作负载）。不带的是加这一项之前建的方案，那时 target.namespace 记的是服务的命名空间 */
+            serviceNamespace?: string;
+            /** @description capture_profile：服务的环境（空串 = 没报环境）；不带 = 不分环境（以前建的方案都是这样） */
+            environment?: string;
         };
         LaneEvidence: {
             /** @description 调查对这一环有结论、但把握低于门槛：why 用规则那句，调查的话只在调查卡里看；其余为 null */

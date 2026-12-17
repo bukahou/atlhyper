@@ -3,6 +3,7 @@
 package model
 
 import (
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"errors"
 	"fmt"
 	"slices"
@@ -187,11 +188,29 @@ type PlanChange struct {
 	Image     string            `json:"image,omitempty" jsonschema:"update_image 必填：新镜像"`
 	Requests  map[string]string `json:"requests,omitempty" jsonschema:"set_resources：改成的 requests（只写要改的项，键是 cpu / memory，值是 K8s 数量写法如 512Mi）"`
 	Limits    map[string]string `json:"limits,omitempty" jsonschema:"set_resources：改成的 limits（只写要改的项，cpu / memory）"`
-	// 以下四项只有 capture_profile 用（交报告工具不提供，见 enricher）：服务的链路名、抓哪个 Pod（空 = 批准时再选）、剖析种类与秒数
+	// 以下几项只有 capture_profile 用（CaptureProfileFields，交报告工具不提供，见 enricher）：服务的链路名、抓哪个 Pod（空 = 批准时再选）、
+	// 剖析种类与秒数、服务的命名空间与环境。capture_profile 的 Target 是服务背后的 K8s 工作负载（命名空间是 K8s 落点）；
+	// 不带 serviceNamespace 的是加这一项之前建的方案，那时 Target.Namespace 记的是服务的命名空间（ProfileService 照此读）
 	Service     string `json:"service,omitempty"`
 	Pod         string `json:"pod,omitempty"`
 	ProfileKind string `json:"profileKind,omitempty"`
 	Seconds     int    `json:"seconds,omitempty"`
+	// ServiceNamespace 服务的命名空间（链路里的，可能与 K8s 落点不同；空串 = 服务没报命名空间）
+	ServiceNamespace *string `json:"serviceNamespace,omitempty"`
+	// Environment 服务的环境（空串 = 没报环境）；不带 = 不分环境（以前建的方案都是这样）
+	Environment *string `json:"environment,omitempty"`
+}
+
+// CaptureProfileFields 只有 capture_profile 用的几项（JSON 名）：别的改动不许带，交报告工具不给模型
+var CaptureProfileFields = []string{"service", "pod", "profileKind", "seconds", "serviceNamespace", "environment"}
+
+// ProfileService capture_profile 抓的是哪个服务：服务的命名空间与环境（nil = 不分环境）。
+// 加 serviceNamespace 之前建的方案按 Target.Namespace（那时记的就是服务的命名空间）
+func (c PlanChange) ProfileService() (namespace string, env *string) {
+	if c.ServiceNamespace != nil {
+		return *c.ServiceNamespace, c.Environment
+	}
+	return c.Target.Namespace, c.Environment
 }
 
 // Validate 按 kind 校验，返回第一处问题（各处见 Problems）；参数校验与 Agent 执行前用的是同一套（model_v3/command）
@@ -266,7 +285,13 @@ func (c PlanChange) IsReadOnly() bool { return c.Kind == ChangeCaptureProfile }
 // 抓剖析用服务的实体键：它不改对象，不该与改同一工作负载的方案互斥（同一对象同时只能一个方案在执行 / 观察）
 func (c PlanChange) EntityKey() string {
 	if c.Kind == ChangeCaptureProfile {
-		return c.Target.Namespace + "/service/" + c.Service
+		// 服务实体键（与事件里这个服务同一个键；带环境时环境进名字段）。以前建的方案（没有服务命名空间与环境）与以前逐字相同
+		ns, env := c.ProfileService()
+		e := ""
+		if env != nil {
+			e = *env
+		}
+		return aiops.ServiceKey(ns, c.Service, e)
 	}
 	return c.Target.Namespace + "/" + lowerKind(c.Target.Kind) + "/" + c.Target.Name
 }
@@ -414,6 +439,11 @@ type PlanProfileResult struct {
 	CapturedAt string `json:"capturedAt"`
 	Kind       string `json:"kind"`
 	Pod        string `json:"pod"`
+	// Namespace / Service / Environment 抓的是哪个服务（剖析记下的服务身份；页面「看剖析」按它去服务详情）；过期时为空，
+	// 环境不知道（加环境之前抓的）时不给
+	Namespace   string  `json:"namespace"`
+	Service     string  `json:"service"`
+	Environment *string `json:"environment,omitempty"`
 	// Note 那一句结论（含函数名，属内容级）：看的人没有 profiles.read 时为 null 且 Locked
 	Note   *ProfileNote `json:"note"`
 	Locked bool         `json:"locked"`
