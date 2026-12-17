@@ -424,6 +424,8 @@ type SubjectRisk struct {
 	RFinal     float64       // = Lead.RFinal
 	Lead       *EntityRisk   // 风险最高的成员
 	Members    []*EntityRisk // RFinal > 0 的成员，按风险从高到低（含 Lead）
+	// Evidence 这一轮有没有新证据撑着的那一份；nil = 证据全部是新的（见 SubjectEvidence）
+	Evidence *SubjectEvidence
 }
 
 // TransitionKind 事件变化的种类

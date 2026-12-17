@@ -117,21 +117,27 @@ func matchExitCondition(entry *aiops.StateMachineEntry, rFinal float64, now time
 	return nil
 }
 
-// evaluateSubject 评估单个主体：先看状态转换，没有转换再看严重度是否升档
+// evaluateSubject 评估单个主体：先看状态转换，没有转换再看严重度是否升档。
+// 抬升类的出口（开立、升级、复发）只有旧读数撑着时，这一轮暂停：不推进、不清零、不升档（保留上一个已确认的状态）
 func (sm *StateMachine) evaluateSubject(
 	ctx context.Context,
 	entry *aiops.StateMachineEntry,
 	risk *aiops.SubjectRisk,
 	now time.Time,
 ) {
-	if entry.IncidentID != "" && risk.RFinal > entry.PeakRisk {
-		entry.PeakRisk = risk.RFinal
+	cond := matchExitCondition(entry, risk.RFinal, now)
+	if cond != nil && !raiseSupported(entry, cond, risk, now) {
+		return
+	}
+
+	basis := risk.BasisRFinal()
+	if entry.IncidentID != "" && basis > entry.PeakRisk {
+		entry.PeakRisk = basis
 	}
 	if entry.IncidentID != "" && (entry.CurrentState == aiops.StateWarning || entry.CurrentState == aiops.StateIncident) {
 		followRoot(entry, risk, now)
 	}
 
-	cond := matchExitCondition(entry, risk.RFinal, now)
 	if cond == nil {
 		entry.ConditionMetSince, entry.ConditionTarget = 0, ""
 	} else {
@@ -152,6 +158,16 @@ func (sm *StateMachine) evaluateSubject(
 			sm.emit(ctx, aiops.TransitionSeverityRaised, entry, entry.CurrentState, risk, now, func(t *aiops.IncidentTransition) { t.PreviousSeverity = before })
 		}
 	}
+}
+
+// raiseSupported 抬升类的出口（通往警告、事件中）只按这一轮新证据算的风险也满足时才算数；
+// 回落（通往恢复观察）按全部读数判：沿用的读数带的是上一次的判定
+func raiseSupported(entry *aiops.StateMachineEntry, cond *exitCondition, risk *aiops.SubjectRisk, now time.Time) bool {
+	if cond.to == aiops.StateRecovery || risk.Evidence == nil {
+		return true
+	}
+	fresh := matchExitCondition(entry, risk.Evidence.FreshRFinal, now)
+	return fresh != nil && fresh.to == cond.to
 }
 
 // transition 执行状态转换并发出对应的事件变化
@@ -193,7 +209,7 @@ func (sm *StateMachine) transition(
 		if !reopen {
 			entry.IncidentID = sm.newIncidentID(now)
 		}
-		entry.PeakRisk = risk.RFinal
+		entry.PeakRisk = risk.BasisRFinal()
 		entry.Severity = ""
 		entry.ReachedIncident = false
 		entry.Recurrence = 0
@@ -260,9 +276,9 @@ func reopensAfterRecovery(entry *aiops.StateMachineEntry, onset int64) bool {
 	return !model.SameIncidentAfterRecovery(time.Unix(entry.RecoveryStartedAt, 0), time.Unix(onset, 0))
 }
 
-// raiseSeverity 本轮风险对应的严重度高于已记录的峰值时升档，返回是否升了
+// raiseSeverity 本轮风险（只按新证据算的那一份）对应的严重度高于已记录的峰值时升档，返回是否升了
 func raiseSeverity(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk) bool {
-	current := aiops.SeverityFromRisk(risk.RFinal)
+	current := aiops.SeverityFromRisk(risk.BasisRFinal())
 	if severity.Rank(current) <= severity.Rank(entry.Severity) {
 		return false
 	}

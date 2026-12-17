@@ -18,6 +18,7 @@ type Scorer struct {
 	entityMap    map[string]map[string]*aiops.EntityRisk // clusterID -> entityKey -> EntityRisk
 	propagations map[string][]*aiops.PropagationPath     // clusterID -> propagation paths
 	firstAnomaly map[string]map[string]int64             // clusterID -> entityKey -> 首次异常时间（各集群各自计时）
+	calculatedAt map[string]int64                        // clusterID -> 最近一次 Calculate 用的时刻（FreshFinalRisks 沿用它）
 	now          func() time.Time                        // 时序权重用的时钟；测试可换
 }
 
@@ -32,6 +33,7 @@ func NewScorer(config *RiskConfig) *Scorer {
 		entityMap:    make(map[string]map[string]*aiops.EntityRisk),
 		propagations: make(map[string][]*aiops.PropagationPath),
 		firstAnomaly: make(map[string]map[string]int64),
+		calculatedAt: make(map[string]int64),
 		now:          time.Now,
 	}
 }
@@ -54,6 +56,7 @@ func (s *Scorer) Calculate(
 	defer s.mu.Unlock()
 
 	now := s.now().Unix()
+	s.calculatedAt[clusterID] = now
 
 	// 更新本集群的首次异常时间记录
 	firstAnomaly := s.updateFirstAnomalyTimes(clusterID, anomalies, now)
@@ -78,6 +81,28 @@ func (s *Scorer) Calculate(
 	s.results[clusterID] = clusterRisk
 
 	return clusterRisk
+}
+
+// FreshFinalRisks 只用 keep 留下的异常重算一遍各实体传播后的风险（与最近一次 Calculate 同一份配置、同一份首次异常时刻、同一个时刻），
+// 不改评分器里的任何记录。用来算「只按这一轮新证据」的风险：没有新证据的那几项拿掉后，传给依赖方的那一份也随之拿掉
+func (s *Scorer) FreshFinalRisks(
+	clusterID string,
+	graph *aiops.DependencyGraph,
+	anomalies []*aiops.AnomalyResult,
+	keep func(*aiops.AnomalyResult) bool,
+) map[string]float64 {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	kept := make([]*aiops.AnomalyResult, 0, len(anomalies))
+	for _, a := range anomalies {
+		if keep(a) {
+			kept = append(kept, a)
+		}
+	}
+	localRisks := ComputeLocalRisks(kept, s.config)
+	weightedRisks := ApplyTemporalWeights(localRisks, s.firstAnomaly[clusterID], s.calculatedAt[clusterID], s.config.TemporalTimeConstant)
+	finalRisks, _ := Propagate(graph, weightedRisks, s.config.SelfWeight)
+	return finalRisks
 }
 
 // GetClusterRisk 获取集群风险

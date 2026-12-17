@@ -1,6 +1,8 @@
 package core
 
 import (
+	"slices"
+
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/model_v3/cluster"
 )
@@ -23,19 +25,40 @@ func repeatedServiceKeys(otel *cluster.OTelSnapshot) map[string]bool {
 	return keys
 }
 
-// withoutRepeatedEvidence 交给状态机的那一份：服务统计是重复读数的服务主体放空位（nil = 主体还在、这一轮没有新证据），
-// 状态机对它不推进、不当恢复、也不按对象已删除处理；等下一次读到新请求再判。
-// 风险本身照常算、照常给页面（沿用的判定与上一次相同），这里只挡住状态机。原 map 不改
-func withoutRepeatedEvidence(subjectRisks map[string]*aiops.SubjectRisk, repeated map[string]bool) map[string]*aiops.SubjectRisk {
+// freshRisks 只按这一轮新证据算的各实体风险：同一批请求再读到的服务统计（沿用上一次的判定）不算新证据，
+// 拿掉之后重算一遍（传给依赖方的那一份一起拿掉）；同一服务的日志、运行时等其他来源照算。
+// 这一轮的异常全是新证据时返回 nil（与全部风险相同）
+func (e *engine) freshRisks(clusterID string, graph *aiops.DependencyGraph, results []*aiops.AnomalyResult, otel *cluster.OTelSnapshot) map[string]float64 {
+	repeated := repeatedServiceKeys(otel)
 	if len(repeated) == 0 {
-		return subjectRisks
+		return nil
 	}
-	out := make(map[string]*aiops.SubjectRisk, len(subjectRisks))
-	for key, risk := range subjectRisks {
-		if repeated[key] {
-			risk = nil
+	notNew := func(a *aiops.AnomalyResult) bool {
+		return a.IsAnomaly && repeated[a.EntityKey] && aiops.IsAPMServiceMetric(a.MetricName)
+	}
+	if !slices.ContainsFunc(results, notNew) {
+		return nil
+	}
+	return e.scorer.FreshFinalRisks(clusterID, graph, results, func(a *aiops.AnomalyResult) bool { return !notNew(a) })
+}
+
+// attachEvidence 给各主体挂上只按新证据算的风险（主体的风险取成员里最高的，与 AggregateBySubject 同一口径）；
+// fresh 为 nil 时不挂：证据全部是新的
+func attachEvidence(subjectRisks map[string]*aiops.SubjectRisk, subjects map[string]string, fresh map[string]float64) {
+	if fresh == nil {
+		return
+	}
+	bySubject := make(map[string]float64, len(subjectRisks))
+	for entityKey, r := range fresh {
+		subjectKey, ok := subjects[entityKey]
+		if !ok {
+			subjectKey = entityKey
 		}
-		out[key] = risk
+		bySubject[subjectKey] = max(bySubject[subjectKey], r)
 	}
-	return out
+	for key, sr := range subjectRisks {
+		if sr != nil {
+			sr.Evidence = &aiops.SubjectEvidence{FreshRFinal: min(bySubject[key], sr.RFinal)}
+		}
+	}
 }

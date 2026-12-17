@@ -225,23 +225,27 @@ func (e *engine) OnSnapshot(clusterID string) {
 
 		// 4. 状态机评估（以主体为单位）；出事的节点直接给风险（不经评分，免得传给节点上所有的 Pod）
 		if e.sm != nil {
-			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), e.observeNodeDowns(clusterID, snap, time.Now()))
+			fresh := e.freshRisks(clusterID, graph, results, otel)
+			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), fresh, e.observeNodeDowns(clusterID, snap, time.Now()))
 		}
 	}
 }
 
 // evaluateSubjects 把实体风险按主体聚合后交给状态机。
 // 风险计算、基线、依赖图仍以实体为单位；只有状态机与事件以主体为单位。
+// fresh 是只按这一轮新证据算的实体风险（nil = 全部是新的），挂在各主体上交给状态机做抬升类的判断
 func (e *engine) evaluateSubjects(
 	clusterID string,
 	snap *cluster.ClusterSnapshot,
 	entityRisks map[string]*aiops.EntityRisk,
+	fresh map[string]float64,
 	downs []nodedown.Episode,
 ) {
 	subjects := subject.ResolveSubjects(snap)
 	subjectRisks := subject.AggregateBySubject(entityRisks, subjects)
+	attachEvidence(subjectRisks, subjects, fresh)
 	overlayNodeDowns(subjectRisks, snap, downs)
-	e.sm.Evaluate(e.bgCtx, clusterID, withoutRepeatedEvidence(subjectRisks, repeatedServiceKeys(snap.OTel)))
+	e.sm.Evaluate(e.bgCtx, clusterID, subjectRisks)
 	now := time.Now()
 	e.recordActiveSignals(clusterID, subjectRisks, now)
 	round := e.updateLinks(clusterID, subjects, now)
