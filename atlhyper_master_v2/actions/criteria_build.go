@@ -68,27 +68,28 @@ func (s *PlanService) criteriaFor(ctx context.Context, p *model.ActionPlan, snap
 	if err != nil {
 		return nil, "", fmt.Errorf("读事件 %s 的信号: %w", p.IncidentID, err)
 	}
-	var traced []string
+	var traced []cluster.TracedIdentity // 改动对象（K8s 命名空间里的工作负载）背后的链路服务，按 K8s 落点反查
 	if snap != nil {
-		traced = snap.TracedNamesOf(p.Change.Target.Namespace, p.Change.Target.Kind, p.Change.Target.Name)
+		traced = snap.TracedIdentitiesOf(p.Change.Target.Namespace, p.Change.Target.Kind, p.Change.Target.Name)
 	}
 	type want struct{ latency, errors bool }
-	wants := map[string]*want{} // 对象对应的链路服务名 → 出过哪类信号
+	wants := map[int]*want{} // traced 的下标 → 出过哪类信号
 	sawServiceSignal := false
 	for _, sig := range signals {
-		ns, typ, name := aiops.SplitEntityKey(sig.EntityKey)
+		id, ok := aiops.ParseServiceKey(sig.EntityKey)
 		isLatency, isErrors := slices.Contains(latencySignals, sig.Metric), slices.Contains(errorRateSignals, sig.Metric)
-		if typ != "service" || (!isLatency && !isErrors) {
+		if !ok || (!isLatency && !isErrors) {
 			continue
 		}
 		sawServiceSignal = true
-		if ns != p.Change.Target.Namespace || !slices.Contains(traced, name) {
+		i := slices.IndexFunc(traced, func(t cluster.TracedIdentity) bool { return sameService(t, id) })
+		if i < 0 {
 			continue
 		}
-		w := wants[name]
+		w := wants[i]
 		if w == nil {
 			w = &want{}
-			wants[name] = w
+			wants[i] = w
 		}
 		w.latency, w.errors = w.latency || isLatency, w.errors || isErrors
 	}
@@ -99,12 +100,12 @@ func (s *PlanService) criteriaFor(ctx context.Context, p *model.ActionPlan, snap
 		return out, "", nil
 	}
 	note := ""
-	for _, name := range traced {
-		w := wants[name]
+	for i, t := range traced {
+		w := wants[i]
 		if w == nil {
 			continue
 		}
-		entity := serviceKeyIn(snap, p.Change.Target.Namespace, name)
+		entity := tracedServiceKey(snap, t, p.Change.Target.Namespace)
 		for _, m := range []struct {
 			on               bool
 			criterion, state string
@@ -118,7 +119,7 @@ func (s *PlanService) criteriaFor(ctx context.Context, p *model.ActionPlan, snap
 				continue
 			}
 			out = append(out, model.PlanCriterion{Metric: m.criterion, EntityKey: entity, Op: "lte", Value: upper, Source: model.CriterionSourceIncident,
-				Service: name, Baseline: base, MinSamples: minServiceSamples})
+				Service: t.Name, Baseline: base, MinSamples: minServiceSamples})
 		}
 	}
 	return out, note, nil
@@ -187,10 +188,17 @@ func countTerminations(snap *cluster.ClusterSnapshot, t model.PlanTarget, since 
 	return n
 }
 
-// serviceKeyIn 服务实体键：环境按快照的服务清单认（这一轮只有一个环境时就是它，否则不带环境）
-func serviceKeyIn(snap *cluster.ClusterSnapshot, namespace, name string) string {
-	if snap == nil {
-		return aiops.ServiceKey(namespace, name, "")
+// sameService 信号的服务实体是不是这个链路服务：命名空间与服务名相同，环境两边都知道时也相同
+// （环境进键之前开的事件的信号不带环境，认这个命名空间与服务名的各环境）
+func sameService(t cluster.TracedIdentity, id aiops.ServiceID) bool {
+	return t.Namespace == id.Namespace && t.Name == id.Name && (t.Env == "" || id.Env == "" || t.Env == id.Env)
+}
+
+// tracedServiceKey 链路服务的实体键（与引擎并实体同一条，见 ServiceKeyIndex.K8sServiceKey）：反查认出了环境就用它；
+// 否则按快照的服务清单认（这一轮只有一个环境时就是它，几个时按 K8s 落点认，认不准时不带环境）
+func tracedServiceKey(snap *cluster.ClusterSnapshot, t cluster.TracedIdentity, k8sNamespace string) string {
+	if t.Env != "" {
+		return aiops.ServiceKey(t.Namespace, t.Name, t.Env)
 	}
-	return aiops.ServiceKeyIndexOf(snap.OTel).Key(namespace, name)
+	return aiops.ServiceKeyIndexOf(snap.OTel).ResolveAt(t.Namespace, t.Name, k8sNamespace).Key()
 }

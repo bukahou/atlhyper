@@ -107,7 +107,7 @@ func (c *Comparer) ServiceReleases(ctx context.Context, clusterID, namespace, na
 			}
 			r.Compare = c.compare(ctx, clusterID, namespace, name, at, now)
 			if r.Compare.Status == model.ReleaseCompareOK {
-				usual, recorded := usualAtRelease(it.Detail, name, snap.TracedName(namespace, name))
+				usual, recorded := usualAtRelease(it.Detail, name, tracedNameOf(snap, namespace, name))
 				r.Compare.Verdict = verdictOf(r.Compare.After, usual, recorded)
 			}
 		}
@@ -228,4 +228,13 @@ func verdictOf(after *model.ReleaseWindow, usual map[string]model.ReleaseUsualRa
 		v.Status = model.ReleaseVerdictNoBaseline
 	}
 	return v
+}
+
+// tracedNameOf 这个服务在链路里的名字：问的是 K8s Service 名时按 K8s 落点反查（TracedIdentityOf），认不出时原样。
+// 发布时记下的平时范围按链路名分，问的名字对不上时用它再找一次
+func tracedNameOf(snap *cluster.ClusterSnapshot, namespace, name string) string {
+	if id, ok := snap.TracedIdentityOf(namespace, name); ok {
+		return id.Name
+	}
+	return name
 }

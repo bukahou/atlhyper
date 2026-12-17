@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"slices"
 	"sort"
 
 	model_v3 "AtlHyper/model_v3"
@@ -197,16 +198,6 @@ func (s *ClusterSnapshot) SameService(namespace, a, b string) bool {
 	return ka != "" && ka == s.ResolveService(namespace, b).WorkloadKey()
 }
 
-// TracedName 这个服务在链路里的名字：链路里有同名的、或都对不上时原样返回；
-// 链路里的某个服务与它按对应规则是同一个服务时给那个链路名（几个都对得上时按 tracedIndex.pick 挑）。
-// 服务页、SLO「看 <服务>」按它指向带链路数据的那一页；AIOps 引擎按它把 K8s Service 的实体并到链路名的实体上
-func (s *ClusterSnapshot) TracedName(namespace, name string) string {
-	if traced, ok := s.TracedService(namespace, name); ok {
-		return traced
-	}
-	return name
-}
-
 // TracedService 这个服务有没有链路数据、链路里叫什么（规则见 TracedIdentityOf）；对不上任何链路里的服务时 ok = false。
 // SLO 入口的 5xx 按时间的分布据此决定能不能带着时间段跳到错误页、链路页
 func (s *ClusterSnapshot) TracedService(namespace, name string) (traced string, ok bool) {
@@ -346,35 +337,32 @@ func pickTraced(cands []tracedPlacement) TracedIdentity {
 	return id
 }
 
-// TracedNamesOf 这个工作负载在链路里的服务名（对应规则的反向：按 ResolveService 认到它的那些链路名，排好序）；认不出时为空。
-// 方案按它找改动对象的服务指标
-func (s *ClusterSnapshot) TracedNamesOf(namespace, kind, workload string) []string {
+// TracedIdentitiesOf 这个工作负载（K8s 命名空间、类型、名字）在链路里是哪些服务：对应规则的反向，按 K8s 落点——
+// 链路服务（tracedPlacements 列的）按对应规则落在这个 K8s 命名空间、这个工作负载上的；服务的命名空间可以与 K8s 命名空间不同。
+// 同一个（命名空间，服务名）有几个环境时合成一个、环境为空（认不准，与 TracedIdentityOf 同一条）；按命名空间、服务名排序；认不出时为空。
+// 方案按它找改动对象的服务指标，发布时按它记下背后各服务平时的范围
+func (s *ClusterSnapshot) TracedIdentitiesOf(k8sNamespace, kind, workload string) []TracedIdentity {
 	want := ServiceTarget{Kind: kind, Workload: workload}.WorkloadKey()
-	var out []string
-	for name, k := range s.indexTraced(namespace, s.tracedRecency(namespace)).workload {
-		if k == want {
-			out = append(out, name)
+	var out []TracedIdentity
+	for _, p := range s.tracedPlacements() {
+		if p.k8sNs != k8sNamespace || p.workload != want {
+			continue
+		}
+		i := slices.IndexFunc(out, func(id TracedIdentity) bool { return id.Namespace == p.id.Namespace && id.Name == p.id.Name })
+		switch {
+		case i < 0:
+			out = append(out, p.id)
+		case out[i].Env != p.id.Env:
+			out[i].Env = ""
 		}
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Namespace != out[j].Namespace {
+			return out[i].Namespace < out[j].Namespace
+		}
+		return out[i].Name < out[j].Name
+	})
 	return out
-}
-
-// tracedIndex 一个命名空间里链路的服务名：最近见过没有，以及各自按对应规则认到的工作负载
-type tracedIndex struct {
-	recent   map[string]bool   // 链路名 → 最近 7 天见过没有（在最近的服务列表里的算见过）
-	workload map[string]string // 链路名 → 认到的工作负载（类型/名字）；认不出的不列
-}
-
-// indexTraced 给 tracedRecency 列出的每个链路名认出工作负载
-func (s *ClusterSnapshot) indexTraced(namespace string, recent map[string]bool) tracedIndex {
-	idx := tracedIndex{recent: recent, workload: map[string]string{}}
-	for name := range recent {
-		if k := s.ResolveService(namespace, name).WorkloadKey(); k != "" {
-			idx.workload[name] = k
-		}
-	}
-	return idx
 }
 
 // tracedRecency 这个命名空间里链路的服务名（最近的服务列表，加上 Agent 与 Master 记下的对应里的）→ 最近 7 天见过没有
@@ -396,21 +384,6 @@ func (s *ClusterSnapshot) tracedRecency(namespace string) map[string]bool {
 		}
 	}
 	return out
-}
-
-// pick 认到这个工作负载的链路名里挑一个：最近 7 天见过的优先（改名前的旧名字不会一直占着），再按字母序取第一个
-// （几个名字同时在用时结果稳定，不随谁更晚来回换）；没有为空串
-func (idx tracedIndex) pick(workloadKey string) string {
-	best := ""
-	for name, k := range idx.workload {
-		if k != workloadKey {
-			continue
-		}
-		if best == "" || idx.recent[name] && !idx.recent[best] || idx.recent[name] == idx.recent[best] && name < best {
-			best = name
-		}
-	}
-	return best
 }
 
 // BackendKeysOf 路由里这个服务可能写成的后端（namespace/K8s Service 名，与 HostRoute.Backends 同一格式），排序：

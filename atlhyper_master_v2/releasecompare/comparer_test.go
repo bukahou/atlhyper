@@ -227,3 +227,33 @@ type snapOf struct{ snap *cluster.ClusterSnapshot }
 func (s snapOf) GetSnapshot(context.Context, string) (*cluster.ClusterSnapshot, error) {
 	return s.snap, nil
 }
+
+// 记下的范围按什么取：fakeRangesBy 记下每次问的（命名空间，服务名，环境）
+type fakeRangesBy struct{ asked *[]string }
+
+func (f fakeRangesBy) ServiceUsualRanges(_ context.Context, _, namespace, name string, env *string) ([]model.ServiceMetricRange, error) {
+	e := "<nil>"
+	if env != nil {
+		e = *env
+	}
+	*f.asked = append(*f.asked, namespace+"/"+name+"@"+e)
+	return []model.ServiceMetricRange{{Metric: "apm_error_rate", Unit: "pct", High: 1}}, nil
+}
+
+// 服务的命名空间（shop）与工作负载的 K8s 命名空间（shop-dev）不同：按 K8s 落点认出背后的服务，按它的命名空间与环境取范围；
+// 记下的仍按服务名分（发布对比按服务名读）
+func TestUsualAtRelease_ServiceNamespaceDiffers(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Name: "web", Namespace: "shop-dev"}}}}
+	snap.Pods = []cluster.Pod{{Summary: cluster.PodSummary{Name: "web-1", Namespace: "shop-dev", OwnerKind: "ReplicaSet", OwnerName: "web-abc"}}}
+	snap.ReplicaSets = []cluster.ReplicaSet{{}}
+	snap.ReplicaSets[0].Name, snap.ReplicaSets[0].Namespace, snap.ReplicaSets[0].OwnerKind, snap.ReplicaSets[0].OwnerName = "web-abc", "shop-dev", "Deployment", "web"
+	snap.OTel = &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "web", Namespace: "shop", Environment: "dev", K8sNamespace: "shop-dev", WorkloadKind: "Deployment", WorkloadName: "web"}}}
+	var asked []string
+	got := NewReleaseBaselines(snapOf{snap}, fakeRangesBy{&asked}).UsualAtRelease(context.Background(), "c1", "shop-dev/deployment/web")
+	if len(asked) != 1 || asked[0] != "shop/web@dev" {
+		t.Errorf("按服务的命名空间与环境取：%v", asked)
+	}
+	if _, ok := got["web"]; !ok || len(got) != 1 {
+		t.Errorf("按服务名记下：%+v", got)
+	}
+}

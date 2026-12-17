@@ -36,12 +36,22 @@ func serviceEntityKey(snap *cluster.ClusterSnapshot, namespace, name string, env
 	return serviceKeyWith(snap, serviceKeyIndexOf(snap), namespace, name, env)
 }
 
+// serviceKeyWith 见 serviceEntityKey：K8s Service 名按 K8s 落点反查成链路里的服务身份（服务的命名空间可以与 K8s 命名空间不同，
+// 与引擎并实体的 ServiceKeyIndex.K8sServiceKey 同一条：反查认出了环境就用它，否则按这一轮的环境、几个时按 K8s 落点认）；
+// 本来就是链路服务的（反查回它自己）照旧按这一轮的环境认
 func serviceKeyWith(snap *cluster.ClusterSnapshot, keys *aiops.ServiceKeyIndex, namespace, name string, env *string) string {
+	names := aiops.ServiceEntityNames{}
 	if snap != nil {
-		name = snap.TracedName(namespace, name)
+		if id, ok := snap.TracedIdentityOf(namespace, name); ok && (id.Namespace != namespace || id.Name != name) {
+			names[namespace+"/"+name] = id
+		}
 	}
 	if env != nil {
-		return aiops.ServiceKey(namespace, name, *env)
+		id := names.IdentityOf(namespace, name)
+		return aiops.ServiceKey(id.Namespace, id.Name, *env)
 	}
-	return keys.Key(namespace, name)
+	if len(names) == 0 {
+		return keys.Key(namespace, name)
+	}
+	return keys.K8sServiceKey(names, namespace, name)
 }

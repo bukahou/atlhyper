@@ -95,16 +95,20 @@ func (s *ClusterSnapshot) ResolvePeer(caller PeerCaller, peerService, host strin
 	return PeerTarget{}, false
 }
 
-// ServiceAt K8s Service（K8s 命名空间、名字）背后的服务身份：链路名按对应规则（TracedName）；
-// 服务清单里带这个 K8s 落点、这个链路名的行只有一个（命名空间，环境）时就是它——服务命名空间与 K8s 命名空间不同也认得出；
-// 旧版 Agent 不带 K8s 落点时，按服务命名空间 = K8s 命名空间找；都认不准时命名空间取 K8s 命名空间、环境为空
+// ServiceAt K8s Service（K8s 命名空间、名字）背后的服务身份：命名空间与链路名按 K8s 落点反查（TracedIdentityOf，
+// 服务命名空间与 K8s 命名空间不同也认得出）；服务清单里带这个 K8s 落点、这个链路名的行只有一个（命名空间，环境）时就是它；
+// 几行时命名空间取它们共同的（不同时取反查到的）、环境为空；一行都没有（闲下来、旧版 Agent 不带 K8s 落点）时环境按
+// 服务清单里这个服务只有一个环境时认。反查不到时命名空间取 K8s 命名空间、名字原样
 func (s *ClusterSnapshot) ServiceAt(k8sNamespace, k8sName string) PeerTarget {
-	traced := s.TracedName(k8sNamespace, k8sName)
+	id, ok := s.TracedIdentityOf(k8sNamespace, k8sName)
+	if !ok {
+		id = TracedIdentity{Namespace: k8sNamespace, Name: k8sName}
+	}
 	if s.OTel != nil {
 		var hit []PeerTarget
 		for i := range s.OTel.APMServices {
 			a := &s.OTel.APMServices[i]
-			if a.Name == traced && a.K8sNamespace == k8sNamespace {
+			if a.Name == id.Name && a.K8sNamespace == k8sNamespace {
 				hit = appendPeer(hit, PeerTarget{Namespace: a.Namespace, Name: a.Name, Env: a.Environment})
 			}
 		}
@@ -112,10 +116,18 @@ func (s *ClusterSnapshot) ServiceAt(k8sNamespace, k8sName string) PeerTarget {
 			return hit[0]
 		}
 		if len(hit) == 0 {
-			return PeerTarget{Namespace: k8sNamespace, Name: traced, Env: s.onlyEnv(k8sNamespace, traced)}
+			return PeerTarget{Namespace: id.Namespace, Name: id.Name, Env: s.onlyEnv(id.Namespace, id.Name)}
 		}
+		ns := hit[0].Namespace
+		for _, h := range hit[1:] {
+			if h.Namespace != ns {
+				ns = id.Namespace
+				break
+			}
+		}
+		return PeerTarget{Namespace: ns, Name: id.Name}
 	}
-	return PeerTarget{Namespace: k8sNamespace, Name: traced}
+	return PeerTarget{Namespace: id.Namespace, Name: id.Name}
 }
 
 func appendPeer(list []PeerTarget, t PeerTarget) []PeerTarget {

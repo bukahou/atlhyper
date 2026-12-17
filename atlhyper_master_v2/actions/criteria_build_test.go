@@ -174,3 +174,43 @@ func TestServiceOfCriterion(t *testing.T) {
 		t.Errorf("没有键：按方案目标的命名空间：%q %v", ns, env)
 	}
 }
+
+// 服务的命名空间（shop）与改动对象所在的 K8s 命名空间（data）不同：按 K8s 落点认出改动对象背后的链路服务
+// （命名空间、服务名、环境），条件盯的是带环境的那个服务实体，观察时按它的命名空间与环境现查
+func TestCriteriaFor_ServiceNamespaceDiffers(t *testing.T) {
+	start := time.Date(2026, 12, 4, 11, 40, 0, 0, time.UTC)
+	key := aiops.ServiceKey("shop", "db-api", "dev")
+	snap := tracedSnap(2, "", time.Time{})
+	snap.OTel = &cluster.OTelSnapshot{APMServices: []apm.APMService{
+		{Namespace: "shop", Name: "db-api", Environment: "dev", K8sNamespace: "data", WorkloadKind: "Deployment", WorkloadName: "db"},
+		{Namespace: "shop", Name: "db-api", Environment: "prod", K8sNamespace: "data-prod", WorkloadKind: "Deployment", WorkloadName: "db"},
+	}}
+	signals := []*database.AIOpsIncidentSignal{
+		{IncidentID: "inc-1", EntityKey: key, Metric: "apm_high_p99_latency"},
+		{IncidentID: "inc-1", EntityKey: aiops.ServiceKey("shop", "db-api", "prod"), Metric: "apm_error_rate"}, // 另一个环境的，不是这个对象背后的
+	}
+	b := &aiops.EntityBaseline{EntityKey: key, States: []*aiops.BaselineState{{EntityKey: key, MetricName: "apm_p99_latency", EMA: 200, Variance: 400, Count: 500}}}
+	h := newHarness(t)
+	h.incidents.started = start
+	h.snaps.snap = snap
+	h.svc.SetCriteriaSources(CriteriaSources{Signals: fakeSignals{"inc-1": signals}, Baselines: fakeBaselines{key: b}, Services: &fakeServiceStats{}})
+	p := h.propose(t, scaleChange(3))
+	c := findCriterion(p, model.CriterionServiceP99)
+	if c == nil || c.EntityKey != key || c.Service != "db-api" || c.Value != 260 {
+		t.Fatalf("盯 shop 里 dev 的 db-api：%+v（%q）", p.Criteria, p.CriteriaNote)
+	}
+	if findCriterion(p, model.CriterionServiceErrorRate) != nil {
+		t.Errorf("prod 的信号不是这个对象背后的服务：%+v", p.Criteria)
+	}
+	if ns, env := serviceOfCriterion(p, *c); ns != "shop" || env == nil || *env != "dev" {
+		t.Errorf("观察时按服务的命名空间与环境现查：%q %v", ns, env)
+	}
+}
+
+// 上线之前建好、正在观察的方案：条件里记的实体键与服务名照旧现查（观察期不再反查，读法与以前相同）
+func TestServiceOfCriterion_PlanFromBefore(t *testing.T) {
+	p := &model.ActionPlan{Change: model.PlanChange{Target: model.PlanTarget{Namespace: "data", Kind: "Deployment", Name: "db"}}}
+	if ns, env := serviceOfCriterion(p, model.PlanCriterion{Metric: model.CriterionServiceP99, EntityKey: svcKey, Service: "db-api"}); ns != "data" || env != nil {
+		t.Errorf("以前建的（不带环境的键）：%q %v", ns, env)
+	}
+}
