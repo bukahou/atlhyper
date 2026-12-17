@@ -34,7 +34,7 @@ func fullCondition(current bool) *model.AlertCondition {
 
 func (f *fakeConditions) List(context.Context, string) (*model.ConditionList, error) {
 	return &model.ConditionList{Conditions: []*model.AlertCondition{fullCondition(true), fullCondition(false)}, Options: model.ConditionOptionsNow(),
-		Services: []model.ConditionServiceOption{{Namespace: "shop", Name: "checkout-dev", Workload: "Deployment/checkout"}}}, f.err
+		Services: []model.ConditionServiceOption{{Namespace: "shop", Name: "checkout-dev", Workload: "Deployment/checkout", Environments: []string{"dev", "prod"}}}}, f.err
 }
 func (f *fakeConditions) Create(_ context.Context, _ model.ConditionInput, actor string) (*model.AlertCondition, error) {
 	f.actor = actor

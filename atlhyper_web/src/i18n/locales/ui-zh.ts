@@ -293,7 +293,7 @@ export const uiZh = {
         disabledToast: "已关闭「{name}」",
         failed: "没保存成功，请重试",
       },
-      target: { service: "服务 {ns}/{name}", podAll: "命名空间 {ns} 里的 Pod", podWorkload: "{ns}/{name} 的 Pod", nodeAll: "所有节点", node: "节点 {name}", host: "域名 {name}", errorGroup: "一种错误 {name}", pvcAll: "命名空间 {ns} 里的存储卷", pvc: "存储卷 {ns}/{name}" },
+      target: { service: "服务 {ns}/{name}", serviceEnv: "服务 {ns}/{name}（{env}）", envUnlabeled: "未标环境", podAll: "命名空间 {ns} 里的 Pod", podWorkload: "{ns}/{name} 的 Pod", nodeAll: "所有节点", node: "节点 {name}", host: "域名 {name}", errorGroup: "一种错误 {name}", pvcAll: "命名空间 {ns} 里的存储卷", pvc: "存储卷 {ns}/{name}" },
       kinds: { service: "服务", pod: "Pod", node: "节点", pvc: "存储卷（PVC）", host: "域名（从外面探测）", error_group: "某一种错误" },
       metrics: {
         "service.error_rate": "错误率",
@@ -326,6 +326,9 @@ export const uiZh = {
         namespace: "命名空间",
         serviceName: "服务名",
         servicePickHint: "可以搜索：选项是最近一小时链路里的服务，后面是它在 K8s 里的工作负载（名字可能不同）；也可以手填",
+        environment: "环境",
+        envAll: "各环境都算",
+        envHint: "这个服务有几个环境：选一个只盯它；不选 = 各环境都算",
         serviceUnknown: "最近一小时的链路里没有 {service}：服务类条件按链路里的服务名读数，名字对不上时一直没有数据。",
         workload: "工作负载",
         workloadHint: "留空 = 命名空间里所有 Pod",

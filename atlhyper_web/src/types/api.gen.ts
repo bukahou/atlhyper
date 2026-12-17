@@ -7279,6 +7279,8 @@ export interface components {
                 name: string;
                 /** @description 背后的工作负载「类型/名字」（K8s 里的名字，可能与链路名不同）；认不出时为空串 */
                 workload: string;
+                /** @description 这个服务有两个以上环境时的环境选项（空串 = 未标环境，排最后）；只有一个环境时为空数组（不用选，页面不出现环境选择） */
+                environments: string[];
             }[];
             options: {
                 metrics: {

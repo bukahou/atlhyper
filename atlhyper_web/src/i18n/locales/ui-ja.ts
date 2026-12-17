@@ -285,7 +285,7 @@ export const uiJa: UiTranslations = {
         disabledToast: "「{name}」をオフにしました",
         failed: "保存できませんでした。もう一度お試しください",
       },
-      target: { service: "サービス {ns}/{name}", podAll: "名前空間 {ns} の Pod", podWorkload: "{ns}/{name} の Pod", nodeAll: "すべてのノード", node: "ノード {name}", host: "ドメイン {name}", errorGroup: "エラー {name}", pvcAll: "名前空間 {ns} のボリューム", pvc: "ボリューム {ns}/{name}" },
+      target: { service: "サービス {ns}/{name}", serviceEnv: "サービス {ns}/{name}（{env}）", envUnlabeled: "環境未設定", podAll: "名前空間 {ns} の Pod", podWorkload: "{ns}/{name} の Pod", nodeAll: "すべてのノード", node: "ノード {name}", host: "ドメイン {name}", errorGroup: "エラー {name}", pvcAll: "名前空間 {ns} のボリューム", pvc: "ボリューム {ns}/{name}" },
       kinds: { service: "サービス", pod: "Pod", node: "ノード", pvc: "ボリューム（PVC）", host: "ドメイン（外部監視）", error_group: "特定のエラー" },
       metrics: {
         "service.error_rate": "エラー率",
@@ -318,6 +318,9 @@ export const uiJa: UiTranslations = {
         namespace: "名前空間",
         serviceName: "サービス名",
         servicePickHint: "検索できます。候補は直近 1 時間のトレースに出てきたサービスで、後ろは K8s のワークロードです（名前が違うことがあります）。手入力もできます",
+        environment: "環境",
+        envAll: "すべての環境",
+        envHint: "このサービスは複数の環境にあります。選ぶとその環境だけを見ます。選ばなければすべての環境が対象です",
         serviceUnknown: "直近 1 時間のトレースに {service} はありません。サービスの条件はトレース上のサービス名で値を読むため、名前が合わないとずっとデータがありません。",
         workload: "ワークロード",
         workloadHint: "空 = 名前空間のすべての Pod",
