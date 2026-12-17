@@ -116,9 +116,14 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		out.SeriesStepSeconds = model.SeriesStepOf(ts) // 同一次查询的曲线桶长相同
 		break
 	}
+	ids := make([]model.ServiceIdentity, len(rows))
 	for i := range rows {
 		out.Items[i] = rows[i].row
 		out.Items[i].IncidentID = roots.idOf(snap, rows[i].row.Namespace, rows[i].row.Name, rowEnv(rows[i].row))
+		ids[i] = model.ServiceIdentity{Name: rows[i].row.Name, Namespace: rows[i].row.Namespace, Environment: rows[i].row.Environment}
+	}
+	for i, by := range model.DistinguishSameNames(ids) {
+		out.Items[i].DistinguishBy = by
 	}
 	for _, g := range groupByWorkload(snap, untracedServices(snap)) {
 		target := snap.ResolveService(g.namespace, g.name)

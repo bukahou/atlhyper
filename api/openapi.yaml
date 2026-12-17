@@ -17090,11 +17090,15 @@ components:
     ServiceRow:
       type: object
       additionalProperties: false
-      required: [name, namespace, environment, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, k8s, series, status, incidentId, alsoServices]
+      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, k8s, series, status, incidentId, alsoServices]
       properties:
         environment:
           type: string
           description: 环境（deployment.environment.name，旧名 deployment.environment）；空串 = 未标环境。同一个服务在几个环境里有数据时列表上是几行；没有链路数据的服务为空串
+        distinguishBy:
+          type: string
+          enum: ['', environment, namespace, both]
+          description: 列表里有同名的服务时这一行靠什么分开（与它同名的里只有它是这个环境 → environment；否则只有它在这个命名空间 → namespace；都分不开 → both）；名字唯一、没有链路数据的为空串
         incidentId:
           type: string
           description: 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串
@@ -17444,11 +17448,15 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, kind, tier, name, namespace, environment, rps, errorPct, p95Ms, status, incidentId, nodeNames, depth]
+            required: [id, kind, tier, name, namespace, environment, distinguishBy, rps, errorPct, p95Ms, status, incidentId, nodeNames, depth]
             properties:
               environment:
                 type: string
                 description: 服务节点的环境（同一个命名空间与服务名几个环境是几个节点，id 各不相同）；空串 = 未标环境，入口与数据库为空串
+              distinguishBy:
+                type: string
+                enum: ['', environment, namespace, both]
+                description: 图上有同名的服务方块时这一块靠什么分开（规则同服务列表的 distinguishBy）；名字唯一、入口与数据库为空串
               depth:
                 type: integer
                 minimum: 0

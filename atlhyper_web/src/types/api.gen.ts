@@ -8271,6 +8271,11 @@ export interface components {
         ServiceRow: {
             /** @description 环境（deployment.environment.name，旧名 deployment.environment）；空串 = 未标环境。同一个服务在几个环境里有数据时列表上是几行；没有链路数据的服务为空串 */
             environment: string;
+            /**
+             * @description 列表里有同名的服务时这一行靠什么分开（与它同名的里只有它是这个环境 → environment；否则只有它在这个命名空间 → namespace；都分不开 → both）；名字唯一、没有链路数据的为空串
+             * @enum {string}
+             */
+            distinguishBy: "" | "environment" | "namespace" | "both";
             /** @description 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串 */
             incidentId: string;
             /** @description 没有链路数据的服务按背后的工作负载并成一行时，同一个工作负载的其它 K8s Service（按名字排）；没有并的、链路里的服务为空数组 */
@@ -8433,6 +8438,11 @@ export interface components {
             nodes: {
                 /** @description 服务节点的环境（同一个命名空间与服务名几个环境是几个节点，id 各不相同）；空串 = 未标环境，入口与数据库为空串 */
                 environment: string;
+                /**
+                 * @description 图上有同名的服务方块时这一块靠什么分开（规则同服务列表的 distinguishBy）；名字唯一、入口与数据库为空串
+                 * @enum {string}
+                 */
+                distinguishBy: "" | "environment" | "namespace" | "both";
                 /** @description 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算；没有业务服务调用它的为 1），最多 4 列；其余层为 0 */
                 depth: number;
                 /** @description 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组 */

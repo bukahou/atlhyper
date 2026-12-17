@@ -169,6 +169,7 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 	}
 	out.Hosts = mapHosts(out.Nodes)
 	setAppDepths(out.Nodes, depthEdges)
+	distinguishServiceNodes(out.Nodes)
 	tierOrder := map[string]int{model.MapTierEntry: 0, model.MapTierEdge: 1, model.MapTierApp: 2, model.MapTierData: 3}
 	sort.SliceStable(out.Nodes, func(i, j int) bool {
 		a, b := out.Nodes[i], out.Nodes[j]
@@ -283,4 +284,17 @@ func envOrUnknown(env string) *string {
 		return nil
 	}
 	return &env
+}
+
+// distinguishServiceNodes 同名的服务方块标上靠什么分开（入口、数据库不参与）
+func distinguishServiceNodes(nodes []model.ServiceMapNode) {
+	ids := make([]model.ServiceIdentity, len(nodes))
+	for i, n := range nodes {
+		if n.Kind == "service" {
+			ids[i] = model.ServiceIdentity{Name: n.Name, Namespace: n.Namespace, Environment: n.Environment}
+		}
+	}
+	for i, by := range model.DistinguishSameNames(ids) {
+		nodes[i].DistinguishBy = by
+	}
 }

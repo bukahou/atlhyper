@@ -61,6 +61,9 @@ func TestServiceList_EnvironmentsCountedSeparately(t *testing.T) {
 	if prod.K8s == nil || prod.K8s.Namespace != "shop-prod" {
 		t.Errorf("prod 的落点：%+v", prod.K8s)
 	}
+	if dev.DistinguishBy != model.DistinguishEnvironment || prod.DistinguishBy != model.DistinguishEnvironment {
+		t.Errorf("同名的两行靠环境分开：dev %q prod %q", dev.DistinguishBy, prod.DistinguishBy)
+	}
 }
 
 // 换键之前开的事件（源头是不带环境的旧键）：这个服务名下的每一行都照样标源头

@@ -27,6 +27,7 @@ export const servicesJa: typeof servicesZh = {
     all: "すべての環境",
     unlabeled: "環境未設定",
     switchLabel: "環境",
+    both: "{namespace} · {env}",
     required: "このサービスは複数の環境でデータがあります。環境を選んでください（環境ごとに分けて集計します）。",
   },
   k8s: {
