@@ -24,6 +24,9 @@ export interface TraceFilter {
 /** 相关性分析的对象：哪个服务（可选到某个操作）、分析失败还是延迟 */
 export interface CorrelationSubject {
   serviceName: string;
+  /** 只看这个命名空间 / 环境的（env 空串 = 未标环境）；不给 = 不分 */
+  namespace?: string;
+  env?: string;
   correlationMode: CorrelationMode;
   operation?: string;
 }
@@ -34,6 +37,8 @@ export interface LogHistogramParams extends TimeRangeParams {
   services?: string[];
   /** 服务所在的命名空间（只接受一个） */
   namespace?: string;
+  /** 只要这个环境的（空串 = 未标环境）；不给 = 全部环境 */
+  env?: string;
   severities?: string[];
   scopes?: string[];
 }

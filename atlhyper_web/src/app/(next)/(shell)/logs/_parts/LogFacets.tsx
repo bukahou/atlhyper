@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * 左侧的分布：级别、服务、命名空间，都来自柱图那份统计（与柱图同一个时间窗、同样的筛选条件）。
- * 点级别、服务或命名空间就按它筛（后端一次只接受一个值）。
+ * 左侧的分布：级别、服务、命名空间、环境，都来自柱图那份统计（与柱图同一个时间窗、同样的筛选条件）。
+ * 点级别、服务、命名空间或环境就按它筛（后端一次只接受一个值）；环境只在有两个以上时列出。
  */
 import type { LogHistogramResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
@@ -34,17 +34,22 @@ export function LogFacets({
   level,
   service,
   namespace,
+  env,
   onLevel,
   onService,
   onNamespace,
+  onEnv,
 }: {
   histogram?: LogHistogramResult;
   level: string;
   service: string;
   namespace: string;
+  /** null = 全部环境，空串 = 未标环境 */
+  env: string | null;
   onLevel: (v: string) => void;
   onService: (v: string) => void;
   onNamespace: (v: string) => void;
+  onEnv: (v: string | null) => void;
 }) {
   const { t } = useI18n();
   const s = t.ui.logs;
@@ -55,6 +60,9 @@ export function LogFacets({
   const svcMax = Math.max(0, ...services.map((x) => x.count));
   const namespaces = histogram?.namespaces ?? [];
   const nsMax = Math.max(0, ...namespaces.map((x) => x.count));
+  const envs = histogram?.environments ?? [];
+  const envMax = Math.max(0, ...envs.map((x) => x.count));
+  const se = t.ui.services.env;
   return (
     <section className="card pad c3 facets">
       <h3>{s.facets.levels}</h3>
@@ -72,6 +80,14 @@ export function LogFacets({
       {namespaces.map((x) => (
         <Facet key={x.namespace} label={x.namespace} count={x.count} max={nsMax} on={namespace === x.namespace} onClick={() => onNamespace(namespace === x.namespace ? "" : x.namespace)} />
       ))}
+      {envs.length > 1 && (
+        <>
+          <h3>{se.switchLabel}</h3>
+          {envs.map((x) => (
+            <Facet key={`env:${x.environment}`} label={x.environment || se.unlabeled} count={x.count} max={envMax} on={env === x.environment} onClick={() => onEnv(env === x.environment ? null : x.environment)} />
+          ))}
+        </>
+      )}
     </section>
   );
 }

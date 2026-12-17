@@ -88,6 +88,7 @@ func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 	q := fmt.Sprintf(`
 		SELECT TraceId, ServiceName,
 		       any(ns) AS namespace,
+		       any(env) AS environment,
 		       argMinIf(agent, Timestamp, op = '%[1]s') AS agentName,
 		       argMin(SpanName, Timestamp) AS entrySpan,
 		       if(countIf(op = '%[1]s') > 0, argMinIf(SpanId, Timestamp, op = '%[1]s'), argMinIf(SpanId, Timestamp, %[2]s)) AS callSpan,
@@ -108,7 +109,7 @@ func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 		FROM (
 			SELECT TraceId, ServiceName, SpanId, SpanName, Timestamp, Duration, StatusCode, SpanAttributes,
 			       %[10]s AS op, %[11]s AS agent, %[12]s AS model, %[13]s AS errType, %[14]s AS finish,
-			       %[15]s AS ns
+			       %[15]s AS ns, %[20]s AS env
 			FROM otel_traces
 			WHERE TraceId IN (SELECT DISTINCT TraceId FROM otel_traces WHERE %[16]s)
 			  AND %[17]s
@@ -126,6 +127,7 @@ func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 		strings.Join(inner, " AND "), strings.Join(outer, " AND "),
 		strings.Join(having, " AND "),
 		toolReturnedSQL(),
+		envExpr(""),
 	)
 	args := append(append(innerArgs, outerArgs...), havingArgs...)
 	return q, args
@@ -140,11 +142,14 @@ func toolReturnedSQL() string {
 	return strings.Join(quoted, ", ")
 }
 
-// genaiUseHaving 按链路聚合之后的条件：同一条链路里问过模型；给了时只要这个命名空间、这种用途（与 Master 认用途的规则一致）
+// genaiUseHaving 按链路聚合之后的条件：同一条链路里问过模型；给了时只要这个命名空间、这个环境、这种用途（与 Master 认用途的规则一致）
 func genaiUseHaving(opts repository.GenAIQueryOptions) ([]string, []any) {
 	having, args := []string{"rounds > 0"}, []any{}
 	if opts.Namespace != "" {
 		having, args = append(having, "namespace = ?"), append(args, opts.Namespace)
+	}
+	if opts.Env != nil {
+		having, args = append(having, "environment = ?"), append(args, *opts.Env)
 	}
 	switch {
 	case opts.Agent != "":
@@ -173,7 +178,7 @@ func (r *genaiRepository) ListCalls(ctx context.Context, opts repository.GenAIQu
 		var rounds, tools, agents, agentsFailed, toolReturned, toolErrors uint64
 		var lastInferStatus string
 		var finishRaw []string
-		if err := rows.Scan(&c.TraceID, &c.Service, &c.Namespace, &c.Agent, &c.EntrySpan, &c.SpanID,
+		if err := rows.Scan(&c.TraceID, &c.Service, &c.Namespace, &c.Environment, &c.Agent, &c.EntrySpan, &c.SpanID,
 			&c.StartedAt, &c.DurationMs, &c.WaitingModelMs, &rounds, &tools,
 			&c.Tokens.Input, &c.Tokens.Output, &c.Tokens.CacheRead, &c.Tokens.CacheCreation, &c.Tokens.Reasoning,
 			&c.Models, &c.ErrorTypes, &finishRaw, &agents, &agentsFailed, &lastInferStatus, &toolReturned, &toolErrors); err != nil {
@@ -202,10 +207,10 @@ func buildGenAIDailyQuery(opts repository.GenAIQueryOptions) (string, []any) {
 		tz = "UTC"
 	}
 	q := fmt.Sprintf(`
-		SELECT toDate(startedAt, ?) AS day, ServiceName, namespace, agentName, if(agentName = '', entrySpan, '') AS entry,
+		SELECT toDate(startedAt, ?) AS day, ServiceName, namespace, environment, agentName, if(agentName = '', entrySpan, '') AS entry,
 		       count() AS calls, sum(tin + tout) AS tokens
 		FROM (%s)
-		GROUP BY day, ServiceName, namespace, agentName, entry
+		GROUP BY day, ServiceName, namespace, environment, agentName, entry
 		ORDER BY day
 		LIMIT %d`, calls, maxGenAIDailyRows)
 	return q, append([]any{tz}, callArgs...)
@@ -224,7 +229,7 @@ func (r *genaiRepository) DailyUsage(ctx context.Context, opts repository.GenAIQ
 	for rows.Next() {
 		var d apm.GenAIDailyUsage
 		var calls uint64
-		if err := rows.Scan(&d.Day, &d.Service, &d.Namespace, &d.Agent, &d.EntrySpan, &calls, &d.Tokens); err != nil {
+		if err := rows.Scan(&d.Day, &d.Service, &d.Namespace, &d.Environment, &d.Agent, &d.EntrySpan, &calls, &d.Tokens); err != nil {
 			return nil, fmt.Errorf("读大模型每天的用量: %w", err)
 		}
 		d.Calls = int(calls)
@@ -250,6 +255,7 @@ func buildGenAICallSpansQuery(withContent bool) string {
 		       (%s != '' OR %s != '') AS hasContent,
 		       %s,
 		       %s AS ns,
+		       %s AS env,
 		       %s,
 		       if(indexOf(Events.Name, '%s') > 0,
 		          toUnixTimestamp64Nano(Events.Timestamp[indexOf(Events.Name, '%s')]) - toUnixTimestamp64Nano(Timestamp), -1) AS firstChunkNs
@@ -264,7 +270,7 @@ func buildGenAICallSpansQuery(withContent bool) string {
 		spanAttr(apm.GenAIAttrCacheCreationInputTokens), spanAttr(apm.GenAIAttrReasoningOutputTokens),
 		spanAttr(apm.GenAIAttrInputMessages), spanAttr(apm.GenAIAttrOutputMessages),
 		content+", "+spanAttr(apm.GenAIAttrFinishReasons),
-		serviceNamespaceExpr(""),
+		serviceNamespaceExpr(""), envExpr(""),
 		spanAttr(apm.AtlHyperAttrIncidentID), apm.AtlHyperEventFirstChunk, apm.AtlHyperEventFirstChunk,
 		maxGenAISpans,
 	)
@@ -294,7 +300,7 @@ func (r *genaiRepository) GetCall(ctx context.Context, traceID, service string, 
 		if err := rows.Scan(&s.SpanID, &s.ParentSpanID, &s.Name, &s.StartedAt, &durNs, &status,
 			&s.Operation, &s.Agent, &s.Model, &s.ToolName, &s.ErrorType,
 			&s.Tokens.Input, &s.Tokens.Output, &s.Tokens.CacheRead, &s.Tokens.CacheCreation, &s.Tokens.Reasoning,
-			&hasContent, &s.InputMessages, &s.OutputMessages, &s.SystemInstructions, &finishRaw, &out.Namespace,
+			&hasContent, &s.InputMessages, &s.OutputMessages, &s.SystemInstructions, &finishRaw, &out.Namespace, &out.Environment,
 			&s.IncidentID, &firstChunkNs); err != nil {
 			return nil, fmt.Errorf("读大模型调用的一段: %w", err)
 		}

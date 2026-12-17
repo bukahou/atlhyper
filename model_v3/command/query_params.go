@@ -341,12 +341,14 @@ type QueryLogsParams struct {
 	Service string `json:"service,omitempty"`
 	// Namespace 服务所在的命名空间（service.namespace，其次 k8s.namespace.name）
 	Namespace string `json:"namespace,omitempty"`
-	Level     string `json:"level,omitempty"`
-	Scope     string `json:"scope,omitempty"`
-	TraceID   string `json:"trace_id,omitempty"`
-	SpanID    string `json:"span_id,omitempty"`
-	Limit     int    `json:"limit,omitempty"`
-	Offset    int    `json:"offset,omitempty"`
+	// Env 只要这个环境的（与链路同一个取法）；不给（nil）= 全部环境，给空串 = 只要没报环境的。旧版 Agent 不认这一项（按全部环境查）
+	Env     *string `json:"env,omitempty"`
+	Level   string  `json:"level,omitempty"`
+	Scope   string  `json:"scope,omitempty"`
+	TraceID string  `json:"trace_id,omitempty"`
+	SpanID  string  `json:"span_id,omitempty"`
+	Limit   int     `json:"limit,omitempty"`
+	Offset  int     `json:"offset,omitempty"`
 	// HiddenNamespaces 不查这些命名空间的日志（测试工具名单；与 Namespace 同一取法），总数与条目都不含它们；空 = 不排除
 	HiddenNamespaces []string `json:"hidden_namespaces,omitempty"`
 }
@@ -358,6 +360,9 @@ func (p QueryLogsParams) ToParams() map[string]any { return toParams(p) }
 func (p QueryLogsParams) Validate() error {
 	if p.SubAction != LogsList && p.SubAction != LogsHistogram {
 		return fmt.Errorf("未知的日志查询 sub_action: %q", p.SubAction)
+	}
+	if p.Env != nil && len(*p.Env) > maxIDLength {
+		return errors.New("env 不超过 128 个字符")
 	}
 	if p.Limit < 0 || p.Limit > MaxLogLimit {
 		return fmt.Errorf("limit 须在 0–%d 之间，收到 %d", MaxLogLimit, p.Limit)
@@ -391,8 +396,8 @@ type QueryMetricsParams struct {
 	Namespace string `json:"namespace,omitempty"`
 	// Env get_runtime：只看这个环境的（不给 = 全部环境，给空串 = 只要没报环境的）。旧版 Agent 不认这一项（按全部环境查）
 	Env       *string `json:"env,omitempty"`
-	StartTime string `json:"start_time,omitempty"`
-	EndTime   string `json:"end_time,omitempty"`
+	StartTime string  `json:"start_time,omitempty"`
+	EndTime   string  `json:"end_time,omitempty"`
 	// get_pod_series：哪个 Pod；get_workload_series：名下 Pod 的起名规则。两者的 Metric 是 cpu / memory
 	Pod         string             `json:"pod,omitempty"`
 	Owners      []metrics.PodOwner `json:"owners,omitempty"`

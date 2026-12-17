@@ -2229,7 +2229,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 最近的大模型调用（可按命名空间、服务、模型与用途筛，与汇总同一套条件，新的在前） */
+        /** 最近的大模型调用（可按命名空间、服务、环境、模型与用途筛，与汇总同一套条件，新的在前） */
         get: operations["listGenAICalls"];
         put?: never;
         post?: never;
@@ -6935,6 +6935,8 @@ export interface components {
         GenAIUse: {
             service: string;
             namespace: string;
+            /** @description 服务的环境（空串 = 没报环境）；同名服务两个环境是两种用途 */
+            environment: string;
             agent: string;
             entry: string;
             /** @description 筛选用的用途键（agent，没有时 entry） */
@@ -7020,6 +7022,8 @@ export interface components {
             name: string;
             /** @description 服务所在的命名空间；模型那一组为空串 */
             namespace: string;
+            /** @description 服务的环境（空串 = 没报环境；模型那一组为空串） */
+            environment: string;
             calls: number;
         };
         GenAIUses: {
@@ -8264,6 +8268,8 @@ export interface components {
         TraceOverview: {
             service: string;
             namespace: string;
+            /** @description 汇总的是哪个环境的那一行（没报环境为空串） */
+            environment: string;
             requests: number;
             /** @description 0–100 */
             errorPct: number;
@@ -8275,8 +8281,14 @@ export interface components {
                 type: "service" | "database";
                 sharePct: number;
             } | null;
-            /** @description 这个时间窗里有链路的服务（筛选用），按请求数从多到少 */
+            /** @description 这个时间窗里（选了环境时只是这个环境里）有链路的服务（筛选用），按请求数从多到少、名字不重复 */
             services: string[];
+            /** @description 环境筛选的选项（按全部服务数；选了一个之后别的还在）。两个以上时页面给环境筛选 */
+            environments: {
+                /** @description 空串 = 未标环境 */
+                name: string;
+                count: number;
+            }[];
         };
         ServiceListView: {
             window: components["schemas"]["DataWindow"];
@@ -9447,6 +9459,8 @@ export interface components {
         };
         LogHistogramResult: {
             window: components["schemas"]["DataWindow"];
+            /** @description 同一个时间窗、同样筛选条件下按环境的条数（从多到少；没报环境的是 environment 为空串的一项）。页面在有两个以上时给环境筛选；旧版 Agent 时为空 */
+            environments: components["schemas"]["LogEnvironmentCount"][];
             /** @description 同一个时间窗、同样筛选条件下按服务的条数（从多到少，最多 10 个） */
             services: components["schemas"]["LogServiceCount"][];
             /** @description 同一个时间窗、同样筛选条件下按命名空间的条数（从多到少，最多 20 个） */
@@ -9463,6 +9477,10 @@ export interface components {
             warn: number;
             info: number;
             other: number;
+        };
+        LogEnvironmentCount: {
+            environment: string;
+            count: number;
         };
         LogNamespaceCount: {
             namespace: string;
@@ -9534,6 +9552,8 @@ export interface components {
             query?: string;
             service?: string;
             namespace?: string;
+            /** @description 只要这个环境的（空串 = 未标环境）；不给 = 全部环境 */
+            env?: string;
             /** @description 级别类别（error / warn / info / other，other = 不属于前三类的，含没写级别的）或其中一个 severity */
             level?: string;
             scope?: string;
@@ -15602,6 +15622,8 @@ export interface operations {
                 end_time?: string;
                 service?: string;
                 namespace?: string;
+                /** @description 只要这个环境的（带空值 env= 为未标环境）；不带 = 全部环境 */
+                env?: string;
                 level?: string;
                 scope?: string;
                 /** @description 关键词（要 logs.read） */
@@ -16249,6 +16271,8 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description 不给时取请求最多的服务 */
                 service?: string;
+                /** @description 只看这个环境的服务（带空值 env= 为未标环境）；不带 = 全部环境 */
+                env?: string;
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
@@ -16527,6 +16551,8 @@ export interface operations {
                 namespace?: string;
                 /** @description 只看这个服务（每天的图也按它筛） */
                 service?: string;
+                /** @description 只看这个环境（带空值 env= 为未标环境）；不带 = 全部环境 */
+                env?: string;
                 /** @description 看的人的时区（IANA 名，如 Asia/Tokyo），只用来把「最近 7 天每天」按看的人的日历切；缺省 UTC */
                 tz?: string;
                 /** @description 只看用到这个模型的调用（每天的图没有模型维度，不按它筛） */
@@ -16596,6 +16622,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 namespace?: string;
                 service?: string;
+                /** @description 只看这个环境（带空值 env= 为未标环境）；不带 = 全部环境 */
+                env?: string;
                 /** @description 只看用到这个模型的调用 */
                 model?: string;
                 /** @description 用途键（GenAIUse.key） */

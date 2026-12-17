@@ -23,9 +23,9 @@ const (
 	maxUseItems = 50
 )
 
-// useOf 一次调用属于哪种用途
-func useOf(service, namespace, agent, entry string) model.GenAIUse {
-	u := model.GenAIUse{Service: service, Namespace: namespace, Agent: agent, Key: agent}
+// useOf 一次调用属于哪种用途（同名服务两个环境是两种）
+func useOf(service, namespace, env, agent, entry string) model.GenAIUse {
+	u := model.GenAIUse{Service: service, Namespace: namespace, Environment: env, Agent: agent, Key: agent}
 	if agent == "" {
 		u.Entry, u.Key = entry, entry
 	}
@@ -33,7 +33,12 @@ func useOf(service, namespace, agent, entry string) model.GenAIUse {
 }
 
 func rowUse(r apm.GenAICallRow) model.GenAIUse {
-	return useOf(r.Service, r.Namespace, r.Agent, r.EntrySpan)
+	return useOf(r.Service, r.Namespace, r.Environment, r.Agent, r.EntrySpan)
+}
+
+// useGroupKey 按用途汇总时的分组键：服务身份（命名空间，服务名，环境）+ 用途键
+func useGroupKey(u model.GenAIUse) string {
+	return apm.ServiceNodeID(u.Namespace, u.Service, u.Environment) + "|" + u.Key
 }
 
 func tokenSum(t apm.GenAITokens) model.GenAITokenSum {
@@ -75,7 +80,7 @@ func buildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to ti
 	out := model.GenAIUses{
 		From: from.Format(time.RFC3339), To: to.Format(time.RFC3339), BucketSeconds: int(size.Seconds()),
 		Buckets: make([]model.GenAIBucket, n), Items: []model.GenAIUseItem{}, ErrorReasons: []model.GenAIReasonCount{},
-		Daily:    buildDaily(filterDaily(daily, filter.Namespace, filter.Service), to, loc),
+		Daily:    buildDaily(filterDaily(daily, filter), to, loc),
 		Services: []model.GenAIFilterOption{}, Models: []model.GenAIFilterOption{},
 		// 判没接入看整个集群（不受筛选影响）：这段时间有调用，或最近 7 天每天的用量里有
 		Instrumented: len(daily) > 0 || (list != nil && len(list.Calls) > 0),
@@ -111,7 +116,7 @@ func buildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to ti
 		}
 		out.Summary.Calls++
 		addTokens(&out.Summary.Tokens, c.Tokens)
-		services[c.Namespace+"/"+c.Service] = true
+		services[apm.ServiceNodeID(c.Namespace, c.Service, c.Environment)] = true
 		if i := int(c.StartedAt.UTC().Sub(start) / size); i >= 0 && i < n {
 			b := &out.Buckets[i]
 			b.CacheRead += c.Tokens.CacheRead
@@ -127,7 +132,7 @@ func buildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to ti
 		}
 
 		u := rowUse(c)
-		key := u.Namespace + "/" + u.Service + "|" + u.Key
+		key := useGroupKey(u)
 		agg := uses[key]
 		if agg == nil {
 			agg = &useAgg{item: model.GenAIUseItem{Use: u, CallsSeries: make([]int, n)}, models: map[string]bool{}, reasons: map[string]int{}}
@@ -205,8 +210,8 @@ func buildDaily(rows []apm.GenAIDailyUsage, to time.Time, loc *time.Location) mo
 		if !ok {
 			continue
 		}
-		u := useOf(r.Service, r.Namespace, r.Agent, r.EntrySpan)
-		key := u.Namespace + "/" + u.Service + "|" + u.Key
+		u := useOf(r.Service, r.Namespace, r.Environment, r.Agent, r.EntrySpan)
+		key := useGroupKey(u)
 		s := byUse[key]
 		if s == nil {
 			s = &series{use: u, tokens: make([]int64, dailyDays)}
@@ -285,16 +290,16 @@ func round1(v float64) float64 { return math.Round(v*10) / 10 }
 
 func matchesFilter(c apm.GenAICallRow, f model.GenAIUsesFilter) bool {
 	return (f.Namespace == "" || c.Namespace == f.Namespace) && (f.Service == "" || c.Service == f.Service) &&
-		(f.Model == "" || slices.Contains(c.Models, f.Model))
+		(f.Env == nil || c.Environment == *f.Env) && (f.Model == "" || slices.Contains(c.Models, f.Model))
 }
 
-func filterDaily(daily []apm.GenAIDailyUsage, namespace, service string) []apm.GenAIDailyUsage {
-	if namespace == "" && service == "" {
+func filterDaily(daily []apm.GenAIDailyUsage, f model.GenAIUsesFilter) []apm.GenAIDailyUsage {
+	if f.Namespace == "" && f.Service == "" && f.Env == nil {
 		return daily
 	}
 	out := make([]apm.GenAIDailyUsage, 0, len(daily))
 	for _, d := range daily {
-		if (namespace == "" || d.Namespace == namespace) && (service == "" || d.Service == service) {
+		if (f.Namespace == "" || d.Namespace == f.Namespace) && (f.Service == "" || d.Service == f.Service) && (f.Env == nil || d.Environment == *f.Env) {
 			out = append(out, d)
 		}
 	}
@@ -305,7 +310,7 @@ func filterDaily(daily []apm.GenAIDailyUsage, namespace, service string) []apm.G
 func filterOptions(calls []apm.GenAICallRow) (services, models []model.GenAIFilterOption) {
 	bySvc, byModel := map[model.GenAIFilterOption]int{}, map[model.GenAIFilterOption]int{}
 	for _, c := range calls {
-		bySvc[model.GenAIFilterOption{Name: c.Service, Namespace: c.Namespace}]++
+		bySvc[model.GenAIFilterOption{Name: c.Service, Namespace: c.Namespace, Environment: c.Environment}]++
 		for _, m := range c.Models {
 			byModel[model.GenAIFilterOption{Name: m}]++
 		}
@@ -323,7 +328,10 @@ func filterOptions(calls []apm.GenAICallRow) (services, models []model.GenAIFilt
 			if out[i].Name != out[j].Name {
 				return out[i].Name < out[j].Name
 			}
-			return out[i].Namespace < out[j].Namespace
+			if out[i].Namespace != out[j].Namespace {
+				return out[i].Namespace < out[j].Namespace
+			}
+			return out[i].Environment < out[j].Environment
 		})
 		return out
 	}

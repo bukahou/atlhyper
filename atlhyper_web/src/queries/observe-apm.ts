@@ -70,10 +70,11 @@ export function apmTraceDetailQuery(clusterId: string, traceId: string, canReadT
 }
 
 /** 链路页顶上的四个数（只有汇总，0 级可看） */
-export function tracesOverviewQuery(clusterId: string, service: string, range: TimeRangeParams) {
+/** 链路页顶上的汇总；env 为 null = 全部环境，空串 = 未标环境（选项由后端随汇总给） */
+export function tracesOverviewQuery(clusterId: string, service: string, env: string | null, range: TimeRangeParams) {
   return queryOptions({
-    queryKey: apmKeys.overview(clusterId, service, range),
-    queryFn: ({ signal }) => getTracesOverview(clusterId, service, range, signal),
+    queryKey: apmKeys.overview(clusterId, service, env, range),
+    queryFn: ({ signal }) => getTracesOverview(clusterId, service, env, range, signal),
     refetchInterval: REFRESH.moderate,
     staleTime: REFRESH.moderate,
     enabled: clusterId !== "",

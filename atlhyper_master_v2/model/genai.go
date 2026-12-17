@@ -18,8 +18,10 @@ type GenAITokenSum struct {
 type GenAIUse struct {
 	Service   string `json:"service"`
 	Namespace string `json:"namespace"`
-	Agent     string `json:"agent"`
-	Entry     string `json:"entry"`
+	// Environment 服务的环境（空串 = 没报环境，或旧版 Agent）
+	Environment string `json:"environment"`
+	Agent       string `json:"agent"`
+	Entry       string `json:"entry"`
 	// Key 筛选用的用途键（Agent，没有时 Entry）
 	Key string `json:"key"`
 }
@@ -141,14 +143,18 @@ const GenAINoSpans = "no_genai_spans"
 type GenAIFilterOption struct {
 	Name      string `json:"name"`
 	Namespace string `json:"namespace"`
-	Calls     int    `json:"calls"`
+	// Environment 服务的环境（服务的下拉才有；空串 = 没报环境）
+	Environment string `json:"environment"`
+	Calls       int    `json:"calls"`
 }
 
-// GenAIUsesFilter 只看某个命名空间 / 服务 / 模型（空串 = 全部）；每天的图没有模型维度，只按命名空间与服务筛
+// GenAIUsesFilter 只看某个命名空间 / 服务 / 模型（空串 = 全部）、某个环境（nil = 全部，指向空串 = 没报环境的）；
+// 每天的图没有模型维度，只按命名空间、服务与环境筛
 type GenAIUsesFilter struct {
 	Namespace string
 	Service   string
 	Model     string
+	Env       *string
 }
 
 // GenAICallsFilter 「最近的调用」的筛选（空串 = 全部）：与汇总同一套条件，另可按用途键
@@ -157,6 +163,7 @@ type GenAICallsFilter struct {
 	Service   string
 	Model     string
 	Use       string
+	Env       *string
 }
 
 // GenAICallItem 「最近的调用」的一行

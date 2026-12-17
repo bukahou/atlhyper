@@ -21,15 +21,17 @@ type logsQueryBody struct {
 	Query     string `json:"query,omitempty"`
 	Service   string `json:"service,omitempty"`
 	Namespace string `json:"namespace,omitempty"`
-	Level     string `json:"level,omitempty"`
-	Scope     string `json:"scope,omitempty"`
-	TraceID   string `json:"trace_id,omitempty"`
-	SpanID    string `json:"span_id,omitempty"`
-	Limit     int    `json:"limit,omitempty"`
-	Offset    int    `json:"offset,omitempty"`
-	Since     string `json:"since,omitempty"`
-	StartTime string `json:"start_time,omitempty"`
-	EndTime   string `json:"end_time,omitempty"`
+	// Env 不带 = 全部环境；带了（含空串 = 未标环境）只要这个环境的
+	Env       *string `json:"env,omitempty"`
+	Level     string  `json:"level,omitempty"`
+	Scope     string  `json:"scope,omitempty"`
+	TraceID   string  `json:"trace_id,omitempty"`
+	SpanID    string  `json:"span_id,omitempty"`
+	Limit     int     `json:"limit,omitempty"`
+	Offset    int     `json:"offset,omitempty"`
+	Since     string  `json:"since,omitempty"`
+	StartTime string  `json:"start_time,omitempty"`
+	EndTime   string  `json:"end_time,omitempty"`
 }
 
 // params 转成下发给 Agent 的日志列表查询
@@ -40,6 +42,7 @@ func (b logsQueryBody) params() command.QueryLogsParams {
 		Query:      b.Query,
 		Service:    b.Service,
 		Namespace:  b.Namespace,
+		Env:        b.Env,
 		Level:      b.Level,
 		Scope:      b.Scope,
 		TraceID:    b.TraceID,
@@ -171,6 +174,14 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	params.SubAction = command.LogsHistogram
 	params.Service, params.Namespace, params.Level = q.Get("service"), q.Get("namespace"), q.Get("level")
 	params.Scope, params.Query = q.Get("scope"), q.Get("query")
+	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
+		env := q.Get("env")
+		params.Env = &env
+	}
+	if err := params.Validate(); err != nil {
+		writeInvalidQuery(w, err.Error())
+		return
+	}
 
 	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
 	if err != nil {
@@ -184,6 +195,9 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	if err := json.Unmarshal(raw, &view.HistogramResult); err != nil {
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的柱图无法解析")
 		return
+	}
+	if view.Environments == nil {
+		view.Environments = []logmodel.EnvironmentCount{} // 旧版 Agent 不带：没有环境选项
 	}
 	view.Window = dataWindowOf(params.TimeWindow, time.Now())
 	if params.Since == "" && params.StartTime == "" {

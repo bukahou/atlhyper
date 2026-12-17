@@ -49,18 +49,18 @@ func TestTracesInsight(t *testing.T) {
 		APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", SpanCount: 412, SuccessRate: 0.66, P95Ms: 1820}, {Name: "gateway", Namespace: "shop", SpanCount: 900, SuccessRate: 1, P95Ms: 120}},
 		APMTopology: &apm.Topology{Nodes: []apm.TopologyNode{{Id: "db", Name: "inventory-db", Type: "database"}}, Edges: []apm.TopologyEdge{{Source: "shop/checkout", Target: "db", TimeSharePct: 92}}},
 	}}
-	bad, _ := tracesInsight(snap, "checkout")
+	bad, _ := tracesInsight(snap, "checkout", nil)
 	if bad.Headline.Code != CodeTracesErrors || bad.Tone != model.ToneWarn || len(bad.Detail) != 1 || bad.Detail[0].Code != CodeServiceTimeIn {
 		t.Errorf("出错的服务：%+v", bad)
 	}
-	ok, _ := tracesInsight(snap, "")
+	ok, _ := tracesInsight(snap, "", nil)
 	if ok.Headline.Code != CodeTracesOK || ok.Headline.Params["service"] != "gateway" {
 		t.Errorf("不指定服务时取请求最多的：%+v", ok)
 	}
-	if _, err := tracesInsight(snap, "nope"); err != ErrNotFound {
+	if _, err := tracesInsight(snap, "nope", nil); err != ErrNotFound {
 		t.Errorf("没有这个服务：%v", err)
 	}
-	if none, _ := tracesInsight(&cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}, ""); none.Headline.Code != CodeTracesNone {
+	if none, _ := tracesInsight(&cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}, "", nil); none.Headline.Code != CodeTracesNone {
 		t.Errorf("没有链路：%+v", none)
 	}
 }

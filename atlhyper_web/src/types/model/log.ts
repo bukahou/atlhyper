@@ -71,6 +71,8 @@ export interface LogHistogramResult {
   /** 同一个时间窗、同样筛选条件下按服务、按命名空间的条数（从多到少；旧版 Agent 没有） */
   services?: { service: string; count: number }[] | null;
   namespaces?: { namespace: string; count: number }[] | null;
+  /** 按环境的条数（同一个时间窗、同样筛选条件；没报环境的是空串一项；旧版 Agent 没有）：两个以上时给环境筛选 */
+  environments?: { environment: string; count: number }[] | null;
   /** 柱图取的哪段时间（后端给） */
   window?: { minutes: number; from: string; to: string };
 }

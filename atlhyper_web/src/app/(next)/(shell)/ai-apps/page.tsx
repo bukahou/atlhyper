@@ -36,7 +36,11 @@ export default function AIAppsPage() {
   const [tz] = useState(deviceTimeZone);
   const uses = useQuery(genaiUsesQuery(clusterId, win, filter, tz));
   const calls = useQuery(genaiCallsQuery(clusterId, win, filter, "", ready && can("traces.read")));
-  const serviceKey = filter.service ? `${filter.namespace}/${filter.service}` : "";
+  // 服务的下拉（同名服务几个命名空间 / 环境各一项，由后端给）；当前筛的服务这段时间可能没调用，也留在下拉里
+  const listed = uses.data?.services ?? [];
+  const sameAsFilter = (o: { namespace: string; name: string; environment: string }) => o.namespace === filter.namespace && o.name === filter.service && (filter.env === undefined || o.environment === filter.env);
+  const serviceOptions = [...listed, ...(filter.service && !listed.some(sameAsFilter) ? [{ namespace: filter.namespace, name: filter.service, environment: filter.env ?? "", calls: 0 }] : [])];
+  const pickedIndex = filter.service ? serviceOptions.findIndex(sameAsFilter) : -1;
   const budgets = useQuery(aiBudgetsQuery(ready && can("ai.settings.read")));
   return (
     <main className="content">
@@ -48,18 +52,16 @@ export default function AIAppsPage() {
           <div className="row wrap">
             <select
               className="input sel"
-              value={serviceKey}
+              value={String(pickedIndex)}
               onChange={(e) => {
-                const v = e.target.value;
-                const cut = v.indexOf("/");
-                setFilter((f) => ({ ...f, namespace: cut < 0 ? "" : v.slice(0, cut), service: cut < 0 ? "" : v.slice(cut + 1) }));
+                const o = serviceOptions[Number(e.target.value)];
+                setFilter((f) => ({ ...f, namespace: o?.namespace ?? "", service: o?.name ?? "", env: o ? o.environment : undefined }));
               }}
               aria-label={a.filterService}
             >
-              <option value="">{a.allServices}</option>
-              {/* 当前筛的服务这段时间可能没调用，也留在下拉里 */}
-              {[...(uses.data?.services ?? []), ...(filter.service && !uses.data?.services.some((x) => `${x.namespace}/${x.name}` === serviceKey) ? [{ namespace: filter.namespace, name: filter.service, calls: 0 }] : [])].map((o) => (
-                <option key={`${o.namespace}/${o.name}`} value={`${o.namespace}/${o.name}`}>{`${o.namespace}/${o.name}（${o.calls}）`}</option>
+              <option value="-1">{a.allServices}</option>
+              {serviceOptions.map((o, i) => (
+                <option key={`${i}`} value={String(i)}>{`${o.namespace}/${o.name}${o.environment ? ` · ${o.environment}` : ""}（${o.calls}）`}</option>
               ))}
             </select>
             <select className="input sel" value={filter.model} onChange={(e) => setFilter((f) => ({ ...f, model: e.target.value }))} aria-label={a.filterModel}>

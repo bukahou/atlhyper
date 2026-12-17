@@ -3,6 +3,7 @@ package observe
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/apmwindow"
@@ -11,6 +12,22 @@ import (
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 )
+
+// maxEnvLen env 参数的长度上限（与 Agent 指令的上限一致）
+const maxEnvLen = 128
+
+// envQueryParam 查询参数 env：不带 = nil（全部环境）；带了（含空值 env=，未标环境）= 指向它。超长时写 400、ok 为假
+func envQueryParam(w http.ResponseWriter, q url.Values) (*string, bool) {
+	if !q.Has("env") {
+		return nil, true
+	}
+	v := q.Get("env")
+	if len(v) > maxEnvLen {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "env 太长")
+		return nil, false
+	}
+	return &v, true
+}
 
 // TracesOverview GET /api/v2/observe/traces/overview：链路页顶上的四个数（某个服务的请求数、出错占比、P95、最慢的一段）。
 // 默认的 15 分钟读快照；其余时间窗经指令通道让 Agent 查（服务统计与拓扑各一次，带缓存）。
@@ -23,6 +40,10 @@ func (h *ObserveHandler) TracesOverview(w http.ResponseWriter, r *http.Request) 
 	}
 	q := r.URL.Query()
 	service := q.Get("service")
+	env, ok := envQueryParam(w, q)
+	if !ok {
+		return
+	}
 	window, ttl, msg := traceWindow(q.Get("time_range"), q.Get("start_time"), q.Get("end_time"))
 	if msg != "" {
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, msg)
@@ -61,7 +82,7 @@ func (h *ObserveHandler) TracesOverview(w http.ResponseWriter, r *http.Request) 
 			log.Warn("链路汇总取不到拓扑，最慢的一段留空", "cluster", clusterID, "err", err)
 		}
 	}
-	out := convert.TraceOverview(snap, services, topo, service)
+	out := convert.TraceOverview(snap, services, topo, service, env)
 	if out == nil {
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个时间窗里没有这个服务的链路")
 		return

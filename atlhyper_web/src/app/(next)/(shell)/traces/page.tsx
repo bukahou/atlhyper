@@ -53,11 +53,16 @@ export default function TracesPage() {
   // 从服务详情点「看链路」过来时（?service=）先选中那个服务
   useInitialParam("service", setPicked);
   const [minMs, setMinMs] = useState<(typeof DURATIONS)[number]>("");
-  const overview = useQuery(tracesOverviewQuery(clusterId, picked, params));
+  // 环境：null = 全部环境，空串 = 未标环境；选项由后端随汇总给，两个以上时才出现
+  const [env, setEnv] = useState<string | null>(null);
+  const envFilter = env !== null ? { env } : {};
+  const overview = useQuery(tracesOverviewQuery(clusterId, picked, env, params));
   const service = picked || overview.data?.service || "";
-  const insight = useQuery(insightQuery("traces", clusterId, picked, true, params));
-  const traces = useQuery(apmTracesQuery(clusterId, { service, sort: "duration_desc", limit: SLOWEST, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
-  const compare = useQuery(apmCorrelationsQuery(clusterId, { serviceName: service, correlationMode: "latency" }, params, ready && can("traces.read") && service !== ""));
+  const insight = useQuery(insightQuery("traces", clusterId, picked, true, params, envFilter));
+  const traces = useQuery(apmTracesQuery(clusterId, { service, ...envFilter, sort: "duration_desc", limit: SLOWEST, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
+  const compare = useQuery(apmCorrelationsQuery(clusterId, { serviceName: service, ...envFilter, correlationMode: "latency" }, params, ready && can("traces.read") && service !== ""));
+  const envFacets = overview.data?.environments ?? [];
+  const se = t.ui.services.env;
   // 这段时间没有带链路的服务：下面几块的查询都不发，直接显示空状态（否则一直停在加载）
   const noService = overview.data !== undefined && service === "";
   const units = t.ui.services.units;
@@ -77,6 +82,18 @@ export default function TracesPage() {
                 ))}
               </select>
             </label>
+            {envFacets.length > 1 && (
+              <span className="row wrap" role="group" aria-label={se.switchLabel}>
+                <Chip on={env === null} onClick={() => setEnv(null)}>
+                  {se.all}
+                </Chip>
+                {envFacets.map((f) => (
+                  <Chip key={`env:${f.name}`} on={env === f.name} onClick={() => { setEnv(env === f.name ? null : f.name); setPicked(""); }}>
+                    {f.name || se.unlabeled} <b>{f.count}</b>
+                  </Chip>
+                ))}
+              </span>
+            )}
             {DURATIONS.map((d) => (
               <Chip key={d} on={minMs === d} onClick={() => setMinMs(d)}>
                 {d ? s.filters.over[d] : `${s.filters.duration}：${s.filters.any}`}

@@ -83,6 +83,8 @@ export async function getCorrelations(
     clusterId,
     {
       service: subject.serviceName,
+      namespace: subject.namespace,
+      env: subject.env,
       operation: subject.operation,
       mode: subject.correlationMode,
       ...toTimeRangeQuery(range),
@@ -97,6 +99,6 @@ export async function getCorrelations(
 // ============================================================
 
 /** 链路页顶上的四个数；service 为空时后端取请求最多的服务 */
-export async function getTracesOverview(clusterId: string, service: string, range: TimeRangeParams, signal?: AbortSignal) {
-  return (await observeApi.getTracesOverview(clusterId, service, toTimeRangeQuery(range), signal)).data;
+export async function getTracesOverview(clusterId: string, service: string, env: string | null, range: TimeRangeParams, signal?: AbortSignal) {
+  return (await observeApi.getTracesOverview(clusterId, service, env, toTimeRangeQuery(range), signal)).data;
 }

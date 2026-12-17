@@ -54,13 +54,14 @@ export function UsesTable({ uses }: { uses: GenAIUses }) {
             { key: "tag", header: "", width: "minmax(84px,auto)", align: "right" },
           ]}
           rows={uses.items.map((it) => ({
-            key: `${it.use.namespace}/${it.use.service}|${it.use.key}`,
+            key: `${it.use.namespace}/${it.use.service}@${it.use.environment}|${it.use.key}`,
             href: paths.aiCall(it.last.traceId, it.last.spanId, it.last.service),
             cells: {
               use: (
                 <span className="two">
                   <b>
-                    <span className="mono">{it.use.service}</span> · {labelOf(it.use)}
+                    <span className="mono">{it.use.service}</span>
+                    {it.use.environment && <span className="mono mut"> · {it.use.environment}</span>} · {labelOf(it.use)}
                   </b>
                   <small>{noteOf(it.use)}</small>
                 </span>

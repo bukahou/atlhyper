@@ -4183,6 +4183,7 @@ paths:
       - {name: end_time, in: query, schema: {type: string}}
       - {name: service, in: query, schema: {type: string}}
       - {name: namespace, in: query, schema: {type: string}}
+      - {name: env, in: query, description: 只要这个环境的（带空值 env= 为未标环境）；不带 = 全部环境, allowEmptyValue: true, schema: {type: string, maxLength: 128}}
       - {name: level, in: query, schema: {type: string}}
       - {name: scope, in: query, schema: {type: string}}
       - {name: query, in: query, description: 关键词（要 logs.read）, schema: {type: string}}
@@ -4637,6 +4638,7 @@ paths:
         description: 不给时取请求最多的服务
         schema:
           type: string
+      - {name: env, in: query, description: 只看这个环境的服务（带空值 env= 为未标环境）；不带 = 全部环境, allowEmptyValue: true, schema: {type: string, maxLength: 128}}
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - name: time_range
@@ -4876,6 +4878,7 @@ paths:
         description: 只看这个服务（每天的图也按它筛）
         schema:
           type: string
+      - {name: env, in: query, description: 只看这个环境（带空值 env= 为未标环境）；不带 = 全部环境, allowEmptyValue: true, schema: {type: string, maxLength: 128}}
       - name: tz
         in: query
         description: 看的人的时区（IANA 名，如 Asia/Tokyo），只用来把「最近 7 天每天」按看的人的日历切；缺省 UTC
@@ -4920,7 +4923,7 @@ paths:
   /api/v2/genai/calls:
     get:
       operationId: listGenAICalls
-      summary: 最近的大模型调用（可按命名空间、服务、模型与用途筛，与汇总同一套条件，新的在前）
+      summary: 最近的大模型调用（可按命名空间、服务、环境、模型与用途筛，与汇总同一套条件，新的在前）
       x-permission: traces.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -4934,6 +4937,7 @@ paths:
         in: query
         schema:
           type: string
+      - {name: env, in: query, description: 只看这个环境（带空值 env= 为未标环境）；不带 = 全部环境, allowEmptyValue: true, schema: {type: string, maxLength: 128}}
       - name: model
         in: query
         description: 只看用到这个模型的调用
@@ -14476,6 +14480,7 @@ components:
       required:
       - service
       - namespace
+      - environment
       - agent
       - entry
       - key
@@ -14484,6 +14489,9 @@ components:
           type: string
         namespace:
           type: string
+        environment:
+          type: string
+          description: 服务的环境（空串 = 没报环境）；同名服务两个环境是两种用途
         agent:
           type: string
         entry:
@@ -14691,13 +14699,16 @@ components:
     GenAIFilterOption:
       type: object
       additionalProperties: false
-      required: [name, namespace, calls]
+      required: [name, namespace, environment, calls]
       properties:
         name:
           type: string
         namespace:
           type: string
           description: 服务所在的命名空间；模型那一组为空串
+        environment:
+          type: string
+          description: 服务的环境（空串 = 没报环境；模型那一组为空串）
         calls:
           type: integer
     GenAIUses:
@@ -17091,12 +17102,15 @@ components:
     TraceOverview:
       type: object
       additionalProperties: false
-      required: [service, namespace, requests, errorPct, p95Ms, slowest, services]
+      required: [service, namespace, environment, requests, errorPct, p95Ms, slowest, services, environments]
       properties:
         service:
           type: string
         namespace:
           type: string
+        environment:
+          type: string
+          description: 汇总的是哪个环境的那一行（没报环境为空串）
         requests:
           type: integer
         errorPct:
@@ -17120,9 +17134,22 @@ components:
               type: number
         services:
           type: array
-          description: 这个时间窗里有链路的服务（筛选用），按请求数从多到少
+          description: 这个时间窗里（选了环境时只是这个环境里）有链路的服务（筛选用），按请求数从多到少、名字不重复
           items:
             type: string
+        environments:
+          type: array
+          description: 环境筛选的选项（按全部服务数；选了一个之后别的还在）。两个以上时页面给环境筛选
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, count]
+            properties:
+              name:
+                type: string
+                description: 空串 = 未标环境
+              count:
+                type: integer
     ServiceListView:
       type: object
       additionalProperties: false
@@ -19939,10 +19966,15 @@ components:
     LogHistogramResult:
       type: object
       additionalProperties: false
-      required: [buckets, intervalMs, points, total, levels, services, namespaces, window]
+      required: [buckets, intervalMs, points, total, levels, services, namespaces, environments, window]
       properties:
         window:
           $ref: '#/components/schemas/DataWindow'
+        environments:
+          type: array
+          description: 同一个时间窗、同样筛选条件下按环境的条数（从多到少；没报环境的是 environment 为空串的一项）。页面在有两个以上时给环境筛选；旧版 Agent 时为空
+          items:
+            $ref: '#/components/schemas/LogEnvironmentCount'
         services:
           type: array
           description: 同一个时间窗、同样筛选条件下按服务的条数（从多到少，最多 10 个）
@@ -19980,6 +20012,15 @@ components:
         info:
           type: integer
         other:
+          type: integer
+    LogEnvironmentCount:
+      type: object
+      additionalProperties: false
+      required: [environment, count]
+      properties:
+        environment:
+          type: string
+        count:
           type: integer
     LogNamespaceCount:
       type: object
@@ -20131,6 +20172,10 @@ components:
           type: string
         namespace:
           type: string
+        env:
+          type: string
+          maxLength: 128
+          description: 只要这个环境的（空串 = 未标环境）；不给 = 全部环境
         level:
           type: string
           description: 级别类别（error / warn / info / other，other = 不属于前三类的，含没写级别的）或其中一个 severity
