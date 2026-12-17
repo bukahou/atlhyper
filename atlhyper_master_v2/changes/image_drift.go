@@ -47,8 +47,8 @@ func PodImageDrifts(snap *cluster.ClusterSnapshot, pod *cluster.Pod) []ImageDrif
 	}
 	var out []ImageDrift
 	for _, c := range pod.Containers {
-		if tpl, ok := templates[c.Name]; ok && imageDiffers(c.Image, tpl) {
-			out = append(out, ImageDrift{Container: c.Name, Image: c.Image, Template: tpl})
+		if tpl, ok := templates[c.Name]; ok && imageDiffers(c.ConfiguredImage(), tpl) {
+			out = append(out, ImageDrift{Container: c.Name, Image: c.ConfiguredImage(), Template: tpl})
 		}
 	}
 	return out
@@ -205,8 +205,8 @@ func newPodImageStates(snap *cluster.ClusterSnapshot) map[string]podImageState {
 	for i := range snap.Pods {
 		p := &snap.Pods[i]
 		images := make(map[string]string, len(p.Containers))
-		for _, c := range p.Containers {
-			images[c.Name] = c.Image
+		for i := range p.Containers {
+			images[p.Containers[i].Name] = p.Containers[i].ConfiguredImage()
 		}
 		out[aiops.EntityKey(p.Summary.Namespace, "pod", p.Summary.Name)] = podImageState{
 			created: p.Summary.CreatedAt, images: images, templates: PodTemplateImages(snap, p),

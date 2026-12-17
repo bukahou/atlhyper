@@ -114,14 +114,14 @@ func errorSamplesSQL(where string, perGroup int) string {
 	return fmt.Sprintf(`
 		SELECT %s,
 		       TraceId, SpanId, Timestamp, Duration,
-		       ResourceAttributes['%s'] AS pod,
+		       %s AS pod,
 		       %s AS msg, %s AS stack, toInt32OrZero(%s) AS status
 		FROM otel_traces
 		WHERE %s
 		ORDER BY (stack != '') DESC, Timestamp DESC
 		LIMIT %d BY %s
 		LIMIT %d
-	`, errorKeyCols, apm.ResAttrK8sPod, errorMsgExpr, errorStackExpr, httpStatusExpr(), where, perGroup, errorGroupByCol, errorSampleRowLimit)
+	`, errorKeyCols, resourceAttrExpr("", apm.ResAttrK8sPod), errorMsgExpr, errorStackExpr, httpStatusExpr(), where, perGroup, errorGroupByCol, errorSampleRowLimit)
 }
 
 // errorBaselineSQL 过去 days 天的同一时段（每天一段 [from-d天, to-d天)）
@@ -163,7 +163,7 @@ func errorDimensionsSQL(where string) string {
 	return fmt.Sprintf(`
 		SELECT f, v, count() AS n
 		FROM (
-			SELECT arrayJoin([('%s', ResourceAttributes['%s']), ('%s', ResourceAttributes['%s']), ('%s', ResourceAttributes['%s'])]) AS fv,
+			SELECT arrayJoin([('%s', %s), ('%s', %s), ('%s', %s)]) AS fv,
 			       fv.1 AS f, fv.2 AS v
 			FROM otel_traces
 			WHERE %s
@@ -173,7 +173,8 @@ func errorDimensionsSQL(where string) string {
 		ORDER BY n DESC
 		LIMIT %d BY f
 		LIMIT %d
-	`, apm.ErrorDimPod, apm.ResAttrK8sPod, apm.ErrorDimVersion, apm.ResAttrServiceVer, apm.ErrorDimNode, apm.ResAttrK8sNode,
+	`, apm.ErrorDimPod, resourceAttrExpr("", apm.ResAttrK8sPod), apm.ErrorDimVersion, resourceAttrExpr("", apm.ResAttrServiceVersion),
+		apm.ErrorDimNode, resourceAttrExpr("", apm.ResAttrK8sNode),
 		where, errorDimensionsPerField, errorDimensionsRowLimit)
 }
 

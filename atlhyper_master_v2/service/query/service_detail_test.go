@@ -47,7 +47,7 @@ func TestServiceDetail(t *testing.T) {
 			},
 		},
 	}
-	d := serviceDetail(snap, "c1", "shop", "checkout", nil)
+	d := serviceDetail(snap, "c1", "shop", "checkout", nil, nil)
 	if d == nil {
 		t.Fatal("应当找到")
 	}
@@ -87,7 +87,7 @@ func TestServiceDetail(t *testing.T) {
 	if !d.Service.Traced {
 		t.Error("链路里有的服务 traced 为 true")
 	}
-	if serviceDetail(snap, "c1", "shop", "nope", nil) != nil {
+	if serviceDetail(snap, "c1", "shop", "nope", nil, nil) != nil {
 		t.Error("链路里没有、也没有同名 K8s Service 的返回 nil")
 	}
 }
@@ -108,7 +108,7 @@ func TestServiceDetail_Untraced(t *testing.T) {
 			{Summary: cluster.DeploymentSummary{Namespace: "ops", Name: "worker", Replicas: 1, Ready: 1}, Spec: cluster.DeploymentSpec{Replicas: &replicas}},
 		},
 	}
-	d := serviceDetail(snap, "c1", "ops", "controller", nil)
+	d := serviceDetail(snap, "c1", "ops", "controller", nil, nil)
 	if d == nil {
 		t.Fatal("快照里没有链路数据、但有同名 Service：应当找到")
 	}
@@ -122,10 +122,10 @@ func TestServiceDetail_Untraced(t *testing.T) {
 	if d.Operations == nil || len(d.Operations) != 0 || d.Callers == nil || d.Callees == nil || d.Series.At == nil || len(d.Series.At) != 0 {
 		t.Errorf("没有链路时接口、调用关系、曲线是空数组：%+v", d)
 	}
-	if serviceDetail(snap, "c1", "ops", "external", nil) != nil {
+	if serviceDetail(snap, "c1", "ops", "external", nil, nil) != nil {
 		t.Error("没有选择器的 Service（不指向 Pod）不算服务")
 	}
-	if serviceDetail(snap, "c1", "ops", "worker", nil) != nil {
+	if serviceDetail(snap, "c1", "ops", "worker", nil, nil) != nil {
 		t.Error("只有工作负载、没有同名 Service 的不算服务")
 	}
 }
@@ -151,7 +151,7 @@ func TestServiceDetail_EnvFromSecretNamedOnly(t *testing.T) {
 		}},
 		OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", SpanCount: 1}}},
 	}
-	d := serviceDetail(snap, "c1", "shop", "checkout", nil)
+	d := serviceDetail(snap, "c1", "shop", "checkout", nil, nil)
 	if d == nil || d.Workload == nil {
 		t.Fatal("应当认出工作负载")
 	}
@@ -191,7 +191,7 @@ func TestServiceDetail_EnvFromConfigMap(t *testing.T) {
 		},
 		OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", SpanCount: 1}}},
 	}
-	d := serviceDetail(snap, "c1", "shop", "checkout", nil)
+	d := serviceDetail(snap, "c1", "shop", "checkout", nil, nil)
 	if d == nil || d.Workload == nil {
 		t.Fatal("应当认出工作负载")
 	}
@@ -234,7 +234,7 @@ func TestServiceDetail_CallerSide(t *testing.T) {
 			},
 		},
 	}
-	d := serviceDetail(snap, "c1", "shop", "gateway", nil)
+	d := serviceDetail(snap, "c1", "shop", "gateway", nil, nil)
 	if d == nil || len(d.Callees) != 2 {
 		t.Fatalf("它调用谁：%+v", d)
 	}
@@ -250,7 +250,7 @@ func TestServiceDetail_CallerSide(t *testing.T) {
 	if u := d.CalleesUnresolved; u.Peers != 1 || u.Calls != 8 || u.ErrorPct != 25 {
 		t.Errorf("认不出的对端：%+v", u)
 	}
-	callee := serviceDetail(snap, "c1", "shop", "checkout", nil)
+	callee := serviceDetail(snap, "c1", "shop", "checkout", nil, nil)
 	if callee == nil || len(callee.Callers) != 1 || callee.Callers[0].Name != "gateway" || callee.Callers[0].ErrorPct != 100 {
 		t.Errorf("被调方的页面上谁调用它：%+v", callee)
 	}

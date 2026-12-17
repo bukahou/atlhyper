@@ -38,9 +38,9 @@ func TestAgentEvidenceReader(t *testing.T) {
 	}
 
 	q.out = []apm.DBOperationStats{{DBSystem: "mysql", DBName: "shop", Operation: "SELECT", P99Ms: 900}}
-	db, err := r.DBStats(context.Background(), "c1", "web", from, to)
+	db, err := r.DBStats(context.Background(), "c1", "shop", "web", from, to)
 	p, _ = q.params.(command.QueryTracesParams)
-	if err != nil || len(db) != 1 || p.SubAction != command.TraceDBStats || p.Service != "web" || p.Validate() != nil {
+	if err != nil || len(db) != 1 || p.SubAction != command.TraceDBStats || p.Service != "web" || p.Namespace != "shop" || p.Validate() != nil {
 		t.Errorf("数据库语句统计：%+v %v %+v", db, err, p)
 	}
 

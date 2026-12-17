@@ -80,9 +80,10 @@ export const genaiKeys = {
   content: (clusterId: string, traceId: string, spanId: string, service: string) => ["genai", "content", { clusterId, traceId, spanId, service }] as const,
 };
 
-/** 服务的运行时页签（window 同 genaiKeys） */
+/** 服务的运行时页签（window 同 genaiKeys；env 不给 = 全部环境，空串 = 未标环境） */
 export const runtimeKeys = {
-  service: (clusterId: string, namespace: string, service: string, window: string) => ["runtime", { clusterId, namespace, service, window }] as const,
+  service: (clusterId: string, namespace: string, service: string, window: string, env?: string) =>
+    ["runtime", { clusterId, namespace, service, window, env: env ?? null }] as const,
 };
 
 /** Pod 的资源曲线（kubelet 统计）：一个 Pod、一个工作负载的所有 Pod */

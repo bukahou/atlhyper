@@ -84,7 +84,7 @@ export function FreshPop({ anchor, onClose }: PopProps) {
       {(fresh.data?.signals ?? []).map((sig) => (
         <div className="pr" key={sig.signal}>
           <span>
-            <Dot tone={sig.status === "stale" || sig.status === "absent" ? "warn" : "ok"} />
+            <Dot tone={sig.status === "stale" || sig.status === "absent" || sig.status === "clock_skew" ? "warn" : "ok"} />
             {s.signals[sig.signal]}
           </span>
           <em>{sig.lastDataAt ? ago(sig.lastDataAt, now, agoText) : s.freshNever}</em>

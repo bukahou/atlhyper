@@ -12,6 +12,7 @@ import (
 
 type fakeRuntimeRepo struct {
 	service, namespace, start string
+	env                       *string
 	since                     time.Duration
 }
 
@@ -19,8 +20,8 @@ func (f *fakeRuntimeRepo) LatestRuntimeByService(context.Context) ([]apm.Service
 	return nil, nil
 }
 
-func (f *fakeRuntimeRepo) GetRuntime(_ context.Context, service, namespace string, since time.Duration, start, _ string) (*apm.RuntimeData, error) {
-	f.service, f.namespace, f.since, f.start = service, namespace, since, start
+func (f *fakeRuntimeRepo) GetRuntime(_ context.Context, service, namespace string, env *string, since time.Duration, start, _ string) (*apm.RuntimeData, error) {
+	f.service, f.namespace, f.env, f.since, f.start = service, namespace, env, since, start
 	return &apm.RuntimeData{Language: apm.RuntimeLangGo}, nil
 }
 
@@ -33,6 +34,12 @@ func TestExecute_QueryMetrics_Runtime(t *testing.T) {
 	}
 	if r := run(map[string]any{"sub_action": command.MetricsGetRuntime, "service": "checkout", "namespace": "shop"}); !r.Success || repo.service != "checkout" || repo.namespace != "shop" || repo.since != time.Hour {
 		t.Fatalf("默认看 1 小时：%+v %+v", r, repo)
+	}
+	if repo.env != nil {
+		t.Errorf("不给环境 = 全部环境：%v", *repo.env)
+	}
+	if r := run(map[string]any{"sub_action": command.MetricsGetRuntime, "service": "checkout", "namespace": "shop", "env": ""}); !r.Success || repo.env == nil || *repo.env != "" {
+		t.Errorf("给空串 = 未标环境：%+v %v", r, repo.env)
 	}
 	if r := run(map[string]any{"sub_action": command.MetricsGetRuntime, "service": "checkout", "start_time": "2026-12-01T00:00:00Z", "end_time": "2026-12-01T06:00:00Z"}); !r.Success || repo.start != "2026-12-01T00:00:00Z" {
 		t.Fatalf("绝对时间：%+v", repo)

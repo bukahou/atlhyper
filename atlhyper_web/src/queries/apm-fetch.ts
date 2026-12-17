@@ -41,6 +41,8 @@ export async function queryTraces(
     clusterId,
     {
       service: filter.service,
+      namespace: filter.namespace,
+      env: filter.env,
       operation: filter.operation,
       min_duration: filter.minDurationMs ? String(filter.minDurationMs) : undefined,
       limit: filter.limit,

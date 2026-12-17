@@ -34,6 +34,23 @@ const ErrorClassClient = "client"
 // ClientGRPCStatusCodes 调用方的问题的 gRPC 状态码：参数不对、找不到、已存在、没权限、前提不满足、越界、没认证
 var ClientGRPCStatusCodes = []int{3, 5, 6, 7, 9, 11, 16}
 
+// GRPCStatusNames gRPC 状态码的数字与名字（现行约定的 rpc.status_code 写名字，旧约定 rpc.grpc.status_code 写数字，
+// Connect 的 rpc.connect_rpc.error_code 写小写的名字）
+var GRPCStatusNames = map[int]string{
+	0: "OK", 1: "CANCELLED", 2: "UNKNOWN", 3: "INVALID_ARGUMENT", 4: "DEADLINE_EXCEEDED", 5: "NOT_FOUND",
+	6: "ALREADY_EXISTS", 7: "PERMISSION_DENIED", 8: "RESOURCE_EXHAUSTED", 9: "FAILED_PRECONDITION", 10: "ABORTED",
+	11: "OUT_OF_RANGE", 12: "UNIMPLEMENTED", 13: "INTERNAL", 14: "UNAVAILABLE", 15: "DATA_LOSS", 16: "UNAUTHENTICATED",
+}
+
+// ClientGRPCStatusNameList ClientGRPCStatusCodes 的名字（大写，按码的顺序）
+func ClientGRPCStatusNameList() []string {
+	out := make([]string, len(ClientGRPCStatusCodes))
+	for i, c := range ClientGRPCStatusCodes {
+		out[i] = GRPCStatusNames[c]
+	}
+	return out
+}
+
 // 工具调用失败的类别（execute_tool 段的 error.type；AtlHyper 自己记链路时写的值）
 const (
 	ToolErrorUnknownTool      = "unknown_tool"

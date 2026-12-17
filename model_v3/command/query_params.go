@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"time"
 
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -158,8 +159,12 @@ type QueryTracesParams struct {
 	SubAction string `json:"sub_action,omitempty"` // 见 Trace* 常量；空 = list_traces
 	TimeWindow
 	Service string `json:"service,omitempty"`
-	// Namespace service_series：只看这个命名空间里的服务（与服务列表同一个命名空间取法）；空 = 不分命名空间
-	Namespace     string  `json:"namespace,omitempty"`
+	// Namespace service_series / list_traces / http_stats / db_stats / correlations：只看这个命名空间里的服务（与服务列表同一个命名空间取法）；
+	// 空 = 不分命名空间
+	Namespace string `json:"namespace,omitempty"`
+	// Env 与 Namespace 同几个子动作：只看这个环境（deployment.environment.name，旧名 deployment.environment）的；
+	// 不给（nil）= 全部环境，给空串 = 只要没报环境的。旧版 Agent 不认这一项（按全部环境查）
+	Env           *string `json:"env,omitempty"`
 	Operation     string  `json:"operation,omitempty"`
 	MinDurationMs float64 `json:"min_duration_ms,omitempty"`
 	Limit         int     `json:"limit,omitempty"`
@@ -198,6 +203,11 @@ var TraceStatusClasses = map[string]bool{"1xx": true, "2xx": true, "3xx": true, 
 // tzName IANA 时区名的写法（字母、数字、_ + - /，最多 64 个字符）：执行方把它作为参数交给 ClickHouse 的 toDate
 var tzName = regexp.MustCompile(`^[A-Za-z0-9_+\-/]{1,64}$`)
 
+// Scope 按服务筛时的命名空间与环境
+func (p QueryTracesParams) Scope() apm.ServiceScope {
+	return apm.ServiceScope{Namespace: p.Namespace, Env: p.Env}
+}
+
 // Action 子动作（空按默认）
 func (p QueryTracesParams) Action() string {
 	if p.SubAction == "" {
@@ -223,6 +233,9 @@ func (p QueryTracesParams) Validate() error {
 	}
 	if len(p.TraceID) > maxIDLength {
 		return errors.New("trace_id 不超过 128 个字符")
+	}
+	if p.Env != nil && len(*p.Env) > maxIDLength {
+		return errors.New("env 不超过 128 个字符")
 	}
 	if p.Limit < 0 || p.Limit > MaxTraceLimit {
 		return fmt.Errorf("limit 须在 0–%d 之间，收到 %d", MaxTraceLimit, p.Limit)
@@ -376,6 +389,8 @@ type QueryMetricsParams struct {
 	// get_runtime：哪个服务（service.name）、在哪个命名空间（空 = 不筛）、绝对时间（成对，优先于 since）
 	Service   string `json:"service,omitempty"`
 	Namespace string `json:"namespace,omitempty"`
+	// Env get_runtime：只看这个环境的（不给 = 全部环境，给空串 = 只要没报环境的）。旧版 Agent 不认这一项（按全部环境查）
+	Env       *string `json:"env,omitempty"`
 	StartTime string `json:"start_time,omitempty"`
 	EndTime   string `json:"end_time,omitempty"`
 	// get_pod_series：哪个 Pod；get_workload_series：名下 Pod 的起名规则。两者的 Metric 是 cpu / memory
@@ -424,6 +439,9 @@ func (p QueryMetricsParams) Validate() error {
 	case MetricsGetRuntime:
 		if p.Service == "" {
 			return fmt.Errorf("%s 须给出 service", action)
+		}
+		if p.Env != nil && len(*p.Env) > maxIDLength {
+			return errors.New("env 不超过 128 个字符")
 		}
 	case MetricsGetPodSeries, MetricsGetWorkloadSeries:
 		if err := p.validatePodSeries(action); err != nil {

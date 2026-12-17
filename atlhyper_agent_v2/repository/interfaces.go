@@ -172,23 +172,24 @@ type OTelSummaryRepository interface {
 // 空字符串表示不使用绝对时间，回退到 since 相对时间。
 type TraceQueryRepository interface {
 	// ListTraces statusCode 是具体的码（如 503）或一类（如 5xx，见 command.TraceStatusClasses）
-	ListTraces(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error)
+	ListTraces(ctx context.Context, service string, scope apm.ServiceScope, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error)
 	GetTraceDetail(ctx context.Context, traceID string) (*apm.TraceDetail, error)
 	ListServices(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error)
 	GetTopology(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.Topology, error)
 	ListOperations(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.OperationStats, error)
-	GetHTTPStats(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)
-	GetDBStats(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)
+	GetHTTPStats(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)
+	GetDBStats(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)
 	// GetServiceTimeSeries 一个服务按时间桶的统计（namespace 为空时不分命名空间）
 	// stepSeconds 为 0 时按范围自动定格宽
-	GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error)
+	GetServiceTimeSeries(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error)
 	// GetEdgeSeries 调用关系按格的调用次数与 P95（namespace 非空时只看这个命名空间里的调用方）；起止为 RFC 3339
 	GetEdgeSeries(ctx context.Context, namespace, startTime, endTime string, stepSeconds int64) (*apm.EdgeSeries, error)
 	// ListServicesTimeSeries 各服务按时间桶的统计（服务列表的迷你曲线，约 30 个点）
 	ListServicesTimeSeries(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error)
 	// GetTraceCorrelations 相关性分析：慢/错的入口 span 相比全量，
 	// 哪些属性值显著超标（mode = latency / failure）
-	GetTraceCorrelations(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
+	// scope 与 service 一起用：只看这个命名空间 / 环境里的（零值 = 不分）
+	GetTraceCorrelations(ctx context.Context, service string, scope apm.ServiceScope, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
 	// GetErrorGroups 错误合并：出错的 span 按「服务 + 错误类型 + 操作」分组计数（S4）
 	GetErrorGroups(ctx context.Context, q ErrorGroupsQuery) (*apm.ErrorGroupsResult, error)
 }
@@ -258,7 +259,8 @@ type GenAIQueryRepository interface {
 // RuntimeQueryRepository 服务自己上报的运行时指标（协程、内存、回收停顿、连接池）
 type RuntimeQueryRepository interface {
 	// GetRuntime namespace 为空时不按命名空间筛；start / end 成对时优先于 since
-	GetRuntime(ctx context.Context, service, namespace string, since time.Duration, start, end string) (*apm.RuntimeData, error)
+	// env 为 nil = 全部环境，指向空串 = 只要没报环境的
+	GetRuntime(ctx context.Context, service, namespace string, env *string, since time.Duration, start, end string) (*apm.RuntimeData, error)
 	RuntimeNowRepository
 }
 

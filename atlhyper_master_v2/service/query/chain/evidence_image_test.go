@@ -41,3 +41,29 @@ func TestEvidence_PodImageDrift(t *testing.T) {
 		}
 	}
 }
+
+// 新版 Agent 另报 spec 写的镜像：与模板比的是它，不是运行中的（运行中的写法、标签可能与 spec 不同）；
+// 旧版 Agent 不带 SpecImage 时照旧比 Image
+func TestEvidence_PodImageDrift_UsesSpecImage(t *testing.T) {
+	hasDrift := func(snap *cluster.ClusterSnapshot) bool {
+		for _, s := range Evidence(laneOf("pod", "data", "inventory-db-0", model.ChainRoleRoot), snap, evidenceWindow).Sections {
+			if s.Title.Code == insight.CodeEvidencePodImage {
+				return true
+			}
+		}
+		return false
+	}
+	same := imageSnap("registry.example.com/data/db:1.4-running")
+	same.Pods[0].Containers[0].SpecImage = "registry.example.com/data/db:1.4"
+	if hasDrift(same) {
+		t.Error("spec 写的与模板一致：不算就地改动")
+	}
+	patched := imageSnap("registry.example.com/data/db:1.4")
+	patched.Pods[0].Containers[0].SpecImage = "registry.example.com/pause:3.10"
+	if !hasDrift(patched) {
+		t.Error("spec 被就地改了（容器还没换）：算就地改动")
+	}
+	if !hasDrift(imageSnap("registry.example.com/pause:3.10")) {
+		t.Error("旧版 Agent（没有 SpecImage）照旧比运行中的")
+	}
+}

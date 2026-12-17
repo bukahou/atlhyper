@@ -42,11 +42,11 @@ func hasHistogram(hists []runtimeHist, unified string) bool {
 }
 
 // quantileSeries 一个统一名（直方图）每格的 P99；行数到了上限时截掉最早的，返回曲线从哪一格起
-func (r *runtimeRepository) quantileSeries(ctx context.Context, unified, service, namespace string, step int, since time.Duration, start, end string) (apm.RuntimeSeries, *time.Time, error) {
-	where, args := runtimeWhere(service, namespace, histogramNames(unified), since, start, end)
+func (r *runtimeRepository) quantileSeries(ctx context.Context, unified, service string, scope apm.ServiceScope, step int, since time.Duration, start, end string) (apm.RuntimeSeries, *time.Time, error) {
+	where, args := runtimeWhere(service, scope, histogramNames(unified), since, start, end)
 	q := fmt.Sprintf(`
 		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS b, MetricName,
-		       ResourceAttributes['k8s.pod.name'] AS pod, %s AS sk, any(Attributes) AS attrs, any(AggregationTemporality) AS temp,
+		       `+instanceExpr()+` AS pod, %s AS sk, any(Attributes) AS attrs, any(AggregationTemporality) AS temp,
 		       argMin(BucketCounts, TimeUnix) AS first, argMax(BucketCounts, TimeUnix) AS last,
 		       sumForEach(BucketCounts) AS total, argMax(ExplicitBounds, TimeUnix) AS bounds
 		FROM otel_metrics_histogram

@@ -25,14 +25,18 @@ func (e *signalEngine) GetIncidentSignals(context.Context, string) ([]aiops.Memb
 	return e.signals, nil
 }
 
-type fakeEvidenceAgent struct{ ops, db, logs int }
+type fakeEvidenceAgent struct {
+	ops, db, logs int
+	dbNamespace   string // 最近一次取数据库语句统计时给的命名空间
+}
 
 func (f *fakeEvidenceAgent) Operations(context.Context, string, time.Time, time.Time) ([]apm.OperationStats, error) {
 	f.ops++
 	return []apm.OperationStats{{ServiceName: "web", OperationName: "GET /", SpanCount: 10, ErrorCount: 2}}, nil
 }
-func (f *fakeEvidenceAgent) DBStats(context.Context, string, string, time.Time, time.Time) ([]apm.DBOperationStats, error) {
+func (f *fakeEvidenceAgent) DBStats(_ context.Context, _, namespace, _ string, _, _ time.Time) ([]apm.DBOperationStats, error) {
 	f.db++
+	f.dbNamespace = namespace
 	return []apm.DBOperationStats{{DBSystem: "mysql", DBName: "shop", Operation: "SELECT", Table: "orders", P99Ms: 900}}, nil
 }
 func (f *fakeEvidenceAgent) Logs(context.Context, string, string, string, time.Time, time.Time, int) ([]logmodel.Entry, error) {
@@ -127,6 +131,9 @@ func TestLaneEvidence_MoreSections(t *testing.T) {
 	ev, _ = q.GetLaneEvidence(context.Background(), "inc-1", "_cluster/database/mysql:shop", now, guest)
 	if s := titles(ev); len(s[insight.CodeEvidenceSlowCalls].Items) != 1 || !s[insight.CodeEvidenceLogsAtOnset].Locked || agent.db != 1 || agent.logs != 0 {
 		t.Errorf("依赖：语句按调用方取，访客的日志锁住且不取：%+v db=%d logs=%d", ev.Sections, agent.db, agent.logs)
+	}
+	if agent.dbNamespace != "shop" {
+		t.Errorf("语句统计按调用方的命名空间取（别的命名空间里同名的服务不混进来）：%q", agent.dbNamespace)
 	}
 	if ev, _ = q.GetLaneEvidence(context.Background(), "inc-1", "_cluster/database/mysql:shop", now, viewer); agent.logs != 1 || len(titles(ev)[insight.CodeEvidenceLogsAtOnset].Items) != 1 {
 		t.Errorf("有 logs.read 才取日志：%d", agent.logs)

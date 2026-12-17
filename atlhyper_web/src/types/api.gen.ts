@@ -2280,7 +2280,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 新界面的服务列表（链路数据里的服务；数与迷你曲线按时间窗，默认最近 15 分钟；按影响排序） */
+        /** 新界面的服务列表（链路数据里的服务，一行 = 命名空间 + 服务名 + 环境；数与迷你曲线按时间窗，默认最近 15 分钟；按影响排序） */
         get: operations["listServiceRows"];
         put?: never;
         post?: never;
@@ -8240,14 +8240,21 @@ export interface components {
             /** @description 没有链路数据的服务：带选择器、链路里没有的 K8s Service（按服务名对应规则与链路里的服务认成同一个的不另列），按命名空间、名字排序 */
             untraced: components["schemas"]["ServiceRow"][];
             facets: {
-                /** @description 按服务个数从多到少（只数 items） */
+                /** @description 按服务个数从多到少（只数 items，即所选环境里的行） */
                 namespaces: {
+                    name: string;
+                    count: number;
+                }[];
+                /** @description 全部行按环境数（不受 env 参数影响）；name 为空串 = 未标环境。按个数从多到少、同数按名字，未标环境排最后 */
+                environments: {
                     name: string;
                     count: number;
                 }[];
             };
         };
         ServiceRow: {
+            /** @description 环境（deployment.environment.name，旧名 deployment.environment）；空串 = 未标环境。同一个服务在几个环境里有数据时列表上是几行；没有链路数据的服务为空串 */
+            environment: string;
             /** @description 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串 */
             incidentId: string;
             /** @description 没有链路数据的服务按背后的工作负载并成一行时，同一个工作负载的其它 K8s Service（按名字排）；没有并的、链路里的服务为空数组 */
@@ -8295,6 +8302,15 @@ export interface components {
             pct: number;
         };
         ServiceDetailView: {
+            /** @description 同一个命名空间与服务名在所选时段里有数据的环境（按名字排，未标环境排最后；请求里指定了、但这段时间没有数据的也列上） */
+            environments: {
+                /** @description 空串 = 未标环境 */
+                name: string;
+                /** @description 详情显示的是这个环境 */
+                current: boolean;
+            }[];
+            /** @description 没指定环境而这个服务有几个环境：统计、曲线、接口为空（不合在一起算），页面先让人选环境 */
+            environmentRequired: boolean;
             calleesUnresolved: components["schemas"]["ServiceCallsUnresolved"];
             /** @description 调用一侧的聚合这一轮到了行数上限，调用少的那些没有取到 */
             callsTruncated: boolean;
@@ -15664,6 +15680,10 @@ export interface operations {
                 start_time?: string;
                 end_time?: string;
                 service?: string;
+                /** @description 与 service 一起用：只要这个命名空间里的服务（两个命名空间里同名的服务分开）；默认窗口里快照有别的命名空间或环境的同名服务时经 Agent 查 */
+                namespace?: string;
+                /** @description 与 service 一起用：只要这个环境的（带空值 env= 为未标环境）；默认窗口里快照有别的命名空间或环境的同名服务时经 Agent 查 */
+                env?: string;
                 operation?: string;
                 /** @description 毫秒 */
                 min_duration?: string;
@@ -15759,6 +15779,10 @@ export interface operations {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
                 service: string;
+                /** @description 只看这个命名空间里的这个服务（两个命名空间里同名的服务分开）；不给 = 不分 */
+                namespace?: string;
+                /** @description 只看这个环境的（带空值 env= 为未标环境）；不带 = 全部环境 */
+                env?: string;
                 operation?: string;
                 /** @description 不给 = failure */
                 mode?: "latency" | "failure";
@@ -16197,6 +16221,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这个环境的（与服务详情同一个 env；带空值 env= 为未标环境）；不带 = 全部环境 */
+                env?: string;
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
@@ -16716,6 +16742,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
+                /** @description 只看这个环境（deployment.environment.name，旧名 deployment.environment）；不带 = 全部环境，带空值（env=）= 未标环境 */
+                env?: string;
             };
             header?: never;
             path?: never;
@@ -16818,6 +16846,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
+                /** @description 只看这个环境（deployment.environment.name，旧名 deployment.environment）；不带时：这个服务只有一个环境就看它，有几个时 environmentRequired（先选）；带空值（env=）= 未标环境 */
+                env?: string;
             };
             header?: never;
             path: {
@@ -18757,6 +18787,8 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description namespace/name（链路数据里的服务名） */
                 key: string;
+                /** @description 与详情同一个环境（同详情接口的 env：不带时这个服务只有一个环境就看它；带空值 env= 为未标环境） */
+                env?: string;
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */

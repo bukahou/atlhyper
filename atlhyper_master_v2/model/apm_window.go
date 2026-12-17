@@ -28,7 +28,7 @@ func ServiceSeriesOf(src []apm.ServiceTimeSeries) []cluster.APMServiceTimeSeries
 			pts = append(pts, cluster.APMTimePoint{Timestamp: p.Timestamp, RPS: p.RPS, SuccessRate: p.SuccessRate, AvgMs: p.AvgMs,
 				P50Ms: p.P50Ms, P95Ms: p.P95Ms, P99Ms: p.P99Ms, ErrorCount: p.ErrorCount})
 		}
-		out = append(out, cluster.APMServiceTimeSeries{ServiceName: s.Service, Namespace: s.Namespace, StepSeconds: s.StepSeconds, Points: pts})
+		out = append(out, cluster.APMServiceTimeSeries{ServiceName: s.Service, Namespace: s.Namespace, Environment: s.Environment, StepSeconds: s.StepSeconds, Points: pts})
 	}
 	return out
 }

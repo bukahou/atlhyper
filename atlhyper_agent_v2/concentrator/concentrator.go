@@ -22,7 +22,7 @@ type Concentrator struct {
 	nodeRings map[string]*nodeMetricsRing
 	sloRings  map[string]*sloMetricsRing
 	siteRing  siteRing // 全站（各入口合起来）
-	apmRings  map[string]*apmMetricsRing
+	apmRings  map[apm.ServiceRef]*apmMetricsRing
 	edgeRings map[edgeKey]*ring[cluster.APMEdgePoint]
 	mu        sync.RWMutex
 }
@@ -32,7 +32,7 @@ func NewConcentrator() TimeSeriesAggregator {
 	return &Concentrator{
 		nodeRings: make(map[string]*nodeMetricsRing),
 		sloRings:  make(map[string]*sloMetricsRing),
-		apmRings:  make(map[string]*apmMetricsRing),
+		apmRings:  make(map[apm.ServiceRef]*apmMetricsRing),
 		edgeRings: make(map[edgeKey]*ring[cluster.APMEdgePoint]),
 	}
 }
@@ -137,11 +137,11 @@ func (c *Concentrator) Ingest(
 	// APM Services（8 字段）
 	for i := range apmServices {
 		svc := &apmServices[i]
-		// 按 命名空间/服务名 分：不同命名空间的同名服务各有各的曲线
-		key := svc.Namespace + "/" + svc.Name
+		// 按（命名空间，服务名，环境）分：不同命名空间、不同环境里的同名服务各有各的曲线
+		key := svc.Ref()
 		ring, ok := c.apmRings[key]
 		if !ok {
-			ring = &apmMetricsRing{namespace: svc.Namespace, name: svc.Name}
+			ring = &apmMetricsRing{namespace: svc.Namespace, name: svc.Name, environment: svc.Environment}
 			c.apmRings[key] = ring
 		}
 		ring.put(minute, cluster.APMTimePoint{
@@ -215,6 +215,7 @@ func (c *Concentrator) FlushAPMSeries() []cluster.APMServiceTimeSeries {
 			result = append(result, cluster.APMServiceTimeSeries{
 				ServiceName: ring.name,
 				Namespace:   ring.namespace,
+				Environment: ring.environment,
 				Points:      points,
 			})
 		}
@@ -319,10 +320,11 @@ func (r *siteRing) flush(nowMinute int64) []cluster.SLOSitePoint {
 // ================================================================
 
 type apmMetricsRing struct {
-	namespace string
-	name      string
-	points    [ringCapacity]cluster.APMTimePoint
-	minutes   [ringCapacity]int64
+	namespace   string
+	name        string
+	environment string
+	points      [ringCapacity]cluster.APMTimePoint
+	minutes     [ringCapacity]int64
 }
 
 func (r *apmMetricsRing) put(minute int64, pt cluster.APMTimePoint) {

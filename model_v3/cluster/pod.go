@@ -72,8 +72,12 @@ type PodCondition struct {
 
 // PodContainerDetail Pod 容器详情（合并 spec + status）
 type PodContainerDetail struct {
-	Name            string            `json:"name"`
-	Image           string            `json:"image"`
+	Name string `json:"name"`
+	// Image 运行中的镜像（容器状态里的；还没有状态时为 spec 写的）
+	Image string `json:"image"`
+	// SpecImage Pod spec 里写的镜像；ImageID 运行中的镜像 ID（容器状态的 imageID）。旧版 Agent 不带
+	SpecImage       string            `json:"specImage,omitempty"`
+	ImageID         string            `json:"imageId,omitempty"`
 	ImagePullPolicy string            `json:"imagePullPolicy,omitempty"`
 	Command         []string          `json:"command,omitempty"`
 	Args            []string          `json:"args,omitempty"`
@@ -134,4 +138,12 @@ func (p *Pod) ReadySince() (time.Time, bool) {
 		return at, true
 	}
 	return time.Time{}, false
+}
+
+// ConfiguredImage Pod spec 里写的镜像（与工作负载模板比的就是它）；旧版 Agent 不带 SpecImage 时退回 Image
+func (c *PodContainerDetail) ConfiguredImage() string {
+	if c.SpecImage != "" {
+		return c.SpecImage
+	}
+	return c.Image
 }

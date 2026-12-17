@@ -22,12 +22,13 @@ func NewServiceWorkloadRepository(client sdk.ClickHouseClient) repository.Servic
 func serviceWorkloadsQuery(timeWhere string) string {
 	return fmt.Sprintf(`
 		SELECT ServiceName, %s AS ns,
-		       argMax(ResourceAttributes['k8s.deployment.name'], Timestamp) AS workload,
+		       argMax(%s, Timestamp) AS workload,
 		       max(Timestamp) AS last
 		FROM otel_traces
-		WHERE SpanKind = %s AND %s AND ResourceAttributes['k8s.deployment.name'] != ''
+		WHERE SpanKind = %s AND %s AND %s != ''
 		GROUP BY ServiceName, ns
-		LIMIT %d`, serviceNamespaceExpr(""), apm.SQLSpanKindServer, timeWhere, maxServiceWorkloads)
+		LIMIT %d`, serviceNamespaceExpr(""), resourceAttrExpr("", apm.ResAttrK8sDeployment), apm.SQLSpanKindServer, timeWhere,
+		resourceAttrExpr("", apm.ResAttrK8sDeployment), maxServiceWorkloads)
 }
 
 // ListServiceWorkloads 见 repository.ServiceWorkloadRepository

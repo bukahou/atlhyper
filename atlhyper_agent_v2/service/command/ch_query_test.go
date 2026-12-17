@@ -71,7 +71,7 @@ func TestExecute_QueryTraces_ErrorGroups(t *testing.T) {
 
 func TestExecute_QueryTraces_ListTraces(t *testing.T) {
 	traceRepo := &mock.TraceQueryRepository{
-		ListTracesFn: func(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {
+		ListTracesFn: func(ctx context.Context, service string, _ apm.ServiceScope, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {
 			return []apm.TraceSummary{
 				{TraceId: "abc123", RootService: "api", SpanCount: 5},
 			}, nil
@@ -100,7 +100,7 @@ func TestExecute_QueryTraces_ListTraces(t *testing.T) {
 func TestExecute_QueryTraces_StatusClass(t *testing.T) {
 	var gotStatus string
 	traceRepo := &mock.TraceQueryRepository{
-		ListTracesFn: func(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {
+		ListTracesFn: func(ctx context.Context, service string, _ apm.ServiceScope, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {
 			gotStatus = statusCode
 			return []apm.TraceSummary{}, nil
 		},
@@ -375,7 +375,7 @@ func TestExecute_QueryMetrics_MissingNodeName(t *testing.T) {
 
 func TestExecute_QueryTraces_HTTPStats(t *testing.T) {
 	traceRepo := &mock.TraceQueryRepository{
-		GetHTTPStatsFn: func(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error) {
+		GetHTTPStatsFn: func(ctx context.Context, service string, _ apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error) {
 			if service != "api" {
 				t.Errorf("expected service 'api', got '%s'", service)
 			}
@@ -426,7 +426,7 @@ func TestExecute_QueryTraces_HTTPStats_MissingService(t *testing.T) {
 
 func TestExecute_QueryTraces_DBStats(t *testing.T) {
 	traceRepo := &mock.TraceQueryRepository{
-		GetDBStatsFn: func(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error) {
+		GetDBStatsFn: func(ctx context.Context, service string, _ apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error) {
 			return []apm.DBOperationStats{
 				{DBSystem: "mysql", DBName: "mydb", Operation: "SELECT", CallCount: 50},
 			}, nil
@@ -455,7 +455,7 @@ func TestExecute_QueryTraces_DBStats(t *testing.T) {
 func TestExecute_QueryParamsRejected(t *testing.T) {
 	called := false
 	traceRepo := &mock.TraceQueryRepository{
-		ListTracesFn: func(context.Context, string, string, float64, int, time.Duration, string, string, string, string, string) ([]apm.TraceSummary, error) {
+		ListTracesFn: func(context.Context, string, apm.ServiceScope, string, float64, int, time.Duration, string, string, string, string, string) ([]apm.TraceSummary, error) {
 			called = true
 			return nil, nil
 		},

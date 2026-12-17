@@ -1,0 +1,288 @@
+package query
+
+import (
+	"context"
+	"database/sql"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"AtlHyper/model_v3/apm"
+)
+
+// 没报环境、用旧名的服务（现在的样子）：命名空间的取法与改之前逐字相同（主控按它拼服务实体键）
+func TestServiceNamespaceExpr_Unchanged(t *testing.T) {
+	want := "if(ResourceAttributes['service.namespace'] != '', ResourceAttributes['service.namespace'], if(ResourceAttributes['k8s.namespace.name'] != '', ResourceAttributes['k8s.namespace.name'], 'default'))"
+	if got := serviceNamespaceExpr(""); got != want {
+		t.Errorf("\n got %s\nwant %s", got, want)
+	}
+	if got := serviceNamespaceExpr("t1"); !strings.Contains(got, "t1.ResourceAttributes['service.namespace']") {
+		t.Errorf("表别名：%s", got)
+	}
+}
+
+func TestResourceAttrExprs(t *testing.T) {
+	if got, want := envExpr(""), "if(ResourceAttributes['deployment.environment.name'] != '', ResourceAttributes['deployment.environment.name'], ResourceAttributes['deployment.environment'])"; got != want {
+		t.Errorf("环境：先新后旧\n got %s\nwant %s", got, want)
+	}
+	if got, want := instanceExpr(), "if(ResourceAttributes['k8s.pod.name'] != '', ResourceAttributes['k8s.pod.name'], ResourceAttributes['service.instance.id'])"; got != want {
+		t.Errorf("实例：Pod 名，没有时 service.instance.id\n got %s\nwant %s", got, want)
+	}
+	wl := workloadRefExpr()
+	for _, s := range []string{"'k8s.deployment.name'", "'k8s.statefulset.name'", "'k8s.daemonset.name'", "'Deployment/'", "'StatefulSet/'", "'DaemonSet/'"} {
+		if !strings.Contains(wl, s) {
+			t.Errorf("工作负载缺 %s：%s", s, wl)
+		}
+	}
+	if strings.Index(wl, "k8s.deployment.name") > strings.Index(wl, "k8s.statefulset.name") {
+		t.Errorf("Deployment 先认：%s", wl)
+	}
+}
+
+// 按服务筛：不给范围时与改之前一样只按服务名；给了命名空间与环境时各加一个条件
+func TestServiceEnvCond(t *testing.T) {
+	conds, args := serviceEnvCond("checkout", "", nil)
+	if len(conds) != 1 || conds[0] != "ServiceName = ?" || len(args) != 1 {
+		t.Errorf("不给范围：%v %v", conds, args)
+	}
+	dev := "dev"
+	conds, args = serviceEnvCond("checkout", "shop", &dev)
+	if len(conds) != 3 || !strings.Contains(conds[1], "'service.namespace'") || !strings.Contains(conds[2], "'deployment.environment.name'") {
+		t.Errorf("命名空间与环境：%v", conds)
+	}
+	if len(args) != 3 || args[1] != "shop" || args[2] != "dev" {
+		t.Errorf("参数：%v", args)
+	}
+	none := ""
+	if _, args = serviceEnvCond("checkout", "", &none); len(args) != 2 || args[1] != "" {
+		t.Errorf("未标环境按空串筛：%v", args)
+	}
+}
+
+// 服务清单、接口统计、曲线按（服务名，命名空间，环境）分；HTTP / 数据库 / 链路列表可按命名空间与环境筛
+func TestQueries_GroupByServiceNamespaceEnv(t *testing.T) {
+	conds, _ := traceTimeCondition("Timestamp", 15*time.Minute, "", "")
+	where := "SpanKind = 'Server' AND " + conds[0]
+	cases := map[string]struct {
+		q    string
+		must []string
+	}{
+		"服务清单": {listServicesQuery(900, where), []string{"GROUP BY ServiceName, ns, env", "AS k8sNs", "AS workloadRef", "AS pod", "'deployment.environment'"}},
+		"接口统计": {listOperationsQuery(900, where), []string{"GROUP BY ServiceName, ns, env, operation", "'deployment.environment.name'"}},
+		"清单曲线": {servicesSeriesQuery(30, conds), []string{"GROUP BY ServiceName, ns, env, bucket"}},
+	}
+	for name, c := range cases {
+		for _, m := range c.must {
+			if !strings.Contains(c.q, m) {
+				t.Errorf("%s 缺 %q：\n%s", name, m, c.q)
+			}
+		}
+	}
+}
+
+// 两个命名空间（或两个环境）里同名的服务：HTTP / 数据库 / 链路列表 / 服务曲线按范围筛（改之前只按服务名，合在一起）
+func TestServiceScopedQueries_FilterByNamespaceAndEnv(t *testing.T) {
+	ctx := context.Background()
+	dev := "dev"
+	scope := apm.ServiceScope{Namespace: "shop", Env: &dev}
+	calls := map[string]func(r *traceRepository){
+		"链路列表": func(r *traceRepository) {
+			_, _ = r.ListTraces(ctx, "checkout", scope, "", 0, 50, time.Hour, "", "", "", "", "")
+		},
+		"HTTP": func(r *traceRepository) { _, _ = r.GetHTTPStats(ctx, "checkout", scope, time.Hour, "", "") },
+		"数据库":  func(r *traceRepository) { _, _ = r.GetDBStats(ctx, "checkout", scope, time.Hour, "", "") },
+		"服务曲线": func(r *traceRepository) { _, _ = r.GetServiceTimeSeries(ctx, "checkout", scope, time.Hour, "", "", 0) },
+	}
+	for name, call := range calls {
+		c := &argCapture{sqlCapture: newSQLCapture(t)}
+		call(&traceRepository{client: c})
+		if len(c.queries) != 1 {
+			t.Fatalf("%s：查询条数 %d", name, len(c.queries))
+		}
+		q, args := c.queries[0], c.args[0]
+		if !strings.Contains(q, "ServiceName = ?") || !strings.Contains(q, serviceNamespaceExpr("")+" = ?") || !strings.Contains(q, envExpr("")+" = ?") {
+			t.Errorf("%s 没按命名空间与环境筛：\n%s", name, q)
+		}
+		if !containsArgs(args, "checkout", "shop", "dev") {
+			t.Errorf("%s 参数：%v", name, args)
+		}
+		assertTimeAndLimit(t, name, q)
+	}
+	// 阳性对照：不给范围时与改之前一样（只按服务名）
+	c := &argCapture{sqlCapture: newSQLCapture(t)}
+	_, _ = (&traceRepository{client: c}).GetHTTPStats(ctx, "checkout", apm.ServiceScope{}, time.Hour, "", "")
+	if strings.Contains(c.queries[0], "'deployment.environment.name'") || strings.Contains(c.queries[0], "'service.namespace'") {
+		t.Errorf("不给范围时不该按命名空间或环境筛：\n%s", c.queries[0])
+	}
+}
+
+// 相关性分析：给了范围时每一条查询都按命名空间与环境筛；不给时与改之前一样只按服务名
+func TestCorrelations_FilterByNamespaceAndEnv(t *testing.T) {
+	ctx := context.Background()
+	dev := "dev"
+	for _, mode := range []string{apm.CorrelationModeFailure, apm.CorrelationModeLatency} {
+		c := newSQLCapture(t)
+		_, _ = (&traceRepository{client: c}).GetTraceCorrelations(ctx, "checkout", apm.ServiceScope{Namespace: "shop", Env: &dev}, "", mode, time.Hour, "", "")
+		if len(c.queries) == 0 {
+			t.Fatalf("%s：没有查询", mode)
+		}
+		for _, q := range c.queries {
+			if !strings.Contains(q, serviceNamespaceExpr("")+" = ?") || !strings.Contains(q, envExpr("")+" = ?") || !strings.Contains(q, "Timestamp >= ") {
+				t.Errorf("%s 没按命名空间、环境与时间筛：\n%s", mode, q)
+			}
+		}
+	}
+	c := newSQLCapture(t)
+	_, _ = (&traceRepository{client: c}).GetTraceCorrelations(ctx, "checkout", apm.ServiceScope{}, "", apm.CorrelationModeFailure, time.Hour, "", "")
+	if len(c.queries) == 0 || strings.Contains(c.queries[0], "'deployment.environment.name'") || strings.Contains(c.queries[0], "'service.namespace'") {
+		t.Errorf("不给范围时不该按命名空间或环境筛：%v", c.queries)
+	}
+}
+
+// 改过的每一条查询都带时间范围与 LIMIT（dev / prod 共用 ClickHouse）
+func TestChangedQueries_HaveTimeRangeAndLimit(t *testing.T) {
+	conds, _ := traceTimeCondition("Timestamp", 15*time.Minute, "", "")
+	where := "SpanKind = 'Server' AND " + conds[0]
+	for name, q := range map[string]string{
+		"服务清单":    listServicesQuery(900, where),
+		"接口统计":    listOperationsQuery(900, where),
+		"清单曲线":    servicesSeriesQuery(30, conds),
+		"HTTP":    httpStatsQuery(where),
+		"数据库":     dbStatsQuery(where),
+		"服务与工作负载": serviceWorkloadsQuery(conds[0]),
+	} {
+		assertTimeAndLimit(t, name, q)
+	}
+}
+
+func assertTimeAndLimit(t *testing.T, name, q string) {
+	t.Helper()
+	if !regexp.MustCompile(`\bTimestamp\s*(>=|>)\s*(\?|now\(\))`).MatchString(q) {
+		t.Errorf("%s 没带时间范围：\n%s", name, q)
+	}
+	if !regexp.MustCompile(`\bLIMIT\s+(\d+|\?)`).MatchString(q) {
+		t.Errorf("%s 没带 LIMIT：\n%s", name, q)
+	}
+}
+
+// 服务清单一行的读取：环境、K8s 命名空间、工作负载（种类与名字）、Pod；旧数据（没报环境、只标 Deployment）读出来与现在一样
+func TestListServices_ReadsEnvAndK8sPlacement(t *testing.T) {
+	db := sqliteDB(t)
+	mustExec(t, db, `CREATE TABLE svc(name TEXT, ns TEXT, env TEXT, workload TEXT, k8sNs TEXT, ref TEXT, pod TEXT, spans INTEGER, errs INTEGER, sr REAL, avgMs REAL, p50 REAL, p95 REAL, p99 REAL, rps REAL, latest DATETIME)`)
+	mustExec(t, db, `INSERT INTO svc VALUES
+		('checkout', 'shop', 'dev', 'checkout', 'shop-dev', 'Deployment/checkout', 'checkout-1', 10, 1, 0.9, 5, 1, 2, 3, 0.5, '2026-12-01 03:00:00'),
+		('checkout', 'shop', 'prod', '', 'shop-prod', 'StatefulSet/checkout', 'checkout-0', 20, 0, 1, 5, 1, 2, 3, 1, '2026-12-01 03:00:00'),
+		('gateway', 'shop-b', '', 'gateway', 'shop-b', 'Deployment/gateway', 'gateway-1', 5, 0, 1, 5, 1, 2, 3, 0.1, '2026-12-01 03:00:00')`)
+	q := listServicesQuery(traceTimeSec(apm.SnapshotWindow, "", ""), "SpanKind = "+apm.SQLSpanKindServer+" AND Timestamp >= now() - INTERVAL 900 SECOND")
+	client := &cannedClient{db: db, canned: map[string]string{q: `SELECT name, ns, env, workload, k8sNs, ref, pod, spans, errs, sr, avgMs, p50, p95, p99, rps, latest FROM svc`}}
+	rows, err := (&traceRepository{client: client}).ListServices(context.Background(), apm.SnapshotWindow, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 3 {
+		t.Fatalf("三行（同一个服务两个环境各一行）：%+v", rows)
+	}
+	dev, prod, old := rows[0], rows[1], rows[2]
+	if dev.Ref() != (apm.ServiceRef{Namespace: "shop", Name: "checkout", Environment: "dev"}) || prod.Environment != "prod" {
+		t.Errorf("环境：%+v %+v", dev.Ref(), prod.Ref())
+	}
+	if dev.K8sNamespace != "shop-dev" || dev.WorkloadKind != "Deployment" || dev.WorkloadName != "checkout" || dev.Pod != "checkout-1" || dev.Workload != "checkout" {
+		t.Errorf("K8s 落点：%+v", dev)
+	}
+	if prod.WorkloadKind != "StatefulSet" || prod.Workload != "" {
+		t.Errorf("StatefulSet 不进 Workload（它只记 Deployment）：%+v", prod)
+	}
+	if old.Environment != "" || old.Workload != "gateway" || old.Namespace != "shop-b" {
+		t.Errorf("没报环境的服务：环境为空串，其余与现在一样：%+v", old)
+	}
+}
+
+// 约定名守门：链路、运行时、日志、大模型、相关性这几类查询的源码里 ⛔ 不写属性名的字面量（只经对照表取），
+// 生成的 SQL 里出现的资源属性名都在 apm.ResourceAttrs() 里
+func TestAPMQueries_AttributeNamesOnlyFromConventionTables(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inScope := regexp.MustCompile(`^(trace.*|runtime.*|log|genai|correlation|helpers|operation)\.go$`)
+	lit := regexp.MustCompile(`(ResourceAttributes|SpanAttributes)\[\s*'[A-Za-z]|(resAttrs|spanAttrs)\[\s*"[A-Za-z]`)
+	checked := 0
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") || !inScope.MatchString(f) {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checked++
+		for i, line := range strings.Split(string(b), "\n") {
+			if lit.MatchString(line) {
+				t.Errorf("%s:%d 另写了属性名：%s", f, i+1, strings.TrimSpace(line))
+			}
+		}
+	}
+	if checked < 10 || !lit.MatchString(`SELECT ResourceAttributes['k8s.pod.name']`) || !lit.MatchString(`resAttrs["service.version"]`) {
+		t.Fatalf("装置没起作用（查了 %d 个文件）", checked)
+	}
+
+	known := map[string]bool{}
+	for _, a := range apm.ResourceAttrs() {
+		for _, n := range a.Names() {
+			known[n] = true
+		}
+	}
+	c := newSQLCapture(t)
+	r := &traceRepository{client: c}
+	ctx := context.Background()
+	dev := "dev"
+	_, _ = r.ListServices(ctx, time.Hour, "", "")
+	_, _ = r.ListOperations(ctx, time.Hour, "", "")
+	_, _ = r.ListServicesTimeSeries(ctx, time.Hour, "", "")
+	_, _ = r.GetServiceTimeSeries(ctx, "checkout", apm.ServiceScope{Namespace: "shop", Env: &dev}, time.Hour, "", "", 0)
+	_, _ = r.GetTopology(ctx, time.Hour, "", "")
+	_, _ = r.GetTraceCorrelations(ctx, "checkout", apm.ServiceScope{Namespace: "shop", Env: &dev}, "", apm.CorrelationModeFailure, time.Hour, "", "")
+	_, _ = r.ListServiceWorkloads(ctx, time.Hour)
+	rt := &runtimeRepository{client: c}
+	_, _ = rt.LatestRuntimeByService(ctx)
+	_, _ = rt.GetRuntime(ctx, "checkout", "shop", &dev, time.Hour, "", "")
+	res := regexp.MustCompile(`ResourceAttributes\['([^']+)'\]`)
+	seen := map[string]bool{}
+	for _, q := range c.queries {
+		for _, m := range res.FindAllStringSubmatch(q, -1) {
+			seen[m[1]] = true
+			if !known[m[1]] {
+				t.Errorf("查询里的资源属性 %q 不在对照表里：\n%s", m[1], q)
+			}
+		}
+	}
+	for _, want := range []string{"deployment.environment.name", "deployment.environment", "service.instance.id", "k8s.statefulset.name"} {
+		if !seen[want] {
+			t.Errorf("阳性对照：没有一条查询读到 %s", want)
+		}
+	}
+}
+
+// argCapture 记下查询文本与参数
+type argCapture struct {
+	*sqlCapture
+	args [][]any
+}
+
+func (c *argCapture) Query(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
+	c.args = append(c.args, args)
+	return c.sqlCapture.Query(ctx, q, args...)
+}
+
+func containsArgs(args []any, want ...any) bool {
+	i := 0
+	for _, a := range args {
+		if i < len(want) && a == want[i] {
+			i++
+		}
+	}
+	return i == len(want)
+}

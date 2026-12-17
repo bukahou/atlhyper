@@ -350,6 +350,8 @@ type SLOTimePoint struct {
 type APMServiceTimeSeries struct {
 	ServiceName string `json:"serviceName"`
 	Namespace   string `json:"namespace"`
+	// Environment 哪个环境的曲线（空串 = 未标环境；旧版 Agent 不分环境）
+	Environment string `json:"environment,omitempty"`
 	// StepSeconds 每点覆盖多长；0 = Agent 汇聚的每分钟一点（最近 1 小时的滚动采样）
 	StepSeconds int64          `json:"stepSeconds,omitempty"`
 	Points      []APMTimePoint `json:"points"`

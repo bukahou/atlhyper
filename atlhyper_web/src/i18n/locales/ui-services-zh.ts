@@ -22,7 +22,14 @@ export const servicesZh = {
     // 背后是同一个工作负载的几个 Service 并成一行（后端按选择器认到的工作负载并）
     also: "同一组 Pod 还有：{names}",
   },
-  cols: { service: "服务", namespace: "命名空间", rps: "请求量", error: "错误率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
+  // 环境（deployment.environment.name）：取值原样显示；没报环境的写「未标环境」
+  env: {
+    all: "全部环境",
+    unlabeled: "未标环境",
+    switchLabel: "环境",
+    required: "这个服务在几个环境里都有数据。先选一个环境（不同环境的请求不合在一起算）。",
+  },
+  cols: { service: "服务", namespace: "命名空间", env: "环境", rps: "请求量", error: "错误率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "变慢", affected: "受波及", ok: "正常", unknown: "未知", errors_over_target: "错误率超过目标", slow_over_target: "P95 超过目标" } as Record<string, string>,
   root: "源头",
   units: { perSec: "{n}/秒", ms: "{n} 毫秒", s: "{n} 秒" },

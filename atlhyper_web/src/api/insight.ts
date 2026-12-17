@@ -37,7 +37,8 @@ export interface InsightRange {
 
 /** 错误页的结论与列表同样按服务、类别筛 */
 export type ErrorsInsightFilter = NonNullable<operations["getErrorsInsight"]["parameters"]["query"]>;
-export type InsightFilter = Pick<ErrorsInsightFilter, "service" | "class">;
+/** 错误页：服务与类别；服务详情：环境（与详情同一个；空串 = 未标环境） */
+export type InsightFilter = Pick<ErrorsInsightFilter, "service" | "class"> & { env?: string };
 
 export function getInsight(
   scope: InsightScope,

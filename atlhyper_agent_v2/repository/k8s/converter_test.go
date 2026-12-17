@@ -348,6 +348,7 @@ func TestConvertPod_ContainerMerge(t *testing.T) {
 				Ready:        true,
 				RestartCount: 2,
 				Image:        "app:runtime-v1",
+				ImageID:      "sha256:0000000000000000000000000000000000000000000000000000000000000001",
 				State:        corev1.ContainerState{Running: &corev1.ContainerStateRunning{}},
 			},
 			{
@@ -378,6 +379,13 @@ func TestConvertPod_ContainerMerge(t *testing.T) {
 	}
 	if app.Image != "app:runtime-v1" {
 		t.Errorf("Container[0].Image = %q, want %q (runtime image from status)", app.Image, "app:runtime-v1")
+	}
+	// spec 写的镜像与运行中的镜像 ID 另记，不被运行中的覆盖
+	if app.SpecImage != "app:spec-v1" || app.ImageID != "sha256:0000000000000000000000000000000000000000000000000000000000000001" {
+		t.Errorf("SpecImage / ImageID = %q / %q", app.SpecImage, app.ImageID)
+	}
+	if app.ConfiguredImage() != "app:spec-v1" {
+		t.Errorf("ConfiguredImage = %q，want spec 写的", app.ConfiguredImage())
 	}
 	if !app.Ready {
 		t.Errorf("Container[0].Ready = false, want true")

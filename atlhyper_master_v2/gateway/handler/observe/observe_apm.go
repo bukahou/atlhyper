@@ -61,6 +61,14 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 按命名空间或环境筛：快照里的最近链路只带服务名，分不开两个命名空间（或两个环境）里同名的服务。
+	// 快照这段时间里同名的服务只有所选的那一个时照旧用快照；还有别的时按快照同一个时间窗经 Agent 查
+	if params := traceListParams(r); params.Service != "" && sharesServiceName(otel.APMServices, params.Service, params.Scope()) {
+		params.TimeWindow = command.TimeWindow{Since: fmt.Sprintf("%dm", int(apm.SnapshotWindow.Minutes()))}
+		h.writeTraceList(w, r, clusterID, params, 30*time.Second)
+		return
+	}
+
 	// 快照到了、只是最近没有链路：是「没有」，不是「没取到」
 	traces := otel.RecentTraces
 	if traces == nil {
@@ -224,9 +232,14 @@ func (h *ObserveHandler) TracesCorrelations(w http.ResponseWriter, r *http.Reque
 	params := command.QueryTracesParams{
 		SubAction:  command.TraceCorrelations,
 		Service:    q.Get("service"),
+		Namespace:  q.Get("namespace"),
 		Operation:  q.Get("operation"),
 		Mode:       q.Get("mode"),
 		TimeWindow: command.TimeWindow{StartTime: q.Get("start_time"), EndTime: q.Get("end_time")},
+	}
+	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
+		env := q.Get("env")
+		params.Env = &env
 	}
 	// 与其他观测接口同一个时间窗上限
 	if tr := q.Get("time_range"); tr != "" {
@@ -321,6 +334,7 @@ func traceListParams(r *http.Request) command.QueryTracesParams {
 		SubAction:  command.TraceListTraces,
 		Limit:      500,
 		Service:    q.Get("service"),
+		Namespace:  q.Get("namespace"),
 		Operation:  q.Get("operation"),
 		StatusCode: q.Get("status_code"),
 		Method:     q.Get("method"),
@@ -328,6 +342,10 @@ func traceListParams(r *http.Request) command.QueryTracesParams {
 	}
 	if v, err := strconv.Atoi(q.Get("limit")); err == nil && v > 0 {
 		p.Limit = v
+	}
+	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
+		env := q.Get("env")
+		p.Env = &env
 	}
 	if v, err := strconv.ParseFloat(q.Get("min_duration"), 64); err == nil && v > 0 {
 		p.MinDurationMs = v

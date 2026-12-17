@@ -34,8 +34,9 @@ func NewServicesQuery(store datahub.Store, aiopsEngine aiops.Engine) *ServicesQu
 	return &ServicesQuery{store: store, aiopsEngine: aiopsEngine}
 }
 
-// ListServiceRows 服务列表；集群还没有快照时返回 (nil, nil)，有快照但没有链路数据时是空列表（没有数据 ≠ 取数失败）
-func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceListView, error) {
+// ListServiceRows 服务列表；集群还没有快照时返回 (nil, nil)，有快照但没有链路数据时是空列表（没有数据 ≠ 取数失败）。
+// env 为 nil = 全部环境；指向一个值 = 只列这个环境的行（空串 = 未标环境）
+func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return nil, err
@@ -52,7 +53,7 @@ func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, w
 			}
 		}
 	}
-	view := serviceListView(snap, risks, activeIncidentRoots(ctx, q.aiopsEngine, clusterID))
+	view := serviceListView(snap, risks, activeIncidentRoots(ctx, q.aiopsEngine, clusterID), env)
 	view.Window = model.WindowLast(int(apm.SnapshotWindow/time.Minute), time.Now()) // 没给时间窗：快照的最近 15 分钟
 	if win != nil && win.Range != nil {
 		view.Window = *win.Range
@@ -60,26 +61,26 @@ func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, w
 	return view, nil
 }
 
-// serviceListView roots 为进行中事件的源头，按服务名对应规则落到行上，列表上标「源头」
-func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk, roots incidentRoots) *model.ServiceListView {
-	series := map[string]*cluster.APMServiceTimeSeries{}
-	for i := range snap.OTel.APMTimeSeries {
-		ts := &snap.OTel.APMTimeSeries[i]
-		series[ts.Namespace+"/"+ts.ServiceName] = ts
-	}
+// serviceListView roots 为进行中事件的源头，按服务名对应规则落到行上，列表上标「源头」。
+// 一行 =（命名空间，服务名，环境）；env 非 nil 时只列这个环境的行（环境的个数照样数全部行）
+func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk, roots incidentRoots, env *string) *model.ServiceListView {
+	series := seriesByRef(snap.OTel.APMTimeSeries)
 
 	type ranked struct {
 		row  model.ServiceRow
 		risk float64
 	}
 	rows := make([]ranked, 0, len(snap.OTel.APMServices))
-	nsCount := map[string]int{}
+	nsCount, envCount := map[string]int{}, map[string]int{}
 	riskOf := newServiceRiskIndex(snap, risks)
 	for i := range snap.OTel.APMServices {
 		a := &snap.OTel.APMServices[i]
-		key := a.Namespace + "/" + a.Name
+		envCount[a.Environment]++
+		if env != nil && a.Environment != *env {
+			continue
+		}
 		risk := riskOf.of(a.Namespace, a.Name)
-		row := serviceRow(a.Namespace, a.Name, a, series[key], servicePods(snap, a.Namespace, a.Name), risk)
+		row := serviceRow(a.Namespace, a.Name, a, series[a.Ref()], servicePods(snap, a.Namespace, a.Name), risk)
 		r := ranked{row: row}
 		if risk != nil {
 			r.risk = risk.RFinal
@@ -106,7 +107,8 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		return a.row.RPS > b.row.RPS
 	})
 
-	out := &model.ServiceListView{Items: make([]model.ServiceRow, len(rows)), Untraced: []model.ServiceRow{}, Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{}},
+	out := &model.ServiceListView{Items: make([]model.ServiceRow, len(rows)), Untraced: []model.ServiceRow{},
+		Facets:            model.ServiceFacets{Namespaces: []model.NamespaceFacet{}, Environments: environmentFacets(envCount)},
 		SeriesStepSeconds: model.SnapshotSeriesStepSeconds}
 	for _, ts := range series {
 		out.SeriesStepSeconds = model.SeriesStepOf(ts) // 同一次查询的曲线桶长相同
@@ -134,6 +136,35 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	return out
 }
 
+// seriesByRef 曲线按（命名空间，服务名，环境）对行
+func seriesByRef(all []cluster.APMServiceTimeSeries) map[apm.ServiceRef]*cluster.APMServiceTimeSeries {
+	out := make(map[apm.ServiceRef]*cluster.APMServiceTimeSeries, len(all))
+	for i := range all {
+		ts := &all[i]
+		out[apm.ServiceRef{Namespace: ts.Namespace, Name: ts.ServiceName, Environment: ts.Environment}] = ts
+	}
+	return out
+}
+
+// environmentFacets 各环境几行：按个数从多到少、同数按名字，未标环境（空串）排最后
+func environmentFacets(count map[string]int) []model.EnvironmentFacet {
+	out := make([]model.EnvironmentFacet, 0, len(count))
+	for name, n := range count {
+		out = append(out, model.EnvironmentFacet{Name: name, Count: n})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if (a.Name == "") != (b.Name == "") {
+			return b.Name == ""
+		}
+		if a.Count != b.Count {
+			return a.Count > b.Count
+		}
+		return a.Name < b.Name
+	})
+	return out
+}
+
 func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSeries, pods *model.ServicePods, risk *aiops.EntityRisk) model.ServiceRow {
 	row := model.ServiceRow{
 		Name: name, Namespace: ns, Pods: pods, AlsoServices: []string{},
@@ -141,6 +172,7 @@ func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSe
 		Status: ServiceStatus(risk),
 	}
 	if a != nil {
+		row.Environment = a.Environment
 		row.Traced, row.RPS, row.P50Ms, row.P95Ms, row.P99Ms = true, a.RPS, a.P50Ms, a.P95Ms, a.P99Ms
 		if a.SpanCount > 0 {
 			row.ErrorPct = round2((1 - a.SuccessRate) * 100)

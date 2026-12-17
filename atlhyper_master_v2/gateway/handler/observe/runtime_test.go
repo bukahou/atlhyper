@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -96,5 +97,22 @@ func TestServiceRuntime_Response(t *testing.T) {
 	}
 	if bad := serveRuntime(&runtimeOps{}, "/api/v2/observe/runtime/shop/checkout"); bad.Code != http.StatusBadRequest {
 		t.Errorf("缺 cluster_id：%d", bad.Code)
+	}
+}
+
+// 带了 env 才按环境查（带空值 = 未标环境）；不带时指令里没有这一项（全部环境，与以前一样）
+func TestServiceRuntime_Env(t *testing.T) {
+	for q, want := range map[string]any{"": nil, "&env=": "", "&env=prod": "prod"} {
+		ops := &runtimeOps{}
+		if rec := serveRuntime(ops, "/api/v2/observe/runtime/shop/checkout?cluster_id=c1"+q); rec.Code != http.StatusOK {
+			t.Fatalf("%q：%d %s", q, rec.Code, rec.Body)
+		}
+		got, has := ops.params["env"]
+		if (want == nil) == has || (want != nil && got != want) {
+			t.Errorf("%q：%v %v", q, got, has)
+		}
+	}
+	if rec := serveRuntime(&runtimeOps{}, "/api/v2/observe/runtime/shop/checkout?cluster_id=c1&env="+strings.Repeat("x", 129)); rec.Code == http.StatusOK {
+		t.Error("env 超长应当不认")
 	}
 }
