@@ -231,3 +231,37 @@ func TestEnvSplit_IncidentByEnvironment(t *testing.T) {
 		t.Errorf("别的环境不挂：%q", got)
 	}
 }
+
+// 上线后还没再出现过（没按新指纹记进库）的一种：列表读它旧指纹那一行（第一次出现、已知、各回），不变成「新出现」；
+// 在页面上标为已知时先按新指纹记进库（按旧指纹继承）再标
+func TestEnvSplit_NotYetRecordedReadsLegacyRow(t *testing.T) {
+	t0 := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	agent := envSplitAgent(t0)
+	s, r := newTestService(t, agent, t0)
+	ctx := context.Background()
+	seedLegacyRow(t, r, keyLibDev, t0.Add(-72*time.Hour), "alice")
+	seedLegacyRow(t, r, keyCartNoEnv, t0.Add(-48*time.Hour), "")
+	// 没刷新（上线后这几种还没再出现）：库里只有旧那两行
+	list, err := s.List(ctx, ListQuery{ClusterID: "c1", From: t0.Add(-time.Hour), To: t0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range list.Items {
+		if it.State == model.ErrorStateNew {
+			t.Errorf("%s@%s 上线后没再出现也不变成新出现：%+v", it.Service, it.Environment, it)
+		}
+		if it.Service == "library" && (!it.Known || it.FirstSeen != stamp(t0.Add(-72*time.Hour))) {
+			t.Errorf("读旧指纹那一行的已知与第一次出现：%+v", it)
+		}
+	}
+	fp := Fingerprint(keyCartNoEnv)
+	if err := s.MarkKnown(ctx, "c1", fp, "bob"); err != nil {
+		t.Fatalf("还没记进库的一种也标得上：%v", err)
+	}
+	if g, found, _ := r.GetGroup(ctx, "c1", fp); !found || g.KnownBy != "bob" || !g.FirstSeen.Equal(t0.Add(-48*time.Hour)) {
+		t.Errorf("先记进库（继承第一次出现）再标：%+v %v", g, found)
+	}
+	if err := s.MarkKnown(ctx, "c1", "0000000000000000", "bob"); !errors.Is(err, model.ErrErrorGroupNotFound) {
+		t.Errorf("认不出的指纹：%v", err)
+	}
+}
