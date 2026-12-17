@@ -45,6 +45,11 @@ const (
 	// goneHold 主体连续不在评估里多久才认定对象已删除
 	goneHold = 2 * time.Minute
 
+	// evidenceGapTolerance 一个主体的依据断了多久以内还算连续：超过它，正在计的保持期（含认定删除的计时）从依据回来那一轮重新计。
+	// 依据：快照 10 秒一份；服务列表缓存 30 秒，一次查询失败要到下一个缓存周期才有新读数（两次新读数最多相隔约 80 秒）；
+	// Agent 一类资源连续失败最多沿用 6 轮（60 秒）。取 90 秒：容得下一次失败，又短于最短的保持期（2 分钟）
+	evidenceGapTolerance = 90 * time.Second
+
 	// occurrenceWindow 「近 24 小时发生次数」的窗口
 	occurrenceWindow = 24 * time.Hour
 )
@@ -86,6 +91,17 @@ func (sm *StateMachine) GetEntry(clusterID, subjectKey string) *aiops.StateMachi
 	sm.mu.RLock()
 	defer sm.mu.RUnlock()
 	return sm.entries[subjectRef{clusterID, subjectKey}]
+}
+
+// EvidenceGapsOf 这起事件的主体这一轮所依据、采集断了的来源（副本）；条目不是这起事件或没有缺口时为 nil
+func (sm *StateMachine) EvidenceGapsOf(clusterID, subjectKey, incidentID string) []aiops.EvidenceGap {
+	sm.mu.RLock()
+	defer sm.mu.RUnlock()
+	entry := sm.entries[subjectRef{clusterID, subjectKey}]
+	if entry == nil || entry.IncidentID != incidentID || len(entry.EvidenceGaps) == 0 {
+		return nil
+	}
+	return append([]aiops.EvidenceGap(nil), entry.EvidenceGaps...)
 }
 
 // ClearingOf 这起事件的风险是否已降到清除门槛以下、正在等清除保持期：回落的时刻与保持到哪一刻进入恢复观察。

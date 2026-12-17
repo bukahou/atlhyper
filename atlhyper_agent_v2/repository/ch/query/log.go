@@ -491,10 +491,8 @@ var logNamespacesQuery = `
 		LIMIT ` + strconv.Itoa(maxLogNamespaces) + `
 	`
 
-// maxServiceErrors 日志概要里按服务的错误数最多带几个服务（错误数最多的前几名），控制快照大小
-const maxServiceErrors = 50
 
-// serviceErrorsQuery 按服务的 ERROR 日志数：错误数最多的前 maxServiceErrors 个服务，同数时按名字排（截断处稳定）。
+// serviceErrorsQuery 按服务的 ERROR 日志数：错误数最多的前 log.MaxServiceErrors 个服务，同数时按名字排（截断处稳定）。
 // 命名空间与 APM 服务同一取法，主控据此拼服务实体键；没有服务名的日志归不到任何服务，不计入
 var serviceErrorsQuery = `
 		SELECT ServiceName, ` + serviceNamespaceExpr("") + ` AS ns, count() AS errors
@@ -502,7 +500,7 @@ var serviceErrorsQuery = `
 		WHERE ` + logSummaryWindow + ` AND ` + logErrorCondition + ` AND ServiceName != ''
 		GROUP BY ServiceName, ns
 		ORDER BY errors DESC, ServiceName, ns
-		LIMIT ` + strconv.Itoa(maxServiceErrors) + `
+		LIMIT ` + strconv.Itoa(log.MaxServiceErrors) + `
 	`
 
 // GetSummary 获取日志统计摘要（log.SummaryWindow 窗口）

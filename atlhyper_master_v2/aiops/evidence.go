@@ -1,0 +1,157 @@
+package aiops
+
+import (
+	"slices"
+	"time"
+
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
+)
+
+// SubjectEvidence 这一轮主体的判断依据：只按这一轮新到的证据算出的风险，与主体所依据、这一轮采集断了的来源。
+// SubjectRisk.Evidence 为 nil 时这一轮的证据全部是新的（RFinal 就是依据）
+type SubjectEvidence struct {
+	// FreshRFinal 去掉这一轮没有新证据的那几项（同一批请求再读到的服务统计、沿用或没采到的来源）之后的风险；
+	// 抬升类的判断（开立、升级、复发、严重度升档）只认它
+	FreshRFinal float64
+	// Gaps 主体所依据的来源里这一轮采集断了的（沿用上一份或没采到）；有它时不确认回落（不进恢复观察）
+	Gaps []EvidenceGap
+}
+
+// EvidenceSource 判断所依据的一路数据：K8s 的取采集器类别名（cluster.StaleKind*），OTel 的见下
+type EvidenceSource string
+
+// OTel 各路（Agent 的服务列表、日志概要、运行时、节点指标、入口 SLO）
+const (
+	SourceAPMServices EvidenceSource = cluster.OTelSignalAPMServices
+	SourceLogs        EvidenceSource = cluster.OTelSignalLogs
+	SourceRuntime     EvidenceSource = cluster.OTelSignalRuntime
+	SourceNodeMetrics EvidenceSource = cluster.OTelSignalNodeMetrics
+	SourceIngressSLO  EvidenceSource = cluster.OTelSignalIngressSLO
+)
+
+// OTelSources OTel 的各路（整份 OTel 没带时它们一起没采到）
+var OTelSources = []EvidenceSource{SourceAPMServices, SourceLogs, SourceRuntime, SourceNodeMetrics, SourceIngressSLO}
+
+// EvidenceState 一路数据这一轮怎么没新采到（与 K8s 资源列表的采集情况同一套码）
+type EvidenceState string
+
+const (
+	EvidenceReused       EvidenceState = cluster.CollectionReused       // 沿用上一份
+	EvidenceNotCollected EvidenceState = cluster.CollectionNotCollected // 没采到
+)
+
+// EvidenceGap 一路数据这一轮没有新采到：给事件详情与 AI 上下文的「这一项证据不足，最后可信时间是…」
+type EvidenceGap struct {
+	Source EvidenceSource `json:"source"`
+	State  EvidenceState  `json:"state"`
+	// LastSuccessAt 这一路最后一次真采到的时刻；不知道为 nil
+	LastSuccessAt *time.Time `json:"lastSuccessAt"`
+}
+
+// metricSources 指标来自哪一路（没列的指标不归任何一路：按新证据算）
+var metricSources = map[string]EvidenceSource{
+	"restart_count":          cluster.StaleKindPods,
+	"max_container_restarts": cluster.StaleKindPods,
+	"is_running":             cluster.StaleKindPods,
+	"not_ready_containers":   cluster.StaleKindPods,
+	"container_anomaly":      cluster.StaleKindPods,
+	"deployment_impact":      cluster.StaleKindPods,
+	"critical_event":         cluster.StaleKindEvents,
+	"job_failed":             cluster.StaleKindJobs,
+	"cpu_usage":              cluster.StaleKindNodes,
+	"memory_usage":           cluster.StaleKindNodes,
+	"memory_pressure":        cluster.StaleKindNodes,
+	"disk_pressure":          cluster.StaleKindNodes,
+	"pid_pressure":           cluster.StaleKindNodes,
+	MetricNodeDown:           cluster.StaleKindNodes,
+	"apm_rps":                SourceAPMServices,
+	"apm_error_rate":         SourceAPMServices,
+	MetricAPMP99Latency:      SourceAPMServices,
+	"apm_high_error_rate":    SourceAPMServices,
+	"apm_high_p99_latency":   SourceAPMServices,
+	MetricRuntimeGoroutines:  SourceRuntime,
+	MetricRuntimeHeapBytes:   SourceRuntime,
+	"db_pool_saturated":      SourceRuntime,
+	"log_error_count":        SourceLogs,
+	"log_warn_count":         SourceLogs,
+	"log_error_spike":        SourceLogs,
+	"disk_usage":             SourceNodeMetrics,
+	"psi_cpu":                SourceNodeMetrics,
+	"psi_memory":             SourceNodeMetrics,
+	"psi_io":                 SourceNodeMetrics,
+	"error_rate":             SourceIngressSLO,
+	"avg_latency":            SourceIngressSLO,
+}
+
+// SourceOfMetric 指标来自哪一路；不认得的为空串
+func SourceOfMetric(metric string) EvidenceSource { return metricSources[metric] }
+
+// subjectSources 主体类型（主体键的中间一段）→ 判断它好没好要看的几路：自己的异常来自的几路，
+// 加上风险沿依赖传过来的上游（节点 → Pod → 服务 → 入口）：上游没采到时传过来的那一份跟着没了，不能据此认回落
+var subjectSources = map[string][]EvidenceSource{
+	"deployment":  {cluster.StaleKindPods, cluster.StaleKindEvents, cluster.StaleKindNodes},
+	"statefulset": {cluster.StaleKindPods, cluster.StaleKindEvents, cluster.StaleKindNodes},
+	"daemonset":   {cluster.StaleKindPods, cluster.StaleKindEvents, cluster.StaleKindNodes},
+	"pod":         {cluster.StaleKindPods, cluster.StaleKindEvents, cluster.StaleKindNodes},
+	"cronjob":     {cluster.StaleKindPods, cluster.StaleKindJobs, cluster.StaleKindEvents, cluster.StaleKindNodes},
+	"job":         {cluster.StaleKindPods, cluster.StaleKindJobs, cluster.StaleKindEvents, cluster.StaleKindNodes},
+	"service":     {SourceAPMServices, SourceLogs, SourceRuntime, cluster.StaleKindPods},
+	"node":        {cluster.StaleKindNodes, SourceNodeMetrics},
+	"ingress":     {SourceIngressSLO, SourceAPMServices, cluster.StaleKindPods},
+	"logs":        {SourceLogs},
+}
+
+// SubjectSources 判断这个主体好没好要看的几路（按主体类型）；不认得的类型为 nil
+func SubjectSources(subjectKey string) []EvidenceSource {
+	_, kind, _ := SplitEntityKey(subjectKey)
+	return subjectSources[kind]
+}
+
+// subjectPresenceSources 主体类型 → 判断「对象还在不在」要看的几路：Pod 归到工作负载要 Pod 列表（Deployment 还要 ReplicaSet）
+var subjectPresenceSources = map[string][]EvidenceSource{
+	"deployment":  {cluster.StaleKindPods, cluster.StaleKindReplicaSets},
+	"statefulset": {cluster.StaleKindPods},
+	"daemonset":   {cluster.StaleKindPods},
+	"pod":         {cluster.StaleKindPods},
+	"cronjob":     {cluster.StaleKindPods, cluster.StaleKindJobs},
+	"job":         {cluster.StaleKindPods, cluster.StaleKindJobs},
+	"service":     {cluster.StaleKindServices, SourceAPMServices},
+	"node":        {cluster.StaleKindNodes},
+	"ingress":     {cluster.StaleKindIngresses, SourceIngressSLO},
+	"logs":        {SourceLogs},
+}
+
+// SubjectPresenceSources 判断这个主体的对象还在不在要看的几路；不认得的类型为 nil
+func SubjectPresenceSources(subjectKey string) []EvidenceSource {
+	_, kind, _ := SplitEntityKey(subjectKey)
+	return subjectPresenceSources[kind]
+}
+
+// EvidenceGaps 主体这一轮所依据、采集断了的来源（没带 Evidence 为 nil）
+func (r *SubjectRisk) EvidenceGaps() []EvidenceGap {
+	if r.Evidence == nil {
+		return nil
+	}
+	return r.Evidence.Gaps
+}
+
+// BasisRFinal 抬升类判断所依据的风险：带了 Evidence 时取只按新证据算的，否则就是 RFinal
+func (r *SubjectRisk) BasisRFinal() float64 {
+	if r.Evidence != nil {
+		return r.Evidence.FreshRFinal
+	}
+	return r.RFinal
+}
+
+// IsAPMServiceMetric 这项指标来自服务统计
+func IsAPMServiceMetric(metric string) bool { return metricSources[metric] == SourceAPMServices }
+
+// ServiceStatsNotNew 这一行服务统计这一轮不是新证据：与上一次是同一批请求（主控收快照时标的 Repeated），
+// 或服务列表这一路这一轮是 Agent 沿用的上一份（StaleSignals）。状态机与告警条件按同一个判断暂停「服务统计」那一项
+func ServiceStatsNotNew(otel *cluster.OTelSnapshot, row apm.APMService) bool {
+	if row.Repeated {
+		return true
+	}
+	return otel != nil && slices.ContainsFunc(otel.StaleSignals, func(k cluster.StaleKind) bool { return k.Kind == cluster.OTelSignalAPMServices })
+}

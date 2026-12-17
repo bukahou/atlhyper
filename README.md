@@ -135,57 +135,70 @@ The level 3 allowlist can only contain restarts, scaling, rolling back to the pr
 
 ## Screenshots
 
-> These screenshots show an earlier version of the web UI. They will be replaced.
+### Overview
+The brief at the top, request volume, error rate, P95 latency and risk score, and the services, entry points, nodes, logs, incidents and changes that need attention.
 
-### Cluster Overview
-Cluster health status, workload summary, SLO overview, node resource usage, recent alerts.
+![Overview](docs/static/img/01-overview.png)
 
-![Cluster Overview](docs/static/img/overview.png)
+### Incidents
+Ongoing and recovered incidents, incidents per day for the last 7 days, and subjects that keep coming back.
 
-### Pod Management
-Cross-namespace Pod list with filtering. Side drawer displays Pod details (basic info, containers, volume mounts, networking, scheduling).
+![Incidents](docs/static/img/02-incidents.png)
 
-![Pod Management](docs/static/img/cluster-pod.png)
+### Incident Detail
+Impact scope, the fault chain on one time axis (the root cause, its dependencies and the incidents grouped under it), and the evidence behind each step.
 
-### Node Management
-Node list with detail drawer showing system info, roles, Pod CIDR, container runtime version. Supports cordon/uncordon operations.
+![Incident Detail](docs/static/img/03-incident-detail.png)
 
-![Node Management](docs/static/img/cluster-node.png)
+### Changes
+Rollouts, scaling, configuration changes, Jobs and node events in one timeline, with who made each change.
 
-### Node Metrics
-Cluster-wide node-level hardware metrics: CPU, memory, disk, temperature. Supports multiple time ranges (1h/6h/1d/7d) and granularities (1m/5m/15m).
+![Changes](docs/static/img/04-changes.png)
 
-![Node Metrics](docs/static/img/observe-metrics.png)
+### Services
+Services ranked by impact, with request volume, error rate and latency.
 
-### APM Distributed Tracing
-Distributed trace analysis: latency distribution histogram, trace waterfall, Span details (with database attributes and K8s context). Supports Trace-Log correlation.
+![Services](docs/static/img/05-services.png)
 
-![APM Distributed Tracing](docs/static/img/observe-apm.png)
+### Dependency Map
+Four layers (entry, gateways and front ends, business services, data); the panel on the right shows the selected service.
 
-### Log Query
-Multi-dimensional log filtering (service/level/source class), timeline histogram, structured log details (with Trace ID and K8s resource info). Supports full-text search.
+![Dependency Map](docs/static/img/06-service-map.png)
 
-![Log Query](docs/static/img/observe-logs.png)
+### Service Detail
+Status, endpoints, runtime metrics, Kubernetes events and release markers of one service.
 
-### SLO Monitoring
-Domain-level SLO overview (availability, P95 latency, error rate, error budget), latency distribution histogram, request method distribution, status code distribution.
+![Service Detail](docs/static/img/06-service-detail.png)
 
-![SLO Monitoring](docs/static/img/observe-slo.png)
+### Errors
+Errors grouped by service, type and operation, marked as new, returning, increasing or ongoing.
 
-### AIOps Risk Dashboard
-Cluster risk score (0-100), high-risk entity list showing local risk / final risk / risk level and first anomaly time.
+![Errors](docs/static/img/07-errors.png)
 
-![AIOps Risk](docs/static/img/aiops-risk.png)
+### AI Apps
+Services that call LLMs: calls, token use and errors by purpose.
 
-### AIOps Causal Topology
-Four-layer dependency graph (Node -> Pod -> Service -> Ingress) with risk propagation visualization. Node detail panel shows baseline metrics and causal chains.
+![AI Apps](docs/static/img/08-ai-apps.png)
 
-![AIOps Topology](docs/static/img/aiops-topology.png)
+### Infrastructure
+Node CPU, memory, disk and Pods, and hardware health.
 
-### AI Assistant
-Multi-model natural language operations chat (supports Gemini / OpenAI / Claude / Ollama / AWS Bedrock) with Tool Use (incident query, analysis). Three AI roles (background / chat / analysis) with per-role provider routing and budget controls. Automatically outputs structured incident summaries and root cause analysis.
+![Infrastructure](docs/static/img/09-infra.png)
 
-![AI Assistant](docs/static/img/aiops-chat.png)
+### Capacity
+When volumes and memory will run out, and workloads whose requests differ from actual use.
+
+![Capacity](docs/static/img/09-infra-capacity.png)
+
+### Logs
+Log counts over time by level and by service. Log entries are shown to users with the Viewer role; guests see the counts.
+
+![Logs](docs/static/img/10-logs.png)
+
+### Traces
+Request count, error rate, P95 and the slowest span of a service. Trace lists and details are shown to users with the Viewer role.
+
+![Traces](docs/static/img/11-traces.png)
 
 ---
 

@@ -51,6 +51,9 @@ type engine struct {
 	// 事件进行中累计证据的节流（同一事件每分钟最多一次）
 	signalThrottle signalThrottle
 
+	// 各集群最近一次带了 OTel 的快照：整份 OTel 没带时据它分「以前有、这一轮没采到」与「没接 OTel」
+	otelSeen otelPresence
+
 	// 事件变化的订阅者（Start 之前注册，之后只读）
 	transitionSubscribers []func(aiops.IncidentTransition)
 
@@ -225,23 +228,27 @@ func (e *engine) OnSnapshot(clusterID string) {
 
 		// 4. 状态机评估（以主体为单位）；出事的节点直接给风险（不经评分，免得传给节点上所有的 Pod）
 		if e.sm != nil {
-			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), e.observeNodeDowns(clusterID, snap, time.Now()))
+			ev := e.roundEvidence(clusterID, snap, graph, results)
+			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), ev, e.observeNodeDowns(clusterID, snap, time.Now()))
 		}
 	}
 }
 
 // evaluateSubjects 把实体风险按主体聚合后交给状态机。
 // 风险计算、基线、依赖图仍以实体为单位；只有状态机与事件以主体为单位。
+// ev 是这一轮各路的采集情况与只按新证据算的实体风险（nil = 全部是新的），挂在各主体上交给状态机
 func (e *engine) evaluateSubjects(
 	clusterID string,
 	snap *cluster.ClusterSnapshot,
 	entityRisks map[string]*aiops.EntityRisk,
+	ev *roundEvidence,
 	downs []nodedown.Episode,
 ) {
 	subjects := subject.ResolveSubjects(snap)
 	subjectRisks := subject.AggregateBySubject(entityRisks, subjects)
+	ev.attach(subjectRisks, subjects)
 	overlayNodeDowns(subjectRisks, snap, downs)
-	e.sm.Evaluate(e.bgCtx, clusterID, withoutRepeatedEvidence(subjectRisks, repeatedServiceKeys(snap.OTel)))
+	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
 	now := time.Now()
 	e.recordActiveSignals(clusterID, subjectRisks, now)
 	round := e.updateLinks(clusterID, subjects, now)
@@ -441,6 +448,7 @@ func (e *engine) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts)
 	list, total, err := e.incidentStore.GetIncidents(ctx, opts)
 	if err == nil {
 		withClearing(e.sm, list, time.Now())
+		withEvidenceGaps(e.sm, list)
 	}
 	return list, total, err
 }
@@ -469,6 +477,7 @@ func (e *engine) GetIncidentDetail(ctx context.Context, incidentID string) *aiop
 	detail := e.incidentStore.GetIncident(ctx, incidentID)
 	if detail != nil {
 		withClearing(e.sm, []*aiops.Incident{&detail.Incident}, time.Now())
+		withEvidenceGaps(e.sm, []*aiops.Incident{&detail.Incident})
 	}
 	return detail
 }

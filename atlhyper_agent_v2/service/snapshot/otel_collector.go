@@ -80,6 +80,13 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		hasError = true
 		mu.Unlock()
 	}
+	// 列表各路这一轮查询失败的（OTelSignal*）：补回上一份之后据此标出沿用 / 没有可沿用的
+	failed := map[string]bool{}
+	markFailed := func(signal string) {
+		mu.Lock()
+		failed[signal] = true
+		mu.Unlock()
+	}
 
 	// ===== 标量摘要（TTL = 5min，变化慢） =====
 
@@ -168,6 +175,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		snapshot.RecentTraces = cached.RecentTraces
 		// RecentLogs 不再缓存到快照（日志走 Command → ClickHouse 按需查询）
 		snapshot.LogsSummary = cached.LogsSummary
+		snapshot.StaleSignals = cached.StaleSignals // 缓存里是补回的那几路，照样标着
 	} else if s.dashboardRepo != nil {
 		defaultSince := slo.IngressRecentWindow
 
@@ -194,6 +202,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			result, err := s.dashboardRepo.ListAllNodeMetrics(ctx)
 			if err != nil {
 				log.Warn("Dashboard MetricsNodes 查询失败", "err", err)
+				markFailed(cluster.OTelSignalNodeMetrics)
 				return
 			}
 			mu.Lock()
@@ -207,6 +216,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			result, err := s.dashboardRepo.ListAPMServices(ctx)
 			if err != nil {
 				log.Warn("Dashboard APMServices 查询失败", "err", err)
+				markFailed(cluster.OTelSignalAPMServices)
 				return
 			}
 			if result == nil {
@@ -222,6 +232,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			result, err := s.dashboardRepo.GetAPMTopology(ctx)
 			if err != nil {
 				log.Warn("Dashboard APMTopology 查询失败", "err", err)
+				markFailed(cluster.OTelSignalTopology)
 				return
 			}
 			mu.Lock()
@@ -234,6 +245,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			result, err := s.dashboardRepo.ListIngressSLO(ctx, defaultSince)
 			if err != nil {
 				log.Warn("Dashboard SLOIngress 查询失败", "err", err)
+				markFailed(cluster.OTelSignalIngressSLO)
 				return
 			}
 			mu.Lock()
@@ -262,6 +274,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			summary, err := s.dashboardRepo.GetLogsSummary(ctx)
 			if err != nil {
 				log.Warn("Dashboard LogsSummary 查询失败", "err", err)
+				markFailed(cluster.OTelSignalLogs)
 				return
 			}
 			mu.Lock()
@@ -277,6 +290,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 				result, err := s.runtimeNow.LatestRuntimeByService(ctx)
 				if err != nil {
 					log.Warn("Dashboard RuntimeNow 查询失败", "err", err)
+					markFailed(cluster.OTelSignalRuntime)
 					return
 				}
 				mu.Lock()
@@ -339,6 +353,9 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 	var restored RestoredSignals
 	if s.otelCache != nil {
 		restored = restoreMissingFromPrev(snapshot, s.otelCache)
+	}
+	if !dashboardFresh && s.dashboardRepo != nil {
+		snapshot.StaleSignals = s.otelSignals.staleSignals(failed, snapshot, now)
 	}
 	if s.serviceWorkloads != nil {
 		snapshot.ServiceWorkloads = s.serviceWorkloads.observe(rootCtx, now, snapshot.APMServices)

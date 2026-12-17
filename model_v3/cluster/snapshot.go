@@ -243,7 +243,21 @@ type OTelSnapshot struct {
 	// 用来在页面上区分「没有流量」和「采集挂了」—— 两者在页面上都是空白，
 	// 但一个不用管，一个要救火。nil 表示上报方（旧版 Agent）不采集。
 	Freshness *SignalFreshness `json:"freshness,omitempty"`
+
+	// StaleSignals 这一轮查询失败的几路（Kind 取 OTelSignal*）：从上一份沿用的（Unavailable 为假，数据还在）或没有可沿用的（Unavailable 为真）；
+	// 命中缓存的轮次带着缓存那一份的标记。全部查到时为空；旧版 Agent 不带
+	StaleSignals []StaleKind `json:"staleSignals,omitempty"`
 }
+
+// OTel 各路在 OTelSnapshot.StaleSignals 里的名字
+const (
+	OTelSignalAPMServices = "apm_services" // 服务列表（APMServices）
+	OTelSignalLogs        = "logs"         // 日志概要（LogsSummary）
+	OTelSignalRuntime     = "runtime"      // 各服务运行时（RuntimeNow）
+	OTelSignalNodeMetrics = "node_metrics" // 节点指标（MetricsNodes）
+	OTelSignalIngressSLO  = "ingress_slo"  // 入口 SLO（SLOIngress）
+	OTelSignalTopology    = "apm_topology" // 服务拓扑（APMTopology）
+)
 
 // SignalFreshness 各信号最近一条数据的时间戳。
 //

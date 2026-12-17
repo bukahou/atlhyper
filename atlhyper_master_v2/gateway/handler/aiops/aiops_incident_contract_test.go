@@ -25,7 +25,7 @@ func (s *statsQuery) GetAIOpsIncidentStats(context.Context, string, time.Time) (
 // 各字段都填上（枚举取合法值），以能看操作人的人请求：响应与规格逐项一致
 func filledIncident() aiops.Incident {
 	var inc aiops.Incident
-	contract.Fill(&inc, aiops.StateIncident)
+	contract.Fill(&inc, aiops.StateIncident, aiops.SourceAPMServices, aiops.EvidenceReused)
 	inc.Severity, inc.CloseReason, inc.Source, inc.PostmortemStatus = "high", "recovered", "detected", "draft"
 	inc.PeakRiskLevel = "warning"
 	inc.OwnerStatus = aiops.OwnerClaimed
@@ -54,7 +54,7 @@ func asOperator(r *http.Request) *http.Request {
 func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	inc := filledIncident()
 	var detail aiops.IncidentDetail
-	contract.Fill(&detail, aiops.StateIncident)
+	contract.Fill(&detail, aiops.StateIncident, aiops.SourceAPMServices, aiops.EvidenceReused)
 	detail.Incident = inc
 	// 规格里是枚举的纯字符串字段：填合法值
 	detail.EvidenceStatus = "recorded"

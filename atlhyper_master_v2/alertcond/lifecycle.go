@@ -200,6 +200,14 @@ func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, tri
 	if c != nil {
 		hold = time.Duration(c.ForSeconds) * time.Second
 	}
+	if enabled && v.noNewEvidence {
+		// 这一轮没有新证据（服务统计是同一批请求或沿用的）：不推进、不当回到线内，计时原样保留；
+		// 已在恢复观察的，观察期满照常关闭（与没有读数时相同）
+		if st.phase == phaseRecovering && now.Sub(st.recovering) >= observation {
+			return []emit{st.emit(aiops.TransitionClosed, now, c, v, trigger)}, true
+		}
+		return nil, false
+	}
 	if st.phase == phaseAttached && has && host(st.subject) != st.incidentID {
 		// 那起事件已不在进行（恢复、关闭或换了一起）：不再挂着，按条件自己的进度接着判（仍满足就开自己的或并进新的）
 		st.phase, st.incidentID = phaseIdle, ""

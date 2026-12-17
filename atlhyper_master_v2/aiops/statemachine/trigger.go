@@ -12,11 +12,25 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// Evaluate 评估一个集群里所有主体的状态转换
+// AbsenceCheck 主体这一轮不在评估里时，能不能据此认定它的对象已删除：能为 nil；
+// 不能时给出判不了的那一路（判它在不在的那一类这一轮没采到）
+type AbsenceCheck func(subjectKey string) *aiops.EvidenceGap
+
+// Evaluate 评估一个集群里所有主体的状态转换（这一轮不在的主体都能按对象已删除判）
 func (sm *StateMachine) Evaluate(
 	ctx context.Context,
 	clusterID string,
 	subjectRisks map[string]*aiops.SubjectRisk,
+) {
+	sm.EvaluateWithAbsence(ctx, clusterID, subjectRisks, nil)
+}
+
+// EvaluateWithAbsence 同 Evaluate；absence 给出这一轮不在的主体能不能按对象已删除判（nil = 都能）
+func (sm *StateMachine) EvaluateWithAbsence(
+	ctx context.Context,
+	clusterID string,
+	subjectRisks map[string]*aiops.SubjectRisk,
+	absence AbsenceCheck,
 ) {
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
@@ -35,7 +49,7 @@ func (sm *StateMachine) Evaluate(
 		sm.evaluateSubject(ctx, entry, risk, now)
 	}
 
-	sm.handleGoneSubjects(ctx, clusterID, subjectRisks, now)
+	sm.handleGoneSubjects(ctx, clusterID, subjectRisks, absence, now)
 }
 
 // handleGoneSubjects 本集群里这一轮评估没出现的主体：对象已被删除。
@@ -45,8 +59,9 @@ func (sm *StateMachine) Evaluate(
 //   - 连续消失满 goneHold：警告 / 事件中的进入恢复观察（标明对象已删除）；没有事件的条目直接清掉；
 //     已在恢复观察的照常等观察期满
 //
-// 这一轮一个主体都没有时（快照异常）不做判断
-func (sm *StateMachine) handleGoneSubjects(ctx context.Context, clusterID string, subjectRisks map[string]*aiops.SubjectRisk, now time.Time) {
+// 这一轮一个主体都没有时（快照异常）不做判断。判它在不在的那一类这一轮没采到时（absence 给出缺口），
+// 不计消失、保留现状；能判时离上一次能判超过容许的缺口，消失从这一轮重新计
+func (sm *StateMachine) handleGoneSubjects(ctx context.Context, clusterID string, subjectRisks map[string]*aiops.SubjectRisk, absence AbsenceCheck, now time.Time) {
 	if len(subjectRisks) == 0 {
 		return
 	}
@@ -58,9 +73,17 @@ func (sm *StateMachine) handleGoneSubjects(ctx context.Context, clusterID string
 			continue
 		}
 		entry.LastEvaluatedAt = now.Unix()
-		if entry.GoneSince == 0 {
+		if absence != nil {
+			if gap := absence(ref.subjectKey); gap != nil {
+				entry.EvidenceGaps = []aiops.EvidenceGap{*gap}
+				continue
+			}
+		}
+		entry.EvidenceGaps = nil
+		if entry.GoneSince == 0 || gapTooLong(entry, now) {
 			entry.GoneSince = now.Unix()
 		}
+		entry.LastFreshAt = now.Unix()
 		if now.Sub(time.Unix(entry.GoneSince, 0)) < goneHold {
 			continue
 		}
@@ -117,21 +140,38 @@ func matchExitCondition(entry *aiops.StateMachineEntry, rFinal float64, now time
 	return nil
 }
 
-// evaluateSubject 评估单个主体：先看状态转换，没有转换再看严重度是否升档
+// evaluateSubject 评估单个主体：先看状态转换，没有转换再看严重度是否升档。
+// 这一轮的数据撑不起正在满足的出口时暂停：不推进、不清零、不升档（保留上一个已确认的状态）——
+// 抬升类（开立、升级、复发）只有旧读数撑着，或回落时主体所依据的某一路采集断了。
+// 依据断了超过容许的缺口，正在计的保持期从依据回来那一轮重新计
 func (sm *StateMachine) evaluateSubject(
 	ctx context.Context,
 	entry *aiops.StateMachineEntry,
 	risk *aiops.SubjectRisk,
 	now time.Time,
 ) {
-	if entry.IncidentID != "" && risk.RFinal > entry.PeakRisk {
-		entry.PeakRisk = risk.RFinal
+	gaps := risk.EvidenceGaps()
+	entry.EvidenceGaps = gaps
+	cond := matchExitCondition(entry, risk.RFinal, now)
+	if cond != nil && !conditionSupported(entry, cond, risk, now) {
+		if len(gaps) == 0 { // 只是没有新请求：采集照常，不算缺口
+			entry.LastFreshAt = now.Unix()
+		}
+		return
+	}
+	if cond != nil && entry.ConditionMetSince != 0 && entry.ConditionTarget == cond.to && gapTooLong(entry, now) {
+		entry.ConditionMetSince = now.Unix()
+	}
+	entry.LastFreshAt = now.Unix()
+
+	basis := risk.BasisRFinal()
+	if entry.IncidentID != "" && basis > entry.PeakRisk {
+		entry.PeakRisk = basis
 	}
 	if entry.IncidentID != "" && (entry.CurrentState == aiops.StateWarning || entry.CurrentState == aiops.StateIncident) {
 		followRoot(entry, risk, now)
 	}
 
-	cond := matchExitCondition(entry, risk.RFinal, now)
 	if cond == nil {
 		entry.ConditionMetSince, entry.ConditionTarget = 0, ""
 	} else {
@@ -152,6 +192,25 @@ func (sm *StateMachine) evaluateSubject(
 			sm.emit(ctx, aiops.TransitionSeverityRaised, entry, entry.CurrentState, risk, now, func(t *aiops.IncidentTransition) { t.PreviousSeverity = before })
 		}
 	}
+}
+
+// conditionSupported 这一轮的数据撑不撑得起正在满足的出口：
+//   - 抬升类（通往警告、事件中）：只按这一轮新证据算的风险也满足才算数
+//   - 回落（通往恢复观察）：主体所依据的各路这一轮都采到了才算数（同一批请求再读到的服务统计带的是上一次的判定，不挡）
+func conditionSupported(entry *aiops.StateMachineEntry, cond *exitCondition, risk *aiops.SubjectRisk, now time.Time) bool {
+	if risk.Evidence == nil {
+		return true
+	}
+	if cond.to == aiops.StateRecovery {
+		return len(risk.Evidence.Gaps) == 0
+	}
+	fresh := matchExitCondition(entry, risk.Evidence.FreshRFinal, now)
+	return fresh != nil && fresh.to == cond.to
+}
+
+// gapTooLong 离上一次依据都采到的评估超过了容许的缺口（重启后还没有记录时不算）
+func gapTooLong(entry *aiops.StateMachineEntry, now time.Time) bool {
+	return entry.LastFreshAt != 0 && now.Sub(time.Unix(entry.LastFreshAt, 0)) > evidenceGapTolerance
 }
 
 // transition 执行状态转换并发出对应的事件变化
@@ -193,7 +252,7 @@ func (sm *StateMachine) transition(
 		if !reopen {
 			entry.IncidentID = sm.newIncidentID(now)
 		}
-		entry.PeakRisk = risk.RFinal
+		entry.PeakRisk = risk.BasisRFinal()
 		entry.Severity = ""
 		entry.ReachedIncident = false
 		entry.Recurrence = 0
@@ -260,9 +319,9 @@ func reopensAfterRecovery(entry *aiops.StateMachineEntry, onset int64) bool {
 	return !model.SameIncidentAfterRecovery(time.Unix(entry.RecoveryStartedAt, 0), time.Unix(onset, 0))
 }
 
-// raiseSeverity 本轮风险对应的严重度高于已记录的峰值时升档，返回是否升了
+// raiseSeverity 本轮风险（只按新证据算的那一份）对应的严重度高于已记录的峰值时升档，返回是否升了
 func raiseSeverity(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk) bool {
-	current := aiops.SeverityFromRisk(risk.RFinal)
+	current := aiops.SeverityFromRisk(risk.BasisRFinal())
 	if severity.Rank(current) <= severity.Rank(entry.Severity) {
 		return false
 	}

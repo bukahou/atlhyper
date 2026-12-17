@@ -7,6 +7,10 @@ import "time"
 // SummaryWindow 快照里日志摘要覆盖的时间：Agent 按它统计，Master 据此判断摘要能不能当作某段时间的数
 const SummaryWindow = 5 * time.Minute
 
+// MaxServiceErrors 日志概要里按服务的错误数最多带几个服务（错误数最多的前几名，控制快照大小）。
+// 清单到了这个数可能截掉了别的出错服务，主控据此不把「不在清单里」当成没有错误
+const MaxServiceErrors = 50
+
 // Summary 日志统计摘要（SummaryWindow 窗口）
 type Summary struct {
 	TotalEntries   int64            `json:"totalEntries"`

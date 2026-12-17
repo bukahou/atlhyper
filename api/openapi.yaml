@@ -8931,8 +8931,8 @@ components:
           $ref: '#/components/schemas/FreshnessResponse'
     FreshnessStatus:
       type: string
-      description: live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据
-      enum: [live, idle, stale, absent]
+      description: live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据；clock_skew 数据时刻比主控现在还晚一分钟以上（来源时钟异常，不算新鲜）；silent 只用于日志：超时但链路还在来（有请求，可能是日志管道断了，也可能是本来就少打日志）
+      enum: [live, idle, stale, absent, clock_skew, silent]
     FreshnessResponse:
       type: object
       additionalProperties: false
@@ -9459,7 +9459,7 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, peakRiskLevel, riskBasis, clearing]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps]
       properties:
         id:
           type: string
@@ -9508,6 +9508,12 @@ components:
           description: 还在警告 / 事件中、但风险已降到清除门槛以下、正在等保持期（「已回落，确认中」）；其余为 null。有它时出问题的时长只算到回落
           allOf:
           - $ref: '#/components/schemas/AIOpsIncidentClearing'
+        evidenceGaps:
+          type: array
+          nullable: true
+          description: 还没关闭的事件这一轮所依据、采集断了的几路（这一项证据不足、最后可信时间）；采集恢复前开立、升级、回落与按删除收尾的判断暂停在当前状态。没有为 null；只在内存里，主控重启后要等下一轮
+          items:
+            $ref: '#/components/schemas/AIOpsEvidenceGap'
         durationS:
           type: integer
           description: 异常持续秒数：开始 → 风险回落（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件到进入恢复观察）；还在异常中的算到现在
@@ -9695,7 +9701,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit]
       properties:
         impactsLimit:
           type: integer
@@ -9846,6 +9852,12 @@ components:
           description: 还在警告 / 事件中、但风险已降到清除门槛以下、正在等保持期（「已回落，确认中」）；其余为 null。有它时出问题的时长只算到回落
           allOf:
           - $ref: '#/components/schemas/AIOpsIncidentClearing'
+        evidenceGaps:
+          type: array
+          nullable: true
+          description: 还没关闭的事件这一轮所依据、采集断了的几路（这一项证据不足、最后可信时间）；采集恢复前开立、升级、回落与按删除收尾的判断暂停在当前状态。没有为 null；只在内存里，主控重启后要等下一轮
+          items:
+            $ref: '#/components/schemas/AIOpsEvidenceGap'
         durationS:
           type: integer
           description: 异常持续秒数：开始 → 风险回落（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件到进入恢复观察）；还在异常中的算到现在
@@ -16542,6 +16554,24 @@ components:
           description: 这一轮的各段（从早到晚）
           items:
             $ref: '#/components/schemas/ChainRoundSegment'
+    AIOpsEvidenceGap:
+      type: object
+      additionalProperties: false
+      required: [source, state, lastSuccessAt]
+      properties:
+        source:
+          type: string
+          enum: [pods, replicasets, events, jobs, nodes, services, ingresses, apm_services, logs, runtime, node_metrics, ingress_slo]
+          description: 哪一路：K8s 的取采集器类别名；apm_services 服务统计 / logs 日志概要 / runtime 运行时 / node_metrics 节点指标 / ingress_slo 入口 SLO
+        state:
+          type: string
+          enum: [reused, not_collected]
+          description: reused 这一轮沿用上一份 / not_collected 这一轮没采到
+        lastSuccessAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 这一路最后一次真采到的时刻（最后可信时间）；不知道为 null
     AIOpsIncidentClearing:
       type: object
       additionalProperties: false

@@ -106,8 +106,7 @@ func TestReopen_RestoredEntryKeepsJudgement(t *testing.T) {
 		})
 		f.evaluate(selfRisk(svc, 0.3))
 		if c.wantNew {
-			f.clock.Advance(raisedHold) // 另开一起与新事件一样要持续 2 分钟
-			f.evaluate(selfRisk(svc, 0.3))
+			f.advance(raisedHold, selfRisk(svc, 0.3)) // 另开一起与新事件一样要持续 2 分钟
 		}
 		got := f.handler.last(t)
 		if c.wantNew {
@@ -146,8 +145,7 @@ func TestReopen_AfterWindowWaitsRaisedHold(t *testing.T) {
 	f.clock.Advance(90 * time.Minute)
 	onset := f.clock.Now()
 	f.evaluate(selfRisk(svc, 0.3))
-	f.clock.Advance(raisedHold - 10*time.Second)
-	f.evaluate(selfRisk(svc, 0.3))
+	f.advance(raisedHold-10*time.Second, selfRisk(svc, 0.3))
 	if emitted := f.handler.transitions[before:]; len(emitted) != 0 {
 		t.Fatalf("不到 2 分钟不另开：%+v", emitted)
 	}
@@ -203,8 +201,7 @@ func TestReopen_NeverEscalatedStillWaitsRaisedHold(t *testing.T) {
 	if emitted := f.handler.transitions[before:]; len(emitted) != 0 {
 		t.Fatalf("没升级过：不到 2 分钟不复发：%+v", emitted)
 	}
-	f.clock.Advance(raisedHold)
-	f.evaluate(selfRisk(svc, 0.3))
+	f.advance(raisedHold, selfRisk(svc, 0.3))
 	if got := f.handler.last(t); got.Kind != aiops.TransitionRecurred || got.IncidentID != "inc-1" {
 		t.Errorf("满 2 分钟复发、同一起：%+v", got)
 	}

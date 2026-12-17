@@ -54,6 +54,11 @@ var recurWithinText = fmt.Sprintf("%d 分钟", model.IncidentRecurWithinSeconds/
 // riskPct 风险分写成百分制（与页面同一个写法）
 func riskPct(r float64) int { return int(math.Round(r * 100)) }
 
+// evidenceGapsFieldText 事件列表与 get_incident 里 evidenceGaps 的说明（与事件接口的同名字段同一份）
+const evidenceGapsFieldText = "还没关闭的事件这一轮所依据的某一路采集断了时带 evidenceGaps（source 哪一路、state 是 reused 沿用上一份还是 not_collected 没采到、" +
+	"lastSuccessAt 最后可信时间）：这一项证据不足，采集恢复前这起事件停在当前状态（不开立、不升级、不认回落、不按删除收尾），告警可能比平时晚；" +
+	"不要据此说对象已经恢复或已经删除。"
+
 // linksFieldText get_incident 里 root / impacted / impacts 的说明（与事件详情的同名字段同一份）
 const linksFieldText = "拓扑归并的关系带 root（这一起归到的源头：事件号、主体、阶段、严重度、path 从这一起沿依赖走到源头的路径、linkedAt 归过去的时刻）与 " +
 	"impacted（归到这一起下面的受影响事件，每项同样的字段）：依赖图上走得到、且源头开始不晚于受影响的一起几分钟，AtlHyper 判定为受源头影响；" +
@@ -176,6 +181,10 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 	if g := inc.CoGroup; g != nil {
 		row["coGroup"] = coGroupOf(g)
 	}
+	if len(inc.EvidenceGaps) > 0 {
+		// 这一项证据不足：哪一路（source）、沿用还是没采到（state）、最后可信时间；采集恢复前状态停在原处
+		row["evidenceGaps"] = inc.EvidenceGaps
+	}
 	if inc.Recurrence > 0 {
 		// 复发过的：共几段、最后一段的开始；这一轮的起点与从第几段起（判断「事件什么时候开始」按这一轮）
 		row["segments"], row["segmentStartedAt"] = inc.Episodes, inc.LastActiveAt
@@ -204,7 +213,7 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 		Refs: func(p incidentDetailParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
 		Description: fmt.Sprintf("一起事件的详情，与事件详情页同一份：阶段、严重度、峰值风险分（0–100）、开始与关闭时间、"+
 			"关闭原因与是否已恢复（closeReason、recovered，与事件列表同一个写法：stale 失联关闭的不算恢复，实际何时恢复不知道）、"+
-			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+linksFieldText+
+			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+linksFieldText+evidenceGapsFieldText+
 			"有读调查结论的权限（与事件页的调查同一个）时带调查结论（根因、把握、证实 / 排除 / 还不确定、做过的各步、时间；之后又查了一次没查完的带 lastFailure：原因代码、时间、谁、补充说明），"+
 			"没有时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果，最多 %d 个）。"+
 			"问某起事件的原因、现在怎么样时先用它，已经有的结论与方案不要重查一遍。",

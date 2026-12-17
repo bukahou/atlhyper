@@ -20,6 +20,8 @@ type readingCase struct {
 	spans, errors int64
 	p99           float64
 	latest        func(i int) int64
+	// runtime 第 i 轮这个服务运行时的最新值（nil = 不带运行时）
+	runtime func(i int) *apm.ServiceRuntimeNow
 }
 
 // readingRun 一组跑完记下的：每轮基线有没有学进请求量（新读数轮数）、「当前异常」里有没有这个服务的确定性异常（显示），以及事件变化
@@ -56,6 +58,11 @@ func runReadings(t *testing.T, rc readingCase) readingRun {
 		svc.Summary.Namespace, svc.Summary.Name = "shop", "checkout"
 		s.Services = []cluster.Service{svc}
 		s.OTel = &cluster.OTelSnapshot{APMServices: []apm.APMService{row}}
+		if rc.runtime != nil {
+			if rt := rc.runtime(i); rt != nil {
+				s.OTel.RuntimeNow = []apm.ServiceRuntimeNow{*rt}
+			}
+		}
 		s.AgentRunID, s.SnapshotSeq = "run-a", uint64(i)
 		raw, err := json.Marshal(s)
 		if err != nil {

@@ -413,6 +413,13 @@ type StateMachineEntry struct {
 	// EpisodeStartedAt 这一轮异常开始的时刻（Unix 秒）：建事件或最近一次复发。
 	// 不从 OccurrenceTimes 推：那里只留 24 小时，持续更久的异常会丢掉起点
 	EpisodeStartedAt int64 `json:"episodeStartedAt,omitempty"`
+
+	// 以下只在内存里（重启后从空开始：第一轮不按缺口判）
+	// LastFreshAt 最近一次这个主体的依据都采到了的评估时刻（Unix 秒；只是没有新请求的也算）。
+	// 下一次能判时离它超过容许的缺口，正在计的保持期从那一轮重新计
+	LastFreshAt int64 `json:"-"`
+	// EvidenceGaps 这一轮主体所依据、采集断了的来源（事件详情与 AI 上下文的「这一项证据不足」）；没有为 nil
+	EvidenceGaps []EvidenceGap `json:"-"`
 }
 
 // ==================== 主体与事件变化 ====================
@@ -424,6 +431,8 @@ type SubjectRisk struct {
 	RFinal     float64       // = Lead.RFinal
 	Lead       *EntityRisk   // 风险最高的成员
 	Members    []*EntityRisk // RFinal > 0 的成员，按风险从高到低（含 Lead）
+	// Evidence 这一轮有没有新证据撑着的那一份；nil = 证据全部是新的（见 SubjectEvidence）
+	Evidence *SubjectEvidence
 }
 
 // TransitionKind 事件变化的种类
@@ -620,6 +629,9 @@ type Incident struct {
 	// Clearing 还在警告 / 事件中、但风险已降到清除门槛以下、正在等清除保持期（页面写「已回落，确认中」）；其余为 null。
 	// 只在内存里的判断进度，状态本身不变；有它时出问题的时长只算到回落的那一刻
 	Clearing *IncidentClearing `json:"clearing"`
+	// EvidenceGaps 还没关闭的事件，这一轮它所依据、采集断了的几路（这一项证据不足、最后可信时间）：
+	// 采集恢复前，开立、升级、回落与按删除收尾的判断都暂停在当前状态；没有为 null。只在内存里，主控重启后要等下一轮
+	EvidenceGaps []EvidenceGap `json:"evidenceGaps"`
 }
 
 // IncidentClearing 风险已回落、正在确认：从哪一刻降到门槛以下、保持到哪一刻没回升就进入恢复观察、出接口时还要等几秒

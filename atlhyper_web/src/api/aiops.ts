@@ -206,6 +206,8 @@ export interface Incident extends IncidentListGrouping {
   roundFirstEpisode: number;
   /** 风险已回落、正在确认（「已回落，确认中」）；其余为 null。还要等几秒由后端给（⛔ 前端不另算） */
   clearing: { since: string; confirmAt: string; remainingSeconds: number } | null;
+  /** 这一项证据不足：这一轮所依据、采集断了的几路（哪一路、沿用还是没采到、最后可信时间，后端给码）；没有为 null。旧版主控不给 */
+  evidenceGaps?: import("@/types/api.gen").components["schemas"]["AIOpsEvidenceGap"][] | null;
   createdAt: string;
 }
 

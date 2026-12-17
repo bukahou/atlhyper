@@ -6,12 +6,14 @@ package baseline
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	logmodel "AtlHyper/model_v3/log"
 )
 
 // ==================== 确定性异常阈值 ====================
@@ -102,18 +104,39 @@ func extractLogMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	}
 
 	// 服务级 ERROR 计数：实体键与 APM 服务指标同一拼法（命名空间 + 服务名），对不上 K8s Service 的也照常发出
+	listed := make(map[string]bool, len(otel.LogsSummary.ServiceErrors))
 	for _, se := range otel.LogsSummary.ServiceErrors {
+		key := aiops.EntityKey(se.Namespace, "service", se.Service)
+		listed[key] = true
 		if se.Count <= 0 {
 			continue
 		}
-		points = append(points, aiops.MetricDataPoint{
-			EntityKey:  aiops.EntityKey(se.Namespace, "service", se.Service),
-			MetricName: LogErrorMetric,
-			Value:      float64(se.Count),
-		})
+		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: LogErrorMetric, Value: float64(se.Count)})
+	}
+
+	// 有链路数据、这一轮不在错误清单里的服务补一个 0：清单只列出错的服务，不补时没出过错的服务学不到「平时是 0」，
+	// 冷启动的「连续 10 个 0 之后第一个非零值立即检测」用不上
+	if completeServiceErrors(otel) {
+		for _, svc := range otel.APMServices {
+			key := aiops.EntityKey(svc.Namespace, "service", svc.Name)
+			if listed[key] {
+				continue
+			}
+			listed[key] = true
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: LogErrorMetric, Value: 0})
+		}
 	}
 
 	return points
+}
+
+// completeServiceErrors 这一轮按服务的错误清单能当「不在清单里 = 没出错」用：日志这一路这一轮真查到（Agent 没标沿用 / 没采到）、
+// Agent 带了清单（旧版不带）、清单没到条数上限（到了可能截掉了别的出错服务）
+func completeServiceErrors(otel *cluster.OTelSnapshot) bool {
+	if otel.LogsSummary.ServiceErrors == nil || len(otel.LogsSummary.ServiceErrors) >= logmodel.MaxServiceErrors {
+		return false
+	}
+	return !slices.ContainsFunc(otel.StaleSignals, func(k cluster.StaleKind) bool { return k.Kind == cluster.OTelSignalLogs })
 }
 
 // LogErrorMetric 错误日志条数这项指标：集群级落在 logs/global 上，按服务的落在各服务实体上

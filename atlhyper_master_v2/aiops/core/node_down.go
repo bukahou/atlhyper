@@ -68,6 +68,9 @@ func overlayNodeDowns(subjectRisks map[string]*aiops.SubjectRisk, snap *cluster.
 			members = append(members, m)
 		}
 		sr.Lead, sr.Members, sr.RFinal = lead, members, max(sr.RFinal, lead.RFinal)
+		if sr.Evidence != nil { // 节点失联是这一轮新判出的
+			sr.Evidence.FreshRFinal = max(sr.Evidence.FreshRFinal, lead.RFinal)
+		}
 	}
 }
 
