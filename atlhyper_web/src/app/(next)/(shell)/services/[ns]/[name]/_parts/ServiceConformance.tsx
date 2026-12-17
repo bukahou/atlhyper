@@ -1,0 +1,163 @@
+"use client";
+
+/**
+ * 服务详情「接入体检」卡：Agent 每 10 分钟自查一次这个服务按 OpenTelemetry 语义约定报了哪些属性与指标，后端判定每一项。
+ * 状态、受影响的功能、说明都按后端给的代码取文案；说明分「标准」与「AtlHyper 的约定（不是标准）」两种标。
+ * 「收到了但不认识的名字」后端按权限裁剪（hidden），这里只照着显示。
+ */
+import { useQuery } from "@tanstack/react-query";
+import type { ConformanceItem, ConformanceNote, ConformanceView } from "@/api/conformance";
+import { useI18n } from "@/i18n/context";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { serviceConformanceQuery } from "@/queries/conformance";
+import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { Pill, Tag, type Tone } from "@/ui/primitives/basic";
+import { Card, CardBody, Empty } from "@/ui/primitives/layout";
+import { Table } from "@/ui/primitives/table";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+
+const GRADE_TONE: Record<string, Tone> = { ok: "ok", legacy: "warn", missing: "crit", not_applicable: "" };
+
+function useConformanceText() {
+  const { t } = useI18n();
+  const c = t.ui.conformance;
+  const label = (map: Record<string, string>, code: string) => map[code] ?? code;
+  return { t, c, label };
+}
+
+/** 一条说明：文案（带参数时填进去）+ 依据的标签 */
+function NoteLine({ note }: { note: ConformanceNote }) {
+  const { c, label } = useConformanceText();
+  const params: Record<string, string> = { ...(note.params ?? {}) };
+  for (const k of ["type", "want"]) if (params[k]) params[k] = label(c.metricTypes, params[k]);
+  return (
+    <div className="row wrap">
+      <Tag line tone={note.basis === "atlhyper" ? "acc" : ""}>{label(c.basis, note.basis)}</Tag>
+      <span className="mut">{fill(label(c.notes, note.code), params)}</span>
+    </div>
+  );
+}
+
+function stateText(item: ConformanceItem, c: ReturnType<typeof useConformanceText>["c"], label: ReturnType<typeof useConformanceText>["label"]) {
+  const state = label(c.states, item.state);
+  return item.source ? `${state} · ${label(c.source, item.source)}` : state;
+}
+
+export function ServiceConformance({ namespace, name, env }: { namespace: string; name: string; env?: string }) {
+  const { c } = useConformanceText();
+  const { clusterId } = useCurrentCluster();
+  const query = useQuery(serviceConformanceQuery(clusterId, namespace, name, env));
+  return (
+    <Card id="conformance" title={c.title} aside={query.data ? <CheckedAside view={query.data} /> : null} className="c12">
+      <QueryBlock query={query} requireCluster>
+        {(v) => (v.status === "ok" ? <ConformanceBody view={v} /> : <Empty>{c.status[v.status] ?? v.status}</Empty>)}
+      </QueryBlock>
+    </Card>
+  );
+}
+
+function CheckedAside({ view }: { view: ConformanceView }) {
+  const { c } = useConformanceText();
+  if (!view.checkedAt) return null;
+  return <span>{fill(c.checked, { time: shortDateTime(view.checkedAt, new Date()), minutes: view.window.minutes })}</span>;
+}
+
+function ConformanceBody({ view: v }: { view: ConformanceView }) {
+  const { c, label } = useConformanceText();
+  const s = v.summary;
+  const rows = v.items.map((it) => ({
+    key: it.key,
+    cells: {
+      item: (
+        <span className="stack">
+          <span>{label(c.keys, it.key)}</span>
+          {c.keys[it.key] && it.key.includes(".") && <small className="mono mut2">{it.key}</small>}
+        </span>
+      ),
+      state: <Pill tone={GRADE_TONE[it.grade] ?? ""}>{stateText(it, c, label)}</Pill>,
+      seen: (
+        <span className="stack">
+          {it.seen.length > 0 && <span className="mono">{it.seen.join(", ")}</span>}
+          {it.wanted.length > 0 && <small className="mut2">{fill(c.wanted, { names: it.wanted.join(", ") })}</small>}
+        </span>
+      ),
+      affects: (
+        <span className="stack">
+          {it.affects.length > 0 && <span>{it.affects.map((a) => label(c.affects, a)).join("、")}</span>}
+          {it.notes.map((n, i) => (
+            <NoteLine key={`${n.code}-${i}`} note={n} />
+          ))}
+        </span>
+      ),
+    },
+  }));
+  return (
+    <>
+      <CardBody>
+        <p>{fill(c.summary, { present: s.present, legacy: s.legacy, missing: s.missing, na: s.notApplicable })}</p>
+        {v.truncated && <p className="mut">{c.truncated}</p>}
+      </CardBody>
+      <Table
+        label={c.title}
+        columns={[
+          { key: "item", header: c.cols.item, width: "minmax(160px,1.2fr)", wrap: true },
+          { key: "state", header: c.cols.state, width: "minmax(120px,0.8fr)", wrap: true },
+          { key: "seen", header: c.cols.seen, width: "minmax(160px,1.4fr)", wrap: true },
+          { key: "affects", header: c.cols.affects, width: "minmax(200px,1.6fr)", wrap: true },
+        ]}
+        rows={rows}
+      />
+      <Unrecognized view={v} />
+    </>
+  );
+}
+
+function Unrecognized({ view: v }: { view: ConformanceView }) {
+  const { c, label } = useConformanceText();
+  const u = v.unrecognized;
+  const u18 = c.unrecognized;
+  let body;
+  if (u.hidden) body = <p className="mut">{fill(u18.hidden, { count: u.count })}</p>;
+  else if (u.names.length === 0) body = <p className="mut">{u18.none}</p>;
+  else
+    body = (
+      <>
+        <div className="row wrap">
+          {u.names.map((n) => (
+            <Tag key={`${n.name}:${n.reason}`} line>
+              <span className="mono">{n.name}</span> · {label(u18.reasons, n.reason)}
+            </Tag>
+          ))}
+        </div>
+        {u.truncated && <p className="mut">{fill(u18.truncated, { count: u.count })}</p>}
+      </>
+    );
+  return (
+    <CardBody>
+      <p>
+        <b>{u18.title}</b>
+      </p>
+      <p className="mut">{u18.hint}</p>
+      {body}
+    </CardBody>
+  );
+}
+
+/** 运行时页签没上报时的一行：引用体检里「运行时指标」那一项（状态与说明）；体检没有结果时不显示 */
+export function ConformanceRuntimeLine({ namespace, name, env }: { namespace: string; name: string; env?: string }) {
+  const { c, label } = useConformanceText();
+  const { clusterId } = useCurrentCluster();
+  const query = useQuery(serviceConformanceQuery(clusterId, namespace, name, env));
+  const item = query.data?.status === "ok" ? query.data.items.find((it) => it.key === "runtime") : undefined;
+  if (!item) return null;
+  return (
+    <div className="stack">
+      <p>{fill(c.runtime, { state: stateText(item, c, label) })}</p>
+      {item.seen.length > 0 && <span className="mono">{item.seen.join(", ")}</span>}
+      {item.notes.map((n, i) => (
+        <NoteLine key={`${n.code}-${i}`} note={n} />
+      ))}
+    </div>
+  );
+}

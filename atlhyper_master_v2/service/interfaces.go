@@ -308,6 +308,15 @@ type QueryServices interface {
 	ServiceUsualRanges(ctx context.Context, clusterID, namespace, name string, env *string) ([]model.ServiceMetricRange, error)
 }
 
+// QueryConformance 接入体检（Agent 自查的结果随快照来，判定在 conformance 包）
+type QueryConformance interface {
+	// GetServiceConformance 一个服务的体检；canSeeNames = 调用者能看链路属性（traces.read），没有时「收到了但不认识的名字」裁掉。
+	// 还没有快照时返回 (nil, nil)
+	GetServiceConformance(ctx context.Context, clusterID, namespace, name string, env *string, canSeeNames bool) (*model.ConformanceView, error)
+	// ListConformance 全部服务的一览（缺项多的在前）；还没有快照时返回 (nil, nil)
+	ListConformance(ctx context.Context, clusterID string, env *string) (*model.ConformanceListView, error)
+}
+
 // QueryChanges 变更时间线
 type QueryChanges interface {
 	// ListChanges 快照比对发现的变更 + AtlHyper 下发的写指令，合并后按时间倒序
@@ -363,6 +372,7 @@ type Query interface {
 	QueryChanges
 	QueryServices
 	QuerySLOView
+	QueryConformance
 }
 
 // QuerySLOView SLO 入口页的组装（门面上组合 OTel 与 SLO 两个小服务）

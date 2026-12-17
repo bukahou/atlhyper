@@ -93,3 +93,9 @@ export const podSeriesKeys = {
   workload: (clusterId: string, namespace: string, kind: string, name: string, metric: string, range: string) =>
     ["pod-series", "workload", { clusterId, namespace, kind, name, metric, range }] as const,
 };
+
+/** 接入体检：一个服务的（env 不给 = 后端定，空串 = 未标环境）与全部服务的一览 */
+export const conformanceKeys = {
+  service: (clusterId: string, namespace: string, name: string, env?: string) => ["conformance", "service", { clusterId, namespace, name, env: env ?? null }] as const,
+  list: (clusterId: string) => ["conformance", "list", { clusterId }] as const,
+};

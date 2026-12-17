@@ -32,6 +32,21 @@ type SnapshotEnricher interface {
 	EnrichSnapshot(clusterID string, snapshot *cluster.ClusterSnapshot)
 }
 
+// ChainEnrichers 几个补快照的按顺序依次补（nil 的跳过）
+func ChainEnrichers(enrichers ...SnapshotEnricher) SnapshotEnricher {
+	return enricherChain(enrichers)
+}
+
+type enricherChain []SnapshotEnricher
+
+func (c enricherChain) EnrichSnapshot(clusterID string, snapshot *cluster.ClusterSnapshot) {
+	for _, e := range c {
+		if e != nil {
+			e.EnrichSnapshot(clusterID, snapshot)
+		}
+	}
+}
+
 // processorImpl Processor 实现
 type processorImpl struct {
 	store              datahub.Store

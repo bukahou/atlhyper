@@ -37,6 +37,7 @@ import (
 	snapshotsvc "AtlHyper/atlhyper_agent_v2/service/snapshot"
 	"AtlHyper/common/httpserve"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/apm"
 )
 
 var log = logger.Module("Agent")
@@ -45,9 +46,10 @@ var log = logger.Module("Agent")
 // 封装调度器，提供启动/运行/停止接口
 type Agent struct {
 	scheduler   *scheduler.Scheduler
-	chClient    sdkpkg.ClickHouseClient   // 可选，nil 时不启动
-	nodeRepo    repository.NodeRepository // 契约自检核对节点标识用
-	probeExport bool                      // 外部探测的结果有没有发出（发出时契约自检核对它们进了 ClickHouse）
+	chClient    sdkpkg.ClickHouseClient         // 可选，nil 时不启动
+	nodeRepo    repository.NodeRepository       // 契约自检核对节点标识用
+	probeExport bool                            // 外部探测的结果有没有发出（发出时契约自检核对它们进了 ClickHouse）
+	conformance *snapshotsvc.ConformanceChecker // 接入体检的自查（有 ClickHouse 时才有）
 }
 
 // New 创建并初始化 Agent 实例
@@ -98,6 +100,7 @@ func New() (*Agent, error) {
 	var metricsQueryRepo repository.MetricsQueryRepository
 	var capacityQueryRepo repository.CapacityQueryRepository
 	var commandOpts []commandsvc.Option // 可选的查询仓库
+	var conformance *snapshotsvc.ConformanceChecker
 	// Argo CD 应用的同步策略：没装 Argo 时为空，没有读权限时快照沿用上一次（方案按「读不到策略」处理）
 	snapshotOpts := []snapshotsvc.SnapshotOption{
 		snapshotsvc.WithArgoApps(k8srepo.NewArgoAppRepository(k8sClient)),
@@ -123,8 +126,10 @@ func New() (*Agent, error) {
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo))
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient)
 			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)
+			conformance = snapshotsvc.NewConformanceChecker(chquery.NewConformanceRepository(chClient), nil)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithRuntimeNow(runtimeRepo),
-				snapshotsvc.WithServiceWorkloads(chquery.NewServiceWorkloadRepository(chClient)))
+				snapshotsvc.WithServiceWorkloads(chquery.NewServiceWorkloadRepository(chClient)),
+				snapshotsvc.WithConformance(conformance))
 			commandOpts = append(commandOpts,
 				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
 				commandsvc.WithRuntimeQuery(runtimeRepo),
@@ -205,6 +210,7 @@ func New() (*Agent, error) {
 		chClient:    chClient,
 		nodeRepo:    repos.node,
 		probeExport: cfg.Probe.OTLPEndpoint != "",
+		conformance: conformance,
 	}, nil
 }
 
@@ -231,6 +237,10 @@ func (a *Agent) Run(ctx context.Context) error {
 		if a.probeExport {
 			go chquery.RunProbeContractChecks(ctx, a.chClient, 10*time.Minute)
 		}
+	}
+	// 接入体检：每 10 分钟自查一次各服务报了哪些属性名、指标名，结果随快照带给主控
+	if a.conformance != nil {
+		go a.conformance.Run(ctx, apm.ConformanceInterval)
 	}
 
 	// 健康检查服务：先确认端口监听成功，失败即启动失败（不留一个探针永远连不上的进程）

@@ -22,6 +22,7 @@
 //	ChangeQuery           changes.go
 //	ServicesQuery         services.go
 //	SearchQuery           search.go
+//	ConformanceQuery      conformance.go
 package query
 
 import (
@@ -56,6 +57,7 @@ type QueryService struct {
 	*ChangeQuery
 	*ServicesQuery
 	*SearchQuery
+	*ConformanceQuery
 }
 
 // ==================== 功能域小服务 ====================
@@ -335,6 +337,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
 	q.ServicesQuery.sloTargets = q.SLOQuery
 	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
+	q.ConformanceQuery = NewConformanceQuery(deps.Store)
 	if deps.ErrorGroups != nil {
 		q.SearchQuery.SetErrorSource(deps.ErrorGroups)
 	}

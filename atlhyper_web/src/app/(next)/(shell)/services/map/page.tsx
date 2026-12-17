@@ -11,11 +11,11 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { insightQuery } from "@/queries/insight";
 import { serviceMapQuery } from "@/queries/services";
 import { InsightLine } from "@/ui/insight/InsightLine";
-import { Btn, UiLink } from "@/ui/primitives/basic";
-import { Icon } from "@/ui/primitives/icons";
+import { Btn } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
+import { ServicesViewSwitch } from "@/ui/services/ServicesViewSwitch";
 import { paths } from "@/ui/paths";
 import { MapCanvas } from "./_parts/MapCanvas";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
@@ -46,16 +46,7 @@ export default function ServiceMapPage() {
         title={g.title}
         desc={g.desc}
         actions={
-          <span className="seg">
-            <UiLink href={paths.services()}>
-              <Icon name="list" />
-              {s.list}
-            </UiLink>
-            <UiLink href={paths.serviceMap()} className="on">
-              <Icon name="graph" />
-              {s.map}
-            </UiLink>
-          </span>
+          <ServicesViewSwitch current="map" />
         }
       />
       <InsightLine query={insight} />

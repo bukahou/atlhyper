@@ -247,6 +247,10 @@ type OTelSnapshot struct {
 	// 但一个不用管，一个要救火。nil 表示上报方（旧版 Agent）不采集。
 	Freshness *SignalFreshness `json:"freshness,omitempty"`
 
+	// Conformance 接入体检：Agent 每 10 分钟自查一次的结果（apm.ConformanceReport：变了或满 10 分钟带完整的，其余只带时刻与摘要）。
+	// 主控收到后补成它手里最近一次的完整结果再进 DataHub；旧版 Agent 不带（nil = 这个集群的 Agent 还不支持体检）
+	Conformance *apm.ConformanceReport `json:"conformance,omitempty"`
+
 	// StaleSignals 这一轮查询失败的几路（Kind 取 OTelSignal*）：从上一份沿用的（Unavailable 为假，数据还在）或没有可沿用的（Unavailable 为真）；
 	// 命中缓存的轮次带着缓存那一份的标记。全部查到时为空；旧版 Agent 不带
 	StaleSignals []StaleKind `json:"staleSignals,omitempty"`

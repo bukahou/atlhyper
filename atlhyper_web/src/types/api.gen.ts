@@ -2344,6 +2344,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/services/{namespace}/{name}/conformance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 服务的接入体检：按 OpenTelemetry 语义约定，Agent 每 10 分钟自查最近 15 分钟这个服务报了哪些属性与指标（只有名字，没有值），各检查项有 / 旧名 / 缺 / 不适用，缺了会失效的功能；「收到了但不认识的名字」只给有 traces.read 的人（其余人 hidden，只给数） */
+        get: operations["getServiceConformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/observe/conformance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 全部服务的接入体检一览：每个服务一行汇总（缺项多的在前），各检查项缺了与只有旧名的服务数（看哪些服务还没报环境 / 版本） */
+        get: operations["listConformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/deployments": {
         parameters: {
             query?: never;
@@ -6910,6 +6944,124 @@ export interface components {
          * @enum {string}
          */
         RuntimePoolState: "ok" | "busy" | "saturated" | "unknown";
+        /**
+         * @description 体检的状态：ok 有结果；unsupported 这个集群的 Agent 还不支持体检；pending Agent 支持、结果还没到；no_otel 这个集群没有链路数据；not_seen 最近一次自查的时间窗里没有这个服务；environment_required 这个服务有几个环境，先选一个
+         * @enum {string}
+         */
+        ConformanceStatus: "ok" | "unsupported" | "pending" | "no_otel" | "not_seen" | "environment_required";
+        /**
+         * @description 一项的等级（汇总与排序按它）
+         * @enum {string}
+         */
+        ConformanceGrade: "ok" | "legacy" | "missing" | "not_applicable";
+        ConformanceWindow: {
+            /** @description 自查看最近几分钟 */
+            minutes: number;
+        };
+        ConformanceSummary: {
+            present: number;
+            legacy: number;
+            missing: number;
+            notApplicable: number;
+        };
+        ConformanceNote: {
+            /** @description 说明的代码（页面按代码出说法） */
+            code: string;
+            /**
+             * @description semconv = 标准里的规定；atlhyper = AtlHyper 自己的约定（不是标准）
+             * @enum {string}
+             */
+            basis: "semconv" | "atlhyper";
+            /** @description 说明的参数（如类型不符的指标名 name、收到的类型 type、约定的类型 want） */
+            params?: {
+                [key: string]: string;
+            };
+        };
+        ConformanceItem: {
+            /** @description 检查项：约定名（service.name、service.namespace、deployment.environment.name、service.version、service.instance.id）或一组属性的代码（k8s、http、peer、rpc、db、messaging、exception、logs、runtime） */
+            key: string;
+            /** @enum {string} */
+            group: "resource" | "spans" | "errors" | "logs" | "metrics";
+            /** @description present / legacy / missing / not_applicable；异常为 span_event / log_record / status_only；运行时另有 type_mismatch */
+            state: string;
+            grade: components["schemas"]["ConformanceGrade"];
+            /** @description 收到了的约定名（现行名与旧名） */
+            seen: string[];
+            /** @description 现行约定里该有、没收到的名字（缺的，或只收到旧名的） */
+            wanted: string[];
+            /**
+             * @description 只有 service.version：app 应用自报；collector 与镜像标签相同（采集器从镜像补的）
+             * @enum {string}
+             */
+            source?: "app" | "collector";
+            /** @description 缺了会失效的功能（代码列表） */
+            affects: string[];
+            notes: components["schemas"]["ConformanceNote"][];
+        };
+        ConformanceName: {
+            name: string;
+            /**
+             * @description deprecated 对照表里没有的旧名；custom 不在约定里的名字；type_mismatch 指标的类型与约定不符
+             * @enum {string}
+             */
+            reason: "deprecated" | "custom" | "type_mismatch";
+        };
+        ConformanceUnrecognized: {
+            /** @description 调用者没有 traces.read：名字裁掉（names 为空），count 照给 */
+            hidden: boolean;
+            count: number;
+            names: components["schemas"]["ConformanceName"][];
+            /** @description 名字太多，只列了前 100 个 */
+            truncated: boolean;
+        };
+        ConformanceServiceRef: {
+            namespace: string;
+            name: string;
+            environment: string;
+        };
+        ConformanceView: {
+            status: components["schemas"]["ConformanceStatus"];
+            /** @description 结果是哪次自查的（RFC 3339，UTC）；没有结果时为空串 */
+            checkedAt: string;
+            window: components["schemas"]["ConformanceWindow"];
+            /** @description 按的约定（otel-semconv） */
+            convention: string;
+            service?: components["schemas"]["ConformanceServiceRef"];
+            /** @description status 为 environment_required 时，这个服务在时间窗里的几个环境 */
+            environments: string[];
+            items: components["schemas"]["ConformanceItem"][];
+            unrecognized: components["schemas"]["ConformanceUnrecognized"];
+            summary: components["schemas"]["ConformanceSummary"];
+            /** @description Agent 带的名字有一组到了上限（每组 200 个），没带全 */
+            truncated: boolean;
+        };
+        ConformanceRow: {
+            namespace: string;
+            name: string;
+            environment: string;
+            summary: components["schemas"]["ConformanceSummary"];
+            /** @description 缺的检查项（key） */
+            missing: string[];
+            /** @description 只有旧名的检查项（key） */
+            legacy: string[];
+            /** @description 收到了但不认识的名字有几个 */
+            unrecognized: number;
+        };
+        ConformanceKeyCount: {
+            key: string;
+            missing: number;
+            legacy: number;
+        };
+        ConformanceListView: {
+            status: components["schemas"]["ConformanceStatus"];
+            checkedAt: string;
+            window: components["schemas"]["ConformanceWindow"];
+            convention: string;
+            /** @description 每个服务一行：缺的项多的在前，再按旧名多少、命名空间、服务名、环境 */
+            rows: components["schemas"]["ConformanceRow"][];
+            /** @description 各检查项缺了、只有旧名的服务数（按判定表的顺序；没有缺也没有旧名的项不列） */
+            keys: components["schemas"]["ConformanceKeyCount"][];
+        };
         ServiceRuntimePool: {
             /** @description 连接池名（db.client.connection.pool.name）；没报时为空串 */
             name: string;
@@ -17120,6 +17272,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceReleases"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群还没有数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getServiceConformance: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这个环境（与服务详情同一个 env；带空值 env= 为未标环境）；不带时：这个服务只有一个环境就看它，有几个时 status 为 environment_required */
+                env?: string;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                /** @description 链路数据里的服务名 */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（没有结果时 status 说明为什么，items 为空） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformanceView"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群还没有数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listConformance: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只列这个环境的服务（带空值 env= 为未标环境）；不带 = 全部 */
+                env?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（没有结果时 status 说明为什么，rows 为空） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformanceListView"];
                 };
             };
             /** @description 参数不对 */

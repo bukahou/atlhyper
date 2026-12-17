@@ -30,6 +30,8 @@ export const paths = {
   incident: (id: string, lane?: string) => ui(`/incidents/${encodeURIComponent(id)}${lane ? `?lane=${encodeURIComponent(lane)}` : ""}`),
   services: () => ui("/services"),
   serviceMap: () => ui("/services/map"),
+  /** 服务清单页的「接入体检」视图（全部服务的一览） */
+  serviceConformance: () => ui("/services/conformance"),
   /** 服务详情；tab 不给时是概览；env 给了时看这个环境（空串 = 未标环境），不给时后端按这个服务有几个环境定 */
   service: (namespace: string, name: string, tab?: ServiceTab, env?: string) => {
     const q = new URLSearchParams();

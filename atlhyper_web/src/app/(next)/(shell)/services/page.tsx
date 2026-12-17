@@ -13,12 +13,11 @@ import { serviceRowsQuery } from "@/queries/services";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
 import { windowText } from "@/ui/format/time";
-import { Chip, UiLink } from "@/ui/primitives/basic";
-import { Icon } from "@/ui/primitives/icons";
+import { Chip } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { ServicesViewSwitch } from "@/ui/services/ServicesViewSwitch";
 import { ServicesTable } from "@/ui/services/ServicesTable";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { UntracedServicesTable } from "@/ui/services/UntracedServicesTable";
@@ -64,16 +63,7 @@ export default function ServicesPage() {
                 ))}
               </span>
             )}
-            <span className="seg">
-              <UiLink href={paths.services()} className="on">
-                <Icon name="list" />
-                {s.list}
-              </UiLink>
-              <UiLink href={paths.serviceMap()}>
-                <Icon name="graph" />
-                {s.map}
-              </UiLink>
-            </span>
+            <ServicesViewSwitch current="list" />
           </span>
         }
       />
