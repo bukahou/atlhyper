@@ -493,13 +493,13 @@ var logNamespacesQuery = `
 
 
 // serviceErrorsQuery 按服务的 ERROR 日志数：错误数最多的前 log.MaxServiceErrors 个服务，同数时按名字排（截断处稳定）。
-// 命名空间与 APM 服务同一取法，主控据此拼服务实体键；没有服务名的日志归不到任何服务，不计入
+// 命名空间、环境与 APM 服务同一取法，主控据此拼服务实体键（同名服务两个环境是两行）；没有服务名的日志归不到任何服务，不计入
 var serviceErrorsQuery = `
-		SELECT ServiceName, ` + serviceNamespaceExpr("") + ` AS ns, count() AS errors
+		SELECT ServiceName, ` + serviceNamespaceExpr("") + ` AS ns, ` + envExpr("") + ` AS env, count() AS errors
 		FROM otel_logs
 		WHERE ` + logSummaryWindow + ` AND ` + logErrorCondition + ` AND ServiceName != ''
-		GROUP BY ServiceName, ns
-		ORDER BY errors DESC, ServiceName, ns
+		GROUP BY ServiceName, ns, env
+		ORDER BY errors DESC, ServiceName, ns, env
 		LIMIT ` + strconv.Itoa(log.MaxServiceErrors) + `
 	`
 
@@ -613,7 +613,7 @@ func scanServiceErrors(rows *sql.Rows, skips *scanSkips) ([]log.ServiceErrorCoun
 	result := []log.ServiceErrorCount{}
 	for rows.Next() {
 		var se log.ServiceErrorCount
-		if err := rows.Scan(&se.Service, &se.Namespace, &se.Count); err != nil {
+		if err := rows.Scan(&se.Service, &se.Namespace, &se.Environment, &se.Count); err != nil {
 			skips.add(err)
 			continue
 		}

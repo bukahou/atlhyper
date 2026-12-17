@@ -865,7 +865,7 @@ func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSn
 		if otel.LogsSummary != nil {
 			keys[aiops.EntityKey(aiops.ClusterScope, "logs", "global")] = true
 			for _, se := range otel.LogsSummary.ServiceErrors {
-				keys[svcKeys.Key(se.Namespace, se.Service)] = true
+				keys[svcKeys.ResolveReported(se.Namespace, se.Service, se.Environment).Key()] = true
 			}
 		}
 	}

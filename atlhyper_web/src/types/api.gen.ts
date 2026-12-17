@@ -9475,6 +9475,8 @@ export interface components {
         LogServiceErrorCount: {
             namespace: string;
             service: string;
+            /** @description 日志带的环境；没报环境、或旧版 Agent 时不给 */
+            environment?: string;
             count: number;
         };
         LogSummary: {
