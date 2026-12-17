@@ -241,6 +241,7 @@ export const zhIncidentGrouping: IncidentGroupingTranslations = {
   affectedPeak: "峰值错误率 {pct}%",
   affectedLimit: "只记了前 {n} 个（到了上限，之后的对象没记上）",
   affectedSeen: "首次 {first} · 最近 {last}",
+  nameWithEnv: "{name}（{env}）",
 
   edge: {
     calls: "调用",

@@ -61,10 +61,13 @@ func (s *Store) IncidentImpacts(ctx context.Context, incidentID string) (impacts
 }
 
 func affectedOf(row *database.AIOpsIncidentImpact) aiops.IncidentAffected {
-	return aiops.IncidentAffected{
+	a := aiops.IncidentAffected{
 		EntityKey: row.EntityKey, Kind: row.Kind, Via: row.Via, Edge: row.Edge, FirstSeen: row.FirstSeen, LastSeen: row.LastSeen,
 		FailedCalls: row.FailedCalls, PeakErrorPct: row.PeakErrorPct, Source: row.Source,
 	}
+	a.Name, a.Environment = aiops.EntityLabel(a.EntityKey)
+	a.ViaName, a.ViaEnvironment = aiops.EntityLabel(a.Via)
+	return a
 }
 
 // annotateImpacts 详情：被连带对象、这一栏的情况、没取到过的证据类别。须在 annotateDetailLinks 之后（要看有没有归到源头下）

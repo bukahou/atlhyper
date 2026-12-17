@@ -10090,16 +10090,28 @@ components:
     AIOpsIncidentAffected:
       type: object
       additionalProperties: false
-      required: [entityKey, kind, via, edge, firstSeen, lastSeen, failedCalls, peakErrorPct, source]
+      required: [entityKey, name, environment, kind, via, viaName, viaEnvironment, edge, firstSeen, lastSeen, failedCalls, peakErrorPct, source]
       properties:
         entityKey:
           type: string
+        name:
+          type: string
+          description: 显示用的名字（由后端从 entityKey 解析；服务实体是服务名本身，不含环境）
+        environment:
+          type: string
+          description: 服务实体的环境（没报环境、不是服务时为空串）
         kind:
           type: string
           enum: [service, ingress, external]
         via:
           type: string
           description: 经它连带上的那个对象（成员或路径上的上一个对象，实体键）
+        viaName:
+          type: string
+          description: via 显示用的名字（同 name 的解析）
+        viaEnvironment:
+          type: string
+          description: via 是带环境的服务时的环境；其余为空串
         edge:
           type: string
           enum: [calls, routes_to, serves]
@@ -10528,12 +10540,18 @@ components:
     AIOpsLinkPathStep:
       type: object
       additionalProperties: false
-      required: [entityKey, edge]
+      required: [entityKey, edge, name, environment]
       properties:
         entityKey:
           type: string
         edge:
           type: string
+        name:
+          type: string
+          description: 显示用的名字（由后端从 entityKey 解析；服务实体是服务名本身，不含环境）
+        environment:
+          type: string
+          description: 服务实体的环境（没报环境、不是服务时为空串）
     AIOpsRootCauseCount:
       type: object
       additionalProperties: false
@@ -16750,7 +16768,7 @@ components:
     ChainLinked:
       type: object
       additionalProperties: false
-      required: [incidentId, state, severity, startedAt, via, edge, source, failedCalls, peakErrorPct, more]
+      required: [incidentId, state, severity, startedAt, via, viaName, viaEnvironment, edge, source, failedCalls, peakErrorPct, more]
       properties:
         incidentId:
           type: string
@@ -16769,6 +16787,12 @@ components:
         via:
           type: string
           description: affected：经哪个对象连带上的（实体键）；其余为空串
+        viaName:
+          type: string
+          description: affected：via 显示用的名字（后端从实体键解析，不含环境）；其余为空串
+        viaEnvironment:
+          type: string
+          description: affected：via 是带环境的服务时的环境；其余为空串
         edge:
           type: string
           description: affected：那一步的边（calls / routes_to / serves）；其余为空串

@@ -19,8 +19,10 @@ export interface AffectedRowText {
   source: string;
 }
 
-/** 实体键的最后一段（命名空间 / 类型不重复写；与依赖路径同一种写法） */
-const lastPart = (key: string) => key.split("/").pop() ?? key;
+/** 显示用的名字：后端给的名字，带环境时按说法加上环境（页面不拆实体键；依赖路径同一种写法） */
+export function labelText(name: string, env: string, g: IncidentGroupingTranslations): string {
+  return env ? fillTemplate(g.nameWithEnv, { name, env }) : name;
+}
 
 /** 一行的说法：码 → 文案，没见过的码原样显示 */
 export function affectedRowText(a: IncidentAffected, g: IncidentGroupingTranslations): AffectedRowText {
@@ -29,8 +31,8 @@ export function affectedRowText(a: IncidentAffected, g: IncidentGroupingTranslat
   return {
     key: a.entityKey,
     kind: g.affectedKind[a.kind as keyof typeof g.affectedKind] ?? a.kind,
-    name: lastPart(a.entityKey),
-    via: `${g.via} ${lastPart(a.via)} · ${edge}`,
+    name: labelText(a.name, a.environment, g),
+    via: `${g.via} ${labelText(a.viaName, a.viaEnvironment, g)} · ${edge}`,
     failed: failed ? fillTemplate(failed, { count: a.failedCalls }) : String(a.failedCalls),
     peak: a.peakErrorPct == null ? "" : fillTemplate(g.affectedPeak, { pct: a.peakErrorPct }),
     source: g.affectedSource[a.source as keyof typeof g.affectedSource] ?? a.source,

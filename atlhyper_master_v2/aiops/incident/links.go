@@ -84,6 +84,7 @@ func toAIOpsLink(row *database.AIOpsIncidentLink) aiops.IncidentLink {
 	if err := json.Unmarshal([]byte(row.Path), &path); err != nil || path == nil {
 		path = []aiops.LinkPathStep{}
 	}
+	aiops.LabelPath(path)
 	return aiops.IncidentLink{
 		ClusterID: row.ClusterID, IncidentID: row.IncidentID, RootIncidentID: row.RootIncidentID, Path: path, At: row.LinkedAt,
 	}

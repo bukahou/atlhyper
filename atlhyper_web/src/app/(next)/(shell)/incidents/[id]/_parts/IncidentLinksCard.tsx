@@ -12,7 +12,7 @@ import { Dot, UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { SEVERITY_TONE } from "@/ui/incidents/format";
 import { paths } from "@/ui/paths";
-import { showAffected } from "@/lib/incident/affected";
+import { labelText, showAffected } from "@/lib/incident/affected";
 import { IncidentAffectedList } from "./IncidentAffected";
 
 /** 依赖路径「经 A → 调用 → B」（事件页顶上那一行也用） */
@@ -25,7 +25,7 @@ export function LinkPath({ link }: { link: IncidentLinkDetail }) {
       {(link.path ?? []).map((step, i) => (
         <span key={`${step.entityKey}-${i}`} className="mono">
           {step.edge && ` → ${g.edge[step.edge as keyof typeof g.edge] ?? step.edge} → `}
-          {step.entityKey.split("/").pop()}
+          {labelText(step.name, step.environment, g)}
         </span>
       ))}
     </span>

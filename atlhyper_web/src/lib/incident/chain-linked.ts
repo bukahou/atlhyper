@@ -59,7 +59,7 @@ export function linkedLaneText(l: ChainLane, c: ChainLinkedTranslations, g: Inci
       return { tag: null, name: fillTemplate(c.affectedMore, { n: x.more }), what: "", note: "", incidentId: null };
     case "affected": {
       // 与详情「被连带」一栏同一套说法（码没见过时原样显示）
-      const affected = { entityKey: l.entity.key, kind: l.type, via: x.via, edge: x.edge, source: x.source, failedCalls: x.failedCalls ?? 0, peakErrorPct: x.peakErrorPct, firstSeen: x.startedAt ?? "", lastSeen: x.startedAt ?? "" };
+      const affected = { entityKey: l.entity.key, name: l.entity.name, environment: "", kind: l.type, via: x.via, viaName: x.viaName, viaEnvironment: x.viaEnvironment, edge: x.edge, source: x.source, failedCalls: x.failedCalls ?? 0, peakErrorPct: x.peakErrorPct, firstSeen: x.startedAt ?? "", lastSeen: x.startedAt ?? "" };
       const row = affectedRowText(affected as IncidentAffected, g);
       const parts = [row.failed, row.peak, started && fillTemplate(c.firstSeen, { time: started })].filter(Boolean);
       return { tag: { text: c.affected, tone: "acc" }, name: null, what: `${c.affectedWhat} · ${row.via}`, note: parts.join(" · "), incidentId: null };

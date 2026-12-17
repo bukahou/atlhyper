@@ -44,6 +44,16 @@ func ParseServiceKey(key string) (id ServiceID, ok bool) {
 	return ServiceID{Namespace: ns, Name: name, Env: env}, true
 }
 
+// EntityLabel 实体键显示用的名字与环境：服务实体给服务名与环境（键里的名字段解码；没报环境为空串），
+// 其余给 SplitEntityKey 的名称、环境为空串。页面不自己拆键（大后端小前端）
+func EntityLabel(key string) (name, env string) {
+	if id, ok := ParseServiceKey(key); ok {
+		return id.Name, id.Env
+	}
+	_, _, name = SplitEntityKey(key)
+	return name, ""
+}
+
 // ServiceKeyAliases 读历史时这个键要一起查的键：服务实体键带环境时加上去掉环境的旧键（环境进键之前记下的）；
 // 其余原样一个
 func ServiceKeyAliases(key string) []string {

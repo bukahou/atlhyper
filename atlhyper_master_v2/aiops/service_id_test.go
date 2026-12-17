@@ -119,3 +119,26 @@ func TestServiceKeyIndexOf_KnownEnvs(t *testing.T) {
 		t.Errorf("没有 OTel：%q", got)
 	}
 }
+
+func TestEntityLabel(t *testing.T) {
+	cases := []struct{ key, name, env string }{
+		{ServiceKey("shop", "gateway", "prod"), "gateway", "prod"},
+		{ServiceKey("shop", "check@out", ""), "check@out", ""},
+		{"shop/service/gateway", "gateway", ""},
+		{"shop/deployment/gateway", "gateway", ""},
+		{"_cluster/node/node-a", "node-a", ""},
+		{"_cluster/host/shop.example.com", "shop.example.com", ""},
+		{"odd", "odd", ""},
+	}
+	for _, c := range cases {
+		name, env := EntityLabel(c.key)
+		if name != c.name || env != c.env {
+			t.Errorf("EntityLabel(%q) = %q, %q；要 %q, %q", c.key, name, env, c.name, c.env)
+		}
+	}
+	path := []LinkPathStep{{EntityKey: ServiceKey("shop", "gateway", "dev")}, {EntityKey: "shop/pod/gateway-1", Edge: "selects"}}
+	LabelPath(path)
+	if path[0].Name != "gateway" || path[0].Environment != "dev" || path[1].Name != "gateway-1" || path[1].Environment != "" {
+		t.Errorf("LabelPath = %+v", path)
+	}
+}

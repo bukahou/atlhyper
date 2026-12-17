@@ -552,6 +552,16 @@ type ConditionTrigger struct {
 type LinkPathStep struct {
 	EntityKey string `json:"entityKey"`
 	Edge      string `json:"edge"` // 到达这一步经过的边：""（起点）/ calls / selects / runs_on / routes_to / logs_from
+	// Name、Environment 显示用（EntityLabel）：读出时按 EntityKey 填，不依赖库里存的
+	Name        string `json:"name"`
+	Environment string `json:"environment"`
+}
+
+// LabelPath 按各步的实体键填上显示用的名字与环境（就地改）
+func LabelPath(path []LinkPathStep) {
+	for i := range path {
+		path[i].Name, path[i].Environment = EntityLabel(path[i].EntityKey)
+	}
 }
 
 // IncidentLink 受影响事件归到源头事件
@@ -786,11 +796,17 @@ const (
 type IncidentAffected struct {
 	EntityKey string `json:"entityKey"`
 	Kind      string `json:"kind"` // service / ingress / external
+	// Name、Environment 显示用（EntityLabel）：读出时按 EntityKey 填
+	Name        string `json:"name"`
+	Environment string `json:"environment"`
 	// Via 经它连带上的那个对象（成员或路径上的上一个对象，实体键）；Edge 那一步的边：calls / routes_to / serves
-	Via       string    `json:"via"`
-	Edge      string    `json:"edge"`
-	FirstSeen time.Time `json:"firstSeen"`
-	LastSeen  time.Time `json:"lastSeen"`
+	Via string `json:"via"`
+	// ViaName、ViaEnvironment Via 显示用的名字与环境（EntityLabel）
+	ViaName        string    `json:"viaName"`
+	ViaEnvironment string    `json:"viaEnvironment"`
+	Edge           string    `json:"edge"`
+	FirstSeen      time.Time `json:"firstSeen"`
+	LastSeen       time.Time `json:"lastSeen"`
 	// FailedCalls 各轮里最大的失败次数：服务 = 调它失败的次数（最近 15 分钟），入口 = 5xx 次数（最近 5 分钟），域名 = 连续失败次数
 	FailedCalls int64 `json:"failedCalls"`
 	// PeakErrorPct 各轮里最高的错误率（百分数）；域名为 nil

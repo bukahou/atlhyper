@@ -4661,10 +4661,18 @@ export interface components {
         };
         AIOpsIncidentAffected: {
             entityKey: string;
+            /** @description 显示用的名字（由后端从 entityKey 解析；服务实体是服务名本身，不含环境） */
+            name: string;
+            /** @description 服务实体的环境（没报环境、不是服务时为空串） */
+            environment: string;
             /** @enum {string} */
             kind: "service" | "ingress" | "external";
             /** @description 经它连带上的那个对象（成员或路径上的上一个对象，实体键） */
             via: string;
+            /** @description via 显示用的名字（同 name 的解析） */
+            viaName: string;
+            /** @description via 是带环境的服务时的环境；其余为空串 */
+            viaEnvironment: string;
             /**
              * @description 那一步的边：calls = 调用，routes_to = 入口转给，serves = 域名经过入口
              * @enum {string}
@@ -4940,6 +4948,10 @@ export interface components {
         AIOpsLinkPathStep: {
             entityKey: string;
             edge: string;
+            /** @description 显示用的名字（由后端从 entityKey 解析；服务实体是服务名本身，不含环境） */
+            name: string;
+            /** @description 服务实体的环境（没报环境、不是服务时为空串） */
+            environment: string;
         };
         AIOpsRootCauseCount: {
             entityKey: string;
@@ -8088,6 +8100,10 @@ export interface components {
             startedAt: string | null;
             /** @description affected：经哪个对象连带上的（实体键）；其余为空串 */
             via: string;
+            /** @description affected：via 显示用的名字（后端从实体键解析，不含环境）；其余为空串 */
+            viaName: string;
+            /** @description affected：via 是带环境的服务时的环境；其余为空串 */
+            viaEnvironment: string;
             /** @description affected：那一步的边（calls / routes_to / serves）；其余为空串 */
             edge: string;
             /** @description affected：证据来源（caller_edge / ingress_slo / probe）；其余为空串 */
