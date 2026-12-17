@@ -31,7 +31,7 @@ type fakeServiceStats struct {
 	stats   *apm.APMService
 }
 
-func (f *fakeServiceStats) ServiceStats(_ context.Context, _, _, _ string, from, to time.Time) (*apm.APMService, error) {
+func (f *fakeServiceStats) ServiceStats(_ context.Context, _, _, _ string, _ *string, from, to time.Time) (*apm.APMService, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.windows = append(f.windows, [2]time.Time{from, to})
@@ -157,5 +157,20 @@ func TestCriteriaFor(t *testing.T) {
 			}
 			c.check(t, p)
 		})
+	}
+}
+
+// 服务指标对的哪个服务：按条件记着的服务实体键（带环境时只看那个环境）；键认不出时按方案目标的命名空间
+func TestServiceOfCriterion(t *testing.T) {
+	plan := &model.ActionPlan{Change: model.PlanChange{Target: model.PlanTarget{Namespace: "shop-k8s"}}}
+	ns, env := serviceOfCriterion(plan, model.PlanCriterion{EntityKey: aiops.ServiceKey("shop", "api", "prod"), Service: "api"})
+	if ns != "shop" || env == nil || *env != "prod" {
+		t.Errorf("带环境的键：%q %v", ns, env)
+	}
+	if ns, env := serviceOfCriterion(plan, model.PlanCriterion{EntityKey: "shop/service/api", Service: "api"}); ns != "shop" || env != nil {
+		t.Errorf("不带环境的键：%q %v", ns, env)
+	}
+	if ns, env := serviceOfCriterion(plan, model.PlanCriterion{Service: "api"}); ns != "shop-k8s" || env != nil {
+		t.Errorf("没有键：按方案目标的命名空间：%q %v", ns, env)
 	}
 }
