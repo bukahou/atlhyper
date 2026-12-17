@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -71,7 +72,7 @@ func TestQueryHistogramFacets_Environments(t *testing.T) {
 	where, _, _ := r.buildWhere(900, repository.LogQueryOptions{})
 	svcQ, nsQ := histogramFacetsQueries(where)
 	client := &cannedClient{db: db, canned: map[string]string{
-		svcQ: `SELECT 'checkout', 80`,
+		svcQ: `SELECT 'checkout', 'prod', 80 UNION ALL SELECT 'checkout', 'dev', 20`,
 		nsQ:  `SELECT 'shop', 'prod', 50 UNION ALL SELECT 'shop-dev', 'dev', 30`,
 	}}
 	repo := &logRepository{client: client}
@@ -79,7 +80,22 @@ func TestQueryHistogramFacets_Environments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(svcs) != 1 || len(nss) != 2 || len(envs) != 2 || envs[0].Environment != "prod" {
+	if len(svcs) != 2 || len(nss) != 2 || len(envs) != 2 || envs[0].Environment != "prod" {
 		t.Errorf("服务 %+v 命名空间 %+v 环境 %+v", svcs, nss, envs)
+	}
+	if want := []log.ServiceEnvCount{{Service: "checkout", Environment: "prod", Count: 80}, {Service: "checkout", Environment: "dev", Count: 20}}; !reflect.DeepEqual(svcs, want) {
+		t.Errorf("同名服务两个环境分成两行：%+v", svcs)
+	}
+}
+
+// 服务分布按（服务，环境）分组：与柱图同一个 WHERE，带时间窗与上限（查询条数不变，只多一个分组列）
+func TestHistogramFacetsQueries_ServiceEnvPairs(t *testing.T) {
+	r := &logRepository{}
+	where, _, _ := r.buildWhere(86400, repository.LogQueryOptions{})
+	svc, _ := histogramFacetsQueries(where)
+	for _, want := range []string{"SELECT ServiceName, " + envExpr("") + " AS env, count() AS cnt", "GROUP BY ServiceName, env", "Timestamp >= now() - INTERVAL 86400 SECOND", fmt.Sprintf("LIMIT %d", maxHistogramServices)} {
+		if !strings.Contains(svc, want) {
+			t.Errorf("缺 %q：\n%s", want, svc)
+		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/command"
@@ -55,6 +56,7 @@ type fakeInsightWindow struct {
 	logs, apm int
 	detail    bool
 	got       []command.TimeWindow
+	filter    model.LogsFilter
 }
 
 func (f *fakeInsightWindow) APMIn(_ context.Context, _ string, w command.TimeWindow, detail bool) (*model.APMWindow, error) {
@@ -63,10 +65,50 @@ func (f *fakeInsightWindow) APMIn(_ context.Context, _ string, w command.TimeWin
 	f.got = append(f.got, w)
 	return &model.APMWindow{}, nil
 }
-func (f *fakeInsightWindow) LogsIn(_ context.Context, _ string, w command.TimeWindow) (*model.LogsWindow, error) {
+func (f *fakeInsightWindow) LogsIn(_ context.Context, _ string, w command.TimeWindow, lf model.LogsFilter) (*model.LogsWindow, error) {
 	f.logs++
 	f.got = append(f.got, w)
+	f.filter = lf
 	return &model.LogsWindow{Total: 1}, nil
+}
+
+// 日志页那句结论跟柱图同一组筛选：带了任何一项都按窗口现查（快照摘要不分筛选）；按关键词要 logs.read
+func TestInsight_LogsFilter(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	serve := func(query string, level int) (*httptest.ResponseRecorder, *fakeInsightWindow) {
+		f := &fakeInsightWindow{}
+		h := NewInsightHandler(&fakeBuilder{out: &model.Insight{}}, f)
+		h.now = func() time.Time { return now }
+		req := httptest.NewRequest(http.MethodGet, "/api/v2/insights/logs?cluster_id=c1"+query, nil)
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: level}))
+		rec := httptest.NewRecorder()
+		h.ForScope(insight.ScopeLogs)(rec, req)
+		return rec, f
+	}
+	rec, f := serve("&env=prod&service=checkout&namespace=shop&level=ERROR", middleware.RoleMember)
+	if rec.Code != http.StatusOK || f.logs != 1 || f.filter.Env == nil || *f.filter.Env != "prod" || f.filter.Service != "checkout" || f.filter.Namespace != "shop" || f.filter.Level != "ERROR" {
+		t.Errorf("带筛选、不带时间：也按筛选现查 %d %+v", rec.Code, f)
+	}
+	if _, f = serve("&env=", middleware.RoleMember); f.logs != 1 || f.filter.Env == nil || *f.filter.Env != "" {
+		t.Errorf("env=（未标环境）也是一项筛选：%+v", f)
+	}
+	if _, f = serve("", middleware.RoleMember); f.logs != 0 {
+		t.Errorf("阳性对照：不带筛选、不带时间照旧用快照：%+v", f)
+	}
+	if rec, f = serve("&query=timeout", middleware.RoleMember); rec.Code != http.StatusForbidden || f.logs != 0 {
+		t.Errorf("按关键词没有 logs.read：403 且不查：%d", rec.Code)
+	}
+	if rec, f = serve("&query=timeout", middleware.RoleViewer); rec.Code != http.StatusOK || f.filter.Query != "timeout" {
+		t.Errorf("有 logs.read：按关键词现查：%d %+v", rec.Code, f.filter)
+	}
+	// 别的页不受日志筛选影响
+	ff := &fakeInsightWindow{}
+	h := NewInsightHandler(&fakeBuilder{out: &model.Insight{}}, ff)
+	h.now = func() time.Time { return now }
+	h.ForScope("traces")(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v2/insights/traces?cluster_id=c1&env=prod&level=ERROR", nil))
+	if ff.logs != 0 || ff.apm != 0 {
+		t.Errorf("链路页不按日志筛选现查：%+v", ff)
+	}
 }
 
 // 日志、链路、服务三页的结论：页面给的时间窗超出快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）才现查；不给时用快照

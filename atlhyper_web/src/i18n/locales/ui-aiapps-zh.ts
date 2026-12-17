@@ -9,6 +9,9 @@ export const aiAppsZh = {
   filterModel: "模型",
   allServices: "全部服务",
   allModels: "全部模型",
+  // 下拉的一项：同名的服务靠什么分开由后端给（tag 是按它取的环境或命名空间），名字唯一时不标
+  option: "{name}（{calls}）",
+  optionTagged: "{name} · {tag}（{calls}）",
   stats: {
     calls: "调了几次",
     callsUnit: "次",

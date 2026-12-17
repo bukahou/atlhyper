@@ -3133,7 +3133,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗时用快照的日志摘要，给了时按窗口统计、不点名服务；标题带 span） */
+        /** 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗也不带筛选时用快照的日志摘要（错误最多的服务按全部环境算），给了时间窗或带了任何一项筛选时按窗口与筛选统计（与柱图同一组参数）、不点名服务；标题带 span） */
         get: operations["getLogsInsight"];
         put?: never;
         post?: never;
@@ -7034,7 +7034,15 @@ export interface components {
             namespace: string;
             /** @description 服务的环境（空串 = 没报环境；模型那一组为空串） */
             environment: string;
+            /** @description 这段时间调用了几次（当前筛的服务这段时间没调用时也列出，为 0） */
             calls: number;
+            /**
+             * @description 服务那一组里有同名的时这一项靠什么分开（名字唯一、模型那一组为空串）；页面按它标环境或命名空间
+             * @enum {string}
+             */
+            distinguishBy: "" | "environment" | "namespace" | "both";
+            /** @description 当前筛的就是这一项 */
+            selected: boolean;
         };
         GenAIUses: {
             /** @description 筛选下拉：这段时间调过的服务（按命名空间 + 服务分，次数多的在前，不受筛选影响） */
@@ -9473,8 +9481,8 @@ export interface components {
             window: components["schemas"]["DataWindow"];
             /** @description 同一个时间窗、同样筛选条件下按环境的条数（从多到少；没报环境的是 environment 为空串的一项）。页面在有两个以上时给环境筛选；旧版 Agent 时为空 */
             environments: components["schemas"]["LogEnvironmentCount"][];
-            /** @description 同一个时间窗、同样筛选条件下按服务的条数（从多到少，最多 10 个） */
-            services: components["schemas"]["LogServiceCount"][];
+            /** @description 同一个时间窗、同样筛选条件下按（服务，环境）的条数（从多到少，最多 10 行）；同名服务几个环境各一行，distinguishBy 说靠什么分开 */
+            services: components["schemas"]["LogServiceFacet"][];
             /** @description 同一个时间窗、同样筛选条件下按命名空间的条数（从多到少，最多 20 个） */
             namespaces: components["schemas"]["LogNamespaceCount"][];
             /** @description 按级别的原始桶（points 已按桶分好级别，页面画 points） */
@@ -9497,6 +9505,17 @@ export interface components {
         LogNamespaceCount: {
             namespace: string;
             count: number;
+        };
+        LogServiceFacet: {
+            service: string;
+            /** @description 这一行的环境（空串 = 没报环境；旧版 Agent 不分环境，一律空串） */
+            environment: string;
+            count: number;
+            /**
+             * @description 同名的服务在几个环境各一行时靠什么分开（名字唯一为空串；日志分布不分命名空间，只会是 environment）
+             * @enum {string}
+             */
+            distinguishBy: "" | "environment" | "namespace" | "both";
         };
         LogServiceCount: {
             service: string;
@@ -19012,6 +19031,16 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照；错误两页按它统计。结论句说的那段时间在标题的 span 参数里（秒） */
                 since?: components["parameters"]["InsightSince"];
+                /** @description 与柱图的 service 同样筛 */
+                service?: string;
+                /** @description 与柱图的 namespace 同样筛 */
+                namespace?: string;
+                /** @description 与柱图的 level 同样筛 */
+                level?: string;
+                /** @description 与柱图的 query 同样筛（按关键词数要 logs.read，没有时 403） */
+                query?: string;
+                /** @description 与柱图的 env 同样筛（带空值为未标环境；不带 = 全部环境） */
+                env?: string;
             };
             header?: never;
             path?: never;
@@ -19030,6 +19059,15 @@ export interface operations {
             };
             /** @description 参数不对 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 按关键词统计而没有 logs.read */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

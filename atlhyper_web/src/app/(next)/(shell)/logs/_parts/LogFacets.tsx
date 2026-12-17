@@ -3,11 +3,13 @@
 /**
  * 左侧的分布：级别、服务、命名空间、环境，都来自柱图那份统计（与柱图同一个时间窗、同样的筛选条件）。
  * 点级别、服务、命名空间或环境就按它筛（后端一次只接受一个值）；环境只在有两个以上时列出。
+ * 服务按（服务，环境）一行，同名的几行靠什么分开由后端给（distinguishBy）。
  */
 import type { LogHistogramResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
 import { grouped } from "@/ui/format/number";
 import { Meter, type Tone } from "@/ui/primitives/basic";
+import { distinguishText } from "@/ui/services/distinguish";
 
 /** 级别在后端的写法（筛选参数用）；「其他」= 不属于前三类的（后端按类别表排除） */
 export const LEVEL_PARAM: Record<string, string> = { error: "ERROR", warn: "WARN", info: "INFO", other: "other" };
@@ -39,6 +41,7 @@ export function LogFacets({
   onService,
   onNamespace,
   onEnv,
+  onServiceEnv,
 }: {
   histogram?: LogHistogramResult;
   level: string;
@@ -50,6 +53,8 @@ export function LogFacets({
   onService: (v: string) => void;
   onNamespace: (v: string) => void;
   onEnv: (v: string | null) => void;
+  /** 同名服务按环境分行时，点一行同时定服务与环境 */
+  onServiceEnv: (service: string, env: string | null) => void;
 }) {
   const { t } = useI18n();
   const s = t.ui.logs;
@@ -72,9 +77,22 @@ export function LogFacets({
       ))}
       <h3>{s.facets.services}</h3>
       {services.length === 0 && <p className="sm mut2">{s.facets.none}</p>}
-      {services.map((x) => (
-        <Facet key={x.service} label={x.service} count={x.count} max={svcMax} on={service === x.service} onClick={() => onService(service === x.service ? "" : x.service)} />
-      ))}
+      {services.map((x) => {
+        // 同名服务几个环境各一行（后端给 distinguishBy）：这一行按服务 + 环境筛；名字唯一的只按服务筛（与以前一样）
+        const byEnv = x.distinguishBy !== "";
+        const tag = distinguishText({ ...x, namespace: "" }, t.ui.services);
+        const on = service === x.service && (!byEnv || env === x.environment);
+        return (
+          <Facet
+            key={`${x.service}|${x.environment}`}
+            label={tag ? `${x.service} · ${tag}` : x.service}
+            count={x.count}
+            max={svcMax}
+            on={on}
+            onClick={() => (byEnv ? onServiceEnv(on ? "" : x.service, on ? null : x.environment) : onService(on ? "" : x.service))}
+          />
+        );
+      })}
       <h3>{s.facets.namespaces}</h3>
       {namespaces.length === 0 && <p className="sm mut2">{s.facets.none}</p>}
       {namespaces.map((x) => (

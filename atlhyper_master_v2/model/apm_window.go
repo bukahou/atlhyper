@@ -75,3 +75,14 @@ type LogsWindow struct {
 	Total  int64
 	Errors int64 // 按级别类别表算的错误条数
 }
+
+// LogsFilter 日志页柱图的筛选条件（那句结论与柱图同一组）：空串 = 不筛；Env nil = 全部环境，指向空串 = 只要没报环境的
+type LogsFilter struct {
+	Service, Namespace, Level, Query string
+	Env                              *string
+}
+
+// Any 有没有任何一项筛选
+func (f LogsFilter) Any() bool {
+	return f.Service != "" || f.Namespace != "" || f.Level != "" || f.Query != "" || f.Env != nil
+}

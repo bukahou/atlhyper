@@ -7033,13 +7033,43 @@ paths:
   /api/v2/insights/logs:
     get:
       operationId: getLogsInsight
-      summary: 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗时用快照的日志摘要，给了时按窗口统计、不点名服务；标题带 span）
+      summary: 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗也不带筛选时用快照的日志摘要（错误最多的服务按全部环境算），给了时间窗或带了任何一项筛选时按窗口与筛选统计（与柱图同一组参数）、不点名服务；标题带 span）
       x-permission: logs.stats.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/InsightSince'
+      - name: service
+        in: query
+        schema:
+          type: string
+        description: 与柱图的 service 同样筛
+      - name: namespace
+        in: query
+        required: false
+        description: 与柱图的 namespace 同样筛
+        schema:
+          type: string
+          maxLength: 253
+      - name: level
+        in: query
+        schema:
+          type: string
+        description: 与柱图的 level 同样筛
+      - name: query
+        in: query
+        schema:
+          type: string
+        description: 与柱图的 query 同样筛（按关键词数要 logs.read，没有时 403）
+      - name: env
+        in: query
+        required: false
+        description: 与柱图的 env 同样筛（带空值为未标环境；不带 = 全部环境）
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 128
       responses:
         '200':
           description: 成功
@@ -7049,6 +7079,12 @@ paths:
                 $ref: '#/components/schemas/Insight'
         '400':
           description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '403':
+          description: 按关键词统计而没有 logs.read
           content:
             application/json:
               schema:
@@ -14741,7 +14777,7 @@ components:
     GenAIFilterOption:
       type: object
       additionalProperties: false
-      required: [name, namespace, environment, calls]
+      required: [name, namespace, environment, calls, distinguishBy, selected]
       properties:
         name:
           type: string
@@ -14753,6 +14789,14 @@ components:
           description: 服务的环境（空串 = 没报环境；模型那一组为空串）
         calls:
           type: integer
+          description: 这段时间调用了几次（当前筛的服务这段时间没调用时也列出，为 0）
+        distinguishBy:
+          type: string
+          enum: ['', environment, namespace, both]
+          description: 服务那一组里有同名的时这一项靠什么分开（名字唯一、模型那一组为空串）；页面按它标环境或命名空间
+        selected:
+          type: boolean
+          description: 当前筛的就是这一项
     GenAIUses:
       type: object
       additionalProperties: false
@@ -20024,9 +20068,9 @@ components:
             $ref: '#/components/schemas/LogEnvironmentCount'
         services:
           type: array
-          description: 同一个时间窗、同样筛选条件下按服务的条数（从多到少，最多 10 个）
+          description: 同一个时间窗、同样筛选条件下按（服务，环境）的条数（从多到少，最多 10 行）；同名服务几个环境各一行，distinguishBy 说靠什么分开
           items:
-            $ref: '#/components/schemas/LogServiceCount'
+            $ref: '#/components/schemas/LogServiceFacet'
         namespaces:
           type: array
           description: 同一个时间窗、同样筛选条件下按命名空间的条数（从多到少，最多 20 个）
@@ -20078,6 +20122,22 @@ components:
           type: string
         count:
           type: integer
+    LogServiceFacet:
+      type: object
+      additionalProperties: false
+      required: [service, environment, count, distinguishBy]
+      properties:
+        service:
+          type: string
+        environment:
+          type: string
+          description: 这一行的环境（空串 = 没报环境；旧版 Agent 不分环境，一律空串）
+        count:
+          type: integer
+        distinguishBy:
+          type: string
+          enum: ['', environment, namespace, both]
+          description: 同名的服务在几个环境各一行时靠什么分开（名字唯一为空串；日志分布不分命名空间，只会是 environment）
     LogServiceCount:
       type: object
       additionalProperties: false

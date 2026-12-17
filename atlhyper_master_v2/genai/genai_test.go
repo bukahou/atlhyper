@@ -277,7 +277,7 @@ func TestBuildUses_NamespaceFilter(t *testing.T) {
 		{Day: t0, Service: "worker", Namespace: "team-b", EntrySpan: "POST /b", Calls: 2, Tokens: 550},
 	}
 	u := BuildUses(list, daily, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{}, time.UTC)
-	if len(u.Services) != 2 || u.Services[0] != (model.GenAIFilterOption{Name: "worker", Namespace: "team-b", Calls: 2}) || u.Services[1].Namespace != "team-a" {
+	if len(u.Services) != 2 || u.Services[0] != (model.GenAIFilterOption{Name: "worker", Namespace: "team-b", Calls: 2, DistinguishBy: model.DistinguishNamespace}) || u.Services[1].Namespace != "team-a" {
 		t.Fatalf("同名服务按命名空间分开：%+v", u.Services)
 	}
 	only := BuildUses(list, daily, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Namespace: "team-a", Service: "worker"}, time.UTC)

@@ -39,6 +39,17 @@ func TestLogsInsight(t *testing.T) {
 	if got.Headline.Code != CodeLogsErrors || got.Headline.Params["count"] != int64(45) || len(got.Detail) != 1 || got.Detail[0].Params["service"] != "checkout" {
 		t.Errorf("有错误：%+v", got)
 	}
+	// 摘要按（命名空间，服务名，环境）分行；句子不分环境：同一服务几个环境加起来再比（checkout 两个环境 30 + 25 > gateway 40）
+	got = logs(&log.Summary{TotalEntries: 500, SeverityCounts: map[string]int64{"ERROR": 95}, ServiceErrors: []log.ServiceErrorCount{
+		{Namespace: "shop", Service: "gateway", Environment: "prod", Count: 40}, {Namespace: "shop", Service: "checkout", Environment: "prod", Count: 30}, {Namespace: "shop", Service: "checkout", Environment: "dev", Count: 25}}})
+	if len(got.Detail) != 1 || got.Detail[0].Params["service"] != "checkout" || got.Detail[0].Params["count"] != int64(55) {
+		t.Errorf("错误最多的服务按全部环境算：%+v", got.Detail)
+	}
+	// 阳性对照：不报环境（旧版 Agent）时与以前一样取第一行
+	got = logs(&log.Summary{TotalEntries: 500, SeverityCounts: map[string]int64{"ERROR": 70}, ServiceErrors: []log.ServiceErrorCount{{Namespace: "shop", Service: "gateway", Count: 40}, {Namespace: "shop", Service: "checkout", Count: 30}}})
+	if len(got.Detail) != 1 || got.Detail[0].Params["service"] != "gateway" || got.Detail[0].Params["count"] != int64(40) {
+		t.Errorf("不分环境的摘要：%+v", got.Detail)
+	}
 	if _, err := buildLogs(context.Background(), snapSource{&cluster.ClusterSnapshot{}}, Request{}); err != model.ErrSnapshotNotReady {
 		t.Errorf("没有摘要时数据没就绪：%v", err)
 	}

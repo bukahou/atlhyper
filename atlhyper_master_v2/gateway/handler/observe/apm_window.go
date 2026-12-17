@@ -95,13 +95,17 @@ func (h *ObserveHandler) APMIn(ctx context.Context, clusterID string, w command.
 	return h.apmWindow(ctx, clusterID, *window, ttl, detail)
 }
 
-// LogsIn 结论接口用：按时间窗统计日志条数与错误条数（与日志页柱图同一个查询、同一种窗口写法；错误按级别类别表）
-func (h *ObserveHandler) LogsIn(ctx context.Context, clusterID string, w command.TimeWindow) (*model.LogsWindow, error) {
+// LogsIn 结论接口用：按时间窗与页面的筛选统计日志条数与错误条数（与日志页柱图同一个查询、同一种窗口写法与筛选；错误按级别类别表）
+func (h *ObserveHandler) LogsIn(ctx context.Context, clusterID string, w command.TimeWindow, f model.LogsFilter) (*model.LogsWindow, error) {
 	params, minutes, msg := histogramWindow(w.Since, w.StartTime, w.EndTime)
 	if msg != "" {
 		return nil, &handler.WindowError{Status: http.StatusBadRequest, Code: string(handler.CodeInvalidParams), Message: msg}
 	}
 	params.SubAction = command.LogsHistogram
+	applyLogsFilter(&params, f)
+	if err := params.Validate(); err != nil {
+		return nil, &handler.WindowError{Status: http.StatusBadRequest, Code: string(handler.CodeInvalidParams), Message: err.Error()}
+	}
 	raw, err := h.queries.run(ctx, clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
 	if err != nil {
 		return nil, windowError(err)
