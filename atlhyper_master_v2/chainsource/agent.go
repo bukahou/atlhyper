@@ -44,10 +44,11 @@ func (r *AgentEvidenceReader) Operations(ctx context.Context, clusterID string, 
 	return out, nil
 }
 
-// DBStats 一个服务（链路里的名字）调数据库按语句（操作 + 表）的统计
-func (r *AgentEvidenceReader) DBStats(ctx context.Context, clusterID, service string, from, to time.Time) ([]apm.DBOperationStats, error) {
+// DBStats 一个服务（命名空间 + 链路里的名字）调数据库按语句（操作 + 表）的统计；namespace 为空 = 不分命名空间
+// （旧版 Agent 不认命名空间，按服务名查）
+func (r *AgentEvidenceReader) DBStats(ctx context.Context, clusterID, namespace, service string, from, to time.Time) ([]apm.DBOperationStats, error) {
 	var out []apm.DBOperationStats
-	p := command.QueryTracesParams{SubAction: command.TraceDBStats, Service: service, TimeWindow: window(from, to)}
+	p := command.QueryTracesParams{SubAction: command.TraceDBStats, Service: service, Namespace: namespace, TimeWindow: window(from, to)}
 	if err := r.q.RunInto(ctx, clusterID, command.ActionQueryTraces, p, readerTTL, &out); err != nil {
 		return nil, err
 	}

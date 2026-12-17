@@ -25,7 +25,7 @@ type ProbeHostReader interface {
 // EvidenceAgentReader 经 Agent 取的接口统计、数据库语句统计、日志（chainsource.AgentEvidenceReader 满足）
 type EvidenceAgentReader interface {
 	Operations(ctx context.Context, clusterID string, from, to time.Time) ([]apm.OperationStats, error)
-	DBStats(ctx context.Context, clusterID, service string, from, to time.Time) ([]apm.DBOperationStats, error)
+	DBStats(ctx context.Context, clusterID, namespace, service string, from, to time.Time) ([]apm.DBOperationStats, error)
 	Logs(ctx context.Context, clusterID, namespace, service string, from, to time.Time, limit int) ([]logmodel.Entry, error)
 }
 
@@ -135,7 +135,10 @@ func (q *AIOpsQuery) moreEvidence(ctx context.Context, ev *model.LaneEvidence, c
 			ops, err = src.Agent.Operations(ctx, clusterID, from, to)
 			warn("operations", err)
 		}
-		ev.Sections = append(ev.Sections, chain.IngressSections(ing, slo.WindowDuration(window), ops, err, tracedName(snap, lane.Entity.Namespace, lane.Entity.Name), from, to)...)
+		// 只取这个命名空间里的服务的接口（两个命名空间里同名的服务各算各的；旧版 Agent 的行不带命名空间，按服务名认）
+		traced := tracedName(snap, lane.Entity.Namespace, lane.Entity.Name)
+		ops = apm.OperationsOf(ops, traced, apm.ServiceScope{Namespace: lane.Entity.Namespace})
+		ev.Sections = append(ev.Sections, chain.IngressSections(ing, slo.WindowDuration(window), ops, err, traced, from, to)...)
 	case "runtime":
 		var data *apm.RuntimeData
 		var err error
@@ -237,7 +240,7 @@ func (q *AIOpsQuery) dependencyEvidence(ctx context.Context, c *model.IncidentCh
 		var err error
 		switch lane.Entity.Kind {
 		case "database":
-			db, err = agent.DBStats(ctx, clusterID, viaName, from, to)
+			db, err = agent.DBStats(ctx, clusterID, viaNS, viaName, from, to)
 		case "service":
 			ops, err = agent.Operations(ctx, clusterID, from, to)
 		}
