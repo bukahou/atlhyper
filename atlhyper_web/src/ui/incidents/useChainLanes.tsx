@@ -12,7 +12,7 @@ import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Tag, UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
-import { linkedLaneText, localRootText } from "@/lib/incident/chain-linked";
+import { calledByText, laneNameText, linkedLaneText, localRootText } from "@/lib/incident/chain-linked";
 import { delayLabel } from "./format";
 import { memberHref } from "./links";
 
@@ -39,7 +39,8 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
     const curve = l.status === "ok" && l.metric ? (c.metric[l.metric.key] ?? l.metric.key) : (c.reason[l.reason] ?? l.reason);
     const what = linked ? [l.metric ? curve : "", linked.what].filter(Boolean).join(" · ") : curve;
     const compactWhat = [type, what].filter(Boolean).join(" · ");
-    const name = linked?.name ?? (href ? <UiLink href={href}>{l.entity.name}</UiLink> : l.entity.name);
+    const label = laneNameText(l, g);
+    const name = linked?.name ?? (href ? <UiLink href={href}>{label}</UiLink> : label);
     const tag = linked?.tag ?? local?.tag ?? (l.role === "root" ? { text: c.root, tone: "crit" as const } : null);
     const root = tag && <Tag tone={tag.tone}>{tag.text}</Tag>;
     const format = (v: number) =>
@@ -58,12 +59,10 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
           ? [onsetText, relation].filter(Boolean).join(" · ")
           : l.note === "unavailable"
             ? (c.reason[l.reason] ?? l.reason)
-            : l.type === "dependency" && l.via
-              ? fill(c.calledBy, { via: l.via })
-              : c.noSignal;
+            : calledByText(l, c.calledBy, g) || c.noSignal;
     return {
       key: l.key,
-      name: l.entity.name,
+      name: label,
       values: l.values,
       yMax: percent ? 100 : undefined,
       onsetIndex: l.onsetIndex,

@@ -259,9 +259,13 @@ func (q *AIOpsQuery) dependencyEvidence(ctx context.Context, c *model.IncidentCh
 	return append(out, chain.LogsSection(logs, err, true))
 }
 
-// splitVia 依赖行的调用方「命名空间/服务」
+// splitVia 依赖行的调用方（拓扑节点 Id，apm.ServiceNodeID）拆出命名空间与服务名（不含环境）
 func splitVia(via string) (namespace, name string) {
-	return slo.SplitServiceKey(via)
+	ns, name, _, ok := apm.ParseServiceNodeID(via)
+	if !ok {
+		return "", via
+	}
+	return ns, name
 }
 
 // podMemoryEvidence Pod 一环：被终止时的值（与这一行同一份 Pod 曲线）、容量模块对它所属工作负载的估算

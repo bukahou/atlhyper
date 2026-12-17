@@ -135,8 +135,11 @@ type ChainLane struct {
 	Key    string      `json:"key"`
 	Type   string      `json:"type"` // external / ingress / service / dependency / pod / node
 	Entity ChainEntity `json:"entity"`
-	// Via 依赖行：调用它的服务（命名空间/服务名）；其余行为空串
+	// Via 依赖行：调用它的服务在拓扑里的节点 Id（apm.ServiceNodeID）；其余行为空串
 	Via string `json:"via,omitempty"`
+	// ViaName、ViaEnvironment 依赖行：Via 显示用的服务名与环境（页面不拆节点 Id）；其余行不给
+	ViaName        string `json:"viaName,omitempty"`
+	ViaEnvironment string `json:"viaEnvironment,omitempty"`
 	// Metric 这一行画的是什么；取不到曲线时为 null
 	Metric *ChainMetric `json:"metric"`
 	// Values 与 Timestamps 一一对应，缺的点为 null
@@ -163,6 +166,8 @@ type ChainEntity struct {
 	Kind      string `json:"kind"`
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
+	// Environment 服务（及其运行时、依赖）一行：键里带的环境（显示用；页面不拆键）；没报环境与其余类型为空串
+	Environment string `json:"environment,omitempty"`
 	// Host 入口行：经过它的对外域名（字母序第一个）；对不上域名时为空
 	Host string `json:"host,omitempty"`
 	// Present 这个对象现在还在集群里（按快照：Pod、节点、K8s Service）；不在时页面不把名字做成链接、不给看日志。

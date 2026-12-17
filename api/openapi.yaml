@@ -16737,7 +16737,13 @@ components:
             linked_root / impacted 行是那一起的根因实体的类型（logs、host 只出现在这两种行）；more = 合成的「另有 N 起 / 个」一行（没有对象，不能点开）
         via:
           type: string
-          description: 依赖行：调用这个下游的服务（命名空间/服务名）；其余行不给
+          description: 依赖行：调用这个下游的服务在拓扑里的节点 Id（不用作显示）；其余行不给
+        viaName:
+          type: string
+          description: 依赖行：via 显示用的服务名（不含环境）；其余行不给
+        viaEnvironment:
+          type: string
+          description: 依赖行：via 的环境（没报环境时不给）
         entity:
           $ref: '#/components/schemas/ChainEntity'
         metric:
@@ -16865,6 +16871,10 @@ components:
           type: string
         name:
           type: string
+          description: 显示用的名字（服务为服务名本身，不含环境）
+        environment:
+          type: string
+          description: 服务（及其运行时、依赖）一行的环境（显示用，页面不拆键）；没报环境与其余类型不给。对话里存下的旧图没有
         host:
           type: string
           description: 入口行：经过它的对外域名（字母序第一个）；对不上域名时没有

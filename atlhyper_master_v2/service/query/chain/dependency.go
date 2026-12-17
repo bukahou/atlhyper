@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/callgraph"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -56,13 +57,35 @@ func dependencyTargets(members []aiops.IncidentMember, g *callgraph.Graph) []dep
 	return out
 }
 
-// dependencyEntity 下游对应的实体：服务为 命名空间/service/名字，数据库为集群级 database
+// dependencyEntity 下游对应的实体：服务为带环境的服务实体键（名字与环境分开给），数据库为集群级 database
 func dependencyEntity(t dependencyTarget) model.ChainEntity {
 	if t.edge.Kind == callgraph.KindService {
-		ns, name := t.edge.TargetNamespace, t.edge.TargetName
-		return model.ChainEntity{Key: aiops.EntityKey(ns, "service", name), Kind: "service", Namespace: ns, Name: name, Present: true}
+		ns, name, env := t.edge.TargetNamespace, t.edge.TargetName, t.edge.TargetEnv
+		return model.ChainEntity{Key: aiops.ServiceKey(ns, name, env), Kind: "service", Namespace: ns, Name: name, Environment: env, Present: true}
 	}
 	return model.ChainEntity{Key: aiops.EntityKey("", t.edge.Kind, t.edge.Target), Kind: t.edge.Kind, Name: t.edge.Target, Present: true}
+}
+
+// dependencyLane 一个下游的依赖行（还没有曲线）：via 是调用方的节点 Id，显示用的名字与环境由它拆出
+func dependencyLane(entity model.ChainEntity, via string, n int) model.ChainLane {
+	lane := model.ChainLane{
+		Key: "lane-dep-" + entity.Key, Type: "dependency", Entity: entity, Via: via,
+		Values: make([]*float64, n), Role: model.ChainRoleContext, Marks: []model.ChainMark{}, Status: "unavailable",
+	}
+	if _, name, env, ok := apm.ParseServiceNodeID(via); ok {
+		lane.ViaName, lane.ViaEnvironment = name, env
+	} else {
+		lane.ViaName = via
+	}
+	return lane
+}
+
+// dependencyNodeID 依赖行的下游在调用边里的 Id（服务为 apm.ServiceNodeID，数据库为名字本身）
+func dependencyNodeID(e model.ChainEntity) string {
+	if e.Kind == "service" {
+		return apm.ServiceNodeID(e.Namespace, e.Name, e.Environment)
+	}
+	return e.Name
 }
 
 // dependencyLanes 依赖各一行（按快照里现在的调用关系先列出来）：曲线由 WithHistory 按事件的时间轴另取，并按那一段的调用关系重新挑。
@@ -73,12 +96,8 @@ func dependencyLanes(members []aiops.IncidentMember, snap *cluster.ClusterSnapsh
 	}
 	var out []model.ChainLane
 	for _, t := range dependencyTargets(members, callgraph.Build(snap, snap.OTel.APMTopology)) {
-		entity := dependencyEntity(t)
-		lane := model.ChainLane{
-			Key: "lane-dep-" + entity.Key, Type: "dependency", Entity: entity, Via: t.edge.Source,
-			Values: make([]*float64, n), Role: model.ChainRoleContext, Marks: []model.ChainMark{},
-			Status: "unavailable", Reason: model.ChainReasonNoHistory,
-		}
+		lane := dependencyLane(dependencyEntity(t), t.edge.Source, n)
+		lane.Reason = model.ChainReasonNoHistory
 		lane.Current = currentOf(&lane, times)
 		lane.Note = noteOf(&lane)
 		out = append(out, lane)
@@ -92,16 +111,13 @@ func dependencyNow(snap *cluster.ClusterSnapshot, lane *model.ChainLane) *model.
 	if snap.OTel == nil || snap.OTel.APMTopology == nil {
 		return nil
 	}
-	target := lane.Entity.Name
-	if lane.Entity.Kind == "service" {
-		target = lane.Entity.Namespace + "/" + lane.Entity.Name
-	}
+	target := dependencyNodeID(lane.Entity)
 	for _, e := range callgraph.Build(snap, snap.OTel.APMTopology).Edges {
 		if e.Source != lane.Via || e.Target != target {
 			continue
 		}
 		sec := kv(insight.CodeEvidenceDependencyNow)
-		sec.Title = model.NewPhrase(insight.CodeEvidenceDependencyNow, map[string]any{"via": lane.Via})
+		sec.Title = model.NewPhrase(insight.CodeEvidenceDependencyNow, map[string]any{"via": lane.ViaName, "viaEnv": lane.ViaEnvironment})
 		rps, p95, errPct := e.RPS, e.P95Ms, e.ErrorRate*100
 		sec.Rows = append(sec.Rows,
 			model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVRPS, nil), Value: &rps, Unit: "rps", Tone: model.ToneOK},

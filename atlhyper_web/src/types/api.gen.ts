@@ -8061,8 +8061,12 @@ export interface components {
              * @enum {string}
              */
             type: "external" | "ingress" | "service" | "runtime" | "dependency" | "pod" | "node" | "logs" | "host" | "more";
-            /** @description 依赖行：调用这个下游的服务（命名空间/服务名）；其余行不给 */
+            /** @description 依赖行：调用这个下游的服务在拓扑里的节点 Id（不用作显示）；其余行不给 */
             via?: string;
+            /** @description 依赖行：via 显示用的服务名（不含环境）；其余行不给 */
+            viaName?: string;
+            /** @description 依赖行：via 的环境（没报环境时不给） */
+            viaEnvironment?: string;
             entity: components["schemas"]["ChainEntity"];
             /** @description 这一行画的是什么；取不到曲线时为 null */
             metric: components["schemas"]["ChainMetric"] | null;
@@ -8138,7 +8142,10 @@ export interface components {
             key: string;
             kind: string;
             namespace: string;
+            /** @description 显示用的名字（服务为服务名本身，不含环境） */
             name: string;
+            /** @description 服务（及其运行时、依赖）一行的环境（显示用，页面不拆键）；没报环境与其余类型不给。对话里存下的旧图没有 */
+            environment?: string;
             /** @description 入口行：经过它的对外域名（字母序第一个）；对不上域名时没有 */
             host?: string;
         };

@@ -5,7 +5,7 @@ import { jaIncidentGrouping } from "@/i18n/locales/incident-ja";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { affectedLimitText } from "./affected";
-import { linkedLaneText, localRootText } from "./chain-linked";
+import { calledByText, laneNameText, linkedLaneText, localRootText } from "./chain-linked";
 
 const clock = (iso: string) => iso.slice(11, 16);
 const base: ChainLane = {
@@ -83,5 +83,31 @@ describe("affectedLimitText", () => {
     expect(affectedLimitText(200, zhIncidentGrouping)).toBe("只记了前 200 个（到了上限，之后的对象没记上）");
     expect(affectedLimitText(null, zhIncidentGrouping)).toBe("");
     expect(affectedLimitText(undefined, jaIncidentGrouping)).toBe("");
+  });
+});
+
+describe("laneNameText / calledByText", () => {
+  const dep: ChainLane = {
+    ...base, key: "lane-dep-shop/service/checkout@prod", type: "dependency",
+    entity: { key: "shop/service/checkout@prod", kind: "service", namespace: "shop", name: "checkout", environment: "prod", present: true },
+    via: "shop/gateway@prod", viaName: "gateway", viaEnvironment: "prod",
+  };
+  it("依赖行：名字与环境按说法拼，不显示节点 Id 或实体键", () => {
+    expect(laneNameText(dep, zhIncidentGrouping)).toBe("checkout（prod）");
+    expect(calledByText(dep, incidentsZh.chain.calledBy, zhIncidentGrouping)).toBe(incidentsZh.chain.calledBy.replace("{via}", "gateway（prod）"));
+  });
+  it("没报环境（含对话里存下的旧图没有这两项）：只有名字", () => {
+    expect(laneNameText(base, zhIncidentGrouping)).toBe("web-1");
+    const old = { ...dep, entity: { ...dep.entity, environment: undefined }, viaName: "gateway", viaEnvironment: undefined };
+    expect(laneNameText(old, zhIncidentGrouping)).toBe("checkout");
+    expect(calledByText(old, incidentsZh.chain.calledBy, zhIncidentGrouping)).toBe(incidentsZh.chain.calledBy.replace("{via}", "gateway"));
+    expect(calledByText(base, incidentsZh.chain.calledBy, zhIncidentGrouping)).toBe("");
+  });
+  it("被连带的服务带环境：环境由后端给", () => {
+    const gw = linkedLaneText(
+      { ...base, type: "service", entity: { ...base.entity, key: "shop/service/gateway@prod", kind: "service", name: "gateway", environment: "prod" }, role: "affected",
+        linked: { ...linked, via: "shop/service/checkout", viaName: "checkout", edge: "calls", source: "caller_edge", failedCalls: 1, peakErrorPct: null, startedAt: null } },
+      incidentsZh.chain.linked, zhIncidentGrouping, clock);
+    expect(gw?.what).toBe("没开事件 · 经 checkout · 调用");
   });
 });
