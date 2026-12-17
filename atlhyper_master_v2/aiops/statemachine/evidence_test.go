@@ -59,3 +59,58 @@ func TestEvidence_EscalationPausedClearingNot(t *testing.T) {
 		t.Fatalf("回落按全部读数判，应进入恢复观察：%s", f.state(svc))
 	}
 }
+
+// 重启后从库里取回的条目没有「最近依据都采到」的记录：第一轮不按缺口判，正在计的保持期照旧算完（与改之前一样）
+func TestEvidence_RestoredEntryNotTreatedAsGap(t *testing.T) {
+	for name, lastFresh := range map[string]int64{"重启后取回": 0, "内存里一直在、5 分钟没依据": testEpoch.Add(-5 * time.Minute).Unix()} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.sm.RestoreEntry(&aiops.StateMachineEntry{
+				ClusterID: testCluster, SubjectKey: svc, CurrentState: aiops.StateWarning, IncidentID: "inc-9",
+				ConditionMetSince: testEpoch.Add(-5 * time.Minute).Unix(), ConditionTarget: aiops.StateRecovery, LastFreshAt: lastFresh,
+			})
+			f.evaluate(selfRisk(svc, 0.05))
+			got := f.state(svc)
+			t.Logf("状态 %s", got)
+			if lastFresh == 0 && got != aiops.StateRecovery {
+				t.Errorf("取回的条目照旧算完保持期，应进入恢复观察：%s", got)
+			}
+			if lastFresh != 0 && got != aiops.StateWarning {
+				t.Errorf("依据断了 5 分钟，保持期应从这一轮重新计：%s", got)
+			}
+		})
+	}
+}
+
+// 回落时主体所依据的某一路采集断了：不进恢复观察；断得比容许的缺口长，采集回来后从那一轮重新计保持期。
+// 缺口给事件详情读（EvidenceGapsOf），回来后清掉
+func TestEvidence_ClearingWaitsForCollection(t *testing.T) {
+	f := newFixture(t)
+	f.openWarning(svc, 0.3)
+	id := f.sm.GetEntry(testCluster, svc).IncidentID
+	gap := aiops.EvidenceGap{Source: aiops.SourceAPMServices, State: aiops.EvidenceNotCollected}
+	blocked := func() *aiops.SubjectRisk {
+		sr := selfRisk(svc, 0.05)
+		sr.Evidence = &aiops.SubjectEvidence{FreshRFinal: 0.05, Gaps: []aiops.EvidenceGap{gap}}
+		return sr
+	}
+	f.evaluate(selfRisk(svc, 0.05)) // 回落开始计
+	f.advance(80*time.Second, blocked())
+	f.advance(80*time.Second, blocked())
+	if gaps := f.sm.EvidenceGapsOf(testCluster, svc, id); len(gaps) != 1 || gaps[0].Source != aiops.SourceAPMServices {
+		t.Fatalf("缺口应给事件详情读：%v", gaps)
+	}
+	f.advance(5*time.Minute, blocked())
+	if f.state(svc) != aiops.StateWarning {
+		t.Fatalf("所依据的一路没采到，不应进入恢复观察：%s", f.state(svc))
+	}
+	// 采集回来（10 秒后第一轮）：离上一次依据都采到已超过容许的缺口，从那一轮重新计 5 分钟
+	f.advance(4*time.Minute, selfRisk(svc, 0.05))
+	if f.state(svc) != aiops.StateWarning || f.sm.EvidenceGapsOf(testCluster, svc, id) != nil {
+		t.Fatalf("重新计的 5 分钟还没满、缺口应已清掉：%s", f.state(svc))
+	}
+	f.advance(time.Minute+snapshotStep, selfRisk(svc, 0.05))
+	if f.state(svc) != aiops.StateRecovery {
+		t.Fatalf("采集回来满 5 分钟应进入恢复观察：%s", f.state(svc))
+	}
+}

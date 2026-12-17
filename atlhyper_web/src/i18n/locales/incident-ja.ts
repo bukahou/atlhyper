@@ -8,6 +8,17 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   clearingFor: "{duration} 継続後にリスク低下、あと {remaining} 安定すれば回復観察へ",
   actualRecovery: "サービスの実際の回復：{time}",
   actualRecoveryUnknown: "サービスの実際の回復：不明",
+  evidenceGaps: {
+    line: "この証拠が不足しています：「{source}」{state}。最後に信頼できる時刻 {time}",
+    lineNoTime: "この証拠が不足しています：「{source}」{state}",
+    note: "収集が戻るまで、このインシデントは今の状態のまま止まります（起票・昇格・回復の確定・削除扱いをしません）。アラートが通常より遅れることがあります",
+    sources: {
+      pods: "Pod 一覧", replicasets: "ReplicaSet 一覧", events: "K8s イベント", jobs: "Job 一覧", nodes: "ノード一覧",
+      services: "Service 一覧", ingresses: "Ingress 一覧", apm_services: "サービス統計", logs: "ログ概要", runtime: "ランタイム",
+      node_metrics: "ノード指標", ingress_slo: "入口 SLO",
+    },
+    states: { reused: "は今回、前回分を流用", not_collected: "は今回取得できず" },
+  },
   lastedFor: "{duration} 継続",
   startedAtShort: "{time} 開始",
   escalatedAtShort: "{time} 昇格",

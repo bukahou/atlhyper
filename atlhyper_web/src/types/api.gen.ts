@@ -4359,6 +4359,8 @@ export interface components {
             closeReason: "" | "recovered" | "stale";
             /** @description 还在警告 / 事件中、但风险已降到清除门槛以下、正在等保持期（「已回落，确认中」）；其余为 null。有它时出问题的时长只算到回落 */
             clearing: components["schemas"]["AIOpsIncidentClearing"] | null;
+            /** @description 还没关闭的事件这一轮所依据、采集断了的几路（这一项证据不足、最后可信时间）；采集恢复前开立、升级、回落与按删除收尾的判断暂停在当前状态。没有为 null；只在内存里，主控重启后要等下一轮 */
+            evidenceGaps: components["schemas"]["AIOpsEvidenceGap"][] | null;
             /** @description 异常持续秒数：开始 → 风险回落（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件到进入恢复观察）；还在异常中的算到现在 */
             durationS: number;
             recurrence: number;
@@ -4555,6 +4557,8 @@ export interface components {
             closeReason: "" | "recovered" | "stale";
             /** @description 还在警告 / 事件中、但风险已降到清除门槛以下、正在等保持期（「已回落，确认中」）；其余为 null。有它时出问题的时长只算到回落 */
             clearing: components["schemas"]["AIOpsIncidentClearing"] | null;
+            /** @description 还没关闭的事件这一轮所依据、采集断了的几路（这一项证据不足、最后可信时间）；采集恢复前开立、升级、回落与按删除收尾的判断暂停在当前状态。没有为 null；只在内存里，主控重启后要等下一轮 */
+            evidenceGaps: components["schemas"]["AIOpsEvidenceGap"][] | null;
             /** @description 异常持续秒数：开始 → 风险回落（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件到进入恢复观察）；还在异常中的算到现在 */
             durationS: number;
             recurrence: number;
@@ -7962,6 +7966,23 @@ export interface components {
             lastEpisode: number;
             /** @description 这一轮的各段（从早到晚） */
             segments: components["schemas"]["ChainRoundSegment"][];
+        };
+        AIOpsEvidenceGap: {
+            /**
+             * @description 哪一路：K8s 的取采集器类别名；apm_services 服务统计 / logs 日志概要 / runtime 运行时 / node_metrics 节点指标 / ingress_slo 入口 SLO
+             * @enum {string}
+             */
+            source: "pods" | "replicasets" | "events" | "jobs" | "nodes" | "services" | "ingresses" | "apm_services" | "logs" | "runtime" | "node_metrics" | "ingress_slo";
+            /**
+             * @description reused 这一轮沿用上一份 / not_collected 这一轮没采到
+             * @enum {string}
+             */
+            state: "reused" | "not_collected";
+            /**
+             * Format: date-time
+             * @description 这一路最后一次真采到的时刻（最后可信时间）；不知道为 null
+             */
+            lastSuccessAt: string | null;
         };
         AIOpsIncidentClearing: {
             /**

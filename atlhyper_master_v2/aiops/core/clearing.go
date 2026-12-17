@@ -29,3 +29,18 @@ func withClearing(reader clearingReader, list []*aiops.Incident, now time.Time) 
 		}
 	}
 }
+
+// evidenceGapsReader 状态机里各事件这一轮所依据、采集断了的几路
+type evidenceGapsReader interface {
+	EvidenceGapsOf(clusterID, subjectKey, incidentID string) []aiops.EvidenceGap
+}
+
+// withEvidenceGaps 还没关闭的事件补上 EvidenceGaps（这一项证据不足、最后可信时间）
+func withEvidenceGaps(reader evidenceGapsReader, list []*aiops.Incident) {
+	for _, inc := range list {
+		if inc == nil || inc.State == aiops.StateStable {
+			continue
+		}
+		inc.EvidenceGaps = reader.EvidenceGapsOf(inc.ClusterID, inc.Subject, inc.ID)
+	}
+}

@@ -8,6 +8,17 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   clearingFor: "持续 {duration}后风险回落，再稳 {remaining}进入恢复观察",
   actualRecovery: "服务实际恢复：{time}",
   actualRecoveryUnknown: "服务实际恢复：未知",
+  evidenceGaps: {
+    line: "这一项证据不足：「{source}」{state}，最后可信时间 {time}",
+    lineNoTime: "这一项证据不足：「{source}」{state}",
+    note: "采集恢复前，这起事件停在当前状态（不开立、不升级、不认回落、不按删除收尾），告警可能比平时晚",
+    sources: {
+      pods: "Pod 列表", replicasets: "ReplicaSet 列表", events: "K8s 事件", jobs: "Job 列表", nodes: "节点列表",
+      services: "Service 列表", ingresses: "Ingress 列表", apm_services: "服务统计", logs: "日志概要", runtime: "运行时",
+      node_metrics: "节点指标", ingress_slo: "入口 SLO",
+    },
+    states: { reused: "这一轮沿用上一份", not_collected: "这一轮没采到" },
+  },
   lastedFor: "持续了 {duration}",
   startedAtShort: "{time} 开始",
   escalatedAtShort: "{time} 升级",

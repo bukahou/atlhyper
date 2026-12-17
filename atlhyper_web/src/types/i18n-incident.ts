@@ -16,6 +16,15 @@ export interface IncidentDetailTranslations {
   /** 服务实际恢复：{time}；拿不到时用 actualRecoveryUnknown */
   actualRecovery: string;
   actualRecoveryUnknown: string;
+  /** 这一项证据不足（后端给哪一路 source、沿用还是没采到 state、最后可信时间）：line 带 {source} {state} {time}，不知道时间用 lineNoTime */
+  evidenceGaps: {
+    line: string;
+    lineNoTime: string;
+    /** 跟在后面的一句：采集恢复前事件停在当前状态 */
+    note: string;
+    sources: Record<string, string>;
+    states: Record<string, string>;
+  };
   lastedFor: string;
   startedAtShort: string;
   escalatedAtShort: string;

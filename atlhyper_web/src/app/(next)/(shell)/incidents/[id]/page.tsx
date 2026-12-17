@@ -30,6 +30,7 @@ import { OwnerBar } from "./_parts/OwnerBar";
 import { PostmortemCard } from "./_parts/PostmortemCard";
 import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
 import { IncidentRootBar } from "./_parts/IncidentRootBar";
+import { EvidenceGapsBar } from "./_parts/EvidenceGapsBar";
 import { IncidentCoGroupCard } from "./_parts/IncidentCoGroupCard";
 import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
@@ -101,6 +102,7 @@ export default function IncidentDetailPage() {
           </>
         }
       />
+      <EvidenceGapsBar detail={x} now={now} />
       <OwnerBar incidentId={id} owner={x.owner} ownerStatus={x.ownerStatus} planRecovery={x.planRecovery} active={live} waitingSeconds={x.waitingSeconds} />
       {x.source === "condition" && (
         <div className="owner-bar c12">

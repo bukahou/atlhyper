@@ -117,12 +117,33 @@ func (f *fixture) evaluateIn(clusterID string, risks ...*aiops.SubjectRisk) {
 	f.sm.Evaluate(f.ctx, clusterID, bySubject)
 }
 
-// hold 同一份风险持续 d：先评估一次，拨钟，再评估一次
+// hold 同一份风险持续 d：与快照同一个节奏每 10 秒评估一次，最后一次正好在 d（依据中间断开太久会重新计时）
 func (f *fixture) hold(d time.Duration, risks ...*aiops.SubjectRisk) {
 	f.evaluate(risks...)
-	f.clock.Advance(d)
-	f.evaluate(risks...)
+	for elapsed := time.Duration(0); elapsed < d; {
+		step := min(snapshotStep, d-elapsed)
+		f.clock.Advance(step)
+		elapsed += step
+		f.evaluate(risks...)
+	}
 }
+
+// advance 拨钟 d，期间与快照同一个节奏每 10 秒评估一次同一份风险（最后一次正好在 d）
+func (f *fixture) advance(d time.Duration, risks ...*aiops.SubjectRisk) {
+	f.advanceIn(testCluster, d, risks...)
+}
+
+func (f *fixture) advanceIn(clusterID string, d time.Duration, risks ...*aiops.SubjectRisk) {
+	for elapsed := time.Duration(0); elapsed < d; {
+		step := min(snapshotStep, d-elapsed)
+		f.clock.Advance(step)
+		elapsed += step
+		f.evaluateIn(clusterID, risks...)
+	}
+}
+
+// snapshotStep 测试里快照的节奏
+const snapshotStep = 10 * time.Second
 
 func (f *fixture) state(subjectKey string) aiops.EntityState {
 	f.t.Helper()
@@ -157,8 +178,7 @@ func TestHealthyToWarning_CreatesIncidentAfterTwoMinutes(t *testing.T) {
 	risk := subjectRisk(api, member("shop/pod/api-a", 0.3), member("shop/pod/api-b", 0.45), member("shop/pod/api-c", 0))
 
 	f.evaluate(risk)
-	f.clock.Advance(119 * time.Second)
-	f.evaluate(risk)
+	f.advance(119*time.Second, risk)
 	if f.state(api) != aiops.StateHealthy {
 		t.Fatalf("不满 2 分钟不应建事件，实际 %s", f.state(api))
 	}
@@ -239,9 +259,11 @@ func TestSameSubjectKeyInTwoClusters_IndependentEntries(t *testing.T) {
 
 	f.evaluateIn("cluster-a", selfRisk(svc, 0.4))
 	f.evaluateIn("cluster-b", selfRisk(svc, 0))
-	f.clock.Advance(3 * time.Minute)
-	f.evaluateIn("cluster-a", selfRisk(svc, 0.4))
-	f.evaluateIn("cluster-b", selfRisk(svc, 0))
+	for range 18 {
+		f.clock.Advance(snapshotStep)
+		f.evaluateIn("cluster-a", selfRisk(svc, 0.4))
+		f.evaluateIn("cluster-b", selfRisk(svc, 0))
+	}
 
 	entryA, entryB := f.sm.GetEntry("cluster-a", svc), f.sm.GetEntry("cluster-b", svc)
 	if entryA == nil || entryA.CurrentState != aiops.StateWarning || entryA.ClusterID != "cluster-a" {
@@ -334,8 +356,7 @@ func TestWarning_ConditionTimingNotSharedAcrossTargets(t *testing.T) {
 	if f.state(svc) != aiops.StateWarning {
 		t.Fatalf("风险刚转高不应立即升级，实际 %s", f.state(svc))
 	}
-	f.clock.Advance(5 * time.Minute)
-	f.evaluate(selfRisk(svc, 0.6))
+	f.advance(5*time.Minute, selfRisk(svc, 0.6))
 	if f.state(svc) != aiops.StateIncident {
 		t.Fatalf("转高后满 5 分钟应升级，实际 %s", f.state(svc))
 	}
@@ -418,8 +439,7 @@ func TestRecurrence_NeverEscalatedNeedsTwoMinutes(t *testing.T) {
 
 	f.clock.Advance(3 * time.Hour) // 6 小时观察期内
 	f.evaluate(selfRisk(svc, 0.3))
-	f.clock.Advance(119 * time.Second)
-	f.evaluate(selfRisk(svc, 0.3))
+	f.advance(119*time.Second, selfRisk(svc, 0.3))
 	if f.state(svc) != aiops.StateRecovery {
 		t.Fatalf("不满 2 分钟不应复发，实际 %s", f.state(svc))
 	}
@@ -672,7 +692,8 @@ func TestSeverity_FoldedIntoStateTransition(t *testing.T) {
 
 	// 开始满足升级条件的那一轮落入 medium（单独升档）；升级的那一轮同时落入 high：并进升级那一条
 	f.evaluate(selfRisk(svc, 0.55))
-	f.clock.Advance(5 * time.Minute)
+	f.advance(5*time.Minute-snapshotStep, selfRisk(svc, 0.55))
+	f.clock.Advance(snapshotStep)
 	f.evaluate(selfRisk(svc, 0.75))
 
 	f.wantKinds(aiops.TransitionCreated, aiops.TransitionSeverityRaised, aiops.TransitionEscalated)
@@ -695,8 +716,7 @@ func TestSeverity_NotRaisedOutsideWarningAndIncident(t *testing.T) {
 		t.Fatalf("观察期内不应发 severity_raised: %v", f.handler.kinds())
 	}
 
-	f.clock.Advance(2 * time.Minute)
-	f.evaluate(selfRisk(svc, 0.95))
+	f.advance(2*time.Minute, selfRisk(svc, 0.95))
 	if got := f.handler.last(t); got.Kind != aiops.TransitionRecurred || got.Severity != "critical" {
 		t.Errorf("复发那一条应带上新的峰值严重度: %+v", got)
 	}
@@ -929,7 +949,8 @@ func TestSeverity_PreviousSeverityCarried(t *testing.T) {
 	if got := f.handler.last(t); got.Kind != aiops.TransitionSeverityRaised || got.PreviousSeverity != "low" || got.Severity != "medium" {
 		t.Fatalf("单独升档带出 low → medium：%+v", got)
 	}
-	f.clock.Advance(5 * time.Minute)
+	f.advance(5*time.Minute-snapshotStep, selfRisk(svc, 0.55))
+	f.clock.Advance(snapshotStep)
 	f.evaluate(selfRisk(svc, 0.75)) // 升级那一轮落入 high：并进升级那一条
 	if got := f.handler.last(t); got.Kind != aiops.TransitionEscalated || got.PreviousSeverity != "medium" || got.Severity != "high" {
 		t.Fatalf("并进升级那一条带出 medium → high：%+v", got)
