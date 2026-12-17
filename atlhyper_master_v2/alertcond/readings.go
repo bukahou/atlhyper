@@ -23,6 +23,8 @@ type reading struct {
 	// 探测连续失败的读数才有：最近一次没打开（没到门槛也算）、最近几次里最近一次失败的时刻（严格恢复用）
 	failing       bool
 	lastFailureAt time.Time
+	// notNew 这一轮不是新证据（服务统计是同一批请求或沿用的，aiops.ServiceStatsNotNew）：照样显示，不推进计时
+	notNew bool
 }
 
 // readings 快照里条件对象的当前值；没采到的对象不出现（⛔ 不当成 0）
@@ -101,7 +103,8 @@ func serviceReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, met
 		if !ok {
 			continue
 		}
-		out = append(out, reading{entityKey: aiops.EntityKey(s.Namespace, "service", s.Name), kind: "service", namespace: s.Namespace, name: s.Name, value: v})
+		out = append(out, reading{entityKey: aiops.EntityKey(s.Namespace, "service", s.Name), kind: "service", namespace: s.Namespace, name: s.Name, value: v,
+			notNew: aiops.ServiceStatsNotNew(snap.OTel, s)})
 	}
 	if len(out) == 0 && metric == "service.rps" && recentlySeen(snap.OTel.APMTimeSeries, t.Namespace, t.Name) {
 		// 服务列表只含最近 15 分钟有请求的服务：流量全停后它会从列表消失。最近一小时的服务曲线里还有它，
@@ -285,11 +288,14 @@ type verdict struct {
 	breached   []reading // 过线的对象（最过线的在前）
 	subjectKey string    // 事件的主体：最过线的对象所属的工作负载（Pod），或对象自身
 	matched    int       // 看到几个对象
+	// noNewEvidence 有读数、但没有一个是这一轮的新证据（服务统计全是同一批请求或沿用的）：这一轮暂停，不推进也不当回到线内
+	noNewEvidence bool
 }
 
 func judge(op string, threshold float64, rs []reading) verdict {
-	var v verdict
+	v := verdict{noNewEvidence: len(rs) > 0}
 	for _, r := range rs {
+		v.noNewEvidence = v.noNewEvidence && r.notNew
 		if !v.has || worse(op, r.value, v.worst.value) {
 			v.worst, v.has = r, true
 		}
