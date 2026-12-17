@@ -24,11 +24,12 @@ const (
 )
 
 type queryServiceParams struct {
-	Namespace string `json:"namespace" jsonschema:"服务的命名空间"`
-	Name      string `json:"name" jsonschema:"服务名（链路里的服务名，或 K8s Service 的名字）"`
-	TimeRange string `json:"time_range,omitempty" jsonschema:"统计最近多久：与服务页顶栏同一种写法（如 15m、1h、6h、24h、7d）；不给为最近 15 分钟。与 start / end 只给一种"`
-	Start     string `json:"start,omitempty" jsonschema:"统计一段绝对时间的起点（带时区偏移的 RFC 3339，如 2026-12-04T17:30:00+09:00），与 end 成对给；最长 7 天、最早 7 天以前"`
-	End       string `json:"end,omitempty" jsonschema:"统计一段绝对时间的终点，与 start 成对给"`
+	Namespace   string `json:"namespace" jsonschema:"服务的命名空间"`
+	Name        string `json:"name" jsonschema:"服务名（链路里的服务名，或 K8s Service 的名字）"`
+	Environment string `json:"environment,omitempty"`
+	TimeRange   string `json:"time_range,omitempty" jsonschema:"统计最近多久：与服务页顶栏同一种写法（如 15m、1h、6h、24h、7d）；不给为最近 15 分钟。与 start / end 只给一种"`
+	Start       string `json:"start,omitempty" jsonschema:"统计一段绝对时间的起点（带时区偏移的 RFC 3339，如 2026-12-04T17:30:00+09:00），与 end 成对给；最长 7 天、最早 7 天以前"`
+	End         string `json:"end,omitempty" jsonschema:"统计一段绝对时间的终点，与 start 成对给"`
 }
 
 type queryRoutingParams struct {
@@ -52,6 +53,7 @@ func serviceTools(d Deps) []*toolkit.Tool {
 			Permission:  toolkit.PermAPMSummaryRead,
 			Sensitivity: toolkit.S0Shape,
 			Refs:        func(p queryServiceParams) []toolkit.Ref { return serviceRef(p.Namespace + "/" + p.Name) },
+			Refine:      environmentProp,
 			Handler: func(ctx context.Context, clusterID string, p queryServiceParams) (string, error) {
 				if d.Services == nil {
 					return "", errNotWired("服务详情")
@@ -60,7 +62,7 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				if err != nil {
 					return "", err
 				}
-				detail, err := d.Services.GetServiceDetail(ctx, clusterID, p.Namespace, p.Name, win, nil)
+				detail, err := d.Services.GetServiceDetail(ctx, clusterID, p.Namespace, p.Name, win, envFilter(p.Environment))
 				if err != nil {
 					return "", fmt.Errorf("读服务详情失败: %w", err)
 				}
@@ -204,16 +206,27 @@ func serviceForModel(d *model.ServiceDetailView, window string) map[string]any {
 	return out
 }
 
-// routedBackend 域名转给的一个 K8s Service 与它对应的工作负载、链路里的名字
+// routedBackend 域名转给的一个 K8s Service 与它对应的工作负载、链路里的服务（命名空间、名字、环境：查 query_service 用这三项）
 type routedBackend struct {
-	Service    string `json:"service"`
-	Workload   string `json:"workload"`
-	TracedName string `json:"tracedName"`
+	Service           string `json:"service"`
+	Workload          string `json:"workload"`
+	TracedName        string `json:"tracedName"`
+	TracedNamespace   string `json:"tracedNamespace"`
+	TracedEnvironment string `json:"tracedEnvironment,omitempty"`
 }
 
 func backendOf(snap *cluster.ClusterSnapshot, key string) routedBackend {
 	ns, name, _ := strings.Cut(key, "/")
-	return routedBackend{Service: key, Workload: snap.ResolveService(ns, name).WorkloadKey(), TracedName: snap.TracedName(ns, name)}
+	id := tracedIdentity(snap, ns, name)
+	return routedBackend{Service: key, Workload: snap.ResolveService(ns, name).WorkloadKey(), TracedName: id.Name, TracedNamespace: id.Namespace, TracedEnvironment: id.Env}
+}
+
+// tracedIdentity K8s Service 在链路里的服务身份（按 K8s 落点反查）；对不上时原样（命名空间与名字照旧、不带环境）
+func tracedIdentity(snap *cluster.ClusterSnapshot, k8sNamespace, k8sName string) cluster.TracedIdentity {
+	if id, ok := snap.TracedIdentityOf(k8sNamespace, k8sName); ok {
+		return id
+	}
+	return cluster.TracedIdentity{Namespace: k8sNamespace, Name: k8sName}
 }
 
 // entryPathForModel 这个域名从外面进来经过的组件（与调查上下文那一节同一个出处）
@@ -291,9 +304,14 @@ func serviceMapping(snap *cluster.ClusterSnapshot, namespace, name string) map[s
 			}
 		}
 	}
-	return map[string]any{
+	traced := tracedIdentity(snap, namespace, name)
+	out := map[string]any{
 		"namespace": namespace, "name": name, "k8sService": k8sService,
 		"workload": target.WorkloadKey(), "pods": pods, "podCount": len(target.Pods),
-		"tracedName": snap.TracedName(namespace, name), "hosts": hosts,
+		"tracedName": traced.Name, "tracedNamespace": traced.Namespace, "hosts": hosts,
 	}
+	if traced.Env != "" {
+		out["tracedEnvironment"] = traced.Env
+	}
+	return out
 }

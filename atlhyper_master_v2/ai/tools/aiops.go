@@ -12,6 +12,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/cluster"
 )
 
 const maxAIOpsListSize = 50
@@ -28,6 +29,8 @@ type entityDetailParams struct {
 	EntityType string `json:"entity_type" jsonschema:"实体类型"`
 	EntityName string `json:"entity_name" jsonschema:"实体名称"`
 	Namespace  string `json:"namespace,omitempty" jsonschema:"命名空间（Pod / Service / Ingress 需要；Node 不填）"`
+	// Environment 只对 Service：说明与上限见 environmentProp
+	Environment string `json:"environment,omitempty"`
 }
 
 func aiopsTools(d Deps) []*toolkit.Tool {
@@ -82,6 +85,7 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 			Sensitivity: toolkit.S0Shape,
 			Refine: func(s *jsonschema.Schema) {
 				s.Properties["entity_type"].Enum = []any{"pod", "service", "node", "ingress"}
+				environmentProp(s)
 			},
 			Handler: func(ctx context.Context, clusterID string, p entityDetailParams) (string, error) {
 				entityKey := entityKeyFor(p.EntityType, p.Namespace, p.EntityName)
@@ -92,12 +96,7 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 						return "", fmt.Errorf("读集群快照失败: %w", err)
 					}
 					if snap != nil {
-						ns, _, name := aiops.SplitEntityKey(entityKey)
-						traced := snap.TracedName(ns, name)
-						entityKey = aiops.ServiceKey(ns, traced, "")
-						if snap.OTel != nil { // 实体键带环境：这一轮只有一个环境时就是它
-							entityKey = aiops.ServiceKeyIndexOf(snap.OTel).Key(ns, traced)
-						}
+						entityKey = serviceEntityKey(snap, p.Namespace, p.EntityName, p.Environment)
 					}
 				}
 				detail := d.AIOps.GetEntityRisk(clusterID, entityKey)
@@ -110,12 +109,32 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 	}
 }
 
+// serviceEntityKey 模型给的服务（链路里的命名空间与名字，或 K8s Service 的命名空间与名字）→ 服务实体键：
+// 按 K8s 落点反查到链路里的服务身份（服务的命名空间可以与 K8s 命名空间不同）；给了环境用它，否则用反查认出的环境，
+// 都没有时按这一轮这个服务的环境认（几个环境时按 K8s 落点认，认不准时不带环境）
+func serviceEntityKey(snap *cluster.ClusterSnapshot, namespace, name, env string) string {
+	id := cluster.TracedIdentity{Namespace: namespace, Name: name}
+	if traced, ok := snap.TracedIdentityOf(namespace, name); ok {
+		id = traced
+	}
+	if env == "" {
+		env = id.Env
+	}
+	if env != "" {
+		return aiops.ServiceKey(id.Namespace, id.Name, env)
+	}
+	if snap.OTel == nil {
+		return aiops.ServiceKey(id.Namespace, id.Name, "")
+	}
+	return aiops.ServiceKeyIndexOf(snap.OTel).ResolveAt(id.Namespace, id.Name, namespace).Key()
+}
+
 // entityKeyFor 模型给的类型 / 命名空间 / 名称 → 实体键。命名空间级对象没给命名空间时按 default 查
 func entityKeyFor(entityType, namespace, name string) string {
-	if namespace == "" && entityType != "node" {
+	if namespace == "" && entityType != "node" && entityType != "service" {
 		namespace = "default"
 	}
-	return aiops.EntityKey(namespace, entityType, name)
+	return aiops.EntityKey(namespace, entityType, name) // 服务没给命名空间：按不报命名空间的服务的占位（EntityKey 给）
 }
 
 // 风险相关的两个工具给模型的结果按「能直接写进正文」的说法写：对象是「类型 名字」，指标、关系、等级都用叫法（aiops 的显示名），
