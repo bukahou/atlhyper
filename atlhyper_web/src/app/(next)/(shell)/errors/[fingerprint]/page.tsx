@@ -120,10 +120,10 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
       {d.splitInto.length > 0 && (
         <div className="owner-bar c12">
           <Icon name="err" />
-          <span className="grow">{fill(x.splitInto, { n: d.splitInto.length })}</span>
+          <span className="grow">{fill(x.splitInto[d.splitBy] ?? "", { n: d.splitInto.length })}</span>
           {d.splitInto.map((r) => (
             <Btn key={r.fingerprint} small href={paths.error(r.fingerprint)}>
-              {fill(x.splitOpen, { namespace: r.namespace, env: r.environment || t.ui.services.env.unlabeled })}
+              {fill(x.splitOpen[d.splitBy] ?? "", { namespace: r.namespace, env: r.environment || t.ui.services.env.unlabeled, type: r.errorType })}
             </Btn>
           ))}
         </div>

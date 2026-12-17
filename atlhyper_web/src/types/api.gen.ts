@@ -6272,6 +6272,16 @@ export interface components {
             frames: components["schemas"]["ErrorStackFrame"][];
             libFrames: number;
             truncated: boolean;
+            /**
+             * @description 这份堆栈来自 span 事件还是同一段的日志记录；旧版 Agent 不给，为空串
+             * @enum {string}
+             */
+            source: "span_event" | "log_record" | "";
+        };
+        ErrorCodeLocation: {
+            file: string;
+            /** @description 没有为 0 */
+            line: number;
         };
         ErrorKill: {
             /** Format: date-time */
@@ -6305,6 +6315,11 @@ export interface components {
             rootOperation: string;
             /** @description 调的是谁；不是调用时为空串 */
             peer: string;
+            /**
+             * @description 这一次的异常来自 span 事件、同一段的日志记录，还是只有状态；旧版 Agent 不给，为空串
+             * @enum {string}
+             */
+            errorSource?: "span_event" | "log_record" | "status_message" | "";
         };
         ErrorLogLine: {
             /** Format: date-time */
@@ -6332,13 +6347,20 @@ export interface components {
         };
         ErrorGroupDetail: {
             group: components["schemas"]["ErrorGroupItem"];
-            /** @description 打开的是分法加命名空间与环境之前的指纹（旧链接、告警条件）时，这一种现在分成的几种（最近出现的在前；详情里的数是它们合起来的）；不是旧指纹时为空数组 */
+            /** @description 这一种现在分成的几种（最近出现的在前），怎么分的见 splitBy。打开的是分法加命名空间与环境之前的指纹（旧链接、告警条件）时，详情里的数是它们合起来的；打开的是异常类型为空的那一种时，是按同一段日志记录里的异常类型分出去的几种，详情里的数只算还留在这一种里的；都不是时为空数组 */
             splitInto: {
                 fingerprint: string;
                 service: string;
                 namespace: string;
                 environment: string;
+                /** @description 这一种的异常类型（按异常类型分出去的几种，页面按它写按钮） */
+                errorType: string;
             }[];
+            /**
+             * @description splitInto 是怎么分的：namespace_env = 旧指纹那一种按命名空间与环境分；exception_type = 异常类型为空的那一种按日志里的异常类型分出去；splitInto 为空时为空串
+             * @enum {string}
+             */
+            splitBy: "namespace_env" | "exception_type" | "";
             /** @description 这段时间一次都没有出现（页面标「这段时间没有出现」，不显示状态） */
             quiet: boolean;
             /** @description 这段时间查不到，而库里这一种是按旧分法记的（分法变了以后没再出现）：写「按旧的分法记的，现在查不到」，不写 0 次 */
@@ -6361,6 +6383,8 @@ export interface components {
             }[];
             /** @description 样例里没有堆栈、认不出格式或没有 traces.read 时为 null */
             stack: components["schemas"]["ErrorStack"] | null;
+            /** @description 没有调用栈（按操作归类）时，样例里同一段日志记录上的源码位置；有堆栈、日志里也没有、没有 traces.read 时为 null */
+            codeLocation: components["schemas"]["ErrorCodeLocation"] | null;
             samples: components["schemas"]["ErrorSampleView"][];
             logs: components["schemas"]["ErrorLogLine"][];
             episodes: components["schemas"]["ErrorEpisodeView"][];
@@ -7569,10 +7593,10 @@ export interface components {
             message: string;
             stacktrace?: string;
             /**
-             * @description 错误证据从哪一层拿到
+             * @description 错误证据从哪一层拿到：span 事件 / 同一段的日志记录 / 只有状态 / 同链路其他日志（旁证）
              * @enum {string}
              */
-            source?: "span_event" | "status_message" | "trace_log";
+            source?: "span_event" | "log_record" | "status_message" | "trace_log";
             sourceService?: string;
         };
         APMSpanEvent: {

@@ -65,6 +65,8 @@ func TestQueryTracesParams_Validate(t *testing.T) {
 		{"error_groups 超过 7 天", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: TimeWindow{StartTime: "2026-01-01T00:00:00Z", EndTime: "2026-01-08T00:00:01Z"}}, false},
 		{"error_groups 指定一种缺 operation", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Group: true, Service: "a"}, false},
 		{"error_groups 指定分桶宽度", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: weekWindow, Group: true, Series: true, Service: "a", Operation: "b", StepSeconds: 300}, true},
+		{"error_groups 只认 span 事件的类型（一种）", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Group: true, Service: "a", Operation: "b", EventTypesOnly: true}, true},
+		{"error_groups 只认 span 事件的类型要与 group 一起", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, EventTypesOnly: true}, false},
 		{"error_groups 分桶宽度不带 group", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Series: true, StepSeconds: 60}, false},
 		{"error_groups 分桶宽度不是整分钟", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Group: true, Series: true, Service: "a", Operation: "b", StepSeconds: 90}, false},
 		{"error_groups 分桶太多", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: weekWindow, Group: true, Series: true, Service: "a", Operation: "b", StepSeconds: 60}, false},

@@ -187,6 +187,9 @@ type QueryTracesParams struct {
 	Samples      int    `json:"samples,omitempty"`       // 每个分组带几条样例（0 = 1 条）
 	// StepSeconds 分桶的宽度（只在 group + series 时可给，告警条件回放按它数一段时间里的次数）；0 = 按时间范围自动定
 	StepSeconds int `json:"step_seconds,omitempty"`
+	// EventTypesOnly error_groups：错误类型只认 span 事件、不认同一段日志记录里的（第 4 版的分法），只与 group 一起给。
+	// 按拆之前那一种（异常类型为空）回放次数时用；旧版 Agent 不认这一项（它本来就只认 span 事件）
+	EventTypesOnly bool `json:"event_types_only,omitempty"`
 	// TraceID genai_call / genai_content：哪一条链路
 	TraceID string `json:"trace_id,omitempty"`
 	// TZ genai_uses：按这个时区切天（IANA 名，如 Asia/Tokyo；空 = UTC）
@@ -302,6 +305,9 @@ func (p QueryTracesParams) validateErrorGroups() error {
 	}
 	if p.Samples < 0 || p.Samples > MaxErrorSamples {
 		return fmt.Errorf("samples 须在 0–%d 之间，收到 %d", MaxErrorSamples, p.Samples)
+	}
+	if p.EventTypesOnly && !p.Group {
+		return errors.New("event_types_only 只能与 group 一起给")
 	}
 	if p.StepSeconds != 0 {
 		if !p.Group || !p.Series {

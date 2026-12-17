@@ -75,8 +75,12 @@ export const errorsZh = {
     regrouped: "这种错误是按旧的分法记的，分法改了以后还没再出现过：同一批错误现在可能记在别的种类下。",
     regroupedLink: "看 {service} 现在的错误",
     // 打开的是按命名空间与环境分开之前的链接：数是几种合起来的，下面列出现在分成的几种
-    splitInto: "错误现在按命名空间与环境分开记：这一种现在分成了 {n} 种，下面的数是它们合起来的。",
-    splitOpen: "看 {namespace} · {env}",
+    // 这一种怎么分成了几种（后端给 splitBy 码）
+    splitInto: {
+      namespace_env: "错误现在按命名空间与环境分开记：这一种现在分成了 {n} 种，下面的数是它们合起来的。",
+      exception_type: "异常类型现在也认同一段的日志记录：这一种里异常记在日志上的，按异常类型分出了 {n} 种，下面的数只算还留在这一种里的。",
+    } as Record<string, string>,
+    splitOpen: { namespace_env: "看 {namespace} · {env}", exception_type: "看 {type}" } as Record<string, string>,
     actions: { traces: "看链路", logs: "看日志", ask: "问 AtlHyper", known: "标为已知", isKnown: "已标为已知", knownToast: "已标为已知", failed: "没标上，请重试", askQ: "{service} 的「{type}」错误（{operation}）是怎么回事？为什么会出现，该怎么处理？", askQNoType: "{service} 的错误（{operation}）是怎么回事？为什么会出现，该怎么处理？" },
     stats: {
       count: "这段时间",
@@ -99,8 +103,11 @@ export const errorsZh = {
       lib: "另外 {n} 层是框架和标准库",
       showLib: "展开",
       hideLib: "收起",
-      empty: "样例里没有带堆栈，或者堆栈的格式认不出来。",
+      empty: "没有调用栈（或格式认不出来），按操作归类。",
       truncated: "层数太多，只列了前面的。",
+      codeLocation: "日志里记的源码位置：{at}",
+      // 异常来自哪里（后端给码）
+      source: { span_event: "异常来自 span 事件", log_record: "异常来自日志记录", status_message: "只有状态" } as Record<string, string>,
     },
     episodes: { title: "以前出现过的", aside: "同一种错误的每一回", started: "{at} 起 · {n} 次", ongoing: "还在出现", ended: "{at} 结束", incident: "看事件", empty: "还没有记下的回合（刚出现的要等一两分钟）。" },
     samples: { title: "样例请求", aside: "全部链路 →", duration: "{at} · {ms}", empty: "这段时间没有出错的请求。", root: "请求 {operation}（{service}）", peer: "调 {peer}", status: "状态码 {code}" },

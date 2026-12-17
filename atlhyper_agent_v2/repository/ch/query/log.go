@@ -495,12 +495,16 @@ var logSummaryWindow = fmt.Sprintf("Timestamp >= now() - INTERVAL %d SECOND", in
 // logErrorCondition 什么算错误：取自 model_v3/log 的级别类别表（与筛选、计数同一份）
 var logErrorCondition = severityInSQL("error")
 
-// severityInSQL 一个级别类别写成 SeverityText IN ('A', 'B')（取值来自固定的类别表，不来自请求）
-func severityInSQL(level string) string {
-	sevs := log.SeveritiesOf(level)
-	quoted := make([]string, len(sevs))
-	for i, s := range sevs {
-		quoted[i] = "'" + s + "'"
+// logExceptionLevelCondition 记异常的日志认哪些级别：WARN 及以上（约定建议调用一侧的异常记 WARN、服务一侧的记 ERROR）
+var logExceptionLevelCondition = severityInSQL(log.LevelError, log.LevelWarn)
+
+// severityInSQL 一个或几个级别类别写成 SeverityText IN ('A', 'B')（取值来自固定的类别表，不来自请求）
+func severityInSQL(levels ...string) string {
+	var quoted []string
+	for _, level := range levels {
+		for _, s := range log.SeveritiesOf(level) {
+			quoted = append(quoted, "'"+s+"'")
+		}
 	}
 	return "SeverityText IN (" + strings.Join(quoted, ", ") + ")"
 }

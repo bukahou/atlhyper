@@ -105,32 +105,29 @@ func (s *Service) loadStored(ctx context.Context, clusterID string) (*storedView
 	return v, nil
 }
 
-// rowOf 指纹 fp 的这一种在库里记的那一行与各回概况。分法加命名空间与环境之后还没再出现过（还没按新指纹记进库）的，
-// 读它旧指纹那一行（分法改之前记下的）：上线后没再出现的种类，第一次出现、已知、各回与改之前一样
+// rowOf 指纹 fp 的这一种在库里记的那一行与各回概况。还没按现在的指纹记进库的，读它以前记的那一行（predecessorsOf 的先后）：
+// 分法加命名空间与环境之前的旧指纹那一行；按日志里的异常类型分出来的，再看拆之前那一种（异常类型为空）与它的旧指纹那一行。
+// 上线后没再出现的种类，第一次出现、已知、各回与改之前一样
 func (v *storedView) rowOf(g *apm.ErrorGroupStat, fp string) (*database.ErrorGroup, *database.ErrorEpisodeSummary) {
-	st, ok := v.groups[fp]
+	at := v.episodeFingerprint(g, fp)
+	st := v.groups[at]
 	ep := v.episodes[fp]
-	if !ok {
-		legacy := LegacyFingerprint(g.ErrorGroupKey)
-		if old, found := v.groups[legacy]; found && isLegacyRow(old) {
-			st = old
-			if ep == nil {
-				ep = v.episodes[legacy]
-			}
-		}
+	if ep == nil && at != fp {
+		ep = v.episodes[at]
 	}
 	return st, ep
 }
 
-// episodeFingerprint 各回记在哪个指纹下：与 rowOf 同一行（还没按新指纹记进库、读旧指纹那一行时是旧指纹）。
-// 回合不并：已按新指纹记进库的只列新指纹的
+// episodeFingerprint 读哪个指纹那一行（各回也记在它下面）：库里有现在的指纹就是它；没有时按 predecessorsOf 找到的第一行。
+// 回合不并：已按现在的指纹记进库的只列它自己的
 func (v *storedView) episodeFingerprint(g *apm.ErrorGroupStat, fp string) string {
 	if _, ok := v.groups[fp]; ok {
 		return fp
 	}
-	legacy := LegacyFingerprint(g.ErrorGroupKey)
-	if old, found := v.groups[legacy]; found && isLegacyRow(old) {
-		return legacy
+	for _, p := range predecessorsOf(g) {
+		if old, found := v.groups[p.fp]; found && (!p.legacyOnly || isLegacyRow(old)) {
+			return p.fp
+		}
 	}
 	return fp
 }
@@ -194,8 +191,11 @@ func (s *Service) item(x itemInput, stored *storedView, from time.Time, rules mo
 	if incident == "" {
 		incident = stored.watching[fp]
 	}
-	if incident == "" {
-		incident = stored.watching[LegacyFingerprint(g.ErrorGroupKey)]
+	for _, p := range predecessorsOf(g) {
+		if incident != "" {
+			break
+		}
+		incident = stored.watching[p.fp]
 	}
 	in.firstSeen, in.known = first, known
 	it := model.ErrorGroupItem{
@@ -489,12 +489,13 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	out := &model.ErrorGroupDetail{
 		Group: s.item(itemInput{stat: &stat, fp: q.Fingerprint, baseline: ref.baselineOf(res.Baseline), requests: requestsOf(res).of(stat.ErrorGroupKey, ref.legacy)},
 			view, res.From, rules, q.CanReadContent),
-		SplitInto: s.splitInto(ctx, q.ClusterID, ref),
-		From:  stamp(res.From), To: stamp(res.To), StepSeconds: res.StepSeconds, Rules: rules,
+		SplitInto: []model.ErrorGroupRef{},
+		From:      stamp(res.From), To: stamp(res.To), StepSeconds: res.StepSeconds, Rules: rules,
 		Kills: []model.ErrorKill{}, Dimensions: spread, DimensionsOnly: only,
 		Samples: []model.ErrorSampleView{}, Logs: []model.ErrorLogLine{}, Episodes: []model.ErrorEpisodeView{},
 		Locks: model.ErrorDetailLocks{Content: !q.CanReadContent, Logs: !q.CanReadLogs},
 	}
+	out.SplitInto, out.SplitBy = s.splitInto(ctx, q.ClusterID, ref)
 	out.Quiet = out.Group.Count == 0
 	out.Regrouped = out.Quiet && Regrouped(stored)
 	if q.CanReadContent {
@@ -503,10 +504,15 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	if q.CanReadContent {
 		for _, sm := range stat.Samples {
 			if out.Stack == nil && sm.Stacktrace != "" {
-				out.Stack = parseStack(sm.Stacktrace)
+				if out.Stack = parseStack(sm.Stacktrace); out.Stack != nil {
+					out.Stack.Source = sm.Source
+				}
 			}
 			out.Samples = append(out.Samples, model.ErrorSampleView{TraceID: sm.TraceID, SpanID: sm.SpanID, At: stamp(sm.Timestamp), DurationMs: sm.DurationMs, Pod: sm.Pod, Message: sm.Message,
-				StatusCode: sm.StatusCode, RootService: sm.RootService, RootOperation: sm.RootOperation, Peer: stat.Peer})
+				StatusCode: sm.StatusCode, RootService: sm.RootService, RootOperation: sm.RootOperation, Peer: stat.Peer, ErrorSource: sm.Source})
+		}
+		if out.Stack == nil {
+			out.CodeLocation = codeLocationOf(stat.Samples)
 		}
 	}
 	if q.CanReadLogs && len(stat.Samples) > 0 {
@@ -656,11 +662,7 @@ func (s *Service) recordUnseen(ctx context.Context, clusterID, fp string) error 
 		if Fingerprint(g.ErrorGroupKey) != fp {
 			continue
 		}
-		if err := s.repo.UpsertGroup(ctx, &database.ErrorGroup{
-			ClusterID: clusterID, Fingerprint: fp, Service: g.Service, Namespace: g.Namespace, ErrorType: g.ErrorType, Operation: g.Operation,
-			Peer: g.Peer, Class: g.Class, FirstSeen: g.FirstAt, LastSeen: g.LastAt, Scheme: res.Scheme, StatusCode: g.StatusCode, Method: g.Method,
-			Environment: g.Environment, LegacyFingerprint: LegacyFingerprint(g.ErrorGroupKey),
-		}); err != nil {
+		if err := s.repo.UpsertGroup(ctx, groupRow(clusterID, res.Scheme, g)); err != nil {
 			return fmt.Errorf("记下错误种类: %w", err)
 		}
 		return nil

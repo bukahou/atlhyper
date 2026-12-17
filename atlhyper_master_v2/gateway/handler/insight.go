@@ -14,8 +14,16 @@ import (
 	logmodel "AtlHyper/model_v3/log"
 )
 
-// insightDefaultWindow 结论看的时间窗（不给 from / to 时）
+// insightDefaultWindow 结论看的时间窗（不给 from / to 时）；日志页的按 defaultWindowFor
 const insightDefaultWindow = time.Hour
+
+// defaultWindowFor 不给时间时这一页的结论看多久：日志页与柱图、列表同一个默认（logmodel.DefaultWindow），别的页 insightDefaultWindow
+func defaultWindowFor(scope string) time.Duration {
+	if scope == insight.ScopeLogs {
+		return logmodel.DefaultWindow
+	}
+	return insightDefaultWindow
+}
 
 // InsightHandler GET /api/v2/insights/{scope}：每个 scope 单独登记路由，权限与那一页的主体数据相同
 type InsightHandler struct {
@@ -45,7 +53,7 @@ type insightRange struct {
 
 // insightWindow 时间窗：页面给 since（顶栏的相对范围，如 6h、7d）时按它往前推，发给 Agent 时照原样写 since（与页面的查询同一种写法）；
 // 否则同 ParseTimeWindow，发给 Agent 时写起止时刻
-func (h *InsightHandler) insightWindow(r *http.Request) (insightRange, error) {
+func (h *InsightHandler) insightWindow(r *http.Request, def time.Duration) (insightRange, error) {
 	q := r.URL.Query()
 	if s := q.Get("since"); s != "" && q.Get("from") == "" {
 		d, err := command.ParseSince(s)
@@ -55,7 +63,7 @@ func (h *InsightHandler) insightWindow(r *http.Request) (insightRange, error) {
 		to := h.now().UTC()
 		return insightRange{from: to.Add(-d), to: to, agent: command.TimeWindow{Since: s}, given: true}, nil
 	}
-	from, to, err := ParseTimeWindow(r, insightDefaultWindow, h.now())
+	from, to, err := ParseTimeWindow(r, def, h.now())
 	if err != nil {
 		return insightRange{}, err
 	}
@@ -93,7 +101,7 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
 			return
 		}
-		rng, err := h.insightWindow(r)
+		rng, err := h.insightWindow(r, defaultWindowFor(scope))
 		if err != nil {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 			return

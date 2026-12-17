@@ -53,6 +53,11 @@ func (s *Service) lookupKey(ctx context.Context, clusterID, fp string, from, to 
 		key.Environment = ""
 		return groupRef{key: key, legacy: true}, nil
 	}
+	if parent, found, err := s.splitParent(ctx, clusterID, fp); err != nil {
+		return groupRef{}, err
+	} else if found {
+		return groupRef{key: keyOf(parent)}, nil
+	}
 	rules := rulesFor(from, to)
 	res, err := s.query.errorGroups(ctx, clusterID, command.QueryTracesParams{
 		TimeWindow: windowParams(from, to), Series: true, BaselineDays: baselineDaysFor(rules), Samples: 1, Limit: maxListGroups,
@@ -60,7 +65,8 @@ func (s *Service) lookupKey(ctx context.Context, clusterID, fp string, from, to 
 	if err != nil {
 		return groupRef{}, err
 	}
-	for _, g := range res.Groups {
+	for i := range res.Groups {
+		g := &res.Groups[i]
 		switch fp {
 		case Fingerprint(g.ErrorGroupKey):
 			return groupRef{key: g.ErrorGroupKey}, nil
@@ -68,6 +74,16 @@ func (s *Service) lookupKey(ctx context.Context, clusterID, fp string, from, to 
 			key := g.ErrorGroupKey
 			key.Environment = ""
 			return groupRef{key: key, legacy: true}, nil
+		}
+		// 拆之前那一种（异常类型为空）这段时间全分出去了、库里也还没记下
+		if k, ok := splitKey(g); ok {
+			switch fp {
+			case Fingerprint(k):
+				return groupRef{key: k}, nil
+			case LegacyFingerprint(k):
+				k.Environment = ""
+				return groupRef{key: k, legacy: true}, nil
+			}
 		}
 	}
 	return groupRef{}, model.ErrErrorGroupNotFound
@@ -178,19 +194,32 @@ func (c requestCounter) of(k apm.ErrorGroupKey, legacy bool) int64 {
 	return c.byService[[3]string{k.Namespace, k.Service, k.Environment}]
 }
 
-// splitInto 旧指纹那一种现在分成的几种（详情里列出来，点过去看各自的）；不是旧指纹或还没分出来时为空
-func (s *Service) splitInto(ctx context.Context, clusterID string, r groupRef) []model.ErrorGroupRef {
+// splitInto 这一种现在分成的几种（详情里列出来，点过去看各自的）与怎么分的：旧指纹那一种按命名空间与环境分成的；
+// 异常类型为空的那一种按日志里的异常类型分出去的。都不是或还没分出来时为空
+func (s *Service) splitInto(ctx context.Context, clusterID string, r groupRef) ([]model.ErrorGroupRef, string) {
 	out := []model.ErrorGroupRef{}
-	if !r.legacy {
-		return out
+	var next []*database.ErrorGroup
+	var err error
+	by := ""
+	switch {
+	case r.legacy:
+		by = model.ErrorSplitByNamespaceEnv
+		next, err = s.repo.ListSuccessors(ctx, clusterID, LegacyFingerprint(r.key), maxSuccessors)
+	case r.key.ErrorType == "":
+		by = model.ErrorSplitByExceptionType
+		next, err = s.splitRows(ctx, clusterID, Fingerprint(r.key), maxSuccessors)
+	default:
+		return out, ""
 	}
-	next, err := s.repo.ListSuccessors(ctx, clusterID, LegacyFingerprint(r.key), maxSuccessors)
 	if err != nil {
-		log.Warn("读旧指纹分成的几种失败", "cluster", clusterID, "err", err)
-		return out
+		log.Warn("读这一种分成的几种失败", "cluster", clusterID, "err", err)
+		return out, ""
 	}
 	for _, g := range next {
-		out = append(out, model.ErrorGroupRef{Fingerprint: g.Fingerprint, Service: g.Service, Namespace: g.Namespace, Environment: g.Environment})
+		out = append(out, model.ErrorGroupRef{Fingerprint: g.Fingerprint, Service: g.Service, Namespace: g.Namespace, Environment: g.Environment, ErrorType: g.ErrorType})
 	}
-	return out
+	if len(out) == 0 {
+		by = ""
+	}
+	return out, by
 }

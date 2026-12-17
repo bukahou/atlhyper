@@ -28,7 +28,7 @@ function blocksOf(frames: ErrorStackFrame[]): Block[] {
   return out;
 }
 
-function at(f: ErrorStackFrame) {
+function at(f: { file: string; line: number }) {
   return f.line > 0 ? `${f.file}:${f.line}` : f.file;
 }
 
@@ -47,9 +47,12 @@ export function ErrorStackCard({ d }: { d: ErrorGroupDetail }) {
   }
   const stack = d.stack;
   if (!stack || stack.frames.length === 0) {
+    // 没有调用栈：按操作归类；同一段日志记录上记了源码位置时给出来
+    const loc = d.codeLocation;
     return (
       <Card title={x.title} aside={<span>{x.aside}</span>}>
         <Empty>{x.empty}</Empty>
+        {loc && <div className="chain-ft mono">{fill(x.codeLocation, { at: at(loc) })}</div>}
       </Card>
     );
   }
@@ -92,6 +95,7 @@ export function ErrorStackCard({ d }: { d: ErrorGroupDetail }) {
           {stack.truncated && <span>{x.truncated}</span>}
         </div>
       )}
+      {stack.source && <div className="chain-ft">{x.source[stack.source] ?? stack.source}</div>}
     </Card>
   );
 }

@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
+	logmodel "AtlHyper/model_v3/log"
 )
 
 // =============================================================================
@@ -78,7 +79,7 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		to, _ := time.Parse(time.RFC3339Nano, end)
 		return s.traceQueryRepo.GetErrorGroups(ctx, repository.ErrorGroupsQuery{
 			From: from, To: to, Service: p.Service, Namespace: p.Namespace, Env: p.Env, Operation: p.Operation, ErrorType: p.ErrorType, Peer: p.Peer, Class: p.Class, Group: p.Group,
-			Series: p.Series, BaselineDays: p.BaselineDays, Samples: p.Samples, Limit: p.Limit, StepSeconds: p.StepSeconds,
+			Series: p.Series, BaselineDays: p.BaselineDays, Samples: p.Samples, Limit: p.Limit, StepSeconds: p.StepSeconds, EventTypesOnly: p.EventTypesOnly,
 		})
 
 	case command.TraceServiceSeries:
@@ -144,7 +145,7 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 		Env:       p.Env,
 		Level:     p.Level,
 		Scope:     p.Scope,
-		Since:     p.SinceOr(15 * time.Minute),
+		Since:     p.SinceOr(logmodel.DefaultWindow),
 		// 测试工具名单的命名空间：查询里就排除，总数与条目都不含
 		ExcludeNamespaces: p.HiddenNamespaces,
 		StartTime:         p.StartTime,

@@ -134,14 +134,65 @@ func TestAttachLogErrors_Negative(t *testing.T) {
 	}
 }
 
-// 链路证据取的「错误级日志」与日志概要、筛选里的「错误」同一份判定（ERROR、SEVERE、FATAL、CRITICAL）
-func TestTraceErrorLogsQuery_UsesLogErrorClass(t *testing.T) {
-	if !strings.Contains(traceErrorLogsQuery, "TraceId = ? AND "+logErrorCondition) {
-		t.Errorf("证据日志的级别条件应为 %s:\n%s", logErrorCondition, traceErrorLogsQuery)
-	}
-	for _, sev := range []string{"'ERROR'", "'SEVERE'", "'FATAL'", "'CRITICAL'"} {
-		if !strings.Contains(traceErrorLogsQuery, sev) {
-			t.Errorf("证据日志缺少级别 %s:\n%s", sev, traceErrorLogsQuery)
+// 链路证据取的日志：WARN 及以上（错误、警告两个类别，与日志概要、筛选同一份类别表），只取带异常属性的，带链路的时间段与 LIMIT
+func TestTraceErrorLogsQuery_WarnAndAboveWithException(t *testing.T) {
+	for _, must := range []string{"TraceId = ?", "Timestamp >= ?", "Timestamp <= ?", "LIMIT 50", logExceptionCondition,
+		"'ERROR'", "'SEVERE'", "'FATAL'", "'CRITICAL'", "'WARN'", "'WARNING'"} {
+		if !strings.Contains(traceErrorLogsQuery, must) {
+			t.Errorf("证据日志的查询缺 %s:\n%s", must, traceErrorLogsQuery)
 		}
+	}
+	// 阳性对照：INFO、DEBUG 不认
+	for _, never := range []string{"'INFO'", "'DEBUG'"} {
+		if strings.Contains(traceErrorLogsQuery, never) {
+			t.Errorf("证据日志不该认 %s:\n%s", never, traceErrorLogsQuery)
+		}
+	}
+	if strings.Contains(logExceptionCondition, "Body") {
+		t.Errorf("只看异常属性，不看日志正文：%s", logExceptionCondition)
+	}
+}
+
+func stackLog(spanID, service, exType, exMsg, stack string) traceErrorLog {
+	l := exLog(spanID, service, exType, exMsg)
+	l.Attributes["exception.stacktrace"] = stack
+	return l
+}
+
+// 只在同一段日志里的异常（ERROR 或 WARN 那条，查询已按级别筛过）：类型、消息、堆栈都取，来源 log_record
+func TestAttachLogErrors_SameSpanLogRecord(t *testing.T) {
+	spans := []apm.Span{errSpan("s1", "shop/checkout", "status text"), errSpan("s2", "shop/checkout", "")}
+	logs := []traceErrorLog{
+		exLog("", "shop/checkout", "Other", "同链路、不带 SpanId"),
+		stackLog("s1", "shop/checkout", "PaymentDeclined", "card declined", "PaymentDeclined: card declined\n\tat pay(Pay.java:12)"),
+		stackLog("s2", "shop/checkout", "TimeoutError", "upstream timeout", "TimeoutError\n  File \"/app/x.py\", line 3"),
+	}
+	attachLogErrors(spans, logs)
+	for i, want := range []struct{ typ, msg string }{{"PaymentDeclined", "card declined"}, {"TimeoutError", "upstream timeout"}} {
+		e := spans[i].Error
+		if e == nil || e.Source != apm.ErrorSourceLogRecord || e.Type != want.typ || e.Message != want.msg || e.Stacktrace == "" {
+			t.Errorf("第 %d 段应取同一段日志的类型、消息、堆栈（log_record）：%+v", i, e)
+		}
+	}
+}
+
+// 只在同一链路的日志里（不带 SpanId）：只作旁证（trace_log），不当成这一段的异常
+func TestAttachLogErrors_TraceLogOnlyEvidence(t *testing.T) {
+	spans := []apm.Span{errSpan("s1", "shop/checkout", "")}
+	attachLogErrors(spans, []traceErrorLog{stackLog("", "shop/checkout", "Other", "同链路", "stack")})
+	e := spans[0].Error
+	if e == nil || e.Source != apm.ErrorSourceTraceLog || e.Stacktrace != "" {
+		t.Errorf("同链路不带 SpanId 的日志只作旁证、不带堆栈：%+v", e)
+	}
+}
+
+// 同一段既有异常事件又有日志记录：以事件为准
+func TestAttachLogErrors_SpanEventBeatsLogRecord(t *testing.T) {
+	s := errSpan("s1", "shop/checkout", "")
+	s.Error = &apm.SpanError{Type: "EventType", Message: "from event"}
+	spans := []apm.Span{s}
+	attachLogErrors(spans, []traceErrorLog{stackLog("s1", "shop/checkout", "LogType", "from log", "stack")})
+	if e := spans[0].Error; e.Source != apm.ErrorSourceSpanEvent || e.Type != "EventType" || e.Message != "from event" {
+		t.Errorf("两种都有时以事件为准：%+v", e)
 	}
 }

@@ -54,6 +54,7 @@ export function EpisodesCard({ d }: { d: ErrorGroupDetail }) {
 export function SamplesCard({ d }: { d: ErrorGroupDetail }) {
   const { t } = useI18n();
   const x = t.ui.errors.detail.samples;
+  const sources = t.ui.errors.detail.stack.source;
   const now = useNow(60_000);
   return (
     <Card title={x.title} aside={<UiLink href={paths.traces(d.group.service)}>{x.aside}</UiLink>}>
@@ -73,6 +74,7 @@ export function SamplesCard({ d }: { d: ErrorGroupDetail }) {
                 sm.peer && fill(x.peer, { peer: sm.peer }),
                 sm.statusCode > 0 && fill(x.status, { code: sm.statusCode }),
                 sm.message,
+                sm.errorSource && (sources[sm.errorSource] ?? sm.errorSource),
                 fill(x.duration, { at: shortDateTime(sm.at, now), ms: msText(sm.durationMs, t.ui.services.units) }),
                 sm.pod,
               ]

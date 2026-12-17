@@ -217,6 +217,14 @@ type ErrorStack struct {
 	LibFrames int `json:"libFrames"`
 	// Truncated 帧太多，只给了前面的
 	Truncated bool `json:"truncated"`
+	// Source 这份堆栈来自哪里：apm.ErrorSourceSpanEvent / apm.ErrorSourceLogRecord；旧版 Agent 不给，为空串
+	Source string `json:"source"`
+}
+
+// ErrorCodeLocation 源码位置（同一段日志记录上的 code.file.path / code.line.number）
+type ErrorCodeLocation struct {
+	File string `json:"file"`
+	Line int    `json:"line"` // 没有为 0
 }
 
 // ErrorKill 同一段时间里同一个命名空间被终止的容器
@@ -256,6 +264,9 @@ type ErrorSampleView struct {
 	RootOperation string `json:"rootOperation"`
 	// Peer 调的是谁；不是调用时为空串
 	Peer string `json:"peer"`
+	// ErrorSource 这一次的异常来自哪里：apm.ErrorSourceSpanEvent（span 事件）/ apm.ErrorSourceLogRecord（同一段的日志记录）/
+	// apm.ErrorSourceStatusMessage（只有状态）；旧版 Agent 不给，为空串
+	ErrorSource string `json:"errorSource"`
 }
 
 // ErrorLogLine 样例请求的日志
@@ -291,9 +302,13 @@ type ErrorGroupDetail struct {
 	// Regrouped 这段时间查不到，而库里这一种是按旧分法记的（分法变了以后没再出现）：
 	// 页面写「按旧的分法记的，现在查不到」，不写「0 次」
 	Regrouped bool `json:"regrouped"`
-	// SplitInto 打开的是分法加命名空间与环境之前的指纹（旧链接、告警条件）：这一种现在分成的几种（最近出现的在前）。
-	// 详情里的数是这几种合起来的；不是旧指纹时为空数组
-	SplitInto   []ErrorGroupRef `json:"splitInto"`
+	// SplitInto 这一种现在分成的几种（最近出现的在前），怎么分的见 SplitBy：
+	//   - 打开的是分法加命名空间与环境之前的指纹（旧链接、告警条件）：详情里的数是这几种合起来的；
+	//   - 打开的是异常类型为空的那一种：按同一段日志记录里的异常类型分出去的几种，详情里的数只算还留在这一种里的。
+	// 都不是时为空数组
+	SplitInto []ErrorGroupRef `json:"splitInto"`
+	// SplitBy SplitInto 是怎么分的：ErrorSplitByNamespaceEnv / ErrorSplitByExceptionType；SplitInto 为空时为空串
+	SplitBy     string          `json:"splitBy"`
 	From        string          `json:"from"`
 	To          string          `json:"to"`
 	StepSeconds int             `json:"stepSeconds"`
@@ -303,10 +318,12 @@ type ErrorGroupDetail struct {
 	Dimensions     []ErrorDimension      `json:"dimensions"`
 	DimensionsOnly []ErrorDimensionValue `json:"dimensionsOnly"`
 	Stack          *ErrorStack           `json:"stack"` // 样例里没有堆栈或没有 traces.read 时为 null
-	Samples        []ErrorSampleView     `json:"samples"`
-	Logs           []ErrorLogLine        `json:"logs"`
-	Episodes       []ErrorEpisodeView    `json:"episodes"`
-	Locks          ErrorDetailLocks      `json:"locks"`
+	// CodeLocation 没有调用栈时（按操作归类），样例里同一段日志记录上的源码位置；有堆栈、日志里也没有、没有 traces.read 时为 null
+	CodeLocation *ErrorCodeLocation `json:"codeLocation"`
+	Samples      []ErrorSampleView  `json:"samples"`
+	Logs         []ErrorLogLine     `json:"logs"`
+	Episodes     []ErrorEpisodeView `json:"episodes"`
+	Locks        ErrorDetailLocks   `json:"locks"`
 	// CodeWindow 「这段代码最近的改动」查哪段时间：页面原样拿去调代码改动接口
 	CodeWindow ErrorCodeWindowRange `json:"codeWindow"`
 }
@@ -403,4 +420,14 @@ type ErrorGroupRef struct {
 	Service     string `json:"service"`
 	Namespace   string `json:"namespace"`
 	Environment string `json:"environment"`
+	// ErrorType 这一种的异常类型（按异常类型分出去的几种，页面按它写按钮）
+	ErrorType string `json:"errorType"`
 }
+
+// ErrorGroupDetail.SplitBy 取值
+const (
+	// ErrorSplitByNamespaceEnv 分法加命名空间与环境：旧指纹那一种按命名空间与环境分成几种
+	ErrorSplitByNamespaceEnv = "namespace_env"
+	// ErrorSplitByExceptionType 异常类型认同一段日志记录里的：异常类型为空的那一种按日志里的异常类型分出几种
+	ErrorSplitByExceptionType = "exception_type"
+)

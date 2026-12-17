@@ -35,6 +35,11 @@ func (r *errorGroupRepo) ListSuccessors(ctx context.Context, clusterID, legacyFi
 	return r.queryGroups(ctx, q, args)
 }
 
+func (r *errorGroupRepo) ListSplitFrom(ctx context.Context, clusterID, splitFrom string, limit int) ([]*database.ErrorGroup, error) {
+	q, args := r.dialect.SelectSplitFrom(clusterID, splitFrom, limit)
+	return r.queryGroups(ctx, q, args)
+}
+
 func (r *errorGroupRepo) queryGroups(ctx context.Context, q string, args []any) ([]*database.ErrorGroup, error) {
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {

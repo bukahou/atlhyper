@@ -50,17 +50,20 @@ func (f *fakeErrorGroups) Detail(_ context.Context, q errorgroups.DetailQuery) (
 	}
 	return &model.ErrorGroupDetail{
 		Group: fullErrorItem(), From: "2026-12-01T02:00:00Z", To: "2026-12-01T03:00:00Z", StepSeconds: 1800,
-		SplitInto:  []model.ErrorGroupRef{{Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Environment: "prod"}},
+		SplitInto:  []model.ErrorGroupRef{{Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Environment: "prod", ErrorType: "Timeout"}},
+		SplitBy:    model.ErrorSplitByExceptionType,
 		Rules:      model.ErrorGroupRules{QuietHours: 24, RisingFactor: 3, BaselineDays: 7, RisingApplies: true},
 		Kills:      []model.ErrorKill{{At: "2026-12-01T02:20:00Z", Pod: "inventory-db-0", Container: "db", Reason: "OOMKilled"}},
 		Dimensions: []model.ErrorDimension{{Field: model.ErrorDimPod, Value: "checkout-1", Count: 20, Pct: 50}}, DimensionsOnly: []model.ErrorDimensionValue{{Field: "version", Value: "v1.2.0"}},
 		Stack: &model.ErrorStack{Frames: []model.ErrorStackFrame{{Function: "inventory.(*Client).Reserve", File: "/app/inventory/client.go", Line: 88, Class: "own"}},
-			LibFrames: 0, Truncated: false},
-		Samples:    []model.ErrorSampleView{{TraceID: "t1", SpanID: "s1", At: "2026-12-01T02:31:52Z", DurationMs: 1920, Pod: "checkout-1", Message: "timeout"}},
-		Logs:       []model.ErrorLogLine{{At: "2026-12-01T02:31:52Z", Service: "gateway", Severity: "ERROR", Level: "error", Body: "upstream timeout", TraceID: "t1"}},
-		Episodes:   []model.ErrorEpisodeView{{StartedAt: "2026-11-26T19:05:00Z", EndedAt: "2026-11-26T19:22:00Z", Count: 96, IncidentID: "inc-0"}},
-		Locks:      model.ErrorDetailLocks{Content: false, Logs: false},
-		CodeWindow: model.ErrorCodeWindowRange{From: "2026-11-26T19:05:00Z", To: "2026-11-26T20:05:00Z", Env: &codeEnv},
+			LibFrames: 0, Truncated: false, Source: "log_record"},
+		// 真的响应里有堆栈时不给源码位置；这里两个都给，只为核对形状
+		CodeLocation: &model.ErrorCodeLocation{File: "/app/inventory/client.go", Line: 88},
+		Samples:      []model.ErrorSampleView{{TraceID: "t1", SpanID: "s1", At: "2026-12-01T02:31:52Z", DurationMs: 1920, Pod: "checkout-1", Message: "timeout", ErrorSource: "log_record"}},
+		Logs:         []model.ErrorLogLine{{At: "2026-12-01T02:31:52Z", Service: "gateway", Severity: "ERROR", Level: "error", Body: "upstream timeout", TraceID: "t1"}},
+		Episodes:     []model.ErrorEpisodeView{{StartedAt: "2026-11-26T19:05:00Z", EndedAt: "2026-11-26T19:22:00Z", Count: 96, IncidentID: "inc-0"}},
+		Locks:        model.ErrorDetailLocks{Content: false, Logs: false},
+		CodeWindow:   model.ErrorCodeWindowRange{From: "2026-11-26T19:05:00Z", To: "2026-11-26T20:05:00Z", Env: &codeEnv},
 	}, nil
 }
 

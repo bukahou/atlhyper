@@ -29,6 +29,11 @@ type ErrorGroup struct {
 	// LegacyFingerprint 去掉命名空间与环境的旧指纹（errorgroups.LegacyFingerprint）：同一种错误在几个命名空间 / 环境里分成的几种相同。
 	// 分法加命名空间与环境之前记下的那一行为空串（它自己的指纹就是旧指纹）
 	LegacyFingerprint string
+	// SplitFrom 异常类型认同一段日志记录里的之后（第 5 版）从「异常类型为空」那一种分出来的：拆之前那一种的指纹；不是分出来的为空串
+	SplitFrom string
+	// InheritFrom 写入时用（不存库）：新建这一行时从这几个指纹的那一行继承第一次出现（取最早）与已知标记——
+	// 旧指纹那一行、拆之前那一种与它的旧指纹那一行；空串不算
+	InheritFrom []string
 }
 
 // ErrorGroupEpisode 一种错误出现的一回：一段连续出现的时间
@@ -57,6 +62,8 @@ type ErrorGroupRepository interface {
 	UpsertGroup(ctx context.Context, g *ErrorGroup) error
 	// ListSuccessors 旧指纹是 legacyFingerprint 的几种（分法改之前的那一种现在分成的；按最近一次倒序，最多 limit 条）
 	ListSuccessors(ctx context.Context, clusterID, legacyFingerprint string, limit int) ([]*ErrorGroup, error)
+	// ListSplitFrom 从 splitFrom 那一种（异常类型为空）按日志里的异常类型分出来的几种（按最近一次倒序，最多 limit 条）
+	ListSplitFrom(ctx context.Context, clusterID, splitFrom string, limit int) ([]*ErrorGroup, error)
 	// ListGroups 一个集群的全部种类（按最近一次倒序，最多 limit 条）
 	ListGroups(ctx context.Context, clusterID string, limit int) ([]*ErrorGroup, error)
 	// GetGroup found = false 表示没有这一种
@@ -92,6 +99,7 @@ type ErrorGroupDialect interface {
 	SelectGroups(clusterID string, limit int) (string, []any)
 	SelectGroup(clusterID, fingerprint string) (string, []any)
 	SelectSuccessors(clusterID, legacyFingerprint string, limit int) (string, []any)
+	SelectSplitFrom(clusterID, splitFrom string, limit int) (string, []any)
 	SetKnown(clusterID, fingerprint, by string, at time.Time) (string, []any)
 	SelectRefreshedUntil(clusterID string) (string, []any)
 	UpsertRefreshedUntil(clusterID string, at time.Time) (string, []any)

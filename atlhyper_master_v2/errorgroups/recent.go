@@ -36,21 +36,26 @@ type recentLog struct {
 }
 
 // recordRecent 刷新成功后记下这一段各种错误的次数；和上一段接不上（中间有一段没查）时从这一段重新算；丢掉超过 recentKeep 的。
-// 每一种同时记在旧指纹下（几个命名空间 / 环境的合起来）：盯着旧指纹的告警条件读到的与分法改之前一样
+// 每一种同时记在旧指纹下（几个命名空间 / 环境的合起来）：盯着旧指纹的告警条件读到的与分法改之前一样。
+// 按日志里的异常类型分出来的，其中类型来自日志的次数再记在拆之前那一种（异常类型为空）的指纹与旧指纹下：盯着它的条件读数与拆之前一样
 func (s *Service) recordRecent(clusterID string, start, end time.Time, groups []apm.ErrorGroupStat) {
 	c := recentChunk{start: start, end: end, counts: make(map[string]recentEntry, 2*len(groups))}
-	add := func(fp string, g *apm.ErrorGroupStat) {
+	add := func(fp string, g *apm.ErrorGroupStat, n int64) {
 		e, seen := c.counts[fp]
 		if !seen {
 			e.service, e.namespace = g.Service, g.Namespace
 		}
-		e.count += g.Count
+		e.count += n
 		c.counts[fp] = e
 	}
 	for i := range groups {
 		g := &groups[i]
-		add(Fingerprint(g.ErrorGroupKey), g)
-		add(LegacyFingerprint(g.ErrorGroupKey), g)
+		add(Fingerprint(g.ErrorGroupKey), g, g.Count)
+		add(LegacyFingerprint(g.ErrorGroupKey), g, g.Count)
+		if k, ok := splitKey(g); ok {
+			add(Fingerprint(k), g, g.TypeFromLogs)
+			add(LegacyFingerprint(k), g, g.TypeFromLogs)
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -119,8 +124,8 @@ func Regrouped(g *database.ErrorGroup) bool {
 // maxSuccessors 一种旧分法的错误最多认几种现在分成的（命名空间 × 环境）
 const maxSuccessors = 50
 
-// storedOrSuccessor 库里这个指纹的那一行；没有时（分法改之前那一行已过保留期）取旧指纹是它的、最近出现的那一种。
-// 都没有时 found = false
+// storedOrSuccessor 库里这个指纹的那一行；没有时（分法改之前那一行已过保留期）取旧指纹是它的、最近出现的那一种；
+// 再没有时（异常类型为空的那一行已过保留期）按从它分出来的几种认出它（splitParent）。都没有时 found = false
 func (s *Service) storedOrSuccessor(ctx context.Context, clusterID, fingerprint string) (*database.ErrorGroup, bool, error) {
 	st, ok, err := s.repo.GetGroup(ctx, clusterID, fingerprint)
 	if err != nil {
@@ -134,7 +139,7 @@ func (s *Service) storedOrSuccessor(ctx context.Context, clusterID, fingerprint 
 		return nil, false, fmt.Errorf("读旧指纹分成的几种: %w", err)
 	}
 	if len(next) == 0 {
-		return nil, false, nil
+		return s.splitParent(ctx, clusterID, fingerprint)
 	}
 	return next[0], true, nil
 }
@@ -150,10 +155,11 @@ func (s *Service) ErrorCountSeries(ctx context.Context, clusterID, fingerprint s
 		return nil, err
 	}
 	stepSeconds := int(step / time.Second)
-	// 旧指纹（条件是分法加命名空间与环境之前建的）：几个命名空间 / 环境的合起来，与改之前读到的一样
-	res, err := s.query.errorGroups(ctx, clusterID, ref.groupParams(command.QueryTracesParams{
-		TimeWindow: windowParams(from, to), Series: true, Samples: 1, StepSeconds: stepSeconds,
-	}), pageCacheTTL)
+	// 旧指纹（条件是分法加命名空间与环境之前建的）：几个命名空间 / 环境的合起来，与改之前读到的一样。
+	// 异常类型为空的那一种：错误类型只认 span 事件（按日志里的异常类型分出去的也算回来），与 RecentErrorCount 记的同一个口径
+	p := ref.groupParams(command.QueryTracesParams{TimeWindow: windowParams(from, to), Series: true, Samples: 1, StepSeconds: stepSeconds})
+	p.EventTypesOnly = ref.key.ErrorType == ""
+	res, err := s.query.errorGroups(ctx, clusterID, p, pageCacheTTL)
 	if err != nil {
 		return nil, err
 	}

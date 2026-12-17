@@ -5,15 +5,20 @@ import "time"
 // error_groups.go 错误合并（S4）的查询结果：Agent 按「服务（命名空间、服务名、环境）+ 错误类型 + 出错的操作 + 调的是谁」分组计数，
 // Master 据此算指纹与状态。
 //
-// 错误类型取 span 上异常事件的 exception.type；没有异常事件时为空串（仍按服务与操作分开）。
+// 错误类型取 span 上异常事件的 exception.type；没有时取同一段日志记录里的；都没有为空串（仍按服务与操作分开）。
 // 操作按 OperationOf 的规则（路由模板；调用别人的段为「方法 + 被调的路径」；编号折叠），对端按 PeerOf。
 // ⛔ 不按错误信息的文字归并：信息里有编号、地址，按文字归并就得用正则改写信息。
 
 // ErrorGroupScheme 错误分组的分法版本：分组键的规则（OperationOf 的操作名、PeerOf 的对端、类别）改了、
 // 同一批错误会算出不同的指纹时加一。Master 按它认出库里按旧分法记下、现在不会再出现的种类。
 // 1 = 服务 + 类型 + 操作；2 = 调用别人的段加对端、操作名折叠编号；3 = 加类别（调用方的问题）；
-// 4 = 加命名空间与环境（第 3 版的指纹仍能按分组键算出来，作「旧指纹」接上之前记下的）
-const ErrorGroupScheme = 4
+// 4 = 加命名空间与环境（第 3 版的指纹仍能按分组键算出来，作「旧指纹」接上之前记下的）；
+// 5 = 错误类型在 span 事件没有时取同一段日志记录里的（以前异常类型为空的那一种按它分成几种；指纹的算法不变，
+// 只有类型来自日志的几种是新的，ErrorGroupStat.TypeFromLogs 认出它们拆之前是哪一种）
+const ErrorGroupScheme = 5
+
+// ErrorGroupEventTypeScheme 错误类型只认 span 事件的那一版（查询带 EventTypesOnly 时结果按它分）
+const ErrorGroupEventTypeScheme = 4
 
 // ErrorGroupLegacyScheme 还能按现在的分组键算出指纹的那一版（去掉命名空间与环境就是它）
 const ErrorGroupLegacyScheme = 3
@@ -25,7 +30,7 @@ type ErrorGroupKey struct {
 	// 第 3 版之前的 Agent 不按这两项分组：命名空间是这一种里随手取的一个，环境为空
 	Namespace   string `json:"namespace"`
 	Environment string `json:"environment,omitempty"`
-	ErrorType   string `json:"errorType"` // 空串 = 这些出错的 span 没有异常事件
+	ErrorType   string `json:"errorType"` // 空串 = 这些出错的 span 没有异常事件、同一段日志记录里也没有异常类型
 	Operation   string `json:"operation"` // 出错的操作（OperationOf）
 	// Peer 出错的是调用别人的那一段时：调的是谁（PeerOf，被调方的主机等）；收请求一侧的段为空串
 	Peer string `json:"peer,omitempty"`
@@ -81,7 +86,7 @@ type ErrorSample struct {
 	Timestamp  time.Time `json:"timestamp"`
 	DurationMs float64   `json:"durationMs"`
 	Pod        string    `json:"pod"`
-	// Message 异常事件的 exception.message；没有时取 span 的状态信息（原文，只用于显示）
+	// Message 异常的 exception.message（span 事件的；没有异常事件时取同一段日志记录的）；都没有时取 span 的状态信息（原文，只用于显示）
 	Message string `json:"message"`
 	// StatusCode 这一段的 HTTP 状态码；没有为 0
 	StatusCode int `json:"statusCode,omitempty"`
@@ -89,8 +94,13 @@ type ErrorSample struct {
 	// 只在查单个分组时给，查不到时为空串
 	RootService   string `json:"rootService,omitempty"`
 	RootOperation string `json:"rootOperation,omitempty"`
-	// Stacktrace 异常事件的 exception.stacktrace（原文）；没有为空串
+	// Stacktrace 异常的 exception.stacktrace（原文，span 事件的；没有时取同一段日志记录的）；没有为空串
 	Stacktrace string `json:"stacktrace"`
+	// Source 异常来自哪里：ErrorSourceSpanEvent / ErrorSourceLogRecord / ErrorSourceStatusMessage（只有状态）；旧版 Agent 不给，为空串
+	Source string `json:"source,omitempty"`
+	// CodeFile / CodeLine 同一段日志记录上的源码位置（AttrCodeFilePath、AttrCodeLineNumber）；没有为空串 / 0
+	CodeFile string `json:"codeFile,omitempty"`
+	CodeLine int    `json:"codeLine,omitempty"`
 }
 
 // ErrorDimension 出错的 span 在某个维度上的分布（只在查单个分组时给）
@@ -118,6 +128,9 @@ type ErrorGroupStat struct {
 	StatusCode int `json:"statusCode,omitempty"`
 	// Method 出错那一段的 HTTP 方法（没有为空串）：调用别人的段对没有 traces.read 的人隐去路径时，只留方法
 	Method string `json:"method,omitempty"`
+	// TypeFromLogs 其中错误类型来自同一段日志记录的次数（span 事件没有类型）：这些在第 4 版的分法里归在异常类型为空的那一种。
+	// 旧版 Agent 不给，为 0
+	TypeFromLogs int64 `json:"typeFromLogs,omitempty"`
 	// Buckets 按 StepSeconds 分桶的次数（从 ErrorGroupsResult.From 起）；不要曲线时为空
 	Buckets []int64       `json:"buckets,omitempty"`
 	Samples []ErrorSample `json:"samples"`

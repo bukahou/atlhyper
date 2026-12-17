@@ -117,7 +117,7 @@ type logsWindow struct {
 	To   time.Time `json:"to"`
 }
 
-// pinLogsWindow 日志列表的时间窗定成绝对的起止：给了起止照用；给了 since（或都没给、默认 15 分钟）换成「now 往前多久 → now」；
+// pinLogsWindow 日志列表的时间窗定成绝对的起止：给了起止照用；给了 since（或都没给、默认 logmodel.DefaultWindow）换成「now 往前多久 → now」；
 // 按链路查、不带时间窗时不加时间条件（返回 nil）
 func pinLogsWindow(p *command.QueryLogsParams, now time.Time) (*logsWindow, string) {
 	if p.StartTime != "" || p.EndTime != "" {
@@ -134,7 +134,7 @@ func pinLogsWindow(p *command.QueryLogsParams, now time.Time) (*logsWindow, stri
 	}
 	since := p.Since
 	if since == "" {
-		since = "15m"
+		since = defaultLogsSince()
 	}
 	m, ok := parseTimeRangeMinutes(since)
 	if !ok {
@@ -215,11 +215,16 @@ func applyLogsFilter(p *command.QueryLogsParams, f model.LogsFilter) {
 	p.Service, p.Namespace, p.Level, p.Query, p.Env = f.Service, f.Namespace, f.Level, f.Query, f.Env
 }
 
+// defaultLogsSince 不给时间时的 since（logmodel.DefaultWindow）
+func defaultLogsSince() string {
+	return fmt.Sprintf("%dm", int(logmodel.DefaultWindow/time.Minute))
+}
+
 // histogramWindow 柱图（与日志页那句结论）的时间窗：since 换成分钟数（超过上限按上限），给了起止时刻时照用；
-// minutes 是窗口长度（定缓存期），默认 15 分钟
+// minutes 是窗口长度（定缓存期），都不给时 logmodel.DefaultWindow（Agent 的默认同一个）
 func histogramWindow(since, start, end string) (command.QueryLogsParams, int, string) {
 	params := command.QueryLogsParams{TimeWindow: command.TimeWindow{StartTime: start, EndTime: end}}
-	minutes := 15
+	minutes := int(logmodel.DefaultWindow / time.Minute)
 	if since != "" {
 		m, ok := parseTimeRangeMinutes(since)
 		if !ok {
