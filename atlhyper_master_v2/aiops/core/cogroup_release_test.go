@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 )
 
 // fakeReleases 每个工作负载的发布（时刻与哪次发布）
@@ -137,5 +138,29 @@ func TestCoGroups_ReleaseRepresentativeClosesFirst(t *testing.T) {
 	d := e.GetIncidentDetail(ctx, "inc-2")
 	if d == nil || d.State != aiops.StateWarning || d.ResolvedAt != nil || d.CoGroup == nil || d.CoGroup.Size != 2 {
 		t.Errorf("别的那一起照旧进行：%+v", d)
+	}
+}
+
+// 改版前就有的组（副本组）读出来照旧：种类与窗口不变、没有 release；主体有同步带来的发布但已在副本组里的，不改归发布组
+func TestCoGroups_ExistingReplicaGroupUnchanged(t *testing.T) {
+	repo := openIncidentRepo(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	e := newIncidentEngine(repo)
+	e.coGroups = cogroup.NewTracker()
+	e.store = replicaSnapStore{snap: &cluster.ClusterSnapshot{Pods: []cluster.Pod{killedPod("cache-0", "cache"), killedPod("cache-1", "cache")}}}
+	e.OnTransition(ctx, podCrashCreated("inc-1", "cache-0", now), nil)
+	e.OnTransition(ctx, podCrashCreated("inc-2", "cache-1", now.Add(time.Minute)), nil)
+
+	restarted := newIncidentEngine(repo)
+	restarted.coGroups = cogroup.NewTracker()
+	restarted.releases = fakeReleases{}
+	restarted.reloadCoGroups()
+	d := restarted.GetIncidentDetail(ctx, "inc-2")
+	if d == nil || d.CoGroup == nil || d.CoGroup.Kind != model.CoGroupKindReplicas || d.CoGroup.WindowSeconds != model.ReplicaGroupWindowSeconds || d.CoGroup.Release != nil {
+		t.Fatalf("已有的副本组读出来照旧：%+v", d.CoGroup)
+	}
+	if h := restarted.CoGroupHold("inc-2"); h.GroupID != "inc-1" || h.Kind != model.CoGroupKindReplicas {
+		t.Errorf("放回后仍是副本组：%+v", h)
 	}
 }
