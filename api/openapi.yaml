@@ -10072,10 +10072,29 @@ components:
         suffix:
           type: string
           enum: [no_available_replicas, unavailable_percent]
+    AIOpsIncidentObservation:
+      type: object
+      additionalProperties: false
+      required: [periodSeconds, since, closeAt]
+      properties:
+        periodSeconds:
+          type: integer
+          format: int64
+          description: 恢复观察期（秒）：升级到过「事件中」的、告警条件与自带检测开的 48 小时；风险状态机开的只到过警告的 6 小时
+        since:
+          type: string
+          format: date-time
+          nullable: true
+          description: 进入恢复观察的时刻（时间线记的）；读不到为 null
+        closeAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 预计关闭的时刻 = since + 观察期（期间再出问题就不关；关闭由定时检查做，会晚一个检查周期以内；主控停机过久后告警条件的事件从重启后重新计时，实际关闭会更晚）；since 读不到为 null
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit]
       properties:
         impactsLimit:
           type: integer
@@ -10124,6 +10143,11 @@ components:
         recurWithinSeconds:
           type: integer
           description: 另开一起的门槛：恢复后稳定满这么久（秒）再出问题算新的一起
+        observation:
+          nullable: true
+          description: 恢复观察中：观察期多长、从哪一刻起、预计何时关闭（期间再出问题就不关）；不在恢复观察中为 null
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentObservation'
         previous:
           nullable: true
           description: 这一起接在哪一起后面：同一对象那一起恢复后稳定满 IncidentRecurWithinSeconds 又出问题，另开了这一起；没有为 null

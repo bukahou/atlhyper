@@ -1037,6 +1037,8 @@ type IncidentDetail struct {
 	// RecurWithinSeconds 另开的门槛（model.IncidentRecurWithinSeconds），页面据此写说明
 	RecurRule          string `json:"recurRule"`
 	RecurWithinSeconds int    `json:"recurWithinSeconds"`
+	// Observation 恢复观察中：观察期多长、预计何时关闭（ObservationOf）；不在恢复观察中为 null
+	Observation *IncidentObservation `json:"observation"`
 	// Impacts 被这一起连带、自己没开事件的对象（调用它失败的服务、5xx 的入口、探测失败的域名；记在源头或没有归到别人下面的那一起下，按首次先后）
 	Impacts []IncidentAffected `json:"impacts"`
 	// ImpactsStatus 被连带一栏的情况：ok = 进行期间取到过证据（Impacts 为空就是没有被连带的）；

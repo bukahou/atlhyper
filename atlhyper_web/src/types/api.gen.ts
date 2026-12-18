@@ -4567,6 +4567,23 @@ export interface components {
             /** @enum {string} */
             suffix?: "no_available_replicas" | "unavailable_percent";
         };
+        AIOpsIncidentObservation: {
+            /**
+             * Format: int64
+             * @description 恢复观察期（秒）：升级到过「事件中」的、告警条件与自带检测开的 48 小时；风险状态机开的只到过警告的 6 小时
+             */
+            periodSeconds: number;
+            /**
+             * Format: date-time
+             * @description 进入恢复观察的时刻（时间线记的）；读不到为 null
+             */
+            since: string | null;
+            /**
+             * Format: date-time
+             * @description 预计关闭的时刻 = since + 观察期（期间再出问题就不关；关闭由定时检查做，会晚一个检查周期以内；主控停机过久后告警条件的事件从重启后重新计时，实际关闭会更晚）；since 读不到为 null
+             */
+            closeAt: string | null;
+        };
         AIOpsIncidentDetail: {
             /** @description 被连带对象到了上限、有新对象没记上时为上限 N（页面写「只记了前 N 个」）；没到上限为 null */
             impactsLimit: number | null;
@@ -4596,6 +4613,8 @@ export interface components {
             recurRule: "reopen" | "same";
             /** @description 另开一起的门槛：恢复后稳定满这么久（秒）再出问题算新的一起 */
             recurWithinSeconds: number;
+            /** @description 恢复观察中：观察期多长、从哪一刻起、预计何时关闭（期间再出问题就不关）；不在恢复观察中为 null */
+            observation: components["schemas"]["AIOpsIncidentObservation"] | null;
             /** @description 这一起接在哪一起后面：同一对象那一起恢复后稳定满 IncidentRecurWithinSeconds 又出问题，另开了这一起；没有为 null */
             previous: components["schemas"]["IncidentNeighbor"] | null;
             /** @description 这一起后面另开了哪一起（恢复后稳定够久又出问题）；没有为 null */

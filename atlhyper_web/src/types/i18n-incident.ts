@@ -40,6 +40,9 @@ export interface IncidentDetailTranslations {
   /** 这一轮不止一段、又不是从事件开始起：这一轮（第 {from}–{to} 段）从 {time} 开始 */
   roundStartedAt: string;
   /** 恢复后再出问题算不算同一起，按这起事件适用的那一种写：{within} 另开的门槛 */
+  /** 恢复观察中：观察期 {hours} 小时、到 {closeAt} 没再出问题就关闭（后端给观察期与预计关闭时刻） */
+  observation: string;
+  observationNoTime: string;
   recurRule: { reopen: string; same: string };
   /** 这一起接在前一起后面：{gap} 前一起恢复到这一起开始稳定了多久、{start} {end} 前一起的起止；gapUnknown 是不知道稳定了多久时 */
   previousIncident: { text: string; gapUnknown: string; view: string };

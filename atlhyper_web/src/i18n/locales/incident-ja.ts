@@ -29,6 +29,8 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   endUnknown: "連絡途絶でクローズ、いつ終わったか不明",
   segmentStartedAt: "最後の区間（第 {n} 区間）は {time} 開始",
   roundStartedAt: "この一連（第 {from}–{to} 区間）は {time} 開始",
+  observation: "回復観察期間は {hours} 時間：{closeAt} まで問題が再発しなければクローズします",
+  observationNoTime: "回復観察期間は {hours} 時間：その間に問題が再発しなければクローズします",
   recurRule: {
     reopen: "回復後 {within}以上安定してから再び問題が起きると、新しいインシデントを別に起こします。{within}未満ならこのインシデントの再発として扱います",
     same: "このインシデントは警告止まりです。再び問題が起きてもこのインシデントに記録し続けます。「インシデント中」に上がってからは {within}で区切って別のインシデントにします",

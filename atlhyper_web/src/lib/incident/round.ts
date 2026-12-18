@@ -4,7 +4,7 @@
 import type { IncidentChain } from "@/api/aiops";
 import type { IncidentRecurRule } from "@/types/incident-view";
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
-import { clockText, rangeText, windowText } from "@/ui/format/time";
+import { clockText, rangeText, shortDateTime, windowText } from "@/ui/format/time";
 import { durationLabel, type DurationUnits } from "@/ui/incidents/format";
 import { fillTemplate } from "./view-format";
 
@@ -39,4 +39,15 @@ export function recurRuleText(
   span: { minutes: string; hours: string; days: string },
 ): string {
   return fillTemplate(texts.recurRule[x.recurRule] ?? texts.recurRule.reopen, { within: windowText(x.recurWithinSeconds, span) });
+}
+
+/** 恢复观察中那一句：观察期几小时、到什么时刻没再出问题就关闭（观察期与预计关闭时刻都是后端给的）；不在恢复观察中为空串 */
+export function observationText(
+  obs: { periodSeconds: number; closeAt: string | null } | null | undefined,
+  texts: Pick<IncidentDetailTranslations, "observation" | "observationNoTime">,
+  now: Date,
+): string {
+  if (!obs) return "";
+  const hours = Math.round(obs.periodSeconds / 3600);
+  return obs.closeAt ? fillTemplate(texts.observation, { hours, closeAt: shortDateTime(obs.closeAt, now) }) : fillTemplate(texts.observationNoTime, { hours });
 }

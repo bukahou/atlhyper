@@ -29,6 +29,8 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   endUnknown: "因失联关闭，不知道何时结束",
   segmentStartedAt: "最后一段（第 {n} 段）{time} 开始",
   roundStartedAt: "这一轮（第 {from}–{to} 段）{time} 开始",
+  observation: "恢复观察期 {hours} 小时：到 {closeAt} 都没再出问题就关闭",
+  observationNoTime: "恢复观察期 {hours} 小时：期间没再出问题就关闭",
   recurRule: {
     reopen: "恢复后稳定满 {within}再出问题，会另开一起新事件；不到 {within}算这一起的复发",
     same: "这起事件只到过警告：再出问题会一直记在这一起；升级到「事件中」之后才按 {within}另开",

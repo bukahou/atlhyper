@@ -212,6 +212,8 @@ export interface IncidentDetailView {
   recurRule: IncidentRecurRule;
   /** 另开一起的门槛（秒） */
   recurWithinSeconds: number;
+  /** 恢复观察中：观察期（秒）、从哪一刻起、预计何时关闭（后端按推进事件时同一条规则给）；不在恢复观察中为 null */
+  observation: { periodSeconds: number; since: string | null; closeAt: string | null } | null;
 }
 
 export type IncidentRecurRule = "reopen" | "same";
