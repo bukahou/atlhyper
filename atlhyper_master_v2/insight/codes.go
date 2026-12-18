@@ -139,6 +139,8 @@ const (
 	CodeIncidentsActive    = "incidents.active"     // {count, subject}：进行中几起、最早的那起的主体
 	CodeIncidentsCalm      = "incidents.calm"       // {count}：没有进行中的，最近 7 天几起（都已恢复）
 	CodeIncidentsCalmLost  = "incidents.calm_lost"  // {count, lost}：没有进行中的，最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
+	// CodeIncidentsCalmRecovering {count, recovering}：没有进行中的，最近 7 天几起，风险都已回落，其中几起还在恢复观察（不说「都已恢复」）
+	CodeIncidentsCalmRecovering = "incidents.calm_recovering"
 	CodeIncidentsQuietWeek = "incidents.quiet_week" // {}：最近 7 天没有事件
 	CodeIncidentsMTTR      = "incidents.mttr"       // {count, mttrSeconds}：已恢复的几起、从开始到进入恢复观察的平均秒数
 	CodeIncidentsRecurring = "incidents.recurring"  // {name, count}：30 天内出事最多的主体（≥ 2 次才提）
@@ -168,6 +170,8 @@ const (
 	CodeBriefIngressStatus                = "brief.ingress_status"        // {healthy, total, span}：按目标窗口（span，各入口不同时为 mixed）判得出的入口里几个达标
 	CodeBriefRecentIncidents              = "brief.recent_incidents"      // {count}：最近 7 天几起（都已恢复）
 	CodeBriefRecentIncidentsLost          = "brief.recent_incidents_lost" // {count, lost}：最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
+	// CodeBriefRecentIncidentsRecovering {count, recovering}：最近 7 天几起，风险都已回落，其中几起还在恢复观察
+	CodeBriefRecentIncidentsRecovering = "brief.recent_incidents_recovering"
 	CodeBriefQuietWeek                    = "brief.quiet_week"            // {}
 	CodeBriefTightestNode                 = "brief.tightest_node"         // {node, pct}：内存用得最多的节点
 	// 总览四个数下面那句
@@ -453,11 +457,11 @@ func AllCodes() []string {
 		CodeMapTrouble, CodeMapOK, CodeMapCallsFailing, CodeMapEntriesOverTarget, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
-		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsCalmLost, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,
+		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsCalmLost, CodeIncidentsCalmRecovering, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,
 		CodeBriefIncidentRoot, CodeBriefIncidentSignal, CodeBriefIncidentPlain, CodeBriefIncidentGroup, CodeBriefIncidentCoGroup, CodeBriefCalm, CodeBriefCalmPlain, CodeBriefCalmAnomalies, CodeBriefCalmIngress,
 		CodeBriefIncidentMembers, CodeBriefIncidentRestarts, CodeBriefIncidentMore, CodeBriefIncidentClearing, CodeBriefIngressStatus,
 		CodeBriefIncidentInvestigation, CodeBriefIncidentInvestigationEarlier, CodeBriefIncidentsUnknown,
-		CodeBriefRecentIncidents, CodeBriefRecentIncidentsLost, CodeBriefQuietWeek, CodeBriefTightestNode,
+		CodeBriefRecentIncidents, CodeBriefRecentIncidentsLost, CodeBriefRecentIncidentsRecovering, CodeBriefQuietWeek, CodeBriefTightestNode,
 		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData, CodeKPIRiskUp, CodeKPIRiskDown,
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,

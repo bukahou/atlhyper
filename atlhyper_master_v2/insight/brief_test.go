@@ -351,3 +351,22 @@ func TestBrief_IncidentClearing(t *testing.T) {
 		t.Errorf("没回落：%+v", b)
 	}
 }
+
+// 最近 7 天的事件里还有在恢复观察的：简报不说「都已恢复」
+func TestBrief_RecentIncidentsRecovering(t *testing.T) {
+	ov := &model.IncidentsOverview{Last7d: 86, MTTR: model.RecoveryBasis{Closed: 82, Recovering: 4}}
+	sig := &model.OverviewSignals{Tightest: &model.NodeUsage{Name: "node-a", MemPct: 50}}
+	b := briefOf(ov, nil, nil, &aiops.ClusterRisk{TotalEntities: 10}, sig, &model.SLOSummary{WindowDays: 7}, briefNow)
+	found := false
+	for _, p := range b.Body {
+		if p.Code == CodeBriefRecentIncidents {
+			t.Errorf("还有在观察的不说都已恢复：%+v", b.Body)
+		}
+		if p.Code == CodeBriefRecentIncidentsRecovering && p.Params["count"] == 86 && p.Params["recovering"] == 4 {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("正文：%+v", b.Body)
+	}
+}

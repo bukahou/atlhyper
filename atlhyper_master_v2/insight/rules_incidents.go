@@ -41,6 +41,10 @@ func incidentsInsight(o *model.IncidentsOverview) *model.Insight {
 		// 有失联关闭的：不说「都已恢复」（关闭不等于恢复，aiops.ClosedLost）
 		out.Headline = model.NewPhrase(CodeIncidentsCalmLost, map[string]any{"count": o.Last7d, "lost": o.MTTR.Lost})
 		out.Detail = mttrLine(o)
+	case o.MTTR.Recovering > 0:
+		// 有还在恢复观察的：风险回落了，但观察期没满，不说「都已恢复」
+		out.Headline = model.NewPhrase(CodeIncidentsCalmRecovering, map[string]any{"count": o.Last7d, "recovering": o.MTTR.Recovering})
+		out.Detail = mttrLine(o)
 	default:
 		out.Headline = model.NewPhrase(CodeIncidentsCalm, map[string]any{"count": o.Last7d})
 		out.Detail = mttrLine(o)

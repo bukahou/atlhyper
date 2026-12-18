@@ -14,8 +14,13 @@ func TestIncidentsInsight(t *testing.T) {
 	}
 	calm := incidentsInsight(&model.IncidentsOverview{Last7d: 6, MTTRSeconds: &mttr, MTTR: model.RecoveryBasis{Closed: 2, Recovering: 3}, Recurring: []model.SubjectCount{{Name: "x", Count: 1}}})
 	// 平均恢复时间带上算了几起（已关闭的 + 恢复观察中的）
-	if calm.Headline.Code != CodeIncidentsCalm || calm.Tone != model.ToneOK || len(calm.Detail) != 1 || calm.Detail[0].Params["mttrSeconds"] != 540.0 || calm.Detail[0].Params["count"] != 5 {
+	// 还有 3 起在恢复观察：不说「都已恢复」，说风险都已回落、几起还在观察
+	if calm.Headline.Code != CodeIncidentsCalmRecovering || calm.Headline.Params["recovering"] != 3 || calm.Tone != model.ToneOK || len(calm.Detail) != 1 || calm.Detail[0].Params["mttrSeconds"] != 540.0 || calm.Detail[0].Params["count"] != 5 {
 		t.Errorf("没有进行中的（只出现一次的不提）：%+v", calm)
+	}
+	// 对照：都已关闭（观察期满）时照旧说都已恢复
+	if closed := incidentsInsight(&model.IncidentsOverview{Last7d: 2, MTTRSeconds: &mttr, MTTR: model.RecoveryBasis{Closed: 2}}); closed.Headline.Code != CodeIncidentsCalm {
+		t.Errorf("都已关闭：%+v", closed.Headline)
 	}
 	if quiet := incidentsInsight(&model.IncidentsOverview{}); quiet.Headline.Code != CodeIncidentsQuietWeek {
 		t.Errorf("7 天没有事件：%+v", quiet)

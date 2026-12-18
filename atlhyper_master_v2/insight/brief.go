@@ -193,7 +193,7 @@ func unknownBrief(out *model.OverviewBrief, sig *model.OverviewSignals) {
 	out.Since = nil
 	body := []model.Phrase{}
 	for _, p := range out.Body {
-		if p.Code != CodeBriefQuietWeek && p.Code != CodeBriefRecentIncidents {
+		if p.Code != CodeBriefQuietWeek && p.Code != CodeBriefRecentIncidents && p.Code != CodeBriefRecentIncidentsRecovering {
 			body = append(body, p)
 		}
 	}
@@ -277,6 +277,9 @@ func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiop
 		case ov.Last7d > 0 && ov.MTTR.Lost > 0:
 			// 有失联关闭的：不说「都已恢复」（关闭不等于恢复，aiops.ClosedLost）
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefRecentIncidentsLost, map[string]any{"count": ov.Last7d, "lost": ov.MTTR.Lost}))
+		case ov.Last7d > 0 && ov.MTTR.Recovering > 0:
+			// 有还在恢复观察的：风险回落了，但观察期没满，不说「都已恢复」
+			out.Body = append(out.Body, model.NewPhrase(CodeBriefRecentIncidentsRecovering, map[string]any{"count": ov.Last7d, "recovering": ov.MTTR.Recovering}))
 		case ov.Last7d > 0:
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefRecentIncidents, map[string]any{"count": ov.Last7d}))
 		default:

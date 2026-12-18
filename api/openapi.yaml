@@ -20279,6 +20279,7 @@ components:
       - incidents.active
       - incidents.calm
       - incidents.calm_lost
+      - incidents.calm_recovering
       - incidents.quiet_week
       - incidents.mttr
       - incidents.recurring
@@ -20310,6 +20311,7 @@ components:
       - brief.quiet_week
       - brief.recent_incidents
       - brief.recent_incidents_lost
+      - brief.recent_incidents_recovering
       - brief.tightest_node
       - kpi.down
       - kpi.no_data
