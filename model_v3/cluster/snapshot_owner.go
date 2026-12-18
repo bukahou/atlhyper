@@ -45,7 +45,8 @@ func (s *ClusterSnapshot) ResolveService(namespace, name string) ServiceTarget {
 }
 
 // ResolveServiceEnv 一个服务按对应规则认到的 Pod 与工作负载。服务的身份是（命名空间，服务名，环境），K8s 落点另取自数据带的
-// k8s.*（服务清单里这个服务的行；env 为 nil 时看全部环境的行，几行的落点不一致时不用）；K8s 对象只在落点的 K8s 命名空间里找，
+// k8s.*（服务清单里这个服务的行；env 为 nil 时看全部环境的行，几行的落点不一致时不用；服务闲着时按记下的对应与见过的服务环境，
+// 见 placementOf）；K8s 对象只在落点的 K8s 命名空间里找（落点只来自见过的服务环境、那里已没有它的对象时不用这个落点），
 // 数据没带 K8s 命名空间时按服务的命名空间（OTel 的 K8s 属性说明：应用没另设时 service.namespace 默认取 k8s.namespace.name）。依次：
 //  1. 数据带的 Pod（k8s.pod.name）：按 Pod 的所有者认工作负载（Deployment / StatefulSet / DaemonSet），最准；
 //  2. 数据带的工作负载名（k8s.deployment.name、k8s.statefulset.name、k8s.daemonset.name，或 Agent 与主控记下的 Deployment）；
@@ -57,6 +58,16 @@ func (s *ClusterSnapshot) ResolveService(namespace, name string) ServiceTarget {
 // 服务列表、依赖图、服务详情、运行时、剖析、错误、代码改动都按这一个规则认，不另写按同名找
 func (s *ClusterSnapshot) ResolveServiceEnv(namespace, name string, env *string) ServiceTarget {
 	p := s.placementOf(namespace, name, env)
+	t := s.resolveAt(p, namespace, name)
+	if p.known && t.K8sNamespace == "" {
+		// 记下的 K8s 命名空间里已经没有这个服务的对象：不用这个落点，与没记下时一样按服务的命名空间认
+		return s.resolveAt(servicePlacement{}, namespace, name)
+	}
+	return t
+}
+
+// resolveAt 按落点 p 认（规则见 ResolveServiceEnv）
+func (s *ClusterSnapshot) resolveAt(p servicePlacement, namespace, name string) ServiceTarget {
 	k8sNs := p.k8sNamespace
 	if k8sNs == "" {
 		k8sNs = namespace
@@ -102,10 +113,13 @@ type servicePlacement struct {
 	k8sNamespace string
 	pod          string
 	workloads    [][2]string
+	// known K8s 命名空间取自主控记下的见过的服务环境（服务闲着、服务清单与工作负载对应都没有它时）
+	known bool
 }
 
 // placementOf 服务清单里这个服务的行带的落点（env 为 nil 时看全部环境的行：几行的 K8s 命名空间不一致时都不认）；
-// 行里没标工作负载时用 Agent 与主控记下的 Deployment（服务闲下来、不在最近的服务列表里时）
+// 行里没标工作负载时用 Agent 与主控记下的 Deployment（服务闲下来、不在最近的服务列表里时）；
+// 服务清单与记下的对应都没有它时，用主控记下的见过的服务环境里的 K8s 命名空间（knownPlacement）
 func (s *ClusterSnapshot) placementOf(namespace, name string, env *string) servicePlacement {
 	var p servicePlacement
 	if s.OTel == nil {
@@ -122,12 +136,13 @@ func (s *ClusterSnapshot) placementOf(namespace, name string, env *string) servi
 		}
 		p.workloads = append(p.workloads, [2]string{kind, w})
 	}
-	conflict := false
+	conflict, listed := false, false
 	for i := range s.OTel.APMServices {
 		a := &s.OTel.APMServices[i]
 		if a.Namespace != namespace || a.Name != name || (env != nil && a.Environment != *env) {
 			continue
 		}
+		listed = true
 		if a.K8sNamespace != "" {
 			if p.k8sNamespace != "" && p.k8sNamespace != a.K8sNamespace {
 				conflict = true
@@ -160,7 +175,46 @@ func (s *ClusterSnapshot) placementOf(namespace, name string, env *string) servi
 	if p.k8sNamespace == "" && !conflict && ns != namespace {
 		p.k8sNamespace = ns
 	}
+	// 服务清单与工作负载对应都没有它（闲着、采集器没标工作负载）：按主控记下的见过的服务环境里的 K8s 命名空间
+	if !listed && len(rows) == 0 && !conflict {
+		if k := s.knownPlacement(namespace, name, env); k != "" && k != namespace {
+			p.k8sNamespace, p.known = k, true
+		}
+	}
 	return p
+}
+
+// knownPlacement 主控记下的、最近 7 天见过的服务环境里这个服务的 K8s 命名空间：env 为 nil 时看全部行，给了环境时先认那个环境的行、
+// 没有再认不带环境的（应用报环境之前记下的）；不带 K8s 命名空间的行（旧版 Agent、只见过每分钟曲线）不算；几行不一致时不认（空串）
+func (s *ClusterSnapshot) knownPlacement(namespace, name string, env *string) string {
+	var exact, legacy []string
+	for i := range s.OTel.KnownServiceEnvs {
+		k := &s.OTel.KnownServiceEnvs[i]
+		if k.Namespace != namespace || k.Name != name || k.K8sNamespace == "" {
+			continue
+		}
+		if !s.FetchedAt.IsZero() && s.FetchedAt.Sub(k.LastSeen) > apm.ServiceWorkloadWindow {
+			continue // 超过 7 天没见过的不算（主控那边也是这个长度就忘）
+		}
+		switch {
+		case env == nil || k.Environment == *env:
+			exact = append(exact, k.K8sNamespace)
+		case k.Environment == "":
+			legacy = append(legacy, k.K8sNamespace)
+		}
+	}
+	rows := exact
+	if len(rows) == 0 {
+		rows = legacy
+	}
+	ns := ""
+	for _, r := range rows {
+		if ns != "" && ns != r {
+			return ""
+		}
+		ns = r
+	}
+	return ns
 }
 
 // recordedWorkloads Agent 与主控记下的这个服务的对应：env 为 nil 时全部行；给了环境时那个环境的行，没有时不带环境的行
@@ -235,6 +289,28 @@ func (s *ClusterSnapshot) TracedServiceNames() map[string]TracedIdentity {
 		}
 	}
 	return out
+}
+
+// TracedServiceNamesWithoutKnownPlacement 同 TracedServiceNames，但闲下来的服务不按主控记下的见过的服务环境里的 K8s 命名空间认落点
+// （只按服务清单与工作负载对应带的）。AIOps 引擎据此认出哪些合并只是因为读了记下的落点才有的
+func (s *ClusterSnapshot) TracedServiceNamesWithoutKnownPlacement() map[string]TracedIdentity {
+	return s.withoutKnownPlacement().TracedServiceNames()
+}
+
+// withoutKnownPlacement 见过的服务环境去掉 K8s 命名空间的一份浅拷贝（不改 s）；没有见过的服务环境时就是 s
+func (s *ClusterSnapshot) withoutKnownPlacement() *ClusterSnapshot {
+	if s.OTel == nil || len(s.OTel.KnownServiceEnvs) == 0 {
+		return s
+	}
+	otel := *s.OTel
+	otel.KnownServiceEnvs = make([]apm.KnownServiceEnv, len(s.OTel.KnownServiceEnvs))
+	for i, k := range s.OTel.KnownServiceEnvs {
+		k.K8sNamespace = ""
+		otel.KnownServiceEnvs[i] = k
+	}
+	cp := *s
+	cp.OTel = &otel
+	return &cp
 }
 
 // tracedPlacement 一个链路服务按对应规则落在哪：K8s 命名空间（认不出时按服务的命名空间）与工作负载（类型/名字，认不出为空）
