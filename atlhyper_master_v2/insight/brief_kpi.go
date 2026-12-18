@@ -92,6 +92,9 @@ func trendNote(series []*float64) model.Phrase {
 	if all == nil || recent == nil || *all == 0 {
 		return model.NewPhrase(CodeKPISteady, nil)
 	}
+	if *recent == 0 {
+		return model.NewPhrase(CodeKPIZeroNow, map[string]any{"minutes": kpiRecentMinutes})
+	}
 	change := (*recent - *all) / *all * 100
 	switch {
 	case change >= kpiChangePct:

@@ -102,7 +102,9 @@ const (
 	CodeServiceOK           = "service.ok"             // {p95Ms}
 	CodeServiceUnknown      = "service.unknown"        // {p95Ms}
 	CodeServiceUntraced     = "service.untraced"       // 没有链路数据
-	CodeServiceTimeIn       = "service.time_in"        // {callee, pct}
+	CodeServiceTimeIn       = "service.time_in"        // {callee, pct}：占比过半（timeInPhrase），时间主要花在调用它上
+	// CodeServiceTimeInMinor {callee, pct}：下游里花时间最多的是它，但不过半（不说「主要」）
+	CodeServiceTimeInMinor = "service.time_in_minor"
 	CodeServicePodsNotReady = "service.pods_not_ready" // {ready, total}
 	CodeServiceSlowestOp    = "service.slowest_op"     // {operation, p95Ms}
 	CodeServiceVsUsual      = "service.vs_usual"       // {times, usualMs}：引擎判出 P99 异常，现在是平时的几倍
@@ -178,6 +180,8 @@ const (
 	CodeKPISteady   = "kpi.steady"    // {}
 	CodeKPIUp       = "kpi.up"        // {pct}：最近 5 分钟比 1 小时平均高多少
 	CodeKPIDown     = "kpi.down"      // {pct}
+	// CodeKPIZeroNow {minutes}：最近 minutes 分钟降到 0（1 小时平均不是 0；不说「低 100%」）
+	CodeKPIZeroNow = "kpi.zero_now"
 	CodeKPIPulledBy = "kpi.pulled_by" // {service}：P95 被哪个入口拉高
 	CodeKPIRiskTop  = "kpi.risk_top"  // {name}：风险最高的实体
 	CodeKPINoData   = "kpi.no_data"   // {}
@@ -452,7 +456,7 @@ func AllCodes() []string {
 		CodeResourceJobSlow, CodeResourceJobNearIncident, CodeResourceCronJobOK, CodeResourceCronJobLastFailed, CodeResourceCronJobSuspended, CodeResourceStatus, CodeResourceMemoryLimit,
 		CodeResourceLastExit, CodeResourceBadPod,
 		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
-		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceTimeIn, CodeServicePodsNotReady, CodeServiceSlowestOp,
+		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceTimeIn, CodeServiceTimeInMinor, CodeServicePodsNotReady, CodeServiceSlowestOp,
 		CodeServiceVsUsual, CodeServiceCPUTight, CodeServiceMemoryTight, CodeServiceUsageOK, CodeServiceCPUOK, CodeServiceMemoryOK,
 		CodeMapTrouble, CodeMapOK, CodeMapCallsFailing, CodeMapEntriesOverTarget, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
@@ -462,7 +466,7 @@ func AllCodes() []string {
 		CodeBriefIncidentMembers, CodeBriefIncidentRestarts, CodeBriefIncidentMore, CodeBriefIncidentClearing, CodeBriefIngressStatus,
 		CodeBriefIncidentInvestigation, CodeBriefIncidentInvestigationEarlier, CodeBriefIncidentsUnknown,
 		CodeBriefRecentIncidents, CodeBriefRecentIncidentsLost, CodeBriefRecentIncidentsRecovering, CodeBriefQuietWeek, CodeBriefTightestNode,
-		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData, CodeKPIRiskUp, CodeKPIRiskDown,
+		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIZeroNow, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData, CodeKPIRiskUp, CodeKPIRiskDown,
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,

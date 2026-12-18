@@ -20313,6 +20313,7 @@ components:
       - service.unknown
       - service.untraced
       - service.time_in
+      - service.time_in_minor
       - service.pods_not_ready
       - service.slowest_op
       - service.vs_usual
@@ -20380,6 +20381,7 @@ components:
       - brief.recent_incidents_recovering
       - brief.tightest_node
       - kpi.down
+      - kpi.zero_now
       - kpi.no_data
       - kpi.pulled_by
       - kpi.risk_top

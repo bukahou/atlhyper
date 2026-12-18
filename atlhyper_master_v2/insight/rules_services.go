@@ -125,8 +125,10 @@ func serviceInsight(d *model.ServiceDetailView) *model.Insight {
 	if p, ok := vsUsual(d.Abnormal); ok {
 		out.Detail = append(out.Detail, p)
 	}
-	if len(d.Callees) > 0 && d.Callees[0].TimeSharePct >= 1 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeServiceTimeIn, map[string]any{"callee": d.Callees[0].Name, "pct": d.Callees[0].TimeSharePct}))
+	if len(d.Callees) > 0 {
+		if p, ok := timeInPhrase(d.Callees[0].Name, d.Callees[0].TimeSharePct); ok {
+			out.Detail = append(out.Detail, p)
+		}
 	}
 	usage, tight := usagePhrases(d.Usage, st.Code == model.ServiceSlow || st.Code == model.ServiceAffected)
 	out.Detail = append(out.Detail, usage...)
