@@ -21,7 +21,7 @@ type Props = { clusterId: string; filter: KindFilter };
 
 const NAME = { key: "name", width: "minmax(150px,1.3fr)" } as const;
 const NS = { key: "namespace", width: "120px" } as const;
-const mono = (v: string) => <span className="mono">{v || "—"}</span>;
+const mono = (v: string) => <span className="mono clip" title={v || undefined}>{v || "—"}</span>;
 const mut = (v: string) => <span className="mut2">{v}</span>;
 
 function useText() {
