@@ -83,6 +83,8 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                         ? d.timelineConditionMatchedHidden
                         : x.kind === "condition_matched" && x.condition
                         ? fill(d.timelineConditionMatched, { condition: x.condition })
+                        : x.kind === "note" && x.reason === "unreadable"
+                        ? d.timelineUnreadable
                         : (d.timelineKind[x.kind] ?? d.timelineUnknownKind)}
                   {x.kind === "followed_by" && x.followedBy && (
                     <>

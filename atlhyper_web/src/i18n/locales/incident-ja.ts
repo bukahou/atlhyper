@@ -174,6 +174,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     investigation_failed: "調査が完了しなかった",
   },
   timelineUnknownKind: "その他の変化",
+  timelineUnreadable: "読み取れない記録が 1 件あります（内容は省略）",
   timelineConditionMatched: "アラート条件「{condition}」が該当し、このインシデントに合流",
   timelineConditionMatchedHidden: "設定済みのアラート条件が該当し、このインシデントに合流",
   timelineDetectorMatched: "組み込みの検出「{name}」（{host}）が該当し、このインシデントに合流",

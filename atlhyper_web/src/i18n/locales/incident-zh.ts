@@ -174,6 +174,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     investigation_failed: "调查没有完成",
   },
   timelineUnknownKind: "其他变化",
+  timelineUnreadable: "一条记录读不出来（内容已略去）",
   timelineConditionMatched: "告警条件「{condition}」命中，并入这起事件",
   timelineConditionMatchedHidden: "一条自定的告警条件命中，并入这起事件",
   timelineDetectorMatched: "自带检测「{name}」（{host}）命中，并入这起事件",

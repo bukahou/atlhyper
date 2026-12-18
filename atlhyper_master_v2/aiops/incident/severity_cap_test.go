@@ -52,7 +52,7 @@ func TestApplyTransition_SeverityCappedOncePerIncident(t *testing.T) {
 // 读不出来的详情按原文给（不丢）
 func TestBuildTimelineView_SeverityCappedUnreadable(t *testing.T) {
 	view := BuildTimelineView([]*aiops.IncidentTimeline{entry(0, aiops.TimelineSeverityCapped, "不是 JSON")})
-	if len(view) != 1 || view[0].Kind != aiops.TimelineItemNote || view[0].Cap != nil || view[0].Detail != "不是 JSON" {
+	if len(view) != 1 || view[0].Kind != aiops.TimelineItemNote || view[0].Cap != nil || view[0].Detail != "" || view[0].Reason != TimelineReasonUnreadable {
 		t.Fatalf("%+v", view)
 	}
 }

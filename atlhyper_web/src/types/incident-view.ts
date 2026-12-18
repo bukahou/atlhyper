@@ -150,7 +150,7 @@ export interface IncidentTimelineItem {
   firstAt?: string | null;
   /** anomaly：合并范围的末条时刻 */
   lastAt?: string | null;
-  /** recovery_started：subject_deleted = 对象已删除（不是风险回落） */
+  /** recovery_started：subject_deleted = 对象已删除（不是风险回落）；note：unreadable = 这一条结构化记录读不出来（不给原文） */
   reason?: string | null;
   /** claimed / handed_off / released：谁做的 */
   actor?: string | null;

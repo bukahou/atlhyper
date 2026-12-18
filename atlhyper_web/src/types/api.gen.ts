@@ -4943,7 +4943,9 @@ export interface components {
             count?: number;
             firstAt?: string | null;
             lastAt?: string | null;
+            /** @description note：旧版本写下的纯文字记录的原文；结构化的记录读不出来时为空（见 reason） */
             detail?: string;
+            /** @description recovery_started：subject_deleted = 对象已删除（不是风险回落）；note：unreadable = 这一条结构化记录在库里读不出来（不给原文） */
             reason?: string;
             actor?: string;
             target?: string;

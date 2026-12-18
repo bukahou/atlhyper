@@ -273,8 +273,8 @@ func TestBuildTimelineView_PlanSteps(t *testing.T) {
 	if succeeded.Kind != aiops.TimelinePlanSucceeded || succeeded.Plan == nil || succeeded.Plan.Code != "criteria_met" {
 		t.Errorf("达标：%+v %+v", succeeded, succeeded.Plan)
 	}
-	if broken.Kind != aiops.TimelineItemNote || broken.Detail != "不是 JSON" || broken.Plan != nil {
-		t.Errorf("读不出来的按原文：%+v", broken)
+	if broken.Kind != aiops.TimelineItemNote || broken.Detail != "" || broken.Reason != TimelineReasonUnreadable || broken.Plan != nil {
+		t.Errorf("读不出来的只给原因码、不带原文：%+v", broken)
 	}
 }
 

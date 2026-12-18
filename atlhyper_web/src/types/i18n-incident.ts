@@ -138,6 +138,8 @@ export interface IncidentDetailTranslations {
   timelineCollapse: string;
   timelineKind: Record<IncidentTimelineKind, string>;
   timelineUnknownKind: string;
+  /** note 且 reason = unreadable：这一条结构化记录读不出来（后端不给原文） */
+  timelineUnreadable: string;
   /** condition_matched：{condition} = 条件名 */
   timelineConditionMatched: string;
   /** condition_matched：看的人没有通知设置权限，条件名不给 */
