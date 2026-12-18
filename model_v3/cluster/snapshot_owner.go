@@ -516,6 +516,13 @@ func (s *ClusterSnapshot) hasWorkload(namespace, kind, name string) bool {
 	return false
 }
 
+// SelectedWorkloadKey K8s Service 选中的 Pod 同属的工作负载（「类型/名字」，与 ServiceTarget.WorkloadKey 同一写法），只看 K8s：
+// 同命名空间、标签满足选择器的 Pod（PodsSelectedBy）的所有者。没有选择器、没选中 Pod、Pod 不全属于一个工作负载时为空串
+func (s *ClusterSnapshot) SelectedWorkloadKey(svc *Service) string {
+	kind, name := s.commonOwner(s.PodsSelectedBy(svc.Summary.Namespace, svc.Selector))
+	return ServiceTarget{Kind: kind, Workload: name}.WorkloadKey()
+}
+
 // commonOwner 这些 Pod 同属的工作负载（ReplicaSet 换成它的 Deployment）；不全相同或认不出时为空
 func (s *ClusterSnapshot) commonOwner(pods []*Pod) (kind, name string) {
 	for i, p := range pods {

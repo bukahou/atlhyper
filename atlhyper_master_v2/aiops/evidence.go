@@ -35,6 +35,9 @@ type LowTrafficEvidence struct {
 // MetricAPMHighErrorRate 服务错误率超过确定性门槛（不看请求数）的那条信号
 const MetricAPMHighErrorRate = "apm_high_error_rate"
 
+// MetricAPMHighP99Latency 服务 P99 超过确定性门槛的那条信号
+const MetricAPMHighP99Latency = "apm_high_p99_latency"
+
 // IsLowTrafficService 服务这一行是不是低流量：窗口里有请求、但不到 MinServiceRequests 个（错误率与 P99 不进统计的那一档）。
 // 不知道请求数（旧版 Agent 不带次数）的不算
 func IsLowTrafficService(row apm.APMService) bool {
@@ -42,12 +45,12 @@ func IsLowTrafficService(row apm.APMService) bool {
 }
 
 // IsLowTrafficFailure 一条异常是不是「低流量服务的失败」：错误率超过确定性门槛，而这个服务窗口里的请求不到 MinServiceRequests 个。
-// lowTraffic 是这一轮低流量服务的实体键
+// lowTraffic 是这一轮低流量服务的实体键；按信号读自的服务（ReadingKey）认，换到别的实体上的照样认得出
 func IsLowTrafficFailure(a *AnomalyResult, lowTraffic map[string]apm.APMService) bool {
 	if a == nil || !a.IsAnomaly || a.MetricName != MetricAPMHighErrorRate {
 		return false
 	}
-	_, ok := lowTraffic[a.EntityKey]
+	_, ok := lowTraffic[a.ReadingKey()]
 	return ok
 }
 
@@ -102,7 +105,7 @@ var metricSources = map[string]EvidenceSource{
 	"apm_error_rate":         SourceAPMServices,
 	MetricAPMP99Latency:      SourceAPMServices,
 	MetricAPMHighErrorRate:   SourceAPMServices,
-	"apm_high_p99_latency":   SourceAPMServices,
+	MetricAPMHighP99Latency:  SourceAPMServices,
 	MetricRuntimeGoroutines:  SourceRuntime,
 	MetricRuntimeHeapBytes:   SourceRuntime,
 	"db_pool_saturated":      SourceRuntime,

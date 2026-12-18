@@ -18,11 +18,14 @@ var signalCategory = map[string]string{
 	"job_failed":           "Job 失败",
 }
 
-// DescribeAnomaly 把一条异常渲染为一行文本；有附注时接在后面
+// DescribeAnomaly 把一条异常渲染为一行文本；有附注时接在后面；从链路里另一个名字换过来的写明读自哪个服务
 func DescribeAnomaly(a *AnomalyResult) string {
 	text := describeAnomalyBody(a)
 	if a.Note != "" {
 		text += "；" + a.Note
+	}
+	if a.SourceKey != "" && a.SourceKey != a.EntityKey {
+		text += "；读自链路服务 " + a.SourceKey
 	}
 	return text
 }

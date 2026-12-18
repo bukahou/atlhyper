@@ -17,6 +17,14 @@ import (
 // names：K8s Service 名与链路里的服务名不同时，K8s Service 的边（选中的 Pod、Ingress 对象与入口转给它）挂到链路名的实体上，
 // 一个服务只有一个实体；nil 时每个 K8s Service 按自己的名字成实体
 func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cluster.OTelSnapshot, names aiops.ServiceEntityNames) *aiops.DependencyGraph {
+	g, _ := BuildWithTargets(clusterID, snap, otel, names, nil)
+	return g
+}
+
+// BuildWithTargets 同 BuildFromSnapshot，另给出这一轮的「服务键 → 评分目标」（ServiceTargets）：链路里的服务自己不在图上、
+// 按对应规则唯一归到图上某个 K8s Service 的服务实体时，它的调用边已经换到那个实体上，确定性信号由调用方按同一张表换过去。
+// keepOwn 为真的服务键这一轮不换（它自己的键上还有没结束的事件）；nil = 都可以换
+func BuildWithTargets(clusterID string, snap *cluster.ClusterSnapshot, otel *cluster.OTelSnapshot, names aiops.ServiceEntityNames, keepOwn func(serviceKey string) bool) (*aiops.DependencyGraph, ServiceTargets) {
 	g := aiops.NewDependencyGraph(clusterID)
 	// 服务实体键带环境（aiops.ServiceID）：只知道命名空间与服务名的来源（K8s Service、入口、日志）按这一轮服务清单认环境
 	keys := serviceKeyIndex(otel)
@@ -96,21 +104,19 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 	}
 
 	// 5. 有链路数据的服务（服务清单）与日志里有错误的服务都是服务实体：没有调用边、集群里也没有对应 K8s Service 的服务照样在图上，
-	// 它的异常（与服务指标同一拼法：命名空间 + 服务名）才评得到分。先认链路里的，再认只靠错误日志露面的
+	// 它的异常（与服务指标同一拼法：命名空间 + 服务名）才评得到分。先认链路里的（自己不在图上的按 serviceRouter.targetOf 并到
+	// K8s Service 的实体上，并不上的各成实体），再认只靠错误日志露面的
+	router := newServiceRouter(g, snap, names, keys, keepOwn)
 	if otel != nil {
-		addServiceEntities(g, snap, tracedServiceRefs(otel.APMServices))
+		router.addTracedServices(tracedServiceRefs(otel.APMServices))
 		if otel.LogsSummary != nil {
 			addServiceEntities(g, snap, loggedServiceRefs(otel.LogsSummary.ServiceErrors, keys))
 		}
 	}
 
-	// 6. Service → Service (calls，来自合成的调用边 callgraph，去重；规则见 ServiceCalls)
+	// 6. Service → Service (calls，来自合成的调用边 callgraph，去重；规则见 ServiceCalls)：两端按第 5 步同一个对应换到目标上
 	if otel != nil {
-		for _, call := range ServiceCalls(snap, otel.APMTopology, keys) {
-			g.AddNode(call.From, "service", entityNamespace(call.FromNamespace), call.FromName, nil)
-			g.AddNode(call.To, "service", entityNamespace(call.ToNamespace), call.ToName, nil)
-			g.AddEdge(call.From, call.To, "calls", 1.0)
-		}
+		router.addCalls(ServiceCalls(snap, otel.APMTopology, keys))
 	}
 
 	// 7. 虚拟实体：logs/global（OTel 日志聚合节点）
@@ -131,7 +137,7 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 	}
 
 	g.RebuildIndex()
-	return g
+	return g, router.routed
 }
 
 // serviceRef 一个服务（命名空间 + 服务名 + 环境，命名空间与 APM 服务同一取法）
@@ -160,9 +166,9 @@ func loggedServiceRefs(counts []logmodel.ServiceErrorCount, keys *aiops.ServiceK
 	return out
 }
 
-// addServiceEntities 把还不在图上的服务加成服务实体。按服务名对应规则（cluster.ClusterSnapshot.ResolveService）
-// 与某个 K8s Service 认到同一个工作负载的，那个 K8s Service 已有实体（第 2 步，按链路名合并过），不另成节点：
-// 一个服务只有一个实体，不会因为链路或日志里有两个名字（如改名前后）开两起事件
+// addServiceEntities 把只靠错误日志露面、还不在图上的服务加成服务实体（链路里的服务走 serviceRouter.addTracedServices）。
+// 按服务名对应规则（cluster.ClusterSnapshot.ResolveService）与某个 K8s Service 认到同一个工作负载的，那个 K8s Service 已有实体
+// （第 2 步，按链路名合并过），不另成节点：日志里的另一个名字（如改名前后）不另开一起事件
 func addServiceEntities(g *aiops.DependencyGraph, snap *cluster.ClusterSnapshot, services []serviceRef) {
 	var k8sWorkloads map[string]bool // 「命名空间|工作负载」→ 有 K8s Service 认到它；用到时才算
 	for _, svc := range services {

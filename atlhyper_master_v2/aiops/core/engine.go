@@ -152,8 +152,8 @@ func (e *engine) OnSnapshot(clusterID string) {
 		e.serviceMerges.observe(clusterID, names)
 	}
 
-	// 1. 构建并更新依赖图
-	graph := correlator.BuildFromSnapshot(clusterID, snap, otel, names)
+	// 1. 构建并更新依赖图（同时认定链路服务的评分目标，确定性信号按同一张表换过去）
+	graph, targets := correlator.BuildWithTargets(clusterID, snap, otel, names, e.keepOwnServiceKeys(clusterID))
 	e.corr.Update(clusterID, graph)
 
 	// 持久化图快照（异步，不阻塞主流程；拓扑没变不写）
@@ -200,6 +200,11 @@ func (e *engine) OnSnapshot(clusterID string) {
 	// Enhanced: OTel 确定性异常（APM 高错误率/高延迟、日志错误尖峰）
 	// otel==nil 时函数内部直接 return nil，不影响 Basic 层
 	otelDeterministic := baseline.ExtractOTelDeterministicAnomalies(otel)
+	// 链路里另一个名字的服务信号换到它归属的实体上；换过的这一轮状态机按原来的服务键过滤后重新取同一指标的最高分（roundEvidence）
+	var rerank []*aiops.AnomalyResult
+	if routeServiceSignals(targets, otelDeterministic) > 0 {
+		rerank = otelDeterministic
+	}
 	deterministicResults = append(deterministicResults, otelDeterministic...)
 	results = mergeAnomalyResults(results, deterministicResults)
 	// 正在被删除的 Pod：没就绪 / 不在运行的原因写成正在被删除（异常照报）
@@ -234,7 +239,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 
 		// 4. 状态机评估（以主体为单位）；出事的节点直接给风险（不经评分，免得传给节点上所有的 Pod）
 		if e.sm != nil {
-			ev := e.roundEvidence(clusterID, snap, graph, results)
+			ev := e.roundEvidence(clusterID, snap, graph, results, rerank)
 			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), ev, e.observeNodeDowns(clusterID, snap, time.Now()))
 		}
 	}
