@@ -255,10 +255,13 @@ type CausalTreeNode struct {
 
 // PropagationPath 风险传播路径
 type PropagationPath struct {
-	From         string  `json:"from"`
-	To           string  `json:"to"`
-	EdgeType     string  `json:"edgeType"`
-	Contribution float64 `json:"contribution"`
+	From     string `json:"from"`
+	To       string `json:"to"`
+	EdgeType string `json:"edgeType"`
+	// Contribution 这条依赖让 To 的风险分多出的部分（与评分同一个算法：To 的最终分减自身分，按各依赖的加权项占比分到各条；
+	// 自身分高过传播项时为 0）。DependencyRisk 依赖（From）本身的最终风险分
+	Contribution   float64 `json:"contribution"`
+	DependencyRisk float64 `json:"dependencyRisk"`
 }
 
 // RiskLevel 从 R_final 映射到风险等级

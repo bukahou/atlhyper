@@ -158,9 +158,11 @@ func describeEntityRisk(detail *aiops.EntityRiskDetail) string {
 		}
 	}
 	if len(detail.Propagation) > 0 {
-		b.WriteString("风险从哪传过来：\n")
+		// 「让风险分高了多少」是评分算出来的净增加（各条之和 = 最终分 − 自身分），⛔ 不是依赖的分乘边权
+		b.WriteString("风险从哪传过来（依赖本身的风险分，以及它让这一方的风险分高了多少）：\n")
 		for _, p := range detail.Propagation {
-			fmt.Fprintf(&b, "- %s → %s（关系：%s），贡献 %.2f\n", aiops.DescribeEntity(p.From), aiops.DescribeEntity(p.To), aiops.EdgeLabel(p.EdgeType), p.Contribution)
+			fmt.Fprintf(&b, "- %s → %s（关系：%s）：%s 的风险分 %.0f，让 %s 的风险分高了 %.1f\n", aiops.DescribeEntity(p.From), aiops.DescribeEntity(p.To),
+				aiops.EdgeLabel(p.EdgeType), aiops.DescribeEntity(p.From), math.Round(p.DependencyRisk*100), aiops.DescribeEntity(p.To), p.Contribution*100)
 		}
 	}
 	return strings.TrimRight(b.String(), "\n")

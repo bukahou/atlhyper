@@ -37,6 +37,8 @@ func Propagate(
 		// 获取该实体的下游依赖（adjacency: from -> [to...]）
 		deps := adjacency[entityKey]
 		var propagatedRisk float64
+		var mine []*aiops.PropagationPath // 这个实体的传播路径，贡献等最终分算出来再分
+		var terms []float64               // 各条路径的加权项（边权 × 依赖的分）
 		if len(deps) > 0 {
 			var totalWeight float64
 			for _, depKey := range deps {
@@ -61,12 +63,8 @@ func Propagate(
 							break
 						}
 					}
-					paths = append(paths, &aiops.PropagationPath{
-						From:         depKey,
-						To:           entityKey,
-						EdgeType:     edgeType,
-						Contribution: edgeWeight * r,
-					})
+					mine = append(mine, &aiops.PropagationPath{From: depKey, To: entityKey, EdgeType: edgeType, DependencyRisk: r})
+					terms = append(terms, edgeWeight*r)
 				}
 			}
 			if totalWeight > 0 {
@@ -83,6 +81,17 @@ func Propagate(
 		if final > 1.0 {
 			final = 1.0
 		}
+		// 贡献 = 传播让最终分多出的部分（最终分 − 自身分），按各条的加权项占比分；传播没生效（自身分更高）时都是 0
+		var termSum float64
+		for _, t := range terms {
+			termSum += t
+		}
+		for i, p := range mine {
+			if increase := final - rWeighted; increase > 0 && termSum > 0 {
+				p.Contribution = increase * terms[i] / termSum
+			}
+		}
+		paths = append(paths, mine...)
 		return final
 	}
 	readFinal := func(key string) float64 { return finalRisks[key] }
