@@ -747,7 +747,7 @@ func foldClientRows(rows []clientRow, nodeSet map[string]bool, ownNs map[string]
 			dbNodeSet[dbID] = true
 			successRate := 1 - errorRate
 			dbNodes = append(dbNodes, apm.TopologyNode{
-				Id: dbID, Name: dbID, Type: "database", RPS: rps,
+				Id: dbID, Name: apm.DatabaseNodeName(c.dbSystem, c.dbName), Type: "database", RPS: rps,
 				SuccessRate: roundTo(successRate, 4), P95Ms: roundTo(c.p95Ms, 2), P99Ms: roundTo(c.p99Ms, 2), Status: nodeStatus(successRate),
 			})
 		}
