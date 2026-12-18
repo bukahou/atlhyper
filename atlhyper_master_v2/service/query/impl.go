@@ -77,6 +77,8 @@ type OTelQuery struct {
 	store datahub.Store
 	// baselines 引擎的基线（节点详情的学习进度）；nil = 不给
 	baselines baselineReader
+	// logGaps 各集群日志平时最长的空档（日志新鲜度判断流用）；nil = 没学过，不判断流
+	logGaps LogGapReader
 }
 
 // baselineReader 读引擎里一个实体的基线（aiops.Engine 的一部分）
@@ -278,6 +280,7 @@ type QueryServiceDeps struct {
 	SLORepo      database.SLORepository          // 必需（Phase 2 新增）
 	AIOpsEngine  aiops.Engine                    // 可选，nil = AIOps 查询返回空
 	AIOpsAI      *enricher.Enricher              // 可选，nil = AI 增强禁用
+	LogGaps      LogGapReader                    // 可选，nil = 日志新鲜度不判断流
 	AdminRepos   AdminRepos                      // 必需（管理查询）
 	GitHubRepos  GitHubRepos                     // 必需（GitHub 集成）
 	UserRepo     database.UserRepository         // 必需（用户管理）
@@ -364,5 +367,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.startedAt = deps.About.StartedAt
 	q.AIOpsQuery.toolView = deps.AIToolView
 	q.AIOpsQuery.errorNames = deps.ErrorGroupNames
+	q.OTelQuery.logGaps = deps.LogGaps
 	return q
 }

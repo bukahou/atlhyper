@@ -9302,7 +9302,7 @@ components:
           $ref: '#/components/schemas/FreshnessResponse'
     FreshnessStatus:
       type: string
-      description: live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据；clock_skew 数据时刻比主控现在还晚一分钟以上（来源时钟异常，不算新鲜）；silent 只用于日志：超时但链路还在来（有请求，可能是日志管道断了，也可能是本来就少打日志）
+      description: live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据；clock_skew 数据时刻比主控现在还晚一分钟以上（来源时钟异常，不算新鲜）；silent 只用于日志：断流——超时、也超过这个集群日志平时（最近 24 小时）最长的空档，而链路还在来（有请求）；在平时的空档以内（本来就少打日志）、或主控启动后还没连续看满 24 小时时给 idle
       enum: [live, idle, stale, absent, clock_skew, silent]
     FreshnessResponse:
       type: object

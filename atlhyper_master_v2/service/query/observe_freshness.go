@@ -8,9 +8,15 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/loggap"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
+
+// LogGapReader 各集群日志平时最长的空档（loggap.Memory 满足）
+type LogGapReader interface {
+	UsualGap(clusterID string, now time.Time) loggap.Baseline
+}
 
 // 各信号的陈旧阈值。
 //
@@ -36,11 +42,16 @@ func (q *OTelQuery) GetSignalFreshness(ctx context.Context, clusterID string) (*
 	if err != nil {
 		return nil, err
 	}
-	return freshnessOf(snap, time.Now()), nil
+	now := time.Now()
+	var usual loggap.Baseline
+	if q.logGaps != nil {
+		usual = q.logGaps.UsualGap(clusterID, now)
+	}
+	return freshnessOf(snap, now, usual), nil
 }
 
-// freshnessOf 按一份快照判各信号到 now 为止的新鲜度（snap 为 nil = 还没有快照）
-func freshnessOf(snap *cluster.ClusterSnapshot, now time.Time) *model.FreshnessResponse {
+// freshnessOf 按一份快照判各信号到 now 为止的新鲜度（snap 为 nil = 还没有快照）；usual 是这个集群日志平时最长的空档
+func freshnessOf(snap *cluster.ClusterSnapshot, now time.Time, usual loggap.Baseline) *model.FreshnessResponse {
 	var otel *cluster.OTelSnapshot
 	if snap != nil {
 		otel = snap.OTel
@@ -77,7 +88,7 @@ func freshnessOf(snap *cluster.ClusterSnapshot, now time.Time) *model.FreshnessR
 		Signals: []model.SignalFreshnessItem{
 			metrics,
 			traces,
-			logsFreshness(f.LogsAt, now, collectorHealthy, traces.Status == model.FreshnessLive),
+			logsFreshness(f.LogsAt, now, collectorHealthy, traces.Status == model.FreshnessLive, usual),
 			buildFreshnessItem("slo", latestSLOTraffic(otel), now, eventStaleAfter, collectorHealthy),
 			k8s,
 		},
@@ -102,10 +113,11 @@ func latestSLOTraffic(otel *cluster.OTelSnapshot) time.Time {
 	return at
 }
 
-// logsFreshness 日志的新鲜度：超时而链路还在来（有请求）时不说成没有请求（idle），单列 silent；链路也停了才是 idle
-func logsFreshness(at, now time.Time, collectorHealthy, tracesLive bool) model.SignalFreshnessItem {
+// logsFreshness 日志的新鲜度：超时而链路还在来（有请求）时，比这个集群日志平时最长的空档（usual）还长才算断流（silent）；
+// 在平时的空档以内是本来就少，与链路也停了一样是 idle。还没学满一个窗口（主控刚启动）时不判断流，也是 idle
+func logsFreshness(at, now time.Time, collectorHealthy, tracesLive bool, usual loggap.Baseline) model.SignalFreshnessItem {
 	item := buildFreshnessItem("logs", at, now, eventStaleAfter, collectorHealthy)
-	if item.Status == model.FreshnessIdle && tracesLive {
+	if item.Status == model.FreshnessIdle && tracesLive && usual.Learned && now.Sub(at) > usual.MaxGap {
 		item.Status = model.FreshnessSilent
 	}
 	return item
