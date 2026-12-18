@@ -114,6 +114,7 @@ func buildItem(t probe.Target, latest *probe.HostLatest, buckets []probe.Bucket,
 		last := latest.Attempts[0]
 		it.Last = &model.ProbeLast{At: last.At, StatusCode: last.StatusCode, ErrorType: last.ErrorType, PhasesMs: latest.Phases, TotalMs: latest.TotalMs}
 		it.ConsecutiveFailures = consecutiveFailures(latest.Attempts, t.Expect)
+		it.LastFailure = lastFailure(latest.Attempts, t.Expect)
 		switch {
 		case it.ConsecutiveFailures == 0:
 			it.State = model.ProbeStateOK
@@ -176,4 +177,42 @@ func lastFailureAt(latest *probe.HostLatest, expect string) time.Time {
 // probeableHost 路由映射里的域名有通配的，不探测也不列
 func probeableHost(host string) bool {
 	return host != "" && !strings.Contains(host, "*")
+}
+
+// usualContentType 这个域名正常时的媒体类型：最近几次里（新 → 旧）第一次打得开、记下了回应头的那次；没有时为空串
+func usualContentType(attempts []probe.Attempt, expect string) string {
+	for _, a := range attempts {
+		if a.HeadersKnown && succeeded(a.StatusCode, a.ErrorType, expect) {
+			return a.ContentType
+		}
+	}
+	return ""
+}
+
+// responderOf 一次探测是谁回的；没收到回应或没记下回应头为 nil
+func responderOf(a probe.Attempt, usual string) *model.ProbeResponder {
+	if !a.HeadersKnown || a.StatusCode == 0 {
+		return nil
+	}
+	r := &model.ProbeResponder{Server: a.Server, ContentType: a.ContentType, UsualContentType: usual, ContentTypeMatch: model.ProbeContentTypeUnknown}
+	switch {
+	case usual == "":
+	case a.ContentType == usual:
+		r.ContentTypeMatch = model.ProbeContentTypeSame
+	default:
+		r.ContentTypeMatch = model.ProbeContentTypeDifferent
+	}
+	return r
+}
+
+// lastFailure 最近几次里最近一次没打开的；都打得开时为 nil
+func lastFailure(attempts []probe.Attempt, expect string) *model.ProbeFailure {
+	usual := usualContentType(attempts, expect)
+	for _, a := range attempts {
+		if succeeded(a.StatusCode, a.ErrorType, expect) {
+			continue
+		}
+		return &model.ProbeFailure{At: a.At, StatusCode: a.StatusCode, ErrorType: a.ErrorType, Responder: responderOf(a, usual)}
+	}
+	return nil
 }

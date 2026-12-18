@@ -22,6 +22,7 @@ import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
 import { ProbeConfigModal } from "./ProbeConfigModal";
+import { ProbeFailureNote } from "./ProbeFailureNote";
 
 const STATE_TONE: Record<string, Tone> = { ok: "ok", failing: "warn", down: "crit", unknown: "" };
 const TAG_TONE: Record<string, Tone> = { unreachable: "crit", failing: "warn", cert_expiring: "warn" };
@@ -52,7 +53,7 @@ export function ProbesCard() {
           </>
         )}
       </QueryBlock>
-      {picked && <ProbeSeriesChart host={picked} />}
+      {picked && <ProbeSeriesChart host={picked} failure={query.data?.items.find((it) => it.host === picked)?.lastFailure ?? null} />}
       <div className="chain-ft">
         <div className="legend">
           <span>
@@ -89,7 +90,7 @@ export function ProbesCard() {
 /** 顶栏的时间换成探测曲线认的几档（15 分钟没有单独一档，按 1 小时） */
 const SERIES_WINDOW: Record<string, string> = { "15m": "1h", "1h": "1h", "24h": "24h", "7d": "7d" };
 
-function ProbeSeriesChart({ host }: { host: string }) {
+function ProbeSeriesChart({ host, failure }: { host: string; failure: ProbeItem["lastFailure"] }) {
   const { t } = useI18n();
   const p = t.ui.slo.probes;
   const { clusterId } = useCurrentCluster();
@@ -104,6 +105,7 @@ function ProbeSeriesChart({ host }: { host: string }) {
       <QueryBlock query={query} requireCluster>
         {() => <TimeChart points={points} format={ms} label={p.seriesTitle.replace("{host}", host)} empty={p.noData} />}
       </QueryBlock>
+      <ProbeFailureNote failure={failure} />
     </ChartCard>
   );
 }

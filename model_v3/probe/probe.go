@@ -134,6 +134,11 @@ type Attempt struct {
 	Path       string `json:"path"`
 	StatusCode int    `json:"statusCode"` // 没收到回应为 0
 	ErrorType  string `json:"errorType"`  // 收到回应为空串
+	// HeadersKnown 这次记下了回应头（收到回应、且是改版后的 Agent 探测的）；为 false 时下面两项不知道，不是「回应里没有」。
+	// 改版前的 Agent 不带这三项（读出来为零值）；改版前的主控忽略它们
+	HeadersKnown bool   `json:"headersKnown,omitempty"`
+	Server       string `json:"server,omitempty"`      // 回应头 Server（截短）
+	ContentType  string `json:"contentType,omitempty"` // 回应的媒体类型（不含参数）
 }
 
 // HostLatest query_probes/latest 一个入口的最近情况

@@ -28,6 +28,10 @@ const (
 	ProbeAttrStatusClass = "http.status_class" // 如 "2xx"；没收到回应为空
 	ProbeAttrErrorType   = "error.type"        // 没收到回应的类别（model_v3/probe 的 Error* 常量）；收到回应为空
 	ProbeAttrCertTarget  = "tlscheck.target"   // 证书属于哪个域名
+	// 回应头（OpenTelemetry 语义约定 http.response.header.<名字>）：收到回应的那次才带这两项（回应里没有这个头时为空串），
+	// 没收到回应、或改版前的 Agent 发的不带 —— 读时据此分清「回应里没有」与「没记下」
+	ProbeAttrServer      = "http.response.header.server"       // Server 头，截短
+	ProbeAttrContentType = "http.response.header.content-type" // 媒体类型（不含参数），截短
 )
 
 // ProbeResourceCluster 资源属性：哪个集群的 Agent 发的（页面按集群看；SLO 扣除不分集群）。

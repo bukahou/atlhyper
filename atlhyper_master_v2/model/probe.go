@@ -82,6 +82,34 @@ type ProbeItem struct {
 	Last                *ProbeLast `json:"last"` // 没有探测过为 null
 	Cert                *ProbeCert `json:"cert"` // 没拿到证书为 null
 	Tag                 string     `json:"tag"`
+	// LastFailure 最近几次里最近一次没打开的（谁回的）；最近几次都打得开或没有探测过为 null
+	LastFailure *ProbeFailure `json:"lastFailure"`
+}
+
+// ProbeResponder 一次探测收到的回应是谁回的：回应头 Server（截短，回应里没有为空串）与媒体类型，
+// 媒体类型与这个域名正常时（最近一次打得开的那次）的比：ProbeContentType*
+type ProbeResponder struct {
+	Server           string `json:"server"`
+	ContentType      string `json:"contentType"`
+	ContentTypeMatch string `json:"contentTypeMatch"`
+	// UsualContentType 正常时的媒体类型；最近几次里没有打得开、记下了回应头的为空串
+	UsualContentType string `json:"usualContentType"`
+}
+
+// 这次回应的媒体类型与正常时比
+const (
+	ProbeContentTypeSame      = "same"      // 与正常时相同
+	ProbeContentTypeDifferent = "different" // 与正常时不同（多半不是应用自己回的）
+	ProbeContentTypeUnknown   = "unknown"   // 没有可比的（最近几次没有打得开的那次）
+)
+
+// ProbeFailure 最近一次没打开：时刻、状态码 / 错误类别，收到回应时是谁回的
+type ProbeFailure struct {
+	At         string `json:"at"`
+	StatusCode int    `json:"statusCode"` // 没收到回应为 0
+	ErrorType  string `json:"errorType"`  // 收到回应为空串
+	// Responder 收到回应且记下了回应头时给；没收到回应、或改版前的 Agent 探测的为 null（不知道）
+	Responder *ProbeResponder `json:"responder"`
 }
 
 // ProbeList GET /api/v2/probes
@@ -176,6 +204,8 @@ type ProbeAttemptView struct {
 	OK         bool
 	StatusCode int    // 没收到回应为 0
 	ErrorType  string // 收到回应为空串；否则 dns / connect / tls / timeout / other
+	// Responder 谁回的；没收到回应或没记下回应头为 nil
+	Responder *ProbeResponder
 }
 
 // ProbeHostEvidence 一个域名最近几次探测与证书（故障链外部一环的证据、AI 读探测结果用，不直接对外）
