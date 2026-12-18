@@ -1,8 +1,8 @@
 /**
  * 接入体检的取数：结果每 10 分钟更新一次，按「分钟」一档刷新。
  */
-import { queryOptions } from "@tanstack/react-query";
-import { getConformanceList, getServiceConformance } from "@/api/conformance";
+import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { getConformanceList, getServiceConformance, recheckServiceConformance } from "@/api/conformance";
 import { REFRESH } from "./refresh";
 import { conformanceKeys } from "./keys";
 
@@ -23,5 +23,25 @@ export function conformanceListQuery(clusterId: string) {
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,
     enabled: clusterId !== "",
+  });
+}
+
+export interface ConformanceRecheckTarget {
+  clusterId: string;
+  namespace: string;
+  name: string;
+  env?: string;
+}
+
+/**
+ * 立刻重查：成功后把结果放进这个服务的体检卡（与卡同一个键）。
+ * ⛔ 不在这里让卡重取：主控在 Agent 的下一份快照到之前读到的还是上一次自查的结果。
+ */
+export function recheckConformanceMutation() {
+  return mutationOptions({
+    mutationFn: (t: ConformanceRecheckTarget) => recheckServiceConformance(t.clusterId, t.namespace, t.name, t.env),
+    onSuccess: (view, t, _onMutateResult, context) => {
+      context.client.setQueryData(conformanceKeys.service(t.clusterId, t.namespace, t.name, t.env), view);
+    },
   });
 }

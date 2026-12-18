@@ -109,5 +109,17 @@ export const conformanceJa: typeof conformanceZh = {
     empty: "直近の自己チェックの時間枠にサービスがありません。",
     none: "—",
   },
+  recheck: {
+    button: "今すぐ再チェック",
+    running: "再チェック中…",
+    done: "再チェックしました",
+    failed: "再チェックに失敗しました：{reason}",
+    reasons: {
+      rate_limited: "このサービスの再チェックは 1 分に 1 回までです。しばらくしてから再試行してください",
+      cluster_offline: "クラスタがオフラインです",
+      upstream_timeout: "Agent の再チェックがタイムアウトしました",
+      upstream_unavailable: "Agent の再チェックに失敗しました",
+    } as Record<string, string>,
+  },
   runtime: "接続ヘルスチェック：ランタイムメトリクスは「{state}」。",
 };

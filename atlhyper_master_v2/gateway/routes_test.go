@@ -149,6 +149,8 @@ func TestRoutes_LevelZeroCannotReachSensitive(t *testing.T) {
 		{"GET", "/api/v2/observe/traces"},
 		{"GET", "/api/v2/observe/traces/abc"},
 		{"GET", "/api/v2/observe/traces/correlations"},
+		// 接入体检的立刻重查会让 Agent 现查 ClickHouse：要能看链路（1 级），访客不能放大查询
+		{"POST", "/api/v2/observe/services/shop/gateway/conformance/recheck"},
 		{"GET", "/api/v2/commands/history"},
 		{"GET", "/api/v2/commands/abc"},
 		{"GET", "/api/v2/ai/conversations"},

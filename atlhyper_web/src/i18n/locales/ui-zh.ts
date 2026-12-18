@@ -139,6 +139,7 @@ export const uiZh = {
       bad_credentials: "账号或密码不对",
       account_locked: "账号暂时锁住了",
       analysis_not_configured: "深度分析还没有分配模型",
+      rate_limited: "刚做过，稍后再试",
       login_required: "要先登录",
       session_expired: "登录已过期，请重新登录",
     } satisfies Record<ViewErrorCode, string>,

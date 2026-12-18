@@ -2,6 +2,7 @@ package snapshot
 
 import (
 	"context"
+	"sort"
 	"sync"
 	"time"
 
@@ -57,7 +58,7 @@ func (c *ConformanceChecker) CheckOnce(ctx context.Context) {
 	start := c.now()
 	checkCtx, cancel := context.WithTimeout(ctx, conformanceCheckTimeout)
 	defer cancel()
-	services, err := c.repo.CheckConformance(checkCtx, start.Add(-apm.ConformanceWindow), start)
+	services, err := c.repo.CheckConformance(checkCtx, start.Add(-apm.ConformanceWindow), start, "")
 	if err != nil {
 		if ctx.Err() == nil {
 			log.Warn("[接入体检] 自查失败，沿用上一次的结果", "err", err)
@@ -96,4 +97,53 @@ func (c *ConformanceChecker) attach() *apm.ConformanceReport {
 		return &full
 	}
 	return &apm.ConformanceReport{CheckedAt: c.latest.CheckedAt, WindowMinutes: window, Digest: c.latest.Digest}
+}
+
+// RecheckService 现查一个服务名（各命名空间、各环境的同名服务），交回它这次的结果（查的时刻 + 只含这个服务名的几份）。
+// 已有最近一次的结果时换掉其中这个服务名的几份（摘要随之变，下一份快照带完整结果，主控读到的就是现查的）；
+// 还没查成功过时不并（只并一个服务会让别的服务看起来没被查到），只交回结果
+func (c *ConformanceChecker) RecheckService(ctx context.Context, service string) (*apm.ConformanceReport, error) {
+	start := c.now()
+	checkCtx, cancel := context.WithTimeout(ctx, conformanceCheckTimeout)
+	defer cancel()
+	fresh, err := c.repo.CheckConformance(checkCtx, start.Add(-apm.ConformanceWindow), start, service)
+	if err != nil {
+		return nil, err
+	}
+	if fresh == nil {
+		fresh = []apm.ServiceConformance{}
+	}
+	checkedAt := c.now().UTC()
+	c.mu.Lock()
+	if c.latest != nil {
+		merged := make([]apm.ServiceConformance, 0, len(c.latest.Services)+len(fresh))
+		for _, s := range c.latest.Services {
+			if s.Name != service {
+				merged = append(merged, s)
+			}
+		}
+		merged = append(merged, fresh...)
+		sortConformance(merged)
+		// 整份的查的时刻不变（别的服务还是那时查的）；摘要变了，下一份快照带完整结果
+		c.latest = &apm.ConformanceReport{CheckedAt: c.latest.CheckedAt, WindowMinutes: c.latest.WindowMinutes,
+			Digest: apm.ConformanceDigest(merged), Full: true, Services: merged}
+	}
+	c.mu.Unlock()
+	log.Info("[接入体检] 现查一个服务", "service", service, "found", len(fresh), "耗时ms", c.now().Sub(start).Milliseconds())
+	return &apm.ConformanceReport{CheckedAt: checkedAt, WindowMinutes: int(apm.ConformanceWindow / time.Minute),
+		Digest: apm.ConformanceDigest(fresh), Full: true, Services: fresh}, nil
+}
+
+// sortConformance 与自查结果同一种顺序：命名空间、服务名、环境
+func sortConformance(services []apm.ServiceConformance) {
+	sort.SliceStable(services, func(i, j int) bool {
+		a, b := services[i], services[j]
+		if a.Namespace != b.Namespace {
+			return a.Namespace < b.Namespace
+		}
+		if a.Name != b.Name {
+			return a.Name < b.Name
+		}
+		return a.Environment < b.Environment
+	})
 }

@@ -31,6 +31,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/service"
 	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/testtools"
 )
@@ -64,6 +65,18 @@ type commandService struct {
 	podSeriesQueryRepo repository.PodSeriesQueryRepository
 	// ingressSeriesQueryRepo 入口按格的请求数与错误率（可选）
 	ingressSeriesQueryRepo repository.IngressSeriesQueryRepository
+	// conformance 接入体检的现查（可选，与 ClickHouse 同时有无）
+	conformance ConformanceRechecker
+}
+
+// ConformanceRechecker 接入体检现查一个服务名（snapshot.ConformanceChecker 满足）
+type ConformanceRechecker interface {
+	RecheckService(ctx context.Context, service string) (*apm.ConformanceReport, error)
+}
+
+// WithConformanceRecheck 接入体检的现查（check_conformance）
+func WithConformanceRecheck(c ConformanceRechecker) Option {
+	return func(s *commandService) { s.conformance = c }
 }
 
 // Option 可选的查询仓库（没接 ClickHouse 时都不给）
@@ -221,6 +234,8 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 		data, err = s.handleCaptureProfile(ctx, cmd)
 	case command.ActionQueryProbes:
 		data, err = s.handleQueryProbes(ctx, cmd)
+	case command.ActionCheckConformance:
+		data, err = s.handleCheckConformance(ctx, cmd)
 	default:
 		err = fmt.Errorf("unknown action: %s", cmd.Action)
 	}

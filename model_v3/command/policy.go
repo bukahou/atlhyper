@@ -40,6 +40,8 @@ var actionSources = map[string][]string{
 	// 人在服务详情里点「抓一次剖析」（cluster.operate）；Agent 只连快照里那个 Pod 自己的剖析端口
 	ActionCaptureProfile: {SourceWeb},
 	ActionQueryProbes:    {SourceWeb}, // 页面与通知模块的检测，都由 Master 自己下发
+	// 服务详情里点「立刻重查」（traces.read，主控按服务限频）
+	ActionCheckConformance: {SourceWeb},
 }
 
 // telemetryQueries 观测查询：只读、结果直接回给发起方
@@ -49,6 +51,7 @@ var telemetryQueries = map[string]bool{
 	ActionQueryLogs:        true,
 	ActionQueryMetrics:     true,
 	ActionQueryProbes:      true,
+	ActionCheckConformance: true,
 }
 
 // RecordsHistory 这条指令是否写进指令历史。

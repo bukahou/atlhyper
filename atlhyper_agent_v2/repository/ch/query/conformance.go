@@ -41,8 +41,13 @@ func NewConformanceRepository(client sdk.ClickHouseClient) repository.Conformanc
 	return &conformanceRepository{client: client}
 }
 
-// conformanceTraceQuery 每个服务每种段：段数、出错的段数、带异常事件的段数、带版本的段数与其中版本等于镜像标签的、资源属性与段属性的键
-func conformanceTraceQuery() string {
+// conformanceTraceQuery 每个服务每种段：段数、出错的段数、带异常事件的段数、带版本的段数与其中版本等于镜像标签的、资源属性与段属性的键；
+// oneService 时只查一个服务名（立刻重查用；ServiceName 在采集器建的表的排序键里）
+func conformanceTraceQuery(oneService bool) string {
+	service := "ServiceName != ''"
+	if oneService {
+		service = "ServiceName = ?"
+	}
 	ver := resourceAttrExpr("", apm.ResAttrServiceVersion)
 	tag := resourceAttrExpr("", apm.ResAttrContainerImageTag)
 	return fmt.Sprintf(`
@@ -55,11 +60,11 @@ func conformanceTraceQuery() string {
 		       groupUniqArrayArray(%d)(ResourceAttributes.keys) AS resKeys,
 		       groupUniqArrayArray(%d)(SpanAttributes.keys) AS spanKeys
 		FROM otel_traces
-		WHERE Timestamp >= ? AND Timestamp < ? AND ServiceName != ''
+		WHERE Timestamp >= ? AND Timestamp < ? AND %s
 		GROUP BY ServiceName, ns, env, SpanKind
 		ORDER BY spans DESC
 		LIMIT %d`, serviceNamespaceExpr(""), envExpr(""), apm.SQLStatusCodeError, sqlString(apm.EventNameException),
-		ver, ver, ver, tag, apm.ConformanceKeysLimit, apm.ConformanceKeysLimit, conformanceKindRowLimit)
+		ver, ver, ver, tag, apm.ConformanceKeysLimit, apm.ConformanceKeysLimit, service, conformanceKindRowLimit)
 }
 
 // conformanceLogQuery 每个服务的日志条数、带 TraceId 的、带异常的（带 SpanId、WARN 及以上、有 exception.* 属性的键）
@@ -105,8 +110,8 @@ type conformanceKindRow struct {
 }
 
 // CheckConformance 见 repository.ConformanceRepository
-func (r *conformanceRepository) CheckConformance(ctx context.Context, from, to time.Time) ([]apm.ServiceConformance, error) {
-	kinds, err := r.traceRows(ctx, from, to)
+func (r *conformanceRepository) CheckConformance(ctx context.Context, from, to time.Time, service string) ([]apm.ServiceConformance, error) {
+	kinds, err := r.traceRows(ctx, from, to, service)
 	if err != nil {
 		return nil, err
 	}
@@ -129,10 +134,14 @@ func (r *conformanceRepository) CheckConformance(ctx context.Context, from, to t
 	return out, nil
 }
 
-func (r *conformanceRepository) traceRows(ctx context.Context, from, to time.Time) ([]conformanceKindRow, error) {
+func (r *conformanceRepository) traceRows(ctx context.Context, from, to time.Time, service string) ([]conformanceKindRow, error) {
 	skips := newScanSkips("conformanceTraces")
 	defer skips.report()
-	rows, err := r.client.Query(ctx, conformanceTraceQuery(), from, to)
+	args := []any{from, to}
+	if service != "" {
+		args = append(args, service)
+	}
+	rows, err := r.client.Query(ctx, conformanceTraceQuery(service != ""), args...)
 	if err != nil {
 		return nil, fmt.Errorf("体检查链路: %w", err)
 	}

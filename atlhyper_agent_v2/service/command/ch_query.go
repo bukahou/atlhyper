@@ -275,3 +275,15 @@ func (s *commandService) podSeries(ctx context.Context, p command.QueryMetricsPa
 	}
 	return s.podSeriesQueryRepo.WorkloadSeries(ctx, p.Namespace, p.Owners, p.Metric, start, end, step)
 }
+
+// handleCheckConformance 接入体检现查一个服务名，交回这次的结果
+func (s *commandService) handleCheckConformance(ctx context.Context, cmd *command.Command) (any, error) {
+	if s.conformance == nil {
+		return nil, errClickHouseNotConfigured
+	}
+	var p command.CheckConformanceParams
+	if err := parseQuery(cmd, &p); err != nil {
+		return nil, err
+	}
+	return s.conformance.RecheckService(ctx, p.Service)
+}

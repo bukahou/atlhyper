@@ -5345,6 +5345,75 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/services/{namespace}/{name}/conformance/recheck:
+    post:
+      operationId: recheckServiceConformance
+      summary: 立刻重查这个服务的接入体检：经指令通道让 Agent 现查最近 15 分钟这个服务名（各命名空间、各环境的同名服务一起查），交回与 getServiceConformance 同形的结果；Agent 换掉它记下的这个服务的结果，之后的快照带上。同一集群同一服务名 1 分钟一次，超了 429 rate_limited（响应头 Retry-After 给秒数）
+      x-permission: traces.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        description: 链路数据里的服务名
+        schema:
+          type: string
+          maxLength: 256
+      - name: env
+        in: query
+        required: false
+        description: 同 getServiceConformance
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: 现查的结果（checkedAt 为这次现查的时刻；这个服务这段时间没有链路时 status 为 not_seen）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConformanceView'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '429':
+          description: 这个服务名 1 分钟内已经重查过（rate_limited）
+          headers:
+            Retry-After:
+              description: 还要等几秒
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: Agent 现查失败（upstream_unavailable）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线（cluster_offline）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '504':
+          description: 等 Agent 超时（upstream_timeout）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/conformance:
     get:
       operationId: listConformance
@@ -8582,6 +8651,7 @@ components:
       - bad_credentials
       - account_locked
       - analysis_not_configured
+      - rate_limited
       - login_required
       - session_expired
     ChangeKind:

@@ -16,7 +16,7 @@ func conformanceQueries(t *testing.T) []string {
 	c := newSQLCapture(t)
 	r := &conformanceRepository{client: c}
 	from := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
-	_, _ = r.CheckConformance(context.Background(), from, from.Add(apm.ConformanceWindow))
+	_, _ = r.CheckConformance(context.Background(), from, from.Add(apm.ConformanceWindow), "")
 	// 链路查询没有结果时不再查日志与指标：另外直接取那两条
 	return append(c.queries, conformanceLogQuery(2), conformanceMetricQuery(2))
 }
@@ -146,5 +146,30 @@ func TestAssembleConformance_ServiceLimit(t *testing.T) {
 	}
 	if got := len(assembleConformance(rows)); got != apm.ConformanceServicesLimit {
 		t.Errorf("服务数 = %d", got)
+	}
+}
+
+// 立刻重查只查一个服务名：链路查询按 ServiceName = ? 取（不扫别的服务），同样带时间范围与 LIMIT；全部服务的自查不带这一条
+func TestConformanceTraceQuery_OneService(t *testing.T) {
+	c := &argCapture{sqlCapture: newSQLCapture(t)}
+	r := &conformanceRepository{client: c}
+	from := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	_, _ = r.CheckConformance(context.Background(), from, from.Add(apm.ConformanceWindow), "gateway")
+	if len(c.queries) != 1 || len(c.args) != 1 {
+		t.Fatalf("链路查询没有结果时只查一条，实际 %d 条", len(c.queries))
+	}
+	q := c.queries[0]
+	if !strings.Contains(q, "AND ServiceName = ?") || strings.Contains(q, "ServiceName != ''") {
+		t.Errorf("只查这个服务名：\n%s", q)
+	}
+	if !regexp.MustCompile(`Timestamp >= \? AND Timestamp < \?`).MatchString(q) || !regexp.MustCompile(`LIMIT \d+\s*$`).MatchString(strings.TrimSpace(q)) {
+		t.Errorf("要带时间范围与 LIMIT：\n%s", q)
+	}
+	if got := c.args[0]; len(got) != 3 || got[2] != "gateway" {
+		t.Errorf("参数 = %v，要 [from, to, 服务名]", got)
+	}
+	// 阳性对照：全部服务的自查不带服务名条件
+	if all := conformanceTraceQuery(false); strings.Contains(all, "ServiceName = ?") || !strings.Contains(all, "ServiceName != ''") {
+		t.Errorf("全部服务的自查：\n%s", all)
 	}
 }
