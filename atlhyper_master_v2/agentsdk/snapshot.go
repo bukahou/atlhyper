@@ -30,7 +30,7 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 	// 解压 Gzip（如果有）
 	reader, err := common.MaybeGunzipReaderAuto(r.Body, r.Header.Get("Content-Encoding"))
 	if err != nil {
-		log.Error("解压请求体失败", "err", err)
+		log.ErrorContext(r.Context(), "解压请求体失败", "err", err)
 		http.Error(w, "Invalid gzip", http.StatusBadRequest)
 		return
 	}
@@ -40,11 +40,11 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 	var snapshot cluster.ClusterSnapshot
 	if err := json.NewDecoder(&cappedReader{source: reader, remaining: limit}).Decode(&snapshot); err != nil {
 		if isBodyTooLarge(err) {
-			log.Warn("快照超过大小上限，已拒绝", "limitBytes", limit)
+			log.WarnContext(r.Context(), "快照超过大小上限，已拒绝", "limitBytes", limit)
 			http.Error(w, "Snapshot too large", http.StatusRequestEntityTooLarge)
 			return
 		}
-		log.Error("解析快照失败", "err", err)
+		log.ErrorContext(r.Context(), "解析快照失败", "err", err)
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
@@ -52,7 +52,7 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 	// 已认证的请求：请求体里写的集群也必须是令牌的集群
 	identity := identityFrom(r)
 	if identity.authenticated && snapshot.ClusterID != "" && snapshot.ClusterID != identity.clusterID {
-		log.Warn("快照里的集群与令牌所属集群不一致，已拒绝",
+		log.WarnContext(r.Context(), "快照里的集群与令牌所属集群不一致，已拒绝",
 			"tokenCluster", identity.clusterID, "claimed", snapshot.ClusterID)
 		http.Error(w, "token does not belong to the claimed cluster", http.StatusForbidden)
 		return
@@ -74,8 +74,8 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 	snapshot.ClusterID = clusterID
 
 	// 通过 Processor 处理
-	if err := s.processor.ProcessSnapshot(clusterID, &snapshot); err != nil {
-		log.Error("处理器错误", "err", err)
+	if err := s.processor.ProcessSnapshot(r.Context(), clusterID, &snapshot); err != nil {
+		log.ErrorContext(r.Context(), "处理器错误", "err", err)
 		http.Error(w, "Internal error", http.StatusInternalServerError)
 		return
 	}

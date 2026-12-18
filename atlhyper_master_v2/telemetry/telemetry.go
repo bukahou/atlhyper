@@ -1,5 +1,6 @@
-// Package telemetry AtlHyper 自己的 OpenTelemetry：链路（调大模型的每一段）与 Go 运行时指标经 OTLP 发给采集器，
-// 与集群里别的服务走同一条路进 ClickHouse，「AI 应用」、服务详情的「运行时」就能像看别的服务一样看 AtlHyper 自己。
+// Package telemetry AtlHyper 自己的 OpenTelemetry：链路（收请求、调大模型的每一段）、Go 运行时指标与日志经 OTLP 发给采集器，
+// 与集群里别的服务走同一条路进 ClickHouse，「AI 应用」、服务详情的「运行时」、日志页就能像看别的服务一样看 AtlHyper 自己。
+// 日志在 stdout 之外多一个出口，stdout 照旧。
 //
 // 没配导出地址时什么都不装：全局保持 OpenTelemetry 的空实现，埋点处照常调用、不产生任何数据。
 package telemetry
@@ -13,8 +14,10 @@ import (
 	runtimemetrics "go.opentelemetry.io/contrib/instrumentation/runtime"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
+	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -57,7 +60,7 @@ func (p *Provider) Shutdown(ctx context.Context) error {
 func Setup(ctx context.Context, cfg config.TelemetryConfig) (*Provider, error) {
 	p := &Provider{}
 	if cfg.OTLPEndpoint == "" {
-		log.Info("没有配置 OTEL_EXPORTER_OTLP_ENDPOINT，AtlHyper 自己的链路与运行时指标不导出（「AI 应用」与服务的「运行时」里不会有 AtlHyper）")
+		log.Info("没有配置 OTEL_EXPORTER_OTLP_ENDPOINT，AtlHyper 自己的链路、运行时指标与日志不导出（日志只写 stdout；「AI 应用」、服务的「运行时」与日志页里不会有 AtlHyper）")
 		return p, nil
 	}
 	res, err := newResource(ctx, cfg)
@@ -88,11 +91,18 @@ func Setup(ctx context.Context, cfg config.TelemetryConfig) (*Provider, error) {
 		return nil, fmt.Errorf("运行时指标: %w", err)
 	}
 
-	// 导出失败（采集器暂时连不上）只记日志，不影响业务
-	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
-		log.Warn("OpenTelemetry 导出出错", "err", err)
-	}))
-	log.Info("AtlHyper 自己的链路与运行时指标开始导出", "service", cfg.ServiceName, "namespace", cfg.PodNamespace, "metricInterval", metricInterval.String())
+	// 日志：stdout 之外经 OTLP 发出（批量、异步：采集器不在时不挡写日志的一方，队列满了丢弃）
+	logExp, err := otlploggrpc.New(ctx, otlploggrpc.WithEndpointURL(cfg.OTLPEndpoint))
+	if err != nil {
+		_ = p.Shutdown(ctx)
+		return nil, fmt.Errorf("日志导出: %w", err)
+	}
+	installLogs(p, sdklog.NewBatchProcessor(logExp), res)
+
+	// 导出失败（采集器暂时连不上）只留痕、不影响业务；隔一段时间记一条，不刷屏
+	otel.SetErrorHandler(newExportErrorReporter(time.Now, log.Warn))
+	log.Info("AtlHyper 自己的链路、运行时指标与日志开始导出", "service", cfg.ServiceName, "namespace", cfg.PodNamespace,
+		"metricInterval", metricInterval.String(), "logs", "INFO 及以上，stdout 照旧")
 	return p, nil
 }
 

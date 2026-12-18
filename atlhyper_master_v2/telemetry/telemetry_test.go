@@ -41,11 +41,11 @@ func TestNewResource(t *testing.T) {
 	}
 }
 
-// 配了地址：链路与指标都装上（gRPC 连接是用到时才建，不连也能装上）；关闭时不因采集器不在而卡住
+// 配了地址：链路、指标、日志都装上（gRPC 连接是用到时才建，不连也能装上）；关闭时不因采集器不在而卡住
 func TestSetup_WithEndpoint(t *testing.T) {
 	p, err := Setup(context.Background(), config.TelemetryConfig{OTLPEndpoint: "http://127.0.0.1:1", ServiceName: "atlhyper-controller"})
-	if err != nil || !p.Enabled() || len(p.shutdowns) != 2 {
-		t.Fatalf("链路与指标两个导出：%v %v", p, err)
+	if err != nil || !p.Enabled() || len(p.shutdowns) != 3 {
+		t.Fatalf("链路、指标、日志三个导出：%v %v", p, err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()

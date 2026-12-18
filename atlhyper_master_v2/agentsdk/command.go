@@ -54,7 +54,7 @@ func (s *Server) handleCommands(w http.ResponseWriter, r *http.Request) {
 		if r.Context().Err() != nil {
 			return
 		}
-		log.Error("等待指令出错", "err", err)
+		log.ErrorContext(r.Context(), "等待指令出错", "err", err)
 		http.Error(w, "Internal error", http.StatusInternalServerError)
 		return
 	}
@@ -64,7 +64,7 @@ func (s *Server) handleCommands(w http.ResponseWriter, r *http.Request) {
 	if cmd != nil {
 		resp.HasCommand = true
 		resp.Command = cmd
-		log.Debug("指令已下发", "cmd", cmd.ID, "cluster", clusterID, "action", cmd.Action, "source", cmd.Source)
+		log.DebugContext(r.Context(), "指令已下发", "cmd", cmd.ID, "cluster", clusterID, "action", cmd.Action, "source", cmd.Source)
 	}
 
 	w.Header().Set("Content-Type", "application/json")

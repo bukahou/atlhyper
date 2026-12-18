@@ -1,6 +1,7 @@
 package processor
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -55,7 +56,7 @@ func newOrderRig() *orderRig {
 
 func (r *orderRig) send(t *testing.T, s *cluster.ClusterSnapshot) {
 	t.Helper()
-	if err := r.proc.ProcessSnapshot(s.ClusterID, s); err != nil {
+	if err := r.proc.ProcessSnapshot(context.Background(), s.ClusterID, s); err != nil {
 		t.Fatalf("ProcessSnapshot(%s %s#%d): %v", s.ClusterID, s.AgentRunID, s.SnapshotSeq, err)
 	}
 }
@@ -223,7 +224,7 @@ func TestProcessSnapshot_RejectsMalformedVersion(t *testing.T) {
 		orderSnap("cluster-a", "", 3, 0),
 		orderSnap("cluster-a", strings.Repeat("x", 65), 1, 0),
 	} {
-		if err := r.proc.ProcessSnapshot("cluster-a", s); err == nil {
+		if err := r.proc.ProcessSnapshot(context.Background(), "cluster-a", s); err == nil {
 			t.Errorf("进程 %q 序号 %d 应拒收", s.AgentRunID, s.SnapshotSeq)
 		}
 	}
@@ -257,7 +258,7 @@ func TestProcessSnapshot_SerializedPerCluster(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			defer close(done)
-			if err := proc.ProcessSnapshot(clusterID, s); err != nil {
+			if err := proc.ProcessSnapshot(context.Background(), clusterID, s); err != nil {
 				t.Error(err)
 			}
 		}()

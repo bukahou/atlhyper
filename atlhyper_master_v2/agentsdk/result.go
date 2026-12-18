@@ -29,7 +29,7 @@ func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
 	// Agent 上报的就是 command.Result（同一个结构，⛔ 不另定义一份：此前另一份漏了失败类别、执行时间的单位也对不上）
 	var result command.Result
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxResultBytes)).Decode(&result); err != nil {
-		log.Error("解析执行结果失败", "err", err)
+		log.ErrorContext(r.Context(), "解析执行结果失败", "err", err)
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
@@ -47,11 +47,11 @@ func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
 	reporter := clusterFor(r, r.Header.Get("X-Cluster-ID"))
 	if err := s.bus.AckCommand(reporter, result.CommandID, &result); err != nil {
 		if errors.Is(err, command.ErrNotOwnedByCluster) {
-			log.Warn("拒绝回报不属于自己集群的指令结果", "cmd", result.CommandID, "reporter", reporter)
+			log.WarnContext(r.Context(), "拒绝回报不属于自己集群的指令结果", "cmd", result.CommandID, "reporter", reporter)
 			http.Error(w, "command does not belong to this cluster", http.StatusForbidden)
 			return
 		}
-		log.Error("确认指令完成失败", "err", err)
+		log.ErrorContext(r.Context(), "确认指令完成失败", "err", err)
 		http.Error(w, "Internal error", http.StatusInternalServerError)
 		return
 	}
@@ -61,7 +61,7 @@ func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
 		s.retryPersist(result.CommandID, &result)
 	}
 
-	log.Debug("已收到执行结果", "cmd", result.CommandID, "success", result.Success)
+	log.DebugContext(r.Context(), "已收到执行结果", "cmd", result.CommandID, "success", result.Success)
 
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(ResultResponse{Status: "ok"})
@@ -111,17 +111,17 @@ func (s *Server) persistResult(ctx context.Context, cmdID string, result *comman
 	// 获取现有记录
 	history, err := s.cmdRepo.GetByCommandID(ctx, cmdID)
 	if err != nil {
-		log.Error("读取指令历史失败，执行结果未记入历史", "cmd", cmdID, "err", err)
+		log.ErrorContext(ctx, "读取指令历史失败，执行结果未记入历史", "cmd", cmdID, "err", err)
 		return err
 	}
 	if history == nil {
 		// 没有历史记录，无需更新：Web 发起的观测查询不写历史（见 command.RecordsHistory），写历史失败的指令也没有
-		log.Debug("指令没有历史记录，跳过", "cmd", cmdID)
+		log.DebugContext(ctx, "指令没有历史记录，跳过", "cmd", cmdID)
 		return nil
 	}
 	if finalHistoryStatus[history.Status] {
 		// 已有最终结果：同一条结果的重复回报或重试，不改已存的（结果未知不算最终，迟到的结果照常补上）
-		log.Debug("指令历史已有最终结果，跳过", "cmd", cmdID, "status", history.Status)
+		log.DebugContext(ctx, "指令历史已有最终结果，跳过", "cmd", cmdID, "status", history.Status)
 		return nil
 	}
 
@@ -145,7 +145,7 @@ func (s *Server) persistResult(ctx context.Context, cmdID string, result *comman
 	history.DurationMs = now.Sub(history.CreatedAt).Milliseconds()
 
 	if err := s.cmdRepo.Update(ctx, history); err != nil {
-		log.Error("更新指令历史失败", "cmd", cmdID, "err", err)
+		log.ErrorContext(ctx, "更新指令历史失败", "cmd", cmdID, "err", err)
 		return err
 	}
 	return nil

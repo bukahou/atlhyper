@@ -24,7 +24,7 @@ func (s *Server) handleProbeTargets(w http.ResponseWriter, r *http.Request) {
 	if s.probeTargets != nil {
 		targets, err := s.probeTargets.Targets(r.Context(), clusterID)
 		if err != nil {
-			log.Error("读探测配置失败", "cluster", clusterID, "err", err)
+			log.ErrorContext(r.Context(), "读探测配置失败", "cluster", clusterID, "err", err)
 			http.Error(w, "Internal error", http.StatusInternalServerError)
 			return
 		}
@@ -32,6 +32,6 @@ func (s *Server) handleProbeTargets(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(resp); err != nil {
-		log.Warn("写探测配置响应失败", "cluster", clusterID, "err", err)
+		log.WarnContext(r.Context(), "写探测配置响应失败", "cluster", clusterID, "err", err)
 	}
 }
