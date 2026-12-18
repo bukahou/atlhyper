@@ -19,6 +19,7 @@ import { failedTimelineText } from "@/ui/incidents/investigation-failure";
 import { aiCodeMessage } from "@/lib/ai-error";
 import { UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
+import { timelineGapsText } from "@/ui/plans/gaps-text";
 
 export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
   const { t } = useI18n();
@@ -43,6 +44,10 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
             if (x.risk !== null && x.risk !== undefined) extra.push(fillTemplate(d.timelineRisk, { risk: Math.round(x.risk) }));
             if (x.kind === "anomaly" && x.count) extra.push(fillTemplate(d.timelineAnomalyMerged, { count: x.count, first: shortDateTime(x.firstAt, now), last: shortDateTime(x.lastAt, now) }));
             if (x.plan?.code && planCodes[x.plan.code]) extra.push(planCodes[x.plan.code]);
+            if (x.plan) {
+              const gaps = timelineGapsText(x.kind, x.plan.gaps, t.ui.incidents.plans.gaps);
+              if (gaps) extra.push(gaps);
+            }
             const planText = planTimelineText(x, planCopy, changeNames, t.ui.incidents.owner.someone);
             return (
               <li key={`${x.at}-${x.kind}-${i}`}>

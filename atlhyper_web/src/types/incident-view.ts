@@ -125,6 +125,8 @@ export type IncidentTimelineKind =
   | "plan_failed"
   | "plan_rolled_back"
   | "plan_rollback_failed"
+  /** 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 plan.gaps），方案留在待批准 */
+  | "plan_auto_held"
   /** 复发了、但没有重新自动调查（原因与上次的时刻在 skip） */
   | "investigation_skipped"
   /** 恢复后稳定够久又出问题，另开了一起，这一起到此结束（后一起与稳定了多久在 followedBy） */
@@ -180,7 +182,12 @@ export interface IncidentTimelinePlan {
   code: string;
   /** plan_approved：AtlHyper 按白名单自己执行的（不是人批准的） */
   auto: boolean;
+  /** plan_approved：批准那一刻缺的几项（人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行（后端给码） */
+  gaps: PlanNeedGap[];
 }
+
+/** 方案执行前缺的一项（码由后端给） */
+export type PlanNeedGap = import("@/types/api.gen").components["schemas"]["PlanNeedGap"];
 
 /**
  * 证据的情况：recorded = 有证据；propagation_only = 只有依赖传播、本主体没有本地异常；

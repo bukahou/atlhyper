@@ -883,6 +883,8 @@ export const uiZh = {
       failed: "没取到执行结果",
       clusterAgent: "集群 {cluster} 的 Agent",
       took: "{status}，用时 {time}",
+      planGaps: "方案缺项",
+      planGapsNone: "自动执行要的几项都齐",
     },
     commandStatus: { pending: "排队中", running: "执行中", success: "成功", failed: "失败", timeout: "超时", unknown: "结果未知" },
     failCodes: {

@@ -113,7 +113,13 @@ func planTimelineText(it aiops.IncidentTimelineItem) string {
 		if it.Actor == planActorSystem {
 			return "AtlHyper 按白名单自己执行了方案" + change
 		}
-		return who(it.Actor) + " 批准了方案，开始执行" + change
+		text := who(it.Actor) + " 批准了方案，开始执行" + change
+		if len(it.Plan.Gaps) > 0 {
+			text += "；批准时缺：" + model.PlanNeedGapsText(it.Plan.Gaps)
+		}
+		return text
+	case aiops.TimelinePlanAutoHeld:
+		return "白名单里的方案没有自动执行" + change + "，留在待批准：缺 " + model.PlanNeedGapsText(it.Plan.Gaps)
 	case aiops.TimelinePlanExecuted:
 		text := "方案执行完成，开始观察" + change
 		if it.Plan.Code != "" {
@@ -143,6 +149,8 @@ func captureTimelineText(it aiops.IncidentTimelineItem) string {
 			return "AtlHyper 按白名单自己抓了一次协程剖析（" + target + "）"
 		}
 		return who(it.Actor) + " 批准抓一次协程剖析（" + target + "）"
+	case aiops.TimelinePlanAutoHeld:
+		return "没有自动抓协程剖析（" + target + "），留在待批准：缺 " + model.PlanNeedGapsText(it.Plan.Gaps)
 	case aiops.TimelinePlanSucceeded:
 		return "抓到了协程剖析（" + target + "）"
 	}

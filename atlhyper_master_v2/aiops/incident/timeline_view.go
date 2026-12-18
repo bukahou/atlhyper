@@ -91,7 +91,10 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 		item.Kind, item.Risk, item.Actor = t.EventType, nil, d.Actor
 		ns, _, name := aiops.SplitEntityKey(t.EntityKey)
 		item.Plan = &aiops.IncidentTimelinePlan{ID: d.PlanID, Change: d.Change, Namespace: ns, Name: name, Code: d.Code,
-			Auto: t.EventType == aiops.TimelinePlanApproved && d.Actor == model.PlanActorSystem}
+			Auto: t.EventType == aiops.TimelinePlanApproved && d.Actor == model.PlanActorSystem, Gaps: d.Gaps}
+		if item.Plan.Gaps == nil {
+			item.Plan.Gaps = []aiops.PlanNeedGap{}
+		}
 		if item.Plan.Auto {
 			item.Actor = "" // 不是人批准的：不当操作人
 		}

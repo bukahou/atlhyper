@@ -88,6 +88,11 @@ func (r *actionPlanRepo) Transition(ctx context.Context, p *database.ActionPlan,
 		return false, err
 	}
 	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
+	return r.transitionIn(ctx, tx, p, from, step)
+}
+
+// transitionIn 在 tx 里改状态、追加一步并提交
+func (r *actionPlanRepo) transitionIn(ctx context.Context, tx *sql.Tx, p *database.ActionPlan, from string, step database.ActionPlanStep) (bool, error) {
 	q, args := r.dialect.UpdateFrom(p, from)
 	res, err := tx.ExecContext(ctx, q, args...)
 	if err != nil {

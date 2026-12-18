@@ -207,9 +207,9 @@ func TestPlan_ApproveChecksTarget(t *testing.T) {
 func TestPlan_AutoApproveTargetMissing(t *testing.T) {
 	ctx := context.Background()
 	h := newHarness(t)
-	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 2, Allowlist: []model.AutonomyRule{
+	h.autoReady(PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 2, Allowlist: []model.AutonomyRule{
 		{Change: model.ChangeRestart, TargetKinds: []string{"Deployment"}},
-	}}
+	}})
 	if err := h.svc.ProposeFromReport(ctx, "c1", "inc-1", 7, []model.InvestigationProposal{
 		{Title: "重启 web", Change: &model.PlanChange{Kind: model.ChangeRestart, Target: target("Deployment", "web")}},
 		{Title: "重启 db", Change: &model.PlanChange{Kind: model.ChangeRestart, Target: target("Deployment", "db")}},

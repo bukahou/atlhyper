@@ -39,9 +39,9 @@ func TestPlan_RollbackNotIssued(t *testing.T) {
 // 3 档白名单里的方案自己批准、指令没能下发：自己写的审计记失败、不带指令号（与人批准时网关记的一样）
 func TestPlan_AutoApproveNotIssuedAuditedAsFailure(t *testing.T) {
 	h := newHarness(t)
-	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+	h.autoReady(PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
 		{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}, Namespaces: []string{"data"}},
-	}}
+	}})
 	h.cmds.createErr = fmt.Errorf("%w: disk I/O error", model.ErrHistoryNotRecorded)
 	p := h.propose(t, scaleChange(3))
 	h.svc.wg.Wait()

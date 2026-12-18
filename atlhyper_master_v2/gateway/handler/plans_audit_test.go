@@ -93,3 +93,26 @@ func TestPlans_ApproveResultPendingRecordedAsFailure(t *testing.T) {
 		t.Fatal("没有写入审计记录")
 	}
 }
+
+// 人批准时缺的几项照常执行，批准那一刻缺的几项记进这次的审计；没记（改版前）的不写
+func TestPlans_ApproveRecordsGapsInAudit(t *testing.T) {
+	plan := fullPlan()
+	plan.Status = model.PlanExecuting
+	plan.Steps = []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-8"}}
+	plan.ApprovalGaps = []model.PlanNeedGap{{Need: model.PlanNeedFreshData}, {Need: model.PlanNeedEvidence, Unverified: true}}
+	rec, l := approveAudited(t, plan)
+	if rec.Code != http.StatusOK || !l.Success {
+		t.Fatalf("缺项不拦：%d success=%v", rec.Code, l.Success)
+	}
+	if l.PlanGapsJSON != `[{"need":"fresh_data","unverified":false},{"need":"evidence","unverified":true}]` {
+		t.Errorf("审计记下批准那一刻缺的几项：%q", l.PlanGapsJSON)
+	}
+	plan.ApprovalGaps = []model.PlanNeedGap{}
+	if _, l := approveAudited(t, plan); l.PlanGapsJSON != "[]" {
+		t.Errorf("都齐记空数组：%q", l.PlanGapsJSON)
+	}
+	plan.ApprovalGaps = nil
+	if _, l := approveAudited(t, plan); l.PlanGapsJSON != "" {
+		t.Errorf("没记的不写：%q", l.PlanGapsJSON)
+	}
+}

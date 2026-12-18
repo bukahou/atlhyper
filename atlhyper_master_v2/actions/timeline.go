@@ -38,7 +38,13 @@ func (s *PlanService) recordTimeline(ctx context.Context, row *database.ActionPl
 		log.Warn("方案的改动读不出来，时间线没记", "plan", row.ID, "err", err)
 		return
 	}
-	detail, err := json.Marshal(aiops.PlanStepDetail{PlanID: row.ID, Change: change.Kind, Actor: actor, Code: code})
+	step := aiops.PlanStepDetail{PlanID: row.ID, Change: change.Kind, Actor: actor, Code: code}
+	if status == model.PlanExecuting { // 批准那一刻缺的几项（改版前、没记的为 null）
+		if gaps, err := parseGaps(row.ApprovalGapsJSON); err == nil && gaps != nil {
+			step.Gaps = gaps
+		}
+	}
+	detail, err := json.Marshal(step)
 	if err != nil {
 		log.Warn("方案的时间线没记", "plan", row.ID, "err", err)
 		return
@@ -46,5 +52,23 @@ func (s *PlanService) recordTimeline(ctx context.Context, row *database.ActionPl
 	entry := &database.AIOpsIncidentTimeline{IncidentID: row.IncidentID, Timestamp: at, EventType: kind, EntityKey: row.TargetKey, Detail: string(detail)}
 	if err := s.timeline.AddTimeline(ctx, entry); err != nil {
 		log.Warn("方案的一步没记进事件时间线", "plan", row.ID, "incident", row.IncidentID, "kind", kind, "err", err)
+	}
+}
+
+// recordAutoHeld 3 档白名单里的方案没有自动执行（要的几项没齐）：挂在事件上时记一条时间线，带上缺的几项。
+// 记不下只留日志（审计里另有一条）
+func (s *PlanService) recordAutoHeld(ctx context.Context, plan *model.ActionPlan, at time.Time, gaps []model.PlanNeedGap) {
+	if s.timeline == nil || plan.IncidentID == "" {
+		return
+	}
+	detail, err := json.Marshal(aiops.PlanStepDetail{PlanID: plan.ID, Change: plan.Change.Kind, Gaps: gaps})
+	if err != nil {
+		log.Warn("没有自动执行的时间线没记", "plan", plan.ID, "err", err)
+		return
+	}
+	entry := &database.AIOpsIncidentTimeline{IncidentID: plan.IncidentID, Timestamp: at, EventType: aiops.TimelinePlanAutoHeld,
+		EntityKey: plan.Change.EntityKey(), Detail: string(detail)}
+	if err := s.timeline.AddTimeline(ctx, entry); err != nil {
+		log.Warn("没有自动执行没记进事件时间线", "plan", plan.ID, "incident", plan.IncidentID, "err", err)
 	}
 }

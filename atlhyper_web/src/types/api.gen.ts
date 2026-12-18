@@ -3612,6 +3612,8 @@ export interface components {
                 namespace: string;
                 name: string;
             } | null;
+            /** @description 批准方案（人批准、AtlHyper 自动执行或没自动执行）那一刻缺的几项（空数组 = 都齐）；别的操作与改版前的记录不出现 */
+            planGaps?: components["schemas"]["PlanNeedGap"][];
             /** @description 对象只记了编号的告警条件、事件、方案：给人看的名字（告警条件写条件名，要有通知设置的权限；事件写主体， 含执行 AI 分析的那个事件；方案写标题）。查不到（条件已删、事件已清理、方案已清理）或别的对象没有这一项 */
             targetName?: {
                 /** @description 告警条件的名字、事件主体的「命名空间/名字」（集群级对象只有名字），或方案的标题 */
@@ -4907,6 +4909,16 @@ export interface components {
             /** @description 其中有 AtlHyper 按白名单自己执行的 */
             auto: boolean;
         };
+        /** @description 方案执行前缺的一项（自动执行要齐的几项） */
+        PlanNeedGap: {
+            /**
+             * @description fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
+             * @enum {string}
+             */
+            need: "fresh_data" | "incident_open" | "evidence" | "latest_report" | "authorized";
+            /** @description 核对不了（读不到、读库出错），按缺算 */
+            unverified: boolean;
+        };
         AIOpsIncidentTimelinePlan: {
             id: string;
             /** @enum {string} */
@@ -4919,11 +4931,13 @@ export interface components {
             code: string;
             /** @description plan_approved：AtlHyper 按白名单自己执行的（不是人批准的） */
             auto: boolean;
+            /** @description plan_approved：批准那一刻缺的几项（人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行。别的条目与改版前批准的为空数组 */
+            gaps: components["schemas"]["PlanNeedGap"][];
         };
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "investigation_skipped" | "followed_by" | "investigation_failed";
+            kind: "created" | "escalated" | "severity_raised" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -5995,6 +6009,10 @@ export interface components {
         ActionPlan: {
             /** @description 达标、改动保留之后，对象现在的值已经不是方案改成的了（常见是被同步回 git 里的值）；快照里看不到对象时为 false */
             changeGone: boolean;
+            /** @description 待批准的方案按现在的数据缺哪几项（自动执行要都齐才执行；人批准照常放行，页面在批准按钮旁标出）；不是待批准时为空数组 */
+            gaps: components["schemas"]["PlanNeedGap"][];
+            /** @description 批准那一刻缺的几项（空数组 = 都齐）；还没批准、或改版前批准的为 null（没记，不当成都齐） */
+            approvalGaps: components["schemas"]["PlanNeedGap"][] | null;
             id: string;
             clusterId: string;
             incidentId: string;

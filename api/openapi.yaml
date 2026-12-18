@@ -8211,6 +8211,11 @@ components:
               type: string
             name:
               type: string
+        planGaps:
+          type: array
+          description: 批准方案（人批准、AtlHyper 自动执行或没自动执行）那一刻缺的几项（空数组 = 都齐）；别的操作与改版前的记录不出现
+          items:
+            $ref: '#/components/schemas/PlanNeedGap'
         targetName:
           type: object
           additionalProperties: false
@@ -10675,10 +10680,23 @@ components:
         auto:
           type: boolean
           description: 其中有 AtlHyper 按白名单自己执行的
+    PlanNeedGap:
+      type: object
+      additionalProperties: false
+      description: 方案执行前缺的一项（自动执行要齐的几项）
+      required: [need, unverified]
+      properties:
+        need:
+          type: string
+          enum: [fresh_data, incident_open, evidence, latest_report, authorized]
+          description: fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
+        unverified:
+          type: boolean
+          description: 核对不了（读不到、读库出错），按缺算
     AIOpsIncidentTimelinePlan:
       type: object
       additionalProperties: false
-      required: [id, change, namespace, name, code, auto]
+      required: [id, change, namespace, name, code, auto, gaps]
       properties:
         id:
           type: string
@@ -10697,6 +10715,11 @@ components:
         auto:
           type: boolean
           description: plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）
+        gaps:
+          type: array
+          description: plan_approved：批准那一刻缺的几项（人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行。别的条目与改版前批准的为空数组
+          items:
+            $ref: '#/components/schemas/PlanNeedGap'
     AIOpsIncidentTimelineItem:
       type: object
       additionalProperties: false
@@ -10706,7 +10729,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [created, escalated, severity_raised, risk_cleared, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, accepted, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, investigation_skipped, followed_by, investigation_failed]
+          enum: [created, escalated, severity_raised, risk_cleared, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, accepted, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, plan_auto_held, investigation_skipped, followed_by, investigation_failed]
         risk:
           type: integer
           nullable: true
@@ -12796,11 +12819,22 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, hpa, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result, changeGone]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, hpa, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result, changeGone, gaps, approvalGaps]
       properties:
         changeGone:
           type: boolean
           description: 达标、改动保留之后，对象现在的值已经不是方案改成的了（常见是被同步回 git 里的值）；快照里看不到对象时为 false
+        gaps:
+          type: array
+          description: 待批准的方案按现在的数据缺哪几项（自动执行要都齐才执行；人批准照常放行，页面在批准按钮旁标出）；不是待批准时为空数组
+          items:
+            $ref: '#/components/schemas/PlanNeedGap'
+        approvalGaps:
+          type: array
+          nullable: true
+          description: 批准那一刻缺的几项（空数组 = 都齐）；还没批准、或改版前批准的为 null（没记，不当成都齐）
+          items:
+            $ref: '#/components/schemas/PlanNeedGap'
         id:
           type: string
         clusterId:

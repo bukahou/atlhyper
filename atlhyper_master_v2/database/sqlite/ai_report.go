@@ -35,6 +35,10 @@ func (d *aiReportDialect) SelectByIncident(incidentID string) (string, []any) {
 	return selectAIReportColumns + ` FROM ai_reports WHERE incident_id = ? ORDER BY created_at DESC`, []any{incidentID}
 }
 
+func (d *aiReportDialect) SelectByID(id int64) (string, []any) {
+	return selectAIReportColumns + ` FROM ai_reports WHERE id = ?`, []any{id}
+}
+
 func (d *aiReportDialect) SelectByCluster(clusterID, role string, limit int) (string, []any) {
 	if role != "" {
 		return selectAIReportColumns + ` FROM ai_reports WHERE cluster_id = ? AND role = ? ORDER BY created_at DESC LIMIT ?`,

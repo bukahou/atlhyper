@@ -29,6 +29,8 @@ type ActionPlan struct {
 	ApprovedBy   string
 	ApprovedAt   time.Time // 零值 = 没批准
 	ReasonJSON   string    // 规则建的方案为什么建（model.Phrase 的 JSON）；其余为空串
+	// ApprovalGapsJSON 批准那一刻缺的几项（[]model.PlanNeedGap 的 JSON；"[]" = 都齐）；还没批准、或改版前批准的为空串
+	ApprovalGapsJSON string
 }
 
 // ActionPlanStep 方案的一步

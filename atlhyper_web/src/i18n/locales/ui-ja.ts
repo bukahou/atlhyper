@@ -865,6 +865,8 @@ export const uiJa: UiTranslations = {
       failed: "実行結果を取得できませんでした",
       clusterAgent: "クラスター {cluster} の Agent",
       took: "{status}、所要 {time}",
+      planGaps: "プランの不足条件",
+      planGapsNone: "自動実行に必要な条件はそろっていた",
     },
     commandStatus: { pending: "待機中", running: "実行中", success: "成功", failed: "失敗", timeout: "タイムアウト", unknown: "結果不明" },
     failCodes: {

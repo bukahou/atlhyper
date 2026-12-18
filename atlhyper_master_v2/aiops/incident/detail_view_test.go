@@ -1,6 +1,7 @@
 package incident
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -263,7 +264,7 @@ func TestBuildTimelineView_PlanSteps(t *testing.T) {
 	}
 	approved, executed, succeeded, broken := view[1], view[2], view[3], view[4]
 	if approved.Kind != aiops.TimelinePlanApproved || approved.Actor != "alice" || approved.Risk != nil || approved.Plan == nil ||
-		*approved.Plan != (aiops.IncidentTimelinePlan{ID: "plan-1", Change: "set_resources", Namespace: "shop", Name: "api"}) {
+		!reflect.DeepEqual(*approved.Plan, aiops.IncidentTimelinePlan{ID: "plan-1", Change: "set_resources", Namespace: "shop", Name: "api", Gaps: []aiops.PlanNeedGap{}}) {
 		t.Errorf("批准：%+v %+v", approved, approved.Plan)
 	}
 	if executed.Kind != aiops.TimelinePlanExecuted || executed.Actor != "" || executed.Plan == nil {
