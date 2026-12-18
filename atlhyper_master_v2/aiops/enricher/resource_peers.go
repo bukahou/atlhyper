@@ -24,8 +24,8 @@ const (
 )
 
 type peerEvidence struct {
-	// since 这一轮起点：同类 Pod 创建晚于它（被删掉重建过）时，之前实例的结束记录看不到
-	since      time.Time
+	// round 这一轮：同类 Pod 创建晚于起点（被删掉重建过）时，之前实例的结束记录看不到；上一次结束早于起点的写明不是这一轮的
+	round      incidentRound
 	subject    string   // 事件 Pod（实体键）
 	containers []string // 同类的依据：事件 Pod 的容器名
 	missing    bool     // 事件 Pod 不在现在的快照里，认不出同类
@@ -143,13 +143,13 @@ func (r *resourceEvidence) renderPeers(loc *time.Location) string {
 		fmt.Fprintf(&b, "%s共 %d 个（有重启、被结束过或开了事件的在前）：", head, p.total)
 	}
 	for _, peer := range p.pods {
-		b.WriteString("\n- " + peer.render(loc, p.since, p.incidentsUnknown))
+		b.WriteString("\n- " + peer.render(loc, p.round, p.incidentsUnknown))
 	}
 	return b.String()
 }
 
 // render 一行。容器重启 0 次、没有上一次结束的记录时只说这个实例上没有，并接上 Pod 的创建时刻（创建晚于 since 时写明之前实例的记录看不到）
-func (p peerPod) render(loc *time.Location, since time.Time, incidentsUnknown bool) string {
+func (p peerPod) render(loc *time.Location, round incidentRound, incidentsUnknown bool) string {
 	line := aiops.DescribeEntity(p.key)
 	if p.node != "" {
 		line += "（节点 " + p.node + "）"
@@ -164,6 +164,7 @@ func (p peerPod) render(loc *time.Location, since time.Time, incidentsUnknown bo
 			if c.LastTerminationTime != "" {
 				s += " @ " + modeltime.Localize(c.LastTerminationTime, loc)
 			}
+			s += round.terminationNote(c)
 		case aiops.HasNoTerminationRecord(c.RestartCount, c.LastTerminationReason):
 			s += "，" + aiops.NoTerminationRecord
 			noRecord = true
@@ -173,7 +174,7 @@ func (p peerPod) render(loc *time.Location, since time.Time, incidentsUnknown bo
 		parts = append(parts, s)
 	}
 	if noRecord {
-		parts = append(parts, modeltime.Localize(aiops.DescribePodInstance(p.createdAt, since, "这一轮起点"), loc))
+		parts = append(parts, modeltime.Localize(aiops.DescribePodInstance(p.createdAt, round.start, "这一轮起点"), loc))
 	}
 	line += "：" + strings.Join(parts, "；")
 	if incidentsUnknown {

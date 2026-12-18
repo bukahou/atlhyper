@@ -31,7 +31,7 @@ func TestBuildPodStateContext(t *testing.T) {
 		{EntityKey: "smoke/service/web", Role: "affected"}, // 非 Pod 实体不处理
 	}
 
-	got := buildPodStateContext(snap, entities, time.Time{})
+	got := buildPodStateContext(snap, entities, incidentRound{})
 	for _, want := range []string{"smoke/pod/crash-1", "app", "CrashLoopBackOff", "重启 5 次", "上次退出: Error", "2026-10-12T13:05:54Z"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺少 %q：\n%s", want, got)
@@ -44,10 +44,10 @@ func TestBuildPodStateContext(t *testing.T) {
 
 func TestBuildPodStateContext_EmptyWhenNoPodOrNoSnapshot(t *testing.T) {
 	entities := []*database.AIOpsIncidentEntity{{EntityKey: "smoke/pod/gone", Role: "root_cause"}}
-	if got := buildPodStateContext(nil, entities, time.Time{}); got != "" {
+	if got := buildPodStateContext(nil, entities, incidentRound{}); got != "" {
 		t.Errorf("无快照应为空：%q", got)
 	}
-	if got := buildPodStateContext(&cluster.ClusterSnapshot{}, entities, time.Time{}); got != "" {
+	if got := buildPodStateContext(&cluster.ClusterSnapshot{}, entities, incidentRound{}); got != "" {
 		t.Errorf("快照里找不到 Pod 应为空：%q", got)
 	}
 }
@@ -58,7 +58,7 @@ func TestBuildPodStateContext_NoTerminationMessage(t *testing.T) {
 		podWith("ns", "p", cluster.PodContainerDetail{Name: "c", LastTerminationReason: "Error", LastTerminationTime: "2026-12-06T01:02:03Z",
 			LastTerminationMessage: "DB_PASSWORD=<REDACTED>-placeholder", StateMessage: "<REDACTED>-state-message"}),
 	}}
-	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "ns/pod/p"}}, time.Time{})
+	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "ns/pod/p"}}, incidentRound{})
 	if !strings.Contains(got, "上次退出: Error") || !strings.Contains(got, "2026-12-06T01:02:03Z") {
 		t.Fatalf("阳性对照：原因与时间要在：\n%s", got)
 	}
@@ -102,7 +102,7 @@ func TestBuildPodStateContext_EarlierTerminationMarked(t *testing.T) {
 		podWith("ns", "fresh", cluster.PodContainerDetail{Name: "c", State: "running", RestartCount: 1,
 			LastTerminationReason: "OOMKilled", LastTerminationTime: started.Add(-2 * time.Minute).Format(time.RFC3339)}),
 	}}
-	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "ns/pod/old"}, {EntityKey: "ns/pod/fresh"}}, started)
+	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "ns/pod/old"}, {EntityKey: "ns/pod/fresh"}}, incidentRound{start: started})
 	lines := strings.Split(got, "\n")
 	var oldLine, freshLine string
 	for i, l := range lines {
@@ -128,7 +128,7 @@ func TestBuildPodStateContext_PodBeingDeleted(t *testing.T) {
 	pod := podWith("data", "db-0", cluster.PodContainerDetail{Name: "db", State: "terminated", StateReason: "Error"})
 	pod.Summary.DeletionTimestamp, pod.Summary.DeletionGracePeriodSeconds = &deadline, &grace
 	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{pod, podWith("data", "db-1", cluster.PodContainerDetail{Name: "db", State: "running"})}}
-	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "data/pod/db-0"}, {EntityKey: "data/pod/db-1"}}, time.Time{})
+	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "data/pod/db-0"}, {EntityKey: "data/pod/db-1"}}, incidentRound{})
 	if !strings.Contains(got, "Pod 正在被删除（自 2026-12-09T05:57:53Z 起，宽限 600 秒") {
 		t.Errorf("缺少正在被删除：\n%s", got)
 	}
@@ -150,7 +150,7 @@ func TestBuildPodStateContext_NoTerminationRecord(t *testing.T) {
 		LastTerminationReason: "OOMKilled", LastTerminationTime: started.Add(time.Minute).Format(time.RFC3339)})
 	killed.Summary.CreatedAt = started.Add(-48 * time.Hour)
 	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{rebuilt, steady, killed}}
-	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "db/pod/store-1"}, {EntityKey: "db/pod/store-2"}, {EntityKey: "db/pod/store-3"}}, started)
+	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "db/pod/store-1"}, {EntityKey: "db/pod/store-2"}, {EntityKey: "db/pod/store-3"}}, incidentRound{start: started})
 
 	sections := map[string]string{}
 	for _, part := range strings.Split(got, "db/pod/")[1:] {
