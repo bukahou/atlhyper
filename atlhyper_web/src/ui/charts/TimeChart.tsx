@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import type { FreshnessSignal } from "@/types/observe";
 import { StaleMark } from "@/ui/states/Stale";
-import { nearestIndex, timeChartGeometry, type TimePoint, type UsualBand } from "./timechart";
+import { nearestIndex, timeChartGeometry, type AxisScale, type TimePoint, type UsualBand } from "./timechart";
 
 const HEIGHT = 170;
 
@@ -25,7 +25,7 @@ export interface TimeMark {
   onSelect?: () => void;
 }
 
-export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band, marks = [] }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string }; marks?: TimeMark[] }) {
+export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band, marks = [], scale }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string }; marks?: TimeMark[]; scale?: AxisScale }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
@@ -37,7 +37,7 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, extra.map((e) => e.points), band);
+  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, extra.map((e) => e.points), band, scale);
   // 跨天的范围（如 7 天）刻度与提示带日期
   const withDate = seriesCrossesDays(points.map((p) => p.t));
   const clock = (t: number) => clockText(t, withDate);

@@ -94,7 +94,7 @@ function RuntimeView({ data: d }: { data: ServiceRuntime }) {
         <TimeChart points={pts(d.goroutines)} format={count} label={jvm ? c.threads : c.goroutines} empty={c.empty} band={bandOf(d.goroutinesBand)} />
       </ChartCard>
       <ChartCard className="c6" title={c.heap} sub={(jvm ? c.heapSubJvm : c.heapSubGo) + learningOf(d.heapBytesBand)} value={lastOf(d.heapBytes) === undefined ? undefined : formatBytes(lastOf(d.heapBytes) ?? 0, 1)}>
-        <TimeChart points={pts(d.heapBytes)} format={(v) => formatBytes(v, 0)} label={c.heap} empty={c.empty} band={bandOf(d.heapBytesBand)} />
+        <TimeChart points={pts(d.heapBytes)} format={(v) => formatBytes(v, 0)} label={c.heap} empty={c.empty} band={bandOf(d.heapBytesBand)} scale="binary" />
       </ChartCard>
       {/* Go 的约定里没有回收停顿，写明而不画空图；JVM 画每格的 P99，没报才是「没数据」 */}
       {jvm || d.gcPauseP99Ms !== null ? (
