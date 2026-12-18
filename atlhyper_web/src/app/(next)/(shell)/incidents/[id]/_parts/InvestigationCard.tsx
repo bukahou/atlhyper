@@ -26,6 +26,7 @@ import { Btn, Tag, UiLink } from "@/ui/primitives/basic";
 import type { IncidentCoGroup } from "@/types/incident-grouping";
 import { coGroupLines, staleConclusionText } from "@/lib/incident/cogroup";
 import { budgetSkipText } from "@/lib/incident/budget-skip";
+import { adviceNote, adviceWrittenAt } from "@/lib/incident/advice";
 import { paths } from "@/ui/paths";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
@@ -108,6 +109,7 @@ function Findings({ x, id }: { x: IncidentInvestigation; id: string }) {
       {x.proposals.length > 0 && (
         <section className="inv-next">
           <h3>{s.proposals}</h3>
+          <AdviceAsOf x={x} />
           <ol>
             {x.proposals.map((p, i) => (
               <li key={i}>
@@ -129,6 +131,22 @@ function Findings({ x, id }: { x: IncidentInvestigation; id: string }) {
       </div>
       <p className="xs mut2">{s.reinvestigateDiff}</p>
     </div>
+  );
+}
+
+/** 建议是什么时候写的；事件之后已恢复、关闭或又开始新的一轮时，写明现在可能不再适用（码与时刻由后端给） */
+export function AdviceAsOf({ x }: { x: IncidentInvestigation }) {
+  const { t } = useI18n();
+  const now = useNow(60_000);
+  const texts = t.ui.incidents.investigation.advice;
+  const format = (iso: string) => shortDateTime(iso, now);
+  const note = adviceNote(x, texts, format);
+  return note ? (
+    <p className="sm warn" role="status">
+      {note}
+    </p>
+  ) : (
+    <p className="xs mut2">{adviceWrittenAt(x, texts, format)}</p>
   );
 }
 

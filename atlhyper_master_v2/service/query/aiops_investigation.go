@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
+	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -54,7 +55,7 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 			if err != nil {
 				return nil, err
 			}
-			shown.GroupJoinedAfter = q.groupJoinedAfter(ctx, incidentID, latest.CreatedAt)
+			q.annotateConclusion(ctx, shown, incidentID, latest.CreatedAt)
 			shown.LastFailure = &model.InvestigationFailure{ErrorCode: failed.ErrorCode, StartedAt: failed.StartedAt.UTC().Format(time.RFC3339),
 				RequestedBy: failed.RequestedBy, Note: failed.Note, ReportRejections: failed.ReportRejections, RejectedParts: slices.Clone(failed.RejectedParts),
 				Rejections: view.rejections(failed.Rejections)}
@@ -86,17 +87,32 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 	if err != nil {
 		return nil, err
 	}
-	shown.GroupJoinedAfter = q.groupJoinedAfter(ctx, incidentID, latest.CreatedAt)
+	q.annotateConclusion(ctx, shown, incidentID, latest.CreatedAt)
 	return withHistory(shown, analyses[1:])
 }
 
-// groupJoinedAfter 这一起是一组的代表时，结论（at）之后又开立了几起组员；不在组里、不是代表、没接上引擎为 0
-func (q *AIOpsQuery) groupJoinedAfter(ctx context.Context, incidentID string, at time.Time) int {
+// annotateConclusion 显示的这份结论（at 写的）与事件现在的对照：之后又有几起加入这一组、里面的建议现在还适不适用。
+// 没接上引擎或读不到事件时组员数为 0、建议按照常（不说不适用）
+func (q *AIOpsQuery) annotateConclusion(ctx context.Context, shown *model.IncidentInvestigation, incidentID string, at time.Time) {
+	shown.AdviceStatus = model.AdviceCurrent
 	if q.aiopsEngine == nil {
-		return 0
+		return
 	}
 	d := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
-	if d == nil || d.CoGroup == nil || !d.CoGroup.Representative {
+	if d == nil {
+		return
+	}
+	shown.GroupJoinedAfter = groupJoinedAfter(d, incidentID, at)
+	status, since := incident.AdviceStatusOf(d.Incident, d.Timeline, at)
+	shown.AdviceStatus = status
+	if status != model.AdviceCurrent {
+		shown.AdviceChangedAt = since.UTC().Format(time.RFC3339)
+	}
+}
+
+// groupJoinedAfter 这一起是一组的代表时，结论（at）之后又开立了几起组员；不在组里、不是代表为 0
+func groupJoinedAfter(d *aiops.IncidentDetail, incidentID string, at time.Time) int {
+	if d.CoGroup == nil || !d.CoGroup.Representative {
 		return 0
 	}
 	n := 0

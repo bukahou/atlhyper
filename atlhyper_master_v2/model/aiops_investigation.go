@@ -91,7 +91,20 @@ type IncidentInvestigation struct {
 	BudgetSkip *budget.Exhaustion `json:"budgetSkip"`
 	// GroupJoinedAfter 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（没有自动重查或重查没做成时页面标「可能过时」）；其余为 0
 	GroupJoinedAfter int `json:"groupJoinedAfter"`
+	// AdviceStatus 这份结论里的建议（含方案）现在还适不适用（Advice* 常量）：current = 照常；recovered / closed / earlier_round =
+	// 建议是 startedAt 那时写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用。没有结论（还没查、正在查、没查完）时为空串
+	AdviceStatus string `json:"adviceStatus"`
+	// AdviceChangedAt adviceStatus 不是 current 时：事件从什么时候起不在写建议时的阶段（进入恢复观察 / 关闭 / 这一轮开始）；其余为空串
+	AdviceChangedAt string `json:"adviceChangedAt"`
 }
+
+// 调查结论里的建议现在还适不适用（IncidentInvestigation.AdviceStatus）
+const (
+	AdviceCurrent      = "current"
+	AdviceRecovered    = "recovered"
+	AdviceClosed       = "closed"
+	AdviceEarlierRound = "earlier_round"
+)
 
 // InvestigationFailure 没查完的那一次（从事件时间线里 investigation_failed 那一条读，重启不丢）
 type InvestigationFailure struct {
