@@ -27,11 +27,16 @@ func (f *fakeOwners) Change(context.Context, database.OwnerChange) error { retur
 
 type fakeDeliveries struct {
 	sent map[string]time.Time
+	// resolvedOnly 只有恢复消息发成功的（触发都没发出去）
+	resolvedOnly map[string]time.Time
 }
 
 func (f *fakeDeliveries) List(_ context.Context, opts database.NotifyDeliveryQueryOpts) ([]*database.NotifyDelivery, error) {
+	if at, ok := f.resolvedOnly[opts.Fingerprint]; ok && opts.Status == database.NotifyDeliverySuccess {
+		return []*database.NotifyDelivery{{Kind: "resolved", UpdatedAt: at}}, nil
+	}
 	if at, ok := f.sent[opts.Fingerprint]; ok && opts.Status == database.NotifyDeliverySuccess {
-		return []*database.NotifyDelivery{{UpdatedAt: at.Add(time.Minute)}, {UpdatedAt: at}}, nil
+		return []*database.NotifyDelivery{{Kind: "repeat", UpdatedAt: at.Add(time.Minute)}, {Kind: "firing", UpdatedAt: at}}, nil
 	}
 	return nil, nil
 }
@@ -40,13 +45,14 @@ func TestWithOwners_Waiting(t *testing.T) {
 	sent := time.Now().Add(-10 * time.Minute)
 	q := &AIOpsQuery{
 		owners:     &fakeOwners{m: map[string]*database.IncidentOwner{"b": {IncidentID: "b", UserID: 1, Name: "王"}}, versions: map[string]int64{"b": 3, "c": 2}},
-		deliveries: &fakeDeliveries{sent: map[string]time.Time{"incident:a": sent, "incident:b": sent, "incident:c": sent}},
+		deliveries: &fakeDeliveries{sent: map[string]time.Time{"incident:a": sent, "incident:b": sent, "incident:c": sent}, resolvedOnly: map[string]time.Time{"incident:e": sent}},
 	}
 	list := []*aiops.Incident{
 		{ID: "a", State: aiops.StateIncident}, // 没人认领、通知发出 10 分钟
 		{ID: "b", State: aiops.StateIncident}, // 有人认领
 		{ID: "c", State: aiops.StateStable},   // 已恢复
 		{ID: "d", State: aiops.StateWarning},  // 还没发出过通知
+		{ID: "e", State: aiops.StateWarning},  // 复发后进行中：只有上一轮的恢复消息发成功（恢复消息不算要人响应的通知）
 	}
 	if err := q.withOwners(context.Background(), list); err != nil {
 		t.Fatal(err)
@@ -58,8 +64,8 @@ func TestWithOwners_Waiting(t *testing.T) {
 	if list[0].OwnerVersion != 0 || list[1].OwnerVersion != 3 || list[2].OwnerVersion != 2 || list[3].OwnerVersion != 0 {
 		t.Errorf("处理人版本：%d %d %d %d", list[0].OwnerVersion, list[1].OwnerVersion, list[2].OwnerVersion, list[3].OwnerVersion)
 	}
-	if list[1].WaitingSeconds != nil || list[1].Owner == nil || list[2].WaitingSeconds != nil || list[3].WaitingSeconds != nil {
-		t.Errorf("有人认领、已恢复、没发过通知的都不给：%+v %+v %+v", list[1], list[2], list[3])
+	if list[1].WaitingSeconds != nil || list[1].Owner == nil || list[2].WaitingSeconds != nil || list[3].WaitingSeconds != nil || list[4].WaitingSeconds != nil {
+		t.Errorf("有人认领、已恢复、没发过通知（含只发过恢复消息）的都不给：%+v %+v %+v %+v", list[1], list[2], list[3], list[4])
 	}
 }
 

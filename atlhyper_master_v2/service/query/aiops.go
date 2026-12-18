@@ -195,7 +195,7 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 		if q.deliveries == nil {
 			continue
 		}
-		first, err := database.FirstDeliveredAt(ctx, q.deliveries, alert.IncidentFingerprint(inc.ID))
+		first, err := database.FirstDeliveredAt(ctx, q.deliveries, alert.IncidentFingerprint(inc.ID), alert.NeedsResponseKind)
 		if err != nil {
 			return fmt.Errorf("读事件的送达记录: %w", err)
 		}

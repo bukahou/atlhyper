@@ -39,6 +39,19 @@ const (
 	KindReoccurring Kind = "reoccurring"
 )
 
+// NeedsResponse 这种通知是不是要人响应的（开始、升级、复发、反复、重复提醒）：恢复通知不算，认不出的种类也不算。
+// 复盘的「第一次发出通知」、进行中没人认领时的等待都只从这几种算起
+func (k Kind) NeedsResponse() bool {
+	switch k {
+	case KindFiring, KindEscalated, KindRecurred, KindFlapping, KindRepeat, KindReoccurring:
+		return true
+	}
+	return false
+}
+
+// NeedsResponseKind 送达记录里的种类（字符串）是不是要人响应的通知，见 Kind.NeedsResponse
+func NeedsResponseKind(kind string) bool { return Kind(kind).NeedsResponse() }
+
 // Opens 这种变化是否代表「告警开始了」。
 // 开始类的通知还没发出去时，后到的升级不改写它：收件人看到的第一条必须是「开始」
 func (k Kind) Opens() bool {
