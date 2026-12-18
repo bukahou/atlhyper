@@ -142,7 +142,7 @@ const (
 	// CodeIncidentsCalmRecovering {count, recovering}：没有进行中的，最近 7 天几起，风险都已回落，其中几起还在恢复观察（不说「都已恢复」）
 	CodeIncidentsCalmRecovering = "incidents.calm_recovering"
 	CodeIncidentsQuietWeek = "incidents.quiet_week" // {}：最近 7 天没有事件
-	CodeIncidentsMTTR      = "incidents.mttr"       // {count, mttrSeconds}：已恢复的几起、从开始到进入恢复观察的平均秒数
+	CodeIncidentsMTTR      = "incidents.mttr"       // {count, mttrSeconds}：已恢复的几起、从开始到风险回落的平均秒数
 	CodeIncidentsRecurring = "incidents.recurring"  // {name, count}：30 天内出事最多的主体（≥ 2 次才提）
 	CodeIncidentsClearing  = "incidents.clearing"   // {count}：进行中的里有几起风险已回落、正在确认
 	CodeIncidentsMember    = "incidents.member"     // {subject, root}：进行中的这一起挂在哪一起源头下（列表里在源头那一行下面）

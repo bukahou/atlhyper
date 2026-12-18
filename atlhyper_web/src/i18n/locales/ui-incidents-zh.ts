@@ -12,7 +12,7 @@ export const incidentsZh = {
     last7d: "最近 7 天",
     severe: "{sev}及以上 {n} 起",
     mttr: "平均恢复时间",
-    mttrBasis: "{n} 起已恢复的（含恢复观察中 {recovering} 起），从开始到进入恢复观察；进行中的不算",
+    mttrBasis: "{n} 起已恢复的（含恢复观察中 {recovering} 起），从开始到风险回落；进行中的不算",
     mttrPrev: "上一周 {d}",
     mttrNone: "最近 7 天没有恢复的事件",
     mttrActive: "出问题的几段相加平均 {d}",
@@ -89,7 +89,7 @@ export const incidentsZh = {
     // 建议的时效：码（adviceStatus）与时刻由后端给
     advice: {
       writtenAt: "{time} 写的建议",
-      recovered: "这是 {time} 时的建议；事件 {since} 已恢复，现在可能不再适用。",
+      recovered: "这是 {time} 时的建议；事件 {since} 已进入恢复观察，现在可能不再适用。",
       closed: "这是 {time} 时的建议；事件之后已恢复并关闭，现在可能不再适用。",
       earlier_round: "这是上一轮（{time}）的建议；事件 {since} 又开始了新的一轮，现在可能不再适用，可以在下面重新调查。",
     },
@@ -317,7 +317,7 @@ export const incidentsZh = {
     empty: "还没有稿。可以让 AtlHyper 起草，或自己写。",
     skippedNote: "已标为这次不需要复盘。",
     times: { detect: "发现", notify: "通知到人", ack: "有人接手", recover: "恢复" },
-    timesHint: { detect: "第一条异常 → 开立", notify: "开立 → 第一次发出通知", ack: "通知 → 有人认领（没人认领时：有人批准方案）", recover: "开立 → 恢复" },
+    timesHint: { detect: "第一条异常 → 开立", notify: "开立 → 第一次发出通知", ack: "通知 → 有人认领（没人认领时：有人批准方案）", recover: "开立 → 风险回落" },
     recoverLost: "因失联关闭于 {at}，实际何时恢复不知道",
     unknown: "—",
     sections: { summary: "发生了什么", impact: "影响", rootCause: "根因", recovery: "怎么恢复的", improvements: "可以更好的" },

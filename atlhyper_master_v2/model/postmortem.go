@@ -71,7 +71,7 @@ type PostmortemTimes struct {
 	NotifySeconds *int64 `json:"notifySeconds"`
 	// AckSeconds 接手：第一次发出通知 → 第一次认领（没人认领时取第一次有人批准方案）
 	AckSeconds *int64 `json:"ackSeconds"`
-	// RecoverSeconds 恢复：开立 → 进入恢复观察
+	// RecoverSeconds 恢复：开立 → 风险回落（事件时长的终点；进入恢复观察还要再晚一个保持期）
 	RecoverSeconds *int64 `json:"recoverSeconds"`
 	// LostClosedAt 事件因失联（主体长时间没有数据）而关闭的时刻（UTC 的 RFC 3339）：这时 RecoverSeconds 为 null，实际何时恢复不知道；
 	// 其余为 null
