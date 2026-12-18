@@ -13083,11 +13083,28 @@ components:
           maxItems: 10
           items:
             $ref: '#/components/schemas/PostmortemActionItem'
+    PostmortemAutoSkip:
+      type: object
+      additionalProperties: false
+      required: [reason, limitSeconds]
+      properties:
+        reason:
+          type: string
+          enum: [short_self_recovered]
+          description: short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草
+        limitSeconds:
+          type: integer
+          description: 累计异常不到多少秒算很快（业务参数，后端给）
     Postmortem:
       type: object
       additionalProperties: false
-      required: [incidentId, clusterId, status, required, ready, times, sections, actionItems, draftedBy, draftStale, drafting, draftError, confirmedBy, confirmedAt, updatedAt, groupedWith, linkedTo]
+      required: [incidentId, clusterId, status, required, ready, times, sections, actionItems, draftedBy, draftStale, drafting, draftError, confirmedBy, confirmedAt, updatedAt, groupedWith, linkedTo, autoSkipped]
       properties:
+        autoSkipped:
+          nullable: true
+          description: 复盘是 AtlHyper 自己标的「不需要」（status = skipped）：原因码与当时按的门槛；人标的、其余状态为 null。仍可以起草（起草后为 null）
+          allOf:
+          - $ref: '#/components/schemas/PostmortemAutoSkip'
         groupedWith:
           type: string
           description: 这一起与同一时刻一起出问题的几起归成一组、它不是代表：复盘在代表那一起（事件号），只自动起草代表的；其余为空串

@@ -24,7 +24,8 @@ func fullPostmortem() *model.Postmortem {
 		Times:       model.PostmortemTimes{DetectSeconds: &n, NotifySeconds: &n, AckSeconds: nil, RecoverSeconds: &n},
 		Sections:    model.PostmortemSections{Summary: "s", Impact: "i", RootCause: "r", Recovery: "rc", Improvements: []string{"早点告警"}},
 		ActionItems: []model.PostmortemActionItem{{Text: "加条件", OwnerUserID: &owner, OwnerName: "王", Link: &model.PostmortemLink{Kind: "alert_condition", Ref: "cond-1"}}, {Text: "看日志"}},
-		DraftedBy:   &model.PostmortemDraftSource{Model: "m1", At: "2026-12-01T05:00:00Z"}, DraftError: "", ConfirmedBy: "", ConfirmedAt: "", UpdatedAt: "2026-12-01T05:00:00Z"}
+		DraftedBy:   &model.PostmortemDraftSource{Model: "m1", At: "2026-12-01T05:00:00Z"}, DraftError: "", ConfirmedBy: "", ConfirmedAt: "", UpdatedAt: "2026-12-01T05:00:00Z",
+		AutoSkipped: &model.PostmortemAutoSkip{Reason: model.PostmortemSkipShortSelfRecovered, LimitSeconds: model.PostmortemQuickRecoverySeconds}}
 }
 
 func (f *fakePostmortems) Get(context.Context, string) (*model.Postmortem, error) {

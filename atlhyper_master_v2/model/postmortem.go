@@ -25,6 +25,21 @@ var PostmortemRequiredFor = []string{severity.Critical, severity.High}
 // PostmortemRequired 这个严重度默认要不要复盘
 func PostmortemRequired(sev string) bool { return slices.Contains(PostmortemRequiredFor, sev) }
 
+// 很快自己恢复的事件不自动起草复盘：累计异常不到 PostmortemQuickRecoverySeconds、没人认领过、没执行过方案、不是因为对象被删而恢复的，
+// 进入恢复观察时 AtlHyper 把复盘标成「不需要」并记下原因码（人仍可以起草）
+const PostmortemQuickRecoverySeconds = 5 * 60
+
+// AtlHyper 自己把复盘标成「不需要」的原因码（Postmortem.autoSkipped.reason）
+const (
+	PostmortemSkipShortSelfRecovered = "short_self_recovered"
+)
+
+// PostmortemAutoSkip AtlHyper 自己把复盘标成「不需要」：原因码与当时按的门槛（秒）
+type PostmortemAutoSkip struct {
+	Reason       string `json:"reason"`
+	LimitSeconds int    `json:"limitSeconds"`
+}
+
 // PostmortemPendingStatuses 复盘「还没完成」的状态（事件列表「等复盘」筛选用）
 var PostmortemPendingStatuses = []string{PostmortemNone, PostmortemDraft}
 
@@ -134,6 +149,8 @@ type Postmortem struct {
 	GroupedWith string `json:"groupedWith"`
 	// LinkedTo 这一起按依赖路径归到了源头下：复盘在源头那一起（事件号）；其余为空串。只自动起草源头的，人仍可以在这一起起草
 	LinkedTo string `json:"linkedTo"`
+	// AutoSkipped 复盘是 AtlHyper 自己标的「不需要」：原因码与门槛；人标的、其余状态为 null
+	AutoSkipped *PostmortemAutoSkip `json:"autoSkipped"`
 }
 
 // PostmortemUpdate 改正文与后续事项（不改状态）

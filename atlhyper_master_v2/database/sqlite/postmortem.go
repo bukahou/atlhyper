@@ -11,19 +11,19 @@ import (
 
 type postmortemDialect struct{}
 
-const postmortemColumns = `incident_id, cluster_id, status, times_json, sections_json, items_json, draft_model, drafted_at, draft_error, updated_at, confirmed_by, confirmed_at`
+const postmortemColumns = `incident_id, cluster_id, status, times_json, sections_json, items_json, draft_model, drafted_at, draft_error, updated_at, confirmed_by, confirmed_at, skip_reason`
 
 func (d *postmortemDialect) Select(incidentID string) (string, []any) {
 	return `SELECT ` + postmortemColumns + ` FROM incident_postmortems WHERE incident_id = ?`, []any{incidentID}
 }
 
 func (d *postmortemDialect) Upsert(p *database.IncidentPostmortem) (string, []any) {
-	return `INSERT INTO incident_postmortems (` + postmortemColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	return `INSERT INTO incident_postmortems (` + postmortemColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(incident_id) DO UPDATE SET status = excluded.status, times_json = excluded.times_json, sections_json = excluded.sections_json,
 		items_json = excluded.items_json, draft_model = excluded.draft_model, drafted_at = excluded.drafted_at, draft_error = excluded.draft_error,
-		updated_at = excluded.updated_at, confirmed_by = excluded.confirmed_by, confirmed_at = excluded.confirmed_at`,
+		updated_at = excluded.updated_at, confirmed_by = excluded.confirmed_by, confirmed_at = excluded.confirmed_at, skip_reason = excluded.skip_reason`,
 		[]any{p.IncidentID, p.ClusterID, p.Status, p.TimesJSON, p.SectionsJSON, p.ItemsJSON, p.DraftModel, optionalStamp(p.DraftedAt),
-			p.DraftError, utcStamp(p.UpdatedAt), p.ConfirmedBy, optionalStamp(p.ConfirmedAt)}
+			p.DraftError, utcStamp(p.UpdatedAt), p.ConfirmedBy, optionalStamp(p.ConfirmedAt), p.SkipReason}
 }
 
 func (d *postmortemDialect) Statuses(ids []string) (string, []any) {
@@ -38,7 +38,7 @@ func (d *postmortemDialect) ScanRow(rows *sql.Rows) (*database.IncidentPostmorte
 	p := &database.IncidentPostmortem{}
 	var drafted, updated, confirmed string
 	if err := rows.Scan(&p.IncidentID, &p.ClusterID, &p.Status, &p.TimesJSON, &p.SectionsJSON, &p.ItemsJSON, &p.DraftModel, &drafted,
-		&p.DraftError, &updated, &p.ConfirmedBy, &confirmed); err != nil {
+		&p.DraftError, &updated, &p.ConfirmedBy, &confirmed, &p.SkipReason); err != nil {
 		return nil, err
 	}
 	var err error

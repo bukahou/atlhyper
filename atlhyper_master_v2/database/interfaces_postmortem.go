@@ -20,6 +20,8 @@ type IncidentPostmortem struct {
 	UpdatedAt    time.Time
 	ConfirmedBy  string
 	ConfirmedAt  time.Time // 零值 = 没确认
+	// SkipReason AtlHyper 自己把复盘标成「不需要」的原因码（model.PostmortemSkip*）；人标的、其余状态为空串
+	SkipReason string
 }
 
 // IncidentPostmortemRepository 复盘

@@ -6152,7 +6152,18 @@ export interface components {
             sections: components["schemas"]["PostmortemSections"];
             actionItems: components["schemas"]["PostmortemActionItem"][];
         };
+        PostmortemAutoSkip: {
+            /**
+             * @description short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草
+             * @enum {string}
+             */
+            reason: "short_self_recovered";
+            /** @description 累计异常不到多少秒算很快（业务参数，后端给） */
+            limitSeconds: number;
+        };
         Postmortem: {
+            /** @description 复盘是 AtlHyper 自己标的「不需要」（status = skipped）：原因码与当时按的门槛；人标的、其余状态为 null。仍可以起草（起草后为 null） */
+            autoSkipped: components["schemas"]["PostmortemAutoSkip"] | null;
             /** @description 这一起与同一时刻一起出问题的几起归成一组、它不是代表：复盘在代表那一起（事件号），只自动起草代表的；其余为空串 */
             groupedWith: string;
             /** @description 这一起按依赖路径归到了源头下（与事件的 rootIncidentId 同一份，解除了也算）：复盘在源头那一起（事件号），只自动起草源头的；其余为空串 */

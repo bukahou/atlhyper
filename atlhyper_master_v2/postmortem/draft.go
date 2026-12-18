@@ -37,11 +37,12 @@ func (s *Service) OnIncidentTransition(t aiops.IncidentTransition) {
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
-		s.onRecovered(t.IncidentID)
+		s.onRecovered(t)
 	}()
 }
 
-func (s *Service) onRecovered(incidentID string) {
+func (s *Service) onRecovered(t aiops.IncidentTransition) {
+	incidentID := t.IncidentID
 	ctx, cancel := context.WithTimeout(s.ctx, draftTimeout)
 	defer cancel()
 	d, row, err := s.load(ctx, incidentID)
@@ -49,7 +50,14 @@ func (s *Service) onRecovered(incidentID string) {
 		log.Warn("读事件失败，没有补复盘记录", "incident", incidentID, "err", err)
 		return
 	}
-	if row.Status != model.PostmortemNone || s.drafter == nil || s.level == nil {
+	if row.Status != model.PostmortemNone {
+		return
+	}
+	if quickSelfRecovered(d, t) {
+		s.markQuickRecovery(ctx, row)
+		return
+	}
+	if s.drafter == nil || s.level == nil {
 		return
 	}
 	ns := d.SubjectNamespace
@@ -164,11 +172,36 @@ func (s *Service) draft(incidentID, before string, by *toolbase.Actor) error {
 	if err := setContent(row, got.Sections, got.ActionItems); err != nil {
 		return err
 	}
-	row.Status, row.DraftModel, row.DraftedAt, row.DraftError, row.UpdatedAt = model.PostmortemDraft, got.Model, now, "", now
+	row.Status, row.DraftModel, row.DraftedAt, row.DraftError, row.UpdatedAt, row.SkipReason = model.PostmortemDraft, got.Model, now, "", now, ""
 	return s.repo.Save(save, row)
 }
 
 // touchedBy 复盘记录里人能改动的部分（状态与正文）；起草前后不一样就是这期间被人改过
 func touchedBy(row *database.IncidentPostmortem) string {
 	return row.Status + "\x00" + row.SectionsJSON + "\x00" + row.ItemsJSON
+}
+
+// quickSelfRecovered 很快自己恢复的：累计异常不到 model.PostmortemQuickRecoverySeconds（时长不知道的不算）、时间线里没有人认领或转交过、
+// 没有批准或执行过方案、不是因为对象被删而进入恢复观察的
+func quickSelfRecovered(d *aiops.IncidentDetail, t aiops.IncidentTransition) bool {
+	if t.SubjectGone || d.EndUnknown || d.ActiveSeconds <= 0 || d.ActiveSeconds >= model.PostmortemQuickRecoverySeconds {
+		return false
+	}
+	for _, row := range d.Timeline {
+		switch row.EventType {
+		case aiops.TimelineClaimed, aiops.TimelineHandedOff, aiops.TimelinePlanApproved, aiops.TimelinePlanExecuted:
+			return false
+		}
+	}
+	return true
+}
+
+// markQuickRecovery 复盘标成「不需要」，记下原因码（人仍可以起草；不调模型，与档位无关）
+func (s *Service) markQuickRecovery(ctx context.Context, row *database.IncidentPostmortem) {
+	row.Status, row.SkipReason, row.UpdatedAt = model.PostmortemSkipped, model.PostmortemSkipShortSelfRecovered, s.now().UTC()
+	if err := s.repo.Save(ctx, row); err != nil {
+		log.Warn("很快自己恢复的事件，标复盘不需要失败", "incident", row.IncidentID, "err", err)
+		return
+	}
+	log.Info("很快自己恢复的事件，复盘标为不需要", "incident", row.IncidentID)
 }
