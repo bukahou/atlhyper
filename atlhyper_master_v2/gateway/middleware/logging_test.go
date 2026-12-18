@@ -1,0 +1,67 @@
+package middleware
+
+import (
+	"bytes"
+	"context"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"testing"
+
+	"go.opentelemetry.io/otel/trace"
+
+	"AtlHyper/common/logger"
+)
+
+// spanCapture 出口的替身：记下每条记录的级别与 ctx 里的段
+type spanCapture struct {
+	mu    sync.Mutex
+	spans []trace.SpanContext
+	msgs  []string
+}
+
+func (c *spanCapture) Enabled(context.Context, slog.Level) bool { return true }
+func (c *spanCapture) Handle(ctx context.Context, r slog.Record) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.spans = append(c.spans, trace.SpanContextFromContext(ctx))
+	c.msgs = append(c.msgs, r.Message)
+	return nil
+}
+func (c *spanCapture) WithAttrs([]slog.Attr) slog.Handler { return c }
+func (c *spanCapture) WithGroup(string) slog.Handler      { return c }
+
+// 请求日志用请求的 ctx 写：外层记了段时，发到出口的那一条带着这个段；GET 成功只记调试级别，不发
+func TestLogging_RequestLogCarriesSpan(t *testing.T) {
+	var buf bytes.Buffer
+	logger.Init(logger.Config{Level: "info", Format: "text", Output: &buf})
+	capture := &spanCapture{}
+	logger.SetExport(capture)
+	t.Cleanup(func() {
+		logger.SetExport(nil)
+		logger.Init(logger.Config{})
+	})
+
+	sc := trace.NewSpanContext(trace.SpanContextConfig{
+		TraceID: trace.TraceID{0xaa, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15},
+		SpanID:  trace.SpanID{0xbb, 1, 2, 3, 4, 5, 6, 7},
+	})
+	h := Logging(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusCreated)
+	}))
+	post := httptest.NewRequest(http.MethodPost, "/api/v2/things", nil)
+	h.ServeHTTP(httptest.NewRecorder(), post.WithContext(trace.ContextWithSpanContext(post.Context(), sc)))
+	get := httptest.NewRequest(http.MethodGet, "/api/v2/things", nil)
+	h.ServeHTTP(httptest.NewRecorder(), get.WithContext(trace.ContextWithSpanContext(get.Context(), sc)))
+
+	if len(capture.spans) != 1 || capture.msgs[0] != "HTTP 请求" {
+		t.Fatalf("写请求发一条、GET 成功不发：%v", capture.msgs)
+	}
+	if capture.spans[0].TraceID() != sc.TraceID() || capture.spans[0].SpanID() != sc.SpanID() {
+		t.Errorf("请求日志应带上请求的段：%v", capture.spans[0])
+	}
+	if !bytes.Contains(buf.Bytes(), []byte("status=201")) {
+		t.Errorf("stdout 照旧：%q", buf.String())
+	}
+}

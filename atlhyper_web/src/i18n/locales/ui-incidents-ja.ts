@@ -82,6 +82,12 @@ export const incidentsJa: typeof incidentsZh = {
   evidence: { errorGroup: { countTitle: "このエラーの時間帯ごとの発生回数", countUnit: "{n} 回", total: "この期間で計 {n} 回 · このエラーを見る", samplesTitle: "このエラーのサンプルリクエスト", regrouped: "旧い分類方法で記録されたため、今は照会できません。分類方法が変わった後、同じエラーは別の種類として記録されている可能性があります。", regroupedLink: "{service} の今のエラーを見る" }, traces: { slowTitle: "この期間で最も遅いリクエスト", slowEmpty: "この期間、このサービスのトレースはありません。", diffTitle: "遅いリクエストと全リクエストの違い", diffEmpty: "遅いリクエストに目立って多い属性はありません。", diffLine: "遅いリクエストの {slow}%、全リクエストの {all}%" }, logs: { title: "コンテナのログ", open: "この Pod のログを見る" }, recorded: "インシデント発生時に記録したもの", title: "この段の証拠", investigationHeld: "調査にもこの環についての結論がありますが、確度が {pct}%（{min}% 未満）のためここには載せていません。", investigationLink: "「AtlHyper の調査」を見る", empty: "スナップショットにこの段の証拠がありません（対象がもう存在しない可能性があります）。" },
   investigation: {
     groupJoined: "この結論の後に同種のインシデントが {n} 件このグループに加わったため、この結論は古くなっている可能性があります。下から再調査できます",
+    advice: {
+      writtenAt: "{time} 作成の提案",
+      recovered: "これは {time} 時点の提案です。インシデントは {since} に回復しており、現在は当てはまらない可能性があります。",
+      closed: "これは {time} 時点の提案です。インシデントはその後回復してクローズされており、現在は当てはまらない可能性があります。",
+      earlier_round: "これは前回（{time}）の提案です。インシデントは {since} から新たに再発しており、現在は当てはまらない可能性があります。下から再調査できます。",
+    },
     title: "AtlHyper の調査",
     none: "このインシデントはまだ調査していません。",
     noneBudget: "このインシデントはまだ調査していません：{reason}",
@@ -236,6 +242,7 @@ export const incidentsJa: typeof incidentsZh = {
       read_only: "読み取りのみで何も変更しないため、元に戻す必要はありません。",
     },
     approvedBy: "{who} が {time} に承認",
+    createdAt: "{time} に作成",
     approvedAt: "{time} に承認済み",
     expiresAt: "{time} までに承認されなければ無効になります。",
     reasonHidden: "AtlHyper が書いた理由を見るには AI 分析の閲覧権限が必要です",

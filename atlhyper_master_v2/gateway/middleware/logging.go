@@ -59,15 +59,16 @@ func Logging(next http.Handler) http.Handler {
 		isSlow := duration > slowRequestThreshold
 		isWriteRequest := r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
 
+		// 带请求的 ctx：外层记了段时，发出去的这条日志带上它的 trace / span id
 		if isError || isSlow || isWriteRequest {
-			log.Info("HTTP 请求",
+			log.InfoContext(r.Context(), "HTTP 请求",
 				"method", r.Method,
 				"path", r.URL.Path,
 				"status", rw.statusCode,
 				"duration", logger.Duration(duration),
 			)
 		} else {
-			log.Debug("HTTP 请求",
+			log.DebugContext(r.Context(), "HTTP 请求",
 				"method", r.Method,
 				"path", r.URL.Path,
 				"status", rw.statusCode,

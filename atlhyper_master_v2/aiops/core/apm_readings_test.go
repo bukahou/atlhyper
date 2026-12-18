@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"testing"
@@ -72,7 +73,7 @@ func runReadings(t *testing.T, rc readingCase) readingRun {
 		if err := json.Unmarshal(raw, &wire); err != nil {
 			t.Fatal(err)
 		}
-		if err := proc.ProcessSnapshot(mergeCluster, &wire); err != nil {
+		if err := proc.ProcessSnapshot(context.Background(), mergeCluster, &wire); err != nil {
 			t.Fatal(err)
 		}
 		for _, a := range m.anomalyCache[mergeCluster] {

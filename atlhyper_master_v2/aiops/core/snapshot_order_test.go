@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"testing"
@@ -39,7 +40,7 @@ func TestSnapshotOrder_TransitionsUnchangedByRepeatsAndLateSnapshots(t *testing.
 					m.OnSnapshot(clusterID)
 				}})
 			send := func(s *cluster.ClusterSnapshot) {
-				if err := proc.ProcessSnapshot(s.ClusterID, s); err != nil {
+				if err := proc.ProcessSnapshot(context.Background(), s.ClusterID, s); err != nil {
 					t.Fatal(err)
 				}
 			}

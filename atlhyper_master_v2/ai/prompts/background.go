@@ -47,6 +47,9 @@ type IncidentPromptContext struct {
 	NodeResources string
 	// PeerPods 同命名空间、同容器名的其他 Pod 这段时间的状态（重启、被结束的原因、有没有开事件）；没有时为空
 	PeerPods string
+	// WorkloadConstraints 事件主体（Pod 取它所属的 Deployment / StatefulSet）现在的期望副本数、更新策略、挂的卷与访问模式
+	// （集群快照，只读）；主体不是这几类时为空
+	WorkloadConstraints string
 }
 
 // LinksSection 「归并关系」一节的标题（复盘系统提示词按这个名字指它）
@@ -55,6 +58,10 @@ const LinksSection = "归并关系（依赖链上的源头与受影响的事件�
 // resourceMethod 排除某一层之前先看节点走势与同类对象（写在消息里：系统提示词逐字不变，缓存才不失效）
 const resourceMethod = "做法：写「原因未确定」或排除某一层（如「不是节点层面的问题」）之前，先看上面节点的资源走势，" +
 	"以及同命名空间同类对象这段时间的状态（有没有也重启、也被结束、也开了事件）；拿不到的数据照实写拿不到，不要写成查过了。"
+
+// constraintsMethod 提改动前先对照现有配置（写在消息里：系统提示词逐字不变，缓存才不失效）
+const constraintsMethod = "提出改副本数、更新策略、让新旧 Pod 重叠运行之类的改动之前，先对照上面的现有配置，写明这个改动与它冲不冲突。" +
+	"卷能不能同时挂到几个 Pod 上，与应用允不允许几个实例同时写入是两件事：后者这里看不到，没有依据时写明需要先确认，不要当成可以。"
 
 // previousRunMethod 被结束后又重启的容器：上一次运行的日志现在还读得到（写在消息里；后台摘要不能调工具，不写）
 const previousRunMethod = "这些容器被结束的原因与时刻见上面「Pod 容器状态」一节。被结束前那一次运行最后的日志现在还读得到：" +
@@ -175,6 +182,9 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	}
 	if ctx.NodeResources != "" || ctx.PeerPods != "" {
 		content += "\n\n" + resourceMethod
+	}
+	if ctx.WorkloadConstraints != "" {
+		content += "\n\n## 改动前要对照的现有配置（集群快照）\n" + ctx.WorkloadConstraints + constraintsMethod
 	}
 	if ctx.Plans != "" {
 		content += "\n\n## 这起事件里的方案（谁批准、改了什么、经过与结果）\n" + ctx.Plans

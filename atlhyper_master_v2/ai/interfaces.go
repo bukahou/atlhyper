@@ -171,8 +171,12 @@ type Message struct {
 	// Figure tool 消息带的图（show_figure 的结果，当时取的数据，回看时不重新取）
 	Figure json.RawMessage `json:"figure,omitempty"`
 	// Refs 最终回答引用的对象与按钮（回答结束时取的值，回看时不重新取）
-	Refs      *model.ChatRefs `json:"refs,omitempty"`
-	CreatedAt time.Time       `json:"createdAt"`
+	Refs *model.ChatRefs `json:"refs,omitempty"`
+	// End 提问的最终回答为什么停（ChatEnds 的码）；NotSaved 这次提问有别的部分没存上（提问、各轮、工具结果），历史可能不全。
+	// 其余消息与改版前存的回答不给
+	End       AnalyzeEnd `json:"end,omitempty"`
+	NotSaved  bool       `json:"notSaved,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
 }
 
 // MessageToolResult 消息里的一次工具结果：被裁（凭据档没存、权限不够、过了保留期）时内容为空、带原因

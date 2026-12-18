@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"testing"
@@ -58,7 +59,7 @@ func runWindow(t *testing.T, rounds int, read func(i int) windowReading, runtime
 		if err := json.Unmarshal(raw, &wire); err != nil {
 			t.Fatal(err)
 		}
-		if err := proc.ProcessSnapshot(mergeCluster, &wire); err != nil {
+		if err := proc.ProcessSnapshot(context.Background(), mergeCluster, &wire); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -12390,7 +12390,7 @@ components:
     IncidentInvestigation:
       type: object
       additionalProperties: false
-      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt, groupJoinedAfter]
+      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt, groupJoinedAfter, adviceStatus, adviceChangedAt]
       properties:
         status:
           type: string
@@ -12515,6 +12515,13 @@ components:
         groupJoinedAfter:
           type: integer
           description: 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（之后没有自动重查、或重查没做成时页面标「这份结论可能过时」）；其余为 0
+        adviceStatus:
+          type: string
+          enum: [current, recovered, closed, earlier_round, ""]
+          description: 这份结论里的建议（含方案）现在还适不适用：current 照常；recovered / closed / earlier_round = 建议是 startedAt 那时写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用（页面按码写说法）。没有结论（还没查、正在查、没查完）时为空串
+        adviceChangedAt:
+          type: string
+          description: adviceStatus 不是 current 时，事件从什么时候起不在写建议时的阶段（进入恢复观察 / 关闭 / 这一轮开始，RFC 3339）；其余为空串
         lastFailure:
           type: object
           nullable: true
@@ -16632,6 +16639,13 @@ components:
           $ref: '#/components/schemas/AIChatFigure'
         refs:
           $ref: '#/components/schemas/AIChatChatRefs'
+        end:
+          type: string
+          enum: [answered, output_truncated, content_filter, no_answer]
+          description: 提问的最终回答为什么停（随回答存下）；其余消息与改版前存的回答没有这一项
+        notSaved:
+          type: boolean
+          description: 这次提问有别的部分没存上（提问、各轮、工具结果），这段历史可能不全；只在最终回答上、为真时给
         createdAt:
           type: string
     AIChatToolCall:

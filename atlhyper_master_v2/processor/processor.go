@@ -4,6 +4,7 @@
 package processor
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"sync"
@@ -20,7 +21,7 @@ var log = logger.Module("Processor")
 type Processor interface {
 	// ProcessSnapshot 处理集群快照
 	// 接收 Agent 上报的快照，校验后写入 DataHub
-	ProcessSnapshot(clusterID string, snapshot *cluster.ClusterSnapshot) error
+	ProcessSnapshot(ctx context.Context, clusterID string, snapshot *cluster.ClusterSnapshot) error
 
 	// ProcessHeartbeat 处理心跳
 	ProcessHeartbeat(clusterID, version string) error
@@ -94,7 +95,7 @@ func NewProcessor(cfg Config) Processor {
 }
 
 // ProcessSnapshot 处理集群快照
-func (p *processorImpl) ProcessSnapshot(clusterID string, snapshot *cluster.ClusterSnapshot) error {
+func (p *processorImpl) ProcessSnapshot(ctx context.Context, clusterID string, snapshot *cluster.ClusterSnapshot) error {
 	// 1. 校验
 	if err := p.validateSnapshot(clusterID, snapshot); err != nil {
 		return fmt.Errorf("validate snapshot: %w", err)
@@ -131,7 +132,7 @@ func (p *processorImpl) ProcessSnapshot(clusterID string, snapshot *cluster.Clus
 		return fmt.Errorf("set snapshot: %w", err)
 	}
 	if replaced := ingest.accepted(prev, snapshot, now); replaced != "" {
-		log.Info("集群的 Agent 换了进程，之后只收新进程的快照", "cluster", clusterID, "之前", replaced, "现在", snapshot.AgentRunID)
+		log.InfoContext(ctx, "集群的 Agent 换了进程，之后只收新进程的快照", "cluster", clusterID, "之前", replaced, "现在", snapshot.AgentRunID)
 	}
 
 	// 4. 检测资源数量变化，决定日志级别
@@ -147,7 +148,7 @@ func (p *processorImpl) ProcessSnapshot(clusterID string, snapshot *cluster.Clus
 
 	if !exists || current != last {
 		// 首次或资源数量变化，输出 INFO 日志
-		log.Info("快照处理完成",
+		log.InfoContext(ctx, "快照处理完成",
 			"cluster", clusterID,
 			"pods", current.pods,
 			"nodes", current.nodes,
@@ -158,7 +159,7 @@ func (p *processorImpl) ProcessSnapshot(clusterID string, snapshot *cluster.Clus
 		p.mu.Unlock()
 	} else {
 		// 无变化，输出 DEBUG 日志
-		log.Debug("快照处理完成",
+		log.DebugContext(ctx, "快照处理完成",
 			"cluster", clusterID,
 			"pods", current.pods,
 			"nodes", current.nodes,
@@ -167,7 +168,7 @@ func (p *processorImpl) ProcessSnapshot(clusterID string, snapshot *cluster.Clus
 	}
 
 	// 5. Agent 有资源类别没采到（沿用旧数据或已留空）：变化时记一条，不在每份快照里重复
-	p.logStaleKindsChange(clusterID, snapshot.StaleKinds)
+	p.logStaleKindsChange(ctx, clusterID, snapshot.StaleKinds)
 
 	// 6. 触发回调（Event/Metrics/SLO 持久化）
 	if p.onSnapshotReceived != nil {
@@ -212,7 +213,7 @@ func staleKindsKey(kinds []cluster.StaleKind) string {
 	return strings.Join(parts, " / ")
 }
 
-func (p *processorImpl) logStaleKindsChange(clusterID string, kinds []cluster.StaleKind) {
+func (p *processorImpl) logStaleKindsChange(ctx context.Context, clusterID string, kinds []cluster.StaleKind) {
 	key := staleKindsKey(kinds)
 	p.mu.Lock()
 	previous, seen := p.lastStale[clusterID]
@@ -222,8 +223,8 @@ func (p *processorImpl) logStaleKindsChange(clusterID string, kinds []cluster.St
 		return
 	}
 	if key == "" {
-		log.Info("集群的资源类别已全部采到", "cluster", clusterID, "之前", previous)
+		log.InfoContext(ctx, "集群的资源类别已全部采到", "cluster", clusterID, "之前", previous)
 		return
 	}
-	log.Warn("集群有资源类别本轮没采到", "cluster", clusterID, "类别", key)
+	log.WarnContext(ctx, "集群有资源类别本轮没采到", "cluster", clusterID, "类别", key)
 }

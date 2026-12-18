@@ -48,14 +48,14 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 	var hb agent.HeartbeatRequest
 	if r.Body != nil {
 		if err := json.NewDecoder(io.LimitReader(r.Body, maxHeartbeatBody)).Decode(&hb); err != nil && !errors.Is(err, io.EOF) {
-			log.Warn("心跳请求体读不懂，按没有版本处理", "cluster", clusterID, "err", err)
+			log.WarnContext(r.Context(), "心跳请求体读不懂，按没有版本处理", "cluster", clusterID, "err", err)
 			hb = agent.HeartbeatRequest{}
 		}
 	}
 
 	// 通过 Processor 处理心跳
 	if err := s.processor.ProcessHeartbeat(clusterID, truncateVersion(hb.Version)); err != nil {
-		log.Error("处理心跳失败", "err", err)
+		log.ErrorContext(r.Context(), "处理心跳失败", "err", err)
 		http.Error(w, "Internal error", http.StatusInternalServerError)
 		return
 	}

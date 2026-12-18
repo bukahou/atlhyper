@@ -103,6 +103,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           </ol>
         )}
         <div className="row wrap plan-ft">
+          {p.createdAt && <span className="mut2">{fill(s.createdAt, { time: shortDateTime(p.createdAt, now) })}</span>}
           {p.approvedAt && <span className="mut2">{p.approvedBy ? fill(s.approvedBy, { who: p.approvedBy, time: shortDateTime(p.approvedAt, now) }) : fill(s.approvedAt, { time: shortDateTime(p.approvedAt, now) })}</span>}
           {p.status === "proposed" &&
             (operate ? (

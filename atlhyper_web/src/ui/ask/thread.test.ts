@@ -120,3 +120,19 @@ describe("失败的类别", () => {
     expect(history[0].steps[0].failureKind).toBe("not_found");
   });
 });
+
+describe("turnsOf · 随回答存下的结束原因", () => {
+  it("最终回答带结束原因与「有别的部分没存上」时这一轮带上；以前存的回答没有这两项时与现在一样", () => {
+    const turns = turnsOf([
+      msg({ id: 1, role: "user", content: "以前的问题" }),
+      msg({ id: 2, role: "assistant", content: "以前的回答" }),
+      msg({ id: 3, role: "user", content: "新的问题" }),
+      msg({ id: 4, role: "assistant", content: "前半段", end: "output_truncated", notSaved: true }),
+    ]);
+    expect(turns[0].end).toBeNull();
+    expect(turns[0].incomplete).toBe(false);
+    expect(turns[1].end).toBe("output_truncated");
+    expect(turns[1].incomplete).toBe(true);
+    expect(liveTurn("q", "2026-12-01T03:00:00Z", []).end).toBeNull();
+  });
+});

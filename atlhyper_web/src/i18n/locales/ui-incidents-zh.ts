@@ -84,6 +84,13 @@ export const incidentsZh = {
   investigation: {
     title: "AtlHyper 的调查",
     groupJoined: "这份结论之后又有 {n} 起同类事件加入这一组，这份结论可能过时；可以在下面重新调查",
+    // 建议的时效：码（adviceStatus）与时刻由后端给
+    advice: {
+      writtenAt: "{time} 写的建议",
+      recovered: "这是 {time} 时的建议；事件 {since} 已恢复，现在可能不再适用。",
+      closed: "这是 {time} 时的建议；事件之后已恢复并关闭，现在可能不再适用。",
+      earlier_round: "这是上一轮（{time}）的建议；事件 {since} 又开始了新的一轮，现在可能不再适用，可以在下面重新调查。",
+    },
     none: "这起事件还没有调查过。",
     noneBudget: "这起事件还没有调查过：{reason}",
     start: "开始调查",
@@ -241,6 +248,7 @@ export const incidentsZh = {
       read_only: "只读，不改任何东西，用不着改回。",
     } as Record<string, string>,
     approvedBy: "{who} 于 {time} 批准",
+    createdAt: "{time} 生成",
     approvedAt: "{time} 已批准",
     expiresAt: "{time} 前没人批准就作废。",
     reasonHidden: "AtlHyper 写的理由要有查看 AI 分析的权限",

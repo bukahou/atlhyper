@@ -39,7 +39,7 @@ type fakeProcessor struct {
 	versions   []string
 }
 
-func (p *fakeProcessor) ProcessSnapshot(clusterID string, _ *cluster.ClusterSnapshot) error {
+func (p *fakeProcessor) ProcessSnapshot(_ context.Context, clusterID string, _ *cluster.ClusterSnapshot) error {
 	p.snapshots = append(p.snapshots, clusterID)
 	return nil
 }

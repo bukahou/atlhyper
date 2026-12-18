@@ -103,7 +103,7 @@ func (s *Server) resolveIdentity(r *http.Request) (agentIdentity, *authRejection
 		case err != nil:
 			// 查不了注册表时不能当作通过：强制模式下拒绝，让 Agent 稍后重试
 			if enforce {
-				log.Error("查询集群注册表失败，拒绝请求", "path", r.URL.Path, "err", err)
+				log.ErrorContext(r.Context(), "查询集群注册表失败，拒绝请求", "path", r.URL.Path, "err", err)
 				return agentIdentity{}, &authRejection{http.StatusServiceUnavailable, "cluster registry unavailable"}
 			}
 			reason = "注册表暂不可用"
@@ -124,7 +124,7 @@ func (s *Server) resolveIdentity(r *http.Request) (agentIdentity, *authRejection
 
 	for _, claimed := range selfReported {
 		if claimed != registered.ClusterID {
-			log.Warn("令牌所属集群与请求自报的集群不一致，已拒绝",
+			log.WarnContext(r.Context(), "令牌所属集群与请求自报的集群不一致，已拒绝",
 				"tokenCluster", registered.ClusterID, "claimed", claimed, "path", r.URL.Path)
 			return agentIdentity{}, &authRejection{http.StatusForbidden, "token does not belong to the claimed cluster"}
 		}

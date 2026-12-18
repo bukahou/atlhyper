@@ -241,6 +241,8 @@ func (s *aiServiceImpl) toMessage(m *database.AIMessage, allow PermissionCheck, 
 		Content:        decoded.Content,
 		ToolCalls:      calls,
 		Refs:           storedRefs(m),
+		End:            AnalyzeEnd(m.EndReason),
+		NotSaved:       m.HistoryIncomplete,
 		CreatedAt:      m.CreatedAt,
 	}
 	if decoded.ToolResult != nil {

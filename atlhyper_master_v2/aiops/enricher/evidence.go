@@ -205,6 +205,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 		pc.JobStates = buildJobStateContext(ev.snapshot, ev.entities, ev.incident.StartedAt.Location())
 	}
 	// 拿不到快照时也写（写明拿不到）
+	pc.WorkloadConstraints = buildWorkloadConstraints(ev.snapshot, ev.incident.Subject)
 	pc.NodeResources = ev.resources.renderNodes(ev.incident.StartedAt.Location())
 	pc.PeerPods = ev.resources.renderPeers(ev.incident.StartedAt.Location())
 	return pc

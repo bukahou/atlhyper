@@ -14,6 +14,7 @@ import { Card } from "@/ui/primitives/layout";
 import { PlanList } from "@/ui/plans/PlanList";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { Locked } from "@/ui/states/Locked";
+import { AdviceAsOf } from "./InvestigationCard";
 
 export function NextStepsCard({ incidentId, recovered }: { incidentId: string; recovered: boolean }) {
   const { t } = useI18n();
@@ -39,6 +40,7 @@ export function NextStepsCard({ incidentId, recovered }: { incidentId: string; r
       {canReason && others.length > 0 && (
         <div className="card-bd">
           <h3 className="sm">{s.others}</h3>
+          {investigation.data && <AdviceAsOf x={investigation.data} />}
           {others.map((p, i) => (
             <div key={i} className="plan">
               <b>{p.title}</b>
