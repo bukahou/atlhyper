@@ -465,6 +465,10 @@ interface AIOpsTranslations {
     errorBadRequest: string;
     errorNoReport: string;
     errorReportRejected: string;
+    errorCooldown: string;
+    errorBackgroundBusy: string;
+    errorOutputTruncated: string;
+    errorInputBudget: string;
     errorTimeout: string;
     analysisInterrupted: string;
     summary: string;

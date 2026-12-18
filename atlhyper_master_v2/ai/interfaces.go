@@ -223,9 +223,10 @@ type AnalyzeRequest struct {
 
 // AnalyzeResult 分析结果
 type AnalyzeResult struct {
-	Response  string // LLM 最终文本输出
-	Finished  bool   // 通过交报告的工具收尾（报告在 Finish 的处理函数里）
-	ToolCalls int    // 真正执行了几次工具调用
+	End       AnalyzeEnd // 为什么停；成败按 EndError 判
+	Response  string     // LLM 最终文本输出
+	Finished  bool       // 通过交报告的工具收尾（报告在 Finish 的处理函数里）
+	ToolCalls int        // 真正执行了几次工具调用
 	// RequestedCalls 模型一共提了几次（含超过每轮上限、收尾轮里、交报告成功之后没执行的）
 	RequestedCalls int
 	InputTokens    int           // 总输入 Token

@@ -59,12 +59,15 @@ type loopParams struct {
 	Finish *llm.ToolDefinition
 	// OnStep 每轮工具执行完通知一次；nil = 不通知
 	OnStep func(AnalyzeStep)
+	// ContextWindow 模型的上下文窗口（token）：每轮发之前估整次请求，放不下就不发、按「预算用尽」结束；0 = 未知，不限
+	ContextWindow int
 }
 
 // loopOutcome 循环结果
 type loopOutcome struct {
-	Response string // 最终报告文本；轮次用尽时为空
-	Finished bool   // 交报告的工具调用成功了
+	End      AnalyzeEnd // 为什么停（每一种结束都有）
+	Response string     // 最终报告文本；轮次用尽时为空
+	Finished bool       // 交报告的工具调用成功了
 	Rounds   int
 	// ToolCalls 真正执行了几次（交给执行器的：成功、失败、不交给 AI 的都算）；RequestedCalls 模型一共提了几次
 	// （含超过每轮上限的、收尾轮里不执行的、交报告成功之后没执行的、没收下的那次交报告）
@@ -104,7 +107,10 @@ func closingFrom(p loopParams) int {
 //   - 每一轮给的工具清单都一样：中途换清单会让之前各轮的思考块失效（Anthropic 直接 400），也让提示词缓存失效；
 //     收尾的几轮用 ToolChoice 要求只调交报告的工具（没有交报告的工具时最后一轮不许调工具），别的调用回「不再执行」
 //   - 剩余轮次的提示作为一条用户消息跟在工具结果后面（⛔ 不夹在工具结果里：模型会把工具结果里的指令当成数据）
-//   - LLM 流出错 → 返回错误（⛔ 不把半截文本当报告）
+//   - LLM 流出错 → 返回错误（⛔ 不把半截文本当报告）；流正常读完但停止原因是到了输出上限或被安全审核拦下 →
+//     这一轮的工具一个都不执行、报告不收，按截断 / 被拦下结束（用量照记）
+//   - 已知上下文窗口时每轮发之前估整次请求（系统提示词、消息、工具定义），放不下就不发，按「预算用尽」结束
+//   - 每一种结束都记在 End（AnalyzeEnds 之一）
 func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p loopParams) (*loopOutcome, error) {
 	out := &loopOutcome{}
 	record := func(step AnalyzeStep) {
@@ -129,8 +135,14 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 			}
 		}
 
+		if overInputBudget(p.ContextWindow, req) {
+			out.Rounds = round - 1
+			out.End = EndInputBudget
+			return out, nil
+		}
 		stream, err := client.ChatStream(ctx, req)
 		if err != nil {
+			out.End = EndModelError
 			return out, fmt.Errorf("第 %d 轮 LLM 调用失败: %w", round, err)
 		}
 		res, err := llm.ReadStream(ctx, stream, nil)
@@ -141,7 +153,13 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 			out.CacheReadTokens += res.Usage.CacheReadInputTokens
 		}
 		if err != nil {
+			out.End = EndModelError
 			return out, fmt.Errorf("第 %d 轮 LLM 流错误: %w", round, err)
+		}
+		if end := endOfStop(res.FinishReason); end != "" {
+			out.RequestedCalls += len(toolCalls)
+			out.End = end
+			return out, nil
 		}
 
 		if len(toolCalls) == 0 {
@@ -155,6 +173,7 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 				continue
 			}
 			out.Response = text
+			out.End = p.endWithoutReport(out)
 			return out, nil
 		}
 
@@ -207,6 +226,7 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 				step.ToolCalls = append(step.ToolCalls, stepRecord(tc, result, issues, ran))
 			}
 			if isFinish && !isError {
+				out.End = EndSubmitted
 				out.Finished = true
 				out.Response = text
 				record(step)
@@ -222,7 +242,20 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 			messages = append(messages, llm.Message{Role: "user", Content: analyzeBudgetHint(p.MaxRounds-round, round+1 >= closing, p.MaxRounds-closing+1, p.Finish)})
 		}
 	}
-	return out, nil // 轮次用尽：Response 为空，由调用方判定
+	out.End = p.endWithoutReport(out) // 轮次用尽：Response 为空
+	return out, nil
+}
+
+// endWithoutReport 没调交报告的工具就停了：没有交报告的工具时那段文字就是结果；有时按退回过没有分没交与都被退回
+func (p loopParams) endWithoutReport(out *loopOutcome) AnalyzeEnd {
+	switch {
+	case p.Finish == nil:
+		return EndAnswered
+	case out.ReportRejections > 0:
+		return EndReportRejected
+	default:
+		return EndNoReport
+	}
 }
 
 // errFinalRound 收尾的几轮里调了交报告以外的工具：不执行，告诉模型

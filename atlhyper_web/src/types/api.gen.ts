@@ -3834,6 +3834,11 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * @description AI 调用与调查没做成的原因（atlhyper_master_v2/ai.ErrorCodes，页面按码取说法）。ai_no_report = 模型没调交报告的工具；ai_report_rejected = 交了但每次都被退回；ai_output_truncated = 某一轮输出到了上限被截断；ai_input_budget = 材料放不进模型的上下文窗口；ai_refused 含被安全审核拦下
+         * @enum {string}
+         */
+        AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
         ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
@@ -4911,8 +4916,7 @@ export interface components {
             trigger: "manual" | "auto_escalation" | "auto_regroup" | "incident_created" | "state_escalated" | "severity_raised";
             /** @description 自动发起的（不是人点的） */
             auto: boolean;
-            /** @description 没查完的原因（ai 的错误分类，与调查结果的 errorCode 同一套） */
-            errorCode: string;
+            errorCode: components["schemas"]["AIErrorCode"];
             /**
              * Format: date-time
              * @description 这一次开始的时刻（时间线这一条的 at 是结束的时刻）
@@ -5767,8 +5771,8 @@ export interface components {
         IncidentInvestigation: {
             /** @enum {string} */
             status: "running" | "done" | "failed" | "none";
-            /** @description status = failed 时的错误分类（ai_report_rejected = 交了报告但每次都被退回；ai_no_report = 模型没调交报告的工具），其余为空串 */
-            errorCode: string;
+            /** @description status = failed 时的错误分类（AIErrorCode），其余为空串 */
+            errorCode: components["schemas"]["AIErrorCode"] | "";
             /** Format: int64 */
             reportId: number;
             /** @description 正在查时是开始时刻，查完是报告时刻（RFC 3339）；status = none 时为空串 */
@@ -5830,8 +5834,7 @@ export interface components {
             groupJoinedAfter: number;
             /** @description 在显示的这份结论之后又查了一次、没查完（只在 status = done 时可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null。与事件时间线里 investigation_failed 那一条同一出处（重启不丢） */
             lastFailure: {
-                /** @description 没查完的原因（ai 的错误分类，如 ai_budget_exhausted、ai_timeout、ai_report_rejected） */
-                errorCode: string;
+                errorCode: components["schemas"]["AIErrorCode"];
                 /** Format: date-time */
                 startedAt: string;
                 /** @description 谁发起的；自动触发为空串 */

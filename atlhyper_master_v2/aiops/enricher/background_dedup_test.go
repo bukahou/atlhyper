@@ -23,7 +23,7 @@ func (d *dedupAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.Anal
 	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(goodReport)); err != nil {
 		return nil, err
 	}
-	return &ai.AnalyzeResult{Finished: true, ProviderName: "p", Model: "m"}, nil
+	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
 }
 
 // dedupFixture 一起事件、真库、模拟时钟；background / analysis 为两个用途的自动触发门槛（off = 不做）

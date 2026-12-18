@@ -38,7 +38,7 @@ func (r *recordingAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest
 	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(goodReport)); err != nil {
 		return nil, err
 	}
-	return &ai.AnalyzeResult{Finished: true, ProviderName: "p", Model: "m"}, nil
+	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
 }
 
 type recordingPlanSink struct {

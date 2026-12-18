@@ -248,7 +248,7 @@ func (s *scriptedAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest)
 	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(s.report)); err != nil {
 		return nil, err
 	}
-	return &ai.AnalyzeResult{Finished: true, ProviderName: "p", Model: "m"}, nil
+	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
 }
 
 type proposalSink struct{ got []model.InvestigationProposal }
