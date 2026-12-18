@@ -758,6 +758,9 @@ func (e IncidentEpisodes) BeforeRound(t time.Time) bool {
 type IncidentSegment struct {
 	StartedAt time.Time
 	EndedAt   *time.Time
+	// RecoveredAt 这一段之后进入恢复观察的时刻（状态机判「再出问题算不算同一起」从这一刻量）；没记下为 nil。
+	// EndedAt 是异常结束（风险回落）的时刻，早于它一个确认期
+	RecoveredAt *time.Time
 }
 
 // 处理人一栏的状态（Incident.OwnerStatus）

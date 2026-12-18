@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/loggap"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
@@ -34,7 +35,7 @@ func TestFreshnessItem_FutureTimeIsClockSkew(t *testing.T) {
 func TestFreshness_SkewedMetricsDoNotProveCollector(t *testing.T) {
 	resp := freshnessOf(&cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{Freshness: &cluster.SignalFreshness{
 		MetricsAt: freshnessNow.Add(10 * time.Minute), TracesAt: freshnessNow.Add(-time.Hour), LogsAt: freshnessNow.Add(-time.Hour),
-	}}}, freshnessNow)
+	}}}, freshnessNow, loggap.Baseline{})
 	if resp.CollectorHealthy {
 		t.Error("时钟异常的指标不能证明采集链路健康")
 	}
@@ -45,8 +46,9 @@ func TestFreshness_SkewedMetricsDoNotProveCollector(t *testing.T) {
 	}
 }
 
-// 只有日志停了（链路还在来）：不说成「没有请求」（idle），单列 silent；链路与日志都停了才是 idle
+// 只有日志停了（链路还在来）、且比这个集群平时最长的空档（学满了的，10 分钟）还长：断流（silent）；链路与日志都停了是 idle
 func TestFreshness_LogsSilentWhileTracesFlow(t *testing.T) {
+	usual := loggap.Baseline{Learned: true, MaxGap: 10 * time.Minute}
 	for name, tc := range map[string]struct {
 		tracesAt time.Time
 		want     model.FreshnessStatus
@@ -58,7 +60,7 @@ func TestFreshness_LogsSilentWhileTracesFlow(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			resp := freshnessOf(&cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{Freshness: &cluster.SignalFreshness{
 				MetricsAt: freshnessNow.Add(-10 * time.Second), TracesAt: tc.tracesAt, LogsAt: freshnessNow.Add(-time.Hour),
-			}}}, freshnessNow)
+			}}}, freshnessNow, usual)
 			if s := findSignal(t, resp, "logs"); s.Status != tc.want {
 				t.Errorf("logs = %q，应为 %q", s.Status, tc.want)
 			}

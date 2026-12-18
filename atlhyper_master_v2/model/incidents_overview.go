@@ -16,12 +16,16 @@ type IncidentsOverview struct {
 	Last7d       int    `json:"last7d"`
 	Last7dSevere int    `json:"last7dSevere"`
 	SevereFrom   string `json:"severeFrom"`
-	// MTTRSeconds 最近 7 天开始、已经恢复的事件从开始到风险回落（异常结束）的平均时长；MTTRPrevWeekSeconds 再往前 7 天的；没有已恢复的为 null。
+	// MTTRSeconds 最近 7 天开始、已经恢复的事件从首次异常到最终回落（复发过的含几段之间已恢复的时间）的平均时长；MTTRPrevWeekSeconds 再往前 7 天的；没有已恢复的为 null。
 	// 失联关闭的不算恢复。口径（算了几起、几起没算、其中失联关闭的几起）在 MTTR / MTTRPrevWeek
-	MTTRSeconds         *float64      `json:"mttrSeconds"`
-	MTTRPrevWeekSeconds *float64      `json:"mttrPrevWeekSeconds"`
-	MTTR                RecoveryBasis `json:"mttr"`
-	MTTRPrevWeek        RecoveryBasis `json:"mttrPrevWeek"`
+	MTTRSeconds         *float64 `json:"mttrSeconds"`
+	MTTRPrevWeekSeconds *float64 `json:"mttrPrevWeekSeconds"`
+	// ActiveMeanSeconds 同一批事件（与 MTTR 同一个口径、同样不算失联关闭的）各自出问题的几段相加（不含两段之间已恢复的时间）的平均；
+	// 没复发过的与 MTTRSeconds 量的是同一段。ActiveMeanPrevWeekSeconds 再往前 7 天的；没有已恢复的为 null
+	ActiveMeanSeconds         *float64      `json:"activeMeanSeconds"`
+	ActiveMeanPrevWeekSeconds *float64      `json:"activeMeanPrevWeekSeconds"`
+	MTTR                      RecoveryBasis `json:"mttr"`
+	MTTRPrevWeek              RecoveryBasis `json:"mttrPrevWeek"`
 	// LastResolvedAt 最近 14 天里最后一起事件恢复的时刻（UTC 的 RFC 3339；失联关闭的不算恢复）；没有时为 null
 	LastResolvedAt *string `json:"lastResolvedAt"`
 	// Recurring 30 天内出事最多的主体（根因实体），最多 3 个

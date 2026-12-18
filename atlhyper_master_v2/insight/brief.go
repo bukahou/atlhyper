@@ -29,6 +29,7 @@ type BriefSource interface {
 
 // BriefBuilder 生成总览简报（网关只认它）。withInvestigation：调用人有 ai.analyze，有事件时多一句调查定的根因
 type BriefBuilder interface {
+	// Brief now 带看的人的时区：事件那一段的「最近 7 天」按它的日历切（与事件页的汇总同一个算法）；其余时刻一律按 UTC 写
 	Brief(ctx context.Context, clusterID string, now time.Time, withInvestigation bool) (*model.OverviewBrief, error)
 }
 
@@ -59,7 +60,7 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 		}
 		sig = &model.OverviewSignals{}
 	}
-	ov, err := b.src.GetIncidentsOverview(ctx, clusterID, time.UTC, now)
+	ov, err := b.src.GetIncidentsOverview(ctx, clusterID, now.Location(), now)
 	if err != nil {
 		failed(model.BriefPartIncidents, err)
 		ov = nil

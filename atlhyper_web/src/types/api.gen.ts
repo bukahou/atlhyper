@@ -4135,7 +4135,7 @@ export interface components {
             data: components["schemas"]["FreshnessResponse"];
         };
         /**
-         * @description live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据；clock_skew 数据时刻比主控现在还晚一分钟以上（来源时钟异常，不算新鲜）；silent 只用于日志：超时但链路还在来（有请求，可能是日志管道断了，也可能是本来就少打日志）
+         * @description live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据；clock_skew 数据时刻比主控现在还晚一分钟以上（来源时钟异常，不算新鲜）；silent 只用于日志：断流——超时、也超过这个集群日志平时（最近 24 小时）最长的空档，而链路还在来（有请求）；在平时的空档以内（本来就少打日志）、或主控启动后还没连续看满 24 小时时给 idle
          * @enum {string}
          */
         FreshnessStatus: "live" | "idle" | "stale" | "absent" | "clock_skew" | "silent";
@@ -6901,7 +6901,21 @@ export interface components {
             planable: boolean;
             /** @description 已有从容量页生成、还没结束的方案（待批准、执行、观察、改回去中）；没有 commands.read 的一律 false */
             planOpen: boolean;
+            /** @description 实际用量从最早到最晚的读数跨了多少小时 */
             dataHours: number;
+            /** @description 某项资源申请多了、但实际用量真正覆盖的时长（各 Pod 的读数时段并起来，重叠只算一次）不到 params.minUsageHours，没给调低申请的建议；没有这种情况为 null */
+            lowerHeld: components["schemas"]["RightsizingHeld"] | null;
+        };
+        RightsizingHeld: {
+            container: string;
+            /** @enum {string} */
+            resource: "cpu" | "memory";
+            /** @description 实际覆盖了多少小时（一位小数） */
+            coverageHours: number;
+            /** @description 调低申请至少要多少小时 */
+            needHours: number;
+            /** @description 还差多少小时（一位小数） */
+            shortHours: number;
         };
         RightsizingRest: {
             fine: number;
@@ -8516,9 +8530,12 @@ export interface components {
             last7dSevere: number;
             /** @enum {string} */
             severeFrom: "critical" | "high" | "medium" | "low";
-            /** @description 最近 7 天开始、已经恢复的事件（已关闭 + 恢复观察中；失联关闭的不算）从开始到风险回落的平均秒数；没有已恢复的为 null。口径见 mttr */
+            /** @description 最近 7 天开始、已经恢复的事件（已关闭 + 恢复观察中；失联关闭的不算）从首次异常到最终风险回落（复发过的含几段之间已恢复的时间）的平均秒数；没有已恢复的为 null。口径见 mttr */
             mttrSeconds: number | null;
             mttrPrevWeekSeconds: number | null;
+            /** @description 同一批事件（与 mttrSeconds 同一个口径，失联关闭的同样不算）各自出问题的几段相加（不含两段之间已恢复的时间）的平均秒数；没复发过的与 mttrSeconds 量的是同一段；没有已恢复的为 null */
+            activeMeanSeconds: number | null;
+            activeMeanPrevWeekSeconds: number | null;
             mttr: components["schemas"]["RecoveryBasis"];
             mttrPrevWeek: components["schemas"]["RecoveryBasis"];
             /**
@@ -15797,6 +15814,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 看的人的时区（IANA 名，如 Asia/Tokyo），只用来把「最近 7 天」按看的人的日历切（与事件页的汇总同一个算法）；缺省 UTC */
+                tz?: string;
             };
             header?: never;
             path?: never;
@@ -19537,6 +19556,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
+                /** @description 看的人的时区（IANA 名，如 Asia/Tokyo），只用来把「最近 7 天」按看的人的日历切（与事件页的汇总同一个算法）；缺省 UTC */
+                tz?: string;
             };
             header?: never;
             path?: never;

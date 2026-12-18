@@ -49,8 +49,8 @@ func incidentsOverviewTool(d Deps) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[incidentsOverviewParams]{
 		Name: "get_incidents_overview",
 		Description: "事件页顶部的汇总，与页面同一个算法、同一份数：最近 7 天（按 tz 时区的自然日：今天和往前 6 天，last7d 与 daily）开始的事件数、" +
-			"其中严重度在 severeFrom 及以上的几起；还在异常中的几起（active，不限开始时间）与各是哪一起；平均恢复时间（mttrSeconds，从开始到风险回落）" +
-			"与上一周的，口径在 mttr / mttrPrevWeek（算了几起、还在异常中没算的、失联关闭没算的）；最后一起恢复的时刻；30 天内出事最多的主体。" +
+			"其中严重度在 severeFrom 及以上的几起；还在异常中的几起（active，不限开始时间）与各是哪一起；平均恢复时间（mttrSeconds，首次异常到最终风险回落，复发过的含几段之间已恢复的时间）" +
+			"与同一批出问题的几段相加的平均（activeMeanSeconds）、各自上一周的，口径在 mttr / mttrPrevWeek（算了几起、还在异常中没算的、失联关闭没算的）；最后一起恢复的时刻；30 天内出事最多的主体。" +
 			"都按归并视图数（归到源头下的不单独算）。问「这周 / 最近 7 天有几起事件」「平均多久恢复」「哪个对象最常出事」时用它，" +
 			"⛔ 不要用事件列表自己数，也不要按滚动 168 小时算。" + notCountedText,
 		Mentions:    []toolkit.Mention{{Tools: []string{"get_recent_incidents"}, Text: "要看各起的阶段、原因用 %s。"}},

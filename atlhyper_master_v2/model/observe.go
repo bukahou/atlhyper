@@ -10,7 +10,7 @@ type FreshnessStatus string
 const (
 	// FreshnessLive 数据新鲜
 	FreshnessLive FreshnessStatus = "live"
-	// FreshnessIdle 超过阈值，但采集链路是好的 —— 就是没有请求
+	// FreshnessIdle 超过阈值，但采集链路是好的 —— 就是没有请求；日志另含「链路还在来、但没超过平时最长的空档」（本来就少打日志）
 	FreshnessIdle FreshnessStatus = "idle"
 	// FreshnessStale 采集异常：连拉取式的 metrics 都停了
 	FreshnessStale FreshnessStatus = "stale"
@@ -18,7 +18,8 @@ const (
 	FreshnessAbsent FreshnessStatus = "absent"
 	// FreshnessClockSkew 数据时刻比主控现在还晚、超过容许的时钟偏差：来源时钟异常，不算新鲜
 	FreshnessClockSkew FreshnessStatus = "clock_skew"
-	// FreshnessSilent 超过阈值没有新日志、但链路还在来（有请求）：不是「没有请求」，可能是日志管道断了，也可能是应用本来就少打日志
+	// FreshnessSilent 日志断流：超过阈值、也超过这个集群日志平时最长的空档没有新日志，而链路还在来（有请求）。
+	// 在平时的空档以内（本来就少打日志）、或主控刚启动还没学满一天时不用它，给 idle
 	FreshnessSilent FreshnessStatus = "silent"
 )
 

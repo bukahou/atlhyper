@@ -57,13 +57,16 @@ func SpanSecondsOf(segments []Segment, now time.Time) int64 {
 type Segment = aiops.IncidentSegment
 
 // RoundStart 这一轮从第几段起（下标，从 0 算）：从最后一段往前，这一段的开始与上一段的恢复相隔不到 model.IncidentRecurWithinSeconds
-// 就继续往前（与推进事件时判「同一起」同一条规则 model.SameIncidentAfterRecovery；上一段没记下恢复算挨着），停下的那一段是这一轮的起点。
+// 就继续往前（与推进事件时判「同一起」同一条规则 model.SameIncidentAfterRecovery，恢复也取同一个时刻：进入恢复观察的那一刻；
+// 没记下时退回异常结束的时刻；都没记下算挨着），停下的那一段是这一轮的起点。
 // 只有一段时是它自己；各段都挨得近时是第一段；空时为 0
 func RoundStart(segments []Segment) int {
 	i := len(segments) - 1
 	for ; i > 0; i-- {
 		var recovered time.Time
-		if end := segments[i-1].EndedAt; end != nil {
+		if at := segments[i-1].RecoveredAt; at != nil {
+			recovered = *at
+		} else if end := segments[i-1].EndedAt; end != nil {
 			recovered = *end
 		}
 		if !model.SameIncidentAfterRecovery(recovered, segments[i].StartedAt) {
@@ -103,6 +106,10 @@ func SegmentsOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline) 
 		case cur.EndedAt == nil && endsSegment(t) && !t.Timestamp.Before(cur.StartedAt):
 			end := t.Timestamp
 			cur.EndedAt = &end
+		}
+		if last := &out[len(out)-1]; last.RecoveredAt == nil && isRecoveryEntry(t) && !t.Timestamp.Before(last.StartedAt) {
+			at := t.Timestamp
+			last.RecoveredAt = &at
 		}
 	}
 	if last := &out[len(out)-1]; last.EndedAt == nil && inc.ResolvedAt != nil {

@@ -59,6 +59,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/github"
+	"AtlHyper/atlhyper_master_v2/loggap"
 	"AtlHyper/atlhyper_master_v2/mcpserver"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
@@ -239,12 +240,13 @@ func NewMaster() (*Master, error) {
 	// 4.6 链路服务名与 Deployment 的对应：Deployment 还在就一直记着（Agent 只带最近 7 天的），快照写入之前补进去
 	serviceWorkloads := serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
 	conformanceMemory := conformance.NewMemory()
+	logGaps := loggap.NewMemory() // 日志平时最长的空档（日志新鲜度判断流用），只在内存里
 
 	// 5. 初始化 Processor（写入路径）
 	proc := processor.NewProcessor(processor.Config{
 		Store: store,
 		// 链路服务名对应、接入体检的完整结果（只带摘要的那几份补成记下的）
-		Enricher: processor.ChainEnrichers(serviceWorkloads, conformanceMemory),
+		Enricher: processor.ChainEnrichers(serviceWorkloads, conformanceMemory, logGaps),
 		OnSnapshotReceived: func(clusterID string) {
 			// 同步事件到数据库
 			if err := eventPersist.Sync(clusterID); err != nil {
@@ -357,6 +359,7 @@ func NewMaster() (*Master, error) {
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
 	q := query.NewQueryService(query.QueryServiceDeps{
+		LogGaps:         logGaps,
 		AIToolView:      toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
 		About:           query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		ChangeEventRepo: db.ChangeEvents,

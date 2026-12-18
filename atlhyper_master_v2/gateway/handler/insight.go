@@ -116,8 +116,13 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "namespace 太长")
 			return
 		}
+		loc, ok := viewerZone(r)
+		if !ok {
+			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "tz 要用 IANA 时区名，如 Asia/Tokyo")
+			return
+		}
 		req := insight.Request{
-			Scope: scope, ClusterID: clusterID, Key: r.URL.Query().Get("key"), From: rng.from, To: rng.to,
+			Scope: scope, ClusterID: clusterID, Key: r.URL.Query().Get("key"), From: rng.from, To: rng.to, Loc: loc,
 			Window: r.URL.Query().Get("window"), Service: r.URL.Query().Get("service"), Namespace: ns, ErrorClass: r.URL.Query().Get("class"), Env: env,
 		}
 		logsFilter := model.LogsFilter{}

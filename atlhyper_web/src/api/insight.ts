@@ -61,6 +61,12 @@ export function getInsight(
 export type OverviewBrief = components["schemas"]["OverviewBrief"];
 export type BriefKPI = components["schemas"]["BriefKPI"];
 
-export async function getOverviewBrief(clusterId: string, signal?: AbortSignal): Promise<OverviewBrief> {
-  return (await get<OverviewBrief>("/api/v2/overview/brief", { cluster_id: clusterId }, signal)).data;
+/** tz 是看的人的设备时区：「最近 7 天」按它的日历切（与事件页的汇总同一个） */
+export async function getOverviewBrief(clusterId: string, tz: string, signal?: AbortSignal): Promise<OverviewBrief> {
+  return (await get<OverviewBrief>("/api/v2/overview/brief", { cluster_id: clusterId, tz }, signal)).data;
+}
+
+/** 事件页那句结论：带看的人的设备时区（与事件页的汇总同一个 tz，「最近 7 天」按它切） */
+export function getIncidentsInsight(clusterId: string, tz: string, signal?: AbortSignal) {
+  return get<Insight>("/api/v2/insights/incidents", { cluster_id: clusterId, tz }, signal);
 }
