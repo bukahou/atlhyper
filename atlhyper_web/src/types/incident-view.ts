@@ -102,6 +102,8 @@ export type IncidentTimelineKind =
   | "created"
   | "escalated"
   | "severity_raised"
+  /** 风险已到更高一档，严重度封顶（原因、本来该到的档、副本数在 cap；封在哪一档也在 severity） */
+  | "severity_capped"
   /** 风险降到门槛以下、这一段异常到此结束（之后保持一段时间没回升才进入恢复观察） */
   | "risk_cleared"
   | "recovery_started"
@@ -170,6 +172,8 @@ export interface IncidentTimelineItem {
   followedBy?: { nextIncidentId: string; stableSeconds: number; recurWithinSeconds: number } | null;
   /** investigation_failed：哪一步、人点的还是自动、原因（错误码）、开始时刻与退回的情况（结构见规格） */
   failure?: components["schemas"]["IncidentInvestigationFailure"] | null;
+  /** severity_capped：原因码、按风险本来该到的档、封在哪一档、当时的可用与期望副本数 */
+  cap?: components["schemas"]["SeverityCap"] | null;
 }
 
 /** 时间线里方案那几条的内容 */

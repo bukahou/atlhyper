@@ -89,6 +89,10 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 			return fmt.Sprintf("复发了，没有重新自动调查：24 小时内已自动调查 %d 次", it.Skip.Runs)
 		}
 		return "复发了，没有重新自动调查：距上次自动调查还在间隔内"
+	case aiops.TimelineItemSeverityCapped:
+		if c := it.Cap; c != nil {
+			return aiops.SeverityCapText(c)
+		}
 	case aiops.TimelineItemInvestigationFailed:
 		if f := it.Failure; f != nil {
 			return failedTimelineText(f, it.Actor, it.Note)

@@ -149,32 +149,11 @@ func subjectPresent(subjectKey string, snap *cluster.ClusterSnapshot) *bool {
 	return &found
 }
 
-// workloadReplicas 主体是 Deployment / StatefulSet / DaemonSet 时的期望与可用副本数；其余为 nil
+// workloadReplicas 主体是 Deployment / StatefulSet / DaemonSet 时的期望与可用副本数（aiops.WorkloadReplicasOf）；其余为 nil
 func workloadReplicas(subjectKey string, snap *cluster.ClusterSnapshot) (desired, available *int) {
-	namespace, subjectType, name := aiops.SplitEntityKey(subjectKey)
-	pair := func(d, a int32) (*int, *int) {
-		desiredValue, availableValue := int(d), int(a)
-		return &desiredValue, &availableValue
+	replicas, ok := aiops.WorkloadReplicasOf(subjectKey, snap)
+	if !ok {
+		return nil, nil
 	}
-	switch subjectType {
-	case "deployment":
-		for _, d := range snap.Deployments {
-			if d.Summary.Namespace == namespace && d.Summary.Name == name {
-				return pair(d.Summary.Replicas, d.Summary.Available)
-			}
-		}
-	case "statefulset":
-		for _, s := range snap.StatefulSets {
-			if s.Summary.Namespace == namespace && s.Summary.Name == name {
-				return pair(s.Summary.Replicas, s.Summary.Available)
-			}
-		}
-	case "daemonset":
-		for _, d := range snap.DaemonSets {
-			if d.Summary.Namespace == namespace && d.Summary.Name == name {
-				return pair(d.Summary.DesiredNumberScheduled, d.Summary.NumberAvailable)
-			}
-		}
-	}
-	return nil, nil
+	return &replicas.Desired, &replicas.Available
 }

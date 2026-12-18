@@ -158,6 +158,8 @@ export interface IncidentDetailTranslations {
   /** recovery_started 且原因是对象已删除时的文案 */
   timelineRecoverySubjectDeleted: string;
   timelineSeverityRaisedTo: string;
+  /** severity_capped：按原因码（old_version_serving / replicas_available）；{risk} 按风险本来该到的档、{ceiling} 封在哪一档、{available} / {desired} 副本数 */
+  timelineSeverityCapped: Record<string, string>;
   timelineSeverity: string;
   timelineRisk: string;
   timelineAnomalyMerged: string;

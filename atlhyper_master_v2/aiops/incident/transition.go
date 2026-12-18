@@ -61,6 +61,8 @@ func (s *Store) ApplyTransition(ctx context.Context, transition aiops.IncidentTr
 		writes = s.closedWrites(transition, aiops.CloseReasonStale, "事件已关闭: 主体长时间没有数据（对象已删除或 Agent 断连）")
 	case aiops.TransitionConditionMatched:
 		writes = s.conditionMatchedWrites(transition, risk)
+	case aiops.TransitionSeverityCapped:
+		writes = s.severityCappedWrites(transition)
 	default:
 		log.Warn("未知的事件变化，未落库", "kind", transition.Kind, "incident", transition.IncidentID)
 		return

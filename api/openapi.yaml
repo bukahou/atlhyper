@@ -10730,7 +10730,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [created, escalated, severity_raised, risk_cleared, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, accepted, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, plan_auto_held, investigation_skipped, followed_by, investigation_failed]
+          enum: [created, escalated, severity_raised, severity_capped, risk_cleared, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, accepted, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, plan_auto_held, investigation_skipped, followed_by, investigation_failed]
         risk:
           type: integer
           nullable: true
@@ -10780,6 +10780,10 @@ components:
           description: investigation_failed：调查没产出结论就结束了（每次一条）；人点的谁点的在 actor、那一次的补充说明在 note（没有看操作人权限时不给）
           allOf:
           - $ref: '#/components/schemas/IncidentInvestigationFailure'
+        cap:
+          description: severity_capped：风险已到更高一档，严重度封在 ceiling（也在 severity）；每起事件一条
+          allOf:
+          - $ref: '#/components/schemas/SeverityCap'
     IncidentInvestigationFailure:
       type: object
       additionalProperties: false
@@ -10838,6 +10842,29 @@ components:
         detail:
           type: string
           description: 为什么不行（程序写的话，会带上模型交的值、集群里的对象名）；看的人没有 ai.analyze 时为空串
+    SeverityCap:
+      type: object
+      additionalProperties: false
+      required: [reason, riskSeverity, ceiling, available, desired]
+      properties:
+        reason:
+          type: string
+          enum: [old_version_serving, replicas_available]
+          description: old_version_serving = 新版本起不来，旧版本还在服务（可用副本够数，还有副本没更新到当前版本）；replicas_available = 可用副本够数（都已是当前版本）
+        riskSeverity:
+          type: string
+          enum: [low, medium, high, critical]
+          description: 按风险本来该到的一档
+        ceiling:
+          type: string
+          enum: [low, medium, high, critical]
+          description: 封在哪一档（工作负载的可用副本不少于期望时最高到 high）
+        available:
+          type: integer
+          description: 当时可用的副本数
+        desired:
+          type: integer
+          description: 当时期望的副本数
     FollowedByDetail:
       type: object
       additionalProperties: false

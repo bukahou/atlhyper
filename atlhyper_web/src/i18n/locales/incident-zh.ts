@@ -149,6 +149,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     created: "开立事件",
     escalated: "升级为事件中",
     severity_raised: "严重度升高",
+    severity_capped: "严重度封顶",
     risk_cleared: "风险回落，异常到此结束（确认稳定中）",
     recovery_started: "确认稳定，进入恢复观察",
     recurred: "复发",
@@ -204,6 +205,10 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   timelineFollowedBy: "恢复后稳定了 {stable}又出问题（稳定超过 {within}算新的一起），另开了一起，这一起到此结束",
   timelineRecoverySubjectDeleted: "对象已删除，进入恢复观察",
   timelineSeverityRaisedTo: "严重度升到 {severity}",
+  timelineSeverityCapped: {
+    old_version_serving: "风险已到「{risk}」，严重度停在「{ceiling}」：新版本起不来，旧版本还在服务（可用 {available} / {desired}）",
+    replicas_available: "风险已到「{risk}」，严重度停在「{ceiling}」：可用副本够数（可用 {available} / {desired}）",
+  },
   timelineSeverity: "严重度 {severity}",
   timelineRisk: "风险 {risk}",
   timelineAnomalyMerged: "× {count}（{first} – {last}），已汇总到上方「关键证据」",

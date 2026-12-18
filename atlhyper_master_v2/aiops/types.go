@@ -454,6 +454,8 @@ type StateMachineEntry struct {
 	// NewEvidenceSinceOpen 开立（或最近一次复发）之后见到过新的依据：低流量服务新的失败、被连带的对象变多。
 	// 低流量服务的失败信号撑着的事件要有它（或别的信号自己够升级）才升级；只在内存里，重启后从无记起（等下一个新依据）
 	NewEvidenceSinceOpen bool `json:"-"`
+	// SeverityCapNoted 这起事件的严重度封顶已经记过一条（每起只记一次）；只在内存里，重启后由落库那一侧按时间线去重
+	SeverityCapNoted bool `json:"-"`
 }
 
 // ==================== 主体与事件变化 ====================
@@ -467,6 +469,8 @@ type SubjectRisk struct {
 	Members    []*EntityRisk // RFinal > 0 的成员，按风险从高到低（含 Lead）
 	// Evidence 这一轮有没有新证据撑着的那一份；nil = 证据全部是新的（见 SubjectEvidence）
 	Evidence *SubjectEvidence
+	// Serving 主体是工作负载、这一轮真采到它时的副本数（严重度封顶按它判，见 Severity）；别的主体、没采到或沿用上一轮的为 nil
+	Serving *WorkloadReplicas
 }
 
 // TransitionKind 事件变化的种类
@@ -482,6 +486,9 @@ const (
 	TransitionClosedStale     TransitionKind = "closed_stale"     // 失联关闭
 	// TransitionConditionMatched 告警条件命中了已有进行中事件的对象：并进那起事件（不改状态、不另开、不另发通知）
 	TransitionConditionMatched TransitionKind = "condition_matched"
+	// TransitionSeverityCapped 严重度被封顶（风险已到更高一档，见 SubjectRisk.Severity）：只记一条时间线，不改状态、不发给订阅者；
+	// 每起事件第一次封住时发一次
+	TransitionSeverityCapped TransitionKind = "severity_capped"
 )
 
 // IncidentTransition 一次事件变化，由引擎发给订阅者（AI 后台分析、通知）
@@ -520,6 +527,8 @@ type IncidentTransition struct {
 	Problem *IncidentProblem
 	// WeakOpening 建事件：开立时只有一个弱信号撑着（SubjectRisk.OnlyOneWeakSignal），开立时不自动调查；其余变化为 false
 	WeakOpening bool
+	// SeverityCap severity_capped：封在哪一档、风险本来该到哪一档、为什么、当时的副本数；其余变化为 nil
+	SeverityCap *SeverityCap
 	// ClearedAt 进入恢复观察：风险最后一次降到清除门槛以下、一直保持到这次变化的那一刻（对象删除的为开始不在的那一刻，
 	// 告警条件为回到线内的那一刻）；其余为零
 	ClearedAt time.Time
@@ -930,6 +939,8 @@ const (
 	TimelineRiskCleared    = "risk_cleared"
 	TimelineRecurrence     = "recurrence"
 	TimelineSeverityRaised = "severity_raised"
+	// TimelineSeverityCapped 严重度被封顶（风险已到更高一档）；Detail 为 SeverityCap 的 JSON，每起事件一条。展示条目的种类与它同名
+	TimelineSeverityCapped = "severity_capped"
 	// 处理流程（A3）：Detail 是 OwnerChangeDetail 的 JSON
 	TimelineClaimed   = "claimed"
 	TimelineHandedOff = "handed_off"
@@ -1240,6 +1251,8 @@ const (
 	TimelineItemFollowedBy       = TimelineFollowedBy
 	// TimelineItemInvestigationSkipped 复发了、但没有重新自动调查（内容在 Skip）
 	TimelineItemInvestigationSkipped = TimelineInvestigationSkipped
+	// TimelineItemSeverityCapped 严重度被封顶（内容在 Cap）
+	TimelineItemSeverityCapped = TimelineSeverityCapped
 )
 
 // OwnerChangeDetail 认领 / 转交 / 放手那一条时间线的内容（结构化，读回时不解析文字）
@@ -1289,6 +1302,8 @@ type IncidentTimelineItem struct {
 	FollowedBy *FollowedByDetail `json:"followedBy,omitempty"`
 	// Failure investigation_failed：哪一步、人点的还是自动、原因、开始时刻（谁点的与补充说明在 Actor / Note）
 	Failure *InvestigationFailure `json:"failure,omitempty"`
+	// Cap severity_capped：封在哪一档、风险本来该到哪一档、原因码与当时的副本数
+	Cap *SeverityCap `json:"cap,omitempty"`
 }
 
 // IncidentTimelinePlan 方案那几条时间线展示记录的内容
