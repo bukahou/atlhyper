@@ -76,7 +76,7 @@ func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)
 		Name: "get_recent_incidents",
 		Description: "事件列表，与事件页同一份：每起的主体、严重度、峰值风险分（0–100）、阶段（active 进行中 / recovering 恢复观察 / closed 已关闭）、" +
 			"开始与关闭时间、关闭原因（closeReason：recovered 观察期满关闭 / stale 失联关闭——主体长时间没有数据，关闭时刻不是恢复时刻，实际何时恢复不知道）、" +
-			"是否已恢复（recovered：恢复观察中的与观察期满关闭的为真，失联关闭的为假）、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 没人认领 / 按方案恢复 / 自己恢复 / 没人认领而失联关闭）、" +
+			"是否已恢复（recovered：恢复观察中的与观察期满关闭的为真，失联关闭的为假）、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 转交了、等对方接手 / 没人认领 / 按方案恢复 / 自己恢复 / 没人认领而失联关闭）、" +
 			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中、恢复观察中、已关闭各几起（全部的数，不随条数上限变），" +
 			"total 是这次所选阶段一共几起、showing 是列出了几起，truncated 为真时还有没列出的（调大 limit 或换阶段再查）。" + notCountedText + coGroupFieldText +
 			"复发过的多给 segments（共几段）、activeSeconds（累计异常秒数：各段相加，不含中间已恢复的时间，不是从开始到现在的跨度；失联关闭的不给，改给 endUnknown 为真——不知道何时结束，不要自己拿关闭时刻算时长）、" +

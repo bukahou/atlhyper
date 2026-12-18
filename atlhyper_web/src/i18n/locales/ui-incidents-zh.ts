@@ -355,6 +355,8 @@ export const incidentsZh = {
     waiting: "通知发出去 {d} 了",
     waitingShort: "没人认领 · {d}",
     current: "{name} · {time} 起负责",
+    awaiting: "已指派给 {name}（{time} 转交），等待接手",
+    awaitingShort: "{name} · 等待接手",
     someone: "有人",
     someoneElse: "别人",
     claim: "我来处理",
@@ -370,7 +372,7 @@ export const incidentsZh = {
     failed: "操作失败，请稍后重试",
     errors: { plan_state: "事件已经不在进行中", invalid_params: "这个人不能接手事件" } as Record<string, string>,
     column: "处理人",
-    timeline: { claimed: "{actor} 认领了这起事件", handed_off: "{actor} 转交给 {target}", released: "{actor} 放手了" } as Record<string, string>,
+    timeline: { claimed: "{actor} 认领了这起事件", accepted: "{actor} 接手了这起事件", handed_off: "{actor} 转交给 {target}", released: "{actor} 放手了" } as Record<string, string>,
     // 方案的几步（{change} 是改动类型的名字，{object} 是对象的 命名空间/名字）
     planTimeline: {
       plan_approved: "{actor} 批准了方案：{change} · {object}",

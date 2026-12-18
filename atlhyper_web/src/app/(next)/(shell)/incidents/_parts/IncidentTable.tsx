@@ -115,7 +115,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
                 </MeterValue>
               ),
             owner: x.owner ? (
-              <span>{x.owner.name || s.owner.someone}</span>
+              <span>{x.owner.awaiting ? fill(s.owner.awaitingShort, { name: x.owner.name || s.owner.someone }) : x.owner.name || s.owner.someone}</span>
             ) : live ? (
               // 进行中没人认领：标红，带上通知发出去多久了
               <span className="hot">{x.waitingSeconds != null ? fill(s.owner.waitingShort, { d: durationLabel(x.waitingSeconds, s.duration) }) : s.owner.none}</span>

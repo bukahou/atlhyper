@@ -157,6 +157,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     anomaly: "异常检测",
     note: "记录",
     claimed: "认领",
+    accepted: "接手",
     handed_off: "转交",
     released: "放手",
     condition_matched: "告警条件并入",

@@ -32,3 +32,16 @@ func TestComputeTimes_LostClosedHasNoRecovery(t *testing.T) {
 		}
 	}
 }
+
+// 转交后对方点「我来处理」：复盘的「接手」按接手那一刻算（转交那一刻不算接手）
+func TestComputeTimes_AckIsAcceptNotHandoff(t *testing.T) {
+	d := detail(aiops.StateStable, "critical")
+	notified := t0.Add(5 * time.Minute)
+	d.Timeline = []*aiops.IncidentTimeline{
+		{Timestamp: t0.Add(8 * time.Minute), EventType: aiops.TimelineHandedOff, Detail: `{"actor":"alice","to":"bob"}`},
+		{Timestamp: t0.Add(20 * time.Minute), EventType: aiops.TimelineClaimed, Detail: `{"actor":"bob","accepted":true}`},
+	}
+	if tm := computeTimes(d, notified); secs(tm.AckSeconds) != 15*60 {
+		t.Errorf("接手 = 通知 → 对方接手：%v", secs(tm.AckSeconds))
+	}
+}

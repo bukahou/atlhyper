@@ -349,6 +349,8 @@ export const incidentsJa: typeof incidentsZh = {
     waiting: "通知を送ってから {d} 経過",
     waitingShort: "担当者なし · {d}",
     current: "{name} · {time} から担当",
+    awaiting: "{name} に割り当て済み（{time} に引き継ぎ）、引き受け待ち",
+    awaitingShort: "{name} · 引き受け待ち",
     someone: "誰か",
     someoneElse: "別の人",
     claim: "自分が担当する",
@@ -364,7 +366,7 @@ export const incidentsJa: typeof incidentsZh = {
     failed: "操作に失敗しました。しばらくしてから再試行してください",
     errors: { plan_state: "インシデントはもう進行中ではありません", invalid_params: "この人はインシデントを担当できません" },
     column: "担当者",
-    timeline: { claimed: "{actor} が担当しました", handed_off: "{actor} が {target} に引き継ぎました", released: "{actor} が担当を外れました" },
+    timeline: { claimed: "{actor} が担当しました", accepted: "{actor} が引き受けました", handed_off: "{actor} が {target} に引き継ぎました", released: "{actor} が担当を外れました" },
     planTimeline: {
       plan_approved: "{actor} がプランを承認：{change} · {object}",
       plan_approved_auto: "AtlHyper が許可リストに従ってプランを自動実行：{change} · {object}",

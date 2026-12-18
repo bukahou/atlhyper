@@ -12,7 +12,7 @@ import (
 func (inc *Incident) WithoutOperators() *Incident {
 	cp := *inc
 	if inc.Owner != nil {
-		cp.Owner = &IncidentOwner{ClaimedAt: inc.Owner.ClaimedAt, Mine: inc.Owner.Mine} // 「是不是你」不带别人的名字
+		cp.Owner = &IncidentOwner{ClaimedAt: inc.Owner.ClaimedAt, Awaiting: inc.Owner.Awaiting, Mine: inc.Owner.Mine} // 「是不是你」不带别人的名字
 	}
 	if inc.PlanRecovery != nil {
 		cp.PlanRecovery = &IncidentPlanRecovery{Plans: inc.PlanRecovery.Plans, ApprovedBy: []string{}, Auto: inc.PlanRecovery.Auto}

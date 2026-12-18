@@ -170,8 +170,11 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 	for _, inc := range list {
 		active := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
 		if o, ok := owners[inc.ID]; ok {
-			inc.Owner = &aiops.IncidentOwner{UserID: o.UserID, Name: o.Name, ClaimedAt: o.ClaimedAt}
+			inc.Owner = &aiops.IncidentOwner{UserID: o.UserID, Name: o.Name, ClaimedAt: o.ClaimedAt, Awaiting: o.Awaiting}
 			inc.OwnerStatus = aiops.OwnerClaimed
+			if o.Awaiting {
+				inc.OwnerStatus = aiops.OwnerAwaiting
+			}
 			continue
 		}
 		if !active && inc.Recovery().Lost {

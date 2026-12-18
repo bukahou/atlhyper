@@ -4499,10 +4499,10 @@ export interface components {
             /** @description 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root） */
             coGroup: components["schemas"]["AIOpsIncidentCoGroup"] | null;
             /**
-             * @description 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复）；没接处理流程时不给
+             * @description 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复）；没接处理流程时不给
              * @enum {string}
              */
-            ownerStatus?: "claimed" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed";
+            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed";
             /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
@@ -4716,7 +4716,7 @@ export interface components {
              * @description 处理人一栏显示哪种；没接处理流程时不给
              * @enum {string}
              */
-            ownerStatus?: "claimed" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed";
+            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed";
             /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
@@ -4853,7 +4853,10 @@ export interface components {
         AIOpsIncidentOwner: {
             userId: number;
             name: string;
+            /** @description 认领 / 接手的时刻；awaiting 时为转交的时刻 */
             claimedAt: string;
+            /** @description 已指派给这个人（别人转交的）、对方还没点「我来处理」：还不算有人接手 */
+            awaiting: boolean;
             /** @description 处理人是不是这次请求的人（是的话页面不再给「我来处理」） */
             mine: boolean;
         };
@@ -4902,7 +4905,7 @@ export interface components {
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "investigation_skipped" | "followed_by" | "investigation_failed";
+            kind: "created" | "escalated" | "severity_raised" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "investigation_skipped" | "followed_by" | "investigation_failed";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -5950,8 +5953,13 @@ export interface components {
                 /** Format: int64 */
                 userId: number;
                 name: string;
-                /** Format: date-time */
+                /**
+                 * Format: date-time
+                 * @description 认领 / 接手的时刻；awaiting 时为转交的时刻
+                 */
                 claimedAt: string;
+                /** @description 转交后对方还没点「我来处理」（已指派，等待接手） */
+                awaiting: boolean;
                 /** @description 处理人是不是这次操作的人 */
                 mine: boolean;
             } | null;

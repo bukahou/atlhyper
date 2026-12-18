@@ -112,6 +112,8 @@ export type IncidentTimelineKind =
   /** 其余（旧版本写下的类型），原文在 detail */
   | "note"
   | "claimed"
+  /** 转交给自己的那一起点了「我来处理」（接手） */
+  | "accepted"
   | "handed_off"
   | "released"
   /** 告警条件命中了这起事件的对象，并进来（条件名在 condition，严重度在 severity） */

@@ -157,6 +157,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     anomaly: "異常検知",
     note: "記録",
     claimed: "担当",
+    accepted: "引き受け",
     handed_off: "引き継ぎ",
     released: "担当を外れる",
     condition_matched: "アラート条件の合流",

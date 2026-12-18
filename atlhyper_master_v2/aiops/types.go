@@ -767,7 +767,9 @@ type IncidentSegment struct {
 
 // 处理人一栏的状态（Incident.OwnerStatus）
 const (
-	OwnerClaimed       = "claimed"
+	OwnerClaimed = "claimed"
+	// OwnerAwaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）
+	OwnerAwaiting      = "awaiting"
 	OwnerUnclaimed     = "unclaimed"
 	OwnerPlanRecovered = "plan_recovered"
 	OwnerSelfRecovered = "self_recovered"
@@ -784,9 +786,12 @@ type IncidentPlanRecovery struct {
 
 // IncidentOwner 事件的处理人
 type IncidentOwner struct {
-	UserID    int64     `json:"userId"`
-	Name      string    `json:"name"`
+	UserID int64  `json:"userId"`
+	Name   string `json:"name"`
+	// ClaimedAt 认领 / 接手的时刻；Awaiting 时为转交的时刻
 	ClaimedAt time.Time `json:"claimedAt"`
+	// Awaiting 已指派给这个人（别人转交的）、对方还没点「我来处理」：还不算有人接手（页面写「已指派给某人，等待接手」）
+	Awaiting bool `json:"awaiting"`
 	// Mine 处理人是不是这次请求的人（网关按请求填，不存库）
 	Mine bool `json:"mine"`
 }
@@ -1191,6 +1196,7 @@ const (
 	TimelineItemAnomaly          = "anomaly" // 合并后的检测记录
 	TimelineItemNote             = "note"    // 其余（旧版本写下的类型），原文放在 Detail
 	TimelineItemClaimed          = "claimed"
+	TimelineItemAccepted         = "accepted" // 转交给自己的那一起点了「我来处理」（接手）
 	TimelineItemHandedOff        = "handed_off"
 	TimelineItemReleased         = "released"
 	TimelineItemConditionMatched = "condition_matched"
@@ -1214,6 +1220,8 @@ type OwnerChangeDetail struct {
 	Actor string `json:"actor"`          // 谁做的
 	To    string `json:"to,omitempty"`   // 转交给谁
 	Note  string `json:"note,omitempty"` // 转交时的留言
+	// Accepted 认领的是转交给自己、还在等接手的那一起（这一条是接手）
+	Accepted bool `json:"accepted,omitempty"`
 }
 
 // IncidentTimelineItem 时间线的一条展示记录
