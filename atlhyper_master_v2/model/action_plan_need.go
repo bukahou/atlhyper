@@ -60,6 +60,8 @@ const PlanAutoMinConfidence = 0.8
 type PlanNeedGap = aiops.PlanNeedGap
 
 var (
+	// ErrPlanSuperseded 批准时方案来源的调查报告已被更新的调查取代：方案作废（superseded），没有执行
+	ErrPlanSuperseded = errors.New("方案来自的调查已被更新的调查取代，方案已作废，没有执行")
 	// ErrPlanAutoHeld 自动执行要的几项没齐：没有自动执行，方案留在待批准（只记进审计，不对外返回）
 	ErrPlanAutoHeld = errors.New("自动执行要的几项没齐，没有自动执行，方案留在待批准")
 )

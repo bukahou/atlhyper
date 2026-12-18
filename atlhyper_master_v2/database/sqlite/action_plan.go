@@ -80,6 +80,11 @@ func (d *actionPlanDialect) UpdateFrom(p *database.ActionPlan, from string) (str
 		[]any{p.Status, p.BeforeJSON, boolToInt(p.Reversible), utcStamp(p.UpdatedAt), p.ApprovedBy, optStamp(p.ApprovedAt), p.ApprovalGapsJSON, p.ID, from}
 }
 
+func (d *actionPlanDialect) NewerReport(reportID int64, role string) (string, []any) {
+	return `SELECT EXISTS (SELECT 1 FROM ai_reports src JOIN ai_reports newer ON newer.incident_id = src.incident_id
+		WHERE src.id = ? AND src.incident_id != '' AND newer.role = ? AND newer.id > src.id)`, []any{reportID, role}
+}
+
 func (d *actionPlanDialect) CountActive(clusterID, targetKey string, statuses []string) (string, []any) {
 	args := []any{clusterID, targetKey}
 	for _, s := range statuses {

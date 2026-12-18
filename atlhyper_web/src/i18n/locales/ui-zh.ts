@@ -127,6 +127,7 @@ export const uiZh = {
       forbidden_field: "这个筛选条件要更高的权限",
       plan_state: "方案现在的状态不允许这样做",
       plan_expired: "方案已经作废",
+      plan_superseded: "方案来自的调查已被更新的调查取代，方案已作废",
       target_busy: "这个对象正有别的操作在进行",
       argo_managed: "这个对象归 Argo CD 管，改动要在 git 里改",
       hpa_managed: "这个对象归 HPA 管，副本数要在 HPA 上改",

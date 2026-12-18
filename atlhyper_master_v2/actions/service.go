@@ -360,6 +360,8 @@ func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanAc
 func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPlan, plan *model.ActionPlan, actor model.PlanActor, before *model.PlanChange) (*model.ActionPlan, error) {
 	id := row.ID
 	now := s.now().UTC()
+	proposed := *row // 来源的调查被取代时按批准前的样子作废（不留批准人、原值）
+	proposed.ApprovalGapsJSON = ""
 	row.Status, row.ApprovedBy, row.ApprovedAt, row.UpdatedAt = model.PlanExecuting, actor.Name, now, now
 	row.Reversible = before != nil
 	if before != nil {
@@ -379,7 +381,14 @@ func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPla
 		}
 	}()
 	cmdID := uuid.NewString()
-	ok, err := s.repo.Transition(ctx, row, model.PlanProposed, database.ActionPlanStep{At: now, Status: model.PlanExecuting, Actor: actor.Name, CommandID: cmdID})
+	ok, err := s.transitionApproved(ctx, row, database.ActionPlanStep{At: now, Status: model.PlanExecuting, Actor: actor.Name, CommandID: cmdID})
+	if errors.Is(err, database.ErrActionPlanReportSuperseded) {
+		if err := s.expire(context.WithoutCancel(ctx), &proposed, model.PlanCodeSuperseded); err != nil {
+			return nil, fmt.Errorf("标方案被取代: %w", err)
+		}
+		log.Info("批准时方案来源的调查已被取代，方案作废", "plan", id, "report", row.ReportID)
+		return nil, model.ErrPlanSuperseded
+	}
 	if errors.Is(err, database.ErrActionPlanTargetBusy) {
 		return nil, model.ErrPlanTargetBusy // 与批准前的计数之间被别人抢先批准了同一对象
 	}
@@ -407,6 +416,15 @@ func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPla
 	s.await(id, cmdID)
 	handedOff = true
 	return s.Get(ctx, id)
+}
+
+// transitionApproved 待批准 → 执行中。调查给的方案在同一个事务里核对来源的报告仍是那起事件最新的深度分析
+// （作废更早方案那一步失败或还没跑到时，旧方案也批不了）
+func (s *PlanService) transitionApproved(ctx context.Context, row *database.ActionPlan, step database.ActionPlanStep) (bool, error) {
+	if row.Source == model.PlanSourceInvestigation && row.ReportID > 0 {
+		return s.repo.TransitionIfReportCurrent(ctx, row, model.PlanProposed, step, aiops.InvestigationRoleAnalysis)
+	}
+	return s.repo.Transition(ctx, row, model.PlanProposed, step)
 }
 
 // planRef 下发指令时要的方案信息：哪个集群、哪个方案、谁批准的

@@ -81,3 +81,42 @@ func TestMigrate_PlanApprovalGaps(t *testing.T) {
 		}
 	}
 }
+
+// 来源报告的那起事件里有没有更新的深度分析：后台摘要、别的事件的报告不算；报告已不在、没挂事件的不算
+func TestActionPlan_NewerReport(t *testing.T) {
+	db := openTestDB(t)
+	if err := migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	add := func(incident any, role string) int64 {
+		res, err := db.Exec(`INSERT INTO ai_reports (incident_id, cluster_id, role, trigger, created_at) VALUES (?, 'c1', ?, 'manual', '2026-12-01T00:00:00Z')`, incident, role)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, _ := res.LastInsertId()
+		return id
+	}
+	d := &actionPlanDialect{}
+	newer := func(id int64) bool {
+		q, args := d.NewerReport(id, "analysis")
+		var ok bool
+		if err := db.QueryRow(q, args...).Scan(&ok); err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	old := add("inc-1", "analysis")
+	add("inc-1", "background")
+	add("inc-2", "analysis")
+	orphan := add(nil, "analysis")
+	if newer(old) {
+		t.Error("只多了后台摘要与别的事件的报告：不算被取代")
+	}
+	latest := add("inc-1", "analysis")
+	if !newer(old) || newer(latest) {
+		t.Error("同一事件有更新的深度分析：旧的被取代，新的不算")
+	}
+	if newer(orphan) || newer(9999) {
+		t.Error("没挂事件、报告已不在：说不上被取代")
+	}
+}

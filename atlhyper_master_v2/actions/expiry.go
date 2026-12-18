@@ -106,7 +106,8 @@ func (s *PlanService) SupersedeProposals(ctx context.Context, clusterID, inciden
 		return fmt.Errorf("读事件 %s 待批准的方案: %w", incidentID, err)
 	}
 	for _, row := range rows {
-		if row.Source != model.PlanSourceInvestigation || row.ReportID == reportID || !fromThisIncident(row) {
+		// 编号不比 reportID 小的是这份或更新的报告给的：迟到的旧作废不撤掉更新报告的方案
+		if row.Source != model.PlanSourceInvestigation || row.ReportID >= reportID || !fromThisIncident(row) {
 			continue
 		}
 		if err := s.expire(ctx, row, model.PlanCodeSuperseded); err != nil {

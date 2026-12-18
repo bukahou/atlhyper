@@ -116,3 +116,25 @@ func TestPlans_ApproveRecordsGapsInAudit(t *testing.T) {
 		t.Errorf("没记的不写：%q", l.PlanGapsJSON)
 	}
 }
+
+// 来源的调查已被取代：409 plan_superseded（页面按码说），审计记失败
+func TestPlans_ApproveSupersededConflict(t *testing.T) {
+	repo := &planAuditRepo{records: make(chan *database.AuditLog, 1)}
+	h := NewPlansHandler(&fakePlanner{err: model.ErrPlanSuperseded})
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.Audit(repo, middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/approve", nil))
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"code":"plan_superseded"`) {
+		t.Fatalf("响应：%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/plans/{id}/approve", http.StatusConflict, rec.Body.Bytes())
+	select {
+	case l := <-repo.records:
+		if l.Success || l.PlanGapsJSON != "" {
+			t.Errorf("审计记失败：%+v", l)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("没有写入审计记录")
+	}
+}

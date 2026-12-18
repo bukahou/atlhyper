@@ -116,6 +116,23 @@ func (r *actionPlanRepo) transitionIn(ctx context.Context, tx *sql.Tx, p *databa
 	return true, tx.Commit()
 }
 
+func (r *actionPlanRepo) TransitionIfReportCurrent(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep, role string) (bool, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
+	q, args := r.dialect.NewerReport(p.ReportID, role)
+	var newer bool
+	if err := tx.QueryRowContext(ctx, q, args...).Scan(&newer); err != nil {
+		return false, fmt.Errorf("核对方案 %s 来源的报告: %w", p.ID, err)
+	}
+	if newer {
+		return false, database.ErrActionPlanReportSuperseded
+	}
+	return r.transitionIn(ctx, tx, p, from, step)
+}
+
 func (r *actionPlanRepo) CountActive(ctx context.Context, clusterID, targetKey string, statuses []string) (int, error) {
 	if len(statuses) == 0 {
 		return 0, nil

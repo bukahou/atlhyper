@@ -27,6 +27,13 @@ func (r *interleaveRepo) Transition(ctx context.Context, row *database.ActionPla
 	return ok, err
 }
 
+// TransitionIfReportCurrent 调查给的方案批准时走这一条（同一事务里核对来源的报告），插入点相同
+func (r *interleaveRepo) TransitionIfReportCurrent(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, role string) (bool, error) {
+	ok, err := r.ActionPlanRepository.TransitionIfReportCurrent(ctx, row, from, step, role)
+	r.interleave(ok, err, row, from)
+	return ok, err
+}
+
 func (r *interleaveRepo) interleave(ok bool, err error, row *database.ActionPlan, from string) {
 	if ok && err == nil && from == model.PlanProposed && row.Status == model.PlanExecuting && r.afterCommit != nil {
 		hook := r.afterCommit
@@ -171,6 +178,14 @@ func (r *approveFaultRepo) Transition(ctx context.Context, row *database.ActionP
 		return ok, err
 	}
 	return r.ActionPlanRepository.Transition(ctx, row, from, step)
+}
+
+// TransitionIfReportCurrent 调查给的方案批准时走这一条，故障相同
+func (r *approveFaultRepo) TransitionIfReportCurrent(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, role string) (bool, error) {
+	if faulted, ok, err := r.fault(row, from); faulted {
+		return ok, err
+	}
+	return r.ActionPlanRepository.TransitionIfReportCurrent(ctx, row, from, step, role)
 }
 
 // fault 批准那一步要不要模拟故障（faulted），模拟时的结果是 ok、err

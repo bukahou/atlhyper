@@ -61,8 +61,10 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) (
 	return false
 }
 
-// approveConflicts 批准被拦下、方案留在待批准的几种原因（网关回 409；自己执行时审计记 409，不当成执行失败）
-var approveConflicts = []error{model.ErrPlanTargetBusy, model.ErrPlanState, model.ErrPlanArgoManaged, model.ErrPlanHPAManaged, model.ErrPlanTargetMissing}
+// approveConflicts 批准被拦下、没有执行的几种原因（网关回 409；自己执行时审计记 409，不当成执行失败）。
+// 来源的调查被取代时方案作废，别的留在待批准
+var approveConflicts = []error{model.ErrPlanTargetBusy, model.ErrPlanState, model.ErrPlanArgoManaged, model.ErrPlanHPAManaged, model.ErrPlanTargetMissing,
+	model.ErrPlanSuperseded}
 
 func isApproveConflict(err error) bool {
 	return slices.ContainsFunc(approveConflicts, func(target error) bool { return errors.Is(err, target) })

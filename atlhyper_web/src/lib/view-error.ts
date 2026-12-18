@@ -13,6 +13,7 @@ const VIEW_ERROR_CODES = [
   "forbidden_field",
   "plan_state",
   "plan_expired",
+  "plan_superseded",
   "target_busy",
   "argo_managed",
   "hpa_managed",
