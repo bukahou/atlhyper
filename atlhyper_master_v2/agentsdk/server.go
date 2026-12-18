@@ -5,6 +5,7 @@
 package agentsdk
 
 import (
+	"AtlHyper/atlhyper_master_v2/telemetry"
 	"AtlHyper/model_v3/agentproto"
 	"context"
 	"fmt"
@@ -102,19 +103,24 @@ func NewServer(cfg Config) *Server {
 	}
 }
 
-// routes 注册全部入口。Agent 通道都先经过认证中间件；健康检查不需要令牌。
+// untracedAgentPaths Agent 通道不记段的路径：心跳（每 15 秒一次、没有信息量）、取指令（长轮询，一次最长一分钟，
+// 记成段会让延迟统计只剩它）、健康检查。快照、指令结果、探测配置照记
+var untracedAgentPaths = []string{"/agent/heartbeat", "/agent/commands", "/health"}
+
+// routes 注册全部入口。Agent 通道都先经过认证中间件；健康检查不需要令牌。收请求一侧的段见 telemetry.HTTPServer
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/agent/snapshot", requireProtocol(s.authenticateAgent(s.handleSnapshot)))
-	mux.HandleFunc("/agent/heartbeat", requireProtocol(s.authenticateAgent(s.handleHeartbeat)))
-	mux.HandleFunc("/agent/commands", requireProtocol(s.authenticateAgent(s.handleCommands)))
-	mux.HandleFunc("/agent/result", requireProtocol(s.authenticateAgent(s.handleResult)))
-	mux.HandleFunc("/agent/probe-targets", requireProtocol(s.authenticateAgent(s.handleProbeTargets)))
+	handle := func(path string, h http.HandlerFunc) { mux.HandleFunc(path, telemetry.Route(path, h)) }
+	handle("/agent/snapshot", requireProtocol(s.authenticateAgent(s.handleSnapshot)))
+	handle("/agent/heartbeat", requireProtocol(s.authenticateAgent(s.handleHeartbeat)))
+	handle("/agent/commands", requireProtocol(s.authenticateAgent(s.handleCommands)))
+	handle("/agent/result", requireProtocol(s.authenticateAgent(s.handleResult)))
+	handle("/agent/probe-targets", requireProtocol(s.authenticateAgent(s.handleProbeTargets)))
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("ok"))
 	})
-	return mux
+	return telemetry.HTTPServer(mux, untracedAgentPaths...)
 }
 
 // Start 启动 Server

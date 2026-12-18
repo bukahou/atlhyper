@@ -108,5 +108,17 @@ export const conformanceZh = {
     empty: "最近一次自查的时间窗里没有服务。",
     none: "—",
   },
+  recheck: {
+    button: "立刻重查",
+    running: "重查中…",
+    done: "已重查",
+    failed: "重查失败：{reason}",
+    reasons: {
+      rate_limited: "这个服务 1 分钟内只能重查一次，稍后再试",
+      cluster_offline: "集群不在线",
+      upstream_timeout: "等 Agent 现查超时",
+      upstream_unavailable: "Agent 现查失败",
+    } as Record<string, string>,
+  },
   runtime: "接入体检：运行时指标「{state}」。",
 };

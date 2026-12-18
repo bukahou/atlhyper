@@ -35,8 +35,10 @@ import (
 	commandsvc "AtlHyper/atlhyper_agent_v2/service/command"
 	probesvc "AtlHyper/atlhyper_agent_v2/service/probe"
 	snapshotsvc "AtlHyper/atlhyper_agent_v2/service/snapshot"
+	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/httpserve"
 	"AtlHyper/common/logger"
+	"AtlHyper/common/selfresource"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -134,7 +136,8 @@ func New() (*Agent, error) {
 				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
 				commandsvc.WithRuntimeQuery(runtimeRepo),
 				commandsvc.WithPodSeriesQuery(chquery.NewPodSeriesQueryRepository(chClient)),
-				commandsvc.WithIngressSeriesQuery(sloQueryRepo))
+				commandsvc.WithIngressSeriesQuery(sloQueryRepo),
+				commandsvc.WithConformanceRecheck(conformance))
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
 			probeQueryRepo = chquery.NewProbeQueryRepository(chClient)
@@ -178,9 +181,15 @@ func New() (*Agent, error) {
 	// 4.1 外部探测：结果以 OTLP 指标发给采集器；没配出口时照跑但不发（页面上没有数据）
 	probeEmitter := probesvc.NewNopEmitter()
 	if cfg.Probe.OTLPEndpoint != "" {
-		probeEmitter, err = probesvc.NewOTLPEmitter(context.Background(), cfg.Probe.OTLPEndpoint, cfg.Agent.ClusterID)
+		id := selfresource.Resolve(selfresource.Inputs{K8sNamespace: selfresource.K8sNamespaceOr(cfg.Agent.PodNamespace),
+			PodName: cfg.Agent.PodName, Version: buildinfo.Version()})
+		probeEmitter, err = probesvc.NewOTLPEmitter(context.Background(), cfg.Probe.OTLPEndpoint, cfg.Agent.ClusterID, id)
 		if err != nil {
 			return nil, fmt.Errorf("外部探测的 OTLP 出口: %w", err)
+		}
+		log.Info("外部探测指标的资源属性", "serviceNamespace", id.ServiceNamespace, "environment", id.Environment, "version", id.Version, "instance", id.InstanceID)
+		if missing := selfresource.Missing(id.Attributes()); len(missing) > 0 {
+			log.Warn("外部探测指标的资源属性里缺这几项标准项（OTEL_RESOURCE_ATTRIBUTES 给了的以它为准；环境按命名空间「atlhyper-<环境>」推）", "missing", missing)
 		}
 		log.Info("外部探测已启用", "interval", cfg.Probe.Interval.String(), "otlp", config.RedactedEndpoint(cfg.Probe.OTLPEndpoint))
 	} else {

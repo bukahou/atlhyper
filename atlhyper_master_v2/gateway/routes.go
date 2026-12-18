@@ -22,6 +22,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/profiles"
+	"AtlHyper/atlhyper_master_v2/telemetry"
 	"context"
 	"net/http"
 	"time"
@@ -136,7 +137,9 @@ type Router struct {
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 	podMetrics     podmetrics.PodMetrics
-	auditRetention time.Duration
+	// conformanceRecheck 接入体检的立刻重查；nil = 接口 404
+	conformanceRecheck handler.ConformanceRechecker
+	auditRetention     time.Duration
 	// conversationRetention AI 对话多久没再提问就删（提问页照着说）
 	conversationRetention time.Duration
 }
@@ -194,6 +197,9 @@ func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }
 
 // SetPodMetrics 注入 Pod 的资源曲线（C2）；nil = 接口 404
 func (r *Router) SetPodMetrics(p podmetrics.PodMetrics) { r.podMetrics = p }
+
+// SetConformanceRecheck 注入接入体检的立刻重查；nil = 接口 404
+func (r *Router) SetConformanceRecheck(c handler.ConformanceRechecker) { r.conformanceRecheck = c }
 
 // NewRouter 创建路由管理器
 func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger aiopsHandler.AnalyzeTrigger, ghClient github.Client, sessions Sessions) *Router {
@@ -406,8 +412,9 @@ func (r *Router) registerRoutes() {
 	releasesH := handler.NewServiceReleasesHandler(releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: r.service, Changes: r.service, APM: observeH.APMQuerier()}))
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}/releases", handler.WithFromTo(releasesH.List))
 	// 接入体检：报了 / 缺了是约定名（0 级）；「收到了但不认识的名字」与链路属性同级（traces.read），在 handler 里裁剪
-	conformanceH := handler.NewConformanceHandler(r.service)
+	conformanceH := handler.NewConformanceHandler(r.service, r.conformanceRecheck)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}/conformance", conformanceH.Service)
+	r.route(mPost, pTracesRead, "/api/v2/observe/services/{namespace}/{name}/conformance/recheck", conformanceH.Recheck)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/conformance", conformanceH.List)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/{name}/series", observeH.APMServiceSeries)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/overview", handler.WithFromTo(observeH.TracesOverview))
@@ -677,7 +684,7 @@ func (r *Router) routeAudited(method string, p perm, path, action, resource stri
 // handle 以「方法 路径」模式注册（Go 1.22 起的 ServeMux 语法），并登记路由声明
 func (r *Router) handle(spec routeSpec, h http.HandlerFunc) {
 	r.specs = append(r.specs, spec)
-	r.mux.HandleFunc(spec.method+" "+spec.path, h)
+	r.mux.HandleFunc(spec.method+" "+spec.path, telemetry.Route(spec.path, h))
 }
 
 // audit 创建审计中间件

@@ -14,11 +14,21 @@ type fakeConformanceRepo struct {
 	services []apm.ServiceConformance
 	err      error
 	from, to time.Time
+	service  string // 最近一次查的服务名（空 = 全部）
 }
 
-func (f *fakeConformanceRepo) CheckConformance(_ context.Context, from, to time.Time) ([]apm.ServiceConformance, error) {
-	f.from, f.to = from, to
-	return f.services, f.err
+func (f *fakeConformanceRepo) CheckConformance(_ context.Context, from, to time.Time, service string) ([]apm.ServiceConformance, error) {
+	f.from, f.to, f.service = from, to, service
+	if service == "" {
+		return f.services, f.err
+	}
+	var out []apm.ServiceConformance
+	for _, s := range f.services {
+		if s.Name == service {
+			out = append(out, s)
+		}
+	}
+	return out, f.err
 }
 
 type stepClock struct{ t time.Time }
@@ -101,5 +111,54 @@ func TestCollect_ConformanceOnCopy(t *testing.T) {
 	s2.attachOTel(snap2)
 	if snap2.OTel != shared {
 		t.Error("没有自查时原样带")
+	}
+}
+
+// 立刻重查：只查这个服务名；已有结果时换掉其中这个服务名的几份（别的服务原样、整份的查的时刻不变），摘要变了下一份快照带完整结果；
+// 交回的是这次现查的时刻与这个服务名的几份
+func TestConformanceChecker_RecheckService(t *testing.T) {
+	clock := &stepClock{t: time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)}
+	repo := &fakeConformanceRepo{services: []apm.ServiceConformance{
+		{Namespace: "shop", Name: "checkout", ResourceKeys: []string{"service.name"}},
+		{Namespace: "shop", Name: "gateway", ResourceKeys: []string{"service.name"}},
+	}}
+	c := NewConformanceChecker(repo, clock.now)
+
+	// 还没查成功过：交回结果，但不并（只有一个服务的整份会让别的服务看起来没被查到）
+	early, err := c.RecheckService(context.Background(), "gateway")
+	if err != nil || len(early.Services) != 1 || early.Services[0].Name != "gateway" || repo.service != "gateway" {
+		t.Fatalf("还没自查过时也能现查：%+v %v", early, err)
+	}
+	if r := c.attach(); r.Full {
+		t.Fatalf("还没自查过：不因现查一个服务就带完整结果，%+v", r)
+	}
+
+	c.CheckOnce(context.Background())
+	first := c.attach()
+	clock.t = clock.t.Add(2 * time.Minute)
+	repo.services[1] = apm.ServiceConformance{Namespace: "shop", Name: "gateway", Environment: "dev", ResourceKeys: []string{"deployment.environment.name", "service.name"}}
+	got, err := c.RecheckService(context.Background(), "gateway")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.CheckedAt.Equal(clock.t) || !got.Full || len(got.Services) != 1 || got.Services[0].Environment != "dev" {
+		t.Fatalf("交回这次现查的：%+v", got)
+	}
+	next := c.attach()
+	if !next.Full || next.Digest == first.Digest || !next.CheckedAt.Equal(first.CheckedAt) {
+		t.Fatalf("摘要变了：下一份带完整结果，整份的查的时刻不变，%+v", next)
+	}
+	if len(next.Services) != 2 || next.Services[0].Name != "checkout" || next.Services[1].Environment != "dev" {
+		t.Errorf("别的服务原样、这个服务换成现查的：%+v", next.Services)
+	}
+
+	// 查失败：不改记下的
+	repo.err = errors.New("clickhouse down")
+	if _, err := c.RecheckService(context.Background(), "gateway"); err == nil {
+		t.Fatal("查失败要报错")
+	}
+	clock.t = clock.t.Add(time.Second)
+	if h := c.attach(); h.Full || h.Digest != next.Digest {
+		t.Errorf("查失败时记下的不变：%+v", h)
 	}
 }

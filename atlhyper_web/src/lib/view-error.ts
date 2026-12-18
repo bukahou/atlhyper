@@ -26,6 +26,7 @@ const VIEW_ERROR_CODES = [
   "bad_credentials",
   "account_locked",
   "analysis_not_configured",
+  "rate_limited",
   "login_required",
   "session_expired",
 ] as const satisfies readonly ViewErrorCode[];

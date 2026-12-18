@@ -5,17 +5,25 @@
  * 状态、受影响的功能、说明都按后端给的代码取文案；说明分「标准」与「AtlHyper 的约定（不是标准）」两种标。
  * 「收到了但不认识的名字」后端按权限裁剪（hidden），这里只照着显示。
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import type { ConformanceItem, ConformanceNote, ConformanceView } from "@/api/conformance";
 import { useI18n } from "@/i18n/context";
+import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
-import { serviceConformanceQuery } from "@/queries/conformance";
+import { viewErrorCode } from "@/lib/view-error";
+import { recheckConformanceMutation, serviceConformanceQuery } from "@/queries/conformance";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
-import { Pill, Tag, type Tone } from "@/ui/primitives/basic";
+import { useScrollToHash } from "@/ui/hooks/useScrollToHash";
+import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
 import { Card, CardBody, Empty } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
+import { LockedAction } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+
+/** 卡的锚点（服务清单的接入体检一览点进来带 #conformance） */
+const CARD_ID = "conformance";
 
 const GRADE_TONE: Record<string, Tone> = { ok: "ok", legacy: "warn", missing: "crit", not_applicable: "" };
 
@@ -44,16 +52,64 @@ function stateText(item: ConformanceItem, c: ReturnType<typeof useConformanceTex
   return item.source ? `${state} · ${label(c.source, item.source)}` : state;
 }
 
+/** 状态那一格：标签里只放状态，来源另起一行（来源的文字长，放进标签会被列宽截掉） */
+function StateCell({ item }: { item: ConformanceItem }) {
+  const { c, label } = useConformanceText();
+  return (
+    <span className="stack">
+      <Pill tone={GRADE_TONE[item.grade] ?? ""}>{label(c.states, item.state)}</Pill>
+      {item.source && <small className="mut2">{label(c.source, item.source)}</small>}
+    </span>
+  );
+}
+
 export function ServiceConformance({ namespace, name, env }: { namespace: string; name: string; env?: string }) {
   const { c } = useConformanceText();
   const { clusterId } = useCurrentCluster();
   const query = useQuery(serviceConformanceQuery(clusterId, namespace, name, env));
+  useScrollToHash(CARD_ID, query.isSuccess || query.isError);
   return (
-    <Card id="conformance" title={c.title} aside={query.data ? <CheckedAside view={query.data} /> : null} className="c12">
+    <Card
+      id={CARD_ID}
+      title={c.title}
+      aside={
+        <span className="row wrap">
+          {query.data && <CheckedAside view={query.data} />}
+          <RecheckButton namespace={namespace} name={name} env={env} />
+        </span>
+      }
+      className="c12"
+    >
       <QueryBlock query={query} requireCluster>
         {(v) => (v.status === "ok" ? <ConformanceBody view={v} /> : <Empty>{c.status[v.status] ?? v.status}</Empty>)}
       </QueryBlock>
     </Card>
+  );
+}
+
+/** 立刻重查：要能看链路（traces.read），没有时显示带锁的按钮；限频在后端，超了按错误码说 */
+function RecheckButton({ namespace, name, env }: { namespace: string; name: string; env?: string }) {
+  const { c } = useConformanceText();
+  const can = useCan();
+  const { clusterId } = useCurrentCluster();
+  const recheck = useMutation(recheckConformanceMutation());
+  const r = c.recheck;
+  if (!can("traces.read")) return <LockedAction need="traces.read">{r.button}</LockedAction>;
+  const run = () =>
+    recheck.mutate(
+      { clusterId, namespace, name, env },
+      {
+        onSuccess: () => toast(r.done),
+        onError: (err) => {
+          const code = viewErrorCode(err) ?? "";
+          toast.error(fill(r.failed, { reason: r.reasons[code] ?? code }));
+        },
+      },
+    );
+  return (
+    <Btn small onClick={run} disabled={recheck.isPending || clusterId === ""}>
+      {recheck.isPending ? r.running : r.button}
+    </Btn>
   );
 }
 
@@ -75,7 +131,7 @@ function ConformanceBody({ view: v }: { view: ConformanceView }) {
           {c.keys[it.key] && it.key.includes(".") && <small className="mono mut2">{it.key}</small>}
         </span>
       ),
-      state: <Pill tone={GRADE_TONE[it.grade] ?? ""}>{stateText(it, c, label)}</Pill>,
+      state: <StateCell item={it} />,
       seen: (
         <span className="stack">
           {it.seen.length > 0 && <span className="mono">{it.seen.join(", ")}</span>}

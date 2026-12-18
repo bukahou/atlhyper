@@ -132,6 +132,7 @@ export const uiJa: UiTranslations = {
       bad_credentials: "アカウントまたはパスワードが正しくありません",
       account_locked: "アカウントは一時的にロックされています",
       analysis_not_configured: "詳細分析にモデルがまだ割り当てられていません",
+      rate_limited: "直前に実行済みです。しばらくしてから再試行してください",
       login_required: "ログインが必要です",
       session_expired: "ログインの有効期限が切れました。もう一度ログインしてください",
     } satisfies Record<ViewErrorCode, string>,

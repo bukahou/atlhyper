@@ -29,7 +29,7 @@ func (f fakeConformance) ListConformance(_ context.Context, _ string, env *strin
 
 func serveConformance(t *testing.T, otel *cluster.OTelSnapshot, level int, path string) *httptest.ResponseRecorder {
 	t.Helper()
-	h := NewConformanceHandler(fakeConformance{otel: otel})
+	h := NewConformanceHandler(fakeConformance{otel: otel}, nil)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v2/observe/services/{namespace}/{name}/conformance", h.Service)
 	mux.HandleFunc("GET /api/v2/observe/conformance", h.List)
@@ -102,3 +102,56 @@ func TestConformance_OldAgentNotAllMissing(t *testing.T) {
 var conformanceItemPaths = []string{"items[].affects", "items[].grade", "items[].group", "items[].key", "items[].notes", "items[].notes[].basis",
 	"items[].notes[].code", "items[].notes[].params", "items[].seen", "items[].source", "items[].state", "items[].wanted",
 	"service", "service.environment", "service.name", "service.namespace", "unrecognized.names[].name", "unrecognized.names[].reason"}
+
+type fakeRecheck struct {
+	view        *model.ConformanceView
+	err         error
+	canSeeNames bool
+}
+
+func (f *fakeRecheck) Recheck(_ context.Context, _, _, _ string, _ *string, canSeeNames bool) (*model.ConformanceView, error) {
+	f.canSeeNames = canSeeNames
+	return f.view, f.err
+}
+
+func serveRecheck(t *testing.T, rc ConformanceRechecker, level int) *httptest.ResponseRecorder {
+	t.Helper()
+	h := NewConformanceHandler(fakeConformance{}, rc)
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/v2/observe/services/{namespace}/{name}/conformance/recheck", h.Recheck)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v2/observe/services/shop/checkout/conformance/recheck?cluster_id=c1", nil)
+	mux.ServeHTTP(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: level})))
+	return rec
+}
+
+// 立刻重查：成功时与体检卡同形；刚查过 429 rate_limited 带 Retry-After；集群不在线 503；没接上 404
+func TestConformanceRecheck_Responses(t *testing.T) {
+	view := conformance.ServiceView(conformanceOTel(), "shop", "checkout", nil, true)
+	rc := &fakeRecheck{view: view}
+	rec := serveRecheck(t, rc, middleware.RoleViewer)
+	if rec.Code != http.StatusOK || !rc.canSeeNames {
+		t.Fatalf("%d %s（能看链路属性 = %v）", rec.Code, rec.Body, rc.canSeeNames)
+	}
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/observe/services/{namespace}/{name}/conformance/recheck", http.StatusOK, rec.Body.Bytes())
+
+	rec = serveRecheck(t, &fakeRecheck{err: &conformance.RecheckTooSoonError{RetryAfter: 41500 * time.Millisecond}}, middleware.RoleViewer)
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "42" || !json.Valid(rec.Body.Bytes()) {
+		t.Fatalf("刚查过：%d %q %s", rec.Code, rec.Header().Get("Retry-After"), rec.Body)
+	}
+	var ve ViewError
+	if json.Unmarshal(rec.Body.Bytes(), &ve) != nil || ve.Code != CodeRateLimited {
+		t.Errorf("错误码 = %q", ve.Code)
+	}
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/observe/services/{namespace}/{name}/conformance/recheck", http.StatusTooManyRequests, rec.Body.Bytes())
+
+	if rec = serveRecheck(t, &fakeRecheck{err: model.ErrClusterOffline}, middleware.RoleViewer); rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("集群不在线：%d", rec.Code)
+	}
+	if rec = serveRecheck(t, &fakeRecheck{err: &conformance.RecheckAgentError{Code: "unavailable"}}, middleware.RoleViewer); rec.Code != http.StatusBadGateway {
+		t.Errorf("Agent 现查失败：%d", rec.Code)
+	}
+	if rec = serveRecheck(t, nil, middleware.RoleViewer); rec.Code != http.StatusNotFound {
+		t.Errorf("没接上：%d", rec.Code)
+	}
+}

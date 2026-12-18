@@ -13,8 +13,10 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"go.opentelemetry.io/otel/sdk/resource"
+	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 
 	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/selfresource"
 )
 
 // Emitter 把一轮探测的结果发出去
@@ -49,8 +51,9 @@ type otlpEmitter struct {
 // allDelta 全部仪表都用增量：SDK 自带的 DeltaTemporalitySelector 对 Gauge 仍是累积，会把旧的点一直重发
 func allDelta(sdkmetric.InstrumentKind) metricdata.Temporality { return metricdata.DeltaTemporality }
 
-// NewOTLPEmitter endpoint 是标准的 OTEL_EXPORTER_OTLP_ENDPOINT（如 http://collector:4317，http 表示不加密）
-func NewOTLPEmitter(ctx context.Context, endpoint, clusterID string) (Emitter, error) {
+// NewOTLPEmitter endpoint 是标准的 OTEL_EXPORTER_OTLP_ENDPOINT（如 http://collector:4317，http 表示不加密）；
+// id 是 Agent 自己的身份（服务的命名空间、环境、版本、实例、K8s 落点，见 selfresource）
+func NewOTLPEmitter(ctx context.Context, endpoint, clusterID string, id selfresource.Identity) (Emitter, error) {
 	exporter, err := otlpmetricgrpc.New(ctx,
 		otlpmetricgrpc.WithEndpointURL(endpoint),
 		otlpmetricgrpc.WithTemporalitySelector(allDelta),
@@ -58,19 +61,24 @@ func NewOTLPEmitter(ctx context.Context, endpoint, clusterID string) (Emitter, e
 	if err != nil {
 		return nil, fmt.Errorf("创建 OTLP 指标导出: %w", err)
 	}
-	return newOTLPEmitter(exporter, clusterID)
+	return newOTLPEmitter(ctx, exporter, clusterID, id)
 }
 
-func newOTLPEmitter(exporter sdkmetric.Exporter, clusterID string) (*otlpEmitter, error) {
+// newOTLPEmitter 资源属性：推出来的身份 < 标准变量 OTEL_RESOURCE_ATTRIBUTES（与主控共用一份）< 探测自己的服务名与集群
+// （查询按 ServiceName 与集群取，这两项 ⛔ 不让标准变量盖掉）
+func newOTLPEmitter(ctx context.Context, exporter sdkmetric.Exporter, clusterID string, id selfresource.Identity) (*otlpEmitter, error) {
 	reader := sdkmetric.NewManualReader(sdkmetric.WithTemporalitySelector(allDelta))
-	res := resource.NewSchemaless(
-		attribute.String("service.name", query.ProbeServiceName),
-		attribute.String(query.ProbeResourceCluster, clusterID),
+	res, err := resource.New(ctx,
+		resource.WithAttributes(id.Attributes()...),
+		resource.WithFromEnv(),
+		resource.WithAttributes(semconv.ServiceName(query.ProbeServiceName), semconv.K8SClusterName(clusterID)),
 	)
+	if err != nil {
+		return nil, fmt.Errorf("探测指标的资源属性（检查 OTEL_RESOURCE_ATTRIBUTES 的格式）: %w", err)
+	}
 	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader), sdkmetric.WithResource(res))
 	meter := provider.Meter("atlhyper/probe")
 	e := &otlpEmitter{provider: provider, reader: reader, exporter: exporter}
-	var err error
 	if e.duration, err = meter.Float64Gauge(query.ProbeMetricDuration, metric.WithUnit("ms")); err != nil {
 		return nil, err
 	}

@@ -1,6 +1,7 @@
 package probe
 
 import (
+	"AtlHyper/common/selfresource"
 	"context"
 	"testing"
 	"time"
@@ -65,7 +66,9 @@ func points(rm metricdata.ResourceMetrics, name string) []map[string]string {
 
 func TestOTLPEmitter(t *testing.T) {
 	exp := &captureExporter{}
-	e, err := newOTLPEmitter(exp, "cluster-1")
+	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "")
+	e, err := newOTLPEmitter(context.Background(), exp, "cluster-1",
+		selfresource.Resolve(selfresource.Inputs{K8sNamespace: "atlhyper-dev", PodName: "agent-1", Version: "dev-0000000"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,8 +84,16 @@ func TestOTLPEmitter(t *testing.T) {
 	for _, kv := range rm.Resource.Attributes() {
 		res[string(kv.Key)] = kv.Value.Emit()
 	}
-	if res["service.name"] != query.ProbeServiceName || res[query.ProbeResourceCluster] != "cluster-1" {
-		t.Errorf("资源属性：%v", res)
+	// 集群用标准的 k8s.cluster.name（不再写自定义的 atlhyper.cluster_id）；服务的命名空间、环境、版本、实例都报
+	want := map[string]string{"service.name": query.ProbeServiceName, "k8s.cluster.name": "cluster-1", "service.namespace": "atlhyper-dev",
+		"deployment.environment.name": "dev", "service.version": "dev-0000000", "service.instance.id": "agent-1", "k8s.namespace.name": "atlhyper-dev"}
+	for k, v := range want {
+		if res[k] != v {
+			t.Errorf("资源属性 %s = %q, want %q（%v）", k, res[k], v, res)
+		}
+	}
+	if _, ok := res["atlhyper.cluster_id"]; ok {
+		t.Errorf("不再写自定义的集群属性：%v", res)
 	}
 	status := points(rm, query.ProbeMetricStatus)
 	if len(status) != 2 {
@@ -124,5 +135,28 @@ func TestStatusClass(t *testing.T) {
 		if statusClass(code) != want {
 			t.Errorf("%d：%q", code, statusClass(code))
 		}
+	}
+}
+
+// 标准变量给的服务名、集群名不盖过探测自己的：查询按 ServiceName 与集群取，盖掉了页面就没有数据；
+// 给的环境、服务的命名空间照用（与主控共用一份 OTEL_RESOURCE_ATTRIBUTES）
+func TestOTLPEmitter_StandardEnvCannotBreakQueries(t *testing.T) {
+	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "service.namespace=atlhyper,deployment.environment.name=prod,k8s.cluster.name=other")
+	t.Setenv("OTEL_SERVICE_NAME", "atlhyper-controller")
+	exp := &captureExporter{}
+	e, err := newOTLPEmitter(context.Background(), exp, "cluster-1", selfresource.Resolve(selfresource.Inputs{K8sNamespace: "atlhyper-dev", PodName: "agent-1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Emit(context.Background(), []Result{{Host: "shop.example.com", Path: "/", At: time.Now(), StatusCode: 200, TotalMs: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	res := map[string]string{}
+	for _, kv := range exp.got[0].Resource.Attributes() {
+		res[string(kv.Key)] = kv.Value.Emit()
+	}
+	if res["service.name"] != query.ProbeServiceName || res["k8s.cluster.name"] != "cluster-1" ||
+		res["service.namespace"] != "atlhyper" || res["deployment.environment.name"] != "prod" {
+		t.Errorf("资源属性：%v", res)
 	}
 }

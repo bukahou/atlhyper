@@ -45,6 +45,8 @@ const (
 	// CodeBadCredentials 账号或密码不对；CodeAccountLocked 连续输错已锁定（见登录接口）
 	CodeBadCredentials ViewErrorCode = "bad_credentials"
 	CodeAccountLocked  ViewErrorCode = "account_locked"
+	// CodeRateLimited 同一件事刚做过、还没到下一次（如接入体检的立刻重查，同一服务 1 分钟一次）；响应头 Retry-After 给秒数
+	CodeRateLimited ViewErrorCode = "rate_limited"
 	// CodeAnalysisNotConfigured 深度分析还没有分配模型（改档位要先分配）
 	CodeAnalysisNotConfigured ViewErrorCode = "analysis_not_configured"
 	// CodeLoginRequired 没登录；CodeSessionExpired 登录已失效（过期、退出、作废、停用）：认证中间件与刷新接口用，取值定义在中间件

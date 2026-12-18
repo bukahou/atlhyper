@@ -19,6 +19,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/profiles"
+	"AtlHyper/atlhyper_master_v2/telemetry"
 	"context"
 	"fmt"
 	"net/http"
@@ -40,30 +41,31 @@ var serverLog = logger.Module("Gateway")
 
 // Server Gateway HTTP Server
 type Server struct {
-	port           int
-	service        service.Service
-	sessions       Sessions
-	database       *database.DB
-	aiService      ai.AIService
-	analyzeTrigger aiopsHandler.AnalyzeTrigger
-	ghClient       github.Client
-	oidc           *oidc.Module
-	notifyTester   adminHandler.NotifyTester
-	planner        actions.Planner
-	autonomy       actions.AutonomySettings
-	writing        handler.WritingLanguageSettings
-	conditions     alertcond.Conditions
-	detectors      detector.Switches
-	profiles       profiles.Profiles
-	capacity       capacity.Capacity
-	errorGroups    errorgroups.ErrorGroups
-	codeChanges    codechanges.CodeChanges
-	probes         probes.Probes
-	entryPaths     entrypath.EntryPaths
-	postmortems    postmortem.Postmortems
-	incidentFlow   incidentflow.Owners
-	podMetrics     podmetrics.PodMetrics
-	auditRetention time.Duration
+	port               int
+	service            service.Service
+	sessions           Sessions
+	database           *database.DB
+	aiService          ai.AIService
+	analyzeTrigger     aiopsHandler.AnalyzeTrigger
+	ghClient           github.Client
+	oidc               *oidc.Module
+	notifyTester       adminHandler.NotifyTester
+	planner            actions.Planner
+	autonomy           actions.AutonomySettings
+	writing            handler.WritingLanguageSettings
+	conditions         alertcond.Conditions
+	detectors          detector.Switches
+	profiles           profiles.Profiles
+	capacity           capacity.Capacity
+	errorGroups        errorgroups.ErrorGroups
+	codeChanges        codechanges.CodeChanges
+	probes             probes.Probes
+	entryPaths         entrypath.EntryPaths
+	postmortems        postmortem.Postmortems
+	incidentFlow       incidentflow.Owners
+	podMetrics         podmetrics.PodMetrics
+	conformanceRecheck handler.ConformanceRechecker
+	auditRetention     time.Duration
 	// conversationRetention AI 对话多久没再提问就删
 	conversationRetention time.Duration
 	httpServer            *http.Server
@@ -95,38 +97,45 @@ type Config struct {
 	Postmortems     postmortem.Postmortems  // 可选，nil 表示复盘没有接上
 	IncidentFlow    incidentflow.Owners     // 可选，nil 表示事件处理流程没有接上
 	PodMetrics      podmetrics.PodMetrics   // 可选，nil 表示 Pod 的资源曲线没有接上
-	AuditRetention  time.Duration           // 审计记录保留多久（审计页照着说；<= 0 表示不清理）
+	// ConformanceRecheck 可选，nil 表示接入体检的立刻重查没有接上
+	ConformanceRecheck handler.ConformanceRechecker
+	AuditRetention     time.Duration // 审计记录保留多久（审计页照着说；<= 0 表示不清理）
 	// ConversationRetention AI 对话多久没再提问就删（提问页照着说；<= 0 表示不清理）
 	ConversationRetention time.Duration
 }
 
+// untracedPaths 网关不记段的路径：存活 / 就绪探针（每几秒一次、没有信息量）；AI 对话（流式响应，一次几十秒到几分钟，
+// 记成段会让延迟统计只剩它）
+var untracedPaths = []string{"/health", "/api/v2/ai/chat"}
+
 // NewServer 创建 Server
 func NewServer(cfg Config) *Server {
 	return &Server{
-		port:           cfg.Port,
-		service:        cfg.Service,
-		sessions:       cfg.Sessions,
-		database:       cfg.Database,
-		aiService:      cfg.AIService,
-		analyzeTrigger: cfg.AnalyzeTrigger,
-		ghClient:       cfg.GitHubClient,
-		oidc:           cfg.OIDC,
-		notifyTester:   cfg.NotifyTester,
-		planner:        cfg.Planner,
-		autonomy:       cfg.Autonomy,
-		writing:        cfg.WritingLanguage,
-		conditions:     cfg.Conditions,
-		detectors:      cfg.Detectors,
-		profiles:       cfg.Profiles,
-		capacity:       cfg.Capacity,
-		errorGroups:    cfg.ErrorGroups,
-		codeChanges:    cfg.CodeChanges,
-		probes:         cfg.Probes,
-		entryPaths:     cfg.EntryPaths,
-		postmortems:    cfg.Postmortems,
-		incidentFlow:   cfg.IncidentFlow,
-		podMetrics:     cfg.PodMetrics,
-		auditRetention: cfg.AuditRetention,
+		port:               cfg.Port,
+		service:            cfg.Service,
+		sessions:           cfg.Sessions,
+		database:           cfg.Database,
+		aiService:          cfg.AIService,
+		analyzeTrigger:     cfg.AnalyzeTrigger,
+		ghClient:           cfg.GitHubClient,
+		oidc:               cfg.OIDC,
+		notifyTester:       cfg.NotifyTester,
+		planner:            cfg.Planner,
+		autonomy:           cfg.Autonomy,
+		writing:            cfg.WritingLanguage,
+		conditions:         cfg.Conditions,
+		detectors:          cfg.Detectors,
+		profiles:           cfg.Profiles,
+		capacity:           cfg.Capacity,
+		errorGroups:        cfg.ErrorGroups,
+		codeChanges:        cfg.CodeChanges,
+		probes:             cfg.Probes,
+		entryPaths:         cfg.EntryPaths,
+		postmortems:        cfg.Postmortems,
+		incidentFlow:       cfg.IncidentFlow,
+		podMetrics:         cfg.PodMetrics,
+		conformanceRecheck: cfg.ConformanceRecheck,
+		auditRetention:     cfg.AuditRetention,
 
 		conversationRetention: cfg.ConversationRetention,
 	}
@@ -152,12 +161,13 @@ func (s *Server) Start() error {
 	router.SetPostmortems(s.postmortems)
 	router.SetIncidentFlow(s.incidentFlow)
 	router.SetPodMetrics(s.podMetrics)
+	router.SetConformanceRecheck(s.conformanceRecheck)
 	router.SetAuditRetention(s.auditRetention)
 	router.SetConversationRetention(s.conversationRetention)
 
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),
-		Handler:           router.Handler(),
+		Handler:           telemetry.HTTPServer(router.Handler(), untracedPaths...),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		// 普通接口的写超时；AI 对话的流式响应在处理器里逐块续期，不受它截断
