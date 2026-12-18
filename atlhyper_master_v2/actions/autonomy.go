@@ -129,7 +129,8 @@ func (s *AutonomyService) PlanPolicy(ctx context.Context) (PlanPolicy, error) {
 	if err != nil {
 		return PlanPolicy{}, err
 	}
-	return PlanPolicy{Propose: a.Level >= model.AutonomyPropose, AutoExecute: a.Level >= model.AutonomyAct, Allowlist: a.Allowlist,
+	h := model.HandlingAt(a.Level)
+	return PlanPolicy{Propose: h.Propose, AutoExecute: h.AutoExecute, Allowlist: a.Allowlist,
 		MaxAutoPerReport: a.Limits.MaxTargetsPerRun}, nil
 }
 

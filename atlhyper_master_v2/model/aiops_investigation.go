@@ -45,7 +45,7 @@ type InvestigationProposal struct {
 	Title     string `json:"title" jsonschema:"改什么，一句话"`
 	Rationale string `json:"rationale" jsonschema:"为什么这么改、预期效果"`
 	Command   string `json:"command,omitempty" jsonschema:"具体的命令或配置改动（如 kubectl 命令）"`
-	// Change 能直接执行的改动（可选）：给了会生成一个待批准的方案，人批准后由 AtlHyper 执行并观察，没达标会自动改回去
+	// Change 能直接执行的改动（可选）：给了以后怎么处理按档位（HandlingAt）：只留在报告里、建成待批准的方案，或白名单里的直接执行
 	Change *PlanChange `json:"change,omitempty" jsonschema:"能直接执行的改动（可选；改动类型与对象类型见 kind、target.kind 的可选值，各类型要填的字段见字段说明）"`
 }
 
