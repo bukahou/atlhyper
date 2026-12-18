@@ -6901,7 +6901,21 @@ export interface components {
             planable: boolean;
             /** @description 已有从容量页生成、还没结束的方案（待批准、执行、观察、改回去中）；没有 commands.read 的一律 false */
             planOpen: boolean;
+            /** @description 实际用量从最早到最晚的读数跨了多少小时 */
             dataHours: number;
+            /** @description 某项资源申请多了、但实际用量真正覆盖的时长（各 Pod 的读数时段并起来，重叠只算一次）不到 params.minUsageHours，没给调低申请的建议；没有这种情况为 null */
+            lowerHeld: components["schemas"]["RightsizingHeld"] | null;
+        };
+        RightsizingHeld: {
+            container: string;
+            /** @enum {string} */
+            resource: "cpu" | "memory";
+            /** @description 实际覆盖了多少小时（一位小数） */
+            coverageHours: number;
+            /** @description 调低申请至少要多少小时 */
+            needHours: number;
+            /** @description 还差多少小时（一位小数） */
+            shortHours: number;
         };
         RightsizingRest: {
             fine: number;

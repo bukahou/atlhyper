@@ -282,7 +282,19 @@ type RightsizingItem struct {
 	Planable bool `json:"planable"`
 	// PlanOpen 这一项已有从容量页生成、还没结束的方案（看不到方案的人一律 false）
 	PlanOpen  bool    `json:"planOpen"`
-	DataHours float64 `json:"dataHours"` // 实际用量覆盖了多少小时
+	DataHours float64 `json:"dataHours"` // 实际用量从最早到最晚的读数跨了多少小时
+	// LowerHeld 某项资源申请多了、但实际用量真正覆盖的时长不到 CapacityParams.MinUsageHours，没给调低申请的建议；没有这种情况为 null。
+	// 覆盖按各 Pod 自己从第一个到最后一个读数的时段并起来算（副本重叠的时段只算一次），不是整个窗口里最早到最晚的跨度
+	LowerHeld *RightsizingHeld `json:"lowerHeld"`
+}
+
+// RightsizingHeld 没给调低申请的建议：哪个容器的哪项资源、覆盖了多少小时、要多少、还差多少
+type RightsizingHeld struct {
+	Container     string  `json:"container"`
+	Resource      string  `json:"resource"`
+	CoverageHours float64 `json:"coverageHours"`
+	NeedHours     float64 `json:"needHours"`
+	ShortHours    float64 `json:"shortHours"`
 }
 
 // RightsizingRest 列表之外的工作负载

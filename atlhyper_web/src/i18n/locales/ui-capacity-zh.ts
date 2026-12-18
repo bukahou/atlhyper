@@ -94,6 +94,7 @@ export const capacityZh = {
     confirmTitle: "给 {workload} 生成方案",
     confirmBody: "生成后不会马上改动集群：要在下面「从这里生成的方案」里批准才执行，执行后盯一段时间，没达标会改回去。",
     confirm: "生成",
+    lowerHeld: "{resource}看着多了，但 {container} 的实际用量只覆盖了 {coverage} 小时，调低申请要至少 {need} 小时的读数（还差 {short} 小时），先不给建议",
     notPlanable: "这类对象不能生成方案",
     rest: "其余 {fine} 个合适，{noData} 个数据还不够或没写申请",
     empty: "还没算过。",

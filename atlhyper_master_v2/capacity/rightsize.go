@@ -3,6 +3,7 @@ package capacity
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"time"
 
@@ -21,6 +22,35 @@ type usageAgg struct {
 	cpuP95, cpuMax float64
 	memP95, memMax float64
 	first, last    time.Time
+	spans          []timeSpan // 各 Pod 自己从第一个到最后一个读数的时段
+}
+
+type timeSpan struct{ from, to time.Time }
+
+// coverageHours 各 Pod 的时段并起来有多少小时：副本重叠只算一次，几段之间的空当不算。
+// 跨副本取最早与最晚会把「五天前 10 分钟 + 最后 10 分钟」算成 120 小时
+func (a *usageAgg) coverageHours() float64 {
+	spans := slices.Clone(a.spans)
+	slices.SortFunc(spans, func(x, y timeSpan) int { return x.from.Compare(y.from) })
+	var total time.Duration
+	var cur timeSpan
+	for i, s := range spans {
+		switch {
+		case i == 0:
+			cur = s
+		case !s.from.After(cur.to):
+			if s.to.After(cur.to) {
+				cur.to = s.to
+			}
+		default:
+			total += cur.to.Sub(cur.from)
+			cur = s
+		}
+	}
+	if len(spans) > 0 {
+		total += cur.to.Sub(cur.from)
+	}
+	return total.Hours()
 }
 
 // rightsize 由快照（申请与上限）与各容器的实际用量算「申请的和实际用的」
@@ -41,11 +71,16 @@ func rightsize(idx *workloadIndex, usage []metrics.ContainerUsage, p model.Capac
 		}
 		a.cpuP95, a.cpuMax = math.Max(a.cpuP95, u.CPUP95), math.Max(a.cpuMax, u.CPUMax)
 		a.memP95, a.memMax = math.Max(a.memP95, float64(u.MemP95)), math.Max(a.memMax, float64(u.MemMax))
-		if t, err := time.Parse(time.RFC3339, u.FirstAt); err == nil && (a.first.IsZero() || t.Before(a.first)) {
-			a.first = t
+		first, errFirst := time.Parse(time.RFC3339, u.FirstAt)
+		if errFirst == nil && (a.first.IsZero() || first.Before(a.first)) {
+			a.first = first
 		}
-		if t, err := time.Parse(time.RFC3339, u.LastAt); err == nil && t.After(a.last) {
-			a.last = t
+		last, errLast := time.Parse(time.RFC3339, u.LastAt)
+		if errLast == nil && last.After(a.last) {
+			a.last = last
+		}
+		if errFirst == nil && errLast == nil && !last.Before(first) {
+			a.spans = append(a.spans, timeSpan{from: first, to: last})
 		}
 	}
 
@@ -98,10 +133,11 @@ func rightsizeWorkload(spec *workloadSpec, usage map[string]*usageAgg, p model.C
 	bestRank := -1
 	for _, c := range spec.containers {
 		u := usage[c.Name]
-		hours := 0.0
+		hours, coverage := 0.0, 0.0
 		if u != nil && !u.first.IsZero() {
 			hours = u.last.Sub(u.first).Hours()
 			item.DataHours = math.Max(item.DataHours, round1(hours))
+			coverage = u.coverageHours()
 		}
 		enough := u != nil && hours >= float64(p.MinUsageHours)
 		cpuReq, cpuLim := quantity(c.Requests, resourceCPU), quantity(c.Limits, resourceCPU)
@@ -123,6 +159,14 @@ func rightsizeWorkload(spec *workloadSpec, usage map[string]*usageAgg, p model.C
 			if verdictRank[r.use.Verdict] > verdictRank[item.Verdict] {
 				item.Verdict = r.use.Verdict
 			}
+			if r.use.Verdict == model.RightsizeOver && coverage < float64(p.MinUsageHours) {
+				// 调低申请只认真正覆盖够长的读数；调高照旧（少报一次调高的代价比少报一次调低大）
+				if item.LowerHeld == nil {
+					item.LowerHeld = &model.RightsizingHeld{Container: c.Name, Resource: r.name, CoverageHours: round1(coverage),
+						NeedHours: float64(p.MinUsageHours), ShortHours: round1(float64(p.MinUsageHours) - coverage)}
+				}
+				continue
+			}
 			s := suggest(c.Name, r.name, r.use, r.step, spec.pods, p)
 			if s == nil {
 				continue
@@ -135,7 +179,7 @@ func rightsizeWorkload(spec *workloadSpec, usage map[string]*usageAgg, p model.C
 		}
 	}
 	item.Suggestion = best
-	if item.Verdict == model.RightsizeOver && best == nil {
+	if item.Verdict == model.RightsizeOver && best == nil && item.LowerHeld == nil {
 		item.Verdict = model.RightsizeFine // 取整后建议值不比现在低：不算多
 	}
 	return item
