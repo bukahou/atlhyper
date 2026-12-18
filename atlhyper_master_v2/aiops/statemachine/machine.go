@@ -178,6 +178,19 @@ func (sm *StateMachine) CheckRecoveryToStable(ctx context.Context) {
 	}
 }
 
+// NoteNewEvidence 一起在进行的事件见到了开立之后的新依据（被连带的对象变多，含对外的探测失败）：
+// 记在它的条目上，低流量服务的失败信号撑着的事件据此可以升级（见 escalationBacked）。不在进行中的不记
+func (sm *StateMachine) NoteNewEvidence(clusterID, incidentID string) {
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
+	for ref, entry := range sm.entries {
+		if ref.clusterID == clusterID && entry.IncidentID == incidentID && isOpen(entry) {
+			entry.NewEvidenceSinceOpen = true
+			return
+		}
+	}
+}
+
 // CleanupStaleEntries 清理长时间没有被评估的条目。
 // 主体从集群消失（对象已删除）或 Agent 断连后，条目不会再被 Evaluate 触达；
 // 带着事件的按「失联」关闭，与观察期满的关闭区分开。

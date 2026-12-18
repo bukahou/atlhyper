@@ -437,6 +437,9 @@ type StateMachineEntry struct {
 	LastFreshAt int64 `json:"-"`
 	// EvidenceGaps 这一轮主体所依据、采集断了的来源（事件详情与 AI 上下文的「这一项证据不足」）；没有为 nil
 	EvidenceGaps []EvidenceGap `json:"-"`
+	// NewEvidenceSinceOpen 开立（或最近一次复发）之后见到过新的依据：低流量服务新的失败、被连带的对象变多。
+	// 低流量服务的失败信号撑着的事件要有它（或别的信号自己够升级）才升级；只在内存里，重启后从无记起（等下一个新依据）
+	NewEvidenceSinceOpen bool `json:"-"`
 }
 
 // ==================== 主体与事件变化 ====================

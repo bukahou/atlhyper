@@ -25,6 +25,8 @@ type Result struct {
 	Checks  []Check
 	// Changed 被连带对象多了的事件（带这起事件进行期间记下的全部，排序）
 	Changed []aiops.IncidentAffectedUpdate
+	// Grown 被连带对象比上一轮多了的事件号：只算这个进程里已经算过一轮的事件（刚开立、刚复发、主控刚启动那一轮记下的是当时就有的，不算多了）
+	Grown []string
 }
 
 // Tracker 各集群在算的事件：每起已写过的行与取到过的证据类别，用来少写库、只在多了对象时发出。
@@ -52,8 +54,10 @@ func (t *Tracker) Observe(clusterID string, groups []string, checked []string, f
 	previous := t.clusters[clusterID]
 	current := make(map[string]*incidentState, len(groups))
 	var res Result
+	seenBefore := make(map[string]bool, len(groups))
 	for _, id := range groups {
 		st := previous[id]
+		seenBefore[id] = st != nil
 		if st == nil {
 			st = &incidentState{rows: map[string]*database.AIOpsIncidentImpact{}, checked: map[string]bool{}}
 		}
@@ -106,6 +110,9 @@ func (t *Tracker) Observe(clusterID string, groups []string, checked []string, f
 		}
 		sort.Strings(keys)
 		res.Changed = append(res.Changed, aiops.IncidentAffectedUpdate{ClusterID: clusterID, IncidentID: id, EntityKeys: keys})
+		if seenBefore[id] {
+			res.Grown = append(res.Grown, id)
+		}
 	}
 	return res
 }

@@ -61,3 +61,42 @@ func TestProcessSnapshot_MarksRepeatedAPMReadings(t *testing.T) {
 		t.Errorf("第 2 份进时间线的服务 %d 行，重复的那行不应进（应为 1）", n)
 	}
 }
+
+// errorsSnap 一个服务（shop/gateway）的一份读数：最新 span 时间与窗口里的失败数
+func errorsSnap(seq uint64, latest, errors int64) *cluster.ClusterSnapshot {
+	s := orderSnap("cluster-a", "run-1", seq, int(seq)*10)
+	s.OTel.APMServices = []apm.APMService{{Namespace: "shop", Name: "gateway", LatestSpanUnixNano: latest, SpanCount: 20, ErrorCount: errors}}
+	return s
+}
+
+// 新的失败：新读数里窗口失败数比上一次读到的多才认；数没变、变少、同一批请求再读到、上一次没读到（刚启动、服务刚出现）都不认
+func TestProcessSnapshot_MarksNewErrors(t *testing.T) {
+	r := newOrderRig()
+	steps := []struct {
+		snap *cluster.ClusterSnapshot
+		want bool
+	}{
+		{errorsSnap(1, 100, 3), false}, // 第一次读到：不知道此前有几个，不认
+		{errorsSnap(2, 100, 3), false}, // 同一批请求
+		{errorsSnap(3, 101, 3), false}, // 有新请求，失败数没变（新的是成功）
+		{errorsSnap(4, 102, 4), true},  // 新的失败
+		{errorsSnap(5, 102, 3), false}, // 同一批请求、旧的失败移出窗口
+		{errorsSnap(6, 103, 4), true},  // 比上一次（已移出一个之后）多：新的失败
+		{errorsSnap(7, 104, 2), false}, // 旧的移出比新进来的多
+		{errorsSnap(8, 0, 5), true},    // 不带时间的行（旧版 Agent）：失败数多了照样认
+		{errorsSnap(9, 0, 5), false},   // 不带时间、数没变
+	}
+	for i, st := range steps {
+		r.send(t, st.snap)
+		s, _ := r.store.GetSnapshot("cluster-a")
+		if got := s.OTel.APMServices[0].NewErrors; got != st.want {
+			t.Errorf("第 %d 步：NewErrors=%v，应为 %v", i+1, got, st.want)
+		}
+	}
+	// 主控重启（新的接收状态）：第一份读数不认新的失败
+	r2 := newOrderRig()
+	r2.send(t, errorsSnap(10, 105, 9))
+	if s, _ := r2.store.GetSnapshot("cluster-a"); s.OTel.APMServices[0].NewErrors {
+		t.Error("重启后第一份读数不应认成新的失败")
+	}
+}

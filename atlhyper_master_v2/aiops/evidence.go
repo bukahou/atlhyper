@@ -19,6 +19,36 @@ type SubjectEvidence struct {
 	// Relearning 主体是实体键换了写法之前开的事件（服务实体键带上环境之前），新键的基线还在从零学：
 	// 学完之前「风险降下来」可能只是基线还判不了，不确认回落（不进恢复观察）；不算采集断了，页面不显示缺口
 	Relearning bool
+	// LowTraffic 主体的成员里有低流量服务的失败信号（见 IsLowTrafficFailure）时的升级依据；nil = 没有，升级照旧
+	LowTraffic *LowTrafficEvidence
+}
+
+// LowTrafficEvidence 低流量服务的失败信号撑着的主体，升级（警告 → 事件中）要有开立之后的新依据：
+// 开立后又有新的失败、被连带的对象变多（含对外的探测失败，状态机另记），或别的信号自己就够升级
+type LowTrafficEvidence struct {
+	// OtherRFinal 去掉低流量服务的失败信号之后、只按新证据算的风险（别的信号自己够不够升级）
+	OtherRFinal float64
+	// NewFailure 这一轮这些低流量服务有新的失败（apm.APMService.NewErrors）
+	NewFailure bool
+}
+
+// MetricAPMHighErrorRate 服务错误率超过确定性门槛（不看请求数）的那条信号
+const MetricAPMHighErrorRate = "apm_high_error_rate"
+
+// IsLowTrafficService 服务这一行是不是低流量：窗口里有请求、但不到 MinServiceRequests 个（错误率与 P99 不进统计的那一档）。
+// 不知道请求数（旧版 Agent 不带次数）的不算
+func IsLowTrafficService(row apm.APMService) bool {
+	return row.SpanCount > 0 && row.SpanCount < MinServiceRequests
+}
+
+// IsLowTrafficFailure 一条异常是不是「低流量服务的失败」：错误率超过确定性门槛，而这个服务窗口里的请求不到 MinServiceRequests 个。
+// lowTraffic 是这一轮低流量服务的实体键
+func IsLowTrafficFailure(a *AnomalyResult, lowTraffic map[string]apm.APMService) bool {
+	if a == nil || !a.IsAnomaly || a.MetricName != MetricAPMHighErrorRate {
+		return false
+	}
+	_, ok := lowTraffic[a.EntityKey]
+	return ok
 }
 
 // EvidenceSource 判断所依据的一路数据：K8s 的取采集器类别名（cluster.StaleKind*），OTel 的见下
@@ -71,7 +101,7 @@ var metricSources = map[string]EvidenceSource{
 	"apm_rps":                SourceAPMServices,
 	"apm_error_rate":         SourceAPMServices,
 	MetricAPMP99Latency:      SourceAPMServices,
-	"apm_high_error_rate":    SourceAPMServices,
+	MetricAPMHighErrorRate:   SourceAPMServices,
 	"apm_high_p99_latency":   SourceAPMServices,
 	MetricRuntimeGoroutines:  SourceRuntime,
 	MetricRuntimeHeapBytes:   SourceRuntime,
@@ -137,6 +167,14 @@ func (r *SubjectRisk) EvidenceGaps() []EvidenceGap {
 		return nil
 	}
 	return r.Evidence.Gaps
+}
+
+// LowTrafficBasis 主体这一轮的低流量升级依据（没有为 nil）
+func (r *SubjectRisk) LowTrafficBasis() *LowTrafficEvidence {
+	if r.Evidence == nil {
+		return nil
+	}
+	return r.Evidence.LowTraffic
 }
 
 // BasisRFinal 抬升类判断所依据的风险：带了 Evidence 时取只按新证据算的，否则就是 RFinal

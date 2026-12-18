@@ -4,26 +4,31 @@ package processor
 
 import "AtlHyper/model_v3/apm"
 
-// apmReadings 一个集群每个服务上一次收到的最新服务端 span 时间（只在这个集群的接收锁内用）
+// apmReadings 一个集群每个服务上一次收到的最新服务端 span 时间与窗口里的失败数（只在这个集群的接收锁内用）
 type apmReadings struct {
 	latest map[apm.ServiceRef]int64
+	errors map[apm.ServiceRef]int64
 }
 
 // mark 标出与上一次收到的是同一批请求的行（最新 span 时间没往前走）：照样存、照样给页面，
 // 但下游不当新读数。不带时间的行（旧版 Agent）不标，与原来一样每轮都算。
-// 只记这一轮出现的服务：窗口里已没有请求的服务忘掉，之后再出现时按新读数算
+// 同时标出新读数里窗口失败数比上一次读到的多的行（NewErrors，判据见字段说明）。
+// 只记这一轮出现的服务：窗口里已没有请求的服务忘掉，之后再出现时按新读数算（失败数按没读到过，不认新的失败）
 func (r *apmReadings) mark(rows []apm.APMService) {
 	next := make(map[apm.ServiceRef]int64, len(rows))
+	nextErrors := make(map[apm.ServiceRef]int64, len(rows))
 	for i := range rows {
 		row := &rows[i]
-		row.Repeated = false
-		if row.LatestSpanUnixNano <= 0 {
-			continue
-		}
+		row.Repeated, row.NewErrors = false, false
 		ref := row.Ref() // 一行 =（命名空间，服务名，环境）
-		last := r.latest[ref]
-		row.Repeated = row.LatestSpanUnixNano <= last
-		next[ref] = max(last, row.LatestSpanUnixNano)
+		if row.LatestSpanUnixNano > 0 {
+			last := r.latest[ref]
+			row.Repeated = row.LatestSpanUnixNano <= last
+			next[ref] = max(last, row.LatestSpanUnixNano)
+		}
+		lastErrors, seen := r.errors[ref]
+		row.NewErrors = seen && !row.Repeated && row.ErrorCount > lastErrors
+		nextErrors[ref] = row.ErrorCount
 	}
-	r.latest = next
+	r.latest, r.errors = next, nextErrors
 }
