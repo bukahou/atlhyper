@@ -650,7 +650,13 @@ func NewMaster() (*Master, error) {
 	if cfg.Server.ClientIPHeader == "" {
 		log.Warn("未配置 MASTER_GATEWAY_CLIENT_IP_HEADER：审计记录的地址与按地址限流只能看到入口代理，所有客户端共用一个限流额度")
 	}
+	// 配了 MCP 入口时健康检查要它在监听（不把 nil 指针装进接口）
+	var mcpState gateway.ListenerState
+	if mcpEntry != nil {
+		mcpState = mcpEntry
+	}
 	gw := gateway.NewServer(gateway.Config{
+		MCPEntry:           mcpState,
 		Port:               cfg.Server.GatewayPort,
 		Service:            svc,
 		Sessions:           sessions,
@@ -784,16 +790,16 @@ func (m *Master) Run(ctx context.Context) error {
 		return fmt.Errorf("failed to start agentsdk: %w", err)
 	}
 
-	// 启动 Gateway
-	if err := m.gateway.Start(); err != nil {
-		return fmt.Errorf("failed to start gateway: %w", err)
-	}
-
-	// 启动 MCP 入口（未启用时跳过）
+	// 启动 MCP 入口（未启用时跳过）：在网关之前，健康检查一能回就已经在监听
 	if m.mcpEntry != nil {
 		if err := m.mcpEntry.Start(); err != nil {
 			return fmt.Errorf("failed to start mcp entry: %w", err)
 		}
+	}
+
+	// 启动 Gateway
+	if err := m.gateway.Start(); err != nil {
+		return fmt.Errorf("failed to start gateway: %w", err)
 	}
 
 	// 自己的剖析端口（未配置时只记一句）

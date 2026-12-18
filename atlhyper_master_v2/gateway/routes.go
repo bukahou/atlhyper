@@ -122,6 +122,7 @@ type Router struct {
 	analyzeTrigger aiopsHandler.AnalyzeTrigger
 	ghClient       github.Client
 	oidc           *oidc.Module              // 可选，nil = 外部身份登录未启用
+	mcpEntry       ListenerState             // 可选，nil = 没配 MCP 入口
 	notifyTester   adminHandler.NotifyTester // 可选，nil = 接收人测试发送不可用
 	planner        actions.Planner
 	autonomy       actions.AutonomySettings
@@ -185,6 +186,14 @@ func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
 
 // SetProbes 注入外部探测（S1）；nil = 接口 404
 func (r *Router) SetProbes(p probes.Probes) { r.probes = p }
+
+// ListenerState 另一个监听端口现在是否在接受连接（MCP 入口）
+type ListenerState interface {
+	Serving() bool
+}
+
+// SetMCPEntry 注入 MCP 入口的监听状态：配了时 /health 要它在监听才算健康；nil = 没配 MCP 入口（不看它）
+func (r *Router) SetMCPEntry(l ListenerState) { r.mcpEntry = l }
 
 // SetEntryPaths 注入入口路径（设置 → 集群 → 入口路径）；nil = 接口 503
 func (r *Router) SetEntryPaths(p entrypath.EntryPaths) { r.entryPaths = p }
@@ -695,7 +704,7 @@ func (r *Router) audit(action, resource string) func(http.HandlerFunc) http.Hand
 	}, config.GlobalConfig.Server.ClientIPHeader)
 }
 
-// healthCheck 健康检查（存活 / 就绪探针共用）：数据库 2 秒内 ping 不通就是 503
+// healthCheck 健康检查（存活 / 就绪探针共用）：数据库 2 秒内 ping 不通、或配了 MCP 入口而它没在监听，就是 503
 func (r *Router) healthCheck(w http.ResponseWriter, req *http.Request) {
 	if r.database != nil && r.database.Conn != nil {
 		ctx, cancel := context.WithTimeout(req.Context(), 2*time.Second)
@@ -705,6 +714,11 @@ func (r *Router) healthCheck(w http.ResponseWriter, req *http.Request) {
 			_, _ = w.Write([]byte("database unavailable"))
 			return
 		}
+	}
+	if r.mcpEntry != nil && !r.mcpEntry.Serving() {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte("mcp entry not serving"))
+		return
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte("ok"))

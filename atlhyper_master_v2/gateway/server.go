@@ -60,6 +60,7 @@ type Server struct {
 	errorGroups        errorgroups.ErrorGroups
 	codeChanges        codechanges.CodeChanges
 	probes             probes.Probes
+	mcpEntry           ListenerState
 	entryPaths         entrypath.EntryPaths
 	postmortems        postmortem.Postmortems
 	incidentFlow       incidentflow.Owners
@@ -93,6 +94,7 @@ type Config struct {
 	ErrorGroups     errorgroups.ErrorGroups // 可选，nil 表示错误合并没有接上
 	CodeChanges     codechanges.CodeChanges // 可选，nil 表示代码改动没有接上
 	Probes          probes.Probes           // 可选，nil 表示外部探测没有接上
+	MCPEntry        ListenerState           // 可选，nil 表示没配 MCP 入口（健康检查不看它）
 	EntryPaths      entrypath.EntryPaths    // 可选，nil 表示入口路径没有接上
 	Postmortems     postmortem.Postmortems  // 可选，nil 表示复盘没有接上
 	IncidentFlow    incidentflow.Owners     // 可选，nil 表示事件处理流程没有接上
@@ -130,6 +132,7 @@ func NewServer(cfg Config) *Server {
 		errorGroups:        cfg.ErrorGroups,
 		codeChanges:        cfg.CodeChanges,
 		probes:             cfg.Probes,
+		mcpEntry:           cfg.MCPEntry,
 		entryPaths:         cfg.EntryPaths,
 		postmortems:        cfg.Postmortems,
 		incidentFlow:       cfg.IncidentFlow,
@@ -157,6 +160,7 @@ func (s *Server) Start() error {
 	router.SetErrorGroups(s.errorGroups)
 	router.SetCodeChanges(s.codeChanges)
 	router.SetProbes(s.probes)
+	router.SetMCPEntry(s.mcpEntry)
 	router.SetEntryPaths(s.entryPaths)
 	router.SetPostmortems(s.postmortems)
 	router.SetIncidentFlow(s.incidentFlow)
