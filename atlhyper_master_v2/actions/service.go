@@ -745,6 +745,9 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 	p.Steps = make([]model.PlanStep, len(steps))
 	for i, st := range steps {
 		p.Steps[i] = model.PlanStep{At: st.At.UTC().Format(time.RFC3339), Status: st.Status, Actor: st.Actor, CommandID: st.CommandID, Code: st.Code}
+		if st.ConfirmedBy != "" {
+			p.ConfirmedBy = st.ConfirmedBy // 下结论的那一步（只有一步会记）
+		}
 	}
 	if p.Result, err = s.captureResult(ctx, p); err != nil {
 		return nil, err

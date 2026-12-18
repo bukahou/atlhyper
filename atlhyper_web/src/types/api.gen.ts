@@ -6052,6 +6052,11 @@ export interface components {
             plans: components["schemas"]["ActionPlan"][];
         };
         ActionPlan: {
+            /**
+             * @description 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的。receipt：Agent 回报执行成功；current_value：没有执行回执，只凭对象现值是方案设的值（可能是别处改成了同样的值）。还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
+             * @enum {string}
+             */
+            confirmedBy: "" | "receipt" | "current_value";
             /** @description 达标、改动保留之后，对象现在的值已经不是方案改成的了（常见是被同步回 git 里的值）；快照里看不到对象时为 false */
             changeGone: boolean;
             /** @description 待批准的方案按现在的数据缺哪几项（自动执行要都齐才执行；人批准照常放行，页面在批准按钮旁标出）；不是待批准时为空数组 */

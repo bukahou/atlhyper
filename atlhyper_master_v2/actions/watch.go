@@ -106,7 +106,8 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeRestartUnconfirmed)
 			return
 		}
-		s.transition(plan.ID, model.PlanWatching, model.PlanSucceeded, actorSystem, "", model.PlanCodeCriteriaMet)
+		s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanSucceeded, Actor: actorSystem,
+			Code: model.PlanCodeCriteriaMet, ConfirmedBy: s.confirmedBy(plan, snap)})
 	case outcome == OutcomeNoData:
 		s.awaitData(plan, from, watch, now)
 	case outcome == OutcomePartial:
@@ -130,7 +131,8 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 			// 影响 0 行 = 已被别处改成别的状态，以库里的为准，不发
 			// 改回的指令号先记进「改回去中」这一步再下发：主控重启后能按它查到这一次发没发、结果如何
 			cmdID := uuid.NewString()
-			if !s.transition(plan.ID, model.PlanWatching, model.PlanRollingBack, actorSystem, cmdID, model.PlanCodeCriteriaNotMet) {
+			if ok, _ := s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanRollingBack, Actor: actorSystem,
+				CommandID: cmdID, Code: model.PlanCodeCriteriaNotMet, ConfirmedBy: s.confirmedBy(plan, snap)}); !ok {
 				return
 			}
 			plan.Status = model.PlanRollingBack

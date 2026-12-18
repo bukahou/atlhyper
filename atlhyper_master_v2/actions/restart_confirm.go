@@ -15,7 +15,7 @@ import (
 //
 // 都没有（结果没回来、主控重启后接着观察、指令历史查不到或查出错）时为 false
 func (s *PlanService) restartConfirmed(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) bool {
-	if watchEntryCode(plan) == "" && watchEntryCommand(plan) != "" {
+	if s.hasReceipt(plan) {
 		return true
 	}
 	if issuedAt := lastIssueAt(plan); !issuedAt.IsZero() && snap != nil && snap.OwnedPodsCollected(plan.Change.Target.Kind) {
@@ -26,7 +26,30 @@ func (s *PlanService) restartConfirmed(plan *model.ActionPlan, snap *cluster.Clu
 			}
 		}
 	}
+	return false
+}
+
+// hasReceipt 这次改动有没有 Agent 的执行回执：进观察那一步是带指令号的执行成功，或指令历史里之后记了成功（迟到的回执）
+func (s *PlanService) hasReceipt(plan *model.ActionPlan) bool {
+	if watchEntryCode(plan) == "" && watchEntryCommand(plan) != "" {
+		return true
+	}
 	return s.anyCommandSucceeded(plan)
+}
+
+// confirmedBy 非重启的改动下结论时（达标、没达标要改回），改动生效靠什么确认的：现值是方案设的值、有执行回执为 receipt，
+// 没有回执为 current_value；重启与抓剖析（没有现值可比）、现值不是方案的值或读不到（结论不记在这次改动上）为空串
+func (s *PlanService) confirmedBy(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) string {
+	if plan.Change.Kind == model.ChangeRestart || plan.Change.IsReadOnly() {
+		return ""
+	}
+	if match, known := currentMatches(snap, plan.Change); !known || !match {
+		return ""
+	}
+	if s.hasReceipt(plan) {
+		return model.PlanConfirmedByReceipt
+	}
+	return model.PlanConfirmedByCurrentValue
 }
 
 // watchEntryCode / watchEntryCommand 最后一次进入观察那一步（滚动完成那一步不算）的说明代码与指令号

@@ -250,6 +250,10 @@ export const incidentsJa: typeof incidentsZh = {
     createdAt: "{time} に作成",
     approvedAt: "{time} に承認済み",
     expiresAt: "{time} までに承認されなければ無効になります。",
+    confirmedBy: {
+      receipt: "変更の反映は Agent の実行結果の報告で確認しました。",
+      current_value: "実行結果の報告は届いていません。対象の現在値がプランで設定した値であることから変更の反映と判断しました（別の操作で同じ値になった可能性もあります）。",
+    } as Record<string, string>,
     reasonHidden: "AtlHyper が書いた理由を見るには AI 分析の閲覧権限が必要です",
     changeGone: "変更はもう残っていません：対象の今の値はプランで変えた値ではありません（Argo などの同期で git の値に戻されたことが多い）",
     impact: {

@@ -57,5 +57,7 @@ export function confirmRevertText(p: ActionPlan, s: (typeof incidentsZh)["plans"
 export function planNote(p: ActionPlan, s: (typeof incidentsZh)["plans"], now: Date): string {
   if (p.status === "proposed" && p.expiresAt) return fill(s.expiresAt, { time: shortDateTime(p.expiresAt, now) });
   const code = p.steps.length > 0 ? p.steps[p.steps.length - 1].code : "";
-  return (code && s.codes[code]) || "";
+  const note = (code && s.codes[code]) || "";
+  const confirmed = (p.confirmedBy && s.confirmedBy[p.confirmedBy]) || "";
+  return [note, confirmed].filter(Boolean).join(" ");
 }

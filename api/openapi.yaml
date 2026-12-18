@@ -12913,8 +12913,12 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, hpa, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result, changeGone, gaps, approvalGaps]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, hpa, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result, changeGone, gaps, approvalGaps, confirmedBy]
       properties:
+        confirmedBy:
+          type: string
+          enum: ['', receipt, current_value]
+          description: 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的。receipt：Agent 回报执行成功；current_value：没有执行回执，只凭对象现值是方案设的值（可能是别处改成了同样的值）。还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
         changeGone:
           type: boolean
           description: 达标、改动保留之后，对象现在的值已经不是方案改成的了（常见是被同步回 git 里的值）；快照里看不到对象时为 false

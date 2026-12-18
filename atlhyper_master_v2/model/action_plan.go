@@ -437,7 +437,18 @@ type ActionPlan struct {
 	Gaps []PlanNeedGap `json:"gaps"`
 	// ApprovalGaps 批准那一刻缺的几项（空数组 = 都齐）；还没批准、或批准时还没记这一项（改版前）为 null
 	ApprovalGaps []PlanNeedGap `json:"approvalGaps"`
+	// ConfirmedBy 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的：PlanConfirmedBy*；
+	// 还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
+	ConfirmedBy string `json:"confirmedBy"`
 }
+
+// 改动生效靠什么确认的（判断都先比对象现值是不是方案设的值；这里只记有没有执行回执）
+const (
+	// PlanConfirmedByReceipt Agent 回报执行成功（当场，或之后写进指令历史）
+	PlanConfirmedByReceipt = "receipt"
+	// PlanConfirmedByCurrentValue 没有执行回执（结果没回来、重启后接手时查不清），只凭对象现值是方案设的值：可能是别处改成了同样的值
+	PlanConfirmedByCurrentValue = "current_value"
+)
 
 // PlanProfileResult 抓剖析的方案的结果（按剖析的 requested_by = plan:<方案编号> 现查）
 type PlanProfileResult struct {

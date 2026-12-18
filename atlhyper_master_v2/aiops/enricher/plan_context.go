@@ -42,6 +42,12 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeNoProfileTarget:    "这个服务已经没有能抓的 Pod",
 }
 
+// planConfirmedTexts 非重启的改动下结论时，改动生效靠什么确认的（没记的不写）
+var planConfirmedTexts = map[string]string{
+	model.PlanConfirmedByReceipt:      "Agent 回报执行成功",
+	model.PlanConfirmedByCurrentValue: "没有执行回执，只凭对象现值是方案设的值（也可能是别处改成了同样的值）",
+}
+
 func planCodeText(code string) string {
 	if t, ok := planCodeTexts[code]; ok {
 		return t
@@ -159,6 +165,9 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 		}
 		if len(steps) > 0 {
 			fmt.Fprintf(&b, "  经过：%s\n", strings.Join(steps, " → "))
+		}
+		if text, ok := planConfirmedTexts[p.ConfirmedBy]; ok {
+			fmt.Fprintf(&b, "  改动生效：%s\n", text)
 		}
 	}
 	return b.String()

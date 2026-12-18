@@ -256,6 +256,11 @@ export const incidentsZh = {
     createdAt: "{time} 生成",
     approvedAt: "{time} 已批准",
     expiresAt: "{time} 前没人批准就作废。",
+    // 非重启的改动下结论时，改动生效靠什么确认的（后端给的码）
+    confirmedBy: {
+      receipt: "改动生效由 Agent 的执行回执确认。",
+      current_value: "没有拿到执行回执，按对象现值是方案设的值确认改动生效（也可能是别处改成了同样的值）。",
+    } as Record<string, string>,
     reasonHidden: "AtlHyper 写的理由要有查看 AI 分析的权限",
     changeGone: "改动已经不在了：对象现在的值不是方案改成的（常见是被 Argo 等同步回了 git 里的值）",
     impact: {

@@ -29,9 +29,9 @@ func (d *actionPlanDialect) Insert(p *database.ActionPlan) (string, []any) {
 }
 
 func (d *actionPlanDialect) InsertStep(s database.ActionPlanStep) (string, []any) {
-	return `INSERT INTO action_plan_steps (plan_id, seq, at, status, actor, command_id, code)
-		VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM action_plan_steps WHERE plan_id = ?), ?, ?, ?, ?, ?)`,
-		[]any{s.PlanID, s.PlanID, utcStamp(s.At), s.Status, s.Actor, s.CommandID, s.Code}
+	return `INSERT INTO action_plan_steps (plan_id, seq, at, status, actor, command_id, code, confirmed_by)
+		VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM action_plan_steps WHERE plan_id = ?), ?, ?, ?, ?, ?, ?)`,
+		[]any{s.PlanID, s.PlanID, utcStamp(s.At), s.Status, s.Actor, s.CommandID, s.Code, s.ConfirmedBy}
 }
 
 func (d *actionPlanDialect) SelectByID(id string) (string, []any) {
@@ -71,7 +71,7 @@ func (d *actionPlanDialect) List(q database.ActionPlanQuery) (string, []any) {
 }
 
 func (d *actionPlanDialect) SelectSteps(planID string) (string, []any) {
-	return `SELECT plan_id, seq, at, status, actor, command_id, code FROM action_plan_steps WHERE plan_id = ? ORDER BY seq`, []any{planID}
+	return `SELECT plan_id, seq, at, status, actor, command_id, code, confirmed_by FROM action_plan_steps WHERE plan_id = ? ORDER BY seq`, []any{planID}
 }
 
 func (d *actionPlanDialect) UpdateFrom(p *database.ActionPlan, from string) (string, []any) {
@@ -181,7 +181,7 @@ func (d *actionPlanDialect) ScanPlan(row interface{ Scan(...any) error }) (*data
 func (d *actionPlanDialect) ScanStep(rows *sql.Rows) (database.ActionPlanStep, error) {
 	var s database.ActionPlanStep
 	var at string
-	if err := rows.Scan(&s.PlanID, &s.Seq, &at, &s.Status, &s.Actor, &s.CommandID, &s.Code); err != nil {
+	if err := rows.Scan(&s.PlanID, &s.Seq, &at, &s.Status, &s.Actor, &s.CommandID, &s.Code, &s.ConfirmedBy); err != nil {
 		return s, err
 	}
 	t, err := time.Parse(time.RFC3339, at)
