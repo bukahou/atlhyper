@@ -44,7 +44,7 @@ func probeWhere(metric, clusterID string, since time.Duration) (string, []any) {
 	where := fmt.Sprintf("ServiceName = ? AND MetricName = ? AND TimeUnix >= now() - INTERVAL %d SECOND", sinceSeconds(since))
 	args := []any{ProbeServiceName, metric}
 	if clusterID != "" {
-		where += fmt.Sprintf(" AND ResourceAttributes['%s'] = ?", ProbeResourceCluster)
+		where += " AND " + resourceAttrExpr("", ProbeResourceCluster) + " = ?"
 		args = append(args, clusterID)
 	}
 	return where, args
@@ -58,7 +58,7 @@ func probeRangeWhere(metric, clusterID string, rng repository.ProbeRange) (strin
 	where := "ServiceName = ? AND MetricName = ? AND TimeUnix >= ? AND TimeUnix < ?"
 	args := []any{ProbeServiceName, metric, rng.From.UTC(), rng.To.UTC()}
 	if clusterID != "" {
-		where += fmt.Sprintf(" AND ResourceAttributes['%s'] = ?", ProbeResourceCluster)
+		where += " AND " + resourceAttrExpr("", ProbeResourceCluster) + " = ?"
 		args = append(args, clusterID)
 	}
 	return where, args

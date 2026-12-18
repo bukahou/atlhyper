@@ -6,6 +6,8 @@
 // 每次探测在 httpcheck.status 上只记一条（收到的那个状态码类别），查询按它数次数。
 package query
 
+import "AtlHyper/model_v3/apm"
+
 // ProbeServiceName 探测指标的 service.name（ClickHouse 的 ServiceName 列是主键的第一列，查询都带上它）
 const ProbeServiceName = "atlhyper-probe"
 
@@ -28,8 +30,9 @@ const (
 	ProbeAttrCertTarget  = "tlscheck.target"   // 证书属于哪个域名
 )
 
-// ProbeResourceCluster 资源属性：哪个集群的 Agent 发的（页面按集群看；SLO 扣除不分集群）
-const ProbeResourceCluster = "atlhyper.cluster_id"
+// ProbeResourceCluster 资源属性：哪个集群的 Agent 发的（页面按集群看；SLO 扣除不分集群）。
+// 写标准的 k8s.cluster.name；读时旧名 atlhyper.cluster_id 也认（改版前写的数据，保留期过了自然没有）
+var ProbeResourceCluster = apm.ResourceAttr{SpanAttr: apm.SpanAttr{Name: apm.ResAttrK8sCluster.Name, Legacy: []string{"atlhyper.cluster_id"}}}
 
 // 耗时的段
 const (

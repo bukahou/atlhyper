@@ -69,7 +69,7 @@ func TestProbeQueries_Bounded(t *testing.T) {
 			}
 		}
 	}
-	if w, a := probeWhere(ProbeMetricStatus, "", time.Hour); strings.Contains(w, ProbeResourceCluster) || len(a) != 2 {
+	if w, a := probeWhere(ProbeMetricStatus, "", time.Hour); strings.Contains(w, ProbeResourceCluster.Name) || len(a) != 2 {
 		t.Errorf("不分集群时不带集群条件：%s", w)
 	}
 }
@@ -144,5 +144,26 @@ func TestSubtractProbeHistory_DropsEmptySlots(t *testing.T) {
 	got := SubtractProbeHistory(points, []slo.IngressSLO{{ServiceKey: "shop.example.com"}}, counts, nil, nil, time.Hour)
 	if len(got) != 1 || !got[0].Timestamp.Equal(t2) || got[0].TotalRequests != 3 {
 		t.Errorf("扣到 0 的段去掉、没有探测的段原样留下：%+v", got)
+	}
+}
+
+// 按集群取时新旧集群属性都认：新写的 k8s.cluster.name 优先，旧数据（改版前写的 atlhyper.cluster_id）照样认得出，集群只占一个参数
+func TestProbeWhere_ClusterAttrNewAndOld(t *testing.T) {
+	const want = "if(ResourceAttributes['k8s.cluster.name'] != '', ResourceAttributes['k8s.cluster.name'], ResourceAttributes['atlhyper.cluster_id']) = ?"
+	from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	w1, a1 := probeWhere(ProbeMetricStatus, "cluster-a", time.Hour)
+	w2, a2 := probeRangeWhere(ProbeMetricStatus, "cluster-a", repository.ProbeRange{From: from, To: from.Add(time.Hour)})
+	for i, where := range []string{w1, w2} {
+		args := [][]any{a1, a2}[i]
+		if !strings.Contains(where, want) {
+			t.Errorf("新旧集群属性都认、新的优先：%s", where)
+		}
+		if strings.Count(where, "?") != len(args) || args[len(args)-1] != "cluster-a" {
+			t.Errorf("参数与占位对不上：%s %v", where, args)
+		}
+	}
+	// 阳性对照：不分集群时两种属性都不带
+	if w, _ := probeWhere(ProbeMetricStatus, "", time.Hour); strings.Contains(w, "k8s.cluster.name") || strings.Contains(w, "atlhyper.cluster_id") {
+		t.Errorf("不分集群：%s", w)
 	}
 }
