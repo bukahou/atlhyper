@@ -68,14 +68,14 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 	// 入口：对外域名 → 后端服务（HTTPRoute 与 Ingress 合并后的那份；只连到拓扑里有的服务）。
 	// 路由的后端是 K8s Service 名，拓扑节点是链路名：名字对不上时按服务名对应规则连到同一个服务
 	inTopo := map[string]bool{}
-	topoByWorkload := map[string][]string{} // 命名空间/类型/名字 → 拓扑里的服务节点
+	topoByWorkload := map[string][]string{} // 落点的 K8s 命名空间/类型/名字（cluster.ObjectKey）→ 拓扑里的服务节点
 	topoByName := map[string][]string{}     // 命名空间/服务名 → 拓扑里的服务节点（几个环境是几个节点）
 	for _, n := range topo.Nodes {
 		inTopo[n.Id] = true
 		if n.Type == "" || n.Type == "service" {
 			topoByName[n.Namespace+"/"+n.Name] = append(topoByName[n.Namespace+"/"+n.Name], n.Id)
-			if k := snap.ResolveService(n.Namespace, n.Name).WorkloadKey(); k != "" {
-				topoByWorkload[n.Namespace+"/"+k] = append(topoByWorkload[n.Namespace+"/"+k], n.Id)
+			if k := snap.ResolveService(n.Namespace, n.Name).ObjectKey(); k != "" {
+				topoByWorkload[k] = append(topoByWorkload[k], n.Id)
 			}
 		}
 	}
@@ -87,8 +87,8 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 		if !ok {
 			return nil
 		}
-		if k := snap.ResolveService(ns, name).WorkloadKey(); k != "" {
-			return topoByWorkload[ns+"/"+k]
+		if k := snap.ResolveService(ns, name).ObjectKey(); k != "" {
+			return topoByWorkload[k]
 		}
 		return nil
 	}

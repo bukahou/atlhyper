@@ -270,12 +270,12 @@ func ownerOfService(owners map[string]string, namespace, service, env string) st
 }
 
 // incidentFor 主体就是这个服务的进行中事件：同一个命名空间、同名，或按服务名对应规则（ClusterSnapshot.ResolveService）
-// 认到同一个工作负载（主体是它的工作负载，或是名字不同的 K8s Service）；没有快照时只按同名；没有为空串。
+// 认到同一个工作负载（落点的 K8s 命名空间、类型、名字都相同；主体是它的工作负载，或是名字不同的 K8s Service）；没有快照时只按同名；没有为空串。
 // 主体是带环境的服务实体、而这一种错误的环境不同时不算（同名服务的另一个环境）
 func incidentFor(snap *cluster.ClusterSnapshot, active []*aiops.Incident, namespace, service, env string) string {
 	key := ""
 	if snap != nil && namespace != "" {
-		key = snap.ResolveService(namespace, service).WorkloadKey()
+		key = snap.ResolveService(namespace, service).ObjectKey()
 	}
 	for _, inc := range active {
 		if namespace != "" && inc.SubjectNamespace != namespace {
@@ -290,9 +290,9 @@ func incidentFor(snap *cluster.ClusterSnapshot, active []*aiops.Incident, namesp
 		if key == "" {
 			continue
 		}
-		subjectKey := subject.WorkloadKey(inc.Subject)
+		subjectKey := subject.ObjectKey(inc.Subject)
 		if _, kind, name := aiops.SplitEntityKey(inc.Subject); subjectKey == "" && kind == "service" {
-			subjectKey = snap.ResolveService(namespace, name).WorkloadKey()
+			subjectKey = snap.ResolveService(namespace, name).ObjectKey()
 		}
 		if subjectKey == key {
 			return inc.ID

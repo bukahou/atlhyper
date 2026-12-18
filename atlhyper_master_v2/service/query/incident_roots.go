@@ -16,7 +16,7 @@ var servicesLog = logger.Module("Services")
 type incidentRoot struct {
 	id, namespace string
 	service       string // 领头实体是服务时它的名字（K8s Service 名或链路名）；主体不是工作负载时为主体的名字
-	workloadKey   string // 主体是工作负载时「类型/名字」（与 cluster.ServiceTarget.WorkloadKey 同一格式）
+	objectKey     string // 主体是工作负载时「K8s 命名空间/类型/名字」（与 cluster.ServiceTarget.ObjectKey 同一格式）
 	// env 领头实体是带环境的服务实体时它的环境：只标这个环境的那一行；空串 = 不分环境（环境进键之前的事件、或不是服务）
 	env string
 }
@@ -47,19 +47,19 @@ func rootsOf(list []*aiops.Incident) incidentRoots {
 		}
 		if kind != "service" {
 			sns, _, sname := aiops.SplitEntityKey(inc.Subject)
-			r = incidentRoot{id: inc.ID, namespace: sns, workloadKey: subject.WorkloadKey(inc.Subject)}
-			if r.workloadKey == "" {
+			r = incidentRoot{id: inc.ID, namespace: sns, objectKey: subject.ObjectKey(inc.Subject)}
+			if r.objectKey == "" {
 				r.service = sname
 			}
 		}
-		if r.service != "" || r.workloadKey != "" {
+		if r.service != "" || r.objectKey != "" {
 			out = append(out, r)
 		}
 	}
 	return out
 }
 
-// idOf 源头落在这个服务上的第一起事件：名字相同，或按对应规则（ClusterSnapshot.ResolveService）认到同一个工作负载；没有为空串。
+// idOf 源头落在这个服务上的第一起事件：名字相同，或按对应规则（ClusterSnapshot.ResolveService）认到同一个工作负载（落点的 K8s 命名空间、类型、名字都相同）；没有为空串。
 // env 是这一行的环境（nil = 不分环境）：源头带环境时只标同一个环境的那一行
 func (rs incidentRoots) idOf(snap *cluster.ClusterSnapshot, namespace, name string, env *string) string {
 	key, resolved := "", false
@@ -71,14 +71,14 @@ func (rs incidentRoots) idOf(snap *cluster.ClusterSnapshot, namespace, name stri
 			return r.id
 		}
 		if !resolved {
-			key, resolved = snap.ResolveService(namespace, name).WorkloadKey(), true
+			key, resolved = snap.ResolveService(namespace, name).ObjectKey(), true
 		}
 		if key == "" {
 			continue
 		}
-		rootKey := r.workloadKey
+		rootKey := r.objectKey
 		if rootKey == "" {
-			rootKey = snap.ResolveService(namespace, r.service).WorkloadKey()
+			rootKey = snap.ResolveService(namespace, r.service).ObjectKey()
 		}
 		if rootKey == key {
 			return r.id
