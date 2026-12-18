@@ -16,6 +16,7 @@ import { signalFreshnessQuery } from "@/queries/observe-freshness";
 import { notifyDeliveriesQuery } from "@/queries/notify";
 import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
+import { silentServicesText } from "./fresh-text";
 import { useNow } from "@/ui/hooks/useNow";
 import { customRangeValue, uiRangeStore, uiRangeWindow, useUiRange } from "@/ui/hooks/useUiRange";
 import { usePathname } from "next/navigation";
@@ -84,10 +85,19 @@ export function FreshPop({ anchor, onClose }: PopProps) {
       {(fresh.data?.signals ?? []).map((sig) => (
         <div className="pr" key={sig.signal}>
           <span>
-            <Dot tone={sig.status === "stale" || sig.status === "absent" || sig.status === "clock_skew" ? "warn" : "ok"} />
+            <Dot tone={sig.status === "stale" || sig.status === "absent" || sig.status === "clock_skew" || sig.status === "silent" ? "warn" : "ok"} />
             {s.signals[sig.signal]}
           </span>
-          <em>{sig.lastDataAt ? ago(sig.lastDataAt, now, agoText) : s.freshNever}</em>
+          <em>
+            {sig.lastDataAt ? ago(sig.lastDataAt, now, agoText) : s.freshNever}
+            {sig.status === "silent" && ` · ${s.logsSilent}`}
+          </em>
+          {/* 日志整体还在来、但有服务超过它平时最长的空档没来（后端判） */}
+          {sig.silentServices && sig.silentServices.length > 0 && (
+            <small className="xs warn brk" style={{ flexBasis: "100%" }}>
+              {silentServicesText(sig.silentServices, now, s, agoText, t.ui.incidents.duration)}
+            </small>
+          )}
         </div>
       ))}
       {fresh.data && (

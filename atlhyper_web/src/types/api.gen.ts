@@ -4150,6 +4150,20 @@ export interface components {
                 /** Format: int64 */
                 lagSeconds: number;
                 status: components["schemas"]["FreshnessStatus"];
+                /** @description 只在日志一项、且日志整体还在来（live）时给：超过 15 分钟、也超过这个服务平时最长的空档没来日志的服务（主控连续看满 24 小时、认识这个服务满 24 小时才判；本来就少打日志的不算）；没有时不给 */
+                silentServices?: {
+                    service: string;
+                    /**
+                     * Format: date-time
+                     * @description 这个服务最新一条日志的时刻
+                     */
+                    lastDataAt: string;
+                    /**
+                     * Format: int64
+                     * @description 最近 24 小时里这个服务日志最长的一次空档（秒）
+                     */
+                    usualGapSeconds: number;
+                }[];
             }[];
             /** @description 采集链路是否健康（以拉取式的指标为准） */
             collectorHealthy: boolean;
@@ -9868,6 +9882,12 @@ export interface components {
             latestAt: string | null;
             serviceErrors: components["schemas"]["LogServiceErrorCount"][];
             byNamespace: components["schemas"]["LogNamespaceCount"][];
+            /** @description 这 5 分钟里打过日志的各服务最新一条的时间（按服务名，最多 500 个；没有服务名的不在其中）；旧版 Agent 不给 */
+            serviceLatest?: {
+                service: string;
+                /** Format: date-time */
+                latestAt: string;
+            }[];
         };
         APMTraceSummary: {
             traceId: string;

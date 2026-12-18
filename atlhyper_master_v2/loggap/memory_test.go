@@ -78,7 +78,7 @@ func TestMemory_ForgetsOldGaps(t *testing.T) {
 func TestMemory_ZeroLogsAtIgnored(t *testing.T) {
 	m := NewMemory()
 	m.Observe("cluster-a", time.Time{}, t0)
-	if got := m.UsualGap("cluster-a", t0); got != (Baseline{}) {
+	if got := m.UsualGap("cluster-a", t0); got.Learned || got.MaxGap != 0 || len(got.Services) != 0 {
 		t.Fatalf("%+v", got)
 	}
 }

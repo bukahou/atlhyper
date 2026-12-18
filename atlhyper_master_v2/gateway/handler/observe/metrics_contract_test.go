@@ -115,7 +115,8 @@ func TestSignalFreshness_MatchesSpec(t *testing.T) {
 			Signals: []model.SignalFreshnessItem{
 				{Signal: "metrics", LastDataAt: at, LagSeconds: 5, Status: model.FreshnessLive},
 				{Signal: "traces", Status: model.FreshnessAbsent},
-				{Signal: "logs", LastDataAt: at, LagSeconds: 1200, Status: model.FreshnessIdle},
+				{Signal: "logs", LastDataAt: at, LagSeconds: 30, Status: model.FreshnessLive,
+					SilentServices: []model.SilentLogService{{Service: "shop/checkout", LastDataAt: at, UsualGapSeconds: 180}}},
 				{Signal: "slo", LastDataAt: at, LagSeconds: 60, Status: model.FreshnessLive},
 				{Signal: "k8s", LastDataAt: at, LagSeconds: 400, Status: model.FreshnessStale},
 			},

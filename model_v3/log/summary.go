@@ -29,6 +29,22 @@ type Summary struct {
 
 	// ByNamespace 按命名空间的日志条数（同一时间窗），从多到少，最多若干个；旧版 Agent 不带此字段，解出来是 nil
 	ByNamespace []NamespaceCount `json:"byNamespace"`
+
+	// ServiceLatest 这段时间里打过日志的各服务的最新一条的时间（按服务名，与 TopServices 同一条查询，条数上限 MaxLogServices；
+	// 没有服务名的不在其中）。主控据此记各服务日志平时最长的空档；旧版 Agent 不带此字段，解出来是 nil
+	ServiceLatest []ServiceLatest `json:"serviceLatest,omitempty"`
+}
+
+// MaxLogServices 按服务的日志概要（TopServices 与 ServiceLatest 同一条查询）最多取几个服务
+const MaxLogServices = 500
+
+// MaxTopServices TopServices 带几个（按日志量从多到少）
+const MaxTopServices = 10
+
+// ServiceLatest 一个服务这段时间里最新一条日志的时间
+type ServiceLatest struct {
+	Service  string    `json:"service"`
+	LatestAt time.Time `json:"latestAt"`
 }
 
 // NamespaceCount 一个命名空间的日志条数（命名空间与 APM 服务同一取法）

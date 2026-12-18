@@ -29,6 +29,16 @@ type SignalFreshnessItem struct {
 	LastDataAt string          `json:"lastDataAt,omitempty"` // RFC3339；从未有数据时为空
 	LagSeconds int64           `json:"lagSeconds"`
 	Status     FreshnessStatus `json:"status"`
+	// SilentServices 只在日志一项、且日志整体还在来（live）时给：超过 15 分钟、也超过这个服务平时最长的空档没来日志的服务
+	// （主控连续看满 24 小时、认识这个服务满 24 小时才判；本来就少打日志的不算）；没有时不给
+	SilentServices []SilentLogService `json:"silentServices,omitempty"`
+}
+
+// SilentLogService 日志可能断了的一个服务：最新一条的时刻、平时最长的空档
+type SilentLogService struct {
+	Service         string `json:"service"`
+	LastDataAt      string `json:"lastDataAt"` // RFC 3339，UTC
+	UsualGapSeconds int64  `json:"usualGapSeconds"`
 }
 
 // FreshnessResponse GET /api/v2/observe/freshness 的响应
