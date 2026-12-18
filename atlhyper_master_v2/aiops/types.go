@@ -1287,11 +1287,14 @@ type RootCauseCount struct {
 type IncidentSimilar struct {
 	WindowDays int `json:"windowDays"`
 	Count      int `json:"count"`
-	// MedianDurationS 一般持续多久（中位数，一起很长的不会把它拉高）；不到 2 起为 null。MaxDurationS 最长的一起；没有时为 0。
-	// 时长都是异常持续（到风险回落），旧事件含当时的清除保持期
-	MedianDurationS *int64                `json:"medianDurationS"`
-	MaxDurationS    int64                 `json:"maxDurationS"`
-	Recent          []IncidentSimilarItem `json:"recent"` // 最近的几起，新的在前
+	// MedianDurationS 一般持续多久（中位数，一起很长的不会把它拉高）；能算时长的不到 2 起为 null。MaxDurationS 最长的一起；没有时为 0。
+	// 时长都是异常持续（到风险回落），旧事件含当时的清除保持期；失联关闭的（不知道何时结束）不算在内
+	MedianDurationS *int64 `json:"medianDurationS"`
+	MaxDurationS    int64  `json:"maxDurationS"`
+	// MeasuredCount 中位数与最长按几起算的（Count 里去掉失联关闭的）；LostCount 失联关闭、没算进时长的几起
+	MeasuredCount int                   `json:"measuredCount"`
+	LostCount     int                   `json:"lostCount"`
+	Recent        []IncidentSimilarItem `json:"recent"` // 最近的几起，新的在前
 }
 
 // IncidentSimilarItem 以前的一起
@@ -1301,7 +1304,7 @@ type IncidentSimilarItem struct {
 	DurationS int64     `json:"durationS"`
 	Severity  string    `json:"severity"`
 	State     string    `json:"state"`
-	// EndUnknown 那一起因失联关闭：不知道何时结束，页面不写时长（durationS 照旧，中位数与最长仍按它算）
+	// EndUnknown 那一起因失联关闭：不知道何时结束，页面不写时长（durationS 照旧；中位数与最长不算它）
 	EndUnknown bool `json:"endUnknown"`
 }
 

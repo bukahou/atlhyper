@@ -77,6 +77,7 @@ export const incidentsZh = {
       affectedWhat: "没开事件",
       affectedMore: "另有 {n} 个被连带的对象",
       startedAt: "{time} 开始",
+      openedAt: "{time} 开立（没存下信号，先后按两起的开立时刻比）",
       firstSeen: "{time} 起",
       viewIncident: "看那一起",
     },
@@ -388,7 +389,7 @@ export const incidentsZh = {
       plan_failed_capture: "没抓到剖析：{object}",
     } as Record<string, string>,
   },
-  similar: { title: "以前出过类似的", aside: "同一对象 · 往前 {days} 天", summary: "这个对象出过 {count} 起，一般持续 {median}，最长 {max}。最近的：", summaryOne: "这个对象出过 1 起，持续 {max}。", none: "往前 {days} 天里这个对象没出过事件。", unavailable: "读不到这个对象以前的事件。" },
+  similar: { title: "以前出过类似的", aside: "同一对象 · 往前 {days} 天", summary: "这个对象出过 {count} 起，一般持续 {median}，最长 {max}。最近的：", summaryOne: "这个对象出过 1 起，持续 {max}。", summaryLost: "这个对象出过 {count} 起，一般持续 {median}，最长 {max}（不含失联关闭的 {lost} 起）。最近的：", summaryOneLost: "这个对象出过 {count} 起，不含失联关闭的 {lost} 起，余下那一起持续 {max}。", summaryAllLost: "这个对象出过 {count} 起，都是失联关闭的，不知道各持续了多久。", none: "往前 {days} 天里这个对象没出过事件。", unavailable: "读不到这个对象以前的事件。" },
   duration: { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", hOnly: "{h} 小时", d: "{d} 天 {h} 小时", dOnly: "{d} 天" },
   // 拓扑归并：归到这一起（源头）下面的受影响事件（几起由后端给，曾经归到过的都算）
   linked: {

@@ -232,11 +232,14 @@ export interface IncidentNeighbor {
 interface IncidentSimilar {
   windowDays: number;
   count: number;
-  /** 平均持续秒数；没有时为 0 */
-  /** 一般持续多久（中位数，后端算）；不到 2 起为 null */
+  /** 一般持续多久（中位数，后端算；失联关闭的不算在内）；能算时长的不到 2 起为 null */
   medianDurationS: number | null;
-  /** 最长的一起（后端算） */
+  /** 最长的一起（后端算；失联关闭的不算在内） */
   maxDurationS: number;
+  /** 中位数与最长按几起算的（后端给） */
+  measuredCount: number;
+  /** 失联关闭、没算进时长的几起（后端给） */
+  lostCount: number;
   /** 最近的几起，新的在前 */
   recent: { id: string; startedAt: string; durationS: number; severity: string; state: string; /** 那一起因失联关闭：不知道何时结束，不写时长 */ endUnknown: boolean }[];
 }

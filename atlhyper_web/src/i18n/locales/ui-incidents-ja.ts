@@ -76,6 +76,7 @@ export const incidentsJa: typeof incidentsZh = {
       affectedWhat: "インシデントなし",
       affectedMore: "ほかに巻き添え {n} 件",
       startedAt: "{time} 開始",
+      openedAt: "{time} 起票（シグナルが保存されていないため、前後は両件の起票時刻で比較）",
       firstSeen: "{time} から",
       viewIncident: "その件を見る",
     },
@@ -381,7 +382,7 @@ export const incidentsJa: typeof incidentsZh = {
       plan_failed_capture: "プロファイルを取得できませんでした：{object}",
     } as Record<string, string>,
   },
-  similar: { title: "過去の類似インシデント", aside: "同じ対象 · 過去 {days} 日", summary: "この対象で {count} 件発生、通常 {median} 継続、最長 {max}。最近のもの：", summaryOne: "この対象で 1 件発生、{max} 継続。", none: "過去 {days} 日間、この対象でのインシデントはありません。", unavailable: "この対象の過去のインシデントを読み込めません。" },
+  similar: { title: "過去の類似インシデント", aside: "同じ対象 · 過去 {days} 日", summary: "この対象で {count} 件発生、通常 {median} 継続、最長 {max}。最近のもの：", summaryOne: "この対象で 1 件発生、{max} 継続。", summaryLost: "この対象で {count} 件発生、通常 {median} 継続、最長 {max}（連絡途絶でクローズした {lost} 件を除く）。最近のもの：", summaryOneLost: "この対象で {count} 件発生。連絡途絶でクローズした {lost} 件を除いた残り 1 件は {max} 継続。", summaryAllLost: "この対象で {count} 件発生。いずれも連絡途絶でクローズしたため、継続時間は分かりません。", none: "過去 {days} 日間、この対象でのインシデントはありません。", unavailable: "この対象の過去のインシデントを読み込めません。" },
   duration: { s: "{n} 秒", m: "{n} 分", h: "{h} 時間 {m} 分", hOnly: "{h} 時間", d: "{d} 日 {h} 時間", dOnly: "{d} 日" },
   linked: {
     fold: "影響を受けた {n} 件",

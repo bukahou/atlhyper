@@ -4639,10 +4639,14 @@ export interface components {
             similar: {
                 windowDays: number;
                 count: number;
-                /** @description 一般持续多久（中位数秒数，一起很长的不会把它拉高）；不到 2 起为 null */
+                /** @description 一般持续多久（中位数秒数，一起很长的不会把它拉高）；能算时长的不到 2 起为 null。失联关闭的不算在内 */
                 medianDurationS: number | null;
-                /** @description 最长的一起持续秒数；没有时为 0 */
+                /** @description 最长的一起持续秒数（失联关闭的不算在内）；没有能算的时为 0 */
                 maxDurationS: number;
+                /** @description 中位数与最长按几起算的（count 去掉失联关闭的） */
+                measuredCount: number;
+                /** @description 失联关闭、不知道何时结束而没算进时长的几起（页面写「不含失联关闭的 N 起」） */
+                lostCount: number;
                 /** @description 最近的几起，新的在前 */
                 recent: {
                     id: string;
@@ -4650,7 +4654,7 @@ export interface components {
                     durationS: number;
                     severity: string;
                     state: string;
-                    /** @description 那一起因失联关闭：不知道何时结束，页面不写时长（durationS 照旧，中位数与最长仍按它算） */
+                    /** @description 那一起因失联关闭：不知道何时结束，页面不写时长（durationS 照旧；中位数与最长不算它） */
                     endUnknown: boolean;
                 }[];
             } | null;
@@ -8463,9 +8467,14 @@ export interface components {
             severity: string;
             /**
              * Format: date-time
-             * @description linked_root / impacted：那一起的根因实体的信号开始变坏的时刻（与本事件各环同一种时刻），取不到信号时为那一起的开始（此时不给起点与先后）；affected：首次被连带；合成的一行为 null
+             * @description linked_root / impacted：那一起的根因实体的信号开始变坏的时刻（与本事件各环同一种时刻），取不到信号时为那一起的开立时刻（此时不给起点）；affected：首次被连带；合成的一行为 null
              */
             startedAt: string | null;
+            /**
+             * @description impacted：与源头的先后按哪种时刻比。onset = 两边的根因信号开始变坏；opening = 那一起没存下信号，改用两起各自的开立时刻（只比先后、不画起点）；没比先后与其余行为空串
+             * @enum {string}
+             */
+            comparedBy: "onset" | "opening" | "";
             /** @description affected：经哪个对象连带上的（实体键）；其余为空串 */
             via: string;
             /** @description affected：via 显示用的名字（后端从实体键解析，不含环境）；其余为空串 */

@@ -232,8 +232,8 @@ const (
 	CodeEvidenceCallResponseLost = "evidence.call_response_lost"
 	CodeEvidenceCallBasisCallee  = "evidence.call_basis_callee"
 	// 为什么说是它 / 为什么排除它
-	CodeWhyRootKilled   = "why.root_killed"        // {count}：源头被终止 / 退避了几次
-	CodeWhyRootFirst    = "why.root_first"         // {}：集群里最早出问题的一环（链上的成员中；外部探测不算）
+	CodeWhyRootKilled   = "why.root_killed"        // {count}：最早出问题的一环（按时间先后，不是根因结论）被终止 / 退避了几次
+	CodeWhyRootFirst    = "why.root_first"         // {}：集群里最早出问题的一环（按时间先后，不是根因结论；链上的成员中，外部探测不算）
 	CodeWhyPropagated   = "why.propagated"         // {delaySeconds}：比源头晚多久
 	CodeWhyNodeRuledOut = "why.node_ruled_out"     // {ok}：节点没有压力、其它 Pod 都正常
 	CodeWhyNoSignal     = "why.no_signal"          // {}：没有它自己的异常信号

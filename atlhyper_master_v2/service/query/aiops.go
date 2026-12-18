@@ -296,18 +296,7 @@ func (q *AIOpsQuery) similarIncidents(ctx context.Context, detail *aiops.Inciden
 			}
 		}
 	}
-	sort.Slice(past, func(i, j int) bool { return past[i].StartedAt.After(past[j].StartedAt) })
-	out := &aiops.IncidentSimilar{WindowDays: similarWindowDays, Count: len(past), Recent: []aiops.IncidentSimilarItem{}}
-	durations := make([]int64, 0, len(past))
-	for i, inc := range past {
-		durations = append(durations, inc.DurationS)
-		if i < similarRecent {
-			out.Recent = append(out.Recent, aiops.IncidentSimilarItem{ID: inc.ID, StartedAt: inc.StartedAt, DurationS: inc.DurationS, Severity: inc.Severity, State: string(inc.State),
-				EndUnknown: inc.Recovery().Lost})
-		}
-	}
-	out.MedianDurationS, out.MaxDurationS = durationSpread(durations)
-	return out
+	return similarOf(past, similarWindowDays)
 }
 
 // GetIncidentChain 一起事件的故障链：成员一环一行，配上各自的曲线（快照盖得住时间轴时用快照，否则按时间轴经 Agent 另取）与开始出问题的时刻。

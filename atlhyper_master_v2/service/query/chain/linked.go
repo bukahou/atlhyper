@@ -63,8 +63,15 @@ func WithLinked(ctx context.Context, c *model.IncidentChain, detail *aiops.Incid
 			break
 		}
 		if lane, ok := incidentLane(ref, model.ChainRoleImpacted, snap, n, index, taken); ok {
-			if !ref.Onset.IsZero() { // 与源头一环比同一种时刻（信号开始变坏）；那一起取不到信号时不比先后
-				lane.DelayFromRootSeconds = delaySince(ref.Onset, rootAt, hasRoot)
+			// 与源头比同一种时刻：两边的信号开始变坏；那一起没存下信号时改用两起各自的开立时刻（不画起点，见 incidentLane）
+			switch {
+			case !ref.Onset.IsZero():
+				if lane.DelayFromRootSeconds = delaySince(ref.Onset, rootAt, hasRoot); lane.DelayFromRootSeconds != nil {
+					lane.Linked.ComparedBy = model.ChainComparedByOnset
+				}
+			case !ref.StartedAt.IsZero() && !detail.StartedAt.IsZero():
+				lane.DelayFromRootSeconds = delaySince(ref.StartedAt, detail.StartedAt, true)
+				lane.Linked.ComparedBy = model.ChainComparedByOpening
 			}
 			below = append(below, lane)
 		}
@@ -125,7 +132,7 @@ func incidentLane(ref aiops.IncidentLinkRef, role string, snap *cluster.ClusterS
 	return lane, true
 }
 
-// linkedMoment 另一起事件那一行的「开始」：它的根因实体的信号开始变坏的时刻（与源头一环同一种时刻）；取不到信号时为那一起的开始
+// linkedMoment 另一起事件那一行的「开始」：它的根因实体的信号开始变坏的时刻（与源头一环同一种时刻）；取不到信号时为那一起的开立时刻
 func linkedMoment(ref aiops.IncidentLinkRef) time.Time {
 	if !ref.Onset.IsZero() {
 		return ref.Onset
