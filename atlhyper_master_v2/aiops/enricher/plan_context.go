@@ -166,6 +166,13 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 		if len(steps) > 0 {
 			fmt.Fprintf(&b, "  经过：%s\n", strings.Join(steps, " → "))
 		}
+		// 缺项：待批准的按现在的数据（自动执行缺任何一项就不执行），批准过的按批准那一刻记下的
+		if p.Status == model.PlanProposed && len(p.Gaps) > 0 {
+			fmt.Fprintf(&b, "  自动执行要的几项现在缺：%s（所以 AtlHyper 没有自己执行；人批准照常执行）\n", model.PlanNeedGapsText(p.Gaps))
+		}
+		if len(p.ApprovalGaps) > 0 {
+			fmt.Fprintf(&b, "  批准时缺：%s（照常执行了）\n", model.PlanNeedGapsText(p.ApprovalGaps))
+		}
 		if text, ok := planConfirmedTexts[p.ConfirmedBy]; ok {
 			fmt.Fprintf(&b, "  改动生效：%s\n", text)
 		}
