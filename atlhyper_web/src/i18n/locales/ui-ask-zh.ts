@@ -133,6 +133,13 @@ export const askZh = {
       toolCallsCapped: "这一轮要查的地方超过上限，只查了前几处",
     },
     stopped: "已停止生成。",
+    // 回答为什么停（码由后端随 done 给；答完了不写）
+    ends: {
+      output_truncated: "回答到了模型的输出上限，后面没写完。",
+      content_filter: "回答被模型的安全审核拦下，只显示了拦下之前的部分。",
+      no_answer: "查询的轮数用完了，这次没有得出结论。可以把问题问得更具体，或者接着追问。",
+    },
+    notSaved: "这次的回答没存上：刷新页面或换到别的对话后就看不到了。",
     notFound: "找不到这个调查。",
     delete: "删除",
     deleteTitle: "删除这次调查？",

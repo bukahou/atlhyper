@@ -54,7 +54,7 @@ func TestChatLoop_BudgetCountsCacheReadSeparately(t *testing.T) {
 		},
 	}
 	out := make(chan *ChatChunk, 64)
-	s.chatLoop(context.Background(), "c1", 7, testCaller(), nil, out)
+	s.chatLoop(context.Background(), "c1", 7, testCaller(), nil, out, true)
 	close(out)
 	if len(budgets.charges) != 1 || budgets.charges[0] != (database.AIBudgetUsage{InputTokens: 200, OutputTokens: 30, CacheReadTokens: 1000}) {
 		t.Errorf("预算记账：%+v", budgets.charges)

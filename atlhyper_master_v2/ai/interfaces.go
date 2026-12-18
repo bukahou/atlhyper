@@ -124,6 +124,10 @@ type ChatChunk struct {
 	// Refs refs：回答引用的对象与「你还可以」的按钮（在 done 之前、最终回答之后发）
 	Refs  *model.ChatRefs `json:"refs,omitempty"`
 	Stats *ChatStats      `json:"stats,omitempty"` // 统计信息（done 时返回）
+	// End done：这次回答为什么停（ChatEnds 之一：answered / output_truncated / content_filter / no_answer），页面按码写
+	End AnalyzeEnd `json:"end,omitempty"`
+	// NotSaved done：这一次的提问或回答有没存进库的（重取历史会缺这一部分）；页面据此保留流里的内容、标明没存上
+	NotSaved bool `json:"notSaved,omitempty"`
 }
 
 // 流里的提示代码（文案由前端按语言出，⛔ 不以正文文字混进回答）

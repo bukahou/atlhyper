@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 )
 
-// AnalyzeEnd 一次调查为什么停
+// AnalyzeEnd 一次调查（或一次提问）为什么停
 type AnalyzeEnd string
 
 const (
@@ -22,8 +22,15 @@ const (
 	EndModelError      AnalyzeEnd = "model_error"      // 调模型或读流出错（流没以完成或错误收尾也算），错误另行返回
 )
 
-// AnalyzeEnds 全部结束原因
+// EndNoAnswer 提问：工具轮次用尽后模型仍只要调工具，或最后一轮没写文字，没有结论（调查不会出现，调查没交报告是 EndNoReport）
+const EndNoAnswer AnalyzeEnd = "no_answer"
+
+// AnalyzeEnds 调查的全部结束原因
 var AnalyzeEnds = []AnalyzeEnd{EndSubmitted, EndAnswered, EndNoReport, EndReportRejected, EndOutputTruncated, EndContentFiltered, EndInputBudget, EndModelError}
+
+// ChatEnds 提问正常收尾（发 done）时的结束原因：答完了 / 输出被截断 / 被安全审核拦下 / 没有结论。
+// 出错（调模型失败、流没以完成收尾、超时、被停止）不在这里：发 error 分段，码见 ErrorCodes
+var ChatEnds = []AnalyzeEnd{EndAnswered, EndOutputTruncated, EndContentFiltered, EndNoAnswer}
 
 // endOfStop 一轮正常读完时，停止原因说明这一轮的输出不能用：返回对应的结束原因；能用返回空
 func endOfStop(reason llm.FinishReason) AnalyzeEnd {

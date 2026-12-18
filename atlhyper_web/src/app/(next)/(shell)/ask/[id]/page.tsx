@@ -186,6 +186,8 @@ export default function AskThreadPage() {
           turns.map((turn, i) => <Turn key={turn.key} turn={turn} first={i === 0} live={!!mine?.streaming && i === turns.length - 1} />)
         )}
         {mine?.stopped && <p className="mut2">{s.thread.stopped}</p>}
+        {mine && !mine.streaming && mine.end && mine.end !== "answered" && <p className="mut2">{s.thread.ends[mine.end]}</p>}
+        {mine?.notSaved && !mine.streaming && <p className="err-line">{s.thread.notSaved}</p>}
         {error && <p className="err-line">{error}</p>}
         {mine?.stats && !mine.streaming && (
           <p className="th-meta">{fill(s.thread.usage, { rounds: mine.stats.rounds, tools: mine.stats.totalToolCalls, tokens: mine.stats.inputTokens + mine.stats.outputTokens })}</p>

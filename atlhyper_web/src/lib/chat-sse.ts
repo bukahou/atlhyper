@@ -3,7 +3,7 @@
  * 这里只负责把每条事件的 JSON 交给调用方，并判定流是怎么结束的。不依赖 React，便于测试。
  */
 import { createParser } from "eventsource-parser";
-import type { ChatStats, StreamSegment } from "@/types/ai-chat";
+import type { ChatDone, StreamSegment } from "@/types/ai-chat";
 
 /** 流没有正常完成的原因；给人看的文案由调用方按界面语言出 */
 export type ChatStreamFailure =
@@ -15,7 +15,7 @@ export type ChatStreamFailure =
 
 interface ChatStreamHandlers {
   onSegment: (segment: StreamSegment) => void;
-  onDone: (stats?: ChatStats) => void;
+  onDone: (done: ChatDone) => void;
 }
 
 /**
@@ -40,7 +40,11 @@ export async function readChatStream(
       }
       if (segment.type === "done") {
         outcome = null;
-        onDone(segment.stats);
+        onDone({
+          ...(segment.stats ? { stats: segment.stats } : {}),
+          ...(segment.end ? { end: segment.end } : {}),
+          ...(segment.notSaved ? { notSaved: true } : {}),
+        });
       } else if (segment.type === "error") {
         outcome = { kind: "server", message: segment.content ?? "", code: segment.code, budget: segment.budget };
       } else {

@@ -37,6 +37,33 @@ describe("reduceChatStream", () => {
     expect(finished!.stats?.outputTokens).toBe(5);
   });
 
+  it("回答没存上：历史重取完也不清掉流里的回答与提问（唯一的一份），并记下没存上与为什么停", () => {
+    const started = startChatStream(1, 7, history, userMessage);
+    const kept = apply(started, [
+      { type: "segment", streamId: 1, segment: { type: "text", content: "一切正常" } },
+      { type: "done", streamId: 1, stats: { rounds: 0, totalToolCalls: 0, inputTokens: 10, outputTokens: 5 }, end: "output_truncated", notSaved: true },
+      { type: "historyReloaded", streamId: 1 },
+    ]);
+    expect(kept!.streaming).toBe(false);
+    expect(kept!.notSaved).toBe(true);
+    expect(kept!.end).toBe("output_truncated");
+    expect(kept!.messagesWhileStreaming).toEqual([...history, userMessage]);
+    expect(kept!.segments).toEqual([{ type: "text", content: "一切正常" }]);
+  });
+
+  it("存上了但没答完：历史照常换成服务端的，结束原因留着（阳性对照：存上了就换）", () => {
+    const started = startChatStream(1, 7, history, userMessage);
+    const swapped = apply(started, [
+      { type: "segment", streamId: 1, segment: { type: "text", content: "前半段" } },
+      { type: "done", streamId: 1, stats: undefined, end: "no_answer" },
+      { type: "historyReloaded", streamId: 1 },
+    ]);
+    expect(swapped!.messagesWhileStreaming).toBeNull();
+    expect(swapped!.segments).toEqual([]);
+    expect(swapped!.end).toBe("no_answer");
+    expect(swapped!.notSaved).toBeFalsy();
+  });
+
   it("旧流的事件不影响新流", () => {
     const second = startChatStream(2, 7, history, userMessage);
     const state = apply(second, [

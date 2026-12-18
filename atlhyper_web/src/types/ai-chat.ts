@@ -65,6 +65,16 @@ export interface Message {
 /** 流里的提示代码（文案在 i18n ui.ask.thread.notices） */
 export type StreamNotice = "historyTrimmed" | "toolCallsCapped";
 
+/** 回答为什么停（对齐后端 ai.ChatEnds，done 带）：答完了 / 输出到了上限 / 被安全审核拦下 / 没有结论；文案在 ui.ask.thread.ends */
+export type ChatEnd = "answered" | "output_truncated" | "content_filter" | "no_answer";
+
+/** 流正常结束（done）带回的：用量、为什么停、有没有没存上的 */
+export interface ChatDone {
+  stats?: ChatStats;
+  end?: ChatEnd;
+  notSaved?: boolean;
+}
+
 // 流式渲染段（对齐后端 ai.ChatChunk）
 /** 额度用完（错误分段带的）：哪个用途、哪个周期（daily / monthly）、什么时候恢复（UTC，RFC 3339） */
 export interface ChatBudgetExhaustion {
@@ -98,6 +108,10 @@ export interface StreamSegment {
   narrowed?: ToolNarrowed;
   notice?: StreamNotice;
   stats?: ChatStats; // done 时返回的统计信息
+  /** done：回答为什么停 */
+  end?: ChatEnd;
+  /** done：这一次的提问或回答有没存进库的（页面保留流里的内容并标明） */
+  notSaved?: boolean;
   /** error：错误码（与 AI 接口的 code 同一套，见 lib/ai-error），文案前端出 */
   code?: string;
   /** figure：回答里的一张图（与同 callId 的工具调用对应） */
