@@ -10,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
@@ -302,8 +304,9 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 			}
 			if choice.FinishReason == "tool_calls" {
 				// ツール呼び出し完了時に送信
-				for _, tc := range toolCalls {
-					if !llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkToolCall, ToolCall: tc}) {
+				// 按模型给的 index 先后交出（map 的遍历顺序不定；调用方按先后判断同一轮里谁在前）
+				for _, i := range slices.Sorted(maps.Keys(toolCalls)) {
+					if !llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkToolCall, ToolCall: toolCalls[i]}) {
 						return
 					}
 				}
