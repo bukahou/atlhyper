@@ -8,7 +8,7 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getLaneEvidence, getIncidentInvestigation, claimIncident, handoffIncident, releaseIncident, listAssignable, getIncidentPage, type IncidentListParams, getIncidentStats } from "@/api/aiops";
 import { aiopsKeys } from "./keys";
-import { isQueryOfCluster } from "./previous-data";
+import { isSameFilterOtherPage } from "./previous-data";
 import { REFRESH } from "./refresh";
 
 /** 事件统计（近 7 天，由后端取默认周期） */
@@ -70,7 +70,9 @@ export function incidentPageQuery(clusterId: string, limit: number, filter: Inci
     queryFn: ({ signal }) => getIncidentPage({ cluster: clusterId, limit, grouped: true, ...FILTER_PARAMS[filter] }, signal),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
-    placeholderData: (previous, previousQuery) => (isQueryOfCluster(previousQuery, clusterId) ? previous : undefined),
+    // 只在「再加载 N 起」（同一集群、同一个筛选，只差条数）时先留着上一份；换筛选不留，免得新筛选下先显示上一个筛选的行与总数
+    placeholderData: (previous, previousQuery) =>
+      isSameFilterOtherPage(previousQuery, { clusterId, filter, limit, offset: 0 }) ? previous : undefined,
     enabled: clusterId !== "",
   });
 }

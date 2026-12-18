@@ -79,7 +79,7 @@ describe("用真实的查询工厂：换了条件、新结果还没回来时点�
   it.each([
     ["改关键词", "cluster-a", filterNew],
     ["换集群", "cluster-b", filterOld],
-  ])("%s：列表显示的是上一份占位结果，暂停不固定它", (_, cluster, filter) => {
+  ])("%s：列表不显示上一份条件的结果（先加载中），暂停没有可固定的", (_, cluster, filter) => {
     const client = new QueryClient();
     const before = logPagesQuery("cluster-a", { ...filterOld, limit: 50 }, true, true);
     client.setQueryData(before.queryKey, { pages: [page("from-old-conditions")], pageParams: [0] });
@@ -87,10 +87,10 @@ describe("用真实的查询工厂：换了条件、新结果还没回来时点�
     const unsubscribe = observer.subscribe(() => {});
     observer.setOptions(logPagesQuery(cluster, { ...filter, limit: 50 }, true, true));
     const now = observer.getCurrentResult();
-    expect(now.isPlaceholderData).toBe(true);
-    expect(now.data?.pages[0].logs[0].body).toBe("from-old-conditions");
+    expect(now.isPlaceholderData).toBe(false);
+    expect(now.data).toBeUndefined();
 
-    expect(pauseStep(activePin(null, pinScope(cluster, filter)), now)).toEqual({ kind: "wait" });
+    expect(pauseStep(activePin(null, pinScope(cluster, filter)), now)).toEqual({ kind: "none" });
     unsubscribe();
     client.clear();
   });

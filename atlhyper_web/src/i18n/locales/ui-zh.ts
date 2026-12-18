@@ -92,6 +92,7 @@ export const uiZh = {
     lockedNeedDo: "要「{level}」权限才能做",
     lockedLogin: "登录后，由管理员开通权限。",
     lockedAskAdmin: "请管理员给你开通。",
+    checkingAccess: "正在确认权限…",
     // {need}：要哪一级才能看（useLockText）；{hint}：登录 / 请管理员开通
     demoBanner: "这一页是演示数据：{need}。{hint}",
     stale: "数据旧了 · 最后是 {time}",
@@ -170,6 +171,7 @@ export const uiZh = {
     ranges: { "15m": "15 分钟", "1h": "1 小时", "24h": "24 小时", "7d": "7 天" },
     rangeCustom: "自定义",
     rangeLockedHome: "总览的各块用自己的时间窗（每块标题旁写着），不跟顶栏走；到别的页仍按这里选的范围。",
+    rangeLockedIncidents: "事件页的统计是最近 7 天、列表是全部留存的事件，都不跟顶栏走；到别的页仍按这里选的范围。",
     rangeCustomValue: "{from} – {to}",
     searchOrAsk: "搜索或提问",
     notifications: "通知",

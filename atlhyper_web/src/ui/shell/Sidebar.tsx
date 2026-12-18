@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
+import { useSessionReady } from "@/hooks/useSessionReady";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useAuthStore } from "@/store/authStore";
 import { clusterListQuery } from "@/queries/session";
@@ -49,6 +50,7 @@ export function Sidebar() {
   const stats = useQuery(incidentStatsQuery(clusterId));
   const active = stats.data?.activeIncidents ?? 0;
   const canChat = can("ai.chat");
+  const ready = useSessionReady();
   const threads = useQuery(conversationListQuery(canChat));
   const inSettings = pathname?.startsWith(paths.settingsRoot()) ?? false;
 
@@ -95,6 +97,11 @@ export function Sidebar() {
               <span>{c.title}</span>
             </UiLink>
           ))
+        ) : !ready ? (
+          // 权限还没取到：先不说「等级不够」
+          <span className="nav-note" aria-busy="true">
+            <span>{t.ui.states.checkingAccess}</span>
+          </span>
         ) : user ? (
           // 已登录但等级不够：不指向登录页，说明要找管理员
           <span className="nav-note">
