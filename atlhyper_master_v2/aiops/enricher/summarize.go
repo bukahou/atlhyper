@@ -84,7 +84,13 @@ func (e *Enricher) SummarizeBackground(ctx context.Context, incidentID, trigger 
 	if err != nil {
 		return nil, err
 	}
-	e.saveBackgroundReport(ctx, ev, result, trigger, completeResult)
+	// 停止后才回来的摘要不存（调用方按停机打断处理，不记「没有完成」）
+	if err := e.saveUnlessStopping(ctx, func(ctx context.Context) error {
+		e.saveBackgroundReport(ctx, ev, result, trigger, completeResult)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
 	return result, nil
 }
 

@@ -60,19 +60,31 @@ func (r AnalysisRequest) recordedTrigger() string {
 }
 
 // TriggerAnalysis 触发深度分析（异步）
-// 同一事件已在分析中则不重复启动，返回 false；状态经 AnalysisStatus 查询
+// 同一事件已在分析中、或主控正在停止则不启动，返回 false；状态经 AnalysisStatus 查询
 func (e *Enricher) TriggerAnalysis(req AnalysisRequest) bool {
+	if !e.beginRun() {
+		log.Warn("主控正在停止，不再开始深度分析", "incident", req.IncidentID, "trigger", req.Trigger)
+		return false
+	}
 	if !e.jobs.start(req) {
+		e.life.runs.Done()
 		log.Info("深度分析已在进行，忽略重复触发", "incident", req.IncidentID)
 		return false
 	}
 	log.Info("触发深度分析", "incident", req.IncidentID, "trigger", req.Trigger, "by", req.RequestedBy, "withNote", req.Note != "")
 
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), analysisTimeout)
+		defer e.life.runs.Done()
+		ctx, cancel := context.WithTimeout(e.lifetime(), analysisTimeout)
 		defer cancel()
 
 		err := e.runAnalysis(ctx, req)
+		if err != nil && e.stopping() {
+			// 停机打断（或停止后才回来）的不记「没有完成」：与后台摘要同一个规矩，重启后按没做的再定
+			e.jobs.finish(req.IncidentID, err)
+			log.Info("停机，深度分析中断，不保存", "incident", req.IncidentID, "err", err)
+			return
+		}
 		if err != nil {
 			// 先落库再标结束：调查结果看到「不在进行中」时，没查完的那一条已经读得到
 			job, _ := e.jobs.get(req.IncidentID)
@@ -148,7 +160,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 	if rep == nil {
 		return fmt.Errorf("%w：结束原因 %s 却没收到报告", ai.ErrNoReport, result.End)
 	}
-	if err := e.saveAnalysisReport(ctx, req, ev, result, rep); err != nil {
+	if err := e.saveUnlessStopping(ctx, func(ctx context.Context) error { return e.saveAnalysisReport(ctx, req, ev, result, rep) }); err != nil {
 		return err
 	}
 

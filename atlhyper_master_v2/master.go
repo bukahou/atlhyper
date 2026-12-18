@@ -853,7 +853,7 @@ func (m *Master) Stop() error {
 			log.Error("停止 AIOps 引擎失败", "err", err)
 		}
 	}
-	m.aiopsEnricher.Stop() // 不再接排队中的后台分析（已开始的分析不等）
+	m.aiopsEnricher.Stop() // 关调查的入口、取消进行中的调查并限时等它们退出（在停方案服务与关库之前）
 	m.postmortems.Stop()
 	m.profileHints.Stop() // 先停建议，再停方案服务（建议落到方案服务上）
 	m.planner.Stop()

@@ -32,6 +32,8 @@ type backgroundTrigger struct {
 	// lifeMu 守着 stopped：停止与入队互斥，停止之后不再有新的入队
 	lifeMu  sync.Mutex
 	stopped bool
+	// loops 工作协程与摘要协程（停止后等它们退出，见 waitStopped）
+	loops sync.WaitGroup
 
 	// 去重（background_dedup.go）：同一起、同一种触发真的调过模型的时刻；被挡下后已在时间线记过的；
 	// 测试工具名单 / 组里不是代表已在时间线记过的。都只在内存里，按 autoDedupRetention 清
@@ -120,7 +122,8 @@ func newBackgroundTrigger(enricher *Enricher, budgetRepo db.AIRoleBudgetReposito
 	if location == nil {
 		location = time.UTC
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	// 后台触发的生命周期挂在 Enricher 的下面：Enricher 停止时一起取消
+	ctx, cancel := context.WithCancel(enricher.lifetime())
 	bt := &backgroundTrigger{
 		enricher: enricher,
 		location: location,
@@ -131,7 +134,11 @@ func newBackgroundTrigger(enricher *Enricher, budgetRepo db.AIRoleBudgetReposito
 	if budgetRepo != nil {
 		bt.budgets = budget.NewLedger(budgetRepo)
 	}
-	go bt.worker()
+	bt.loops.Add(1)
+	go func() {
+		defer bt.loops.Done()
+		bt.worker()
+	}()
 	return bt
 }
 
@@ -310,7 +317,11 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 func (bt *backgroundTrigger) enqueueSummary(evt triggerEvent) (run *summaryRun, queued bool) {
 	bt.summaryOnce.Do(func() {
 		bt.summaryQueue = make(chan *summaryRun, summaryQueueSize)
-		go bt.summaryWorker()
+		bt.loops.Add(1)
+		go func() {
+			defer bt.loops.Done()
+			bt.summaryWorker()
+		}()
 	})
 	run = &summaryRun{evt: evt, done: make(chan struct{})}
 	bt.summaryWG.Add(1)
@@ -333,6 +344,10 @@ func (bt *backgroundTrigger) summaryWorker() {
 		case <-life.Done():
 			return
 		case run := <-bt.summaryQueue:
+			if life.Err() != nil {
+				bt.settleUnstarted(run) // 停止与排上的同时就绪时 select 随机挑：先看停没停，停了不再调模型
+				return
+			}
 			failed := !bt.runSummary(run.evt)
 			if report := run.finish(failed); failed && report != 0 {
 				bt.enricher.recountAnalysisAsAuto(report, run.evt)
@@ -344,6 +359,31 @@ func (bt *backgroundTrigger) summaryWorker() {
 
 // waitSummaries 等排着与正在做的摘要都做完
 func (bt *backgroundTrigger) waitSummaries() { bt.summaryWG.Wait() }
+
+// waitStopped 停止之后：等工作协程与摘要协程退出（正在做的那个摘要随取消返回，不记「没有完成」），
+// 再把排着还没开始的摘要了结：不调模型，按没做成了结（与正在做时被打断同一个处理）
+func (bt *backgroundTrigger) waitStopped() {
+	bt.loops.Wait()
+	if bt.summaryQueue == nil {
+		return
+	}
+	for {
+		select {
+		case run := <-bt.summaryQueue:
+			bt.settleUnstarted(run)
+		default:
+			return
+		}
+	}
+}
+
+// settleUnstarted 停止时还没开始的摘要：不调模型，按没做成了结（并行的深度分析已存下时照常改记，与做了没做成同一个处理）
+func (bt *backgroundTrigger) settleUnstarted(run *summaryRun) {
+	if report := run.finish(true); report != 0 {
+		bt.enricher.recountAnalysisAsAuto(report, run.evt)
+	}
+	bt.summaryWG.Done()
+}
 
 // summaryAllowed 这次能不能做后台分析：预算配置里的最低严重度 + 能不能调（跨日 / 跨月清零在 budget.Ledger 里；防止自动触发导致成本失控）。
 // 能不能调与人点的调查同一处判断（额度用完而备用提供商可用时照常查）；严重度够、额度用完又没有可用备用的在时间线记一条（budget_skip.go）

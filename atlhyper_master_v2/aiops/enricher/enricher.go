@@ -81,6 +81,10 @@ type Enricher struct {
 	coGroups      CoGroupHolds             // 可选：同一时刻一起出问题的一组只自动调查代表（不接时各查各的）
 	links         LinkReader               // 可选：拓扑归并的源头与受影响事件进上下文
 	autoGate      AutoModelGate            // 可选：档位（0 档不自动调模型；不接时照旧）
+
+	// life 生命周期（lifecycle.go）：Stop 关入口、取消进行中的调查并等它们退出，最多等 stopWait
+	life     lifecycle
+	stopWait time.Duration
 }
 
 // PlanLister 挂在一起事件上的方案（actions.Planner 满足）
@@ -108,6 +112,8 @@ func NewEnricher(
 		maxCache:       defaultMaxCache,
 		cacheTTL:       defaultCacheTTL,
 		jobs:           newAnalysisJobs(time.Now),
+		life:           newLifecycle(),
+		stopWait:       defaultStopWait,
 	}
 }
 
@@ -211,10 +217,3 @@ const (
 	TriggerAutoEscalation = "auto_escalation" // 深度分析：后台分析做完后按角色预算配置自动带出
 	TriggerAutoRegroup    = "auto_regroup"    // 深度分析：一组的代表有结论之后又有组员加入，自动重查一次（每组最多一次）
 )
-
-// Stop 停止后台任务
-func (e *Enricher) Stop() {
-	if e.bgTrigger != nil {
-		e.bgTrigger.Stop()
-	}
-}
