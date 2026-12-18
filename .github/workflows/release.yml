@@ -274,11 +274,22 @@ jobs:
             | tar -xz -C /tmp
           sudo mv /tmp/kustomize /usr/local/bin/kustomize
 
+      # 写 config 仓用 GitHub App 现换的令牌：只能访问 config 仓、只有 contents 写权限、1 小时内有效
+      - name: 换取 config 仓的临时令牌（GitHub App）
+        id: config-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.CONFIG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CONFIG_APP_PRIVATE_KEY }}
+          owner: bukahou
+          repositories: config
+          permission-contents: write
+
       # 改 config 仓 = 这条流水线的终点。ArgoCD（以后接）从那里同步。
       # ⚠️ push 带重试：三个组件串行跑，但仍可能与其它项目的流水线撞。
       - name: Update config repo
         env:
-          GH_TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
+          GH_TOKEN: ${{ steps.config-token.outputs.token }}
           IMAGE_NAME: ${{ env.IMAGE_NAMESPACE }}/atlhyper-${{ matrix.service }}
           TAG: ${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
           ENV_DIR: ${{ needs.plan.outputs.env_dir }}
@@ -294,8 +305,8 @@ jobs:
           EOF
 
           cd /tmp/config
-          git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name  "bukahou-gitops-config[bot]"
+          git config user.email "370581412+bukahou-gitops-config[bot]@users.noreply.github.com"
           git add -- "clusters/requiem/apps/atlhyper/${ENV_DIR}"
           git diff --cached --quiet && { echo "(无变化，跳过)"; exit 0; }
           git commit -m "deploy(atlhyper/${ENV_DIR}/${{ matrix.service }}): ${TAG}"
