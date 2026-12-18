@@ -455,6 +455,8 @@ type ProbeQueryRepository interface {
 	Latest(ctx context.Context, clusterID string, since time.Duration, attempts int) ([]probe.HostLatest, error)
 	// Buckets 按时间分格的次数；host 为空 = 全部域名；withPhases 时带各段平均耗时
 	Buckets(ctx context.Context, clusterID, host string, rng ProbeRange, bucket time.Duration, withPhases bool) ([]probe.HostBuckets, error)
+	// LastFailure 一个域名在这段时间里最近一次没打开的（按 expect 算打得开的类别）；没有时为空列表
+	LastFailure(ctx context.Context, clusterID, host string, rng ProbeRange, expect string) ([]probe.Attempt, error)
 	ProbeCounter
 }
 

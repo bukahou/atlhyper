@@ -187,6 +187,8 @@ func (s *commandService) handleQueryProbes(ctx context.Context, cmd *command.Com
 		return s.probeQueryRepo.Buckets(ctx, s.clusterID, p.Host, probeRange(p, 24*time.Hour), time.Duration(p.BucketSeconds)*time.Second, false)
 	case command.ProbesSeries:
 		return s.probeQueryRepo.Buckets(ctx, s.clusterID, p.Host, probeRange(p, 6*time.Hour), time.Duration(p.BucketSeconds)*time.Second, true)
+	case command.ProbesLastFailure:
+		return s.probeQueryRepo.LastFailure(ctx, s.clusterID, p.Host, probeRange(p, 6*time.Hour), p.Expect)
 	}
 	return nil, fmt.Errorf("unknown probes sub_action: %s", p.SubAction) // Validate 已拦下，走不到
 }

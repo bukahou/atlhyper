@@ -20,15 +20,9 @@ func effectiveTarget(host string, stored map[string]*database.ProbeTarget) probe
 	return probe.DefaultTarget(host)
 }
 
-// succeeded 按期望判一次结果算不算打得开：没收到回应一律不算
+// succeeded 按期望判一次结果算不算打得开（与 Agent 查「最近一次没打开」同一份判断）
 func succeeded(statusCode int, errType, expect string) bool {
-	if errType != "" || statusCode == 0 {
-		return false
-	}
-	if expect == probe.Expect2xx3xx {
-		return statusCode >= 200 && statusCode < 400
-	}
-	return statusCode >= 200 && statusCode < 300
+	return probe.Succeeded(statusCode, errType, expect)
 }
 
 // consecutiveFailures 从最近一次往回数，连续几次没打开
@@ -114,7 +108,6 @@ func buildItem(t probe.Target, latest *probe.HostLatest, buckets []probe.Bucket,
 		last := latest.Attempts[0]
 		it.Last = &model.ProbeLast{At: last.At, StatusCode: last.StatusCode, ErrorType: last.ErrorType, PhasesMs: latest.Phases, TotalMs: latest.TotalMs}
 		it.ConsecutiveFailures = consecutiveFailures(latest.Attempts, t.Expect)
-		it.LastFailure = lastFailure(latest.Attempts, t.Expect)
 		switch {
 		case it.ConsecutiveFailures == 0:
 			it.State = model.ProbeStateOK
@@ -205,14 +198,7 @@ func responderOf(a probe.Attempt, usual string) *model.ProbeResponder {
 	return r
 }
 
-// lastFailure 最近几次里最近一次没打开的；都打得开时为 nil
-func lastFailure(attempts []probe.Attempt, expect string) *model.ProbeFailure {
-	usual := usualContentType(attempts, expect)
-	for _, a := range attempts {
-		if succeeded(a.StatusCode, a.ErrorType, expect) {
-			continue
-		}
-		return &model.ProbeFailure{At: a.At, StatusCode: a.StatusCode, ErrorType: a.ErrorType, Responder: responderOf(a, usual)}
-	}
-	return nil
+// failureOf 一次没打开的探测：时刻、结果、是谁回的（usual 是这个域名正常时的媒体类型）
+func failureOf(a probe.Attempt, usual string) *model.ProbeFailure {
+	return &model.ProbeFailure{At: a.At, StatusCode: a.StatusCode, ErrorType: a.ErrorType, Responder: responderOf(a, usual)}
 }

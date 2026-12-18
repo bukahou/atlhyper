@@ -1558,7 +1558,7 @@ paths:
   /api/v2/probes/{host}/series:
     get:
       operationId: getProbeSeries
-      summary: 一个对外域名按时间分格的探测次数、失败次数与各段平均耗时
+      summary: 一个对外域名按时间分格的探测次数、失败次数与各段平均耗时，及这段时间里最近一次没打开的是谁回的
       x-permission: slo.read
       parameters:
       - name: host
@@ -1575,9 +1575,10 @@ paths:
       - name: window
         in: query
         required: false
+        description: 顶栏选的时段；不给（自定义起止）时为 24h
         schema:
           type: string
-          enum: [1h, 6h, 24h, 7d]
+          enum: [15m, 1h, 6h, 24h, 7d]
       responses:
         '200':
           description: 成功
@@ -14216,7 +14217,7 @@ components:
     ProbeItem:
       type: object
       additionalProperties: false
-      required: [host, path, expect, state, consecutiveFailures, failAfter, bars, last, cert, tag, lastFailure]
+      required: [host, path, expect, state, consecutiveFailures, failAfter, bars, last, cert, tag]
       properties:
         host:
           type: string
@@ -14248,11 +14249,6 @@ components:
           type: string
           enum: [reachable, redirected, failing, unreachable, cert_expiring, no_data]
           description: 右侧的标签（后端按状态、证书、最近一次的状态码选好）：redirected 写最近一次的状态码，failing 写连续失败次数
-        lastFailure:
-          nullable: true
-          description: 最近几次里最近一次没打开的（谁回的）；最近几次都打得开或没有探测过为 null
-          allOf:
-          - $ref: '#/components/schemas/ProbeFailure'
     ProbeFailure:
       type: object
       additionalProperties: false
@@ -14325,18 +14321,34 @@ components:
     ProbeSeries:
       type: object
       additionalProperties: false
-      required: [host, window, bucketSeconds, points]
+      required: [host, window, bucketSeconds, points, count, failed, lastFailure]
+      description: 曲线与它下面那一行说明说的是同一段（window）
       properties:
         host:
           type: string
         window:
           type: string
+          enum: [15m, 1h, 6h, 24h, 7d]
+          description: 这段时间（后端按请求定；没给时为默认的 24h）
         bucketSeconds:
           type: integer
         points:
           type: array
           items:
             $ref: '#/components/schemas/ProbeSeriesPoint'
+        count:
+          type: integer
+          format: int64
+          description: 这段时间探测了几次（各格相加）
+        failed:
+          type: integer
+          format: int64
+          description: 这段时间几次没打开（各格相加，按这个域名的期望）
+        lastFailure:
+          nullable: true
+          description: 这段时间里最近一次没打开的（谁回的）；都打开了、没有探测，或 Agent 取不到（旧版不认得这个查询）为 null
+          allOf:
+          - $ref: '#/components/schemas/ProbeFailure'
     ProbeTargetView:
       type: object
       additionalProperties: false

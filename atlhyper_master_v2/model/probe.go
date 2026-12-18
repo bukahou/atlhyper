@@ -82,8 +82,6 @@ type ProbeItem struct {
 	Last                *ProbeLast `json:"last"` // 没有探测过为 null
 	Cert                *ProbeCert `json:"cert"` // 没拿到证书为 null
 	Tag                 string     `json:"tag"`
-	// LastFailure 最近几次里最近一次没打开的（谁回的）；最近几次都打得开或没有探测过为 null
-	LastFailure *ProbeFailure `json:"lastFailure"`
 }
 
 // ProbeResponder 一次探测收到的回应是谁回的：回应头 Server（截短，回应里没有为空串）与媒体类型，
@@ -133,12 +131,17 @@ type ProbeSeriesPoint struct {
 	TotalMs  float64      `json:"totalMs"`
 }
 
-// ProbeSeries GET /api/v2/probes/{host}/series
+// ProbeSeries GET /api/v2/probes/{host}/series：曲线与它下面那一行说明说的是同一段（Window）
 type ProbeSeries struct {
 	Host          string             `json:"host"`
 	Window        string             `json:"window"`
 	BucketSeconds int                `json:"bucketSeconds"`
 	Points        []ProbeSeriesPoint `json:"points"`
+	// Count / Failed 这段时间探测了几次、几次没打开（各格相加，按这个域名的期望）
+	Count  int64 `json:"count"`
+	Failed int64 `json:"failed"`
+	// LastFailure 这段时间里最近一次没打开的（谁回的）；都打开了、没有探测，或 Agent 取不到（旧版不认得这个查询）为 null
+	LastFailure *ProbeFailure `json:"lastFailure"`
 }
 
 // ProbeTargetView 一个域名的探测配置

@@ -691,7 +691,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个对外域名按时间分格的探测次数、失败次数与各段平均耗时 */
+        /** 一个对外域名按时间分格的探测次数、失败次数与各段平均耗时，及这段时间里最近一次没打开的是谁回的 */
         get: operations["getProbeSeries"];
         put?: never;
         post?: never;
@@ -6792,8 +6792,6 @@ export interface components {
              * @enum {string}
              */
             tag: "reachable" | "redirected" | "failing" | "unreachable" | "cert_expiring" | "no_data";
-            /** @description 最近几次里最近一次没打开的（谁回的）；最近几次都打得开或没有探测过为 null */
-            lastFailure: components["schemas"]["ProbeFailure"] | null;
         };
         ProbeFailure: {
             at: string;
@@ -6835,11 +6833,28 @@ export interface components {
             phasesMs: components["schemas"]["ProbePhases"];
             totalMs: number;
         };
+        /** @description 曲线与它下面那一行说明说的是同一段（window） */
         ProbeSeries: {
             host: string;
-            window: string;
+            /**
+             * @description 这段时间（后端按请求定；没给时为默认的 24h）
+             * @enum {string}
+             */
+            window: "15m" | "1h" | "6h" | "24h" | "7d";
             bucketSeconds: number;
             points: components["schemas"]["ProbeSeriesPoint"][];
+            /**
+             * Format: int64
+             * @description 这段时间探测了几次（各格相加）
+             */
+            count: number;
+            /**
+             * Format: int64
+             * @description 这段时间几次没打开（各格相加，按这个域名的期望）
+             */
+            failed: number;
+            /** @description 这段时间里最近一次没打开的（谁回的）；都打开了、没有探测，或 Agent 取不到（旧版不认得这个查询）为 null */
+            lastFailure: components["schemas"]["ProbeFailure"] | null;
         };
         ProbeTargetView: {
             host: string;
@@ -12745,7 +12760,8 @@ export interface operations {
         parameters: {
             query: {
                 cluster_id: string;
-                window?: "1h" | "6h" | "24h" | "7d";
+                /** @description 顶栏选的时段；不给（自定义起止）时为 24h */
+                window?: "15m" | "1h" | "6h" | "24h" | "7d";
             };
             header?: never;
             path: {
