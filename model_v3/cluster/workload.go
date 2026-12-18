@@ -20,6 +20,8 @@ type StatefulSet struct {
 }
 
 type StatefulSetSummary struct {
+	// UID 对象的 UID（同名删掉重建后不同）；旧版 Agent 不报，为空串
+	UID         string    `json:"uid,omitempty"`
 	Name        string    `json:"name"`
 	Namespace   string    `json:"namespace"`
 	Replicas    int32     `json:"replicas"`
@@ -103,6 +105,8 @@ type DaemonSet struct {
 }
 
 type DaemonSetSummary struct {
+	// UID 对象的 UID（同名删掉重建后不同）；旧版 Agent 不报，为空串
+	UID                    string    `json:"uid,omitempty"`
 	Name                   string    `json:"name"`
 	Namespace              string    `json:"namespace"`
 	DesiredNumberScheduled int32     `json:"desiredNumberScheduled"`

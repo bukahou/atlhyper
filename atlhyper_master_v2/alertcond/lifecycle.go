@@ -48,6 +48,8 @@ type condState struct {
 	severity    string                  // 最近一次的严重度（条件删掉后关闭时沿用）
 	// detector 自带检测的进度：哪一项、哪个域名、最近一次的值（用户条件为 nil）
 	detector *aiops.DetectorTrigger
+	// probeOKAt 这一段回到线内（clearSince 起）失败之后第一次打得开的那次探测；只在内存里，重启后按下一轮的读数补
+	probeOKAt time.Time
 }
 
 // advance 一次推进的结果
@@ -155,6 +157,18 @@ func (st *condState) exitRule(c *model.AlertCondition, v verdict) exitRule {
 	return out
 }
 
+// noteProbeOK 回到线内的这一段里记下失败之后第一次打得开的那次探测（读数带的，只有看探测连续失败的有）：
+// 回到线内的计时清零（又过线、又失败过）时一起清，下一段重新取；最后一次失败滚出最近几次后读数不再带，记下的不变
+func (st *condState) noteProbeOK(v verdict) {
+	if st.clearSince.IsZero() {
+		st.probeOKAt = time.Time{}
+		return
+	}
+	if st.probeOKAt.IsZero() && v.has {
+		st.probeOKAt = v.worst.recoveredAt
+	}
+}
+
 // fire 没有事件时过线够久、自己开一起：进入事件进行中，从连续过线的起点算第一次
 func (st *condState) fire() {
 	st.phase, st.occurrences = phaseFiring, []time.Time{st.breachSince}
@@ -213,6 +227,7 @@ func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, tri
 		st.phase, st.incidentID = phaseIdle, ""
 	}
 	adv, drop := st.tick(now, now, has, breached, hold, st.exitRule(c, v))
+	st.noteProbeOK(v)
 	switch adv {
 	case advHeld:
 		st.subject, st.rootCause = v.subjectKey, v.worst.entityKey
@@ -279,6 +294,7 @@ func (st *condState) emit(kind aiops.TransitionKind, now time.Time, c *model.Ale
 	}
 	if kind == aiops.TransitionRecoveryStarted {
 		t.ClearedAt = st.clearSince // 异常的终点：回到线内、一直保持到现在的那一刻
+		t.ProbeOKAt = st.probeOKAt  // 服务恢复：失败之后第一次打得开的那次探测（只有看探测连续失败的有）
 	}
 	out := emit{transition: t}
 	switch kind {

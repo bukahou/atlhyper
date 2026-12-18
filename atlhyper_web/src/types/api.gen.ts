@@ -3842,7 +3842,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -4922,10 +4922,10 @@ export interface components {
         /** @description 方案执行前缺的一项（自动执行要齐的几项） */
         PlanNeedGap: {
             /**
-             * @description fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；sequenced_agent 集群的快照带序号（不带序号的旧版 Agent 晚到的旧快照会盖掉新的）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
+             * @description fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；sequenced_agent 集群的快照带序号（不带序号的旧版 Agent 晚到的旧快照会盖掉新的）；target_uid 改的对象带 UID（旧版 Agent 不带，是不是同一个对象只能按创建时间核对，同一秒删掉重建的认不出）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
              * @enum {string}
              */
-            need: "fresh_data" | "sequenced_agent" | "incident_open" | "evidence" | "latest_report" | "authorized";
+            need: "fresh_data" | "sequenced_agent" | "target_uid" | "incident_open" | "evidence" | "latest_report" | "authorized";
             /** @description 核对不了（读不到、读库出错），按缺算 */
             unverified: boolean;
         };
@@ -6141,10 +6141,10 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /**
-                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。changed_elsewhere 也用于接手时对象已被改成既非方案设的值、也非原值
+                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。changed_elsewhere 也用于接手时对象已被改成既非方案设的值、也非原值。target_replaced：方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认），现在的不是方案当初看的那一个——接手、观察、改回去都不下发、不改回，记失败等人看。
                  * @enum {string}
                  */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "rollback_managed" | "profile_captured" | "profile_unreached" | "no_profile_target";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "rollback_managed" | "target_replaced" | "profile_captured" | "profile_unreached" | "no_profile_target";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;
@@ -8509,14 +8509,14 @@ export interface components {
         AIOpsIncidentActualRecovery: {
             /**
              * Format: date-time
-             * @description 主体对象再次就绪的时刻（快照里就绪条件给的，落在这一轮异常期间才算）；拿不到为 null
+             * @description 服务恢复的时刻（落在这一轮异常期间才算）：探测开的事件（入口一类）为失败之后第一次打得开的那次探测；其余为主体对象再次就绪的时刻（快照里就绪条件给的）；拿不到为 null
              */
             at: string | null;
             /**
-             * @description pod_ready = Pod 就绪；pods_ready = 工作负载名下的 Pod 都就绪、取最后一个；拿不到为空串
+             * @description pod_ready = Pod 就绪；pods_ready = 工作负载名下的 Pod 都就绪、取最后一个；probe_ok = 失败之后第一次打得开的那次探测；拿不到为空串
              * @enum {string}
              */
-            basis: "" | "pod_ready" | "pods_ready";
+            basis: "" | "pod_ready" | "pods_ready" | "probe_ok";
         };
         ChainRoundSegment: {
             /** @description 第几段（从 1 算） */
@@ -11520,7 +11520,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、方案来源的调查已被更新的调查取代（plan_superseded：批准时在同一个事务里核对，方案当场作废、没有执行）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed），或集群最新快照里找不到改动的对象或容器、没有执行（target_missing：与交报告时同一套核对；这一类工作负载这一轮没采到、集群还没有快照时核对不了，照旧执行）；方案都留在待批准 */
+            /** @description 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、方案来源的调查已被更新的调查取代（plan_superseded：批准时在同一个事务里核对，方案当场作废、没有执行）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed），或集群最新快照里找不到改动的对象或容器、没有执行（target_missing：与交报告时同一套核对；这一类工作负载这一轮没采到、集群还没有快照时核对不了，照旧执行），或改的对象已被删掉、又建了同名的（target_replaced：建方案时记下对象的 UID，旧版 Agent 不带 UID 时按创建时间认，改版前的方案按对象是不是建于方案之后认）；方案都留在待批准 */
             409: {
                 headers: {
                     [name: string]: unknown;

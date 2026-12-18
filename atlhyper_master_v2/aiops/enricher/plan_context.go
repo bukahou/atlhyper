@@ -30,6 +30,7 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeRollbackManaged:    "没达标，但要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走，没有改回",
 	model.PlanCodeNoData:             "观察期满后读不到数据，没法判断",
 	model.PlanCodeTargetMissing:      "对象不在了",
+	model.PlanCodeTargetReplaced:     "对象已被删掉、又建了同名的，现在的不是方案改的那一个，没有下发或改回",
 	model.PlanCodeIncidentClosed:     "事件已关闭，没批准的方案作废",
 	model.PlanCodeNotApprovedInTime:  "到期没人批准，作废",
 	model.PlanCodeSuperseded:         "有了新的调查结论，这份作废",

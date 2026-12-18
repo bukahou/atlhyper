@@ -206,7 +206,7 @@ func isK8sService(s *cluster.Service) bool { return len(s.Selector) > 0 }
 // 链路里的服务按对应规则（ClusterSnapshot.ResolveServiceEnv）认到的 K8s 落点里、同一个工作负载的 K8s Service 算同一个服务，不另列
 func untracedServices(snap *cluster.ClusterSnapshot) []*cluster.Service {
 	traced := map[string]bool{}
-	tracedWorkloads := map[string]bool{} // 命名空间/类型/名字
+	tracedWorkloads := map[string]bool{} // 落点的 K8s 命名空间/类型/名字（cluster.ObjectKey）
 	if snap.OTel != nil {
 		for _, a := range snap.OTel.APMServices {
 			env := a.Environment
@@ -216,8 +216,8 @@ func untracedServices(snap *cluster.ClusterSnapshot) []*cluster.Service {
 				placed = a.Namespace
 			}
 			traced[a.Namespace+"/"+a.Name], traced[placed+"/"+a.Name] = true, true
-			if k := t.WorkloadKey(); k != "" {
-				tracedWorkloads[placed+"/"+k] = true
+			if k := t.ObjectKey(); k != "" {
+				tracedWorkloads[k] = true
 			}
 		}
 	}
@@ -228,7 +228,7 @@ func untracedServices(snap *cluster.ClusterSnapshot) []*cluster.Service {
 		if !isK8sService(s) || traced[ns+"/"+name] {
 			continue
 		}
-		if k := snap.ResolveService(ns, name).WorkloadKey(); k != "" && tracedWorkloads[ns+"/"+k] {
+		if k := snap.ResolveService(ns, name).ObjectKey(); k != "" && tracedWorkloads[k] {
 			continue
 		}
 		out = append(out, s)
@@ -260,17 +260,18 @@ func groupByWorkload(snap *cluster.ClusterSnapshot, services []*cluster.Service)
 	for _, svc := range services {
 		ns, name := svc.Summary.Namespace, svc.Summary.Name
 		t := snap.ResolveService(ns, name)
-		key := t.WorkloadKey()
-		if key == "" {
+		object := t.ObjectKey() // 同一个工作负载 = 落点的 K8s 命名空间、类型、名字都相同
+		if object == "" {
 			groups = append(groups, &acc{names: []string{ns + "/" + name}})
 			continue
 		}
-		if g, ok := byKey[ns+"/"+key]; ok {
+		key := ns + "\x00" + object // 只在同一个命名空间的 Service 之间并组
+		if g, ok := byKey[key]; ok {
 			g.names = append(g.names, ns+"/"+name)
 			continue
 		}
 		g := &acc{workload: ns + "/" + t.Workload, names: []string{ns + "/" + name}}
-		byKey[ns+"/"+key] = g
+		byKey[key] = g
 		groups = append(groups, g)
 	}
 	out := make([]serviceGroup, 0, len(groups))

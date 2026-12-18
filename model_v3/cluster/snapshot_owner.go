@@ -36,6 +36,22 @@ func (t ServiceTarget) WorkloadKey() string {
 	return t.Kind + "/" + t.Workload
 }
 
+// ObjectKey 认到的工作负载的完整身份「落点的 K8s 命名空间/类型/名字」（同一份快照里唯一）；认不出工作负载时为空串。
+// 比两个服务是不是同一个工作负载用它，⛔ 不用 WorkloadKey（不带 K8s 命名空间：服务的命名空间不等于 K8s 命名空间，
+// 落在不同 K8s 命名空间的同名工作负载会被认成同一个）
+func (t ServiceTarget) ObjectKey() string {
+	return ObjectKey(t.K8sNamespace, t.Kind, t.Workload)
+}
+
+// ObjectKey 一个 K8s 对象的完整身份「K8s 命名空间/类型/名字」；三项缺一为空串。同一份快照里比对象用它；
+// 跨时间比（删掉重建的同名对象）还要比 UID（各工作负载摘要的 UID）
+func ObjectKey(k8sNamespace, kind, name string) string {
+	if k8sNamespace == "" || kind == "" || name == "" {
+		return ""
+	}
+	return k8sNamespace + "/" + kind + "/" + name
+}
+
 // serviceWorkloadKinds 服务背后可能是的工作负载类型，同名查找按这个顺序
 var serviceWorkloadKinds = []string{"Deployment", "StatefulSet", "DaemonSet"}
 
@@ -243,13 +259,14 @@ func (s *ClusterSnapshot) ServicePods(namespace, name string) []*Pod {
 	return s.ResolveService(namespace, name).Pods
 }
 
-// SameService 同一命名空间里两个服务名是不是同一个服务：名字相同，或按对应规则认到同一个工作负载
+// SameService 同一命名空间里两个服务名是不是同一个服务：名字相同，或按对应规则认到同一个工作负载（落点的 K8s 命名空间、
+// 类型、名字都相同，见 ObjectKey）
 func (s *ClusterSnapshot) SameService(namespace, a, b string) bool {
 	if a == b {
 		return true
 	}
-	ka := s.ResolveService(namespace, a).WorkloadKey()
-	return ka != "" && ka == s.ResolveService(namespace, b).WorkloadKey()
+	ka := s.ResolveService(namespace, a).ObjectKey()
+	return ka != "" && ka == s.ResolveService(namespace, b).ObjectKey()
 }
 
 // TracedService 这个服务有没有链路数据、链路里叫什么（规则见 TracedIdentityOf）；对不上任何链路里的服务时 ok = false。

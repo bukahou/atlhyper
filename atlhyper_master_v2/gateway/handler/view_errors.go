@@ -34,6 +34,8 @@ const (
 	CodeHPAManaged ViewErrorCode = "hpa_managed"
 	// CodeTargetMissing 批准时集群最新快照里找不到改动的对象或容器：没有执行，方案留在待批准
 	CodeTargetMissing ViewErrorCode = "target_missing"
+	// CodeTargetReplaced 批准时改的对象已被删掉、又建了同名的（不是方案当初看的那一个）：没有执行，方案留在待批准
+	CodeTargetReplaced ViewErrorCode = "target_replaced"
 	// CodePlanResultPending 批准后指令没能下发（集群没有改动），记成失败时暂时写不进库：方案先显示执行中，恢复后补记成没下发
 	CodePlanResultPending ViewErrorCode = "plan_result_pending"
 	// CodePostmortemState 事件还没恢复，或复盘已确认

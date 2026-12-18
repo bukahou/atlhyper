@@ -33,4 +33,8 @@ describe("方案缺项的说法", () => {
     expect(gapsList([{ need: "sequenced_agent", unverified: false }], zh)).toContain("序号");
     expect(gapsList([{ need: "sequenced_agent", unverified: false }], ja)).toContain("連番");
   });
+  it("改的对象不带 UID（只能按创建时间核对）的缺项有中日文", () => {
+    expect(gapsList([{ need: "target_uid", unverified: false }], zh)).toContain("创建时间");
+    expect(gapsList([{ need: "target_uid", unverified: false }], ja)).toContain("作成時刻");
+  });
 });

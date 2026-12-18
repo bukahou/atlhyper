@@ -68,8 +68,44 @@ func (bt *backgroundTrigger) noteSkipOnce(incidentID, reason string, now time.Ti
 	return true
 }
 
+// submitTransition 事件变化排进自动调查。开立即升级（告警条件、自带检测同一步发出开立与升级，时刻、严重度都相同）：
+// 开立排上了的，同一步的升级是同一件事，不另排（不然两次都要先等、两次都去触发深度分析）。
+// 开立只有一个弱信号（开立这次不查）、开立没排上、严重度变了、不是同一步的升级照常排
+func (bt *backgroundTrigger) submitTransition(evt triggerEvent) {
+	if evt.Trigger == TriggerStateEscalated && bt.openedTogether(evt) {
+		log.Info("开立即升级：与开立排的是同一次自动调查，不另排", "incident", evt.IncidentID)
+		return
+	}
+	if bt.Submit(evt) != nil || evt.Trigger != TriggerIncidentCreated || evt.WeakOpening || evt.At.IsZero() {
+		return // 停止或队列满时 Submit 自己留痕
+	}
+	bt.mu.Lock()
+	defer bt.mu.Unlock()
+	if bt.opened == nil {
+		bt.opened = make(map[string]triggerEvent)
+	}
+	bt.opened[evt.IncidentID] = evt
+}
+
+// openedTogether 这次升级与已排上的开立是同一步发出的（取出即删：一起事件的开立只抵一次升级）
+func (bt *backgroundTrigger) openedTogether(evt triggerEvent) bool {
+	bt.mu.Lock()
+	defer bt.mu.Unlock()
+	created, ok := bt.opened[evt.IncidentID]
+	if !ok {
+		return false
+	}
+	delete(bt.opened, evt.IncidentID)
+	return !evt.At.IsZero() && created.At.Equal(evt.At) && created.Severity == evt.Severity
+}
+
 // pruneLocked 清掉超过 autoDedupRetention 的记录（调用方持有 bt.mu）
 func (bt *backgroundTrigger) pruneLocked(now time.Time) {
+	for k, created := range bt.opened {
+		if now.Sub(created.At) > autoDedupRetention {
+			delete(bt.opened, k)
+		}
+	}
 	for k, at := range bt.seen {
 		if now.Sub(at) > autoDedupRetention {
 			delete(bt.seen, k)

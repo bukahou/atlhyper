@@ -9,15 +9,20 @@ import (
 // 主体类型 → 快照里 Pod 的所有者类型（经它找名下的 Pod）
 var workloadOwnerKinds = map[string]string{"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet"}
 
-// RecordedRecovery 事件进入恢复观察那一刻按快照记下的服务恢复时刻（主体的 Pod 都就绪、最后一个就绪的时刻）
+// RecordedRecovery 事件进入恢复观察那一刻记下的服务恢复时刻（主体的 Pod 都就绪、最后一个就绪的时刻；
+// 探测开的事件为失败之后第一次打得开的那次探测）
 type RecordedRecovery struct {
 	At    time.Time
-	Basis string // ActualRecoveryPodReady / ActualRecoveryPodsReady
+	Basis string // ActualRecoveryPodReady / ActualRecoveryPodsReady / ActualRecoveryProbeOK
 }
 
-// ObserveRecovery 按快照看主体现在是否已恢复：主体是 Pod 时看它自己，是工作负载时看名下的 Pod（跑完的不算）；
-// 都就绪时给最后一个变成就绪的时刻。服务、入口这类没有就绪条件的主体，对象不在，有 Pod 没就绪或读不到时刻时 ok = false
-func ObserveRecovery(subject string, snap *cluster.ClusterSnapshot) (at time.Time, basis string, ok bool) {
+// ObserveRecovery 看主体现在是否已恢复。探测开的事件（入口一类）给了失败之后第一次打得开的那次探测（probeOK）时按它；
+// 否则按快照：主体是 Pod 时看它自己，是工作负载时看名下的 Pod（跑完的不算），都就绪时给最后一个变成就绪的时刻。
+// 服务、入口这类没有就绪条件的主体（没给探测时刻），对象不在，有 Pod 没就绪或读不到时刻时 ok = false
+func ObserveRecovery(subject string, snap *cluster.ClusterSnapshot, probeOK time.Time) (at time.Time, basis string, ok bool) {
+	if !probeOK.IsZero() {
+		return probeOK, ActualRecoveryProbeOK, true
+	}
 	if snap == nil {
 		return time.Time{}, "", false
 	}
@@ -58,7 +63,7 @@ func ActualRecoveryOf(detail *IncidentDetail, snap *cluster.ClusterSnapshot, rec
 		at := recorded.At
 		return &IncidentActualRecovery{At: &at, Basis: recorded.Basis}
 	}
-	at, basis, ok := ObserveRecovery(detail.Subject, snap)
+	at, basis, ok := ObserveRecovery(detail.Subject, snap, time.Time{})
 	if !ok || !inRound(at) {
 		return &IncidentActualRecovery{}
 	}

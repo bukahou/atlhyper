@@ -518,6 +518,9 @@ type IncidentTransition struct {
 	EpisodeStartedAt time.Time
 	// SubjectGone 这次进入恢复观察是因为主体的对象已被删除（不是风险回落）
 	SubjectGone bool
+	// ProbeOKAt 进入恢复观察：看探测连续失败的条件与自带检测开的事件，失败之后第一次打得开的那次探测（服务恢复按它）；
+	// 其余为零
+	ProbeOKAt time.Time
 	// PreviousSeverity 这次变化把严重度升高了（严重度升档，或复发 / 升级时一起升的）：升高之前的那一档；没升高为空
 	PreviousSeverity string
 	// PreviousIncidentID 建事件（与紧接着的升级）：恢复后稳定够久又出问题、另开的这一起接在哪一起后面；其余为空
@@ -709,7 +712,8 @@ type IncidentClearing struct {
 // IncidentActualRecovery 服务实际恢复：主体对象再次就绪的时刻（快照里对象自己的就绪条件给的，落在这一轮异常期间才算）
 type IncidentActualRecovery struct {
 	At *time.Time `json:"at"` // 拿不到为 null（页面写「未知」）
-	// Basis 时刻从哪来：pod_ready（Pod 就绪）/ pods_ready（工作负载名下的 Pod 都就绪，取最后一个就绪的）；拿不到为空串
+	// Basis 时刻从哪来：pod_ready（Pod 就绪）/ pods_ready（工作负载名下的 Pod 都就绪，取最后一个就绪的）/
+	// probe_ok（探测开的事件：失败之后第一次打得开的那次探测）；拿不到为空串
 	Basis string `json:"basis"`
 }
 
@@ -717,6 +721,7 @@ type IncidentActualRecovery struct {
 const (
 	ActualRecoveryPodReady  = "pod_ready"
 	ActualRecoveryPodsReady = "pods_ready"
+	ActualRecoveryProbeOK   = "probe_ok" // 入口一类（探测开的）事件：失败之后第一次打得开的那次探测
 )
 
 // NewIncidentClearing 按回落时刻、确认到期的时刻与现在组装（还要等的秒数不小于 0）

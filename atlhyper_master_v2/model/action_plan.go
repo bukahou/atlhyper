@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"AtlHyper/model_v3/command"
 )
@@ -65,6 +66,9 @@ const (
 	PlanCodeResumeManaged = "resume_managed"
 	// PlanCodeRollbackManaged 观察期满没达标、要改回去时，对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走：没有改回，记失败等人看
 	PlanCodeRollbackManaged = "rollback_managed"
+	// PlanCodeTargetReplaced 方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认）：
+	// 现在的不是方案当初看的那一个，不下发、不改回，记失败等人看
+	PlanCodeTargetReplaced = "target_replaced"
 	// PlanCodeProfileCaptured 抓剖析：抓到了
 	PlanCodeProfileCaptured = "profile_captured"
 	// PlanCodeProfileUnreached 抓剖析：连不上剖析端口或超时
@@ -170,6 +174,8 @@ var (
 	ErrPlanHPAManaged = errors.New("对象归 HPA 管，调的副本数会被 HPA 改回，请去改 HPA 的最少 / 最多副本数")
 	// ErrPlanTargetMissing 批准时集群最新快照里找不到改动的对象或容器：不执行，方案留在待批准
 	ErrPlanTargetMissing = errors.New("集群最新快照里找不到改动的对象或容器，没有执行")
+	// ErrPlanTargetReplaced 批准时改的对象已被删掉、又建了同名的（不是方案当初看的那一个）：不执行，方案留在待批准
+	ErrPlanTargetReplaced = errors.New("改的对象已被删掉重建，现在的不是方案当初看的那一个，没有执行")
 	// ErrPlanResultPending 批准后指令没能下发（集群没有改动），记成失败时写不进库：方案暂时还是执行中，库恢复后补记成没下发
 	ErrPlanResultPending = errors.New("指令没能下发，集群没有改动；记成失败时暂时写不进库，恢复后补记")
 )
@@ -440,6 +446,10 @@ type ActionPlan struct {
 	// ConfirmedBy 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的：PlanConfirmedBy*；
 	// 还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
 	ConfirmedBy string `json:"confirmedBy"`
+	// TargetUID / TargetCreatedAt 改的是哪一个对象（建方案时按快照记、批准时重记；不对外）：UID 旧版 Agent 不带时为空串，
+	// 创建时间读不到为零；改版前的方案都没记
+	TargetUID       string    `json:"-"`
+	TargetCreatedAt time.Time `json:"-"`
 }
 
 // 改动生效靠什么确认的（判断都先比对象现值是不是方案设的值；这里只记有没有执行回执）

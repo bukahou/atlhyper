@@ -173,7 +173,7 @@ func TestPlans_IrreversibleReasonsInSpec(t *testing.T) {
 }
 
 func TestPlans_ApproveExpired(t *testing.T) {
-	for err, code := range map[error]string{model.ErrPlanExpired: "plan_expired", model.ErrPlanHPAManaged: "hpa_managed", model.ErrPlanTargetMissing: "target_missing"} {
+	for err, code := range map[error]string{model.ErrPlanExpired: "plan_expired", model.ErrPlanHPAManaged: "hpa_managed", model.ErrPlanTargetMissing: "target_missing", model.ErrPlanTargetReplaced: "target_replaced"} {
 		h := NewPlansHandler(&fakePlanner{err: err})
 		mux := http.NewServeMux()
 		mux.HandleFunc("POST /api/v2/plans/{id}/approve", h.Approve)

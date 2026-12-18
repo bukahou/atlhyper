@@ -23,10 +23,13 @@ const (
 	// PlanNeedSequencedAgent 集群的快照带序号（Agent 是能排出先后的版本）：不带序号的旧版 Agent 晚到的旧快照会盖掉新的，
 	// 判断据以下结论的数据可能是旧的
 	PlanNeedSequencedAgent = "sequenced_agent"
+	// PlanNeedTargetUID 改的对象带 UID（Agent 不是旧版本）：旧版 Agent 不带 UID，是不是同一个对象只能按创建时间核对（弱核对：
+	// 同一秒删掉重建的认不出）
+	PlanNeedTargetUID = "target_uid"
 )
 
 // PlanNeeds 全部几项（规格的枚举与页面的说法按它）
-var PlanNeeds = []string{PlanNeedFreshData, PlanNeedSequencedAgent, PlanNeedIncidentOpen, PlanNeedEvidence, PlanNeedLatestReport, PlanNeedAuthorized}
+var PlanNeeds = []string{PlanNeedFreshData, PlanNeedSequencedAgent, PlanNeedTargetUID, PlanNeedIncidentOpen, PlanNeedEvidence, PlanNeedLatestReport, PlanNeedAuthorized}
 
 // planNeedLabels 几项的叫法（给模型的时间线文字用；页面按码取中日文）
 var planNeedLabels = map[string]string{
@@ -36,6 +39,7 @@ var planNeedLabels = map[string]string{
 	PlanNeedLatestReport:   "调查是最新的",
 	PlanNeedAuthorized:     "仍在自己动手档与白名单里",
 	PlanNeedSequencedAgent: "集群的快照带序号（Agent 不是旧版本）",
+	PlanNeedTargetUID:      "改的对象带 UID（Agent 不是旧版本；没有时只能按创建时间核对是不是同一个对象）",
 }
 
 // PlanNeedGapsText 缺的几项写成一句（给模型看）：「目标数据是新的、调查有依据（核对不了）」

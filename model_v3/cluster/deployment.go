@@ -22,6 +22,8 @@ type Deployment struct {
 
 // DeploymentSummary 摘要信息
 type DeploymentSummary struct {
+	// UID 对象的 UID（同名删掉重建后不同）；旧版 Agent 不报，为空串
+	UID         string    `json:"uid,omitempty"`
 	Name        string    `json:"name"`
 	Namespace   string    `json:"namespace"`
 	Strategy    string    `json:"strategy"`
