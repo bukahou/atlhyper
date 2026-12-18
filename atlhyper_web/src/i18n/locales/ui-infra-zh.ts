@@ -99,6 +99,8 @@ export const infraZh = {
       tempPeak: "每格的最高",
       tempAvgPeak: "线是每格的平均，细线是每格里的最高（短时冲高看它）",
       empty: "这段时间没有读数。",
+      // 引擎的基线还在学（点数与门槛由后端给），接在图的说明后面
+      learning: "还在学平时的样子（{n} / {of} 个点）",
     },
     pods: {
       title: "这个节点上的 Pod",

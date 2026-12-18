@@ -2,10 +2,10 @@
 
 /**
  * 七张图：CPU、内存、内存压力、磁盘读写、网络、温度，加一张整行宽的磁盘空间（系统盘的使用率，看哪天开始涨）。
- * 时间范围跟着顶栏（节点历史接口按小时取）。
+ * 时间范围跟着顶栏（节点历史接口按小时取）。引擎的基线还在学的图，说明后面写学了几个点（节点详情接口给）。
  */
 import { useQuery } from "@tanstack/react-query";
-import type { NodeSystemInfo } from "@/types/node-metrics";
+import type { NodeChartBaseline, NodeSystemInfo } from "@/types/node-metrics";
 import { useI18n } from "@/i18n/context";
 import { formatBytes } from "@/lib/format";
 import { nodeMetricsHistoryQuery } from "@/queries/observe-metrics";
@@ -36,7 +36,7 @@ function bitsRate(bytesPerSec: number): string {
 }
 const celsius = (v: number) => `${Math.round(v)} °C`;
 
-export function NodeCharts({ clusterId, name, system }: { clusterId: string; name: string; system?: NodeSystemInfo }) {
+export function NodeCharts({ clusterId, name, system, baselines }: { clusterId: string; name: string; system?: NodeSystemInfo; baselines?: NodeChartBaseline[] }) {
   const { t } = useI18n();
   const s = t.ui.infra.node.charts;
   const [range] = useUiRange();
@@ -49,10 +49,16 @@ export function NodeCharts({ clusterId, name, system }: { clusterId: string; nam
   };
   // 还在取、没取到、真的没有数据是三回事
   const empty = history.isError ? t.ui.states.loadFailed : history.isPending ? t.ui.states.loading : s.empty;
+  // 引擎的基线还在学的图：说明后面接上学了几个点（点数与门槛由后端给）
+  const learning = (key: string) => {
+    const b = baselines?.find((x) => x.chart === key);
+    return b?.learning ? fill(s.learning, { n: b.samples, of: b.learnAfter }) : "";
+  };
   const card = (key: string, title: string, sub: string, format: (v: number) => string, unit: string, yMax?: number, className?: string) => {
     const v = last(key);
+    const note = learning(key);
     return (
-      <ChartCard key={key} className={className} signal="metrics" title={title} sub={sub} value={v === undefined ? undefined : format(v)} unit={unit}>
+      <ChartCard key={key} className={className} signal="metrics" title={title} sub={sub && note ? `${sub} · ${note}` : sub || note} value={v === undefined ? undefined : format(v)} unit={unit}>
         <TimeChart points={series(key)} yMax={yMax} format={format} label={title} empty={empty} />
       </ChartCard>
     );

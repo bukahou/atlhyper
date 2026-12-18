@@ -9620,7 +9620,28 @@ export interface components {
             data: {
                 node: components["schemas"]["NodeMetricsView"];
                 system: components["schemas"]["NodeSystemInfo"];
+                /** @description 节点各张图对应的引擎基线学了多少（只列有基线的图）；引擎没装或还没有基线时为空数组 */
+                baselines: components["schemas"]["NodeChartBaseline"][];
             };
+        };
+        /** @description 节点详情一张图对应的引擎基线的学习进度：前 learnAfter 个点只学平时的样子、不做统计判断（超过硬线的照样判） */
+        NodeChartBaseline: {
+            /**
+             * @description 节点详情的图，键与节点历史曲线同一套
+             * @enum {string}
+             */
+            chart: "cpu" | "memory" | "memPressure" | "disk";
+            /** @description 引擎的指标名 */
+            metric: string;
+            /** @description 点数还不够（不超过 learnAfter），只学习、不做统计判断 */
+            learning: boolean;
+            /**
+             * Format: int64
+             * @description 已学的点数
+             */
+            samples: number;
+            /** @description 学满多少个点之后才做统计判断 */
+            learnAfter: number;
         };
         /** @description 节点的硬件与系统；取不到的为空串 / 0（界面显示「—」） */
         NodeSystemInfo: {

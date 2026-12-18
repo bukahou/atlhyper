@@ -99,6 +99,7 @@ export const infraJa: typeof infraZh = {
       tempPeak: "区間ごとの最高",
       tempAvgPeak: "線は区間ごとの平均、細い線は区間内の最高（短時間の上昇はこちら）",
       empty: "この期間の測定値はありません。",
+      learning: "普段の様子を学習中（{n} / {of} 点）",
     },
     pods: {
       title: "このノード上の Pod",

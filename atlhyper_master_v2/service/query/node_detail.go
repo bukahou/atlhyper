@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
@@ -24,9 +25,44 @@ func (q *OTelQuery) GetNodeDetail(ctx context.Context, clusterID, nodeName strin
 		}
 		views := []model.NodeMetricsView{nodeMetricsView(nm)}
 		fillNodeRows(views, snap)
-		return &model.NodeDetailView{Node: views[0], System: nodeSystem(snap, nodeName, nm.Uptime)}, nil
+		return &model.NodeDetailView{Node: views[0], System: nodeSystem(snap, nodeName, nm.Uptime), Baselines: q.nodeBaselines(clusterID, nodeName)}, nil
 	}
 	return nil, nil
+}
+
+// nodeChartMetrics 节点详情的图（键与节点历史曲线同一套）对应引擎里节点的哪项基线；按页面上图的先后
+var nodeChartMetrics = []struct {
+	chart  model.NodeChart
+	metric string
+}{
+	{model.NodeChartCPU, "cpu_usage"},
+	{model.NodeChartMemory, "memory_usage"},
+	{model.NodeChartMemPressure, "psi_memory"},
+	{model.NodeChartDisk, "disk_usage"},
+}
+
+// nodeBaselines 节点各张图对应的基线学了多少（与服务详情同一个判法 aiops.UsualRangeOf：前 ColdStartMinCount 个点只学习）；
+// 引擎没装、或这项还没有基线时不列
+func (q *OTelQuery) nodeBaselines(clusterID, nodeName string) []model.NodeChartBaseline {
+	out := []model.NodeChartBaseline{}
+	if q.baselines == nil {
+		return out
+	}
+	b := q.baselines.GetBaseline(clusterID, aiops.EntityKey(aiops.ClusterScope, "node", nodeName))
+	if b == nil {
+		return out
+	}
+	for _, c := range nodeChartMetrics {
+		for _, st := range b.States {
+			if st == nil || st.MetricName != c.metric {
+				continue
+			}
+			r := aiops.UsualRangeOf(st)
+			out = append(out, model.NodeChartBaseline{Chart: c.chart, Metric: c.metric, Learning: r.Learning, Samples: r.Samples, LearnAfter: aiops.ColdStartMinCount})
+			break
+		}
+	}
+	return out
 }
 
 func nodeSystem(snap *cluster.ClusterSnapshot, name string, uptime int64) model.NodeSystemInfo {

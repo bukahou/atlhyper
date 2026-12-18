@@ -142,8 +142,12 @@ func (e *engine) OnSnapshot(clusterID string) {
 	otel := snap.OTel
 
 	// K8s Service 名与链路里的服务名不同时，K8s Service 的实体并到链路名的实体上（规则见 ClusterSnapshot.TracedName）；
-	// 没带 OTel 的快照里没有链路名，这一轮按 K8s 名
+	// 没带 OTel 的快照里没有链路名，这一轮按 K8s 名。只因读了主控记下的落点才变的合并，K8s Service 原来的键上
+	// 有没结束的事件时这一轮照旧（holdKnownPlacementMerges）
 	names := aiops.ServiceEntityNames(snap.TracedServiceNames())
+	if e.sm != nil {
+		names = holdKnownPlacementMerges(clusterID, snap, names, e.sm)
+	}
 	if otel != nil {
 		e.serviceMerges.observe(clusterID, names)
 	}

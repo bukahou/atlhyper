@@ -245,6 +245,20 @@ const (
 type NodeDetailView struct {
 	Node   NodeMetricsView `json:"node"`
 	System NodeSystemInfo  `json:"system"`
+	// Baselines 节点各张图对应的引擎基线学了多少（只列有基线的图）；引擎没装或还没有基线时为空数组
+	Baselines []NodeChartBaseline `json:"baselines"`
+}
+
+// NodeChartBaseline 节点详情一张图对应的引擎基线的学习进度：前 LearnAfter 个点只学平时的样子、不做统计判断
+// （超过硬线的照样判，见冷启动的硬线）
+type NodeChartBaseline struct {
+	// Chart 节点详情的图，键与节点历史曲线同一套
+	Chart NodeChart `json:"chart"`
+	// Metric 引擎的指标名
+	Metric     string `json:"metric"`
+	Learning   bool   `json:"learning"`
+	Samples    int64  `json:"samples"`
+	LearnAfter int    `json:"learnAfter"`
 }
 
 // NodeSystemInfo 节点的硬件与系统（来自 K8s 的节点信息与节点指标；取不到的为空串 / 0，前端显示「—」）
@@ -258,3 +272,14 @@ type NodeSystemInfo struct {
 	UptimeSeconds int64   `json:"uptimeSeconds"`
 	Schedulable   bool    `json:"schedulable"` // 能不能接新 Pod（没被封锁）
 }
+
+// NodeChart 节点详情的图（键与节点历史曲线同一套）
+type NodeChart string
+
+// 有引擎基线的节点图
+const (
+	NodeChartCPU         NodeChart = "cpu"
+	NodeChartMemory      NodeChart = "memory"
+	NodeChartMemPressure NodeChart = "memPressure"
+	NodeChartDisk        NodeChart = "disk"
+)
