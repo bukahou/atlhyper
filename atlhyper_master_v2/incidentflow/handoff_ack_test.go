@@ -16,10 +16,10 @@ func TestHandoff_AwaitsUntilTargetClaims(t *testing.T) {
 	ctx := context.Background()
 	alice, bob := userID(t, db, "alice"), userID(t, db, "bob")
 	at := time.Date(2026, 12, 1, 5, 1, 0, 0, time.UTC)
-	if _, err := s.Claim(ctx, "inc-live", alice); err != nil {
+	if _, err := s.Claim(ctx, "inc-live", alice, seenNow(t, db, "inc-live")); err != nil {
 		t.Fatal(err)
 	}
-	o, err := s.Handoff(ctx, "inc-live", alice, bob, "")
+	o, err := s.Handoff(ctx, "inc-live", alice, bob, "", seenNow(t, db, "inc-live"))
 	if err != nil || !o.Awaiting || o.Name != "bob" {
 		t.Fatalf("转交后是等待接手：%+v %v", o, err)
 	}
@@ -29,7 +29,7 @@ func TestHandoff_AwaitsUntilTargetClaims(t *testing.T) {
 	}
 	accepted := at.Add(10 * time.Minute)
 	s.now = func() time.Time { return accepted }
-	if o, err = s.Claim(ctx, "inc-live", bob); err != nil || o.Awaiting {
+	if o, err = s.Claim(ctx, "inc-live", bob, seenNow(t, db, "inc-live")); err != nil || o.Awaiting {
 		t.Fatalf("对方点了我来处理：%+v %v", o, err)
 	}
 	if row, _ = db.IncidentOwners.Get(ctx, "inc-live"); row.Awaiting || !row.ClaimedAt.Equal(accepted) {
@@ -47,10 +47,10 @@ func TestHandoff_OtherClaimIsNotAccept(t *testing.T) {
 	s, db := setup(t)
 	ctx := context.Background()
 	alice, bob := userID(t, db, "alice"), userID(t, db, "bob")
-	if _, err := s.Handoff(ctx, "inc-live", alice, bob, ""); err != nil {
+	if _, err := s.Handoff(ctx, "inc-live", alice, bob, "", seenNow(t, db, "inc-live")); err != nil {
 		t.Fatal(err)
 	}
-	if o, err := s.Claim(ctx, "inc-live", alice); err != nil || o.Awaiting || o.Name != "Alice" {
+	if o, err := s.Claim(ctx, "inc-live", alice, seenNow(t, db, "inc-live")); err != nil || o.Awaiting || o.Name != "Alice" {
 		t.Fatalf("alice 自己接过来：%+v %v", o, err)
 	}
 	items := timelineItems(t, db, "inc-live")

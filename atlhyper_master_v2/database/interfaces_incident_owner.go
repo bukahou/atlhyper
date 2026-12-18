@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -21,13 +22,40 @@ type IncidentOwnerRepository interface {
 	Get(ctx context.Context, incidentID string) (*IncidentOwner, error) // 没人认领时 (nil, nil)
 	// GetMany 一批事件的处理人（事件编号 → 处理人；没人认领的不在里面）
 	GetMany(ctx context.Context, incidentIDs []string) (map[string]*IncidentOwner, error)
+	// Versions 一批事件的处理人版本（事件编号 → 版本）；从没改过处理人的（含改版前的事件）不在里面，按 0 算
+	Versions(ctx context.Context, incidentIDs []string) (map[string]int64, error)
 	Set(ctx context.Context, owner *IncidentOwner) error
 	Delete(ctx context.Context, incidentID string) error
-	// SetWithTimeline 改处理人并记一条事件时间线，同一个事务：要么都写成，要么都不写
-	SetWithTimeline(ctx context.Context, owner *IncidentOwner, entry *AIOpsIncidentTimeline) error
-	// DeleteWithTimeline 清掉处理人并记一条事件时间线，同一个事务
-	DeleteWithTimeline(ctx context.Context, incidentID string, entry *AIOpsIncidentTimeline) error
+	// Change 有条件地改处理人，同一个事务：事件仍在进行（warning / incident）且处理人版本仍是 Expected 时版本前进一次，
+	// 再写处理人（Owner 为 nil = 清掉）与一条时间线；每一步影响的行数不对整笔回滚。
+	// 不成时：事件不存在 ErrOwnerIncidentMissing；不在进行中 ErrOwnerIncidentInactive；版本已变 ErrOwnerVersionChanged；
+	// 要清掉而本来就没人 ErrOwnerAbsent
+	Change(ctx context.Context, change OwnerChange) error
 }
+
+// OwnerChange 一次有条件的处理人变更
+type OwnerChange struct {
+	IncidentID string
+	// Expected 提交的人看到的处理人版本（从没改过为 0）
+	Expected int64
+	// Owner 改成谁；nil = 放手（清掉处理人）
+	Owner *IncidentOwner
+	// Timeline 这一步在事件时间线上的那一条（必须写成）
+	Timeline *AIOpsIncidentTimeline
+}
+
+var (
+	// ErrOwnerIncidentMissing 没有这起事件
+	ErrOwnerIncidentMissing = errors.New("没有这起事件")
+	// ErrOwnerIncidentInactive 事件已经不在进行中
+	ErrOwnerIncidentInactive = errors.New("事件已经不在进行中")
+	// ErrOwnerVersionChanged 处理人版本已经不是提交的人看到的那个（期间有人认领、转交、接手或放手）
+	ErrOwnerVersionChanged = errors.New("处理人已经变了")
+	// ErrOwnerAbsent 要清掉处理人，而这起事件没人认领
+	ErrOwnerAbsent = errors.New("这起事件没人认领")
+	// ErrOwnerTimelineNotWritten 时间线那一条没有写进去（影响 0 行）
+	ErrOwnerTimelineNotWritten = errors.New("处理人变更的时间线没有写进去")
+)
 
 // IncidentOwnerDialect 处理人的 SQL 方言
 type IncidentOwnerDialect interface {
@@ -36,4 +64,12 @@ type IncidentOwnerDialect interface {
 	Upsert(o *IncidentOwner) (query string, args []any)
 	Delete(incidentID string) (query string, args []any)
 	ScanRow(row interface{ Scan(...any) error }) (*IncidentOwner, error)
+	// SelectVersions 一批事件的处理人版本（列：事件编号、版本）
+	SelectVersions(incidentIDs []string) (query string, args []any)
+	// AdvanceVersion 事件仍在进行、版本（没有那一行按 0）仍是 expected 时让版本前进一次；条件不成立时影响 0 行
+	AdvanceVersion(incidentID string, expected int64) (query string, args []any)
+	// SelectIncidentState 事件现在的状态（没有这起事件时没有行）；条件不成立时分辨原因用
+	SelectIncidentState(incidentID string) (query string, args []any)
+	// IncidentActive 状态算不算进行中（与 AdvanceVersion 里的条件同一个口径）
+	IncidentActive(state string) bool
 }

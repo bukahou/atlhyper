@@ -10,7 +10,8 @@ import (
 )
 
 type fakeOwners struct {
-	m map[string]*database.IncidentOwner
+	m        map[string]*database.IncidentOwner
+	versions map[string]int64
 }
 
 func (f *fakeOwners) Get(context.Context, string) (*database.IncidentOwner, error) { return nil, nil }
@@ -19,12 +20,10 @@ func (f *fakeOwners) GetMany(context.Context, []string) (map[string]*database.In
 }
 func (f *fakeOwners) Set(context.Context, *database.IncidentOwner) error { return nil }
 func (f *fakeOwners) Delete(context.Context, string) error               { return nil }
-func (f *fakeOwners) SetWithTimeline(context.Context, *database.IncidentOwner, *database.AIOpsIncidentTimeline) error {
-	return nil
+func (f *fakeOwners) Versions(context.Context, []string) (map[string]int64, error) {
+	return f.versions, nil
 }
-func (f *fakeOwners) DeleteWithTimeline(context.Context, string, *database.AIOpsIncidentTimeline) error {
-	return nil
-}
+func (f *fakeOwners) Change(context.Context, database.OwnerChange) error { return nil }
 
 type fakeDeliveries struct {
 	sent map[string]time.Time
@@ -40,7 +39,7 @@ func (f *fakeDeliveries) List(_ context.Context, opts database.NotifyDeliveryQue
 func TestWithOwners_Waiting(t *testing.T) {
 	sent := time.Now().Add(-10 * time.Minute)
 	q := &AIOpsQuery{
-		owners:     &fakeOwners{m: map[string]*database.IncidentOwner{"b": {IncidentID: "b", UserID: 1, Name: "王"}}},
+		owners:     &fakeOwners{m: map[string]*database.IncidentOwner{"b": {IncidentID: "b", UserID: 1, Name: "王"}}, versions: map[string]int64{"b": 3, "c": 2}},
 		deliveries: &fakeDeliveries{sent: map[string]time.Time{"incident:a": sent, "incident:b": sent, "incident:c": sent}},
 	}
 	list := []*aiops.Incident{
@@ -54,6 +53,10 @@ func TestWithOwners_Waiting(t *testing.T) {
 	}
 	if w := list[0].WaitingSeconds; w == nil || *w < 599 || *w > 601 {
 		t.Errorf("从最早那条算：%v", w)
+	}
+	// 处理人版本照库里的给（放手后没人的也有版本），没改过处理人的为 0
+	if list[0].OwnerVersion != 0 || list[1].OwnerVersion != 3 || list[2].OwnerVersion != 2 || list[3].OwnerVersion != 0 {
+		t.Errorf("处理人版本：%d %d %d %d", list[0].OwnerVersion, list[1].OwnerVersion, list[2].OwnerVersion, list[3].OwnerVersion)
 	}
 	if list[1].WaitingSeconds != nil || list[1].Owner == nil || list[2].WaitingSeconds != nil || list[3].WaitingSeconds != nil {
 		t.Errorf("有人认领、已恢复、没发过通知的都不给：%+v %+v %+v", list[1], list[2], list[3])

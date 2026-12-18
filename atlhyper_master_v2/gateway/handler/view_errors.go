@@ -20,6 +20,8 @@ const (
 	CodeHistoryUnavailable ViewErrorCode = "history_unavailable"
 	// CodePlanState 方案当前的状态不允许这样做（如已经批准过）
 	CodePlanState ViewErrorCode = "plan_state"
+	// CodeOwnerChanged 认领 / 转交 / 放手时，提交的人看到的处理人已经过时（期间有人认领、转交、接手或放手）：刷新后再操作
+	CodeOwnerChanged ViewErrorCode = "owner_changed"
 	// CodePlanExpired 方案已作废：挂的事件已关闭，或不挂事件的方案过了批准期限
 	CodePlanExpired ViewErrorCode = "plan_expired"
 	// CodePlanSuperseded 批准时方案来源的调查已被更新的调查取代：方案已作废，没有执行

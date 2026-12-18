@@ -126,6 +126,7 @@ export const uiZh = {
       history_unavailable: "指令历史暂时写不进，为了留痕没有下发，集群没有改动",
       forbidden_field: "这个筛选条件要更高的权限",
       plan_state: "方案现在的状态不允许这样做",
+      owner_changed: "处理人刚被别人改过，刷新后再操作",
       plan_expired: "方案已经作废",
       plan_superseded: "方案来自的调查已被更新的调查取代，方案已作废",
       target_busy: "这个对象正有别的操作在进行",

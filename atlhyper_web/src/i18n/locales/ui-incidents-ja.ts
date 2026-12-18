@@ -376,7 +376,7 @@ export const incidentsJa: typeof incidentsZh = {
     released: "担当を外れました",
     handedOff: "引き継ぎました",
     failed: "操作に失敗しました。しばらくしてから再試行してください",
-    errors: { plan_state: "インシデントはもう進行中ではありません", invalid_params: "この人はインシデントを担当できません" },
+    errors: { plan_state: "インシデントはもう進行中ではありません", owner_changed: "担当者がほかの人に変更されたところです（担当・引き継ぎ・担当解除）。最新の状態に更新したので、確認してから操作してください", invalid_params: "この人はインシデントを担当できません" },
     column: "担当者",
     timeline: { claimed: "{actor} が担当しました", accepted: "{actor} が引き受けました", handed_off: "{actor} が {target} に引き継ぎました", released: "{actor} が担当を外れました" },
     planTimeline: {

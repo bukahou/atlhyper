@@ -119,6 +119,7 @@ export const uiJa: UiTranslations = {
       history_unavailable: "コマンド履歴に一時的に書き込めないため、記録を残せるまで送信していません。クラスターは変更されていません",
       forbidden_field: "この絞り込みには上位の権限が必要です",
       plan_state: "現在のプランの状態ではこの操作はできません",
+      owner_changed: "担当者がほかの人に変更されたところです。再読み込みしてから操作してください",
       plan_expired: "このプランは無効になっています",
       plan_superseded: "元になった調査が新しい調査に置き換えられたため、プランは無効になりました",
       target_busy: "この対象には別の操作が進行中です",

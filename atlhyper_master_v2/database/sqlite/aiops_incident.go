@@ -278,6 +278,7 @@ func (d *aIOpsIncidentDialect) DeleteResolvedChildren() []string {
 		"DELETE FROM action_plan_steps WHERE plan_id IN (SELECT id FROM action_plans WHERE incident_id != '' AND incident_id IN (" + resolvedBeforeIDs + "))",
 		"DELETE FROM action_plans WHERE incident_id != '' AND incident_id IN (" + resolvedBeforeIDs + ")",
 		"DELETE FROM incident_owners WHERE incident_id IN (" + resolvedBeforeIDs + ")",
+		"DELETE FROM incident_owner_versions WHERE incident_id IN (" + resolvedBeforeIDs + ")",
 		"DELETE FROM incident_postmortems WHERE incident_id IN (" + resolvedBeforeIDs + ")",
 	}
 }

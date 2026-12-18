@@ -12,6 +12,7 @@ const VIEW_ERROR_CODES = [
   "history_unavailable",
   "forbidden_field",
   "plan_state",
+  "owner_changed",
   "plan_expired",
   "plan_superseded",
   "target_busy",

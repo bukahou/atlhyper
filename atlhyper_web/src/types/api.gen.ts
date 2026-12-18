@@ -1175,7 +1175,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 我来处理（只有进行中的事件能认领；记进时间线） */
+        /** 我来处理（只有进行中的事件能认领；带上看到的处理人版本，期间别人改过处理人时 409；记进时间线） */
         post: operations["claimIncident"];
         delete?: never;
         options?: never;
@@ -1209,7 +1209,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 放手（没人处理了；记进时间线） */
+        /** 放手（没人处理了；只有进行中的事件能放手；带上看到的处理人版本，期间别人改过处理人时 409；记进时间线） */
         post: operations["releaseIncident"];
         delete?: never;
         options?: never;
@@ -3842,7 +3842,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -4522,6 +4522,11 @@ export interface components {
             /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
+            /**
+             * Format: int64
+             * @description 处理人版本：认领、转交、接手、放手各前进一次；认领 / 转交 / 放手的请求带上看到的这个数，期间别人改过处理人时回 409 owner_changed。从没改过处理人（含改版前的事件）、没接处理流程时为 0
+             */
+            ownerVersion: number;
             waitingSeconds: number | null;
         };
         /** @description 告警条件盯的对象（事件详情、深度分析与复盘的上下文、AI 的事件工具同一份） */
@@ -4740,6 +4745,11 @@ export interface components {
             /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
+            /**
+             * Format: int64
+             * @description 处理人版本：认领、转交、接手、放手各前进一次；认领 / 转交 / 放手的请求带上看到的这个数，期间别人改过处理人时回 409 owner_changed。从没改过处理人（含改版前的事件）、没接处理流程时为 0
+             */
+            ownerVersion: number;
             waitingSeconds: number | null;
             entities: components["schemas"]["AIOpsIncidentEntity"][];
             timeline: components["schemas"]["AIOpsIncidentTimeline"][];
@@ -14249,7 +14259,17 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int64
+                     * @description 提交的人看到的处理人版本（事件的 ownerVersion）
+                     */
+                    ownerVersion: number;
+                };
+            };
+        };
         responses: {
             /** @description 成功 */
             200: {
@@ -14278,7 +14298,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 事件已经不在进行中（plan_state） */
+            /** @description 事件已经不在进行中（plan_state），或处理人已经变了（owner_changed：期间有人认领、转交、接手或放手，刷新后再操作） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14305,6 +14325,11 @@ export interface operations {
                     /** Format: int64 */
                     toUserId: number;
                     note?: string;
+                    /**
+                     * Format: int64
+                     * @description 提交的人看到的处理人版本（事件的 ownerVersion）
+                     */
+                    ownerVersion: number;
                 };
             };
         };
@@ -14336,7 +14361,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 事件已经不在进行中（plan_state） */
+            /** @description 事件已经不在进行中（plan_state），或处理人已经变了（owner_changed：期间有人认领、转交、接手或放手，刷新后再操作） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14357,7 +14382,17 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int64
+                     * @description 提交的人看到的处理人版本（事件的 ownerVersion）
+                     */
+                    ownerVersion: number;
+                };
+            };
+        };
         responses: {
             /** @description 成功 */
             200: {
@@ -14386,7 +14421,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 没人认领（plan_state） */
+            /** @description 事件已经不在进行中或没人认领（plan_state），或处理人已经变了（owner_changed：期间有人认领、转交、接手或放手，刷新后再操作） */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -105,7 +105,7 @@ export default function IncidentDetailPage() {
         }
       />
       <EvidenceGapsBar detail={x} now={now} />
-      <OwnerBar incidentId={id} owner={x.owner} ownerStatus={x.ownerStatus} planRecovery={x.planRecovery} active={live} waitingSeconds={x.waitingSeconds} />
+      <OwnerBar incidentId={id} owner={x.owner} ownerStatus={x.ownerStatus} planRecovery={x.planRecovery} active={live} waitingSeconds={x.waitingSeconds} ownerVersion={x.ownerVersion} />
       {x.source === "condition" && (
         <div className="owner-bar c12">
           <Icon name="bell" />
