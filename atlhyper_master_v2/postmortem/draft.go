@@ -69,7 +69,7 @@ func (s *Service) onRecovered(t aiops.IncidentTransition) {
 		return
 	}
 	if g := d.CoGroup; g != nil && !g.Representative {
-		// 同一时刻一起出问题的一组只自动起草代表那一起（人仍可以在这一起起草）
+		// 归成一组的只自动起草代表那一起（人仍可以在这一起起草）
 		log.Info("同一组只自动起草代表的复盘，这一起不起草", "incident", incidentID, "group", g.ID)
 		return
 	}

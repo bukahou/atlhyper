@@ -4943,7 +4943,9 @@ export interface components {
             count?: number;
             firstAt?: string | null;
             lastAt?: string | null;
+            /** @description note：旧版本写下的纯文字记录的原文；结构化的记录读不出来时为空（见 reason） */
             detail?: string;
+            /** @description recovery_started：subject_deleted = 对象已删除（不是风险回落）；note：unreadable = 这一条结构化记录在库里读不出来（不给原文） */
             reason?: string;
             actor?: string;
             target?: string;
@@ -6187,8 +6189,13 @@ export interface components {
         Postmortem: {
             /** @description 复盘是 AtlHyper 自己标的「不需要」（status = skipped）：原因码与当时按的门槛；人标的、其余状态为 null。仍可以起草（起草后为 null） */
             autoSkipped: components["schemas"]["PostmortemAutoSkip"] | null;
-            /** @description 这一起与同一时刻一起出问题的几起归成一组、它不是代表：复盘在代表那一起（事件号），只自动起草代表的；其余为空串 */
+            /** @description 这一起与另几起归成一组、它不是代表：复盘在代表那一起（事件号），只自动起草代表的；其余为空串 */
             groupedWith: string;
+            /**
+             * @description groupedWith 不为空时是哪一种组（同一时刻同一条检测 / 同一组副本 / 节点 / 同一次发布），页面按它写那一句；其余为空串
+             * @enum {string}
+             */
+            groupKind: "" | "simultaneous" | "replicas" | "node" | "release";
             /** @description 这一起按依赖路径归到了源头下（与事件的 rootIncidentId 同一份，解除了也算）：复盘在源头那一起（事件号），只自动起草源头的；其余为空串 */
             linkedTo: string;
             /** @description 起草之后又有了新的调查结论，稿子可能过时（只对待确认的稿） */

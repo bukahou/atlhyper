@@ -22,6 +22,9 @@ const subjectGoneNote = "对象已删除"
 // TimelineReasonSubjectDeleted 时间线展示记录的原因码：主体的对象已被删除
 const TimelineReasonSubjectDeleted = "subject_deleted"
 
+// TimelineReasonUnreadable 时间线展示记录的原因码：结构化的记录在库里读不出来（只给这个码，⛔ 不给原文）
+const TimelineReasonUnreadable = "unreadable"
+
 var timelineRisk = regexp.MustCompile(`风险 (\d+)\)`)
 var raisedSeverity = regexp.MustCompile(`严重度升高 → (\w+)`)
 
@@ -75,7 +78,7 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 	case t.EventType == aiops.TimelineConditionMatched:
 		var d aiops.ConditionMatchDetail
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
-			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			unreadable(&item)
 			break
 		}
 		item.Kind, item.Risk, item.Condition, item.Severity = aiops.TimelineItemConditionMatched, nil, d.Condition, d.Severity
@@ -85,7 +88,7 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 	case slices.Contains(aiops.TimelinePlanKinds, t.EventType):
 		var d aiops.PlanStepDetail
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
-			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			unreadable(&item)
 			break
 		}
 		item.Kind, item.Risk, item.Actor = t.EventType, nil, d.Actor
@@ -101,28 +104,28 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 	case t.EventType == aiops.TimelineFollowedBy:
 		var d aiops.FollowedByDetail
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
-			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			unreadable(&item)
 			break
 		}
 		item.Kind, item.Risk, item.FollowedBy = aiops.TimelineItemFollowedBy, nil, &d
 	case t.EventType == aiops.TimelineInvestigationSkipped:
 		var d aiops.InvestigationSkip
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
-			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			unreadable(&item)
 			break
 		}
 		item.Kind, item.Risk, item.Skip = aiops.TimelineItemInvestigationSkipped, nil, &d
 	case t.EventType == aiops.TimelineSeverityCapped:
 		var d aiops.SeverityCap
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
-			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			unreadable(&item)
 			break
 		}
 		item.Kind, item.Risk, item.Severity, item.Cap = aiops.TimelineItemSeverityCapped, nil, d.Ceiling, &d
 	case t.EventType == aiops.TimelineInvestigationFailed:
 		d, err := aiops.ParseInvestigationFailed(t.Detail)
 		if err != nil {
-			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			unreadable(&item)
 			break
 		}
 		// 谁点的、补充说明放进 Actor / Note：与认领转交按同一个权限裁
@@ -130,7 +133,7 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 	case t.EventType == aiops.TimelineClaimed || t.EventType == aiops.TimelineHandedOff || t.EventType == aiops.TimelineReleased:
 		var d aiops.OwnerChangeDetail
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
-			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			unreadable(&item)
 			break
 		}
 		item.Kind, item.Risk, item.Actor, item.Target, item.Note = ownerKinds[t.EventType], nil, d.Actor, d.To, d.Note
@@ -149,6 +152,12 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 		item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
 	}
 	return item
+}
+
+// unreadable 结构化的记录读不出来：展示成「记录」并只给原因码，⛔ 不放原文——原文可能带人名与留言，
+// 按权限裁剪展示记录时只清人名、留言那几个字段（aiops.IncidentDetail.WithoutOperators），原文放进 Detail 会绕过裁剪
+func unreadable(item *aiops.IncidentTimelineItem) {
+	item.Kind, item.Detail, item.Risk, item.Reason = aiops.TimelineItemNote, "", nil, TimelineReasonUnreadable
 }
 
 var ownerKinds = map[string]string{

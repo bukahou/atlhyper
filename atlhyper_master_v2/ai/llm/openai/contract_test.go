@@ -62,11 +62,22 @@ func (openAIWire) Stream(reply llmtest.Reply) llmtest.Response {
 		}
 	}
 	if reply.Finished {
+		if reply.Fault == llmtest.FaultUndecodable {
+			frames = append(frames, []byte("data: {\"choices\":[\n\n"))
+		}
 		finishReason := "stop"
 		if reply.ToolCall != nil {
 			finishReason = "tool_calls"
 		}
-		chunk(delta(map[string]any{}, finishReason), nil)
+		switch reply.Stop {
+		case llmtest.StopByContent:
+			chunk(delta(map[string]any{}, finishReason), nil)
+		case llmtest.StopUnrecognized:
+			chunk(delta(map[string]any{}, "unrecognized_reason"), nil)
+		}
+		if reply.Fault == llmtest.FaultErrorObject {
+			frames = append(frames, sseData(map[string]any{"error": map[string]any{"message": "contract test: interrupted", "type": "server_error"}}))
+		}
 		chunk([]any{}, map[string]any{
 			"prompt_tokens":     reply.Usage.InputTokens,
 			"completion_tokens": reply.Usage.OutputTokens,

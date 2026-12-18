@@ -14,6 +14,8 @@ type IncidentPromptContext struct {
 	AffectedEntities  string // 受影响实体及其风险评分
 	RootCauseEntity   string // 根因实体详情
 	HistoricalContext string // 历史相似事件
+	// PreviousOpen 同一对象上一起已结束事件的调查留下的「还不确定」（哪一起、什么时候、最多几条）；没有为空
+	PreviousOpen string
 
 	// OTel 上下文（Phase 3 新增）
 	RecentErrorTraces string // 受影响服务的最近错误 Traces（Top 5）
@@ -66,6 +68,9 @@ const constraintsMethod = "提出改副本数、更新策略、让新旧 Pod 重
 // previousRunMethod 被结束后又重启的容器：上一次运行的日志现在还读得到（写在消息里；后台摘要不能调工具，不写）
 const previousRunMethod = "这些容器被结束的原因与时刻见上面「Pod 容器状态」一节。被结束前那一次运行最后的日志现在还读得到：" +
 	"读容器日志时选上一次运行（previous=true），看它被结束之前在做什么、报了什么错；容器再重启一次，这一段就读不到了。"
+
+// previousOpenMethod 上一次没查清的几条怎么用（写在消息里：系统提示词逐字不变，缓存才不失效）
+const previousOpenMethod = "这几条是上一次调查的结论，不是这一次查到的。这一次能查清的写明查清了什么；还查不清的写明还缺什么，与上一次是不是卡在同一个地方。"
 
 // renderPreviousRuns 「被结束后又重启的容器」一节；没有为空串
 func renderPreviousRuns(ctx *IncidentPromptContext) string {
@@ -154,6 +159,9 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 		ctx.AffectedEntities + "\n\n" +
 		ctx.TimelineText + "\n\n" +
 		ctx.HistoricalContext
+	if ctx.PreviousOpen != "" {
+		content += "\n\n## 上一次没查清的（同一对象上一起事件的调查留下的）\n" + ctx.PreviousOpen + "\n" + previousOpenMethod
+	}
 
 	// 以下各节非空时追加
 	if ctx.RecentErrorTraces != "" {

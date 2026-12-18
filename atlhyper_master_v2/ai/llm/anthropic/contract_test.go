@@ -69,14 +69,26 @@ func (anthropicWire) Stream(reply llmtest.Reply) llmtest.Response {
 		event("content_block_stop", map[string]any{"index": index})
 	}
 	if reply.Finished {
-		stopReason := "end_turn"
+		if reply.Fault == llmtest.FaultUndecodable {
+			frames = append(frames, []byte("event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":\n\n"))
+		}
+		var stopReason any = "end_turn"
 		if reply.ToolCall != nil {
 			stopReason = "tool_use"
+		}
+		switch reply.Stop {
+		case llmtest.StopOmitted:
+			stopReason = nil
+		case llmtest.StopUnrecognized:
+			stopReason = "unrecognized_reason"
 		}
 		event("message_delta", map[string]any{
 			"delta": map[string]any{"stop_reason": stopReason, "stop_sequence": nil},
 			"usage": map[string]any{"output_tokens": reply.Usage.OutputTokens},
 		})
+		if reply.Fault == llmtest.FaultErrorObject {
+			event("error", map[string]any{"error": map[string]any{"type": "overloaded_error", "message": "contract test: overloaded"}})
+		}
 		event("message_stop", map[string]any{})
 	}
 	return anthropicStream(frames)

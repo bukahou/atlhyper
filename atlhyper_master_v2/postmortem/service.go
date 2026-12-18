@@ -167,7 +167,7 @@ func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *databa
 		UpdatedAt: row.UpdatedAt.UTC().Format(time.RFC3339)}
 	out.Sections.Improvements = []string{}
 	if g := d.CoGroup; g != nil && !g.Representative {
-		out.GroupedWith = g.ID
+		out.GroupedWith, out.GroupKind = g.ID, g.Kind
 	}
 	out.LinkedTo = d.RootIncidentID
 	if row.Status == model.PostmortemSkipped && row.SkipReason != "" {

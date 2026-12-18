@@ -8,10 +8,8 @@ package enricher
 
 import (
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"fmt"
 	"strings"
-	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/model_v3/cluster"
@@ -22,7 +20,7 @@ const maxPodStateEntries = 5 // 最多带几个 Pod
 // buildPodStateContext 事件中 Pod 类实体的容器状态；无快照或找不到 Pod 时返回空串。
 // startedAt 为事件开始：上一次退出早于它（超过 baseline.RecentCrashWindow）的写明不是这次的原因；零值不写。
 // 有容器重启 0 次、没有上一次结束的记录时写 Pod 的创建时刻，创建晚于 startedAt 时写明之前实例的结束记录看不到
-func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity, startedAt time.Time) string {
+func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity, round incidentRound) string {
 	if snap == nil {
 		return ""
 	}
@@ -60,10 +58,10 @@ func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AI
 			b.WriteString("  " + aiops.DescribePodDeletion(d) + "\n")
 		}
 		if anyNoTerminationRecord(pod.Containers) {
-			b.WriteString("  " + aiops.DescribePodInstance(pod.Summary.CreatedAt, startedAt, "这次事件开始") + "\n")
+			b.WriteString("  " + aiops.DescribePodInstance(pod.Summary.CreatedAt, round.start, round.startLabel()) + "\n")
 		}
 		for _, c := range pod.Containers {
-			b.WriteString(describeContainer(c, startedAt))
+			b.WriteString(describeContainer(c, round))
 		}
 	}
 	return b.String()
@@ -112,7 +110,7 @@ func snapshotIncidentPods(snap *cluster.ClusterSnapshot, entities []*database.AI
 // describeContainer 一行描述：当前状态 | 重启次数 | 上次退出（原因 @ 时间；重启 0 次且没有记录时写只说明这个实例上没有）。startedAt 不为零时，上次退出早于
 // startedAt − baseline.RecentCrashWindow 的加一句「早于这次事件开始，不是这次的原因」（上一次退出的原因一直留在状态里，直到下一次退出）。
 // ⛔ 不带终止信息的文字：容器可以把日志尾部写成终止信息（terminationMessagePolicy: FallbackToLogsOnError），属于凭据档，不交给 AI
-func describeContainer(c cluster.PodContainerDetail, startedAt time.Time) string {
+func describeContainer(c cluster.PodContainerDetail, round incidentRound) string {
 	state := c.State
 	if c.StateReason != "" {
 		state += "(" + c.StateReason + ")"
@@ -123,9 +121,7 @@ func describeContainer(c cluster.PodContainerDetail, startedAt time.Time) string
 		if c.LastTerminationTime != "" {
 			line += " @ " + c.LastTerminationTime
 		}
-		if at, ok := c.LastTerminatedAt(); ok && !startedAt.IsZero() && at.Before(startedAt.Add(-baseline.RecentCrashWindow)) {
-			line += "（早于这次事件开始，不是这次的原因）"
-		}
+		line += round.terminationNote(c)
 	} else if aiops.HasNoTerminationRecord(c.RestartCount, c.LastTerminationReason) {
 		line += " | " + aiops.NoTerminationRecord
 	}

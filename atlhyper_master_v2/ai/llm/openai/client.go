@@ -118,6 +118,8 @@ type streamChunk struct {
 	Object  string         `json:"object"`
 	Choices []streamChoice `json:"choices"`
 	Usage   *usageInfo     `json:"usage,omitempty"`
+	// Error 提供商在流里报的错（OpenAI 是对象，有的兼容端点是字符串；只看有没有）
+	Error json.RawMessage `json:"error,omitempty"`
 }
 
 // usageInfo Token 使用量（prompt_tokens 已含缓存命中的部分；completion_tokens 已含推理）
@@ -231,28 +233,28 @@ func (c *Client) ChatStream(ctx context.Context, req *llm.Request) (<-chan *llm.
 	return ch, nil
 }
 
-// readStream SSE ストリームを読み取り
+// readStream 读 SSE 流。工具调用攒到结束标记 [DONE] 才按模型给的 index 先后交出；流里出现过解不开的分段或错误对象时，
+// 照样读到结束标记（拿到用量）再按出错收尾，这一轮的工具调用一个都不交出。停止原因认不出时为空（带工具调用时读流按中断算）
 func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.Chunk) {
 	scanner := bufio.NewScanner(body)
 
-	// 現在処理中のツール呼び出し（インデックスでマップ）
 	toolCalls := make(map[int]*llm.ToolCall)
 	var lastUsage *llm.Usage
 	var finish llm.FinishReason
+	var malformed error
 
 	for scanner.Scan() {
-		line := scanner.Text()
-
-		// SSE データ行のみ処理
-		if !strings.HasPrefix(line, "data: ") {
+		data, ok := sseData(scanner.Text())
+		if !ok {
 			continue
 		}
-
-		data := strings.TrimPrefix(line, "data: ")
 		if data == "[DONE]" {
-			// 未送信のツール呼び出しを送信
-			for _, tc := range toolCalls {
-				if !llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkToolCall, ToolCall: tc}) {
+			if malformed != nil {
+				llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: lastUsage, Error: malformed})
+				return
+			}
+			for _, i := range slices.Sorted(maps.Keys(toolCalls)) {
+				if !llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkToolCall, ToolCall: toolCalls[i]}) {
 					return
 				}
 			}
@@ -262,7 +264,17 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 
 		var chunk streamChunk
 		if err := json.Unmarshal([]byte(data), &chunk); err != nil {
-			log.Error("JSON parse error", "err", err, "data", data)
+			log.Error("流里有解不开的分段", "err", err)
+			if malformed == nil {
+				malformed = fmt.Errorf("%w：%v", llm.ErrStreamMalformed, err)
+			}
+			continue
+		}
+		if len(chunk.Error) > 0 && string(chunk.Error) != "null" {
+			log.Error("提供商在流里报错")
+			if malformed == nil {
+				malformed = fmt.Errorf("%w：提供商在流里报错", llm.ErrStreamMalformed)
+			}
 			continue
 		}
 
@@ -272,21 +284,18 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 		}
 
 		for _, choice := range chunk.Choices {
-			// テキストコンテンツ
 			if choice.Delta.Content != "" {
 				if !llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkText, Content: choice.Delta.Content}) {
 					return
 				}
 			}
 
-			// ツール呼び出しデルタ
 			for _, tcDelta := range choice.Delta.ToolCalls {
 				tc, ok := toolCalls[tcDelta.Index]
 				if !ok {
 					tc = &llm.ToolCall{}
 					toolCalls[tcDelta.Index] = tc
 				}
-
 				if tcDelta.ID != "" {
 					tc.ID = tcDelta.ID
 				}
@@ -298,19 +307,8 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 				}
 			}
 
-			// 終了理由
-			if r := finishReasonOf(choice.FinishReason); r != "" {
-				finish = r
-			}
-			if choice.FinishReason == "tool_calls" {
-				// ツール呼び出し完了時に送信
-				// 按模型给的 index 先后交出（map 的遍历顺序不定；调用方按先后判断同一轮里谁在前）
-				for _, i := range slices.Sorted(maps.Keys(toolCalls)) {
-					if !llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkToolCall, ToolCall: toolCalls[i]}) {
-						return
-					}
-				}
-				toolCalls = make(map[int]*llm.ToolCall)
+			if choice.FinishReason != "" {
+				finish = finishReasonOf(choice.FinishReason)
 			}
 		}
 	}
@@ -321,7 +319,19 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 		return
 	}
 	// 响应体结束了却没等到 [DONE]：上游没按约定收尾
-	llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: lastUsage, Error: llm.ErrStreamIncomplete})
+	if malformed == nil {
+		malformed = llm.ErrStreamIncomplete
+	}
+	llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: lastUsage, Error: malformed})
+}
+
+// sseData SSE 的 data 行去掉字段名后的值（冒号后的一个空格可有可无）；不是 data 行时 ok 为 false
+func sseData(line string) (string, bool) {
+	value, ok := strings.CutPrefix(line, "data:")
+	if !ok {
+		return "", false
+	}
+	return strings.TrimPrefix(value, " "), true
 }
 
 // Close 关闭客户端

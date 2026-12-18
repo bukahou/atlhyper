@@ -9,9 +9,11 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 )
 
 // describeStart 「开始时间」一行；复发过的写这一轮与各段
@@ -96,8 +98,50 @@ func segmentsOf(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentT
 
 // roundStart 这一轮的起点（incident.RoundStart）；没复发过就是事件的开始。按时间关联的证据窗口从它算
 func roundStart(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) time.Time {
+	return roundOf(inc, timeline).start
+}
+
+// incidentRound 这一轮：起点，与是不是复发后另起的一轮（不是从事件开始算的）。零值 = 起点未知
+type incidentRound struct {
+	start    time.Time
+	recurred bool
+}
+
+// roundOf 这一轮（按完整时间线分轮，与事件页同一个算法：incident.RoundStart）
+func roundOf(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) incidentRound {
 	segments := segmentsOf(inc, timeline)
-	return segments[incident.RoundStart(segments)].StartedAt
+	i := incident.RoundStart(segments)
+	return incidentRound{start: segments[i].StartedAt, recurred: i > 0}
+}
+
+// startLabel 起点在上下文里的说法：复发后另起的一轮说「这一轮起点」，否则说「这次事件开始」
+func (r incidentRound) startLabel() string {
+	if r.recurred {
+		return "这一轮起点"
+	}
+	return "这次事件开始"
+}
+
+// terminationNote 上一次结束与这一轮的关系（接在「上次退出」后面）：早于起点再往前 baseline.RecentCrashWindow 的是之前留下的、
+// 不是这一轮的原因；有原因而时刻没有或认不出时写明核对不了。起点未知时不判
+func (r incidentRound) terminationNote(c cluster.PodContainerDetail) string {
+	if c.LastTerminationReason == "" || r.start.IsZero() {
+		return ""
+	}
+	this := "这次"
+	if r.recurred {
+		this = "这一轮"
+	}
+	at, ok := c.LastTerminatedAt()
+	switch {
+	case !ok:
+		return "（结束时刻未知，核对不了是不是" + this + "的）"
+	case !at.Before(r.start.Add(-baseline.RecentCrashWindow)):
+		return ""
+	case r.recurred:
+		return "（早于这一轮起点，是之前几轮留下的，不是这一轮的原因）"
+	}
+	return "（早于这次事件开始，不是这次的原因）"
 }
 
 // observationPeriodText 这起事件的恢复观察期（与推进事件时同一条规则：aiops.ObservationPeriodOf）

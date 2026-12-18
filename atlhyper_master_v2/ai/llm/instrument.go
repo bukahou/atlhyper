@@ -78,6 +78,7 @@ func (c *tracedClient) ChatStream(ctx context.Context, req *Request) (<-chan *Ch
 func (c *tracedClient) relay(ctx context.Context, span trace.Span, in <-chan *Chunk, out chan<- *Chunk) {
 	defer close(out)
 	first := true // 第一块回答（文字或工具调用）到达时记一个段事件：首个 token 时间
+	calledTools := false
 	for {
 		select {
 		case <-ctx.Done():
@@ -102,6 +103,12 @@ func (c *tracedClient) relay(ctx context.Context, span trace.Span, in <-chan *Ch
 			// 收尾的一块先结束段再转发：调用方读到流结束时段已经记下，段的时长也不含调用方处理最后一块的时间
 			switch chunk.Type {
 			case ChunkDone:
+				if err := StopProblem(calledTools, chunk.FinishReason); err != nil {
+					// 读流时同一条规则判成中断：段也记失败，原样转发（由 ReadStream 报出）
+					endFailed(span, err, chunk.Usage)
+					SendChunk(ctx, out, chunk)
+					return
+				}
 				setUsage(span, chunk.Usage)
 				if chunk.FinishReason != "" {
 					span.SetAttributes(attribute.StringSlice(apm.GenAIAttrFinishReasons, []string{string(chunk.FinishReason)}))
@@ -113,6 +120,9 @@ func (c *tracedClient) relay(ctx context.Context, span trace.Span, in <-chan *Ch
 				endFailed(span, chunk.Error, chunk.Usage)
 				SendChunk(ctx, out, chunk)
 				return
+			}
+			if chunk.Type == ChunkToolCall {
+				calledTools = true
 			}
 			if first && (chunk.Type == ChunkText || chunk.Type == ChunkToolCall) {
 				span.AddEvent(apm.AtlHyperEventFirstChunk)
