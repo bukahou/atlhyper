@@ -7,7 +7,7 @@ export const incidentsJa: typeof incidentsZh = {
   crumb: "インシデント",
   title: "インシデント",
   desc: "システムが見つけた異常。同じ対象のものは 1 件にまとめ、1 件ごとに 1 ページで説明します。",
-  filters: { all: "すべて", active: "進行中", recovered: "回復済み", unowned: "担当者なし", postmortem: "ポストモーテム待ち" },
+  filters: { all: "すべて", active: "進行中", recovered: "終了済み", unowned: "担当者なし", postmortem: "ポストモーテム待ち" },
   stats: {
     active: "進行中",
     activeNone: "なし",
