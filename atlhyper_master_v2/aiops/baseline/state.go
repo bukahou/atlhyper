@@ -43,13 +43,18 @@ func NewStateManager(repo database.AIOpsBaselineRepository) *StateManager {
 	}
 }
 
-// Update 用一个集群本轮的指标更新基线并检测异常。points 是这个集群这一轮的全部指标：
-// 这一轮没出点的指标（如请求太少不出的服务错误率），上一轮的异常判定从缓存里去掉，不当成还在异常
+// Update 用一个集群本轮的指标更新基线并检测异常（时刻取现在，见 UpdateAt）
 func (m *StateManager) Update(clusterID string, points []aiops.MetricDataPoint) []*aiops.AnomalyResult {
+	return m.UpdateAt(clusterID, points, time.Now())
+}
+
+// UpdateAt 用一个集群本轮的指标更新基线并检测异常，at 是这一轮检测的时刻。points 是这个集群这一轮的全部指标：
+// 这一轮没出点的指标（如请求太少不出的服务错误率），上一轮的异常判定从缓存里去掉，不当成还在异常
+func (m *StateManager) UpdateAt(clusterID string, points []aiops.MetricDataPoint, at time.Time) []*aiops.AnomalyResult {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	now := time.Now().Unix()
+	now := at.Unix()
 	var results []*aiops.AnomalyResult
 	observed := make(map[baselineKey]bool, len(points))
 

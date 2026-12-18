@@ -115,14 +115,14 @@ func TestDetect_StatisticalBoundary(t *testing.T) {
 	}
 }
 
-// 冷启动期不得因绝对阈值告警 —— 冷启动的语义是「还没资格判断」
-func TestDetect_AbsoluteGuard_SilentDuringColdStart(t *testing.T) {
+// 冷启动期的硬线：单独一个超线点不报（防抖：至少 3 个点、跨 60 秒）
+func TestDetect_ColdStartHardLine_SinglePointSilent(t *testing.T) {
 	st := &aiops.BaselineState{
 		EntityKey: "e", MetricName: "cpu_usage", Count: 5,
 	}
 	_, res := Detect(st, 99, 0)
 	if res != nil {
-		t.Errorf("冷启动期应只学习不告警，得到 %+v", res)
+		t.Errorf("冷启动期单独一个超线点应不报，得到 %+v", res)
 	}
 }
 

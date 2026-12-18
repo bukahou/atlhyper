@@ -177,7 +177,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 		return
 	}
 
-	results := e.stateManager.Update(clusterID, points)
+	results := e.stateManager.UpdateAt(clusterID, points, e.clockNow())
 	keepOpen := e.openIncidentEntities(clusterID, snap)
 	if !e.detectorOn(model.DetectorBaseline) {
 		results = quietBaselineAnomalies(results, keepOpen)
