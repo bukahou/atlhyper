@@ -21,10 +21,11 @@ func TestContract(t *testing.T) {
 			}
 			return client
 		},
-		Wire:               geminiWire{},
-		Path:               "/v1beta/models/gemini-contract:streamGenerateContent",
-		ToolCallIDOnWire:   false, // SDK（generative-ai-go）的 FunctionCall 只有名称与参数，没有 id
-		ToolArgsInOnePiece: "functionCall.args 是完整的 JSON 对象，随一个 GenerateContentResponse 一次给出，不分段",
+		Wire:                  geminiWire{},
+		Path:                  "/v1beta/models/gemini-contract:streamGenerateContent",
+		ToolCallIDOnWire:      false, // SDK（generative-ai-go）的 FunctionCall 只有名称与参数，没有 id
+		ToolArgsInOnePiece:    "functionCall.args 是完整的 JSON 对象，随一个 GenerateContentResponse 一次给出，不分段",
+		StopReasonIsEndMarker: "候选的 finishReason 是唯一可靠的收尾标志（SDK 读 JSON 数组流时，响应体在 ']' 之前结束也可能当作读完），没有它按未完成",
 	})
 }
 
