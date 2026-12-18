@@ -78,6 +78,8 @@ type EvidenceItem struct {
 	Sub  *Phrase `json:"sub"`
 	// Recorded 这一条快照里已经没有了，取自事件进行期间记下的（K8s 事件过期后）；页面加一句「事件发生时记下的」
 	Recorded bool `json:"recorded"`
+	// Message K8s 事件这一行最近一次的消息（K8s 原样，不进 Text 的句子）；不是 K8s 事件的行、或事件没有消息时为空串
+	Message string `json:"message"`
 }
 
 // EvidenceRow kv 里的一行：数值带单位（前端只管写法），或 K8s 原样的文字（512Mi、OOMKilled、True）

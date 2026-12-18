@@ -8254,6 +8254,8 @@ export interface components {
         EvidenceItem: {
             /** @description 这一条快照里已经没有了，取自事件进行期间记下的（K8s 事件过期后）；页面加一句「事件发生时记下的」 */
             recorded: boolean;
+            /** @description K8s 事件这一行最近一次的消息（K8s 原样，不进 text 的句子）；不是 K8s 事件的行、或事件没有消息时为空串 */
+            message: string;
             /** @enum {string} */
             tone: "ok" | "warn" | "crit";
             text: components["schemas"]["InsightPhrase"];

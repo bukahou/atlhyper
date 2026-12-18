@@ -96,6 +96,8 @@ export function EvidencePanel({ incidentId, lane, name, kind, namespace, present
                           <Dot tone={tone(it.tone)} />
                           <span>
                             {text(it.text)}
+                            {/* K8s 事件最近一次的消息（后端单独给）：一行放不下截断，悬停看全文 */}
+                            {it.message && <small className="mono clip" title={it.message}>{it.message}</small>}
                             {it.sub && <small>{text(it.sub)}</small>}
                             {/* 快照里已经没有、取自事件进行期间记下的（后端标） */}
                             {it.recorded && <small className="mut2">{e.recorded}</small>}
