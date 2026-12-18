@@ -29,7 +29,14 @@ type GraphEdge struct {
 	To     string  `json:"to"`     // target node key
 	Type   string  `json:"type"`   // "routes_to" | "calls" | "runs_on" | "selects"（归并用的那一份图另有 "logs_from"）
 	Weight float64 `json:"weight"` // 边权重 (默认 1.0)
+	// LastSeen calls 边：最后一次见到这个调用的时刻（依赖图管理器按拓扑查到的时刻记，上游沿用旧拓扑不续期）；别的边、改版前存下的图为 nil
+	LastSeen *time.Time `json:"lastSeen,omitempty"`
+	// Idle calls 边：超过 CallsIdleAfter 没见到这个调用（最近没调用）：图上留着，不参与风险传播；重新见到即恢复
+	Idle bool `json:"idle,omitempty"`
 }
+
+// CallsIdleAfter 服务之间的调用多久没见到算「最近没调用」（与依赖图管理器保留调用关系的查询窗口是同一个数）
+const CallsIdleAfter = 1 * time.Hour
 
 // DependencyGraph 依赖图
 type DependencyGraph struct {

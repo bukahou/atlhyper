@@ -183,6 +183,8 @@
 .mapwrap svg{display:block;width:100%;min-width:900px;height:auto}
 .mcol{font:500 11.5px var(--f-ui);fill:var(--fg3);letter-spacing:.06em}
 .me{fill:none;stroke:var(--fg4);stroke-width:1.4;opacity:.8}
+.me.idle{stroke-dasharray:4 4;opacity:.5}
+.legend i.idle{width:14px;height:0;border-top:1.5px dashed var(--fg4);background:none;border-radius:0}
 .me.c{stroke:var(--crit);stroke-width:2;opacity:1;filter:drop-shadow(0 0 6px rgba(229,72,77,.6))}
 .me.f{stroke:color-mix(in srgb,var(--crit) 30%,var(--fg));stroke-width:2;stroke-dasharray:3 15;opacity:.9}
 .mn{fill:var(--raised);stroke:var(--line2);stroke-width:1}

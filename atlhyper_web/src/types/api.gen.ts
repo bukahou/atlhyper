@@ -8886,6 +8886,8 @@ export interface components {
             events: components["schemas"]["EventLog"][];
         };
         ServiceMapView: {
+            /** @description 服务之间的调用多久没见到算最近没调用（秒；与 AIOps 保留调用关系的查询窗口同一个数），图例用 */
+            idleAfterSeconds: number;
             /** @description 按 K8s 节点归组的服务（「显示所在节点」用），有异常的服务多的节点在前 */
             hosts: {
                 node: string;
@@ -8926,6 +8928,8 @@ export interface components {
             edges: {
                 /** @description 从入口一路调到某起进行中事件的源头的那几条线（出事的那条路径） */
                 onIncidentPath: boolean;
+                /** @description 两端都是服务、AIOps 依赖图里这条调用最近没调用（超过 idleAfterSeconds 没见到，不再沿它传风险）；时间窗长于它时才会出现 */
+                idle: boolean;
                 source: string;
                 target: string;
                 rps: number;

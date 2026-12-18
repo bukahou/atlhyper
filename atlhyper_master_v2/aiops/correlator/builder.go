@@ -3,6 +3,8 @@
 package correlator
 
 import (
+	"time"
+
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/callgraph"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -114,9 +116,18 @@ func BuildWithTargets(clusterID string, snap *cluster.ClusterSnapshot, otel *clu
 		}
 	}
 
-	// 6. Service → Service (calls，来自合成的调用边 callgraph，去重；规则见 ServiceCalls)：两端按第 5 步同一个对应换到目标上
+	// 6. Service → Service (calls，来自合成的调用边 callgraph，去重；规则见 ServiceCalls)：两端按第 5 步同一个对应换到目标上。
+	// 拓扑是沿用上一份的（Agent 标了查询失败）：这些边按那一份查到的时刻记，依赖图管理器不拿它续期
 	if otel != nil {
 		router.addCalls(ServiceCalls(snap, otel.APMTopology, keys))
+		if seenAt, reused := topologySeenAt(otel); reused {
+			for _, edge := range g.Edges {
+				if edge.Type == "calls" {
+					at := seenAt
+					edge.LastSeen = &at
+				}
+			}
+		}
 	}
 
 	// 7. 虚拟实体：logs/global（OTel 日志聚合节点）
@@ -271,4 +282,15 @@ func ServiceCalls(snap *cluster.ClusterSnapshot, topo *apm.Topology, keys *aiops
 			ToNamespace: dstNs, ToName: dstName, Edge: edge})
 	}
 	return out
+}
+
+// topologySeenAt 这一轮的服务拓扑是沿用上一份的（StaleSignals 里有 apm_topology）时，那一份查到的时刻（不知道为零值：按很久以前算）；
+// 这一轮查到的返回 false
+func topologySeenAt(otel *cluster.OTelSnapshot) (time.Time, bool) {
+	for _, k := range otel.StaleSignals {
+		if k.Kind == cluster.OTelSignalTopology {
+			return k.LastSuccessAt, true
+		}
+	}
+	return time.Time{}, false
 }

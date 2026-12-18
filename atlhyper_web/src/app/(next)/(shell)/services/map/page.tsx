@@ -21,6 +21,8 @@ import { MapCanvas } from "./_parts/MapCanvas";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { MapSide } from "./_parts/MapSide";
 import { MapHosts } from "./_parts/MapHosts";
+import { fill } from "@/ui/format/template";
+import { spanText } from "@/ui/format/time";
 
 export default function ServiceMapPage() {
   const { t } = useI18n();
@@ -59,6 +61,7 @@ export default function ServiceMapPage() {
                 <span><i />{g.legend.ok}</span>
                 <span><i className="warn" />{g.legend.warn}</span>
                 <span><i className="crit" />{g.legend.crit}</span>
+                <span><i className="idle" />{fill(g.legend.idle, { span: spanText(d.idleAfterSeconds, t.ui.time.span) })}</span>
                 <span className="mut2">{g.legend.hint}</span>
                 <Btn small onClick={() => setShowHosts((v) => !v)}>{showHosts ? g.hosts.hide : g.hosts.show}</Btn>
               </div>
