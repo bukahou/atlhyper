@@ -30,8 +30,9 @@ var deployActions = map[string]bool{command.ActionUpdateImage: true, command.Act
 // recordingSince 为 AtlHyper 这次开始记录变更的时刻（零值 = 不知道）：落在回看范围里说明中间重启过，
 // 停机期间的改配置、扩缩容可能没记下（发布按 ReplicaSet 补记了，回滚补不出来），这时不说「没有变更」「没有发布」
 // related 为与这起事件有关的对象（变更对象键）：有关的进 Changes（默认列出），其余进 OtherChanges（页面折叠）；nil = 都算有关。
+// own 为事件主体自己的对象（SubjectKeys），「先看这次发布」点名哪一次见 pickDeployBeforeOnset。
 // 同一个对象在 changes.MergeWithin 之内的几次发布（一次同步常出两个版本）合成一行，改动的项合起来
-func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *time.Time, startedAt time.Time, rootNS string, recordingSince time.Time, related map[string]bool) {
+func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *time.Time, startedAt time.Time, rootNS string, recordingSince time.Time, related, own map[string]bool) {
 	from, _ := time.Parse(time.RFC3339, c.Window.From)
 	to, _ := time.Parse(time.RFC3339, c.Window.To)
 	onset := startedAt
@@ -43,8 +44,7 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 	c.ChangeSummary = []model.Phrase{}
 	isRelated := func(it model.ChangeItem) bool { return related == nil || related[it.Entity.Key] }
 	var listed []model.ChangeItem
-	var lastDeploy *model.ChangeItem
-	var lastDeployAt time.Time
+	var candidates []deployCandidate
 	deployIn24h := false
 	for i := range items {
 		it := items[i]
@@ -63,8 +63,10 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 		if !at.Before(startedAt.Add(-deployLookback)) && !at.After(startedAt) {
 			deployIn24h = true
 		}
-		if it.Entity.Namespace == rootNS && !at.After(onset) && onset.Sub(at) <= beforeStart && at.After(lastDeployAt) {
-			lastDeploy, lastDeployAt = &items[i], at
+		if !at.After(onset) && onset.Sub(at) <= beforeStart {
+			if d := (deployCandidate{item: &items[i], at: at, closeness: closenessOf(it.Entity.Key, related, own)}); d.closeness == closenessOwn || it.Entity.Namespace == rootNS {
+				candidates = append(candidates, d)
+			}
 		}
 	}
 	for _, it := range changes.MergeRollouts(listed) {
@@ -88,11 +90,11 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 	if len(listed) == 0 && !gap {
 		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesNoneInWindow, nil))
 	}
-	switch {
+	switch lastDeploy := pickDeployBeforeOnset(candidates); {
 	case lastDeploy != nil:
 		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesDeployBeforeOnset, map[string]any{
-			"namespace": lastDeploy.Entity.Namespace, "name": lastDeploy.Entity.Name, "at": lastDeploy.At,
-			"minutes": int(onset.Sub(lastDeployAt).Minutes()),
+			"namespace": lastDeploy.item.Entity.Namespace, "name": lastDeploy.item.Entity.Name, "at": lastDeploy.item.At,
+			"minutes": int(onset.Sub(lastDeploy.at).Minutes()),
 		}))
 	case gap:
 		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesRecordingGap, map[string]any{"at": recordingSince.UTC().Format(time.RFC3339)}))
@@ -170,8 +172,8 @@ func RelatedKeys(c *model.IncidentChain, subject string, snap *cluster.ClusterSn
 		case "service", "ingress", "runtime":
 			out[aiops.EntityKey(e.Namespace, "service", e.Name)] = true
 			if snap != nil && e.Namespace != "" {
-				t := snap.ResolveService(e.Namespace, e.Name)
-				workload(e.Namespace, t.Kind, t.Workload)
+				t := resolveService(snap, e.Namespace, e.Name, e.Environment)
+				workload(t.K8sNamespace, t.Kind, t.Workload) // 工作负载在落点的 K8s 命名空间里
 			}
 		case "node":
 			out[aiops.EntityKey("", "node", e.Name)] = true

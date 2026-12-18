@@ -37,6 +37,7 @@ export function PodSeriesCard({ query, metric, scope, className }: { query: UseQ
             label={title}
             empty={scope === "pod" ? p.podEmpty : p.empty}
             refLine={v.limit !== null ? { value: v.limit, label: fill(p.limit, { value: format(v.limit) }) } : undefined}
+            scale={metric === "cpu" ? "decimal" : "binary"}
           />
         )}
       </QueryBlock>

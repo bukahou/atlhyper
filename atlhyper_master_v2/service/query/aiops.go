@@ -506,7 +506,7 @@ func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChai
 			rootOnset = &t
 		}
 	}
-	rootNS, _, _ := aiops.SplitEntityKey(detail.RootCause)
+	rootNS := chain.RootNamespace(detail.RootCause, snap)
 	related := chain.RelatedKeys(c, detail.Subject, snap)
 	chain.AddSettingKeys(related, detail.ConditionID, detail.Detector)
 	var entryReasons map[string]model.Phrase
@@ -516,7 +516,7 @@ func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChai
 			related[k] = true
 		}
 	}
-	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS, q.startedAt, related)
+	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS, q.startedAt, related, chain.SubjectKeys(detail.Subject, snap))
 	chain.WithUnrecordedOwners(c, snap)
 	chain.WithEntryPath(c, entryReasons)
 }

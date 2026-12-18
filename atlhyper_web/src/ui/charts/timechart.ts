@@ -41,14 +41,26 @@ export function niceMax(v: number): number {
   return 10 * p;
 }
 
-export function timeChartGeometry(points: TimePoint[], width: number, height: number, yMax?: number, refValue?: number, extra: TimePoint[][] = [], band?: UsualBand): TimeChartGeometry | null {
+/** 二进制单位（KiB / MiB / GiB）的轴：往上取到 2 的幂，上限与中间那一格按 1024 进位都是整数（512 MiB、1 GiB） */
+export function niceMaxBinary(v: number): number {
+  if (!(v > 0)) return 1;
+  let top = 1;
+  while (top < v) top *= 2;
+  return top;
+}
+
+/** 纵轴怎么取整：decimal = 1 / 2 / 2.5 / 5 × 10^n；binary = 2 的幂（按 1024 进位显示的字节数） */
+export type AxisScale = "decimal" | "binary";
+
+export function timeChartGeometry(points: TimePoint[], width: number, height: number, yMax?: number, refValue?: number, extra: TimePoint[][] = [], band?: UsualBand, scale: AxisScale = "decimal"): TimeChartGeometry | null {
   const pts = points.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t));
   if (pts.length < 2 || width <= CHART_PAD.left + CHART_PAD.right) return null;
   const plot = { left: CHART_PAD.left, right: width - CHART_PAD.right, top: CHART_PAD.top, bottom: height - CHART_PAD.bottom };
   const t0 = pts[0].t;
   const t1 = pts[pts.length - 1].t;
   const extraPts = extra.map((line) => line.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t)));
-  const top = yMax ?? niceMax(Math.max(...pts.map((p) => p.v), ...extraPts.flat().map((p) => p.v), refValue ?? 0, band?.high ?? 0));
+  const nice = scale === "binary" ? niceMaxBinary : niceMax;
+  const top = yMax ?? nice(Math.max(...pts.map((p) => p.v), ...extraPts.flat().map((p) => p.v), refValue ?? 0, band?.high ?? 0));
   const x = (t: number) => plot.left + (t1 === t0 ? 0 : ((t - t0) / (t1 - t0)) * (plot.right - plot.left));
   const y = (v: number) => plot.bottom - (Math.min(Math.max(v, 0), top) / top) * (plot.bottom - plot.top);
   const coords = pts.map((p) => ({ x: x(p.t), y: y(p.v) }));

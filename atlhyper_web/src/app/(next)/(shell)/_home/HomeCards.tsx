@@ -166,7 +166,7 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
       after={
         topError ? (
           <UiLink className="logs-top" href={paths.error(topError.fingerprint)}>
-            {fill(h.topError, { service: topError.service, n: grouped(topError.count) })}
+            {fill(h.topError, { window: errorsWindow, service: topError.service, n: grouped(topError.count) })}
             <code>{topError.sampleMessage ? `${topError.type || topError.operation}: ${topError.sampleMessage}` : topError.type || topError.operation}</code>
           </UiLink>
         ) : (

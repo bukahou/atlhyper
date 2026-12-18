@@ -100,8 +100,10 @@ func tracesInsight(snap *cluster.ClusterSnapshot, service string, env *string) (
 	} else {
 		out.Headline = model.NewPhrase(CodeTracesOK, map[string]any{"service": o.Service, "total": o.Requests, "p95Ms": o.P95Ms})
 	}
-	if o.Slowest != nil && o.Slowest.SharePct >= 1 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeServiceTimeIn, map[string]any{"callee": o.Slowest.Name, "pct": o.Slowest.SharePct}))
+	if o.Slowest != nil {
+		if p, ok := timeInPhrase(o.Slowest.Name, o.Slowest.SharePct); ok {
+			out.Detail = append(out.Detail, p)
+		}
 	}
 	return out, nil
 }

@@ -6,8 +6,8 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
 
   ongoingFor: "已持续 {duration}",
   clearingFor: "持续 {duration}后风险回落，再稳 {remaining}进入恢复观察",
-  actualRecovery: "服务实际恢复：{time}",
-  actualRecoveryUnknown: "服务实际恢复：未知",
+  actualRecovery: "服务恢复：{time}",
+  actualRecoveryUnknown: "服务恢复：未知",
   evidenceGaps: {
     line: "这一项证据不足：「{source}」{state}，最后可信时间 {time}",
     lineNoTime: "这一项证据不足：「{source}」{state}",

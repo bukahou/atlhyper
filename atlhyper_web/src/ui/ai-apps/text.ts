@@ -15,11 +15,20 @@ export function useGenAIText() {
   return {
     a,
     labelOf,
-    /** 服务 · 用途 */
-    fullLabelOf: (u: GenAIUse) => (u.key === "_other" ? a.otherUse : `${u.service} · ${labelOf(u)}`),
+    /** 服务 · 环境 · 用途（与用途表同一个写法） */
+    fullLabelOf: (u: GenAIUse) => fullUseLabel(u, labelOf(u), a.otherUse),
     /** 用途下面那行小字 */
     noteOf: (u: GenAIUse) => (u.agent ? (a.kindNotes[u.agent] ?? "") : a.entryNote),
     reason: (code: string) => a.reasons[code] ?? code,
     duration: (ms: number) => msText(ms, t.ui.services.units),
   };
+}
+
+/**
+ * 一种用途的全名：服务 · 环境 · 用途。环境是用途身份的一部分（同一个服务没报环境与报了 dev 的是两种用途），报了就写出来，
+ * 否则图例上两条同名分不出；没报环境的不写
+ */
+export function fullUseLabel(u: Pick<GenAIUse, "key" | "service" | "environment">, label: string, otherUse: string): string {
+  if (u.key === "_other") return otherUse;
+  return u.environment ? `${u.service} · ${u.environment} · ${label}` : `${u.service} · ${label}`;
 }

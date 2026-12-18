@@ -6,8 +6,8 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
 
   ongoingFor: "{duration} 継続中",
   clearingFor: "{duration} 継続後にリスク低下、あと {remaining} 安定すれば回復観察へ",
-  actualRecovery: "サービスの実際の回復：{time}",
-  actualRecoveryUnknown: "サービスの実際の回復：不明",
+  actualRecovery: "サービス回復：{time}",
+  actualRecoveryUnknown: "サービス回復：不明",
   evidenceGaps: {
     line: "この証拠が不足しています：「{source}」{state}。最後に信頼できる時刻 {time}",
     lineNoTime: "この証拠が不足しています：「{source}」{state}",

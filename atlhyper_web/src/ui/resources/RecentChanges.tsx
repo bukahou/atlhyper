@@ -13,12 +13,12 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
 import { ChangeRow } from "./ChangeRow";
 
-export function RecentChanges({ target, title = true }: { target: { kind: string; namespace: string; name: string }; title?: boolean }) {
+/** entity 对象的实体键：服务详情用后端给的（工作负载在落点的 K8s 命名空间里），资源抽屉用对象自己的 */
+export function RecentChanges({ entity, title = true }: { entity: string; title?: boolean }) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const now = useNow(60_000);
   const { clusterId } = useCurrentCluster();
-  const entity = `${target.namespace || "_cluster"}/${target.kind}/${target.name}`;
   const query = useQuery(changesQuery(clusterId, { entity, limit: 20 }));
   return (
     <div>

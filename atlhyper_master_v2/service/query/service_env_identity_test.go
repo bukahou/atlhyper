@@ -85,3 +85,20 @@ func TestServiceList_NoK8sObject(t *testing.T) {
 		t.Errorf("没对上 K8s 对象：%+v", out.Items)
 	}
 }
+
+// 详情里工作负载的变更对象键（页面「最近的变更」直接用）：在落点的 K8s 命名空间里，不是服务的命名空间；
+// 服务的命名空间与落点相同时照样是它（阳性对照）
+func TestServiceDetail_WorkloadEntityAtPlacement(t *testing.T) {
+	prod := "prod"
+	d := serviceDetail(twoEnvServiceSnap(), "c1", "shop", "checkout", nil, &prod)
+	if d == nil || d.Workload == nil || d.Workload.Entity != "shop-prod/deployment/checkout" {
+		t.Fatalf("落点与服务的命名空间不同：%+v", d)
+	}
+	same := &cluster.ClusterSnapshot{
+		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "checkout"}}},
+		OTel:        &cluster.OTelSnapshot{APMServices: []apm.APMService{{Namespace: "shop", Name: "checkout", WorkloadKind: "Deployment", WorkloadName: "checkout", SpanCount: 10, SuccessRate: 1}}},
+	}
+	if d := serviceDetail(same, "c1", "shop", "checkout", nil, nil); d == nil || d.Workload == nil || d.Workload.Entity != "shop/deployment/checkout" {
+		t.Errorf("两个命名空间相同：%+v", d)
+	}
+}

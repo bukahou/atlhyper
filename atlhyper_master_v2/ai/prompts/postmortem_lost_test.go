@@ -19,7 +19,7 @@ func TestBuildPostmortemUserPrompt_LostClosed(t *testing.T) {
 	// 对照：恢复了的照旧
 	var recover int64 = 780
 	ok := BuildPostmortemUserPrompt(&IncidentPromptContext{}, PostmortemTimes{Recover: &recover}, "", nil)
-	if !strings.Contains(ok, "请为以下已经恢复的事件起草复盘") || !strings.Contains(ok, "恢复（开立 → 进入恢复观察）：13 分 0 秒") || strings.Contains(ok, "失联") {
+	if !strings.Contains(ok, "请为以下已经恢复的事件起草复盘") || !strings.Contains(ok, "恢复（开立 → 风险回落；不含之后确认稳定的保持期，进入恢复观察比这晚）：13 分 0 秒") || strings.Contains(ok, "失联") {
 		t.Errorf("恢复了的：\n%s", ok)
 	}
 }

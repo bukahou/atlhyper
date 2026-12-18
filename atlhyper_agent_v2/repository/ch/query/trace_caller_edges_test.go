@@ -56,8 +56,13 @@ func TestFoldClientRows(t *testing.T) {
 	if !reflect.DeepEqual(callers, want) {
 		t.Errorf("调用一侧的边：\n got %+v\nwant %+v", callers, want)
 	}
-	if len(dbNodes) != 1 || dbNodes[0].Id != "postgresql:orders" || dbNodes[0].SuccessRate != 0.9 {
+	if len(dbNodes) != 1 || dbNodes[0].Id != "postgresql:orders" || dbNodes[0].Name != "postgresql:orders" || dbNodes[0].SuccessRate != 0.9 {
 		t.Errorf("数据库节点：%+v", dbNodes)
+	}
+	// 库名为空：节点 Id 照旧，显示名不带末尾的冒号
+	noName, _, _ := foldClientRows([]clientRow{{service: "gateway", ns: "shop", dbSystem: "redis", calls: 5, durNs: 1e6}}, nodeSet, ownNs, 100)
+	if len(noName) != 1 || noName[0].Id != "redis:" || noName[0].Name != "redis" {
+		t.Errorf("库名为空的数据库节点：%+v", noName)
 	}
 	if len(dbEdges) != 1 || dbEdges[0].Source != "shop/gateway" || dbEdges[0].ErrorRate != 0.1 || dbEdges[0].AvgMs != 2 {
 		t.Errorf("服务 → 数据库的边：%+v", dbEdges)

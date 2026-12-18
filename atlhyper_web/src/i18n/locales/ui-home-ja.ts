@@ -26,7 +26,7 @@ export const homeJa: typeof homeZh = {
   services: { title: "サービス", aside: "{n} 個 · すべて →", asideTop: "上位 {shown} 個（全 {n} 個） · すべて →", empty: "{window}のサービスのトレースがありません。" },
   ingress: { title: "外部向けの入口", aside: "{n} 個 · SLO →", empty: "入口の SLO データがまだありません。", quiet: "ほかに {n} 個の入口は目標期間内にリクエストがありません →", window: "達成は目標期間（{target}）で判定 · 帯は{bars}" },
   nodes: { title: "ノード", aside: "{n} 台 · インフラ →", cpu: "CPU", mem: "メモリ", disk: "ディスク", temp: "CPU {n} °C", pods: "Pod {n} 個", empty: "ノードのメトリクスがまだありません。" },
-  logs: { title: "ログ", aside: "ログ →", total: "{window} {n} 件", errors: "うちエラー {n} 件", chart: "グラフは{window}", topError: "最も多いエラー · {service} · {n} 回", noErrors: "{window}、エラーはありません。", empty: "最近のログはありません。" },
+  logs: { title: "ログ", aside: "ログ →", total: "{window} {n} 件", errors: "うちエラー {n} 件", chart: "グラフは{window}", topError: "{window}で最も多いエラー · {service} · {n} 回", noErrors: "{window}、エラーはありません。", empty: "最近のログはありません。" },
   incidents: { title: "インシデント", aside: "すべて →", empty: "最近のインシデントはありません。", ongoing: "{d} 継続中", recovered: "{d} 後に回復", window: "期間を問わず、直近に問題が起きた {n} 件" },
   changes: { title: "最近の変更", aside: "すべて →", asideCount: "{window}で {n} 件 · すべて →", empty: "{window}に変更はありません。" },
 };

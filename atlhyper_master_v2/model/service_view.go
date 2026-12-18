@@ -54,8 +54,8 @@ type ServiceRow struct {
 	Pods *ServicePods `json:"pods"`
 	// K8s 服务对到的 K8s 对象（落点，与服务的命名空间是两回事）；没对上 K8s 对象时为 null
 	K8s    *ServiceK8sRef `json:"k8s"`
-	Series ServiceSeries `json:"series"`
-	Status ViewStatus    `json:"status"`
+	Series ServiceSeries  `json:"series"`
+	Status ViewStatus     `json:"status"`
 	// IncidentID 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串
 	IncidentID string `json:"incidentId"`
 	// AlsoServices 没有链路数据的服务按背后的工作负载并成一行时，同一个工作负载的其它 K8s Service（按名字排）；
@@ -214,8 +214,10 @@ type ServiceUsageTop struct {
 
 // ServiceWorkload 服务背后的工作负载（配置页签用）
 type ServiceWorkload struct {
-	Kind       string                 `json:"kind"` // deployment / statefulset / daemonset
-	Name       string                 `json:"name"`
+	Kind string `json:"kind"` // deployment / statefulset / daemonset
+	Name string `json:"name"`
+	// Entity 它的变更对象键（落点的 K8s 命名空间/类型/名字，与服务的命名空间是两回事）：页面按它取最近的变更
+	Entity     string                 `json:"entity"`
 	Ready      int32                  `json:"ready"`
 	Desired    int32                  `json:"desired"`
 	Containers []ServiceContainerSpec `json:"containers"`
