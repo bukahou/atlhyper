@@ -95,7 +95,7 @@ func (s *Service) Update(ctx context.Context, incidentID string, upd model.Postm
 	if err := setContent(row, *upd.Sections, upd.ActionItems); err != nil {
 		return nil, err
 	}
-	row.Status, row.UpdatedAt = model.PostmortemDraft, s.now().UTC()
+	row.Status, row.UpdatedAt, row.SkipReason = model.PostmortemDraft, s.now().UTC(), ""
 	if err := s.repo.Save(ctx, row); err != nil {
 		return nil, fmt.Errorf("保存复盘: %w", err)
 	}
@@ -120,7 +120,7 @@ func (s *Service) Confirm(ctx context.Context, incidentID, actor string) (*model
 		return nil, err
 	}
 	now := s.now().UTC()
-	row.Status, row.TimesJSON, row.ConfirmedBy, row.ConfirmedAt, row.UpdatedAt = model.PostmortemConfirmed, string(b), actor, now, now
+	row.Status, row.TimesJSON, row.ConfirmedBy, row.ConfirmedAt, row.UpdatedAt, row.SkipReason = model.PostmortemConfirmed, string(b), actor, now, now, ""
 	if err := s.repo.Save(ctx, row); err != nil {
 		return nil, fmt.Errorf("保存复盘: %w", err)
 	}
@@ -136,7 +136,7 @@ func (s *Service) Skip(ctx context.Context, incidentID, actor string) (*model.Po
 	if !ended(d.State) || row.Status == model.PostmortemConfirmed {
 		return nil, model.ErrPostmortemState
 	}
-	row.Status, row.UpdatedAt = model.PostmortemSkipped, s.now().UTC()
+	row.Status, row.UpdatedAt, row.SkipReason = model.PostmortemSkipped, s.now().UTC(), ""
 	if err := s.repo.Save(ctx, row); err != nil {
 		return nil, fmt.Errorf("保存复盘: %w", err)
 	}
@@ -170,6 +170,9 @@ func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *databa
 		out.GroupedWith = g.ID
 	}
 	out.LinkedTo = d.RootIncidentID
+	if row.Status == model.PostmortemSkipped && row.SkipReason != "" {
+		out.AutoSkipped = &model.PostmortemAutoSkip{Reason: row.SkipReason, LimitSeconds: model.PostmortemQuickRecoverySeconds}
+	}
 	if err := json.Unmarshal([]byte(row.SectionsJSON), &out.Sections); err != nil {
 		return nil, fmt.Errorf("复盘正文: %w", err)
 	}

@@ -82,6 +82,8 @@ type engine struct {
 	// 节点不就绪或重启当根因：各节点正在算的那一段；reboots 变更记录器比出来的重启（nil = 只看 Ready 条件）
 	nodeDowns *nodedown.Tracker
 	reboots   NodeReboots
+	// releases 变更记录里工作负载的发布（同一次发布带出的几起归成一组）；nil = 不按发布归组
+	releases Releases
 
 	// 异常结果缓存（供风险详情查询）
 	anomalyCache map[string][]*aiops.AnomalyResult // clusterID -> anomalies
@@ -280,6 +282,9 @@ func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTran
 	e.trackCoGroup(ctx, transition, risk) // 建事件那一行落库之后再记组，组员变化先于这次变化发给订阅者
 	if transition.Problem == nil {
 		transition.Problem = incident.ProblemOf(risk) // 通知标题写「什么问题」：与事件页的主证据同一个判断
+	}
+	if transition.Kind == aiops.TransitionCreated && risk != nil {
+		transition.WeakOpening = risk.OnlyOneWeakSignal()
 	}
 	e.incidentStore.AfterPendingWrites(ctx, "发出事件变化 "+string(transition.Kind)+" "+transition.IncidentID, func() {
 		e.publishTransition(transition)

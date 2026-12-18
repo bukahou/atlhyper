@@ -132,8 +132,9 @@ type coGroupView struct {
 	fingerprint string
 	subjects    map[string]string // 组员告警指纹 → 主体（没有告警的组员也在）
 	firing      []*alertState
-	replicas    bool   // 同一组副本先后出同样的事（风险状态机开的）
-	node        string // 节点不就绪或重启时出的事：哪台节点；其余为空串
+	replicas    bool                 // 同一组副本先后出同样的事（风险状态机开的）
+	node        string               // 节点不就绪或重启时出的事：哪台节点；其余为空串
+	release     *aiops.SyncedRelease // 同一次发布带出的：哪一次发布；其余为 nil
 }
 
 // syncCoGroups 每一轮按组员告警的状态维护组的那一条：有组员在持续 → 持续（组员变多或严重度升高时更新，升高照发升级）；
@@ -153,6 +154,9 @@ func (p *AlertPipeline) syncCoGroups(now time.Time, timing reoccurTiming) {
 		if node, ok := cogroup.NodeOf(u.rule); ok {
 			g.node = node
 		}
+		if r := cogroup.ReleaseOf(u.rule); r != nil {
+			g.release = r
+		}
 	}
 	for _, fp := range p.sortedFingerprints() {
 		state := p.alerts[fp]
@@ -161,6 +165,9 @@ func (p *AlertPipeline) syncCoGroups(now time.Time, timing reoccurTiming) {
 			g.replicas = g.replicas || check == alert.CoGroupCheckReplicas
 			if check == alert.CoGroupCheckNode && g.node == "" {
 				g.node = state.alert.Details[alert.DetailCoGroupNode]
+			}
+			if check == alert.CoGroupCheckRelease && g.release == nil {
+				g.release = &aiops.SyncedRelease{App: state.alert.Details[alert.DetailCoGroupApp], Revision: state.alert.Details[alert.DetailCoGroupRevision]}
 			}
 		}
 		group := state.alert.Details[alert.DetailCoGroup]
@@ -232,6 +239,9 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 	}
 	if g.node != "" {
 		details[alert.DetailCoGroupNode] = g.node
+	}
+	if g.release != nil {
+		details[alert.DetailCoGroupApp], details[alert.DetailCoGroupRevision] = g.release.App, g.release.Revision
 	}
 	if name := lead.alert.Details[alert.DetailConditionName]; name != "" {
 		details[alert.DetailConditionName] = name

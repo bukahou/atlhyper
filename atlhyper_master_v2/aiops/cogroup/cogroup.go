@@ -1,5 +1,6 @@
 // Package cogroup 同一时刻一起出问题的事件归成一组：同一个集群、同一条检测（同一项自带检测，或同一条告警条件）、
 // 开立时间彼此相隔不超过 model.CoGroupWindowSeconds 的事件达到 model.CoGroupMinIncidents 起，归成「同时发生的一组」。
+// 风险状态机开的事件另按节点（NodeRule）、同一次发布（ReleaseRule）、同一组副本（ReplicaRule）归，各有自己的窗口与起数。
 // 组成之后，从代表开立起窗口内再开立的同类事件加入这一组。代表 = 最早开立的，同一时刻按主体键、再按事件号排（结果可重复）。
 //
 // 这只是「同时发生」，不是因果上的源头（拓扑归并的 Root 才是）：一组只调查一次、只起草一次复盘、通知合成一条，
@@ -26,6 +27,10 @@ const (
 	replicaPrefix = "replica:"
 	// nodePrefix 节点组的规则前缀（NodeRule）
 	nodePrefix = "node:"
+	// releasePrefix 同一次发布的规则前缀（ReleaseRule）
+	releasePrefix = "release:"
+	// releaseSep 发布规则里来源、应用、提交号之间的分隔（应用名与提交号里不会有）
+	releaseSep = "|"
 )
 
 // limits 一种规则的窗口与起数
@@ -44,6 +49,8 @@ var (
 	replicaLimits      = limits{window: time.Duration(model.ReplicaGroupWindowSeconds) * time.Second, min: model.ReplicaGroupMinIncidents}
 	nodeLimits         = limits{window: time.Duration(model.NodeGroupWindowSeconds) * time.Second, min: 2, anchored: true,
 		wait: time.Duration(model.NodeGroupWaitSeconds) * time.Second}
+	// 同一次发布与副本组一样只等 settle：后来的组员加入后代表另行重查（每组最多一次），不为等组员推迟第一次调查
+	releaseLimits = limits{window: time.Duration(model.ReleaseGroupWindowSeconds) * time.Second, min: model.ReleaseGroupMinIncidents}
 )
 
 func limitsOf(rule string) limits {
@@ -52,8 +59,33 @@ func limitsOf(rule string) limits {
 		return replicaLimits
 	case IsNodeRule(rule):
 		return nodeLimits
+	case IsReleaseRule(rule):
+		return releaseLimits
 	}
 	return simultaneousLimits
+}
+
+// ReleaseRule 风险状态机开的事件按「同一次发布带出」归组的规则：来源、同步的应用、提交号；任一项为空时为空串（不归组）
+func ReleaseRule(r aiops.SyncedRelease) string {
+	if r.Origin == "" || r.App == "" || r.Revision == "" {
+		return ""
+	}
+	return releasePrefix + r.Origin + releaseSep + r.App + releaseSep + r.Revision
+}
+
+// IsReleaseRule 是不是同一次发布的规则
+func IsReleaseRule(rule string) bool { return strings.HasPrefix(rule, releasePrefix) }
+
+// ReleaseOf 同一次发布的规则是哪一次发布；不是发布的规则、或写法认不出时为 nil
+func ReleaseOf(rule string) *aiops.SyncedRelease {
+	if !IsReleaseRule(rule) {
+		return nil
+	}
+	parts := strings.SplitN(strings.TrimPrefix(rule, releasePrefix), releaseSep, 3)
+	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
+		return nil
+	}
+	return &aiops.SyncedRelease{Origin: parts[0], App: parts[1], Revision: parts[2]}
 }
 
 // NodeRule 节点不就绪或重启时，对象在这台节点上的事件（与节点自己那一起）归组的规则
@@ -99,6 +131,8 @@ func KindOf(rule string) string {
 		return model.CoGroupKindReplicas
 	case IsNodeRule(rule):
 		return model.CoGroupKindNode
+	case IsReleaseRule(rule):
+		return model.CoGroupKindRelease
 	}
 	return model.CoGroupKindSimultaneous
 }
@@ -132,11 +166,13 @@ type Change struct {
 	Subjects []string // 与 Assigned 一一对应
 }
 
-// Hold 自动调查等到什么时候再定：Until 为零 = 不用等。GroupID 非空时这一起在组里，Representative 表示它是不是代表
+// Hold 自动调查等到什么时候再定：Until 为零 = 不用等。GroupID 非空时这一起在组里，Representative 表示它是不是代表，
+// Kind 是哪一种组（model.CoGroupKind*）
 type Hold struct {
 	Until          time.Time
 	GroupID        string
 	Representative bool
+	Kind           string
 }
 
 // Tracker 窗口内开立的同类事件与没关闭的事件属于哪一组（并发安全）
@@ -372,15 +408,19 @@ func (t *Tracker) Hold(incidentID string) Hold {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if g := t.groupOf[incidentID]; g != "" {
+		kind := ""
+		if rule, ok := t.ruleOf[g]; ok {
+			kind = KindOf(rule)
+		}
 		if g == incidentID {
 			if lim := limitsOf(t.ruleOf[g]); lim.anchored {
-				return Hold{Until: t.repAt[g].Add(lim.wait), GroupID: g, Representative: true}
+				return Hold{Until: t.repAt[g].Add(lim.wait), GroupID: g, Representative: true, Kind: kind}
 			} else if lim.waitWindow {
-				return Hold{Until: t.repAt[g].Add(lim.window), GroupID: g, Representative: true}
+				return Hold{Until: t.repAt[g].Add(lim.window), GroupID: g, Representative: true, Kind: kind}
 			}
-			return Hold{Until: t.repAt[g].Add(settle), GroupID: g, Representative: true}
+			return Hold{Until: t.repAt[g].Add(settle), GroupID: g, Representative: true, Kind: kind}
 		}
-		return Hold{GroupID: g}
+		return Hold{GroupID: g, Kind: kind}
 	}
 	for _, list := range t.recent {
 		for _, o := range list {

@@ -318,6 +318,7 @@ export const incidentsZh = {
     notReadyOptional: "这个严重度默认不需要复盘；事件恢复后可以改。",
     empty: "还没有稿。可以让 AtlHyper 起草，或自己写。",
     skippedNote: "已标为这次不需要复盘。",
+    autoSkipped: { short_self_recovered: "很快自己恢复了，AtlHyper 标了这次不需要复盘：累计异常不到 {limit}、没人认领、没执行过方案。仍可以起草。" } as Record<string, string>,
     times: { detect: "发现", notify: "通知到人", ack: "有人接手", recover: "恢复" },
     timesHint: { detect: "第一条异常 → 开立", notify: "开立 → 第一次发出通知", ack: "通知 → 有人认领（没人认领时：有人批准方案）", recover: "开立 → 风险回落" },
     recoverLost: "因失联关闭于 {at}，实际何时恢复不知道",
@@ -434,6 +435,14 @@ export const incidentsZh = {
       member: "这一起的对象在节点不就绪或重启的那台节点上，与另外 {others} 起归成一组，调查与复盘见节点那一起：",
       aside: "对象在这台节点上、在节点这一起开立前后 {window}之内开立的归成一组（Pod 在这台节点上，或 Service 的端点里有这台节点上的 Pod）",
       fold: "另有 {others} 起的对象在这台节点上",
+    },
+    // 同一次发布带出的几起（{app} 同步的应用、{revision} 提交号，后端给）：替换上面同名的几句
+    release: {
+      title: "同一次发布带出的几起",
+      head: "这一组的调查在这里：同一次发布（{app}，提交 {revision}）之后 {n} 个服务先后出了问题，只自动调查、自动起草复盘这一起",
+      member: "这一起与另外 {others} 起是同一次发布（{app}，提交 {revision}）带出的，调查与复盘见代表那一起：",
+      aside: "同一个集群、同一个同步应用的同一个提交，开始前不久发布过、{window}之内开立的归成一组",
+      fold: "同一次发布另有 {others} 起",
     },
   },
 };

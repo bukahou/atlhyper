@@ -13,6 +13,7 @@ import type { Postmortem, PostmortemAction } from "@/api/postmortem";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { aiCodeMessage } from "@/lib/ai-error";
+import { skippedNoteText } from "@/lib/incident/postmortem-skip";
 import { postmortemActionMutation, postmortemQuery } from "@/queries/postmortem";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -117,7 +118,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
       {editing ? (
         <PostmortemEditor p={p} onDone={() => setEditing(false)} />
       ) : p.status === "skipped" ? (
-        <p className="mut">{s.skippedNote}</p>
+        <p className="mut">{skippedNoteText(p, s, t.ui.insight.span)}</p>
       ) : !hasContent ? (
         <p className="mut">{s.empty}</p>
       ) : (

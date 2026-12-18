@@ -64,8 +64,11 @@ export interface IncidentCoGroup {
   /** 组编号 = 代表那一起的事件号 */
   id: string;
   representative: boolean;
-  /** 哪一种组：simultaneous 同一时刻同一条检测一起触发；replicas 同一组副本先后出同样的事。旧版主控不给，按 simultaneous */
-  kind?: "simultaneous" | "replicas" | "node";
+  /** 哪一种组：simultaneous 同一时刻同一条检测一起触发；replicas 同一组副本先后出同样的事；node 节点不就绪或重启时出的事；
+   * release 同一次发布带出的几起。旧版主控不给，按 simultaneous */
+  kind?: "simultaneous" | "replicas" | "node" | "release";
+  /** kind = release 时：是哪一次发布（同步的应用与提交号）；其余为 null。旧版主控不给 */
+  release?: { origin: string; app: string; revision: string } | null;
   /** 组里一共几起（含代表） */
   size: number;
   /** 开立时间相隔多久之内算同时 */

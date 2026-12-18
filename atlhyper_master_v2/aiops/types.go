@@ -518,6 +518,8 @@ type IncidentTransition struct {
 	Detector *DetectorTrigger
 	// Problem 这一轮风险说明的是什么问题（与事件页的主证据同一个判断）；引擎发给订阅者前按主体风险补上，关闭类为 nil
 	Problem *IncidentProblem
+	// WeakOpening 建事件：开立时只有一个弱信号撑着（SubjectRisk.OnlyOneWeakSignal），开立时不自动调查；其余变化为 false
+	WeakOpening bool
 	// ClearedAt 进入恢复观察：风险最后一次降到清除门槛以下、一直保持到这次变化的那一刻（对象删除的为开始不在的那一刻，
 	// 告警条件为回到线内的那一刻）；其余为零
 	ClearedAt time.Time
@@ -713,8 +715,11 @@ type IncidentCoGroup struct {
 	Representative bool `json:"representative"`
 	// Size 组里一共几起（含代表）
 	Size int `json:"size"`
-	// Kind 哪一种组（model.CoGroupKind*）：simultaneous 同一时刻同一条检测一起触发；replicas 同一组副本先后出同样的事
+	// Kind 哪一种组（model.CoGroupKind*）：simultaneous 同一时刻同一条检测一起触发；replicas 同一组副本先后出同样的事；
+	// node 节点不就绪或重启时出的事；release 同一次发布带出的几起
 	Kind string `json:"kind"`
+	// Release kind = release 时：是哪一次发布（同步的应用与提交号）；其余为 nil
+	Release *SyncedRelease `json:"release"`
 	// WindowSeconds 开立时间相隔多久之内算一组（simultaneous = model.CoGroupWindowSeconds，replicas = model.ReplicaGroupWindowSeconds）
 	WindowSeconds int `json:"windowSeconds"`
 	// Members 组里各起（含代表，按开立先后）：详情总给；列表只在折叠视图、且这一起是代表时给，其余为空数组
@@ -738,11 +743,19 @@ type IncidentCoGroupMember struct {
 	Restored bool
 }
 
-// CoGroupHold 一起事件的自动调查等到什么时候再定（Until 为零 = 不用等），以及它在不在组里、是不是代表
+// CoGroupHold 一起事件的自动调查等到什么时候再定（Until 为零 = 不用等），以及它在不在组里、是不是代表、是哪一种组
 type CoGroupHold struct {
 	Until          time.Time
 	GroupID        string
 	Representative bool
+	Kind           string // model.CoGroupKind*；不在组里为空串
+}
+
+// SyncedRelease 一次由同步带来、带提交号的发布（同一次发布带出的几起按它归组）
+type SyncedRelease struct {
+	Origin   string `json:"origin"`   // 谁做的（变更的来源码，现在只有 argocd）
+	App      string `json:"app"`      // 同步的应用
+	Revision string `json:"revision"` // 提交号（前 7 位）
 }
 
 // IncidentEpisodes 事件实际出问题的情况：开始与每次复发各起一段，进入恢复观察止一段
@@ -971,6 +984,8 @@ const (
 	InvestigationSkipSameTrigger = "same_trigger"
 	// InvestigationSkipLinked 这一起按依赖路径归到了源头（RootIncidentID）下：调查与复盘见源头，不另外自动调查（人可以手动调查）
 	InvestigationSkipLinked = "linked"
+	// InvestigationSkipWeakSignal 开立时只有一个弱信号（低流量服务的一次失败这一类）：开立时不自动调查，升级时照常查（人可以手动调查）
+	InvestigationSkipWeakSignal = "weak_signal"
 )
 
 // InvestigationSkip 复发时没有重新自动调查那一条：为什么、上次自动调查在几点、当时的间隔与上限（结构化，读回时不解析文字）

@@ -9750,8 +9750,8 @@ components:
       properties:
         code:
           type: string
-          enum: [incident_risk, incident_problem, incident_condition, agent_offline, probe_unreachable, cert_expiring, k8s_event, cogroup_probe_unreachable, cogroup_cert_expiring, cogroup_condition, cogroup_replicas, cogroup_node]
-          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+          enum: [incident_risk, incident_problem, incident_condition, agent_offline, probe_unreachable, cert_expiring, k8s_event, cogroup_probe_unreachable, cogroup_cert_expiring, cogroup_condition, cogroup_replicas, cogroup_node, cogroup_release]
+          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
         params:
           type: object
           additionalProperties:
@@ -10876,7 +10876,7 @@ components:
     AIOpsIncidentCoGroup:
       type: object
       additionalProperties: false
-      required: [id, representative, kind, size, windowSeconds, members]
+      required: [id, representative, kind, size, windowSeconds, members, release]
       properties:
         id:
           type: string
@@ -10886,19 +10886,38 @@ components:
           description: 这一起是不是代表
         kind:
           type: string
-          enum: [simultaneous, replicas, node]
-          description: simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个命名空间、同一种问题且原因相同、同一个容器名）；node = 节点不就绪或重启时出的事（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service）
+          enum: [simultaneous, replicas, node, release]
+          description: release = 同一次发布带出的几起（风险状态机开的事件：主体是工作负载，这一轮开始前 10 分钟之内到开始后 1 分钟有一次同步带来、带提交号的发布；同一个同步应用、同一个提交；哪一次发布在 release）；simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个命名空间、同一种问题且原因相同、同一个容器名）；node = 节点不就绪或重启时出的事（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service）
         size:
           type: integer
           description: 组里一共几起（含代表）
         windowSeconds:
           type: integer
-          description: 开立时间相隔多久之内算一组（simultaneous 120 秒，replicas 30 分钟，node 在节点那一起开立前后 15 分钟）
+          description: 开立时间相隔多久之内算一组（simultaneous 120 秒，replicas 30 分钟，node 在节点那一起开立前后 15 分钟，release 5 分钟）
+        release:
+          nullable: true
+          description: kind = release 时：是哪一次发布；其余为 null
+          allOf:
+          - $ref: '#/components/schemas/AIOpsSyncedRelease'
         members:
           type: array
           description: 组里各起（含代表，按开立先后）：详情总给；列表只在 grouped=true、且这一起是代表时给，其余为空数组
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+    AIOpsSyncedRelease:
+      type: object
+      additionalProperties: false
+      required: [origin, app, revision]
+      properties:
+        origin:
+          type: string
+          description: 谁做的发布（变更的来源码，同变更时间线的 origin；现在只有 argocd）
+        app:
+          type: string
+          description: 同步的应用
+        revision:
+          type: string
+          description: 提交号（前 7 位）
     InvestigationSkip:
       type: object
       additionalProperties: false
@@ -10906,8 +10925,8 @@ components:
       properties:
         reason:
           type: string
-          enum: [interval, daily_cap, grouped, budget, test_tool, same_trigger, linked]
-          description: linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
+          enum: [interval, daily_cap, grouped, budget, test_tool, same_trigger, linked, weak_signal]
+          description: weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
         lastAt:
           type: string
           description: 上次自动调查的时刻（UTC 的 RFC 3339）
@@ -10932,7 +10951,7 @@ components:
           description: reason = grouped：组里一共几起（读不到时不给）
         groupKind:
           type: string
-          enum: [simultaneous, replicas, node]
+          enum: [simultaneous, replicas, node, release]
           description: reason = grouped：哪一种组（同 AIOpsIncidentCoGroup.kind）；旧记录与读不到时不给，按 simultaneous 写
         budget:
           description: reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复
@@ -13064,11 +13083,28 @@ components:
           maxItems: 10
           items:
             $ref: '#/components/schemas/PostmortemActionItem'
+    PostmortemAutoSkip:
+      type: object
+      additionalProperties: false
+      required: [reason, limitSeconds]
+      properties:
+        reason:
+          type: string
+          enum: [short_self_recovered]
+          description: short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草
+        limitSeconds:
+          type: integer
+          description: 累计异常不到多少秒算很快（业务参数，后端给）
     Postmortem:
       type: object
       additionalProperties: false
-      required: [incidentId, clusterId, status, required, ready, times, sections, actionItems, draftedBy, draftStale, drafting, draftError, confirmedBy, confirmedAt, updatedAt, groupedWith, linkedTo]
+      required: [incidentId, clusterId, status, required, ready, times, sections, actionItems, draftedBy, draftStale, drafting, draftError, confirmedBy, confirmedAt, updatedAt, groupedWith, linkedTo, autoSkipped]
       properties:
+        autoSkipped:
+          nullable: true
+          description: 复盘是 AtlHyper 自己标的「不需要」（status = skipped）：原因码与当时按的门槛；人标的、其余状态为 null。仍可以起草（起草后为 null）
+          allOf:
+          - $ref: '#/components/schemas/PostmortemAutoSkip'
         groupedWith:
           type: string
           description: 这一起与同一时刻一起出问题的几起归成一组、它不是代表：复盘在代表那一起（事件号），只自动起草代表的；其余为空串

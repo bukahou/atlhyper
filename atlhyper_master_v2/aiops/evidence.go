@@ -30,6 +30,16 @@ type LowTrafficEvidence struct {
 	OtherRFinal float64
 	// NewFailure 这一轮这些低流量服务有新的失败（apm.APMService.NewErrors）
 	NewFailure bool
+	// Signals 主体的成员里有几条低流量服务的失败信号（一个服务一条）
+	Signals int
+}
+
+// OnlyOneWeakSignal 主体这一轮只靠一个弱信号撑着：弱信号只有一条，去掉它之后只按新证据算的风险为 0（别的信号一点都没有，
+// 依赖图上也没有传过来的）。弱信号现在只有一种：低流量服务的失败（IsLowTrafficFailure）；要加别的种类改这里与 IsLowTrafficFailure 的调用处。
+// 开立时这样的事件不自动调查（升级时照常查）
+func (r *SubjectRisk) OnlyOneWeakSignal() bool {
+	lt := r.LowTrafficBasis()
+	return lt != nil && lt.Signals == 1 && lt.OtherRFinal == 0
 }
 
 // MetricAPMHighErrorRate 服务错误率超过确定性门槛（不看请求数）的那条信号

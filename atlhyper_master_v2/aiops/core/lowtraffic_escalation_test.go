@@ -22,15 +22,24 @@ type windowReading struct {
 // runtime(i) 给这个服务运行时的最新值（nil = 不带）。返回这个服务上的事件变化（kind@从开始算的时刻）
 func runWindow(t *testing.T, rounds int, read func(i int) windowReading, runtime func(i int) *apm.ServiceRuntimeNow) []string {
 	t.Helper()
+	changes, _ := runWindowTransitions(t, rounds, read, runtime)
+	return changes
+}
+
+// runWindowTransitions 同 runWindow，另外返回这个服务上的各次事件变化本身
+func runWindowTransitions(t *testing.T, rounds int, read func(i int) windowReading, runtime func(i int) *apm.ServiceRuntimeNow) ([]string, []aiops.IncidentTransition) {
+	t.Helper()
 	m := newMergeEngine(t)
 	start := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)
 	m.clock = start
 	m.scorer.SetClock(func() time.Time { return m.clock })
 	m.engine.now = func() time.Time { return m.clock }
 	var changes []string
+	var transitions []aiops.IncidentTransition
 	m.SubscribeTransitions(func(tr aiops.IncidentTransition) {
 		if tr.SubjectKey == readingService {
 			changes = append(changes, string(tr.Kind)+"@"+m.clock.Sub(start).String())
+			transitions = append(transitions, tr)
 		}
 	})
 	proc := processor.NewProcessor(processor.Config{Store: m.store, Now: func() time.Time { return m.clock },
@@ -63,7 +72,7 @@ func runWindow(t *testing.T, rounds int, read func(i int) windowReading, runtime
 			t.Fatal(err)
 		}
 	}
-	return changes
+	return changes, transitions
 }
 
 // perMinute 第 i 轮在第几分钟（第 1–6 轮是第 0 分钟）；每分钟第一轮有新请求
@@ -146,5 +155,34 @@ func TestLowTraffic_HighTrafficUnchanged(t *testing.T) {
 				t.Errorf("变化 %v，应与改之前一样 %v", changes, want)
 			}
 		})
+	}
+}
+
+// 开立时只有一个弱信号（低流量服务的失败，别的信号一点都没有）：建事件那一次标 WeakOpening；之后的升级不标。
+// 对照：同时有别的信号（连接池占满）的、高流量的（不是弱信号）开立不标
+func TestLowTraffic_WeakOpeningMarked(t *testing.T) {
+	weakOf := func(transitions []aiops.IncidentTransition) map[aiops.TransitionKind]bool {
+		out := map[aiops.TransitionKind]bool{}
+		for _, tr := range transitions {
+			out[tr.Kind] = out[tr.Kind] || tr.WeakOpening
+		}
+		return out
+	}
+	_, weak := runWindowTransitions(t, 90, lowTrafficCases["每分钟一个失败"], nil)
+	if got := weakOf(weak); !got[aiops.TransitionCreated] || got[aiops.TransitionEscalated] {
+		t.Errorf("只有一个弱信号：开立标、升级不标：%v", got)
+	}
+	one, ten := 1.0, 10.0
+	saturated := func(int) *apm.ServiceRuntimeNow {
+		return &apm.ServiceRuntimeNow{Service: "checkout", Namespace: "shop",
+			Pools: []apm.RuntimePoolNow{{Name: "db", Used: &ten, Max: &ten, Pending: &one}}}
+	}
+	_, two := runWindowTransitions(t, 90, lowTrafficCases["一批失败后只有成功"], saturated)
+	if len(two) == 0 || two[0].Kind != aiops.TransitionCreated || two[0].WeakOpening {
+		t.Errorf("同时有别的信号：开立不标：%+v", two)
+	}
+	_, hard := runWindowTransitions(t, 90, func(i int) windowReading { return windowReading{1000, 1000, int64(1_000 + i)} }, nil)
+	if len(hard) == 0 || hard[0].Kind != aiops.TransitionCreated || hard[0].WeakOpening {
+		t.Errorf("高流量的失败不是弱信号：开立不标：%+v", hard)
 	}
 }
