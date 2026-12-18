@@ -66,7 +66,12 @@ func TestPlan_AdoptChecksPreviousCommand(t *testing.T) {
 	}{
 		{"已回报成功：只恢复观察", command.StatusSuccess, false, func() *cluster.ClusterSnapshot { return deploySnap(2, "512Mi") }, 0, model.PlanWatching, model.PlanCodeResumed, 0},
 		{"已回报失败：记失败", command.StatusFailed, false, func() *cluster.ClusterSnapshot { return deploySnap(2, "512Mi") }, 0, model.PlanFailed, model.PlanCodeCommandFailed, 0},
-		{"没被取走、还是原值：重发一次", command.StatusTimeout, false, func() *cluster.ClusterSnapshot { return deploySnap(2, "512Mi") }, 0, model.PlanWatching, "", 1},
+		// 重发要 HPA 一类这一轮采到了（判得了不归 HPA 管）；没采到的几种见 TestTakeover_ScaleNeedsHPAsCollected
+		{"没被取走、还是原值：重发一次", command.StatusTimeout, false, func() *cluster.ClusterSnapshot {
+			s := deploySnap(2, "512Mi")
+			s.HPAs = []cluster.HorizontalPodAutoscaler{}
+			return s
+		}, 0, model.PlanWatching, "", 1},
 		{"没被取走、已被改成第三个值：不重发", command.StatusTimeout, false, func() *cluster.ClusterSnapshot {
 			s := deploySnap(2, "512Mi")
 			six := int32(6)

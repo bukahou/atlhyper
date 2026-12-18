@@ -80,7 +80,7 @@ func (s *PlanService) adoptRestart(plan *model.ActionPlan) {
 
 // adoptNotYetApplied 接手时对象还不是方案设的值（这一轮的数据能用、对象在）：
 //   - 上一条已回报成功 → 进观察（之后被改走的由观察按「别处改过」处理）；回报失败 → 记失败；
-//   - 对象已归 HPA / 自动纠偏的 Argo CD 管 → 不重发，记 resume_managed；
+//   - 对象已归 HPA / 自动纠偏的 Argo CD 管 → 不重发，记 resume_managed；调副本而 HPA 一类这一轮没采到 → 不重发，下一轮再看（见 takeoverOf）；
 //   - 现值既不是方案设的值也不是批准时记的原值 → 别处改过，不重发，记 changed_elsewhere；
 //   - 上一条确定没执行（没被取走、已撤回）且现值是原值 → 重新下发；
 //   - 上一条结果不明：宽限期（noDataGrace，从上一次下发起）内先不重发、下一轮再核对；过了仍不明 → 记 resume_unverified；
@@ -101,7 +101,8 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
 		return false
 	}
-	if (plan.Change.Kind == model.ChangeScale && HPAFor(snap, plan.Change) != nil) || blockedByArgo(snap, plan.Change) {
+	takenOver := takeoverOf(snap, plan.Change)
+	if takenOver.managed() {
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeResumeManaged)
 		return false
 	}
@@ -113,6 +114,8 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 	case known && !original:
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
 		return false
+	case prev == prevNotTaken && original && takenOver == takeoverUnknown:
+		return false // 判不了归不归 HPA 管：不重发，与这一轮数据不能用一样下一轮再看
 	case prev == prevNotTaken && original:
 		log.Info("上一条指令没被取走、对象还是原值，重新下发", "plan", plan.ID, "previous", cmdID)
 		return s.relaunch(plan)
@@ -122,12 +125,6 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 	log.Warn("接手时上一条指令有没有执行查不清，没有重发", "plan", plan.ID, "previous", cmdID)
 	s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeResumeUnverified)
 	return false
-}
-
-// blockedByArgo 对象归开了自动同步或自动纠偏的 Argo CD 管（改动会被改回去）
-func blockedByArgo(snap *cluster.ClusterSnapshot, c model.PlanChange) bool {
-	a := argoOf(snap, c)
-	return a != nil && a.Blocked
 }
 
 // lastRollbackIntent 最后一次写成「改回去中」的那一步：记的改回指令号（改版前进的改回去中没有）与时刻
@@ -144,7 +141,7 @@ func lastRollbackIntent(plan *model.ActionPlan) (string, time.Time) {
 // resumeRollback 接着处理库里的「改回去中」（这一轮数据能用）：返回能不能下发、用哪个指令号（已记进步骤）。
 //   - 现值已是原值 → 记已改回；
 //   - 记下的改回指令已回报成功 → 记已改回（快照可能还没跟上）；回报失败 → 记改回去失败；
-//   - 对象已归 HPA / 自动纠偏的 Argo CD 管 → 不重发，记 resume_managed；对象不在 / 现值不是方案设的值 → 记失败（不覆盖别处的改动）；
+//   - 对象已归 HPA / 自动纠偏的 Argo CD 管 → 不重发，记 resume_managed；调副本而 HPA 一类这一轮没采到 → 下一轮再看；对象不在 / 现值不是方案设的值 → 记失败（不覆盖别处的改动）；
 //   - 记下的指令号历史里没有（没发过）→ 用同一个编号下发；没被取走、已撤回 → 先记一步新的指令号再下发；
 //   - 结果不明、或改版前进的改回去中没记指令号：宽限期（noDataGrace，从那一步起）内先不重发，过了仍不明记 resume_unverified
 func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) (string, bool) {
@@ -165,7 +162,8 @@ func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.Clust
 		s.transition(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
 		return "", false
 	}
-	if (plan.Change.Kind == model.ChangeScale && HPAFor(snap, plan.Change) != nil) || blockedByArgo(snap, plan.Change) {
+	takenOver := takeoverOf(snap, plan.Change)
+	if takenOver.managed() {
 		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeResumeManaged)
 		return "", false
 	}
@@ -176,6 +174,9 @@ func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.Clust
 	case !match:
 		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
 		return "", false
+	}
+	if takenOver == takeoverUnknown && (prev == prevNotRecorded || prev == prevNotTaken) {
+		return "", false // 判不了归不归 HPA 管：不下发，留在改回去中，下一轮再看
 	}
 	switch prev {
 	case prevNotRecorded:

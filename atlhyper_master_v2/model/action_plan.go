@@ -63,6 +63,8 @@ const (
 	PlanCodeResumeUnverified = "resume_unverified"
 	// PlanCodeResumeManaged 主控重启后接手：对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，重发会被改回：没有重发，记失败等人看
 	PlanCodeResumeManaged = "resume_managed"
+	// PlanCodeRollbackManaged 观察期满没达标、要改回去时，对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走：没有改回，记失败等人看
+	PlanCodeRollbackManaged = "rollback_managed"
 	// PlanCodeProfileCaptured 抓剖析：抓到了
 	PlanCodeProfileCaptured = "profile_captured"
 	// PlanCodeProfileUnreached 抓剖析：连不上剖析端口或超时

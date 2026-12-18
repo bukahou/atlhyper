@@ -295,7 +295,7 @@ func TestPlan_AdoptNeedsFreshState(t *testing.T) {
 				id = h.propose(t, scaleChange(3)).ID
 			}
 			h.orphanExecuting(t, id, command.StatusTimeout)
-			h.setSnap(takenAt(deploySnap(2, "512Mi"), h.clock, false))
+			h.setSnap(takenAt(hpasCollected(deploySnap(2, "512Mi")), h.clock, false))
 			base := h.svc.repo
 			h.svc.repo = &adoptReadFaultRepo{ActionPlanRepository: base, readErr: !capture, writeErr: capture}
 			h.svc.tick()
@@ -339,7 +339,9 @@ func TestPlan_AdoptReleasesExecutionRight(t *testing.T) {
 			s.Deployments = nil
 			return s
 		}, false, model.PlanFailed},
-		{"重新下发没入队：记没下发", scaleChange(3), func(h *harness) *cluster.ClusterSnapshot { return takenAt(deploySnap(2, "512Mi"), h.clock, false) }, true, model.PlanFailed},
+		{"重新下发没入队：记没下发", scaleChange(3), func(h *harness) *cluster.ClusterSnapshot {
+			return takenAt(hpasCollected(deploySnap(2, "512Mi")), h.clock, false)
+		}, true, model.PlanFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)

@@ -207,6 +207,7 @@ export const incidentsZh = {
       pods_rebuilt: "滚动完成之后对象的 Pod 又被删掉重建过，之前的重启 / 内存超限记录看不到，没法判断；没有改回，需要人看。",
       resume_unverified: "Master 重启后接手时，查不清上一条下发的指令（执行或改回去）有没有执行（指令历史里查不到或结果不明），对象也还不是那条指令要设的值。为了不重复执行，没有重发，需要人看。",
       resume_managed: "Master 重启后接手时，这个对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，重发会被改回，没有重发，需要人看。",
+      rollback_managed: "观察期满没达标，但要改回去时这个对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走，没有改回，需要人看。",
       restart_unconfirmed: "服务指标达标，但重启有没有执行没法确认：没有拿到执行回执，也没看到下发之后新起的 Pod。达标不算这次重启的效果，需要人看。",
       profile_unreached: "连不上剖析端口或超时，没抓到。",
       no_profile_target: "这个服务已经没有能抓的 Pod 了。",

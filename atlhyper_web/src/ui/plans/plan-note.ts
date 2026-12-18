@@ -29,6 +29,7 @@ const STEP_CODES: Record<StepCode, boolean> = {
   restart_unconfirmed: true,
   resume_unverified: true,
   resume_managed: true,
+  rollback_managed: true,
   profile_captured: false,
   profile_unreached: true,
   no_profile_target: true,
