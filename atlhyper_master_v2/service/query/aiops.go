@@ -401,6 +401,8 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	detail, signals = chain.CurrentRound(detail, signals)
 	// 链上各处（角色、时延、运行时与外部行、变更结论）用同一个源头
 	detail, disagree := chain.SourceDetail(detail, signals)
+	// 源头 / 受影响的那几起按各自根因信号开始变坏的时刻画（与本事件各环同一种时刻）
+	detail = chain.WithLinkedOnsets(ctx, detail, q.aiopsEngine.GetIncidentSignals)
 	var snap *cluster.ClusterSnapshot
 	if q.store != nil {
 		if s, err := q.store.GetSnapshot(detail.ClusterID); err == nil {

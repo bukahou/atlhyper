@@ -91,7 +91,8 @@ type ChainLinked struct {
 	// State、Severity linked_root / impacted：那一起现在的状态与严重度；其余为空串
 	State    string `json:"state"`
 	Severity string `json:"severity"`
-	// StartedAt linked_root / impacted：那一起的开始；affected：首次被连带（UTC 的 RFC 3339）；合成的一行为 null
+	// StartedAt linked_root / impacted：那一起的根因实体的信号开始变坏的时刻（与本事件各环同一种时刻），取不到信号时为那一起的开始（此时不给起点与先后）；
+	// affected：首次被连带（UTC 的 RFC 3339）；合成的一行为 null
 	StartedAt *string `json:"startedAt"`
 	// Via、Edge、Source、FailedCalls、PeakErrorPct affected：经哪个对象、哪种边连带上的，证据来源，各轮里最多的失败次数与最高错误率（同详情的 impacts）
 	Via string `json:"via"`

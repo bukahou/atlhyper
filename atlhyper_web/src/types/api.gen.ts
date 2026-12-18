@@ -8416,7 +8416,7 @@ export interface components {
             severity: string;
             /**
              * Format: date-time
-             * @description linked_root / impacted：那一起的开始；affected：首次被连带；合成的一行为 null
+             * @description linked_root / impacted：那一起的根因实体的信号开始变坏的时刻（与本事件各环同一种时刻），取不到信号时为那一起的开始（此时不给起点与先后）；affected：首次被连带；合成的一行为 null
              */
             startedAt: string | null;
             /** @description affected：经哪个对象连带上的（实体键）；其余为空串 */

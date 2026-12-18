@@ -21,7 +21,7 @@ func linkedChain(d *aiops.IncidentDetail) *model.IncidentChain {
 
 func impactedRef(i int, started time.Time) aiops.IncidentLinkRef {
 	return aiops.IncidentLinkRef{IncidentID: fmt.Sprintf("inc-%02d", i), State: aiops.StateIncident, Severity: "high",
-		StartedAt: started, RootCause: fmt.Sprintf("shop/pod/web-%02d", i)}
+		StartedAt: started, Onset: started, RootCause: fmt.Sprintf("shop/pod/web-%02d", i)}
 }
 
 func roles(c *model.IncidentChain) []string {
