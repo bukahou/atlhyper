@@ -84,6 +84,8 @@ func Classify(err error) ErrorKind {
 	switch {
 	case errors.Is(err, ErrStreamIncomplete):
 		return ErrKindIncomplete
+	case errors.Is(err, ErrStreamMalformed):
+		return ErrKindProviderError
 	case errors.Is(err, context.Canceled):
 		return ErrKindCanceled
 	case errors.Is(err, context.DeadlineExceeded):

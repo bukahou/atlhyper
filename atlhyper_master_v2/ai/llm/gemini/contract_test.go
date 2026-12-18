@@ -36,11 +36,23 @@ const finishReasonStop = 1 // FinishReason.STOP
 
 func (geminiWire) Stream(reply llmtest.Reply) llmtest.Response {
 	var frames [][]byte
+	appendElement := func(payload []byte) {
+		separator := []byte(",\r\n")
+		if len(frames) == 0 {
+			separator = []byte("[")
+		}
+		frames = append(frames, append(separator, payload...))
+	}
 	element := func(parts []any, finished bool) {
 		candidate := map[string]any{"content": map[string]any{"role": "model", "parts": parts}, "index": 0}
 		body := map[string]any{"candidates": []any{candidate}, "modelVersion": "gemini-contract"}
 		if finished {
-			candidate["finishReason"] = finishReasonStop
+			switch reply.Stop {
+			case llmtest.StopByContent:
+				candidate["finishReason"] = finishReasonStop
+			case llmtest.StopUnrecognized:
+				candidate["finishReason"] = 999 // 没定义过的枚举值
+			}
 			body["usageMetadata"] = map[string]any{
 				"promptTokenCount":     reply.Usage.InputTokens,
 				"candidatesTokenCount": reply.Usage.OutputTokens,
@@ -48,11 +60,7 @@ func (geminiWire) Stream(reply llmtest.Reply) llmtest.Response {
 			}
 		}
 		payload, _ := json.Marshal(body)
-		separator := []byte(",\r\n")
-		if len(frames) == 0 {
-			separator = []byte("[")
-		}
-		frames = append(frames, append(separator, payload...))
+		appendElement(payload)
 	}
 
 	for _, text := range reply.Texts {
@@ -64,6 +72,12 @@ func (geminiWire) Stream(reply llmtest.Reply) llmtest.Response {
 		}}}, false)
 	}
 	if reply.Finished {
+		if reply.Fault == llmtest.FaultUndecodable {
+			appendElement([]byte(`{"candidates":[`))
+		}
+		if reply.Fault == llmtest.FaultErrorObject {
+			appendElement([]byte(`{"error":{"code":500,"message":"contract test: interrupted","status":"INTERNAL"}}`))
+		}
 		element([]any{map[string]any{"text": ""}}, true)
 		frames = append(frames, []byte("]"))
 	}

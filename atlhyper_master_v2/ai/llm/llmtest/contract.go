@@ -29,6 +29,11 @@ func RunContract(t *testing.T, a Adapter) {
 	t.Run("HTTP429_限流类", func(t *testing.T) { checkHTTPError(t, a, http.StatusTooManyRequests, llm.ErrKindRateLimited) })
 	t.Run("响应体在结束标志前结束_未完成", func(t *testing.T) { checkTruncated(t, a) })
 	t.Run("连接在结束标志前断开_报错", func(t *testing.T) { checkConnectionCut(t, a) })
+	t.Run("工具调用_收尾没有停止原因_按中断", func(t *testing.T) { checkToolCallWithoutStop(t, a, StopOmitted) })
+	t.Run("工具调用_停止原因认不出_按中断", func(t *testing.T) { checkToolCallWithoutStop(t, a, StopUnrecognized) })
+	t.Run("文字_收尾没有停止原因_照常说完", func(t *testing.T) { checkTextWithoutStop(t, a) })
+	t.Run("收尾前夹一帧解不开的数据_报错", func(t *testing.T) { checkFault(t, a, FaultUndecodable) })
+	t.Run("收尾中收到错误对象_报错", func(t *testing.T) { checkFault(t, a, FaultErrorObject) })
 	t.Run("中途取消_按取消处理", func(t *testing.T) { checkCancelMidStream(t, a) })
 	t.Run("发请求前已取消_按取消处理", func(t *testing.T) { checkCanceledBeforeRequest(t, a) })
 }
@@ -113,6 +118,65 @@ func checkConnectionCut(t *testing.T, a Adapter) {
 	chunks, err := streamAll(t, context.Background(), a, up)
 	report(t, failedProblems(err, chunks, llm.ErrKindConnectionLost, llm.ErrKindIncomplete))
 	checkRequestPaths(t, up, a.Path)
+}
+
+// 4c. 有工具调用、收尾没有明确的停止原因（没给或认不出）：读完按中断，工具 ⛔ 不交给调用方执行；收尾里的用量照记
+func checkToolCallWithoutStop(t *testing.T, a Adapter, stop StopWriting) {
+	reply := Reply{
+		ToolCall: &ToolCallReply{ID: "call_contract_03", Name: "submit_report", ArgFragments: []string{`{"summary":"s"}`}},
+		Finished: true,
+		Usage:    llm.Usage{InputTokens: 12, OutputTokens: 9},
+		Stop:     stop,
+	}
+	res, err := readAll(t, a, reply)
+	if kind := llm.Classify(err); kind != llm.ErrKindIncomplete {
+		t.Errorf("读完应按中断（incomplete），实际分类 %q：%v", kind, err)
+	}
+	if res.Usage == nil || *res.Usage != reply.Usage {
+		t.Errorf("收尾里的用量没照记：%+v，应为 %+v", res.Usage, reply.Usage)
+	}
+}
+
+// 4d. 阳性对照：只有文字、收尾没有停止原因，照常算说完（这条规则只管带工具调用的回答）
+func checkTextWithoutStop(t *testing.T, a Adapter) {
+	reply := Reply{Texts: []string{"都在运行。"}, Finished: true, Usage: llm.Usage{InputTokens: 5, OutputTokens: 4}, Stop: StopOmitted}
+	res, err := readAll(t, a, reply)
+	if err != nil || res.Text != "都在运行。" {
+		t.Errorf("只有文字的回答照常说完：%q %v", res.Text, err)
+	}
+}
+
+// 4e. 收尾里夹着解不开的一帧或错误对象：读完报错（⛔ 不能当成功、⛔ 不能按取消算），工具调用不交出去执行
+func checkFault(t *testing.T, a Adapter, fault Fault) {
+	reply := Reply{
+		ToolCall: &ToolCallReply{ID: "call_contract_04", Name: "submit_report", ArgFragments: []string{`{"summary":"s"}`}},
+		Finished: true,
+		Usage:    llm.Usage{InputTokens: 12, OutputTokens: 9},
+		Fault:    fault,
+	}
+	_, err := readAll(t, a, reply)
+	if err == nil {
+		t.Fatal("流里有异常的一帧，回答却当成了完整的")
+	}
+	if kind := llm.Classify(err); kind == llm.ErrKindCanceled {
+		t.Errorf("没人取消，却按取消算：%v", err)
+	}
+}
+
+// readAll 发一次请求，按调用方的读法（llm.ReadStream）读完
+func readAll(t *testing.T, a Adapter, reply Reply) (llm.StreamResult, error) {
+	t.Helper()
+	up := startUpstream(t, a.Wire.Stream(reply), a.TLS)
+	chunks, err := streamAll(t, context.Background(), a, up)
+	if err != nil {
+		return llm.StreamResult{}, err
+	}
+	stream := make(chan *llm.Chunk, len(chunks))
+	for _, c := range chunks {
+		stream <- c
+	}
+	close(stream)
+	return llm.ReadStream(context.Background(), stream, nil)
 }
 
 // 5a. 回答到一半调用方取消：首段即时送到；取消后没人再读，适配层也要退出；⛔ 不以完成收尾
