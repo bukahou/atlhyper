@@ -108,13 +108,13 @@ func TestSync_WritesOnlyChangedEvents(t *testing.T) {
 	}
 }
 
-// 同一对象同一原因在 K8s 里可能对应多条事件（消息不同）：合并成一行，次数相加，取最新一条的消息。
+// 同一对象同一原因在 K8s 里可能对应多条事件（消息只差会变的部分，同一类）：合并成一行，次数相加，取最新一条的消息。
 func TestSync_MergesEventsSharingDedupKey(t *testing.T) {
 	svc, store, repo := newSyncFixture(t)
 	last := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	setEvents(t, store,
-		backOffEvent("nginx.1", 3, last.Add(-5*time.Minute), "container a"),
-		backOffEvent("nginx.2", 4, last, "container b"),
+		backOffEvent("nginx.1", 3, last.Add(-5*time.Minute), "container app exited, pid 12345"),
+		backOffEvent("nginx.2", 4, last, "container app exited, pid 67890"),
 	)
 	if err := svc.Sync("c1"); err != nil {
 		t.Fatal(err)
@@ -126,7 +126,7 @@ func TestSync_MergesEventsSharingDedupKey(t *testing.T) {
 	if merged.Count != 7 {
 		t.Errorf("count = %d, want 7（3 + 4）", merged.Count)
 	}
-	if merged.Message != "container b" || !merged.LastTimestamp.Equal(last) {
+	if merged.Message != "container app exited, pid 67890" || !merged.LastTimestamp.Equal(last) {
 		t.Errorf("应取最新一条的消息与时间，实际 %q %v", merged.Message, merged.LastTimestamp)
 	}
 	if !merged.FirstTimestamp.Equal(last.Add(-5*time.Minute - time.Hour)) {

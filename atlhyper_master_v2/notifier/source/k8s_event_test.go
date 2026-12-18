@@ -186,3 +186,25 @@ func TestK8sEventAlert_ClusterScopedAndLongMessage(t *testing.T) {
 		t.Errorf("过长的事件消息应截断，实际 %d 个字符", len([]rune(got.Summary)))
 	}
 }
+
+// 同一资源同一原因的事件按消息类别分行存：已有一行之后，另一类消息新起的那一行不算「新出现的事件」，不再提交告警
+// （与分行之前一致：那时它只是更新原来那一行）。阳性对照：同一资源另一个原因的新行照常提交
+func TestK8sEventSource_NewMessageClassOfKnownEventIsNotNew(t *testing.T) {
+	first := backOffEvent(1, sourceNow.Add(-time.Hour))
+	second := backOffEvent(2, sourceNow)
+	second.Message = "Back-off pulling image"
+	other := backOffEvent(3, sourceNow)
+	other.Reason = "FailedMount"
+	events := &fakeEvents{events: []*database.ClusterEvent{first, second, other}}
+	submitter := &fakeSubmitter{}
+	src := newTestK8sEventSource(events, k8sPolicy(true), &fakeFiringAlerts{}, submitter)
+	src.lastSeenID = 1
+
+	src.check()
+	if len(submitter.alerts) != 1 || submitter.alerts[0].Details[alert.DetailEventReason] != "FailedMount" {
+		t.Fatalf("只有另一个原因的新行提交告警，实际 %+v", submitter.alerts)
+	}
+	if src.lastSeenID != 3 {
+		t.Errorf("游标照常推进到 3，实际 %d", src.lastSeenID)
+	}
+}

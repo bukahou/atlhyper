@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/md5"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -147,8 +148,9 @@ func (s *EventPersistService) Sync(clusterID string) error {
 
 // mergeWarningEvents 取出 Warning 事件并按去重键合并。
 //
-// 同一对象同一原因在 K8s 里可能对应多条事件（消息不同，各自计数）：
-// 次数相加，首次时间取最早，其余字段取最后发生的那一条。
+// 同一对象同一原因在 K8s 里可能对应多条事件（消息不同，各自计数）：消息属于同一类（cluster.EventMessageClass，
+// 只差编号、名字后缀这类会变的部分）的合并成一行，次数相加，首次时间取最早，其余字段取最后发生的那一条；
+// 不同类的各留一行（后一条不把带关键信息的前一条盖掉）。
 // 来源命中测试工具名单前缀的不取（不落库，也就不进通知与 AI）。
 func mergeWarningEvents(clusterID string, events []cluster.Event, testTools testtools.List) map[string]*database.ClusterEvent {
 	merged := make(map[string]*database.ClusterEvent)
@@ -158,8 +160,7 @@ func mergeWarningEvents(clusterID string, events []cluster.Event, testTools test
 			continue
 		}
 
-		// 去重键: MD5(cluster_id + involved_kind + involved_namespace + involved_name + reason)
-		dedupKey := generateDedupKey(clusterID, e.InvolvedObject.Kind, e.InvolvedObject.Namespace, e.InvolvedObject.Name, e.Reason)
+		dedupKey := generateDedupKey(clusterID, e.InvolvedObject.Kind, e.InvolvedObject.Namespace, e.InvolvedObject.Name, e.Reason, cluster.EventMessageClass(e.Message))
 
 		existing, ok := merged[dedupKey]
 		if !ok {
@@ -207,10 +208,10 @@ func fingerprintOf(event *database.ClusterEvent) eventFingerprint {
 	}
 }
 
-// generateDedupKey 生成去重键
-// 格式: MD5(cluster_id + involved_kind + involved_namespace + involved_name + reason)
-func generateDedupKey(clusterID, kind, namespace, name, reason string) string {
-	raw := fmt.Sprintf("%s|%s|%s|%s|%s", clusterID, kind, namespace, name, reason)
+// generateDedupKey 生成去重键：MD5(集群|类型|命名空间|名字|原因|消息类别)。
+// 不含消息类别的旧键写下的行不再被更新，过了保留期随清理删掉
+func generateDedupKey(clusterID, kind, namespace, name, reason, messageClass string) string {
+	raw := strings.Join([]string{clusterID, kind, namespace, name, reason, messageClass}, "|")
 	hash := md5.Sum([]byte(raw))
 	return fmt.Sprintf("%x", hash)
 }
