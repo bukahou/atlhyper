@@ -12,6 +12,8 @@ export interface CoGroupTexts {
   member: string;
   aside: string;
   fold: string;
+  /** 复盘页：这一起不是代表、复盘在代表那一起 */
+  postmortem?: string;
   /** 同一组副本先后出同样的事：替换上面同名的几句 */
   replicas?: Partial<CoGroupTexts>;
   /** 节点不就绪或重启时出的事（代表是节点那一起）：替换上面同名的几句 */
@@ -21,7 +23,7 @@ export interface CoGroupTexts {
 }
 
 /** 按组的种类取文字：副本组用 replicas 里的几句，节点组用 node 里的几句，其余照旧 */
-function textsFor(g: IncidentCoGroup, texts: CoGroupTexts): CoGroupTexts {
+function textsFor(g: Pick<IncidentCoGroup, "kind">, texts: CoGroupTexts): CoGroupTexts {
   if (g.kind === "replicas" && texts.replicas) return { ...texts, ...texts.replicas };
   if (g.kind === "node" && texts.node) return { ...texts, ...texts.node };
   if (g.kind === "release" && texts.release) return { ...texts, ...texts.release };
@@ -75,4 +77,9 @@ export function listFoldText(g: IncidentCoGroup | null | undefined, texts: CoGro
 /** 代表的结论之后又有组员加入：结论上方那一句（几起由后端给）；0 时为空串 */
 export function staleConclusionText(n: number | undefined, template: string): string {
   return n && n > 0 ? fillTemplate(template, { n }) : "";
+}
+
+/** 复盘页那一句（这一起不是代表、复盘在代表那一起）：按组的种类（后端给的 groupKind） */
+export function coGroupPostmortemText(kind: IncidentCoGroup["kind"] | "", texts: CoGroupTexts): string {
+  return textsFor({ kind: kind || "simultaneous" }, texts).postmortem ?? texts.postmortem ?? "";
 }

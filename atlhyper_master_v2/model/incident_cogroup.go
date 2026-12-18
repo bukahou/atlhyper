@@ -44,3 +44,6 @@ const (
 	CoGroupKindNode         = "node"         // 同一台节点不就绪或重启时出的事（代表是节点那一起）
 	CoGroupKindRelease      = "release"      // 同一次发布（同一个同步应用、同一个提交）带出的几起
 )
+
+// CoGroupKinds 全部组的种类（给模型的工具说明从它渲染）
+var CoGroupKinds = []string{CoGroupKindSimultaneous, CoGroupKindReplicas, CoGroupKindNode, CoGroupKindRelease}

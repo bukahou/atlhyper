@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { zhIncidentDetail } from "@/i18n/locales/incident-zh";
-import { coGroupLines, coGroupTitle, groupedSkipText, listFoldText, staleConclusionText } from "./cogroup";
+import { coGroupLines, coGroupPostmortemText, coGroupTitle, groupedSkipText, listFoldText, staleConclusionText } from "./cogroup";
 import type { IncidentCoGroup } from "@/types/incident-grouping";
 
 const span = { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" };
@@ -110,5 +110,17 @@ describe("同一次发布带出的几起", () => {
   it("时间线里 grouped 那一条按种类写成同一次发布", () => {
     expect(groupedSkipText({ groupSize: 7, groupIncidentId: "inc-a", groupKind: "release" }, zhIncidentDetail)).toBe("这一起与另外 6 起是同一次发布带出的，归成一组，只自动调查代表那一起");
     expect(groupedSkipText({ groupIncidentId: "inc-a", groupKind: "release" }, zhIncidentDetail)).toBe("这一起与同一次发布带出的几起归成一组，只自动调查代表那一起");
+  });
+});
+
+describe("coGroupPostmortemText", () => {
+  it("复盘页那一句按组的种类写：同一次发布写「同一次发布」，节点写节点那一起；没给种类按同一时刻", () => {
+    expect(coGroupPostmortemText("release", incidentsZh.coGroup)).toContain("同一次发布");
+    expect(coGroupPostmortemText("release", incidentsZh.coGroup)).not.toContain("同一时刻");
+    expect(coGroupPostmortemText("node", incidentsZh.coGroup)).toContain("节点那一起");
+    expect(coGroupPostmortemText("replicas", incidentsZh.coGroup)).toContain("同一组副本");
+    expect(coGroupPostmortemText("simultaneous", incidentsZh.coGroup)).toBe(incidentsZh.coGroup.postmortem);
+    expect(coGroupPostmortemText("", incidentsZh.coGroup)).toBe(incidentsZh.coGroup.postmortem);
+    expect(coGroupPostmortemText("release", incidentsJa.coGroup)).toContain("同じリリース");
   });
 });

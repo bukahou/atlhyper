@@ -13,6 +13,7 @@ import type { Postmortem, PostmortemAction } from "@/api/postmortem";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { aiCodeMessage } from "@/lib/ai-error";
+import { coGroupPostmortemText } from "@/lib/incident/cogroup";
 import { skippedNoteText } from "@/lib/incident/postmortem-skip";
 import { postmortemActionMutation, postmortemQuery } from "@/queries/postmortem";
 import { fill } from "@/ui/format/template";
@@ -97,7 +98,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
       )}
       {p.groupedWith && (
         <p className="pm-note">
-          {t.ui.incidents.coGroup.postmortem} <UiLink href={paths.incident(p.groupedWith)}>{t.ui.incidents.coGroup.view}</UiLink>
+          {coGroupPostmortemText(p.groupKind, t.ui.incidents.coGroup)} <UiLink href={paths.incident(p.groupedWith)}>{t.ui.incidents.coGroup.view}</UiLink>
         </p>
       )}
       <div className="pm-times">
