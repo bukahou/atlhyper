@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"net/http"
 	"time"
 )
 
@@ -21,4 +22,14 @@ func ParseTimeZone(name string) (*time.Location, error) {
 		return nil, ErrBadTimeZone
 	}
 	return loc, nil
+}
+
+// viewerZone 请求里 tz 参数给的看的人的时区；没给为 UTC，给了但不是 IANA 时区名时 ok = false
+func viewerZone(r *http.Request) (loc *time.Location, ok bool) {
+	tz := r.URL.Query().Get("tz")
+	if tz == "" {
+		return time.UTC, true
+	}
+	loc, err := ParseTimeZone(tz)
+	return loc, err == nil
 }

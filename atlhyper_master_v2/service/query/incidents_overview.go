@@ -114,8 +114,8 @@ func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stat
 	out.ActiveLead = activeLead(active)
 
 	out.LastResolvedAt = lastResolved(ended)
-	out.MTTRSeconds, out.MTTR = meanRecovery(thisWeek)
-	out.MTTRPrevWeekSeconds, out.MTTRPrevWeek = meanRecovery(prevWeek)
+	out.MTTRSeconds, out.ActiveMeanSeconds, out.MTTR = meanRecovery(thisWeek)
+	out.MTTRPrevWeekSeconds, out.ActiveMeanPrevWeekSeconds, out.MTTRPrevWeek = meanRecovery(prevWeek)
 	if stats != nil {
 		for i, rc := range stats.TopRootCauses {
 			if i == 3 {
@@ -166,11 +166,14 @@ func activeLead(active []*aiops.Incident) *model.ActiveLead {
 	return out
 }
 
-// meanRecovery 已经恢复的事件（已关闭的 + 恢复观察中的，判断见 aiops.RecoveryOf）从开始到异常结束的平均秒数（DurationS：恢复观察中的是进入观察期时记下的，
-// 观察期满关闭的沿用它，不含观察期）；还在异常中的、失联关闭的（实际何时恢复不知道）不算，各数几起。没有已恢复的为 nil。口径一并返回
-func meanRecovery(list []*aiops.Incident) (*float64, model.RecoveryBasis) {
-	basis := model.RecoveryBasis{WindowDays: 7, Measure: model.RecoveryMeasureToRecovery}
-	var sum float64
+// meanRecovery 已经恢复的事件（已关闭的 + 恢复观察中的，判断见 aiops.RecoveryOf）的两个平均秒数：
+//   - span：首次异常到最终回落（DurationS：恢复观察中的是进入观察期时记下的，观察期满关闭的沿用它，不含观察期）
+//   - active：出问题的几段相加（ActiveSeconds，列表按时间线补的，与事件页每一行同一个数）
+//
+// 两个数算的是同一批；还在异常中的、失联关闭的（实际何时恢复不知道）都不算，各数几起。没有已恢复的为 nil。口径一并返回
+func meanRecovery(list []*aiops.Incident) (span, active *float64, basis model.RecoveryBasis) {
+	basis = model.RecoveryBasis{WindowDays: 7, Measure: model.RecoveryMeasureToRecovery}
+	var spanSum, activeSum float64
 	for _, inc := range list {
 		r := inc.Recovery()
 		switch {
@@ -187,14 +190,23 @@ func meanRecovery(list []*aiops.Incident) (*float64, model.RecoveryBasis) {
 		default:
 			basis.Recovering++
 		}
-		sum += float64(inc.DurationS)
+		spanSum += float64(inc.DurationS)
+		activeSum += float64(activeOf(inc))
 	}
 	n := basis.Closed + basis.Recovering
 	if n == 0 {
-		return nil, basis
+		return nil, nil, basis
 	}
-	v := math.Round(sum / float64(n))
-	return &v, basis
+	s, a := math.Round(spanSum/float64(n)), math.Round(activeSum/float64(n))
+	return &s, &a, basis
+}
+
+// activeOf 一起已恢复事件出问题的几段相加：列表没补上（为 0）时按 DurationS（没复发过的两者本就相同）；不超过 DurationS
+func activeOf(inc *aiops.Incident) int64 {
+	if inc.ActiveSeconds <= 0 {
+		return inc.DurationS
+	}
+	return min(inc.ActiveSeconds, inc.DurationS)
 }
 
 // lastResolved 这些事件里最后一起恢复的时刻（异常结束 = 开始 + 持续；不用 ResolvedAt：那是观察期满关闭的时刻，

@@ -8530,9 +8530,12 @@ export interface components {
             last7dSevere: number;
             /** @enum {string} */
             severeFrom: "critical" | "high" | "medium" | "low";
-            /** @description 最近 7 天开始、已经恢复的事件（已关闭 + 恢复观察中；失联关闭的不算）从开始到风险回落的平均秒数；没有已恢复的为 null。口径见 mttr */
+            /** @description 最近 7 天开始、已经恢复的事件（已关闭 + 恢复观察中；失联关闭的不算）从首次异常到最终风险回落（复发过的含几段之间已恢复的时间）的平均秒数；没有已恢复的为 null。口径见 mttr */
             mttrSeconds: number | null;
             mttrPrevWeekSeconds: number | null;
+            /** @description 同一批事件（与 mttrSeconds 同一个口径，失联关闭的同样不算）各自出问题的几段相加（不含两段之间已恢复的时间）的平均秒数；没复发过的与 mttrSeconds 量的是同一段；没有已恢复的为 null */
+            activeMeanSeconds: number | null;
+            activeMeanPrevWeekSeconds: number | null;
             mttr: components["schemas"]["RecoveryBasis"];
             mttrPrevWeek: components["schemas"]["RecoveryBasis"];
             /**
@@ -15811,6 +15814,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 看的人的时区（IANA 名，如 Asia/Tokyo），只用来把「最近 7 天」按看的人的日历切（与事件页的汇总同一个算法）；缺省 UTC */
+                tz?: string;
             };
             header?: never;
             path?: never;
@@ -19551,6 +19556,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
+                /** @description 看的人的时区（IANA 名，如 Asia/Tokyo），只用来把「最近 7 天」按看的人的日历切（与事件页的汇总同一个算法）；缺省 UTC */
+                tz?: string;
             };
             header?: never;
             path?: never;

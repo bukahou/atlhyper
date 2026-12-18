@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { incidentPageQuery, incidentsOverviewQuery, type IncidentFilter } from "@/queries/aiops";
-import { insightQuery } from "@/queries/insight";
+import { incidentsInsightQuery } from "@/queries/insight";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { StackedBars } from "@/ui/charts/StackedBars";
 import { grouped } from "@/ui/format/number";
@@ -36,7 +36,7 @@ export default function IncidentsPage() {
   const [limit, setLimit] = useState(PAGE);
   const [filter, setFilter] = useState<IncidentFilter>("all");
   const list = useQuery(incidentPageQuery(clusterId, limit, filter));
-  const insight = useQuery(insightQuery("incidents", clusterId));
+  const insight = useQuery(incidentsInsightQuery(clusterId, tz));
   const shown = list.data?.incidents ?? [];
   const total = list.data?.total ?? 0;
   const counts = list.data?.counts;
@@ -74,7 +74,7 @@ export default function IncidentsPage() {
         <div className="cc-hd">
           <div>
             <b>{s.daily.title}</b>
-            <span>{s.daily.sub}</span>
+            <span>{d ? fill(s.daily.subTz, { tz: d.tz }) : s.daily.sub}</span>
           </div>
           <div className="legend">
             <span><i className="warn" />{s.daily.warning}</span>

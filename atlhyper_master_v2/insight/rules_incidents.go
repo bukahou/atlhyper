@@ -14,7 +14,11 @@ type IncidentsSource interface {
 
 // buildIncidents 事件页：有进行中的说几起、最早的是谁；没有时说最近 7 天几起与平均恢复时间；30 天内反复出事（≥ 2 次）的主体提一句
 func buildIncidents(ctx context.Context, src IncidentsSource, req Request) (*model.Insight, error) {
-	o, err := src.GetIncidentsOverview(ctx, req.ClusterID, time.UTC, time.Now())
+	loc := req.Loc
+	if loc == nil {
+		loc = time.UTC
+	}
+	o, err := src.GetIncidentsOverview(ctx, req.ClusterID, loc, time.Now())
 	if err != nil {
 		return nil, err
 	}

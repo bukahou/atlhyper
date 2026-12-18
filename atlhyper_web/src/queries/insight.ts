@@ -2,7 +2,7 @@
  * 每页顶上那句结论。和那一页的主体数据同权限、同刷新档；集群还没数据时后端 404，页面不显示这一行。
  */
 import { queryOptions } from "@tanstack/react-query";
-import { type InsightFilter, type InsightRange, getInsight, getOverviewBrief, type InsightScope } from "@/api/insight";
+import { type InsightFilter, type InsightRange, getIncidentsInsight, getInsight, getOverviewBrief, type InsightScope } from "@/api/insight";
 import { insightKeys } from "./keys";
 import type { TimeRangeParams } from "@/lib/time-range";
 import { REFRESH } from "./refresh";
@@ -47,11 +47,22 @@ export function sloDomainInsightQuery(clusterId: string, host: string, window: s
   });
 }
 
-/** 总览简报：和结论同一刷新档 */
-export function overviewBriefQuery(clusterId: string) {
+/** 事件页那句结论：与事件页的汇总同一个时区（进缓存键） */
+export function incidentsInsightQuery(clusterId: string, tz: string) {
   return queryOptions({
-    queryKey: insightKeys.brief(clusterId),
-    queryFn: ({ signal }) => getOverviewBrief(clusterId, signal),
+    queryKey: insightKeys.scope("incidents", clusterId, `@${tz}`),
+    queryFn: async ({ signal }) => (await getIncidentsInsight(clusterId, tz, signal)).data,
+    refetchInterval: REFRESH.slow,
+    staleTime: REFRESH.slow,
+    enabled: clusterId !== "",
+  });
+}
+
+/** 总览简报：和结论同一刷新档；tz 是看的人的设备时区（进缓存键） */
+export function overviewBriefQuery(clusterId: string, tz: string) {
+  return queryOptions({
+    queryKey: [...insightKeys.brief(clusterId), tz] as const,
+    queryFn: ({ signal }) => getOverviewBrief(clusterId, tz, signal),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "",

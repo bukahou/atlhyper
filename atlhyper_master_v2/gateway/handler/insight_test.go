@@ -185,3 +185,18 @@ func TestInsight_LogsDefaultWindowSameAsHistogram(t *testing.T) {
 		t.Errorf("别的页不变：%v", defaultWindowFor(insight.ScopeTraces))
 	}
 }
+
+// 事件页那句带看的人的时区（与事件页的汇总同一个 tz）：交给规则；不是 IANA 名时 400
+func TestInsight_ViewerZone(t *testing.T) {
+	b := &fakeBuilder{out: &model.Insight{Scope: "incidents", Tone: model.ToneOK, Headline: model.NewPhrase("incidents.quiet_week", nil)}}
+	rec := httptest.NewRecorder()
+	NewInsightHandler(b, nil).ForScope("incidents")(rec, httptest.NewRequest(http.MethodGet, "/api/v2/insights/incidents?cluster_id=c1&tz=Asia/Tokyo", nil))
+	if rec.Code != http.StatusOK || b.got.Loc == nil || b.got.Loc.String() != "Asia/Tokyo" {
+		t.Fatalf("%d %v", rec.Code, b.got.Loc)
+	}
+	rec = httptest.NewRecorder()
+	NewInsightHandler(b, nil).ForScope("incidents")(rec, httptest.NewRequest(http.MethodGet, "/api/v2/insights/incidents?cluster_id=c1&tz=Local", nil))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("服务器本地时区不收：%d", rec.Code)
+	}
+}
