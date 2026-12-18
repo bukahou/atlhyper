@@ -161,8 +161,10 @@ type ErrorStepCounts struct {
 
 // ErrorGroupList GET /api/v2/errors
 type ErrorGroupList struct {
-	From        string            `json:"from"`
-	To          string            `json:"to"`
+	From string `json:"from"`
+	To   string `json:"to"`
+	// Window 请求的这段时间（写「最近 N」用）；From / To 是分桶对齐后的起止，起点可能早出不到一个桶
+	Window      DataWindow        `json:"window"`
 	StepSeconds int               `json:"stepSeconds"`
 	Rules       ErrorGroupRules   `json:"rules"`
 	Summary     ErrorGroupSummary `json:"summary"`

@@ -6347,6 +6347,8 @@ export interface components {
             old: number[];
         };
         ErrorGroupList: {
+            /** @description 请求的这段时间（写「最近 N」用）；from / to 是分桶对齐后的起止，起点可能早出不到一个桶 */
+            window: components["schemas"]["DataWindow"];
             /** @description 环境筛选的选项：这段时间出过错的各环境与种数（空串 = 未标环境；不受环境筛选影响）。页面只在两个以上时出筛选 */
             environments: {
                 name: string;

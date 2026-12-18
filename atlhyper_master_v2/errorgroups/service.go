@@ -249,7 +249,7 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 	}
 	requests := requestsOf(res)
 	out := &model.ErrorGroupList{
-		From: stamp(res.From), To: stamp(res.To), StepSeconds: res.StepSeconds, Rules: rules,
+		From: stamp(res.From), To: stamp(res.To), Window: model.WindowBetween(q.From, q.To), StepSeconds: res.StepSeconds, Rules: rules,
 		Items: []model.ErrorGroupItem{}, Truncated: res.Truncated, ContentHidden: !q.CanReadContent,
 	}
 	envKinds := map[string]int{}
