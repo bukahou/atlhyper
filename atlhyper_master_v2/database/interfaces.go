@@ -344,7 +344,8 @@ type AIOpsIncidentRepository interface {
 	Resolve(ctx context.Context, id string, resolvedAt time.Time, reason string) error
 	UpdateRootCause(ctx context.Context, id, rootCause string) error
 	UpdatePeakRisk(ctx context.Context, id string, peakRisk float64) error
-	// RecordRecurrence 复发：复发次数加一、状态改成 state、写入一条复发时间线，同一个事务（要么都成、要么都不成）
+	// RecordRecurrence 复发：复发次数加一、状态改成 state、写入一条复发时间线，同一个事务（要么都成、要么都不成）。
+	// 每一步看影响行数：事件不存在或已关闭（不被迟到的复发重开）时 ErrRecurrenceNotApplied，时间线没写上时 ErrRecurrenceTimelineNotWritten，都整笔回滚
 	RecordRecurrence(ctx context.Context, id, state string, entry *AIOpsIncidentTimeline) error
 	List(ctx context.Context, opts AIOpsIncidentQueryOpts) ([]*AIOpsIncident, error)
 	Count(ctx context.Context, opts AIOpsIncidentQueryOpts) (int, error)
@@ -699,7 +700,8 @@ type AIOpsIncidentDialect interface {
 	Resolve(id string, resolvedAt time.Time, reason string) (string, []any)
 	UpdateRootCause(id, rootCause string) (string, []any)
 	UpdatePeakRisk(id string, peakRisk float64) (string, []any)
-	IncrementRecurrence(id string) (string, []any)
+	// Recur 还没关闭的事件复发：次数加一、状态改成 state（一条语句）；不存在或已关闭时影响 0 行
+	Recur(id, state string) (string, []any)
 	InsertEntity(entity *AIOpsIncidentEntity) (string, []any)
 	SelectEntities(incidentID string) (string, []any)
 	InsertTimeline(entry *AIOpsIncidentTimeline) (string, []any)

@@ -114,8 +114,10 @@ func (d *aIOpsIncidentDialect) UpdatePeakRisk(id string, peakRisk float64) (stri
 	return `UPDATE aiops_incidents SET peak_risk = MAX(peak_risk, ?) WHERE id = ?`, []any{peakRisk, id}
 }
 
-func (d *aIOpsIncidentDialect) IncrementRecurrence(id string) (string, []any) {
-	return `UPDATE aiops_incidents SET recurrence = recurrence + 1 WHERE id = ?`, []any{id}
+// Recur 已关闭（stable，有结束时间）的不动：迟到的复发不把关闭了的事件重开
+func (d *aIOpsIncidentDialect) Recur(id, state string) (string, []any) {
+	return `UPDATE aiops_incidents SET recurrence = recurrence + 1, state = ?
+		WHERE id = ? AND state <> 'stable' AND resolved_at IS NULL`, []any{state, id}
 }
 
 func (d *aIOpsIncidentDialect) InsertEntity(entity *database.AIOpsIncidentEntity) (string, []any) {
