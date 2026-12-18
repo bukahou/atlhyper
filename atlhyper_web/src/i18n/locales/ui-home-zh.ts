@@ -25,7 +25,7 @@ export const homeZh = {
   services: { title: "服务", aside: "{n} 个 · 全部 →", asideTop: "前 {shown} 个，共 {n} 个 · 全部 →", empty: "{window}没有服务的链路数据。" },
   ingress: { title: "对外入口", aside: "{n} 个 · SLO →", empty: "还没有入口的 SLO 数据。", quiet: "另有 {n} 个入口在目标窗口里没有请求 →", window: "达标按目标窗口（{target}）· 色带{bars}" },
   nodes: { title: "节点", aside: "{n} 个 · 基础设施 →", cpu: "CPU", mem: "内存", disk: "磁盘", temp: "CPU {n} °C", pods: "{n} 个 Pod", empty: "还没有节点指标。" },
-  logs: { title: "日志", aside: "日志 →", total: "{window} {n} 条", errors: "其中错误 {n} 条", chart: "柱图{window}", topError: "出现最多的错误 · {service} · {n} 次", noErrors: "{window}没有错误。", empty: "最近没有日志。" },
+  logs: { title: "日志", aside: "日志 →", total: "{window} {n} 条", errors: "其中错误 {n} 条", chart: "柱图{window}", topError: "{window}出现最多的错误 · {service} · {n} 次", noErrors: "{window}没有错误。", empty: "最近没有日志。" },
   incidents: { title: "事件", aside: "全部 →", empty: "最近没有事件。", ongoing: "已持续 {d}", recovered: "持续 {d} 后恢复", window: "不限时间，最近出过问题的 {n} 起" },
   changes: { title: "最近的变更", aside: "全部 →", asideCount: "{window} {n} 条 · 全部 →", empty: "{window}没有变更。" },
 };
