@@ -294,7 +294,7 @@ export const incidentsZh = {
     failed: "操作失败，请稍后重试",
     // 自动执行要齐的几项（码由后端给）：待批准时标出现在缺的，批准后写批准时缺的
     gaps: {
-      need: { fresh_data: "目标数据是新的", incident_open: "事件仍需处理", evidence: "调查有依据（有证实的判断、把握不低）", latest_report: "调查是最新的", authorized: "仍在「自己动手」档与白名单里" } as Record<string, string>,
+      need: { fresh_data: "目标数据是新的", sequenced_agent: "集群的快照带序号（Agent 不是旧版本）", incident_open: "事件仍需处理", evidence: "调查有依据（有证实的判断、把握不低）", latest_report: "调查是最新的", authorized: "仍在「自己动手」档与白名单里" } as Record<string, string>,
       unverified: "{need}（核对不了）",
       sep: "、",
       proposed: "自动执行要的几项现在缺：{list}。AtlHyper 不会自己执行；人批准照常执行，批准时会记下缺了什么。",

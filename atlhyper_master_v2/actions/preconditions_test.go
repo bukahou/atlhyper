@@ -26,13 +26,15 @@ func scaleAllowlist() PlanPolicy {
 	}}
 }
 
-// autoReady 自动执行要的几项都齐：policy 生效；报告 7（inc-1 的深度分析）有依据、是最新的；快照是这一刻取的、HPA 一类采到了（没有 HPA）
+// autoReady 自动执行要的几项都齐：policy 生效；报告 7（inc-1 的深度分析）有依据、是最新的；快照是这一刻取的、HPA 一类采到了（没有 HPA）、
+// 来自带序号的 Agent
 func (h *harness) autoReady(policy PlanPolicy) *fakeReports {
 	h.policy.p = policy
 	reports := &fakeReports{byIncident: map[string][]int64{"inc-1": {7}}, findings: map[int64]string{7: goodFindings}}
 	h.svc.SetIncidentRouting(IncidentRouting{Reports: reports})
 	h.snaps.mu.Lock()
 	h.snaps.snap.FetchedAt = h.clock
+	h.snaps.snap.AgentRunID, h.snaps.snap.SnapshotSeq = "run-a", 7
 	if h.snaps.snap.HPAs == nil {
 		h.snaps.snap.HPAs = []cluster.HorizontalPodAutoscaler{}
 	}
@@ -104,6 +106,8 @@ func TestAuto_EachMissingNeedHolds(t *testing.T) {
 			h.snaps.snap.StaleKinds = []cluster.StaleKind{{Kind: cluster.StaleKindDeployments}}
 		}, "fresh_data"},
 		{"调副本而 HPA 一类没采到", scaleChange(3), func(h *harness, _ *fakeReports) { h.snaps.snap.HPAs = nil }, "fresh_data"},
+		{"快照不带序号（旧版 Agent）", scaleChange(3), func(h *harness, _ *fakeReports) { h.snaps.snap.AgentRunID, h.snaps.snap.SnapshotSeq = "", 0 }, "sequenced_agent"},
+		{"重启也要快照带序号", restartChange(), func(h *harness, _ *fakeReports) { h.snaps.snap.AgentRunID, h.snaps.snap.SnapshotSeq = "", 0 }, "sequenced_agent"},
 		{"事件进了恢复观察", scaleChange(3), func(h *harness, _ *fakeReports) { h.incidents.states = map[string]string{"inc-1": "recovery"} }, "incident_open"},
 		{"把握 0.1", scaleChange(3), func(_ *harness, r *fakeReports) {
 			r.findings[7] = `{"summary":"s","rootCause":{"statement":"没有负载证据"},"confirmed":[{"statement":"x","basis":"y"}],"ruledOut":[],"open":[],"confidence":0.1}`

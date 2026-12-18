@@ -10734,8 +10734,8 @@ components:
       properties:
         need:
           type: string
-          enum: [fresh_data, incident_open, evidence, latest_report, authorized]
-          description: fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
+          enum: [fresh_data, sequenced_agent, incident_open, evidence, latest_report, authorized]
+          description: fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；sequenced_agent 集群的快照带序号（不带序号的旧版 Agent 晚到的旧快照会盖掉新的）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
         unverified:
           type: boolean
           description: 核对不了（读不到、读库出错），按缺算

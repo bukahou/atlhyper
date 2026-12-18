@@ -20,18 +20,22 @@ const (
 	PlanNeedLatestReport = "latest_report"
 	// PlanNeedAuthorized 执行那一刻档位仍是「自己动手」、白名单仍含这一类（只对自动执行核对）
 	PlanNeedAuthorized = "authorized"
+	// PlanNeedSequencedAgent 集群的快照带序号（Agent 是能排出先后的版本）：不带序号的旧版 Agent 晚到的旧快照会盖掉新的，
+	// 判断据以下结论的数据可能是旧的
+	PlanNeedSequencedAgent = "sequenced_agent"
 )
 
 // PlanNeeds 全部几项（规格的枚举与页面的说法按它）
-var PlanNeeds = []string{PlanNeedFreshData, PlanNeedIncidentOpen, PlanNeedEvidence, PlanNeedLatestReport, PlanNeedAuthorized}
+var PlanNeeds = []string{PlanNeedFreshData, PlanNeedSequencedAgent, PlanNeedIncidentOpen, PlanNeedEvidence, PlanNeedLatestReport, PlanNeedAuthorized}
 
 // planNeedLabels 几项的叫法（给模型的时间线文字用；页面按码取中日文）
 var planNeedLabels = map[string]string{
-	PlanNeedFreshData:    "目标数据是新的",
-	PlanNeedIncidentOpen: "事件仍需处理",
-	PlanNeedEvidence:     "调查有依据",
-	PlanNeedLatestReport: "调查是最新的",
-	PlanNeedAuthorized:   "仍在自己动手档与白名单里",
+	PlanNeedFreshData:      "目标数据是新的",
+	PlanNeedIncidentOpen:   "事件仍需处理",
+	PlanNeedEvidence:       "调查有依据",
+	PlanNeedLatestReport:   "调查是最新的",
+	PlanNeedAuthorized:     "仍在自己动手档与白名单里",
+	PlanNeedSequencedAgent: "集群的快照带序号（Agent 不是旧版本）",
 }
 
 // PlanNeedGapsText 缺的几项写成一句（给模型看）：「目标数据是新的、调查有依据（核对不了）」

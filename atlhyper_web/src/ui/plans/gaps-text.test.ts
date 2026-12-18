@@ -29,4 +29,8 @@ describe("方案缺项的说法", () => {
     expect(timelineGapsText("plan_approved", gap, ja)).toBe("承認時に不足：調査が最新（通常どおり実行）");
     expect(timelineGapsText("plan_approved", [], zh)).toBe("");
   });
+  it("旧版 Agent 所在集群的缺项有中日文", () => {
+    expect(gapsList([{ need: "sequenced_agent", unverified: false }], zh)).toContain("序号");
+    expect(gapsList([{ need: "sequenced_agent", unverified: false }], ja)).toContain("連番");
+  });
 });
