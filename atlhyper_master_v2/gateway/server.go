@@ -19,6 +19,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/profiles"
+	"AtlHyper/atlhyper_master_v2/telemetry"
 	"context"
 	"fmt"
 	"net/http"
@@ -103,6 +104,10 @@ type Config struct {
 	ConversationRetention time.Duration
 }
 
+// untracedPaths 网关不记段的路径：存活 / 就绪探针（每几秒一次、没有信息量）；AI 对话（流式响应，一次几十秒到几分钟，
+// 记成段会让延迟统计只剩它）
+var untracedPaths = []string{"/health", "/api/v2/ai/chat"}
+
 // NewServer 创建 Server
 func NewServer(cfg Config) *Server {
 	return &Server{
@@ -162,7 +167,7 @@ func (s *Server) Start() error {
 
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),
-		Handler:           router.Handler(),
+		Handler:           telemetry.HTTPServer(router.Handler(), untracedPaths...),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		// 普通接口的写超时；AI 对话的流式响应在处理器里逐块续期，不受它截断

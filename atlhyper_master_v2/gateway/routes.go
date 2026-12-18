@@ -22,6 +22,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/profiles"
+	"AtlHyper/atlhyper_master_v2/telemetry"
 	"context"
 	"net/http"
 	"time"
@@ -683,7 +684,7 @@ func (r *Router) routeAudited(method string, p perm, path, action, resource stri
 // handle 以「方法 路径」模式注册（Go 1.22 起的 ServeMux 语法），并登记路由声明
 func (r *Router) handle(spec routeSpec, h http.HandlerFunc) {
 	r.specs = append(r.specs, spec)
-	r.mux.HandleFunc(spec.method+" "+spec.path, h)
+	r.mux.HandleFunc(spec.method+" "+spec.path, telemetry.Route(spec.path, h))
 }
 
 // audit 创建审计中间件
