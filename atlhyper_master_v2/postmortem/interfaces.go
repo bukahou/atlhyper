@@ -43,9 +43,9 @@ type Drafter interface {
 	DraftPostmortem(ctx context.Context, incidentID string, times model.PostmortemTimes, by *toolbase.Actor) (*model.DraftedPostmortem, error)
 }
 
-// LevelSource 现在的档位（0 档不自动起草）
+// LevelSource 现在这一档 AtlHyper 能不能自己调模型（档位服务满足；0 档不自动起草）
 type LevelSource interface {
-	GetAutonomy(ctx context.Context) (*model.AIAutonomy, error)
+	AutoModelCallsAllowed(ctx context.Context) (bool, error)
 }
 
 // ReportLister 一起事件的 AI 报告（database.AIReportRepository 满足）：判草稿起草之后有没有新的调查结论

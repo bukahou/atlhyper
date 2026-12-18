@@ -341,6 +341,9 @@ func (bt *backgroundTrigger) waitSummaries() { bt.summaryWG.Wait() }
 // summaryAllowed 这次能不能做后台分析：预算配置里的最低严重度 + 能不能调（跨日 / 跨月清零在 budget.Ledger 里；防止自动触发导致成本失控）。
 // 能不能调与人点的调查同一处判断（额度用完而备用提供商可用时照常查）；严重度够、额度用完又没有可用备用的在时间线记一条（budget_skip.go）
 func (bt *backgroundTrigger) summaryAllowed(evt triggerEvent) bool {
+	if !bt.enricher.autoModelAllowed(bt.lifetime(), evt.IncidentID) {
+		return false
+	}
 	if bt.budgets != nil {
 		current, err := bt.budgets.Current(bt.lifetime(), "background")
 		if err != nil {
@@ -373,6 +376,10 @@ func (bt *backgroundTrigger) runSummary(evt triggerEvent) bool {
 	ctx, cancel := context.WithTimeout(bt.lifetime(), 2*time.Minute)
 	defer cancel()
 
+	// 摘要可能排过队：调模型之前再看一次档位（这期间改成 0 档的不再做，按没做成计）
+	if !bt.enricher.autoModelAllowed(ctx, evt.IncidentID) {
+		return false
+	}
 	log.Info("后台自动分析触发", "incident", evt.IncidentID, "trigger", evt.Trigger)
 
 	startedAt := time.Now()
@@ -429,7 +436,7 @@ func (bt *backgroundTrigger) maybeTriggerAnalysisAs(evt triggerEvent, trigger st
 
 // maybeTriggerAnalysisReq 同上，带出时发 req
 func (bt *backgroundTrigger) maybeTriggerAnalysisReq(evt triggerEvent, req AnalysisRequest) bool {
-	if bt.budgets == nil {
+	if bt.budgets == nil || !bt.enricher.autoModelAllowed(bt.lifetime(), evt.IncidentID) {
 		return false
 	}
 

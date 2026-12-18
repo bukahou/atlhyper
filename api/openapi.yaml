@@ -16922,13 +16922,28 @@ components:
     AIAutonomy:
       type: object
       additionalProperties: false
-      required: [level, triggerMode, levelWhenManual, levelWhenAuto, allowlist, allowedChanges, allowedTargets, limits, updatedAt, updatedBy]
+      required: [level, levels, triggerMode, levelWhenManual, levelWhenAuto, allowlist, allowedChanges, allowedTargets, limits, updatedAt, updatedBy]
       properties:
         level:
           type: integer
           minimum: 0
           maximum: 3
           description: 0 只看 / 1 调查 / 2 批准后动手 / 3 白名单里的自己动手
+        levels:
+          type: array
+          description: 全部档位（从低到高）与各自怎么用模型；设置页按它列，说法按 modelUse 的码取
+          items:
+            type: object
+            additionalProperties: false
+            required: [level, modelUse]
+            properties:
+              level:
+                type: integer
+                enum: [0, 1, 2, 3]
+              modelUse:
+                type: string
+                enum: [on_request, automatic]
+                description: on_request = 只监看，不自动调用模型（人提问、点调查、点起草时才调）；automatic = 按触发设置自动调用模型
         triggerMode:
           type: string
           enum: [manual, auto, schedule]

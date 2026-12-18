@@ -49,7 +49,7 @@ func (s *AutonomyService) GetAutonomy(ctx context.Context) (*model.AIAutonomy, e
 	if err != nil {
 		return nil, err
 	}
-	out := &model.AIAutonomy{TriggerMode: mode, Allowlist: []model.AutonomyRule{}, AllowedChanges: model.AutonomyChanges, AllowedTargets: model.AutonomyTargetsNow(), Limits: s.limits, UpdatedBy: row.UpdatedBy}
+	out := &model.AIAutonomy{TriggerMode: mode, Levels: model.AutonomyLevelViews(), Allowlist: []model.AutonomyRule{}, AllowedChanges: model.AutonomyChanges, AllowedTargets: model.AutonomyTargetsNow(), Limits: s.limits, UpdatedBy: row.UpdatedBy}
 	if err := json.Unmarshal([]byte(row.AllowlistJSON), &out.Allowlist); err != nil {
 		return nil, fmt.Errorf("白名单: %w", err)
 	}
@@ -121,6 +121,16 @@ func (s *AutonomyService) triggerMode(ctx context.Context) (string, error) {
 		return triggerAuto, nil // 与后台触发的缺省一致
 	}
 	return b.AutoTriggerMode, nil
+}
+
+// AutoModelCallsAllowed 现在这一档 AtlHyper 能不能自己调模型（model.HandlingAt）：自动摘要、自动调查、组员加入后的重查、
+// 自动起草复盘都在调模型之前问它；读不到档位时返回错误（调用方按不能处理）
+func (s *AutonomyService) AutoModelCallsAllowed(ctx context.Context) (bool, error) {
+	a, err := s.GetAutonomy(ctx)
+	if err != nil {
+		return false, err
+	}
+	return model.HandlingAt(a.Level).AutoModelCalls, nil
 }
 
 // PlanPolicy 见 PolicySource：档位由触发方式与存储的两个开关推出

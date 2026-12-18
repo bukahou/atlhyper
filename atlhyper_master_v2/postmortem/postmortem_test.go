@@ -66,8 +66,8 @@ func (f *fakeDrafter) DraftPostmortem(_ context.Context, _ string, times model.P
 
 type fakeLevel struct{ level int }
 
-func (f fakeLevel) GetAutonomy(context.Context) (*model.AIAutonomy, error) {
-	return &model.AIAutonomy{Level: f.level}, nil
+func (f fakeLevel) AutoModelCallsAllowed(context.Context) (bool, error) {
+	return model.HandlingAt(f.level).AutoModelCalls, nil
 }
 
 func detail(state aiops.EntityState, sev string) *aiops.IncidentDetail {

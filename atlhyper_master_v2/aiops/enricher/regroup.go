@@ -70,6 +70,9 @@ func (e *Enricher) reinvestigateOnRegroup(groupID string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), recordTimeout)
 	defer cancel()
+	if !e.autoModelAllowed(ctx, groupID) {
+		return // 0 档：不占「这一组已重查过」，回到 1 档以上后组员再加入时照常重查
+	}
 	reports, err := e.reportRepo.ListByIncident(ctx, groupID)
 	if err != nil {
 		log.Warn("读代表的调查报告失败，这次不自动重查", "group", groupID, "err", err)

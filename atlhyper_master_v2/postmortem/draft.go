@@ -70,15 +70,23 @@ func (s *Service) onRecovered(incidentID string) {
 		log.Info("归到源头下的事件不自动起草复盘，复盘见源头", "incident", incidentID, "root", d.RootIncidentID)
 		return
 	}
-	a, err := s.level.GetAutonomy(ctx)
-	if err != nil {
-		log.Warn("读档位失败，不自动起草复盘", "incident", incidentID, "err", err)
-		return
-	}
-	if a.Level < model.AutonomyInvestigate {
+	if !s.autoDraftAllowed(ctx, incidentID) {
 		return // 0 档：只给四个时间和时间线，正文由人写
 	}
 	s.startDraft(incidentID, nil) // 自动起草：AtlHyper 自己
+}
+
+// autoDraftAllowed 现在这一档能不能自动起草（调模型）；读不到档位时不起草
+func (s *Service) autoDraftAllowed(ctx context.Context, incidentID string) bool {
+	if s.level == nil {
+		return false
+	}
+	ok, err := s.level.AutoModelCallsAllowed(ctx)
+	if err != nil {
+		log.Warn("读档位失败，不自动起草复盘", "incident", incidentID, "err", err)
+		return false
+	}
+	return ok
 }
 
 // startDraft 在后台起草；同一起事件已在起草时返回 false。by 为 nil = 自动起草
@@ -127,6 +135,11 @@ func (s *Service) draft(incidentID, before string, by *toolbase.Actor) error {
 	times, err := s.times(ctx, d)
 	if err != nil {
 		return err
+	}
+	// 自动起草可能排过队：调模型之前再看一次档位（这期间改成 0 档的不再起草）
+	if by == nil && !s.autoDraftAllowed(ctx, incidentID) {
+		log.Info("档位已改成只看，不再自动起草复盘", "incident", incidentID)
+		return nil
 	}
 	got, derr := s.drafter.DraftPostmortem(ctx, incidentID, times, by)
 	// 起草可能花几分钟：存之前重读一次。这期间人确认了、标了「不需要」、或改了正文的（状态与正文和起草前不一样），新稿一律不覆盖。
