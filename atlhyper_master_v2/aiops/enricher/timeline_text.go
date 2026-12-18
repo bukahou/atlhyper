@@ -68,6 +68,9 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipLinked {
 			return fmt.Sprintf("这一起按依赖路径归到源头 %s 下，没有另外自动调查：调查与复盘见源头", it.Skip.RootIncidentID)
 		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipWeakSignal {
+			return "开立时只有一个弱信号（低流量服务的一次失败这一类），开立时没有自动调查；升级时照常自动调查"
+		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipTestTool {
 			return "按设置这一起不自动调查（可以手动调查）"
 		}

@@ -111,6 +111,8 @@ type triggerEvent struct {
 	Recurrence int
 	// FromSeverity TriggerSeverityRaised：升档之前的那一档（判断是不是第一次够到深度分析的门槛）
 	FromSeverity string
+	// WeakOpening TriggerIncidentCreated：开立时只有一个弱信号撑着（aiops.IncidentTransition.WeakOpening），这次不自动调查
+	WeakOpening bool
 }
 
 // newBackgroundTrigger 创建后台触发器
@@ -271,6 +273,11 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 		if bt.noteSkipOnce(evt.IncidentID, aiops.InvestigationSkipLinked, now) {
 			bt.enricher.skipLinked(bt.lifetime(), evt.IncidentID, root)
 		}
+		return
+	}
+
+	// 开立时只有一个弱信号的：开立这次不自动调查（weak_signal_gate.go）
+	if bt.skipWeakOpening(evt, now) {
 		return
 	}
 

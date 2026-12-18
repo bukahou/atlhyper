@@ -283,6 +283,9 @@ func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTran
 	if transition.Problem == nil {
 		transition.Problem = incident.ProblemOf(risk) // 通知标题写「什么问题」：与事件页的主证据同一个判断
 	}
+	if transition.Kind == aiops.TransitionCreated && risk != nil {
+		transition.WeakOpening = risk.OnlyOneWeakSignal()
+	}
 	e.incidentStore.AfterPendingWrites(ctx, "发出事件变化 "+string(transition.Kind)+" "+transition.IncidentID, func() {
 		e.publishTransition(transition)
 	})

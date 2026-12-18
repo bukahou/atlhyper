@@ -518,6 +518,8 @@ type IncidentTransition struct {
 	Detector *DetectorTrigger
 	// Problem 这一轮风险说明的是什么问题（与事件页的主证据同一个判断）；引擎发给订阅者前按主体风险补上，关闭类为 nil
 	Problem *IncidentProblem
+	// WeakOpening 建事件：开立时只有一个弱信号撑着（SubjectRisk.OnlyOneWeakSignal），开立时不自动调查；其余变化为 false
+	WeakOpening bool
 	// ClearedAt 进入恢复观察：风险最后一次降到清除门槛以下、一直保持到这次变化的那一刻（对象删除的为开始不在的那一刻，
 	// 告警条件为回到线内的那一刻）；其余为零
 	ClearedAt time.Time
@@ -982,6 +984,8 @@ const (
 	InvestigationSkipSameTrigger = "same_trigger"
 	// InvestigationSkipLinked 这一起按依赖路径归到了源头（RootIncidentID）下：调查与复盘见源头，不另外自动调查（人可以手动调查）
 	InvestigationSkipLinked = "linked"
+	// InvestigationSkipWeakSignal 开立时只有一个弱信号（低流量服务的一次失败这一类）：开立时不自动调查，升级时照常查（人可以手动调查）
+	InvestigationSkipWeakSignal = "weak_signal"
 )
 
 // InvestigationSkip 复发时没有重新自动调查那一条：为什么、上次自动调查在几点、当时的间隔与上限（结构化，读回时不解析文字）

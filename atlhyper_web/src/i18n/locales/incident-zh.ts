@@ -192,6 +192,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     budget: "额度用完了，「{role}」没有自动做（{period}的{limit}上限，{time} 恢复；恢复后不会自动补查）",
     same_trigger: "这次{trigger}没有再自动调查：同一种触发 {after}内刚自动调查过（上次在 {time}）",
     linked: "这一起按依赖路径归到了源头下，没有另外自动调查：调查与复盘见源头那一起",
+    weak_signal: "这一起开立时没有自动调查：只有一个弱信号（低流量服务的一次失败这一类），升级时再自动查；可以手动调查",
   },
   timelineSkipTriggers: { incident_created: "开立", state_escalated: "升级", severity_raised: "严重度升档" },
   budgetSkipPeriods: { daily: "每天", monthly: "每月" },

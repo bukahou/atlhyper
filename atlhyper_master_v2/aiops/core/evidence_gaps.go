@@ -159,6 +159,7 @@ func (ev *roundEvidence) attach(subjectRisks map[string]*aiops.SubjectRisk, subj
 			lowBySubject[key] = &aiops.LowTrafficEvidence{}
 		}
 		lowBySubject[key].NewFailure = lowBySubject[key].NewFailure || newFailure
+		lowBySubject[key].Signals++
 	}
 	for key, sr := range subjectRisks {
 		if sr == nil {
