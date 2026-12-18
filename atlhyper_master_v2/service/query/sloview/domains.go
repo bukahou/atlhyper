@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"sort"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -307,20 +306,4 @@ func ServiceLatencyTarget(routes []cluster.HostRoute, targets []model.SLOTargetR
 		}
 	}
 	return host, p95Ms, ok
-}
-
-// keysByRequests 域名下的后端，按 ingress（目标窗口）里的请求数从多到少（一样多按名字）
-func keysByRequests(services []model.ServiceSLO, ingress map[string]slomodel.IngressSLO) []string {
-	keys := make([]string, 0, len(services))
-	for _, s := range services {
-		keys = append(keys, s.ServiceKey)
-	}
-	sort.Slice(keys, func(i, j int) bool {
-		a, b := ingress[keys[i]].TotalRequests, ingress[keys[j]].TotalRequests
-		if a != b {
-			return a > b
-		}
-		return keys[i] < keys[j]
-	})
-	return keys
 }

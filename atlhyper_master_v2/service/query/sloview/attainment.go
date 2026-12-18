@@ -3,6 +3,7 @@ package sloview
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -117,16 +118,17 @@ func assessDomain(host string, tls bool, services []model.ServiceSLO, target *mo
 		s.TargetSummary = ingressToSLOMetrics(ing)
 		s.Status = slo.DetermineStatus(s.TargetSummary.Availability, target.Availability, s.TargetSummary.P95Latency, target.P95Latency)
 		s.ErrorBudget = budgetLeft(s.TargetSummary, target)
-		s.Budget = buildBudget(otel, s.ServiceKey, s.TargetSummary, target)
+		s.Budget = buildBudget(otel, []string{s.ServiceKey}, s.TargetSummary, target)
 		d.Status = worseStatus(d.Status, s.Status)
 	}
 	if merged := mergeIngress(items); merged != nil {
 		d.TargetSummary = merged
 		d.ErrorBudgetRemaining = budgetLeft(merged, target)
-		// 燃烧率取目标窗口里请求最多的那个后端（按请求数、再按名字排，结果固定）。域名级窗口聚合要 Agent 侧支持
-		if keys := keysByRequests(d.Services, win); len(keys) > 0 {
-			d.Budget = buildBudget(otel, keys[0], merged, target)
+		keys := make([]string, 0, len(d.Services))
+		for _, s := range d.Services {
+			keys = append(keys, s.ServiceKey)
 		}
+		d.Budget = buildBudget(otel, keys, merged, target)
 	}
 	return d
 }
@@ -147,13 +149,13 @@ func worseStatus(a, b string) string {
 	return a
 }
 
-// buildBudget 组装错误预算（按目标窗口的读数 cur）与多窗口燃烧率。
+// buildBudget 组装错误预算（按目标窗口的读数 cur）与多窗口燃烧率；keys 是合起来算的后端（入口传它背后的全部后端，单个后端传自己）。
 //
 // 每个窗口的错误率取自 Agent 预聚合的同名窗口 —— Master 不连 ClickHouse，
 // 窗口数据必须由 Agent 提供。缺某个窗口时那一档不出现，而不是填 0
 // （填 0 会让"没数据"看起来像"很健康"）。
 // 多久用完：剩余按目标窗口，燃烧率取不长于目标窗口的最长一档（短窗口的尖刺不代表趋势）；那一档没采到时不给
-func buildBudget(otel *cluster.OTelSnapshot, serviceKey string, cur *model.SLOMetrics, target *model.SLOTargetSpec) *model.SLOBudget {
+func buildBudget(otel *cluster.OTelSnapshot, keys []string, cur *model.SLOMetrics, target *model.SLOTargetSpec) *model.SLOBudget {
 	if cur == nil || target == nil {
 		return nil
 	}
@@ -166,26 +168,38 @@ func buildBudget(otel *cluster.OTelSnapshot, serviceKey string, cur *model.SLOMe
 	etaWindow, etaOK := slo.ExhaustWindow(target.WindowDays)
 	if otel != nil && otel.SLOWindows != nil {
 		for _, w := range slo.BurnRateWindows {
-			win, ok := otel.SLOWindows[w]
-			if !ok || win == nil {
+			errorRate, ok := windowErrorRate(otel.SLOWindows[w], keys)
+			if !ok {
 				continue
 			}
-			for _, ing := range win.Current {
-				if ing.ServiceKey != serviceKey {
-					continue
+			rate := slo.BuildBurnRateWindow(w, errorRate, target.Availability)
+			out.BurnRates = append(out.BurnRates, rate)
+			if etaOK && w == etaWindow {
+				if hours, ok := slo.EstimateExhaustHours(out.RemainingPct, rate.Rate, target.WindowDays); ok {
+					out.ExhaustHours = &hours
 				}
-				rate := slo.BuildBurnRateWindow(w, ing.ErrorRate, target.Availability)
-				out.BurnRates = append(out.BurnRates, rate)
-				if etaOK && w == etaWindow {
-					if hours, ok := slo.EstimateExhaustHours(out.RemainingPct, rate.Rate, target.WindowDays); ok {
-						out.ExhaustHours = &hours
-					}
-				}
-				break
 			}
 		}
 	}
 	return out
+}
+
+// windowErrorRate 一档窗口里这几个后端合起来的错误率（百分数）：坏请求之和 ÷ 请求之和。
+// 按次数合并，几个后端流量差得再多也不会被请求最多的那个盖住；这几个后端这一档都没出现（或这一档没采到）时 ok = false
+func windowErrorRate(win *slomodel.SLOWindowData, keys []string) (errorRate float64, ok bool) {
+	if win == nil {
+		return 0, false
+	}
+	var total, bad int64
+	for _, ing := range win.Current {
+		if !slices.Contains(keys, ing.ServiceKey) {
+			continue
+		}
+		total += ing.TotalRequests
+		bad += ing.TotalErrors
+		ok = true
+	}
+	return slo.CalculateErrorRate(total, bad), ok
 }
 
 // targetWindows 快照里各档窗口按后端分好的入口数据（目标窗口一样的入口共用）
