@@ -97,7 +97,7 @@ func TestTracker_NodeEventsMatchByName(t *testing.T) {
 	}
 }
 
-// 每起最多 200 行：先到先记（按首次先后，留最早的）；到上限后已有的行照常更新、新的不再记。文字截到 1 KB，键按全文
+// 每起最多 200 行：先到先记（按首次先后，留最早的）；到上限后已有的行照常更新、新的不再记。文字截到 1 KB，类别按截断前的全文算
 func TestTracker_CapAndMessageCut(t *testing.T) {
 	tr := NewTracker()
 	var events []cluster.Event
@@ -141,5 +141,28 @@ func TestTracker_RecoveredNotRecorded(t *testing.T) {
 	ev.Count = 4
 	if rows := tr.Observe("c1", nil, []cluster.Event{ev}, testtools.List{}); len(rows) != 0 {
 		t.Fatalf("恢复之后不记：%+v", rows)
+	}
+}
+
+// 同一对象同一原因、只差生成名后缀的两条按消息类别并成一行（与 K8s 事件落库同一个 cluster.EventMessageClass），次数相加；
+// 对照：不同类别（状态码不同）仍各一行
+func TestTracker_MergedByMessageClass(t *testing.T) {
+	tr := NewTracker()
+	rs := Object{Kind: "ReplicaSet", Namespace: "shop", Name: "checkout-7d"}
+	a := k8sEvent("u1", "ReplicaSet", "shop", "checkout-7d", "Warning", "FailedCreate", `Error creating: pods "checkout-7d9f8c6b5d-x2k4p" is forbidden: exceeded quota`, 3, t0, t0.Add(time.Minute))
+	b := k8sEvent("u2", "ReplicaSet", "shop", "checkout-7d", "Warning", "FailedCreate", `Error creating: pods "checkout-7d9f8c6b5d-q8w7z" is forbidden: exceeded quota`, 2, t0.Add(time.Minute), t0.Add(2*time.Minute))
+	rows := tr.Observe("c1", group(rs), []cluster.Event{a, b}, testtools.List{})
+	if len(rows) != 1 || rows[0].Count != 5 || !rows[0].FirstAt.Equal(t0) || !rows[0].LastAt.Equal(t0.Add(2*time.Minute)) {
+		t.Fatalf("只差生成名后缀的两条并成一行、次数相加：%+v", rows)
+	}
+	if rows[0].MessageHash != cluster.EventMessageClass(a.Message) {
+		t.Errorf("去重键与 K8s 事件落库同一个类别：%q", rows[0].MessageHash)
+	}
+
+	tr2 := NewTracker()
+	c := k8sEvent("u3", "Pod", "shop", "checkout-7d-a", "Warning", "Unhealthy", "Liveness probe failed: HTTP probe failed with statuscode: 500", 1, t0, t0)
+	d := k8sEvent("u4", "Pod", "shop", "checkout-7d-a", "Warning", "Unhealthy", "Liveness probe failed: HTTP probe failed with statuscode: 503", 1, t0, t0)
+	if rows := tr2.Observe("c1", group(podA), []cluster.Event{c, d}, testtools.List{}); len(rows) != 2 {
+		t.Fatalf("不同类别各一行：%+v", rows)
 	}
 }

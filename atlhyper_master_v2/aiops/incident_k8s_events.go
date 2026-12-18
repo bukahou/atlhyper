@@ -10,7 +10,7 @@ const (
 	IncidentK8sEventMessageMax = 1024
 )
 
-// IncidentK8sEvent 一条记下的 K8s 事件（按对象、原因、文字去重）。FirstAt / LastAt / Count 是 K8s 事件自己记的
+// IncidentK8sEvent 一条记下的 K8s 事件（按对象、原因、消息类别去重，文字是先记下的那条）。FirstAt / LastAt / Count 是 K8s 事件自己记的
 type IncidentK8sEvent struct {
 	InvolvedKind string    `json:"involvedKind"`
 	Namespace    string    `json:"namespace"`

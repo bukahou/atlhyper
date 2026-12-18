@@ -9,7 +9,7 @@ import (
 // 事件成员的 K8s 事件（aiops_incident_k8s_events）
 const k8sEventCols = `incident_id, involved_kind, namespace, name, type, reason, message, message_hash, first_at, last_at, count`
 
-// UpsertK8sEvent 同一条（对象、原因、文字）一行：首次取早，最近与次数取大（次数是 K8s 记的累计数，不相加），类型取最近写的。
+// UpsertK8sEvent 同一条（对象、原因、消息类别）一行，文字留先记下的那条：首次取早，最近与次数取大（次数是 K8s 记的累计数，不相加），类型取最近写的。
 // 这起事件已有 limit 行、且这一条还没有时不插入；已有的照常更新
 func (d *aIOpsIncidentDialect) UpsertK8sEvent(ev *database.AIOpsIncidentK8sEvent, limit int) (string, []any) {
 	return `INSERT INTO aiops_incident_k8s_events (` + k8sEventCols + `) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?

@@ -1,15 +1,14 @@
 // Package k8sevents 开事件时把成员的 K8s 事件记下来：K8s 只保留约 1 小时，过期后快照里就没有了。
 //
 // 引擎在一起事件警告 / 事件中期间，每轮（只认这一轮真采到的 K8s 事件）从快照取成员对象（Pod、节点、工作负载及其 ReplicaSet）
-// 的全部 K8s 事件，按（对象、原因、文字）去重。首次 / 最近 / 次数取 K8s 事件自己记的：同一条在连续几轮快照里都在时
+// 的全部 K8s 事件，按（对象、原因、消息类别）去重（消息类别与 K8s 事件落库同一个 cluster.EventMessageClass：只差编号、
+// 生成名后缀这类会变的部分的几条并成一行，文字留先记下的那条）。首次 / 最近 / 次数取 K8s 事件自己记的：同一条在连续几轮快照里都在时
 // 次数不累加；同一个键有几条 K8s 事件（各自计数）时按各条最近一次见到的次数相加，过期了的那条也照算。
 // 每起最多 aiops.IncidentK8sEventsMax 行（先到先记，到上限后只更新已有的行），文字截到 aiops.IncidentK8sEventMessageMax 字节。
 // 来源命中测试工具名单前缀的不记（与 K8s 事件落库同一个判断 testtools.List.HasEventSource）
 package k8sevents
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"sort"
 	"sync"
 	"unicode/utf8"
@@ -80,11 +79,11 @@ func objectOf(e *cluster.Event) Object {
 	return o
 }
 
-// rowKey 去重键：对象、原因、文字（全文的哈希）
+// rowKey 去重键：对象、原因、消息类别
 type rowKey struct {
 	object Object
 	reason string
-	hash   string
+	class  string
 }
 
 // row 一行在内存里的样子：各条 K8s 事件（按 UID）最近一次见到的次数，与最近一次写进库的值
@@ -158,7 +157,7 @@ func (t *Tracker) Observe(clusterID string, groups []Group, events []cluster.Eve
 	for _, e := range picked {
 		o := objectOf(e)
 		full := e.Message
-		key := rowKey{object: o, reason: e.Reason, hash: hashOf(full)}
+		key := rowKey{object: o, reason: e.Reason, class: cluster.EventMessageClass(full)}
 		uid := e.UID
 		if uid == "" {
 			uid = e.Namespace + "/" + e.Name
@@ -172,7 +171,7 @@ func (t *Tracker) Observe(clusterID string, groups []Group, events []cluster.Eve
 				}
 				r = &row{counts: map[string]int64{}, written: database.AIOpsIncidentK8sEvent{
 					IncidentID: id, InvolvedKind: o.Kind, Namespace: o.Namespace, Name: o.Name, Reason: e.Reason,
-					Message: cut(full, aiops.IncidentK8sEventMessageMax), MessageHash: key.hash,
+					Message: cut(full, aiops.IncidentK8sEventMessageMax), MessageHash: key.class,
 				}}
 				st.rows[key] = r
 				changed[r] = true
@@ -209,12 +208,6 @@ func (t *Tracker) Observe(clusterID string, groups []Group, events []cluster.Eve
 		out = append(out, &saved)
 	}
 	return out
-}
-
-// hashOf 文字全文的哈希（去重键的一部分：截断后相同、全文不同的两条分开记）
-func hashOf(message string) string {
-	sum := sha256.Sum256([]byte(message))
-	return hex.EncodeToString(sum[:16])
 }
 
 // cut 截到最多 limit 字节，不切断一个字

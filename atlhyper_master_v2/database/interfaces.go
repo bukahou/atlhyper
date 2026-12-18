@@ -376,7 +376,7 @@ type AIOpsIncidentRepository interface {
 	ListImpactChecks(ctx context.Context, incidentID string) ([]string, error)
 	// ListActiveImpacts 某个集群里还在进行（警告 / 事件中）的事件的被连带对象
 	ListActiveImpacts(ctx context.Context, clusterID string) ([]*AIOpsIncidentImpact, error)
-	// UpsertK8sEvent 记一条事件成员的 K8s 事件（按对象、原因、文字去重）：没有就插入；有就首次取早、最近与次数取大。
+	// UpsertK8sEvent 记一条事件成员的 K8s 事件（按对象、原因、消息类别去重）：没有就插入；有就首次取早、最近与次数取大。
 	// 这起事件已有 limit 行时新的不插入（已有的照常更新）
 	UpsertK8sEvent(ctx context.Context, event *AIOpsIncidentK8sEvent, limit int) error
 	// ListK8sEvents 一起事件记下的 K8s 事件（按最近一次倒序）
