@@ -75,6 +75,7 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 			},
 		}),
 		recentIncidentsTool(d, listLimit),
+		incidentsOverviewTool(d),
 		incidentDetailTool(d),
 		toolkit.MustDefine(toolkit.Spec[entityDetailParams]{
 			Name: "get_entity_detail",

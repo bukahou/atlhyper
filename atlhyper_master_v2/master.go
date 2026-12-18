@@ -551,6 +551,8 @@ func NewMaster() (*Master, error) {
 		Nodes:     svc,
 		Services:  svc,
 		Incidents: svc,
+		// 事件页顶部的汇总：与页面同一个算法
+		IncidentsOverview: svc,
 		Plans:     planner,
 		Probes:    probeSvc,
 	}

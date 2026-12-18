@@ -1316,6 +1316,8 @@ type IncidentQueryOpts struct {
 	PostmortemPending            bool
 	PostmortemPendingStatuses    []string
 	PostmortemRequiredSeverities []string
+	// ExcludeSubjectNamespaces 主体在这些命名空间里的事件不算（列表与总数都不算）：给 AI 的事件先去掉测试工具名单再分页、计数
+	ExcludeSubjectNamespaces []string
 }
 
 // 事件列表的阶段筛选

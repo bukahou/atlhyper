@@ -175,6 +175,7 @@ func (s *Store) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) 
 		PostmortemPending:            opts.PostmortemPending,
 		PostmortemPendingStatuses:    opts.PostmortemPendingStatuses,
 		PostmortemRequiredSeverities: opts.PostmortemRequiredSeverities,
+		ExcludeSubjectNamespaces:     opts.ExcludeSubjectNamespaces,
 	}
 
 	incidents, err := s.repo.List(ctx, dbOpts)

@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
@@ -151,6 +152,8 @@ func (f *questionFixture) registry() *toolkit.Registry {
 		Nodes:     fixturePages{f},
 		Services:  fixturePages{f},
 		Incidents: fixturePages{f},
+		// 事件汇总与列表同一个夹具
+		IncidentsOverview: fixturePages{f},
 	})
 	return reg
 }
@@ -184,15 +187,38 @@ func (p fixturePages) GetServiceDetail(_ context.Context, _, ns, name string, _ 
 	return p.f.service, nil
 }
 func (p fixturePages) GetAIOpsIncidents(_ context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
+	out := fixtureIncidentsMatching(p.f.incidents, opts)
+	total := len(out)
+	if opts.Limit > 0 && len(out) > opts.Limit {
+		out = out[:opts.Limit]
+	}
+	return out, total, nil
+}
+
+// fixtureIncidentsMatching 与查询层同一个口径：阶段、状态、主体命名空间在排除名单里的不算
+func fixtureIncidentsMatching(all []*aiops.Incident, opts aiops.IncidentQueryOpts) []*aiops.Incident {
 	var out []*aiops.Incident
-	for _, inc := range p.f.incidents {
+	for _, inc := range all {
 		active := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
 		if (opts.Phase == aiops.PhaseActive && !active) || (opts.State != "" && string(inc.State) != opts.State) {
 			continue
 		}
+		if ns, _, _ := aiops.SplitEntityKey(inc.Subject); slices.Contains(opts.ExcludeSubjectNamespaces, ns) {
+			continue
+		}
 		out = append(out, inc)
 	}
-	return out, len(out), nil
+	return out
+}
+
+// GetIncidentsOverviewExcluding 夹具的事件汇总：只数进行中的几起（与查询层同一个排除口径）
+func (p fixturePages) GetIncidentsOverviewExcluding(_ context.Context, _ string, loc *time.Location, _ time.Time, exclude []string) (*model.IncidentsOverview, error) {
+	active := fixtureIncidentsMatching(p.f.incidents, aiops.IncidentQueryOpts{Phase: aiops.PhaseActive, ExcludeSubjectNamespaces: exclude})
+	out := &model.IncidentsOverview{TZ: loc.String(), Active: len(active), ActiveList: []model.ActiveIncidentRef{}, Recurring: []model.SubjectCount{}}
+	for _, inc := range active {
+		out.ActiveList = append(out.ActiveList, model.ActiveIncidentRef{ID: inc.ID, SubjectName: inc.SubjectName})
+	}
+	return out, nil
 }
 func (p fixturePages) GetAIOpsIncidentDetail(_ context.Context, id string) (*aiops.IncidentDetail, error) {
 	if d := p.f.incidentDetail; d != nil && d.ID == id {
