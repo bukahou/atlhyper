@@ -13428,8 +13428,12 @@ components:
     ErrorGroupList:
       type: object
       additionalProperties: false
-      required: [from, to, stepSeconds, rules, summary, perStep, items, truncated, contentHidden, services, environments, clientRising]
+      required: [from, to, window, stepSeconds, rules, summary, perStep, items, truncated, contentHidden, services, environments, clientRising]
       properties:
+        window:
+          allOf:
+          - $ref: '#/components/schemas/DataWindow'
+          description: 请求的这段时间（写「最近 N」用）；from / to 是分桶对齐后的起止，起点可能早出不到一个桶
         environments:
           type: array
           description: 环境筛选的选项：这段时间出过错的各环境与种数（空串 = 未标环境；不受环境筛选影响）。页面只在两个以上时出筛选
@@ -17280,11 +17284,14 @@ components:
     EvidenceItem:
       type: object
       additionalProperties: false
-      required: [tone, text, sub, recorded]
+      required: [tone, text, sub, recorded, message]
       properties:
         recorded:
           type: boolean
           description: 这一条快照里已经没有了，取自事件进行期间记下的（K8s 事件过期后）；页面加一句「事件发生时记下的」
+        message:
+          type: string
+          description: K8s 事件这一行最近一次的消息（K8s 原样，不进 text 的句子）；不是 K8s 事件的行、或事件没有消息时为空串
         tone:
           type: string
           enum: [ok, warn, crit]

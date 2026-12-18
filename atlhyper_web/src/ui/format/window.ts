@@ -22,8 +22,3 @@ export function windowText(w: { minutes: number }, t: WindowTexts): string {
   else span = fill(t.hm, { h: Math.floor(m / 60), m: m % 60 });
   return fill(t.last, { span });
 }
-
-/** 后端只给了起止（from / to）的接口：长度按起止算（只用来写窗口） */
-export function minutesBetween(from: string, to: string): number {
-  return Math.round((Date.parse(to) - Date.parse(from)) / 60_000);
-}

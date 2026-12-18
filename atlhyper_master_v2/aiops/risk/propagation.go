@@ -5,6 +5,8 @@
 package risk
 
 import (
+	"cmp"
+	"slices"
 	"sort"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -23,52 +25,39 @@ func Propagate(
 	finalRisks := make(map[string]float64, len(graph.Nodes))
 	var paths []*aiops.PropagationPath
 
-	// 预建边索引: from -> edges
+	// 预建边索引: from -> edges（同一对端点的几条边各算一条，各按自己的权重与类型）
 	edgeByFrom := make(map[string][]*aiops.GraphEdge)
 	for _, edge := range graph.Edges {
 		edgeByFrom[edge.From] = append(edgeByFrom[edge.From], edge)
 	}
-	adjacency := graph.Adjacency()
 
 	// mix 按依赖当前可读的分算一个实体；record 为 true 时记下传播路径
 	mix := func(entityKey string, depRisk func(string) float64, record bool) float64 {
 		rWeighted := weightedRisks[entityKey]
 
-		// 获取该实体的下游依赖（adjacency: from -> [to...]）
-		deps := adjacency[entityKey]
+		// 该实体的下游依赖：从它出发的每一条边（边权 ≤ 0 的按 1/边数）
+		edges := edgeByFrom[entityKey]
 		var propagatedRisk float64
 		var mine []*aiops.PropagationPath // 这个实体的传播路径，贡献等最终分算出来再分
 		var terms []float64               // 各条路径的加权项（边权 × 依赖的分）
-		if len(deps) > 0 {
-			var totalWeight float64
-			for _, depKey := range deps {
-				// 获取边权重
-				edgeWeight := 1.0 / float64(len(deps))
-				for _, edge := range edgeByFrom[entityKey] {
-					if edge.To == depKey && edge.Weight > 0 {
-						edgeWeight = edge.Weight
-						break
-					}
+		if len(edges) > 0 {
+			weighted := make([]float64, 0, len(edges)) // 全部边的加权项（含依赖为 0 的）
+			weights := make([]float64, 0, len(edges))
+			for _, edge := range edges {
+				edgeWeight := 1.0 / float64(len(edges))
+				if edge.Weight > 0 {
+					edgeWeight = edge.Weight
 				}
-				r := depRisk(depKey)
-				propagatedRisk += edgeWeight * r
-				totalWeight += edgeWeight
-
+				r := depRisk(edge.To)
+				weighted = append(weighted, edgeWeight*r)
+				weights = append(weights, edgeWeight)
 				if record && r > 0 {
-					// 找边类型
-					edgeType := ""
-					for _, edge := range edgeByFrom[entityKey] {
-						if edge.To == depKey {
-							edgeType = edge.Type
-							break
-						}
-					}
-					mine = append(mine, &aiops.PropagationPath{From: depKey, To: entityKey, EdgeType: edgeType, DependencyRisk: r})
+					mine = append(mine, &aiops.PropagationPath{From: edge.To, To: entityKey, EdgeType: edge.Type, DependencyRisk: r})
 					terms = append(terms, edgeWeight*r)
 				}
 			}
-			if totalWeight > 0 {
-				propagatedRisk /= totalWeight
+			if totalWeight := sortedSum(weights); totalWeight > 0 {
+				propagatedRisk = sortedSum(weighted) / totalWeight
 			}
 		}
 
@@ -82,15 +71,16 @@ func Propagate(
 			final = 1.0
 		}
 		// 贡献 = 传播让最终分多出的部分（最终分 − 自身分），按各条的加权项占比分；传播没生效（自身分更高）时都是 0
-		var termSum float64
-		for _, t := range terms {
-			termSum += t
-		}
+		termSum := sortedSum(terms)
 		for i, p := range mine {
 			if increase := final - rWeighted; increase > 0 && termSum > 0 {
 				p.Contribution = increase * terms[i] / termSum
 			}
 		}
+		// 路径按依赖、关系排好（与边的先后无关）
+		slices.SortStableFunc(mine, func(a, b *aiops.PropagationPath) int {
+			return cmp.Or(cmp.Compare(a.From, b.From), cmp.Compare(a.EdgeType, b.EdgeType))
+		})
 		paths = append(paths, mine...)
 		return final
 	}
@@ -127,6 +117,18 @@ func Propagate(
 	}
 
 	return finalRisks, paths
+}
+
+// sortedSum 从小到大加：浮点加法不满足结合律，按边的先后加会差最后一位（0.2 与 0.19999999999999998 落在等级门槛两边），
+// 排好再加结果与边的先后无关
+func sortedSum(values []float64) float64 {
+	sorted := slices.Clone(values)
+	slices.Sort(sorted)
+	var sum float64
+	for _, v := range sorted {
+		sum += v
+	}
+	return sum
 }
 
 // dependencyComponent 依赖图的一个强连通分量；cyclic 表示成员之间依赖成环（含自己依赖自己）

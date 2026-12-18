@@ -29,17 +29,24 @@ type roundEvidence struct {
 
 // roundEvidence 这一轮各路的采集情况（K8s 按快照的 StaleKinds；OTel 按 Agent 标的 StaleSignals，整份没带时以前带过的各路算没采到），
 // 并把没有新证据的异常（同一批请求再读到的服务统计、来自采集断了的那一路）拿掉重算一遍风险；
-// 有低流量服务的失败信号时，再把它们也拿掉算一遍（升级的依据，见 aiops.LowTrafficEvidence）
-func (e *engine) roundEvidence(clusterID string, snap *cluster.ClusterSnapshot, graph *aiops.DependencyGraph, results []*aiops.AnomalyResult) *roundEvidence {
+// 有低流量服务的失败信号时，再把它们也拿掉算一遍（升级的依据，见 aiops.LowTrafficEvidence）。
+// 判同一批请求、低流量都按信号读自的服务（AnomalyResult.ReadingKey）。rerank 不为 nil 时有服务信号从别的名字换到了实体上
+// （routeServiceSignals，值是换过的全部服务信号）：重算时先按各自读自的服务拿掉，再在剩下的里取同一实体同一指标的最高分，
+// 一条旧读数的高分不会盖住另一个名字的新失败
+func (e *engine) roundEvidence(clusterID string, snap *cluster.ClusterSnapshot, graph *aiops.DependencyGraph, results, rerank []*aiops.AnomalyResult) *roundEvidence {
 	ev := &roundEvidence{gaps: sourceGaps(snap, e.otelSeen.observe(clusterID, snap, e.clockNow()))}
 	repeated := repeatedServiceKeys(snap.OTel)
 	low := lowTrafficRows(snap.OTel)
 	weak := func(a *aiops.AnomalyResult) bool { return aiops.IsLowTrafficFailure(a, low) }
-	if len(low) > 0 && slices.ContainsFunc(results, weak) {
+	candidates := results
+	if rerank != nil {
+		candidates = append(slices.Clone(results), rerank...)
+	}
+	if len(low) > 0 && slices.ContainsFunc(candidates, weak) {
 		ev.lowTraffic = make(map[string]bool)
-		for _, a := range results {
+		for _, a := range candidates {
 			if weak(a) {
-				ev.lowTraffic[a.EntityKey] = low[a.EntityKey].NewErrors
+				ev.lowTraffic[a.EntityKey] = ev.lowTraffic[a.EntityKey] || low[a.ReadingKey()].NewErrors
 			}
 		}
 	}
@@ -54,13 +61,20 @@ func (e *engine) roundEvidence(clusterID string, snap *cluster.ClusterSnapshot, 
 		if _, gap := ev.gaps[source]; gap && source != "" {
 			return true
 		}
-		return source == aiops.SourceAPMServices && repeated[a.EntityKey]
+		return source == aiops.SourceAPMServices && repeated[a.ReadingKey()]
 	}
-	if slices.ContainsFunc(results, notNew) {
-		ev.fresh = e.scorer.FreshFinalRisks(clusterID, graph, results, func(a *aiops.AnomalyResult) bool { return !notNew(a) })
+	rescore := func(drop func(*aiops.AnomalyResult) bool) map[string]float64 {
+		current := results
+		if rerank != nil {
+			current = mergeAnomalyResults(slices.DeleteFunc(slices.Clone(results), drop), slices.DeleteFunc(slices.Clone(rerank), drop))
+		}
+		return e.scorer.FreshFinalRisks(clusterID, graph, current, func(a *aiops.AnomalyResult) bool { return !drop(a) })
+	}
+	if slices.ContainsFunc(candidates, notNew) {
+		ev.fresh = rescore(notNew)
 	}
 	if ev.lowTraffic != nil {
-		ev.other = e.scorer.FreshFinalRisks(clusterID, graph, results, func(a *aiops.AnomalyResult) bool { return !notNew(a) && !weak(a) })
+		ev.other = rescore(func(a *aiops.AnomalyResult) bool { return notNew(a) || weak(a) })
 	}
 	return ev
 }

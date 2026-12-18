@@ -17,7 +17,7 @@ import { serviceRowsQuery } from "@/queries/services";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
-import { minutesBetween, windowText } from "@/ui/format/window";
+import { windowText } from "@/ui/format/window";
 import { targetSpanText } from "@/ui/slo/budget";
 import type { ReactNode } from "react";
 import { useNow } from "@/ui/hooks/useNow";
@@ -156,7 +156,7 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
     s ? `${fill(h.total, { window: windowText(s.window, w), n: grouped(s.totalEntries) })} · ${fill(h.errors, { n: grouped(s.severityCounts.ERROR ?? 0) })}` : "",
     histogram.data?.window ? fill(h.chart, { window: windowText(histogram.data.window, w) }) : "",
   ];
-  const errorsWindow = errors.data ? windowText({ minutes: minutesBetween(errors.data.from, errors.data.to) }, w) : "";
+  const errorsWindow = errors.data ? windowText(errors.data.window, w) : "";
   return (
     <LogHistogram
       query={histogram}

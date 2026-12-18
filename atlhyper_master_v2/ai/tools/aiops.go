@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -143,7 +144,24 @@ func entityKeyFor(entityType, namespace, name string) string {
 
 // riskText 风险分（百分制）与等级
 func riskText(rFinal float64, level string) string {
-	return fmt.Sprintf("风险分 %.0f（%s）", math.Round(rFinal*100), aiops.RiskLevelLabel(level))
+	return fmt.Sprintf("风险分 %s（%s）", riskPoints(rFinal), aiops.RiskLevelLabel(level))
+}
+
+// riskPoints 风险分换成百分制的写法：1 分以上取整；不足 1 分的非零值保留一位有效数字（0.004 → 0.4），不写成 0
+func riskPoints(r float64) string {
+	p := r * 100
+	if p <= 0 || p >= 1 {
+		return strconv.FormatFloat(math.Round(p), 'f', 0, 64)
+	}
+	return strconv.FormatFloat(p, 'f', min(int(math.Ceil(-math.Log10(p))), 6), 64)
+}
+
+// increasePoints 传播让风险分高了多少（百分制）：一位小数；不到 0.05 的非零值按 riskPoints 保留有效数字
+func increasePoints(c float64) string {
+	if p := c * 100; p > 0 && p < 0.05 {
+		return riskPoints(c)
+	}
+	return strconv.FormatFloat(c*100, 'f', 1, 64)
 }
 
 // describeEntityRisk 一个实体的风险详情：对象、风险分、异常的指标、依赖图上下游、风险从哪传过来
@@ -162,8 +180,8 @@ func describeEntityRisk(detail *aiops.EntityRiskDetail) string {
 		// 「让风险分高了多少」是评分算出来的净增加（各条之和 = 最终分 − 自身分），⛔ 不是依赖的分乘边权
 		b.WriteString("风险从哪传过来（依赖本身的风险分，以及它让这一方的风险分高了多少）：\n")
 		for _, p := range detail.Propagation {
-			fmt.Fprintf(&b, "- %s → %s（关系：%s）：%s 的风险分 %.0f，让 %s 的风险分高了 %.1f\n", aiops.DescribeEntity(p.From), aiops.DescribeEntity(p.To),
-				aiops.EdgeLabel(p.EdgeType), aiops.DescribeEntity(p.From), math.Round(p.DependencyRisk*100), aiops.DescribeEntity(p.To), p.Contribution*100)
+			fmt.Fprintf(&b, "- %s → %s（关系：%s）：%s 的风险分 %s，让 %s 的风险分高了 %s\n", aiops.DescribeEntity(p.From), aiops.DescribeEntity(p.To),
+				aiops.EdgeLabel(p.EdgeType), aiops.DescribeEntity(p.From), riskPoints(p.DependencyRisk), aiops.DescribeEntity(p.To), increasePoints(p.Contribution))
 		}
 	}
 	return strings.TrimRight(b.String(), "\n")
@@ -188,8 +206,8 @@ func writeAnomalies(b *strings.Builder, indent string, metrics []*aiops.AnomalyR
 
 // writeCausalNode 因果树的一个节点与它往外的几层
 func writeCausalNode(b *strings.Builder, indent string, n *aiops.CausalTreeNode) {
-	fmt.Fprintf(b, "%s- %s（关系：%s）%s · 风险分 %.0f\n", indent, aiops.DirectionLabel(n.Direction), aiops.EdgeLabel(n.EdgeType),
-		aiops.DescribeEntity(n.EntityKey), math.Round(n.RFinal*100))
+	fmt.Fprintf(b, "%s- %s（关系：%s）%s · 风险分 %s\n", indent, aiops.DirectionLabel(n.Direction), aiops.EdgeLabel(n.EdgeType),
+		aiops.DescribeEntity(n.EntityKey), riskPoints(n.RFinal))
 	writeAnomalies(b, indent+"  ", n.Metrics)
 	for _, c := range n.Children {
 		writeCausalNode(b, indent+"  ", c)

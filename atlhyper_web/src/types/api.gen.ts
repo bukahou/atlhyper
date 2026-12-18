@@ -6347,6 +6347,8 @@ export interface components {
             old: number[];
         };
         ErrorGroupList: {
+            /** @description 请求的这段时间（写「最近 N」用）；from / to 是分桶对齐后的起止，起点可能早出不到一个桶 */
+            window: components["schemas"]["DataWindow"];
             /** @description 环境筛选的选项：这段时间出过错的各环境与种数（空串 = 未标环境；不受环境筛选影响）。页面只在两个以上时出筛选 */
             environments: {
                 name: string;
@@ -8254,6 +8256,8 @@ export interface components {
         EvidenceItem: {
             /** @description 这一条快照里已经没有了，取自事件进行期间记下的（K8s 事件过期后）；页面加一句「事件发生时记下的」 */
             recorded: boolean;
+            /** @description K8s 事件这一行最近一次的消息（K8s 原样，不进 text 的句子）；不是 K8s 事件的行、或事件没有消息时为空串 */
+            message: string;
             /** @enum {string} */
             tone: "ok" | "warn" | "crit";
             text: components["schemas"]["InsightPhrase"];

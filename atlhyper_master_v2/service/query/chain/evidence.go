@@ -138,26 +138,27 @@ func podDeletion(d cluster.PodDeletion) model.EvidenceSection {
 	})
 }
 
-// podEvents 这个 Pod 的 K8s 事件，最近的在前：快照里的，加上记下的里快照已经没有的（同一个原因与文字算同一条，标 Recorded）。
+// podEvents 这个 Pod 的 K8s 事件，最近的在前：快照里的，加上记下的里快照已经没有的（同一个原因与文字算同一条，标 Recorded）；
+// 每行带上它自己的消息（EvidenceItem.Message）。
 // ok 为假 = 两边都没有（节里只有「没有事件」一句）
 func podEvents(events []cluster.Event, recorded []aiops.IncidentK8sEvent, ns, name string) (model.EvidenceSection, bool) {
 	type line struct {
-		typ, reason string
-		count       int64
-		last        time.Time
-		recorded    bool
+		typ, reason, message string
+		count                int64
+		last                 time.Time
+		recorded             bool
 	}
 	var mine []line
 	inSnap := map[[2]string]bool{}
 	for _, e := range events {
 		if e.InvolvedObject.Kind == "Pod" && e.InvolvedObject.Namespace == ns && e.InvolvedObject.Name == name {
-			mine = append(mine, line{typ: e.Type, reason: e.Reason, count: int64(e.Count), last: e.LastTimestamp})
+			mine = append(mine, line{typ: e.Type, reason: e.Reason, message: e.Message, count: int64(e.Count), last: e.LastTimestamp})
 			inSnap[[2]string{e.Reason, e.Message}] = true
 		}
 	}
 	for _, r := range recorded {
 		if r.InvolvedKind == "Pod" && r.Namespace == ns && r.Name == name && !inSnap[[2]string{r.Reason, r.Message}] {
-			mine = append(mine, line{typ: r.Type, reason: r.Reason, count: r.Count, last: r.LastAt, recorded: true})
+			mine = append(mine, line{typ: r.Type, reason: r.Reason, message: r.Message, count: r.Count, last: r.LastAt, recorded: true})
 		}
 	}
 	sec := list(insight.CodeEvidenceK8sEvents)
@@ -171,7 +172,7 @@ func podEvents(events []cluster.Event, recorded []aiops.IncidentK8sEvent, ns, na
 			tone = model.ToneCrit
 		}
 		sub := model.NewPhrase(insight.CodeEvidenceLastAt, map[string]any{"at": e.last.UTC().Format(time.RFC3339)})
-		sec.Items = append(sec.Items, model.EvidenceItem{Tone: tone, Text: model.NewPhrase(insight.CodeEvidenceEvent, map[string]any{"reason": e.reason, "count": e.count}), Sub: &sub, Recorded: e.recorded})
+		sec.Items = append(sec.Items, model.EvidenceItem{Tone: tone, Text: model.NewPhrase(insight.CodeEvidenceEvent, map[string]any{"reason": e.reason, "count": e.count}), Sub: &sub, Recorded: e.recorded, Message: e.message})
 	}
 	if len(sec.Items) == 0 {
 		sec.Items = append(sec.Items, model.EvidenceItem{Tone: model.ToneOK, Text: model.NewPhrase(insight.CodeEvidenceNoEvents, nil)})

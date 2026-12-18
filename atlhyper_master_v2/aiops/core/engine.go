@@ -5,6 +5,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -152,8 +153,8 @@ func (e *engine) OnSnapshot(clusterID string) {
 		e.serviceMerges.observe(clusterID, names)
 	}
 
-	// 1. 构建并更新依赖图
-	graph := correlator.BuildFromSnapshot(clusterID, snap, otel, names)
+	// 1. 构建并更新依赖图（同时认定链路服务的评分目标，确定性信号按同一张表换过去）
+	graph, targets := correlator.BuildWithTargets(clusterID, snap, otel, names, e.keepOwnServiceKeys(clusterID))
 	e.corr.Update(clusterID, graph)
 
 	// 持久化图快照（异步，不阻塞主流程；拓扑没变不写）
@@ -200,6 +201,11 @@ func (e *engine) OnSnapshot(clusterID string) {
 	// Enhanced: OTel 确定性异常（APM 高错误率/高延迟、日志错误尖峰）
 	// otel==nil 时函数内部直接 return nil，不影响 Basic 层
 	otelDeterministic := baseline.ExtractOTelDeterministicAnomalies(otel)
+	// 链路里另一个名字的服务信号换到它归属的实体上；换过的这一轮状态机按原来的服务键过滤后重新取同一指标的最高分（roundEvidence）
+	var rerank []*aiops.AnomalyResult
+	if routeServiceSignals(targets, otelDeterministic) > 0 {
+		rerank = otelDeterministic
+	}
 	deterministicResults = append(deterministicResults, otelDeterministic...)
 	results = mergeAnomalyResults(results, deterministicResults)
 	// 正在被删除的 Pod：没就绪 / 不在运行的原因写成正在被删除（异常照报）
@@ -234,7 +240,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 
 		// 4. 状态机评估（以主体为单位）；出事的节点直接给风险（不经评分，免得传给节点上所有的 Pod）
 		if e.sm != nil {
-			ev := e.roundEvidence(clusterID, snap, graph, results)
+			ev := e.roundEvidence(clusterID, snap, graph, results, rerank)
 			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), ev, e.observeNodeDowns(clusterID, snap, time.Now()))
 		}
 	}
@@ -370,7 +376,6 @@ func (e *engine) buildCausalTree(clusterID, entityKey string) []*aiops.CausalTre
 	}
 
 	entityRiskMap := e.scorer.GetEntityRiskMap(clusterID)
-	visited := map[string]bool{entityKey: true}
 
 	// 辅助函数：为邻居创建节点
 	buildNode := func(neighborKey, edgeType, direction string, depth int) *aiops.CausalTreeNode {
@@ -392,60 +397,51 @@ func (e *engine) buildCausalTree(clusterID, entityKey string) []*aiops.CausalTre
 		return node
 	}
 
-	var result []*aiops.CausalTreeNode
-
-	// 上游：谁指向我（reverse adjacency）
-	for _, upKey := range graph.Reverse()[entityKey] {
-		if visited[upKey] {
-			continue
+	// 两个方向各自的邻居（去重、按键排好）：上游 = 谁指向它，下游 = 它指向谁
+	type direction struct {
+		name      string
+		neighbors map[string][]string
+		edgeKey   func(near, far string) string // near 与更远一层 far 之间那条边在 edgeTypeIndex 里的键
+	}
+	dirs := []direction{
+		{"upstream", graph.Reverse(), func(near, far string) string { return far + "|" + near }},
+		{"downstream", graph.Adjacency(), func(near, far string) string { return near + "|" + far }},
+	}
+	neighborsOf := func(index map[string][]string, key string) []string {
+		out := slices.Clone(index[key])
+		slices.Sort(out)
+		return slices.Compact(out)
+	}
+	// 先登记两个方向的全部直连（直连的不再出现在第二层；互相调用的对方上下游各列一次），再扩第二层
+	shown := map[string]bool{entityKey: true}
+	for _, d := range dirs {
+		for _, k := range neighborsOf(d.neighbors, entityKey) {
+			shown[k] = true
 		}
-		visited[upKey] = true
-		edgeType := edgeTypeIndex[upKey+"|"+entityKey]
-		node := buildNode(upKey, edgeType, "upstream", 0)
-		if node == nil {
-			continue
-		}
-
-		// 上游的上游（depth=1）
-		for _, upUpKey := range graph.Reverse()[upKey] {
-			if visited[upUpKey] {
-				continue
-			}
-			visited[upUpKey] = true
-			et := edgeTypeIndex[upUpKey+"|"+upKey]
-			child := buildNode(upUpKey, et, "upstream", 1)
-			if child != nil {
-				node.Children = append(node.Children, child)
-			}
-		}
-		result = append(result, node)
 	}
 
-	// 下游：我指向谁（adjacency）
-	for _, downKey := range graph.Adjacency()[entityKey] {
-		if visited[downKey] {
-			continue
-		}
-		visited[downKey] = true
-		edgeType := edgeTypeIndex[entityKey+"|"+downKey]
-		node := buildNode(downKey, edgeType, "downstream", 0)
-		if node == nil {
-			continue
-		}
-
-		// 下游的下游（depth=1）
-		for _, downDownKey := range graph.Adjacency()[downKey] {
-			if visited[downDownKey] {
+	var result []*aiops.CausalTreeNode
+	for _, d := range dirs {
+		second := map[string]bool{}
+		for _, near := range neighborsOf(d.neighbors, entityKey) {
+			if near == entityKey {
 				continue
 			}
-			visited[downDownKey] = true
-			et := edgeTypeIndex[downKey+"|"+downDownKey]
-			child := buildNode(downDownKey, et, "downstream", 1)
-			if child != nil {
-				node.Children = append(node.Children, child)
+			node := buildNode(near, edgeTypeIndex[d.edgeKey(entityKey, near)], d.name, 0)
+			if node == nil {
+				continue
 			}
+			for _, far := range neighborsOf(d.neighbors, near) {
+				if shown[far] || second[far] {
+					continue
+				}
+				second[far] = true
+				if child := buildNode(far, edgeTypeIndex[d.edgeKey(near, far)], d.name, 1); child != nil {
+					node.Children = append(node.Children, child)
+				}
+			}
+			result = append(result, node)
 		}
-		result = append(result, node)
 	}
 
 	return result

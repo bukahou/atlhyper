@@ -159,6 +159,17 @@ type AnomalyResult struct {
 	Reason string `json:"reason,omitempty"`
 	// Note 附注（如 Pod 正在被删除），DescribeAnomaly 接在原文后面；不影响是否异常与分数
 	Note string `json:"note,omitempty"`
+	// SourceKey 这条信号读自哪个服务（服务实体键），与 EntityKey 不同时说明它是从链路里另一个名字（改名前后、同一工作负载的
+	// 另一个链路名）换到这个实体上的（correlator.ServiceTargets）；没换过为空。判「同一批请求」「低流量」按它读那一行
+	SourceKey string `json:"sourceKey,omitempty"`
+}
+
+// ReadingKey 这条信号读自的服务键：换过实体的给原来的服务键，否则就是 EntityKey
+func (a *AnomalyResult) ReadingKey() string {
+	if a.SourceKey != "" {
+		return a.SourceKey
+	}
+	return a.EntityKey
 }
 
 // ReasonPodTerminating 原因码：Pod 正在被删除（K8s 没有这个原因，取 kubectl 状态一列的叫法，与 Pod 的显示状态同一个值）

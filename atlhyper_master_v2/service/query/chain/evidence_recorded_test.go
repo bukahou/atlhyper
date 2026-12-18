@@ -8,6 +8,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/cluster"
 )
 
 func podLaneOf(ns, name string) *model.ChainLane {
@@ -72,6 +74,39 @@ func TestEvidence_NoRecordedSameAsBefore(t *testing.T) {
 					t.Errorf("%s：没有记下的就没有 recorded 的条目", lane.Entity.Name)
 				}
 			}
+		}
+	}
+}
+
+// 同一个原因几条文字不同的 K8s 事件各成一行：每行带上它自己最近一次的消息（独立字段，不拼进句子）；快照里的与记下的都带
+func TestEvidence_EventRowsCarryMessage(t *testing.T) {
+	snap := evidenceSnap()
+	snap.Events = append(snap.Events,
+		cluster.Event{Type: "Warning", Reason: "Failed", Message: `Failed to pull image "registry.example.com/app:1": 429 Too Many Requests`, Count: 85, InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "data", Name: "inventory-db-0"}, LastTimestamp: t0.Add(7 * time.Minute)},
+		cluster.Event{Type: "Warning", Reason: "Failed", Message: "Error: ErrImagePull", Count: 85, InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "data", Name: "inventory-db-0"}, LastTimestamp: t0.Add(6 * time.Minute)},
+	)
+	recorded := []aiops.IncidentK8sEvent{{InvolvedKind: "Pod", Namespace: "data", Name: "inventory-db-0", Type: "Warning", Reason: "Failed", Message: "Error: ImagePullBackOff", Count: 40, LastAt: t0.Add(3 * time.Minute)}}
+	sec := eventsSection(EvidenceWithRecorded(podLaneOf("data", "inventory-db-0"), snap, evidenceWindow, recorded))
+	if sec == nil {
+		t.Fatal("没有 K8s 事件一节")
+	}
+	got := map[string]bool{}
+	for _, it := range sec.Items {
+		if it.Text.Params["reason"] == "Failed" {
+			got[it.Message] = it.Recorded
+		}
+	}
+	want := map[string]bool{
+		`Failed to pull image "registry.example.com/app:1": 429 Too Many Requests`: false,
+		"Error: ErrImagePull":     false,
+		"Error: ImagePullBackOff": true,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("三行 Failed 各带自己的消息：%v, want %v", got, want)
+	}
+	for _, it := range sec.Items {
+		if _, ok := it.Text.Params["message"]; ok {
+			t.Errorf("消息不进句子的参数：%+v", it.Text)
 		}
 	}
 }
