@@ -3,7 +3,6 @@ package actions
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -11,8 +10,6 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/repo"
-	"AtlHyper/atlhyper_master_v2/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -72,17 +69,6 @@ func (f *fakeSnaps) GetSnapshot(string) (*cluster.ClusterSnapshot, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.snap, nil
-}
-
-func dbForTest(t *testing.T) *database.DB {
-	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
-	repo.Init(db, sqlite.NewDialect())
-	return db
 }
 
 func deploySnap(available int32, memLimit string) *cluster.ClusterSnapshot {
