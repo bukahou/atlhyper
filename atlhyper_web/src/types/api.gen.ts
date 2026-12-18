@@ -6792,6 +6792,31 @@ export interface components {
              * @enum {string}
              */
             tag: "reachable" | "redirected" | "failing" | "unreachable" | "cert_expiring" | "no_data";
+            /** @description 最近几次里最近一次没打开的（谁回的）；最近几次都打得开或没有探测过为 null */
+            lastFailure: components["schemas"]["ProbeFailure"] | null;
+        };
+        ProbeFailure: {
+            at: string;
+            /** @description 没收到回应为 0 */
+            statusCode: number;
+            /** @enum {string} */
+            errorType: "" | "dns" | "connect" | "tls" | "timeout" | "other";
+            /** @description 收到回应且记下了回应头时给；没收到回应、或改版前的 Agent 探测的为 null（不知道） */
+            responder: components["schemas"]["ProbeResponder"] | null;
+        };
+        /** @description 一次探测收到的回应是谁回的 */
+        ProbeResponder: {
+            /** @description 回应头 Server（截短）；回应里没有为空串 */
+            server: string;
+            /** @description 回应的媒体类型（不含参数）；回应里没有为空串 */
+            contentType: string;
+            /**
+             * @description 与这个域名正常时（最近一次打得开的那次）的媒体类型比；没有可比的为 unknown
+             * @enum {string}
+             */
+            contentTypeMatch: "same" | "different" | "unknown";
+            /** @description 正常时的媒体类型；没有可比的为空串 */
+            usualContentType: string;
         };
         ProbeList: {
             items: components["schemas"]["ProbeItem"][];

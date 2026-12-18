@@ -256,8 +256,10 @@ func (s *Service) ProbeHost(ctx context.Context, clusterID, host string) (*model
 	out := &model.ProbeHostEvidence{Host: host, Attempts: []model.ProbeAttemptView{}, Last: it.Last, Cert: it.Cert,
 		Target: t, State: it.State, ConsecutiveFailures: it.ConsecutiveFailures}
 	if l != nil {
+		usual := usualContentType(l.Attempts, t.Expect)
 		for _, a := range l.Attempts {
-			out.Attempts = append(out.Attempts, model.ProbeAttemptView{At: a.At, OK: succeeded(a.StatusCode, a.ErrorType, t.Expect), StatusCode: a.StatusCode, ErrorType: a.ErrorType})
+			out.Attempts = append(out.Attempts, model.ProbeAttemptView{At: a.At, OK: succeeded(a.StatusCode, a.ErrorType, t.Expect),
+				StatusCode: a.StatusCode, ErrorType: a.ErrorType, Responder: responderOf(a, usual)})
 		}
 	}
 	return out, nil

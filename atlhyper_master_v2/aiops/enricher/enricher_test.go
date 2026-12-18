@@ -106,6 +106,11 @@ func (m *mockIncidentRepo) UpsertImpact(context.Context, *database.AIOpsIncident
 func (m *mockIncidentRepo) UpsertK8sEvent(context.Context, *database.AIOpsIncidentK8sEvent, int) error {
 	return nil
 }
+func (m *mockIncidentRepo) SetRecovery(context.Context, *database.AIOpsIncidentRecovery) error { return nil }
+func (m *mockIncidentRepo) DeleteRecovery(context.Context, string) error                      { return nil }
+func (m *mockIncidentRepo) GetRecovery(context.Context, string) (*database.AIOpsIncidentRecovery, bool, error) {
+	return nil, false, nil
+}
 func (m *mockIncidentRepo) ListK8sEvents(context.Context, string) ([]*database.AIOpsIncidentK8sEvent, error) {
 	return m.k8sEvents, nil
 }

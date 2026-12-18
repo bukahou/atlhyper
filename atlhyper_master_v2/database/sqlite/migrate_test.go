@@ -74,6 +74,9 @@ func TestMigrate_FreshDatabase(t *testing.T) {
 	if n := scalar(t, db, "SELECT COUNT(*) FROM incident_owner_versions"); n != "0" {
 		t.Errorf("处理人版本表（第 74 版）应建好且为空，实际 %s", n)
 	}
+	if n := scalar(t, db, "SELECT COUNT(*) FROM aiops_incident_recoveries"); n != "0" {
+		t.Errorf("服务恢复时刻表（第 75 版）应建好且为空，实际 %s", n)
+	}
 }
 
 // 引入迁移工具之前就存在的库（有表、没有版本表）：不清库，接管为第 1 版后继续迁移
@@ -137,6 +140,9 @@ func TestMigrate_AdoptsExistingDatabase(t *testing.T) {
 	}
 	if n := scalar(t, db, "SELECT COUNT(*) FROM incident_owner_versions"); n != "0" {
 		t.Errorf("处理人版本表（第 74 版）应建好且为空，实际 %s", n)
+	}
+	if n := scalar(t, db, "SELECT COUNT(*) FROM aiops_incident_recoveries"); n != "0" {
+		t.Errorf("服务恢复时刻表（第 75 版）应建好且为空，实际 %s", n)
 	}
 }
 

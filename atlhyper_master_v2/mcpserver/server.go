@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-chi/httprate"
@@ -71,6 +72,8 @@ type Server struct {
 	noTools    *mcp.Server // 等级不在已知范围内的调用者：什么工具也看不到
 	handler    http.Handler
 	httpServer *http.Server
+	// serving 监听上了、还没停：Start 成功后为 true；Stop、或监听意外结束（Serve 返回错误）后为 false（健康检查看它）
+	serving atomic.Bool
 }
 
 // NewServer 创建 MCP 入口：按开放名单与各角色等级备好工具清单
@@ -294,15 +297,26 @@ func (s *Server) Start() error {
 		// 响应是一次性的 JSON：写超时只需盖过单次工具调用的时限
 		WriteTimeout: s.cfg.CallTimeout + 15*time.Second,
 	}
-	if err := httpserve.Start(s.httpServer, func(err error) { log.Error("服务器错误", "err", err) }); err != nil {
+	if err := httpserve.Start(s.httpServer, s.serveEnded); err != nil {
 		return fmt.Errorf("启动 MCP 入口: %w", err)
 	}
+	s.serving.Store(true)
 	log.Info("启动服务器", "port", s.cfg.Port, "path", endpointPath)
 	return nil
 }
 
+// serveEnded 监听意外结束（不是 Stop 引起的）：不再算在监听，健康检查随之不健康
+func (s *Server) serveEnded(err error) {
+	s.serving.Store(false)
+	log.Error("服务器错误，MCP 入口已不在监听", "err", err)
+}
+
+// Serving 见 gateway.ListenerState：监听上了、还没停
+func (s *Server) Serving() bool { return s.serving.Load() }
+
 // Stop 停止监听
 func (s *Server) Stop() error {
+	s.serving.Store(false)
 	if s.httpServer == nil {
 		return nil
 	}

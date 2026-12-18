@@ -28,7 +28,7 @@ type IncidentPromptContext struct {
 	// 事件涉及 Job 的状态（来自 Agent 快照：为什么失败、留着的 Pod 怎么结束的）
 	JobStates string
 
-	// 事件时间窗内实体的 K8s Warning 事件（master 持久化，同资源同原因合并为一行）
+	// 事件时间窗内实体的 K8s Warning 事件（master 持久化，同资源同原因、同一类消息合并为一行）
 	K8sEvents string
 	// 开始时间前后 15 分钟内同集群的其他事件（用于识别共同依赖）
 	ConcurrentIncidents string
@@ -177,7 +177,7 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 		content += "\n\n## Job 状态（集群快照）\n" + ctx.JobStates
 	}
 	if ctx.K8sEvents != "" {
-		content += "\n\n## K8s 事件（atlhyper 持久化，同资源同原因合并为一行，次数为累计值）\n" + ctx.K8sEvents
+		content += "\n\n## K8s 事件（atlhyper 持久化，同资源同原因、同一类消息合并为一行，次数为累计值）\n" + ctx.K8sEvents
 	}
 	if ctx.ConcurrentIncidents != "" {
 		content += "\n\n## 同时段其他事件\n" + ctx.ConcurrentIncidents

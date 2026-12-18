@@ -261,15 +261,16 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 			return nil, err
 		}
 	}
-	if detail != nil && q.store != nil {
-		// 快照读不到不影响详情本身：成员状态与影响数字留空
-		if snap, err := q.store.GetSnapshot(detail.ClusterID); err == nil {
-			enrichIncidentDetail(detail, snap)
-			detail.ActualRecovery = actualRecoveryOf(detail, snap, time.Now())
+	if detail != nil {
+		// 快照读不到不影响详情本身：成员状态与影响数字留空；服务恢复先看进入恢复观察时记下的，没记下再按快照，都没有写未知
+		var snap *cluster.ClusterSnapshot
+		if q.store != nil {
+			if s, err := q.store.GetSnapshot(detail.ClusterID); err == nil && s != nil {
+				snap = s
+				enrichIncidentDetail(detail, snap)
+			}
 		}
-	}
-	if detail != nil && detail.ActualRecovery == nil {
-		detail.ActualRecovery = actualRecoveryOf(detail, nil, time.Now()) // 快照读不到：回落了的写未知
+		detail.ActualRecovery = aiops.ActualRecoveryOf(detail, snap, q.aiopsEngine.IncidentRecordedRecovery(ctx, incidentID), time.Now())
 	}
 	if detail != nil {
 		detail.Verdict = aiops.VerdictOf(detail) // 成员数与影响数字补完之后再选模板

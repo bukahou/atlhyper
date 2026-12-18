@@ -620,6 +620,13 @@ type AIOpsIncidentK8sEvent struct {
 	Count        int64
 }
 
+// AIOpsIncidentRecovery 事件进入恢复观察时记下的服务恢复时刻（aiops_incident_recoveries 一行）
+type AIOpsIncidentRecovery struct {
+	IncidentID string
+	At         time.Time
+	Basis      string // pod_ready / pods_ready（aiops.ActualRecovery*）
+}
+
 // AIOpsIncidentQueryOpts 事件查询选项
 type AIOpsIncidentQueryOpts struct {
 	ClusterID string

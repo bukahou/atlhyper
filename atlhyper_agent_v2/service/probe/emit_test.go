@@ -73,7 +73,7 @@ func TestOTLPEmitter(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	ok := Result{Host: "shop.example.com", Path: "/", At: at, StatusCode: 200, TotalMs: 180,
+	ok := Result{Host: "shop.example.com", Path: "/", At: at, StatusCode: 200, TotalMs: 180, ContentType: "application/json",
 		Phases: probe.Phases{DNS: 12, Connect: 38, TLS: 54, TTFB: 76}, CertNotAfter: at.Add(62 * 24 * time.Hour)}
 	fail := Result{Host: "api.example.com", Path: "/healthz", At: at, ErrorType: probe.ErrorDNS, TotalMs: 3, Phases: probe.Phases{DNS: 3}}
 	if err := e.Emit(context.Background(), []Result{ok, fail}); err != nil {
@@ -105,9 +105,19 @@ func TestOTLPEmitter(t *testing.T) {
 			if s[query.ProbeAttrStatusClass] != "2xx" || s[query.ProbeAttrStatusCode] != "200" || s[query.ProbeAttrErrorType] != "" {
 				t.Errorf("打开的那次：%v", s)
 			}
+			// 收到回应：两项回应头都带（回应里没有 Server 头时为空串，读时据此知道是「没有」而不是「没记下」）
+			if server, has := s[query.ProbeAttrServer]; !has || server != "" || s[query.ProbeAttrContentType] != "application/json" {
+				t.Errorf("回应头：%v", s)
+			}
 		case "api.example.com":
 			if s[query.ProbeAttrErrorType] != probe.ErrorDNS || s[query.ProbeAttrStatusClass] != "" {
 				t.Errorf("失败的那次：%v", s)
+			}
+			if _, has := s[query.ProbeAttrServer]; has {
+				t.Errorf("没收到回应不带回应头：%v", s)
+			}
+			if _, has := s[query.ProbeAttrContentType]; has {
+				t.Errorf("没收到回应不带回应头：%v", s)
 			}
 		}
 	}

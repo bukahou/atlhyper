@@ -66,13 +66,14 @@ func probeRangeWhere(metric, clusterID string, rng repository.ProbeRange) (strin
 
 func buildProbeAttemptsQuery(where string, attempts int) string {
 	return fmt.Sprintf(`
-		SELECT Attributes['%s'] AS host, TimeUnix, Attributes['%s'], Attributes['%s'], Attributes['%s']
+		SELECT Attributes['%[1]s'] AS host, TimeUnix, Attributes['%[2]s'], Attributes['%[3]s'], Attributes['%[4]s'],
+		       Attributes['%[5]s'], Attributes['%[6]s'], mapContains(Attributes, '%[6]s')
 		FROM otel_metrics_gauge
-		WHERE %s
+		WHERE %[7]s
 		ORDER BY host, TimeUnix DESC
-		LIMIT %d BY host
-		LIMIT %d`,
-		ProbeAttrHost, ProbeAttrPath, ProbeAttrStatusCode, ProbeAttrErrorType, where, attempts, probeRowLimit)
+		LIMIT %[8]d BY host
+		LIMIT %[9]d`,
+		ProbeAttrHost, ProbeAttrPath, ProbeAttrStatusCode, ProbeAttrErrorType, ProbeAttrServer, ProbeAttrContentType, where, attempts, probeRowLimit)
 }
 
 func buildProbePhasesQuery(where string) string {
@@ -114,9 +115,10 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 		return nil, fmt.Errorf("query probe attempts: %w", err)
 	}
 	for rows.Next() {
-		var host, path, code, errType string
+		var host, path, code, errType, server, contentType string
 		var at time.Time
-		if err := rows.Scan(&host, &at, &path, &code, &errType); err != nil {
+		var headersKnown bool
+		if err := rows.Scan(&host, &at, &path, &code, &errType, &server, &contentType, &headersKnown); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -127,7 +129,8 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 			latestAt[host] = at
 		}
 		status, _ := strconv.Atoi(code) // 没收到回应时为空串 → 0
-		h.Attempts = append(h.Attempts, probe.Attempt{At: at.UTC().Format(time.RFC3339), Path: path, StatusCode: status, ErrorType: errType})
+		h.Attempts = append(h.Attempts, probe.Attempt{At: at.UTC().Format(time.RFC3339), Path: path, StatusCode: status, ErrorType: errType,
+			Server: server, ContentType: contentType, HeadersKnown: headersKnown})
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {

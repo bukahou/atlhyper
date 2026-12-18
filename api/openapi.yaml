@@ -14216,7 +14216,7 @@ components:
     ProbeItem:
       type: object
       additionalProperties: false
-      required: [host, path, expect, state, consecutiveFailures, failAfter, bars, last, cert, tag]
+      required: [host, path, expect, state, consecutiveFailures, failAfter, bars, last, cert, tag, lastFailure]
       properties:
         host:
           type: string
@@ -14248,6 +14248,48 @@ components:
           type: string
           enum: [reachable, redirected, failing, unreachable, cert_expiring, no_data]
           description: 右侧的标签（后端按状态、证书、最近一次的状态码选好）：redirected 写最近一次的状态码，failing 写连续失败次数
+        lastFailure:
+          nullable: true
+          description: 最近几次里最近一次没打开的（谁回的）；最近几次都打得开或没有探测过为 null
+          allOf:
+          - $ref: '#/components/schemas/ProbeFailure'
+    ProbeFailure:
+      type: object
+      additionalProperties: false
+      required: [at, statusCode, errorType, responder]
+      properties:
+        at:
+          type: string
+        statusCode:
+          type: integer
+          description: 没收到回应为 0
+        errorType:
+          type: string
+          enum: ['', dns, connect, tls, timeout, other]
+        responder:
+          nullable: true
+          description: 收到回应且记下了回应头时给；没收到回应、或改版前的 Agent 探测的为 null（不知道）
+          allOf:
+          - $ref: '#/components/schemas/ProbeResponder'
+    ProbeResponder:
+      type: object
+      additionalProperties: false
+      required: [server, contentType, contentTypeMatch, usualContentType]
+      description: 一次探测收到的回应是谁回的
+      properties:
+        server:
+          type: string
+          description: 回应头 Server（截短）；回应里没有为空串
+        contentType:
+          type: string
+          description: 回应的媒体类型（不含参数）；回应里没有为空串
+        contentTypeMatch:
+          type: string
+          enum: [same, different, unknown]
+          description: 与这个域名正常时（最近一次打得开的那次）的媒体类型比；没有可比的为 unknown
+        usualContentType:
+          type: string
+          description: 正常时的媒体类型；没有可比的为空串
     ProbeList:
       type: object
       additionalProperties: false

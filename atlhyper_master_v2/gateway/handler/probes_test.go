@@ -30,7 +30,9 @@ func (f *fakeProbes) List(context.Context, string) (*model.ProbeList, error) {
 		{Host: "shop.example.com", Path: "/", Expect: probe.Expect2xx, State: model.ProbeStateOK, FailAfter: 3,
 			Bars: []model.ProbeBar{{From: "2026-12-01T12:00:00Z", State: model.ProbeBarOK}},
 			Last: &model.ProbeLast{At: "2026-12-01T12:09:30Z", StatusCode: 200, PhasesMs: probe.Phases{DNS: 12, Connect: 38, TLS: 54, TTFB: 78}, TotalMs: 182},
-			Cert: &model.ProbeCert{NotAfter: "2027-01-31T00:00:00Z", DaysLeft: 61, Renewing: true}, Tag: model.ProbeTagReachable},
+			Cert: &model.ProbeCert{NotAfter: "2027-01-31T00:00:00Z", DaysLeft: 61, Renewing: true}, Tag: model.ProbeTagReachable,
+			LastFailure: &model.ProbeFailure{At: "2026-12-01T12:09:00Z", StatusCode: 404, Responder: &model.ProbeResponder{Server: "gw-a",
+				ContentType: "text/plain", ContentTypeMatch: model.ProbeContentTypeDifferent, UsualContentType: "application/json"}}},
 		{Host: "api.example.com", Path: "/healthz", Expect: probe.Expect2xx3xx, State: model.ProbeStateUnknown, FailAfter: 3,
 			Bars: []model.ProbeBar{}, Tag: model.ProbeTagNoData},
 	}}, nil
