@@ -292,7 +292,7 @@ func serviceWorkload(snap *cluster.ClusterSnapshot, target cluster.ServiceTarget
 	if kind == "" {
 		return nil, nil
 	}
-	wl := &model.ServiceWorkload{Kind: kind, Name: name, Ready: counts.Ready, Desired: counts.Desired, Containers: []model.ServiceContainerSpec{}, ConfigMaps: []string{}}
+	wl := &model.ServiceWorkload{Kind: kind, Name: name, Entity: aiops.EntityKey(ns, kind, name), Ready: counts.Ready, Desired: counts.Desired, Containers: []model.ServiceContainerSpec{}, ConfigMaps: []string{}}
 	cms := map[string]bool{}
 	for _, c := range tpl.Containers {
 		envs := make([]model.DetailEnv, 0, len(c.Envs))

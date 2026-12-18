@@ -154,7 +154,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
       <ServiceSlowTraces service={v.service.name} namespace={ns} env={currentEnv(v)} />
       <Card title={d.changes} className="c5" pad>
         {v.workload ? (
-          <RecentChanges target={{ kind: v.workload.kind, namespace: ns, name: v.workload.name }} title={false} />
+          <RecentChanges entity={v.workload.entity} title={false} />
         ) : (
           <Empty>{d.changesNoWorkload}</Empty>
         )}

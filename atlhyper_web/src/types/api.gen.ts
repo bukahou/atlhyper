@@ -8790,6 +8790,8 @@ export interface components {
                 /** @enum {string} */
                 kind: "deployment" | "statefulset" | "daemonset";
                 name: string;
+                /** @description 它的变更对象键（落点的 K8s 命名空间/类型/名字，与服务的命名空间是两回事）；页面「最近的变更」按它取，⛔ 不自己拼 */
+                entity: string;
                 ready: number;
                 desired: number;
                 containers: {

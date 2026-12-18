@@ -18227,13 +18227,16 @@ components:
           nullable: true
           description: 服务的 Deployment / StatefulSet / DaemonSet（按服务名对应规则认，name 是 K8s 里的名字）；认不出时为 null。环境变量只给个数
           additionalProperties: false
-          required: [kind, name, ready, desired, containers, configMaps, envCount]
+          required: [kind, name, entity, ready, desired, containers, configMaps, envCount]
           properties:
             kind:
               type: string
               enum: [deployment, statefulset, daemonset]
             name:
               type: string
+            entity:
+              type: string
+              description: 它的变更对象键（落点的 K8s 命名空间/类型/名字，与服务的命名空间是两回事）；页面「最近的变更」按它取，⛔ 不自己拼
             ready:
               type: integer
             desired:
