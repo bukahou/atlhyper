@@ -738,8 +738,10 @@ type CoGroupHold struct {
 type IncidentEpisodes struct {
 	// LastActiveAt 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它排）
 	LastActiveAt time.Time `json:"lastActiveAt"`
-	// ActiveSeconds 各段出问题的时长相加（不含两段之间已恢复的时间）；还在异常中的那段算到现在
+	// ActiveSeconds 各段出问题的时长相加（不含两段之间已恢复的时间）；还在异常中的那段算到现在。EndUnknown 时为 0（不给数）
 	ActiveSeconds int64 `json:"activeSeconds"`
+	// EndUnknown 因失联关闭（ClosedLost）：关闭时刻不是异常结束的时刻，不知道何时结束，出问题的时长不给数
+	EndUnknown bool `json:"endUnknown"`
 	// Episodes 几段（= 复发次数 + 1）
 	Episodes int `json:"episodes"`
 	// RoundStartedAt 这一轮的起点：从最后一段往前，与上一段的恢复相隔不到 model.IncidentRecurWithinSeconds 的几段算同一轮
@@ -1289,6 +1291,8 @@ type IncidentSimilarItem struct {
 	DurationS int64     `json:"durationS"`
 	Severity  string    `json:"severity"`
 	State     string    `json:"state"`
+	// EndUnknown 那一起因失联关闭：不知道何时结束，页面不写时长（durationS 照旧，中位数与最长仍按它算）
+	EndUnknown bool `json:"endUnknown"`
 }
 
 type IncidentPattern struct {

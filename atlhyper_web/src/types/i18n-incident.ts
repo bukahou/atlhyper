@@ -33,6 +33,8 @@ export interface IncidentDetailTranslations {
   recurredTimes: string;
   /** 复发过的时长后面：几段相加 */
   episodesSum: string;
+  /** 失联关闭：不知道何时结束（不写时长） */
+  endUnknown: string;
   /** 复发过的：最后一段（第 {n} 段）从 {time} 开始 */
   segmentStartedAt: string;
   /** 这一轮不止一段、又不是从事件开始起：这一轮（第 {from}–{to} 段）从 {time} 开始 */

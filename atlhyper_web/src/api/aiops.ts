@@ -198,6 +198,8 @@ export interface Incident extends IncidentListGrouping {
   lastActiveAt: string;
   /** 实际出问题的时长（秒）：开始与每次复发各起一段、风险回落止一段，各段相加（后端算，⛔ 前端不另算） */
   activeSeconds: number;
+  /** 因失联关闭：不知道何时结束（后端给），activeSeconds 为 0，页面写「不知道何时结束」不写时长 */
+  endUnknown: boolean;
   /** 出问题的段数（= 复发次数 + 1） */
   episodes: number;
   /** 这一轮的起点：从最后一段往前，与上一段的恢复相隔不到同一起的门槛的几段算同一轮（后端算）；没复发过为开始时刻 */

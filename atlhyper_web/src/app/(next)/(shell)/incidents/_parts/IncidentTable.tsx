@@ -104,7 +104,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
               ) : (
                 <span className="num">{shortDateTime(x.startedAt, now)}</span>
               ),
-            duration: <span className={`num${live ? " hot" : ""}`}>{activeDurationText(x, s.duration, s.table.episodesSum)}</span>,
+            duration: <span className={`num${live ? " hot" : ""}`}>{activeDurationText(x, s.duration, s.table.episodesSum, s.table.endUnknown)}</span>,
             // 条件 / 自带检测开的事件按严重度定级：峰值风险是换算的常数，不当风险画
             risk:
               x.riskBasis === "severity" ? (

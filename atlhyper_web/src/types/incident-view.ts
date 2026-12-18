@@ -234,5 +234,5 @@ interface IncidentSimilar {
   /** 最长的一起（后端算） */
   maxDurationS: number;
   /** 最近的几起，新的在前 */
-  recent: { id: string; startedAt: string; durationS: number; severity: string; state: string }[];
+  recent: { id: string; startedAt: string; durationS: number; severity: string; state: string; /** 那一起因失联关闭：不知道何时结束，不写时长 */ endUnknown: boolean }[];
 }

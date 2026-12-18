@@ -26,6 +26,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   noRecurrence: "未复发",
   recurredTimes: "复发 {count} 次",
   episodesSum: "（{n} 段相加）",
+  endUnknown: "因失联关闭，不知道何时结束",
   segmentStartedAt: "最后一段（第 {n} 段）{time} 开始",
   roundStartedAt: "这一轮（第 {from}–{to} 段）{time} 开始",
   recurRule: {

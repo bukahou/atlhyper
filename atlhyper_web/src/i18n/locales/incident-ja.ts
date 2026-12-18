@@ -26,6 +26,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   noRecurrence: "再発なし",
   recurredTimes: "再発 {count} 回",
   episodesSum: "（{n} 区間の合計）",
+  endUnknown: "連絡途絶でクローズ、いつ終わったか不明",
   segmentStartedAt: "最後の区間（第 {n} 区間）は {time} 開始",
   roundStartedAt: "この一連（第 {from}–{to} 区間）は {time} 開始",
   recurRule: {

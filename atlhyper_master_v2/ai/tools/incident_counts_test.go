@@ -108,3 +108,13 @@ func TestIncidentRow_ActiveSecondsForRecurred(t *testing.T) {
 		t.Error("没复发过的不带 activeSeconds")
 	}
 }
+
+// 失联关闭的复发事件：不给累计异常的数，给 endUnknown
+func TestIncidentRow_LostClosedNoActiveSeconds(t *testing.T) {
+	lost := &aiops.Incident{ID: "inc-l", State: aiops.StateStable, CloseReason: aiops.CloseReasonStale, Subject: "shop/deployment/web", Recurrence: 2,
+		IncidentEpisodes: aiops.IncidentEpisodes{Episodes: 3, EndUnknown: true}}
+	row := incidentRow(lost)
+	if _, ok := row["activeSeconds"]; ok || row["endUnknown"] != true || row["segments"] != 3 {
+		t.Errorf("失联关闭的行：%v", row)
+	}
+}

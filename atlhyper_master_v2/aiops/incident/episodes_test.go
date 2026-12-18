@@ -60,7 +60,7 @@ func TestActivityOf_SingleEpisodeUsesDuration(t *testing.T) {
 	}
 }
 
-// 失联关闭时还在异常中：最后一段算到关闭时刻
+// 失联关闭时还在异常中：段照旧止于关闭时刻（两段），但不知道何时结束，出问题的时长不给数
 func TestActivityOf_StaleClosedEndsAtResolved(t *testing.T) {
 	t0 := time.Date(2026, 1, 4, 0, 0, 0, 0, time.UTC)
 	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
@@ -71,7 +71,7 @@ func TestActivityOf_StaleClosedEndsAtResolved(t *testing.T) {
 		tl(at(30), aiops.TimelineRecurrence, "复发 (风险 48)"),
 	}
 	got := ActivityOf(inc, timeline, at(500))
-	if got.Episodes != 2 || got.ActiveSeconds != int64(30*60) {
-		t.Errorf("10 分钟 + 20 分钟：%+v", got)
+	if got.Episodes != 2 || got.ActiveSeconds != 0 || !got.EndUnknown {
+		t.Errorf("两段、不给时长：%+v", got)
 	}
 }

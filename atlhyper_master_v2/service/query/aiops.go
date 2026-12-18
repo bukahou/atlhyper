@@ -299,7 +299,8 @@ func (q *AIOpsQuery) similarIncidents(ctx context.Context, detail *aiops.Inciden
 	for i, inc := range past {
 		durations = append(durations, inc.DurationS)
 		if i < similarRecent {
-			out.Recent = append(out.Recent, aiops.IncidentSimilarItem{ID: inc.ID, StartedAt: inc.StartedAt, DurationS: inc.DurationS, Severity: inc.Severity, State: string(inc.State)})
+			out.Recent = append(out.Recent, aiops.IncidentSimilarItem{ID: inc.ID, StartedAt: inc.StartedAt, DurationS: inc.DurationS, Severity: inc.Severity, State: string(inc.State),
+				EndUnknown: inc.Recovery().Lost})
 		}
 	}
 	out.MedianDurationS, out.MaxDurationS = durationSpread(durations)

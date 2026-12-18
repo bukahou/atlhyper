@@ -4459,9 +4459,11 @@ export interface components {
             lastActiveAt: string;
             /**
              * Format: int64
-             * @description 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
+             * @description 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）。endUnknown 为 true 时为 0（不给数）
              */
             activeSeconds: number;
+            /** @description 因失联关闭（closeReason = stale）：关闭时刻不是异常结束的时刻，不知道何时结束；页面写「不知道何时结束」，不写时长 */
+            endUnknown: boolean;
             /** @description 出问题的段数（= 复发次数 + 1） */
             episodes: number;
             /**
@@ -4615,6 +4617,8 @@ export interface components {
                     durationS: number;
                     severity: string;
                     state: string;
+                    /** @description 那一起因失联关闭：不知道何时结束，页面不写时长（durationS 照旧，中位数与最长仍按它算） */
+                    endUnknown: boolean;
                 }[];
             } | null;
             /** @description 服务实际恢复（按当前快照）：风险已回落（确认中、恢复观察中或已关闭）时给；还在异常中为 null */
@@ -4657,9 +4661,11 @@ export interface components {
             lastActiveAt: string;
             /**
              * Format: int64
-             * @description 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
+             * @description 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）。endUnknown 为 true 时为 0（不给数）
              */
             activeSeconds: number;
+            /** @description 因失联关闭（closeReason = stale）：关闭时刻不是异常结束的时刻，不知道何时结束；页面写「不知道何时结束」，不写时长 */
+            endUnknown: boolean;
             /** @description 出问题的段数（= 复发次数 + 1） */
             episodes: number;
             /**

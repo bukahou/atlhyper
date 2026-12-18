@@ -188,7 +188,7 @@ export function HomeIncidents({ clusterId }: { clusterId: string }) {
         {(d) =>
           d.incidents.map((x) => {
             const live = isActive(x.state);
-            const dur = activeDurationText(x, t.ui.incidents.duration, t.ui.incidents.table.episodesSum);
+            const dur = activeDurationText(x, t.ui.incidents.duration, t.ui.incidents.table.episodesSum, t.ui.incidents.table.endUnknown);
             return (
               <UiLink key={x.id} className={`inc${live ? "" : " done"}`} href={paths.incident(x.id)}>
                 <Dot tone={live ? (SEVERITY_TONE[x.severity] ?? "") : ""} />

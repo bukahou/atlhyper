@@ -161,6 +161,8 @@ interface VerdictMetaSource {
   /** 各段出问题的时长相加与段数（后端给） */
   activeSeconds: number;
   episodes: number;
+  /** 失联关闭：不知道何时结束（后端给），不写时长 */
+  endUnknown?: boolean;
   startedAt: string;
   /** 最后一段的开始：复发过时是最后一次复发那一段开始出问题的时刻（后端给） */
   lastActiveAt: string;
@@ -186,8 +188,10 @@ export function verdictMetaParts(
 ): string[] {
   const ongoing = incident.state === "warning" || incident.state === "incident";
   // 时长与日期与列表、时间线同一种写法
-  const duration = activeDurationText(incident, durationText, texts.episodesSum);
-  const first = incident.clearing
+  const duration = activeDurationText(incident, durationText, texts.episodesSum, texts.endUnknown);
+  const first = incident.endUnknown
+    ? texts.endUnknown
+    : incident.clearing
     ? fillTemplate(texts.clearingFor, { duration, remaining: durationLabel(incident.clearing.remainingSeconds, durationText) })
     : fillTemplate(ongoing ? texts.ongoingFor : texts.lastedFor, { duration });
   return [

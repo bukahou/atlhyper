@@ -79,7 +79,7 @@ func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)
 			"是否已恢复（recovered：恢复观察中的与观察期满关闭的为真，失联关闭的为假）、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 没人认领 / 按方案恢复 / 自己恢复 / 没人认领而失联关闭）、" +
 			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中、恢复观察中、已关闭各几起（全部的数，不随条数上限变），" +
 			"total 是这次所选阶段一共几起、showing 是列出了几起，truncated 为真时还有没列出的（调大 limit 或换阶段再查）。" + notCountedText + coGroupFieldText +
-			"复发过的多给 segments（共几段）、activeSeconds（累计异常秒数：各段相加，不含中间已恢复的时间，不是从开始到现在的跨度）、" +
+			"复发过的多给 segments（共几段）、activeSeconds（累计异常秒数：各段相加，不含中间已恢复的时间，不是从开始到现在的跨度；失联关闭的不给，改给 endUnknown 为真——不知道何时结束，不要自己拿关闭时刻算时长）、" +
 			"segmentStartedAt（最后一段的开始）、roundStartedAt 与 roundFirstSegment（这一轮的起点、从第几段起：" +
 			"往前各段与上一段的恢复相隔不到 " + recurWithinText + " 的算同一轮）；判断什么时候开始、哪些变更在它之前，以 roundStartedAt 为准。" +
 			"问「现在有几起事件、各是什么原因」时先用它，原因以事件自己的结论为准。",
@@ -201,7 +201,11 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 	if inc.Recurrence > 0 {
 		// 复发过的：共几段、最后一段的开始；这一轮的起点与从第几段起（判断「事件什么时候开始」按这一轮）
 		row["segments"], row["segmentStartedAt"] = inc.Episodes, inc.LastActiveAt
-		row["activeSeconds"] = inc.ActiveSeconds // 累计异常（各段相加，与事件页同一个数）
+		if inc.EndUnknown {
+			row["endUnknown"] = true // 失联关闭：不知道何时结束，不给累计异常的数
+		} else {
+			row["activeSeconds"] = inc.ActiveSeconds // 累计异常（各段相加，与事件页同一个数）
+		}
 		row["roundStartedAt"], row["roundFirstSegment"] = inc.RoundStartedAt, inc.RoundFirstEpisode
 	}
 	return row
