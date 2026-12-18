@@ -95,3 +95,16 @@ func (r *recordingOverview) GetIncidentsOverviewExcluding(_ context.Context, _ s
 	r.loc, r.exclude = loc, exclude
 	return r.ov, nil
 }
+
+// 复发过的事件：行里带累计异常秒数（与事件页同一个数）与段数；没复发过的不带（与以前一样）
+func TestIncidentRow_ActiveSecondsForRecurred(t *testing.T) {
+	recurred := &aiops.Incident{ID: "inc-r", State: aiops.StateIncident, Subject: "shop/deployment/web", Recurrence: 7,
+		IncidentEpisodes: aiops.IncidentEpisodes{Episodes: 8, ActiveSeconds: 49 * 60}}
+	row := incidentRow(recurred)
+	if row["activeSeconds"] != int64(49*60) || row["segments"] != 8 {
+		t.Errorf("复发过的行：%v", row)
+	}
+	if _, ok := incidentRow(&aiops.Incident{ID: "inc-s", State: aiops.StateIncident, Subject: "shop/deployment/web"})["activeSeconds"]; ok {
+		t.Error("没复发过的不带 activeSeconds")
+	}
+}
