@@ -614,6 +614,11 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 	if opts.Open {
 		conditions = append(conditions, "state != 'stable'", "resolved_at IS NULL")
 	}
+	for _, ns := range opts.ExcludeSubjectNamespaces {
+		// GLOB 区分大小写：「命名空间/任意/任意」，与按 / 切成三段取第一段同一个口径
+		conditions = append(conditions, "subject NOT GLOB ?")
+		args = append(args, globLiteral(ns)+"/*/*")
+	}
 	if opts.PostmortemPending {
 		recorded := "id IN (SELECT incident_id FROM incident_postmortems WHERE status IN (" + placeholders(len(opts.PostmortemPendingStatuses)) + "))"
 		for _, s := range opts.PostmortemPendingStatuses {
@@ -684,4 +689,20 @@ func placeholders(n int) string {
 		return "NULL"
 	}
 	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")
+}
+
+// globLiteral 把字符串里 GLOB 的通配符写成字面量（[*] [?] [[]）
+func globLiteral(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch r {
+		case '*', '?', '[':
+			b.WriteByte('[')
+			b.WriteRune(r)
+			b.WriteByte(']')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }

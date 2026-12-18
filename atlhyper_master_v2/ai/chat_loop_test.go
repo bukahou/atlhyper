@@ -75,7 +75,7 @@ func runChatLoop(t *testing.T, rounds ...[]*llm.Chunk) ([]*ChatChunk, *usageProv
 		},
 	}
 	out := make(chan *ChatChunk, 64)
-	s.chatLoop(context.Background(), "c1", 7, testCaller(), nil, out)
+	s.chatLoop(context.Background(), "c1", 7, testCaller(), nil, out, true)
 	close(out)
 	var chunks []*ChatChunk
 	for c := range out {
@@ -166,7 +166,7 @@ func TestChatLoop_Refs(t *testing.T) {
 		},
 	}
 	out := make(chan *ChatChunk, 64)
-	s.chatLoop(context.Background(), "c1", 7, testCaller(), nil, out)
+	s.chatLoop(context.Background(), "c1", 7, testCaller(), nil, out, true)
 	close(out)
 	var order []string
 	var refs *model.ChatRefs
@@ -218,7 +218,7 @@ func TestChatLoop_ToolsUnchangedAfterBudgetSpent(t *testing.T) {
 	s := &aiServiceImpl{providerRepo: &usageProviderRepo{}, msgRepo: msgs, convRepo: memConvRepo{}, tools: reg, base: testBase(t, reg),
 		newClient: func(llm.Config) (llm.LLMClient, error) { return llmc, nil }}
 	out := make(chan *ChatChunk, 128)
-	s.chatLoop(context.Background(), "c1", 7, testCaller(), nil, out)
+	s.chatLoop(context.Background(), "c1", 7, testCaller(), nil, out, true)
 	close(out)
 	refused := 0
 	for c := range out {

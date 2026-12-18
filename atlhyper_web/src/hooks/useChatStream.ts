@@ -66,8 +66,8 @@ export function useChatStream(clusterId: string) {
           ? { conversationId, clusterId, alerts: alertAnalysis.alerts, language: alertAnalysis.language }
           : { conversationId, clusterId, message, language },
         (segment) => dispatch({ type: "segment", streamId, segment }),
-        (stats) => {
-          dispatch({ type: "done", streamId, stats });
+        (done) => {
+          dispatch({ type: "done", streamId, stats: done.stats, end: done.end, notSaved: done.notSaved });
           // 等消息历史重新取完，再把临时显示的消息与分段换成服务端的历史
           void refreshHistory(conversationId).then(() => {
             dispatch({ type: "historyReloaded", streamId });

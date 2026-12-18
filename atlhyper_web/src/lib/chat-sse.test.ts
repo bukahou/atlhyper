@@ -25,7 +25,13 @@ describe("readChatStream", () => {
     );
     expect(failure).toBeNull();
     expect(h.onSegment).toHaveBeenCalledWith({ type: "text", round: 1, content: "你好" });
-    expect(h.onDone).toHaveBeenCalledWith({ rounds: 1, totalToolCalls: 0, inputTokens: 1, outputTokens: 2 });
+    expect(h.onDone).toHaveBeenCalledWith({ stats: { rounds: 1, totalToolCalls: 0, inputTokens: 1, outputTokens: 2 } });
+  });
+
+  it("done 带回为什么停与没存上（后端给的码）", async () => {
+    const h = handlers();
+    await readChatStream(streamOf('data: {"type":"done","end":"output_truncated","notSaved":true}\n\n'), h);
+    expect(h.onDone).toHaveBeenCalledWith({ end: "output_truncated", notSaved: true });
   });
 
   it("\\r\\n 换行、多行 data、注释行按规范处理", async () => {

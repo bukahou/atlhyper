@@ -308,6 +308,7 @@ func NewMaster() (*Master, error) {
 		MaxRounds: ai.DefaultAnalyzeMaxRounds, MaxToolsPerRound: ai.MaxToolCallsPerRound, ToolTimeoutSeconds: int(cfg.AI.ToolTimeout / time.Second),
 		ChatMinLevel: middleware.MinLevelFor(middleware.PermAIChat),
 	})
+	aiopsEnricher.SetAutoModelGate(autonomy) // 0 档（只看）：自动摘要、自动调查都不调模型
 	agentEvidence := chainsource.NewAgentEvidenceReader(agentQueries)
 	planner := actions.NewPlanService(db.ActionPlans, cmdOps, store, db.AIOpsIncident, autonomy, db.Audit)
 	// 成功条件按事件里出过的信号推（基线定平时上沿），期满时经 Agent 现查服务指标
@@ -550,6 +551,8 @@ func NewMaster() (*Master, error) {
 		Nodes:     svc,
 		Services:  svc,
 		Incidents: svc,
+		// 事件页顶部的汇总：与页面同一个算法
+		IncidentsOverview: svc,
 		Plans:     planner,
 		Probes:    probeSvc,
 	}

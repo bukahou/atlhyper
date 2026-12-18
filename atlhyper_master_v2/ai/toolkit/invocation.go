@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"sync"
+	"time"
 
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/testtools"
@@ -22,6 +23,8 @@ type Invocation struct {
 	Offered func(name string) bool
 	// Hidden 这一次要藏的测试工具名单（通道不藏时为空）：经 Agent 的列表随指令带给 Agent，按名单查的工具据此去掉
 	Hidden testtools.List
+	// TimeZone 调用者的时区（对话 = 提问人的设备时区，分析 / 复盘 = 显示时区）：按自然日切的统计按它切；nil = UTC
+	TimeZone *time.Location
 
 	mu         sync.Mutex
 	commandIDs []string

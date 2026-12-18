@@ -18,27 +18,33 @@ const incidentPage = 500
 
 // GetIncidentsOverview 事件页的汇总；loc 是看的人的时区（只在切天时用）。AIOps 没开时返回 (nil, nil)
 func (q *AIOpsQuery) GetIncidentsOverview(ctx context.Context, clusterID string, loc *time.Location, now time.Time) (*model.IncidentsOverview, error) {
+	return q.GetIncidentsOverviewExcluding(ctx, clusterID, loc, now, nil)
+}
+
+// GetIncidentsOverviewExcluding 同 GetIncidentsOverview（同一个算法），主体在 exclude 命名空间里的事件先去掉再数（给 AI 的：测试工具名单）；
+// exclude 为空时与页面完全一样
+func (q *AIOpsQuery) GetIncidentsOverviewExcluding(ctx context.Context, clusterID string, loc *time.Location, now time.Time, exclude []string) (*model.IncidentsOverview, error) {
 	if q.aiopsEngine == nil {
 		return nil, nil
 	}
 	// 最近 7 天按看的人的日历切：今天和往前 6 天。都按归并视图数：归并过的算在源头下、不单独算
 	today := time.Date(now.In(loc).Year(), now.In(loc).Month(), now.In(loc).Day(), 0, 0, 0, 0, loc)
 	weekStart := today.AddDate(0, 0, -6)
-	thisWeek, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart, Grouped: true})
+	thisWeek, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart, Grouped: true, ExcludeSubjectNamespaces: exclude})
 	if err != nil {
 		return nil, err
 	}
-	prevWeek, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart.AddDate(0, 0, -7), To: weekStart, Grouped: true})
+	prevWeek, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart.AddDate(0, 0, -7), To: weekStart, Grouped: true, ExcludeSubjectNamespaces: exclude})
 	if err != nil {
 		return nil, err
 	}
 	// 进行中的另查、不限开始时间：开始超过 7 天还没结束的也是进行中
-	active, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive, Grouped: true})
+	active, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive, Grouped: true, ExcludeSubjectNamespaces: exclude})
 	if err != nil {
 		return nil, err
 	}
 	// 「最后一起结束的时刻」不按归并视图：并进源头的事件可能比源头结束得晚
-	ended, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart.AddDate(0, 0, -7), Phase: aiops.PhaseResolved})
+	ended, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart.AddDate(0, 0, -7), Phase: aiops.PhaseResolved, ExcludeSubjectNamespaces: exclude})
 	if err != nil {
 		return nil, err
 	}

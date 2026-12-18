@@ -12,8 +12,7 @@ import { Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { autoInvestigationText } from "./role-text";
 
-export const LEVELS = [0, 1, 2, 3] as const;
-export type Level = (typeof LEVELS)[number];
+export type Level = AIAutonomy["levels"][number]["level"];
 
 export function AutonomyCard({ autonomy, canWrite, onPick }: { autonomy: AIAutonomy; canWrite: boolean; onPick: (level: Level) => void }) {
   const { t } = useI18n();
@@ -23,7 +22,7 @@ export function AutonomyCard({ autonomy, canWrite, onPick }: { autonomy: AIAuton
   return (
     <Card title={s.title} aside={<span>{s.aside}</span>}>
       <div className="lvls">
-        {LEVELS.map((l) => {
+        {autonomy.levels.map(({ level: l, modelUse }) => {
           const on = autonomy.level === l;
           return (
             <button key={l} type="button" className={`lvl${on ? " on" : ""}`} disabled={!canWrite || on} onClick={() => onPick(l)} aria-pressed={on}>
@@ -32,6 +31,7 @@ export function AutonomyCard({ autonomy, canWrite, onPick }: { autonomy: AIAuton
                 {on && <Tag tone="acc">{s.now}</Tag>}
               </b>
               {fill(s.descs[l], { watch: autonomy.limits.watchMinutes })}
+              <span className="sm mut">{s.modelUses[modelUse]}</span>
             </button>
           );
         })}

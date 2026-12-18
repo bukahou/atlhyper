@@ -11,7 +11,7 @@ import (
 
 // 档位
 const (
-	AutonomyWatch       = 0 // 只看：不自动调查（深度分析的触发方式为手动）
+	AutonomyWatch       = 0 // 只看：不自动调用模型（深度分析的触发方式为手动；人主动提问、手动调查照常）
 	AutonomyInvestigate = 1 // 调查：按触发方式自动调查，不生成方案
 	AutonomyPropose     = 2 // 批准后动手：调查给出的改动建成待批准方案
 	AutonomyAct         = 3 // 自己动手：白名单里的方案不等批准直接执行，其余照 2 档
@@ -20,15 +20,48 @@ const (
 // AutonomyLevels 全部档位，从低到高
 var AutonomyLevels = []int{AutonomyWatch, AutonomyInvestigate, AutonomyPropose, AutonomyAct}
 
-// AutonomyHandling 调查交上来的改动在某一档怎么处理：方案服务按它建方案、自己执行，给模型的交报告说明也按它写
+// AutonomyHandling 某一档 AtlHyper 自己做什么：会不会自己调模型，调查交上来的改动怎么处理（方案服务按它建方案、自己执行，
+// 给模型的交报告说明也按它写）
 type AutonomyHandling struct {
-	Propose     bool // 建成待批准的方案（2 档以上）；否则只留在报告里
-	AutoExecute bool // 白名单里的不等批准直接执行（3 档）
+	// AutoModelCalls AtlHyper 自己调模型（自动摘要、自动调查、组员加入后的重查、自动起草复盘）；
+	// 只有人发起的（提问、点调查、点起草）不受它限制。各自动入口都按它判断
+	AutoModelCalls bool
+	Propose        bool // 建成待批准的方案（2 档以上）；否则只留在报告里
+	AutoExecute    bool // 白名单里的不等批准直接执行（3 档）
 }
 
-// HandlingAt 某一档对调查交上来的改动怎么处理
+// HandlingAt 某一档 AtlHyper 自己做什么
 func HandlingAt(level int) AutonomyHandling {
-	return AutonomyHandling{Propose: level >= AutonomyPropose, AutoExecute: level >= AutonomyAct}
+	return AutonomyHandling{AutoModelCalls: level >= AutonomyInvestigate, Propose: level >= AutonomyPropose, AutoExecute: level >= AutonomyAct}
+}
+
+// 某一档怎么用模型（设置页每一档下面那句话的码，说法由前端按码取）
+const (
+	ModelUseOnRequest = "on_request" // 只监看，不自动调用模型：只有人提问、点调查、点起草时才调
+	ModelUseAutomatic = "automatic"  // 按触发设置自动调用模型（花费计入各用途的额度）
+)
+
+// ModelUse 这一档怎么用模型的码
+func (h AutonomyHandling) ModelUse() string {
+	if h.AutoModelCalls {
+		return ModelUseAutomatic
+	}
+	return ModelUseOnRequest
+}
+
+// AutonomyLevelView 设置页的一档：档位与它怎么用模型
+type AutonomyLevelView struct {
+	Level    int    `json:"level"`
+	ModelUse string `json:"modelUse"`
+}
+
+// AutonomyLevelViews 全部档位（从低到高），设置页按它列
+func AutonomyLevelViews() []AutonomyLevelView {
+	out := make([]AutonomyLevelView, 0, len(AutonomyLevels))
+	for _, l := range AutonomyLevels {
+		out = append(out, AutonomyLevelView{Level: l, ModelUse: HandlingAt(l).ModelUse()})
+	}
+	return out
 }
 
 // 白名单的上限
@@ -107,6 +140,8 @@ const (
 // AIAutonomy 设置 · AI 的「AtlHyper 能做到哪一步」与「限制」
 type AIAutonomy struct {
 	Level int `json:"level"`
+	// Levels 全部档位与各自怎么用模型（设置页按它列，说法按 modelUse 的码取）
+	Levels []AutonomyLevelView `json:"levels"`
 	// TriggerMode 深度分析现在的触发方式（manual / auto / schedule）；0 档就是手动
 	TriggerMode string         `json:"triggerMode"`
 	Allowlist   []AutonomyRule `json:"allowlist"`

@@ -8043,6 +8043,16 @@ export interface components {
         AIAutonomy: {
             /** @description 0 只看 / 1 调查 / 2 批准后动手 / 3 白名单里的自己动手 */
             level: number;
+            /** @description 全部档位（从低到高）与各自怎么用模型；设置页按它列，说法按 modelUse 的码取 */
+            levels: {
+                /** @enum {integer} */
+                level: 0 | 1 | 2 | 3;
+                /**
+                 * @description on_request = 只监看，不自动调用模型（人提问、点调查、点起草时才调）；automatic = 按触发设置自动调用模型
+                 * @enum {string}
+                 */
+                modelUse: "on_request" | "automatic";
+            }[];
             /**
              * @description 深度分析现在的触发方式（0 档就是手动）
              * @enum {string}

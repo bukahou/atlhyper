@@ -52,6 +52,42 @@ func describeStart(inc *database.AIOpsIncident, timeline []*database.AIOpsIncide
 	return b.String()
 }
 
+// describeRecurredDurations 复发过的事件：全程与这一轮的跨度、累计异常、段数（与事件页同一份段、同一个累计算法），
+// 写明哪个是跨度、哪个是累计，模型写时长与段数时引用这里的数，不从时间线自己推；后面接当前阶段
+func describeRecurredDurations(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline, now time.Time) string {
+	segments := segmentsOf(inc, timeline)
+	first, last := incident.RoundStart(segments), len(segments)-1
+	round := segments[first:]
+	var b strings.Builder
+	b.WriteString("时长（按各段算好；写时长与段数时引用这里的数，不要从时间线自己推，跨度不等于累计）:\n")
+	fmt.Fprintf(&b, "    全程: 共 %d 段；跨度 %s（最早开始 → %s，含各段之间已恢复的时间）；累计异常 %s（各段相加，不含已恢复的时间）\n",
+		len(segments), formatDuration(incident.SpanSecondsOf(segments, now)), spanEndText(segments, inc.StartedAt.Location()), formatDuration(incident.ActiveSecondsOf(segments, now)))
+	if first == last {
+		fmt.Fprintf(&b, "    这一轮: 只有第 %d 段，异常 %s", last+1, formatDuration(incident.ActiveSecondsOf(round, now)))
+	} else {
+		fmt.Fprintf(&b, "    这一轮: 第 %d–%d 段（%d 段）；跨度 %s；累计异常 %s", first+1, last+1, len(round),
+			formatDuration(incident.SpanSecondsOf(round, now)), formatDuration(incident.ActiveSecondsOf(round, now)))
+	}
+	switch {
+	case segments[last].EndedAt == nil:
+		fmt.Fprintf(&b, "\n  当前: 还在异常中（第 %d 段从 %s 起）", last+1, modeltime.Stamp(segments[last].StartedAt, inc.StartedAt.Location()))
+	case inc.ResolvedAt != nil:
+		fmt.Fprintf(&b, "\n  当前: 已关闭（%s）", stamp(*inc.ResolvedAt))
+	default:
+		fmt.Fprintf(&b, "\n  当前: 恢复观察期（距开始 %s；48h 内无复发才关闭）", formatDuration(inc.DurationS))
+	}
+	return b.String()
+}
+
+// spanEndText 跨度的终点怎么写：最后一段回落的时刻，还在异常中为「现在」
+func spanEndText(segments []incident.Segment, loc *time.Location) string {
+	last := segments[len(segments)-1]
+	if last.EndedAt == nil {
+		return "现在（还在异常中）"
+	}
+	return "最后一段回落 " + modeltime.Stamp(*last.EndedAt, loc)
+}
+
 // segmentsOf 事件出问题的各段（与事件页同一个算法：incident.SegmentsOf）
 func segmentsOf(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) []incident.Segment {
 	return incident.SegmentsOf(aiops.Incident{State: aiops.EntityState(inc.State), Recurrence: inc.Recurrence, StartedAt: inc.StartedAt,

@@ -80,6 +80,7 @@ type Enricher struct {
 	writing       WritingLanguageSource    // 可选：后台调查与复盘的写作语言（不接按默认语言）
 	coGroups      CoGroupHolds             // 可选：同一时刻一起出问题的一组只自动调查代表（不接时各查各的）
 	links         LinkReader               // 可选：拓扑归并的源头与受影响事件进上下文
+	autoGate      AutoModelGate            // 可选：档位（0 档不自动调模型；不接时照旧）
 }
 
 // PlanLister 挂在一起事件上的方案（actions.Planner 满足）

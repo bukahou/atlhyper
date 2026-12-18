@@ -77,11 +77,16 @@ func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)
 		Description: "事件列表，与事件页同一份：每起的主体、严重度、峰值风险分（0–100）、阶段（active 进行中 / recovering 恢复观察 / closed 已关闭）、" +
 			"开始与关闭时间、关闭原因（closeReason：recovered 观察期满关闭 / stale 失联关闭——主体长时间没有数据，关闭时刻不是恢复时刻，实际何时恢复不知道）、" +
 			"是否已恢复（recovered：恢复观察中的与观察期满关闭的为真，失联关闭的为假）、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 没人认领 / 按方案恢复 / 自己恢复 / 没人认领而失联关闭）、" +
-			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中与恢复观察中各几起。" + coGroupFieldText +
-			"复发过的多给 segments（共几段）、segmentStartedAt（最后一段的开始）、roundStartedAt 与 roundFirstSegment（这一轮的起点、从第几段起：" +
+			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中、恢复观察中、已关闭各几起（全部的数，不随条数上限变），" +
+			"total 是这次所选阶段一共几起、showing 是列出了几起，truncated 为真时还有没列出的（调大 limit 或换阶段再查）。" + notCountedText + coGroupFieldText +
+			"复发过的多给 segments（共几段）、activeSeconds（累计异常秒数：各段相加，不含中间已恢复的时间，不是从开始到现在的跨度）、" +
+			"segmentStartedAt（最后一段的开始）、roundStartedAt 与 roundFirstSegment（这一轮的起点、从第几段起：" +
 			"往前各段与上一段的恢复相隔不到 " + recurWithinText + " 的算同一轮）；判断什么时候开始、哪些变更在它之前，以 roundStartedAt 为准。" +
 			"问「现在有几起事件、各是什么原因」时先用它，原因以事件自己的结论为准。",
-		Mentions:    []toolkit.Mention{{Tools: []string{"get_incident"}, Text: "要看一起的证据、时间线与方案用 %s。"}},
+		Mentions: []toolkit.Mention{
+			{Tools: []string{"get_incident"}, Text: "要看一起的证据、时间线与方案用 %s。"},
+			{Tools: []string{"get_incidents_overview"}, Text: "问「这周 / 最近 7 天几起」「平均多久恢复」用 %s（按自然日、与页面同一个算法），不要用这里的条数自己数。"},
+		},
 		Permission:  toolkit.PermAIOpsRead,
 		Sensitivity: toolkit.S0Shape,
 		Refine: func(s *jsonschema.Schema) {
@@ -99,35 +104,40 @@ func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)
 
 func recentIncidents(ctx context.Context, d Deps, clusterID string, p recentIncidentsParams) (string, error) {
 	limit := orDefault(p.Limit, 10)
-	query := func(opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
-		opts.ClusterID, opts.Limit = clusterID, limit
-		list, total, err := d.Incidents.GetAIOpsIncidents(ctx, opts)
-		if err != nil {
-			return nil, 0, fmt.Errorf("读事件列表失败: %w", err)
-		}
-		list, dropped := visibleIncidents(hiddenOf(ctx), list)
-		return list, total - dropped, nil
+	query := func(opts aiops.IncidentQueryOpts, n int) ([]*aiops.Incident, int, error) {
+		opts.ClusterID = clusterID
+		return listIncidentsForAI(ctx, d, opts, n)
 	}
-	active, activeTotal, err := query(aiops.IncidentQueryOpts{Phase: aiops.PhaseActive})
+	// 各阶段都数全；只有要列的阶段才取 limit 条（其余只要总数）
+	take := func(phase string) int {
+		if p.Phase == phase || (p.Phase == "" && phase != phaseClosed) {
+			return limit
+		}
+		return 1
+	}
+	active, activeN, err := query(aiops.IncidentQueryOpts{Phase: aiops.PhaseActive}, take(phaseActive))
 	if err != nil {
 		return "", err
 	}
-	recovering, recoveringTotal, err := query(aiops.IncidentQueryOpts{State: string(aiops.StateRecovery)})
+	recovering, recoveringN, err := query(aiops.IncidentQueryOpts{State: string(aiops.StateRecovery)}, take(phaseRecovering))
+	if err != nil {
+		return "", err
+	}
+	closed, closedN, err := query(aiops.IncidentQueryOpts{State: string(aiops.StateStable)}, take(phaseClosed))
 	if err != nil {
 		return "", err
 	}
 	var list []*aiops.Incident
+	var total int
 	switch p.Phase {
 	case phaseActive:
-		list = active
+		list, total = active, activeN
 	case phaseRecovering:
-		list = recovering
+		list, total = recovering, recoveringN
 	case phaseClosed:
-		if list, _, err = query(aiops.IncidentQueryOpts{State: string(aiops.StateStable)}); err != nil {
-			return "", err
-		}
+		list, total = closed, closedN
 	default:
-		list = append(append(list, active...), recovering...)
+		list, total = append(append(list, active...), recovering...), activeN+recoveringN
 	}
 	if len(list) > limit {
 		list = list[:limit]
@@ -150,8 +160,11 @@ func recentIncidents(ctx context.Context, d Deps, clusterID string, p recentInci
 		items = append(items, item)
 	}
 	out := map[string]any{
-		"counts":    map[string]int{phaseActive: activeTotal, phaseRecovering: recoveringTotal},
-		"incidents": items, "showing": len(items),
+		"counts":    map[string]int{phaseActive: activeN, phaseRecovering: recoveringN, phaseClosed: closedN},
+		"incidents": items, "showing": len(items), "total": total,
+	}
+	if total > len(items) {
+		out["truncated"] = true
 	}
 	if !conclusions {
 		out["conclusionHidden"] = true
@@ -188,6 +201,7 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 	if inc.Recurrence > 0 {
 		// 复发过的：共几段、最后一段的开始；这一轮的起点与从第几段起（判断「事件什么时候开始」按这一轮）
 		row["segments"], row["segmentStartedAt"] = inc.Episodes, inc.LastActiveAt
+		row["activeSeconds"] = inc.ActiveSeconds // 累计异常（各段相加，与事件页同一个数）
 		row["roundStartedAt"], row["roundFirstSegment"] = inc.RoundStartedAt, inc.RoundFirstEpisode
 	}
 	return row

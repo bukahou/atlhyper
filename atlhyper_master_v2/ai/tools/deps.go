@@ -78,8 +78,10 @@ type Deps struct {
 	Nodes     NodeMetricsReader   // 基础设施页：节点的 CPU、内存、磁盘、温度
 	Services  ServiceDetailReader // 服务详情页：P95、时间花在哪个下游、最慢的接口、对应的工作负载
 	Incidents IncidentReader      // 事件页：列表（阶段、处理人、按方案恢复）、详情、调查结论
-	Plans     PlanReader          // 事件里的方案：谁批准、改了什么、结果；为 nil 时事件详情不带方案
-	Probes    ProbeReader         // 探测页：外部探测的最近几次、按格的次数与失败数
+	// IncidentsOverview 事件页顶部的汇总（最近 7 天几起、每天几起、平均恢复时间）：与页面同一个算法；为 nil 时调用报没接上
+	IncidentsOverview IncidentsOverviewReader
+	Plans             PlanReader  // 事件里的方案：谁批准、改了什么、结果；为 nil 时事件详情不带方案
+	Probes            ProbeReader // 探测页：外部探测的最近几次、按格的次数与失败数
 
 	GitHub      github.Client // nil = 不注册 GitHub 工具
 	GitHubScope *GitHubRepoScope

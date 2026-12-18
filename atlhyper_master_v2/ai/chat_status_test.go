@@ -29,7 +29,7 @@ func runChatLoopWith(t *testing.T, ctx context.Context, client llm.LLMClient) ([
 		newClient:    func(llm.Config) (llm.LLMClient, error) { return client, nil },
 	}
 	out := make(chan *ChatChunk, 64)
-	s.chatLoop(ctx, "c1", 7, testCaller(), nil, out)
+	s.chatLoop(ctx, "c1", 7, testCaller(), nil, out, true)
 	close(out)
 	var chunks []*ChatChunk
 	for c := range out {
@@ -65,7 +65,8 @@ func TestChatLoop_ModelCallErrorMarksProviderError(t *testing.T) {
 	}
 }
 
-// 用户点了停止（请求被取消）：不是提供商的问题，⛔ 不记成提供商错误，也不当成功清状态
+// 用户点了停止（请求被取消）：不是提供商的问题，⛔ 不记成提供商错误，也不当成功清状态；
+// 流照样以错误收尾（码为回答中断，不发 done）：流总以完成或错误结束
 func TestChatLoop_CanceledIsNotAProviderError(t *testing.T) {
 	cases := map[string]func(ctx context.Context, cancel context.CancelFunc) (<-chan *llm.Chunk, error){
 		"调模型时取消": func(ctx context.Context, cancel context.CancelFunc) (<-chan *llm.Chunk, error) {
@@ -87,8 +88,8 @@ func TestChatLoop_CanceledIsNotAProviderError(t *testing.T) {
 			if len(providers.statuses) != 0 {
 				t.Errorf("提供商状态更新 = %v, want 无", providers.statuses)
 			}
-			if types := chunkTypes(chunks); types["error"] != 0 || types["done"] != 0 {
-				t.Errorf("分段类型 = %v, want 既不报错也不发 done（用户自己停的）", types)
+			if types := chunkTypes(chunks); types["error"] != 1 || types["done"] != 0 || chunks[len(chunks)-1].Code != CodeInterrupted {
+				t.Errorf("分段类型 = %v, want 只以一个回答中断的 error 收尾、不发 done（用户自己停的）", types)
 			}
 		})
 	}

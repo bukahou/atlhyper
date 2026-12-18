@@ -636,6 +636,8 @@ type AIOpsIncidentQueryOpts struct {
 	PostmortemPending            bool
 	PostmortemPendingStatuses    []string
 	PostmortemRequiredSeverities []string
+	// ExcludeSubjectNamespaces 主体（命名空间/类型/名字）的命名空间在其中的不算（区分大小写，与 aiops.SplitEntityKey 取的命名空间一致）
+	ExcludeSubjectNamespaces []string
 }
 
 // AIOpsIncidentStatsRaw Repository 层返回的统计原始数据

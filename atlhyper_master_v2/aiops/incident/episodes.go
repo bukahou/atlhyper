@@ -21,6 +21,13 @@ func ActivityOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline, 
 	round := RoundStart(segments)
 	out := aiops.IncidentEpisodes{LastActiveAt: segments[len(segments)-1].StartedAt, Episodes: len(segments),
 		RoundStartedAt: segments[round].StartedAt, RoundFirstEpisode: round + 1}
+	out.ActiveSeconds = ActiveSecondsOf(segments, now)
+	return out
+}
+
+// ActiveSecondsOf 几段出问题的时长相加（不含两段之间已恢复的时间）；没记下结束的那段算到 now。
+// 事件页的累计（ActivityOf）与调查上下文的累计都用它
+func ActiveSecondsOf(segments []Segment, now time.Time) int64 {
 	var total time.Duration
 	for _, seg := range segments {
 		end := now
@@ -31,8 +38,19 @@ func ActivityOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline, 
 			total += end.Sub(seg.StartedAt)
 		}
 	}
-	out.ActiveSeconds = int64(total / time.Second)
-	return out
+	return int64(total / time.Second)
+}
+
+// SpanSecondsOf 从第一段开始到最后一段回落（还在异常中为 now）的跨度，含各段之间已恢复的时间；没有段为 0
+func SpanSecondsOf(segments []Segment, now time.Time) int64 {
+	if len(segments) == 0 {
+		return 0
+	}
+	end := now
+	if last := segments[len(segments)-1]; last.EndedAt != nil {
+		end = *last.EndedAt
+	}
+	return max(int64(end.Sub(segments[0].StartedAt)/time.Second), 0)
 }
 
 // Segment 事件出问题的一段：从什么时候开始、什么时候结束（还在异常中为 nil）

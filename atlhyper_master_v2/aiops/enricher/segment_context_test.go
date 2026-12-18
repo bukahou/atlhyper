@@ -40,7 +40,7 @@ func TestBuildSummary_RecurredNamesRound(t *testing.T) {
 		"第 1 段: 2026-12-07T07:03:00+00:00 → 2026-12-07T07:10:00+00:00（7 分钟）",
 		"第 2 段: 2026-12-07T11:11:00+00:00 → 2026-12-07T11:20:00+00:00（9 分钟）",
 		"第 3 段: 2026-12-07T11:37:00+00:00 → 还在异常中",
-		"这一轮异常持续",
+		"这一轮: 第 2–3 段",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)
@@ -79,5 +79,29 @@ func TestEvidenceWindows_FollowRound(t *testing.T) {
 	single := &database.AIOpsIncident{ID: "inc-2", State: "incident", StartedAt: round}
 	if got := roundStart(single, timeline[:1]); !got.Equal(round) {
 		t.Errorf("没复发过：就是事件的开始 %v", got)
+	}
+}
+
+// 时长与段数由后端算好：全程与这一轮各给跨度与累计（跨度含中间已恢复的时间，累计是各段相加），写明哪个是哪个
+func TestBuildSummary_SpanAndActiveFromBackend(t *testing.T) {
+	inc, timeline, round := recurredIncident()
+	end := time.Date(2026, 12, 7, 11, 57, 0, 0, time.UTC)
+	timeline = append(timeline, &database.AIOpsIncidentTimeline{Timestamp: end, EventType: aiops.TimelineRecoveryStarted, Detail: "状态变更 → recovery (风险 50)"})
+	inc.State = "recovery"
+	got := buildSummary(inc, timeline)
+	spanAll := formatDuration(int64(end.Sub(inc.StartedAt) / time.Second)) // 07:03 → 11:57
+	activeAll := formatDuration(int64((7 + 9 + 20) * 60))                  // 7 + 9 + 20 分钟
+	spanRound := formatDuration(int64(end.Sub(round) / time.Second))       // 11:11 → 11:57
+	activeRound := formatDuration(int64((9 + 20) * 60))
+	for _, want := range []string{
+		"全程: 共 3 段；跨度 " + spanAll + "（最早开始 → 最后一段回落 2026-12-07T11:57:00+00:00",
+		"累计异常 " + activeAll + "（各段相加",
+		"这一轮: 第 2–3 段（2 段）；跨度 " + spanRound + "；累计异常 " + activeRound,
+		"跨度不等于累计",
+		"当前: 恢复观察期",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("缺 %q：\n%s", want, got)
+		}
 	}
 }

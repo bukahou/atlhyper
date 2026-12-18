@@ -48,7 +48,7 @@ func TestChatLoop_AgentAndToolSpans(t *testing.T) {
 		},
 	}
 	out := make(chan *ChatChunk, 64)
-	s.chatLoop(context.Background(), "c1", 42, testCaller(), nil, out)
+	s.chatLoop(context.Background(), "c1", 42, testCaller(), nil, out, true)
 	close(out)
 	for range out {
 	}

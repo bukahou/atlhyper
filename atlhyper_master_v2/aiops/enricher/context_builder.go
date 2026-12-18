@@ -100,28 +100,20 @@ func describeActivePeriod(inc *database.AIOpsIncident, timeline []*database.AIOp
 	inRecoveryPhase := inc.State == string(aiops.StateRecovery) || inc.State == string(aiops.StateStable)
 
 	start := inc.StartedAt
-	label, note := "异常持续", ""
 	if inc.Recurrence > 0 {
-		segments := segmentsOf(inc, timeline)
-		first := incident.RoundStart(segments)
-		start, label = modeltime.In(segments[first].StartedAt, inc.StartedAt.Location()), "这一轮异常持续"
-		if first < len(segments)-1 {
-			note = "，中间短暂恢复过，各段见上"
-		}
+		return describeRecurredDurations(inc, timeline, time.Now())
 	}
 	switch {
 	case recovered:
-		active := fmt.Sprintf("%s: %s（%s → %s%s）", label,
+		active := fmt.Sprintf("异常持续: %s（%s → %s）",
 			formatDuration(int64(end.Sub(start).Seconds())),
-			stamp(start), modeltime.Stamp(end, start.Location()), note)
+			stamp(start), modeltime.Stamp(end, start.Location()))
 		if inc.ResolvedAt != nil {
 			return active + fmt.Sprintf("\n  当前: 已关闭（%s）", stamp(*inc.ResolvedAt))
 		}
 		return active + fmt.Sprintf("\n  当前: 恢复观察期（距开始 %s；48h 内无复发才关闭）", formatDuration(inc.DurationS))
 	case inRecoveryPhase:
 		return "异常持续: 未记录（时间线中没有恢复时刻）"
-	case inc.Recurrence > 0:
-		return fmt.Sprintf("%s: %s（进行中，从 %s 起）", label, formatDuration(int64(time.Since(start)/time.Second)), stamp(start))
 	default:
 		return fmt.Sprintf("异常持续: %s（进行中）", formatDuration(inc.DurationS))
 	}

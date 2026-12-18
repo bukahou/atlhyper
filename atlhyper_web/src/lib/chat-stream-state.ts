@@ -1,4 +1,4 @@
-import type { ChatStats, Message, StreamSegment } from "@/types/ai-chat";
+import type { ChatEnd, ChatStats, Message, StreamSegment } from "@/types/ai-chat";
 
 /** 一次流式回答的状态。它属于某一个对话：看别的对话时不显示 */
 export interface ChatStreamState {
@@ -18,12 +18,16 @@ export interface ChatStreamState {
   segments: StreamSegment[];
   /** 回答结束后的用量统计 */
   stats?: ChatStats;
+  /** 回答为什么停（后端给的码） */
+  end?: ChatEnd;
+  /** 这一次有没存进库的：历史重取完也不换掉流里的内容（那是唯一的一份） */
+  notSaved?: boolean;
 }
 
 export type ChatStreamEvent =
   | { type: "segment"; streamId: number; segment: StreamSegment }
-  | { type: "done"; streamId: number; stats: ChatStats | undefined }
-  /** 正常结束后消息历史已重新取完：改回显示服务端历史 */
+  | { type: "done"; streamId: number; stats: ChatStats | undefined; end?: ChatEnd; notSaved?: boolean }
+  /** 正常结束后消息历史已重新取完：改回显示服务端历史（有没存上的时不换） */
   | { type: "historyReloaded"; streamId: number }
   | { type: "error"; streamId: number; message: string; code?: string; budget?: StreamSegment["budget"] }
   | { type: "stopped"; streamId: number }
@@ -61,8 +65,9 @@ export function reduceChatStream(current: ChatStreamState | null, event: ChatStr
     case "segment":
       return { ...current, segments: [...current.segments, event.segment] };
     case "done":
-      return { ...current, streaming: false, stats: event.stats };
+      return { ...current, streaming: false, stats: event.stats, end: event.end, notSaved: event.notSaved };
     case "historyReloaded":
+      if (current.notSaved) return current; // 库里缺这一部分：留着流里的，⛔ 不清掉唯一的一份
       return { ...current, messagesWhileStreaming: null, segments: [] };
     case "error":
       return {

@@ -9,7 +9,7 @@ import { del, get, post } from "./request";
 import { session, SESSION_EXPIRED_CODE } from "./session";
 import { env } from "@/config/env";
 import type { components } from "@/types/api.gen";
-import { Conversation, Message, StreamSegment, ChatStats } from "@/types/ai-chat";
+import { Conversation, Message, StreamSegment, ChatDone } from "@/types/ai-chat";
 import { readChatStream, type ChatStreamFailure } from "@/lib/chat-sse";
 import { deviceTimeZone } from "@/ui/format/time";
 
@@ -77,14 +77,14 @@ export interface StreamChatParams {
  *
  * @param params - 请求参数
  * @param onChunk - 收到 text/tool_call/tool_result/notice 时回调
- * @param onDone - 流正常结束回调，接收可选的统计信息
+ * @param onDone - 流正常结束回调，接收统计、为什么停、有没有没存上的
  * @param onError - 没有正常结束时回调（原因的文案由调用方按界面语言出）
  * @param signal - AbortSignal，用于取消请求（取消不算错误）
  */
 export function streamChat(
   params: StreamChatParams,
   onChunk: (segment: StreamSegment) => void,
-  onDone: (stats?: ChatStats) => void,
+  onDone: (done: ChatDone) => void,
   onError: (failure: ChatStreamFailure) => void,
   signal?: AbortSignal,
 ) {

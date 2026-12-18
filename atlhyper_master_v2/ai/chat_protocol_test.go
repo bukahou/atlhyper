@@ -40,7 +40,7 @@ func runTwoRoundChat(t *testing.T) ([]*ChatChunk, *scriptedLLM, *memMsgRepo) {
 	}
 	out := make(chan *ChatChunk, 64)
 	s.chatLoop(context.Background(), "c1", 7, testCaller(),
-		[]llm.Message{{Role: "user", Content: "集群怎么样"}}, out)
+		[]llm.Message{{Role: "user", Content: "集群怎么样"}}, out, true)
 	close(out)
 	var chunks []*ChatChunk
 	for c := range out {
@@ -192,7 +192,7 @@ func TestChat_ToolCallTarget(t *testing.T) {
 	s := &aiServiceImpl{providerRepo: &usageProviderRepo{}, msgRepo: msgs, convRepo: memConvRepo{}, tools: reg, base: testBase(t, reg),
 		newClient: func(llm.Config) (llm.LLMClient, error) { return model, nil }}
 	out := make(chan *ChatChunk, 64)
-	s.chatLoop(context.Background(), "c1", 7, testCaller(), []llm.Message{{Role: "user", Content: "看日志"}}, out)
+	s.chatLoop(context.Background(), "c1", 7, testCaller(), []llm.Message{{Role: "user", Content: "看日志"}}, out, true)
 	close(out)
 	found := false
 	for c := range out {
