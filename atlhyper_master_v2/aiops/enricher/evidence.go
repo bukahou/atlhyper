@@ -31,7 +31,9 @@ type incidentEvidence struct {
 	entities   []*database.AIOpsIncidentEntity
 	timeline   []*database.AIOpsIncidentTimeline
 	historical []*database.AIOpsIncident
-	snapshot   *cluster.ClusterSnapshot // 可为 nil（无 Store 或集群离线）
+	// previousOpen 同一对象上一起已结束事件的调查留下的「还不确定」；没有为 nil
+	previousOpen *previousOpen
+	snapshot     *cluster.ClusterSnapshot // 可为 nil（无 Store 或集群离线）
 
 	location *time.Location // 时间写成哪个时区；nil = 不换算（UTC）
 
@@ -123,6 +125,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 	}
 	// 测试工具名单：成员、事件、同时段 / 同组 / 历史、快照里名单命名空间的对象去掉（之后的入口路径与资源都按去掉后的算）
 	ev.hideTestTools(e.contextHidden(incident))
+	ev.previousOpen = e.readPreviousOpen(ctx, incident, ev.historical)
 	if e.entryPaths != nil {
 		ev.entryPath = e.entryPaths.ForIncident(ctx, incident.ClusterID, incident.Subject, probeHostsOf(incident, ev.conditionTarget), ev.snapshot)
 	}
@@ -208,6 +211,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	pc.WorkloadConstraints = buildWorkloadConstraints(ev.snapshot, ev.incident.Subject)
 	pc.NodeResources = ev.resources.renderNodes(ev.incident.StartedAt.Location())
 	pc.PeerPods = ev.resources.renderPeers(ev.incident.StartedAt.Location())
+	pc.PreviousOpen = ev.previousOpen.render(ev.incident.StartedAt.Location())
 	return pc
 }
 
