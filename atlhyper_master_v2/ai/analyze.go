@@ -151,6 +151,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		MaxToolResult: toolResultMaxLen(roleCfg.ContextWindow),
 		Finish:        finish,
 		OnStep:        req.OnStep,
+		ContextWindow: roleCfg.ContextWindow,
 	})
 	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, llm.Usage{InputTokens: out.InputTokens, OutputTokens: out.OutputTokens, CacheReadInputTokens: out.CacheReadTokens}) // 失败与中止也记
 	agent.end(err)
@@ -158,26 +159,31 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
 		return nil, err
 	}
-	if out.Response != "" || out.Finished {
-		s.clearProviderError(ctx, roleCfg.ProviderID)
+	switch out.End {
+	case EndSubmitted, EndAnswered, EndNoReport, EndReportRejected:
+		s.clearProviderError(ctx, roleCfg.ProviderID) // 模型正常答完了（没交上是调查的结果，不是提供商出错）
 	}
 
 	log.Info("分析完成",
 		"cluster", req.ClusterID,
+		"end", out.End,
 		"rounds", out.Rounds,
 		"tools", out.ToolCalls,
+		"requested", out.RequestedCalls,
 		"tokens", out.InputTokens+out.OutputTokens,
 	)
 	return &AnalyzeResult{
-		Response:     out.Response,
-		Finished:     out.Finished,
-		ToolCalls:    out.ToolCalls,
-		InputTokens:  out.InputTokens,
-		OutputTokens: out.OutputTokens,
-		ProviderName: roleCfg.ProviderName,
-		Model:        roleCfg.Config.Model,
-		Steps:        out.Steps,
-		Duration:     time.Since(start),
+		End:            out.End,
+		Response:       out.Response,
+		Finished:       out.Finished,
+		ToolCalls:      out.ToolCalls,
+		RequestedCalls: out.RequestedCalls,
+		InputTokens:    out.InputTokens,
+		OutputTokens:   out.OutputTokens,
+		ProviderName:   roleCfg.ProviderName,
+		Model:          roleCfg.Config.Model,
+		Steps:          out.Steps,
+		Duration:       time.Since(start),
 
 		ReportRejections: out.ReportRejections,
 		LastReportIssues: out.LastReportIssues,

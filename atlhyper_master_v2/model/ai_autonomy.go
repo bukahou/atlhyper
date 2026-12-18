@@ -17,6 +17,20 @@ const (
 	AutonomyAct         = 3 // 自己动手：白名单里的方案不等批准直接执行，其余照 2 档
 )
 
+// AutonomyLevels 全部档位，从低到高
+var AutonomyLevels = []int{AutonomyWatch, AutonomyInvestigate, AutonomyPropose, AutonomyAct}
+
+// AutonomyHandling 调查交上来的改动在某一档怎么处理：方案服务按它建方案、自己执行，给模型的交报告说明也按它写
+type AutonomyHandling struct {
+	Propose     bool // 建成待批准的方案（2 档以上）；否则只留在报告里
+	AutoExecute bool // 白名单里的不等批准直接执行（3 档）
+}
+
+// HandlingAt 某一档对调查交上来的改动怎么处理
+func HandlingAt(level int) AutonomyHandling {
+	return AutonomyHandling{Propose: level >= AutonomyPropose, AutoExecute: level >= AutonomyAct}
+}
+
 // 白名单的上限
 const maxAutonomyRules = 20
 

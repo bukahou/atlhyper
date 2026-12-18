@@ -37,7 +37,7 @@ func (d *durationAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest)
 	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(goodReport)); err != nil {
 		return nil, err
 	}
-	return &ai.AnalyzeResult{Finished: true, ProviderName: "p", Model: "m", Duration: 11 * time.Second}, nil
+	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m", Duration: 11 * time.Second}, nil
 }
 
 // A6：报告耗时曾恒为 0.0s（保存报告时没写 DurationMs）

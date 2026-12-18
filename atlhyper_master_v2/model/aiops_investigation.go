@@ -38,6 +38,8 @@ type InvestigationPoint struct {
 	Statement string `json:"statement" jsonschema:"判断本身"`
 	Basis     string `json:"basis" jsonschema:"依据：查到了什么数据，写成读得懂的话（如「最近 1 小时重启了 13 次，都是内存超限被终止」），不写工具名、字段名、实体键"`
 	EntityKey string `json:"entityKey,omitempty" jsonschema:"涉及的实体键 namespace/type/name（有时给；只填在这里，不写进 statement 与 basis）"`
+	// Key 这条判断的标识：同一个判断在一份报告里只用一个标识、只放进一栏（交报告时按它查互斥）；以前存的报告没有
+	Key string `json:"key,omitempty" jsonschema:"这条判断的短标识（英文小写字母、数字与短横线，如 oom-kill、recent-deploy）；同一个判断在整份报告里只用一个标识、只放进证实了 / 排除了 / 还不确定其中一栏"`
 }
 
 // InvestigationProposal 下一步的具体改动（还不执行，由人决定）
@@ -45,7 +47,7 @@ type InvestigationProposal struct {
 	Title     string `json:"title" jsonschema:"改什么，一句话"`
 	Rationale string `json:"rationale" jsonschema:"为什么这么改、预期效果"`
 	Command   string `json:"command,omitempty" jsonschema:"具体的命令或配置改动（如 kubectl 命令）"`
-	// Change 能直接执行的改动（可选）：给了会生成一个待批准的方案，人批准后由 AtlHyper 执行并观察，没达标会自动改回去
+	// Change 能直接执行的改动（可选）：给了以后怎么处理按档位（HandlingAt）：只留在报告里、建成待批准的方案，或白名单里的直接执行
 	Change *PlanChange `json:"change,omitempty" jsonschema:"能直接执行的改动（可选；改动类型与对象类型见 kind、target.kind 的可选值，各类型要填的字段见字段说明）"`
 }
 

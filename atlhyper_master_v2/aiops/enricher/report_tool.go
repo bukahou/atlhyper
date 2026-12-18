@@ -30,6 +30,7 @@ const (
 	maxBasis     = 500
 	maxFindings  = 8
 	maxProposals = 5
+	maxPointKey  = 40
 )
 
 // report 交上来的报告：结论 + 建议
@@ -75,7 +76,7 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker, too
 		Name: ReportName,
 		Description: "调查完成后调用它交最终报告（只交一次；之后不再调用别的工具）。" +
 			"证实了 / 排除了 / 还不确定的各条都要写依据；用与提示词相同的语言写。各字段的字数、条数上限写在字段说明里，超了会退回。" +
-			"能直接执行的建议在 proposals[].change 里写成具体改动（会生成待批准的方案，人批准后执行并观察，没达标自动改回去）；拿不准的不要写 change。",
+			"能直接执行的建议在 proposals[].change 里写成具体改动；拿不准的不要写 change。" + reportChangeHandling(),
 		Permission:  toolkit.PermNone,
 		Sensitivity: toolkit.S0Shape, // 方向是模型 → 服务端，不读数据
 		Refine: func(s *jsonschema.Schema) {
@@ -91,6 +92,8 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker, too
 				arr.Description += fmt.Sprintf("（最多 %d 条；没有就交空数组）", maxFindings)
 				text(arr.Items, "statement", maxStatement)
 				text(arr.Items, "basis", maxBasis)
+				text(arr.Items, "key", maxPointKey)
+				arr.Items.Required = append(arr.Items.Required, "key")
 			}
 			props := s.Properties["proposals"]
 			props.Description += fmt.Sprintf("（最多 %d 条；没有就交空数组）", maxProposals)
@@ -169,14 +172,28 @@ func checkReport(r *report, clusterID string, targets reportTargets) error {
 	}
 	text(SectionSummary, "summary", r.Summary, maxBasis)
 	text(SectionRootCause, "rootCause.statement", r.RootCause.Statement, maxStatement)
+	firstAt := map[string]string{} // 判断的标识 → 第一次出现的位置
 	for i, list := range [][]model.InvestigationPoint{r.Confirmed, r.RuledOut, r.Open} {
 		field := findingLists[i]
 		if len(list) > maxFindings {
 			add(field, field, toolkit.IssueTooMany, fmt.Sprintf("最多 %d 条（有 %d 条），请合并或挑最要紧的", maxFindings, len(list)), strconv.Itoa(len(list)))
 		}
 		for j, p := range list {
-			text(field, fmt.Sprintf("%s[%d].statement", field, j), p.Statement, maxStatement)
-			text(field, fmt.Sprintf("%s[%d].basis", field, j), p.Basis, maxBasis)
+			at := fmt.Sprintf("%s[%d]", field, j)
+			text(field, at+".statement", p.Statement, maxStatement)
+			text(field, at+".basis", p.Basis, maxBasis)
+			switch key := strings.TrimSpace(p.Key); {
+			case key == "":
+				add(field, at+".key", toolkit.IssueEmpty, "不能为空：给这条判断一个短标识", "")
+			case utf8.RuneCountInString(key) > maxPointKey:
+				add(field, at+".key", toolkit.IssueTooLong, fmt.Sprintf("超过 %d 个字符", maxPointKey), "")
+			case firstAt[key] != "":
+				// 同一个判断（标识相同）只能在一栏里出现一次：按结构查，⛔ 不比对正文
+				add(field, at+".key", toolkit.IssueInvalidValue,
+					fmt.Sprintf("与 %s 是同一个判断（标识相同）：同一个判断只能放进证实了、排除了、还不确定其中一栏，且只写一条", firstAt[key]), toolkit.ClipValue(key))
+			default:
+				firstAt[key] = at
+			}
 		}
 	}
 	if r.Confidence < 0 || r.Confidence > 1 {

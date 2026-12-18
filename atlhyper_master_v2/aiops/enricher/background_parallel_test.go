@@ -38,7 +38,7 @@ func (g *gatedAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*
 	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(goodReport)); err != nil {
 		return nil, err
 	}
-	return &ai.AnalyzeResult{Finished: true, ProviderName: "p", Model: "m"}, nil
+	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
 }
 
 // 摘要卡在模型那边时，深度分析照常开始并查完；摘要之后做完，两份报告都在（各自一行、不互相覆盖），

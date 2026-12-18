@@ -137,15 +137,16 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		return fmt.Errorf("深度分析失败: %w", err)
 	}
 
-	// 4. 保存分析报告：只认 submit_report 交的结构化报告；模型只输出文字也算没交（⛔ 不从文字里解析成「改版前的报告」）
-	rep := box.take()
-	if rep == nil && result.ReportRejections > 0 {
-		log.Warn("深度分析交的报告都被退回", "incident", incidentID, "rejections", result.ReportRejections, "toolCalls", result.ToolCalls)
-		return &ai.ReportRejectedError{Rejections: result.ReportRejections, Issues: result.LastReportIssues}
+	// 4. 保存分析报告：只认 submit_report 交的结构化报告；没交上的按结束原因（ai.AnalyzeEnd）记失败
+	// （模型只输出文字也算没交，⛔ 不从文字里解析成「改版前的报告」）
+	if err := result.EndError(); err != nil {
+		log.Warn("深度分析没有交上报告", "incident", incidentID, "end", result.End, "rejections", result.ReportRejections,
+			"toolCalls", result.ToolCalls, "requested", result.RequestedCalls, "hasText", result.Response != "")
+		return err
 	}
+	rep := box.take()
 	if rep == nil {
-		log.Warn("深度分析没有交报告", "incident", incidentID, "toolCalls", result.ToolCalls, "hasText", result.Response != "")
-		return fmt.Errorf("%w（已使用 %d tokens，%d 轮 tool calls）", ai.ErrNoReport, result.InputTokens+result.OutputTokens, result.ToolCalls)
+		return fmt.Errorf("%w：结束原因 %s 却没收到报告", ai.ErrNoReport, result.End)
 	}
 	if err := e.saveAnalysisReport(ctx, req, ev, result, rep); err != nil {
 		return err
@@ -154,6 +155,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 	log.Info("深度分析完成",
 		"incident", incidentID,
 		"tools", result.ToolCalls,
+		"requested", result.RequestedCalls,
 		"tokens", result.InputTokens+result.OutputTokens,
 	)
 	return nil

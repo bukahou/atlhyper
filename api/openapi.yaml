@@ -8626,6 +8626,27 @@ components:
           type: object
           description: "原因的参数（如 min: 12），页面照着说；规则只在后端"
           additionalProperties: true
+    AIErrorCode:
+      type: string
+      description: AI 调用与调查没做成的原因（atlhyper_master_v2/ai.ErrorCodes，页面按码取说法）。ai_no_report = 模型没调交报告的工具；ai_report_rejected = 交了但每次都被退回；ai_output_truncated = 某一轮输出到了上限被截断；ai_input_budget = 材料放不进模型的上下文窗口；ai_refused 含被安全审核拦下
+      enum:
+      - ai_role_unassigned
+      - ai_budget_exhausted
+      - ai_config
+      - ai_auth
+      - ai_rate_limited
+      - ai_timeout
+      - ai_unreachable
+      - ai_interrupted
+      - ai_refused
+      - ai_bad_request
+      - ai_upstream
+      - ai_no_report
+      - ai_report_rejected
+      - ai_cooldown
+      - ai_background_busy
+      - ai_output_truncated
+      - ai_input_budget
     ViewErrorCode:
       type: string
       enum:
@@ -10681,8 +10702,7 @@ components:
           type: boolean
           description: 自动发起的（不是人点的）
         errorCode:
-          type: string
-          description: 没查完的原因（ai 的错误分类，与调查结果的 errorCode 同一套）
+          $ref: '#/components/schemas/AIErrorCode'
         startedAt:
           type: string
           format: date-time
@@ -12376,8 +12396,11 @@ components:
           type: string
           enum: [running, done, failed, none]
         errorCode:
-          type: string
-          description: status = failed 时的错误分类（ai_report_rejected = 交了报告但每次都被退回；ai_no_report = 模型没调交报告的工具），其余为空串
+          description: status = failed 时的错误分类（AIErrorCode），其余为空串
+          oneOf:
+          - $ref: '#/components/schemas/AIErrorCode'
+          - type: string
+            enum: ['']
         reportId:
           type: integer
           format: int64
@@ -12500,8 +12523,7 @@ components:
           description: 在显示的这份结论之后又查了一次、没查完（只在 status = done 时可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null。与事件时间线里 investigation_failed 那一条同一出处（重启不丢）
           properties:
             errorCode:
-              type: string
-              description: 没查完的原因（ai 的错误分类，如 ai_budget_exhausted、ai_timeout、ai_report_rejected）
+              $ref: '#/components/schemas/AIErrorCode'
             startedAt:
               type: string
               format: date-time
@@ -12624,6 +12646,9 @@ components:
           type: string
         entityKey:
           type: string
+        key:
+          type: string
+          description: 这条判断的标识（同一个判断在一份报告里只出现一次）；以前存的报告没有
     InvestigationProposal:
       type: object
       additionalProperties: false

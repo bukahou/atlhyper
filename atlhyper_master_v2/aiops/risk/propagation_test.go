@@ -189,6 +189,8 @@ func layeredPropagate(g *aiops.DependencyGraph, weighted map[string]float64, sel
 	for _, k := range keys {
 		deps := g.Adjacency()[k]
 		var propagated, total float64
+		var mine []*aiops.PropagationPath
+		var terms []float64
 		for _, d := range deps {
 			w := 1.0 / float64(len(deps))
 			for _, e := range g.Edges {
@@ -207,13 +209,25 @@ func layeredPropagate(g *aiops.DependencyGraph, weighted map[string]float64, sel
 						break
 					}
 				}
-				paths = append(paths, &aiops.PropagationPath{From: d, To: k, EdgeType: typ, Contribution: w * final[d]})
+				mine = append(mine, &aiops.PropagationPath{From: d, To: k, EdgeType: typ, DependencyRisk: final[d]})
+				terms = append(terms, w*final[d])
 			}
 		}
 		if total > 0 {
 			propagated /= total
 		}
 		final[k] = math.Min(1, math.Max(weighted[k], selfWeight*weighted[k]+(1-selfWeight)*propagated))
+		// 贡献：最终分比自身分多出的部分，按加权项占比分到各条
+		var termSum float64
+		for _, t := range terms {
+			termSum += t
+		}
+		for i, p := range mine {
+			if increase := final[k] - weighted[k]; increase > 0 && termSum > 0 {
+				p.Contribution = increase * terms[i] / termSum
+			}
+		}
+		paths = append(paths, mine...)
 	}
 	return final, paths
 }
@@ -222,7 +236,7 @@ func layeredPropagate(g *aiops.DependencyGraph, weighted map[string]float64, sel
 func pathSet(paths []*aiops.PropagationPath) string {
 	out := make([]string, 0, len(paths))
 	for _, p := range paths {
-		out = append(out, p.From+">"+p.To+":"+p.EdgeType+":"+strconv.FormatFloat(p.Contribution, 'g', -1, 64))
+		out = append(out, p.From+">"+p.To+":"+p.EdgeType+":"+strconv.FormatFloat(p.Contribution, 'g', -1, 64)+":"+strconv.FormatFloat(p.DependencyRisk, 'g', -1, 64))
 	}
 	sort.Strings(out)
 	return strings.Join(out, " ")

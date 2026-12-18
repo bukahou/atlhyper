@@ -38,7 +38,7 @@ func (r *recordingAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest
 	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(goodReport)); err != nil {
 		return nil, err
 	}
-	return &ai.AnalyzeResult{Finished: true, ProviderName: "p", Model: "m"}, nil
+	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
 }
 
 type recordingPlanSink struct {
@@ -61,7 +61,7 @@ func (s *recordingPlanSink) SupersedeProposals(_ context.Context, clusterID, inc
 }
 
 const earlierFindings = `{"summary":"Pod 反复被内存超限终止","rootCause":{"statement":"内存上限 16Mi 不够"},"confirmed":[],"ruledOut":[],` +
-	`"open":[{"statement":"定时占内存的命令像是故意的","basis":"启动 20 秒后每 30 秒执行一次"}],"confidence":0.88}`
+	`"open":[{"statement":"定时占内存的命令像是故意的","basis":"启动 20 秒后每 30 秒执行一次","key":"timed-memory-command"}],"confidence":0.88}`
 
 // 补充说明后重新调查：说明与上一次的结论只进这一次发给模型的用户消息，系统提示词逐字不变；报告记下谁、带了什么说明；
 // 存下后作废更早报告的待批准方案，再按新报告建方案

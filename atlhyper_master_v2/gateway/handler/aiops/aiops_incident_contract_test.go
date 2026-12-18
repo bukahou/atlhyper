@@ -86,7 +86,7 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 			}
 		}
 		if f := detail.TimelineView[i].Failure; f != nil {
-			f.Role, f.Trigger, f.RejectedParts = aiops.InvestigationRoleAnalysis, "manual", []string{"change"}
+			f.Role, f.Trigger, f.RejectedParts, f.ErrorCode = aiops.InvestigationRoleAnalysis, "manual", []string{"change"}, "ai_report_rejected"
 			f.Rejections = []aiops.InvestigationRejectedPoint{{Round: 1, Field: "summary", Section: "summary", Category: "too_long", Detail: "x"}}
 		}
 	}

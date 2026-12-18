@@ -146,9 +146,12 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 	if err != nil {
 		return nil, fmt.Errorf("起草复盘: %w", err)
 	}
+	if err := result.EndError(); err != nil {
+		return nil, fmt.Errorf("起草复盘没有交上（%s）: %w", result.End, err)
+	}
 	got := box.take()
 	if got == nil {
-		return nil, fmt.Errorf("%w：没有交复盘稿（%d 次工具调用）", ai.ErrNoReport, result.ToolCalls)
+		return nil, fmt.Errorf("%w：结束原因 %s 却没收到复盘稿", ai.ErrNoReport, result.End)
 	}
 	return &model.DraftedPostmortem{Sections: got.Sections, ActionItems: got.items(), Model: result.Model}, nil
 }
