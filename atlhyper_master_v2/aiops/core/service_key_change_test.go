@@ -197,3 +197,23 @@ func TestLegacyServiceSubjects_NoNamespaceAlias(t *testing.T) {
 		t.Errorf("并到旧键：%v", subjects)
 	}
 }
+
+// 一个服务自己补报环境时（服务的命名空间不变、只多出环境，主控自己这次就是这样）：换键前开的事件接着走；
+// 对照：服务的命名空间也变了（按标准改名）的不并——改名后是另一个身份，旧键上的事件按对象已删除走
+func TestLegacyServiceSubjects_EnvAddedVsRenamed(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	sm := fakeOpen{"c1|shop-dev/service/gateway": "inc-1", "c1|shop-dev/service/checkout": "inc-2"}
+	var l legacyServiceSubjects
+	risks := map[string]*aiops.EntityRisk{
+		aiops.ServiceKey("shop-dev", "gateway", "dev"): {}, // 只多出环境
+		aiops.ServiceKey("shop", "checkout", "dev"):    {}, // 命名空间也变了
+	}
+	subjects := map[string]string{}
+	l.alias("c1", risks, subjects, sm, fakeStates{}, now)
+	if subjects[aiops.ServiceKey("shop-dev", "gateway", "dev")] != "shop-dev/service/gateway" {
+		t.Errorf("只多出环境：并到旧键上没结束的事件，%v", subjects)
+	}
+	if _, ok := subjects[aiops.ServiceKey("shop", "checkout", "dev")]; ok {
+		t.Errorf("命名空间也变了：不并，%v", subjects)
+	}
+}
