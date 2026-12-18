@@ -112,6 +112,13 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 			break
 		}
 		item.Kind, item.Risk, item.Skip = aiops.TimelineItemInvestigationSkipped, nil, &d
+	case t.EventType == aiops.TimelineSeverityCapped:
+		var d aiops.SeverityCap
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			break
+		}
+		item.Kind, item.Risk, item.Severity, item.Cap = aiops.TimelineItemSeverityCapped, nil, d.Ceiling, &d
 	case t.EventType == aiops.TimelineInvestigationFailed:
 		d, err := aiops.ParseInvestigationFailed(t.Detail)
 		if err != nil {

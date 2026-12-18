@@ -17,6 +17,7 @@ import (
 // 结果与 map 遍历顺序、名字、加入顺序都无关。
 // 依赖成环（服务互相调用）时，环内的依赖读它「不算环内传播」的分（环内依赖按 0 计，环外依赖照常），
 // 分沿环只走一跳、不会绕回起点放大。
+// 最近没调用的 calls 边（GraphEdge.Idle）不参与：既不传分，也不算进成环与先后（与图上没有这条边时结果相同）
 func Propagate(
 	graph *aiops.DependencyGraph,
 	weightedRisks map[string]float64,
@@ -25,10 +26,15 @@ func Propagate(
 	finalRisks := make(map[string]float64, len(graph.Nodes))
 	var paths []*aiops.PropagationPath
 
-	// 预建边索引: from -> edges（同一对端点的几条边各算一条，各按自己的权重与类型）
+	// 预建边索引: from -> edges（同一对端点的几条边各算一条，各按自己的权重与类型）；最近没调用的边不算
 	edgeByFrom := make(map[string][]*aiops.GraphEdge)
+	adjacency := make(map[string][]string)
 	for _, edge := range graph.Edges {
+		if edge.Idle {
+			continue
+		}
 		edgeByFrom[edge.From] = append(edgeByFrom[edge.From], edge)
+		adjacency[edge.From] = append(adjacency[edge.From], edge.To)
 	}
 
 	// mix 按依赖当前可读的分算一个实体；record 为 true 时记下传播路径
@@ -86,7 +92,7 @@ func Propagate(
 	}
 	readFinal := func(key string) float64 { return finalRisks[key] }
 
-	for _, comp := range dependencyOrder(graph) {
+	for _, comp := range dependencyOrder(graph, adjacency) {
 		if !comp.cyclic {
 			key := comp.keys[0]
 			finalRisks[key] = mix(key, readFinal, true)
@@ -138,14 +144,13 @@ type dependencyComponent struct {
 }
 
 // dependencyOrder 把图上的实体分成强连通分量，按依赖先后排好：一个分量依赖的分量都排在它前面。
-// 起点按键排序、分量内按键排序，顺序本身也确定；指向图外键的边不参与（读到的分为 0）
-func dependencyOrder(graph *aiops.DependencyGraph) []dependencyComponent {
+// 起点按键排序、分量内按键排序，顺序本身也确定；指向图外键的边不参与（读到的分为 0）。adjacency 是参与传播的边（依赖方 → 依赖）
+func dependencyOrder(graph *aiops.DependencyGraph, adjacency map[string][]string) []dependencyComponent {
 	keys := make([]string, 0, len(graph.Nodes))
 	for key := range graph.Nodes {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
-	adjacency := graph.Adjacency()
 
 	// Tarjan：一个分量在它能到达的分量都输出之后才输出，边是「依赖方 → 依赖」，正好是先依赖后依赖方
 	index := make(map[string]int, len(keys))

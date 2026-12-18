@@ -24,7 +24,7 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 	}
 	snap = withAPMWindow(snap, win)
 	if snap.OTel == nil || snap.OTel.APMTopology == nil {
-		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{}}, nil
+		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{}, IdleAfterSeconds: idleAfterSeconds}, nil
 	}
 	risks := map[string]*aiops.EntityRisk{}
 	if q.aiopsEngine != nil {
@@ -34,6 +34,11 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 	}
 	m := serviceMap(snap, risks, q.entryJudge(ctx, clusterID, snap))
 	markIncidentPath(m, activeIncidentRoots(ctx, q.aiopsEngine, clusterID).byNode(snap, m))
+	var graph *aiops.DependencyGraph
+	if q.aiopsEngine != nil {
+		graph = q.aiopsEngine.GetGraph(clusterID)
+	}
+	markIdleCalls(m, snap, graph)
 	return m, nil
 }
 

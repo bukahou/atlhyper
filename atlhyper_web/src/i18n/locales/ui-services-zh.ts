@@ -45,7 +45,7 @@ export const servicesZh = {
     title: "依赖图",
     desc: "谁调用谁。左边是对外的入口，往右是越来越靠后的服务。线越亮，问题越大。",
     cols: { entry: "入口", edge: "网关与前端", app: "业务", data: "数据" } as Record<string, string>,
-    legend: { ok: "正常", warn: "受波及", crit: "出问题", hint: "点一个方块看它的详情" },
+    legend: { ok: "正常", warn: "受波及", crit: "出问题", idle: "虚线：最近 {span}没有调用，不再沿它传风险", hint: "点一个方块看它的详情" },
     empty: "这段时间没有拓扑数据。",
     aria: "服务依赖图",
     side: { open: "打开服务详情", none: "没有。", entryNote: "入口的状态：最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标。" },

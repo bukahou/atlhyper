@@ -13,6 +13,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { planTimelineText } from "@/ui/incidents/owner-text";
 import { followedByText } from "@/lib/incident/neighbors";
+import { severityCapText } from "@/lib/incident/severity-cap";
 import { groupedSkipText } from "@/lib/incident/cogroup";
 import { budgetSkipText } from "@/lib/incident/budget-skip";
 import { failedTimelineText } from "@/ui/incidents/investigation-failure";
@@ -60,6 +61,8 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                     ? fill(owner[x.kind], { actor: x.actor || t.ui.incidents.owner.someone, target: x.target || t.ui.incidents.owner.someoneElse })
                     : x.kind === "investigation_failed" && x.failure
                     ? failedTimelineText(x.failure, x.actor, d.timelineInvestigationFailed, (code) => aiCodeMessage(code, t.aiops.ai), t.ui.incidents.owner.someone, t.ui.incidents.investigation)
+                    : x.kind === "severity_capped" && x.cap
+                    ? severityCapText(x.cap, d.timelineSeverityCapped, sev, d.timelineKind.severity_capped)
                     : x.kind === "followed_by" && x.followedBy
                     ? followedByText(x.followedBy, d, t.ui.incidents.duration)
                     : x.kind === "investigation_skipped" && x.skip?.reason === "grouped"

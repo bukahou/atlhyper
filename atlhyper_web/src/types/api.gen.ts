@@ -4937,7 +4937,7 @@ export interface components {
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed";
+            kind: "created" | "escalated" | "severity_raised" | "severity_capped" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -4962,6 +4962,8 @@ export interface components {
             followedBy?: components["schemas"]["FollowedByDetail"];
             /** @description investigation_failed：调查没产出结论就结束了（每次一条）；人点的谁点的在 actor、那一次的补充说明在 note（没有看操作人权限时不给） */
             failure?: components["schemas"]["IncidentInvestigationFailure"];
+            /** @description severity_capped：风险已到更高一档，严重度封在 ceiling（也在 severity）；每起事件一条 */
+            cap?: components["schemas"]["SeverityCap"];
         };
         IncidentInvestigationFailure: {
             /**
@@ -5004,6 +5006,27 @@ export interface components {
             category: "schema" | "too_long" | "empty" | "too_many" | "out_of_range" | "invalid_value";
             /** @description 为什么不行（程序写的话，会带上模型交的值、集群里的对象名）；看的人没有 ai.analyze 时为空串 */
             detail: string;
+        };
+        SeverityCap: {
+            /**
+             * @description old_version_serving = 新版本起不来，旧版本还在服务（可用副本够数，还有副本没更新到当前版本）；replicas_available = 可用副本够数（都已是当前版本）
+             * @enum {string}
+             */
+            reason: "old_version_serving" | "replicas_available";
+            /**
+             * @description 按风险本来该到的一档
+             * @enum {string}
+             */
+            riskSeverity: "low" | "medium" | "high" | "critical";
+            /**
+             * @description 封在哪一档（工作负载的可用副本不少于期望时最高到 high）
+             * @enum {string}
+             */
+            ceiling: "low" | "medium" | "high" | "critical";
+            /** @description 当时可用的副本数 */
+            available: number;
+            /** @description 当时期望的副本数 */
+            desired: number;
         };
         FollowedByDetail: {
             /** @description 另开的那一起 */
@@ -8863,6 +8886,8 @@ export interface components {
             events: components["schemas"]["EventLog"][];
         };
         ServiceMapView: {
+            /** @description 服务之间的调用多久没见到算最近没调用（秒；与 AIOps 保留调用关系的查询窗口同一个数），图例用 */
+            idleAfterSeconds: number;
             /** @description 按 K8s 节点归组的服务（「显示所在节点」用），有异常的服务多的节点在前 */
             hosts: {
                 node: string;
@@ -8903,6 +8928,8 @@ export interface components {
             edges: {
                 /** @description 从入口一路调到某起进行中事件的源头的那几条线（出事的那条路径） */
                 onIncidentPath: boolean;
+                /** @description 两端都是服务、AIOps 依赖图里这条调用最近没调用（超过 idleAfterSeconds 没见到，不再沿它传风险）；时间窗长于它时才会出现 */
+                idle: boolean;
                 source: string;
                 target: string;
                 rps: number;

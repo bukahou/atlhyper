@@ -323,6 +323,8 @@ type ServiceMapView struct {
 	Edges []ServiceMapEdge `json:"edges"`
 	// Hosts 按 K8s 节点归组的服务（「显示所在节点」用）：有异常的服务多的节点在前
 	Hosts []ServiceMapHost `json:"hosts"`
+	// IdleAfterSeconds 服务之间的调用多久没见到算最近没调用（aiops.CallsIdleAfter），图例用
+	IdleAfterSeconds int `json:"idleAfterSeconds"`
 }
 
 // ServiceMapHost 一个 K8s 节点与跑在它上面的服务
@@ -367,4 +369,6 @@ type ServiceMapEdge struct {
 	Tone Tone `json:"tone"`
 	// OnIncidentPath 从入口一路调到某起进行中事件的源头的那几条线（出事的那条路径）
 	OnIncidentPath bool `json:"onIncidentPath"`
+	// Idle 两端都是服务、AIOps 依赖图里这条调用最近没调用（超过 IdleAfterSeconds 没见到，不再沿它传风险）
+	Idle bool `json:"idle"`
 }

@@ -149,6 +149,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     created: "インシデント作成",
     escalated: "インシデントに昇格",
     severity_raised: "重大度上昇",
+    severity_capped: "重大度を上限で据え置き",
     risk_cleared: "リスク低下、異常はここで終了（安定を確認中）",
     recovery_started: "安定を確認、回復観察へ",
     recurred: "再発",
@@ -204,6 +205,10 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   timelineFollowedBy: "回復後 {stable}安定してから再び問題が起きたため（{within}以上安定した後は別のインシデント）、新しいインシデントを起票し、このインシデントはここで終了",
   timelineRecoverySubjectDeleted: "オブジェクトが削除されたため回復観察へ",
   timelineSeverityRaisedTo: "重大度が {severity} に上昇",
+  timelineSeverityCapped: {
+    old_version_serving: "リスクは「{risk}」相当だが、重大度は「{ceiling}」で据え置き：新しいバージョンが起動できず、旧バージョンがサービスを継続中（利用可能 {available} / {desired}）",
+    replicas_available: "リスクは「{risk}」相当だが、重大度は「{ceiling}」で据え置き：利用可能なレプリカは足りている（利用可能 {available} / {desired}）",
+  },
   timelineSeverity: "重大度 {severity}",
   timelineRisk: "リスク {risk}",
   timelineAnomalyMerged: "× {count}（{first} – {last}）、上の「主な根拠」に集約済み",

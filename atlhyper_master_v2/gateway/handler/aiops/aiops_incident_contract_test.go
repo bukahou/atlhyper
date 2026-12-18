@@ -88,6 +88,9 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 				sk.Budget.Period, sk.Budget.Limit = "daily", "calls"
 			}
 		}
+		if c := detail.TimelineView[i].Cap; c != nil {
+			c.Reason, c.RiskSeverity, c.Ceiling = aiops.SeverityCapOldVersionServing, "critical", "high"
+		}
 		if f := detail.TimelineView[i].Failure; f != nil {
 			f.Role, f.Trigger, f.RejectedParts, f.ErrorCode = aiops.InvestigationRoleAnalysis, "manual", []string{"change"}, "ai_report_rejected"
 			f.Rejections = []aiops.InvestigationRejectedPoint{{Round: 1, Field: "summary", Section: "summary", Category: "too_long", Detail: "x"}}

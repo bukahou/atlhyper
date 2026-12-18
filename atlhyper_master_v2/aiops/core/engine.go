@@ -262,6 +262,7 @@ func (e *engine) evaluateSubjects(
 	relearning := e.legacyServices.alias(clusterID, entityRisks, subjects, e.sm, e.stateManager, e.clockNow())
 	subjectRisks := subject.AggregateBySubject(entityRisks, subjects)
 	ev.attach(subjectRisks, subjects)
+	attachServing(subjectRisks, snap)
 	markRelearning(subjectRisks, relearning)
 	overlayNodeDowns(subjectRisks, snap, downs)
 	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
@@ -279,6 +280,9 @@ func (e *engine) evaluateSubjects(
 // 这次变化排在这些写入后面，写成之后才发；各次变化按发生的先后发出
 func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	e.incidentStore.ApplyTransition(ctx, transition, risk)
+	if transition.Kind == aiops.TransitionSeverityCapped {
+		return // 只记时间线：状态、严重度都没变，不归组、不发给订阅者（通知、调查、复盘）
+	}
 	e.trackCoGroup(ctx, transition, risk) // 建事件那一行落库之后再记组，组员变化先于这次变化发给订阅者
 	if transition.Problem == nil {
 		transition.Problem = incident.ProblemOf(risk) // 通知标题写「什么问题」：与事件页的主证据同一个判断

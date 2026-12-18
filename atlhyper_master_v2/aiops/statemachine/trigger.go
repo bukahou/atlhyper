@@ -194,6 +194,7 @@ func (sm *StateMachine) evaluateSubject(
 		if raiseSeverity(entry, risk) {
 			sm.emit(ctx, aiops.TransitionSeverityRaised, entry, entry.CurrentState, risk, now, func(t *aiops.IncidentTransition) { t.PreviousSeverity = before })
 		}
+		sm.noteSeverityCap(ctx, entry, risk, now)
 	}
 }
 
@@ -279,6 +280,7 @@ func (sm *StateMachine) transition(
 		entry.EpisodeStartedAt = onset
 		entry.RootCause, entry.RootOnset = "", 0 // 新的一起事件：源头重新取
 		entry.NewEvidenceSinceOpen = false
+		entry.SeverityCapNoted = false
 
 	case to == aiops.StateIncident:
 		kind = aiops.TransitionEscalated
@@ -310,6 +312,9 @@ func (sm *StateMachine) transition(
 	}
 
 	sm.emit(ctx, kind, entry, from, risk, now, adjust...)
+	if kind != aiops.TransitionRecoveryStarted {
+		sm.noteSeverityCap(ctx, entry, risk, now)
+	}
 
 	log.Info("状态转换",
 		"cluster", entry.ClusterID,
@@ -340,14 +345,29 @@ func reopensAfterRecovery(entry *aiops.StateMachineEntry, onset int64) bool {
 	return !model.SameIncidentAfterRecovery(time.Unix(entry.RecoveryStartedAt, 0), time.Unix(onset, 0))
 }
 
-// raiseSeverity 本轮风险（只按新证据算的那一份）对应的严重度高于已记录的峰值时升档，返回是否升了
+// raiseSeverity 本轮风险（只按新证据算的那一份）对应的严重度高于已记录的峰值时升档，返回是否升了。
+// 对应的严重度经 SubjectRisk.Severity 封顶（工作负载的可用副本够数时最高到「高」）；已记下的峰值不回头降
 func raiseSeverity(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk) bool {
-	current := aiops.SeverityFromRisk(risk.BasisRFinal())
+	current, _ := risk.Severity()
 	if severity.Rank(current) <= severity.Rank(entry.Severity) {
 		return false
 	}
 	entry.Severity = current
 	return true
+}
+
+// noteSeverityCap 这一轮严重度被封住（风险本来该到的档高于事件现在的严重度）时记一条 severity_capped，每起事件只记第一次。
+// 事件的严重度已经在封顶那一档之上的（封顶之前就升上去的）不记
+func (sm *StateMachine) noteSeverityCap(ctx context.Context, entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk, now time.Time) {
+	if entry.IncidentID == "" || entry.SeverityCapNoted || risk == nil {
+		return
+	}
+	_, capped := risk.Severity()
+	if capped == nil || severity.Rank(entry.Severity) >= severity.Rank(capped.RiskSeverity) {
+		return
+	}
+	entry.SeverityCapNoted = true
+	sm.emit(ctx, aiops.TransitionSeverityCapped, entry, entry.CurrentState, risk, now, func(t *aiops.IncidentTransition) { t.SeverityCap = capped })
 }
 
 // followRoot 事件的根因实体（故障链的源头）跟着本轮的领头走，但只在领头「开始出问题更早」时才换：
