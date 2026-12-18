@@ -63,12 +63,15 @@ type loopParams struct {
 
 // loopOutcome 循环结果
 type loopOutcome struct {
-	Response     string // 最终报告文本；轮次用尽时为空
-	Finished     bool   // 交报告的工具调用成功了
-	Rounds       int
-	ToolCalls    int
-	InputTokens  int
-	OutputTokens int
+	Response string // 最终报告文本；轮次用尽时为空
+	Finished bool   // 交报告的工具调用成功了
+	Rounds   int
+	// ToolCalls 真正执行了几次（交给执行器的：成功、失败、不交给 AI 的都算）；RequestedCalls 模型一共提了几次
+	// （含超过每轮上限的、收尾轮里不执行的、交报告成功之后没执行的、没收下的那次交报告）
+	ToolCalls      int
+	RequestedCalls int
+	InputTokens    int
+	OutputTokens   int
 	// CacheReadTokens 输入里读缓存的部分（预算单独记）
 	CacheReadTokens int
 	Steps           []AnalyzeStep
@@ -155,10 +158,10 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 			return out, nil
 		}
 
+		out.RequestedCalls += len(toolCalls)
 		if len(toolCalls) > MaxToolCallsPerRound {
 			toolCalls = toolCalls[:MaxToolCallsPerRound]
 		}
-		out.ToolCalls += len(toolCalls)
 		step := AnalyzeStep{Round: round, Thinking: text}
 		messages = append(messages, llm.Message{Role: "assistant", Content: text, ToolCalls: toolCalls, ProviderTurn: providerTurn})
 
@@ -176,6 +179,7 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 				err = errFinishBeforeSeen
 			default:
 				ran, err = exec(ctx, &tc)
+				out.ToolCalls++
 				fresh = fresh || !isFinish
 			}
 			result := ran.Text

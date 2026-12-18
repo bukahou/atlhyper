@@ -223,15 +223,17 @@ type AnalyzeRequest struct {
 
 // AnalyzeResult 分析结果
 type AnalyzeResult struct {
-	Response     string        // LLM 最终文本输出
-	Finished     bool          // 通过交报告的工具收尾（报告在 Finish 的处理函数里）
-	ToolCalls    int           // 总 Tool 调用次数
-	InputTokens  int           // 总输入 Token
-	OutputTokens int           // 总输出 Token
-	ProviderName string        // Provider 名称
-	Model        string        // 模型名称
-	Steps        []AnalyzeStep // 调查步骤记录
-	Duration     time.Duration // 分析总耗时（含各轮 LLM 调用与工具执行）
+	Response  string // LLM 最终文本输出
+	Finished  bool   // 通过交报告的工具收尾（报告在 Finish 的处理函数里）
+	ToolCalls int    // 真正执行了几次工具调用
+	// RequestedCalls 模型一共提了几次（含超过每轮上限、收尾轮里、交报告成功之后没执行的）
+	RequestedCalls int
+	InputTokens    int           // 总输入 Token
+	OutputTokens   int           // 总输出 Token
+	ProviderName   string        // Provider 名称
+	Model          string        // 模型名称
+	Steps          []AnalyzeStep // 调查步骤记录
+	Duration       time.Duration // 分析总耗时（含各轮 LLM 调用与工具执行）
 	// ReportRejections 交报告的工具因参数不合格被退回了几次；LastReportIssues 最后一次退回的各处
 	ReportRejections int
 	LastReportIssues []toolkit.ParamIssue
