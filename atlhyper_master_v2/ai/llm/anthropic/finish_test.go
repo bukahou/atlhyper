@@ -13,8 +13,10 @@ func TestFinishReasonOf(t *testing.T) {
 		anthropicsdk.StopReasonEndTurn:   llm.FinishStop,
 		anthropicsdk.StopReasonToolUse:   llm.FinishToolCalls,
 		anthropicsdk.StopReasonMaxTokens: llm.FinishLength,
-		anthropicsdk.StopReasonRefusal:   llm.FinishContentFilter,
-		"something_new":                  "",
+		// 上下文窗口满了被截断：与到了输出上限同一个结果（Bedrock 适配器也这样映射）
+		anthropicsdk.StopReasonModelContextWindowExceeded: llm.FinishLength,
+		anthropicsdk.StopReasonRefusal:                    llm.FinishContentFilter,
+		"something_new":                                   "",
 	}
 	for in, want := range cases {
 		if got := finishReasonOf(in); got != want {
