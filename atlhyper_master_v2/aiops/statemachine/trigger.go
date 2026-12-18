@@ -152,6 +152,9 @@ func (sm *StateMachine) evaluateSubject(
 ) {
 	gaps := risk.EvidenceGaps()
 	entry.EvidenceGaps = gaps
+	if lt := risk.LowTrafficBasis(); lt != nil && lt.NewFailure && isOpen(entry) {
+		entry.NewEvidenceSinceOpen = true // 开立之后又有新的失败（开立那一轮之前的不算）
+	}
 	cond := matchExitCondition(entry, risk.RFinal, now)
 	if cond != nil && !conditionSupported(entry, cond, risk, now) {
 		if len(gaps) == 0 { // 只是没有新请求：采集照常，不算缺口
@@ -178,7 +181,7 @@ func (sm *StateMachine) evaluateSubject(
 		if entry.ConditionMetSince == 0 || entry.ConditionTarget != cond.to {
 			entry.ConditionMetSince, entry.ConditionTarget = now.Unix(), cond.to
 		}
-		if now.Sub(time.Unix(entry.ConditionMetSince, 0)) >= cond.minDuration {
+		if now.Sub(time.Unix(entry.ConditionMetSince, 0)) >= cond.minDuration && escalationBacked(entry, cond, risk) {
 			sm.transition(ctx, entry, risk, cond.to, now)
 			entry.ConditionMetSince, entry.ConditionTarget = 0, ""
 			return
@@ -206,6 +209,22 @@ func conditionSupported(entry *aiops.StateMachineEntry, cond *exitCondition, ris
 	}
 	fresh := matchExitCondition(entry, risk.Evidence.FreshRFinal, now)
 	return fresh != nil && fresh.to == cond.to
+}
+
+// isOpen 条目上有一起在进行（警告 / 事件中）的事件
+func isOpen(entry *aiops.StateMachineEntry) bool {
+	return entry.IncidentID != "" && (entry.CurrentState == aiops.StateWarning || entry.CurrentState == aiops.StateIncident)
+}
+
+// escalationBacked 升级（警告 → 事件中）有没有依据：低流量服务的失败信号撑着的主体，要开立之后见到过新的依据
+// （NewEvidenceSinceOpen），或同时有别的信号（去掉这些失败信号、只按新证据算的风险自己就到了警告的程度，是独立的印证，
+// 按合起来的风险照常升级，不压掉它）；都没有时保持期照常计着、不清零，等新的依据。别的转换不受影响
+func escalationBacked(entry *aiops.StateMachineEntry, cond *exitCondition, risk *aiops.SubjectRisk) bool {
+	lt := risk.LowTrafficBasis()
+	if cond.to != aiops.StateIncident || lt == nil || entry.NewEvidenceSinceOpen {
+		return true
+	}
+	return lt.OtherRFinal > riskRaised
 }
 
 // gapTooLong 离上一次依据都采到的评估超过了容许的缺口（重启后还没有记录时不算）
@@ -259,6 +278,7 @@ func (sm *StateMachine) transition(
 		entry.OccurrenceTimes = []int64{now.Unix()}
 		entry.EpisodeStartedAt = onset
 		entry.RootCause, entry.RootOnset = "", 0 // 新的一起事件：源头重新取
+		entry.NewEvidenceSinceOpen = false
 
 	case to == aiops.StateIncident:
 		kind = aiops.TransitionEscalated
@@ -277,6 +297,7 @@ func (sm *StateMachine) transition(
 		entry.Recurrence++
 		entry.OccurrenceTimes = append(recentOccurrences(entry.OccurrenceTimes, now), now.Unix())
 		entry.EpisodeStartedAt = onset
+		entry.NewEvidenceSinceOpen = false // 复发：新依据从这一次复发起重新记
 	}
 
 	if kind != aiops.TransitionRecoveryStarted {

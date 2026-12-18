@@ -50,6 +50,12 @@ func (e *engine) updateImpacts(clusterID string, snap *cluster.ClusterSnapshot, 
 			fn(update)
 		}
 	}
+	// 被连带的对象比上一轮多了（含对外的探测失败）：算开立之后的新依据
+	if e.sm != nil {
+		for _, id := range res.Grown {
+			e.sm.NoteNewEvidence(clusterID, id)
+		}
+	}
 }
 
 // SetProbeFailures 见 aiops.Engine

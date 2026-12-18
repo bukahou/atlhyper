@@ -126,6 +126,12 @@ type BaselineState struct {
 	Count           int64   `json:"count"`
 	ConsecutiveZero int64   `json:"consecutiveZero"` // 连续零值计数（快速冷启动用）
 	UpdatedAt       int64   `json:"updatedAt"`
+
+	// 冷启动期连续超硬线的一段（只在内存里，不落库：重启后从头数，最多晚 ColdStartBreachSpan 报）。
+	// 不超线时三项都为 0
+	BreachSince  int64 `json:"-"` // 这一段第一个超线点的时刻
+	BreachLastAt int64 `json:"-"` // 这一段最后一个超线点的时刻
+	BreachPoints int64 `json:"-"` // 这一段里时刻各不相同的超线点数
 }
 
 // AnomalyResult 异常检测结果
@@ -338,6 +344,17 @@ const (
 	AbsoluteBreachScore = 0.6
 )
 
+// 冷启动期的硬线：统计检测要学满 ColdStartMinCount 个点才判，硬线不看基线，从第一个点起就判，但要防抖——
+// 连续超线（相邻两个超线点相隔不超过 ColdStartBreachMaxGap）、时刻各不相同的点至少 ColdStartBreachPoints 个、
+// 从第一个到最后一个至少跨 ColdStartBreachSpan 才报。启动时几十秒的正常高负载不报；持续超线按 10 秒一份快照约 1 分钟报出。
+// 学满之后的硬线照旧当场判（不防抖）
+const (
+	ColdStartBreachPoints = 3
+	ColdStartBreachSpan   = 60 * time.Second
+	// ColdStartBreachMaxGap 两个超线点之间断开超过它就从头数（快照 10 秒一份，容得下几份没到）
+	ColdStartBreachMaxGap = 90 * time.Second
+)
+
 // AbsoluteThresholds 绝对阈值兜底：超过即判异常，不看基线。
 //
 // 为什么需要（2026-08-29 压测实证）：EMA 窗口约 60 个采样点（≈40 分钟），
@@ -420,6 +437,9 @@ type StateMachineEntry struct {
 	LastFreshAt int64 `json:"-"`
 	// EvidenceGaps 这一轮主体所依据、采集断了的来源（事件详情与 AI 上下文的「这一项证据不足」）；没有为 nil
 	EvidenceGaps []EvidenceGap `json:"-"`
+	// NewEvidenceSinceOpen 开立（或最近一次复发）之后见到过新的依据：低流量服务新的失败、被连带的对象变多。
+	// 低流量服务的失败信号撑着的事件要有它（或别的信号自己够升级）才升级；只在内存里，重启后从无记起（等下一个新依据）
+	NewEvidenceSinceOpen bool `json:"-"`
 }
 
 // ==================== 主体与事件变化 ====================

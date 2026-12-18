@@ -145,7 +145,8 @@ func TestAPMReadings_NewRequestsCountedEachTime(t *testing.T) {
 }
 
 // 正常采到 20 轮失败请求、开了警告之后，读数不再更新（服务列表查询一直失败，Agent 送的是上一份）：
-// 不当成恢复、不继续升级、不按服务已删除处理，一直停在警告
+// 不当成恢复、不继续升级、不按服务已删除处理，一直停在警告。
+// 前 20 轮里错误率的 5% 硬线在冷启动期过了防抖（从第一个点起 60 秒）也报，严重度在这 20 轮里升一档
 func TestAPMReadings_StalledReadingKeepsWarning(t *testing.T) {
 	run := runReadings(t, readingCase{spans: 1000, errors: 1000, latest: func(i int) int64 {
 		return int64(1_000 + min(i, 20))
@@ -154,8 +155,8 @@ func TestAPMReadings_StalledReadingKeepsWarning(t *testing.T) {
 	if run.learned != 20 {
 		t.Errorf("新读数 %d 轮，应为前 20 轮", run.learned)
 	}
-	if !slices.Equal(run.changes, []string{"created@2m10s"}) {
-		t.Errorf("应只在前 20 轮里开立一次，之后不恢复、不升级：%v", run.changes)
+	if !slices.Equal(run.changes, []string{"created@2m10s", "severity_raised@2m50s"}) {
+		t.Errorf("应只在前 20 轮里开立并升档，之后不恢复、不升级：%v", run.changes)
 	}
 	if run.state != aiops.StateWarning {
 		t.Errorf("最后状态 %s，应停在警告", run.state)
