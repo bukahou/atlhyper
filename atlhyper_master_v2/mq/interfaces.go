@@ -45,10 +45,11 @@ type Consumer interface {
 	// Agent 为每个 topic 开独立 goroutine 轮询
 	WaitCommand(ctx context.Context, clusterID, topic string, timeout time.Duration) (*command.Command, error)
 
-	// AckCommand 确认指令完成。
+	// AckCommand 确认指令完成，返回这条指令被采纳的结论：同一条指令已有结论时是那一条（以第一次为准，这一次不写入），
+	// 队列里没有这条指令（过了保留期或主控重启过）时是这一次的。
 	// clusterID 是回报方的集群：非空且指令属于另一个集群时返回 command.ErrNotOwnedByCluster，不写入结果。
 	// 传空串表示不核对归属（Master 自己判定指令过期时使用）。
-	AckCommand(clusterID, cmdID string, result *command.Result) error
+	AckCommand(clusterID, cmdID string, result *command.Result) (*command.Result, error)
 }
 
 // CommandBus 完整接口 (工厂创建 + 生命周期管理)

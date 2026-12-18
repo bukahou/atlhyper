@@ -106,7 +106,7 @@ func (s *Server) expireCommand(cmd *command.Command, age time.Duration) {
 	log.Warn("丢弃过期指令", "cmd", cmd.ID, "cluster", cmd.ClusterID, "action", cmd.Action, "age", age.Round(time.Second))
 
 	result := &command.Result{CommandID: cmd.ID, Success: false, Error: reason}
-	if err := s.bus.AckCommand(cmd.ClusterID, cmd.ID, result); err != nil {
+	if _, err := s.bus.AckCommand(cmd.ClusterID, cmd.ID, result); err != nil {
 		log.Error("确认过期指令失败", "cmd", cmd.ID, "err", err)
 	}
 	s.persistExpired(cmd.ID, reason)

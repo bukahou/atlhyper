@@ -202,24 +202,25 @@ func (b *MemoryBus) updateCommandStatus(cmdID, status string) {
 	}
 }
 
-// AckCommand 确认指令完成
-func (b *MemoryBus) AckCommand(clusterID, cmdID string, result *command.Result) error {
+// AckCommand 见 mq.Consumer
+func (b *MemoryBus) AckCommand(clusterID, cmdID string, result *command.Result) (*command.Result, error) {
 	b.commandsMu.Lock()
 
 	cs, ok := b.commands[cmdID]
 	if !ok {
 		b.commandsMu.Unlock()
-		return nil
+		return result, nil
 	}
 	if clusterID != "" && cs.ClusterID != "" && cs.ClusterID != clusterID {
 		b.commandsMu.Unlock()
-		return command.ErrNotOwnedByCluster
+		return nil, command.ErrNotOwnedByCluster
 	}
 	if cs.Result != nil {
 		// 已经有结果：同一条结果重复回报以第一次为准，不改状态、不再唤醒（等待方可能已取走并释放了输出）
+		kept := cs.Result
 		b.commandsMu.Unlock()
-		log.Debug("重复回报的结果已忽略", "cmd", cmdID)
-		return nil
+		log.Debug("重复回报的结果已忽略", "cmd", cmdID, "kept_success", kept.Success, "reported_success", result.Success)
+		return kept, nil
 	}
 
 	now := time.Now()
@@ -247,7 +248,7 @@ func (b *MemoryBus) AckCommand(clusterID, cmdID string, result *command.Result) 
 	b.commandWaitersMu.Unlock()
 
 	log.Debug("指令已完成", "cmd", cmdID, "status", finalStatus)
-	return nil
+	return result, nil
 }
 
 // GetCommandStatus 获取指令状态。
