@@ -12,6 +12,7 @@ export type NodeMetricsView = Schemas["NodeMetricsView"];
 /** 单个节点：节点表那一行 + 硬件与系统 */
 export type NodeDetail = Schemas["NodeDetailResponse"]["data"];
 export type NodeSystemInfo = Schemas["NodeSystemInfo"];
+export type NodeChartBaseline = Schemas["NodeChartBaseline"];
 
 /** 基础设施页顶上四个数与「按命名空间」（内嵌原有的概要字段） */
 export type InfraSummary = Schemas["InfraSummary"];

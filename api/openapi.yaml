@@ -20405,11 +20405,45 @@ components:
           required:
           - node
           - system
+          - baselines
           properties:
             node:
               $ref: '#/components/schemas/NodeMetricsView'
             system:
               $ref: '#/components/schemas/NodeSystemInfo'
+            baselines:
+              type: array
+              description: 节点各张图对应的引擎基线学了多少（只列有基线的图）；引擎没装或还没有基线时为空数组
+              items:
+                $ref: '#/components/schemas/NodeChartBaseline'
+    NodeChartBaseline:
+      type: object
+      additionalProperties: false
+      description: 节点详情一张图对应的引擎基线的学习进度：前 learnAfter 个点只学平时的样子、不做统计判断（超过硬线的照样判）
+      required:
+      - chart
+      - metric
+      - learning
+      - samples
+      - learnAfter
+      properties:
+        chart:
+          type: string
+          enum: [cpu, memory, memPressure, disk]
+          description: 节点详情的图，键与节点历史曲线同一套
+        metric:
+          type: string
+          description: 引擎的指标名
+        learning:
+          type: boolean
+          description: 点数还不够（不超过 learnAfter），只学习、不做统计判断
+        samples:
+          type: integer
+          format: int64
+          description: 已学的点数
+        learnAfter:
+          type: integer
+          description: 学满多少个点之后才做统计判断
     NodeSystemInfo:
       type: object
       additionalProperties: false

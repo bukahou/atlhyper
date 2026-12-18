@@ -75,11 +75,18 @@ func NewK8sQuery(store datahub.Store) *K8sQuery {
 // OTelQuery OTel 快照 / 时间线与据此算出的指标视图：硬件健康、节点对比、信号新鲜度（满足 service.QueryOTel）
 type OTelQuery struct {
 	store datahub.Store
+	// baselines 引擎的基线（节点详情的学习进度）；nil = 不给
+	baselines baselineReader
 }
 
-// NewOTelQuery 创建 OTelQuery
-func NewOTelQuery(store datahub.Store) *OTelQuery {
-	return &OTelQuery{store: store}
+// baselineReader 读引擎里一个实体的基线（aiops.Engine 的一部分）
+type baselineReader interface {
+	GetBaseline(clusterID, entityKey string) *aiops.EntityBaseline
+}
+
+// NewOTelQuery 创建 OTelQuery；baselines 可为 nil（节点详情不给学习进度）
+func NewOTelQuery(store datahub.Store, baselines baselineReader) *OTelQuery {
+	return &OTelQuery{store: store, baselines: baselines}
 }
 
 // SLOQuery SLO 服务网格与路由映射查询（满足 service.QuerySLO）
@@ -311,7 +318,7 @@ type QueryServiceDeps struct {
 func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q := &QueryService{
 		K8sQuery:      NewK8sQuery(deps.Store),
-		OTelQuery:     NewOTelQuery(deps.Store),
+		OTelQuery:     NewOTelQuery(deps.Store, deps.AIOpsEngine),
 		SLOQuery:      NewSLOQuery(deps.SLORepo),
 		AIOpsQuery:    NewAIOpsQuery(deps.Store, deps.AIOpsEngine, deps.AIOpsAI, deps.AdminRepos.AIReport),
 		OverviewQuery: NewOverviewQuery(deps.Store, deps.Bus, deps.EventRepo, deps.AdminRepos.Command),
