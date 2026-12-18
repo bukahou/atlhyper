@@ -5,6 +5,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -375,7 +376,6 @@ func (e *engine) buildCausalTree(clusterID, entityKey string) []*aiops.CausalTre
 	}
 
 	entityRiskMap := e.scorer.GetEntityRiskMap(clusterID)
-	visited := map[string]bool{entityKey: true}
 
 	// 辅助函数：为邻居创建节点
 	buildNode := func(neighborKey, edgeType, direction string, depth int) *aiops.CausalTreeNode {
@@ -397,60 +397,51 @@ func (e *engine) buildCausalTree(clusterID, entityKey string) []*aiops.CausalTre
 		return node
 	}
 
-	var result []*aiops.CausalTreeNode
-
-	// 上游：谁指向我（reverse adjacency）
-	for _, upKey := range graph.Reverse()[entityKey] {
-		if visited[upKey] {
-			continue
+	// 两个方向各自的邻居（去重、按键排好）：上游 = 谁指向它，下游 = 它指向谁
+	type direction struct {
+		name      string
+		neighbors map[string][]string
+		edgeKey   func(near, far string) string // near 与更远一层 far 之间那条边在 edgeTypeIndex 里的键
+	}
+	dirs := []direction{
+		{"upstream", graph.Reverse(), func(near, far string) string { return far + "|" + near }},
+		{"downstream", graph.Adjacency(), func(near, far string) string { return near + "|" + far }},
+	}
+	neighborsOf := func(index map[string][]string, key string) []string {
+		out := slices.Clone(index[key])
+		slices.Sort(out)
+		return slices.Compact(out)
+	}
+	// 先登记两个方向的全部直连（直连的不再出现在第二层；互相调用的对方上下游各列一次），再扩第二层
+	shown := map[string]bool{entityKey: true}
+	for _, d := range dirs {
+		for _, k := range neighborsOf(d.neighbors, entityKey) {
+			shown[k] = true
 		}
-		visited[upKey] = true
-		edgeType := edgeTypeIndex[upKey+"|"+entityKey]
-		node := buildNode(upKey, edgeType, "upstream", 0)
-		if node == nil {
-			continue
-		}
-
-		// 上游的上游（depth=1）
-		for _, upUpKey := range graph.Reverse()[upKey] {
-			if visited[upUpKey] {
-				continue
-			}
-			visited[upUpKey] = true
-			et := edgeTypeIndex[upUpKey+"|"+upKey]
-			child := buildNode(upUpKey, et, "upstream", 1)
-			if child != nil {
-				node.Children = append(node.Children, child)
-			}
-		}
-		result = append(result, node)
 	}
 
-	// 下游：我指向谁（adjacency）
-	for _, downKey := range graph.Adjacency()[entityKey] {
-		if visited[downKey] {
-			continue
-		}
-		visited[downKey] = true
-		edgeType := edgeTypeIndex[entityKey+"|"+downKey]
-		node := buildNode(downKey, edgeType, "downstream", 0)
-		if node == nil {
-			continue
-		}
-
-		// 下游的下游（depth=1）
-		for _, downDownKey := range graph.Adjacency()[downKey] {
-			if visited[downDownKey] {
+	var result []*aiops.CausalTreeNode
+	for _, d := range dirs {
+		second := map[string]bool{}
+		for _, near := range neighborsOf(d.neighbors, entityKey) {
+			if near == entityKey {
 				continue
 			}
-			visited[downDownKey] = true
-			et := edgeTypeIndex[downKey+"|"+downDownKey]
-			child := buildNode(downDownKey, et, "downstream", 1)
-			if child != nil {
-				node.Children = append(node.Children, child)
+			node := buildNode(near, edgeTypeIndex[d.edgeKey(entityKey, near)], d.name, 0)
+			if node == nil {
+				continue
 			}
+			for _, far := range neighborsOf(d.neighbors, near) {
+				if shown[far] || second[far] {
+					continue
+				}
+				second[far] = true
+				if child := buildNode(far, edgeTypeIndex[d.edgeKey(near, far)], d.name, 1); child != nil {
+					node.Children = append(node.Children, child)
+				}
+			}
+			result = append(result, node)
 		}
-		result = append(result, node)
 	}
 
 	return result
