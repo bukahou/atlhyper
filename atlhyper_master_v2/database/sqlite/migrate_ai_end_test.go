@@ -13,6 +13,7 @@ import (
 
 // 第 69 版已有的回答迁移后读出来与以前一样（没有结束原因、没有「没存上」）；新列可写可读；空库也有新列
 func TestMigrate_AIMessageEnd_ExistingV69Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)

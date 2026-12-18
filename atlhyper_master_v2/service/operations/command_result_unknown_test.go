@@ -2,7 +2,6 @@ package operations
 
 import (
 	"context"
-	"path/filepath"
 	"sort"
 	"sync"
 	"testing"
@@ -11,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/mq/memory"
 	"AtlHyper/model_v3/command"
 )
@@ -185,11 +185,7 @@ func TestMarkLostResults_Pages(t *testing.T) {
 
 // 用 SQLite 的指令历史跑一遍：重启前留下的等待中记为结果未知，之后到的结果照常补上不受影响的行
 func TestMarkLostResults_SQLite(t *testing.T) {
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	ctx := context.Background()
 	now := time.Now()

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/atlhyper_master_v2/service/operations"
@@ -33,11 +33,7 @@ type sessionFlow struct {
 
 func newSessionFlow(t *testing.T) *sessionFlow {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "master.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	f := &sessionFlow{t: t, db: db, now: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}
 	mgr := session.NewSessionManager(session.Config{Secret: "flow-test-secret-placeholder", AccessTTL: 15 * time.Minute,
@@ -194,7 +190,7 @@ func TestSessionFlow_LogoutAuditsOnlyEndedSession(t *testing.T) {
 	noCookie := httptest.NewRequest(http.MethodPost, "/api/v2/auth/session/logout", nil)
 	noCookie.Header.Set(handler.SessionRequestHeader, handler.SessionRequestHeaderValue)
 	for name, rec := range map[string]*httptest.ResponseRecorder{
-		"不带 Cookie":   f.do(noCookie),
+		"不带 Cookie":  f.do(noCookie),
 		"Cookie 认不出": f.post("/api/v2/auth/session/logout", "atlr_placeholder-not-a-session"),
 	} {
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Set-Cookie"), "Max-Age=0") {

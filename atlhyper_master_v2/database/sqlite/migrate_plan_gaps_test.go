@@ -14,6 +14,7 @@ import (
 // 第 72 版：方案记批准那一刻缺的几项（approval_gaps）、审计记批准方案时缺的几项（plan_gaps）。
 // 第 71 版已有的方案与审计升级后都是空串（读出来为没记），新旧库都能写能读
 func TestMigrate_PlanApprovalGaps(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	existing := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)

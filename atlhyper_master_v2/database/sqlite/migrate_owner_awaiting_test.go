@@ -14,6 +14,7 @@ import (
 // 第 71 版：处理人加 awaiting（转交后等对方接手）。第 70 版的已有处理人行（含改版前转交出去、对方还没点的）升级后都算已接手，
 // 读出来与以前一样；新旧库都能记「等待接手」
 func TestMigrate_IncidentOwnerAwaiting(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	existing := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)

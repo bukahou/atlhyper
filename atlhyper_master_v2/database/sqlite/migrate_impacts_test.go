@@ -17,6 +17,7 @@ import (
 // 同一个对象多次写只有一行（首次与经哪条路不变，最近、失败次数、峰值取大，峰值为空不覆盖）；证据类别重复记只留第一次；
 // 只列进行中事件的；事件删掉时一起删
 func TestMigrate_IncidentImpacts(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	empty := openTestDB(t)
 	if err := migrate(empty); err != nil {
