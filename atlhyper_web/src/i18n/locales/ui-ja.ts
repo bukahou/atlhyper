@@ -120,6 +120,7 @@ export const uiJa: UiTranslations = {
       forbidden_field: "この絞り込みには上位の権限が必要です",
       plan_state: "現在のプランの状態ではこの操作はできません",
       plan_expired: "このプランは無効になっています",
+      plan_superseded: "元になった調査が新しい調査に置き換えられたため、プランは無効になりました",
       target_busy: "この対象には別の操作が進行中です",
       argo_managed: "この対象は Argo CD が管理しています。git で変更してください",
       hpa_managed: "この対象は HPA が管理しています。レプリカ数は HPA で変更してください",
@@ -865,6 +866,8 @@ export const uiJa: UiTranslations = {
       failed: "実行結果を取得できませんでした",
       clusterAgent: "クラスター {cluster} の Agent",
       took: "{status}、所要 {time}",
+      planGaps: "プランの不足条件",
+      planGapsNone: "自動実行に必要な条件はそろっていた",
     },
     commandStatus: { pending: "待機中", running: "実行中", success: "成功", failed: "失敗", timeout: "タイムアウト", unknown: "結果不明" },
     failCodes: {

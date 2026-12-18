@@ -78,6 +78,9 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 		}
 		if p := detail.TimelineView[i].Plan; p != nil {
 			p.Change = "set_resources"
+			for j := range p.Gaps {
+				p.Gaps[j].Need = "fresh_data"
+			}
 		}
 		if sk := detail.TimelineView[i].Skip; sk != nil {
 			sk.Reason, sk.Scope, sk.GroupKind, sk.Trigger = aiops.InvestigationSkipDailyCap, aiops.InvestigationScopeSubject, "replicas", "state_escalated"

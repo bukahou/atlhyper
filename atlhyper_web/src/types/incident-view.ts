@@ -125,6 +125,8 @@ export type IncidentTimelineKind =
   | "plan_failed"
   | "plan_rolled_back"
   | "plan_rollback_failed"
+  /** 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 plan.gaps），方案留在待批准 */
+  | "plan_auto_held"
   /** 复发了、但没有重新自动调查（原因与上次的时刻在 skip） */
   | "investigation_skipped"
   /** 恢复后稳定够久又出问题，另开了一起，这一起到此结束（后一起与稳定了多久在 followedBy） */
@@ -180,7 +182,12 @@ export interface IncidentTimelinePlan {
   code: string;
   /** plan_approved：AtlHyper 按白名单自己执行的（不是人批准的） */
   auto: boolean;
+  /** plan_approved：批准那一刻缺的几项（人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行（后端给码） */
+  gaps: PlanNeedGap[];
 }
+
+/** 方案执行前缺的一项（码由后端给） */
+export type PlanNeedGap = import("@/types/api.gen").components["schemas"]["PlanNeedGap"];
 
 /**
  * 证据的情况：recorded = 有证据；propagation_only = 只有依赖传播、本主体没有本地异常；
@@ -232,11 +239,14 @@ export interface IncidentNeighbor {
 interface IncidentSimilar {
   windowDays: number;
   count: number;
-  /** 平均持续秒数；没有时为 0 */
-  /** 一般持续多久（中位数，后端算）；不到 2 起为 null */
+  /** 一般持续多久（中位数，后端算；失联关闭的不算在内）；能算时长的不到 2 起为 null */
   medianDurationS: number | null;
-  /** 最长的一起（后端算） */
+  /** 最长的一起（后端算；失联关闭的不算在内） */
   maxDurationS: number;
+  /** 中位数与最长按几起算的（后端给） */
+  measuredCount: number;
+  /** 失联关闭、没算进时长的几起（后端给） */
+  lostCount: number;
   /** 最近的几起，新的在前 */
   recent: { id: string; startedAt: string; durationS: number; severity: string; state: string; /** 那一起因失联关闭：不知道何时结束，不写时长 */ endUnknown: boolean }[];
 }

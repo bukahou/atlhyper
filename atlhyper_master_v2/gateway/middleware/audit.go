@@ -85,7 +85,7 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 			if config.OnDemand && !note.kept() {
 				return
 			}
-			commandID := note.CommandID()
+			commandID, planGaps := note.CommandID(), note.planGapsJSON()
 			subject, outcome, targetNote, clusterID := note.snapshot()
 			target := auditTarget(r, config.Resource, targetNote)
 
@@ -116,24 +116,25 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 				}
 
 				log := &database.AuditLog{
-					Timestamp:   start,
-					UserID:      userID,
-					Username:    username,
-					Role:        role,
-					Source:      "web",
-					Action:      config.Action,
-					Resource:    config.Resource,
-					Method:      r.Method,
-					Path:        r.URL.Path, // 只记路径：查询串可能带凭据
-					RequestBody: sanitizedBody,
-					StatusCode:  rw.statusCode,
-					Success:     success,
-					IP:          ip,
-					UserAgent:   r.Header.Get("User-Agent"),
-					DurationMs:  time.Since(start).Milliseconds(),
-					CommandID:   commandID,
-					Target:      target,
-					ClusterID:   clusterID,
+					Timestamp:    start,
+					UserID:       userID,
+					Username:     username,
+					Role:         role,
+					Source:       "web",
+					Action:       config.Action,
+					Resource:     config.Resource,
+					Method:       r.Method,
+					Path:         r.URL.Path, // 只记路径：查询串可能带凭据
+					RequestBody:  sanitizedBody,
+					StatusCode:   rw.statusCode,
+					Success:      success,
+					IP:           ip,
+					UserAgent:    r.Header.Get("User-Agent"),
+					DurationMs:   time.Since(start).Milliseconds(),
+					CommandID:    commandID,
+					Target:       target,
+					ClusterID:    clusterID,
+					PlanGapsJSON: planGaps,
 				}
 
 				// 如果失败，记录错误信息（处理函数说没成、状态码却是 2xx 时，状态码的说法是「OK」，不写）

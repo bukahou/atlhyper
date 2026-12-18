@@ -919,6 +919,7 @@ const (
 	TimelinePlanFailed         = "plan_failed"          // 失败（下发失败、对象不在、没法判或没达标又改不回去；原因在说明代码）
 	TimelinePlanRolledBack     = "plan_rolled_back"     // 没达标，已改回原值
 	TimelinePlanRollbackFailed = "plan_rollback_failed" // 没达标，改回原值也失败了
+	TimelinePlanAutoHeld       = "plan_auto_held"       // 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 Detail 的 gaps），方案留在待批准
 	// TimelineInvestigationSkipped 没有（重新）自动调查：距上次太近、24 小时内次数够了、归成一组只查代表、调用前额度已用完、主体在测试工具名单里；
 	// Detail 为 InvestigationSkip 的 JSON。展示条目的种类与它同名
 	TimelineInvestigationSkipped = "investigation_skipped"
@@ -990,6 +991,7 @@ const InvestigationScopeSubject = "subject"
 // TimelinePlanKinds 方案那几种时间线类型（展示条目的种类与它同名）
 var TimelinePlanKinds = []string{
 	TimelinePlanApproved, TimelinePlanExecuted, TimelinePlanSucceeded, TimelinePlanFailed, TimelinePlanRolledBack, TimelinePlanRollbackFailed,
+	TimelinePlanAutoHeld,
 }
 
 // PlanStepDetail 方案那几条时间线的内容（结构化，读回时不解析文字）
@@ -998,6 +1000,15 @@ type PlanStepDetail struct {
 	Change string `json:"change"`          // 改动类型（scale / update_image / restart / set_resources / rollback_image）
 	Actor  string `json:"actor,omitempty"` // plan_approved：谁批准的（atlhyper = AtlHyper 按白名单自己执行）
 	Code   string `json:"code,omitempty"`  // 结果的说明代码（如 criteria_met、command_failed）；没有为空
+	// Gaps plan_approved：批准那一刻缺的几项（自动执行要的几项；空数组 = 都齐，改版前的为 null）；plan_auto_held：缺的几项
+	Gaps []PlanNeedGap `json:"gaps,omitempty"`
+}
+
+// PlanNeedGap 方案执行前缺的一项（Need 取 model.PlanNeed* 之一）
+type PlanNeedGap struct {
+	Need string `json:"need"`
+	// Unverified 核对不了（读不到、读库出错）：按缺算
+	Unverified bool `json:"unverified"`
 }
 
 // 事件的关闭原因（aiops_incidents.close_reason）；未关闭为空串
@@ -1263,6 +1274,9 @@ type IncidentTimelinePlan struct {
 	Code      string `json:"code"` // 结果的说明代码；没有为空串
 	// Auto plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）
 	Auto bool `json:"auto"`
+	// Gaps plan_approved：批准那一刻缺的几项（自动执行要的几项；人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行。
+	// 别的条目与改版前批准的为空数组
+	Gaps []PlanNeedGap `json:"gaps"`
 }
 
 // IncidentStats 事件统计
@@ -1287,11 +1301,14 @@ type RootCauseCount struct {
 type IncidentSimilar struct {
 	WindowDays int `json:"windowDays"`
 	Count      int `json:"count"`
-	// MedianDurationS 一般持续多久（中位数，一起很长的不会把它拉高）；不到 2 起为 null。MaxDurationS 最长的一起；没有时为 0。
-	// 时长都是异常持续（到风险回落），旧事件含当时的清除保持期
-	MedianDurationS *int64                `json:"medianDurationS"`
-	MaxDurationS    int64                 `json:"maxDurationS"`
-	Recent          []IncidentSimilarItem `json:"recent"` // 最近的几起，新的在前
+	// MedianDurationS 一般持续多久（中位数，一起很长的不会把它拉高）；能算时长的不到 2 起为 null。MaxDurationS 最长的一起；没有时为 0。
+	// 时长都是异常持续（到风险回落），旧事件含当时的清除保持期；失联关闭的（不知道何时结束）不算在内
+	MedianDurationS *int64 `json:"medianDurationS"`
+	MaxDurationS    int64  `json:"maxDurationS"`
+	// MeasuredCount 中位数与最长按几起算的（Count 里去掉失联关闭的）；LostCount 失联关闭、没算进时长的几起
+	MeasuredCount int                   `json:"measuredCount"`
+	LostCount     int                   `json:"lostCount"`
+	Recent        []IncidentSimilarItem `json:"recent"` // 最近的几起，新的在前
 }
 
 // IncidentSimilarItem 以前的一起
@@ -1301,7 +1318,7 @@ type IncidentSimilarItem struct {
 	DurationS int64     `json:"durationS"`
 	Severity  string    `json:"severity"`
 	State     string    `json:"state"`
-	// EndUnknown 那一起因失联关闭：不知道何时结束，页面不写时长（durationS 照旧，中位数与最长仍按它算）
+	// EndUnknown 那一起因失联关闭：不知道何时结束，页面不写时长（durationS 照旧；中位数与最长不算它）
 	EndUnknown bool `json:"endUnknown"`
 }
 

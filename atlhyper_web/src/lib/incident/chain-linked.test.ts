@@ -12,7 +12,7 @@ const base: ChainLane = {
   key: "lane-shop/pod/web-1", type: "pod", entity: { key: "shop/pod/web-1", kind: "pod", namespace: "shop", name: "web-1", present: true },
   metric: null, values: [], onsetIndex: null, delayFromRootSeconds: null, role: "context", marks: [], current: null, note: "no_signal", status: "ok", reason: "", linked: null,
 };
-const linked = { incidentId: "", state: "", severity: "", startedAt: null, via: "", viaName: "", viaEnvironment: "", edge: "", source: "", failedCalls: null, peakErrorPct: null, more: 0 };
+const linked = { incidentId: "", state: "", severity: "", startedAt: null, comparedBy: "" as const, via: "", viaName: "", viaEnvironment: "", edge: "", source: "", failedCalls: null, peakErrorPct: null, more: 0 };
 
 describe("linkedLaneText", () => {
   it("本事件自己的行：不按这里画", () => {
@@ -24,6 +24,12 @@ describe("linkedLaneText", () => {
     const hit = linkedLaneText({ ...base, role: "impacted", note: "linked", linked: { ...linked, incidentId: "inc-1", startedAt: "2026-01-01T12:01:00Z" } }, incidentsJa.chain.linked, jaIncidentGrouping, clock);
     expect(hit?.tag).toEqual({ text: "影響あり", tone: "warn" });
     expect(hit?.incidentId).toBe("inc-1");
+  });
+  it("受影响那一起没存下信号：写开立时刻并说明先后按两起的开立时刻比", () => {
+    const opened = linkedLaneText({ ...base, role: "impacted", note: "linked", linked: { ...linked, incidentId: "inc-2", startedAt: "2026-01-01T12:04:00Z", comparedBy: "opening" } }, incidentsZh.chain.linked, zhIncidentGrouping, clock);
+    expect(opened?.note).toBe("12:04 开立（没存下信号，先后按两起的开立时刻比）");
+    const onset = linkedLaneText({ ...base, role: "impacted", note: "linked", linked: { ...linked, incidentId: "inc-2", startedAt: "2026-01-01T12:04:00Z", comparedBy: "onset" } }, incidentsZh.chain.linked, zhIncidentGrouping, clock);
+    expect(onset?.note).toBe("12:04 开始");
   });
   it("合成的一行：后端给的数填进去，没有对象", () => {
     const more = linkedLaneText({ ...base, type: "more", role: "impacted_more", linked: { ...linked, more: 30 } }, incidentsZh.chain.linked, zhIncidentGrouping, clock);

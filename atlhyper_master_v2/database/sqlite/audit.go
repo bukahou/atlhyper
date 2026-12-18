@@ -15,12 +15,12 @@ type auditDialect struct{}
 
 func (d *auditDialect) Insert(log *database.AuditLog) (string, []any) {
 	query := `INSERT INTO audit_logs (timestamp, user_id, username, role, source, action, resource, method, path,
-		request_body, status_code, success, error_message, ip, user_agent, duration_ms, command_id, target, cluster_id)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		request_body, status_code, success, error_message, ip, user_agent, duration_ms, command_id, target, cluster_id, plan_gaps)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	args := []any{
 		utcStamp(log.Timestamp), log.UserID, log.Username, log.Role, log.Source,
 		log.Action, log.Resource, log.Method, log.Path, log.RequestBody, log.StatusCode,
-		log.Success, log.ErrorMessage, log.IP, log.UserAgent, log.DurationMs, log.CommandID, auditTargetJSON(log.Target), log.ClusterID,
+		log.Success, log.ErrorMessage, log.IP, log.UserAgent, log.DurationMs, log.CommandID, auditTargetJSON(log.Target), log.ClusterID, log.PlanGapsJSON,
 	}
 	return query, args
 }
@@ -93,7 +93,7 @@ func auditWhere(opts database.AuditQueryOpts) (string, []any) {
 
 func (d *auditDialect) List(opts database.AuditQueryOpts) (string, []any) {
 	where, args := auditWhere(opts)
-	query := "SELECT a.id, a.timestamp, a.user_id, a.username, a.role, a.source, a.action, a.resource, a.method, a.path, a.request_body, a.status_code, a.success, a.error_message, a.ip, a.user_agent, a.duration_ms, a.command_id, COALESCE(h.status, ''), a.target, a.cluster_id" +
+	query := "SELECT a.id, a.timestamp, a.user_id, a.username, a.role, a.source, a.action, a.resource, a.method, a.path, a.request_body, a.status_code, a.success, a.error_message, a.ip, a.user_agent, a.duration_ms, a.command_id, COALESCE(h.status, ''), a.target, a.cluster_id, a.plan_gaps" +
 		auditFrom + where + " ORDER BY a.timestamp DESC"
 	if opts.Limit > 0 {
 		query += " LIMIT ?"
@@ -117,7 +117,7 @@ func (d *auditDialect) ScanRow(rows *sql.Rows) (*database.AuditLog, error) {
 	err := rows.Scan(
 		&log.ID, &ts, &log.UserID, &log.Username, &log.Role, &log.Source,
 		&log.Action, &log.Resource, &log.Method, &log.Path, &log.RequestBody, &log.StatusCode,
-		&log.Success, &log.ErrorMessage, &log.IP, &log.UserAgent, &log.DurationMs, &log.CommandID, &log.CommandStatus, &target, &log.ClusterID,
+		&log.Success, &log.ErrorMessage, &log.IP, &log.UserAgent, &log.DurationMs, &log.CommandID, &log.CommandStatus, &target, &log.ClusterID, &log.PlanGapsJSON,
 	)
 	if err != nil {
 		return nil, err

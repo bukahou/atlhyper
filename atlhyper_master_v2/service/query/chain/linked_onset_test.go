@@ -36,6 +36,9 @@ func TestWithLinked_ImpactedComparedBySameMoment(t *testing.T) {
 	if lane.Role != model.ChainRoleImpacted || lane.DelayFromRootSeconds == nil || *lane.DelayFromRootSeconds != 120 {
 		t.Fatalf("受影响一行比源头晚 120 秒：%+v delay=%v", lane, lane.DelayFromRootSeconds)
 	}
+	if lane.Linked.ComparedBy != model.ChainComparedByOnset {
+		t.Errorf("按信号开始变坏的时刻比：%q", lane.Linked.ComparedBy)
+	}
 	want := t0.Add(6 * time.Minute).Format(time.RFC3339)
 	if lane.Linked.StartedAt == nil || *lane.Linked.StartedAt != want {
 		t.Errorf("开始写它自己信号变坏的时刻 %s：%v", want, lane.Linked.StartedAt)
@@ -46,22 +49,30 @@ func TestWithLinked_ImpactedComparedBySameMoment(t *testing.T) {
 	}
 }
 
-// 对照：那一起读不到信号时不比先后、不画起点，「开始」写那一起的开始（不拿开立时刻与源头的信号时刻比）
-func TestWithLinked_ImpactedWithoutSignalsNotCompared(t *testing.T) {
+// 那一起读不到信号时：改用两起各自的开立时刻比先后（同一种时刻），不画起点，「开始」写那一起的开立时刻、标明按开立时刻比
+func TestWithLinked_ImpactedWithoutSignalsComparedByOpening(t *testing.T) {
 	d := detailOf("shop/pod/checkout-1", member("shop", "pod", "checkout-1"))
-	d.Impacted = []aiops.IncidentLinkRef{{IncidentID: "inc-b", State: aiops.StateIncident, StartedAt: t0.Add(2 * time.Minute), RootCause: "shop/pod/web-01"}}
-	signals := []aiops.MemberSignal{{EntityKey: "shop/pod/checkout-1", FirstSeen: t0.Add(4 * time.Minute)}}
+	d.StartedAt = t0.Add(time.Minute)
+	d.Impacted = []aiops.IncidentLinkRef{{IncidentID: "inc-b", State: aiops.StateIncident, StartedAt: t0.Add(4 * time.Minute), RootCause: "shop/pod/web-01"}}
+	signals := []aiops.MemberSignal{{EntityKey: "shop/pod/checkout-1", FirstSeen: t0.Add(30 * time.Second)}}
 	withOnsets := WithLinkedOnsets(context.Background(), d, func(context.Context, string) ([]aiops.MemberSignal, error) {
 		return nil, errors.New("读不到")
 	})
 	c := linkedChain(withOnsets)
 	WithLinked(context.Background(), c, withOnsets, signals, nil, nil, t0.Add(time.Hour))
 	lane := c.Lanes[len(c.Lanes)-1]
-	if lane.Role != model.ChainRoleImpacted || lane.DelayFromRootSeconds != nil || lane.OnsetIndex != nil {
-		t.Fatalf("读不到信号：不比先后、不画起点：%+v", lane)
+	if lane.Role != model.ChainRoleImpacted || lane.OnsetIndex != nil {
+		t.Fatalf("读不到信号：不画起点：%+v", lane)
 	}
-	if want := t0.Add(2 * time.Minute).Format(time.RFC3339); *lane.Linked.StartedAt != want {
-		t.Errorf("开始写那一起的开始 %s：%s", want, *lane.Linked.StartedAt)
+	// 开立时刻比开立时刻：4 分 − 1 分 = 晚 180 秒（不拿开立时刻与源头的信号时刻 30 秒比）
+	if lane.DelayFromRootSeconds == nil || *lane.DelayFromRootSeconds != 180 {
+		t.Fatalf("按两起的开立时刻比，晚 180 秒：%v", lane.DelayFromRootSeconds)
+	}
+	if lane.Linked.ComparedBy != model.ChainComparedByOpening {
+		t.Errorf("标明按开立时刻比：%q", lane.Linked.ComparedBy)
+	}
+	if want := t0.Add(4 * time.Minute).Format(time.RFC3339); *lane.Linked.StartedAt != want {
+		t.Errorf("开始写那一起的开立时刻 %s：%s", want, *lane.Linked.StartedAt)
 	}
 }
 

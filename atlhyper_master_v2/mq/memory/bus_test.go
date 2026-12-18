@@ -23,7 +23,7 @@ func TestAckCommand_OnlyOwningClusterMayAck(t *testing.T) {
 	bus := NewMemoryBus()
 	enqueued(t, bus, "c1", "cmd-1")
 
-	err := bus.AckCommand("c2", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true, Output: "forged"})
+	_, err := bus.AckCommand("c2", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true, Output: "forged"})
 	if !errors.Is(err, command.ErrNotOwnedByCluster) {
 		t.Fatalf("别的集群回报应返回 ErrNotOwnedByCluster，实际 %v", err)
 	}
@@ -32,7 +32,7 @@ func TestAckCommand_OnlyOwningClusterMayAck(t *testing.T) {
 		t.Fatalf("被拒绝的回报不应改变指令状态，实际 %+v", status)
 	}
 
-	if err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true}); err != nil {
+	if _, err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true}); err != nil {
 		t.Fatalf("所属集群回报失败: %v", err)
 	}
 	status, _ = bus.GetCommandStatus("cmd-1")
@@ -46,7 +46,7 @@ func TestAckCommand_EmptyClusterSkipsOwnershipCheck(t *testing.T) {
 	bus := NewMemoryBus()
 	enqueued(t, bus, "c1", "cmd-1")
 
-	if err := bus.AckCommand("", "cmd-1", &command.Result{CommandID: "cmd-1", Success: false, Error: "expired"}); err != nil {
+	if _, err := bus.AckCommand("", "cmd-1", &command.Result{CommandID: "cmd-1", Success: false, Error: "expired"}); err != nil {
 		t.Fatalf("不核对归属时应成功，实际 %v", err)
 	}
 }
@@ -131,7 +131,7 @@ func TestWaitCommandResult_NoLostWakeup(t *testing.T) {
 			_, err := bus.WaitCommandResult(context.Background(), id, time.Second)
 			got <- err
 		}()
-		if err := bus.AckCommand("c1", id, &command.Result{CommandID: id, Success: true}); err != nil {
+		if _, err := bus.AckCommand("c1", id, &command.Result{CommandID: id, Success: true}); err != nil {
 			t.Fatal(err)
 		}
 		select {
@@ -152,7 +152,7 @@ func TestGetCommandStatus_ReturnsSnapshot(t *testing.T) {
 	enqueued(t, bus, "c1", "cmd-1")
 
 	before, _ := bus.GetCommandStatus("cmd-1")
-	if err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true}); err != nil {
+	if _, err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true}); err != nil {
 		t.Fatal(err)
 	}
 	if before.Status != command.StatusPending || before.Result != nil || before.FinishedAt != nil {
@@ -180,7 +180,7 @@ func TestGetCommandStatus_ConcurrentWithAck(t *testing.T) {
 			}
 		}
 	}()
-	_ = bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true})
+	_, _ = bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true})
 	<-done
 }
 

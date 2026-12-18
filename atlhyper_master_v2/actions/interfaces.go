@@ -25,7 +25,8 @@ type Planner interface {
 	// SupersedeProposals 事件有了新的调查结论（reportID）：更早报告里还待批准的方案作废（superseded）；已批准的不动
 	SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error
 	// Approve 批准并执行（同一对象上已有方案在执行或观察时返回 model.ErrPlanTargetBusy；集群最新快照里找不到改动的对象或容器时
-	// 返回 model.ErrPlanTargetMissing，核对不了时照旧执行）。返回的方案里「执行中」那一步带着下发的指令编号
+	// 返回 model.ErrPlanTargetMissing，核对不了时照旧执行；来源的调查已被更新的调查取代时方案作废、返回 model.ErrPlanSuperseded）。
+	// 自动执行要的几项缺了也照常执行，缺的几项记在返回方案的 ApprovalGaps 里。返回的方案里「执行中」那一步带着下发的指令编号
 	Approve(ctx context.Context, id string, actor model.PlanActor) (*model.ActionPlan, error)
 	// Keep 只要方案，不执行
 	Keep(ctx context.Context, id, actor string) (*model.ActionPlan, error)
@@ -85,10 +86,10 @@ type ReportLister interface {
 
 // IncidentRouting 调查给的方案挂哪起事件：Entities 找改动的对象自己的那起事件（没接上时一律挂调查所在的事件）；
 // Reports 认一份方案是哪起事件的调查给的 —— 新结论作废的是这起事件的调查更早给的方案，不论挂在哪起事件上
-// （没接上时只作废挂在这起事件上的）
+// （没接上时只作废挂在这起事件上的）；执行前也按它核对报告的依据与是不是最新（没接上时这两项核对不了，自动执行不做）
 type IncidentRouting struct {
 	Entities EntityIncidentLister
-	Reports  ReportLister
+	Reports  ReportSource
 }
 
 // IncidentTimeline 方案的批准、执行与结果记进挂的那起事件的时间线（database.AIOpsIncidentRepository 满足）

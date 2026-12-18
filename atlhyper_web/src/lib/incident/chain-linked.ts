@@ -23,6 +23,8 @@ export interface ChainLinkedTranslations {
   affectedMore: string;
   /** {time} */
   startedAt: string;
+  /** {time}：受影响那一起没存下信号，写开立时刻并说明先后按两起的开立时刻比 */
+  openedAt: string;
   /** {time} */
   firstSeen: string;
   viewIncident: string;
@@ -51,8 +53,11 @@ export function linkedLaneText(l: ChainLane, c: ChainLinkedTranslations, g: Inci
   switch (l.role) {
     case "linked_root":
       return { tag: { text: c.linkedRoot, tone: "crit" }, name: null, what: c.linkedRootWhat, note: started && fillTemplate(c.startedAt, { time: started }), incidentId: x.incidentId || null };
-    case "impacted":
-      return { tag: { text: c.impacted, tone: "warn" }, name: null, what: c.impactedWhat, note: started && fillTemplate(c.startedAt, { time: started }), incidentId: x.incidentId || null };
+    case "impacted": {
+      // 那一起没存下信号时，开始写的是开立时刻、先后按两起的开立时刻比（后端标在 comparedBy）
+      const at = x.comparedBy === "opening" ? c.openedAt : c.startedAt;
+      return { tag: { text: c.impacted, tone: "warn" }, name: null, what: c.impactedWhat, note: started && fillTemplate(at, { time: started }), incidentId: x.incidentId || null };
+    }
     case "impacted_more":
       return { tag: null, name: fillTemplate(c.impactedMore, { n: x.more }), what: "", note: "", incidentId: null };
     case "affected_more":

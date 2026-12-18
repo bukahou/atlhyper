@@ -53,10 +53,10 @@ func TestPlan_HPAManagedNotAutoExecuted(t *testing.T) {
 	h := newHarness(t)
 	h.snaps.snap = hpaSnap()
 	h.snaps.snap.Deployments = append(h.snaps.snap.Deployments, cluster.Deployment{Summary: cluster.DeploymentSummary{Name: "web", Namespace: "data"}})
-	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+	h.autoReady(PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
 		{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}},
 		{Change: model.ChangeRestart, TargetKinds: []string{"Deployment"}},
-	}}
+	}})
 	restart := &model.PlanChange{Kind: model.ChangeRestart, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "web"}}
 	if err := h.svc.ProposeFromReport(context.Background(), "c1", "inc-1", 7, []model.InvestigationProposal{
 		{Title: "加副本", Change: scaleChange(3)}, {Title: "重启 web", Change: restart},

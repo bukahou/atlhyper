@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
+import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { planTimelineText, recoveredText } from "./owner-text";
 
 const owner = {
@@ -17,7 +19,7 @@ const planCopy = {
   plan_succeeded_capture: "抓到了剖析：{object}",
 };
 const changes = { set_resources: "改 CPU / 内存", restart: "滚动重启" };
-const plan = { id: "p1", change: "set_resources", namespace: "atlhyper-dev", name: "plan-sandbox", code: "", auto: false };
+const plan = { id: "p1", change: "set_resources", namespace: "atlhyper-dev", name: "plan-sandbox", code: "", auto: false, gaps: [] };
 
 describe("recoveredText", () => {
   it("按方案恢复：写批准的人与份数；AtlHyper 自己执行的也算一个；看不到操作人时只写份数", () => {
@@ -44,6 +46,12 @@ describe("planTimelineText", () => {
     );
     expect(planTimelineText({ kind: "plan_succeeded", plan }, planCopy, changes, "有人")).toBe("观察期满，达标，改动保留：改 CPU / 内存 · atlhyper-dev/plan-sandbox");
     expect(planTimelineText({ kind: "claimed", actor: "x" }, planCopy, changes, "有人")).toBeNull();
+  });
+  it("白名单里的方案没有自动执行：有它自己的一句（中日文都有）", () => {
+    expect(incidentsJa.owner.planTimeline.plan_auto_held).toBeTruthy();
+    expect(planTimelineText({ kind: "plan_auto_held", plan: { ...plan, change: "restart", namespace: "shop", name: "checkout" } }, incidentsZh.owner.planTimeline, changes, "有人")).toBe(
+      "白名单里的方案没有自动执行（要的几项没齐），留在待批准：滚动重启 · shop/checkout",
+    );
   });
 });
 

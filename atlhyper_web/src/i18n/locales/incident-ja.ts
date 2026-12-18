@@ -167,6 +167,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     plan_failed: "プラン失敗",
     plan_rolled_back: "プランを元に戻した",
     plan_rollback_failed: "プランの戻し失敗",
+    plan_auto_held: "プランを自動実行せず",
     investigation_skipped: "再発したが自動調査はやり直していない",
     followed_by: "新しいインシデントを起票し、このインシデントは終了",
     investigation_failed: "調査が完了しなかった",

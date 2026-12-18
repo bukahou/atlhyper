@@ -2,9 +2,11 @@ package actions
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -22,15 +24,43 @@ func (f *fakeEntityIncidents) ListByEntity(_ context.Context, _ string, entityKe
 	return out, nil
 }
 
-// 一起事件的调查报告
-type fakeReports struct{ byIncident map[string][]int64 }
+// 一起事件的调查报告：角色缺省是深度分析；findings 是各份报告的结构化结论（没给的是旧的文字报告）
+type fakeReports struct {
+	byIncident map[string][]int64
+	roles      map[int64]string
+	findings   map[int64]string
+	err        error // 读报告出错
+}
+
+func (f *fakeReports) report(id int64, incidentID string) *database.AIReport {
+	role := f.roles[id]
+	if role == "" {
+		role = aiops.InvestigationRoleAnalysis
+	}
+	return &database.AIReport{ID: id, IncidentID: incidentID, Role: role, Findings: f.findings[id]}
+}
 
 func (f *fakeReports) ListByIncident(_ context.Context, incidentID string) ([]*database.AIReport, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
 	out := []*database.AIReport{}
 	for _, id := range f.byIncident[incidentID] {
-		out = append(out, &database.AIReport{ID: id, IncidentID: incidentID})
+		out = append(out, f.report(id, incidentID))
 	}
 	return out, nil
+}
+
+func (f *fakeReports) GetByID(_ context.Context, id int64) (*database.AIReport, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	for incidentID, ids := range f.byIncident {
+		if slices.Contains(ids, id) {
+			return f.report(id, incidentID), nil
+		}
+	}
+	return nil, nil
 }
 
 func stsRestart(name string) *model.PlanChange {

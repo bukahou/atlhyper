@@ -35,7 +35,7 @@ func fromRow(r *database.ActionPlan) (*model.ActionPlan, error) {
 	p := &model.ActionPlan{ID: r.ID, ClusterID: r.ClusterID, IncidentID: r.IncidentID, Source: r.Source, ReportID: r.ReportID,
 		Title: r.Title, Rationale: r.Rationale, WatchSeconds: r.WatchSeconds, Reversible: r.Reversible, Status: r.Status, CriteriaNote: r.CriteriaNote,
 		CreatedAt: r.CreatedAt.UTC().Format(time.RFC3339), UpdatedAt: r.UpdatedAt.UTC().Format(time.RFC3339), ApprovedBy: r.ApprovedBy,
-		Criteria: []model.PlanCriterion{}, Steps: []model.PlanStep{}}
+		Criteria: []model.PlanCriterion{}, Steps: []model.PlanStep{}, Gaps: []model.PlanNeedGap{}}
 	if !r.ApprovedAt.IsZero() {
 		p.ApprovedAt = r.ApprovedAt.UTC().Format(time.RFC3339)
 	}
@@ -63,5 +63,10 @@ func fromRow(r *database.ActionPlan) (*model.ActionPlan, error) {
 			return nil, fmt.Errorf("方案 %s 的原值: %w", r.ID, err)
 		}
 	}
+	gaps, err := parseGaps(r.ApprovalGapsJSON)
+	if err != nil {
+		return nil, fmt.Errorf("方案 %s 批准时缺的几项: %w", r.ID, err)
+	}
+	p.ApprovalGaps = gaps
 	return p, nil
 }

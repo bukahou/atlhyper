@@ -60,15 +60,15 @@ func (b *ownershipBus) WaitCommand(context.Context, string, string, time.Duratio
 	return nil, nil
 }
 
-func (b *ownershipBus) AckCommand(clusterID, cmdID string, result *command.Result) error {
+func (b *ownershipBus) AckCommand(clusterID, cmdID string, result *command.Result) (*command.Result, error) {
 	if owner, ok := b.owner[cmdID]; ok && clusterID != "" && owner != clusterID {
-		return command.ErrNotOwnedByCluster
+		return nil, command.ErrNotOwnedByCluster
 	}
 	if b.acked == nil {
 		b.acked = map[string]*command.Result{}
 	}
 	b.acked[cmdID] = result
-	return nil
+	return result, nil
 }
 
 type authFixture struct {

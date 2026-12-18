@@ -63,7 +63,9 @@ func fullPlan() *model.ActionPlan {
 			Room:     []model.PlanNodeRoom{{Node: "n1", CPUFreeMilli: 500, MemoryFreeBytes: 1 << 29, Fits: 0}},
 			Short:    []string{"n1"},
 			Warnings: []model.Phrase{model.NewPhrase(model.PlanLimitBelowRequest, map[string]any{"key": "memory", "request": "2Gi", "limit": "1Gi"})}},
-		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanWatching, Actor: "atlhyper", CommandID: "cmd-1", Code: "criteria_met"}}}
+		Steps:        []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanWatching, Actor: "atlhyper", CommandID: "cmd-1", Code: "criteria_met"}},
+		Gaps:         []model.PlanNeedGap{{Need: model.PlanNeedLatestReport, Unverified: true}}, // 只核对形状（待批准的才有）
+		ApprovalGaps: []model.PlanNeedGap{{Need: model.PlanNeedFreshData}, {Need: model.PlanNeedEvidence, Unverified: true}}}
 }
 
 // capturePlan 抓剖析的方案（规则建的、抓到了）：契约核对覆盖理由与结果
@@ -77,7 +79,8 @@ func capturePlan() *model.ActionPlan {
 		Result: &model.PlanProfileResult{ProfileID: "prof-1", CapturedAt: "2026-12-01T05:01:00Z", Kind: "cpu", Pod: "checkout-7d9f-x2k8p",
 			Namespace: "shop", Service: "checkout", Environment: strPtr("prod"),
 			Note: &model.ProfileNote{Code: "profile.blocked_on_db", Params: map[string]any{"count": 16}}},
-		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanSucceeded, Actor: "atlhyper", CommandID: "cmd-2", Code: model.PlanCodeProfileCaptured}}}
+		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanSucceeded, Actor: "atlhyper", CommandID: "cmd-2", Code: model.PlanCodeProfileCaptured}},
+		Gaps:  []model.PlanNeedGap{{Need: model.PlanNeedIncidentOpen}}}
 }
 
 // captureOnly 只有抓剖析的方案才有的字段（原值里从来没有；别的方案的响应里也没有）

@@ -3612,6 +3612,8 @@ export interface components {
                 namespace: string;
                 name: string;
             } | null;
+            /** @description 批准方案（人批准、AtlHyper 自动执行或没自动执行）那一刻缺的几项（空数组 = 都齐）；别的操作与改版前的记录不出现 */
+            planGaps?: components["schemas"]["PlanNeedGap"][];
             /** @description 对象只记了编号的告警条件、事件、方案：给人看的名字（告警条件写条件名，要有通知设置的权限；事件写主体， 含执行 AI 分析的那个事件；方案写标题）。查不到（条件已删、事件已清理、方案已清理）或别的对象没有这一项 */
             targetName?: {
                 /** @description 告警条件的名字、事件主体的「命名空间/名字」（集群级对象只有名字），或方案的标题 */
@@ -3840,7 +3842,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -4639,10 +4641,14 @@ export interface components {
             similar: {
                 windowDays: number;
                 count: number;
-                /** @description 一般持续多久（中位数秒数，一起很长的不会把它拉高）；不到 2 起为 null */
+                /** @description 一般持续多久（中位数秒数，一起很长的不会把它拉高）；能算时长的不到 2 起为 null。失联关闭的不算在内 */
                 medianDurationS: number | null;
-                /** @description 最长的一起持续秒数；没有时为 0 */
+                /** @description 最长的一起持续秒数（失联关闭的不算在内）；没有能算的时为 0 */
                 maxDurationS: number;
+                /** @description 中位数与最长按几起算的（count 去掉失联关闭的） */
+                measuredCount: number;
+                /** @description 失联关闭、不知道何时结束而没算进时长的几起（页面写「不含失联关闭的 N 起」） */
+                lostCount: number;
                 /** @description 最近的几起，新的在前 */
                 recent: {
                     id: string;
@@ -4650,7 +4656,7 @@ export interface components {
                     durationS: number;
                     severity: string;
                     state: string;
-                    /** @description 那一起因失联关闭：不知道何时结束，页面不写时长（durationS 照旧，中位数与最长仍按它算） */
+                    /** @description 那一起因失联关闭：不知道何时结束，页面不写时长（durationS 照旧；中位数与最长不算它） */
                     endUnknown: boolean;
                 }[];
             } | null;
@@ -4903,6 +4909,16 @@ export interface components {
             /** @description 其中有 AtlHyper 按白名单自己执行的 */
             auto: boolean;
         };
+        /** @description 方案执行前缺的一项（自动执行要齐的几项） */
+        PlanNeedGap: {
+            /**
+             * @description fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
+             * @enum {string}
+             */
+            need: "fresh_data" | "incident_open" | "evidence" | "latest_report" | "authorized";
+            /** @description 核对不了（读不到、读库出错），按缺算 */
+            unverified: boolean;
+        };
         AIOpsIncidentTimelinePlan: {
             id: string;
             /** @enum {string} */
@@ -4915,11 +4931,13 @@ export interface components {
             code: string;
             /** @description plan_approved：AtlHyper 按白名单自己执行的（不是人批准的） */
             auto: boolean;
+            /** @description plan_approved：批准那一刻缺的几项（人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行。别的条目与改版前批准的为空数组 */
+            gaps: components["schemas"]["PlanNeedGap"][];
         };
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "investigation_skipped" | "followed_by" | "investigation_failed";
+            kind: "created" | "escalated" | "severity_raised" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -5991,6 +6009,10 @@ export interface components {
         ActionPlan: {
             /** @description 达标、改动保留之后，对象现在的值已经不是方案改成的了（常见是被同步回 git 里的值）；快照里看不到对象时为 false */
             changeGone: boolean;
+            /** @description 待批准的方案按现在的数据缺哪几项（自动执行要都齐才执行；人批准照常放行，页面在批准按钮旁标出）；不是待批准时为空数组 */
+            gaps: components["schemas"]["PlanNeedGap"][];
+            /** @description 批准那一刻缺的几项（空数组 = 都齐）；还没批准、或改版前批准的为 null（没记，不当成都齐） */
+            approvalGaps: components["schemas"]["PlanNeedGap"][] | null;
             id: string;
             clusterId: string;
             incidentId: string;
@@ -8463,9 +8485,14 @@ export interface components {
             severity: string;
             /**
              * Format: date-time
-             * @description linked_root / impacted：那一起的根因实体的信号开始变坏的时刻（与本事件各环同一种时刻），取不到信号时为那一起的开始（此时不给起点与先后）；affected：首次被连带；合成的一行为 null
+             * @description linked_root / impacted：那一起的根因实体的信号开始变坏的时刻（与本事件各环同一种时刻），取不到信号时为那一起的开立时刻（此时不给起点）；affected：首次被连带；合成的一行为 null
              */
             startedAt: string | null;
+            /**
+             * @description impacted：与源头的先后按哪种时刻比。onset = 两边的根因信号开始变坏；opening = 那一起没存下信号，改用两起各自的开立时刻（只比先后、不画起点）；没比先后与其余行为空串
+             * @enum {string}
+             */
+            comparedBy: "onset" | "opening" | "";
             /** @description affected：经哪个对象连带上的（实体键）；其余为空串 */
             via: string;
             /** @description affected：via 显示用的名字（后端从实体键解析，不含环境）；其余为空串 */
@@ -11377,7 +11404,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed），或集群最新快照里找不到改动的对象或容器、没有执行（target_missing：与交报告时同一套核对；这一类工作负载这一轮没采到、集群还没有快照时核对不了，照旧执行）；方案都留在待批准 */
+            /** @description 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、方案来源的调查已被更新的调查取代（plan_superseded：批准时在同一个事务里核对，方案当场作废、没有执行）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed），或集群最新快照里找不到改动的对象或容器、没有执行（target_missing：与交报告时同一套核对；这一类工作负载这一轮没采到、集群还没有快照时核对不了，照旧执行）；方案都留在待批准 */
             409: {
                 headers: {
                     [name: string]: unknown;

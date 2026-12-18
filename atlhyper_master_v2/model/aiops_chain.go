@@ -91,9 +91,12 @@ type ChainLinked struct {
 	// State、Severity linked_root / impacted：那一起现在的状态与严重度；其余为空串
 	State    string `json:"state"`
 	Severity string `json:"severity"`
-	// StartedAt linked_root / impacted：那一起的根因实体的信号开始变坏的时刻（与本事件各环同一种时刻），取不到信号时为那一起的开始（此时不给起点与先后）；
+	// StartedAt linked_root / impacted：那一起的根因实体的信号开始变坏的时刻（与本事件各环同一种时刻），取不到信号时为那一起的开立时刻（此时不给起点）；
 	// affected：首次被连带（UTC 的 RFC 3339）；合成的一行为 null
 	StartedAt *string `json:"startedAt"`
+	// ComparedBy impacted：与源头的先后按哪种时刻比（ChainComparedBy*）：onset = 两边的信号开始变坏；opening = 那一起没存下信号，
+	// 改用两起各自的开立时刻（只比先后、不画起点）；没比先后与其余行为空串
+	ComparedBy string `json:"comparedBy"`
 	// Via、Edge、Source、FailedCalls、PeakErrorPct affected：经哪个对象、哪种边连带上的，证据来源，各轮里最多的失败次数与最高错误率（同详情的 impacts）
 	Via string `json:"via"`
 	// ViaName、ViaEnvironment affected：Via 显示用的名字与环境（页面不拆键）；其余为空串
@@ -106,6 +109,12 @@ type ChainLinked struct {
 	// More impacted_more / affected_more：合掉了几起 / 几个；其余为 0
 	More int `json:"more"`
 }
+
+// 受影响那一行与源头的先后按哪种时刻比（ChainLinked.ComparedBy）
+const (
+	ChainComparedByOnset   = "onset"   // 两边各自根因信号开始变坏的时刻
+	ChainComparedByOpening = "opening" // 那一起没存下信号：两起各自的开立时刻
+)
 
 // 取不到曲线的原因（status = unavailable 时）
 const (

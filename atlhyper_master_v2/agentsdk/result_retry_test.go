@@ -165,3 +165,36 @@ func TestPersistResult_LateResultReplacesUnknown(t *testing.T) {
 		t.Errorf("结果未知之后到的结果应补上：status=%q err=%q", row.Status, row.ErrorMessage)
 	}
 }
+
+// 第一次回报的结论写历史失败、之后又来一条相反的回报：历史与内存里的结论以同一条（第一次的）为准，不一个成功一个失败
+func TestHandleResult_ContraryReportAfterPersistFailureKeepsFirst(t *testing.T) {
+	repo := &flakyCmdRepo{row: pendingRow(), failUpdates: 1}
+	s, bus := newResultServer(t, repo, []time.Duration{time.Hour}) // 第一次的重试排在后面，先到的是相反的回报
+	if code := postResult(t, s, command.Result{CommandID: "cmd-1", Success: true}); code != http.StatusOK {
+		t.Fatalf("第一次回报：%d", code)
+	}
+	if code := postResult(t, s, command.Result{CommandID: "cmd-1", Success: false, Error: "boom"}); code != http.StatusOK {
+		t.Fatalf("相反的回报：%d", code)
+	}
+	row, _ := repo.snapshot()
+	st, _ := bus.GetCommandStatus("cmd-1")
+	if st == nil || st.Status != command.StatusSuccess {
+		t.Fatalf("内存里以第一次为准：%+v", st)
+	}
+	if row.Status != command.StatusSuccess || row.ErrorMessage != "" {
+		t.Errorf("历史也以第一次（成功）为准：status=%q err=%q", row.Status, row.ErrorMessage)
+	}
+}
+
+// 对照：内存里已没有这条指令（过了保留期、或主控重启）时，回报照常写进还没有结论的历史
+func TestHandleResult_UnknownToQueueStillPersisted(t *testing.T) {
+	repo := &flakyCmdRepo{row: pendingRow()}
+	s := NewServer(Config{Bus: memory.NewMemoryBus(), CmdRepo: repo, AuthMode: AuthModeOff})
+	t.Cleanup(func() { _ = s.Stop() })
+	if code := postResult(t, s, command.Result{CommandID: "cmd-1", Success: false, Error: "boom"}); code != http.StatusOK {
+		t.Fatalf("回报：%d", code)
+	}
+	if row, _ := repo.snapshot(); row.Status != command.StatusFailed {
+		t.Errorf("历史写这一次的结论：%q", row.Status)
+	}
+}

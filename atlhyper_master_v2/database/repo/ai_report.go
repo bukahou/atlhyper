@@ -52,6 +52,19 @@ func (r *aiReportRepo) ListByIncident(ctx context.Context, incidentID string) ([
 	return reports, nil
 }
 
+func (r *aiReportRepo) GetByID(ctx context.Context, id int64) (*database.AIReport, error) {
+	query, args := r.dialect.SelectByID(id)
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return nil, rows.Err()
+	}
+	return r.dialect.ScanRow(rows)
+}
+
 func (r *aiReportRepo) ListByCluster(ctx context.Context, clusterID, role string, limit int) ([]*database.AIReport, error) {
 	query, args := r.dialect.SelectByCluster(clusterID, role, limit)
 	rows, err := r.db.QueryContext(ctx, query, args...)

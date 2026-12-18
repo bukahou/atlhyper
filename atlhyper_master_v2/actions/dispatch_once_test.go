@@ -23,12 +23,23 @@ type interleaveRepo struct {
 
 func (r *interleaveRepo) Transition(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep) (bool, error) {
 	ok, err := r.ActionPlanRepository.Transition(ctx, row, from, step)
+	r.interleave(ok, err, row, from)
+	return ok, err
+}
+
+// TransitionIfReportCurrent 调查给的方案批准时走这一条（同一事务里核对来源的报告），插入点相同
+func (r *interleaveRepo) TransitionIfReportCurrent(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, role string) (bool, error) {
+	ok, err := r.ActionPlanRepository.TransitionIfReportCurrent(ctx, row, from, step, role)
+	r.interleave(ok, err, row, from)
+	return ok, err
+}
+
+func (r *interleaveRepo) interleave(ok bool, err error, row *database.ActionPlan, from string) {
 	if ok && err == nil && from == model.PlanProposed && row.Status == model.PlanExecuting && r.afterCommit != nil {
 		hook := r.afterCommit
 		r.afterCommit = nil // 只插一次
 		hook()
 	}
-	return ok, err
 }
 
 func (r *interleaveRepo) List(ctx context.Context, q database.ActionPlanQuery) ([]*database.ActionPlan, error) {
@@ -88,9 +99,9 @@ func TestPlan_OneApprovalOneDispatch(t *testing.T) {
 				h.cmds.createErr = errors.New("入队被拒")
 			}
 			if tc.auto {
-				h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+				h.autoReady(PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
 					{Change: change.Kind, TargetKinds: []string{"Deployment"}, Namespaces: []string{"data"}},
-				}}
+				}})
 			}
 			switch {
 			case tc.capture:
@@ -163,15 +174,31 @@ type approveFaultRepo struct {
 }
 
 func (r *approveFaultRepo) Transition(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep) (bool, error) {
-	if from == model.PlanProposed && row.Status == model.PlanExecuting {
-		if r.err != nil {
-			return false, r.err
-		}
-		if r.noRows {
-			return false, nil
-		}
+	if faulted, ok, err := r.fault(row, from); faulted {
+		return ok, err
 	}
 	return r.ActionPlanRepository.Transition(ctx, row, from, step)
+}
+
+// TransitionIfReportCurrent 调查给的方案批准时走这一条，故障相同
+func (r *approveFaultRepo) TransitionIfReportCurrent(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, role string) (bool, error) {
+	if faulted, ok, err := r.fault(row, from); faulted {
+		return ok, err
+	}
+	return r.ActionPlanRepository.TransitionIfReportCurrent(ctx, row, from, step, role)
+}
+
+// fault 批准那一步要不要模拟故障（faulted），模拟时的结果是 ok、err
+func (r *approveFaultRepo) fault(row *database.ActionPlan, from string) (faulted, ok bool, err error) {
+	if from == model.PlanProposed && row.Status == model.PlanExecuting {
+		if r.err != nil {
+			return true, false, r.err
+		}
+		if r.noRows {
+			return true, false, nil
+		}
+	}
+	return false, false, nil
 }
 
 // 批准当场结束的每条路径都放掉执行权；放掉之后能再批准，只下发一次

@@ -22,6 +22,8 @@ const (
 	CodePlanState ViewErrorCode = "plan_state"
 	// CodePlanExpired 方案已作废：挂的事件已关闭，或不挂事件的方案过了批准期限
 	CodePlanExpired ViewErrorCode = "plan_expired"
+	// CodePlanSuperseded 批准时方案来源的调查已被更新的调查取代：方案已作废，没有执行
+	CodePlanSuperseded ViewErrorCode = "plan_superseded"
 	// CodeTargetBusy 同一个对象上已经有方案在执行或观察
 	CodeTargetBusy ViewErrorCode = "target_busy"
 	// CodeArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，改动要去 git 里改

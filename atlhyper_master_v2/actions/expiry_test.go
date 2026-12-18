@@ -14,10 +14,19 @@ import (
 type fakeIncidents struct {
 	closed  map[string]bool
 	started time.Time // 事件的开始时刻（零值 = 不关心）
+	// states 没关的事件的状态（缺省 incident）；err 读事件出错
+	states map[string]string
+	err    error
 }
 
 func (f *fakeIncidents) GetByID(_ context.Context, id string) (*database.AIOpsIncident, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
 	inc := &database.AIOpsIncident{ID: id, State: "incident", StartedAt: f.started}
+	if st := f.states[id]; st != "" {
+		inc.State = st
+	}
 	if f.closed[id] {
 		at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 		inc.State, inc.ResolvedAt, inc.CloseReason = "stable", &at, "recovered"

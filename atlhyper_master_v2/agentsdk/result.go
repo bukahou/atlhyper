@@ -45,7 +45,8 @@ func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
 
 	// 确认指令完成。回报方的集群交给队列核对：指令不属于它时不写入结果
 	reporter := clusterFor(r, r.Header.Get("X-Cluster-ID"))
-	if err := s.bus.AckCommand(reporter, result.CommandID, &result); err != nil {
+	accepted, err := s.bus.AckCommand(reporter, result.CommandID, &result)
+	if err != nil {
 		if errors.Is(err, command.ErrNotOwnedByCluster) {
 			log.WarnContext(r.Context(), "拒绝回报不属于自己集群的指令结果", "cmd", result.CommandID, "reporter", reporter)
 			http.Error(w, "command does not belong to this cluster", http.StatusForbidden)
@@ -56,9 +57,10 @@ func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 持久化执行结果到数据库；写不进时后台按指令号重试（Agent 不会重发，⛔ 不靠它补）
-	if err := s.persistResult(context.WithoutCancel(r.Context()), result.CommandID, &result); err != nil {
-		s.retryPersist(result.CommandID, &result)
+	// 持久化执行结果到数据库；写不进时后台按指令号重试（Agent 不会重发，⛔ 不靠它补）。
+	// 写的是队列采纳的那一条：第一次的写库失败、之后来了相反的回报时，历史与等待方拿到的是同一个结论
+	if err := s.persistResult(context.WithoutCancel(r.Context()), result.CommandID, accepted); err != nil {
+		s.retryPersist(result.CommandID, accepted)
 	}
 
 	log.DebugContext(r.Context(), "已收到执行结果", "cmd", result.CommandID, "success", result.Success)

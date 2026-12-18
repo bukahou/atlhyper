@@ -282,6 +282,8 @@ type AIRoleBudgetRepository interface {
 type AIReportRepository interface {
 	Create(ctx context.Context, report *AIReport) error
 	ListByIncident(ctx context.Context, incidentID string) ([]*AIReport, error)
+	// GetByID 一份报告；没有时 (nil, nil)
+	GetByID(ctx context.Context, id int64) (*AIReport, error)
 	ListByCluster(ctx context.Context, clusterID, role string, limit int) ([]*AIReport, error)
 	CountByClusterAndRole(ctx context.Context, clusterID, role string, since time.Time) (int, error)
 	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
@@ -627,6 +629,7 @@ type AIRoleBudgetDialect interface {
 type AIReportDialect interface {
 	Insert(r *AIReport) (query string, args []any)
 	SelectByIncident(incidentID string) (query string, args []any)
+	SelectByID(id int64) (query string, args []any)
 	SelectByCluster(clusterID, role string, limit int) (query string, args []any)
 	CountByClusterAndRole(clusterID, role string, since time.Time) (query string, args []any)
 	DeleteBefore(before time.Time) (query string, args []any)

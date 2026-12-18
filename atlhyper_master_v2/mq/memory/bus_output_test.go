@@ -26,7 +26,7 @@ func statusOutput(t *testing.T, bus *MemoryBus, cmdID string) string {
 func TestWaitCommandResult_EarlyResultTakenOnceThenOutputReleased(t *testing.T) {
 	bus := NewMemoryBus()
 	enqueued(t, bus, "c1", "cmd-1")
-	if err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true, Output: "logs"}); err != nil {
+	if _, err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true, Output: "logs"}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := bus.WaitCommandResult(context.Background(), "cmd-1", time.Second)
@@ -54,7 +54,7 @@ func TestWaitCommandResult_WaitThenResultOutputReleased(t *testing.T) {
 		got <- r
 	}()
 	time.Sleep(20 * time.Millisecond)
-	if err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true, Output: "logs"}); err != nil {
+	if _, err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true, Output: "logs"}); err != nil {
 		t.Fatal(err)
 	}
 	if r := <-got; r == nil || r.Output != "logs" {
@@ -95,7 +95,7 @@ func TestWaitCommandResult_NobodyTookKeepsOutputUntilCleanup(t *testing.T) {
 			if err := wait(bus); err != nil {
 				t.Fatal(err)
 			}
-			if err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true, Output: "logs"}); err != nil {
+			if _, err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true, Output: "logs"}); err != nil {
 				t.Fatal(err)
 			}
 			if out := statusOutput(t, bus, "cmd-1"); out != "logs" {
@@ -135,7 +135,7 @@ func TestWaitCommandResult_LargeResultsReleasedAfterTaken(t *testing.T) {
 		}()
 		go func() {
 			defer wg.Done()
-			if err := bus.AckCommand("c1", id, &command.Result{CommandID: id, Success: true, Output: big}); err != nil {
+			if _, err := bus.AckCommand("c1", id, &command.Result{CommandID: id, Success: true, Output: big}); err != nil {
 				errs <- err
 			}
 		}()
@@ -158,12 +158,19 @@ func TestWaitCommandResult_LargeResultsReleasedAfterTaken(t *testing.T) {
 func TestAckCommand_DuplicateReportKeepsFirst(t *testing.T) {
 	bus := NewMemoryBus()
 	enqueued(t, bus, "c1", "cmd-1")
-	if err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true}); err != nil {
+	if _, err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true}); err != nil {
 		t.Fatal(err)
 	}
 	first, _ := bus.GetCommandStatus("cmd-1")
-	if err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: false, Error: "again", Output: "again"}); err != nil {
+	kept, err := bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: false, Error: "again", Output: "again"})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if kept == nil || !kept.Success || kept.Error != "" {
+		t.Errorf("重复回报返回采纳的第一次的结论（调用方据此写历史）：%+v", kept)
+	}
+	if got, _ := bus.AckCommand("c1", "cmd-gone", &command.Result{CommandID: "cmd-gone", Success: false}); got == nil || got.Success {
+		t.Errorf("队列里没有这条指令：返回这一次的：%+v", got)
 	}
 	st, _ := bus.GetCommandStatus("cmd-1")
 	if st.Status != command.StatusSuccess || !st.Result.Success || st.Result.Output != "" || *st.FinishedAt != *first.FinishedAt {

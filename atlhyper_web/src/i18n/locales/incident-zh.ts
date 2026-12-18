@@ -167,6 +167,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     plan_failed: "方案没成功",
     plan_rolled_back: "方案已改回",
     plan_rollback_failed: "方案改回失败",
+    plan_auto_held: "没有自动执行方案",
     investigation_skipped: "复发了，没有重新自动调查",
     followed_by: "另开了一起，这一起结束",
     investigation_failed: "调查没有完成",

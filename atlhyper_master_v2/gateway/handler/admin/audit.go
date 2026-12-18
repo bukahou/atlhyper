@@ -4,6 +4,7 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -60,6 +61,8 @@ type AuditLogResponse struct {
 	Target *database.AuditTarget `json:"target"`
 	// TargetName 对象只记了编号的告警条件、事件、方案：给人看的名字（条件名要有通知设置的权限）；查不到或别的对象不出现
 	TargetName *model.AuditTargetName `json:"targetName,omitempty"`
+	// PlanGaps 批准方案（人批准、AtlHyper 自动执行或没自动执行）那一刻缺的几项（空数组 = 都齐）；别的操作与改版前的记录不出现
+	PlanGaps []model.PlanNeedGap `json:"planGaps,omitempty"`
 }
 
 // List 获取审计日志列表
@@ -134,6 +137,7 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 			Tool:           toolOf(log.Path),
 			Target:         log.Target,
 			TargetName:     targetName,
+			PlanGaps:       planGapsOf(log),
 		})
 	}
 
@@ -214,4 +218,16 @@ func parseAuditQuery(query url.Values) (database.AuditQueryOpts, error) {
 		}
 	}
 	return opts, nil
+}
+
+// planGapsOf 审计里记的批准方案那一刻缺的几项；没记（别的操作、改版前）或读不出时为 nil（不出现）
+func planGapsOf(log *database.AuditLog) []model.PlanNeedGap {
+	if log.PlanGapsJSON == "" {
+		return nil
+	}
+	gaps := []model.PlanNeedGap{}
+	if err := json.Unmarshal([]byte(log.PlanGapsJSON), &gaps); err != nil {
+		return nil
+	}
+	return gaps
 }
