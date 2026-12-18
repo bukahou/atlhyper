@@ -12624,6 +12624,9 @@ components:
           type: string
         entityKey:
           type: string
+        key:
+          type: string
+          description: 这条判断的标识（同一个判断在一份报告里只出现一次）；以前存的报告没有
     InvestigationProposal:
       type: object
       additionalProperties: false

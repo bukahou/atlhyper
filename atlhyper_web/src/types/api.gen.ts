@@ -5900,6 +5900,8 @@ export interface components {
             statement: string;
             basis: string;
             entityKey?: string;
+            /** @description 这条判断的标识（同一个判断在一份报告里只出现一次）；以前存的报告没有 */
+            key?: string;
         };
         InvestigationProposal: {
             title: string;

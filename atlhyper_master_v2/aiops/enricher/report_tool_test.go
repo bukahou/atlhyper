@@ -19,8 +19,8 @@ func allowAll(string) bool { return true }
 const goodReport = `{
   "summary": "inventory-db-0 内存不够，被反复终止",
   "rootCause": {"statement": "内存上限 512Mi 不够用", "entityKey": "data/pod/inventory-db-0"},
-  "confirmed": [{"statement": "它最早出问题", "basis": "比 checkout 早 1 分钟"}],
-  "ruledOut": [{"statement": "不是发布引起的", "basis": "最近 24 小时没有变更"}],
+  "confirmed": [{"statement": "它最早出问题", "basis": "比 checkout 早 1 分钟", "key": "db-first"}],
+  "ruledOut": [{"statement": "不是发布引起的", "basis": "最近 24 小时没有变更", "key": "recent-deploy"}],
   "open": [],
   "proposals": [{"title": "内存上限调到 1Gi", "rationale": "按数据量估算要 800Mi", "command": "kubectl set resources ..."}],
   "confidence": 0.8
@@ -158,14 +158,18 @@ func TestReportTool_SchemaSurvivesStrict(t *testing.T) {
 // 模型常见的几种交法：超长、空的依据、条数太多、改资源却没写改成多少。都退回，逐处说清哪里、哪一类；退回的话里不带报告原文
 func TestReportTool_RejectionsSayWhereAndWhy(t *testing.T) {
 	long := strings.Repeat("长", maxBasis+1)
-	nine := strings.TrimSuffix(strings.Repeat(`{"statement": "s", "basis": "b"},`, maxFindings+1), ",")
+	var points []string
+	for i := 0; i <= maxFindings; i++ {
+		points = append(points, fmt.Sprintf(`{"statement": "s", "basis": "b", "key": "k%d"}`, i))
+	}
+	nine := strings.Join(points, ",")
 	for name, c := range map[string]struct {
 		raw        string
 		field, cat string
 	}{
 		"依据太长":      {strings.Replace(goodReport, "比 checkout 早 1 分钟", long, 1), "confirmed[0].basis", toolkit.IssueTooLong},
-		"不确定的没写依据":  {strings.Replace(goodReport, `"open": []`, `"open": [{"statement": "是否还有别的原因", "basis": ""}]`, 1), "open[0].basis", toolkit.IssueEmpty},
-		"证实了的太多":    {strings.Replace(goodReport, `"confirmed": [{"statement": "它最早出问题", "basis": "比 checkout 早 1 分钟"}]`, `"confirmed": [`+nine+`]`, 1), "confirmed", toolkit.IssueTooMany},
+		"不确定的没写依据":  {strings.Replace(goodReport, `"open": []`, `"open": [{"statement": "是否还有别的原因", "basis": "", "key": "other-cause"}]`, 1), "open[0].basis", toolkit.IssueEmpty},
+		"证实了的太多":    {strings.Replace(goodReport, `"confirmed": [{"statement": "它最早出问题", "basis": "比 checkout 早 1 分钟", "key": "db-first"}]`, `"confirmed": [`+nine+`]`, 1), "confirmed", toolkit.IssueTooMany},
 		"把握超出范围":    {strings.Replace(goodReport, `"confidence": 0.8`, `"confidence": 3`, 1), "confidence", toolkit.IssueOutOfRange},
 		"改资源没写改成多少": {strings.Replace(goodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {}}`, 1), "proposals[0].change", toolkit.IssueInvalidValue},
 	} {
