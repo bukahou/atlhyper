@@ -16639,6 +16639,13 @@ components:
           $ref: '#/components/schemas/AIChatFigure'
         refs:
           $ref: '#/components/schemas/AIChatChatRefs'
+        end:
+          type: string
+          enum: [answered, output_truncated, content_filter, no_answer]
+          description: 提问的最终回答为什么停（随回答存下）；其余消息与改版前存的回答没有这一项
+        notSaved:
+          type: boolean
+          description: 这次提问有别的部分没存上（提问、各轮、工具结果），这段历史可能不全；只在最终回答上、为真时给
         createdAt:
           type: string
     AIChatToolCall:

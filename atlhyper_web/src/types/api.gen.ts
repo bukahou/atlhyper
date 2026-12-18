@@ -7899,6 +7899,13 @@ export interface components {
             toolResult?: components["schemas"]["AIChatToolResult"];
             figure?: components["schemas"]["AIChatFigure"];
             refs?: components["schemas"]["AIChatChatRefs"];
+            /**
+             * @description 提问的最终回答为什么停（随回答存下）；其余消息与改版前存的回答没有这一项
+             * @enum {string}
+             */
+            end?: "answered" | "output_truncated" | "content_filter" | "no_answer";
+            /** @description 这次提问有别的部分没存上（提问、各轮、工具结果），这段历史可能不全；只在最终回答上、为真时给 */
+            notSaved?: boolean;
             createdAt: string;
         };
         AIChatToolCall: {

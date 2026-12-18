@@ -252,7 +252,8 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		if refs != nil {
 			ch <- &ChatChunk{Type: "refs", Refs: refs}
 		}
-		if err := s.persistFinalAssistantMessage(ctx, convID, finalText, refs); err != nil {
+		// 结束原因与「前面有没存上的」随最终回答存下（刷新后照样看得到）；最终回答本身没存上时只在流里
+		if err := s.persistFinalAssistantMessage(ctx, convID, finalText, refs, end, notSaved); err != nil {
 			notSaved = true
 		}
 		settleUsage()
@@ -449,17 +450,20 @@ func (s *aiServiceImpl) resolveRefs(ctx context.Context, clusterID string, allow
 	return &refs
 }
 
-// persistFinalAssistantMessage 持久化最终的 assistant 消息（纯文本回答，带引用时一起存）
+// persistFinalAssistantMessage 持久化最终的 assistant 消息（纯文本回答，带引用时一起存）；end 是回答为什么停，
+// incomplete = 这次提问前面有没存上的（提问、各轮、工具结果）
 // tool_use 相关的 assistant 消息已在 persistAssistantWithToolCalls 中保存
-func (s *aiServiceImpl) persistFinalAssistantMessage(ctx context.Context, convID int64, content string, refs *model.ChatRefs) error {
+func (s *aiServiceImpl) persistFinalAssistantMessage(ctx context.Context, convID int64, content string, refs *model.ChatRefs, end AnalyzeEnd, incomplete bool) error {
 	// 只有当有内容时才保存（避免空消息）
 	var saveErr error
 	if content != "" {
 		msg := &database.AIMessage{
-			ConversationID: convID,
-			Role:           "assistant",
-			Content:        content,
-			CreatedAt:      time.Now(),
+			ConversationID:    convID,
+			Role:              "assistant",
+			Content:           content,
+			EndReason:         string(end),
+			HistoryIncomplete: incomplete,
+			CreatedAt:         time.Now(),
 		}
 		if refs != nil {
 			if b, err := json.Marshal(refs); err == nil {

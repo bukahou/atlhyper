@@ -94,6 +94,8 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
             <AnswerFigure key={f.key} figure={f.figure} />
           ))}
           {turn.refs && <AnswerActions actions={turn.refs.actions} />}
+          {turn.end && turn.end !== "answered" && <p className="mut2">{s.ends[turn.end]}</p>}
+          {turn.incomplete && <p className="err-line">{s.incomplete}</p>}
         </article>
       )}
     </section>
@@ -186,7 +188,8 @@ export default function AskThreadPage() {
           turns.map((turn, i) => <Turn key={turn.key} turn={turn} first={i === 0} live={!!mine?.streaming && i === turns.length - 1} />)
         )}
         {mine?.stopped && <p className="mut2">{s.thread.stopped}</p>}
-        {mine && !mine.streaming && mine.end && mine.end !== "answered" && <p className="mut2">{s.thread.ends[mine.end]}</p>}
+        {/* 流里的这一轮还没换成历史时由流的状态写；换成历史后由那一轮自己写（随回答存下的码） */}
+        {mine && !mine.streaming && mine.messagesWhileStreaming && mine.end && mine.end !== "answered" && <p className="mut2">{s.thread.ends[mine.end]}</p>}
         {mine?.notSaved && !mine.streaming && <p className="err-line">{s.thread.notSaved}</p>}
         {error && <p className="err-line">{error}</p>}
         {mine?.stats && !mine.streaming && (

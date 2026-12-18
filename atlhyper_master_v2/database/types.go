@@ -290,7 +290,11 @@ type AIMessage struct {
 	// Redactions 出口兜底换掉的计数（[{kind,count}] 的 JSON）；Narrowed 来源 AI 的查询按名单去掉了什么（JSON）。空串 = 没有
 	Redactions string
 	Narrowed   string
-	CreatedAt  time.Time
+	// EndReason / HistoryIncomplete 只对提问的最终回答有意义：回答为什么停（ai.ChatEnds 的码）、这次提问有别的部分没存上；
+	// 其余消息与改版前的回答为空串 / false
+	EndReason         string
+	HistoryIncomplete bool
+	CreatedAt         time.Time
 }
 
 // AIProvider AI 提供商配置

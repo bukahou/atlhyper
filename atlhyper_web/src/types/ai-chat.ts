@@ -59,6 +59,10 @@ export interface Message {
   figure?: AnswerFigure;
   /** 最终回答引用的对象与「你还可以」的按钮（回答结束时取的值，回看时不重新取） */
   refs?: ChatRefs;
+  /** 最终回答为什么停（随回答存下）；其余消息与以前存的回答没有 */
+  end?: ChatEnd;
+  /** 这次提问有别的部分没存上（只在最终回答上、为真时有） */
+  notSaved?: boolean;
 }
 
 // 流式渲染段
