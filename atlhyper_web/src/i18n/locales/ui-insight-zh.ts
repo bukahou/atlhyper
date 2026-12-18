@@ -92,6 +92,7 @@ export const insightZh = {
     "map.trouble": "{count} 个服务自己出了问题，先看 {first}。",
     "map.ok": "{calls} 条调用都正常。",
     "map.calls_failing": "{count} 条调用有问题，先看 {source} → {target}。",
+    "map.entries_over_target": "{count} 个入口超出 SLO 目标，先看 {first}。",
     "map.busiest": "最忙的一条是 {source} → {target}（{rps}）。",
     "services.none": "这 {span}没有服务端的链路数据，说不出各服务的情况。",
     "map.none": "这 {span}没有拓扑数据，画不出谁调用谁。",

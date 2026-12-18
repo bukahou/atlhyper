@@ -229,13 +229,10 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 			busiest = e
 		}
 	}
+	// 整句的轻重与图上的颜色读同一个判断：方块（含入口、数据库）与线里最重的那个
+	worst := worstDrawnTone(g)
 	if len(trouble) > 0 {
-		out.Tone = model.ToneWarn
-		for _, n := range trouble {
-			if n.Status.Tone == model.ToneCrit {
-				out.Tone = model.ToneCrit
-			}
-		}
+		out.Tone = worst
 		out.Headline = model.NewPhrase(CodeMapTrouble, map[string]any{"count": len(trouble), "first": trouble[0].Name})
 		if root != nil {
 			out.Detail = append(out.Detail, model.NewPhrase(CodeMapRoot, map[string]any{"name": root.Name}))
@@ -248,8 +245,17 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	}
 	if root != nil {
 		out.Tone = model.ToneWarn
+		if worst == model.ToneCrit {
+			out.Tone = model.ToneCrit
+		}
 		out.Headline = model.NewPhrase(CodeMapRoot, map[string]any{"name": root.Name})
 		out.Detail = append(out.Detail, rootPhrases...)
+		return out
+	}
+	// 入口方块按 SLO 目标判的颜色（ServiceMapNode.Status），结论句读同一个结果
+	if entries := entriesOverTarget(g.Nodes); len(entries) > 0 {
+		out.Tone = worst
+		out.Headline = model.NewPhrase(CodeMapEntriesOverTarget, map[string]any{"count": len(entries), "first": entries[0].Name})
 		return out
 	}
 	// 线的色调由依赖图按「目标有异常 / 这条调用本身失败」判好（ServiceMapEdge.Tone），结论句读同一个结果
@@ -267,6 +273,34 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 }
 
 // failingEdges 色调是 warn / crit 的线：crit 在前，同样重的流量大的在前（同样大的保持原来的先后）
+// entriesOverTarget 按 SLO 目标判成 warn / crit 的入口，crit 在前
+func entriesOverTarget(nodes []model.ServiceMapNode) []model.ServiceMapNode {
+	var out []model.ServiceMapNode
+	for _, n := range nodes {
+		if n.Kind == "entry" && (n.Status.Tone == model.ToneWarn || n.Status.Tone == model.ToneCrit) {
+			out = append(out, n)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Status.Tone == model.ToneCrit && out[j].Status.Tone != model.ToneCrit })
+	return out
+}
+
+// worstDrawnTone 图上画出来的方块与线里最重的颜色（warn / crit；都不是时为 warn，只在已知有问题时用）
+func worstDrawnTone(g *model.ServiceMapView) model.Tone {
+	worst := model.ToneWarn
+	for _, n := range g.Nodes {
+		if n.Status.Tone == model.ToneCrit {
+			return model.ToneCrit
+		}
+	}
+	for _, e := range g.Edges {
+		if e.Tone == model.ToneCrit {
+			return model.ToneCrit
+		}
+	}
+	return worst
+}
+
 func failingEdges(edges []model.ServiceMapEdge) []model.ServiceMapEdge {
 	var out []model.ServiceMapEdge
 	for _, e := range edges {

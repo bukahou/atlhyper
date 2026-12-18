@@ -20226,6 +20226,7 @@ components:
       - map.trouble
       - map.ok
       - map.calls_failing
+      - map.entries_over_target
       - map.busiest
       - services.none
       - map.none
