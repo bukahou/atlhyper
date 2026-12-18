@@ -381,6 +381,11 @@ type AIOpsIncidentRepository interface {
 	UpsertK8sEvent(ctx context.Context, event *AIOpsIncidentK8sEvent, limit int) error
 	// ListK8sEvents 一起事件记下的 K8s 事件（按最近一次倒序）
 	ListK8sEvents(ctx context.Context, incidentID string) ([]*AIOpsIncidentK8sEvent, error)
+	// SetRecovery 记下（覆盖）一起事件的服务恢复时刻；DeleteRecovery 删掉（没有时不报错）
+	SetRecovery(ctx context.Context, rec *AIOpsIncidentRecovery) error
+	DeleteRecovery(ctx context.Context, incidentID string) error
+	// GetRecovery 一起事件记下的服务恢复时刻；没记下时 found = false
+	GetRecovery(ctx context.Context, incidentID string) (rec *AIOpsIncidentRecovery, found bool, err error)
 	GetIncidentStats(ctx context.Context, clusterID string, since time.Time) (*AIOpsIncidentStatsRaw, error)
 	TopRootCauses(ctx context.Context, clusterID string, since time.Time, limit int) ([]AIOpsRootCauseCount, error)
 	// ListByEntity 某个集群里与指定实体相关的事件：主体是它，或成员实体里有它（键只在集群内唯一）
@@ -723,6 +728,9 @@ type AIOpsIncidentDialect interface {
 	UpsertK8sEvent(event *AIOpsIncidentK8sEvent, limit int) (string, []any)
 	SelectK8sEvents(incidentID string) (string, []any)
 	ScanK8sEvent(rows *sql.Rows) (*AIOpsIncidentK8sEvent, error)
+	UpsertRecovery(rec *AIOpsIncidentRecovery) (string, []any)
+	DeleteRecovery(incidentID string) (string, []any)
+	SelectRecovery(incidentID string) (string, []any)
 	// IncidentColumns 事件表的列清单（逗号分隔），顺序与 ScanIncident 一致；prefix 为表别名（如 "i."），可为空
 	IncidentColumns(prefix string) string
 	ScanIncident(rows *sql.Rows) (*AIOpsIncident, error)

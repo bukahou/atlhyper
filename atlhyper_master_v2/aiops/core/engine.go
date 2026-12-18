@@ -280,6 +280,7 @@ func (e *engine) evaluateSubjects(
 // 这次变化排在这些写入后面，写成之后才发；各次变化按发生的先后发出
 func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	e.incidentStore.ApplyTransition(ctx, transition, risk)
+	e.recordRecovery(ctx, transition)
 	if transition.Kind == aiops.TransitionSeverityCapped {
 		return // 只记时间线：状态、严重度都没变，不归组、不发给订阅者（通知、调查、复盘）
 	}

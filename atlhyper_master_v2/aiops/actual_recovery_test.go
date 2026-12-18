@@ -1,10 +1,9 @@
-package query
+package aiops
 
 import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
 	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
@@ -29,17 +28,17 @@ func TestActualRecoveryOf(t *testing.T) {
 			Pods:        pods,
 		}
 	}
-	detail := func(subject string, state aiops.EntityState, durationS int64) *aiops.IncidentDetail {
-		d := &aiops.IncidentDetail{}
+	detail := func(subject string, state EntityState, durationS int64) *IncidentDetail {
+		d := &IncidentDetail{}
 		d.Subject, d.State, d.StartedAt, d.DurationS = subject, state, start, durationS
-		_, d.SubjectType, _ = aiops.SplitEntityKey(subject)
+		_, d.SubjectType, _ = SplitEntityKey(subject)
 		d.RoundStartedAt = start
 		return d
 	}
-	recovered := detail("shop/deployment/web", aiops.StateRecovery, 23*60)
+	recovered := detail("shop/deployment/web", StateRecovery, 23*60)
 
-	got := actualRecoveryOf(recovered, snapWith(readyPod("shop", "web-7f-a", "ReplicaSet", "web-7f", true, ready)), now)
-	if got == nil || got.At == nil || !got.At.Equal(ready) || got.Basis != aiops.ActualRecoveryPodsReady {
+	got := ActualRecoveryOf(recovered, snapWith(readyPod("shop", "web-7f-a", "ReplicaSet", "web-7f", true, ready)), nil, now)
+	if got == nil || got.At == nil || !got.At.Equal(ready) || got.Basis != ActualRecoveryPodsReady {
 		t.Fatalf("Deployment 的 Pod 就绪：%+v", got)
 	}
 
@@ -51,25 +50,25 @@ func TestActualRecoveryOf(t *testing.T) {
 		"没有快照":      nil,
 	}
 	for name, snap := range cases {
-		if got := actualRecoveryOf(recovered, snap, now); got == nil || got.At != nil || got.Basis != "" {
+		if got := ActualRecoveryOf(recovered, snap, nil, now); got == nil || got.At != nil || got.Basis != "" {
 			t.Errorf("%s：应写未知，实际 %+v", name, got)
 		}
 	}
 
-	pod := detail("shop/pod/web-7f-a", aiops.StateStable, 23*60)
-	if got := actualRecoveryOf(pod, snapWith(readyPod("shop", "web-7f-a", "ReplicaSet", "web-7f", true, ready)), now); got == nil || got.At == nil || got.Basis != aiops.ActualRecoveryPodReady {
+	pod := detail("shop/pod/web-7f-a", StateStable, 23*60)
+	if got := ActualRecoveryOf(pod, snapWith(readyPod("shop", "web-7f-a", "ReplicaSet", "web-7f", true, ready)), nil, now); got == nil || got.At == nil || got.Basis != ActualRecoveryPodReady {
 		t.Errorf("Pod 主体：%+v", got)
 	}
-	if got := actualRecoveryOf(detail("shop/service/web", aiops.StateRecovery, 23*60), snapWith(), now); got == nil || got.At != nil {
+	if got := ActualRecoveryOf(detail("shop/service/web", StateRecovery, 23*60), snapWith(), nil, now); got == nil || got.At != nil {
 		t.Errorf("服务主体拿不到：%+v", got)
 	}
 
-	ongoing := detail("shop/deployment/web", aiops.StateIncident, 38*60)
-	if got := actualRecoveryOf(ongoing, snapWith(readyPod("shop", "web-7f-a", "ReplicaSet", "web-7f", true, ready)), now); got != nil {
+	ongoing := detail("shop/deployment/web", StateIncident, 38*60)
+	if got := ActualRecoveryOf(ongoing, snapWith(readyPod("shop", "web-7f-a", "ReplicaSet", "web-7f", true, ready)), nil, now); got != nil {
 		t.Errorf("还没回落不给：%+v", got)
 	}
-	ongoing.Clearing = aiops.NewIncidentClearing(start.Add(23*time.Minute), start.Add(33*time.Minute), now)
-	if got := actualRecoveryOf(ongoing, snapWith(readyPod("shop", "web-7f-a", "ReplicaSet", "web-7f", true, ready)), now); got == nil || got.At == nil || !got.At.Equal(ready) {
+	ongoing.Clearing = NewIncidentClearing(start.Add(23*time.Minute), start.Add(33*time.Minute), now)
+	if got := ActualRecoveryOf(ongoing, snapWith(readyPod("shop", "web-7f-a", "ReplicaSet", "web-7f", true, ready)), nil, now); got == nil || got.At == nil || !got.At.Equal(ready) {
 		t.Errorf("已回落、确认中：%+v", got)
 	}
 }
