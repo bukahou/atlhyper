@@ -201,6 +201,7 @@ export const incidentsJa: typeof incidentsZh = {
       pods_rebuilt: "ロールアウト完了後に対象の Pod が削除・再作成されたため、それ以前の再起動 / メモリ超過の記録が見えず判定できませんでした。元に戻していません。確認してください。",
       resume_unverified: "Master の再起動後に引き継いだ際、前回送信したコマンド（実行または元に戻す）が実行されたか確認できず（コマンド履歴にないか結果が不明）、対象もまだそのコマンドの値になっていません。重複実行を避けるため再送信していません。確認してください。",
       resume_managed: "Master の再起動後に引き継いだ際、この対象は HPA か自動同期 / 自動修復が有効な Argo CD の管理下になっており、再送信しても戻されるため再送信していません。確認してください。",
+      rollback_managed: "観察期間が終わっても基準を満たしませんでしたが、元に戻す時点でこの対象は HPA か自動同期 / 自動修復が有効な Argo CD の管理下になっており、戻しても上書きされるため元に戻していません。確認してください。",
       restart_unconfirmed: "サービス指標は基準を満たしましたが、再起動が実行されたかは確認できません。実行結果の応答がなく、送信後に新しく起動した Pod も見えませんでした。この再起動の効果とはみなしません。確認してください。",
       profile_unreached: "プロファイル用ポートに接続できないかタイムアウトし、取得できませんでした。",
       no_profile_target: "このサービスには取得できる Pod がもうありません。",
@@ -249,6 +250,10 @@ export const incidentsJa: typeof incidentsZh = {
     createdAt: "{time} に作成",
     approvedAt: "{time} に承認済み",
     expiresAt: "{time} までに承認されなければ無効になります。",
+    confirmedBy: {
+      receipt: "変更の反映は Agent の実行結果の報告で確認しました。",
+      current_value: "実行結果の報告は届いていません。対象の現在値がプランで設定した値であることから変更の反映と判断しました（別の操作で同じ値になった可能性もあります）。",
+    } as Record<string, string>,
     reasonHidden: "AtlHyper が書いた理由を見るには AI 分析の閲覧権限が必要です",
     changeGone: "変更はもう残っていません：対象の今の値はプランで変えた値ではありません（Argo などの同期で git の値に戻されたことが多い）",
     impact: {
@@ -281,7 +286,7 @@ export const incidentsJa: typeof incidentsZh = {
     },
     failed: "操作に失敗しました。しばらくしてから再試行してください",
     gaps: {
-      need: { fresh_data: "対象データが新しい", incident_open: "インシデントの対応が必要", evidence: "調査に根拠がある（確認済みの判断があり確度が低くない）", latest_report: "調査が最新", authorized: "「自動で対処」レベルと許可リストに含まれている" } as Record<string, string>,
+      need: { fresh_data: "対象データが新しい", sequenced_agent: "クラスタのスナップショットに連番がある（Agent が旧バージョンでない）", incident_open: "インシデントの対応が必要", evidence: "調査に根拠がある（確認済みの判断があり確度が低くない）", latest_report: "調査が最新", authorized: "「自動で対処」レベルと許可リストに含まれている" } as Record<string, string>,
       unverified: "{need}（確認できず）",
       sep: "、",
       proposed: "自動実行に必要な条件のうち、今そろっていないもの：{list}。AtlHyper は自動では実行しません。人が承認すれば通常どおり実行し、承認時に不足していた条件を記録します。",

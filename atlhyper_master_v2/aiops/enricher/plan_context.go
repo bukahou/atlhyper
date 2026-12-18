@@ -27,6 +27,7 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeChangedElsewhere:   "对象被别处改过，没有自动改回或重发",
 	model.PlanCodeResumeUnverified:   "Master 重启后接手时查不清上一条下发的指令（执行或改回去）有没有执行，对象还不是那条指令要设的值，没有重发",
 	model.PlanCodeResumeManaged:      "Master 重启后接手时对象已归 HPA 或自动纠偏的 Argo CD 管，没有重发",
+	model.PlanCodeRollbackManaged:    "没达标，但要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走，没有改回",
 	model.PlanCodeNoData:             "观察期满后读不到数据，没法判断",
 	model.PlanCodeTargetMissing:      "对象不在了",
 	model.PlanCodeIncidentClosed:     "事件已关闭，没批准的方案作废",
@@ -39,6 +40,12 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeProfileCaptured:    "抓到了剖析",
 	model.PlanCodeProfileUnreached:   "连不上剖析端口或超时",
 	model.PlanCodeNoProfileTarget:    "这个服务已经没有能抓的 Pod",
+}
+
+// planConfirmedTexts 非重启的改动下结论时，改动生效靠什么确认的（没记的不写）
+var planConfirmedTexts = map[string]string{
+	model.PlanConfirmedByReceipt:      "Agent 回报执行成功",
+	model.PlanConfirmedByCurrentValue: "没有执行回执，只凭对象现值是方案设的值（也可能是别处改成了同样的值）",
 }
 
 func planCodeText(code string) string {
@@ -158,6 +165,16 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 		}
 		if len(steps) > 0 {
 			fmt.Fprintf(&b, "  经过：%s\n", strings.Join(steps, " → "))
+		}
+		// 缺项：待批准的按现在的数据（自动执行缺任何一项就不执行），批准过的按批准那一刻记下的
+		if p.Status == model.PlanProposed && len(p.Gaps) > 0 {
+			fmt.Fprintf(&b, "  自动执行要的几项现在缺：%s（所以 AtlHyper 没有自己执行；人批准照常执行）\n", model.PlanNeedGapsText(p.Gaps))
+		}
+		if len(p.ApprovalGaps) > 0 {
+			fmt.Fprintf(&b, "  批准时缺：%s（照常执行了）\n", model.PlanNeedGapsText(p.ApprovalGaps))
+		}
+		if text, ok := planConfirmedTexts[p.ConfirmedBy]; ok {
+			fmt.Fprintf(&b, "  改动生效：%s\n", text)
 		}
 	}
 	return b.String()

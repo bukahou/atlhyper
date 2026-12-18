@@ -32,13 +32,14 @@ const (
 
 // seriesWindows 曲线可选的窗口 → 回看与格宽（格数都在 Agent 的上限内）
 var seriesWindows = map[string]struct{ since, bucket time.Duration }{
+	"15m": {15 * time.Minute, time.Minute},
 	"1h":  {time.Hour, time.Minute},
 	"6h":  {6 * time.Hour, 5 * time.Minute},
 	"24h": {24 * time.Hour, 30 * time.Minute},
 	"7d":  {7 * 24 * time.Hour, 3 * time.Hour},
 }
 
-// DefaultSeriesWindow 曲线不指定窗口时
+// DefaultSeriesWindow 曲线不指定窗口时（页面上顶栏选的是自定义起止时）
 const DefaultSeriesWindow = "24h"
 
 // Service 见 Probes / TargetSource / StatusReader
@@ -272,12 +273,42 @@ func (s *Service) Series(ctx context.Context, clusterID, host, window string) (*
 	}
 	w, ok := seriesWindows[window]
 	if !ok {
-		return nil, fmt.Errorf("%w：window 只能是 1h / 6h / 24h / 7d", ErrInvalidParams)
+		return nil, fmt.Errorf("%w：window 只能是 15m / 1h / 6h / 24h / 7d", ErrInvalidParams)
 	}
 	if !validHost(host) {
 		return nil, fmt.Errorf("%w：域名不合格", ErrInvalidParams)
 	}
-	return s.series(ctx, clusterID, host, window, w.since, w.bucket)
+	out, err := s.series(ctx, clusterID, host, window, w.since, w.bucket)
+	if err != nil || out.Failed == 0 {
+		return out, err
+	}
+	out.LastFailure = s.lastFailureIn(ctx, clusterID, host, w.since)
+	return out, nil
+}
+
+// lastFailureIn 这个域名最近 since 里最近一次没打开的（与曲线同一段），是谁回的按最近几次里正常时的媒体类型比。
+// 取不到（旧版 Agent 不认得这个查询、查询失败）时为 nil 并留日志：曲线照给，说明写不知道
+func (s *Service) lastFailureIn(ctx context.Context, clusterID, host string, since time.Duration) *model.ProbeFailure {
+	stored, err := s.stored(ctx, clusterID)
+	if err != nil {
+		log.Warn("读探测配置失败，不给最近一次没打开的", "cluster", clusterID, "host", host, "err", err)
+		return nil
+	}
+	expect := effectiveTarget(host, stored).Expect
+	p := command.QueryProbesParams{SubAction: command.ProbesLastFailure, Host: host, Expect: expect, TimeWindow: command.TimeWindow{Since: since.String()}}
+	var rows []probe.Attempt
+	if err := s.query(ctx, clusterID, p, seriesTTL, &rows); err != nil {
+		log.Warn("取这段时间里最近一次没打开的失败", "cluster", clusterID, "host", host, "err", err)
+		return nil
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	usual := ""
+	if latest, err := s.latest(ctx, clusterID, stored); err == nil && latest[host] != nil {
+		usual = usualContentType(latest[host].Attempts, expect)
+	}
+	return failureOf(rows[0], usual)
 }
 
 // ProbeSeriesSince 一个域名最近 since、每格 bucket 的探测结果（故障链的「外部」一行按时间轴的步长取）
@@ -331,7 +362,10 @@ func (s *Service) seriesIn(ctx context.Context, clusterID, host, window string, 
 			if expect == probe.Expect2xx3xx {
 				good += b.Class3
 			}
-			out.Points = append(out.Points, model.ProbeSeriesPoint{At: b.At, Count: b.Count, Failed: max(0, b.Count-good), PhasesMs: b.Phases, TotalMs: b.TotalMs})
+			pt := model.ProbeSeriesPoint{At: b.At, Count: b.Count, Failed: max(0, b.Count-good), PhasesMs: b.Phases, TotalMs: b.TotalMs}
+			out.Points = append(out.Points, pt)
+			out.Count += pt.Count
+			out.Failed += pt.Failed
 		}
 	}
 	return out, nil

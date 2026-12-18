@@ -138,7 +138,8 @@ func podDeletion(d cluster.PodDeletion) model.EvidenceSection {
 	})
 }
 
-// podEvents 这个 Pod 的 K8s 事件，最近的在前：快照里的，加上记下的里快照已经没有的（同一个原因与文字算同一条，标 Recorded）；
+// podEvents 这个 Pod 的 K8s 事件，最近的在前：快照里的，加上记下的里快照已经没有的（同一个原因、同一类消息算同一条，
+// 与记下时的合并口径 cluster.EventMessageClass 相同；标 Recorded）；
 // 每行带上它自己的消息（EvidenceItem.Message）。
 // ok 为假 = 两边都没有（节里只有「没有事件」一句）
 func podEvents(events []cluster.Event, recorded []aiops.IncidentK8sEvent, ns, name string) (model.EvidenceSection, bool) {
@@ -153,11 +154,11 @@ func podEvents(events []cluster.Event, recorded []aiops.IncidentK8sEvent, ns, na
 	for _, e := range events {
 		if e.InvolvedObject.Kind == "Pod" && e.InvolvedObject.Namespace == ns && e.InvolvedObject.Name == name {
 			mine = append(mine, line{typ: e.Type, reason: e.Reason, message: e.Message, count: int64(e.Count), last: e.LastTimestamp})
-			inSnap[[2]string{e.Reason, e.Message}] = true
+			inSnap[[2]string{e.Reason, cluster.EventMessageClass(e.Message)}] = true
 		}
 	}
 	for _, r := range recorded {
-		if r.InvolvedKind == "Pod" && r.Namespace == ns && r.Name == name && !inSnap[[2]string{r.Reason, r.Message}] {
+		if r.InvolvedKind == "Pod" && r.Namespace == ns && r.Name == name && !inSnap[[2]string{r.Reason, cluster.EventMessageClass(r.Message)}] {
 			mine = append(mine, line{typ: r.Type, reason: r.Reason, message: r.Message, count: r.Count, last: r.LastAt, recorded: true})
 		}
 	}

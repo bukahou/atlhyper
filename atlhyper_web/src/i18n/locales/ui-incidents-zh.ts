@@ -207,6 +207,7 @@ export const incidentsZh = {
       pods_rebuilt: "滚动完成之后对象的 Pod 又被删掉重建过，之前的重启 / 内存超限记录看不到，没法判断；没有改回，需要人看。",
       resume_unverified: "Master 重启后接手时，查不清上一条下发的指令（执行或改回去）有没有执行（指令历史里查不到或结果不明），对象也还不是那条指令要设的值。为了不重复执行，没有重发，需要人看。",
       resume_managed: "Master 重启后接手时，这个对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，重发会被改回，没有重发，需要人看。",
+      rollback_managed: "观察期满没达标，但要改回去时这个对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走，没有改回，需要人看。",
       restart_unconfirmed: "服务指标达标，但重启有没有执行没法确认：没有拿到执行回执，也没看到下发之后新起的 Pod。达标不算这次重启的效果，需要人看。",
       profile_unreached: "连不上剖析端口或超时，没抓到。",
       no_profile_target: "这个服务已经没有能抓的 Pod 了。",
@@ -255,6 +256,11 @@ export const incidentsZh = {
     createdAt: "{time} 生成",
     approvedAt: "{time} 已批准",
     expiresAt: "{time} 前没人批准就作废。",
+    // 非重启的改动下结论时，改动生效靠什么确认的（后端给的码）
+    confirmedBy: {
+      receipt: "改动生效由 Agent 的执行回执确认。",
+      current_value: "没有拿到执行回执，按对象现值是方案设的值确认改动生效（也可能是别处改成了同样的值）。",
+    } as Record<string, string>,
     reasonHidden: "AtlHyper 写的理由要有查看 AI 分析的权限",
     changeGone: "改动已经不在了：对象现在的值不是方案改成的（常见是被 Argo 等同步回了 git 里的值）",
     impact: {
@@ -288,7 +294,7 @@ export const incidentsZh = {
     failed: "操作失败，请稍后重试",
     // 自动执行要齐的几项（码由后端给）：待批准时标出现在缺的，批准后写批准时缺的
     gaps: {
-      need: { fresh_data: "目标数据是新的", incident_open: "事件仍需处理", evidence: "调查有依据（有证实的判断、把握不低）", latest_report: "调查是最新的", authorized: "仍在「自己动手」档与白名单里" } as Record<string, string>,
+      need: { fresh_data: "目标数据是新的", sequenced_agent: "集群的快照带序号（Agent 不是旧版本）", incident_open: "事件仍需处理", evidence: "调查有依据（有证实的判断、把握不低）", latest_report: "调查是最新的", authorized: "仍在「自己动手」档与白名单里" } as Record<string, string>,
       unverified: "{need}（核对不了）",
       sep: "、",
       proposed: "自动执行要的几项现在缺：{list}。AtlHyper 不会自己执行；人批准照常执行，批准时会记下缺了什么。",

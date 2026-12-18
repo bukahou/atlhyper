@@ -106,7 +106,8 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeRestartUnconfirmed)
 			return
 		}
-		s.transition(plan.ID, model.PlanWatching, model.PlanSucceeded, actorSystem, "", model.PlanCodeCriteriaMet)
+		s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanSucceeded, Actor: actorSystem,
+			Code: model.PlanCodeCriteriaMet, ConfirmedBy: s.confirmedBy(plan, snap)})
 	case outcome == OutcomeNoData:
 		s.awaitData(plan, from, watch, now)
 	case outcome == OutcomePartial:
@@ -117,11 +118,21 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeTooFewRequests)
 	default: // 没达标
 		if plan.Reversible && plan.Before != nil {
+			// 改回去之前与重启后接手同一处托管核对：已被接管就不改回、留给人；判不了归不归 HPA 管按没数据等
+			switch t := takeoverOf(snap, plan.Change); {
+			case t.managed():
+				s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeRollbackManaged)
+				return
+			case t == takeoverUnknown:
+				s.awaitData(plan, from, watch, now)
+				return
+			}
 			// 「改回去中」写成了才下发：写不进的这一轮不发（下一轮还在观察中，重判后再写）；
 			// 影响 0 行 = 已被别处改成别的状态，以库里的为准，不发
 			// 改回的指令号先记进「改回去中」这一步再下发：主控重启后能按它查到这一次发没发、结果如何
 			cmdID := uuid.NewString()
-			if !s.transition(plan.ID, model.PlanWatching, model.PlanRollingBack, actorSystem, cmdID, model.PlanCodeCriteriaNotMet) {
+			if ok, _ := s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanRollingBack, Actor: actorSystem,
+				CommandID: cmdID, Code: model.PlanCodeCriteriaNotMet, ConfirmedBy: s.confirmedBy(plan, snap)}); !ok {
 				return
 			}
 			plan.Status = model.PlanRollingBack
@@ -207,6 +218,15 @@ func (s *PlanService) rollback(plan *model.ActionPlan, intentCmd string) {
 		var ok bool
 		if cmdID, ok = s.resumeRollback(plan, snap); !ok {
 			return
+		}
+	} else {
+		// 下发的这一步自己再核对一次（judge 写意图之后可能换了快照）：接着改回去的核对在 resumeRollback 里
+		switch t := takeoverOf(snap, plan.Change); {
+		case t.managed():
+			s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeRollbackManaged)
+			return
+		case t == takeoverUnknown:
+			return // 留在改回去中，下一轮按记下的意图接着处理
 		}
 	}
 	match, known := currentMatches(snap, plan.Change)

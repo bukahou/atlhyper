@@ -691,7 +691,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个对外域名按时间分格的探测次数、失败次数与各段平均耗时 */
+        /** 一个对外域名按时间分格的探测次数、失败次数与各段平均耗时，及这段时间里最近一次没打开的是谁回的 */
         get: operations["getProbeSeries"];
         put?: never;
         post?: never;
@@ -4922,10 +4922,10 @@ export interface components {
         /** @description 方案执行前缺的一项（自动执行要齐的几项） */
         PlanNeedGap: {
             /**
-             * @description fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
+             * @description fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；sequenced_agent 集群的快照带序号（不带序号的旧版 Agent 晚到的旧快照会盖掉新的）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
              * @enum {string}
              */
-            need: "fresh_data" | "incident_open" | "evidence" | "latest_report" | "authorized";
+            need: "fresh_data" | "sequenced_agent" | "incident_open" | "evidence" | "latest_report" | "authorized";
             /** @description 核对不了（读不到、读库出错），按缺算 */
             unverified: boolean;
         };
@@ -6052,6 +6052,11 @@ export interface components {
             plans: components["schemas"]["ActionPlan"][];
         };
         ActionPlan: {
+            /**
+             * @description 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的。receipt：Agent 回报执行成功；current_value：没有执行回执，只凭对象现值是方案设的值（可能是别处改成了同样的值）。还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
+             * @enum {string}
+             */
+            confirmedBy: "" | "receipt" | "current_value";
             /** @description 达标、改动保留之后，对象现在的值已经不是方案改成的了（常见是被同步回 git 里的值）；快照里看不到对象时为 false */
             changeGone: boolean;
             /** @description 待批准的方案按现在的数据缺哪几项（自动执行要都齐才执行；人批准照常放行，页面在批准按钮旁标出）；不是待批准时为空数组 */
@@ -6136,10 +6141,10 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /**
-                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。changed_elsewhere 也用于接手时对象已被改成既非方案设的值、也非原值
+                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。changed_elsewhere 也用于接手时对象已被改成既非方案设的值、也非原值
                  * @enum {string}
                  */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "profile_captured" | "profile_unreached" | "no_profile_target";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "rollback_managed" | "profile_captured" | "profile_unreached" | "no_profile_target";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;
@@ -6792,8 +6797,6 @@ export interface components {
              * @enum {string}
              */
             tag: "reachable" | "redirected" | "failing" | "unreachable" | "cert_expiring" | "no_data";
-            /** @description 最近几次里最近一次没打开的（谁回的）；最近几次都打得开或没有探测过为 null */
-            lastFailure: components["schemas"]["ProbeFailure"] | null;
         };
         ProbeFailure: {
             at: string;
@@ -6835,11 +6838,28 @@ export interface components {
             phasesMs: components["schemas"]["ProbePhases"];
             totalMs: number;
         };
+        /** @description 曲线与它下面那一行说明说的是同一段（window） */
         ProbeSeries: {
             host: string;
-            window: string;
+            /**
+             * @description 这段时间（后端按请求定；没给时为默认的 24h）
+             * @enum {string}
+             */
+            window: "15m" | "1h" | "6h" | "24h" | "7d";
             bucketSeconds: number;
             points: components["schemas"]["ProbeSeriesPoint"][];
+            /**
+             * Format: int64
+             * @description 这段时间探测了几次（各格相加）
+             */
+            count: number;
+            /**
+             * Format: int64
+             * @description 这段时间几次没打开（各格相加，按这个域名的期望）
+             */
+            failed: number;
+            /** @description 这段时间里最近一次没打开的（谁回的）；都打开了、没有探测，或 Agent 取不到（旧版不认得这个查询）为 null */
+            lastFailure: components["schemas"]["ProbeFailure"] | null;
         };
         ProbeTargetView: {
             host: string;
@@ -12745,7 +12765,8 @@ export interface operations {
         parameters: {
             query: {
                 cluster_id: string;
-                window?: "1h" | "6h" | "24h" | "7d";
+                /** @description 顶栏选的时段；不给（自定义起止）时为 24h */
+                window?: "15m" | "1h" | "6h" | "24h" | "7d";
             };
             header?: never;
             path: {

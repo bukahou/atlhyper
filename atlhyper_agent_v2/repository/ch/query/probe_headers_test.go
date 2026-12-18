@@ -2,8 +2,12 @@ package query
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
+
+	"AtlHyper/atlhyper_agent_v2/repository"
 )
 
 // 最近几次带上回应头：记下了的（含回应里没有 Server 头的空串）HeadersKnown = true；
@@ -40,5 +44,40 @@ func TestProbeLatest_ResponseHeaders(t *testing.T) {
 	}
 	if a[2].HeadersKnown || a[2].Server != "" || a[2].ContentType != "" {
 		t.Errorf("改版前写的：%+v", a[2])
+	}
+}
+
+// 一段时间里最近一次没打开的：按域名与期望算打得开的类别排除（参数化，不拼进查询）、新 → 旧取一次，带回应头；没有时为空列表
+func TestProbeLastFailure_NewestNotOpened(t *testing.T) {
+	db := sqliteDB(t)
+	mustExec(t, db, `CREATE TABLE fails(at DATETIME, path TEXT, code TEXT, err TEXT, server TEXT, ct TEXT, known INTEGER)`)
+	mustExec(t, db, `INSERT INTO fails VALUES ('2026-12-01 00:01:00', '/x', '502', '', 'gw-a', 'text/html', 1)`)
+	rng := repository.ProbeRange{Since: 6 * time.Hour}
+	where, _ := probeLastFailureWhere("c1", "shop.example.com", rng, "2xx_3xx")
+	client := &cannedClient{db: db, canned: map[string]string{
+		buildProbeLastFailureQuery(where): `SELECT at, path, code, err, server, ct, known FROM fails ORDER BY at DESC LIMIT 1`,
+	}}
+	got, err := (&probeRepository{client: client}).LastFailure(context.Background(), "c1", "shop.example.com", rng, "2xx_3xx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].StatusCode != 502 || got[0].Server != "gw-a" || !got[0].HeadersKnown || got[0].At != "2026-12-01T00:01:00Z" {
+		t.Fatalf("最近一次没打开：%+v", got)
+	}
+	args := fmt.Sprint(client.args[buildProbeLastFailureQuery(where)])
+	if !strings.Contains(args, "shop.example.com 2xx 3xx]") {
+		t.Errorf("按域名与期望的类别参数化：%s", args)
+	}
+	if !strings.Contains(where, "NOT IN (?, ?)") {
+		t.Errorf("打得开的类别排除在外：%s", where)
+	}
+
+	only2xx, _ := probeLastFailureWhere("c1", "shop.example.com", rng, "2xx")
+	if !strings.Contains(only2xx, "NOT IN (?)") {
+		t.Errorf("只认 2xx 时 3xx 也算没打开：%s", only2xx)
+	}
+	mustExec(t, db, `DELETE FROM fails`)
+	if none, err := (&probeRepository{client: client}).LastFailure(context.Background(), "c1", "shop.example.com", rng, "2xx_3xx"); err != nil || none == nil || len(none) != 0 {
+		t.Errorf("都打开了：%+v %v", none, err)
 	}
 }

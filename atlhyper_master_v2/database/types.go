@@ -614,7 +614,7 @@ type AIOpsIncidentK8sEvent struct {
 	Type         string // Normal / Warning
 	Reason       string
 	Message      string // 截到 1 KB
-	MessageHash  string // 截断前全文的哈希（去重键的一部分）
+	MessageHash  string // 截断前文字的消息类别（cluster.EventMessageClass，去重键的一部分）；改用类别之前写的行是全文的哈希
 	FirstAt      time.Time
 	LastAt       time.Time
 	Count        int64

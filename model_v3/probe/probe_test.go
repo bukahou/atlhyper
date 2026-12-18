@@ -2,6 +2,7 @@ package probe
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 )
 
@@ -31,5 +32,18 @@ func TestTargetValidate(t *testing.T) {
 		if !errors.Is(err, ErrInvalidTarget) || !errors.As(err, &p) || p.Field != c.field || p.Problem != c.problem {
 			t.Errorf("%s：%v", name, err)
 		}
+	}
+}
+
+// 按期望算打得开的状态码类别：曲线按格计数与 Agent 查「最近一次没打开」同一份；没给期望按默认
+func TestSucceededClasses(t *testing.T) {
+	cases := map[string]string{Expect2xx: "[2xx]", Expect2xx3xx: "[2xx 3xx]", "": "[2xx 3xx]"}
+	for expect, want := range cases {
+		if got := fmt.Sprint(SucceededClasses(expect)); got != want {
+			t.Errorf("%q：%s, want %s", expect, got, want)
+		}
+	}
+	if !Succeeded(302, "", Expect2xx3xx) || Succeeded(302, "", Expect2xx) || Succeeded(200, ErrorTimeout, Expect2xx) || Succeeded(0, "", Expect2xx3xx) || !Succeeded(204, "", Expect2xx) {
+		t.Error("一次结果算不算打得开")
 	}
 }

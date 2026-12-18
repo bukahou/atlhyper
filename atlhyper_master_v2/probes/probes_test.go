@@ -146,6 +146,12 @@ type fakeCmds struct {
 	actions     []string
 	fail        string
 	latestSince string // 最近几次那条查询的回看
+	// 以下非空时替代默认的返回
+	latest      []probe.HostLatest
+	series      []probe.HostBuckets
+	lastFailure []probe.Attempt
+	failSub     string         // 只让这个子动作失败（旧版 Agent 不认得的子动作）
+	params      map[string]any // 最近一条 last_failure 的参数
 }
 
 func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
@@ -158,6 +164,9 @@ func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateComman
 	if f.fail != "" {
 		return &command.Result{Success: false, Code: f.fail, Error: "clickhouse down"}, nil
 	}
+	if f.failSub != "" && sub == f.failSub {
+		return &command.Result{Success: false, Code: command.CodeInvalidParams, Error: "unknown sub_action"}, nil
+	}
 	if req.Action != command.ActionQueryProbes || req.Source != command.SourceWeb {
 		return nil, errors.New("wrong command")
 	}
@@ -165,6 +174,14 @@ func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateComman
 	switch sub {
 	case command.ProbesLatest:
 		out = []probe.HostLatest{{Host: "shop.example.com", Attempts: attempts(200), TotalMs: 180, Phases: probe.Phases{DNS: 12}}}
+		if f.latest != nil {
+			out = f.latest
+		}
+	case command.ProbesSeries:
+		out = f.series
+	case command.ProbesLastFailure:
+		f.params = req.Params
+		out = f.lastFailure
 	case command.ProbesBars:
 		out = []probe.HostBuckets{{Host: "shop.example.com", Buckets: []probe.Bucket{{At: now.Truncate(30 * time.Minute).Format(time.RFC3339), Count: 60, Class2: 60}}}}
 	}

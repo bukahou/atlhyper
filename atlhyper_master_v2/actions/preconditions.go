@@ -15,6 +15,7 @@ import (
 // 方案执行前要齐的几项（model.PlanNeed*）。哪几项对哪种方案适用、怎么核对只在这里定，自动执行与人批准、详情都走 gapsOf：
 //   - 目标数据是新的：会改集群的方案（抓剖析不改）。与观察同一套「这一轮真采到了」（judgeable），另要整份快照有取的时刻；
 //     调副本还要 HPA 一类这一轮采到了（判不了归不归 HPA 管）；
+//   - 快照带序号：会改集群的方案。不带序号的旧版 Agent 晚到的旧快照会被收下、盖掉新的（主控排不出先后）；
 //   - 事件仍需处理：挂在事件上的方案。事件已关闭、进了恢复观察（风险已回落）都算不需处理（与事件页同一个 RecoveryOf）；
 //   - 动作有依据、报告仍是最新：调查给的方案。报告是结构化的、有证实了的判断、把握不低于 model.PlanAutoMinConfidence；
 //     同一起事件没有更新的深度分析（后台摘要不算）；
@@ -40,6 +41,9 @@ func (s *PlanService) gapsOf(ctx context.Context, p *model.ActionPlan, snap *clu
 			add(model.PlanNeedFreshData, true)
 		case !freshForChange(snap, s.now(), p.Change):
 			add(model.PlanNeedFreshData, false)
+		}
+		if snapErr == nil && snap != nil && snap.AgentRunID == "" {
+			add(model.PlanNeedSequencedAgent, false)
 		}
 	}
 	if p.IncidentID != "" {

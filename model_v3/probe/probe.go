@@ -14,6 +14,26 @@ const (
 	Expect2xx3xx = "2xx_3xx"
 )
 
+// SucceededClasses 按期望算打得开的状态码类别（http.status_class 的取值）；没给期望按默认。
+// 主控按格算失败次数与 Agent 查「最近一次没打开」用这同一份
+func SucceededClasses(expect string) []string {
+	if expect == Expect2xx {
+		return []string{"2xx"}
+	}
+	return []string{"2xx", "3xx"}
+}
+
+// Succeeded 按期望判一次结果算不算打得开：没收到回应一律不算
+func Succeeded(statusCode int, errType, expect string) bool {
+	if errType != "" || statusCode == 0 {
+		return false
+	}
+	if expect == Expect2xx {
+		return statusCode >= 200 && statusCode < 300
+	}
+	return statusCode >= 200 && statusCode < 400
+}
+
 // 配置的默认值与取值范围（Master 校验、Agent 兜底，同一份）
 const (
 	DefaultPath = "/"

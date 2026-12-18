@@ -23,7 +23,9 @@ export async function setProbeConfig(host: string, input: ProbeConfigInput): Pro
   return (await put<ProbeTargetView>(`/api/v2/probes/config/${encodeURIComponent(host)}`, input)).data;
 }
 
-/** 一个域名的探测曲线（window：1h / 6h / 24h / 7d） */
+/** 一个域名的探测曲线与这段时间的说明（window：顶栏选的时段；空 = 后端的默认） */
 export async function getProbeSeries(clusterId: string, host: string, window: string, signal?: AbortSignal): Promise<ProbeSeries> {
-  return (await get<ProbeSeries>(`/api/v2/probes/${encodeURIComponent(host)}/series`, { cluster_id: clusterId, window }, signal)).data;
+  const params: Record<string, string> = { cluster_id: clusterId };
+  if (window) params.window = window;
+  return (await get<ProbeSeries>(`/api/v2/probes/${encodeURIComponent(host)}/series`, params, signal)).data;
 }

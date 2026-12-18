@@ -30,9 +30,7 @@ func (f *fakeProbes) List(context.Context, string) (*model.ProbeList, error) {
 		{Host: "shop.example.com", Path: "/", Expect: probe.Expect2xx, State: model.ProbeStateOK, FailAfter: 3,
 			Bars: []model.ProbeBar{{From: "2026-12-01T12:00:00Z", State: model.ProbeBarOK}},
 			Last: &model.ProbeLast{At: "2026-12-01T12:09:30Z", StatusCode: 200, PhasesMs: probe.Phases{DNS: 12, Connect: 38, TLS: 54, TTFB: 78}, TotalMs: 182},
-			Cert: &model.ProbeCert{NotAfter: "2027-01-31T00:00:00Z", DaysLeft: 61, Renewing: true}, Tag: model.ProbeTagReachable,
-			LastFailure: &model.ProbeFailure{At: "2026-12-01T12:09:00Z", StatusCode: 404, Responder: &model.ProbeResponder{Server: "gw-a",
-				ContentType: "text/plain", ContentTypeMatch: model.ProbeContentTypeDifferent, UsualContentType: "application/json"}}},
+			Cert: &model.ProbeCert{NotAfter: "2027-01-31T00:00:00Z", DaysLeft: 61, Renewing: true}, Tag: model.ProbeTagReachable},
 		{Host: "api.example.com", Path: "/healthz", Expect: probe.Expect2xx3xx, State: model.ProbeStateUnknown, FailAfter: 3,
 			Bars: []model.ProbeBar{}, Tag: model.ProbeTagNoData},
 	}}, nil
@@ -43,7 +41,8 @@ func (f *fakeProbes) Series(_ context.Context, _, host, window string) (*model.P
 	}
 	return &model.ProbeSeries{Host: host, Window: "24h", BucketSeconds: 1800, Points: []model.ProbeSeriesPoint{
 		{At: "2026-12-01T12:00:00Z", Count: 60, Failed: 1, PhasesMs: probe.Phases{DNS: 10}, TotalMs: 170},
-	}}, nil
+	}, Count: 60, Failed: 1, LastFailure: &model.ProbeFailure{At: "2026-12-01T12:09:00Z", StatusCode: 404, Responder: &model.ProbeResponder{Server: "gw-a",
+		ContentType: "text/plain", ContentTypeMatch: model.ProbeContentTypeDifferent, UsualContentType: "application/json"}}}, nil
 }
 func (f *fakeProbes) Config(context.Context, string) (*model.ProbeConfigList, error) {
 	return &model.ProbeConfigList{

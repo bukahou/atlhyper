@@ -345,10 +345,11 @@ func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanAc
 	case check.Skipped != "":
 		log.Info("批准时没核对改动的对象与容器", "plan", id, "target", row.TargetKey, "reason", check.Skipped)
 	}
-	if a := argoOf(snap, plan.Change); a != nil && a.Blocked {
+	// 与重启后接手、改回去同一处托管核对；HPA 一类没采到（判不了）时人批准照常放行，缺项已记下（自动执行已在 gaps 里拦下）
+	switch takeoverOf(snap, plan.Change) {
+	case takeoverArgo:
 		return nil, model.ErrPlanArgoManaged
-	}
-	if HPAFor(snap, plan.Change) != nil {
+	case takeoverHPA:
 		return nil, model.ErrPlanHPAManaged
 	}
 	return s.startApproved(ctx, row, plan, actor, beforeOf(snap, plan.Change))
@@ -744,6 +745,9 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 	p.Steps = make([]model.PlanStep, len(steps))
 	for i, st := range steps {
 		p.Steps[i] = model.PlanStep{At: st.At.UTC().Format(time.RFC3339), Status: st.Status, Actor: st.Actor, CommandID: st.CommandID, Code: st.Code}
+		if st.ConfirmedBy != "" {
+			p.ConfirmedBy = st.ConfirmedBy // 下结论的那一步（只有一步会记）
+		}
 	}
 	if p.Result, err = s.captureResult(ctx, p); err != nil {
 		return nil, err

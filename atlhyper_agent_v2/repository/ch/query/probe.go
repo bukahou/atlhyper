@@ -323,6 +323,59 @@ func (r *probeRepository) Buckets(ctx context.Context, clusterID, host string, r
 	return out, nil
 }
 
+// probeLastFailureWhere 一个域名在这段时间里没打开的：状态码类别不在打得开的类别里（没收到回应的类别为空，也算）
+func probeLastFailureWhere(clusterID, host string, rng repository.ProbeRange, expect string) (string, []any) {
+	where, args := probeRangeWhere(ProbeMetricStatus, clusterID, rng)
+	where += fmt.Sprintf(" AND Attributes['%s'] = ?", ProbeAttrHost)
+	args = append(args, host)
+	good := probe.SucceededClasses(expect)
+	where += fmt.Sprintf(" AND Attributes['%s'] NOT IN (%s)", ProbeAttrStatusClass, strings.TrimSuffix(strings.Repeat("?, ", len(good)), ", "))
+	for _, c := range good {
+		args = append(args, c)
+	}
+	return where, args
+}
+
+func buildProbeLastFailureQuery(where string) string {
+	return fmt.Sprintf(`
+		SELECT TimeUnix, Attributes['%[1]s'], Attributes['%[2]s'], Attributes['%[3]s'],
+		       Attributes['%[4]s'], Attributes['%[5]s'], mapContains(Attributes, '%[5]s')
+		FROM otel_metrics_gauge
+		WHERE %[6]s
+		ORDER BY TimeUnix DESC
+		LIMIT 1`,
+		ProbeAttrPath, ProbeAttrStatusCode, ProbeAttrErrorType, ProbeAttrServer, ProbeAttrContentType, where)
+}
+
+// LastFailure 见 ProbeQueryRepository
+func (r *probeRepository) LastFailure(ctx context.Context, clusterID, host string, rng repository.ProbeRange, expect string) ([]probe.Attempt, error) {
+	skips := newScanSkips("probeLastFailure")
+	defer skips.report()
+	where, args := probeLastFailureWhere(clusterID, host, rng, expect)
+	rows, err := r.client.Query(ctx, buildProbeLastFailureQuery(where), args...)
+	if err != nil {
+		return nil, fmt.Errorf("query probe last failure: %w", err)
+	}
+	defer rows.Close()
+	out := []probe.Attempt{}
+	for rows.Next() {
+		var path, code, errType, server, contentType string
+		var at time.Time
+		var headersKnown bool
+		if err := rows.Scan(&at, &path, &code, &errType, &server, &contentType, &headersKnown); err != nil {
+			skips.add(err)
+			continue
+		}
+		status, _ := strconv.Atoi(code) // 没收到回应时为空串 → 0
+		out = append(out, probe.Attempt{At: at.UTC().Format(time.RFC3339), Path: path, StatusCode: status, ErrorType: errType,
+			Server: server, ContentType: contentType, HeadersKnown: headersKnown})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read probe last failure: %w", err)
+	}
+	return out, nil
+}
+
 // buildProbeResponsesQuery 收到回应的探测按域名、状态码类别计数（不分集群）
 func buildProbeResponsesQuery(where string) string {
 	return fmt.Sprintf(`

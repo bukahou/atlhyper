@@ -94,7 +94,8 @@ export const sloJa: typeof sloZh = {
   probes: {
     seriesTitle: "{host} · 外部から開いたときの所要時間",
     seriesSub: "区間ごとの平均所要時間。表の別の行をクリックすると切り替わります",
-    seriesFailed: "この期間に {n} 回開けませんでした",
+    seriesFailed: "{window}に {n} 回開けませんでした",
+    windows: { "15m": "直近 15 分", "1h": "直近 1 時間", "6h": "直近 6 時間", "24h": "直近 24 時間", "7d": "直近 7 日" } as Record<string, string>,
     title: "外部からの確認",
     aside: "定期的に外部からアクセスし、ドメイン・証明書・クラスターまでの経路が通じているかを確認します",
     empty: "確認できる外部向けの入口がまだありません。",
@@ -117,8 +118,10 @@ export const sloJa: typeof sloZh = {
     errors: { dns: "名前解決に失敗", connect: "接続できない", tls: "TLS ハンドシェイクに失敗", timeout: "タイムアウト", other: "エラー" } as Record<string, string>,
     status: "ステータスコード {code}",
     lastFailure: {
-      title: "直近で開けなかった回：{at}",
-      none: "直近の確認はすべて開けました",
+      title: "{window}で最後に開けなかった回：{at}",
+      none: "{window}はすべて開けました",
+      noAttempts: "{window}の確認結果はありません",
+      unknown: "{window}に {n} 回開けませんでした。最後の回の応答元は取得できませんでした（Agent が旧バージョン、またはこの回は取得できず）",
       server: "応答ヘッダー Server：{server}",
       noServer: "応答に Server ヘッダーなし",
       contentType: "コンテンツタイプ {type}",

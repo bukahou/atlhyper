@@ -23,6 +23,15 @@ describe("planNote", () => {
     expect(planNote(expired("not_approved_in_time"), incidentsZh.plans, now)).toContain("没人批准");
   });
 
+  it("下了结论的非重启改动写出改动生效靠什么确认的（按后端给的码，中日文都有）", () => {
+    const done = (confirmedBy: ActionPlan["confirmedBy"]) =>
+      plan({ status: "succeeded", confirmedBy, steps: [{ at: "2026-12-08T05:00:00Z", status: "succeeded", actor: "atlhyper", commandId: "", code: "criteria_met" }] });
+    expect(planNote(done("receipt"), incidentsZh.plans, now)).toContain("执行回执确认");
+    expect(planNote(done("current_value"), incidentsZh.plans, now)).toContain("没有拿到执行回执");
+    expect(planNote(done("current_value"), incidentsJa.plans, now)).toContain("現在値");
+    expect(planNote(done(""), incidentsZh.plans, now)).not.toContain("回执");
+  });
+
   it("没有说明时为空", () => {
     expect(planNote(plan({}), incidentsZh.plans, now)).toBe("");
   });

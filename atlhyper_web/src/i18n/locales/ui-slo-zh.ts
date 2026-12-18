@@ -95,7 +95,9 @@ export const sloZh = {
   probes: {
     seriesTitle: "{host} · 从外面打开的耗时",
     seriesSub: "每段时间的平均耗时；点表里的另一行换一个域名",
-    seriesFailed: "这段时间有 {n} 次没打开",
+    seriesFailed: "{window}有 {n} 次没打开",
+    // 曲线与说明说的是哪一段（后端给的 window）
+    windows: { "15m": "最近 15 分钟", "1h": "最近 1 小时", "6h": "最近 6 小时", "24h": "最近 24 小时", "7d": "最近 7 天" } as Record<string, string>,
     title: "从外面看",
     aside: "定时从外面打开一次，看域名、证书和进集群的这段路通不通",
     empty: "还没有对外入口可以探测。",
@@ -118,8 +120,10 @@ export const sloZh = {
     errors: { dns: "域名解析失败", connect: "连不上", tls: "加密握手失败", timeout: "超时", other: "出错" } as Record<string, string>,
     status: "状态码 {code}",
     lastFailure: {
-      title: "最近一次没打开：{at}",
-      none: "最近几次都打开了",
+      title: "{window}里最近一次没打开：{at}",
+      none: "{window}都打开了",
+      noAttempts: "{window}没有探测结果",
+      unknown: "{window}有 {n} 次没打开；没取到最近那一次是谁回的（Agent 版本较旧，或这次没查到）",
       server: "回应头 Server：{server}",
       noServer: "回应里没有 Server 头",
       contentType: "内容类型 {type}",

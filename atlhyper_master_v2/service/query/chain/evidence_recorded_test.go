@@ -110,3 +110,23 @@ func TestEvidence_EventRowsCarryMessage(t *testing.T) {
 		}
 	}
 }
+
+// 记下的一行按消息类别合并（只差进程号这类会变的部分）：快照里还有同一类的，记下的那行不另出；对照：不同类的照补
+func TestEvidence_RecordedSameClassNotRepeated(t *testing.T) {
+	snap := evidenceSnap()
+	snap.Events = append(snap.Events, cluster.Event{Type: "Warning", Reason: "Unhealthy", Count: 2, InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "data", Name: "inventory-db-0"},
+		Message: "Readiness probe failed: dial tcp 10.0.0.9:5432: connect: connection refused", LastTimestamp: t0.Add(5 * time.Minute)})
+	recorded := []aiops.IncidentK8sEvent{
+		{InvolvedKind: "Pod", Namespace: "data", Name: "inventory-db-0", Type: "Warning", Reason: "Unhealthy", Message: "Readiness probe failed: dial tcp 10.0.0.5:5432: connect: connection refused", Count: 5, LastAt: t0.Add(5 * time.Minute)},
+		{InvolvedKind: "Pod", Namespace: "data", Name: "inventory-db-0", Type: "Warning", Reason: "Unhealthy", Message: "Liveness probe failed: HTTP probe failed with statuscode: 500", Count: 1, LastAt: t0.Add(3 * time.Minute)},
+	}
+	sec := eventsSection(EvidenceWithRecorded(podLaneOf("data", "inventory-db-0"), snap, evidenceWindow, recorded))
+	got := []string{}
+	for _, it := range sec.Items {
+		got = append(got, it.Message+map[bool]string{true: "(记下的)", false: ""}[it.Recorded])
+	}
+	want := []string{"", "Readiness probe failed: dial tcp 10.0.0.9:5432: connect: connection refused", "Liveness probe failed: HTTP probe failed with statuscode: 500(记下的)", ""}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("同一类不重复出、不同类照补：%q", got)
+	}
+}
