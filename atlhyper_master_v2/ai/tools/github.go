@@ -135,7 +135,7 @@ func reposForService(ctx context.Context, repoServices RepoServiceLister, snap *
 	if err != nil {
 		return "", fmt.Errorf("读取仓库与服务的对应失败: %w", err)
 	}
-	matched := codechanges.ReposForService(all, snap, p.Namespace, p.Service, envFilter(p.Environment), "")
+	matched := codechanges.ReposForService(all, snap, p.Namespace, p.Service, envFilter(p.Environment))
 	repos := []string{}
 	for _, repo := range matched {
 		if check(ctx, repo) == nil {

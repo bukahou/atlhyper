@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
@@ -70,9 +71,8 @@ func (s *Service) Changes(ctx context.Context, q Query) (*model.CodeChanges, err
 		if len(parts) != 3 || parts[0] == "" || parts[2] == "" || workloadKinds[parts[1]] == "" {
 			return nil, fmt.Errorf("%w：workload 要写成 命名空间/deployment|statefulset|daemonset/名字", ErrInvalidQuery)
 		}
-		q.Namespace = parts[0]
 	}
-	if q.ClusterID == "" || q.Namespace == "" || (q.Service == "" && q.Workload == "") || !q.From.Before(q.To) || q.To.Sub(q.From) > MaxWindow {
+	if q.ClusterID == "" || (q.Workload == "" && (q.Namespace == "" || q.Service == "")) || !q.From.Before(q.To) || q.To.Sub(q.From) > MaxWindow {
 		return nil, fmt.Errorf("%w：要给集群、命名空间与服务（或工作负载），起止最多 %s", ErrInvalidQuery, MaxWindow)
 	}
 	out := &model.CodeChanges{Method: model.CodeNone, From: stamp(q.From), To: stamp(q.To), Releases: []model.CodeRelease{}, Commits: []model.CodeCommit{}}
@@ -163,12 +163,13 @@ func (s *Service) repoOf(ctx context.Context, snap *cluster.ClusterSnapshot, q Q
 	if err != nil {
 		return "", fmt.Errorf("读仓库与服务的对应: %w", err)
 	}
-	want := ""
+	var repos []string
 	if q.Workload != "" {
-		parts := strings.SplitN(q.Workload, "/", 3)
-		want = workloadKinds[parts[1]] + "/" + parts[2]
+		repos = ReposForWorkload(rows, snap, q.Workload)
+	} else {
+		repos = ReposForService(rows, snap, q.Namespace, q.Service, q.Env)
 	}
-	if repos := ReposForService(rows, snap, q.Namespace, q.Service, q.Env, want); len(repos) > 0 {
+	if len(repos) > 0 {
 		return repos[0], nil
 	}
 	return "", nil
@@ -183,8 +184,8 @@ func workloadKeysOf(snap *cluster.ClusterSnapshot, q Query) []string {
 	if snap == nil {
 		return nil
 	}
-	if t := snap.ResolveServiceEnv(q.Namespace, q.Service, q.Env); t.Workload != "" {
-		return []string{t.K8sNamespace + "/" + strings.ToLower(t.Kind) + "/" + t.Workload} // 工作负载在落点的 K8s 命名空间里
+	if key := landingKey(snap, q.Namespace, q.Service, q.Env); key != "" {
+		return []string{key} // 工作负载在落点的 K8s 命名空间里
 	}
 	return workloadsOf(snap, q.Namespace, q.Service)
 }
@@ -222,25 +223,17 @@ func (s *Service) releases(ctx context.Context, q Query, workloads []string) ([]
 	return out, nil
 }
 
-// workloadsOf 服务的 Pod 各自所属的工作负载（实体键，ReplicaSet 换成它的 Deployment）
+// workloadsOf 服务的 Pod 各自所属的工作负载（实体键，ReplicaSet 换成它的 Deployment）：按 Pod 所在的 K8s 命名空间认，
+// 与服务的命名空间是两回事
 func workloadsOf(snap *cluster.ClusterSnapshot, namespace, service string) []string {
-	rsOwner := map[string]string{}
-	for i := range snap.ReplicaSets {
-		if rs := &snap.ReplicaSets[i]; rs.Namespace == namespace && rs.OwnerKind == "Deployment" {
-			rsOwner[rs.Name] = rs.OwnerName
-		}
-	}
 	seen := map[string]bool{}
 	var keys []string
 	for _, p := range snap.ServicePods(namespace, service) {
-		kind, name := p.Summary.OwnerKind, p.Summary.OwnerName
-		if kind == "ReplicaSet" {
-			kind, name = "Deployment", rsOwner[name]
-		}
-		if name == "" || (kind != "Deployment" && kind != "StatefulSet" && kind != "DaemonSet") {
+		kind, name := snap.PodWorkload(p.Summary.Namespace, p.Summary.Name)
+		if name == "" {
 			continue
 		}
-		key := namespace + "/" + strings.ToLower(kind) + "/" + name
+		key := aiops.EntityKey(p.Summary.Namespace, strings.ToLower(kind), name)
 		if !seen[key] {
 			seen[key] = true
 			keys = append(keys, key)
