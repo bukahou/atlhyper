@@ -103,6 +103,15 @@ const CoGroupCheckNode = "node"
 // DetailCoGroupNode 节点组合成的那一条：哪台节点
 const DetailCoGroupNode = "coGroupNode"
 
+// CoGroupCheckRelease 同一次发布带出的几起合成的那一条（哪一次发布在 DetailCoGroupApp、DetailCoGroupRevision）
+const CoGroupCheckRelease = "release"
+
+// 同一次发布合成的那一条：同步的应用、提交号
+const (
+	DetailCoGroupApp      = "coGroupApp"
+	DetailCoGroupRevision = "coGroupRevision"
+)
+
 // 外部探测告警的两项
 const (
 	ProbeCheckUnreachable  = "unreachable"

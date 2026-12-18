@@ -20,6 +20,9 @@ func (s *Store) coGroupOf(ctx context.Context, incidentID, groupID string, rows 
 	kind, window := CoGroupKindOf(rows)
 	g := &aiops.IncidentCoGroup{ID: groupID, Representative: incidentID == groupID, Size: len(rows),
 		Kind: kind, WindowSeconds: window, Members: []aiops.IncidentLinkRef{}}
+	if kind == model.CoGroupKindRelease {
+		g.Release = releaseOfRows(rows)
+	}
 	g.OpenedAt = make(map[string]time.Time, len(rows))
 	for _, row := range rows {
 		g.OpenedAt[row.ID] = row.CreatedAt
@@ -65,12 +68,17 @@ func refOf(view aiops.Incident) aiops.IncidentLinkRef {
 	}
 }
 
-// CoGroupKindOf 一组是哪一种、窗口多长：按节点归的（规则存在库里）是节点不就绪或重启时出的事；
-// 检测（自带检测 / 告警条件）开的是同一时刻一起触发；其余风险状态机开的是同一组副本先后出同样的事
+// CoGroupKindOf 一组是哪一种、窗口多长：按节点归的（规则存在库里）是节点不就绪或重启时出的事；按发布归的是同一次发布带出的；
+// 检测（自带检测 / 告警条件）开的是同一时刻一起触发；其余风险状态机开的是同一组副本先后出同样的事（规则落库之前归的组也按它）
 func CoGroupKindOf(rows []*database.AIOpsIncident) (string, int) {
 	for _, row := range rows {
 		if cogroup.IsNodeRule(row.CoGroupRule) {
 			return model.CoGroupKindNode, model.NodeGroupWindowSeconds
+		}
+	}
+	for _, row := range rows {
+		if cogroup.IsReleaseRule(row.CoGroupRule) {
+			return model.CoGroupKindRelease, model.ReleaseGroupWindowSeconds
 		}
 	}
 	for _, row := range rows {
@@ -79,4 +87,14 @@ func CoGroupKindOf(rows []*database.AIOpsIncident) (string, int) {
 		}
 	}
 	return model.CoGroupKindSimultaneous, model.CoGroupWindowSeconds
+}
+
+// releaseOfRows 同一次发布的组是哪一次发布：组里第一条认得出的发布规则；都认不出为 nil
+func releaseOfRows(rows []*database.AIOpsIncident) *aiops.SyncedRelease {
+	for _, row := range rows {
+		if r := cogroup.ReleaseOf(row.CoGroupRule); r != nil {
+			return r
+		}
+	}
+	return nil
 }

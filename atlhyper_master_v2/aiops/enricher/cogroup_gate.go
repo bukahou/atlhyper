@@ -1,5 +1,5 @@
 // atlhyper_master_v2/aiops/enricher/cogroup_gate.go
-// 同一时刻一起出问题的一组（aiops/cogroup）：只自动调查代表那一起，其余的在时间线记一条为什么没查、调查见哪一起；
+// 一起出问题的一组（aiops/cogroup）：只自动调查代表那一起，其余的在时间线记一条为什么没查、调查见哪一起；
 // 代表的调查上下文写明这一组，让它找共同的原因。人点的调查不经这里
 package enricher
 
@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
+	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -25,19 +26,42 @@ type CoGroupHolds interface {
 func (e *Enricher) SetCoGroups(h CoGroupHolds) { e.coGroups = h }
 
 // coGroupGate 这次自动调查：要先等多久（还说不准会不会归组、代表等窗口结束；0 = 不用等），
-// 以及它是不是组里不是代表的那几起（返回组编号，调用方不查并记一条；其余为空串）
+// 以及它是不是组里不是代表的那几起（返回组编号，调用方不查并记一条；其余为空串）。
+// 同一次发布的组里，代表已经不在进行、或这一起比代表更重时，这一起单独查（见 releaseMemberAlone）
 func (e *Enricher) coGroupGate(evt triggerEvent) (time.Duration, string) {
 	if e.coGroups == nil {
 		return 0, ""
 	}
 	h := e.coGroups.CoGroupHold(evt.IncidentID)
 	if h.GroupID != "" && !h.Representative {
+		if h.Kind == model.CoGroupKindRelease && e.releaseMemberAlone(evt, h.GroupID) {
+			return 0, ""
+		}
 		return 0, h.GroupID
 	}
 	if wait := time.Until(h.Until); !h.Until.IsZero() && wait > 0 {
 		return wait, ""
 	}
 	return 0, ""
+}
+
+// releaseMemberAlone 同一次发布的组里不是代表的这一起要不要单独自动调查：代表已经不在进行（恢复观察或已关闭），
+// 或这一起这次触发时的严重度比代表的峰值更高。读不到代表时照组里的规则不查（只留日志）
+func (e *Enricher) releaseMemberAlone(evt triggerEvent, groupID string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	rep, err := e.incidentRepo.GetByID(ctx, groupID)
+	if err != nil || rep == nil {
+		log.Warn("读同一次发布的代表失败，这一起照组里的规则不自动调查", "incident", evt.IncidentID, "group", groupID, "err", err)
+		return false
+	}
+	ended := rep.State != string(aiops.StateWarning) && rep.State != string(aiops.StateIncident)
+	heavier := severity.Rank(evt.Severity) > severity.Rank(rep.Severity)
+	if ended || heavier {
+		log.Info("同一次发布的组员单独自动调查", "incident", evt.IncidentID, "group", groupID, "representativeEnded", ended, "heavier", heavier)
+		return true
+	}
+	return false
 }
 
 // skipGrouped 组里不是代表的这一起不自动调查：时间线记一条（调查在代表那一起、组里几起）。读不到组里几起时只少写这个数
@@ -79,6 +103,8 @@ func describeCoGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident
 		return describeReplicaGroup(inc, rows)
 	case model.CoGroupKindNode:
 		return describeNodeGroup(inc, rows)
+	case model.CoGroupKindRelease:
+		return describeReleaseGroup(inc, rows)
 	}
 	var b strings.Builder
 	first := rows[0].CreatedAt
@@ -153,6 +179,30 @@ func describeNodeGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncide
 	return b.String()
 }
 
+// describeReleaseGroup 「同一次发布带出的几起」：哪一次发布（同步的应用与提交号）、各起的对象与开立时刻；代表上请它从这次发布找原因
+func describeReleaseGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident) string {
+	release := "同一次发布"
+	for _, row := range rows {
+		if r := cogroup.ReleaseOf(row.CoGroupRule); r != nil {
+			release = fmt.Sprintf("同一次发布（同步应用 %s，提交 %s）", r.App, r.Revision)
+			break
+		}
+	}
+	var b strings.Builder
+	span := rows[len(rows)-1].CreatedAt.Sub(rows[0].CreatedAt).Round(time.Minute)
+	fmt.Fprintf(&b, "%s之后，下面 %d 个工作负载在 %s之内先后出了问题，归成一组（各自在这一轮开始前不久都被这次同步发布过）：\n", release, len(rows), minutesText(span))
+	for _, row := range rows {
+		fmt.Fprintf(&b, "- %s：对象 %s，%s 开立\n", row.ID, aiops.DescribeEntity(row.Subject), stamp(row.CreatedAt))
+	}
+	if inc.ID == inc.CoGroupID {
+		b.WriteString("这一起是代表：这一组只自动调查这一次。请先看这次发布改了什么（镜像、资源、环境变量、配置）、各工作负载的新版本为什么起不来或出错，" +
+			"找它们共同的原因，不要只看这一个工作负载。")
+	} else {
+		fmt.Fprintf(&b, "这一组的代表是 %s（自动调查在它那里）；这一次单独调查这一起，同样请先看这次发布。", inc.CoGroupID)
+	}
+	return b.String()
+}
+
 // minutesText 「N 分钟」（不到 1 分钟写「1 分钟」）
 func minutesText(d time.Duration) string {
 	return fmt.Sprintf("%d 分钟", max(int(d/time.Minute), 1))
@@ -162,6 +212,9 @@ func minutesText(d time.Duration) string {
 func groupedSkipText(skip *aiops.InvestigationSkip) string {
 	if skip.GroupKind == model.CoGroupKindNode {
 		return fmt.Sprintf("这一起的对象在节点不就绪或重启的那台节点上，与另外 %d 起归成一组，只自动调查节点那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)
+	}
+	if skip.GroupKind == model.CoGroupKindRelease {
+		return fmt.Sprintf("这一起与另外 %d 起是同一次发布带出的，归成一组，只自动调查代表那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)
 	}
 	if skip.GroupKind == model.CoGroupKindReplicas {
 		return fmt.Sprintf("这一起与另外 %d 起是同一组副本先后出同样的事，归成一组，只自动调查代表那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)

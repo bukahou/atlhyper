@@ -1,5 +1,5 @@
 // atlhyper_master_v2/notifier/pipeline/cogroup_title.go
-// 一组合成的那一条写什么：哪一项检测（同一时刻一起触发的）或同一组副本先后出同样的事、标题与正文第一句
+// 一组合成的那一条写什么：哪一项检测（同一时刻一起触发的）、同一组副本先后出同样的事、节点、同一次发布，标题与正文第一句
 package pipeline
 
 import (
@@ -13,6 +13,9 @@ import (
 func coGroupCheckTitle(member alert.Alert, count int, g *coGroupView) (string, string) {
 	if g.node != "" {
 		return alert.CoGroupCheckNode, fmt.Sprintf("节点 %s 不就绪或重启：%d 起事件归成一组", g.node, count)
+	}
+	if g.release != nil {
+		return alert.CoGroupCheckRelease, fmt.Sprintf("同一次发布的 %d 个服务出了问题（%s，提交 %s）", count, g.release.App, g.release.Revision)
 	}
 	if g.replicas {
 		// 什么问题与单起事件的标题同一个说法（信号 + 原因码写成话）
@@ -32,6 +35,9 @@ func coGroupCheckTitle(member alert.Alert, count int, g *coGroupView) (string, s
 func coGroupSummary(listed string, count int, g *coGroupView) string {
 	if g.node != "" {
 		return fmt.Sprintf("节点 %s 不就绪或重启时，对象在这台节点上的事件：%s（共 %d 个，含节点自己）；只自动调查节点那一起", g.node, listed, count)
+	}
+	if g.release != nil {
+		return fmt.Sprintf("同一次发布（%s，提交 %s）之后先后出了问题：%s（共 %d 个）；只自动调查代表那一起", g.release.App, g.release.Revision, listed, count)
 	}
 	if g.replicas {
 		return fmt.Sprintf("同一组副本先后出同样的事：%s（共 %d 个）；只自动调查代表那一起", listed, count)

@@ -429,6 +429,7 @@ export const uiJa: UiTranslations = {
       cogroup_condition: "{count} 件の対象が同時にアラート条件「{condition}」を超過（{targets}）",
       cogroup_replicas: "{count} 件の Pod で同じ問題が相次いで発生：{problem}（{targets}）",
       cogroup_node: "ノード {node} が NotReady・再起動：{count} 件のインシデントを 1 グループに（{targets}）",
+      cogroup_release: "同じリリースの {count} 件のサービスで問題：{app}、コミット {revision}（{targets}）",
     } as Record<string, string>,
     titlePlanSuffix: " · プラン（{change} · {target}）",
     errorKinds: {

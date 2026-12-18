@@ -187,6 +187,8 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     grouped_replicas_unknown: "这一起与同一组副本先后出了同样问题的几起归成一组，只自动调查代表那一起",
     grouped_node: "这一起的对象在节点不就绪或重启的那台节点上，与另外 {others} 起归成一组，只自动调查节点那一起",
     grouped_node_unknown: "这一起的对象在节点不就绪或重启的那台节点上，归到节点那一起，只自动调查节点那一起",
+    grouped_release: "这一起与另外 {others} 起是同一次发布带出的，归成一组，只自动调查代表那一起",
+    grouped_release_unknown: "这一起与同一次发布带出的几起归成一组，只自动调查代表那一起",
     budget: "额度用完了，「{role}」没有自动做（{period}的{limit}上限，{time} 恢复；恢复后不会自动补查）",
     same_trigger: "这次{trigger}没有再自动调查：同一种触发 {after}内刚自动调查过（上次在 {time}）",
     linked: "这一起按依赖路径归到了源头下，没有另外自动调查：调查与复盘见源头那一起",

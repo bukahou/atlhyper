@@ -92,3 +92,23 @@ describe("节点组（节点不就绪或重启时出的事）", () => {
     expect(coGroupLines(nodeGroup(false), incidentsJa.coGroup, span).head).toContain("38 件");
   });
 });
+
+describe("同一次发布带出的几起", () => {
+  const release = (representative: boolean): IncidentCoGroup => ({
+    id: "inc-a", representative, size: 7, windowSeconds: 300, kind: "release",
+    release: { origin: "argocd", app: "shop", revision: "abc1234" },
+    members: [member("inc-a", "checkout"), member("inc-b", "gateway")],
+  });
+  it("标题、代表与组员那一句写明是哪一次发布（应用与提交号由后端给）", () => {
+    expect(coGroupTitle(release(true), incidentsZh.coGroup)).toBe("同一次发布带出的几起");
+    expect(coGroupLines(release(true), incidentsZh.coGroup, span).head).toBe("这一组的调查在这里：同一次发布（shop，提交 abc1234）之后 7 个服务先后出了问题，只自动调查、自动起草复盘这一起");
+    expect(coGroupLines(release(false), incidentsZh.coGroup, span).head).toBe("这一起与另外 6 起是同一次发布（shop，提交 abc1234）带出的，调查与复盘见代表那一起：");
+    expect(coGroupLines(release(true), incidentsZh.coGroup, span).aside).toContain("5 分钟之内");
+    expect(coGroupLines(release(false), incidentsJa.coGroup, span).head).toContain("コミット abc1234");
+    expect(listFoldText(release(true), incidentsZh.coGroup)).toBe("同一次发布另有 6 起");
+  });
+  it("时间线里 grouped 那一条按种类写成同一次发布", () => {
+    expect(groupedSkipText({ groupSize: 7, groupIncidentId: "inc-a", groupKind: "release" }, zhIncidentDetail)).toBe("这一起与另外 6 起是同一次发布带出的，归成一组，只自动调查代表那一起");
+    expect(groupedSkipText({ groupIncidentId: "inc-a", groupKind: "release" }, zhIncidentDetail)).toBe("这一起与同一次发布带出的几起归成一组，只自动调查代表那一起");
+  });
+});

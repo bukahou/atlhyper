@@ -35,6 +35,8 @@ type EngineConfig struct {
 	Detectors detector.Gate
 	// NodeReboots 变更记录器比出来的节点重启（节点不就绪或重启当根因）；nil = 只看节点的 Ready 条件
 	NodeReboots NodeReboots
+	// Releases 变更记录里工作负载的发布（同一次发布带出的几起归成一组）；nil = 不按发布归组
+	Releases Releases
 	// TestTools 测试工具名单：来源命中名单前缀的 K8s 事件不记进事件（与 K8s 事件落库同一份）；空 = 都记
 	TestTools testtools.List
 }
@@ -65,6 +67,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		nodeDowns:     nodedown.NewTracker(),
 		crashes:       baseline.NewCrashMemory(),
 		reboots:       cfg.NodeReboots,
+		releases:      cfg.Releases,
 		flushInterval: cfg.FlushInterval,
 	}
 
