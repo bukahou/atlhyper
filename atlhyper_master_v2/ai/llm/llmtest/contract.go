@@ -139,6 +139,9 @@ func checkToolCallWithoutStop(t *testing.T, a Adapter, stop StopWriting) {
 
 // 4d. 阳性对照：只有文字、收尾没有停止原因，照常算说完（这条规则只管带工具调用的回答）
 func checkTextWithoutStop(t *testing.T, a Adapter) {
+	if a.StopReasonIsEndMarker != "" {
+		t.Skip("不适用：" + a.StopReasonIsEndMarker)
+	}
 	reply := Reply{Texts: []string{"都在运行。"}, Finished: true, Usage: llm.Usage{InputTokens: 5, OutputTokens: 4}, Stop: StopOmitted}
 	res, err := readAll(t, a, reply)
 	if err != nil || res.Text != "都在运行。" {

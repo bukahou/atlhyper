@@ -103,4 +103,7 @@ type Adapter struct {
 	// ToolArgsInOnePiece 不为空 = 该厂商线上格式里工具参数总是一次给全（写明依据），
 	// 「参数分多段到达」用例对它不适用，跳过并输出这条原因
 	ToolArgsInOnePiece string
+	// StopReasonIsEndMarker 不为空 = 该厂商的流里停止原因就是收尾标志（没有另外的结束标志，写明依据）：
+	// 没有停止原因就是没收尾、按未完成，「只有文字、收尾没有停止原因照常说完」对它不适用，跳过并输出这条原因
+	StopReasonIsEndMarker string
 }

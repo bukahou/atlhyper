@@ -107,6 +107,13 @@ func (c *Client) readStream(ctx context.Context, iter *genai.GenerateContentResp
 			return
 		}
 
+		// 既没有候选、也没有用量与提示反馈的一个元素不是回答分段：流里的错误对象（{"error": …}）被 SDK 按未知字段丢掉后就是这样
+		if len(resp.Candidates) == 0 && resp.UsageMetadata == nil && resp.PromptFeedback == nil {
+			log.Error("流里有一个不是回答分段的元素")
+			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: lastUsage, Error: fmt.Errorf("%w：流里有一个不是回答分段的元素", llm.ErrStreamMalformed)})
+			return
+		}
+
 		// 记录 usage（每次响应可能包含 usage，取最后一个）。提示数已含缓存的部分；这个 SDK 不单列思考
 		if resp.UsageMetadata != nil {
 			lastUsage = &llm.Usage{
