@@ -96,7 +96,8 @@ func closingFrom(p loopParams) int {
 // runToolLoop 多轮 Tool Calling，轮数不超过 MaxRounds：
 //   - 某轮零 tool call → 视为最终报告收尾
 //   - 例外：第 1 轮零 tool call 且仍有余轮 → 追加取证提示重试一次（至多一次）
-//   - 有交报告的工具时：它调用成功即收尾（同一轮里排在它之后的调用不执行）；参数不合法时把错误交回去，模型改了再交
+//   - 有交报告的工具时：它调用成功即收尾（同一轮里排在它之后的调用不执行）；参数不合法时把错误交回去，模型改了再交。
+//     同一轮里排在它前面的取证执行过了时不收：报告只能用模型交报告时已经看到的结果，下一轮看过再交（收尾的几轮取证不执行，不会遇到）
 //   - 每一轮给的工具清单都一样：中途换清单会让之前各轮的思考块失效（Anthropic 直接 400），也让提示词缓存失效；
 //     收尾的几轮用 ToolChoice 要求只调交报告的工具（没有交报告的工具时最后一轮不许调工具），别的调用回「不再执行」
 //   - 剩余轮次的提示作为一条用户消息跟在工具结果后面（⛔ 不夹在工具结果里：模型会把工具结果里的指令当成数据）
@@ -161,14 +162,21 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 		step := AnalyzeStep{Round: round, Thinking: text}
 		messages = append(messages, llm.Message{Role: "assistant", Content: text, ToolCalls: toolCalls, ProviderTurn: providerTurn})
 
+		fresh := false // 这一轮已经执行过取证：结果模型还没看到
 		for i := range toolCalls {
 			tc := toolCalls[i]
+			isFinish := p.Finish != nil && tc.Name == p.Finish.Name
 			var ran toolOutput
 			var err error
-			if final && (p.Finish == nil || tc.Name != p.Finish.Name) {
+			switch {
+			case final && !isFinish:
 				err = errFinalRound // 收尾的几轮只执行交报告的工具
-			} else {
+			case isFinish && fresh:
+				// 同一轮排在前面的取证结果模型交报告时还没看到：这次不收，结果交给它看过、下一轮再交
+				err = errFinishBeforeSeen
+			default:
 				ran, err = exec(ctx, &tc)
+				fresh = fresh || !isFinish
 			}
 			result := ran.Text
 			isError := err != nil
@@ -186,12 +194,15 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 				issues = toolkit.Issues(err)
 				ran = toolOutput{Access: toolkit.Access{Sensitivity: toolkit.S0Shape}, Keep: toolbase.Retention{Store: true}}
 			}
-			if p.Finish != nil && tc.Name == p.Finish.Name && issues != nil {
+			if isFinish && issues != nil {
 				out.ReportRejections++
 				out.LastReportIssues = issues
 			}
-			step.ToolCalls = append(step.ToolCalls, stepRecord(tc, result, issues, ran))
-			if p.Finish != nil && tc.Name == p.Finish.Name && !isError {
+			if err != errFinishBeforeSeen {
+				// 没收下的那次交报告不进步骤：报告没收到，里面的改动也不算交过；模型照样拿到回执
+				step.ToolCalls = append(step.ToolCalls, stepRecord(tc, result, issues, ran))
+			}
+			if isFinish && !isError {
 				out.Finished = true
 				out.Response = text
 				record(step)
@@ -212,6 +223,9 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 
 // errFinalRound 收尾的几轮里调了交报告以外的工具：不执行，告诉模型
 var errFinalRound = fmt.Errorf("已到收尾，只执行交报告的工具，这个工具不再执行")
+
+// errFinishBeforeSeen 同一轮里先取证、再交报告：取证的结果模型还没看到，这份报告不收（不算退回），看过结果再交
+var errFinishBeforeSeen = fmt.Errorf("这一轮前面的查询结果你交报告时还没看到，这份报告没有收下：看完下面的结果再交（结论不变也要重交）")
 
 // analyzeBudgetHint 一轮工具结果之后的剩余轮次提示；有交报告的工具时只说用它交（与系统提示词一致）。
 // closingNext = 下一轮起进入收尾；closingCount = 收尾共几轮
