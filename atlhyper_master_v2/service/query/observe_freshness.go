@@ -120,6 +120,16 @@ func logsFreshness(at, now time.Time, collectorHealthy, tracesLive bool, usual l
 	if item.Status == model.FreshnessIdle && tracesLive && usual.Learned && now.Sub(at) > usual.MaxGap {
 		item.Status = model.FreshnessSilent
 	}
+	if item.Status == model.FreshnessLive && usual.Learned {
+		// 别的服务还在打日志：按服务看，超过 15 分钟、也超过它自己平时最长的空档没来的，算这个服务的日志可能断了
+		for _, sv := range usual.Services {
+			quiet := now.Sub(sv.LastAt)
+			if sv.Learned && quiet > eventStaleAfter && quiet > sv.MaxGap {
+				item.SilentServices = append(item.SilentServices, model.SilentLogService{
+					Service: sv.Service, LastDataAt: sv.LastAt.UTC().Format(time.RFC3339), UsualGapSeconds: int64(sv.MaxGap / time.Second)})
+			}
+		}
+	}
 	return item
 }
 

@@ -124,6 +124,9 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 			break
 		}
 		item.Kind, item.Risk, item.Actor, item.Target, item.Note = ownerKinds[t.EventType], nil, d.Actor, d.To, d.Note
+		if t.EventType == aiops.TimelineClaimed && d.Accepted {
+			item.Kind = aiops.TimelineItemAccepted
+		}
 	case t.EventType == aiops.TimelineStateChange && strings.Contains(t.Detail, "healthy → warning"):
 		item.Kind = aiops.TimelineItemCreated
 	case t.EventType == aiops.TimelineStateChange && strings.Contains(t.Detail, "→ "+string(aiops.StateIncident)):

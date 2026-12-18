@@ -163,7 +163,7 @@ func TestGetSummary_ServiceErrors(t *testing.T) {
 			mustExec(t, db, `INSERT INTO agg VALUES (500, 45, 30, 400, 25, '2026-11-21 09:00:00')`)
 			canned := map[string]string{
 				logSummaryAggQuery:  `SELECT total, errors, warns, infos, debugs, latest_at FROM agg`,
-				logTopServicesQuery: `SELECT 'checkout', 300`,
+				logTopServicesQuery: `SELECT 'checkout', 300, '2026-11-21 09:00:00'`,
 				logNamespacesQuery:  `SELECT 'shop', 320 UNION ALL SELECT 'jobs', 180`,
 			}
 			if tt.rows != "" {
@@ -212,7 +212,7 @@ func TestGetSummary_LatestAt(t *testing.T) {
 			mustExec(t, db, `INSERT INTO agg VALUES `+c.row)
 			client := &cannedClient{db: db, canned: map[string]string{
 				logSummaryAggQuery:  `SELECT total, errors, warns, infos, debugs, latest_at FROM agg`,
-				logTopServicesQuery: `SELECT 'checkout', 300 WHERE 0`,
+				logTopServicesQuery: `SELECT 'checkout', 300, '2026-11-21 09:00:00' WHERE 0`,
 				logNamespacesQuery:  `SELECT 'shop', 320 WHERE 0`,
 				serviceErrorsQuery:  `SELECT 'checkout', 'shop', '', 42 WHERE 0`,
 			}}

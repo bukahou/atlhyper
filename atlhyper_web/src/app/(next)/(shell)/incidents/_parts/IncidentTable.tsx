@@ -104,7 +104,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
               ) : (
                 <span className="num">{shortDateTime(x.startedAt, now)}</span>
               ),
-            duration: <span className={`num${live ? " hot" : ""}`}>{activeDurationText(x, s.duration, s.table.episodesSum)}</span>,
+            duration: <span className={`num${live ? " hot" : ""}`}>{activeDurationText(x, s.duration, s.table.episodesSum, s.table.endUnknown)}</span>,
             // 条件 / 自带检测开的事件按严重度定级：峰值风险是换算的常数，不当风险画
             risk:
               x.riskBasis === "severity" ? (
@@ -115,7 +115,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
                 </MeterValue>
               ),
             owner: x.owner ? (
-              <span>{x.owner.name || s.owner.someone}</span>
+              <span>{x.owner.awaiting ? fill(s.owner.awaitingShort, { name: x.owner.name || s.owner.someone }) : x.owner.name || s.owner.someone}</span>
             ) : live ? (
               // 进行中没人认领：标红，带上通知发出去多久了
               <span className="hot">{x.waitingSeconds != null ? fill(s.owner.waitingShort, { d: durationLabel(x.waitingSeconds, s.duration) }) : s.owner.none}</span>

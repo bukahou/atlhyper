@@ -23,7 +23,7 @@ import { statusTag, type ResourceTexts } from "./status";
 
 type Props = { clusterId: string; filter: KindFilter };
 const mut = (v: string) => <span className="mut2">{v}</span>;
-const mono = (v: string) => <span className="mono">{v}</span>;
+const mono = (v: string) => <span className="mono clip" title={v || undefined}>{v}</span>;
 const num = (v: number) => <span className="num">{v}</span>;
 const NAME = { key: "name", width: "minmax(150px,1.3fr)" } as const;
 const NS = { key: "namespace", width: "120px" } as const;

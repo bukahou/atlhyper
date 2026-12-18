@@ -21,8 +21,15 @@ export function durationLabel(seconds: number, u: DurationUnits): string {
   return h === 0 ? fill(u.dOnly, { d }) : fill(u.d, { d, h });
 }
 
-/** 实际出问题的时长（后端给的各段相加）；复发过时写明是几段相加，不把中间恢复的时间算进去 */
-export function activeDurationText(x: { activeSeconds: number; episodes: number }, u: DurationUnits, episodesSum: string): string {
+/** 实际出问题的时长（后端给的各段相加）；复发过时写明是几段相加，不把中间恢复的时间算进去。
+ * 失联关闭的（后端给 endUnknown）不知道何时结束：写 endUnknownText，不写数 */
+export function activeDurationText(
+  x: { activeSeconds: number; episodes: number; endUnknown?: boolean },
+  u: DurationUnits,
+  episodesSum: string,
+  endUnknownText: string,
+): string {
+  if (x.endUnknown) return endUnknownText;
   const d = durationLabel(x.activeSeconds, u);
   return x.episodes > 1 ? d + fill(episodesSum, { n: x.episodes }) : d;
 }

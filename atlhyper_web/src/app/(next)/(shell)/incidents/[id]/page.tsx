@@ -37,7 +37,7 @@ import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
 import { IncidentSimilarCard } from "./_parts/IncidentSimilarCard";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
 import { neighborLines } from "@/lib/incident/neighbors";
-import { recurRuleText } from "@/lib/incident/round";
+import { observationText, recurRuleText } from "@/lib/incident/round";
 import { useNow } from "@/ui/hooks/useNow";
 
 export default function IncidentDetailPage() {
@@ -97,6 +97,8 @@ export default function IncidentDetailPage() {
                 {x.actualRecovery.at ? fill(d.actualRecovery, { time: shortDateTime(x.actualRecovery.at, now) }) : d.actualRecoveryUnknown}
               </small>
             )}
+            {/* 恢复观察中：观察期与预计关闭时刻由后端给 */}
+            {x.observation && <small className="mut2" style={{ display: "block" }}>{observationText(x.observation, d, now)}</small>}
             {/* 再出问题算不算同一起：规则与门槛由后端给 */}
             <small className="mut2" style={{ display: "block" }}>{recurRuleText(x, d, t.ui.insight.span)}</small>
           </>

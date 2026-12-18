@@ -112,6 +112,8 @@ export type IncidentTimelineKind =
   /** 其余（旧版本写下的类型），原文在 detail */
   | "note"
   | "claimed"
+  /** 转交给自己的那一起点了「我来处理」（接手） */
+  | "accepted"
   | "handed_off"
   | "released"
   /** 告警条件命中了这起事件的对象，并进来（条件名在 condition，严重度在 severity） */
@@ -212,6 +214,8 @@ export interface IncidentDetailView {
   recurRule: IncidentRecurRule;
   /** 另开一起的门槛（秒） */
   recurWithinSeconds: number;
+  /** 恢复观察中：观察期（秒）、从哪一刻起、预计何时关闭（后端按推进事件时同一条规则给）；不在恢复观察中为 null */
+  observation: { periodSeconds: number; since: string | null; closeAt: string | null } | null;
 }
 
 export type IncidentRecurRule = "reopen" | "same";
@@ -234,5 +238,5 @@ interface IncidentSimilar {
   /** 最长的一起（后端算） */
   maxDurationS: number;
   /** 最近的几起，新的在前 */
-  recent: { id: string; startedAt: string; durationS: number; severity: string; state: string }[];
+  recent: { id: string; startedAt: string; durationS: number; severity: string; state: string; /** 那一起因失联关闭：不知道何时结束，不写时长 */ endUnknown: boolean }[];
 }

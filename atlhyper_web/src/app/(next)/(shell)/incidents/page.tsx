@@ -2,7 +2,7 @@
 
 /**
  * 事件（/incidents）：四个数、最近 7 天每天几起、反复出现的主体、全部事件。
- * 筛选（进行中 / 已恢复 / 没人认领 / 等复盘）由后端做，各筛选的个数随列表一起返回。
+ * 筛选（进行中 / 已结束 / 没人认领 / 等复盘）由后端做，各筛选的个数随列表一起返回。
  * 汇总带设备时区，后端按它切天。
  */
 import { useState } from "react";
@@ -20,6 +20,7 @@ import { Btn, Chip, Dot } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
+import { useRangeLock } from "@/ui/shell/range-lock";
 import { IncidentStats } from "./_parts/IncidentStats";
 import { IncidentTable } from "./_parts/IncidentTable";
 
@@ -30,6 +31,8 @@ export default function IncidentsPage() {
   const { t } = useI18n();
   const s = t.ui.incidents;
   useCrumbs([{ label: s.crumb }]);
+  // 统计是最近 7 天、列表是全部留存的事件：顶栏的时间范围在这里不起作用，禁用并写明
+  useRangeLock(t.ui.shell.rangeLockedIncidents);
   const { clusterId } = useCurrentCluster();
   const [tz] = useState(deviceTimeZone);
   const overview = useQuery(incidentsOverviewQuery(clusterId, tz));

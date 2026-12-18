@@ -5,6 +5,7 @@ export const homeZh = {
   crumb: "总览",
   aitag: "AtlHyper 简报",
   generated: "{time} 生成",
+  dayZone: "「最近 7 天」按 {tz} 时区切天",
   basisLead: "依据",
   basis: { traces: "链路", metrics: "指标", logs: "日志", k8s_events: "K8s 事件" } as Record<string, string>,
   pill: { clearing: "已回落，确认中", incident: "事件进行中 · 已持续 {d}", incidentNoSince: "事件进行中", calm: "一切正常 · 已连续 {d} 没有事件", calmNoSince: "一切正常", watch: "需要留意 · 已连续 {d} 没有事件", watchNoSince: "需要留意", unknown: "读不到事件汇总", unknownNoSince: "读不到事件汇总" },

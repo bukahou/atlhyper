@@ -15,14 +15,22 @@ import (
 // 没复发过的只有一段，时长沿用 durationS（同一个口径：开始 → 进入恢复观察 / 现在），不读时间线
 func ActivityOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline, now time.Time) aiops.IncidentEpisodes {
 	if inc.Recurrence == 0 {
-		return aiops.IncidentEpisodes{LastActiveAt: inc.StartedAt, ActiveSeconds: max(inc.DurationS, 0), Episodes: 1, RoundStartedAt: inc.StartedAt, RoundFirstEpisode: 1}
+		return endUnknown(inc, aiops.IncidentEpisodes{LastActiveAt: inc.StartedAt, ActiveSeconds: max(inc.DurationS, 0), Episodes: 1, RoundStartedAt: inc.StartedAt, RoundFirstEpisode: 1})
 	}
 	segments := SegmentsOf(inc, timeline)
 	round := RoundStart(segments)
 	out := aiops.IncidentEpisodes{LastActiveAt: segments[len(segments)-1].StartedAt, Episodes: len(segments),
 		RoundStartedAt: segments[round].StartedAt, RoundFirstEpisode: round + 1}
 	out.ActiveSeconds = ActiveSecondsOf(segments, now)
-	return out
+	return endUnknown(inc, out)
+}
+
+// endUnknown 失联关闭的事件不知道何时结束：出问题的时长不给数（列表、详情与给模型的同一个判断）
+func endUnknown(inc aiops.Incident, ep aiops.IncidentEpisodes) aiops.IncidentEpisodes {
+	if inc.Recovery().Lost {
+		ep.ActiveSeconds, ep.EndUnknown = 0, true
+	}
+	return ep
 }
 
 // ActiveSecondsOf 几段出问题的时长相加（不含两段之间已恢复的时间）；没记下结束的那段算到 now。
@@ -130,8 +138,8 @@ func (s *Store) withActivity(ctx context.Context, list []*aiops.Incident, now ti
 		if err != nil {
 			// 读不到时间线：时长沿用 durationS（开始 → 最后一次进入恢复观察），段数按复发次数
 			log.Warn("读取事件时间线失败，出问题的时长沿用 durationS", "id", inc.ID, "err", err)
-			inc.IncidentEpisodes = aiops.IncidentEpisodes{LastActiveAt: inc.StartedAt, ActiveSeconds: inc.DurationS, Episodes: inc.Recurrence + 1,
-				RoundStartedAt: inc.StartedAt, RoundFirstEpisode: 1}
+			inc.IncidentEpisodes = endUnknown(*inc, aiops.IncidentEpisodes{LastActiveAt: inc.StartedAt, ActiveSeconds: inc.DurationS, Episodes: inc.Recurrence + 1,
+				RoundStartedAt: inc.StartedAt, RoundFirstEpisode: 1})
 			continue
 		}
 		inc.IncidentEpisodes = ActivityOf(*inc, timeline, now)

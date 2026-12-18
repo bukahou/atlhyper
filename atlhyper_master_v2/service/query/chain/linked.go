@@ -50,8 +50,9 @@ func WithLinked(ctx context.Context, c *model.IncidentChain, detail *aiops.Incid
 	var below []model.ChainLane
 	impacted := append([]aiops.IncidentLinkRef(nil), detail.Impacted...)
 	sort.SliceStable(impacted, func(i, j int) bool {
-		if !impacted[i].StartedAt.Equal(impacted[j].StartedAt) {
-			return impacted[i].StartedAt.Before(impacted[j].StartedAt)
+		ai, aj := linkedMoment(impacted[i]), linkedMoment(impacted[j])
+		if !ai.Equal(aj) {
+			return ai.Before(aj)
 		}
 		return impacted[i].IncidentID < impacted[j].IncidentID
 	})
@@ -62,7 +63,9 @@ func WithLinked(ctx context.Context, c *model.IncidentChain, detail *aiops.Incid
 			break
 		}
 		if lane, ok := incidentLane(ref, model.ChainRoleImpacted, snap, n, index, taken); ok {
-			lane.DelayFromRootSeconds = delaySince(ref.StartedAt, rootAt, hasRoot)
+			if !ref.Onset.IsZero() { // 与源头一环比同一种时刻（信号开始变坏）；那一起取不到信号时不比先后
+				lane.DelayFromRootSeconds = delaySince(ref.Onset, rootAt, hasRoot)
+			}
 			below = append(below, lane)
 		}
 	}
@@ -106,16 +109,59 @@ func incidentLane(ref aiops.IncidentLinkRef, role string, snap *cluster.ClusterS
 		return model.ChainLane{}, false
 	}
 	taken[key] = true
-	started := utc(ref.StartedAt)
+	started := utc(linkedMoment(ref))
+	var onset *int
+	if !ref.Onset.IsZero() {
+		onset = index(ref.Onset)
+	}
 	lane := model.ChainLane{
 		Key: key, Type: typ,
 		Entity: model.ChainEntity{Key: ref.RootCause, Kind: typ, Namespace: ns, Name: name, Environment: envOfKey(ref.RootCause),
 			Present: presentIn(snap, aiops.IncidentMember{EntityType: typ, Namespace: ns, Name: name})},
 		Values: make([]*float64, n), Role: role, Marks: []model.ChainMark{}, Status: "ok", Note: model.ChainNoteLinked,
-		OnsetIndex: index(ref.StartedAt),
+		OnsetIndex: onset,
 		Linked:     &model.ChainLinked{IncidentID: ref.IncidentID, State: string(ref.State), Severity: ref.Severity, StartedAt: &started},
 	}
 	return lane, true
+}
+
+// linkedMoment 另一起事件那一行的「开始」：它的根因实体的信号开始变坏的时刻（与源头一环同一种时刻）；取不到信号时为那一起的开始
+func linkedMoment(ref aiops.IncidentLinkRef) time.Time {
+	if !ref.Onset.IsZero() {
+		return ref.Onset
+	}
+	return ref.StartedAt
+}
+
+// SignalsReader 读一起事件的成员信号（查询层传事件引擎的读法）
+type SignalsReader func(ctx context.Context, incidentID string) ([]aiops.MemberSignal, error)
+
+// WithLinkedOnsets 给源头与受影响的那几起补上 Onset（它们各自根因实体的信号开始变坏的时刻），
+// 故障链上这几行与本事件各环比的就是同一种时刻。返回补过的副本，不改传入的 detail；读不到的那一起留零值
+func WithLinkedOnsets(ctx context.Context, detail *aiops.IncidentDetail, read SignalsReader) *aiops.IncidentDetail {
+	if read == nil || (detail.Root == nil && len(detail.Impacted) == 0) {
+		return detail
+	}
+	cp := *detail
+	onsetOf := func(ref aiops.IncidentLinkRef) time.Time {
+		signals, err := read(ctx, ref.IncidentID)
+		if err != nil {
+			return time.Time{}
+		}
+		at, _ := rootOnset(signals, ref.RootCause)
+		return at
+	}
+	if detail.Root != nil {
+		root := *detail.Root
+		root.Onset = onsetOf(root)
+		cp.Root = &root
+	}
+	cp.Impacted = make([]aiops.IncidentLinkRef, len(detail.Impacted))
+	for i, ref := range detail.Impacted {
+		ref.Onset = onsetOf(ref)
+		cp.Impacted[i] = ref
+	}
+	return &cp
 }
 
 // affectedLane 一个被连带的对象的一行（服务 / 入口 / 域名）；那一行已在链上时不再加

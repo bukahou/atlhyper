@@ -42,10 +42,14 @@ describe("delayLabel", () => {
 
 describe("activeDurationText", () => {
   it("复发过：各段相加的时长，写明几段", () => {
-    expect(activeDurationText({ activeSeconds: (3 * 60 + 23) * 60, episodes: 4 }, u, "（{n} 段相加）")).toBe("3 小时 23 分钟（4 段相加）");
+    expect(activeDurationText({ activeSeconds: (3 * 60 + 23) * 60, episodes: 4 }, u, "（{n} 段相加）", "不知道何时结束")).toBe("3 小时 23 分钟（4 段相加）");
   });
   it("只有一段：只写时长", () => {
-    expect(activeDurationText({ activeSeconds: 580, episodes: 1 }, u, "（{n} 段相加）")).toBe("10 分钟");
+    expect(activeDurationText({ activeSeconds: 580, episodes: 1 }, u, "（{n} 段相加）", "不知道何时结束")).toBe("10 分钟");
+  });
+  it("失联关闭（后端给 endUnknown）：写不知道何时结束，不写数", () => {
+    expect(activeDurationText({ activeSeconds: 0, episodes: 3, endUnknown: true }, u, "（{n} 段相加）", "不知道何时结束")).toBe("不知道何时结束");
+    expect(activeDurationText({ activeSeconds: 600, episodes: 1, endUnknown: false }, u, "（{n} 段相加）", "不知道何时结束")).toBe("10 分钟");
   });
 });
 

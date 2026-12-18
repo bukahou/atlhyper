@@ -94,6 +94,8 @@ kbd{font:500 11px/1 var(--f-mono);color:var(--fg3);border:1px solid var(--line2)
 .c12{grid-column:1/-1} .c9{grid-column:span 9} .c8{grid-column:span 8} .c7{grid-column:span 7} .c6{grid-column:span 6} .c5{grid-column:span 5} .c4{grid-column:span 4} .c3{grid-column:span 3}
 .col{display:flex;flex-direction:column;gap:16px;min-width:0}
 .row{display:flex;align-items:center;gap:10px;min-width:0} .row.wrap{flex-wrap:wrap} .grow{flex:1;min-width:0} .end{margin-left:auto}
+/* 不换行的长串（镜像版本带摘要等）：一格放不下时截断、悬停看全文（元素带 title）；在一段文字里时任意处断行，不把页面撑宽 */
+.clip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .brk{min-width:0;overflow-wrap:anywhere}
 .mut{color:var(--fg2)} .mut2{color:var(--fg3)} .sm{font-size:12.5px} .xs{font-size:11.5px}
 .banner{display:flex;align-items:center;gap:10px;padding:9px 16px;background:var(--warn-bg);border-bottom:1px solid rgba(245,165,36,.3);font-size:13px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .banner .ic{color:var(--warn)} .banner a{margin-left:auto;font-weight:500;border-bottom:1px solid var(--line2);white-space:nowrap;flex-shrink:0} /* 改动：窄屏时按钮文字不逐字折行 */

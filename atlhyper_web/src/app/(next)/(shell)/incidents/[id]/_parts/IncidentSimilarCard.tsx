@@ -36,7 +36,7 @@ export function IncidentSimilarCard({ detail }: { detail: IncidentDetail }) {
             <div key={r.id} className="dep">
               <UiLink href={paths.incident(r.id)} className="mono">{shortDateTime(r.startedAt, now)}</UiLink>
               <span>{sev[r.severity] ?? r.severity}</span>
-              <em>{durationLabel(r.durationS, t.ui.incidents.duration)}</em>
+              <em>{r.endUnknown ? t.ui.incidents.table.endUnknown : durationLabel(r.durationS, t.ui.incidents.duration)}</em>
             </div>
           ))}
         </>

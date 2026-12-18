@@ -111,7 +111,7 @@ func describeActivePeriod(inc *database.AIOpsIncident, timeline []*database.AIOp
 		if inc.ResolvedAt != nil {
 			return active + fmt.Sprintf("\n  当前: 已关闭（%s）", stamp(*inc.ResolvedAt))
 		}
-		return active + fmt.Sprintf("\n  当前: 恢复观察期（距开始 %s；48h 内无复发才关闭）", formatDuration(inc.DurationS))
+		return active + fmt.Sprintf("\n  当前: 恢复观察期（距开始 %s；%s 内无复发才关闭）", formatDuration(inc.DurationS), observationPeriodText(inc))
 	case inRecoveryPhase:
 		return "异常持续: 未记录（时间线中没有恢复时刻）"
 	default:

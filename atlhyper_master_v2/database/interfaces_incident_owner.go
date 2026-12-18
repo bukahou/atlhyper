@@ -10,7 +10,10 @@ type IncidentOwner struct {
 	IncidentID string
 	UserID     int64
 	Name       string
-	ClaimedAt  time.Time
+	// ClaimedAt 认领 / 接手的时刻；Awaiting 时为转交的时刻
+	ClaimedAt time.Time
+	// Awaiting 转交给这个人、对方还没点「我来处理」（已指派，等待接手）
+	Awaiting bool
 }
 
 // IncidentOwnerRepository 事件的处理人

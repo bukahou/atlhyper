@@ -26,7 +26,7 @@ export default function NextHome() {
   const brief = useQuery(overviewBriefQuery(clusterId, tz));
   return (
     <main className="content">
-      <BriefHero query={brief} />
+      <BriefHero query={brief} tz={tz} />
       <KpiCards brief={brief.data} pending={brief.isPending} />
       <HomeServices clusterId={clusterId} />
       <HomeIngress clusterId={clusterId} />

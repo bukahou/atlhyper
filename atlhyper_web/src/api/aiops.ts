@@ -146,7 +146,7 @@ export interface Incident extends IncidentListGrouping {
   /** 处理人（认领 / 转交后）；没人认领为 null。旧版主控不给这个字段 */
   owner?: IncidentOwner | null;
   /** 处理人一栏显示哪种（后端判）：有人认领 / 进行中没人认领 / 没人认领、按方案恢复 / 没人认领就恢复了 */
-  ownerStatus?: "claimed" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed";
+  ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed";
   /** ownerStatus = plan_recovered 时：几份方案达标、哪些人批准的（看不到操作人时为空）、有没有 AtlHyper 自己执行的；其余为 null */
   planRecovery?: { plans: number; approvedBy: string[]; auto: boolean } | null;
   /** 进行中、没人认领时：第一条通知发出去多少秒了；不适用或还没发出过通知为 null。旧版主控不给 */
@@ -198,6 +198,8 @@ export interface Incident extends IncidentListGrouping {
   lastActiveAt: string;
   /** 实际出问题的时长（秒）：开始与每次复发各起一段、风险回落止一段，各段相加（后端算，⛔ 前端不另算） */
   activeSeconds: number;
+  /** 因失联关闭：不知道何时结束（后端给），activeSeconds 为 0，页面写「不知道何时结束」不写时长 */
+  endUnknown: boolean;
   /** 出问题的段数（= 复发次数 + 1） */
   episodes: number;
   /** 这一轮的起点：从最后一段往前，与上一段的恢复相隔不到同一起的门槛的几段算同一轮（后端算）；没复发过为开始时刻 */

@@ -9331,6 +9331,24 @@ components:
                 format: int64
               status:
                 $ref: '#/components/schemas/FreshnessStatus'
+              silentServices:
+                type: array
+                description: 只在日志一项、且日志整体还在来（live）时给：超过 15 分钟、也超过这个服务平时最长的空档没来日志的服务（主控连续看满 24 小时、认识这个服务满 24 小时才判；本来就少打日志的不算）；没有时不给
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [service, lastDataAt, usualGapSeconds]
+                  properties:
+                    service:
+                      type: string
+                    lastDataAt:
+                      type: string
+                      format: date-time
+                      description: 这个服务最新一条日志的时刻
+                    usualGapSeconds:
+                      type: integer
+                      format: int64
+                      description: 最近 24 小时里这个服务日志最长的一次空档（秒）
         collectorHealthy:
           type: boolean
           description: 采集链路是否健康（以拉取式的指标为准）
@@ -9830,7 +9848,7 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps]
       properties:
         id:
           type: string
@@ -9897,7 +9915,10 @@ components:
         activeSeconds:
           type: integer
           format: int64
-          description: 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
+          description: 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）。endUnknown 为 true 时为 0（不给数）
+        endUnknown:
+          type: boolean
+          description: 因失联关闭（closeReason = stale）：关闭时刻不是异常结束的时刻，不知道何时结束；页面写「不知道何时结束」，不写时长
         episodes:
           type: integer
           description: 出问题的段数（= 复发次数 + 1）
@@ -9952,8 +9973,8 @@ components:
           - $ref: '#/components/schemas/AIOpsIncidentCoGroup'
         ownerStatus:
           type: string
-          enum: [claimed, unclaimed, plan_recovered, self_recovered, lost_closed]
-          description: 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复）；没接处理流程时不给
+          enum: [claimed, awaiting, unclaimed, plan_recovered, self_recovered, lost_closed]
+          description: 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复）；没接处理流程时不给
         planRecovery:
           nullable: true
           description: ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null
@@ -10069,10 +10090,29 @@ components:
         suffix:
           type: string
           enum: [no_available_replicas, unavailable_percent]
+    AIOpsIncidentObservation:
+      type: object
+      additionalProperties: false
+      required: [periodSeconds, since, closeAt]
+      properties:
+        periodSeconds:
+          type: integer
+          format: int64
+          description: 恢复观察期（秒）：升级到过「事件中」的、告警条件与自带检测开的 48 小时；风险状态机开的只到过警告的 6 小时
+        since:
+          type: string
+          format: date-time
+          nullable: true
+          description: 进入恢复观察的时刻（时间线记的）；读不到为 null
+        closeAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 预计关闭的时刻 = since + 观察期（期间再出问题就不关；关闭由定时检查做，会晚一个检查周期以内；主控停机过久后告警条件的事件从重启后重新计时，实际关闭会更晚）；since 读不到为 null
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit]
       properties:
         impactsLimit:
           type: integer
@@ -10121,6 +10161,11 @@ components:
         recurWithinSeconds:
           type: integer
           description: 另开一起的门槛：恢复后稳定满这么久（秒）再出问题算新的一起
+        observation:
+          nullable: true
+          description: 恢复观察中：观察期多长、从哪一刻起、预计何时关闭（期间再出问题就不关）；不在恢复观察中为 null
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentObservation'
         previous:
           nullable: true
           description: 这一起接在哪一起后面：同一对象那一起恢复后稳定满 IncidentRecurWithinSeconds 又出问题，另开了这一起；没有为 null
@@ -10160,7 +10205,7 @@ components:
               items:
                 type: object
                 additionalProperties: false
-                required: [id, startedAt, durationS, severity, state]
+                required: [id, startedAt, durationS, severity, state, endUnknown]
                 properties:
                   id:
                     type: string
@@ -10172,6 +10217,9 @@ components:
                     type: string
                   state:
                     type: string
+                  endUnknown:
+                    type: boolean
+                    description: 那一起因失联关闭：不知道何时结束，页面不写时长（durationS 照旧，中位数与最长仍按它算）
         actualRecovery:
           nullable: true
           description: 服务实际恢复（按当前快照）：风险已回落（确认中、恢复观察中或已关闭）时给；还在异常中为 null
@@ -10241,7 +10289,10 @@ components:
         activeSeconds:
           type: integer
           format: int64
-          description: 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
+          description: 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）。endUnknown 为 true 时为 0（不给数）
+        endUnknown:
+          type: boolean
+          description: 因失联关闭（closeReason = stale）：关闭时刻不是异常结束的时刻，不知道何时结束；页面写「不知道何时结束」，不写时长
         episodes:
           type: integer
           description: 出问题的段数（= 复发次数 + 1）
@@ -10293,7 +10344,7 @@ components:
           - $ref: '#/components/schemas/AIOpsIncidentCoGroup'
         ownerStatus:
           type: string
-          enum: [claimed, unclaimed, plan_recovered, self_recovered, lost_closed]
+          enum: [claimed, awaiting, unclaimed, plan_recovered, self_recovered, lost_closed]
           description: 处理人一栏显示哪种；没接处理流程时不给
         planRecovery:
           nullable: true
@@ -10545,7 +10596,7 @@ components:
     AIOpsIncidentOwner:
       type: object
       additionalProperties: false
-      required: [userId, name, claimedAt, mine]
+      required: [userId, name, claimedAt, awaiting, mine]
       properties:
         userId:
           type: integer
@@ -10553,6 +10604,10 @@ components:
           type: string
         claimedAt:
           type: string
+          description: 认领 / 接手的时刻；awaiting 时为转交的时刻
+        awaiting:
+          type: boolean
+          description: 已指派给这个人（别人转交的）、对方还没点「我来处理」：还不算有人接手
         mine:
           type: boolean
           description: 处理人是不是这次请求的人（是的话页面不再给「我来处理」）
@@ -10645,7 +10700,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [created, escalated, severity_raised, risk_cleared, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, investigation_skipped, followed_by, investigation_failed]
+          enum: [created, escalated, severity_raised, risk_cleared, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, accepted, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, investigation_skipped, followed_by, investigation_failed]
         risk:
           type: integer
           nullable: true
@@ -12689,7 +12744,7 @@ components:
           nullable: true
           description: 现在的处理人；放手后为 null
           additionalProperties: false
-          required: [userId, name, claimedAt, mine]
+          required: [userId, name, claimedAt, awaiting, mine]
           properties:
             userId:
               type: integer
@@ -12699,6 +12754,10 @@ components:
             claimedAt:
               type: string
               format: date-time
+              description: 认领 / 接手的时刻；awaiting 时为转交的时刻
+            awaiting:
+              type: boolean
+              description: 转交后对方还没点「我来处理」（已指派，等待接手）
             mine:
               type: boolean
               description: 处理人是不是这次操作的人
@@ -17579,7 +17638,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: linked_root / impacted：那一起的开始；affected：首次被连带；合成的一行为 null
+          description: linked_root / impacted：那一起的根因实体的信号开始变坏的时刻（与本事件各环同一种时刻），取不到信号时为那一起的开始（此时不给起点与先后）；affected：首次被连带；合成的一行为 null
         via:
           type: string
           description: affected：经哪个对象连带上的（实体键）；其余为空串
@@ -20217,6 +20276,7 @@ components:
       - map.trouble
       - map.ok
       - map.calls_failing
+      - map.entries_over_target
       - map.busiest
       - services.none
       - map.none
@@ -20237,6 +20297,7 @@ components:
       - incidents.active
       - incidents.calm
       - incidents.calm_lost
+      - incidents.calm_recovering
       - incidents.quiet_week
       - incidents.mttr
       - incidents.recurring
@@ -20268,6 +20329,7 @@ components:
       - brief.quiet_week
       - brief.recent_incidents
       - brief.recent_incidents_lost
+      - brief.recent_incidents_recovering
       - brief.tightest_node
       - kpi.down
       - kpi.no_data
@@ -20845,6 +20907,19 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LogNamespaceCount'
+        serviceLatest:
+          type: array
+          description: 这 5 分钟里打过日志的各服务最新一条的时间（按服务名，最多 500 个；没有服务名的不在其中）；旧版 Agent 不给
+          items:
+            type: object
+            additionalProperties: false
+            required: [service, latestAt]
+            properties:
+              service:
+                type: string
+              latestAt:
+                type: string
+                format: date-time
     APMTraceSummary:
       type: object
       additionalProperties: false

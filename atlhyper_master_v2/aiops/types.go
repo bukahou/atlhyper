@@ -738,8 +738,10 @@ type CoGroupHold struct {
 type IncidentEpisodes struct {
 	// LastActiveAt 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它排）
 	LastActiveAt time.Time `json:"lastActiveAt"`
-	// ActiveSeconds 各段出问题的时长相加（不含两段之间已恢复的时间）；还在异常中的那段算到现在
+	// ActiveSeconds 各段出问题的时长相加（不含两段之间已恢复的时间）；还在异常中的那段算到现在。EndUnknown 时为 0（不给数）
 	ActiveSeconds int64 `json:"activeSeconds"`
+	// EndUnknown 因失联关闭（ClosedLost）：关闭时刻不是异常结束的时刻，不知道何时结束，出问题的时长不给数
+	EndUnknown bool `json:"endUnknown"`
 	// Episodes 几段（= 复发次数 + 1）
 	Episodes int `json:"episodes"`
 	// RoundStartedAt 这一轮的起点：从最后一段往前，与上一段的恢复相隔不到 model.IncidentRecurWithinSeconds 的几段算同一轮
@@ -765,7 +767,9 @@ type IncidentSegment struct {
 
 // 处理人一栏的状态（Incident.OwnerStatus）
 const (
-	OwnerClaimed       = "claimed"
+	OwnerClaimed = "claimed"
+	// OwnerAwaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）
+	OwnerAwaiting      = "awaiting"
 	OwnerUnclaimed     = "unclaimed"
 	OwnerPlanRecovered = "plan_recovered"
 	OwnerSelfRecovered = "self_recovered"
@@ -782,9 +786,12 @@ type IncidentPlanRecovery struct {
 
 // IncidentOwner 事件的处理人
 type IncidentOwner struct {
-	UserID    int64     `json:"userId"`
-	Name      string    `json:"name"`
+	UserID int64  `json:"userId"`
+	Name   string `json:"name"`
+	// ClaimedAt 认领 / 接手的时刻；Awaiting 时为转交的时刻
 	ClaimedAt time.Time `json:"claimedAt"`
+	// Awaiting 已指派给这个人（别人转交的）、对方还没点「我来处理」：还不算有人接手（页面写「已指派给某人，等待接手」）
+	Awaiting bool `json:"awaiting"`
 	// Mine 处理人是不是这次请求的人（网关按请求填，不存库）
 	Mine bool `json:"mine"`
 }
@@ -861,6 +868,8 @@ type IncidentLinkRef struct {
 	// StartedAt、RootCause 那一起的开始与根因实体（故障链画受影响 / 源头那一行用；不进接口）
 	StartedAt time.Time `json:"-"`
 	RootCause string    `json:"-"`
+	// Onset 那一起的根因实体的信号开始变坏的时刻（与故障链上源头一环同一种时刻；查询层补，取不到为零值，不进接口）
+	Onset time.Time `json:"-"`
 }
 
 // IncidentEntity 受影响实体
@@ -1033,6 +1042,8 @@ type IncidentDetail struct {
 	// RecurWithinSeconds 另开的门槛（model.IncidentRecurWithinSeconds），页面据此写说明
 	RecurRule          string `json:"recurRule"`
 	RecurWithinSeconds int    `json:"recurWithinSeconds"`
+	// Observation 恢复观察中：观察期多长、预计何时关闭（ObservationOf）；不在恢复观察中为 null
+	Observation *IncidentObservation `json:"observation"`
 	// Impacts 被这一起连带、自己没开事件的对象（调用它失败的服务、5xx 的入口、探测失败的域名；记在源头或没有归到别人下面的那一起下，按首次先后）
 	Impacts []IncidentAffected `json:"impacts"`
 	// ImpactsStatus 被连带一栏的情况：ok = 进行期间取到过证据（Impacts 为空就是没有被连带的）；
@@ -1185,6 +1196,7 @@ const (
 	TimelineItemAnomaly          = "anomaly" // 合并后的检测记录
 	TimelineItemNote             = "note"    // 其余（旧版本写下的类型），原文放在 Detail
 	TimelineItemClaimed          = "claimed"
+	TimelineItemAccepted         = "accepted" // 转交给自己的那一起点了「我来处理」（接手）
 	TimelineItemHandedOff        = "handed_off"
 	TimelineItemReleased         = "released"
 	TimelineItemConditionMatched = "condition_matched"
@@ -1208,6 +1220,8 @@ type OwnerChangeDetail struct {
 	Actor string `json:"actor"`          // 谁做的
 	To    string `json:"to,omitempty"`   // 转交给谁
 	Note  string `json:"note,omitempty"` // 转交时的留言
+	// Accepted 认领的是转交给自己、还在等接手的那一起（这一条是接手）
+	Accepted bool `json:"accepted,omitempty"`
 }
 
 // IncidentTimelineItem 时间线的一条展示记录
@@ -1287,6 +1301,8 @@ type IncidentSimilarItem struct {
 	DurationS int64     `json:"durationS"`
 	Severity  string    `json:"severity"`
 	State     string    `json:"state"`
+	// EndUnknown 那一起因失联关闭：不知道何时结束，页面不写时长（durationS 照旧，中位数与最长仍按它算）
+	EndUnknown bool `json:"endUnknown"`
 }
 
 type IncidentPattern struct {

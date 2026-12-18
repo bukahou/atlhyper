@@ -55,6 +55,8 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) *aiops.Incid
 	detail.IncidentEpisodes = ActivityOf(detail.Incident, timeline, time.Now())
 	detail.Segments = SegmentsOf(detail.Incident, timeline)
 	detail.RecurRule, detail.RecurWithinSeconds = detail.Incident.RecurRule(), model.IncidentRecurWithinSeconds
+	recoveredAt, recovered := ActiveWindow(timeline)
+	detail.Observation = aiops.ObservationOf(detail.Incident, recoveredAt, recovered)
 	detail.Evidence = BuildEvidence(signals)
 	detail.Headline = BuildHeadline(detail.Evidence, len(detail.Entities))
 	detail.EvidenceStatus = BuildEvidenceStatus(detail.Evidence, detail.Timeline)

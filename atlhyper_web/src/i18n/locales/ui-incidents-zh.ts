@@ -5,7 +5,7 @@ export const incidentsZh = {
   crumb: "事件",
   title: "事件",
   desc: "系统发现的异常，同一个主体的合并成一起。每起事件一页讲清楚。",
-  filters: { all: "全部", active: "进行中", recovered: "已恢复", unowned: "没人认领", postmortem: "等复盘" },
+  filters: { all: "全部", active: "进行中", recovered: "已结束", unowned: "没人认领", postmortem: "等复盘" },
   stats: {
     active: "进行中",
     activeNone: "没有",
@@ -24,7 +24,7 @@ export const incidentsZh = {
   },
   daily: { title: "最近 7 天", sub: "每天的事件数（按开始时间）", subTz: "每天的事件数（按开始时间，按 {tz} 时区切天）", warning: "其余", critical: "{sev}及以上", empty: "最近 7 天没有事件。" },
   recurring: { title: "反复出现的", sub: "30 天内出事最多的主体", times: "30 天内 {n} 次", empty: "30 天内没有反复出事的主体。" },
-  table: { loaded: "已加载 {n} 起，共 {total} 起", more: "再加载 {n} 起", title: "全部事件", hint: "按最近一次出问题的时间排（复发算新的一次）", incident: "事件", severity: "严重度", started: "开始", duration: "出问题的时长", lastActive: "复发 {n} 次 · 最近 {at}", episodesSum: "（{n} 段相加）", risk: "峰值风险", riskBySeverity: "按严重度定级，不打分", state: "现在", empty: "没有事件。" },
+  table: { loaded: "已加载 {n} 起，共 {total} 起", more: "再加载 {n} 起", title: "全部事件", hint: "全部留存的事件（同一组、归到同一源头下的只占一行），按最近一次出问题的时间排（复发算新的一次）", incident: "事件", severity: "严重度", started: "开始", duration: "出问题的时长", lastActive: "复发 {n} 次 · 最近 {at}", episodesSum: "（{n} 段相加）", endUnknown: "不知道何时结束", risk: "峰值风险", riskBySeverity: "按严重度定级，不打分", state: "现在", empty: "没有事件。" },
   severity: { critical: "严重", high: "高", medium: "中", low: "低" } as Record<string, string>,
   state: { warning: "进行中", incident: "进行中", recovery: "恢复观察中", stable: "已恢复", healthy: "已恢复" } as Record<string, string>,
   /** 还在警告 / 事件中、但风险已回落正在确认（后端给 clearing 时） */
@@ -355,6 +355,8 @@ export const incidentsZh = {
     waiting: "通知发出去 {d} 了",
     waitingShort: "没人认领 · {d}",
     current: "{name} · {time} 起负责",
+    awaiting: "已指派给 {name}（{time} 转交），等待接手",
+    awaitingShort: "{name} · 等待接手",
     someone: "有人",
     someoneElse: "别人",
     claim: "我来处理",
@@ -370,7 +372,7 @@ export const incidentsZh = {
     failed: "操作失败，请稍后重试",
     errors: { plan_state: "事件已经不在进行中", invalid_params: "这个人不能接手事件" } as Record<string, string>,
     column: "处理人",
-    timeline: { claimed: "{actor} 认领了这起事件", handed_off: "{actor} 转交给 {target}", released: "{actor} 放手了" } as Record<string, string>,
+    timeline: { claimed: "{actor} 认领了这起事件", accepted: "{actor} 接手了这起事件", handed_off: "{actor} 转交给 {target}", released: "{actor} 放手了" } as Record<string, string>,
     // 方案的几步（{change} 是改动类型的名字，{object} 是对象的 命名空间/名字）
     planTimeline: {
       plan_approved: "{actor} 批准了方案：{change} · {object}",

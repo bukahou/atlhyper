@@ -521,14 +521,16 @@ var logSummaryAggQuery = `
 		WHERE ` + logSummaryWindow + `
 	`
 
-// logTopServicesQuery 日志量最多的 10 个服务
+// logTopServicesQuery 按服务的日志量与最新一条的时间（同一时间窗、同一次分组），从多到少、同数按名字排，最多 log.MaxLogServices 个：
+// 前 log.MaxTopServices 个是 TopServices，各服务的最新时刻是 ServiceLatest（主控按服务记日志平时最长的空档）。
+// max(Timestamp) 用的是窗口条件本来就读的列，读的行与只数条数时相同
 var logTopServicesQuery = `
-		SELECT ServiceName, count() AS cnt
+		SELECT ServiceName, count() AS cnt, max(Timestamp) AS latest_at
 		FROM otel_logs
 		WHERE ` + logSummaryWindow + `
 		GROUP BY ServiceName
-		ORDER BY cnt DESC
-		LIMIT 10
+		ORDER BY cnt DESC, ServiceName
+		LIMIT ` + strconv.Itoa(log.MaxLogServices) + `
 	`
 
 // maxLogNamespaces 日志概要里按命名空间的条数最多带几个命名空间
@@ -595,7 +597,7 @@ func (r *logRepository) GetSummary(ctx context.Context) (*log.Summary, error) {
 	}
 	summary.ServiceErrors = serviceErrors
 
-	// Top 10 服务
+	// 按服务：日志量最多的几个 + 各服务最新一条的时间
 	rows, err := r.client.Query(ctx, logTopServicesQuery)
 	if err != nil {
 		return nil, fmt.Errorf("日志 Top 服务查询: %w", err)
@@ -604,16 +606,21 @@ func (r *logRepository) GetSummary(ctx context.Context) (*log.Summary, error) {
 
 	skips := newScanSkips("logTopServices")
 	defer skips.report()
+	summary.TopServices = []log.ServiceCount{}
+	summary.ServiceLatest = []log.ServiceLatest{}
 	for rows.Next() {
 		var sc log.ServiceCount
-		if err := rows.Scan(&sc.Service, &sc.Count); err != nil {
+		var latest time.Time
+		if err := rows.Scan(&sc.Service, &sc.Count, &latest); err != nil {
 			skips.add(err)
 			continue
 		}
-		summary.TopServices = append(summary.TopServices, sc)
-	}
-	if summary.TopServices == nil {
-		summary.TopServices = []log.ServiceCount{}
+		if len(summary.TopServices) < log.MaxTopServices {
+			summary.TopServices = append(summary.TopServices, sc)
+		}
+		if sc.Service != "" && latest.Unix() > 0 {
+			summary.ServiceLatest = append(summary.ServiceLatest, log.ServiceLatest{Service: sc.Service, LatestAt: latest.UTC()})
+		}
 	}
 
 	byNamespace, err := r.queryLogNamespaces(ctx)

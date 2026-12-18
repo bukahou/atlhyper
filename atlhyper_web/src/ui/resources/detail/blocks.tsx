@@ -70,7 +70,7 @@ export function ContainerCard({ c, tone = "", extra }: { c: DetailContainer; ton
           <Dot tone={tone} />
           <b>{c.name}</b>
         </span>
-        <span className="num end mono">{c.image}</span>
+        <span className="num end mono clip" title={c.image}>{c.image}</span>
       </div>
       <Kv
         rows={[

@@ -74,7 +74,7 @@ func describeRecurredDurations(inc *database.AIOpsIncident, timeline []*database
 	case inc.ResolvedAt != nil:
 		fmt.Fprintf(&b, "\n  当前: 已关闭（%s）", stamp(*inc.ResolvedAt))
 	default:
-		fmt.Fprintf(&b, "\n  当前: 恢复观察期（距开始 %s；48h 内无复发才关闭）", formatDuration(inc.DurationS))
+		fmt.Fprintf(&b, "\n  当前: 恢复观察期（距开始 %s；%s 内无复发才关闭）", formatDuration(inc.DurationS), observationPeriodText(inc))
 	}
 	return b.String()
 }
@@ -98,4 +98,9 @@ func segmentsOf(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentT
 func roundStart(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) time.Time {
 	segments := segmentsOf(inc, timeline)
 	return segments[incident.RoundStart(segments)].StartedAt
+}
+
+// observationPeriodText 这起事件的恢复观察期（与推进事件时同一条规则：aiops.ObservationPeriodOf）
+func observationPeriodText(inc *database.AIOpsIncident) string {
+	return fmt.Sprintf("%dh", int(aiops.ObservationPeriodOf(inc.Source, inc.EscalatedAt != nil)/time.Hour))
 }

@@ -92,7 +92,7 @@ function HeroP95({ brief }: { brief: OverviewBrief }) {
   );
 }
 
-export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
+export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>; tz: string }) {
   const { t } = useI18n();
   const h = t.ui.home;
   const text = usePhraseText();
@@ -135,6 +135,8 @@ export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
           <span>
             {fill(h.generated, { time: shortDateTime(b.generatedAt, now) })}
             {b.basis.length > 0 && ` · ${h.basisLead} ${b.basis.map((x) => h.basis[x] ?? x).join("、")}`}
+            {/* 「最近 7 天」按取简报时带的设备时区切天（后端按它算） */}
+            {` · ${fill(h.dayZone, { tz })}`}
           </span>
         </div>
         <Pill tone={TONE[b.tone]} pulse={incident}>
