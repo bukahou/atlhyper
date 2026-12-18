@@ -41,6 +41,8 @@ type backgroundTrigger struct {
 	seen         map[autoDedupKey]time.Time
 	blockedNoted map[autoDedupKey]time.Time
 	skipNoted    map[skipNoteKey]time.Time
+	// opened 排上了的开立（按事件）：同一步紧接着的升级不再另排（见 submitTransition）
+	opened map[string]triggerEvent
 
 	// now 去重用的时钟；nil = time.Now（测试换成模拟的时钟）
 	now func() time.Time
@@ -115,6 +117,8 @@ type triggerEvent struct {
 	FromSeverity string
 	// WeakOpening TriggerIncidentCreated：开立时只有一个弱信号撑着（aiops.IncidentTransition.WeakOpening），这次不自动调查
 	WeakOpening bool
+	// At 这次变化的时刻（开立即升级的两次变化时刻相同，见 submitTransition）；不从事件变化来的为零
+	At time.Time
 }
 
 // newBackgroundTrigger 创建后台触发器
