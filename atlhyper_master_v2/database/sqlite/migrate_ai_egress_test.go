@@ -10,6 +10,7 @@ import (
 
 // 第 45 版：ai_messages 加出口遮挡与收窄的计数两列。已有的行为空串；空库与第 44 版的已有库都能写进、读回
 func TestMigrate_AIMessageEgress(t *testing.T) {
+	t.Parallel()
 	existing := upTo(t, 44)
 	execAll(t, existing,
 		`INSERT INTO ai_conversations (id, user_id, cluster_id, title, created_at, updated_at) VALUES (1, 7, 'c1', 't', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`,

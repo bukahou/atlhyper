@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -12,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 )
 
 var errReadFailed = errors.New("读库失败")
@@ -59,11 +59,7 @@ type restoreFixture struct {
 
 func newRestoreFixture(t *testing.T) *restoreFixture {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	f := &restoreFixture{db: db, clock: time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)}
 

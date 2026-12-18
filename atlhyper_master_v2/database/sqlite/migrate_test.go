@@ -57,6 +57,7 @@ func scalar(t *testing.T, db *sql.DB, query string, args ...any) string {
 
 // 空库：建全部表、版本到最新、种子补齐
 func TestMigrate_FreshDatabase(t *testing.T) {
+	t.Parallel()
 	db := openTestDB(t)
 	if err := migrate(db); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -70,10 +71,14 @@ func TestMigrate_FreshDatabase(t *testing.T) {
 	if n := scalar(t, db, "SELECT COUNT(*) FROM ai_role_budget"); n != "3" {
 		t.Errorf("默认角色预算应有 3 条，实际 %s", n)
 	}
+	if n := scalar(t, db, "SELECT COUNT(*) FROM incident_owner_versions"); n != "0" {
+		t.Errorf("处理人版本表（第 74 版）应建好且为空，实际 %s", n)
+	}
 }
 
 // 引入迁移工具之前就存在的库（有表、没有版本表）：不清库，接管为第 1 版后继续迁移
 func TestMigrate_AdoptsExistingDatabase(t *testing.T) {
+	t.Parallel()
 	db := openTestDB(t)
 	ctx := context.Background()
 
@@ -130,10 +135,14 @@ func TestMigrate_AdoptsExistingDatabase(t *testing.T) {
 	if n := scalar(t, db, "SELECT COUNT(*) FROM slo_targets WHERE host LIKE '%@entrypoint%'"); n != "0" {
 		t.Error("entrypoint 级的 SLO 目标应被清理")
 	}
+	if n := scalar(t, db, "SELECT COUNT(*) FROM incident_owner_versions"); n != "0" {
+		t.Errorf("处理人版本表（第 74 版）应建好且为空，实际 %s", n)
+	}
 }
 
 // 重复执行：不报错、版本不变、数据不变
 func TestMigrate_Idempotent(t *testing.T) {
+	t.Parallel()
 	db := openTestDB(t)
 	for i := 0; i < 2; i++ {
 		if err := migrate(db); err != nil {
@@ -147,6 +156,7 @@ func TestMigrate_Idempotent(t *testing.T) {
 
 // 部署器删除后它的两张表不再有读写方：已有库升级时连同旧数据删掉，新库里也没有
 func TestMigrate_DropsDeployerTables(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tableExists := func(db *sql.DB, name string) bool {
 		return scalar(t, db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", name) == "1"
@@ -231,6 +241,7 @@ func assertServiceAccountSchema(t *testing.T, db *sql.DB) {
 
 // 新库：建号不写种类时为 human；种类只能是 human 或 service；令牌哈希唯一
 func TestMigrate_ServiceAccounts_FreshDatabase(t *testing.T) {
+	t.Parallel()
 	db := openTestDB(t)
 	if err := migrate(db); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -261,6 +272,7 @@ func TestMigrate_ServiceAccounts_FreshDatabase(t *testing.T) {
 
 // 上一版本（第 5 版）的已有库：已有用户都成为 human，数据不变
 func TestMigrate_ServiceAccounts_ExistingV5Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -289,6 +301,7 @@ func TestMigrate_ServiceAccounts_ExistingV5Database(t *testing.T) {
 
 // 回退到第 5 版：服务账号连同令牌删除，kind 列去掉，人的账号保留
 func TestMigrate_ServiceAccounts_Down(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -336,6 +349,7 @@ func TestReadSchemaVersion_IsLatestMigration(t *testing.T) {
 
 // 第 24 版：同一对象同时只能有一个方案在执行 / 观察 / 改回去（数据库兜底并发批准）；在第 23 版、已有方案的库上升级
 func TestMigrate_PlanInflightUnique_ExistingV23Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -371,6 +385,7 @@ func TestMigrate_PlanInflightUnique_ExistingV23Database(t *testing.T) {
 
 // 第 25 版：已有的送达记录升级后事件编号与失败类别为空串，新列可写
 func TestMigrate_NotifyDeliveryLinks_ExistingV24Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -401,6 +416,7 @@ func TestMigrate_NotifyDeliveryLinks_ExistingV24Database(t *testing.T) {
 
 // 第 26 版：已有的审计记录升级后对象为空串
 func TestMigrate_AuditTarget_ExistingV25Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -425,6 +441,7 @@ func TestMigrate_AuditTarget_ExistingV25Database(t *testing.T) {
 
 // 第 27 版：已有的库升级后有刷新进度表，可写可读
 func TestMigrate_ErrorGroupProgress_ExistingV26Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -444,6 +461,7 @@ func TestMigrate_ErrorGroupProgress_ExistingV26Database(t *testing.T) {
 
 // 第 29 版删掉 ai_settings：上一版本的已有库（表里有一行）升级后表不在，新库里也没有
 func TestMigrate_DropsAISettings(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tableExists := func(db *sql.DB) bool {
 		return scalar(t, db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'ai_settings'") == "1"
@@ -476,6 +494,7 @@ func TestMigrate_DropsAISettings(t *testing.T) {
 
 // 第 31 版：链路服务名与 Deployment 的对应表。空库与第 30 版的已有库（带别的数据）升级后都能写能读，已有数据不动
 func TestMigrate_TracedServiceWorkloads(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	existing := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
@@ -517,6 +536,7 @@ func TestMigrate_TracedServiceWorkloads(t *testing.T) {
 
 // 第 32 版：分析报告记下谁发起、带了什么说明。第 31 版的已有库（有一份旧报告）升级后旧报告两项为空串，新旧库都能写能读
 func TestMigrate_AIReportRequester(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	existing := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
@@ -553,6 +573,7 @@ func TestMigrate_AIReportRequester(t *testing.T) {
 
 // 第 33 版：方案记下条件的说明（为什么这次不判服务指标）。第 32 版的已有库（有一个方案）升级后为空串，新旧库都能写能读
 func TestMigrate_ActionPlanCriteriaNote(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	existing := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
@@ -589,6 +610,7 @@ func TestMigrate_ActionPlanCriteriaNote(t *testing.T) {
 
 // 改版前执行过的方案：批准、执行完成与结果补进挂的事件的时间线（与方案模块写的同一种类型与详情）；不挂事件的、滚动完成那一步、作废与只要方案的不补
 func TestMigrate_PlanStepsIntoIncidentTimeline(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	existing := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
@@ -656,6 +678,7 @@ func TestMigrate_PlanStepsIntoIncidentTimeline(t *testing.T) {
 // 第 35 版：清掉服务 P99 的基线（此前每轮都学，请求很少的窗口里只有极快的健康检查，平时的范围被压到远低于真实请求），
 // 让它按「请求够数的窗口才学」重新学；同一服务的其他指标、别的实体不动。第 34 版的已有库升级，空库照常
 func TestMigrate_ClearsServiceP99Baselines(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	existing := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
@@ -691,6 +714,7 @@ func TestMigrate_ClearsServiceP99Baselines(t *testing.T) {
 // 第 36 版：事件与判断进度记下开立它的自带检测（哪一项、哪个域名）；还在持续的探测告警就地结束（不发恢复通知），别的告警不动。
 // 第 35 版的已有库升级后旧行两列为空串，新旧库都能写能读
 func TestMigrate_IncidentDetector(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	existing := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
@@ -752,6 +776,7 @@ func TestMigrate_IncidentDetector(t *testing.T) {
 
 // 第 37 版：方案记下规则建的理由（reason_json），剖析按要求者查有索引。第 36 版的已有库升级后旧方案为空串，新旧库都能写能读
 func TestMigrate_PlanReasonProfileRequester(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	existing := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
@@ -791,6 +816,7 @@ func TestMigrate_PlanReasonProfileRequester(t *testing.T) {
 
 // 第 44 版：已有的设置修改按请求体补上集群；告警条件的删除按同一条件更早的记录补；请求体不是 JSON 的不报错、留空
 func TestMigrate_AuditCluster_ExistingV43Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -841,6 +867,7 @@ func TestMigrate_AuditCluster_ExistingV43Database(t *testing.T) {
 
 // 第 46 版：送达记录存发出去的消息；已有的行升级后为空串（没有存正文）
 func TestMigrate_NotifyDeliveryMessage_ExistingV45Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -864,6 +891,7 @@ func TestMigrate_NotifyDeliveryMessage_ExistingV45Database(t *testing.T) {
 
 // 第 47 版：错误种类记下分法版本；已有的行升级后为 0（按旧分法记的），之后按新版本再出现时更新上来
 func TestMigrate_ErrorGroupScheme_ExistingV46Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -887,6 +915,7 @@ func TestMigrate_ErrorGroupScheme_ExistingV46Database(t *testing.T) {
 
 // 第 48 版：作业跑完的旧记录（来源记成认不出或没记）改成 none —— 作业的开始与结束不写「谁改的」
 func TestMigrate_JobRunOrigin_ExistingV47Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -913,6 +942,7 @@ func TestMigrate_JobRunOrigin_ExistingV47Database(t *testing.T) {
 
 // 第 49 版：网页登录的会话与刷新令牌两张表；已有的库（第 48 版，有用户）升级后表在、外键随用户删除生效
 func TestMigrate_AuthSessions_ExistingV48Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -945,6 +975,7 @@ func TestMigrate_AuthSessions_ExistingV48Database(t *testing.T) {
 // 第 50 版：记来源之前的变更（origin 为空串）按当时就有的依据补上来源 —— 与现在列表的显示、筛选是同一套判法：
 // HPA 调的扩缩容 → hpa，定时任务起 Job → schedule，Job 跑完 → none，其余 → unknown；已有来源的不动；详情不是 JSON 的也不出错
 func TestMigrate_ChangeLegacyOrigin_ExistingV49Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -984,6 +1015,7 @@ func TestMigrate_ChangeLegacyOrigin_ExistingV49Database(t *testing.T) {
 
 // 第 51 版：错误种类记下状态码与方法；已有的行为 0 / 空串
 func TestMigrate_ErrorGroupStatus_ExistingV50Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1007,6 +1039,7 @@ func TestMigrate_ErrorGroupStatus_ExistingV50Database(t *testing.T) {
 
 // 第 52 版：已有的调查报告升级后「调查时的严重度与成员数」为空串与 0（不知道），新报告能写能读
 func TestMigrate_AIReportIncidentShape_ExistingV51Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1032,6 +1065,7 @@ func TestMigrate_AIReportIncidentShape_ExistingV51Database(t *testing.T) {
 
 // 第 53 版：已有的策略行取反复合并的出厂值，已有的告警次数为 0、三个时刻为空
 func TestMigrate_NotifyReoccur_ExistingV52Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1061,6 +1095,7 @@ func TestMigrate_NotifyReoccur_ExistingV52Database(t *testing.T) {
 
 // 第 54 版：送达记录加「这一轮反复的第几次」，已有的记录为 0（读出来是「没有这个数」）；空库也迁得上去
 func TestMigrate_DeliveryReoccurrences_ExistingV53Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1093,6 +1128,7 @@ func TestMigrate_DeliveryReoccurrences_ExistingV53Database(t *testing.T) {
 
 // 第 54 版的库迁上来：已有的事件没有前一起（空串）；空库迁到最新后新列可写、可按它反查后一起
 func TestMigrate_IncidentPrevious_ExistingV54Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1128,6 +1164,7 @@ func TestMigrate_IncidentPrevious_ExistingV54Database(t *testing.T) {
 
 // 第 56 版：入口路径上的共用组件（按集群的一张清单）；在第 55 版的已有库上升级，空库直接建
 func TestMigrate_EntryComponents_ExistingV55Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1163,6 +1200,7 @@ func TestMigrate_EntryComponents_ExistingV55Database(t *testing.T) {
 
 // 第 57 版：事件记下属于哪一组（同一时刻一起出问题的）；在第 56 版的已有库上升级，已有的事件不在任何组里
 func TestMigrate_IncidentCoGroup_ExistingV56Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1198,6 +1236,7 @@ func TestMigrate_IncidentCoGroup_ExistingV56Database(t *testing.T) {
 
 // 第 58 版：事件记下按副本归组的规则（重启后照样归组）；在第 57 版的已有库上升级，已有的事件为空串
 func TestMigrate_IncidentCoGroupRule_ExistingV57Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1236,6 +1275,7 @@ func TestMigrate_IncidentCoGroupRule_ExistingV57Database(t *testing.T) {
 
 // 第 59 版：已经软删除的模型服务清空 API Key；没删的不动。上一版本的已有库升级，空库照常
 func TestMigrate_DeletedProviderKeysCleared_ExistingV58Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1277,6 +1317,7 @@ func TestMigrate_DeletedProviderKeysCleared_ExistingV58Database(t *testing.T) {
 
 // 第 60 版：角色预算加读缓存的日 / 月用量（已有行为 0，输入用量不动）。上一版本的已有库升级，空库照常
 func TestMigrate_BudgetCacheRead_ExistingV59Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1310,6 +1351,7 @@ func TestMigrate_BudgetCacheRead_ExistingV59Database(t *testing.T) {
 
 // 第 61 版：节点上次见到的开机编号与内核版本（判重启用）。上一版本的已有库升级后是空表；空库可写可读
 func TestMigrate_NodeBoots_ExistingV60Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1345,6 +1387,7 @@ func TestMigrate_NodeBoots_ExistingV60Database(t *testing.T) {
 
 // 第 62 版：已有的时间线与证据行升级后给模型的原文为空串（读的一方退回原文），新列可写
 func TestMigrate_IncidentModelDetail_ExistingV61Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1380,6 +1423,7 @@ func TestMigrate_IncidentModelDetail_ExistingV61Database(t *testing.T) {
 // 第 63 版：删掉把镜像 ID 与镜像引用比成不一致的就地改动记录（from 为空、to 是镜像 ID、模板是引用）；
 // 前后都是镜像 ID 的、两边都是引用的、别的种类都留着。空库照常迁
 func TestMigrate_PodImageIDVsRefCleared_ExistingV62Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	empty := openTestDB(t)
 	if err := migrate(empty); err != nil {
@@ -1418,6 +1462,7 @@ func TestMigrate_PodImageIDVsRefCleared_ExistingV62Database(t *testing.T) {
 
 // 第 66 版：已有的错误种类升级后环境、旧指纹为空串（它自己的指纹就是旧指纹），新列可写；空库照样建出来
 func TestMigrate_ErrorGroupsEnv_ExistingV65Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1461,6 +1506,7 @@ func TestMigrate_ErrorGroupsEnv_ExistingV65Database(t *testing.T) {
 // 第 67 版：链路服务与 Deployment 的对应按环境分、带 K8s 命名空间（主键加环境，重建表），另记见过的服务环境。
 // 第 66 版的已有库：已有的行环境与 K8s 命名空间为空串、其余不变；同名服务两个环境各一行；空库同样
 func TestMigrate_TracedWorkloadsEnv_ExistingV66Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
@@ -1505,6 +1551,7 @@ func TestMigrate_TracedWorkloadsEnv_ExistingV66Database(t *testing.T) {
 // 第 69 版：错误分组加 split_from（按日志里的异常类型分出来的一种，拆之前是哪一种）。
 // 第 68 版的已有库：已有的行为空串、其余不变（指纹、已知照旧）；空库同样有这一列
 func TestMigrate_ErrorGroupsSplitFrom_ExistingV68Database(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)

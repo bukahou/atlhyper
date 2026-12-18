@@ -145,6 +145,8 @@ export interface Incident extends IncidentListGrouping {
   id: string;
   /** 处理人（认领 / 转交后）；没人认领为 null。旧版主控不给这个字段 */
   owner?: IncidentOwner | null;
+  /** 处理人版本（后端给）：认领 / 转交 / 放手时原样带回去，期间别人改过处理人时后端回 409 owner_changed。旧版主控不给 */
+  ownerVersion?: number;
   /** 处理人一栏显示哪种（后端判）：有人认领 / 进行中没人认领 / 没人认领、按方案恢复 / 没人认领就恢复了 */
   ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed";
   /** ownerStatus = plan_recovered 时：几份方案达标、哪些人批准的（看不到操作人时为空）、有没有 AtlHyper 自己执行的；其余为 null */
@@ -422,16 +424,17 @@ export async function getIncidentInvestigation(id: string, signal?: AbortSignal)
 export type IncidentOwner = import("@/types/api.gen").components["schemas"]["OwnerReply"]["owner"] & {};
 export type Assignee = import("@/types/api.gen").components["schemas"]["AssigneeList"]["users"][number];
 
-export async function claimIncident(id: string): Promise<IncidentOwner | null> {
-  return (await post<{ owner: IncidentOwner | null }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/claim`, {})).data.owner;
+/** ownerVersion：页面看到的处理人版本（事件的 ownerVersion） */
+export async function claimIncident(id: string, ownerVersion: number): Promise<IncidentOwner | null> {
+  return (await post<{ owner: IncidentOwner | null }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/claim`, { ownerVersion })).data.owner;
 }
 
-export async function handoffIncident(id: string, toUserId: number, note: string): Promise<IncidentOwner | null> {
-  return (await post<{ owner: IncidentOwner | null }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/handoff`, { toUserId, note })).data.owner;
+export async function handoffIncident(id: string, toUserId: number, note: string, ownerVersion: number): Promise<IncidentOwner | null> {
+  return (await post<{ owner: IncidentOwner | null }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/handoff`, { toUserId, note, ownerVersion })).data.owner;
 }
 
-export async function releaseIncident(id: string): Promise<void> {
-  await post(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/release`, {});
+export async function releaseIncident(id: string, ownerVersion: number): Promise<void> {
+  await post(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/release`, { ownerVersion });
 }
 
 export async function listAssignable(signal?: AbortSignal): Promise<Assignee[]> {

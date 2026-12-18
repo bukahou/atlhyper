@@ -3,7 +3,6 @@ package alertcond
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/model"
 	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
@@ -164,11 +164,7 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	h := &harness{sink: &fakeSink{}, snaps: &fakeSnaps{snap: snapWith(1)}, clock: time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC), db: db}
 	h.svc = NewConditionService(db.AlertConditions, h.sink, h.snaps)

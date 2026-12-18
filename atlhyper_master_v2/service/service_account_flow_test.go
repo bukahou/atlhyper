@@ -3,7 +3,6 @@ package service_test
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/atlhyper_master_v2/service/operations"
@@ -23,11 +23,7 @@ import (
 // 关注的是各层接起来之后的行为：管理接口签发的令牌，校验器经统一 Service 认得出；改动立即生效。
 func TestServiceAccountFlow(t *testing.T) {
 	ctx := context.Background()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "master.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 
 	q := query.NewQueryService(query.QueryServiceDeps{
@@ -125,11 +121,7 @@ func TestServiceAccountFlow(t *testing.T) {
 // 人的账号即使有令牌行也通不过校验：令牌只属于服务账号
 func TestServiceAccountFlow_HumanCannotUseAPIToken(t *testing.T) {
 	ctx := context.Background()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "master.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: db.User, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken})
 	svc := service.NewService(q, nil, nil, nil, nil, nil, nil, nil, operations.NewServiceAccountService(db.ServiceAccount, db.APIToken))

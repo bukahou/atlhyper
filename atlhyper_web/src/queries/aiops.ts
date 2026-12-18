@@ -5,7 +5,8 @@
  * 集群由调用方用 useCurrentCluster 得到；没有选定集群时不启用。
  * AI 报告与深度分析在 aiops-ai.ts。
  */
-import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getLaneEvidence, getIncidentInvestigation, claimIncident, handoffIncident, releaseIncident, listAssignable, getIncidentPage, type IncidentListParams, getIncidentStats } from "@/api/aiops";
 import { aiopsKeys } from "./keys";
 import { isSameFilterOtherPage } from "./previous-data";
@@ -109,22 +110,27 @@ export function assignableQuery(enabled: boolean) {
   });
 }
 
-/** 认领 / 转交 / 放手：成功后重取这起事件的详情与事件列表（处理人与时间线都变了） */
+/** 认领 / 转交 / 放手（带页面看到的处理人版本）：成功后重取这起事件的详情与事件列表（处理人与时间线都变了）；
+ *  后端回冲突（处理人已变、事件已不在进行中）时同样重取，页面换成最新的处理人 */
 export function incidentOwnerMutation(incidentId: string) {
+  const refresh = (client: QueryClient) => {
+    void client.invalidateQueries({ queryKey: aiopsKeys.incidentDetail(incidentId) });
+    void client.invalidateQueries({ queryKey: ["aiops", "incident-page"] });
+  };
   return mutationOptions({
-    mutationFn: (action: { kind: "claim" } | { kind: "release" } | { kind: "handoff"; toUserId: number; note: string }) => {
+    mutationFn: (action: ({ kind: "claim" } | { kind: "release" } | { kind: "handoff"; toUserId: number; note: string }) & { ownerVersion: number }) => {
       switch (action.kind) {
         case "claim":
-          return claimIncident(incidentId);
+          return claimIncident(incidentId, action.ownerVersion);
         case "release":
-          return releaseIncident(incidentId).then(() => null);
+          return releaseIncident(incidentId, action.ownerVersion).then(() => null);
         case "handoff":
-          return handoffIncident(incidentId, action.toUserId, action.note);
+          return handoffIncident(incidentId, action.toUserId, action.note, action.ownerVersion);
       }
     },
-    onSuccess: (_owner, _action, _r, context) => {
-      void context.client.invalidateQueries({ queryKey: aiopsKeys.incidentDetail(incidentId) });
-      void context.client.invalidateQueries({ queryKey: ["aiops", "incident-page"] });
+    onSuccess: (_owner, _action, _r, context) => refresh(context.client),
+    onError: (e, _action, _r, context) => {
+      if (isAxiosError(e) && e.response?.status === 409) refresh(context.client);
     },
   });
 }

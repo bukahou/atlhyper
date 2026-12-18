@@ -31,6 +31,16 @@ func ownerOf(t *testing.T, db *database.DB, incidentID string) *database.Inciden
 	return o
 }
 
+// seenNow 页面上此刻看到的处理人版本
+func seenNow(t *testing.T, db *database.DB, incidentID string) int64 {
+	t.Helper()
+	v, err := db.IncidentOwners.Versions(context.Background(), []string{incidentID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v[incidentID]
+}
+
 func timelineCount(t *testing.T, db *database.DB, incidentID string) int {
 	t.Helper()
 	items, err := db.AIOpsIncident.GetTimeline(context.Background(), incidentID)
@@ -51,7 +61,7 @@ func TestFlow_OwnerChangeAndTimelineAreAtomic(t *testing.T) {
 
 	// 认领：没人认领的事件，时间线写不进去 → 失败、仍没人认领
 	restore := breakTimeline(t, db)
-	if _, err := s.Claim(ctx, "inc-live", alice); err == nil {
+	if _, err := s.Claim(ctx, "inc-live", alice, seenNow(t, db, "inc-live")); err == nil {
 		t.Fatal("时间线写不进去时认领应失败")
 	}
 	if o := ownerOf(t, db, "inc-live"); o != nil {
@@ -60,20 +70,20 @@ func TestFlow_OwnerChangeAndTimelineAreAtomic(t *testing.T) {
 	restore()
 
 	// 正常认领（对照）
-	if _, err := s.Claim(ctx, "inc-live", alice); err != nil {
+	if _, err := s.Claim(ctx, "inc-live", alice, seenNow(t, db, "inc-live")); err != nil {
 		t.Fatal(err)
 	}
 
 	// 转交：失败后处理人仍是 alice
 	restore = breakTimeline(t, db)
-	if _, err := s.Handoff(ctx, "inc-live", alice, bob, "交给你"); err == nil {
+	if _, err := s.Handoff(ctx, "inc-live", alice, bob, "交给你", seenNow(t, db, "inc-live")); err == nil {
 		t.Fatal("时间线写不进去时转交应失败")
 	}
 	if o := ownerOf(t, db, "inc-live"); o == nil || o.UserID != alice {
 		t.Errorf("转交失败后处理人应仍是 alice：%+v", o)
 	}
 	// 放手：失败后处理人仍是 alice
-	if err := s.Release(ctx, "inc-live", alice); err == nil {
+	if err := s.Release(ctx, "inc-live", alice, seenNow(t, db, "inc-live")); err == nil {
 		t.Fatal("时间线写不进去时放手应失败")
 	}
 	if o := ownerOf(t, db, "inc-live"); o == nil || o.UserID != alice {
@@ -89,13 +99,13 @@ func TestFlow_OwnerChangeAndTimelineAreAtomic(t *testing.T) {
 	}
 
 	// 对照：正常转交、放手照旧
-	if _, err := s.Handoff(ctx, "inc-live", alice, bob, "交给你"); err != nil {
+	if _, err := s.Handoff(ctx, "inc-live", alice, bob, "交给你", seenNow(t, db, "inc-live")); err != nil {
 		t.Fatal(err)
 	}
 	if o := ownerOf(t, db, "inc-live"); o == nil || o.UserID != bob {
 		t.Errorf("转交后是 bob：%+v", o)
 	}
-	if err := s.Release(ctx, "inc-live", bob); err != nil {
+	if err := s.Release(ctx, "inc-live", bob, seenNow(t, db, "inc-live")); err != nil {
 		t.Fatal(err)
 	}
 	if o := ownerOf(t, db, "inc-live"); o != nil {

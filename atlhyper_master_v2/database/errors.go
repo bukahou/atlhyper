@@ -37,4 +37,9 @@ var (
 	ErrNotifyEncryptionUnavailable = errors.New("未配置加密密钥，无法保存接收人配置")
 	// ErrEncryptionUnavailable 没有加密器，敏感字段（如模型服务的 API Key）无法落库
 	ErrEncryptionUnavailable = errors.New("未配置加密密钥，无法保存敏感字段")
+
+	// ErrRecurrenceNotApplied 复发没有写：事件不存在或已关闭（迟到的复发不重开已关闭的事件）
+	ErrRecurrenceNotApplied = errors.New("复发没有写：事件不存在或已关闭")
+	// ErrRecurrenceTimelineNotWritten 复发的时间线那一条没有写进去（影响 0 行）
+	ErrRecurrenceTimelineNotWritten = errors.New("复发的时间线没有写进去")
 )

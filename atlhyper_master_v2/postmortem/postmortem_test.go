@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -82,14 +82,10 @@ func detail(state aiops.EntityState, sev string) *aiops.IncidentDetail {
 
 func newService(t *testing.T, d *aiops.IncidentDetail, drafter Drafter, level int) (*Service, *database.DB) {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	s := NewPostmortemService(Deps{Repo: db.Postmortems, Incidents: &fakeIncidents{d: d},
-		Deliveries: &fakeDeliveries{list: []*database.NotifyDelivery{{UpdatedAt: t0.Add(7 * time.Minute)}, {UpdatedAt: t0.Add(5 * time.Minute)}}},
+		Deliveries: &fakeDeliveries{list: []*database.NotifyDelivery{{Kind: "repeat", UpdatedAt: t0.Add(7 * time.Minute)}, {Kind: "firing", UpdatedAt: t0.Add(5 * time.Minute)}}},
 		Users:      fakeUsers{}, Drafter: drafter, Level: fakeLevel{level: level}})
 	s.now = func() time.Time { return t0.Add(time.Hour) }
 	t.Cleanup(s.Stop)

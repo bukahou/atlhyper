@@ -29,25 +29,30 @@ type AssigneeList struct {
 	Users []incidentflow.Assignee `json:"users"`
 }
 
-// Claim POST /api/v2/aiops/incidents/{id}/claim
+// Claim POST /api/v2/aiops/incidents/{id}/claim {"ownerVersion": 2}
 func (h *IncidentOwnerHandler) Claim(w http.ResponseWriter, r *http.Request) {
 	id, user, ok := h.prepare(w, r)
 	if !ok {
 		return
 	}
-	owner, err := h.flow.Claim(r.Context(), id, user)
+	seen, ok := seenVersion(w, r)
+	if !ok {
+		return
+	}
+	owner, err := h.flow.Claim(r.Context(), id, user, seen)
 	h.reply(w, mineFor(owner, user), err)
 }
 
-// Handoff POST /api/v2/aiops/incidents/{id}/handoff {"toUserId": 3, "note": "…"}
+// Handoff POST /api/v2/aiops/incidents/{id}/handoff {"toUserId": 3, "note": "…", "ownerVersion": 2}
 func (h *IncidentOwnerHandler) Handoff(w http.ResponseWriter, r *http.Request) {
 	id, user, ok := h.prepare(w, r)
 	if !ok {
 		return
 	}
 	var body struct {
-		ToUserID *int64 `json:"toUserId"`
-		Note     string `json:"note"`
+		ToUserID     *int64 `json:"toUserId"`
+		Note         string `json:"note"`
+		OwnerVersion *int64 `json:"ownerVersion"`
 	}
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
@@ -55,18 +60,41 @@ func (h *IncidentOwnerHandler) Handoff(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要给 toUserId，留言不超过 500 字")
 		return
 	}
-	owner, err := h.flow.Handoff(r.Context(), id, user, *body.ToUserID, body.Note)
+	if body.OwnerVersion == nil || *body.OwnerVersion < 0 {
+		WriteFieldError(w, "ownerVersion", "要带上看到的处理人版本 ownerVersion（不小于 0）")
+		return
+	}
+	owner, err := h.flow.Handoff(r.Context(), id, user, *body.ToUserID, body.Note, *body.OwnerVersion)
 	h.reply(w, mineFor(owner, user), err)
 }
 
-// Release POST /api/v2/aiops/incidents/{id}/release
+// Release POST /api/v2/aiops/incidents/{id}/release {"ownerVersion": 2}
 func (h *IncidentOwnerHandler) Release(w http.ResponseWriter, r *http.Request) {
 	id, user, ok := h.prepare(w, r)
 	if !ok {
 		return
 	}
-	err := h.flow.Release(r.Context(), id, user)
+	seen, ok := seenVersion(w, r)
+	if !ok {
+		return
+	}
+	err := h.flow.Release(r.Context(), id, user, seen)
 	h.reply(w, nil, err)
+}
+
+// seenVersion 认领、放手的请求体 {"ownerVersion": n}：提交的人看到的处理人版本。
+// 缺了不按 0 去改（改版前的页面不带它）：回 400，页面刷新后带上再提交
+func seenVersion(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	var body struct {
+		OwnerVersion *int64 `json:"ownerVersion"`
+	}
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&body); err != nil || body.OwnerVersion == nil || *body.OwnerVersion < 0 {
+		WriteFieldError(w, "ownerVersion", "要带上看到的处理人版本 ownerVersion（不小于 0）")
+		return 0, false
+	}
+	return *body.OwnerVersion, true
 }
 
 // Assignable GET /api/v2/users/assignable：能接手事件的人（只给 id 与显示名；不含请求的人自己）
@@ -123,6 +151,8 @@ func (h *IncidentOwnerHandler) reply(w http.ResponseWriter, owner any, err error
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
 	case errors.Is(err, incidentflow.ErrNotActive), errors.Is(err, incidentflow.ErrNoOwner):
 		WriteViewError(w, http.StatusConflict, CodePlanState, err.Error())
+	case errors.Is(err, incidentflow.ErrOwnerChanged):
+		WriteViewError(w, http.StatusConflict, CodeOwnerChanged, err.Error())
 	case errors.Is(err, incidentflow.ErrTargetNotAllowed):
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 	case err != nil:

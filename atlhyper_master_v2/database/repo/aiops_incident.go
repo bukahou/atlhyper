@@ -157,22 +157,28 @@ func (r *aiopsIncidentRepo) UpdatePeakRisk(ctx context.Context, id string, peakR
 	return err
 }
 
-// RecordRecurrence 复发的次数、状态与时间线在同一个事务里写：中途失败整体回滚，库里不会出现次数加了、状态没变
+// RecordRecurrence 复发的次数、状态与时间线在同一个事务里写：中途失败、或哪一步影响的行数不对（事件不存在或已关闭、
+// 时间线没写上）都整体回滚，库里不会出现次数加了、状态没变或没有复发时间线
 func (r *aiopsIncidentRepo) RecordRecurrence(ctx context.Context, id, state string, entry *database.AIOpsIncidentTimeline) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	for _, build := range []func() (string, []any){
-		func() (string, []any) { return r.dialect.IncrementRecurrence(id) },
-		func() (string, []any) { return r.dialect.UpdateState(id, state) },
-		func() (string, []any) { return r.dialect.InsertTimeline(entry) },
-	} {
-		query, args := build()
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return err
-		}
+	query, args := r.dialect.Recur(id, state)
+	n, err := execRows(ctx, tx, query, args)
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceNotApplied)
+	}
+	query, args = r.dialect.InsertTimeline(entry)
+	if n, err = execRows(ctx, tx, query, args); err != nil {
+		return err
+	}
+	if n != 1 {
+		return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceTimelineNotWritten)
 	}
 	return tx.Commit()
 }

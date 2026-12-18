@@ -4,6 +4,7 @@
  * 处理人：谁在处理（没人认领时写「没人认领」，恢复了的写按方案恢复或自己恢复的）；进行中的事件可以「我来处理」「转交」「放手」（要 incident.manage）。
  * 转交时从后端给的「能接手的人」里选（不含自己），可留言；已经是自己在处理时不再给「我来处理」。
  * 转交只是指派（后端给 owner.awaiting）：写「已指派给某人，等待接手」，被指派的人点「我来处理」才算接手。
+ * 三个操作都带上页面看到的处理人版本（后端给的 ownerVersion）；期间别人改过处理人时后端回 owner_changed，按码提示并刷新到最新。
  */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -31,6 +32,7 @@ export function OwnerBar({
   planRecovery,
   active,
   waitingSeconds,
+  ownerVersion,
 }: {
   incidentId: string;
   owner?: IncidentOwner | null;
@@ -38,6 +40,8 @@ export function OwnerBar({
   planRecovery?: Incident["planRecovery"];
   active: boolean;
   waitingSeconds?: number | null;
+  /** 处理人版本（后端给）；旧版主控不给时按 0 提交，对不上由后端回冲突 */
+  ownerVersion?: number;
 }) {
   const { t } = useI18n();
   const s = t.ui.incidents.owner;
@@ -49,6 +53,7 @@ export function OwnerBar({
   const [to, setTo] = useState("");
   const [note, setNote] = useState("");
   const people = useQuery(assignableQuery(manage && handing));
+  const seen = ownerVersion ?? 0;
   const fail = (e: unknown) => {
     const code = isAxiosError(e) ? e.response?.data?.code : undefined;
     toast.error((typeof code === "string" && s.errors[code]) || s.failed);
@@ -64,10 +69,10 @@ export function OwnerBar({
         <span className="row wrap owner-acts">
           {/* 已经是自己在处理时不再给「我来处理」（后端按请求填 owner.mine）；转交给自己、还在等接手时要点它才算接手 */}
           {!(owner?.mine && !owner.awaiting) && (
-            <Btn small variant={!owner || (owner.mine && owner.awaiting) ? "primary" : ""} disabled={m.isPending} onClick={() => m.mutate({ kind: "claim" }, { onSuccess: () => toast(s.claimed), onError: fail })}>{s.claim}</Btn>
+            <Btn small variant={!owner || (owner.mine && owner.awaiting) ? "primary" : ""} disabled={m.isPending} onClick={() => m.mutate({ kind: "claim", ownerVersion: seen }, { onSuccess: () => toast(s.claimed), onError: fail })}>{s.claim}</Btn>
           )}
           <Btn small disabled={m.isPending} onClick={() => setHanding(true)}>{s.handoff}</Btn>
-          {owner && <Btn small disabled={m.isPending} onClick={() => m.mutate({ kind: "release" }, { onSuccess: () => toast(s.released), onError: fail })}>{s.release}</Btn>}
+          {owner && <Btn small disabled={m.isPending} onClick={() => m.mutate({ kind: "release", ownerVersion: seen }, { onSuccess: () => toast(s.released), onError: fail })}>{s.release}</Btn>}
         </span>
       )}
       {active && !manage && (
@@ -88,7 +93,7 @@ export function OwnerBar({
               disabled={to === ""}
               onConfirm={() =>
                 m.mutate(
-                  { kind: "handoff", toUserId: Number(to), note: note.trim() },
+                  { kind: "handoff", toUserId: Number(to), note: note.trim(), ownerVersion: seen },
                   {
                     onSuccess: () => {
                       toast(s.handedOff);

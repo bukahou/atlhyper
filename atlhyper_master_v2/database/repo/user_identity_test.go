@@ -3,22 +3,18 @@ package repo_test
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 )
 
 // 真实 SQLite（临时文件 + 全量迁移），验证的是 SQL 与约束本身
 func openTestDB(t *testing.T) *database.DB {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	return db
 }

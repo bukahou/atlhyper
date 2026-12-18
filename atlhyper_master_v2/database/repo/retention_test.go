@@ -65,7 +65,7 @@ func TestIncidentDeleteResolvedBefore(t *testing.T) {
 	}
 }
 
-// 删事件时，没有外键的子表（处理人、复盘、方案与步骤）一起删；别的事件的、不属于事件的方案不动
+// 删事件时，没有外键的子表（处理人与处理人版本、复盘、方案与步骤）一起删；别的事件的、不属于事件的方案不动
 func TestIncidentDeleteResolvedBefore_Children(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
@@ -86,6 +86,7 @@ func TestIncidentDeleteResolvedBefore_Children(t *testing.T) {
 	for _, id := range []string{"gone", "kept"} {
 		exec(`INSERT INTO incident_owners (incident_id, user_id, name, claimed_at) VALUES (?, 1, 'x', ?)`, id, stamp)
 		exec(`INSERT INTO incident_postmortems (incident_id, cluster_id, status, updated_at) VALUES (?, 'c1', 'draft', ?)`, id, stamp)
+		exec(`INSERT INTO incident_owner_versions (incident_id, version) VALUES (?, 3)`, id)
 	}
 	for id, inc := range map[string]string{"p-gone": "gone", "p-kept": "kept", "p-capacity": ""} {
 		exec(`INSERT INTO action_plans (id, cluster_id, incident_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at)
@@ -104,14 +105,16 @@ func TestIncidentDeleteResolvedBefore_Children(t *testing.T) {
 		return n
 	}
 	for q, want := range map[string]int{
-		"SELECT COUNT(*) FROM incident_owners":                                 1,
-		"SELECT COUNT(*) FROM incident_postmortems":                            1,
-		"SELECT COUNT(*) FROM action_plans":                                    2, // 留下 kept 的与不属于事件的
-		"SELECT COUNT(*) FROM action_plan_steps":                               2,
-		"SELECT COUNT(*) FROM incident_owners WHERE incident_id = 'gone'":      0,
-		"SELECT COUNT(*) FROM action_plans WHERE id = 'p-capacity'":            1,
-		"SELECT COUNT(*) FROM action_plan_steps WHERE plan_id = 'p-gone'":      0,
-		"SELECT COUNT(*) FROM incident_postmortems WHERE incident_id = 'gone'": 0,
+		"SELECT COUNT(*) FROM incident_owners":                                    1,
+		"SELECT COUNT(*) FROM incident_owner_versions WHERE incident_id = 'gone'": 0,
+		"SELECT COUNT(*) FROM incident_owner_versions WHERE incident_id = 'kept'": 1,
+		"SELECT COUNT(*) FROM incident_postmortems":                               1,
+		"SELECT COUNT(*) FROM action_plans":                                       2, // 留下 kept 的与不属于事件的
+		"SELECT COUNT(*) FROM action_plan_steps":                                  2,
+		"SELECT COUNT(*) FROM incident_owners WHERE incident_id = 'gone'":         0,
+		"SELECT COUNT(*) FROM action_plans WHERE id = 'p-capacity'":               1,
+		"SELECT COUNT(*) FROM action_plan_steps WHERE plan_id = 'p-gone'":         0,
+		"SELECT COUNT(*) FROM incident_postmortems WHERE incident_id = 'gone'":    0,
 	} {
 		if got := count(q); got != want {
 			t.Errorf("%s = %d, want %d", q, got, want)

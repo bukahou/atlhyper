@@ -2,13 +2,13 @@ package serviceworkload
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -17,11 +17,7 @@ var t0 = time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
 
 func openRepo(t *testing.T) database.TracedServiceWorkloadRepository {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	return db.TracedServiceWorkloads
 }

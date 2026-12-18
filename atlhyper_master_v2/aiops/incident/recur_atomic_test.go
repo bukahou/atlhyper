@@ -3,7 +3,6 @@ package incident
 import (
 	"context"
 	"database/sql"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -11,16 +10,13 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 )
 
 // openSQLiteStoreWithConn 同 openSQLiteStore，另外交出库连接（测试在库里装触发器模拟写到一半时卡住）
 func openSQLiteStoreWithConn(t *testing.T) (*Store, database.AIOpsIncidentRepository, *sql.DB) {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	return NewStore(db.AIOpsIncident), db.AIOpsIncident, db.Conn
 }

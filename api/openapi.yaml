@@ -2690,7 +2690,7 @@ paths:
   /api/v2/aiops/incidents/{id}/claim:
     post:
       operationId: claimIncident
-      summary: 我来处理（只有进行中的事件能认领；记进时间线）
+      summary: 我来处理（只有进行中的事件能认领；带上看到的处理人版本，期间别人改过处理人时 409；记进时间线）
       x-permission: incident.manage
       parameters:
       - name: id
@@ -2700,6 +2700,20 @@ paths:
         schema:
           type: string
           maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ownerVersion]
+              properties:
+                ownerVersion:
+                  type: integer
+                  format: int64
+                  minimum: 0
+                  description: 提交的人看到的处理人版本（事件的 ownerVersion）
       responses:
         '200':
           description: 成功
@@ -2720,7 +2734,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 事件已经不在进行中（plan_state）
+          description: 事件已经不在进行中（plan_state），或处理人已经变了（owner_changed：期间有人认领、转交、接手或放手，刷新后再操作）
           content:
             application/json:
               schema:
@@ -2745,7 +2759,7 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [toUserId]
+              required: [toUserId, ownerVersion]
               properties:
                 toUserId:
                   type: integer
@@ -2753,6 +2767,11 @@ paths:
                 note:
                   type: string
                   maxLength: 500
+                ownerVersion:
+                  type: integer
+                  format: int64
+                  minimum: 0
+                  description: 提交的人看到的处理人版本（事件的 ownerVersion）
       responses:
         '200':
           description: 成功
@@ -2773,7 +2792,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 事件已经不在进行中（plan_state）
+          description: 事件已经不在进行中（plan_state），或处理人已经变了（owner_changed：期间有人认领、转交、接手或放手，刷新后再操作）
           content:
             application/json:
               schema:
@@ -2781,7 +2800,7 @@ paths:
   /api/v2/aiops/incidents/{id}/release:
     post:
       operationId: releaseIncident
-      summary: 放手（没人处理了；记进时间线）
+      summary: 放手（没人处理了；只有进行中的事件能放手；带上看到的处理人版本，期间别人改过处理人时 409；记进时间线）
       x-permission: incident.manage
       parameters:
       - name: id
@@ -2791,6 +2810,20 @@ paths:
         schema:
           type: string
           maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ownerVersion]
+              properties:
+                ownerVersion:
+                  type: integer
+                  format: int64
+                  minimum: 0
+                  description: 提交的人看到的处理人版本（事件的 ownerVersion）
       responses:
         '200':
           description: 成功
@@ -2811,7 +2844,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 没人认领（plan_state）
+          description: 事件已经不在进行中或没人认领（plan_state），或处理人已经变了（owner_changed：期间有人认领、转交、接手或放手，刷新后再操作）
           content:
             application/json:
               schema:
@@ -8673,6 +8706,7 @@ components:
       - history_unavailable
       - forbidden_field
       - plan_state
+      - owner_changed
       - plan_expired
       - plan_superseded
       - target_busy
@@ -9854,7 +9888,7 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps]
       properties:
         id:
           type: string
@@ -9990,6 +10024,11 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/AIOpsIncidentOwner'
+        ownerVersion:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 处理人版本：认领、转交、接手、放手各前进一次；认领 / 转交 / 放手的请求带上看到的这个数，期间别人改过处理人时回 409 owner_changed。从没改过处理人（含改版前的事件）、没接处理流程时为 0
         waitingSeconds:
           type: integer
           nullable: true
@@ -10118,7 +10157,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit]
       properties:
         impactsLimit:
           type: integer
@@ -10367,6 +10406,11 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/AIOpsIncidentOwner'
+        ownerVersion:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 处理人版本：认领、转交、接手、放手各前进一次；认领 / 转交 / 放手的请求带上看到的这个数，期间别人改过处理人时回 409 owner_changed。从没改过处理人（含改版前的事件）、没接处理流程时为 0
         waitingSeconds:
           type: integer
           nullable: true

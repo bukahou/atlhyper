@@ -13,6 +13,7 @@ import (
 // 第 68 版：代码仓库登记与剖析带环境。第 67 版的已有库（一条登记、一次剖析）升级后：登记的环境为 NULL（各环境都算）、
 // 剖析的环境为 NULL（不知道），读出来与以前一样；新旧库都能按环境登记、同一个仓库同一个服务的同一种登记只能有一行
 func TestMigrate_RepoServicesProfilesEnv(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	existing := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)

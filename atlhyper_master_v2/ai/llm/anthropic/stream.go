@@ -116,7 +116,7 @@ func finishReasonOf(r anthropicsdk.StopReason) llm.FinishReason {
 		return llm.FinishStop
 	case anthropicsdk.StopReasonToolUse:
 		return llm.FinishToolCalls
-	case anthropicsdk.StopReasonMaxTokens:
+	case anthropicsdk.StopReasonMaxTokens, anthropicsdk.StopReasonModelContextWindowExceeded: // 上下文窗口满了被截断，与 Bedrock 同
 		return llm.FinishLength
 	case anthropicsdk.StopReasonRefusal:
 		return llm.FinishContentFilter

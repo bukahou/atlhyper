@@ -383,7 +383,7 @@ export const incidentsZh = {
     released: "已放手",
     handedOff: "已转交",
     failed: "操作失败，请稍后重试",
-    errors: { plan_state: "事件已经不在进行中", invalid_params: "这个人不能接手事件" } as Record<string, string>,
+    errors: { plan_state: "事件已经不在进行中", owner_changed: "处理人刚被别人改过（认领、转交或放手），已刷新到最新，请确认后再操作", invalid_params: "这个人不能接手事件" } as Record<string, string>,
     column: "处理人",
     timeline: { claimed: "{actor} 认领了这起事件", accepted: "{actor} 接手了这起事件", handed_off: "{actor} 转交给 {target}", released: "{actor} 放手了" } as Record<string, string>,
     // 方案的几步（{change} 是改动类型的名字，{object} 是对象的 命名空间/名字）

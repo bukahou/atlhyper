@@ -673,6 +673,9 @@ type Incident struct {
 
 	// Owner 处理人（查询层从处理流程模块补上）；没人认领为 null
 	Owner *IncidentOwner `json:"owner"`
+	// OwnerVersion 处理人版本（查询层补）：认领、转交、接手、放手各前进一次；认领 / 转交 / 放手要带上看到的这个数，
+	// 期间别人改过处理人时按冲突拒绝。从没改过处理人（含改版前的事件）、没接处理流程时为 0
+	OwnerVersion int64 `json:"ownerVersion"`
 	// OwnerStatus 处理人一栏显示哪种：claimed 有人认领 / unclaimed 进行中没人认领 /
 	// plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了（查询层补；没接处理流程时不给）
 	OwnerStatus string `json:"ownerStatus,omitempty"`

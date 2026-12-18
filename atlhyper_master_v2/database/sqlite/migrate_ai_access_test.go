@@ -39,6 +39,7 @@ func execAll(t *testing.T, db *sql.DB, stmts ...string) {
 // 第 39 版：AI 对话的工具结果按工具名与参数回填权限、档、稳定键；凭据档（容器日志、ConfigMap 内容）清原文只留占位。
 // 夹具：新写法与旧写法（Go 字段名）的行、每一档、认不出的工具、不是 JSON 的行；第 38 版的已有库升级，空库照常能写能读
 func TestMigrate_AIMessageAccess(t *testing.T) {
+	t.Parallel()
 	existing := upTo(t, 38)
 	calls := `[{"id":"c1","name":"query_cluster","params":"{\"action\":\"get_logs\",\"kind\":\"Pod\",\"namespace\":\"shop\",\"name\":\"web-1\"}"},` +
 		`{"id":"c2","name":"query_logs","params":"{\"service\":\"checkout\"}"},` +
@@ -172,6 +173,7 @@ func readSteps(t *testing.T, db *sql.DB, id int) []stepRoundJSON {
 
 // 第 40 版：调查步骤的每次调用补 access / label，凭据档清摘要、加占位；顺序与其余字段不变；不是数组的不动
 func TestMigrate_AIReportStepsWithheld(t *testing.T) {
+	t.Parallel()
 	existing := upTo(t, 39)
 	steps := `[{"round":1,"thinking":"先看日志","toolCalls":[` +
 		`{"tool":"query_cluster","params":"{\"action\":\"get_logs\",\"kind\":\"Pod\",\"namespace\":\"shop\",\"name\":\"web-1\"}","resultSummary":"DB_PASSWORD=<REDACTED>"},` +
@@ -242,6 +244,7 @@ func TestMigrate_AIReportStepsWithheld(t *testing.T) {
 
 // 第 41 版：指令历史记下发者；第 40 版的已有库升级后旧行为空串，新旧库都能写能读
 func TestMigrate_CommandHistoryIssuer(t *testing.T) {
+	t.Parallel()
 	existing := upTo(t, 40)
 	execAll(t, existing, `INSERT INTO command_history (command_id, cluster_id, source, user_id, action, status, created_at) VALUES ('cmd-old', 'c1', 'ai', 0, 'dynamic', 'success', '2026-12-01T00:00:00Z')`)
 	if err := migrate(existing); err != nil {

@@ -62,31 +62,90 @@ func (r *incidentOwnerRepo) Delete(ctx context.Context, id string) error {
 	return err
 }
 
-func (r *incidentOwnerRepo) SetWithTimeline(ctx context.Context, o *database.IncidentOwner, entry *database.AIOpsIncidentTimeline) error {
-	q, args := r.dialect.Upsert(o)
-	return r.withTimeline(ctx, q, args, entry)
+func (r *incidentOwnerRepo) Versions(ctx context.Context, ids []string) (map[string]int64, error) {
+	out := map[string]int64{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	q, args := r.dialect.SelectVersions(ids)
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var v int64
+		if err := rows.Scan(&id, &v); err != nil {
+			return nil, err
+		}
+		out[id] = v
+	}
+	return out, rows.Err()
 }
 
-func (r *incidentOwnerRepo) DeleteWithTimeline(ctx context.Context, id string, entry *database.AIOpsIncidentTimeline) error {
-	q, args := r.dialect.Delete(id)
-	return r.withTimeline(ctx, q, args, entry)
-}
-
-// withTimeline 处理人的一条语句 + 一条时间线，同一个事务提交；任一条失败都回滚
-func (r *incidentOwnerRepo) withTimeline(ctx context.Context, q string, args []any, entry *database.AIOpsIncidentTimeline) error {
+// Change 见接口。第一条语句是写（核对并推进版本），先拿到写锁：之后到提交为止别的连接改不了这起事件的处理人与状态
+func (r *incidentOwnerRepo) Change(ctx context.Context, c database.OwnerChange) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+	q, args := r.dialect.AdvanceVersion(c.IncidentID, c.Expected)
+	n, err := execRows(ctx, tx, q, args)
+	if err != nil {
+		return fmt.Errorf("核对处理人版本: %w", err)
+	}
+	if n != 1 {
+		return r.whyNotAdvanced(ctx, tx, c.IncidentID)
+	}
+	if c.Owner != nil {
+		q, args = r.dialect.Upsert(c.Owner)
+	} else {
+		q, args = r.dialect.Delete(c.IncidentID)
+	}
+	if n, err = execRows(ctx, tx, q, args); err != nil {
 		return fmt.Errorf("改处理人: %w", err)
 	}
-	tq, targs := r.insertTimeline(entry)
-	if _, err := tx.ExecContext(ctx, tq, targs...); err != nil {
+	if n != 1 {
+		if c.Owner == nil {
+			return database.ErrOwnerAbsent
+		}
+		return fmt.Errorf("改处理人影响了 %d 行", n)
+	}
+	q, args = r.insertTimeline(c.Timeline)
+	if n, err = execRows(ctx, tx, q, args); err != nil {
 		return fmt.Errorf("记时间线: %w", err)
 	}
+	if n != 1 {
+		return database.ErrOwnerTimelineNotWritten
+	}
 	return tx.Commit()
+}
+
+// whyNotAdvanced 版本没能前进的原因（在同一个事务里读，与核对时看到的是同一份）
+func (r *incidentOwnerRepo) whyNotAdvanced(ctx context.Context, tx *sql.Tx, incidentID string) error {
+	q, args := r.dialect.SelectIncidentState(incidentID)
+	var state string
+	switch err := tx.QueryRowContext(ctx, q, args...).Scan(&state); {
+	case errors.Is(err, sql.ErrNoRows):
+		return database.ErrOwnerIncidentMissing
+	case err != nil:
+		return fmt.Errorf("读事件状态: %w", err)
+	case !r.dialect.IncidentActive(state):
+		return database.ErrOwnerIncidentInactive
+	default:
+		return database.ErrOwnerVersionChanged
+	}
+}
+
+// execRows 执行一条写语句，返回影响的行数
+func execRows(ctx context.Context, tx *sql.Tx, q string, args []any) (int64, error) {
+	res, err := tx.ExecContext(ctx, q, args...)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 var _ database.IncidentOwnerRepository = (*incidentOwnerRepo)(nil)

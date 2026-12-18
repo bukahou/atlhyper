@@ -17,6 +17,7 @@ import (
 // 同一条（对象、原因、文字哈希）多次写只有一行（首次取早、最近与次数取大、不相加）；到上限后新的不插入、已有的照常更新；
 // 按最近一次倒序读；旧事件没有任何行；事件删掉时一起删。被连带对象到上限后新的也不插入（影响 0 行）
 func TestMigrate_IncidentK8sEvents(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	empty := openTestDB(t)
 	if err := migrate(empty); err != nil {

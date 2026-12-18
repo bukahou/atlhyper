@@ -98,7 +98,7 @@ type PostmortemSections struct {
 	Summary      string   `json:"summary" jsonschema:"发生了什么：按时间顺序两三句"`
 	Impact       string   `json:"impact" jsonschema:"影响：哪些服务、多少请求或用户、持续多久（只写有依据的数字）"`
 	RootCause    string   `json:"rootCause" jsonschema:"根因：一句话结论加依据；拿不准就写还不确定"`
-	Recovery     string   `json:"recovery" jsonschema:"怎么恢复的：谁做了什么、还是自己恢复的"`
+	Recovery     string   `json:"recovery" jsonschema:"怎么恢复的：谁做了什么、方案的结果，还是自己恢复的；还在恢复观察的写到目前为止的情况，因失联关闭的写不知道是否恢复"`
 	Improvements []string `json:"improvements" jsonschema:"可以更好的：发现、通知、处理上各有什么可以改进"`
 }
 

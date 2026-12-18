@@ -165,10 +165,15 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 	if err != nil {
 		return fmt.Errorf("读事件的处理人: %w", err)
 	}
+	versions, err := q.owners.Versions(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("读事件的处理人版本: %w", err)
+	}
 	now := time.Now()
 	var recovered []*aiops.Incident // 没人认领就恢复了的：再看有没有达标的方案
 	for _, inc := range list {
 		active := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
+		inc.OwnerVersion = versions[inc.ID]
 		if o, ok := owners[inc.ID]; ok {
 			inc.Owner = &aiops.IncidentOwner{UserID: o.UserID, Name: o.Name, ClaimedAt: o.ClaimedAt, Awaiting: o.Awaiting}
 			inc.OwnerStatus = aiops.OwnerClaimed
@@ -190,7 +195,7 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 		if q.deliveries == nil {
 			continue
 		}
-		first, err := database.FirstDeliveredAt(ctx, q.deliveries, alert.IncidentFingerprint(inc.ID))
+		first, err := database.FirstDeliveredAt(ctx, q.deliveries, alert.IncidentFingerprint(inc.ID), alert.NeedsResponseKind)
 		if err != nil {
 			return fmt.Errorf("读事件的送达记录: %w", err)
 		}

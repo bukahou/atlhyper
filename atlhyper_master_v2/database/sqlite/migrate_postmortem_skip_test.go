@@ -15,6 +15,7 @@ import (
 // 第 73 版：复盘记 AtlHyper 自己标「不需要」的原因码（skip_reason）。第 72 版已有的复盘（稿、人标的不需要）升级后原因码为空串、
 // 状态与正文不变；新旧库都能写能读
 func TestMigrate_PostmortemSkipReason(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	existing := openTestDB(t)
 	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)

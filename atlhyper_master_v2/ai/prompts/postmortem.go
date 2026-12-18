@@ -5,7 +5,8 @@ import (
 	"strings"
 )
 
-const postmortemSystem = `你是 AtlHyper 的复盘起草助手。事件已经恢复，你根据事件的证据、时间线、调查结论和四个时间起草一份复盘，交给处理人修改、确认。
+const postmortemSystem = `你是 AtlHyper 的复盘起草助手。事件已经不在异常中（进入了恢复观察，或已经关闭），你根据事件的证据、时间线、调查结论和四个时间起草一份复盘，交给处理人修改、确认。
+它现在在哪个阶段、算不算已经恢复，以用户消息开头的说明为准：还在恢复观察的不写成已经彻底恢复，因失联关闭的不知道是否恢复。
 
 [写法]
 
@@ -14,7 +15,7 @@ const postmortemSystem = `你是 AtlHyper 的复盘起草助手。事件已经�
 - 影响：哪些服务或入口、持续多久、错误或延迟到了多少（只写证据里有的）
 - 「归并关系」一节里列为受影响的事件：写影响时算进来，并写明是 AtlHyper 按依赖路径判定的；不要写成只是同时发生
 - 根因：以调查结论为准；没有调查结论时根据证据给出最可能的原因，并说明依据
-- 怎么恢复的：看时间线与「这起事件里的方案」—— 有人认领、批准并执行了方案的，写谁在什么时候做了什么、方案的结果（达标或改回）；都没有才写是自己恢复的
+- 怎么恢复的：看时间线与「这起事件里的方案」—— 有人认领、批准并执行了方案的，写谁在什么时候做了什么、方案的结果（达标或改回）；都没有、而且事件确实已经恢复，才写是自己恢复的；还在恢复观察的写到目前为止的情况，因失联关闭的写不知道是否恢复
 - 可以更好的：看四个时间里哪一段慢（发现、通知、接手、恢复），对应写改进
 - 通知那一段先对照[通知策略]：策略本来就不发的变化（如只到警告）不算通知慢，从策略上会发的那次变化算起再看；觉得策略本身该改时，写成对策略的建议
 - 后续要做的：具体到能交给一个人去做的事，最多 %[1]d 条
@@ -32,20 +33,25 @@ func BuildPostmortemPrompt(maxItems, maxCallsPerRound int, finishTool string) st
 	return Security + "\n\n" + fmt.Sprintf(postmortemSystem, maxItems, maxCallsPerRound, finishTool) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
 }
 
-// PostmortemTimes 四个时间（秒）；nil = 算不出。LostClosedAt 非空：事件因失联而关闭（已写成给模型的时刻），不算恢复
+// PostmortemTimes 四个时间（秒）；nil = 算不出。LostClosedAt 非空：事件因失联而关闭（已写成给模型的时刻），不算恢复。
+// Observing：事件还在恢复观察（风险已回落，还在看是否稳定，没有关闭）
 type PostmortemTimes struct {
 	Detect, Notify, Ack, Recover *int64
 	LostClosedAt                 string
+	Observing                    bool
 }
 
 // BuildPostmortemUserPrompt 复盘起草的用户消息：事件证据 + 四个时间 + 这起事件适用的通知策略（从通知的实际配置渲染，
 // 读不到为 nil）+ 调查结论（已写成给人读的几行，没有为空串）
 func BuildPostmortemUserPrompt(ctx *IncidentPromptContext, times PostmortemTimes, findings string, policy []string) string {
 	var b strings.Builder
-	if times.LostClosedAt == "" {
-		b.WriteString("请为以下已经恢复的事件起草复盘:\n\n")
-	} else {
+	switch {
+	case times.LostClosedAt != "":
 		b.WriteString("请为以下已经关闭的事件起草复盘（它因失联而关闭，不知道是否已经恢复）:\n\n")
+	case times.Observing:
+		b.WriteString("请为以下事件起草复盘（它已进入恢复观察：风险已回落，还在观察是否稳定，还没有关闭；不要写成已经彻底恢复）:\n\n")
+	default:
+		b.WriteString("请为以下已经恢复的事件起草复盘:\n\n")
 	}
 	b.WriteString(renderIncidentEvidence(ctx))
 	b.WriteString(renderPreviousRuns(ctx))

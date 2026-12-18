@@ -211,9 +211,9 @@ func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *databa
 	return out, nil
 }
 
-// times 现算四个时间（第一次发出通知 = 这起事件最早一条发送成功的送达记录）
+// times 现算四个时间（第一次发出通知 = 这起事件最早一条发送成功、要人响应的送达记录；恢复消息不算）
 func (s *Service) times(ctx context.Context, d *aiops.IncidentDetail) (model.PostmortemTimes, error) {
-	first, err := database.FirstDeliveredAt(ctx, s.deliveries, alert.IncidentFingerprint(d.ID))
+	first, err := database.FirstDeliveredAt(ctx, s.deliveries, alert.IncidentFingerprint(d.ID), alert.NeedsResponseKind)
 	if err != nil {
 		return model.PostmortemTimes{}, fmt.Errorf("读送达记录: %w", err)
 	}
