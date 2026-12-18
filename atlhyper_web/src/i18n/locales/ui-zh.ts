@@ -133,6 +133,7 @@ export const uiZh = {
       argo_managed: "这个对象归 Argo CD 管，改动要在 git 里改",
       hpa_managed: "这个对象归 HPA 管，副本数要在 HPA 上改",
       target_missing: "集群里找不到这个对象或容器",
+      target_replaced: "这个对象已被删掉、又建了同名的，现在的不是方案当初看的那一个，没有执行",
       plan_result_pending: "指令没能下发，集群没有改动；结果暂时写不进库，恢复后自动补记",
       postmortem_state: "复盘现在的状态不允许这样做",
       drafting: "AI 正在起草，稍后再试",

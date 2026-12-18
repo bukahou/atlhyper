@@ -77,6 +77,9 @@ func TestMigrate_FreshDatabase(t *testing.T) {
 	if n := scalar(t, db, "SELECT COUNT(*) FROM aiops_incident_recoveries"); n != "0" {
 		t.Errorf("服务恢复时刻表（第 75 版）应建好且为空，实际 %s", n)
 	}
+	if n := scalar(t, db, "SELECT COUNT(*) FROM action_plans WHERE target_uid = '' AND target_created_at = ''"); n != "0" {
+		t.Errorf("方案记对象的两列（第 77 版）应建好，实际 %s", n)
+	}
 }
 
 // 引入迁移工具之前就存在的库（有表、没有版本表）：不清库，接管为第 1 版后继续迁移
@@ -143,6 +146,9 @@ func TestMigrate_AdoptsExistingDatabase(t *testing.T) {
 	}
 	if n := scalar(t, db, "SELECT COUNT(*) FROM aiops_incident_recoveries"); n != "0" {
 		t.Errorf("服务恢复时刻表（第 75 版）应建好且为空，实际 %s", n)
+	}
+	if n := scalar(t, db, "SELECT COUNT(*) FROM action_plans WHERE target_uid = '' AND target_created_at = ''"); n != "0" {
+		t.Errorf("方案记对象的两列（第 77 版）应建好，实际 %s", n)
 	}
 }
 

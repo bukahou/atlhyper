@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -27,7 +28,7 @@ func scaleAllowlist() PlanPolicy {
 }
 
 // autoReady 自动执行要的几项都齐：policy 生效；报告 7（inc-1 的深度分析）有依据、是最新的；快照是这一刻取的、HPA 一类采到了（没有 HPA）、
-// 来自带序号的 Agent
+// 来自带序号的 Agent、工作负载带 UID
 func (h *harness) autoReady(policy PlanPolicy) *fakeReports {
 	h.policy.p = policy
 	reports := &fakeReports{byIncident: map[string][]int64{"inc-1": {7}}, findings: map[int64]string{7: goodFindings}}
@@ -35,11 +36,32 @@ func (h *harness) autoReady(policy PlanPolicy) *fakeReports {
 	h.snaps.mu.Lock()
 	h.snaps.snap.FetchedAt = h.clock
 	h.snaps.snap.AgentRunID, h.snaps.snap.SnapshotSeq = "run-a", 7
+	withUIDs(h.snaps.snap)
 	if h.snaps.snap.HPAs == nil {
 		h.snaps.snap.HPAs = []cluster.HorizontalPodAutoscaler{}
 	}
 	h.snaps.mu.Unlock()
 	return reports
+}
+
+// withUIDs 快照里的工作负载都带 UID（新版 Agent）；已有的不改
+func withUIDs(s *cluster.ClusterSnapshot) *cluster.ClusterSnapshot {
+	for i := range s.Deployments {
+		if s.Deployments[i].Summary.UID == "" {
+			s.Deployments[i].Summary.UID = fmt.Sprintf("00000000-0000-0000-0000-0000000001%02d", i)
+		}
+	}
+	for i := range s.StatefulSets {
+		if s.StatefulSets[i].Summary.UID == "" {
+			s.StatefulSets[i].Summary.UID = fmt.Sprintf("00000000-0000-0000-0000-0000000002%02d", i)
+		}
+	}
+	for i := range s.DaemonSets {
+		if s.DaemonSets[i].Summary.UID == "" {
+			s.DaemonSets[i].Summary.UID = fmt.Sprintf("00000000-0000-0000-0000-0000000003%02d", i)
+		}
+	}
+	return s
 }
 
 // changingPolicy 第一次读（交报告时）是 first，之后（执行那一刻）是 then；thenErr 执行那一刻读档位出错

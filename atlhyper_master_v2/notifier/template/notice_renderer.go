@@ -99,6 +99,8 @@ func NoticeSentence(n *alert.Notice) string {
 			return fmt.Sprintf("方案%s观察期满后一直没拿到能拿来判断的新数据，没法判断，没有改回，需要人看", plan)
 		case model.PlanCodeTargetMissing:
 			return fmt.Sprintf("方案%s要改的对象已经不在了", plan)
+		case model.PlanCodeTargetReplaced:
+			return fmt.Sprintf("方案%s要改的对象已被删掉、又建了同名的，现在的不是方案改的那一个，没有下发、没有改回，需要人看", plan)
 		case model.PlanCodeTooFewRequests:
 			return fmt.Sprintf("方案%s观察期满，判定窗口里请求太少，没法判延迟 / 错误率；没有改回，需要人看", plan)
 		case model.PlanCodeResumeUnverified:

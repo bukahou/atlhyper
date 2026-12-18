@@ -126,6 +126,7 @@ export const uiJa: UiTranslations = {
       argo_managed: "この対象は Argo CD が管理しています。git で変更してください",
       hpa_managed: "この対象は HPA が管理しています。レプリカ数は HPA で変更してください",
       target_missing: "クラスター内にこの対象またはコンテナが見つかりません",
+      target_replaced: "この対象は削除され同じ名前で作り直されています。プランが見ていた対象ではないため実行していません",
       plan_result_pending: "コマンドは送信できず、クラスターは変更されていません。結果を一時的に記録できないため、復旧後に自動で記録します",
       postmortem_state: "現在のポストモーテムの状態ではこの操作はできません",
       drafting: "AI が下書き中です。しばらくしてからお試しください",

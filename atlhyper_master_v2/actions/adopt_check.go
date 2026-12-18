@@ -141,11 +141,13 @@ func lastRollbackIntent(plan *model.ActionPlan) (string, time.Time) {
 // resumeRollback 接着处理库里的「改回去中」（这一轮数据能用）：返回能不能下发、用哪个指令号（已记进步骤）。
 //   - 现值已是原值 → 记已改回；
 //   - 记下的改回指令已回报成功 → 记已改回（快照可能还没跟上）；回报失败 → 记改回去失败；
+//   - 对象已被删掉重建（identity.go）→ 不重发，记 target_replaced（新对象上的值也不当成已改回）；
 //   - 对象已归 HPA / 自动纠偏的 Argo CD 管 → 不重发，记 resume_managed；调副本而 HPA 一类这一轮没采到 → 下一轮再看；对象不在 / 现值不是方案设的值 → 记失败（不覆盖别处的改动）；
 //   - 记下的指令号历史里没有（没发过）→ 用同一个编号下发；没被取走、已撤回 → 先记一步新的指令号再下发；
 //   - 结果不明、或改版前进的改回去中没记指令号：宽限期（noDataGrace，从那一步起）内先不重发，过了仍不明记 resume_unverified
 func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) (string, bool) {
-	if reverted, known := currentMatches(snap, *plan.Before); known && reverted {
+	replaced := targetReplaced(plan, snap) // 同名删掉重建了：新对象上的值不能当成改回了，也不下发
+	if reverted, known := currentMatches(snap, *plan.Before); !replaced && known && reverted {
 		s.transition(plan.ID, model.PlanRollingBack, model.PlanRolledBack, actorSystem, "", "")
 		return "", false
 	}
@@ -160,6 +162,10 @@ func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.Clust
 		return "", false
 	case prevFailed:
 		s.transition(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
+		return "", false
+	}
+	if replaced {
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeTargetReplaced)
 		return "", false
 	}
 	takenOver := takeoverOf(snap, plan.Change)

@@ -270,6 +270,7 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 		}
 		if snap != nil {
 			p.Reversible, _ = reversibility(snap, p.Change) // 按对象现在的值
+			rememberTarget(p, snap)
 		}
 		if p.Criteria, p.CriteriaNote, err = s.criteriaFor(ctx, p, snap); err != nil {
 			return nil, err
@@ -345,6 +346,12 @@ func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanAc
 	case check.Skipped != "":
 		log.Info("批准时没核对改动的对象与容器", "plan", id, "target", row.TargetKey, "reason", check.Skipped)
 	}
+	// 同名删掉重建了：现在的不是方案当初看的那一个（与接手、观察、改回去同一个核对）；是同一个时按这一刻的快照重记
+	if targetReplaced(plan, snap) {
+		return nil, model.ErrPlanTargetReplaced
+	}
+	rememberTarget(plan, snap)
+	row.TargetUID, row.TargetCreatedAt = plan.TargetUID, plan.TargetCreatedAt
 	// 与重启后接手、改回去同一处托管核对；HPA 一类没采到（判不了）时人批准照常放行，缺项已记下（自动执行已在 gaps 里拦下）
 	switch takeoverOf(snap, plan.Change) {
 	case takeoverArgo:

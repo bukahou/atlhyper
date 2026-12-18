@@ -75,6 +75,11 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		s.awaitData(plan, dueFrom(plan, countFrom, rolloutDone), watch, now)
 		return
 	}
+	// 同名删掉重建了：现在这个对象上的滚动、副本、指标都说明不了这次改动，也不改回去，停下等人看
+	if targetReplaced(plan, snap) {
+		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeTargetReplaced)
+		return
+	}
 	// 滚动完成不论从哪起盯都记一步：之后才建的 Pod 是被删掉重建的（重启、内存超限看不全）；从滚动完成起盯的从这一刻起算
 	if rolloutDone.IsZero() && freshSince(snap, countFrom) && rolledOut(snap, plan.Change) {
 		s.transition(plan.ID, model.PlanWatching, model.PlanWatching, actorSystem, "", model.PlanCodeRolloutDone)
@@ -221,6 +226,10 @@ func (s *PlanService) rollback(plan *model.ActionPlan, intentCmd string) {
 		}
 	} else {
 		// 下发的这一步自己再核对一次（judge 写意图之后可能换了快照）：接着改回去的核对在 resumeRollback 里
+		if targetReplaced(plan, snap) {
+			s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeTargetReplaced)
+			return
+		}
 		switch t := takeoverOf(snap, plan.Change); {
 		case t.managed():
 			s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeRollbackManaged)
@@ -295,6 +304,10 @@ func (s *PlanService) adopt(ctx context.Context, id string) {
 		return
 	}
 	if !judgeable(snap, s.now(), plan.Change.Target) {
+		return
+	}
+	if targetReplaced(plan, snap) { // 同名删掉重建了：不重发、不进观察，停下等人看
+		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeTargetReplaced)
 		return
 	}
 	match, known := currentMatches(snap, plan.Change)

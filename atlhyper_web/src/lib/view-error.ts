@@ -19,6 +19,7 @@ const VIEW_ERROR_CODES = [
   "argo_managed",
   "hpa_managed",
   "target_missing",
+  "target_replaced",
   "plan_result_pending",
   "postmortem_state",
   "drafting",
