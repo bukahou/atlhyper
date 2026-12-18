@@ -8509,14 +8509,14 @@ export interface components {
         AIOpsIncidentActualRecovery: {
             /**
              * Format: date-time
-             * @description 主体对象再次就绪的时刻（快照里就绪条件给的，落在这一轮异常期间才算）；拿不到为 null
+             * @description 服务恢复的时刻（落在这一轮异常期间才算）：探测开的事件（入口一类）为失败之后第一次打得开的那次探测；其余为主体对象再次就绪的时刻（快照里就绪条件给的）；拿不到为 null
              */
             at: string | null;
             /**
-             * @description pod_ready = Pod 就绪；pods_ready = 工作负载名下的 Pod 都就绪、取最后一个；拿不到为空串
+             * @description pod_ready = Pod 就绪；pods_ready = 工作负载名下的 Pod 都就绪、取最后一个；probe_ok = 失败之后第一次打得开的那次探测；拿不到为空串
              * @enum {string}
              */
-            basis: "" | "pod_ready" | "pods_ready";
+            basis: "" | "pod_ready" | "pods_ready" | "probe_ok";
         };
         ChainRoundSegment: {
             /** @description 第几段（从 1 算） */

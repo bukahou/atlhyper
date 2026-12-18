@@ -143,6 +143,7 @@ func statusOf(t probe.Target, latest *probe.HostLatest, now time.Time) model.Pro
 		st.LastErrorType, st.LastStatusCode = it.Last.ErrorType, it.Last.StatusCode
 	}
 	st.LastFailureAt = lastFailureAt(latest, t.Expect)
+	st.RecoveredAt = recoveredAt(latest, t.Expect)
 	if it.Cert != nil {
 		st.CertKnown, st.CertExpiring, st.CertDaysLeft, st.CertNotAfter = true, it.Cert.Expiring, it.Cert.DaysLeft, it.Cert.NotAfter
 	}
@@ -159,6 +160,28 @@ func lastFailureAt(latest *probe.HostLatest, expect string) time.Time {
 			continue
 		}
 		at, err := time.Parse(time.RFC3339, a.At)
+		if err != nil {
+			return time.Time{}
+		}
+		return at
+	}
+	return time.Time{}
+}
+
+// recoveredAt 最近几次里最近一次没打开之后第一次打得开的那次（新 → 旧，取第一个没打开的前一个）；
+// 最近一次就没打开、都打得开、没有结果或时刻读不出时为零
+func recoveredAt(latest *probe.HostLatest, expect string) time.Time {
+	if latest == nil {
+		return time.Time{}
+	}
+	for i, a := range latest.Attempts {
+		if succeeded(a.StatusCode, a.ErrorType, expect) {
+			continue
+		}
+		if i == 0 {
+			return time.Time{}
+		}
+		at, err := time.Parse(time.RFC3339, latest.Attempts[i-1].At)
 		if err != nil {
 			return time.Time{}
 		}

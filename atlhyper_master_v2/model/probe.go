@@ -192,7 +192,10 @@ type ProbeHostStatus struct {
 	ConsecutiveFailures int
 	FailAfter           int
 	// LastFailureAt 最近几次里最近一次没打开的时刻；最近几次都打得开时为零（恢复计时用：两轮判断之间失败过也看得到）
-	LastFailureAt  time.Time
+	LastFailureAt time.Time
+	// RecoveredAt 最近一次没打开之后第一次打得开的那次（入口一类事件的服务恢复时刻）；最近一次就没打开、
+	// 最近几次都打得开、没有结果或时刻读不出时为零
+	RecoveredAt    time.Time
 	LastErrorType  string
 	LastStatusCode int
 	CertKnown      bool

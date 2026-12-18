@@ -7,9 +7,11 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/cluster"
 )
 
-// recordRecovery 进入恢复观察（不是因为主体被删）：主体的 Pod 这时都就绪就记下最后一个就绪的时刻；复发：删掉上一段记下的
+// recordRecovery 进入恢复观察（不是因为主体被删）：探测开的事件记下失败之后第一次打得开的那次探测；其余按这时的快照，
+// 主体的 Pod 都就绪就记下最后一个就绪的时刻。复发：删掉上一段记下的
 func (e *engine) recordRecovery(ctx context.Context, transition aiops.IncidentTransition) {
 	if e.incidentStore == nil {
 		return
@@ -18,14 +20,21 @@ func (e *engine) recordRecovery(ctx context.Context, transition aiops.IncidentTr
 	case aiops.TransitionRecurred:
 		e.incidentStore.ClearRecovery(ctx, transition.IncidentID)
 	case aiops.TransitionRecoveryStarted:
-		if transition.SubjectGone || e.store == nil {
+		if transition.SubjectGone {
 			return
 		}
-		snap, err := e.store.GetSnapshot(transition.ClusterID)
-		if err != nil {
-			return // 快照读不到：不记，页面照旧按到时的快照取
+		var snap *cluster.ClusterSnapshot
+		if transition.ProbeOKAt.IsZero() {
+			if e.store == nil {
+				return
+			}
+			s, err := e.store.GetSnapshot(transition.ClusterID)
+			if err != nil {
+				return // 快照读不到：不记，页面照旧按到时的快照取
+			}
+			snap = s
 		}
-		if at, basis, ok := aiops.ObserveRecovery(transition.SubjectKey, snap); ok {
+		if at, basis, ok := aiops.ObserveRecovery(transition.SubjectKey, snap, transition.ProbeOKAt); ok {
 			e.incidentStore.ApplyRecovery(ctx, transition.IncidentID, at, basis)
 		}
 	}

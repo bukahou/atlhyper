@@ -624,7 +624,7 @@ type AIOpsIncidentK8sEvent struct {
 type AIOpsIncidentRecovery struct {
 	IncidentID string
 	At         time.Time
-	Basis      string // pod_ready / pods_ready（aiops.ActualRecovery*）
+	Basis      string // pod_ready / pods_ready / probe_ok（aiops.ActualRecovery*）
 }
 
 // AIOpsIncidentQueryOpts 事件查询选项
