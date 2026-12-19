@@ -2,7 +2,10 @@
 // 数据库层错误定义
 package database
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 var (
 	// ErrIdentityExists 外部身份（issuer + subject）已关联到某个用户
@@ -45,3 +48,21 @@ var (
 	// ErrRecurrenceAlreadyRecorded 这次复发已经写过：同一起事件在同一时刻已有一条复发时间线（重投、重放时不再加一次）
 	ErrRecurrenceAlreadyRecorded = errors.New("这次复发已经写过")
 )
+
+// ErrSchemaNewerThanCode 库的表结构版本比这版代码认得的最新迁移新：库被更新的版本升级过，又换回了旧版本。
+// 迁移只往上走，旧代码照常起来会按旧的表结构写新表（写失败或写错），所以启动失败
+var ErrSchemaNewerThanCode = errors.New("库的表结构比这版代码新")
+
+// SchemaNewerThanCodeError 库比代码新时的启动错误，带两边的版本（errors.Is 认 ErrSchemaNewerThanCode）
+type SchemaNewerThanCodeError struct {
+	Database        string // 哪个库（主库 / 复发日志库）
+	DatabaseVersion int64  // 库里已执行到的迁移编号
+	CodeVersion     int64  // 这版代码认得的最新迁移编号
+}
+
+func (e *SchemaNewerThanCodeError) Error() string {
+	return fmt.Sprintf("%s的表结构版本 %d 比这版代码认得的最新版本 %d 新（库被更新的版本升级过）：回退镜像要先换回升级前的库，再启动这一版",
+		e.Database, e.DatabaseVersion, e.CodeVersion)
+}
+
+func (e *SchemaNewerThanCodeError) Unwrap() error { return ErrSchemaNewerThanCode }
