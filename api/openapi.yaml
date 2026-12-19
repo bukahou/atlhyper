@@ -15030,6 +15030,24 @@ components:
       - legacy
       - missing
       - not_applicable
+    ConformanceLimits:
+      type: object
+      additionalProperties: false
+      required:
+      - intervalMinutes
+      - keysLimit
+      - unrecognizedLimit
+      description: 体检用到的几个后端参数（页面说法里的数按它填）
+      properties:
+        intervalMinutes:
+          type: integer
+          description: Agent 多久自查一次（分钟）
+        keysLimit:
+          type: integer
+          description: 每组名字最多带几个（truncated 时「每组只看了前几个」）
+        unrecognizedLimit:
+          type: integer
+          description: 「收到了但不认识的名字」最多列几个
     ConformanceWindow:
       type: object
       additionalProperties: false
@@ -15242,7 +15260,7 @@ components:
             $ref: '#/components/schemas/ConformanceName'
         truncated:
           type: boolean
-          description: 名字太多，只列了前 100 个
+          description: 名字太多，只列了前 limits.unrecognizedLimit 个
     ConformanceServiceRef:
       type: object
       additionalProperties: false
@@ -15270,7 +15288,10 @@ components:
       - unrecognized
       - summary
       - truncated
+      - limits
       properties:
+        limits:
+          $ref: '#/components/schemas/ConformanceLimits'
         status:
           $ref: '#/components/schemas/ConformanceStatus'
         checkedAt:
@@ -15356,7 +15377,10 @@ components:
       - convention
       - rows
       - keys
+      - limits
       properties:
+        limits:
+          $ref: '#/components/schemas/ConformanceLimits'
         status:
           $ref: '#/components/schemas/ConformanceStatus'
         checkedAt:

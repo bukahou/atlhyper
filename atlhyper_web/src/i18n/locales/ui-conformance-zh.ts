@@ -12,10 +12,10 @@ export const conformanceZh = {
   tab: "接入体检",
   checked: "{time} 自查 · 看最近 {minutes} 分钟 · 按 OpenTelemetry 语义约定",
   summary: "{present} 项有 · {legacy} 项是旧名 · {missing} 项缺 · {na} 项不适用",
-  truncated: "这个服务报的名字太多，每组只看了前 200 个。",
+  truncated: "这个服务报的名字太多，每组只看了前 {limit} 个。",
   status: {
     unsupported: "这个集群的 Agent 还不支持接入体检，升级 Agent 后才有。",
-    pending: "Agent 支持接入体检，结果还没到（每 10 分钟自查一次）。",
+    pending: "Agent 支持接入体检，结果还没到（每 {minutes} 分钟自查一次）。",
     no_otel: "这个集群没有链路数据，没法体检。",
     not_seen: "最近一次自查的时间窗里没有这个服务的链路数据，体检没覆盖到。",
     environment_required: "这个服务有几个环境，先在标题里选一个。",
@@ -100,7 +100,7 @@ export const conformanceZh = {
     hint: "旧到对照表里没有的名字、不在约定里的属性、类型不对的指标。只列名字，不列值。",
     hidden: "有 {count} 个。名字可能带业务信息，能看链路属性的人才看得到。",
     none: "没有。",
-    truncated: "只列了前 100 个，共 {count} 个。",
+    truncated: "只列了前 {limit} 个，共 {count} 个。",
     reasons: { deprecated: "旧名", custom: "不在约定里", type_mismatch: "类型不符" } satisfies Table<Schemas["ConformanceName"]["reason"]> as Table<Schemas["ConformanceName"]["reason"]>,
   },
   list: {
@@ -118,8 +118,9 @@ export const conformanceZh = {
     running: "重查中…",
     done: "已重查",
     failed: "重查失败：{reason}",
+    retryIn: "重查太频繁，{seconds} 秒后再试",
     reasons: {
-      rate_limited: "这个服务 1 分钟内只能重查一次，稍后再试",
+      rate_limited: "重查太频繁，稍后再试",
       cluster_offline: "集群不在线",
       upstream_timeout: "等 Agent 现查超时",
       upstream_unavailable: "Agent 现查失败",

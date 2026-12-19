@@ -1,5 +1,5 @@
 /**
- * 接入体检的取数：结果每 10 分钟更新一次，按「分钟」一档刷新。
+ * 接入体检的取数：结果按 Agent 的自查周期更新（周期由后端随结果给），按「分钟」一档刷新。
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { getConformanceList, getServiceConformance, recheckServiceConformance } from "@/api/conformance";

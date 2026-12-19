@@ -32,7 +32,7 @@ export default function ServiceConformancePage() {
       <PageHeader className="c12" title={s.title} desc={c.list.desc} actions={<ServicesViewSwitch current="conformance" />} />
       {v && v.status !== "ok" ? (
         <Card className="c12" title={c.list.title}>
-          <Empty>{c.status[v.status] ?? v.status}</Empty>
+          <Empty>{fill(c.status[v.status] ?? v.status, { minutes: v.limits.intervalMinutes })}</Empty>
         </Card>
       ) : (
         <>

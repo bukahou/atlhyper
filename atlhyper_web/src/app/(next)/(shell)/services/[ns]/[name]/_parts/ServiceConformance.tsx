@@ -11,7 +11,7 @@ import type { ConformanceItem, ConformanceNote, ConformanceView } from "@/api/co
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
-import { viewErrorCode } from "@/lib/view-error";
+import { retryAfterSeconds, viewErrorCode } from "@/lib/view-error";
 import { recheckConformanceMutation, serviceConformanceQuery } from "@/queries/conformance";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -82,7 +82,7 @@ export function ServiceConformance({ namespace, name, env }: { namespace: string
       className="c12"
     >
       <QueryBlock query={query} requireCluster>
-        {(v) => (v.status === "ok" ? <ConformanceBody view={v} /> : <Empty>{c.status[v.status] ?? v.status}</Empty>)}
+        {(v) => (v.status === "ok" ? <ConformanceBody view={v} /> : <Empty>{fill(c.status[v.status] ?? v.status, { minutes: v.limits.intervalMinutes })}</Empty>)}
       </QueryBlock>
     </Card>
   );
@@ -103,7 +103,8 @@ function RecheckButton({ namespace, name, env }: { namespace: string; name: stri
         onSuccess: () => toast(r.done),
         onError: (err) => {
           const code = viewErrorCode(err);
-          toast.error(fill(r.failed, { reason: (code && r.reasons[code]) || code || "" }));
+          const wait = code === "rate_limited" ? retryAfterSeconds(err) : null;
+          toast.error(wait != null ? fill(r.retryIn, { seconds: wait }) : fill(r.failed, { reason: (code && r.reasons[code]) || code || "" }));
         },
       },
     );
@@ -153,7 +154,7 @@ function ConformanceBody({ view: v }: { view: ConformanceView }) {
     <>
       <CardBody>
         <p>{fill(c.summary, { present: s.present, legacy: s.legacy, missing: s.missing, na: s.notApplicable })}</p>
-        {v.truncated && <p className="mut">{c.truncated}</p>}
+        {v.truncated && <p className="mut">{fill(c.truncated, { limit: v.limits.keysLimit })}</p>}
       </CardBody>
       <Table
         label={c.title}
@@ -187,7 +188,7 @@ function Unrecognized({ view: v }: { view: ConformanceView }) {
             </Tag>
           ))}
         </div>
-        {u.truncated && <p className="mut">{fill(u18.truncated, { count: u.count })}</p>}
+        {u.truncated && <p className="mut">{fill(u18.truncated, { count: u.count, limit: v.limits.unrecognizedLimit })}</p>}
       </>
     );
   return (

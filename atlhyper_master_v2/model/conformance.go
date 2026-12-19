@@ -43,6 +43,15 @@ type ConformanceView struct {
 	Summary      ConformanceSummary      `json:"summary"`
 	// Truncated Agent 带的名字有一组到了上限（ConformanceKeysLimit），没带全
 	Truncated bool `json:"truncated"`
+	// Limits 页面说法里的几个数
+	Limits ConformanceLimits `json:"limits"`
+}
+
+// ConformanceLimits 体检用到的几个后端参数（页面说法里的数按它填）
+type ConformanceLimits struct {
+	IntervalMinutes   int `json:"intervalMinutes"`   // Agent 多久自查一次（分钟）
+	KeysLimit         int `json:"keysLimit"`         // 每组名字最多带几个（truncated 时说「每组只看了前几个」）
+	UnrecognizedLimit int `json:"unrecognizedLimit"` // 「收到了但不认识的名字」最多列几个
 }
 
 // ConformanceWindow 自查看最近几分钟
@@ -116,6 +125,8 @@ type ConformanceListView struct {
 	Rows []ConformanceRow `json:"rows"`
 	// Keys 各检查项缺了或只有旧名的服务数（「哪些服务还没报环境 / 版本」）；没有缺也没有旧名的项不列
 	Keys []ConformanceKeyCount `json:"keys"`
+	// Limits 页面说法里的几个数
+	Limits ConformanceLimits `json:"limits"`
 }
 
 // ConformanceRow 一览的一行

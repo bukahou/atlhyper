@@ -7203,6 +7203,15 @@ export interface components {
          * @enum {string}
          */
         ConformanceGrade: "ok" | "legacy" | "missing" | "not_applicable";
+        /** @description 体检用到的几个后端参数（页面说法里的数按它填） */
+        ConformanceLimits: {
+            /** @description Agent 多久自查一次（分钟） */
+            intervalMinutes: number;
+            /** @description 每组名字最多带几个（truncated 时「每组只看了前几个」） */
+            keysLimit: number;
+            /** @description 「收到了但不认识的名字」最多列几个 */
+            unrecognizedLimit: number;
+        };
         ConformanceWindow: {
             /** @description 自查看最近几分钟 */
             minutes: number;
@@ -7277,7 +7286,7 @@ export interface components {
             hidden: boolean;
             count: number;
             names: components["schemas"]["ConformanceName"][];
-            /** @description 名字太多，只列了前 100 个 */
+            /** @description 名字太多，只列了前 limits.unrecognizedLimit 个 */
             truncated: boolean;
         };
         ConformanceServiceRef: {
@@ -7286,6 +7295,7 @@ export interface components {
             environment: string;
         };
         ConformanceView: {
+            limits: components["schemas"]["ConformanceLimits"];
             status: components["schemas"]["ConformanceStatus"];
             /** @description 结果是哪次自查的（RFC 3339，UTC）；这个服务立刻重查过、且之后还没有更晚的整份自查时，为现查的时刻；没有结果时为空串 */
             checkedAt: string;
@@ -7319,6 +7329,7 @@ export interface components {
             legacy: number;
         };
         ConformanceListView: {
+            limits: components["schemas"]["ConformanceLimits"];
             status: components["schemas"]["ConformanceStatus"];
             checkedAt: string;
             window: components["schemas"]["ConformanceWindow"];

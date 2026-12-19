@@ -8,10 +8,10 @@ export const conformanceJa: typeof conformanceZh = {
   tab: "接続ヘルスチェック",
   checked: "{time} に自己チェック · 直近 {minutes} 分 · OpenTelemetry セマンティック規約に基づく",
   summary: "あり {present} · 旧名 {legacy} · 不足 {missing} · 対象外 {na}",
-  truncated: "このサービスが送る名前が多すぎるため、各グループ先頭の 200 個だけを見ています。",
+  truncated: "このサービスが送る名前が多すぎるため、各グループ先頭の {limit} 個だけを見ています。",
   status: {
     unsupported: "このクラスタの Agent は接続ヘルスチェックに未対応です。Agent を更新すると使えます。",
-    pending: "Agent は対応済みですが、結果がまだ届いていません（10 分ごとに自己チェック）。",
+    pending: "Agent は対応済みですが、結果がまだ届いていません（{minutes} 分ごとに自己チェック）。",
     no_otel: "このクラスタにはトレースデータがないため、チェックできません。",
     not_seen: "直近の自己チェックの時間枠にこのサービスのトレースがなく、チェック対象外でした。",
     environment_required: "このサービスには複数の環境があります。先にタイトルで環境を選んでください。",
@@ -96,7 +96,7 @@ export const conformanceJa: typeof conformanceZh = {
     hint: "対照表にない古い名前、規約にない属性、型が違うメトリクス。名前だけを示し、値は示しません。",
     hidden: "{count} 個あります。名前に業務情報が含まれる可能性があるため、トレース属性を閲覧できる人だけに表示します。",
     none: "ありません。",
-    truncated: "先頭の 100 個のみ表示（全 {count} 個）。",
+    truncated: "先頭の {limit} 個のみ表示（全 {count} 個）。",
     reasons: { deprecated: "旧名", custom: "規約外", type_mismatch: "型が不一致" },
   },
   list: {
@@ -114,8 +114,9 @@ export const conformanceJa: typeof conformanceZh = {
     running: "再チェック中…",
     done: "再チェックしました",
     failed: "再チェックに失敗しました：{reason}",
+    retryIn: "再チェックの間隔が短すぎます。{seconds} 秒後に再試行してください",
     reasons: {
-      rate_limited: "このサービスの再チェックは 1 分に 1 回までです。しばらくしてから再試行してください",
+      rate_limited: "再チェックの間隔が短すぎます。しばらくしてから再試行してください",
       cluster_offline: "クラスタがオフラインです",
       upstream_timeout: "Agent の再チェックがタイムアウトしました",
       upstream_unavailable: "Agent の再チェックに失敗しました",

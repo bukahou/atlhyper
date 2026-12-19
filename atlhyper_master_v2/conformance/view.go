@@ -28,6 +28,12 @@ func reportOf(otel *cluster.OTelSnapshot) (*apm.ConformanceReport, string) {
 	return otel.Conformance, model.ConformanceStatusOK
 }
 
+// limits 页面说法里的几个数（取自后端的常量）
+func limits() model.ConformanceLimits {
+	return model.ConformanceLimits{IntervalMinutes: int(apm.ConformanceInterval / time.Minute), KeysLimit: apm.ConformanceKeysLimit,
+		UnrecognizedLimit: UnrecognizedLimit}
+}
+
 func header(r *apm.ConformanceReport) (checkedAt string, window model.ConformanceWindow) {
 	window.Minutes = int(apm.ConformanceWindow / time.Minute)
 	if r == nil {
@@ -47,7 +53,7 @@ func header(r *apm.ConformanceReport) (checkedAt string, window model.Conformanc
 func ServiceView(otel *cluster.OTelSnapshot, namespace, name string, env *string, canSeeNames bool) *model.ConformanceView {
 	report, status := reportOf(otel)
 	v := &model.ConformanceView{Status: status, Convention: Convention, Environments: []string{}, Items: []model.ConformanceItem{},
-		Unrecognized: model.ConformanceUnrecognized{Hidden: !canSeeNames, Names: []model.ConformanceName{}}}
+		Unrecognized: model.ConformanceUnrecognized{Hidden: !canSeeNames, Names: []model.ConformanceName{}}, Limits: limits()}
 	v.CheckedAt, v.Window = header(report)
 	if status != model.ConformanceStatusOK {
 		return v
@@ -91,7 +97,8 @@ func ServiceView(otel *cluster.OTelSnapshot, namespace, name string, env *string
 // ListView 全部服务的一览（env 不为 nil 时只列这个环境的）：缺的项多的在前；各检查项缺了、只有旧名的服务数
 func ListView(otel *cluster.OTelSnapshot, env *string) *model.ConformanceListView {
 	report, status := reportOf(otel)
-	v := &model.ConformanceListView{Status: status, Convention: Convention, Rows: []model.ConformanceRow{}, Keys: []model.ConformanceKeyCount{}}
+	v := &model.ConformanceListView{Status: status, Convention: Convention, Rows: []model.ConformanceRow{}, Keys: []model.ConformanceKeyCount{},
+		Limits: limits()}
 	v.CheckedAt, v.Window = header(report)
 	if status != model.ConformanceStatusOK {
 		return v
