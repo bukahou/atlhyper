@@ -42,4 +42,6 @@ var (
 	ErrRecurrenceNotApplied = errors.New("复发没有写：事件不存在或已关闭")
 	// ErrRecurrenceTimelineNotWritten 复发的时间线那一条没有写进去（影响 0 行）
 	ErrRecurrenceTimelineNotWritten = errors.New("复发的时间线没有写进去")
+	// ErrRecurrenceAlreadyRecorded 这次复发已经写过：同一起事件在同一时刻已有一条复发时间线（重投、重放时不再加一次）
+	ErrRecurrenceAlreadyRecorded = errors.New("这次复发已经写过")
 )

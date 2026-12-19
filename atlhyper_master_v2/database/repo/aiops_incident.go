@@ -165,12 +165,21 @@ func (r *aiopsIncidentRepo) RecordRecurrence(ctx context.Context, id, state stri
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	query, args := r.dialect.Recur(id, state)
+	// 先写（拿到写锁）再分辨没写的原因：先读后写的事务在 WAL 下升级写锁时可能直接失败，不等忙等超时
+	query, args := r.dialect.Recur(id, state, entry.EventType, entry.Timestamp)
 	n, err := execRows(ctx, tx, query, args)
 	if err != nil {
 		return err
 	}
 	if n != 1 {
+		query, args = r.dialect.CountTimelineAt(id, entry.EventType, entry.Timestamp)
+		var recorded int
+		if err := tx.QueryRowContext(ctx, query, args...).Scan(&recorded); err != nil {
+			return err
+		}
+		if recorded > 0 {
+			return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceAlreadyRecorded)
+		}
 		return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceNotApplied)
 	}
 	query, args = r.dialect.InsertTimeline(entry)

@@ -59,6 +59,11 @@ func NewDatabase(cfg Config, dialect Dialect) (*DB, error) {
 	return &DB{Conn: conn, SchemaVersion: version}, nil
 }
 
+// OpenSQLiteFile 用与主库相同的连接参数（WAL、忙等超时、外键）打开另一个 SQLite 文件（主控自己的辅助库用）；不跑主库的迁移
+func OpenSQLiteFile(path string) (*sql.DB, error) {
+	return openSQLite(path)
+}
+
 // openSQLite 打开 SQLite 数据库连接
 func openSQLite(path string) (*sql.DB, error) {
 	dir := filepath.Dir(path)

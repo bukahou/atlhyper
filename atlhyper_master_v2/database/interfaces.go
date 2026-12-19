@@ -345,6 +345,7 @@ type AIOpsIncidentRepository interface {
 	UpdateRootCause(ctx context.Context, id, rootCause string) error
 	UpdatePeakRisk(ctx context.Context, id string, peakRisk float64) error
 	// RecordRecurrence 复发：复发次数加一、状态改成 state、写入一条复发时间线，同一个事务（要么都成、要么都不成）。
+	// 同一起事件在 entry 的时刻已有一条同类时间线时这次复发已经写过：什么都不改，返回 ErrRecurrenceAlreadyRecorded（事件号 + 时刻是幂等键）。
 	// 每一步看影响行数：事件不存在或已关闭（不被迟到的复发重开）时 ErrRecurrenceNotApplied，时间线没写上时 ErrRecurrenceTimelineNotWritten，都整笔回滚
 	RecordRecurrence(ctx context.Context, id, state string, entry *AIOpsIncidentTimeline) error
 	List(ctx context.Context, opts AIOpsIncidentQueryOpts) ([]*AIOpsIncident, error)
@@ -705,8 +706,11 @@ type AIOpsIncidentDialect interface {
 	Resolve(id string, resolvedAt time.Time, reason string) (string, []any)
 	UpdateRootCause(id, rootCause string) (string, []any)
 	UpdatePeakRisk(id string, peakRisk float64) (string, []any)
-	// Recur 还没关闭的事件复发：次数加一、状态改成 state（一条语句）；不存在或已关闭时影响 0 行
-	Recur(id, state string) (string, []any)
+	// Recur 还没关闭、这一时刻（秒）还没有 eventType 类时间线的事件复发：次数加一、状态改成 state（一条语句）；
+	// 不存在、已关闭或这次复发已写过时影响 0 行
+	Recur(id, state, eventType string, at time.Time) (string, []any)
+	// CountTimelineAt 这起事件在 at 这一时刻（秒）有几条 eventType 类的时间线
+	CountTimelineAt(incidentID, eventType string, at time.Time) (string, []any)
 	InsertEntity(entity *AIOpsIncidentEntity) (string, []any)
 	SelectEntities(incidentID string) (string, []any)
 	InsertTimeline(entry *AIOpsIncidentTimeline) (string, []any)

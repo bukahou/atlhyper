@@ -563,7 +563,8 @@ func (e *engine) Start(ctx context.Context) error {
 	}
 	log.Info("依赖图恢复完成", "clusters", len(clusterIDs))
 
-	// 3. 从数据库恢复活跃事件到状态机：读不出来时重试，仍读不出来启动失败（不带着空的状态评估）
+	// 3. 先把复发日志里停机前没写进库的复发补写进去，再从数据库恢复活跃事件到状态机：
+	//    读不出来或补写不进时重试，仍不成启动失败（不带着空的、或少了复发的状态评估）
 	if e.sm != nil {
 		if err := e.restoreActiveIncidents(ctx); err != nil {
 			return fmt.Errorf("从库里恢复进行中的事件失败: %w", err)
@@ -610,7 +611,8 @@ func (e *engine) Stop() error {
 		e.riskHistory.wait()
 	}
 
-	// 退出前再真的试一次积压的事件写入（退避期内也试，限时）；仍写不进去的只能丢弃（队列只在内存里），逐步留痕
+	// 退出前再真的试一次积压的事件写入（退避期内也试，限时）；仍写不进去的只能丢弃（队列只在内存里），逐步留痕。
+	// 其中的复发留在复发日志里，下次启动时补写
 	if e.incidentStore != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), finalFlushTimeout)
 		left := e.incidentStore.FlushPendingBeforeExit(ctx)
@@ -738,20 +740,29 @@ func mergeAnomalyResults(emaResults []*aiops.AnomalyResult, deterministicResults
 // restoreRetryWaits 启动时读没关闭的事件失败后，隔多久再读（逐次加长）；全部用完仍失败则启动失败
 var restoreRetryWaits = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}
 
-// restoreActiveIncidents 按 restoreRetryWaits 重试 reloadActiveIncidents；读失败之前不改状态机，重试是安全的
+// restoreActiveIncidents 按 restoreRetryWaits 重试 replayThenReload：补写按事件号 + 时刻幂等、读失败之前不改状态机，重试是安全的
 func (e *engine) restoreActiveIncidents(ctx context.Context) error {
-	err := e.reloadActiveIncidents(ctx)
+	err := e.replayThenReload(ctx)
 	for _, wait := range restoreRetryWaits {
 		if err == nil {
 			return nil
 		}
-		log.Warn("读没关闭的事件失败，稍后重试", "after", wait, "err", err)
+		log.Warn("恢复进行中的事件失败（补写复发或读没关闭的事件），稍后重试", "after", wait, "err", err)
 		if e.waitRetry(ctx, wait) != nil {
 			return err
 		}
-		err = e.reloadActiveIncidents(ctx)
+		err = e.replayThenReload(ctx)
 	}
 	return err
+}
+
+// replayThenReload 复发日志里剩下的先补写进库（不发变化，停机前已发过），再按库里的状态恢复状态机：
+// 补写之后状态机读到的是复发之后的状态（警告、次数加一），从那里接着走
+func (e *engine) replayThenReload(ctx context.Context) error {
+	if _, err := e.incidentStore.ReplayRecurrenceJournal(ctx); err != nil {
+		return err
+	}
+	return e.reloadActiveIncidents(ctx)
 }
 
 // waitRetry 等 d 再重试；ctx 结束时提前返回它的错误。测试换成不等的

@@ -21,6 +21,9 @@ var log = logger.Module("AIOps.Incident")
 type Store struct {
 	repo database.AIOpsIncidentRepository
 
+	// 复发日志（见 recurrence.go）；nil = 不记
+	journal database.RecurrenceJournal
+
 	// 写入的重试队列（见 write_queue.go）
 	writeMu    sync.Mutex
 	pending    []queuedStep

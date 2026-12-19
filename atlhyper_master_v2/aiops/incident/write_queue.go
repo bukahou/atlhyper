@@ -88,7 +88,7 @@ func (s *Store) FlushPending(ctx context.Context) {
 }
 
 // FlushPendingBeforeExit 停机前最后一次补写：不看退避期，真的去写一次（存储刚恢复时，退避期里的积压也能写进去）。
-// 仍没写进去的写入丢弃（队列只在内存里），其中排着的「发出」照样发出；返回丢弃的写入（给调用方留痕）
+// 仍没写进去的写入丢弃（队列只在内存里；其中的复发另记在复发日志里，下次启动补写），排着的「发出」照样发出；返回丢弃的写入（给调用方留痕）
 func (s *Store) FlushPendingBeforeExit(ctx context.Context) []string {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -125,6 +125,13 @@ func (s *Store) PendingWrites() int {
 		}
 	}
 	return n
+}
+
+// clock 当前时刻（可替换的时钟）
+func (s *Store) clock() time.Time {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	return s.now()
 }
 
 func (s *Store) flushLocked(ctx context.Context) {

@@ -39,6 +39,8 @@ type EngineConfig struct {
 	Releases Releases
 	// TestTools 测试工具名单：来源命中名单前缀的 K8s 事件不记进事件（与 K8s 事件落库同一份）；空 = 都记
 	TestTools testtools.List
+	// RecurrenceJournal 复发日志（主库旁边另一个 SQLite 文件）：复发写进主库之前先记下，停机时没写成的下次启动补写；nil = 不记
+	RecurrenceJournal database.RecurrenceJournal
 }
 
 // NewEngine 创建 AIOps 引擎
@@ -47,7 +49,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		cfg.FlushInterval = 5 * time.Minute
 	}
 
-	incStore := incident.NewStore(cfg.IncidentRepo)
+	incStore := incident.NewStore(cfg.IncidentRepo).WithRecurrenceJournal(cfg.RecurrenceJournal)
 
 	e := &engine{
 		store:         cfg.Store,
