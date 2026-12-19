@@ -259,7 +259,7 @@ export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 go run ./cmd/atlhyper_master_v2
 # Web/API: :8080, Agent エンドポイント: :8081
-# SQLite ファイル: atlhyper_master_v2/database/sqlite/data/master.db
+# SQLite ファイル: data/master.db
 ```
 
 **2. Web 画面を起動**
@@ -293,7 +293,7 @@ docker build -f deploy/docker/Dockerfile.agent      -t atlhyper-agent .
 docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
 
-Master のデータベースは 1 つの SQLite ファイルなので、同時に動かせるレプリカは 1 つだけです。
+Master のデータベースは 1 つの SQLite ファイルなので、同時に動かせるレプリカは 1 つだけです。Master イメージではデータベースの既定は `/app/data/master.db` です。`/app/data` に永続ボリュームをマウントしてください。マウントしないとコンテナを入れ替えたときにデータが残りません（起動ログに出ます）。
 
 ### 設定リファレンス
 
@@ -303,14 +303,14 @@ Master のデータベースは 1 つの SQLite ファイルなので、同時�
 
 | 変数 | 必須 | デフォルト | 説明 |
 |------|------|------------|------|
-| `MASTER_ADMIN_USERNAME` | はい | - | 管理者のユーザー名。初回起動時に作成 |
+| `MASTER_ADMIN_USERNAME` | はい | - | 管理者のユーザー名。初回起動時に作成。英小文字・数字・`. _ -` の 3〜32 文字で、先頭は英字か数字。満たさないと初回起動に失敗します |
 | `MASTER_ADMIN_PASSWORD` | はい | - | 管理者のパスワード |
 | `MASTER_JWT_SECRET` | はい | - | Web セッションの署名鍵。32 バイト以上 |
-| `MASTER_ENCRYPTION_KEY` | はい | - | 保存する認証情報（モデルの API キー、通知設定）を暗号化する鍵。32 バイト以上 |
+| `MASTER_ENCRYPTION_KEY` | はい | - | 保存する認証情報（モデルの API キー、通知設定）を暗号化する鍵。32 バイト以上。データベースにはこの鍵で暗号化した検証値が保存され、鍵がデータベースと一致しないと起動に失敗します。データベースをバックアップするときは鍵も別に保管してください |
 | `MASTER_ENCRYPTION_PREVIOUS_KEYS` | いいえ | - | カンマ区切りの古い鍵。`MASTER_ENCRYPTION_KEY` のローテーション中に復号だけに使い、起動時に現在の鍵で暗号化し直します |
 | `MASTER_GATEWAY_PORT` | いいえ | `8080` | Web/API のポート |
 | `MASTER_AGENTSDK_PORT` | いいえ | `8081` | Agent エンドポイントのポート |
-| `MASTER_DB_PATH` | いいえ | `atlhyper_master_v2/database/sqlite/data/master.db` | SQLite ファイル |
+| `MASTER_DB_PATH` | いいえ | `data/master.db` | SQLite ファイル。作業ディレクトリからの相対パス（イメージでは `/app/data/master.db`）。再発ジャーナル `incident-journal.db` も同じディレクトリに置かれます |
 | `MASTER_PUBLIC_URL` | いいえ | - | ユーザーが AtlHyper を開くアドレス（例 `https://atlhyper.example.com`）。通知にインシデントへのリンクを付けるのに使います |
 | `MASTER_TIMEZONE` | いいえ | `UTC` | 通知で時刻を表示する IANA タイムゾーン。保存と API は常に UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | いいえ | - | 最も外側の入口（CDN など）が実際のクライアントアドレスを書くヘッダー名。空のときは TCP の接続元アドレスを使います。`X-Forwarded-For` はクライアントが偽装できるので使わないでください |

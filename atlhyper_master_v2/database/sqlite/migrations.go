@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
 	"AtlHyper/atlhyper_master_v2/database/sqlite/schemaguard"
 
+	"AtlHyper/atlhyper_master_v2/auth/accountname"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/common/logger"
 
@@ -99,7 +100,16 @@ func initDefaultAdmin(db *sql.DB) error {
 	}
 	if count > 0 {
 		log.Info("管理员用户已存在，跳过创建", "username", adminCfg.Username)
+		if problem := accountname.Problem(adminCfg.Username); problem != "" {
+			// 已有的行不改：改了账号名，原来的人就登不进了
+			log.Warn("已有的管理员账号不合现在的账号规则（只许小写字母、数字和 . _ -）：登录按原样比对，照常可用", "username", adminCfg.Username, "problem", problem)
+		}
 		return nil
+	}
+	// 新建时照页面建号的同一套账号规则：不合的启动失败（不建一个与登录锁定按小写计数对不上的账号）
+	if problem := accountname.Problem(adminCfg.Username); problem != "" {
+		return fmt.Errorf("MASTER_ADMIN_USERNAME 不合账号规则（%s）：%d–%d 个字符，只许小写字母、数字和 . _ -，以字母或数字开头",
+			problem, accountname.MinLen, accountname.MaxLen)
 	}
 
 	// 加密密码

@@ -69,7 +69,7 @@ func TestLoad_Defaults(t *testing.T) {
 		{"DataHub.HeartbeatExpire", c.DataHub.HeartbeatExpire, 45 * time.Second},
 		{"DataHub.SnapshotRetention", c.DataHub.SnapshotRetention, 15 * time.Minute},
 		{"Database.Type", c.Database.Type, "sqlite"},
-		{"Database.Path", c.Database.Path, "atlhyper_master_v2/database/sqlite/data/master.db"},
+		{"Database.Path", c.Database.Path, DefaultDBPath},
 		{"Database.CommandHistoryRetention", c.Database.CommandHistoryRetention, 2160 * time.Hour},
 		{"Database.AuditRetention", c.Database.AuditRetention, 4320 * time.Hour},
 		{"Database.AIOpsIncidentRetention", c.Database.AIOpsIncidentRetention, 4320 * time.Hour},

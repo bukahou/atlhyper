@@ -259,7 +259,7 @@ export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 go run ./cmd/atlhyper_master_v2
 # Web/API: :8080, Agent endpoint: :8081
-# SQLite file: atlhyper_master_v2/database/sqlite/data/master.db
+# SQLite file: data/master.db
 ```
 
 **2. Start the web UI**
@@ -293,7 +293,7 @@ docker build -f deploy/docker/Dockerfile.agent      -t atlhyper-agent .
 docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
 
-Only one Master replica can run at a time, because its database is a single SQLite file.
+Only one Master replica can run at a time, because its database is a single SQLite file. In the Master image the database is `/app/data/master.db` by default: mount a persistent volume at `/app/data`, otherwise the data is lost when the container is replaced (the startup log says so).
 
 ### Configuration reference
 
@@ -303,14 +303,14 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `MASTER_ADMIN_USERNAME` | Yes | - | Admin username, created on first start |
+| `MASTER_ADMIN_USERNAME` | Yes | - | Admin username, created on first start. 3–32 lowercase letters, digits and `. _ -`, starting with a letter or digit; otherwise the first start fails |
 | `MASTER_ADMIN_PASSWORD` | Yes | - | Admin password |
 | `MASTER_JWT_SECRET` | Yes | - | Signing key for web sessions; at least 32 bytes |
-| `MASTER_ENCRYPTION_KEY` | Yes | - | Key for encrypting stored credentials (model API keys, notification settings); at least 32 bytes |
+| `MASTER_ENCRYPTION_KEY` | Yes | - | Key for encrypting stored credentials (model API keys, notification settings); at least 32 bytes. The database keeps a check value encrypted with it: starting with a key that does not match the database fails. Keep the key together with database backups |
 | `MASTER_ENCRYPTION_PREVIOUS_KEYS` | No | - | Comma-separated old keys, used only for decryption while rotating `MASTER_ENCRYPTION_KEY`; data is re-encrypted with the current key on startup |
 | `MASTER_GATEWAY_PORT` | No | `8080` | Web/API port |
 | `MASTER_AGENTSDK_PORT` | No | `8081` | Agent endpoint port |
-| `MASTER_DB_PATH` | No | `atlhyper_master_v2/database/sqlite/data/master.db` | SQLite file |
+| `MASTER_DB_PATH` | No | `data/master.db` | SQLite file, relative to the working directory (`/app/data/master.db` in the image). The incident journal `incident-journal.db` sits in the same directory |
 | `MASTER_PUBLIC_URL` | No | - | Address users open AtlHyper at (e.g. `https://atlhyper.example.com`); used for incident links in notifications |
 | `MASTER_TIMEZONE` | No | `UTC` | IANA time zone used to display times in notifications; storage and APIs always use UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | No | - | Header in which the outermost entry point (such as a CDN) writes the real client address. Empty means the TCP peer address is used. Do not use `X-Forwarded-For`; clients can forge it |

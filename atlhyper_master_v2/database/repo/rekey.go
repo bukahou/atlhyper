@@ -90,26 +90,33 @@ func execStatementsInTx(ctx context.Context, conn *sql.DB, statements []func() (
 	return tx.Commit()
 }
 
-func rekeyAIProviders(ctx context.Context, conn *sql.DB, dialect database.Dialect) (RekeyCounts, error) {
+// loadRawAIProviders 全部模型服务（含已删除的），API Key 是原样的密文：仓库的读取方法会先解密，这里要看密文本身
+func loadRawAIProviders(ctx context.Context, conn *sql.DB, dialect database.Dialect) ([]*database.AIProvider, error) {
 	d := dialect.AIProvider()
 	query, args := d.SelectAllIncludingDeleted()
 	rows, err := conn.QueryContext(ctx, query, args...)
 	if err != nil {
-		return RekeyCounts{}, err
+		return nil, err
 	}
 	var providers []*database.AIProvider
 	for rows.Next() {
-		p, err := d.ScanRow(rows) // 原样的密文：仓库的读取方法会先解密，这里要看密文本身
+		p, err := d.ScanRow(rows)
 		if err != nil {
 			rows.Close()
-			return RekeyCounts{}, err
+			return nil, err
 		}
 		providers = append(providers, p)
 	}
 	if err := rows.Close(); err != nil {
-		return RekeyCounts{}, err
+		return nil, err
 	}
-	if err := rows.Err(); err != nil {
+	return providers, rows.Err()
+}
+
+func rekeyAIProviders(ctx context.Context, conn *sql.DB, dialect database.Dialect) (RekeyCounts, error) {
+	d := dialect.AIProvider()
+	providers, err := loadRawAIProviders(ctx, conn, dialect)
+	if err != nil {
 		return RekeyCounts{}, err
 	}
 
@@ -128,27 +135,34 @@ func rekeyAIProviders(ctx context.Context, conn *sql.DB, dialect database.Dialec
 	return counts, execStatementsInTx(ctx, conn, statements)
 }
 
-func rekeyNotifySMTP(ctx context.Context, conn *sql.DB, dialect database.Dialect) (RekeyCounts, error) {
+// loadRawNotifySMTP 发件配置的原样密文（没有配置时 found=false）
+func loadRawNotifySMTP(ctx context.Context, conn *sql.DB, dialect database.Dialect) (stored string, updatedAt time.Time, found bool, err error) {
 	d := dialect.NotifySMTP()
 	query, args := d.Select()
 	rows, err := conn.QueryContext(ctx, query, args...)
 	if err != nil {
-		return RekeyCounts{}, err
+		return "", time.Time{}, false, err
 	}
-	var stored string
-	var updatedAt time.Time
-	found := false
 	if rows.Next() {
 		if stored, updatedAt, err = d.ScanRow(rows); err != nil {
 			rows.Close()
-			return RekeyCounts{}, err
+			return "", time.Time{}, false, err
 		}
 		found = true
 	}
 	if err := rows.Close(); err != nil {
-		return RekeyCounts{}, err
+		return "", time.Time{}, false, err
 	}
 	if err := rows.Err(); err != nil {
+		return "", time.Time{}, false, err
+	}
+	return stored, updatedAt, found, nil
+}
+
+func rekeyNotifySMTP(ctx context.Context, conn *sql.DB, dialect database.Dialect) (RekeyCounts, error) {
+	d := dialect.NotifySMTP()
+	stored, updatedAt, found, err := loadRawNotifySMTP(ctx, conn, dialect)
+	if err != nil {
 		return RekeyCounts{}, err
 	}
 	var counts RekeyCounts
@@ -165,30 +179,39 @@ func rekeyNotifySMTP(ctx context.Context, conn *sql.DB, dialect database.Dialect
 	})
 }
 
-func rekeyNotifyReceivers(ctx context.Context, conn *sql.DB, dialect database.Dialect) (RekeyCounts, error) {
+// storedReceiver 接收人与它原样的配置密文
+type storedReceiver struct {
+	receiver *database.NotifyReceiver
+	config   string
+}
+
+// loadRawNotifyReceivers 全部接收人，配置是原样的密文
+func loadRawNotifyReceivers(ctx context.Context, conn *sql.DB, dialect database.Dialect) ([]storedReceiver, error) {
 	d := dialect.NotifyReceiver()
 	query, args := d.SelectAll()
 	rows, err := conn.QueryContext(ctx, query, args...)
 	if err != nil {
-		return RekeyCounts{}, err
-	}
-	type storedReceiver struct {
-		receiver *database.NotifyReceiver
-		config   string
+		return nil, err
 	}
 	var receivers []storedReceiver
 	for rows.Next() {
 		receiver, config, err := d.ScanRow(rows)
 		if err != nil {
 			rows.Close()
-			return RekeyCounts{}, err
+			return nil, err
 		}
 		receivers = append(receivers, storedReceiver{receiver, config})
 	}
 	if err := rows.Close(); err != nil {
-		return RekeyCounts{}, err
+		return nil, err
 	}
-	if err := rows.Err(); err != nil {
+	return receivers, rows.Err()
+}
+
+func rekeyNotifyReceivers(ctx context.Context, conn *sql.DB, dialect database.Dialect) (RekeyCounts, error) {
+	d := dialect.NotifyReceiver()
+	receivers, err := loadRawNotifyReceivers(ctx, conn, dialect)
+	if err != nil {
 		return RekeyCounts{}, err
 	}
 

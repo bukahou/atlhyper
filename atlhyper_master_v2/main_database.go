@@ -1,0 +1,66 @@
+package atlhyper_master_v2
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"slices"
+
+	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/database/repo"
+	"AtlHyper/atlhyper_master_v2/database/sqlite"
+)
+
+// openMainDatabase 打开主库（迁移、种子）、设置凭据加密密钥、把旧密钥加密的凭据改用当前密钥重新加密。
+// 返回实际打开的库路径（复发日志库放在它旁边）；失败时已打开的连接会关掉
+func openMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
+	dialect := sqlite.NewDialect()
+	dbPath := resolveDBPath(cfg.Database.Path)
+	db, err := database.NewDatabase(database.Config{
+		Type: cfg.Database.Type,
+		Path: dbPath,
+	}, dialect)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to init database: %w", err)
+	}
+	if err := prepareStoredSecrets(cfg, db, dialect); err != nil {
+		db.Conn.Close()
+		return nil, "", err
+	}
+	log.Info("数据库初始化完成", "type", cfg.Database.Type)
+	return db, dbPath, nil
+}
+
+// prepareStoredSecrets 设置加密密钥并注入仓库，再把旧密钥加密的（及历史明文的）凭据改用当前密钥重新加密
+func prepareStoredSecrets(cfg *config.AppConfig, db *database.DB, dialect database.Dialect) error {
+	// 凭据加密：MASTER_ENCRYPTION_KEY 负责加密，旧密钥只用于解密。
+	// JWT 密钥排在最后一把旧密钥：此前的加密密钥由它派生，已存数据在重新加密前仍要能读出
+	previousKeys := append(append([]string{}, cfg.Encryption.PreviousKeys...), cfg.JWT.SecretKey)
+	if err := repo.SetEncryptionKeys(cfg.Encryption.Key, previousKeys...); err != nil {
+		return fmt.Errorf("failed to set encryption keys: %w", err)
+	}
+
+	repo.Init(db, dialect)
+
+	// 先核对密钥与库是否匹配（不匹配启动失败）：重新加密之前做，免得把旧密钥时代的凭据改用错的密钥加密
+	keyCheck, err := repo.CheckEncryptionKey(context.Background(), db, dialect)
+	if err != nil {
+		return fmt.Errorf("failed to verify encryption key: %w", err)
+	}
+	log.Info("加密密钥与库核对通过", "outcome", keyCheck.Outcome, "probedSecrets", keyCheck.Probed)
+
+	// 用旧密钥加密的（及历史明文的）凭据改用当前密钥重新加密；之后再启动时各项都是 0
+	rekeyReport, err := repo.RekeyStoredSecrets(context.Background(), db, dialect)
+	if err != nil {
+		return fmt.Errorf("failed to re-encrypt stored secrets: %w", err)
+	}
+	for _, storeName := range slices.Sorted(maps.Keys(rekeyReport)) {
+		counts := rekeyReport[storeName]
+		log.Info("凭据重新加密", "store", storeName, "rotated", counts.Rotated, "plaintext", counts.Plaintext, "undecryptable", counts.Undecryptable)
+		if counts.Undecryptable > 0 {
+			log.Warn("有凭据用哪把密钥都解不开，读取时按未填写处理：请在界面上重新填写", "store", storeName, "count", counts.Undecryptable)
+		}
+	}
+	return nil
+}

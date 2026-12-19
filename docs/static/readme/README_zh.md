@@ -258,7 +258,7 @@ export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 go run ./cmd/atlhyper_master_v2
 # Web/API: :8080, Agent 入口: :8081
-# SQLite 文件: atlhyper_master_v2/database/sqlite/data/master.db
+# SQLite 文件: data/master.db
 ```
 
 **2. 启动网页界面**
@@ -292,7 +292,7 @@ docker build -f deploy/docker/Dockerfile.agent      -t atlhyper-agent .
 docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
 
-Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一个副本。
+Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一个副本。在 Master 镜像里库默认是 `/app/data/master.db`：给 `/app/data` 挂持久卷，否则换容器后数据不会留下（启动日志会写明）。
 
 ### 配置参考
 
@@ -302,14 +302,14 @@ Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一�
 
 | 变量 | 必填 | 默认值 | 说明 |
 |------|------|--------|------|
-| `MASTER_ADMIN_USERNAME` | 是 | - | 管理员用户名，首次启动时创建 |
+| `MASTER_ADMIN_USERNAME` | 是 | - | 管理员用户名，首次启动时创建。3–32 个小写字母、数字和 `. _ -`，以字母或数字开头；不合时首次启动失败 |
 | `MASTER_ADMIN_PASSWORD` | 是 | - | 管理员密码 |
 | `MASTER_JWT_SECRET` | 是 | - | 网页会话的签名密钥，至少 32 字节 |
-| `MASTER_ENCRYPTION_KEY` | 是 | - | 加密库中凭据（模型 API Key、通知设置）的密钥，至少 32 字节 |
+| `MASTER_ENCRYPTION_KEY` | 是 | - | 加密库中凭据（模型 API Key、通知设置）的密钥，至少 32 字节。库里存着用它加密的校验值：密钥与库对不上时启动失败。备份库时把密钥另外保存好 |
 | `MASTER_ENCRYPTION_PREVIOUS_KEYS` | 否 | - | 逗号分隔的旧密钥，只在轮换 `MASTER_ENCRYPTION_KEY` 时用于解密；启动时用当前密钥重新加密 |
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
 | `MASTER_AGENTSDK_PORT` | 否 | `8081` | Agent 入口端口 |
-| `MASTER_DB_PATH` | 否 | `atlhyper_master_v2/database/sqlite/data/master.db` | SQLite 文件 |
+| `MASTER_DB_PATH` | 否 | `data/master.db` | SQLite 文件，相对工作目录（镜像里是 `/app/data/master.db`）；复发日志库 `incident-journal.db` 在同一目录 |
 | `MASTER_PUBLIC_URL` | 否 | - | 用户访问 AtlHyper 的地址（如 `https://atlhyper.example.com`），用于在通知里附上事件链接 |
 | `MASTER_TIMEZONE` | 否 | `UTC` | 通知里显示时间用的 IANA 时区；存储和接口一律用 UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | 否 | - | 最外层入口（如 CDN）写入真实客户端地址的头名。为空时取 TCP 对端地址。不要用 `X-Forwarded-For`，客户端可以伪造 |

@@ -48,8 +48,8 @@ type DataHubConfig struct {
 
 // DatabaseConfig 数据库配置
 type DatabaseConfig struct {
-	Type string `env:"MASTER_DB_TYPE" envDefault:"sqlite"`                                            // 类型：目前只实现了 sqlite
-	Path string `env:"MASTER_DB_PATH" envDefault:"atlhyper_master_v2/database/sqlite/data/master.db"` // SQLite 路径
+	Type string `env:"MASTER_DB_TYPE" envDefault:"sqlite"`         // 类型：目前只实现了 sqlite
+	Path string `env:"MASTER_DB_PATH" envDefault:"data/master.db"` // SQLite 路径（默认值即 DefaultDBPath；同目录还有复发日志库）
 
 	CommandHistoryRetention time.Duration `env:"MASTER_COMMAND_HISTORY_RETENTION" envDefault:"2160h"` // 90 天
 	AuditRetention          time.Duration `env:"MASTER_AUDIT_RETENTION" envDefault:"4320h"`           // 180 天
