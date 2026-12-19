@@ -8192,7 +8192,7 @@ export interface components {
             message: string;
             data: {
                 service: string;
-                /** @description 对不上或同名服务不止一个命名空间时为空串 */
+                /** @description 请求带了 namespace 时就是它；没带时按快照补，对不上或同名服务不止一个命名空间时为空串 */
                 namespace: string;
                 points: components["schemas"]["APMTimePoint"][];
             };
@@ -16652,6 +16652,8 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description 只看这个命名空间里的服务；不给 = 不分命名空间 */
                 namespace?: string;
+                /** @description 只看这个环境的（带空值 env= 为未标环境）；不带 = 全部环境。不同的命名空间与环境各查各的、各自缓存 */
+                env?: string;
                 /** @description 不给 = 60 */
                 minutes?: number;
             };

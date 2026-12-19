@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { InfiniteQueryObserver, QueryClient } from "@tanstack/react-query";
 import { logPagesQuery } from "@/queries/observe-logs";
 import type { LogQueryResult } from "@/types/model/log";
-import { activePin, logListView, pauseStep, pinScope, type LogPin } from "./log-pause";
+import { activePin, keptPin, logListView, moreAfterPinStep, pauseStep, pinScope, type LogPin } from "./log-pause";
 
 // 新条件的结果一直没回来（请求挂着）
 vi.mock("@/queries/logs-fetch", () => ({ queryLogs: vi.fn(() => new Promise(() => {})) }));
@@ -23,6 +23,35 @@ describe("暂停固定的时间窗与查询条件（含集群）绑在一起", (
     expect(activePin(pin, pinScope("cluster-a", filterOld))).toBe(pin);
     expect(activePin(pin, pinScope("cluster-a", filterNew))).toBeNull();
     expect(activePin(pin, pinScope("cluster-b", filterOld))).toBeNull();
+  });
+});
+
+describe("暂停与「加载更早的」只在停下时的那组条件里", () => {
+  const a = pinScope("cluster-a", filterOld);
+  const b = pinScope("cluster-a", filterNew);
+  it("A 下停了、切到 B 再回到 A：是实时，不恢复 A 下那次暂停（顶栏换时间范围、换集群不经过筛选的清除）", () => {
+    let pinned: LogPin | null = { scope: a, window: win };
+    for (const scope of [b, a]) pinned = keptPin(pinned, scope);
+    expect(pinned).toBeNull();
+    expect(activePin(pinned, a)).toBeNull();
+  });
+  it("对照：一直在 A：暂停留着", () => {
+    const pin: LogPin = { scope: a, window: win };
+    expect(keptPin(pin, a)).toBe(pin);
+  });
+  const ready = { hasNextPage: true, isFetching: false, isPlaceholderData: false };
+  it("在 A 下点了「加载更早的」、还没换到固定时间窗就切到 B：丢掉，不在 B 的固定时间窗上翻页", () => {
+    expect(moreAfterPinStep(a, b, true, ready)).toBe("drop");
+  });
+  it("对照：同一组条件、换到了固定时间窗：翻一页；还没换到或正在取：等", () => {
+    expect(moreAfterPinStep(a, a, true, ready)).toBe("fetch");
+    expect(moreAfterPinStep(a, a, false, ready)).toBe("wait");
+    expect(moreAfterPinStep(a, a, true, { ...ready, isFetching: true })).toBe("wait");
+  });
+  it("没有更早的页、或显示的是占位结果：丢掉这次请求，不留到以后", () => {
+    expect(moreAfterPinStep(a, a, true, { ...ready, hasNextPage: false })).toBe("drop");
+    expect(moreAfterPinStep(a, a, true, { ...ready, isPlaceholderData: true })).toBe("drop");
+    expect(moreAfterPinStep(null, a, true, ready)).toBe("drop");
   });
 });
 

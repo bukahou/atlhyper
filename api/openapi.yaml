@@ -4575,6 +4575,7 @@ paths:
       - {name: name, in: path, required: true, description: 服务名, schema: {type: string}}
       - $ref: '#/components/parameters/ClusterId'
       - {name: namespace, in: query, description: 只看这个命名空间里的服务；不给 = 不分命名空间, schema: {type: string}}
+      - {name: env, in: query, description: 只看这个环境的（带空值 env= 为未标环境）；不带 = 全部环境。不同的命名空间与环境各查各的、各自缓存, allowEmptyValue: true, schema: {type: string, maxLength: 128}}
       - {name: minutes, in: query, description: 不给 = 60, schema: {type: integer, minimum: 1}}
       responses:
         '200':
@@ -17134,7 +17135,7 @@ components:
               type: string
             namespace:
               type: string
-              description: 对不上或同名服务不止一个命名空间时为空串
+              description: 请求带了 namespace 时就是它；没带时按快照补，对不上或同名服务不止一个命名空间时为空串
             points:
               type: array
               items:

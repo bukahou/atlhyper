@@ -61,15 +61,16 @@ export async function getTraceDetail(clusterId: string, traceId: string, signal?
   return (await observeApi.getTraceDetail(clusterId, traceId, signal)).data.data || null;
 }
 
-/** 服务的时序趋势。端点只支持「最近 N 分钟」，所以只用相对范围；绝对范围时退回默认窗口 */
+/** 服务的时序趋势（scope 限定命名空间与环境）。端点只支持「最近 N 分钟」，所以只用相对范围；绝对范围时退回默认窗口 */
 export async function getServiceTimeSeries(
   clusterId: string,
   serviceName: string,
   range: TimeRangeParams,
+  scope: observeApi.ServiceSeriesScope,
   signal?: AbortSignal,
 ): Promise<APMTimePoint[]> {
   const minutes = timeRangeToMinutes(range.since || DEFAULT_RECENT_WINDOW);
-  return (await observeApi.getAPMServiceSeries(clusterId, serviceName, minutes, signal)).data.data?.points || [];
+  return (await observeApi.getAPMServiceSeries(clusterId, serviceName, minutes, scope, signal)).data.data?.points || [];
 }
 
 /** 相关性分析（读的是链路属性，需要 traces.read）。没有结果时为 null */

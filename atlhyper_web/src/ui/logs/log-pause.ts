@@ -25,6 +25,27 @@ export function activePin(pin: LogPin | null, scope: string): LogPin | null {
   return pin?.scope === scope ? pin : null;
 }
 
+/** 条件变了之后还留不留着暂停：离开停下时的那组条件就丢掉（之后回到那组条件是实时，A → B → A 不恢复旧的暂停）。
+ *  顶栏换时间范围、换集群不经过筛选的清除，靠它丢 */
+export function keptPin(pin: LogPin | null, scope: string): LogPin | null {
+  return activePin(pin, scope);
+}
+
+/** 实时时点「加载更早的」之后怎么做：pending 是点的时候那组条件。fetch 翻一页（之后清掉）/ wait 还没换到固定时间窗或正在取 /
+ *  drop 丢掉（条件已变、没有更早的页、显示的是占位结果），⛔ 不留到别的条件下再翻 */
+export type MoreStep = "fetch" | "wait" | "drop";
+
+export function moreAfterPinStep(
+  pending: string | null,
+  scope: string,
+  fixed: boolean,
+  list: { hasNextPage?: boolean; isFetching: boolean; isPlaceholderData: boolean },
+): MoreStep {
+  if (pending === null || pending !== scope) return "drop";
+  if (!fixed || list.isFetching) return "wait";
+  return list.hasNextPage && !list.isPlaceholderData ? "fetch" : "drop";
+}
+
 /** 列表查询现在给的结果：数据，它是不是上一组条件留着的占位，有没有出错 */
 export interface ListResult {
   data?: { pages: LogQueryResult[] };

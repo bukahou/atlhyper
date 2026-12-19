@@ -42,11 +42,22 @@ export function getTracesList(
   return get<ObserveResponse<TraceListPayload>>("/api/v2/observe/traces", { cluster_id: clusterId, ...params }, signal);
 }
 
-/** 获取服务时序趋势 (Concentrator 预聚合) */
-export function getAPMServiceSeries(clusterId: string, serviceName: string, minutes?: number, signal?: AbortSignal) {
+/** 服务时序的范围：namespace 不给 = 不分命名空间；env 不给 = 全部环境，空串 = 未标环境 */
+export interface ServiceSeriesScope {
+  namespace?: string;
+  env?: string;
+}
+
+/** 获取服务时序趋势（按时间桶，经 Agent 查） */
+export function getAPMServiceSeries(clusterId: string, serviceName: string, minutes?: number, scope: ServiceSeriesScope = {}, signal?: AbortSignal) {
   return get<ObserveResponse<APMServiceSeriesResponse>>(
     `/api/v2/observe/traces/services/${encodeURIComponent(serviceName)}/series`,
-    { cluster_id: clusterId, ...(minutes ? { minutes: String(minutes) } : {}) },
+    {
+      cluster_id: clusterId,
+      ...(minutes ? { minutes: String(minutes) } : {}),
+      ...(scope.namespace ? { namespace: scope.namespace } : {}),
+      ...(scope.env !== undefined ? { env: scope.env } : {}),
+    },
     signal,
   );
 }
