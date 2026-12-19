@@ -173,3 +173,55 @@ func TestConformanceTraceQuery_OneService(t *testing.T) {
 		t.Errorf("全部服务的自查：\n%s", all)
 	}
 }
+
+// 代码来源与落点的四样值：从资源属性取、去掉空串、每样有上限；段属性与日志属性照旧只读键
+func TestConformanceTraceQuery_CodeSourceValues(t *testing.T) {
+	trace := conformanceTraceQuery(false)
+	for _, name := range []string{"vcs.repository.url.full", "vcs.ref.head.revision", "vcs.repository.ref.revision", "service.version", "k8s.container.name"} {
+		if !strings.Contains(trace, "ResourceAttributes['"+name+"']") {
+			t.Errorf("链路查询要取资源属性 %s 的值：\n%s", name, trace)
+		}
+	}
+	capped := fmt.Sprintf("groupUniqArrayIf(%d)(", apm.ConformanceValuesLimit)
+	if n := strings.Count(trace, capped); n != 4 {
+		t.Errorf("四样值都要有个数上限（%s），实际 %d 处：\n%s", capped, n, trace)
+	}
+	// 阳性对照：没有上限的写法数不到
+	if strings.Count("groupUniqArray(x)", capped) != 0 {
+		t.Fatal("装置没起作用")
+	}
+}
+
+// 合成：几种段的值取并集、去空、排序、各留上限个；一样都没有时为 nil（与旧版 Agent 不带相同，由键判断是不是报了）
+func TestAssembleConformance_CodeSourceValues(t *testing.T) {
+	k := conformanceKey{"shop", "checkout", "dev"}
+	bare := conformanceKey{"shop", "gateway", "dev"}
+	rows := []conformanceKindRow{
+		{key: k, kind: apm.SpanKindServer, spans: 3, vcsRepos: []string{"https://github.com/example-org/example-repo"},
+			vcsRevs: []string{"bbbbbbb", ""}, versions: []string{"1.2.0"}, containers: []string{"app"}},
+		{key: k, kind: apm.SpanKindClient, spans: 2, vcsRepos: []string{"https://github.com/example-org/example-repo"},
+			vcsRevs: []string{"aaaaaaa", "ccccccc", "ddddddd"}, versions: []string{"1.1.0"}, containers: []string{"app"}},
+		{key: bare, kind: apm.SpanKindServer, spans: 1},
+	}
+	out := assembleConformance(rows)
+	var c, g apm.ServiceConformance
+	for _, s := range out {
+		if s.Name == "checkout" {
+			c = s
+		} else {
+			g = s
+		}
+	}
+	if strings.Join(c.VCSRepositories, ",") != "https://github.com/example-org/example-repo" {
+		t.Errorf("仓库地址并集去重：%v", c.VCSRepositories)
+	}
+	if strings.Join(c.VCSRevisions, ",") != "aaaaaaa,bbbbbbb,ccccccc" {
+		t.Errorf("提交去空、排序、留 %d 个：%v", apm.ConformanceValuesLimit, c.VCSRevisions)
+	}
+	if strings.Join(c.Versions, ",") != "1.1.0,1.2.0" || strings.Join(c.Containers, ",") != "app" {
+		t.Errorf("版本与容器名：%v %v", c.Versions, c.Containers)
+	}
+	if g.VCSRepositories != nil || g.VCSRevisions != nil || g.Versions != nil || g.Containers != nil {
+		t.Errorf("没有值时为 nil：%+v", g)
+	}
+}

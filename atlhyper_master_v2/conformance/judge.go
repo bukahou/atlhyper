@@ -143,8 +143,11 @@ func (b *itemBuilder) done() model.ConformanceItem {
 	return b.item
 }
 
-// Judge 一个服务的检查项（顺序固定，与页面的表一致）、收到了但不认识的名字与汇总
-func Judge(sc *apm.ServiceConformance) Result {
+// Judge 一个服务的检查项（不带代码来源：代码来源一项只按资源属性判），见 JudgeWithCode
+func Judge(sc *apm.ServiceConformance) Result { return JudgeWithCode(sc, nil) }
+
+// JudgeWithCode 一个服务的检查项（顺序固定，与页面的表一致）、收到了但不认识的名字与汇总；code 是这个服务的代码来源（nil = 不知道）
+func JudgeWithCode(sc *apm.ServiceConformance, code *model.ServiceCodeSource) Result {
 	res := setOf(sc.ResourceKeys)
 	server, client := setOf(sc.SpanKeys(apm.SpanKindServer)), setOf(sc.SpanKeys(apm.SpanKindClient))
 	all := keySet{}
@@ -171,7 +174,7 @@ func Judge(sc *apm.ServiceConformance) Result {
 		judgeLogs(sc),
 	}
 	runtime, mismatches := judgeRuntime(sc.Metrics)
-	items = append(items, runtime)
+	items = append(items, runtime, judgeCodeSource(res, code))
 
 	out := Result{Items: items, Unrecognized: unrecognized(res, all, mismatches)}
 	for _, it := range items {

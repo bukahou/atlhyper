@@ -59,6 +59,7 @@ type Server struct {
 	capacity           capacity.Capacity
 	errorGroups        errorgroups.ErrorGroups
 	codeChanges        codechanges.CodeChanges
+	codeSources        handler.CodeSources
 	probes             probes.Probes
 	mcpEntry           ListenerState
 	entryPaths         entrypath.EntryPaths
@@ -93,6 +94,7 @@ type Config struct {
 	Capacity        capacity.Capacity       // 可选，nil 表示容量没有接上
 	ErrorGroups     errorgroups.ErrorGroups // 可选，nil 表示错误合并没有接上
 	CodeChanges     codechanges.CodeChanges // 可选，nil 表示代码改动没有接上
+	CodeSources     handler.CodeSources     // 可选，nil 表示代码来源没有接上
 	Probes          probes.Probes           // 可选，nil 表示外部探测没有接上
 	MCPEntry        ListenerState           // 可选，nil 表示没配 MCP 入口（健康检查不看它）
 	EntryPaths      entrypath.EntryPaths    // 可选，nil 表示入口路径没有接上
@@ -131,6 +133,7 @@ func NewServer(cfg Config) *Server {
 		capacity:           cfg.Capacity,
 		errorGroups:        cfg.ErrorGroups,
 		codeChanges:        cfg.CodeChanges,
+		codeSources:        cfg.CodeSources,
 		probes:             cfg.Probes,
 		mcpEntry:           cfg.MCPEntry,
 		entryPaths:         cfg.EntryPaths,
@@ -159,6 +162,7 @@ func (s *Server) Start() error {
 	router.SetCapacity(s.capacity)
 	router.SetErrorGroups(s.errorGroups)
 	router.SetCodeChanges(s.codeChanges)
+	router.SetCodeSources(s.codeSources)
 	router.SetProbes(s.probes)
 	router.SetMCPEntry(s.mcpEntry)
 	router.SetEntryPaths(s.entryPaths)

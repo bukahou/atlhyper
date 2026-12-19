@@ -49,6 +49,9 @@ FROM alpine:3.19
 
 LABEL maintainer="AtlHyper Team"
 LABEL description="AtlHyper Controller - Kubernetes Monitoring Platform API"
+# 构建所用源码的提交（OCI image-spec 的 org.opencontainers.image.revision）：流水线传入完整提交号，本地构建不传时为空
+ARG COMMIT=
+LABEL org.opencontainers.image.revision=$COMMIT
 
 # 安装运行时依赖
 RUN apk add --no-cache sqlite-libs ca-certificates tzdata

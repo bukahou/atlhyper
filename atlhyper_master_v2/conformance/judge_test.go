@@ -13,7 +13,8 @@ func baseService() apm.ServiceConformance {
 	return apm.ServiceConformance{
 		Namespace: "shop", Name: "checkout", Environment: "prod",
 		ResourceKeys: []string{"service.name", "service.namespace", "deployment.environment.name", "service.version",
-			"service.instance.id", "k8s.namespace.name", "k8s.pod.name", "host.name", "telemetry.sdk.language"},
+			"service.instance.id", "k8s.namespace.name", "k8s.pod.name", "host.name", "telemetry.sdk.language",
+			"vcs.repository.url.full", "vcs.ref.head.revision"},
 		SpanKinds: []apm.ConformanceSpanKind{
 			{Kind: apm.SpanKindServer, Spans: 100, Keys: []string{"http.request.method", "http.response.status_code", "http.route", "url.path"}},
 			{Kind: apm.SpanKindClient, Spans: 50, Keys: []string{"http.request.method", "http.response.status_code", "server.address", "url.full",
@@ -273,7 +274,7 @@ func TestJudge_Summary(t *testing.T) {
 	if r.Summary != want || want.Legacy != 1 || want.Missing != 1 {
 		t.Errorf("汇总 = %+v，按各项数是 %+v", r.Summary, want)
 	}
-	if len(r.Items) != 14 {
+	if len(r.Items) != 15 {
 		t.Errorf("检查项 %d 个", len(r.Items))
 	}
 }

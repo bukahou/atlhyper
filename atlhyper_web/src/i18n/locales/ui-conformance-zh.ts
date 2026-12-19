@@ -36,6 +36,7 @@ export const conformanceZh = {
     exception: "异常",
     logs: "带 trace 的 OTLP 日志",
     runtime: "运行时指标",
+    code_source: "代码来源",
   } satisfies Table<Schemas["ConformanceKey"]> as Table<Schemas["ConformanceKey"]>,
   states: {
     present: "有",
@@ -46,6 +47,8 @@ export const conformanceZh = {
     log_record: "记在日志记录上",
     status_only: "只有出错状态",
     type_mismatch: "类型不符",
+    partial: "缺一样",
+    registered: "只靠登记",
   } satisfies Table<Schemas["ConformanceState"]> as Table<Schemas["ConformanceState"]>,
   wanted: "约定的名字：{names}",
   /** 几个名字连成一串的分隔符 */
@@ -77,6 +80,7 @@ export const conformanceZh = {
     error_evidence: "错误的旁证",
     runtime_card: "运行时卡片",
     pool_saturation: "连接池判断",
+    code_locate: "定位到代码（仓库与线上提交）",
   } satisfies Table<Schemas["ConformanceAffect"]> as Table<Schemas["ConformanceAffect"]>,
   notes: {
     sdk_default_name: "服务名是 SDK 的默认值（unknown_service:…），要配 OTEL_SERVICE_NAME。",
@@ -94,6 +98,8 @@ export const conformanceZh = {
     no_otlp_logs: "没有收到这个服务的 OTLP 日志。",
     no_trace_context: "收到了日志，但都没带 TraceId。",
     type_mismatch: "收到了 {name}，类型是 {type}，约定是 {want}（AtlHyper 按约定读，不认它）。",
+    code_registered: "仓库靠人工登记补上了，AtlHyper 能定位到代码；应用按标准报上后就不用登记。",
+    revision_from_version: "线上的提交号取自版本号或镜像标签的末尾（常见写法，不是标准）。",
   } satisfies Table<Schemas["ConformanceNoteCode"]> as Table<Schemas["ConformanceNoteCode"]>,
   basis: { semconv: "标准", atlhyper: "AtlHyper 的约定（不是标准）" } satisfies Table<Schemas["ConformanceNote"]["basis"]> as Table<Schemas["ConformanceNote"]["basis"]>,
   metricTypes: { sum: "Sum（Counter / UpDownCounter）", gauge: "Gauge", histogram: "Histogram" } as Record<string, string>,

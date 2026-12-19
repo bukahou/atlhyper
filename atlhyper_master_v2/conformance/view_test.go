@@ -27,18 +27,18 @@ func withUnrecognized() apm.ServiceConformance {
 // 0 级拿不到「收到了但不认识的名字」：hidden，名字为空，数照给；有权限时给全
 func TestServiceView_UnrecognizedNeedsPermission(t *testing.T) {
 	otel := &cluster.OTelSnapshot{Conformance: fullReport(withUnrecognized())}
-	guest := ServiceView(otel, "shop", "checkout", strp("prod"), false)
+	guest := ServiceView(otel, "shop", "checkout", strp("prod"), false, nil)
 	if guest.Status != model.ConformanceStatusOK {
 		t.Fatalf("状态 = %s", guest.Status)
 	}
 	if !guest.Unrecognized.Hidden || len(guest.Unrecognized.Names) != 0 || guest.Unrecognized.Count != 2 {
 		t.Errorf("0 级：%+v", guest.Unrecognized)
 	}
-	viewer := ServiceView(otel, "shop", "checkout", strp("prod"), true)
+	viewer := ServiceView(otel, "shop", "checkout", strp("prod"), true, nil)
 	if viewer.Unrecognized.Hidden || len(viewer.Unrecognized.Names) != 2 || viewer.Unrecognized.Names[0].Name != "cluster.name" {
 		t.Errorf("1 级：%+v", viewer.Unrecognized)
 	}
-	if guest.CheckedAt != "2026-12-01T03:00:00Z" || guest.Window.Minutes != 15 || guest.Convention != "otel-semconv" || len(guest.Items) != 14 {
+	if guest.CheckedAt != "2026-12-01T03:00:00Z" || guest.Window.Minutes != 15 || guest.Convention != "otel-semconv" || len(guest.Items) != 15 {
 		t.Errorf("头：%+v", guest)
 	}
 }
@@ -61,7 +61,7 @@ func TestServiceView_States(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			v := ServiceView(c.otel, "shop", "checkout", c.env, true)
+			v := ServiceView(c.otel, "shop", "checkout", c.env, true, nil)
 			if v.Status != c.status {
 				t.Fatalf("状态 = %s，want %s", v.Status, c.status)
 			}
@@ -76,11 +76,11 @@ func TestServiceView_States(t *testing.T) {
 func TestServiceView_EnvironmentRequired(t *testing.T) {
 	prod, dev := baseService(), baseService()
 	dev.Environment = "dev"
-	v := ServiceView(&cluster.OTelSnapshot{Conformance: fullReport(dev, prod)}, "shop", "checkout", nil, true)
+	v := ServiceView(&cluster.OTelSnapshot{Conformance: fullReport(dev, prod)}, "shop", "checkout", nil, true, nil)
 	if v.Status != model.ConformanceStatusEnvironmentRequired || len(v.Environments) != 2 || v.Environments[0] != "dev" {
 		t.Errorf("%+v", v)
 	}
-	if v := ServiceView(&cluster.OTelSnapshot{Conformance: fullReport(dev, prod)}, "shop", "checkout", strp("dev"), true); v.Status != model.ConformanceStatusOK || v.Service.Environment != "dev" {
+	if v := ServiceView(&cluster.OTelSnapshot{Conformance: fullReport(dev, prod)}, "shop", "checkout", strp("dev"), true, nil); v.Status != model.ConformanceStatusOK || v.Service.Environment != "dev" {
 		t.Errorf("带 env：%+v", v)
 	}
 }
@@ -97,7 +97,7 @@ func TestListView_SortedAndConsistent(t *testing.T) {
 	legacyEnv.ResourceKeys = withKeys(legacyEnv.ResourceKeys, []string{"deployment.environment.name"}, "deployment.environment")
 	otel := &cluster.OTelSnapshot{Conformance: fullReport(full, noEnv, legacyEnv)}
 
-	list := ListView(otel, nil)
+	list := ListView(otel, nil, nil)
 	if list.Status != model.ConformanceStatusOK || len(list.Rows) != 3 {
 		t.Fatalf("%+v", list)
 	}
@@ -105,7 +105,7 @@ func TestListView_SortedAndConsistent(t *testing.T) {
 		t.Errorf("顺序 = %s, %s, %s", list.Rows[0].Name, list.Rows[1].Name, list.Rows[2].Name)
 	}
 	for _, row := range list.Rows {
-		d := ServiceView(otel, row.Namespace, row.Name, &row.Environment, false)
+		d := ServiceView(otel, row.Namespace, row.Name, &row.Environment, false, nil)
 		if d.Summary != row.Summary {
 			t.Errorf("%s：一览 %+v，明细 %+v", row.Name, row.Summary, d.Summary)
 		}
@@ -126,10 +126,10 @@ func TestListView_SortedAndConsistent(t *testing.T) {
 	if _, ok := counts["service.name"]; ok {
 		t.Error("没有缺也没有旧名的项不列")
 	}
-	if only := ListView(otel, strp("dev")); len(only.Rows) != 0 || only.Status != model.ConformanceStatusOK {
+	if only := ListView(otel, strp("dev"), nil); len(only.Rows) != 0 || only.Status != model.ConformanceStatusOK {
 		t.Errorf("按环境筛：%+v", only)
 	}
-	if old := ListView(&cluster.OTelSnapshot{}, nil); old.Status != model.ConformanceStatusUnsupported || old.Rows == nil || len(old.Rows) != 0 {
+	if old := ListView(&cluster.OTelSnapshot{}, nil, nil); old.Status != model.ConformanceStatusUnsupported || old.Rows == nil || len(old.Rows) != 0 {
 		t.Errorf("旧版 Agent：%+v", old)
 	}
 }

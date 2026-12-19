@@ -11,6 +11,8 @@ package tools
 import (
 	"context"
 	"fmt"
+
+	"AtlHyper/atlhyper_master_v2/model"
 	"regexp"
 	"strings"
 	"sync"
@@ -74,6 +76,25 @@ func (s *GitHubRepoScope) Check(ctx context.Context, repo string) error {
 		return fmt.Errorf("仓库 %s 是私有仓库，未列入 AI 可读白名单（MASTER_AI_GITHUB_PRIVATE_REPOS）", repo)
 	}
 	return nil
+}
+
+// Readability 页面与代码来源用的能不能读（model.CodeReadable*）：与 Check 同一条规则，只是给码不给句子
+func (s *GitHubRepoScope) Readability(ctx context.Context, repo string) string {
+	if !validRepoName(repo) {
+		return model.CodeReadableUnknown
+	}
+	key := strings.ToLower(repo)
+	if s.privateAllowed[key] {
+		return model.CodeReadableOK
+	}
+	private, err := s.isPrivate(ctx, key)
+	switch {
+	case err != nil:
+		return model.CodeReadableUnknown
+	case private:
+		return model.CodeReadablePrivateNotAllowed
+	}
+	return model.CodeReadableOK
 }
 
 func validRepoName(repo string) bool {

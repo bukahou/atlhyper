@@ -827,11 +827,79 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个服务在一段时间前后的代码改动：按发布前后镜像标签里的提交号比较；标签里没有提交号时按时间列出仓库的提交（私有仓库要在可读名单里） */
+        /** 一个服务在一段时间前后的代码改动：按发布前后镜像标签里的提交号比较（「标签@摘要」也认）；标签里没有提交号时按时间列出提交——从线上的提交往回列，认不出时按默认分支（仓库取自代码来源；私有仓库要在可读名单里） */
         get: operations["getCodeChanges"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/code/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 服务的代码来源（设置 · 代码来源）：这个集群见过的服务每个环境一行 + 只有登记的；缺来源的在前；各项带依据 */
+        get: operations["listCodeSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/code/sources/{namespace}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个服务的代码来源：多 Pod 的应用容器与提交、四条发现路的证据、落点工作负载的版本历史 */
+        get: operations["getCodeSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/code/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 一批代码来源的登记（同一个（服务，环境）替换）；一项不合格时整批不写（problem 说原因、params.index 说第几项）；照存但要看一眼的写进 warnings */
+        put: operations["putCodeRegistrations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/code/registrations/{namespace}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 删一条代码来源的登记（env 不带 = 删「各环境都算」那条，带空值 = 删只对没报环境的那条） */
+        delete: operations["deleteCodeRegistration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3422,43 +3490,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 已授权的仓库，带对应的服务与最近一次提交 */
+        /** GitHub App 安装范围里的仓库 */
         get: operations["listGitHubRepos"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/github/service-options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 登记仓库对应的服务时的选项（与告警条件「看哪个服务」同一处给）：有两个以上环境的服务带环境选项，不选 = 各环境都算 */
-        get: operations["listGitHubServiceOptions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/github/repos/{owner}/{repo}/services": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** 把一个仓库对应的服务整组换掉（空数组 = 清掉） */
-        put: operations["setGitHubRepoServices"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3575,7 +3609,7 @@ export interface components {
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "session" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "session" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -3651,7 +3685,7 @@ export interface components {
             /** @description GitHub 回跳带的 setup_action（install / update），只记录 */
             setupAction?: string;
         };
-        /** @description 选一个服务时的一项（告警条件「看哪个服务」、设置 · GitHub 登记服务同一处给） */
+        /** @description 选一个服务时的一项（告警条件「看哪个服务」） */
         ServiceTargetOption: {
             namespace: string;
             name: string;
@@ -3660,39 +3694,15 @@ export interface components {
             /** @description 这个服务有两个以上环境时的环境选项（空串 = 未标环境，排最后）；只有一个环境时为空数组（不用选，页面不出现环境选择） */
             environments: string[];
         };
-        GitHubServiceOptionsResponse: {
-            /** @description 这个集群链路里的服务（最近一小时），按命名空间、名字排；没有快照时为空数组 */
-            data: components["schemas"]["ServiceTargetOption"][];
-        };
         GitHubRepoListResponse: {
             data: components["schemas"]["GitHubRepo"][];
         };
+        /** @description GitHub App 安装范围里的一个仓库（代码来源按服务登记，见 /api/v2/code/registrations） */
         GitHubRepo: {
             fullName: string;
             defaultBranch: string;
             private: boolean;
             mappingEnabled: boolean;
-            services: components["schemas"]["RepoServiceRef"][];
-            lastCommit?: components["schemas"]["GitHubCommit"];
-            /**
-             * @description unavailable = 这一次没从 GitHub 取到（比如限流），lastCommit 不出现
-             * @enum {string}
-             */
-            lastCommitStatus: "ok" | "unavailable";
-        };
-        /** @description 仓库列表里的最近一次提交；说明只给标题行（第一行，超过 200 个字符的截短并接上「…」），页面直接显示 */
-        GitHubCommit: {
-            sha: string;
-            title: string;
-            author: string;
-            /** Format: date-time */
-            date: string;
-        };
-        RepoServiceRef: {
-            namespace: string;
-            name: string;
-            /** @description 只对这个环境的服务（空串 = 只对没报环境的）；不带 = 各环境都算（加环境之前的登记都是这样） */
-            environment?: string;
         };
         AboutResponse: {
             master: {
@@ -7301,22 +7311,22 @@ export interface components {
          * @description 检查项：约定名（service.name、service.namespace、deployment.environment.name、service.version、service.instance.id）或一组属性的代码
          * @enum {string}
          */
-        ConformanceKey: "service.name" | "service.namespace" | "deployment.environment.name" | "service.version" | "service.instance.id" | "k8s" | "http" | "peer" | "rpc" | "db" | "messaging" | "exception" | "logs" | "runtime";
+        ConformanceKey: "service.name" | "service.namespace" | "deployment.environment.name" | "service.version" | "service.instance.id" | "k8s" | "http" | "peer" | "rpc" | "db" | "messaging" | "exception" | "logs" | "code_source" | "runtime";
         /**
          * @description 一项的状态：present / legacy / missing / not_applicable；异常为 span_event / log_record / status_only；运行时另有 type_mismatch
          * @enum {string}
          */
-        ConformanceState: "present" | "legacy" | "missing" | "not_applicable" | "span_event" | "log_record" | "status_only" | "type_mismatch";
+        ConformanceState: "present" | "legacy" | "missing" | "not_applicable" | "span_event" | "log_record" | "status_only" | "partial" | "registered" | "type_mismatch";
         /**
          * @description 缺了会失效的功能
          * @enum {string}
          */
-        ConformanceAffect: "per_service" | "same_name_split" | "environment_split" | "release_compare" | "code_changes" | "regression_origin" | "runtime_by_instance" | "k8s_mapping" | "change_correlation" | "profiling" | "endpoint_stats" | "error_class" | "endpoint_grouping" | "call_graph" | "fault_chain" | "operation_name" | "db_node" | "slow_queries" | "error_type" | "stacktrace" | "code_location" | "trace_logs" | "error_evidence" | "runtime_card" | "pool_saturation";
+        ConformanceAffect: "per_service" | "same_name_split" | "environment_split" | "release_compare" | "code_changes" | "regression_origin" | "runtime_by_instance" | "k8s_mapping" | "change_correlation" | "profiling" | "endpoint_stats" | "error_class" | "endpoint_grouping" | "call_graph" | "fault_chain" | "operation_name" | "db_node" | "slow_queries" | "error_type" | "stacktrace" | "code_location" | "trace_logs" | "error_evidence" | "runtime_card" | "code_locate" | "pool_saturation";
         /**
          * @description 说明的代码（页面按代码出说法）
          * @enum {string}
          */
-        ConformanceNoteCode: "sdk_default_name" | "namespace_fallback_k8s" | "version_from_image" | "instance_in_k8s" | "route_folding" | "mq_not_drawn" | "no_http" | "no_outgoing_calls" | "no_rpc" | "no_db_spans" | "no_messaging" | "no_errors" | "no_otlp_logs" | "no_trace_context" | "type_mismatch";
+        ConformanceNoteCode: "sdk_default_name" | "namespace_fallback_k8s" | "version_from_image" | "instance_in_k8s" | "route_folding" | "mq_not_drawn" | "no_http" | "no_outgoing_calls" | "no_rpc" | "no_db_spans" | "no_messaging" | "no_errors" | "no_otlp_logs" | "no_trace_context" | "code_registered" | "revision_from_version" | "type_mismatch";
         ConformanceNote: {
             code: components["schemas"]["ConformanceNoteCode"];
             /**
@@ -9886,8 +9896,15 @@ export interface components {
             warnings: components["schemas"]["PlanImpactPhrase"][];
         };
         CodeChanges: {
-            /** @description 对应的仓库（owner/name）；没有对应时为空串 */
+            /** @description 对应的仓库（owner/name，取自代码来源）；没有对应时为空串 */
             repo: string;
+            /** @description time_window 时从哪个线上提交往回列的；空 = 按默认分支列（认不出线上提交、滚动发布中、它不在仓库里） */
+            revision: string;
+            /**
+             * @description revision 靠什么认出来的（image = 镜像标注，resource = 应用自报的 vcs 属性，version = 版本号末尾的提交号）
+             * @enum {string}
+             */
+            revisionBasis: "" | "image" | "resource" | "version";
             /**
              * @description release = 按发布前后镜像的提交号；time_window = 标签里没有提交号，按时间列出；none = 列不出来
              * @enum {string}
@@ -9911,6 +9928,161 @@ export interface components {
             }[];
             /** @description time_window 时：仓库在这段时间里的提交，新的在前 */
             commits: components["schemas"]["CodeCommit"][];
+        };
+        CodeSourceList: {
+            /** @description 每个服务（命名空间，服务名，环境）一行；缺来源的在前（none → partial → found） */
+            data: components["schemas"]["ServiceCodeSource"][];
+            summary: {
+                services: number;
+                found: number;
+                partial: number;
+                none: number;
+                conflicts: number;
+            };
+        };
+        /**
+         * @description 靠什么认出来的：image = 镜像的 OCI 标注，resource = 应用自报的 OTel vcs.* 资源属性，version = 镜像标签或 service.version 末尾的提交号，registration = 人工登记；空串 = 没有
+         * @enum {string}
+         */
+        CodeBasis: "" | "image" | "resource" | "version" | "registration";
+        ServiceCodeSource: {
+            /** @description 服务的命名空间（链路里的，⛔ 不是 K8s 命名空间） */
+            namespace: string;
+            service: string;
+            /** @description 环境；空串 = 没报环境 */
+            environment: string;
+            /** @description 最近 7 天在这个集群里见过；false = 只有登记 */
+            seen: boolean;
+            /** @enum {string} */
+            state: "found" | "partial" | "none";
+            missing: ("repo" | "revision")[];
+            /** @description owner/name（GitHub）；仓库不在 GitHub 时为空、repoUrl 有值 */
+            repo: string;
+            repoUrl: string;
+            repoHost: string;
+            repoBasis: components["schemas"]["CodeBasis"];
+            /** @description 仓库里的子目录（只来自登记） */
+            subdir: string;
+            /**
+             * @description 代码能不能读：ok = 公开或在可读名单里；private_not_allowed = 私有、不在 MASTER_AI_GITHUB_PRIVATE_REPOS；unknown = 确认不了；not_supported = 不在 GitHub；no_github = 没连 GitHub；no_repo = 还不知道仓库
+             * @enum {string}
+             */
+            readable: "ok" | "private_not_allowed" | "unknown" | "not_supported" | "no_github" | "no_repo";
+            live: components["schemas"]["CodeLive"];
+            /** @description 这个服务用的登记；没有为 null */
+            registration: components["schemas"]["CodeRegistrationView"] | null;
+            /** @description 登记与自动发现的仓库不一致（用的是自动发现的）；没有为 null */
+            conflict: components["schemas"]["CodeSourceConflict"] | null;
+            /** @description 按标准怎么补、为什么认不出（页面按码取说法） */
+            hints: ("image_annotation_missing" | "vcs_attributes_missing" | "image_not_readable" | "image_pending" | "container_ambiguous" | "repo_not_supported" | "source_ambiguous" | "no_pods")[];
+        };
+        CodeLive: {
+            /** @description 认到的 Pod 数 */
+            pods: number;
+            /** @description 这些 Pod 里有两个以上不同的提交（滚动发布中） */
+            rolling: boolean;
+            /** @description 线上的提交与跑它的 Pod 数，多的在前（认不到 Pod 时按服务级的资源属性或版本号，pods 为 0） */
+            revisions: {
+                revision: string;
+                short: string;
+                pods: number;
+                basis: components["schemas"]["CodeBasis"];
+            }[];
+        };
+        CodeRegistrationView: {
+            namespace: string;
+            service: string;
+            /** @description null = 各环境都算；空串 = 只对没报环境的 */
+            environment: string | null;
+            repo: string;
+            subdir: string;
+            updatedAt: string;
+        };
+        CodeRepoClaim: {
+            repo: string;
+            repoUrl: string;
+            basis: components["schemas"]["CodeBasis"];
+        };
+        CodeSourceConflict: {
+            discovered: components["schemas"]["CodeRepoClaim"];
+            registered: components["schemas"]["CodeRepoClaim"];
+        };
+        ServiceCodeSourceDetail: {
+            source: components["schemas"]["ServiceCodeSource"];
+            /** @description 按服务名对应规则认到的落点的 K8s 命名空间；认不出为空串 */
+            k8sNamespace: string;
+            /** @description 落点的工作负载「类型/名字」；认不出为空串 */
+            workload: string;
+            pods: components["schemas"]["CodeSourcePod"][];
+            /** @description 四条发现路（image、resource、version、registration）各给了什么 */
+            evidence: components["schemas"]["CodeSourceEvidence"][];
+            /** @description 落点工作负载跑过的镜像，最后看到的在前，最多 10 条 */
+            history: components["schemas"]["CodeRevisionHistory"][];
+        };
+        CodeSourcePod: {
+            pod: string;
+            k8sNamespace: string;
+            workload: string;
+            /** @description 认到的应用容器；认不准时为空串，containers 列出全部 */
+            container: string;
+            /**
+             * @description data = 数据带的 k8s.container.name；single = Pod 里只有这一个容器；annotation = 只有这一个容器的镜像带 source 标注
+             * @enum {string}
+             */
+            containerBasis: "" | "data" | "single" | "annotation";
+            containers: string[];
+            image: string;
+            digest: string;
+            platform: string;
+            revision: string;
+            revisionBasis: components["schemas"]["CodeBasis"];
+            /**
+             * @description 镜像标注读得怎样（not_read = 还没读到，后台每分钟读一批；no_digest = 容器状态里没有摘要；空串 = 认不准容器）
+             * @enum {string}
+             */
+            imageMeta: "" | "ok" | "no_annotation" | "unauthorized" | "not_found" | "unsupported" | "failed" | "not_read" | "no_digest";
+        };
+        CodeSourceEvidence: {
+            /** @enum {string} */
+            kind: "image" | "resource" | "version" | "registration";
+            /**
+             * @description unknown = 不知道（旧版 Agent、体检还没查完、镜像还没读），⛔ 不当成没有
+             * @enum {string}
+             */
+            status: "found" | "absent" | "unknown" | "ambiguous" | "not_readable" | "no_annotation";
+            repos: string[];
+            revisions: string[];
+        };
+        CodeRevisionHistory: {
+            container: string;
+            digest: string;
+            image: string;
+            revision: string;
+            revisionBasis: components["schemas"]["CodeBasis"];
+            firstSeen: string;
+            lastSeen: string;
+        };
+        CodeRegistrationRequest: {
+            /** @description 按这个集群核对服务见没见过（登记本身不分集群） */
+            clusterId: string;
+            items: {
+                namespace: string;
+                service: string;
+                /** @description 不带或 null = 各环境都算；空串 = 只对没报环境的 */
+                environment?: string | null;
+                /** @description owner/name（GitHub；公开仓库不必在 GitHub App 的安装范围里） */
+                repo: string;
+                /** @description 仓库里的相对路径（不许 ..、开头斜杠） */
+                subdir?: string;
+            }[];
+        };
+        CodeRegistrationResult: {
+            items: components["schemas"]["CodeRegistrationView"][];
+            warnings: {
+                index: number;
+                /** @enum {string} */
+                code: "private_not_allowed" | "repo_unknown" | "differs_from_discovered";
+            }[];
         };
         CodeCommit: {
             sha: string;
@@ -13306,6 +13478,179 @@ export interface operations {
                 };
             };
             /** @description 代码改动没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listCodeSources: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSourceList"];
+                };
+            };
+            /** @description 缺少 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 代码来源没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getCodeSource: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 服务的环境；不带与空值都是「没报环境」的那一行 */
+                env?: string;
+            };
+            header?: never;
+            path: {
+                /** @description 服务的命名空间（链路里的 service.namespace，⛔ 不是 K8s 命名空间） */
+                namespace: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceCodeSourceDetail"];
+                };
+            };
+            /** @description 缺少 cluster_id，或 env 太长 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群里没见过这个服务、也没有它的登记，或代码来源没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    putCodeRegistrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description 已保存 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeRegistrationResult"];
+                };
+            };
+            /** @description 请求体不对（ViewError），或某一项不合格（FieldError：field = items，problem 为 invalid_name / invalid_environment / invalid_repo / invalid_subdir / duplicate / too_many / service_not_seen） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["FieldError"];
+                };
+            };
+            /** @description 代码来源没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    deleteCodeRegistration: {
+        parameters: {
+            query?: {
+                env?: string;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已删除 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description env 太长 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这条登记，或代码来源没有接上 */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -20527,114 +20872,6 @@ export interface operations {
             };
             /** @description 服务端错误 */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    listGitHubServiceOptions: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GitHubServiceOptionsResponse"];
-                };
-            };
-            /** @description 缺少 cluster_id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 服务端错误 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    setGitHubRepoServices: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                owner: string;
-                repo: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    services: components["schemas"]["RepoServiceRef"][];
-                };
-            };
-        };
-        responses: {
-            /** @description 已保存（重复的合并） */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        services: components["schemas"]["RepoServiceRef"][];
-                    };
-                };
-            };
-            /** @description 仓库名、命名空间或服务名不合法，或请求体不对 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 还没有连上 GitHub，或这个仓库不在授权范围内（code = not_found） */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 服务端错误 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 暂时取不到 GitHub 的仓库列表（code = upstream_unavailable） */
-            502: {
                 headers: {
                     [name: string]: unknown;
                 };

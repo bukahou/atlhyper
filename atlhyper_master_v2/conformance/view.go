@@ -50,7 +50,7 @@ func header(r *apm.ConformanceReport) (checkedAt string, window model.Conformanc
 
 // ServiceView 一个服务的体检（命名空间 + 服务名；env 为 nil 时这个服务只有一个环境就看它，有几个时先选）。
 // canSeeNames = 调用者能看链路属性（traces.read）：没有时「收到了但不认识的名字」只给数、名字裁掉
-func ServiceView(otel *cluster.OTelSnapshot, namespace, name string, env *string, canSeeNames bool) *model.ConformanceView {
+func ServiceView(otel *cluster.OTelSnapshot, namespace, name string, env *string, canSeeNames bool, code CodeLookup) *model.ConformanceView {
 	report, status := reportOf(otel)
 	v := &model.ConformanceView{Status: status, Convention: Convention, Environments: []string{}, Items: []model.ConformanceItem{},
 		Unrecognized: model.ConformanceUnrecognized{Hidden: !canSeeNames, Names: []model.ConformanceName{}}, Limits: limits()}
@@ -81,7 +81,7 @@ func ServiceView(otel *cluster.OTelSnapshot, namespace, name string, env *string
 	if s.CheckedAt.After(report.CheckedAt) {
 		v.CheckedAt = s.CheckedAt.UTC().Format(time.RFC3339) // 立刻重查过：这个服务按现查的时刻
 	}
-	res := Judge(s)
+	res := JudgeWithCode(s, code.of(s))
 	v.Service = &model.ConformanceServiceRef{Namespace: s.Namespace, Name: s.Name, Environment: s.Environment}
 	v.Items, v.Summary, v.Truncated = res.Items, res.Summary, s.Truncated
 	v.Unrecognized.Count = len(res.Unrecognized)
@@ -95,7 +95,7 @@ func ServiceView(otel *cluster.OTelSnapshot, namespace, name string, env *string
 }
 
 // ListView 全部服务的一览（env 不为 nil 时只列这个环境的）：缺的项多的在前；各检查项缺了、只有旧名的服务数
-func ListView(otel *cluster.OTelSnapshot, env *string) *model.ConformanceListView {
+func ListView(otel *cluster.OTelSnapshot, env *string, code CodeLookup) *model.ConformanceListView {
 	report, status := reportOf(otel)
 	v := &model.ConformanceListView{Status: status, Convention: Convention, Rows: []model.ConformanceRow{}, Keys: []model.ConformanceKeyCount{},
 		Limits: limits()}
@@ -110,7 +110,7 @@ func ListView(otel *cluster.OTelSnapshot, env *string) *model.ConformanceListVie
 		if env != nil && s.Environment != *env {
 			continue
 		}
-		res := Judge(s)
+		res := JudgeWithCode(s, code.of(s))
 		row := model.ConformanceRow{Namespace: s.Namespace, Name: s.Name, Environment: s.Environment, Summary: res.Summary,
 			Missing: []string{}, Legacy: []string{}, Unrecognized: len(res.Unrecognized)}
 		for _, it := range res.Items {

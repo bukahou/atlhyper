@@ -20,10 +20,10 @@ func TestViews_CarryLimits(t *testing.T) {
 	full := &cluster.OTelSnapshot{Conformance: &apm.ConformanceReport{CheckedAt: time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC), WindowMinutes: 15, Full: true,
 		Services: []apm.ServiceConformance{{Namespace: "shop", Name: "gateway", Environment: "dev"}}}}
 	for name, got := range map[string]model.ConformanceLimits{
-		"服务：结果没到": ServiceView(pending, "shop", "gateway", nil, true).Limits,
-		"服务：有结果":  ServiceView(full, "shop", "gateway", nil, true).Limits,
-		"一览：结果没到": ListView(pending, nil).Limits,
-		"一览：有结果":  ListView(full, nil).Limits,
+		"服务：结果没到": ServiceView(pending, "shop", "gateway", nil, true, nil).Limits,
+		"服务：有结果":  ServiceView(full, "shop", "gateway", nil, true, nil).Limits,
+		"一览：结果没到": ListView(pending, nil, nil).Limits,
+		"一览：有结果":  ListView(full, nil, nil).Limits,
 	} {
 		if got != want {
 			t.Errorf("%s：%+v，应为 %+v", name, got, want)

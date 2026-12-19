@@ -18,6 +18,8 @@ var droppedByMigration = map[string]int64{
 	"deploy_history": 5,
 	"deploy_config":  5,
 	"ai_settings":    29,
+	// 登记搬到 code_registrations（以服务为中心），数据随迁移搬过去
+	"github_repo_services": 80,
 }
 
 // unexpectedlyDropped 种过数据、升级后不见了、又没登记为有意删掉的表

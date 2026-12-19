@@ -57,7 +57,7 @@ func TestMemory_RestartHeaderIsPending(t *testing.T) {
 	m := NewReportMemory()
 	s := snapWith(&apm.ConformanceReport{CheckedAt: checkedAt, WindowMinutes: 15, Digest: "abc"})
 	m.EnrichSnapshot("cluster-a", s)
-	if v := ServiceView(s.OTel, "shop", "checkout", nil, true); v.Status != "pending" {
+	if v := ServiceView(s.OTel, "shop", "checkout", nil, true, nil); v.Status != "pending" {
 		t.Errorf("状态 = %s", v.Status)
 	}
 }

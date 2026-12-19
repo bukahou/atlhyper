@@ -34,7 +34,6 @@ type Dialect struct {
 
 	gitHubInstall  *gitHubInstallDialect
 	repoConfig     *repoConfigDialect
-	repoService    *repoServiceDialect
 	changeEvent    *changeEventDialect
 	riskHistory    *aiopsRiskHistoryDialect
 	actionPlan     *actionPlanDialect
@@ -70,7 +69,6 @@ func NewDialect() *Dialect {
 
 		gitHubInstall:  &gitHubInstallDialect{},
 		repoConfig:     &repoConfigDialect{},
-		repoService:    &repoServiceDialect{},
 		changeEvent:    &changeEventDialect{},
 		riskHistory:    &aiopsRiskHistoryDialect{},
 		actionPlan:     &actionPlanDialect{},
@@ -104,7 +102,6 @@ func (d *Dialect) AIOpsIncident() database.AIOpsIncidentDialect { return d.aiops
 
 func (d *Dialect) GitHubInstall() database.GitHubInstallDialect       { return d.gitHubInstall }
 func (d *Dialect) RepoConfig() database.RepoConfigDialect             { return d.repoConfig }
-func (d *Dialect) RepoService() database.RepoServiceDialect           { return d.repoService }
 func (d *Dialect) ChangeEvent() database.ChangeEventDialect           { return d.changeEvent }
 func (d *Dialect) AIOpsRiskHistory() database.AIOpsRiskHistoryDialect { return d.riskHistory }
 func (d *Dialect) ActionPlan() database.ActionPlanDialect             { return d.actionPlan }

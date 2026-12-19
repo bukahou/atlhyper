@@ -85,5 +85,10 @@ export const githubKeys = {
   all: ["github"] as const,
   connection: () => ["github", "connection"] as const,
   repos: () => ["github", "repos"] as const,
-  serviceOptions: (clusterId: string) => ["github", "service-options", clusterId] as const,
+};
+
+export const codeSourceKeys = {
+  all: ["code-sources"] as const,
+  list: (clusterId: string) => ["code-sources", "list", clusterId] as const,
+  detail: (clusterId: string, namespace: string, name: string, env: string) => ["code-sources", "detail", clusterId, namespace, name, env] as const,
 };

@@ -28,6 +28,8 @@ const legacyRedirects = [
   { source: "/admin/service-accounts", destination: "/settings/members", permanent: true },
   { source: "/settings/notif", destination: "/settings/notify", permanent: true },
   { source: "/about", destination: "/settings/about", permanent: true },
+  // 设置 · GitHub 改名为设置 · 代码来源（以服务为主视图，GitHub 连接与仓库在「GitHub」页签）
+  { source: "/settings/github", destination: "/settings/code?tab=github", permanent: true },
 ];
 
 const nextConfig: NextConfig = {

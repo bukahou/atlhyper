@@ -6,15 +6,12 @@
  */
 
 import type { components } from "@/types/api.gen";
-import { get, post, put, del } from "./request";
+import { get, post, del } from "./request";
 
 type Schemas = components["schemas"];
 
-/** 已授权的仓库：对应的服务与默认分支最近一次提交（取不到时 lastCommitStatus=unavailable） */
+/** GitHub App 安装范围里的仓库（代码来源按服务登记，见 api/code.ts） */
 export type GitHubRepo = Schemas["GitHubRepo"];
-export type GitHubCommit = Schemas["GitHubCommit"];
-export type RepoServiceRef = Schemas["RepoServiceRef"];
-export type ServiceTargetOption = Schemas["ServiceTargetOption"];
 
 // ============================================================
 // 响应类型
@@ -75,21 +72,4 @@ export function disconnect() {
  */
 export function getRepos(signal?: AbortSignal) {
   return get<ReposResponse>("/api/github/repos", undefined, signal);
-}
-
-/**
- * 把一个仓库对应的服务整组换掉（空数组 = 清掉）
- * PUT /api/github/repos/{owner}/{repo}/services
- */
-export function setRepoServices(fullName: string, services: RepoServiceRef[]) {
-  const [owner, repo] = fullName.split("/");
-  return put<{ message: string }>(`/api/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/services`, { services });
-}
-
-/**
- * 登记服务时的选项：这个集群链路里的服务，有两个以上环境的带环境选项（只有一个环境时为空数组）
- * GET /api/github/service-options
- */
-export function getServiceOptions(clusterId: string, signal?: AbortSignal) {
-  return get<Schemas["GitHubServiceOptionsResponse"]>("/api/github/service-options", { cluster_id: clusterId }, signal);
 }

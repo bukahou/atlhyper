@@ -13,8 +13,11 @@ const withQuery = (path: string, q: Record<string, string | undefined>) => {
 /** 跳过去时带的一段时间（UTC 的 RFC 3339）：目标页按它显示、不跟顶栏 */
 export type PathRange = { from?: string; to?: string };
 
-export type SettingsSection = "notify" | "ai" | "members" | "clusters" | "github" | "audit" | "about";
-export const SETTINGS_SECTIONS: SettingsSection[] = ["notify", "ai", "members", "clusters", "github", "audit", "about"];
+export type SettingsSection = "notify" | "ai" | "members" | "clusters" | "code" | "audit" | "about";
+export const SETTINGS_SECTIONS: SettingsSection[] = ["notify", "ai", "members", "clusters", "code", "audit", "about"];
+
+export type CodeSettingsTab = "services" | "github";
+export const CODE_SETTINGS_TABS: CodeSettingsTab[] = ["services", "github"];
 
 export type ServiceTab = "overview" | "operations" | "runtime" | "profiles" | "events" | "config";
 export const SERVICE_TABS: ServiceTab[] = ["overview", "operations", "runtime", "profiles", "events", "config"];
@@ -80,6 +83,9 @@ export const paths = {
   settingsRoot: () => ui("/settings"),
   settings: (section: SettingsSection = "notify") => ui(`/settings/${section}`),
   notify: (tab: NotifyTab = "recv") => ui(`/settings/notify?tab=${tab}`),
+  /** 设置 · 代码来源；tab 不给时是「服务」；service 给了时打开登记对话框并预选这个服务（命名空间、服务名、环境） */
+  codeSettings: (tab?: CodeSettingsTab, service?: { namespace: string; name: string; env: string }) =>
+    withQuery("/settings/code", { tab: tab && tab !== "services" ? tab : undefined, ns: service?.namespace, svc: service?.name, env: service ? service.env || undefined : undefined }),
   /** 登录页；next = 登录后回到哪（只认新界面里的地址） */
   login: (next?: string) => (next ? `${ui("/login")}?next=${encodeURIComponent(next)}` : ui("/login")),
   kit: () => ui("/kit"),

@@ -14,6 +14,7 @@ import { resourcesZh } from "./ui-resources-zh";
 import { opsZh } from "./ui-ops-zh";
 import { servicesZh } from "./ui-services-zh";
 import { conformanceZh } from "./ui-conformance-zh";
+import { codeSourcesZh } from "./ui-codesources-zh";
 import { podSeriesZh } from "./ui-podseries-zh";
 import { profilesZh } from "./ui-profiles-zh";
 import { logsZh } from "./ui-logs-zh";
@@ -34,6 +35,7 @@ export const uiZh = {
   ops: opsZh,
   services: servicesZh,
   conformance: conformanceZh,
+  codeSources: codeSourcesZh,
   podSeries: podSeriesZh,
   profiles: profilesZh,
   logs: logsZh,
@@ -799,10 +801,11 @@ export const uiZh = {
     failed: "代码改动没读到",
     release: "{time} 发布 · {container}：{from} → {to}",
     byTime: "镜像标签里没有提交号，按时间列出 {repo} 在这段时间里的提交：",
+    byTimeFromLive: "镜像标签里没有提交号，从线上的提交 {revision}（依据：{basis}）往回列出 {repo} 在这段时间里的提交：",
     noCommits: "没有提交",
     truncated: "两版之间的提交太多，GitHub 只给了一部分。",
     reasons: {
-      no_repo: "这个服务没有对应的仓库（在 GitHub 设置里配置仓库与服务的对应）。",
+      no_repo: "认不出这个服务的仓库（在设置 · 代码来源里看缺什么、可以登记）。",
       repo_not_readable: "对应的仓库是私有仓库，不在可读名单里。",
       github_failed: "查 GitHub 没成功，稍后再看。",
       github_not_connected: "还没有连接 GitHub。",
@@ -811,11 +814,12 @@ export const uiZh = {
       no_release: "这段时间里没有找到这个工作负载的发布记录。",
     } as Record<string, string>,
     showCommits: "看带进来的提交",
+    toRegister: "去设置 · 代码来源看缺什么、登记",
   },
   github: {
-    callback: { connecting: "正在连上 GitHub……", failed: "GitHub 没连上。回到设置页再试一次。", back: "回到 GitHub 设置" },
+    callback: { connecting: "正在连上 GitHub……", failed: "GitHub 没连上。回到设置页再试一次。", back: "回到代码来源设置" },
     lead: "连上 GitHub 后，AtlHyper 调查时能看到代码和最近的提交。",
-    leadBody: "它只读代码和提交记录，不会改。仓库对应到服务后，调查一个服务时就知道去哪个仓库看。",
+    leadBody: "它只读代码和提交记录，不会改。服务对应哪个仓库在「服务」页签里看与登记。",
     connect: "连接 GitHub",
     disconnect: "断开连接",
     connection: "连接",
@@ -831,31 +835,11 @@ export const uiZh = {
     repos: "能看到的仓库",
     reposAside: "{n} 个 · 在 GitHub 那边增减",
     colRepo: "仓库",
-    colServices: "对应的服务",
-    colLastCommit: "最近一次提交",
+    colBranch: "默认分支",
     private: "私有",
-    noServices: "还没对应",
-    commitLine: "{time} · {title} · {author}",
-    commitUnavailable: "这次没从 GitHub 取到",
     noRepos: "GitHub 那边还没有授权任何仓库",
-    editServices: "编辑对应的服务",
-    editTitle: "{repo} 对应的服务",
-    editHint: "填「命名空间/名称」，回车添加。一个仓库可以对应多个服务，最多 {max} 个。",
-    editPlaceholder: "比如 shop/checkout",
-    invalid: "格式要是「命名空间/名称」，小写字母、数字和 -",
-    duplicate: "已经有了",
-    tooMany: "最多 {max} 个",
-    // 环境：这个服务有几个环境时才出现；不选 = 各环境都算（与以前一样）
-    envLabel: "环境",
-    /** 每一行环境下拉的无障碍名：{label} 是 envLabel、{service} 是这一行的服务 */
-    envAria: "{label}：{service}",
-    envAny: "各环境都算",
-    envHint: "这个服务有几个环境：选一个只对它；不选 = 各环境都算",
-    serviceWithEnv: "{ref}（{env}）",
-    remove: "去掉 {ref}",
-    saved: "已保存",
     disconnectTitle: "断开 GitHub",
-    disconnectBody: "断开后，AtlHyper 调查时就看不到代码和提交了。仓库对应的服务会保留，重新连接后继续用。",
+    disconnectBody: "断开后，AtlHyper 调查时就看不到代码和提交了。代码来源的登记会保留，重新连接后继续用。",
     disconnected: "已断开",
   },
   audit: {
@@ -885,7 +869,7 @@ export const uiZh = {
       ai_analysis: " AI 分析", ai_recommendation: " AI 建议", ai_summary: " AI 摘要", ai_report: " AI 报告",
       notify_receiver: "通知接收人", notify_rule: "通知规则", notify_rule_order: "规则顺序", notify_rule_match: "规则试匹配",
       notify_silence: "静默", notify_smtp: "发件设置", notify_policy: "通知策略", notify_test: "测试发送",
-      github: " GitHub 连接", github_repo_services: "仓库对应的服务", slo_target: " SLO 目标", mcp_tool: " MCP 工具", ai_tool: " AI 工具", command: "指令",
+      github: " GitHub 连接", github_repo_services: "仓库对应的服务", code_registration: "代码来源的登记", slo_target: " SLO 目标", mcp_tool: " MCP 工具", ai_tool: " AI 工具", command: "指令",
       ai_autonomy: "「AtlHyper 能做到哪一步」", ai_writing_language: "「AI 用什么语言写」", genai_content: "大模型调用的内容", notify_detector: "系统自带的检测", alert_condition: "告警条件",
       action_plan: "方案", incident_owner: "事件处理人", incident_postmortem: "复盘", error_group: "错误", probe_target: "「从外面看」的设置", entry_component: "入口路径上的组件", profile: "剖析",
     } satisfies Record<AuditResourceName, string>,
@@ -1101,7 +1085,7 @@ export const uiZh = {
       ai: { title: "AI", desc: "模型、用途和预算，以及 AtlHyper 能做到哪一步" },
       members: { title: "成员与权限", desc: "谁能看什么、做什么" },
       clusters: { title: "集群", desc: "接入的集群和令牌" },
-      github: { title: "GitHub", desc: "让 AtlHyper 看到代码的改动" },
+      code: { title: "代码来源", desc: "每个服务的代码在哪个仓库、线上跑的是哪个提交" },
       audit: { title: "审计", desc: "谁在什么时候做了什么，结果如何" },
       about: { title: "关于", desc: "版本和各组件的状态" },
     },

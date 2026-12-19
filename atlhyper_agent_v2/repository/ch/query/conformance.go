@@ -16,7 +16,8 @@ import (
 //
 // 三条查询（链路、日志、指标各一条），只在 10 分钟一次的自查里跑，不进每轮快照的查询。
 // 段属性、日志属性只读 Map 的键子列（.keys），⛔ 不读值；资源属性要读值（服务的命名空间、环境是它的值，
-// 按服务分组离不开，与服务清单查询同一种读法），顺带比一次版本与镜像标签。
+// 按服务分组离不开，与服务清单查询同一种读法），顺带比一次版本与镜像标签，并取认代码来源要的四样值
+// （vcs 仓库地址与提交、版本、容器名，每样最多 ConformanceValuesLimit 个不同的）。
 
 const (
 	// conformanceKindRowLimit 链路查询的行数上限：服务数上限 × 段的种类
@@ -50,6 +51,10 @@ func conformanceTraceQuery(oneService bool) string {
 	}
 	ver := resourceAttrExpr("", apm.ResAttrServiceVersion)
 	tag := resourceAttrExpr("", apm.ResAttrContainerImageTag)
+	values := func(a apm.ResourceAttr) string {
+		e := resourceAttrExpr("", a)
+		return fmt.Sprintf("groupUniqArrayIf(%d)(%s, %s != '')", apm.ConformanceValuesLimit, e, e)
+	}
 	return fmt.Sprintf(`
 		SELECT ServiceName, %s AS ns, %s AS env, SpanKind,
 		       count() AS spans,
@@ -58,13 +63,19 @@ func conformanceTraceQuery(oneService bool) string {
 		       countIf(%s != '') AS ver,
 		       countIf(%s != '' AND %s = %s) AS verImg,
 		       groupUniqArrayArray(%d)(ResourceAttributes.keys) AS resKeys,
-		       groupUniqArrayArray(%d)(SpanAttributes.keys) AS spanKeys
+		       groupUniqArrayArray(%d)(SpanAttributes.keys) AS spanKeys,
+		       %s AS vcsRepos,
+		       %s AS vcsRevs,
+		       %s AS versions,
+		       %s AS containers
 		FROM otel_traces
 		WHERE Timestamp >= ? AND Timestamp < ? AND %s
 		GROUP BY ServiceName, ns, env, SpanKind
 		ORDER BY spans DESC
 		LIMIT %d`, serviceNamespaceExpr(""), envExpr(""), apm.SQLStatusCodeError, sqlString(apm.EventNameException),
-		ver, ver, ver, tag, apm.ConformanceKeysLimit, apm.ConformanceKeysLimit, service, conformanceKindRowLimit)
+		ver, ver, ver, tag, apm.ConformanceKeysLimit, apm.ConformanceKeysLimit,
+		values(apm.ResAttrVCSRepositoryURL), values(apm.ResAttrVCSRevision), values(apm.ResAttrServiceVersion), values(apm.ResAttrK8sContainer),
+		service, conformanceKindRowLimit)
 }
 
 // conformanceLogQuery 每个服务的日志条数、带 TraceId 的、带异常的（带 SpanId、WARN 及以上、有 exception.* 属性的键）
@@ -107,6 +118,8 @@ type conformanceKindRow struct {
 	kind                          string
 	spans, errs, exc, ver, verImg uint64
 	resKeys, spanKeys             []string
+	// 认代码来源要的资源属性值（各最多 ConformanceValuesLimit 个）
+	vcsRepos, vcsRevs, versions, containers []string
 }
 
 // CheckConformance 见 repository.ConformanceRepository
@@ -150,7 +163,7 @@ func (r *conformanceRepository) traceRows(ctx context.Context, from, to time.Tim
 	for rows.Next() {
 		var row conformanceKindRow
 		if err := rows.Scan(&row.key.name, &row.key.namespace, &row.key.env, &row.kind, &row.spans, &row.errs, &row.exc,
-			&row.ver, &row.verImg, &row.resKeys, &row.spanKeys); err != nil {
+			&row.ver, &row.verImg, &row.resKeys, &row.spanKeys, &row.vcsRepos, &row.vcsRevs, &row.versions, &row.containers); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -242,6 +255,7 @@ func conformanceServiceNames(services []apm.ServiceConformance) []string {
 func assembleConformance(rows []conformanceKindRow) []apm.ServiceConformance {
 	byKey := map[conformanceKey]*apm.ServiceConformance{}
 	resKeys := map[conformanceKey]map[string]bool{}
+	values := map[conformanceKey]*conformanceValues{}
 	var order []conformanceKey
 	for _, row := range rows {
 		s := byKey[row.key]
@@ -252,8 +266,10 @@ func assembleConformance(rows []conformanceKindRow) []apm.ServiceConformance {
 			s = &apm.ServiceConformance{Namespace: row.key.namespace, Name: row.key.name, Environment: row.key.env}
 			byKey[row.key] = s
 			resKeys[row.key] = map[string]bool{}
+			values[row.key] = &conformanceValues{}
 			order = append(order, row.key)
 		}
+		values[row.key].add(row)
 		s.ErrorSpans += int64(row.errs)
 		s.ExceptionEvents += int64(row.exc)
 		s.VersionSpans += int64(row.ver)
@@ -275,6 +291,7 @@ func assembleConformance(rows []conformanceKindRow) []apm.ServiceConformance {
 			s.Truncated = true
 		}
 		sort.Slice(s.SpanKinds, func(i, j int) bool { return s.SpanKinds[i].Kind < s.SpanKinds[j].Kind })
+		values[k].fill(s)
 		s.Metrics = []apm.ConformanceMetric{}
 		out = append(out, *s)
 	}
@@ -288,6 +305,38 @@ func assembleConformance(rows []conformanceKindRow) []apm.ServiceConformance {
 		return out[i].Environment < out[j].Environment
 	})
 	return out
+}
+
+// conformanceValues 一个服务各种段的行里取到的资源属性值（并集）
+type conformanceValues struct{ repos, revs, versions, containers map[string]bool }
+
+func (v *conformanceValues) add(row conformanceKindRow) {
+	put := func(set *map[string]bool, in []string) {
+		for _, x := range in {
+			if x == "" {
+				continue
+			}
+			if *set == nil {
+				*set = map[string]bool{}
+			}
+			(*set)[x] = true
+		}
+	}
+	put(&v.repos, row.vcsRepos)
+	put(&v.revs, row.vcsRevs)
+	put(&v.versions, row.versions)
+	put(&v.containers, row.containers)
+}
+
+// fill 各样值按字面排序、各留 ConformanceValuesLimit 个；没有的为 nil
+func (v *conformanceValues) fill(s *apm.ServiceConformance) {
+	list := func(set map[string]bool) []string {
+		if len(set) == 0 {
+			return nil
+		}
+		return sortedKeys(set, apm.ConformanceValuesLimit)
+	}
+	s.VCSRepositories, s.VCSRevisions, s.Versions, s.Containers = list(v.repos), list(v.revs), list(v.versions), list(v.containers)
 }
 
 func sortedUnique(in []string) []string {

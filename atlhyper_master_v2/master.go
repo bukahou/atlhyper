@@ -25,6 +25,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/chainsource"
 	"AtlHyper/atlhyper_master_v2/codechanges"
+	"AtlHyper/atlhyper_master_v2/codelocate"
+	"AtlHyper/atlhyper_master_v2/codelocate/imagemeta"
+	"AtlHyper/atlhyper_master_v2/codelocate/live"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"context"
@@ -87,6 +90,9 @@ var log = logger.Module("Master")
 // conditionHistoryTimeout 告警条件回放时，每条历史查询指令最多等多久（7 天的历史在 ClickHouse 里聚合）
 const conditionHistoryTimeout = 30 * time.Second
 
+// imageMetaRequestTimeout 读镜像仓库时每个 HTTP 请求的超时（含取匿名令牌）
+const imageMetaRequestTimeout = 10 * time.Second
+
 // Master 是 Master V2 的主结构体
 type Master struct {
 	store        datahub.Store
@@ -117,6 +123,10 @@ type Master struct {
 
 	// 链路服务名与 Deployment 的对应（Master 记下并存库），快照进 DataHub 之前补进去
 	serviceWorkloads serviceworkload.Memory
+
+	// 代码来源：镜像标注的缓存（启动时读回）与后台任务（版本历史、读镜像标注）
+	imageMeta     *imagemeta.Cache
+	codeRefresher *codelocate.Refresher
 }
 
 // NewMaster 创建并初始化 Master 实例
@@ -223,6 +233,11 @@ func NewMaster() (*Master, error) {
 	serviceWorkloads := serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
 	conformanceMemory := conformance.NewReportMemory()
 	logGaps := loggap.NewGapMemory() // 日志平时最长的空档（日志新鲜度判断流用），只在内存里
+
+	// 4.7 代码来源：按镜像摘要读 OCI 标注（公开镜像匿名读，结果按摘要存库）、每个工作负载跑过哪些摘要；后台每分钟一轮，只读快照
+	imageMeta := imagemeta.NewImageMetaCache(imagemeta.NewOCIReader(imageMetaRequestTimeout), db.CodeLocate, imagemeta.DefaultLimits)
+	codeHistory := live.NewWorkloadHistory(db.CodeLocate)
+	codeRefresher := codelocate.NewCodeSourceRefresher(store, store, imageMeta, codeHistory)
 
 	// 5. 初始化 Processor（写入路径）
 	proc := processor.NewProcessor(processor.Config{
@@ -383,7 +398,6 @@ func NewMaster() (*Master, error) {
 		GitHubRepos: query.GitHubRepos{
 			GitHubInstall: db.GitHubInstall,
 			RepoConfig:    db.RepoConfig,
-			RepoServices:  db.RepoServices,
 		},
 		UserRepo:     db.User,
 		IdentityRepo: db.UserIdentity,
@@ -407,7 +421,7 @@ func NewMaster() (*Master, error) {
 	sloOps := operations.NewSLOService(db.SLO)
 
 	// 初始化 GitHub 集成写入服务
-	githubOps := operations.NewGitHubService(db.GitHubInstall, db.RepoServices)
+	githubOps := operations.NewGitHubService(db.GitHubInstall)
 
 	// 网页登录的会话：短期访问令牌 + 可轮换的刷新令牌（会话记在库里，退出、停用即时作废）
 	sessions := session.NewSessionManager(session.Config{
@@ -546,14 +560,22 @@ func NewMaster() (*Master, error) {
 		Probes:            probeSvc,
 	}
 	// 代码改动（错误详情、变更时间线）：读哪些仓库与 AI 的代码工具同一份范围（公开的 + 名单里的私有仓库）
-	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Repos: svc, Changes: svc, Snapshots: store})
+	// 代码来源（设置 · 代码来源、服务详情、AI 的 code_source、代码改动同一份）：仓库能不能读与 AI 的代码工具同一份范围
+	codeLocateDeps := codelocate.Deps{Snapshots: store, Registrations: db.CodeRegistrations, Images: imageMeta, History: db.CodeLocate}
+	var ghScope *aitools.GitHubRepoScope
 	if ghClient != nil {
 		// GitHub 工具只读公开仓库 + 显式列入白名单的私有仓库
-		ghScope := aitools.NewGitHubRepoScope(ghClient, cfg.AI.GitHubPrivateRepos)
-		codeChanges = codechanges.NewCodeChangeService(codechanges.Deps{GitHub: ghClient, Scope: ghScope, Repos: svc, Changes: svc, Snapshots: store})
+		ghScope = aitools.NewGitHubRepoScope(ghClient, cfg.AI.GitHubPrivateRepos)
+		codeLocateDeps.Readability = ghScope
+	}
+	codeSources := codelocate.NewCodeLocator(codeLocateDeps)
+	toolDeps.CodeSources = codeSources
+	q.ConformanceQuery.SetCodeSources(codeSources) // 接入体检的「代码来源」一项
+	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Sources: codeSources, Changes: svc, Snapshots: store})
+	if ghClient != nil {
+		codeChanges = codechanges.NewCodeChangeService(codechanges.Deps{GitHub: ghClient, Scope: ghScope, Sources: codeSources, Changes: svc, Snapshots: store})
 		toolDeps.GitHub = ghClient
 		toolDeps.GitHubScope = ghScope
-		toolDeps.RepoServices = svc // 调查时按服务找对应的仓库
 	}
 	aitools.Register(aiService.Tools(), toolDeps)
 	// AI 工具底座：对话、深度分析、复盘起草、MCP 调工具的唯一门（权限、敏感上限、审计、下发者、留存都在那一处）
@@ -658,6 +680,7 @@ func NewMaster() (*Master, error) {
 		Capacity:           capacitySvc,
 		ErrorGroups:        errorGroups,
 		CodeChanges:        codeChanges,
+		CodeSources:        codeSources,
 		Profiles:           profileSvc,
 		Detectors:          detectors,
 		Probes:             probeSvc,
@@ -665,7 +688,7 @@ func NewMaster() (*Master, error) {
 		Postmortems:        postmortems,
 		IncidentFlow:       incidentFlow,
 		PodMetrics:         podMetrics,
-		ConformanceRecheck: conformance.NewRechecker(cmdOps, nil).WithMemory(conformanceMemory),
+		ConformanceRecheck: conformance.NewRechecker(cmdOps, nil).WithMemory(conformanceMemory).WithCodeSources(codeSources),
 		AuditRetention:     cfg.Database.AuditRetention,
 
 		ConversationRetention: cfg.Database.AIConversationRetention,
@@ -696,6 +719,8 @@ func NewMaster() (*Master, error) {
 		telemetry:     tel,
 
 		serviceWorkloads: serviceWorkloads,
+		imageMeta:        imageMeta,
+		codeRefresher:    codeRefresher,
 
 		lostResults: cmdOps,
 
@@ -713,6 +738,7 @@ func NewMaster() (*Master, error) {
 			{name: "AI 对话", keep: cfg.Database.AIConversationRetention, purge: db.AIConversation.DeleteInactiveBefore},
 			{name: "变更记录", keep: changes.Keep, purge: db.ChangeEvents.DeleteBefore},
 			{name: "剖析结果", keep: profiles.Retention, purge: db.Profile.DeleteBefore},
+			{name: "工作负载的版本历史", keep: live.HistoryRetention, purge: db.CodeLocate.DeleteWorkloadRevisionsSeenBefore},
 			// 已结束（退出、作废、过期）的登录会话，连同它的刷新令牌
 			{name: "已结束的登录会话", keep: session.EndedRetention, purge: db.AuthSessions.DeleteEndedBefore},
 		},
@@ -770,6 +796,12 @@ func (m *Master) Run(ctx context.Context) error {
 
 	// 读回记下的服务名对应：须在开始收快照之前
 	m.serviceWorkloads.Start(ctx)
+
+	// 代码来源：读回镜像标注（读不回时照样启动，没读回的摘要会重读一次），开始后台任务（随 ctx 结束）
+	if err := m.imageMeta.Load(ctx); err != nil {
+		log.Warn("读回镜像标注失败，之后按需重读", "err", err)
+	}
+	go m.codeRefresher.Run(ctx)
 
 	// 启动 AgentSDK
 	if err := m.agentSDK.Start(); err != nil {
