@@ -97,14 +97,14 @@ const (
 	CodeServicesNone      = "services.none"      // {}：最近 15 分钟没有服务端的链路
 	CodeServicesRoot      = "services.root"      // {name}：有进行中的事件，源头是 name（状态都正常时做标题，否则补在第一句）
 	// 服务详情
-	CodeServiceSlow         = "service.slow"           // {p95Ms, errorPct}
-	CodeServiceAffected     = "service.affected"       // {}
-	CodeServiceOK           = "service.ok"             // {p95Ms}
-	CodeServiceUnknown      = "service.unknown"        // {p95Ms}
-	CodeServiceUntraced     = "service.untraced"       // 没有链路数据
-	CodeServiceTimeIn       = "service.time_in"        // {callee, pct}：占比过半（timeInPhrase），时间主要花在调用它上
+	CodeServiceSlow     = "service.slow"     // {p95Ms, errorPct}
+	CodeServiceAffected = "service.affected" // {}
+	CodeServiceOK       = "service.ok"       // {p95Ms}
+	CodeServiceUnknown  = "service.unknown"  // {p95Ms}
+	CodeServiceUntraced = "service.untraced" // 没有链路数据
+	CodeServiceTimeIn   = "service.time_in"  // {callee, pct}：占比过半（timeInPhrase），时间主要花在调用它上
 	// CodeServiceTimeInMinor {callee, pct}：下游里花时间最多的是它，但不过半（不说「主要」）
-	CodeServiceTimeInMinor = "service.time_in_minor"
+	CodeServiceTimeInMinor  = "service.time_in_minor"
 	CodeServicePodsNotReady = "service.pods_not_ready" // {ready, total}
 	CodeServiceSlowestOp    = "service.slowest_op"     // {operation, p95Ms}
 	CodeServiceVsUsual      = "service.vs_usual"       // {times, usualMs}：引擎判出 P99 异常，现在是平时的几倍
@@ -119,10 +119,10 @@ const (
 	CodeMapCallsFailing = "map.calls_failing" // {count, source, target}：服务自己都正常，但有调用的线是 warn / crit（与线的色调同一个判断），先看最重的那条
 	// CodeMapEntriesOverTarget {count, first}：服务自己都正常，但有入口按 SLO 目标判成 warn / crit（与入口方块的颜色同一个判断），先看最重的那个
 	CodeMapEntriesOverTarget = "map.entries_over_target"
-	CodeMapBusiest      = "map.busiest"       // {source, target, rps}
-	CodeMapNone         = "map.none"          // {}：最近 15 分钟没有拓扑数据
-	CodeMapRoot         = "map.root"          // {name}：有进行中的事件，源头是 name，从入口到它的调用已标出
-	CodeMapRootPath     = "map.root_path"     // {source, target, pct}：出事的那条路上时间花得最多的一段
+	CodeMapBusiest           = "map.busiest"   // {source, target, rps}
+	CodeMapNone              = "map.none"      // {}：最近 15 分钟没有拓扑数据
+	CodeMapRoot              = "map.root"      // {name}：有进行中的事件，源头是 name，从入口到它的调用已标出
+	CodeMapRootPath          = "map.root_path" // {source, target, pct}：出事的那条路上时间花得最多的一段
 	// 日志
 	CodeLogsNone       = "logs.none"        // {}：最近 5 分钟没有日志
 	CodeLogsOK         = "logs.ok"          // {total}
@@ -138,16 +138,16 @@ const (
 	CodeTraceSlowest = "trace.slowest" // {service, operation, selfMs, pct}：自身耗时最长的一段、占整条链路的百分比
 	CodeTraceShape   = "trace.shape"   // {durationMs, spans, services}：整条链路多长、几段、经过几个服务
 	// 事件页
-	CodeIncidentsActive    = "incidents.active"     // {count, subject}：进行中几起、最早的那起的主体
-	CodeIncidentsCalm      = "incidents.calm"       // {count}：没有进行中的，最近 7 天几起（都已恢复）
-	CodeIncidentsCalmLost  = "incidents.calm_lost"  // {count, lost}：没有进行中的，最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
+	CodeIncidentsActive   = "incidents.active"    // {count, subject}：进行中几起、最早的那起的主体
+	CodeIncidentsCalm     = "incidents.calm"      // {count}：没有进行中的，最近 7 天几起（都已恢复）
+	CodeIncidentsCalmLost = "incidents.calm_lost" // {count, lost}：没有进行中的，最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
 	// CodeIncidentsCalmRecovering {count, recovering}：没有进行中的，最近 7 天几起，风险都已回落，其中几起还在恢复观察（不说「都已恢复」）
 	CodeIncidentsCalmRecovering = "incidents.calm_recovering"
-	CodeIncidentsQuietWeek = "incidents.quiet_week" // {}：最近 7 天没有事件
-	CodeIncidentsMTTR      = "incidents.mttr"       // {count, mttrSeconds}：已恢复的几起、从开始到风险回落的平均秒数
-	CodeIncidentsRecurring = "incidents.recurring"  // {name, count}：30 天内出事最多的主体（≥ 2 次才提）
-	CodeIncidentsClearing  = "incidents.clearing"   // {count}：进行中的里有几起风险已回落、正在确认
-	CodeIncidentsMember    = "incidents.member"     // {subject, root}：进行中的这一起挂在哪一起源头下（列表里在源头那一行下面）
+	CodeIncidentsQuietWeek      = "incidents.quiet_week" // {}：最近 7 天没有事件
+	CodeIncidentsMTTR           = "incidents.mttr"       // {count, mttrSeconds}：已恢复的几起、从开始到风险回落的平均秒数
+	CodeIncidentsRecurring      = "incidents.recurring"  // {name, count}：30 天内出事最多的主体（≥ 2 次才提）
+	CodeIncidentsClearing       = "incidents.clearing"   // {count}：进行中的里有几起风险已回落、正在确认
+	CodeIncidentsMember         = "incidents.member"     // {subject, root}：进行中的这一起挂在哪一起源头下（列表里在源头那一行下面）
 	// 总览简报：标题
 	CodeBriefIncidentRoot   = "brief.incident_root"   // {subject, root}：源头与主体不同
 	CodeBriefIncidentSignal = "brief.incident_signal" // {subject, signal}：signal 是事件主证据的信号代码
@@ -174,14 +174,14 @@ const (
 	CodeBriefRecentIncidentsLost          = "brief.recent_incidents_lost" // {count, lost}：最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
 	// CodeBriefRecentIncidentsRecovering {count, recovering}：最近 7 天几起，风险都已回落，其中几起还在恢复观察
 	CodeBriefRecentIncidentsRecovering = "brief.recent_incidents_recovering"
-	CodeBriefQuietWeek                    = "brief.quiet_week"            // {}
-	CodeBriefTightestNode                 = "brief.tightest_node"         // {node, pct}：内存用得最多的节点
+	CodeBriefQuietWeek                 = "brief.quiet_week"    // {}
+	CodeBriefTightestNode              = "brief.tightest_node" // {node, pct}：内存用得最多的节点
 	// 总览四个数下面那句
-	CodeKPISteady   = "kpi.steady"    // {}
-	CodeKPIUp       = "kpi.up"        // {pct}：最近 5 分钟比 1 小时平均高多少
-	CodeKPIDown     = "kpi.down"      // {pct}
+	CodeKPISteady = "kpi.steady" // {}
+	CodeKPIUp     = "kpi.up"     // {pct}：最近 5 分钟比 1 小时平均高多少
+	CodeKPIDown   = "kpi.down"   // {pct}
 	// CodeKPIZeroNow {minutes}：最近 minutes 分钟降到 0（1 小时平均不是 0；不说「低 100%」）
-	CodeKPIZeroNow = "kpi.zero_now"
+	CodeKPIZeroNow  = "kpi.zero_now"
 	CodeKPIPulledBy = "kpi.pulled_by" // {service}：P95 被哪个入口拉高
 	CodeKPIRiskTop  = "kpi.risk_top"  // {name}：风险最高的实体
 	CodeKPINoData   = "kpi.no_data"   // {}

@@ -283,7 +283,9 @@ func entriesOverTarget(nodes []model.ServiceMapNode) []model.ServiceMapNode {
 			out = append(out, n)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Status.Tone == model.ToneCrit && out[j].Status.Tone != model.ToneCrit })
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].Status.Tone == model.ToneCrit && out[j].Status.Tone != model.ToneCrit
+	})
 	return out
 }
 
