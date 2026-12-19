@@ -1,13 +1,20 @@
 package observe
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/command"
 )
 
 // 服务时序按请求的命名空间与环境查：省略 env = 全部环境、env= 空串 = 只要没报环境的、env=dev = 只要 dev；
@@ -52,3 +59,52 @@ func TestAPMServiceSeries_NamespaceAndEnvScope(t *testing.T) {
 }
 
 func ptrStr(s string) *string { return &s }
+
+// 快照里没见过的服务名不下发查询：404 not_found（规格里有）；阳性对照：见过的照常查
+func TestAPMServiceSeries_UnknownServiceNotDispatched(t *testing.T) {
+	ops := &paramsOps{}
+	h := NewObserveHandler(ops, otelQueryStub{otel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "gateway", Namespace: "shop"}}}})
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/observe/traces/services/{name}/series", h.APMServiceSeries)
+	serve := func(name string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/traces/services/"+name+"/series?cluster_id=c1&minutes=30", nil))
+		return rec
+	}
+	rec := serve("no-such-service")
+	var body struct{ Code string }
+	if rec.Code != http.StatusNotFound || json.Unmarshal(rec.Body.Bytes(), &body) != nil || body.Code != "not_found" || len(ops.sent) != 0 {
+		t.Fatalf("没见过的服务名：%d %s，下发 %d 次", rec.Code, rec.Body, len(ops.sent))
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/traces/services/{name}/series", http.StatusNotFound, rec.Body.Bytes())
+	if rec = serve("gateway"); rec.Code != http.StatusOK || len(ops.sent) != 1 {
+		t.Fatalf("见过的服务名照常查：%d %s，下发 %d 次", rec.Code, rec.Body, len(ops.sent))
+	}
+	// 没有快照时也不下发
+	h = NewObserveHandler(ops, otelQueryStub{})
+	mux = http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/observe/traces/services/{name}/series", h.APMServiceSeries)
+	if rec = serve("gateway"); rec.Code != http.StatusNotFound || len(ops.sent) != 1 {
+		t.Fatalf("没有快照：%d %s，下发 %d 次", rec.Code, rec.Body, len(ops.sent))
+	}
+}
+
+type backlogFullOps struct{}
+
+func (backlogFullOps) ExecuteCommandSync(context.Context, *model.CreateCommandRequest, time.Duration) (*command.Result, error) {
+	return nil, fmt.Errorf("%w: %w", model.ErrEnqueueFailed, mq.ErrQueryBacklogFull)
+}
+
+// 这个集群排着的查询满了：429 rate_limited，带 Retry-After（规格里有）
+func TestAPMServiceSeries_QueryBacklogFull(t *testing.T) {
+	h := NewObserveHandler(backlogFullOps{}, otelQueryStub{otel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "gateway", Namespace: "shop"}}}})
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/observe/traces/services/{name}/series", h.APMServiceSeries)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/traces/services/gateway/series?cluster_id=c1&minutes=30", nil))
+	var body struct{ Code string }
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" || json.Unmarshal(rec.Body.Bytes(), &body) != nil || body.Code != "rate_limited" {
+		t.Fatalf("%d %q %s", rec.Code, rec.Header().Get("Retry-After"), rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/traces/services/{name}/series", http.StatusTooManyRequests, rec.Body.Bytes())
+}

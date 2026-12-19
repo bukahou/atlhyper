@@ -21,7 +21,7 @@ func rawPod(t *testing.T) string {
 	pod := corev1.Pod{
 		TypeMeta:   metav1.TypeMeta{APIVersion: "v1", Kind: "Pod"},
 		ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "api-7d9f", ManagedFields: []metav1.ManagedFieldsEntry{{Manager: "kubelet"}}},
-		Spec: corev1.PodSpec{NodeName: "desk-one", Containers: []corev1.Container{
+		Spec: corev1.PodSpec{NodeName: "node-2", Containers: []corev1.Container{
 			{Name: "app", Resources: corev1.ResourceRequirements{
 				Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("100m"), corev1.ResourceMemory: resource.MustParse("128Mi")},
 				Limits:   corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("256Mi")},
@@ -51,7 +51,7 @@ func TestQueryCluster_DescribePodGivesBrief(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"Pod shop/api-7d9f", "节点 desk-one", "Running", "就绪 1/2",
+		"Pod shop/api-7d9f", "节点 node-2", "Running", "就绪 1/2",
 		"容器 app", "运行中（2026-12-04T23:32:10Z 起）", "重启 3 次", "上次被终止：OOMKilled（退出码 137，2026-12-04T23:31:58Z）",
 		"CPU 申请 100m、上限 没写", "内存 申请 128Mi、上限 256Mi",
 		"容器 sidecar", "等待中（CrashLoopBackOff）", "没就绪", "重启 5 次", "上次被终止：Error（退出码 1",

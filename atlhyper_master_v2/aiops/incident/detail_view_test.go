@@ -34,8 +34,8 @@ func TestSignalOf(t *testing.T) {
 }
 
 func TestCleanSignalDetail_StripsPodUID(t *testing.T) {
-	raw := "BackOff: Back-off restarting failed container crasher in pod api-57464786c8-n9shq_atlhyper-dev(8a498a3e-ef21-4b20-982f-1b69ce501aab)"
-	want := "BackOff: Back-off restarting failed container crasher in pod api-57464786c8-n9shq_atlhyper-dev"
+	raw := "BackOff: Back-off restarting failed container crasher in pod api-57464786c8-n9shq_shop-dev(8a498a3e-ef21-4b20-982f-1b69ce501aab)"
+	want := "BackOff: Back-off restarting failed container crasher in pod api-57464786c8-n9shq_shop-dev"
 	if got := cleanSignalDetail(raw); got != want {
 		t.Errorf("得到 %q", got)
 	}

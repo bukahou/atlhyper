@@ -40,7 +40,7 @@ func baselineOf(b Baseline, svc string) (ServiceBaseline, bool) {
 
 // 每分钟打日志的服务停了：记着它最新一条的时刻，平时最长的空档很短；每 30 分钟打一条的服务平时空档约 30 分钟
 func TestObserveServices_GapsPerService(t *testing.T) {
-	m := NewMemory()
+	m := NewGapMemory()
 	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	stop := start.Add(25 * time.Hour)
 	now := feedServices(m, start, 25*time.Hour+30*time.Minute,
@@ -59,7 +59,7 @@ func TestObserveServices_GapsPerService(t *testing.T) {
 
 // 刚出现的服务（认识不满 24 小时）不算学满；断开过的从头认识
 func TestObserveServices_LearnsPerService(t *testing.T) {
-	m := NewMemory()
+	m := NewGapMemory()
 	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	now := feedServices(m, start, 2*time.Hour, map[string]time.Duration{"shop/new": time.Minute}, nil)
 	if sv, ok := baselineOf(m.UsualGap("cluster-a", now), "shop/new"); !ok || sv.Learned {

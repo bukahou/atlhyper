@@ -19,7 +19,7 @@ const planCopy = {
   plan_succeeded_capture: "抓到了剖析：{object}",
 };
 const changes = { set_resources: "改 CPU / 内存", restart: "滚动重启" };
-const plan = { id: "p1", change: "set_resources", namespace: "atlhyper-dev", name: "plan-sandbox", code: "", auto: false, gaps: [] };
+const plan = { id: "p1", change: "set_resources", namespace: "shop-dev", name: "plan-sandbox", code: "", auto: false, gaps: [] };
 
 describe("recoveredText", () => {
   it("按方案恢复：写批准的人与份数；AtlHyper 自己执行的也算一个；看不到操作人时只写份数", () => {
@@ -39,12 +39,12 @@ describe("recoveredText", () => {
 
 describe("planTimelineText", () => {
   it("按种类套模板；AtlHyper 自己执行的用另一句；没有方案内容时不管", () => {
-    expect(planTimelineText({ kind: "plan_approved", actor: "bukahou", plan }, planCopy, changes, "有人")).toBe("bukahou 批准了方案：改 CPU / 内存 · atlhyper-dev/plan-sandbox");
-    expect(planTimelineText({ kind: "plan_approved", actor: "", plan }, planCopy, changes, "有人")).toBe("有人 批准了方案：改 CPU / 内存 · atlhyper-dev/plan-sandbox");
+    expect(planTimelineText({ kind: "plan_approved", actor: "bukahou", plan }, planCopy, changes, "有人")).toBe("bukahou 批准了方案：改 CPU / 内存 · shop-dev/plan-sandbox");
+    expect(planTimelineText({ kind: "plan_approved", actor: "", plan }, planCopy, changes, "有人")).toBe("有人 批准了方案：改 CPU / 内存 · shop-dev/plan-sandbox");
     expect(planTimelineText({ kind: "plan_approved", plan: { ...plan, change: "restart", auto: true } }, planCopy, changes, "有人")).toBe(
-      "AtlHyper 按白名单自己执行了方案：滚动重启 · atlhyper-dev/plan-sandbox",
+      "AtlHyper 按白名单自己执行了方案：滚动重启 · shop-dev/plan-sandbox",
     );
-    expect(planTimelineText({ kind: "plan_succeeded", plan }, planCopy, changes, "有人")).toBe("观察期满，达标，改动保留：改 CPU / 内存 · atlhyper-dev/plan-sandbox");
+    expect(planTimelineText({ kind: "plan_succeeded", plan }, planCopy, changes, "有人")).toBe("观察期满，达标，改动保留：改 CPU / 内存 · shop-dev/plan-sandbox");
     expect(planTimelineText({ kind: "claimed", actor: "x" }, planCopy, changes, "有人")).toBeNull();
   });
   it("白名单里的方案没有自动执行：有它自己的一句（中日文都有）", () => {

@@ -256,7 +256,8 @@ func (h *ObserveHandler) TracesCorrelations(w http.ResponseWriter, r *http.Reque
 
 // APMServiceSeries GET /api/v2/observe/traces/services/{name}/series
 // 一个服务按时间桶的曲线（经 Agent 查 ClickHouse，桶长随范围变粗；每点是那一桶里的请求）。
-// namespace、env 限定范围（env 省略 = 全部环境，给空串 = 只要没报环境的）；缓存按完整的参数分开
+// namespace、env 限定范围（env 省略 = 全部环境，给空串 = 只要没报环境的）；缓存按完整的参数分开。
+// 快照里没见过的服务名 404 not_found（不下发）
 func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request) {
 	clusterID, ok := requireClusterID(r)
 	if !ok {
@@ -273,13 +274,18 @@ func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request
 		env := q.Get("env")
 		params.Env = &env
 	}
+	// 快照里没见过的服务名不下发：每个新名字都是一条新指令（缓存按完整参数分开）
+	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
+	if err != nil {
+		handler.WriteInternalError(w, "读观测快照失败", err)
+		return
+	}
+	if !handler.ServiceSeen(otel, serviceName) {
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个集群的链路里没有这个服务")
+		return
+	}
 	if namespace == "" {
-		// 没指定命名空间时响应的命名空间按快照补；读不到不挡查询，原因记日志
-		otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-		if err != nil {
-			log.Warn("读观测快照失败，服务时序的命名空间留空", "cluster", clusterID, "err", err)
-			otel = nil
-		}
+		// 没指定命名空间时响应的命名空间按快照补
 		namespace = namespaceOfService(otel, serviceName)
 	}
 	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))

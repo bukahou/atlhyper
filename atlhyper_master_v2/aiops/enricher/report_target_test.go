@@ -33,22 +33,22 @@ func (f *snapshotTargets) CheckTarget(clusterID string, c model.PlanChange) (mod
 	return actions.TargetInSnapshot(f.snap, c), nil
 }
 
-// sandboxSnap atlhyper-dev 里：Deployment plan-sandbox（容器 web、sidecar）、Deployment other、StatefulSet plan-sandbox-sts（容器 web）
+// sandboxSnap shop-dev 里：Deployment plan-sandbox（容器 web、sidecar）、Deployment other、StatefulSet plan-sandbox-sts（容器 web）
 func sandboxSnap() *cluster.ClusterSnapshot {
 	return &cluster.ClusterSnapshot{
 		Deployments: []cluster.Deployment{
-			{Summary: cluster.DeploymentSummary{Name: "plan-sandbox", Namespace: "atlhyper-dev"},
+			{Summary: cluster.DeploymentSummary{Name: "plan-sandbox", Namespace: "shop-dev"},
 				Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "web"}, {Name: "sidecar"}}}},
-			{Summary: cluster.DeploymentSummary{Name: "other", Namespace: "atlhyper-dev"}},
+			{Summary: cluster.DeploymentSummary{Name: "other", Namespace: "shop-dev"}},
 		},
-		StatefulSets: []cluster.StatefulSet{{Summary: cluster.StatefulSetSummary{Name: "plan-sandbox-sts", Namespace: "atlhyper-dev"},
+		StatefulSets: []cluster.StatefulSet{{Summary: cluster.StatefulSetSummary{Name: "plan-sandbox-sts", Namespace: "shop-dev"},
 			Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "web"}}}}},
 	}
 }
 
 const (
-	sandboxResources = `{"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "atlhyper-dev", "name": "plan-sandbox"}, "container": %q, "limits": {"memory": "64Mi"}}`
-	sandboxRestart   = `{"kind": "restart", "target": {"kind": %q, "namespace": "atlhyper-dev", "name": %q}}`
+	sandboxResources = `{"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "shop-dev", "name": "plan-sandbox"}, "container": %q, "limits": {"memory": "64Mi"}}`
+	sandboxRestart   = `{"kind": "restart", "target": {"kind": %q, "namespace": "shop-dev", "name": %q}}`
 )
 
 func submitWithTargets(t *testing.T, targets TargetChecker, change string) ([]toolkit.ParamIssue, error) {
@@ -77,12 +77,12 @@ func TestReportTool_ContainerNotInClusterRejected(t *testing.T) {
 	if !ok || is.Category != toolkit.IssueInvalidValue || is.Section != SectionChange || is.Value != "main" {
 		t.Fatalf("容器那一处：%+v", issues)
 	}
-	for _, w := range []string{`写成 "main"`, "Deployment atlhyper-dev/plan-sandbox", "web、sidecar"} {
+	for _, w := range []string{`写成 "main"`, "Deployment shop-dev/plan-sandbox", "web、sidecar"} {
 		if !strings.Contains(is.Detail, w) {
 			t.Errorf("说明 %q 里要有 %q", is.Detail, w)
 		}
 	}
-	if len(targets.calls) != 1 || targets.calls[0] != "c1|atlhyper-dev/deployment/plan-sandbox" {
+	if len(targets.calls) != 1 || targets.calls[0] != "c1|shop-dev/deployment/plan-sandbox" {
 		t.Errorf("按这一次的集群核对：%v", targets.calls)
 	}
 }
@@ -93,16 +93,16 @@ func TestReportTool_TargetNotInClusterRejected(t *testing.T) {
 		kind, name string
 		want       []string
 	}{
-		{"Deployment", "plan-sandbx", []string{"写成 Deployment atlhyper-dev/plan-sandbx", "集群里没有", "other、plan-sandbox"}},
+		{"Deployment", "plan-sandbx", []string{"写成 Deployment shop-dev/plan-sandbx", "集群里没有", "other、plan-sandbox"}},
 		{"Deployment", "plan-sandbox-sts", []string{"同名的 StatefulSet", "target.kind"}},
-		{"DaemonSet", "log-agent", []string{"atlhyper-dev 里没有 DaemonSet"}},
+		{"DaemonSet", "log-agent", []string{"shop-dev 里没有 DaemonSet"}},
 	} {
 		issues, err := submitWithTargets(t, &snapshotTargets{snap: sandboxSnap()}, fmt.Sprintf(sandboxRestart, c.kind, c.name))
 		is, ok := issueAt(issues, "proposals[0].change.target")
 		if !errors.Is(err, toolkit.ErrInvalidParams) || !ok || len(issues) != 1 {
 			t.Fatalf("%s %s：要退回对象那一处：%v %+v", c.kind, c.name, err, issues)
 		}
-		if is.Value != c.kind+" atlhyper-dev/"+c.name || is.Category != toolkit.IssueInvalidValue || is.Section != SectionChange {
+		if is.Value != c.kind+" shop-dev/"+c.name || is.Category != toolkit.IssueInvalidValue || is.Section != SectionChange {
 			t.Errorf("%s %s：%+v", c.kind, c.name, is)
 		}
 		for _, w := range c.want {
@@ -118,7 +118,7 @@ func TestReportTool_TargetInClusterAccepted(t *testing.T) {
 	for _, change := range []string{
 		fmt.Sprintf(sandboxResources, "sidecar"),
 		fmt.Sprintf(sandboxRestart, "StatefulSet", "plan-sandbox-sts"),
-		`{"kind": "scale", "target": {"kind": "Deployment", "namespace": "atlhyper-dev", "name": "other"}, "replicas": 2}`,
+		`{"kind": "scale", "target": {"kind": "Deployment", "namespace": "shop-dev", "name": "other"}, "replicas": 2}`,
 	} {
 		targets := &snapshotTargets{snap: sandboxSnap()}
 		if _, err := submitWithTargets(t, targets, change); err != nil || len(targets.calls) != 1 {
@@ -152,7 +152,7 @@ func TestReportTool_TargetCheckSkippedPasses(t *testing.T) {
 		if json.Unmarshal([]byte(l), &m) != nil || m["msg"] != "交报告时没核对改动的对象与容器" {
 			continue
 		}
-		if m["incident"] != "inc-1" || m["field"] != "proposals[0].change" || m["target"] != "atlhyper-dev/deployment/plan-sandbox" {
+		if m["incident"] != "inc-1" || m["field"] != "proposals[0].change" || m["target"] != "shop-dev/deployment/plan-sandbox" {
 			t.Errorf("日志：%v", m)
 		}
 		reasons[fmt.Sprint(m["reason"])] = true
@@ -167,25 +167,25 @@ func TestReportTool_TargetCheckSkippedPasses(t *testing.T) {
 // 格式也有问题时一次列全：容器没写或不合规则时说明里带上对象实际有的容器；对象的写法不合格时不核对（先改写法）
 func TestReportTool_TargetCheckWithFormatProblems(t *testing.T) {
 	// 容器名写错 + 内存写法不对：两处一次列全
-	change := `{"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "atlhyper-dev", "name": "plan-sandbox"}, "container": "main", "limits": {"memory": "64MiB"}}`
+	change := `{"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "shop-dev", "name": "plan-sandbox"}, "container": "main", "limits": {"memory": "64MiB"}}`
 	issues, _ := submitWithTargets(t, &snapshotTargets{snap: sandboxSnap()}, change)
 	if _, ok := issueAt(issues, "proposals[0].change.container"); !ok || len(issues) != 2 {
 		t.Errorf("容器与内存两处：%+v", issues)
 	}
 	// 没写容器 / 容器名不合规则：说明里带上实际的容器
 	for _, change := range []string{
-		`{"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "atlhyper-dev", "name": "plan-sandbox"}, "limits": {"memory": "64Mi"}}`,
+		`{"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "shop-dev", "name": "plan-sandbox"}, "limits": {"memory": "64Mi"}}`,
 		fmt.Sprintf(sandboxResources, "Web_1"),
 	} {
 		issues, _ := submitWithTargets(t, &snapshotTargets{snap: sandboxSnap()}, change)
 		is, ok := issueAt(issues, "proposals[0].change.container")
-		if !ok || len(issues) != 1 || !strings.Contains(is.Detail, "Deployment atlhyper-dev/plan-sandbox 的容器是：web、sidecar") {
+		if !ok || len(issues) != 1 || !strings.Contains(is.Detail, "Deployment shop-dev/plan-sandbox 的容器是：web、sidecar") {
 			t.Errorf("%s：%+v", change, issues)
 		}
 	}
 	// 对象的写法不合格（名字带命名空间）：只报写法，不核对
 	targets := &snapshotTargets{snap: sandboxSnap()}
-	issues, _ = submitWithTargets(t, targets, fmt.Sprintf(sandboxRestart, "Deployment", "atlhyper-dev/plan-sandbox"))
+	issues, _ = submitWithTargets(t, targets, fmt.Sprintf(sandboxRestart, "Deployment", "shop-dev/plan-sandbox"))
 	if _, ok := issueAt(issues, "proposals[0].change.target.name"); !ok || len(issues) != 1 || len(targets.calls) != 0 {
 		t.Errorf("只报写法、不核对：%+v（核对 %v）", issues, targets.calls)
 	}
@@ -222,7 +222,7 @@ func (s *checkingSink) CheckTarget(clusterID string, c model.PlanChange) (model.
 	return s.snapshotTargets.CheckTarget(clusterID, c)
 }
 
-const sandboxRollback = `{"kind": "rollback_image", "target": {"kind": "Deployment", "namespace": "atlhyper-dev", "name": "plan-sandbox"}, "container": %q}`
+const sandboxRollback = `{"kind": "rollback_image", "target": {"kind": "Deployment", "namespace": "shop-dev", "name": "plan-sandbox"}, "container": %q}`
 
 // sandboxHistory plan-sandbox 第一个容器 web 现在是 web:2；名下的 ReplicaSet 按版本号 1、2…… 依次是 images
 func sandboxHistory(images ...string) *cluster.ClusterSnapshot {
@@ -230,7 +230,7 @@ func sandboxHistory(images ...string) *cluster.ClusterSnapshot {
 	s.Deployments[0].Template.Containers[0].Image = "web:2"
 	for i, img := range images {
 		s.ReplicaSets = append(s.ReplicaSets, cluster.ReplicaSet{Revision: strconv.Itoa(i + 1), Image: img,
-			CommonMeta: modelv3.CommonMeta{Name: fmt.Sprintf("plan-sandbox-%d", i+1), Namespace: "atlhyper-dev", OwnerKind: "Deployment", OwnerName: "plan-sandbox"}})
+			CommonMeta: modelv3.CommonMeta{Name: fmt.Sprintf("plan-sandbox-%d", i+1), Namespace: "shop-dev", OwnerKind: "Deployment", OwnerName: "plan-sandbox"}})
 	}
 	return s
 }
@@ -246,7 +246,7 @@ func TestReportTool_RollbackUnresolvedRejected(t *testing.T) {
 	if is.Value != "sidecar" || is.Category != toolkit.IssueInvalidValue || is.Section != SectionChange {
 		t.Errorf("容器那一处：%+v", is)
 	}
-	for _, w := range []string{`写成 "sidecar"`, "只能回滚第一个容器", "Deployment atlhyper-dev/plan-sandbox 的第一个容器是 web"} {
+	for _, w := range []string{`写成 "sidecar"`, "只能回滚第一个容器", "Deployment shop-dev/plan-sandbox 的第一个容器是 web"} {
 		if !strings.Contains(is.Detail, w) {
 			t.Errorf("说明 %q 里要有 %q", is.Detail, w)
 		}
@@ -261,7 +261,7 @@ func TestReportTool_RollbackUnresolvedRejected(t *testing.T) {
 	if is.Value != "rollback_image" || is.Category != toolkit.IssueInvalidValue || is.Section != SectionChange {
 		t.Errorf("改动类型那一处：%+v", is)
 	}
-	for _, w := range []string{"Deployment atlhyper-dev/plan-sandbox", "没有别的镜像", "web:2"} {
+	for _, w := range []string{"Deployment shop-dev/plan-sandbox", "没有别的镜像", "web:2"} {
 		if !strings.Contains(is.Detail, w) {
 			t.Errorf("说明 %q 里要有 %q", is.Detail, w)
 		}

@@ -21,7 +21,7 @@ func TestSetup_NoEndpoint(t *testing.T) {
 }
 
 func TestNewResource(t *testing.T) {
-	res, err := newResource(context.Background(), config.TelemetryConfig{ServiceName: "atlhyper-controller", PodNamespace: "atlhyper-dev", PodName: "atlhyper-controller-abc"})
+	res, err := newResource(context.Background(), config.TelemetryConfig{ServiceName: "atlhyper-controller", PodNamespace: "atlhyper-qa", PodName: "atlhyper-controller-abc"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,8 +29,8 @@ func TestNewResource(t *testing.T) {
 	for _, kv := range res.Attributes() {
 		got[string(kv.Key)] = kv.Value.Emit()
 	}
-	if got[string(semconv.ServiceNameKey)] != "atlhyper-controller" || got[string(semconv.ServiceNamespaceKey)] != "atlhyper-dev" ||
-		got[string(semconv.K8SNamespaceNameKey)] != "atlhyper-dev" || got[string(semconv.K8SPodNameKey)] != "atlhyper-controller-abc" {
+	if got[string(semconv.ServiceNameKey)] != "atlhyper-controller" || got[string(semconv.ServiceNamespaceKey)] != "atlhyper-qa" ||
+		got[string(semconv.K8SNamespaceNameKey)] != "atlhyper-qa" || got[string(semconv.K8SPodNameKey)] != "atlhyper-controller-abc" {
 		t.Errorf("资源属性：%v", got)
 	}
 	res, _ = newResource(context.Background(), config.TelemetryConfig{ServiceName: "atlhyper-controller"})
@@ -70,10 +70,10 @@ func resourceAttrs(t *testing.T, cfg config.TelemetryConfig) map[string]string {
 func TestNewResource_DerivedIdentity(t *testing.T) {
 	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "")
 	withVersion(t, "dev-0000000")
-	got := resourceAttrs(t, config.TelemetryConfig{ServiceName: "atlhyper-controller", PodNamespace: "atlhyper-dev", PodName: "atlhyper-controller-abc"})
+	got := resourceAttrs(t, config.TelemetryConfig{ServiceName: "atlhyper-controller", PodNamespace: "atlhyper-qa", PodName: "atlhyper-controller-abc"})
 	want := map[string]string{
-		"service.name": "atlhyper-controller", "service.namespace": "atlhyper-dev", "deployment.environment.name": "dev",
-		"service.instance.id": "atlhyper-controller-abc", "k8s.namespace.name": "atlhyper-dev", "k8s.pod.name": "atlhyper-controller-abc",
+		"service.name": "atlhyper-controller", "service.namespace": "atlhyper-qa", "deployment.environment.name": "qa",
+		"service.instance.id": "atlhyper-controller-abc", "k8s.namespace.name": "atlhyper-qa", "k8s.pod.name": "atlhyper-controller-abc",
 	}
 	for k, v := range want {
 		if got[k] != v {
@@ -94,9 +94,9 @@ func TestNewResource_DerivedIdentity(t *testing.T) {
 func TestNewResource_StandardEnvWins(t *testing.T) {
 	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "service.namespace=atlhyper,deployment.environment.name=prod,service.version=v9")
 	t.Setenv("OTEL_SERVICE_NAME", "atlhyper-controller-x")
-	got := resourceAttrs(t, config.TelemetryConfig{ServiceName: "atlhyper-controller", PodNamespace: "atlhyper-dev", PodName: "p-1"})
+	got := resourceAttrs(t, config.TelemetryConfig{ServiceName: "atlhyper-controller", PodNamespace: "atlhyper-qa", PodName: "p-1"})
 	if got["service.namespace"] != "atlhyper" || got["deployment.environment.name"] != "prod" || got["service.version"] != "v9" ||
-		got["service.name"] != "atlhyper-controller-x" || got["k8s.namespace.name"] != "atlhyper-dev" || got["service.instance.id"] != "p-1" {
+		got["service.name"] != "atlhyper-controller-x" || got["k8s.namespace.name"] != "atlhyper-qa" || got["service.instance.id"] != "p-1" {
 		t.Errorf("标准变量优先、K8s 落点照旧：%v", got)
 	}
 }

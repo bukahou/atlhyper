@@ -53,7 +53,8 @@ const (
 	// CodeBadCredentials 账号或密码不对；CodeAccountLocked 连续输错已锁定（见登录接口）
 	CodeBadCredentials ViewErrorCode = "bad_credentials"
 	CodeAccountLocked  ViewErrorCode = "account_locked"
-	// CodeRateLimited 同一件事刚做过、还没到下一次（如接入体检的立刻重查，同一服务 1 分钟一次）；响应头 Retry-After 给秒数
+	// CodeRateLimited 同一件事刚做过、还没到下一次（如接入体检的立刻重查，同一服务 1 分钟一次），
+	// 或请求太多（同一调用者调会发 Agent 指令的接口太频繁、集群排着的查询满了）；响应头 Retry-After 给秒数
 	CodeRateLimited ViewErrorCode = "rate_limited"
 	// CodeAnalysisNotConfigured 深度分析还没有分配模型（改档位要先分配）
 	CodeAnalysisNotConfigured ViewErrorCode = "analysis_not_configured"

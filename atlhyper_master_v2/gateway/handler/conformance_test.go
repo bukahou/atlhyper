@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/conformance"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -21,6 +23,10 @@ type fakeConformance struct{ otel *cluster.OTelSnapshot }
 
 func (f fakeConformance) GetServiceConformance(_ context.Context, _, ns, name string, env *string, canSeeNames bool) (*model.ConformanceView, error) {
 	return conformance.ServiceView(f.otel, ns, name, env, canSeeNames), nil
+}
+
+func (f fakeConformance) GetOTelSnapshot(context.Context, string) (*cluster.OTelSnapshot, error) {
+	return f.otel, nil
 }
 
 func (f fakeConformance) ListConformance(_ context.Context, _ string, env *string) (*model.ConformanceListView, error) {
@@ -116,7 +122,7 @@ func (f *fakeRecheck) Recheck(_ context.Context, _, _, _ string, _ *string, canS
 
 func serveRecheck(t *testing.T, rc ConformanceRechecker, level int) *httptest.ResponseRecorder {
 	t.Helper()
-	h := NewConformanceHandler(fakeConformance{}, rc)
+	h := NewConformanceHandler(fakeConformance{otel: conformanceOTel()}, rc)
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/v2/observe/services/{namespace}/{name}/conformance/recheck", h.Recheck)
 	rec := httptest.NewRecorder()
@@ -154,4 +160,44 @@ func TestConformanceRecheck_Responses(t *testing.T) {
 	if rec = serveRecheck(t, nil, middleware.RoleViewer); rec.Code != http.StatusNotFound {
 		t.Errorf("没接上：%d", rec.Code)
 	}
+}
+
+type countingRecheck struct{ calls int }
+
+func (c *countingRecheck) Recheck(context.Context, string, string, string, *string, bool) (*model.ConformanceView, error) {
+	c.calls++
+	return &model.ConformanceView{}, nil
+}
+
+// 快照里没见过的服务名不下发现查：404 not_found；阳性对照：见过的照常下发
+func TestConformanceRecheck_UnknownServiceNotDispatched(t *testing.T) {
+	serve := func(name string, rc ConformanceRechecker) *httptest.ResponseRecorder {
+		h := NewConformanceHandler(fakeConformance{otel: conformanceOTel()}, rc)
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /api/v2/observe/services/{namespace}/{name}/conformance/recheck", h.Recheck)
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/v2/observe/services/shop/"+name+"/conformance/recheck?cluster_id=c1", nil)
+		mux.ServeHTTP(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: middleware.RoleViewer})))
+		return rec
+	}
+	rc := &countingRecheck{}
+	rec := serve("no-such-service", rc)
+	var ve ViewError
+	if rec.Code != http.StatusNotFound || json.Unmarshal(rec.Body.Bytes(), &ve) != nil || ve.Code != CodeNotFound || rc.calls != 0 {
+		t.Fatalf("没见过的服务名：%d %s，下发 %d 次", rec.Code, rec.Body, rc.calls)
+	}
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/observe/services/{namespace}/{name}/conformance/recheck", http.StatusNotFound, rec.Body.Bytes())
+	if rec = serve("checkout", rc); rec.Code != http.StatusOK || rc.calls != 1 {
+		t.Fatalf("见过的服务名照常下发：%d %s，下发 %d 次", rec.Code, rec.Body, rc.calls)
+	}
+}
+
+// 这个集群排着的查询满了：429 rate_limited，带 Retry-After
+func TestConformanceRecheck_QueryBacklogFull(t *testing.T) {
+	rec := serveRecheck(t, &fakeRecheck{err: fmt.Errorf("%w: %w", model.ErrEnqueueFailed, mq.ErrQueryBacklogFull)}, middleware.RoleViewer)
+	var ve ViewError
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" || json.Unmarshal(rec.Body.Bytes(), &ve) != nil || ve.Code != CodeRateLimited {
+		t.Fatalf("%d %q %s", rec.Code, rec.Header().Get("Retry-After"), rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/observe/services/{namespace}/{name}/conformance/recheck", http.StatusTooManyRequests, rec.Body.Bytes())
 }

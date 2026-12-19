@@ -58,9 +58,15 @@ func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 持久化执行结果到数据库；写不进时后台按指令号重试（Agent 不会重发，⛔ 不靠它补）。
-	// 写的是队列采纳的那一条：第一次的写库失败、之后来了相反的回报时，历史与等待方拿到的是同一个结论
-	if err := s.persistResult(context.WithoutCancel(r.Context()), result.CommandID, accepted); err != nil {
-		s.retryPersist(result.CommandID, accepted)
+	// 写的是队列采纳的那一条：第一次的写库失败、之后来了相反的回报时，历史与等待方拿到的是同一个结论。
+	// 队列里没有这条指令（主控重启过、或过了保留期）时队列核对不了归属，按历史里的集群再核对一次
+	if err := s.persistResult(context.WithoutCancel(r.Context()), reporter, result.CommandID, accepted); err != nil {
+		if errors.Is(err, command.ErrNotOwnedByCluster) {
+			log.WarnContext(r.Context(), "拒绝回报不属于自己集群的指令结果（按指令历史核对）", "cmd", result.CommandID, "reporter", reporter)
+			http.Error(w, "command does not belong to this cluster", http.StatusForbidden)
+			return
+		}
+		s.retryPersist(reporter, result.CommandID, accepted)
 	}
 
 	log.DebugContext(r.Context(), "已收到执行结果", "cmd", result.CommandID, "success", result.Success)
@@ -74,7 +80,7 @@ func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
 var defaultPersistRetryDelays = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 15 * time.Second, 30 * time.Second}
 
 // retryPersist 后台重试写执行结果：按指令号幂等（已有最终结果的不再改），随 Stop 结束
-func (s *Server) retryPersist(cmdID string, result *command.Result) {
+func (s *Server) retryPersist(reporter, cmdID string, result *command.Result) {
 	if s.life == nil {
 		return // 没经 NewServer 建（只在测试里），没有可约束重试的生命周期
 	}
@@ -95,8 +101,13 @@ func (s *Server) retryPersist(cmdID string, result *command.Result) {
 				return
 			case <-timer.C:
 			}
-			if err := s.persistResult(s.life, cmdID, &kept); err == nil {
+			err := s.persistResult(s.life, reporter, cmdID, &kept)
+			if err == nil {
 				log.Info("执行结果重试后已记入历史", "cmd", cmdID, "attempt", i+2)
+				return
+			}
+			if errors.Is(err, command.ErrNotOwnedByCluster) {
+				log.Warn("指令历史属于另一个集群，执行结果不记入", "cmd", cmdID, "reporter", reporter)
 				return
 			}
 		}
@@ -104,8 +115,9 @@ func (s *Server) retryPersist(cmdID string, result *command.Result) {
 	}()
 }
 
-// persistResult 持久化指令执行结果
-func (s *Server) persistResult(ctx context.Context, cmdID string, result *command.Result) error {
+// persistResult 持久化指令执行结果。reporter 是回报方的集群：非空且历史里这条指令属于另一个集群时
+// 返回 command.ErrNotOwnedByCluster，不写入（空串表示不核对）
+func (s *Server) persistResult(ctx context.Context, reporter, cmdID string, result *command.Result) error {
 	if s.cmdRepo == nil {
 		return nil
 	}
@@ -120,6 +132,9 @@ func (s *Server) persistResult(ctx context.Context, cmdID string, result *comman
 		// 没有历史记录，无需更新：Web 发起的观测查询不写历史（见 command.RecordsHistory），写历史失败的指令也没有
 		log.DebugContext(ctx, "指令没有历史记录，跳过", "cmd", cmdID)
 		return nil
+	}
+	if reporter != "" && history.ClusterID != "" && history.ClusterID != reporter {
+		return command.ErrNotOwnedByCluster
 	}
 	if finalHistoryStatus[history.Status] {
 		// 已有最终结果：同一条结果的重复回报或重试，不改已存的（结果未知不算最终，迟到的结果照常补上）

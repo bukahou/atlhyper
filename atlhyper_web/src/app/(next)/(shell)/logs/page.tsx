@@ -28,6 +28,7 @@ import { apmServiceSeriesQuery } from "@/queries/observe-apm";
 import { Sparkline } from "@/ui/charts/Sparkline";
 import { fill } from "@/ui/format/template";
 import { useInitialParam } from "@/ui/hooks/useInitialParam";
+import { viewErrorCode } from "@/lib/view-error";
 import { LogList } from "./_parts/LogList";
 import { AskButton } from "@/ui/ask/AskButton";
 import { activePin, keptPin, logListView, moreAfterPinStep, pauseStep, pinScope, type LogPin, type PauseStep } from "@/ui/logs/log-pause";
@@ -147,7 +148,7 @@ export default function LogsPage() {
           </div>
         )}
       </section>
-      <LogHistogram query={histogram} after={<CompareRow service={service} custom={!rangeParams.since} p95={compareOn ? compare.data?.map((p) => p.p95Ms) : undefined} />} />
+      <LogHistogram query={histogram} after={<CompareRow service={service} custom={!rangeParams.since} noTraces={compareOn && viewErrorCode(compare.error) === "not_found"} p95={compareOn ? compare.data?.map((p) => p.p95Ms) : undefined} />} />
       <LogFacets
         histogram={histogram.data}
         level={level}
@@ -166,12 +167,13 @@ export default function LogsPage() {
 }
 
 /** 对照：选了服务时画它的 P95，和上面的直方图同一段时间（只是并排对照，不合并数据） */
-function CompareRow({ service, custom, p95 }: { service: string; custom: boolean; p95: number[] | undefined }) {
+function CompareRow({ service, custom, noTraces, p95 }: { service: string; custom: boolean; noTraces: boolean; p95: number[] | undefined }) {
   const { t } = useI18n();
   const c = t.ui.logs.compare;
   let body: string | null = null;
   if (!service) body = c.pick;
   else if (custom) body = c.custom;
+  else if (noTraces) body = fill(c.noTraces, { service });
   else if (p95 && p95.every((v) => v === 0)) body = fill(c.empty, { service });
   return (
     <div className="alignrow">

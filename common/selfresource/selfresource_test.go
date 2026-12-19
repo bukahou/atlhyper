@@ -8,7 +8,7 @@ import (
 )
 
 func TestEnvironmentFromNamespace(t *testing.T) {
-	cases := map[string]string{"atlhyper-dev": "dev", "atlhyper-staging": "staging", "atlhyper": "", "monitoring": "", "": "", "atlhyperx-dev": ""}
+	cases := map[string]string{"atlhyper-qa": "qa", "atlhyper-staging": "staging", "atlhyper": "", "monitoring": "", "": "", "atlhyperx-dev": ""}
 	for ns, want := range cases {
 		if got := EnvironmentFromNamespace(ns); got != want {
 			t.Errorf("%q → %q, want %q", ns, got, want)
@@ -18,8 +18,8 @@ func TestEnvironmentFromNamespace(t *testing.T) {
 
 // 实例：Pod 名优先；没有时主机名或生成的（总有一个）；版本不知道时不报
 func TestResolve(t *testing.T) {
-	id := Resolve(Inputs{K8sNamespace: "atlhyper-dev", PodName: "p-1", Version: "dev-0000000"})
-	if id.ServiceNamespace != "atlhyper-dev" || id.Environment != "dev" || id.InstanceID != "p-1" || id.Version != "dev-0000000" {
+	id := Resolve(Inputs{K8sNamespace: "atlhyper-qa", PodName: "p-1", Version: "dev-0000000"})
+	if id.ServiceNamespace != "atlhyper-qa" || id.Environment != "qa" || id.InstanceID != "p-1" || id.Version != "dev-0000000" {
 		t.Errorf("%+v", id)
 	}
 	id = Resolve(Inputs{Version: buildinfo.Unknown})
@@ -30,7 +30,7 @@ func TestResolve(t *testing.T) {
 		t.Errorf("缺的标准项：%v", m)
 	}
 	// 阳性对照：都有时不缺
-	if m := Missing(Resolve(Inputs{K8sNamespace: "atlhyper-dev", Version: "v1"}).Attributes()); len(m) != 0 {
+	if m := Missing(Resolve(Inputs{K8sNamespace: "atlhyper-qa", Version: "v1"}).Attributes()); len(m) != 0 {
 		t.Errorf("都有时不缺：%v", m)
 	}
 }

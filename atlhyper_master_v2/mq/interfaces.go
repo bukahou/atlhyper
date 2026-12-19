@@ -17,17 +17,22 @@ const (
 	TopicAI  = contract.TopicAI  // AI 指令（AI 发起的查询/操作）
 )
 
+// QueryBacklogRetryAfter 排着的观测查询满时建议隔多久再试（定义在 contract 包）
+const QueryBacklogRetryAfter = contract.QueryBacklogRetryAfter
+
 // 总线错误类别（定义在 contract 包）
 var (
 	ErrUnknownTopic = contract.ErrUnknownTopic
 	ErrQueueFull    = contract.ErrQueueFull
-	ErrWaitTimeout  = contract.ErrWaitTimeout
-	ErrNotDelivered = contract.ErrNotDelivered
+	// ErrQueryBacklogFull 排着的观测查询已满（同时是 ErrQueueFull）
+	ErrQueryBacklogFull = contract.ErrQueryBacklogFull
+	ErrWaitTimeout      = contract.ErrWaitTimeout
+	ErrNotDelivered     = contract.ErrNotDelivered
 )
 
 // Producer 指令发送端 (上层: Gateway/Service 使用)
 type Producer interface {
-	// EnqueueCommand 入队指令到指定 topic
+	// EnqueueCommand 入队指令到指定 topic。观测查询排在操作后面，排着的查询满了返回 ErrQueryBacklogFull（见 contract）
 	EnqueueCommand(clusterID, topic string, cmd *command.Command) error
 
 	// GetCommandStatus 获取指令状态

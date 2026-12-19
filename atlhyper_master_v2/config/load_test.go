@@ -146,7 +146,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_OIDC_DISPLAY_NAME": "Akasha",
 		"MASTER_MCP_PORT":          "8090", "MASTER_MCP_RATE_LIMIT_PER_MINUTE": "30", "MASTER_MCP_MAX_RESULT_CHARS": "5000",
 		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector.example.com:4317", "OTEL_SERVICE_NAME": "atlhyper-test",
-		"POD_NAMESPACE": "atlhyper-dev", "POD_NAME": "atlhyper-controller-0",
+		"POD_NAMESPACE": "atlhyper-qa", "POD_NAME": "atlhyper-controller-0",
 		"MASTER_ENCRYPTION_PREVIOUS_KEYS": "old-key-placeholder-a, old-key-placeholder-b",
 	}
 	for k, v := range env {
@@ -157,7 +157,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_LOG_LEVEL":                           {c.Log.Level, "debug"},
 		"OTEL_EXPORTER_OTLP_ENDPOINT":                {c.Telemetry.OTLPEndpoint, "http://collector.example.com:4317"},
 		"OTEL_SERVICE_NAME":                          {c.Telemetry.ServiceName, "atlhyper-test"},
-		"POD_NAMESPACE":                              {c.Telemetry.PodNamespace, "atlhyper-dev"},
+		"POD_NAMESPACE":                              {c.Telemetry.PodNamespace, "atlhyper-qa"},
 		"POD_NAME":                                   {c.Telemetry.PodName, "atlhyper-controller-0"},
 		"MASTER_LOG_FORMAT":                          {c.Log.Format, "json"},
 		"MASTER_GATEWAY_PORT":                        {c.Server.GatewayPort, 9090},

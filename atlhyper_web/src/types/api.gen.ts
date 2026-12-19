@@ -2093,7 +2093,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个服务按时间桶的曲线（经 Agent 查 ClickHouse，桶长随范围变粗；每点是那一桶里的请求） */
+        /** 一个服务按时间桶的曲线（经 Agent 查 ClickHouse，桶长随范围变粗；每点是那一桶里的请求）。快照里没见过的服务名 404，不下发 */
         get: operations["getServiceSeries"];
         put?: never;
         post?: never;
@@ -2370,7 +2370,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 立刻重查这个服务的接入体检：经指令通道让 Agent 现查最近 15 分钟这个服务名（各命名空间、各环境的同名服务一起查），交回与 getServiceConformance 同形的结果；Agent 换掉它记下的这个服务的结果，之后的快照带上。同一集群同一服务名 1 分钟一次，超了 429 rate_limited（响应头 Retry-After 给秒数） */
+        /** 立刻重查这个服务的接入体检：经指令通道让 Agent 现查最近 15 分钟这个服务名（各命名空间、各环境的同名服务一起查），交回与 getServiceConformance 同形的结果；Agent 换掉它记下的这个服务的结果，之后的快照带上。同一集群同一服务名 1 分钟一次，超了 429 rate_limited（响应头 Retry-After 给秒数）；快照里没见过的服务名 404，不下发 */
         post: operations["recheckServiceConformance"];
         delete?: never;
         options?: never;
@@ -16684,6 +16684,15 @@ export interface operations {
                     "application/json": components["schemas"]["ObserveFailureResponse"];
                 };
             };
+            /** @description 快照里没见过这个服务名（not_found），没有下发查询 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
             /** @description Agent 没接入 ClickHouse（not_configured） */
             409: {
                 headers: {
@@ -16691,6 +16700,17 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 这个集群排着的查询满了（rate_limited），或这个调用者调会发 Agent 指令的接口太频繁 */
+            429: {
+                headers: {
+                    /** @description 建议隔几秒再试 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description Agent 返回的内容无法解析 */
@@ -17710,7 +17730,16 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 这个服务名 1 分钟内已经重查过（rate_limited） */
+            /** @description 快照里没见过这个服务名（not_found），没有下发现查 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个服务名 1 分钟内已经重查过、这个集群排着的查询满了，或这个调用者调会发 Agent 指令的接口太频繁（rate_limited） */
             429: {
                 headers: {
                     /** @description 还要等几秒 */

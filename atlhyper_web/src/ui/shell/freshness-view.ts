@@ -5,6 +5,7 @@
 import type { components } from "@/types/api.gen";
 
 type FreshnessResponse = components["schemas"]["FreshnessResponse"];
+type SignalFreshness = FreshnessResponse["signals"][number];
 
 /** unknown 更新状态未知 / never 还没有数据 / clock_ahead 时钟超前 / stale 数据旧了 / live 实时；warn 时那个点变黄 */
 export type HeadlineView = { kind: "unknown" | "never" | "clock_ahead"; warn: boolean } | { kind: "live" | "stale"; at: string; warn: boolean };
@@ -24,4 +25,22 @@ export function headlineView(isError: boolean, data: FreshnessResponse | null | 
     default:
       return { kind: "unknown", warn: false };
   }
+}
+
+/**
+ * 弹层里一个信号那一行怎么说：请求失败时（哪怕还留着上一次的结果）一律「未知」、黄点、不带安静 / 断流的附注，
+ * ⛔ 不拿上一次的结果给绿点与「多久前」；否则按后端给的状态码
+ */
+export type SignalRowView =
+  | { kind: "unknown"; warn: true }
+  | { kind: "clock_ahead" | "never"; warn: boolean; note: SignalNote }
+  | { kind: "ago"; at: string; warn: boolean; note: SignalNote };
+type SignalNote = "quiet" | "silent" | null;
+
+export function signalRowView(isError: boolean, sig: SignalFreshness): SignalRowView {
+  if (isError) return { kind: "unknown", warn: true };
+  const warn = sig.status === "stale" || sig.status === "absent" || sig.status === "clock_skew" || sig.status === "silent";
+  const note: SignalNote = sig.status === "idle" ? "quiet" : sig.status === "silent" ? "silent" : null;
+  if (sig.status === "clock_skew") return { kind: "clock_ahead", warn, note };
+  return sig.lastDataAt ? { kind: "ago", at: sig.lastDataAt, warn, note } : { kind: "never", warn, note };
 }

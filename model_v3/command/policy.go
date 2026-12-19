@@ -54,11 +54,15 @@ var telemetryQueries = map[string]bool{
 	ActionCheckConformance: true,
 }
 
+// IsTelemetryQuery 是不是观测查询（只读 ClickHouse 等、结果直接回给发起方）：
+// 指令队列里排在操作后面、排着的条数有上限（见 mq/contract）
+func IsTelemetryQuery(action string) bool { return telemetryQueries[action] }
+
 // RecordsHistory 这条指令是否写进指令历史。
 // Web 发起的观测查询不写：它们只读、访客也能触发，写库会被刷到无限增长；
 // 操作、内容读取（日志 / ConfigMap / Secret）、AI 发起的指令照常写。
 func RecordsHistory(action, source string) bool {
-	return !(source == SourceWeb && telemetryQueries[action])
+	return !(source == SourceWeb && IsTelemetryQuery(action))
 }
 
 // IsValidAction 是否是名单里的动作

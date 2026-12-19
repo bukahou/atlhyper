@@ -3,9 +3,12 @@ package handler
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
+	"strconv"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/model_v3/command"
 )
 
@@ -16,6 +19,8 @@ func WriteCommandError(w http.ResponseWriter, err error) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrClusterOffline):
 		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线：没有可接收指令的 Agent")
+	case errors.Is(err, mq.ErrQueryBacklogFull):
+		WriteQueryBacklogFull(w)
 	case errors.Is(err, model.ErrEnqueueFailed):
 		WriteViewError(w, http.StatusServiceUnavailable, CodeUpstreamUnavailable, "指令未能下发，请稍后重试")
 	case errors.Is(err, model.ErrHistoryNotRecorded):
@@ -25,6 +30,12 @@ func WriteCommandError(w http.ResponseWriter, err error) {
 	default:
 		WriteInternalError(w, "指令执行失败", err)
 	}
+}
+
+// WriteQueryBacklogFull 这个集群排着的观测查询满了（这一条没有入队）：429 rate_limited，Retry-After 给秒数
+func WriteQueryBacklogFull(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(mq.QueryBacklogRetryAfter.Seconds()))))
+	WriteViewError(w, http.StatusTooManyRequests, CodeRateLimited, "这个集群正在处理的查询太多，请稍后重试")
 }
 
 // AgentFailureStatus Agent 执行失败的类别 → 状态码（观测查询与经指令通道的读操作共用）

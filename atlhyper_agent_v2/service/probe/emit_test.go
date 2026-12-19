@@ -68,7 +68,7 @@ func TestOTLPEmitter(t *testing.T) {
 	exp := &captureExporter{}
 	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "")
 	e, err := newOTLPEmitter(context.Background(), exp, "cluster-1",
-		selfresource.Resolve(selfresource.Inputs{K8sNamespace: "atlhyper-dev", PodName: "agent-1", Version: "dev-0000000"}))
+		selfresource.Resolve(selfresource.Inputs{K8sNamespace: "atlhyper-qa", PodName: "agent-1", Version: "dev-0000000"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,8 +85,8 @@ func TestOTLPEmitter(t *testing.T) {
 		res[string(kv.Key)] = kv.Value.Emit()
 	}
 	// 集群用标准的 k8s.cluster.name（不再写自定义的 atlhyper.cluster_id）；服务的命名空间、环境、版本、实例都报
-	want := map[string]string{"service.name": query.ProbeServiceName, "k8s.cluster.name": "cluster-1", "service.namespace": "atlhyper-dev",
-		"deployment.environment.name": "dev", "service.version": "dev-0000000", "service.instance.id": "agent-1", "k8s.namespace.name": "atlhyper-dev"}
+	want := map[string]string{"service.name": query.ProbeServiceName, "k8s.cluster.name": "cluster-1", "service.namespace": "atlhyper-qa",
+		"deployment.environment.name": "qa", "service.version": "dev-0000000", "service.instance.id": "agent-1", "k8s.namespace.name": "atlhyper-qa"}
 	for k, v := range want {
 		if res[k] != v {
 			t.Errorf("资源属性 %s = %q, want %q（%v）", k, res[k], v, res)
@@ -154,7 +154,7 @@ func TestOTLPEmitter_StandardEnvCannotBreakQueries(t *testing.T) {
 	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "service.namespace=atlhyper,deployment.environment.name=prod,k8s.cluster.name=other")
 	t.Setenv("OTEL_SERVICE_NAME", "atlhyper-controller")
 	exp := &captureExporter{}
-	e, err := newOTLPEmitter(context.Background(), exp, "cluster-1", selfresource.Resolve(selfresource.Inputs{K8sNamespace: "atlhyper-dev", PodName: "agent-1"}))
+	e, err := newOTLPEmitter(context.Background(), exp, "cluster-1", selfresource.Resolve(selfresource.Inputs{K8sNamespace: "atlhyper-qa", PodName: "agent-1"}))
 	if err != nil {
 		t.Fatal(err)
 	}

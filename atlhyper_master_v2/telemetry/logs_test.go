@@ -60,7 +60,7 @@ func installForTest(t *testing.T) (*memoryLogExporter, *bytes.Buffer, *Provider)
 	t.Helper()
 	var buf bytes.Buffer
 	logger.Init(logger.Config{Level: "info", Format: "text", Output: &buf})
-	res, err := newResource(context.Background(), config.TelemetryConfig{ServiceName: "atlhyper-controller", PodNamespace: "atlhyper-dev", PodName: "atlhyper-controller-abc"})
+	res, err := newResource(context.Background(), config.TelemetryConfig{ServiceName: "atlhyper-controller", PodNamespace: "atlhyper-qa", PodName: "atlhyper-controller-abc"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,8 +106,8 @@ func TestLogExport_TraceContextAndResource(t *testing.T) {
 	for _, kv := range got[0].Resource().Attributes() {
 		res[string(kv.Key)] = kv.Value.Emit()
 	}
-	if res[string(semconv.ServiceNameKey)] != "atlhyper-controller" || res[string(semconv.ServiceNamespaceKey)] != "atlhyper-dev" ||
-		res[string(semconv.DeploymentEnvironmentNameKey)] != "dev" || res[string(semconv.K8SPodNameKey)] != "atlhyper-controller-abc" {
+	if res[string(semconv.ServiceNameKey)] != "atlhyper-controller" || res[string(semconv.ServiceNamespaceKey)] != "atlhyper-qa" ||
+		res[string(semconv.DeploymentEnvironmentNameKey)] != "qa" || res[string(semconv.K8SPodNameKey)] != "atlhyper-controller-abc" {
 		t.Errorf("资源属性应与链路同一份：%v", res)
 	}
 	attrs := logAttrs(got[0])

@@ -63,8 +63,8 @@ func TestTitleCodes_MatchSpec(t *testing.T) {
 
 // 改版前存下的事件标题参数只有主体键：读出时拆成类型与对象，页面同一个模板
 func TestUpgradeTitleParams(t *testing.T) {
-	got := UpgradeTitleParams(TitleIncidentRisk, map[string]string{"subject": "atlhyper-dev/deployment/plan-sandbox"})
-	if got["type"] != "deployment" || got["target"] != "atlhyper-dev/plan-sandbox" {
+	got := UpgradeTitleParams(TitleIncidentRisk, map[string]string{"subject": "shop-dev/deployment/plan-sandbox"})
+	if got["type"] != "deployment" || got["target"] != "shop-dev/plan-sandbox" {
 		t.Errorf("旧参数：%v", got)
 	}
 	fresh := map[string]string{"type": "pod", "target": "shop/api-1"}
