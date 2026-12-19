@@ -79,7 +79,8 @@ func freshnessOf(snap *cluster.ClusterSnapshot, now time.Time, usual loggap.Base
 		headline.At = &at
 	}
 	var earliest *string
-	if !f.EarliestAt.IsZero() {
+	// 比主控现在还晚、超过容许的时钟偏差的最早时间是来源时钟异常，不当作保留期的下界
+	if !f.EarliestAt.IsZero() && f.EarliestAt.Sub(now) <= clockSkewTolerance {
 		e := f.EarliestAt.UTC().Format(time.RFC3339)
 		earliest = &e
 	}

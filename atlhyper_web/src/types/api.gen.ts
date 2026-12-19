@@ -4142,7 +4142,7 @@ export interface components {
          */
         FreshnessStatus: "live" | "idle" | "stale" | "absent" | "clock_skew" | "silent";
         FreshnessResponse: {
-            /** @description 指标、链路、日志都还留着的最早时间（RFC 3339）；更早的已过保留期。查不到为 null */
+            /** @description 指标、链路、日志都还留着的最早时间（RFC 3339）；更早的已过保留期。查不到、或比主控现在还晚超过容许的时钟偏差（1 分钟，来源时钟异常）时为 null */
             earliestAt: string | null;
             signals: {
                 /** @enum {string} */
