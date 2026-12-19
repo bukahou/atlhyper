@@ -39,7 +39,7 @@ func TestNodeInsight_CalmWithHardware(t *testing.T) {
 
 // 重启最多的点名之后：另外也重启过的单独说几个，其余没重启过的再说几个；已结束的 Pod 不算（与节点表的 Pod 数同一口径）
 func TestNodeInsight_OthersRestartedCounted(t *testing.T) {
-	v := view("archangel", model.ToneOK, model.NodeStatusOK, 44)
+	v := view("node-4", model.ToneOK, model.NodeStatusOK, 44)
 	done := nodePod("backup-job-x", "", 0)
 	done.Status.Phase = "Succeeded"
 	pods := []cluster.Pod{nodePod("cloudflared-1", "50Mi", 27), nodePod("cilium-1", "200Mi", 19), nodePod("rook-1", "100Mi", 10), nodePod("web-1", "80Mi", 0), nodePod("api-1", "70Mi", 0), done}

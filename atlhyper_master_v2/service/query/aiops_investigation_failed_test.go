@@ -17,11 +17,11 @@ import (
 // 失败的调查照样给出这一次的各步：交报告那一步带交上去的改动（原样 JSON）与退回的各处；带退回了几次、最后一次哪几栏不合格
 func TestGetIncidentInvestigation_FailedShowsStepsAndRejections(t *testing.T) {
 	submitted := `{"summary":"正文不该出现在改动里","rootCause":{"statement":"上限太小"},"confirmed":[],"ruledOut":[],"open":[],"confidence":0.9,
-		"proposals":[{"title":"先看看","rationale":"r"},{"title":"调大上限","rationale":"r","change":{"kind":"set_resources","target":{"kind":"Deployment","namespace":"atlhyper-dev","name":"plan-sandbox"},"container":"web","limits":{"memory":"64MiB"}}}]}`
+		"proposals":[{"title":"先看看","rationale":"r"},{"title":"调大上限","rationale":"r","change":{"kind":"set_resources","target":{"kind":"Deployment","namespace":"shop-dev","name":"plan-sandbox"},"container":"web","limits":{"memory":"64MiB"}}}]}`
 	job := enricher.AnalysisJob{IncidentID: "inc-1", State: enricher.JobFailed, ErrorCode: ai.CodeReportRejected, StartedAt: time.Date(2026, 12, 4, 13, 21, 0, 0, time.UTC),
 		RequestedBy: "bob", Note: "dd 是故意的", ReportRejections: 6, RejectedParts: []string{enricher.SectionChange},
 		Steps: []ai.AnalyzeStep{
-			{Round: 1, ToolCalls: []ai.ToolCallRecord{{Tool: "get_events", Params: `{"namespace":"atlhyper-dev","name":"plan-sandbox"}`, ResultSummary: "OOMKilled"}}},
+			{Round: 1, ToolCalls: []ai.ToolCallRecord{{Tool: "get_events", Params: `{"namespace":"shop-dev","name":"plan-sandbox"}`, ResultSummary: "OOMKilled"}}},
 			{Round: 7, ToolCalls: []ai.ToolCallRecord{{Tool: enricher.ReportName, Params: submitted, ResultSummary: "执行失败: 参数不合法：…",
 				Issues: []toolkit.ParamIssue{{Field: "proposals[1].change.limits.memory", Category: toolkit.IssueInvalidValue, Section: enricher.SectionChange, Value: "64MiB",
 					Detail: `写成 "64MiB"，不是 K8s 的数量写法；K8s 的写法是 64Mi`}}}}},

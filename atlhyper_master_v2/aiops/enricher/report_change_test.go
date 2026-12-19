@@ -17,7 +17,7 @@ func withChange(change string) string {
 
 // 改动不合格：各处一次列全、中文、带上交的值，常见写错给出 K8s 的写法（模型改一次就能交上）
 func TestReportTool_ChangeRejectionsListAllInChinese(t *testing.T) {
-	raw := withChange(`{"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "atlhyper-dev", "name": "plan-sandbox"},
+	raw := withChange(`{"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "shop-dev", "name": "plan-sandbox"},
 		"requests": {"cpu": "", "memory": "32 Mi"}, "limits": {"memory": "64MiB", "cpu": "0"}}`)
 	_, err := newReportTool(&reportBox{}, "", nil).Call(context.Background(), "c1", allowAll, []byte(raw))
 	issues := toolkit.Issues(err)

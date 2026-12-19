@@ -22,9 +22,9 @@ func TestPlanChange_ProblemsListsAll(t *testing.T) {
 		want   []string
 	}{
 		"名字带命名空间、没写容器、单位写成 MiB": {
-			PlanChange{Kind: ChangeSetResources, Target: PlanTarget{Kind: "Deployment", Namespace: "atlhyper-dev", Name: "atlhyper-dev/plan-sandbox"},
+			PlanChange{Kind: ChangeSetResources, Target: PlanTarget{Kind: "Deployment", Namespace: "shop-dev", Name: "shop-dev/plan-sandbox"},
 				Requests: map[string]string{"cpu": ""}, Limits: map[string]string{"memory": "64MiB"}},
-			[]string{"target.name:invalid_name:atlhyper-dev/plan-sandbox", "container:required:", "requests.cpu:invalid_quantity:", "limits.memory:invalid_quantity:64MiB"},
+			[]string{"target.name:invalid_name:shop-dev/plan-sandbox", "container:required:", "requests.cpu:invalid_quantity:", "limits.memory:invalid_quantity:64MiB"},
 		},
 		"对象类型大小写不对": {
 			PlanChange{Kind: ChangeSetResources, Target: PlanTarget{Kind: "deployment", Namespace: "ns", Name: "web"}, Container: "web", Limits: map[string]string{"memory": "64Mi"}},

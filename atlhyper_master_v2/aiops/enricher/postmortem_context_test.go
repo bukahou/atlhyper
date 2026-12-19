@@ -34,9 +34,9 @@ func (p staticPlans) List(context.Context, string, string) ([]*model.ActionPlan,
 }
 
 const (
-	sandboxOld = "atlhyper-dev/pod/plan-sandbox-b56f49589-4lhhm"
-	sandboxNew = "atlhyper-dev/pod/plan-sandbox-5ff8866974-8w5dz"
-	sandboxDep = "atlhyper-dev/deployment/plan-sandbox"
+	sandboxOld = "shop-dev/pod/plan-sandbox-b56f49589-4lhhm"
+	sandboxNew = "shop-dev/pod/plan-sandbox-5ff8866974-8w5dz"
+	sandboxDep = "shop-dev/deployment/plan-sandbox"
 )
 
 // 方案链路真跑后的一起事件：库里的根因是滚动出来的新 Pod（改版前的旧数据），时间线里有方案的三步
@@ -67,7 +67,7 @@ func sandboxIncident() *mockIncidentRepo {
 			row(3*time.Hour+3*time.Minute, aiops.TimelinePlanSucceeded, sandboxDep, `{"planId":"plan-1","change":"set_resources","code":"criteria_met"}`),
 		},
 		listed: []*database.AIOpsIncident{
-			{ID: "inc-2", ClusterID: "c1", State: "incident", RootCause: "atlhyper-dev/pod/plan-sandbox-sts-0", PeakRisk: 0.94, StartedAt: t0},
+			{ID: "inc-2", ClusterID: "c1", State: "incident", RootCause: "shop-dev/pod/plan-sandbox-sts-0", PeakRisk: 0.94, StartedAt: t0},
 		},
 	}
 }
@@ -76,7 +76,7 @@ func sandboxPlans() staticPlans {
 	return staticPlans{{
 		ID: "plan-1", IncidentID: "inc-1", Title: "把内存上限从 16Mi 调到 64Mi", Status: model.PlanSucceeded, ApprovedBy: "bukahou",
 		ApprovedAt: "2026-12-04T14:32:50Z", WatchSeconds: 600,
-		Change: model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "atlhyper-dev", Name: "plan-sandbox"},
+		Change: model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "shop-dev", Name: "plan-sandbox"},
 			Container: "web", Requests: map[string]string{"memory": "32Mi"}, Limits: map[string]string{"memory": "64Mi"}},
 		Steps: []model.PlanStep{
 			{At: "2026-12-04T14:32:50Z", Status: model.PlanExecuting, Actor: "bukahou"},
@@ -101,10 +101,10 @@ func TestDraftPostmortem_ContextReadableWithPlans(t *testing.T) {
 	for _, want := range []string{
 		"升级为事件中", "严重度升到 严重", "风险回落，进入恢复观察",
 		"bukahou 批准了方案", "执行完成，开始观察", "观察期满，达标，改动保留",
-		"Pod atlhyper-dev/plan-sandbox-b56f49589-4lhhm（角色：根因）",
+		"Pod shop-dev/plan-sandbox-b56f49589-4lhhm（角色：根因）",
 		"把内存上限从 16Mi 调到 64Mi", "请求内存改成 32Mi", "上限内存改成 64Mi", "2026-12-04T23:32:50+09:00 bukahou 批准",
 		"根因：内存上限 16Mi 不够（把握 88%）", "还不确定：定时占内存的命令像是故意的（启动 20 秒后每 30 秒执行一次）",
-		"Pod atlhyper-dev/plan-sandbox-sts-0", "进行中",
+		"Pod shop-dev/plan-sandbox-sts-0", "进行中",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("上下文里应有 %q", want)
@@ -112,7 +112,7 @@ func TestDraftPostmortem_ContextReadableWithPlans(t *testing.T) {
 	}
 	for _, bad := range []string{
 		"→ incident", "healthy", "critical", "(风险", `"confidence"`, `"statement"`, `"planId"`, "plan_approved", "set_resources",
-		"atlhyper-dev/pod/", "atlhyper-dev/deployment/", "| incident",
+		"shop-dev/pod/", "shop-dev/deployment/", "| incident",
 	} {
 		if strings.Contains(prompt, bad) {
 			t.Errorf("上下文里不该有 %q", bad)

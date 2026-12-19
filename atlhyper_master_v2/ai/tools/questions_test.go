@@ -139,7 +139,7 @@ func TestQuestion6_DiskFullSoonest(t *testing.T) {
 	if pathOf(got, "first", "key") != first.Key || pathOf(got, "first", "days") != first.Days {
 		t.Errorf("最先满的一项与容量页不同：%v", pathOf(got, "first"))
 	}
-	if pathOf(got, "items", 0, "key") != first.Key || pathOf(got, "items", 0, "subject") != "desk-zero" || pathOf(got, "items", 0, "dataDays") != float64(12) {
+	if pathOf(got, "items", 0, "key") != first.Key || pathOf(got, "items", 0, "subject") != "node-1" || pathOf(got, "items", 0, "dataDays") != float64(12) {
 		t.Errorf("最先满的排第一、写出依据：%v", pathOf(got, "items", 0))
 	}
 	if pathOf(got, "items", 2, "eta", "state") != "insufficient_data" {
@@ -151,7 +151,7 @@ func TestQuestion6_DiskFullSoonest(t *testing.T) {
 func TestQuestion8_TightestNode(t *testing.T) {
 	f := newQuestionFixture()
 	got := askTool(t, f, "query_nodes", `{}`, allowAll)
-	if pathOf(got, "nodes", 0, "name") != "archangel" || pathOf(got, "nodes", 0, "memoryPct") != f.nodes[0].Memory.UsagePct {
+	if pathOf(got, "nodes", 0, "name") != "node-4" || pathOf(got, "nodes", 0, "memoryPct") != f.nodes[0].Memory.UsagePct {
 		t.Errorf("内存用得最多的节点与基础设施页不同：%v", pathOf(got, "nodes", 0))
 	}
 	if pathOf(got, "nodes", 0, "primaryDisk", "usagePct") != f.nodes[0].Disks[0].UsagePct || pathOf(got, "nodes", 0, "cpuTempC") != f.nodes[0].Temperature.CPUTempC {

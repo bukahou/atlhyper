@@ -91,24 +91,24 @@ func newQuestionFixture() *questionFixture {
 		capacity: &model.CapacityForecastList{
 			ComputedAt: "2026-12-05T12:00:00Z", Params: model.DefaultCapacityParams(),
 			Items: []model.CapacityForecast{
-				{Key: "node_disk:desk-zero", Kind: model.CapacityKindNodeDisk, Subject: model.CapacitySubject{Name: "desk-zero"}, Mount: "/",
+				{Key: "node_disk:node-1", Kind: model.CapacityKindNodeDisk, Subject: model.CapacitySubject{Name: "node-1"}, Mount: "/",
 					NowPct: 52, FullPct: 90, WeeklyGrowthPct: f64(4.8), Days: 12, Eta: model.CapacityEta{State: model.CapacityEtaDays, Days: f64(55), Earliest: "2027-01-20", Latest: "2027-03-01"}},
 				{Key: "volume:shop/data", Kind: model.CapacityKindVolume, Subject: model.CapacitySubject{Namespace: "shop", Name: "data"},
 					NowPct: 30, FullPct: 100, WeeklyGrowthPct: f64(0), Days: 20, Eta: model.CapacityEta{State: model.CapacityEtaNever}},
-				{Key: "node_memory:desk-one", Kind: model.CapacityKindNodeMemory, Subject: model.CapacitySubject{Name: "desk-one"},
+				{Key: "node_memory:node-2", Kind: model.CapacityKindNodeMemory, Subject: model.CapacitySubject{Name: "node-2"},
 					NowPct: 40, FullPct: 100, Days: 3, Eta: model.CapacityEta{State: model.CapacityEtaInsufficient}},
 			},
-			Summary: model.CapacitySummary{First: &model.CapacityFirst{Key: "node_disk:desk-zero", Days: 55}},
+			Summary: model.CapacitySummary{First: &model.CapacityFirst{Key: "node_disk:node-1", Days: 55}},
 		},
 		nodes: []model.NodeMetricsView{
-			nodeView("archangel", 23, 46, 61, 58),
-			nodeView("desk-two", 30, 34, 40, 49),
+			nodeView("node-4", 23, 46, 61, 58),
+			nodeView("node-3", 30, 34, 40, 49),
 		},
 	}
 	// 概览来自 K8s 的节点用量（另一个出处，与基础设施页不同）
 	f.overview = &cluster.ClusterOverview{ClusterID: "c1",
-		Nodes:     cluster.OverviewNodes{Usage: []cluster.NodeUsage{{Node: "desk-two", MemUsage: 34.5}, {Node: "archangel", MemUsage: 31.5}}},
-		Workloads: cluster.OverviewWorkloads{PeakStats: &cluster.PeakStats{PeakMem: 34.5, PeakMemNode: "desk-two", HasData: true}}}
+		Nodes:     cluster.OverviewNodes{Usage: []cluster.NodeUsage{{Node: "node-3", MemUsage: 34.5}, {Node: "node-4", MemUsage: 31.5}}},
+		Workloads: cluster.OverviewWorkloads{PeakStats: &cluster.PeakStats{PeakMem: 34.5, PeakMemNode: "node-3", HasData: true}}}
 	ing := []slomodel.IngressSLO{
 		{ServiceKey: "shop/gateway", DisplayName: "shop.example.com", TotalRequests: 9352, SuccessRate: 93.86, ErrorRate: 6.14, P50Ms: 30, P90Ms: 90, P99Ms: 410},
 	}

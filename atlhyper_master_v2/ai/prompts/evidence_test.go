@@ -119,7 +119,7 @@ func TestIncidentEvidence_TimeZoneLine(t *testing.T) {
 
 // 写法规则也管对象与指标的写法：对象写「类型 名字」、不写实体键；指标、关系写叫法、不写代码名；交上去的各段文字一样
 func TestWritingRules_CoverEntityKeysAndCodeNames(t *testing.T) {
-	for _, want := range []string{"实体键", "_cluster/node/", "container_anomaly", "runs_on", "节点 desk-zero", "依据"} {
+	for _, want := range []string{"实体键", "_cluster/node/", "container_anomaly", "runs_on", "节点 node-1", "依据"} {
 		if !strings.Contains(WritingRules, want) {
 			t.Errorf("WritingRules 缺 %q", want)
 		}

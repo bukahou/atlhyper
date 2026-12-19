@@ -230,7 +230,7 @@ func TestPlans_Create(t *testing.T) {
 		h.Create(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans", strings.NewReader(body)))
 		return rec
 	}
-	rec := serve(`{"clusterId":"c1","change":{"kind":"scale","target":{"kind":"Deployment","namespace":"atlhyper-dev","name":"plan-sandbox"},"replicas":2}}`)
+	rec := serve(`{"clusterId":"c1","change":{"kind":"scale","target":{"kind":"Deployment","namespace":"shop-dev","name":"plan-sandbox"},"replicas":2}}`)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("建：%d %s", rec.Code, rec.Body)
 	}

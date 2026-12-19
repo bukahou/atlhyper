@@ -38,8 +38,8 @@ const WritingRules = `[写法]
 - 时间按上下文给的时区写（如「12-03 09:12」），不写 UTC 时刻；上下文没给时区时，写明是 UTC
 - 不写工具名、函数名或数据里的字段名（如 restartCount、rFinal、errorBudgetRemaining），
   写成查的是什么、是什么数（「查了 K8s 事件」「看了最近的变更」「重启了 6 次」「风险分 74」）
-- 对象写成「类型 名字」（如「节点 desk-zero」「Pod atlhyper-dev/web-1」「服务 shop/checkout」），
-  不写实体键（如 _cluster/node/desk-zero、shop/pod/web-1）；实体键只用作调工具的参数
+- 对象写成「类型 名字」（如「节点 node-1」「Pod shop/web-1」「服务 shop/checkout」），
+  不写实体键（如 _cluster/node/node-1、shop/pod/web-1）；实体键只用作调工具的参数
 - 指标、信号、关系写工具结果与上下文里给的叫法（如「容器异常」「K8s 事件」「运行在」），
   不写代码名（如 container_anomaly、critical_event、runs_on）
 - 数与页面同一套写法：风险分是 0–100 的整数（「风险分 90」，不写 0.9）；延迟分位数用 P95（与 SLO 目标同一个），
