@@ -4319,6 +4319,25 @@ export interface components {
             /** @description 最新快照里的节点数；还没有快照为 null */
             nodeCount: number | null;
             podCount: number | null;
+            /** @description 代理最近一次被接受的协议版本；主控这次启动后还没接受过为 null */
+            agentProtocolVersion: number | null;
+            /** @description 最近一次因协议版本被拒；没有、或之后又被接受了为 null */
+            agentProtocolRejection: components["schemas"]["AgentProtocolRejection"] | null;
+        };
+        AgentProtocolRejection: {
+            /**
+             * @description missing = 没带协议版本或读不懂；too_old = 低于主控接受的下限（要升级代理）；too_new = 高于主控自己的版本（要先升级主控）
+             * @enum {string}
+             */
+            code: "agent_protocol_missing" | "agent_protocol_too_old" | "agent_protocol_too_new";
+            /** @description 代理带的版本；没带或读不懂为 0 */
+            agentVersion: number;
+            /** @description 主控接受的下限 */
+            minVersion: number;
+            /** @description 主控自己的版本（接受的上限） */
+            masterVersion: number;
+            /** @description RFC 3339（UTC） */
+            at: string;
         };
         NotifyReceiverList: {
             message: string;

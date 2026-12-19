@@ -281,7 +281,9 @@ func (s *Scheduler) collectAndPushSnapshot() {
 	pushCtx, cancelPush := context.WithTimeout(s.ctx, s.config.SnapshotPushTimeout)
 	defer cancelPush()
 	if err := s.masterGw.PushSnapshot(pushCtx, snapshot); err != nil {
-		log.Error(masterFailureMessage("推送快照失败", err), "err", err)
+		if !gateway.IsProtocolRejection(err) { // 协议版本被拒由网关统一记、统一暂停
+			log.Error(masterFailureMessage("推送快照失败", err), "err", err)
+		}
 		return
 	}
 	s.lastPushOK.Store(time.Now().UnixNano())
@@ -346,8 +348,9 @@ func (s *Scheduler) runCommandLoop(topic string) {
 			if pollErr != nil {
 				failCount++
 				// 首次失败 + 之后每 30s 打一次 WARN，避免刷屏。
-				// 身份被拒也只记录并继续重试、不退出：令牌在 Master 侧补签或登记后即可自行恢复
-				if failCount == 1 || time.Since(lastWarnTime) >= 30*time.Second {
+				// 身份被拒也只记录并继续重试、不退出：令牌在 Master 侧补签或登记后即可自行恢复。
+				// 协议版本被拒由网关统一记、统一暂停
+				if !gateway.IsProtocolRejection(pollErr) && (failCount == 1 || time.Since(lastWarnTime) >= 30*time.Second) {
 					log.Warn(masterFailureMessage("拉取指令失败，等待重试", pollErr),
 						"topic", topic, "consecutiveFails", failCount, "err", pollErr)
 					lastWarnTime = time.Now()
@@ -429,14 +432,14 @@ func (s *Scheduler) pollAndExecuteCommands(topic string) (bool, error) {
 }
 
 // reportResult 回报指令结果：每次尝试有自己的超时，网络类失败按退避重试；
-// 身份被拒不重试（重试也不会好）。Master 按指令 ID 落结果，重复回报是幂等的
+// 身份或协议版本被拒不重试（重试也不会好）。Master 按指令 ID 落结果，重复回报是幂等的
 func (s *Scheduler) reportResult(result *command.Result) error {
 	backoff := s.reportBackoff
 	if backoff.Steps == 0 {
 		backoff = defaultReportBackoff
 	}
 	retriable := func(err error) bool {
-		return s.ctx.Err() == nil && !errors.Is(err, gateway.ErrMasterRejectedIdentity)
+		return s.ctx.Err() == nil && !errors.Is(err, gateway.ErrMasterRejectedIdentity) && !gateway.IsProtocolRejection(err)
 	}
 	return retry.OnError(backoff, retriable, func() error {
 		reportCtx, cancel := context.WithTimeout(s.ctx, durationOr(s.config.CommandReportTimeout, defaultCommandReportTimeout))
@@ -464,7 +467,7 @@ func (s *Scheduler) runHeartbeatLoop() {
 			return
 		case <-ticker.C:
 			ctx, cancel := context.WithTimeout(s.ctx, s.config.HeartbeatTimeout)
-			if err := s.masterGw.Heartbeat(ctx); err != nil {
+			if err := s.masterGw.Heartbeat(ctx); err != nil && !gateway.IsProtocolRejection(err) {
 				log.Warn(masterFailureMessage("心跳发送失败", err), "err", err)
 			}
 			cancel()

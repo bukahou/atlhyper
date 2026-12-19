@@ -703,6 +703,12 @@ export const uiJa: UiTranslations = {
     tokenLine: "接続トークン {prefix}… · {date} 発行",
     tokenNone: "接続トークンは未発行",
     agentNoToken: "Agent がトークンなしで報告しています。トークンを Agent に設定してください",
+    agentProtocol: "プロトコル v{version}",
+    protocolRejected: {
+      agent_protocol_too_old: "{time}、マスターが Agent の報告を拒否しました：プロトコルバージョン {agent} がマスターの受け付ける最低バージョン {min} より古いため、Agent を更新してください",
+      agent_protocol_too_new: "{time}、マスターが Agent の報告を拒否しました：プロトコルバージョン {agent} がマスター（{master}）より新しいため、先にマスターを更新してください",
+      agent_protocol_missing: "{time}、マスターが Agent の報告を拒否しました：プロトコルバージョンがないため、Agent を更新してください",
+    },
     rotate: "トークンを再発行",
     issue: "トークンを発行",
     editProfile: "メモを変更",

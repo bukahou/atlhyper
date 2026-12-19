@@ -16,6 +16,15 @@ export interface ClusterHandlers {
   onRemove: (c: ClusterRegistryItem) => void;
 }
 
+type Rejection = NonNullable<ClusterRegistryItem["agentProtocolRejection"]>;
+
+// 主控因协议版本拒收了这个集群的 Agent：按码取说法，版本与时刻由后端给
+function ProtocolRejected({ rejection: r, since }: { rejection: Rejection; since: (iso: string) => string }) {
+  const { t } = useI18n();
+  const text = fill(t.ui.clusters.protocolRejected[r.code], { time: since(r.at), agent: r.agentVersion, min: r.minVersion, master: r.masterVersion });
+  return <p className="sm t-warn">{text}</p>;
+}
+
 export function ClusterCards({ clusters, real, ...h }: { clusters: ClusterRegistryItem[]; real: boolean } & ClusterHandlers) {
   const { t } = useI18n();
   const c = t.ui.clusters;
@@ -43,7 +52,9 @@ export function ClusterCards({ clusters, real, ...h }: { clusters: ClusterRegist
             {cl.nodeCount !== null && cl.podCount !== null && <p className="sm num">{fill(t.ui.shell.clusterCounts, { nodes: cl.nodeCount, pods: cl.podCount })}</p>}
             <p className="sm mut2">
               {!cl.lastSeen ? c.agentNever : fill(cl.agentVersion ? c.agentReport : c.agentNoVersion, { version: cl.agentVersion, time: since(cl.lastSeen) })}
+              {cl.agentProtocolVersion !== null && ` · ${fill(c.agentProtocol, { version: cl.agentProtocolVersion })}`}
             </p>
+            {cl.agentProtocolRejection && <ProtocolRejected rejection={cl.agentProtocolRejection} since={since} />}
             {cl.registered ? (
               <p className="sm mut2">
                 <Icon name="key" /> {cl.tokenIssued ? fill(c.tokenLine, { prefix: cl.tokenPrefix, date: shortDateTime(cl.tokenIssuedAt, now) }) : c.tokenNone}

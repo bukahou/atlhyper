@@ -5,11 +5,13 @@ package query
 import (
 	"context"
 	"sort"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
 	agentmodel "AtlHyper/model_v3/agent"
+	"AtlHyper/model_v3/agentproto"
 )
 
 // ClusterRegistryReader 集群注册表的只读部分。
@@ -24,6 +26,12 @@ type ClusterRegistryReader interface {
 type ClusterAuthStatus interface {
 	// IsAuthenticated known 为假表示该集群还没上报过
 	IsAuthenticated(clusterID string) (authenticated, known bool)
+}
+
+// ClusterProtocolStatus 各集群代理最近一次的协议版本与因版本被拒的情况（由 Agent 入口记录）。
+// version 0 = 主控这次启动后还没接受过；rejected 为 nil = 没有被拒
+type ClusterProtocolStatus interface {
+	AgentProtocol(clusterID string) (version int, rejected *agentproto.Rejection, rejectedAt time.Time)
 }
 
 // ListClusterRegistry 列出集群管理页的全部行，按集群 ID 排序。
@@ -98,6 +106,9 @@ func (q *ClusterRegistryQuery) clusterRegistryItem(registered *database.Cluster,
 	if snap, err := q.store.GetSnapshot(clusterID); err == nil && snap != nil {
 		nodes, pods := len(snap.Nodes), len(snap.Pods)
 		item.NodeCount, item.PodCount = &nodes, &pods
+	}
+	if q.clusterProtocol != nil {
+		item.AgentProtocolVersion, item.AgentProtocolRejection = convert.AgentProtocol(q.clusterProtocol.AgentProtocol(clusterID))
 	}
 	return item
 }

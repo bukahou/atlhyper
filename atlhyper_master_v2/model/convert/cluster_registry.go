@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/agent"
+	"AtlHyper/model_v3/agentproto"
 )
 
 // ClusterRegistryItem 把一个集群的登记信息、在线状态与认证状态拼成集群管理页的一行。
@@ -38,6 +39,24 @@ func ClusterRegistryItem(registered *database.Cluster, presence *agent.AgentInfo
 		item.AgentVersion = presence.Version
 	}
 	return item
+}
+
+// AgentProtocol 代理的协议情况：version 0 表示主控这次启动后还没接受过（null）；rejected 为 nil 表示没有被拒（null）
+func AgentProtocol(version int, rejected *agentproto.Rejection, rejectedAt time.Time) (*int, *model.AgentProtocolRejection) {
+	var accepted *int
+	if version > 0 {
+		accepted = &version
+	}
+	if rejected == nil {
+		return accepted, nil
+	}
+	return accepted, &model.AgentProtocolRejection{
+		Code:          rejected.Code,
+		AgentVersion:  rejected.AgentVersion,
+		MinVersion:    rejected.MinVersion,
+		MasterVersion: rejected.MasterVersion,
+		At:            formatUTC(rejectedAt),
+	}
 }
 
 // clusterPresenceStatus 上报过的集群只有在线与离线两种；认不出的取值按离线，不冒充在线
