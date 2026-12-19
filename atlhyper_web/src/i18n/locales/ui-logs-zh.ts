@@ -15,6 +15,7 @@ export const logsZh = {
     title: "对照 · {service} 的 P95 延迟，和上面的日志是同一段时间",
     pick: "选一个服务，可以对照它的 P95 延迟",
     empty: "{service} 这段时间没有请求",
+    noTraces: "{service} 的链路里没有见过，没有延迟可对照",
     custom: "自定义时间段没有对照（只支持最近一段时间）",
   },
   facets: { levels: "级别", services: "服务", namespaces: "命名空间", none: "没有。" },

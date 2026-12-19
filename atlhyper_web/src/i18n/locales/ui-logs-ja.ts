@@ -17,6 +17,7 @@ export const logsJa: typeof logsZh = {
     title: "比較 · {service} の P95 レイテンシ（上のログと同じ時間帯）",
     pick: "サービスを選ぶと、その P95 レイテンシと比べられます",
     empty: "{service} はこの時間帯にリクエストがありません",
+    noTraces: "{service} はトレースに出てきていないため、比べられるレイテンシがありません",
     custom: "カスタム期間では比較できません（直近の期間のみ対応）",
   },
   facets: { levels: "レベル", services: "サービス", namespaces: "名前空間", none: "ありません。" },

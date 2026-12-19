@@ -103,6 +103,8 @@ type routeSpec struct {
 	audited bool
 	// 审计记录里的动作与对象名（规格的 AuditActionName / AuditResourceName 枚举与之核对，界面按它翻译）
 	auditAction, auditResource string
+	// agentQuery 处理时会经指令通道向 Agent 现查：另按调用者限频（agentQueryRatePerMinute）
+	agentQuery bool
 }
 
 // Sessions 网页登录的会话（auth/session.Manager 满足）：每个请求核对访问令牌；登录建会话，刷新、退出
@@ -114,6 +116,7 @@ type Sessions interface {
 // Router 路由管理器
 type Router struct {
 	specs          []routeSpec
+	agentLimit     func(http.Handler) http.Handler // 会向 Agent 现查的接口共用一个按调用者的额度（registerRoutes 里建）
 	mux            *http.ServeMux
 	service        service.Service
 	sessions       Sessions
@@ -257,6 +260,8 @@ func maxRequestBodyBytes() int64 {
 
 // registerRoutes 注册所有路由
 func (r *Router) registerRoutes() {
+	r.agentLimit = middleware.RateLimitByCaller(agentQueryRatePerMinute, config.GlobalConfig.Server.ClientIPHeader)
+
 	// 创建 Handlers — 顶层 (package handler)
 	clusterH := handler.NewClusterHandler(r.service)
 	eventH := handler.NewEventHandler(r.service)
@@ -389,17 +394,17 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/forecasts", capacityH.Forecasts)
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/forecasts/{key}", capacityH.ForecastDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/rightsizing", capacityH.Rightsizing)
-	r.route(mPost, pCapacityRefresh, "/api/v2/capacity/forecasts/{key}/refresh", capacityH.RefreshForecast)
+	r.agentRoute(mPost, pCapacityRefresh, "/api/v2/capacity/forecasts/{key}/refresh", capacityH.RefreshForecast)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", "create", "action_plan", capacityH.ProposePlan)
-	r.route(mGet, pMetricsRead, "/api/v2/node-metrics/{name}/history", nodeMetricsH.History)
+	r.agentRoute(mGet, pMetricsRead, "/api/v2/node-metrics/{name}/history", nodeMetricsH.History)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/freshness", observeH.Freshness)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/summary", observeH.MetricsSummary)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes", observeH.MetricsNodes)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}", observeH.MetricsNodeDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/hardware", observeH.MetricsHardware)
 	podSeriesH := handler.NewPodSeriesHandler(r.podMetrics)
-	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/pods/{namespace}/{name}/series", podSeriesH.Pod)
-	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/workloads/{namespace}/{kind}/{name}/series", podSeriesH.Workload)
+	r.agentRoute(mGet, pMetricsRead, "/api/v2/observe/metrics/pods/{namespace}/{name}/series", podSeriesH.Pod)
+	r.agentRoute(mGet, pMetricsRead, "/api/v2/observe/metrics/workloads/{namespace}/{kind}/{name}/series", podSeriesH.Workload)
 
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/v2", sloH.DomainsV2) // V2: 按真实域名
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/history", sloH.DomainHistory)
@@ -407,39 +412,39 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/latency", sloH.LatencyDistribution)
 
 	probesH := handler.NewProbesHandler(r.probes)
-	r.route(mGet, pSLORead, "/api/v2/probes", probesH.List)
+	r.agentRoute(mGet, pSLORead, "/api/v2/probes", probesH.List)
 	r.route(mGet, pSLORead, "/api/v2/probes/config", probesH.Config)
-	r.route(mGet, pSLORead, "/api/v2/probes/{host}/series", probesH.Series)
+	r.agentRoute(mGet, pSLORead, "/api/v2/probes/{host}/series", probesH.Series)
 	r.routeAudited(mPut, pSLOManage, "/api/v2/probes/config/{host}", "update", database.AuditResourceProbeTarget, probesH.SetConfig)
 
 	servicesH := handler.NewServicesHandler(r.service, observeH) // 顶栏选了别的时间窗时按窗口现查（与链路页同一套）
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services", handler.WithFromTo(servicesH.List))
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/map", handler.WithFromTo(servicesH.Map))
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services", handler.WithFromTo(servicesH.List))
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services/map", handler.WithFromTo(servicesH.Map))
 	// 配置页签给环境变量：字面值按 workload.env.read 裁剪（与资源抽屉同一个中间件）
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}", middleware.RedactEnvValues(middleware.PermWorkloadEnvRead, handler.WithFromTo(servicesH.Detail)))
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}", middleware.RedactEnvValues(middleware.PermWorkloadEnvRead, handler.WithFromTo(servicesH.Detail)))
 	// 服务详情图上的发布标记与前后对比（按时间窗现查服务统计，与上面同一条查询通道与缓存）
 	releasesH := handler.NewServiceReleasesHandler(releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: r.service, Changes: r.service, APM: observeH.APMQuerier()}))
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}/releases", handler.WithFromTo(releasesH.List))
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}/releases", handler.WithFromTo(releasesH.List))
 	// 接入体检：报了 / 缺了是约定名（0 级）；「收到了但不认识的名字」与链路属性同级（traces.read），在 handler 里裁剪
 	conformanceH := handler.NewConformanceHandler(r.service, r.conformanceRecheck)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}/conformance", conformanceH.Service)
-	r.route(mPost, pTracesRead, "/api/v2/observe/services/{namespace}/{name}/conformance/recheck", conformanceH.Recheck)
+	r.agentRoute(mPost, pTracesRead, "/api/v2/observe/services/{namespace}/{name}/conformance/recheck", conformanceH.Recheck)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/conformance", conformanceH.List)
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/{name}/series", observeH.APMServiceSeries)
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/overview", handler.WithFromTo(observeH.TracesOverview))
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/{name}/series", observeH.APMServiceSeries)
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/traces/overview", handler.WithFromTo(observeH.TracesOverview))
 	// AI 应用（S5）：汇总是聚合（0 级）；单次调用的步骤与 token 是链路内容（1 级）；提示词和回答要 genai.content.read 并记审计
-	r.route(mGet, pAPMSummaryRead, "/api/v2/genai/uses", observeH.GenAIUses)
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/genai/uses", observeH.GenAIUses)
 	// 服务的运行时（S2）：服务自己上报的运行时指标，聚合值（0 级）
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/runtime/{namespace}/{service}", observeH.ServiceRuntime)
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/runtime/{namespace}/{service}", observeH.ServiceRuntime)
 
 	r.route(mGet, pLogsStatsRead, "/api/v2/observe/logs/summary", observeH.LogsSummary)
-	r.route(mGet, pLogsStatsRead, "/api/v2/observe/logs/histogram", handler.WithFromTo(observeH.LogsHistogram))
+	r.agentRoute(mGet, pLogsStatsRead, "/api/v2/observe/logs/histogram", handler.WithFromTo(observeH.LogsHistogram))
 
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents", aiopsIncidentH.List)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/stats", aiopsIncidentH.Stats)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/overview", aiopsIncidentH.Overview)
-	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/chain", aiopsIncidentH.Chain)
-	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/evidence", aiopsIncidentH.Evidence)
+	r.agentRoute(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/chain", aiopsIncidentH.Chain)
+	r.agentRoute(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/evidence", aiopsIncidentH.Evidence)
 	r.route(mGet, middleware.Permission(model.InvestigationPermission), "/api/v2/aiops/incidents/{id}/investigation", aiopsIncidentH.Investigation)
 
 	// 方案（A1）：看要 aiops.read；批准、只要方案要 cluster.operate 并审计
@@ -469,14 +474,14 @@ func (r *Router) registerRoutes() {
 	// ================================================================
 	// 1 级：内容级数据
 	// ================================================================
-	r.route(mPost, pLogsRead, "/api/v2/observe/logs/query", observeH.LogsQuery) // 查询条件放请求体
+	r.agentRoute(mPost, pLogsRead, "/api/v2/observe/logs/query", observeH.LogsQuery) // 查询条件放请求体
 
-	r.route(mGet, pTracesRead, "/api/v2/genai/calls", observeH.GenAICalls)
-	r.route(mGet, pTracesRead, "/api/v2/genai/calls/{traceId}/{spanId}", observeH.GenAICall)
+	r.agentRoute(mGet, pTracesRead, "/api/v2/genai/calls", observeH.GenAICalls)
+	r.agentRoute(mGet, pTracesRead, "/api/v2/genai/calls/{traceId}/{spanId}", observeH.GenAICall)
 	r.routeAudited(mGet, pGenAIContent, "/api/v2/genai/calls/{traceId}/{spanId}/content", "read", "genai_content", observeH.GenAIContent)
-	r.route(mGet, pTracesRead, "/api/v2/observe/traces", handler.WithFromTo(observeH.TracesList))
-	r.route(mGet, pTracesRead, "/api/v2/observe/traces/{id}", observeH.TracesDetail)
-	r.route(mGet, pTracesRead, "/api/v2/observe/traces/correlations", handler.WithFromTo(observeH.TracesCorrelations)) // 返回属性值
+	r.agentRoute(mGet, pTracesRead, "/api/v2/observe/traces", handler.WithFromTo(observeH.TracesList))
+	r.agentRoute(mGet, pTracesRead, "/api/v2/observe/traces/{id}", observeH.TracesDetail)
+	r.agentRoute(mGet, pTracesRead, "/api/v2/observe/traces/correlations", handler.WithFromTo(observeH.TracesCorrelations)) // 返回属性值
 
 	r.route(mGet, pCommandsRead, "/api/v2/commands/{id}", commandH.GetStatus)
 
@@ -561,8 +566,8 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pNotifyManage, "/api/v2/notify/detectors", detectorsH.List)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/detectors/{key}", "update", database.AuditResourceDetector, detectorsH.Update)
 	errorGroupsH := handler.NewErrorGroupsHandler(r.errorGroups)
-	r.route(mGet, pAPMSummaryRead, "/api/v2/errors", errorGroupsH.List)
-	r.route(mGet, pAPMSummaryRead, "/api/v2/errors/{fingerprint}", errorGroupsH.Detail)
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/errors", errorGroupsH.List)
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/errors/{fingerprint}", errorGroupsH.Detail)
 	codeChangesH := handler.NewCodeChangesHandler(r.codeChanges)
 	r.route(mGet, pCodeRead, "/api/v2/code/changes", codeChangesH.Changes)
 	r.routeAudited(mPost, pIncidentManage, "/api/v2/errors/{fingerprint}/known", "update", "error_group", errorGroupsH.MarkKnown)
@@ -682,6 +687,17 @@ func (r *Router) openAuditedOnDemand(method, path, action, resource string, h ht
 // route 注册需要权限的路由
 func (r *Router) route(method string, p perm, path string, h http.HandlerFunc) {
 	r.handle(routeSpec{method: method, path: path, perm: p}, middleware.RequirePermission(p, h))
+}
+
+// agentQueryRatePerMinute 会向 Agent 现查的接口每个调用者（登录的人按用户、访客按地址）每分钟合计多少次。
+// Agent 一个话题一次只做一条，这些接口不论访客与否每一次都可能是一条新指令；
+// 一个页面一次取数约 10 个这类请求，按一两秒一个页面点也够用（全站按地址的上限见 RateLimitPerMinute）
+const agentQueryRatePerMinute = 240
+
+// agentRoute 注册需要权限、处理时会向 Agent 现查的路由：先按调用者限频，再查权限
+func (r *Router) agentRoute(method string, p perm, path string, h http.HandlerFunc) {
+	limited := r.agentLimit(middleware.RequirePermission(p, h))
+	r.handle(routeSpec{method: method, path: path, perm: p, agentQuery: true}, limited.ServeHTTP)
 }
 
 // routeAudited 注册需要权限且审计的路由

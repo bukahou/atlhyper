@@ -5,6 +5,7 @@ package memory
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -118,7 +119,15 @@ func (b *MemoryBus) EnqueueCommand(clusterID, topic string, cmd *command.Command
 		q.mu.Unlock()
 		return fmt.Errorf("%w: %s/%s 已有 %d 条", contract.ErrQueueFull, clusterID, topic, b.maxQueueLen)
 	}
-	q.commands = append(q.commands, cmd)
+	if command.IsTelemetryQuery(cmd.Action) {
+		if q.queuedQueries() >= contract.MaxQueuedQueries {
+			q.mu.Unlock()
+			return fmt.Errorf("%w: %s/%s 已排着 %d 条", contract.ErrQueryBacklogFull, clusterID, topic, contract.MaxQueuedQueries)
+		}
+		q.commands = append(q.commands, cmd)
+	} else {
+		q.insertAheadOfQueries(cmd)
+	}
 	q.lastActive = time.Now()
 	q.mu.Unlock()
 
@@ -141,6 +150,29 @@ func (b *MemoryBus) EnqueueCommand(clusterID, topic string, cmd *command.Command
 
 	log.Debug("指令已入队", "cmd", cmd.ID, "cluster", clusterID, "topic", topic)
 	return nil
+}
+
+// queuedQueries 排着的观测查询条数（调用方持有 q.mu）
+func (q *commandQueue) queuedQueries() int {
+	n := 0
+	for _, c := range q.commands {
+		if command.IsTelemetryQuery(c.Action) {
+			n++
+		}
+	}
+	return n
+}
+
+// insertAheadOfQueries 操作插在第一条排着的观测查询前面（操作之间仍先来先取；调用方持有 q.mu）
+func (q *commandQueue) insertAheadOfQueries(cmd *command.Command) {
+	at := len(q.commands)
+	for i, c := range q.commands {
+		if command.IsTelemetryQuery(c.Action) {
+			at = i
+			break
+		}
+	}
+	q.commands = slices.Insert(q.commands, at, cmd)
 }
 
 // WaitCommand 等待指定 topic 的指令（长轮询）
