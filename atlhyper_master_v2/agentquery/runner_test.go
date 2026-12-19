@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
+	"AtlHyper/common/logger/loggertest"
 	"AtlHyper/model_v3/command"
 )
 
@@ -79,6 +80,31 @@ func TestRun_Failures(t *testing.T) {
 	cmds.err, cmds.res = model.ErrClusterOffline, nil
 	if _, err := r.Run(context.Background(), "c1", command.ActionQueryMetrics, okQuery(), 0); !errors.Is(err, model.ErrClusterOffline) {
 		t.Errorf("指令错误原样往上：%v", err)
+	}
+}
+
+// Agent 的原始错误只写本地日志，⛔ 不交给导出（导出的日志进共用的存储）；对照：类别码照发，本地日志里有原始错误
+func TestRun_AgentRawErrorStaysLocal(t *testing.T) {
+	exported, local := loggertest.CaptureExport(t)
+	const raw = "agent raw error placeholder"
+	cmds := &fakeCommands{res: &command.Result{Success: false, CommandID: "cmd-1", Code: command.CodeTimeout, Error: raw}}
+	if _, err := NewAgentQueryRunner(cmds).Run(context.Background(), "cluster-a", command.ActionQueryMetrics, okQuery(), time.Minute); err == nil {
+		t.Fatal("Agent 失败应报错")
+	}
+	rec, ok := exported.Find("Agent 查询失败")
+	if !ok {
+		t.Fatal("失败应记一条日志")
+	}
+	for k, v := range rec.Attrs {
+		if strings.Contains(v, raw) {
+			t.Errorf("导出的 %s 带着原始错误：%q", k, v)
+		}
+	}
+	if rec.Attrs["code"] != command.CodeTimeout || rec.Attrs["cluster"] != "cluster-a" {
+		t.Errorf("类别码与集群照发：%v", rec.Attrs)
+	}
+	if !strings.Contains(local.String(), raw) {
+		t.Errorf("本地日志照写原始错误：%q", local.String())
 	}
 }
 

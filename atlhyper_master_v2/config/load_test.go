@@ -147,7 +147,8 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_MCP_PORT":          "8090", "MASTER_MCP_RATE_LIMIT_PER_MINUTE": "30", "MASTER_MCP_MAX_RESULT_CHARS": "5000",
 		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector.example.com:4317", "OTEL_SERVICE_NAME": "atlhyper-test",
 		"POD_NAMESPACE": "atlhyper-qa", "POD_NAME": "atlhyper-controller-0",
-		"MASTER_ENCRYPTION_PREVIOUS_KEYS": "old-key-placeholder-a, old-key-placeholder-b",
+		"MASTER_ENCRYPTION_PREVIOUS_KEYS":         "old-key-placeholder-a, old-key-placeholder-b",
+		"MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE": "0123456789abcdef",
 	}
 	for k, v := range env {
 		t.Setenv(k, v)
@@ -193,6 +194,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_AI_SEED_*":                           {c.AI.Seed, AISeed{Provider: "ollama", Name: "local", APIKey: "key-placeholder", Model: "m", BaseURL: "http://ollama.example.com"}},
 		"MASTER_MCP_*":                               {c.MCP, MCPConfig{Port: 8090, RateLimitPerMinute: 30, MaxResultChars: 5000}},
 		"MASTER_ENCRYPTION_PREVIOUS_KEYS":            {[]string(c.Encryption.PreviousKeys), []string{"old-key-placeholder-a", "old-key-placeholder-b"}},
+		"MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE":    {c.Encryption.DiscardUndecryptable, "0123456789abcdef"},
 		"GITHUB_APP_ID":                              {c.GitHub.AppID, int64(42)},
 		"GITHUB_APP_SLUG":                            {c.GitHub.AppSlug, "slug"},
 		"GITHUB_PRIVATE_KEY_PATH":                    {c.GitHub.PrivateKeyPath, "/k.pem"},

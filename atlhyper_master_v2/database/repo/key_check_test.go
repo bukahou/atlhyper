@@ -15,7 +15,7 @@ const keyCheckSettingKey = "encryption.key_check"
 
 func checkKey(t *testing.T, db *database.DB) (repo.KeyCheckResult, error) {
 	t.Helper()
-	return repo.CheckEncryptionKey(context.Background(), db, sqlite.NewDialect())
+	return repo.CheckEncryptionKey(context.Background(), db, sqlite.NewDialect(), repo.KeyCheckOptions{})
 }
 
 func mustCheckKey(t *testing.T, db *database.DB, want repo.KeyCheckOutcome) repo.KeyCheckResult {

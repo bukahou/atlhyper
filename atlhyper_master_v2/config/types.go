@@ -124,6 +124,9 @@ type TelemetryConfig struct {
 type EncryptionConfig struct {
 	Key          string  `env:"MASTER_ENCRYPTION_KEY,required,notEmpty"` // 当前加密密钥（凭证：无默认值，≥ 32 字节）
 	PreviousKeys CSVList `env:"MASTER_ENCRYPTION_PREVIOUS_KEYS"`         // 只用于解密的旧密钥（轮换加密密钥时用，逗号分隔）
+	// DiscardUndecryptable 密钥丢了时的显式放宽，平时不设：值是密钥与库不匹配时启动报错里给出的指纹，对上时清掉解不开的凭据
+	// （模型 API Key、发件设置、接收人配置）并用当前密钥重写校验值；对不上照旧启动失败。指纹只对那一次有效，留着也不会再清
+	DiscardUndecryptable string `env:"MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE"`
 }
 
 // AdminConfig 默认管理员配置

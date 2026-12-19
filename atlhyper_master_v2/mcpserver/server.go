@@ -220,7 +220,7 @@ func (s *Server) callHandler(tool *toolkit.Tool) mcp.ToolHandler {
 		res, call, reached, err := s.execute(ctx, tool, c, req.Params.Arguments)
 		if err != nil {
 			code, message := classifyFailure(err)
-			log.Warn("工具调用失败", "tool", tool.Name(), "caller", who.actor.Name, "cluster", call.ClusterID, "code", code, "err", err)
+			log.Warn("工具调用失败", "tool", tool.Name(), "user_id", who.actor.UserID, logger.KeyActor, who.actor.Name, "cluster", call.ClusterID, "code", code, "err", err)
 			if !reached {
 				// 没走到底座（参数不是对象、集群不对）：入口自己记这一行，与底座同一个构造函数
 				s.recordAudit(ctx, c, call, code, started)
@@ -274,7 +274,7 @@ func (s *Server) recordAudit(ctx context.Context, c toolbase.Caller, call toolba
 	entry := toolbase.AuditEntry(c, call, toolbase.AuditRecord{Code: failureCode, Status: auditStatus(failureCode), Started: started, Duration: time.Since(started)})
 	// 调用方断开不该让这一行丢掉
 	if err := s.cfg.Audit.Create(context.WithoutCancel(ctx), entry); err != nil {
-		log.Warn("写审计失败", "tool", call.Name, "caller", c.Actor.Name, "err", err)
+		log.Warn("写审计失败", "tool", call.Name, "user_id", c.Actor.UserID, logger.KeyActor, c.Actor.Name, "err", err)
 	}
 }
 

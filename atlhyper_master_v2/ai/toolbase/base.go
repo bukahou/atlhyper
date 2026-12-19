@@ -196,7 +196,7 @@ func viewAtOf(t *toolkit.ViewTarget) *model.AIToolViewAt {
 // writeAudit 写审计失败只记日志，不改变调用结果；调用方断开也要记下
 func (b *toolBase) writeAudit(ctx context.Context, c Caller, call Call, rec AuditRecord) {
 	if err := b.audit.Create(context.WithoutCancel(ctx), AuditEntry(c, call, rec)); err != nil {
-		log.Warn("写审计失败", "tool", call.Name, "channel", c.Channel, "actor", c.Actor.Name, "err", err)
+		log.Warn("写审计失败", "tool", call.Name, "channel", c.Channel, "user_id", c.Actor.UserID, logger.KeyActor, c.Actor.Name, "err", err)
 	}
 }
 

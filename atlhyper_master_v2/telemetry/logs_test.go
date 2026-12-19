@@ -229,3 +229,33 @@ func TestSetup_NoEndpointNoLogExport(t *testing.T) {
 		t.Fatalf("没配地址时不导出日志：%v %v %v", p, err, logger.Exporting())
 	}
 }
+
+// 经 OTLP 发出的日志不带只写本地的字段（登录名、用户的角色、Agent 的原始错误）：原始错误是 error 类型时也不补 exception.*；
+// 对照：用户编号、类别码照发，stdout 照写原来的字段
+func TestLogExport_LocalOnlyKeysNotExported(t *testing.T) {
+	exp, buf, _ := installForTest(t)
+	mod := logger.Module("Auth")
+	mod.Info("OIDC 登录成功", "user_id", 7, logger.KeyUsername, "user-a", logger.KeyUserRole, 3)
+	mod.Warn("Agent 查询失败", "code", "failed", logger.KeyAgentError, errors.New("agent raw error placeholder"))
+
+	got := exp.all()
+	if len(got) != 2 {
+		t.Fatalf("应发出 2 条，实际 %d", len(got))
+	}
+	login, failure := logAttrs(got[0]), logAttrs(got[1])
+	for _, a := range []map[string]string{login, failure} {
+		for _, k := range []string{logger.KeyUsername, logger.KeyUserRole, logger.KeyAgentError, string(semconv.ExceptionMessageKey), string(semconv.ExceptionTypeKey)} {
+			if v, ok := a[k]; ok {
+				t.Errorf("%s=%q 不该发出", k, v)
+			}
+		}
+	}
+	if login["user_id"] != "7" || failure["code"] != "failed" {
+		t.Errorf("用户编号与类别码照发：%v %v", login, failure)
+	}
+	for _, want := range []string{"username=user-a", "userRole=3", "agentError=\"agent raw error placeholder\""} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("stdout 应照写 %s：%q", want, buf.String())
+		}
+	}
+}

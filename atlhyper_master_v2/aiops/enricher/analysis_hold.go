@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/logger"
 )
 
 // IncidentDetailReader 事件详情，与事件页同一份（进行中、风险已回落在确认的带 Clearing，累计异常只算到回落）；aiops.Engine 满足
@@ -83,7 +84,7 @@ func (bt *backgroundTrigger) runDueAnalysis(evt triggerEvent) {
 	due := evt.due
 	evt.due = nil
 	if job, ok := bt.enricher.AnalysisStatus(evt.IncidentID); ok && job.RequestedBy != "" && !job.StartedAt.Before(due.opened) {
-		log.Info("等的期间人点过深度分析，到点不再自动做", "incident", evt.IncidentID, "by", job.RequestedBy)
+		log.Info("等的期间人点过深度分析，到点不再自动做", "incident", evt.IncidentID, logger.KeyActor, job.RequestedBy)
 		return
 	}
 	if bt.analysisAtDue(evt, due.req) && due.markRan {

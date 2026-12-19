@@ -6,9 +6,11 @@ import (
 	"testing"
 
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // withRecorder 全局 TracerProvider 换成记在内存里的（HTTPServer 用全局的）
@@ -88,5 +90,42 @@ func TestHTTPServer_SkipAndUnmatched(t *testing.T) {
 			names = append(names, s.Name())
 		}
 		t.Fatalf("心跳与健康检查不记；快照按模板；没匹配到的只按方法：%v", names)
+	}
+}
+
+// 收请求段不记客户端地址（对端、X-Forwarded-For）与 UA；对照：路由模板、方法、实际路径、状态码照记，段类型仍是 server。
+// 入口在装导出之前建好也一样（每次起段时取全局的 TracerProvider）
+func TestHTTPServer_NoClientIdentity(t *testing.T) {
+	const tmpl = "/api/v2/observe/services/{namespace}/{name}"
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+tmpl, Route(tmpl, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	h := HTTPServer(copyRequest(mux))
+	rec := withRecorder(t)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v2/observe/services/shop/gateway", nil)
+	req.RemoteAddr = "203.0.113.7:51234"
+	req.Header.Set("X-Forwarded-For", "203.0.113.8")
+	req.Header.Set("User-Agent", "client-placeholder/1.0")
+	h.ServeHTTP(httptest.NewRecorder(), req)
+
+	spans := rec.Ended()
+	if len(spans) != 1 {
+		t.Fatalf("一个请求一段，实际 %d 段", len(spans))
+	}
+	attrs := map[attribute.Key]string{}
+	for _, kv := range spans[0].Attributes() {
+		attrs[kv.Key] = kv.Value.Emit()
+	}
+	for _, k := range []attribute.Key{semconv.ClientAddressKey, semconv.NetworkPeerAddressKey, semconv.NetworkPeerPortKey, semconv.UserAgentOriginalKey} {
+		if v, ok := attrs[k]; ok {
+			t.Errorf("%s=%q 不该记", k, v)
+		}
+	}
+	if attrs[semconv.HTTPRouteKey] != tmpl || attrs[semconv.HTTPRequestMethodKey] != http.MethodGet ||
+		attrs[semconv.URLPathKey] != "/api/v2/observe/services/shop/gateway" || attrs[semconv.HTTPResponseStatusCodeKey] != "200" {
+		t.Errorf("形状属性照记：%v", attrs)
+	}
+	if spans[0].SpanKind() != trace.SpanKindServer {
+		t.Errorf("段类型 %v，want server", spans[0].SpanKind())
 	}
 }

@@ -44,11 +44,13 @@ func prepareStoredSecrets(cfg *config.AppConfig, db *database.DB, dialect databa
 	repo.Init(db, dialect)
 
 	// 先核对密钥与库是否匹配（不匹配启动失败）：重新加密之前做，免得把旧密钥时代的凭据改用错的密钥加密
-	keyCheck, err := repo.CheckEncryptionKey(context.Background(), db, dialect)
+	discard := cfg.Encryption.DiscardUndecryptable
+	keyCheck, err := repo.CheckEncryptionKey(context.Background(), db, dialect, repo.KeyCheckOptions{DiscardUndecryptable: discard})
 	if err != nil {
 		return fmt.Errorf("failed to verify encryption key: %w", err)
 	}
 	log.Info("加密密钥与库核对通过", "outcome", keyCheck.Outcome, "probedSecrets", keyCheck.Probed)
+	logKeyDiscard(keyCheck, discard != "")
 
 	// 用旧密钥加密的（及历史明文的）凭据改用当前密钥重新加密；之后再启动时各项都是 0
 	rekeyReport, err := repo.RekeyStoredSecrets(context.Background(), db, dialect)
@@ -63,4 +65,19 @@ func prepareStoredSecrets(cfg *config.AppConfig, db *database.DB, dialect databa
 		}
 	}
 	return nil
+}
+
+// logKeyDiscard 按 MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE 清掉了凭据时逐个存储写清各几条（⛔ 不写内容）；
+// 设着开关而这次核对通过、什么都没清时提醒去掉
+func logKeyDiscard(keyCheck repo.KeyCheckResult, discardSet bool) {
+	if keyCheck.Outcome != repo.KeyCheckDiscarded {
+		if discardSet {
+			log.Warn("设着 MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE，但这次密钥与库核对通过，什么都没清；可以去掉这个设置", "outcome", keyCheck.Outcome)
+		}
+		return
+	}
+	for _, storeName := range slices.Sorted(maps.Keys(keyCheck.Discarded)) {
+		log.Warn("按 MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE 清掉了解不开的凭据，请在界面上重新填写", "store", storeName, "count", keyCheck.Discarded[storeName])
+	}
+	log.Warn("已用当前密钥重写加密密钥校验值；MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE 可以去掉（它只对那一次有效，留着也不会再清）")
 }

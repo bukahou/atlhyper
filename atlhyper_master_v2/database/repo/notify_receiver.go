@@ -146,6 +146,10 @@ func encryptReceiverConfig(receiver *database.NotifyReceiver) (string, error) {
 
 // decryptReceiverConfig 解密并按类型填回 Slack / Email。错误信息不带密文与明文
 func decryptReceiverConfig(receiver *database.NotifyReceiver, encryptedConfig string) error {
+	if encryptedConfig == "" {
+		// 密钥丢了时按显式开关清空的（见 key_discard.go）：没有配置
+		return nil
+	}
 	if secretsKeyring == nil {
 		return database.ErrNotifyEncryptionUnavailable
 	}

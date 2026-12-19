@@ -91,7 +91,7 @@ func (r *Runner) Run(ctx context.Context, clusterID, action string, q command.Qu
 			if !command.IsKnownResultCode(code) {
 				code = command.CodeFailed
 			}
-			log.Warn("Agent 查询失败", "cluster", clusterID, "action", action, "command", res.CommandID, "code", code, "err", res.Error)
+			log.Warn("Agent 查询失败", "cluster", clusterID, "action", action, "command", res.CommandID, "code", code, logger.KeyAgentError, res.Error)
 			return nil, &AgentError{Code: code}
 		}
 		data := json.RawMessage(res.Output)

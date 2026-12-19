@@ -83,7 +83,7 @@ func initLogger(cfg Config) {
 
 	if export != nil {
 		floor := max(level, slog.LevelInfo)
-		handler = slog.NewMultiHandler(handler, &minLevelHandler{min: floor, next: export})
+		handler = slog.NewMultiHandler(handler, &minLevelHandler{min: floor, next: localOnlyFilter{next: export}})
 	}
 
 	defaultLogger = slog.New(handler)
@@ -110,7 +110,7 @@ func (h *minLevelHandler) WithGroup(name string) slog.Handler {
 }
 
 // SetExport 在 stdout 之外再加一个出口（如 OTLP），nil 去掉。stdout 照旧；
-// 出口只收 INFO 及以上、且不低于配置的级别（调试日志只留在 stdout）。
+// 出口只收 INFO 及以上、且不低于配置的级别（调试日志只留在 stdout），且不收只写本地的字段（见 localonly.go）。
 func SetExport(h slog.Handler) {
 	mu.Lock()
 	defer mu.Unlock()
