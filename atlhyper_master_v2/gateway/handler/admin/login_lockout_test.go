@@ -138,6 +138,13 @@ func TestNewUserProblem(t *testing.T) {
 		{"-ops", "placeholder-long-pass", "username", problemFormat},
 		{"ops", "short", "password", problemTooShort},
 		{"ops-wang-long-name", "ops-wang-long-name", "password", problemSameAsUsername},
+		// 长度按字符数（页面说「至少 12 个字符」）：8 个汉字 24 字节，仍不够 12 个字符
+		{"ops-wang", strings.Repeat("口", 8), "password", problemTooShort},
+		{"ops-wang", strings.Repeat("口", 12), "", ""},
+		{"ops-wang", strings.Repeat("a", passwordMaxLen), "", ""},
+		{"ops-wang", strings.Repeat("a", passwordMaxLen+1), "password", problemTooLong},
+		// 上限另受 bcrypt 只用前 72 字节所限：25 个汉字 75 字节
+		{"ops-wang", strings.Repeat("口", 25), "password", problemTooLong},
 	}
 	for _, c := range cases {
 		p := newUserProblem(c.username, c.password)
