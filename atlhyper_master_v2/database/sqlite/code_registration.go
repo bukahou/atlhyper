@@ -10,7 +10,9 @@ import (
 
 type codeRegistrationDialect struct{}
 
-func (d *Dialect) CodeRegistration() database.CodeRegistrationDialect { return &codeRegistrationDialect{} }
+func (d *Dialect) CodeRegistration() database.CodeRegistrationDialect {
+	return &codeRegistrationDialect{}
+}
 
 const codeRegistrationCols = `namespace, service, environment, repo, subdir, created_at, updated_at`
 

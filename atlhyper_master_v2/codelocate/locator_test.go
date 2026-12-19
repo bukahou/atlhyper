@@ -273,3 +273,25 @@ func mustOne(t *testing.T, l *Locator) model.ServiceCodeSource {
 	}
 	return got.Data[0]
 }
+
+type countingReadable struct{ calls int }
+
+func (c *countingReadable) Readability(context.Context, string) string {
+	c.calls++
+	return model.CodeReadableOK
+}
+
+// 接入体检用的那一份不问 GitHub；页面用的那一份每个仓库问一次
+func TestSourceFacts_NoGitHubCalls(t *testing.T) {
+	snap := svcSnap("shop", "checkout", "dev", "shop", nil, "ghcr.io/example-org/checkout:dev-1111111", digA)
+	images := mapImages{digA: {Status: imagemeta.StatusOK, Source: "https://github.com/example-org/shop", Revision: "1111111"}}
+	r := &countingReadable{}
+	l := NewCodeLocator(Deps{Snapshots: fakeSnaps{"cluster-a": snap}, Registrations: &memRegs{}, Images: images, Readability: r})
+	facts, err := l.SourceFacts(context.Background(), "cluster-a")
+	if err != nil || r.calls != 0 || facts.Data[0].Readable != model.CodeReadableUnknown || facts.Data[0].RepoBasis != "image" {
+		t.Errorf("不问 GitHub：%d 次 %+v %v", r.calls, facts, err)
+	}
+	if got, _ := l.Sources(context.Background(), "cluster-a"); r.calls != 1 || got.Data[0].Readable != model.CodeReadableOK {
+		t.Errorf("页面用的问一次：%d 次", r.calls)
+	}
+}

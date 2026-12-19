@@ -65,8 +65,19 @@ type Locator struct {
 // NewCodeLocator 创建
 func NewCodeLocator(d Deps) *Locator { return &Locator{d: d, now: time.Now} }
 
-// Sources 一个集群的服务的代码来源：见过的服务（每个环境一行）+ 只有登记的；缺来源的在前（none → partial → found），带汇总
+// Sources 一个集群的服务的代码来源：见过的服务（每个环境一行）+ 只有登记的；缺来源的在前（none → partial → found），带汇总。
+// 各仓库能不能读会问 GitHub（可见性有缓存）
 func (l *Locator) Sources(ctx context.Context, clusterID string) (*model.CodeSourceList, error) {
+	return l.sources(ctx, clusterID, true)
+}
+
+// SourceFacts 与 Sources 相同，只是不问 GitHub（readable 只给本地说得清的 no_repo / not_supported，其余为 unknown）：
+// 接入体检这类只看依据、0 级也能打开的地方用，⛔ 不让它们触发外部调用
+func (l *Locator) SourceFacts(ctx context.Context, clusterID string) (*model.CodeSourceList, error) {
+	return l.sources(ctx, clusterID, false)
+}
+
+func (l *Locator) sources(ctx context.Context, clusterID string, askGitHub bool) (*model.CodeSourceList, error) {
 	in, err := l.inputs(ctx, clusterID)
 	if err != nil {
 		return nil, err
@@ -75,7 +86,11 @@ func (l *Locator) Sources(ctx context.Context, clusterID string) (*model.CodeSou
 	for _, id := range in.ids {
 		rows = append(rows, l.compute(in, id).view)
 	}
-	l.fillReadable(ctx, rows)
+	if askGitHub {
+		l.fillReadable(ctx, rows)
+	} else {
+		fillLocalReadable(rows)
+	}
 	sort.SliceStable(rows, func(i, j int) bool { return stateRank[rows[i].State] < stateRank[rows[j].State] })
 	out := &model.CodeSourceList{Data: rows}
 	for _, r := range rows {
@@ -120,6 +135,20 @@ func (l *Locator) Source(ctx context.Context, clusterID, namespace, name, env st
 		out.History = l.historyOf(hist, c.platform)
 	}
 	return out, nil
+}
+
+// fillLocalReadable 不问 GitHub 时能说的：没有仓库、不在 GitHub；其余为 unknown
+func fillLocalReadable(rows []model.ServiceCodeSource) {
+	for i := range rows {
+		switch r := &rows[i]; {
+		case r.Repo == "" && r.RepoURL == "":
+			r.Readable = model.CodeReadableNoRepo
+		case r.Repo == "":
+			r.Readable = model.CodeReadableNotSupported
+		default:
+			r.Readable = model.CodeReadableUnknown
+		}
+	}
 }
 
 // fillReadable 每个仓库问一次能不能读（总时限 readabilityTimeout；超时的按 unknown）

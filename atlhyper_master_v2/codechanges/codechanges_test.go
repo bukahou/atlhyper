@@ -38,8 +38,8 @@ type fakeGitHub struct {
 	ranged     int
 	branches   []string // 按时间列时给的分支或提交
 	missingRef string   // 按这个提交列时回 404
-	fail       bool  // 比较与按时间列都失败
-	compareErr error // 只有比较失败
+	fail       bool     // 比较与按时间列都失败
+	compareErr error    // 只有比较失败
 }
 
 func (f *fakeGitHub) CompareCommits(_ context.Context, _, base, head string) (*github.CommitRange, error) {
@@ -81,7 +81,7 @@ func (f fakeScope) Check(context.Context, string) error {
 type regs []database.CodeRegistration
 
 func (r regs) List(context.Context) ([]database.CodeRegistration, error) { return r, nil }
-func (r regs) Upsert(context.Context, []database.CodeRegistration) error  { return nil }
+func (r regs) Upsert(context.Context, []database.CodeRegistration) error { return nil }
 func (r regs) Delete(context.Context, string, string, *string) (bool, error) {
 	return false, nil
 }

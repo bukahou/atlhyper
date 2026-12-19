@@ -17,9 +17,9 @@ func (c CodeLookup) of(s *apm.ServiceConformance) *model.ServiceCodeSource {
 	return c(s.Namespace, s.Name, s.Environment)
 }
 
-// CodeSourceLister 一个集群的服务的代码来源（codelocate.Locator 满足）
+// CodeSourceLister 一个集群的服务的代码来源，不问 GitHub（codelocate.Locator 满足）：体检只看依据，0 级也能打开，⛔ 不触发外部调用
 type CodeSourceLister interface {
-	Sources(ctx context.Context, clusterID string) (*model.CodeSourceList, error)
+	SourceFacts(ctx context.Context, clusterID string) (*model.CodeSourceList, error)
 }
 
 // LookupFrom 这个集群的代码来源按服务查；没接或读不到时为 nil（代码来源一项只按资源属性判）
@@ -27,7 +27,7 @@ func LookupFrom(ctx context.Context, src CodeSourceLister, clusterID string) Cod
 	if src == nil {
 		return nil
 	}
-	list, err := src.Sources(ctx, clusterID)
+	list, err := src.SourceFacts(ctx, clusterID)
 	if err != nil || list == nil {
 		return nil
 	}

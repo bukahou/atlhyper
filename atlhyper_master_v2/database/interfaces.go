@@ -71,7 +71,7 @@ type DB struct {
 	// CodeRegistrations 代码来源的人工登记；CodeLocate 镜像标注的缓存与工作负载的版本历史（接口定义见 interfaces_code_locate.go）
 	CodeRegistrations CodeRegistrationRepository
 	CodeLocate        CodeLocateRepository
-	ChangeEvents ChangeEventRepository // 接口定义见 interfaces_change.go
+	ChangeEvents      ChangeEventRepository // 接口定义见 interfaces_change.go
 	// NodeBoots 节点上次见到的开机编号与内核版本（接口定义见 interfaces_node_boot.go）
 	NodeBoots NodeBootRepository
 

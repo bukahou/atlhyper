@@ -176,4 +176,3 @@ func (l *Locator) differsFromDiscovered(in *inputs, r database.CodeRegistration)
 	}
 	return false
 }
-
