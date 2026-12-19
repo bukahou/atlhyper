@@ -719,6 +719,12 @@ export const uiZh = {
     tokenLine: "接入令牌 {prefix}… · {date} 签发",
     tokenNone: "还没签发接入令牌",
     agentNoToken: "Agent 上报时没带令牌：请把令牌配进 Agent",
+    agentProtocol: "协议 v{version}",
+    protocolRejected: {
+      agent_protocol_too_old: "{time}主控拒收了 Agent 的上报：协议版本 {agent} 低于主控接受的最低版本 {min}，请升级 Agent",
+      agent_protocol_too_new: "{time}主控拒收了 Agent 的上报：协议版本 {agent} 比主控（{master}）新，请先升级主控",
+      agent_protocol_missing: "{time}主控拒收了 Agent 的上报：没带协议版本，请升级 Agent",
+    },
     rotate: "换令牌",
     issue: "签发令牌",
     editProfile: "改备注",

@@ -142,6 +142,8 @@ func NewMaster() (*Master, error) {
 
 	// 各集群最近一次上报是否带了有效令牌：Agent 入口写，集群管理页读
 	agentAuthStatus := agentsdk.NewAuthStatusTracker()
+	// 各集群代理的协议版本与因版本被拒的情况：Agent 入口写，集群管理页读
+	agentProtocolStatus := agentsdk.NewProtocolStatusTracker(time.Now)
 
 	// 1. 初始化 Store (数据存储)
 	store := datahub.NewStore(datahub.Config{
@@ -388,6 +390,7 @@ func NewMaster() (*Master, error) {
 
 		ClusterRepo:       db.Cluster,
 		ClusterAuthStatus: agentAuthStatus,
+		ClusterProtocol:   agentProtocolStatus,
 
 		NotifyRepos: query.NotifyRepos{
 			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
@@ -448,6 +451,7 @@ func NewMaster() (*Master, error) {
 		AuthStatus:       agentAuthStatus,
 		MaxSnapshotBytes: agentEntry.maxSnapshotBytes,
 		ProbeTargets:     probeSvc,
+		ProtocolStatus:   agentProtocolStatus,
 	})
 	log.Info("AgentSDK 初始化完成",
 		"port", cfg.Server.AgentSDKPort,

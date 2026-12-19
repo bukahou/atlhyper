@@ -6,6 +6,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 )
 
 // UsualRanges 服务每项指标平时的范围（service.Query 满足；与服务详情的 ranges 同一份）
@@ -43,7 +44,7 @@ func (b *ReleaseBaselines) UsualAtRelease(ctx context.Context, clusterID, worklo
 	if !ok {
 		return out
 	}
-	for _, id := range snap.TracedIdentitiesOf(namespace, kind, name) { // 工作负载键里的是 K8s 命名空间；服务按 K8s 落点反查
+	for _, id := range serviceresolve.Of(snap).TracedIdentitiesOf(namespace, kind, name) { // 工作负载键里的是 K8s 命名空间；服务按 K8s 落点反查
 		var env *string // 反查认出了环境就按它取；认不准时按这一轮的环境（与以前一样）
 		if id.Env != "" {
 			env = &id.Env

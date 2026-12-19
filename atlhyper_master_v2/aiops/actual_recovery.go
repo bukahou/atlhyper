@@ -3,6 +3,7 @@ package aiops
 import (
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -37,7 +38,7 @@ func ObserveRecovery(subject string, snap *cluster.ClusterSnapshot, probeOK time
 			}
 		}
 	} else if kind, found := workloadOwnerKinds[subjectType]; found {
-		pods, _ = snap.PodsOwnedBy(ns, kind, name)
+		pods, _ = serviceresolve.Of(snap).PodsOwnedBy(ns, kind, name)
 	}
 	at, ok = lastReady(pods)
 	if !ok {

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -189,7 +190,7 @@ func nodeFree(snap *cluster.ClusterSnapshot) (map[string]request, bool) {
 
 // activePods 这个对象名下没结束的 Pod
 func activePods(snap *cluster.ClusterSnapshot, w *workload) []*cluster.Pod {
-	all, _ := snap.PodsOwnedBy(w.namespace, w.kind, w.name)
+	all, _ := serviceresolve.Of(snap).PodsOwnedBy(w.namespace, w.kind, w.name)
 	out := all[:0:0]
 	for _, p := range all {
 		if p.Status.Phase != "Succeeded" && p.Status.Phase != "Failed" {

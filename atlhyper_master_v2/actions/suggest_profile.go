@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -265,7 +266,7 @@ func shouldSuggest(in suggestInput) (suggestion, bool) {
 	if in.Snap == nil || in.Targets == nil || !in.Targets.Instrumented {
 		return suggestion{}, false
 	}
-	target := in.Snap.ResolveServiceEnv(in.Namespace, in.Service, in.Env)
+	target := serviceresolve.Of(in.Snap).ResolveServiceEnv(in.Namespace, in.Service, in.Env)
 	if target.Workload == "" || len(target.Pods) == 0 {
 		return suggestion{}, false
 	}
@@ -307,7 +308,7 @@ func shouldSuggest(in suggestInput) (suggestion, bool) {
 }
 
 // ownSource 事件的源头是不是这个服务自己：服务实体、它的工作负载或它名下的 Pod
-func ownSource(root, namespace, service string, target cluster.ServiceTarget) bool {
+func ownSource(root, namespace, service string, target serviceresolve.ServiceTarget) bool {
 	if root == "" {
 		return false
 	}

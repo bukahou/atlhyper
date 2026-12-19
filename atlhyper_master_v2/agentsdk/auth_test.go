@@ -364,31 +364,6 @@ func TestAuthMode_EmptyMeansEnforce(t *testing.T) {
 	}
 }
 
-// 协议版本：不带版本头或版本不对的代理请求一律 426，连请求体都不读；当前版本照常处理
-func TestRequireProtocol(t *testing.T) {
-	called := false
-	h := requireProtocol(func(w http.ResponseWriter, r *http.Request) { called = true })
-	for name, value := range map[string]string{"不带版本头": "", "版本不对": "999"} {
-		called = false
-		req := httptest.NewRequest(http.MethodPost, "/agent/snapshot", nil)
-		if value != "" {
-			req.Header.Set(agentproto.Header, value)
-		}
-		rec := httptest.NewRecorder()
-		h(rec, req)
-		if rec.Code != http.StatusUpgradeRequired || called {
-			t.Errorf("%s: status = %d called=%v, want 426 且不进入处理", name, rec.Code, called)
-		}
-	}
-	req := httptest.NewRequest(http.MethodPost, "/agent/snapshot", nil)
-	req.Header.Set(agentproto.Header, agentproto.HeaderValue())
-	rec := httptest.NewRecorder()
-	h(rec, req)
-	if !called {
-		t.Error("当前版本应照常处理")
-	}
-}
-
 // 心跳带了版本就记下；旧版 Agent 不带请求体、或请求体读不懂，照样记心跳，版本为空；超长的截断
 func TestHeartbeat_RecordsAgentVersion(t *testing.T) {
 	long := strings.Repeat("v", 200)

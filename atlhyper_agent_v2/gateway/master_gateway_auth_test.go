@@ -169,14 +169,14 @@ func TestMasterGateway_RejectionBodyIsTruncated(t *testing.T) {
 	}
 }
 
-// 每个发给主控的请求都带协议版本头（主控只接受当前版本）
+// 每个发给主控的请求都带协议版本头（当前版本）
 func TestNewRequest_CarriesProtocolVersion(t *testing.T) {
-	g := NewMasterGateway("http://master.example.com", "c1", "", time.Second).(*masterGateway)
+	g := NewMasterGateway("http://master.example.com", "c1", "", time.Second).(*protocolHoldGateway).inner.(*masterGateway)
 	req, err := g.newRequest(context.Background(), http.MethodPost, "/agent/heartbeat", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := req.Header.Get(agentproto.Header); !agentproto.Accepts(got) {
+	if got := req.Header.Get(agentproto.Header); got != agentproto.HeaderValue() {
 		t.Errorf("协议版本头 = %q, want %d", got, agentproto.Version)
 	}
 }

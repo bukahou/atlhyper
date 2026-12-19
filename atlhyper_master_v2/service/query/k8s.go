@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
@@ -106,7 +107,7 @@ func (q *K8sQuery) GetServices(ctx context.Context, clusterID string, namespace 
 // withBackends 补上每个 Service 后面的 Pod（Agent 没带 EndpointSlice 信息时按选择器从快照推出）；改的是副本，不动快照
 func withBackends(snap *cluster.ClusterSnapshot, services []cluster.Service) []cluster.Service {
 	for i := range services {
-		services[i].Backends = snap.SelectedBackends(&services[i])
+		services[i].Backends = serviceresolve.Of(snap).SelectedBackends(&services[i])
 	}
 	return services
 }

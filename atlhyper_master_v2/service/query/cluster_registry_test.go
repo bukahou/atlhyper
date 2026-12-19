@@ -2,11 +2,14 @@ package query
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	agentmodel "AtlHyper/model_v3/agent"
+	"AtlHyper/model_v3/agentproto"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -164,5 +167,50 @@ func TestGetClusterRegistryItem(t *testing.T) {
 				t.Errorf("\n got %+v\nwant %+v", got, c.want)
 			}
 		})
+	}
+}
+
+// fakeProtocolStatus 协议版本记录的假实现
+type fakeProtocolStatus map[string]struct {
+	version  int
+	rejected *agentproto.Rejection
+	at       time.Time
+}
+
+func (f fakeProtocolStatus) AgentProtocol(clusterID string) (int, *agentproto.Rejection, time.Time) {
+	state := f[clusterID]
+	return state.version, state.rejected, state.at
+}
+
+// 集群管理页的一行带上代理的协议版本与被拒情况：接受过的给版本；被拒的给码、双方版本与时刻；
+// 主控这次启动后没来过的两项都是 null（JSON 里写成 null，旧数据读出来的样子就是这两项为 null）
+func TestClusterRegistryItem_AgentProtocol(t *testing.T) {
+	rejectedAt := time.Date(2026, 11, 14, 10, 6, 0, 0, time.UTC)
+	registry := &fakeClusterRegistry{clusters: []*database.Cluster{{ClusterID: "cluster-a"}, {ClusterID: "cluster-b"}, {ClusterID: "cluster-c"}}}
+	q := NewQueryService(QueryServiceDeps{
+		Store:       &mockStoreForOverview{},
+		ClusterRepo: registry,
+		ClusterProtocol: fakeProtocolStatus{
+			"cluster-a": {version: 1},
+			"cluster-b": {version: 1, rejected: &agentproto.Rejection{Code: agentproto.CodeTooOld, AgentVersion: 1, MinVersion: 2, MasterVersion: 2}, at: rejectedAt},
+		},
+	})
+	items, err := q.ListClusterRegistry(context.Background())
+	if err != nil || len(items) != 3 {
+		t.Fatalf("items = %+v, err = %v", items, err)
+	}
+	if v := items[0].AgentProtocolVersion; v == nil || *v != 1 || items[0].AgentProtocolRejection != nil {
+		t.Errorf("cluster-a = %v %+v", v, items[0].AgentProtocolRejection)
+	}
+	want := model.AgentProtocolRejection{Code: agentproto.CodeTooOld, AgentVersion: 1, MinVersion: 2, MasterVersion: 2, At: "2026-11-14T10:06:00Z"}
+	if r := items[1].AgentProtocolRejection; r == nil || *r != want {
+		t.Errorf("cluster-b rejection = %+v, want %+v", r, want)
+	}
+	if items[2].AgentProtocolVersion != nil || items[2].AgentProtocolRejection != nil {
+		t.Errorf("cluster-c 应当两项都是 null：%+v", items[2])
+	}
+	raw, _ := json.Marshal(items[2])
+	if !strings.Contains(string(raw), `"agentProtocolVersion":null,"agentProtocolRejection":null`) {
+		t.Errorf("JSON = %s", raw)
 	}
 }

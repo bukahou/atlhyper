@@ -7,6 +7,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -98,10 +99,10 @@ func RootNamespace(rootCause string, snap *cluster.ClusterSnapshot) string {
 }
 
 // resolveService 按服务名对应规则认（env 为空 = 没报环境，不分环境认）
-func resolveService(snap *cluster.ClusterSnapshot, namespace, name, env string) cluster.ServiceTarget {
+func resolveService(snap *cluster.ClusterSnapshot, namespace, name, env string) serviceresolve.ServiceTarget {
 	var e *string
 	if env != "" {
 		e = &env
 	}
-	return snap.ResolveServiceEnv(namespace, name, e)
+	return serviceresolve.Of(snap).ResolveServiceEnv(namespace, name, e)
 }

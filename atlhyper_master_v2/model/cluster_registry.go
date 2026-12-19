@@ -35,6 +35,20 @@ type ClusterRegistryItem struct {
 	// NodeCount / PodCount 最新快照里的节点数与 Pod 数；还没有快照为 null
 	NodeCount *int `json:"nodeCount"`
 	PodCount  *int `json:"podCount"`
+
+	// AgentProtocolVersion 代理最近一次被接受的协议版本；主控这次启动后还没接受过为 null
+	AgentProtocolVersion *int `json:"agentProtocolVersion"`
+	// AgentProtocolRejection 最近一次因协议版本被拒；没有、或之后又被接受了为 null
+	AgentProtocolRejection *AgentProtocolRejection `json:"agentProtocolRejection"`
+}
+
+// AgentProtocolRejection 一次因协议版本被拒
+type AgentProtocolRejection struct {
+	Code          string `json:"code"`         // model_v3/agentproto 的 Code*：missing / too_old / too_new
+	AgentVersion  int    `json:"agentVersion"` // 代理带的版本；没带或读不懂为 0
+	MinVersion    int    `json:"minVersion"`   // 主控接受的下限
+	MasterVersion int    `json:"masterVersion"`
+	At            string `json:"at"` // RFC 3339（UTC）
 }
 
 // RegisterClusterRequest 登记集群

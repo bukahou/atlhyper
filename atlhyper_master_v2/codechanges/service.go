@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 )
@@ -228,8 +229,8 @@ func (s *Service) releases(ctx context.Context, q Query, workloads []string) ([]
 func workloadsOf(snap *cluster.ClusterSnapshot, namespace, service string) []string {
 	seen := map[string]bool{}
 	var keys []string
-	for _, p := range snap.ServicePods(namespace, service) {
-		kind, name := snap.PodWorkload(p.Summary.Namespace, p.Summary.Name)
+	for _, p := range serviceresolve.Of(snap).ServicePods(namespace, service) {
+		kind, name := serviceresolve.Of(snap).PodWorkload(p.Summary.Namespace, p.Summary.Name)
 		if name == "" {
 			continue
 		}

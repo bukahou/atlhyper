@@ -50,7 +50,7 @@ type ServiceRow struct {
 	P50Ms    float64 `json:"p50Ms"`
 	P95Ms    float64 `json:"p95Ms"`
 	P99Ms    float64 `json:"p99Ms"`
-	// Pods 服务的 Pod（按 ClusterSnapshot.ResolveServiceEnv 认，有环境时只看这个环境）；认不出时为 null
+	// Pods 服务的 Pod（按 serviceresolve.Resolver.ResolveServiceEnv 认，有环境时只看这个环境）；认不出时为 null
 	Pods *ServicePods `json:"pods"`
 	// K8s 服务对到的 K8s 对象（落点，与服务的命名空间是两回事）；没对上 K8s 对象时为 null
 	K8s    *ServiceK8sRef `json:"k8s"`
@@ -131,7 +131,7 @@ type ServiceDetailView struct {
 	Environments []ServiceEnvironment `json:"environments"`
 	// EnvironmentRequired 没指定环境而这个服务有几个环境：链路那几部分（统计、曲线、接口）不合在一起算、为空，页面先让人选环境
 	EnvironmentRequired bool `json:"environmentRequired"`
-	// Workload 服务的 Deployment / StatefulSet / DaemonSet（按 ClusterSnapshot.ResolveService 认，Name 是 K8s 里的名字）；认不出时为 null
+	// Workload 服务的 Deployment / StatefulSet / DaemonSet（按 serviceresolve.Resolver.ResolveService 认，Name 是 K8s 里的名字）；认不出时为 null
 	Workload *ServiceWorkload    `json:"workload"`
 	Series   ServiceDetailSeries `json:"series"`
 	// Operations 接口，按 P95 从慢到快

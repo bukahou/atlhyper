@@ -6,11 +6,12 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
 // ReposForService 仓库与服务的对应规则（代码改动与 AI 的「按服务找仓库」都调它）：服务命名空间 namespace 下与 service 对应的仓库，
-// 依次是登记名与 service 相同的、再是按服务名对应规则（ClusterSnapshot.ResolveServiceEnv）认到同一个工作负载的——
+// 依次是登记名与 service 相同的、再是按服务名对应规则（serviceresolve.Resolver.ResolveServiceEnv）认到同一个工作负载的——
 // 登记的链路名与问的 K8s 名、或反过来都对得上；按顺序去重。snap 为 nil 时只按名字。没有对上时为 nil。
 // env 是问的服务的环境（nil = 不分环境）：只看对这个环境算数的登记（RepoService.CoversEnv：不带环境的登记各环境都算），
 // 工作负载也按这个环境的服务认
@@ -56,7 +57,7 @@ func ReposForWorkload(rows []database.RepoService, snap *cluster.ClusterSnapshot
 
 // landingKey 服务按服务名对应规则认到的工作负载的实体键（落点的 K8s 命名空间/类型/名字）；认不出为空串
 func landingKey(snap *cluster.ClusterSnapshot, namespace, service string, env *string) string {
-	t := snap.ResolveServiceEnv(namespace, service, env)
+	t := serviceresolve.Of(snap).ResolveServiceEnv(namespace, service, env)
 	if t.Workload == "" {
 		return ""
 	}

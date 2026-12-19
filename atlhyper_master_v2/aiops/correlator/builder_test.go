@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -564,7 +565,7 @@ func TestBuildFromSnapshot_TracedServiceMappedToK8sServiceOneNode(t *testing.T) 
 			{Namespace: "shop", Name: "checkout-old", Workload: "checkout"},
 		}},
 	}
-	names := aiops.ServiceEntityNames(snap.TracedServiceNames())
+	names := aiops.ServiceEntityNames(serviceresolve.Of(snap).TracedServiceNames())
 	if names.IdentityOf("shop", "checkout").Name != "checkout-dev" {
 		t.Fatalf("前提：K8s Service 应并到 checkout-dev，实际 %v", names)
 	}

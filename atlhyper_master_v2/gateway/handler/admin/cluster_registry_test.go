@@ -103,11 +103,12 @@ func decodeBody(t *testing.T, rec *httptest.ResponseRecorder) map[string]json.Ra
 }
 
 func TestClusterRegistryList(t *testing.T) {
-	nodes, pods := 4, 170
+	nodes, pods, protocol := 4, 170, 1
 	svc := &stubClusterRegistrySvc{items: []model.ClusterRegistryItem{
 		{ClusterID: "c1", Name: "生产", Registered: true, TokenIssued: true, TokenPrefix: "atlk_Ab3",
 			TokenIssuedAt: "2026-11-14T10:00:00Z", Status: "online", LastSeen: "2026-11-14T10:05:00Z", Authenticated: true,
-			NodeCount: &nodes, PodCount: &pods},
+			NodeCount: &nodes, PodCount: &pods, AgentProtocolVersion: &protocol,
+			AgentProtocolRejection: &model.AgentProtocolRejection{Code: "agent_protocol_too_old", AgentVersion: 1, MinVersion: 2, MasterVersion: 2, At: "2026-11-14T10:06:00Z"}},
 		{ClusterID: "c2", Registered: true, Status: "never"},
 	}}
 	rec := httptest.NewRecorder()
@@ -118,9 +119,11 @@ func TestClusterRegistryList(t *testing.T) {
 	}
 	want := `{"message":"获取成功","data":[{"clusterId":"c1","name":"生产","description":"","registered":true,` +
 		`"tokenIssued":true,"tokenPrefix":"atlk_Ab3","tokenIssuedAt":"2026-11-14T10:00:00Z",` +
-		`"status":"online","lastSeen":"2026-11-14T10:05:00Z","agentVersion":"","authenticated":true,"nodeCount":4,"podCount":170},` +
+		`"status":"online","lastSeen":"2026-11-14T10:05:00Z","agentVersion":"","authenticated":true,"nodeCount":4,"podCount":170,` +
+		`"agentProtocolVersion":1,"agentProtocolRejection":{"code":"agent_protocol_too_old","agentVersion":1,"minVersion":2,"masterVersion":2,"at":"2026-11-14T10:06:00Z"}},` +
 		`{"clusterId":"c2","name":"","description":"","registered":true,"tokenIssued":false,"tokenPrefix":"","tokenIssuedAt":"",` +
-		`"status":"never","lastSeen":"","agentVersion":"","authenticated":false,"nodeCount":null,"podCount":null}],"total":2}`
+		`"status":"never","lastSeen":"","agentVersion":"","authenticated":false,"nodeCount":null,"podCount":null,` +
+		`"agentProtocolVersion":null,"agentProtocolRejection":null}],"total":2}`
 	assertSameJSON(t, rec.Body.String(), want)
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/admin/clusters", http.StatusOK, rec.Body.Bytes())
 }
@@ -171,7 +174,7 @@ func TestClusterRegistryRegister_ReturnsTheNewRow(t *testing.T) {
 		t.Fatalf("交给 service 的请求不对: %+v", svc.registered)
 	}
 	want := `{"message":"已登记","data":{"clusterId":"c1","name":"生产","description":"东京","registered":true,` +
-		`"tokenIssued":false,"tokenPrefix":"","tokenIssuedAt":"","status":"never","lastSeen":"","agentVersion":"","authenticated":false,"nodeCount":null,"podCount":null}}`
+		`"tokenIssued":false,"tokenPrefix":"","tokenIssuedAt":"","status":"never","lastSeen":"","agentVersion":"","authenticated":false,"nodeCount":null,"podCount":null,"agentProtocolVersion":null,"agentProtocolRejection":null}}`
 	assertSameJSON(t, rec.Body.String(), want)
 }
 

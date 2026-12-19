@@ -1,5 +1,5 @@
 // Package serviceworkload 链路里的服务名 → 采集器给它标的 Deployment，由 Master 记下并存进库：Deployment 还在就一直记着。
-// Agent 只带最近 7 天见过的；服务更久没请求时，服务名对应规则（cluster.ClusterSnapshot.ResolveService / TracedName）
+// Agent 只带最近 7 天见过的；服务更久没请求时，服务名对应规则（serviceresolve.Resolver.ResolveService / TracedName）
 // 靠这里记下的照样认得出它的工作负载，AIOps 引擎里它的实体键因此不变。
 // 快照进 DataHub 之前补进 OTel.ServiceWorkloads，引擎与读快照的各处看到的是同一份对应
 package serviceworkload

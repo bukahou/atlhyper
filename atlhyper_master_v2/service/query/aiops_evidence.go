@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service/query/chain"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	logmodel "AtlHyper/model_v3/log"
@@ -174,7 +175,7 @@ func (q *AIOpsQuery) moreEvidence(ctx context.Context, ev *model.LaneEvidence, c
 // 没带时用反查认出的环境；都没有时不分环境（与以前一样）。快照读不到、反查不到时原样
 func tracedScope(snap *cluster.ClusterSnapshot, namespace, name, env string) (string, apm.ServiceScope) {
 	if snap != nil {
-		if id, ok := snap.TracedIdentityOf(namespace, name); ok {
+		if id, ok := serviceresolve.Of(snap).TracedIdentityOf(namespace, name); ok {
 			namespace, name = id.Namespace, id.Name
 			if env == "" {
 				env = id.Env
@@ -295,7 +296,7 @@ func (q *AIOpsQuery) podMemoryEvidence(ctx context.Context, c *model.IncidentCha
 	var item *model.RightsizingItem
 	var itemErr error
 	if q.evidence.Rightsizing != nil && snap != nil {
-		if kind, name := snap.PodWorkload(lane.Entity.Namespace, lane.Entity.Name); name != "" {
+		if kind, name := serviceresolve.Of(snap).PodWorkload(lane.Entity.Namespace, lane.Entity.Name); name != "" {
 			var rs *model.CapacityRightsizing
 			if rs, itemErr = q.evidence.Rightsizing.Rightsizing(ctx, clusterID); itemErr == nil && rs != nil {
 				for i := range rs.Items {

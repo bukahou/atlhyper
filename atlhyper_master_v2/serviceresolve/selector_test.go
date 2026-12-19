@@ -1,9 +1,11 @@
-package cluster
+package serviceresolve
 
 import (
 	"testing"
 
 	k8slabels "k8s.io/apimachinery/pkg/labels"
+
+	"AtlHyper/model_v3/cluster"
 )
 
 // 选择器的取值与 K8s 一致：每一项要求 Pod 带这个键且值相等（值为空串也要有这个键）；空选择器不选任何 Pod
@@ -28,11 +30,11 @@ var selectorCases = []struct {
 func TestPodsSelectedBy_SelectorSemantics(t *testing.T) {
 	for _, c := range selectorCases {
 		t.Run(c.name, func(t *testing.T) {
-			snap := &ClusterSnapshot{Pods: []Pod{
-				{Summary: PodSummary{Namespace: "shop", Name: "checkout-1"}, Labels: c.labels},
-				{Summary: PodSummary{Namespace: "other", Name: "checkout-1"}, Labels: c.labels},
+			snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{
+				{Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-1"}, Labels: c.labels},
+				{Summary: cluster.PodSummary{Namespace: "other", Name: "checkout-1"}, Labels: c.labels},
 			}}
-			got := snap.PodsSelectedBy("shop", c.selector)
+			got := Of(snap).PodsSelectedBy("shop", c.selector)
 			if (len(got) == 1) != c.want || len(got) > 1 {
 				t.Fatalf("selected %d pods, want match=%v", len(got), c.want)
 			}
@@ -50,8 +52,8 @@ func TestPodsSelectedBy_AgreesWithKubernetesMatcher(t *testing.T) {
 		if want != c.want {
 			t.Fatalf("%s: case expectation %v disagrees with kubernetes matcher %v", c.name, c.want, want)
 		}
-		snap := &ClusterSnapshot{Pods: []Pod{{Summary: PodSummary{Namespace: "shop", Name: "p"}, Labels: c.labels}}}
-		if got := len(snap.PodsSelectedBy("shop", c.selector)) == 1; got != want {
+		snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "p"}, Labels: c.labels}}}
+		if got := len(Of(snap).PodsSelectedBy("shop", c.selector)) == 1; got != want {
 			t.Errorf("%s: selected=%v, kubernetes matcher=%v", c.name, got, want)
 		}
 	}

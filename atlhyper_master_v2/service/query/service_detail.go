@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/atlhyper_master_v2/service/query/sloview"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -41,7 +42,7 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 	}
 	out := serviceDetail(snap, clusterID, namespace, name, risk, env)
 	if out != nil {
-		out.EntryHosts = entryHostsOf(snap, snap.BackendKeysOf(namespace, name))
+		out.EntryHosts = entryHostsOf(snap, serviceresolve.Of(snap).BackendKeysOf(namespace, name))
 	}
 	if out != nil && q.aiopsEngine != nil {
 		baseline := q.aiopsEngine.GetBaseline(clusterID, entityKey)
@@ -53,7 +54,7 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 		if err != nil {
 			return nil, fmt.Errorf("读 SLO 目标: %w", err)
 		}
-		if host, ms, ok := sloview.ServiceLatencyTarget(snap.EntryRoutes(), targets, snap.BackendKeysOf(namespace, name)...); ok {
+		if host, ms, ok := sloview.ServiceLatencyTarget(snap.EntryRoutes(), targets, serviceresolve.Of(snap).BackendKeysOf(namespace, name)...); ok {
 			out.LatencyTarget = &model.ServiceLatencyTarget{Host: host, P95Ms: ms}
 		}
 	}
@@ -86,7 +87,7 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 		}
 	}
 	// 所选时段里没有请求的链路名：最近 7 天见过就照样打开（没有链路数据的样子），运行时、剖析页签才有地方显示
-	if a == nil && (svc == nil || !isK8sService(svc)) && !snap.SeenInTraces(ns, name) {
+	if a == nil && (svc == nil || !isK8sService(svc)) && !serviceresolve.Of(snap).SeenInTraces(ns, name) {
 		return nil
 	}
 	var ts *cluster.APMServiceTimeSeries
@@ -94,11 +95,11 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 		ts = detailSeriesOf(otel.APMTimeSeries, ns, name, pick.env)
 	}
 	// K8s 对象按这个环境的落点认（要先选环境时不分环境）
-	var target cluster.ServiceTarget
+	var target serviceresolve.ServiceTarget
 	if pick.required {
-		target = snap.ResolveService(ns, name)
+		target = serviceresolve.Of(snap).ResolveService(ns, name)
 	} else {
-		target = snap.ResolveServiceEnv(ns, name, &pick.env)
+		target = serviceresolve.Of(snap).ResolveServiceEnv(ns, name, &pick.env)
 	}
 	row := serviceRow(ns, name, a, ts, servicePods(target.Pods), risk)
 	row.Environment = pick.env
@@ -261,9 +262,9 @@ func serviceCallOf(e callgraph.Edge, namespace, name, kind string) model.Service
 	return c
 }
 
-// serviceWorkload 服务的工作负载（按 ClusterSnapshot.ResolveService 认，链路名与 K8s 名不同也对得上），
+// serviceWorkload 服务的工作负载（按 serviceresolve.Resolver.ResolveService 认，链路名与 K8s 名不同也对得上），
 // 以及它名下对象的名字（取事件用：自己、ReplicaSet、Pod）；认不出时都为 nil
-func serviceWorkload(snap *cluster.ClusterSnapshot, target cluster.ServiceTarget) (*model.ServiceWorkload, map[string]bool) {
+func serviceWorkload(snap *cluster.ClusterSnapshot, target serviceresolve.ServiceTarget) (*model.ServiceWorkload, map[string]bool) {
 	ns := target.K8sNamespace // 工作负载在落点的 K8s 命名空间里
 	k8sKind, name := target.Kind, target.Workload
 	var kind string
@@ -335,7 +336,7 @@ func serviceWorkload(snap *cluster.ClusterSnapshot, target cluster.ServiceTarget
 	sort.Strings(wl.ConfigMaps)
 
 	refs := map[string]bool{k8sKind + "/" + name: true}
-	pods, replicaSets := snap.PodsOwnedBy(ns, k8sKind, name)
+	pods, replicaSets := serviceresolve.Of(snap).PodsOwnedBy(ns, k8sKind, name)
 	for _, rs := range replicaSets {
 		refs["ReplicaSet/"+rs] = true
 	}

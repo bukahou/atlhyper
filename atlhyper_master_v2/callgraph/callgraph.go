@@ -1,5 +1,5 @@
 // Package callgraph 服务之间的一条调用边只在这里合成：调用方记的出站段（Agent 的 Topology.CallerEdges）为准，
-// 对端按快照解析成服务（cluster.ClusterSnapshot.ResolvePeer）；被调方自己记的（父段 JOIN 子段的边）另带一份作对照，
+// 对端按快照解析成服务（serviceresolve.Resolver.ResolvePeer）；被调方自己记的（父段 JOIN 子段的边）另带一份作对照，
 // 两边对不上时给说法码。旧版 Agent 没有调用一侧的聚合时退回被调方的数并标依据。
 // 服务详情的「它调用谁 / 谁调用它」、依赖图、AIOps 的依赖图、故障链的依赖行都读这一处
 package callgraph
@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -120,7 +121,7 @@ func Build(snap *cluster.ClusterSnapshot, topo *apm.Topology) *Graph {
 			if j, ok := joins[[2]string{e.Source, e.Target}]; ok {
 				e.Callee = &CalleeRecord{Calls: j.CallCount, ErrorRate: j.ErrorRate, P95Ms: j.P95Ms}
 				delete(joins, [2]string{e.Source, e.Target})
-			} else if snap != nil && snap.SeenInTraces(e.TargetNamespace, e.TargetName) {
+			} else if snap != nil && serviceresolve.Of(snap).SeenInTraces(e.TargetNamespace, e.TargetName) {
 				e.Callee = &CalleeRecord{}
 			}
 			e.Mismatch = MismatchOf(e.Calls, c.errors, e.Callee)
@@ -208,11 +209,11 @@ func (c *callerAgg) edge() Edge {
 }
 
 // PeerCallerOf 调用一侧的一组是谁发的：callerK8s 为 false（旧版 Agent 没带调用方的 K8s 命名空间）时按服务命名空间算，与以前一样
-func PeerCallerOf(namespace, k8sNamespace string, callerK8s bool) cluster.PeerCaller {
+func PeerCallerOf(namespace, k8sNamespace string, callerK8s bool) serviceresolve.PeerCaller {
 	if !callerK8s {
 		k8sNamespace = namespace
 	}
-	return cluster.PeerCaller{Namespace: namespace, K8sNamespace: k8sNamespace}
+	return serviceresolve.PeerCaller{Namespace: namespace, K8sNamespace: k8sNamespace}
 }
 
 // mergeCallerEdges 各组的对端解析成服务后按（调用方、被调方）合并；认不出的计进 unresolved（次数、失败），
@@ -223,10 +224,10 @@ func mergeCallerEdges(snap *cluster.ClusterSnapshot, rows []apm.CallerEdge, call
 	peers := map[string]map[string]bool{}
 	for _, r := range rows {
 		src := apm.ServiceNodeID(r.Namespace, r.Service, r.Environment)
-		var peer cluster.PeerTarget
+		var peer serviceresolve.PeerTarget
 		ok := false
 		if snap != nil {
-			peer, ok = snap.ResolvePeer(PeerCallerOf(r.Namespace, r.K8sNamespace, callerK8s), r.PeerService, r.PeerHost)
+			peer, ok = serviceresolve.Of(snap).ResolvePeer(PeerCallerOf(r.Namespace, r.K8sNamespace, callerK8s), r.PeerService, r.PeerHost)
 		}
 		if !ok {
 			u := unresolved[src]
@@ -283,7 +284,7 @@ func Series(snap *cluster.ClusterSnapshot, s *apm.EdgeSeries) []apm.EdgeTimeSeri
 	var order [][2]string
 	if s.CallerSide && snap != nil {
 		for _, c := range s.Callers {
-			peer, ok := snap.ResolvePeer(PeerCallerOf(c.Namespace, c.K8sNamespace, s.CallerK8s), c.PeerService, c.PeerHost)
+			peer, ok := serviceresolve.Of(snap).ResolvePeer(PeerCallerOf(c.Namespace, c.K8sNamespace, s.CallerK8s), c.PeerService, c.PeerHost)
 			if !ok || (peer.Namespace == c.Namespace && peer.Name == c.Service && (peer.Env == "" || peer.Env == c.Environment)) {
 				continue
 			}

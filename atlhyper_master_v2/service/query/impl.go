@@ -217,11 +217,12 @@ type ClusterRegistryQuery struct {
 	store             datahub.Store
 	clusterRepo       ClusterRegistryReader
 	clusterAuthStatus ClusterAuthStatus
+	clusterProtocol   ClusterProtocolStatus
 }
 
 // NewClusterRegistryQuery 创建 ClusterRegistryQuery
-func NewClusterRegistryQuery(store datahub.Store, clusterRepo ClusterRegistryReader, clusterAuthStatus ClusterAuthStatus) *ClusterRegistryQuery {
-	return &ClusterRegistryQuery{store: store, clusterRepo: clusterRepo, clusterAuthStatus: clusterAuthStatus}
+func NewClusterRegistryQuery(store datahub.Store, clusterRepo ClusterRegistryReader, clusterAuthStatus ClusterAuthStatus, clusterProtocol ClusterProtocolStatus) *ClusterRegistryQuery {
+	return &ClusterRegistryQuery{store: store, clusterRepo: clusterRepo, clusterAuthStatus: clusterAuthStatus, clusterProtocol: clusterProtocol}
 }
 
 // NotifyQuery 通知设置页查询：策略、发件设置、告警、送达记录、接收人、路由规则、静默（满足 service.QueryNotify）
@@ -288,6 +289,7 @@ type QueryServiceDeps struct {
 
 	ClusterRepo       ClusterRegistryReader // 必需（集群管理页）
 	ClusterAuthStatus ClusterAuthStatus     // 可选，nil = 认证状态一律显示为未认证
+	ClusterProtocol   ClusterProtocolStatus // 可选，nil = 协议版本一律显示为不知道
 
 	NotifyRepos NotifyRepos // 必需（通知设置页）
 
@@ -329,7 +331,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 			deps.AdminRepos.AIProvider, deps.AdminRepos.AIModel, deps.AdminRepos.AIBudget),
 		GitHubQuery:          NewGitHubQuery(deps.GitHubRepos),
 		UserQuery:            NewUserQuery(deps.UserRepo, deps.IdentityRepo),
-		ClusterRegistryQuery: NewClusterRegistryQuery(deps.Store, deps.ClusterRepo, deps.ClusterAuthStatus),
+		ClusterRegistryQuery: NewClusterRegistryQuery(deps.Store, deps.ClusterRepo, deps.ClusterAuthStatus, deps.ClusterProtocol),
 		NotifyQuery:          NewNotifyQuery(deps.NotifyRepos, nil),
 		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
 	}

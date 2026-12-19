@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -227,14 +228,14 @@ func (s *Service) matcher(ctx context.Context, clusterID string) incidentMatcher
 }
 
 // incidentOf 一种错误属于哪起进行中的事件：先认出错的服务自己；再认对端（调用别人那一段出错、不是调用方的问题时，
-// 对端按调用边同一个函数 ClusterSnapshot.ResolvePeer 解析成服务）；再认「这个服务是某起事件的被连带对象」。都没有为空串
+// 对端按调用边同一个函数 serviceresolve.Resolver.ResolvePeer 解析成服务）；再认「这个服务是某起事件的被连带对象」。都没有为空串
 func (m incidentMatcher) incidentOf(g *apm.ErrorGroupStat) string {
 	if id := incidentFor(m.snap, m.active, g.Namespace, g.Service, g.Environment); id != "" {
 		return id
 	}
 	if g.Peer != "" && g.Class != apm.ErrorClassClient && m.snap != nil {
 		// 错误分组还不带调用方的 K8s 命名空间：短主机名按服务命名空间认（与以前一样）
-		if peer, ok := m.snap.ResolvePeer(cluster.PeerCaller{Namespace: g.Namespace, K8sNamespace: g.Namespace}, g.Peer, g.Peer); ok {
+		if peer, ok := serviceresolve.Of(m.snap).ResolvePeer(serviceresolve.PeerCaller{Namespace: g.Namespace, K8sNamespace: g.Namespace}, g.Peer, g.Peer); ok {
 			if id := incidentFor(m.snap, m.active, peer.Namespace, peer.Name, peer.Env); id != "" {
 				return id
 			}
@@ -269,13 +270,13 @@ func ownerOfService(owners map[string]string, namespace, service, env string) st
 	return best
 }
 
-// incidentFor 主体就是这个服务的进行中事件：同一个命名空间、同名，或按服务名对应规则（ClusterSnapshot.ResolveService）
+// incidentFor 主体就是这个服务的进行中事件：同一个命名空间、同名，或按服务名对应规则（serviceresolve.Resolver.ResolveService）
 // 认到同一个工作负载（落点的 K8s 命名空间、类型、名字都相同；主体是它的工作负载，或是名字不同的 K8s Service）；没有快照时只按同名；没有为空串。
 // 主体是带环境的服务实体、而这一种错误的环境不同时不算（同名服务的另一个环境）
 func incidentFor(snap *cluster.ClusterSnapshot, active []*aiops.Incident, namespace, service, env string) string {
 	key := ""
 	if snap != nil && namespace != "" {
-		key = snap.ResolveService(namespace, service).ObjectKey()
+		key = serviceresolve.Of(snap).ResolveService(namespace, service).ObjectKey()
 	}
 	for _, inc := range active {
 		if namespace != "" && inc.SubjectNamespace != namespace {
@@ -292,7 +293,7 @@ func incidentFor(snap *cluster.ClusterSnapshot, active []*aiops.Incident, namesp
 		}
 		subjectKey := subject.ObjectKey(inc.Subject)
 		if _, kind, name := aiops.SplitEntityKey(inc.Subject); subjectKey == "" && kind == "service" {
-			subjectKey = snap.ResolveService(namespace, name).ObjectKey()
+			subjectKey = serviceresolve.Of(snap).ResolveService(namespace, name).ObjectKey()
 		}
 		if subjectKey == key {
 			return inc.ID

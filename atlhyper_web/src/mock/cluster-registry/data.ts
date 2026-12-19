@@ -26,6 +26,8 @@ export const MOCK_CLUSTER_REGISTRY: ClusterRegistryItem[] = [
     agentVersion: "v1.5.0",
     nodeCount: 4,
     podCount: 172,
+    agentProtocolVersion: 1,
+    agentProtocolRejection: null,
   },
   {
     clusterId: "demo-staging",
@@ -41,6 +43,8 @@ export const MOCK_CLUSTER_REGISTRY: ClusterRegistryItem[] = [
     agentVersion: "v1.4.2",
     nodeCount: 3,
     podCount: 58,
+    agentProtocolVersion: 1,
+    agentProtocolRejection: null,
   },
   {
     clusterId: "demo-edge.site-01",
@@ -56,6 +60,8 @@ export const MOCK_CLUSTER_REGISTRY: ClusterRegistryItem[] = [
     agentVersion: "",
     nodeCount: null,
     podCount: null,
+    agentProtocolVersion: null,
+    agentProtocolRejection: null,
   },
   {
     clusterId: "demo-unregistered",
@@ -71,5 +77,7 @@ export const MOCK_CLUSTER_REGISTRY: ClusterRegistryItem[] = [
     agentVersion: "v1.4.2",
     nodeCount: 1,
     podCount: 12,
+    agentProtocolVersion: 1,
+    agentProtocolRejection: null,
   },
 ];

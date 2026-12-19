@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/callgraph"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	logmodel "AtlHyper/model_v3/log"
@@ -60,7 +61,7 @@ func BuildWithTargets(clusterID string, snap *cluster.ClusterSnapshot, otel *clu
 			if svc.Summary.Namespace != pod.Summary.Namespace {
 				continue
 			}
-			if cluster.SelectorMatches(svc.Selector, pod.Labels) {
+			if serviceresolve.SelectorMatches(svc.Selector, pod.Labels) {
 				podKey := aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)
 				if selects[svcKey+"->"+podKey] {
 					continue
@@ -178,7 +179,7 @@ func loggedServiceRefs(counts []logmodel.ServiceErrorCount, keys *aiops.ServiceK
 }
 
 // addServiceEntities 把只靠错误日志露面、还不在图上的服务加成服务实体（链路里的服务走 serviceRouter.addTracedServices）。
-// 按服务名对应规则（cluster.ClusterSnapshot.ResolveService）与某个 K8s Service 认到同一个工作负载的，那个 K8s Service 已有实体
+// 按服务名对应规则（serviceresolve.Resolver.ResolveService）与某个 K8s Service 认到同一个工作负载的，那个 K8s Service 已有实体
 // （第 2 步，按链路名合并过），不另成节点：日志里的另一个名字（如改名前后）不另开一起事件
 func addServiceEntities(g *aiops.DependencyGraph, snap *cluster.ClusterSnapshot, services []serviceRef) {
 	var k8sWorkloads map[string]bool // 「命名空间|工作负载的完整身份」→ 有 K8s Service 认到它；用到时才算
@@ -193,7 +194,7 @@ func addServiceEntities(g *aiops.DependencyGraph, snap *cluster.ClusterSnapshot,
 		if k8sWorkloads == nil {
 			k8sWorkloads = k8sServiceWorkloads(snap)
 		}
-		if w := snap.ResolveService(svc.Namespace, svc.Name).ObjectKey(); w != "" && k8sWorkloads[svc.Namespace+"|"+w] {
+		if w := serviceresolve.Of(snap).ResolveService(svc.Namespace, svc.Name).ObjectKey(); w != "" && k8sWorkloads[svc.Namespace+"|"+w] {
 			continue
 		}
 		g.AddNode(key, "service", entityNamespace(svc.Namespace), svc.Name, nil)
@@ -206,7 +207,7 @@ func k8sServiceWorkloads(snap *cluster.ClusterSnapshot) map[string]bool {
 	out := map[string]bool{}
 	for i := range snap.Services {
 		svc := &snap.Services[i].Summary
-		if w := snap.ResolveService(svc.Namespace, svc.Name).ObjectKey(); w != "" {
+		if w := serviceresolve.Of(snap).ResolveService(svc.Namespace, svc.Name).ObjectKey(); w != "" {
 			out[svc.Namespace+"|"+w] = true
 		}
 	}

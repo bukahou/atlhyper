@@ -6,7 +6,6 @@ package agentsdk
 
 import (
 	"AtlHyper/atlhyper_master_v2/telemetry"
-	"AtlHyper/model_v3/agentproto"
 	"context"
 	"fmt"
 	"net/http"
@@ -39,6 +38,8 @@ type Server struct {
 	authStatus       *AuthStatusTracker
 	maxSnapshotBytes int64 // 快照压缩前后的大小上限
 	probeTargets     ProbeTargetSource
+	protocolStatus   *ProtocolStatusTracker
+	minProtocol      int // 接受的最低代理协议版本；0 用 MinAgentProtocol
 
 	// 执行结果写不进历史时的后台重试：随 Stop 结束
 	life               context.Context
@@ -77,6 +78,8 @@ type Config struct {
 	MaxSnapshotBytes int64
 	// ProbeTargets 外部探测的配置（可选；nil 时 Agent 拉到空列表，全部用默认值）
 	ProbeTargets ProbeTargetSource
+	// ProtocolStatus 记录各集群代理的协议版本与被拒情况（可选，供管理页显示）
+	ProtocolStatus *ProtocolStatusTracker
 }
 
 // NewServer 创建 Server
@@ -100,6 +103,7 @@ func NewServer(cfg Config) *Server {
 		authStatus:       cfg.AuthStatus,
 		maxSnapshotBytes: maxSnapshotBytes,
 		probeTargets:     cfg.ProbeTargets,
+		protocolStatus:   cfg.ProtocolStatus,
 	}
 }
 
@@ -107,15 +111,15 @@ func NewServer(cfg Config) *Server {
 // 记成段会让延迟统计只剩它）、健康检查。快照、指令结果、探测配置照记
 var untracedAgentPaths = []string{"/agent/heartbeat", "/agent/commands", "/health"}
 
-// routes 注册全部入口。Agent 通道都先经过认证中间件；健康检查不需要令牌。收请求一侧的段见 telemetry.HTTPServer
+// routes 注册全部入口。Agent 通道都先经过认证、再核对协议版本；健康检查不需要令牌。收请求一侧的段见 telemetry.HTTPServer
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	handle := func(path string, h http.HandlerFunc) { mux.HandleFunc(path, telemetry.Route(path, h)) }
-	handle("/agent/snapshot", requireProtocol(s.authenticateAgent(s.handleSnapshot)))
-	handle("/agent/heartbeat", requireProtocol(s.authenticateAgent(s.handleHeartbeat)))
-	handle("/agent/commands", requireProtocol(s.authenticateAgent(s.handleCommands)))
-	handle("/agent/result", requireProtocol(s.authenticateAgent(s.handleResult)))
-	handle("/agent/probe-targets", requireProtocol(s.authenticateAgent(s.handleProbeTargets)))
+	handle("/agent/snapshot", s.authenticateAgent(s.requireProtocol(s.handleSnapshot)))
+	handle("/agent/heartbeat", s.authenticateAgent(s.requireProtocol(s.handleHeartbeat)))
+	handle("/agent/commands", s.authenticateAgent(s.requireProtocol(s.handleCommands)))
+	handle("/agent/result", s.authenticateAgent(s.requireProtocol(s.handleResult)))
+	handle("/agent/probe-targets", s.authenticateAgent(s.requireProtocol(s.handleProbeTargets)))
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("ok"))
@@ -153,19 +157,4 @@ func (s *Server) Stop() error {
 	}
 	s.persistRetries.Wait()
 	return err
-}
-
-// requireProtocol 只接受当前协议版本的代理请求：不带或版本不对 → 426，⛔ 不按零值继续处理。
-// 先于认证执行：版本对不上时连请求体都不读
-func requireProtocol(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		got := r.Header.Get(agentproto.Header)
-		if !agentproto.Accepts(got) {
-			log.Warn("代理协议版本不符，拒绝请求", "path", r.URL.Path, "agentVersion", got, "masterVersion", agentproto.Version,
-				"cluster", r.Header.Get("X-Cluster-ID"))
-			http.Error(w, fmt.Sprintf("agent protocol %q not supported, master speaks %d", got, agentproto.Version), http.StatusUpgradeRequired)
-			return
-		}
-		next(w, r)
-	}
 }

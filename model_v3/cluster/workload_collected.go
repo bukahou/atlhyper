@@ -48,7 +48,7 @@ func (s *ClusterSnapshot) ReplicaSetsCollected() bool {
 	return s.collected(StaleKindReplicaSets)
 }
 
-// OwnedPodsCollected PodsOwnedBy 用到的几类这一轮都采到了：Pod；Deployment 的 Pod 经 ReplicaSet 归属（见 PodsOwnedBy），还要 ReplicaSet。
+// OwnedPodsCollected 主控 serviceresolve 的 PodsOwnedBy 用到的几类这一轮都采到了：Pod；Deployment 的 Pod 经 ReplicaSet 归属（见 PodsOwnedBy），还要 ReplicaSet。
 // 没采到时名下的 Pod 是沿用上一轮的或空的，拿它数容器结束记录会漏数或数成零
 func (s *ClusterSnapshot) OwnedPodsCollected(ownerKind string) bool {
 	if !s.collected(StaleKindPods) {
