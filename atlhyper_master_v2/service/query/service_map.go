@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/callgraph"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service/query/sloview"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -74,7 +75,7 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 		inTopo[n.Id] = true
 		if n.Type == "" || n.Type == "service" {
 			topoByName[n.Namespace+"/"+n.Name] = append(topoByName[n.Namespace+"/"+n.Name], n.Id)
-			if k := snap.ResolveService(n.Namespace, n.Name).ObjectKey(); k != "" {
+			if k := serviceresolve.Of(snap).ResolveService(n.Namespace, n.Name).ObjectKey(); k != "" {
 				topoByWorkload[k] = append(topoByWorkload[k], n.Id)
 			}
 		}
@@ -87,7 +88,7 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 		if !ok {
 			return nil
 		}
-		if k := snap.ResolveService(ns, name).ObjectKey(); k != "" {
+		if k := serviceresolve.Of(snap).ResolveService(ns, name).ObjectKey(); k != "" {
 			return topoByWorkload[k]
 		}
 		return nil
@@ -212,11 +213,11 @@ func setAppDepths(nodes []model.ServiceMapNode, edges []apm.TopologyEdge) {
 	}
 }
 
-// serviceNodeNames 服务的 Pod 落在哪些节点（按 ClusterSnapshot.ServicePods 认，排序、去重）；对不上时为空数组
+// serviceNodeNames 服务的 Pod 落在哪些节点（按 serviceresolve.Resolver.ServicePods 认，排序、去重）；对不上时为空数组
 func serviceNodeNames(snap *cluster.ClusterSnapshot, namespace, name string) []string {
 	out := []string{}
 	seen := map[string]bool{}
-	for _, p := range snap.ServicePods(namespace, name) {
+	for _, p := range serviceresolve.Of(snap).ServicePods(namespace, name) {
 		if n := p.Summary.NodeName; n != "" && !seen[n] {
 			seen[n] = true
 			out = append(out, n)

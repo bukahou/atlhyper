@@ -294,7 +294,7 @@ func ingressToSLOMetrics(ing slomodel.IngressSLO) *model.SLOMetrics {
 }
 
 // ServiceLatencyTarget 一个服务的延迟目标：转到它的各个对外域名里最紧的 P95 目标（与 SLO 页同一套取法：没配过的域名用默认）；
-// serviceKeys 是路由里这个服务可能写成的后端（namespace/name，见 ClusterSnapshot.BackendKeysOf）；没有域名转到它时 ok = false
+// serviceKeys 是路由里这个服务可能写成的后端（namespace/name，见 serviceresolve.Resolver.BackendKeysOf）；没有域名转到它时 ok = false
 func ServiceLatencyTarget(routes []cluster.HostRoute, targets []model.SLOTargetResponse, serviceKeys ...string) (host string, p95Ms float64, ok bool) {
 	targetMap := buildTargetMap(targets)
 	for _, r := range routes {

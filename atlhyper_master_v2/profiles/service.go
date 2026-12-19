@@ -20,6 +20,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
@@ -71,7 +72,7 @@ func NewProfileService(repo database.ProfileRepository, commands CommandRunner, 
 
 var _ Profiles = (*Service)(nil)
 
-// Targets 一个服务的 Pod（按服务名对应规则 ClusterSnapshot.ResolveServiceEnv 认）里，容器上有名为 pprof 的端口的
+// Targets 一个服务的 Pod（按服务名对应规则 serviceresolve.Resolver.ResolveServiceEnv 认）里，容器上有名为 pprof 的端口的
 func (s *Service) Targets(_ context.Context, clusterID, namespace, service string, env *string) (*model.ProfileTargets, error) {
 	snap, err := s.snaps.GetSnapshot(clusterID)
 	if err != nil {
@@ -87,7 +88,7 @@ func targetsOf(snap *cluster.ClusterSnapshot, namespace, service string, env *st
 	var pods []*cluster.Pod
 	k8sNs := namespace
 	if snap != nil {
-		t := snap.ResolveServiceEnv(namespace, service, env) // 与服务列表、运行时同一个规则
+		t := serviceresolve.Of(snap).ResolveServiceEnv(namespace, service, env) // 与服务列表、运行时同一个规则
 		pods = t.Pods
 		if t.K8sNamespace != "" {
 			k8sNs = t.K8sNamespace

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -24,7 +25,7 @@ func ownedPodsCollection(snap *cluster.ClusterSnapshot, ownerKind string, now ti
 // DeploymentDetail Deployment 抽屉；updatedAt 为最近一次发布（变更记录，没有为 nil）
 func DeploymentDetail(src *cluster.Deployment, snap *cluster.ClusterSnapshot, updatedAt *time.Time, now time.Time) model.DeploymentDetail {
 	c := DeploymentCounts(src)
-	pods, _ := snap.PodsOwnedBy(src.Summary.Namespace, "Deployment", src.Summary.Name)
+	pods, _ := serviceresolve.Of(snap).PodsOwnedBy(src.Summary.Namespace, "Deployment", src.Summary.Name)
 	st := model.DetailStrategy{Type: "rolling_update"}
 	if s := src.Spec.Strategy; s != nil {
 		st.Type = strategyType(s.Type)
@@ -51,12 +52,12 @@ func DeploymentDetail(src *cluster.Deployment, snap *cluster.ClusterSnapshot, up
 	}
 }
 
-// servicesSelecting 选中这组 Pod 标签的 Service（规则见 cluster.SelectorMatches）
+// servicesSelecting 选中这组 Pod 标签的 Service（规则见 serviceresolve.SelectorMatches）
 func servicesSelecting(snap *cluster.ClusterSnapshot, namespace string, labels map[string]string) []model.DetailRef {
 	out := []model.DetailRef{}
 	for i := range snap.Services {
 		s := &snap.Services[i]
-		if s.Summary.Namespace == namespace && cluster.SelectorMatches(s.Selector, labels) {
+		if s.Summary.Namespace == namespace && serviceresolve.SelectorMatches(s.Selector, labels) {
 			out = append(out, model.DetailRef{Kind: "service", Namespace: namespace, Name: s.Summary.Name})
 		}
 	}
@@ -66,7 +67,7 @@ func servicesSelecting(snap *cluster.ClusterSnapshot, namespace string, labels m
 // StatefulSetDetail StatefulSet 抽屉
 func StatefulSetDetail(src *cluster.StatefulSet, snap *cluster.ClusterSnapshot, now time.Time) model.StatefulSetDetail {
 	c := StatefulSetCounts(src)
-	pods, _ := snap.PodsOwnedBy(src.Summary.Namespace, "StatefulSet", src.Summary.Name)
+	pods, _ := serviceresolve.Of(snap).PodsOwnedBy(src.Summary.Namespace, "StatefulSet", src.Summary.Name)
 	claims := make([]model.DetailVolumeClaim, 0, len(src.Spec.VolumeClaimTemplates))
 	for _, v := range src.Spec.VolumeClaimTemplates {
 		claims = append(claims, model.DetailVolumeClaim{Name: v.Name, Storage: v.Storage, StorageClass: v.StorageClass, AccessModes: nonNilStrings(v.AccessModes)})
@@ -92,7 +93,7 @@ func StatefulSetDetail(src *cluster.StatefulSet, snap *cluster.ClusterSnapshot, 
 func DaemonSetDetail(src *cluster.DaemonSet, snap *cluster.ClusterSnapshot, now time.Time) model.DaemonSetDetail {
 	c := DaemonSetCounts(src)
 	sm := src.Summary
-	pods, _ := snap.PodsOwnedBy(sm.Namespace, "DaemonSet", sm.Name)
+	pods, _ := serviceresolve.Of(snap).PodsOwnedBy(sm.Namespace, "DaemonSet", sm.Name)
 	unscheduled := sm.DesiredNumberScheduled - sm.CurrentNumberScheduled
 	if unscheduled < 0 {
 		unscheduled = 0
@@ -111,7 +112,7 @@ func DaemonSetDetail(src *cluster.DaemonSet, snap *cluster.ClusterSnapshot, now 
 
 // JobDetail Job 抽屉
 func JobDetail(src *cluster.Job, snap *cluster.ClusterSnapshot, now time.Time) model.JobDetail {
-	pods, _ := snap.PodsOwnedBy(src.Namespace, "Job", src.Name)
+	pods, _ := serviceresolve.Of(snap).PodsOwnedBy(src.Namespace, "Job", src.Name)
 	var owner *model.DetailRef
 	var typical *int64
 	if src.OwnerKind == "CronJob" {

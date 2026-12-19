@@ -2,6 +2,7 @@ package query
 
 import (
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -42,7 +43,7 @@ func serviceEntityKey(snap *cluster.ClusterSnapshot, namespace, name string, env
 func serviceKeyWith(snap *cluster.ClusterSnapshot, keys *aiops.ServiceKeyIndex, namespace, name string, env *string) string {
 	names := aiops.ServiceEntityNames{}
 	if snap != nil {
-		if id, ok := snap.TracedIdentityOf(namespace, name); ok && (id.Namespace != namespace || id.Name != name) {
+		if id, ok := serviceresolve.Of(snap).TracedIdentityOf(namespace, name); ok && (id.Namespace != namespace || id.Name != name) {
 			names[namespace+"/"+name] = id
 		}
 	}

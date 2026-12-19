@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
@@ -599,7 +600,7 @@ func (s *Service) sampleLogs(ctx context.Context, clusterID string, sm apm.Error
 	return out
 }
 
-// killsIn 这个服务的 Pod（按服务名对应规则 ClusterSnapshot.ServicePods 认）里，最近一次终止落在这段时间里的容器
+// killsIn 这个服务的 Pod（按服务名对应规则 serviceresolve.Resolver.ServicePods 认）里，最近一次终止落在这段时间里的容器
 // （快照只有每个容器最近的一次）；认不出这个服务的 Pod 时为空
 func (s *Service) killsIn(clusterID, namespace, service string, from, to time.Time) []model.ErrorKill {
 	out := []model.ErrorKill{}
@@ -610,7 +611,7 @@ func (s *Service) killsIn(clusterID, namespace, service string, from, to time.Ti
 	if err != nil || snap == nil {
 		return out
 	}
-	for _, p := range snap.ServicePods(namespace, service) {
+	for _, p := range serviceresolve.Of(snap).ServicePods(namespace, service) {
 		for _, c := range p.Containers {
 			at, err := time.Parse(time.RFC3339, c.LastTerminationTime)
 			if err != nil || at.Before(from) || !at.Before(to) {

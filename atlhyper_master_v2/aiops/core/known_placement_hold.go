@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -18,7 +19,7 @@ func holdKnownPlacementMerges(clusterID string, snap *cluster.ClusterSnapshot, n
 	if sm == nil || snap == nil || snap.OTel == nil || len(sm.OpenSubjects(clusterID)) == 0 {
 		return names
 	}
-	before := aiops.ServiceEntityNames(snap.TracedServiceNamesWithoutKnownPlacement())
+	before := aiops.ServiceEntityNames(serviceresolve.Of(snap).TracedServiceNamesWithoutKnownPlacement())
 	changed := map[string]bool{}
 	for k, id := range names {
 		if prev, ok := before[k]; !ok || prev != id {

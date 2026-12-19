@@ -2,6 +2,7 @@ package correlator
 
 import (
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -41,7 +42,7 @@ func newServiceRouter(g *aiops.DependencyGraph, snap *cluster.ClusterSnapshot, n
 // targetOf 服务键（链路里的命名空间、服务名、环境拼的）记到哪个实体上，第二个返回值为假 = 记在它自己身上：
 //   - 它自己已在图上（K8s Service 并过来的、或本来就同名）：就是它；
 //   - keepOwn 说它自己的键上还有没结束的事件：这一轮仍记在它自己身上（事件号不换，那起事件结束后再并）；
-//   - 否则按对应规则（cluster.ClusterSnapshot.ResolveServiceEnv）认出它的 K8s 落点与工作负载，图上 K8s Service 的实体里
+//   - 否则按对应规则（serviceresolve.Resolver.ResolveServiceEnv）认出它的 K8s 落点与工作负载，图上 K8s Service 的实体里
 //     服务命名空间、环境、K8s 命名空间、工作负载四样都相同的只有一个时并到那个实体上；认不出落点、对不上、或对上几个都不并。
 //
 // 一个工作负载在链路里有两个名字（改名前后）、或同一个 K8s Service 背后有几个环境时，不会只评到其中一个、另一个的异常落空
@@ -56,7 +57,7 @@ func (r *serviceRouter) targetOf(key string) (string, bool) {
 	if !ok || id.Name == "" || (r.keepOwn != nil && r.keepOwn(key)) {
 		return key, false
 	}
-	t := r.snap.ResolveServiceEnv(id.Namespace, id.Name, &id.Env)
+	t := serviceresolve.Of(r.snap).ResolveServiceEnv(id.Namespace, id.Name, &id.Env)
 	if t.K8sNamespace == "" || t.WorkloadKey() == "" {
 		return key, false
 	}
@@ -82,11 +83,11 @@ func (r *serviceRouter) targetOwners() map[serviceOwner]string {
 		if !ok || r.g.Nodes[dst] == nil {
 			continue
 		}
-		w := r.snap.SelectedWorkloadKey(svc)
+		w := serviceresolve.Of(r.snap).SelectedWorkloadKey(svc)
 		if w == "" {
 			continue
 		}
-		if self := r.snap.ResolveServiceEnv(id.Namespace, id.Name, &id.Env); self.K8sNamespace != svc.Summary.Namespace || self.WorkloadKey() != w {
+		if self := serviceresolve.Of(r.snap).ResolveServiceEnv(id.Namespace, id.Name, &id.Env); self.K8sNamespace != svc.Summary.Namespace || self.WorkloadKey() != w {
 			continue
 		}
 		owner := serviceOwner{id.Namespace, id.Env, svc.Summary.Namespace, w}

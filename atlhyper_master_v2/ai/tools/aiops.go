@@ -13,6 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -115,8 +116,8 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 // 按 K8s 落点反查到链路里的服务身份（服务的命名空间可以与 K8s 命名空间不同）；给了环境用它，否则用反查认出的环境，
 // 都没有时按这一轮这个服务的环境认（几个环境时按 K8s 落点认，认不准时不带环境）
 func serviceEntityKey(snap *cluster.ClusterSnapshot, namespace, name, env string) string {
-	id := cluster.TracedIdentity{Namespace: namespace, Name: name}
-	if traced, ok := snap.TracedIdentityOf(namespace, name); ok {
+	id := serviceresolve.TracedIdentity{Namespace: namespace, Name: name}
+	if traced, ok := serviceresolve.Of(snap).TracedIdentityOf(namespace, name); ok {
 		id = traced
 	}
 	if env == "" {

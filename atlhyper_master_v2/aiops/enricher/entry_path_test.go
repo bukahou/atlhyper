@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/entrypath"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -24,7 +25,7 @@ func (f *fakeEntryPaths) ForIncident(_ context.Context, clusterID, subject strin
 		return nil
 	}
 	return &entrypath.Path{Hosts: hosts, Declared: f.declared,
-		Gateways: []model.EntryGateway{{Namespace: "gw", Name: "main", ClassName: "class-a", WorkloadUnknown: cluster.GatewayWorkloadNoSelector}}}
+		Gateways: []model.EntryGateway{{Namespace: "gw", Name: "main", ClassName: "class-a", WorkloadUnknown: serviceresolve.GatewayWorkloadNoSelector}}}
 }
 
 func entryPathContext(t *testing.T, repo *mockIncidentRepo, paths entrypath.IncidentPaths) *prompts.IncidentPromptContext {

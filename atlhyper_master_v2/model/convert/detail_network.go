@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -16,7 +17,7 @@ import (
 // K8sServiceDetail Service 抽屉；后面的 Pod 用 snap.SelectedBackends（Agent 没带 EndpointSlice 时按选择器推）
 func K8sServiceDetail(src *cluster.Service, snap *cluster.ClusterSnapshot, now time.Time) model.K8sServiceDetail {
 	svc := *src
-	svc.Backends = snap.SelectedBackends(src)
+	svc.Backends = serviceresolve.Of(snap).SelectedBackends(src)
 	// 后端来自 EndpointSlice 时随 Service 那一类采；没有时 SelectedBackends 按选择器从 Pod 找
 	backendsFrom := cluster.StaleKindServices
 	if src.Backends == nil {

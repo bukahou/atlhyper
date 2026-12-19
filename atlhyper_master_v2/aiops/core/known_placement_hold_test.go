@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -207,8 +208,8 @@ func TestKnownPlacementHold_SameNamespaceUnchanged(t *testing.T) {
 // holdKnownPlacementMerges：只动「只因读了记下的落点才变」的合并，且只在那个 K8s Service 原来的键有没结束的事件时
 func TestHoldKnownPlacementMerges_OnlyChangedWithOpenIncident(t *testing.T) {
 	snap := idleDBSnap(idleStart, "shop", "data")
-	names := aiops.ServiceEntityNames(snap.TracedServiceNames())
-	if names["data/db"] != (cluster.TracedIdentity{Namespace: "shop", Name: "db", Env: "prod"}) {
+	names := aiops.ServiceEntityNames(serviceresolve.Of(snap).TracedServiceNames())
+	if names["data/db"] != (serviceresolve.TracedIdentity{Namespace: "shop", Name: "db", Env: "prod"}) {
 		t.Fatalf("前提：读了记下的落点就并：%v", names)
 	}
 	if got := holdKnownPlacementMerges(mergeCluster, snap, names, fakeOpen{}); len(got) != 1 {
@@ -226,7 +227,7 @@ func TestHoldKnownPlacementMerges_OnlyChangedWithOpenIncident(t *testing.T) {
 	// 不读记下的落点时本来就有的合并（工作负载对应认出的）不动
 	snap.OTel.ServiceWorkloads = []apm.ServiceWorkload{{Namespace: "shop", Service: "db", Environment: "prod", K8sNamespace: "data", Workload: "db", LastSeen: idleStart}}
 	snap.Deployments = []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "data", Name: "db"}}}
-	names = aiops.ServiceEntityNames(snap.TracedServiceNames())
+	names = aiops.ServiceEntityNames(serviceresolve.Of(snap).TracedServiceNames())
 	if got := holdKnownPlacementMerges(mergeCluster, snap, names, fakeOpen{"c1|" + idleK8sKey: "inc-1"}); fmt.Sprint(got) != fmt.Sprint(names) {
 		t.Errorf("本来就有的合并不动：%v，want %v", got, names)
 	}

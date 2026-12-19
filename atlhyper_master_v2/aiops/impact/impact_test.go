@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/grouping"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/slo"
@@ -57,7 +58,7 @@ func failingSnap() *cluster.ClusterSnapshot {
 }
 
 func graphOf(snap *cluster.ClusterSnapshot) *aiops.DependencyGraph {
-	return correlator.BuildFromSnapshot("c1", snap, snap.OTel, aiops.ServiceEntityNames(snap.TracedServiceNames()))
+	return correlator.BuildFromSnapshot("c1", snap, snap.OTel, aiops.ServiceEntityNames(serviceresolve.Of(snap).TracedServiceNames()))
 }
 
 func keysOf(findings []Finding) []string {

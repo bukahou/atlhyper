@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -80,7 +81,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 			continue
 		}
 		risk := riskOf.of(a.Namespace, a.Name, &a.Environment)
-		target := snap.ResolveServiceEnv(a.Namespace, a.Name, &a.Environment)
+		target := serviceresolve.Of(snap).ResolveServiceEnv(a.Namespace, a.Name, &a.Environment)
 		row := serviceRow(a.Namespace, a.Name, a, series[a.Ref()], servicePods(target.Pods), risk)
 		row.K8s = serviceK8sRef(target)
 		r := ranked{row: row}
@@ -126,7 +127,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		out.Items[i].DistinguishBy = by
 	}
 	for _, g := range groupByWorkload(snap, untracedServices(snap)) {
-		target := snap.ResolveService(g.namespace, g.name)
+		target := serviceresolve.Of(snap).ResolveService(g.namespace, g.name)
 		row := serviceRow(g.namespace, g.name, nil, nil, servicePods(target.Pods), riskOf.of(g.namespace, g.name, nil))
 		row.K8s = serviceK8sRef(target)
 		row.AlsoServices = g.also
@@ -181,7 +182,7 @@ func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSe
 	return row
 }
 
-// servicePods 服务的 Pod 就绪数与总数（Pod 按 ClusterSnapshot.ResolveServiceEnv 认，与依赖图、运行时、剖析同一个规则；已结束的 Pod 不算）；对不上时为 nil
+// servicePods 服务的 Pod 就绪数与总数（Pod 按 serviceresolve.Resolver.ResolveServiceEnv 认，与依赖图、运行时、剖析同一个规则；已结束的 Pod 不算）；对不上时为 nil
 func servicePods(pods []*cluster.Pod) *model.ServicePods {
 	if pods == nil {
 		return nil
@@ -203,14 +204,14 @@ func servicePods(pods []*cluster.Pod) *model.ServicePods {
 func isK8sService(s *cluster.Service) bool { return len(s.Selector) > 0 }
 
 // untracedServices 没有链路数据的服务：带选择器、链路里没有的 K8s Service，按命名空间、名字排序。
-// 链路里的服务按对应规则（ClusterSnapshot.ResolveServiceEnv）认到的 K8s 落点里、同一个工作负载的 K8s Service 算同一个服务，不另列
+// 链路里的服务按对应规则（serviceresolve.Resolver.ResolveServiceEnv）认到的 K8s 落点里、同一个工作负载的 K8s Service 算同一个服务，不另列
 func untracedServices(snap *cluster.ClusterSnapshot) []*cluster.Service {
 	traced := map[string]bool{}
 	tracedWorkloads := map[string]bool{} // 落点的 K8s 命名空间/类型/名字（cluster.ObjectKey）
 	if snap.OTel != nil {
 		for _, a := range snap.OTel.APMServices {
 			env := a.Environment
-			t := snap.ResolveServiceEnv(a.Namespace, a.Name, &env)
+			t := serviceresolve.Of(snap).ResolveServiceEnv(a.Namespace, a.Name, &env)
 			placed := t.K8sNamespace // 按 K8s 落点：链路服务的命名空间可以与 K8s 命名空间不同
 			if placed == "" {
 				placed = a.Namespace
@@ -228,7 +229,7 @@ func untracedServices(snap *cluster.ClusterSnapshot) []*cluster.Service {
 		if !isK8sService(s) || traced[ns+"/"+name] {
 			continue
 		}
-		if k := snap.ResolveService(ns, name).ObjectKey(); k != "" && tracedWorkloads[k] {
+		if k := serviceresolve.Of(snap).ResolveService(ns, name).ObjectKey(); k != "" && tracedWorkloads[k] {
 			continue
 		}
 		out = append(out, s)
@@ -259,7 +260,7 @@ func groupByWorkload(snap *cluster.ClusterSnapshot, services []*cluster.Service)
 	byKey := map[string]*acc{}
 	for _, svc := range services {
 		ns, name := svc.Summary.Namespace, svc.Summary.Name
-		t := snap.ResolveService(ns, name)
+		t := serviceresolve.Of(snap).ResolveService(ns, name)
 		object := t.ObjectKey() // 同一个工作负载 = 落点的 K8s 命名空间、类型、名字都相同
 		if object == "" {
 			groups = append(groups, &acc{names: []string{ns + "/" + name}})
@@ -324,17 +325,17 @@ func ServiceStatus(risk *aiops.EntityRisk) model.ViewStatus {
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
-// traceLookup 这个集群的 K8s Service 在链路里的名字（ClusterSnapshot.TracedService）；没有快照时一律当作没有链路数据
+// traceLookup 这个集群的 K8s Service 在链路里的名字（serviceresolve.Resolver.TracedService）；没有快照时一律当作没有链路数据
 func (q *ServicesQuery) traceLookup(clusterID string) func(namespace, name string) (string, bool) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return func(string, string) (string, bool) { return "", false }
 	}
-	return snap.TracedService
+	return serviceresolve.Of(snap).TracedService
 }
 
 // ServicePageRef 服务页认的名字（namespace/name）：K8s Service 与链路里的服务按对应规则是同一个时给链路服务的命名空间与名字
-// （ClusterSnapshot.TracedIdentityOf，按 K8s 落点反查），没有快照或对不上时原样
+// （serviceresolve.Resolver.TracedIdentityOf，按 K8s 落点反查），没有快照或对不上时原样
 func (q *ServicesQuery) ServicePageRef(_ context.Context, clusterID, ref string) string {
 	ns, name, ok := strings.Cut(ref, "/")
 	if !ok {
@@ -344,14 +345,14 @@ func (q *ServicesQuery) ServicePageRef(_ context.Context, clusterID, ref string)
 	if err != nil || snap == nil {
 		return ref
 	}
-	if id, ok := snap.TracedIdentityOf(ns, name); ok {
+	if id, ok := serviceresolve.Of(snap).TracedIdentityOf(ns, name); ok {
 		return id.Namespace + "/" + id.Name // 链路服务的命名空间可以与 K8s Service 的不同（按 K8s 落点反查）
 	}
 	return ref
 }
 
 // serviceK8sRef 对应规则认到的 K8s 对象；认不出（第 4 步）时为 nil
-func serviceK8sRef(t cluster.ServiceTarget) *model.ServiceK8sRef {
+func serviceK8sRef(t serviceresolve.ServiceTarget) *model.ServiceK8sRef {
 	if t.Basis == "" {
 		return nil
 	}

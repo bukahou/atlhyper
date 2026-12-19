@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/slo"
 )
@@ -138,7 +139,7 @@ func subjectPresent(subjectKey string, snap *cluster.ClusterSnapshot) *bool {
 		for _, s := range snap.Services {
 			found = found || (s.Summary.Namespace == namespace && s.Summary.Name == name)
 		}
-		found = found || snap.SeenInTraces(namespace, name)
+		found = found || serviceresolve.Of(snap).SeenInTraces(namespace, name)
 	case "node":
 		for _, n := range snap.Nodes {
 			found = found || n.Summary.Name == name

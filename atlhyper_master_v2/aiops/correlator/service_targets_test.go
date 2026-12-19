@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -53,7 +54,7 @@ func TestBuildWithTargets_OnlyUniqueOwnerIsRouted(t *testing.T) {
 			c.edit(snap, &row)
 			snap.OTel.APMServices = append(snap.OTel.APMServices, row)
 			key := aiops.ServiceKey(row.Namespace, row.Name, row.Environment)
-			g, targets := BuildWithTargets("c1", snap, snap.OTel, aiops.ServiceEntityNames(snap.TracedServiceNames()), nil)
+			g, targets := BuildWithTargets("c1", snap, snap.OTel, aiops.ServiceEntityNames(serviceresolve.Of(snap).TracedServiceNames()), nil)
 			if got := targets.TargetOf(key) == main; got != c.routed {
 				t.Fatalf("%s 换到主名 = %v，want %v（%v）", key, got, c.routed, targets)
 			}

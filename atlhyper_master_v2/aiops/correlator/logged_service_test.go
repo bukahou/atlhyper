@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -109,7 +110,7 @@ func TestBuildFromSnapshot_LoggedServiceSameWorkloadNameOtherK8sNamespace(t *tes
 		{Namespace: "shop", Service: "checkout-alias", Workload: "checkout"},
 	}
 	snap.OTel = otel
-	if w := snap.ResolveService("shop", "checkout-worker"); w.ObjectKey() != "team-b/Deployment/checkout" {
+	if w := serviceresolve.Of(snap).ResolveService("shop", "checkout-worker"); w.ObjectKey() != "team-b/Deployment/checkout" {
 		t.Fatalf("前置：checkout-worker 落在 team-b：%+v", w)
 	}
 	g := BuildFromSnapshot("c1", snap, otel, nil)

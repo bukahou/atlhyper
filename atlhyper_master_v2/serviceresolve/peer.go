@@ -1,19 +1,16 @@
-package cluster
+package serviceresolve
 
 import (
 	"net"
 	"strings"
+
+	"AtlHyper/model_v3/cluster"
 )
 
-// snapshot_peer.go 调用一侧的段调的是哪个服务。
+// peer.go 调用一侧的段调的是哪个服务。
 //
 // 对端只看段上的结构化属性（apm.PeerOf 那几项）：被调方主机按 K8s Service 的 DNS 形态读出（命名空间、Service 名），
 // 只认快照里真有的 Service；不为某个应用的命名习惯写特例，认不出就是认不出（不猜）。
-
-// ServiceRef 一个 K8s Service（命名空间、名字）
-type ServiceRef struct {
-	Namespace, Name string
-}
 
 // k8sServiceLabel K8s Service 的 DNS 名里固定的那一节（<svc>.<ns>.svc.<集群域>）
 const k8sServiceLabel = "svc"
@@ -27,7 +24,7 @@ const k8sServiceLabel = "svc"
 //
 // 带端口、末尾带点、大小写不同都认（DNS 不分大小写）；IP 与空串没有候选；
 // 三节及以上、又不带 svc 那一节的（如外部域名）没有候选
-func PeerHostCandidates(host, callerNamespace string) []ServiceRef {
+func PeerHostCandidates(host, callerNamespace string) []cluster.ServiceRef {
 	host = strings.TrimSpace(host)
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
@@ -42,20 +39,20 @@ func PeerHostCandidates(host, callerNamespace string) []ServiceRef {
 			return nil
 		}
 	}
-	var out []ServiceRef
+	var out []cluster.ServiceRef
 	switch {
 	case len(labels) == 1:
 		if callerNamespace != "" {
-			out = append(out, ServiceRef{Namespace: callerNamespace, Name: labels[0]})
+			out = append(out, cluster.ServiceRef{Namespace: callerNamespace, Name: labels[0]})
 		}
 	case len(labels) == 2:
-		out = append(out, ServiceRef{Namespace: labels[1], Name: labels[0]})
+		out = append(out, cluster.ServiceRef{Namespace: labels[1], Name: labels[0]})
 	default:
 		if labels[2] == k8sServiceLabel {
-			out = append(out, ServiceRef{Namespace: labels[1], Name: labels[0]})
+			out = append(out, cluster.ServiceRef{Namespace: labels[1], Name: labels[0]})
 		}
 		if len(labels) >= 4 && labels[3] == k8sServiceLabel {
-			out = append(out, ServiceRef{Namespace: labels[2], Name: labels[1]})
+			out = append(out, cluster.ServiceRef{Namespace: labels[2], Name: labels[1]})
 		}
 	}
 	return out
@@ -80,7 +77,7 @@ type PeerTarget struct {
 //  2. 主机认不出时，埋点写明的服务名（peer.service，约定上就是对方的 service.name）在调用方的服务命名空间的链路里有时认它。
 //
 // 都认不出时 ok = false
-func (s *ClusterSnapshot) ResolvePeer(caller PeerCaller, peerService, host string) (PeerTarget, bool) {
+func (s Resolver) ResolvePeer(caller PeerCaller, peerService, host string) (PeerTarget, bool) {
 	if ref, ok := s.serviceByClusterIP(host); ok {
 		return s.ServiceAt(ref.Namespace, ref.Name), true
 	}
@@ -99,7 +96,7 @@ func (s *ClusterSnapshot) ResolvePeer(caller PeerCaller, peerService, host strin
 // 服务命名空间与 K8s 命名空间不同也认得出）；服务清单里带这个 K8s 落点、这个链路名的行只有一个（命名空间，环境）时就是它；
 // 几行时命名空间取它们共同的（不同时取反查到的）、环境为空；一行都没有（闲下来、旧版 Agent 不带 K8s 落点）时环境按
 // 服务清单里这个服务只有一个环境时认。反查不到时命名空间取 K8s 命名空间、名字原样
-func (s *ClusterSnapshot) ServiceAt(k8sNamespace, k8sName string) PeerTarget {
+func (s Resolver) ServiceAt(k8sNamespace, k8sName string) PeerTarget {
 	id, ok := s.TracedIdentityOf(k8sNamespace, k8sName)
 	if !ok {
 		id = TracedIdentity{Namespace: k8sNamespace, Name: k8sName}
@@ -140,7 +137,7 @@ func appendPeer(list []PeerTarget, t PeerTarget) []PeerTarget {
 }
 
 // onlyEnv 服务清单里这个（命名空间，服务名）只有一个环境时给它，否则空串
-func (s *ClusterSnapshot) onlyEnv(namespace, name string) string {
+func (s Resolver) onlyEnv(namespace, name string) string {
 	if s.OTel == nil {
 		return ""
 	}
@@ -161,29 +158,29 @@ func (s *ClusterSnapshot) onlyEnv(namespace, name string) string {
 }
 
 // serviceByClusterIP 主机是 IP 时，快照里 ClusterIP（含双栈的几个）是它的 K8s Service；无头 Service（None）不算
-func (s *ClusterSnapshot) serviceByClusterIP(host string) (ServiceRef, bool) {
+func (s Resolver) serviceByClusterIP(host string) (cluster.ServiceRef, bool) {
 	host = strings.TrimSpace(host)
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
 	ip := net.ParseIP(strings.Trim(host, "[]"))
 	if ip == nil {
-		return ServiceRef{}, false
+		return cluster.ServiceRef{}, false
 	}
 	for i := range s.Services {
 		svc := &s.Services[i]
 		ips := append(append([]string{svc.Summary.ClusterIP}, svc.Spec.ClusterIPs...), svc.Network.ClusterIPs...)
 		for _, v := range ips {
 			if v != "" && v != "None" && net.ParseIP(v).Equal(ip) {
-				return ServiceRef{Namespace: svc.Summary.Namespace, Name: svc.Summary.Name}, true
+				return cluster.ServiceRef{Namespace: svc.Summary.Namespace, Name: svc.Summary.Name}, true
 			}
 		}
 	}
-	return ServiceRef{}, false
+	return cluster.ServiceRef{}, false
 }
 
 // hasService 快照里有没有这个 K8s Service
-func (s *ClusterSnapshot) hasService(namespace, name string) bool {
+func (s Resolver) hasService(namespace, name string) bool {
 	for i := range s.Services {
 		if sv := &s.Services[i].Summary; sv.Namespace == namespace && sv.Name == name {
 			return true

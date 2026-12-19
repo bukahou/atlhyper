@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -144,7 +145,7 @@ func rebuiltSince(snap *cluster.ClusterSnapshot, t model.PlanTarget, at time.Tim
 	if at.IsZero() {
 		return false
 	}
-	pods, _ := snap.PodsOwnedBy(t.Namespace, t.Kind, t.Name)
+	pods, _ := serviceresolve.Of(snap).PodsOwnedBy(t.Namespace, t.Kind, t.Name)
 	for _, p := range pods {
 		if p.Summary.CreatedAt.After(at) {
 			return true

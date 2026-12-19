@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
@@ -19,7 +20,7 @@ func (s *PlanService) restartConfirmed(plan *model.ActionPlan, snap *cluster.Clu
 		return true
 	}
 	if issuedAt := lastIssueAt(plan); !issuedAt.IsZero() && snap != nil && snap.OwnedPodsCollected(plan.Change.Target.Kind) {
-		pods, _ := snap.PodsOwnedBy(plan.Change.Target.Namespace, plan.Change.Target.Kind, plan.Change.Target.Name)
+		pods, _ := serviceresolve.Of(snap).PodsOwnedBy(plan.Change.Target.Namespace, plan.Change.Target.Kind, plan.Change.Target.Name)
 		for _, p := range pods {
 			if p.Summary.CreatedAt.After(issuedAt) {
 				return true

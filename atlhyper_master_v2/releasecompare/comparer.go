@@ -18,6 +18,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -85,7 +86,7 @@ func (c *Comparer) ServiceReleases(ctx context.Context, clusterID, namespace, na
 	if snap == nil {
 		return nil, ErrNoSnapshot
 	}
-	target := snap.ResolveService(namespace, name)
+	target := serviceresolve.Of(snap).ResolveService(namespace, name)
 	if target.Workload == "" {
 		return out, nil
 	}
@@ -233,7 +234,7 @@ func verdictOf(after *model.ReleaseWindow, usual map[string]model.ReleaseUsualRa
 // tracedNameOf 这个服务在链路里的名字：问的是 K8s Service 名时按 K8s 落点反查（TracedIdentityOf），认不出时原样。
 // 发布时记下的平时范围按链路名分，问的名字对不上时用它再找一次
 func tracedNameOf(snap *cluster.ClusterSnapshot, namespace, name string) string {
-	if id, ok := snap.TracedIdentityOf(namespace, name); ok {
+	if id, ok := serviceresolve.Of(snap).TracedIdentityOf(namespace, name); ok {
 		return id.Name
 	}
 	return name

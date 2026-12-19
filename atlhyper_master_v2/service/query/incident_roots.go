@@ -6,6 +6,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 )
@@ -16,7 +17,7 @@ var servicesLog = logger.Module("Services")
 type incidentRoot struct {
 	id, namespace string
 	service       string // 领头实体是服务时它的名字（K8s Service 名或链路名）；主体不是工作负载时为主体的名字
-	objectKey     string // 主体是工作负载时「K8s 命名空间/类型/名字」（与 cluster.ServiceTarget.ObjectKey 同一格式）
+	objectKey     string // 主体是工作负载时「K8s 命名空间/类型/名字」（与 serviceresolve.ServiceTarget.ObjectKey 同一格式）
 	// env 领头实体是带环境的服务实体时它的环境：只标这个环境的那一行；空串 = 不分环境（环境进键之前的事件、或不是服务）
 	env string
 }
@@ -59,7 +60,7 @@ func rootsOf(list []*aiops.Incident) incidentRoots {
 	return out
 }
 
-// idOf 源头落在这个服务上的第一起事件：名字相同，或按对应规则（ClusterSnapshot.ResolveService）认到同一个工作负载（落点的 K8s 命名空间、类型、名字都相同）；没有为空串。
+// idOf 源头落在这个服务上的第一起事件：名字相同，或按对应规则（serviceresolve.Resolver.ResolveService）认到同一个工作负载（落点的 K8s 命名空间、类型、名字都相同）；没有为空串。
 // env 是这一行的环境（nil = 不分环境）：源头带环境时只标同一个环境的那一行
 func (rs incidentRoots) idOf(snap *cluster.ClusterSnapshot, namespace, name string, env *string) string {
 	key, resolved := "", false
@@ -71,14 +72,14 @@ func (rs incidentRoots) idOf(snap *cluster.ClusterSnapshot, namespace, name stri
 			return r.id
 		}
 		if !resolved {
-			key, resolved = snap.ResolveService(namespace, name).ObjectKey(), true
+			key, resolved = serviceresolve.Of(snap).ResolveService(namespace, name).ObjectKey(), true
 		}
 		if key == "" {
 			continue
 		}
 		rootKey := r.objectKey
 		if rootKey == "" {
-			rootKey = snap.ResolveService(namespace, r.service).ObjectKey()
+			rootKey = serviceresolve.Of(snap).ResolveService(namespace, r.service).ObjectKey()
 		}
 		if rootKey == key {
 			return r.id
