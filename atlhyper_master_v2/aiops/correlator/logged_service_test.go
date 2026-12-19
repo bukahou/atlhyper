@@ -81,3 +81,39 @@ func TestBuildFromSnapshot_LoggedServiceMappedToK8sServiceOneNode(t *testing.T) 
 		t.Errorf("服务节点 = %v, want 只有 shop/service/checkout-svc", got)
 	}
 }
+
+// 认没认到同一个工作负载按完整的对象身份（落点的 K8s 命名空间/类型/名字）比：日志里的服务落在另一个 K8s 命名空间、
+// 那里的工作负载与某个 K8s Service 背后的同名，不是同一个，照样另成节点。对照：落在同一个 K8s 命名空间的照旧不另成节点
+func TestBuildFromSnapshot_LoggedServiceSameWorkloadNameOtherK8sNamespace(t *testing.T) {
+	deployIn := func(ns string) ([]cluster.Deployment, []cluster.ReplicaSet, []cluster.Pod) {
+		return []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: ns, Name: "checkout"}}},
+			[]cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: ns, Name: "checkout-5c", OwnerKind: "Deployment", OwnerName: "checkout"}}},
+			[]cluster.Pod{{
+				Summary: cluster.PodSummary{Namespace: ns, Name: "checkout-5c-a", OwnerKind: "ReplicaSet", OwnerName: "checkout-5c"},
+				Labels:  map[string]string{"app": "checkout"},
+			}}
+	}
+	snap := &cluster.ClusterSnapshot{
+		Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout-svc"}, Selector: map[string]string{"app": "checkout"}}},
+	}
+	for _, ns := range []string{"shop", "team-b"} {
+		d, rs, pods := deployIn(ns)
+		snap.Deployments, snap.ReplicaSets, snap.Pods = append(snap.Deployments, d...), append(snap.ReplicaSets, rs...), append(snap.Pods, pods...)
+	}
+	otel := logsOTel(
+		logmodel.ServiceErrorCount{Namespace: "shop", Service: "checkout-worker", Count: 5}, // 落在 team-b 的 checkout
+		logmodel.ServiceErrorCount{Namespace: "shop", Service: "checkout-alias", Count: 5},  // 对照：落在 shop 的 checkout
+	)
+	otel.ServiceWorkloads = []apm.ServiceWorkload{
+		{Namespace: "shop", Service: "checkout-worker", K8sNamespace: "team-b", Workload: "checkout"},
+		{Namespace: "shop", Service: "checkout-alias", Workload: "checkout"},
+	}
+	snap.OTel = otel
+	if w := snap.ResolveService("shop", "checkout-worker"); w.ObjectKey() != "team-b/Deployment/checkout" {
+		t.Fatalf("前置：checkout-worker 落在 team-b：%+v", w)
+	}
+	g := BuildFromSnapshot("c1", snap, otel, nil)
+	if got := serviceNodes(g); !equalStringSlices(got, []string{"shop/service/checkout-svc", "shop/service/checkout-worker"}) {
+		t.Errorf("服务节点 = %v, want checkout-svc 与 checkout-worker（checkout-alias 与 checkout-svc 是同一个工作负载，不另成节点）", got)
+	}
+}
