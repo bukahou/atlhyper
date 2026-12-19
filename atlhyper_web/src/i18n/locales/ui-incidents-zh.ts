@@ -209,6 +209,7 @@ export const incidentsZh = {
       resume_managed: "Master 重启后接手时，这个对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，重发会被改回，没有重发，需要人看。",
       rollback_managed: "观察期满没达标，但要改回去时这个对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走，没有改回，需要人看。",
       target_replaced: "改的对象已被删掉、又建了同名的，现在的不是方案改的那一个：没有下发、没有改回，需要人看。",
+      target_changed: "Agent 写之前核对出对象的设定在下发之后被改过（不是下发前核对的那个样子）：没有执行、没有改回，需要人看。",
       restart_unconfirmed: "服务指标达标，但重启有没有执行没法确认：没有拿到执行回执，也没看到下发之后新起的 Pod。达标不算这次重启的效果，需要人看。",
       profile_unreached: "连不上剖析端口或超时，没抓到。",
       no_profile_target: "这个服务已经没有能抓的 Pod 了。",

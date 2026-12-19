@@ -12,6 +12,8 @@ export const ja: Translations = {
     rejected: "Agent がこの照会の実行を拒否しました",
     forbidden: "Agent のサービスアカウントにこの操作の K8s 権限がありません",
     notFound: "対象のオブジェクトが見つかりません（削除された可能性があります）",
+    targetReplaced: "対象は削除され同じ名前で作り直されており、送信時の対象ではないため、Agent は実行していません",
+    targetChanged: "送信後に対象の設定が変更されたため、Agent は実行していません",
     failed: "Agent での照会に失敗しました。しばらくしてから再試行してください",
   },
   roles: {

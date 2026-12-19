@@ -12,11 +12,16 @@ const (
 	CodeRejected      = "rejected"       // 执行方守门拒绝（来源、集群或目标不被允许），未执行
 	CodeForbidden     = "forbidden"      // K8s 拒绝：执行方的服务账号没有这项操作的权限
 	CodeNotFound      = "not_found"      // 要读的对象不存在（K8s 的 NotFound）
-	CodeFailed        = "failed"         // 其他失败
+	// CodeTargetReplaced 写之前核对：对象已被删掉、又建了同名的（UID 不是指令期望的），未执行
+	CodeTargetReplaced = "target_replaced"
+	// CodeTargetChanged 写之前核对：对象的设定在下发之后被改过（generation 不是指令期望的），未执行
+	CodeTargetChanged = "target_changed"
+	CodeFailed        = "failed" // 其他失败
 )
 
 // ResultCodes 全部失败类别（规格里的 ObserveFailureCode 枚举与它核对）
-var ResultCodes = []string{CodeNotConfigured, CodeInvalidParams, CodeTimeout, CodeUnavailable, CodeRejected, CodeForbidden, CodeNotFound, CodeFailed}
+var ResultCodes = []string{CodeNotConfigured, CodeInvalidParams, CodeTimeout, CodeUnavailable, CodeRejected, CodeForbidden, CodeNotFound,
+	CodeTargetReplaced, CodeTargetChanged, CodeFailed}
 
 // IsKnownResultCode 是否为已定义的失败类别。旧版 Agent 不带类别，不认识的类别都按 CodeFailed 处理
 func IsKnownResultCode(code string) bool {

@@ -40,6 +40,8 @@ func AgentFailureStatus(code string) int {
 		return http.StatusServiceUnavailable
 	case command.CodeNotFound:
 		return http.StatusNotFound
+	case command.CodeTargetReplaced, command.CodeTargetChanged:
+		return http.StatusConflict
 	default:
 		// rejected / forbidden / failed：不用 403（那是「当前用户没有权限」，界面会按登录 / 权限处理）
 		return http.StatusBadGateway
@@ -57,12 +59,14 @@ func WriteAgentFailure(w http.ResponseWriter, result *command.Result) {
 }
 
 var agentFailureMessage = map[string]string{
-	command.CodeNotConfigured: "Agent 没有接入所需的数据源",
-	command.CodeInvalidParams: "参数不合法",
-	command.CodeTimeout:       "Agent 执行超时",
-	command.CodeUnavailable:   "暂时连不上数据源",
-	command.CodeRejected:      "Agent 拒绝执行",
-	command.CodeForbidden:     "Agent 的服务账号没有这项操作的 K8s 权限",
-	command.CodeNotFound:      "要读的对象不存在",
-	command.CodeFailed:        "Agent 执行失败",
+	command.CodeNotConfigured:  "Agent 没有接入所需的数据源",
+	command.CodeInvalidParams:  "参数不合法",
+	command.CodeTimeout:        "Agent 执行超时",
+	command.CodeUnavailable:    "暂时连不上数据源",
+	command.CodeRejected:       "Agent 拒绝执行",
+	command.CodeForbidden:      "Agent 的服务账号没有这项操作的 K8s 权限",
+	command.CodeNotFound:       "要读的对象不存在",
+	command.CodeTargetReplaced: "对象已被删掉重建，不是下发时的那一个，没有执行",
+	command.CodeTargetChanged:  "对象的设定在下发之后被改过，没有执行",
+	command.CodeFailed:         "Agent 执行失败",
 }

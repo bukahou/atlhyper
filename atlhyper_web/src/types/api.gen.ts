@@ -6141,10 +6141,10 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /**
-                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。changed_elsewhere 也用于接手时对象已被改成既非方案设的值、也非原值。target_replaced：方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认），现在的不是方案当初看的那一个——接手、观察、改回去都不下发、不改回，记失败等人看。
+                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。changed_elsewhere 也用于接手时对象已被改成既非方案设的值、也非原值。target_replaced：方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认），现在的不是方案当初看的那一个——接手、观察、改回去都不下发、不改回，记失败等人看。Agent 写之前自己读对象核对出 UID 不是下发时期望的，同样记 target_replaced。target_changed：Agent 写之前自己读对象核对出对象的设定在下发之后被改过（generation 不是下发前核对用的快照里的），没有执行（改回去时没有改回），记失败等人看。
                  * @enum {string}
                  */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "rollback_managed" | "target_replaced" | "profile_captured" | "profile_unreached" | "no_profile_target";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "rollback_managed" | "target_replaced" | "target_changed" | "profile_captured" | "profile_unreached" | "no_profile_target";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;
@@ -10112,10 +10112,10 @@ export interface components {
             data: components["schemas"]["APMCorrelationResult"];
         };
         /**
-         * @description 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面
+         * @description 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行
          * @enum {string}
          */
-        ObserveFailureCode: "not_configured" | "invalid_params" | "timeout" | "unavailable" | "rejected" | "forbidden" | "not_found" | "failed";
+        ObserveFailureCode: "not_configured" | "invalid_params" | "timeout" | "unavailable" | "rejected" | "forbidden" | "not_found" | "target_replaced" | "target_changed" | "failed";
         /** @description 观测查询失败的响应：通用说明 + 失败类别 */
         ObserveFailureResponse: {
             /** @description 通用说明（兜底；界面按 code 出提示） */

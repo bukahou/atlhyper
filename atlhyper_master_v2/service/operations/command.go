@@ -73,6 +73,7 @@ func (s *CommandService) CreateCommand(ctx context.Context, req *model.CreateCom
 		Source:    req.Source,
 		CreatedBy: issuer(req),
 		CreatedAt: time.Now(),
+		Expect:    req.Expect,
 	}
 
 	// 4. 先持久化指令历史（只写需要留痕的指令，见 command.RecordsHistory）。

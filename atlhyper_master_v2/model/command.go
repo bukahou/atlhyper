@@ -2,6 +2,8 @@
 // 指令相关请求/响应模型
 package model
 
+import "AtlHyper/model_v3/command"
+
 // CreateCommandRequest 创建指令请求
 type CreateCommandRequest struct {
 	ClusterID       string                 `json:"clusterId"`
@@ -20,6 +22,8 @@ type CreateCommandRequest struct {
 	// HistorySource 指令历史里记的来源（谁发起的）；空 = Source。Source 定下发通道与来源核对（写操作只开放给 web），
 	// 3 档里 AtlHyper 自己执行的方案走 web 通道、历史记 ai，与它那条来源为 ai 的审计对得上。只供内部调用
 	HistorySource string `json:"-"`
+	// Expect 写指令期望改的对象（方案下发时按核对过的快照填），Agent 写之前比对；空 = 不核对。只供内部调用，⛔ 不从请求体读
+	Expect *command.TargetExpect `json:"-"`
 }
 
 // CreateCommandResponse 创建指令响应

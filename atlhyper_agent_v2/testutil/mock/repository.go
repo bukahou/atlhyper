@@ -40,11 +40,13 @@ type GenericRepository struct {
 	RestartWorkloadFn      func(ctx context.Context, kind, namespace, name string) error
 	UpdateWorkloadImageFn  func(ctx context.Context, kind, namespace, name, container, image string) error
 	SetWorkloadResourcesFn func(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error
-	CordonNodeFn           func(ctx context.Context, name string) error
-	UncordonNodeFn         func(ctx context.Context, name string) error
-	GetConfigMapDataFn     func(ctx context.Context, namespace, name string) (map[string]string, error)
-	GetSecretDataFn        func(ctx context.Context, namespace, name string) (map[string]string, error)
-	ExecuteFn              func(ctx context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error)
+	// WorkloadIdentityFn 不设时返回空 UID 与 generation 0
+	WorkloadIdentityFn func(ctx context.Context, kind, namespace, name string) (string, int64, error)
+	CordonNodeFn       func(ctx context.Context, name string) error
+	UncordonNodeFn     func(ctx context.Context, name string) error
+	GetConfigMapDataFn func(ctx context.Context, namespace, name string) (map[string]string, error)
+	GetSecretDataFn    func(ctx context.Context, namespace, name string) (map[string]string, error)
+	ExecuteFn          func(ctx context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error)
 }
 
 func (m *GenericRepository) DeletePod(ctx context.Context, namespace, name string, opts model.DeleteOptions) error {
@@ -115,4 +117,11 @@ func (m *GenericRepository) SetWorkloadResources(ctx context.Context, kind, name
 		return m.SetWorkloadResourcesFn(ctx, kind, namespace, name, container, requests, limits)
 	}
 	return nil
+}
+
+func (m *GenericRepository) WorkloadIdentity(ctx context.Context, kind, namespace, name string) (string, int64, error) {
+	if m.WorkloadIdentityFn != nil {
+		return m.WorkloadIdentityFn(ctx, kind, namespace, name)
+	}
+	return "", 0, nil
 }
