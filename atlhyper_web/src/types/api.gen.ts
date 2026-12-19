@@ -4642,6 +4642,8 @@ export interface components {
             next: components["schemas"]["IncidentNeighbor"] | null;
             /** @description 告警条件开的事件：条件盯的对象；不是条件开的为 null */
             conditionTarget: components["schemas"]["ConditionTargetView"] | null;
+            /** @description 看的人在处理人那一栏能做的动作（页面照着出按钮）：只有进行中的事件有；没有 incident.manage 时给带锁的认领与转交；自己在处理（不在等接手）时不给认领；有处理人时才有放手 */
+            ownerActions: components["schemas"]["AIOpsIncidentOwnerAction"][];
             /** @description 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起）；读库失败为 null（页面说读不到，不说成以前没出过） */
             similar: {
                 windowDays: number;
@@ -4889,6 +4891,19 @@ export interface components {
             awaiting: boolean;
             /** @description 处理人是不是这次请求的人（是的话页面不再给「我来处理」） */
             mine: boolean;
+        };
+        AIOpsIncidentOwnerAction: {
+            /**
+             * @description claim = 我来处理（被转交、等接手时点它算接手）；handoff = 转交；release = 放手
+             * @enum {string}
+             */
+            kind: "claim" | "handoff" | "release";
+            /** @description 推荐的那一个（没人认领、或转交给自己还在等接手时的「我来处理」） */
+            primary: boolean;
+            /** @description 看的人没有权限：页面出带锁的按钮 */
+            locked: boolean;
+            /** @description locked 时要的权限；不锁时为 null */
+            permission: components["schemas"]["Permission"] | null;
         };
         AIOpsIncidentStats: {
             totalIncidents: number;

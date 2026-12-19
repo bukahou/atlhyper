@@ -152,13 +152,15 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 	// 条件盯的对象：调用别人出的错，被调的路径按 traces.read 裁（与错误页同一条规则）
 	target := h.svc.GetIncidentConditionTarget(r.Context(), &detail.Incident).ForReader(handler.CanReadTraceContent(r))
-	handler.WriteJSON(w, http.StatusOK, incidentDetailResponse{IncidentDetail: out, ConditionTarget: target})
+	actions := aiops.OwnerActionsFor(out.State, out.Owner, handler.CanManageIncidents(r))
+	handler.WriteJSON(w, http.StatusOK, incidentDetailResponse{IncidentDetail: out, ConditionTarget: target, OwnerActions: actions})
 }
 
-// incidentDetailResponse 事件详情 + 条件盯的对象（不是条件开的为 null）
+// incidentDetailResponse 事件详情 + 条件盯的对象（不是条件开的为 null）+ 看的人在处理人那一栏能做的动作
 type incidentDetailResponse struct {
 	*aiops.IncidentDetail
-	ConditionTarget *model.ConditionTargetView `json:"conditionTarget"`
+	ConditionTarget *model.ConditionTargetView  `json:"conditionTarget"`
+	OwnerActions    []aiops.IncidentOwnerAction `json:"ownerActions"`
 }
 
 // Stats 事件统计

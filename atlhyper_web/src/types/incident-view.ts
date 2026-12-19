@@ -199,8 +199,13 @@ export type PlanNeedGap = import("@/types/api.gen").components["schemas"]["PlanN
  */
 type IncidentEvidenceStatus = "recorded" | "propagation_only" | "not_recorded";
 
+/** 处理人那一栏的一个动作：claim / handoff / release；locked = 没有权限，出带锁的按钮 */
+export type IncidentOwnerAction = components["schemas"]["AIOpsIncidentOwnerAction"];
+
 /** 详情响应在原有字段之外新增的几项 */
 export interface IncidentDetailView {
+  /** 看的人在处理人那一栏能做的动作（后端按权限、处理人、是否在等接手给；页面照着出按钮） */
+  ownerActions: IncidentOwnerAction[];
   /** 服务实际恢复（后端按快照给）：风险已回落时给；at 为 null 时写「未知」；还在异常中为 null */
   actualRecovery: { at: string | null; basis: "" | "pod_ready" | "pods_ready" | "probe_ok" } | null;
   /** null = 没有证据（原因见 evidenceStatus） */

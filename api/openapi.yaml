@@ -10193,7 +10193,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions]
       properties:
         impactsLimit:
           type: integer
@@ -10262,6 +10262,11 @@ components:
           description: 告警条件开的事件：条件盯的对象；不是条件开的为 null
           allOf:
           - $ref: '#/components/schemas/ConditionTargetView'
+        ownerActions:
+          type: array
+          description: 看的人在处理人那一栏能做的动作（页面照着出按钮）：只有进行中的事件有；没有 incident.manage 时给带锁的认领与转交；自己在处理（不在等接手）时不给认领；有处理人时才有放手
+          items:
+            $ref: '#/components/schemas/AIOpsIncidentOwnerAction'
         similar:
           type: object
           nullable: true
@@ -10703,6 +10708,26 @@ components:
         mine:
           type: boolean
           description: 处理人是不是这次请求的人（是的话页面不再给「我来处理」）
+    AIOpsIncidentOwnerAction:
+      type: object
+      additionalProperties: false
+      required: [kind, primary, locked, permission]
+      properties:
+        kind:
+          type: string
+          enum: [claim, handoff, release]
+          description: claim = 我来处理（被转交、等接手时点它算接手）；handoff = 转交；release = 放手
+        primary:
+          type: boolean
+          description: 推荐的那一个（没人认领、或转交给自己还在等接手时的「我来处理」）
+        locked:
+          type: boolean
+          description: 看的人没有权限：页面出带锁的按钮
+        permission:
+          nullable: true
+          description: locked 时要的权限；不锁时为 null
+          allOf:
+          - $ref: '#/components/schemas/Permission'
     AIOpsIncidentStats:
       type: object
       additionalProperties: false
