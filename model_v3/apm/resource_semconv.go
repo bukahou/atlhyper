@@ -19,6 +19,8 @@ var (
 	// ResAttrEnvironment 环境：约定 1.27 起由 deployment.environment 改名为 deployment.environment.name。
 	// 取值原样（不做别名归一）；都没报时为空串 =「未标环境」，⛔ 不从命名空间推
 	ResAttrEnvironment = resourceAttr("deployment.environment.name", "deployment.environment")
+	// ResAttrServiceName 服务名。ClickHouse 里是 ServiceName 列、不从 ResourceAttributes 取，所以不在 ResourceAttrs 里
+	ResAttrServiceName = resourceAttr("service.name")
 	// ResAttrServiceNamespace 服务的命名空间（服务身份的一部分，与 K8s 命名空间是两回事）
 	ResAttrServiceNamespace = resourceAttr("service.namespace")
 	ResAttrServiceVersion   = resourceAttr("service.version")
