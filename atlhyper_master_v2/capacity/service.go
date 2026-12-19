@@ -214,7 +214,7 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 	}
 	rs := rightsize(indexWorkloads(snap), usage, s.cfg.Params, planable)
 	rs.ComputedAt = now.Format(time.RFC3339)
-	return s.save(ctx, clusterID, kindRightsizing, rightsizingKey, now, rs)
+	return s.save(ctx, clusterID, kindRightsizing, rightsizingKey, now, rightsizingRecord{CapacityRightsizing: rs, Version: rightsizingVersion})
 }
 
 // merged 一项预测的对象与历史：这一轮取到了新数就并进已有的历史（对象的容量、用量取新的），没取到只有已有的
@@ -449,7 +449,7 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 		out.ComputedAt = latest.UTC().Format(time.RFC3339)
 	}
 
-	rs, err := s.loadRightsizing(ctx, clusterID)
+	rs, err := s.loadRightsizingRecord(ctx, clusterID) // 合计是上一次计算的读数，与表里的判断同一次；建议失效不影响它
 	if err != nil {
 		return nil, err
 	}
@@ -579,17 +579,35 @@ func (s *Service) Rightsizing(ctx context.Context, clusterID string) (*model.Cap
 	return rs, nil
 }
 
-// loadRightsizing 还没算过时是空的结果（参数照给）
+// loadRightsizing 还没算过时是空的结果（参数照给）；缓存的建议失效时给出原因（见 suggestionsUnavailable），
+// 并且各项不给建议、不能生成方案（页面、证据、生成方案都经这里）。概览的「多申请的」合计按存下的建议算（loadRightsizingRecord）
 func (s *Service) loadRightsizing(ctx context.Context, clusterID string) (*model.CapacityRightsizing, error) {
+	out, err := s.loadRightsizingRecord(ctx, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	if out.SuggestionsUnavailable != nil {
+		for i := range out.Items {
+			out.Items[i].Suggestion, out.Items[i].Planable = nil, false
+		}
+	}
+	return out, nil
+}
+
+// loadRightsizingRecord 库里存的结果，建议照旧留着；失效时只给原因
+func (s *Service) loadRightsizingRecord(ctx context.Context, clusterID string) (*model.CapacityRightsizing, error) {
 	r, err := s.repo.Get(ctx, clusterID, kindRightsizing, rightsizingKey)
 	if err != nil {
 		return nil, err
 	}
 	out := &model.CapacityRightsizing{Items: []model.RightsizingItem{}, Plans: []model.ActionPlan{}}
 	if r != nil {
-		if err := json.Unmarshal([]byte(r.ResultJSON), out); err != nil {
+		rec := rightsizingRecord{CapacityRightsizing: *out}
+		if err := json.Unmarshal([]byte(r.ResultJSON), &rec); err != nil {
 			return nil, fmt.Errorf("解析申请与实际: %w", err)
 		}
+		out = &rec.CapacityRightsizing
+		out.SuggestionsUnavailable = s.suggestionsUnavailable(r, &rec)
 		out.Plans = []model.ActionPlan{}
 	}
 	out.Params = s.cfg.Params
@@ -609,11 +627,21 @@ func (s *Service) ProposePlan(ctx context.Context, clusterID string, w model.Cap
 		if !strings.EqualFold(it.Workload.Kind, w.Kind) || it.Workload.Namespace != w.Namespace || it.Workload.Name != w.Name {
 			continue
 		}
+		if rs.SuggestionsUnavailable != nil {
+			return nil, model.ErrCapacityStale
+		}
 		if it.Suggestion == nil {
 			return nil, model.ErrCapacityNotFound
 		}
 		if !planable(it.Workload.Kind) {
 			return nil, model.ErrCapacityNotPlanable
+		}
+		snap, err := s.snaps.GetSnapshot(clusterID)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %v", model.ErrCapacityNoSnapshot, err)
+		}
+		if err := checkAgainstSnapshot(snap, it); err != nil {
+			return nil, err
 		}
 		return s.plans.ProposeChange(ctx, clusterID, model.PlanSourceCapacity, changeOf(it), actor)
 	}

@@ -45,7 +45,7 @@ func (j *EntryJudge) Status(host string, backends []string) string {
 		return statusUnknown
 	}
 	t := resolveTarget(j.targets, host)
-	return slo.DetermineStatus(now.Availability, t.Availability, now.P95Latency, t.P95Latency)
+	return slo.DetermineStatus(now.TotalRequests, now.BadRequests, t.Availability, now.P95Latency, t.P95Latency)
 }
 
 // mergeIngress 一个域名下几个后端的数合起来：请求与错误相加；分位数按各后端的延迟桶相加后取，

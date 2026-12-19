@@ -36,6 +36,8 @@ const (
 	CodeTargetMissing ViewErrorCode = "target_missing"
 	// CodeTargetReplaced 批准时改的对象已被删掉、又建了同名的（不是方案当初看的那一个）：没有执行，方案留在待批准
 	CodeTargetReplaced ViewErrorCode = "target_replaced"
+	// CodeSuggestionStale 按容量建议生成方案时，建议是按旧的情况算的（缓存已失效，或对象的原值、Pod 数已变）：没有生成，等下一次计算
+	CodeSuggestionStale ViewErrorCode = "suggestion_stale"
 	// CodePlanResultPending 批准后指令没能下发（集群没有改动），记成失败时暂时写不进库：方案先显示执行中，恢复后补记成没下发
 	CodePlanResultPending ViewErrorCode = "plan_result_pending"
 	// CodePostmortemState 事件还没恢复，或复盘已确认

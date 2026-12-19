@@ -67,3 +67,25 @@ func TestFreshness_LogsSilentWhileTracesFlow(t *testing.T) {
 		})
 	}
 }
+
+// 保留期的最早时间比主控现在还晚、超过容许的时钟偏差：不当作有效的下界（给 null）；在容许内、或在过去的照常给（阳性对照）
+func TestFreshness_FutureEarliestAtDropped(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ahead time.Duration
+		kept  bool
+	}{
+		"超前 1 小时": {time.Hour, false},
+		"超前 61 秒":  {61 * time.Second, false},
+		"超前 60 秒":  {60 * time.Second, true},
+		"一天前":     {-24 * time.Hour, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			resp := freshnessOf(&cluster.ClusterSnapshot{FetchedAt: freshnessNow, OTel: &cluster.OTelSnapshot{Freshness: &cluster.SignalFreshness{
+				MetricsAt: freshnessNow, EarliestAt: freshnessNow.Add(tc.ahead),
+			}}}, freshnessNow, loggap.Baseline{})
+			if (resp.EarliestAt != nil) != tc.kept {
+				t.Errorf("最早时间：%v，应%s", resp.EarliestAt, map[bool]string{true: "给", false: "为 null"}[tc.kept])
+			}
+		})
+	}
+}

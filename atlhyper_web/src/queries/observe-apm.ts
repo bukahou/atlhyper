@@ -14,6 +14,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getCorrelations, getServiceTimeSeries, getTraceDetail, getTracesOverview, queryTraces } from "./apm-fetch";
 import type { TimeRangeParams } from "@/lib/time-range";
+import type { ServiceSeriesScope } from "@/api/observe-apm";
 import type { CorrelationSubject, TraceFilter } from "@/types/observe-query";
 import { apmKeys } from "./keys";
 import { REFRESH } from "./refresh";
@@ -22,11 +23,11 @@ import { REFRESH } from "./refresh";
 // 服务详情层：某一个服务的数据
 // ============================================================
 
-/** 服务的时序趋势（延迟 / 吞吐 / 错误数） */
-export function apmServiceSeriesQuery(clusterId: string, serviceName: string, range: TimeRangeParams) {
+/** 服务的时序趋势（延迟 / 吞吐 / 错误数）；scope 限定命名空间与环境（不给 = 不分命名空间、全部环境） */
+export function apmServiceSeriesQuery(clusterId: string, serviceName: string, range: TimeRangeParams, scope: ServiceSeriesScope = {}) {
   return queryOptions({
-    queryKey: apmKeys.serviceSeries(clusterId, serviceName, range),
-    queryFn: ({ signal }) => getServiceTimeSeries(clusterId, serviceName, range, signal),
+    queryKey: apmKeys.serviceSeries(clusterId, serviceName, range, scope),
+    queryFn: ({ signal }) => getServiceTimeSeries(clusterId, serviceName, range, scope, signal),
     enabled: clusterId !== "" && serviceName !== "",
   });
 }

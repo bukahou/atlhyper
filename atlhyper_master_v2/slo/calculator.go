@@ -106,11 +106,17 @@ func CalculateErrorRate(totalRequests, errorRequests int64) float64 {
 	return float64(errorRequests) / float64(totalRequests) * 100
 }
 
-// DetermineStatus 判断 SLO 状态
+// AvailabilityBelow 可用性没达到目标：错误次数超过目标允许的次数（allowedBadEvents，按目标的十进制写法精确算）。
+// 按次数判，不按四舍五入过的成功率（20,000,000 次错 20,001 次显示成 99.9% 也是没达标）；没有请求时不算没达标
+func AvailabilityBelow(totalRequests, badRequests int64, targetAvailability float64) bool {
+	return totalRequests > 0 && badRequests > allowedBadEvents(totalRequests, targetAvailability)
+}
+
+// DetermineStatus 判断 SLO 状态（可用性按次数判，见 AvailabilityBelow）
 // 返回值：healthy / warning / critical
-func DetermineStatus(actualAvail, targetAvail float64, actualP95, targetP95 int) string {
+func DetermineStatus(totalRequests, badRequests int64, targetAvail float64, actualP95, targetP95 int) string {
 	// 可用性未达标 -> critical
-	if actualAvail < targetAvail {
+	if AvailabilityBelow(totalRequests, badRequests, targetAvail) {
 		return string(model_v3.HealthStatusCritical)
 	}
 	// 延迟超标 -> warning

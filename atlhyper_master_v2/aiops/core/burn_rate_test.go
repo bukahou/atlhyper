@@ -11,7 +11,7 @@ import (
 // IngressSLO.ErrorRate 是百分数（0-100），可用性目标也是百分数：0.5% 失败 ÷ 0.1% 预算 = 5
 func TestMaxBurnRate_UnitsMatch(t *testing.T) {
 	targets := []*database.SLOTarget{{Host: "shop/web", AvailabilityTarget: 99.9}}
-	ingress := []slo.IngressSLO{{ServiceKey: "shop/web", ErrorRate: 0.5}}
+	ingress := []slo.IngressSLO{{ServiceKey: "shop/web", ErrorRate: 0.5, TotalRequests: 1000, TotalErrors: 5}}
 
 	burn, ok := maxBurnRate(targets, ingress)
 	if !ok {
@@ -26,8 +26,8 @@ func TestMaxBurnRate_UnitsMatch(t *testing.T) {
 func TestMaxBurnRate_TargetByDomain(t *testing.T) {
 	targets := []*database.SLOTarget{{Host: "shop.example.com", AvailabilityTarget: 99}}
 	ingress := []slo.IngressSLO{
-		{ServiceKey: "shop/web", DisplayName: "shop.example.com", ErrorRate: 2},
-		{ServiceKey: "other/api", DisplayName: "api.example.com", ErrorRate: 50},
+		{ServiceKey: "shop/web", DisplayName: "shop.example.com", ErrorRate: 2, TotalRequests: 100, TotalErrors: 2},
+		{ServiceKey: "other/api", DisplayName: "api.example.com", ErrorRate: 50, TotalRequests: 100, TotalErrors: 50},
 	}
 	burn, ok := maxBurnRate(targets, ingress)
 	if !ok || math.Abs(burn-2) > 1e-9 {
@@ -38,5 +38,15 @@ func TestMaxBurnRate_TargetByDomain(t *testing.T) {
 func TestMaxBurnRate_NoData(t *testing.T) {
 	if _, ok := maxBurnRate([]*database.SLOTarget{{Host: "x", AvailabilityTarget: 99}}, nil); ok {
 		t.Error("没有对应数据时不应给出燃烧率")
+	}
+}
+
+// 燃烧率按次数算，不用 Agent 四舍五入过的错误率：目标 99.99%、100,000 次错 1 次（错误率显示 0）是 0.1 倍
+func TestMaxBurnRate_CountsNotRoundedRate(t *testing.T) {
+	targets := []*database.SLOTarget{{Host: "shop/web", AvailabilityTarget: 99.99}}
+	ingress := []slo.IngressSLO{{ServiceKey: "shop/web", TotalRequests: 100000, TotalErrors: 1, ErrorRate: 0}}
+	burn, ok := maxBurnRate(targets, ingress)
+	if !ok || math.Abs(burn-0.1) > 1e-9 {
+		t.Errorf("燃烧率 = %v (ok=%v), want 0.1", burn, ok)
 	}
 }

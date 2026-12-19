@@ -116,7 +116,7 @@ func assessDomain(host string, tls bool, services []model.ServiceSLO, target *mo
 		}
 		items = append(items, ing)
 		s.TargetSummary = ingressToSLOMetrics(ing)
-		s.Status = slo.DetermineStatus(s.TargetSummary.Availability, target.Availability, s.TargetSummary.P95Latency, target.P95Latency)
+		s.Status = slo.DetermineStatus(s.TargetSummary.TotalRequests, s.TargetSummary.BadRequests, target.Availability, s.TargetSummary.P95Latency, target.P95Latency)
 		s.ErrorBudget = budgetLeft(s.TargetSummary, target)
 		s.Budget = buildBudget(otel, []string{s.ServiceKey}, s.TargetSummary, target)
 		d.Status = worseStatus(d.Status, s.Status)
@@ -168,11 +168,11 @@ func buildBudget(otel *cluster.OTelSnapshot, keys []string, cur *model.SLOMetric
 	etaWindow, etaOK := slo.ExhaustWindow(target.WindowDays)
 	if otel != nil && otel.SLOWindows != nil {
 		for _, w := range slo.BurnRateWindows {
-			errorRate, ok := windowErrorRate(otel.SLOWindows[w], keys)
+			total, bad, ok := windowCounts(otel.SLOWindows[w], keys)
 			if !ok {
 				continue
 			}
-			rate := slo.BuildBurnRateWindow(w, errorRate, target.Availability)
+			rate := slo.BuildBurnRateWindow(w, total, bad, target.Availability)
 			out.BurnRates = append(out.BurnRates, rate)
 			if etaOK && w == etaWindow {
 				if hours, ok := slo.EstimateExhaustHours(out.RemainingPct, rate.Rate, target.WindowDays); ok {
@@ -184,13 +184,12 @@ func buildBudget(otel *cluster.OTelSnapshot, keys []string, cur *model.SLOMetric
 	return out
 }
 
-// windowErrorRate 一档窗口里这几个后端合起来的错误率（百分数）：坏请求之和 ÷ 请求之和。
+// windowCounts 一档窗口里这几个后端合起来的请求数与坏请求数（燃烧率按次数精确算，见 slo.BuildBurnRateWindow）。
 // 按次数合并，几个后端流量差得再多也不会被请求最多的那个盖住；这几个后端这一档都没出现（或这一档没采到）时 ok = false
-func windowErrorRate(win *slomodel.SLOWindowData, keys []string) (errorRate float64, ok bool) {
+func windowCounts(win *slomodel.SLOWindowData, keys []string) (total, bad int64, ok bool) {
 	if win == nil {
-		return 0, false
+		return 0, 0, false
 	}
-	var total, bad int64
 	for _, ing := range win.Current {
 		if !slices.Contains(keys, ing.ServiceKey) {
 			continue
@@ -199,7 +198,7 @@ func windowErrorRate(win *slomodel.SLOWindowData, keys []string) (errorRate floa
 		bad += ing.TotalErrors
 		ok = true
 	}
-	return slo.CalculateErrorRate(total, bad), ok
+	return total, bad, ok
 }
 
 // targetWindows 快照里各档窗口按后端分好的入口数据（目标窗口一样的入口共用）

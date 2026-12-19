@@ -53,7 +53,29 @@ var (
 	ErrCapacityNotFound = errors.New("没有这一项")
 	// ErrCapacityNotPlanable 这个对象不能生成方案（类型不在方案能改的类型里）
 	ErrCapacityNotPlanable = errors.New("这个对象现在不能生成方案")
+	// ErrCapacityStale 建议是按旧的情况算的：缓存已失效（见 CapacityRightsizing.SuggestionsUnavailable），
+	// 或当前快照里的原值（申请 / 上限）、调低申请时的 Pod 数与算建议时不同；等下一次计算
+	ErrCapacityStale = errors.New("建议是按旧的情况算的，等下一次计算")
+	// ErrCapacityNoSnapshot 生成方案前要按集群快照核对建议，而这个集群现在没有快照
+	ErrCapacityNoSnapshot = errors.New("这个集群现在没有快照，核对不了建议")
+	// ErrCapacityTargetMissing 快照里找不到建议改的工作负载或容器
+	ErrCapacityTargetMissing = errors.New("集群里找不到建议改的工作负载或容器")
 )
+
+// 建议暂不可用的原因（RightsizingUnavailable.Code）：缓存的建议失效时先不给（调高、调低都不给），下一次计算后恢复
+const (
+	RightsizingOutdated      = "outdated"       // 改版前算的（记录没有版本或版本旧）
+	RightsizingExpired       = "expired"        // 过了有效期（一个计算间隔）还没重算
+	RightsizingClockAhead    = "clock_ahead"    // 计算时刻晚于现在
+	RightsizingParamsChanged = "params_changed" // 算的时候用的参数与现在的不同
+)
+
+// RightsizingUnavailable 这一次计算的建议暂不可用：原因与有效期
+type RightsizingUnavailable struct {
+	Code string `json:"code"`
+	// ValidUntil 这一次计算的建议有效到什么时候（计算时刻 + 计算间隔，UTC RFC 3339）
+	ValidUntil string `json:"validUntil"`
+}
 
 // CapacityParams 容量的参数：都由后端定，随接口下发（页面上的说明按它写，⛔ 前端不另写一份）
 type CapacityParams struct {
@@ -311,6 +333,8 @@ type CapacityRightsizing struct {
 	Params     CapacityParams    `json:"params"`
 	// Plans 从容量页生成的方案（最近的在前，最多 CapacityPlansShown 个）；读的时候现取，不存
 	Plans []ActionPlan `json:"plans"`
+	// SuggestionsUnavailable 这一次计算的建议暂不可用（各项 suggestion 为 null、planable 为 false）；可用或还没算过为 null。读的时候判，不存
+	SuggestionsUnavailable *RightsizingUnavailable `json:"suggestionsUnavailable"`
 }
 
 // CapacityPlansShown 容量页列出最近几个从这里生成的方案

@@ -7,6 +7,7 @@
  */
 import type { CorrelationSubject, LogHistogramParams, LogQueryParams, TraceFilter } from "@/types/observe-query";
 import type { TimeRangeParams } from "@/lib/time-range";
+import type { ServiceSeriesScope } from "@/api/observe-apm";
 
 export const sessionKeys = {
   clusterList: () => ["session", "cluster-list"] as const,
@@ -180,8 +181,9 @@ export const apmKeys = {
   /** traceId 进键：快速切换链路时，显示的一定是最后点的那条 */
   traceDetail: (clusterId: string, traceId: string) =>
     ["apm", "trace-detail", { clusterId, traceId }] as const,
-  serviceSeries: (clusterId: string, serviceName: string, range: TimeRangeParams) =>
-    ["apm", "service-series", { clusterId, serviceName, ...range }] as const,
+  /** 命名空间与环境进键（env 为空串 = 未标环境，与不带是两份） */
+  serviceSeries: (clusterId: string, serviceName: string, range: TimeRangeParams, scope: ServiceSeriesScope = {}) =>
+    ["apm", "service-series", { clusterId, serviceName, ...range, ...scope }] as const,
   httpStats: (clusterId: string, serviceName: string, range: TimeRangeParams) =>
     ["apm", "http-stats", { clusterId, serviceName, ...range }] as const,
   dbStats: (clusterId: string, serviceName: string, range: TimeRangeParams) =>

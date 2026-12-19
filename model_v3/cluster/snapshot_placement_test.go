@@ -69,3 +69,25 @@ func TestTracedIdentityOf_SameNamespaceUnchanged(t *testing.T) {
 		t.Errorf("批量对应：%+v", got)
 	}
 }
+
+// 路由后端反查：同一 K8s 命名空间里另一个 K8s Service 的名字按对应规则落到别的 K8s 命名空间里同名的工作负载时，
+// 不是同一个服务（按完整的对象身份比，不只比类型 / 名字）；落在同一个 K8s 命名空间、选中同一个工作负载的照旧算（阳性对照）
+func TestBackendKeysOf_SameWorkloadNameInOtherK8sNamespace(t *testing.T) {
+	s := &ClusterSnapshot{OTel: &OTelSnapshot{APMServices: []apm.APMService{
+		{Namespace: "shop", Name: "gateway", K8sNamespace: "shop", WorkloadKind: "Deployment", WorkloadName: "web"},
+		{Namespace: "shop", Name: "frontend", K8sNamespace: "shop-other", WorkloadKind: "Deployment", WorkloadName: "web"},
+	}}}
+	for _, ns := range []string{"shop", "shop-other"} {
+		s.Deployments = append(s.Deployments, Deployment{Summary: DeploymentSummary{Namespace: ns, Name: "web"}})
+		s.ReplicaSets = append(s.ReplicaSets, ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: ns, Name: "web-1", OwnerKind: "Deployment", OwnerName: "web"}})
+		s.Pods = append(s.Pods, Pod{Summary: PodSummary{Namespace: ns, Name: "web-1-a", OwnerKind: "ReplicaSet", OwnerName: "web-1"}, Labels: map[string]string{"app": "web"}})
+	}
+	s.Services = []Service{
+		{Summary: ServiceSummary{Namespace: "shop", Name: "frontend"}, Selector: map[string]string{"app": "other"}},
+		{Summary: ServiceSummary{Namespace: "shop", Name: "web-headless"}, Selector: map[string]string{"app": "web"}},
+	}
+	got := s.BackendKeysOf("shop", "gateway")
+	if len(got) != 2 || got[0] != "shop/gateway" || got[1] != "shop/web-headless" {
+		t.Errorf("只认落在同一个 K8s 命名空间、同一个工作负载的 K8s Service：%v", got)
+	}
+}

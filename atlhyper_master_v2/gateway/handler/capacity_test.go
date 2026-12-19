@@ -3,6 +3,8 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,6 +24,8 @@ type fakeCapacity struct {
 	wl        model.CapacityWorkload
 	actor     string
 	err       error
+	// unavailable 「申请的和实际用的」带上「建议暂不可用」
+	unavailable *model.RightsizingUnavailable
 }
 
 func fptr(v float64) *float64 { return &v }
@@ -63,7 +67,7 @@ func (f *fakeCapacity) Rightsizing(context.Context, string) (*model.CapacityRigh
 			{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: "shop", Name: "search"}, Pods: 2, Verdict: model.RightsizeOver, Planable: true, DataHours: 120,
 				Containers: []model.RightsizingContainer{{Name: "app", CPU: use, Memory: use}},
 				LowerHeld:  &model.RightsizingHeld{Container: "app", Resource: "memory", CoverageHours: 0.3, NeedHours: 24, ShortHours: 23.7}}},
-		Plans: []model.ActionPlan{*fullPlan()}}, f.err
+		Plans: []model.ActionPlan{*fullPlan()}, SuggestionsUnavailable: f.unavailable}, f.err
 }
 
 func (f *fakeCapacity) RefreshForecast(_ context.Context, _, key string) (*model.CapacityForecastDetail, error) {
@@ -106,7 +110,17 @@ func TestCapacity_Responses(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s：%d %s", c.path, rec.Code, rec.Body)
 		}
-		contract.AssertResponse(t, c.method, c.spec, http.StatusOK, rec.Body.Bytes(), captureOnly("plans[].", true)...) // 容量页的方案不是抓剖析
+		absent := captureOnly("plans[].", true) // 容量页的方案不是抓剖析
+		if c.spec == "/api/v2/capacity/rightsizing" {
+			absent = append(absent, "suggestionsUnavailable.code", "suggestionsUnavailable.validUntil") // 可用时为 null，下面另测
+		}
+		contract.AssertResponse(t, c.method, c.spec, http.StatusOK, rec.Body.Bytes(), absent...)
+	}
+	stale := &fakeCapacity{unavailable: &model.RightsizingUnavailable{Code: model.RightsizingExpired, ValidUntil: "2026-12-01T16:00:00Z"}}
+	if rec := serve(stale, http.MethodGet, "/api/v2/capacity/rightsizing?cluster_id=c1"); rec.Code != http.StatusOK {
+		t.Fatalf("建议暂不可用：%d %s", rec.Code, rec.Body)
+	} else {
+		contract.AssertResponse(t, http.MethodGet, "/api/v2/capacity/rightsizing", http.StatusOK, rec.Body.Bytes(), captureOnly("plans[].", true)...)
 	}
 	// 表 0 级可看，附带的方案要 1 级（与 /plans 同一条）
 	level = middleware.RoleMember
@@ -142,10 +156,21 @@ func TestCapacity_Responses(t *testing.T) {
 		{"缺 cluster_id", "/api/v2/capacity/rightsizing/shop/deployment/x/plan", nil, http.StatusBadRequest},
 		{"没有建议", "/api/v2/capacity/rightsizing/shop/deployment/x/plan?cluster_id=c1", model.ErrCapacityNotFound, http.StatusNotFound},
 		{"现在不能改", "/api/v2/capacity/rightsizing/data/statefulset/db/plan?cluster_id=c1", model.ErrCapacityNotPlanable, http.StatusBadRequest},
+		{"建议已过时", "/api/v2/capacity/rightsizing/shop/deployment/catalog/plan?cluster_id=c1", model.ErrCapacityStale, http.StatusConflict},
+		{"没有快照", "/api/v2/capacity/rightsizing/shop/deployment/catalog/plan?cluster_id=c1", fmt.Errorf("%w: boom", model.ErrCapacityNoSnapshot), http.StatusConflict},
+		{"对象不在了", "/api/v2/capacity/rightsizing/shop/deployment/catalog/plan?cluster_id=c1", model.ErrCapacityTargetMissing, http.StatusConflict},
 	} {
 		rec := serve(&fakeCapacity{err: c.err}, http.MethodPost, c.path)
 		if rec.Code != c.code {
 			t.Errorf("%s：期望 %d，实际 %d", c.name, c.code, rec.Code)
+		}
+		want := map[int]ViewErrorCode{http.StatusConflict: map[error]ViewErrorCode{model.ErrCapacityStale: CodeSuggestionStale, model.ErrCapacityTargetMissing: CodeTargetMissing}[c.err]}[c.code]
+		if errors.Is(c.err, model.ErrCapacityNoSnapshot) {
+			want = CodeNoSnapshot
+		}
+		var body ViewError
+		if want != "" && (json.Unmarshal(rec.Body.Bytes(), &body) != nil || body.Code != want || strings.Contains(body.Error, "boom")) {
+			t.Errorf("%s：原因码 %q（不带底层的错误）：%s", c.name, want, rec.Body)
 		}
 		contract.AssertResponse(t, http.MethodPost, plan, c.code, rec.Body.Bytes())
 	}

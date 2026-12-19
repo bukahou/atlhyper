@@ -45,6 +45,10 @@ export function proposeCapacityPlanMutation(clusterId: string) {
     onSuccess: async (_plan, _w, _r, context) => {
       await Promise.all([context.client.invalidateQueries({ queryKey: capacityKeys.all }), context.client.invalidateQueries({ queryKey: planKeys.all })]);
     },
+    // 被拒（建议已过时、对象已变）时重取一次表：建议与「暂不可用」的说明跟着后端走
+    onError: async (_err, _w, _r, context) => {
+      await context.client.invalidateQueries({ queryKey: capacityKeys.all });
+    },
   });
 }
 

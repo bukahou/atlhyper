@@ -3,7 +3,9 @@
 /**
  * 日志（/logs）：搜索与筛选、每个时段的条数（按级别叠）、左侧的分布、日志正文（要 logs.read）。
  * 时间范围跟顶栏；筛选只在后端做（后端一次只接受一个级别、一个服务）。
- * 列表实时刷新；展开一行或往前翻时暂停：时间窗固定成后端给的这一页的起止，往前翻的页都在同一段时间里，集群、筛选或时间范围一变就回到实时。
+ * 列表实时刷新；展开一行或往前翻时暂停：时间窗固定成后端给的这一页的起止，往前翻的页都在同一段时间里，集群、筛选或时间范围一变就回到实时
+ * （暂停与「加载更早的」都丢掉，再回到原来的条件也是实时）。
+ * 选了服务时对照它的 P95：与日志同一个命名空间与环境（没选 = 不分命名空间 / 全部环境）。
  * 换了条件、新结果还没回来时点暂停，不固定上一组条件留着的占位结果：停在这组条件的第一份结果上、回来之前显示加载中（见 ui/logs/log-pause.ts）。
  */
 import { useEffect, useRef, useState } from "react";
@@ -28,7 +30,7 @@ import { fill } from "@/ui/format/template";
 import { useInitialParam } from "@/ui/hooks/useInitialParam";
 import { LogList } from "./_parts/LogList";
 import { AskButton } from "@/ui/ask/AskButton";
-import { activePin, logListView, pauseStep, pinScope, type LogPin, type PauseStep } from "@/ui/logs/log-pause";
+import { activePin, keptPin, logListView, moreAfterPinStep, pauseStep, pinScope, type LogPin, type PauseStep } from "@/ui/logs/log-pause";
 
 const PAGE = 50;
 
@@ -64,6 +66,8 @@ export default function LogsPage() {
   const scope = pinScope(clusterId, filter);
   const [pinned, setPinned] = useState<LogPin | null>(null);
   const pin = activePin(pinned, scope);
+  // 离开停下时的那组条件就丢掉暂停（渲染时按条件调整状态，React 立刻以新状态重渲染）
+  if (pinned !== null && keptPin(pinned, scope) === null) setPinned(null);
   const fixed = pin?.window ?? null;
   const pinnedParams = (w: { from: string; to: string }) => ({ ...conditions, startTime: w.from, endTime: w.to, limit: PAGE });
   const canRead = ready && can("logs.read");
@@ -81,22 +85,23 @@ export default function LogsPage() {
     if (step.kind === "wait") setPinned({ scope, window: null });
     return step.kind;
   };
-  // 实时时点「加载更早的」：先固定时间窗，换到固定时间窗那份之后再翻一页
-  const moreAfterPin = useRef(false);
+  // 实时时点「加载更早的」：先固定时间窗，换到固定时间窗那份之后再翻一页（记下点的时候那组条件，条件变了就丢掉）
+  const moreAfterPin = useRef<string | null>(null);
   useEffect(() => {
-    if (moreAfterPin.current && fixed && list.hasNextPage && !list.isFetching) {
-      moreAfterPin.current = false;
-      void list.fetchNextPage();
-    }
+    const step = moreAfterPinStep(moreAfterPin.current, scope, fixed !== null, list);
+    if (step === "wait") return;
+    moreAfterPin.current = null;
+    if (step === "fetch") void list.fetchNextPage();
   });
   const onMore = () => {
     if (fixed) void list.fetchNextPage();
-    else if (pause() === "pin") moreAfterPin.current = true;
+    else if (pause() === "pin") moreAfterPin.current = scope;
   };
   const histogram = useQuery(logHistogramQuery(clusterId, filter));
   const rangeParams = uiRangeParams(range);
   const compareOn = service !== "" && can("apm.summary.read") && !!rangeParams.since;
-  const compare = useQuery({ ...apmServiceSeriesQuery(clusterId, service, rangeParams), enabled: compareOn && clusterId !== "" });
+  const compareScope = { ...(namespace ? { namespace } : {}), ...(env !== null ? { env } : {}) };
+  const compare = useQuery({ ...apmServiceSeriesQuery(clusterId, service, rangeParams, compareScope), enabled: compareOn && clusterId !== "" });
   // 那句结论与柱图同一组筛选（后端按同一组参数现查，落到同一份缓存）
   const insightFilter = {
     ...(search && canSearch ? { query: search } : {}),
@@ -109,7 +114,7 @@ export default function LogsPage() {
   const reset = (fn: () => void) => {
     fn();
     setPinned(null);
-    moreAfterPin.current = false;
+    moreAfterPin.current = null;
   };
   const filtered = search !== "" || level !== "" || service !== "" || namespace !== "" || env !== null;
   const se = t.ui.services.env;

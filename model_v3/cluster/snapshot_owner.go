@@ -488,13 +488,13 @@ func (s *ClusterSnapshot) BackendKeysOf(namespace, name string) []string {
 		k8sNs = namespace
 	}
 	keys := []string{k8sNs + "/" + name}
-	k := t.WorkloadKey()
+	k := t.ObjectKey() // 按完整的对象身份比：K8s Service 名按对应规则可能落到别的 K8s 命名空间里同名的工作负载
 	for i := range s.Services {
 		svc := &s.Services[i].Summary
 		if svc.Namespace != k8sNs || svc.Name == name || k == "" {
 			continue
 		}
-		if s.ResolveService(k8sNs, svc.Name).WorkloadKey() == k {
+		if s.ResolveService(k8sNs, svc.Name).ObjectKey() == k {
 			keys = append(keys, k8sNs+"/"+svc.Name)
 		}
 	}

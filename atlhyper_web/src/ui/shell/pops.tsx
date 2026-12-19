@@ -82,6 +82,8 @@ export function FreshPop({ anchor, onClose }: PopProps) {
   return (
     <Popover anchor={anchor} onClose={onClose}>
       <h3>{s.freshTitle}</h3>
+      {/* 请求失败时还留着上一次的结果：先说清楚，采集那一行说未知 */}
+      {fresh.isError && <p className="xs warn">{s.freshFailed}</p>}
       {(fresh.data?.signals ?? []).map((sig) => (
         <div className="pr" key={sig.signal}>
           <span>
@@ -89,7 +91,8 @@ export function FreshPop({ anchor, onClose }: PopProps) {
             {s.signals[sig.signal]}
           </span>
           <em>
-            {sig.lastDataAt ? ago(sig.lastDataAt, now, agoText) : s.freshNever}
+            {sig.status === "clock_skew" ? s.clockAhead : sig.lastDataAt ? ago(sig.lastDataAt, now, agoText) : s.freshNever}
+            {sig.status === "idle" && ` · ${s.quiet}`}
             {sig.status === "silent" && ` · ${s.logsSilent}`}
           </em>
           {/* 日志整体还在来、但有服务超过它平时最长的空档没来（后端判） */}
@@ -103,10 +106,10 @@ export function FreshPop({ anchor, onClose }: PopProps) {
       {fresh.data && (
         <div className="pr">
           <span>
-            <Dot tone={fresh.data.collectorHealthy ? "ok" : "crit"} />
+            <Dot tone={fresh.isError ? "warn" : fresh.data.collectorHealthy ? "ok" : "crit"} />
             {s.collector}
           </span>
-          <em>{fresh.data.collectorHealthy ? s.collectorUp : s.collectorDown}</em>
+          <em>{fresh.isError ? s.collectorUnknown : fresh.data.collectorHealthy ? s.collectorUp : s.collectorDown}</em>
         </div>
       )}
       <p className="xs mut2">{s.freshHint}</p>

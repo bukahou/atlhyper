@@ -49,7 +49,7 @@ type FreshnessResponse struct {
 	CollectorHealthy bool `json:"collectorHealthy"`
 	// Headline 顶栏「实时 · N 秒前」那一项：以 K8s 快照为准（Agent 定时推送，最能说明还连着集群）
 	Headline FreshnessHeadline `json:"headline"`
-	// EarliestAt 指标、链路、日志都还留着的最早时间（RFC 3339，UTC）；更早的已过保留期。查不到为 null
+	// EarliestAt 指标、链路、日志都还留着的最早时间（RFC 3339，UTC）；更早的已过保留期。查不到、或比主控现在还晚超过容许的时钟偏差时为 null
 	EarliestAt *string `json:"earliestAt"`
 }
 
