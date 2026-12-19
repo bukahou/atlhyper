@@ -242,7 +242,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 
 		go func() {
 			defer wg.Done()
-			result, err := s.dashboardRepo.ListIngressSLO(ctx, defaultSince)
+			result, _, err := s.dashboardRepo.ListIngressSLO(ctx, defaultSince)
 			if err != nil {
 				log.Warn("Dashboard SLOIngress 查询失败", "err", err)
 				markFailed(cluster.OTelSignalIngressSLO)

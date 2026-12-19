@@ -146,6 +146,7 @@ func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*mod
 	current, previous := viewIngress(a.otel, timeRange)
 	for i := range a.domains {
 		withViewReadings(&a.domains[i], current, previous)
+		withViewCoverage(&a.domains[i], a.otel, timeRange, a.attributed)
 	}
 	withBars(a.domains, a.otel, time.Now())
 	return &model.SLODomainsResponseV2{

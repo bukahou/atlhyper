@@ -351,7 +351,8 @@ type APMDashboardRepository interface {
 
 // SLODashboardRepository SLO Dashboard 数据采集
 type SLODashboardRepository interface {
-	ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
+	// ListIngressSLO 有请求的后端，与这段时间有样本、请求数没增加的后端（同一次查询）
+	ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, *slo.SLOWindowCoverage, error)
 	ListIngressSLOPrevious(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
 	GetIngressSLOHistory(ctx context.Context, since, bucket time.Duration) ([]slo.SLOHistoryPoint, error)
 	// 注: 服务网格 SLO 已移除 —— SLO 只做 ingress 外部视角,
@@ -470,7 +471,8 @@ type ProbeRange struct {
 
 // SLOQueryRepository SLO 查询仓库（按需查询）
 type SLOQueryRepository interface {
-	ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
+	// ListIngressSLO 有请求的后端，与这段时间有样本、请求数没增加的后端（同一次查询）
+	ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, *slo.SLOWindowCoverage, error)
 	ListIngressSLOPrevious(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
 	GetIngressSLOHistory(ctx context.Context, since, bucket time.Duration) ([]slo.SLOHistoryPoint, error)
 	IngressSeriesQueryRepository

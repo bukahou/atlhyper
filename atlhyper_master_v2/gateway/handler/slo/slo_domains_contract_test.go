@@ -47,6 +47,20 @@ func TestDomainsV2_MatchesSpec(t *testing.T) {
 				d.Budget.BurnRates[j].Status = "crit"
 			}
 		}
+		fixCoverage := func(c *model.SLOBackendCoverage) {
+			c.Window, c.Basis = "1h", model.SLOBasisObservedBackends
+			for k := range c.Missing {
+				c.Missing[k].Reason = model.SLOBackendNoSamples
+			}
+		}
+		for _, c := range []*model.SLOBackendCoverage{d.Coverage, d.TargetCoverage} {
+			if c != nil {
+				fixCoverage(c)
+			}
+		}
+		for j := range d.BurnCoverage {
+			fixCoverage(&d.BurnCoverage[j])
+		}
 	}
 	rec := httptest.NewRecorder()
 	NewSLOHandler(domainsQuery{resp: &resp}, nil).DomainsV2(rec, httptest.NewRequest(http.MethodGet, "/api/v2/slo/domains/v2?cluster_id=c1", nil))

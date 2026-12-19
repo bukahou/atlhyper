@@ -21,6 +21,8 @@ type assessment struct {
 	otel    *cluster.OTelSnapshot
 	domains []model.DomainSLOResponseV2
 	summary model.SLOSummary
+	// attributed 全部入口背后的后端（后端纳入情况里「归不到域名」按它数）
+	attributed map[string]bool
 }
 
 // Summary 各入口按自己的目标窗口达标与否的汇总（与 SLO 页顶上的四个数同一份、同一个口径）
@@ -62,7 +64,9 @@ func assess(ctx context.Context, src Source, clusterID string) (*assessment, err
 			domains = append(domains, v.assessMappedDomain(ctx, clusterID, name, targetMap, otel, windows))
 		}
 	}
-	return &assessment{otel: otel, domains: domains, summary: summarize(domains, otel)}, nil
+	attributed := attributedKeys(domains)
+	withTargetCoverage(domains, otel, attributed)
+	return &assessment{otel: otel, domains: domains, summary: summarize(domains, otel), attributed: attributed}, nil
 }
 
 // assessMappedDomain 有路由映射的域名：后端按映射分组（每个后端一行，路径并在一起）

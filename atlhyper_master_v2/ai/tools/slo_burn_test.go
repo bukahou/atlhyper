@@ -97,3 +97,43 @@ func TestQuerySLO_MultiBackendBurnRateMatchesPage(t *testing.T) {
 		t.Fatalf("一小时燃烧率 %+v，入口 %s", toolRate, got.Domains[0].Status)
 	}
 }
+
+// 出错的后端这一小时一样本都没有（新版 Agent 带了样本情况）：工具照页面的数给一小时 0 倍、good，
+// 同时在 backendCoverage 里写明「纳入 1 个、应有 2 个、shop/checkout 没采到」，口径是「已观测的后端」
+func TestQuerySLO_BackendCoverageWhenBackendMissing(t *testing.T) {
+	cov := func() *slomodel.SLOWindowCoverage { return &slomodel.SLOWindowCoverage{IdleBackends: []string{}} }
+	src := twoBackendSLO{otel: &cluster.OTelSnapshot{SLOWindows: map[string]*slomodel.SLOWindowData{
+		"1h": {Current: []slomodel.IngressSLO{sloIngressOf("shop/gateway", 800, 0)}, Coverage: cov()},
+		"7d": {Current: []slomodel.IngressSLO{sloIngressOf("shop/gateway", 90000, 0), sloIngressOf("shop/checkout", 10000, 200)}, Coverage: cov()},
+	}}}
+	out, err := querySLO(context.Background(), Deps{SLOView: realSLOPage{src}}, "c1", querySLOParams{Domain: "shop.example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Domains []struct {
+			Budget struct {
+				BurnRates []slo.BurnRateWindow `json:"burnRates"`
+			} `json:"budget"`
+			BackendCoverage struct {
+				InTargetWindow *model.SLOBackendCoverage  `json:"inTargetWindow"`
+				BurnRates      []model.SLOBackendCoverage `json:"burnRates"`
+			} `json:"backendCoverage"`
+		} `json:"domains"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil || len(got.Domains) != 1 {
+		t.Fatalf("%v：%s", err, out)
+	}
+	d := got.Domains[0]
+	if len(d.Budget.BurnRates) == 0 || d.Budget.BurnRates[0].Window != "1h" || d.Budget.BurnRates[0].Rate != 0 || d.Budget.BurnRates[0].Status != "good" {
+		t.Fatalf("燃烧率与页面一样按剩下的后端算：%+v", d.Budget.BurnRates)
+	}
+	c := d.BackendCoverage.BurnRates
+	if len(c) != 1 || c[0].Window != "1h" || c[0].Included != 1 || c[0].Expected != 2 || c[0].Basis != model.SLOBasisObservedBackends ||
+		len(c[0].Missing) != 1 || c[0].Missing[0].ServiceKey != "shop/checkout" || c[0].Missing[0].Reason != model.SLOBackendNoSamples {
+		t.Fatalf("各档燃烧率的后端纳入情况：%+v", c)
+	}
+	if t7 := d.BackendCoverage.InTargetWindow; t7 == nil || t7.Included != 2 || t7.Basis != model.SLOBasisAllBackends {
+		t.Fatalf("目标窗口两个后端都在：%+v", t7)
+	}
+}

@@ -83,7 +83,7 @@ func (s *snapshotService) fetchSLOWindow(ctx context.Context, wc sloWindowConfig
 	windowCtx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 
-	current, err := s.dashboardRepo.ListIngressSLO(windowCtx, wc.since)
+	current, coverage, err := s.dashboardRepo.ListIngressSLO(windowCtx, wc.since)
 	if err != nil {
 		log.Warn("SLO 窗口 current 查询失败", "window", wc.key, "err", err)
 		return nil
@@ -109,6 +109,7 @@ func (s *snapshotService) fetchSLOWindow(ctx context.Context, wc sloWindowConfig
 		Current:  current,
 		Previous: previous,
 		History:  history,
+		Coverage: coverage,
 	}
 }
 

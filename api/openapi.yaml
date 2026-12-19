@@ -11435,7 +11435,7 @@ components:
     SLOV2DomainSLOResponseV2:
       type: object
       additionalProperties: false
-      required: [domain, tls, services, summary, targetSummary, targetWindowCollected, target, status, errorBudgetRemaining, bars24h, bars7d]
+      required: [domain, tls, services, summary, targetSummary, targetWindowCollected, target, status, errorBudgetRemaining, bars24h, bars7d, coverage, targetCoverage, burnCoverage]
       properties:
         domain:
           type: string
@@ -11487,6 +11487,61 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SLOV2Bar'
+        coverage:
+          description: 查看窗口的读数（summary）纳入了哪几个后端；Agent 没带样本情况（旧版）、这一档没采到或读数退回了最近 5 分钟时为 null（不知道）
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/SLOV2SLOBackendCoverage'
+        targetCoverage:
+          description: 目标窗口的读数（targetSummary、达标与否、预算）纳入了哪几个后端；不知道时为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/SLOV2SLOBackendCoverage'
+        burnCoverage:
+          type: array
+          description: 各档燃烧率（budget.burnRates）纳入了哪几个后端，按档从短到长；只列知道的档（旧版 Agent 时为空）
+          items:
+            $ref: '#/components/schemas/SLOV2SLOBackendCoverage'
+    SLOV2SLOBackendCoverage:
+      type: object
+      additionalProperties: false
+      description: >-
+        一档窗口里入口的读数纳入了几个后端。计算规则不变（某个后端没有请求时按出现的后端合起来算），这里只说明算进了谁；
+        basis = observed_backends 时有后端这段时间一个样本都没有，读数只是已观测的后端的
+      required: [window, included, expected, missing, basis, unattributed]
+      properties:
+        window:
+          type: string
+          enum: [1h, 6h, 24h, 3d, 7d]
+        included:
+          type: integer
+          description: 这段时间有请求、算进读数的后端个数
+        expected:
+          type: integer
+          description: 入口背后应有的后端个数（路由映射里这个域名的后端，与入口读数合并的是同一组）
+        missing:
+          type: array
+          description: 没算进读数的后端与原因
+          items:
+            $ref: '#/components/schemas/SLOV2SLOMissingBackend'
+        basis:
+          type: string
+          enum: [all_backends, observed_backends]
+          description: all_backends = 应有的后端都看到了（没算进的只是没有请求），读数就是整个入口的；observed_backends = 有后端一个样本都没有，读数只是已观测的后端的
+        unattributed:
+          type: integer
+          description: 这段时间有请求、但不在任何入口路由里的后端个数（归不到域名，不算进任何入口）
+    SLOV2SLOMissingBackend:
+      type: object
+      additionalProperties: false
+      required: [serviceKey, reason]
+      properties:
+        serviceKey:
+          type: string
+        reason:
+          type: string
+          enum: [zero_traffic, no_samples]
+          description: zero_traffic = 这段时间有它的样本、请求数没有增加（看到了零流量）；no_samples = 这段时间一个样本都没有（没采到）
     SLOV2SLOBudget:
       type: object
       additionalProperties: false

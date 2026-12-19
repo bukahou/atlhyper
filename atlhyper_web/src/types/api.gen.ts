@@ -5365,6 +5365,38 @@ export interface components {
             errorBudgetRemaining: number | null;
             bars24h: components["schemas"]["SLOV2Bar"][];
             bars7d: components["schemas"]["SLOV2Bar"][];
+            /** @description 查看窗口的读数（summary）纳入了哪几个后端；Agent 没带样本情况（旧版）、这一档没采到或读数退回了最近 5 分钟时为 null（不知道） */
+            coverage: components["schemas"]["SLOV2SLOBackendCoverage"] | null;
+            /** @description 目标窗口的读数（targetSummary、达标与否、预算）纳入了哪几个后端；不知道时为 null */
+            targetCoverage: components["schemas"]["SLOV2SLOBackendCoverage"] | null;
+            /** @description 各档燃烧率（budget.burnRates）纳入了哪几个后端，按档从短到长；只列知道的档（旧版 Agent 时为空） */
+            burnCoverage: components["schemas"]["SLOV2SLOBackendCoverage"][];
+        };
+        /** @description 一档窗口里入口的读数纳入了几个后端。计算规则不变（某个后端没有请求时按出现的后端合起来算），这里只说明算进了谁； basis = observed_backends 时有后端这段时间一个样本都没有，读数只是已观测的后端的 */
+        SLOV2SLOBackendCoverage: {
+            /** @enum {string} */
+            window: "1h" | "6h" | "24h" | "3d" | "7d";
+            /** @description 这段时间有请求、算进读数的后端个数 */
+            included: number;
+            /** @description 入口背后应有的后端个数（路由映射里这个域名的后端，与入口读数合并的是同一组） */
+            expected: number;
+            /** @description 没算进读数的后端与原因 */
+            missing: components["schemas"]["SLOV2SLOMissingBackend"][];
+            /**
+             * @description all_backends = 应有的后端都看到了（没算进的只是没有请求），读数就是整个入口的；observed_backends = 有后端一个样本都没有，读数只是已观测的后端的
+             * @enum {string}
+             */
+            basis: "all_backends" | "observed_backends";
+            /** @description 这段时间有请求、但不在任何入口路由里的后端个数（归不到域名，不算进任何入口） */
+            unattributed: number;
+        };
+        SLOV2SLOMissingBackend: {
+            serviceKey: string;
+            /**
+             * @description zero_traffic = 这段时间有它的样本、请求数没有增加（看到了零流量）；no_samples = 这段时间一个样本都没有（没采到）
+             * @enum {string}
+             */
+            reason: "zero_traffic" | "no_samples";
         };
         /** @description 剩余、允许、已用都按目标窗口的请求算，与查看窗口无关 */
         SLOV2SLOBudget: {

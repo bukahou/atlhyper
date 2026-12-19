@@ -42,6 +42,19 @@ export const sloZh = {
   status: { healthy: "达标", warning: "没达标", critical: "没达标", unknown: "没有数据" } as Record<string, string>,
   barsAria: "{host} 最近 7 天每 6 小时一格的状态",
   barsAria24h: "{host} 最近 24 小时每小时一格的状态",
+  /** 入口的读数纳入了几个后端（数、原因码、口径由后端给） */
+  coverage: {
+    observed: "{scope}的读数只是已观测的 {included} 个后端的（应有 {expected} 个），不能当成整个入口都正常 —— {missing}。",
+    partial: "{scope}的读数算了 {included} 个后端（应有 {expected} 个，其余的这段时间没有请求）—— {missing}。",
+    missing: "{service}：{reason}",
+    reasons: {
+      zero_traffic: "这段时间有样本、没有请求",
+      no_samples: "这段时间一个样本都没有（没采到）",
+    } satisfies Record<Schemas["SLOV2SLOMissingBackend"]["reason"], string> as Record<Schemas["SLOV2SLOMissingBackend"]["reason"], string>,
+    unattributed: "这段时间另有 {n} 个后端有请求、但不在任何入口的路由里。",
+    tableMark: "已观测 {included}/{expected} 个后端",
+    scopeTarget: "目标窗口（最近 {days} 天）",
+  },
   detail: {
     through: "经过 {services}",
     budget: "错误预算",
