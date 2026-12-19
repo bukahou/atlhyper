@@ -40,7 +40,7 @@ func TestRecheck_LaterSnapshotsDoNotRevert(t *testing.T) {
 	}
 	keysOf := func(t *testing.T, snap *cluster.ClusterSnapshot, name string) (string, int) {
 		t.Helper()
-		v := ServiceView(snap.OTel, "shop", name, nil, true)
+		v := ServiceView(snap.OTel, "shop", name, nil, true, nil)
 		if v.Service == nil {
 			t.Fatalf("%s 没有结果：%+v", name, v)
 		}

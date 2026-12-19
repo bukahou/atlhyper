@@ -7311,22 +7311,22 @@ export interface components {
          * @description 检查项：约定名（service.name、service.namespace、deployment.environment.name、service.version、service.instance.id）或一组属性的代码
          * @enum {string}
          */
-        ConformanceKey: "service.name" | "service.namespace" | "deployment.environment.name" | "service.version" | "service.instance.id" | "k8s" | "http" | "peer" | "rpc" | "db" | "messaging" | "exception" | "logs" | "runtime";
+        ConformanceKey: "service.name" | "service.namespace" | "deployment.environment.name" | "service.version" | "service.instance.id" | "k8s" | "http" | "peer" | "rpc" | "db" | "messaging" | "exception" | "logs" | "code_source" | "runtime";
         /**
          * @description 一项的状态：present / legacy / missing / not_applicable；异常为 span_event / log_record / status_only；运行时另有 type_mismatch
          * @enum {string}
          */
-        ConformanceState: "present" | "legacy" | "missing" | "not_applicable" | "span_event" | "log_record" | "status_only" | "type_mismatch";
+        ConformanceState: "present" | "legacy" | "missing" | "not_applicable" | "span_event" | "log_record" | "status_only" | "partial" | "registered" | "type_mismatch";
         /**
          * @description 缺了会失效的功能
          * @enum {string}
          */
-        ConformanceAffect: "per_service" | "same_name_split" | "environment_split" | "release_compare" | "code_changes" | "regression_origin" | "runtime_by_instance" | "k8s_mapping" | "change_correlation" | "profiling" | "endpoint_stats" | "error_class" | "endpoint_grouping" | "call_graph" | "fault_chain" | "operation_name" | "db_node" | "slow_queries" | "error_type" | "stacktrace" | "code_location" | "trace_logs" | "error_evidence" | "runtime_card" | "pool_saturation";
+        ConformanceAffect: "per_service" | "same_name_split" | "environment_split" | "release_compare" | "code_changes" | "regression_origin" | "runtime_by_instance" | "k8s_mapping" | "change_correlation" | "profiling" | "endpoint_stats" | "error_class" | "endpoint_grouping" | "call_graph" | "fault_chain" | "operation_name" | "db_node" | "slow_queries" | "error_type" | "stacktrace" | "code_location" | "trace_logs" | "error_evidence" | "runtime_card" | "code_locate" | "pool_saturation";
         /**
          * @description 说明的代码（页面按代码出说法）
          * @enum {string}
          */
-        ConformanceNoteCode: "sdk_default_name" | "namespace_fallback_k8s" | "version_from_image" | "instance_in_k8s" | "route_folding" | "mq_not_drawn" | "no_http" | "no_outgoing_calls" | "no_rpc" | "no_db_spans" | "no_messaging" | "no_errors" | "no_otlp_logs" | "no_trace_context" | "type_mismatch";
+        ConformanceNoteCode: "sdk_default_name" | "namespace_fallback_k8s" | "version_from_image" | "instance_in_k8s" | "route_folding" | "mq_not_drawn" | "no_http" | "no_outgoing_calls" | "no_rpc" | "no_db_spans" | "no_messaging" | "no_errors" | "no_otlp_logs" | "no_trace_context" | "code_registered" | "revision_from_version" | "type_mismatch";
         ConformanceNote: {
             code: components["schemas"]["ConformanceNoteCode"];
             /**

@@ -52,7 +52,14 @@ type Rechecker struct {
 	mu   sync.Mutex
 	last map[[2]string]time.Time // （集群，服务名）→ 上次下发的时刻
 
-	memory *Memory // 现查的结果记进去（之后的快照读到的是现查的）；nil = 不记
+	memory *Memory          // 现查的结果记进去（之后的快照读到的是现查的）；nil = 不记
+	code   CodeSourceLister // 代码来源一项用；nil = 只按资源属性判
+}
+
+// WithCodeSources 代码来源一项按代码来源（codelocate）判
+func (r *Rechecker) WithCodeSources(c CodeSourceLister) *Rechecker {
+	r.code = c
+	return r
 }
 
 // WithMemory 现查成功后把结果记进体检结果的记忆
@@ -104,7 +111,7 @@ func (r *Rechecker) Recheck(ctx context.Context, clusterID, namespace, name stri
 	if r.memory != nil {
 		r.memory.NoteRecheck(clusterID, name, &report)
 	}
-	return ServiceView(&cluster.OTelSnapshot{Conformance: &report}, namespace, name, env, canSeeNames), nil
+	return ServiceView(&cluster.OTelSnapshot{Conformance: &report}, namespace, name, env, canSeeNames, LookupFrom(ctx, r.code, clusterID)), nil
 }
 
 // take 占用这个服务名这一分钟的名额；占不到时给还要等多久。顺带清掉过了间隔的记录（记录数不随时间增长）

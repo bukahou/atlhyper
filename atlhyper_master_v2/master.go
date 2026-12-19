@@ -570,6 +570,7 @@ func NewMaster() (*Master, error) {
 	}
 	codeSources := codelocate.NewCodeLocator(codeLocateDeps)
 	toolDeps.CodeSources = codeSources
+	q.ConformanceQuery.SetCodeSources(codeSources) // 接入体检的「代码来源」一项
 	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Sources: codeSources, Changes: svc, Snapshots: store})
 	if ghClient != nil {
 		codeChanges = codechanges.NewCodeChangeService(codechanges.Deps{GitHub: ghClient, Scope: ghScope, Sources: codeSources, Changes: svc, Snapshots: store})
@@ -687,7 +688,7 @@ func NewMaster() (*Master, error) {
 		Postmortems:        postmortems,
 		IncidentFlow:       incidentFlow,
 		PodMetrics:         podMetrics,
-		ConformanceRecheck: conformance.NewRechecker(cmdOps, nil).WithMemory(conformanceMemory),
+		ConformanceRecheck: conformance.NewRechecker(cmdOps, nil).WithMemory(conformanceMemory).WithCodeSources(codeSources),
 		AuditRetention:     cfg.Database.AuditRetention,
 
 		ConversationRetention: cfg.Database.AIConversationRetention,

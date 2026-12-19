@@ -22,7 +22,7 @@ import (
 type fakeConformance struct{ otel *cluster.OTelSnapshot }
 
 func (f fakeConformance) GetServiceConformance(_ context.Context, _, ns, name string, env *string, canSeeNames bool) (*model.ConformanceView, error) {
-	return conformance.ServiceView(f.otel, ns, name, env, canSeeNames), nil
+	return conformance.ServiceView(f.otel, ns, name, env, canSeeNames, nil), nil
 }
 
 func (f fakeConformance) GetOTelSnapshot(context.Context, string) (*cluster.OTelSnapshot, error) {
@@ -30,7 +30,7 @@ func (f fakeConformance) GetOTelSnapshot(context.Context, string) (*cluster.OTel
 }
 
 func (f fakeConformance) ListConformance(_ context.Context, _ string, env *string) (*model.ConformanceListView, error) {
-	return conformance.ListView(f.otel, env), nil
+	return conformance.ListView(f.otel, env, nil), nil
 }
 
 func serveConformance(t *testing.T, otel *cluster.OTelSnapshot, level int, path string) *httptest.ResponseRecorder {
@@ -133,7 +133,7 @@ func serveRecheck(t *testing.T, rc ConformanceRechecker, level int) *httptest.Re
 
 // 立刻重查：成功时与体检卡同形；刚查过 429 rate_limited 带 Retry-After；集群不在线 503；没接上 404
 func TestConformanceRecheck_Responses(t *testing.T) {
-	view := conformance.ServiceView(conformanceOTel(), "shop", "checkout", nil, true)
+	view := conformance.ServiceView(conformanceOTel(), "shop", "checkout", nil, true, nil)
 	rc := &fakeRecheck{view: view}
 	rec := serveRecheck(t, rc, middleware.RoleViewer)
 	if rec.Code != http.StatusOK || !rc.canSeeNames {

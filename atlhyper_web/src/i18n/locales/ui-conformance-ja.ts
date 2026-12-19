@@ -32,6 +32,7 @@ export const conformanceJa: typeof conformanceZh = {
     exception: "例外",
     logs: "trace 付きの OTLP ログ",
     runtime: "ランタイムメトリクス",
+    code_source: "コードの出どころ",
   },
   states: {
     present: "あり",
@@ -42,6 +43,8 @@ export const conformanceJa: typeof conformanceZh = {
     log_record: "ログレコードに記録",
     status_only: "エラー状態のみ",
     type_mismatch: "型が不一致",
+    partial: "一つ欠け",
+    registered: "登録だけ",
   },
   sep: "、",
   wanted: "規約の名前：{names}",
@@ -72,6 +75,7 @@ export const conformanceJa: typeof conformanceZh = {
     error_evidence: "エラーの裏付け",
     runtime_card: "ランタイムカード",
     pool_saturation: "接続プールの判断",
+    code_locate: "コードへのたどり着き（リポジトリと本番のコミット）",
   },
   notes: {
     sdk_default_name: "サービス名が SDK の既定値（unknown_service:…）です。OTEL_SERVICE_NAME を設定してください。",
@@ -89,6 +93,8 @@ export const conformanceJa: typeof conformanceZh = {
     no_otlp_logs: "このサービスの OTLP ログを受け取っていません。",
     no_trace_context: "ログは届いていますが、どれも TraceId がありません。",
     type_mismatch: "{name} を受け取りましたが型は {type}、規約は {want} です（AtlHyper は規約どおりに読むため認識しません）。",
+    code_registered: "リポジトリは手動登録で補っており、AtlHyper はコードまでたどれます。アプリが標準どおり報告すれば登録は不要です。",
+    revision_from_version: "本番のコミット番号はバージョンかイメージタグの末尾から取りました（よくある書き方で、標準ではありません）。",
   },
   basis: { semconv: "標準", atlhyper: "AtlHyper の取り決め（標準ではない）" },
   metricTypes: { sum: "Sum（Counter / UpDownCounter）", gauge: "Gauge", histogram: "Histogram" } as Record<string, string>,

@@ -15200,6 +15200,7 @@ components:
       - messaging
       - exception
       - logs
+      - code_source
       - runtime
     ConformanceState:
       type: string
@@ -15212,6 +15213,8 @@ components:
       - span_event
       - log_record
       - status_only
+      - partial
+      - registered
       - type_mismatch
     ConformanceAffect:
       type: string
@@ -15241,6 +15244,7 @@ components:
       - trace_logs
       - error_evidence
       - runtime_card
+      - code_locate
       - pool_saturation
     ConformanceNoteCode:
       type: string
@@ -15260,6 +15264,8 @@ components:
       - no_errors
       - no_otlp_logs
       - no_trace_context
+      - code_registered
+      - revision_from_version
       - type_mismatch
     ConformanceNote:
       type: object
