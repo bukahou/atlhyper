@@ -88,7 +88,7 @@ type RecurrenceReplay struct {
 	Abandoned       int // 没有补：事件不存在或已关闭（不重开），或重试也不会成的错误
 }
 
-// 重放结果（日志里的取值）
+// 重放结果（日志与指标里的取值）
 const (
 	replayApplied         = "applied"
 	replayAlreadyRecorded = "already_recorded"
@@ -106,6 +106,7 @@ func (s *Store) ReplayRecurrenceJournal(ctx context.Context) (RecurrenceReplay, 
 	if s.journal == nil {
 		return report, nil
 	}
+	metrics := s.writeMetrics()
 	pending, err := s.journal.ListPending(ctx)
 	if err != nil {
 		return report, fmt.Errorf("读复发日志: %w", err)
@@ -131,6 +132,7 @@ func (s *Store) ReplayRecurrenceJournal(ctx context.Context) (RecurrenceReplay, 
 			result = replayAbandoned
 			log.Warn("复发没有补写：事件不存在或已关闭（不重开）", "id", p.IncidentID, "at", p.RecurredAt)
 		case database.IsTransientWriteError(err):
+			metrics.countReplays(ctx, report)
 			return report, fmt.Errorf("补写事件 %s 的复发: %w", p.IncidentID, err)
 		default:
 			report.Abandoned++
@@ -141,6 +143,7 @@ func (s *Store) ReplayRecurrenceJournal(ctx context.Context) (RecurrenceReplay, 
 			log.Warn("复发日志里这一行没删掉，下次启动再核对", "id", p.IncidentID, "result", result, "err", err)
 		}
 	}
+	metrics.countReplays(ctx, report)
 	log.Info("复发日志重放完成", "applied", report.Applied, "alreadyRecorded", report.AlreadyRecorded, "abandoned", report.Abandoned)
 	return report, nil
 }

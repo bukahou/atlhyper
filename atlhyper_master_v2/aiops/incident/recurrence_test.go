@@ -206,7 +206,7 @@ func TestReplayRecurrenceJournal_Outcomes(t *testing.T) {
 	}
 }
 
-// 多个事件同时复发、同时有人补写积压：每起各记一次，日志清空（-race 下跑）
+// 多个事件同时复发、同时有人补写积压和读积压：每起各记一次，日志清空（-race 下跑）
 func TestRecurrence_ConcurrentRecurrencesJournaled(t *testing.T) {
 	s, r, _ := openSQLiteStoreWithConn(t)
 	j := openJournal(t)
@@ -247,6 +247,7 @@ func TestRecurrence_ConcurrentRecurrencesJournaled(t *testing.T) {
 				return
 			default:
 				s.FlushPending(ctx)
+				_ = s.BacklogAge()
 			}
 		}
 	}()

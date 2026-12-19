@@ -5,6 +5,8 @@ package core
 import (
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
+
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
@@ -41,6 +43,8 @@ type EngineConfig struct {
 	TestTools testtools.List
 	// RecurrenceJournal 复发日志（主库旁边另一个 SQLite 文件）：复发写进主库之前先记下，停机时没写成的下次启动补写；nil = 不记
 	RecurrenceJournal database.RecurrenceJournal
+	// Meter 事件写入积压、丢弃与复发补写的指标发到这里；nil = 只记日志
+	Meter metric.Meter
 }
 
 // NewEngine 创建 AIOps 引擎
@@ -50,6 +54,9 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 	}
 
 	incStore := incident.NewStore(cfg.IncidentRepo).WithRecurrenceJournal(cfg.RecurrenceJournal)
+	if cfg.Meter != nil {
+		incStore.ExportMetrics(cfg.Meter)
+	}
 
 	e := &engine{
 		store:         cfg.Store,

@@ -29,6 +29,7 @@ type Store struct {
 	pending    []queuedStep
 	retryAfter time.Time        // 上次暂时性失败后，到这个时刻之前不再尝试写库
 	now        func() time.Time // 可替换的时钟，测试用
+	metrics    writeMetrics     // 见 write_metrics.go
 }
 
 // NewStore 创建事件存储
