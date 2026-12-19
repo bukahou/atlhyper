@@ -631,6 +631,9 @@ func (s *Service) ProposePlan(ctx context.Context, clusterID string, w model.Cap
 			return nil, model.ErrCapacityStale
 		}
 		if it.Suggestion == nil {
+			if it.LowerHeld != nil {
+				return nil, model.ErrCapacityLowerUnproven // 只有估算：证明不了中间一直有读数
+			}
 			return nil, model.ErrCapacityNotFound
 		}
 		if !planable(it.Workload.Kind) {

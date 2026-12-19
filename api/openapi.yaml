@@ -1836,7 +1836,8 @@ paths:
           description: >-
             没有生成：suggestion_stale = 建议是按旧的情况算的（这一次计算的建议已失效，见 CapacityRightsizing.suggestionsUnavailable；
             或集群快照里容器现在的申请 / 上限与建议的原值不同、调低申请时 Pod 数变了），等下一次计算；
-            no_snapshot = 集群现在没有快照，核对不了建议；target_missing = 快照里找不到这个工作负载或建议改的容器
+            no_snapshot = 集群现在没有快照，核对不了建议；target_missing = 快照里找不到这个工作负载或建议改的容器；
+            lower_unproven = 调低申请只有估算（证明不了实际用量首末之间一直有读数，见 RightsizingItem.lowerHeld）
           content:
             application/json:
               schema:
@@ -8749,6 +8750,7 @@ components:
       - target_missing
       - target_replaced
       - suggestion_stale
+      - lower_unproven
       - plan_result_pending
       - postmortem_state
       - drafting
@@ -14916,26 +14918,51 @@ components:
           allOf:
           - $ref: '#/components/schemas/RightsizingHeld'
           nullable: true
-          description: 某项资源申请多了、但实际用量真正覆盖的时长（各 Pod 的读数时段并起来，重叠只算一次）不到 params.minUsageHours，没给调低申请的建议；没有这种情况为 null
+          description: >-
+            某项资源申请多了、但证明不了实际用量首末之间一直有读数（按整点小时，CPU 与内存各算各的），没给调低申请的建议、只给估算（estimate），
+            也不能生成方案；没有这种情况为 null
     RightsizingHeld:
       type: object
       additionalProperties: false
-      required: [container, resource, coverageHours, needHours, shortHours]
+      required: [container, resource, reason, coverageHours, needHours, shortHours, spanHours, needPct, uncoveredPods, pods, estimate]
       properties:
         container:
           type: string
         resource:
           type: string
           enum: [cpu, memory]
+        reason:
+          type: string
+          enum: [no_hourly, short, gaps, replica]
+          description: >-
+            no_hourly = 这批读数没带按小时的样本情况（Agent 是旧版）；short = 有读数的小时并起来不到 params.minUsageHours；
+            gaps = 从第一个有读数的小时到最近一个整点小时，有读数的小时不到 needPct；replica = 现在的 Pod 里有的没有持续到现在的读数
         coverageHours:
           type: number
-          description: 实际覆盖了多少小时（一位小数）
+          description: 有读数的小时数（short：并起来的；gaps：首末之间有读数的）；其余原因为 0
         needHours:
           type: number
-          description: 调低申请至少要多少小时
+          description: short：调低申请至少要多少小时
         shortHours:
           type: number
-          description: 还差多少小时（一位小数）
+          description: short：还差多少小时
+        spanHours:
+          type: number
+          description: gaps：从第一个有读数的小时到最近一个整点小时共多少小时
+        needPct:
+          type: number
+          description: gaps / replica：中间至少要有读数的小时占比（%）
+        uncoveredPods:
+          type: integer
+          description: replica：现在的 Pod 里有几个没有持续的读数
+        pods:
+          type: integer
+          description: replica：现在共几个 Pod
+        estimate:
+          description: 有证明时会给的调低建议：只作估算，不能生成方案
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/RightsizingSuggestion'
     RightsizingRest:
       type: object
       additionalProperties: false

@@ -38,6 +38,8 @@ const (
 	CodeTargetReplaced ViewErrorCode = "target_replaced"
 	// CodeSuggestionStale 按容量建议生成方案时，建议是按旧的情况算的（缓存已失效，或对象的原值、Pod 数已变）：没有生成，等下一次计算
 	CodeSuggestionStale ViewErrorCode = "suggestion_stale"
+	// CodeLowerUnproven 按容量建议生成方案时，调低申请只有估算（证明不了实际用量中间一直有读数）：没有生成
+	CodeLowerUnproven ViewErrorCode = "lower_unproven"
 	// CodePlanResultPending 批准后指令没能下发（集群没有改动），记成失败时暂时写不进库：方案先显示执行中，恢复后补记成没下发
 	CodePlanResultPending ViewErrorCode = "plan_result_pending"
 	// CodePostmortemState 事件还没恢复，或复盘已确认

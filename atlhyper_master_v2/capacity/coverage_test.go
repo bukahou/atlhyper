@@ -12,7 +12,7 @@ import (
 func span(ns, pod, ctr string, cpuP95, memP95MiB float64, first, last string) metrics.ContainerUsage {
 	u := use(ns, pod, ctr, cpuP95, memP95MiB, first)
 	u.LastAt = last
-	return u
+	return withSampled(u)
 }
 
 func itemOf(t *testing.T, rs model.CapacityRightsizing, name string) model.RightsizingItem {
@@ -41,8 +41,10 @@ func TestRightsize_LowerNeedsCoverage(t *testing.T) {
 	if catalog.Verdict != model.RightsizeOver {
 		t.Fatalf("读到的 P95 仍不到申请的一半，判断照写：%s", catalog.Verdict)
 	}
+	// 按整点小时数：一段在 11-26 00 点那一小时，一段跨 11-30 23 点与 12-01 00 点两个小时 ⇒ 3 小时
 	h := catalog.LowerHeld
-	if h == nil || h.CoverageHours != 0.3 || h.NeedHours != 24 || h.ShortHours != 23.7 {
+	if h == nil || h.Reason != model.RightsizingHeldShort || h.CoverageHours != 3 || h.NeedHours != 24 || h.ShortHours != 21 ||
+		h.Estimate == nil || h.Estimate.To != 448*mi {
 		t.Fatalf("缺多少：%+v", h)
 	}
 	if catalog.DataHours != 120 {
@@ -53,11 +55,14 @@ func TestRightsize_LowerNeedsCoverage(t *testing.T) {
 	}
 }
 
-// 阳性对照：一个副本五天连续有读数 ⇒ 照旧建议降到 448 MiB；滚动发布时几个 Pod 前后接上，覆盖按并起来的时段算，同样给
+// 阳性对照：现在的两个副本五天里每个整点小时都有读数（其中一个空闲）⇒ 照旧建议降到 448 MiB；滚动发布时几个 Pod 前后接上，覆盖按并起来的小时算，同样给
 func TestRightsize_LowerWithEnoughCoverage(t *testing.T) {
 	p := model.DefaultCapacityParams()
 	for name, usage := range map[string][]metrics.ContainerUsage{
-		"一个副本五天": {span("shop", "catalog-7d9f-aaaaa", "app", 0.15, 310, "2026-11-26T00:00:00Z", "2026-12-01T00:00:00Z")},
+		"两个副本都五天": {
+			span("shop", "catalog-7d9f-aaaaa", "app", 0.15, 310, "2026-11-26T00:00:00Z", "2026-12-01T00:00:00Z"),
+			span("shop", "catalog-7d9f-bbbbb", "app", 0.01, 200, "2026-11-26T00:00:00Z", "2026-12-01T00:00:00Z"), // 空闲的副本：读数一直在、用得少
+		},
 		"滚动发布前后接上": {
 			span("shop", "catalog-5c4b-zzzzz", "app", 0.15, 310, "2026-11-26T00:00:00Z", "2026-11-28T00:05:00Z"),
 			span("shop", "catalog-7d9f-aaaaa", "app", 0.15, 300, "2026-11-28T00:00:00Z", "2026-12-01T00:00:00Z"),

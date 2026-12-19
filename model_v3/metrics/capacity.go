@@ -79,4 +79,18 @@ type ContainerUsage struct {
 	// FirstAt / LastAt 窗口内第一个、最后一个采样（RFC 3339，UTC）：数据够不够几天由它判断
 	FirstAt string `json:"firstAt"`
 	LastAt  string `json:"lastAt"`
+	// Sampled CPU、内存各自有读数的整点小时；旧版 Agent 不带（nil：证明不了首末之间一直有读数）
+	Sampled *UsageSampled `json:"sampled,omitempty"`
+}
+
+// UsageSampled 一个容器窗口内 CPU、内存各自有读数的整点小时，按连续的几段给（从早到晚）
+type UsageSampled struct {
+	CPU    []HourSpan `json:"cpu"`
+	Memory []HourSpan `json:"memory"`
+}
+
+// HourSpan 连续几个都有读数的整点小时：From 是第一个小时的开头，To 是最后一个小时的结尾（不含）；RFC 3339，UTC
+type HourSpan struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
