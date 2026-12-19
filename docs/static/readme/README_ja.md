@@ -306,7 +306,7 @@ Master のデータベースは 1 つの SQLite ファイルなので、同時�
 | `MASTER_ADMIN_USERNAME` | はい | - | 管理者のユーザー名。初回起動時に作成 |
 | `MASTER_ADMIN_PASSWORD` | はい | - | 管理者のパスワード |
 | `MASTER_JWT_SECRET` | はい | - | Web セッションの署名鍵。32 バイト以上 |
-| `MASTER_ENCRYPTION_KEY` | はい | - | 保存する認証情報（モデルの API キー、通知設定）を暗号化する鍵。32 バイト以上 |
+| `MASTER_ENCRYPTION_KEY` | はい | - | 保存する認証情報（モデルの API キー、通知設定）を暗号化する鍵。32 バイト以上。データベースにはこの鍵で暗号化した検証値が保存され、鍵がデータベースと一致しないと起動に失敗します。データベースをバックアップするときは鍵も別に保管してください |
 | `MASTER_ENCRYPTION_PREVIOUS_KEYS` | いいえ | - | カンマ区切りの古い鍵。`MASTER_ENCRYPTION_KEY` のローテーション中に復号だけに使い、起動時に現在の鍵で暗号化し直します |
 | `MASTER_GATEWAY_PORT` | いいえ | `8080` | Web/API のポート |
 | `MASTER_AGENTSDK_PORT` | いいえ | `8081` | Agent エンドポイントのポート |

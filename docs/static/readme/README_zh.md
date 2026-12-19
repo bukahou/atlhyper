@@ -305,7 +305,7 @@ Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一�
 | `MASTER_ADMIN_USERNAME` | 是 | - | 管理员用户名，首次启动时创建 |
 | `MASTER_ADMIN_PASSWORD` | 是 | - | 管理员密码 |
 | `MASTER_JWT_SECRET` | 是 | - | 网页会话的签名密钥，至少 32 字节 |
-| `MASTER_ENCRYPTION_KEY` | 是 | - | 加密库中凭据（模型 API Key、通知设置）的密钥，至少 32 字节 |
+| `MASTER_ENCRYPTION_KEY` | 是 | - | 加密库中凭据（模型 API Key、通知设置）的密钥，至少 32 字节。库里存着用它加密的校验值：密钥与库对不上时启动失败。备份库时把密钥另外保存好 |
 | `MASTER_ENCRYPTION_PREVIOUS_KEYS` | 否 | - | 逗号分隔的旧密钥，只在轮换 `MASTER_ENCRYPTION_KEY` 时用于解密；启动时用当前密钥重新加密 |
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
 | `MASTER_AGENTSDK_PORT` | 否 | `8081` | Agent 入口端口 |

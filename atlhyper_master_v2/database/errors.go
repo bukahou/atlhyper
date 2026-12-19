@@ -8,6 +8,9 @@ import (
 )
 
 var (
+	// ErrEncryptionKeyMismatch 配置的凭据加密密钥与库不匹配（库里的校验值或已有的加密凭据用哪把都解不开）
+	ErrEncryptionKeyMismatch = errors.New("加密密钥与库不匹配")
+
 	// ErrIdentityExists 外部身份（issuer + subject）已关联到某个用户
 	ErrIdentityExists = errors.New("外部身份已存在")
 	// ErrUsernameTaken 用户名已被占用
