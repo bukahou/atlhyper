@@ -36,6 +36,8 @@ import (
 	"syscall"
 	"time"
 
+	"go.opentelemetry.io/otel"
+
 	"AtlHyper/atlhyper_master_v2/agentsdk"
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
@@ -43,6 +45,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	aiopscore "AtlHyper/atlhyper_master_v2/aiops/core"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
+	aiopsincident "AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
 	"AtlHyper/atlhyper_master_v2/auth/session"
@@ -93,6 +96,7 @@ type Master struct {
 	store        datahub.Store
 	bus          mq.CommandBus
 	database     *database.DB
+	recurJournal database.RecurrenceJournal // 复发日志（主库旁边另一个 SQLite 文件）；打不开时为 nil
 	processor    processor.Processor
 	service      service.Service
 	agentSDK     *agentsdk.Server
@@ -219,15 +223,18 @@ func NewMaster() (*Master, error) {
 	// 4.4 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点、节点重启）；AIOps 引擎读它比出来的节点重启
 	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
 
-	// 4.5 初始化 AIOps 引擎
+	// 4.5 初始化 AIOps 引擎（复发先记进主库旁边的复发日志，停机时没写进主库的下次启动补写）
+	recurJournal := openRecurrenceJournal(cfg.Database.Path)
 	var aiopsEngine aiops.Engine
 	aiopsEngine = aiopscore.NewEngine(aiopscore.EngineConfig{
-		Detectors:    detectors,
-		Store:        store,
-		GraphRepo:    db.AIOpsGraph,
-		BaselineRepo: db.AIOpsBaseline,
-		IncidentRepo: db.AIOpsIncident,
-		SLORepo:      db.SLO,
+		RecurrenceJournal: recurJournal,
+		Meter:             otel.Meter(aiopsincident.MeterName),
+		Detectors:         detectors,
+		Store:             store,
+		GraphRepo:         db.AIOpsGraph,
+		BaselineRepo:      db.AIOpsBaseline,
+		IncidentRepo:      db.AIOpsIncident,
+		SLORepo:           db.SLO,
 		// 总览「风险分」的曲线
 		RiskHistoryRepo: db.AIOpsRiskHistory,
 		// 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
@@ -557,8 +564,8 @@ func NewMaster() (*Master, error) {
 		Incidents: svc,
 		// 事件页顶部的汇总：与页面同一个算法
 		IncidentsOverview: svc,
-		Plans:     planner,
-		Probes:    probeSvc,
+		Plans:             planner,
+		Probes:            probeSvc,
 	}
 	// 代码改动（错误详情、变更时间线）：读哪些仓库与 AI 的代码工具同一份范围（公开的 + 名单里的私有仓库）
 	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Repos: svc, Changes: svc, Snapshots: store})
@@ -691,6 +698,7 @@ func NewMaster() (*Master, error) {
 		store:         store,
 		bus:           bus,
 		database:      db,
+		recurJournal:  recurJournal,
 		processor:     proc,
 		service:       svc,
 		agentSDK:      agentServer,
@@ -882,7 +890,12 @@ func (m *Master) Stop() error {
 		log.Error("停止 Store 失败", "err", err)
 	}
 
-	// 关闭数据库
+	// 关闭数据库（复发日志在引擎停止之后关：停机前最后一次补写还要删日志）
+	if m.recurJournal != nil {
+		if err := m.recurJournal.Close(); err != nil {
+			log.Error("关闭复发日志库失败", "err", err)
+		}
+	}
 	if err := m.database.Close(); err != nil {
 		log.Error("关闭数据库失败", "err", err)
 	}

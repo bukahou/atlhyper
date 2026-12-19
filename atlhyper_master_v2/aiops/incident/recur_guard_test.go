@@ -2,6 +2,7 @@ package incident
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -60,6 +61,39 @@ func TestRecordRecurrence_AllOrNothing(t *testing.T) {
 		}
 		if inc, _ := r.GetByID(ctx, "inc-1"); inc == nil || inc.ResolvedAt == nil || !inc.ResolvedAt.Equal(closedAt) {
 			t.Errorf("关闭时刻保留：%+v", inc)
+		}
+	})
+
+	t.Run("同一次复发再写一次", func(t *testing.T) {
+		s, r, _ := openSQLiteStoreWithConn(t)
+		recoveredIncident(t, s)
+		if err := r.RecordRecurrence(ctx, "inc-1", string(aiops.StateWarning), recurEntry(at)); err != nil {
+			t.Fatal(err)
+		}
+		// 同一秒内的另一个时刻也算同一次（库里的时刻是秒精度）
+		err := r.RecordRecurrence(ctx, "inc-1", string(aiops.StateWarning), recurEntry(at.Add(300*time.Millisecond)))
+		if !errors.Is(err, database.ErrRecurrenceAlreadyRecorded) {
+			t.Errorf("同一事件同一时刻已有复发时间线：报已写过，实际 %v", err)
+		}
+		if n, state, lines := recurState(t, r); n != 1 || state != string(aiops.StateWarning) || lines != 1 {
+			t.Errorf("不再加一次 1 / warning / 1：%d / %s / %d", n, state, lines)
+		}
+	})
+
+	t.Run("写过之后又关闭了", func(t *testing.T) {
+		s, r, _ := openSQLiteStoreWithConn(t)
+		recoveredIncident(t, s)
+		if err := r.RecordRecurrence(ctx, "inc-1", string(aiops.StateWarning), recurEntry(at)); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Resolve(ctx, "inc-1", at.Add(time.Hour), "recovered"); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.RecordRecurrence(ctx, "inc-1", string(aiops.StateWarning), recurEntry(at)); !errors.Is(err, database.ErrRecurrenceAlreadyRecorded) {
+			t.Errorf("先认已写过（重放时据此删日志行、不当成没补）：%v", err)
+		}
+		if n, state, lines := recurState(t, r); n != 1 || state != string(aiops.StateStable) || lines != 1 {
+			t.Errorf("不动 1 / stable / 1：%d / %s / %d", n, state, lines)
 		}
 	})
 

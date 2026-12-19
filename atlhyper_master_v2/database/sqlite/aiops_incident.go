@@ -115,9 +115,16 @@ func (d *aIOpsIncidentDialect) UpdatePeakRisk(id string, peakRisk float64) (stri
 }
 
 // Recur 已关闭（stable，有结束时间）的不动：迟到的复发不把关闭了的事件重开
-func (d *aIOpsIncidentDialect) Recur(id, state string) (string, []any) {
+func (d *aIOpsIncidentDialect) Recur(id, state, eventType string, at time.Time) (string, []any) {
 	return `UPDATE aiops_incidents SET recurrence = recurrence + 1, state = ?
-		WHERE id = ? AND state <> 'stable' AND resolved_at IS NULL`, []any{state, id}
+		WHERE id = ? AND state <> 'stable' AND resolved_at IS NULL
+		AND NOT EXISTS (SELECT 1 FROM aiops_incident_timeline WHERE incident_id = ? AND event_type = ? AND timestamp = ?)`,
+		[]any{state, id, id, eventType, utcStamp(at)}
+}
+
+func (d *aIOpsIncidentDialect) CountTimelineAt(incidentID, eventType string, at time.Time) (string, []any) {
+	return `SELECT COUNT(*) FROM aiops_incident_timeline WHERE incident_id = ? AND event_type = ? AND timestamp = ?`,
+		[]any{incidentID, eventType, utcStamp(at)}
 }
 
 func (d *aIOpsIncidentDialect) InsertEntity(entity *database.AIOpsIncidentEntity) (string, []any) {
