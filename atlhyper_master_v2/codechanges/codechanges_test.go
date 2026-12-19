@@ -15,20 +15,20 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-func TestShaOfImage(t *testing.T) {
-	for image, want := range map[string]string{
-		"bukahou/atlhyper-web:dev-2c6be38":          "2c6be38",
-		"bukahou/atlhyper-web:v1.0.0-53f203a":       "53f203a",
-		"registry:5000/team/api:9f8e7d6c5b4a":       "9f8e7d6c5b4a",
-		"nginx:1.27.3-alpine":                       "",
-		"postgres:16":                               "",
-		"registry:5000/team/api":                    "",
-		"app@sha256:0123456789abcdef0123456789abcd": "",
-		"app:deadbeef-latest":                       "",
-	} {
-		if got := shaOfImage(image); got != want {
-			t.Errorf("%s → %q，应为 %q", image, got, want)
-		}
+// 发布前后的镜像按摘要钉住（标签@摘要，OTel Operator 一类工具与按摘要部署的清单都这样写）：标签里的提交号照样认出、按两版比较
+func TestChanges_TagAtDigestRelease(t *testing.T) {
+	const d1 = "@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+	const d2 = "@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+	s, gh, _ := setup(rollout("2026-12-03T04:00:00Z", "team/web:3.5.6-aaaaaaa"+d1, "team/web:3.5.7-bbbbbbb"+d2))
+	got, err := s.Changes(context.Background(), window)
+	if err != nil || got.Method != model.CodeByRelease || len(gh.compared) != 1 || gh.compared[0] != [2]string{"aaaaaaa", "bbbbbbb"} {
+		t.Errorf("标签@摘要：%+v %v %v", got, err, gh.compared)
+	}
+	// 对照：只有摘要、没有标签的认不出提交号，退回按时间
+	s, gh, _ = setup(rollout("2026-12-03T04:00:00Z", "team/web"+d1, "team/web"+d2))
+	got, err = s.Changes(context.Background(), window)
+	if err != nil || got.Method != model.CodeByTimeWindow || len(gh.compared) != 0 {
+		t.Errorf("只有摘要：%+v %v", got, err)
 	}
 }
 

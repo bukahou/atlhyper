@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/codelocate/source"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
@@ -41,25 +41,6 @@ type Service struct {
 // NewCodeChangeService 创建代码改动服务
 func NewCodeChangeService(d Deps) *Service {
 	return &Service{github: d.GitHub, scope: d.Scope, repos: d.Repos, changes: d.Changes, snapshots: d.Snapshots}
-}
-
-// tagSHA 镜像标签末尾的提交号：前面是开头或「-」，7–40 位十六进制（dev-2c6be38、v1.0.0-53f203a、整串提交号）
-var tagSHA = regexp.MustCompile(`(?:^|-)([0-9a-f]{7,40})$`)
-
-// shaOfImage 镜像标签里的提交号；没有标签、按摘要引用、标签末尾不是提交号时为空
-func shaOfImage(image string) string {
-	if strings.Contains(image, "@") {
-		return ""
-	}
-	slash := strings.LastIndex(image, "/")
-	colon := strings.LastIndex(image, ":")
-	if colon <= slash {
-		return "" // 冒号在仓库地址的端口里，没有标签
-	}
-	if m := tagSHA.FindStringSubmatch(image[colon+1:]); m != nil {
-		return m[1]
-	}
-	return ""
 }
 
 // workloadKinds 能按工作负载问的类型（实体键中间一段）→ K8s 类型
@@ -102,7 +83,7 @@ func (s *Service) Changes(ctx context.Context, q Query) (*model.CodeChanges, err
 	}
 	compareFailed := false
 	for _, r := range releases {
-		from, to := shaOfImage(r.FromImage), shaOfImage(r.ToImage)
+		from, to := source.RevisionOfImageRef(r.FromImage), source.RevisionOfImageRef(r.ToImage)
 		if from == "" || to == "" || from == to {
 			continue
 		}
