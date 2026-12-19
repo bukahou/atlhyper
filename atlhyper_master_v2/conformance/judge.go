@@ -34,8 +34,8 @@ const (
 	stateLegacy        = "legacy"
 	stateMissing       = "missing"
 	stateNotApplicable = "not_applicable"
-	stateSpanEvent     = "span_event"
-	stateLogRecord     = "log_record"
+	stateSpanEvent     = apm.ErrorSourceSpanEvent // 异常在哪：与错误的来源同一套代码
+	stateLogRecord     = apm.ErrorSourceLogRecord
 	stateStatusOnly    = "status_only"
 	stateTypeMismatch  = "type_mismatch"
 )
@@ -191,8 +191,8 @@ func Judge(sc *apm.ServiceConformance) Result {
 
 func asSpanAttr(a apm.ResourceAttr) apm.SpanAttr { return a.SpanAttr }
 
-// serviceNameAttr service.name 不在对照表里（它是 ClickHouse 的 ServiceName 列），只用来给名字
-var serviceNameAttr = apm.SpanAttr{Name: "service.name"}
+// serviceNameAttr 服务名（ClickHouse 的 ServiceName 列；Agent 按列查，这里只用来给名字）
+var serviceNameAttr = asSpanAttr(apm.ResAttrServiceName)
 
 func judgeServiceName(sc *apm.ServiceConformance) model.ConformanceItem {
 	b := newItem(serviceNameAttr.Name, groupResource)

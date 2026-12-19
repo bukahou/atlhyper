@@ -7,10 +7,13 @@
 import type { ProbeSeries } from "@/api/probes";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
 import { Icon } from "@/ui/primitives/icons";
 
 export function ProbeFailureNote({ series }: { series: ProbeSeries }) {
   const { t } = useI18n();
+  const now = useNow(60_000);
   const p = t.ui.slo.probes;
   const f = p.lastFailure;
   const window = p.windows[series.window] ?? series.window;
@@ -23,7 +26,7 @@ export function ProbeFailureNote({ series }: { series: ProbeSeries }) {
       </p>
     );
   }
-  const parts: string[] = [fill(f.title, { window, at: new Date(failure.at).toLocaleString() })];
+  const parts: string[] = [fill(f.title, { window, at: shortDateTime(failure.at, now) })];
   parts.push(failure.errorType ? (p.errors[failure.errorType] ?? failure.errorType) : fill(p.status, { code: failure.statusCode }));
   const r = failure.responder;
   if (!r) {

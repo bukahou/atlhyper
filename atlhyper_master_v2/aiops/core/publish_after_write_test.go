@@ -48,10 +48,7 @@ func TestOnTransition_PublishedAfterQueuedWriteLands(t *testing.T) {
 	e.incidentStore.SetClock(func() time.Time { return clock })
 	seen := readBackOnReceive(e, db)
 
-	if _, err := db.Conn.Exec(`CREATE TRIGGER lock_create BEFORE INSERT ON aiops_incidents
-		BEGIN SELECT RAISE(ABORT, 'database is locked'); END`); err != nil {
-		t.Fatal(err)
-	}
+	release := sqlitetest.HoldWriteLock(t, db.Conn)
 	created, escalated, high := createdAndEscalated(clock)
 	e.OnTransition(context.Background(), created, high)
 	e.OnTransition(context.Background(), escalated, high)
@@ -59,9 +56,7 @@ func TestOnTransition_PublishedAfterQueuedWriteLands(t *testing.T) {
 		t.Fatalf("写库还没成，订阅方不应收到：%v", *seen)
 	}
 
-	if _, err := db.Conn.Exec(`DROP TRIGGER lock_create`); err != nil {
-		t.Fatal(err)
-	}
+	release()
 	clock = clock.Add(5 * time.Second)
 	e.incidentStore.FlushPending(context.Background())
 	if len(*seen) != 0 {
@@ -100,10 +95,7 @@ func TestStop_PublishesQueuedTransitionsWhenWritesNeverLand(t *testing.T) {
 	}
 	var got []string
 	e.SubscribeTransitions(func(tr aiops.IncidentTransition) { got = append(got, string(tr.Kind)+":"+tr.IncidentID) })
-	if _, err := f.db.Conn.Exec(`CREATE TRIGGER lock_create BEFORE INSERT ON aiops_incidents
-		BEGIN SELECT RAISE(ABORT, 'database is locked'); END`); err != nil {
-		t.Fatal(err)
-	}
+	sqlitetest.HoldWriteLock(t, f.db.Conn) // 一直占到测试结束：写入始终不成
 	risk := &aiops.SubjectRisk{SubjectKey: "shop/deployment/web", RFinal: 0.6, Lead: podRisk("shop/pod/web-1", 0.6)}
 	risk.Members = []*aiops.EntityRisk{risk.Lead}
 	created := aiops.IncidentTransition{Kind: aiops.TransitionCreated, IncidentID: "inc-2", ClusterID: "c1", SubjectKey: "shop/deployment/web",

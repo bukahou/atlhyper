@@ -2,34 +2,24 @@ package apm
 
 import "testing"
 
-// 资源属性组合：只有新名 / 只有旧名 / 新旧都有 / 都没有环境 / 不在 K8s 里（只有 service.instance.id）
-func TestResourceAttrs_NewAndLegacyNames(t *testing.T) {
+// 环境的新旧名：只有新名 / 只有旧名 / 新旧都有认新名 / 新名为空认旧名 / 都没有为空串（不从命名空间推）。
+// 实例（Pod 名优先于 service.instance.id）与工作负载的先后规则只在 Agent 的查询里（instanceExpr、workloadRefExpr），由那边的测试守
+func TestResourceAttrs_EnvironmentNewAndLegacyNames(t *testing.T) {
 	cases := []struct {
-		name         string
-		attrs        map[string]string
-		env          string
-		instance     string
-		kind, wlName string
+		name  string
+		attrs map[string]string
+		env   string
 	}{
-		{"只有新名", map[string]string{"deployment.environment.name": "prod", "k8s.pod.name": "checkout-1", "k8s.deployment.name": "checkout"}, "prod", "checkout-1", "Deployment", "checkout"},
-		{"只有旧名", map[string]string{"deployment.environment": "dev", "k8s.pod.name": "checkout-2"}, "dev", "checkout-2", "", ""},
-		{"新旧都有：认新名", map[string]string{"deployment.environment.name": "prod", "deployment.environment": "staging"}, "prod", "", "", ""},
-		{"新名为空：认旧名", map[string]string{"deployment.environment.name": "", "deployment.environment": "staging"}, "staging", "", "", ""},
-		{"都没有环境：未标环境（空串），不从命名空间推", map[string]string{"service.namespace": "shop", "k8s.namespace.name": "shop-dev"}, "", "", "", ""},
-		{"不在 K8s 里：实例取 service.instance.id", map[string]string{"service.instance.id": "host-a:9000"}, "", "host-a:9000", "", ""},
-		{"Pod 名优先于实例", map[string]string{"service.instance.id": "uuid-1", "k8s.pod.name": "gateway-0", "k8s.statefulset.name": "gateway"}, "", "gateway-0", "StatefulSet", "gateway"},
-		{"DaemonSet", map[string]string{"k8s.daemonset.name": "agent"}, "", "", "DaemonSet", "agent"},
+		{"只有新名", map[string]string{"deployment.environment.name": "prod", "k8s.pod.name": "checkout-1"}, "prod"},
+		{"只有旧名", map[string]string{"deployment.environment": "dev", "k8s.pod.name": "checkout-2"}, "dev"},
+		{"新旧都有：认新名", map[string]string{"deployment.environment.name": "prod", "deployment.environment": "staging"}, "prod"},
+		{"新名为空：认旧名", map[string]string{"deployment.environment.name": "", "deployment.environment": "staging"}, "staging"},
+		{"都没有环境：未标环境（空串），不从命名空间推", map[string]string{"service.namespace": "shop", "k8s.namespace.name": "shop-dev"}, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := EnvironmentOf(c.attrs); got != c.env {
+			if got := ResAttrEnvironment.From(c.attrs); got != c.env {
 				t.Errorf("环境 = %q，want %q", got, c.env)
-			}
-			if got := InstanceOf(c.attrs); got != c.instance {
-				t.Errorf("实例 = %q，want %q", got, c.instance)
-			}
-			if kind, name := K8sWorkloadOf(c.attrs); kind != c.kind || name != c.wlName {
-				t.Errorf("工作负载 = %s/%s，want %s/%s", kind, name, c.kind, c.wlName)
 			}
 		})
 	}

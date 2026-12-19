@@ -32,7 +32,7 @@ export default function ServiceConformancePage() {
       <PageHeader className="c12" title={s.title} desc={c.list.desc} actions={<ServicesViewSwitch current="conformance" />} />
       {v && v.status !== "ok" ? (
         <Card className="c12" title={c.list.title}>
-          <Empty>{c.status[v.status] ?? v.status}</Empty>
+          <Empty>{fill(c.status[v.status] ?? v.status, { minutes: v.limits.intervalMinutes })}</Empty>
         </Card>
       ) : (
         <>
@@ -62,7 +62,7 @@ function ConformanceTable({ view }: { view: ConformanceListView }) {
   const { t } = useI18n();
   const c = t.ui.conformance;
   const cols = c.list.cols;
-  const keyLabel = (k: string) => c.keys[k] ?? k;
+  const keyLabel = (k: keyof typeof c.keys) => c.keys[k] ?? k;
   const rows = view.rows.map((r) => ({
     key: `${r.namespace}/${r.name}@${r.environment}`,
     href: `${paths.service(r.namespace, r.name, undefined, r.environment)}#conformance`,
@@ -75,8 +75,8 @@ function ConformanceTable({ view }: { view: ConformanceListView }) {
       ),
       env: r.environment ? <Tag line>{r.environment}</Tag> : <span className="mut2">{t.ui.services.env.unlabeled}</span>,
       summary: <span>{fill(c.summary, { present: r.summary.present, legacy: r.summary.legacy, missing: r.summary.missing, na: r.summary.notApplicable })}</span>,
-      missing: r.missing.length > 0 ? <span>{r.missing.map(keyLabel).join("、")}</span> : <span className="mut2">{c.list.none}</span>,
-      legacy: r.legacy.length > 0 ? <span>{r.legacy.map(keyLabel).join("、")}</span> : <span className="mut2">{c.list.none}</span>,
+      missing: r.missing.length > 0 ? <span>{r.missing.map(keyLabel).join(c.sep)}</span> : <span className="mut2">{c.list.none}</span>,
+      legacy: r.legacy.length > 0 ? <span>{r.legacy.map(keyLabel).join(c.sep)}</span> : <span className="mut2">{c.list.none}</span>,
       unrecognized: <span className="num">{r.unrecognized}</span>,
     },
   }));

@@ -40,6 +40,13 @@ type MissingViewErrorCode = Exclude<ViewErrorCode, (typeof VIEW_ERROR_CODES)[num
 const viewErrorCodesComplete: [MissingViewErrorCode] extends [never] ? true : MissingViewErrorCode = true;
 void viewErrorCodesComplete;
 
+/** 429 带的 Retry-After（秒，正整数）；没带或读不出时返回 null */
+export function retryAfterSeconds(error: unknown): number | null {
+  const raw = (error as { response?: { headers?: Record<string, unknown> } } | null)?.response?.headers?.["retry-after"];
+  const n = typeof raw === "string" ? Number.parseInt(raw, 10) : typeof raw === "number" ? raw : NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 /** 从请求错误里取出原因代码；不是带代码的出错响应时返回 null */
 export function viewErrorCode(error: unknown): ViewErrorCode | null {
   const code = (error as { response?: { data?: { code?: unknown } } } | null)?.response?.data?.code;

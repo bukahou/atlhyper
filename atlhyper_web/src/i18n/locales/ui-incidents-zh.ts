@@ -1,6 +1,11 @@
 /**
  * 事件（列表与一起事件）的中文文案。日文在 ui-incidents-ja.ts。
  */
+import type { components } from "@/types/api.gen";
+import type { ViewErrorCode } from "@/lib/view-error";
+
+type Schemas = components["schemas"];
+
 export const incidentsZh = {
   crumb: "事件",
   title: "事件",
@@ -158,6 +163,8 @@ export const incidentsZh = {
     historyLegacy: "改版前的文字结论",
   },
   plans: {
+    /** 方案下面那行几句话之间的分隔 */
+    noteSep: " ",
     title: "下一步",
     titleDone: "做了什么",
     hintDone: "这起事件里执行过的方案和结果",
@@ -296,7 +303,7 @@ export const incidentsZh = {
     failed: "操作失败，请稍后重试",
     // 自动执行要齐的几项（码由后端给）：待批准时标出现在缺的，批准后写批准时缺的
     gaps: {
-      need: { fresh_data: "目标数据是新的", sequenced_agent: "集群的快照带序号（Agent 不是旧版本）", target_uid: "改的对象带 UID（Agent 不是旧版本；没有时只能按创建时间核对是不是同一个对象）", incident_open: "事件仍需处理", evidence: "调查有依据（有证实的判断、把握不低）", latest_report: "调查是最新的", authorized: "仍在「自己动手」档与白名单里" } as Record<string, string>,
+      need: { fresh_data: "目标数据是新的", sequenced_agent: "集群的快照带序号（Agent 不是旧版本）", target_uid: "改的对象带 UID（Agent 不是旧版本；没有时只能按创建时间核对是不是同一个对象）", incident_open: "事件仍需处理", evidence: "调查有依据（有证实的判断、把握不低）", latest_report: "调查是最新的", authorized: "仍在「自己动手」档与白名单里" } satisfies Record<Schemas["PlanNeedGap"]["need"], string> as Record<Schemas["PlanNeedGap"]["need"], string>,
       unverified: "{need}（核对不了）",
       sep: "、",
       proposed: "自动执行要的几项现在缺：{list}。AtlHyper 不会自己执行；人批准照常执行，批准时会记下缺了什么。",
@@ -391,9 +398,9 @@ export const incidentsZh = {
     released: "已放手",
     handedOff: "已转交",
     failed: "操作失败，请稍后重试",
-    errors: { plan_state: "事件已经不在进行中", owner_changed: "处理人刚被别人改过（认领、转交或放手），已刷新到最新，请确认后再操作", invalid_params: "这个人不能接手事件" } as Record<string, string>,
+    errors: { plan_state: "事件已经不在进行中", owner_changed: "处理人刚被别人改过（认领、转交或放手），已刷新到最新，请确认后再操作", invalid_params: "这个人不能接手事件" } satisfies Partial<Record<ViewErrorCode, string>> as Record<string, string>,
     column: "处理人",
-    timeline: { claimed: "{actor} 认领了这起事件", accepted: "{actor} 接手了这起事件", handed_off: "{actor} 转交给 {target}", released: "{actor} 放手了" } as Record<string, string>,
+    timeline: { claimed: "{actor} 认领了这起事件", accepted: "{actor} 接手了这起事件", handed_off: "{actor} 转交给 {target}", released: "{actor} 放手了" } satisfies Partial<Record<Schemas["AIOpsIncidentTimelineItem"]["kind"], string>> as Record<string, string>,
     // 方案的几步（{change} 是改动类型的名字，{object} 是对象的 命名空间/名字）
     planTimeline: {
       plan_approved: "{actor} 批准了方案：{change} · {object}",

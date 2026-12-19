@@ -823,6 +823,7 @@ export const uiJa: UiTranslations = {
     duplicate: "すでにあります",
     tooMany: "最大 {max} 件です",
     envLabel: "環境",
+    envAria: "{label}：{service}",
     envAny: "すべての環境",
     envHint: "このサービスは複数の環境にあります：1 つ選ぶとその環境だけに対応。選ばなければすべての環境が対象です",
     serviceWithEnv: "{ref}（{env}）",

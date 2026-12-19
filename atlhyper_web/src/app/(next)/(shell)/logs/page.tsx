@@ -140,11 +140,11 @@ export default function LogsPage() {
         </label>
         {filtered && (
           <div className="chips">
-            {search && <Chip on onClick={() => reset(() => { setSearch(""); setDraft(""); })}>“{search}” ✕</Chip>}
-            {level && <Chip on onClick={() => reset(() => setLevel(""))}>{s.filters.level}：{s.levels[level]} ✕</Chip>}
-            {service && <Chip on onClick={() => reset(() => setService(""))}>{s.filters.service}：{service} ✕</Chip>}
-            {namespace && <Chip on onClick={() => reset(() => setNamespace(""))}>{s.filters.namespace}：{namespace} ✕</Chip>}
-            {env !== null && <Chip on onClick={() => reset(() => setEnv(null))}>{se.switchLabel}：{env || se.unlabeled} ✕</Chip>}
+            {search && <Chip on onClick={() => reset(() => { setSearch(""); setDraft(""); })}>{fill(s.filters.searchChip, { q: search })} ✕</Chip>}
+            {level && <Chip on onClick={() => reset(() => setLevel(""))}>{fill(s.filters.chip, { label: s.filters.level, value: s.levels[level] })} ✕</Chip>}
+            {service && <Chip on onClick={() => reset(() => setService(""))}>{fill(s.filters.chip, { label: s.filters.service, value: service })} ✕</Chip>}
+            {namespace && <Chip on onClick={() => reset(() => setNamespace(""))}>{fill(s.filters.chip, { label: s.filters.namespace, value: namespace })} ✕</Chip>}
+            {env !== null && <Chip on onClick={() => reset(() => setEnv(null))}>{fill(s.filters.chip, { label: se.switchLabel, value: env || se.unlabeled })} ✕</Chip>}
           </div>
         )}
       </section>

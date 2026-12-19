@@ -154,6 +154,7 @@ export const incidentsJa: typeof incidentsZh = {
     historyLegacy: "改版前の文章の結論",
   },
   plans: {
+    noteSep: " ",
     title: "次の一手",
     titleDone: "実施したこと",
     hintDone: "このインシデントで実行したプランと結果",
@@ -288,7 +289,7 @@ export const incidentsJa: typeof incidentsZh = {
     },
     failed: "操作に失敗しました。しばらくしてから再試行してください",
     gaps: {
-      need: { fresh_data: "対象データが新しい", sequenced_agent: "クラスタのスナップショットに連番がある（Agent が旧バージョンでない）", target_uid: "変更対象に UID がある（Agent が旧バージョンでない。ない場合は作成時刻でしか同じ対象か確認できない）", incident_open: "インシデントの対応が必要", evidence: "調査に根拠がある（確認済みの判断があり確度が低くない）", latest_report: "調査が最新", authorized: "「自動で対処」レベルと許可リストに含まれている" } as Record<string, string>,
+      need: { fresh_data: "対象データが新しい", sequenced_agent: "クラスタのスナップショットに連番がある（Agent が旧バージョンでない）", target_uid: "変更対象に UID がある（Agent が旧バージョンでない。ない場合は作成時刻でしか同じ対象か確認できない）", incident_open: "インシデントの対応が必要", evidence: "調査に根拠がある（確認済みの判断があり確度が低くない）", latest_report: "調査が最新", authorized: "「自動で対処」レベルと許可リストに含まれている" },
       unverified: "{need}（確認できず）",
       sep: "、",
       proposed: "自動実行に必要な条件のうち、今そろっていないもの：{list}。AtlHyper は自動では実行しません。人が承認すれば通常どおり実行し、承認時に不足していた条件を記録します。",

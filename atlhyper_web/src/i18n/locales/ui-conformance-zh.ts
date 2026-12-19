@@ -1,20 +1,25 @@
 /**
  * 接入体检（服务详情的卡、服务清单里的一览）的中文文案。日文在 ui-conformance-ja.ts。
- * 检查项、状态、受影响的功能、说明都按后端给的代码取；后端没列的代码原样显示。
+ * 检查项、状态、受影响的功能、说明都按后端给的代码取；码表绑规格生成的枚举（后端加一个码、重新生成后少键编译不过）。
  */
+import type { components } from "@/types/api.gen";
+import type { ViewErrorCode } from "@/lib/view-error";
+
+type Schemas = components["schemas"];
+type Table<K extends string> = Record<K, string>;
 export const conformanceZh = {
   title: "接入体检",
   tab: "接入体检",
   checked: "{time} 自查 · 看最近 {minutes} 分钟 · 按 OpenTelemetry 语义约定",
   summary: "{present} 项有 · {legacy} 项是旧名 · {missing} 项缺 · {na} 项不适用",
-  truncated: "这个服务报的名字太多，每组只看了前 200 个。",
+  truncated: "这个服务报的名字太多，每组只看了前 {limit} 个。",
   status: {
     unsupported: "这个集群的 Agent 还不支持接入体检，升级 Agent 后才有。",
-    pending: "Agent 支持接入体检，结果还没到（每 10 分钟自查一次）。",
+    pending: "Agent 支持接入体检，结果还没到（每 {minutes} 分钟自查一次）。",
     no_otel: "这个集群没有链路数据，没法体检。",
     not_seen: "最近一次自查的时间窗里没有这个服务的链路数据，体检没覆盖到。",
     environment_required: "这个服务有几个环境，先在标题里选一个。",
-  } as Record<string, string>,
+  } satisfies Table<Exclude<Schemas["ConformanceStatus"], "ok">> as Table<Exclude<Schemas["ConformanceStatus"], "ok">>,
   cols: { item: "检查项", state: "状态", seen: "收到的名字", affects: "缺了会影响" },
   keys: {
     "service.name": "服务名",
@@ -31,7 +36,7 @@ export const conformanceZh = {
     exception: "异常",
     logs: "带 trace 的 OTLP 日志",
     runtime: "运行时指标",
-  } as Record<string, string>,
+  } satisfies Table<Schemas["ConformanceKey"]> as Table<Schemas["ConformanceKey"]>,
   states: {
     present: "有",
     legacy: "旧名",
@@ -41,9 +46,11 @@ export const conformanceZh = {
     log_record: "记在日志记录上",
     status_only: "只有出错状态",
     type_mismatch: "类型不符",
-  } as Record<string, string>,
+  } satisfies Table<Schemas["ConformanceState"]> as Table<Schemas["ConformanceState"]>,
   wanted: "约定的名字：{names}",
-  source: { app: "应用自己报的", collector: "与镜像标签相同（采集器从镜像补的）" } as Record<string, string>,
+  /** 几个名字连成一串的分隔符 */
+  sep: "、",
+  source: { app: "应用自己报的", collector: "与镜像标签相同（采集器从镜像补的）" } satisfies Table<NonNullable<Schemas["ConformanceItem"]["source"]>> as Table<NonNullable<Schemas["ConformanceItem"]["source"]>>,
   affects: {
     per_service: "一切按服务的功能",
     same_name_split: "不同团队的同名服务分不开",
@@ -70,7 +77,7 @@ export const conformanceZh = {
     error_evidence: "错误的旁证",
     runtime_card: "运行时卡片",
     pool_saturation: "连接池判断",
-  } as Record<string, string>,
+  } satisfies Table<Schemas["ConformanceAffect"]> as Table<Schemas["ConformanceAffect"]>,
   notes: {
     sdk_default_name: "服务名是 SDK 的默认值（unknown_service:…），要配 OTEL_SERVICE_NAME。",
     namespace_fallback_k8s: "没报 service.namespace 时，AtlHyper 用 K8s 命名空间代替。",
@@ -87,16 +94,16 @@ export const conformanceZh = {
     no_otlp_logs: "没有收到这个服务的 OTLP 日志。",
     no_trace_context: "收到了日志，但都没带 TraceId。",
     type_mismatch: "收到了 {name}，类型是 {type}，约定是 {want}（AtlHyper 按约定读，不认它）。",
-  } as Record<string, string>,
-  basis: { semconv: "标准", atlhyper: "AtlHyper 的约定（不是标准）" } as Record<string, string>,
+  } satisfies Table<Schemas["ConformanceNoteCode"]> as Table<Schemas["ConformanceNoteCode"]>,
+  basis: { semconv: "标准", atlhyper: "AtlHyper 的约定（不是标准）" } satisfies Table<Schemas["ConformanceNote"]["basis"]> as Table<Schemas["ConformanceNote"]["basis"]>,
   metricTypes: { sum: "Sum（Counter / UpDownCounter）", gauge: "Gauge", histogram: "Histogram" } as Record<string, string>,
   unrecognized: {
     title: "收到了但不认识的名字",
     hint: "旧到对照表里没有的名字、不在约定里的属性、类型不对的指标。只列名字，不列值。",
     hidden: "有 {count} 个。名字可能带业务信息，能看链路属性的人才看得到。",
     none: "没有。",
-    truncated: "只列了前 100 个，共 {count} 个。",
-    reasons: { deprecated: "旧名", custom: "不在约定里", type_mismatch: "类型不符" } as Record<string, string>,
+    truncated: "只列了前 {limit} 个，共 {count} 个。",
+    reasons: { deprecated: "旧名", custom: "不在约定里", type_mismatch: "类型不符" } satisfies Table<Schemas["ConformanceName"]["reason"]> as Table<Schemas["ConformanceName"]["reason"]>,
   },
   list: {
     title: "接入体检",
@@ -113,12 +120,13 @@ export const conformanceZh = {
     running: "重查中…",
     done: "已重查",
     failed: "重查失败：{reason}",
+    retryIn: "重查太频繁，{seconds} 秒后再试",
     reasons: {
-      rate_limited: "这个服务 1 分钟内只能重查一次，稍后再试",
+      rate_limited: "重查太频繁，稍后再试",
       cluster_offline: "集群不在线",
       upstream_timeout: "等 Agent 现查超时",
       upstream_unavailable: "Agent 现查失败",
-    } as Record<string, string>,
+    } satisfies Partial<Table<ViewErrorCode>> as Partial<Table<ViewErrorCode>>,
   },
   runtime: "接入体检：运行时指标「{state}」。",
 };

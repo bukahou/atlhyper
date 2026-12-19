@@ -16,6 +16,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/sqlite/recurjournal/schema"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/schemaguard"
 	"AtlHyper/common/logger"
 )
 
@@ -55,6 +56,9 @@ func migrateJournal(conn *sql.DB) error {
 	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, schema.FS, goose.WithDisableGlobalRegistry(true))
 	if err != nil {
 		return fmt.Errorf("加载复发日志库的表结构迁移: %w", err)
+	}
+	if err := schemaguard.RefuseNewerThanCode(ctx, provider, "复发日志库"); err != nil {
+		return err
 	}
 	results, err := provider.Up(ctx)
 	if err != nil {

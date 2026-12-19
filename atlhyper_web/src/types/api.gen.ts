@@ -4642,6 +4642,8 @@ export interface components {
             next: components["schemas"]["IncidentNeighbor"] | null;
             /** @description 告警条件开的事件：条件盯的对象；不是条件开的为 null */
             conditionTarget: components["schemas"]["ConditionTargetView"] | null;
+            /** @description 看的人在处理人那一栏能做的动作（页面照着出按钮）：只有进行中的事件有；没有 incident.manage 时给带锁的认领与转交；自己在处理（不在等接手）时不给认领；有处理人时才有放手 */
+            ownerActions: components["schemas"]["AIOpsIncidentOwnerAction"][];
             /** @description 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起）；读库失败为 null（页面说读不到，不说成以前没出过） */
             similar: {
                 windowDays: number;
@@ -4889,6 +4891,19 @@ export interface components {
             awaiting: boolean;
             /** @description 处理人是不是这次请求的人（是的话页面不再给「我来处理」） */
             mine: boolean;
+        };
+        AIOpsIncidentOwnerAction: {
+            /**
+             * @description claim = 我来处理（被转交、等接手时点它算接手）；handoff = 转交；release = 放手
+             * @enum {string}
+             */
+            kind: "claim" | "handoff" | "release";
+            /** @description 推荐的那一个（没人认领、或转交给自己还在等接手时的「我来处理」） */
+            primary: boolean;
+            /** @description 看的人没有权限：页面出带锁的按钮 */
+            locked: boolean;
+            /** @description locked 时要的权限；不锁时为 null */
+            permission: components["schemas"]["Permission"] | null;
         };
         AIOpsIncidentStats: {
             totalIncidents: number;
@@ -7188,6 +7203,15 @@ export interface components {
          * @enum {string}
          */
         ConformanceGrade: "ok" | "legacy" | "missing" | "not_applicable";
+        /** @description 体检用到的几个后端参数（页面说法里的数按它填） */
+        ConformanceLimits: {
+            /** @description Agent 多久自查一次（分钟） */
+            intervalMinutes: number;
+            /** @description 每组名字最多带几个（truncated 时「每组只看了前几个」） */
+            keysLimit: number;
+            /** @description 「收到了但不认识的名字」最多列几个 */
+            unrecognizedLimit: number;
+        };
         ConformanceWindow: {
             /** @description 自查看最近几分钟 */
             minutes: number;
@@ -7198,9 +7222,28 @@ export interface components {
             missing: number;
             notApplicable: number;
         };
+        /**
+         * @description 检查项：约定名（service.name、service.namespace、deployment.environment.name、service.version、service.instance.id）或一组属性的代码
+         * @enum {string}
+         */
+        ConformanceKey: "service.name" | "service.namespace" | "deployment.environment.name" | "service.version" | "service.instance.id" | "k8s" | "http" | "peer" | "rpc" | "db" | "messaging" | "exception" | "logs" | "runtime";
+        /**
+         * @description 一项的状态：present / legacy / missing / not_applicable；异常为 span_event / log_record / status_only；运行时另有 type_mismatch
+         * @enum {string}
+         */
+        ConformanceState: "present" | "legacy" | "missing" | "not_applicable" | "span_event" | "log_record" | "status_only" | "type_mismatch";
+        /**
+         * @description 缺了会失效的功能
+         * @enum {string}
+         */
+        ConformanceAffect: "per_service" | "same_name_split" | "environment_split" | "release_compare" | "code_changes" | "regression_origin" | "runtime_by_instance" | "k8s_mapping" | "change_correlation" | "profiling" | "endpoint_stats" | "error_class" | "endpoint_grouping" | "call_graph" | "fault_chain" | "operation_name" | "db_node" | "slow_queries" | "error_type" | "stacktrace" | "code_location" | "trace_logs" | "error_evidence" | "runtime_card" | "pool_saturation";
+        /**
+         * @description 说明的代码（页面按代码出说法）
+         * @enum {string}
+         */
+        ConformanceNoteCode: "sdk_default_name" | "namespace_fallback_k8s" | "version_from_image" | "instance_in_k8s" | "route_folding" | "mq_not_drawn" | "no_http" | "no_outgoing_calls" | "no_rpc" | "no_db_spans" | "no_messaging" | "no_errors" | "no_otlp_logs" | "no_trace_context" | "type_mismatch";
         ConformanceNote: {
-            /** @description 说明的代码（页面按代码出说法） */
-            code: string;
+            code: components["schemas"]["ConformanceNoteCode"];
             /**
              * @description semconv = 标准里的规定；atlhyper = AtlHyper 自己的约定（不是标准）
              * @enum {string}
@@ -7212,12 +7255,10 @@ export interface components {
             };
         };
         ConformanceItem: {
-            /** @description 检查项：约定名（service.name、service.namespace、deployment.environment.name、service.version、service.instance.id）或一组属性的代码（k8s、http、peer、rpc、db、messaging、exception、logs、runtime） */
-            key: string;
+            key: components["schemas"]["ConformanceKey"];
             /** @enum {string} */
             group: "resource" | "spans" | "errors" | "logs" | "metrics";
-            /** @description present / legacy / missing / not_applicable；异常为 span_event / log_record / status_only；运行时另有 type_mismatch */
-            state: string;
+            state: components["schemas"]["ConformanceState"];
             grade: components["schemas"]["ConformanceGrade"];
             /** @description 收到了的约定名（现行名与旧名） */
             seen: string[];
@@ -7229,7 +7270,7 @@ export interface components {
              */
             source?: "app" | "collector";
             /** @description 缺了会失效的功能（代码列表） */
-            affects: string[];
+            affects: components["schemas"]["ConformanceAffect"][];
             notes: components["schemas"]["ConformanceNote"][];
         };
         ConformanceName: {
@@ -7245,7 +7286,7 @@ export interface components {
             hidden: boolean;
             count: number;
             names: components["schemas"]["ConformanceName"][];
-            /** @description 名字太多，只列了前 100 个 */
+            /** @description 名字太多，只列了前 limits.unrecognizedLimit 个 */
             truncated: boolean;
         };
         ConformanceServiceRef: {
@@ -7254,8 +7295,9 @@ export interface components {
             environment: string;
         };
         ConformanceView: {
+            limits: components["schemas"]["ConformanceLimits"];
             status: components["schemas"]["ConformanceStatus"];
-            /** @description 结果是哪次自查的（RFC 3339，UTC）；没有结果时为空串 */
+            /** @description 结果是哪次自查的（RFC 3339，UTC）；这个服务立刻重查过、且之后还没有更晚的整份自查时，为现查的时刻；没有结果时为空串 */
             checkedAt: string;
             window: components["schemas"]["ConformanceWindow"];
             /** @description 按的约定（otel-semconv） */
@@ -7275,18 +7317,19 @@ export interface components {
             environment: string;
             summary: components["schemas"]["ConformanceSummary"];
             /** @description 缺的检查项（key） */
-            missing: string[];
+            missing: components["schemas"]["ConformanceKey"][];
             /** @description 只有旧名的检查项（key） */
-            legacy: string[];
+            legacy: components["schemas"]["ConformanceKey"][];
             /** @description 收到了但不认识的名字有几个 */
             unrecognized: number;
         };
         ConformanceKeyCount: {
-            key: string;
+            key: components["schemas"]["ConformanceKey"];
             missing: number;
             legacy: number;
         };
         ConformanceListView: {
+            limits: components["schemas"]["ConformanceLimits"];
             status: components["schemas"]["ConformanceStatus"];
             checkedAt: string;
             window: components["schemas"]["ConformanceWindow"];
@@ -8523,7 +8566,7 @@ export interface components {
         AIOpsIncidentActualRecovery: {
             /**
              * Format: date-time
-             * @description 服务恢复的时刻（落在这一轮异常期间才算）：探测开的事件（入口一类）为失败之后第一次打得开的那次探测；其余为主体对象再次就绪的时刻（快照里就绪条件给的）；拿不到为 null
+             * @description 服务恢复的时刻：探测开的事件（入口一类）为失败之后第一次打得开的那次探测（主控看到探测有延迟，它可以早于事件开始，但晚于上一段异常的结束）；其余为主体对象再次就绪的时刻（快照里就绪条件给的，落在这一轮异常期间才算）；拿不到为 null
              */
             at: string | null;
             /**

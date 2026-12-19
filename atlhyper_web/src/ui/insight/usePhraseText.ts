@@ -30,7 +30,7 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     if (typeof params.useKey === "string") params.useKey = (t.ui.aiApps.kinds as Record<string, string>)[params.useKey] ?? params.useKey;
     if (typeof params.reasonCode === "string") params.reasonCode = (t.ui.aiApps.reasons as Record<string, string>)[params.reasonCode] ?? params.reasonCode;
     // 故障链证据：探测失败的类别、剖析的种类 → 显示名
-    if (typeof params.errorType === "string") params.errorType = t.ui.slo.probes.errors[params.errorType] ?? params.errorType;
+    if (typeof params.errorType === "string") params.errorType = (t.ui.slo.probes.errors as Record<string, string>)[params.errorType] ?? params.errorType;
     if (typeof params.profileKind === "string") params.profileKind = t.ui.profiles.kindShort[params.profileKind] ?? params.profileKind;
     // 抓剖析的理由：CPU 按上限还是申请比
     if (typeof params.cpuOf === "string") params.cpuOf = ti.cpuOf[params.cpuOf] ?? params.cpuOf;

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 )
 
 // 复发写到一半时存储卡住（写入进了重试队列、还在退避期内），随后存储恢复、主控停机：停机前的那次刷新真的去写，
@@ -22,17 +23,12 @@ func TestStop_FlushesPendingWritesWithinBackoff(t *testing.T) {
 	recovered.FromState, recovered.ToState = aiops.StateWarning, aiops.StateRecovery
 	e.OnTransition(ctx, recovered, cleared)
 
-	if _, err := f.db.Conn.Exec(`CREATE TRIGGER lock_state_update BEFORE UPDATE OF state ON aiops_incidents
-		WHEN NEW.state = 'warning' BEGIN SELECT RAISE(ABORT, 'database is locked'); END`); err != nil {
-		t.Fatal(err)
-	}
+	release := sqlitetest.HoldWriteLock(t, f.db.Conn)
 	high := apiRisk(podRisk(podA, 0.3))
 	recurred := apiChange(aiops.TransitionRecurred, f.clock.Add(time.Minute), high)
 	recurred.FromState, recurred.ToState, recurred.Recurrence = aiops.StateRecovery, aiops.StateWarning, 1
 	e.OnTransition(ctx, recurred, high)
-	if _, err := f.db.Conn.Exec(`DROP TRIGGER lock_state_update`); err != nil {
-		t.Fatal(err)
-	}
+	release()
 
 	if err := e.Stop(); err != nil {
 		t.Fatal(err)

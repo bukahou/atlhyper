@@ -13,7 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 )
 
-// openSQLiteStoreWithConn 同 openSQLiteStore，另外交出库连接（测试在库里装触发器模拟写到一半时卡住）
+// openSQLiteStoreWithConn 同 openSQLiteStore，另外交出库连接（测试另开连接占住写锁模拟存储卡住）
 func openSQLiteStoreWithConn(t *testing.T) (*Store, database.AIOpsIncidentRepository, *sql.DB) {
 	t.Helper()
 	db := sqlitetest.Open(t)
@@ -21,19 +21,10 @@ func openSQLiteStoreWithConn(t *testing.T) (*Store, database.AIOpsIncidentReposi
 	return NewStore(db.AIOpsIncident), db.AIOpsIncident, db.Conn
 }
 
-// lockStateUpdate 之后把事件状态改成 warning 的那一句报「库被锁」（暂时性失败）；返回解除的函数
+// lockStateUpdate 另开连接占住写锁：之后的写入等不到锁、报驱动的 SQLITE_BUSY（暂时性失败）；返回解除的函数
 func lockStateUpdate(t *testing.T, conn *sql.DB) (release func()) {
 	t.Helper()
-	_, err := conn.Exec(`CREATE TRIGGER lock_state_update BEFORE UPDATE OF state ON aiops_incidents
-		WHEN NEW.state = 'warning' BEGIN SELECT RAISE(ABORT, 'database is locked'); END`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return func() {
-		if _, err := conn.Exec(`DROP TRIGGER lock_state_update`); err != nil {
-			t.Fatal(err)
-		}
-	}
+	return sqlitetest.HoldWriteLock(t, conn)
 }
 
 // recoveredIncident 一起升级过、已进入恢复观察的事件（都写进库）

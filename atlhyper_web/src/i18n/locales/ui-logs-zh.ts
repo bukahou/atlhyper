@@ -8,7 +8,7 @@ export const logsZh = {
   search: "搜关键词，回车生效",
   searchLocked: "按关键词搜要有查看日志正文的权限",
   ask: "让 AtlHyper 帮我找",
-  filters: { level: "级别", service: "服务", all: "全部", clear: "清除筛选", namespace: "命名空间" },
+  filters: { level: "级别", service: "服务", all: "全部", clear: "清除筛选", namespace: "命名空间", chip: "{label}：{value}", searchChip: "“{q}”" },
   chart: { title: "每个时段的日志条数", sub: "按级别叠起来", empty: "这个时间范围里没有日志。", unit: "条", oldAgent: "这个集群的 Agent 版本较旧，没有按级别的汇总。" },
   levels: { error: "错误", warn: "警告", info: "信息", other: "其他" } as Record<string, string>,
   compare: {

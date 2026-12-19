@@ -4,7 +4,10 @@
  * 从 i18n.ts 拆出来单放：i18n.ts 已经很长。挂在 t.aiops.detail 下。
  * 带 {xxx} 的文案是模板，由 components/incident-*.ts 里的纯函数填入。
  */
+import type { components } from "@/types/api.gen";
 import type { IncidentSignal, IncidentTimelineKind } from "./incident-view";
+
+type Schemas = components["schemas"];
 
 export interface IncidentDetailTranslations {
   clusterLabel: string;
@@ -22,8 +25,9 @@ export interface IncidentDetailTranslations {
     lineNoTime: string;
     /** 跟在后面的一句：采集恢复前事件停在当前状态 */
     note: string;
-    sources: Record<string, string>;
-    states: Record<string, string>;
+    /** 规格生成的枚举（少键编译不过） */
+    sources: Record<Schemas["AIOpsEvidenceGap"]["source"], string>;
+    states: Record<Schemas["AIOpsEvidenceGap"]["state"], string>;
   };
   lastedFor: string;
   startedAtShort: string;
@@ -161,7 +165,7 @@ export interface IncidentDetailTranslations {
   timelineRecoverySubjectDeleted: string;
   timelineSeverityRaisedTo: string;
   /** severity_capped：按原因码（old_version_serving / replicas_available）；{risk} 按风险本来该到的档、{ceiling} 封在哪一档、{available} / {desired} 副本数 */
-  timelineSeverityCapped: Record<string, string>;
+  timelineSeverityCapped: Record<Schemas["SeverityCap"]["reason"], string>;
   timelineSeverity: string;
   timelineRisk: string;
   timelineAnomalyMerged: string;

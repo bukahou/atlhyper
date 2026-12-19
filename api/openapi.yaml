@@ -10193,7 +10193,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions]
       properties:
         impactsLimit:
           type: integer
@@ -10262,6 +10262,11 @@ components:
           description: 告警条件开的事件：条件盯的对象；不是条件开的为 null
           allOf:
           - $ref: '#/components/schemas/ConditionTargetView'
+        ownerActions:
+          type: array
+          description: 看的人在处理人那一栏能做的动作（页面照着出按钮）：只有进行中的事件有；没有 incident.manage 时给带锁的认领与转交；自己在处理（不在等接手）时不给认领；有处理人时才有放手
+          items:
+            $ref: '#/components/schemas/AIOpsIncidentOwnerAction'
         similar:
           type: object
           nullable: true
@@ -10703,6 +10708,26 @@ components:
         mine:
           type: boolean
           description: 处理人是不是这次请求的人（是的话页面不再给「我来处理」）
+    AIOpsIncidentOwnerAction:
+      type: object
+      additionalProperties: false
+      required: [kind, primary, locked, permission]
+      properties:
+        kind:
+          type: string
+          enum: [claim, handoff, release]
+          description: claim = 我来处理（被转交、等接手时点它算接手）；handoff = 转交；release = 放手
+        primary:
+          type: boolean
+          description: 推荐的那一个（没人认领、或转交给自己还在等接手时的「我来处理」）
+        locked:
+          type: boolean
+          description: 看的人没有权限：页面出带锁的按钮
+        permission:
+          nullable: true
+          description: locked 时要的权限；不锁时为 null
+          allOf:
+          - $ref: '#/components/schemas/Permission'
     AIOpsIncidentStats:
       type: object
       additionalProperties: false
@@ -15005,6 +15030,24 @@ components:
       - legacy
       - missing
       - not_applicable
+    ConformanceLimits:
+      type: object
+      additionalProperties: false
+      required:
+      - intervalMinutes
+      - keysLimit
+      - unrecognizedLimit
+      description: 体检用到的几个后端参数（页面说法里的数按它填）
+      properties:
+        intervalMinutes:
+          type: integer
+          description: Agent 多久自查一次（分钟）
+        keysLimit:
+          type: integer
+          description: 每组名字最多带几个（truncated 时「每组只看了前几个」）
+        unrecognizedLimit:
+          type: integer
+          description: 「收到了但不认识的名字」最多列几个
     ConformanceWindow:
       type: object
       additionalProperties: false
@@ -15031,6 +15074,84 @@ components:
           type: integer
         notApplicable:
           type: integer
+    ConformanceKey:
+      type: string
+      description: 检查项：约定名（service.name、service.namespace、deployment.environment.name、service.version、service.instance.id）或一组属性的代码
+      enum:
+      - service.name
+      - service.namespace
+      - deployment.environment.name
+      - service.version
+      - service.instance.id
+      - k8s
+      - http
+      - peer
+      - rpc
+      - db
+      - messaging
+      - exception
+      - logs
+      - runtime
+    ConformanceState:
+      type: string
+      description: 一项的状态：present / legacy / missing / not_applicable；异常为 span_event / log_record / status_only；运行时另有 type_mismatch
+      enum:
+      - present
+      - legacy
+      - missing
+      - not_applicable
+      - span_event
+      - log_record
+      - status_only
+      - type_mismatch
+    ConformanceAffect:
+      type: string
+      description: 缺了会失效的功能
+      enum:
+      - per_service
+      - same_name_split
+      - environment_split
+      - release_compare
+      - code_changes
+      - regression_origin
+      - runtime_by_instance
+      - k8s_mapping
+      - change_correlation
+      - profiling
+      - endpoint_stats
+      - error_class
+      - endpoint_grouping
+      - call_graph
+      - fault_chain
+      - operation_name
+      - db_node
+      - slow_queries
+      - error_type
+      - stacktrace
+      - code_location
+      - trace_logs
+      - error_evidence
+      - runtime_card
+      - pool_saturation
+    ConformanceNoteCode:
+      type: string
+      description: 说明的代码（页面按代码出说法）
+      enum:
+      - sdk_default_name
+      - namespace_fallback_k8s
+      - version_from_image
+      - instance_in_k8s
+      - route_folding
+      - mq_not_drawn
+      - no_http
+      - no_outgoing_calls
+      - no_rpc
+      - no_db_spans
+      - no_messaging
+      - no_errors
+      - no_otlp_logs
+      - no_trace_context
+      - type_mismatch
     ConformanceNote:
       type: object
       additionalProperties: false
@@ -15039,8 +15160,7 @@ components:
       - basis
       properties:
         code:
-          type: string
-          description: 说明的代码（页面按代码出说法）
+          $ref: '#/components/schemas/ConformanceNoteCode'
         basis:
           type: string
           enum:
@@ -15066,8 +15186,7 @@ components:
       - notes
       properties:
         key:
-          type: string
-          description: 检查项：约定名（service.name、service.namespace、deployment.environment.name、service.version、service.instance.id）或一组属性的代码（k8s、http、peer、rpc、db、messaging、exception、logs、runtime）
+          $ref: '#/components/schemas/ConformanceKey'
         group:
           type: string
           enum:
@@ -15077,8 +15196,7 @@ components:
           - logs
           - metrics
         state:
-          type: string
-          description: present / legacy / missing / not_applicable；异常为 span_event / log_record / status_only；运行时另有 type_mismatch
+          $ref: '#/components/schemas/ConformanceState'
         grade:
           $ref: '#/components/schemas/ConformanceGrade'
         seen:
@@ -15100,7 +15218,7 @@ components:
         affects:
           type: array
           items:
-            type: string
+            $ref: '#/components/schemas/ConformanceAffect'
           description: 缺了会失效的功能（代码列表）
         notes:
           type: array
@@ -15142,7 +15260,7 @@ components:
             $ref: '#/components/schemas/ConformanceName'
         truncated:
           type: boolean
-          description: 名字太多，只列了前 100 个
+          description: 名字太多，只列了前 limits.unrecognizedLimit 个
     ConformanceServiceRef:
       type: object
       additionalProperties: false
@@ -15170,12 +15288,15 @@ components:
       - unrecognized
       - summary
       - truncated
+      - limits
       properties:
+        limits:
+          $ref: '#/components/schemas/ConformanceLimits'
         status:
           $ref: '#/components/schemas/ConformanceStatus'
         checkedAt:
           type: string
-          description: 结果是哪次自查的（RFC 3339，UTC）；没有结果时为空串
+          description: 结果是哪次自查的（RFC 3339，UTC）；这个服务立刻重查过、且之后还没有更晚的整份自查时，为现查的时刻；没有结果时为空串
         window:
           $ref: '#/components/schemas/ConformanceWindow'
         convention:
@@ -15222,12 +15343,12 @@ components:
         missing:
           type: array
           items:
-            type: string
+            $ref: '#/components/schemas/ConformanceKey'
           description: 缺的检查项（key）
         legacy:
           type: array
           items:
-            type: string
+            $ref: '#/components/schemas/ConformanceKey'
           description: 只有旧名的检查项（key）
         unrecognized:
           type: integer
@@ -15241,7 +15362,7 @@ components:
       - legacy
       properties:
         key:
-          type: string
+          $ref: '#/components/schemas/ConformanceKey'
         missing:
           type: integer
         legacy:
@@ -15256,7 +15377,10 @@ components:
       - convention
       - rows
       - keys
+      - limits
       properties:
+        limits:
+          $ref: '#/components/schemas/ConformanceLimits'
         status:
           $ref: '#/components/schemas/ConformanceStatus'
         checkedAt:
@@ -17774,7 +17898,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: 服务恢复的时刻（落在这一轮异常期间才算）：探测开的事件（入口一类）为失败之后第一次打得开的那次探测；其余为主体对象再次就绪的时刻（快照里就绪条件给的）；拿不到为 null
+          description: 服务恢复的时刻：探测开的事件（入口一类）为失败之后第一次打得开的那次探测（主控看到探测有延迟，它可以早于事件开始，但晚于上一段异常的结束）；其余为主体对象再次就绪的时刻（快照里就绪条件给的，落在这一轮异常期间才算）；拿不到为 null
         basis:
           type: string
           enum: ['', pod_ready, pods_ready, probe_ok]

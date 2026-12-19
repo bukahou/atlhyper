@@ -19,6 +19,8 @@ var (
 	// ResAttrEnvironment 环境：约定 1.27 起由 deployment.environment 改名为 deployment.environment.name。
 	// 取值原样（不做别名归一）；都没报时为空串 =「未标环境」，⛔ 不从命名空间推
 	ResAttrEnvironment = resourceAttr("deployment.environment.name", "deployment.environment")
+	// ResAttrServiceName 服务名。ClickHouse 里是 ServiceName 列、不从 ResourceAttributes 取，所以不在 ResourceAttrs 里
+	ResAttrServiceName = resourceAttr("service.name")
 	// ResAttrServiceNamespace 服务的命名空间（服务身份的一部分，与 K8s 命名空间是两回事）
 	ResAttrServiceNamespace = resourceAttr("service.namespace")
 	ResAttrServiceVersion   = resourceAttr("service.version")
@@ -59,24 +61,6 @@ func ResourceAttrs() []ResourceAttr {
 		ResAttrK8sCluster, ResAttrK8sNamespace, ResAttrK8sPod, ResAttrK8sNode,
 		ResAttrK8sDeployment, ResAttrK8sStatefulSet, ResAttrK8sDaemonSet, ResAttrContainerImageTag,
 	}
-}
-
-// EnvironmentOf 资源属性里的环境（先新后旧；都没有为空串）
-func EnvironmentOf(attrs map[string]string) string { return ResAttrEnvironment.From(attrs) }
-
-// InstanceOf 一份运行时数据来自哪个实例：Pod 名，没有时 service.instance.id（不在 K8s 里跑的程序）；都没有为空串
-func InstanceOf(attrs map[string]string) string {
-	return firstNonEmpty(ResAttrK8sPod.From(attrs), ResAttrServiceInstance.From(attrs))
-}
-
-// K8sWorkloadOf 资源属性标的工作负载（种类与名字）；都没标时为空
-func K8sWorkloadOf(attrs map[string]string) (kind, name string) {
-	for _, w := range K8sWorkloadAttrs {
-		if v := w.Attr.From(attrs); v != "" {
-			return w.Kind, v
-		}
-	}
-	return "", ""
 }
 
 // WorkloadRefSep 工作负载种类与名字拼成一个值时的分隔符：K8s 的对象名与种类里都不会出现

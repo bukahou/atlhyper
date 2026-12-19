@@ -48,6 +48,8 @@ type ServiceConformance struct {
 	Namespace   string `json:"namespace"`
 	Name        string `json:"name"`
 	Environment string `json:"environment"`
+	// CheckedAt 这一份单独查的时刻：主控把「立刻重查」的结果并进整份时填；零 = 与整份同时查的（Agent 不填）
+	CheckedAt time.Time `json:"checkedAt,omitzero"`
 
 	// ResourceKeys 资源属性的键（并集，按名字排序，最多 ConformanceKeysLimit 个）
 	ResourceKeys []string `json:"resourceKeys"`

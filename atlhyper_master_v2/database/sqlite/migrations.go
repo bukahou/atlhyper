@@ -12,6 +12,7 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/schemaguard"
 
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/common/logger"
@@ -44,6 +45,9 @@ func migrate(db *sql.DB) error {
 	ctx := context.Background()
 	provider, err := newMigrationProvider(db)
 	if err != nil {
+		return err
+	}
+	if err := schemaguard.RefuseNewerThanCode(ctx, provider, "主库"); err != nil {
 		return err
 	}
 	results, err := provider.Up(ctx)

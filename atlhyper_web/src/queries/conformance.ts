@@ -1,5 +1,5 @@
 /**
- * 接入体检的取数：结果每 10 分钟更新一次，按「分钟」一档刷新。
+ * 接入体检的取数：结果按 Agent 的自查周期更新（周期由后端随结果给），按「分钟」一档刷新。
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { getConformanceList, getServiceConformance, recheckServiceConformance } from "@/api/conformance";
@@ -35,7 +35,7 @@ export interface ConformanceRecheckTarget {
 
 /**
  * 立刻重查：成功后把结果放进这个服务的体检卡（与卡同一个键）。
- * ⛔ 不在这里让卡重取：主控在 Agent 的下一份快照到之前读到的还是上一次自查的结果。
+ * ⛔ 不在这里让卡重取：Agent 的下一份快照进来之前，主控读到的还是上一次的；之后（主控记下了现查的）定时重取读到的就是现查的结果与时刻。
  */
 export function recheckConformanceMutation() {
   return mutationOptions({

@@ -46,7 +46,7 @@ export function RepoServiceRows({ rows, onChange, options }: { rows: RepoService
           <div key={`${row.text}|${row.env ?? ANY_ENV}`} className="row wrap">
             <span className="mono">{row.text}</span>
             {envs.length > 0 && (
-              <select className="input sel" value={row.env ?? ANY_ENV} onChange={(e) => setEnv(i, e.target.value === ANY_ENV ? null : e.target.value)} aria-label={`${g.envLabel}: ${row.text}`} title={g.envHint}>
+              <select className="input sel" value={row.env ?? ANY_ENV} onChange={(e) => setEnv(i, e.target.value === ANY_ENV ? null : e.target.value)} aria-label={fill(g.envAria, { label: g.envLabel, service: row.text })} title={g.envHint}>
                 <option value={ANY_ENV}>{g.envAny}</option>
                 {envs.map((env) => (
                   <option key={env} value={env}>
