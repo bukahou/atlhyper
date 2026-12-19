@@ -10,7 +10,8 @@ import (
 // conformance.go 接入体检：Agent 每 ConformanceInterval 一次、按最近 ConformanceWindow 自查各服务报了哪些属性与指标，
 // 结果随快照带给主控；主控按约定名对照表判「有 / 旧名 / 缺 / 不适用」（判定只在主控的 conformance 包里）。
 //
-// 只带名字（资源属性、段属性的键，指标名与它在哪张表），⛔ 不带属性的值。
+// 只带名字（资源属性、段属性的键，指标名与它在哪张表），⛔ 不带段属性、日志属性的值；资源属性只另带认代码来源要的
+// 四样值（仓库地址、提交、版本、容器名，每样最多 ConformanceValuesLimit 个不同的）。
 
 const (
 	// ConformanceInterval 自查的间隔
@@ -23,6 +24,8 @@ const (
 	ConformanceServicesLimit = 500
 	// ConformanceResend 内容没变时，隔多久照样带一次完整结果（主控重启后靠它接上）
 	ConformanceResend = 10 * time.Minute
+	// ConformanceValuesLimit 每个服务每样资源属性的值（仓库地址、提交、版本、容器名）最多带几个不同的
+	ConformanceValuesLimit = 3
 )
 
 // 指标在哪张表（= 指标的类型）
@@ -66,6 +69,13 @@ type ServiceConformance struct {
 	Logs          int64 `json:"logs"`
 	LogsWithTrace int64 `json:"logsWithTrace"`
 	LogExceptions int64 `json:"logExceptions"`
+
+	// 代码来源与落点：时间窗里这几个资源属性的不同取值（去掉空串、按字面排序，各最多 ConformanceValuesLimit 个）。
+	// 旧版 Agent 不带（nil）：键在 ResourceKeys 里而值为 nil 时是「不知道」，⛔ 不当成没报
+	VCSRepositories []string `json:"vcsRepositories,omitempty"`
+	VCSRevisions    []string `json:"vcsRevisions,omitempty"`
+	Versions        []string `json:"versions,omitempty"`
+	Containers      []string `json:"containers,omitempty"`
 
 	// Metrics 指标名与类型（在哪张表；按名字排序，最多 ConformanceKeysLimit 个）
 	Metrics []ConformanceMetric `json:"metrics"`

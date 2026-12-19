@@ -39,6 +39,13 @@ var (
 	// ResAttrContainerImageTag 容器镜像的标签（采集器的 k8sattributes 取，没报 service.version 时采集器拿它补）。
 	// 接入体检按它认版本是不是与镜像标签相同（采集器补的）
 	ResAttrContainerImageTag = resourceAttr("container.image.tag")
+	// ResAttrK8sContainer 数据来自 Pod 里的哪个容器（采集器的 k8sattributes 或 OTel Operator 打的）：认线上提交时按它选容器
+	ResAttrK8sContainer = resourceAttr("k8s.container.name")
+
+	// 代码来源（OTel vcs 属性，Release Candidate）：仓库地址与线上的提交。
+	// vcs.repository.ref.revision 是改名为 vcs.ref.head.revision 之前的旧名
+	ResAttrVCSRepositoryURL = resourceAttr("vcs.repository.url.full")
+	ResAttrVCSRevision      = resourceAttr("vcs.ref.head.revision", "vcs.repository.ref.revision")
 )
 
 // K8sWorkloadAttr 一种工作负载与标它的资源属性
@@ -60,6 +67,7 @@ func ResourceAttrs() []ResourceAttr {
 		ResAttrEnvironment, ResAttrServiceNamespace, ResAttrServiceVersion, ResAttrServiceInstance,
 		ResAttrK8sCluster, ResAttrK8sNamespace, ResAttrK8sPod, ResAttrK8sNode,
 		ResAttrK8sDeployment, ResAttrK8sStatefulSet, ResAttrK8sDaemonSet, ResAttrContainerImageTag,
+		ResAttrK8sContainer, ResAttrVCSRepositoryURL, ResAttrVCSRevision,
 	}
 }
 
