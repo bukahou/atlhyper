@@ -4,6 +4,7 @@
  * 申请的和实际用的：只列要处理的工作负载（判断、建议值、能省多少都由后端给）。量条的底是上限、蓝条是实际 P95、竖线是申请。
  * 申请看着多了、但后端判读数覆盖不够（lowerHeld）的不给调低的建议，建议一栏写覆盖了多少、要多少、还差多少（数都由后端给）。
  * 「生成方案」要 cluster.operate，点了先确认；后端判为不能生成方案（planable 为假）的对象不给按钮、写明原因。已有没结束的方案（后端给 planOpen）时不再给按钮。
+ * 这一次计算的建议失效时后端不给建议、给原因码（suggestionsUnavailable），表上方按码写一句；生成方案被拒时按原因码说明。
  */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -13,7 +14,11 @@ import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { proposeCapacityPlanMutation } from "@/queries/capacity";
+import { viewErrorCode } from "@/lib/view-error";
 import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { Icon } from "@/ui/primitives/icons";
 import { amountText, resourceBar } from "@/ui/capacity/capacity-text";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
@@ -31,6 +36,8 @@ export function RightsizingTable({ data }: { data: CapacityRightsizing }) {
   const { clusterId } = useCurrentCluster();
   const propose = useMutation(proposeCapacityPlanMutation(clusterId));
   const [confirming, setConfirming] = useState<RightsizingItem | null>(null);
+  const now = useNow();
+  const unavailable = data.suggestionsUnavailable;
 
   const bar = (resource: "cpu" | "memory", u: ResourceUse) => {
     const b = resourceBar(u);
@@ -81,6 +88,12 @@ export function RightsizingTable({ data }: { data: CapacityRightsizing }) {
   const empty = !data.computedAt ? r.empty : data.rest.fine === 0 && data.items.length === 0 ? r.noUsage : r.nothing;
   return (
     <>
+      {unavailable && (
+        <p className="mnote warn" style={{ margin: "0 16px 8px" }}>
+          <Icon name="alert" />
+          <span>{fill(r.unavailable[unavailable.code], { validUntil: shortDateTime(unavailable.validUntil, now) })}</span>
+        </p>
+      )}
       {data.items.length === 0 ? (
         <div className="empty">{empty}</div>
       ) : (
@@ -128,7 +141,7 @@ export function RightsizingTable({ data }: { data: CapacityRightsizing }) {
                 toast(r.proposed);
                 setConfirming(null);
               },
-              onError: () => toast.error(r.failed),
+              onError: (e) => toast.error(r.proposeFailed[viewErrorCode(e) ?? ""] ?? r.failed),
             })
           }
         >

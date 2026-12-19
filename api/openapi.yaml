@@ -1832,6 +1832,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+        '409':
+          description: >-
+            没有生成：suggestion_stale = 建议是按旧的情况算的（这一次计算的建议已失效，见 CapacityRightsizing.suggestionsUnavailable；
+            或集群快照里容器现在的申请 / 上限与建议的原值不同、调低申请时 Pod 数变了），等下一次计算；
+            no_snapshot = 集群现在没有快照，核对不了建议；target_missing = 快照里找不到这个工作负载或建议改的容器
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/code/changes:
     get:
       operationId: getCodeChanges
@@ -8715,6 +8724,7 @@ components:
       - hpa_managed
       - target_missing
       - target_replaced
+      - suggestion_stale
       - plan_result_pending
       - postmortem_state
       - drafting
@@ -14821,10 +14831,25 @@ components:
           type: integer
         noData:
           type: integer
+    RightsizingUnavailable:
+      type: object
+      additionalProperties: false
+      required: [code, validUntil]
+      properties:
+        code:
+          type: string
+          enum: [outdated, expired, clock_ahead, params_changed]
+          description: >-
+            outdated = 改版前算的；expired = 过了有效期（一个计算间隔）还没重算；clock_ahead = 计算时刻晚于现在；
+            params_changed = 算的时候用的参数与现在的不同。下一次计算后恢复
+        validUntil:
+          type: string
+          format: date-time
+          description: 这一次计算的建议有效到什么时候（计算时刻 + 计算间隔）
     CapacityRightsizing:
       type: object
       additionalProperties: false
-      required: [items, rest, computedAt, params, plans]
+      required: [items, rest, computedAt, params, plans, suggestionsUnavailable]
       properties:
         items:
           type: array
@@ -14841,6 +14866,11 @@ components:
           items:
             $ref: '#/components/schemas/ActionPlan'
           description: 从容量页生成的方案（最近的在前）
+        suggestionsUnavailable:
+          allOf:
+          - $ref: '#/components/schemas/RightsizingUnavailable'
+          nullable: true
+          description: 这一次计算的建议暂不可用（各项 suggestion 为 null、planable 为 false，调高调低都不给）；可用或还没算过为 null
     RuntimePoint:
       type: object
       additionalProperties: false

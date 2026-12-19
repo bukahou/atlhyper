@@ -3842,7 +3842,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -7098,6 +7098,18 @@ export interface components {
             fine: number;
             noData: number;
         };
+        RightsizingUnavailable: {
+            /**
+             * @description outdated = 改版前算的；expired = 过了有效期（一个计算间隔）还没重算；clock_ahead = 计算时刻晚于现在； params_changed = 算的时候用的参数与现在的不同。下一次计算后恢复
+             * @enum {string}
+             */
+            code: "outdated" | "expired" | "clock_ahead" | "params_changed";
+            /**
+             * Format: date-time
+             * @description 这一次计算的建议有效到什么时候（计算时刻 + 计算间隔）
+             */
+            validUntil: string;
+        };
         CapacityRightsizing: {
             items: components["schemas"]["RightsizingItem"][];
             rest: components["schemas"]["RightsizingRest"];
@@ -7105,6 +7117,8 @@ export interface components {
             params: components["schemas"]["CapacityParams"];
             /** @description 从容量页生成的方案（最近的在前） */
             plans: components["schemas"]["ActionPlan"][];
+            /** @description 这一次计算的建议暂不可用（各项 suggestion 为 null、planable 为 false，调高调低都不给）；可用或还没算过为 null */
+            suggestionsUnavailable: components["schemas"]["RightsizingUnavailable"] | null;
         };
         RuntimePoint: {
             /** Format: date-time */
@@ -13111,6 +13125,15 @@ export interface operations {
             };
             /** @description 这个工作负载没有建议 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有生成：suggestion_stale = 建议是按旧的情况算的（这一次计算的建议已失效，见 CapacityRightsizing.suggestionsUnavailable； 或集群快照里容器现在的申请 / 上限与建议的原值不同、调低申请时 Pod 数变了），等下一次计算； no_snapshot = 集群现在没有快照，核对不了建议；target_missing = 快照里找不到这个工作负载或建议改的容器 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

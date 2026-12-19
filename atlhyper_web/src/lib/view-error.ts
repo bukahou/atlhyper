@@ -20,6 +20,7 @@ const VIEW_ERROR_CODES = [
   "hpa_managed",
   "target_missing",
   "target_replaced",
+  "suggestion_stale",
   "plan_result_pending",
   "postmortem_state",
   "drafting",

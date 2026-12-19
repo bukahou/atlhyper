@@ -91,6 +91,17 @@ export const capacityZh = {
     plan: "生成方案",
     proposed: "已生成方案，在下面「从这里生成的方案」里批准",
     failed: "没能生成方案，请重试",
+    proposeFailed: {
+      suggestion_stale: "建议是按旧的情况算的（已过期，或这个工作负载的申请、上限、Pod 数已变），没有生成方案；等下一次计算后再试",
+      no_snapshot: "集群现在没有快照，核对不了建议，没有生成方案",
+      target_missing: "集群里找不到这个工作负载或建议改的容器，没有生成方案",
+    } as Record<string, string>,
+    unavailable: {
+      outdated: "这些建议是改版前算的，先不给；下一次计算后恢复。",
+      expired: "这次计算的建议有效到 {validUntil}，已过期，先不给；下一次计算后恢复。",
+      clock_ahead: "这次计算的时刻比现在还晚（时钟不一致），建议先不给；下一次计算后恢复。",
+      params_changed: "计算用的参数已改，按旧参数算的建议先不给；下一次计算后恢复。",
+    } as Record<string, string>,
     confirmTitle: "给 {workload} 生成方案",
     confirmBody: "生成后不会马上改动集群：要在下面「从这里生成的方案」里批准才执行，执行后盯一段时间，没达标会改回去。",
     confirm: "生成",
