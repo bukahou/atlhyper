@@ -31,6 +31,8 @@ type incidentEvidence struct {
 	entities   []*database.AIOpsIncidentEntity
 	timeline   []*database.AIOpsIncidentTimeline
 	historical []*database.AIOpsIncident
+	// historyFailed 历史事件没读到（读库失败）：上下文写明没读到，⛔ 不写成「无」
+	historyFailed bool
 	// previousOpen 同一对象上一起已结束事件的调查留下的「还不确定」；没有为 nil
 	previousOpen *previousOpen
 	snapshot     *cluster.ClusterSnapshot // 可为 nil（无 Store 或集群离线）
@@ -90,7 +92,11 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		historyKey = incident.RootCause
 	}
 	if historyKey != "" {
-		historical, _ := e.incidentRepo.ListByEntity(ctx, incident.ClusterID, aiops.ServiceKeyAliases(historyKey), time.Now().Add(-historyLookback))
+		historical, err := e.incidentRepo.ListByEntity(ctx, incident.ClusterID, aiops.ServiceKeyAliases(historyKey), time.Now().Add(-historyLookback))
+		if err != nil {
+			log.Warn("读历史事件失败，上下文写明历史没读到", "incident", incidentID, "err", err)
+			ev.historyFailed = true
+		}
 		ev.historical = excludeIncident(historical, incident.ID)
 	}
 
@@ -132,6 +138,9 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 	ev.resources = e.collectResources(ctx, incident, ev.entities, timeline, ev.snapshot)
 	return ev, nil
 }
+
+// historyUnreadNote 历史事件读库失败时给模型的说明（与读到空的「无」分开）
+const historyUnreadNote = "历史相似事件: 没读到（读库失败），不能据此判断此前有没有同类事件"
 
 // truncLevel 截断档位：0 = 完整；越大删得越多。
 // 顺序原则：越是直接证据越晚删 —— 同时段事件 → 历史模式 → K8s event → 时间线 → 实体
@@ -184,6 +193,9 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	)
 	// 异常时长依赖完整时间线：截断时间线不能让「异常持续」变成「未记录」
 	pc.IncidentSummary = buildSummary(ev.incident, ev.timeline)
+	if ev.historyFailed {
+		pc.HistoricalContext = historyUnreadNote
+	}
 
 	if ev.eventsQueried {
 		pc.K8sEvents = renderEvents(applyFraction(ev.events, lv.events), len(ev.events), ev.eventsFailed, ev.incident.StartedAt.Location()) +
