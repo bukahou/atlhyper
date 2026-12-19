@@ -15,9 +15,14 @@ import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
+import { UiLink } from "@/ui/primitives/basic";
+import { paths } from "@/ui/paths";
 
-/** 镜像只留标签（team/web:dev-2c6be38 → dev-2c6be38） */
-const tagOf = (image: string) => image.slice(image.lastIndexOf(":") + 1);
+/** 镜像只留标签（team/web:dev-2c6be38 → dev-2c6be38；按摘要钉住的 team/web:1.0-2c6be38@sha256:… → 1.0-2c6be38） */
+export const tagOf = (image: string) => {
+  const ref = image.split("@")[0];
+  return ref.slice(ref.lastIndexOf(":") + 1);
+};
 
 export function CommitList({ commits }: { commits: CodeCommit[] }) {
   const now = useNow(60_000);
@@ -54,11 +59,24 @@ export function CodeChangesCard({ params, aside }: { params: CodeChangesParams; 
   if (!can) body = <Locked need="code.read" />;
   else if (q.isError) body = <Empty>{x.failed}</Empty>;
   else if (!d) body = <Empty>{x.loading}</Empty>;
-  else if (d.method === "none") body = <Empty>{x.reasons[d.reason] ?? x.failed}</Empty>;
+  else if (d.method === "none")
+    body = (
+      <Empty>
+        {x.reasons[d.reason] ?? x.failed}
+        {d.reason === "no_repo" && params.service && (
+          <>
+            {" "}
+            <UiLink href={paths.codeSettings(undefined, { namespace: params.namespace ?? "", name: params.service, env: params.env ?? "" })}>{x.toRegister}</UiLink>
+          </>
+        )}
+      </Empty>
+    );
   else if (d.method === "time_window")
     body = (
       <>
-        <p className="xs mut2">{fill(x.byTime, { repo: d.repo })}</p>
+        <p className="xs mut2">
+          {d.revision ? fill(x.byTimeFromLive, { repo: d.repo, revision: d.revision.slice(0, 7), basis: d.revisionBasis ? t.ui.codeSources.basis[d.revisionBasis] : "" }) : fill(x.byTime, { repo: d.repo })}
+        </p>
         {d.commits.length === 0 ? <Empty>{x.noCommits}</Empty> : <CommitList commits={d.commits} />}
       </>
     );

@@ -136,6 +136,7 @@ type Router struct {
 	capacity       capacity.Capacity
 	errorGroups    errorgroups.ErrorGroups
 	codeChanges    codechanges.CodeChanges
+	codeSources    handler.CodeSources
 	probes         probes.Probes
 	entryPaths     entrypath.EntryPaths // 可选，nil = 入口路径接口 503
 	postmortems    postmortem.Postmortems
@@ -183,6 +184,9 @@ func (r *Router) SetCapacity(c capacity.Capacity) { r.capacity = c }
 
 // SetCodeChanges 注入代码改动；nil = 接口 404
 func (r *Router) SetCodeChanges(c codechanges.CodeChanges) { r.codeChanges = c }
+
+// SetCodeSources 注入代码来源；nil = 接口 404
+func (r *Router) SetCodeSources(c handler.CodeSources) { r.codeSources = c }
 
 // SetErrorGroups 注入错误合并（S4）；nil = 接口 404
 func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
@@ -570,6 +574,11 @@ func (r *Router) registerRoutes() {
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/errors/{fingerprint}", errorGroupsH.Detail)
 	codeChangesH := handler.NewCodeChangesHandler(r.codeChanges)
 	r.route(mGet, pCodeRead, "/api/v2/code/changes", codeChangesH.Changes)
+	codeSourcesH := handler.NewCodeSourcesHandler(r.codeSources)
+	r.route(mGet, pCodeRead, "/api/v2/code/sources", codeSourcesH.List)
+	r.route(mGet, pCodeRead, "/api/v2/code/sources/{namespace}/{name}", codeSourcesH.Detail)
+	r.routeAudited(mPut, pGitHubManage, "/api/v2/code/registrations", "update", database.AuditResourceCodeRegistration, codeSourcesH.Register)
+	r.routeAudited(mDelete, pGitHubManage, "/api/v2/code/registrations/{namespace}/{name}", "delete", database.AuditResourceCodeRegistration, codeSourcesH.Unregister)
 	r.routeAudited(mPost, pIncidentManage, "/api/v2/errors/{fingerprint}/known", "update", "error_group", errorGroupsH.MarkKnown)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries", notifyH.ListDeliveries)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries/{id}/message", notifyH.GetDeliveryMessage)
@@ -656,8 +665,6 @@ func (r *Router) registerRoutes() {
 		r.routeAudited(mPost, pGitHubManage, "/api/github/connect", "create", "github", githubH.Connect)
 		r.routeAudited(mDelete, pGitHubManage, "/api/github/disconnect", "delete", "github", githubH.Disconnect)
 		r.route(mGet, pGitHubManage, "/api/github/repos", githubH.Repos)
-		r.routeAudited(mPut, pGitHubManage, "/api/github/repos/{owner}/{repo}/services", "update", "github_repo_services", githubH.SetRepoServices)
-		r.route(mGet, pGitHubManage, "/api/github/service-options", githubH.ServiceOptions)
 	} else {
 		r.route(mGet, pGitHubStatusRead, "/api/github/connection", settingsHandler.GitHubNotConfigured)
 	}

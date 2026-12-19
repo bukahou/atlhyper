@@ -13,7 +13,7 @@ export const SECTION_PERMISSION: Record<SettingsSection, Permission> = {
   ai: "ai.settings.read",
   members: "user.manage",
   clusters: "clusters.manage",
-  github: "github.manage",
+  code: "code.read",
   audit: "audit.read",
   about: "audit.read",
 };

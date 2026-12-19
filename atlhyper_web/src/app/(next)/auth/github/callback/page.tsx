@@ -2,7 +2,7 @@
 
 /**
  * GitHub App 装完后的回跳页：地址固定为 /auth/github/callback（GitHub App 设置里登记的回调不变）。
- * 把 installation 交给主控登记（只做一次），成功回到 GitHub 设置页；失败说一句并给回去的按钮（原因只进控制台）。
+ * 把 installation 交给主控登记（只做一次），成功回到设置 · 代码来源的「GitHub」页签；失败说一句并给回去的按钮（原因只进控制台）。
  */
 import { Suspense, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -27,13 +27,13 @@ function GitHubCallback() {
     called.current = true;
     const installationId = params.get("installation_id");
     if (!installationId) {
-      router.replace(paths.settings("github"));
+      router.replace(paths.codeSettings("github"));
       return;
     }
     mutate(
       { installationId: Number(installationId), setupAction: params.get("setup_action") || "install" },
       {
-        onSuccess: () => router.replace(paths.settings("github")),
+        onSuccess: () => router.replace(paths.codeSettings("github")),
         onError: (err) => console.error("GitHub App 安装回跳登记失败", err),
       },
     );
@@ -46,7 +46,7 @@ function GitHubCallback() {
         {isError ? (
           <>
             <Note tone="crit" icon="alert">{c.failed}</Note>
-            <Btn href={paths.settings("github")}>{c.back}</Btn>
+            <Btn href={paths.codeSettings("github")}>{c.back}</Btn>
           </>
         ) : (
           <p className="mut">{c.connecting}</p>

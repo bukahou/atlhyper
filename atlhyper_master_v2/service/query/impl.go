@@ -193,12 +193,11 @@ func NewAdminQuery(eventRepo database.ClusterEventRepository, auditRepo database
 type GitHubQuery struct {
 	githubInstallRepo database.GitHubInstallationRepository
 	repoConfigRepo    database.RepoConfigRepository
-	repoServiceRepo   database.RepoServiceRepository
 }
 
 // NewGitHubQuery 创建 GitHubQuery
 func NewGitHubQuery(repos GitHubRepos) *GitHubQuery {
-	return &GitHubQuery{githubInstallRepo: repos.GitHubInstall, repoConfigRepo: repos.RepoConfig, repoServiceRepo: repos.RepoServices}
+	return &GitHubQuery{githubInstallRepo: repos.GitHubInstall, repoConfigRepo: repos.RepoConfig}
 }
 
 // UserQuery 用户与外部身份查询（满足 service.QueryUser）
@@ -269,7 +268,6 @@ type AdminRepos struct {
 type GitHubRepos struct {
 	GitHubInstall database.GitHubInstallationRepository
 	RepoConfig    database.RepoConfigRepository
-	RepoServices  database.RepoServiceRepository
 }
 
 // QueryServiceDeps QueryService 全部依赖

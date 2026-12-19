@@ -88,6 +88,8 @@ const (
 	AuditResourceAIAutonomy     = "ai_autonomy"     // AI 能做到哪一步（不分集群）
 	// AuditResourceAIWritingLanguage 后台调查与复盘的写作语言（不分集群）
 	AuditResourceAIWritingLanguage = "ai_writing_language"
+	// AuditResourceCodeRegistration 代码来源的人工登记（不分集群；旧的按仓库登记记作 github_repo_services，审计里照留）
+	AuditResourceCodeRegistration = "code_registration"
 )
 
 // 账号种类（users.kind）
@@ -678,20 +680,6 @@ type GitHubInstallation struct {
 	InstallationID int64     `json:"installationId"`
 	AccountLogin   string    `json:"accountLogin"`
 	CreatedAt      time.Time `json:"createdAt"`
-}
-
-// RepoService GitHub 仓库与集群服务的一条对应
-type RepoService struct {
-	Repo      string // owner/name
-	Namespace string
-	Service   string
-	// Env 只对这个环境的服务（空串 = 只对没报环境的）；nil = 各环境都算（加环境之前的登记都是这样）
-	Env *string
-}
-
-// CoversEnv 这条登记算不算这个环境的服务：不带环境的登记各环境都算；env 为 nil（问的一方不分环境）时都算
-func (s RepoService) CoversEnv(env *string) bool {
-	return s.Env == nil || env == nil || *s.Env == *env
 }
 
 // RepoConfig 仓库映射配置

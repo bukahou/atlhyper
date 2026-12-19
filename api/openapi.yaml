@@ -1845,7 +1845,7 @@ paths:
   /api/v2/code/changes:
     get:
       operationId: getCodeChanges
-      summary: 一个服务在一段时间前后的代码改动：按发布前后镜像标签里的提交号比较；标签里没有提交号时按时间列出仓库的提交（私有仓库要在可读名单里）
+      summary: 一个服务在一段时间前后的代码改动：按发布前后镜像标签里的提交号比较（「标签@摘要」也认）；标签里没有提交号时按时间列出提交——从线上的提交往回列，认不出时按默认分支（仓库取自代码来源；私有仓库要在可读名单里）
       x-permission: code.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -1894,6 +1894,151 @@ paths:
                 $ref: '#/components/schemas/ViewError'
         '404':
           description: 代码改动没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/code/sources:
+    get:
+      operationId: listCodeSources
+      summary: 服务的代码来源（设置 · 代码来源）：这个集群见过的服务每个环境一行 + 只有登记的；缺来源的在前；各项带依据
+      x-permission: code.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeSourceList'
+        '400':
+          description: 缺少 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 代码来源没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/code/sources/{namespace}/{name}:
+    get:
+      operationId: getCodeSource
+      summary: 一个服务的代码来源：多 Pod 的应用容器与提交、四条发现路的证据、落点工作负载的版本历史
+      x-permission: code.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: path
+        required: true
+        schema:
+          type: string
+        description: 服务的命名空间（链路里的 service.namespace，⛔ 不是 K8s 命名空间）
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: env
+        in: query
+        required: false
+        allowEmptyValue: true
+        description: 服务的环境；不带与空值都是「没报环境」的那一行
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceCodeSourceDetail'
+        '400':
+          description: 缺少 cluster_id，或 env 太长
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群里没见过这个服务、也没有它的登记，或代码来源没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/code/registrations:
+    put:
+      operationId: putCodeRegistrations
+      summary: 一批代码来源的登记（同一个（服务，环境）替换）；一项不合格时整批不写（problem 说原因、params.index 说第几项）；照存但要看一眼的写进 warnings
+      x-permission: github.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeRegistrationRequest'
+      responses:
+        '200':
+          description: 已保存
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeRegistrationResult'
+        '400':
+          description: 请求体不对（ViewError），或某一项不合格（FieldError：field = items，problem 为 invalid_name / invalid_environment / invalid_repo / invalid_subdir / duplicate / too_many / service_not_seen）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/FieldError'
+        '404':
+          description: 代码来源没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/code/registrations/{namespace}/{name}:
+    delete:
+      operationId: deleteCodeRegistration
+      summary: 删一条代码来源的登记（env 不带 = 删「各环境都算」那条，带空值 = 删只对没报环境的那条）
+      x-permission: github.manage
+      parameters:
+      - name: namespace
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: env
+        in: query
+        required: false
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: env 太长
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这条登记，或代码来源没有接上
           content:
             application/json:
               schema:
@@ -7766,7 +7911,7 @@ paths:
   /api/github/repos:
     get:
       operationId: listGitHubRepos
-      summary: 已授权的仓库，带对应的服务与最近一次提交
+      summary: GitHub App 安装范围里的仓库
       x-permission: github.manage
       responses:
         '200':
@@ -7775,104 +7920,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GitHubRepoListResponse'
-        '500':
-          description: 服务端错误
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-  /api/github/service-options:
-    get:
-      operationId: listGitHubServiceOptions
-      summary: 登记仓库对应的服务时的选项（与告警条件「看哪个服务」同一处给）：有两个以上环境的服务带环境选项，不选 = 各环境都算
-      x-permission: github.manage
-      parameters:
-      - $ref: '#/components/parameters/ClusterId'
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GitHubServiceOptionsResponse'
-        '400':
-          description: 缺少 cluster_id
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '500':
-          description: 服务端错误
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-  /api/github/repos/{owner}/{repo}/services:
-    put:
-      operationId: setGitHubRepoServices
-      summary: 把一个仓库对应的服务整组换掉（空数组 = 清掉）
-      x-permission: github.manage
-      parameters:
-      - name: owner
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: ^[A-Za-z0-9_.-]{1,100}$
-      - name: repo
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: ^[A-Za-z0-9_.-]{1,100}$
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required:
-              - services
-              properties:
-                services:
-                  type: array
-                  maxItems: 50
-                  items:
-                    $ref: '#/components/schemas/RepoServiceRef'
-      responses:
-        '200':
-          description: 已保存（重复的合并）
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required:
-                - services
-                properties:
-                  services:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/RepoServiceRef'
-        '400':
-          description: 仓库名、命名空间或服务名不合法，或请求体不对
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: 还没有连上 GitHub，或这个仓库不在授权范围内（code = not_found）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '502':
-          description: 暂时取不到 GitHub 的仓库列表（code = upstream_unavailable）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:
@@ -8198,7 +8245,7 @@ components:
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, slo_target, mcp_tool, ai_tool, command]
+      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, slo_target, mcp_tool, ai_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -8361,7 +8408,7 @@ components:
           description: GitHub 回跳带的 setup_action（install / update），只记录
     ServiceTargetOption:
       type: object
-      description: 选一个服务时的一项（告警条件「看哪个服务」、设置 · GitHub 登记服务同一处给）
+      description: 选一个服务时的一项（告警条件「看哪个服务」）
       additionalProperties: false
       required: [namespace, name, workload, environments]
       properties:
@@ -8377,17 +8424,6 @@ components:
           items:
             type: string
           description: 这个服务有两个以上环境时的环境选项（空串 = 未标环境，排最后）；只有一个环境时为空数组（不用选，页面不出现环境选择）
-    GitHubServiceOptionsResponse:
-      type: object
-      additionalProperties: false
-      required:
-      - data
-      properties:
-        data:
-          type: array
-          description: 这个集群链路里的服务（最近一小时），按命名空间、名字排；没有快照时为空数组
-          items:
-            $ref: '#/components/schemas/ServiceTargetOption'
     GitHubRepoListResponse:
       type: object
       additionalProperties: false
@@ -8401,13 +8437,12 @@ components:
     GitHubRepo:
       type: object
       additionalProperties: false
+      description: GitHub App 安装范围里的一个仓库（代码来源按服务登记，见 /api/v2/code/registrations）
       required:
       - fullName
       - defaultBranch
       - private
       - mappingEnabled
-      - services
-      - lastCommitStatus
       properties:
         fullName:
           type: string
@@ -8417,54 +8452,6 @@ components:
           type: boolean
         mappingEnabled:
           type: boolean
-        services:
-          type: array
-          items:
-            $ref: '#/components/schemas/RepoServiceRef'
-        lastCommit:
-          $ref: '#/components/schemas/GitHubCommit'
-        lastCommitStatus:
-          type: string
-          enum:
-          - ok
-          - unavailable
-          description: unavailable = 这一次没从 GitHub 取到（比如限流），lastCommit 不出现
-    GitHubCommit:
-      type: object
-      additionalProperties: false
-      description: 仓库列表里的最近一次提交；说明只给标题行（第一行，超过 200 个字符的截短并接上「…」），页面直接显示
-      required:
-      - sha
-      - title
-      - author
-      - date
-      properties:
-        sha:
-          type: string
-        title:
-          type: string
-        author:
-          type: string
-        date:
-          type: string
-          format: date-time
-    RepoServiceRef:
-      type: object
-      additionalProperties: false
-      required:
-      - namespace
-      - name
-      properties:
-        namespace:
-          type: string
-          pattern: ^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$
-        name:
-          type: string
-          pattern: ^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$
-        environment:
-          type: string
-          maxLength: 128
-          description: 只对这个环境的服务（空串 = 只对没报环境的）；不带 = 各环境都算（加环境之前的登记都是这样）
     AboutResponse:
       type: object
       additionalProperties: false
@@ -20570,11 +20557,18 @@ components:
     CodeChanges:
       type: object
       additionalProperties: false
-      required: [repo, method, reason, from, to, releases, commits]
+      required: [repo, method, reason, from, to, releases, commits, revision, revisionBasis]
       properties:
         repo:
           type: string
-          description: 对应的仓库（owner/name）；没有对应时为空串
+          description: 对应的仓库（owner/name，取自代码来源）；没有对应时为空串
+        revision:
+          type: string
+          description: time_window 时从哪个线上提交往回列的；空 = 按默认分支列（认不出线上提交、滚动发布中、它不在仓库里）
+        revisionBasis:
+          type: string
+          enum: ["", image, resource, version]
+          description: revision 靠什么认出来的（image = 镜像标注，resource = 应用自报的 vcs 属性，version = 版本号末尾的提交号）
         method:
           type: string
           enum: [release, time_window, none]
@@ -20617,6 +20611,319 @@ components:
           description: time_window 时：仓库在这段时间里的提交，新的在前
           items:
             $ref: '#/components/schemas/CodeCommit'
+    CodeSourceList:
+      type: object
+      additionalProperties: false
+      required: [data, summary]
+      properties:
+        data:
+          type: array
+          description: 每个服务（命名空间，服务名，环境）一行；缺来源的在前（none → partial → found）
+          items:
+            $ref: '#/components/schemas/ServiceCodeSource'
+        summary:
+          type: object
+          additionalProperties: false
+          required: [services, found, partial, none, conflicts]
+          properties:
+            services:
+              type: integer
+            found:
+              type: integer
+            partial:
+              type: integer
+            none:
+              type: integer
+            conflicts:
+              type: integer
+    CodeBasis:
+      type: string
+      enum: ["", image, resource, version, registration]
+      description: 靠什么认出来的：image = 镜像的 OCI 标注，resource = 应用自报的 OTel vcs.* 资源属性，version = 镜像标签或 service.version 末尾的提交号，registration = 人工登记；空串 = 没有
+    ServiceCodeSource:
+      type: object
+      additionalProperties: false
+      required: [namespace, service, environment, seen, state, missing, repo, repoUrl, repoHost, repoBasis, subdir, readable, live, registration, conflict, hints]
+      properties:
+        namespace:
+          type: string
+          description: 服务的命名空间（链路里的，⛔ 不是 K8s 命名空间）
+        service:
+          type: string
+        environment:
+          type: string
+          description: 环境；空串 = 没报环境
+        seen:
+          type: boolean
+          description: 最近 7 天在这个集群里见过；false = 只有登记
+        state:
+          type: string
+          enum: [found, partial, none]
+        missing:
+          type: array
+          items:
+            type: string
+            enum: [repo, revision]
+        repo:
+          type: string
+          description: owner/name（GitHub）；仓库不在 GitHub 时为空、repoUrl 有值
+        repoUrl:
+          type: string
+        repoHost:
+          type: string
+        repoBasis:
+          $ref: '#/components/schemas/CodeBasis'
+        subdir:
+          type: string
+          description: 仓库里的子目录（只来自登记）
+        readable:
+          type: string
+          enum: [ok, private_not_allowed, unknown, not_supported, no_github, no_repo]
+          description: 代码能不能读：ok = 公开或在可读名单里；private_not_allowed = 私有、不在 MASTER_AI_GITHUB_PRIVATE_REPOS；unknown = 确认不了；not_supported = 不在 GitHub；no_github = 没连 GitHub；no_repo = 还不知道仓库
+        live:
+          $ref: '#/components/schemas/CodeLive'
+        registration:
+          description: 这个服务用的登记；没有为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/CodeRegistrationView'
+        conflict:
+          description: 登记与自动发现的仓库不一致（用的是自动发现的）；没有为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/CodeSourceConflict'
+        hints:
+          type: array
+          description: 按标准怎么补、为什么认不出（页面按码取说法）
+          items:
+            type: string
+            enum: [image_annotation_missing, vcs_attributes_missing, image_not_readable, image_pending, container_ambiguous, repo_not_supported, source_ambiguous, no_pods]
+    CodeLive:
+      type: object
+      additionalProperties: false
+      required: [pods, rolling, revisions]
+      properties:
+        pods:
+          type: integer
+          description: 认到的 Pod 数
+        rolling:
+          type: boolean
+          description: 这些 Pod 里有两个以上不同的提交（滚动发布中）
+        revisions:
+          type: array
+          description: 线上的提交与跑它的 Pod 数，多的在前（认不到 Pod 时按服务级的资源属性或版本号，pods 为 0）
+          items:
+            type: object
+            additionalProperties: false
+            required: [revision, short, pods, basis]
+            properties:
+              revision:
+                type: string
+              short:
+                type: string
+              pods:
+                type: integer
+              basis:
+                $ref: '#/components/schemas/CodeBasis'
+    CodeRegistrationView:
+      type: object
+      additionalProperties: false
+      required: [namespace, service, environment, repo, subdir, updatedAt]
+      properties:
+        namespace:
+          type: string
+        service:
+          type: string
+        environment:
+          description: null = 各环境都算；空串 = 只对没报环境的
+          type: string
+          nullable: true
+        repo:
+          type: string
+        subdir:
+          type: string
+        updatedAt:
+          type: string
+    CodeRepoClaim:
+      type: object
+      additionalProperties: false
+      required: [repo, repoUrl, basis]
+      properties:
+        repo:
+          type: string
+        repoUrl:
+          type: string
+        basis:
+          $ref: '#/components/schemas/CodeBasis'
+    CodeSourceConflict:
+      type: object
+      additionalProperties: false
+      required: [discovered, registered]
+      properties:
+        discovered:
+          $ref: '#/components/schemas/CodeRepoClaim'
+        registered:
+          $ref: '#/components/schemas/CodeRepoClaim'
+    ServiceCodeSourceDetail:
+      type: object
+      additionalProperties: false
+      required: [source, k8sNamespace, workload, pods, evidence, history]
+      properties:
+        source:
+          $ref: '#/components/schemas/ServiceCodeSource'
+        k8sNamespace:
+          type: string
+          description: 按服务名对应规则认到的落点的 K8s 命名空间；认不出为空串
+        workload:
+          type: string
+          description: 落点的工作负载「类型/名字」；认不出为空串
+        pods:
+          type: array
+          items:
+            $ref: '#/components/schemas/CodeSourcePod'
+        evidence:
+          type: array
+          description: 四条发现路（image、resource、version、registration）各给了什么
+          items:
+            $ref: '#/components/schemas/CodeSourceEvidence'
+        history:
+          type: array
+          description: 落点工作负载跑过的镜像，最后看到的在前，最多 10 条
+          items:
+            $ref: '#/components/schemas/CodeRevisionHistory'
+    CodeSourcePod:
+      type: object
+      additionalProperties: false
+      required: [pod, k8sNamespace, workload, container, containerBasis, containers, image, digest, platform, revision, revisionBasis, imageMeta]
+      properties:
+        pod:
+          type: string
+        k8sNamespace:
+          type: string
+        workload:
+          type: string
+        container:
+          type: string
+          description: 认到的应用容器；认不准时为空串，containers 列出全部
+        containerBasis:
+          type: string
+          enum: ["", data, single, annotation]
+          description: data = 数据带的 k8s.container.name；single = Pod 里只有这一个容器；annotation = 只有这一个容器的镜像带 source 标注
+        containers:
+          type: array
+          items:
+            type: string
+        image:
+          type: string
+        digest:
+          type: string
+        platform:
+          type: string
+        revision:
+          type: string
+        revisionBasis:
+          $ref: '#/components/schemas/CodeBasis'
+        imageMeta:
+          type: string
+          enum: ["", ok, no_annotation, unauthorized, not_found, unsupported, failed, not_read, no_digest]
+          description: 镜像标注读得怎样（not_read = 还没读到，后台每分钟读一批；no_digest = 容器状态里没有摘要；空串 = 认不准容器）
+    CodeSourceEvidence:
+      type: object
+      additionalProperties: false
+      required: [kind, status, repos, revisions]
+      properties:
+        kind:
+          type: string
+          enum: [image, resource, version, registration]
+        status:
+          type: string
+          enum: [found, absent, unknown, ambiguous, not_readable, no_annotation]
+          description: unknown = 不知道（旧版 Agent、体检还没查完、镜像还没读），⛔ 不当成没有
+        repos:
+          type: array
+          items:
+            type: string
+        revisions:
+          type: array
+          items:
+            type: string
+    CodeRevisionHistory:
+      type: object
+      additionalProperties: false
+      required: [container, digest, image, revision, revisionBasis, firstSeen, lastSeen]
+      properties:
+        container:
+          type: string
+        digest:
+          type: string
+        image:
+          type: string
+        revision:
+          type: string
+        revisionBasis:
+          $ref: '#/components/schemas/CodeBasis'
+        firstSeen:
+          type: string
+        lastSeen:
+          type: string
+    CodeRegistrationRequest:
+      type: object
+      additionalProperties: false
+      required: [clusterId, items]
+      properties:
+        clusterId:
+          type: string
+          description: 按这个集群核对服务见没见过（登记本身不分集群）
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [namespace, service, repo]
+            properties:
+              namespace:
+                type: string
+                minLength: 1
+                maxLength: 255
+              service:
+                type: string
+                minLength: 1
+                maxLength: 255
+              environment:
+                description: 不带或 null = 各环境都算；空串 = 只对没报环境的
+                type: string
+                nullable: true
+                maxLength: 255
+              repo:
+                type: string
+                description: owner/name（GitHub；公开仓库不必在 GitHub App 的安装范围里）
+              subdir:
+                type: string
+                maxLength: 512
+                description: 仓库里的相对路径（不许 ..、开头斜杠）
+    CodeRegistrationResult:
+      type: object
+      additionalProperties: false
+      required: [items, warnings]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CodeRegistrationView'
+        warnings:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [index, code]
+            properties:
+              index:
+                type: integer
+              code:
+                type: string
+                enum: [private_not_allowed, repo_unknown, differs_from_discovered]
     CodeCommit:
       type: object
       additionalProperties: false

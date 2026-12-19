@@ -80,3 +80,41 @@ func TestCodeLocate_WorkloadRevisions(t *testing.T) {
 		t.Errorf("留下新的那行：%+v", left)
 	}
 }
+
+// 登记：同一个（服务，环境）再写是替换（第一次登记的时刻不变）；NULL（各环境都算）与空串（只对没报环境的）是两条；按环境删
+func TestCodeRegistrations(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 20, 1, 0, 0, 0, time.UTC)
+	empty := ""
+	rows := []database.CodeRegistration{
+		{Namespace: "shop", Service: "checkout", Repo: "example-org/a", CreatedAt: t0, UpdatedAt: t0},
+		{Namespace: "shop", Service: "checkout", Env: &empty, Repo: "example-org/b", CreatedAt: t0, UpdatedAt: t0},
+	}
+	if err := db.CodeRegistrations.Upsert(ctx, rows); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.CodeRegistrations.Upsert(ctx, []database.CodeRegistration{{Namespace: "shop", Service: "checkout", Repo: "example-org/c", Subdir: "svc/checkout",
+		CreatedAt: t0.Add(time.Hour), UpdatedAt: t0.Add(time.Hour)}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.CodeRegistrations.List(ctx)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("两条：%+v %v", got, err)
+	}
+	if got[0].Env != nil || got[0].Repo != "example-org/c" || got[0].Subdir != "svc/checkout" || !got[0].CreatedAt.Equal(t0) || !got[0].UpdatedAt.Equal(t0.Add(time.Hour)) {
+		t.Errorf("各环境都算的在前、替换后第一次登记的时刻不变：%+v", got[0])
+	}
+	if got[1].Env == nil || *got[1].Env != "" || got[1].Repo != "example-org/b" {
+		t.Errorf("空串环境那条不动：%+v", got[1])
+	}
+	if ok, err := db.CodeRegistrations.Delete(ctx, "shop", "checkout", nil); err != nil || !ok {
+		t.Fatalf("删各环境都算的：%v %v", ok, err)
+	}
+	if ok, _ := db.CodeRegistrations.Delete(ctx, "shop", "checkout", nil); ok {
+		t.Error("再删一次：没有")
+	}
+	if left, _ := db.CodeRegistrations.List(ctx); len(left) != 1 || left[0].Env == nil {
+		t.Errorf("留下空串那条：%+v", left)
+	}
+}

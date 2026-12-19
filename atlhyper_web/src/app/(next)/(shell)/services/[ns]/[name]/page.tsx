@@ -35,6 +35,7 @@ import { ServiceSlowTraces } from "./_parts/ServiceSlowTraces";
 import { ServiceEnvironments } from "./_parts/ServiceEnvironments";
 import { ServiceK8sTag } from "./_parts/ServiceK8sTag";
 import { ServiceConformance } from "./_parts/ServiceConformance";
+import { ServiceCodeSource } from "./_parts/ServiceCodeSource";
 import { AskButton } from "@/ui/ask/AskButton";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
@@ -159,6 +160,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
           <Empty>{d.changesNoWorkload}</Empty>
         )}
       </Card>
+      <ServiceCodeSource namespace={ns} name={v.service.name} env={currentEnv(v)} />
       <ServiceConformance namespace={ns} name={v.service.name} env={currentEnv(v)} />
     </>
   );

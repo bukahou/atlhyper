@@ -18,7 +18,7 @@ import { demoBannerParts, SECTION_PERMISSION } from "./demo-banner";
 import { useCrumbs } from "@/ui/shell/crumbs";
 
 const ICONS: Record<SettingsSection, IconName> = {
-  notify: "bell", ai: "spark", members: "users", clusters: "server", github: "graph", audit: "list", about: "info",
+  notify: "bell", ai: "spark", members: "users", clusters: "server", code: "graph", audit: "list", about: "info",
 };
 
 /** 这一页显示真实数据还是演示数据（按分区要的权限）；会话没就绪前两者都不显示（避免先闪演示数据） */

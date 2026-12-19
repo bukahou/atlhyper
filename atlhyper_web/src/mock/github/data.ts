@@ -30,25 +30,10 @@ export const MOCK_GITHUB_NOT_CONNECTED: MockGitHubConnection = {
 
 export type MockAuthorizedRepo = GitHubRepo;
 
-const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
-
 export const MOCK_AUTHORIZED_REPOS: MockAuthorizedRepo[] = [
-  {
-    fullName: "example-org/demo-app", defaultBranch: "main", private: false, mappingEnabled: true,
-    services: [{ namespace: "shop", name: "checkout" }, { namespace: "shop", name: "catalog" }],
-    lastCommit: { sha: "0000000000000000000000000000000000000001", title: "修复购物车数量上限", author: "dev-a", date: hoursAgo(5) },
-    lastCommitStatus: "ok",
-  },
-  {
-    fullName: "example-org/cluster-config", defaultBranch: "main", private: true, mappingEnabled: true,
-    services: [],
-    lastCommit: { sha: "0000000000000000000000000000000000000002", title: "checkout 升到新版本", author: "dev-b", date: hoursAgo(4) },
-    lastCommitStatus: "ok",
-  },
-  {
-    fullName: "example-org/atlhyper", defaultBranch: "main", private: false, mappingEnabled: false,
-    services: [], lastCommitStatus: "unavailable",
-  },
+  { fullName: "example-org/demo-app", defaultBranch: "main", private: false, mappingEnabled: true },
+  { fullName: "example-org/cluster-config", defaultBranch: "main", private: true, mappingEnabled: true },
+  { fullName: "example-org/atlhyper", defaultBranch: "main", private: false, mappingEnabled: false },
 ];
 
 // 仓库顶层目录（GitHub API ListTopDirs 返回）

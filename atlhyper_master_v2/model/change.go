@@ -100,6 +100,10 @@ type CodeChanges struct {
 	To       string        `json:"to"`
 	Releases []CodeRelease `json:"releases"` // release 时：这段时间里的发布，新的在前
 	Commits  []CodeCommit  `json:"commits"`  // time_window 时：仓库在这段时间里的提交，新的在前
+	// Revision time_window 时从哪个线上提交往回列的（RevisionBasis 是它的依据：image / resource / version）；
+	// 空 = 按默认分支列（认不出线上提交、滚动发布中、它不在仓库里）
+	Revision      string `json:"revision"`
+	RevisionBasis string `json:"revisionBasis"`
 }
 
 // CodeRelease 一次发布带进来的提交

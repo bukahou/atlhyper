@@ -68,9 +68,9 @@ type DB struct {
 
 	GitHubInstall GitHubInstallationRepository
 	RepoConfig    RepoConfigRepository
-	RepoServices  RepoServiceRepository
-	// CodeLocate 镜像标注的缓存与工作负载的版本历史（接口定义见 interfaces_code_locate.go）
-	CodeLocate   CodeLocateRepository
+	// CodeRegistrations 代码来源的人工登记；CodeLocate 镜像标注的缓存与工作负载的版本历史（接口定义见 interfaces_code_locate.go）
+	CodeRegistrations CodeRegistrationRepository
+	CodeLocate        CodeLocateRepository
 	ChangeEvents ChangeEventRepository // 接口定义见 interfaces_change.go
 	// NodeBoots 节点上次见到的开机编号与内核版本（接口定义见 interfaces_node_boot.go）
 	NodeBoots NodeBootRepository
@@ -405,14 +405,6 @@ type GitHubInstallationRepository interface {
 	Delete(ctx context.Context) error
 }
 
-// RepoServiceRepository GitHub 仓库与服务的对应
-type RepoServiceRepository interface {
-	// List 全部对应，按仓库、命名空间、服务排序（同一个服务不带环境的在前）
-	List(ctx context.Context) ([]RepoService, error)
-	// Replace 把一个仓库的对应整组换成 services（空 = 清掉）；先删后插在同一个事务里
-	Replace(ctx context.Context, repo string, services []RepoService) error
-}
-
 // RepoConfigRepository 仓库映射配置接口
 type RepoConfigRepository interface {
 	Upsert(ctx context.Context, config *RepoConfig) error
@@ -472,20 +464,12 @@ type Dialect interface {
 	NodeBoot() NodeBootDialect
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect
-	RepoService() RepoServiceDialect
+	CodeRegistration() CodeRegistrationDialect
 	CodeLocate() CodeLocateDialect
 	ChangeEvent() ChangeEventDialect
 	Migrate(db *sql.DB) error
 	// SchemaVersion 已执行到的表结构迁移编号
 	SchemaVersion(db *sql.DB) (int64, error)
-}
-
-// RepoServiceDialect 仓库与服务对应的 SQL 方言
-type RepoServiceDialect interface {
-	SelectAll() (query string, args []any)
-	DeleteByRepo(repo string) (query string, args []any)
-	Insert(s RepoService) (query string, args []any)
-	ScanRow(rows *sql.Rows) (RepoService, error)
 }
 
 // AuditDialect 审计日志 SQL 方言

@@ -398,7 +398,6 @@ func NewMaster() (*Master, error) {
 		GitHubRepos: query.GitHubRepos{
 			GitHubInstall: db.GitHubInstall,
 			RepoConfig:    db.RepoConfig,
-			RepoServices:  db.RepoServices,
 		},
 		UserRepo:     db.User,
 		IdentityRepo: db.UserIdentity,
@@ -422,7 +421,7 @@ func NewMaster() (*Master, error) {
 	sloOps := operations.NewSLOService(db.SLO)
 
 	// 初始化 GitHub 集成写入服务
-	githubOps := operations.NewGitHubService(db.GitHubInstall, db.RepoServices)
+	githubOps := operations.NewGitHubService(db.GitHubInstall)
 
 	// 网页登录的会话：短期访问令牌 + 可轮换的刷新令牌（会话记在库里，退出、停用即时作废）
 	sessions := session.NewSessionManager(session.Config{
@@ -561,14 +560,21 @@ func NewMaster() (*Master, error) {
 		Probes:            probeSvc,
 	}
 	// 代码改动（错误详情、变更时间线）：读哪些仓库与 AI 的代码工具同一份范围（公开的 + 名单里的私有仓库）
-	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Repos: svc, Changes: svc, Snapshots: store})
+	// 代码来源（设置 · 代码来源、服务详情、AI 的 code_source、代码改动同一份）：仓库能不能读与 AI 的代码工具同一份范围
+	codeLocateDeps := codelocate.Deps{Snapshots: store, Registrations: db.CodeRegistrations, Images: imageMeta, History: db.CodeLocate}
+	var ghScope *aitools.GitHubRepoScope
 	if ghClient != nil {
 		// GitHub 工具只读公开仓库 + 显式列入白名单的私有仓库
-		ghScope := aitools.NewGitHubRepoScope(ghClient, cfg.AI.GitHubPrivateRepos)
-		codeChanges = codechanges.NewCodeChangeService(codechanges.Deps{GitHub: ghClient, Scope: ghScope, Repos: svc, Changes: svc, Snapshots: store})
+		ghScope = aitools.NewGitHubRepoScope(ghClient, cfg.AI.GitHubPrivateRepos)
+		codeLocateDeps.Readability = ghScope
+	}
+	codeSources := codelocate.NewCodeLocator(codeLocateDeps)
+	toolDeps.CodeSources = codeSources
+	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Sources: codeSources, Changes: svc, Snapshots: store})
+	if ghClient != nil {
+		codeChanges = codechanges.NewCodeChangeService(codechanges.Deps{GitHub: ghClient, Scope: ghScope, Sources: codeSources, Changes: svc, Snapshots: store})
 		toolDeps.GitHub = ghClient
 		toolDeps.GitHubScope = ghScope
-		toolDeps.RepoServices = svc // 调查时按服务找对应的仓库
 	}
 	aitools.Register(aiService.Tools(), toolDeps)
 	// AI 工具底座：对话、深度分析、复盘起草、MCP 调工具的唯一门（权限、敏感上限、审计、下发者、留存都在那一处）
@@ -673,6 +679,7 @@ func NewMaster() (*Master, error) {
 		Capacity:           capacitySvc,
 		ErrorGroups:        errorGroups,
 		CodeChanges:        codeChanges,
+		CodeSources:        codeSources,
 		Profiles:           profileSvc,
 		Detectors:          detectors,
 		Probes:             probeSvc,

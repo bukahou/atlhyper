@@ -4,7 +4,6 @@
 package tools
 
 import (
-	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/entrypath"
 	"context"
 	"time"
@@ -85,8 +84,8 @@ type Deps struct {
 
 	GitHub      github.Client // nil = 不注册 GitHub 工具
 	GitHubScope *GitHubRepoScope
-	// RepoServices 仓库与服务的对应（设置 · GitHub 里登记的）；为 nil 时「按服务找仓库」回答没有登记
-	RepoServices RepoServiceLister
+	// CodeSources 服务的代码来源（设置 · 代码来源与服务详情同一份）；nil = 不注册 code_source
+	CodeSources CodeSourceReader
 }
 
 // ConfigMapDetailReader 页面 ConfigMap 详情（service.Query 满足；GET /api/v2/configmaps/detail 调的同一个函数）。没有时返回 (nil, nil)
@@ -99,9 +98,9 @@ type SLORouteReader interface {
 	GetSLORouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*model.SLORouteMapping, error)
 }
 
-// RepoServiceLister 仓库与服务的全部对应（service.Query 满足）
-type RepoServiceLister interface {
-	ListRepoServices(ctx context.Context) ([]database.RepoService, error)
+// CodeSourceReader 一个集群的服务的代码来源（codelocate.Locator 满足）
+type CodeSourceReader interface {
+	Sources(ctx context.Context, clusterID string) (*model.CodeSourceList, error)
 }
 
 // SLOViewReader SLO 页的入口列表（service.Query 满足；页面 GET /api/v2/slo/domains/v2 调的同一个函数）

@@ -15,7 +15,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
 )
 
 var githubLog = logger.Module("GitHub-Handler")
@@ -26,13 +25,11 @@ var githubLog = logger.Module("GitHub-Handler")
 type GitHubQuery interface {
 	GetGitHubInstallation(ctx context.Context) (*database.GitHubInstallation, error)
 	ListRepoConfigs(ctx context.Context) ([]*database.RepoConfig, error)
-	ListRepoServices(ctx context.Context) ([]database.RepoService, error)
 }
 
 type GitHubOps interface {
 	UpsertGitHubInstallation(ctx context.Context, inst *database.GitHubInstallation) error
 	DeleteGitHubInstallation(ctx context.Context) error
-	ReplaceRepoServices(ctx context.Context, repo string, services []database.RepoService) error
 }
 
 type GitHubHandler struct {
@@ -40,12 +37,6 @@ type GitHubHandler struct {
 	installs github.InstallationManager // nil = 客户端不支持安装管理
 	querySvc GitHubQuery
 	opsSvc   GitHubOps
-	snaps    githubSnapshotSource // nil = 拿不到快照（登记服务的选项为空列表）
-}
-
-// githubSnapshotSource 登记服务时的选项从集群快照来（service.Query 满足）
-type githubSnapshotSource interface {
-	GetSnapshot(ctx context.Context, clusterID string) (*cluster.ClusterSnapshot, error)
 }
 
 // NewGitHubHandler 创建 GitHubHandler
@@ -55,13 +46,11 @@ func NewGitHubHandler(
 	opsSvc GitHubOps,
 ) *GitHubHandler {
 	installs, _ := ghClient.(github.InstallationManager)
-	snaps, _ := querySvc.(githubSnapshotSource)
 	return &GitHubHandler{
 		ghClient: ghClient,
 		installs: installs,
 		querySvc: querySvc,
 		opsSvc:   opsSvc,
-		snaps:    snaps,
 	}
 }
 
@@ -276,7 +265,7 @@ func (h *GitHubHandler) Disconnect(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Repos GET /api/github/repos — 获取已授权仓库列表
+// Repos GET /api/github/repos — 已授权的仓库（GitHub App 安装范围里的）
 func (h *GitHubHandler) Repos(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -314,33 +303,10 @@ func (h *GitHubHandler) Repos(w http.ResponseWriter, r *http.Request) {
 		configMap[c.Repo] = c.MappingEnabled
 	}
 
-	services, err := h.querySvc.ListRepoServices(r.Context())
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "获取仓库对应的服务失败")
-		return
-	}
-	byRepo := make(map[string][]repoServiceRef)
-	for _, s := range services {
-		byRepo[s.Repo] = append(byRepo[s.Repo], repoServiceRef{Namespace: s.Namespace, Name: s.Service, Environment: s.Env})
-	}
-
-	commits := h.lastCommits(r.Context(), repos)
-
-	// 组合结果
-	result := make([]repoView, len(repos))
+	// 只列授权信息：代码来源按服务登记（设置 · 代码来源），⛔ 不再每次打开现查各仓库最近一次提交
+	result := make([]github.AuthorizedRepo, len(repos))
 	for i, repo := range repos {
-		v := repoView{
-			AuthorizedRepo:   github.AuthorizedRepo{Repository: repo, MappingEnabled: configMap[repo.FullName]},
-			Services:         byRepo[repo.FullName],
-			LastCommitStatus: lastCommitUnavailable,
-		}
-		if v.Services == nil {
-			v.Services = []repoServiceRef{}
-		}
-		if c, ok := commits[repo.FullName]; ok {
-			v.LastCommit, v.LastCommitStatus = repoLastCommitOf(c), lastCommitOK
-		}
-		result[i] = v
+		result[i] = github.AuthorizedRepo{Repository: repo, MappingEnabled: configMap[repo.FullName]}
 	}
 
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{

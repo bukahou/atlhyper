@@ -62,3 +62,33 @@ type CodeLocateDialect interface {
 	ScanWorkloadRevision(row interface{ Scan(...any) error }) (WorkloadRevision, error)
 	DeleteWorkloadRevisionsSeenBefore(before time.Time) (query string, args []any)
 }
+
+// CodeRegistration 代码来源的一条人工登记：（服务命名空间，服务名，环境）→ 仓库与仓库里的子目录
+type CodeRegistration struct {
+	Namespace string // 链路里的服务命名空间（⛔ 不是 K8s 命名空间）
+	Service   string
+	// Env 只对这个环境的服务（空串 = 只对没报环境的）；nil = 各环境都算
+	Env       *string
+	Repo      string // owner/name
+	Subdir    string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// CodeRegistrationRepository 代码来源的人工登记
+type CodeRegistrationRepository interface {
+	// List 全部登记（按命名空间、服务名、环境排序，各环境都算的在前）
+	List(ctx context.Context) ([]CodeRegistration, error)
+	// Upsert 一批：同一个（服务，环境）替换仓库与子目录（第一次登记的时刻不变）；一个事务里写完，失败时一行都不写
+	Upsert(ctx context.Context, rows []CodeRegistration) error
+	// Delete 删一条（env 为 nil 删「各环境都算」那条）；返回删了没有
+	Delete(ctx context.Context, namespace, service string, env *string) (bool, error)
+}
+
+// CodeRegistrationDialect 人工登记的 SQL 方言
+type CodeRegistrationDialect interface {
+	SelectAll() (query string, args []any)
+	Upsert(r CodeRegistration) (query string, args []any)
+	Delete(namespace, service string, env *string) (query string, args []any)
+	ScanRow(row interface{ Scan(...any) error }) (CodeRegistration, error)
+}

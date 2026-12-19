@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -35,6 +36,8 @@ func TestChanges_TagAtDigestRelease(t *testing.T) {
 type fakeGitHub struct {
 	compared   [][2]string
 	ranged     int
+	branches   []string // 按时间列时给的分支或提交
+	missingRef string   // 按这个提交列时回 404
 	fail       bool  // 比较与按时间列都失败
 	compareErr error // 只有比较失败
 }
@@ -53,8 +56,12 @@ func (f *fakeGitHub) CompareCommits(_ context.Context, _, base, head string) (*g
 	}}, nil
 }
 
-func (f *fakeGitHub) ListCommitsInRange(context.Context, string, string, time.Time, time.Time, int) ([]github.Commit, error) {
+func (f *fakeGitHub) ListCommitsInRange(_ context.Context, _, branch string, _, _ time.Time, _ int) ([]github.Commit, error) {
 	f.ranged++
+	f.branches = append(f.branches, branch)
+	if branch != "" && branch == f.missingRef {
+		return nil, &github.APIError{StatusCode: 404}
+	}
 	if f.fail {
 		return nil, errors.New("boom")
 	}
@@ -70,9 +77,23 @@ func (f fakeScope) Check(context.Context, string) error {
 	return nil
 }
 
-type fakeRepos []database.RepoService
+// regs 内存里的登记
+type regs []database.CodeRegistration
 
-func (f fakeRepos) ListRepoServices(context.Context) ([]database.RepoService, error) { return f, nil }
+func (r regs) List(context.Context) ([]database.CodeRegistration, error) { return r, nil }
+func (r regs) Upsert(context.Context, []database.CodeRegistration) error  { return nil }
+func (r regs) Delete(context.Context, string, string, *string) (bool, error) {
+	return false, nil
+}
+
+// sourcesOf 按登记认仓库的代码来源（没有镜像标注；规则在 codelocate）
+func sourcesOf(snaps SnapshotReader, rows ...database.CodeRegistration) *codelocate.Locator {
+	return codelocate.NewCodeLocator(codelocate.Deps{Snapshots: snaps, Registrations: regs(rows)})
+}
+
+func regOf(repo, ns, svc string) database.CodeRegistration {
+	return database.CodeRegistration{Repo: repo, Namespace: ns, Service: svc}
+}
 
 type fakeChanges struct {
 	items []model.ChangeItem
@@ -107,7 +128,7 @@ func setup(items ...model.ChangeItem) (*Service, *fakeGitHub, *fakeChanges) {
 		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Name: "web-7f-a", Namespace: "shop", OwnerKind: "ReplicaSet", OwnerName: "web-7f"},
 			Labels: map[string]string{"app": "web"}}},
 	}
-	s := NewCodeChangeService(Deps{GitHub: gh, Scope: fakeScope{}, Repos: fakeRepos{{Repo: "team/web", Namespace: "shop", Service: "web"}}, Changes: ch, Snapshots: fakeSnaps{snap}})
+	s := NewCodeChangeService(Deps{GitHub: gh, Scope: fakeScope{}, Sources: sourcesOf(fakeSnaps{snap}, regOf("team/web", "shop", "web")), Changes: ch, Snapshots: fakeSnaps{snap}})
 	return s, gh, ch
 }
 
@@ -139,6 +160,30 @@ func TestChanges_FallbackToTimeWindow(t *testing.T) {
 	}
 }
 
+// 按时间列时从线上的提交往回列（不按默认分支：默认分支上可能有还没上线的）、写明用的是哪个；
+// 线上提交在仓库里查不到时按默认分支列、不写提交；对照：认不出线上提交时按默认分支
+func TestChanges_TimeWindowFromLiveRevision(t *testing.T) {
+	s, gh, _ := setup(rollout("2026-12-03T04:00:00Z", "team/web:1.4", "team/web:1.5"))
+	snap := s.snapshots.(fakeSnaps).snap
+	snap.Pods[0].Containers = []cluster.PodContainerDetail{{Name: "app", SpecImage: "team/web:1.5-ccccccc", Image: "team/web:1.5-ccccccc",
+		ImageID: "docker.io/team/web@sha256:cccc000000000000000000000000000000000000000000000000000000000000"}}
+	got, err := s.Changes(context.Background(), window)
+	if err != nil || got.Method != model.CodeByTimeWindow || got.Revision != "ccccccc" || got.RevisionBasis != "version" || len(gh.branches) != 1 || gh.branches[0] != "ccccccc" {
+		t.Errorf("从线上提交往回列：%+v %v %v", got, err, gh.branches)
+	}
+	s, gh, _ = setup(rollout("2026-12-03T04:00:00Z", "team/web:1.4", "team/web:1.5"))
+	s.snapshots.(fakeSnaps).snap.Pods[0].Containers = snap.Pods[0].Containers
+	gh.missingRef = "ccccccc"
+	got, err = s.Changes(context.Background(), window)
+	if err != nil || got.Method != model.CodeByTimeWindow || got.Revision != "" || len(gh.branches) != 2 || gh.branches[1] != "" {
+		t.Errorf("线上提交不在仓库里：按默认分支：%+v %v %v", got, err, gh.branches)
+	}
+	s, gh, _ = setup(rollout("2026-12-03T04:00:00Z", "team/web:1.4", "team/web:1.5"))
+	if got, _ := s.Changes(context.Background(), window); got.Revision != "" || len(gh.branches) != 1 || gh.branches[0] != "" {
+		t.Errorf("认不出线上提交：按默认分支：%+v %v", got, gh.branches)
+	}
+}
+
 // 只看某一次发布：不往前多找；标签里没有提交号时不退回按时间，说清原因
 func TestChanges_ReleaseOnly(t *testing.T) {
 	s, gh, ch := setup(rollout("2026-12-03T04:00:00Z", "team/web:1.4", "team/web:1.5"))
@@ -152,7 +197,7 @@ func TestChanges_ReleaseOnly(t *testing.T) {
 // 列不出来时说清原因，不当成「没有改动」
 func TestChanges_None(t *testing.T) {
 	s, _, _ := setup()
-	s.repos = fakeRepos{}
+	s.sources = sourcesOf(s.snapshots)
 	if got, err := s.Changes(context.Background(), window); err != nil || got.Method != model.CodeNone || got.Reason != model.CodeNoRepo {
 		t.Errorf("没有对应的仓库：%+v %v", got, err)
 	}
@@ -227,7 +272,7 @@ func TestChanges_ReleaseOnlyScaledToZero(t *testing.T) {
 // 变更时间线按工作负载问：仓库按服务名对应规则反查（映射里写的是链路名 web-dev），发布直接按这个工作负载找
 func TestChanges_ByWorkload(t *testing.T) {
 	s, _, _ := setup(rollout("2026-12-03T04:00:00Z", "team/web:dev-aaaaaaa", "team/web:dev-bbbbbbb"))
-	s.repos = fakeRepos{{Repo: "team/web", Namespace: "shop", Service: "web-dev"}}
+	s.sources = sourcesOf(s.snapshots, regOf("team/web", "shop", "web-dev"))
 	snap := s.snapshots.(fakeSnaps).snap
 	snap.Deployments = []cluster.Deployment{{Summary: cluster.DeploymentSummary{Name: "web", Namespace: "shop"}}}
 	snap.OTel = &cluster.OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "web-dev", Workload: "web"}}}

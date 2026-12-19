@@ -31,7 +31,8 @@ func TestMigrate_RepoServicesProfilesEnv(t *testing.T) {
 		VALUES ('p-old', 'cluster-a', 'shop', 'checkout', 'checkout-1', 'cpu', 10, 'admin', '2026-12-01T00:00:00Z', x'00', '{}', 1)`); err != nil {
 		t.Fatal(err)
 	}
-	if err := migrate(existing); err != nil {
+	// 只升到第 68 版：第 80 版起登记搬到了 code_registrations（见 migrate_code_registrations_test.go）
+	if _, err := p.UpTo(ctx, 68); err != nil {
 		t.Fatalf("从第 67 版升级: %v", err)
 	}
 	if got := scalar(t, existing, `SELECT ifnull(environment, 'NULL') FROM github_repo_services WHERE repo = 'example-org/shop'`); got != "NULL" {
@@ -44,10 +45,14 @@ func TestMigrate_RepoServicesProfilesEnv(t *testing.T) {
 		t.Errorf("旧剖析的环境应为 NULL（不知道），实际 %q", got)
 	}
 	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
+	pf, err := goose.NewProvider(goose.DialectSQLite3, fresh, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pf.UpTo(ctx, 68); err != nil {
 		t.Fatalf("空库: %v", err)
 	}
-	for name, db := range map[string]*sql.DB{"第 67 版的已有库": existing, "空库": fresh} {
+	for name, db := range map[string]*sql.DB{"第 67 版的已有库": existing, "空库到第 68 版": fresh} {
 		ins := func(env any) error {
 			_, err := db.Exec(`INSERT INTO github_repo_services (repo, namespace, service, environment, created_at)
 				VALUES ('example-org/web', 'shop', 'gateway', ?, '2026-12-02T00:00:00Z')`, env)

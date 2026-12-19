@@ -25,7 +25,7 @@ func placedSnapshot(serviceNs, k8sNs string) *cluster.ClusterSnapshot {
 }
 
 func placedService(snap *cluster.ClusterSnapshot, items ...model.ChangeItem) *Service {
-	return NewCodeChangeService(Deps{GitHub: &fakeGitHub{}, Scope: fakeScope{}, Repos: fakeRepos{{Repo: "team/gateway", Namespace: "shop", Service: "gateway"}},
+	return NewCodeChangeService(Deps{GitHub: &fakeGitHub{}, Scope: fakeScope{}, Sources: sourcesOf(fakeSnaps{snap}, regOf("team/gateway", "shop", "gateway")),
 		Changes: &fakeChanges{items: items}, Snapshots: fakeSnaps{snap}})
 }
 

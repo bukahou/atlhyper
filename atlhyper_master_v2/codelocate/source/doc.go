@@ -6,6 +6,8 @@
 // 每一项都带依据（Basis*）。纯函数，不读库、不调外部。
 package source
 
+import "AtlHyper/atlhyper_master_v2/model"
+
 // 依据：这一项靠什么认出来的
 const (
 	BasisImage        = "image"        // 镜像标注（OCI）
@@ -14,11 +16,11 @@ const (
 	BasisRegistration = "registration" // 人工登记
 )
 
-// 服务的代码来源状态
+// 服务的代码来源状态（值与接口里的同一份：model.CodeState*）
 const (
-	StateFound   = "found"   // 仓库与线上提交都有
-	StatePartial = "partial" // 缺一样
-	StateNone    = "none"    // 都没有
+	StateFound   = model.CodeStateFound   // 仓库与线上提交都有
+	StatePartial = model.CodeStatePartial // 缺一样
+	StateNone    = model.CodeStateNone    // 都没有
 )
 
 // 缺什么
