@@ -69,6 +69,20 @@ describe.each([false, true])("顶栏与弹层（日文 %s）", (ja) => {
     expect(p).toContain(text.pops.collectorUnknown);
     expect(p).not.toContain(`<em>${text.pops.collectorUp}</em>`);
   });
+  it("请求失败：各信号行也写未知，不按上一次的结果给绿点与「多久前」", () => {
+    state.ja = ja;
+    state.isError = true;
+    state.data = freshness("live", [{ signal: "traces", status: "idle", lastDataAt: at }]);
+    const p = pop();
+    expect(p.split(`<em>${text.pops.signalUnknown}</em>`).length - 1).toBe(2);
+    expect(p).not.toContain(text.pops.quiet);
+    expect(p).not.toContain('class="dot ok"');
+    // 对照：请求成功时同样的数据按各自的状态写
+    state.isError = false;
+    const ok = pop();
+    expect(ok).not.toContain(`<em>${text.pops.signalUnknown}</em>`);
+    expect(ok).toContain(text.pops.quiet);
+  });
   it("还没取到：更新状态未知，不说实时；K8s 还没有数据：说还没有数据", () => {
     state.ja = ja;
     expect(bar()).toContain(text.shell.liveUnknown);
