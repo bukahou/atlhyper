@@ -95,7 +95,7 @@ type EvidenceGap struct {
 	LastSuccessAt *time.Time `json:"lastSuccessAt"`
 }
 
-// metricSources 指标来自哪一路（没列的指标不归任何一路：按新证据算）
+// metricSources 指标来自哪一路（没列的指标不归任何一路：按新证据算；aiops 下产出的指标名都要列，见 metric_sources_test.go）
 var metricSources = map[string]EvidenceSource{
 	"restart_count":          cluster.StaleKindPods,
 	"max_container_restarts": cluster.StaleKindPods,
