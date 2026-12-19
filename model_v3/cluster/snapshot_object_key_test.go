@@ -25,14 +25,11 @@ func splitPlacementSnap(sameNs bool) *ClusterSnapshot {
 	}
 }
 
-// 同一个服务命名空间里两个服务落在不同的 K8s 命名空间、工作负载同名：不是同一个服务（按落点的 K8s 命名空间 / 类型 / 名字比）；
-// 对照：落在同一个 K8s 命名空间的同一个工作负载照旧算同一个
-func TestSameService_ComparesFullObject(t *testing.T) {
-	if splitPlacementSnap(false).SameService("shop", "checkout", "gateway") {
-		t.Error("落在 team-a、team-b 的两个同名工作负载不是同一个服务")
-	}
-	if !splitPlacementSnap(true).SameService("shop", "checkout", "gateway") {
-		t.Error("对照：落在同一个 K8s 命名空间的同一个工作负载是同一个服务")
+// 同一个服务命名空间里两个服务落在不同的 K8s 命名空间、工作负载同名：完整的对象身份带落点，两个不同；
+// 对照：落在同一个 K8s 命名空间时是同一个
+func TestResolveService_ObjectKeyCarriesPlacement(t *testing.T) {
+	if same := splitPlacementSnap(true); same.ResolveService("shop", "checkout").ObjectKey() != same.ResolveService("shop", "gateway").ObjectKey() {
+		t.Error("对照：落在同一个 K8s 命名空间的同一个工作负载，对象身份相同")
 	}
 	s := splitPlacementSnap(false)
 	if a, b := s.ResolveService("shop", "checkout").ObjectKey(), s.ResolveService("shop", "gateway").ObjectKey(); a != "team-a/Deployment/api" || b != "team-b/Deployment/api" {

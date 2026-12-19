@@ -149,9 +149,6 @@ func TestResolveService(t *testing.T) {
 			t.Errorf("%s：没有 Pod 时为 nil（与 ServicePods 一致）", c.name)
 		}
 	}
-	if !s.SameService("shop", "gateway-dev", "gateway") || s.SameService("shop", "gateway-dev", "database") || s.SameService("shop", "data", "none") {
-		t.Error("同一个服务 = 名字相同，或认到同一个工作负载")
-	}
 }
 
 // 链路名与路由后端（K8s Service 名）互查：服务页、SLO「看 <服务>」、延迟目标线都按它

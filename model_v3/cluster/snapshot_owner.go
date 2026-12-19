@@ -259,16 +259,6 @@ func (s *ClusterSnapshot) ServicePods(namespace, name string) []*Pod {
 	return s.ResolveService(namespace, name).Pods
 }
 
-// SameService 同一命名空间里两个服务名是不是同一个服务：名字相同，或按对应规则认到同一个工作负载（落点的 K8s 命名空间、
-// 类型、名字都相同，见 ObjectKey）
-func (s *ClusterSnapshot) SameService(namespace, a, b string) bool {
-	if a == b {
-		return true
-	}
-	ka := s.ResolveService(namespace, a).ObjectKey()
-	return ka != "" && ka == s.ResolveService(namespace, b).ObjectKey()
-}
-
 // TracedService 这个服务有没有链路数据、链路里叫什么（规则见 TracedIdentityOf）；对不上任何链路里的服务时 ok = false。
 // SLO 入口的 5xx 按时间的分布据此决定能不能带着时间段跳到错误页、链路页
 func (s *ClusterSnapshot) TracedService(namespace, name string) (traced string, ok bool) {

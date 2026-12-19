@@ -198,9 +198,6 @@ func (r *SubjectRisk) BasisRFinal() float64 {
 	return r.RFinal
 }
 
-// IsAPMServiceMetric 这项指标来自服务统计
-func IsAPMServiceMetric(metric string) bool { return metricSources[metric] == SourceAPMServices }
-
 // ServiceStatsNotNew 这一行服务统计这一轮不是新证据：与上一次是同一批请求（主控收快照时标的 Repeated），
 // 或服务列表这一路这一轮是 Agent 沿用的上一份（StaleSignals）。状态机与告警条件按同一个判断暂停「服务统计」那一项
 func ServiceStatsNotNew(otel *cluster.OTelSnapshot, row apm.APMService) bool {

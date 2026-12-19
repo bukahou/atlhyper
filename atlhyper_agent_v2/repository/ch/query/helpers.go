@@ -169,13 +169,13 @@ func envExpr(alias string) string { return resourceAttrExpr(alias, apm.ResAttrEn
 // k8sNamespaceExpr 数据实际来自哪个 K8s 命名空间（K8s 落点；与服务的命名空间是两回事）；没有为空串
 func k8sNamespaceExpr(alias string) string { return resourceAttrExpr(alias, apm.ResAttrK8sNamespace) }
 
-// instanceExpr 实例（apm.InstanceOf）：Pod 名，没有时 service.instance.id；都没有为空串
+// instanceExpr 实例：Pod 名，没有时 service.instance.id（不在 K8s 里跑的程序）；都没有为空串
 func instanceExpr() string {
 	pod, inst := resourceAttrExpr("", apm.ResAttrK8sPod), resourceAttrExpr("", apm.ResAttrServiceInstance)
 	return "if(" + pod + " != '', " + pod + ", " + inst + ")"
 }
 
-// workloadRefExpr 资源属性标的工作负载「种类/名字」（apm.K8sWorkloadOf，按 apm.K8sWorkloadAttrs 的顺序认第一个非空的）；
+// workloadRefExpr 资源属性标的工作负载「种类/名字」（按 apm.K8sWorkloadAttrs 的顺序认第一个非空的）；
 // 两项拼成一个值取，保证出自同一行（apm.SplitWorkloadRef 拆）。都没标时为空串
 func workloadRefExpr() string {
 	parts := make([]string, 0, 2*len(apm.K8sWorkloadAttrs)+1)

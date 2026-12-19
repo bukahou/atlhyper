@@ -61,24 +61,6 @@ func ResourceAttrs() []ResourceAttr {
 	}
 }
 
-// EnvironmentOf 资源属性里的环境（先新后旧；都没有为空串）
-func EnvironmentOf(attrs map[string]string) string { return ResAttrEnvironment.From(attrs) }
-
-// InstanceOf 一份运行时数据来自哪个实例：Pod 名，没有时 service.instance.id（不在 K8s 里跑的程序）；都没有为空串
-func InstanceOf(attrs map[string]string) string {
-	return firstNonEmpty(ResAttrK8sPod.From(attrs), ResAttrServiceInstance.From(attrs))
-}
-
-// K8sWorkloadOf 资源属性标的工作负载（种类与名字）；都没标时为空
-func K8sWorkloadOf(attrs map[string]string) (kind, name string) {
-	for _, w := range K8sWorkloadAttrs {
-		if v := w.Attr.From(attrs); v != "" {
-			return w.Kind, v
-		}
-	}
-	return "", ""
-}
-
 // WorkloadRefSep 工作负载种类与名字拼成一个值时的分隔符：K8s 的对象名与种类里都不会出现
 const WorkloadRefSep = "/"
 
