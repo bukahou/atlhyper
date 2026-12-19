@@ -1,18 +1,21 @@
 /**
  * 调查结论里的建议现在还适不适用（纯函数）：哪种、从什么时候起由后端给（adviceStatus / adviceChangedAt），这里只按码取模板、填时刻。
  */
+import type { components } from "@/types/api.gen";
 import { fillTemplate } from "./view-format";
 
-export interface AdviceTexts {
+/** 规格生成的建议时效码（current / recovered / closed / earlier_round / 空串） */
+type AdviceStatus = components["schemas"]["IncidentInvestigation"]["adviceStatus"];
+/** 建议可能不再适用的几种：每一种都要有说法（规格加一种时这里少键编译不过） */
+type StaleAdvice = Exclude<AdviceStatus, "current" | "">;
+
+export type AdviceTexts = {
   /** 建议是什么时候写的 */
   writtenAt: string;
-  recovered: string;
-  closed: string;
-  earlier_round: string;
-}
+} & Record<StaleAdvice, string>;
 
 export interface AdviceInput {
-  adviceStatus?: string;
+  adviceStatus?: AdviceStatus;
   adviceChangedAt?: string;
   startedAt: string;
 }
@@ -20,7 +23,7 @@ export interface AdviceInput {
 /** 建议那一节上方的说明：current 或没有结论时为空串；时刻按 format 写（显示时区由调用方定） */
 export function adviceNote(x: AdviceInput, texts: AdviceTexts, format: (iso: string) => string): string {
   const status = x.adviceStatus ?? "";
-  if (status !== "recovered" && status !== "closed" && status !== "earlier_round") return "";
+  if (status === "" || status === "current") return "";
   return fillTemplate(texts[status], { time: format(x.startedAt), since: x.adviceChangedAt ? format(x.adviceChangedAt) : "" });
 }
 

@@ -25,12 +25,13 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 /** 卡的锚点（服务清单的接入体检一览点进来带 #conformance） */
 const CARD_ID = "conformance";
 
-const GRADE_TONE: Record<string, Tone> = { ok: "ok", legacy: "warn", missing: "crit", not_applicable: "" };
+const GRADE_TONE: Record<ConformanceItem["grade"], Tone> = { ok: "ok", legacy: "warn", missing: "crit", not_applicable: "" };
 
 function useConformanceText() {
   const { t } = useI18n();
   const c = t.ui.conformance;
-  const label = (map: Record<string, string>, code: string) => map[code] ?? code;
+  // 码表按规格的枚举补全（少键编译不过）；运行时仍兜底原样显示码（前后端版本不一致时）
+  const label = <K extends string>(map: Record<K, string>, code: K) => map[code] ?? code;
   return { t, c, label };
 }
 
@@ -38,7 +39,7 @@ function useConformanceText() {
 function NoteLine({ note }: { note: ConformanceNote }) {
   const { c, label } = useConformanceText();
   const params: Record<string, string> = { ...(note.params ?? {}) };
-  for (const k of ["type", "want"]) if (params[k]) params[k] = label(c.metricTypes, params[k]);
+  for (const k of ["type", "want"]) if (params[k]) params[k] = c.metricTypes[params[k]] ?? params[k];
   return (
     <div className="row wrap">
       <Tag line tone={note.basis === "atlhyper" ? "acc" : ""}>{label(c.basis, note.basis)}</Tag>
@@ -101,8 +102,8 @@ function RecheckButton({ namespace, name, env }: { namespace: string; name: stri
       {
         onSuccess: () => toast(r.done),
         onError: (err) => {
-          const code = viewErrorCode(err) ?? "";
-          toast.error(fill(r.failed, { reason: r.reasons[code] ?? code }));
+          const code = viewErrorCode(err);
+          toast.error(fill(r.failed, { reason: (code && r.reasons[code]) || code || "" }));
         },
       },
     );

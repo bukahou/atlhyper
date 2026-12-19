@@ -62,7 +62,7 @@ function ConformanceTable({ view }: { view: ConformanceListView }) {
   const { t } = useI18n();
   const c = t.ui.conformance;
   const cols = c.list.cols;
-  const keyLabel = (k: string) => c.keys[k] ?? k;
+  const keyLabel = (k: keyof typeof c.keys) => c.keys[k] ?? k;
   const rows = view.rows.map((r) => ({
     key: `${r.namespace}/${r.name}@${r.environment}`,
     href: `${paths.service(r.namespace, r.name, undefined, r.environment)}#conformance`,

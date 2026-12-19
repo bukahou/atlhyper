@@ -7213,9 +7213,28 @@ export interface components {
             missing: number;
             notApplicable: number;
         };
+        /**
+         * @description 检查项：约定名（service.name、service.namespace、deployment.environment.name、service.version、service.instance.id）或一组属性的代码
+         * @enum {string}
+         */
+        ConformanceKey: "service.name" | "service.namespace" | "deployment.environment.name" | "service.version" | "service.instance.id" | "k8s" | "http" | "peer" | "rpc" | "db" | "messaging" | "exception" | "logs" | "runtime";
+        /**
+         * @description 一项的状态：present / legacy / missing / not_applicable；异常为 span_event / log_record / status_only；运行时另有 type_mismatch
+         * @enum {string}
+         */
+        ConformanceState: "present" | "legacy" | "missing" | "not_applicable" | "span_event" | "log_record" | "status_only" | "type_mismatch";
+        /**
+         * @description 缺了会失效的功能
+         * @enum {string}
+         */
+        ConformanceAffect: "per_service" | "same_name_split" | "environment_split" | "release_compare" | "code_changes" | "regression_origin" | "runtime_by_instance" | "k8s_mapping" | "change_correlation" | "profiling" | "endpoint_stats" | "error_class" | "endpoint_grouping" | "call_graph" | "fault_chain" | "operation_name" | "db_node" | "slow_queries" | "error_type" | "stacktrace" | "code_location" | "trace_logs" | "error_evidence" | "runtime_card" | "pool_saturation";
+        /**
+         * @description 说明的代码（页面按代码出说法）
+         * @enum {string}
+         */
+        ConformanceNoteCode: "sdk_default_name" | "namespace_fallback_k8s" | "version_from_image" | "instance_in_k8s" | "route_folding" | "mq_not_drawn" | "no_http" | "no_outgoing_calls" | "no_rpc" | "no_db_spans" | "no_messaging" | "no_errors" | "no_otlp_logs" | "no_trace_context" | "type_mismatch";
         ConformanceNote: {
-            /** @description 说明的代码（页面按代码出说法） */
-            code: string;
+            code: components["schemas"]["ConformanceNoteCode"];
             /**
              * @description semconv = 标准里的规定；atlhyper = AtlHyper 自己的约定（不是标准）
              * @enum {string}
@@ -7227,12 +7246,10 @@ export interface components {
             };
         };
         ConformanceItem: {
-            /** @description 检查项：约定名（service.name、service.namespace、deployment.environment.name、service.version、service.instance.id）或一组属性的代码（k8s、http、peer、rpc、db、messaging、exception、logs、runtime） */
-            key: string;
+            key: components["schemas"]["ConformanceKey"];
             /** @enum {string} */
             group: "resource" | "spans" | "errors" | "logs" | "metrics";
-            /** @description present / legacy / missing / not_applicable；异常为 span_event / log_record / status_only；运行时另有 type_mismatch */
-            state: string;
+            state: components["schemas"]["ConformanceState"];
             grade: components["schemas"]["ConformanceGrade"];
             /** @description 收到了的约定名（现行名与旧名） */
             seen: string[];
@@ -7244,7 +7261,7 @@ export interface components {
              */
             source?: "app" | "collector";
             /** @description 缺了会失效的功能（代码列表） */
-            affects: string[];
+            affects: components["schemas"]["ConformanceAffect"][];
             notes: components["schemas"]["ConformanceNote"][];
         };
         ConformanceName: {
@@ -7290,14 +7307,14 @@ export interface components {
             environment: string;
             summary: components["schemas"]["ConformanceSummary"];
             /** @description 缺的检查项（key） */
-            missing: string[];
+            missing: components["schemas"]["ConformanceKey"][];
             /** @description 只有旧名的检查项（key） */
-            legacy: string[];
+            legacy: components["schemas"]["ConformanceKey"][];
             /** @description 收到了但不认识的名字有几个 */
             unrecognized: number;
         };
         ConformanceKeyCount: {
-            key: string;
+            key: components["schemas"]["ConformanceKey"];
             missing: number;
             legacy: number;
         };

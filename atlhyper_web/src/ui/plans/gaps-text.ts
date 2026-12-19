@@ -6,7 +6,8 @@ import type { PlanNeedGap } from "@/types/incident-view";
 import { fill } from "@/ui/format/template";
 
 export interface PlanGapsCopy {
-  need: Record<string, string>;
+  /** 每一种缺项的说法（规格生成的枚举，少键编译不过） */
+  need: Record<PlanNeedGap["need"], string>;
   /** {need} */
   unverified: string;
   sep: string;

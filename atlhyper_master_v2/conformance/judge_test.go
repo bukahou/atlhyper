@@ -72,29 +72,36 @@ func dropKind(s *apm.ServiceConformance, kind string) {
 	s.SpanKinds = out
 }
 
-// 判定表每一行：有 / 旧名 / 缺 / 不适用
-func TestJudge_EachRow(t *testing.T) {
-	cases := []struct {
-		name    string
-		mutate  func(s *apm.ServiceConformance)
-		key     string
-		state   string
-		grade   string
-		seen    string // 逗号连起来；"-" 不比
-		wanted  string
-		affects string // "-" 不比
-		note    string // 要有这条说明
-	}{
+// eachRowCase 判定表的一行：在 baseService 上改一处，看某一项的结果
+type eachRowCase struct {
+	name    string
+	mutate  func(s *apm.ServiceConformance)
+	key     string
+	state   string
+	grade   string
+	seen    string // 逗号连起来；"-" 不比
+	wanted  string
+	affects string // "-" 不比
+	note    string // 要有这条说明
+}
+
+// eachRowCases 判定表每一行（TestJudge_EachRow 逐行核对；TestJudge_CodesInSpec 拿它们的结果核对规格的枚举）
+func eachRowCases() []eachRowCase {
+	return []eachRowCase{
 		{"服务名：有", nil, "service.name", "present", "ok", "service.name", "", "", ""},
 		{"服务名：SDK 默认名算缺", func(s *apm.ServiceConformance) { s.Name = "unknown_service:java" }, "service.name", "missing", "missing", "", "service.name", "per_service", "sdk_default_name"},
 		{"服务命名空间：有", nil, "service.namespace", "present", "ok", "service.namespace", "", "", ""},
-		{"服务命名空间：缺（AtlHyper 用 K8s 命名空间代替）", func(s *apm.ServiceConformance) { s.ResourceKeys = withKeys(s.ResourceKeys, []string{"service.namespace"}) },
+		{"服务命名空间：缺（AtlHyper 用 K8s 命名空间代替）", func(s *apm.ServiceConformance) {
+			s.ResourceKeys = withKeys(s.ResourceKeys, []string{"service.namespace"})
+		},
 			"service.namespace", "missing", "missing", "", "service.namespace", "same_name_split", "namespace_fallback_k8s"},
 		{"环境：现行名", nil, "deployment.environment.name", "present", "ok", "deployment.environment.name", "", "", ""},
 		{"环境：旧名", func(s *apm.ServiceConformance) {
 			s.ResourceKeys = withKeys(s.ResourceKeys, []string{"deployment.environment.name"}, "deployment.environment")
 		}, "deployment.environment.name", "legacy", "legacy", "deployment.environment", "deployment.environment.name", "", ""},
-		{"环境：缺", func(s *apm.ServiceConformance) { s.ResourceKeys = withKeys(s.ResourceKeys, []string{"deployment.environment.name"}) },
+		{"环境：缺", func(s *apm.ServiceConformance) {
+			s.ResourceKeys = withKeys(s.ResourceKeys, []string{"deployment.environment.name"})
+		},
 			"deployment.environment.name", "missing", "missing", "", "deployment.environment.name", "environment_split", ""},
 		{"版本：应用自报", nil, "service.version", "present", "ok", "service.version", "", "", ""},
 		{"版本：缺", func(s *apm.ServiceConformance) {
@@ -102,7 +109,9 @@ func TestJudge_EachRow(t *testing.T) {
 			s.VersionSpans = 0
 		}, "service.version", "missing", "missing", "", "service.version", "release_compare,code_changes,regression_origin", ""},
 		{"实例：有", nil, "service.instance.id", "present", "ok", "service.instance.id", "", "", ""},
-		{"实例：在 K8s 里（有 Pod 名）不适用", func(s *apm.ServiceConformance) { s.ResourceKeys = withKeys(s.ResourceKeys, []string{"service.instance.id"}) },
+		{"实例：在 K8s 里（有 Pod 名）不适用", func(s *apm.ServiceConformance) {
+			s.ResourceKeys = withKeys(s.ResourceKeys, []string{"service.instance.id"})
+		},
 			"service.instance.id", "not_applicable", "not_applicable", "", "", "", "instance_in_k8s"},
 		{"实例：不在 K8s 里也没有实例，缺", func(s *apm.ServiceConformance) {
 			s.ResourceKeys = withKeys(s.ResourceKeys, []string{"service.instance.id", "k8s.pod.name", "k8s.namespace.name"})
@@ -171,7 +180,11 @@ func TestJudge_EachRow(t *testing.T) {
 		}, "runtime", "type_mismatch", "missing", "go.goroutine.count", "", "runtime_card,pool_saturation", "type_mismatch"},
 		{"运行时：缺", func(s *apm.ServiceConformance) { s.Metrics = nil }, "runtime", "missing", "missing", "", "", "runtime_card,pool_saturation", ""},
 	}
-	for _, c := range cases {
+}
+
+// 判定表每一行：有 / 旧名 / 缺 / 不适用
+func TestJudge_EachRow(t *testing.T) {
+	for _, c := range eachRowCases() {
 		t.Run(c.name, func(t *testing.T) {
 			s := baseService()
 			if c.mutate != nil {

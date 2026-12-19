@@ -33,7 +33,7 @@ export const servicesJa: typeof servicesZh = {
   k8s: {
     runsIn: "{namespace} で稼働",
     none: "K8s オブジェクトと対応付けできません",
-    basis: { pod: "データの Pod から特定", workload: "データのワークロード名から特定", name: "同名の Service またはワークロードから特定" } as Record<string, string>,
+    basis: { pod: "データの Pod から特定", workload: "データのワークロード名から特定", name: "同名の Service またはワークロードから特定" },
   },
   cols: { service: "サービス", namespace: "名前空間", env: "環境", rps: "リクエスト数", error: "エラー率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "遅延", affected: "影響あり", ok: "正常", unknown: "不明", errors_over_target: "エラー率が目標超え", slow_over_target: "P95 が目標超え" },

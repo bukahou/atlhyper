@@ -1,6 +1,10 @@
 /**
  * 错误页与错误详情的中文文案。日文在 ui-errors-ja.ts。
  */
+import type { components } from "@/types/api.gen";
+
+type Schemas = components["schemas"];
+
 export const errorsZh = {
   crumb: "错误",
   title: "错误",
@@ -107,7 +111,7 @@ export const errorsZh = {
       truncated: "层数太多，只列了前面的。",
       codeLocation: "日志里记的源码位置：{at}",
       // 异常来自哪里（后端给码）
-      source: { span_event: "异常来自 span 事件", log_record: "异常来自日志记录", status_message: "只有状态" } as Record<string, string>,
+      source: { span_event: "异常来自 span 事件", log_record: "异常来自日志记录", status_message: "只有状态" } satisfies Record<Exclude<NonNullable<Schemas["ErrorSampleView"]["errorSource"]>, "">, string> as Record<Exclude<NonNullable<Schemas["ErrorSampleView"]["errorSource"]>, "">, string>,
     },
     episodes: { title: "以前出现过的", aside: "同一种错误的每一回", started: "{at} 起 · {n} 次", ongoing: "还在出现", ended: "{at} 结束", incident: "看事件", empty: "还没有记下的回合（刚出现的要等一两分钟）。" },
     samples: { title: "样例请求", aside: "全部链路 →", duration: "{at} · {ms}", empty: "这段时间没有出错的请求。", root: "请求 {operation}（{service}）", peer: "调 {peer}", status: "状态码 {code}" },

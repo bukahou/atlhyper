@@ -1,6 +1,10 @@
 /**
  * SLO 页的中文文案。日文在 ui-slo-ja.ts。
  */
+import type { components } from "@/types/api.gen";
+
+type Schemas = components["schemas"];
+
 export const sloZh = {
   crumb: "SLO",
   title: "SLO",
@@ -97,7 +101,7 @@ export const sloZh = {
     seriesSub: "每段时间的平均耗时；点表里的另一行换一个域名",
     seriesFailed: "{window}有 {n} 次没打开",
     // 曲线与说明说的是哪一段（后端给的 window）
-    windows: { "15m": "最近 15 分钟", "1h": "最近 1 小时", "6h": "最近 6 小时", "24h": "最近 24 小时", "7d": "最近 7 天" } as Record<string, string>,
+    windows: { "15m": "最近 15 分钟", "1h": "最近 1 小时", "6h": "最近 6 小时", "24h": "最近 24 小时", "7d": "最近 7 天" } satisfies Record<Schemas["ProbeSeries"]["window"], string> as Record<Schemas["ProbeSeries"]["window"], string>,
     title: "从外面看",
     aside: "定时从外面打开一次，看域名、证书和进集群的这段路通不通",
     empty: "还没有对外入口可以探测。",
@@ -117,7 +121,7 @@ export const sloZh = {
     noCert: "—",
     noData: "还没有结果",
     failures: "连续失败 {n} 次",
-    errors: { dns: "域名解析失败", connect: "连不上", tls: "加密握手失败", timeout: "超时", other: "出错" } as Record<string, string>,
+    errors: { dns: "域名解析失败", connect: "连不上", tls: "加密握手失败", timeout: "超时", other: "出错" } satisfies Record<Exclude<Schemas["ProbeLast"]["errorType"], "">, string> as Record<Exclude<Schemas["ProbeLast"]["errorType"], "">, string>,
     status: "状态码 {code}",
     lastFailure: {
       title: "{window}里最近一次没打开：{at}",
@@ -132,7 +136,7 @@ export const sloZh = {
         same: "与正常时相同",
         different: "与正常时（{usual}）不同，多半不是应用自己回的",
         unknown: "没有可比的正常回应",
-      } as Record<string, string>,
+      } satisfies Record<Schemas["ProbeResponder"]["contentTypeMatch"], string> as Record<Schemas["ProbeResponder"]["contentTypeMatch"], string>,
       noResponder: "这次没记下是谁回的（旧版本的 Agent 探测的）",
     },
     redirected: "打得开 · 跳转 {code}",

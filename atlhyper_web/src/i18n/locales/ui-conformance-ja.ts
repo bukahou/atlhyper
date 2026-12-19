@@ -15,7 +15,7 @@ export const conformanceJa: typeof conformanceZh = {
     no_otel: "このクラスタにはトレースデータがないため、チェックできません。",
     not_seen: "直近の自己チェックの時間枠にこのサービスのトレースがなく、チェック対象外でした。",
     environment_required: "このサービスには複数の環境があります。先にタイトルで環境を選んでください。",
-  } as Record<string, string>,
+  },
   cols: { item: "チェック項目", state: "状態", seen: "受け取った名前", affects: "不足時に影響する機能" },
   keys: {
     "service.name": "サービス名",
@@ -32,7 +32,7 @@ export const conformanceJa: typeof conformanceZh = {
     exception: "例外",
     logs: "trace 付きの OTLP ログ",
     runtime: "ランタイムメトリクス",
-  } as Record<string, string>,
+  },
   states: {
     present: "あり",
     legacy: "旧名",
@@ -42,9 +42,9 @@ export const conformanceJa: typeof conformanceZh = {
     log_record: "ログレコードに記録",
     status_only: "エラー状態のみ",
     type_mismatch: "型が不一致",
-  } as Record<string, string>,
+  },
   wanted: "規約の名前：{names}",
-  source: { app: "アプリ自身が送信", collector: "イメージタグと同じ（コレクタがイメージから補完）" } as Record<string, string>,
+  source: { app: "アプリ自身が送信", collector: "イメージタグと同じ（コレクタがイメージから補完）" },
   affects: {
     per_service: "サービス単位のすべての機能",
     same_name_split: "別チームの同名サービスを区別できない",
@@ -71,7 +71,7 @@ export const conformanceJa: typeof conformanceZh = {
     error_evidence: "エラーの裏付け",
     runtime_card: "ランタイムカード",
     pool_saturation: "接続プールの判断",
-  } as Record<string, string>,
+  },
   notes: {
     sdk_default_name: "サービス名が SDK の既定値（unknown_service:…）です。OTEL_SERVICE_NAME を設定してください。",
     namespace_fallback_k8s: "service.namespace がない場合、AtlHyper は K8s の名前空間で代用します。",
@@ -88,8 +88,8 @@ export const conformanceJa: typeof conformanceZh = {
     no_otlp_logs: "このサービスの OTLP ログを受け取っていません。",
     no_trace_context: "ログは届いていますが、どれも TraceId がありません。",
     type_mismatch: "{name} を受け取りましたが型は {type}、規約は {want} です（AtlHyper は規約どおりに読むため認識しません）。",
-  } as Record<string, string>,
-  basis: { semconv: "標準", atlhyper: "AtlHyper の取り決め（標準ではない）" } as Record<string, string>,
+  },
+  basis: { semconv: "標準", atlhyper: "AtlHyper の取り決め（標準ではない）" },
   metricTypes: { sum: "Sum（Counter / UpDownCounter）", gauge: "Gauge", histogram: "Histogram" } as Record<string, string>,
   unrecognized: {
     title: "受け取ったが認識できない名前",
@@ -97,7 +97,7 @@ export const conformanceJa: typeof conformanceZh = {
     hidden: "{count} 個あります。名前に業務情報が含まれる可能性があるため、トレース属性を閲覧できる人だけに表示します。",
     none: "ありません。",
     truncated: "先頭の 100 個のみ表示（全 {count} 個）。",
-    reasons: { deprecated: "旧名", custom: "規約外", type_mismatch: "型が不一致" } as Record<string, string>,
+    reasons: { deprecated: "旧名", custom: "規約外", type_mismatch: "型が不一致" },
   },
   list: {
     title: "接続ヘルスチェック",
@@ -119,7 +119,7 @@ export const conformanceJa: typeof conformanceZh = {
       cluster_offline: "クラスタがオフラインです",
       upstream_timeout: "Agent の再チェックがタイムアウトしました",
       upstream_unavailable: "Agent の再チェックに失敗しました",
-    } as Record<string, string>,
+    },
   },
   runtime: "接続ヘルスチェック：ランタイムメトリクスは「{state}」。",
 };
