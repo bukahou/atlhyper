@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -89,7 +90,7 @@ func (r *Rechecker) Recheck(ctx context.Context, clusterID, namespace, name stri
 		if !command.IsKnownResultCode(code) {
 			code = command.CodeFailed
 		}
-		log.Warn("Agent 现查接入体检失败", "cluster", clusterID, "command", res.CommandID, "code", code, "err", res.Error)
+		log.Warn("Agent 现查接入体检失败", "cluster", clusterID, "command", res.CommandID, "code", code, logger.KeyAgentError, res.Error)
 		return nil, &RecheckAgentError{Code: code}
 	}
 	var report apm.ConformanceReport

@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
+	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/command"
 )
 
@@ -65,7 +66,7 @@ func WriteAgentFailure(w http.ResponseWriter, result *command.Result) {
 	if !command.IsKnownResultCode(code) {
 		code = command.CodeFailed
 	}
-	handlerLog.Warn("Agent 执行失败", "command", result.CommandID, "code", code, "err", result.Error)
+	handlerLog.Warn("Agent 执行失败", "command", result.CommandID, "code", code, logger.KeyAgentError, result.Error)
 	WriteJSON(w, AgentFailureStatus(code), map[string]string{"error": agentFailureMessage[code], "code": code})
 }
 

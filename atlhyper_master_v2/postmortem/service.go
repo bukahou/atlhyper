@@ -140,7 +140,7 @@ func (s *Service) Skip(ctx context.Context, incidentID, actor string) (*model.Po
 	if err := s.repo.Save(ctx, row); err != nil {
 		return nil, fmt.Errorf("保存复盘: %w", err)
 	}
-	log.Info("复盘标为不需要", "incident", incidentID, "actor", actor)
+	log.Info("复盘标为不需要", "incident", incidentID, logger.KeyActor, actor)
 	return s.view(ctx, d, row)
 }
 

@@ -1,9 +1,11 @@
 package sqlite
 
 import (
+	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/common/logger/loggertest"
 )
 
 func withAdminConfig(t *testing.T, username string) {
@@ -53,5 +55,36 @@ func TestInitDefaultAdmin_KeepsExistingNonConformingRow(t *testing.T) {
 	}
 	if n := scalar(t, db, "SELECT COUNT(*) FROM users WHERE username = 'Ops-Admin'"); n != "1" {
 		t.Errorf("已有的行应原样：%s", n)
+	}
+}
+
+// 建默认管理员、之后每次启动「已存在」的那条：导出的只带用户编号，⛔ 不带登录名；本地日志照写登录名
+func TestInitDefaultAdmin_LogsExportUserIDOnly(t *testing.T) {
+	exported, local := loggertest.CaptureExport(t)
+	withAdminConfig(t, "ops-admin")
+	db := openTestDB(t)
+	if err := migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	id := scalar(t, db, "SELECT id FROM users WHERE username = 'ops-admin'")
+	for _, msg := range []string{"已创建默认管理员", "管理员用户已存在，跳过创建"} {
+		rec, ok := exported.Find(msg)
+		if !ok {
+			t.Fatalf("应记一条 %q", msg)
+		}
+		if rec.Attrs["user_id"] != id {
+			t.Errorf("%q 导出的应带用户编号 %s：%v", msg, id, rec.Attrs)
+		}
+		for k, v := range rec.Attrs {
+			if strings.Contains(v, "ops-admin") {
+				t.Errorf("%q 导出的 %s 带着登录名：%q", msg, k, v)
+			}
+		}
+	}
+	if strings.Count(local.String(), "username=ops-admin") != 2 {
+		t.Errorf("本地日志照写登录名：%q", local.String())
 	}
 }

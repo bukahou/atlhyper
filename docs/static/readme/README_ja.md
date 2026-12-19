@@ -326,7 +326,7 @@ Master のデータベースは 1 つの SQLite ファイルなので、同時�
 | `MASTER_AI_BEDROCK_REGION` | いいえ | 設定を参照 | Bedrock プロバイダーが使う AWS リージョン |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | いいえ | - | AI の GitHub ツールが読めるプライベートリポジトリ（`owner/repo`、カンマ区切り）。空なら公開リポジトリのみ。認証情報を置いているリポジトリは入れないでください |
 | `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | いいえ | - | GitHub 接続に使う GitHub App。コールバックは `<Web のアドレス>/auth/github/callback` |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | AtlHyper 自身のトレースとランタイムメトリクスを送る OTLP エンドポイント。未設定のときは、AtlHyper 自身は AI アプリにもサービスのランタイムタブにも出ません |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | AtlHyper 自身のトレース、ランタイムメトリクスとログを送る OTLP エンドポイント。未設定のときは、AtlHyper 自身は AI アプリにもサービスのランタイムタブにも出ません |
 | `MASTER_PPROF_PORT` | いいえ | `0` | `/debug/pprof/` だけを提供するポート。Agent が Master をプロファイルできるようにします。`0` で無効 |
 | `MASTER_LOG_LEVEL`、`MASTER_LOG_FORMAT` | いいえ | `info`、`text` | ログレベルと形式（`text` / `json`） |
 
@@ -459,6 +459,7 @@ Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
 - **Secret** — Secret の値は Operator が求めたときにだけ Agent 経由で読み取り、読み取りのたびに監査ログに書きます。
 - **監査** — ログイン、操作、プランの承認、設定の変更、機密性の高い内容の閲覧を監査に記録します。
 - **保存する認証情報** — モデルの API キーと通知用の認証情報は `MASTER_ENCRYPTION_KEY` で暗号化して保存します。クラスタートークンとサービスアカウントのトークンはハッシュだけを保存し、発行時に一度だけ表示します。
+- **AtlHyper 自身のテレメトリー** — `OTEL_EXPORTER_OTLP_ENDPOINT` を設定したとき、AtlHyper 自身がリクエストを受けるスパンにはクライアントのアドレスと UA を記録せず、送り出すログにはユーザー ID だけを載せます（ユーザー名、ロール、クライアントのアドレス、Agent の生のエラーは載せません）。マスターの標準出力にはこれらが残り、コンテナーのログを読める人だけが見られます。誰がいつどこから何をしたかは監査で確認します。
 - **Agent** — Agent のすべてのリクエストは自分のクラスターのトークンを付けます。有効なトークンのないリクエストは既定で拒否します。
 - **AI への出力** — 外部のモデルや MCP クライアントに渡すテキストは、送る前に認証情報らしい文字列を置き換えます。他のサービスから記録したプロンプトと応答は Operator 以上だけが見られ、閲覧のたびに監査に記録します。
 - **コード** — コードに認証情報を書き込みません。認証情報はすべて環境変数か、暗号化して保存した設定から来ます。

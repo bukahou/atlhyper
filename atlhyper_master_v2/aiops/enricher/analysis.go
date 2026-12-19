@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/apm"
 	"context"
 	"encoding/json"
@@ -73,7 +74,7 @@ func (e *Enricher) TriggerAnalysis(req AnalysisRequest) bool {
 		log.Info("深度分析已在进行，忽略重复触发", "incident", req.IncidentID)
 		return false
 	}
-	log.Info("触发深度分析", "incident", req.IncidentID, "trigger", req.Trigger, "by", req.RequestedBy, "withNote", req.Note != "")
+	log.Info("触发深度分析", "incident", req.IncidentID, "trigger", req.Trigger, logger.KeyActor, req.RequestedBy, "withNote", req.Note != "")
 
 	go func() {
 		defer e.life.runs.Done()

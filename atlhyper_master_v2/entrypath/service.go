@@ -127,7 +127,7 @@ func (s *Service) Declare(ctx context.Context, clusterID string, in model.EntryC
 	}
 	row.ID = id
 	v := viewOf(row)
-	log.Info("声明了入口路径上的组件", "cluster", clusterID, "namespace", v.Namespace, "kind", v.Kind, "name", v.Name, "actor", actor)
+	log.Info("声明了入口路径上的组件", "cluster", clusterID, "namespace", v.Namespace, "kind", v.Kind, "name", v.Name, logger.KeyActor, actor)
 	return &v, nil
 }
 
