@@ -6209,11 +6209,11 @@ export interface components {
         };
         PostmortemAutoSkip: {
             /**
-             * @description short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草
+             * @description short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草；cogroup_representative = 同一组已有代表的复盘：这一起是组员（不是代表，见 Postmortem.groupedWith），进入恢复观察时不自动起草（同一次发布里比代表更重的组员不标）
              * @enum {string}
              */
-            reason: "short_self_recovered";
-            /** @description 累计异常不到多少秒算很快（业务参数，后端给） */
+            reason: "short_self_recovered" | "cogroup_representative";
+            /** @description reason = short_self_recovered：累计异常不到多少秒算很快（业务参数，后端给）；其余原因为 0（没有门槛） */
             limitSeconds: number;
         };
         Postmortem: {

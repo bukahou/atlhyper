@@ -171,7 +171,7 @@ func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *databa
 	}
 	out.LinkedTo = d.RootIncidentID
 	if row.Status == model.PostmortemSkipped && row.SkipReason != "" {
-		out.AutoSkipped = &model.PostmortemAutoSkip{Reason: row.SkipReason, LimitSeconds: model.PostmortemQuickRecoverySeconds}
+		out.AutoSkipped = model.PostmortemAutoSkipOf(row.SkipReason)
 	}
 	if err := json.Unmarshal([]byte(row.SectionsJSON), &out.Sections); err != nil {
 		return nil, fmt.Errorf("复盘正文: %w", err)

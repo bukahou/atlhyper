@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -54,7 +55,11 @@ func (s *Service) onRecovered(t aiops.IncidentTransition) {
 		return
 	}
 	if quickSelfRecovered(d, t) {
-		s.markQuickRecovery(ctx, row)
+		s.markAutoSkipped(ctx, row, model.PostmortemSkipShortSelfRecovered)
+		return
+	}
+	if coveredByRepresentative(d) {
+		s.markAutoSkipped(ctx, row, model.PostmortemSkipCoGroupRepresentative)
 		return
 	}
 	if s.drafter == nil || s.level == nil {
@@ -69,7 +74,7 @@ func (s *Service) onRecovered(t aiops.IncidentTransition) {
 		return
 	}
 	if g := d.CoGroup; g != nil && !g.Representative {
-		// 归成一组的只自动起草代表那一起（人仍可以在这一起起草）
+		// 组员里不归代表管的（同一次发布里比代表更重的）：照旧不自动起草，留在等复盘里（人可以在这一起起草）
 		log.Info("同一组只自动起草代表的复盘，这一起不起草", "incident", incidentID, "group", g.ID)
 		return
 	}
@@ -196,12 +201,31 @@ func quickSelfRecovered(d *aiops.IncidentDetail, t aiops.IncidentTransition) boo
 	return true
 }
 
-// markQuickRecovery 复盘标成「不需要」，记下原因码（人仍可以起草；不调模型，与档位无关）
-func (s *Service) markQuickRecovery(ctx context.Context, row *database.IncidentPostmortem) {
-	row.Status, row.SkipReason, row.UpdatedAt = model.PostmortemSkipped, model.PostmortemSkipShortSelfRecovered, s.now().UTC()
+// coveredByRepresentative 同一组里不是代表的这一起，复盘在代表那一起：组的种类都算（同一时刻、副本、节点、同一次发布），
+// 只有同一次发布里比代表更重的不算（这种组员的自动调查单独做，见 cogroup.ReleaseMemberHeavier）；
+// 读不到代表的严重度时也不算（照旧留在等复盘里）
+func coveredByRepresentative(d *aiops.IncidentDetail) bool {
+	g := d.CoGroup
+	if g == nil || g.Representative || g.ID == "" || g.ID == d.ID {
+		return false
+	}
+	if g.Kind != model.CoGroupKindRelease {
+		return true
+	}
+	for _, m := range g.Members {
+		if m.IncidentID == g.ID {
+			return !cogroup.ReleaseMemberHeavier(d.Severity, m.Severity)
+		}
+	}
+	return false
+}
+
+// markAutoSkipped 复盘标成「不需要」，记下原因码（人仍可以起草；不调模型，与档位无关）
+func (s *Service) markAutoSkipped(ctx context.Context, row *database.IncidentPostmortem, reason string) {
+	row.Status, row.SkipReason, row.UpdatedAt = model.PostmortemSkipped, reason, s.now().UTC()
 	if err := s.repo.Save(ctx, row); err != nil {
-		log.Warn("很快自己恢复的事件，标复盘不需要失败", "incident", row.IncidentID, "err", err)
+		log.Warn("标复盘不需要失败", "incident", row.IncidentID, "reason", reason, "err", err)
 		return
 	}
-	log.Info("很快自己恢复的事件，复盘标为不需要", "incident", row.IncidentID)
+	log.Info("复盘标为不需要", "incident", row.IncidentID, "reason", reason)
 }
