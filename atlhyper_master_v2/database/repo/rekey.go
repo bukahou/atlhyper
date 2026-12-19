@@ -31,9 +31,9 @@ func RekeyStoredSecrets(ctx context.Context, db *database.DB, dialect database.D
 		name  string
 		rekey func(context.Context, *sql.DB, database.Dialect) (RekeyCounts, error)
 	}{
-		{"ai_providers", rekeyAIProviders},
-		{"notify_smtp", rekeyNotifySMTP},
-		{"notify_receivers", rekeyNotifyReceivers},
+		{StoreAIProviders, rekeyAIProviders},
+		{StoreNotifySMTP, rekeyNotifySMTP},
+		{StoreNotifyReceivers, rekeyNotifyReceivers},
 	}
 	report := make(map[string]RekeyCounts, len(stores))
 	for _, store := range stores {

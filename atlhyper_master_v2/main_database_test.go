@@ -10,6 +10,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/database/repo"
+	"AtlHyper/common/logger/loggertest"
 )
 
 // 测试用占位密钥（⛔ 都不是真实密钥；≥ 32 字节）
@@ -133,5 +135,58 @@ func TestOpenMainDatabase_NewDatabase(t *testing.T) {
 	db.Conn.Close()
 	if _, err := openMainDBForTest(t, mainDBConfig(path, mainDBKeyB)); err != nil {
 		t.Fatalf("同一把密钥再开：%v", err)
+	}
+}
+
+// 密钥丢了：报错写明设哪个开关、会清掉什么，带这一次的指纹；设上指纹 ⇒ 起得来，解不开的模型凭据按未填写，启动日志写清各存储清了几条；
+// 同一把密钥、开关留着再起 ⇒ 照常，什么都不再清，提醒去掉开关；不设开关时（现有测试）照旧启动失败
+func TestOpenMainDatabase_DiscardUndecryptableWithFingerprint(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "master.db")
+	db, err := openMainDBKeepOpen(t, mainDBConfig(path, mainDBKeyA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedProvider(t, db)
+	db.Conn.Close()
+
+	_, err = openMainDBForTest(t, mainDBConfig(path, mainDBKeyB))
+	var mismatch *repo.KeyMismatchError
+	if !errors.As(err, &mismatch) || !strings.Contains(err.Error(), "MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE="+mismatch.Fingerprint) {
+		t.Fatalf("报错应写明开关与这一次的指纹：%v", err)
+	}
+	for _, key := range []string{mainDBKeyA, mainDBKeyB, mainDBJWT, mainDBAPI} {
+		if strings.Contains(err.Error(), key) {
+			t.Error("报错里不能有密钥或凭据")
+		}
+	}
+
+	_, local := loggertest.CaptureExport(t)
+	cfg := mainDBConfig(path, mainDBKeyB)
+	cfg.Encryption.DiscardUndecryptable = mismatch.Fingerprint
+	db, err = openMainDBKeepOpen(t, cfg)
+	if err != nil {
+		t.Fatalf("设上这一次的指纹应起得来：%v", err)
+	}
+	providers, err := db.AIProvider.List(context.Background())
+	if err != nil || len(providers) != 1 || providers[0].APIKey != "" || providers[0].Name != "p" {
+		t.Fatalf("解不开的模型凭据清掉、模型本身还在：%v %+v", err, providers)
+	}
+	for _, want := range []string{"outcome=discarded", "store=ai_providers count=1", "store=notify_smtp count=0", "store=notify_receivers count=0",
+		"store=ai_providers rotated=0 plaintext=0 undecryptable=0"} {
+		if !strings.Contains(local.String(), want) {
+			t.Errorf("启动日志应有 %q：%s", want, local.String())
+		}
+	}
+	if strings.Contains(local.String(), mainDBAPI) {
+		t.Error("日志里不能有凭据内容")
+	}
+	db.Conn.Close()
+
+	local.Reset()
+	if _, err := openMainDBForTest(t, cfg); err != nil {
+		t.Fatalf("同一把密钥、开关留着：%v", err)
+	}
+	if !strings.Contains(local.String(), "outcome=matched") || !strings.Contains(local.String(), "可以去掉这个设置") || strings.Contains(local.String(), "清掉了") {
+		t.Errorf("核对通过、什么都不清，提醒去掉开关：%s", local.String())
 	}
 }

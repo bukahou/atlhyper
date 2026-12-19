@@ -308,6 +308,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_JWT_SECRET` | Yes | - | Signing key for web sessions; at least 32 bytes |
 | `MASTER_ENCRYPTION_KEY` | Yes | - | Key for encrypting stored credentials (model API keys, notification settings); at least 32 bytes. The database keeps a check value encrypted with it: starting with a key that does not match the database fails. Keep the key together with database backups |
 | `MASTER_ENCRYPTION_PREVIOUS_KEYS` | No | - | Comma-separated old keys, used only for decryption while rotating `MASTER_ENCRYPTION_KEY`; data is re-encrypted with the current key on startup |
+| `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE` | No | - | Only for a lost encryption key; leave unset otherwise. See [Lost encryption key](#lost-encryption-key) |
 | `MASTER_GATEWAY_PORT` | No | `8080` | Web/API port |
 | `MASTER_AGENTSDK_PORT` | No | `8081` | Agent endpoint port |
 | `MASTER_DB_PATH` | No | `data/master.db` | SQLite file, relative to the working directory (`/app/data/master.db` in the image). The incident journal `incident-journal.db` sits in the same directory |
@@ -350,6 +351,17 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `API_URL` | No | `http://localhost:8080` | Master Web/API address. Read at runtime; requests under `/api/v2` and `/api/github` are forwarded to it |
+
+### Lost encryption key
+
+When `MASTER_ENCRYPTION_KEY` does not match the database, the Master refuses to start and its error says why. First make sure the key is really gone: when rotating, put the old key in `MASTER_ENCRYPTION_PREVIOUS_KEYS`; when restoring a backup, use the key from the time of that backup.
+
+If the key cannot be recovered, the same error gives a fingerprint for this mismatch. Set `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE=<fingerprint>` and start again. The Master then:
+
+- empties every stored credential that no configured key can decrypt: model API keys, the outgoing mail settings and notification receivers' settings (receivers keep their name, type and on/off state). Fill them in again in Settings;
+- re-encrypts the check value with the current key, and logs how many entries it emptied in each store (never their contents).
+
+Credentials that a configured key can still decrypt are kept. Other data (users, incidents, audit, other settings) is not touched. The fingerprint is valid only for that one mismatch: once the Master is up, remove the variable. Left set, it does nothing (the Master logs a reminder), and a later mismatch has a different fingerprint, so it is never emptied by accident. Without the variable, or with a different value, a mismatch still stops the Master and nothing is changed.
 
 ---
 

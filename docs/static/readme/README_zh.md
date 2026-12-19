@@ -307,6 +307,7 @@ Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一�
 | `MASTER_JWT_SECRET` | 是 | - | 网页会话的签名密钥，至少 32 字节 |
 | `MASTER_ENCRYPTION_KEY` | 是 | - | 加密库中凭据（模型 API Key、通知设置）的密钥，至少 32 字节。库里存着用它加密的校验值：密钥与库对不上时启动失败。备份库时把密钥另外保存好 |
 | `MASTER_ENCRYPTION_PREVIOUS_KEYS` | 否 | - | 逗号分隔的旧密钥，只在轮换 `MASTER_ENCRYPTION_KEY` 时用于解密；启动时用当前密钥重新加密 |
+| `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE` | 否 | - | 只在加密密钥丢了时用，平时不设。见[加密密钥丢了](#加密密钥丢了) |
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
 | `MASTER_AGENTSDK_PORT` | 否 | `8081` | Agent 入口端口 |
 | `MASTER_DB_PATH` | 否 | `data/master.db` | SQLite 文件，相对工作目录（镜像里是 `/app/data/master.db`）；复发日志库 `incident-journal.db` 在同一目录 |
@@ -349,6 +350,17 @@ Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一�
 | 变量 | 必填 | 默认值 | 说明 |
 |------|------|--------|------|
 | `API_URL` | 否 | `http://localhost:8080` | Master 的 Web/API 地址，运行时读取；`/api/v2` 与 `/api/github` 下的请求会转发过去 |
+
+### 加密密钥丢了
+
+`MASTER_ENCRYPTION_KEY` 与库对不上时，主控拒绝启动，报错里写明原因。先确认密钥确实找不回了：轮换密钥时把原来的密钥放进 `MASTER_ENCRYPTION_PREVIOUS_KEYS`；还原备份时用备份那时的密钥。
+
+确实找不回时，同一条报错里给出这一次的指纹。设 `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE=<指纹>` 再启动，主控会：
+
+- 清空配置的密钥都解不开的凭据：模型 API Key、发件设置、通知接收人的配置（接收人的名字、类型与开关保留）。之后在设置里重新填写；
+- 用当前密钥重写校验值，并在启动日志里写明每个存储清空了几条（不写内容）。
+
+配置的密钥还解得开的凭据保留；别的数据（用户、事件、审计、其余设置）不动。指纹只对那一次有效：主控起来之后把这个变量去掉。留着也不起作用（主控会在日志里提醒），以后再有一次不匹配时指纹不同，不会被误清。不设这个变量或值不对时，对不上照旧拒绝启动，什么都不改。
 
 ---
 
