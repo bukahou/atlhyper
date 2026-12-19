@@ -100,7 +100,7 @@ func TestPostmortem_QuickRecoveryLeavesExistingRows(t *testing.T) {
 	}
 }
 
-// 同一组里不是代表的：很快自己恢复的同样标不需要；不是很快恢复的照旧只是不起草（复盘在代表那一起）
+// 同一组里不是代表的：很快自己恢复的标「很快自己恢复」；不是很快恢复的标「同组已有代表的复盘」（都不起草，复盘在代表那一起）
 func TestPostmortem_QuickRecoveryGroupMember(t *testing.T) {
 	d := quickDetail(120)
 	d.CoGroup = &aiops.IncidentCoGroup{ID: "inc-rep", Size: 7, Kind: model.CoGroupKindRelease}
@@ -110,12 +110,17 @@ func TestPostmortem_QuickRecoveryGroupMember(t *testing.T) {
 	if p, _ := s.Get(context.Background(), "inc-1"); p.Status != model.PostmortemSkipped || p.AutoSkipped == nil || p.GroupedWith != "inc-rep" || dr.calls != 0 {
 		t.Errorf("组员很快自己恢复：%+v calls=%d", p, dr.calls)
 	}
+	if p, _ := s.Get(context.Background(), "inc-1"); p.AutoSkipped.Reason != model.PostmortemSkipShortSelfRecovered {
+		t.Errorf("组员很快自己恢复的按很快恢复记：%+v", p.AutoSkipped)
+	}
 	long := quickDetail(900)
-	long.CoGroup = &aiops.IncidentCoGroup{ID: "inc-rep", Size: 7, Kind: model.CoGroupKindRelease}
+	long.CoGroup = &aiops.IncidentCoGroup{ID: "inc-rep", Size: 7, Kind: model.CoGroupKindRelease,
+		Members: []aiops.IncidentLinkRef{{IncidentID: "inc-rep", Severity: "critical"}}}
 	dr2 := &fakeDrafter{}
 	s2, _ := newService(t, long, dr2, 1)
 	recovered(s2, false)
-	if p, _ := s2.Get(context.Background(), "inc-1"); p.Status != model.PostmortemNone || p.AutoSkipped != nil || dr2.calls != 0 {
-		t.Errorf("组员不是很快恢复的：照旧不起草、等复盘：%+v calls=%d", p, dr2.calls)
+	if p, _ := s2.Get(context.Background(), "inc-1"); p.Status != model.PostmortemSkipped || p.AutoSkipped == nil ||
+		p.AutoSkipped.Reason != model.PostmortemSkipCoGroupRepresentative || dr2.calls != 0 {
+		t.Errorf("组员不是很快恢复的：不起草、标同组已有代表：%+v calls=%d", p, dr2.calls)
 	}
 }

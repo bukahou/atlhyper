@@ -64,8 +64,12 @@ type Engine interface {
 	IncidentRecoveryStartedAt(ctx context.Context, incidentID string) (time.Time, bool)
 
 	// IncidentClearingSince 进行中（警告 / 事件中）的这起事件风险已降到清除门槛以下、正在等保持期进入恢复观察时，回落的时刻
-	// （与事件页「已回落，确认中」同一个判断）；不是时 ok = false
+	// （与事件页「已回落，确认中」同一个判断；状态机的，与接上的条件 / 自带检测的）；不是时 ok = false
 	IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool)
+
+	// SetConditionClearing 接上条件与自带检测开的事件「已回到线内、等保持期」的进度（须在 Start 之前调用）：
+	// 事件页、通知与自动调查的「已回落」与状态机的事件同一个判断；不接时只有状态机的
+	SetConditionClearing(src ClearingSource)
 
 	// SetProbeFailures 接上各域名最近读到的探测结果（被连带对象的域名一层用）；不接时那一类记成没取到
 	SetProbeFailures(src ProbeFailureSource)
@@ -107,4 +111,9 @@ type Engine interface {
 // maxAge 内读过时 ok = true，返回这段时间有探测结果的域名 → 连续失败次数；没读过或太旧时 ok = false
 type ProbeFailureSource interface {
 	RecentProbeFailures(clusterID string, maxAge time.Duration) (failures map[string]int, ok bool)
+}
+
+// ClearingSource 一起进行中的事件是不是已回落、正在等保持期：回落的时刻与保持到哪一刻（alertcond.Service 满足）
+type ClearingSource interface {
+	ClearingOf(clusterID, subjectKey, incidentID string) (since, confirmAt time.Time, ok bool)
 }

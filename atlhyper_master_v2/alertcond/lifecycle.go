@@ -50,6 +50,8 @@ type condState struct {
 	detector *aiops.DetectorTrigger
 	// probeOKAt 这一段回到线内（clearSince 起）失败之后第一次打得开的那次探测；只在内存里，重启后按下一轮的读数补
 	probeOKAt time.Time
+	// exitHold 最近一轮判断时，事件进行中回到线内要保持多久才进入恢复观察（exitRule.hold）；只在内存里，重启后第一轮判断前为 0
+	exitHold time.Duration
 }
 
 // advance 一次推进的结果
@@ -226,7 +228,9 @@ func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, tri
 		// 那起事件已不在进行（恢复、关闭或换了一起）：不再挂着，按条件自己的进度接着判（仍满足就开自己的或并进新的）
 		st.phase, st.incidentID = phaseIdle, ""
 	}
-	adv, drop := st.tick(now, now, has, breached, hold, st.exitRule(c, v))
+	exit := st.exitRule(c, v)
+	st.exitHold = exit.hold
+	adv, drop := st.tick(now, now, has, breached, hold, exit)
 	st.noteProbeOK(v)
 	switch adv {
 	case advHeld:

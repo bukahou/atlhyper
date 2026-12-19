@@ -32,12 +32,23 @@ const PostmortemQuickRecoverySeconds = 5 * 60
 // AtlHyper 自己把复盘标成「不需要」的原因码（Postmortem.autoSkipped.reason）
 const (
 	PostmortemSkipShortSelfRecovered = "short_self_recovered"
+	// PostmortemSkipCoGroupRepresentative 同一组已有代表的复盘：这一起是组员（不是代表），复盘在代表那一起
+	PostmortemSkipCoGroupRepresentative = "cogroup_representative"
 )
 
-// PostmortemAutoSkip AtlHyper 自己把复盘标成「不需要」：原因码与当时按的门槛（秒）
+// PostmortemAutoSkip AtlHyper 自己把复盘标成「不需要」：原因码与这个原因按的门槛（秒；没有门槛的原因为 0）
 type PostmortemAutoSkip struct {
 	Reason       string `json:"reason"`
 	LimitSeconds int    `json:"limitSeconds"`
+}
+
+// PostmortemAutoSkipOf 按原因码组装：很快自己恢复的带累计异常的门槛（读出时取当前的常量），其余原因门槛为 0
+func PostmortemAutoSkipOf(reason string) *PostmortemAutoSkip {
+	out := &PostmortemAutoSkip{Reason: reason}
+	if reason == PostmortemSkipShortSelfRecovered {
+		out.LimitSeconds = PostmortemQuickRecoverySeconds
+	}
+	return out
 }
 
 // PostmortemPendingStatuses 复盘「还没完成」的状态（事件列表「等复盘」筛选用）

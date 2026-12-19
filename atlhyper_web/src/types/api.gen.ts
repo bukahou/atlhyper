@@ -5110,10 +5110,10 @@ export interface components {
         };
         InvestigationSkip: {
             /**
-             * @description weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
+             * @description quick_recovery = 自动深度分析从开立起先等了 waitSeconds，到时风险已回落、累计异常 activeSeconds 不到 limitSeconds（很快自己恢复，与复盘同一个口径），没有自动做深度分析（摘要照常；可手动深入调查）；weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
              * @enum {string}
              */
-            reason: "interval" | "daily_cap" | "grouped" | "budget" | "test_tool" | "same_trigger" | "linked" | "weak_signal";
+            reason: "interval" | "daily_cap" | "grouped" | "budget" | "test_tool" | "same_trigger" | "linked" | "weak_signal" | "quick_recovery";
             /** @description 上次自动调查的时刻（UTC 的 RFC 3339） */
             lastAt: string;
             /** @description 24 小时内已自动调查几次 */
@@ -5145,6 +5145,15 @@ export interface components {
             trigger?: "incident_created" | "state_escalated" | "severity_raised";
             /** @description reason = linked：归到的源头（调查与复盘在它那里） */
             rootIncidentId?: string;
+            /** @description reason = quick_recovery：自动深度分析从开立起等了多久（秒，业务参数，后端给） */
+            waitSeconds?: number;
+            /** @description reason = quick_recovery：累计异常不到多少秒算很快自己恢复（秒，业务参数，后端给） */
+            limitSeconds?: number;
+            /**
+             * Format: int64
+             * @description reason = quick_recovery：到时的累计异常（秒，与事件页「出问题累计」同一个数）
+             */
+            activeSeconds?: number;
         };
         IncidentDetector: {
             /** @enum {string} */
@@ -6209,11 +6218,11 @@ export interface components {
         };
         PostmortemAutoSkip: {
             /**
-             * @description short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草
+             * @description short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草；cogroup_representative = 同一组已有代表的复盘：这一起是组员（不是代表，见 Postmortem.groupedWith），进入恢复观察时不自动起草（同一次发布里比代表更重的组员不标）
              * @enum {string}
              */
-            reason: "short_self_recovered";
-            /** @description 累计异常不到多少秒算很快（业务参数，后端给） */
+            reason: "short_self_recovered" | "cogroup_representative";
+            /** @description reason = short_self_recovered：累计异常不到多少秒算很快（业务参数，后端给）；其余原因为 0（没有门槛） */
             limitSeconds: number;
         };
         Postmortem: {
@@ -9047,7 +9056,7 @@ export interface components {
             edges: {
                 /** @description 从入口一路调到某起进行中事件的源头的那几条线（出事的那条路径） */
                 onIncidentPath: boolean;
-                /** @description 两端都是服务、AIOps 依赖图里这条调用最近没调用（超过 idleAfterSeconds 没见到，不再沿它传风险）；时间窗长于它时才会出现 */
+                /** @description 两端都是服务、AIOps 依赖图里这条调用最近没调用（超过 idleAfterSeconds 没见到，不再沿它传风险、按依赖路径归组、算被连带对象，也不进因果树与链路追踪）；时间窗长于它时才会出现 */
                 idle: boolean;
                 source: string;
                 target: string;

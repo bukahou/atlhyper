@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
@@ -54,5 +55,34 @@ func TestBuildCausalTree_DirectNeighborsFirst(t *testing.T) {
 		if got := causalTreeOf(t, edges); !slices.Equal(got, want) {
 			t.Errorf("互相调用 %v：%v，want %v", edges, got, want)
 		}
+	}
+}
+
+// 最近没调用的边不进因果树：a → b 的调用 24 小时前才见过（上游沿用旧拓扑报的时刻），a 的下游只剩 c；对照：在用时 b 也在
+func TestBuildCausalTree_IdleEdgeSkipped(t *testing.T) {
+	build := func(seenAgo time.Duration) []string {
+		g := aiops.NewDependencyGraph("c1")
+		for _, k := range []string{"a", "b", "c"} {
+			g.AddNode("shop/service/"+k, "service", "shop", k, nil)
+		}
+		g.AddEdge("shop/service/a", "shop/service/b", "calls", 1)
+		g.AddEdge("shop/service/a", "shop/service/c", "calls", 1)
+		seen := time.Now().Add(-seenAgo)
+		g.Edges[0].LastSeen = &seen
+		g.RebuildIndex()
+		e := &engine{corr: correlator.NewCorrelator(), stateManager: baseline.NewStateManager(nil), scorer: risk.NewScorer(nil),
+			anomalyCache: map[string][]*aiops.AnomalyResult{}}
+		e.corr.Update("c1", g)
+		var out []string
+		for _, n := range e.buildCausalTree("c1", "shop/service/a") {
+			out = append(out, n.Direction+" "+strings.TrimPrefix(n.EntityKey, "shop/service/"))
+		}
+		return out
+	}
+	if got := build(24 * time.Hour); !slices.Equal(got, []string{"downstream c"}) {
+		t.Errorf("最近没调用的边：%v", got)
+	}
+	if got := build(0); !slices.Equal(got, []string{"downstream b", "downstream c"}) {
+		t.Errorf("对照：在用时 %v", got)
 	}
 }

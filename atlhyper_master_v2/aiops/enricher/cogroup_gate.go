@@ -12,7 +12,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
-	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -56,7 +55,7 @@ func (e *Enricher) releaseMemberAlone(evt triggerEvent, groupID string) bool {
 		return false
 	}
 	ended := rep.State != string(aiops.StateWarning) && rep.State != string(aiops.StateIncident)
-	heavier := severity.Rank(evt.Severity) > severity.Rank(rep.Severity)
+	heavier := cogroup.ReleaseMemberHeavier(evt.Severity, rep.Severity)
 	if ended || heavier {
 		log.Info("同一次发布的组员单独自动调查", "incident", evt.IncidentID, "group", groupID, "representativeEnded", ended, "heavier", heavier)
 		return true

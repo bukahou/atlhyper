@@ -19,8 +19,11 @@ func newWalker(graph *aiops.DependencyGraph, candidates []Candidate) *walker {
 		owner:      map[string]int{},
 		candidates: candidates,
 	}
+	// 邻接表只有在用的边（最近没调用的不走），边的类型也只取在用的
 	for _, edge := range graph.Edges {
-		w.edgeType[[2]string{edge.From, edge.To}] = edge.Type
+		if edge.InUse() {
+			w.edgeType[[2]string{edge.From, edge.To}] = edge.Type
+		}
 	}
 	// 只能当受影响一方的事件不登记成员的归属：没有事件会走到它那里去找上游，也不会抢走同一个成员上别的事件
 	for i, c := range candidates {

@@ -38,6 +38,10 @@ type GraphEdge struct {
 // CallsIdleAfter 服务之间的调用多久没见到算「最近没调用」（与依赖图管理器保留调用关系的查询窗口是同一个数）
 const CallsIdleAfter = 1 * time.Hour
 
+// InUse 这条边算不算在用：最近没调用的 calls 边（Idle）不算。风险传播、按依赖路径归组、被连带对象、因果树、
+// 链路追踪都只走在用的边（图的邻接表也只收在用的边，见 RebuildIndex）
+func (e *GraphEdge) InUse() bool { return !e.Idle }
+
 // DependencyGraph 依赖图
 type DependencyGraph struct {
 	ClusterID string                `json:"clusterId"`
@@ -86,22 +90,25 @@ func (g *DependencyGraph) AddEdge(from, to, typ string, weight float64) {
 	})
 }
 
-// RebuildIndex 重建邻接表索引
+// RebuildIndex 重建邻接表索引：只收在用的边（GraphEdge.InUse）；边的 Idle 变了要重建
 func (g *DependencyGraph) RebuildIndex() {
 	g.adjacency = make(map[string][]string)
 	g.reverse = make(map[string][]string)
 	for _, edge := range g.Edges {
+		if !edge.InUse() {
+			continue
+		}
 		g.adjacency[edge.From] = append(g.adjacency[edge.From], edge.To)
 		g.reverse[edge.To] = append(g.reverse[edge.To], edge.From)
 	}
 }
 
-// Adjacency 返回正向邻接表（供 risk propagation 使用）
+// Adjacency 正向邻接表（只有在用的边）：按依赖路径归组、因果树、链路追踪用
 func (g *DependencyGraph) Adjacency() map[string][]string {
 	return g.adjacency
 }
 
-// Reverse 返回反向邻接表（供 risk propagation 使用）
+// Reverse 反向邻接表（只有在用的边）
 func (g *DependencyGraph) Reverse() map[string][]string {
 	return g.reverse
 }
@@ -1012,6 +1019,9 @@ const (
 	InvestigationSkipLinked = "linked"
 	// InvestigationSkipWeakSignal 开立时只有一个弱信号（低流量服务的一次失败这一类）：开立时不自动调查，升级时照常查（人可以手动调查）
 	InvestigationSkipWeakSignal = "weak_signal"
+	// InvestigationSkipQuickRecovery 自动深度分析先等了 WaitSeconds，到时风险已回落、累计异常 ActiveSeconds 不到 LimitSeconds
+	// （很快自己恢复）：没有自动做深度分析（摘要照常；人可以手动深入调查）
+	InvestigationSkipQuickRecovery = "quick_recovery"
 )
 
 // InvestigationSkip 复发时没有重新自动调查那一条：为什么、上次自动调查在几点、当时的间隔与上限（结构化，读回时不解析文字）
@@ -1035,6 +1045,10 @@ type InvestigationSkip struct {
 	Trigger string `json:"trigger,omitempty"`
 	// RootIncidentID reason = linked：归到的源头（调查与复盘在它那里）
 	RootIncidentID string `json:"rootIncidentId,omitempty"`
+	// WaitSeconds / LimitSeconds / ActiveSeconds reason = quick_recovery：开立后等了多久、累计异常不到多少算很快、到时的累计异常（秒）
+	WaitSeconds   int   `json:"waitSeconds,omitempty"`
+	LimitSeconds  int   `json:"limitSeconds,omitempty"`
+	ActiveSeconds int64 `json:"activeSeconds,omitempty"`
 }
 
 // InvestigationScopeSubject 每天上限按同一个对象、同一条检测算（跨事件）

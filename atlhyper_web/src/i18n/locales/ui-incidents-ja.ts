@@ -319,7 +319,7 @@ export const incidentsJa: typeof incidentsZh = {
     notReadyOptional: "この重大度では既定でポストモーテムは不要です。回復後に変更できます。",
     empty: "まだ下書きがありません。AtlHyper に下書きさせるか、自分で書けます。",
     skippedNote: "今回はポストモーテム不要としました。",
-    autoSkipped: { short_self_recovered: "すぐに自然回復したため、AtlHyper が今回はポストモーテム不要としました：異常の累計が {limit}未満、担当者なし、プラン実行なし。起草はできます。" } as Record<string, string>,
+    autoSkipped: { short_self_recovered: "すぐに自然回復したため、AtlHyper が今回はポストモーテム不要としました：異常の累計が {limit}未満、担当者なし、プラン実行なし。起草はできます。", cogroup_representative: "ポストモーテムは同じグループの代表のほうで書くため、AtlHyper がこの件は個別のポストモーテム不要としました。起草はできます。" } as Record<string, string>,
     times: { detect: "検知", notify: "通知", ack: "対応開始", recover: "回復" },
     timesHint: { detect: "最初の異常 → 起票", notify: "起票 → 最初の通知送信", ack: "通知 → 担当者が決まる（担当者なしの場合：誰かがプランを承認）", recover: "起票 → リスク低下" },
     recoverLost: "{at} に対象と連絡が取れずクローズ。実際にいつ回復したかは不明です",

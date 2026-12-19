@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -71,6 +72,12 @@ func ReleaseRule(r aiops.SyncedRelease) string {
 		return ""
 	}
 	return releasePrefix + r.Origin + releaseSep + r.App + releaseSep + r.Revision
+}
+
+// ReleaseMemberHeavier 同一次发布的组里，组员的严重度是不是比代表的峰值更高：这种组员单独自动调查，
+// 复盘也不算在代表那一起
+func ReleaseMemberHeavier(memberSeverity, representativeSeverity string) bool {
+	return severity.Rank(memberSeverity) > severity.Rank(representativeSeverity)
 }
 
 // IsReleaseRule 是不是同一次发布的规则

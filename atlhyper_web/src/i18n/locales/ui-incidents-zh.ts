@@ -333,7 +333,7 @@ export const incidentsZh = {
     notReadyOptional: "这个严重度默认不需要复盘；事件恢复后可以改。",
     empty: "还没有稿。可以让 AtlHyper 起草，或自己写。",
     skippedNote: "已标为这次不需要复盘。",
-    autoSkipped: { short_self_recovered: "很快自己恢复了，AtlHyper 标了这次不需要复盘：累计异常不到 {limit}、没人认领、没执行过方案。仍可以起草。" } as Record<string, string>,
+    autoSkipped: { short_self_recovered: "很快自己恢复了，AtlHyper 标了这次不需要复盘：累计异常不到 {limit}、没人认领、没执行过方案。仍可以起草。", cogroup_representative: "复盘在同一组的代表那一起，AtlHyper 标了这一起不需要单独复盘。仍可以起草。" } as Record<string, string>,
     times: { detect: "发现", notify: "通知到人", ack: "有人接手", recover: "恢复" },
     timesHint: { detect: "第一条异常 → 开立", notify: "开立 → 第一次发出通知", ack: "通知 → 有人认领（没人认领时：有人批准方案）", recover: "开立 → 风险回落" },
     recoverLost: "因失联关闭于 {at}，实际何时恢复不知道",

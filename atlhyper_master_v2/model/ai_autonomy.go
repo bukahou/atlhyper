@@ -137,6 +137,11 @@ const (
 	AutoInvestigationsPerDay      = 3        // 同一起事件 24 小时内最多自动调查几次
 )
 
+// AutoAnalysisHoldSeconds 自动深度分析在事件开立后先等多久：到时风险已回落、累计异常够得上「很快自己恢复」
+// （incident.QuickSelfRecovered，与复盘同一个口径）的不做深度分析，时间线记一条；没回落的照常做。
+// 摘要不等；人点的深度分析、补充说明重新调查、提问都不受影响
+const AutoAnalysisHoldSeconds = 2 * 60
+
 // AIAutonomy 设置 · AI 的「AtlHyper 能做到哪一步」与「限制」
 type AIAutonomy struct {
 	Level int `json:"level"`

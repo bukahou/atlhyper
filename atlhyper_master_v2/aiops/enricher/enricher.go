@@ -81,6 +81,7 @@ type Enricher struct {
 	coGroups      CoGroupHolds             // 可选：同一时刻一起出问题的一组只自动调查代表（不接时各查各的）
 	links         LinkReader               // 可选：拓扑归并的源头与受影响事件进上下文
 	autoGate      AutoModelGate            // 可选：档位（0 档不自动调模型；不接时照旧）
+	details       IncidentDetailReader     // 可选：自动深度分析先等一小段，到点据此判断很快自己恢复（不接时不等）
 
 	// life 生命周期（lifecycle.go）：Stop 关入口、取消进行中的调查并等它们退出，最多等 stopWait
 	life     lifecycle
