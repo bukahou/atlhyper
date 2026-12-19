@@ -161,9 +161,10 @@ func NewMaster() (*Master, error) {
 
 	// 3. 初始化 Database
 	dialect := sqlite.NewDialect()
+	dbPath := resolveDBPath(cfg.Database.Path)
 	db, err := database.NewDatabase(database.Config{
 		Type: cfg.Database.Type,
-		Path: cfg.Database.Path,
+		Path: dbPath,
 	}, dialect)
 	if err != nil {
 		return nil, fmt.Errorf("failed to init database: %w", err)
@@ -224,7 +225,7 @@ func NewMaster() (*Master, error) {
 	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
 
 	// 4.5 初始化 AIOps 引擎（复发先记进主库旁边的复发日志，停机时没写进主库的下次启动补写）
-	recurJournal, err := openRecurrenceJournal(cfg.Database.Path)
+	recurJournal, err := openRecurrenceJournal(dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open recurrence journal: %w", err)
 	}

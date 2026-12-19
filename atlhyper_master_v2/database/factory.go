@@ -31,9 +31,11 @@ type Config struct {
 func NewDatabase(cfg Config, dialect Dialect) (*DB, error) {
 	var conn *sql.DB
 	var err error
+	var location StorageLocation
 
 	switch cfg.Type {
 	case "sqlite":
+		location = storageLocationBeforeOpen(cfg.Path)
 		conn, err = openSQLite(cfg.Path)
 	default:
 		return nil, fmt.Errorf("unsupported database type: %s", cfg.Type)
@@ -56,7 +58,24 @@ func NewDatabase(cfg Config, dialect Dialect) (*DB, error) {
 	}
 
 	log.Info("已连接数据库", "type", cfg.Type, "schemaVersion", version)
+	logStorageLocation(location.withFilesystem())
 	return &DB{Conn: conn, SchemaVersion: version}, nil
+}
+
+// logStorageLocation 启动日志写明库文件的绝对路径、新建还是沿用、所在目录能不能留住数据
+func logStorageLocation(l StorageLocation) {
+	state := "沿用已有的库"
+	if !l.Existed {
+		state = "新建"
+	}
+	filesystem := "判断不了"
+	if l.Kind != StorageUnknown {
+		filesystem = fmt.Sprintf("0x%x", l.FSType)
+	}
+	log.Info("库文件", "path", l.Path, "state", state, "filesystem", filesystem)
+	if note := l.LoseDataNote(); note != "" {
+		log.Warn(note, "dir", filepath.Dir(l.Path))
+	}
 }
 
 // OpenSQLiteFile 用与主库相同的连接参数（WAL、忙等超时、外键）打开另一个 SQLite 文件（主控自己的辅助库用）；不跑主库的迁移
