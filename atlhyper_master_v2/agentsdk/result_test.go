@@ -32,7 +32,7 @@ func TestPersistResult_NeverStoresOutput(t *testing.T) {
 	}}
 	s := &Server{cmdRepo: repo}
 
-	_ = s.persistResult(context.Background(), "c1", &command.Result{CommandID: "c1", Success: true, Output: `{"password":"hunter2"}`})
+	_ = s.persistResult(context.Background(), "", "c1", &command.Result{CommandID: "c1", Success: true, Output: `{"password":"hunter2"}`})
 
 	if strings.Contains(repo.row.Result, "hunter2") || strings.Contains(repo.row.Result, `"output"`) {
 		t.Errorf("落库结果不得含 output，得到 %s", repo.row.Result)

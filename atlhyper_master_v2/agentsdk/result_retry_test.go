@@ -145,7 +145,7 @@ func TestPersistResult_DuplicateReportKeepsStored(t *testing.T) {
 	finished := time.Now().Add(-time.Minute)
 	repo := &flakyCmdRepo{row: &database.CommandHistory{CommandID: "cmd-1", Status: command.StatusSuccess, FinishedAt: &finished, CreatedAt: finished.Add(-time.Second)}}
 	s := &Server{cmdRepo: repo}
-	if err := s.persistResult(context.Background(), "cmd-1", &command.Result{CommandID: "cmd-1", Success: false, Error: "again"}); err != nil {
+	if err := s.persistResult(context.Background(), "", "cmd-1", &command.Result{CommandID: "cmd-1", Success: false, Error: "again"}); err != nil {
 		t.Fatal(err)
 	}
 	row, updates := repo.snapshot()
@@ -158,7 +158,7 @@ func TestPersistResult_DuplicateReportKeepsStored(t *testing.T) {
 func TestPersistResult_LateResultReplacesUnknown(t *testing.T) {
 	repo := &flakyCmdRepo{row: &database.CommandHistory{CommandID: "cmd-1", Status: command.StatusUnknown, ErrorMessage: "x", CreatedAt: time.Now().Add(-time.Hour)}}
 	s := &Server{cmdRepo: repo}
-	if err := s.persistResult(context.Background(), "cmd-1", &command.Result{CommandID: "cmd-1", Success: true}); err != nil {
+	if err := s.persistResult(context.Background(), "", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true}); err != nil {
 		t.Fatal(err)
 	}
 	if row, _ := repo.snapshot(); row.Status != command.StatusSuccess || row.ErrorMessage != "" {
