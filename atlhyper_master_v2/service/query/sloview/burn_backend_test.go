@@ -118,7 +118,7 @@ func TestDomainBurnRate_BackendAbsentInWindow(t *testing.T) {
 	}
 }
 
-// 阳性对照：只有一个后端的入口，入口的燃烧率与这个后端自己的、与 Agent 给的错误率算出来的一样
+// 阳性对照：只有一个后端的入口，入口的燃烧率与这个后端自己的、与按 Agent 给的次数算出来的一样
 func TestDomainBurnRate_SingleBackendUnchanged(t *testing.T) {
 	resp, err := Domains(context.Background(), devLikeSource(), "c1", "24h")
 	if err != nil {
@@ -143,8 +143,8 @@ func TestDomainBurnRate_SingleBackendUnchanged(t *testing.T) {
 					agent = &ing
 				}
 			}
-			if want := slo.BuildBurnRateWindow(w, agent.ErrorRate, 99); dr != want {
-				t.Errorf("%s %s：%+v，按 Agent 的错误率 %+v", c.host, w, dr, want)
+			if want := slo.BuildBurnRateWindow(w, agent.TotalRequests, agent.TotalErrors, 99); dr != want {
+				t.Errorf("%s %s：%+v，按 Agent 的次数 %+v", c.host, w, dr, want)
 			}
 		}
 	}

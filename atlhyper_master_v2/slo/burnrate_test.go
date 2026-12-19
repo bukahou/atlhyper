@@ -9,26 +9,27 @@ func almost(a, b float64) bool { return math.Abs(a-b) < 0.01 }
 
 // 燃烧率 = 实际错误率 ÷ 允许错误率。
 // 归一化后跨服务可比：1× 表示正好在窗口结束时用完预算，14.4× 表示 1 小时烧掉 2% 月度预算。
-func TestCalculateBurnRate(t *testing.T) {
+func TestBurnRateOfCounts(t *testing.T) {
 	cases := []struct {
-		name      string
-		errorRate float64 // 实际错误率（%）
-		target    float64 // 目标可用率（%）
-		want      float64
+		name       string
+		total, bad int64
+		target     float64 // 目标可用率（%）
+		want       float64
 	}{
-		{"错误率正好等于预算", 0.5, 99.5, 1},
-		{"烧得比预算快 3 倍", 1.5, 99.5, 3},
-		{"零错误", 0, 99.5, 0},
-		{"14.4 倍（Google 呼叫线）", 7.2, 99.5, 14.4},
-		{"目标 99%，错误 2%", 2, 99, 2},
+		{"错误率正好等于预算", 1000, 5, 99.5, 1},
+		{"烧得比预算快 3 倍", 1000, 15, 99.5, 3},
+		{"零错误", 1000, 0, 99.5, 0},
+		{"14.4 倍（Google 呼叫线）", 1000, 72, 99.5, 14.4},
+		{"目标 99%，错误 2%", 100, 2, 99, 2},
 		// 目标 100% 时不存在错误预算：任何错误都是无穷大的燃烧率，
 		// 但返回 Inf 会污染前端渲染，用 0 错误 → 0，有错误 → 一个明确的上限值
-		{"目标 100% 且无错误", 0, 100, 0},
+		{"目标 100% 且无错误", 1000, 0, 100, 0},
+		{"没有请求", 0, 0, 99.5, 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := CalculateBurnRate(c.errorRate, c.target); !almost(got, c.want) {
-				t.Errorf("CalculateBurnRate(%v, %v) = %v, want %v", c.errorRate, c.target, got, c.want)
+			if got := BurnRateOfCounts(c.total, c.bad, c.target); !almost(got, c.want) {
+				t.Errorf("BurnRateOfCounts(%v, %v, %v) = %v, want %v", c.total, c.bad, c.target, got, c.want)
 			}
 		})
 	}
@@ -36,7 +37,7 @@ func TestCalculateBurnRate(t *testing.T) {
 
 func TestCalculateBurnRate_ZeroBudget(t *testing.T) {
 	// 目标 100% + 有错误：没有预算可烧，返回上限值而非 +Inf
-	got := CalculateBurnRate(0.1, 100)
+	got := BurnRateOfCounts(1000, 1, 100)
 	if math.IsInf(got, 0) || got <= 0 {
 		t.Errorf("目标 100%% 有错误时应返回有限的上限值，得到 %v", got)
 	}
@@ -97,17 +98,20 @@ func TestBurnRateStatus(t *testing.T) {
 		rate   float64
 		want   string
 	}{
-		{"1h", 20, "crit"}, // > 14.4
-		{"1h", 10, "good"}, // 1h 窗口只有 crit 一档
-		{"6h", 8, "warn"},  // > 6
+		{"1h", 20, "crit"},   // > 14.4
+		{"1h", 10, "good"},   // 1h 窗口只有 crit 一档
+		{"1h", 14.4, "good"}, // 恰好等于阈值不算超
+		{"6h", 8, "warn"},    // > 6
 		{"6h", 3, "good"},
+		{"6h", 6, "good"},
 		{"24h", 4, "warn"},  // > 3
 		{"3d", 1.5, "warn"}, // > 1
 		{"3d", 0.5, "good"},
 	}
 	for _, c := range cases {
 		t.Run(c.window, func(t *testing.T) {
-			if got := burnRateStatus(c.window, c.rate); got != c.want {
+			rate, _ := decimalRat(c.rate)
+			if got := burnRateStatus(c.window, rate); got != c.want {
 				t.Errorf("burnRateStatus(%s, %v) = %q, want %q", c.window, c.rate, got, c.want)
 			}
 		})

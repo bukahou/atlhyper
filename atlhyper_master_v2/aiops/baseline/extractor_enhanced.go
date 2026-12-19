@@ -43,7 +43,7 @@ func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_rps", Value: svc.RPS, Repeat: svc.Repeated})
 		if svc.SpanCount >= aiops.MinServiceRequests {
 			points = append(points,
-				aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_error_rate", Value: 1 - svc.SuccessRate, Repeat: svc.Repeated},
+				aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_error_rate", Value: apmErrorRate(svc), Repeat: svc.Repeated},
 				aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricAPMP99Latency, Value: svc.P99Ms, Repeat: svc.Repeated},
 			)
 		}
@@ -206,7 +206,7 @@ func ExtractOTelDeterministicAnomalies(otel *cluster.OTelSnapshot) []*aiops.Anom
 	// APM 确定性异常
 	for _, svc := range otel.APMServices {
 		key := aiops.ServiceKey(svc.Namespace, svc.Name, svc.Environment)
-		errorRate := 1 - svc.SuccessRate
+		errorRate := apmErrorRate(svc)
 
 		// 高错误率：超过 15%
 		if apmErrorRateOver(svc) {
@@ -268,6 +268,15 @@ func apmErrorRateOver(svc apm.APMService) bool {
 	}
 	errorBasisPoints := 10000 - int64(math.Round(svc.SuccessRate*10000))
 	return errorBasisPoints > apmErrorRatePercent*100
+}
+
+// apmErrorRate 错误率（0–1）：次数可信时按次数算，否则按成功率（Agent 四舍五入到四位，15001/100000 会显示成 0.15）。
+// 基线、证据值、偏离都用它，与 apmErrorRateOver 的判定同一个取法
+func apmErrorRate(svc apm.APMService) float64 {
+	if svc.SpanCount > 0 && countsMatchRate(svc) {
+		return float64(svc.ErrorCount) / float64(svc.SpanCount)
+	}
+	return 1 - svc.SuccessRate
 }
 
 // countsMatchRate 次数算出的成功率与上报的成功率（四舍五入到四位）一致：不一致说明次数不可信（缺字段）

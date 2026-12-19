@@ -3,6 +3,7 @@ package insight
 import (
 	"context"
 	"errors"
+	"math"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -32,11 +33,12 @@ func (f *fakeSLO) GetSLODomains(_ context.Context, _, window string) (*model.SLO
 	return f.resp, nil
 }
 
-// domainWith 一个入口：目标窗口（7 天）里的读数；查看窗口（这段时间）里一个请求都没有，结论不看它
+// domainWith 一个入口：目标窗口（7 天）里的读数（坏请求数与可用性对得上：可用性向下取到整次）；查看窗口（这段时间）里一个请求都没有，结论不看它
 func domainWith(status string, availability float64, p95 int, total int64, budget *model.SLOBudget) model.DomainSLOResponseV2 {
+	bad := int64(math.Ceil(float64(total)*(100-availability)/100 - 1e-9))
 	return model.DomainSLOResponseV2{
 		Domain: "shop.example.com", Status: status, Budget: budget, TargetWindowCollected: true,
-		TargetSummary: &model.SLOMetrics{Availability: availability, P95Latency: p95, TotalRequests: total, BadRequests: total / 100},
+		TargetSummary: &model.SLOMetrics{Availability: availability, P95Latency: p95, TotalRequests: total, BadRequests: bad},
 		Target:        &model.SLOTargetSpec{Availability: 99.9, P95Latency: 300, WindowDays: 7},
 	}
 }
@@ -206,5 +208,20 @@ func TestBuildSLODomain_ViewServiceByRule(t *testing.T) {
 	}
 	if len(x.Actions) != 1 || x.Actions[0].Target.Ref != "shop/gateway-dev" {
 		t.Errorf("按钮指向链路名那一页、只列一次：%+v", x.Actions)
+	}
+}
+
+// 没达标按次数判（与入口状态同一个判法）：20,000,000 次错 20,001 次（允许 20,000 次）是没达标，即使四舍五入后的可用性显示 99.9%；
+// 恰好错 20,000 次是达标（阳性对照）
+func TestSLODomainInsight_BelowByCounts(t *testing.T) {
+	d := domainWith("critical", 99.9, 120, 20000000, nil)
+	d.TargetSummary.BadRequests = 20001
+	if x := sloDomainInsight(&d); x.Headline.Code != CodeSLODomainBelow {
+		t.Errorf("错 20001 次：%s，want %s", x.Headline.Code, CodeSLODomainBelow)
+	}
+	d = domainWith("healthy", 99.9, 120, 20000000, nil)
+	d.TargetSummary.BadRequests = 20000
+	if x := sloDomainInsight(&d); x.Headline.Code != CodeSLODomainOK {
+		t.Errorf("错 20000 次：%s，want %s", x.Headline.Code, CodeSLODomainOK)
 	}
 }
