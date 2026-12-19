@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 「GitHub」页签：连接（GitHub App，只读）与安装范围里的仓库。要 github.manage；没有时整块锁着。
+ * 「GitHub」页签：连接（GitHub App，只读）与安装范围里的仓库。要 github.manage：整页是演示数据时这里也是演示数据；
+ * 整页是真实数据（有 code.read）而没有 github.manage 时锁着（⛔ 不在真实数据的页面里放演示数据）。
  * 安装 App 后 GitHub 回跳到已配置的回调地址（/auth/github/callback），再回到这一页签。
  */
 import { useState } from "react";
@@ -14,12 +15,12 @@ import { Btn, Tag } from "@/ui/primitives/basic";
 import { AiLine, Card, Kv } from "@/ui/primitives/layout";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { LockedAction } from "@/ui/states/Locked";
+import { Locked, LockedAction } from "@/ui/states/Locked";
 import { ReposCard } from "./ReposCard";
 
 type Connection = typeof MOCK_GITHUB_CONNECTION;
 
-export function GitHubTab({ canManage }: { canManage: boolean }) {
+export function GitHubTab({ demo, canManage }: { demo: boolean; canManage: boolean }) {
   const { t } = useI18n();
   const g = t.ui.github;
   const connection = useQuery(githubConnectionQuery(canManage));
@@ -72,6 +73,7 @@ export function GitHubTab({ canManage }: { canManage: boolean }) {
     </>
   );
 
+  if (!demo && !canManage) return <Card title={g.connection}><Locked need="github.manage" /></Card>;
   return (
     <>
       {canManage ? (
