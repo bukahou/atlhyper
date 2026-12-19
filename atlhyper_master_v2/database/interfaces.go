@@ -257,8 +257,8 @@ type SLORepository interface {
 	GetRouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*SLORouteMapping, error)
 	GetAllRouteMappings(ctx context.Context, clusterID string) ([]*SLORouteMapping, error)
 	GetAllDomains(ctx context.Context, clusterID string) ([]string, error)
-	// DeleteRouteMapping 删一条（集群 + 域名 + 路径，与表的唯一键相同）
-	DeleteRouteMapping(ctx context.Context, clusterID, domain, pathPrefix string) error
+	// DeleteRouteMapping 删一条（集群 + 域名 + 路径 + 后端，与表的唯一键相同）
+	DeleteRouteMapping(ctx context.Context, clusterID, domain, pathPrefix, serviceKey string) error
 }
 
 // ==================== AI Role Budget Repository 接口 ====================
@@ -663,7 +663,7 @@ type SLODialect interface {
 	SelectRouteMappingsByDomain(clusterID, domain string) (query string, args []any)
 	SelectAllRouteMappings(clusterID string) (query string, args []any)
 	SelectAllDomains(clusterID string) (query string, args []any)
-	DeleteRouteMapping(clusterID, domain, pathPrefix string) (query string, args []any)
+	DeleteRouteMapping(clusterID, domain, pathPrefix, serviceKey string) (query string, args []any)
 	ScanRouteMapping(rows *sql.Rows) (*SLORouteMapping, error)
 }
 
