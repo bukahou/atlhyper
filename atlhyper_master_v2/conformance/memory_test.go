@@ -14,7 +14,7 @@ func snapWith(r *apm.ConformanceReport) *cluster.ClusterSnapshot {
 
 // 写入：带完整结果的那份记下；读出：之后只带时刻与摘要的快照补成记下的完整结果（时刻跟着更新）
 func TestMemory_FullThenHeader(t *testing.T) {
-	m := NewMemory()
+	m := NewReportMemory()
 	full := fullReport(baseService())
 	s1 := snapWith(full)
 	m.EnrichSnapshot("cluster-a", s1)
@@ -42,7 +42,7 @@ func TestMemory_FullThenHeader(t *testing.T) {
 
 // 摘要对不上（带完整结果的那一份没送到）：沿用记下的，时刻不动
 func TestMemory_DigestMismatchKeepsOld(t *testing.T) {
-	m := NewMemory()
+	m := NewReportMemory()
 	full := fullReport(baseService())
 	m.EnrichSnapshot("cluster-a", snapWith(full))
 	s := snapWith(&apm.ConformanceReport{CheckedAt: checkedAt.Add(time.Hour), WindowMinutes: 15, Digest: "other"})
@@ -54,7 +54,7 @@ func TestMemory_DigestMismatchKeepsOld(t *testing.T) {
 
 // 主控重启后（没有记下的）只带摘要：还没到（pending），不是不支持
 func TestMemory_RestartHeaderIsPending(t *testing.T) {
-	m := NewMemory()
+	m := NewReportMemory()
 	s := snapWith(&apm.ConformanceReport{CheckedAt: checkedAt, WindowMinutes: 15, Digest: "abc"})
 	m.EnrichSnapshot("cluster-a", s)
 	if v := ServiceView(s.OTel, "shop", "checkout", nil, true); v.Status != "pending" {
@@ -64,7 +64,7 @@ func TestMemory_RestartHeaderIsPending(t *testing.T) {
 
 // 换成旧版 Agent（快照不带体检）：忘掉记下的，不再拿旧结果冒充
 func TestMemory_OldAgentForgets(t *testing.T) {
-	m := NewMemory()
+	m := NewReportMemory()
 	full := fullReport(baseService())
 	m.EnrichSnapshot("cluster-a", snapWith(full))
 	old := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}

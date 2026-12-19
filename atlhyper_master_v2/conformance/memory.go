@@ -17,8 +17,8 @@ type Memory struct {
 	latest map[string]*apm.ConformanceReport
 }
 
-// NewMemory 创建体检结果的记忆
-func NewMemory() *Memory {
+// NewReportMemory 创建体检结果的记忆
+func NewReportMemory() *Memory {
 	return &Memory{latest: map[string]*apm.ConformanceReport{}}
 }
 

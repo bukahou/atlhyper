@@ -38,7 +38,7 @@ func TestFreshness_LogsBeyondUsualGapSilent(t *testing.T) {
 
 // 主控刚启动（还没学满一天）：几个集群日志都超过 15 分钟没来，一个都不判断流
 func TestFreshness_NotLearnedAfterRestartNotSilent(t *testing.T) {
-	mem := loggap.NewMemory()
+	mem := loggap.NewGapMemory()
 	for _, c := range []string{"cluster-a", "cluster-b", "cluster-c"} {
 		mem.Observe(c, freshnessNow.Add(-time.Hour), freshnessNow.Add(-time.Minute))
 		if got := logsStatus(t, time.Hour, mem.UsualGap(c, freshnessNow)); got != model.FreshnessIdle {
@@ -55,7 +55,7 @@ func TestFreshness_LearnedFromSnapshots(t *testing.T) {
 		every time.Duration
 		want  model.FreshnessStatus
 	}{{30 * time.Minute, model.FreshnessIdle}, {time.Minute, model.FreshnessSilent}} {
-		mem := loggap.NewMemory()
+		mem := loggap.NewGapMemory()
 		var logsAt time.Time
 		for now := start; !now.After(freshnessNow); now = now.Add(30 * time.Second) {
 			if !now.After(stop) {

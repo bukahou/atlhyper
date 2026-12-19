@@ -71,8 +71,8 @@ type Memory struct {
 	now      func() time.Time
 }
 
-// NewMemory 创建日志空档的记忆
-func NewMemory() *Memory {
+// NewGapMemory 创建日志空档的记忆
+func NewGapMemory() *Memory {
 	return &Memory{clusters: map[string]*clusterState{}, now: time.Now}
 }
 
