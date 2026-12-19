@@ -48,7 +48,7 @@ func (e *Enricher) coGroupGate(evt triggerEvent) (time.Duration, string) {
 // releaseMemberAlone 同一次发布的组里不是代表的这一起要不要单独自动调查：代表已经不在进行（恢复观察或已关闭），
 // 或这一起这次触发时的严重度比代表的峰值更高。读不到代表时照组里的规则不查（只留日志）
 func (e *Enricher) releaseMemberAlone(evt triggerEvent, groupID string) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(e.lifetime(), 10*time.Second)
 	defer cancel()
 	rep, err := e.incidentRepo.GetByID(ctx, groupID)
 	if err != nil || rep == nil {
