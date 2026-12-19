@@ -46,11 +46,14 @@ type UserHandler struct {
 	sessions handler.SessionStarter // 登录成功后建会话；只有登录用到
 	lockout  *loginLockout
 	now      func() time.Time
+	// comparePassword 核对口令与库里的哈希（测试里换成计数的包装）
+	comparePassword func(hash, password []byte) error
 }
 
 // NewUserHandler 创建 UserHandler；sessions 只在登录时用（用户管理的其余接口不需要）
 func NewUserHandler(querySvc UserQuery, opsSvc UserOps, sessions handler.SessionStarter) *UserHandler {
-	return &UserHandler{querySvc: querySvc, opsSvc: opsSvc, sessions: sessions, lockout: newLoginLockout(), now: time.Now}
+	return &UserHandler{querySvc: querySvc, opsSvc: opsSvc, sessions: sessions, lockout: newLoginLockout(), now: time.Now,
+		comparePassword: bcrypt.CompareHashAndPassword}
 }
 
 // LoginFailure 登录失败（401 账号或密码不对 / 429 锁住了）：参数随响应下发，页面照着说
@@ -183,12 +186,14 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if user == nil {
+		// 与账号存在时同样核对一次（结果不看）：两种失败的耗时一致
+		_ = h.comparePassword(missingUserPasswordHash, []byte(req.Password))
 		h.wrongCredentials(w, req.Username)
 		return
 	}
 
 	// 验证密码
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
+	if err := h.comparePassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
 		h.wrongCredentials(w, req.Username)
 		return
 	}
@@ -555,3 +560,7 @@ func activeAdminCount(users []*database.User) int {
 
 // userStatusActive 用户启用中（database.User.Status：1=Active, 0=Disabled）
 const userStatusActive = 1
+
+// missingUserPasswordHash 账号不存在时拿来核对一次的假哈希（随机口令、与真实哈希同代价）：
+// 两种失败的耗时一致，从耗时看不出账号在不在
+var missingUserPasswordHash = []byte("$2a$10$hxDJmqFfBY/bRoMIbm8YueGlHDfb9rnBEZmjNMYr4/sBAAkzqgIiK")
