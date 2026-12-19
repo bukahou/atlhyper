@@ -171,18 +171,10 @@ func (f *recurRestartFixture) recurState(t *testing.T) (recurrence int, state st
 	return inc.Recurrence, inc.State, recurLines
 }
 
-// lockRecurrenceWrite 主库里把事件状态改回 warning 的那一句一直报「库被锁」（写锁被别的事务占着）；返回解除的函数
+// lockRecurrenceWrite 主库的写锁被另一个连接占着：之后的写入报驱动的 SQLITE_BUSY；返回解除的函数
 func lockRecurrenceWrite(t *testing.T, conn *sql.DB) (release func()) {
 	t.Helper()
-	if _, err := conn.Exec(`CREATE TRIGGER hold_recur_lock BEFORE UPDATE OF state ON aiops_incidents
-		WHEN NEW.state = 'warning' BEGIN SELECT RAISE(ABORT, 'database is locked'); END`); err != nil {
-		t.Fatal(err)
-	}
-	return func() {
-		if _, err := conn.Exec(`DROP TRIGGER hold_recur_lock`); err != nil {
-			t.Fatal(err)
-		}
-	}
+	return sqlitetest.HoldWriteLock(t, conn)
 }
 
 // blockedRecurrenceAtExit 写锁一直被占到停机：复发留在复发日志里、主库没写成（锁随后放开）
