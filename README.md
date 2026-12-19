@@ -303,7 +303,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `MASTER_ADMIN_USERNAME` | Yes | - | Admin username, created on first start |
+| `MASTER_ADMIN_USERNAME` | Yes | - | Admin username, created on first start. 3–32 lowercase letters, digits and `. _ -`, starting with a letter or digit; otherwise the first start fails |
 | `MASTER_ADMIN_PASSWORD` | Yes | - | Admin password |
 | `MASTER_JWT_SECRET` | Yes | - | Signing key for web sessions; at least 32 bytes |
 | `MASTER_ENCRYPTION_KEY` | Yes | - | Key for encrypting stored credentials (model API keys, notification settings); at least 32 bytes. The database keeps a check value encrypted with it: starting with a key that does not match the database fails. Keep the key together with database backups |
