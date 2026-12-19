@@ -69,6 +69,9 @@ const (
 	// PlanCodeTargetReplaced 方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认）：
 	// 现在的不是方案当初看的那一个，不下发、不改回，记失败等人看
 	PlanCodeTargetReplaced = "target_replaced"
+	// PlanCodeTargetChanged Agent 写之前核对出对象的设定在下发之后被改过（generation 不是下发时快照里的）：没有执行，
+	// 记失败等人看（改回去时同样不改回）
+	PlanCodeTargetChanged = "target_changed"
 	// PlanCodeProfileCaptured 抓剖析：抓到了
 	PlanCodeProfileCaptured = "profile_captured"
 	// PlanCodeProfileUnreached 抓剖析：连不上剖析端口或超时

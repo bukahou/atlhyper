@@ -514,6 +514,7 @@ func ConvertDeployment(k8sDeploy *appsv1.Deployment) cluster.Deployment {
 	deploy := cluster.Deployment{
 		Summary: cluster.DeploymentSummary{
 			UID:         string(k8sDeploy.UID),
+			Generation:  k8sDeploy.Generation,
 			Name:        k8sDeploy.Name,
 			Namespace:   k8sDeploy.Namespace,
 			Strategy:    string(k8sDeploy.Spec.Strategy.Type),
@@ -1309,6 +1310,7 @@ func ConvertStatefulSet(k8sSts *appsv1.StatefulSet) cluster.StatefulSet {
 		// Summary
 		Summary: cluster.StatefulSetSummary{
 			UID:         string(k8sSts.UID),
+			Generation:  k8sSts.Generation,
 			Name:        k8sSts.Name,
 			Namespace:   k8sSts.Namespace,
 			Replicas:    replicas,
@@ -1488,6 +1490,7 @@ func ConvertDaemonSet(k8sDs *appsv1.DaemonSet) cluster.DaemonSet {
 		// Summary
 		Summary: cluster.DaemonSetSummary{
 			UID:                    string(k8sDs.UID),
+			Generation:             k8sDs.Generation,
 			Name:                   k8sDs.Name,
 			Namespace:              k8sDs.Namespace,
 			DesiredNumberScheduled: k8sDs.Status.DesiredNumberScheduled,

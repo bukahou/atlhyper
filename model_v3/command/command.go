@@ -19,6 +19,9 @@ type Command struct {
 	Source    string         `json:"source,omitempty"`
 	CreatedBy string         `json:"createdBy,omitempty"`
 	CreatedAt time.Time      `json:"createdAt"`
+	// Expect 写指令期望改的是哪一个对象（见 expect.go）；不带 = 不核对。放在顶层而不放进 Params：
+	// 写指令的 Params 在执行方严格解析，多出的键会让旧版 Agent 整条拒绝；顶层多出的字段旧版 Agent 忽略
+	Expect *TargetExpect `json:"expect,omitempty"`
 }
 
 // Result 指令执行结果（Agent 上报）

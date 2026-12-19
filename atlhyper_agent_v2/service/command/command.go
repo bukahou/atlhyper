@@ -199,6 +199,15 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 		return result
 	}
 
+	// 写指令带着期望的对象：写之前自己再读一次比对，不是期望的那一个不写（见 expect.go）
+	if code, err := s.checkExpect(ctx, cmd); code != "" {
+		result.Success = false
+		result.Error = err.Error()
+		result.Code = code
+		result.ExecTime = time.Since(start)
+		return result
+	}
+
 	switch cmd.Action {
 	case command.ActionScale:
 		err = s.handleScale(ctx, cmd)

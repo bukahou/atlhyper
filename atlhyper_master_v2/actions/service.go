@@ -215,7 +215,11 @@ func (s *PlanService) ProposeChange(ctx context.Context, clusterID, source strin
 			if err != nil {
 				return nil, err
 			}
-			if code != "" { // 过了期限还没被观察循环标掉：现在标，另建一个
+			if code == "" && s.proposedTargetReplaced(r) {
+				code = model.PlanCodeTargetReplaced
+			}
+			// 过了期限还没被观察循环标掉、或改的对象已删掉重建（批准会被拒、留着只会挡住新的）：现在标，另建一个
+			if code != "" {
 				if err := s.expire(ctx, r, code); err != nil {
 					return nil, err
 				}
@@ -225,6 +229,20 @@ func (s *PlanService) ProposeChange(ctx context.Context, clusterID, source strin
 		return s.Get(ctx, r.ID)
 	}
 	return s.createBy(ctx, &model.ActionPlan{ClusterID: clusterID, Source: source, Change: change}, actor)
+}
+
+// proposedTargetReplaced 待批准的方案改的对象在最新快照里已删掉重建（与批准时同一个核对，见 identity.go）。
+// 读不到快照、方案读不出、对象这一轮不在快照里时判不了，为 false（照旧返回那一份）
+func (s *PlanService) proposedTargetReplaced(r *database.ActionPlan) bool {
+	snap, err := s.snaps.GetSnapshot(r.ClusterID)
+	if err != nil || snap == nil {
+		return false
+	}
+	p, err := fromRow(r)
+	if err != nil {
+		return false
+	}
+	return targetReplaced(p, snap)
 }
 
 // resolveRollback 回到上一次的镜像：建方案时从快照里的版本历史定下镜像（之后执行、改回去都按这个镜像）
@@ -334,7 +352,7 @@ func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanAc
 	}
 	row.ApprovalGapsJSON = gapsJSON(gaps)
 	if plan.Change.IsReadOnly() {
-		return s.startApproved(ctx, row, plan, actor, nil) // 抓剖析：只读，不记原值
+		return s.startApproved(ctx, row, plan, actor, nil, nil) // 抓剖析：只读，不记原值
 	}
 	if snapErr != nil {
 		return nil, fmt.Errorf("读快照: %w", snapErr)
@@ -359,13 +377,14 @@ func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanAc
 	case takeoverHPA:
 		return nil, model.ErrPlanHPAManaged
 	}
-	return s.startApproved(ctx, row, plan, actor, beforeOf(snap, plan.Change))
+	return s.startApproved(ctx, row, plan, actor, beforeOf(snap, plan.Change), snap)
 }
 
 // startApproved 迁到执行中（这一步带上指令编号）并开始执行：改动的指令同步入队、结果在后台等；抓剖析在后台抓。
 // 执行权（markRunning）在「执行中」写进库之前占住：观察循环一看到「执行中」，本进程已登记在处理，不会当成重启前留下的去接手。
 // 当场结束的路径在返回前放掉执行权；交给后台的（等结果、抓剖析）由后台做完时放掉
-func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPlan, plan *model.ActionPlan, actor model.PlanActor, before *model.PlanChange) (*model.ActionPlan, error) {
+// snap 是批准时核对用的那份快照（下发的指令按它填期望的对象；只读的抓剖析为 nil）
+func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPlan, plan *model.ActionPlan, actor model.PlanActor, before *model.PlanChange, snap *cluster.ClusterSnapshot) (*model.ActionPlan, error) {
 	id := row.ID
 	now := s.now().UTC()
 	proposed := *row // 来源的调查被取代时按批准前的样子作废（不留批准人、原值）
@@ -413,7 +432,7 @@ func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPla
 		handedOff = true
 		return s.Get(ctx, id)
 	}
-	if err := s.issue(context.WithoutCancel(ctx), refOf(plan), plan.Change, cmdID, actor.UserID); err != nil {
+	if err := s.issue(context.WithoutCancel(ctx), refFor(plan, snap), plan.Change, cmdID, actor.UserID); err != nil {
 		log.Warn("方案的指令没能下发", "plan", id, "err", err)
 		if errors.Is(s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeNotIssued), errResultPending) {
 			// 方案在库里还是执行中：不能当成批准成功返回（页面与审计会以为下发了）
@@ -435,10 +454,16 @@ func (s *PlanService) transitionApproved(ctx context.Context, row *database.Acti
 	return s.repo.Transition(ctx, row, model.PlanProposed, step)
 }
 
-// planRef 下发指令时要的方案信息：哪个集群、哪个方案、谁批准的
-type planRef struct{ clusterID, id, approvedBy string }
+// planRef 下发指令时要的方案信息：哪个集群、哪个方案、谁批准的；expect 指令期望改的对象（见 expectOf）
+type planRef struct {
+	clusterID, id, approvedBy string
+	expect                    *command.TargetExpect
+}
 
-func refOf(p *model.ActionPlan) planRef { return planRef{p.ClusterID, p.ID, p.ApprovedBy} }
+// refFor 按下发前核对用的那份快照定下指令期望的对象
+func refFor(p *model.ActionPlan, snap *cluster.ClusterSnapshot) planRef {
+	return planRef{clusterID: p.ClusterID, id: p.ID, approvedBy: p.ApprovedBy, expect: expectOf(p, snap)}
+}
 
 // issue 把改动变成指令入队（不等结果）。指令带上方案编号作下发者说明，人批准的带上这个人。
 // 写操作只开放给 web 通道；AtlHyper 自己批准的方案（3 档）在指令历史里记来源 ai，执行、重发、改回去都是
@@ -448,7 +473,7 @@ func (s *PlanService) issue(ctx context.Context, plan planRef, c model.PlanChang
 		return err
 	}
 	req := &model.CreateCommandRequest{ClusterID: plan.clusterID, Action: action, Source: command.SourceWeb, UserID: userID,
-		CommandID: cmdID, Issuer: "plan:" + plan.id,
+		CommandID: cmdID, Issuer: "plan:" + plan.id, Expect: plan.expect,
 		TargetKind: c.Target.Kind, TargetNamespace: c.Target.Namespace, TargetName: c.Target.Name}
 	if plan.approvedBy == actorSystem {
 		req.HistorySource = command.SourceAI
@@ -468,8 +493,8 @@ func (s *PlanService) await(id, cmdID string) {
 		defer s.wg.Done()
 		defer s.unmarkRunning(id)
 		res, err := s.cmds.WaitCommandResult(s.ctx, cmdID, commandTimeout)
-		if err == nil && !res.Success {
-			err = fmt.Errorf("Agent 执行失败: %s", res.Error)
+		if err == nil {
+			err = failedResult(res)
 		}
 		s.settle(id, cmdID, err)
 	}()
@@ -521,19 +546,19 @@ func (s *PlanService) settle(id, cmdID string, err error) {
 		s.settleStep(id, model.PlanExecuting, model.PlanWatching, cmdID, model.PlanCodeResultUnknown)
 	default:
 		log.Warn("方案执行失败", "plan", id, "err", err)
-		s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeCommandFailed)
+		s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, errPlanCode(err))
 	}
 }
 
 // relaunch 重启前没做完、上一条指令确定没执行、对象还是原值的方案：用新的指令编号重新下发（以 atlhyper 的名义）。
 // 下发前先记一步「接着做」带上新的指令编号（写不进就不发）：再重启时能按这个编号查到这一次。
 // 入队了返回 true（执行权交给 await）；没入队记没下发（集群没有改动），返回 false，执行权仍在调用方
-func (s *PlanService) relaunch(plan *model.ActionPlan) bool {
+func (s *PlanService) relaunch(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) bool {
 	cmdID := uuid.NewString()
 	if !s.transition(plan.ID, model.PlanExecuting, model.PlanExecuting, actorSystem, cmdID, model.PlanCodeResumed) {
 		return false
 	}
-	if err := s.issue(s.ctx, refOf(plan), plan.Change, cmdID, 0); err != nil {
+	if err := s.issue(s.ctx, refFor(plan, snap), plan.Change, cmdID, 0); err != nil {
 		if s.ctx.Err() == nil {
 			log.Warn("重新下发没能入队，记没下发", "plan", plan.ID, "err", err)
 			s.settleStep(plan.ID, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeNotIssued)
@@ -549,18 +574,15 @@ var errNotIssued = errors.New("指令没能下发")
 
 // runSync 用调用方给的指令号（已记进方案的步骤）下发并等结果（改回去用：在观察循环里同步做）。
 // 没能下发时返回的错误满足 errors.Is(err, errNotIssued)
-func (s *PlanService) runSync(ctx context.Context, plan *model.ActionPlan, c model.PlanChange, cmdID string) error {
-	if err := s.issue(ctx, refOf(plan), c, cmdID, 0); err != nil {
+func (s *PlanService) runSync(ctx context.Context, plan *model.ActionPlan, snap *cluster.ClusterSnapshot, c model.PlanChange, cmdID string) error {
+	if err := s.issue(ctx, refFor(plan, snap), c, cmdID, 0); err != nil {
 		return fmt.Errorf("%w: %w", errNotIssued, err)
 	}
 	res, err := s.cmds.WaitCommandResult(ctx, cmdID, commandTimeout)
 	if err != nil {
 		return err
 	}
-	if !res.Success {
-		return fmt.Errorf("Agent 执行失败: %s", res.Error)
-	}
-	return nil
+	return failedResult(res)
 }
 
 // transition 状态 from → to 并追加一步（这一步记现在的时刻）；写成了返回 true。

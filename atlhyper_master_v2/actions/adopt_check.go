@@ -39,38 +39,39 @@ func lastIssued(plan *model.ActionPlan) (string, time.Time) {
 	return "", time.Time{}
 }
 
-// previousOutcome 按指令号查上一条指令的结果；没接上指令历史、没有指令号时为 prevUnknown
-func (s *PlanService) previousOutcome(planID, cmdID string) prevOutcome {
+// previousOutcome 按指令号查上一条指令的结果；没接上指令历史、没有指令号时为 prevUnknown。
+// 回报失败时一并给出这一步该记的说明代码（Agent 写之前核对出对象不是期望的那一个时按核对的结论，其余记指令失败）
+func (s *PlanService) previousOutcome(planID, cmdID string) (prevOutcome, string) {
 	if s.records == nil || cmdID == "" {
-		return prevUnknown
+		return prevUnknown, ""
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 10*time.Second)
 	defer cancel()
 	row, err := s.records.GetByCommandID(ctx, cmdID)
 	if err != nil {
 		log.Warn("接手时查上一条指令的历史失败，按结果不明算", "plan", planID, "command", cmdID, "err", err)
-		return prevUnknown
+		return prevUnknown, ""
 	}
 	if row == nil {
-		return prevNotRecorded
+		return prevNotRecorded, ""
 	}
 	switch row.Status {
 	case command.StatusSuccess:
-		return prevSucceeded
+		return prevSucceeded, ""
 	case command.StatusFailed:
-		return prevFailed
+		return prevFailed, storedFailurePlanCode(row.Result)
 	case command.StatusTimeout:
-		return prevNotTaken
+		return prevNotTaken, ""
 	}
-	return prevUnknown
+	return prevUnknown, ""
 }
 
 // adoptRestart 重启不能重复、也没有现值可比：上一条明确失败 / 没被取走的记失败；其余进观察（效果记不记在它头上期满时再核对，见 restartConfirmed）
 func (s *PlanService) adoptRestart(plan *model.ActionPlan) {
 	cmdID, _ := lastIssued(plan)
-	switch s.previousOutcome(plan.ID, cmdID) {
+	switch prev, failCode := s.previousOutcome(plan.ID, cmdID); prev {
 	case prevFailed:
-		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
+		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, failCode)
 	case prevNotTaken:
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeNotDelivered)
 	default:
@@ -89,7 +90,7 @@ func (s *PlanService) adoptRestart(plan *model.ActionPlan) {
 // 重新下发了返回 true（执行权交给 await）
 func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) bool {
 	cmdID, issuedAt := lastIssued(plan)
-	prev := s.previousOutcome(plan.ID, cmdID)
+	prev, failCode := s.previousOutcome(plan.ID, cmdID)
 	if prev == prevNotRecorded {
 		prev = prevUnknown // 往前执行这一侧按不明处理（宽限期内先不重发）
 	}
@@ -98,7 +99,7 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, model.PlanCodeResumed)
 		return false
 	case prevFailed:
-		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
+		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, failCode)
 		return false
 	}
 	takenOver := takeoverOf(snap, plan.Change)
@@ -118,7 +119,7 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 		return false // 判不了归不归 HPA 管：不重发，与这一轮数据不能用一样下一轮再看
 	case prev == prevNotTaken && original:
 		log.Info("上一条指令没被取走、对象还是原值，重新下发", "plan", plan.ID, "previous", cmdID)
-		return s.relaunch(plan)
+		return s.relaunch(plan, snap)
 	case prev == prevUnknown && original && !issuedAt.IsZero() && s.now().Sub(issuedAt) < noDataGrace:
 		return false // 结果可能还会回来（迟到的回报、快照跟上），下一轮再核对
 	}
@@ -152,16 +153,16 @@ func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.Clust
 		return "", false
 	}
 	cmdID, at := lastRollbackIntent(plan)
-	prev := prevUnknown
+	prev, failCode := prevUnknown, ""
 	if cmdID != "" {
-		prev = s.previousOutcome(plan.ID, cmdID)
+		prev, failCode = s.previousOutcome(plan.ID, cmdID)
 	}
 	switch prev {
 	case prevSucceeded:
 		s.transition(plan.ID, model.PlanRollingBack, model.PlanRolledBack, actorSystem, cmdID, "")
 		return "", false
 	case prevFailed:
-		s.transition(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
+		s.transition(plan.ID, model.PlanRollingBack, rollbackFailedStatus(failCode), actorSystem, cmdID, failCode)
 		return "", false
 	}
 	if replaced {

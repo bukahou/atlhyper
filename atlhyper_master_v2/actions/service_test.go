@@ -26,6 +26,8 @@ type fakeCmds struct {
 	waited    int
 	// onCreate 每建一条指令调一次（在锁里，只能做不阻塞的事）：测试用它当卡点
 	onCreate func()
+	// failCode fail 时回报的失败类别（空 = 旧版 Agent 不带）
+	failCode string
 }
 
 func (f *fakeCmds) CreateCommand(_ context.Context, req *model.CreateCommandRequest) (*model.CreateCommandResponse, error) {
@@ -55,7 +57,7 @@ func (f *fakeCmds) WaitCommandResult(ctx context.Context, cmdID string, _ time.D
 		return nil, f.err
 	}
 	if f.fail {
-		return &command.Result{CommandID: cmdID, Success: false, Error: "boom"}, nil
+		return &command.Result{CommandID: cmdID, Success: false, Error: "boom", Code: f.failCode}, nil
 	}
 	return &command.Result{CommandID: cmdID, Success: true}, nil
 }

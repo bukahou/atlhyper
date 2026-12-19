@@ -247,17 +247,17 @@ func (s *PlanService) rollback(plan *model.ActionPlan, intentCmd string) {
 		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
 		return
 	}
-	if err := s.runSync(s.ctx, plan, *plan.Before, cmdID); err != nil {
+	if err := s.runSync(s.ctx, plan, snap, *plan.Before, cmdID); err != nil {
 		if s.ctx.Err() != nil {
 			log.Info("停机打断了改回去，重启后接着处理", "plan", plan.ID)
 			return
 		}
 		log.Warn("改回去失败", "plan", plan.ID, "err", err)
-		code, stepCmd := model.PlanCodeCommandFailed, cmdID
+		code, stepCmd := errPlanCode(err), cmdID
 		if errors.Is(err, errNotIssued) {
 			code, stepCmd = model.PlanCodeNotIssued, ""
 		}
-		s.settleStep(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, stepCmd, code)
+		s.settleStep(plan.ID, model.PlanRollingBack, rollbackFailedStatus(code), stepCmd, code)
 		return
 	}
 	s.settleStep(plan.ID, model.PlanRollingBack, model.PlanRolledBack, cmdID, "")

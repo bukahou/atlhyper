@@ -181,7 +181,7 @@ func loggedServiceRefs(counts []logmodel.ServiceErrorCount, keys *aiops.ServiceK
 // 按服务名对应规则（cluster.ClusterSnapshot.ResolveService）与某个 K8s Service 认到同一个工作负载的，那个 K8s Service 已有实体
 // （第 2 步，按链路名合并过），不另成节点：日志里的另一个名字（如改名前后）不另开一起事件
 func addServiceEntities(g *aiops.DependencyGraph, snap *cluster.ClusterSnapshot, services []serviceRef) {
-	var k8sWorkloads map[string]bool // 「命名空间|工作负载」→ 有 K8s Service 认到它；用到时才算
+	var k8sWorkloads map[string]bool // 「命名空间|工作负载的完整身份」→ 有 K8s Service 认到它；用到时才算
 	for _, svc := range services {
 		if svc.Name == "" {
 			continue
@@ -193,19 +193,20 @@ func addServiceEntities(g *aiops.DependencyGraph, snap *cluster.ClusterSnapshot,
 		if k8sWorkloads == nil {
 			k8sWorkloads = k8sServiceWorkloads(snap)
 		}
-		if w := snap.ResolveService(svc.Namespace, svc.Name).WorkloadKey(); w != "" && k8sWorkloads[svc.Namespace+"|"+w] {
+		if w := snap.ResolveService(svc.Namespace, svc.Name).ObjectKey(); w != "" && k8sWorkloads[svc.Namespace+"|"+w] {
 			continue
 		}
 		g.AddNode(key, "service", entityNamespace(svc.Namespace), svc.Name, nil)
 	}
 }
 
-// k8sServiceWorkloads 各 K8s Service 按对应规则认到的工作负载（「命名空间|类型/名字」）；认不出的不列
+// k8sServiceWorkloads 各 K8s Service 按对应规则认到的工作负载（「命名空间|落点的 K8s 命名空间/类型/名字」，cluster.ObjectKey）；
+// 认不出的不列。⛔ 不只比类型/名字：落在不同 K8s 命名空间的同名工作负载不是同一个
 func k8sServiceWorkloads(snap *cluster.ClusterSnapshot) map[string]bool {
 	out := map[string]bool{}
 	for i := range snap.Services {
 		svc := &snap.Services[i].Summary
-		if w := snap.ResolveService(svc.Namespace, svc.Name).WorkloadKey(); w != "" {
+		if w := snap.ResolveService(svc.Namespace, svc.Name).ObjectKey(); w != "" {
 			out[svc.Namespace+"|"+w] = true
 		}
 	}

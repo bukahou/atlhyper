@@ -12,6 +12,8 @@ export const zh: Translations = {
     rejected: "Agent 拒绝执行这次查询",
     forbidden: "Agent 的服务账号没有这项操作的 K8s 权限",
     notFound: "要查的对象不存在（可能已被删除）",
+    targetReplaced: "对象已被删掉、又建了同名的，不是下发时的那一个，Agent 没有执行",
+    targetChanged: "对象的设定在下发之后被改过，Agent 没有执行",
     failed: "Agent 执行查询失败，请稍后重试",
   },
   roles: {

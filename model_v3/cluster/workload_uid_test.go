@@ -33,3 +33,19 @@ func containsKey(raw []byte, key string) bool {
 	_, ok := m[key]
 	return ok
 }
+
+// generation 两个方向都兼容：旧版 Agent 不带时读出 0（主控不填期望的 generation）；没有时不写这个键
+func TestWorkloadSummaryGeneration_BothDirections(t *testing.T) {
+	var fromOld DeploymentSummary
+	if err := json.Unmarshal([]byte(`{"uid":"00000000-0000-0000-0000-000000000001","name":"web","namespace":"shop","replicas":2}`), &fromOld); err != nil || fromOld.Generation != 0 {
+		t.Fatalf("旧版 Agent 的摘要：%+v %v", fromOld, err)
+	}
+	raw, _ := json.Marshal(DeploymentSummary{Name: "web", Generation: 3})
+	var back DeploymentSummary
+	if err := json.Unmarshal(raw, &back); err != nil || back.Generation != 3 {
+		t.Fatalf("新版来回：%s %+v %v", raw, back, err)
+	}
+	if raw, _ := json.Marshal(StatefulSetSummary{Name: "db"}); containsKey(raw, "generation") {
+		t.Fatalf("没有 generation 时不写这个键：%s", raw)
+	}
+}
