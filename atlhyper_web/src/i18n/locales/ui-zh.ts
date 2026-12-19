@@ -899,6 +899,8 @@ export const uiZh = {
       rejected: "执行方拒绝（来源、集群或目标不被允许），没有执行",
       forbidden: "执行方的服务账号没有这项操作的 K8s 权限",
       not_found: "要读的对象不存在",
+      target_replaced: "写之前核对出对象已被删掉、又建了同名的，不是下发时的那一个，没有执行",
+      target_changed: "写之前核对出对象的设定在下发之后被改过，没有执行",
       failed: "执行失败",
     },
     ms: "{n} 毫秒",
