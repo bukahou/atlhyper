@@ -63,10 +63,11 @@ func (f *fakeCapacity) Rightsizing(context.Context, string) (*model.CapacityRigh
 		Items: []model.RightsizingItem{{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: "shop", Name: "catalog"}, Pods: 3, Verdict: model.RightsizeOver, Planable: true, PlanOpen: true, DataHours: 168,
 			Containers: []model.RightsizingContainer{{Name: "app", CPU: use, Memory: use}},
 			Suggestion: &model.RightsizingSuggestion{Code: model.SuggestLowerRequest, Container: "app", Resource: "memory", From: fptr(1 << 30), To: 448 << 20, Savings: 1.6e9}},
-			// 看着多了、读数覆盖不够：不给调低的建议
-			{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: "shop", Name: "search"}, Pods: 2, Verdict: model.RightsizeOver, Planable: true, DataHours: 120,
+			// 看着多了、证明不了中间一直有读数：不给调低的建议，只给估算
+			{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: "shop", Name: "search"}, Pods: 2, Verdict: model.RightsizeOver, Planable: false, DataHours: 120,
 				Containers: []model.RightsizingContainer{{Name: "app", CPU: use, Memory: use}},
-				LowerHeld:  &model.RightsizingHeld{Container: "app", Resource: "memory", CoverageHours: 0.3, NeedHours: 24, ShortHours: 23.7}}},
+				LowerHeld: &model.RightsizingHeld{Container: "app", Resource: "memory", Reason: model.RightsizingHeldReplica, UncoveredPods: 1, Pods: 2, NeedPct: 95,
+					Estimate: &model.RightsizingSuggestion{Code: model.SuggestLowerRequest, Container: "app", Resource: "memory", From: fptr(1 << 30), To: 448 << 20, Savings: 1.2e9}}}},
 		Plans: []model.ActionPlan{*fullPlan()}, SuggestionsUnavailable: f.unavailable}, f.err
 }
 
@@ -159,12 +160,13 @@ func TestCapacity_Responses(t *testing.T) {
 		{"建议已过时", "/api/v2/capacity/rightsizing/shop/deployment/catalog/plan?cluster_id=c1", model.ErrCapacityStale, http.StatusConflict},
 		{"没有快照", "/api/v2/capacity/rightsizing/shop/deployment/catalog/plan?cluster_id=c1", fmt.Errorf("%w: boom", model.ErrCapacityNoSnapshot), http.StatusConflict},
 		{"对象不在了", "/api/v2/capacity/rightsizing/shop/deployment/catalog/plan?cluster_id=c1", model.ErrCapacityTargetMissing, http.StatusConflict},
+		{"调低只有估算", "/api/v2/capacity/rightsizing/shop/deployment/catalog/plan?cluster_id=c1", model.ErrCapacityLowerUnproven, http.StatusConflict},
 	} {
 		rec := serve(&fakeCapacity{err: c.err}, http.MethodPost, c.path)
 		if rec.Code != c.code {
 			t.Errorf("%s：期望 %d，实际 %d", c.name, c.code, rec.Code)
 		}
-		want := map[int]ViewErrorCode{http.StatusConflict: map[error]ViewErrorCode{model.ErrCapacityStale: CodeSuggestionStale, model.ErrCapacityTargetMissing: CodeTargetMissing}[c.err]}[c.code]
+		want := map[int]ViewErrorCode{http.StatusConflict: map[error]ViewErrorCode{model.ErrCapacityStale: CodeSuggestionStale, model.ErrCapacityTargetMissing: CodeTargetMissing, model.ErrCapacityLowerUnproven: CodeLowerUnproven}[c.err]}[c.code]
 		if errors.Is(c.err, model.ErrCapacityNoSnapshot) {
 			want = CodeNoSnapshot
 		}

@@ -147,6 +147,8 @@ func (h *CapacityHandler) ProposePlan(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusConflict, CodeNoSnapshot, model.ErrCapacityNoSnapshot.Error())
 	case errors.Is(err, model.ErrCapacityTargetMissing):
 		WriteViewError(w, http.StatusConflict, CodeTargetMissing, err.Error())
+	case errors.Is(err, model.ErrCapacityLowerUnproven):
+		WriteViewError(w, http.StatusConflict, CodeLowerUnproven, err.Error())
 	case err != nil:
 		WriteError(w, http.StatusInternalServerError, "生成方案失败")
 	default:

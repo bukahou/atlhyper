@@ -109,8 +109,10 @@ func volumeDailyQuery() string {
 		LIMIT ` + fmt.Sprint(capacityDailyLimit)
 }
 
-// containerUsageQuery 各容器在窗口内的 P95 与最大值（kubeletstats 每 30 秒一个点）
-func containerUsageQuery() string {
+// containerUsageQuery 各容器在窗口内的 P95 与最大值（kubeletstats 每 30 秒一个点），
+// 以及 CPU、内存各自有读数的整点小时（小时号 = Unix 秒 / 3600；同一次扫描里算，每组最多 maxHours 个，窗口有多少小时就够）
+func containerUsageQuery(maxHours int) string {
+	hour := `toUInt64(intDiv(toUnixTimestamp(TimeUnix), 3600))`
 	return `
 		SELECT ResourceAttributes['` + kubeletAttrNamespace + `'] AS ns,
 		       ResourceAttributes['` + kubeletAttrPod + `'] AS pod,
@@ -120,7 +122,9 @@ func containerUsageQuery() string {
 		       quantileIf(0.95)(Value, MetricName = '` + KubeletContainerMemory + `') AS mem_p95,
 		       maxIf(Value, MetricName = '` + KubeletContainerMemory + `') AS mem_max,
 		       min(TimeUnix) AS first_at,
-		       max(TimeUnix) AS last_at
+		       max(TimeUnix) AS last_at,
+		       groupUniqArrayIf(` + fmt.Sprint(maxHours) + `)(` + hour + `, MetricName = '` + KubeletContainerCPU + `') AS cpu_hours,
+		       groupUniqArrayIf(` + fmt.Sprint(maxHours) + `)(` + hour + `, MetricName = '` + KubeletContainerMemory + `') AS mem_hours
 		FROM otel_metrics_gauge
 		WHERE MetricName IN ('` + KubeletContainerCPU + `', '` + KubeletContainerMemory + `')
 		  AND TimeUnix >= now() - INTERVAL ? SECOND
@@ -313,7 +317,7 @@ func (r *capacityRepository) VolumeSeries(ctx context.Context, namespace, pvc st
 
 // CapacityUsage 见 repository.CapacityQueryRepository
 func (r *capacityRepository) CapacityUsage(ctx context.Context, since time.Duration) ([]metrics.ContainerUsage, error) {
-	rows, err := r.client.Query(ctx, containerUsageQuery(), sinceSeconds(since))
+	rows, err := r.client.Query(ctx, containerUsageQuery(usageMaxHours(since)), sinceSeconds(since))
 	if err != nil {
 		return nil, fmt.Errorf("查容器的实际用量: %w", err)
 	}
@@ -323,11 +327,13 @@ func (r *capacityRepository) CapacityUsage(ctx context.Context, since time.Durat
 		var u metrics.ContainerUsage
 		var cpuP95, cpuMax, memP95, memMax float64
 		var first, last time.Time
-		if err := rows.Scan(&u.Namespace, &u.Pod, &u.Container, &cpuP95, &cpuMax, &memP95, &memMax, &first, &last); err != nil {
+		var cpuHours, memHours []uint64
+		if err := rows.Scan(&u.Namespace, &u.Pod, &u.Container, &cpuP95, &cpuMax, &memP95, &memMax, &first, &last, &cpuHours, &memHours); err != nil {
 			return nil, err
 		}
 		u.CPUP95, u.CPUMax, u.MemP95, u.MemMax = cpuP95, cpuMax, int64(memP95), int64(memMax)
 		u.FirstAt, u.LastAt = first.UTC().Format(time.RFC3339), last.UTC().Format(time.RFC3339)
+		u.Sampled = &metrics.UsageSampled{CPU: HourSpans(cpuHours), Memory: HourSpans(memHours)}
 		out = append(out, u)
 	}
 	return out, rows.Err()

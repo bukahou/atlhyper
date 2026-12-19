@@ -21,6 +21,7 @@ const VIEW_ERROR_CODES = [
   "target_missing",
   "target_replaced",
   "suggestion_stale",
+  "lower_unproven",
   "plan_result_pending",
   "postmortem_state",
   "drafting",

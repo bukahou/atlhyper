@@ -11,6 +11,7 @@ import { Btn, UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
 import { LockedAction } from "@/ui/states/Locked";
 import { TargetModal } from "./TargetModal";
+import { CoverageNotes } from "./CoverageNotes";
 import { SloErrorsCard } from "./SloErrorsCard";
 import type { DomainSLOV2 } from "@/types/slo";
 import { useI18n } from "@/i18n/context";
@@ -88,6 +89,7 @@ export function DomainDetail({ id, domain, window, windowOptions }: { id?: strin
         }
       />
       <InsightLine query={insight} />
+      <CoverageNotes domain={domain} windowName={windowName} />
       {editing && <TargetModal domain={domain} windowOptions={windowOptions} onClose={() => setEditing(false)} />}
       <ChartCard
         className="c5"

@@ -3842,7 +3842,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -5365,6 +5365,38 @@ export interface components {
             errorBudgetRemaining: number | null;
             bars24h: components["schemas"]["SLOV2Bar"][];
             bars7d: components["schemas"]["SLOV2Bar"][];
+            /** @description 查看窗口的读数（summary）纳入了哪几个后端；Agent 没带样本情况（旧版）、这一档没采到或读数退回了最近 5 分钟时为 null（不知道） */
+            coverage: components["schemas"]["SLOV2SLOBackendCoverage"] | null;
+            /** @description 目标窗口的读数（targetSummary、达标与否、预算）纳入了哪几个后端；不知道时为 null */
+            targetCoverage: components["schemas"]["SLOV2SLOBackendCoverage"] | null;
+            /** @description 各档燃烧率（budget.burnRates）纳入了哪几个后端，按档从短到长；只列知道的档（旧版 Agent 时为空） */
+            burnCoverage: components["schemas"]["SLOV2SLOBackendCoverage"][];
+        };
+        /** @description 一档窗口里入口的读数纳入了几个后端。计算规则不变（某个后端没有请求时按出现的后端合起来算），这里只说明算进了谁； basis = observed_backends 时有后端这段时间一个样本都没有，读数只是已观测的后端的 */
+        SLOV2SLOBackendCoverage: {
+            /** @enum {string} */
+            window: "1h" | "6h" | "24h" | "3d" | "7d";
+            /** @description 这段时间有请求、算进读数的后端个数 */
+            included: number;
+            /** @description 入口背后应有的后端个数（路由映射里这个域名的后端，与入口读数合并的是同一组） */
+            expected: number;
+            /** @description 没算进读数的后端与原因 */
+            missing: components["schemas"]["SLOV2SLOMissingBackend"][];
+            /**
+             * @description all_backends = 应有的后端都看到了（没算进的只是没有请求），读数就是整个入口的；observed_backends = 有后端一个样本都没有，读数只是已观测的后端的
+             * @enum {string}
+             */
+            basis: "all_backends" | "observed_backends";
+            /** @description 这段时间有请求、但不在任何入口路由里的后端个数（归不到域名，不算进任何入口） */
+            unattributed: number;
+        };
+        SLOV2SLOMissingBackend: {
+            serviceKey: string;
+            /**
+             * @description zero_traffic = 这段时间有它的样本、请求数没有增加（看到了零流量）；no_samples = 这段时间一个样本都没有（没采到）
+             * @enum {string}
+             */
+            reason: "zero_traffic" | "no_samples";
         };
         /** @description 剩余、允许、已用都按目标窗口的请求算，与查看窗口无关 */
         SLOV2SLOBudget: {
@@ -7104,19 +7136,34 @@ export interface components {
             planOpen: boolean;
             /** @description 实际用量从最早到最晚的读数跨了多少小时 */
             dataHours: number;
-            /** @description 某项资源申请多了、但实际用量真正覆盖的时长（各 Pod 的读数时段并起来，重叠只算一次）不到 params.minUsageHours，没给调低申请的建议；没有这种情况为 null */
+            /** @description 某项资源申请多了、但证明不了实际用量首末之间一直有读数（按整点小时，CPU 与内存各算各的），没给调低申请的建议、只给估算（estimate）， 也不能生成方案；没有这种情况为 null */
             lowerHeld: components["schemas"]["RightsizingHeld"] | null;
         };
         RightsizingHeld: {
             container: string;
             /** @enum {string} */
             resource: "cpu" | "memory";
-            /** @description 实际覆盖了多少小时（一位小数） */
+            /**
+             * @description no_hourly = 这批读数没带按小时的样本情况（Agent 是旧版）；short = 有读数的小时并起来不到 params.minUsageHours； gaps = 从第一个有读数的小时到最近一个整点小时，有读数的小时不到 needPct；replica = 现在的 Pod 里有的没有持续到现在的读数
+             * @enum {string}
+             */
+            reason: "no_hourly" | "short" | "gaps" | "replica";
+            /** @description 有读数的小时数（short：并起来的；gaps：首末之间有读数的）；其余原因为 0 */
             coverageHours: number;
-            /** @description 调低申请至少要多少小时 */
+            /** @description short：调低申请至少要多少小时 */
             needHours: number;
-            /** @description 还差多少小时（一位小数） */
+            /** @description short：还差多少小时 */
             shortHours: number;
+            /** @description gaps：从第一个有读数的小时到最近一个整点小时共多少小时 */
+            spanHours: number;
+            /** @description gaps / replica：中间至少要有读数的小时占比（%） */
+            needPct: number;
+            /** @description replica：现在的 Pod 里有几个没有持续的读数 */
+            uncoveredPods: number;
+            /** @description replica：现在共几个 Pod */
+            pods: number;
+            /** @description 有证明时会给的调低建议：只作估算，不能生成方案 */
+            estimate: components["schemas"]["RightsizingSuggestion"] | null;
         };
         RightsizingRest: {
             fine: number;
@@ -13184,7 +13231,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 没有生成：suggestion_stale = 建议是按旧的情况算的（这一次计算的建议已失效，见 CapacityRightsizing.suggestionsUnavailable； 或集群快照里容器现在的申请 / 上限与建议的原值不同、调低申请时 Pod 数变了），等下一次计算； no_snapshot = 集群现在没有快照，核对不了建议；target_missing = 快照里找不到这个工作负载或建议改的容器 */
+            /** @description 没有生成：suggestion_stale = 建议是按旧的情况算的（这一次计算的建议已失效，见 CapacityRightsizing.suggestionsUnavailable； 或集群快照里容器现在的申请 / 上限与建议的原值不同、调低申请时 Pod 数变了），等下一次计算； no_snapshot = 集群现在没有快照，核对不了建议；target_missing = 快照里找不到这个工作负载或建议改的容器； lower_unproven = 调低申请只有估算（证明不了实际用量首末之间一直有读数，见 RightsizingItem.lowerHeld） */
             409: {
                 headers: {
                     [name: string]: unknown;

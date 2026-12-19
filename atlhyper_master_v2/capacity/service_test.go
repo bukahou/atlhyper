@@ -114,7 +114,10 @@ func TestRefreshAndRead(t *testing.T) {
 		daily.Volumes = append(daily.Volumes, metrics.VolumeDay{Namespace: "data", PVC: "db-data", Day: day, MaxUsedBytes: int64((60 + 2*(7-i)) * (1 << 30) / 100), CapacityBytes: 1 << 30})
 		daily.Nodes = append(daily.Nodes, metrics.NodeMemoryDay{Node: "worker-1", Day: day, MaxPct: 50, TotalBytes: 8 << 30})
 	}
-	agent := &fakeAgent{daily: daily, usage: []metrics.ContainerUsage{use("shop", "catalog-7d9f-aaaaa", "app", 0.15, 300, "2026-11-24T00:00:00Z")}}
+	agent := &fakeAgent{daily: daily, usage: []metrics.ContainerUsage{
+		use("shop", "catalog-7d9f-aaaaa", "app", 0.15, 300, "2026-11-24T00:00:00Z"),
+		use("shop", "catalog-7d9f-bbbbb", "app", 0.15, 300, "2026-11-24T00:00:00Z"), // 现在的两个 Pod 都要有持续的读数才给调低
+	}}
 	catalog := model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "shop", Name: "catalog"}}
 	plans := &fakePlans{plans: []*model.ActionPlan{
 		{ID: "p-cap", Source: model.PlanSourceCapacity, Status: model.PlanSucceeded, Change: catalog},

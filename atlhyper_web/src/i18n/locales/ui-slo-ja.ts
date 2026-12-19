@@ -38,6 +38,18 @@ export const sloJa: typeof sloZh = {
   status: { healthy: "達成", warning: "未達成", critical: "未達成", unknown: "データなし" },
   barsAria: "{host} の直近 7 日間、6 時間ごとの状態",
   barsAria24h: "{host} の直近 24 時間、1 時間ごとの状態",
+  coverage: {
+    observed: "{scope}の値は観測できた {included} 個のバックエンドだけのものです（本来は {expected} 個）。入口全体が正常とは言えません —— {missing}。",
+    partial: "{scope}の値は {included} 個のバックエンドで集計しています（本来は {expected} 個、残りはこの間リクエストなし）—— {missing}。",
+    missing: "{service}：{reason}",
+    reasons: {
+      zero_traffic: "サンプルはあるがリクエストなし",
+      no_samples: "この間サンプルが一つもない（未収集）",
+    },
+    unattributed: "この間、どの入口のルートにも属さないバックエンドが {n} 個リクエストを受けています。",
+    tableMark: "観測 {included}/{expected} 個",
+    scopeTarget: "目標期間（直近 {days} 日）",
+  },
   detail: {
     through: "経由：{services}",
     budget: "エラーバジェット",

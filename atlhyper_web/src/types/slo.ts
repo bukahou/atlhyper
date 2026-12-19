@@ -144,7 +144,15 @@ export interface DomainSLOV2 {
   /** 最近 24 小时每小时一格、最近 7 天每 6 小时一格 */
   bars24h?: SLOBar[];
   bars7d?: SLOBar[];
+  /** 查看窗口的读数纳入了几个后端；不知道时为 null（后端给，见 api.gen 的 SLOV2SLOBackendCoverage） */
+  coverage: SLOBackendCoverage | null;
+  /** 目标窗口的读数纳入了几个后端；不知道时为 null */
+  targetCoverage: SLOBackendCoverage | null;
+  /** 各档燃烧率纳入了几个后端 */
+  burnCoverage: SLOBackendCoverage[];
 }
+
+export type SLOBackendCoverage = import("@/types/api.gen").components["schemas"]["SLOV2SLOBackendCoverage"];
 
 
 // V2 域名列表响应（对应 model.SLODomainsResponseV2）

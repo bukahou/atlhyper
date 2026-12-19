@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
@@ -100,6 +101,9 @@ func isClientErrorStatusClass(class string) bool {
 //  2. 中间层对每条序列求 delta 之和。算法等价于 Prometheus rate() 的
 //     counterCorrection：v[i] >= v[i-1] 取差值，否则视为 counter reset 取 v[i]
 //  3. 最外层丢掉实例维度，按契约维度汇总 —— 调用方不该关心底下有几个副本
+//
+// 增量为 0 的行也交回（不加 HAVING delta > 0）：这段时间有样本、请求数没增加的后端由此与一个样本都没有的后端分开（见 SLOWindowCoverage）。
+// 扫描与聚合不变，多出的行数不超过这段时间里出现过的 {namespace, service, status_class} 组合数
 func buildIngressCountQuery(timeFilter string) string {
 	return fmt.Sprintf(`
 		SELECT ns, svc, class, sum(inst_delta) AS delta
@@ -123,7 +127,6 @@ func buildIngressCountQuery(timeFilter string) string {
 		    GROUP BY inst, ns, svc, class
 		)
 		GROUP BY ns, svc, class
-		HAVING delta > 0
 	`, labelInstance, labelNamespace, labelService, labelStatusClass,
 		labelInstance, labelNamespace, labelService, labelStatusClass,
 		metricIngressRequestTotal, timeFilter)
@@ -289,8 +292,8 @@ func histToLatency(hist *svcHistogram) (p50, p90, p95, p99 float64, buckets []sl
 // ListIngressSLO — 当前窗口
 // ──────────────────────────────────────────────────────────────
 
-// ListIngressSLO 查询 Traefik 入口 SLO
-func (r *sloRepository) ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error) {
+// ListIngressSLO 查询入口 SLO：有请求的后端，与这段时间有样本、请求数没增加的后端（同一次查询）
+func (r *sloRepository) ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, *slo.SLOWindowCoverage, error) {
 	sec := sinceSeconds(since)
 	return r.queryIngressSLO(ctx, fmt.Sprintf(
 		"AND TimeUnix >= now() - INTERVAL %d SECOND", sec), sec)
@@ -300,15 +303,17 @@ func (r *sloRepository) ListIngressSLO(ctx context.Context, since time.Duration)
 // since 表示窗口大小，查询 [now-2*since, now-since) 的数据
 func (r *sloRepository) ListIngressSLOPrevious(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error) {
 	sec := sinceSeconds(since)
-	return r.queryIngressSLO(ctx, fmt.Sprintf(
+	items, _, err := r.queryIngressSLO(ctx, fmt.Sprintf(
 		"AND TimeUnix >= now() - INTERVAL %d SECOND AND TimeUnix < now() - INTERVAL %d SECOND",
 		2*sec, sec), sec)
+	return items, err
 }
 
 // queryIngressSLO 通用 Ingress SLO 查询（当前窗口 / 上一周期共用）
 // timeFilter: 时间范围条件（不含 WHERE 前缀）
 // windowSec: 窗口秒数（用于 RPS 计算）
-func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, windowSec int64) ([]slo.IngressSLO, error) {
+// 返回有请求的后端，与这段时间有样本、请求数没增加的后端（coverage）
+func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, windowSec int64) ([]slo.IngressSLO, *slo.SLOWindowCoverage, error) {
 	skips := newScanSkips("queryIngressSLO")
 	defer skips.report()
 	// ── 请求计数：按 {svc, code, method} 三维分组 ──
@@ -324,7 +329,7 @@ func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, 
 
 	rows, err := r.client.Query(ctx, countQuery)
 	if err != nil {
-		return nil, fmt.Errorf("query ingress counts: %w", err)
+		return nil, nil, fmt.Errorf("query ingress counts: %w", err)
 	}
 	defer rows.Close()
 
@@ -335,6 +340,7 @@ func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, 
 		methods     map[string]int64
 	}
 	svcMap := make(map[string]*svcData)
+	sampled := make(map[string]bool) // 这段时间有样本的后端（含请求数没增加的）
 
 	for rows.Next() {
 		var ns, svc, class string
@@ -347,14 +353,15 @@ func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, 
 		if svcKey == "" {
 			continue
 		}
+		sampled[svcKey] = true
+		cnt := int64(delta)
+		if cnt <= 0 {
+			continue
+		}
 		d, ok := svcMap[svcKey]
 		if !ok {
 			d = &svcData{codes: make(map[string]int64), methods: make(map[string]int64)}
 			svcMap[svcKey] = d
-		}
-		cnt := int64(delta)
-		if cnt <= 0 {
-			continue
 		}
 		d.totalReqs += cnt
 		// 契约用 status_class（"2"/"4"/"5"…）而非精确码：各 ingress 实现
@@ -429,7 +436,19 @@ func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, 
 	if result == nil {
 		result = []slo.IngressSLO{}
 	}
-	return result, nil
+	return result, idleCoverage(sampled, svcMap), nil
+}
+
+// idleCoverage 有样本、但这段时间请求数没增加的后端（不在 Current 里的那些）
+func idleCoverage[V any](sampled map[string]bool, withRequests map[string]V) *slo.SLOWindowCoverage {
+	idle := []string{}
+	for key := range sampled {
+		if _, ok := withRequests[key]; !ok {
+			idle = append(idle, key)
+		}
+	}
+	slices.Sort(idle)
+	return &slo.SLOWindowCoverage{IdleBackends: idle}
 }
 
 // ──────────────────────────────────────────────────────────────

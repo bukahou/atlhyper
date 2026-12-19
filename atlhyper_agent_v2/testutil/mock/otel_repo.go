@@ -221,16 +221,26 @@ func (m *MetricsQueryRepository) GetNodeDiskFullestHistory(ctx context.Context, 
 
 // SLOQueryRepository mock
 type SLOQueryRepository struct {
-	ListIngressSLOFn         func(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
+	ListIngressSLOFn func(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
+	// IngressCoverageFn ListIngressSLO 同时交回的样本情况；不设时为没有请求数没增加的后端
+	IngressCoverageFn        func(since time.Duration) *slo.SLOWindowCoverage
 	ListIngressSLOPreviousFn func(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
 	GetIngressSLOHistoryFn   func(ctx context.Context, since, bucket time.Duration) ([]slo.SLOHistoryPoint, error)
 }
 
-func (m *SLOQueryRepository) ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error) {
+func (m *SLOQueryRepository) ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, *slo.SLOWindowCoverage, error) {
 	if m.ListIngressSLOFn != nil {
-		return m.ListIngressSLOFn(ctx, since)
+		items, err := m.ListIngressSLOFn(ctx, since)
+		return items, m.coverage(since), err
 	}
-	return []slo.IngressSLO{}, nil
+	return []slo.IngressSLO{}, m.coverage(since), nil
+}
+
+func (m *SLOQueryRepository) coverage(since time.Duration) *slo.SLOWindowCoverage {
+	if m.IngressCoverageFn != nil {
+		return m.IngressCoverageFn(since)
+	}
+	return &slo.SLOWindowCoverage{IdleBackends: []string{}}
 }
 
 func (m *SLOQueryRepository) ListIngressSLOPrevious(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error) {

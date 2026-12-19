@@ -60,6 +60,8 @@ var (
 	ErrCapacityNoSnapshot = errors.New("这个集群现在没有快照，核对不了建议")
 	// ErrCapacityTargetMissing 快照里找不到建议改的工作负载或容器
 	ErrCapacityTargetMissing = errors.New("集群里找不到建议改的工作负载或容器")
+	// ErrCapacityLowerUnproven 调低申请只有估算：证明不了实际用量首末之间一直有读数（见 RightsizingItem.LowerHeld）
+	ErrCapacityLowerUnproven = errors.New("证明不了实际用量中间一直有读数，调低申请只给估算、不生成方案")
 )
 
 // 建议暂不可用的原因（RightsizingUnavailable.Code）：缓存的建议失效时先不给（调高、调低都不给），下一次计算后恢复
@@ -305,18 +307,35 @@ type RightsizingItem struct {
 	// PlanOpen 这一项已有从容量页生成、还没结束的方案（看不到方案的人一律 false）
 	PlanOpen  bool    `json:"planOpen"`
 	DataHours float64 `json:"dataHours"` // 实际用量从最早到最晚的读数跨了多少小时
-	// LowerHeld 某项资源申请多了、但实际用量真正覆盖的时长不到 CapacityParams.MinUsageHours，没给调低申请的建议；没有这种情况为 null。
-	// 覆盖按各 Pod 自己从第一个到最后一个读数的时段并起来算（副本重叠的时段只算一次），不是整个窗口里最早到最晚的跨度
+	// LowerHeld 某项资源申请多了、但证明不了实际用量首末之间一直有读数，没给调低申请的建议（只给估算）；没有这种情况为 null。
+	// 原因与数见 RightsizingHeld；按整点小时算，CPU 与内存各算各的
 	LowerHeld *RightsizingHeld `json:"lowerHeld"`
 }
 
-// RightsizingHeld 没给调低申请的建议：哪个容器的哪项资源、覆盖了多少小时、要多少、还差多少
+// 证明不了、没给调低申请的原因（RightsizingHeld.Reason）
+const (
+	RightsizingHeldNoHourly = "no_hourly" // 这批读数没带按小时的样本情况（Agent 是旧版）
+	RightsizingHeldShort    = "short"     // 有读数的小时并起来不到 MinUsageHours
+	RightsizingHeldGaps     = "gaps"      // 从第一个有读数的小时到最近一个整点小时，有读数的不到 NeedPct
+	RightsizingHeldReplica  = "replica"   // 现在的 Pod 里有的没有持续到现在的读数
+)
+
+// RightsizingHeld 没给调低申请的建议：哪个容器的哪项资源、为什么（Reason）、相应的数，与有证明时会给的估算
 type RightsizingHeld struct {
-	Container     string  `json:"container"`
-	Resource      string  `json:"resource"`
+	Container string `json:"container"`
+	Resource  string `json:"resource"`
+	Reason    string `json:"reason"`
+	// CoverageHours 有读数的小时数（short：并起来的；gaps：首末之间有读数的）；其余原因为 0
 	CoverageHours float64 `json:"coverageHours"`
-	NeedHours     float64 `json:"needHours"`
-	ShortHours    float64 `json:"shortHours"`
+	NeedHours     float64 `json:"needHours"`  // short：至少要多少小时
+	ShortHours    float64 `json:"shortHours"` // short：还差多少小时
+	SpanHours     float64 `json:"spanHours"`  // gaps：从第一个有读数的小时到最近一个整点小时共多少小时
+	NeedPct       float64 `json:"needPct"`    // gaps / replica：中间至少要有读数的小时占比（%）
+	// UncoveredPods / Pods replica：现在的 Pod 里有几个没有持续的读数、现在共几个 Pod
+	UncoveredPods int `json:"uncoveredPods"`
+	Pods          int `json:"pods"`
+	// Estimate 有证明时会给的调低建议：只作估算，不能生成方案
+	Estimate *RightsizingSuggestion `json:"estimate"`
 }
 
 // RightsizingRest 列表之外的工作负载

@@ -188,3 +188,23 @@ func TestForecasts_OverRequestedKeptWhenSuggestionsStale(t *testing.T) {
 		t.Errorf("失效后合计照旧：%+v %v", stale.Summary.OverRequested, err)
 	}
 }
+
+// 调低申请只有估算（这里是旧版 Agent 的读数、没带按小时的样本情况）：生成方案被拒、原因是 ErrCapacityLowerUnproven，提案器收不到
+func TestProposePlan_LowerUnprovenNotForwarded(t *testing.T) {
+	a := use("shop", "catalog-7d9f-aaaaa", "app", .15, 300, "2026-11-24T00:00:00Z")
+	a.Sampled = nil
+	b := a
+	b.Pod = "catalog-7d9f-bbbbb"
+	plans := &fakePlans{}
+	s, _ := newTestService(&fakeAgent{daily: &metrics.CapacityDaily{}, usage: []metrics.ContainerUsage{a, b}}, plans)
+	if err := s.Refresh(context.Background(), "c1"); err != nil {
+		t.Fatal(err)
+	}
+	rs, err := s.Rightsizing(context.Background(), "c1")
+	if err != nil || len(rs.Items) != 1 || rs.Items[0].Suggestion != nil || rs.Items[0].LowerHeld == nil || rs.Items[0].Planable {
+		t.Fatalf("只有估算：%+v %v", rs, err)
+	}
+	if _, err := s.ProposePlan(context.Background(), "c1", catalogWorkload, "alice"); !errors.Is(err, model.ErrCapacityLowerUnproven) || plans.got != nil {
+		t.Fatalf("生成方案：%v，提案器收到 %+v", err, plans.got)
+	}
+}
