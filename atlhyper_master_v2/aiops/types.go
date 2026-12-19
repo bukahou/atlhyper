@@ -38,6 +38,10 @@ type GraphEdge struct {
 // CallsIdleAfter 服务之间的调用多久没见到算「最近没调用」（与依赖图管理器保留调用关系的查询窗口是同一个数）
 const CallsIdleAfter = 1 * time.Hour
 
+// InUse 这条边算不算在用：最近没调用的 calls 边（Idle）不算。风险传播、按依赖路径归组、被连带对象、因果树、
+// 链路追踪都只走在用的边（图的邻接表也只收在用的边，见 RebuildIndex）
+func (e *GraphEdge) InUse() bool { return !e.Idle }
+
 // DependencyGraph 依赖图
 type DependencyGraph struct {
 	ClusterID string                `json:"clusterId"`
@@ -86,22 +90,25 @@ func (g *DependencyGraph) AddEdge(from, to, typ string, weight float64) {
 	})
 }
 
-// RebuildIndex 重建邻接表索引
+// RebuildIndex 重建邻接表索引：只收在用的边（GraphEdge.InUse）；边的 Idle 变了要重建
 func (g *DependencyGraph) RebuildIndex() {
 	g.adjacency = make(map[string][]string)
 	g.reverse = make(map[string][]string)
 	for _, edge := range g.Edges {
+		if !edge.InUse() {
+			continue
+		}
 		g.adjacency[edge.From] = append(g.adjacency[edge.From], edge.To)
 		g.reverse[edge.To] = append(g.reverse[edge.To], edge.From)
 	}
 }
 
-// Adjacency 返回正向邻接表（供 risk propagation 使用）
+// Adjacency 正向邻接表（只有在用的边）：按依赖路径归组、因果树、链路追踪用
 func (g *DependencyGraph) Adjacency() map[string][]string {
 	return g.adjacency
 }
 
-// Reverse 返回反向邻接表（供 risk propagation 使用）
+// Reverse 反向邻接表（只有在用的边）
 func (g *DependencyGraph) Reverse() map[string][]string {
 	return g.reverse
 }

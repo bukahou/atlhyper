@@ -94,6 +94,9 @@ func Find(graph *aiops.DependencyGraph, groups []Group, owned []string, ev Evide
 	}
 	rev := map[string][]revEdge{}
 	for _, e := range graph.Edges {
+		if !e.InUse() {
+			continue // 最近没调用的边不把调用方算成被连带
+		}
 		rev[e.To] = append(rev[e.To], revEdge{from: e.From, typ: e.Type})
 	}
 	for k := range rev {

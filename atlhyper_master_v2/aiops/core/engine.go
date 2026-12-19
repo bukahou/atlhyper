@@ -379,10 +379,12 @@ func (e *engine) buildCausalTree(clusterID, entityKey string) []*aiops.CausalTre
 	}
 	e.anomalyMu.RUnlock()
 
-	// 获取边类型索引：from|to → edgeType
+	// 获取边类型索引：from|to → edgeType（只取在用的边，与下面的邻接表一致）
 	edgeTypeIndex := make(map[string]string)
 	for _, edge := range graph.Edges {
-		edgeTypeIndex[edge.From+"|"+edge.To] = edge.Type
+		if edge.InUse() {
+			edgeTypeIndex[edge.From+"|"+edge.To] = edge.Type
+		}
 	}
 
 	entityRiskMap := e.scorer.GetEntityRiskMap(clusterID)

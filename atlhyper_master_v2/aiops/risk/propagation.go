@@ -30,7 +30,7 @@ func Propagate(
 	edgeByFrom := make(map[string][]*aiops.GraphEdge)
 	adjacency := make(map[string][]string)
 	for _, edge := range graph.Edges {
-		if edge.Idle {
+		if !edge.InUse() {
 			continue
 		}
 		edgeByFrom[edge.From] = append(edgeByFrom[edge.From], edge)

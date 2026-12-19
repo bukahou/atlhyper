@@ -9047,7 +9047,7 @@ export interface components {
             edges: {
                 /** @description 从入口一路调到某起进行中事件的源头的那几条线（出事的那条路径） */
                 onIncidentPath: boolean;
-                /** @description 两端都是服务、AIOps 依赖图里这条调用最近没调用（超过 idleAfterSeconds 没见到，不再沿它传风险）；时间窗长于它时才会出现 */
+                /** @description 两端都是服务、AIOps 依赖图里这条调用最近没调用（超过 idleAfterSeconds 没见到，不再沿它传风险、按依赖路径归组、算被连带对象，也不进因果树与链路追踪）；时间窗长于它时才会出现 */
                 idle: boolean;
                 source: string;
                 target: string;

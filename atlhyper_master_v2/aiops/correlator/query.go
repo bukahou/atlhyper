@@ -154,8 +154,9 @@ func (c *Correlator) Update(clusterID string, newGraph *aiops.DependencyGraph) {
 		}
 	}
 
+	// 注入了边、或有边标了最近没调用，邻接表都要按在用的边重建（构建时建的那份里还有这些边）
+	newGraph.RebuildIndex()
 	if injected > 0 {
-		newGraph.RebuildIndex()
 		corrLog.Debug("注入缓存 calls 边", "cluster", clusterID, "injected", injected, "cacheSize", len(cache))
 	}
 
@@ -206,9 +207,12 @@ func (c *Correlator) Trace(clusterID, fromKey, direction string, maxDepth int) *
 	}
 	queue := []bfsItem{{fromKey, 0}}
 
-	// 预建边索引，避免 O(N) 遍历
+	// 预建边索引，避免 O(N) 遍历；最近没调用的边不走（与邻接表一致）
 	edgeIndex := make(map[string][]*aiops.GraphEdge)
 	for _, edge := range graph.Edges {
+		if !edge.InUse() {
+			continue
+		}
 		if direction == "downstream" {
 			edgeIndex[edge.From] = append(edgeIndex[edge.From], edge)
 		} else {

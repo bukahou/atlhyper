@@ -27,7 +27,7 @@ func markIdleCalls(m *model.ServiceMapView, snap *cluster.ClusterSnapshot, graph
 			continue
 		}
 		endpoints[e.From], endpoints[e.To] = true, true
-		if e.Idle {
+		if !e.InUse() {
 			idle[[2]string{e.From, e.To}] = true
 		}
 	}
