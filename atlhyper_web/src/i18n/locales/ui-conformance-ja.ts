@@ -43,6 +43,7 @@ export const conformanceJa: typeof conformanceZh = {
     status_only: "エラー状態のみ",
     type_mismatch: "型が不一致",
   },
+  sep: "、",
   wanted: "規約の名前：{names}",
   source: { app: "アプリ自身が送信", collector: "イメージタグと同じ（コレクタがイメージから補完）" },
   affects: {

@@ -154,6 +154,7 @@ export const incidentsJa: typeof incidentsZh = {
     historyLegacy: "改版前の文章の結論",
   },
   plans: {
+    noteSep: " ",
     title: "次の一手",
     titleDone: "実施したこと",
     hintDone: "このインシデントで実行したプランと結果",

@@ -142,7 +142,7 @@ function ConformanceBody({ view: v }: { view: ConformanceView }) {
       ),
       affects: (
         <span className="stack">
-          {it.affects.length > 0 && <span>{it.affects.map((a) => label(c.affects, a)).join("、")}</span>}
+          {it.affects.length > 0 && <span>{it.affects.map((a) => label(c.affects, a)).join(c.sep)}</span>}
           {it.notes.map((n, i) => (
             <NoteLine key={`${n.code}-${i}`} note={n} />
           ))}

@@ -163,6 +163,8 @@ export const incidentsZh = {
     historyLegacy: "改版前的文字结论",
   },
   plans: {
+    /** 方案下面那行几句话之间的分隔 */
+    noteSep: " ",
     title: "下一步",
     titleDone: "做了什么",
     hintDone: "这起事件里执行过的方案和结果",

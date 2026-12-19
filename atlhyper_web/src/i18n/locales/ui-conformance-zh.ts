@@ -48,6 +48,8 @@ export const conformanceZh = {
     type_mismatch: "类型不符",
   } satisfies Table<Schemas["ConformanceState"]> as Table<Schemas["ConformanceState"]>,
   wanted: "约定的名字：{names}",
+  /** 几个名字连成一串的分隔符 */
+  sep: "、",
   source: { app: "应用自己报的", collector: "与镜像标签相同（采集器从镜像补的）" } satisfies Table<NonNullable<Schemas["ConformanceItem"]["source"]>> as Table<NonNullable<Schemas["ConformanceItem"]["source"]>>,
   affects: {
     per_service: "一切按服务的功能",

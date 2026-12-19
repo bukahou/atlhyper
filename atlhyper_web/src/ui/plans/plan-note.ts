@@ -61,5 +61,5 @@ export function planNote(p: ActionPlan, s: (typeof incidentsZh)["plans"], now: D
   const code = p.steps.length > 0 ? p.steps[p.steps.length - 1].code : "";
   const note = (code && s.codes[code]) || "";
   const confirmed = (p.confirmedBy && s.confirmedBy[p.confirmedBy]) || "";
-  return [note, confirmed].filter(Boolean).join(" ");
+  return [note, confirmed].filter(Boolean).join(s.noteSep);
 }

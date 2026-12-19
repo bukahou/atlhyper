@@ -840,6 +840,8 @@ export const uiZh = {
     tooMany: "最多 {max} 个",
     // 环境：这个服务有几个环境时才出现；不选 = 各环境都算（与以前一样）
     envLabel: "环境",
+    /** 每一行环境下拉的无障碍名：{label} 是 envLabel、{service} 是这一行的服务 */
+    envAria: "{label}：{service}",
     envAny: "各环境都算",
     envHint: "这个服务有几个环境：选一个只对它；不选 = 各环境都算",
     serviceWithEnv: "{ref}（{env}）",

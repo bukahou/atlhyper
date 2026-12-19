@@ -75,8 +75,8 @@ function ConformanceTable({ view }: { view: ConformanceListView }) {
       ),
       env: r.environment ? <Tag line>{r.environment}</Tag> : <span className="mut2">{t.ui.services.env.unlabeled}</span>,
       summary: <span>{fill(c.summary, { present: r.summary.present, legacy: r.summary.legacy, missing: r.summary.missing, na: r.summary.notApplicable })}</span>,
-      missing: r.missing.length > 0 ? <span>{r.missing.map(keyLabel).join("、")}</span> : <span className="mut2">{c.list.none}</span>,
-      legacy: r.legacy.length > 0 ? <span>{r.legacy.map(keyLabel).join("、")}</span> : <span className="mut2">{c.list.none}</span>,
+      missing: r.missing.length > 0 ? <span>{r.missing.map(keyLabel).join(c.sep)}</span> : <span className="mut2">{c.list.none}</span>,
+      legacy: r.legacy.length > 0 ? <span>{r.legacy.map(keyLabel).join(c.sep)}</span> : <span className="mut2">{c.list.none}</span>,
       unrecognized: <span className="num">{r.unrecognized}</span>,
     },
   }));
