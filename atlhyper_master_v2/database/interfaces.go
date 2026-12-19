@@ -69,7 +69,9 @@ type DB struct {
 	GitHubInstall GitHubInstallationRepository
 	RepoConfig    RepoConfigRepository
 	RepoServices  RepoServiceRepository
-	ChangeEvents  ChangeEventRepository // 接口定义见 interfaces_change.go
+	// CodeLocate 镜像标注的缓存与工作负载的版本历史（接口定义见 interfaces_code_locate.go）
+	CodeLocate   CodeLocateRepository
+	ChangeEvents ChangeEventRepository // 接口定义见 interfaces_change.go
 	// NodeBoots 节点上次见到的开机编号与内核版本（接口定义见 interfaces_node_boot.go）
 	NodeBoots NodeBootRepository
 
@@ -471,6 +473,7 @@ type Dialect interface {
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect
 	RepoService() RepoServiceDialect
+	CodeLocate() CodeLocateDialect
 	ChangeEvent() ChangeEventDialect
 	Migrate(db *sql.DB) error
 	// SchemaVersion 已执行到的表结构迁移编号
