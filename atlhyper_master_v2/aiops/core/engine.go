@@ -43,6 +43,7 @@ type engine struct {
 	legacyServices legacyServiceSubjects
 	scorer         *risk.Scorer
 	sm             *statemachine.StateMachine
+	condClearing   aiops.ClearingSource // 可选：条件与自带检测开的事件的回落进度（SetConditionClearing）
 	incidentStore  *incident.Store
 	graphRepo      database.AIOpsGraphRepository
 	graphSaver     *graphSnapshotSaver // Start 时创建
@@ -463,7 +464,7 @@ func (e *engine) buildCausalTree(clusterID, entityKey string) []*aiops.CausalTre
 func (e *engine) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
 	list, total, err := e.incidentStore.GetIncidents(ctx, opts)
 	if err == nil {
-		withClearing(e.sm, list, time.Now())
+		withClearing(e.clearing(), list, time.Now())
 		withEvidenceGaps(e.sm, list)
 	}
 	return list, total, err
@@ -474,12 +475,9 @@ func (e *engine) OpenIncidents(ctx context.Context) ([]*aiops.Incident, error) {
 	return e.incidentStore.OpenIncidents(ctx)
 }
 
-// IncidentClearingSince 见 aiops.Engine：与事件页同一个判断（状态机的 ClearingOf）
+// IncidentClearingSince 见 aiops.Engine：与事件页同一个判断（clearing）
 func (e *engine) IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool) {
-	if e.sm == nil {
-		return time.Time{}, false
-	}
-	since, _, ok := e.sm.ClearingOf(clusterID, subjectKey, incidentID)
+	since, _, ok := e.clearing().ClearingOf(clusterID, subjectKey, incidentID)
 	return since, ok
 }
 
@@ -492,7 +490,7 @@ func (e *engine) IncidentRecoveryStartedAt(ctx context.Context, incidentID strin
 func (e *engine) GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail {
 	detail := e.incidentStore.GetIncident(ctx, incidentID)
 	if detail != nil {
-		withClearing(e.sm, []*aiops.Incident{&detail.Incident}, time.Now())
+		withClearing(e.clearing(), []*aiops.Incident{&detail.Incident}, time.Now())
 		withEvidenceGaps(e.sm, []*aiops.Incident{&detail.Incident})
 	}
 	return detail

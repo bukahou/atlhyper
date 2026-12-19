@@ -195,6 +195,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     same_trigger: "这次{trigger}没有再自动调查：同一种触发 {after}内刚自动调查过（上次在 {time}）",
     linked: "这一起按依赖路径归到了源头下，没有另外自动调查：调查与复盘见源头那一起",
     weak_signal: "这一起开立时没有自动调查：只有一个弱信号（低流量服务的一次失败这一类），升级时再自动查；可以手动调查",
+    quick_recovery: "没有自动做深度分析：开立后等了 {wait}，那时风险已回落、累计异常 {active}，不到 {limit}（很快自己恢复）；摘要照常，可以手动深入调查",
   },
   timelineSkipTriggers: { incident_created: "开立", state_escalated: "升级", severity_raised: "严重度升档" },
   budgetSkipPeriods: { daily: "每天", monthly: "每月" },

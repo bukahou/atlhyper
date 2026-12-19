@@ -16,6 +16,7 @@ import { followedByText } from "@/lib/incident/neighbors";
 import { severityCapText } from "@/lib/incident/severity-cap";
 import { groupedSkipText } from "@/lib/incident/cogroup";
 import { budgetSkipText } from "@/lib/incident/budget-skip";
+import { quickRecoverySkipText } from "@/lib/incident/quick-recovery-skip";
 import { failedTimelineText } from "@/ui/incidents/investigation-failure";
 import { aiCodeMessage } from "@/lib/ai-error";
 import { UiLink } from "@/ui/primitives/basic";
@@ -67,6 +68,8 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                     ? followedByText(x.followedBy, d, t.ui.incidents.duration)
                     : x.kind === "investigation_skipped" && x.skip?.reason === "grouped"
                     ? groupedSkipText(x.skip, d)
+                    : x.kind === "investigation_skipped" && x.skip?.reason === "quick_recovery"
+                    ? quickRecoverySkipText(x.skip, d, t.ui.incidents.duration)
                     : x.kind === "investigation_skipped" && x.skip?.reason === "budget" && x.skip.budget
                     ? budgetSkipText(x.skip.budget, d, t.ui.ai.roles, (iso) => shortDateTime(iso, now))
                     : x.kind === "investigation_skipped" && x.skip

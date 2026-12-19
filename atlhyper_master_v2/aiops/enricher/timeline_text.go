@@ -71,6 +71,10 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipWeakSignal {
 			return "开立时只有一个弱信号（低流量服务的一次失败这一类），开立时没有自动调查；升级时照常自动调查"
 		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipQuickRecovery {
+			return fmt.Sprintf("开立后等了 %s，那时风险已回落、累计异常 %s，不到 %s（很快自己恢复），没有自动做深度分析（摘要照常）",
+				formatDuration(int64(it.Skip.WaitSeconds)), formatDuration(it.Skip.ActiveSeconds), formatDuration(int64(it.Skip.LimitSeconds)))
+		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipTestTool {
 			return "按设置这一起不自动调查（可以手动调查）"
 		}

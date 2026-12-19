@@ -43,6 +43,12 @@ type backgroundTrigger struct {
 	skipNoted    map[skipNoteKey]time.Time
 	// opened 排上了的开立（按事件）：同一步紧接着的升级不再另排（见 submitTransition）
 	opened map[string]triggerEvent
+	// pendingDue 排着、还没到点的自动深度分析（按事件，见 analysis_hold.go）
+	pendingDue map[string]bool
+
+	// analysisHold 自动深度分析从开立起先等多久（0 = 不等）；scheduleDue 到点交回队列（nil = time.AfterFunc，测试换成手动到点）
+	analysisHold time.Duration
+	scheduleDue  func(wait time.Duration, evt triggerEvent)
 
 	// now 去重用的时钟；nil = time.Now（测试换成模拟的时钟）
 	now func() time.Time
@@ -119,6 +125,8 @@ type triggerEvent struct {
 	WeakOpening bool
 	// At 这次变化的时刻（开立即升级的两次变化时刻相同，见 submitTransition）；不从事件变化来的为零
 	At time.Time
+	// due 不为 nil：到点的那次自动深度分析（analysis_hold.go），前面的判断在排的时候已经做过
+	due *dueAnalysis
 }
 
 // newBackgroundTrigger 创建后台触发器
@@ -129,11 +137,12 @@ func newBackgroundTrigger(enricher *Enricher, budgetRepo db.AIRoleBudgetReposito
 	// 后台触发的生命周期挂在 Enricher 的下面：Enricher 停止时一起取消
 	ctx, cancel := context.WithCancel(enricher.lifetime())
 	bt := &backgroundTrigger{
-		enricher: enricher,
-		location: location,
-		queue:    make(chan triggerEvent, 64),
-		ctx:      ctx,
-		cancel:   cancel,
+		enricher:     enricher,
+		location:     location,
+		queue:        make(chan triggerEvent, 64),
+		ctx:          ctx,
+		cancel:       cancel,
+		analysisHold: autoAnalysisHold,
 	}
 	if budgetRepo != nil {
 		bt.budgets = budget.NewLedger(budgetRepo)
@@ -238,6 +247,10 @@ func (bt *backgroundTrigger) recordTestToolSkip(evt triggerEvent) {
 
 // process 处理单个触发事件
 func (bt *backgroundTrigger) process(evt triggerEvent) {
+	if evt.due != nil {
+		bt.runDueAnalysis(evt)
+		return
+	}
 	// 严重度升档：只有开立时没到、这一次第一次够到深度分析的自动门槛才算一次触发（不是的不留痕：本来就不该查）
 	if evt.Trigger == TriggerSeverityRaised && !bt.firstReachesAnalysis(evt) {
 		return
@@ -304,15 +317,16 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	// 按对象的每天上限按它计数，见 autoRunsOf）。摘要不能做：深度分析直接记成这次的触发
 	// 真的去调了模型（摘要排上了，或深度分析开始了）才占这种触发的去重窗口
 	// 严重度升档的触发只补深度分析（摘要在开立 / 升级时已按后台分析的门槛做过或挡过）
+	// 深度分析从开立起先等一小段（analysis_hold.go）：排到点的，到点带出时才占去重窗口
 	if evt.Trigger != TriggerSeverityRaised && bt.summaryAllowed(evt) {
 		run, queued := bt.enqueueSummary(evt)
-		started := bt.maybeTriggerAnalysisReq(evt, AnalysisRequest{IncidentID: evt.IncidentID, Trigger: TriggerAutoEscalation, alongside: run})
+		started := bt.autoAnalysis(evt, AnalysisRequest{IncidentID: evt.IncidentID, Trigger: TriggerAutoEscalation, alongside: run}, !queued)
 		if queued || started {
 			bt.markRan(evt, now)
 		}
 		return
 	}
-	if bt.maybeTriggerAnalysisAs(evt, evt.Trigger) {
+	if bt.autoAnalysis(evt, AnalysisRequest{IncidentID: evt.IncidentID, Trigger: evt.Trigger}, true) {
 		bt.markRan(evt, now)
 	}
 }
@@ -530,6 +544,11 @@ func (bt *backgroundTrigger) maybeTriggerAnalysisReq(evt triggerEvent, req Analy
 
 	// 能不能调（额度、备用提供商）：与人点的调查同一处判断
 	if !bt.enricher.autoCallable(bt.lifetime(), evt.IncidentID, ai.RoleAnalysis) {
+		return false
+	}
+
+	// 先等了一小段的：到点时风险已回落、很快自己恢复的不带出（analysis_hold.go）
+	if bt.quickRecoveredAtDue(evt, req.heldDetail) {
 		return false
 	}
 

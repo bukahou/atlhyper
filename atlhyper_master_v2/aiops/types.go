@@ -1019,6 +1019,9 @@ const (
 	InvestigationSkipLinked = "linked"
 	// InvestigationSkipWeakSignal 开立时只有一个弱信号（低流量服务的一次失败这一类）：开立时不自动调查，升级时照常查（人可以手动调查）
 	InvestigationSkipWeakSignal = "weak_signal"
+	// InvestigationSkipQuickRecovery 自动深度分析先等了 WaitSeconds，到时风险已回落、累计异常 ActiveSeconds 不到 LimitSeconds
+	// （很快自己恢复）：没有自动做深度分析（摘要照常；人可以手动深入调查）
+	InvestigationSkipQuickRecovery = "quick_recovery"
 )
 
 // InvestigationSkip 复发时没有重新自动调查那一条：为什么、上次自动调查在几点、当时的间隔与上限（结构化，读回时不解析文字）
@@ -1042,6 +1045,10 @@ type InvestigationSkip struct {
 	Trigger string `json:"trigger,omitempty"`
 	// RootIncidentID reason = linked：归到的源头（调查与复盘在它那里）
 	RootIncidentID string `json:"rootIncidentId,omitempty"`
+	// WaitSeconds / LimitSeconds / ActiveSeconds reason = quick_recovery：开立后等了多久、累计异常不到多少算很快、到时的累计异常（秒）
+	WaitSeconds   int   `json:"waitSeconds,omitempty"`
+	LimitSeconds  int   `json:"limitSeconds,omitempty"`
+	ActiveSeconds int64 `json:"activeSeconds,omitempty"`
 }
 
 // InvestigationScopeSubject 每天上限按同一个对象、同一条检测算（跨事件）

@@ -17,7 +17,9 @@ import (
 // incidentSet 按事件号给详情的假引擎
 type incidentSet map[string]*aiops.IncidentDetail
 
-func (s incidentSet) GetIncidentDetail(_ context.Context, id string) *aiops.IncidentDetail { return s[id] }
+func (s incidentSet) GetIncidentDetail(_ context.Context, id string) *aiops.IncidentDetail {
+	return s[id]
+}
 
 // releaseGroup 一次 7 个服务的发布：代表 rel-0（最早开立）与 6 个组员，严重度都是 high、累计异常 15 分钟（不是很快恢复）；
 // 另有一起不在组里的 solo。库里也建好这几起（恢复观察中），用来数「等复盘」

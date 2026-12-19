@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
+	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -54,7 +55,7 @@ func (s *Service) onRecovered(t aiops.IncidentTransition) {
 	if row.Status != model.PostmortemNone {
 		return
 	}
-	if quickSelfRecovered(d, t) {
+	if incident.QuickSelfRecovered(d, t.SubjectGone) {
 		s.markAutoSkipped(ctx, row, model.PostmortemSkipShortSelfRecovered)
 		return
 	}
@@ -184,21 +185,6 @@ func (s *Service) draft(incidentID, before string, by *toolbase.Actor) error {
 // touchedBy 复盘记录里人能改动的部分（状态与正文）；起草前后不一样就是这期间被人改过
 func touchedBy(row *database.IncidentPostmortem) string {
 	return row.Status + "\x00" + row.SectionsJSON + "\x00" + row.ItemsJSON
-}
-
-// quickSelfRecovered 很快自己恢复的：累计异常不到 model.PostmortemQuickRecoverySeconds（时长不知道的不算）、时间线里没有人认领或转交过、
-// 没有批准或执行过方案、不是因为对象被删而进入恢复观察的
-func quickSelfRecovered(d *aiops.IncidentDetail, t aiops.IncidentTransition) bool {
-	if t.SubjectGone || d.EndUnknown || d.ActiveSeconds <= 0 || d.ActiveSeconds >= model.PostmortemQuickRecoverySeconds {
-		return false
-	}
-	for _, row := range d.Timeline {
-		switch row.EventType {
-		case aiops.TimelineClaimed, aiops.TimelineHandedOff, aiops.TimelinePlanApproved, aiops.TimelinePlanExecuted:
-			return false
-		}
-	}
-	return true
 }
 
 // coveredByRepresentative 同一组里不是代表的这一起，复盘在代表那一起：组的种类都算（同一时刻、副本、节点、同一次发布），

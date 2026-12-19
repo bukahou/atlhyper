@@ -32,6 +32,8 @@ type AnalysisRequest struct {
 	Note string
 	// alongside 自动调查里与它并行的那次摘要（没有为 nil）：落库（报告或没查完）那一刻摘要已确定没做成，就记成这次开立 / 升级的触发
 	alongside *summaryRun
+	// heldDetail 先等了一小段、到点读的事件详情（没等的为 nil）：最后判断是不是很快自己恢复（analysis_hold.go）
+	heldDetail *aiops.IncidentDetail
 }
 
 // recountAnalysisAsAuto 摘要在深度分析落库之后才没做成：那份深度分析（auto_escalation）改记成这次开立 / 升级的触发，

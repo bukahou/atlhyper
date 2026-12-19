@@ -195,6 +195,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     same_trigger: "今回の{trigger}では自動調査していません：同じ種類のきっかけで {after}以内に自動調査したばかりです（前回は {time}）",
     linked: "このインシデントは依存経路で発生源の配下にまとめられたため、別に自動調査していません：調査と振り返りは発生源のインシデントを見てください",
     weak_signal: "起票時には自動調査していません：弱いシグナルが 1 つだけ（低トラフィックのサービスで 1 回失敗した類）のため。エスカレートしたら自動調査します。手動で調査できます",
+    quick_recovery: "深掘り分析は自動では行いませんでした：起票後 {wait}待った時点でリスクが下がっており、異常の累計 {active}が {limit}未満（すぐに自然回復）のため。要約は通常どおりで、手動で深掘り調査できます",
   },
   timelineSkipTriggers: { incident_created: "起票", state_escalated: "昇格", severity_raised: "重大度の引き上げ" },
   budgetSkipPeriods: { daily: "1 日", monthly: "1 か月" },
