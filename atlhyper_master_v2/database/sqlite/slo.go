@@ -70,11 +70,10 @@ func (d *sloDialect) ScanTarget(rows *sql.Rows) (*database.SLOTarget, error) {
 func (d *sloDialect) UpsertRouteMapping(m *database.SLORouteMapping) (string, []any) {
 	query := `INSERT INTO slo_route_mapping (cluster_id, domain, path_prefix, ingress_name, namespace, tls, service_key, service_name, service_port, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(cluster_id, domain, path_prefix) DO UPDATE SET
+		ON CONFLICT(cluster_id, domain, path_prefix, service_key) DO UPDATE SET
 		ingress_name = excluded.ingress_name,
 		namespace = excluded.namespace,
 		tls = excluded.tls,
-		service_key = excluded.service_key,
 		service_name = excluded.service_name,
 		service_port = excluded.service_port,
 		updated_at = excluded.updated_at`
@@ -94,13 +93,13 @@ func (d *sloDialect) SelectRouteMappingByServiceKey(clusterID, serviceKey string
 
 func (d *sloDialect) SelectRouteMappingsByDomain(clusterID, domain string) (string, []any) {
 	return `SELECT id, cluster_id, domain, path_prefix, ingress_name, namespace, tls, service_key, service_name, service_port, created_at, updated_at
-		FROM slo_route_mapping WHERE cluster_id = ? AND domain = ? ORDER BY path_prefix`,
+		FROM slo_route_mapping WHERE cluster_id = ? AND domain = ? ORDER BY path_prefix, service_key`,
 		[]any{clusterID, domain}
 }
 
 func (d *sloDialect) SelectAllRouteMappings(clusterID string) (string, []any) {
 	return `SELECT id, cluster_id, domain, path_prefix, ingress_name, namespace, tls, service_key, service_name, service_port, created_at, updated_at
-		FROM slo_route_mapping WHERE cluster_id = ? ORDER BY domain, path_prefix`,
+		FROM slo_route_mapping WHERE cluster_id = ? ORDER BY domain, path_prefix, service_key`,
 		[]any{clusterID}
 }
 
@@ -109,9 +108,9 @@ func (d *sloDialect) SelectAllDomains(clusterID string) (string, []any) {
 		[]any{clusterID}
 }
 
-func (d *sloDialect) DeleteRouteMapping(clusterID, domain, pathPrefix string) (string, []any) {
-	return `DELETE FROM slo_route_mapping WHERE cluster_id = ? AND domain = ? AND path_prefix = ?`,
-		[]any{clusterID, domain, pathPrefix}
+func (d *sloDialect) DeleteRouteMapping(clusterID, domain, pathPrefix, serviceKey string) (string, []any) {
+	return `DELETE FROM slo_route_mapping WHERE cluster_id = ? AND domain = ? AND path_prefix = ? AND service_key = ?`,
+		[]any{clusterID, domain, pathPrefix, serviceKey}
 }
 
 func (d *sloDialect) ScanRouteMapping(rows *sql.Rows) (*database.SLORouteMapping, error) {
