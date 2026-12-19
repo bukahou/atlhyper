@@ -169,3 +169,60 @@ func TestIdentity_ApprovalRecordsUIDForLaterChecks(t *testing.T) {
 		t.Fatalf("同一秒重建、UID 不同：%s %q", got.Status, lastCode(got))
 	}
 }
+
+// 容量页对同一对象再建方案：旧方案的对象已删掉重建（批准会被拒、留在待批准挡着）时，把旧的当场作废（target_replaced）、另建一份，
+// 新的按现在的对象记身份。对照：同一个对象照旧返回那一份；旧版 Agent 不带 UID 时按创建时间认
+func TestIdentity_ProposeChangeReplacesStalePlan(t *testing.T) {
+	created := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name     string
+		before   func(h *harness) *cluster.ClusterSnapshot
+		after    func(h *harness) *cluster.ClusterSnapshot
+		replaced bool
+	}{
+		{"同名重建：UID 不同", func(*harness) *cluster.ClusterSnapshot { return identified(deploySnap(2, "512Mi"), uidOld, created) },
+			func(h *harness) *cluster.ClusterSnapshot {
+				return identified(deploySnap(2, "512Mi"), uidNew, h.clock.Add(-time.Minute))
+			}, true},
+		{"对照：同一个对象", func(*harness) *cluster.ClusterSnapshot { return identified(deploySnap(2, "512Mi"), uidOld, created) },
+			func(*harness) *cluster.ClusterSnapshot { return identified(deploySnap(2, "512Mi"), uidOld, created) }, false},
+		{"旧版 Agent：创建时间不同", func(*harness) *cluster.ClusterSnapshot { return identified(deploySnap(2, "512Mi"), "", created) },
+			func(h *harness) *cluster.ClusterSnapshot {
+				return identified(deploySnap(2, "512Mi"), "", h.clock.Add(-time.Minute))
+			}, true},
+		{"对照：对象这一轮不在快照里（判不了）", func(*harness) *cluster.ClusterSnapshot { return identified(deploySnap(2, "512Mi"), uidOld, created) },
+			func(*harness) *cluster.ClusterSnapshot { return &cluster.ClusterSnapshot{} }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			ctx := context.Background()
+			h.setSnap(tc.before(h))
+			old, err := h.svc.ProposeChange(ctx, "c1", model.PlanSourceCapacity, *memChange("768Mi"), "alice")
+			if err != nil {
+				t.Fatal(err)
+			}
+			h.clock = h.clock.Add(time.Hour)
+			h.setSnap(tc.after(h))
+			again, err := h.svc.ProposeChange(ctx, "c1", model.PlanSourceCapacity, *memChange("640Mi"), "bob")
+			if err != nil {
+				t.Fatal(err)
+			}
+			stale := h.get(t, old.ID)
+			if !tc.replaced {
+				if again.ID != old.ID || stale.Status != model.PlanProposed {
+					t.Fatalf("同一个对象照旧返回那一份：%s vs %s，旧的 %s", again.ID, old.ID, stale.Status)
+				}
+				return
+			}
+			if again.ID == old.ID || again.Status != model.PlanProposed || again.Steps[0].Actor != "bob" {
+				t.Fatalf("旧方案的对象已重建：要另建一份：%+v", again)
+			}
+			if stale.Status != model.PlanExpired || lastCode(stale) != model.PlanCodeTargetReplaced {
+				t.Errorf("旧的当场作废：%s %q", stale.Status, lastCode(stale))
+			}
+			if _, err := h.svc.Approve(ctx, again.ID, model.PlanActor{Name: "bob"}); err != nil {
+				t.Errorf("新的按现在的对象记身份，能批准：%v", err)
+			}
+		})
+	}
+}

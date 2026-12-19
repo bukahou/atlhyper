@@ -215,7 +215,11 @@ func (s *PlanService) ProposeChange(ctx context.Context, clusterID, source strin
 			if err != nil {
 				return nil, err
 			}
-			if code != "" { // 过了期限还没被观察循环标掉：现在标，另建一个
+			if code == "" && s.proposedTargetReplaced(r) {
+				code = model.PlanCodeTargetReplaced
+			}
+			// 过了期限还没被观察循环标掉、或改的对象已删掉重建（批准会被拒、留着只会挡住新的）：现在标，另建一个
+			if code != "" {
 				if err := s.expire(ctx, r, code); err != nil {
 					return nil, err
 				}
@@ -225,6 +229,20 @@ func (s *PlanService) ProposeChange(ctx context.Context, clusterID, source strin
 		return s.Get(ctx, r.ID)
 	}
 	return s.createBy(ctx, &model.ActionPlan{ClusterID: clusterID, Source: source, Change: change}, actor)
+}
+
+// proposedTargetReplaced 待批准的方案改的对象在最新快照里已删掉重建（与批准时同一个核对，见 identity.go）。
+// 读不到快照、方案读不出、对象这一轮不在快照里时判不了，为 false（照旧返回那一份）
+func (s *PlanService) proposedTargetReplaced(r *database.ActionPlan) bool {
+	snap, err := s.snaps.GetSnapshot(r.ClusterID)
+	if err != nil || snap == nil {
+		return false
+	}
+	p, err := fromRow(r)
+	if err != nil {
+		return false
+	}
+	return targetReplaced(p, snap)
 }
 
 // resolveRollback 回到上一次的镜像：建方案时从快照里的版本历史定下镜像（之后执行、改回去都按这个镜像）

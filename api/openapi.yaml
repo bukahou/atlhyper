@@ -465,7 +465,7 @@ paths:
                 $ref: '#/components/schemas/ViewError'
     post:
       operationId: createPlan
-      summary: 手动建一个待批准的方案（只有接口，界面不加入口）；同一对象上已有手动建的、还没结束的方案时返回它
+      summary: 手动建一个待批准的方案（只有接口，界面不加入口）；同一对象上已有手动建的、还没结束的方案时返回它（待批准的那一份过了批准期限、或改的对象已被删掉重建时，把它作废、另建一份）
       x-permission: cluster.operate
       requestBody:
         required: true
@@ -1791,7 +1791,7 @@ paths:
   /api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan:
     post:
       operationId: proposeCapacityPlan
-      summary: 按这个工作负载的建议生成一个待批准的方案（同一对象已有没结束的容量方案时返回它）
+      summary: 按这个工作负载的建议生成一个待批准的方案（同一对象已有没结束的容量方案时返回它；待批准的那一份过了批准期限、或改的对象已被删掉重建时，把它作废、另建一份）
       x-permission: cluster.operate
       parameters:
       - $ref: '#/components/parameters/ClusterId'

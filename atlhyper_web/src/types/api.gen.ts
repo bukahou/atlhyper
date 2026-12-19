@@ -224,7 +224,7 @@ export interface paths {
         /** 方案列表（可按事件筛；事件详情的「下一步」） */
         get: operations["listPlans"];
         put?: never;
-        /** 手动建一个待批准的方案（只有接口，界面不加入口）；同一对象上已有手动建的、还没结束的方案时返回它 */
+        /** 手动建一个待批准的方案（只有接口，界面不加入口）；同一对象上已有手动建的、还没结束的方案时返回它（待批准的那一份过了批准期限、或改的对象已被删掉重建时，把它作废、另建一份） */
         post: operations["createPlan"];
         delete?: never;
         options?: never;
@@ -812,7 +812,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 按这个工作负载的建议生成一个待批准的方案（同一对象已有没结束的容量方案时返回它） */
+        /** 按这个工作负载的建议生成一个待批准的方案（同一对象已有没结束的容量方案时返回它；待批准的那一份过了批准期限、或改的对象已被删掉重建时，把它作废、另建一份） */
         post: operations["proposeCapacityPlan"];
         delete?: never;
         options?: never;
