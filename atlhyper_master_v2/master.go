@@ -690,7 +690,7 @@ func NewMaster() (*Master, error) {
 		Postmortems:        postmortems,
 		IncidentFlow:       incidentFlow,
 		PodMetrics:         podMetrics,
-		ConformanceRecheck: conformance.NewRechecker(cmdOps, nil),
+		ConformanceRecheck: conformance.NewRechecker(cmdOps, nil).WithMemory(conformanceMemory),
 		AuditRetention:     cfg.Database.AuditRetention,
 
 		ConversationRetention: cfg.Database.AIConversationRetention,

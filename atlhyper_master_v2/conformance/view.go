@@ -72,6 +72,9 @@ func ServiceView(otel *cluster.OTelSnapshot, namespace, name string, env *string
 		return v
 	}
 	s := matched[0]
+	if s.CheckedAt.After(report.CheckedAt) {
+		v.CheckedAt = s.CheckedAt.UTC().Format(time.RFC3339) // 立刻重查过：这个服务按现查的时刻
+	}
 	res := Judge(s)
 	v.Service = &model.ConformanceServiceRef{Namespace: s.Namespace, Name: s.Name, Environment: s.Environment}
 	v.Items, v.Summary, v.Truncated = res.Items, res.Summary, s.Truncated

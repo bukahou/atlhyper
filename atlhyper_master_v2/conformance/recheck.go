@@ -43,13 +43,21 @@ type CommandRunner interface {
 
 // Rechecker 服务详情里的「立刻重查」：经指令通道让 Agent 现查一个服务名，交回这个服务的体检。
 // 限频在这里：同一集群同一服务名 RecheckInterval 内只下发一次（不论成败，挡住连点与重试放大查询）。
-// Agent 现查后换掉它记下的那几份，下一份快照带上完整结果，之后读体检卡看到的就是现查的
+// 现查的结果记进 Memory：之后的快照里这个服务按现查的（带现查的时刻），直到 Agent 下一次整份自查晚于它
 type Rechecker struct {
 	cmds CommandRunner
 	now  func() time.Time
 
 	mu   sync.Mutex
 	last map[[2]string]time.Time // （集群，服务名）→ 上次下发的时刻
+
+	memory *Memory // 现查的结果记进去（之后的快照读到的是现查的）；nil = 不记
+}
+
+// WithMemory 现查成功后把结果记进体检结果的记忆
+func (r *Rechecker) WithMemory(m *Memory) *Rechecker {
+	r.memory = m
+	return r
 }
 
 // NewRechecker 创建立刻重查；now 为 nil 用 time.Now（测试换成固定时钟）
@@ -89,6 +97,12 @@ func (r *Rechecker) Recheck(ctx context.Context, clusterID, namespace, name stri
 		return nil, fmt.Errorf("解析 Agent 的现查结果: %w", err)
 	}
 	report.Full = true
+	for i := range report.Services {
+		report.Services[i].CheckedAt = report.CheckedAt
+	}
+	if r.memory != nil {
+		r.memory.NoteRecheck(clusterID, name, &report)
+	}
 	return ServiceView(&cluster.OTelSnapshot{Conformance: &report}, namespace, name, env, canSeeNames), nil
 }
 

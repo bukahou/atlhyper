@@ -7287,7 +7287,7 @@ export interface components {
         };
         ConformanceView: {
             status: components["schemas"]["ConformanceStatus"];
-            /** @description 结果是哪次自查的（RFC 3339，UTC）；没有结果时为空串 */
+            /** @description 结果是哪次自查的（RFC 3339，UTC）；这个服务立刻重查过、且之后还没有更晚的整份自查时，为现查的时刻；没有结果时为空串 */
             checkedAt: string;
             window: components["schemas"]["ConformanceWindow"];
             /** @description 按的约定（otel-semconv） */
