@@ -47,7 +47,7 @@ func ObserveRecovery(subject string, snap *cluster.ClusterSnapshot, probeOK time
 }
 
 // ActualRecoveryOf 服务实际恢复：风险还没回落时为 nil；回落了时先用进入恢复观察时记下的时刻，没记下（改版前的事件、
-// 记的时候还拿不到）或记下的不在这一轮异常期间时按现在的快照取；都拿不到时 At 为 nil，⛔ 不按别的时刻推
+// 记的时候还拿不到）或记下的不能用（见 recordedApplies）时按现在的快照取；都拿不到时 At 为 nil，⛔ 不按别的时刻推
 func ActualRecoveryOf(detail *IncidentDetail, snap *cluster.ClusterSnapshot, recorded *RecordedRecovery, now time.Time) *IncidentActualRecovery {
 	var end time.Time
 	switch {
@@ -59,7 +59,7 @@ func ActualRecoveryOf(detail *IncidentDetail, snap *cluster.ClusterSnapshot, rec
 		return nil
 	}
 	inRound := func(at time.Time) bool { return !at.Before(detail.RoundStartedAt) && !at.After(end) }
-	if recorded != nil && inRound(recorded.At) {
+	if recorded != nil && recordedApplies(detail, recorded, inRound, end) {
 		at := recorded.At
 		return &IncidentActualRecovery{At: &at, Basis: recorded.Basis}
 	}
@@ -68,6 +68,25 @@ func ActualRecoveryOf(detail *IncidentDetail, snap *cluster.ClusterSnapshot, rec
 		return &IncidentActualRecovery{}
 	}
 	return &IncidentActualRecovery{At: &at, Basis: basis}
+}
+
+// recordedApplies 记下的服务恢复时刻能不能用：一般要落在这一轮异常期间。
+// 探测恢复（失败之后第一次打得开的那次）是这一段回到线内时从读数里取的，而主控看到探测结果有延迟：
+// 看到连续失败、开出事件时，后面那次打得开可能已经发生了，它就早于事件开始。所以探测恢复只要求不晚于这一轮的终点、
+// 且晚于上一段异常的结束（上一段的值在复发时删掉；没删成时它不晚于上一段的结束，不会混进来）
+func recordedApplies(detail *IncidentDetail, recorded *RecordedRecovery, inRound func(time.Time) bool, end time.Time) bool {
+	if recorded.Basis != ActualRecoveryProbeOK {
+		return inRound(recorded.At)
+	}
+	if recorded.At.After(end) {
+		return false
+	}
+	if n := len(detail.Segments); n >= 2 {
+		if prev := detail.Segments[n-2].EndedAt; prev != nil && !recorded.At.After(*prev) {
+			return false
+		}
+	}
+	return true
 }
 
 // lastReady 这些 Pod（跑完的不算）都就绪时，最后一个变成就绪的时刻；有没就绪的、读不到时刻的、或一个都没有时 ok = false

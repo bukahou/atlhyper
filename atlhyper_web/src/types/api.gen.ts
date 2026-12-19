@@ -8523,7 +8523,7 @@ export interface components {
         AIOpsIncidentActualRecovery: {
             /**
              * Format: date-time
-             * @description 服务恢复的时刻（落在这一轮异常期间才算）：探测开的事件（入口一类）为失败之后第一次打得开的那次探测；其余为主体对象再次就绪的时刻（快照里就绪条件给的）；拿不到为 null
+             * @description 服务恢复的时刻：探测开的事件（入口一类）为失败之后第一次打得开的那次探测（主控看到探测有延迟，它可以早于事件开始，但晚于上一段异常的结束）；其余为主体对象再次就绪的时刻（快照里就绪条件给的，落在这一轮异常期间才算）；拿不到为 null
              */
             at: string | null;
             /**
