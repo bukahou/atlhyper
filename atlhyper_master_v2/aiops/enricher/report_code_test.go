@@ -41,7 +41,7 @@ func reportWithCode(locations, fixes string) string {
 	return strings.Replace(goodReport, `"confidence": 0.8`, `"confidence": 0.8, "codeLocations": [`+locations+`], "codeFixes": [`+fixes+`]`, 1)
 }
 
-const goodLocation = `{"repo": "Example-Org/Example-Repo", "path": "internal/checkout/api.go", "startLine": 180, "endLine": 190, "role": "error_site", "statement": "这里没判空", "basis": "调用栈第 0 帧"}`
+const goodLocation = `{"repo": "Example-Org/Example-Repo", "revision": "", "path": "internal/checkout/api.go", "startLine": 180, "endLine": 190, "role": "error_site", "statement": "这里没判空", "basis": "调用栈第 0 帧"}`
 const goodFix = `{"key": "nil-check", "repo": "example-org/example-repo", "path": "internal/checkout/api.go", "startLine": 188, "endLine": 188, "title": "先判空", "rationale": "空购物车时会走到这里", "suggestion": "if cart == nil {\n\treturn ErrEmptyCart\n}"}`
 
 // 代码两栏合格时收下：仓库写法、提交号、链接由后端补；新旧判断由后端存（模型交的不用）
@@ -80,7 +80,7 @@ func TestReportCode_Rejections(t *testing.T) {
 		field, cat  string
 	}{
 		"不认得的仓库":   {strings.Replace(goodLocation, "Example-Org/Example-Repo", "example-org/other", 1), "", "codeLocations[0].repo", toolkit.IssueInvalidValue},
-		"不认得的提交":   {strings.Replace(goodLocation, `"path"`, `"revision": "9999999", "path"`, 1), "", "codeLocations[0].revision", toolkit.IssueInvalidValue},
+		"不认得的提交":   {strings.Replace(goodLocation, `"revision": ""`, `"revision": "9999999"`, 1), "", "codeLocations[0].revision", toolkit.IssueInvalidValue},
 		"那个提交里没有":  {strings.Replace(goodLocation, "internal/checkout/api.go", "internal/gone.go", 1), "", "codeLocations[0].path", toolkit.IssueInvalidValue},
 		"超出文件的行":   {strings.Replace(goodLocation, `"endLine": 190`, `"endLine": 301`, 1), "", "codeLocations[0].endLine", toolkit.IssueOutOfRange},
 		"跨太多行":     {strings.Replace(strings.Replace(goodLocation, `"startLine": 180`, `"startLine": 1`, 1), `"endLine": 190`, `"endLine": 250`, 1), "", "codeLocations[0].startLine", toolkit.IssueOutOfRange},

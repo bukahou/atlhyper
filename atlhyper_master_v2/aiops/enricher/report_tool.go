@@ -96,8 +96,10 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker, cod
 				text(arr.Items, "basis", maxBasis)
 				text(arr.Items, "key", maxPointKey)
 				arr.Items.Required = append(arr.Items.Required, "key")
+				arrayOnly(arr)
 			}
 			props := s.Properties["proposals"]
+			arrayOnly(props)
 			props.Description += fmt.Sprintf("（最多 %d 条；没有就交空数组）", maxProposals)
 			text(props.Items, "title", maxStatement)
 			text(props.Items, "rationale", maxBasis)
