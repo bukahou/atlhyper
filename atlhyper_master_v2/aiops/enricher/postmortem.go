@@ -129,11 +129,13 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 	}
 	box := &postmortemBox{}
 	result, err := e.aiService.Analyze(ctx, &ai.AnalyzeRequest{
-		ClusterID:    ev.incident.ClusterID,
-		Role:         ai.RoleAnalysis,
-		Agent:        apm.GenAIAgentPostmortem,
-		IncidentID:   incidentID,
-		SystemPrompt: prompts.BuildPostmortemPrompt(model.MaxPostmortemItems, ai.MaxToolCallsPerRound, PostmortemToolName),
+		ClusterID:  ev.incident.ClusterID,
+		Role:       ai.RoleAnalysis,
+		Agent:      apm.GenAIAgentPostmortem,
+		IncidentID: incidentID,
+		SystemPromptFor: func(offered func(string) bool) string {
+			return prompts.BuildPostmortemPrompt(model.MaxPostmortemItems, ai.MaxToolCallsPerRound, PostmortemToolName, codeReading(false), offered)
+		},
 		UserPrompt: e.forModel(prompts.BuildPostmortemUserPrompt(ev.promptContext(0), e.postmortemTimes(times, ev.incident.State), findings, e.notifyPolicyLines(ctx, ev.incident.ClusterID, ev.incident.Severity)) +
 			e.writingLanguageLine(ctx)),
 		MaxRounds: postmortemMaxRounds,

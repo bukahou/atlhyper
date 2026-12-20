@@ -188,7 +188,7 @@ func (lc *locating) byStack(ctx context.Context, st *model.ErrorStack) {
 				f.Class = string(codeframe.Own)
 			}
 			if m.Match == frames.MatchExact {
-				f.URL = blobURL(lc.sc.repo, lc.sha, m.RepoPath, sf.Line, 0)
+				f.URL = BlobURL(lc.sc.repo, lc.sha, m.RepoPath, sf.Line, 0)
 				if sf.Line > 0 {
 					lc.located = append(lc.located, locatedFrame{frameIndex: i, repoPath: m.RepoPath, line: sf.Line})
 				}
@@ -216,7 +216,7 @@ func (lc *locating) byStack(ctx context.Context, st *model.ErrorStack) {
 		amb := out.Frames[firstAmbiguous]
 		out.Method, out.Precision = model.CodeMethodStack, model.CodePrecisionCandidates
 		for _, p := range amb.Candidates {
-			out.Candidates = append(out.Candidates, model.CodeCandidate{RepoPath: p, Line: amb.Line, Via: model.CodeMethodStack, URL: blobURL(lc.sc.repo, lc.sha, p, amb.Line, 0)})
+			out.Candidates = append(out.Candidates, model.CodeCandidate{RepoPath: p, Line: amb.Line, Via: model.CodeMethodStack, URL: BlobURL(lc.sc.repo, lc.sha, p, amb.Line, 0)})
 		}
 		return
 	}

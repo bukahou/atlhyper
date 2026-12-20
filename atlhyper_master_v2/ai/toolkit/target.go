@@ -2,6 +2,7 @@ package toolkit
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 )
@@ -22,6 +23,9 @@ func CallTarget(params string) string {
 			return name
 		}
 		return ns + "/" + name
+	}
+	if path := str("path"); path != "" {
+		return codeTarget(p, str, join)
 	}
 	for _, k := range []string{"entity_key", "entity"} {
 		if key := str(k); key != "" {
@@ -47,9 +51,6 @@ func CallTarget(params string) string {
 	case str("trace_id") != "":
 		return str("trace_id")
 	case str("repo") != "":
-		if path := str("path"); path != "" {
-			return str("repo") + "/" + path
-		}
 		return str("repo")
 	case str("fingerprint") != "": // query_errors 按指纹查一种错误：只有编号时写前 8 位（CallTargetNamed 换成名字）
 		return shortFingerprint(str("fingerprint"))
@@ -57,6 +58,30 @@ func CallTarget(params string) string {
 		return str("namespace")
 	}
 	return ""
+}
+
+// codeTarget 读代码的一步看的是哪段代码：仓库（或服务）· 路径:起–止 @ 提交前 7 位（参数里有什么写什么，⛔ 不含代码）
+func codeTarget(p map[string]any, str func(string) string, join func(ns, name string) string) string {
+	base := str("repo")
+	if str("service") != "" {
+		base = join(str("namespace"), str("service"))
+	}
+	out := str("path")
+	if base != "" {
+		out = base + " · " + out
+	}
+	from, _ := p["startLine"].(float64)
+	to, _ := p["endLine"].(float64)
+	switch {
+	case from > 0 && to >= from:
+		out += fmt.Sprintf(":%d–%d", int(from), int(to))
+	case from > 0:
+		out += fmt.Sprintf(":%d", int(from))
+	}
+	if rev := str("revision"); rev != "" {
+		out += " @ " + rev[:min(len(rev), 7)]
+	}
+	return out
 }
 
 // fingerprintShown 只写指纹时写前几位

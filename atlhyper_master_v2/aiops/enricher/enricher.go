@@ -82,6 +82,7 @@ type Enricher struct {
 	links         LinkReader               // 可选：拓扑归并的源头与受影响事件进上下文
 	autoGate      AutoModelGate            // 可选：档位（0 档不自动调模型；不接时照旧）
 	details       IncidentDetailReader     // 可选：自动深度分析先等一小段，到点据此判断很快自己恢复（不接时不等）
+	code          *codeContext             // 可选：调查上下文的「代码位置」一节与交报告时核对代码位置（不接时没有这一节）
 
 	// life 生命周期（lifecycle.go）：Stop 关入口、取消进行中的调查并等它们退出，最多等 stopWait
 	life     lifecycle

@@ -59,6 +59,8 @@ var (
 	ErrInvalidParams    = errors.New("参数不合法")
 	// ErrNotFound 按给的编号、名字查不到对象（与参数不合法同属调用方能改的，单独一类便于统计）
 	ErrNotFound = errors.New("查不到对象")
+	// ErrCodeBudgetExhausted 这一次调查读代码的次数用完了（代码工具的调用次数，或对代码托管的请求次数）
+	ErrCodeBudgetExhausted = errors.New("code_budget_exhausted")
 )
 
 // Spec 定义一个工具。P 是参数结构体：字段的 json 标签是参数名，没有 omitempty 的字段是必填，

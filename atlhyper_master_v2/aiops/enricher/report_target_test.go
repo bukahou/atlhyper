@@ -53,7 +53,7 @@ const (
 
 func submitWithTargets(t *testing.T, targets TargetChecker, change string) ([]toolkit.ParamIssue, error) {
 	t.Helper()
-	_, err := newReportTool(&reportBox{}, "inc-1", targets).Call(context.Background(), "c1", allowAll, []byte(withChange(change)))
+	_, err := newReportTool(&reportBox{}, "inc-1", targets, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(withChange(change)))
 	return toolkit.Issues(err), err
 }
 

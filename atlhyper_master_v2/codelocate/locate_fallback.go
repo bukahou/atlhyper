@@ -36,7 +36,7 @@ func (lc *locating) place(ctx context.Context, method, file string, line int, fu
 		if line <= 0 {
 			lc.out.Precision = model.CodePrecisionFunction
 		}
-		url := blobURL(lc.sc.repo, lc.sha, m.RepoPath, line, 0)
+		url := BlobURL(lc.sc.repo, lc.sha, m.RepoPath, line, 0)
 		lc.out.Primary = &model.ErrorCodePrimary{FrameIndex: -1, RepoPath: m.RepoPath, Line: line, Function: function, URL: url}
 		if line > 0 {
 			lc.located = append(lc.located, locatedFrame{frameIndex: -1, repoPath: m.RepoPath, line: line})
@@ -45,7 +45,7 @@ func (lc *locating) place(ctx context.Context, method, file string, line int, fu
 	case frames.MatchAmbiguous:
 		lc.out.Method, lc.out.Precision = method, model.CodePrecisionCandidates
 		for _, p := range m.Candidates {
-			lc.out.Candidates = append(lc.out.Candidates, model.CodeCandidate{RepoPath: p, Line: line, Via: method, URL: blobURL(lc.sc.repo, lc.sha, p, line, 0)})
+			lc.out.Candidates = append(lc.out.Candidates, model.CodeCandidate{RepoPath: p, Line: line, Via: method, URL: BlobURL(lc.sc.repo, lc.sha, p, line, 0)})
 		}
 		return true
 	}
@@ -131,7 +131,7 @@ func (lc *locating) bySearch(ctx context.Context, samples []apm.ErrorSample) {
 			tests++ // 测试里写着同一个路由，不是出错的地方
 			continue
 		}
-		lc.out.Candidates = append(lc.out.Candidates, model.CodeCandidate{RepoPath: h.Path, Via: model.CodeMethodSearch, URL: blobURL(lc.sc.repo, lc.sha, h.Path, 0, 0)})
+		lc.out.Candidates = append(lc.out.Candidates, model.CodeCandidate{RepoPath: h.Path, Via: model.CodeMethodSearch, URL: BlobURL(lc.sc.repo, lc.sha, h.Path, 0, 0)})
 		if len(lc.out.Candidates) == maxSearchCandidates {
 			break
 		}

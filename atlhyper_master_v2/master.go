@@ -581,7 +581,9 @@ func NewMaster() (*Master, error) {
 		codeLocateDeps.Readability, codeLocateDeps.Visibility, codeLocateDeps.Code = ghScope, ghScope, codeHost
 	}
 	codeSources := codelocate.NewCodeLocator(codeLocateDeps)
-	toolDeps.CodeSources = codeSources
+	toolDeps.CodeSources, toolDeps.CodeLocator = codeSources, codeSources
+	// 调查与复盘的上下文多「代码位置」一节（挂在事件上的错误由后端先对到代码）；交报告时按同一份代码托管核对代码位置
+	aiopsEnricher.SetCodeLocations(codeSources, errorGroups, codeHost)
 	q.ConformanceQuery.SetCodeSources(codeSources) // 接入体检的「代码来源」一项
 	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Sources: codeSources, Changes: svc, Snapshots: store})
 	if codeHost != nil {

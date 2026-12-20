@@ -86,6 +86,8 @@ type Deps struct {
 	GitHubScope *GitHubRepoScope
 	// CodeSources 服务的代码来源（设置 · 代码来源与服务详情同一份）；nil = 不注册 code_source
 	CodeSources CodeSourceReader
+	// CodeLocator 定位到代码（按服务读代码、定位一种错误）；nil 时这几种用法调用时说没接上
+	CodeLocator CodeLocator
 }
 
 // ConfigMapDetailReader 页面 ConfigMap 详情（service.Query 满足；GET /api/v2/configmaps/detail 调的同一个函数）。没有时返回 (nil, nil)

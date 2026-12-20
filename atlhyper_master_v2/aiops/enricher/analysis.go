@@ -133,20 +133,24 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 
 	// 3. 调用 ai.AIService.Analyze（多轮 Tool Calling；模型调用 submit_report 交报告即收尾）
 	box := &reportBox{}
+	run, code := e.reportCodeFor(ev)
 	result, err := e.aiService.Analyze(ctx, &ai.AnalyzeRequest{
-		ClusterID:    incident.ClusterID,
-		Role:         ai.RoleAnalysis,
-		Agent:        apm.GenAIAgentIncidentAnalysis,
-		IncidentID:   incident.ID,
-		SystemPrompt: prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, ReportName),
-		UserPrompt:   userPrompt,
-		Allow:        e.analysisAllow,
-		Channel:      toolbase.ChannelAnalysis,
-		Actor:        e.requester(req.Requester),
-		Via:          toolbase.ViaIncident(incident.ID),
-		TimeZone:     e.displayZone(),
-		Finish:       newReportTool(box, incident.ID, e.plans, e.aiService.Tools().Names()...),
-		OnStep:       func(step ai.AnalyzeStep) { e.jobs.addStep(incidentID, step) },
+		ClusterID:  incident.ClusterID,
+		Role:       ai.RoleAnalysis,
+		Agent:      apm.GenAIAgentIncidentAnalysis,
+		IncidentID: incident.ID,
+		SystemPromptFor: func(offered func(string) bool) string {
+			return prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, ReportName, codeReading(true), offered)
+		},
+		UserPrompt: userPrompt,
+		Allow:      e.analysisAllow,
+		Channel:    toolbase.ChannelAnalysis,
+		Actor:      e.requester(req.Requester),
+		Via:        toolbase.ViaIncident(incident.ID),
+		TimeZone:   e.displayZone(),
+		Finish:     newReportTool(box, incident.ID, e.plans, code, e.aiService.Tools().Names()...),
+		Run:        run,
+		OnStep:     func(step ai.AnalyzeStep) { e.jobs.addStep(incidentID, step) },
 	})
 	if err != nil {
 		return fmt.Errorf("深度分析失败: %w", err)

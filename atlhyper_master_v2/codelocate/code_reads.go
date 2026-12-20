@@ -85,7 +85,7 @@ func (l *Locator) Snippet(ctx context.Context, t CodeTarget, path string, line, 
 	out := model.CodeSnippet{Repo: sc.repo, Revision: sha, Path: clean, Highlight: line, Lines: []string{}}
 	res := &CodeRead[model.CodeSnippet]{Repo: sc.repo, SHA: sha, Private: sc.private}
 	if redact.IsCredentialFile(clean) {
-		out.Withheld, out.StartLine, out.URL = withheldCredential, line, blobURL(sc.repo, sha, clean, line, 0)
+		out.Withheld, out.StartLine, out.URL = withheldCredential, line, BlobURL(sc.repo, sha, clean, line, 0)
 		res.Value = out
 		return res, nil
 	}
@@ -93,29 +93,21 @@ func (l *Locator) Snippet(ctx context.Context, t CodeTarget, path string, line, 
 	if err != nil {
 		return nil, hostErr(err)
 	}
-	content := redact.SecretManifests(f.Content)
-	all := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
-	if len(all) > 0 && all[len(all)-1] == "" {
-		all = all[:len(all)-1]
-	}
+	all, redacted := sourceLines(f.Content)
 	out.TotalLines = len(all)
 	if line > len(all) {
 		return nil, ErrCodeNotFound
 	}
 	from, to := max(1, line-before), min(len(all), line+after)
 	out.StartLine = from
-	out.Redacted = content != f.Content
-	for _, raw := range all[from-1 : to] {
-		text, counts := scrub.Text(raw)
-		if scrub.Total(counts) > 0 {
-			out.Redacted = true
-		}
+	out.Redacted = redacted
+	for _, text := range all[from-1 : to] {
 		if utf8.RuneCountInString(text) > snippetLineRunes {
 			text = truncate.Runes(text, snippetLineRunes, "…")
 		}
 		out.Lines = append(out.Lines, text)
 	}
-	out.URL = blobURL(sc.repo, sha, clean, from, to)
+	out.URL = BlobURL(sc.repo, sha, clean, from, to)
 	res.Value = out
 	return res, nil
 }
@@ -159,21 +151,35 @@ func (l *Locator) CommitDetail(ctx context.Context, t CodeTarget, sha string) (*
 			break
 		}
 		cf := model.CodeCommitFile{Path: f.Path, PreviousPath: f.PreviousPath, Status: f.Status, Additions: f.Additions, Deletions: f.Deletions}
-		if redact.IsCredentialFile(f.Path) {
-			cf.Withheld = withheldCredential
-		} else {
-			patch := redact.SecretManifests(f.Patch)
-			scrubbed, counts := scrub.Text(patch)
-			cf.Redacted = patch != f.Patch || scrub.Total(counts) > 0
-			if utf8.RuneCountInString(scrubbed) > commitPatchRunes {
-				scrubbed, cf.PatchClipped = truncate.Runes(scrubbed, commitPatchRunes, "…"), true
-			}
-			cf.Patch = scrubbed
-		}
+		p := CleanPatch(f.Path, f.Patch, commitPatchRunes)
+		cf.Patch, cf.Withheld, cf.Redacted, cf.PatchClipped = p.Patch, p.Withheld, p.Redacted, p.Clipped
 		out.Files = append(out.Files, cf)
 	}
 	out.FilesShown = len(out.Files)
 	return &CodeRead[model.CodeCommitDetail]{Value: out, Repo: sc.repo, SHA: c.SHA, Private: sc.private}, nil
+}
+
+// Patch 一个文件的改动交出去之前的样子
+type Patch struct {
+	Patch    string
+	Withheld string // credential_file：凭据类文件不给改动
+	Redacted bool   // Secret 清单的值或疑似凭据换掉了
+	Clipped  bool   // 超过上限截了
+}
+
+// CleanPatch 一个文件的改动交出去之前：凭据类文件不给；Secret 清单的值与疑似凭据替换掉；超过 maxRunes 截断（页面与 AI 读提交共用）
+func CleanPatch(path, patch string, maxRunes int) Patch {
+	if redact.IsCredentialFile(path) {
+		return Patch{Withheld: withheldCredential}
+	}
+	cleaned := redact.SecretManifestsInPatch(patch)
+	scrubbed, counts := scrub.Text(cleaned)
+	out := Patch{Redacted: cleaned != patch || scrub.Total(counts) > 0}
+	if utf8.RuneCountInString(scrubbed) > maxRunes {
+		scrubbed, out.Clipped = truncate.Runes(scrubbed, maxRunes, "…"), true
+	}
+	out.Patch = scrubbed
+	return out
 }
 
 // PathHistory 以线上提交为起点、改了 path（文件或目录；空 = 整个仓库）的提交，每条带随哪次发布上线

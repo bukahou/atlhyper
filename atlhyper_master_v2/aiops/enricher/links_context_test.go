@@ -220,7 +220,7 @@ func TestDraftPostmortem_LinksRuleInStableSystemPrompt(t *testing.T) {
 		if _, err := e.DraftPostmortem(context.Background(), self, model.PostmortemTimes{}, nil); err != nil {
 			t.Fatal(err)
 		}
-		return aiSvc.req.SystemPrompt, aiSvc.req.UserPrompt
+		return aiSvc.req.System(nil), aiSvc.req.UserPrompt
 	}
 	sysRoot, userRoot := draft("inc-root")
 	sysOther, userOther := draft("inc-other")

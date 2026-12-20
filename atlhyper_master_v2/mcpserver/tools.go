@@ -19,7 +19,7 @@ import (
 )
 
 // exposedTools 经 MCP 开放的工具：允许名单，只此一份（底座按它给清单、按它拒绝名单外的调用）。
-// 只放只读工具（启动时核对）；会调大模型、写报告的 analyze_incident 与读代码的 github_* 不在其中。
+// 只放只读工具（启动时核对）；会调大模型、写报告的 analyze_incident 与读代码的工具（aitools.CodeToolNames）不在其中。
 var exposedTools = []string{
 	"list_clusters",
 	"get_cluster_overview",

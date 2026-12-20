@@ -17,7 +17,7 @@ func TestSecurityMentionsPlaceholder(t *testing.T) {
 			t.Errorf("安全约束里没有「%s」", want)
 		}
 	}
-	for _, build := range []string{BuildChatPrompt(3), BuildAnalysisPrompt(3, "submit_report"), BuildPostmortemPrompt(5, 3, "submit_postmortem")} {
+	for _, build := range []string{BuildChatPrompt(3), BuildAnalysisPrompt(3, "submit_report", CodeReading{}, nil), BuildPostmortemPrompt(5, 3, "submit_postmortem", CodeReading{}, nil)} {
 		if !strings.Contains(build, scrub.PlaceholderPrefix) {
 			t.Error("系统提示词没带上安全约束里的占位说明")
 		}

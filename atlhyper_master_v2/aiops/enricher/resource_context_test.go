@@ -238,7 +238,7 @@ func TestResourceSections_InMessageNotSystem(t *testing.T) {
 			t.Errorf("消息里缺 %q：\n%s", want, user)
 		}
 	}
-	if sys := prompts.BuildAnalysisPrompt(8, "submit_report"); strings.Contains(sys, "节点的资源走势") {
+	if sys := prompts.BuildAnalysisPrompt(8, "submit_report", prompts.CodeReading{}, nil); strings.Contains(sys, "节点的资源走势") {
 		t.Error("做法要求不进系统提示词")
 	}
 	bg := prompts.BuildBackgroundPrompt(pc)

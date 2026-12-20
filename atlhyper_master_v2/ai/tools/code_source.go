@@ -25,7 +25,8 @@ func codeSourceTool(src CodeSourceReader) *toolkit.Tool {
 			"（image = 镜像的 OCI 标注，resource = 应用自报的 vcs.* 资源属性，version = 镜像标签或 service.version 末尾的提交号，registration = 人工登记）、" +
 			"缺什么、登记与自动发现不一致时两边都给。读代码、看提交前先用它找仓库与线上提交：按线上的提交读，不按默认分支。",
 		Permission:  toolkit.PermCodeRead,
-		Sensitivity: toolkit.S0Shape,
+		Sensitivity: toolkit.S1Content, // 仓库名与提交号（私有仓库名本身也是内容）
+		Label:       toolkit.LabelCode,
 		Refine:      environmentProp,
 		Handler: func(ctx context.Context, clusterID string, p codeSourceParams) (string, error) {
 			if src == nil {

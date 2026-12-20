@@ -29,7 +29,9 @@ func evidenceReminder(finish *llm.ToolDefinition) string {
 
 // toolOutput 一次工具调用交回循环的：给模型的话，以及记进调查步骤时要的权限、档与留存策略
 type toolOutput struct {
-	Text   string
+	Text string
+	// Record 步骤只存这一句（读代码的仓库、提交、路径、行段）；空 = 照 Text 截
+	Record string
 	Access toolkit.Access
 	Label  string
 	Keep   toolbase.Retention
@@ -291,6 +293,10 @@ func stepRecord(tc llm.ToolCall, result string, issues []toolkit.ParamIssue, out
 		rec.Withheld = &toolbase.Withheld{Reason: toolbase.WithheldSensitivity, Label: out.Label}
 		return rec
 	}
-	rec.ResultSummary = clipToolResult(result, 500)
+	summary := result
+	if out.Record != "" {
+		summary = out.Record
+	}
+	rec.ResultSummary = clipToolResult(summary, 500)
 	return rec
 }

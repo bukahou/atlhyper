@@ -25,6 +25,8 @@ type Invocation struct {
 	Hidden testtools.List
 	// TimeZone 调用者的时区（对话 = 提问人的设备时区，分析 / 复盘 = 显示时区）：按自然日切的统计按它切；nil = UTC
 	TimeZone *time.Location
+	// Run 这一次调查里各次调用共用的东西（读代码的调用上限等）；nil = 入口没建，各次调用各算各的
+	Run *Run
 
 	mu         sync.Mutex
 	commandIDs []string

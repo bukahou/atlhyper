@@ -59,6 +59,15 @@ func logFinishRejected(incidentID, tool string, err error) {
 	}
 }
 
+// offeredIn 一份工具清单的「在不在清单上」
+func offeredIn(defs []llm.ToolDefinition) func(name string) bool {
+	names := make(map[string]bool, len(defs))
+	for _, d := range defs {
+		names[d.Name] = true
+	}
+	return func(name string) bool { return names[name] }
+}
+
 // Analyze 执行非交互式多轮 Tool Calling 分析
 func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*AnalyzeResult, error) {
 	start := time.Now()
@@ -76,7 +85,12 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	if req.Channel != toolbase.ChannelAnalysis && req.Channel != toolbase.ChannelPostmortem {
 		return nil, fmt.Errorf("分析请求的通道不对：%q", req.Channel)
 	}
-	caller := toolbase.Caller{Actor: req.Actor, Channel: req.Channel, Allow: req.Allow, Via: req.Via, TimeZone: req.TimeZone}
+	// 一次分析一份：读代码的调用上限等在各次工具调用之间共用
+	run := req.Run
+	if run == nil {
+		run = toolkit.NewRun()
+	}
+	caller := toolbase.Caller{Actor: req.Actor, Channel: req.Channel, Allow: req.Allow, Via: req.Via, TimeZone: req.TimeZone, Run: run}
 	if req.IncidentID != "" {
 		caller.About = &toolkit.Ref{Kind: toolkit.RefIncident, Name: req.IncidentID}
 	}
@@ -118,6 +132,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 
 	// 只给只读工具（通道表决定）：分析本身就是这次调查，会再调大模型、写报告的工具（analyze_incident）不给，工具名也就不会进正文
 	tools := s.toolDefinitions(caller)
+	systemPrompt := req.System(offeredIn(tools)) // 系统提示词点名的工具都在这一份清单上
 	var finish *llm.ToolDefinition
 	if req.Finish != nil {
 		def := req.Finish.Definition()
@@ -140,10 +155,10 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		if err != nil {
 			return toolOutput{}, err
 		}
-		return toolOutput{Text: res.ForModel, Access: res.Access, Label: res.Label, Keep: res.Keep, Redactions: res.Redactions, Narrowed: res.Narrowed}, nil
+		return toolOutput{Text: res.ForModel, Record: res.Record, Access: res.Access, Label: res.Label, Keep: res.Keep, Redactions: res.Redactions, Narrowed: res.Narrowed}, nil
 	}
 	out, err := runToolLoop(ctx, llmClient, exec, loopParams{
-		SystemPrompt: req.SystemPrompt,
+		SystemPrompt: systemPrompt,
 		// 用户消息里有事件证据的原文（链路错误信息、K8s 事件消息）：交给模型之前过兜底
 		UserPrompt:    toolbase.ScrubPrompt(ctx, req.Channel, "prompt", req.UserPrompt),
 		MaxRounds:     maxRounds,

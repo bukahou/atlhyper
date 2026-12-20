@@ -29,7 +29,7 @@ func conflictReport(keyed bool) string {
 func TestReportTool_SameJudgmentInTwoListsRejected(t *testing.T) {
 	for _, keyed := range []bool{false, true} {
 		box := &reportBox{}
-		_, err := newReportTool(box, "", nil).Call(context.Background(), "cluster-a", allowAll, []byte(conflictReport(keyed)))
+		_, err := newReportTool(box, "", nil, reportCode{}).Call(context.Background(), "cluster-a", allowAll, []byte(conflictReport(keyed)))
 		if !errors.Is(err, toolkit.ErrInvalidParams) || box.take() != nil {
 			t.Errorf("keyed=%v：既证实又排除的报告不能收下，得到 %v", keyed, err)
 			continue
@@ -55,12 +55,12 @@ func TestReportTool_DistinctKeysAccepted(t *testing.T) {
 	raw := strings.Replace(conflictReport(true), `"ruledOut": [{"statement": "入口请求全部失败", "basis": "最近 5 分钟入口成功率为 0", "key": "gateway-all-failing"}]`,
 		`"ruledOut": [{"statement": "一小时前入口请求没有失败", "basis": "一小时前成功率 100%", "key": "gateway-failing-earlier"}]`, 1)
 	box := &reportBox{}
-	if _, err := newReportTool(box, "", nil).Call(context.Background(), "cluster-a", allowAll, []byte(raw)); err != nil || box.take() == nil {
+	if _, err := newReportTool(box, "", nil, reportCode{}).Call(context.Background(), "cluster-a", allowAll, []byte(raw)); err != nil || box.take() == nil {
 		t.Fatalf("标识不同要收下：%v", err)
 	}
 	dup := `{"summary": "s", "rootCause": {"statement": "r"}, "confirmed": [
   {"statement": "a", "basis": "b", "key": "k1"}, {"statement": "c", "basis": "d", "key": "k1"}], "ruledOut": [], "open": [], "proposals": [], "confidence": 0.5}`
-	if _, err := newReportTool(&reportBox{}, "", nil).Call(context.Background(), "cluster-a", allowAll, []byte(dup)); !errors.Is(err, toolkit.ErrInvalidParams) {
+	if _, err := newReportTool(&reportBox{}, "", nil, reportCode{}).Call(context.Background(), "cluster-a", allowAll, []byte(dup)); !errors.Is(err, toolkit.ErrInvalidParams) {
 		t.Errorf("同一栏里同一个标识写两条要退回：%v", err)
 	}
 }

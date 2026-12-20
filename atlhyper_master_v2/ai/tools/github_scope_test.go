@@ -20,6 +20,11 @@ type fakeRepoGitHub struct {
 	contents string
 }
 
+// ResolveCommit 按仓库读不给提交时解析默认分支的最新提交
+func (f *fakeRepoGitHub) ResolveCommit(context.Context, string, string) (string, error) {
+	return "0123456789abcdef0123456789abcdef01234567", nil
+}
+
 func (f *fakeRepoGitHub) IsPrivateRepo(_ context.Context, repo string) (bool, error) {
 	f.queries++
 	p, ok := f.private[strings.ToLower(repo)]
@@ -90,16 +95,20 @@ func TestGitHubReadFile_ScopeAndRedaction(t *testing.T) {
 	gh := newScopeFake()
 	gh.contents = "kind: Secret\ndata:\n  PASSWORD: aHVudGVyMg==\n"
 	reg := toolkit.NewRegistry()
-	reg.Register(githubTools(gh, NewGitHubRepoScope(gh, nil))...)
+	reg.Register(codeTools(gh, NewGitHubRepoScope(gh, nil), nil)...)
 	ctx := context.Background()
 	allow := func(string) bool { return true }
 
-	_, err := execTool(ctx, reg, "c1", allow, "github_read_file", `{"repo":"owner/private-repo","path":"secret.yaml"}`)
+	_, err := execTool(ctx, reg, "c1", allow, "code_read_file", `{"repo":"owner/private-repo","path":"secret.yaml"}`)
 	if gh.reads != 0 || err == nil || !strings.Contains(err.Error(), "私有") {
 		t.Errorf("私有仓库不应读取：reads=%d err=%v", gh.reads, err)
 	}
 
-	out, err := execTool(ctx, reg, "c1", allow, "github_read_file", `{"repo":"owner/public-repo","path":"secret.yaml"}`)
+	raw, err := execTool(ctx, reg, "c1", allow, "code_read_file", `{"repo":"owner/public-repo","path":"secret.yaml"}`)
+	out, record, _ := toolkit.SplitRecord(raw)
+	if strings.Contains(record, "PASSWORD") || !strings.Contains(record, "owner/public-repo @ 0123456（仓库默认分支）· secret.yaml") {
+		t.Errorf("步骤只记读了什么：%q", record)
+	}
 	if err != nil || gh.reads != 1 || strings.Contains(out, "aHVudGVyMg==") || !strings.Contains(out, "<redacted>") {
 		t.Errorf("公开仓库可读但 Secret 值要脱敏：reads=%d err=%v out=%q", gh.reads, err, out)
 	}
