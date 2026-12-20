@@ -10085,7 +10085,7 @@ export interface components {
              */
             precision: "line" | "function" | "candidates" | "none";
             /** @description 为什么退到下一步、为什么定位不到（页面按码取说法） */
-            reasons: ("no_stack" | "stack_unrecognized" | "no_own_frame" | "no_log_location" | "no_span_code" | "no_code_source" | "repo_not_readable" | "revision_unknown" | "not_in_repo" | "tree_truncated" | "no_route" | "search_no_match" | "search_rate_limited" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden" | "no_samples")[];
+            reasons: ("no_stack" | "stack_unrecognized" | "no_own_frame" | "no_log_location" | "no_span_code" | "no_code_source" | "repo_not_readable" | "revision_unknown" | "not_in_repo" | "tree_truncated" | "no_route" | "search_no_match" | "search_only_tests" | "search_rate_limited" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden" | "no_samples" | "sample_revision_unknown")[];
             frames: components["schemas"]["ErrorCodeFrame"][];
             /** @description 主位置；没有为 null */
             primary: components["schemas"]["ErrorCodePrimary"] | null;
@@ -10109,6 +10109,11 @@ export interface components {
             repoBasis: "" | "image" | "resource" | "registration";
             /** @enum {string} */
             revisionBasis: "" | "image" | "resource" | "version";
+            /**
+             * @description 出错的样例跑的是哪个提交、怎么认出来的：pod = 样例的 Pod 还在；history = Pod 已换掉，样例那一刻版本历史里在线的只有这一个；version = 那一刻几个版本同时在线，按样例的 service.version 与镜像标签认出；unknown = 都认不出，按服务现在线上的提交定位（行号可能对不上）；没有提交时为空串
+             * @enum {string}
+             */
+            sampleRevision: "" | "pod" | "history" | "version" | "unknown";
             /** @description 私有仓库（读它的代码片段与提交改动记审计） */
             private: boolean;
         };
@@ -10151,7 +10156,8 @@ export interface components {
         CodeOrigin: {
             /** @enum {string} */
             verdict: "introduced" | "preexisting" | "unknown";
-            reasons: ("error_before_change" | "code_unchanged_since_before_history" | "location_not_precise" | "revision_unknown" | "blame_failed" | "no_history" | "change_not_live" | "history_too_short" | "first_seen_unknown" | "error_group_too_old" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden")[];
+            /** @description 判断的原因；定位整个失败时照定位的原因码给（与 ErrorCodeView.reasons 同一套码） */
+            reasons: ("error_before_change" | "code_unchanged_since_before_history" | "location_not_precise" | "revision_unknown" | "blame_failed" | "no_history" | "change_not_live" | "history_too_short" | "first_seen_unknown" | "error_group_too_old" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden" | "no_stack" | "stack_unrecognized" | "no_own_frame" | "no_log_location" | "no_span_code" | "no_code_source" | "repo_not_readable" | "not_in_repo" | "tree_truncated" | "no_route" | "search_no_match" | "search_only_tests" | "search_rate_limited" | "no_samples" | "sample_revision_unknown")[];
             /** @description 看的那几行（自己代码的前 3 帧，各前后 3 行） */
             lines: components["schemas"]["CodeLineRange"][];
             /** @description 改这几行的提交里最新的；没有为 null */

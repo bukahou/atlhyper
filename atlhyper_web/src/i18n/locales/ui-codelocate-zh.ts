@@ -9,6 +9,30 @@ type Table<K extends string> = Record<K, string>;
 type View = Schemas["ErrorCodeView"];
 type Origin = Schemas["CodeOrigin"];
 
+// 定位的原因（「新引入还是旧问题」在定位整个失败时也按这些码说原因）
+const locateReasons = {
+  no_stack: "样例里没有调用栈",
+  stack_unrecognized: "有调用栈，但格式认不出",
+  no_own_frame: "调用栈里没有一帧在这个服务的仓库里",
+  no_log_location: "日志没带源码位置（code.file.path / code.line.number）",
+  no_span_code: "出错那一段没带 code.*",
+  no_code_source: "不知道这个服务的仓库（在设置 · 代码来源里看缺什么、可以登记）",
+  repo_not_readable: "仓库读不了（私有且不在可读名单里、不在 GitHub，或没连 GitHub）",
+  revision_unknown: "不知道出错的 Pod 跑的是哪个提交",
+  not_in_repo: "记下的文件在线上那个提交里找不到",
+  tree_truncated: "仓库的目录树太大，GitHub 没给全（逐个试读过）",
+  no_route: "出错那一段没有路由（http.route），没法按路由搜",
+  search_no_match: "按路由搜不到，或搜到的不在线上那个提交里",
+  search_only_tests: "按路由搜到的都是测试文件，不当成出错的地方",
+  search_rate_limited: "代码搜索限流中（每分钟 10 次），稍后再看",
+  github_rate_limited: "GitHub 限流中，稍后再看",
+  github_failed: "调 GitHub 没成功",
+  call_budget_exhausted: "这一次打开调 GitHub 的次数用完了，有几步没做",
+  content_hidden: "调用栈与样例要 traces.read 才看得到",
+  no_samples: "这段时间里没有样例",
+  sample_revision_unknown: "认不出出错的样例跑的是哪个提交（Pod 已换掉），按服务现在线上的提交定位，行号可能对不上",
+} satisfies Table<View["reasons"][number]>;
+
 export const codeLocateZh = {
   loading: "正在对到代码……",
   failed: "没对到代码（接口出错），稍后再看",
@@ -20,27 +44,9 @@ export const codeLocateZh = {
     none: "定位不到",
   } satisfies Table<View["method"]>,
   precision: { line: "到行", function: "到函数", candidates: "只有候选", none: "" } satisfies Table<View["precision"]>,
-  reasons: {
-    no_stack: "样例里没有调用栈",
-    stack_unrecognized: "有调用栈，但格式认不出",
-    no_own_frame: "调用栈里没有一帧在这个服务的仓库里",
-    no_log_location: "日志没带源码位置（code.file.path / code.line.number）",
-    no_span_code: "出错那一段没带 code.*",
-    no_code_source: "不知道这个服务的仓库（在设置 · 代码来源里看缺什么、可以登记）",
-    repo_not_readable: "仓库读不了（私有且不在可读名单里、不在 GitHub，或没连 GitHub）",
-    revision_unknown: "不知道出错的 Pod 跑的是哪个提交",
-    not_in_repo: "记下的文件在线上那个提交里找不到",
-    tree_truncated: "仓库的目录树太大，GitHub 没给全（逐个试读过）",
-    no_route: "出错那一段没有路由（http.route），没法按路由搜",
-    search_no_match: "按路由搜不到，或搜到的不在线上那个提交里",
-    search_rate_limited: "代码搜索限流中（每分钟 10 次），稍后再看",
-    github_rate_limited: "GitHub 限流中，稍后再看",
-    github_failed: "调 GitHub 没成功",
-    call_budget_exhausted: "这一次打开调 GitHub 的次数用完了，有几步没做",
-    content_hidden: "调用栈与样例要 traces.read 才看得到",
-    no_samples: "这段时间里没有样例",
-  } satisfies Table<View["reasons"][number]>,
+  reasons: locateReasons,
   source: "{repo} @ {short}",
+  sampleRevision: { "": "", pod: "", history: "出错的 Pod 已换掉，按那时在线的版本", version: "出错时几个版本同时在线，按样例的版本号认出", unknown: "" } satisfies Table<Schemas["CodeSourceRef"]["sampleRevision"]>,
   match: { exact: "", ambiguous: "几处一样的文件：", not_found: "", skipped: "" } satisfies Table<Schemas["ErrorCodeFrame"]["match"]>,
   primary: "出错的地方",
   candidates: "候选",
@@ -56,6 +62,7 @@ export const codeLocateZh = {
     aside: "按出错那几行最后的改动、它随哪次发布上线、这种错误第一次出现判断",
     verdict: { introduced: "新引入", preexisting: "旧问题", unknown: "判断不了" } satisfies Table<Origin["verdict"]>,
     reasons: {
+      ...locateReasons,
       error_before_change: "这种错误在改这几行的提交上线之前就有了",
       code_unchanged_since_before_history: "这几行在有记录的最早一次发布之前就是这样，这种错误是之后才出现的（旧问题新发现）",
       location_not_precise: "出错的位置只有候选或只到函数，不做判断",

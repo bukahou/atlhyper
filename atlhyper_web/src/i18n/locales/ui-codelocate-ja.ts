@@ -3,6 +3,30 @@
  */
 import type { codeLocateZh } from "./ui-codelocate-zh";
 
+// 定位的原因（「新引入还是旧问题」在定位整个失败时也按这些码说原因）
+const locateReasons = {
+  no_stack: "サンプルにスタックトレースがありません",
+  stack_unrecognized: "スタックトレースはありますが形式を認識できません",
+  no_own_frame: "スタックトレースにこのサービスのリポジトリにあるフレームがありません",
+  no_log_location: "ログにソース位置（code.file.path / code.line.number）がありません",
+  no_span_code: "エラーのスパンに code.* がありません",
+  no_code_source: "このサービスのリポジトリが分かりません（設定 · コードの出どころで不足を確認・登録できます）",
+  repo_not_readable: "リポジトリを読めません（非公開で読み取り許可リストにない、GitHub にない、または GitHub 未接続）",
+  revision_unknown: "エラーの Pod が動かしているコミットが分かりません",
+  not_in_repo: "記録されたファイルが稼働中のコミットにありません",
+  tree_truncated: "リポジトリのツリーが大きく GitHub が全部返しませんでした（個別に読んで確かめました）",
+  no_route: "エラーのスパンにルート（http.route）がなく、ルートで検索できません",
+  search_no_match: "ルートで見つからないか、見つかったものが稼働中のコミットにありません",
+  search_only_tests: "ルートで見つかったのはテストファイルだけで、エラーの場所とはみなしません",
+  search_rate_limited: "コード検索のレート制限中です（毎分 10 回）。少し後で見てください",
+  github_rate_limited: "GitHub のレート制限中です。少し後で見てください",
+  github_failed: "GitHub の呼び出しに失敗しました",
+  call_budget_exhausted: "今回の GitHub 呼び出し回数の上限に達し、いくつかの手順を省きました",
+  content_hidden: "スタックトレースとサンプルは traces.read が必要です",
+  no_samples: "この期間にサンプルがありません",
+  sample_revision_unknown: "エラーのサンプルが動かしていたコミットが分かりません（Pod は入れ替わり済み）。サービスの現在のコミットで位置を合わせたので、行番号がずれることがあります",
+};
+
 export const codeLocateJa: typeof codeLocateZh = {
   loading: "コードと突き合わせています……",
   failed: "コードと突き合わせられませんでした（API エラー）。少し後で見てください",
@@ -14,27 +38,9 @@ export const codeLocateJa: typeof codeLocateZh = {
     none: "特定できません",
   },
   precision: { line: "行まで", function: "関数まで", candidates: "候補のみ", none: "" },
-  reasons: {
-    no_stack: "サンプルにスタックトレースがありません",
-    stack_unrecognized: "スタックトレースはありますが形式を認識できません",
-    no_own_frame: "スタックトレースにこのサービスのリポジトリにあるフレームがありません",
-    no_log_location: "ログにソース位置（code.file.path / code.line.number）がありません",
-    no_span_code: "エラーのスパンに code.* がありません",
-    no_code_source: "このサービスのリポジトリが分かりません（設定 · コードの出どころで不足を確認・登録できます）",
-    repo_not_readable: "リポジトリを読めません（非公開で読み取り許可リストにない、GitHub にない、または GitHub 未接続）",
-    revision_unknown: "エラーの Pod が動かしているコミットが分かりません",
-    not_in_repo: "記録されたファイルが稼働中のコミットにありません",
-    tree_truncated: "リポジトリのツリーが大きく GitHub が全部返しませんでした（個別に読んで確かめました）",
-    no_route: "エラーのスパンにルート（http.route）がなく、ルートで検索できません",
-    search_no_match: "ルートで見つからないか、見つかったものが稼働中のコミットにありません",
-    search_rate_limited: "コード検索のレート制限中です（毎分 10 回）。少し後で見てください",
-    github_rate_limited: "GitHub のレート制限中です。少し後で見てください",
-    github_failed: "GitHub の呼び出しに失敗しました",
-    call_budget_exhausted: "今回の GitHub 呼び出し回数の上限に達し、いくつかの手順を省きました",
-    content_hidden: "スタックトレースとサンプルは traces.read が必要です",
-    no_samples: "この期間にサンプルがありません",
-  },
+  reasons: locateReasons,
   source: "{repo} @ {short}",
+  sampleRevision: { "": "", pod: "", history: "エラーの Pod は入れ替わり済み。その時点で稼働していた版で合わせました", version: "エラー時に複数の版が稼働中。サンプルのバージョンで特定しました", unknown: "" },
   match: { exact: "", ambiguous: "同じ名前のファイルが複数：", not_found: "", skipped: "" },
   primary: "エラーの場所",
   candidates: "候補",
@@ -45,6 +51,7 @@ export const codeLocateJa: typeof codeLocateZh = {
     aside: "エラーの数行の最後の変更、それが載ったリリース、このエラーの初出から判断",
     verdict: { introduced: "新しく入った", preexisting: "前からの問題", unknown: "判断できません" },
     reasons: {
+      ...locateReasons,
       error_before_change: "この数行を変えたコミットが載る前からこのエラーは出ていました",
       code_unchanged_since_before_history: "この数行は記録にある最初のリリースより前からこのままで、エラーはその後に出始めました（前からの問題が今見つかった）",
       location_not_precise: "エラーの位置が候補か関数までなので判断しません",

@@ -73,7 +73,7 @@ func (l *Locator) LocateError(ctx context.Context, q ErrorQuery) (*model.ErrorCo
 	if sample != nil {
 		out.SamplePod, out.SampleAt = sample.Pod, sample.Timestamp.UTC().Format(time.RFC3339)
 	}
-	lc.openTree(ctx, sample)
+	lc.openTree(ctx, q.ClusterID, sample)
 
 	switch {
 	case len(ev.Samples) == 0:
@@ -112,22 +112,22 @@ func (lc *locating) reason(code string) {
 	lc.out.Reasons = append(lc.out.Reasons, code)
 }
 
-// openTree 认出仓库与线上提交、取目录树；读不了时写原因（之后每一步都只按已有的说）
-func (lc *locating) openTree(ctx context.Context, sample *apm.ErrorSample) {
+// openTree 认出仓库与样例跑的提交、取目录树；读不了时写原因（之后每一步都只按已有的说）
+func (lc *locating) openTree(ctx context.Context, clusterID string, sample *apm.ErrorSample) {
 	sc := lc.sc
 	lc.out.Source = model.CodeSourceRef{Repo: sc.repo, RepoBasis: sc.c.view.RepoBasis, Private: sc.private}
 	if sc.reason != "" {
 		lc.reason(sc.reason)
 		return
 	}
-	pod := ""
-	if sample != nil {
-		pod = sample.Pod
-	}
-	rev, basis := sc.podRevision(pod)
+	rev, basis, how := lc.l.sampleRevision(ctx, clusterID, sc, sample)
 	if rev == "" {
 		lc.reason(model.CodeLocRevisionUnknown)
 		return
+	}
+	lc.out.Source.SampleRevision = how
+	if how == model.CodeSampleRevUnknown {
+		lc.reason(model.CodeLocSampleRevisionUnknown) // 按现在线上的提交定位：行号可能不是出错时的
 	}
 	full, err := lc.l.resolve(ctx, sc.repo, rev)
 	if err != nil {

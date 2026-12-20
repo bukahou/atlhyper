@@ -21090,7 +21090,7 @@ components:
           type: array
           items:
             type: string
-            enum: [no_stack, stack_unrecognized, no_own_frame, no_log_location, no_span_code, no_code_source, repo_not_readable, revision_unknown, not_in_repo, tree_truncated, no_route, search_no_match, search_rate_limited, github_rate_limited, github_failed, call_budget_exhausted, content_hidden, no_samples]
+            enum: [no_stack, stack_unrecognized, no_own_frame, no_log_location, no_span_code, no_code_source, repo_not_readable, revision_unknown, not_in_repo, tree_truncated, no_route, search_no_match, search_only_tests, search_rate_limited, github_rate_limited, github_failed, call_budget_exhausted, content_hidden, no_samples, sample_revision_unknown]
           description: 为什么退到下一步、为什么定位不到（页面按码取说法）
         frames:
           type: array
@@ -21120,7 +21120,7 @@ components:
       type: object
       additionalProperties: false
       description: 用的是哪个仓库与提交、各靠什么认出来的
-      required: [repo, revision, short, repoBasis, revisionBasis, private]
+      required: [repo, revision, short, repoBasis, revisionBasis, sampleRevision, private]
       properties:
         repo:
           type: string
@@ -21136,6 +21136,10 @@ components:
         revisionBasis:
           type: string
           enum: ['', image, resource, version]
+        sampleRevision:
+          type: string
+          enum: ['', pod, history, version, unknown]
+          description: 出错的样例跑的是哪个提交、怎么认出来的：pod = 样例的 Pod 还在；history = Pod 已换掉，样例那一刻版本历史里在线的只有这一个；version = 那一刻几个版本同时在线，按样例的 service.version 与镜像标签认出；unknown = 都认不出，按服务现在线上的提交定位（行号可能对不上）；没有提交时为空串
         private:
           type: boolean
           description: 私有仓库（读它的代码片段与提交改动记审计）
@@ -21216,7 +21220,8 @@ components:
           type: array
           items:
             type: string
-            enum: [error_before_change, code_unchanged_since_before_history, location_not_precise, revision_unknown, blame_failed, no_history, change_not_live, history_too_short, first_seen_unknown, error_group_too_old, github_rate_limited, github_failed, call_budget_exhausted, content_hidden]
+            enum: [error_before_change, code_unchanged_since_before_history, location_not_precise, revision_unknown, blame_failed, no_history, change_not_live, history_too_short, first_seen_unknown, error_group_too_old, github_rate_limited, github_failed, call_budget_exhausted, content_hidden, no_stack, stack_unrecognized, no_own_frame, no_log_location, no_span_code, no_code_source, repo_not_readable, not_in_repo, tree_truncated, no_route, search_no_match, search_only_tests, search_rate_limited, no_samples, sample_revision_unknown]
+          description: 判断的原因；定位整个失败时照定位的原因码给（与 ErrorCodeView.reasons 同一套码）
         lines:
           type: array
           items:

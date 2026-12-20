@@ -26,6 +26,18 @@ func RevisionOfImageRef(ref string) string {
 	return revisionOfTag(tagged.Tag())
 }
 
+// ImageTag 镜像引用的标签；没有标签（只有摘要）或不是镜像引用时为空
+func ImageTag(ref string) string {
+	named, ok := parseNamed(ref)
+	if !ok {
+		return ""
+	}
+	if tagged, ok := named.(reference.Tagged); ok {
+		return tagged.Tag()
+	}
+	return ""
+}
+
 // RevisionOfVersion service.version 末尾的提交号：「标签@摘要」的写法（OTel Operator 按 Pod 的镜像引用注入）先去掉 @ 之后
 func RevisionOfVersion(v string) string {
 	v, _, _ = strings.Cut(strings.TrimSpace(v), "@")

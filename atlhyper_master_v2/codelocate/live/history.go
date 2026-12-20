@@ -15,8 +15,8 @@ import (
 const (
 	// HistoryRetention 版本历史留多久（与错误分组一致：「当时跑的是哪个版本」要覆盖错误留着的那么久）
 	HistoryRetention = model.ErrorRetentionDays * 24 * time.Hour
-	// historyFlushEvery 最后看到的时刻多久写一次库（每轮都看，不每轮都写）
-	historyFlushEvery = 5 * time.Minute
+	// HistoryFlushEvery 最后看到的时刻多久写一次库（每轮都看，不每轮都写；库里的最后看到最多晚这么久）
+	HistoryFlushEvery = 5 * time.Minute
 	// historyForget 内存里多久没看到的放掉（库里还在）
 	historyForget = 24 * time.Hour
 )
@@ -79,13 +79,13 @@ func (h *History) Observe(clusterID string, snap *cluster.ClusterSnapshot, now t
 	}
 }
 
-// Flush 写库：没写过的、最后看到比上次写的晚 historyFlushEvery 以上的；写失败的下次再写。内存里很久没看到的放掉
+// Flush 写库：没写过的、最后看到比上次写的晚 HistoryFlushEvery 以上的；写失败的下次再写。内存里很久没看到的放掉
 func (h *History) Flush(ctx context.Context, now time.Time) error {
 	h.mu.Lock()
 	var batch []database.WorkloadRevision
 	var keys []historyKey
 	for k, row := range h.rows {
-		if row.written.IsZero() || row.row.LastSeen.Sub(row.written) >= historyFlushEvery {
+		if row.written.IsZero() || row.row.LastSeen.Sub(row.written) >= HistoryFlushEvery {
 			batch = append(batch, row.row)
 			keys = append(keys, k)
 		}

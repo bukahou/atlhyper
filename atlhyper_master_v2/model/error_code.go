@@ -34,12 +34,23 @@ const (
 	CodeLocTreeTruncated      = "tree_truncated"        // 目录树太大，GitHub 没给全（逐个试读过）
 	CodeLocNoRoute            = "no_route"              // 出错那一段没有路由（http.route），没法按路由搜
 	CodeLocSearchNoMatch      = "search_no_match"       // 按路由搜不到（或搜到的不在线上那个提交里）
+	CodeLocSearchOnlyTests    = "search_only_tests"     // 按路由搜到的都是测试文件（不当成候选）
 	CodeLocSearchRateLimited  = "search_rate_limited"   // 代码搜索限流中（每分钟 10 次）
 	CodeLocGitHubRateLimited  = "github_rate_limited"   // GitHub 限流中
 	CodeLocGitHubFailed       = "github_failed"         // 调 GitHub 没成功
 	CodeLocCallBudgetExceeded = "call_budget_exhausted" // 这一次打开调 GitHub 的次数用完了
 	CodeLocContentHidden      = "content_hidden"        // 没有 traces.read：调用栈与样例看不到
 	CodeLocNoSamples          = "no_samples"            // 这段时间里没有样例
+	// CodeLocSampleRevisionUnknown 认不出出错的样例跑的是哪个提交（Pod 已换掉、版本历史里认不出），按服务现在线上的提交定位
+	CodeLocSampleRevisionUnknown = "sample_revision_unknown"
+)
+
+// 出错的样例跑的是哪个提交、怎么认出来的（CodeSourceRef.SampleRevision）
+const (
+	CodeSampleRevPod     = "pod"     // 样例的 Pod 还在：它跑的提交
+	CodeSampleRevHistory = "history" // Pod 已经换掉：样例那一刻版本历史里在线的只有这一个
+	CodeSampleRevVersion = "version" // 样例那一刻几个版本同时在线（滚动发布中）：按样例的 service.version 与镜像标签认出
+	CodeSampleRevUnknown = "unknown" // 都认不出：退回服务现在线上的提交（行号可能对不上）
 )
 
 // 一帧对得怎样
@@ -73,7 +84,9 @@ type CodeSourceRef struct {
 	Short         string `json:"short"`
 	RepoBasis     string `json:"repoBasis"`
 	RevisionBasis string `json:"revisionBasis"` // image / resource / version（同代码来源）
-	Private       bool   `json:"private"`
+	// SampleRevision 出错的样例跑的是哪个提交、怎么认出来的（CodeSampleRev*）；没有提交时为空串
+	SampleRevision string `json:"sampleRevision"`
+	Private        bool   `json:"private"`
 }
 
 // ErrorCodeFrame 一帧（前五项与错误详情的 ErrorStackFrame 同义；class 改按「在不在这个服务的仓库里」判）

@@ -109,7 +109,9 @@ type ErrorSample struct {
 	SpanCodeFunction string `json:"spanCodeFunction,omitempty"`
 	// Route 出错那一段的 http.route（收请求一侧的路由模板）；没有为空串
 	Route string `json:"route,omitempty"`
-	// 旧版 Agent 不给上面五项（为空串 / 0）
+	// Version 出错那一段所在服务的 service.version（资源属性）；没有为空串
+	Version string `json:"version,omitempty"`
+	// 旧版 Agent 不给上面六项（为空串 / 0）
 }
 
 // ErrorDimension 出错的 span 在某个维度上的分布（只在查单个分组时给）

@@ -230,7 +230,7 @@ func TestErrorSamples_CodeAttributesAndRoute(t *testing.T) {
 	for _, must := range []string{"AS code_func", "AS span_code_file", "AS span_code_line", "AS span_code_func", "AS route",
 		"SpanAttributes['code.file.path']", "SpanAttributes['code.filepath']", "SpanAttributes['code.lineno']",
 		"SpanAttributes['code.function.name']", "SpanAttributes['code.function']", "SpanAttributes['code.namespace']",
-		"SpanAttributes['http.route']", "LogAttributes['code.function.name']", "AS l_func"} {
+		"SpanAttributes['http.route']", "LogAttributes['code.function.name']", "AS l_func", "AS version", "ResourceAttributes['service.version']"} {
 		if !strings.Contains(sql, must) {
 			t.Errorf("样例缺 %s", must)
 		}

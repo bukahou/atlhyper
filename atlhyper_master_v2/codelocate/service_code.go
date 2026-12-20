@@ -5,10 +5,12 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 
 	"AtlHyper/atlhyper_master_v2/codelocate/origin"
+	"AtlHyper/atlhyper_master_v2/codelocate/source"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -51,18 +53,14 @@ func (sc serviceCode) liveRevision() (rev, basis string) {
 	return "", ""
 }
 
-// podRevision 某个 Pod 跑的提交；Pod 已经不在时退回线上唯一的那个
-func (sc serviceCode) podRevision(pod string) (rev, basis string) {
-	for _, p := range sc.c.pods {
-		if p.Pod == pod && p.Revision != "" {
-			return p.Revision, p.RevisionBasis
-		}
-	}
-	return sc.liveRevision()
+// seenRevision 版本历史的一行（应用容器的、认出了提交的）：哪个提交、镜像标签、在线的那段时间
+type seenRevision struct {
+	Revision, Basis, Tag string
+	FirstSeen, LastSeen  time.Time
 }
 
-// history 落点工作负载的版本历史（应用容器的；按第一次看到的时刻从旧到新），给包含关系查找用
-func (l *Locator) history(ctx context.Context, clusterID string, sc serviceCode) []origin.Revision {
+// historySeen 落点工作负载的版本历史（只取应用容器的、认得出提交的行；顺序同库里给的）
+func (l *Locator) historySeen(ctx context.Context, clusterID string, sc serviceCode) []seenRevision {
 	t := sc.c.target
 	if t.Workload == "" || l.d.History == nil {
 		return nil
@@ -78,14 +76,24 @@ func (l *Locator) history(ctx context.Context, clusterID string, sc serviceCode)
 			containers = append(containers, p.Container)
 		}
 	}
-	out := make([]origin.Revision, 0, len(rows))
+	out := make([]seenRevision, 0, len(rows))
 	for _, r := range rows {
 		if len(containers) > 0 && !slices.Contains(containers, r.Container) {
 			continue
 		}
-		if rev, _ := l.revisionOfHistoryRow(r, sc.c.platform); rev != "" {
-			out = append(out, origin.Revision{Revision: rev, FirstSeen: r.FirstSeen})
+		if rev, basis := l.revisionOfHistoryRow(r, sc.c.platform); rev != "" {
+			out = append(out, seenRevision{Revision: rev, Basis: basis, Tag: source.ImageTag(r.ImageRef), FirstSeen: r.FirstSeen, LastSeen: r.LastSeen})
 		}
+	}
+	return out
+}
+
+// history 落点工作负载的版本历史（应用容器的；按第一次看到的时刻从旧到新），给包含关系查找用
+func (l *Locator) history(ctx context.Context, clusterID string, sc serviceCode) []origin.Revision {
+	seen := l.historySeen(ctx, clusterID, sc)
+	out := make([]origin.Revision, 0, len(seen))
+	for _, r := range seen {
+		out = append(out, origin.Revision{Revision: r.Revision, FirstSeen: r.FirstSeen})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].FirstSeen.Before(out[j].FirstSeen) })
 	return out
