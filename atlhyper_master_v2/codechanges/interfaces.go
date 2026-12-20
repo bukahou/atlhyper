@@ -10,8 +10,8 @@ import (
 	"errors"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/codelocate"
-	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
@@ -36,10 +36,10 @@ type Query struct {
 // ErrInvalidQuery 时间段不合格
 var ErrInvalidQuery = errors.New("时间段不合格")
 
-// GitHubCommits 读提交（github.Client 满足）
+// GitHubCommits 读提交（codehost.CodeHost 满足）
 type GitHubCommits interface {
-	CompareCommits(ctx context.Context, repo, base, head string) (*github.CommitRange, error)
-	ListCommitsInRange(ctx context.Context, repo, branch string, since, until time.Time, limit int) ([]github.Commit, error)
+	CompareCommits(ctx context.Context, repo, base, head string) (*codehost.Comparison, error)
+	ListCommits(ctx context.Context, repo string, q codehost.CommitQuery) ([]codehost.Commit, error)
 }
 
 // RepoScope 这个仓库能不能读（公开的能，私有的要在名单里；aitools.GitHubRepoScope 满足）

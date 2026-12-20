@@ -15,6 +15,7 @@ import { opsJa } from "./ui-ops-ja";
 import { servicesJa } from "./ui-services-ja";
 import { conformanceJa } from "./ui-conformance-ja";
 import { codeSourcesJa } from "./ui-codesources-ja";
+import { codeLocateJa } from "./ui-codelocate-ja";
 import { podSeriesJa } from "./ui-podseries-ja";
 import { profilesJa } from "./ui-profiles-ja";
 import { logsJa } from "./ui-logs-ja";
@@ -35,6 +36,7 @@ export const uiJa: UiTranslations = {
   services: servicesJa,
   conformance: conformanceJa,
   codeSources: codeSourcesJa,
+  codeLocate: codeLocateJa,
   podSeries: podSeriesJa,
   profiles: profilesJa,
   logs: logsJa,
@@ -120,6 +122,9 @@ export const uiJa: UiTranslations = {
       upstream_unavailable: "Agent 側で一時的にこのデータを取得できません",
       history_unavailable: "コマンド履歴に一時的に書き込めないため、記録を残せるまで送信していません。クラスターは変更されていません",
       forbidden_field: "この絞り込みには上位の権限が必要です",
+      code_not_readable: "このサービスのコードは読めません（リポジトリが分からない、読めない、または GitHub 未接続）",
+      revision_unknown: "このサービスがいま動かしているコミットが分からないか、このコミットは動かしたことがありません",
+      code_host_limited: "GitHub のレート制限中です。少し後で再試行してください",
       plan_state: "現在のプランの状態ではこの操作はできません",
       owner_changed: "担当者がほかの人に変更されたところです。再読み込みしてから操作してください",
       plan_expired: "このプランは無効になっています",
@@ -852,7 +857,7 @@ export const uiJa: UiTranslations = {
       ai_analysis: "AI 分析", ai_recommendation: "AI 提案", ai_summary: "AI 要約", ai_report: "AI レポート",
       notify_receiver: "通知の送信先", notify_rule: "通知ルール", notify_rule_order: "ルールの順序", notify_rule_match: "ルールの照合テスト",
       notify_silence: "サイレンス", notify_smtp: "送信設定", notify_policy: "通知ポリシー", notify_test: "テスト送信",
-      github: "GitHub 接続", github_repo_services: "リポジトリに対応するサービス", code_registration: "コードの出どころの登録", slo_target: "SLO 目標", mcp_tool: "MCP ツール", ai_tool: "AI ツール", command: "コマンド",
+      github: "GitHub 接続", github_repo_services: "リポジトリに対応するサービス", code_registration: "コードの出どころの登録", code_snippet: "非公開リポジトリのコード断片", code_commit: "非公開リポジトリのコミットの変更", slo_target: "SLO 目標", mcp_tool: "MCP ツール", ai_tool: "AI ツール", command: "コマンド",
       ai_autonomy: "「AtlHyper にどこまで任せるか」", ai_writing_language: "「AI が書く言語」", genai_content: "LLM 呼び出しの内容", notify_detector: "システム組み込みの検知", alert_condition: "アラート条件",
       action_plan: "プラン", incident_owner: "インシデントの担当者", incident_postmortem: "ポストモーテム", error_group: "エラーの種類", probe_target: "「外部からの確認」の設定", entry_component: "入口経路上のコンポーネント", profile: "プロファイル",
     },

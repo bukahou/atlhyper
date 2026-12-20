@@ -25,7 +25,8 @@ const (
 	CodeHintImageAnnotationMissing = "image_annotation_missing" // 镜像读到了，没有 org.opencontainers.image.source / revision
 	CodeHintVCSAttributesMissing   = "vcs_attributes_missing"   // 应用没报 vcs.repository.url.full / vcs.ref.head.revision
 	CodeHintImageNotReadable       = "image_not_readable"       // 镜像仓库读不了（要凭据、没有这个摘要、出错）
-	CodeHintImagePending           = "image_pending"            // 镜像标注还没读到（后台每分钟读一批）
+	CodeHintImagePending           = "image_pending"            // 镜像标注还没读到（链路里见过的服务，后台每分钟读一批）
+	CodeHintImageNotWatched        = "image_not_watched"        // 镜像标注没读：这个服务最近 7 天没在链路里见过，后台只读见过的服务的镜像
 	CodeHintContainerAmbiguous     = "container_ambiguous"      // Pod 里有几个容器，认不准哪个是这个服务的
 	CodeHintRepoNotSupported       = "repo_not_supported"       // 仓库不在 GitHub
 	CodeHintSourceAmbiguous        = "source_ambiguous"         // 同一来源给了几个不同的仓库，没用

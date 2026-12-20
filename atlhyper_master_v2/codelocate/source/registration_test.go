@@ -43,7 +43,7 @@ func TestRegistrationFor(t *testing.T) {
 
 // 登记的名字：1–255 个字符、没有控制字符；带点、下划线、大写都可以（OTel 的服务名没有小写短横线的限制）
 func TestValidName(t *testing.T) {
-	for _, ok := range []string{"checkout", "Checkout.API", "shop_v2", "spring-samples", strings.Repeat("a", 255)} {
+	for _, ok := range []string{"checkout", "Checkout.API", "shop_v2", "shop-samples", strings.Repeat("a", 255)} {
 		if !ValidName(ok) {
 			t.Errorf("%q 应该可以", ok)
 		}

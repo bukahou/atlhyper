@@ -221,3 +221,25 @@ func TestErrorGroups_LogsSubqueryScopedToGroupServices(t *testing.T) {
 		t.Errorf("同一时段的日志子查询同样只取这两个服务：%d\n%s", len(bargs), baseline)
 	}
 }
+
+// 样例多带出错那一段的 code.*、http.route 与同一段日志的函数名（现行名与旧名都认；旧约定的函数名拼上 code.namespace）
+func TestErrorSamples_CodeAttributesAndRoute(t *testing.T) {
+	from := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	q := repository.ErrorGroupsQuery{From: from, To: from.Add(time.Hour), Service: "shop/checkout"}
+	sql := errorSamplesSQL(newErrorScope(q, timeRange{q.From, q.To}).build(), 3)
+	for _, must := range []string{"AS code_func", "AS span_code_file", "AS span_code_line", "AS span_code_func", "AS route",
+		"SpanAttributes['code.file.path']", "SpanAttributes['code.filepath']", "SpanAttributes['code.lineno']",
+		"SpanAttributes['code.function.name']", "SpanAttributes['code.function']", "SpanAttributes['code.namespace']",
+		"SpanAttributes['http.route']", "LogAttributes['code.function.name']", "AS l_func"} {
+		if !strings.Contains(sql, must) {
+			t.Errorf("样例缺 %s", must)
+		}
+	}
+	// 阳性对照：原有的列还在
+	if !strings.Contains(sql, "AS code_file") {
+		t.Error("原有的 code_file 不见了")
+	}
+	if got := codeFunctionExpr("SpanAttributes"); !strings.Contains(got, "concat(SpanAttributes['code.namespace'], '.', SpanAttributes['code.function'])") {
+		t.Errorf("旧约定拼函数名：%s", got)
+	}
+}

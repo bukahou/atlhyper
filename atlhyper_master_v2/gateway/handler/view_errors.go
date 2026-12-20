@@ -16,6 +16,12 @@ const (
 	CodeUpstreamTimeout     ViewErrorCode = "upstream_timeout"
 	CodeUpstreamUnavailable ViewErrorCode = "upstream_unavailable"
 	CodeForbiddenField      ViewErrorCode = "forbidden_field"
+	// CodeCodeNotReadable 这个服务的代码读不了（不知道仓库、仓库读不了、没连 GitHub）
+	CodeCodeNotReadable ViewErrorCode = "code_not_readable"
+	// CodeRevisionUnknown 不知道这个服务线上跑的是哪个提交，或给的提交不是它跑过的
+	CodeRevisionUnknown ViewErrorCode = "revision_unknown"
+	// CodeCodeHostLimited GitHub 限流中，或这一次调 GitHub 的次数用完了
+	CodeCodeHostLimited ViewErrorCode = "code_host_limited"
 	// CodeHistoryUnavailable 会改集群的操作写不进指令历史：为了留痕没有下发，集群没有改动
 	CodeHistoryUnavailable ViewErrorCode = "history_unavailable"
 	// CodePlanState 方案当前的状态不允许这样做（如已经批准过）

@@ -101,18 +101,18 @@ func TestSources_ImageAnnotations(t *testing.T) {
 
 // 镜像没有标注、版本是「标签@摘要」、没报 vcs.*、服务命名空间 ≠ K8s 命名空间：按落点找到 Pod，只有提交、缺仓库（partial），提示按标准怎么补
 func TestSources_PartialWithoutRepo(t *testing.T) {
-	conf := &apm.ServiceConformance{ResourceKeys: []string{"service.name", "service.version"}, Versions: []string{"3.5.6-b26f235@" + digB}}
-	snap := svcSnap("spring-samples", "petshop", "dev", "petshop-run", conf, "example/petshop:3.5.6-b26f235@"+digB, digB)
+	conf := &apm.ServiceConformance{ResourceKeys: []string{"service.name", "service.version"}, Versions: []string{"3.5.6-abc1234@" + digB}}
+	snap := svcSnap("storefront", "petshop", "dev", "petshop-run", conf, "example/petshop:3.5.6-abc1234@"+digB, digB)
 	l, _ := newTestLocator(snap, mapImages{digB: {Status: imagemeta.StatusNoAnnotation}})
 	r := mustOne(t, l)
 	if r.State != model.CodeStatePartial || !slices.Equal(r.Missing, []string{"repo"}) || r.Readable != model.CodeReadableNoRepo ||
-		len(r.Live.Revisions) != 1 || r.Live.Revisions[0].Revision != "b26f235" || r.Live.Revisions[0].Basis != "version" || r.Live.Pods != 1 {
+		len(r.Live.Revisions) != 1 || r.Live.Revisions[0].Revision != "abc1234" || r.Live.Revisions[0].Basis != "version" || r.Live.Pods != 1 {
 		t.Errorf("只有提交：%+v", r)
 	}
 	if !slices.Equal(r.Hints, []string{model.CodeHintImageAnnotationMissing, model.CodeHintVCSAttributesMissing}) {
 		t.Errorf("提示：%v", r.Hints)
 	}
-	d, err := l.Source(context.Background(), "cluster-a", "spring-samples", "petshop", "dev")
+	d, err := l.Source(context.Background(), "cluster-a", "storefront", "petshop", "dev")
 	if err != nil || d.K8sNamespace != "petshop-run" || len(d.Pods) != 1 || d.Pods[0].K8sNamespace != "petshop-run" || d.Pods[0].ImageMeta != "no_annotation" ||
 		d.Pods[0].RevisionBasis != "version" || len(d.Evidence) != 4 {
 		t.Fatalf("详情：%+v %v", d, err)
@@ -125,7 +125,7 @@ func TestSources_PartialWithoutRepo(t *testing.T) {
 		t.Errorf("证据：%v", ev)
 	}
 	// 登记一个不在安装范围的公开仓库后：found，依据登记
-	if _, err := l.Register(context.Background(), "cluster-a", []RegistrationInput{{Namespace: "spring-samples", Service: "petshop", Repo: "example-org/petshop"}}); err != nil {
+	if _, err := l.Register(context.Background(), "cluster-a", []RegistrationInput{{Namespace: "storefront", Service: "petshop", Repo: "example-org/petshop"}}); err != nil {
 		t.Fatal(err)
 	}
 	if r := mustOne(t, l); r.State != model.CodeStateFound || r.RepoBasis != "registration" || r.Readable != model.CodeReadableOK {
@@ -293,5 +293,25 @@ func TestSourceFacts_NoGitHubCalls(t *testing.T) {
 	}
 	if got, _ := l.Sources(context.Background(), "cluster-a"); r.calls != 1 || got.Data[0].Readable != model.CodeReadableOK {
 		t.Errorf("页面用的问一次：%d 次", r.calls)
+	}
+}
+
+// 只有登记、最近没在链路里见过、但落点有同名工作负载在跑：后台只读见过的服务的镜像，⛔ 不说「稍后再看」，说读不到的原因；见过的服务照旧是「还没读到」
+func TestSources_NotSeenImageNotWatched(t *testing.T) {
+	snap := svcSnap("shop", "cart", "", "shop", nil, "ghcr.io/example-org/cart:1.0", digA)
+	snap.OTel.APMServices = nil // 链路里没有这个服务，只剩工作负载与 Pod
+	l, _ := newTestLocator(snap, mapImages{}, reg("shop", "cart", "example-org/registered"))
+	r := mustOne(t, l)
+	if r.Seen || r.Live.Pods != 1 {
+		t.Fatalf("前提：没见过、有 Pod：%+v", r)
+	}
+	if slices.Contains(r.Hints, model.CodeHintImagePending) || !slices.Contains(r.Hints, model.CodeHintImageNotWatched) {
+		t.Errorf("没见过的服务：%v", r.Hints)
+	}
+	// 对照：链路里见过的同一个服务，镜像还没读 = image_pending
+	seen := svcSnap("shop", "cart", "", "shop", nil, "ghcr.io/example-org/cart:1.0", digA)
+	l, _ = newTestLocator(seen, mapImages{}, reg("shop", "cart", "example-org/registered"))
+	if r := mustOne(t, l); !r.Seen || !slices.Contains(r.Hints, model.CodeHintImagePending) || slices.Contains(r.Hints, model.CodeHintImageNotWatched) {
+		t.Errorf("见过的服务：%+v", r)
 	}
 }

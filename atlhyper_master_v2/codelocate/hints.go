@@ -10,7 +10,8 @@ import (
 )
 
 // hintsOf 「按标准怎么补」与「为什么认不出」的提示码（按固定顺序、去重）
-func hintsOf(facts []podFacts, conf *apm.ServiceConformance, merged source.RepoResult, missing []string, pods int) []string {
+// seen = 最近 7 天在链路里见过：后台只读见过的服务的镜像（Refresher.wantImages），没见过的还没读时说原因，⛔ 不说「稍后再看」
+func hintsOf(facts []podFacts, conf *apm.ServiceConformance, merged source.RepoResult, missing []string, pods int, seen bool) []string {
 	var out []string
 	add := func(code string) {
 		if !slices.Contains(out, code) {
@@ -37,7 +38,11 @@ func hintsOf(facts []podFacts, conf *apm.ServiceConformance, merged source.RepoR
 			case imagemeta.StatusUnauthorized, imagemeta.StatusNotFound, imagemeta.StatusFailed:
 				add(model.CodeHintImageNotReadable)
 			case model.CodeImageMetaNotRead:
-				add(model.CodeHintImagePending)
+				if seen {
+					add(model.CodeHintImagePending)
+				} else {
+					add(model.CodeHintImageNotWatched)
+				}
 			}
 		}
 	}

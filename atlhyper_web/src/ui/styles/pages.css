@@ -544,3 +544,12 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 .pm-edit{display:grid;gap:12px}
 .pm-rows{display:grid;gap:6px}
 .pm-owner{max-width:160px}
+/* 出错的地方到代码：片段、帧的仓库路径、新旧判断的三个时刻、提交的改动 */
+.code-snip{margin:0 16px 12px;border:1px solid var(--line);border-radius:8px;overflow:auto;font:400 12px/1.55 var(--f-mono);background:var(--raised)}
+.code-snip div{display:grid;grid-template-columns:44px minmax(0,1fr);white-space:pre} .code-snip div b{font-weight:400;color:var(--fg3);text-align:right;padding-right:10px;user-select:none}
+.code-snip div.hl{background:var(--crit-bg)} .code-snip-ft{padding:0 16px 10px;font-size:12px;color:var(--fg3);display:flex;gap:10px;flex-wrap:wrap}
+.sf a{color:var(--fg3);font-size:12px;white-space:nowrap} .sf .repo-path{color:var(--fg2)}
+.code-how{padding:0 16px 12px;font-size:12.5px;color:var(--fg2);display:grid;gap:4px}
+.code-moments{display:grid;gap:8px;padding:4px 16px 12px} .code-moments > div{display:grid;grid-template-columns:minmax(120px,auto) minmax(0,1fr);gap:10px;align-items:baseline}
+.code-moments dt{color:var(--fg3);font-size:12px} .code-moments dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.code-patch{margin:4px 0 0;max-height:320px;overflow:auto;font:400 11.5px/1.5 var(--f-mono);white-space:pre;background:var(--raised);border:1px solid var(--line);border-radius:6px;padding:6px 8px}

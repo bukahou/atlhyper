@@ -8,7 +8,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/github"
+	"AtlHyper/atlhyper_master_v2/codehost"
 )
 
 const (
@@ -43,7 +43,7 @@ type commitLine struct {
 	Date         time.Time `json:"date"`
 	Author       string    `json:"author"`
 	Title        string    `json:"title"`
-	TitleClipped bool      `json:"titleClipped,omitempty"` // 标题行超过 github.MaxCommitTitleRunes，已截短
+	TitleClipped bool      `json:"titleClipped,omitempty"` // 标题行超过 codehost.MaxCommitTitleRunes，已截短
 	// FullMessageChars 说明不止标题行时全文多少个字符（全文用 github_read_commit 看）；只有一行时不给
 	FullMessageChars int `json:"fullMessageChars,omitempty"`
 }
@@ -70,16 +70,16 @@ type commitPage struct {
 }
 
 // commitLineOf 列提交时的一条
-func commitLineOf(c github.Commit) commitLine {
+func commitLineOf(c codehost.Commit) commitLine {
 	title, clipped := c.ShortTitle()
-	line := commitLine{SHA: c.SHA, Date: c.Date, Author: c.Author, Title: title, TitleClipped: clipped}
+	line := commitLine{SHA: shortSHA(c.SHA), Date: c.Date, Author: c.Author, Title: title, TitleClipped: clipped}
 	if c.Title() != c.Message {
 		line.FullMessageChars = len([]rune(c.Message))
 	}
 	return line
 }
 
-func recentCommitsTool(client github.Client, check func(context.Context, string) error) *toolkit.Tool {
+func recentCommitsTool(client codehost.CodeHost, check func(context.Context, string) error) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[githubCommitsParams]{
 		Name: "github_recent_commits",
 		Description: fmt.Sprintf("查看仓库 %s 分支最近的提交：每条给提交号、时间、作者与说明的第一行。了解最近的代码变更时用。",
@@ -96,7 +96,7 @@ func recentCommitsTool(client github.Client, check func(context.Context, string)
 			if err := check(ctx, p.Repo); err != nil {
 				return "", err
 			}
-			commits, err := client.ListCommits(ctx, p.Repo, defaultGitHubBranch, orDefault(p.Limit, 10))
+			commits, err := client.ListCommits(ctx, p.Repo, codehost.CommitQuery{Ref: defaultGitHubBranch, Limit: orDefault(p.Limit, 10)})
 			if err != nil {
 				return "", fmt.Errorf("获取提交记录失败: %w", err)
 			}
@@ -116,7 +116,7 @@ func recentCommitsTool(client github.Client, check func(context.Context, string)
 	})
 }
 
-func readCommitTool(client github.Client, check func(context.Context, string) error) *toolkit.Tool {
+func readCommitTool(client codehost.CodeHost, check func(context.Context, string) error) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[githubReadCommitParams]{
 		Name: readCommitToolName,
 		Description: fmt.Sprintf("读关联 GitHub 仓库里一个提交的完整说明（一次给 %d 个字符；没给完时结果里有 nextOffset，带上它接着读）。提交说明很长（如一次发布合并了很多改动）、要看细节时用。",
@@ -150,4 +150,12 @@ func readCommitTool(client github.Client, check func(context.Context, string) er
 			return marshal(page)
 		},
 	})
+}
+
+// shortSHA 列提交时给提交号前 7 位（与 github_read_commit 接受的长度一致）
+func shortSHA(sha string) string {
+	if len(sha) > 7 {
+		return sha[:7]
+	}
+	return sha
 }

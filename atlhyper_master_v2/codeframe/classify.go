@@ -41,17 +41,7 @@ var javaLibPrefixes = []string{
 // ClassOf 一帧是自己的代码还是库。function 是函数全名（Go 为 导入路径.函数，JVM 为 类全名.方法），file 是源文件路径（可以为空）。
 // 不会返回 Blocked：停住的地方要看栈的上下文（见 IsWaitFunction）
 func ClassOf(function, file string) Class {
-	for _, mark := range libPathMarks {
-		if strings.Contains(file, mark) {
-			return Lib
-		}
-	}
-	// Node 的核心模块（node:events、node:internal/… 都是 node: 开头）
-	if strings.HasPrefix(file, "node:") {
-		return Lib
-	}
-	// -trimpath 编出来的模块路径带版本：github.com/x/y@v1.2.3/z.go
-	if strings.Contains(file, "@v") {
+	if IsLibraryPath(file) {
 		return Lib
 	}
 	if goStdTop[goTopPackage(function)] {
@@ -63,6 +53,17 @@ func ClassOf(function, file string) Class {
 		}
 	}
 	return Own
+}
+
+// IsLibraryPath 源文件路径本身说明是库：模块缓存、vendor、Python 的安装目录、node_modules、Node 的核心模块（node:）、
+// -trimpath 编出来带版本的模块路径（github.com/x/y@v1.2.3/z.go）。定位到代码时这些帧不去仓库里对
+func IsLibraryPath(file string) bool {
+	for _, mark := range libPathMarks {
+		if strings.Contains(file, mark) {
+			return true
+		}
+	}
+	return strings.HasPrefix(file, "node:") || strings.Contains(file, "@v")
 }
 
 // goTopPackage Go 函数全名的导入路径第一段：net/http.(*conn).serve → net；runtime.gopark → runtime；

@@ -25,7 +25,7 @@ export interface ErrorListFilter {
 }
 
 /** 顶栏的时间范围 → 接口参数：预设传 since，自定义传 from / to */
-function windowParams(range: TimeRangeParams): Record<string, string> {
+export function windowParams(range: TimeRangeParams): Record<string, string> {
   if (range.startTime && range.endTime) return { from: range.startTime, to: range.endTime };
   return range.since ? { since: range.since } : {};
 }

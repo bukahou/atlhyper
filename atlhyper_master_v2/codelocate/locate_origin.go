@@ -1,0 +1,127 @@
+package codelocate
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/codehost"
+	"AtlHyper/atlhyper_master_v2/codelocate/origin"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/errorgroups"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// 第一次出现的依据
+const (
+	firstSeenErrorGroup     = "error_group"
+	firstSeenRetentionFloor = "retention_floor"
+)
+
+// origin 新旧判断：取改这几行的提交、它随哪次发布上线、这种错误第一次出现，交给 origin.Decide（规则只在那一处）
+func (lc *locating) origin(ctx context.Context, clusterID string, ev *errorgroups.CodeEvidence) {
+	o := &lc.out.Origin
+	in := origin.Input{Precise: lc.out.Precision == model.CodePrecisionLine && len(lc.located) > 0}
+	if !ev.FirstSeen.IsZero() {
+		in.FirstSeen = ev.FirstSeen
+		in.FirstSeenFloor = ev.FirstSeen.Before(lc.l.now().AddDate(0, 0, -model.ErrorRetentionDays))
+		o.FirstSeen = &model.CodeFirstSeen{At: database.Stamp(ev.FirstSeen), Basis: firstSeenErrorGroup}
+		if in.FirstSeenFloor {
+			o.FirstSeen.Basis = firstSeenRetentionFloor
+		}
+	}
+	hist := []origin.Revision(nil)
+	if lc.sha != "" {
+		hist = lc.l.history(ctx, clusterID, lc.sc)
+	}
+	if in.Precise {
+		lc.lastChange(ctx, &in)
+		if in.Change != nil {
+			lc.liveSince(ctx, &in, hist)
+		}
+	}
+	v := origin.Decide(in)
+	o.Verdict, o.Reasons = v.Verdict, v.Reasons
+	if v.Verdict == origin.VerdictIntroduced && in.Live != nil {
+		gap := int64(in.FirstSeen.Sub(in.Live.At) / time.Second)
+		o.GapSeconds = &gap
+	}
+	if len(hist) > 1 && !in.FirstSeen.IsZero() {
+		var stackFiles []string
+		for _, f := range lc.located {
+			if !slices.Contains(stackFiles, f.repoPath) {
+				stackFiles = append(stackFiles, f.repoPath)
+			}
+		}
+		workload := lc.sc.workloadKey()
+		for _, r := range origin.NearReleases(ctx, lc.l.d.Code, lc.sc.repo, hist, in.FirstSeen, stackFiles) {
+			o.ReleasesBefore = append(o.ReleasesBefore, model.CodeReleaseNear{At: database.Stamp(r.At), Workload: workload, FromRevision: shortSHA(r.FromRevision),
+				ToRevision: shortSHA(r.ToRevision), Compared: r.Compared, Commits: r.Commits, TouchedStackFiles: r.TouchedStackFiles})
+		}
+	}
+}
+
+// lastChange 前 3 帧、各前后 3 行的按行追溯（同一个文件只追溯一次）；有一个文件追溯失败就说不清（⛔ 不拿一部分当全部）
+func (lc *locating) lastChange(ctx context.Context, in *origin.Input) {
+	locs := make([]origin.Located, 0, len(lc.located))
+	for _, f := range lc.located {
+		locs = append(locs, origin.Located{FrameIndex: f.frameIndex, RepoPath: f.repoPath, Line: f.line})
+	}
+	ws := origin.Windows(locs)
+	o := &lc.out.Origin
+	blames := map[string][]codehost.BlameRange{}
+	for _, w := range ws {
+		o.Lines = append(o.Lines, model.CodeLineRange{FrameIndex: w.FrameIndex, Path: w.Path, From: w.From, To: w.To})
+		if _, done := blames[w.Path]; done {
+			continue
+		}
+		rs, err := lc.l.d.Code.Blame(ctx, lc.sc.repo, lc.sha, w.Path)
+		if err != nil {
+			in.ChangeReason = originReasonOf(err)
+			return
+		}
+		blames[w.Path] = rs
+	}
+	c, ok := origin.LatestChange(ws, blames)
+	if !ok {
+		in.ChangeReason = origin.ReasonBlameFailed
+		return
+	}
+	in.Change = &c
+	o.LastChange = &model.CodeCommitRef{SHA: c.Commit.SHA, Short: shortSHA(c.Commit.SHA), Title: c.Commit.Title(), Author: c.Commit.Author,
+		At: database.Stamp(c.Commit.Date), URL: commitURL(lc.sc.repo, c.Commit.SHA), FrameIndex: c.Window.FrameIndex}
+}
+
+// liveSince 改动随哪次发布上线（版本历史里最早一个包含它的）
+func (lc *locating) liveSince(ctx context.Context, in *origin.Input, hist []origin.Revision) {
+	live, err := origin.FirstContaining(ctx, lc.l.d.Code, lc.sc.repo, in.Change.Commit.SHA, hist)
+	switch {
+	case errors.Is(err, origin.ErrNoHistory):
+		in.LiveReason = origin.ReasonNoHistory
+		return
+	case err != nil:
+		in.LiveReason = originReasonOf(err)
+		return
+	}
+	in.Live = &live
+	ls := &model.CodeLiveSince{Basis: live.Basis, Revision: shortSHA(live.Revision), HistoryFrom: database.Stamp(live.HistoryFrom)}
+	if !live.At.IsZero() {
+		ls.At = database.Stamp(live.At)
+	}
+	lc.out.Origin.LiveSince = ls
+}
+
+// originReasonOf 调 GitHub 失败 → 新旧判断的原因码（与定位同一套码）
+func originReasonOf(err error) string {
+	switch reasonOf(err) {
+	case model.CodeLocGitHubRateLimited, model.CodeLocSearchRateLimited:
+		return origin.ReasonGitHubRateLimited
+	case model.CodeLocCallBudgetExceeded:
+		return origin.ReasonCallBudgetExhausted
+	}
+	if errors.Is(err, codehost.ErrNotFound) {
+		return origin.ReasonBlameFailed
+	}
+	return origin.ReasonGitHubFailed
+}

@@ -6,7 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/github"
+	"AtlHyper/atlhyper_master_v2/codehost"
+	"AtlHyper/atlhyper_master_v2/codelocate/redact"
 	"AtlHyper/common/truncate"
 )
 
@@ -30,7 +31,7 @@ type githubSearchParams struct {
 var reposForServiceHint = toolkit.Mention{Tools: []string{codeSourceToolName}, Text: "不知道仓库全名或线上跑的是哪个提交时先用 %s 按服务查。"}
 
 // githubTools 只读、只在仓库范围内（公开仓库，或列入白名单的私有仓库）
-func githubTools(client github.Client, scope *GitHubRepoScope) []*toolkit.Tool {
+func githubTools(client codehost.CodeHost, scope *GitHubRepoScope) []*toolkit.Tool {
 	check := func(ctx context.Context, repo string) error {
 		if scope == nil {
 			return fmt.Errorf("GitHub 工具未配置仓库范围，拒绝读取")
@@ -54,11 +55,11 @@ func githubTools(client github.Client, scope *GitHubRepoScope) []*toolkit.Tool {
 				if err := check(ctx, p.Repo); err != nil {
 					return "", err
 				}
-				content, err := client.ReadFile(ctx, p.Repo, p.Path, orDefaultString(p.Branch, defaultGitHubBranch))
+				file, err := client.ReadFile(ctx, p.Repo, p.Path, orDefaultString(p.Branch, defaultGitHubBranch))
 				if err != nil {
 					return "", fmt.Errorf("读取文件失败: %w", err)
 				}
-				content = redactSecretManifests(content)
+				content := redact.SecretManifests(file.Content)
 				if clipped := truncate.Runes(content, maxFileRunes, ""); len(clipped) < len(content) {
 					content = clipped + fmt.Sprintf("\n... (truncated, total %d bytes)", len(content))
 				}

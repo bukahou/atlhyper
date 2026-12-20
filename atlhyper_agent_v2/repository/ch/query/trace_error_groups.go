@@ -64,6 +64,7 @@ var (
 	logStackCol = "ifNull(l_stack, '')"
 	logFileCol  = "ifNull(l_file, '')"
 	logLineCol  = "ifNull(l_line, '')"
+	logFuncCol  = "ifNull(l_func, '')"
 	hasLogExpr  = "(" + logTypeCol + " != '' OR " + logMsgCol + " != '')"
 	// errorTypeExpr 错误类型：span 事件的；没有时取同一段日志记录里的
 	errorTypeExpr = "if(" + eventTypeExpr + " != '', " + eventTypeExpr + ", " + logTypeCol + ")"
@@ -117,6 +118,7 @@ func errorLogsSubquery(service string, services []string, ranges []timeRange) (s
 		first("LogAttributes["+sqlString(apm.AttrExceptionStacktrace)+"]", "l_stack"),
 		first(logAttrExpr(apm.AttrCodeFilePath), "l_file"),
 		first(logAttrExpr(apm.AttrCodeLineNumber), "l_line"),
+		first(codeFunctionExpr("LogAttributes"), "l_func"),
 	}, ", ") + `
 			FROM otel_logs
 			WHERE ` + strings.Join(conds, " AND ") + `
@@ -248,6 +250,14 @@ func errorSeriesSQL(e errorSQL, step int) string {
 	`, errorKeyCols(e.typeExpr), step, e.from, e.where, errorGroupByCol, errorSeriesRowLimit)
 }
 
+// codeFunctionExpr 一处属性（SpanAttributes / LogAttributes）里的函数全限定名：现行名 code.function.name；
+// 旧约定 code.function 只有函数名，有 code.namespace 时拼成「命名空间.函数」
+func codeFunctionExpr(column string) string {
+	col := func(n string) string { return column + "[" + sqlString(n) + "]" }
+	cur, fn, ns := col(apm.AttrCodeFunctionName.Name), col(apm.AttrCodeFunctionName.Legacy[0]), col(apm.CodeNamespaceLegacy)
+	return "if(" + cur + " != '', " + cur + ", if(" + ns + " != '' AND " + fn + " != '', concat(" + ns + ", '.', " + fn + "), " + fn + "))"
+}
+
 // errorSamplesSQL 每种取最近的几条，带堆栈的排前面
 func errorSamplesSQL(e errorSQL, perGroup int) string {
 	return fmt.Sprintf(`
@@ -255,14 +265,17 @@ func errorSamplesSQL(e errorSQL, perGroup int) string {
 		       TraceId, SpanId, Timestamp, Duration,
 		       %s AS pod,
 		       %s AS msg, %s AS stack, toInt32OrZero(%s) AS status,
-		       %s AS src, %s AS code_file, toInt32OrZero(%s) AS code_line
+		       %s AS src, %s AS code_file, toInt32OrZero(%s) AS code_line, %s AS code_func,
+		       %s AS span_code_file, toInt32OrZero(%s) AS span_code_line, %s AS span_code_func, %s AS route
 		FROM %s
 		WHERE %s
 		ORDER BY (stack != '') DESC, Timestamp DESC
 		LIMIT %d BY %s
 		LIMIT %d
 	`, errorKeyCols(e.typeExpr), resourceAttrExpr("", apm.ResAttrK8sPod), errorMsgExpr, errorStackExpr, httpStatusExpr(),
-		errorSourceExpr, logFileCol, logLineCol, e.from, e.where, perGroup, errorGroupByCol, errorSampleRowLimit)
+		errorSourceExpr, logFileCol, logLineCol, logFuncCol,
+		spanAttrExpr(apm.AttrCodeFilePath), spanAttrExpr(apm.AttrCodeLineNumber), codeFunctionExpr("SpanAttributes"), spanAttrExpr(apm.AttrHTTPRoute),
+		e.from, e.where, perGroup, errorGroupByCol, errorSampleRowLimit)
 }
 
 // errorBaselineSQL 过去 days 天的同一时段（每天一段 [from-d天, to-d天)）；日志子查询按同样几段取、只取 services 的
@@ -478,14 +491,14 @@ func (r *traceRepository) scanErrorSamples(ctx context.Context, query string, ar
 		var k apm.ErrorGroupKey
 		var s apm.ErrorSample
 		var duration int64
-		var status, codeLine int32
+		var status, codeLine, spanCodeLine int32
 		if err := rows.Scan(&k.Service, &k.Namespace, &k.Environment, &k.ErrorType, &k.Operation, &k.Peer, &k.Class, &s.TraceID, &s.SpanID, &s.Timestamp, &duration, &s.Pod, &s.Message, &s.Stacktrace, &status,
-			&s.Source, &s.CodeFile, &codeLine); err != nil {
+			&s.Source, &s.CodeFile, &codeLine, &s.CodeFunction, &s.SpanCodeFile, &spanCodeLine, &s.SpanCodeFunction, &s.Route); err != nil {
 			skips.add(err)
 			continue
 		}
 		if i, ok := index[k]; ok {
-			s.DurationMs, s.StatusCode, s.CodeLine = roundTo(parseDurationNanos(duration), 2), int(status), int(codeLine)
+			s.DurationMs, s.StatusCode, s.CodeLine, s.SpanCodeLine = roundTo(parseDurationNanos(duration), 2), int(status), int(codeLine), int(spanCodeLine)
 			groups[i].Samples = append(groups[i].Samples, s)
 		}
 	}

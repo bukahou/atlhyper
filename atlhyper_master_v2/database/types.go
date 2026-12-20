@@ -90,6 +90,9 @@ const (
 	AuditResourceAIWritingLanguage = "ai_writing_language"
 	// AuditResourceCodeRegistration 代码来源的人工登记（不分集群；旧的按仓库登记记作 github_repo_services，审计里照留）
 	AuditResourceCodeRegistration = "code_registration"
+	// AuditResourceCodeSnippet / AuditResourceCodeCommit 读了私有仓库的代码片段 / 一个提交的改动（目标：仓库与「提交:路径#行」或提交号；⛔ 不记代码）
+	AuditResourceCodeSnippet = "code_snippet"
+	AuditResourceCodeCommit  = "code_commit"
 )
 
 // 账号种类（users.kind）

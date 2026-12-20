@@ -14,6 +14,8 @@ import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { errorDetailQuery, markErrorKnownMutation } from "@/queries/errors";
+import { errorCodeQuery } from "@/queries/code";
+import type { TimeRangeParams } from "@/lib/time-range";
 import { insightQuery } from "@/queries/insight";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { StackedBars } from "@/ui/charts/StackedBars";
@@ -31,6 +33,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { ErrorStackCard } from "./_parts/ErrorStackCard";
+import { CodeOriginCard } from "./_parts/CodeOriginCard";
 import { EpisodesCard, LogsCard, SamplesCard } from "./_parts/ErrorSideCards";
 import { CodeChangesCard } from "@/ui/code/CodeChangesCard";
 import { AskButton } from "@/ui/ask/AskButton";
@@ -60,17 +63,22 @@ export default function ErrorDetailPage() {
   return (
     <main className="content">
       <QueryBlock query={query} requireCluster>
-        {(detail) => <ErrorDetailBody d={detail} clusterId={clusterId} insight={<InsightLine query={insight} />} />}
+        {(detail) => <ErrorDetailBody d={detail} clusterId={clusterId} range={uiRangeParams(range)} insight={<InsightLine query={insight} />} />}
       </QueryBlock>
     </main>
   );
 }
 
-function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clusterId: string; insight: React.ReactNode }) {
+function ErrorDetailBody({ d, clusterId, range, insight }: { d: ErrorGroupDetail; clusterId: string; range: TimeRangeParams; insight: React.ReactNode }) {
   const { t } = useI18n();
   const s = t.ui.errors;
   const x = s.detail;
   const can = useCan();
+  // 代码位置与新旧判断：要调 GitHub，懒加载（不拖慢详情本身）；调用栈与样例是内容级，没有 traces.read 时不发
+  const canCode = can("code.read");
+  const codeQuery = useQuery(errorCodeQuery(clusterId, d.group.fingerprint, range, canCode && !d.locks.content));
+  const codeTarget = { namespace: d.group.namespace, service: d.group.service, env: d.group.environment };
+  const code = { query: codeQuery, canRead: canCode, clusterId, target: codeTarget };
   const now = useNow(60_000);
   const g = d.group;
   const known = useMutation(markErrorKnownMutation());
@@ -201,7 +209,8 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
       </Card>
 
       <div className="col c7">
-        <ErrorStackCard d={d} />
+        <ErrorStackCard d={d} code={code} />
+        <CodeOriginCard {...code} contentLocked={d.locks.content} />
         <CodeChangesCard params={{ namespace: d.group.namespace, service: d.group.service, ...d.codeWindow }} />
         <EpisodesCard d={d} />
       </div>

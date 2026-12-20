@@ -60,6 +60,7 @@ type Server struct {
 	errorGroups        errorgroups.ErrorGroups
 	codeChanges        codechanges.CodeChanges
 	codeSources        handler.CodeSources
+	codeLocate         handler.CodeLocate
 	probes             probes.Probes
 	mcpEntry           ListenerState
 	entryPaths         entrypath.EntryPaths
@@ -95,6 +96,7 @@ type Config struct {
 	ErrorGroups     errorgroups.ErrorGroups // 可选，nil 表示错误合并没有接上
 	CodeChanges     codechanges.CodeChanges // 可选，nil 表示代码改动没有接上
 	CodeSources     handler.CodeSources     // 可选，nil 表示代码来源没有接上
+	CodeLocate      handler.CodeLocate      // 可选，nil 表示定位到代码没有接上
 	Probes          probes.Probes           // 可选，nil 表示外部探测没有接上
 	MCPEntry        ListenerState           // 可选，nil 表示没配 MCP 入口（健康检查不看它）
 	EntryPaths      entrypath.EntryPaths    // 可选，nil 表示入口路径没有接上
@@ -134,6 +136,7 @@ func NewServer(cfg Config) *Server {
 		errorGroups:        cfg.ErrorGroups,
 		codeChanges:        cfg.CodeChanges,
 		codeSources:        cfg.CodeSources,
+		codeLocate:         cfg.CodeLocate,
 		probes:             cfg.Probes,
 		mcpEntry:           cfg.MCPEntry,
 		entryPaths:         cfg.EntryPaths,
@@ -163,6 +166,7 @@ func (s *Server) Start() error {
 	router.SetErrorGroups(s.errorGroups)
 	router.SetCodeChanges(s.codeChanges)
 	router.SetCodeSources(s.codeSources)
+	router.SetCodeLocate(s.codeLocate)
 	router.SetProbes(s.probes)
 	router.SetMCPEntry(s.mcpEntry)
 	router.SetEntryPaths(s.entryPaths)

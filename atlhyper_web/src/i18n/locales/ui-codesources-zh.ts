@@ -54,6 +54,7 @@ export const codeSourcesZh = {
     vcs_attributes_missing: "应用没报 OTel 资源属性 vcs.repository.url.full / vcs.ref.head.revision：可在 OTEL_RESOURCE_ATTRIBUTES 里按标准加上。",
     image_not_readable: "读不了这个镜像的标注（私有镜像仓库要凭据、没有这个摘要，或镜像仓库出错）。",
     image_pending: "镜像标注还没读到：后台每分钟读一批，稍后再看。",
+    image_not_watched: "镜像标注没读：这个服务最近 7 天没在链路里见过，后台只读链路里见过的服务的镜像；它在链路里出现后才会读。",
     container_ambiguous: "Pod 里有几个容器，认不准哪个是这个服务的（数据带上 k8s.container.name 就认得出）。",
     repo_not_supported: "代码不在 GitHub，AtlHyper 现在只读 GitHub。",
     source_ambiguous: "同一来源给了几个不同的仓库，没有用它。",

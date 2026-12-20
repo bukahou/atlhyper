@@ -33,6 +33,11 @@ func NewErrorGroupsHandler(svc errorgroups.ErrorGroups) *ErrorGroupsHandler {
 
 // errorsWindow since（时长，如 1h、7d）或 from / to（RFC 3339）；都不给时最近 1 小时
 func (h *ErrorGroupsHandler) errorsWindow(r *http.Request) (from, to time.Time, err error) {
+	return errorsWindowAt(r, h.now())
+}
+
+// errorsWindowAt 错误页的时间段（since 或 from / to，最多 7 天；对齐到 errorsAlignTo，同一段时间命中同一份缓存）
+func errorsWindowAt(r *http.Request, now time.Time) (from, to time.Time, err error) {
 	if s := r.URL.Query().Get("since"); s != "" {
 		d, perr := command.ParseSince(s)
 		if perr != nil {
@@ -41,10 +46,10 @@ func (h *ErrorGroupsHandler) errorsWindow(r *http.Request) (from, to time.Time, 
 		if d > errorsMaxWindow {
 			return time.Time{}, time.Time{}, errors.New("时间范围最多 7 天")
 		}
-		to = h.now().UTC().Truncate(errorsAlignTo)
+		to = now.UTC().Truncate(errorsAlignTo)
 		return to.Add(-d), to, nil
 	}
-	from, to, err = ParseTimeWindow(r, errorsDefaultWindow, h.now().UTC().Truncate(errorsAlignTo))
+	from, to, err = ParseTimeWindow(r, errorsDefaultWindow, now.UTC().Truncate(errorsAlignTo))
 	if err == nil && to.Sub(from) > errorsMaxWindow {
 		err = errors.New("时间范围最多 7 天")
 	}

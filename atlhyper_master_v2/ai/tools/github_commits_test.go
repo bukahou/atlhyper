@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/github"
+	"AtlHyper/atlhyper_master_v2/codehost"
 )
 
 // fakeCommitGitHub 列提交与读一个提交；owner/private-repo 是私有仓库（不在可读名单）
 type fakeCommitGitHub struct {
-	github.Client
-	commits []github.Commit
+	codehost.CodeHost
+	commits []codehost.Commit
 	reads   []string // GetCommit 读过的提交号
 }
 
@@ -24,22 +24,22 @@ func (f *fakeCommitGitHub) IsPrivateRepo(_ context.Context, repo string) (bool, 
 	return repo == "owner/private-repo", nil
 }
 
-func (f *fakeCommitGitHub) ListCommits(_ context.Context, _, _ string, limit int) ([]github.Commit, error) {
+func (f *fakeCommitGitHub) ListCommits(_ context.Context, _ string, q codehost.CommitQuery) ([]codehost.Commit, error) {
+	limit := q.Limit
 	if limit < len(f.commits) {
 		return f.commits[:limit], nil
 	}
 	return f.commits, nil
 }
 
-func (f *fakeCommitGitHub) GetCommit(_ context.Context, _, sha string) (*github.Commit, error) {
+func (f *fakeCommitGitHub) GetCommit(_ context.Context, _, sha string) (*codehost.CommitDetail, error) {
 	f.reads = append(f.reads, sha)
 	for _, c := range f.commits {
 		if strings.HasPrefix(c.SHA, sha) || strings.HasPrefix(sha, c.SHA) {
-			out := c
-			return &out, nil
+			return &codehost.CommitDetail{Commit: c}, nil
 		}
 	}
-	return nil, &github.APIError{StatusCode: 404}
+	return nil, codehost.ErrNotFound
 }
 
 // releaseMessage 一次发布合并了很多 PR 的长说明：标题一行，正文约 runes 个字符
@@ -58,11 +58,11 @@ func commitRegistry(gh *fakeCommitGitHub) *toolkit.Registry {
 	return reg
 }
 
-func fiveReleases() []github.Commit {
+func fiveReleases() []codehost.Commit {
 	base := time.Date(2026, 12, 6, 17, 10, 19, 0, time.UTC)
-	var out []github.Commit
+	var out []codehost.Commit
 	for i, sha := range []string{"e1353a9", "4f5c472", "30385d1", "645af72", "6973b6b"} {
-		out = append(out, github.Commit{SHA: sha, Author: "dev-a", AvatarURL: "https://example.com/a.png", Date: base.Add(-time.Duration(i) * 24 * time.Hour),
+		out = append(out, codehost.Commit{SHA: sha, Author: "dev-a", AvatarURL: "https://example.com/a.png", Date: base.Add(-time.Duration(i) * 24 * time.Hour),
 			Message: releaseMessage("release: 第 "+sha+" 次发布 (#1–#20)", 38000)})
 	}
 	return out
@@ -118,8 +118,8 @@ func TestRecentCommits_TitleOnlyWithDateFirst(t *testing.T) {
 
 // 标题行本身太长：截短并标明
 func TestRecentCommits_LongTitleClipped(t *testing.T) {
-	long := strings.Repeat("长", github.MaxCommitTitleRunes+50)
-	gh := &fakeCommitGitHub{commits: []github.Commit{{SHA: "abc1234", Author: "dev", Message: long}}}
+	long := strings.Repeat("长", codehost.MaxCommitTitleRunes+50)
+	gh := &fakeCommitGitHub{commits: []codehost.Commit{{SHA: "abc1234", Author: "dev", Message: long}}}
 	out, err := execTool(context.Background(), commitRegistry(gh), "c1", allowAll, "github_recent_commits", `{"repo":"owner/repo"}`)
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func TestRecentCommits_LongTitleClipped(t *testing.T) {
 		t.Fatalf("%v：%s", err, out)
 	}
 	c := res.Commits[0]
-	if !c.TitleClipped || len([]rune(c.Title)) > github.MaxCommitTitleRunes+10 || !strings.HasPrefix(c.Title, strings.Repeat("长", github.MaxCommitTitleRunes)) {
+	if !c.TitleClipped || len([]rune(c.Title)) > codehost.MaxCommitTitleRunes+10 || !strings.HasPrefix(c.Title, strings.Repeat("长", codehost.MaxCommitTitleRunes)) {
 		t.Errorf("标题应截短并标明：clipped=%v 长 %d", c.TitleClipped, len([]rune(c.Title)))
 	}
 	// 阳性对照：短标题不标

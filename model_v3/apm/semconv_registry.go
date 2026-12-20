@@ -15,7 +15,7 @@ func SpanAttrs() []SpanAttr {
 		AttrServerAddress, AttrServerPort, AttrPeerService, AttrClientAddress, AttrUserAgent,
 		AttrDBSystem, AttrDBNamespace, AttrDBOperation, AttrDBCollection, AttrDBQueryText,
 		AttrRPCSystem, AttrRPCService, AttrRPCMethod, AttrRPCStatus, AttrGRPCStatus, AttrConnectRPCErrorCode,
-		AttrCodeFilePath, AttrCodeLineNumber, AttrMessagingSystem, AttrMessagingDestination,
+		AttrCodeFilePath, AttrCodeLineNumber, AttrCodeFunctionName, AttrMessagingSystem, AttrMessagingDestination,
 	}
 }
 
@@ -54,7 +54,7 @@ var DeprecatedAttrNames = []string{
 	"messaging.protocol_version", "messaging.url", "messaging.conversation_id", "messaging.message_id",
 	"messaging.message_payload_size_bytes", "messaging.operation",
 	// 其他
-	"code.function", "code.namespace", "exception.escaped", "enduser.role", "enduser.scope",
+	"code.namespace", "exception.escaped", "enduser.role", "enduser.scope",
 }
 
 // AttrNamespaceOf 属性名的命名空间（第一个点之前）；没有点时为空串

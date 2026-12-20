@@ -14,7 +14,7 @@ export const MOCK_CODE_SOURCES: CodeSourceList = {
     {
       namespace: "shop", service: "cart", environment: "", seen: true, state: "partial", missing: ["repo"],
       repo: "", repoUrl: "", repoHost: "", repoBasis: "", subdir: "", readable: "no_repo",
-      live: live("b26f235", 1, "version"), registration: null, conflict: null, hints: ["image_annotation_missing", "vcs_attributes_missing"],
+      live: live("abc1234", 1, "version"), registration: null, conflict: null, hints: ["image_annotation_missing", "vcs_attributes_missing"],
     },
     {
       namespace: "shop", service: "checkout", environment: "dev", seen: true, state: "found", missing: [],

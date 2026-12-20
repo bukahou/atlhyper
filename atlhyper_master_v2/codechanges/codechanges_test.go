@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
 	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
@@ -42,7 +43,7 @@ type fakeGitHub struct {
 	compareErr error    // 只有比较失败
 }
 
-func (f *fakeGitHub) CompareCommits(_ context.Context, _, base, head string) (*github.CommitRange, error) {
+func (f *fakeGitHub) CompareCommits(_ context.Context, _, base, head string) (*codehost.Comparison, error) {
 	f.compared = append(f.compared, [2]string{base, head})
 	if f.fail {
 		return nil, errors.New("boom")
@@ -50,22 +51,23 @@ func (f *fakeGitHub) CompareCommits(_ context.Context, _, base, head string) (*g
 	if f.compareErr != nil {
 		return nil, f.compareErr
 	}
-	return &github.CommitRange{Commits: []github.Commit{
+	return &codehost.Comparison{Status: codehost.CompareAhead, Commits: []codehost.Commit{
 		{SHA: "1111111aaaa", Message: "修 A\n\n细节", Author: "alice", Date: time.Date(2026, 12, 3, 1, 0, 0, 0, time.UTC), URL: "https://github.example/c/1"},
 		{SHA: "2222222bbbb", Message: "修 B", Author: "bob", Date: time.Date(2026, 12, 3, 2, 0, 0, 0, time.UTC)},
 	}}, nil
 }
 
-func (f *fakeGitHub) ListCommitsInRange(_ context.Context, _, branch string, _, _ time.Time, _ int) ([]github.Commit, error) {
+func (f *fakeGitHub) ListCommits(_ context.Context, _ string, q codehost.CommitQuery) ([]codehost.Commit, error) {
+	branch := q.Ref
 	f.ranged++
 	f.branches = append(f.branches, branch)
 	if branch != "" && branch == f.missingRef {
-		return nil, &github.APIError{StatusCode: 404}
+		return nil, fmt.Errorf("%w: list commits (404)", codehost.ErrNotFound)
 	}
 	if f.fail {
 		return nil, errors.New("boom")
 	}
-	return []github.Commit{{SHA: "3333333cccc", Message: "随手改", Author: "carol", Date: time.Date(2026, 12, 3, 3, 0, 0, 0, time.UTC)}}, nil
+	return []codehost.Commit{{SHA: "3333333cccc", Message: "随手改", Author: "carol", Date: time.Date(2026, 12, 3, 3, 0, 0, 0, time.UTC)}}, nil
 }
 
 type fakeScope struct{ deny bool }
@@ -219,7 +221,7 @@ func TestChanges_None(t *testing.T) {
 // 标签末尾是日期这类纯数字：形状像提交号，仓库里却没有（GitHub 回 404）。按「标签里没有提交号」处理，退回按时间列
 func TestChanges_NumericTagFallsBackToTimeWindow(t *testing.T) {
 	s, gh, _ := setup(rollout("2026-12-03T04:00:00Z", "team/web:20261203", "team/web:20261204"))
-	gh.compareErr = &github.APIError{Path: "/repos/team/web/compare/20261203...20261204", StatusCode: 404}
+	gh.compareErr = fmt.Errorf("%w: compare (404)", codehost.ErrNotFound)
 	got, err := s.Changes(context.Background(), window)
 	if err != nil || got.Method != model.CodeByTimeWindow || got.Reason != "" || len(got.Commits) != 1 || gh.ranged != 1 || len(got.Releases) != 0 {
 		t.Errorf("退回按时间：%+v %v", got, err)
@@ -227,7 +229,7 @@ func TestChanges_NumericTagFallsBackToTimeWindow(t *testing.T) {
 
 	// 只看这一次发布：说清标签里没有提交号，不说 GitHub 出错
 	s, gh, _ = setup(rollout("2026-12-03T04:00:00Z", "team/web:20261203", "team/web:20261204"))
-	gh.compareErr = &github.APIError{StatusCode: 404}
+	gh.compareErr = fmt.Errorf("%w: compare (404)", codehost.ErrNotFound)
 	at := time.Date(2026, 12, 3, 4, 0, 0, 0, time.UTC)
 	got, err = s.Changes(context.Background(), Query{ClusterID: "c1", Namespace: "shop", Service: "web", From: at.Add(-time.Second), To: at.Add(time.Second), ReleaseOnly: true})
 	if err != nil || got.Method != model.CodeNone || got.Reason != model.CodeNoCommitInTag || gh.ranged != 0 {
@@ -241,14 +243,14 @@ func TestChanges_CompareErrorFallsBackToTimeWindow(t *testing.T) {
 		rollout("2026-12-03T05:00:00Z", "team/web:dev-bbbbbbb", "team/web:dev-ccccccc"),
 		rollout("2026-12-03T04:00:00Z", "team/web:dev-aaaaaaa", "team/web:dev-bbbbbbb"),
 	)
-	gh.compareErr = &github.APIError{StatusCode: 502}
+	gh.compareErr = errors.New("github compare: HTTP 502")
 	got, err := s.Changes(context.Background(), window)
 	if err != nil || got.Method != model.CodeByTimeWindow || len(got.Releases) != 0 || len(got.Commits) != 1 {
 		t.Errorf("比较失败退回按时间：%+v %v", got, err)
 	}
 
 	s, gh, _ = setup(rollout("2026-12-03T04:00:00Z", "team/web:dev-aaaaaaa", "team/web:dev-bbbbbbb"))
-	gh.compareErr = &github.APIError{StatusCode: 502}
+	gh.compareErr = errors.New("github compare: HTTP 502")
 	at := time.Date(2026, 12, 3, 4, 0, 0, 0, time.UTC)
 	got, _ = s.Changes(context.Background(), Query{ClusterID: "c1", Namespace: "shop", Service: "web", From: at.Add(-time.Second), To: at.Add(time.Second), ReleaseOnly: true})
 	if got.Method != model.CodeNone || got.Reason != model.CodeGitHubFailed {

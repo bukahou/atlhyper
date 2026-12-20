@@ -15,6 +15,7 @@ import { opsZh } from "./ui-ops-zh";
 import { servicesZh } from "./ui-services-zh";
 import { conformanceZh } from "./ui-conformance-zh";
 import { codeSourcesZh } from "./ui-codesources-zh";
+import { codeLocateZh } from "./ui-codelocate-zh";
 import { podSeriesZh } from "./ui-podseries-zh";
 import { profilesZh } from "./ui-profiles-zh";
 import { logsZh } from "./ui-logs-zh";
@@ -36,6 +37,7 @@ export const uiZh = {
   services: servicesZh,
   conformance: conformanceZh,
   codeSources: codeSourcesZh,
+  codeLocate: codeLocateZh,
   podSeries: podSeriesZh,
   profiles: profilesZh,
   logs: logsZh,
@@ -127,6 +129,9 @@ export const uiZh = {
       upstream_unavailable: "Agent 那边暂时取不到这项数据",
       history_unavailable: "指令历史暂时写不进，为了留痕没有下发，集群没有改动",
       forbidden_field: "这个筛选条件要更高的权限",
+      code_not_readable: "这个服务的代码读不了（不知道仓库、仓库读不了，或没连 GitHub）",
+      revision_unknown: "不知道这个服务线上跑的是哪个提交，或这个提交不是它跑过的",
+      code_host_limited: "GitHub 限流中，稍后再试",
       plan_state: "方案现在的状态不允许这样做",
       owner_changed: "处理人刚被别人改过，刷新后再操作",
       plan_expired: "方案已经作废",
@@ -869,7 +874,7 @@ export const uiZh = {
       ai_analysis: " AI 分析", ai_recommendation: " AI 建议", ai_summary: " AI 摘要", ai_report: " AI 报告",
       notify_receiver: "通知接收人", notify_rule: "通知规则", notify_rule_order: "规则顺序", notify_rule_match: "规则试匹配",
       notify_silence: "静默", notify_smtp: "发件设置", notify_policy: "通知策略", notify_test: "测试发送",
-      github: " GitHub 连接", github_repo_services: "仓库对应的服务", code_registration: "代码来源的登记", slo_target: " SLO 目标", mcp_tool: " MCP 工具", ai_tool: " AI 工具", command: "指令",
+      github: " GitHub 连接", github_repo_services: "仓库对应的服务", code_registration: "代码来源的登记", code_snippet: "私有仓库的代码片段", code_commit: "私有仓库的提交改动", slo_target: " SLO 目标", mcp_tool: " MCP 工具", ai_tool: " AI 工具", command: "指令",
       ai_autonomy: "「AtlHyper 能做到哪一步」", ai_writing_language: "「AI 用什么语言写」", genai_content: "大模型调用的内容", notify_detector: "系统自带的检测", alert_condition: "告警条件",
       action_plan: "方案", incident_owner: "事件处理人", incident_postmortem: "复盘", error_group: "错误", probe_target: "「从外面看」的设置", entry_component: "入口路径上的组件", profile: "剖析",
     } satisfies Record<AuditResourceName, string>,

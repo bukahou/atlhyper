@@ -25,6 +25,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/chainsource"
 	"AtlHyper/atlhyper_master_v2/codechanges"
+	"AtlHyper/atlhyper_master_v2/codehost"
+	"AtlHyper/atlhyper_master_v2/codehost/githubhost"
 	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/codelocate/imagemeta"
 	"AtlHyper/atlhyper_master_v2/codelocate/live"
@@ -527,6 +529,16 @@ func NewMaster() (*Master, error) {
 			}
 		}
 	}
+	// 读仓库（目录树、文件、追溯、提交、比较、搜索）：GitHub 实现 + 按内容寻址的缓存与每次请求的调用上限
+	var codeHost codehost.CodeHost
+	if ghClient != nil {
+		host, err := githubhost.NewGitHubCodeHost(ghClient.InstallationHTTPClient(), githubhost.Options{})
+		if err != nil {
+			log.Warn("读仓库的客户端初始化失败，代码相关功能不可用", "err", err)
+		} else {
+			codeHost = codehost.NewCachedCodeHost(host)
+		}
+	}
 
 	// 11.6 注册 AI 工具（定义都在 ai/tools；可选依赖缺失的工具不注册，清单里也就没有它）
 	toolDeps := aitools.Deps{
@@ -561,20 +573,20 @@ func NewMaster() (*Master, error) {
 	}
 	// 代码改动（错误详情、变更时间线）：读哪些仓库与 AI 的代码工具同一份范围（公开的 + 名单里的私有仓库）
 	// 代码来源（设置 · 代码来源、服务详情、AI 的 code_source、代码改动同一份）：仓库能不能读与 AI 的代码工具同一份范围
-	codeLocateDeps := codelocate.Deps{Snapshots: store, Registrations: db.CodeRegistrations, Images: imageMeta, History: db.CodeLocate}
+	codeLocateDeps := codelocate.Deps{Snapshots: store, Registrations: db.CodeRegistrations, Images: imageMeta, History: db.CodeLocate, Errors: errorGroups}
 	var ghScope *aitools.GitHubRepoScope
-	if ghClient != nil {
+	if codeHost != nil {
 		// GitHub 工具只读公开仓库 + 显式列入白名单的私有仓库
-		ghScope = aitools.NewGitHubRepoScope(ghClient, cfg.AI.GitHubPrivateRepos)
-		codeLocateDeps.Readability = ghScope
+		ghScope = aitools.NewGitHubRepoScope(codeHost, cfg.AI.GitHubPrivateRepos)
+		codeLocateDeps.Readability, codeLocateDeps.Visibility, codeLocateDeps.Code = ghScope, ghScope, codeHost
 	}
 	codeSources := codelocate.NewCodeLocator(codeLocateDeps)
 	toolDeps.CodeSources = codeSources
 	q.ConformanceQuery.SetCodeSources(codeSources) // 接入体检的「代码来源」一项
 	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Sources: codeSources, Changes: svc, Snapshots: store})
-	if ghClient != nil {
-		codeChanges = codechanges.NewCodeChangeService(codechanges.Deps{GitHub: ghClient, Scope: ghScope, Sources: codeSources, Changes: svc, Snapshots: store})
-		toolDeps.GitHub = ghClient
+	if codeHost != nil {
+		codeChanges = codechanges.NewCodeChangeService(codechanges.Deps{GitHub: codeHost, Scope: ghScope, Sources: codeSources, Changes: svc, Snapshots: store})
+		toolDeps.GitHub = codeHost
 		toolDeps.GitHubScope = ghScope
 	}
 	aitools.Register(aiService.Tools(), toolDeps)
@@ -681,6 +693,7 @@ func NewMaster() (*Master, error) {
 		ErrorGroups:        errorGroups,
 		CodeChanges:        codeChanges,
 		CodeSources:        codeSources,
+		CodeLocate:         codeSources,
 		Profiles:           profileSvc,
 		Detectors:          detectors,
 		Probes:             probeSvc,

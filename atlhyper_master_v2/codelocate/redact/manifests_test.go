@@ -1,4 +1,4 @@
-package tools
+package redact
 
 import (
 	"strings"
@@ -11,7 +11,7 @@ func TestRedactSecretManifests_LeavesOtherFilesAlone(t *testing.T) {
 		"package main\n\nfunc main() {}\n",
 		"# README\n\nkind of secret sauce: not a manifest\n",
 	} {
-		if got := redactSecretManifests(in); got != in {
+		if got := SecretManifests(in); got != in {
 			t.Errorf("不含 Secret 的文件不应改动：\n%s\n=>\n%s", in, got)
 		}
 	}
@@ -60,14 +60,14 @@ func TestRedactSecretManifests_SecretValues(t *testing.T) {
 		},
 	}
 	for _, c := range cases {
-		if got := redactSecretManifests(c.in); got != c.want {
+		if got := SecretManifests(c.in); got != c.want {
 			t.Errorf("%s:\n got:\n%s\nwant:\n%s", c.name, got, c.want)
 		}
 	}
 }
 
 func TestRedactSecretManifests_JSONSecretWithheld(t *testing.T) {
-	got := redactSecretManifests(`{"apiVersion":"v1","kind": "Secret","data":{"a":"YQ=="}}`)
+	got := SecretManifests(`{"apiVersion":"v1","kind": "Secret","data":{"a":"YQ=="}}`)
 	if strings.Contains(got, "YQ==") || !strings.Contains(got, "已隐藏") {
 		t.Errorf("JSON 格式的 Secret 应整体隐藏，got %q", got)
 	}

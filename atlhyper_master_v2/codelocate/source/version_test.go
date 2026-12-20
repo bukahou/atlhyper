@@ -7,7 +7,7 @@ func TestRevisionOfImageRef(t *testing.T) {
 	cases := map[string]string{
 		"ghcr.io/example-org/checkout:dev-2c6be38":                  "2c6be38",
 		"registry.example.com:5000/shop/checkout:v1.0.0-53f203a":    "53f203a",
-		"example/checkout:3.5.6-b26f235@sha256:" + hex64:            "b26f235",
+		"example/checkout:3.5.6-abc1234@sha256:" + hex64:            "abc1234",
 		"example/checkout:0123456789abcdef0123456789abcdef01234567": "0123456789abcdef0123456789abcdef01234567",
 		"example/checkout@sha256:" + hex64:                          "",
 		"example/checkout:latest":                                   "",
@@ -28,7 +28,7 @@ func TestRevisionOfImageRef(t *testing.T) {
 // service.version 里的提交号：可以是「标签@摘要」的写法（OTel Operator 按 Pod 的镜像引用注入的）
 func TestRevisionOfVersion(t *testing.T) {
 	cases := map[string]string{
-		"3.5.6-b26f235@sha256:" + hex64: "b26f235",
+		"3.5.6-abc1234@sha256:" + hex64: "abc1234",
 		"dev-2c6be38":                   "2c6be38",
 		"1.4.0":                         "",
 		"":                              "",

@@ -2,6 +2,8 @@
  * 代码改动：一个服务在一段时间前后带进来的提交（按发布前后镜像的提交号；没有提交号时按时间）。要 code.read。
  */
 import type { components } from "@/types/api.gen";
+import type { TimeRangeParams } from "@/lib/time-range";
+import { windowParams } from "./errors";
 import { del, get, put } from "./request";
 
 export type CodeChanges = components["schemas"]["CodeChanges"];
@@ -69,4 +71,60 @@ export async function putCodeRegistrations(req: CodeRegistrationRequest): Promis
  */
 export async function deleteCodeRegistration(namespace: string, service: string, environment: string | null) {
   return del<Schemas["MessageResponse"]>(`/api/v2/code/registrations/${encodeURIComponent(namespace)}/${encodeURIComponent(service)}`, environment === null ? undefined : { env: environment });
+}
+
+// ============================================================
+// 出错的地方到代码：一种错误的代码位置与新旧判断、片段、一个提交改了什么、文件或目录的修改历史（code.read；私有仓库的片段与提交改动后端记审计）
+// ============================================================
+
+export type ErrorCodeView = Schemas["ErrorCodeView"];
+export type ErrorCodeFrame = Schemas["ErrorCodeFrame"];
+export type CodeOrigin = Schemas["CodeOrigin"];
+export type CodeSnippet = Schemas["CodeSnippet"];
+export type CodeCommitDetail = Schemas["CodeCommitDetail"];
+export type CodePathHistory = Schemas["CodePathHistory"];
+
+/** 按服务问代码：后端自己取这个服务的仓库与线上提交（env 空串 = 没报环境） */
+export interface CodeTarget {
+  namespace: string;
+  service: string;
+  env: string;
+  /** 这个服务线上或版本历史里出现过的提交；不给 = 线上的 */
+  revision?: string;
+}
+
+const targetParams = (clusterId: string, t: CodeTarget) => ({
+  cluster_id: clusterId, namespace: t.namespace, service: t.service, env: t.env, ...(t.revision ? { revision: t.revision } : {}),
+});
+
+/**
+ * 一种错误的代码位置与新旧判断（时间段与错误详情相同，命中同一份查询缓存）
+ * GET /api/v2/errors/{fingerprint}/code
+ */
+export async function getErrorCode(clusterId: string, fingerprint: string, range: TimeRangeParams, signal?: AbortSignal): Promise<ErrorCodeView> {
+  return (await get<ErrorCodeView>(`/api/v2/errors/${encodeURIComponent(fingerprint)}/code`, { cluster_id: clusterId, ...windowParams(range) }, signal)).data;
+}
+
+/**
+ * 线上那个提交下一个文件的几行
+ * GET /api/v2/code/snippet
+ */
+export async function getCodeSnippet(clusterId: string, t: CodeTarget, path: string, line: number, around: number, signal?: AbortSignal): Promise<CodeSnippet> {
+  return (await get<CodeSnippet>("/api/v2/code/snippet", { ...targetParams(clusterId, t), path, line: String(line), before: String(around), after: String(around) }, signal)).data;
+}
+
+/**
+ * 一个提交改了什么
+ * GET /api/v2/code/commits/{sha}
+ */
+export async function getCodeCommit(clusterId: string, t: CodeTarget, sha: string, signal?: AbortSignal): Promise<CodeCommitDetail> {
+  return (await get<CodeCommitDetail>(`/api/v2/code/commits/${encodeURIComponent(sha)}`, targetParams(clusterId, t), signal)).data;
+}
+
+/**
+ * 以线上提交为起点、改了这个文件或目录的提交
+ * GET /api/v2/code/history
+ */
+export async function getCodePathHistory(clusterId: string, t: CodeTarget, path: string, limit: number, signal?: AbortSignal): Promise<CodePathHistory> {
+  return (await get<CodePathHistory>("/api/v2/code/history", { ...targetParams(clusterId, t), path, limit: String(limit) }, signal)).data;
 }

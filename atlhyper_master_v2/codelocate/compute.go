@@ -99,7 +99,7 @@ func (l *Locator) compute(in *inputs, id ServiceID) computed {
 	state, missing := source.StateOf(merged.Basis != "", len(liveView.Revisions) > 0)
 	c.view = model.ServiceCodeSource{Namespace: id.Namespace, Service: id.Name, Environment: id.Environment, Seen: in.seen[id],
 		State: state, Missing: missing, Repo: merged.Repo.FullName, RepoURL: merged.Repo.URL, RepoHost: merged.Repo.Host, RepoBasis: merged.Basis,
-		Live: liveView, Hints: hintsOf(facts, conf, merged, missing, len(imgs))}
+		Live: liveView, Hints: hintsOf(facts, conf, merged, missing, len(imgs), in.seen[id])}
 	if reg != nil {
 		c.view.Subdir = reg.Subdir
 		c.view.Registration = registrationView(in.registrationRow(reg))
