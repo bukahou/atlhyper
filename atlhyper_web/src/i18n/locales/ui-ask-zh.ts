@@ -40,6 +40,7 @@ export const askZh = {
     github_read_file: "读代码文件",
     show_figure: "画图",
     submit_report: "交报告",
+    submit_code_findings: "交代码位置与修改建议",
   } as Record<string, string>,
   // 每一步查的是哪一类数据（提问页步骤右侧）；认不得的不写
   toolSources: {

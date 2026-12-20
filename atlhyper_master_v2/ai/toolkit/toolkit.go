@@ -87,6 +87,9 @@ type Spec[P any] struct {
 	Effect Effect
 	// NoCluster 工具不针对某个集群（如列出集群）：处理函数收到的 clusterID 没有意义，调用方不必提供
 	NoCluster bool
+	// SectionOf 参数的顶层字段属于哪一栏：设了时 schema 校验没过按位置逐处退回（Field 写到数组下标与字段，Section 按它给），
+	// 不设 = 整个算一处 IssueSchema
+	SectionOf func(field string) string
 	Refine    func(*jsonschema.Schema)
 	Handler   func(ctx context.Context, clusterID string, p P) (string, error)
 	// Refs 这次调用查过哪些对象（回答旁「引用的数据」、审计的对象用）；不填 = 不算引用
@@ -153,6 +156,12 @@ func Define[P any](spec Spec[P]) (*Tool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("工具 %s 的 schema 无效: %w", spec.Name, err)
 	}
+	var locator *schemaLocator
+	if spec.SectionOf != nil {
+		if locator, err = newSchemaLocator(schema, spec.SectionOf); err != nil {
+			return nil, fmt.Errorf("工具 %s 的 schema 逐处解析失败: %w", spec.Name, err)
+		}
+	}
 	schemaJSON, err := json.Marshal(schema)
 	if err != nil {
 		return nil, fmt.Errorf("工具 %s 的 schema 序列化失败: %w", spec.Name, err)
@@ -199,7 +208,7 @@ func Define[P any](spec Spec[P]) (*Tool, error) {
 		noCluster:   spec.NoCluster,
 	}
 	t.resolve = func(raw []byte) (*Resolved, error) {
-		params, fields, err := decodeParams[P](resolved, raw)
+		params, fields, err := decodeParams[P](resolved, locator, raw)
 		if err != nil {
 			return nil, err
 		}
@@ -231,8 +240,9 @@ func MustDefine[P any](spec Spec[P]) *Tool {
 	return t
 }
 
-// decodeParams 先按 schema 校验，再解码进参数结构体（未知字段拒绝）；同时给出参数的原始键值（按用法表命中用）
-func decodeParams[P any](resolved *jsonschema.Resolved, raw []byte) (P, map[string]any, error) {
+// decodeParams 先按 schema 校验，再解码进参数结构体（未知字段拒绝）；同时给出参数的原始键值（按用法表命中用）。
+// locator 不为 nil 时 schema 没过按位置逐处退回
+func decodeParams[P any](resolved *jsonschema.Resolved, locator *schemaLocator, raw []byte) (P, map[string]any, error) {
 	var params P
 	if len(bytes.TrimSpace(raw)) == 0 {
 		raw = []byte("{}")
@@ -242,6 +252,11 @@ func decodeParams[P any](resolved *jsonschema.Resolved, raw []byte) (P, map[stri
 		return params, nil, fmt.Errorf("%w：不是合法的 JSON: %v", ErrInvalidParams, err)
 	}
 	if err := resolved.Validate(instance); err != nil {
+		if locator != nil {
+			if issues := locator.issues(instance); len(issues) > 0 {
+				return params, nil, &ParamIssuesError{Issues: issues}
+			}
+		}
 		return params, nil, fmt.Errorf("%w：%v", ErrInvalidParams, err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))

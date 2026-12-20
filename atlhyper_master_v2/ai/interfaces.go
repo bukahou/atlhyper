@@ -236,6 +236,10 @@ type AnalyzeRequest struct {
 	// Finish 交报告的工具（只给这次分析用，不进注册表）：模型调用它且参数通过校验即收尾，结果由它的处理函数收下。
 	// 为 nil 时按「某轮不调工具」收尾，最终文字在 Response
 	Finish *toolkit.Tool
+	// ReportParts 交报告之前可以先交的部分（如代码两栏；只给这次分析用，不进注册表，不开 strict）：
+	// 与 Finish 一样不经底座、按 Allow 直接调，收下的由各自的处理函数留到交报告时并进报告。
+	// 不算取证：收下了不挡同一轮后面的交报告；被退回时挡下（模型还没看到退回的原因）。只能交报告的几轮里不执行
+	ReportParts []*toolkit.Tool
 
 	// OnStep 每轮工具执行完调用一次（在分析的 goroutine 里，按轮次先后）；进行中显示已完成的步骤用。nil = 不通知
 	OnStep func(AnalyzeStep)

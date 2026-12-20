@@ -41,6 +41,7 @@ export const askJa: typeof askZh = {
     github_read_file: "コードファイルを読む",
     show_figure: "図を描く",
     submit_report: "レポートを提出",
+    submit_code_findings: "コードの位置と修正案を提出",
   } as Record<string, string>,
   // 各ステップが見たデータの種類（質問ページのステップ右側）；分からないものは書かない
   toolSources: {

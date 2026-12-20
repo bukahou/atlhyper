@@ -117,7 +117,7 @@ func (e *Enricher) rejectedPoints(incidentID string, f aiops.InvestigationFailed
 	if job, ok := e.jobs.get(incidentID); ok && job.StartedAt.Equal(f.StartedAt) {
 		for _, step := range job.Steps {
 			for _, call := range step.ToolCalls {
-				if call.Tool == ReportName {
+				if call.Tool == ReportName || call.Tool == CodeFindingsToolName { // 代码两栏的退回与报告的同样列出
 					out = appendPoints(out, step.Round, call.Issues)
 				}
 			}
