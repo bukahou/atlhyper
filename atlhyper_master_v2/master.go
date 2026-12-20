@@ -573,12 +573,12 @@ func NewMaster() (*Master, error) {
 	}
 	// 代码改动（错误详情、变更时间线）：读哪些仓库与 AI 的代码工具同一份范围（公开的 + 名单里的私有仓库）
 	// 代码来源（设置 · 代码来源、服务详情、AI 的 code_source、代码改动同一份）：仓库能不能读与 AI 的代码工具同一份范围
-	codeLocateDeps := codelocate.Deps{Snapshots: store, Registrations: db.CodeRegistrations, Images: imageMeta, History: db.CodeLocate}
+	codeLocateDeps := codelocate.Deps{Snapshots: store, Registrations: db.CodeRegistrations, Images: imageMeta, History: db.CodeLocate, Errors: errorGroups}
 	var ghScope *aitools.GitHubRepoScope
 	if codeHost != nil {
 		// GitHub 工具只读公开仓库 + 显式列入白名单的私有仓库
 		ghScope = aitools.NewGitHubRepoScope(codeHost, cfg.AI.GitHubPrivateRepos)
-		codeLocateDeps.Readability = ghScope
+		codeLocateDeps.Readability, codeLocateDeps.Visibility, codeLocateDeps.Code = ghScope, ghScope, codeHost
 	}
 	codeSources := codelocate.NewCodeLocator(codeLocateDeps)
 	toolDeps.CodeSources = codeSources
@@ -693,6 +693,7 @@ func NewMaster() (*Master, error) {
 		ErrorGroups:        errorGroups,
 		CodeChanges:        codeChanges,
 		CodeSources:        codeSources,
+		CodeLocate:         codeSources,
 		Profiles:           profileSvc,
 		Detectors:          detectors,
 		Probes:             probeSvc,

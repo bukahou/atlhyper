@@ -97,6 +97,14 @@ func (s *GitHubRepoScope) Readability(ctx context.Context, repo string) string {
 	return model.CodeReadableOK
 }
 
+// Private 仓库是不是私有（与 Check 同一份缓存；在可读名单里的私有仓库也照实说是私有）
+func (s *GitHubRepoScope) Private(ctx context.Context, repo string) (bool, error) {
+	if !validRepoName(repo) {
+		return false, fmt.Errorf("仓库名格式不对，应为 owner/repo: %q", repo)
+	}
+	return s.isPrivate(ctx, strings.ToLower(repo))
+}
+
 func validRepoName(repo string) bool {
 	if !repoNamePattern.MatchString(repo) {
 		return false

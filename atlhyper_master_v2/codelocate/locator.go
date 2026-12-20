@@ -9,6 +9,7 @@ import (
 	"sort"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/codelocate/imagemeta"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -44,13 +45,17 @@ type RepoReadability interface {
 	Readability(ctx context.Context, repo string) string
 }
 
-// Deps 依赖；Readability 为 nil = 没连 GitHub
+// Deps 依赖；Readability、Code 为 nil = 没连 GitHub；Errors 为 nil = 没接错误合并
 type Deps struct {
 	Snapshots     SnapshotReader
 	Registrations RegistrationStore
 	Images        ImageLookup
 	History       HistoryReader
 	Readability   RepoReadability
+	// Code 读仓库（目录树、文件、追溯、提交、比较）；Visibility 仓库是不是私有（私有仓库的代码每次读都记审计）
+	Code       codehost.CodeHost
+	Visibility RepoVisibility
+	Errors     ErrorEvidenceReader
 }
 
 // readabilityTimeout 一次查询里查仓库能不能读的总时限（可见性有 10 分钟缓存，第一次才真的去问）

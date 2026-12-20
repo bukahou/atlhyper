@@ -2043,6 +2043,312 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/errors/{fingerprint}/code:
+    get:
+      operationId: getErrorCode
+      summary: 一种错误的代码位置与新旧判断（与错误详情同一个时间段；调用栈与样例另要 traces.read，没有时 reasons 为 content_hidden）
+      x-permission: code.read
+      parameters:
+      - $ref: '#/components/parameters/ErrorFingerprint'
+      - $ref: '#/components/parameters/ClusterId'
+      - name: since
+        in: query
+        schema:
+          type: string
+        description: 最近多久（Go 时长，如 1h，最多 168h）；给了就不看 from / to
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorCodeView'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这一种错误，或定位到代码没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: Agent 查询失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '504':
+          description: 等待 Agent 结果超时
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/code/snippet:
+    get:
+      operationId: getCodeSnippet
+      summary: 一个服务线上那个提交（或它跑过的提交）下一个文件的几行；私有仓库每次读记审计（只记仓库、提交、路径与行）
+      x-permission: code.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: false
+        description: 服务的命名空间（链路里的 service.namespace）；不带 = 没有命名空间
+        schema:
+          type: string
+          maxLength: 253
+      - name: service
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 255
+      - name: env
+        in: query
+        required: false
+        allowEmptyValue: true
+        description: 服务的环境；不带与空值都是「没报环境」的那一行
+        schema:
+          type: string
+          maxLength: 128
+      - name: revision
+        in: query
+        required: false
+        description: 这个服务线上或版本历史里出现过的提交；不带 = 线上的
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{7,40}$'
+      - name: path
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 1024
+      - name: line
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - name: before
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 30
+          default: 8
+      - name: after
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 30
+          default: 8
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeSnippet'
+        '400':
+          description: 参数不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没见过这个服务、仓库里没有，或没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: 读 GitHub 没成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: GitHub 限流中（code_host_limited）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/code/commits/{sha}:
+    get:
+      operationId: getCodeCommit
+      summary: 这个服务的仓库里一个提交改了什么；私有仓库每次读记审计（只记仓库与提交号）
+      x-permission: code.read
+      parameters:
+      - name: sha
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{7,40}$'
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: false
+        description: 服务的命名空间（链路里的 service.namespace）；不带 = 没有命名空间
+        schema:
+          type: string
+          maxLength: 253
+      - name: service
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 255
+      - name: env
+        in: query
+        required: false
+        allowEmptyValue: true
+        description: 服务的环境；不带与空值都是「没报环境」的那一行
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeCommitDetail'
+        '400':
+          description: 参数不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没见过这个服务、仓库里没有，或没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: 读 GitHub 没成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: GitHub 限流中（code_host_limited）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/code/history:
+    get:
+      operationId: getCodePathHistory
+      summary: 以这个服务线上的提交为起点、改了这个文件或目录的提交（每条带随哪次发布上线）
+      x-permission: code.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: false
+        description: 服务的命名空间（链路里的 service.namespace）；不带 = 没有命名空间
+        schema:
+          type: string
+          maxLength: 253
+      - name: service
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 255
+      - name: env
+        in: query
+        required: false
+        allowEmptyValue: true
+        description: 服务的环境；不带与空值都是「没报环境」的那一行
+        schema:
+          type: string
+          maxLength: 128
+      - name: revision
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{7,40}$'
+      - name: path
+        in: query
+        required: false
+        description: 文件或目录；不带 = 整个仓库
+        schema:
+          type: string
+          maxLength: 1024
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodePathHistory'
+        '400':
+          description: 参数不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没见过这个服务、仓库里没有，或没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: 读 GitHub 没成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: GitHub 限流中（code_host_limited）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/errors:
     get:
       operationId: listErrorGroups
@@ -8245,7 +8551,7 @@ components:
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, slo_target, mcp_tool, ai_tool, command]
+      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -8727,6 +9033,9 @@ components:
       - upstream_unavailable
       - history_unavailable
       - forbidden_field
+      - code_not_readable
+      - revision_unknown
+      - code_host_limited
       - plan_state
       - owner_changed
       - plan_expired
@@ -20761,6 +21070,402 @@ components:
           type: string
         basis:
           $ref: '#/components/schemas/CodeBasis'
+    ErrorCodeView:
+      type: object
+      additionalProperties: false
+      description: 一种错误的代码位置（靠什么定位的、能定位到什么程度、原因码）与新旧判断
+      required: [source, method, precision, reasons, frames, primary, candidates, treeTruncated, samplePod, sampleAt, origin]
+      properties:
+        source:
+          $ref: '#/components/schemas/CodeSourceRef'
+        method:
+          type: string
+          enum: [stack, log_location, span_code, search, none]
+          description: 靠什么定位的
+        precision:
+          type: string
+          enum: [line, function, candidates, none]
+          description: 能定位到什么程度
+        reasons:
+          type: array
+          items:
+            type: string
+            enum: [no_stack, stack_unrecognized, no_own_frame, no_log_location, no_span_code, no_code_source, repo_not_readable, revision_unknown, not_in_repo, tree_truncated, no_route, search_no_match, search_rate_limited, github_rate_limited, github_failed, call_budget_exhausted, content_hidden, no_samples]
+          description: 为什么退到下一步、为什么定位不到（页面按码取说法）
+        frames:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorCodeFrame'
+        primary:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ErrorCodePrimary'
+          description: 主位置；没有为 null
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/CodeCandidate'
+        treeTruncated:
+          type: boolean
+          description: 目录树太大，GitHub 没给全（逐个试读过）
+        samplePod:
+          type: string
+          description: 用的哪条样例的 Pod；没有为空串
+        sampleAt:
+          type: string
+          description: 那条样例的时刻（UTC RFC 3339）；没有为空串
+        origin:
+          $ref: '#/components/schemas/CodeOrigin'
+    CodeSourceRef:
+      type: object
+      additionalProperties: false
+      description: 用的是哪个仓库与提交、各靠什么认出来的
+      required: [repo, revision, short, repoBasis, revisionBasis, private]
+      properties:
+        repo:
+          type: string
+          description: owner/name；不知道为空串
+        revision:
+          type: string
+          description: 完整提交号；不知道为空串
+        short:
+          type: string
+        repoBasis:
+          type: string
+          enum: ['', image, resource, registration]
+        revisionBasis:
+          type: string
+          enum: ['', image, resource, version]
+        private:
+          type: boolean
+          description: 私有仓库（读它的代码片段与提交改动记审计）
+    ErrorCodeFrame:
+      type: object
+      additionalProperties: false
+      description: 一帧（前五项与 ErrorStackFrame 同义；class 按「在不在这个服务的仓库里」判，读不了仓库时照名单）
+      required: [index, function, file, line, class, repoPath, match, candidates, url]
+      properties:
+        index:
+          type: integer
+        function:
+          type: string
+        file:
+          type: string
+        line:
+          type: integer
+        class:
+          type: string
+          enum: [own, lib]
+        repoPath:
+          type: string
+          description: 仓库里的路径（exact 时）
+        match:
+          type: string
+          enum: [exact, ambiguous, not_found, skipped]
+        candidates:
+          type: array
+          items:
+            type: string
+          description: 几处一样长时的候选（最多 5 个）
+        url:
+          type: string
+          description: 线上那个提交的那一行；没有为空串
+    ErrorCodePrimary:
+      type: object
+      additionalProperties: false
+      description: 主位置
+      required: [frameIndex, repoPath, line, function, url]
+      properties:
+        frameIndex:
+          type: integer
+          description: 调用栈里的第几帧；日志或段上记的源码位置为 -1
+        repoPath:
+          type: string
+        line:
+          type: integer
+          description: 只到函数时为 0
+        function:
+          type: string
+        url:
+          type: string
+    CodeCandidate:
+      type: object
+      additionalProperties: false
+      description: 候选位置（把握低）
+      required: [repoPath, line, via, url]
+      properties:
+        repoPath:
+          type: string
+        line:
+          type: integer
+        via:
+          type: string
+          enum: [stack, log_location, span_code, search]
+        url:
+          type: string
+    CodeOrigin:
+      type: object
+      additionalProperties: false
+      description: 新引入还是旧问题（规则在后端一处，页面按码出文字）
+      required: [verdict, reasons, lines, lastChange, liveSince, firstSeen, releasesBefore, gapSeconds]
+      properties:
+        verdict:
+          type: string
+          enum: [introduced, preexisting, unknown]
+        reasons:
+          type: array
+          items:
+            type: string
+            enum: [error_before_change, code_unchanged_since_before_history, location_not_precise, revision_unknown, blame_failed, no_history, change_not_live, history_too_short, first_seen_unknown, error_group_too_old, github_rate_limited, github_failed, call_budget_exhausted, content_hidden]
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/CodeLineRange'
+          description: 看的那几行（自己代码的前 3 帧，各前后 3 行）
+        lastChange:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/CodeCommitRef'
+          description: 改这几行的提交里最新的；没有为 null
+        liveSince:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/CodeLiveSince'
+          description: 它随哪次发布上线；没有为 null
+        firstSeen:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/CodeFirstSeen'
+          description: 这种错误第一次出现；没有为 null
+        releasesBefore:
+          type: array
+          items:
+            $ref: '#/components/schemas/CodeReleaseNear'
+          description: 第一次出现之前最近的两次发布（旁证，不改结论）
+        gapSeconds:
+          type: integer
+          nullable: true
+          description: 改动上线到第一次出现隔了多久（秒）；说不清为 null
+    CodeLineRange:
+      type: object
+      additionalProperties: false
+      description: 一帧看的行范围
+      required: [frameIndex, path, from, to]
+      properties:
+        frameIndex:
+          type: integer
+        path:
+          type: string
+        from:
+          type: integer
+        to:
+          type: integer
+    CodeCommitRef:
+      type: object
+      additionalProperties: false
+      description: 一个提交
+      required: [sha, short, title, author, at, url, frameIndex]
+      properties:
+        sha:
+          type: string
+        short:
+          type: string
+        title:
+          type: string
+        author:
+          type: string
+        at:
+          type: string
+        url:
+          type: string
+        frameIndex:
+          type: integer
+          description: 改的是哪一帧的那几行（日志或段上的位置为 -1）
+    CodeLiveSince:
+      type: object
+      additionalProperties: false
+      description: 改动什么时候上线
+      required: [at, revision, basis, historyFrom]
+      properties:
+        at:
+          type: string
+          description: history 时那次发布第一次看到的时刻；其余为空串
+        revision:
+          type: string
+        basis:
+          type: string
+          enum: [history, before_history, not_in_history]
+        historyFrom:
+          type: string
+          description: 有记录的最早一次发布
+    CodeFirstSeen:
+      type: object
+      additionalProperties: false
+      description: 这种错误第一次出现
+      required: [at, basis]
+      properties:
+        at:
+          type: string
+        basis:
+          type: string
+          enum: [error_group, retention_floor]
+          description: retention_floor = 比保留期还老，真正的只会更早
+    CodeReleaseNear:
+      type: object
+      additionalProperties: false
+      description: 一次发布带进来的改动
+      required: [at, workload, fromRevision, toRevision, compared, commits, touchedStackFiles]
+      properties:
+        at:
+          type: string
+        workload:
+          type: string
+        fromRevision:
+          type: string
+        toRevision:
+          type: string
+        compared:
+          type: boolean
+          description: 比较成功了（失败时 commits 为 0、touchedStackFiles 为空）
+        commits:
+          type: integer
+        touchedStackFiles:
+          type: array
+          items:
+            type: string
+          description: 其中改了栈上自己的代码那几个文件的
+    CodeSnippet:
+      type: object
+      additionalProperties: false
+      description: 线上那个提交下一个文件的几行（凭据类文件不给内容；Secret 清单的值与疑似凭据替换掉）
+      required: [repo, revision, path, startLine, highlight, lines, totalLines, url, redacted, withheld]
+      properties:
+        repo:
+          type: string
+        revision:
+          type: string
+        path:
+          type: string
+        startLine:
+          type: integer
+        highlight:
+          type: integer
+        lines:
+          type: array
+          items:
+            type: string
+          description: 每行最多 500 个字符
+        totalLines:
+          type: integer
+        url:
+          type: string
+        redacted:
+          type: boolean
+        withheld:
+          type: string
+          enum: ['', credential_file]
+          description: 不给内容的原因；给了为空串
+    CodeCommitDetail:
+      type: object
+      additionalProperties: false
+      description: 一个提交改了什么（说明最多 6000 字符、最多 40 个文件、每个文件的改动最多 4000 字符）
+      required: [repo, sha, short, title, message, messageClipped, author, at, url, files, filesShown, filesTotal]
+      properties:
+        repo:
+          type: string
+        sha:
+          type: string
+        short:
+          type: string
+        title:
+          type: string
+        message:
+          type: string
+        messageClipped:
+          type: boolean
+        author:
+          type: string
+        at:
+          type: string
+        url:
+          type: string
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/CodeCommitFile'
+        filesShown:
+          type: integer
+        filesTotal:
+          type: integer
+          nullable: true
+          description: 改了几个文件；GitHub 分页了时为 null
+    CodeCommitFile:
+      type: object
+      additionalProperties: false
+      description: 一个提交改了的一个文件
+      required: [path, previousPath, status, additions, deletions, patch, patchClipped, redacted, withheld]
+      properties:
+        path:
+          type: string
+        previousPath:
+          type: string
+        status:
+          type: string
+        additions:
+          type: integer
+        deletions:
+          type: integer
+        patch:
+          type: string
+        patchClipped:
+          type: boolean
+        redacted:
+          type: boolean
+        withheld:
+          type: string
+          enum: ['', credential_file]
+    CodePathHistory:
+      type: object
+      additionalProperties: false
+      description: 以线上提交为起点、改了这个文件或目录的提交
+      required: [repo, revision, path, items]
+      properties:
+        repo:
+          type: string
+        revision:
+          type: string
+        path:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CodePathCommit'
+    CodePathCommit:
+      type: object
+      additionalProperties: false
+      description: 改了这个文件或目录的一个提交
+      required: [sha, short, title, author, at, url, liveAt, liveRevision, liveBasis]
+      properties:
+        sha:
+          type: string
+        short:
+          type: string
+        title:
+          type: string
+        author:
+          type: string
+        at:
+          type: string
+        url:
+          type: string
+        liveAt:
+          type: string
+          description: 随哪次发布上线（那次发布第一次看到的时刻）；不知道为空串
+        liveRevision:
+          type: string
+        liveBasis:
+          type: string
+          enum: [history, before_history, unknown]
     CodeSourceConflict:
       type: object
       additionalProperties: false

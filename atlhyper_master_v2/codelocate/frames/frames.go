@@ -63,6 +63,12 @@ func NewIndex(paths []string, truncated bool) *Index {
 // Truncated 目录树没给全
 func (idx *Index) Truncated() bool { return idx.truncated }
 
+// Has 树里有这个文件
+func (idx *Index) Has(path string) bool {
+	segs := strings.Split(path, "/")
+	return slices.Contains(idx.byBase[segs[len(segs)-1]], path)
+}
+
 // Mapper 一种运行时拿什么去匹配
 type Mapper interface {
 	// Segments 去匹配的路径段（最后一段是文件名）；认不出时为 nil

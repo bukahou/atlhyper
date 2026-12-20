@@ -137,6 +137,7 @@ type Router struct {
 	errorGroups    errorgroups.ErrorGroups
 	codeChanges    codechanges.CodeChanges
 	codeSources    handler.CodeSources
+	codeLocate     handler.CodeLocate
 	probes         probes.Probes
 	entryPaths     entrypath.EntryPaths // 可选，nil = 入口路径接口 503
 	postmortems    postmortem.Postmortems
@@ -187,6 +188,9 @@ func (r *Router) SetCodeChanges(c codechanges.CodeChanges) { r.codeChanges = c }
 
 // SetCodeSources 注入代码来源；nil = 接口 404
 func (r *Router) SetCodeSources(c handler.CodeSources) { r.codeSources = c }
+
+// SetCodeLocate 出错的地方到代码、片段、提交、修改历史
+func (r *Router) SetCodeLocate(c handler.CodeLocate) { r.codeLocate = c }
 
 // SetErrorGroups 注入错误合并（S4）；nil = 接口 404
 func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
@@ -579,6 +583,11 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pCodeRead, "/api/v2/code/sources/{namespace}/{name}", codeSourcesH.Detail)
 	r.routeAudited(mPut, pGitHubManage, "/api/v2/code/registrations", "update", database.AuditResourceCodeRegistration, codeSourcesH.Register)
 	r.routeAudited(mDelete, pGitHubManage, "/api/v2/code/registrations/{namespace}/{name}", "delete", database.AuditResourceCodeRegistration, codeSourcesH.Unregister)
+	codeLocateH := handler.NewCodeLocateHandler(r.codeLocate)
+	r.agentRoute(mGet, pCodeRead, "/api/v2/errors/{fingerprint}/code", codeLocateH.ErrorCode)
+	r.routeAuditedOnDemand(mGet, pCodeRead, "/api/v2/code/snippet", "read", database.AuditResourceCodeSnippet, codeLocateH.Snippet)
+	r.routeAuditedOnDemand(mGet, pCodeRead, "/api/v2/code/commits/{sha}", "read", database.AuditResourceCodeCommit, codeLocateH.Commit)
+	r.route(mGet, pCodeRead, "/api/v2/code/history", codeLocateH.History)
 	r.routeAudited(mPost, pIncidentManage, "/api/v2/errors/{fingerprint}/known", "update", "error_group", errorGroupsH.MarkKnown)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries", notifyH.ListDeliveries)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries/{id}/message", notifyH.GetDeliveryMessage)
@@ -683,6 +692,13 @@ func (r *Router) open(method, path string, h http.HandlerFunc) {
 // openAudited 注册无需主体、需要审计的路由（登录、第三方回跳）
 func (r *Router) openAudited(method, path, action, resource string, h http.HandlerFunc) {
 	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource}, r.audit(action, resource)(h))
+}
+
+// routeAuditedOnDemand 注册需要权限、只在处理函数要求时才记审计的读路由（私有仓库的代码，见 middleware.KeepAuditRecord）
+// 顺序: Audit -> RequirePermission -> Handler（权限不够时处理函数没跑，不留记录）
+func (r *Router) routeAuditedOnDemand(method string, p perm, path, action, resource string, h http.HandlerFunc) {
+	r.handle(routeSpec{method: method, path: path, perm: p, audited: true, auditAction: action, auditResource: resource},
+		middleware.AuditWithClientIP(r.database.Audit, middleware.AuditConfig{Action: action, Resource: resource, OnDemand: true}, config.GlobalConfig.Server.ClientIPHeader)(middleware.RequirePermission(p, h)))
 }
 
 // openAuditedOnDemand 注册无需主体、只在处理函数要求时才记审计的路由（见 middleware.KeepAuditRecord）

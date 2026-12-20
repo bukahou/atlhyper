@@ -905,6 +905,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/errors/{fingerprint}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一种错误的代码位置与新旧判断（与错误详情同一个时间段；调用栈与样例另要 traces.read，没有时 reasons 为 content_hidden） */
+        get: operations["getErrorCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/code/snippet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个服务线上那个提交（或它跑过的提交）下一个文件的几行；私有仓库每次读记审计（只记仓库、提交、路径与行） */
+        get: operations["getCodeSnippet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/code/commits/{sha}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 这个服务的仓库里一个提交改了什么；私有仓库每次读记审计（只记仓库与提交号） */
+        get: operations["getCodeCommit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/code/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 以这个服务线上的提交为起点、改了这个文件或目录的提交（每条带随哪次发布上线） */
+        get: operations["getCodePathHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/errors": {
         parameters: {
             query?: never;
@@ -3609,7 +3677,7 @@ export interface components {
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "session" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "session" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -3852,7 +3920,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -10003,6 +10071,217 @@ export interface components {
             repoUrl: string;
             basis: components["schemas"]["CodeBasis"];
         };
+        /** @description 一种错误的代码位置（靠什么定位的、能定位到什么程度、原因码）与新旧判断 */
+        ErrorCodeView: {
+            source: components["schemas"]["CodeSourceRef"];
+            /**
+             * @description 靠什么定位的
+             * @enum {string}
+             */
+            method: "stack" | "log_location" | "span_code" | "search" | "none";
+            /**
+             * @description 能定位到什么程度
+             * @enum {string}
+             */
+            precision: "line" | "function" | "candidates" | "none";
+            /** @description 为什么退到下一步、为什么定位不到（页面按码取说法） */
+            reasons: ("no_stack" | "stack_unrecognized" | "no_own_frame" | "no_log_location" | "no_span_code" | "no_code_source" | "repo_not_readable" | "revision_unknown" | "not_in_repo" | "tree_truncated" | "no_route" | "search_no_match" | "search_rate_limited" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden" | "no_samples")[];
+            frames: components["schemas"]["ErrorCodeFrame"][];
+            /** @description 主位置；没有为 null */
+            primary: components["schemas"]["ErrorCodePrimary"] | null;
+            candidates: components["schemas"]["CodeCandidate"][];
+            /** @description 目录树太大，GitHub 没给全（逐个试读过） */
+            treeTruncated: boolean;
+            /** @description 用的哪条样例的 Pod；没有为空串 */
+            samplePod: string;
+            /** @description 那条样例的时刻（UTC RFC 3339）；没有为空串 */
+            sampleAt: string;
+            origin: components["schemas"]["CodeOrigin"];
+        };
+        /** @description 用的是哪个仓库与提交、各靠什么认出来的 */
+        CodeSourceRef: {
+            /** @description owner/name；不知道为空串 */
+            repo: string;
+            /** @description 完整提交号；不知道为空串 */
+            revision: string;
+            short: string;
+            /** @enum {string} */
+            repoBasis: "" | "image" | "resource" | "registration";
+            /** @enum {string} */
+            revisionBasis: "" | "image" | "resource" | "version";
+            /** @description 私有仓库（读它的代码片段与提交改动记审计） */
+            private: boolean;
+        };
+        /** @description 一帧（前五项与 ErrorStackFrame 同义；class 按「在不在这个服务的仓库里」判，读不了仓库时照名单） */
+        ErrorCodeFrame: {
+            index: number;
+            function: string;
+            file: string;
+            line: number;
+            /** @enum {string} */
+            class: "own" | "lib";
+            /** @description 仓库里的路径（exact 时） */
+            repoPath: string;
+            /** @enum {string} */
+            match: "exact" | "ambiguous" | "not_found" | "skipped";
+            /** @description 几处一样长时的候选（最多 5 个） */
+            candidates: string[];
+            /** @description 线上那个提交的那一行；没有为空串 */
+            url: string;
+        };
+        /** @description 主位置 */
+        ErrorCodePrimary: {
+            /** @description 调用栈里的第几帧；日志或段上记的源码位置为 -1 */
+            frameIndex: number;
+            repoPath: string;
+            /** @description 只到函数时为 0 */
+            line: number;
+            function: string;
+            url: string;
+        };
+        /** @description 候选位置（把握低） */
+        CodeCandidate: {
+            repoPath: string;
+            line: number;
+            /** @enum {string} */
+            via: "stack" | "log_location" | "span_code" | "search";
+            url: string;
+        };
+        /** @description 新引入还是旧问题（规则在后端一处，页面按码出文字） */
+        CodeOrigin: {
+            /** @enum {string} */
+            verdict: "introduced" | "preexisting" | "unknown";
+            reasons: ("error_before_change" | "code_unchanged_since_before_history" | "location_not_precise" | "revision_unknown" | "blame_failed" | "no_history" | "change_not_live" | "history_too_short" | "first_seen_unknown" | "error_group_too_old" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden")[];
+            /** @description 看的那几行（自己代码的前 3 帧，各前后 3 行） */
+            lines: components["schemas"]["CodeLineRange"][];
+            /** @description 改这几行的提交里最新的；没有为 null */
+            lastChange: components["schemas"]["CodeCommitRef"] | null;
+            /** @description 它随哪次发布上线；没有为 null */
+            liveSince: components["schemas"]["CodeLiveSince"] | null;
+            /** @description 这种错误第一次出现；没有为 null */
+            firstSeen: components["schemas"]["CodeFirstSeen"] | null;
+            /** @description 第一次出现之前最近的两次发布（旁证，不改结论） */
+            releasesBefore: components["schemas"]["CodeReleaseNear"][];
+            /** @description 改动上线到第一次出现隔了多久（秒）；说不清为 null */
+            gapSeconds: number | null;
+        };
+        /** @description 一帧看的行范围 */
+        CodeLineRange: {
+            frameIndex: number;
+            path: string;
+            from: number;
+            to: number;
+        };
+        /** @description 一个提交 */
+        CodeCommitRef: {
+            sha: string;
+            short: string;
+            title: string;
+            author: string;
+            at: string;
+            url: string;
+            /** @description 改的是哪一帧的那几行（日志或段上的位置为 -1） */
+            frameIndex: number;
+        };
+        /** @description 改动什么时候上线 */
+        CodeLiveSince: {
+            /** @description history 时那次发布第一次看到的时刻；其余为空串 */
+            at: string;
+            revision: string;
+            /** @enum {string} */
+            basis: "history" | "before_history" | "not_in_history";
+            /** @description 有记录的最早一次发布 */
+            historyFrom: string;
+        };
+        /** @description 这种错误第一次出现 */
+        CodeFirstSeen: {
+            at: string;
+            /**
+             * @description retention_floor = 比保留期还老，真正的只会更早
+             * @enum {string}
+             */
+            basis: "error_group" | "retention_floor";
+        };
+        /** @description 一次发布带进来的改动 */
+        CodeReleaseNear: {
+            at: string;
+            workload: string;
+            fromRevision: string;
+            toRevision: string;
+            /** @description 比较成功了（失败时 commits 为 0、touchedStackFiles 为空） */
+            compared: boolean;
+            commits: number;
+            /** @description 其中改了栈上自己的代码那几个文件的 */
+            touchedStackFiles: string[];
+        };
+        /** @description 线上那个提交下一个文件的几行（凭据类文件不给内容；Secret 清单的值与疑似凭据替换掉） */
+        CodeSnippet: {
+            repo: string;
+            revision: string;
+            path: string;
+            startLine: number;
+            highlight: number;
+            /** @description 每行最多 500 个字符 */
+            lines: string[];
+            totalLines: number;
+            url: string;
+            redacted: boolean;
+            /**
+             * @description 不给内容的原因；给了为空串
+             * @enum {string}
+             */
+            withheld: "" | "credential_file";
+        };
+        /** @description 一个提交改了什么（说明最多 6000 字符、最多 40 个文件、每个文件的改动最多 4000 字符） */
+        CodeCommitDetail: {
+            repo: string;
+            sha: string;
+            short: string;
+            title: string;
+            message: string;
+            messageClipped: boolean;
+            author: string;
+            at: string;
+            url: string;
+            files: components["schemas"]["CodeCommitFile"][];
+            filesShown: number;
+            /** @description 改了几个文件；GitHub 分页了时为 null */
+            filesTotal: number | null;
+        };
+        /** @description 一个提交改了的一个文件 */
+        CodeCommitFile: {
+            path: string;
+            previousPath: string;
+            status: string;
+            additions: number;
+            deletions: number;
+            patch: string;
+            patchClipped: boolean;
+            redacted: boolean;
+            /** @enum {string} */
+            withheld: "" | "credential_file";
+        };
+        /** @description 以线上提交为起点、改了这个文件或目录的提交 */
+        CodePathHistory: {
+            repo: string;
+            revision: string;
+            path: string;
+            items: components["schemas"]["CodePathCommit"][];
+        };
+        /** @description 改了这个文件或目录的一个提交 */
+        CodePathCommit: {
+            sha: string;
+            short: string;
+            title: string;
+            author: string;
+            at: string;
+            url: string;
+            /** @description 随哪次发布上线（那次发布第一次看到的时刻）；不知道为空串 */
+            liveAt: string;
+            liveRevision: string;
+            /** @enum {string} */
+            liveBasis: "history" | "before_history" | "unknown";
+        };
         CodeSourceConflict: {
             discovered: components["schemas"]["CodeRepoClaim"];
             registered: components["schemas"]["CodeRepoClaim"];
@@ -13652,6 +13931,314 @@ export interface operations {
             };
             /** @description 没有这条登记，或代码来源没有接上 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getErrorCode: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 最近多久（Go 时长，如 1h，最多 168h）；给了就不看 from / to */
+                since?: string;
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path: {
+                /** @description 一种错误的指纹（服务 + 错误类型 + 出错的操作） */
+                fingerprint: components["parameters"]["ErrorFingerprint"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorCodeView"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这一种错误，或定位到代码没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 查询失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等待 Agent 结果超时 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getCodeSnippet: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 服务的命名空间（链路里的 service.namespace）；不带 = 没有命名空间 */
+                namespace?: string;
+                service: string;
+                /** @description 服务的环境；不带与空值都是「没报环境」的那一行 */
+                env?: string;
+                /** @description 这个服务线上或版本历史里出现过的提交；不带 = 线上的 */
+                revision?: string;
+                path: string;
+                line: number;
+                before?: number;
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSnippet"];
+                };
+            };
+            /** @description 参数不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没见过这个服务、仓库里没有，或没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 读 GitHub 没成功 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description GitHub 限流中（code_host_limited） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getCodeCommit: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 服务的命名空间（链路里的 service.namespace）；不带 = 没有命名空间 */
+                namespace?: string;
+                service: string;
+                /** @description 服务的环境；不带与空值都是「没报环境」的那一行 */
+                env?: string;
+            };
+            header?: never;
+            path: {
+                sha: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeCommitDetail"];
+                };
+            };
+            /** @description 参数不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没见过这个服务、仓库里没有，或没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 读 GitHub 没成功 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description GitHub 限流中（code_host_limited） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getCodePathHistory: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 服务的命名空间（链路里的 service.namespace）；不带 = 没有命名空间 */
+                namespace?: string;
+                service: string;
+                /** @description 服务的环境；不带与空值都是「没报环境」的那一行 */
+                env?: string;
+                revision?: string;
+                /** @description 文件或目录；不带 = 整个仓库 */
+                path?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodePathHistory"];
+                };
+            };
+            /** @description 参数不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没见过这个服务、仓库里没有，或没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 读 GitHub 没成功 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description GitHub 限流中（code_host_limited） */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

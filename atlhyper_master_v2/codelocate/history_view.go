@@ -13,14 +13,19 @@ func (l *Locator) historyOf(rows []database.WorkloadRevision, p imagemeta.Platfo
 	for _, r := range rows {
 		h := model.CodeRevisionHistory{Container: r.Container, Digest: r.Digest, Image: r.ImageRef,
 			FirstSeen: database.Stamp(r.FirstSeen), LastSeen: database.Stamp(r.LastSeen)}
-		in := source.RevisionInputs{ImageTag: source.RevisionOfImageRef(r.ImageRef)}
-		if l.d.Images != nil {
-			if m, ok := l.d.Images.Lookup(r.Digest, p); ok {
-				in.Image = m.Revision
-			}
-		}
-		h.Revision, h.RevisionBasis = source.PodRevision(in)
+		h.Revision, h.RevisionBasis = l.revisionOfHistoryRow(r, p)
 		out = append(out, h)
 	}
 	return out
+}
+
+// revisionOfHistoryRow 版本历史的一行跑的是哪个提交
+func (l *Locator) revisionOfHistoryRow(r database.WorkloadRevision, p imagemeta.Platform) (revision, basis string) {
+	in := source.RevisionInputs{ImageTag: source.RevisionOfImageRef(r.ImageRef)}
+	if l.d.Images != nil {
+		if m, ok := l.d.Images.Lookup(r.Digest, p); ok {
+			in.Image = m.Revision
+		}
+	}
+	return source.PodRevision(in)
 }

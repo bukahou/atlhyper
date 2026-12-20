@@ -1,0 +1,232 @@
+package model
+
+// error_code.go 一种错误的代码位置与新旧判断（错误详情「出错的位置」的第二层、「新引入还是旧问题」卡），
+// 代码片段、一个提交改了什么、一个文件或目录的修改历史。规则在 codelocate；这里只是接口的形状，码由页面按码取说法。
+
+// 靠什么定位的（按顺序试：调用栈 → 日志记的源码位置 → 段上的 code.* → 按路由搜代码 → 定位不到）
+const (
+	CodeMethodStack       = "stack"
+	CodeMethodLogLocation = "log_location"
+	CodeMethodSpanCode    = "span_code"
+	CodeMethodSearch      = "search"
+	CodeMethodNone        = "none"
+)
+
+// 能定位到什么程度
+const (
+	CodePrecisionLine       = "line"
+	CodePrecisionFunction   = "function"
+	CodePrecisionCandidates = "candidates"
+	CodePrecisionNone       = "none"
+)
+
+// 定位的原因码（为什么退到下一步、为什么定位不到）
+const (
+	CodeLocNoStack            = "no_stack"              // 样例里没有调用栈
+	CodeLocStackUnrecognized  = "stack_unrecognized"    // 有调用栈但格式认不出
+	CodeLocNoOwnFrame         = "no_own_frame"          // 调用栈里没有一帧在这个服务的仓库里
+	CodeLocNoLogLocation      = "no_log_location"       // 日志没带源码位置
+	CodeLocNoSpanCode         = "no_span_code"          // 出错那一段没带 code.*
+	CodeLocNoCodeSource       = "no_code_source"        // 不知道这个服务的仓库
+	CodeLocRepoNotReadable    = "repo_not_readable"     // 仓库读不了（私有且不在可读名单里、不在 GitHub、没连 GitHub）
+	CodeLocRevisionUnknown    = "revision_unknown"      // 不知道出错的 Pod 跑的是哪个提交
+	CodeLocNotInRepo          = "not_in_repo"           // 记下的文件在线上那个提交里找不到
+	CodeLocTreeTruncated      = "tree_truncated"        // 目录树太大，GitHub 没给全（逐个试读过）
+	CodeLocNoRoute            = "no_route"              // 出错那一段没有路由（http.route），没法按路由搜
+	CodeLocSearchNoMatch      = "search_no_match"       // 按路由搜不到（或搜到的不在线上那个提交里）
+	CodeLocSearchRateLimited  = "search_rate_limited"   // 代码搜索限流中（每分钟 10 次）
+	CodeLocGitHubRateLimited  = "github_rate_limited"   // GitHub 限流中
+	CodeLocGitHubFailed       = "github_failed"         // 调 GitHub 没成功
+	CodeLocCallBudgetExceeded = "call_budget_exhausted" // 这一次打开调 GitHub 的次数用完了
+	CodeLocContentHidden      = "content_hidden"        // 没有 traces.read：调用栈与样例看不到
+	CodeLocNoSamples          = "no_samples"            // 这段时间里没有样例
+)
+
+// 一帧对得怎样
+const (
+	CodeMatchExact     = "exact"
+	CodeMatchAmbiguous = "ambiguous"
+	CodeMatchNotFound  = "not_found"
+	CodeMatchSkipped   = "skipped" // 没有去对（没有代码来源、库的路径、不在最上面 20 帧里）
+)
+
+// ErrorCodeView GET /api/v2/errors/{fingerprint}/code
+type ErrorCodeView struct {
+	Source        CodeSourceRef     `json:"source"`
+	Method        string            `json:"method"`
+	Precision     string            `json:"precision"`
+	Reasons       []string          `json:"reasons"`
+	Frames        []ErrorCodeFrame  `json:"frames"`
+	Primary       *ErrorCodePrimary `json:"primary"`
+	Candidates    []CodeCandidate   `json:"candidates"`
+	TreeTruncated bool              `json:"treeTruncated"`
+	// Sample 用的是哪一条样例（Pod 与时刻；拿不到为空）
+	SamplePod string     `json:"samplePod"`
+	SampleAt  string     `json:"sampleAt"`
+	Origin    CodeOrigin `json:"origin"`
+}
+
+// CodeSourceRef 用的是哪个仓库与提交、各靠什么认出来的
+type CodeSourceRef struct {
+	Repo          string `json:"repo"`
+	Revision      string `json:"revision"` // 完整提交号（解析过的）；不知道为空
+	Short         string `json:"short"`
+	RepoBasis     string `json:"repoBasis"`
+	RevisionBasis string `json:"revisionBasis"` // image / resource / version（同代码来源）
+	Private       bool   `json:"private"`
+}
+
+// ErrorCodeFrame 一帧（前五项与错误详情的 ErrorStackFrame 同义；class 改按「在不在这个服务的仓库里」判）
+type ErrorCodeFrame struct {
+	Index      int      `json:"index"`
+	Function   string   `json:"function"`
+	File       string   `json:"file"`
+	Line       int      `json:"line"`
+	Class      string   `json:"class"`
+	RepoPath   string   `json:"repoPath"`
+	Match      string   `json:"match"`
+	Candidates []string `json:"candidates"`
+	URL        string   `json:"url"`
+}
+
+// ErrorCodePrimary 主位置：从出错那一帧往外第一帧自己的代码（或日志 / 段上记的源码位置）
+type ErrorCodePrimary struct {
+	FrameIndex int    `json:"frameIndex"` // 不是调用栈里的帧时为 -1
+	RepoPath   string `json:"repoPath"`
+	Line       int    `json:"line"` // 只到函数时为 0
+	Function   string `json:"function"`
+	URL        string `json:"url"`
+}
+
+// CodeCandidate 候选位置（只到函数、按路由搜到的、几处一样长的）
+type CodeCandidate struct {
+	RepoPath string `json:"repoPath"`
+	Line     int    `json:"line"`
+	Via      string `json:"via"` // stack / span_code / search
+	URL      string `json:"url"`
+}
+
+// CodeOrigin 新引入还是旧问题（规则在 codelocate/origin/verdict.go）
+type CodeOrigin struct {
+	Verdict        string            `json:"verdict"` // introduced / preexisting / unknown
+	Reasons        []string          `json:"reasons"`
+	Lines          []CodeLineRange   `json:"lines"`
+	LastChange     *CodeCommitRef    `json:"lastChange"`
+	LiveSince      *CodeLiveSince    `json:"liveSince"`
+	FirstSeen      *CodeFirstSeen    `json:"firstSeen"`
+	ReleasesBefore []CodeReleaseNear `json:"releasesBefore"`
+	// GapSeconds 改动上线到这种错误第一次出现隔了多久（秒）；说不清时为 null
+	GapSeconds *int64 `json:"gapSeconds"`
+}
+
+// CodeLineRange 看的那几行（一帧一段）
+type CodeLineRange struct {
+	FrameIndex int    `json:"frameIndex"`
+	Path       string `json:"path"`
+	From       int    `json:"from"`
+	To         int    `json:"to"`
+}
+
+// CodeCommitRef 一个提交
+type CodeCommitRef struct {
+	SHA    string `json:"sha"`
+	Short  string `json:"short"`
+	Title  string `json:"title"`
+	Author string `json:"author"`
+	At     string `json:"at"`
+	URL    string `json:"url"`
+	// FrameIndex 改的是哪一帧的那几行（lastChange 才有；其余为 -1）
+	FrameIndex int `json:"frameIndex"`
+}
+
+// CodeLiveSince 改动什么时候上线：history = 版本历史里第一个包含它的发布；before_history = 有记录的最早一次发布就包含它；not_in_history；unknown
+type CodeLiveSince struct {
+	At          string `json:"at"`
+	Revision    string `json:"revision"`
+	Basis       string `json:"basis"`
+	HistoryFrom string `json:"historyFrom"`
+}
+
+// CodeFirstSeen 这种错误第一次出现：error_group = 错误分组记的；retention_floor = 比保留期还老，真正的只会更早
+type CodeFirstSeen struct {
+	At    string `json:"at"`
+	Basis string `json:"basis"`
+}
+
+// CodeReleaseNear 第一次出现之前最近的一次发布带进来的改动（旁证，不改结论）
+type CodeReleaseNear struct {
+	At                string   `json:"at"`
+	Workload          string   `json:"workload"`
+	FromRevision      string   `json:"fromRevision"`
+	ToRevision        string   `json:"toRevision"`
+	Compared          bool     `json:"compared"`
+	Commits           int      `json:"commits"`
+	TouchedStackFiles []string `json:"touchedStackFiles"`
+}
+
+// CodeSnippet GET /api/v2/code/snippet
+type CodeSnippet struct {
+	Repo       string   `json:"repo"`
+	Revision   string   `json:"revision"`
+	Path       string   `json:"path"`
+	StartLine  int      `json:"startLine"`
+	Highlight  int      `json:"highlight"`
+	Lines      []string `json:"lines"`
+	TotalLines int      `json:"totalLines"`
+	URL        string   `json:"url"`
+	Redacted   bool     `json:"redacted"`
+	// Withheld 不给内容的原因：credential_file（凭据类文件）；给了为空串
+	Withheld string `json:"withheld"`
+}
+
+// CodeCommitDetail GET /api/v2/code/commits/{sha}
+type CodeCommitDetail struct {
+	Repo           string           `json:"repo"`
+	SHA            string           `json:"sha"`
+	Short          string           `json:"short"`
+	Title          string           `json:"title"`
+	Message        string           `json:"message"`
+	MessageClipped bool             `json:"messageClipped"`
+	Author         string           `json:"author"`
+	At             string           `json:"at"`
+	URL            string           `json:"url"`
+	Files          []CodeCommitFile `json:"files"`
+	FilesShown     int              `json:"filesShown"`
+	// FilesTotal 这个提交改了几个文件；GitHub 分页了（超过一页）时为 null
+	FilesTotal *int `json:"filesTotal"`
+}
+
+// CodeCommitFile 一个提交改了的一个文件
+type CodeCommitFile struct {
+	Path         string `json:"path"`
+	PreviousPath string `json:"previousPath"`
+	Status       string `json:"status"`
+	Additions    int    `json:"additions"`
+	Deletions    int    `json:"deletions"`
+	Patch        string `json:"patch"`
+	PatchClipped bool   `json:"patchClipped"`
+	Redacted     bool   `json:"redacted"`
+	Withheld     string `json:"withheld"`
+}
+
+// CodePathHistory GET /api/v2/code/history
+type CodePathHistory struct {
+	Repo     string           `json:"repo"`
+	Revision string           `json:"revision"`
+	Path     string           `json:"path"`
+	Items    []CodePathCommit `json:"items"`
+}
+
+// CodePathCommit 改了这个文件或目录的一个提交，带它随哪次发布上线（版本历史里第一个包含它的；查不到为空）
+type CodePathCommit struct {
+	SHA          string `json:"sha"`
+	Short        string `json:"short"`
+	Title        string `json:"title"`
+	Author       string `json:"author"`
+	At           string `json:"at"`
+	URL          string `json:"url"`
+	LiveAt       string `json:"liveAt"`
+	LiveRevision string `json:"liveRevision"`
+	// LiveBasis history = 版本历史里相邻两次发布之间带进来的；before_history = 早于有记录的最早一次发布；unknown = 说不清
+	LiveBasis string `json:"liveBasis"`
+}
