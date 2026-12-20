@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/github"
+	"AtlHyper/atlhyper_master_v2/codehost"
 )
 
 // 公认的凭据类文件名（按文件名认，不看路径的目录部分、不分大小写）；反例原样当代码读
@@ -34,17 +34,17 @@ func TestIsCredentialFile(t *testing.T) {
 
 // fakeFileGitHub 记下读了哪些文件
 type fakeFileGitHub struct {
-	github.Client
+	codehost.CodeHost
 	reads []string
 }
 
-func (f *fakeFileGitHub) ReadFile(_ context.Context, _, path, _ string) (string, error) {
+func (f *fakeFileGitHub) ReadFile(_ context.Context, _, path, _ string) (*codehost.File, error) {
 	f.reads = append(f.reads, path)
-	return "package main // " + path, nil
+	return &codehost.File{Path: path, Content: "package main // " + path}, nil
 }
 
-func (f *fakeFileGitHub) SearchCode(context.Context, string, string) ([]github.CodeSearchResult, error) {
-	return []github.CodeSearchResult{{Path: "deploy/.env"}, {Path: "cmd/main.go"}}, nil
+func (f *fakeFileGitHub) SearchCode(context.Context, string, string) ([]codehost.CodeSearchResult, error) {
+	return []codehost.CodeSearchResult{{Path: "deploy/.env"}, {Path: "cmd/main.go"}}, nil
 }
 
 func (f *fakeFileGitHub) IsPrivateRepo(context.Context, string) (bool, error) { return false, nil }

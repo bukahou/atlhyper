@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
-	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
@@ -82,7 +82,7 @@ type Deps struct {
 	Plans             PlanReader  // 事件里的方案：谁批准、改了什么、结果；为 nil 时事件详情不带方案
 	Probes            ProbeReader // 探测页：外部探测的最近几次、按格的次数与失败数
 
-	GitHub      github.Client // nil = 不注册 GitHub 工具
+	GitHub      codehost.CodeHost // nil = 不注册 GitHub 工具
 	GitHubScope *GitHubRepoScope
 	// CodeSources 服务的代码来源（设置 · 代码来源与服务详情同一份）；nil = 不注册 code_source
 	CodeSources CodeSourceReader

@@ -7,13 +7,13 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/github"
+	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // fakeRepoGitHub 记录可见性查询次数与文件读取
 type fakeRepoGitHub struct {
-	github.Client
+	codehost.CodeHost
 	private  map[string]bool // 小写 owner/repo → 是否私有；不在表里 = 查询失败
 	queries  int
 	reads    int
@@ -29,9 +29,9 @@ func (f *fakeRepoGitHub) IsPrivateRepo(_ context.Context, repo string) (bool, er
 	return p, nil
 }
 
-func (f *fakeRepoGitHub) ReadFile(_ context.Context, _, _, _ string) (string, error) {
+func (f *fakeRepoGitHub) ReadFile(_ context.Context, _, _, _ string) (*codehost.File, error) {
 	f.reads++
-	return f.contents, nil
+	return &codehost.File{Content: f.contents}, nil
 }
 
 func newScopeFake() *fakeRepoGitHub {

@@ -3,15 +3,16 @@ package codechanges
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/codelocate/source"
-	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/common/logger"
@@ -90,7 +91,7 @@ func (s *Service) Changes(ctx context.Context, q Query) (*model.CodeChanges, err
 			continue
 		}
 		rng, err := s.github.CompareCommits(ctx, repo, from, to)
-		if github.IsNotFound(err) {
+		if errors.Is(err, codehost.ErrNotFound) {
 			// 标签末尾形状像提交号、仓库里却没有（日期、构建号这类纯数字）：同「标签里没有提交号」
 			log.Info("镜像标签末尾不是仓库里的提交，这次发布不按提交号比较", "repo", repo, "from", from, "to", to)
 			continue
@@ -122,14 +123,14 @@ func (s *Service) Changes(ctx context.Context, q Query) (*model.CodeChanges, err
 		}
 		return out, nil
 	}
-	commits, err := s.github.ListCommitsInRange(ctx, repo, choice.Revision, q.From.Add(-Lookback), q.To, maxWindowCommits)
+	commits, err := s.github.ListCommits(ctx, repo, codehost.CommitQuery{Ref: choice.Revision, Since: q.From.Add(-Lookback), Until: q.To, Limit: maxWindowCommits})
 	if err == nil && choice.Revision != "" {
 		out.Revision, out.RevisionBasis = choice.Revision, choice.RevisionBasis
 	}
 	if err != nil && choice.Revision != "" {
 		// 线上提交在仓库里查不到（版本号末尾只是形状像提交号）：按默认分支列
 		log.Info("按线上提交列不出来，按默认分支列", "repo", repo, "revision", choice.Revision, "err", err)
-		commits, err = s.github.ListCommitsInRange(ctx, repo, "", q.From.Add(-Lookback), q.To, maxWindowCommits)
+		commits, err = s.github.ListCommits(ctx, repo, codehost.CommitQuery{Since: q.From.Add(-Lookback), Until: q.To, Limit: maxWindowCommits})
 	}
 	if err != nil {
 		log.Warn("按时间列提交失败", "repo", repo, "err", err)
@@ -242,7 +243,7 @@ func workloadsOf(snap *cluster.ClusterSnapshot, namespace, service string) []str
 }
 
 // commitsOf 只留说明的第一行、提交号前 7 位；oldestFirst 时倒成新的在前
-func commitsOf(in []github.Commit, oldestFirst bool) []model.CodeCommit {
+func commitsOf(in []codehost.Commit, oldestFirst bool) []model.CodeCommit {
 	out := make([]model.CodeCommit, 0, len(in))
 	for _, c := range in {
 		sha := c.SHA

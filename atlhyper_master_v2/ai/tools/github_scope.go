@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-// RepoVisibilityChecker 查询仓库是否私有（由 github.Client 提供）
+// RepoVisibilityChecker 查询仓库是否私有（由 codehost.CodeHost 提供）
 type RepoVisibilityChecker interface {
 	IsPrivateRepo(ctx context.Context, repo string) (bool, error)
 }
