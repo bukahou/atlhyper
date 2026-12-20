@@ -58,9 +58,10 @@ const analysisSystem = `你是 AtlHyper 深度分析引擎，负责对高危事�
 - 各段文字按下面的 [写法] 写：依据写成读得懂的话（「最近 1 小时重启了 13 次，每次都是内存超限被终止」），不抄工具结果里的原文格式
 - 下一步的改动写在 proposals，要具体（改哪个对象、改成什么、为什么）`
 
-// BuildAnalysisPrompt 构建 analysis 角色系统提示词（数值与交报告工具的名字从代码的常量渲染；prompts 不依赖 enricher，由调用方传）
-func BuildAnalysisPrompt(maxCallsPerRound int, finishTool string) string {
-	return Security + "\n\n" + fmt.Sprintf(analysisSystem, maxCallsPerRound, finishTool) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
+// BuildAnalysisPrompt 构建 analysis 角色系统提示词（数值与交报告工具的名字从代码的常量渲染；prompts 不依赖 enricher，由调用方传）。
+// 「查代码」一段按这一次实际提供的工具清单（offered）点名：同一份清单每次逐字相同
+func BuildAnalysisPrompt(maxCallsPerRound int, finishTool string, code CodeReading, offered func(name string) bool) string {
+	return Security + "\n\n" + fmt.Sprintf(analysisSystem, maxCallsPerRound, finishTool) + "\n\n" + code.Render(offered) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
 }
 
 // BuildAnalysisUserPrompt 构建 analysis 用户提示

@@ -170,6 +170,11 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 	if forModel, fig, ok := toolkit.SplitFigure(out); ok {
 		res.ForModel, res.Figure = forModel, fig
 	}
+	// 只记下读了什么的结果：模型拿全文，步骤只存那一句
+	if forModel, record, ok := toolkit.SplitRecord(out); ok {
+		res.ForModel = forModel
+		res.Record, _ = scrub.Text(record)
+	}
 	// ④ 兜底：公认的凭据形状就地换成占位、只计数（⛔ 不据此改变流程；存库、流给页面的也是换过的这一份）
 	res.ForModel, res.Redactions = scrub.Text(res.ForModel)
 	rec.Redactions = res.Redactions

@@ -72,3 +72,16 @@ func TestRedactSecretManifests_JSONSecretWithheld(t *testing.T) {
 		t.Errorf("JSON 格式的 Secret 应整体隐藏，got %q", got)
 	}
 }
+
+// 改动里的 Secret 清单：值替换掉、标记与段头照留；阳性对照：普通代码的改动不变
+func TestSecretManifestsInPatch(t *testing.T) {
+	patch := "@@ -0,0 +1,4 @@\n+kind: Secret\n+data:\n+  token: c2VjcmV0\n+  user: YWRtaW4="
+	got := SecretManifestsInPatch(patch)
+	if strings.Contains(got, "c2VjcmV0") || strings.Contains(got, "YWRtaW4=") || !strings.HasPrefix(got, "@@ -0,0 +1,4 @@\n+kind: Secret\n+data:\n+  token: ") {
+		t.Errorf("%q", got)
+	}
+	code := "@@ -1,2 +1,2 @@\n func pay() {\n-\treturn 1\n+\treturn 2"
+	if got := SecretManifestsInPatch(code); got != code {
+		t.Errorf("普通代码变了：%q", got)
+	}
+}

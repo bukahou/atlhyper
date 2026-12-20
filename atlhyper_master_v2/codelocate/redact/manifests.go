@@ -123,3 +123,27 @@ func redactMapBlock(block []string) []string {
 	}
 	return out
 }
+
+// SecretManifestsInPatch 一个文件的改动（统一差异格式）按 SecretManifests 同一条规则脱敏：去掉每行的 + / - / 空格标记后按清单处理，再放回标记。
+// 只看得到改动附近几行：kind: Secret 不在这几行里时认不出（另有出口的疑似凭据兜底）
+func SecretManifestsInPatch(patch string) string {
+	lines := strings.Split(patch, "\n")
+	marks := make([]string, len(lines))
+	body := make([]string, len(lines))
+	for i, l := range lines {
+		switch {
+		case l == "", strings.HasPrefix(l, "@@"), strings.HasPrefix(l, `\`):
+			body[i] = l // 段头与「文件末尾没有换行」照原样
+		default:
+			marks[i], body[i] = l[:1], l[1:]
+		}
+	}
+	redacted := strings.Split(SecretManifests(strings.Join(body, "\n")), "\n")
+	if len(redacted) != len(lines) {
+		return strings.Join(redacted, "\n") // JSON 格式的 Secret：整份不给
+	}
+	for i := range redacted {
+		redacted[i] = marks[i] + redacted[i]
+	}
+	return strings.Join(redacted, "\n")
+}

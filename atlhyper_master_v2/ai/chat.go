@@ -88,6 +88,8 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 		Via:     toolbase.ViaConversation(req.ConversationID),
 		// 工具返回的时间与提问时那一行同一个时区（没给设备时区时那一行写 UTC）
 		TimeZone: askerZone(req.TimeZone),
+		// 每轮提问一份：读代码的调用上限等在这一轮的各次工具调用之间共用
+		Run: toolkit.NewRun(),
 	}
 	chatCtx, cancel := context.WithTimeout(ctx, chatTimeout)
 	ch := make(chan *ChatChunk, 64)

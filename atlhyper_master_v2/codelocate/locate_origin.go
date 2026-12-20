@@ -22,7 +22,9 @@ const (
 // origin 新旧判断：取改这几行的提交、它随哪次发布上线、这种错误第一次出现，交给 origin.Decide（规则只在那一处）
 func (lc *locating) origin(ctx context.Context, clusterID string, ev *errorgroups.CodeEvidence) {
 	o := &lc.out.Origin
-	in := origin.Input{Precise: lc.out.Precision == model.CodePrecisionLine && len(lc.located) > 0}
+	in := origin.Input{Precise: lc.out.Precision == model.CodePrecisionLine && len(lc.located) > 0,
+		NotLocated: lc.out.Primary == nil && len(lc.out.Candidates) == 0, LocateReasons: lc.out.Reasons,
+		RevisionUnknown: lc.out.Source.SampleRevision == model.CodeSampleRevUnknown}
 	if !ev.FirstSeen.IsZero() {
 		in.FirstSeen = ev.FirstSeen
 		in.FirstSeenFloor = ev.FirstSeen.Before(lc.l.now().AddDate(0, 0, -model.ErrorRetentionDays))

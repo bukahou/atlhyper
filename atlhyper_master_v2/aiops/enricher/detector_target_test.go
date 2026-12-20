@@ -69,7 +69,7 @@ func TestContextHasDetectorTarget(t *testing.T) {
 	if strings.Contains(background.User, "3xx") {
 		t.Errorf("只认 2xx 时不写 3xx 算打得开：%s", pc.DetectorTarget)
 	}
-	if strings.Contains(background.System, "shop.example.com") || strings.Contains(prompts.BuildAnalysisPrompt(5, "submit_report"), "shop.example.com") {
+	if strings.Contains(background.System, "shop.example.com") || strings.Contains(prompts.BuildAnalysisPrompt(5, "submit_report", prompts.CodeReading{}, nil), "shop.example.com") {
 		t.Error("每起事件不同的内容不进系统提示词")
 	}
 	if len(targets.asked) != 1 || targets.asked[0] != "c1 shop.example.com" {

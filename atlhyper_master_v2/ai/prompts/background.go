@@ -49,6 +49,9 @@ type IncidentPromptContext struct {
 	NodeResources string
 	// PeerPods 同命名空间、同容器名的其他 Pod 这段时间的状态（重启、被结束的原因、有没有开事件）；没有时为空
 	PeerPods string
+	// CodeLocations 挂在这起事件上的错误由后端对到代码的结果（仓库 @ 提交、定位方法与把握、主位置、新旧判断与依据；⛔ 不含代码）；
+	// 没接上定位到代码时为空（这一节不出现）
+	CodeLocations string
 	// WorkloadConstraints 事件主体（Pod 取它所属的 Deployment / StatefulSet）现在的期望副本数、更新策略、挂的卷与访问模式
 	// （集群快照，只读）；主体不是这几类时为空
 	WorkloadConstraints string
@@ -71,6 +74,9 @@ const previousRunMethod = "这些容器被结束的原因与时刻见上面「Po
 
 // previousOpenMethod 上一次没查清的几条怎么用（写在消息里：系统提示词逐字不变，缓存才不失效）
 const previousOpenMethod = "这几条是上一次调查的结论，不是这一次查到的。这一次能查清的写明查清了什么；还查不清的写明还缺什么，与上一次是不是卡在同一个地方。"
+
+// codeMethod 「代码位置」一节后面的一句（写在消息里：系统提示词逐字不变；后台摘要也用得上）
+const codeMethod = "这一节是后端按调用栈等对到代码的结果，不含代码内容；新引入还是旧问题以这里的判断为准，不要自己推断提交与发布的先后。"
 
 // renderPreviousRuns 「被结束后又重启的容器」一节；没有为空串
 func renderPreviousRuns(ctx *IncidentPromptContext) string {
@@ -166,6 +172,9 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	// 以下各节非空时追加
 	if ctx.RecentErrorTraces != "" {
 		content += "\n\n## 最近错误 Traces\n" + ctx.RecentErrorTraces
+	}
+	if ctx.CodeLocations != "" {
+		content += "\n\n## " + CodeSection + "\n" + ctx.CodeLocations + "\n" + codeMethod
 	}
 	if ctx.SLOContext != "" {
 		content += "\n\n## SLO 指标\n" + ctx.SLOContext

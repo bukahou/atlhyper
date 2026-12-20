@@ -128,7 +128,7 @@ func objectKeys(t *testing.T, raw json.RawMessage) []string {
 // strict 下 Claude 按 schema 里字段的顺序生成参数，写过的字段之前的字段就回不去了：
 // 发出去的顺序必须是结构体里的顺序（先写改什么、改哪个对象，再写容器、改成多少；先写判断，再写依据）。
 // 字母序时 container 排在 kind 前、limits 排在 target 前，模型先写了 kind 和 target，就再也写不出这几项
-const reportWireOutline = `$ "object" {summary rootCause confirmed ruledOut open confidence proposals} required=[summary rootCause confirmed ruledOut open confidence proposals] additionalProperties=false
+const reportWireOutline = `$ "object" {summary rootCause confirmed ruledOut open confidence codeLocations codeFixes proposals} required=[summary rootCause confirmed ruledOut open confidence proposals] additionalProperties=false
 $.summary "string"
 $.rootCause "object" {statement entityKey} required=[statement] additionalProperties=false
 $.rootCause.statement "string"
@@ -152,6 +152,26 @@ $.open[].basis "string"
 $.open[].entityKey "string"
 $.open[].key "string"
 $.confidence "number"
+$.codeLocations ["null","array"]
+$.codeLocations[] "object" {repo revision path startLine endLine role statement basis} required=[repo path startLine endLine role statement basis] additionalProperties=false
+$.codeLocations[].repo "string"
+$.codeLocations[].revision "string"
+$.codeLocations[].path "string"
+$.codeLocations[].startLine "integer"
+$.codeLocations[].endLine "integer"
+$.codeLocations[].role "string" enum=error_site,caller,cause,config
+$.codeLocations[].statement "string"
+$.codeLocations[].basis "string"
+$.codeFixes ["null","array"]
+$.codeFixes[] "object" {key repo path startLine endLine title rationale suggestion} required=[key repo path startLine endLine title rationale] additionalProperties=false
+$.codeFixes[].key "string"
+$.codeFixes[].repo "string"
+$.codeFixes[].path "string"
+$.codeFixes[].startLine "integer"
+$.codeFixes[].endLine "integer"
+$.codeFixes[].title "string"
+$.codeFixes[].rationale "string"
+$.codeFixes[].suggestion "string"
 $.proposals ["null","array"]
 $.proposals[] "object" {title rationale command change} required=[title rationale] additionalProperties=false
 $.proposals[].title "string"
@@ -174,7 +194,7 @@ $.proposals[].change.limits.cpu "string"
 $.proposals[].change.limits.memory "string"`
 
 func TestReportTool_ClaudeWireSchema(t *testing.T) {
-	if got := schemaOutline(t, claudeWireSchema(t, newReportTool(&reportBox{}, "", nil).Definition())); got != reportWireOutline {
+	if got := schemaOutline(t, claudeWireSchema(t, newReportTool(&reportBox{}, "", nil, reportCode{}).Definition())); got != reportWireOutline {
 		t.Errorf("交报告工具发给 Claude 的结构变了：\n%s\n\n要：\n%s", got, reportWireOutline)
 	}
 }

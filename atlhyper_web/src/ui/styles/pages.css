@@ -471,6 +471,8 @@ a.logs-top{display:block} a.logs-top:hover{border-color:var(--line2)}
 .inv li small{display:block;font-size:12px;color:var(--fg3);line-height:1.5}
 .inv-next ol{list-style:decimal inside}
 .inv-next code,.inv-steps code{font:400 12px/1.5 var(--f-mono);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 6px;display:inline-block;margin-top:4px;max-width:100%;overflow-x:auto;white-space:nowrap}
+/* 代码修改建议的写法：多行、保留缩进 */
+.inv-next pre.inv-suggest{font:400 12px/1.5 var(--f-mono);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-top:4px;max-width:100%;overflow-x:auto;white-space:pre}
 .inv-steps summary{cursor:pointer;font-size:12.5px;color:var(--fg2)}
 .inv-steps ol{margin-top:8px}
 .inv-steps li{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:12px;color:var(--fg3)}

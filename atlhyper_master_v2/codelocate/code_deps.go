@@ -81,8 +81,8 @@ func hostErr(err error) error {
 	return err
 }
 
-// blobURL 仓库里一个文件在某个提交下的页面（带行时跳到那一行；from < to 时是一段）
-func blobURL(repo, sha, path string, from, to int) string {
+// BlobURL 仓库里一个文件在某个提交下的页面（带行时跳到那一行；from < to 时是一段）
+func BlobURL(repo, sha, path string, from, to int) string {
 	u := url.URL{Scheme: "https", Host: "github.com", Path: "/" + repo + "/blob/" + sha + "/" + strings.TrimPrefix(path, "/")}
 	switch {
 	case from > 0 && to > from:

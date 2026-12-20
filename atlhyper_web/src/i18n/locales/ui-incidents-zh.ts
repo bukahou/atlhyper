@@ -125,6 +125,8 @@ export const incidentsZh = {
       confidence: "把握",
       proposals: "下一步（建议的条数、标题、理由）",
       change: "改动（建议里能直接执行的那一项）",
+      codeLocations: "代码位置",
+      codeFixes: "代码修改建议",
       structure: "结构（字段类型或必填项不合）",
     } as Record<string, string>,
     submittedChange: "交上去的改动 · proposals[{i}].change",

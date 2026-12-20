@@ -28,7 +28,7 @@ const goodReport = `{
 
 func TestReportTool_ValidatesAndKeeps(t *testing.T) {
 	box := &reportBox{}
-	tool := newReportTool(box, "", nil)
+	tool := newReportTool(box, "", nil, reportCode{})
 	if tool.Name() != ReportName || !strings.Contains(string(tool.InputSchema()), `"rootCause"`) {
 		t.Fatalf("schema：%s", tool.InputSchema())
 	}
@@ -64,7 +64,7 @@ func TestReportTool_ValidatesAndKeeps(t *testing.T) {
 // 建议里的改动按执行前同一套规则校验：不合格的退回
 func TestReportTool_ValidatesChange(t *testing.T) {
 	box := &reportBox{}
-	tool := newReportTool(box, "", nil)
+	tool := newReportTool(box, "", nil, reportCode{})
 	bad := strings.Replace(goodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {"memory": "lots"}}`, 1)
 	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(bad)); !errors.Is(err, toolkit.ErrInvalidParams) {
 		t.Errorf("数量写错的改动要退回：%v", err)
@@ -106,7 +106,7 @@ func (s *textOnlyAIService) Analyze(context.Context, *ai.AnalyzeRequest) (*ai.An
 // 长度、条数、取值范围这些 strict 会去掉的约束不放在结构里，写进说明（模型看得到）、由服务端逐处检查
 func TestReportTool_SchemaSurvivesStrict(t *testing.T) {
 	var schema map[string]any
-	if err := json.Unmarshal(newReportTool(&reportBox{}, "", nil).InputSchema(), &schema); err != nil {
+	if err := json.Unmarshal(newReportTool(&reportBox{}, "", nil, reportCode{}).InputSchema(), &schema); err != nil {
 		t.Fatal(err)
 	}
 	var walk func(path string, node map[string]any)
@@ -174,7 +174,7 @@ func TestReportTool_RejectionsSayWhereAndWhy(t *testing.T) {
 		"改资源没写改成多少": {strings.Replace(goodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {}}`, 1), "proposals[0].change", toolkit.IssueInvalidValue},
 	} {
 		box := &reportBox{}
-		_, err := newReportTool(box, "", nil).Call(context.Background(), "c1", allowAll, []byte(c.raw))
+		_, err := newReportTool(box, "", nil, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(c.raw))
 		issues := toolkit.Issues(err)
 		if !errors.Is(err, toolkit.ErrInvalidParams) || len(issues) != 1 || issues[0].Field != c.field || issues[0].Category != c.cat {
 			t.Errorf("%s：应退回 %s / %s，得到 %+v（%v）", name, c.field, c.cat, issues, err)
@@ -192,7 +192,7 @@ func TestReportTool_RejectionsSayWhereAndWhy(t *testing.T) {
 // 字数超了：退回的话给出留了余量的目标字数（模型数不准字数，只说「改短」常常改完还超、反复重交）
 func TestReportTool_TooLongGivesTargetWithMargin(t *testing.T) {
 	raw := strings.Replace(goodReport, "比 checkout 早 1 分钟", strings.Repeat("长", maxBasis+40), 1)
-	_, err := newReportTool(&reportBox{}, "", nil).Call(context.Background(), "c1", allowAll, []byte(raw))
+	_, err := newReportTool(&reportBox{}, "", nil, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(raw))
 	issues := toolkit.Issues(err)
 	if len(issues) != 1 || !strings.Contains(issues[0].Detail, fmt.Sprintf("删到 %d 字以内", maxBasis*4/5)) {
 		t.Errorf("退回的话：%+v", issues)
@@ -202,7 +202,7 @@ func TestReportTool_TooLongGivesTargetWithMargin(t *testing.T) {
 // 正文里出现工具名（名字来自注册表）：退回，说清是哪一栏、哪个名字，让模型改写成查的是什么
 func TestReportTool_RejectsToolNamesInText(t *testing.T) {
 	box := &reportBox{}
-	tool := newReportTool(box, "", nil, "query_logs", "query_traces")
+	tool := newReportTool(box, "", nil, reportCode{}, "query_logs", "query_traces")
 	raw := strings.Replace(goodReport, "最近 24 小时没有变更", "query_logs 在该时段没有任何日志", 1)
 	_, err := tool.Call(context.Background(), "c1", allowAll, []byte(raw))
 	var issues *toolkit.ParamIssuesError

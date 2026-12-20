@@ -86,7 +86,7 @@ func TestWorkloadConstraints_InIncidentContextNotSystemPrompt(t *testing.T) {
 			t.Errorf("调查上下文里缺「%s」", w)
 		}
 	}
-	system := prompts.BuildAnalysisPrompt(8, "submit_report")
+	system := prompts.BuildAnalysisPrompt(8, "submit_report", prompts.CodeReading{}, nil)
 	if strings.Contains(system, "改动前要对照的现有配置") || strings.Contains(system, "期望 1 个副本") {
 		t.Error("现有配置只进消息，不进系统提示词")
 	}

@@ -25,6 +25,64 @@ type InvestigationFindings struct {
 	RuledOut   []InvestigationPoint `json:"ruledOut" jsonschema:"排除了的可能，每条带依据"`
 	Open       []InvestigationPoint `json:"open" jsonschema:"还不确定的，每条说明缺什么、怎么验证"`
 	Confidence float64              `json:"confidence" jsonschema:"对根因的把握，0 到 1"`
+	// 代码三栏：判断是应用自身的问题时给；以前存的报告没有（不显示）
+	CodeLocations []InvestigationCodeLocation `json:"codeLocations,omitempty" jsonschema:"出错的代码位置（判断是应用自身的问题时给；没有就交空数组）"`
+	CodeFixes     []InvestigationCodeFix      `json:"codeFixes,omitempty" jsonschema:"代码修改建议：改哪个文件哪几行、怎么改、为什么（没有就交空数组）"`
+	// CodeOrigin 新引入还是旧问题：⛔ 不由模型填，交报告时由后端把这一次调查里后端定位的判断原样存进来
+	CodeOrigin *InvestigationCodeOrigin `json:"codeOrigin,omitempty"`
+}
+
+// 代码位置的角色（InvestigationCodeLocation.Role）
+const (
+	CodeRoleErrorSite = "error_site" // 出错的地方
+	CodeRoleCaller    = "caller"     // 调用方
+	CodeRoleCause     = "cause"      // 真正的原因所在
+	CodeRoleConfig    = "config"     // 配置
+)
+
+// CodeLocationRoles 代码位置的角色（schema 的枚举与校验共用）
+var CodeLocationRoles = []string{CodeRoleErrorSite, CodeRoleCaller, CodeRoleCause, CodeRoleConfig}
+
+// InvestigationCodeLocation 一处出错的代码位置（模型交，后端按结构校验；revision 与 url 由后端补）
+type InvestigationCodeLocation struct {
+	Repo      string `json:"repo" jsonschema:"仓库全名 owner/repo：这起事件里某个服务的代码来源，或这一次调查读过的仓库"`
+	Revision  string `json:"revision,omitempty" jsonschema:"提交号（7–40 位）；不给 = 上下文里后端定位用的、或这一次读过的那个提交"`
+	Path      string `json:"path" jsonschema:"仓库里的路径"`
+	StartLine int    `json:"startLine" jsonschema:"起始行（1 起）"`
+	EndLine   int    `json:"endLine" jsonschema:"结束行（含；不小于 startLine）"`
+	Role      string `json:"role" jsonschema:"这一处是什么"`
+	Statement string `json:"statement" jsonschema:"这里发生了什么"`
+	Basis     string `json:"basis" jsonschema:"依据：查到了什么（写成读得懂的话，不写工具名）"`
+	// URL 这几行在代码托管上的页面（后端按校验后的完整提交号补；模型交的不用）
+	URL string `json:"url,omitempty"`
+}
+
+// InvestigationCodeFix 一条代码修改建议：文字 + 不超过几十行的建议写法（页面标明「建议，未编译未测试」）；⛔ 不是补丁
+type InvestigationCodeFix struct {
+	Key        string `json:"key" jsonschema:"这条建议的短标识（英文小写字母、数字与短横线）"`
+	Repo       string `json:"repo" jsonschema:"仓库全名 owner/repo（同代码位置的规则）"`
+	Path       string `json:"path" jsonschema:"要改的文件"`
+	StartLine  int    `json:"startLine" jsonschema:"要改的起始行（按上下文里后端定位用的、或这一次读过的那个提交）"`
+	EndLine    int    `json:"endLine" jsonschema:"要改的结束行（含）"`
+	Title      string `json:"title" jsonschema:"改什么，一句话"`
+	Rationale  string `json:"rationale" jsonschema:"为什么、预期效果、风险"`
+	Suggestion string `json:"suggestion,omitempty" jsonschema:"建议的写法（只写要改的那几行代码，不写成补丁格式）"`
+	// Revision / URL 行号按的哪个提交、这几行的页面（后端补；模型交的不用）
+	Revision string `json:"revision,omitempty"`
+	URL      string `json:"url,omitempty"`
+}
+
+// InvestigationCodeOrigin 交报告时后端存下的新引入还是旧问题（这一次调查上下文里后端定位的那一种错误）
+type InvestigationCodeOrigin struct {
+	Fingerprint string `json:"fingerprint"`
+	Namespace   string `json:"namespace"`
+	Service     string `json:"service"`
+	Environment string `json:"environment"`
+	// LocatedAt 后端定位的时刻（UTC RFC 3339）
+	LocatedAt string            `json:"locatedAt"`
+	Source    CodeSourceRef     `json:"source"`
+	Primary   *ErrorCodePrimary `json:"primary"`
+	Origin    CodeOrigin        `json:"origin"`
 }
 
 // InvestigationRoot 根因

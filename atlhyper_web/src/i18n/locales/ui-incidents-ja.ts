@@ -116,6 +116,8 @@ export const incidentsJa: typeof incidentsZh = {
       confidence: "確度",
       proposals: "次の一手（提案の件数・タイトル・理由）",
       change: "変更内容（提案のうち直接実行できる部分）",
+      codeLocations: "コードの位置",
+      codeFixes: "コードの修正案",
       structure: "構造（項目の型や必須項目が合わない）",
     } as Record<string, string>,
     submittedChange: "提出した変更 · proposals[{i}].change",

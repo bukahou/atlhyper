@@ -10,7 +10,7 @@ import (
 func TestAllRolePrompts_ShareEvidenceRules(t *testing.T) {
 	prompts := map[string]string{
 		"chat":       BuildChatPrompt(5),
-		"analysis":   BuildAnalysisPrompt(5, "submit_report"),
+		"analysis":   BuildAnalysisPrompt(5, "submit_report", CodeReading{}, nil),
 		"background": BuildBackgroundPrompt(&IncidentPromptContext{}).System,
 	}
 	for role, p := range prompts {
@@ -58,7 +58,7 @@ func TestAnalysisUserPrompt_SharesEvidence(t *testing.T) {
 func TestSystemPrompts_ExactResourceNames(t *testing.T) {
 	for name, sys := range map[string]string{
 		"background": BuildBackgroundPrompt(&IncidentPromptContext{}).System,
-		"analysis":   BuildAnalysisPrompt(5, "submit_report"),
+		"analysis":   BuildAnalysisPrompt(5, "submit_report", CodeReading{}, nil),
 	} {
 		if !strings.Contains(sys, "资源名称只能使用上下文中出现的完整名称") {
 			t.Errorf("%s 系统提示词缺资源名规则", name)
@@ -97,8 +97,8 @@ func TestEvidenceRules_PersistedEventsAndCommonDependency(t *testing.T) {
 func TestRolePrompts_WritingRules(t *testing.T) {
 	for role, p := range map[string]string{
 		"chat":       BuildChatPrompt(5),
-		"analysis":   BuildAnalysisPrompt(5, "submit_report"),
-		"postmortem": BuildPostmortemPrompt(5, 5, "submit_postmortem"),
+		"analysis":   BuildAnalysisPrompt(5, "submit_report", CodeReading{}, nil),
+		"postmortem": BuildPostmortemPrompt(5, 5, "submit_postmortem", CodeReading{}, nil),
 	} {
 		if !strings.Contains(p, WritingRules) {
 			t.Errorf("%s 提示词缺少写法规则", role)
@@ -126,7 +126,7 @@ func TestWritingRules_CoverEntityKeysAndCodeNames(t *testing.T) {
 	}
 	// 分析提示词自己也按这套说法写：方向用上游 / 下游，不用代码名
 	for _, internal := range []string{"upstream", "downstream"} {
-		if strings.Contains(BuildAnalysisPrompt(5, "submit_report"), internal) {
+		if strings.Contains(BuildAnalysisPrompt(5, "submit_report", CodeReading{}, nil), internal) {
 			t.Errorf("analysis 提示词里有 %q", internal)
 		}
 	}
@@ -135,8 +135,8 @@ func TestWritingRules_CoverEntityKeysAndCodeNames(t *testing.T) {
 // 交报告、交复盘稿的两份提示词说清：说查过什么、没查到什么时也不写工具名（交上去会按注册表核对、退回）
 func TestSubmitPrompts_NoToolNameWhenSayingWhatWasChecked(t *testing.T) {
 	for role, p := range map[string]string{
-		"analysis":   BuildAnalysisPrompt(5, "submit_report"),
-		"postmortem": BuildPostmortemPrompt(5, 5, "submit_postmortem"),
+		"analysis":   BuildAnalysisPrompt(5, "submit_report", CodeReading{}, nil),
+		"postmortem": BuildPostmortemPrompt(5, 5, "submit_postmortem", CodeReading{}, nil),
 	} {
 		if !strings.Contains(p, "没查到什么时也一样") || !strings.Contains(p, "出现工具名会退回") {
 			t.Errorf("%s 提示词没说清查过什么时也不写工具名", role)

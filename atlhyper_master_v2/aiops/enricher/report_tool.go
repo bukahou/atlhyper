@@ -62,16 +62,18 @@ const (
 	SectionRuledOut   = "ruledOut"
 	SectionOpen       = "open"
 	SectionConfidence = "confidence"
-	SectionProposals  = "proposals" // 建议的条数、标题、理由
-	SectionChange     = "change"    // 建议里能直接执行的改动
-	SectionStructure  = "structure" // 结构不合（schema 校验没过，分不出哪一栏）
+	SectionProposals  = "proposals"        // 建议的条数、标题、理由
+	SectionChange     = "change"           // 建议里能直接执行的改动
+	SectionCodeLocs   = fieldCodeLocations // 代码位置
+	SectionCodeFixes  = fieldCodeFixes     // 代码修改建议
+	SectionStructure  = "structure"        // 结构不合（schema 校验没过，分不出哪一栏）
 )
 
 // newReportTool 只给这一次分析用的交报告工具；交成功的报告放进 box。
 // targets 核对改动的对象与容器在不在集群里（nil = 不核对）；incidentID 只用于日志；
 // toolNames 工具注册表里的名字（正文里出现就退回：读的人看不懂内部叫法）
-func newReportTool(box *reportBox, incidentID string, targets TargetChecker, toolNames ...string) *toolkit.Tool {
-	check := reportTargets{incidentID: incidentID, checker: targets, toolNames: append(slices.Clone(toolNames), ReportName)}
+func newReportTool(box *reportBox, incidentID string, targets TargetChecker, code reportCode, toolNames ...string) *toolkit.Tool {
+	check := reportTargets{incidentID: incidentID, checker: targets, toolNames: append(slices.Clone(toolNames), ReportName), code: code}
 	return toolkit.MustDefine(toolkit.Spec[report]{
 		Name: ReportName,
 		Description: "调查完成后调用它交最终报告（只交一次；之后不再调用别的工具）。" +
@@ -100,6 +102,7 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker, too
 			text(props.Items, "title", maxStatement)
 			text(props.Items, "rationale", maxBasis)
 			s.Properties["confidence"].Description += "（0 到 1 之间的小数）"
+			refineCodeColumns(s, text)
 			if change := props.Items.Properties["change"]; change != nil {
 				changeKinds := make([]any, len(model.ReportChangeKinds))
 				for i, k := range model.ReportChangeKinds {
@@ -124,10 +127,11 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker, too
 				}
 			}
 		},
-		Handler: func(_ context.Context, clusterID string, r report) (string, error) {
-			if err := checkReport(&r, clusterID, check); err != nil {
+		Handler: func(ctx context.Context, clusterID string, r report) (string, error) {
+			if err := checkReport(ctx, &r, clusterID, check); err != nil {
 				return "", err // 逐处说清哪里不合格，让模型改了再交（⛔ 不悄悄丢掉或截断）
 			}
+			r.CodeOrigin = check.code.origin // 新旧判断由后端存：这一次调查上下文里后端定位的那一份
 			box.mu.Lock()
 			defer box.mu.Unlock()
 			box.got = &r
@@ -153,7 +157,7 @@ func resourceListSchema(description string) *jsonschema.Schema {
 
 // checkReport 逐处检查字数、条数、范围与改动能不能执行（含对象与容器在不在 clusterID 这个集群里），一次说清所有问题（模型改一次就能交上）。
 // 被退回的值只记数值与改动这类短值；正文类的字段（结论、依据）只报字数，⛔ 不带原文
-func checkReport(r *report, clusterID string, targets reportTargets) error {
+func checkReport(ctx context.Context, r *report, clusterID string, targets reportTargets) error {
 	var issues []toolkit.ParamIssue
 	add := func(section, field, cat, detail, value string) {
 		issues = append(issues, toolkit.ParamIssue{Field: field, Category: cat, Section: section, Detail: detail, Value: value})
@@ -211,6 +215,7 @@ func checkReport(r *report, clusterID string, targets reportTargets) error {
 			issues = append(issues, targets.withTargetIssues(clusterID, prefix, p.Change, changeIssues(prefix, p.Change))...)
 		}
 	}
+	targets.code.checkCode(ctx, r, text, add)
 	if len(issues) > 0 {
 		return &toolkit.ParamIssuesError{Issues: issues}
 	}

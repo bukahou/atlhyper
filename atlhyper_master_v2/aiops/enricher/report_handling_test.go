@@ -21,7 +21,7 @@ func clauseWith(desc, s string) string {
 // 交报告工具的说明：每一档对改动怎么处理与 model.HandlingAt 一致（方案服务也按它），能不能改回去与 PlanChange.Reversible 一致，
 // 能不等批准的只有白名单允许、调查又能提的几种；说明与现在是哪一档无关，逐字稳定
 func TestReportTool_DescriptionMatchesHandling(t *testing.T) {
-	desc := newReportTool(&reportBox{}, "", nil).Description()
+	desc := newReportTool(&reportBox{}, "", nil, reportCode{}).Description()
 	if strings.Contains(desc, "人批准后执行并观察，没达标自动改回去") {
 		t.Error("不能对所有档位都说「人批准后执行、没达标自动改回」")
 	}
@@ -48,7 +48,7 @@ func TestReportTool_DescriptionMatchesHandling(t *testing.T) {
 			t.Errorf("%s：能不能不等批准写错了：%s", k, auto)
 		}
 	}
-	if again := newReportTool(&reportBox{}, "inc-2", nil).Description(); again != desc {
+	if again := newReportTool(&reportBox{}, "inc-2", nil, reportCode{}).Description(); again != desc {
 		t.Error("说明要逐字稳定")
 	}
 }

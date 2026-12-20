@@ -197,6 +197,14 @@ type MessageToolCall struct {
 
 // ==================== Analyze（多轮 Tool Calling）====================
 
+// System 这一次的系统提示词：给了 SystemPromptFor 时按 offered（这一次的工具清单）渲染，否则是 SystemPrompt
+func (r *AnalyzeRequest) System(offered func(name string) bool) string {
+	if r.SystemPromptFor != nil {
+		return r.SystemPromptFor(offered)
+	}
+	return r.SystemPrompt
+}
+
 // AnalyzeRequest 非交互式分析请求
 type AnalyzeRequest struct {
 	ClusterID string // 目标集群
@@ -205,10 +213,14 @@ type AnalyzeRequest struct {
 	Agent string
 	// IncidentID 为哪个事件（事件分析、复盘起草）；记在这次调用的段上，AI 应用页据此「查看事件」
 	IncidentID   string
-	SystemPrompt string        // 调用方提供的系统提示词
-	UserPrompt   string        // 调用方构建的用户提示词
-	MaxRounds    int           // 最大 Tool 调用轮次（默认 8）
-	Timeout      time.Duration // 全局超时（默认 5min）
+	SystemPrompt string // 调用方提供的系统提示词
+	// SystemPromptFor 系统提示词要按这一次实际提供的工具清单点名时给它（给了就不用 SystemPrompt）：offered 判断某个工具在不在清单上
+	SystemPromptFor func(offered func(name string) bool) string
+	// Run 这一次调查里各次工具调用共用的东西（读代码的上限、读过的代码）：调用方要在交报告时用到时自己建一份传进来；nil = 新建
+	Run        *toolkit.Run
+	UserPrompt string        // 调用方构建的用户提示词
+	MaxRounds  int           // 最大 Tool 调用轮次（默认 8）
+	Timeout    time.Duration // 全局超时（默认 5min）
 
 	// Allow 分析报告读者拥有的权限：工具清单与工具执行都按它过滤；nil = 一律拒绝
 	Allow PermissionCheck

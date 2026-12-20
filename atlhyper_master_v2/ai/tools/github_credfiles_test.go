@@ -48,12 +48,17 @@ func (f *fakeFileGitHub) SearchCode(context.Context, string, string) ([]codehost
 	return []codehost.CodeSearchResult{{Path: "deploy/.env"}, {Path: "cmd/main.go"}}, nil
 }
 
+// ResolveCommit 按仓库读不给提交时解析默认分支的最新提交
+func (f *fakeFileGitHub) ResolveCommit(context.Context, string, string) (string, error) {
+	return "0123456789abcdef0123456789abcdef01234567", nil
+}
+
 func (f *fakeFileGitHub) IsPrivateRepo(context.Context, string) (bool, error) { return false, nil }
 
 func githubBase(t *testing.T, gh *fakeFileGitHub) (toolbase.Base, *auditRows) {
 	t.Helper()
 	reg := toolkit.NewRegistry()
-	reg.Register(githubTools(gh, NewGitHubRepoScope(gh, nil))...)
+	reg.Register(codeTools(gh, NewGitHubRepoScope(gh, nil), nil)...)
 	audit := &auditRows{}
 	b, err := toolbase.NewToolBase(reg, audit, toolbase.Options{ContentRetention: 30 * 24 * time.Hour})
 	if err != nil {
@@ -68,7 +73,7 @@ func TestReadCredentialFileWithheld(t *testing.T) {
 	for _, caller := range everyChannel() {
 		gh := &fakeFileGitHub{}
 		b, audit := githubBase(t, gh)
-		_, err := b.Invoke(context.Background(), caller, toolbase.Call{Name: "github_read_file", Params: `{"repo":"owner/repo","path":"deploy/.env"}`})
+		_, err := b.Invoke(context.Background(), caller, toolbase.Call{Name: "code_read_file", Params: `{"repo":"owner/repo","path":"deploy/.env"}`})
 		var held *toolbase.WithheldError
 		if !errors.As(err, &held) || held.Reason != toolbase.WithheldCeiling || held.Label != toolkit.LabelCredentialFile {
 			t.Fatalf("%s：应不交给 AI：%v", caller.Channel, err)
@@ -82,7 +87,7 @@ func TestReadCredentialFileWithheld(t *testing.T) {
 		if len(audit.rows) != 1 || audit.rows[0].Success || audit.rows[0].ErrorMessage != toolbase.CodeWithheld {
 			t.Errorf("%s：审计：%+v", caller.Channel, audit.rows)
 		}
-		res, err := b.Invoke(context.Background(), caller, toolbase.Call{Name: "github_read_file", Params: `{"repo":"owner/repo","path":"cmd/main.go"}`})
+		res, err := b.Invoke(context.Background(), caller, toolbase.Call{Name: "code_read_file", Params: `{"repo":"owner/repo","path":"cmd/main.go"}`})
 		if err != nil || !strings.Contains(res.ForModel, "cmd/main.go") || len(gh.reads) != 1 {
 			t.Fatalf("%s：阳性对照：代码文件要读到：%v %v", caller.Channel, err, gh.reads)
 		}
@@ -103,12 +108,12 @@ func TestReadFileDescriptionNamesCredentialFiles(t *testing.T) {
 	b, _ := githubBase(t, &fakeFileGitHub{})
 	var desc string
 	for _, d := range b.Definitions(everyChannel()[0]) {
-		if d.Name == "github_read_file" {
+		if d.Name == "code_read_file" {
 			desc = d.Description
 		}
 	}
 	if desc == "" {
-		t.Fatal("清单里没有 github_read_file")
+		t.Fatal("清单里没有 code_read_file")
 	}
 	for _, p := range redact.CredentialFilePatterns() {
 		if !strings.Contains(desc, p) {

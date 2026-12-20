@@ -36,7 +36,7 @@ func (lc *locating) place(ctx context.Context, method, file string, line int, fu
 		if line <= 0 {
 			lc.out.Precision = model.CodePrecisionFunction
 		}
-		url := blobURL(lc.sc.repo, lc.sha, m.RepoPath, line, 0)
+		url := BlobURL(lc.sc.repo, lc.sha, m.RepoPath, line, 0)
 		lc.out.Primary = &model.ErrorCodePrimary{FrameIndex: -1, RepoPath: m.RepoPath, Line: line, Function: function, URL: url}
 		if line > 0 {
 			lc.located = append(lc.located, locatedFrame{frameIndex: -1, repoPath: m.RepoPath, line: line})
@@ -45,7 +45,7 @@ func (lc *locating) place(ctx context.Context, method, file string, line int, fu
 	case frames.MatchAmbiguous:
 		lc.out.Method, lc.out.Precision = method, model.CodePrecisionCandidates
 		for _, p := range m.Candidates {
-			lc.out.Candidates = append(lc.out.Candidates, model.CodeCandidate{RepoPath: p, Line: line, Via: method, URL: blobURL(lc.sc.repo, lc.sha, p, line, 0)})
+			lc.out.Candidates = append(lc.out.Candidates, model.CodeCandidate{RepoPath: p, Line: line, Via: method, URL: BlobURL(lc.sc.repo, lc.sha, p, line, 0)})
 		}
 		return true
 	}
@@ -97,7 +97,7 @@ func jvmFileOf(function string) string {
 	return cls + ".java"
 }
 
-// bySearch 第 4 步：出错那一段的 http.route 在代码里搜（只搜默认分支），搜到的再到线上那个提交的目录树里核对；候选、把握低
+// bySearch 第 4 步：出错那一段的 http.route 在代码里搜（只搜默认分支），搜到的再到线上那个提交的目录树里核对、去掉测试文件；候选、把握低
 func (lc *locating) bySearch(ctx context.Context, samples []apm.ErrorSample) {
 	if lc.idx == nil {
 		return
@@ -122,16 +122,25 @@ func (lc *locating) bySearch(ctx context.Context, samples []apm.ErrorSample) {
 		}
 		return
 	}
+	tests := 0
 	for _, h := range hits {
 		if !lc.idx.Has(h.Path) {
 			continue // 默认分支上有、线上那个提交里没有
 		}
-		lc.out.Candidates = append(lc.out.Candidates, model.CodeCandidate{RepoPath: h.Path, Via: model.CodeMethodSearch, URL: blobURL(lc.sc.repo, lc.sha, h.Path, 0, 0)})
+		if frames.IsTestFile(h.Path) {
+			tests++ // 测试里写着同一个路由，不是出错的地方
+			continue
+		}
+		lc.out.Candidates = append(lc.out.Candidates, model.CodeCandidate{RepoPath: h.Path, Via: model.CodeMethodSearch, URL: BlobURL(lc.sc.repo, lc.sha, h.Path, 0, 0)})
 		if len(lc.out.Candidates) == maxSearchCandidates {
 			break
 		}
 	}
-	if len(lc.out.Candidates) == 0 {
+	switch {
+	case len(lc.out.Candidates) == 0 && tests > 0:
+		lc.reason(model.CodeLocSearchOnlyTests)
+		return
+	case len(lc.out.Candidates) == 0:
 		lc.reason(model.CodeLocSearchNoMatch)
 		return
 	}

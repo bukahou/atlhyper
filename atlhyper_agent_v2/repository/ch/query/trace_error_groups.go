@@ -266,7 +266,8 @@ func errorSamplesSQL(e errorSQL, perGroup int) string {
 		       %s AS pod,
 		       %s AS msg, %s AS stack, toInt32OrZero(%s) AS status,
 		       %s AS src, %s AS code_file, toInt32OrZero(%s) AS code_line, %s AS code_func,
-		       %s AS span_code_file, toInt32OrZero(%s) AS span_code_line, %s AS span_code_func, %s AS route
+		       %s AS span_code_file, toInt32OrZero(%s) AS span_code_line, %s AS span_code_func, %s AS route,
+		       %s AS version
 		FROM %s
 		WHERE %s
 		ORDER BY (stack != '') DESC, Timestamp DESC
@@ -275,6 +276,7 @@ func errorSamplesSQL(e errorSQL, perGroup int) string {
 	`, errorKeyCols(e.typeExpr), resourceAttrExpr("", apm.ResAttrK8sPod), errorMsgExpr, errorStackExpr, httpStatusExpr(),
 		errorSourceExpr, logFileCol, logLineCol, logFuncCol,
 		spanAttrExpr(apm.AttrCodeFilePath), spanAttrExpr(apm.AttrCodeLineNumber), codeFunctionExpr("SpanAttributes"), spanAttrExpr(apm.AttrHTTPRoute),
+		resourceAttrExpr("", apm.ResAttrServiceVersion),
 		e.from, e.where, perGroup, errorGroupByCol, errorSampleRowLimit)
 }
 
@@ -493,7 +495,7 @@ func (r *traceRepository) scanErrorSamples(ctx context.Context, query string, ar
 		var duration int64
 		var status, codeLine, spanCodeLine int32
 		if err := rows.Scan(&k.Service, &k.Namespace, &k.Environment, &k.ErrorType, &k.Operation, &k.Peer, &k.Class, &s.TraceID, &s.SpanID, &s.Timestamp, &duration, &s.Pod, &s.Message, &s.Stacktrace, &status,
-			&s.Source, &s.CodeFile, &codeLine, &s.CodeFunction, &s.SpanCodeFile, &spanCodeLine, &s.SpanCodeFunction, &s.Route); err != nil {
+			&s.Source, &s.CodeFile, &codeLine, &s.CodeFunction, &s.SpanCodeFile, &spanCodeLine, &s.SpanCodeFunction, &s.Route, &s.Version); err != nil {
 			skips.add(err)
 			continue
 		}

@@ -55,7 +55,7 @@ func TestContextHasEntryPath(t *testing.T) {
 			}
 		}
 	}
-	if strings.Contains(background.System, "tunnel") || strings.Contains(prompts.BuildAnalysisPrompt(5, "submit_report"), "tunnel") {
+	if strings.Contains(background.System, "tunnel") || strings.Contains(prompts.BuildAnalysisPrompt(5, "submit_report", prompts.CodeReading{}, nil), "tunnel") {
 		t.Error("每起事件不同的内容不进系统提示词")
 	}
 	if len(paths.asked) != 1 || paths.asked[0] != "c1 shop/ingress/web shop.example.com" {

@@ -1,6 +1,9 @@
 package origin
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // 结论码
 const (
@@ -13,7 +16,7 @@ const (
 const (
 	ReasonErrorBeforeChange               = "error_before_change"                 // 这种错误第一次出现早于改动上线
 	ReasonCodeUnchangedSinceBeforeHistory = "code_unchanged_since_before_history" // 这几行在有记录的最早一次发布之前就是这样，错误出现在记录之内
-	ReasonLocationNotPrecise              = "location_not_precise"                // 只有候选或只到函数，不做判断
+	ReasonLocationNotPrecise              = "location_not_precise"                // 只有候选或只到函数，不做判断（定位整个失败时不用它，原因照定位的码写）
 	ReasonRevisionUnknown                 = "revision_unknown"                    // 不知道出错的 Pod 跑的是哪个提交
 	ReasonBlameFailed                     = "blame_failed"                        // 按行追溯没成功
 	ReasonNoHistory                       = "no_history"                          // 没有这个工作负载的版本历史
@@ -30,6 +33,11 @@ const (
 type Input struct {
 	// Precise 主位置精确到行（调用栈、日志或段上带行号的源码位置）；候选与只到函数的为 false
 	Precise bool
+	// NotLocated 连候选也没有（定位整个失败）；LocateReasons 是定位给的原因码（model.CodeLoc*，如没有代码来源、仓库读不了、没有样例）
+	NotLocated    bool
+	LocateReasons []string
+	// RevisionUnknown 认不出出错的样例跑的是哪个提交，位置是按服务现在线上的提交对的（行号与按行追溯都可能不是出错时的）
+	RevisionUnknown bool
 	// Change 改这几行的提交；没取到时为 nil，ChangeReason 写原因
 	Change       *Change
 	ChangeReason string
@@ -61,8 +69,12 @@ func or(reason, fallback string) string {
 // Decide 新引入还是旧问题（不设时限：上线之后第一次出现就算新引入，隔了多久由页面写出来）
 func Decide(in Input) Verdict {
 	switch {
+	case !in.Precise && in.NotLocated && len(in.LocateReasons) > 0:
+		return Verdict{Verdict: VerdictUnknown, Reasons: slices.Clone(in.LocateReasons)} // 定位不到：原因照定位的写
 	case !in.Precise:
 		return unknown(ReasonLocationNotPrecise)
+	case in.RevisionUnknown:
+		return unknown(ReasonRevisionUnknown)
 	case in.Change == nil:
 		return unknown(or(in.ChangeReason, ReasonBlameFailed))
 	case in.FirstSeen.IsZero():

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -134,7 +135,20 @@ var rejectedPoints = []aiops.InvestigationRejectedPoint{{Round: 2, Field: "propo
 func TestInvestigation_Responses(t *testing.T) {
 	full := &model.IncidentInvestigation{Status: model.InvestigationDone, ReportID: 7, StartedAt: "2026-11-30T05:21:00Z", Trigger: "auto", DurationMs: 41000, Structured: true,
 		Findings: model.InvestigationFindings{Summary: "s", RootCause: model.InvestigationRoot{Statement: "内存不够", EntityKey: "data/pod/db-0"},
-			Confirmed: []model.InvestigationPoint{{Statement: "最早", Basis: "早 1 分钟", EntityKey: "data/pod/db-0", Key: "db-first"}}, RuledOut: []model.InvestigationPoint{{Statement: "不是发布", Basis: "24 小时没变更", EntityKey: "x", Key: "recent-deploy"}}, Open: []model.InvestigationPoint{{Statement: "为什么涨得快", Basis: "缺数据", EntityKey: "y", Key: "fast-growth"}}, Confidence: 0.8},
+			Confirmed: []model.InvestigationPoint{{Statement: "最早", Basis: "早 1 分钟", EntityKey: "data/pod/db-0", Key: "db-first"}}, RuledOut: []model.InvestigationPoint{{Statement: "不是发布", Basis: "24 小时没变更", EntityKey: "x", Key: "recent-deploy"}}, Open: []model.InvestigationPoint{{Statement: "为什么涨得快", Basis: "缺数据", EntityKey: "y", Key: "fast-growth"}}, Confidence: 0.8,
+			CodeLocations: []model.InvestigationCodeLocation{{Repo: "example-org/example-repo", Revision: strings.Repeat("3", 40), Path: "internal/checkout/api.go", StartLine: 180, EndLine: 190,
+				Role: model.CodeRoleErrorSite, Statement: "没判空", Basis: "调用栈第 0 帧", URL: "https://github.com/example-org/example-repo/blob/x/internal/checkout/api.go#L180-L190"}},
+			CodeFixes: []model.InvestigationCodeFix{{Key: "nil-check", Repo: "example-org/example-repo", Path: "internal/checkout/api.go", StartLine: 188, EndLine: 188, Title: "先判空",
+				Rationale: "空购物车", Suggestion: "if cart == nil {}", Revision: strings.Repeat("3", 40), URL: "https://github.com/example-org/example-repo/blob/x/internal/checkout/api.go#L188"}},
+			CodeOrigin: &model.InvestigationCodeOrigin{Fingerprint: "0123456789abcdef", Namespace: "shop", Service: "checkout", Environment: "dev", LocatedAt: "2026-11-30T05:20:00Z",
+				Source:  model.CodeSourceRef{Repo: "example-org/example-repo", Revision: strings.Repeat("3", 40), Short: "3333333", RepoBasis: "image", RevisionBasis: "image", SampleRevision: "pod"},
+				Primary: &model.ErrorCodePrimary{FrameIndex: 0, RepoPath: "internal/checkout/api.go", Line: 188, Function: "checkout.Pay", URL: "https://github.com/example-org/example-repo/blob/x/internal/checkout/api.go#L188"},
+				Origin: model.CodeOrigin{Verdict: "preexisting", Reasons: []string{"error_before_change"}, Lines: []model.CodeLineRange{{FrameIndex: 0, Path: "internal/checkout/api.go", From: 185, To: 191}},
+					LastChange:     &model.CodeCommitRef{SHA: strings.Repeat("2", 40), Short: "2222222", Title: "改结算", Author: "dev-a", At: "2026-11-29T01:00:00Z", URL: "https://github.com/example-org/example-repo/commit/2", FrameIndex: 0},
+					LiveSince:      &model.CodeLiveSince{At: "2026-11-29T02:00:00Z", Revision: "2222222", Basis: "history", HistoryFrom: "2026-11-20T00:00:00Z"},
+					FirstSeen:      &model.CodeFirstSeen{At: "2026-11-28T00:00:00Z", Basis: "error_group"},
+					ReleasesBefore: []model.CodeReleaseNear{{At: "2026-11-27T00:00:00Z", Workload: "shop/deployment/checkout", FromRevision: "1111111", ToRevision: "2222222", Compared: true, Commits: 2, TouchedStackFiles: []string{"internal/checkout/api.go"}}},
+					GapSeconds:     func() *int64 { g := int64(60); return &g }()}}},
 		Proposals: []model.InvestigationProposal{{Title: "调到 1Gi", Rationale: "估算", Command: "kubectl ...", Change: func() *model.PlanChange {
 			three := int32(3)
 			return &model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "db"}, Container: "postgres",

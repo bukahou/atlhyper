@@ -5111,7 +5111,7 @@ export interface components {
             /** @description 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0） */
             reportRejections: number;
             /** @description 最后一次被退回时不合格的栏；其余为空数组 */
-            rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure")[];
+            rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure")[];
             /** @description 报告都被退回而没查完时，每一次交报告被退回的各处（按先后，最多 40 处）；其余为空数组。detail 按读调查结论的权限（ai.analyze）给 */
             rejections: components["schemas"]["InvestigationRejectedPoint"][];
         };
@@ -5125,7 +5125,7 @@ export interface components {
              * @description 属于哪一栏（structure = 结构不合、分不出栏）
              * @enum {string}
              */
-            section: "summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure";
+            section: "summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure";
             /** @enum {string} */
             category: "schema" | "too_long" | "empty" | "too_many" | "out_of_range" | "invalid_value";
             /** @description 为什么不行（程序写的话，会带上模型交的值、集群里的对象名）；看的人没有 ai.analyze 时为空串 */
@@ -6087,7 +6087,7 @@ export interface components {
             /** @description 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0，其余为 0） */
             reportRejections: number;
             /** @description 最后一次被退回时不合格的栏（去重、按出现的先后；structure = 结构不合、分不出栏）；其余为空数组 */
-            rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure")[];
+            rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure")[];
             /** @description 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（之后没有自动重查、或重查没做成时页面标「这份结论可能过时」）；其余为 0 */
             groupJoinedAfter: number;
             /**
@@ -6109,7 +6109,7 @@ export interface components {
                 /** @description 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0） */
                 reportRejections: number;
                 /** @description 最后一次被退回时不合格的栏；其余为空数组 */
-                rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure")[];
+                rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure")[];
                 /** @description 报告都被退回时，每一次交报告被退回的各处；其余为空数组 */
                 rejections: components["schemas"]["InvestigationRejectedPoint"][];
             } | null;
@@ -6163,6 +6163,53 @@ export interface components {
             ruledOut: components["schemas"]["InvestigationPoint"][];
             open: components["schemas"]["InvestigationPoint"][];
             confidence: number;
+            /** @description 出错的代码位置（判断是应用自身的问题时才有；以前的报告没有这一栏） */
+            codeLocations?: components["schemas"]["InvestigationCodeLocation"][];
+            /** @description 代码修改建议（建议的写法未编译未测试；以前的报告没有这一栏） */
+            codeFixes?: components["schemas"]["InvestigationCodeFix"][];
+            codeOrigin?: components["schemas"]["InvestigationCodeOrigin"];
+        };
+        /** @description 一处出错的代码位置（模型交、后端核对过；revision 与 url 由后端补） */
+        InvestigationCodeLocation: {
+            repo: string;
+            /** @description 完整提交号（核对时补上的） */
+            revision?: string;
+            path: string;
+            startLine: number;
+            endLine: number;
+            /** @enum {string} */
+            role: "error_site" | "caller" | "cause" | "config";
+            statement: string;
+            basis: string;
+            /** @description 这几行在代码托管上的页面 */
+            url?: string;
+        };
+        /** @description 一条代码修改建议（文字 + 建议的写法；不是补丁） */
+        InvestigationCodeFix: {
+            key: string;
+            repo: string;
+            path: string;
+            startLine: number;
+            endLine: number;
+            title: string;
+            rationale: string;
+            /** @description 建议的写法（最多 40 行；未编译未测试） */
+            suggestion?: string;
+            /** @description 行号按的那个提交（完整提交号，后端补） */
+            revision?: string;
+            url?: string;
+        };
+        /** @description 交报告时后端存下的新引入还是旧问题（这一次调查上下文里后端定位的那一种错误；不由模型写） */
+        InvestigationCodeOrigin: {
+            fingerprint: string;
+            namespace: string;
+            service: string;
+            environment: string;
+            /** @description 后端定位的时刻（UTC RFC 3339） */
+            locatedAt: string;
+            source: components["schemas"]["CodeSourceRef"];
+            primary: components["schemas"]["ErrorCodePrimary"] | null;
+            origin: components["schemas"]["CodeOrigin"];
         };
         InvestigationPoint: {
             statement: string;
@@ -10085,7 +10132,7 @@ export interface components {
              */
             precision: "line" | "function" | "candidates" | "none";
             /** @description 为什么退到下一步、为什么定位不到（页面按码取说法） */
-            reasons: ("no_stack" | "stack_unrecognized" | "no_own_frame" | "no_log_location" | "no_span_code" | "no_code_source" | "repo_not_readable" | "revision_unknown" | "not_in_repo" | "tree_truncated" | "no_route" | "search_no_match" | "search_rate_limited" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden" | "no_samples")[];
+            reasons: ("no_stack" | "stack_unrecognized" | "no_own_frame" | "no_log_location" | "no_span_code" | "no_code_source" | "repo_not_readable" | "revision_unknown" | "not_in_repo" | "tree_truncated" | "no_route" | "search_no_match" | "search_only_tests" | "search_rate_limited" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden" | "no_samples" | "sample_revision_unknown")[];
             frames: components["schemas"]["ErrorCodeFrame"][];
             /** @description 主位置；没有为 null */
             primary: components["schemas"]["ErrorCodePrimary"] | null;
@@ -10109,6 +10156,11 @@ export interface components {
             repoBasis: "" | "image" | "resource" | "registration";
             /** @enum {string} */
             revisionBasis: "" | "image" | "resource" | "version";
+            /**
+             * @description 出错的样例跑的是哪个提交、怎么认出来的：pod = 样例的 Pod 还在；history = Pod 已换掉，样例那一刻版本历史里在线的只有这一个；version = 那一刻几个版本同时在线，按样例的 service.version 与镜像标签认出；unknown = 都认不出，按服务现在线上的提交定位（行号可能对不上）；没有提交时为空串
+             * @enum {string}
+             */
+            sampleRevision: "" | "pod" | "history" | "version" | "unknown";
             /** @description 私有仓库（读它的代码片段与提交改动记审计） */
             private: boolean;
         };
@@ -10151,7 +10203,8 @@ export interface components {
         CodeOrigin: {
             /** @enum {string} */
             verdict: "introduced" | "preexisting" | "unknown";
-            reasons: ("error_before_change" | "code_unchanged_since_before_history" | "location_not_precise" | "revision_unknown" | "blame_failed" | "no_history" | "change_not_live" | "history_too_short" | "first_seen_unknown" | "error_group_too_old" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden")[];
+            /** @description 判断的原因；定位整个失败时照定位的原因码给（与 ErrorCodeView.reasons 同一套码） */
+            reasons: ("error_before_change" | "code_unchanged_since_before_history" | "location_not_precise" | "revision_unknown" | "blame_failed" | "no_history" | "change_not_live" | "history_too_short" | "first_seen_unknown" | "error_group_too_old" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden" | "no_stack" | "stack_unrecognized" | "no_own_frame" | "no_log_location" | "no_span_code" | "no_code_source" | "repo_not_readable" | "not_in_repo" | "tree_truncated" | "no_route" | "search_no_match" | "search_only_tests" | "search_rate_limited" | "no_samples" | "sample_revision_unknown")[];
             /** @description 看的那几行（自己代码的前 3 帧，各前后 3 行） */
             lines: components["schemas"]["CodeLineRange"][];
             /** @description 改这几行的提交里最新的；没有为 null */

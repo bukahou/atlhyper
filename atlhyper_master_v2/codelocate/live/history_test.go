@@ -44,9 +44,9 @@ func TestHistory_OneRowPerDigest(t *testing.T) {
 	if len(store.writes) != 1 {
 		t.Errorf("不到写库间隔的不重写：%d 次", len(store.writes))
 	}
-	h.Observe("cluster-a", v1, t0.Add(historyFlushEvery+time.Minute))
-	_ = h.Flush(context.Background(), t0.Add(historyFlushEvery+time.Minute))
-	if len(store.writes) != 2 || !store.writes[1][0].FirstSeen.Equal(t0) || !store.writes[1][0].LastSeen.Equal(t0.Add(historyFlushEvery+time.Minute)) {
+	h.Observe("cluster-a", v1, t0.Add(HistoryFlushEvery+time.Minute))
+	_ = h.Flush(context.Background(), t0.Add(HistoryFlushEvery+time.Minute))
+	if len(store.writes) != 2 || !store.writes[1][0].FirstSeen.Equal(t0) || !store.writes[1][0].LastSeen.Equal(t0.Add(HistoryFlushEvery+time.Minute)) {
 		t.Errorf("只推后最后看到的时刻：%+v", store.writes)
 	}
 	v2 := snapAt("shop-run", pod("shop-run", "checkout-2-a", "checkout-2", "node-a", ctr("app", "ghcr.io/example-org/checkout:dev-2222222", digB)))

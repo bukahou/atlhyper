@@ -58,6 +58,8 @@ type incidentEvidence struct {
 	links *incidentLinks
 	// resources 事件对象所在节点这段时间的资源走势、事件 Pod 的内存曲线、同类 Pod 的状态
 	resources *resourceEvidence
+	// code 挂在这起事件上的错误由后端对到代码的结果；没接上定位到代码时为 nil
+	code *codeEvidence
 }
 
 // assembleIncidentContext 查齐一个事件的全部证据
@@ -136,6 +138,8 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		ev.entryPath = e.entryPaths.ForIncident(ctx, incident.ClusterID, incident.Subject, probeHostsOf(incident, ev.conditionTarget), ev.snapshot)
 	}
 	ev.resources = e.collectResources(ctx, incident, ev.entities, timeline, ev.snapshot)
+	codeFrom, codeTo := eventWindow(incident, timeline, time.Now())
+	ev.code = e.collectCode(ctx, incident, codeFrom, codeTo, ev.conditionTarget)
 	return ev, nil
 }
 
@@ -224,6 +228,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	pc.NodeResources = ev.resources.renderNodes(ev.incident.StartedAt.Location())
 	pc.PeerPods = ev.resources.renderPeers(ev.incident.StartedAt.Location())
 	pc.PreviousOpen = ev.previousOpen.render(ev.incident.StartedAt.Location())
+	pc.CodeLocations = ev.code.render(ev.location)
 	return pc
 }
 
