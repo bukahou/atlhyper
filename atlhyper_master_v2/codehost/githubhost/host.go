@@ -14,7 +14,10 @@ import (
 	"github.com/shurcooL/githubv4"
 
 	"AtlHyper/atlhyper_master_v2/codehost"
+	"AtlHyper/common/logger"
 )
+
+var log = logger.Module("CodeHost")
 
 // 每次调用的超时
 const (
@@ -63,11 +66,23 @@ func NewGitHubCodeHost(httpClient *http.Client, opts Options) (*Host, error) {
 	return h, nil
 }
 
-// mapErr go-github 的错误 → codehost 的错误（按类型判断，⛔ 不比较文案）
+// mapErr go-github 的错误 → codehost 的错误（按类型判断，⛔ 不比较文案）；限流与失败记一条日志（「没有」不记）
 func (h *Host) mapErr(op, resource string, err error) error {
 	if err == nil {
 		return nil
 	}
+	out := h.classify(op, resource, err)
+	switch rl, limited := codehost.RateLimited(out); {
+	case limited:
+		log.Warn("GitHub 限流中", "resource", rl.Resource, "op", op, "retryAt", rl.RetryAt.UTC().Format(time.RFC3339))
+	case errors.Is(out, codehost.ErrNotFound), errors.Is(out, codehost.ErrInvalid), errors.Is(out, context.Canceled):
+	default:
+		log.Warn("调 GitHub 失败", "resource", resource, "op", op, "err", out)
+	}
+	return out
+}
+
+func (h *Host) classify(op, resource string, err error) error {
 	if _, ok := codehost.RateLimited(err); ok {
 		return err
 	}
