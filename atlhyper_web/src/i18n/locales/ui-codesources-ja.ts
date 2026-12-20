@@ -45,6 +45,7 @@ export const codeSourcesJa: typeof codeSourcesZh = {
     vcs_attributes_missing: "アプリが OTel リソース属性 vcs.repository.url.full / vcs.ref.head.revision を報告していません。OTEL_RESOURCE_ATTRIBUTES で標準どおり付けられます。",
     image_not_readable: "このイメージのアノテーションを読めません（プライベートレジストリの認証が必要、ダイジェストがない、またはレジストリのエラー）。",
     image_pending: "イメージのアノテーションをまだ読んでいません。バックグラウンドで毎分まとめて読むので、少し後で見てください。",
+    image_not_watched: "イメージのアノテーションを読んでいません：このサービスは直近 7 日トレースに現れておらず、バックグラウンドではトレースに現れたサービスのイメージだけを読みます。トレースに現れると読みます。",
     container_ambiguous: "Pod にコンテナが複数あり、どれがこのサービスか見分けられません（データに k8s.container.name があれば見分けられます）。",
     repo_not_supported: "コードが GitHub にありません。AtlHyper は今は GitHub だけを読みます。",
     source_ambiguous: "同じ出どころが違うリポジトリを複数示したため、使っていません。",

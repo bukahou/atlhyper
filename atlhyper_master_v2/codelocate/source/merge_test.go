@@ -90,7 +90,7 @@ func TestPodRevision(t *testing.T) {
 		{"资源属性", RevisionInputs{Resource: []string{"bbbbbbb"}, ImageTag: "ccccccc"}, "bbbbbbb", BasisResource},
 		{"资源属性有两个值（滚动发布中）认不出是哪个 Pod 的：看标签", RevisionInputs{Resource: []string{"bbbbbbb", "ddddddd"}, ImageTag: "ccccccc"}, "ccccccc", BasisVersion},
 		{"标签", RevisionInputs{ImageTag: "ccccccc", Versions: []string{"1.0.0-eeeeeee"}}, "ccccccc", BasisVersion},
-		{"service.version", RevisionInputs{Versions: []string{"3.5.6-b26f235@sha256:" + hex64}}, "b26f235", BasisVersion},
+		{"service.version", RevisionInputs{Versions: []string{"3.5.6-abc1234@sha256:" + hex64}}, "abc1234", BasisVersion},
 		{"service.version 有两个不同提交：不认", RevisionInputs{Versions: []string{"1-aaaaaaa", "1-bbbbbbb"}}, "", ""},
 		{"全缺", RevisionInputs{Versions: []string{"1.4.0"}}, "", ""},
 	}

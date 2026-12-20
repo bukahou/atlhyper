@@ -9974,7 +9974,7 @@ export interface components {
             /** @description 登记与自动发现的仓库不一致（用的是自动发现的）；没有为 null */
             conflict: components["schemas"]["CodeSourceConflict"] | null;
             /** @description 按标准怎么补、为什么认不出（页面按码取说法） */
-            hints: ("image_annotation_missing" | "vcs_attributes_missing" | "image_not_readable" | "image_pending" | "container_ambiguous" | "repo_not_supported" | "source_ambiguous" | "no_pods")[];
+            hints: ("image_annotation_missing" | "vcs_attributes_missing" | "image_not_readable" | "image_pending" | "image_not_watched" | "container_ambiguous" | "repo_not_supported" | "source_ambiguous" | "no_pods")[];
         };
         CodeLive: {
             /** @description 认到的 Pod 数 */
