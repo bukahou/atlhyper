@@ -5,12 +5,18 @@ import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import {
   deleteCodeRegistration,
   getCodeChanges,
+  getCodeCommit,
+  getCodePathHistory,
+  getCodeSnippet,
+  getErrorCode,
+  type CodeTarget,
   getCodeSource,
   getCodeSources,
   putCodeRegistrations,
   type CodeChangesParams,
   type CodeRegistrationRequest,
 } from "@/api/code";
+import type { TimeRangeParams } from "@/lib/time-range";
 import { codeSourceKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -59,5 +65,45 @@ export function unregisterCodeSourceMutation() {
       await deleteCodeRegistration(namespace, service, environment);
     },
     onSuccess: (_result, _v, _onMutateResult, context) => context.client.invalidateQueries({ queryKey: codeSourceKeys.all }),
+  });
+}
+
+/** 一种错误的代码位置与新旧判断（要调 GitHub：页面懒加载，不拖慢错误详情本身） */
+export function errorCodeQuery(clusterId: string, fingerprint: string, range: TimeRangeParams, enabled = true) {
+  return queryOptions({
+    queryKey: ["error-code", clusterId, fingerprint, range],
+    queryFn: ({ signal }) => getErrorCode(clusterId, fingerprint, range, signal),
+    staleTime: REFRESH.slow,
+    enabled: enabled && clusterId !== "" && fingerprint !== "",
+  });
+}
+
+/** 一个文件的几行（按提交寻址，结果不会变） */
+export function codeSnippetQuery(clusterId: string, t: CodeTarget, path: string, line: number, around: number, enabled = true) {
+  return queryOptions({
+    queryKey: ["code-snippet", clusterId, t, path, line, around],
+    queryFn: ({ signal }) => getCodeSnippet(clusterId, t, path, line, around, signal),
+    staleTime: Infinity,
+    enabled: enabled && clusterId !== "" && path !== "" && line > 0,
+  });
+}
+
+/** 一个提交改了什么 */
+export function codeCommitQuery(clusterId: string, t: CodeTarget, sha: string, enabled = true) {
+  return queryOptions({
+    queryKey: ["code-commit", clusterId, t, sha],
+    queryFn: ({ signal }) => getCodeCommit(clusterId, t, sha, signal),
+    staleTime: Infinity,
+    enabled: enabled && clusterId !== "" && sha !== "",
+  });
+}
+
+/** 文件或目录的修改历史 */
+export function codeHistoryQuery(clusterId: string, t: CodeTarget, path: string, limit: number, enabled = true) {
+  return queryOptions({
+    queryKey: ["code-history", clusterId, t, path, limit],
+    queryFn: ({ signal }) => getCodePathHistory(clusterId, t, path, limit, signal),
+    staleTime: REFRESH.slow,
+    enabled: enabled && clusterId !== "",
   });
 }

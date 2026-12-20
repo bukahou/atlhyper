@@ -15,6 +15,7 @@ import { opsZh } from "./ui-ops-zh";
 import { servicesZh } from "./ui-services-zh";
 import { conformanceZh } from "./ui-conformance-zh";
 import { codeSourcesZh } from "./ui-codesources-zh";
+import { codeLocateZh } from "./ui-codelocate-zh";
 import { podSeriesZh } from "./ui-podseries-zh";
 import { profilesZh } from "./ui-profiles-zh";
 import { logsZh } from "./ui-logs-zh";
@@ -36,6 +37,7 @@ export const uiZh = {
   services: servicesZh,
   conformance: conformanceZh,
   codeSources: codeSourcesZh,
+  codeLocate: codeLocateZh,
   podSeries: podSeriesZh,
   profiles: profilesZh,
   logs: logsZh,

@@ -15,6 +15,7 @@ import { opsJa } from "./ui-ops-ja";
 import { servicesJa } from "./ui-services-ja";
 import { conformanceJa } from "./ui-conformance-ja";
 import { codeSourcesJa } from "./ui-codesources-ja";
+import { codeLocateJa } from "./ui-codelocate-ja";
 import { podSeriesJa } from "./ui-podseries-ja";
 import { profilesJa } from "./ui-profiles-ja";
 import { logsJa } from "./ui-logs-ja";
@@ -35,6 +36,7 @@ export const uiJa: UiTranslations = {
   services: servicesJa,
   conformance: conformanceJa,
   codeSources: codeSourcesJa,
+  codeLocate: codeLocateJa,
   podSeries: podSeriesJa,
   profiles: profilesJa,
   logs: logsJa,
