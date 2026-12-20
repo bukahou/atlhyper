@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * AtlHyper 的调查：根因与把握、证实了 / 排除了 / 还不确定三栏（每条带依据）、下一步的改动、调查过程。
+ * AtlHyper 的调查：根因与把握、证实了 / 排除了 / 还不确定三栏（每条带依据）、代码三栏（有时；见 ReportCode）、下一步的改动、调查过程。
  * 没查过时可以开始调查（自动调查因额度用完没调用时写明是哪一项）；正在查时显示进行中与已完成的步骤（查询 3 秒一刷）。失败时按原因说明（交的报告被退回时写退回了几次、
  * 哪几栏不合格），并展开这一次的各步（交上去的改动与退回的各处）；各步已不在（主控重启后）时列出随失败存下的被退回各处，
  * 原因那句话指不指向下面由后端给的 rejectedAt 定。查完之后可以不带说明从头重新调查（不附上一次的结论），查完或失败时可以补充说明后重新调查，
@@ -37,6 +37,7 @@ import { AskButton } from "@/ui/ask/AskButton";
 import { InvestigationHistory } from "./InvestigationHistory";
 import { InvestigationSteps } from "./InvestigationSteps";
 import { RejectedPoints } from "./RejectedPoints";
+import { ReportCode } from "./ReportCode";
 import { FreshInvestigateButton } from "./FreshInvestigateButton";
 import { ReinvestigateButton } from "./ReinvestigateButton";
 
@@ -106,6 +107,7 @@ function Findings({ x, id }: { x: IncidentInvestigation; id: string }) {
           {f.summary} <span className="mut2">{s.legacy}</span>
         </p>
       )}
+      {x.structured && <ReportCode f={f} />}
       {x.proposals.length > 0 && (
         <section className="inv-next">
           <h3>{s.proposals}</h3>
