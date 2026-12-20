@@ -160,7 +160,12 @@ func lineCount(content string) int {
 // refineCodeColumns 交报告的 schema 里两栏的说明与上限；后端补的几项（url、建议的 revision）与新旧判断不给模型
 func refineCodeColumns(s *jsonschema.Schema, text func(obj *jsonschema.Schema, field string, n int)) {
 	delete(s.Properties, "codeOrigin")
+	// strict 的厂商按 schema 编语法：可选字段与「数组或 null」越多语法越大，超过上限整次调用被拒。
+	// 两栏里可不填的几项改成必填（没有就交空串），两栏本身只认数组；两栏仍可以不给（以前的报告没有）
 	if locs := s.Properties[fieldCodeLocations]; locs != nil {
+		arrayOnly(locs)
+		locs.Items.Required = append(locs.Items.Required, "revision")
+		locs.Items.Properties["revision"].Description += "（没有就交空串）"
 		locs.Description += fmt.Sprintf("（最多 %d 处；没有就交空数组）", maxCodeLocations)
 		delete(locs.Items.Properties, "url")
 		roles := make([]any, len(model.CodeLocationRoles))
@@ -174,14 +179,21 @@ func refineCodeColumns(s *jsonschema.Schema, text func(obj *jsonschema.Schema, f
 		text(locs.Items, "basis", maxBasis)
 	}
 	if fixes := s.Properties[fieldCodeFixes]; fixes != nil {
+		arrayOnly(fixes)
+		fixes.Items.Required = append(fixes.Items.Required, "suggestion")
 		fixes.Description += fmt.Sprintf("（最多 %d 条；没有就交空数组）", maxCodeFixes)
 		delete(fixes.Items.Properties, "url")
 		delete(fixes.Items.Properties, "revision")
 		text(fixes.Items, "key", maxPointKey)
 		text(fixes.Items, "title", maxStatement)
 		text(fixes.Items, "rationale", maxBasis)
-		fixes.Items.Properties["suggestion"].Description += fmt.Sprintf("（最多 %d 行；是建议，没编译也没测试）", maxSuggestionLines)
+		fixes.Items.Properties["suggestion"].Description += fmt.Sprintf("（最多 %d 行；是建议，没编译也没测试；不给写法时交空串）", maxSuggestionLines)
 	}
+}
+
+// arrayOnly 数组参数只认数组（Go 的切片推出来是「数组或 null」：strict 下每一处都是一个分支）
+func arrayOnly(s *jsonschema.Schema) {
+	s.Types, s.Type = nil, "array"
 }
 
 // reportCodeFor 一次深度分析：建这一次的 Run（读代码的工具与交报告共用），先记下上下文里后端定位用的仓库与提交
