@@ -7,6 +7,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -149,8 +150,10 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		Via:        toolbase.ViaIncident(incident.ID),
 		TimeZone:   e.displayZone(),
 		Finish:     newReportTool(box, incident.ID, e.plans, code, e.aiService.Tools().Names()...),
-		Run:        run,
-		OnStep:     func(step ai.AnalyzeStep) { e.jobs.addStep(incidentID, step) },
+		// 代码两栏另用一个不开 strict 的工具先交：并进交报告的 strict 结构时厂商编出的语法太大、整次调用被拒
+		ReportParts: []*toolkit.Tool{newCodeFindingsTool(box, code, e.aiService.Tools().Names()...)},
+		Run:         run,
+		OnStep:      func(step ai.AnalyzeStep) { e.jobs.addStep(incidentID, step) },
 	})
 	if err != nil {
 		return fmt.Errorf("深度分析失败: %w", err)

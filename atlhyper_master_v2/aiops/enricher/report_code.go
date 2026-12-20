@@ -2,14 +2,14 @@ package enricher
 
 import (
 	"context"
-
 	"errors"
 	"fmt"
-	"github.com/google/jsonschema-go/jsonschema"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/google/jsonschema-go/jsonschema"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
@@ -17,6 +17,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/model"
 )
+
+// CodeFindingsToolName 交代码两栏的工具：只在深度分析里与交报告一起给（不进注册表、不经 MCP），不开 strict
+const CodeFindingsToolName = "submit_code_findings"
 
 // 报告里的代码两栏（栏名即字段名；退回时按它说哪一栏不合格）与上限（写进字段说明给模型看，交上来后逐处检查）
 const (
@@ -43,8 +46,7 @@ type resolvedRef struct{ repo, sha string }
 
 // checkCode 两栏逐处检查：仓库与提交认不认得、路径在不在那个提交里、行号在不在文件里、角色、条数、长度、正文不出现工具名；
 // 通过的补上完整提交号与链接（模型交的 url、revision 不用）。代码托管出错时不据此退回（核对不了 ≠ 不合格）
-func (c reportCode) checkCode(ctx context.Context, r *report, text func(section, field, v string, n int), add func(section, field, cat, detail, value string)) {
-	r.CodeOrigin = nil // 新旧判断不由模型写
+func (c reportCode) checkCode(ctx context.Context, r *model.InvestigationCodeColumns, text func(section, field, v string, n int), add func(section, field, cat, detail, value string)) {
 	if len(r.CodeLocations) > maxCodeLocations {
 		add(fieldCodeLocations, fieldCodeLocations, toolkit.IssueTooMany, fmt.Sprintf("最多 %d 处（有 %d 处），挑最要紧的", maxCodeLocations, len(r.CodeLocations)), strconv.Itoa(len(r.CodeLocations)))
 	}
@@ -90,7 +92,7 @@ func (c reportCode) checkCode(ctx context.Context, r *report, text func(section,
 // place 一处位置：仓库认不认得、用哪个提交、路径在不在、行号在不在文件里；不合格时 add 并返回 ok = false
 func (c reportCode) place(ctx context.Context, section, at, repo, revision, path string, from, to int, add func(section, field, cat, detail, value string)) (resolvedRef, bool) {
 	if c.seen == nil {
-		add(section, at+".repo", toolkit.IssueInvalidValue, "这一次调查没有对到也没有读过任何代码：没有代码位置时不给这一栏", toolkit.ClipValue(repo))
+		add(section, at+".repo", toolkit.IssueInvalidValue, "这一次调查没有对到也没有读过任何代码：没有代码位置时不交代码两栏", toolkit.ClipValue(repo))
 		return resolvedRef{}, false
 	}
 	name, commits, known := c.seen.Repo(repo)
@@ -157,43 +159,74 @@ func lineCount(content string) int {
 	return n
 }
 
-// refineCodeColumns 交报告的 schema 里两栏的说明与上限；后端补的几项（url、建议的 revision）与新旧判断不给模型
-func refineCodeColumns(s *jsonschema.Schema, text func(obj *jsonschema.Schema, field string, n int)) {
-	delete(s.Properties, "codeOrigin")
-	// strict 的厂商按 schema 编语法：可选字段与「数组或 null」越多语法越大，超过上限整次调用被拒。
-	// 两栏里可不填的几项改成必填（没有就交空串），两栏本身只认数组；两栏仍可以不给（以前的报告没有）
-	if locs := s.Properties[fieldCodeLocations]; locs != nil {
-		arrayOnly(locs)
-		locs.Items.Required = append(locs.Items.Required, "revision")
-		locs.Items.Properties["revision"].Description += "（没有就交空串）"
-		locs.Description += fmt.Sprintf("（最多 %d 处；没有就交空数组）", maxCodeLocations)
-		delete(locs.Items.Properties, "url")
-		roles := make([]any, len(model.CodeLocationRoles))
-		for i, r := range model.CodeLocationRoles {
-			roles[i] = r
-		}
-		locs.Items.Properties["role"].Enum = roles
-		locs.Items.Properties["role"].Description += "：error_site = 出错的地方，caller = 调用方，cause = 真正的原因所在，config = 配置"
-		locs.Items.Properties["endLine"].Description += fmt.Sprintf("（一处最多 %d 行）", maxCodeSpan)
-		text(locs.Items, "statement", maxStatement)
-		text(locs.Items, "basis", maxBasis)
+// refineCodeColumns 交代码两栏的 schema：两栏都要给（没有就交空数组、只认数组），说明与上限；后端补的几项（url、建议的 revision）不给模型。
+// 这个工具不开 strict：可不填的项（位置的 revision、建议的 suggestion）照结构体可以不给
+func refineCodeColumns(s *jsonschema.Schema) {
+	s.Required = []string{fieldCodeLocations, fieldCodeFixes}
+	locs := s.Properties[fieldCodeLocations]
+	arrayOnly(locs)
+	locs.Description += fmt.Sprintf("（最多 %d 处；没有就交空数组）", maxCodeLocations)
+	delete(locs.Items.Properties, "url")
+	roles := make([]any, len(model.CodeLocationRoles))
+	for i, r := range model.CodeLocationRoles {
+		roles[i] = r
 	}
-	if fixes := s.Properties[fieldCodeFixes]; fixes != nil {
-		arrayOnly(fixes)
-		fixes.Items.Required = append(fixes.Items.Required, "suggestion")
-		fixes.Description += fmt.Sprintf("（最多 %d 条；没有就交空数组）", maxCodeFixes)
-		delete(fixes.Items.Properties, "url")
-		delete(fixes.Items.Properties, "revision")
-		text(fixes.Items, "key", maxPointKey)
-		text(fixes.Items, "title", maxStatement)
-		text(fixes.Items, "rationale", maxBasis)
-		fixes.Items.Properties["suggestion"].Description += fmt.Sprintf("（最多 %d 行；是建议，没编译也没测试；不给写法时交空串）", maxSuggestionLines)
-	}
+	locs.Items.Properties["role"].Enum = roles
+	locs.Items.Properties["role"].Description += "：error_site = 出错的地方，caller = 调用方，cause = 真正的原因所在，config = 配置"
+	locs.Items.Properties["endLine"].Description += fmt.Sprintf("（一处最多 %d 行）", maxCodeSpan)
+	describeTextLimit(locs.Items, "statement", maxStatement)
+	describeTextLimit(locs.Items, "basis", maxBasis)
+	fixes := s.Properties[fieldCodeFixes]
+	arrayOnly(fixes)
+	fixes.Description += fmt.Sprintf("（最多 %d 条；没有就交空数组）", maxCodeFixes)
+	delete(fixes.Items.Properties, "url")
+	delete(fixes.Items.Properties, "revision")
+	describeTextLimit(fixes.Items, "key", maxPointKey)
+	describeTextLimit(fixes.Items, "title", maxStatement)
+	describeTextLimit(fixes.Items, "rationale", maxBasis)
+	fixes.Items.Properties["suggestion"].Description += fmt.Sprintf("（最多 %d 行；是建议，没编译也没测试）", maxSuggestionLines)
 }
 
-// arrayOnly 数组参数只认数组（Go 的切片推出来是「数组或 null」：strict 下每一处都是一个分支）
+// arrayOnly 数组参数只认数组（Go 的切片推出来是「数组或 null」）
 func arrayOnly(s *jsonschema.Schema) {
 	s.Types, s.Type = nil, "array"
+}
+
+// codeSection 交代码两栏的参数里顶层字段属于哪一栏（结构不合时按它说是哪一栏）
+func codeSection(field string) string {
+	switch field {
+	case fieldCodeLocations:
+		return SectionCodeLocs
+	case fieldCodeFixes:
+		return SectionCodeFixes
+	}
+	return SectionStructure
+}
+
+// newCodeFindingsTool 只给这一次深度分析用的交代码两栏工具：逐处核对（与交报告同一套写法），收下的放进 box，交报告时并进报告。
+// 结构不合（对象写成字符串、缺字段、类型不对）时按栏与位置逐处退回；toolNames 同交报告（正文里出现就退回）
+func newCodeFindingsTool(box *reportBox, code reportCode, toolNames ...string) *toolkit.Tool {
+	names := append(slices.Clone(toolNames), ReportName, CodeFindingsToolName)
+	return toolkit.MustDefine(toolkit.Spec[model.InvestigationCodeColumns]{
+		Name: CodeFindingsToolName,
+		Description: "判断是应用自身的问题、对到了代码时，用它交出错的代码位置与代码修改建议；不是应用自身的问题、没有代码位置时不调用。" +
+			"仓库、提交、路径与行号只能写这一次上下文给的或读过的；各字段的字数、条数上限写在字段说明里，不合格的逐处退回，改了再交。" +
+			"再交一次会整个替换上一次收下的；被退回时上一次收下的不变。只能交报告的那几轮里不再执行，要在那之前交。",
+		Mentions:    []toolkit.Mention{{Tools: []string{ReportName}, Text: "收下的两栏在用 %s 交报告时并进报告：先交这两栏再交报告，交报告之后再调用不会执行。"}},
+		Permission:  toolkit.PermNone,
+		Sensitivity: toolkit.S0Shape, // 方向是模型 → 服务端，不读数据（读代码托管只为核对位置）
+		SectionOf:   codeSection,
+		Refine:      refineCodeColumns,
+		Handler: func(ctx context.Context, _ string, cols model.InvestigationCodeColumns) (string, error) {
+			issues := &issueList{toolNames: names}
+			code.checkCode(ctx, &cols, issues.text, issues.add)
+			if err := issues.err(); err != nil {
+				return "", err // 逐处说清哪里不合格（⛔ 不悄悄丢掉）
+			}
+			box.keepCode(cols)
+			return fmt.Sprintf("代码两栏已收下（代码位置 %d 处、修改建议 %d 条），交报告时并进报告。", len(cols.CodeLocations), len(cols.CodeFixes)), nil
+		},
+	})
 }
 
 // reportCodeFor 一次深度分析：建这一次的 Run（读代码的工具与交报告共用），先记下上下文里后端定位用的仓库与提交

@@ -132,6 +132,12 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 
 	// 只给只读工具（通道表决定）：分析本身就是这次调查，会再调大模型、写报告的工具（analyze_incident）不给，工具名也就不会进正文
 	tools := s.toolDefinitions(caller)
+	parts := make(map[string]*toolkit.Tool, len(req.ReportParts))
+	partNames := make(map[string]bool, len(req.ReportParts))
+	for _, p := range req.ReportParts {
+		parts[p.Name()], partNames[p.Name()] = p, true
+		tools = append(tools, p.Definition()) // 不开 strict：厂商把 strict 的结构编成语法，语法有大小上限
+	}
 	systemPrompt := req.System(offeredIn(tools)) // 系统提示词点名的工具都在这一份清单上
 	var finish *llm.ToolDefinition
 	if req.Finish != nil {
@@ -145,6 +151,16 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		if req.Finish != nil && tc.Name == req.Finish.Name() {
 			out, err := runTracedTool(ctx, tc, func(ctx context.Context, tc *llm.ToolCall) (string, error) {
 				return req.Finish.Call(ctx, req.ClusterID, req.Allow, []byte(tc.Params))
+			})
+			if err != nil {
+				logFinishRejected(req.IncidentID, tc.Name, err)
+			}
+			return finishOutput(out), err
+		}
+		if part := parts[tc.Name]; part != nil {
+			// 交报告之前先交的部分：方向同交报告，不经底座
+			out, err := runTracedTool(ctx, tc, func(ctx context.Context, tc *llm.ToolCall) (string, error) {
+				return part.Call(ctx, req.ClusterID, req.Allow, []byte(tc.Params))
 			})
 			if err != nil {
 				logFinishRejected(req.IncidentID, tc.Name, err)
@@ -165,6 +181,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		Tools:         tools,
 		MaxToolResult: toolResultMaxLen(roleCfg.ContextWindow),
 		Finish:        finish,
+		Parts:         partNames,
 		OnStep:        req.OnStep,
 		ContextWindow: roleCfg.ContextWindow,
 	})

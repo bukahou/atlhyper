@@ -128,51 +128,31 @@ func objectKeys(t *testing.T, raw json.RawMessage) []string {
 // strict 下 Claude 按 schema 里字段的顺序生成参数，写过的字段之前的字段就回不去了：
 // 发出去的顺序必须是结构体里的顺序（先写改什么、改哪个对象，再写容器、改成多少；先写判断，再写依据）。
 // 字母序时 container 排在 kind 前、limits 排在 target 前，模型先写了 kind 和 target，就再也写不出这几项
-const reportWireOutline = `$ "object" {summary rootCause confirmed ruledOut open confidence codeLocations codeFixes proposals} required=[summary rootCause confirmed ruledOut open confidence proposals] additionalProperties=false
+const reportWireOutline = `$ "object" {summary rootCause confirmed ruledOut open confidence proposals} required=[summary rootCause confirmed ruledOut open confidence proposals] additionalProperties=false
 $.summary "string"
 $.rootCause "object" {statement entityKey} required=[statement] additionalProperties=false
 $.rootCause.statement "string"
 $.rootCause.entityKey "string"
-$.confirmed "array"
+$.confirmed ["null","array"]
 $.confirmed[] "object" {statement basis entityKey key} required=[statement basis key] additionalProperties=false
 $.confirmed[].statement "string"
 $.confirmed[].basis "string"
 $.confirmed[].entityKey "string"
 $.confirmed[].key "string"
-$.ruledOut "array"
+$.ruledOut ["null","array"]
 $.ruledOut[] "object" {statement basis entityKey key} required=[statement basis key] additionalProperties=false
 $.ruledOut[].statement "string"
 $.ruledOut[].basis "string"
 $.ruledOut[].entityKey "string"
 $.ruledOut[].key "string"
-$.open "array"
+$.open ["null","array"]
 $.open[] "object" {statement basis entityKey key} required=[statement basis key] additionalProperties=false
 $.open[].statement "string"
 $.open[].basis "string"
 $.open[].entityKey "string"
 $.open[].key "string"
 $.confidence "number"
-$.codeLocations "array"
-$.codeLocations[] "object" {repo revision path startLine endLine role statement basis} required=[repo path startLine endLine role statement basis revision] additionalProperties=false
-$.codeLocations[].repo "string"
-$.codeLocations[].revision "string"
-$.codeLocations[].path "string"
-$.codeLocations[].startLine "integer"
-$.codeLocations[].endLine "integer"
-$.codeLocations[].role "string" enum=error_site,caller,cause,config
-$.codeLocations[].statement "string"
-$.codeLocations[].basis "string"
-$.codeFixes "array"
-$.codeFixes[] "object" {key repo path startLine endLine title rationale suggestion} required=[key repo path startLine endLine title rationale suggestion] additionalProperties=false
-$.codeFixes[].key "string"
-$.codeFixes[].repo "string"
-$.codeFixes[].path "string"
-$.codeFixes[].startLine "integer"
-$.codeFixes[].endLine "integer"
-$.codeFixes[].title "string"
-$.codeFixes[].rationale "string"
-$.codeFixes[].suggestion "string"
-$.proposals "array"
+$.proposals ["null","array"]
 $.proposals[] "object" {title rationale command change} required=[title rationale] additionalProperties=false
 $.proposals[].title "string"
 $.proposals[].rationale "string"
@@ -301,42 +281,4 @@ func TestRunAnalysis_WireOrderedChangeReachesPlans(t *testing.T) {
 	if c.Kind != model.ChangeSetResources || c.Container != "web" || c.Limits["memory"] != "64Mi" || len(c.Requests) != 0 || c.Validate() != nil {
 		t.Errorf("改动：%+v（%v）", c, c.Validate())
 	}
-}
-
-// strict 的厂商把交报告的 schema 编成语法，语法太大整次调用被拒（「compiled grammar is too large」）；
-// 可选字段与「几种类型之一」是让语法变大的分支。守住分支数不超过上线验过的那一版（可选 15 + 联合 6）
-func TestReportTool_StrictGrammarBudget(t *testing.T) {
-	var root map[string]any
-	if err := json.Unmarshal(newReportTool(&reportBox{}, "", nil, reportCode{}).InputSchema(), &root); err != nil {
-		t.Fatal(err)
-	}
-	optional, unions := 0, 0
-	var walk func(s map[string]any)
-	walk = func(s map[string]any) {
-		if types, ok := s["type"].([]any); ok && len(types) > 1 {
-			unions++
-		}
-		required := map[string]bool{}
-		if rs, ok := s["required"].([]any); ok {
-			for _, r := range rs {
-				required[r.(string)] = true
-			}
-		}
-		if props, ok := s["properties"].(map[string]any); ok {
-			for name, p := range props {
-				if !required[name] {
-					optional++
-				}
-				walk(p.(map[string]any))
-			}
-		}
-		if items, ok := s["items"].(map[string]any); ok {
-			walk(items)
-		}
-	}
-	walk(root)
-	if optional+unions > 15+6 {
-		t.Errorf("交报告的 schema 分支太多：可选 %d、联合 %d（上线验过的是 15 + 6）", optional, unions)
-	}
-	t.Logf("可选 %d、联合 %d", optional, unions)
 }

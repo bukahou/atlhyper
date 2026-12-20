@@ -59,6 +59,8 @@ type loopParams struct {
 	MaxToolResult int
 	// Finish 交报告的工具（在 Tools 里）：调用成功即收尾；收尾的几轮只能调它。为 nil 时按「某轮不调工具」收尾
 	Finish *llm.ToolDefinition
+	// Parts 交报告之前先交的部分（工具名，在 Tools 里）：不算取证，收下了不挡同一轮后面的交报告，被退回时挡下；收尾的几轮不执行
+	Parts map[string]bool
 	// OnStep 每轮工具执行完通知一次；nil = 不通知
 	OnStep func(AnalyzeStep)
 	// ContextWindow 模型的上下文窗口（token）：每轮发之前估整次请求，放不下就不发、按「预算用尽」结束；0 = 未知，不限
@@ -186,10 +188,12 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 		step := AnalyzeStep{Round: round, Thinking: text}
 		messages = append(messages, llm.Message{Role: "assistant", Content: text, ToolCalls: toolCalls, ProviderTurn: providerTurn})
 
-		fresh := false // 这一轮已经执行过取证：结果模型还没看到
+		fresh := false        // 这一轮已经执行过取证：结果模型还没看到
+		partRejected := false // 这一轮先交的部分被退回了：退回的原因模型还没看到
 		for i := range toolCalls {
 			tc := toolCalls[i]
 			isFinish := p.Finish != nil && tc.Name == p.Finish.Name
+			isPart := p.Parts[tc.Name]
 			var ran toolOutput
 			var err error
 			switch {
@@ -198,10 +202,17 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 			case isFinish && fresh:
 				// 同一轮排在前面的取证结果模型交报告时还没看到：这次不收，结果交给它看过、下一轮再交
 				err = errFinishBeforeSeen
+			case isFinish && partRejected:
+				err = errFinishAfterPartRejected
 			default:
 				ran, err = exec(ctx, &tc)
 				out.ToolCalls++
-				fresh = fresh || !isFinish
+				switch {
+				case isPart:
+					partRejected = partRejected || err != nil
+				case !isFinish:
+					fresh = true
+				}
 			}
 			result := ran.Text
 			isError := err != nil
@@ -223,7 +234,7 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 				out.ReportRejections++
 				out.LastReportIssues = issues
 			}
-			if err != errFinishBeforeSeen {
+			if !errors.Is(err, errFinishBeforeSeen) && !errors.Is(err, errFinishAfterPartRejected) {
 				// 没收下的那次交报告不进步骤：报告没收到，里面的改动也不算交过；模型照样拿到回执
 				step.ToolCalls = append(step.ToolCalls, stepRecord(tc, result, issues, ran))
 			}
@@ -265,6 +276,10 @@ var errFinalRound = fmt.Errorf("已到收尾，只执行交报告的工具，这
 
 // errFinishBeforeSeen 同一轮里先取证、再交报告：取证的结果模型还没看到，这份报告不收（不算退回），看过结果再交
 var errFinishBeforeSeen = fmt.Errorf("这一轮前面的查询结果你交报告时还没看到，这份报告没有收下：看完下面的结果再交（结论不变也要重交）")
+
+// errFinishAfterPartRejected 同一轮里先交的部分被退回、又交报告：退回的原因模型还没看到，这份报告不收（不算退回），
+// 看过原因、改了那一部分再交（不再交那一部分也可以直接重交报告）
+var errFinishAfterPartRejected = fmt.Errorf("这一轮前面先交的部分被退回了，这份报告没有收下：看完下面退回的原因，改了那一部分重交，再交报告（不交那一部分也可以直接重交报告，结论不变也要重交）")
 
 // analyzeBudgetHint 一轮工具结果之后的剩余轮次提示；有交报告的工具时只说用它交（与系统提示词一致）。
 // closingNext = 下一轮起进入收尾；closingCount = 收尾共几轮

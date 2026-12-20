@@ -39,16 +39,33 @@ type report struct {
 	Proposals []model.InvestigationProposal `json:"proposals" jsonschema:"下一步的具体改动，按优先级排"`
 }
 
-// reportBox 收下一次分析交的报告（同一次分析里交成功一次就收尾）
+// reportBox 收下一次分析交的报告（同一次分析里交成功一次就收尾），以及交报告之前另交的代码两栏（最后收下的那一份）
 type reportBox struct {
-	mu  sync.Mutex
-	got *report
+	mu   sync.Mutex
+	got  *report
+	code model.InvestigationCodeColumns
 }
 
 func (b *reportBox) take() *report {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.got
+}
+
+// keepCode 收下一份代码两栏（整个替换上一次收下的）
+func (b *reportBox) keepCode(c model.InvestigationCodeColumns) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.code = c
+}
+
+// keep 收下报告：并进交报告之前收下的代码两栏（没交为空）与后端定位的新旧判断
+func (b *reportBox) keep(r *report, origin *model.InvestigationCodeOrigin) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	r.InvestigationCodeColumns = b.code
+	r.CodeOrigin = origin
+	b.got = r
 }
 
 // findingLists 结论里的三组判断（schema 说明与检查共用；字段名就是它所在的栏）
@@ -69,11 +86,12 @@ const (
 	SectionStructure  = "structure"        // 结构不合（schema 校验没过，分不出哪一栏）
 )
 
-// newReportTool 只给这一次分析用的交报告工具；交成功的报告放进 box。
-// targets 核对改动的对象与容器在不在集群里（nil = 不核对）；incidentID 只用于日志；
-// toolNames 工具注册表里的名字（正文里出现就退回：读的人看不懂内部叫法）
+// newReportTool 只给这一次分析用的交报告工具；交成功的报告放进 box（并进交报告之前收下的代码两栏）。
+// targets 核对改动的对象与容器在不在集群里（nil = 不核对）；incidentID 只用于日志；code 给后端定位的新旧判断；
+// toolNames 工具注册表里的名字（正文里出现就退回：读的人看不懂内部叫法）。
+// 参数结构钉在 testdata/submit_report_schema.json（strict 下真模型验过的那一版，见 TestReportTool_SchemaPinned）
 func newReportTool(box *reportBox, incidentID string, targets TargetChecker, code reportCode, toolNames ...string) *toolkit.Tool {
-	check := reportTargets{incidentID: incidentID, checker: targets, toolNames: append(slices.Clone(toolNames), ReportName), code: code}
+	check := reportTargets{incidentID: incidentID, checker: targets, toolNames: append(slices.Clone(toolNames), ReportName, CodeFindingsToolName), code: code}
 	return toolkit.MustDefine(toolkit.Spec[report]{
 		Name: ReportName,
 		Description: "调查完成后调用它交最终报告（只交一次；之后不再调用别的工具）。" +
@@ -82,10 +100,10 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker, cod
 		Permission:  toolkit.PermNone,
 		Sensitivity: toolkit.S0Shape, // 方向是模型 → 服务端，不读数据
 		Refine: func(s *jsonschema.Schema) {
-			text := func(obj *jsonschema.Schema, field string, n int) {
-				if p := obj.Properties[field]; p != nil {
-					p.Description += fmt.Sprintf("（必填，不超过 %d 字）", n)
-				}
+			text := describeTextLimit
+			// 代码两栏另用交代码两栏的工具交（不开 strict），新旧判断由后端存：都不在交报告的参数里
+			for _, field := range []string{fieldCodeLocations, fieldCodeFixes, "codeOrigin"} {
+				delete(s.Properties, field)
 			}
 			text(s, "summary", maxBasis)
 			text(s.Properties["rootCause"], "statement", maxStatement)
@@ -96,15 +114,12 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker, cod
 				text(arr.Items, "basis", maxBasis)
 				text(arr.Items, "key", maxPointKey)
 				arr.Items.Required = append(arr.Items.Required, "key")
-				arrayOnly(arr)
 			}
 			props := s.Properties["proposals"]
-			arrayOnly(props)
 			props.Description += fmt.Sprintf("（最多 %d 条；没有就交空数组）", maxProposals)
 			text(props.Items, "title", maxStatement)
 			text(props.Items, "rationale", maxBasis)
 			s.Properties["confidence"].Description += "（0 到 1 之间的小数）"
-			refineCodeColumns(s, text)
 			if change := props.Items.Properties["change"]; change != nil {
 				changeKinds := make([]any, len(model.ReportChangeKinds))
 				for i, k := range model.ReportChangeKinds {
@@ -130,13 +145,10 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker, cod
 			}
 		},
 		Handler: func(ctx context.Context, clusterID string, r report) (string, error) {
-			if err := checkReport(ctx, &r, clusterID, check); err != nil {
+			if err := checkReport(&r, clusterID, check); err != nil {
 				return "", err // 逐处说清哪里不合格，让模型改了再交（⛔ 不悄悄丢掉或截断）
 			}
-			r.CodeOrigin = check.code.origin // 新旧判断由后端存：这一次调查上下文里后端定位的那一份
-			box.mu.Lock()
-			defer box.mu.Unlock()
-			box.got = &r
+			box.keep(&r, check.code.origin) // 新旧判断由后端存：这一次调查上下文里后端定位的那一份
 			return "报告已收到，调查结束。", nil
 		},
 	})
@@ -157,25 +169,50 @@ func resourceListSchema(description string) *jsonschema.Schema {
 	return out
 }
 
+// describeTextLimit 文字字段的说明后面写上必填与字数上限（交报告与交代码两栏共用）
+func describeTextLimit(obj *jsonschema.Schema, field string, n int) {
+	if p := obj.Properties[field]; p != nil {
+		p.Description += fmt.Sprintf("（必填，不超过 %d 字）", n)
+	}
+}
+
+// issueList 逐处收集退回的问题（交报告与交代码两栏共用同一套写法）；toolNames 正文里出现就退回的工具名
+type issueList struct {
+	toolNames []string
+	issues    []toolkit.ParamIssue
+}
+
+func (l *issueList) add(section, field, cat, detail, value string) {
+	l.issues = append(l.issues, toolkit.ParamIssue{Field: field, Category: cat, Section: section, Detail: detail, Value: value})
+}
+
+// text 必填文字：不能为空、不超过 n 字、不写工具名
+func (l *issueList) text(section, field, v string, n int) {
+	switch c := utf8.RuneCountInString(v); {
+	case strings.TrimSpace(v) == "":
+		l.add(section, field, toolkit.IssueEmpty, "不能为空", "")
+	case c > n:
+		// 给留了余量的目标：模型数不准字数，只说「改短」时常常改完还超
+		l.add(section, field, toolkit.IssueTooLong, fmt.Sprintf("超过 %d 字（有 %d 字）：请删到 %d 字以内再交（按字符数，一个汉字算一个）", n, c, n*4/5), "")
+	}
+	for _, name := range toolkit.MentionedNames(v, l.toolNames) {
+		l.add(section, field, toolkit.IssueInvalidValue, toolNameDetail(name), name)
+	}
+}
+
+// err 有问题时一次全交回去
+func (l *issueList) err() error {
+	if len(l.issues) > 0 {
+		return &toolkit.ParamIssuesError{Issues: l.issues}
+	}
+	return nil
+}
+
 // checkReport 逐处检查字数、条数、范围与改动能不能执行（含对象与容器在不在 clusterID 这个集群里），一次说清所有问题（模型改一次就能交上）。
 // 被退回的值只记数值与改动这类短值；正文类的字段（结论、依据）只报字数，⛔ 不带原文
-func checkReport(ctx context.Context, r *report, clusterID string, targets reportTargets) error {
-	var issues []toolkit.ParamIssue
-	add := func(section, field, cat, detail, value string) {
-		issues = append(issues, toolkit.ParamIssue{Field: field, Category: cat, Section: section, Detail: detail, Value: value})
-	}
-	text := func(section, field, v string, n int) {
-		switch c := utf8.RuneCountInString(v); {
-		case strings.TrimSpace(v) == "":
-			add(section, field, toolkit.IssueEmpty, "不能为空", "")
-		case c > n:
-			// 给留了余量的目标：模型数不准字数，只说「改短」时常常改完还超
-			add(section, field, toolkit.IssueTooLong, fmt.Sprintf("超过 %d 字（有 %d 字）：请删到 %d 字以内再交（按字符数，一个汉字算一个）", n, c, n*4/5), "")
-		}
-		for _, name := range toolkit.MentionedNames(v, targets.toolNames) {
-			add(section, field, toolkit.IssueInvalidValue, toolNameDetail(name), name)
-		}
-	}
+func checkReport(r *report, clusterID string, targets reportTargets) error {
+	l := &issueList{toolNames: targets.toolNames}
+	add, text := l.add, l.text
 	text(SectionSummary, "summary", r.Summary, maxBasis)
 	text(SectionRootCause, "rootCause.statement", r.RootCause.Statement, maxStatement)
 	firstAt := map[string]string{} // 判断的标识 → 第一次出现的位置
@@ -214,14 +251,10 @@ func checkReport(ctx context.Context, r *report, clusterID string, targets repor
 		if p.Change != nil {
 			// 能执行的改动按执行前同一套规则校验，再对照集群里实际有的对象与容器，各处一次列全
 			prefix := fmt.Sprintf("proposals[%d].change", i)
-			issues = append(issues, targets.withTargetIssues(clusterID, prefix, p.Change, changeIssues(prefix, p.Change))...)
+			l.issues = append(l.issues, targets.withTargetIssues(clusterID, prefix, p.Change, changeIssues(prefix, p.Change))...)
 		}
 	}
-	targets.code.checkCode(ctx, r, text, add)
-	if len(issues) > 0 {
-		return &toolkit.ParamIssuesError{Issues: issues}
-	}
-	return nil
+	return l.err()
 }
 
 // toolNameDetail 正文里出现工具名时回给模型的那句（报告与复盘共用）

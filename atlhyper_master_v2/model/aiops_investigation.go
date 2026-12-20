@@ -26,10 +26,15 @@ type InvestigationFindings struct {
 	Open       []InvestigationPoint `json:"open" jsonschema:"还不确定的，每条说明缺什么、怎么验证"`
 	Confidence float64              `json:"confidence" jsonschema:"对根因的把握，0 到 1"`
 	// 代码三栏：判断是应用自身的问题时给；以前存的报告没有（不显示）
-	CodeLocations []InvestigationCodeLocation `json:"codeLocations,omitempty" jsonschema:"出错的代码位置（判断是应用自身的问题时给；没有就交空数组）"`
-	CodeFixes     []InvestigationCodeFix      `json:"codeFixes,omitempty" jsonschema:"代码修改建议：改哪个文件哪几行、怎么改、为什么（没有就交空数组）"`
+	InvestigationCodeColumns
 	// CodeOrigin 新引入还是旧问题：⛔ 不由模型填，交报告时由后端把这一次调查里后端定位的判断原样存进来
 	CodeOrigin *InvestigationCodeOrigin `json:"codeOrigin,omitempty"`
+}
+
+// InvestigationCodeColumns 报告里的代码位置与修改建议两栏（模型另用一个工具交，后端核对后并进报告；JSON 里与结论的其他栏平级）
+type InvestigationCodeColumns struct {
+	CodeLocations []InvestigationCodeLocation `json:"codeLocations,omitempty" jsonschema:"出错的代码位置（判断是应用自身的问题时给；没有就交空数组）"`
+	CodeFixes     []InvestigationCodeFix      `json:"codeFixes,omitempty" jsonschema:"代码修改建议：改哪个文件哪几行、怎么改、为什么（没有就交空数组）"`
 }
 
 // 代码位置的角色（InvestigationCodeLocation.Role）
