@@ -1,9 +1,10 @@
-// atlhyper_master_v2/ai/github_redact.go
-// GitHub 工具读到的文件里，Kubernetes Secret 的值一律替换为 <redacted>
+// Package redact 交出代码内容（页面的代码片段与提交改动、AI 读文件）之前的脱敏，规则只在这一处：
+//   - Kubernetes Secret 清单的值一律替换为 <redacted>（SecretManifests）
+//   - 公认按设计就装凭据的文件（按文件名认）整份不给（IsCredentialFile）
 //
-// 纵深防御：第一道是仓库范围（github_scope.go）。这里按行处理而不解析 YAML ——
+// 纵深防御：第一道是仓库范围（只读服务的代码来源、公开或在可读名单里的私有仓库）。这里按行处理而不解析 YAML ——
 // Helm 模板等「不是合法 YAML」的清单同样要脱敏，解析失败就放行等于失败即开。
-package tools
+package redact
 
 import (
 	"regexp"
@@ -22,11 +23,11 @@ var (
 	literalEntry   = regexp.MustCompile(`^(\s*-\s*["']?)([^=\s"']+)=.*$`)
 )
 
-// redactSecretManifests 脱敏文件中的 Secret 值：
+// SecretManifests 脱敏文件中的 Secret 值：
 //   - YAML 中 kind: Secret 的文档：data / stringData 下各键的值（含多行块）
 //   - kustomize secretGenerator 的 KEY=VALUE 条目
 //   - JSON 格式的 Secret：整个文件不返回
-func redactSecretManifests(content string) string {
+func SecretManifests(content string) string {
 	if jsonSecretKind.MatchString(content) {
 		return "[已隐藏：该文件包含 JSON 格式的 Kubernetes Secret，AI 不读取其内容]"
 	}

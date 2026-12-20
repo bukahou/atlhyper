@@ -7,6 +7,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/codehost"
+	"AtlHyper/atlhyper_master_v2/codelocate/redact"
 	"AtlHyper/common/truncate"
 )
 
@@ -58,7 +59,7 @@ func githubTools(client codehost.CodeHost, scope *GitHubRepoScope) []*toolkit.To
 				if err != nil {
 					return "", fmt.Errorf("读取文件失败: %w", err)
 				}
-				content := redactSecretManifests(file.Content)
+				content := redact.SecretManifests(file.Content)
 				if clipped := truncate.Runes(content, maxFileRunes, ""); len(clipped) < len(content) {
 					content = clipped + fmt.Sprintf("\n... (truncated, total %d bytes)", len(content))
 				}

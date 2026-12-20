@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/codehost"
+	"AtlHyper/atlhyper_master_v2/codelocate/redact"
 )
 
 // 公认的凭据类文件名（按文件名认，不看路径的目录部分、不分大小写）；反例原样当代码读
@@ -26,7 +27,7 @@ func TestIsCredentialFile(t *testing.T) {
 		"docs/.env.md/readme": false, "": false, "env.md": false, "environment.go": false, "envs/README.md": false,
 	}
 	for path, want := range cases {
-		if got := isCredentialFile(path); got != want {
+		if got := redact.IsCredentialFile(path); got != want {
 			t.Errorf("%q：%v，应为 %v", path, got, want)
 		}
 	}
@@ -109,7 +110,7 @@ func TestReadFileDescriptionNamesCredentialFiles(t *testing.T) {
 	if desc == "" {
 		t.Fatal("清单里没有 github_read_file")
 	}
-	for _, p := range credentialFilePatterns {
+	for _, p := range redact.CredentialFilePatterns() {
 		if !strings.Contains(desc, p) {
 			t.Errorf("说明里没有 %s：%s", p, desc)
 		}
