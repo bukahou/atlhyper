@@ -101,6 +101,15 @@ type ErrorSample struct {
 	// CodeFile / CodeLine 同一段日志记录上的源码位置（AttrCodeFilePath、AttrCodeLineNumber）；没有为空串 / 0
 	CodeFile string `json:"codeFile,omitempty"`
 	CodeLine int    `json:"codeLine,omitempty"`
+	// CodeFunction 同一段日志记录上的函数全限定名（AttrCodeFunctionName；旧约定拼上 code.namespace）
+	CodeFunction string `json:"codeFunction,omitempty"`
+	// SpanCodeFile / SpanCodeLine / SpanCodeFunction 出错那一段自己的 code.*（埋点或应用在段上带的）
+	SpanCodeFile     string `json:"spanCodeFile,omitempty"`
+	SpanCodeLine     int    `json:"spanCodeLine,omitempty"`
+	SpanCodeFunction string `json:"spanCodeFunction,omitempty"`
+	// Route 出错那一段的 http.route（收请求一侧的路由模板）；没有为空串
+	Route string `json:"route,omitempty"`
+	// 旧版 Agent 不给上面五项（为空串 / 0）
 }
 
 // ErrorDimension 出错的 span 在某个维度上的分布（只在查单个分组时给）

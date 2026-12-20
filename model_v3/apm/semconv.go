@@ -79,6 +79,9 @@ var (
 	// 旧约定 code.filepath、code.lineno。没有调用栈时，错误详情按它给出错的位置
 	AttrCodeFilePath   = SpanAttr{Name: "code.file.path", Legacy: []string{"code.filepath"}}
 	AttrCodeLineNumber = SpanAttr{Name: "code.line.number", Legacy: []string{"code.lineno"}}
+	// AttrCodeFunctionName 函数的全限定名（现行约定 code.function.name）；旧约定 code.function 只有函数名、类或模块另在
+	// CodeNamespaceLegacy 里，取用时拼成「命名空间.函数」
+	AttrCodeFunctionName = SpanAttr{Name: "code.function.name", Legacy: []string{"code.function"}}
 )
 
 // URLQuerySep 路径与查询串的分隔符（旧约定 http.target 里带查询串）
@@ -296,3 +299,6 @@ func (s *Span) OperationName() string {
 	}
 	return s.SpanName
 }
+
+// CodeNamespaceLegacy 旧约定的 code.namespace（类或模块名）：现行约定已并进 code.function.name（弃用名单里也有它）
+const CodeNamespaceLegacy = "code.namespace"
