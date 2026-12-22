@@ -470,6 +470,9 @@ type StateMachineEntry struct {
 	NewEvidenceSinceOpen bool `json:"-"`
 	// SeverityCapNoted 这起事件的严重度封顶已经记过一条（每起只记一次）；只在内存里，重启后由落库那一侧按时间线去重
 	SeverityCapNoted bool `json:"-"`
+	// Expected 这一起现在是计划内的中断，ExpectedClosable 确认恢复后能不能关；每次评估前按引擎的登记取
+	Expected         bool `json:"-"`
+	ExpectedClosable bool `json:"-"`
 }
 
 // ==================== 主体与事件变化 ====================
@@ -503,6 +506,8 @@ const (
 	// TransitionSeverityCapped 严重度被封顶（风险已到更高一档，见 SubjectRisk.Severity）：只记一条时间线，不改状态、不发给订阅者；
 	// 每起事件第一次封住时发一次
 	TransitionSeverityCapped TransitionKind = "severity_capped"
+	// TransitionExpectedOverdue 计划内的中断转成正常故障（原因在 Overdue）：状态不变，从这时起通知、调查、统计都按正常故障
+	TransitionExpectedOverdue TransitionKind = "expected_overdue"
 )
 
 // IncidentTransition 一次事件变化，由引擎发给订阅者（AI 后台分析、通知）
@@ -549,7 +554,11 @@ type IncidentTransition struct {
 	// ClearedAt 进入恢复观察：风险最后一次降到清除门槛以下、一直保持到这次变化的那一刻（对象删除的为开始不在的那一刻，
 	// 告警条件为回到线内的那一刻）；其余为零
 	ClearedAt time.Time
-	At        time.Time
+	// Expected 这起事件现在是计划内的中断：不通知、不自动调查、不写复盘。建事件时由开的一方带上，之后的变化由引擎补上；不是（含转过的）为 nil
+	Expected *ExpectedInterruption
+	// Overdue expected_overdue：原来算哪一种计划内、为什么转；其余变化为 nil
+	Overdue *ExpectedOverdueDetail
+	At      time.Time
 }
 
 // AnomalyEndedAt 这一轮异常结束的时刻，与开始对称：开始扣回了建事件要持续的时间，结束也扣回清除保持期。
@@ -668,6 +677,8 @@ type Incident struct {
 	Source      string            `json:"source"`
 	ConditionID string            `json:"conditionId"`
 	Detector    *IncidentDetector `json:"detector"`
+	// Expected 计划内的中断：哪一种、叫什么、到什么时候没恢复就转成正常故障、转的时刻；不是计划内开的为 null
+	Expected *IncidentExpected `json:"expected"`
 	// ConditionName 条件的名字（查询层补；条件已删除为空串）
 	ConditionName string `json:"conditionName"`
 	// ConditionHidden 条件开的事件，看的人没有通知设置的权限：名字与阈值不给（ConditionName 为空串，不是条件已删除）
@@ -707,6 +718,21 @@ type Incident struct {
 	// EvidenceGaps 还没关闭的事件，这一轮它所依据、采集断了的几路（这一项证据不足、最后可信时间）：
 	// 采集恢复前，开立、升级、回落与按删除收尾的判断都暂停在当前状态；没有为 null。只在内存里，主控重启后要等下一轮
 	EvidenceGaps []EvidenceGap `json:"evidenceGaps"`
+}
+
+// IncidentExpected 一起计划内开的事件
+type IncidentExpected struct {
+	Kind  string    `json:"kind"`  // rollout / window（ExpectedKind*）
+	Label string    `json:"label"` // 发布：工作负载名；维护时段：时段名
+	Until time.Time `json:"until"`
+	Ref   string    `json:"-"` // 来源自己认的编号，不对外
+	// OverdueAt 转成正常故障的时刻；null = 没转过，仍按计划内
+	OverdueAt *time.Time `json:"overdueAt"`
+}
+
+// IsExpected 现在按计划内的中断算（没转成正常故障）：不通知、不自动调查、不算进统计
+func (inc *Incident) IsExpected() bool {
+	return inc.Expected != nil && inc.Expected.OverdueAt == nil
 }
 
 // IncidentClearing 风险已回落、正在确认：从哪一刻降到门槛以下、保持到哪一刻没回升就进入恢复观察、出接口时还要等几秒
@@ -983,7 +1009,16 @@ const (
 	// TimelineFollowedBy 恢复后稳定够久又出问题，另开了一起，这一起到此结束（关闭，原因为已恢复）；
 	// Detail 为 FollowedByDetail 的 JSON。展示条目的种类与它同名
 	TimelineFollowedBy = "followed_by"
+	// TimelineExpectedOverdue 计划内的中断转成正常故障；Detail 为 ExpectedOverdueDetail 的 JSON。展示条目的种类与它同名
+	TimelineExpectedOverdue = "expected_overdue"
 )
+
+// ExpectedOverdueDetail 转成正常故障那一条：原来算哪一种计划内（ExpectedKind*）、叫什么、为什么转（Overdue*）
+type ExpectedOverdueDetail struct {
+	Kind   string `json:"kind"`
+	Label  string `json:"label"`
+	Reason string `json:"reason"`
+}
 
 // FollowedByDetail 另开了一起那一条：后一起的编号、从恢复到后一起开始稳定了多久、当时「多久之内算同一起」的门槛
 type FollowedByDetail struct {
@@ -1022,6 +1057,8 @@ const (
 	// InvestigationSkipQuickRecovery 自动深度分析先等了 WaitSeconds，到时风险已回落、累计异常 ActiveSeconds 不到 LimitSeconds
 	// （很快自己恢复）：没有自动做深度分析（摘要照常；人可以手动深入调查）
 	InvestigationSkipQuickRecovery = "quick_recovery"
+	// InvestigationSkipExpected 这一起是计划内的中断：不自动调查，转成正常故障后照平时的规则（人可以手动调查）
+	InvestigationSkipExpected = "expected"
 )
 
 // InvestigationSkip 复发时没有重新自动调查那一条：为什么、上次自动调查在几点、当时的间隔与上限（结构化，读回时不解析文字）
@@ -1282,6 +1319,8 @@ const (
 	TimelineItemInvestigationSkipped = TimelineInvestigationSkipped
 	// TimelineItemSeverityCapped 严重度被封顶（内容在 Cap）
 	TimelineItemSeverityCapped = TimelineSeverityCapped
+	// TimelineItemExpectedOverdue 计划内的中断转成正常故障（内容在 Expected）
+	TimelineItemExpectedOverdue = TimelineExpectedOverdue
 )
 
 // OwnerChangeDetail 认领 / 转交 / 放手那一条时间线的内容（结构化，读回时不解析文字）
@@ -1325,6 +1364,8 @@ type IncidentTimelineItem struct {
 	Detector *IncidentDetector `json:"detector,omitempty"`
 	// Plan plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 Actor）
 	Plan *IncidentTimelinePlan `json:"plan,omitempty"`
+	// Expected expected_overdue：原来算哪一种计划内、为什么转成正常故障
+	Expected *ExpectedOverdueDetail `json:"expected,omitempty"`
 	// Skip investigation_skipped：为什么没有重新自动调查、上次在几点
 	Skip *InvestigationSkip `json:"skip,omitempty"`
 	// FollowedBy followed_by：另开的后一起、恢复后稳定了多久、当时的门槛
@@ -1422,6 +1463,8 @@ type IncidentQueryOpts struct {
 	PostmortemPending            bool
 	PostmortemPendingStatuses    []string
 	PostmortemRequiredSeverities []string
+	// Expected 计划内的中断：ExpectedExclude 不列、ExpectedOnly 只列；空 = 都列。转成正常故障的不算计划内
+	Expected string
 	// ExcludeSubjectNamespaces 主体在这些命名空间里的事件不算（列表与总数都不算）：给 AI 的事件先去掉测试工具名单再分页、计数
 	ExcludeSubjectNamespaces []string
 }
@@ -1439,6 +1482,8 @@ type IncidentCounts struct {
 	Resolved          int `json:"resolved"`
 	Unowned           int `json:"unowned"`
 	PostmortemPending int `json:"postmortemPending"`
+	// Expected 计划内的中断有几起（上面各项都不含它们；转成正常故障的不算计划内）
+	Expected int `json:"expected"`
 }
 
 // SeverityFromRisk 从 R_final 映射严重度

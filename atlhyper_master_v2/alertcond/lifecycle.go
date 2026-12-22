@@ -7,16 +7,12 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
-	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// 回到线内持续多久进入恢复观察；观察期与状态机里升级过的事件一致
-const (
-	clearHold   = 5 * time.Minute
-	observation = statemachine.ObservationEscalated
-)
+// clearHold 回到线内持续多久进入恢复观察
+const clearHold = 5 * time.Minute
 
 type phase int
 
@@ -52,6 +48,20 @@ type condState struct {
 	probeOKAt time.Time
 	// exitHold 最近一轮判断时，事件进行中回到线内要保持多久才进入恢复观察（exitRule.hold）；只在内存里，重启后第一轮判断前为 0
 	exitHold time.Duration
+	// expected 自己开的这起现在是计划内的中断，closable 确认恢复后能不能关：每轮推进前按引擎的登记取（refreshExpected），只在内存里
+	expected, closable bool
+	// waitingSince 说不准是不是计划内的、从哪一轮开始等的；没在等为零。只在内存里
+	waitingSince time.Time
+	// apart 恢复观察中再出问题一律另开一起（原来那起或新的这一次是计划内的）：每轮推进时定
+	apart bool
+}
+
+// observed 恢复观察期满了没有；计划内的中断还要来源说能关
+func (st *condState) observed(now time.Time) bool {
+	if st.expected && !st.closable {
+		return false
+	}
+	return now.Sub(st.recovering) >= aiops.ObservationPeriodOf(st.source(), true, st.expected)
 }
 
 // advance 一次推进的结果
@@ -91,7 +101,7 @@ func (st *condState) tick(now, since time.Time, has, breached bool, hold time.Du
 	// 连续过线与回到线内的计时都断开，等下一次有读数重新算；已在恢复观察的，观察期满照常关闭（进入恢复时已有读数为证，不会卡住）
 	if !has {
 		st.breachSince, st.clearSince = time.Time{}, time.Time{}
-		if st.phase == phaseRecovering && now.Sub(st.recovering) >= observation {
+		if st.phase == phaseRecovering && st.observed(now) {
 			return advClose, true
 		}
 		return advNone, st.phase == phaseIdle
@@ -125,7 +135,7 @@ func (st *condState) tick(now, since time.Time, has, breached bool, hold time.Du
 		}
 	case phaseRecovering:
 		// 条件与自带检测的事件开立即升级：按 aiops.RecurRuleOf 一律是「稳定够久另开」
-		if held && aiops.RecurRuleOf(st.source(), true) == aiops.RecurRuleReopen && !model.SameIncidentAfterRecovery(st.recoveredSince(), st.breachSince) {
+		if held && (st.apart || aiops.RecurRuleOf(st.source(), true) == aiops.RecurRuleReopen && !model.SameIncidentAfterRecovery(st.recoveredSince(), st.breachSince)) {
 			return advReopen, false
 		}
 		if held {
@@ -133,7 +143,7 @@ func (st *condState) tick(now, since time.Time, has, breached bool, hold time.Du
 			st.occurrences = append(st.occurrences, st.breachSince)
 			return advRecur, false
 		}
-		if now.Sub(st.recovering) >= observation {
+		if st.observed(now) {
 			return advClose, true
 		}
 	case phaseAttached:
@@ -194,7 +204,7 @@ func (st *condState) recoveredSince() time.Time {
 }
 
 // reopen 恢复后稳定够久又出问题：旧的一起到此结束（关闭，指向后一起），另开一起（指向前一起），复发次数从 0 算
-func (st *condState) reopen(now time.Time, c *model.AlertCondition, v verdict, trigger *aiops.ConditionTrigger) []emit {
+func (st *condState) reopen(now time.Time, c *model.AlertCondition, v verdict, trigger *aiops.ConditionTrigger, plan *aiops.ExpectedInterruption) []emit {
 	prev, stable := st.incidentID, st.breachSince.Sub(st.recoveredSince())
 	closing := st.emit(aiops.TransitionClosed, now, c, v, trigger)
 	st.rootCause = v.worst.entityKey
@@ -203,12 +213,14 @@ func (st *condState) reopen(now time.Time, c *model.AlertCondition, v verdict, t
 	closing.transition.NextIncidentID, closing.transition.StableSeconds = st.incidentID, int64(stable/time.Second)
 	created, escalated := st.emit(aiops.TransitionCreated, now, c, v, trigger), st.emit(aiops.TransitionEscalated, now, c, v, trigger)
 	created.transition.PreviousIncidentID, escalated.transition.PreviousIncidentID = prev, prev
+	created.transition.Expected = plan
 	return []emit{closing, created, escalated}
 }
 
 // step 实时推进一步，返回要发出的事件变化（按顺序）；第二个返回值为真表示这条状态可以丢掉了。
-// host 查同一对象有没有正在进行的事件：条件刚满足时有就并进去，不另开（同一对象只有一起事件）
-func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, trigger *aiops.ConditionTrigger, host hostLookup) ([]emit, bool) {
+// host 查同一对象有没有正在进行的事件：条件刚满足时有就并进去，不另开（同一对象只有一起事件）；
+// plans 要开的这一次是不是计划内的中断（nil = 一律不是）
+func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, trigger *aiops.ConditionTrigger, host hostLookup, plans planLookup) ([]emit, bool) {
 	// 条件删了或停用：当作回到线内（照常走恢复观察与关闭）；条件还在时以这一轮有没有读数为准
 	enabled := c != nil && c.Enabled
 	has, breached := !enabled || v.has, enabled && len(v.breached) > 0
@@ -219,7 +231,7 @@ func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, tri
 	if enabled && v.noNewEvidence {
 		// 这一轮没有新证据（服务统计是同一批请求或沿用的）：不推进、不当回到线内，计时原样保留；
 		// 已在恢复观察的，观察期满照常关闭（与没有读数时相同）
-		if st.phase == phaseRecovering && now.Sub(st.recovering) >= observation {
+		if st.phase == phaseRecovering && st.observed(now) {
 			return []emit{st.emit(aiops.TransitionClosed, now, c, v, trigger)}, true
 		}
 		return nil, false
@@ -230,6 +242,10 @@ func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, tri
 	}
 	exit := st.exitRule(c, v)
 	st.exitHold = exit.hold
+	plan, wait := st.plan(now, has && breached, hold, v, host, plans)
+	if wait {
+		return nil, false // 还说不准是不是计划内的：这一轮不开，连续过线的起点照记
+	}
 	adv, drop := st.tick(now, now, has, breached, hold, exit)
 	st.noteProbeOK(v)
 	switch adv {
@@ -241,14 +257,16 @@ func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, tri
 		}
 		st.fire()
 		st.incidentID = incident.NewIncidentID(now)
-		return []emit{st.emit(aiops.TransitionCreated, now, c, v, trigger), st.emit(aiops.TransitionEscalated, now, c, v, trigger)}, false
+		created := st.emit(aiops.TransitionCreated, now, c, v, trigger)
+		created.transition.Expected = plan
+		return []emit{created, st.emit(aiops.TransitionEscalated, now, c, v, trigger)}, false
 	case advRecover:
 		return []emit{st.emit(aiops.TransitionRecoveryStarted, now, c, v, trigger)}, false
 	case advRecur:
 		st.rootCause = v.worst.entityKey
 		return []emit{st.emit(aiops.TransitionRecurred, now, c, v, trigger), st.emit(aiops.TransitionEscalated, now, c, v, trigger)}, false
 	case advReopen:
-		return st.reopen(now, c, v, trigger), false
+		return st.reopen(now, c, v, trigger, plan), false
 	case advClose:
 		return []emit{st.emit(aiops.TransitionClosed, now, c, v, trigger)}, true
 	}
@@ -256,6 +274,25 @@ func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, tri
 		st.rootCause = v.worst.entityKey
 	}
 	return nil, drop
+}
+
+// plan 这一轮要另开一起（或并进同一起算复发）之前，先看这一次中断是不是计划内的；不会开、会并进别的事件的不问。
+// 恢复观察中原来那起或这一次是计划内的，一律另开
+func (st *condState) plan(now time.Time, breached bool, hold time.Duration, v verdict, host hostLookup, plans planLookup) (*aiops.ExpectedInterruption, bool) {
+	st.apart = st.expected
+	if !breached || plans == nil || (st.phase != phaseIdle && st.phase != phaseRecovering) {
+		st.waitingSince = time.Time{}
+		return nil, false
+	}
+	if st.breachSince.IsZero() {
+		st.breachSince = now
+	}
+	if now.Sub(st.breachSince) < hold || (st.phase == phaseIdle && host(v.subjectKey) != "") {
+		return nil, false
+	}
+	plan, wait := plans(v)
+	st.apart = st.apart || plan != nil
+	return plan, wait
 }
 
 // emit 一次要发出的变化与对应的主体风险（关闭类没有风险）
@@ -302,7 +339,7 @@ func (st *condState) emit(kind aiops.TransitionKind, now time.Time, c *model.Ale
 	}
 	out := emit{transition: t}
 	switch kind {
-	case aiops.TransitionCreated, aiops.TransitionEscalated, aiops.TransitionRecurred, aiops.TransitionConditionMatched:
+	case aiops.TransitionCreated, aiops.TransitionEscalated, aiops.TransitionRecurred, aiops.TransitionConditionMatched, aiops.TransitionExpectedOverdue:
 		out.transition.Members, out.risk = membersOf(v, risk, c, detail)
 	}
 	return out

@@ -134,7 +134,9 @@ export type IncidentTimelineKind =
   /** 恢复后稳定够久又出问题，另开了一起，这一起到此结束（后一起与稳定了多久在 followedBy） */
   | "followed_by"
   /** 调查没产出结论就结束了（原因在 failure；人点的谁点的在 actor、补充说明在 note） */
-  | "investigation_failed";
+  | "investigation_failed"
+  /** 计划内的中断转成正常故障（原来算哪一种、为什么转在 expected） */
+  | "expected_overdue";
 
 /** 时间线展示形态：状态与严重度的变化 + 合并后的检测记录 */
 export interface IncidentTimelineItem {
@@ -172,6 +174,8 @@ export interface IncidentTimelineItem {
   followedBy?: { nextIncidentId: string; stableSeconds: number; recurWithinSeconds: number } | null;
   /** investigation_failed：哪一步、人点的还是自动、原因（错误码）、开始时刻与退回的情况（结构见规格） */
   failure?: components["schemas"]["IncidentInvestigationFailure"] | null;
+  /** expected_overdue：原来算哪一种计划内、叫什么、为什么转 */
+  expected?: components["schemas"]["ExpectedOverdueDetail"] | null;
   /** severity_capped：原因码、按风险本来该到的档、封在哪一档、当时的可用与期望副本数 */
   cap?: components["schemas"]["SeverityCap"] | null;
 }

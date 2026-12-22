@@ -4,6 +4,7 @@
 package core
 
 import (
+	"slices"
 	"sync"
 	"time"
 
@@ -92,7 +93,9 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 	members := subjectMembers(graph, subjects)
 	candidates := linkCandidates(e.sm.ActiveIncidents(clusterID), members, now)
 	candidates = append(candidates, externalCandidates(e.external.list(clusterID), members)...)
-	grouped := grouping.Group(candidates, graph)
+	// 计划内的中断不当源头、也不挂到别人下面：别的对象的故障挂过去就跟着不通知、不调查了。被连带的对象照常记
+	unplanned := slices.DeleteFunc(slices.Clone(candidates), func(c grouping.Candidate) bool { return e.expected.has(c.IncidentID) })
+	grouped := grouping.Group(unplanned, graph)
 	round := &linkRound{graph: graph, candidates: candidates, links: grouped}
 	changes := e.links.diff(clusterID, grouped, now)
 	subjectOf := make(map[string]string, len(candidates))

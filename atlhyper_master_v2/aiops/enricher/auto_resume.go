@@ -33,7 +33,7 @@ func (e *Enricher) ResumeAutoInvestigations(ctx context.Context) {
 	handled := map[string]bool{}
 	defer func() { e.resumeDueAnalyses(ctx, rows, since, handled) }()
 	for _, inc := range rows {
-		if !holdsForCoGroup(inc) || inc.CreatedAt.Before(since) {
+		if !holdsForCoGroup(inc) || inc.CreatedAt.Before(since) || isExpectedRow(inc) {
 			continue
 		}
 		decided, err := e.autoDecided(ctx, inc.ID)
@@ -82,7 +82,7 @@ func (e *Enricher) autoDecided(ctx context.Context, incidentID string) (bool, er
 		return false, err
 	}
 	for _, row := range timeline {
-		if row.EventType == aiops.TimelineInvestigationSkipped {
+		if decidesAuto(row) {
 			return true, nil
 		}
 		// 自动调查没查完、已记下（重试会反复撞上限、反复花钱；人可以点重新调查）。人点的没查完不算自动调查已定
@@ -104,7 +104,7 @@ func (e *Enricher) resumeDueAnalyses(ctx context.Context, rows []*database.AIOps
 	}
 	n := 0
 	for _, inc := range rows {
-		if handled[inc.ID] || inc.CreatedAt.Before(since) || (inc.CoGroupID != "" && inc.CoGroupID != inc.ID) {
+		if handled[inc.ID] || isExpectedRow(inc) || inc.CreatedAt.Before(since) || (inc.CoGroupID != "" && inc.CoGroupID != inc.ID) {
 			continue
 		}
 		if inc.State != string(aiops.StateWarning) && inc.State != string(aiops.StateIncident) {
@@ -162,7 +162,7 @@ func (e *Enricher) dueAnalysisLost(ctx context.Context, incidentID string) (bool
 		return false, err
 	}
 	for _, row := range timeline {
-		if row.EventType == aiops.TimelineInvestigationSkipped {
+		if decidesAuto(row) {
 			return false, nil
 		}
 		if row.EventType == aiops.TimelineInvestigationFailed {

@@ -19,6 +19,7 @@ var incidentColumns = []string{
 	"id", "cluster_id", "state", "severity", "subject", "root_cause", "peak_risk",
 	"started_at", "escalated_at", "resolved_at", "close_reason", "duration_s", "recurrence", "summary", "created_at",
 	"source", "condition_id", "detector_key", "detector_target", "previous_incident_id", "cogroup_id", "cogroup_rule",
+	"expected_kind", "expected_ref", "expected_label", "expected_until", "expected_overdue_at",
 }
 
 func (d *aIOpsIncidentDialect) IncidentColumns(prefix string) string {
@@ -30,10 +31,32 @@ func (d *aIOpsIncidentDialect) InsertIncident(inc *database.AIOpsIncident) (stri
 	if source == "" {
 		source = database.IncidentSourceDetected
 	}
-	return `INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, summary, created_at, source, condition_id, detector_key, detector_target, previous_incident_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	return `INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, summary, created_at, source, condition_id, detector_key, detector_target, previous_incident_id,
+			expected_kind, expected_ref, expected_label, expected_until)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		[]any{inc.ID, inc.ClusterID, inc.State, inc.Severity, inc.Subject, inc.RootCause, inc.PeakRisk,
-			utcStamp(inc.StartedAt), inc.Summary, utcStamp(inc.CreatedAt), source, inc.ConditionID, inc.DetectorKey, inc.DetectorTarget, inc.PreviousIncidentID}
+			utcStamp(inc.StartedAt), inc.Summary, utcStamp(inc.CreatedAt), source, inc.ConditionID, inc.DetectorKey, inc.DetectorTarget, inc.PreviousIncidentID,
+			inc.ExpectedKind, inc.ExpectedRef, inc.ExpectedLabel, stampOrNull(inc.ExpectedUntil)}
+}
+
+// stampOrNull 没有时刻时写 NULL
+func stampOrNull(at *time.Time) any {
+	if at == nil {
+		return nil
+	}
+	return utcStamp(*at)
+}
+
+// SetExpected 已转成正常故障的不动
+func (d *aIOpsIncidentDialect) SetExpected(id, ref, label string, until time.Time) (string, []any) {
+	return `UPDATE aiops_incidents SET expected_ref = ?, expected_label = ?, expected_until = ?
+		WHERE id = ? AND expected_kind != '' AND expected_overdue_at IS NULL`, []any{ref, label, utcStamp(until), id}
+}
+
+// MarkExpectedOverdue 转过的不改时刻
+func (d *aIOpsIncidentDialect) MarkExpectedOverdue(id string, at time.Time) (string, []any) {
+	return `UPDATE aiops_incidents SET expected_overdue_at = ? WHERE id = ? AND expected_kind != '' AND expected_overdue_at IS NULL`,
+		[]any{utcStamp(at), id}
 }
 
 // SelectFollowing 接在这一起后面另开的那一起（按前一起反查；不止一起时取最早开始的）
@@ -233,10 +256,11 @@ func (d *aIOpsIncidentDialect) ScanLink(rows *sql.Rows) (*database.AIOpsIncident
 func (d *aIOpsIncidentDialect) ScanIncident(rows *sql.Rows) (*database.AIOpsIncident, error) {
 	inc := &database.AIOpsIncident{}
 	var startedAt, createdAt string
-	var escalatedAt, resolvedAt, rootCause, summary sql.NullString
+	var escalatedAt, resolvedAt, rootCause, summary, expectedUntil, expectedOverdueAt sql.NullString
 	err := rows.Scan(&inc.ID, &inc.ClusterID, &inc.State, &inc.Severity, &inc.Subject, &rootCause, &inc.PeakRisk,
 		&startedAt, &escalatedAt, &resolvedAt, &inc.CloseReason, &inc.DurationS, &inc.Recurrence, &summary, &createdAt,
-		&inc.Source, &inc.ConditionID, &inc.DetectorKey, &inc.DetectorTarget, &inc.PreviousIncidentID, &inc.CoGroupID, &inc.CoGroupRule)
+		&inc.Source, &inc.ConditionID, &inc.DetectorKey, &inc.DetectorTarget, &inc.PreviousIncidentID, &inc.CoGroupID, &inc.CoGroupRule,
+		&inc.ExpectedKind, &inc.ExpectedRef, &inc.ExpectedLabel, &expectedUntil, &expectedOverdueAt)
 	if err != nil {
 		return nil, err
 	}
@@ -250,6 +274,14 @@ func (d *aIOpsIncidentDialect) ScanIncident(rows *sql.Rows) (*database.AIOpsInci
 	if resolvedAt.Valid {
 		t, _ := time.Parse(time.RFC3339, resolvedAt.String)
 		inc.ResolvedAt = &t
+	}
+	if expectedUntil.Valid {
+		t := parseStamp(expectedUntil.String)
+		inc.ExpectedUntil = &t
+	}
+	if expectedOverdueAt.Valid {
+		t := parseStamp(expectedOverdueAt.String)
+		inc.ExpectedOverdueAt = &t
 	}
 	// 时长是「异常持续了多久」：仍在异常中的事件按当前时刻动态算；
 	// 恢复观察中的事件用进入观察期时记下的值（观察期不算异常时长）

@@ -148,9 +148,16 @@ var k8sKinds = map[string]string{TypeDeployment: "Deployment", TypeStatefulSet: 
 // ObjectKey 主体是 Deployment / StatefulSet / DaemonSet 时它的完整身份「K8s 命名空间/类型/名字」（与 serviceresolve.ServiceTarget.ObjectKey
 // 同一格式，用来按服务名对应规则认出主体是哪个服务的）；不是时为空串
 func ObjectKey(subjectKey string) string {
-	ns, kind, name := aiops.SplitEntityKey(subjectKey)
-	if k, ok := k8sKinds[kind]; ok {
-		return cluster.ObjectKey(ns, k, name)
+	kind, ns, name := WorkloadOf(subjectKey)
+	return cluster.ObjectKey(ns, kind, name)
+}
+
+// WorkloadOf 主体是 Deployment / StatefulSet / DaemonSet 时它的 K8s 类型、命名空间与名字；不是时为空
+func WorkloadOf(subjectKey string) (kind, namespace, name string) {
+	ns, typ, n := aiops.SplitEntityKey(subjectKey)
+	k, ok := k8sKinds[typ]
+	if !ok {
+		return "", "", ""
 	}
-	return ""
+	return k, ns, n
 }

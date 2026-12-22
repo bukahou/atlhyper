@@ -4598,6 +4598,8 @@ export interface components {
             conditionName: string;
             /** @description 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给（conditionName 为空串，不是条件已删除） */
             conditionHidden?: boolean;
+            /** @description 计划内的中断（事先就知道会断的：策略只能停旧起新的发布……）；不是计划内开的为 null */
+            expected: components["schemas"]["IncidentExpected"] | null;
             /** @description source = detector 时：开立它的那项自带检测与域名；其余为 null */
             detector: components["schemas"]["IncidentDetector"] | null;
             /**
@@ -4664,7 +4666,39 @@ export interface components {
             /** @description 这一种是按旧分法记的、分法变了以后没再出现（按它查次数与样例会查不到） */
             regrouped: boolean;
         };
+        IncidentExpected: {
+            /**
+             * @description rollout = 发布时注定的中断；window = 维护时段
+             * @enum {string}
+             */
+            kind: "rollout" | "window";
+            /** @description rollout：正在发布的工作负载名（几个时用逗号隔开）；window：时段名 */
+            label: string;
+            /**
+             * Format: date-time
+             * @description 到这一刻还没恢复就转成正常故障
+             */
+            until: string;
+            /**
+             * Format: date-time
+             * @description 转成正常故障的时刻；null = 没转过，仍按计划内（不通知、不自动调查、不算进统计）
+             */
+            overdueAt: string | null;
+        };
+        ExpectedOverdueDetail: {
+            /** @enum {string} */
+            kind: "rollout" | "window";
+            label: string;
+            /**
+             * @description rollout_failed = 发布失败；still_down = 发布已完成 2 分钟还断着；deadline = 超过发布的期限还没完成；not_covered = 恢复之后又断了一次，这一次不在计划内；other_signal = 同一个对象又出了别的问题；cannot_tell = 到点了，读不到数据、确认不了有没有恢复；window_ended = 维护时段结束时还断着
+             * @enum {string}
+             */
+            reason: "rollout_failed" | "still_down" | "deadline" | "not_covered" | "other_signal" | "cannot_tell" | "window_ended";
+        };
+        /** @description 各筛选的个数；计划内的中断只数在 expected 里，其余各项都不含它们（转成正常故障的不算计划内） */
         AIOpsIncidentCounts: {
+            /** @description 计划内的中断有几起 */
+            expected: number;
             all: number;
             active: number;
             resolved: number;
@@ -4827,6 +4861,8 @@ export interface components {
             conditionName: string;
             /** @description 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给 */
             conditionHidden?: boolean;
+            /** @description 计划内的中断（事先就知道会断的：策略只能停旧起新的发布……）；不是计划内开的为 null */
+            expected: components["schemas"]["IncidentExpected"] | null;
             detector: components["schemas"]["IncidentDetector"] | null;
             /** @enum {string} */
             postmortemStatus: "" | "none" | "draft" | "confirmed" | "skipped";
@@ -5059,7 +5095,7 @@ export interface components {
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "severity_capped" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed";
+            kind: "created" | "escalated" | "severity_raised" | "severity_capped" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed" | "expected_overdue";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -5082,6 +5118,8 @@ export interface components {
             plan?: components["schemas"]["AIOpsIncidentTimelinePlan"];
             /** @description investigation_skipped：没有（重新）自动调查的原因（距上次太近、次数够了、归成一组、额度用完）与相关的时刻 */
             skip?: components["schemas"]["InvestigationSkip"];
+            /** @description expected_overdue：计划内的中断转成正常故障——原来算哪一种计划内、为什么转 */
+            expected?: components["schemas"]["ExpectedOverdueDetail"];
             /** @description followed_by：恢复后稳定够久又出问题，另开了一起，这一起到此结束（关闭原因为已恢复） */
             followedBy?: components["schemas"]["FollowedByDetail"];
             /** @description investigation_failed：调查没产出结论就结束了（每次一条）；人点的谁点的在 actor、那一次的补充说明在 note（没有看操作人权限时不给） */
@@ -5207,10 +5245,10 @@ export interface components {
         };
         InvestigationSkip: {
             /**
-             * @description quick_recovery = 自动深度分析从开立起先等了 waitSeconds，到时风险已回落、累计异常 activeSeconds 不到 limitSeconds（很快自己恢复，与复盘同一个口径），没有自动做深度分析（摘要照常；可手动深入调查）；weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
+             * @description expected = 这一起是计划内的中断，不自动调查，转成正常故障后照平时的规则（可手动调查）；quick_recovery = 自动深度分析从开立起先等了 waitSeconds，到时风险已回落、累计异常 activeSeconds 不到 limitSeconds（很快自己恢复，与复盘同一个口径），没有自动做深度分析（摘要照常；可手动深入调查）；weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
              * @enum {string}
              */
-            reason: "interval" | "daily_cap" | "grouped" | "budget" | "test_tool" | "same_trigger" | "linked" | "weak_signal" | "quick_recovery";
+            reason: "interval" | "daily_cap" | "grouped" | "budget" | "test_tool" | "same_trigger" | "linked" | "weak_signal" | "quick_recovery" | "expected";
             /** @description 上次自动调查的时刻（UTC 的 RFC 3339） */
             lastAt: string;
             /** @description 24 小时内已自动调查几次 */
@@ -6394,10 +6432,10 @@ export interface components {
         };
         PostmortemAutoSkip: {
             /**
-             * @description short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草；cogroup_representative = 同一组已有代表的复盘：这一起是组员（不是代表，见 Postmortem.groupedWith），进入恢复观察时不自动起草（同一次发布里比代表更重的组员不标）
+             * @description expected = 计划内的中断，按计划恢复了，不需要复盘；short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草；cogroup_representative = 同一组已有代表的复盘：这一起是组员（不是代表，见 Postmortem.groupedWith），进入恢复观察时不自动起草（同一次发布里比代表更重的组员不标）
              * @enum {string}
              */
-            reason: "short_self_recovered" | "cogroup_representative";
+            reason: "short_self_recovered" | "cogroup_representative" | "expected";
             /** @description reason = short_self_recovered：累计异常不到多少秒算很快（业务参数，后端给）；其余原因为 0（没有门槛） */
             limitSeconds: number;
         };
@@ -8990,6 +9028,8 @@ export interface components {
             last7d: number;
             /** @description 其中严重度在 severeFrom 及以上的（daily 的 critical 同一口径） */
             last7dSevere: number;
+            /** @description 最近 7 天开始、按计划内的中断算的几起；不在 last7d、active、恢复时长与 recurring 里 */
+            expectedLast7d: number;
             /** @enum {string} */
             severeFrom: "critical" | "high" | "medium" | "low";
             /** @description 最近 7 天开始、已经恢复的事件（已关闭 + 恢复观察中；失联关闭的不算）从首次异常到最终风险回落（复发过的含几段之间已恢复的时间）的平均秒数；没有已恢复的为 null。口径见 mttr */
@@ -16448,6 +16488,8 @@ export interface operations {
                 owner?: "none";
                 /** @description pending = 已恢复、复盘没完成 */
                 postmortem?: "pending";
+                /** @description 计划内的中断（exclude 不列、only 只列、all 与不给都列；转成正常故障的不算计划内） */
+                expected?: "exclude" | "only" | "all";
                 from?: string;
                 to?: string;
                 limit?: number;
@@ -16469,6 +16511,8 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["AIOpsIncident"][];
                         total: number;
+                        /** @description 同样的筛选条件下（不看 expected 与分页）计划内的中断有几起 */
+                        expectedCount: number;
                         counts: components["schemas"]["AIOpsIncidentCounts"];
                     };
                 };

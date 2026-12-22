@@ -27,29 +27,36 @@ func (q *AIOpsQuery) GetIncidentsOverviewExcluding(ctx context.Context, clusterI
 	if q.aiopsEngine == nil {
 		return nil, nil
 	}
-	// 最近 7 天按看的人的日历切：今天和往前 6 天。都按归并视图数：归并过的算在源头下、不单独算
+	// 最近 7 天按看的人的日历切：今天和往前 6 天。都按归并视图数：归并过的算在源头下、不单独算。
+	// 计划内的中断都不算（转成正常故障的才算），另给一个起数
 	today := time.Date(now.In(loc).Year(), now.In(loc).Month(), now.In(loc).Day(), 0, 0, 0, 0, loc)
 	weekStart := today.AddDate(0, 0, -6)
-	thisWeek, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart, Grouped: true, ExcludeSubjectNamespaces: exclude})
+	thisWeek, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart, Grouped: true, Expected: aiops.ExpectedExclude, ExcludeSubjectNamespaces: exclude})
 	if err != nil {
 		return nil, err
 	}
-	prevWeek, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart.AddDate(0, 0, -7), To: weekStart, Grouped: true, ExcludeSubjectNamespaces: exclude})
+	prevWeek, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart.AddDate(0, 0, -7), To: weekStart, Grouped: true, Expected: aiops.ExpectedExclude, ExcludeSubjectNamespaces: exclude})
 	if err != nil {
 		return nil, err
 	}
 	// 进行中的另查、不限开始时间：开始超过 7 天还没结束的也是进行中
-	active, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive, Grouped: true, ExcludeSubjectNamespaces: exclude})
+	active, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive, Grouped: true, Expected: aiops.ExpectedExclude, ExcludeSubjectNamespaces: exclude})
 	if err != nil {
 		return nil, err
 	}
 	// 「最后一起结束的时刻」不按归并视图：并进源头的事件可能比源头结束得晚
-	ended, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart.AddDate(0, 0, -7), Phase: aiops.PhaseResolved, ExcludeSubjectNamespaces: exclude})
+	ended, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart.AddDate(0, 0, -7), Phase: aiops.PhaseResolved, Expected: aiops.ExpectedExclude, ExcludeSubjectNamespaces: exclude})
+	if err != nil {
+		return nil, err
+	}
+	_, planned, err := q.aiopsEngine.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart, Grouped: true, Expected: aiops.ExpectedOnly, ExcludeSubjectNamespaces: exclude, Limit: 1})
 	if err != nil {
 		return nil, err
 	}
 	stats := q.aiopsEngine.GetIncidentStats(ctx, clusterID, now.AddDate(0, 0, -30))
-	return incidentsOverview(thisWeek, prevWeek, active, ended, stats, weekStart, loc), nil
+	out := incidentsOverview(thisWeek, prevWeek, active, ended, stats, weekStart, loc)
+	out.ExpectedLast7d = planned
+	return out, nil
 }
 
 // allIncidents 按页取完（事件页的汇总要全量计数，不能只数第一页）

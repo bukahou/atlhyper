@@ -177,6 +177,7 @@ func (s *Store) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) 
 		ExcludeLinked: opts.Grouped,
 		Phase:         opts.Phase,
 		Unowned:       opts.Unowned,
+		Expected:      opts.Expected,
 
 		PostmortemPending:            opts.PostmortemPending,
 		PostmortemPendingStatuses:    opts.PostmortemPendingStatuses,
@@ -234,7 +235,20 @@ func toAIOpsIncident(inc *database.AIOpsIncident) aiops.Incident {
 		ConditionID:      inc.ConditionID,
 		Detector:         detectorOf(inc),
 		RiskBasis:        aiops.RiskBasisOf(inc.Source),
+		Expected:         expectedOf(inc),
 	}
+}
+
+// expectedOf 计划内开的事件；不是为 nil
+func expectedOf(inc *database.AIOpsIncident) *aiops.IncidentExpected {
+	if inc.ExpectedKind == "" {
+		return nil
+	}
+	out := &aiops.IncidentExpected{Kind: inc.ExpectedKind, Label: inc.ExpectedLabel, Ref: inc.ExpectedRef, OverdueAt: inc.ExpectedOverdueAt}
+	if inc.ExpectedUntil != nil {
+		out.Until = *inc.ExpectedUntil
+	}
+	return out
 }
 
 // detectorOf 自带检测开立的事件：哪一项、哪个域名；其余来源为 nil

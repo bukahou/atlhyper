@@ -1,13 +1,6 @@
 package baseline
 
-import (
-	"strconv"
-
-	"AtlHyper/model_v3/cluster"
-)
-
-// statefulSetRevisionLabel StatefulSet 控制器给 Pod 打的版本标签（与状态里的 currentRevision / updateRevision 同一套取值）
-const statefulSetRevisionLabel = "controller-revision-hash"
+import "AtlHyper/model_v3/cluster"
 
 // replacedPods 滚动更新中正在被换掉的 Pod（键「命名空间/名字」）：它们「没就绪」「没在运行」是滚动本身造成的，不算异常。
 // 新旧都按控制器写下的版本认（⛔ 不看名字、不看文字）：
@@ -23,37 +16,21 @@ func replacedPods(snap *cluster.ClusterSnapshot) map[string]bool {
 	if snap == nil {
 		return out
 	}
-	// Deployment 名下各 ReplicaSet 的版本号，与每个 Deployment 的最新版本号
-	type rsRef struct {
-		deployment string
-		revision   int
-	}
-	rsOf := map[string]rsRef{}
-	newest := map[string]int{}
+	// Deployment 名下各 ReplicaSet → 是不是旧版本（版本号比最新的那个小）
+	newest := snap.NewestReplicaSets()
+	old := map[string]bool{}
 	for i := range snap.ReplicaSets {
 		rs := &snap.ReplicaSets[i]
-		if rs.OwnerKind != "Deployment" {
-			continue
-		}
-		rev, err := strconv.Atoi(rs.Revision)
-		if err != nil {
-			continue
-		}
-		deployment := rs.Namespace + "/" + rs.OwnerName
-		rsOf[rs.Namespace+"/"+rs.Name] = rsRef{deployment: deployment, revision: rev}
-		if rev > newest[deployment] {
-			newest[deployment] = rev
+		if _, ok := rs.RevisionNumber(); ok && newest[rs.Namespace+"/"+rs.OwnerName].Name != rs.Name {
+			old[rs.Namespace+"/"+rs.Name] = true
 		}
 	}
 	// 滚动中的 StatefulSet → 新版本号
 	updating := map[string]string{}
 	for i := range snap.StatefulSets {
 		s := &snap.StatefulSets[i]
-		if s.Spec.UpdateStrategy != nil && s.Spec.UpdateStrategy.Type == "OnDelete" {
-			continue
-		}
-		if st := s.Status; st.UpdateRevision != "" && st.CurrentRevision != "" && st.CurrentRevision != st.UpdateRevision {
-			updating[s.Summary.Namespace+"/"+s.Summary.Name] = st.UpdateRevision
+		if to := s.RollingTo(); to != "" {
+			updating[s.Summary.Namespace+"/"+s.Summary.Name] = to
 		}
 	}
 	for i := range snap.Pods {
@@ -62,11 +39,11 @@ func replacedPods(snap *cluster.ClusterSnapshot) map[string]bool {
 		owner := p.Summary.Namespace + "/" + p.Summary.OwnerName
 		switch p.Summary.OwnerKind {
 		case "ReplicaSet":
-			if ref, ok := rsOf[owner]; ok && ref.revision < newest[ref.deployment] {
+			if old[owner] {
 				out[key] = true
 			}
 		case "StatefulSet":
-			if rev, ok := updating[owner]; ok && p.Labels[statefulSetRevisionLabel] != "" && p.Labels[statefulSetRevisionLabel] != rev {
+			if rev, ok := updating[owner]; ok && p.Labels[cluster.StatefulSetRevisionLabel] != "" && p.Labels[cluster.StatefulSetRevisionLabel] != rev {
 				out[key] = true
 			}
 		}

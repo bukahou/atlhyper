@@ -108,6 +108,14 @@ func (m *mockAIOpsEngine) GetIncidents(ctx context.Context, opts aiops.IncidentQ
 	return nil, 0, nil
 }
 func (m *mockAIOpsEngine) OpenIncidents(context.Context) ([]*aiops.Incident, error) { return nil, nil }
+func (m *mockAIOpsEngine) ExpectInterruption(context.Context, aiops.InterruptionQuery) (*aiops.ExpectedInterruption, error) {
+	return nil, nil
+}
+func (m *mockAIOpsEngine) ReviewInterruption(context.Context, string, aiops.InterruptionQuery) aiops.InterruptionReview {
+	return aiops.InterruptionReview{}
+}
+func (m *mockAIOpsEngine) NoteOtherSignal(string)            {}
+func (m *mockAIOpsEngine) ExpectedState(string) (bool, bool) { return false, false }
 func (m *mockAIOpsEngine) GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail {
 	return nil
 }

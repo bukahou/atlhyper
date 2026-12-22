@@ -144,6 +144,7 @@ func statusOf(t probe.Target, latest *probe.HostLatest, now time.Time) model.Pro
 	}
 	st.LastFailureAt = lastFailureAt(latest, t.Expect)
 	st.RecoveredAt = recoveredAt(latest, t.Expect)
+	st.FailingSince = failingSince(latest, t.Expect)
 	if it.Cert != nil {
 		st.CertKnown, st.CertExpiring, st.CertDaysLeft, st.CertNotAfter = true, it.Cert.Expiring, it.Cert.DaysLeft, it.Cert.NotAfter
 	}
@@ -166,6 +167,23 @@ func lastFailureAt(latest *probe.HostLatest, expect string) time.Time {
 		return at
 	}
 	return time.Time{}
+}
+
+// failingSince 现在这一段连续失败里最早那次的时刻：只有它前面还有一次打得开时才知道从哪开始；
+// 最近一次打得开、最近几次全都没打开（更早的滚出去了）、时刻读不出时为零
+func failingSince(latest *probe.HostLatest, expect string) time.Time {
+	if latest == nil {
+		return time.Time{}
+	}
+	n := consecutiveFailures(latest.Attempts, expect)
+	if n == 0 || n == len(latest.Attempts) {
+		return time.Time{}
+	}
+	at, err := time.Parse(time.RFC3339, latest.Attempts[n-1].At)
+	if err != nil {
+		return time.Time{}
+	}
+	return at
 }
 
 // recoveredAt 最近几次里最近一次没打开之后第一次打得开的那次（新 → 旧，取第一个没打开的前一个）；

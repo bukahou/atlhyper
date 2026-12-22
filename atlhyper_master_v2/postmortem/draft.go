@@ -33,7 +33,7 @@ func (s *Service) Draft(ctx context.Context, incidentID string, by toolbase.Acto
 // OnIncidentTransition 引擎的订阅回调（不阻塞）：升级过的事件进入恢复观察时，
 // 补一行复盘记录；默认要复盘、还没有稿、档位在 1 以上时自动起草
 func (s *Service) OnIncidentTransition(t aiops.IncidentTransition) {
-	if t.Kind != aiops.TransitionRecoveryStarted || !t.ReachedIncident {
+	if t.Kind != aiops.TransitionRecoveryStarted || (!t.ReachedIncident && t.Expected == nil) {
 		return
 	}
 	s.wg.Add(1)
@@ -53,6 +53,10 @@ func (s *Service) onRecovered(t aiops.IncidentTransition) {
 		return
 	}
 	if row.Status != model.PostmortemNone {
+		return
+	}
+	if t.Expected != nil {
+		s.markAutoSkipped(ctx, row, model.PostmortemSkipExpected)
 		return
 	}
 	if incident.QuickSelfRecovered(d, t.SubjectGone) {

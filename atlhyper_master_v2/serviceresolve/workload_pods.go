@@ -1,6 +1,8 @@
 package serviceresolve
 
 import (
+	"slices"
+
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
@@ -168,3 +170,48 @@ func (s Resolver) GatewayWorkload(namespace, name string) (kind, workload, why s
 	}
 	return "", "", why
 }
+
+// WorkloadRef 快照里的一个工作负载（Deployment / StatefulSet / DaemonSet）
+type WorkloadRef struct{ Kind, Namespace, Name string }
+
+// WorkloadsBehind K8s Service 后面的工作负载：同命名空间、模板标签满足选择器、期望副本数不为 0 的，加上选中的 Pod 所属的。
+// 按模板认、不只按 Pod 认：停旧起新的发布中途一个 Pod 都没有，这时照样要认得出后面是谁
+// （Agent 只报 Deployment 的模板标签，另两类靠 Pod 认：它们换 Pod 时旧的删完马上建新的）。没有这个 Service、没有选择器时为空
+func (s Resolver) WorkloadsBehind(namespace, service string) []WorkloadRef {
+	var selector map[string]string
+	for i := range s.Services {
+		if svc := &s.Services[i]; svc.Summary.Namespace == namespace && svc.Summary.Name == service {
+			selector = svc.Selector
+		}
+	}
+	if len(selector) == 0 {
+		return nil
+	}
+	var out []WorkloadRef
+	add := func(kind, name string) {
+		if ref := (WorkloadRef{kind, namespace, name}); name != "" && !slices.Contains(out, ref) {
+			out = append(out, ref)
+		}
+	}
+	for i := range s.Deployments {
+		if d := &s.Deployments[i]; d.Summary.Namespace == namespace && !isZero(d.Spec.Replicas) && SelectorMatches(selector, d.Template.Labels) {
+			add("Deployment", d.Summary.Name)
+		}
+	}
+	for i := range s.StatefulSets {
+		if st := &s.StatefulSets[i]; st.Summary.Namespace == namespace && !isZero(st.Spec.Replicas) && SelectorMatches(selector, st.Template.Labels) {
+			add("StatefulSet", st.Summary.Name)
+		}
+	}
+	for i := range s.DaemonSets {
+		if d := &s.DaemonSets[i]; d.Summary.Namespace == namespace && d.Status.DesiredNumberScheduled > 0 && SelectorMatches(selector, d.Template.Labels) {
+			add("DaemonSet", d.Summary.Name)
+		}
+	}
+	for _, p := range s.PodsSelectedBy(namespace, selector) {
+		add(s.podWorkload(p))
+	}
+	return out
+}
+
+func isZero(replicas *int32) bool { return replicas != nil && *replicas == 0 }

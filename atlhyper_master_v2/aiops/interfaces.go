@@ -36,6 +36,8 @@ type Engine interface {
 	GetIncidents(ctx context.Context, opts IncidentQueryOpts) ([]*Incident, int, error)
 	// OpenIncidents 没关闭的事件（警告 / 事件中 / 恢复观察中），按最近活动倒序；读库失败返回 error（不当成「没有」）
 	OpenIncidents(ctx context.Context) ([]*Incident, error)
+	// ExpectedInterruptions 计划内的中断：告警条件与自带检测开事件前问、每轮复查
+	ExpectedInterruptions
 
 	// GetIncidentDetail 获取事件详情
 	GetIncidentDetail(ctx context.Context, incidentID string) *IncidentDetail

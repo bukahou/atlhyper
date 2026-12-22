@@ -54,7 +54,7 @@ func (q *AIOpsQuery) GetAIOpsIncidentCounts(ctx context.Context, clusterID strin
 	if q.aiopsEngine == nil {
 		return out, nil
 	}
-	base := aiops.IncidentQueryOpts{ClusterID: clusterID, Grouped: grouped, Limit: 1}
+	base := aiops.IncidentQueryOpts{ClusterID: clusterID, Grouped: grouped, Limit: 1, Expected: aiops.ExpectedExclude}
 	for _, c := range []struct {
 		dst *int
 		set func(*aiops.IncidentQueryOpts)
@@ -64,6 +64,7 @@ func (q *AIOpsQuery) GetAIOpsIncidentCounts(ctx context.Context, clusterID strin
 		{&out.Resolved, func(o *aiops.IncidentQueryOpts) { o.Phase = aiops.PhaseResolved }},
 		{&out.Unowned, func(o *aiops.IncidentQueryOpts) { o.Unowned = true }},
 		{&out.PostmortemPending, func(o *aiops.IncidentQueryOpts) { o.PostmortemPending = true }},
+		{&out.Expected, func(o *aiops.IncidentQueryOpts) { o.Expected = aiops.ExpectedOnly }},
 	} {
 		opts := base
 		c.set(&opts)

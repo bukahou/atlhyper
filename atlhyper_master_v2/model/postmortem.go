@@ -34,6 +34,8 @@ const (
 	PostmortemSkipShortSelfRecovered = "short_self_recovered"
 	// PostmortemSkipCoGroupRepresentative 同一组已有代表的复盘：这一起是组员（不是代表），复盘在代表那一起
 	PostmortemSkipCoGroupRepresentative = "cogroup_representative"
+	// PostmortemSkipExpected 计划内的中断，按计划恢复了
+	PostmortemSkipExpected = "expected"
 )
 
 // PostmortemAutoSkip AtlHyper 自己把复盘标成「不需要」：原因码与这个原因按的门槛（秒；没有门槛的原因为 0）

@@ -26,8 +26,8 @@ func rolloutSnapshot() *cluster.ClusterSnapshot {
 		Pods: []cluster.Pod{
 			notReady("shop", "api-old-x", "Failed", "ReplicaSet", "api-old", nil),
 			notReady("shop", "api-new-y", "Running", "ReplicaSet", "api-new", nil),
-			notReady("data", "db-0", "Running", "StatefulSet", "db", map[string]string{statefulSetRevisionLabel: "db-b"}),
-			notReady("data", "db-1", "Running", "StatefulSet", "db", map[string]string{statefulSetRevisionLabel: "db-a"}),
+			notReady("data", "db-0", "Running", "StatefulSet", "db", map[string]string{cluster.StatefulSetRevisionLabel: "db-b"}),
+			notReady("data", "db-1", "Running", "StatefulSet", "db", map[string]string{cluster.StatefulSetRevisionLabel: "db-a"}),
 		},
 	}
 }

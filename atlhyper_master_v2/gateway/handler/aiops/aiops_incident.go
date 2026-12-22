@@ -71,6 +71,16 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// expected=exclude 不列计划内的中断、only 只列、all 与不给都列；转成正常故障的不算计划内
+	switch expected := q.Get("expected"); expected {
+	case "", "all":
+	case aiops.ExpectedExclude, aiops.ExpectedOnly:
+		opts.Expected = expected
+	default:
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "expected 只能是 exclude、only 或 all")
+		return
+	}
+
 	if from := q.Get("from"); from != "" {
 		if t, err := time.Parse(time.RFC3339, from); err == nil {
 			opts.From = t
@@ -101,6 +111,13 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusInternalServerError, "读取事件失败")
 		return
 	}
+	planned := opts // 同样的筛选条件下计划内的有几起（列表收起时那一行「计划内 N 起」）
+	planned.Expected, planned.Limit, planned.Offset = aiops.ExpectedOnly, 1, 0
+	_, expectedCount, err := h.svc.GetAIOpsIncidents(r.Context(), planned)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "统计计划内的中断失败")
+		return
+	}
 	counts, err := h.svc.GetAIOpsIncidentCounts(r.Context(), opts.ClusterID, opts.Grouped)
 	if err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "统计事件个数失败")
@@ -108,10 +125,11 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	handler.WriteJSON(w, http.StatusOK, map[string]any{
-		"message": "获取成功",
-		"data":    withoutOperatorsUnless(r, ScaleIncidents(incidents)),
-		"total":   total,
-		"counts":  counts,
+		"message":       "获取成功",
+		"data":          withoutOperatorsUnless(r, ScaleIncidents(incidents)),
+		"total":         total,
+		"counts":        counts,
+		"expectedCount": expectedCount,
 	})
 }
 

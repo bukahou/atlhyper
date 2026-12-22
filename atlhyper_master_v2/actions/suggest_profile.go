@@ -88,7 +88,11 @@ func NewProfileSuggester(planner profileProposer, deps ProfileSuggestDeps) *Prof
 
 // OnTransition 引擎的订阅回调：升级为事件中、复发时入队，别的不管
 func (s *ProfileSuggester) OnTransition(t aiops.IncidentTransition) {
-	if t.Kind != aiops.TransitionEscalated && t.Kind != aiops.TransitionRecurred {
+	if t.Expected != nil {
+		return // 计划内的中断不提方案
+	}
+	overdue := t.Kind == aiops.TransitionExpectedOverdue && t.ToState == aiops.StateIncident // 转成正常故障：补上升级那一次
+	if t.Kind != aiops.TransitionEscalated && t.Kind != aiops.TransitionRecurred && !overdue {
 		return
 	}
 	t.Members = append([]string(nil), t.Members...) // 成员切片可能被引擎复用

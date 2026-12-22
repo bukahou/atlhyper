@@ -108,6 +108,20 @@ func (r *aiopsIncidentRepo) queryIncidents(ctx context.Context, query string, ar
 	return out, rows.Err()
 }
 
+// SetExpected 改一起计划内的中断的来源编号、名字与截止时刻
+func (r *aiopsIncidentRepo) SetExpected(ctx context.Context, id, ref, label string, until time.Time) error {
+	query, args := r.dialect.SetExpected(id, ref, label, until)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
+// MarkExpectedOverdue 计划内的中断转成正常故障
+func (r *aiopsIncidentRepo) MarkExpectedOverdue(ctx context.Context, id string, at time.Time) error {
+	query, args := r.dialect.MarkExpectedOverdue(id, at)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
 // UpdateState 更新事件状态（不动严重度）
 func (r *aiopsIncidentRepo) UpdateState(ctx context.Context, id, state string) error {
 	query, args := r.dialect.UpdateState(id, state)
@@ -414,6 +428,12 @@ func (r *aiopsIncidentRepo) ListImpactChecks(ctx context.Context, incidentID str
 	return sources, rows.Err()
 }
 
+// isExpected 现在按计划内算的：标了计划内、还没转成正常故障
+const isExpected = `(expected_kind != '' AND expected_overdue_at IS NULL)`
+
+// notExpected 接在统计的条件后面：计划内的中断不算进去，转成正常故障后才算
+const notExpected = ` AND NOT ` + isExpected
+
 // GetIncidentStats 获取事件统计信息
 func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID string, since time.Time) (*database.AIOpsIncidentStatsRaw, error) {
 	sinceStr := database.Stamp(since)
@@ -421,7 +441,7 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 	// 总事件数
 	var totalIncidents int
 	err := r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ?`,
+		`SELECT COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ?`+notExpected,
 		clusterID, sinceStr).Scan(&totalIncidents)
 	if err != nil {
 		return nil, fmt.Errorf("统计总事件数失败: %w", err)
@@ -430,7 +450,7 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 	// 活跃事件数：仍在异常中的（警告 / 事件中）。恢复观察中的事件问题已经消失，不算活跃
 	var activeIncidents int
 	err = r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND state IN ('warning', 'incident')`,
+		`SELECT COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND state IN ('warning', 'incident')`+notExpected,
 		clusterID, sinceStr).Scan(&activeIncidents)
 	if err != nil {
 		return nil, fmt.Errorf("统计活跃事件数失败: %w", err)
@@ -439,7 +459,7 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 	// 平均修复时间（MTTR），仅计算已解决的事件；失联关闭的（close_reason = stale，与 aiops.ClosedLost 同一判断）不算恢复
 	var mttr sql.NullFloat64
 	err = r.db.QueryRowContext(ctx,
-		`SELECT AVG(duration_s) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND state = 'stable' AND duration_s > 0 AND close_reason != 'stale'`,
+		`SELECT AVG(duration_s) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND state = 'stable' AND duration_s > 0 AND close_reason != 'stale'`+notExpected,
 		clusterID, sinceStr).Scan(&mttr)
 	if err != nil {
 		return nil, fmt.Errorf("统计 MTTR 失败: %w", err)
@@ -448,7 +468,7 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 	// 复发事件数
 	var recurringCount int
 	err = r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND recurrence > 0`,
+		`SELECT COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND recurrence > 0`+notExpected,
 		clusterID, sinceStr).Scan(&recurringCount)
 	if err != nil {
 		return nil, fmt.Errorf("统计复发事件数失败: %w", err)
@@ -457,7 +477,7 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 	// 按严重程度分组统计
 	bySeverity := make(map[string]int)
 	sevRows, err := r.db.QueryContext(ctx,
-		`SELECT severity, COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? GROUP BY severity`,
+		`SELECT severity, COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ?`+notExpected+` GROUP BY severity`,
 		clusterID, sinceStr)
 	if err != nil {
 		return nil, fmt.Errorf("按严重程度统计失败: %w", err)
@@ -478,7 +498,7 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 	// 按状态分组统计
 	byState := make(map[string]int)
 	stateRows, err := r.db.QueryContext(ctx,
-		`SELECT state, COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? GROUP BY state`,
+		`SELECT state, COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ?`+notExpected+` GROUP BY state`,
 		clusterID, sinceStr)
 	if err != nil {
 		return nil, fmt.Errorf("按状态统计失败: %w", err)
@@ -517,7 +537,7 @@ func (r *aiopsIncidentRepo) TopRootCauses(ctx context.Context, clusterID string,
 	sinceStr := database.Stamp(since)
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT subject, COUNT(*) as cnt FROM aiops_incidents
-		WHERE cluster_id = ? AND started_at >= ? AND subject != ''
+		WHERE cluster_id = ? AND started_at >= ? AND subject != ''`+notExpected+`
 		GROUP BY subject ORDER BY cnt DESC LIMIT ?`,
 		clusterID, sinceStr, limit)
 	if err != nil {
@@ -625,6 +645,12 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 	}
 	if opts.Unowned {
 		conditions = append(conditions, activeStates, "id NOT IN (SELECT incident_id FROM incident_owners)")
+	}
+	switch opts.Expected {
+	case database.ExpectedExclude:
+		conditions = append(conditions, "NOT "+isExpected)
+	case database.ExpectedOnly:
+		conditions = append(conditions, isExpected)
 	}
 	if opts.Open {
 		conditions = append(conditions, "state != 'stable'", "resolved_at IS NULL")

@@ -61,7 +61,14 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 			return fmt.Sprintf("恢复后稳定了 %s 又出问题（超过 %s 算新的一起），另开了一起事件 %s，这一起到此结束",
 				formatDuration(f.StableSeconds), formatDuration(int64(f.RecurWithinSeconds)), f.NextIncidentID)
 		}
+	case aiops.TimelineItemExpectedOverdue:
+		if x := it.Expected; x != nil {
+			return aiops.ExpectedOverdueText(*x)
+		}
 	case aiops.TimelineItemInvestigationSkipped:
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipExpected {
+			return "这一起是计划内的中断，没有自动调查；到点没恢复转成正常故障后照常自动调查"
+		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipGrouped {
 			return groupedSkipText(it.Skip)
 		}

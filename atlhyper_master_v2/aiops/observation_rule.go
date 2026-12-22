@@ -12,10 +12,16 @@ const (
 	ObservationEscalated = 48 * time.Hour
 	// ObservationNeverEscalated 风险状态机开的、只到过警告的事件
 	ObservationNeverEscalated = 6 * time.Hour
+	// ObservationExpected 计划内的中断：不另外观察，确认恢复（回到线内的保持期满）就关闭
+	ObservationExpected = 0
 )
 
-// ObservationPeriodOf 这起事件的恢复观察期（与推进事件时同一条规则；升级到过「事件中」与 RecurRuleOf 同一个口径）
-func ObservationPeriodOf(source string, reachedIncident bool) time.Duration {
+// ObservationPeriodOf 这起事件的恢复观察期（与推进事件时同一条规则；升级到过「事件中」与 RecurRuleOf 同一个口径）；
+// expected = 现在按计划内的中断算
+func ObservationPeriodOf(source string, reachedIncident, expected bool) time.Duration {
+	if expected {
+		return ObservationExpected
+	}
 	if source == database.IncidentSourceDetected && !reachedIncident {
 		return ObservationNeverEscalated
 	}
@@ -37,7 +43,7 @@ func ObservationOf(inc Incident, recoveredAt time.Time, known bool) *IncidentObs
 	if inc.State != StateRecovery {
 		return nil
 	}
-	period := ObservationPeriodOf(inc.Source, inc.EscalatedAt != nil)
+	period := ObservationPeriodOf(inc.Source, inc.EscalatedAt != nil, inc.IsExpected())
 	out := &IncidentObservation{PeriodSeconds: int64(period / time.Second)}
 	if known {
 		since := recoveredAt.UTC()

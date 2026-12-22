@@ -191,9 +191,12 @@ func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 	if e.bgTrigger == nil {
 		return
 	}
+	if transition.Expected != nil && transition.Kind != aiops.TransitionCreated {
+		return // 计划内的中断不自动调查；开立那次交一次，好在时间线记一条
+	}
 	var trigger string
 	switch transition.Kind {
-	case aiops.TransitionCreated:
+	case aiops.TransitionCreated, aiops.TransitionExpectedOverdue: // 转成正常故障 = 从这时起当新开的一起
 		trigger = TriggerIncidentCreated
 	case aiops.TransitionEscalated:
 		trigger = TriggerStateEscalated
@@ -206,7 +209,7 @@ func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 		return
 	}
 	e.bgTrigger.submitTransition(triggerEvent{IncidentID: transition.IncidentID, Severity: transition.Severity, Trigger: trigger, Recurrence: transition.Recurrence,
-		FromSeverity: transition.PreviousSeverity, WeakOpening: transition.WeakOpening, At: transition.At})
+		FromSeverity: transition.PreviousSeverity, WeakOpening: transition.WeakOpening, Expected: transition.Expected != nil, At: transition.At})
 }
 
 // 分析的触发来源（写入报告的 trigger 字段，前端据此显示触发方式）

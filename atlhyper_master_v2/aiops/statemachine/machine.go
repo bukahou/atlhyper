@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/common/logger"
 )
 
@@ -39,9 +40,6 @@ const (
 	observationEscalated      = aiops.ObservationEscalated
 	observationNeverEscalated = aiops.ObservationNeverEscalated
 
-	// ObservationEscalated 升级过的事件的恢复观察期（告警条件开立的事件用同一个）
-	ObservationEscalated = observationEscalated
-
 	// goneHold 主体连续不在评估里多久才认定对象已删除
 	goneHold = 2 * time.Minute
 
@@ -67,6 +65,8 @@ type StateMachine struct {
 	handler       TransitionHandler
 	newIncidentID func(now time.Time) string
 	now           func() time.Time // 可替换的时钟，测试用它模拟时间流逝
+	// expected 这一起是不是计划内的中断、确认恢复后能不能关；nil = 都不是
+	expected func(incidentID string) (isExpected, closable bool)
 }
 
 // NewStateMachine 创建状态机。newIncidentID 在建事件时分配事件号（由事件存储一侧提供）
@@ -84,6 +84,38 @@ func (sm *StateMachine) SetClock(now func() time.Time) {
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
 	sm.now = now
+}
+
+// SetExpected 接上「哪几起是计划内的中断」；须在评估开始之前调用
+func (sm *StateMachine) SetExpected(state func(incidentID string) (isExpected, closable bool)) {
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
+	sm.expected = state
+}
+
+// Now 状态机的时钟
+func (sm *StateMachine) Now() time.Time {
+	sm.mu.RLock()
+	defer sm.mu.RUnlock()
+	return sm.now()
+}
+
+// EntryCopy 指定主体的状态机条目（副本）
+func (sm *StateMachine) EntryCopy(clusterID, subjectKey string) (aiops.StateMachineEntry, bool) {
+	sm.mu.RLock()
+	defer sm.mu.RUnlock()
+	if entry := sm.entries[subjectRef{clusterID, subjectKey}]; entry != nil {
+		return *entry, true
+	}
+	return aiops.StateMachineEntry{}, false
+}
+
+// refreshExpected 取一次这一起现在是不是计划内的（每次评估、每次检查关闭之前）
+func (sm *StateMachine) refreshExpected(entry *aiops.StateMachineEntry) {
+	entry.Expected, entry.ExpectedClosable = false, false
+	if sm.expected != nil && entry.IncidentID != "" {
+		entry.Expected, entry.ExpectedClosable = sm.expected(entry.IncidentID)
+	}
 }
 
 // GetEntry 获取指定主体的状态机条目
@@ -164,6 +196,10 @@ func (sm *StateMachine) CheckRecoveryToStable(ctx context.Context) {
 		if entry.CurrentState != aiops.StateRecovery {
 			continue
 		}
+		sm.refreshExpected(entry)
+		if entry.Expected && !entry.ExpectedClosable {
+			continue // 计划内的中断：来源说还不能关（没复查过，或时段没结束）
+		}
 		if entry.RecoveryStartedAt == 0 {
 			// 恢复时刻未知（重启后时间线里查不到）：从现在起计
 			entry.RecoveryStartedAt = now.Unix()
@@ -226,10 +262,7 @@ func (sm *StateMachine) close(ctx context.Context, ref subjectRef, entry *aiops.
 
 // observationPeriod 恢复观察期的长度
 func observationPeriod(entry *aiops.StateMachineEntry) time.Duration {
-	if entry.ReachedIncident {
-		return observationEscalated
-	}
-	return observationNeverEscalated
+	return aiops.ObservationPeriodOf(database.IncidentSourceDetected, entry.ReachedIncident, entry.Expected)
 }
 
 // getOrCreate 获取或创建状态机条目
