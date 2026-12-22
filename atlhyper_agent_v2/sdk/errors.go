@@ -7,4 +7,6 @@ var (
 	ErrWriteUnverified = errors.New("没法确认写没写上")
 	// ErrTargetReplaced 对象已被删掉、又建了同名的，不是指令要动的那一个：没有写
 	ErrTargetReplaced = errors.New("对象已被删掉重建")
+	// ErrTargetChanged 对象的设定不是指令期望的样子，或在核对与写入之间被别处改过：没有写
+	ErrTargetChanged = errors.New("对象的设定被别处改过")
 )

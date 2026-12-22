@@ -19,6 +19,8 @@ import (
 )
 
 // 写集群的每条路都走这里：先读对象核对，再写一次补丁，改动与「哪条指令写的」记在同一次写入里。
+// 核对的与写的是同一个对象：补丁带着刚读到的 resourceVersion，中间被别处改过 API Server 会拒（409）；拒了就重读——
+// 换了对象（UID 变）或设定变了（generation 变）不写，只是状态变了的用新的 resourceVersion 再写
 // 同一条指令再来（Agent 重建过、又收到一次）时，对象上已记着它 → 不写第二次；写请求没等到答复时回读对象确认，确认不了的
 // 明说没法确认，⛔ 不重写。标记只写在对象自己的注解上（不在 Pod 模板里，不触发滚动），不用另外存东西
 
@@ -28,6 +30,9 @@ const (
 	commandIssuedAtAnnotation = "atlhyper.io/command-issued-at"
 	// verifyTimeout 写请求没等到答复时回读对象确认，最多用多久（执行时限可能已经用完，另给一份）
 	verifyTimeout = 5 * time.Second
+	// maxWriteAttempts 对象的状态恰好在变时最多写几次（每次都要撞上才用得到）；conflictDelay 撞上之后隔多久重读
+	maxWriteAttempts = 5
+	conflictDelay    = 20 * time.Millisecond
 )
 
 // patchBody 要写的补丁（strategic merge）
@@ -41,19 +46,50 @@ type guardedPatch struct {
 }
 
 func (p guardedPatch) apply(ctx context.Context, guard command.WriteGuard) error {
-	current, err := p.read(ctx)
-	if err != nil {
-		return fmt.Errorf("写之前读对象失败，没有写: %w", err)
+	var first metav1.Object // 第一次核对时的对象：之后每次重读都要还是它
+	for attempt := 1; ; attempt++ {
+		current, err := p.read(ctx)
+		if err != nil {
+			return fmt.Errorf("写之前读对象失败，没有写: %w", err)
+		}
+		if applied, err := alreadyApplied(current, guard); applied || err != nil {
+			return err
+		}
+		if first == nil {
+			first = current
+			if err := movedError(guard.Expect.Mismatch(string(current.GetUID()), current.GetGeneration())); err != nil {
+				return err
+			}
+		} else if err := movedError(sameAs(first).Mismatch(string(current.GetUID()), current.GetGeneration())); err != nil {
+			return err
+		}
+		err = p.write(ctx, current, guard)
+		if !apierrors.IsConflict(err) || attempt == maxWriteAttempts {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("执行时限到了，没有写: %w", ctx.Err())
+		case <-time.After(conflictDelay):
+		}
 	}
-	if applied, err := alreadyApplied(current, guard); applied || err != nil {
-		return err
-	}
+}
+
+// write 按刚读到的对象写一次补丁
+func (p guardedPatch) write(ctx context.Context, current metav1.Object, guard command.WriteGuard) error {
 	body, err := p.change(current)
 	if err != nil {
 		return err
 	}
+	meta := map[string]any{}
+	if rv := current.GetResourceVersion(); rv != "" {
+		meta["resourceVersion"] = rv
+	}
 	if marks := markerAnnotations(guard); marks != nil {
-		body["metadata"] = map[string]any{"annotations": marks}
+		meta["annotations"] = marks
+	}
+	if len(meta) > 0 {
+		body["metadata"] = meta
 	}
 	data, err := json.Marshal(body)
 	if err != nil {
@@ -67,6 +103,23 @@ func (p guardedPatch) apply(ctx context.Context, guard command.WriteGuard) error
 		return err
 	}
 	return p.verify(ctx, guard, err)
+}
+
+// sameAs 之后读到的必须还是这一个对象、设定也没变
+func sameAs(o metav1.Object) *command.TargetExpect {
+	g := o.GetGeneration()
+	return &command.TargetExpect{UID: string(o.GetUID()), Generation: &g}
+}
+
+// movedError 核对不上的类别 → 错误；对得上（空串）为 nil
+func movedError(code string) error {
+	switch code {
+	case command.CodeTargetReplaced:
+		return fmt.Errorf("%w，没有写", sdk.ErrTargetReplaced)
+	case command.CodeTargetChanged:
+		return fmt.Errorf("%w，没有写", sdk.ErrTargetChanged)
+	}
+	return nil
 }
 
 // verify 写请求发出去了、没等到答复：回读对象，已记着这条指令就是写上了；看不到（或读不到）时说没法确认
@@ -196,7 +249,14 @@ func (c *Client) DeletePod(ctx context.Context, namespace, name string, opts sdk
 	if !guard.IssuedAt.IsZero() && !pod.CreationTimestamp.IsZero() && !pod.CreationTimestamp.Time.Before(guard.IssuedAt.Truncate(time.Second)) {
 		return fmt.Errorf("%w：这个 Pod 建于指令下发之后，不是当时看的那一个，没有删", sdk.ErrTargetReplaced)
 	}
-	err = c.clientset.CoreV1().Pods(namespace).Delete(ctx, name, metav1.DeleteOptions{GracePeriodSeconds: opts.GracePeriodSeconds})
+	options := metav1.DeleteOptions{GracePeriodSeconds: opts.GracePeriodSeconds}
+	if pod.UID != "" { // 只删刚读到的那一个：中间换成同名的另一个时 API Server 会拒
+		options.Preconditions = &metav1.Preconditions{UID: &pod.UID}
+	}
+	err = c.clientset.CoreV1().Pods(namespace).Delete(ctx, name, options)
+	if apierrors.IsConflict(err) {
+		return fmt.Errorf("%w，没有删: %w", sdk.ErrTargetReplaced, err)
+	}
 	if err == nil || !maybeApplied(err) {
 		return err
 	}

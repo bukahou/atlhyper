@@ -199,11 +199,11 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 		return result
 	}
 
-	// 写指令带着期望的对象：写之前自己再读一次比对，不是期望的那一个不写（见 expect.go）
-	if code, err := s.checkExpect(ctx, cmd); code != "" {
+	// 写指令带着期望的对象而核对不了这种对象：不执行（能核对的由写的那一步核对，见 expect.go）
+	if err = checkExpectKind(cmd); err != nil {
 		result.Success = false
 		result.Error = err.Error()
-		result.Code = code
+		result.Code = command.CodeRejected
 		result.ExecTime = time.Since(start)
 		return result
 	}

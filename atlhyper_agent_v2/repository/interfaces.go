@@ -146,8 +146,6 @@ type GenericRepository interface {
 	RestartWorkload(ctx context.Context, kind, namespace, name string, guard command.WriteGuard) error
 	UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string, guard command.WriteGuard) error
 	SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string, guard command.WriteGuard) error
-	// WorkloadIdentity 工作负载现在的 UID 与 generation（写之前核对指令期望的对象）；不在时返回 K8s 的 NotFound
-	WorkloadIdentity(ctx context.Context, kind, namespace, name string) (uid string, generation int64, err error)
 	CordonNode(ctx context.Context, name string, guard command.WriteGuard) error
 	UncordonNode(ctx context.Context, name string, guard command.WriteGuard) error
 	GetConfigMapData(ctx context.Context, namespace, name string) (map[string]string, error)

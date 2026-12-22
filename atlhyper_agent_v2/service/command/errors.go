@@ -31,6 +31,8 @@ func resultCode(err error) string {
 		return command.CodeWriteUnverified
 	case errors.Is(err, sdk.ErrTargetReplaced):
 		return command.CodeTargetReplaced
+	case errors.Is(err, sdk.ErrTargetChanged):
+		return command.CodeTargetChanged
 	case errors.As(err, &statusErr):
 		return statusErr.code()
 	case apierrors.IsNotFound(err):
