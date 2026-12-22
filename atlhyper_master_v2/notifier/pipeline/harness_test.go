@@ -193,11 +193,14 @@ func (h *harness) submit(a alert.Alert) {
 	h.p.process(submission{alert: &a})
 }
 
-// advance 时钟前进并跑一轮
+// advance 时钟前进并跑一轮，等这一轮要发的都有了结果（后台协程里做的事在这里同步做）
 func (h *harness) advance(d time.Duration) {
 	h.t.Helper()
 	h.clock.advance(d)
 	h.p.tick()
+	for len(h.p.sending) > 0 {
+		h.p.afterSend(<-h.p.results)
+	}
 }
 
 func (h *harness) addReceiver(name string) int64 {
