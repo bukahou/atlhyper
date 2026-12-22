@@ -23,6 +23,7 @@ import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { delayLabel, durationLabel } from "@/ui/incidents/format";
 import { setAskDraft } from "@/ui/ask/pending";
+import { memberHref } from "@/ui/incidents/links";
 import { useChainLanes } from "@/ui/incidents/useChainLanes";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { Btn, Pill, Skeleton, UiLink } from "@/ui/primitives/basic";
@@ -94,6 +95,13 @@ function HeroP95({ brief }: { brief: OverviewBrief }) {
   );
 }
 
+/** 点名的对象：服务到服务详情，其余同事件成员的去处；没有页面的只写名字 */
+function EntityLink({ entity: e }: { entity: NonNullable<OverviewBrief["anomalies"]>["items"][number] }) {
+  const href = e.type === "service" && e.namespace ? paths.service(e.namespace, e.name) : memberHref(e.type, e.namespace, e.name, e.host);
+  const label = e.host ?? (e.namespace && e.type !== "node" ? `${e.namespace}/${e.name}` : e.name);
+  return href ? <UiLink href={href}>{label}</UiLink> : <span>{label}</span>;
+}
+
 export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>; tz: string }) {
   const { t } = useI18n();
   const h = t.ui.home;
@@ -146,6 +154,14 @@ export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>;
           {pill}
         </Pill>
         <h1>{text(b.title)}</h1>
+        {b.anomalies && (
+          <p className="hero-who">
+            {b.anomalies.items.map((e) => (
+              <EntityLink key={`${e.type}/${e.namespace}/${e.name}`} entity={e} />
+            ))}
+            {b.anomalies.more > 0 && <span>{fill(h.anomaliesMore, { n: b.anomalies.more })}</span>}
+          </p>
+        )}
         {b.body.length > 0 && <p className="hero-p">{b.body.map(text).join("")}</p>}
         {b.unavailable.length > 0 && <p className="mut2">{fill(h.partial, { parts: b.unavailable.map((x) => h.parts[x] ?? x).join("、") })}</p>}
         <div className="hero-act">

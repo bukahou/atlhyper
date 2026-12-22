@@ -12235,6 +12235,7 @@ components:
           description: 顶栏的时间范围对不上时怎么换的：rounded = 没有这一档，用了能盖住它的最短一档；custom = 终点不在现在的时段用不了，用默认窗口；对得上为空串
         domains:
           type: array
+          description: 要紧的在前：没达标的、达标的（各按错误预算剩得少的在前）、这一轮没采到的、目标窗口里没有请求的
           items:
             $ref: '#/components/schemas/SLOV2DomainSLOResponseV2'
         summary:
@@ -19035,6 +19036,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InsightPhrase'
+        anomalies:
+          description: 只在标题是 brief.calm_anomalies 时：是哪几个对象
+          allOf: [{$ref: '#/components/schemas/BriefAnomalies'}]
         incidentId:
           type: string
           nullable: true
@@ -19060,6 +19064,33 @@ components:
           items:
             type: string
             enum: [signals, incidents, risk, incident_detail, investigation, slo]
+    BriefAnomalies:
+      type: object
+      additionalProperties: false
+      description: 有异常信号、还没到开事件的对象
+      required: [items, more]
+      properties:
+        items:
+          type: array
+          description: 风险最高的几个（最多 3 个，最高的在前）
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, namespace, name]
+            properties:
+              type:
+                type: string
+                description: service / pod / node / ingress 等
+              namespace:
+                type: string
+              name:
+                type: string
+              host:
+                type: string
+                description: 入口对应的域名；对不上时不给
+        more:
+          type: integer
+          description: 没列出来的还有几个
     BriefKPI:
       type: object
       additionalProperties: false

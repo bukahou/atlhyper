@@ -5684,6 +5684,7 @@ export interface components {
              * @enum {string}
              */
             windowNote: "" | "rounded" | "custom";
+            /** @description 要紧的在前：没达标的、达标的（各按错误预算剩得少的在前）、这一轮没采到的、目标窗口里没有请求的 */
             domains: components["schemas"]["SLOV2DomainSLOResponseV2"][];
             summary: components["schemas"]["SLOV2SLOSummary"];
             windowOptions: number[];
@@ -9110,6 +9111,8 @@ export interface components {
             tone: "ok" | "warn" | "crit";
             title: components["schemas"]["InsightPhrase"];
             body: components["schemas"]["InsightPhrase"][];
+            /** @description 只在标题是 brief.calm_anomalies 时：是哪几个对象 */
+            anomalies?: components["schemas"]["BriefAnomalies"];
             /** @description 有事件时指向最早那起进行中的事件 */
             incidentId: string | null;
             /** @description 建议的问题（点了等于在提问框里问这句） */
@@ -9119,6 +9122,20 @@ export interface components {
             kpis: components["schemas"]["BriefKPI"][];
             /** @description 这份简报里读不到的部分（其余照出）；都读到为空数组。slo = 入口达标情况（与 SLO 页同一份汇总） */
             unavailable: ("signals" | "incidents" | "risk" | "incident_detail" | "investigation" | "slo")[];
+        };
+        /** @description 有异常信号、还没到开事件的对象 */
+        BriefAnomalies: {
+            /** @description 风险最高的几个（最多 3 个，最高的在前） */
+            items: {
+                /** @description service / pod / node / ingress 等 */
+                type: string;
+                namespace: string;
+                name: string;
+                /** @description 入口对应的域名；对不上时不给 */
+                host?: string;
+            }[];
+            /** @description 没列出来的还有几个 */
+            more: number;
         };
         BriefKPI: {
             /** @enum {string} */

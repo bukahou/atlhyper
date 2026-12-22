@@ -743,3 +743,10 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 .card-ln{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:10px 16px;font-size:13px;color:var(--fg2)} .card-ln .dot{display:inline-block;margin-right:5px;vertical-align:1px} .card-ln.more{border-top:1px solid var(--line)}
 .usual{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 20px;padding:12px 16px 14px;border-top:1px solid var(--line);font-size:12.5px} .usual dt{color:var(--fg3)} .usual dd{color:var(--fg)}
 .more-rows{display:block;width:100%;padding:9px 16px;background:none;border:0;border-top:1px solid var(--line);text-align:left;font-size:12.5px;color:var(--fg2)} .more-rows:hover{background:var(--raised);color:var(--fg)} .more-rows:focus-visible{outline-offset:-2px} .card-bd .more-rows{padding-inline:0}
+/* 一张表分左右两半；窄屏接成一列，第二半不再写表头 */
+.halves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))} .halves > * + *{border-left:1px solid var(--line)}
+@media(max-width:1080px){.halves{grid-template-columns:minmax(0,1fr)} .halves > * + *{border-left:0} .halves > * + * .th{display:none}}
+/* 错误详情没有代码可列时：主卡与出错的请求接成一列，右边是现在怎么样 */
+.ed-main-col{grid-column:span 8;align-self:start} .ed-main-col > *{align-self:stretch} @media(max-width:1080px){.ed-main-col{grid-column:1/-1}}
+/* 总览点名的几个对象 */
+.hero-who{display:flex;flex-wrap:wrap;gap:4px 14px;font:400 14px var(--f-mono);color:var(--fg2)} .hero-who a{color:var(--fg);border-bottom:1px solid var(--line2);overflow-wrap:anywhere} .hero-who a:hover{border-color:var(--fg)} .hero-who span{font-family:var(--f-ui)}

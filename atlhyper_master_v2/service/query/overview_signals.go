@@ -26,7 +26,7 @@ func (q *OTelQuery) GetOverviewSignals(ctx context.Context, clusterID string) (*
 }
 
 func overviewSignals(snap *cluster.ClusterSnapshot) *model.OverviewSignals {
-	out := &model.OverviewSignals{Ingresses: []model.IngressNow{}, Basis: basisOf(snap)}
+	out := &model.OverviewSignals{Ingresses: []model.IngressNow{}, EntryHosts: map[string]string{}, Basis: basisOf(snap)}
 	otel := snap.OTel
 	if otel == nil {
 		return out
@@ -40,6 +40,9 @@ func overviewSignals(snap *cluster.ClusterSnapshot) *model.OverviewSignals {
 		name := in.DisplayName
 		if name == "" {
 			name = in.ServiceKey
+		}
+		if hosts := snap.HostsOf(in.ServiceKey); len(hosts) > 0 {
+			out.EntryHosts[in.ServiceKey] = hosts[0]
 		}
 		out.Ingresses = append(out.Ingresses, model.IngressNow{Name: name, RPS: in.RPS, P95Ms: in.P95Ms})
 	}
