@@ -75,7 +75,7 @@ var ErrAnalysisNotConfigured = errors.New("深度分析还没有分配模型")
 
 // AutonomyRule 白名单的一条：这种改动、对这些类型的对象、在这些命名空间里（空 = 所有命名空间）可以不等批准
 type AutonomyRule struct {
-	Change      string   `json:"change"`      // scale / update_image / restart / set_resources
+	Change      string   `json:"change"`      // 能放的只有 AutonomyChanges 里的几种
 	TargetKinds []string `json:"targetKinds"` // Deployment / StatefulSet / DaemonSet（DaemonSet 不能 scale）
 	Namespaces  []string `json:"namespaces"`  // 空 = 所有命名空间
 }

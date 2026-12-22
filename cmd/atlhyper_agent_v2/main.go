@@ -21,18 +21,19 @@
 //	│  K8s API    │
 //	└─────────────┘
 //
-// 环境变量 (见 config/defaults.go):
-//   - AGENT_CLUSTER_ID: 集群标识
-//   - AGENT_MASTER_URL: Master 服务地址
+// 常用的环境变量 (全部与默认值见 atlhyper_agent_v2/config/types.go):
+//   - AGENT_MASTER_TOKEN: 集群令牌 (Master 签发)，必填
+//   - AGENT_MASTER_URL: Master 的 Agent 入口地址 (不是网页接口的端口)
+//   - AGENT_CLUSTER_ID: 集群标识，空则取集群 UID
 //   - AGENT_KUBECONFIG: kubeconfig 路径，空则使用 InCluster 模式
-//   - AGENT_SNAPSHOT_INTERVAL: 快照间隔，默认 30s
+//   - AGENT_SNAPSHOT_INTERVAL: 快照间隔，默认 10s
 //   - AGENT_HEARTBEAT_INTERVAL: 心跳间隔，默认 15s
 //   - AGENT_LOG_LEVEL: 日志级别 (debug/info/warn/error)，默认 info
 //   - AGENT_LOG_FORMAT: 日志格式 (text/json)，默认 text
 //
 // 启动示例:
 //
-//	AGENT_CLUSTER_ID=prod-cluster AGENT_MASTER_URL=http://master:8080 ./atlhyper_agent_v2
+//	AGENT_CLUSTER_ID=prod-cluster AGENT_MASTER_URL=http://master:8081 AGENT_MASTER_TOKEN=<集群令牌> ./atlhyper_agent_v2
 package main
 
 import (

@@ -34,7 +34,7 @@ export function authProvidersQuery(loginDialogOpen: boolean) {
   });
 }
 
-/** 用户名密码登录。返回 token、用户与可见集群，由调用方写进 authStore */
+/** 用户名密码登录。返回访问令牌、它的有效时长与用户，由调用方写进 authStore */
 export function loginMutation() {
   return mutationOptions({
     mutationFn: async (credentials: LoginRequest) => (await login(credentials)).data.data,

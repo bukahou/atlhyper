@@ -21,7 +21,7 @@ type DB struct {
 	APIToken       APITokenRepository
 	AuthSessions   AuthSessionRepository // 网页登录的会话与刷新令牌，接口定义见 interfaces_auth_session.go
 	Event          ClusterEventRepository
-	NotifyPolicy   NotifyPolicyRepository // 通知模块六个仓库的接口定义见 interfaces_notify.go
+	NotifyPolicy   NotifyPolicyRepository // 到 NotifySMTP 为止的接口定义见 interfaces_notify.go
 	NotifyAlert    NotifyAlertRepository
 	NotifyDelivery NotifyDeliveryRepository
 	NotifyReceiver NotifyReceiverRepository

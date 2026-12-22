@@ -465,7 +465,7 @@ func (r *Router) registerRoutes() {
 	r.agentRoute(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/evidence", aiopsIncidentH.Evidence)
 	r.route(mGet, middleware.Permission(model.InvestigationPermission), "/api/v2/aiops/incidents/{id}/investigation", aiopsIncidentH.Investigation)
 
-	// 方案（A1）：看要 aiops.read；批准、只要方案要 cluster.operate 并审计
+	// 方案（A1）：看要能看到操作人（PermOperatorsRead）；批准、只要方案要 cluster.operate 并审计
 	plansH := handler.NewPlansHandler(r.planner)
 	r.route(mGet, handler.PermOperatorsRead, "/api/v2/plans", plansH.List)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans", "create", "action_plan", plansH.Create)
@@ -505,7 +505,7 @@ func (r *Router) registerRoutes() {
 
 	r.route(mGet, pCommandsRead, "/api/v2/commands/{id}", commandH.GetStatus)
 
-	// AI 对话（SSE 流式响应的 WriteTimeout 在 handler 内处理；删除会话在 handler 内另需 Operator）
+	// AI 对话（SSE 流式响应的 WriteTimeout 在 handler 内处理；删除会话另有自己的权限）
 	if r.aiService != nil {
 		aiH := aiopsHandler.NewAIHandler(r.aiService, r.conversationRetention)
 		r.route(mGet, pAIChat, "/api/v2/ai/conversations", aiH.Conversations)

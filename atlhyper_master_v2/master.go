@@ -176,7 +176,7 @@ func NewMaster() (*Master, error) {
 		return nil, err
 	}
 
-	// 3.3 种子 AI Provider（从环境变量自动创建，仅首次无数据时生效）
+	// 3.1 种子 AI Provider（从环境变量自动创建，仅首次无数据时生效）
 	if err := database.SeedAIProvider(context.Background(), db, &cfg.AI.Seed); err != nil {
 		log.Warn("AI Provider 种子初始化失败", "err", err)
 	}
@@ -198,16 +198,16 @@ func NewMaster() (*Master, error) {
 	sloRouteUpdater := slo.NewRouteUpdater(db.SLO)
 	log.Info("SLO 路由映射更新器初始化完成")
 
-	// 4.3 自带检测的开关（和平时比、容器出问题、Agent 失联）
+	// 4.2 自带检测的开关（和平时比、容器出问题、Agent 失联）
 	detectors, err := newDetectorSwitches(context.Background(), db.NotifyDetector, cfg.DataHub.HeartbeatExpire)
 	if err != nil {
 		return nil, err
 	}
 
-	// 4.4 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点、节点重启）；AIOps 引擎读它比出来的节点重启
+	// 4.3 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点、节点重启）；AIOps 引擎读它比出来的节点重启
 	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
 
-	// 4.5 初始化 AIOps 引擎（复发先记进主库旁边的复发日志，停机时没写进主库的下次启动补写）
+	// 4.4 初始化 AIOps 引擎（复发先记进主库旁边的复发日志，停机时没写进主库的下次启动补写）
 	recurJournal, err := openRecurrenceJournal(dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open recurrence journal: %w", err)
@@ -234,7 +234,7 @@ func NewMaster() (*Master, error) {
 	})
 	log.Info("AIOps 引擎初始化完成")
 
-	// 4.6 链路服务名与 Deployment 的对应：Deployment 还在就一直记着（Agent 只带最近 7 天的），快照写入之前补进去
+	// 4.5 链路服务名与 Deployment 的对应：Deployment 还在就一直记着（Agent 只带最近 7 天的），快照写入之前补进去
 	serviceWorkloads := serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
 	conformanceMemory := conformance.NewReportMemory().WithStore(db.ConformanceReport)
 	if err := conformanceMemory.Restore(context.Background()); err != nil {
@@ -242,7 +242,7 @@ func NewMaster() (*Master, error) {
 	}
 	logGaps := loggap.NewGapMemory() // 日志平时最长的空档（日志新鲜度判断流用），只在内存里
 
-	// 4.7 代码来源：按镜像摘要读 OCI 标注（公开镜像匿名读，结果按摘要存库）、每个工作负载跑过哪些摘要；后台每分钟一轮，只读快照
+	// 4.6 代码来源：按镜像摘要读 OCI 标注（公开镜像匿名读，结果按摘要存库）、每个工作负载跑过哪些摘要；后台每分钟一轮，只读快照
 	imageMeta := imagemeta.NewImageMetaCache(imagemeta.NewOCIReader(imageMetaRequestTimeout), db.CodeLocate, imagemeta.DefaultLimits)
 	codeHistory := live.NewWorkloadHistory(db.CodeLocate)
 	codeRefresher := codelocate.NewCodeSourceRefresher(store, store, imageMeta, codeHistory)
@@ -277,10 +277,10 @@ func NewMaster() (*Master, error) {
 	// 6.1 外部探测：配置存这里（Agent 拉），结果经指令通道查 Agent
 	probeSvc := probes.NewProbeService(db.ProbeTarget, db.SLO, cmdOps, store)
 	aiopsEngine.SetProbeFailures(probeSvc) // 被连带对象的域名一层：读自带检测已经读到的探测结果，不另查
-	// 6.1.1 入口路径：声明的共用组件存库，网关那一段每次从快照推（集群设置、故障链的变更关联、调查的上下文共用）
+	// 6.2 入口路径：声明的共用组件存库，网关那一段每次从快照推（集群设置、故障链的变更关联、调查的上下文共用）
 	entryPaths := entrypath.NewEntryPathService(db.EntryComponents, store, db.Cluster)
 
-	// 6.2 Pod 的资源曲线（C2）：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
+	// 6.3 Pod 的资源曲线（C2）：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
 	agentQueries := agentquery.NewAgentQueryRunner(cmdOps)
 	podMetrics := podmetrics.NewPodMetricsService(agentQueries, store)
 
@@ -341,7 +341,7 @@ func NewMaster() (*Master, error) {
 	conditions.SetDetectors(detectors, store)              // 自带检测「从外面打不开」「证书快到期」：按路由里的域名各一条隐含的条件，开事件
 	// 7.3.1 容量（S6）：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
 	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, capacity.Config{Params: model.DefaultCapacityParams()})
-	// 7.3.1 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
+	// 7.3.2 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
 	errorGroups := errorgroups.NewErrorGroupService(db.ErrorGroups, cmdOps, store, aiopsEngine, store)
 	conditions.SetErrors(errorGroups)      // 错误条件：每分钟刷新的次数留在内存里按时间段数，回放按 5 分钟一格取历史
 	conditions.SetErrorBriefs(errorGroups) // 错误条件盯的是哪一种（服务、类型、操作）：事件详情与调查的上下文写出来
@@ -350,7 +350,7 @@ func NewMaster() (*Master, error) {
 	aiopsEnricher.SetProbeTargets(probeSvc) // 自带检测开的事件：检测目标的路径、期望与门槛进调查的上下文
 	aiopsEnricher.SetEntryPaths(entryPaths) // 入口事件：从外面到入口经过的组件（自动推的与声明的）进调查的上下文
 
-	// 7.3.2 按需剖析（S3）：帧的归属与错误合并的堆栈同一份规则（codeframe）
+	// 7.3.3 按需剖析（S3）：帧的归属与错误合并的堆栈同一份规则（codeframe）
 	profileSvc := profiles.NewProfileService(db.Profile, cmdOps, store, profiles.Classifier{
 		ClassOf: func(function, file string) string { return string(codeframe.ClassOf(function, file)) },
 		IsWait:  codeframe.IsWaitFunction,
@@ -464,7 +464,7 @@ func NewMaster() (*Master, error) {
 	// 发布那一刻记下工作负载背后各服务平时的范围（发布前后的对比之后一直拿它判变没变坏）；快照回调在 Run 之后才开始
 	changeRecorder.WithReleaseBaselines(releasecompare.NewReleaseBaselines(svc, svc))
 
-	// 8. 初始化 AgentSDK
+	// 9. 初始化 AgentSDK
 	agentServer := agentsdk.NewServer(agentsdk.Config{
 		Port:           cfg.Server.AgentSDKPort,
 		CommandTimeout: cfg.Timeout.CommandPoll,
@@ -512,7 +512,7 @@ func NewMaster() (*Master, error) {
 	planner.SubscribeActivity(alertMgr.OnIncidentActivity)
 	log.Info("通知模块初始化完成")
 
-	// 11.5 初始化 GitHub Client（可选，未配置则跳过）
+	// 11. 初始化 GitHub Client（可选，未配置则跳过）
 	var ghClient github.Client
 	if cfg.GitHub.AppID > 0 && cfg.GitHub.PrivateKeyPath != "" {
 		var err error
@@ -548,7 +548,7 @@ func NewMaster() (*Master, error) {
 		}
 	}
 
-	// 11.6 注册 AI 工具（定义都在 ai/tools；可选依赖缺失的工具不注册，清单里也就没有它）
+	// 11.1 注册 AI 工具（定义都在 ai/tools；可选依赖缺失的工具不注册，清单里也就没有它）
 	toolDeps := aitools.Deps{
 		EntryPaths:  entryPaths,
 		Clusters:    svc,
@@ -611,7 +611,7 @@ func NewMaster() (*Master, error) {
 	aiService.SetErrorGroupNames(errorGroups) // 步骤里按指纹查错误时写这种错误的名字
 	log.Info("AI 工具注册完成", "tools", aiService.Tools().Names())
 
-	// 11.7 MCP 入口（可选）：外部 AI 客户端凭服务账号的访问令牌，或（配了 OAuth 时）凭成员本人授权、
+	// 11.2 MCP 入口（可选）：外部 AI 客户端凭服务账号的访问令牌，或（配了 OAuth 时）凭成员本人授权、
 	// 外部授权服务器签给本入口的访问令牌，调用开放名单里的只读工具
 	var mcpEntry *mcpserver.Server
 	if cfg.MCP.Port > 0 {
@@ -646,7 +646,7 @@ func NewMaster() (*Master, error) {
 	}
 
 	// 12. 初始化 Gateway
-	// 12.5 外部身份登录（OIDC，可选）：首登自动建为成员（0 级），由管理员提升
+	// 12.1 外部身份登录（OIDC，可选）：首登自动建为成员（0 级），由管理员提升
 	var oidcModule *oidc.Module
 	if cfg.OIDC.Enabled() {
 		oidcModule = oidc.NewModule(oidc.Config{

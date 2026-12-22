@@ -1,8 +1,7 @@
 /**
  * 查询键工厂 —— 管理与设置（用户 / 审计 / 指令历史 / 集群注册表 / AI 设置 / 通知 / GitHub）
  *
- * 约定同 keys.ts。这些页面在没有权限时整页显示演示数据，演示数据由页面直接取，不经过查询，
- * 所以大多数键里不带 mode；只有带数据源开关的 GitHub 带 mode。
+ * 约定同 keys.ts。
  */
 import type { NotifyAlertListParams, NotifyDeliveryListParams } from "@/api/notify";
 import type { NotifySilenceState } from "@/types/notify";

@@ -70,7 +70,7 @@ type Deps struct {
 	// EntryPaths 入口从外面进来经过的组件（与故障链、调查同一个出处）；为 nil 时 query_routing 不带这一块
 	EntryPaths entrypath.IncidentPaths
 
-	// 以下是页面已有结论的同一个出处（页面接口调的就是这些函数）；为 nil 时对应工具不注册
+	// 以下是页面已有结论的同一个出处（页面接口调的就是这些函数）。对应的工具一律注册，为 nil 时调用报没接上
 	SLOView   SLOViewReader       // SLO 页：目标、目标窗口的可用性与 P95、错误预算、达标与否
 	Errors    ErrorGroupReader    // 错误页：错误分组的列表与详情
 	Capacity  CapacityReader      // 容量页：什么多久会满

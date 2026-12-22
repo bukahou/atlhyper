@@ -806,7 +806,7 @@ func (e *engine) reloadActiveIncidents(ctx context.Context) error {
 			continue // 告警条件、自带检测（外部探测）开的事件由条件模块自己恢复，不交给状态机；还在进行的放回归并的候选
 		}
 		if existing := e.sm.GetEntry(inc.ClusterID, inc.Subject); existing != nil {
-			continue // 列表按开始时间倒序：同一主体只恢复最新的那条
+			continue // 列表按最近活动倒序（OpenIncidents）：同一主体只恢复最近活动的那条
 		}
 		entry := &aiops.StateMachineEntry{
 			ClusterID:       inc.ClusterID,
