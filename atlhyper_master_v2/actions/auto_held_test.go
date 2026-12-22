@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -127,6 +128,26 @@ func TestProposeForApproval_NeverExecutesItself(t *testing.T) {
 		} else if len(h.cmds.reqs) != 1 || len(held) != 0 {
 			t.Errorf("对照：平常那条路会自己执行：下发 %d 条，%v", len(h.cmds.reqs), held)
 		}
+	}
+}
+
+// 第一条没执行成（对象不在），名额也算给了它：第二条说的是「名额给了另一条」，不说已经执行过一条
+func TestAutoHeld_QuotaGoesToFirstEvenIfNotExecuted(t *testing.T) {
+	h := newHarness(t)
+	tl := h.withTimeline()
+	reports := h.autoReady(scaleAllowlist())
+	reports.byIncident["inc-1"] = []int64{7}
+	if err := h.svc.ProposeFromReport(context.Background(), "c1", "inc-1", 7,
+		[]model.InvestigationProposal{{Title: "a", Change: restartOf("web")}, {Title: "b", Change: restartOf("db")}}); err != nil {
+		t.Fatal(err)
+	}
+	h.svc.wg.Wait()
+	want := []string{"data/deployment/web/" + model.PlanHeldTargetMissing, "data/deployment/db/" + model.PlanHeldQuotaUsed}
+	if got := heldReasons(t, tl); len(h.cmds.reqs) != 0 || !slices.Equal(got, want) {
+		t.Errorf("一条都没下发、两条各写原因：%d 条，%v", len(h.cmds.reqs), got)
+	}
+	if text := model.PlanHeldText(model.PlanHeldQuotaUsed, nil); !strings.Contains(text, "给了另一条") || strings.Contains(text, "用掉") {
+		t.Errorf("一条都没执行时不能说名额用掉了：%s", text)
 	}
 }
 

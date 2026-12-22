@@ -5259,7 +5259,7 @@ export interface components {
             namespace: string;
             /** @description 改动的对象的名字 */
             name: string;
-            /** @description 结果的说明代码（如 criteria_met、command_failed）；没有为空串。plan_auto_held 时是没有自动执行的原因：quota_used 一份报告的名额已经用掉、before_recovery 依据是事件恢复之前查的、又出问题后才补建、hpa_managed / argo_managed 归它们管会被改回、target_busy 同一对象上已有方案、target_missing 找不到对象或容器、target_replaced 对象被删掉重建、superseded 来源的调查被取代而作废、expired 事件已关闭而作废、plan_state 刚被别人批准或作废、error 核对或写入时出错；要的几项没齐时为空串、看 gaps。同一起事件里同一对象、同一种改动、同一个原因只记一条 */
+            /** @description 结果的说明代码（如 criteria_met、command_failed）；没有为空串。plan_auto_held 时是没有自动执行的原因：quota_used 一份报告的名额已经给了另一条（那一条没执行成的也算）、before_recovery 依据是事件恢复之前查的、又出问题后才补建、hpa_managed / argo_managed 归它们管会被改回、target_busy 同一对象上已有方案、target_missing 找不到对象或容器、target_replaced 对象被删掉重建、superseded 来源的调查被取代而作废、expired 事件已关闭而作废、plan_state 刚被别人批准或作废、error 核对或写入时出错；要的几项没齐时为空串、看 gaps。同一起事件里同一对象、同一种改动、同一个原因只记一条 */
             code: string;
             /** @description plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）；plan_withdrawn：下发的理由不在了、AtlHyper 自己撤回的（不是人点的） */
             auto: boolean;

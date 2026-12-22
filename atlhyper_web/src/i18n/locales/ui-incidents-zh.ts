@@ -379,7 +379,7 @@ export const incidentsZh = {
     evidence: "依据：{statement}（{basis}）",
     // 白名单里的方案没有自动执行的原因（后端给的码）
     held: {
-      quota_used: "一份调查报告最多自己执行一条，名额已经用掉，这一条留在待批准。",
+      quota_used: "一份调查报告最多自己执行一条，名额已经给了另一条，这一条留在待批准。",
       before_recovery: "依据的调查是事件恢复之前做的，又出问题后才补建，留在待批准。",
       hpa_managed: "对象归 HPA 管，调的副本数会被改回，留在待批准。",
       argo_managed: "对象归开了自动同步或自动纠偏的 Argo CD 管，改了会被改回，留在待批准。",
