@@ -19,7 +19,7 @@ const (
 	changesMaxLimit      = 200
 )
 
-// maxChangesOffset 翻页最多往前翻到第几条（保留期 30 天内够用；每个来源要取 offset+limit 条）
+// maxChangesOffset 翻页最多往前翻到第几行（保留期 30 天内够用；每次都从最新的一条取起）
 const maxChangesOffset = 5000
 
 // ChangesHandler GET /api/v2/changes
@@ -42,7 +42,7 @@ func (h *ChangesHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	in.WithActor = CanSeeOperators(r)
 	in.WithAudit = CanReadAudit(r)
-	out, err := h.svc.ListChanges(r.Context(), in)
+	out, err := h.svc.ListChangeRows(r.Context(), in)
 	if err != nil {
 		WriteInternalError(w, "读取变更失败", err)
 		return

@@ -19,6 +19,7 @@ import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { Chip } from "@/ui/primitives/basic";
 import { Card, CardBody } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
+import { singleRow } from "@/ui/resources/change-text";
 import { ChangeRow } from "@/ui/resources/ChangeRow";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { releaseVerdictText } from "@/ui/services/release-verdict";
@@ -79,7 +80,7 @@ function ReleaseDetail({ release, side, limits, now }: { release: ServiceRelease
   };
   return (
     <div>
-      <ChangeRow item={release.change} now={now} />
+      <ChangeRow row={singleRow(release.change)} now={now} />
       {!cmp ? (
         <p className="sm mut2">{r.notCompared}</p>
       ) : cmp.status === "failed" || !cmp.before || !cmp.after ? (

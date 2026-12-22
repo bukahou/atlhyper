@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChangeItem } from "@/api/changes";
 import { resourcesJa } from "@/i18n/locales/ui-resources-ja";
 import { resourcesZh } from "@/i18n/locales/ui-resources-zh";
-import { changeText, durationText } from "./change-text";
+import { changeLine, changeText, durationText, singleRow } from "./change-text";
 
 // 默认不带来源（只看「改了什么」那几行）；来源那一行在各自的用例里给
 const base = { id: "1", at: "2026-11-28T07:02:00Z", entity: { key: "shop/deployment/checkout", kind: "deployment", namespace: "shop", name: "checkout" }, actor: "", source: "k8s", origin: "" as ChangeItem["origin"] } as const;
@@ -134,5 +134,28 @@ describe("durationText", () => {
     expect(durationText(600, resourcesZh)).toBe("10 分钟");
     expect(durationText(7200, resourcesZh)).toBe("2 小时");
     expect(durationText(null, resourcesZh)).toBe("—");
+  });
+});
+
+describe("changeLine：列表里的一行", () => {
+  const images = [{ container: "app", from: "registry.example.com/app:dev-1111111", to: "registry.example.com/app:dev-2222222" }];
+  const release = item("rollout", { images, envChanged: true, argoApp: "shop" }, { origin: "argocd", version: { from: "1111111", to: "2222222" } });
+
+  it("换了镜像：先写换到哪一版，完整的镜像地址不在这一行", () => {
+    expect(changeLine(singleRow(release), resourcesZh)).toEqual({ entity: "shop/checkout", title: "发布 1111111 → 2222222", notes: "改了环境变量（个数没变）", origin: "Argo CD 同步" });
+  });
+
+  it("说不出换到哪一版（只换了镜像仓库）时照写镜像", () => {
+    expect(changeLine(singleRow({ ...release, version: undefined }), resourcesZh).notes).toContain("registry.example.com/app:dev-2222222");
+  });
+
+  it("几个组件合成一行：写应用与组件；从不同的版本换过来时只写换到哪一版", () => {
+    const row = { ...singleRow(release), items: [release, release], release: { app: "shop-dev", version: { from: "", to: "2222222" }, components: ["api", "web"] } };
+    expect(changeLine(row, resourcesZh)).toEqual({ entity: "shop-dev", title: "发布 2222222", notes: "api、web", origin: "Argo CD 同步" });
+  });
+
+  it("来源说不出时不写；AtlHyper 下发的写操作人", () => {
+    expect(changeLine(singleRow(item("job_finished", { result: "succeeded" }, { origin: "none" })), resourcesZh).origin).toBe("");
+    expect(changeLine(singleRow(item("command", { action: "restart", status: "success" }, { origin: "atlhyper", actor: "ops-a" })), resourcesZh).origin).toBe("ops-a 操作");
   });
 });

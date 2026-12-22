@@ -135,7 +135,7 @@ export interface paths {
         };
         /**
          * 变更时间线（快照比对发现的变更、方案的执行与改回、AtlHyper 下发的写指令、AtlHyper 自己的设置修改，最新的在前）
-         * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串。设置的修改（setting_changed）：谁改的、改前改后的值（detail.fields）、 自定告警条件的名字（detail.conditionName）只给有 audit.read 的人。不给时间窗时取最近 24 小时；带 entity 时取整个保留期（30 天）。 翻页：时间窗固定，按 nextOffset 往前取
+         * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串。设置的修改（setting_changed）：谁改的、改前改后的值（detail.fields）、 自定告警条件的名字（detail.conditionName）只给有 audit.read 的人。不给时间窗时取最近 24 小时；带 entity 时取整个保留期（30 天）。 同一次发布的几个组件合成一行；offset 与 limit 按行数。翻页：时间窗固定，按 nextOffset 往前取
          */
         get: operations["listChanges"];
         put?: never;
@@ -3964,21 +3964,48 @@ export interface components {
          * @enum {string}
          */
         ChangeOrigin: "atlhyper" | "argocd" | "restart" | "hpa" | "manual" | "schedule" | "unknown" | "none";
-        ChangeListResponse: {
+        ChangeRowsResponse: {
             window: components["schemas"]["DataWindow"];
             /** @description 可以筛的种类与来源（页面的可选项） */
             filters: {
                 kinds: components["schemas"]["ChangeKind"][];
                 origins: components["schemas"]["ChangeOrigin"][];
             };
-            items: components["schemas"]["ChangeItem"][];
+            /** @description 最新的在前，最多 limit 行；同一次发布的几个组件合成一行 */
+            rows: components["schemas"]["ChangeRow"][];
             /**
              * Format: int64
-             * @description 时间窗内满足条件的总条数（可能多于 items）
+             * @description 时间窗内满足条件的变更共多少条（合成一行的按条数算，所以可能多于行数）
              */
             total: number;
-            /** @description 还有更早的：同一个时间窗、用这个 offset 取下一页；没有了为 null */
+            /** @description 还有更早的：同一个时间窗、用这个 offset（按行数）取下一页；没有了为 null */
             nextOffset: number | null;
+        };
+        /** @description 变更列表的一行：一条变更，或同一次发布的几个组件 */
+        ChangeRow: {
+            id: string;
+            /**
+             * Format: date-time
+             * @description 几个组件时是最晚的那个
+             */
+            at: string;
+            /** @description 几个组件时最晚的在前 */
+            items: components["schemas"]["ChangeItem"][];
+            release?: components["schemas"]["ChangeRelease"];
+        };
+        /** @description 几个组件合成一行时才有：同一个应用的几个组件 10 分钟内换到同一个版本 */
+        ChangeRelease: {
+            /** @description Argo 应用；不是 Argo 同步的是命名空间 */
+            app: string;
+            version: components["schemas"]["ChangeVersion"];
+            /** @description 工作负载的名字，几个共有的开头不写（shop-web、shop-api → web、api） */
+            components: string[];
+        };
+        /** @description 换镜像的前后两版：标签（两版都带提交号时去掉共有的开头，如 dev-2d63177 → 2d63177），没有标签时是摘要的前 12 位 */
+        ChangeVersion: {
+            /** @description 几个组件从不同的版本换过来时为空串 */
+            from: string;
+            to: string;
         };
         ChangeItem: {
             id: string;
@@ -3987,6 +4014,8 @@ export interface components {
             kind: components["schemas"]["ChangeKind"];
             entity: components["schemas"]["ChangeEntity"];
             detail: components["schemas"]["ChangeDetail"];
+            /** @description 只在 rollout：换了镜像时的前后两版；没换镜像、只换了镜像仓库时不给 */
+            version?: components["schemas"]["ChangeVersion"];
             /** @description 操作人（经 AtlHyper 下发的人、Argo 手动同步时 Argo 记下的发起人；设置的修改要 audit.read）；认不出、或调用方无权看时为空串 */
             actor: string;
             /**
@@ -12449,7 +12478,7 @@ export interface operations {
                 namespace?: string;
                 /** @description 只看这些来源，逗号分隔（ChangeOrigin） */
                 origins?: string;
-                /** @description 跳过最新的多少条（同一个时间窗往前翻页） */
+                /** @description 跳过最新的多少行（同一个时间窗往前翻页） */
                 offset?: number;
                 /** @description 只看这些种类，逗号分隔（ChangeKind） */
                 kinds?: string;
@@ -12467,7 +12496,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChangeListResponse"];
+                    "application/json": components["schemas"]["ChangeRowsResponse"];
                 };
             };
             /** @description 参数不对 */

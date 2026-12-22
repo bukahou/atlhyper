@@ -13,11 +13,11 @@ import { codeChangesQuery } from "@/queries/code";
 import { Btn } from "@/ui/primitives/basic";
 import { CommitList } from "./CodeChangesList";
 
-export function ReleaseCommits({ workload, at }: { workload: string; at: string }) {
+export function ReleaseCommits({ workload, at, defaultOpen = false }: { workload: string; at: string; /** 一开始就列出来（从那一行上点进来的） */ defaultOpen?: boolean }) {
   const { t } = useI18n();
   const x = t.ui.code;
   const can = useCan()("code.read");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const { clusterId } = useCurrentCluster();
   const t0 = Date.parse(at);
   const params = { workload, from: new Date(t0 - 1000).toISOString(), to: new Date(t0 + 1000).toISOString(), releaseOnly: true };

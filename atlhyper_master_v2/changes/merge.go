@@ -24,6 +24,7 @@ func MergeRollouts(items []model.ChangeItem) []model.ChangeItem {
 				at, _ := time.Parse(time.RFC3339, it.At)
 				if at.Sub(prev) <= MergeWithin {
 					out[i].Detail = mergeDetail(out[i].Detail, it.Detail)
+					out[i].Version = VersionOf(out[i].Detail)
 					continue
 				}
 			}

@@ -330,6 +330,8 @@ type QueryConformance interface {
 type QueryChanges interface {
 	// ListChanges 快照比对发现的变更 + AtlHyper 下发的写指令，合并后按时间倒序
 	ListChanges(ctx context.Context, q model.ChangeListQuery) (*model.ChangeListResponse, error)
+	// ListChangeRows 同上，同一次发布的几个组件合成一行；offset 与 limit 按行数
+	ListChangeRows(ctx context.Context, q model.ChangeListQuery) (*model.ChangeRowsResponse, error)
 	// LatestChangeAt 每个对象最近一次某种变更的时间（实体键 → 时间；工作负载列表的「上次更新」用）
 	LatestChangeAt(ctx context.Context, clusterID, kind string) (map[string]time.Time, error)
 }

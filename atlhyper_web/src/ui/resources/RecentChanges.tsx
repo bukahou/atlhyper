@@ -23,11 +23,11 @@ export function RecentChanges({ entity, inCard = false }: { entity: string; /** 
   return (
     <div>
       {!inCard && <h2>{s.drawer.changes}</h2>}
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.drawer.noChanges}>
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.rows.length === 0} empty={s.drawer.noChanges}>
         {(d) => (
-          <div>
-            {d.items.map((c) => (
-              <ChangeRow key={c.id} item={c} now={now} />
+          <div className="chg-list">
+            {d.rows.map((c) => (
+              <ChangeRow key={c.id} row={c} now={now} />
             ))}
           </div>
         )}

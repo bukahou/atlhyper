@@ -288,6 +288,9 @@ export const resourcesZh = {
   },
   change: {
     rollout: "发布",
+    rolloutVersion: "发布 {from} → {to}",
+    rolloutTo: "发布 {to}",
+    listSeparator: "、",
     image: "{container} 的镜像从 {from} 换成 {to}",
     resources: "改了资源申请或上限",
     env: "环境变量从 {from} 个变成 {to} 个",
@@ -362,11 +365,11 @@ export const resourcesZh = {
     allOrigins: "全部来源",
     entity: "只看：{entity}",
     clearEntity: "看全部对象",
-    total: "这段时间共 {n} 条",
+    total: "这段时间共 {n} 条，同一次发布的合成一行",
     windowFixed: "{from} 到 {to}（事件的时间轴）",
     windowRange: "{from} 到 {to}",
     windowEntity: "这个对象最近 30 天",
-    more: "往前再看 {n} 条",
+    more: "往前再看 {n} 行",
     refresh: "刷新",
     empty: "这段时间没有变更。",
     kinds: {

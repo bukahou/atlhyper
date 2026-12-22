@@ -86,8 +86,6 @@ function ChangesBody({
   const namespaces = useQuery(namespaceListQuery(clusterId));
   const first = query.data?.pages[0];
   const filters = first?.filters;
-  const loaded = query.data?.pages.reduce((n, p) => n + p.items.length, 0) ?? 0;
-  const remaining = first ? Math.max(0, first.total - loaded) : 0;
 
   return (
     <main className="content">
@@ -139,16 +137,18 @@ function ChangesBody({
         aside={<span>{fill(spanText, { from: shortDateTime(span[0], now), to: shortDateTime(span[1], now) })}</span>}
         className="c12"
       >
-        <QueryBlock query={query} requireCluster isEmpty={(d) => d.pages[0].items.length === 0} empty={s.empty}>
+        <QueryBlock query={query} requireCluster isEmpty={(d) => d.pages[0].rows.length === 0} empty={s.empty}>
           {(d) => (
-            <div className="card-bd">
-              {d.pages.flatMap((p) => p.items).map((item) => (
-                <ChangeRow key={item.id} item={item} now={now} showEntity />
+            <div className="chg-list">
+              {d.pages.flatMap((p) => p.rows).map((row) => (
+                <ChangeRow key={row.id} row={row} now={now} showEntity />
               ))}
               {query.hasNextPage && (
-                <Btn small onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
-                  {fill(s.more, { n: Math.min(PAGE_SIZE, remaining || PAGE_SIZE) })}
-                </Btn>
+                <div className="chg-ft">
+                  <Btn small onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
+                    {fill(s.more, { n: PAGE_SIZE })}
+                  </Btn>
+                </div>
               )}
             </div>
           )}

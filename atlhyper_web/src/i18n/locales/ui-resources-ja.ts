@@ -286,6 +286,9 @@ export const resourcesJa: typeof resourcesZh = {
   },
   change: {
     rollout: "リリース",
+    rolloutVersion: "リリース {from} → {to}",
+    rolloutTo: "リリース {to}",
+    listSeparator: "、",
     image: "{container} のイメージを {from} から {to} に変更",
     resources: "リソースの要求または上限を変更",
     env: "環境変数が {from} 個から {to} 個に",
@@ -351,11 +354,11 @@ export const resourcesJa: typeof resourcesZh = {
     allOrigins: "すべての変更元",
     entity: "対象：{entity}",
     clearEntity: "すべての対象を表示",
-    total: "この期間に {n} 件",
+    total: "この期間に {n} 件（同じリリースは 1 行にまとめて表示）",
     windowFixed: "{from} から {to}（インシデントの時間軸）",
     windowRange: "{from} から {to}",
     windowEntity: "この対象の直近 30 日",
-    more: "さらに {n} 件さかのぼる",
+    more: "さらに {n} 行さかのぼる",
     refresh: "更新",
     empty: "この期間に変更はありません。",
     kinds: {

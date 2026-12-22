@@ -206,7 +206,7 @@ export function HomeIncidents({ clusterId }: { clusterId: string }) {
 }
 
 /** 总览：后端默认时间窗里的几条变更（window 写明），全部在变更页 */
-const HOME_CHANGES = 5;
+const HOME_CHANGES = 8;
 
 export function HomeChanges({ clusterId }: { clusterId: string }) {
   const { t } = useI18n();
@@ -218,11 +218,11 @@ export function HomeChanges({ clusterId }: { clusterId: string }) {
   const win = query.data ? windowText(query.data.window, t.ui.home.win) : "";
   return (
     <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.changes()}>{total > 0 ? fill(h.asideCount, { window: win, n: total }) : h.aside}</UiLink>} className="c12">
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={fill(h.empty, { window: win })}>
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.rows.length === 0} empty={fill(h.empty, { window: win })}>
         {(d) => (
-          <div>
-            {d.items.map((c) => (
-              <ChangeRow key={c.id} item={c} now={now} showEntity />
+          <div className="chg-list">
+            {d.rows.map((c) => (
+              <ChangeRow key={c.id} row={c} now={now} showEntity />
             ))}
           </div>
         )}
