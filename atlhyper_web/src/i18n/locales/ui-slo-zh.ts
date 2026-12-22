@@ -30,6 +30,7 @@ export const sloZh = {
   table: {
     title: "对外入口",
     hint: "{count} 个 · 点一行看下面的详情",
+    quiet: "另外 {n} 个在目标窗口（{target}）里没有请求",
     entry: "入口",
     bars: "最近 7 天",
     bars24h: "最近 24 小时",
