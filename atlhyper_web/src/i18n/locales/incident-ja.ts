@@ -125,7 +125,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   evidenceAffected: "{affected} / {total} メンバー",
   evidenceFirstSeen: "初回 {time}",
   evidenceLastSeen: "最新 {time}",
-  evidenceLegacy: "改修前のインシデントには根拠が記録されていません。検知記録は下のタイムラインを参照してください。",
+  evidenceLegacy: "改修前のインシデントには根拠が記録されていません。検知記録はタイムラインを参照してください。",
   evidenceNone: "根拠なし：この対象ではローカルな異常シグナルが記録されていません。",
 
   nextStepsTitle: "次の一手",
@@ -225,7 +225,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   },
   timelineSeverity: "重大度 {severity}",
   timelineRisk: "リスク {risk}",
-  timelineAnomalyMerged: "× {count}（{first} – {last}）、上の「主な根拠」に集約済み",
+  timelineAnomalyMerged: "× {count}（{first} – {last}）、「主な根拠」に集約済み",
   timelineEmpty: "タイムラインの記録なし",
 
   historyTitle: "履歴",

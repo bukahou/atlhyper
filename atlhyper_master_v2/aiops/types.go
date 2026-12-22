@@ -1195,6 +1195,12 @@ type IncidentDetail struct {
 	ImpactsUnchecked []string `json:"impactsUnchecked"`
 	// ImpactsLimit 被连带对象到了上限、有新对象没记上时为上限 N（页面写「只记了前 N 个」）；没到上限为 nil
 	ImpactsLimit *int `json:"impactsLimit"`
+	// ExpectedRelease 计划内的发布背后的那次发布（查询层按变更记录补）；不是发布、没查到为 null
+	ExpectedRelease *IncidentRelease `json:"expectedRelease"`
+	// Moments 来龙去脉的几个时刻（MomentsOf，查询层补）
+	Moments []IncidentMoment `json:"moments"`
+	// InvestigationState 原因查到哪一步（model.InvestigationState*，查询层补）：只说查没查清，谁都能看；结论本身另有权限
+	InvestigationState string `json:"investigationState"`
 }
 
 // 证据的情况（IncidentDetail.EvidenceStatus）

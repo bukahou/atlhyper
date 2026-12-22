@@ -125,7 +125,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   evidenceAffected: "{affected} / {total} 个成员",
   evidenceFirstSeen: "首次 {time}",
   evidenceLastSeen: "最近 {time}",
-  evidenceLegacy: "改版前的事件没有记录证据，检测记录见下方时间线。",
+  evidenceLegacy: "改版前的事件没有记录证据，检测记录见时间线。",
   evidenceNone: "暂无证据：本主体没有记录到本地异常信号。",
 
   nextStepsTitle: "下一步",
@@ -225,7 +225,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   },
   timelineSeverity: "严重度 {severity}",
   timelineRisk: "风险 {risk}",
-  timelineAnomalyMerged: "× {count}（{first} – {last}），已汇总到上方「关键证据」",
+  timelineAnomalyMerged: "× {count}（{first} – {last}），已汇总到「关键证据」",
   timelineEmpty: "暂无时间线记录",
 
   historyTitle: "历史",

@@ -269,17 +269,16 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 		}
 	}
 	if detail != nil {
-		// 快照读不到不影响详情本身：成员状态与影响数字留空；服务恢复先看进入恢复观察时记下的，没记下再按快照，都没有写未知
-		var snap *cluster.ClusterSnapshot
-		if q.store != nil {
-			if s, err := q.store.GetSnapshot(detail.ClusterID); err == nil && s != nil {
-				snap = s
-				enrichIncidentDetail(detail, snap)
-			}
+		// 快照读不到不影响详情本身：成员状态与影响数字留空
+		if snap := q.snapshotOf(detail.ClusterID); snap != nil {
+			enrichIncidentDetail(detail, snap)
 		}
-		detail.ActualRecovery = aiops.ActualRecoveryOf(detail, snap, q.aiopsEngine.IncidentRecordedRecovery(ctx, incidentID), time.Now())
-	}
-	if detail != nil {
+		detail.Moments = q.momentsOf(ctx, detail)
+		state, err := q.investigationState(ctx, incidentID)
+		if err != nil {
+			return nil, err
+		}
+		detail.InvestigationState = state
 		detail.Verdict = aiops.VerdictOf(detail) // 成员数与影响数字补完之后再选模板
 		detail.RootNote = aiops.RootNoteOf(detail)
 		detail.Similar = q.similarIncidents(ctx, detail)
@@ -423,6 +422,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	chain.WithLinked(ctx, c, detail, signals, q.history, snap, now)
 	chain.MarkEmpty(c, detail)
 	q.withChainChanges(ctx, c, detail, signals, snap, hosts)
+	chain.WithBrief(c, detail, q.chainLines(ctx, detail, signals))
 	return c, snap, detail.ClusterID, nil
 }
 
@@ -431,11 +431,8 @@ var chainLog = logger.Module("Chain")
 // probeConditionHosts 开立或并入这起事件的「从外面探测」条件与自带检测（从外面打不开、证书快到期）盯的域名（按域名排）；
 // 条件已删掉、或读不到条件表时只有自带检测的
 func (q *AIOpsQuery) probeConditionHosts(ctx context.Context, detail *aiops.IncidentDetail) []string {
-	ids := map[string]bool{}
+	ids := matchedConditionIDs(detail)
 	detected := map[string]bool{} // 自带检测盯的域名（库里就有，不查条件表）
-	if detail.Source == database.IncidentSourceCondition && detail.ConditionID != "" {
-		ids[detail.ConditionID] = true
-	}
 	if detail.Detector != nil && detail.Detector.Target != "" {
 		detected[detail.Detector.Target] = true
 	}
@@ -443,9 +440,6 @@ func (q *AIOpsQuery) probeConditionHosts(ctx context.Context, detail *aiops.Inci
 		var d aiops.ConditionMatchDetail
 		if e == nil || e.EventType != aiops.TimelineConditionMatched || json.Unmarshal([]byte(e.Detail), &d) != nil {
 			continue
-		}
-		if d.ConditionID != "" {
-			ids[d.ConditionID] = true
 		}
 		if d.DetectorKey != "" && d.Target != "" {
 			detected[d.Target] = true

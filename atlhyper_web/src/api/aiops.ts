@@ -228,6 +228,12 @@ export interface IncidentDetail extends Omit<Incident, "root" | "impacted">, Inc
   impacted: IncidentDetailGrouping["impacted"];
   entities: IncidentEntity[];
   timeline: IncidentTimeline[];
+  /** 计划内的发布背后的那次发布；不是发布、没查到为 null。旧版主控不给（下面两项同） */
+  expectedRelease?: import("@/types/api.gen").components["schemas"]["IncidentRelease"] | null;
+  /** 来龙去脉的几个时刻 */
+  moments?: import("@/types/api.gen").components["schemas"]["IncidentMoment"][];
+  /** 原因查到哪一步（不含结论，谁都能看） */
+  investigationState?: import("@/types/api.gen").components["schemas"]["AIOpsIncidentDetail"]["investigationState"];
   /** 告警条件开的事件：条件盯的对象（调用别人出的错，被调的路径按权限由后端裁）；不是条件开的为 null。旧版主控不给 */
   conditionTarget?: ConditionTargetView | null;
 }
@@ -429,6 +435,13 @@ export async function getLaneEvidence(id: string, lane: string, signal?: AbortSi
 }
 
 /** 事件最近一次调查（ai.analyze） */
+export type CodeFixView = import("@/types/api.gen").components["schemas"]["CodeFixView"];
+
+/** 调查结论里的代码修改建议，对着线上那个提交的原文写成「− / +」 */
+export async function getIncidentCodeFixes(id: string, signal?: AbortSignal): Promise<{ items: CodeFixView[] }> {
+  return (await get<{ items: CodeFixView[] }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/code-fixes`, undefined, signal)).data;
+}
+
 export type IncidentInvestigation = import("@/types/api.gen").components["schemas"]["IncidentInvestigation"];
 export type InvestigationPoint = import("@/types/api.gen").components["schemas"]["InvestigationPoint"];
 export type InvestigationHistoryItem = import("@/types/api.gen").components["schemas"]["InvestigationHistoryItem"];

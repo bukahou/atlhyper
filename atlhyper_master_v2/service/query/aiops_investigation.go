@@ -102,6 +102,8 @@ func (q *AIOpsQuery) annotateConclusion(ctx context.Context, shown *model.Incide
 	if d == nil {
 		return
 	}
+	own := *d // 补恢复时刻不改引擎给的那一份
+	shown.Moments = codeMoments(shown.Findings.CodeOrigin, q.momentsOf(ctx, &own))
 	shown.GroupJoinedAfter = groupJoinedAfter(d, incidentID, at)
 	status, since := incident.AdviceStatusOf(d.Incident, d.Timeline, at)
 	shown.AdviceStatus = status
@@ -147,6 +149,9 @@ func failedAfter(failed *aiops.InvestigationFailedDetail, latest *database.AIRep
 // withHistory 补上说明的上限与以前的几次深度分析（earlier 新的在前，不含正在显示的那份）
 func withHistory(out *model.IncidentInvestigation, earlier []*database.AIReport) (*model.IncidentInvestigation, error) {
 	out.NoteMaxLength = enricher.MaxAnalysisNote
+	if out.Moments == nil {
+		out.Moments = []aiops.IncidentMoment{}
+	}
 	if out.RejectedParts == nil {
 		out.RejectedParts = []string{}
 	}
@@ -214,6 +219,7 @@ func investigationOf(r *database.AIReport, view stepView) (*model.IncidentInvest
 		return nil, fmt.Errorf("报告 %d 的调查步骤: %w", r.ID, err)
 	}
 	out.Steps = steps
+	out.Conclusion = model.ConclusionOf(out.Structured, out.Findings.Confidence)
 	return out, nil
 }
 

@@ -450,7 +450,7 @@ a.logs-top{display:block} a.logs-top:hover{border-color:var(--line2)}
 .evidence-grid ul{display:grid;gap:6px;list-style:none}
 .evidence-grid li{display:flex;align-items:baseline;gap:8px;font-size:12.5px}
 .evidence-grid li small{display:block;font-size:11.5px;color:var(--fg3)}
-.evidence-grid li>span{min-width:0}
+.evidence-grid li>span{min-width:0;flex:1}
 .evidence-grid dl{display:grid;gap:4px}
 .evidence-grid dl div{display:flex;justify-content:space-between;gap:12px;font-size:12.5px}
 .evidence-grid dt{color:var(--fg2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -560,7 +560,7 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 /* ---------- 错误详情（/errors/{fingerprint}）：主卡先说结论，侧卡是现在怎么样 ---------- */
 .ed-main{grid-column:span 8;align-self:start;overflow:hidden} .ed-side{grid-column:span 4;align-self:start;overflow:hidden}
 .ed-path{grid-column:span 7;align-self:start} .ed-reqs{grid-column:span 5;align-self:start}
-.ed-link{color:var(--accent);font-size:12.5px;white-space:nowrap} .ed-link:hover{text-decoration:underline;text-underline-offset:3px}
+.ed-link{color:var(--accent);font-size:12.5px;white-space:nowrap} button.ed-link,.if-rest{background:none;border:0;padding:0} .ed-link:hover{text-decoration:underline;text-underline-offset:3px}
 .ed-wait{padding:28px 20px;color:var(--fg3);font-size:13px}
 /* 结论 */
 .ed-verdict{padding:18px 20px 16px;border-bottom:1px solid var(--line)}
@@ -629,6 +629,53 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
   .ed-fr{grid-template-columns:18px minmax(0,1fr)} .ed-fr > span,.ed-fr > a{grid-column:2} .ed-gap,.ed-rest{padding-left:44px}
   .ed-req,.ed-req.dated{grid-template-columns:auto auto auto minmax(0,1fr) auto} .ed-code div{grid-template-columns:44px minmax(max-content,1fr)} .ed-code i{padding-right:12px}
   .ed-how dl{grid-template-columns:minmax(0,1fr);gap:2px;padding-left:16px} .ed-how dd{margin-bottom:10px} .ed-tabs,.ed-how > .code-how{padding-left:16px}
+}
+
+/* ---------- 事件详情（/incidents/{id}）：主卡先说原因与怎么办，侧卡随滚动停住；时刻线、代码、侧卡的行与错误详情共用 .ed-* ---------- */
+.if-left{grid-column:span 8;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start} .if-main{overflow:hidden}
+.if-side{position:sticky;top:68px;max-height:calc(100vh - 84px);overflow-y:auto} body:has(.banner.conn) .if-side{top:107px;max-height:calc(100vh - 123px)}
+.if-line{display:block} .if-line + .if-line{margin-top:3px} .ed-link.if-wrap{white-space:normal}
+/* 原因 */
+.if-cause{padding:18px 20px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px} .if-cause > h2{font:600 18px/1.4 var(--f-ui);text-wrap:balance} .if-cause.planned{background:var(--acc-bg)}
+.if-cause .ed-line{margin-top:6px} .if-cause.planned .ed-line li u{background:none} .if-cause .inv-lastfail{margin-bottom:0;font-size:13px}
+.if-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:12.5px;color:var(--fg3)} .if-top > b{color:var(--fg);font-weight:600;font-size:13.5px}
+.if-conf{display:inline-flex;align-items:center;gap:8px;color:var(--fg2)} .if-conf i{width:64px;height:5px;border-radius:3px;background:var(--line2);overflow:hidden} .if-conf u{display:block;height:100%;background:var(--ok);border-radius:3px} .if-conf.low u{background:var(--warn)}
+.if-why{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px 14px} :root:lang(ja) .if-why{grid-template-columns:96px minmax(0,1fr)}
+.if-why dt{color:var(--fg3);font-size:13px;line-height:26px} .if-why dd{min-width:0;font:600 17px/1.55 var(--f-ui);letter-spacing:-.005em;overflow-wrap:anywhere} .if-why dd.long{font:500 15px/1.7 var(--f-ui);letter-spacing:0} .if-why dd.sub{font:400 14.5px/1.7 var(--f-ui);letter-spacing:0}
+.if-sec{border-top:1px solid var(--line);padding:14px 20px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.if-sec h3{font:600 13px/1.4 var(--f-ui);display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px} .if-sec h3 span{font-weight:400;font-size:12px;color:var(--fg3)}
+/* 建议这样改 */
+.if-fix{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:13.5px} .if-fix + .if-fix,.ed-more .if-fix{margin-top:14px} .if-fix .mut2{font-size:13px} .if-fix .xs{font-size:12px}
+.if-diff{font:400 13px/1.75 var(--f-mono);border:1px solid var(--line);border-radius:10px;overflow-x:auto;background:var(--bg);tab-size:4} .if-diff.plain{padding:8px 12px;white-space:pre;color:var(--fg2)}
+.if-diff div{display:grid;grid-template-columns:44px 18px minmax(max-content,1fr);min-width:max-content;white-space:pre;color:var(--fg2)} .if-diff i{font-style:normal;text-align:right;padding-right:12px;color:var(--fg4);user-select:none} .if-diff i + i{padding:0;text-align:left;color:inherit}
+.if-diff .del{background:var(--crit-bg);color:var(--fg)} .if-diff .del i + i{color:var(--crit)} .if-diff .add{background:var(--ok-bg);color:var(--fg)} .if-diff .add i + i{color:var(--ok)}
+/* 接下来做什么 */
+.if-todo{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;counter-reset:todo;list-style:none;padding:0} .if-todo > li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;counter-increment:todo}
+.if-todo > li::before{content:counter(todo);width:22px;height:22px;border-radius:50%;background:var(--hover);font:500 12px/22px var(--f-mono);text-align:center;color:var(--fg2)}
+.if-todo b{font-weight:500;font-size:14px;line-height:22px} .if-todo p{font-size:12.5px;line-height:1.6;color:var(--fg2);margin-top:2px;overflow-wrap:anywhere} .if-todo code{display:block;margin-top:6px;font:400 12px/1.6 var(--f-mono);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.if-plans .plans{padding:8px 0 0} .if-plans{border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+/* 侧卡 */
+.if-stat{padding:16px 18px 14px} .if-stat h2{font:600 17px/1.35 var(--f-ui)} .if-stat h2::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--fg4);margin-right:9px;vertical-align:2px}
+.if-stat h2.ok::before{background:var(--ok)} .if-stat h2.crit::before{background:var(--crit)} .if-stat h2.warn::before{background:var(--warn)} .if-stat h2.acc::before{background:var(--accent)} .if-stat > p{font-size:12.5px;line-height:1.6;color:var(--fg2);margin-top:4px}
+.if-spark{margin:14px 0 0} .if-spark figcaption{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--fg3)} .if-spark figcaption .clip{min-width:0;flex:0 1 auto} .if-spark figcaption span + span{white-space:nowrap} .if-spark figcaption b{margin-left:auto;font:600 14px var(--f-ui);color:var(--fg);white-space:nowrap}
+.if-spark svg{display:block;width:100%;height:74px;margin-top:6px} .if-spark path{fill:none;stroke:var(--series);stroke-width:2;vector-effect:non-scaling-stroke} .if-spark path.area{stroke:none;fill:var(--series);fill-opacity:.14}
+.if-spark svg svg{margin:0} .if-spark .bad path{stroke:var(--crit)} .if-spark .bad path.area{stroke:none;fill:var(--crit);fill-opacity:.18} .if-spark .under{fill:var(--surface)} .if-spark line{stroke:var(--fg3);stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+/* 故障链收起的几环、查到了什么、时间线里的变更 */
+.if-rest{display:block;width:100%;text-align:left;border-top:1px solid var(--line);padding:11px 16px;font-size:12.5px;line-height:1.6;color:var(--fg2);overflow-wrap:anywhere} button.if-rest:hover{background:var(--raised);color:var(--fg)}
+.if-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))} .if-cols > section{padding:12px 16px 14px;border-left:1px solid var(--line);min-width:0} .if-cols > section:first-child{border-left:0}
+.if-cols h3{font:600 13px var(--f-ui);display:flex;align-items:center;gap:8px;margin-bottom:4px} .if-cols h3 i{font:600 13px var(--f-mono);color:var(--fg3)} .if-cols .confirmed h3 i{color:var(--ok)} .if-cols .open h3 i{color:var(--warn)}
+.if-cols details,.if-cols section > p{border-top:1px solid var(--line);padding:8px 0;font-size:13px;line-height:1.55} .if-cols h3 + details,.if-cols h3 + p{border-top:0} .if-cols summary{cursor:pointer;list-style:none} .if-cols summary::-webkit-details-marker{display:none} .if-cols summary:hover{color:var(--accent)} .if-cols details p{font-size:12.5px;color:var(--fg2);margin-top:4px;overflow-wrap:anywhere}
+.if-tl li{align-items:start} .if-tl li > .dot{align-self:start;margin-top:7px} .if-change{min-width:0} .if-chg b{display:block;font-weight:500;color:var(--fg);overflow-wrap:anywhere} .if-chg span{overflow-wrap:anywhere} .if-chg .inc-x{margin-top:4px} .if-tl li{break-inside:avoid} @media(min-width:1081px){.c12 > .if-tl{columns:2;column-gap:32px}} .if-tl-ft{display:grid;justify-items:start;gap:6px;border-top:1px solid var(--line);padding:11px 16px 13px;font-size:12.5px;color:var(--fg2)} .if-tl-ft .ed-link{white-space:normal;text-align:left} .if-tl-ft .if-change{justify-self:stretch}
+/* 收起的几块 */
+.if-fold + .if-fold,.if-cols + .if-fold{border-top:1px solid var(--line)} .if-fold > summary{cursor:pointer;padding:13px 16px;font:500 13.5px/1.5 var(--f-ui);display:flex;align-items:baseline;gap:10px;list-style:none} .if-fold > summary::-webkit-details-marker{display:none} .if-fold > summary:hover{background:var(--raised)} .if-fold > summary:focus-visible{outline-offset:-2px}
+.if-fold > summary::before{content:"›";flex:none;color:var(--fg3);transition:transform .15s} .if-fold[open] > summary::before{transform:rotate(90deg)} .if-fold > summary > span{min-width:0;font-weight:400;font-size:12.5px;color:var(--fg3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .if-fold-bd{padding-bottom:10px;scroll-margin-top:120px}
+.if-main{scroll-margin-top:68px}
+@media(max-width:1080px){
+  .if-left{display:contents} .if-main{grid-column:1/-1;order:1} .if-side{position:static;max-height:none;order:2} .if-after{grid-column:1/-1} .if-page > *,.if-after{order:3} .if-page > .ph,.if-page > .owner-bar{order:0} .if-page > .if-side{order:2}
+}
+@media(max-width:640px){
+  .if-why{grid-template-columns:minmax(0,1fr);gap:0} :root:lang(ja) .if-why{grid-template-columns:minmax(0,1fr)} .if-why dd{margin-bottom:8px} .if-cols > section{border-left:0;border-top:1px solid var(--line)} .if-cols > section:first-child{border-top:0} .if-diff div{grid-template-columns:34px 16px minmax(max-content,1fr)} .if-diff i{padding-right:8px}
+  .if-fold > summary{flex-wrap:wrap;gap:2px 10px} .if-fold > summary > span{white-space:normal;flex-basis:100%;padding-left:18px}
 }
 
 /* 设置 · 通知：静默与维护时段两栏顶上那句区别；维护时段的现状、列表与表单 */

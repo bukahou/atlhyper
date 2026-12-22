@@ -92,6 +92,7 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 	}
 	switch lastDeploy := pickDeployBeforeOnset(candidates); {
 	case lastDeploy != nil:
+		c.Brief.Suspect = suspectOf(lastDeploy, onset)
 		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesDeployBeforeOnset, map[string]any{
 			"namespace": lastDeploy.item.Entity.Namespace, "name": lastDeploy.item.Entity.Name, "at": lastDeploy.item.At,
 			"minutes": int(onset.Sub(lastDeploy.at).Minutes()),

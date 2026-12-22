@@ -30,6 +30,9 @@ type IncidentChain struct {
 	Round *ChainRound `json:"round"`
 	// ChangesBeforeSeconds 时间轴起点之前，开始前多久之内的变更也列出来：有关的进 Changes、无关的进 OtherChanges（= ChainChangesBeforeSeconds）
 	ChangesBeforeSeconds int `json:"changesBeforeSeconds"`
+	// Brief 第一屏要的归纳；Timeline 事件的变化与 Changes 按时间排在一起（早的在前，按看的人的权限裁过，网关填）
+	Brief    ChainBrief              `json:"brief"`
+	Timeline []IncidentTimelineEntry `json:"timeline"`
 }
 
 // ChainChangesBeforeSeconds 开始（复发过的是这一轮的起点）前多久之内的变更算「不久前」：列进故障链的变更（写出早多久；与事件无关的折叠），
@@ -131,6 +134,7 @@ const (
 // 环画的指标（ChainMetric.Key）
 const (
 	ChainMetricServiceP95       = "service.p95"
+	ChainMetricServiceErrorRate = "service.error_rate" // 错误率异常的服务行：请求失败的比例（百分数）
 	ChainMetricIngressErrorRate = "ingress.error_rate" // 入口行：经这个入口到后端服务的请求错误率（百分数）
 	ChainMetricExternalTotal    = "external.total_ms"  // 外部行：从外面打开这个域名的总耗时（毫秒，S1 探测）
 	ChainMetricNodeMemory       = "node.memory"
@@ -162,12 +166,21 @@ type ChainLane struct {
 	Marks                []ChainMark `json:"marks"`
 	// Current 最后一个有值的点；没有曲线时为 null
 	Current *ChainCurrent `json:"current"`
+	// Peak 起点之后（没有起点的是整条时间轴）最高的点；没有曲线时为 null
+	Peak *ChainCurrent `json:"peak"`
+	// Health 这一环算有问题、没发现异常，还是说不准（ChainHealth*）
+	Health string `json:"health"`
 	// Note 右侧那句话的代码（见 ChainNote*）
 	Note   string `json:"note"`
 	Status string `json:"status"` // ok / unavailable
 	Reason string `json:"reason"` // status = unavailable 时的原因，否则空串
 	// Linked 拓扑归并带出来的行（Role 是 linked_root / impacted / impacted_more / affected / affected_more）的说明；本事件自己的行为 null
 	Linked *ChainLinked `json:"linked"`
+
+	// 以下只供组装时用，不出接口：服务行画错误率而不是时延；这一环出问题期间的请求数；外部行探测失败了几次
+	DrawErrorRate bool          `json:"-"`
+	Requests      *LaneRequests `json:"-"`
+	ProbeFailures int           `json:"-"`
 }
 
 // ChainEntity 一环对应的实体

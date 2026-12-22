@@ -21,7 +21,8 @@ const clock = (iso: string) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-export function useChainLanes(compact = false): (chain: IncidentChain) => ChainChartLane[] {
+/** showPeak：已回落的事件，有问题的几环右侧写最高到过多少（现在的值多半已经回到平时） */
+export function useChainLanes(compact = false, showPeak = false): (chain: IncidentChain) => ChainChartLane[] {
   const { t } = useI18n();
   const s = t.ui.incidents;
   const c = s.chain;
@@ -64,7 +65,8 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
       key: l.key,
       name: label,
       values: l.values,
-      yMax: percent ? 100 : undefined,
+      // 占用率以 100% 为顶；失败的比例按自己的高低画，不然 20% 看着像平的
+      yMax: percent && !l.metric?.key.endsWith("error_rate") ? 100 : undefined,
       onsetIndex: l.onsetIndex,
       onsetLabel: relation,
       marks: l.marks.map((m) => {
@@ -94,7 +96,7 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
       // 右侧：现在的值 + 一句说明（说明按后端给的码出字）
       right: (
         <>
-          <strong>{l.current ? format(l.current.value) : "—"}</strong>
+          <strong>{showPeak && l.health === "problem" && l.peak ? fill(t.ui.incidentPage.side.peak, { v: format(l.peak.value) }) : l.current ? format(l.current.value) : "—"}</strong>
           <small>
             {note}
             {linked?.incidentId && (

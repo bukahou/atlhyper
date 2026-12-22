@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 
 // fakeHistory 按格给历史曲线，记下被问了什么
 type fakeHistory struct {
+	mu                sync.Mutex // 各环并发地问
 	err               error
 	services, ingress int
 	edgeNamespaces    []string
@@ -29,6 +31,8 @@ type fakeHistory struct {
 }
 
 func (f *fakeHistory) ServiceSeries(_ context.Context, _, ns, svc string, from, to time.Time, step time.Duration) (*apm.ServiceTimeSeries, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.services++
 	f.from, f.to, f.step = from, to, step
 	if f.err != nil {
@@ -38,6 +42,8 @@ func (f *fakeHistory) ServiceSeries(_ context.Context, _, ns, svc string, from, 
 }
 
 func (f *fakeHistory) IngressSeries(_ context.Context, _ string, from, to time.Time, step time.Duration) ([]slo.SLOHistoryPoint, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.ingress++
 	if f.err != nil {
 		return nil, f.err
@@ -46,6 +52,8 @@ func (f *fakeHistory) IngressSeries(_ context.Context, _ string, from, to time.T
 }
 
 func (f *fakeHistory) EdgeSeries(_ context.Context, _, ns string, from, to time.Time, step time.Duration) (*apm.EdgeSeries, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.edgeNamespaces = append(f.edgeNamespaces, ns)
 	if f.err != nil {
 		return nil, f.err

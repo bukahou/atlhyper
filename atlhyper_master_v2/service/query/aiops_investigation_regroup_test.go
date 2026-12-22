@@ -19,6 +19,10 @@ func (g groupEngine) GetIncidentDetail(context.Context, string) *aiops.IncidentD
 	return g.detail
 }
 
+func (g groupEngine) IncidentRecordedRecovery(context.Context, string) *aiops.RecordedRecovery {
+	return nil
+}
+
 // 代表的结论之后又有组员加入（没有自动重查、或重查没做成）：调查结果写之后加入了几起，页面标「可能过时」；
 // 结论比组员都新、或这一起不是代表时为 0
 func TestGetIncidentInvestigation_GroupJoinedAfter(t *testing.T) {

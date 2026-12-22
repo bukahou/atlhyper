@@ -1,0 +1,79 @@
+"use client";
+
+/**
+ * 查完的结论：查清没有、把握、什么时候查完；原因（没查清的写最可能与缺什么）、来龙去脉、建议这样改。
+ * 之后又查过一次没查完、又有几起加入这一组时，在最上面各说一行
+ */
+import type { IncidentDetail, IncidentInvestigation } from "@/api/aiops";
+import { useI18n } from "@/i18n/context";
+import { aiCodeMessage } from "@/lib/ai-error";
+import { staleConclusionText } from "@/lib/incident/cogroup";
+import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { delayLabel, isPlanned } from "@/ui/incidents/format";
+import { lastFailureLines } from "@/ui/incidents/investigation-failure";
+import { FixSection } from "./FixSection";
+import { MomentLine } from "./MomentLine";
+import { RejectedPoints } from "./RejectedPoints";
+
+/** 原因是一整段（直接原因与根本原因写在一起）时用小一号的字，不成一大片粗体 */
+const LONG_CAUSE = 80;
+/** 「缺什么」最多列几条还不确定的（全部在「查到了什么」里） */
+const MISSING_MAX = 2;
+
+export function Conclusion({ x, inv, now }: { x: IncidentDetail; inv: IncidentInvestigation; now: Date }) {
+  const { t } = useI18n();
+  const m = t.ui.incidentPage.main;
+  const s = t.ui.incidents.investigation;
+  const f = inv.findings;
+  const unclear = inv.conclusion === "unclear";
+  const pct = Math.round(f.confidence * 100);
+  const finished = shortDateTime(inv.startedAt, now);
+  const last = lastFailureLines(inv.lastFailure, finished, s, (code) => aiCodeMessage(code, t.aiops.ai));
+  const stale = staleConclusionText(inv.groupJoinedAfter, s.groupJoined);
+  const cause = f.rootCause.statement || f.summary;
+  const missing = unclear ? f.open.slice(0, MISSING_MAX) : [];
+  return (
+    <>
+      <div className="if-cause">
+        {stale && <p className="inv-lastfail mut2" role="status">{stale}</p>}
+        {last && (
+          <div className="inv-lastfail" role="status">
+            <p className="mut2">{last.head}</p>
+            {last.note && <p className="xs mut2">{last.note}</p>}
+            <RejectedPoints points={inv.lastFailure?.rejections ?? []} />
+          </div>
+        )}
+        <div className="if-top">
+          <b>{!inv.structured ? m.legacy : unclear ? m.unclear : m.found}</b>
+          {inv.structured && (
+            <span className={`if-conf${unclear ? " low" : ""}`}>
+              <i><u style={{ width: `${pct}%` }} /></i>
+              {fill(s.confidence, { pct })}
+            </span>
+          )}
+          <span>{fill(m.finished, { at: finished, d: delayLabel(inv.durationMs / 1000, t.ui.incidents.chain.delay) })}</span>
+        </div>
+        <dl className="if-why">
+          <dt>{unclear ? m.likely : m.cause}</dt>
+          <dd className={cause.length > LONG_CAUSE ? "long" : undefined}>{cause}</dd>
+          {f.summary && f.summary !== cause && (
+            <>
+              <dt aria-hidden="true" />
+              <dd className="sub">{f.summary}</dd>
+            </>
+          )}
+          {missing.length > 0 && (
+            <>
+              <dt>{m.missing}</dt>
+              <dd className="sub">{missing.map((p) => <span key={p.statement} className="if-line">{p.statement}</span>)}</dd>
+            </>
+          )}
+        </dl>
+        {!inv.structured && <p className="xs mut2">{s.legacy}</p>}
+        <MomentLine moments={inv.moments} planned={isPlanned(x)} now={now} />
+      </div>
+      <FixSection id={x.id} reportId={inv.reportId} fixes={f.codeFixes ?? []} />
+    </>
+  );
+}

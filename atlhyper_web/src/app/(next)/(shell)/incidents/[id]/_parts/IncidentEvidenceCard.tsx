@@ -10,7 +10,8 @@ import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
 import { Dot, type Tone } from "@/ui/primitives/basic";
-import { Card, Empty } from "@/ui/primitives/layout";
+import { Empty } from "@/ui/primitives/layout";
+import { Fold } from "./Fold";
 
 const TONE: Record<string, Tone> = { red: "crit", amber: "warn", gray: "" };
 /** 关键证据卡的锚点：故障链为空（Job 失败等画不成曲线的事件）时从那里跳过来 */
@@ -25,7 +26,7 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
   const reasonTexts = useReasonTexts();
   const total = detail.members.length;
   return (
-    <Card id={EVIDENCE_ANCHOR} title={d.evidenceTitle} className="c7">
+    <Fold id={EVIDENCE_ANCHOR} title={d.evidenceTitle} aside={<span>{detail.evidence.map((e) => d.signalName[e.signal] ?? e.signal).join(" · ")}</span>}>
       {detail.evidence.length === 0 ? (
         <Empty>{detail.evidenceStatus === "not_recorded" ? d.evidenceLegacy : d.evidenceNone}</Empty>
       ) : (
@@ -58,6 +59,6 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
           );
         })
       )}
-    </Card>
+    </Fold>
   );
 }

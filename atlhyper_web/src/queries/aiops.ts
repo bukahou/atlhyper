@@ -7,7 +7,7 @@
  */
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getLaneEvidence, getIncidentInvestigation, claimIncident, handoffIncident, releaseIncident, listAssignable, getIncidentPage, type IncidentListParams, getIncidentStats } from "@/api/aiops";
+import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getIncidentCodeFixes, getLaneEvidence, getIncidentInvestigation, claimIncident, handoffIncident, releaseIncident, listAssignable, getIncidentPage, type IncidentListParams, getIncidentStats } from "@/api/aiops";
 import { aiopsKeys } from "./keys";
 import { isSameFilterOtherPage } from "./previous-data";
 import { REFRESH } from "./refresh";
@@ -91,6 +91,16 @@ export function laneEvidenceQuery(incidentId: string, lane: string) {
 }
 
 /** 事件最近一次调查：正在查时 3 秒一刷，否则慢档；没有 ai.analyze 时不取 */
+/** 读原文要调代码托管，与调查结果分开取；键跟着报告走，换了结论才重取 */
+export function incidentCodeFixesQuery(incidentId: string, reportId: number, enabled: boolean) {
+  return queryOptions({
+    queryKey: aiopsKeys.codeFixes(incidentId, reportId),
+    queryFn: ({ signal }) => getIncidentCodeFixes(incidentId, signal),
+    staleTime: REFRESH.slow,
+    enabled: enabled && incidentId !== "",
+  });
+}
+
 export function investigationQuery(incidentId: string, enabled: boolean) {
   return queryOptions({
     queryKey: aiopsKeys.investigation(incidentId),

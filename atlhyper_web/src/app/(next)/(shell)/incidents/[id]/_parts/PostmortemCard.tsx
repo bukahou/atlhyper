@@ -23,10 +23,12 @@ import { postmortemMarkdown } from "@/ui/incidents/postmortem-md";
 import { paths } from "@/ui/paths";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, UiLink, type Tone } from "@/ui/primitives/basic";
-import { Card } from "@/ui/primitives/layout";
 import { Locked, LockedAction } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { PostmortemEditor } from "./PostmortemEditor";
+import { Fold } from "./Fold";
+
+export const POSTMORTEM_ANCHOR = "incident-postmortem";
 
 const STATUS_TONE: Record<string, Tone> = { none: "warn", draft: "acc", confirmed: "ok", skipped: "" };
 const TIMES = ["detect", "notify", "ack", "recover"] as const;
@@ -48,9 +50,9 @@ export function PostmortemCard({ incident }: { incident: PostmortemIncident }) {
   const manage = can("incident.manage");
   const query = useQuery(postmortemQuery(incident.id, manage));
   return (
-    <Card className="c12" title={s.title} aside={query.data ? <Tag tone={STATUS_TONE[query.data.status] ?? ""}>{s.status[query.data.status]}</Tag> : <span>{s.aside}</span>}>
+    <Fold id={POSTMORTEM_ANCHOR} title={s.title} aside={query.data ? <Tag tone={STATUS_TONE[query.data.status] ?? ""}>{s.status[query.data.status]}</Tag> : <span>{s.aside}</span>}>
       {manage ? <QueryBlock query={query}>{(p) => <PostmortemBody p={p} incident={incident} />}</QueryBlock> : <Locked need="incident.manage" />}
-    </Card>
+    </Fold>
   );
 }
 

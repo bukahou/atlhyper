@@ -56,7 +56,7 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 	n := int(to.Sub(from)/step) + 1
 	times := make([]time.Time, n)
 	out := &model.IncidentChain{IncidentID: detail.ID, Window: model.ChainWindow{From: utc(from), To: utc(to), StepSeconds: int(step.Seconds())}, Timestamps: make([]string, n), Lanes: []model.ChainLane{},
-		Changes: []model.ChangeItem{}, OtherChanges: []model.ChangeItem{}, ChangeSummary: []model.Phrase{}, Round: roundOf(detail), ChangesBeforeSeconds: model.ChainChangesBeforeSeconds}
+		Changes: []model.ChangeItem{}, OtherChanges: []model.ChangeItem{}, ChangeSummary: []model.Phrase{}, Timeline: []model.IncidentTimelineEntry{}, Brief: emptyBrief(), Round: roundOf(detail), ChangesBeforeSeconds: model.ChainChangesBeforeSeconds}
 	for i := range times {
 		times[i] = from.Add(time.Duration(i) * step)
 		out.Timestamps[i] = utc(times[i])
@@ -73,9 +73,13 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 	}
 
 	onset := map[string]time.Time{}
+	errorSignals := map[string]bool{} // 错误率异常的成员：服务行画错误率（错误率与时延都异常时先看错误）
 	for _, s := range signals {
 		if t, ok := onset[s.EntityKey]; !ok || s.FirstSeen.Before(t) {
 			onset[s.EntityKey] = s.FirstSeen
+		}
+		if aiops.IsErrorRateSignal(s.Metric) {
+			errorSignals[s.EntityKey] = true
 		}
 	}
 	series := seriesSource(snap)
@@ -111,6 +115,7 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 		if m.EntityKey == detail.RootCause {
 			lane.Role = model.ChainRoleRoot
 		}
+		lane.DrawErrorRate = m.EntityType == "service" && errorSignals[m.EntityKey]
 		metric, points := series.forMember(m)
 		switch {
 		case m.EntityType == "pod" && podsTooLong:

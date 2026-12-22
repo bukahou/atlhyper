@@ -4808,6 +4808,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/{id}/code-fixes:
+    get:
+      operationId: getIncidentCodeFixes
+      summary: 最近那份调查结论里的代码修改建议，对着它按的那个提交的原文写成「− / +」；对不上、读不到原文时写明原因，只给建议的写法（原文另要 code.read）
+      x-permission: ai.analyze
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: 成功（没有调查结论、或结论里没有代码修改建议时为空数组）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeFixList'
+        '400':
+          description: 编号不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/logs/summary:
     get:
       operationId: getLogsSummary
@@ -10746,8 +10772,21 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState]
       properties:
+        expectedRelease:
+          nullable: true
+          description: 计划内的发布背后的那次发布；不是发布、没查到为 null
+          allOf: [{$ref: '#/components/schemas/IncidentRelease'}]
+        moments:
+          type: array
+          description: 来龙去脉的几个时刻，早的在前
+          items:
+            $ref: '#/components/schemas/IncidentMoment'
+        investigationState:
+          type: string
+          enum: [none, running, failed, found, unclear]
+          description: 原因查到哪一步（只说查没查清，不含结论）：none = 没查过；failed = 没查完；found = 查清了；unclear = 查完了但把握不够
         impactsLimit:
           type: integer
           nullable: true
@@ -13410,8 +13449,17 @@ components:
     IncidentInvestigation:
       type: object
       additionalProperties: false
-      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt, groupJoinedAfter, adviceStatus, adviceChangedAt]
+      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt, groupJoinedAfter, adviceStatus, adviceChangedAt, conclusion, moments]
       properties:
+        conclusion:
+          type: string
+          enum: ['', found, unclear]
+          description: status = done 时查清了没有：unclear = 对根因的把握不到 70%；旧的文字报告按 found；其余为空串
+        moments:
+          type: array
+          description: status = done 时来龙去脉的几个时刻，早的在前：事件自己的（同详情的 moments），定位到代码时另有写那几行的提交、上线与第一次出现；其余为空数组
+          items:
+            $ref: '#/components/schemas/IncidentMoment'
         status:
           type: string
           enum: [running, done, failed, none]
@@ -18988,10 +19036,194 @@ components:
           items:
             type: number
             nullable: true
+    IncidentMoment:
+      type: object
+      additionalProperties: false
+      description: 来龙去脉里的一个时刻
+      required: [kind, at, notAfter, ref, url]
+      properties:
+        kind:
+          type: string
+          enum: [changed, live, first_seen, release, started, reopened, overdue, recovered, closed]
+          description: >-
+            changed = 写出错那几行的提交；live = 那次改动随发布上线；first_seen = 这种错误第一次出现（与这一起的开始不是同一刻时）；release = 计划内的发布开始；
+            started = 出问题；reopened = 恢复之后又出问题；overdue = 计划内的中断转成正常故障；recovered = 恢复（拿不到服务恢复的时刻时是风险回落）；closed = 确认恢复、关闭
+        at:
+          type: string
+          format: date-time
+        notAfter:
+          type: boolean
+          description: 只知道不晚于这一刻（早于能查到的记录）
+        ref:
+          type: string
+          description: changed：提交的短号；其余为空串
+        url:
+          type: string
+          description: changed：提交在代码托管上的页面；其余为空串
+    IncidentRelease:
+      type: object
+      additionalProperties: false
+      description: 计划内中断背后的那次发布
+      required: [at, from, to]
+      properties:
+        at:
+          type: string
+          format: date-time
+        from:
+          type: string
+          description: 换镜像之前的标签；不是换镜像、镜像没有标签为空串
+        to:
+          type: string
+    ChainBrief:
+      type: object
+      additionalProperties: false
+      description: 事件页第一屏要的归纳
+      required: [focusLane, line, impact, known, suspect]
+      properties:
+        focusLane:
+          type: string
+          description: 侧卡画哪一环（ChainLane.key）：出问题的那一环；没有能画的（从外面打不开的事件：外部一行画的是打开要多久，看不出打不开）为空串
+        line:
+          nullable: true
+          description: 那一环同一个指标的告警线；这个指标上没有线、或看的人没有权限看条件的阈值时为 null
+          allOf: [{$ref: '#/components/schemas/ChainLine'}]
+        impact:
+          type: array
+          description: 影响（失败了几个请求、时延最高多少、从外面打开失败几次），按要紧程度排；取不到为空数组
+          items:
+            $ref: '#/components/schemas/InsightPhrase'
+        known:
+          type: array
+          description: 到现在知道的（指标从多少变到多少、开始前不久有没有发布）；都没有为空数组
+          items:
+            $ref: '#/components/schemas/InsightPhrase'
+        suspect:
+          nullable: true
+          description: 开始之前不久的那次发布（不想等调查时先看它）；没有为 null
+          allOf: [{$ref: '#/components/schemas/ChainSuspect'}]
+    ChainLine:
+      type: object
+      additionalProperties: false
+      required: [value, unit, basis]
+      properties:
+        value:
+          type: number
+        unit:
+          type: string
+          enum: [ms, percent, bytes, count]
+        basis:
+          type: string
+          enum: [condition, builtin]
+          description: condition = 告警条件设的线；builtin = 系统自己判异常的固定门槛
+    ChainSuspect:
+      type: object
+      additionalProperties: false
+      required: [key, namespace, name, at, beforeSeconds, from, to]
+      properties:
+        key:
+          type: string
+          description: 变更对象键 namespace/type/name
+        namespace:
+          type: string
+        name:
+          type: string
+        at:
+          type: string
+          format: date-time
+        beforeSeconds:
+          type: integer
+          description: 比源头开始出问题早多久
+        from:
+          type: string
+          description: 换镜像之前的标签；不是换镜像、镜像没有标签为空串
+        to:
+          type: string
+    IncidentTimelineEntry:
+      type: object
+      additionalProperties: false
+      description: 时间线的一条：事件自己的变化，或有关的一次变更（另一项为 null）
+      required: [at, event, change]
+      properties:
+        at:
+          type: string
+          format: date-time
+        event:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/AIOpsIncidentTimelineItem'}]
+        change:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/ChangeItem'}]
+    CodeFixList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CodeFixView'
+    CodeFixView:
+      type: object
+      additionalProperties: false
+      description: 一条代码修改建议，连同对着原文写出的改动
+      required: [key, repo, path, startLine, endLine, title, rationale, lines, noDiff]
+      properties:
+        key:
+          type: string
+        repo:
+          type: string
+        path:
+          type: string
+        startLine:
+          type: integer
+        endLine:
+          type: integer
+        title:
+          type: string
+        rationale:
+          type: string
+        suggestion:
+          type: string
+          description: 建议的写法（没编译也没测试）；没有时不给
+        revision:
+          type: string
+          description: 行号按的哪个提交
+        url:
+          type: string
+          description: 这几行在代码托管上的页面
+        lines:
+          type: array
+          description: 原文与建议按行排在一起（前后各带几行原文）；写不成时为空数组
+          items:
+            $ref: '#/components/schemas/CodeFixLine'
+        noDiff:
+          type: string
+          enum: ['', no_suggestion, not_aligned, unreadable]
+          description: 为什么没有 lines。no_suggestion = 建议只有文字；not_aligned = 写法与原文对不上；unreadable = 原文读不到或没有权限看；有 lines 时为空串
+    CodeFixLine:
+      type: object
+      additionalProperties: false
+      required: [op, line, text]
+      properties:
+        op:
+          type: string
+          enum: [same, del, add]
+        line:
+          type: integer
+          description: same、del 是原文的行号；add 是改完之后的行号
+        text:
+          type: string
     IncidentChain:
       type: object
-      required: [incidentId, window, timestamps, propagationSeconds, lanes, changes, otherChanges, changeSummary, rootDisagreement, emptyReason, round, changesBeforeSeconds]
+      required: [incidentId, window, timestamps, propagationSeconds, lanes, changes, otherChanges, changeSummary, rootDisagreement, emptyReason, round, changesBeforeSeconds, brief, timeline]
       properties:
+        brief:
+          $ref: '#/components/schemas/ChainBrief'
+        timeline:
+          type: array
+          description: 事件自己的变化与 changes 按时间排在一起，早的在前（按看的人的权限裁过）
+          items:
+            $ref: '#/components/schemas/IncidentTimelineEntry'
         round:
           nullable: true
           description: 复发过的事件：时间轴是这一轮（从第 firstEpisode 段到最后一段），各段的起止；没复发过为 null
@@ -19142,8 +19374,27 @@ components:
           type: integer
     ChainLane:
       type: object
-      required: [key, type, entity, metric, values, onsetIndex, delayFromRootSeconds, role, marks, current, note, status, reason, linked]
+      required: [key, type, entity, metric, values, onsetIndex, delayFromRootSeconds, role, marks, current, peak, health, note, status, reason, linked]
       properties:
+        peak:
+          nullable: true
+          description: 起点之后（没有起点的是整条时间轴）最高的点；没有曲线时为 null
+          type: object
+          additionalProperties: false
+          required: [value, unit, at]
+          properties:
+            value:
+              type: number
+            unit:
+              type: string
+              enum: [ms, percent, bytes, count]
+            at:
+              type: string
+              format: date-time
+        health:
+          type: string
+          enum: [problem, quiet, unknown]
+          description: problem = 有异常信号、被终止过，或是归并带出来的（源头、受影响、被连带）；quiet = 取到了曲线、没发现异常；unknown = 没有异常信号、曲线也没取到，说不准
         key:
           type: string
         type:
@@ -19305,8 +19556,8 @@ components:
       properties:
         key:
           type: string
-          enum: [external.total_ms, ingress.error_rate, service.p95, runtime.goroutines, runtime.heap_bytes, db.pool.used, dependency.p95, node.memory, pod.memory_limit, pod.memory, call.error_rate]
-          description: pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95（调用方记的出站段为准；旧版 Agent 时为被调方记的）；call.error_rate 为被连带的服务调那个对象失败的比例（百分数，调用一侧的记录）
+          enum: [external.total_ms, ingress.error_rate, service.p95, service.error_rate, runtime.goroutines, runtime.heap_bytes, db.pool.used, dependency.p95, node.memory, pod.memory_limit, pod.memory, call.error_rate]
+          description: service.error_rate 为错误率异常的服务请求失败的比例（百分数），其余服务画 service.p95；pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95（调用方记的出站段为准；旧版 Agent 时为被调方记的）；call.error_rate 为被连带的服务调那个对象失败的比例（百分数，调用一侧的记录）
         unit:
           type: string
           enum: [ms, percent, bytes, count]
@@ -22614,6 +22865,16 @@ components:
     InsightCode:
       type: string
       enum:
+      - incident.impact_requests
+      - incident.impact_requests_at
+      - incident.impact_latency
+      - incident.impact_probe
+      - incident.known_error_rate
+      - incident.known_error_rate_at
+      - incident.known_latency
+      - incident.known_latency_at
+      - incident.known_deploy
+      - incident.known_deploy_plain
       - infra.offline
       - infra.memory_tight
       - infra.disk

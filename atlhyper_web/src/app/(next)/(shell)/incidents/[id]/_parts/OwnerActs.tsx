@@ -11,7 +11,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import type { Incident, IncidentOwner } from "@/api/aiops";
+import type { Incident } from "@/api/aiops";
 import type { IncidentOwnerAction } from "@/types/incident-view";
 import { useI18n } from "@/i18n/context";
 import { assignableQuery, incidentOwnerMutation } from "@/queries/aiops";
@@ -21,33 +21,23 @@ import { useNow } from "@/ui/hooks/useNow";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Btn } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
-import { Icon } from "@/ui/primitives/icons";
 import { LockedAction } from "@/ui/states/Locked";
 import { durationLabel } from "@/ui/incidents/format";
 import { recoveredText } from "@/ui/incidents/owner-text";
 
-export function OwnerBar({
+export function OwnerActs({
   incidentId,
-  owner,
-  ownerStatus,
-  planRecovery,
   actions,
-  waitingSeconds,
   ownerVersion,
 }: {
   incidentId: string;
-  owner?: IncidentOwner | null;
-  ownerStatus?: Incident["ownerStatus"];
-  planRecovery?: Incident["planRecovery"];
   /** 后端给的能做的动作（按顺序出按钮）；没有动作时为空数组 */
   actions: IncidentOwnerAction[];
-  waitingSeconds?: number | null;
   /** 处理人版本（后端给）；旧版主控不给时按 0 提交，对不上由后端回冲突 */
   ownerVersion?: number;
 }) {
   const { t } = useI18n();
   const s = t.ui.incidents.owner;
-  const now = useNow(60_000);
   const canHandoff = actions.some((a) => a.kind === "handoff" && !a.locked);
   const m = useMutation(incidentOwnerMutation(incidentId));
   const [handing, setHanding] = useState(false);
@@ -60,11 +50,7 @@ export function OwnerBar({
     toast.error((typeof code === "string" && s.errors[code]) || s.failed);
   };
   return (
-    <div className="owner-bar c12">
-      <Icon name="user" />
-      <span className="mut2">{s.label}</span>
-      <b>{owner ? fill(owner.awaiting ? s.awaiting : s.current, { name: owner.name || s.someone, time: shortDateTime(owner.claimedAt, now) }) : recoveredText(ownerStatus, planRecovery, s)}</b>
-      {!owner && waitingSeconds != null && <span className="hot">{fill(s.waiting, { d: durationLabel(waitingSeconds, t.ui.incidents.duration) })}</span>}
+    <>
       {/* 关闭后处理人保留、没有动作；没有权限的动作出带锁的按钮 */}
       {actions.length > 0 && (
         <span className="row wrap owner-acts">
@@ -131,6 +117,20 @@ export function OwnerBar({
           <p className="sm mut">{t.ui.common.auditNote}</p>
         </Modal>
       )}
-    </div>
+    </>
+  );
+}
+
+/** 谁在处理：没人认领时写「没人认领」（恢复了的写按方案恢复或自己恢复的），还在等的写通知发出去多久了 */
+export function OwnerText({ x }: { x: Pick<Incident, "owner" | "ownerStatus" | "planRecovery" | "waitingSeconds"> }) {
+  const { t } = useI18n();
+  const s = t.ui.incidents.owner;
+  const now = useNow(60_000);
+  const { owner } = x;
+  return (
+    <>
+      {owner ? fill(owner.awaiting ? s.awaiting : s.current, { name: owner.name || s.someone, time: shortDateTime(owner.claimedAt, now) }) : recoveredText(x.ownerStatus, x.planRecovery, s)}
+      {!owner && x.waitingSeconds != null && <span className="hot if-line">{fill(s.waiting, { d: durationLabel(x.waitingSeconds, t.ui.incidents.duration) })}</span>}
+    </>
   );
 }
