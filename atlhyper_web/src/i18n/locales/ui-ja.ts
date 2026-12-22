@@ -25,6 +25,7 @@ import { tracesJa } from "./ui-traces-ja";
 import { sloJa } from "./ui-slo-ja";
 import { incidentsJa } from "./ui-incidents-ja";
 import { expectedJa } from "./ui-expected-ja";
+import { maintenanceJa } from "./ui-maintenance-ja";
 import { homeJa } from "./ui-home-ja";
 import { askJa } from "./ui-ask-ja";
 
@@ -47,6 +48,7 @@ export const uiJa: UiTranslations = {
   slo: sloJa,
   incidents: incidentsJa,
   expected: expectedJa,
+  maintenance: maintenanceJa,
   home: homeJa,
   ask: askJa,
   common: {
@@ -264,7 +266,7 @@ export const uiJa: UiTranslations = {
     },
   },
   notify: {
-    tabs: { recv: "送信先", rule: "ルール", cond: "アラート条件", silence: "サイレンス", sent: "送信履歴", policy: "ポリシー" },
+    tabs: { recv: "送信先", rule: "ルール", cond: "アラート条件", silence: "サイレンス", maintenance: "メンテナンス", sent: "送信履歴", policy: "ポリシー" },
     cond: {
       intro: "ほとんどの異常はシステムが「普段との比較」で自ら見つけます。",
       introBody: "ここで設定するのは、明示的に守りたいしきい値です。普段がどうであれ、しきい値を超えたら問題とみなします。条件を満たすとインシデントを起票し、その後はシステムが見つけたものと同じく、障害チェーンに入り、AtlHyper が自動で調査し、ルールどおりに通知します。",
@@ -428,7 +430,6 @@ export const uiJa: UiTranslations = {
     tryLead: "通知が誰に届くか分からない？",
     tryBody: "クラスター・発生元・重大度を入れると、どのルールに一致し誰に送られるかがすぐに分かります。",
     tryTitle: "試す：この通知は誰に送られるか",
-    silenceAside: "サイレンスは通知を止めるだけで、インシデントは通常どおり記録されます",
     timeLeft: "残り",
     minutesLeft: "{n} 分",
     silenceEnded: "終了したもの",

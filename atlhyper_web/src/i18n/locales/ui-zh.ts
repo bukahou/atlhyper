@@ -25,6 +25,7 @@ import { tracesZh } from "./ui-traces-zh";
 import { sloZh } from "./ui-slo-zh";
 import { incidentsZh } from "./ui-incidents-zh";
 import { expectedZh } from "./ui-expected-zh";
+import { maintenanceZh } from "./ui-maintenance-zh";
 import { homeZh } from "./ui-home-zh";
 import { askZh } from "./ui-ask-zh";
 import type { CollectionReason } from "@/api/list-collection";
@@ -48,6 +49,7 @@ export const uiZh = {
   slo: sloZh,
   incidents: incidentsZh,
   expected: expectedZh,
+  maintenance: maintenanceZh,
   home: homeZh,
   ask: askZh,
   common: {
@@ -271,7 +273,7 @@ export const uiZh = {
     },
   },
   notify: {
-    tabs: { recv: "接收人", rule: "规则", cond: "告警条件", silence: "静默", sent: "发送记录", policy: "策略" },
+    tabs: { recv: "接收人", rule: "规则", cond: "告警条件", silence: "静默", maintenance: "维护时段", sent: "发送记录", policy: "策略" },
     cond: {
       intro: "大多数异常系统自己会发现，靠的是「和它平时比」。",
       introBody: "这里是你明确要守的线：不管平时怎样，过了线就算出事。条件满足后开立一起事件，之后和系统发现的一样：进故障链、AtlHyper 自动调查、照规则通知。",
@@ -436,7 +438,6 @@ export const uiZh = {
     tryLead: "不确定一条通知会发给谁？",
     tryBody: "填上集群、来源和严重度，马上告诉你会匹配哪条规则、发给哪些人。",
     tryTitle: "试一下：这样的通知会发给谁",
-    silenceAside: "静默只是不发通知，事件照常记录",
     timeLeft: "还剩",
     minutesLeft: "{n} 分钟",
     silenceEnded: "已经结束的",

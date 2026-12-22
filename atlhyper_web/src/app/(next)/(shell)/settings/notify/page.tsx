@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * 设置 · 通知：接收人、规则、告警条件、静默、发送记录、策略。
- * 页签写在地址里（?tab=），可分享、可后退。没有 notify.manage 时整页演示数据 + 横幅。
+ * 设置 · 通知：接收人、规则、告警条件、静默、维护时段、发送记录、策略。
+ * 页签写在地址里（?tab=），可分享、可后退；从事件点过来看一条维护时段的带 &window=编号。没有 notify.manage 时整页演示数据 + 横幅。
  */
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -14,6 +14,7 @@ import { expireNotifySilenceMutation } from "@/queries/notify";
 import { deleteConditionMutation } from "@/queries/conditions";
 import type { AlertCondition } from "@/api/conditions";
 import { notifyFailureText } from "@/lib/notify-failure";
+import type { MaintenanceWindow } from "@/api/maintenance";
 import type { NotifyReceiver, NotifyRule, NotifySilence, NotifySMTP } from "@/types/notify";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
@@ -30,6 +31,11 @@ import { RuleModal } from "./_parts/RuleModal";
 import { RuleTestModal } from "./_parts/RuleTestModal";
 import { SilencesTab } from "./_parts/SilencesTab";
 import { SilenceModal } from "./_parts/SilenceModal";
+import { QuietChoice } from "./_parts/QuietChoice";
+import { MaintenanceTab } from "./_parts/maintenance/MaintenanceTab";
+import { AddWindowButton } from "./_parts/maintenance/AddWindowButton";
+import { WindowModal, type WindowSeed } from "./_parts/maintenance/WindowModal";
+import { WindowConfirm } from "./_parts/maintenance/WindowConfirm";
 import { DeliveriesTab } from "./_parts/DeliveriesTab";
 import { PolicyTab } from "./_parts/PolicyTab";
 import { ConditionsTab } from "./_parts/ConditionsTab";
@@ -44,6 +50,8 @@ type Dialog =
   | { kind: "ruleTest" }
   | { kind: "silence" }
   | { kind: "expireSilence"; target: NotifySilence }
+  | { kind: "window"; seed: WindowSeed }
+  | { kind: "confirmWindow"; action: "disable" | "enable" | "delete"; target: MaintenanceWindow }
   | { kind: "condition"; editing: AlertCondition | null }
   | { kind: "deleteCondition"; target: AlertCondition };
 
@@ -69,11 +77,14 @@ function NotifySettings() {
     rule: { label: n.rules.add, open: { kind: "rule", editing: null } },
     cond: { label: u.cond.add, open: { kind: "condition", editing: null } },
     silence: { label: n.silences.add, open: { kind: "silence" } },
+    maintenance: { label: t.ui.maintenance.add, open: { kind: "window", seed: "blank" } },
   };
   const action = primary[tab];
-  const actions = action ? (
-    mode === "real" ? <Btn variant="primary" small icon="plus" onClick={() => setDialog(action.open)}>{action.label}</Btn> : <LockedAction need="notify.manage">{action.label}</LockedAction>
-  ) : undefined;
+  const add = action && (
+    tab === "maintenance" ? <AddWindowButton onAdd={() => setDialog(action.open)} /> : <Btn variant="primary" small icon="plus" onClick={() => setDialog(action.open)}>{action.label}</Btn>
+  );
+  const actions = action && (mode === "real" ? add : <LockedAction need="notify.manage">{action.label}</LockedAction>);
+  const focus = Number(params.get("window") ?? "");
 
   return (
     <SettingsFrame section="notify" mode={mode} actions={actions}>
@@ -85,7 +96,16 @@ function NotifySettings() {
       {tab === "recv" && <ReceiversTab mode={mode} onEdit={(r) => setDialog({ kind: "receiver", editing: r })} onEditSmtp={(s) => setDialog({ kind: "smtp", saved: s })} onDelete={(r) => setDialog({ kind: "deleteReceiver", target: r })} />}
       {tab === "rule" && <RulesTab mode={mode} onEdit={(r) => setDialog({ kind: "rule", editing: r })} onDelete={(r) => setDialog({ kind: "deleteRule", target: r })} onTest={() => setDialog({ kind: "ruleTest" })} />}
       {tab === "cond" && <ConditionsTab mode={mode} onEdit={(c) => setDialog({ kind: "condition", editing: c })} onDelete={(c) => setDialog({ kind: "deleteCondition", target: c })} />}
+      {tab === "silence" && <QuietChoice here="silence" />}
       {tab === "silence" && <SilencesTab mode={mode} onExpire={(s) => setDialog({ kind: "expireSilence", target: s })} />}
+      {tab === "maintenance" && (
+        <MaintenanceTab
+          mode={mode}
+          focusId={focus > 0 ? focus : null}
+          onExample={() => setDialog({ kind: "window", seed: "example" })}
+          onAction={(what, target) => setDialog(what === "edit" ? { kind: "window", seed: target } : { kind: "confirmWindow", action: what, target })}
+        />
+      )}
       {tab === "sent" && <DeliveriesTab mode={mode} />}
       {tab === "policy" && <PolicyTab mode={mode} />}
 
@@ -94,6 +114,8 @@ function NotifySettings() {
       {dialog?.kind === "rule" && <RuleModal editing={dialog.editing} onClose={close} />}
       {dialog?.kind === "ruleTest" && <RuleTestModal onClose={close} />}
       {dialog?.kind === "silence" && <SilenceModal onClose={close} />}
+      {dialog?.kind === "window" && <WindowModal seed={dialog.seed} onClose={close} />}
+      {dialog?.kind === "confirmWindow" && <WindowConfirm action={dialog.action} target={dialog.target} onClose={close} />}
       {dialog?.kind === "condition" && <ConditionModal editing={dialog.editing} onClose={close} />}
       {dialog?.kind === "deleteCondition" && (
         <ConfirmModal

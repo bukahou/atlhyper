@@ -296,6 +296,8 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .inc-planned > .ic{width:18px;height:18px;color:var(--accent)}
 .inc-planned p{flex:1 1 280px;display:flex;flex-wrap:wrap;gap:2px 12px;margin:0;font-size:14px;line-height:1.5}
 .inc-planned b{font-weight:600} .inc-planned small{flex-basis:100%;font-size:12.5px;color:var(--fg2)}
+@media(max-width:640px){.inc-planned > .ic{align-self:flex-start;margin-top:2px} .inc-planned p{flex-basis:calc(100% - 40px);min-width:0} .inc-planned .btn{margin-left:32px}}
+.owner-bar.planned{border-color:color-mix(in srgb,var(--accent) 38%,transparent);background:var(--acc-bg)} .owner-bar.planned > .ic{color:var(--accent)}
 .chain-ft{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--fg3)}
 .hyp{display:grid;gap:8px;width:100%}
 .hyp li{display:grid;grid-template-columns:18px 1fr;gap:0 8px;font-size:13px;line-height:1.5}
@@ -624,3 +626,35 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
   .ed-req,.ed-req.dated{grid-template-columns:auto auto auto minmax(0,1fr) auto} .ed-code div{grid-template-columns:44px minmax(max-content,1fr)} .ed-code i{padding-right:12px}
   .ed-how dl{grid-template-columns:minmax(0,1fr);gap:2px;padding-left:16px} .ed-how dd{margin-bottom:10px} .ed-tabs,.ed-how > .code-how{padding-left:16px}
 }
+
+/* 设置 · 通知：静默与维护时段两栏顶上那句区别；维护时段的现状、列表与表单 */
+.mw-choice{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:13.5px;line-height:1.55}
+.mw-choice > .ic{color:var(--fg3)} .mw-choice p{flex:1 1 320px;color:var(--fg2)} .mw-choice p b{color:var(--fg);font-weight:600}
+.mw-other{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;color:var(--fg2)}
+.mw-now{display:flex;gap:12px;padding:15px 16px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);line-height:1.5}
+.mw-now > .ic{width:18px;height:18px;margin-top:3px;color:var(--fg3)} .mw-now b{font-size:15.5px;font-weight:600} .mw-now p{margin-top:2px;font-size:14px;color:var(--fg)}
+.mw-now.on{border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:var(--acc-bg)} .mw-now .pulse{width:10px;height:10px;margin-top:7px;color:var(--accent)}
+.pill.acc{background:var(--acc-bg)} .pill.acc .pulse{color:var(--accent)}
+.mw-list{list-style:none}
+.mw-row{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px 20px;padding:15px 16px;border-top:1px solid var(--line)}
+.mw-row.active{background:var(--acc-bg);box-shadow:inset 3px 0 0 var(--accent)} .mw-row.focus{outline:2px solid var(--accent);outline-offset:-2px;border-radius:10px}
+.mw-main{flex:1 1 320px;min-width:0;display:grid;gap:4px;line-height:1.5} .mw-main p{font-size:13px;color:var(--fg2);overflow-wrap:anywhere}
+.mw-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:26px} .mw-title b{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.mw-when{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px} .mw-when strong{font-size:15px;font-weight:500} .mw-when span{font-size:12.5px;color:var(--fg3)}
+.mw-main .mw-next{display:flex;flex-wrap:wrap;gap:0 10px} .mw-yours{color:var(--fg)}
+.mw-row.disabled .mw-title b,.mw-row.disabled .mw-when strong,.mw-row.ended .mw-title b,.mw-row.ended .mw-when strong{color:var(--fg2)}
+.mw-ops{display:flex;flex-wrap:wrap;gap:8px}
+.mw-empty{display:grid;justify-items:start;gap:8px;padding:22px 20px 24px;line-height:1.6} .mw-empty b{font-size:16px;font-weight:600} .mw-empty p{color:var(--fg2);font-size:14px} .mw-empty .btn{margin-top:6px}
+.mw-rules{padding:2px 16px 14px} .mw-rules > div{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr);gap:4px 16px;padding:9px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.55} .mw-rules > div:first-child{border-top:0}
+.mw-rules dt{font-weight:500} .mw-rules dd{color:var(--fg2)}
+.field[role="group"]{align-content:start}
+.mw-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.mw-days button{height:36px;border:1px solid var(--line2);border-radius:9px;background:var(--bg);color:var(--fg2);font-size:13px;cursor:pointer} .mw-days button:hover{color:var(--fg);border-color:var(--fg3)}
+.mw-days button.on{border-color:var(--accent);background:var(--accent);color:var(--bg);font-weight:600}
+.mw-quick{display:grid;gap:8px;margin-top:-4px} .mw-quick small{font-size:12px;color:var(--fg3);line-height:1.5}
+.mw-scope{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px} .mw-scope b{font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.mw-narrow{display:grid;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px}
+.modal footer:has(.mw-preview){flex-wrap:wrap}
+.mw-preview{flex:1 1 100%;display:flex;gap:9px;align-items:flex-start;margin-bottom:4px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;font-size:13.5px;line-height:1.5;color:var(--fg2)}
+.mw-preview .ic{margin-top:3px;color:var(--fg3)} .mw-preview.ok{border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:var(--acc-bg);color:var(--fg);font-weight:500} .mw-preview.ok .ic{color:var(--accent)}
+@media(max-width:640px){.mw-choice > .ic{align-self:flex-start;margin-top:2px} .mw-choice p{flex-basis:0;min-width:0} .mw-other{flex-basis:100%;padding-left:28px} .mw-rules > div{grid-template-columns:minmax(0,1fr)} .mw-days{gap:4px} .mw-days button{font-size:12px}}
