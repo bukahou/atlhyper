@@ -18096,7 +18096,7 @@ components:
     LaneEvidence:
       type: object
       additionalProperties: false
-      required: [laneKey, sections, why, traceFocus, errorGroup, otherErrorGroups, errorsReason, slowRequests, tracedService, investigationHeld]
+      required: [laneKey, sections, why, traceFocus, errorGroup, otherErrorGroups, errorsReason, errorsBasis, slowRequests, tracedService, investigationHeld]
       properties:
         investigationHeld:
           type: object
@@ -18130,6 +18130,12 @@ components:
           description: >-
             traceFocus = failed_requests 时为什么没认出是哪一种：none 这段时间没有挂在这一环上的错误种类；unavailable 没读到（查询失败、超时，或种类太多没取全）；
             beyond_retention 早于链路的保留期。其余为空串
+        errorsBasis:
+          type: string
+          enum: ['', condition, error_rate, affected]
+          description: >-
+            服务一环为什么看错误：condition 开这起事件的告警条件盯的就是它的一种错误；error_rate 它自己的错误率异常；
+            affected 它自己没有异常信号，是调用出事的服务失败才被连带的（不说成它的错误率异常）。看最慢的请求时为空串
         slowRequests:
           type: boolean
           description: 画不画最慢的请求：时延异常的服务，或没有别的可看时；错误率异常而时延没异常时为 false

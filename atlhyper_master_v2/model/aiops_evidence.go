@@ -29,6 +29,8 @@ type LaneEvidence struct {
 	OtherErrorGroups *int `json:"otherErrorGroups"`
 	// ErrorsReason TraceFocus = failed_requests 时为什么没认出是哪一种（LaneErrors*）；其余为空串
 	ErrorsReason string `json:"errorsReason"`
+	// ErrorsBasis 为什么看错误（LaneErrorsBasis*）：页面据此写「错误率异常」还是「调用出事的服务失败才连带」；看最慢的请求时为空串
+	ErrorsBasis string `json:"errorsBasis"`
 	// SlowRequests 画不画最慢的请求：时延异常的服务，或没有别的可看时。错误率异常、时延没异常时为 false（最慢的多半是成功的请求）
 	SlowRequests bool `json:"slowRequests"`
 	// TracedService 服务一环在链路里的身份（K8s Service 与链路里的服务名不同时按落点认出的那个），错误页与链路页按它打开；不是服务一环为 null
@@ -54,7 +56,14 @@ const (
 	TraceFocusFailedRequests = "failed_requests"
 )
 
-// 错误率异常、却没认出是哪一种错误的原因（LaneEvidence.ErrorsReason）
+// 服务一环为什么看错误（LaneEvidence.ErrorsBasis）
+const (
+	LaneErrorsBasisCondition = "condition"  // 开这起事件的告警条件盯的就是它的一种错误
+	LaneErrorsBasisErrorRate = "error_rate" // 它自己的错误率异常
+	LaneErrorsBasisAffected  = "affected"   // 它自己没有异常信号：调用出事的服务失败，被这起事件连带
+)
+
+// 要看错误、却没认出是哪一种的原因（LaneEvidence.ErrorsReason）
 const (
 	LaneErrorsNone            = "none"             // 读到了，这段时间没有挂在这一环上的错误种类
 	LaneErrorsUnavailable     = "unavailable"      // 没读到（查询失败、超时，或种类太多没取全）：不知道，⛔ 不说成没有

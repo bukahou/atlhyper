@@ -8,7 +8,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -227,17 +226,14 @@ func (s *Service) matcher(ctx context.Context, clusterID string) incidentMatcher
 }
 
 // incidentOf 一种错误属于哪起进行中的事件：先认出错的服务自己；再认对端（调用别人那一段出错、不是调用方的问题时，
-// 对端按调用边同一个函数 serviceresolve.Resolver.ResolvePeer 解析成服务）；再认「这个服务是某起事件的被连带对象」。都没有为空串
+// 见 peerServiceOf）；再认「这个服务是某起事件的被连带对象」。都没有为空串
 func (m incidentMatcher) incidentOf(g *apm.ErrorGroupStat) string {
 	if id := incidentFor(m.snap, m.active, g.Namespace, g.Service, g.Environment); id != "" {
 		return id
 	}
-	if g.Peer != "" && g.Class != apm.ErrorClassClient && m.snap != nil {
-		// 错误分组还不带调用方的 K8s 命名空间：短主机名按服务命名空间认（与以前一样）
-		if peer, ok := serviceresolve.Of(m.snap).ResolvePeer(serviceresolve.PeerCaller{Namespace: g.Namespace, K8sNamespace: g.Namespace}, g.Peer, g.Peer); ok {
-			if id := incidentFor(m.snap, m.active, peer.Namespace, peer.Name, peer.Env); id != "" {
-				return id
-			}
+	if peer, ok := peerServiceOf(m.snap, g); ok {
+		if id := incidentFor(m.snap, m.active, peer.Namespace, peer.Name, peer.Env); id != "" {
+			return id
 		}
 	}
 	if g.Namespace != "" {

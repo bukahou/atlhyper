@@ -8602,6 +8602,11 @@ export interface components {
              * @enum {string}
              */
             errorsReason: "" | "none" | "unavailable" | "beyond_retention";
+            /**
+             * @description 服务一环为什么看错误：condition 开这起事件的告警条件盯的就是它的一种错误；error_rate 它自己的错误率异常； affected 它自己没有异常信号，是调用出事的服务失败才被连带的（不说成它的错误率异常）。看最慢的请求时为空串
+             * @enum {string}
+             */
+            errorsBasis: "" | "condition" | "error_rate" | "affected";
             /** @description 画不画最慢的请求：时延异常的服务，或没有别的可看时；错误率异常而时延没异常时为 false */
             slowRequests: boolean;
             /** @description 服务一环在链路里的身份（与 K8s Service 不同名时按落点认出的那个），错误页与链路页按它打开；不是服务一环为 null */

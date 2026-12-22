@@ -244,3 +244,15 @@ func TestErrorsOfIncident_NoContent(t *testing.T) {
 		}
 	}
 }
+
+// 被连带的服务（不是主体与成员）：它调主体失败的那一种直接认得出，不等每分钟的合并；它自己别的错误、调别的服务失败、
+// 调用方的问题（4xx）不算；对照：不是问被连带对象时照旧不算
+func TestErrorsOfIncident_AffectedCaller(t *testing.T) {
+	other := apm.ErrorGroupKey{Service: "gateway", Namespace: "shop", Operation: "GET catalog.shop.svc.cluster.local/items", Peer: "catalog.shop.svc.cluster.local"}
+	c := newIncidentErrorsCase(t, stat(keyGatewayCall, 27, incStart), stat(keyGatewayServer, 40, incStart), stat(other, 9, incStart), stat(keyGateway404, 6, incStart))
+	c.snap = peerSnap()
+	c.snap.Services = append(c.snap.Services, cluster.Service{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "catalog"}})
+	c.expect("被连带的 gateway", IncidentErrorsQuery{Signals: highErrors, Service: "shop/service/gateway", Affected: true}, keyGatewayCall)
+	c.expect("对照：没说是被连带的", IncidentErrorsQuery{Signals: highErrors, Service: "shop/service/gateway"})
+	c.expect("对照：整起事件（规则不变）", IncidentErrorsQuery{Signals: highErrors})
+}

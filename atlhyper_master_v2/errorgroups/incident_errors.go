@@ -33,6 +33,8 @@ type IncidentErrorsQuery struct {
 	Watched string
 	// Service 只要这个对象（故障链的一环）自己出的错；空串 = 全部
 	Service string
+	// Affected Service 是被这起事件连带的对象（自己不是主体与成员）：它调主体、成员那几个服务失败的错误也算（按错误分组的对端认）
+	Affected bool
 	// Hidden 测试工具名单（交给 AtlHyper 自己的 AI 时带）
 	Hidden testtools.List
 }
@@ -63,7 +65,9 @@ const (
 //     这个服务没有错误率异常（按时延、资源、K8s 状态开的）⇒ 只有这一段之前从没出现过的才算。又出现、变多不算：
 //     零星出现的老错误多出一次就会被判成变多，而错误率并没有异常；
 //  3. 错误率异常的服务只有平常那几种错误时，就是那几种；
-//  4. 某一回记着这起事件编号的（含对端、被连带对象的错误）。回合记着别的事件不影响上面几条：一回只记最早遇上的那一起，
+//  4. 问的是被这起事件连带的服务（Affected）时，它调主体、成员失败的错误按错误率异常的服务同一条认（第 2、3 条）：
+//     它就是因为这些调用失败才被连带的；
+//  5. 某一回记着这起事件编号的（含对端、被连带对象的错误）。回合记着别的事件不影响上面几条：一回只记最早遇上的那一起，
 //     同一种错误接着引起下一起事件时，它同样是下一起的。
 //
 // 同名服务的另一个环境的不算。同一档里按次数从多到少
@@ -111,6 +115,9 @@ func (s *Service) ErrorsOfIncident(ctx context.Context, q IncidentErrorsQuery) (
 		first, _ := seenRange(g, a.item.Fingerprint, stored)
 		state := stateInput{windowFrom: from, firstSeen: first, count: g.Count, baselineCount: baseline[g.ErrorGroupKey], baselineDays: baselineDaysFor(rules), known: a.item.Known}
 		of, errorRate := services.of(g)
+		if !of && q.Affected && services.calls(g) {
+			of, errorRate = true, true
+		}
 		a.recorded = sameKind(g, a.item.Fingerprint, func(fp string) bool { return slices.Contains(fps, fp) })
 		a.tier = attachTier(state, a.item.Class, of, errorRate, sameKind(g, a.item.Fingerprint, func(fp string) bool { return fp == q.Watched }))
 		if a.tier <= attachChanged {
@@ -227,6 +234,18 @@ func (s *incidentServices) of(g *apm.ErrorGroupStat) (of, errorRate bool) {
 	}
 	s.matched[id] = [2]bool{of, errorRate}
 	return of, errorRate
+}
+
+// calls 这种错误是不是调事件的服务（主体、成员）失败
+func (s *incidentServices) calls(g *apm.ErrorGroupStat) bool {
+	peer, ok := peerServiceOf(s.snap, g)
+	if !ok {
+		return false
+	}
+	workload := workloadOfService(s.snap, peer.Namespace, peer.Name)
+	return slices.ContainsFunc(s.entities, func(e *serviceEntity) bool {
+		return e.isService(s.snap, peer.Namespace, peer.Name, peer.Env, workload)
+	})
 }
 
 // same 这种错误出在这个对象上（serviceEntity.isService）。对象自己不带环境（工作负载、K8s Service）时再排除同名服务的另一个环境：
