@@ -136,7 +136,16 @@ export function IncidentTable({ incidents, label }: { incidents: Incident[]; lab
               <span className="mut2">{x.ownerStatus === "plan_recovered" ? s.owner.planRecoveredShort : x.ownerStatus === "self_recovered" ? s.owner.selfRecovered : x.ownerStatus === "lost_closed" ? s.owner.lostClosedShort : "—"}</span>
             ),
             postmortem: x.postmortemStatus ? <span className={x.postmortemStatus === "none" ? "hot" : x.postmortemStatus === "skipped" ? "mut2" : undefined}>{s.postmortem.status[x.postmortemStatus] ?? x.postmortemStatus}</span> : <span className="mut2">—</span>,
-            state: <Tag tone={tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s)}</Tag>,
+            // 执行结果待核实的改动：不论事件结束没有都写在状态下面
+            state:
+              x.plansToVerify > 0 ? (
+                <span className="two">
+                  <Tag tone={tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s)}</Tag>
+                  <small className="hot">{fill(s.plans.verify.shortCount, { n: x.plansToVerify })}</small>
+                </span>
+              ) : (
+                <Tag tone={tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s)}</Tag>
+              ),
           },
         };
         return [main, ...foldRows(x)];

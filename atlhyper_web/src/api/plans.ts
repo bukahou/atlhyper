@@ -14,6 +14,11 @@ export async function listPlans(clusterId: string, incidentId: string, signal?: 
   return (await get<PlanListing>("/api/v2/plans", { cluster_id: clusterId, incident_id: incidentId }, signal)).data;
 }
 
+/** 这个集群里待核实、已结束的方案（不论挂没挂事件） */
+export async function listUnverifiedPlans(clusterId: string, signal?: AbortSignal): Promise<ActionPlan[]> {
+  return (await get<PlanListing>("/api/v2/plans", { cluster_id: clusterId, needs_verification: true }, signal)).data.plans;
+}
+
 export async function approvePlan(id: string): Promise<ActionPlan> {
   return (await post<ActionPlan>(`/api/v2/plans/${encodeURIComponent(id)}/approve`, {})).data;
 }
@@ -25,4 +30,11 @@ export async function withdrawPlan(id: string): Promise<ActionPlan> {
 
 export async function keepPlan(id: string): Promise<ActionPlan> {
   return (await post<ActionPlan>(`/api/v2/plans/${encodeURIComponent(id)}/keep`, {})).data;
+}
+
+export type PlanVerification = components["schemas"]["PlanVerifyRequest"];
+
+/** 有人去集群里核实过了：写下实际生效了没有与看到了什么；现在不用核实时 409 plan_not_to_verify */
+export async function verifyPlan(id: string, body: PlanVerification): Promise<ActionPlan> {
+  return (await post<ActionPlan>(`/api/v2/plans/${encodeURIComponent(id)}/verify`, body)).data;
 }

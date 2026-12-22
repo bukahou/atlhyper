@@ -1,9 +1,9 @@
 /**
- * 方案的查询与三个写操作。有方案在执行、观察或改回去时 10 秒一刷，否则慢档。
+ * 方案的查询与四个写操作。有方案在执行、观察或改回去时 10 秒一刷，否则慢档。
  */
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
-import { approvePlan, keepPlan, listPlans, withdrawPlan, type ActionPlan } from "@/api/plans";
-import { capacityKeys, planKeys } from "./keys";
+import { approvePlan, keepPlan, listPlans, listUnverifiedPlans, verifyPlan, withdrawPlan, type ActionPlan, type PlanVerification } from "@/api/plans";
+import { aiopsKeys, capacityKeys, planKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
 const RUNNING = new Set(["executing", "watching", "rolling_back"]);
@@ -16,6 +16,16 @@ export function plansQuery(clusterId: string, incidentId: string) {
     refetchInterval: (q) => (q.state.data?.plans.some((p) => RUNNING.has(p.status)) ? REFRESH.fast : REFRESH.slow),
     staleTime: REFRESH.fast,
     enabled: clusterId !== "" && incidentId !== "",
+  });
+}
+
+/** 待核实的方案（总览与事件列表上方那一块）；没有读方案的权限时不取 */
+export function unverifiedPlansQuery(clusterId: string, canRead: boolean) {
+  return queryOptions({
+    queryKey: planKeys.unverified(clusterId),
+    queryFn: ({ signal }) => listUnverifiedPlans(clusterId, signal),
+    refetchInterval: REFRESH.slow,
+    enabled: clusterId !== "" && canRead,
   });
 }
 
@@ -50,5 +60,15 @@ export function keepPlanMutation() {
   return mutationOptions({
     mutationFn: (id: string) => keepPlan(id),
     onSettled: (plan, _err, _id, _r, context) => refreshAfterAction(context.client, plan),
+  });
+}
+
+/** 核实：待核实的那几处（方案、事件列表上的标记）都跟着重取；刚被别人核实过而被拒时也重取 */
+export function verifyPlanMutation() {
+  return mutationOptions({
+    mutationFn: ({ id, body }: { id: string; body: PlanVerification }) => verifyPlan(id, body),
+    onSettled: async (plan, _err, _vars, _r, context) => {
+      await Promise.all([refreshAfterAction(context.client, plan), context.client.invalidateQueries({ queryKey: aiopsKeys.all })]);
+    },
   });
 }

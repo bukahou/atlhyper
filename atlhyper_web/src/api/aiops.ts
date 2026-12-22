@@ -150,6 +150,8 @@ export interface Incident extends IncidentListGrouping {
   ownerVersion?: number;
   /** 处理人一栏显示哪种（后端判）：有人认领 / 进行中没人认领 / 没人认领、按方案恢复 / 没人认领就恢复了 / 计划内的中断不需要认领 */
   ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed" | "not_needed";
+  /** 这起事件上几份方案的执行结果待核实 */
+  plansToVerify: number;
   /** ownerStatus = plan_recovered 时：几份方案达标、哪些人批准的（看不到操作人时为空）、有没有 AtlHyper 自己执行的；其余为 null */
   planRecovery?: { plans: number; approvedBy: string[]; auto: boolean } | null;
   /** 进行中、没人认领时：第一条通知发出去多少秒了；不适用或还没发出过通知为 null。旧版主控不给 */

@@ -81,6 +81,13 @@ func (s *PlanService) adoptByPrevious(plan *model.ActionPlan) {
 	}
 }
 
+// adoptedVerify 接手时停下的方案要不要核实：上一条执行的指令结果不明时要
+func (s *PlanService) adoptedVerify(plan *model.ActionPlan) string {
+	cmdID, _ := lastIssued(plan)
+	prev, _ := s.previousOutcome(plan.ID, cmdID)
+	return unknownOutcome(prev, model.PlanVerifyResultUnknown)
+}
+
 // adoptNotYetApplied 接手时对象还不是方案设的值（这一轮的数据能用、对象在）：
 //   - 上一条已回报成功 → 进观察（之后被改走的由观察按「别处改过」处理）；回报失败 → 记失败；
 //   - 对象已归 HPA / 自动纠偏的 Argo CD 管 → 不重发，记 resume_managed；调副本而 HPA 一类这一轮没采到 → 不重发，下一轮再看（见 takeoverOf）；
@@ -104,9 +111,13 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, failCode)
 		return false
 	}
+	verify, stopCmd := unknownOutcome(prev, model.PlanVerifyResultUnknown), ""
+	if verify == "" {
+		stopCmd = cmdID // 知道这一条没执行：停下的那一步带上它
+	}
 	takenOver := takeoverOf(snap, plan.Change)
 	if takenOver.managed() {
-		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeResumeManaged)
+		s.fail(plan.ID, model.PlanExecuting, stopCmd, model.PlanCodeResumeManaged, verify)
 		return false
 	}
 	original, known := false, false
@@ -115,7 +126,7 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 	}
 	switch {
 	case known && !original:
-		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
+		s.fail(plan.ID, model.PlanExecuting, stopCmd, model.PlanCodeChangedElsewhere, verify)
 		return false
 	case prev == prevNotTaken && original && takenOver == takeoverUnknown:
 		return false // 判不了归不归 HPA 管：不重发，与这一轮数据不能用一样下一轮再看
@@ -128,7 +139,7 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 		return false // 结果可能还会回来（迟到的回报、快照跟上），下一轮再核对
 	}
 	log.Warn("接手时上一条指令有没有执行查不清，没有重发", "plan", plan.ID, "previous", cmdID)
-	s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeResumeUnverified)
+	s.fail(plan.ID, model.PlanExecuting, stopCmd, model.PlanCodeResumeUnverified, verify)
 	return false
 }
 
@@ -165,8 +176,12 @@ func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.Clust
 		s.transition(plan.ID, model.PlanRollingBack, rollbackFailedStatus(failCode), actorSystem, cmdID, failCode)
 		return "", false
 	}
+	verify := "" // 改回去的那条发过、结果不明：停下时标待核实
+	if prev == prevUnknown {
+		verify = model.PlanVerifyRollbackUnknown
+	}
 	if targetReplaced(plan, snap) { // 同名删掉重建了：新对象上的值不能当成改回了，也不下发
-		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeTargetReplaced)
+		s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeTargetReplaced, verify)
 		return "", false
 	}
 	if reverted, known := currentMatches(snap, *plan.Before); known && reverted {
@@ -179,15 +194,15 @@ func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.Clust
 	}
 	takenOver := takeoverOf(snap, plan.Change)
 	if takenOver.managed() {
-		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeResumeManaged)
+		s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeResumeManaged, verify)
 		return "", false
 	}
 	switch match, known := currentMatches(snap, plan.Change); {
 	case !known:
-		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
+		s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeTargetMissing, verify)
 		return "", false
 	case !match:
-		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
+		s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeChangedElsewhere, verify)
 		return "", false
 	}
 	if takenOver == takeoverUnknown && (prev == prevNotRecorded || prev == prevNotTaken) {
@@ -217,6 +232,6 @@ func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.Clust
 		return "", false // 结果可能还会回来，下一轮再核对
 	}
 	log.Warn("接着改回去时上一条改回的指令有没有执行查不清，没有重发", "plan", plan.ID, "previous", cmdID)
-	s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeResumeUnverified)
+	s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeResumeUnverified, verify)
 	return "", false
 }

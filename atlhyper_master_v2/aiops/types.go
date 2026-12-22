@@ -708,6 +708,8 @@ type Incident struct {
 	OwnerStatus string `json:"ownerStatus,omitempty"`
 	// PlanRecovery ownerStatus = plan_recovered 时：几份方案达标、谁批准的（查询层补）；其余为 null
 	PlanRecovery *IncidentPlanRecovery `json:"planRecovery"`
+	// PlansToVerify 这起事件上几份方案的执行结果待核实（查询层补）；没有、没接上方案时为 0
+	PlansToVerify int `json:"plansToVerify"`
 	// WaitingSeconds 进行中、没人认领时：第一条通知发出去多久了（查询层补）；有人认领、已恢复或还没发出过通知为 null
 	WaitingSeconds *int64 `json:"waitingSeconds"`
 
@@ -1034,6 +1036,8 @@ const (
 	TimelinePlanWithdrawn = "plan_withdrawn"
 	// TimelinePlanReceipt 方案下结论之后才到的执行回执（成没成、与结论反不反在说明代码 late_* / conflicting_receipts）
 	TimelinePlanReceipt = "plan_receipt"
+	// TimelinePlanVerified 有人核实了待核实的方案：实际生效了没有在说明代码 verified_*，谁核实的在 actor，写的那句话在 note
+	TimelinePlanVerified = "plan_verified"
 	// TimelinePlanRecoveredAfterTaken 批准之后事件已经恢复，但指令当时已被 Agent 取走，照做
 	TimelinePlanRecoveredAfterTaken = "plan_recovered_after_taken"
 	TimelinePlanAutoHeld            = "plan_auto_held" // 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 Detail 的 gaps），方案留在待批准
@@ -1137,17 +1141,19 @@ const InvestigationScopeSubject = "subject"
 var TimelinePlanKinds = []string{
 	TimelinePlanApproved, TimelinePlanExecuted, TimelinePlanSucceeded, TimelinePlanFailed, TimelinePlanRolledBack, TimelinePlanRollbackFailed,
 	TimelinePlanRollbackRecovered, TimelinePlanRollbackNotRecovered, TimelinePlanRollbackUnjudged,
-	TimelinePlanWithdrawn, TimelinePlanRecoveredAfterTaken, TimelinePlanReceipt, TimelinePlanAutoHeld,
+	TimelinePlanWithdrawn, TimelinePlanRecoveredAfterTaken, TimelinePlanReceipt, TimelinePlanVerified, TimelinePlanAutoHeld,
 }
 
 // PlanStepDetail 方案那几条时间线的内容（结构化，读回时不解析文字）
 type PlanStepDetail struct {
 	PlanID string `json:"planId"`
 	Change string `json:"change"`          // 改动类型（scale / update_image / restart / set_resources / rollback_image）
-	Actor  string `json:"actor,omitempty"` // plan_approved：谁批准的（atlhyper = AtlHyper 按白名单自己执行）；plan_withdrawn：谁撤回的（atlhyper = 理由不成立了自己撤的）
+	Actor  string `json:"actor,omitempty"` // plan_approved：谁批准的（atlhyper = AtlHyper 按白名单自己执行）；plan_withdrawn：谁撤回的（atlhyper = 理由不成立了自己撤的）；plan_verified：谁核实的
 	Code   string `json:"code,omitempty"`  // 结果的说明代码（如 criteria_met、command_failed）；没有为空
 	// Gaps plan_approved：批准那一刻缺的几项（自动执行要的几项；空数组 = 都齐，改版前的为 null）；plan_auto_held：缺的几项
 	Gaps []PlanNeedGap `json:"gaps,omitempty"`
+	// Note plan_verified：核实的人写的那句话
+	Note string `json:"note,omitempty"`
 }
 
 // PlanNeedGap 方案执行前缺的一项（Need 取 model.PlanNeed* 之一）
@@ -1404,7 +1410,7 @@ type IncidentTimelineItem struct {
 	Reason   string     `json:"reason,omitempty"`   // recovery_started：subject_deleted = 对象已删除（不是风险回落）
 	Actor    string     `json:"actor,omitempty"`    // claimed / handed_off / released：谁做的
 	Target   string     `json:"target,omitempty"`   // handed_off：转给谁
-	Note     string     `json:"note,omitempty"`     // handed_off：留言
+	Note     string     `json:"note,omitempty"`     // handed_off：留言；plan_verified：核实的人写的那句话
 	// Condition condition_matched：哪条告警条件命中、并进了这起事件（严重度在 Severity）
 	Condition string `json:"condition,omitempty"`
 	// ConditionHidden condition_matched：看的人没有通知设置的权限，条件名不给（Condition 为空串）

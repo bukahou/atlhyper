@@ -73,6 +73,15 @@ func (s *PlanService) leftoverPlans(ctx context.Context, clusterID, incidentID s
 	return s.plansOf(ctx, rows)
 }
 
+// ListUnverified 见 Planner
+func (s *PlanService) ListUnverified(ctx context.Context, clusterID string) ([]*model.ActionPlan, error) {
+	rows, err := s.repo.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, ToVerify: true, NotStatuses: model.PlanOpenStatuses})
+	if err != nil {
+		return nil, fmt.Errorf("读待核实的方案: %w", err)
+	}
+	return s.plansOf(ctx, rows)
+}
+
 // HasProposed 见 Planner
 func (s *PlanService) HasProposed(ctx context.Context, clusterID, incidentID string) (bool, error) {
 	n, err := s.repo.Count(ctx, database.ActionPlanQuery{ClusterID: clusterID, IncidentID: incidentID, Statuses: []string{model.PlanProposed}})

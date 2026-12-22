@@ -1,5 +1,5 @@
 /** 事件：计划内的单独看得见；详情页第一屏就有原因与怎么办，序号与标题在同一行 */
-import { ACTIVE_INCIDENT, activeIncident, investigation, plannedDetail, plannedIncident, resolvedIncidents, rolledBackPlan } from "./data/incidents";
+import { ACTIVE_INCIDENT, activeIncident, investigation, plannedDetail, plannedIncident, resolvedIncidents, rolledBackPlan, rollbackPlan, unverifiedPlan } from "./data/incidents";
 import { infraData } from "./data/infra";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
@@ -72,7 +72,7 @@ const waitingPlan = {
 test("批准了、指令还没被取走的方案能撤回；撤回后写明没有执行、不再写进度", async ({ page, app, backend, t }) => {
   const s = t.ui.incidents.plans;
   const at = waitingPlan.steps[1].at;
-  const withdrawn = { ...waitingPlan, status: "withdrawn" as const, withdrawable: false, steps: [...waitingPlan.steps, { at, status: "withdrawn", actor: "bob", commandId: "cmd-81", code: "withdrawn" as const, unmet: [] }] };
+  const withdrawn = { ...waitingPlan, status: "withdrawn" as const, withdrawable: false, steps: [...waitingPlan.steps, { at, status: "withdrawn", actor: "bob", commandId: "cmd-81", code: "withdrawn" as const, unmet: [], note: "" }] };
   backend.on("GET /api/v2/plans", { plans: [waitingPlan], finishedOmitted: 0, leftover: [] });
   backend.on("POST /api/v2/plans/{id}/withdraw", () => {
     backend.on("GET /api/v2/plans", { plans: [withdrawn], finishedOmitted: 0, leftover: [] });
@@ -100,7 +100,7 @@ test("撤回时指令刚被取走：如实说撤不掉，方案照常", async ({
 
 test("取走之后事件才恢复：写明改动照常执行、恢复不一定是它的作用", async ({ page, app, backend, t }) => {
   const at = waitingPlan.steps[1].at;
-  const step = (code: "" | "recovered_after_taken" | "rollout_done") => ({ at, status: "watching", actor: "atlhyper", commandId: code ? "" : "cmd-81", code, unmet: [] });
+  const step = (code: "" | "recovered_after_taken" | "rollout_done") => ({ at, status: "watching", actor: "atlhyper", commandId: code ? "" : "cmd-81", code, unmet: [], note: "" });
   backend.on("GET /api/v2/plans", { plans: [{ ...waitingPlan, status: "watching", withdrawable: false, steps: [...waitingPlan.steps, step(""), step("recovered_after_taken"), step("rollout_done")] }], finishedOmitted: 0, leftover: [] });
   await app.open(paths.incident(ACTIVE_INCIDENT));
   await expect(page.locator(`#plan-${waitingPlan.id}`).getByText(t.ui.incidents.plans.codes.recovered_after_taken)).toBeVisible();
@@ -109,7 +109,7 @@ test("取走之后事件才恢复：写明改动照常执行、恢复不一定�
 test("下结论之后才到、与结论相反的回执：结论照旧写着，另写明待核实与收到了什么", async ({ page, app, backend, t }) => {
   const s = t.ui.incidents.plans;
   const at = waitingPlan.steps[1].at;
-  const step = (status: string, code: "" | "changed_elsewhere" | "criteria_met" | "late_failure") => ({ at, status, actor: "atlhyper", commandId: "cmd-81", code, unmet: [] });
+  const step = (status: string, code: "" | "changed_elsewhere" | "criteria_met" | "late_failure") => ({ at, status, actor: "atlhyper", commandId: "cmd-81", code, unmet: [], note: "" });
   const verify = { ...waitingPlan, status: "succeeded" as const, withdrawable: false, confirmedBy: "current_value" as const, needsVerification: "receipt_contradicts" as const,
     steps: [...waitingPlan.steps, step("watching", ""), step("succeeded", "criteria_met"), step("succeeded", "late_failure")] };
   backend.on("GET /api/v2/plans", { plans: [verify], finishedOmitted: 0, leftover: [] });
@@ -119,6 +119,64 @@ test("下结论之后才到、与结论相反的回执：结论照旧写着，�
   await expect(plan.getByText(s.needsVerification.receipt_contradicts)).toBeVisible();
   await expect(plan.getByText(s.codes.late_failure)).toBeVisible();
   await expect(plan.getByText(s.confirmedBy.current_value)).toBeVisible();
+});
+
+test("执行结果没传回来的方案：写明没有自动改回；核实要选生效没有、写一句，记下后待核实消失", async ({ page, app, backend, t }) => {
+  const s = t.ui.incidents.plans;
+  const at = unverifiedPlan.steps[3].at;
+  const verified = { ...unverifiedPlan, needsVerification: "" as const, verifyAbout: "" as const, verifiable: false, verifyNoteMax: 0,
+    steps: [...unverifiedPlan.steps, { at, status: "failed", actor: "bob", commandId: "", code: "verified_not_effective" as const, unmet: [], note: "The limit is still 500m" }] };
+  backend.on("GET /api/v2/plans", { plans: [unverifiedPlan], finishedOmitted: 0, leftover: [] });
+  backend.on("POST /api/v2/plans/{id}/verify", () => {
+    backend.on("GET /api/v2/plans", { plans: [verified], finishedOmitted: 0, leftover: [] });
+    return verified;
+  });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const plan = page.locator(`#plan-${unverifiedPlan.id}`);
+  await expect(plan.getByText(s.needsVerification.result_unknown)).toBeVisible();
+  await expect(plan.getByText(s.codes.result_unverified)).toBeVisible();
+  await plan.getByRole("button", { name: s.verify.open, exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const submit = dialog.getByRole("button", { name: s.verify.submit, exact: true });
+  await expect(submit).toBeDisabled();
+  await dialog.getByRole("button", { name: s.verify.outcome.not_effective, exact: true }).click();
+  await expect(submit).toBeDisabled();
+  await dialog.getByRole("textbox").fill("The limit is still 500m");
+  await submit.click();
+  await expect(plan.getByText("The limit is still 500m")).toBeVisible();
+  await expect(plan.getByText(s.needsVerification.result_unknown)).toHaveCount(0);
+  await expect(plan.getByRole("button", { name: s.verify.open, exact: true })).toHaveCount(0);
+  expect(backend.callsTo("POST /api/v2/plans/{id}/verify").map((c) => c.body)).toEqual([{ outcome: "not_effective", note: "The limit is still 500m" }]);
+});
+
+test("批准前看得到同一对象上一次还没核实：卡片与确认弹窗都写，点得过去；人仍能批准", async ({ page, app, backend, t }) => {
+  const s = t.ui.incidents.plans;
+  const next = { ...rollbackPlan, argo: null, gaps: [{ need: "previous_verified" as const, unverified: false }],
+    previousUnverified: [{ planId: unverifiedPlan.id, incidentId: "inc-before-501", source: "investigation" as const, endedAt: unverifiedPlan.updatedAt, reason: "result_unknown" as const }] };
+  backend.on("GET /api/v2/plans", { plans: [next], finishedOmitted: 0, leftover: [] });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const plan = page.locator(`#plan-${next.id}`);
+  await expect(plan.getByText(s.verify.why.result_unknown)).toBeVisible();
+  await expect(plan.getByRole("link", { name: s.verify.toPrevious })).toHaveAttribute("href", `${paths.incident("inc-before-501")}#plan-${unverifiedPlan.id}`);
+  await plan.getByRole("button", { name: s.approve, exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(s.verify.why.result_unknown)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: s.approve, exact: true })).toBeEnabled();
+});
+
+test("待核实的改动在总览与事件列表上看得见，能就地核实；没有时不出这一块", async ({ page, app, backend, t }) => {
+  const s = t.ui.incidents.plans.verify;
+  const title = s.listTitle.replace("{n}", "1");
+  await app.open("/");
+  await expect(page.getByText(title)).toHaveCount(0);
+  backend.on("GET /api/v2/plans", ({ query }) => ({ plans: query.get("needs_verification") === "true" ? [unverifiedPlan] : [], finishedOmitted: 0, leftover: [] }));
+  for (const path of ["/", paths.incidents()]) {
+    await app.open(path);
+    const card = page.locator(".card").filter({ hasText: title });
+    await expect(card.getByText(t.ui.incidents.plans.needsVerification.result_unknown)).toBeVisible();
+    await expect(card.getByRole("button", { name: s.open, exact: true })).toBeVisible();
+    await expect(card.getByRole("link", { name: s.toIncident })).toHaveAttribute("href", `${paths.incident(ACTIVE_INCIDENT)}#plan-${unverifiedPlan.id}`);
+  }
 });
 
 const LEFT_INCIDENT = "inc-before-501";

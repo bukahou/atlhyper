@@ -96,6 +96,9 @@ func (q *AIOpsQuery) GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQ
 	if err := q.withOwners(ctx, list); err != nil {
 		return nil, 0, err
 	}
+	if err := q.withPlansToVerify(ctx, list); err != nil {
+		return nil, 0, err
+	}
 	return list, total, nil
 }
 
@@ -251,6 +254,29 @@ func (q *AIOpsQuery) withPlanRecovery(ctx context.Context, recovered []*aiops.In
 	return nil
 }
 
+// withPlansToVerify 补上各起事件上几份已结束的方案待核实；没接上方案时不补
+func (q *AIOpsQuery) withPlansToVerify(ctx context.Context, list []*aiops.Incident) error {
+	if q.plans == nil || len(list) == 0 {
+		return nil
+	}
+	byID := map[string]*aiops.Incident{}
+	ids := make([]string, 0, len(list))
+	for _, inc := range list {
+		inc.PlansToVerify = 0
+		byID[inc.ID], ids = inc, append(ids, inc.ID)
+	}
+	rows, err := q.plans.List(ctx, database.ActionPlanQuery{IncidentIDs: ids, ToVerify: true, NotStatuses: model.PlanOpenStatuses})
+	if err != nil {
+		return fmt.Errorf("读事件上待核实的方案: %w", err)
+	}
+	for _, r := range rows {
+		if inc := byID[r.IncidentID]; inc != nil {
+			inc.PlansToVerify++
+		}
+	}
+	return nil
+}
+
 // GetAIOpsIncidentDetail 获取事件详情：事件存储给出记录与证据，这里再按当前快照补上成员状态与影响数字
 func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error) {
 	if q.aiopsEngine == nil {
@@ -259,6 +285,9 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 	detail := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
 	if detail != nil {
 		if err := q.withOwners(ctx, []*aiops.Incident{&detail.Incident}); err != nil {
+			return nil, err
+		}
+		if err := q.withPlansToVerify(ctx, []*aiops.Incident{&detail.Incident}); err != nil {
 			return nil, err
 		}
 		if err := q.withConditionNames(ctx, []*aiops.Incident{&detail.Incident}); err != nil {

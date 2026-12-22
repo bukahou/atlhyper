@@ -204,6 +204,7 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 		"severity": inc.Severity, "riskBasis": basis, "phase": phaseOf(inc.State), "state": inc.State,
 		"startedAt": inc.StartedAt, "resolvedAt": inc.ResolvedAt, "source": inc.Source, "conditionName": inc.ConditionName, "conditionHidden": inc.ConditionHidden,
 		"ownerStatus": inc.OwnerStatus, "planRecovery": inc.PlanRecovery, "recurrence": inc.Recurrence,
+		"plansToVerify":  inc.PlansToVerify,
 		"rootIncidentId": inc.RootIncidentID, "postmortemStatus": inc.PostmortemStatus,
 	}
 	if basis == aiops.RiskBasisEngine {
@@ -363,7 +364,9 @@ func addPlans(ctx context.Context, d Deps, detail *aiops.IncidentDetail, out map
 		return map[string]any{"id": pl.ID, "title": title, "status": pl.Status, "change": pl.Change,
 			// 与事件「按方案恢复」同一个判断：只抓剖析的（只读）、种类认不出的为 false
 			"changesTarget": pl.Change.ChangesTarget(),
-			"approvedBy":    pl.ApprovedBy, "approvedAt": pl.ApprovedAt, "steps": pl.Steps}
+			"approvedBy":    pl.ApprovedBy, "approvedAt": pl.ApprovedAt, "steps": pl.Steps,
+			// 待核实：不知道那条指令到底执行没执行，不能当成已经确认（原因 model.PlanVerify*，没有为空串）
+			"needsVerification": pl.NeedsVerification, "previousUnverified": pl.PreviousUnverified}
 	}
 	plans, previous := make([]map[string]any, 0, len(listing.Plans)), make([]map[string]any, 0, len(listing.Leftover))
 	for _, pl := range listing.Plans {

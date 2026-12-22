@@ -37,7 +37,8 @@ type ActionPlan struct {
 	TargetCreatedAt time.Time
 	// AfterRollback 改回去之后再盯一段的结果（model.PlanAfterRollback*）；没改回过、升级前就已改回的为空串
 	AfterRollback string
-	// NeedsVerification 待核实的原因（model.PlanVerify*）；没有为空串。只由补记回执的那个事务写，改状态时不动它
+	// NeedsVerification 待核实的原因（model.PlanVerify*）；没有为空串。改状态与补记回执时只从空串标上（先标的不改），
+	// 只有核实（Verify）能清空
 	NeedsVerification string
 }
 
@@ -54,6 +55,8 @@ type ActionPlanStep struct {
 	ConfirmedBy string
 	// UnmetJSON 下结论的那一步哪几条成功条件没达标或没法判（model.PlanCriterionResult 的 JSON 数组）；其余的步与改版前的为空串
 	UnmetJSON string
+	// DetailJSON 这一步的附带内容（model.PlanStepExtra 的 JSON）；没有为空串
+	DetailJSON string
 }
 
 // ActionPlanQuery 方案列表的条件；空字段 = 不限（Limit 为 0 也是不限：拿结果做判断的入口不会漏，要限条数的历史展示自己给）
@@ -71,7 +74,9 @@ type ActionPlanQuery struct {
 	NotStatuses []string
 	// AfterRollback 非空：改回去之后的结果是它
 	AfterRollback string
-	Limit         int
+	// ToVerify 只要待核实的
+	ToVerify bool
+	Limit    int
 }
 
 // ActionPlanLeftoverQuery 挂在别的事件上、因为同一对象另开了这一起（IncidentID）而没有自动改回的方案：
@@ -110,6 +115,8 @@ type ActionPlanGuard struct {
 	ReportRole string
 	// Incident 非 nil：方案挂的事件仍是核对时的样子。事件已不在时不拦（由调用方按事件不在处理）
 	Incident *ActionPlanIncident
+	// PreviousVerified 同一集群同一对象没有待核实的方案（自动执行用；人批准不拦）
+	PreviousVerified bool
 }
 
 // ActionPlanIncident 核对时事件的样子：没关闭、状态是 States 之一、复发次数没变
@@ -139,16 +146,21 @@ type ActionPlanRepository interface {
 	// Transition 状态从 from 改成 p.Status（顺带写 p 的其它可变字段）并追加一步；当前状态不是 from 时返回 false（已被别人改过）
 	Transition(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep) (bool, error)
 	// TransitionGuarded 同 Transition，另要 guard 里的条件在写入的那一刻仍成立（与改状态是同一条 UPDATE，核对与写入之间没有空档）：
-	// 来源的报告已被取代时返回 ErrActionPlanReportSuperseded，事件不再是核对时的样子时返回 ErrActionPlanIncidentChanged，都什么都不写
+	// 来源的报告已被取代时返回 ErrActionPlanReportSuperseded，事件不再是核对时的样子时返回 ErrActionPlanIncidentChanged，
+	// 同一对象有待核实的方案时返回 ErrActionPlanPreviousUnverified，都什么都不写
 	TransitionGuarded(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep, guard ActionPlanGuard) (bool, error)
 	// Withdraw 撤掉方案还没被 Agent 取走的指令 cmdID，并把方案从 from 改成 p.Status、追加一步（一个事务，全成或全不写）。
 	// 指令在等待中的记为已撤回（写明 reason）；历史里还没有这条、或已确定没执行（超时、已撤回）的只改方案；已被取走的什么都不写
 	Withdraw(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep, cmdID, reason string) (PlanWithdrawal, error)
+	// Verify 有人核实了：清掉方案 p 的待核实、追加一步，timeline 非 nil 时记进事件时间线（一个事务，全成或全不写）。
+	// 要方案仍是 p 的状态与待核实原因；已被别人核实过、或状态变了时返回 false，什么都不写
+	Verify(ctx context.Context, p *ActionPlan, step ActionPlanStep, timeline *AIOpsIncidentTimeline) (bool, error)
 	// PlanByCommand 步骤里记过这条指令的方案；不是方案下发的为 (nil, nil)
 	PlanByCommand(ctx context.Context, cmdID string) (*ActionPlan, error)
 	// CountActive 同一集群同一对象处在 statuses 里的方案数
 	CountActive(ctx context.Context, clusterID, targetKey string, statuses []string) (int, error)
-	// DeleteDetachedBefore 删不挂在事件上、状态不在 keep 里、最后一次改状态早于 before 的方案（连同步骤，一个事务），返回删了几个
+	// DeleteDetachedBefore 删不挂在事件上、状态不在 keep 里、最后一次改状态早于 before 的方案（连同步骤，一个事务），返回删了几个。
+	// 待核实的不删：删了就等于没人核实过却放开了
 	DeleteDetachedBefore(ctx context.Context, before time.Time, keep []string) (int64, error)
 	// StepsBetween 时间窗里处在 q.Statuses 的步骤（新的在前，最多 q.Limit 条）与满足条件的总数
 	StepsBetween(ctx context.Context, q ActionPlanStepQuery) ([]ActionPlanStepRow, int64, error)
@@ -217,6 +229,10 @@ type ActionPlanDialect interface {
 	SelectByCommand(cmdID string) (query string, args []any)
 	// MarkNeedsVerification 标待核实；已标过的不改原因
 	MarkNeedsVerification(planID, reason string) (query string, args []any)
+	// ClearNeedsVerification 清掉待核实；要方案仍是 p 的状态与原因
+	ClearNeedsVerification(p *ActionPlan) (query string, args []any)
+	// PreviousUnverified 同一集群同一对象有没有待核实的方案（不算 p 自己）：一行一列的布尔
+	PreviousUnverified(p *ActionPlan) (query string, args []any)
 	ScanStepRow(rows *sql.Rows) (ActionPlanStepRow, error)
 	ScanPlan(row interface{ Scan(...any) error }) (*ActionPlan, error)
 	ScanStep(rows *sql.Rows) (ActionPlanStep, error)
@@ -229,6 +245,9 @@ var ErrActionPlanTargetBusy = errors.New("同一对象已有进行中的方案")
 
 // ErrActionPlanReportSuperseded 方案来源的调查报告已被同一事件更新的报告取代（TransitionGuarded）
 var ErrActionPlanReportSuperseded = errors.New("方案来源的调查报告已被更新的报告取代")
+
+// ErrActionPlanPreviousUnverified 同一对象有待核实的方案（TransitionGuarded，只在 guard 要求时）
+var ErrActionPlanPreviousUnverified = errors.New("同一对象上一次的执行结果还没核实")
 
 // ErrActionPlanIncidentChanged 方案挂的事件已不是核对时的样子（刚关闭、进了恢复观察或又复发）（TransitionGuarded）
 var ErrActionPlanIncidentChanged = errors.New("方案挂的事件已不是核对时的样子")

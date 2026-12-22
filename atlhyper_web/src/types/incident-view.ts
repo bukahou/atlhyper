@@ -136,6 +136,8 @@ export type IncidentTimelineKind =
   | "plan_recovered_after_taken"
   /** 方案下结论之后才到的执行回执（成没成在 plan.code） */
   | "plan_receipt"
+  /** 有人核实了待核实的方案（谁在 actor，生效了没有在 plan.code，写的那句话在 note） */
+  | "plan_verified"
   /** 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 plan.gaps），方案留在待批准 */
   | "plan_auto_held"
   /** 复发了、但没有重新自动调查（原因与上次的时刻在 skip） */

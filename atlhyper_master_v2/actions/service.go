@@ -346,7 +346,7 @@ func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanAc
 		snap, snapErr = s.snaps.GetSnapshot(row.ClusterID)
 	}
 	// 先记下核对时事件的样子，再核对缺哪几项：写入批准的那一条同时要求事件仍是这个样子（见 approvalGuard）
-	guard, closed, err := s.approvalGuard(ctx, plan)
+	guard, closed, err := s.approvalGuard(ctx, plan, auto)
 	if err != nil {
 		return nil, err
 	}
@@ -430,6 +430,9 @@ func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPla
 	}
 	if errors.Is(err, database.ErrActionPlanIncidentChanged) {
 		return nil, s.incidentMoved(context.WithoutCancel(ctx), &proposed)
+	}
+	if errors.Is(err, database.ErrActionPlanPreviousUnverified) { // 只有自动执行带这一条
+		return nil, &autoHeldError{gaps: []model.PlanNeedGap{{Need: model.PlanNeedPreviousVerified}}}
 	}
 	if errors.Is(err, database.ErrActionPlanTargetBusy) {
 		return nil, model.ErrPlanTargetBusy // 与批准前的计数之间被别人抢先批准了同一对象
@@ -765,6 +768,11 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 			p.IrreversibleReason = model.PlanIrreversibleRestart
 		}
 		p.Gaps = s.gapsOf(ctx, p, snap, snapErr)
+		if !p.Change.IsReadOnly() {
+			if p.PreviousUnverified, err = s.unverifiedOn(ctx, p); err != nil {
+				return nil, err
+			}
+		}
 	}
 	steps, err := s.repo.Steps(ctx, row.ID)
 	if err != nil {
@@ -776,11 +784,17 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		if p.Steps[i].Unmet, err = model.ParseUnmet(st.UnmetJSON); err != nil {
 			return nil, fmt.Errorf("方案 %s 第 %d 步没达标的条件: %w", row.ID, st.Seq, err)
 		}
+		extra, err := model.ParsePlanStepExtra(st.DetailJSON)
+		if err != nil {
+			return nil, fmt.Errorf("方案 %s 第 %d 步的附带内容: %w", row.ID, st.Seq, err)
+		}
+		p.Steps[i].Note = extra.Note
 		if st.ConfirmedBy != "" {
 			p.ConfirmedBy = st.ConfirmedBy // 下结论的那一步（只有一步会记）
 		}
 	}
 	p.Withdrawable = s.withdrawable(ctx, p)
+	p.FillVerification()
 	if keepsChange(p) {
 		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
 			match, known := currentMatches(snap, p.Change)

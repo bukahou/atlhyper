@@ -182,6 +182,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     plan_withdrawn: "方案撤回，没有执行",
     plan_recovered_after_taken: "执行时事件已恢复",
     plan_receipt: "补记执行回执",
+    plan_verified: "核实执行结果",
     plan_auto_held: "没有自动执行方案",
     investigation_skipped: "复发了，没有重新自动调查",
     followed_by: "另开了一起，这一起结束",

@@ -33,8 +33,8 @@ func (d *IncidentDetail) WithoutOperators() *IncidentDetail {
 			}
 			tc := *t
 			switch t.EventType {
-			case TimelineClaimed, TimelineHandedOff, TimelineReleased, TimelinePlanApproved:
-				tc.Detail = "" // 方案批准那一条的原文带着批准人
+			case TimelineClaimed, TimelineHandedOff, TimelineReleased, TimelinePlanApproved, TimelinePlanWithdrawn, TimelinePlanVerified:
+				tc.Detail = "" // 方案批准、撤回、核实那几条的原文带着是谁
 			case TimelineInvestigationFailed:
 				tc.Detail = investigationFailedWithoutOperators(t.Detail)
 			}

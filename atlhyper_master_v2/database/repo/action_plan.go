@@ -167,6 +167,12 @@ func (r *actionPlanRepo) transitionIn(ctx context.Context, tx *sql.Tx, p *databa
 	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 		return false, fmt.Errorf("写方案 %s 的一步: %w", p.ID, err)
 	}
+	if p.NeedsVerification != "" {
+		q, args = r.dialect.MarkNeedsVerification(p.ID, p.NeedsVerification)
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+			return false, fmt.Errorf("标方案 %s 待核实: %w", p.ID, err)
+		}
+	}
 	if rule != nil {
 		if err := r.receipts.noteConcluded(ctx, tx, rule, p, step.At); err != nil {
 			return false, err
@@ -222,7 +228,38 @@ func (r *actionPlanRepo) whyNotWritten(ctx context.Context, tx *sql.Tx, p *datab
 			return database.ErrActionPlanIncidentChanged
 		}
 	}
+	if guard.PreviousVerified {
+		unverified, err := holds(r.dialect.PreviousUnverified(p))
+		if err != nil {
+			return fmt.Errorf("核对方案 %s 的对象上一次核实了没有: %w", p.ID, err)
+		}
+		if unverified {
+			return database.ErrActionPlanPreviousUnverified
+		}
+	}
 	return nil
+}
+
+func (r *actionPlanRepo) Verify(ctx context.Context, p *database.ActionPlan, step database.ActionPlanStep, timeline *database.AIOpsIncidentTimeline) (bool, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
+	q, args := r.dialect.ClearNeedsVerification(p)
+	cleared, err := changedRow(tx.ExecContext(ctx, q, args...))
+	if err != nil || !cleared {
+		return false, err
+	}
+	step.PlanID = p.ID
+	q, args = r.dialect.InsertStep(step)
+	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		return false, fmt.Errorf("写方案 %s 的核实: %w", p.ID, err)
+	}
+	if err := r.receipts.addTimeline(ctx, tx, timeline); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
 }
 
 func (r *actionPlanRepo) Withdraw(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep, cmdID, reason string) (database.PlanWithdrawal, error) {

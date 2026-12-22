@@ -51,7 +51,7 @@ describe("watchText", () => {
 describe("unmetText", () => {
   type Unmet = ActionPlan["steps"][number]["unmet"][number];
   const u = (over: Partial<Unmet>): Unmet => ({ metric: "service.p99_ms", entityKey: "shop/service/checkout", service: "checkout", op: "lte", value: 260, actual: 2000, samples: 500, outcome: "not_met", ...over });
-  const step = (status: string, unmet: Unmet[]) => ({ at: "2026-12-01T00:00:00Z", status, actor: "atlhyper", commandId: "", code: "" as const, unmet });
+  const step = (status: string, unmet: Unmet[]) => ({ at: "2026-12-01T00:00:00Z", status, actor: "atlhyper", commandId: "", code: "" as const, unmet, note: "" });
 
   it("几个服务各判各的：写清是哪个服务、读到多少、要多少；没法判的写原因，中日文都有", () => {
     const list = [

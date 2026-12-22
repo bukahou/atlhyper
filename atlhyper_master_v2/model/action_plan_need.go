@@ -26,20 +26,23 @@ const (
 	// PlanNeedTargetUID 改的对象带 UID（Agent 不是旧版本）：旧版 Agent 不带 UID，是不是同一个对象只能按创建时间核对（弱核对：
 	// 同一秒删掉重建的认不出）
 	PlanNeedTargetUID = "target_uid"
+	// PlanNeedPreviousVerified 同一对象上一次的执行结果已核实（没有待核实的方案）：没弄清上一次改没改成之前不再自动动手
+	PlanNeedPreviousVerified = "previous_verified"
 )
 
 // PlanNeeds 全部几项（规格的枚举与页面的说法按它）
-var PlanNeeds = []string{PlanNeedFreshData, PlanNeedSequencedAgent, PlanNeedTargetUID, PlanNeedIncidentOpen, PlanNeedEvidence, PlanNeedLatestReport, PlanNeedAuthorized}
+var PlanNeeds = []string{PlanNeedFreshData, PlanNeedSequencedAgent, PlanNeedTargetUID, PlanNeedPreviousVerified, PlanNeedIncidentOpen, PlanNeedEvidence, PlanNeedLatestReport, PlanNeedAuthorized}
 
 // planNeedLabels 几项的叫法（给模型的时间线文字用；页面按码取中日文）
 var planNeedLabels = map[string]string{
-	PlanNeedFreshData:      "目标数据是新的",
-	PlanNeedIncidentOpen:   "事件仍需处理",
-	PlanNeedEvidence:       "调查有依据",
-	PlanNeedLatestReport:   "调查是最新的",
-	PlanNeedAuthorized:     "仍在自己动手档与白名单里",
-	PlanNeedSequencedAgent: "集群的快照带序号（Agent 不是旧版本）",
-	PlanNeedTargetUID:      "改的对象带 UID（Agent 不是旧版本；没有时只能按创建时间核对是不是同一个对象）",
+	PlanNeedFreshData:        "目标数据是新的",
+	PlanNeedIncidentOpen:     "事件仍需处理",
+	PlanNeedEvidence:         "调查有依据",
+	PlanNeedLatestReport:     "调查是最新的",
+	PlanNeedAuthorized:       "仍在自己动手档与白名单里",
+	PlanNeedSequencedAgent:   "集群的快照带序号（Agent 不是旧版本）",
+	PlanNeedTargetUID:        "改的对象带 UID（Agent 不是旧版本；没有时只能按创建时间核对是不是同一个对象）",
+	PlanNeedPreviousVerified: "同一对象上一次的执行结果已核实",
 }
 
 // PlanNeedGapsText 缺的几项写成一句（给模型看）：「目标数据是新的、调查有依据（核对不了）」

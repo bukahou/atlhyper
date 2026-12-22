@@ -24,6 +24,7 @@ const VIEW_ERROR_CODES = [
   "plan_incident_recovered",
   "plan_incident_changed",
   "plan_command_taken",
+  "plan_not_to_verify",
   "target_busy",
   "argo_managed",
   "hpa_managed",

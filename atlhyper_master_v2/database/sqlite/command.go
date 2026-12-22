@@ -66,7 +66,7 @@ func (d *commandDialect) DeleteBefore(before time.Time, keepPlanStatuses []strin
 		args = append(args, st)
 	}
 	return query + ` AND command_id NOT IN (SELECT s.command_id FROM action_plan_steps s JOIN action_plans p ON p.id = s.plan_id
-		WHERE s.command_id != '' AND p.status IN (` + strings.TrimSuffix(strings.Repeat("?,", len(keepPlanStatuses)), ",") + `))`, args
+		WHERE s.command_id != '' AND (p.needs_verification != '' OR p.status IN (` + strings.TrimSuffix(strings.Repeat("?,", len(keepPlanStatuses)), ",") + `)))`, args
 }
 
 func (d *commandDialect) SelectByCommandID(cmdID string) (string, []any) {

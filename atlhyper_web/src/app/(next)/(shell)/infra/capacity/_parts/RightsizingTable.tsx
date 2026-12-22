@@ -23,7 +23,7 @@ import { amountText, resourceBar } from "@/ui/capacity/capacity-text";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
-import { planAnchor } from "@/ui/plans/PlanList";
+import { planAnchor } from "@/ui/plans/plan-anchor";
 import { LockedAction } from "@/ui/states/Locked";
 
 const VERDICT_TONE: Record<string, Tone> = { tight: "crit", under: "warn" };

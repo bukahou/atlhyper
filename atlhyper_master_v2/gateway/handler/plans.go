@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/actions"
@@ -35,7 +36,7 @@ type PlanList struct {
 // maxFinishedPlans 列表里已结束的方案最多几份
 const maxFinishedPlans = 50
 
-// List GET /api/v2/plans?cluster_id=&incident_id=
+// List GET /api/v2/plans?cluster_id=&incident_id=&needs_verification=
 func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	clusterID := q.Get("cluster_id")
@@ -44,6 +45,23 @@ func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := PlanList{Plans: []*model.ActionPlan{}, Leftover: []*model.ActionPlan{}}
+	toVerify, err := boolQuery(q.Get("needs_verification"))
+	if err != nil {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "needs_verification 只能是 true 或 false")
+		return
+	}
+	if h.planner != nil && toVerify {
+		plans, err := h.planner.ListUnverified(r.Context(), clusterID)
+		if err != nil {
+			WriteError(w, http.StatusInternalServerError, "读取方案失败")
+			return
+		}
+		for _, p := range plans {
+			out.Plans = append(out.Plans, redactPlan(r, p))
+		}
+		WriteJSON(w, http.StatusOK, out)
+		return
+	}
 	if h.planner != nil {
 		listing, err := h.planner.ListPlans(r.Context(), clusterID, q.Get("incident_id"), maxFinishedPlans)
 		if err != nil {
@@ -136,6 +154,30 @@ func (h *PlansHandler) Withdraw(w http.ResponseWriter, r *http.Request) {
 	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Withdraw(r.Context(), id, actorOf(r)) })
 }
 
+// maxPlanVerifyBody 核实的请求体上限
+const maxPlanVerifyBody = 4 << 10
+
+// Verify POST /api/v2/plans/{id}/verify：有人去集群里核实过了，写下实际生效了没有与看到了什么（核实的人取自登录主体）；
+// 现在不用核实时 409 plan_not_to_verify
+func (h *PlansHandler) Verify(w http.ResponseWriter, r *http.Request) {
+	var in model.PlanVerifyRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPlanVerifyBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格（要 outcome 与 note）")
+		return
+	}
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Verify(r.Context(), id, actorOf(r), in) })
+}
+
+// boolQuery 布尔的查询参数；不带为 false
+func boolQuery(v string) (bool, error) {
+	if v == "" {
+		return false, nil
+	}
+	return strconv.ParseBool(v)
+}
+
 func actorOf(r *http.Request) string {
 	if name, ok := middleware.GetUsername(r.Context()); ok && name != "" {
 		return name
@@ -169,6 +211,10 @@ func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id 
 		WriteViewError(w, http.StatusConflict, CodePlanIncidentChanged, err.Error())
 	case errors.Is(err, model.ErrPlanCommandTaken):
 		WriteViewError(w, http.StatusConflict, CodePlanCommandTaken, err.Error())
+	case errors.Is(err, model.ErrPlanNotToVerify):
+		WriteViewError(w, http.StatusConflict, CodePlanNotToVerify, err.Error())
+	case errors.Is(err, model.ErrPlanVerifyInvalid):
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrPlanTargetBusy):
 		WriteViewError(w, http.StatusConflict, CodeTargetBusy, err.Error())
 	case errors.Is(err, model.ErrPlanArgoManaged):

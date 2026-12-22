@@ -12,7 +12,8 @@ import (
 	"AtlHyper/model_v3/command"
 )
 
-// 批准之后、指令被 Agent 取走之前还能撤：有人点了撤回；挂的事件恢复或关闭了；自己执行的方案，自动执行被关掉或白名单不再包括它。
+// 批准之后、指令被 Agent 取走之前还能撤：有人点了撤回；挂的事件恢复或关闭了；自己执行的方案，自动执行被关掉、白名单不再包括它、
+// 或同一对象上一次的执行结果变成了待核实。
 // 「撤」与「取走」竞争指令历史的同一行（等待中 → 已撤回 / 执行中），只有一个会成；撤掉时方案与指令在同一个事务里改。
 // 取走之后撤不掉：照常执行与观察，事件在执行完之前就恢复了的另记一步写明。
 // 只管往前执行的那条指令；改回去的指令不在此列（它恢复的是批准时的原值）。
@@ -34,9 +35,10 @@ func (s *PlanService) Withdraw(ctx context.Context, id, actor string) (*model.Ac
 
 // withdrawReasons 撤回的原因写进指令历史的说明
 var withdrawReasons = map[string]string{
-	model.PlanCodeWithdrawn:         "批准后有人撤回，Agent 还没取走，没有执行",
-	model.PlanCodeIncidentRecovered: "批准后事件已恢复或关闭，Agent 还没取走，已撤回，没有执行",
-	model.PlanCodeAutoDisabled:      "自动执行已关掉或不再允许这种改动，Agent 还没取走，已撤回，没有执行",
+	model.PlanCodeWithdrawn:          "批准后有人撤回，Agent 还没取走，没有执行",
+	model.PlanCodeIncidentRecovered:  "批准后事件已恢复或关闭，Agent 还没取走，已撤回，没有执行",
+	model.PlanCodeAutoDisabled:       "自动执行已关掉或不再允许这种改动，Agent 还没取走，已撤回，没有执行",
+	model.PlanCodePreviousUnverified: "同一对象上一次的执行结果变成了待核实，Agent 还没取走，已撤回，没有执行",
 }
 
 // withdraw 撤掉执行中的方案现在这条指令，方案记已撤回（code 是原因）。
@@ -81,7 +83,7 @@ func (s *PlanService) withdrawable(ctx context.Context, plan *model.ActionPlan) 
 
 // mootCode 批准之后下发的理由还在不在：不在时返回撤回的原因，还在为空串。
 //   - 挂的事件关闭了，或批准时还要处理、现在进了恢复观察（批准时就已经恢复的是人看过才批准的，不算）；
-//   - 自己执行的方案，档位或白名单现在不再允许它不经批准就执行。
+//   - 自己执行的方案，档位或白名单现在不再允许它不经批准就执行，或同一对象上一次的执行结果待核实。
 //
 // 查不出来时返回错误
 func (s *PlanService) mootCode(ctx context.Context, plan *model.ActionPlan) (string, error) {
@@ -99,6 +101,15 @@ func (s *PlanService) mootCode(ctx context.Context, plan *model.ActionPlan) (str
 		}
 		if !policy.AutoApproves(plan.Change) {
 			return model.PlanCodeAutoDisabled, nil
+		}
+		if !plan.Change.IsReadOnly() {
+			previous, err := s.unverifiedOn(ctx, plan)
+			if err != nil {
+				return "", err
+			}
+			if len(previous) > 0 {
+				return model.PlanCodePreviousUnverified, nil
+			}
 		}
 	}
 	return "", nil

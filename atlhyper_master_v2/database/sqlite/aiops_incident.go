@@ -311,8 +311,10 @@ func (d *aIOpsIncidentDialect) ScanTimeline(rows *sql.Rows) (*database.AIOpsInci
 	return t, nil
 }
 
-// resolvedBeforeIDs 要删的事件（与 DeleteResolvedBefore 同一个条件）
-const resolvedBeforeIDs = "SELECT id FROM aiops_incidents WHERE resolved_at IS NOT NULL AND resolved_at < ?"
+// resolvedBefore 要删的事件：早就结束了的。上面还有待核实的方案的先留着，核实之后才删（删了就等于没人核实过却放开了）
+const resolvedBefore = "resolved_at IS NOT NULL AND resolved_at < ? AND id NOT IN (SELECT incident_id FROM action_plans WHERE needs_verification != '')"
+
+const resolvedBeforeIDs = "SELECT id FROM aiops_incidents WHERE " + resolvedBefore
 
 func (d *aIOpsIncidentDialect) DeleteResolvedChildren() []string {
 	return []string{
@@ -325,7 +327,7 @@ func (d *aIOpsIncidentDialect) DeleteResolvedChildren() []string {
 }
 
 func (d *aIOpsIncidentDialect) DeleteResolvedBefore(before time.Time) (string, []any) {
-	return "DELETE FROM aiops_incidents WHERE resolved_at IS NOT NULL AND resolved_at < ?", []any{utcStamp(before)}
+	return "DELETE FROM aiops_incidents WHERE " + resolvedBefore, []any{utcStamp(before)}
 }
 
 const impactCols = `incident_id, cluster_id, entity_key, kind, via, edge, source, first_seen, last_seen, failed_calls, peak_error_pct`

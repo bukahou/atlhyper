@@ -13,12 +13,6 @@ const (
 	PlanCodeConflictingReceipts = "conflicting_receipts"
 )
 
-// 待核实的原因（ActionPlan.NeedsVerification）
-const (
-	PlanVerifyContradicted = "receipt_contradicts" // 后来到的回执与结论相反
-	PlanVerifyConflicting  = "conflicting_receipts"
-)
-
 // PlanReceiptStep 这一步是不是补记的回执：状态与上一步相同，不是新的结论，也不是又执行了一次
 func PlanReceiptStep(code string) bool {
 	switch code {
@@ -28,10 +22,10 @@ func PlanReceiptStep(code string) bool {
 	return false
 }
 
-// ConclusionStep 方案现在这个状态是哪一步定下的（跳过之后补记的回执）；没有步骤时为 nil
+// ConclusionStep 方案现在这个状态是哪一步定下的（跳过之后补记的回执与人的核实）；没有步骤时为 nil
 func (p *ActionPlan) ConclusionStep() *PlanStep {
 	for i := len(p.Steps) - 1; i >= 0; i-- {
-		if !PlanReceiptStep(p.Steps[i].Code) {
+		if code := p.Steps[i].Code; !PlanReceiptStep(code) && !PlanVerificationStep(code) {
 			return &p.Steps[i]
 		}
 	}

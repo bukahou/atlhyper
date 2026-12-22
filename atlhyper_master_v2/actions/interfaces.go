@@ -34,6 +34,9 @@ type Planner interface {
 	// Withdraw 撤回批准了、指令还没被 Agent 取走的方案：指令不再交出去，方案结束为已撤回。
 	// 已被取走时返回 model.ErrPlanCommandTaken（照常执行与观察）；不在执行中的返回 model.ErrPlanState
 	Withdraw(ctx context.Context, id, actor string) (*model.ActionPlan, error)
+	// Verify 有人核实了待核实的方案：写下实际生效了没有与看到了什么，结论不改，进事件时间线；同一对象从此放开。
+	// 内容不合格返回 model.ErrPlanVerifyInvalid；没有待核实、还没结束或刚被别人核实过返回 model.ErrPlanNotToVerify
+	Verify(ctx context.Context, id, actor string, req model.PlanVerifyRequest) (*model.ActionPlan, error)
 	// ProposeChange 按给定的改动建一个待批准的方案（同一对象上已有同一来源、还没结束的时返回它）
 	ProposeChange(ctx context.Context, clusterID, source string, change model.PlanChange, actor string) (*model.ActionPlan, error)
 	// ProposeProfile 规则建一个「抓一次剖析」的方案挂到事件上（2 档以上才建；同一起事件同一个服务只建一次，已有时返回它；
@@ -46,6 +49,8 @@ type Planner interface {
 	// ListPlans 一起事件的方案（incidentID 空 = 整个集群）：没结束的全给，已结束的最多 finished 份（没给的几份另写明），
 	// 另带同一对象上一起事件留下、没有自动改回的
 	ListPlans(ctx context.Context, clusterID, incidentID string, finished int) (*model.PlanListing, error)
+	// ListUnverified 这个集群里待核实、已结束的方案（不论挂没挂事件），新的在前
+	ListUnverified(ctx context.Context, clusterID string) ([]*model.ActionPlan, error)
 	// HasProposed 这起事件有没有待批准的方案
 	HasProposed(ctx context.Context, clusterID, incidentID string) (bool, error)
 	// OpenByTarget 某个来源还没结束的方案：改的对象（实体键）→ 方案编号。与 ProposeChange 去重同一判法：再提一次就会用它的那些

@@ -51,6 +51,10 @@ const STEP_CODES: Record<StepCode, boolean> = {
   late_rollback_success: true,
   late_rollback_failure: true,
   conflicting_receipts: true,
+  result_unverified: true,
+  previous_unverified: true,
+  verified_effective: false, // 核实由 verificationText 说
+  verified_not_effective: false,
 };
 export const PLAN_STEP_CODES = (Object.keys(STEP_CODES) as StepCode[]).filter((c) => STEP_CODES[c]);
 
@@ -75,9 +79,20 @@ export function confirmRevertText(p: ActionPlan, s: (typeof incidentsZh)["plans"
 // 下结论之后补记的执行回执：状态不变，不是新的结论
 const RECEIPT_CODES = new Set<string>(["late_success", "late_failure", "late_rollback_success", "late_rollback_failure", "conflicting_receipts"] satisfies StepCode[]);
 
-/** 现在这个状态是哪一步定下的（跳过之后补记的回执） */
+// 有人核实过：同样不改状态
+const VERIFIED_CODES = new Set<string>(["verified_effective", "verified_not_effective"] satisfies StepCode[]);
+
+/** 现在这个状态是哪一步定下的（跳过之后补记的回执与人的核实） */
 function conclusionStep(p: ActionPlan): ActionPlan["steps"][number] | undefined {
-  return p.steps.findLast((st) => !RECEIPT_CODES.has(st.code));
+  return p.steps.findLast((st) => !RECEIPT_CODES.has(st.code) && !VERIFIED_CODES.has(st.code));
+}
+
+/** 最近一次核实：谁、什么时候、实际生效了没有、看到了什么；没核实过为空串 */
+export function verificationText(p: ActionPlan, s: (typeof incidentsZh)["plans"], now: Date): string {
+  const st = p.steps.findLast((x) => VERIFIED_CODES.has(x.code));
+  if (!st) return "";
+  const text = fill(s.verify.verified, { who: st.actor || s.verify.someone, time: shortDateTime(st.at, now), outcome: st.code === "verified_effective" ? s.verify.outcome.effective : s.verify.outcome.not_effective });
+  return st.note ? `${text}${s.noteSep}${fill(s.verify.verifiedNote, { note: st.note })}` : text;
 }
 
 /** 补记的回执，一份一句 */

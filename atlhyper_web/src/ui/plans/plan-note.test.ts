@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { ActionPlan } from "@/api/plans";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
-import { PLAN_IRREVERSIBLE_REASONS, PLAN_STEP_CODES, afterRollbackText, confirmRevertText, planNote } from "./plan-note";
+import { PLAN_IRREVERSIBLE_REASONS, PLAN_STEP_CODES, afterRollbackText, confirmRevertText, planNote, verificationText } from "./plan-note";
 
 const now = new Date("2026-12-04T03:00:00Z");
 const plan = (over: Partial<ActionPlan>): ActionPlan =>
-  ({ status: "proposed", expiresAt: "", steps: [{ at: "2026-12-01T00:00:00Z", status: "proposed", actor: "alice", commandId: "", code: "", unmet: [] }], ...over }) as ActionPlan;
+  ({ status: "proposed", expiresAt: "", steps: [{ at: "2026-12-01T00:00:00Z", status: "proposed", actor: "alice", commandId: "", code: "", unmet: [], note: "" }], ...over }) as ActionPlan;
 
 describe("planNote", () => {
   it("不挂事件、待批准的方案写出到期时刻", () => {
@@ -18,14 +18,14 @@ describe("planNote", () => {
 
   it("作废的方案按原因说：事件关了 / 过了期限", () => {
     const expired = (code: "incident_closed" | "not_approved_in_time") =>
-      plan({ status: "expired", steps: [{ at: "2026-12-08T05:00:00Z", status: "expired", actor: "atlhyper", commandId: "", code, unmet: [] }] });
+      plan({ status: "expired", steps: [{ at: "2026-12-08T05:00:00Z", status: "expired", actor: "atlhyper", commandId: "", code, unmet: [], note: "" }] });
     expect(planNote(expired("incident_closed"), incidentsZh.plans, now)).toContain("事件已经关闭");
     expect(planNote(expired("not_approved_in_time"), incidentsZh.plans, now)).toContain("没人批准");
   });
 
   it("下了结论的非重启改动写出改动生效靠什么确认的（按后端给的码，中日文都有）", () => {
     const done = (confirmedBy: ActionPlan["confirmedBy"]) =>
-      plan({ status: "succeeded", confirmedBy, steps: [{ at: "2026-12-08T05:00:00Z", status: "succeeded", actor: "atlhyper", commandId: "", code: "criteria_met", unmet: [] }] });
+      plan({ status: "succeeded", confirmedBy, steps: [{ at: "2026-12-08T05:00:00Z", status: "succeeded", actor: "atlhyper", commandId: "", code: "criteria_met", unmet: [], note: "" }] });
     expect(planNote(done("receipt"), incidentsZh.plans, now)).toContain("执行回执确认");
     expect(planNote(done("current_value"), incidentsZh.plans, now)).toContain("没有拿到执行回执");
     expect(planNote(done("current_value"), incidentsJa.plans, now)).toContain("現在値");
@@ -97,7 +97,7 @@ describe("批准被拦下的原因", () => {
 
 describe("afterRollbackText", () => {
   const back = (afterRollback: ActionPlan["afterRollback"], code: ActionPlan["steps"][number]["code"], unmet: ActionPlan["steps"][number]["unmet"] = []) =>
-    plan({ status: "rolled_back", confirmedBy: "", afterRollback, steps: [{ at: "2026-12-08T05:00:00Z", status: "rolled_back", actor: "atlhyper", commandId: "", code, unmet }] });
+    plan({ status: "rolled_back", confirmedBy: "", afterRollback, steps: [{ at: "2026-12-08T05:00:00Z", status: "rolled_back", actor: "atlhyper", commandId: "", code, unmet, note: "" }] });
   const slow = { metric: "service.p99_ms" as const, entityKey: "shop/service/checkout", service: "checkout", op: "lte" as const, value: 260, actual: 900, samples: 500, outcome: "not_met" as const };
 
   it("还在盯 / 恢复了 / 还没恢复（写清哪个服务）/ 没法判（写原因），中日文都有；这几步的代码不再当成方案的说明", () => {
@@ -115,5 +115,20 @@ describe("afterRollbackText", () => {
       }
     }
     expect(afterRollbackText(back("", ""), incidentsZh.plans)).toBeNull();
+  });
+});
+
+describe("verificationText", () => {
+  it("写最近一次核实：谁、生效了没有、看到了什么；结论仍按下结论的那一步写", () => {
+    const at = "2026-12-08T05:00:00Z";
+    const step = (code: ActionPlan["steps"][number]["code"], actor: string, note = "") => ({ at, status: "failed", actor, commandId: "", code, unmet: [], note });
+    const s = incidentsZh.plans;
+    const p = plan({ status: "failed", confirmedBy: "", steps: [step("result_unverified", "atlhyper"), step("verified_not_effective", "bob", "still 512Mi")] });
+    const text = verificationText(p, s, now);
+    expect(text).toContain("bob");
+    expect(text).toContain(s.verify.outcome.not_effective);
+    expect(text).toContain("still 512Mi");
+    expect(planNote(p, s, now)).toBe(s.codes.result_unverified);
+    expect(verificationText(plan({ status: "failed", steps: [step("result_unverified", "atlhyper")] }), s, now)).toBe("");
   });
 });

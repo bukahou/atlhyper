@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/mq"
 
 	"github.com/google/uuid"
 )
@@ -72,7 +73,8 @@ func (s *PlanService) tickAfterRollback(ctx context.Context) {
 	}
 }
 
-// judge 每轮判一次（怎么判见 observe）：达标记达标；没达标、能改回的改回去；没法判的记失败，不改回
+// judge 每轮判一次（怎么判见 observe）：达标记达标；没达标、知道改动执行过、能改回的改回去；没法判的记失败，不改回。
+// 没有执行回执（或两份相反）的，没达标也不改回：记失败、标待核实（见 verify.go）
 func (s *PlanService) judge(plan *model.ActionPlan) {
 	start := watchStart(plan)
 	if start.IsZero() {
@@ -89,17 +91,17 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 	case verdictWaiting:
 		return
 	case verdictUnjudged:
-		s.failWatch(plan, now, o.code, o.unmet)
+		s.failWatch(plan, o, now, o.code, o.unmet)
 		return
 	case verdictMet:
 		// 条件都满足也要看改动还在不在：GitOps 管的对象常被同步回 git 里的值，那样的「达标」不是这次改动的功劳
 		if match, known := currentMatches(o.snap, plan.Change); known && !match {
-			s.failWatch(plan, now, model.PlanCodeChangedElsewhere, nil)
+			s.failWatch(plan, o, now, model.PlanCodeChangedElsewhere, nil)
 			return
 		}
 		// 重启没有现值可比：没有执行回执、也没看到能对上这次下发的迹象时，达标不记在它头上
 		if plan.Change.Kind == model.ChangeRestart && !s.restartConfirmed(plan, o.snap) {
-			s.failWatch(plan, now, model.PlanCodeRestartUnconfirmed, nil)
+			s.failWatch(plan, o, now, model.PlanCodeRestartUnconfirmed, nil)
 			return
 		}
 		s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanSucceeded, Actor: actorSystem,
@@ -107,29 +109,39 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		return
 	}
 	// 没达标
+	switch s.receiptOf(plan, o.snap) {
+	case receiptUnread:
+		if o.graceOver {
+			s.failWatch(plan, o, now, model.PlanCodeResultUnverified, o.unmet)
+		}
+		return
+	case receiptMissing:
+		s.failWatch(plan, o, now, model.PlanCodeResultUnverified, o.unmet)
+		return
+	}
 	if !plan.Reversible || plan.Before == nil {
-		s.failWatch(plan, now, model.PlanCodeCriteriaNotMet, o.unmet)
+		s.failWatch(plan, o, now, model.PlanCodeCriteriaNotMet, o.unmet)
 		return
 	}
 	// 原来的事件已结束、同一对象又另开了一起：看完就好，不去动新事件正在看的对象
 	switch held, unknown := s.reopenHold(plan); {
 	case held:
-		s.failWatch(plan, now, model.PlanCodeIncidentReopened, o.unmet)
+		s.failWatch(plan, o, now, model.PlanCodeIncidentReopened, o.unmet)
 		return
 	case unknown:
 		if o.graceOver {
-			s.failWatch(plan, now, model.PlanCodeNoData, o.unmet)
+			s.failWatch(plan, o, now, model.PlanCodeNoData, o.unmet)
 		}
 		return
 	}
 	// 改回去之前与重启后接手同一处托管核对：已被接管就不改回、留给人；判不了归不归 HPA 管按没数据等
 	switch t := takeoverOf(o.snap, plan.Change); {
 	case t.managed():
-		s.failWatch(plan, now, model.PlanCodeRollbackManaged, o.unmet)
+		s.failWatch(plan, o, now, model.PlanCodeRollbackManaged, o.unmet)
 		return
 	case t == takeoverUnknown:
 		if o.graceOver {
-			s.failWatch(plan, now, model.PlanCodeNoData, o.unmet)
+			s.failWatch(plan, o, now, model.PlanCodeNoData, o.unmet)
 		}
 		return
 	}
@@ -145,9 +157,13 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 	s.rollback(plan, cmdID)
 }
 
-// failWatch 观察下了结论、没算达标、也不改回：记失败与原因，带上哪几条没达标或没法判
-func (s *PlanService) failWatch(plan *model.ActionPlan, now time.Time, code string, unmet []model.PlanCriterionResult) {
-	s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanFailed, Actor: actorSystem, Code: code, UnmetJSON: model.UnmetJSON(unmet)})
+// failWatch 观察下了结论、没算达标、也不改回：记失败与原因，带上哪几条没达标或没法判；改动执行没执行也不知道的标待核实
+func (s *PlanService) failWatch(plan *model.ActionPlan, o observation, now time.Time, code string, unmet []model.PlanCriterionResult) {
+	verify := ""
+	if s.receiptOf(plan, o.snap) != receiptKnown {
+		verify = model.PlanVerifyResultUnknown
+	}
+	s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanFailed, Actor: actorSystem, Code: code, UnmetJSON: model.UnmetJSON(unmet)}, needsVerification(verify))
 }
 
 // rollback 用批准时记下的原值改回去。先核对对象现值：已不是方案设的值（别处改过）就不覆盖，记失败等人看；
@@ -197,8 +213,8 @@ func (s *PlanService) rollback(plan *model.ActionPlan, intentCmd string) {
 			log.Info("停机打断了改回去，重启后接着处理", "plan", plan.ID)
 			return
 		}
-		if errors.Is(err, errWriteUnverified) {
-			log.Warn("Agent 没法确认改回去写没写上，留在改回去中，下一轮按现值与指令号核对", "plan", plan.ID, "err", err)
+		if errors.Is(err, errWriteUnverified) || errors.Is(err, mq.ErrWaitTimeout) {
+			log.Warn("改回去的指令结果没回来或 Agent 没法确认写没写上，留在改回去中，下一轮按现值与指令号核对", "plan", plan.ID, "err", err)
 			return
 		}
 		log.Warn("改回去失败", "plan", plan.ID, "err", err)
@@ -256,7 +272,7 @@ func (s *PlanService) adopt(ctx context.Context, id string) {
 		return
 	}
 	if targetReplaced(plan, snap) { // 同名删掉重建了：不重发、不进观察，停下等人看
-		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeTargetReplaced)
+		s.fail(plan.ID, model.PlanExecuting, "", model.PlanCodeTargetReplaced, s.adoptedVerify(plan))
 		return
 	}
 	match, known := currentMatches(snap, plan.Change)
@@ -264,7 +280,7 @@ func (s *PlanService) adopt(ctx context.Context, id string) {
 	case match:
 		s.adoptByPrevious(plan)
 	case !known:
-		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
+		s.fail(plan.ID, model.PlanExecuting, "", model.PlanCodeTargetMissing, s.adoptedVerify(plan))
 	default:
 		handedOff = s.adoptNotYetApplied(plan, snap)
 	}

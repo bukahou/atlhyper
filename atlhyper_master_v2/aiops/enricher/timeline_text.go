@@ -160,6 +160,8 @@ func planTimelineText(it aiops.IncidentTimelineItem) string {
 		return withdrawnTimelineText(it) + change
 	case aiops.TimelinePlanRecoveredAfterTaken, aiops.TimelinePlanReceipt:
 		return planCodeText(it.Plan.Code) + change
+	case aiops.TimelinePlanVerified:
+		return verifiedText(it.Actor, it.Plan.Code, it.Note) + change
 	}
 	text := "方案失败" + change
 	if it.Plan.Code != "" {

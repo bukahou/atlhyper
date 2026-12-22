@@ -42,6 +42,8 @@ const (
 	PlanCodeIncidentRecovered = "incident_recovered"
 	// PlanCodeAutoDisabled 自己执行的方案，指令还没被取走时自动执行被关掉、或白名单不再包括它：撤掉
 	PlanCodeAutoDisabled = "auto_disabled"
+	// PlanCodePreviousUnverified 自己执行的方案，指令还没被取走时同一对象上一次的执行结果变成了待核实：撤掉
+	PlanCodePreviousUnverified = "previous_unverified"
 	// PlanCodeRecoveredAfterTaken 批准之后、拿到执行结果（或等到上限）之前事件已经恢复，但指令当时已被取走：照做（标记步，状态不变）
 	PlanCodeRecoveredAfterTaken = "recovered_after_taken"
 	// PlanCodeNotIssued 指令没能下发（指令历史写不进、入队失败、集群不在线等）：什么都没改
@@ -69,6 +71,8 @@ const (
 	PlanCodeControllerCaughtUp = "controller_caught_up"
 	// PlanCodeControllerBehind 到观察期结束（含顺延）控制器仍没处理到这次改动：说不上有没有效，不改回
 	PlanCodeControllerBehind = "controller_behind"
+	// PlanCodeResultUnverified 没达标，但改动的指令没有执行回执（或两份回执相反）：不知道是没执行还是执行了没用，没有自动改回，待核实
+	PlanCodeResultUnverified = "result_unverified"
 	// PlanCodeTooFewRequests 判定窗口里请求太少，没法判延迟 / 错误率：不改回
 	PlanCodeTooFewRequests = "too_few_requests"
 	// PlanCodePodsRebuilt 滚动完成之后对象的 Pod 又被删掉重建过：读容器结束记录的条件（重启、内存超限）看不全，期满顺延后仍看不全，不改回
@@ -429,6 +433,8 @@ type PlanStep struct {
 	Code string `json:"code"`
 	// Unmet 下结论的那一步：哪几条成功条件没达标或没法判、当时读到多少（几个服务各判各的，按它写清是哪个）；其余的步与改版前的为空数组
 	Unmet []PlanCriterionResult `json:"unmet"`
+	// Note 人写的一句话（核实时看到了什么）；其余的步为空串
+	Note string `json:"note"`
 }
 
 // NotIssued 方案的最后一步是「指令没能下发」（失败、代码 PlanCodeNotIssued）：集群没有改动，指令历史里也没有这条指令
@@ -490,9 +496,16 @@ type ActionPlan struct {
 	// ConfirmedBy 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的：PlanConfirmedBy*；
 	// 还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
 	ConfirmedBy string `json:"confirmedBy"`
-	// NeedsVerification 待核实：方案下结论之后才到的执行回执与结论相反，或同一条指令回报了两个相反的结果（PlanVerify*）。
-	// 不改原结论、不重新执行，等人看；没有为空串
+	// NeedsVerification 待核实：不知道那条指令到底执行没执行（没有执行回执、回执与结论相反、两份回执相反，PlanVerify*）。
+	// 不改原结论、不重新执行，有人核实之前同一个对象不再自动动手；没有为空串，核实过后清空
 	NeedsVerification string `json:"needsVerification"`
+	// VerifyAbout 待核实的是哪一条指令（PlanVerifyAbout*）；没有待核实为空串
+	VerifyAbout string `json:"verifyAbout"`
+	// Verifiable 现在能不能点「我核实过了」（待核实、方案已结束）；VerifyNoteMax 那句话最多几个字，不能核实时为 0
+	Verifiable    bool `json:"verifiable"`
+	VerifyNoteMax int  `json:"verifyNoteMax"`
+	// PreviousUnverified 待批准的方案：同一对象上一次（几次）执行结果还没核实的；没有与其余状态为空数组
+	PreviousUnverified []PlanUnverified `json:"previousUnverified"`
 	// Withdrawable 现在能不能撤回：执行中、指令还没被 Agent 取走（取走之后撤不掉）
 	Withdrawable bool `json:"withdrawable"`
 	// AfterRollback 改回去之后再盯一段的结果（PlanAfterRollback*）；没改回过、升级前就已改回的为空串
@@ -543,7 +556,7 @@ func (p *ActionPlan) Redacted(operators, reasoning, profiles bool) *ActionPlan {
 		cp.ApprovedBy = ""
 		cp.Steps = make([]PlanStep, len(p.Steps))
 		for i, st := range p.Steps {
-			st.Actor = ""
+			st.Actor, st.Note = "", "" // 核实时写的那句话与谁写的同一档
 			cp.Steps[i] = st
 		}
 	}

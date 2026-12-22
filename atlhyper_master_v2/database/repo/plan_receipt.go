@@ -49,10 +49,18 @@ func (n planReceipts) noteOn(ctx context.Context, tx *sql.Tx, rule database.Plan
 	}
 	if note.Timeline != nil {
 		note.Timeline.Timestamp = at
-		q, args = n.incidents.InsertTimeline(note.Timeline)
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-			return fmt.Errorf("补记的回执写进事件时间线: %w", err)
-		}
+	}
+	return n.addTimeline(ctx, tx, note.Timeline)
+}
+
+// addTimeline 与方案同一个事务里写一条事件时间线；nil = 不挂在事件上
+func (n planReceipts) addTimeline(ctx context.Context, tx *sql.Tx, entry *database.AIOpsIncidentTimeline) error {
+	if entry == nil {
+		return nil
+	}
+	q, args := n.incidents.InsertTimeline(entry)
+	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		return fmt.Errorf("方案的一条写进事件时间线: %w", err)
 	}
 	return nil
 }

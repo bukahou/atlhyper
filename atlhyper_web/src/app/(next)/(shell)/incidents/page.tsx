@@ -24,6 +24,7 @@ import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
+import { UnverifiedPlans } from "@/ui/plans/UnverifiedPlans";
 import { IncidentListFooter } from "./_parts/IncidentListFooter";
 import { IncidentStats } from "./_parts/IncidentStats";
 import { IncidentTable } from "./_parts/IncidentTable";
@@ -72,6 +73,7 @@ export default function IncidentsPage() {
       <PageHeader className="c12" title={s.title} desc={s.desc} />
       <InsightLine query={insight} />
       <IncidentStats data={d} failed={overview.isError} />
+      <UnverifiedPlans clusterId={clusterId} />
       <section className="card cc c8">
         <div className="cc-hd">
           <div>

@@ -52,6 +52,10 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeAwaitingController: "K8s 还没处理到这次改动，副本数还是改动之前的，先等",
 	model.PlanCodeControllerCaughtUp: "K8s 处理到了这次改动，从这时起重新盯",
 	model.PlanCodeControllerBehind:   "到观察期结束 K8s 仍没处理到这次改动，说不上有没有效，没有改回",
+	model.PlanCodeResultUnverified:   "没达标，但改动的指令没有执行回执（或两份回执相反），不知道是没执行还是执行了没用，没有自动改回，等人核实",
+	model.PlanCodePreviousUnverified: "同一对象上一次的执行结果变成了待核实，指令还没被取走，AtlHyper 自己撤回了，什么都没改",
+	model.PlanCodeVerifiedEffective:  "有人去集群里核实过：实际生效了",
+	model.PlanCodeVerifiedNoEffect:   "有人去集群里核实过：实际没生效",
 	model.PlanCodeTooFewRequests:     "判定窗口里请求太少，没法判断，没有改回",
 	model.PlanCodeRestartUnconfirmed: "服务指标达标，但重启有没有执行没法确认（没有执行回执，也没看到下发之后新起的 Pod），达标不算这次重启的效果",
 	model.PlanCodePodsRebuilt:        "滚动完成之后 Pod 又被删掉重建过，重启 / 内存超限看不全，没法判断，没有改回",
@@ -64,6 +68,14 @@ var planCodeTexts = map[string]string{
 var planConfirmedTexts = map[string]string{
 	model.PlanConfirmedByReceipt:      "Agent 回报执行成功",
 	model.PlanConfirmedByCurrentValue: "没有执行回执，只凭对象现值是方案设的值（也可能是别处改成了同样的值）",
+}
+
+// planVerifyTexts 待核实的原因
+var planVerifyTexts = map[string]string{
+	model.PlanVerifyContradicted:    "后来到的执行回执与结论相反",
+	model.PlanVerifyConflicting:     "同一条指令先后回报了相反的结果",
+	model.PlanVerifyResultUnknown:   "改动的指令没有执行回执，不知道执行没执行",
+	model.PlanVerifyRollbackUnknown: "改回去的指令没有执行回执，不知道改回没改回",
 }
 
 func planCodeText(code string) string {
@@ -176,6 +188,9 @@ func planStepText(c model.PlanChange, st model.PlanStep) string {
 	if model.PlanReceiptStep(st.Code) {
 		return planCodeText(st.Code)
 	}
+	if model.PlanVerificationStep(st.Code) {
+		return verifiedText(st.Actor, st.Code, st.Note)
+	}
 	switch st.Status {
 	case model.PlanProposed:
 		if st.Actor == planActorSystem || st.Actor == "" {
@@ -214,6 +229,15 @@ func planStepText(c model.PlanChange, st model.PlanStep) string {
 		text += "（" + planCodeText(st.Code) + "）"
 	}
 	return text + planUnmetNote(st)
+}
+
+// verifiedText 有人核实那一步：谁、生效了没有、看到了什么
+func verifiedText(actor, code, note string) string {
+	text := who(actor) + " 核实：" + planCodeText(code)
+	if note != "" {
+		text += "（" + note + "）"
+	}
+	return text
 }
 
 // planUnmetNote 这一步记下的、没达标或没法判的是哪几条（几个服务时写清是哪个）；没记为空串
@@ -287,7 +311,7 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 	for _, p := range plans {
 		fmt.Fprintf(&b, "- 「%s」：%s\n  现在：%s\n", p.Title, describePlanChange(p.Change), planStatusText(p.Change, p.Status)+afterRollbackNow[p.AfterRollback]+planStatusNote(p.Change, p.Status))
 		if p.NeedsVerification != "" {
-			b.WriteString("  待核实：执行回执与结论相反、或两份回执相反，改动到底有没有生效要有人去集群里看过才算数，不能当成已经确认\n")
+			fmt.Fprintf(&b, "  待核实：%s。改动到底有没有生效要有人去集群里看过才算数，不能当成已经确认；核实之前 AtlHyper 不会自动动这个对象\n", planVerifyTexts[p.NeedsVerification])
 		}
 		var steps []string
 		for _, st := range p.Steps {

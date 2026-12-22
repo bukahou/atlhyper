@@ -61,6 +61,7 @@ export const capacityKeys = {
 export const planKeys = {
   all: ["plans"] as const,
   incident: (clusterId: string, incidentId: string) => ["plans", "incident", { clusterId, incidentId }] as const,
+  unverified: (clusterId: string) => ["plans", "unverified", { clusterId }] as const,
 };
 
 export const errorKeys = {

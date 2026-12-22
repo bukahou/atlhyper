@@ -9,7 +9,6 @@
  */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import type { ActionPlan } from "@/api/plans";
 import { useI18n } from "@/i18n/context";
@@ -27,6 +26,11 @@ import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { PlanImpact } from "./PlanImpact";
 import { afterRollbackText, confirmRevertText, planNote, receiptNotes, recoveredAfterTakenText } from "./plan-note";
 import { planGapsNote } from "./gaps-text";
+import { planFailureText as failureText } from "./failure-text";
+import { planAnchor } from "./plan-anchor";
+import { PreviousUnverified } from "./PreviousUnverified";
+import { VerifyAction, VerifyWhy } from "./PlanVerify";
+import { verificationText } from "./plan-note";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
 import { LockedAction } from "@/ui/states/Locked";
@@ -37,14 +41,6 @@ const STEP_OF: Record<string, number> = { proposed: 1, executing: 2, watching: 3
 const CAPTURE_STEP_OF: Record<string, number> = { proposed: 1, executing: 2 };
 // 没有执行就结束的：不写达标条件与进度
 const NOT_EXECUTED = new Set(["kept", "expired", "withdrawn"]);
-
-/** 一份方案在页面上的锚点（容量表里已有方案的那一项点过来） */
-export const planAnchor = (id: string) => `plan-${id}`;
-
-function failureText(err: unknown, errors: Record<string, string>, fallback: string): string {
-  const code = isAxiosError(err) ? err.response?.data?.code : undefined;
-  return (typeof code === "string" && errors[code]) || fallback;
-}
 
 export function PlanList({ plans }: { plans: ActionPlan[] }) {
   const { t } = useI18n();
@@ -105,7 +101,9 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           const after = afterRollbackText(p, s);
           return after ? <p className={`sm ${after.tone}`}>{after.text}</p> : null;
         })()}
-        {p.needsVerification && <p className="sm crit">{s.needsVerification[p.needsVerification]}</p>}
+        <VerifyWhy plan={p} />
+        {verificationText(p, s, now) && <p className="sm">{verificationText(p, s, now)}</p>}
+        <PreviousUnverified plan={p} now={now} />
         {receiptNotes(p, s).map((note, i) => (
           <p key={i} className={p.needsVerification ? "sm warn" : "xs mut2"}>
             {note}
@@ -132,6 +130,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         <div className="row wrap plan-ft">
           {p.createdAt && <span className="mut2">{fill(s.createdAt, { time: shortDateTime(p.createdAt, now) })}</span>}
           {p.approvedAt && <span className="mut2">{p.approvedBy ? fill(s.approvedBy, { who: p.approvedBy, time: shortDateTime(p.approvedAt, now) }) : fill(s.approvedAt, { time: shortDateTime(p.approvedAt, now) })}</span>}
+          <VerifyAction plan={p} />
           {p.withdrawable &&
             (operate ? (
               <Btn
@@ -200,6 +199,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           <p>
             <b>{s.confirmWhat}</b>：{changeText(confirming.change, s.change, kinds)}
           </p>
+          <PreviousUnverified plan={confirming} now={now} />
           {confirming.gaps.length > 0 && <p className="warn">{planGapsNote(confirming, s.gaps)}</p>}
           {confirming.change.kind === "capture_profile" && <CaptureWhat plan={confirming} />}
           {confirming.argo && <PlanArgo argo={confirming.argo} />}
