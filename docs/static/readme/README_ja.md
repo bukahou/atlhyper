@@ -288,7 +288,7 @@ go run ./cmd/atlhyper_agent_v2
 ```bash
 cd atlhyper_web
 npm test                                       # 単体テスト
-npx playwright install --only-shell chromium   # 初回のみ：ヘッドレスブラウザを取得
+npm run test:e2e:browser                       # 初回のみ：ヘッドレスブラウザを取得
 npm run test:e2e                               # ビルドしてから、偽のバックエンドで全ページを開いて確認
 ```
 

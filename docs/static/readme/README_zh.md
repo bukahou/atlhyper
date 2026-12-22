@@ -287,7 +287,7 @@ go run ./cmd/atlhyper_agent_v2
 ```bash
 cd atlhyper_web
 npm test                                       # 单元测试
-npx playwright install --only-shell chromium   # 只需一次：下载无界面的浏览器
+npm run test:e2e:browser                       # 只需一次：下载无界面的浏览器
 npm run test:e2e                               # 先构建，再连假后端把每一页打开检查一遍
 ```
 

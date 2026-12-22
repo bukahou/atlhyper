@@ -288,7 +288,7 @@ go run ./cmd/atlhyper_agent_v2
 ```bash
 cd atlhyper_web
 npm test                                       # unit tests
-npx playwright install --only-shell chromium   # once: the headless browser
+npm run test:e2e:browser                       # once: the headless browser
 npm run test:e2e                               # build, then open every page against a fake backend
 ```
 

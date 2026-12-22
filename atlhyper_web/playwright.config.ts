@@ -1,6 +1,6 @@
 /**
  * 浏览器测试：打开构建好的页面，点一点、量一量。运行：npm run test:e2e（先构建再测）；只跑测试：npx playwright test。
- * 第一次要下载浏览器：npx playwright install --only-shell chromium。
+ * 第一次要下载浏览器：npm run test:e2e:browser（不清理本机上别的 Playwright 版本用的浏览器）。
  *
  * 页面连的是 e2e/support/backend.ts 的假后端（数据在 e2e/data，按 api/openapi.yaml 核对），不连任何真实的后端，不用上网。
  */

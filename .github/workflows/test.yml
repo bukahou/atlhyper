@@ -118,7 +118,7 @@ jobs:
       # 浏览器测试：打开上一步构建好的页面，连测试自带的假后端，不连任何环境（说明见 atlhyper_web/playwright.config.ts）。
       # 只下载无界面的 Chromium；它要的系统库 runner 自带，⛔ 不加 --with-deps（会另装系统包）
       - name: Install headless browser
-        run: npx playwright install --only-shell chromium
+        run: npm run test:e2e:browser
 
       - name: Browser tests
         run: npx playwright test
