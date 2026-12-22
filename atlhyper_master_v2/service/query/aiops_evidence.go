@@ -56,6 +56,8 @@ type EvidenceSources struct {
 	Agent       EvidenceAgentReader
 	Profiles    ProfileLister
 	Rightsizing RightsizingReader
+	// Errors 这起事件挂着哪几种错误（调查的上下文用同一处）
+	Errors IncidentErrorReader
 	// PlanProfiles 这起事件抓剖析的方案抓到的剖析（服务 / 运行时一环「这起事件抓的剖析」）
 	PlanProfiles PlanProfileReader
 }

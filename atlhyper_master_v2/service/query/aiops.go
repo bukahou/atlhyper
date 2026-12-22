@@ -331,7 +331,7 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 		ev := chain.EvidenceWithRecorded(lane, snap, c.Window, q.recordedK8sEvents(ctx, incidentID, lane))
 		q.moreEvidence(ctx, ev, c, lane, snap, clusterID, now, access)
 		if lane.Type == "service" {
-			ev.TraceFocus, ev.ErrorGroup = q.traceFocus(ctx, incidentID, lane)
+			q.traceEvidence(ctx, ev, incidentID, lane, snap, now)
 		}
 		if access.Allowed(model.EvidencePermInvestigation) {
 			inv, err := q.GetIncidentInvestigation(ctx, incidentID, nil) // 只用结论，不用步骤
@@ -360,25 +360,6 @@ func (q *AIOpsQuery) recordedK8sEvents(ctx context.Context, incidentID string, l
 		incidentID = lane.Linked.IncidentID
 	}
 	return q.aiopsEngine.IncidentK8sEvents(ctx, incidentID)
-}
-
-// traceFocus 服务一环的链路证据看什么：条件开的事件盯的是这个服务的一种错误时看那一种错误，其余看最慢的请求
-func (q *AIOpsQuery) traceFocus(ctx context.Context, incidentID string, lane *model.ChainLane) (focus, fingerprint string) {
-	if q.aiopsEngine == nil {
-		return model.TraceFocusLatency, ""
-	}
-	detail := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
-	if detail == nil {
-		return model.TraceFocusLatency, ""
-	}
-	t := q.GetIncidentConditionTarget(ctx, &detail.Incident)
-	if t == nil || t.Kind != model.ConditionTargetErrorGroup || t.ErrorGroup == nil {
-		return model.TraceFocusLatency, ""
-	}
-	if t.ErrorGroup.Namespace != lane.Entity.Namespace || t.ErrorGroup.Service != lane.Entity.Name {
-		return model.TraceFocusLatency, ""
-	}
-	return model.TraceFocusErrorGroup, t.ErrorGroup.Fingerprint
 }
 
 // incidentChain 组装故障链，连同用到的快照（读不到为 nil）与事件所在的集群。

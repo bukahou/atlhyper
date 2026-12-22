@@ -99,11 +99,14 @@ func TestIncidentChain_Responses(t *testing.T) {
 func TestLaneEvidence_Responses(t *testing.T) {
 	v := 6.0
 	sub := model.NewPhrase("evidence.last_at", map[string]any{"at": "2026-11-30T05:20:00Z"})
+	others, env := 1, "production"
 	full := &model.LaneEvidence{LaneKey: "lane-data/pod/db-0", Sections: []model.EvidenceSection{{Kind: model.EvidenceKindKV, Title: model.NewPhrase("evidence.containers", nil),
 		Items: []model.EvidenceItem{{Tone: model.ToneCrit, Text: model.NewPhrase("evidence.event", map[string]any{"reason": "OOMKilling", "count": 6}), Sub: &sub}},
 		Rows:  []model.EvidenceRow{{Label: model.NewPhrase("kv.restarts", map[string]any{"container": "db"}), Value: &v, Unit: "", Text: "", Tone: model.ToneWarn}}}},
 		Why:               &model.EvidenceWhy{Tone: model.ToneCrit, Phrase: model.NewPhrase("why.root_first", nil), Source: "rules"},
-		InvestigationHeld: &model.EvidenceHeld{Pct: 60, MinPct: 70}}
+		InvestigationHeld: &model.EvidenceHeld{Pct: 60, MinPct: 70},
+		TraceFocus:        model.TraceFocusErrorGroup, ErrorGroup: "0123456789abcdef", OtherErrorGroups: &others,
+		TracedService: &model.LaneTracedService{Service: "checkout", Namespace: "shop", Environment: &env}}
 	for name, c := range map[string]struct {
 		query string
 		stub  *chainStub
