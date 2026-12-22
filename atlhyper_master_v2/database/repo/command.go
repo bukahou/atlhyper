@@ -51,8 +51,8 @@ func (r *commandRepo) List(ctx context.Context, opts database.CommandQueryOpts) 
 	return r.queryAll(ctx, query, args...)
 }
 
-func (r *commandRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
-	query, args := r.dialect.DeleteBefore(before)
+func (r *commandRepo) DeleteBefore(ctx context.Context, before time.Time, keepPlanStatuses []string) (int64, error) {
+	query, args := r.dialect.DeleteBefore(before, keepPlanStatuses)
 	result, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {
 		return 0, err

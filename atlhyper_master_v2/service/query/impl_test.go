@@ -195,7 +195,7 @@ func (m *mockCommandRepo) Count(ctx context.Context, opts database.CommandQueryO
 	return 0, nil
 }
 
-func (m *mockCommandRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
+func (m *mockCommandRepo) DeleteBefore(ctx context.Context, before time.Time, _ []string) (int64, error) {
 	return 0, nil
 }
 
