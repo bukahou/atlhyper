@@ -1,0 +1,46 @@
+// snapshot_options.go 快照里可选的几项：装配时给了哪个才带哪个。
+
+package snapshot
+
+import (
+	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/model_v3/cluster"
+)
+
+// SnapshotOption 快照服务的可选依赖
+type SnapshotOption func(*snapshotService)
+
+// WithRuntimeNow 每轮带上各服务运行时的最新值（基线判运行时异常用）
+func WithRuntimeNow(repo repository.RuntimeNowRepository) SnapshotOption {
+	return func(s *snapshotService) { s.runtimeNow = repo }
+}
+
+// WithArgoApps 每轮带上 Argo CD 应用的同步策略（方案改的对象归 Argo 管时用）
+func WithArgoApps(repo repository.ArgoAppRepository) SnapshotOption {
+	return func(s *snapshotService) { s.argoApps = repo }
+}
+
+// WithHPAs 每轮带上集群里的 HPA（Master 判扩缩容是谁调的、调副本数时提醒）
+func WithHPAs(repo repository.HPARepository) SnapshotOption {
+	return func(s *snapshotService) { s.hpas = repo }
+}
+
+// WithServiceWorkloads 每轮带上最近 7 天链路服务名 → Deployment 的对应（Master 的服务名对应规则用）
+func WithServiceWorkloads(repo repository.ServiceWorkloadRepository) SnapshotOption {
+	return func(s *snapshotService) { s.serviceWorkloads = newServiceWorkloadMemory(repo) }
+}
+
+// WithProbeExport 每轮带上外部探测的结果发不发得出去（没配 OTLP 出口时页面说缺什么）
+func WithProbeExport(exporting bool) SnapshotOption {
+	return func(s *snapshotService) {
+		s.probeExport = cluster.ProbeExportNone
+		if exporting {
+			s.probeExport = cluster.ProbeExportOTLP
+		}
+	}
+}
+
+// WithVolumesNow 每轮带上各 PVC 现在的用量（告警条件判存储卷用量）
+func WithVolumesNow(repo repository.VolumeNowRepository) SnapshotOption {
+	return func(s *snapshotService) { s.volumesNow = repo }
+}

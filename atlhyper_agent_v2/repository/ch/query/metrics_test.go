@@ -309,7 +309,7 @@ func TestApplyScalarGauge_UndervoltPresence(t *testing.T) {
 // 后者更阴险：表现为「这个节点的数据偶尔缺失」，查半天查不出。
 // 曾经改 APM 采集时把 wg.Add(3) 写成 wg.Add(1)，导致整块数据静默跳过。
 func TestBuildNodeMetrics_WaitGroupCount(t *testing.T) {
-	src, err := os.ReadFile("metrics.go")
+	src, err := os.ReadFile("metrics_node.go")
 	if err != nil {
 		t.Fatalf("读源码失败: %v", err)
 	}

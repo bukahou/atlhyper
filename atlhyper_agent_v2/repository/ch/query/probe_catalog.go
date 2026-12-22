@@ -1,4 +1,4 @@
-// probe_catalog.go 外部探测的统一名：Agent 发出（service/probe）与查询（probe.go）只认这里。
+// probe_catalog.go 外部探测的统一名：Agent 发出（service/probe）与查询（probe*.go）只认这里。
 //
 // 指标名对齐采集器自带的拨测接收器（httpcheck）与证书检查接收器（tlscheck）的叫法，
 // 将来换成采集器探测时查询不用改；属性名取 OpenTelemetry 的语义约定（server.address、url.path、error.type）。

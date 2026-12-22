@@ -223,7 +223,7 @@ func TestAPMQueries_AttributeNamesOnlyFromConventionTables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inScope := regexp.MustCompile(`^(trace.*|runtime.*|log|genai|correlation|helpers|operation)\.go$`)
+	inScope := regexp.MustCompile(`^(trace.*|runtime.*|log.*|genai|correlation|helpers|operation)\.go$`)
 	lit := regexp.MustCompile(`(ResourceAttributes|SpanAttributes)\[\s*'[A-Za-z]|(resAttrs|spanAttrs)\[\s*"[A-Za-z]`)
 	checked := 0
 	for _, f := range files {

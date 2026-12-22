@@ -3,7 +3,7 @@ package log
 import "testing"
 
 // TestExpectedSeverityTexts_CoversAgentSQL 保证预期集合覆盖 Agent 聚合 SQL 里
-// 实际参与计数的全部字符串 (repository/ch/query/log.go GetSummary):
+// 实际参与计数的全部字符串 (repository/ch/query/log_summary.go GetSummary):
 //
 //	countIf(SeverityText IN (级别类别表里 error 的全部))
 //	countIf(SeverityText IN (级别类别表里 warn 的全部))
