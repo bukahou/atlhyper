@@ -28,12 +28,12 @@ export default function NextHome() {
       <BlockBoundary card="c12"><BriefHero query={brief} tz={tz} /></BlockBoundary>
       <BlockBoundary card="c12"><KpiCards brief={brief.data} pending={brief.isPending} error={brief.error} /></BlockBoundary>
       <UnverifiedPlans clusterId={clusterId} />
-      <BlockBoundary card="c12"><HomeServices clusterId={clusterId} /></BlockBoundary>
+      <BlockBoundary card="c7"><HomeServices clusterId={clusterId} /></BlockBoundary>
       <BlockBoundary card="c5"><HomeIngress clusterId={clusterId} /></BlockBoundary>
-      <BlockBoundary card="c4"><HomeNodes clusterId={clusterId} /></BlockBoundary>
+      <BlockBoundary card="c5"><HomeNodes clusterId={clusterId} /></BlockBoundary>
       <BlockBoundary card="c4"><HomeLogs clusterId={clusterId} /></BlockBoundary>
       <BlockBoundary card="c3"><HomeIncidents clusterId={clusterId} /></BlockBoundary>
-      <BlockBoundary card="c5"><HomeChanges clusterId={clusterId} /></BlockBoundary>
+      <BlockBoundary card="c12"><HomeChanges clusterId={clusterId} /></BlockBoundary>
     </main>
   );
 }
