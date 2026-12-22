@@ -9,6 +9,7 @@ import { compactNumber, grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Card } from "@/ui/primitives/layout";
 import { useGenAIText } from "./text";
+import { pickable } from "@/ui/primitives/pickable";
 
 export function stepLabel(step: GenAIStep, t: ReturnType<typeof useGenAIText>): string {
   const c = t.a.call;
@@ -51,11 +52,11 @@ export function StepsCard({ call, selected, onSelect }: { call: GenAICall; selec
           <span key={i}>{q}</span>
         ))}
       </div>
-      <div className="wf wfull" role="list">
+      <div className="wf wfull" role="group" aria-label={c.steps.title}>
         {call.steps.map((s) => {
           const cls = [s.kind === "chat" ? "llm" : "", s.failed && !s.returned ? "slow" : "", s.spanId === selected ? "sel" : ""].filter(Boolean).join(" ");
           return (
-            <div key={s.spanId} role="listitem" className={cls} onClick={() => onSelect(s.spanId)} style={{ cursor: "pointer" }} title={stepLabel(s, text)}>
+            <div key={s.spanId} className={cls} {...pickable(() => onSelect(s.spanId), s.spanId === selected)} style={{ cursor: "pointer" }} title={stepLabel(s, text)}>
               <span style={{ paddingLeft: s.depth * 14 }}>{stepLabel(s, text)}</span>
               <i>
                 <u style={{ left: `${s.startPct}%`, width: `${Math.max(s.widthPct, 0.3)}%` }} />

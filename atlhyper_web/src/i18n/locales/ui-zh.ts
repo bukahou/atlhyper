@@ -218,6 +218,7 @@ export const uiZh = {
     wipHint: "这一页还在做",
     threads: "调查",
     newThread: "+ 新建",
+    skipToContent: "跳到正文",
     activeUnknown: "进行中的事件数没取到",
     threadsFailed: "最近的调查没取到",
     askNeedsLevel: "提问要{need}",

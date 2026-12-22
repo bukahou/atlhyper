@@ -34,9 +34,16 @@ export function StackedBars({ points, layers, times, label, empty, format, tickL
   // 底部的时刻：窄得放不下三个时只写头尾
   const ticks = (width < (withDate ? 260 : 160) ? [0, points.length - 1] : [0, Math.floor(points.length / 2), points.length - 1]).filter((v, i, a) => a.indexOf(v) === i);
   const h = hover === null ? null : points[hover];
+  // 能点选的柱图用键盘：停在图上，左右键换一格
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!onPick || !step) return;
+    e.preventDefault();
+    onPick(picked == null ? (step > 0 ? 0 : points.length - 1) : Math.min(points.length - 1, Math.max(0, picked + step)));
+  };
   return (
     <div className="chart" ref={box} style={{ position: "relative", height: H + 18 }} onMouseLeave={() => setHover(null)}>
-      <svg width={width} height={H + 18} role="img" aria-label={label}>
+      <svg width={width} height={H + 18} role="img" aria-label={label} tabIndex={onPick ? 0 : undefined} onKeyDown={onPick && onKeyDown}>
         {g.bars.map((b, i) => (
           <g key={i} onMouseEnter={() => setHover(i)} onClick={onPick ? () => onPick(i) : undefined} style={onPick ? { cursor: "pointer" } : undefined}>
             <rect x={b.x - 1} y={0} width={b.w + 2} height={H} fill={picked === i ? "var(--fg4)" : "transparent"} opacity={picked === i ? 0.18 : 1} />

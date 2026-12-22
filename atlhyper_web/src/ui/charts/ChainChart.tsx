@@ -8,6 +8,7 @@ import { useId, useState, type ReactNode } from "react";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import { chainGeometry } from "./chain";
 import { useMeasuredWidth } from "./useMeasuredWidth";
+import { pickable } from "@/ui/primitives/pickable";
 
 export interface ChainChartLane {
   key: string;
@@ -65,7 +66,7 @@ export function ChainChart({
   return (
     <div className={`chain${compact ? " compact" : ""}`} style={{ "--rh": `${rowH}px`, "--n": lanes.length } as React.CSSProperties}>
       {lanes.map((l, k) => (
-        <div key={l.key} className={`cl${k === selected ? " on" : ""}`} style={{ gridRow: k + 1, cursor: onSelect ? "pointer" : "default" }} onClick={onSelect ? () => onSelect(k) : undefined}>
+        <div key={l.key} className={`cl${k === selected ? " on" : ""}`} style={{ gridRow: k + 1, cursor: onSelect ? "pointer" : "default" }} {...(onSelect && pickable(() => onSelect(k), k === selected))}>
           {l.left}
         </div>
       ))}

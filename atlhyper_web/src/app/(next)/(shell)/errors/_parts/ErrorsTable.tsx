@@ -36,7 +36,7 @@ export function ErrorsTable({ list, onClearFilters, keepRange }: { list: ErrorGr
             { key: "error", header: c.colError, width: "minmax(240px,2.4fr)", wrap: true },
             { key: "service", header: c.colService, width: "minmax(90px,0.8fr)" },
             { key: "count", header: c.colCount, width: "minmax(130px,1.2fr)" },
-            { key: "affected", header: c.colAffected, width: "136px", align: "right" },
+            { key: "affected", header: c.colAffected, width: "172px", align: "right" },
             { key: "first", header: c.colFirst, width: "100px", align: "right" },
             { key: "last", header: c.colLast, width: "100px", align: "right" },
             { key: "state", header: "", width: "64px", align: "right" },
@@ -56,7 +56,7 @@ export function ErrorsTable({ list, onClearFilters, keepRange }: { list: ErrorGr
                       </>
                     )}
                   </b>
-                  <small>{errorSubline(it, c, it.sampleMessage)}</small>
+                  <small className="clamp2">{errorSubline(it, c, it.sampleMessage)}</small>
                   {/* 上下游各算一种的（后端按操作名对上，只给有 traces.read 的人）；行本身是链接，这里只写一句，点进详情能跳过去 */}
                   {it.related.map((r) => (
                     <small key={r.fingerprint} className="t-warn">

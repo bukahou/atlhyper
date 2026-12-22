@@ -209,6 +209,7 @@ export const uiJa: UiTranslations = {
     wipHint: "このページは準備中です",
     threads: "調査",
     newThread: "+ 新規",
+    skipToContent: "本文へ移動",
     activeUnknown: "進行中のインシデント数を取得できませんでした",
     threadsFailed: "最近の調査を取得できませんでした",
     askNeedsLevel: "質問するには{need}が必要です",

@@ -50,6 +50,16 @@ const LAST_HOUR = uiRangeParams({ kind: "preset", preset: "1h" });
 /** 总览的服务、对外入口两张卡并排，各列几行 */
 const HOME_ROWS = 6;
 
+/** 总览的节点一排三个，最多三排 */
+const HOME_NODES = 9;
+
+/** 放得下时照原样全列；放不下时有问题的先列，其余照原来的先后 */
+export function homeNodes<T extends { status: { tone: string } }>(nodes: T[]): T[] {
+  if (nodes.length <= HOME_NODES) return nodes;
+  const calm = (x: T) => x.status.tone === "ok";
+  return [...nodes.filter((x) => !calm(x)), ...nodes.filter(calm)].slice(0, HOME_NODES);
+}
+
 export function HomeServices({ clusterId }: { clusterId: string }) {
   const { t } = useI18n();
   const h = t.ui.home.services;
@@ -114,9 +124,11 @@ export function HomeNodes({ clusterId }: { clusterId: string }) {
     </div>
   );
   return (
-    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.infra()}>{query.data ? fill(h.aside, { n: query.data.length }) : h.asidePlain}</UiLink>} className="c5">
+    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.infra()}>{!query.data ? h.asidePlain : query.data.length > HOME_NODES ? fill(h.asideTop, { shown: HOME_NODES, n: query.data.length }) : fill(h.aside, { n: query.data.length })}</UiLink>} className="c5">
       <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={h.empty}>
-        {(nodes) => (
+        {(all) => {
+          const nodes = homeNodes(all);
+          return (
           <div className={`node-grid${nodes.length === 4 || nodes.length === 2 ? " two-col" : ""}`}>
             {nodes.map((x) => {
               const missing = new Set(x.unavailable ?? []);
@@ -140,7 +152,8 @@ export function HomeNodes({ clusterId }: { clusterId: string }) {
               );
             })}
           </div>
-        )}
+          );
+        }}
       </QueryBlock>
     </Card>
   );

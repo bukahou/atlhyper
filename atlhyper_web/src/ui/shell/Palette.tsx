@@ -17,6 +17,7 @@ import { Icon, type IconName } from "@/ui/primitives/icons";
 import { paths, isInternalPath, SETTINGS_SECTIONS } from "@/ui/paths";
 import { NAV } from "./nav";
 import { useEscapeLayer } from "@/ui/overlays/useEscapeLayer";
+import { useFocusScope } from "@/ui/overlays/useFocusScope";
 import { defaultHit, defaultPage, hitHref, hitIcon, hitSubtitle } from "./search-hits";
 import { fill } from "@/ui/format/template";
 
@@ -38,7 +39,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const s = t.ui.palette;
   const router = useRouter();
-  const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState("");
   /** 上下键挑的那一项；没挑过为 null（按默认的） */
   const [picked, setPicked] = useState<string | null>(null);
@@ -49,9 +50,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const found = useQuery(searchQuery(clusterId, needleForSearch));
 
   useEscapeLayer(onClose);
-  useEffect(() => {
-    input.current?.focus();
-  }, []);
+  useFocusScope(box, { first: "input" });
 
   const { groups, byPage } = useMemo(() => {
     // 没有 ai.chat 也列出：提问页会显示锁与提示（⛔ 整组藏掉）
@@ -112,7 +111,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <div className="palette" role="dialog" aria-modal="true" aria-label={t.ui.shell.searchOrAsk}>
+      <div ref={box} tabIndex={-1} className="palette" role="dialog" aria-modal="true" aria-label={t.ui.shell.searchOrAsk}>
         <form
           className="ask"
           onSubmit={(e) => {
@@ -124,7 +123,6 @@ export function Palette({ onClose }: { onClose: () => void }) {
           <label className="ask-box">
             <Icon name="search" />
             <input
-              ref={input}
               type="text"
               value={q}
               placeholder={s.placeholder}
