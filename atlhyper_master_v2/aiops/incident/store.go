@@ -25,12 +25,14 @@ type Store struct {
 	// 复发日志（见 recurrence.go）；nil = 不记
 	journal database.RecurrenceJournal
 
-	// 写入的重试队列（见 write_queue.go）
+	// 写入的重试队列（见 write_queue.go）。writeMu 谁在写：排队、执行、发出都拿着它，写库期间一直不放；
+	// stateMu 只护下面几项的读写，拿着它不写库。先拿 writeMu 再拿 stateMu
 	writeMu    sync.Mutex
+	stateMu    sync.Mutex
 	pending    []queuedStep
-	retryAfter time.Time        // 上次暂时性失败后，到这个时刻之前不再尝试写库
 	now        func() time.Time // 可替换的时钟，测试用
 	metrics    writeMetrics     // 见 write_metrics.go
+	retryAfter time.Time        // 上次暂时性失败后，到这个时刻之前不再尝试写库；只在拿着 writeMu 时读写
 }
 
 // NewStore 创建事件存储
