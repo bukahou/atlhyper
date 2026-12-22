@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -24,6 +25,12 @@ func (f *fakeTimeline) AddTimeline(_ context.Context, e *database.AIOpsIncidentT
 	defer f.mu.Unlock()
 	f.rows = append(f.rows, e)
 	return nil
+}
+
+func (f *fakeTimeline) GetTimeline(context.Context, string) ([]*database.AIOpsIncidentTimeline, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.rows), nil
 }
 
 // kinds 「类型/批准人/说明代码」一条一项

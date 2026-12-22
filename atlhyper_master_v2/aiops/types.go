@@ -1040,7 +1040,7 @@ const (
 	TimelinePlanVerified = "plan_verified"
 	// TimelinePlanRecoveredAfterTaken 批准之后事件已经恢复，但指令当时已被 Agent 取走，照做
 	TimelinePlanRecoveredAfterTaken = "plan_recovered_after_taken"
-	TimelinePlanAutoHeld            = "plan_auto_held" // 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 Detail 的 gaps），方案留在待批准
+	TimelinePlanAutoHeld            = "plan_auto_held" // 白名单里的方案没有自动执行：原因在说明代码（model.PlanHeld*）；自动执行要的几项没齐时没有代码，缺的几项在 Detail 的 gaps
 	// TimelineInvestigationSkipped 没有（重新）自动调查：距上次太近、24 小时内次数够了、归成一组只查代表、调用前额度已用完、主体在测试工具名单里；
 	// Detail 为 InvestigationSkip 的 JSON。展示条目的种类与它同名
 	TimelineInvestigationSkipped = "investigation_skipped"

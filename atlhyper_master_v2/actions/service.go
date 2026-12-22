@@ -167,8 +167,15 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 			continue
 		}
 		// 调副本数而对象归 HPA 管：执行了也会被改回，白名单里的也不自动执行（不占这份报告的名额）；
-		// 自动执行要的几项没齐、没执行的同样不占名额
-		if created.HPA == nil && policy.AutoApproves(created.Change) && auto < policy.MaxAutoPerReport {
+		// 自动执行要的几项没齐、没执行的同样不占名额。
+		// 白名单里的没有自动执行，一律把原因记进事件时间线（不发通知）
+		switch {
+		case !policy.AutoApproves(created.Change):
+		case created.HPA != nil:
+			s.recordAutoHeld(ctx, created, s.now().UTC(), model.PlanHeldHPAManaged, nil)
+		case auto >= policy.MaxAutoPerReport:
+			s.recordAutoHeld(ctx, created, s.now().UTC(), model.PlanHeldQuotaUsed, nil)
+		default:
 			if held := s.autoApprove(ctx, created); !held {
 				auto++
 			}

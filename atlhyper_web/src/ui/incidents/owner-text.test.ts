@@ -57,7 +57,7 @@ describe("planTimelineText", () => {
   it("白名单里的方案没有自动执行：有它自己的一句（中日文都有）", () => {
     expect(incidentsJa.owner.planTimeline.plan_auto_held).toBeTruthy();
     expect(planTimelineText({ kind: "plan_auto_held", plan: { ...plan, change: "restart", namespace: "shop", name: "checkout" } }, incidentsZh.owner.planTimeline, changes, "有人")).toBe(
-      "白名单里的方案没有自动执行（要的几项没齐），留在待批准：滚动重启 · shop/checkout",
+      "白名单里的方案没有自动执行：滚动重启 · shop/checkout",
     );
   });
 });

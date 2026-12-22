@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -58,13 +59,17 @@ func (s *PlanService) recordTimelineWith(ctx context.Context, row *database.Acti
 	}
 }
 
-// recordAutoHeld 3 档白名单里的方案没有自动执行（要的几项没齐）：挂在事件上时记一条时间线，带上缺的几项。
-// 记不下只留日志（审计里另有一条）
-func (s *PlanService) recordAutoHeld(ctx context.Context, plan *model.ActionPlan, at time.Time, gaps []model.PlanNeedGap) {
+// recordAutoHeld 3 档白名单里的方案没有自动执行：挂在事件上时记一条时间线，写明原因（code；要的几项没齐时 code 为空串、带上缺的几项）。
+// 同一起事件里，同一个对象、同一种改动、同一个原因只记一条（每次调查都会再给一份，原因往往一样）。记不下只留日志
+func (s *PlanService) recordAutoHeld(ctx context.Context, plan *model.ActionPlan, at time.Time, code string, gaps []model.PlanNeedGap) {
 	if s.timeline == nil || plan.IncidentID == "" {
 		return
 	}
-	detail, err := json.Marshal(aiops.PlanStepDetail{PlanID: plan.ID, Change: plan.Change.Kind, Gaps: gaps})
+	held := aiops.PlanStepDetail{PlanID: plan.ID, Change: plan.Change.Kind, Code: code, Gaps: gaps}
+	if s.heldBefore(ctx, plan, held) {
+		return
+	}
+	detail, err := json.Marshal(held)
 	if err != nil {
 		log.Warn("没有自动执行的时间线没记", "plan", plan.ID, "err", err)
 		return
@@ -74,4 +79,20 @@ func (s *PlanService) recordAutoHeld(ctx context.Context, plan *model.ActionPlan
 	if err := s.timeline.AddTimeline(ctx, entry); err != nil {
 		log.Warn("没有自动执行没记进事件时间线", "plan", plan.ID, "incident", plan.IncidentID, "err", err)
 	}
+}
+
+// heldBefore 这起事件里已经记过同一个对象、同一种改动、同一个原因；读不到时按没记过（宁可多一条，不漏）
+func (s *PlanService) heldBefore(ctx context.Context, plan *model.ActionPlan, held aiops.PlanStepDetail) bool {
+	rows, err := s.timeline.GetTimeline(ctx, plan.IncidentID)
+	if err != nil {
+		log.Warn("读事件时间线失败，没有自动执行的原因照记", "plan", plan.ID, "incident", plan.IncidentID, "err", err)
+		return false
+	}
+	return slices.ContainsFunc(rows, func(r *database.AIOpsIncidentTimeline) bool {
+		if r.EventType != aiops.TimelinePlanAutoHeld || r.EntityKey != plan.Change.EntityKey() {
+			return false
+		}
+		var d aiops.PlanStepDetail
+		return json.Unmarshal([]byte(r.Detail), &d) == nil && d.Change == held.Change && d.Code == held.Code && slices.Equal(d.Gaps, held.Gaps)
+	})
 }

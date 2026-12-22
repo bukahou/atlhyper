@@ -38,7 +38,8 @@ export function TimelineEvent({ x, planned, now }: { x: IncidentTimelineItem; pl
   if (x.kind === "condition_matched" && x.severity) extra.push(fillTemplate(d.timelineSeverity, { severity: sev[x.severity] ?? x.severity }));
   if (x.risk !== null && x.risk !== undefined) extra.push(fillTemplate(d.timelineRisk, { risk: Math.round(x.risk) }));
   if (x.kind === "anomaly" && x.count) extra.push(fillTemplate(d.timelineAnomalyMerged, { count: x.count, first: shortDateTime(x.firstAt, now), last: shortDateTime(x.lastAt, now) }));
-  if (x.plan?.code && planCodes[x.plan.code]) extra.push(planCodes[x.plan.code]);
+  const planCode = x.plan?.code && (x.kind === "plan_auto_held" ? t.ui.incidents.plans.held : planCodes)[x.plan.code];
+  if (planCode) extra.push(planCode);
   if (x.plan) {
     const gaps = timelineGapsText(x.kind, x.plan.gaps, t.ui.incidents.plans.gaps);
     if (gaps) extra.push(gaps);

@@ -138,7 +138,7 @@ export type IncidentTimelineKind =
   | "plan_receipt"
   /** 有人核实了待核实的方案（谁在 actor，生效了没有在 plan.code，写的那句话在 note） */
   | "plan_verified"
-  /** 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 plan.gaps），方案留在待批准 */
+  /** 白名单里的方案没有自动执行：原因在 plan.code；自动执行要的几项没齐时没有代码，缺的几项在 plan.gaps */
   | "plan_auto_held"
   /** 复发了、但没有重新自动调查（原因与上次的时刻在 skip） */
   | "investigation_skipped"

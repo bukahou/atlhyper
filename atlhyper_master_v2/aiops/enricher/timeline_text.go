@@ -141,7 +141,7 @@ func planTimelineText(it aiops.IncidentTimelineItem) string {
 		}
 		return text
 	case aiops.TimelinePlanAutoHeld:
-		return "白名单里的方案没有自动执行" + change + "，留在待批准：缺 " + model.PlanNeedGapsText(it.Plan.Gaps)
+		return "白名单里的方案没有自动执行" + change + "：" + model.PlanHeldText(it.Plan.Code, it.Plan.Gaps)
 	case aiops.TimelinePlanExecuted:
 		text := "方案执行完成，开始观察" + change
 		if it.Plan.Code != "" {
@@ -191,7 +191,7 @@ func captureTimelineText(it aiops.IncidentTimelineItem) string {
 		}
 		return who(it.Actor) + " 批准抓一次协程剖析（" + target + "）"
 	case aiops.TimelinePlanAutoHeld:
-		return "没有自动抓协程剖析（" + target + "），留在待批准：缺 " + model.PlanNeedGapsText(it.Plan.Gaps)
+		return "没有自动抓协程剖析（" + target + "）：" + model.PlanHeldText(it.Plan.Code, it.Plan.Gaps)
 	case aiops.TimelinePlanSucceeded:
 		return "抓到了协程剖析（" + target + "）"
 	case aiops.TimelinePlanWithdrawn:
