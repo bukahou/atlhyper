@@ -23,6 +23,11 @@ export function grouped(n: number): string {
   return n.toLocaleString("en-US");
 }
 
+/** 一组数里最长的那个带千分位有几个字：一整列按它留宽，几行的数上下对齐又都写得全 */
+export function longestNumber(values: number[]): number {
+  return Math.max(1, ...values.map((n) => grouped(n).length));
+}
+
 /**
  * 毫秒、每秒请求数显示出来的最小一格（取整到毫秒、一位小数）：有但不到半格的值四舍五入会写成 0，
  * 改写「<1」「<0.1」；「平时不到 1 毫秒 / 0.1/秒」也用这一格

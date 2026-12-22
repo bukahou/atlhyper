@@ -73,7 +73,7 @@ export function NodePodsCard({ clusterId, name, counts }: { clusterId: string; n
                 { key: "ns", header: s.cols.ns, width: "minmax(76px,.6fr)" },
                 { key: "cpu", header: head("cpu"), width: "64px", align: "right" },
                 { key: "cpuPct", header: head("cpu_pct"), width: "minmax(80px,.6fr)" },
-                { key: "memory", header: head("memory"), width: "80px", align: "right" },
+                { key: "memory", header: head("memory"), width: "88px", align: "right" },
                 { key: "memoryPct", header: head("memory_pct"), width: "minmax(80px,.6fr)" },
                 { key: "restarts", header: s.cols.restarts, width: "36px", align: "right" },
                 { key: "status", header: s.cols.status, width: "minmax(60px,auto)", align: "right" },

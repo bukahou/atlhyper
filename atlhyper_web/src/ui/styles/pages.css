@@ -224,7 +224,7 @@ a:hover > .mn{fill:var(--hover)}
 .qbar .ask-box .btn{flex:none}
 .facets{align-self:start;padding-top:8px}
 .facets h3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em;margin:14px 0 4px}
-.facet{grid-template-columns:minmax(0,1.3fr) minmax(30px,1fr) 44px;height:28px;border-radius:6px}
+.facet{grid-template-columns:minmax(0,1.3fr) minmax(30px,1fr) max(44px,calc(var(--digits,5)*7.6px));height:28px;border-radius:6px}
 .facet span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg2)}
 a.facet:hover span{color:var(--fg)}
 button.facet{background:none;border:0;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:0 4px}
