@@ -82,6 +82,22 @@ func (e *Enricher) createReport(ctx context.Context, report *database.AIReport, 
 	return false, e.reportRepo.Create(ctx, report)
 }
 
+// currentRound 事件现在这一轮的起点
+func (e *Enricher) currentRound(ctx context.Context, incidentID string) (time.Time, error) {
+	now, err := e.incidentRepo.GetByID(ctx, incidentID)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("读事件 %s: %w", incidentID, err)
+	}
+	if now == nil {
+		return time.Time{}, fmt.Errorf("事件不存在: %s", incidentID)
+	}
+	timeline, err := e.incidentRepo.GetTimeline(ctx, incidentID)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("读事件 %s 的时间线: %w", incidentID, err)
+	}
+	return roundStart(now, timeline), nil
+}
+
 // standingOf 事件现在的样子（写入时要求没变），与取证据时比对不对得上
 func (e *Enricher) standingOf(ctx context.Context, ev *incidentEvidence) (database.IncidentMark, string, error) {
 	now, err := e.incidentRepo.GetByID(ctx, ev.incident.ID)

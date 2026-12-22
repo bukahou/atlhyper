@@ -18,6 +18,7 @@ var cacheableStates = map[string]bool{
 type cachedResult struct {
 	response *SummarizeResponse
 	cachedAt time.Time
+	asOf     time.Time // 按几点的情况写的
 }
 
 // ==================== Rate Limit ====================
@@ -51,7 +52,7 @@ func (e *Enricher) recordCall(incidentID string) {
 
 // ==================== 结果缓存 ====================
 
-func (e *Enricher) getCache(incidentID string) *SummarizeResponse {
+func (e *Enricher) getCache(incidentID string) *cachedResult {
 	e.cacheMu.RLock()
 	entry, ok := e.cache[incidentID]
 	e.cacheMu.RUnlock()
@@ -65,10 +66,10 @@ func (e *Enricher) getCache(incidentID string) *SummarizeResponse {
 		e.cacheMu.Unlock()
 		return nil
 	}
-	return entry.response
+	return entry
 }
 
-func (e *Enricher) setCache(incidentID string, resp *SummarizeResponse) {
+func (e *Enricher) setCache(incidentID string, resp *SummarizeResponse, asOf time.Time) {
 	e.cacheMu.Lock()
 	defer e.cacheMu.Unlock()
 
@@ -89,5 +90,6 @@ func (e *Enricher) setCache(incidentID string, resp *SummarizeResponse) {
 	e.cache[incidentID] = &cachedResult{
 		response: resp,
 		cachedAt: time.Now(),
+		asOf:     asOf,
 	}
 }

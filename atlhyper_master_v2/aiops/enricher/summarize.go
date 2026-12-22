@@ -20,6 +20,8 @@ type SummarizeResponse struct {
 	Recommendations   []Recommendation `json:"recommendations"`
 	SimilarIncidents  []SimilarMatch   `json:"similarIncidents"`
 	GeneratedAt       int64            `json:"generatedAt"`
+	// AsOf 按几点的情况写的（开始取证据的时刻，RFC 3339）
+	AsOf string `json:"asOf"`
 	ReportID          int64            `json:"reportId,omitempty"`
 	FromCache         bool             `json:"fromCache"`
 }
@@ -46,22 +48,25 @@ const (
 
 // ==================== Summarize（background 角色）====================
 
-// Summarize 生成事件 AI 摘要（用户手动触发）
-// 优先查询已有报告，无报告时才调 LLM
+// Summarize 生成事件 AI 摘要（用户手动触发）：这一轮里已有摘要时直接给那一份，还没有、或已有的是上一轮的才调 LLM
 func (e *Enricher) Summarize(ctx context.Context, incidentID string) (*SummarizeResponse, error) {
-	// 优先查询已有 background 报告
 	if e.reportRepo != nil {
 		reports, err := e.reportRepo.ListByIncident(ctx, incidentID)
-		if err == nil && len(reports) > 0 {
-			for _, r := range reports {
-				if r.Role == "background" {
-					return reportToSummarizeResponse(r), nil
-				}
+		if err != nil {
+			return nil, fmt.Errorf("读事件 %s 已有的摘要: %w", incidentID, err)
+		}
+		if r := database.LatestReport(reports, ai.RoleBackground, nil); r != nil {
+			round, err := e.currentRound(ctx, incidentID)
+			if err != nil {
+				return nil, err
 			}
+			if !fromEarlierRound(r.AsOf(), round) {
+				return reportToSummarizeResponse(r), nil
+			}
+			log.Info("已有的摘要是上一轮的，重新做", "incident", incidentID, "report", r.ID, "asOf", r.AsOf().UTC(), "round", round.UTC())
 		}
 	}
 
-	// 无已有报告，调 LLM 生成
 	result, ev, completeResult, err := e.summarizeCore(ctx, incidentID)
 	if err != nil {
 		return nil, err
@@ -97,10 +102,16 @@ func (e *Enricher) SummarizeBackground(ctx context.Context, incidentID, trigger 
 // summarizeCore 核心分析流程（通过 ai.AIService.Complete 调用 LLM）；缓存命中时证据为 nil（不另存报告）
 // 流程: 缓存 → Rate Limit → 查数据 → 构建 Prompt → LLM → 解析 → 缓存
 func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*SummarizeResponse, *incidentEvidence, *ai.CompleteResult, error) {
-	// 1. 查缓存
+	// 1. 查缓存（上一轮的不用）
 	if cached := e.getCache(incidentID); cached != nil {
-		log.Debug("缓存命中", "incident", incidentID)
-		return cached, nil, nil, nil
+		round, err := e.currentRound(ctx, incidentID)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		if !fromEarlierRound(cached.asOf, round) {
+			log.Debug("缓存命中", "incident", incidentID)
+			return cached.response, nil, nil, nil
+		}
 	}
 
 	// 2. Rate Limit 检查
@@ -135,12 +146,14 @@ func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*Summa
 		return nil, nil, nil, err
 	}
 
+	result.AsOf = ev.readAt.UTC().Format(time.RFC3339)
+
 	// 8. 更新 rate limit
 	e.recordCall(incidentID)
 
 	// 9. 缓存（已完结事件）
 	if cacheableStates[incident.State] {
-		e.setCache(incidentID, result)
+		e.setCache(incidentID, result, ev.readAt)
 	}
 
 	return result, ev, completeResult, nil
@@ -184,6 +197,7 @@ func reportToSummarizeResponse(r *database.AIReport) *SummarizeResponse {
 		Summary:           r.Summary,
 		RootCauseAnalysis: r.RootCauseAnalysis,
 		GeneratedAt:       r.CreatedAt.UnixMilli(),
+		AsOf:              r.AsOf().UTC().Format(time.RFC3339),
 		ReportID:          r.ID,
 		FromCache:         true,
 	}
