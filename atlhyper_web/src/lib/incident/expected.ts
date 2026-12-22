@@ -27,7 +27,7 @@ export interface ExpectedNotice {
 
 /** 事件页顶上那一条；不是计划内开的为 null */
 export function expectedNotice(
-  x: WithExpected & Pick<Incident, "state" | "closeReason"> & { timelineView: Pick<IncidentTimelineItem, "kind" | "expected">[] },
+  x: WithExpected & Pick<Incident, "state" | "closeReason" | "clearing"> & { timelineView: Pick<IncidentTimelineItem, "kind" | "expected">[] },
   copy: ExpectedCopy,
   stamp: (iso: string) => string,
 ): ExpectedNotice | null {
@@ -40,8 +40,13 @@ export function expectedNotice(
     const why = reason ? (copy.overdueReason[reason] ?? "") : "";
     return { text: fill(why ? n.overdue : n.overdueNoReason, { cause, at: stamp(e.overdueAt), why }), rule: n.overdueRule };
   }
-  if (isActive(x.state)) return { text: fill(n.active[e.kind], { cause }), rule: fill(n.activeRule, { until: stamp(e.until) }) };
-  return { text: fill((x.closeReason === "stale" ? n.lost : n.ended)[e.kind], { cause }), rule: n.endedRule };
+  const past = (now: string) => fill(n.past[e.kind], { cause, now });
+  if (isActive(x.state)) {
+    // 正在确认的那一会儿往往已过了截止时刻：不再写到什么时候
+    if (x.clearing) return { text: past(n.clearing), rule: n.clearingRule };
+    return { text: fill(n.active[e.kind], { cause }), rule: fill(n.activeRule, { until: stamp(e.until) }) };
+  }
+  return { text: past(x.closeReason === "stale" ? n.lost : n.recovered), rule: n.endedRule };
 }
 
 /** 时间线里与计划内有关的几条：转成正常故障的写为什么；计划内的恢复与关闭不提观察期。其余条目为 null（照平时的写） */

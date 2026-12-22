@@ -28,14 +28,15 @@ export const expectedZh = {
       window: "计划内的中断：现在是{cause}，这段时间出的问题是预期内的。",
     } satisfies Record<Kind, string> as Record<Kind, string>,
     activeRule: "不通知、不自动调查。到 {until} 还没恢复，就转成正常故障，照常通知和调查。",
-    ended: {
-      rollout: "计划内的中断：{cause}时先停旧的再起新的，中间一定会断。已经恢复。",
-      window: "计划内的中断：出在{cause}里。已经恢复。",
+    /** 已经不断了：先说原因，后面接现在怎样（正在确认 / 恢复了 / 失联关闭） */
+    past: {
+      rollout: "计划内的中断：{cause}时先停旧的再起新的，中间一定会断。{now}",
+      window: "计划内的中断：出在{cause}里。{now}",
     } satisfies Record<Kind, string> as Record<Kind, string>,
-    lost: {
-      rollout: "计划内的中断：{cause}时先停旧的再起新的，中间一定会断。因失联关闭，不知道有没有恢复。",
-      window: "计划内的中断：出在{cause}里。因失联关闭，不知道有没有恢复。",
-    } satisfies Record<Kind, string> as Record<Kind, string>,
+    clearing: "已经回落，正在确认。",
+    clearingRule: "不通知、不自动调查。确认恢复后就关闭；确认之前又断、又不在计划内的，转成正常故障。",
+    recovered: "已经恢复。",
+    lost: "因失联关闭，不知道有没有恢复。",
     endedRule: "没有通知、没有自动调查，也不算进故障的统计。",
     overdue: "原来按计划内的中断算（{cause}），{at} 转成正常故障：{why}。",
     overdueNoReason: "原来按计划内的中断算（{cause}），{at} 转成正常故障。",
