@@ -2,11 +2,13 @@
 
 /**
  * ⌘K 面板：问 AtlHyper（带上输入的话）、对象（后端搜索，C7）、跳转到页面。
+ * 输入的字对上某个对象的名字时默认选中它，否则选「问 AtlHyper」；上下键挑过之后按挑的那一个。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
+import type { SearchHit } from "@/api/search";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { MAX_SEARCH_QUERY, searchQuery } from "@/queries/search";
@@ -15,7 +17,7 @@ import { Icon, type IconName } from "@/ui/primitives/icons";
 import { paths, isInternalPath, SETTINGS_SECTIONS } from "@/ui/paths";
 import { NAV } from "./nav";
 import { useEscapeLayer } from "@/ui/overlays/useEscapeLayer";
-import { hitHref, hitIcon, hitSubtitle } from "./search-hits";
+import { defaultHit, hitHref, hitIcon, hitSubtitle } from "./search-hits";
 import { fill } from "@/ui/format/template";
 
 interface Item {
@@ -28,13 +30,18 @@ interface Item {
   tone?: string;
 }
 
+const hitKey = (h: SearchHit) => `hit-${h.kind}-${h.entity.resourceKind}-${h.entity.namespace}-${h.entity.name}-${h.entity.id}`;
+
 export function Palette({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const s = t.ui.palette;
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
-  const [cursor, setCursor] = useState(0);
+  /** 上下键挑的那一项；没挑过为 null（按默认的） */
+  const [picked, setPicked] = useState<string | null>(null);
+  /** 搜索结果还没回来就按了回车：等结果回来再决定去哪 */
+  const [enterPending, setEnterPending] = useState(false);
   const { clusterId } = useCurrentCluster();
   const needleForSearch = useDebouncedValue(q.trim(), 200);
   const found = useQuery(searchQuery(clusterId, needleForSearch));
@@ -55,7 +62,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
     };
     const entities: Item[] =
       q.trim() && found.data
-        ? found.data.hits.map((h) => ({ key: `hit-${h.kind}-${h.entity.resourceKind}-${h.entity.namespace}-${h.entity.name}-${h.entity.id}`, label: h.label, hint: hitSubtitle(h, s.subtitle, label), icon: hitIcon(h), href: hitHref(h), tone: h.tone }))
+        ? found.data.hits.map((h) => ({ key: hitKey(h), label: h.label, hint: hitSubtitle(h, s.subtitle, label), icon: hitIcon(h), href: hitHref(h), tone: h.tone }))
         : [];
     const pages: Item[] = [
       ...NAV.filter((n) => n.href).map((n) => ({ key: n.key, label: t.ui.shell.nav[n.key], hint: s.page, icon: n.icon, href: n.href as string })),
@@ -71,12 +78,29 @@ export function Palette({ onClose }: { onClose: () => void }) {
   }, [q, s, t, found.data]);
 
   const flat = groups.flatMap((g) => g.items);
+  const byName = q.trim() && found.data ? defaultHit(q, found.data.hits) : null;
+  const wanted = picked ?? (byName ? hitKey(byName) : null);
+  const cursor = Math.max(0, flat.findIndex((i) => i.key === wanted));
+  const move = (step: number) => setPicked(flat[Math.min(flat.length - 1, Math.max(0, cursor + step))]?.key ?? null);
+  // 这个词的搜索结果到了没有（不用搜的、搜不出来的也算）：没到时不知道有没有同名的对象
+  const settled = q.trim() === "" || q.trim().length > MAX_SEARCH_QUERY || clusterId === "" || (needleForSearch === q.trim() && !found.isPlaceholderData && !found.isPending);
   const go = (item: Item) => {
     onClose();
     if (item.ai && q.trim()) setAskDraft(q.trim()); // 带上输入的那句，调查页接着用
     if (isInternalPath(item.href)) router.push(item.href);
     else window.location.href = item.href;
   };
+  const enter = () => {
+    const item = flat[cursor];
+    if (item) go(item);
+  };
+  const enterRef = useRef(enter);
+  useEffect(() => {
+    enterRef.current = enter;
+  });
+  useEffect(() => {
+    if (enterPending && settled) enterRef.current();
+  }, [enterPending, settled]);
 
   return (
     <>
@@ -86,8 +110,8 @@ export function Palette({ onClose }: { onClose: () => void }) {
           className="ask"
           onSubmit={(e) => {
             e.preventDefault();
-            const item = flat[cursor];
-            if (item) go(item);
+            if (picked === null && !settled) setEnterPending(true);
+            else enter();
           }}
         >
           <label className="ask-box">
@@ -100,11 +124,12 @@ export function Palette({ onClose }: { onClose: () => void }) {
               autoComplete="off"
               onChange={(e) => {
                 setQ(e.target.value);
-                setCursor(0);
+                setPicked(null);
+                setEnterPending(false);
               }}
               onKeyDown={(e) => {
-                if (e.key === "ArrowDown") setCursor((c) => Math.min(flat.length - 1, c + 1));
-                if (e.key === "ArrowUp") setCursor((c) => Math.max(0, c - 1));
+                if (e.key === "ArrowDown") move(1);
+                if (e.key === "ArrowUp") move(-1);
               }}
             />
           </label>

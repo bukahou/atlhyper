@@ -67,3 +67,23 @@ export function hitSubtitle(
       return fill(copy[h.subtitle.code], p);
   }
 }
+
+/** 名字就是对象自己的那几种；事件、错误的名字是它的主体的，只按编号认 */
+const NAMED_KINDS: ReadonlySet<SearchHit["kind"]> = new Set(["service", "workload", "pod", "node", "ingress"]);
+
+/**
+ * 按输入的字默认选中哪个对象：编号或名字完全相同的优先，其次名字以它开头的第一个；都没有时为 null（照旧选「问 AtlHyper」）。
+ * 一句话里带着名字（比名字长）是在提问，不选对象
+ */
+export function defaultHit(q: string, hits: SearchHit[]): SearchHit | null {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return null;
+  const named = hits.filter((h) => NAMED_KINDS.has(h.kind));
+  const names = (h: SearchHit) => [h.label.toLowerCase(), h.entity.name.toLowerCase()];
+  return (
+    hits.find((h) => h.entity.id !== "" && h.entity.id.toLowerCase() === needle) ??
+    named.find((h) => names(h).includes(needle)) ??
+    named.find((h) => names(h).some((n) => n.startsWith(needle))) ??
+    null
+  );
+}
