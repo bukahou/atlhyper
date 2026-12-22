@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strconv"
 	"sync"
 	"time"
 
@@ -247,6 +248,11 @@ func expectedOf(inc *database.AIOpsIncident) *aiops.IncidentExpected {
 	out := &aiops.IncidentExpected{Kind: inc.ExpectedKind, Label: inc.ExpectedLabel, Ref: inc.ExpectedRef, OverdueAt: inc.ExpectedOverdueAt}
 	if inc.ExpectedUntil != nil {
 		out.Until = *inc.ExpectedUntil
+	}
+	if inc.ExpectedKind == aiops.ExpectedKindWindow {
+		if id, err := strconv.ParseInt(inc.ExpectedRef, 10, 64); err == nil {
+			out.WindowID = &id // 维护时段记下的编号就是那一条的 id（expected.WindowJudge）
+		}
 	}
 	return out
 }

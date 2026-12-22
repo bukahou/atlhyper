@@ -42,6 +42,7 @@ func Init(db *database.DB, dialect database.Dialect) {
 	db.ProbeTarget = newProbeTargetRepo(db.Conn, dialect.ProbeTarget())
 	db.EntryComponents = newEntryComponentRepo(db.Conn, dialect.EntryComponent())
 	db.NotifyDetector = newNotifyDetectorRepo(db.Conn, dialect.NotifyDetector())
+	db.MaintenanceWindows = newMaintenanceWindowRepo(db.Conn, dialect.MaintenanceWindow())
 	db.Profile = newProfileRepo(db.Conn, dialect.Profile())
 	db.CapacityResult = newCapacityResultRepo(db.Conn, dialect.CapacityResult())
 	db.ErrorGroups = newErrorGroupRepo(db.Conn, dialect.ErrorGroup())

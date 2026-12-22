@@ -16,7 +16,7 @@
 //	GitHubQuery           github.go
 //	UserQuery             user.go
 //	ClusterRegistryQuery  cluster_registry.go
-//	NotifyQuery           notify.go
+//	NotifyQuery           notify.go、maintenance_window.go
 //	ServiceAccountQuery   service_account_token.go
 //	AboutQuery            about.go
 //	ChangeQuery           changes.go
@@ -224,7 +224,7 @@ func NewClusterRegistryQuery(store datahub.Store, clusterRepo ClusterRegistryRea
 	return &ClusterRegistryQuery{store: store, clusterRepo: clusterRepo, clusterAuthStatus: clusterAuthStatus, clusterProtocol: clusterProtocol}
 }
 
-// NotifyQuery 通知设置页查询：策略、发件设置、告警、送达记录、接收人、路由规则、静默（满足 service.QueryNotify）
+// NotifyQuery 通知设置页查询：策略、发件设置、告警、送达记录、接收人、路由规则、静默、维护时段（满足 service.QueryNotify）
 type NotifyQuery struct {
 	notify NotifyRepos
 	now    func() time.Time

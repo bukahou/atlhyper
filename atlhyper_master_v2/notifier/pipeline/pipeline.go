@@ -52,6 +52,9 @@ const (
 	// SuppressedByRootCovered 不再归在持续中的源头下面，但源头的通知已经把它列进影响范围（或它在源头下面时已经结束）：
 	// 之前的变化不再单独补发，只有它自己的新变化才发
 	SuppressedByRootCovered = "root-covered"
+	// SuppressedByMaintenanceWindow 抑制原因：维护时段里才出的问题。只对不经过事件的两种来源（集群失联、K8s 事件）；
+	// 事件的告警由事件自己的计划内标记管（见 maintenance.go）
+	SuppressedByMaintenanceWindow = "maintenance-window"
 )
 
 // retryBackoff 发送失败后的重试间隔：30 秒、2 分钟、10 分钟；三次重试都失败即放弃
@@ -78,6 +81,8 @@ type Repos struct {
 	Rules      database.NotifyRuleRepository
 	Silences   database.NotifySilenceRepository
 	Notices    database.NotifyNoticeRepository
+	// Windows 维护时段（只读）；nil = 没有
+	Windows MaintenanceWindowReader
 	// Incidents 事件的当前状态（只读）：放出被源头压住的告警、写源头恢复通知里的影响对象之前核对；nil = 不核对
 	Incidents IncidentStateReader
 	// Clearing 进行中的事件风险是否已回落、在确认中（只读）：源头恢复通知里把这样的影响对象写成「已回落，确认中」；nil = 不分
@@ -167,6 +172,8 @@ type AlertPipeline struct {
 
 	// noReceiverWarnings 「没有任何可用的接收人」日志的限频（按集群）
 	noReceiverWarnings *repeatLogLimiter
+	// windowWarnings 「维护时段读不出来」日志的限频（每一轮都读）
+	windowWarnings *repeatLogLimiter
 }
 
 // NewAlertPipeline 创建通知管道
@@ -203,6 +210,7 @@ func NewAlertPipeline(cfg Config) *AlertPipeline {
 		coMemberLimit:   defaultCoMemberLimit,
 
 		noReceiverWarnings: newRepeatLogLimiter(noReceiverWarnWindow, cfg.Now),
+		windowWarnings:     newRepeatLogLimiter(noReceiverWarnWindow, cfg.Now),
 	}
 }
 

@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * 事件列表上方那条「计划内的中断 N 起」：直接写最近一次是什么、断了多久、现在怎样；右边的按钮换到只列计划内的那张表。
- * 已经在只列计划内时，写这是些什么，按钮回到全部事件。N 为 0 时不出（页面判断）。
+ * 事件列表上方那条「计划内的中断 N 起」：直接写最近一次是什么、带出几起、断了多久、现在怎样；右边的按钮换到只列计划内的那张表。
+ * 已经在只列计划内时照样写（列着的二十几行往往是一次带出来的），按钮回到全部事件。N 为 0 时不出（页面判断）。
  */
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
-import { plannedLatestText } from "@/lib/incident/expected";
+import { expectedRoundText } from "@/lib/incident/expected-round";
 import { incidentPageQuery } from "@/queries/aiops";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -28,13 +28,13 @@ export function PlannedIncidents({ clusterId, count, page, showing, onToggle }: 
   const { t } = useI18n();
   const s = t.ui.expected.list;
   const now = useNow(60_000);
-  const latest = useQuery(incidentPageQuery(clusterId, page, "all", "only")).data?.incidents[0];
+  const latest = useQuery(incidentPageQuery(clusterId, page, "all", "only")).data?.latestExpected;
   return (
     <div className="inc-planned">
       <Icon name="clock" />
       <p>
         <b>{fill(s.count, { n: count })}</b>
-        {!showing && latest && <span>{plannedLatestText(latest, t.ui.expected, t.ui.incidents, (iso) => shortDateTime(iso, now))}</span>}
+        {latest && <span>{expectedRoundText(latest, t.ui.expected, t.ui.incidents.duration, (iso) => shortDateTime(iso, now))}</span>}
         <small>{s.hint}</small>
       </p>
       <Btn small variant={showing ? "" : "primary"} onClick={onToggle}>{showing ? s.back : s.open}</Btn>

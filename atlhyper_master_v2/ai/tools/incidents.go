@@ -61,7 +61,7 @@ const evidenceGapsFieldText = "还没关闭的事件这一轮所依据的某一�
 	"不要据此说对象已经恢复或已经删除。"
 
 // expectedFieldText 事件列表与 get_incident 里 expected 的说明（与事件接口的同名字段同一份）
-const expectedFieldText = "计划内的中断带 expected（kind：rollout 发布时注定的中断 / window 维护时段，label 正在发布的工作负载名或时段名，until 到这一刻还没恢复就转成正常故障，" +
+const expectedFieldText = "计划内的中断带 expected（kind：rollout 发布时注定的中断 / window 维护时段，label 正在发布的工作负载名或时段名——调用人没有通知设置权限时时段名隐去、labelHidden 为真，until 到这一刻还没恢复就转成正常故障，" +
 	"overdueAt 转的时刻）：overdueAt 为 null 的是事先就知道会断的，不是故障，不通知、不自动调查，也不在统计的数里；有值的按正常故障看。"
 
 // linksFieldText get_incident 里 root / impacted / impacts 的说明（与事件详情的同名字段同一份）
@@ -97,8 +97,8 @@ func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)
 		Description: "事件列表，与事件页同一份：每起的主体、严重度、峰值风险分（0–100）、阶段（active 进行中 / recovering 恢复观察 / closed 已关闭）、" +
 			"开始与关闭时间、关闭原因（closeReason：recovered 观察期满关闭 / stale 失联关闭——主体长时间没有数据，关闭时刻不是恢复时刻，实际何时恢复不知道）、" +
 			"是否已恢复（recovered：恢复观察中的与观察期满关闭的为真，失联关闭的为假）、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 转交了、等对方接手 / 没人认领 / 按方案恢复 / 自己恢复 / 没人认领而失联关闭 / 计划内的中断不需要认领 not_needed）、" +
-			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中、恢复观察中、已关闭各几起（全部的数，不随条数上限变），" +
-			"total 是这次所选阶段一共几起、showing 是列出了几起，truncated 为真时还有没列出的（调大 limit 或换阶段再查）。" + notCountedText + expectedFieldText + coGroupFieldText +
+			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中、恢复观察中、已关闭各几起（全部的数，不随条数上限变；与页面一样不含计划内的中断，它们各阶段几起在 expectedCounts），" +
+			"total 是这次所选阶段一共几起（计划内的也列出来，所以含它们）、showing 是列出了几起，truncated 为真时还有没列出的（调大 limit 或换阶段再查）。" + notCountedText + expectedFieldText + coGroupFieldText +
 			"复发过的多给 segments（共几段）、activeSeconds（累计异常秒数：各段相加，不含中间已恢复的时间，不是从开始到现在的跨度；失联关闭的不给，改给 endUnknown 为真——不知道何时结束，不要自己拿关闭时刻算时长）、" +
 			"segmentStartedAt（最后一段的开始）、roundStartedAt 与 roundFirstSegment（这一轮的起点、从第几段起：" +
 			"往前各段与上一段的恢复相隔不到 " + recurWithinText + " 的算同一轮）；判断什么时候开始、哪些变更在它之前，以 roundStartedAt 为准。" +
@@ -135,29 +135,32 @@ func recentIncidents(ctx context.Context, d Deps, clusterID string, p recentInci
 		}
 		return 1
 	}
-	active, activeN, err := query(aiops.IncidentQueryOpts{Phase: aiops.PhaseActive}, take(phaseActive))
-	if err != nil {
-		return "", err
-	}
-	recovering, recoveringN, err := query(aiops.IncidentQueryOpts{State: string(aiops.StateRecovery)}, take(phaseRecovering))
-	if err != nil {
-		return "", err
-	}
-	closed, closedN, err := query(aiops.IncidentQueryOpts{State: string(aiops.StateStable)}, take(phaseClosed))
-	if err != nil {
-		return "", err
-	}
+	// counts 与页面同一个口径：不含现在按计划内算的，它们另在 expectedCounts；列表与 total 两种都含
+	counts, expectedCounts := map[string]int{}, map[string]int{}
 	var list []*aiops.Incident
 	var total int
-	switch p.Phase {
-	case phaseActive:
-		list, total = active, activeN
-	case phaseRecovering:
-		list, total = recovering, recoveringN
-	case phaseClosed:
-		list, total = closed, closedN
-	default:
-		list, total = append(append(list, active...), recovering...), activeN+recoveringN
+	for _, stage := range []struct {
+		phase string
+		opts  aiops.IncidentQueryOpts
+	}{
+		{phaseActive, aiops.IncidentQueryOpts{Phase: aiops.PhaseActive}},
+		{phaseRecovering, aiops.IncidentQueryOpts{State: string(aiops.StateRecovery)}},
+		{phaseClosed, aiops.IncidentQueryOpts{State: string(aiops.StateStable)}},
+	} {
+		page, all, err := query(stage.opts, take(stage.phase))
+		if err != nil {
+			return "", err
+		}
+		planned := stage.opts
+		planned.Expected = aiops.ExpectedOnly
+		_, plannedN, err := query(planned, 1)
+		if err != nil {
+			return "", err
+		}
+		counts[stage.phase], expectedCounts[stage.phase] = max(all-plannedN, 0), plannedN
+		if p.Phase == stage.phase || (p.Phase == "" && stage.phase != phaseClosed) {
+			list, total = append(list, page...), total+all
+		}
 	}
 	if len(list) > limit {
 		list = list[:limit]
@@ -168,7 +171,7 @@ func recentIncidents(ctx context.Context, d Deps, clusterID string, p recentInci
 	items := make([]map[string]any, 0, len(list))
 	for _, inc := range list {
 		if !conditions {
-			inc = inc.WithoutConditionSpecifics()
+			inc = inc.WithoutNotifySettings()
 		}
 		if !operators {
 			inc = inc.WithoutOperators()
@@ -180,7 +183,7 @@ func recentIncidents(ctx context.Context, d Deps, clusterID string, p recentInci
 		items = append(items, item)
 	}
 	out := map[string]any{
-		"counts":    map[string]int{phaseActive: activeN, phaseRecovering: recoveringN, phaseClosed: closedN},
+		"counts": counts, "expectedCounts": expectedCounts,
 		"incidents": items, "showing": len(items), "total": total,
 	}
 	if total > len(items) {
@@ -299,7 +302,7 @@ func operatorsAllowed(ctx context.Context) bool {
 
 func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentDetail) map[string]any {
 	if !conditionSpecificsAllowed(ctx) {
-		detail = detail.WithoutConditionSpecifics()
+		detail = detail.WithoutNotifySettings()
 	}
 	if !operatorsAllowed(ctx) {
 		detail = detail.WithoutOperators()

@@ -22,8 +22,8 @@ export const CODE_SETTINGS_TABS: CodeSettingsTab[] = ["services", "github"];
 export type ServiceTab = "overview" | "operations" | "runtime" | "profiles" | "events" | "config";
 export const SERVICE_TABS: ServiceTab[] = ["overview", "operations", "runtime", "profiles", "events", "config"];
 
-export type NotifyTab = "recv" | "rule" | "cond" | "silence" | "sent" | "policy";
-export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "cond", "silence", "sent", "policy"];
+export type NotifyTab = "recv" | "rule" | "cond" | "silence" | "maintenance" | "sent" | "policy";
+export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "cond", "silence", "maintenance", "sent", "policy"];
 
 export const paths = {
   root: () => ui(),
@@ -84,6 +84,8 @@ export const paths = {
   settingsRoot: () => ui("/settings"),
   settings: (section: SettingsSection = "notify") => ui(`/settings/${section}`),
   notify: (tab: NotifyTab = "recv") => ui(`/settings/notify?tab=${tab}`),
+  /** 设置 · 通知的维护时段，标出其中一条 */
+  maintenanceWindow: (id: number) => ui(`/settings/notify?tab=maintenance&window=${encodeURIComponent(String(id))}`),
   /** 设置 · 代码来源；tab 不给时是「服务」；service 给了时打开登记对话框并预选这个服务（命名空间、服务名、环境） */
   codeSettings: (tab?: CodeSettingsTab, service?: { namespace: string; name: string; env: string }) =>
     withQuery("/settings/code", { tab: tab && tab !== "services" ? tab : undefined, ns: service?.namespace, svc: service?.name, env: service ? service.env || undefined : undefined }),

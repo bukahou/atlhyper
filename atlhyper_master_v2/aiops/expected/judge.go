@@ -1,6 +1,6 @@
 // Package expected 判断一起中断是不是计划内的。
 //
-// 计划内 = 事先就知道会断：发布的策略只能停旧起新（rollout.go）。每种来源实现一份 Source，跑同一组契约测试
+// 计划内 = 事先就知道会断：发布的策略只能停旧起新（rollout.go）、人设好的维护时段（window.go）。每种来源实现一份 Source，跑同一组契约测试
 // （contract_test.go）；引擎只认 Judge（几种来源合起来的 Judges）。判断出错、读不到数据、拿不准，一律当正常故障。
 package expected
 

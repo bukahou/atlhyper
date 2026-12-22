@@ -254,10 +254,18 @@ func (sm *StateMachine) transition(
 
 	var kind aiops.TransitionKind
 	var adjust []func(*aiops.IncidentTransition)
-	reopen := from == aiops.StateRecovery && to == aiops.StateWarning && reopensAfterRecovery(entry, onset)
+	// 新出的问题先看是不是计划内的中断。恢复观察中的正常故障遇上计划内的中断：一律另开一起，不算它的复发
+	var plan *aiops.ExpectedInterruption
+	if sm.plan != nil && to == aiops.StateWarning && (from == aiops.StateHealthy || from == aiops.StateRecovery) {
+		plan = sm.plan(ctx, Opening{ClusterID: entry.ClusterID, SubjectKey: entry.SubjectKey, Onset: time.Unix(onset, 0).In(now.Location()), At: now, Risk: risk})
+	}
+	reopen := from == aiops.StateRecovery && to == aiops.StateWarning && (plan != nil || reopensAfterRecovery(entry, onset))
 	if reopen {
 		// 升级过的事件恢复后稳定够久又出问题：旧的一起按已恢复收尾（指向后一起），下面按新事件另开一起（指向前一起）
-		prev, next, stable := entry.IncidentID, sm.newIncidentID(now), onset-entry.RecoveryStartedAt
+		prev, next, stable := entry.IncidentID, sm.newIncidentID(now), int64(0)
+		if entry.RecoveryStartedAt != 0 {
+			stable = onset - entry.RecoveryStartedAt
+		}
 		entry.CurrentState = aiops.StateStable
 		sm.emit(ctx, aiops.TransitionClosed, entry, aiops.StateRecovery, nil, now, func(t *aiops.IncidentTransition) {
 			t.NextIncidentID, t.StableSeconds = next, stable
@@ -282,6 +290,7 @@ func (sm *StateMachine) transition(
 		entry.RootCause, entry.RootOnset = "", 0 // 新的一起事件：源头重新取
 		entry.NewEvidenceSinceOpen = false
 		entry.SeverityCapNoted = false
+		adjust = append(adjust, func(t *aiops.IncidentTransition) { t.Expected = plan })
 
 	case to == aiops.StateIncident:
 		kind = aiops.TransitionEscalated

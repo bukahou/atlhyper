@@ -79,6 +79,7 @@ export const notifyKeys = {
   /** 某个集群的告警条件（带「现在」一列） */
   conditions: (clusterId: string) => ["notify", "conditions", { clusterId }] as const,
   detectors: () => ["notify", "detectors"] as const,
+  maintenanceWindows: () => ["notify", "maintenance-windows"] as const,
 };
 
 export const githubKeys = {

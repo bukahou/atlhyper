@@ -169,6 +169,7 @@ func (h *harness) newPipeline() *AlertPipeline {
 		Repos: Repos{
 			Policy: h.db.NotifyPolicy, Alerts: h.db.NotifyAlert, Deliveries: h.db.NotifyDelivery,
 			Receivers: h.db.NotifyReceiver, Rules: h.db.NotifyRule, Silences: h.db.NotifySilence, Notices: h.db.NotifyNotice,
+			Windows:   h.db.MaintenanceWindows,
 			Incidents: h.incidents, Clearing: h.incidents,
 		},
 		Sender:   h.sender,

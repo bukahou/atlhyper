@@ -32,6 +32,8 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   observation: "恢复观察期 {hours} 小时：到 {closeAt} 都没再出问题就关闭",
   observationNoTime: "恢复观察期 {hours} 小时：期间没再出问题就关闭",
   observationNone: "已确认恢复，下一次检查时关闭",
+  observationWindow: "已确认恢复，到时段结束（{closeAt}）关闭",
+  recurRuleWindow: "恢复后到时段结束就关闭，不另外观察；之后再出问题会另开一起新事件",
   recurRule: {
     reopen: "恢复后稳定满 {within}再出问题，会另开一起新事件；不到 {within}算这一起的复发",
     expected: "确认恢复就关闭，不另外观察；之后再出问题会另开一起新事件",

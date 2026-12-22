@@ -92,6 +92,8 @@ type QueryAIOps interface {
 	GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
 	// GetAIOpsIncidentCounts 事件列表各筛选的个数（全部 / 进行中 / 已恢复 / 没人认领 / 等复盘）
 	GetAIOpsIncidentCounts(ctx context.Context, clusterID string, grouped bool) (*aiops.IncidentCounts, error)
+	// GetAIOpsLatestExpectedRound 最近一次计划内的中断合起来说（同一次维护时段、同一次发布带出的几起）；没有计划内的为 nil
+	GetAIOpsLatestExpectedRound(ctx context.Context, clusterID string, grouped bool) (*aiops.ExpectedRound, error)
 	GetAIOpsIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
 	// GetIncidentConditionTarget 条件开的事件：条件盯的对象（内容完整，给谁看由调用方按 traces.read 裁）；不是条件开的为 nil
 	GetIncidentConditionTarget(ctx context.Context, inc *aiops.Incident) *model.ConditionTargetView
@@ -231,6 +233,10 @@ type QueryNotify interface {
 	GetNotifySilence(ctx context.Context, id int64) (*model.NotifySilence, error)
 	// MatchNotifyRule 试匹配：这样一条告警会命中哪条规则、发给谁
 	MatchNotifyRule(ctx context.Context, req *model.NotifyRuleMatchRequest) (*model.NotifyRuleMatchResult, error)
+	// ListMaintenanceWindows 维护时段，带现在的状态与这一次或下一次的起止；正在进行的在前，其次还没到的、停用的、已经结束的
+	ListMaintenanceWindows(ctx context.Context) ([]model.MaintenanceWindow, error)
+	// GetMaintenanceWindow 不存在时返回 (nil, nil)
+	GetMaintenanceWindow(ctx context.Context, id int64) (*model.MaintenanceWindow, error)
 }
 
 // OpsNotify 通知设置的写入能力。
@@ -252,6 +258,11 @@ type OpsNotify interface {
 	CreateNotifySilence(ctx context.Context, req *model.CreateNotifySilenceRequest, createdBy string) (int64, error)
 	// ExpireNotifySilence 提前结束（还没开始的也可以）
 	ExpireNotifySilence(ctx context.Context, id int64) error
+	// CreateMaintenanceWindow 维护时段：输入不合规 → model.ErrInvalidMaintenanceWindow；到上限 → database.ErrMaintenanceWindowLimitReached
+	CreateMaintenanceWindow(ctx context.Context, req *model.MaintenanceWindowRequest, createdBy string) (int64, error)
+	// UpdateMaintenanceWindow 整体替换；与删除一样只影响之后新出的问题。不存在 → database.ErrMaintenanceWindowNotFound
+	UpdateMaintenanceWindow(ctx context.Context, id int64, req *model.MaintenanceWindowRequest) error
+	DeleteMaintenanceWindow(ctx context.Context, id int64) error
 }
 
 // OpsAdmin 管理写入操作（设置、AI Provider）

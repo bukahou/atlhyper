@@ -16,12 +16,20 @@ export const expectedZh = {
   list: {
     title: "计划内的中断",
     count: "计划内的中断 {n} 起",
-    /** 最近一次：{cause} 原因，{at} 什么时候开始，{d} 断了多久，{state} 现在怎样 */
-    latest: "最近一次：{cause}，{at} 起断了 {d}，{state}",
-    latestLive: "正在断：{cause}，{at} 开始",
-    /** 失联关闭：不知道断了多久 */
-    latestUnknown: "最近一次：{cause}，{at} 开始，{state}",
-    clearing: "已经回落，正在确认",
+    /** 最近一次（后端把同一次的合起来给）：{cause} 原因，{at} 最早那一起什么时候开始，{total} 带出几起，{d} 断了多久；One = 只有一起 */
+    round: {
+      liveOne: "正在断：{cause}，{at} 开始",
+      live: "正在断：{cause}，{at} 开始，带出 {total} 起",
+      pastOne: "最近一次：{cause}，{at} 起断了 {d}",
+      past: "最近一次：{cause}，{at} 开始，带出 {total} 起，每起断了 {d}",
+      pastOneUnknown: "最近一次：{cause}，{at} 开始",
+      pastUnknown: "最近一次：{cause}，{at} 开始，带出 {total} 起",
+      span: "{a}到 {b}",
+      joiner: "，",
+      states: { ongoing: "{n} 起还断着", recovered: "{n} 起已恢复", clearing: "{n} 起已经回落、正在确认", lost: "{n} 起失联关闭、不知道有没有恢复", overdue: "{n} 起转成了正常故障" },
+      stateOne: { recovered: "已恢复", clearing: "已经回落，正在确认", lost: "失联关闭，不知道有没有恢复", overdue: "转成了正常故障" },
+      stateAll: { recovered: "都已恢复", clearing: "都已经回落、正在确认", lost: "都因失联关闭，不知道有没有恢复", overdue: "都转成了正常故障" },
+    },
     hint: "事先就知道会断的，不是故障：不通知、不自动调查，不算进上面的数",
     open: "只看计划内的",
     back: "回到全部事件",
@@ -43,6 +51,8 @@ export const expectedZh = {
     } satisfies Record<Kind, string> as Record<Kind, string>,
     clearing: "已经回落，正在确认。",
     clearingRule: "不通知、不自动调查。确认恢复后就关闭；确认之前又断、又不在计划内的，转成正常故障。",
+    /** 维护时段还没结束时：{until} 时段结束的时刻 */
+    clearingWindowRule: "不通知、不自动调查。确认恢复后，到时段结束（{until}）关闭。",
     recovered: "已经恢复。",
     lost: "因失联关闭，不知道有没有恢复。",
     endedRule: "没有通知、没有自动调查，也不算进故障的统计。",
@@ -50,6 +60,8 @@ export const expectedZh = {
     overdueNoReason: "原来按计划内的中断算（{cause}），{at} 转成正常故障。",
     overdueRule: "从那一刻起照常通知、调查，也算进故障的统计；编号、开始时刻和时间线都保留。",
   },
+  /** 页顶那条右边的按钮：去设置里看这条维护时段 */
+  viewWindow: "看这条时段",
   overdueReason: {
     rollout_failed: "发布失败",
     still_down: "发布完成后还没恢复",
@@ -63,7 +75,7 @@ export const expectedZh = {
     overdue: "计划内的中断转成正常故障（{cause}）：{why}",
     overdueNoReason: "计划内的中断转成正常故障（{cause}）",
     recovered: "确认恢复",
-    closed: "事件关闭（计划内的中断确认恢复后就关闭，不另外观察）",
+    closed: "事件关闭（计划内的中断不另外观察：确认恢复后就关闭，维护时段里的到时段结束时关闭）",
   },
   postmortemNotReady: "计划内的中断不需要复盘；恢复后仍可以起草。",
 };

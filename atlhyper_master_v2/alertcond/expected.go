@@ -9,8 +9,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// 计划内的中断：从外面打不开的条件（用户定的与自带检测）过线要开事件时，先问这一次中断是不是计划内的（策略只能停旧起新的
-// 发布……）；开了之后每轮复查，到点没恢复就转成正常故障。判断本身在 aiops/expected，这里只交代情况、按结论推进
+// 计划内的中断：条件（用户定的与自带检测，不管看哪个指标）过线要开事件时，先问这一次是不是计划内的（策略只能停旧起新的
+// 发布、维护时段）；开了之后每轮复查，到点没恢复就转成正常故障。判断本身在 aiops/expected，这里只交代情况、按结论推进
 
 // expectedWait 说不准时最多等多久再开（两轮）：主控自己发布重启后，第一份快照要晚几秒到几十秒。到了还说不准就按正常故障开
 const expectedWait = 2 * tickEvery
@@ -21,7 +21,7 @@ type planLookup func(v verdict) (plan *aiops.ExpectedInterruption, wait bool)
 // SetExpected 接上计划内的中断；没接上时一律按正常故障
 func (s *Service) SetExpected(e aiops.ExpectedInterruptions) { s.expected = e }
 
-// watchesReachability 这条条件看的是从外面打不打得开（连续几次失败）：只有它开的事件可能是计划内的中断
+// watchesReachability 这条条件看的是从外面打不打得开（连续几次失败）
 func watchesReachability(c *model.AlertCondition) bool {
 	return c != nil && c.Metric == "probe.consecutive_failures" && c.Op != model.ConditionOpBelow
 }
@@ -34,13 +34,13 @@ func (s *Service) refreshExpected(st *condState) {
 	}
 }
 
-// planFor 一条条件这一轮用的 planLookup；看的不是打不打得开时为 nil（一律正常故障）
+// planFor 一条条件这一轮用的 planLookup；没接上时为 nil（一律正常故障）
 func (s *Service) planFor(ctx context.Context, st *condState, c *model.AlertCondition, now time.Time) planLookup {
-	if s.expected == nil || !watchesReachability(c) {
+	if s.expected == nil {
 		return nil
 	}
 	return func(v verdict) (*aiops.ExpectedInterruption, bool) {
-		plan, err := s.expected.ExpectInterruption(ctx, st.interruption(v, aiops.InterruptionDown, now))
+		plan, err := s.expected.ExpectInterruption(ctx, st.interruption(c, v, aiops.InterruptionDown, now))
 		if errors.Is(err, aiops.ErrInterruptionNotReady) {
 			if st.waitingSince.IsZero() {
 				st.waitingSince = now
@@ -58,14 +58,16 @@ func (s *Service) planFor(ctx context.Context, st *condState, c *model.AlertCond
 	}
 }
 
-// interruption 问与复查时交代的情况
-func (st *condState) interruption(v verdict, state aiops.InterruptionState, now time.Time) aiops.InterruptionQuery {
-	subject := st.subject
+// interruption 问与复查时交代的情况。从什么时候开始出问题：看打不打得开的是连续失败里最早那次探测，其余的是连续过线的起点
+func (st *condState) interruption(c *model.AlertCondition, v verdict, state aiops.InterruptionState, now time.Time) aiops.InterruptionQuery {
+	q := aiops.InterruptionQuery{ClusterID: st.clusterID, Subject: st.subject, Signal: aiops.SignalAnyOther, BrokeAt: st.breachSince, State: state, Now: now}
 	if v.subjectKey != "" {
-		subject = v.subjectKey
+		q.Subject = v.subjectKey
 	}
-	return aiops.InterruptionQuery{ClusterID: st.clusterID, Subject: subject, Host: v.worst.host, Signal: aiops.SignalUnreachable,
-		BrokeAt: v.worst.failingSince, State: state, Now: now}
+	if watchesReachability(c) {
+		q.Signal, q.Host, q.BrokeAt = aiops.SignalUnreachable, v.worst.host, v.worst.failingSince
+	}
+	return q
 }
 
 // stepped 一轮里推进过的一条，留着推进完全部之后复查
@@ -76,7 +78,7 @@ type stepped struct {
 	trigger *aiops.ConditionTrigger
 }
 
-// reviewExpected 全部推进完之后复查计划内的事件：同一起上又并进了别的条件的、到点没恢复的，转成正常故障（调用方持锁）
+// reviewExpected 全部推进完之后复查计划内的事件：同一起上又并进了别的条件的先记一笔，来源说该转的（到点没恢复……）转成正常故障（调用方持锁）
 func (s *Service) reviewExpected(ctx context.Context, round []stepped, now time.Time) []emit {
 	if s.expected == nil {
 		return nil
@@ -91,7 +93,7 @@ func (s *Service) reviewExpected(ctx context.Context, round []stepped, now time.
 		if !r.st.expected || (r.st.phase != phaseFiring && r.st.phase != phaseRecovering) {
 			continue
 		}
-		review := s.expected.ReviewInterruption(ctx, r.st.incidentID, r.st.interruption(r.v, r.st.interruptionState(r.v), now))
+		review := s.expected.ReviewInterruption(ctx, r.st.incidentID, r.st.interruption(r.c, r.v, r.st.interruptionState(r.v), now))
 		if review.Verdict == aiops.InterruptionOverdue {
 			r.st.expected, r.st.closable = false, false
 			out = append(out, r.st.overdue(now, r.c, r.v, r.trigger, review.Reason))
@@ -100,12 +102,13 @@ func (s *Service) reviewExpected(ctx context.Context, round []stepped, now time.
 	return out
 }
 
-// interruptionState 这一刻还断不断：过线 = 还断着；已在恢复观察、或失败的次数没到线 = 恢复了（零星一次失败不算又断）；没有读数 = 不知道
+// interruptionState 这一刻还断不断：过线 = 还断着；已在恢复观察、或没过线 = 恢复了（零星一次探测失败不算又断）；
+// 没有读数、或读数还是上一次那批请求的（没有新证据）= 不知道
 func (st *condState) interruptionState(v verdict) aiops.InterruptionState {
 	switch {
 	case st.phase == phaseRecovering:
 		return aiops.InterruptionUp
-	case !v.has:
+	case !v.has || v.noNewEvidence:
 		return aiops.InterruptionUnknown
 	case len(v.breached) > 0:
 		return aiops.InterruptionDown

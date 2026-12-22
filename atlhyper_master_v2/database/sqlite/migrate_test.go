@@ -1256,3 +1256,39 @@ func TestMigrate_IncidentExpected_ExistingV80Database(t *testing.T) {
 		}
 	}
 }
+
+// 第 82 版：维护时段；在第 81 版的已有库上升级（已有事件不动），空库直接建。种类与必填的列由表自己守着
+func TestMigrate_MaintenanceWindows_ExistingV81Database(t *testing.T) {
+	t.Parallel()
+	existing := openTestDBAt(t, 81)
+	if _, err := existing.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source, expected_kind, expected_ref, expected_label, expected_until)
+		VALUES ('inc-old', 'c1', 'incident', 'critical', 'shop/ingress/web', '', 0.9, '2026-01-05T03:00:00Z', '2026-01-05T03:00:00Z', 'detector', 'rollout', 'r', 'web', '2026-01-05T03:10:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, existing, `SELECT expected_kind || expected_ref FROM aiops_incidents WHERE id = 'inc-old'`); got != "rolloutr" {
+		t.Errorf("已有事件不动：%q", got)
+	}
+	const insert = `INSERT INTO maintenance_windows (name, kind, starts_at, ends_at, weekdays, start_time, duration_minutes, time_zone, enabled, created_by, created_at, updated_at)
+		VALUES ('w', ?, ?, ?, ?, ?, ?, ?, 1, 'a', '2026-01-05T03:00:00Z', '2026-01-05T03:00:00Z')`
+	for name, db := range map[string]*sql.DB{"已有库": existing, "空库": openLatestTestDB(t)} {
+		for _, row := range []struct {
+			what string
+			ok   bool
+			args []any
+		}{
+			{"每周的", true, []any{"weekly", nil, nil, "[1]", "07:00", 20, "Asia/Tokyo"}},
+			{"一次性的", true, []any{"once", "2026-01-05T03:00:00Z", "2026-01-05T04:00:00Z", "[]", "", 0, ""}},
+			{"别的种类", false, []any{"monthly", nil, nil, "[1]", "07:00", 20, "Asia/Tokyo"}},
+			{"每周的没有星期几", false, []any{"weekly", nil, nil, "[]", "07:00", 20, "Asia/Tokyo"}},
+			{"一次性的没有结束", false, []any{"once", "2026-01-05T03:00:00Z", nil, "[]", "", 0, ""}},
+			{"一次性的结束早于开始", false, []any{"once", "2026-01-05T04:00:00Z", "2026-01-05T03:00:00Z", "[]", "", 0, ""}},
+		} {
+			if _, err := db.Exec(insert, row.args...); (err == nil) != row.ok {
+				t.Errorf("%s：%s：%v", name, row.what, err)
+			}
+		}
+	}
+}

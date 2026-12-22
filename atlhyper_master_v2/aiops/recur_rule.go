@@ -8,7 +8,7 @@ const (
 	RecurRuleReopen = "reopen"
 	// RecurRuleSame 再出问题一直记在这一起（只到过警告的风险状态机事件；「反复」按这一起的复发次数数）
 	RecurRuleSame = "same"
-	// RecurRuleExpected 现在按计划内的中断算的：确认恢复就关闭（观察期为 0，见 ObservationPeriodOf），再出问题另开一起
+	// RecurRuleExpected 现在按计划内的中断算的：确认恢复就关闭（观察期为 0，见 ObservationPeriodOf；维护时段里的最早到时段结束时），再出问题另开一起
 	RecurRuleExpected = "expected"
 )
 

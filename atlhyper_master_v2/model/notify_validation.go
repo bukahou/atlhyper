@@ -193,15 +193,24 @@ func ValidateNotifyRule(req *NotifyRuleRequest) error {
 	return validateNotifyTiming(req.GroupWaitSeconds, req.GroupIntervalSeconds, req.RepeatIntervalSeconds)
 }
 
-// validateNotifyMatcher 匹配条件（集群 ID、命名空间、主体键）：有长度上限、不含控制字符
+// validateNotifyMatcher 匹配条件（集群 ID、命名空间、主体键）
 func validateNotifyMatcher(field, value string) error {
-	if len(value) > maxNotifyMatcherLength {
-		return invalidNotify("%s 过长", field)
-	}
-	if containsControlRune(value) {
-		return invalidNotify("%s 不能包含控制字符", field)
+	if why := ScopeFieldProblem(value); why != "" {
+		return invalidNotify("%s %s", field, why)
 	}
 	return nil
+}
+
+// ScopeFieldProblem 范围里的一项（集群 ID、命名空间、主体键；静默、路由规则、维护时段共用）哪里不合规：
+// 有长度上限、不含控制字符。合规为空串
+func ScopeFieldProblem(value string) string {
+	switch {
+	case len(value) > maxNotifyMatcherLength:
+		return "过长"
+	case containsControlRune(value):
+		return "不能包含控制字符"
+	}
+	return ""
 }
 
 // ValidateNotifyRuleMatch 校验试匹配的输入

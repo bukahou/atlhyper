@@ -100,29 +100,60 @@ func (d *IncidentDetail) ForViewer(userID int64) *IncidentDetail {
 	return &cp
 }
 
-// ConditionSpecificsPermission 看自定告警条件的名字与阈值要的权限（与通知设置同一档）。
-// 没有它的人只知道「这起事件是一条自定的告警条件开的」：名字、阈值与过线时的实测值都不给。
+// ConditionSpecificsPermission 看通知设置里人写的内容（自定告警条件的名字与阈值、维护时段的名字）要的权限（与通知设置同一档）。
+// 没有它的人只知道「这起事件是一条自定的告警条件开的」「这是维护时段里的」：名字、阈值与过线时的实测值都不给。
 // 网关与 AI 工具都按它裁（取值与网关权限表一致，网关的测试核对）
 const ConditionSpecificsPermission = "notify.manage"
 
-// WithoutConditionSpecifics 去掉自定条件名字与阈值的副本（不改原对象）：
-// 条件开的事件清空条件名、标上 ConditionHidden
-func (inc *Incident) WithoutConditionSpecifics() *Incident {
+// WithoutNotifySettings 去掉自定条件名字与阈值、维护时段名字的副本（不改原对象）：
+// 条件开的事件清空条件名、标上 ConditionHidden；维护时段里的清空时段名与编号、标上 LabelHidden（发布的是工作负载名，照给）
+func (inc *Incident) WithoutNotifySettings() *Incident {
 	cp := *inc
 	if inc.Source == database.IncidentSourceCondition {
 		cp.ConditionName, cp.ConditionHidden = "", true
 	}
+	if inc.Expected != nil {
+		x := inc.Expected.withoutWindowName()
+		cp.Expected = &x
+	}
 	return &cp
 }
 
-// WithoutConditionSpecifics 详情去掉自定条件名字与阈值的副本（不改原对象）。按结构化字段认，⛔ 不看原文：
+// withoutWindowName 去掉维护时段的名字与编号；发布的原样
+func (x IncidentExpected) withoutWindowName() IncidentExpected {
+	if x.Kind == ExpectedKindWindow {
+		x.Label, x.LabelHidden, x.WindowID = "", true, nil
+	}
+	return x
+}
+
+// withoutWindowName 转成正常故障那一条去掉维护时段的名字；发布的原样
+func (d ExpectedOverdueDetail) withoutWindowName() ExpectedOverdueDetail {
+	if d.Kind == ExpectedKindWindow {
+		d.Label, d.LabelHidden = "", true
+	}
+	return d
+}
+
+// overdueWithoutWindowName 转成正常故障那一条的 JSON 去掉维护时段的名字；读不出来的整条清空
+func overdueWithoutWindowName(raw string) string {
+	var d ExpectedOverdueDetail
+	if err := json.Unmarshal([]byte(raw), &d); err != nil {
+		return ""
+	}
+	out, _ := json.Marshal(d.withoutWindowName()) // 都是字符串与布尔字段，编码不会失败
+	return string(out)
+}
+
+// WithoutNotifySettings 详情去掉自定条件名字与阈值、维护时段名字的副本（不改原对象）。按结构化字段认，⛔ 不看原文：
 //   - 证据：信号类型是告警条件的那几行，原文（「告警条件『…』：实测 > 阈值」）清空
 //   - 展示用的时间线：告警条件并入那一条清空条件名、标上 ConditionHidden（自带检测的照旧）
 //   - 原始时间线：条件开的事件，「发现异常」那几条只由条件模块写（原文是条件名与阈值），清空；
 //     告警条件并入那一条的 JSON 去掉条件名
-func (d *IncidentDetail) WithoutConditionSpecifics() *IncidentDetail {
+//   - 计划内的中断转成正常故障那一条：展示与原始的都去掉维护时段的名字
+func (d *IncidentDetail) WithoutNotifySettings() *IncidentDetail {
 	cp := *d
-	cp.Incident = *d.Incident.WithoutConditionSpecifics()
+	cp.Incident = *d.Incident.WithoutNotifySettings()
 	if d.Evidence != nil {
 		cp.Evidence = make([]IncidentEvidence, len(d.Evidence))
 		for i, e := range d.Evidence {
@@ -137,6 +168,10 @@ func (d *IncidentDetail) WithoutConditionSpecifics() *IncidentDetail {
 		for i, it := range d.TimelineView {
 			if it.Kind == TimelineItemConditionMatched && it.Detector == nil {
 				it.Condition, it.ConditionHidden = "", true
+			}
+			if it.Expected != nil {
+				x := it.Expected.withoutWindowName()
+				it.Expected = &x
 			}
 			cp.TimelineView[i] = it
 		}
@@ -153,6 +188,8 @@ func (d *IncidentDetail) WithoutConditionSpecifics() *IncidentDetail {
 				tc.Detail = ""
 			case t.EventType == TimelineConditionMatched:
 				tc.Detail = conditionMatchWithoutName(t.Detail)
+			case t.EventType == TimelineExpectedOverdue:
+				tc.Detail = overdueWithoutWindowName(t.Detail)
 			}
 			cp.Timeline[i] = &tc
 		}

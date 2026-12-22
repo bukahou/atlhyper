@@ -158,6 +158,7 @@ type settings struct {
 	rules     []*database.NotifyRule
 	receivers []*database.NotifyReceiver
 	silences  []*database.NotifySilence
+	windows   []*database.MaintenanceWindow
 }
 
 // receiver 按 id 找接收人；已不存在时返回 nil
@@ -187,7 +188,7 @@ func (s *settings) sourceEnabled(source alert.Source) bool {
 	}
 }
 
-// loadSettings 读出当前的策略、规则、接收人与静默
+// loadSettings 读出当前的策略、规则、接收人、静默与维护时段
 func (p *AlertPipeline) loadSettings() (*settings, error) {
 	ctx, cancel := p.storeContext()
 	defer cancel()
@@ -208,7 +209,7 @@ func (p *AlertPipeline) loadSettings() (*settings, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &settings{policy: policy, rules: rules, receivers: receivers, silences: silences}, nil
+	return &settings{policy: policy, rules: rules, receivers: receivers, silences: silences, windows: p.loadWindows(ctx)}, nil
 }
 
 // sortedFingerprints 全部告警的指纹，按字典序 —— map 的遍历顺序不固定，处理顺序要稳定

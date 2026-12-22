@@ -48,7 +48,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	aiopscore "AtlHyper/atlhyper_master_v2/aiops/core"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
-	"AtlHyper/atlhyper_master_v2/aiops/expected"
 	aiopsincident "AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
@@ -69,7 +68,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/notifier"
-	"AtlHyper/atlhyper_master_v2/notifier/pipeline"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
@@ -227,8 +225,8 @@ func NewMaster() (*Master, error) {
 		// 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
 		NodeReboots: changeRecorder,
 		Releases:    changeRecorder,
-		// 计划内的中断：策略只能停旧起新的发布，期间断掉的不当故障报（起止读快照与变更记录）
-		Expected: expected.Judges{expected.NewRolloutJudge(store, changeRecorder)},
+		// 计划内的中断：维护时段里、策略只能停旧起新的发布期间断掉的，不当故障报
+		Expected: interruptionSources(db, store, changeRecorder),
 		// 事件成员的 K8s 事件：测试工具名单前缀的来源不记（与 K8s 事件落库同一份名单）
 		TestTools: cfg.TestTools.List(),
 	})
@@ -333,7 +331,7 @@ func NewMaster() (*Master, error) {
 	aiopsEngine.SetConditionClearing(conditions)           // 条件与自带检测开的事件「已回落、确认中」与状态机的同一个判断（事件页、通知、自动调查）
 	conditions.SetHistory(cmdOps, conditionHistoryTimeout) // 回放「过去 7 天会触发几次」经 Agent 查历史
 	conditions.SetProbes(probeSvc)                         // 探测条件：各域名的最新状态与回放用的分桶结果
-	conditions.SetExpected(aiopsEngine)                    // 从外面打不开的要开事件时，先问是不是计划内的中断
+	conditions.SetExpected(aiopsEngine)                    // 要开事件时，先问是不是计划内的中断
 	conditions.SetDetectors(detectors, store)              // 自带检测「从外面打不开」「证书快到期」：按路由里的域名各一条隐含的条件，开事件
 	// 7.3.1 容量（S6）：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
 	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, capacity.Config{Params: model.DefaultCapacityParams()})
@@ -415,7 +413,7 @@ func NewMaster() (*Master, error) {
 		NotifyRepos: query.NotifyRepos{
 			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
 			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
-			SMTP: db.NotifySMTP,
+			SMTP: db.NotifySMTP, Windows: db.MaintenanceWindows,
 		},
 
 		ServiceAccountRepo: db.ServiceAccount,
@@ -447,7 +445,7 @@ func NewMaster() (*Master, error) {
 	// 初始化通知设置写入服务（策略、接收人、发件设置、路由规则、静默）
 	notifyOps := operations.NewNotifyService(operations.NotifyRepos{
 		Policy: db.NotifyPolicy, Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
-		SMTP: db.NotifySMTP,
+		SMTP: db.NotifySMTP, Windows: db.MaintenanceWindows,
 	})
 
 	// 初始化服务账号写入服务（新建、修改、删除账号，签发与吊销访问令牌）
@@ -481,11 +479,7 @@ func NewMaster() (*Master, error) {
 
 	// 10. 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
 	alertMgr, err := notifier.NewAlertManager(notifier.Config{
-		Repos: pipeline.Repos{
-			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
-			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence, Notices: db.NotifyNotice,
-			Incidents: db.AIOpsIncident, Clearing: aiopsEngine,
-		},
+		Repos:                  notifyPipelineRepos(db, aiopsEngine),
 		SMTP:                   db.NotifySMTP,
 		Events:                 db.Event,
 		Agents:                 store,

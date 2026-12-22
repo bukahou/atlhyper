@@ -49,7 +49,11 @@ export interface IncidentDetailTranslations {
   observationNoTime: string;
   /** 观察期为 0（计划内的中断）：已确认恢复、等下一次检查时关闭 */
   observationNone: string;
+  /** 维护时段里已确认恢复、时段还没结束：{closeAt} 时段结束的时刻 */
+  observationWindow: string;
   recurRule: Record<IncidentRecurRule, string>;
+  /** recurRule = expected、原因是维护时段的 */
+  recurRuleWindow: string;
   /** 这一起接在前一起后面：{gap} 前一起恢复到这一起开始稳定了多久、{start} {end} 前一起的起止；gapUnknown 是不知道稳定了多久时 */
   previousIncident: { text: string; gapUnknown: string; view: string };
   /** 这一起后面另开了一起：{gap} 这一起恢复到后一起开始稳定了多久、{start} 后一起的开始 */
