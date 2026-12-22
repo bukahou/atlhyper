@@ -73,6 +73,8 @@ const (
 	PlanCodeResumeManaged = "resume_managed"
 	// PlanCodeRollbackManaged 观察期满没达标、要改回去时，对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走：没有改回，记失败等人看
 	PlanCodeRollbackManaged = "rollback_managed"
+	// PlanCodeIncidentReopened 没达标，但方案挂的事件已关闭、同一个对象又另开了一起：改回会动到新事件正在看的对象，没有自动改回，记失败等人看
+	PlanCodeIncidentReopened = "incident_reopened"
 	// PlanCodeTargetReplaced 方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认）：
 	// 现在的不是方案当初看的那一个，不下发、不改回，记失败等人看
 	PlanCodeTargetReplaced = "target_replaced"

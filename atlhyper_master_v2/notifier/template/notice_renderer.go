@@ -113,6 +113,8 @@ func NoticeSentence(n *alert.Notice) string {
 			return fmt.Sprintf("方案%s观察期满没达标，但对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走，没有改回，需要人看", plan)
 		case model.PlanCodeRestartUnconfirmed:
 			return fmt.Sprintf("方案%s观察期满，服务指标达标，但重启有没有执行没法确认（没有执行回执，也没看到下发之后新起的 Pod），达标不记在这次重启上，需要人看", plan)
+		case model.PlanCodeIncidentReopened:
+			return fmt.Sprintf("方案%s没达标，但这起事件已结束、同一个对象又另开了一起，改回会动到新事件正在看的对象，没有自动改回，需要人看", plan)
 		case model.PlanCodeControllerBehind:
 			return fmt.Sprintf("方案%s观察期满，K8s 仍没处理到这次改动（副本数还是改动之前的），说不上有没有效；没有改回，需要人看", plan)
 		case model.PlanCodePodsRebuilt:

@@ -28,6 +28,7 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeResumeUnverified:   "Master 重启后接手时查不清上一条下发的指令（执行或改回去）有没有执行，对象还不是那条指令要设的值，没有重发",
 	model.PlanCodeResumeManaged:      "Master 重启后接手时对象已归 HPA 或自动纠偏的 Argo CD 管，没有重发",
 	model.PlanCodeRollbackManaged:    "没达标，但要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走，没有改回",
+	model.PlanCodeIncidentReopened:   "没达标，但原来的事件已结束、同一个对象又另开了一起，改回会动到新事件正在看的对象，没有自动改回",
 	model.PlanCodeNoData:             "观察期满后读不到数据，没法判断",
 	model.PlanCodeTargetMissing:      "对象不在了",
 	model.PlanCodeTargetReplaced:     "对象已被删掉、又建了同名的，现在的不是方案改的那一个，没有下发或改回",

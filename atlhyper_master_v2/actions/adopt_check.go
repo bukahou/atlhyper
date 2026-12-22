@@ -146,6 +146,7 @@ func lastRollbackIntent(plan *model.ActionPlan) (string, time.Time) {
 //   - 现值已是原值 → 结果未知、查不到的记已改回；没被取走的没改过东西，原值是别处改回的 → 记失败（别处改过）；
 //   - 对象已被删掉重建（identity.go）→ 不重发，记 target_replaced（新对象上的值也不当成已改回）；
 //   - 对象已归 HPA / 自动纠偏的 Argo CD 管 → 不重发，记 resume_managed；调副本而 HPA 一类这一轮没采到 → 下一轮再看；对象不在 / 现值不是方案设的值 → 记失败（不覆盖别处的改动）；
+//   - 要下发而原来的事件已结束、同一对象另开了一起 → 不发，记 incident_reopened（见 reopenHold）；
 //   - 记下的指令号历史里没有（没发过）→ 用同一个编号下发；没被取走、已撤回 → 先记一步新的指令号再下发；
 //   - 结果不明、或改版前进的改回去中没记指令号：宽限期（noDataGrace，从那一步起）内先不重发，过了仍不明记 resume_unverified
 func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) (string, bool) {
@@ -189,6 +190,15 @@ func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.Clust
 	}
 	if takenOver == takeoverUnknown && (prev == prevNotRecorded || prev == prevNotTaken) {
 		return "", false // 判不了归不归 HPA 管：不下发，留在改回去中，下一轮再看
+	}
+	if prev == prevNotRecorded || prev == prevNotTaken { // 要（重新）下发：再看一次能不能自动改回
+		switch held, unknown := s.reopenHold(plan); {
+		case held:
+			s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeIncidentReopened)
+			return "", false
+		case unknown:
+			return "", false
+		}
 	}
 	switch prev {
 	case prevNotRecorded:

@@ -103,6 +103,17 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		s.failWatch(plan, now, model.PlanCodeCriteriaNotMet, o.unmet)
 		return
 	}
+	// 原来的事件已结束、同一对象又另开了一起：看完就好，不去动新事件正在看的对象
+	switch held, unknown := s.reopenHold(plan); {
+	case held:
+		s.failWatch(plan, now, model.PlanCodeIncidentReopened, o.unmet)
+		return
+	case unknown:
+		if o.graceOver {
+			s.failWatch(plan, now, model.PlanCodeNoData, o.unmet)
+		}
+		return
+	}
 	// 改回去之前与重启后接手同一处托管核对：已被接管就不改回、留给人；判不了归不归 HPA 管按没数据等
 	switch t := takeoverOf(o.snap, plan.Change); {
 	case t.managed():
