@@ -404,12 +404,15 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .legend i.own{background:color-mix(in srgb,var(--series) 44%,var(--surface))} .legend i.lib{background:var(--hover);box-shadow:inset 0 0 0 1px var(--line2)} .legend i.hotf{background:color-mix(in srgb,var(--crit) 50%,var(--surface))}
 .stack{display:grid;padding:2px 16px 14px}
 .sf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 10px;border-top:1px solid var(--line);font:400 12.5px var(--f-mono)}
+button.sf{width:100%;background:none;border:0;border-top:1px solid var(--line);text-align:left;cursor:pointer}
+button.sf:hover{background:var(--raised)} button.sf:focus-visible{outline-offset:-2px}
 .sf:first-child{border-top:0}
 .sf code{color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:10px;min-width:0}
 .sf span{color:var(--fg3);font-size:12px;white-space:nowrap}
 .sf.lib code{color:var(--fg3);font-family:var(--f-ui)}
 .sf.top{background:var(--raised);border-radius:8px;border-top-color:transparent;box-shadow:inset 0 0 0 1px var(--line2)}
 .sf.top + .sf{border-top-color:transparent}
+.sf i{font:400 11px/1.6 var(--f-ui);color:var(--fg2);border:1px solid var(--line2);border-radius:5px;padding:0 6px;flex:none}
 .sf em{font:500 11px/1.6 var(--f-ui);font-style:normal;color:var(--fg);background:var(--crit-bg);border-radius:5px;padding:1px 6px;flex:none}
 .rs{display:grid;gap:5px;min-width:0}
 .rs i{display:block;position:relative;height:6px;border-radius:3px;background:var(--hover)}

@@ -337,6 +337,7 @@ button.chip{cursor:pointer}
 button.chip:disabled{opacity:.45;cursor:not-allowed}
 .btn:disabled{opacity:.55;cursor:not-allowed}
 .ui-toast{background:var(--fg)!important;color:var(--bg)!important;border:0!important;font:500 13.5px var(--f-ui)!important}
+button.inc{width:100%;background:none;border:0;border-top:1px solid var(--line);text-align:left;cursor:pointer} button.inc:focus-visible{outline-offset:-2px}
 button.pi{background:none;border:0;width:100%;text-align:left;color:inherit;cursor:pointer}
 button.pl{background:none;border:0;border-top:1px solid var(--line);width:100%;text-align:left}
 .nav .nav-wip{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;color:var(--fg3);font-size:13.5px;cursor:default}
