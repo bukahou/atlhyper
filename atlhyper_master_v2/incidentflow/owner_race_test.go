@@ -56,11 +56,11 @@ func newRaceRig(t *testing.T) *raceRig {
 // seen 页面上看到的处理人版本
 func (r *raceRig) seen(t *testing.T) int64 {
 	t.Helper()
-	v, err := r.db.IncidentOwners.Versions(context.Background(), []string{"inc-live"})
+	v, err := r.db.IncidentOwners.Ownerships(context.Background(), []string{"inc-live"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return v["inc-live"]
+	return v["inc-live"].Version
 }
 
 // 认领 / 转交 / 放手的请求读完库、还没写时，另一个操作先提交了：请求按冲突失败，库里留的是先提交的那个，

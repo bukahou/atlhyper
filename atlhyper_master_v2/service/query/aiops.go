@@ -162,20 +162,17 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 	for i, inc := range list {
 		ids[i] = inc.ID
 	}
-	owners, err := q.owners.GetMany(ctx, ids)
+	ownerships, err := q.owners.Ownerships(ctx, ids)
 	if err != nil {
 		return fmt.Errorf("读事件的处理人: %w", err)
-	}
-	versions, err := q.owners.Versions(ctx, ids)
-	if err != nil {
-		return fmt.Errorf("读事件的处理人版本: %w", err)
 	}
 	now := time.Now()
 	var recovered []*aiops.Incident // 没人认领就恢复了的：再看有没有达标的方案
 	for _, inc := range list {
 		active := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
-		inc.OwnerVersion = versions[inc.ID]
-		if o, ok := owners[inc.ID]; ok {
+		ownership := ownerships[inc.ID]
+		inc.OwnerVersion = ownership.Version
+		if o := ownership.Owner; o != nil {
 			inc.Owner = &aiops.IncidentOwner{UserID: o.UserID, Name: o.Name, ClaimedAt: o.ClaimedAt, Awaiting: o.Awaiting}
 			inc.OwnerStatus = aiops.OwnerClaimed
 			if o.Awaiting {

@@ -29,23 +29,23 @@ func (r *incidentOwnerRepo) Get(ctx context.Context, id string) (*database.Incid
 	return o, err
 }
 
-func (r *incidentOwnerRepo) GetMany(ctx context.Context, ids []string) (map[string]*database.IncidentOwner, error) {
-	out := map[string]*database.IncidentOwner{}
+func (r *incidentOwnerRepo) Ownerships(ctx context.Context, ids []string) (map[string]database.IncidentOwnership, error) {
+	out := make(map[string]database.IncidentOwnership, len(ids))
 	if len(ids) == 0 {
 		return out, nil
 	}
-	q, args := r.dialect.SelectMany(ids)
+	q, args := r.dialect.SelectOwnerships(ids)
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		o, err := r.dialect.ScanRow(rows)
+		id, o, err := r.dialect.ScanOwnership(rows)
 		if err != nil {
 			return nil, err
 		}
-		out[o.IncidentID] = o
+		out[id] = o
 	}
 	return out, rows.Err()
 }
@@ -60,28 +60,6 @@ func (r *incidentOwnerRepo) Delete(ctx context.Context, id string) error {
 	q, args := r.dialect.Delete(id)
 	_, err := r.db.ExecContext(ctx, q, args...)
 	return err
-}
-
-func (r *incidentOwnerRepo) Versions(ctx context.Context, ids []string) (map[string]int64, error) {
-	out := map[string]int64{}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	q, args := r.dialect.SelectVersions(ids)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		var v int64
-		if err := rows.Scan(&id, &v); err != nil {
-			return nil, err
-		}
-		out[id] = v
-	}
-	return out, rows.Err()
 }
 
 // Change 见接口。第一条语句是写（核对并推进版本），先拿到写锁：之后到提交为止别的连接改不了这起事件的处理人与状态

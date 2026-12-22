@@ -17,13 +17,18 @@ type IncidentOwner struct {
 	Awaiting bool
 }
 
+// IncidentOwnership 一起事件现在的处理人与处理人版本，两样是同一刻的
+type IncidentOwnership struct {
+	Owner   *IncidentOwner // 没人认领为 nil
+	Version int64          // 从没改过处理人的（含加版本之前的事件）为 0
+}
+
 // IncidentOwnerRepository 事件的处理人
 type IncidentOwnerRepository interface {
 	Get(ctx context.Context, incidentID string) (*IncidentOwner, error) // 没人认领时 (nil, nil)
-	// GetMany 一批事件的处理人（事件编号 → 处理人；没人认领的不在里面）
-	GetMany(ctx context.Context, incidentIDs []string) (map[string]*IncidentOwner, error)
-	// Versions 一批事件的处理人版本（事件编号 → 版本）；从没改过处理人的（含改版前的事件）不在里面，按 0 算
-	Versions(ctx context.Context, incidentIDs []string) (map[string]int64, error)
+	// Ownerships 一批事件的处理人与版本（事件编号 → 两样），一条语句读出来：页面拿着版本去改处理人，
+	// 版本要是另一次读到的，就能带着新版本、按旧处理人去改
+	Ownerships(ctx context.Context, incidentIDs []string) (map[string]IncidentOwnership, error)
 	Set(ctx context.Context, owner *IncidentOwner) error
 	Delete(ctx context.Context, incidentID string) error
 	// Change 有条件地改处理人，同一个事务：事件仍在进行（warning / incident）且处理人版本仍是 Expected 时版本前进一次，
@@ -60,12 +65,12 @@ var (
 // IncidentOwnerDialect 处理人的 SQL 方言
 type IncidentOwnerDialect interface {
 	Select(incidentID string) (query string, args []any)
-	SelectMany(incidentIDs []string) (query string, args []any)
 	Upsert(o *IncidentOwner) (query string, args []any)
 	Delete(incidentID string) (query string, args []any)
 	ScanRow(row interface{ Scan(...any) error }) (*IncidentOwner, error)
-	// SelectVersions 一批事件的处理人版本（列：事件编号、版本）
-	SelectVersions(incidentIDs []string) (query string, args []any)
+	// SelectOwnerships 一批事件的处理人与版本：每个编号一行，一条语句
+	SelectOwnerships(incidentIDs []string) (query string, args []any)
+	ScanOwnership(row interface{ Scan(...any) error }) (incidentID string, o IncidentOwnership, err error)
 	// AdvanceVersion 事件仍在进行、版本（没有那一行按 0）仍是 expected 时让版本前进一次；条件不成立时影响 0 行
 	AdvanceVersion(incidentID string, expected int64) (query string, args []any)
 	// SelectIncidentState 事件现在的状态（没有这起事件时没有行）；条件不成立时分辨原因用

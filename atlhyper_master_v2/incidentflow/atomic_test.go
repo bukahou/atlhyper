@@ -34,11 +34,11 @@ func ownerOf(t *testing.T, db *database.DB, incidentID string) *database.Inciden
 // seenNow 页面上此刻看到的处理人版本
 func seenNow(t *testing.T, db *database.DB, incidentID string) int64 {
 	t.Helper()
-	v, err := db.IncidentOwners.Versions(context.Background(), []string{incidentID})
+	v, err := db.IncidentOwners.Ownerships(context.Background(), []string{incidentID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return v[incidentID]
+	return v[incidentID].Version
 }
 
 func timelineCount(t *testing.T, db *database.DB, incidentID string) int {

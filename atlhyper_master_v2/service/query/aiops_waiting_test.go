@@ -15,14 +15,15 @@ type fakeOwners struct {
 }
 
 func (f *fakeOwners) Get(context.Context, string) (*database.IncidentOwner, error) { return nil, nil }
-func (f *fakeOwners) GetMany(context.Context, []string) (map[string]*database.IncidentOwner, error) {
-	return f.m, nil
+func (f *fakeOwners) Ownerships(_ context.Context, ids []string) (map[string]database.IncidentOwnership, error) {
+	out := map[string]database.IncidentOwnership{}
+	for _, id := range ids {
+		out[id] = database.IncidentOwnership{Owner: f.m[id], Version: f.versions[id]}
+	}
+	return out, nil
 }
 func (f *fakeOwners) Set(context.Context, *database.IncidentOwner) error { return nil }
 func (f *fakeOwners) Delete(context.Context, string) error               { return nil }
-func (f *fakeOwners) Versions(context.Context, []string) (map[string]int64, error) {
-	return f.versions, nil
-}
 func (f *fakeOwners) Change(context.Context, database.OwnerChange) error { return nil }
 
 type fakeDeliveries struct {
