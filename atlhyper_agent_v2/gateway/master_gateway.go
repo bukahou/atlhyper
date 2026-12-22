@@ -88,10 +88,11 @@ func unexpectedStatusError(resp *http.Response) error {
 		}
 		return rejected
 	}
+	status := &StatusError{Code: resp.StatusCode, Detail: reason}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return fmt.Errorf("%w: HTTP %d, body: %s", ErrMasterRejectedIdentity, resp.StatusCode, reason)
+		return fmt.Errorf("%w: %w", ErrMasterRejectedIdentity, status)
 	}
-	return fmt.Errorf("unexpected status code: %d, body: %s", resp.StatusCode, reason)
+	return status
 }
 
 // PushSnapshot 推送快照

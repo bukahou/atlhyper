@@ -61,6 +61,9 @@ type Consumer interface {
 	// WithdrawCommand 见 Producer：交出去之前发现已被撤回的，收拾内存里的状态
 	WithdrawCommand(cmdID string)
 
+	// Tracked 队列还跟踪着这条指令没有（排着、执行中、刚完成还没清）、是哪种动作
+	Tracked(cmdID string) (action string, ok bool)
+
 	// AckCommand 确认指令完成，返回这条指令被采纳的结论：同一条指令已有结论时是那一条（以第一次为准，这一次不写入），
 	// 队列里没有这条指令（过了保留期或主控重启过）时是这一次的。
 	// clusterID 是回报方的集群：非空且指令属于另一个集群时返回 command.ErrNotOwnedByCluster，不写入结果。

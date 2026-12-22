@@ -35,6 +35,8 @@ func (b *fakeBus) ReturnCommand(_, _ string, cmd *command.Command) error {
 
 func (b *fakeBus) WithdrawCommand(string) {}
 
+func (b *fakeBus) Tracked(string) (string, bool) { return command.ActionRestart, true }
+
 func (b *fakeBus) AckCommand(_, cmdID string, result *command.Result) (*command.Result, error) {
 	if b.acked == nil {
 		b.acked = map[string]*command.Result{}

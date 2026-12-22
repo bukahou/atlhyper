@@ -42,7 +42,8 @@ type Server struct {
 	protocolStatus   *ProtocolStatusTracker
 	minProtocol      int // 接受的最低代理协议版本；0 用 MinAgentProtocol
 
-	// 执行结果写不进历史时的后台重试：随 Stop 结束
+	// 执行结果写不进历史时的后台重试：随 Stop 结束；unstored 是还没存下的结论
+	unstored           unstoredResults
 	life               context.Context
 	stopLife           context.CancelFunc
 	persistRetries     sync.WaitGroup

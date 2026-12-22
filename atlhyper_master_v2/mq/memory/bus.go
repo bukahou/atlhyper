@@ -142,6 +142,7 @@ func (b *MemoryBus) EnqueueCommand(clusterID, topic string, cmd *command.Command
 	b.commands[cmd.ID] = &command.Status{
 		CommandID: cmd.ID,
 		ClusterID: clusterID,
+		Action:    cmd.Action,
 		Status:    command.StatusPending,
 		Issuer:    cmd.CreatedBy,
 		CreatedAt: cmd.CreatedAt,
@@ -260,6 +261,17 @@ func (b *MemoryBus) updateCommandStatus(cmdID, status string) {
 			cs.StartedAt = nil
 		}
 	}
+}
+
+// Tracked 见 mq.Consumer
+func (b *MemoryBus) Tracked(cmdID string) (string, bool) {
+	b.commandsMu.RLock()
+	defer b.commandsMu.RUnlock()
+	cs, ok := b.commands[cmdID]
+	if !ok {
+		return "", false
+	}
+	return cs.Action, true
 }
 
 // AckCommand 见 mq.Consumer

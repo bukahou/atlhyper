@@ -41,6 +41,7 @@ type Result struct {
 type Status struct {
 	CommandID string  `json:"commandId"`
 	ClusterID string  `json:"clusterId,omitempty"` // 指令所属的集群；回报结果时据此核对
+	Action    string  `json:"-"`                   // 哪种动作：主控内部用（会改集群的结果先存下再唤醒等待方）
 	Status    string  `json:"status"`
 	Result    *Result `json:"result,omitempty"`
 	// Issuer 下发者（与随指令给 Agent 的 CreatedBy 同一串）；早于记下发者的历史为空串

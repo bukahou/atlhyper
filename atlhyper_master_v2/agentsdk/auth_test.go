@@ -64,6 +64,8 @@ func (b *ownershipBus) ReturnCommand(string, string, *command.Command) error { r
 
 func (b *ownershipBus) WithdrawCommand(string) {}
 
+func (b *ownershipBus) Tracked(string) (string, bool) { return command.ActionGetLogs, true }
+
 func (b *ownershipBus) AckCommand(clusterID, cmdID string, result *command.Result) (*command.Result, error) {
 	if owner, ok := b.owner[cmdID]; ok && clusterID != "" && owner != clusterID {
 		return nil, command.ErrNotOwnedByCluster
