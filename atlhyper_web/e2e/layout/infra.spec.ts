@@ -1,8 +1,22 @@
-/** 基础设施的版面：都正常的收成一行，长名单不撑高数字卡 */
+/** 基础设施的版面：切页签时页签不动，都正常的收成一行，长名单不撑高数字卡 */
 import { paths } from "@/ui/paths";
 import { infraData } from "../data/infra";
 import { expect, test } from "../support/test";
 import { contentHeights, tops } from "./support";
+
+test("切换页签：整排页签的位置不变，标题在页签下面跟着变", async ({ page: p, app, t }) => {
+  await app.open(paths.infra());
+  const at = await p.locator(".tabs").boundingBox();
+  const pages = [paths.capacity(), paths.resources("pod"), paths.resources("deployment"), paths.resources("event"), paths.infra()];
+  const titles = [t.ui.capacity.title, t.ui.resources.kinds.pod, t.ui.resources.kinds.deployment, t.ui.resources.kinds.event, t.ui.infra.nodesTitle];
+  for (const [i, path] of pages.entries()) {
+    await p.locator(`.tabs a[href="${path}"]`).or(p.locator(`.kinds a[href="${path}"]`)).first().click();
+    await p.waitForURL(`**${path}`);
+    await app.settled();
+    expect(await p.locator(".tabs").boundingBox()).toEqual(at);
+    await expect(p.getByRole("heading", { level: 1 })).toHaveText(titles[i]);
+  }
+});
 
 test("硬件都正常：只占一行", async ({ page: p, app, backend }) => {
   const h = infraData["GET /api/v2/observe/metrics/hardware"];

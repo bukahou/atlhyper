@@ -76,8 +76,8 @@ export default function ResourcesPage() {
   const List = LISTS[kind];
   return (
     <main className="content">
-      <PageHeader className="c12" title={s.title} desc={s.hints[kind] ?? ""} />
       <InfraTabs on={group ?? "workloads"} />
+      <PageHeader className="c12" title={name} desc={s.hints[kind] ?? ""} />
       <section className="card c3 kinds" aria-label={s.title}>
         {(counts.data?.sections ?? []).map((sec) => (
           <div key={sec.key} style={{ display: "contents" }}>

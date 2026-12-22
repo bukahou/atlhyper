@@ -99,7 +99,7 @@ func TestReleaseRows_KeepsApart(t *testing.T) {
 	cases := map[string][]model.ChangeItem{
 		"隔得太久": {rolloutAt(1, "shop/deployment/web", "shop", "v1", "v2"), rolloutAt(1+ReleaseWithin.Minutes()+1, "shop/deployment/api", "shop", "v1", "v2")},
 		"版本不同": {rolloutAt(1, "shop/deployment/web", "shop", "v1", "v2"), rolloutAt(2, "shop/deployment/api", "shop", "v1", "v3")},
-		"同一个组件换过去又换回来再换过去": {rolloutAt(1, "shop/deployment/web", "shop", "v1", "v2"), rolloutAt(3, "shop/deployment/web", "shop", "v1", "v2")},
+		"同一个组件换过去又换回来再换过去":     {rolloutAt(1, "shop/deployment/web", "shop", "v1", "v2"), rolloutAt(3, "shop/deployment/web", "shop", "v1", "v2")},
 		"不是 Argo 同步的、在不同的命名空间": {rolloutAt(1, "shop/deployment/web", "", "v1", "v2"), rolloutAt(2, "demo/deployment/web", "", "v1", "v2")},
 	}
 	for name, items := range cases {
