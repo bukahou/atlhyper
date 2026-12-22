@@ -360,7 +360,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `API_URL` | No | `http://localhost:8080` | Master Web/API address. Read at runtime; requests under `/api/v2` and `/api/github` are forwarded to it |
+| `API_URL` | Yes | `npm run dev` only: `http://localhost:8080` | Master Web/API address (`http://` or `https://`). Read at runtime; a production build does not start without it. Requests under `/api/v2` and `/api/github` are forwarded to it |
 
 ### Lost encryption key
 

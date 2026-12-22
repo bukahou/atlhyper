@@ -359,7 +359,7 @@ Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一�
 
 | 变量 | 必填 | 默认值 | 说明 |
 |------|------|--------|------|
-| `API_URL` | 否 | `http://localhost:8080` | Master 的 Web/API 地址，运行时读取；`/api/v2` 与 `/api/github` 下的请求会转发过去 |
+| `API_URL` | 是 | 只有 `npm run dev` 时：`http://localhost:8080` | Master 的 Web/API 地址（`http://` 或 `https://`），运行时读取；正式构建没设就不启动；`/api/v2` 与 `/api/github` 下的请求会转发过去 |
 
 ### 加密密钥丢了
 

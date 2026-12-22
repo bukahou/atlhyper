@@ -360,7 +360,7 @@ Master のデータベースは 1 つの SQLite ファイルなので、同時�
 
 | 変数 | 必須 | デフォルト | 説明 |
 |------|------|------------|------|
-| `API_URL` | いいえ | `http://localhost:8080` | Master の Web/API のアドレス。実行時に読み込み、`/api/v2` と `/api/github` 以下のリクエストを転送します |
+| `API_URL` | はい | `npm run dev` のときのみ：`http://localhost:8080` | Master の Web/API のアドレス（`http://` または `https://`）。実行時に読み込み、本番ビルドは未設定だと起動しません。`/api/v2` と `/api/github` 以下のリクエストを転送します |
 
 ### 暗号化の鍵をなくしたとき
 
