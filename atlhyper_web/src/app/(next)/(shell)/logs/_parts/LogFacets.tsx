@@ -7,7 +7,7 @@
  */
 import type { LogHistogramResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
-import { grouped } from "@/ui/format/number";
+import { grouped, longestNumber } from "@/ui/format/number";
 import { Meter, Skeleton, type Tone } from "@/ui/primitives/basic";
 import { distinguishText } from "@/ui/services/distinguish";
 
@@ -68,10 +68,12 @@ export function LogFacets({
   const envs = histogram?.environments ?? [];
   const envMax = Math.max(0, ...envs.map((x) => x.count));
   const se = t.ui.services.env;
+  // 数字那一列按整栏里最长的数留宽：几段的条仍上下对齐，位数再多也写得全
+  const digits = longestNumber([lvMax, svcMax, nsMax, envMax]);
   // 还没取到时不说「没有」
   const none = histogram ? <p className="sm mut2">{s.facets.none}</p> : <Skeleton width="60%" />;
   return (
-    <section className="card pad c3 facets">
+    <section className="card pad c3 facets" style={{ "--digits": digits } as React.CSSProperties}>
       <h3>{s.facets.levels}</h3>
       {lv.length === 0 && none}
       {lv.map(([k, n, tone]) => (
