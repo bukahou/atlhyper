@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -85,5 +86,18 @@ func TestOverviewBrief_InvestigationByPermission(t *testing.T) {
 		if b.withInvestigation != c.want {
 			t.Errorf("level %d：%v", c.level, b.withInvestigation)
 		}
+	}
+}
+
+// 集群还没有数据时给 no_snapshot（与别的接口一样）：页面据此写「还没有数据」，不写成没取到
+func TestOverviewBrief_NotReadyCode(t *testing.T) {
+	rec := httptest.NewRecorder()
+	NewOverviewBriefHandler(&fakeBriefer{err: insight.ErrNotReady}).Brief(rec, httptest.NewRequest(http.MethodGet, "/api/v2/overview/brief?cluster_id=c1", nil))
+	var body ViewError
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if rec.Code != http.StatusNotFound || body.Code != CodeNoSnapshot {
+		t.Errorf("%d %+v", rec.Code, body)
 	}
 }
