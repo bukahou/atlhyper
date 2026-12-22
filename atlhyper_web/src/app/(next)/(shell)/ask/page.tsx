@@ -12,6 +12,7 @@ import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
+import { useAuthStore } from "@/store/authStore";
 import { aiChatReadinessQuery, conversationListQuery, conversationRetentionNote, createConversationMutation } from "@/queries/ai-chat";
 import { AskBox } from "@/ui/ask/AskBox";
 import { clearAskDraft, readAskDraft, setPendingQuestion } from "@/ui/ask/pending";
@@ -20,6 +21,7 @@ import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Skeleton, UiLink } from "@/ui/primitives/basic";
 import { Icon, type IconName } from "@/ui/primitives/icons";
+import { AccessPending } from "@/ui/states/Connection";
 import { Locked } from "@/ui/states/Locked";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
@@ -30,6 +32,7 @@ export default function AskNewPage() {
   useCrumbs([{ label: s.crumb }]);
   const can = useCan();
   const ready = useSessionReady();
+  const accessFailed = useAuthStore((st) => st.meFailures > 0);
   const canChat = can("ai.chat");
   const readiness = useQuery(aiChatReadinessQuery(canChat));
   const chatReady = canChat && readiness.data?.chatReady === true;
@@ -58,7 +61,7 @@ export default function AskNewPage() {
     return (
       <main className="content">
         <div className="c12 askn">
-          <Skeleton width="60%" />
+          {accessFailed ? <AccessPending /> : <Skeleton width="60%" />}
         </div>
       </main>
     );

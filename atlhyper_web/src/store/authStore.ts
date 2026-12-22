@@ -12,9 +12,12 @@ import type { SessionData } from "@/lib/session-token";
 interface AuthStore {
   user: UserInfo | null;
   isAuthenticated: boolean;
-  // 权限只来自 /api/v2/auth/me（后端唯一权限源）；加载前一律视为无权限
+  // 权限只来自 /api/v2/auth/me（后端唯一权限源）；取到之前一律视为无权限
   permissions: Permission[];
+  /** 这个身份的权限取到过。为假时是「还不知道」，⛔ 不能说成「没有权限」 */
   meLoaded: boolean;
+  /** 权限连着几次没取到；取到就归零 */
+  meFailures: number;
   isLoginDialogOpen: boolean;
   pendingAction: (() => void) | null;
 
@@ -71,18 +74,25 @@ export class LogoutFailedError extends Error {
   }
 }
 
+/** 换了身份：上一个身份的权限作废，回到「还不知道」 */
+const UNKNOWN_PERMISSIONS = { permissions: [] as Permission[], meLoaded: false };
+
+/** 取权限的序号：换身份前后各取一次时，只认最后发出的那次 */
+let meRequest = 0;
+
 export const useAuthStore = create<AuthStore>((set, get) => ({
   user: initialUser,
   isAuthenticated: initialUser !== null,
   permissions: [],
   meLoaded: false,
+  meFailures: 0,
   isLoginDialogOpen: false,
   pendingAction: null,
 
   setSession: (data: SessionData) => {
     session.set(data.accessToken, data.expiresIn);
     storeUser(data.user);
-    set({ user: data.user, isAuthenticated: true });
+    set({ user: data.user, isAuthenticated: true, ...UNKNOWN_PERMISSIONS });
     void get().refreshMe();
   },
 
@@ -99,7 +109,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   expire: () => {
     session.clear();
     storeUser(null);
-    set({ user: null, isAuthenticated: false });
+    set({ user: null, isAuthenticated: false, ...UNKNOWN_PERMISSIONS });
     void get().refreshMe(); // 回到访客权限
   },
 
@@ -111,8 +121,10 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   },
 
   refreshMe: async () => {
+    const request = ++meRequest;
     try {
       const res = await getMe();
+      if (request !== meRequest) return;
       const me = res.data.data;
       if (!me.user && get().user) {
         // 本地记着登录、后端不认（如在别处被停用）→ 清掉本地登录态
@@ -123,10 +135,12 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         storeUser(me.user);
         set({ user: me.user, isAuthenticated: true });
       }
-      set({ permissions: me.permissions ?? [], meLoaded: true });
+      set({ permissions: me.permissions ?? [], meLoaded: true, meFailures: 0 });
     } catch {
-      // 拿不到权限时保持「无权限」：失败即关（登录态不动）
-      set({ permissions: [], meLoaded: true });
+      if (request !== meRequest) return;
+      // 没取到：同一个人取到过就沿用那一次的（要不要放行由后端每次请求再判）；没取到过就仍是「还不知道」，
+      // 权限列表保持为空，写操作照样不放出来。由 useSessionBootstrap 稍后重取
+      set({ meFailures: get().meFailures + 1 });
     }
   },
 
@@ -152,7 +166,8 @@ connectSession({
   isLoggedIn: () => useAuthStore.getState().user !== null,
   onRenewed: (data) => {
     storeUser(data.user);
-    useAuthStore.setState({ user: data.user, isAuthenticated: true });
+    const samePerson = useAuthStore.getState().user?.id === data.user.id;
+    useAuthStore.setState({ user: data.user, isAuthenticated: true, ...(samePerson ? {} : UNKNOWN_PERMISSIONS) });
   },
   onExpired: () => useAuthStore.getState().expire(),
 });

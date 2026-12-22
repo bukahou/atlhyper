@@ -9,14 +9,15 @@ interface ClusterStore {
   otelAvailableMap: Record<string, boolean>;
   // 是否已初始化
   initialized: boolean;
-  // 集群列表请求是否已返回过（无论成功失败）。用于区分「还在加载」与「确实没有集群」
+  // 集群列表取到过没有 / 没取到。取到过才能断定「没有集群」
   listLoaded: boolean;
+  listFailed: boolean;
 
   // Actions
   setClusterIds: (ids: string[]) => void;
   setOTelAvailableMap: (map: Record<string, boolean>) => void;
   setCurrentCluster: (id: string) => void;
-  markListLoaded: () => void;
+  setListState: (state: { loaded: boolean; failed: boolean }) => void;
   initialize: () => void;
 
   // Derived
@@ -69,8 +70,9 @@ const getInitialState = () => {
 export const useClusterStore = create<ClusterStore>((set, get) => ({
   ...getInitialState(),
   listLoaded: false,
+  listFailed: false,
 
-  markListLoaded: () => set({ listLoaded: true }),
+  setListState: ({ loaded, failed }) => set({ listLoaded: loaded, listFailed: failed }),
 
   setClusterIds: (ids: string[]) => {
     if (ids.length === 0) return;

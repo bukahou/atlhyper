@@ -15,6 +15,7 @@ import { shortDateTime } from "@/ui/format/time";
 import { useLockText } from "@/ui/hooks/useLockText";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { useNow } from "@/ui/hooks/useNow";
+import { AccessPending } from "@/ui/states/Connection";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { paths } from "@/ui/paths";
 import { Btn, UiLink } from "@/ui/primitives/basic";
@@ -133,7 +134,7 @@ function LockedMain({ contentLocked }: { contentLocked: boolean }) {
   return (
     <section className="card ed-main" aria-busy={!ready}>
       {!ready ? (
-        <p className="ed-wait">{t.ui.states.checkingAccess}</p>
+        <AccessPending />
       ) : (
         <div className="ed-none">
           <h2>{x.title}</h2>

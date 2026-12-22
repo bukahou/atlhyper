@@ -55,7 +55,7 @@ export function HomeServices({ clusterId }: { clusterId: string }) {
   const total = query.data?.items.length ?? 0;
   const win = query.data ? windowText(query.data.window, t.ui.home.win) : "";
   // 只列影响最大的前几个；比总数少时写明
-  const aside = total > HOME_SERVICES ? fill(h.asideTop, { shown: HOME_SERVICES, n: total }) : fill(h.aside, { n: total });
+  const aside = !query.data ? h.asidePlain : total > HOME_SERVICES ? fill(h.asideTop, { shown: HOME_SERVICES, n: total }) : fill(h.aside, { n: total });
   return (
     <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.services()}>{aside}</UiLink>} className="c7">
       <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={fill(h.empty, { window: win })}>
@@ -74,7 +74,7 @@ export function HomeIngress({ clusterId }: { clusterId: string }) {
   // 达标按各入口的目标窗口、色带按后端选的那一档（都随数据给）
   const win = d0 ? fill(h.window, { target: targetSpanText(d0.summary.windowDays, t.ui.slo.targetSpan), bars: t.ui.slo.windows[d0.window] ?? d0.window }) : "";
   return (
-    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.slo()}>{fill(h.aside, { n: query.data?.domains.length ?? 0 })}</UiLink>} className="c5">
+    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.slo()}>{query.data ? fill(h.aside, { n: query.data.domains.length }) : h.asidePlain}</UiLink>} className="c5">
       <QueryBlock signal="slo" query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={h.empty}>
         {(d) => {
           // 卡片里只列目标窗口里有请求的入口；没有请求的收成一行（已加载数据的即时筛选）
@@ -110,7 +110,7 @@ export function HomeNodes({ clusterId }: { clusterId: string }) {
     </div>
   );
   return (
-    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.infra()}>{fill(h.aside, { n: query.data?.length ?? 0 })}</UiLink>} className="c5">
+    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.infra()}>{query.data ? fill(h.aside, { n: query.data.length }) : h.asidePlain}</UiLink>} className="c5">
       <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={h.empty}>
         {(nodes) => (
           <div className={`node-grid${nodes.length === 4 || nodes.length === 2 ? " two-col" : ""}`}>

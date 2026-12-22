@@ -1,24 +1,27 @@
 "use client";
 
 /**
- * 一块数据的各种状态（前端设计文档「四态」）：没接入集群 / 没权限 / 加载中 / 出错 / 没有数据 / 刷新失败。
+ * 一块数据的各种状态（前端设计文档「四态」）：没接入集群 / 连不上 / 没权限 / 加载中 / 出错 / 没有数据 / 刷新失败。
  * 判定顺序沿用旧界面的 resolveViewState（同一份规则），只换成新样式，并在前面加上「没权限」。
  */
 import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
+import { useConnectionStore } from "@/store/connectionStore";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { resolveViewState } from "@/lib/query-view-state";
 import { observeFailureReason } from "@/lib/observe-failure";
 import { viewErrorCode } from "@/lib/view-error";
 import type { Permission } from "@/types/auth";
 import type { FreshnessSignal } from "@/types/observe";
+import { fill } from "@/ui/format/template";
 import { Icon } from "@/ui/primitives/icons";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { Empty } from "@/ui/primitives/layout";
 import { paths } from "@/ui/paths";
 import { Locked } from "./Locked";
+import { ConnectionLost, momentText } from "./Connection";
 import { StaleMark } from "./Stale";
 
 interface QueryBlockProps<T> {
@@ -38,7 +41,8 @@ interface QueryBlockProps<T> {
 export function QueryBlock<T>({ query, need, requireCluster = false, isEmpty, empty, signal, skeletonLines = 3, children }: QueryBlockProps<T>) {
   const { t } = useI18n();
   const can = useCan();
-  const { hasCluster, listLoaded } = useCurrentCluster();
+  const { hasCluster, listLoaded, listFailed } = useCurrentCluster();
+  const down = useConnectionStore((st) => st.down);
   if (need && !can(need)) return <div className="card-bd"><Locked need={need} /></div>;
 
   const data = query.data;
@@ -46,6 +50,7 @@ export function QueryBlock<T>({ query, need, requireCluster = false, isEmpty, em
   const state = resolveViewState({
     requireCluster,
     clusterListLoaded: listLoaded,
+    clusterListFailed: listFailed,
     hasCluster,
     hasData,
     isEmpty: hasData && isEmpty !== undefined && isEmpty(data),
@@ -70,6 +75,9 @@ export function QueryBlock<T>({ query, need, requireCluster = false, isEmpty, em
       </div>
     );
   }
+  if (state === "cluster-unknown") return <div className="card-bd"><ConnectionLost title={s.connection.clusterUnknown} /></div>;
+  // 断着时不说「没取到、重试」：连上后会自己刷新
+  if (state === "error" && down) return <div className="card-bd"><ConnectionLost /></div>;
   // 集群还没上报快照：不是「加载失败」，是还没有数据
   if (state === "error" && viewCode === "no_snapshot") return <Empty>{s.noSnapshot}</Empty>;
   if (state === "error") {
@@ -94,10 +102,11 @@ export function QueryBlock<T>({ query, need, requireCluster = false, isEmpty, em
   if (state === "empty") return <Empty>{empty}</Empty>;
   return (
     <>
-      {state === "stale" && (
+      {/* 断着时由顶上那一条统一说数据停在几点，不在每一块各写一遍 */}
+      {state === "stale" && !down && (
         <p className="mnote warn" style={{ margin: "0 16px 8px" }}>
           <Icon name="alert" />
-          <span>{s.refreshFailed}{reason ? `：${reason}` : ""}</span>
+          <span>{fill(s.refreshFailed, { time: momentText(query.dataUpdatedAt) })}{reason ? `：${reason}` : ""}</span>
         </p>
       )}
       <StaleMark signal={signal}>{children(data)}</StaleMark>

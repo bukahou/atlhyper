@@ -226,6 +226,13 @@ export default function KitPage() {
               <Btn small variant="primary" href={paths.settings("clusters")}>{t.ui.states.goRegister}</Btn>
             </div>
           </StateCase>
+          <StateCase title={c.lost[0]} desc={c.lost[1]}>
+            <div className="lock">
+              <Icon name="alert" />
+              <b>{t.ui.states.connection.title}</b>
+              <span>{t.ui.states.connection.autoRetry}</span>
+            </div>
+          </StateCase>
         </div>
       </Card>
 

@@ -19,6 +19,8 @@ import { Btn, Dot, UiLink } from "@/ui/primitives/basic";
 import { PopoverButton } from "@/ui/overlays/Popover";
 import { paths } from "@/ui/paths";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
+import { useAccessPendingText } from "@/ui/states/Connection";
+import { clusterLabel } from "./cluster-label";
 import { isCurrent, NAV } from "./nav";
 import { ClusterPop, UserPop } from "./pops";
 
@@ -47,10 +49,12 @@ export function Sidebar() {
   const { clusterId } = useCurrentCluster();
   const clusters = useQuery(clusterListQuery());
   const current = clusters.data?.find((c) => c.clusterId === clusterId);
+  const label = clusterLabel({ clusterId, list: clusters.data, failed: clusters.isError });
   const stats = useQuery(incidentStatsQuery(clusterId));
   const active = stats.data?.activeIncidents ?? 0;
   const canChat = can("ai.chat");
   const ready = useSessionReady();
+  const accessPending = useAccessPendingText();
   const threads = useQuery(conversationListQuery(canChat));
   const inSettings = pathname?.startsWith(paths.settingsRoot()) ?? false;
 
@@ -60,8 +64,8 @@ export function Sidebar() {
       <PopoverButton className="cluster" content={(close, anchor) => <ClusterPop anchor={anchor} onClose={close} />}>
         <Dot tone={current ? (current.status === "online" ? (active > 0 ? "crit" : "ok") : "") : ""} />
         <span>
-          {/* 列表还没回来时不能断定「没有集群」：先显示上次选中的集群 */}
-          {current?.clusterId ?? (clusters.isPending ? clusterId || "…" : s.noCluster)}
+          {"clusterId" in label ? label.clusterId : { loading: "…", unknown: t.ui.states.connection.clusterUnknown, none: s.noCluster }[label.kind]}
+          {label.kind === "awaiting" && <small>{t.ui.states.connection.clusterAwaiting}</small>}
           {current && <small>{fill(s.clusterCounts, { nodes: current.nodeCount, pods: current.podCount })}</small>}
         </span>
         <Icon name="updown" />
@@ -100,7 +104,7 @@ export function Sidebar() {
         ) : !ready ? (
           // 权限还没取到：先不说「等级不够」
           <span className="nav-note" aria-busy="true">
-            <span>{t.ui.states.checkingAccess}</span>
+            <span>{accessPending}</span>
           </span>
         ) : user ? (
           // 已登录但等级不够：不指向登录页，说明要找管理员

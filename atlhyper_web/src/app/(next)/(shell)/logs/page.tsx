@@ -139,8 +139,8 @@ export default function LogsPage() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && reset(() => setSearch(draft.trim()))}
-            placeholder={canSearch ? s.search : s.searchLocked}
-            aria-label={canSearch ? s.search : s.searchLocked}
+            placeholder={canSearch || !ready ? s.search : s.searchLocked}
+            aria-label={canSearch || !ready ? s.search : s.searchLocked}
             disabled={!canSearch}
             autoComplete="off"
           />

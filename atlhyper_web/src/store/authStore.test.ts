@@ -49,7 +49,7 @@ beforeEach(() => {
   logoutSession.mockReset();
   sessionClear.mockReset();
   sessionSet.mockReset();
-  useAuthStore.setState({ user: null, isAuthenticated: false, permissions: [], meLoaded: false });
+  useAuthStore.setState({ user: null, isAuthenticated: false, permissions: [], meLoaded: false, meFailures: 0 });
 });
 
 describe("refreshMe", () => {
@@ -82,12 +82,46 @@ describe("refreshMe", () => {
     expect(hasPermission("logs.read")).toBe(true);
   });
 
-  it("请求失败：失败即关，一律无权限", async () => {
-    useAuthStore.setState({ permissions: ["logs.read"] });
+  it("第一次就没取到：权限未知 —— 不当成有权限，也不说已确认（否则会写成「没有权限」）；取到后恢复", async () => {
+    getMe.mockRejectedValueOnce(new Error("network"));
+    await useAuthStore.getState().refreshMe();
+    expect(useAuthStore.getState().meLoaded).toBe(false);
+    expect(useAuthStore.getState().meFailures).toBe(1);
+    expect(hasPermission("logs.read")).toBe(false);
+    getMe.mockResolvedValue({ data: { data: { user: alice, level: 1, permissions: ["logs.read"] } } });
+    await useAuthStore.getState().refreshMe();
+    expect(useAuthStore.getState()).toMatchObject({ meLoaded: true, meFailures: 0 });
+    expect(hasPermission("logs.read")).toBe(true);
+  });
+
+  it("取到过、这次没取到：沿用同一个人上一次的权限", async () => {
+    useAuthStore.setState({ user: alice, isAuthenticated: true, permissions: ["logs.read"], meLoaded: true });
     getMe.mockRejectedValue(new Error("network"));
     await useAuthStore.getState().refreshMe();
     expect(useAuthStore.getState().meLoaded).toBe(true);
+    expect(hasPermission("logs.read")).toBe(true);
+  });
+
+  it("换了人之后没取到：不沿用上一个人的权限", async () => {
+    useAuthStore.setState({ user: alice, isAuthenticated: true, permissions: ["logs.read"], meLoaded: true });
+    getMe.mockRejectedValue(new Error("network"));
+    useAuthStore.getState().expire();
     expect(hasPermission("logs.read")).toBe(false);
+    await vi.waitFor(() => expect(useAuthStore.getState().meFailures).toBe(1));
+    expect(useAuthStore.getState().meLoaded).toBe(false);
+    expect(hasPermission("logs.read")).toBe(false);
+  });
+
+  it("上一个身份的回应晚到：不覆盖新身份的权限", async () => {
+    let late: (v: unknown) => void = () => {};
+    getMe.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    const first = useAuthStore.getState().refreshMe();
+    getMe.mockResolvedValue({ data: { data: { user: alice, level: 1, permissions: ["logs.read"] } } });
+    await useAuthStore.getState().refreshMe();
+    late({ data: { data: guestMe } });
+    await first;
+    expect(hasPermission("logs.read")).toBe(true);
+    expect(useAuthStore.getState().user).not.toBeNull();
   });
 });
 
