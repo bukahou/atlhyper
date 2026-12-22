@@ -149,3 +149,50 @@ func TestSlowStep_OthersDoNotWait(t *testing.T) {
 		})
 	}
 }
+
+// stuckResolve 关闭事件那一步写库卡住
+type stuckResolve struct {
+	database.AIOpsIncidentRepository
+	*stuckStep
+}
+
+func (r stuckResolve) Resolve(ctx context.Context, id string, at time.Time, reason string) error {
+	r.hold()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return r.AIOpsIncidentRepository.Resolve(ctx, id, at, reason)
+}
+
+// west 的评估里顺带关闭 east 观察期满的一起，关闭在后台落库；这时停机：等它写完再停，不因为 ctx 取消丢掉
+func TestStop_WaitsForClosingsInBackground(t *testing.T) {
+	db := openIncidentDB(t)
+	stuck := newStuckStep()
+	e := NewEngine(EngineConfig{Store: datahub.NewStore(datahub.Config{}), IncidentRepo: stuckResolve{db.AIOpsIncident, stuck}, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline}).(*engine)
+	ctx := context.Background()
+	if err := e.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().Add(-10 * time.Hour)
+	risk := subjectRisk("shop/deployment/checkout", 0.4)["shop/deployment/checkout"]
+	e.OnTransition(ctx, aiops.IncidentTransition{Kind: aiops.TransitionCreated, IncidentID: "inc-1", ClusterID: "east", SubjectKey: risk.SubjectKey, RootCause: risk.SubjectKey,
+		FromState: aiops.StateHealthy, ToState: aiops.StateWarning, Severity: "medium", At: at}, risk)
+	e.sm.RestoreEntry(&aiops.StateMachineEntry{ClusterID: "east", SubjectKey: risk.SubjectKey, CurrentState: aiops.StateRecovery, IncidentID: "inc-1", RecoveryStartedAt: at.Add(time.Hour).Unix()})
+	within(t, "west 不等 east 的关闭", 2*time.Second, func() { e.sm.CloseRecovered(e.bgCtx, "west") })
+	<-stuck.entered
+
+	stopped := make(chan error, 1)
+	go func() { stopped <- e.Stop() }()
+	select {
+	case <-stopped:
+		t.Error("还没写完就停了")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(stuck.release)
+	if err := <-stopped; err != nil {
+		t.Fatal(err)
+	}
+	if inc, err := db.AIOpsIncident.GetByID(ctx, "inc-1"); err != nil || inc.ResolvedAt == nil {
+		t.Errorf("停机前应写完关闭：%+v %v", inc, err)
+	}
+}
