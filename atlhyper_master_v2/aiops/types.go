@@ -726,9 +726,11 @@ type IncidentExpected struct {
 	Kind  string `json:"kind"`  // rollout / window（ExpectedKind*）
 	Label string `json:"label"` // 发布：工作负载名；维护时段：时段名
 	// LabelHidden 维护时段的名字只给能管通知设置的人：看的人没有权限时 Label 为空串、这里为真
-	LabelHidden bool      `json:"labelHidden"`
-	Until       time.Time `json:"until"`
-	Ref         string    `json:"-"` // 来源自己认的编号，不对外
+	LabelHidden bool `json:"labelHidden"`
+	// WindowID 维护时段的编号（页面点过去看那一条用）：发布的、看的人没有权限看名字的为 null；那一条后来可能已经删掉
+	WindowID *int64    `json:"windowId"`
+	Until    time.Time `json:"until"`
+	Ref      string    `json:"-"` // 来源自己认的编号，不对外
 	// OverdueAt 转成正常故障的时刻；null = 没转过，仍按计划内
 	OverdueAt *time.Time `json:"overdueAt"`
 }

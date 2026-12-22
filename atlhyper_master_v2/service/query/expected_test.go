@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -135,5 +136,46 @@ func TestExpected_SearchTone(t *testing.T) {
 		if h.Tone != c.tone || h.Subtitle.Params["expected"] != c.planned {
 			t.Errorf("%s：颜色 %q、计划内 %q，要 %q、%q", name, h.Tone, h.Subtitle.Params["expected"], c.tone, c.planned)
 		}
+	}
+}
+
+// 最近一次计划内的中断从库里读：一次断网带出 22 起、隔周那次不算；转成正常故障的单独数；没有计划内的为 nil
+func TestLatestExpectedRound_FromStore(t *testing.T) {
+	db := sqlitetest.Open(t)
+	repo.Init(db, sqlite.NewDialect())
+	engine := core.NewEngine(core.EngineConfig{IncidentRepo: db.AIOpsIncident, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline})
+	q := &AIOpsQuery{aiopsEngine: engine}
+	ctx := context.Background()
+	if round, err := q.GetAIOpsLatestExpectedRound(ctx, "c1", true); round != nil || err != nil {
+		t.Fatalf("没有计划内的中断：%+v %v", round, err)
+	}
+	start := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Second)
+	add := func(n int, prefix, ref string, startedAt time.Time) {
+		t.Helper()
+		until := startedAt.Add(19 * time.Minute)
+		for i := range n {
+			id, startedAt := fmt.Sprintf("%s-%d", prefix, i), startedAt.Add(time.Duration(i)*time.Second) // 一起一起地断开
+			if err := db.AIOpsIncident.CreateIncident(ctx, &database.AIOpsIncident{ID: id, ClusterID: "c1", Subject: "shop/ingress/" + id, RootCause: "shop/ingress/" + id,
+				State: "stable", Severity: "critical", Source: "detector", CloseReason: aiops.CloseReasonRecovered, StartedAt: startedAt, CreatedAt: startedAt, DurationS: 120,
+				ExpectedKind: aiops.ExpectedKindWindow, ExpectedRef: ref, ExpectedLabel: "每周重启", ExpectedUntil: &until}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	add(3, "last-week", "7", start.Add(-7*24*time.Hour))
+	add(2, "other", "9", start.Add(-time.Hour))
+	add(22, "now", "7", start)
+	if err := db.AIOpsIncident.MarkExpectedOverdue(ctx, "now-3", start.Add(19*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	round, err := q.GetAIOpsLatestExpectedRound(ctx, "c1", true)
+	if err != nil || round == nil {
+		t.Fatalf("%+v %v", round, err)
+	}
+	if round.Total != 22 || round.Overdue != 1 || round.Expected.WindowID == nil || *round.Expected.WindowID != 7 || !round.StartedAt.Equal(start) {
+		t.Errorf("最近一次带出 22 起、其中 1 起转成了正常故障：%+v", round)
+	}
+	if other, err := q.GetAIOpsLatestExpectedRound(ctx, "c2", true); other != nil || err != nil {
+		t.Errorf("别的集群没有：%+v %v", other, err)
 	}
 }

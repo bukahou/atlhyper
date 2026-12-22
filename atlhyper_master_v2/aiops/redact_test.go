@@ -175,14 +175,15 @@ func TestIncidentDetailWithoutOperators_InvestigationFailed(t *testing.T) {
 
 // 维护时段的名字隐去：页头、时间线的展示与原文；读不出来的原文整条清空；发布那一种的工作负载名照给
 func TestIncidentDetailWithoutWindowName(t *testing.T) {
+	windowID := int64(7)
 	build := func(kind string) *IncidentDetail {
-		return &IncidentDetail{Incident: Incident{ID: "inc-1", Expected: &IncidentExpected{Kind: kind, Label: "名字"}},
+		return &IncidentDetail{Incident: Incident{ID: "inc-1", Expected: &IncidentExpected{Kind: kind, Label: "名字", WindowID: &windowID}},
 			Timeline:     []*IncidentTimeline{{EventType: TimelineExpectedOverdue, Detail: `{"kind":"` + kind + `","label":"名字","reason":"window_ended"}`}, {EventType: TimelineExpectedOverdue, Detail: "名字"}},
 			TimelineView: []IncidentTimelineItem{{Kind: TimelineItemExpectedOverdue, Expected: &ExpectedOverdueDetail{Kind: kind, Label: "名字", Reason: "window_ended"}}}}
 	}
 	src := build(ExpectedKindWindow)
 	got := src.WithoutNotifySettings()
-	if x := got.Expected; x.Label != "" || !x.LabelHidden || x.Kind != ExpectedKindWindow {
+	if x := got.Expected; x.Label != "" || !x.LabelHidden || x.WindowID != nil || x.Kind != ExpectedKindWindow {
 		t.Errorf("页头：%+v", x)
 	}
 	if x := got.TimelineView[0].Expected; x.Label != "" || !x.LabelHidden || x.Reason != "window_ended" {
@@ -191,7 +192,7 @@ func TestIncidentDetailWithoutWindowName(t *testing.T) {
 	if got.Timeline[0].Detail != `{"kind":"window","label":"","reason":"window_ended","labelHidden":true}` || got.Timeline[1].Detail != "" {
 		t.Errorf("时间线原文：%q %q", got.Timeline[0].Detail, got.Timeline[1].Detail)
 	}
-	if src.Expected.Label != "名字" || src.TimelineView[0].Expected.Label != "名字" {
+	if src.Expected.Label != "名字" || src.Expected.WindowID == nil || src.TimelineView[0].Expected.Label != "名字" {
 		t.Error("不应改原对象")
 	}
 	rollout := build(ExpectedKindRollout).WithoutNotifySettings()

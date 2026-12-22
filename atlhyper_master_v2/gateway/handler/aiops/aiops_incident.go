@@ -124,12 +124,22 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	latest, err := h.svc.GetAIOpsLatestExpectedRound(r.Context(), opts.ClusterID, opts.Grouped)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "读取最近一次计划内的中断失败")
+		return
+	}
+	if !handler.CanSeeConditionSpecifics(r) {
+		latest = latest.WithoutNotifySettings()
+	}
+
 	handler.WriteJSON(w, http.StatusOK, map[string]any{
-		"message":       "获取成功",
-		"data":          withoutOperatorsUnless(r, ScaleIncidents(incidents)),
-		"total":         total,
-		"counts":        counts,
-		"expectedCount": expectedCount,
+		"message":        "获取成功",
+		"data":           withoutOperatorsUnless(r, ScaleIncidents(incidents)),
+		"total":          total,
+		"counts":         counts,
+		"expectedCount":  expectedCount,
+		"latestExpected": latest,
 	})
 }
 

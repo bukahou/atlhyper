@@ -5,14 +5,14 @@ import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import type { components } from "@/types/api.gen";
 import type { IncidentTimelineItem } from "@/types/incident-view";
 import { isPlanned } from "@/ui/incidents/format";
-import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
-import { expectedCause, expectedNotice, expectedTimelineText, incidentTones, last7dNoteText, plannedLatestText } from "./expected";
+import { expectedCause, expectedNotice, expectedTimelineText, incidentTones, last7dNoteText } from "./expected";
 
 type Expected = components["schemas"]["IncidentExpected"];
-const rollout: Expected = { kind: "rollout", label: "checkout", until: "2026-01-05T03:10:00Z", labelHidden: false, overdueAt: null };
-const maintenance: Expected = { kind: "window", label: "每周重启", until: "2026-01-05T22:20:00Z", labelHidden: false, overdueAt: null };
+const rollout: Expected = { kind: "rollout", label: "checkout", until: "2026-01-05T03:10:00Z", labelHidden: false, windowId: null, overdueAt: null };
+const maintenance: Expected = { kind: "window", label: "每周重启", until: "2026-01-05T22:20:00Z", labelHidden: false, windowId: null, overdueAt: null };
 const turned: Expected = { ...rollout, overdueAt: "2026-01-05T03:12:00Z" };
 const at = (iso: string) => iso.slice(11, 16);
+const now = new Date("2026-01-05T22:10:00Z");
 const overdueItem = (reason: components["schemas"]["ExpectedOverdueDetail"]["reason"]): Pick<IncidentTimelineItem, "kind" | "expected"> => ({ kind: "expected_overdue", expected: { kind: "rollout", label: "checkout", reason } });
 const incident = (state: string, expected: Expected | null, timelineView: Pick<IncidentTimelineItem, "kind" | "expected">[] = [], closeReason: "" | "recovered" | "stale" = "") => ({ state, expected, timelineView, closeReason, clearing: null });
 const clearing = { since: "2026-01-05T03:09:00Z", confirmAt: "2026-01-05T03:19:00Z", remainingSeconds: 600 };
@@ -35,58 +35,48 @@ describe("expectedCause", () => {
   });
 });
 
-describe("plannedLatestText（列表上方那条的最近一次）", () => {
-  const base = { state: "stable", startedAt: "03:00", activeSeconds: 30, episodes: 1, endUnknown: false, clearing: null, closeReason: "recovered" as const, expected: rollout };
-  const text = (x: object, zh = true) => plannedLatestText({ ...base, ...x }, zh ? expectedZh : expectedJa, zh ? incidentsZh : incidentsJa, (iso) => iso);
-  it("断完的写原因、什么时候、断了多久、现在怎样", () => {
-    expect(text({})).toBe("最近一次：发布 checkout，03:00 起断了 30 秒，已恢复");
-    expect(text({ state: "recovery", closeReason: "" })).toContain("已恢复");
-    expect(text({ expected: maintenance, activeSeconds: 180 })).toBe("最近一次：维护时段「每周重启」，03:00 起断了 3 分钟，已恢复");
-    expect(text({}, false)).toContain("checkout のリリース、03:00 から 30 秒");
-  });
-  it("还在断的不写断了多久；已回落、正在确认的写正在确认", () => {
-    expect(text({ state: "incident", closeReason: "" })).toBe("正在断：发布 checkout，03:00 开始");
-    expect(text({ state: "incident", closeReason: "", clearing })).toBe("最近一次：发布 checkout，03:00 起断了 30 秒，已经回落，正在确认");
-  });
-  it("失联关闭的不写时长", () => {
-    expect(text({ endUnknown: true, closeReason: "stale" })).not.toMatch(/断了|秒/);
-  });
-});
-
 describe("expectedNotice（事件页顶上那一条）", () => {
   it("还没恢复：为什么算计划内、到什么时候还没恢复就转成正常故障", () => {
-    const n = expectedNotice(incident("incident", rollout), expectedZh, at);
+    const n = expectedNotice(incident("incident", rollout), expectedZh, at, now);
     expect(n?.text).toBe("计划内的中断：正在发布 checkout。这种发布先停旧的再起新的，中间一定会断。");
     expect(n?.rule).toBe("不通知、不自动调查。到 03:10 还没恢复，就转成正常故障，照常通知和调查。");
-    expect(expectedNotice(incident("warning", maintenance), expectedZh, at)?.text).toBe("计划内的中断：现在是维护时段「每周重启」，这段时间出的问题是预期内的。");
-    expect(expectedNotice(incident("incident", rollout), expectedJa, at)?.rule).toContain("03:10");
+    expect(expectedNotice(incident("warning", maintenance), expectedZh, at, now)?.text).toBe("计划内的中断：现在是维护时段「每周重启」，这段时间出的问题是预期内的。");
+    expect(expectedNotice(incident("incident", rollout), expectedJa, at, now)?.rule).toContain("03:10");
   });
   it("已回落、正在确认：不写正在发布、不写到什么时候（截止时刻可能已过），写确认后关闭", () => {
-    const n = expectedNotice({ ...incident("incident", rollout), clearing }, expectedZh, at);
+    const n = expectedNotice({ ...incident("incident", rollout), clearing }, expectedZh, at, now);
     expect(n?.text).toBe("计划内的中断：发布 checkout 时先停旧的再起新的，中间一定会断。已经回落，正在确认。");
     expect(n?.rule).toBe("不通知、不自动调查。确认恢复后就关闭；确认之前又断、又不在计划内的，转成正常故障。");
-    expect(expectedNotice({ ...incident("incident", maintenance), clearing }, expectedZh, at)?.text).toBe("计划内的中断：出在维护时段「每周重启」里。已经回落，正在确认。");
-    expect(expectedNotice({ ...incident("incident", rollout), clearing }, expectedJa, at)?.rule).not.toContain("03:10");
-    expect(expectedNotice({ ...incident("incident", turned, [overdueItem("still_down")]), clearing }, expectedZh, at)?.text).toContain("转成正常故障");
+    expect(expectedNotice({ ...incident("incident", maintenance), clearing }, expectedZh, at, now)?.text).toBe("计划内的中断：出在维护时段「每周重启」里。已经回落，正在确认。");
+    expect(expectedNotice({ ...incident("incident", rollout), clearing }, expectedJa, at, now)?.rule).not.toContain("03:10");
+    expect(expectedNotice({ ...incident("incident", turned, [overdueItem("still_down")]), clearing }, expectedZh, at, now)?.text).toContain("转成正常故障");
+  });
+  it("维护时段里已回落、正在确认：时段还没结束时写到什么时候关闭；已经结束的写确认后关闭", () => {
+    const rule = (when: string) => expectedNotice({ ...incident("incident", maintenance), clearing }, expectedZh, at, new Date(when))?.rule;
+    expect(rule("2026-01-05T22:10:00Z")).toBe("不通知、不自动调查。确认恢复后，到时段结束（22:20）关闭。");
+    expect(rule("2026-01-05T22:20:00Z")).toBe("不通知、不自动调查。确认恢复后就关闭；确认之前又断、又不在计划内的，转成正常故障。");
+    expect(expectedNotice({ ...incident("incident", maintenance), clearing }, expectedJa, at, now)?.rule).toContain("22:20");
+    const releasing = expectedNotice({ ...incident("incident", rollout), clearing }, expectedZh, at, new Date("2026-01-05T03:00:00Z"));
+    expect(releasing?.rule).toContain("确认恢复后就关闭"); // 发布的截止时刻还没到也不写到什么时候：确认恢复就关
   });
   it("恢复了：不再写到什么时候；因失联关闭的不说已经恢复", () => {
-    const n = expectedNotice(incident("stable", rollout, [], "recovered"), expectedZh, at);
+    const n = expectedNotice(incident("stable", rollout, [], "recovered"), expectedZh, at, now);
     expect(n?.text).toBe("计划内的中断：发布 checkout 时先停旧的再起新的，中间一定会断。已经恢复。");
     expect(n?.rule).not.toContain("03:10");
-    expect(expectedNotice(incident("recovery", maintenance), expectedZh, at)?.text).toBe("计划内的中断：出在维护时段「每周重启」里。已经恢复。");
-    const lost = expectedNotice(incident("stable", rollout, [], "stale"), expectedZh, at);
+    expect(expectedNotice(incident("recovery", maintenance), expectedZh, at, now)?.text).toBe("计划内的中断：出在维护时段「每周重启」里。已经恢复。");
+    const lost = expectedNotice(incident("stable", rollout, [], "stale"), expectedZh, at, now);
     expect(lost?.text).toContain("不知道有没有恢复");
     expect(lost?.text).not.toContain("已经恢复");
   });
   it("转成过正常故障：写什么时候转的、为什么；原因读不到时不写原因", () => {
-    const text = (items: Pick<IncidentTimelineItem, "kind" | "expected">[]) => expectedNotice(incident("incident", turned, items), expectedZh, at)?.text;
+    const text = (items: Pick<IncidentTimelineItem, "kind" | "expected">[]) => expectedNotice(incident("incident", turned, items), expectedZh, at, now)?.text;
     expect(text([{ kind: "created" }, overdueItem("still_down")])).toBe("原来按计划内的中断算（发布 checkout），03:12 转成正常故障：发布完成后还没恢复。");
     expect(text([overdueItem("other_signal")])).toContain("同一个对象又出了别的问题");
     expect(text([])).toBe("原来按计划内的中断算（发布 checkout），03:12 转成正常故障。");
   });
   it("不是计划内开的、旧版主控没给：不出", () => {
-    expect(expectedNotice(incident("incident", null), expectedZh, at)).toBeNull();
-    expect(expectedNotice({ state: "incident", closeReason: "", clearing: null, timelineView: [] }, expectedZh, at)).toBeNull();
+    expect(expectedNotice(incident("incident", null), expectedZh, at, now)).toBeNull();
+    expect(expectedNotice({ state: "incident", closeReason: "", clearing: null, timelineView: [] }, expectedZh, at, now)).toBeNull();
   });
 });
 

@@ -1138,7 +1138,7 @@ paths:
   /api/v2/maintenance-windows:
     get:
       operationId: listMaintenanceWindows
-      summary: 维护时段（里面新出的问题按计划内的中断记），与填表要用的上限
+      summary: 维护时段（里面新出的问题按计划内的中断记；正在进行的在前，其次还没到的按下一次先后、停用的、已结束的），与填表要用的上限
       x-permission: notify.manage
       responses:
         '200':
@@ -4085,7 +4085,7 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data, total, counts, expectedCount]
+                required: [message, data, total, counts, expectedCount, latestExpected]
                 properties:
                   message:
                     type: string
@@ -4098,6 +4098,11 @@ paths:
                   expectedCount:
                     type: integer
                     description: 同样的筛选条件下（不看 expected 与分页）计划内的中断有几起
+                  latestExpected:
+                    description: 最近一次计划内的中断（不看筛选与分页）；没有计划内的为 null
+                    nullable: true
+                    allOf:
+                    - $ref: '#/components/schemas/ExpectedRound'
                   counts:
                     $ref: '#/components/schemas/AIOpsIncidentCounts'
         '400':
@@ -10609,7 +10614,7 @@ components:
     IncidentExpected:
       type: object
       additionalProperties: false
-      required: [kind, label, labelHidden, until, overdueAt]
+      required: [kind, label, labelHidden, windowId, until, overdueAt]
       properties:
         kind:
           type: string
@@ -10621,6 +10626,11 @@ components:
         labelHidden:
           type: boolean
           description: kind = window、看的人没有 notify.manage：时段的名字不给（label 为空串）
+        windowId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 维护时段的编号；kind = rollout、看的人没有 notify.manage 时为 null。那一条后来可能已经删掉
         until:
           type: string
           format: date-time
@@ -10630,6 +10640,45 @@ components:
           format: date-time
           nullable: true
           description: 转成正常故障的时刻；null = 没转过，仍按计划内（不通知、不自动调查、不算进统计）
+    ExpectedRound:
+      type: object
+      additionalProperties: false
+      required: [expected, startedAt, total, ongoing, clearing, recovered, lost, overdue, shortestSeconds, longestSeconds]
+      description: 一次计划内的中断合起来说：维护时段的同一次，或同一次发布，带出了几起、现在各怎样
+      properties:
+        expected:
+          $ref: '#/components/schemas/IncidentExpected'
+        startedAt:
+          type: string
+          format: date-time
+          description: 其中最早那一起开始的时刻
+        total:
+          type: integer
+          description: 一共带出几起 = ongoing + clearing + recovered + lost + overdue
+        ongoing:
+          type: integer
+          description: 还断着
+        clearing:
+          type: integer
+          description: 已经回落，正在确认
+        recovered:
+          type: integer
+        lost:
+          type: integer
+          description: 失联关闭，不知道有没有恢复
+        overdue:
+          type: integer
+          description: 转成了正常故障，不再按计划内算（不在 counts.expected 里）
+        shortestSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: 已经断完（含正在确认）的里最短的断了多久；一起都没断完为 null
+        longestSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: 已经断完（含正在确认）的里最长的断了多久；一起都没断完为 null
     ExpectedOverdueDetail:
       type: object
       additionalProperties: false

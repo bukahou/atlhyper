@@ -500,7 +500,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 维护时段（里面新出的问题按计划内的中断记），与填表要用的上限 */
+        /** 维护时段（里面新出的问题按计划内的中断记；正在进行的在前，其次还没到的按下一次先后、停用的、已结束的），与填表要用的上限 */
         get: operations["listMaintenanceWindows"];
         put?: never;
         /** 新建维护时段（审计） */
@@ -4713,6 +4713,11 @@ export interface components {
             /** @description kind = window、看的人没有 notify.manage：时段的名字不给（label 为空串） */
             labelHidden: boolean;
             /**
+             * Format: int64
+             * @description 维护时段的编号；kind = rollout、看的人没有 notify.manage 时为 null。那一条后来可能已经删掉
+             */
+            windowId: number | null;
+            /**
              * Format: date-time
              * @description 到这一刻还没恢复就转成正常故障
              */
@@ -4722,6 +4727,36 @@ export interface components {
              * @description 转成正常故障的时刻；null = 没转过，仍按计划内（不通知、不自动调查、不算进统计）
              */
             overdueAt: string | null;
+        };
+        /** @description 一次计划内的中断合起来说：维护时段的同一次，或同一次发布，带出了几起、现在各怎样 */
+        ExpectedRound: {
+            expected: components["schemas"]["IncidentExpected"];
+            /**
+             * Format: date-time
+             * @description 其中最早那一起开始的时刻
+             */
+            startedAt: string;
+            /** @description 一共带出几起 = ongoing + clearing + recovered + lost + overdue */
+            total: number;
+            /** @description 还断着 */
+            ongoing: number;
+            /** @description 已经回落，正在确认 */
+            clearing: number;
+            recovered: number;
+            /** @description 失联关闭，不知道有没有恢复 */
+            lost: number;
+            /** @description 转成了正常故障，不再按计划内算（不在 counts.expected 里） */
+            overdue: number;
+            /**
+             * Format: int64
+             * @description 已经断完（含正在确认）的里最短的断了多久；一起都没断完为 null
+             */
+            shortestSeconds: number | null;
+            /**
+             * Format: int64
+             * @description 已经断完（含正在确认）的里最长的断了多久；一起都没断完为 null
+             */
+            longestSeconds: number | null;
         };
         ExpectedOverdueDetail: {
             /** @enum {string} */
@@ -16904,6 +16939,8 @@ export interface operations {
                         total: number;
                         /** @description 同样的筛选条件下（不看 expected 与分页）计划内的中断有几起 */
                         expectedCount: number;
+                        /** @description 最近一次计划内的中断（不看筛选与分页）；没有计划内的为 null */
+                        latestExpected: components["schemas"]["ExpectedRound"] | null;
                         counts: components["schemas"]["AIOpsIncidentCounts"];
                     };
                 };

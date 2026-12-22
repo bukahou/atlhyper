@@ -90,7 +90,7 @@ export default function IncidentDetailPage() {
             <span className="mono">{x.subjectName}</span>
             <Pill tone={tone.severity} pulse={tone.hot}>{s.severity[x.severity] ?? x.severity}</Pill>
             <Tag tone={tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s)}</Tag>
-            {isPlanned(x) && <Tag>{t.ui.expected.tag}</Tag>}
+            {isPlanned(x) && <Tag tone="acc">{t.ui.expected.tag}</Tag>}
           </span>
         }
         desc={

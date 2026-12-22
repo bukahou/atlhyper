@@ -23,6 +23,7 @@ type stubIncidentQuery struct {
 	detail    *aiops.IncidentDetail
 	detailErr error
 	target    *model.ConditionTargetView
+	round     *aiops.ExpectedRound
 }
 
 func (s *stubIncidentQuery) GetIncidentConditionTarget(context.Context, *aiops.Incident) *model.ConditionTargetView {
@@ -35,6 +36,10 @@ func (s *stubIncidentQuery) GetAIOpsIncidents(context.Context, aiops.IncidentQue
 
 func (s *stubIncidentQuery) GetAIOpsIncidentCounts(context.Context, string, bool) (*aiops.IncidentCounts, error) {
 	return &aiops.IncidentCounts{}, nil
+}
+
+func (s *stubIncidentQuery) GetAIOpsLatestExpectedRound(context.Context, string, bool) (*aiops.ExpectedRound, error) {
+	return s.round, nil
 }
 
 func (s *stubIncidentQuery) GetAIOpsIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {

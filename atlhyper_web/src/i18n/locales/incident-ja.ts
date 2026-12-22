@@ -32,6 +32,8 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   observation: "回復観察期間は {hours} 時間：{closeAt} まで問題が再発しなければクローズします",
   observationNoTime: "回復観察期間は {hours} 時間：その間に問題が再発しなければクローズします",
   observationNone: "回復を確認済み。次回のチェックでクローズします",
+  observationWindow: "回復を確認済み。時間帯の終了（{closeAt}）でクローズします",
+  recurRuleWindow: "回復後、時間帯の終了でクローズし、別途の観察はしません。その後に再び問題が起きると、新しいインシデントを別に起こします",
   recurRule: {
     reopen: "回復後 {within}以上安定してから再び問題が起きると、新しいインシデントを別に起こします。{within}未満ならこのインシデントの再発として扱います",
     expected: "回復を確認したらクローズし、別途の観察はしません。その後に再び問題が起きると、新しいインシデントを別に起こします",

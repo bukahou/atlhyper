@@ -106,18 +106,25 @@ func (d *IncidentDetail) ForViewer(userID int64) *IncidentDetail {
 const ConditionSpecificsPermission = "notify.manage"
 
 // WithoutNotifySettings 去掉自定条件名字与阈值、维护时段名字的副本（不改原对象）：
-// 条件开的事件清空条件名、标上 ConditionHidden；维护时段里的清空时段名、标上 LabelHidden（发布的是工作负载名，照给）
+// 条件开的事件清空条件名、标上 ConditionHidden；维护时段里的清空时段名与编号、标上 LabelHidden（发布的是工作负载名，照给）
 func (inc *Incident) WithoutNotifySettings() *Incident {
 	cp := *inc
 	if inc.Source == database.IncidentSourceCondition {
 		cp.ConditionName, cp.ConditionHidden = "", true
 	}
-	if x := inc.Expected; x != nil && x.Kind == ExpectedKindWindow {
-		hidden := *x
-		hidden.Label, hidden.LabelHidden = "", true
-		cp.Expected = &hidden
+	if inc.Expected != nil {
+		x := inc.Expected.withoutWindowName()
+		cp.Expected = &x
 	}
 	return &cp
+}
+
+// withoutWindowName 去掉维护时段的名字与编号；发布的原样
+func (x IncidentExpected) withoutWindowName() IncidentExpected {
+	if x.Kind == ExpectedKindWindow {
+		x.Label, x.LabelHidden, x.WindowID = "", true, nil
+	}
+	return x
 }
 
 // withoutWindowName 转成正常故障那一条去掉维护时段的名字；发布的原样
