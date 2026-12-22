@@ -14618,7 +14618,7 @@ components:
       type: object
       additionalProperties: false
       description: 看的这段时间对应哪一回、在它之前还出现过几回
-      required: [current, previous, earlier, earlierAtLeast]
+      required: [current, previous, earlier, earlierAtLeast, seenBefore]
       properties:
         current:
           nullable: true
@@ -14636,6 +14636,9 @@ components:
         earlierAtLeast:
           type: boolean
           description: 只读了最近几回，实际可能更多
+        seenBefore:
+          type: boolean
+          description: 第一次出现（group.firstSeen）比记下来的最早一回还早：更早的那些没有单独记成一回，不能说成「第一次」「只有这几回」
     ErrorSampleCommon:
       type: object
       additionalProperties: false

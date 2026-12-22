@@ -6896,6 +6896,8 @@ export interface components {
             earlier: number;
             /** @description 只读了最近几回，实际可能更多 */
             earlierAtLeast: boolean;
+            /** @description 第一次出现（group.firstSeen）比记下来的最早一回还早：更早的那些没有单独记成一回，不能说成「第一次」「只有这几回」 */
+            seenBefore: boolean;
         };
         /** @description 几条样例有什么相同（相同的只说一次）；没有样例、没有 traces.read 时都为假 */
         ErrorSampleCommon: {

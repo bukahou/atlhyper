@@ -133,12 +133,18 @@ describe("侧卡", () => {
     const cur = ep("2026-12-22T02:44:00Z", "", 418);
     const prev = ep("2026-12-20T10:25:00Z", "2026-12-20T11:52:00Z", 930);
     const text = (r: ErrorGroupDetail["recurrence"]) => recurrenceText(r, "2026-11-18T00:00:00Z", x.now, now);
-    expect(text({ current: null, previous: null, earlier: 0, earlierAtLeast: false })).toBe("刚出现，还没记下来（一两分钟后再看）");
-    expect(text({ current: cur, previous: null, earlier: 0, earlierAtLeast: false })).toMatch(/^这是第一次出现：12-22 \d\d:44 起$/);
-    expect(text({ current: prev, previous: null, earlier: 0, earlierAtLeast: false })).toBe(`只出现过这一回：${episodeRange(prev, x.now, now)}，930 次`);
-    expect(text({ current: cur, previous: prev, earlier: 1, earlierAtLeast: false })).toBe(`出现过 1 回：${episodeRange(prev, x.now, now)}，930 次`);
-    expect(text({ current: cur, previous: prev, earlier: 6, earlierAtLeast: false })).toMatch(/^出现过 6 回，第一次在 11-18/);
-    expect(text({ current: cur, previous: prev, earlier: 9, earlierAtLeast: true })).toMatch(/^出现过至少 9 回/);
+    expect(text({ current: null, previous: null, earlier: 0, earlierAtLeast: false, seenBefore: false })).toBe("刚出现，还没记下来（一两分钟后再看）");
+    expect(text({ current: cur, previous: null, earlier: 0, earlierAtLeast: false, seenBefore: false })).toMatch(/^这是第一次出现：12-22 \d\d:44 起$/);
+    expect(text({ current: prev, previous: null, earlier: 0, earlierAtLeast: false, seenBefore: false })).toBe(`只出现过这一回：${episodeRange(prev, x.now, now)}，930 次`);
+    expect(text({ current: cur, previous: prev, earlier: 1, earlierAtLeast: false, seenBefore: false })).toBe(`出现过 1 回：${episodeRange(prev, x.now, now)}，930 次`);
+    expect(text({ current: cur, previous: prev, earlier: 6, earlierAtLeast: false, seenBefore: false })).toMatch(/^出现过 6 回，第一次在 11-18/);
+    expect(text({ current: cur, previous: prev, earlier: 9, earlierAtLeast: true, seenBefore: false })).toMatch(/^出现过至少 9 回/);
+    // 早就见过、只是更早的没有单独记成一回：不说第一次、不说只有这几回
+    const seen = { seenBefore: true, earlierAtLeast: false };
+    expect(text({ ...seen, current: cur, previous: null, earlier: 0 })).toMatch(/^11-18 \d\d:00 起就有，不是第一次；这一回从 12-22 \d\d:44 开始$/);
+    expect(text({ ...seen, current: prev, previous: null, earlier: 0 })).toMatch(/^11-18 \d\d:00 起就有，不是第一次；最近记下的一回：12-20 .*，930 次$/);
+    expect(text({ ...seen, current: cur, previous: prev, earlier: 1 })).toMatch(/^出现过至少 1 回，第一次在 11-18/);
+    expect(text({ ...seen, current: null, previous: null, earlier: 0 })).toMatch(/^11-18 \d\d:00 起就有，不是第一次/);
     expect(episodeRange(cur, x.now, now)).toMatch(/起，还在出现$/);
   });
   it("没有权限时：事件只说有这一起、不写查到哪一步，样例那一句空着", () => {
