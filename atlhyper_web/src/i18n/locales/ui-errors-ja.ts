@@ -8,6 +8,7 @@ export const errorsJa: typeof errorsZh = {
   title: "エラー",
   desc: "同じ種類のエラーを 1 行にまとめます。新しく現れたものか以前からあるものか、いつ始まったか、どれだけのリクエストに影響したかを確認できます。",
   all: "すべて",
+  classLabel: "どちらの問題",
   service: "サービス",
   allServices: "すべてのサービス",
   /** 「服务」下拉的一项：名字唯一时 */

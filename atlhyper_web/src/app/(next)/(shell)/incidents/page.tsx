@@ -18,7 +18,8 @@ import { InsightLine } from "@/ui/insight/InsightLine";
 import { StackedBars } from "@/ui/charts/StackedBars";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { Chip, Dot } from "@/ui/primitives/basic";
+import { FilterBar } from "@/ui/primitives/FilterBar";
+import { Dot } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
@@ -30,6 +31,8 @@ import { PlannedIncidents } from "./_parts/PlannedIncidents";
 
 const FILTERS: IncidentFilter[] = ["all", "active", "resolved", "unowned", "postmortem"];
 const PAGE = 50;
+/** 「计划内」与几种状态并排选，另走一个查询 */
+const PLANNED = "planned";
 
 export default function IncidentsPage() {
   const { t } = useI18n();
@@ -66,25 +69,7 @@ export default function IncidentsPage() {
   const legendCritical = fill(s.daily.critical, { sev });
   return (
     <main className="content">
-      <PageHeader
-        className="c12"
-        title={s.title}
-        desc={s.desc}
-        actions={
-          <span className="row wrap">
-            {FILTERS.map((f) => (
-              <Chip key={f} on={!onlyPlanned && filter === f} onClick={() => pick(f)}>
-                {label[f]} {count[f] !== undefined && <b>{count[f]}</b>}
-              </Chip>
-            ))}
-            {(planned > 0 || onlyPlanned) && (
-              <Chip on={onlyPlanned} onClick={() => showPlanned(true)}>
-                {t.ui.expected.tag} <b>{planned}</b>
-              </Chip>
-            )}
-          </span>
-        }
-      />
+      <PageHeader className="c12" title={s.title} desc={s.desc} />
       <InsightLine query={insight} />
       <IncidentStats data={d} failed={overview.isError} />
       <section className="card cc c8">
@@ -132,6 +117,17 @@ export default function IncidentsPage() {
           }
         </QueryBlock>
       </Card>
+      <FilterBar
+        groups={[
+          {
+            key: "state",
+            label: t.ui.states.statusLabel,
+            value: onlyPlanned ? PLANNED : filter,
+            options: [...FILTERS.map((f) => ({ value: f, label: label[f], count: count[f] })), ...(planned > 0 || onlyPlanned ? [{ value: PLANNED, label: t.ui.expected.tag, count: planned }] : [])],
+            onChange: (v) => (v === PLANNED ? showPlanned(true) : pick(v as IncidentFilter)),
+          },
+        ]}
+      />
       <Card title={onlyPlanned ? t.ui.expected.list.title : s.table.title} aside={<span>{onlyPlanned ? t.ui.expected.list.sorted : s.table.hint}</span>} className="c12">
         {planned > 0 && <PlannedIncidents clusterId={clusterId} count={planned} page={PAGE} showing={onlyPlanned} onToggle={() => showPlanned(!onlyPlanned)} />}
         <QueryBlock query={list} requireCluster isEmpty={() => shown.length === 0} empty={onlyPlanned ? t.ui.expected.list.empty : s.table.empty}>

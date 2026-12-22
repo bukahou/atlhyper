@@ -88,6 +88,9 @@ export const uiZh = {
     names: { 0: "成员", 1: "查看者", 2: "运维", 3: "管理员" },
   },
   states: {
+    filter: "筛选",
+    statusLabel: "状态",
+    filterChip: "{label}：{value}",
     moreRows: "另外 {n} 个",
     fewerRows: "收起",
     loading: "加载中",
@@ -881,6 +884,7 @@ export const uiZh = {
     title: "记录",
     aside: "登录、读敏感数据、每一次操作都会记下来。不能改、不能删。点一行看详情",
     asideRetention: "登录、读敏感数据、每一次操作都会记下来。不能改、不能删，保留 {days} 天后自动清理。点一行看详情",
+    filterLabel: "看哪些",
     filters: { all: "全部", failed: "只看失败", operation: "只看操作", read: "只看读取" },
     ranges: { day: "最近 24 小时", week: "最近 7 天", month: "最近 30 天", all: "全部时间" },
     colTime: "时间",

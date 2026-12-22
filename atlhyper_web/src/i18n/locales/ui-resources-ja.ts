@@ -351,6 +351,7 @@ export const resourcesJa: typeof resourcesZh = {
     namespace: "名前空間",
     allKinds: "すべての種類",
     kind: "種類",
+    origin: "変更元",
     allOrigins: "すべての変更元",
     entity: "対象：{entity}",
     clearEntity: "すべての対象を表示",

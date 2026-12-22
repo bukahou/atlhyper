@@ -47,9 +47,11 @@ interface BtnProps {
   disabled?: boolean;
   type?: "button" | "submit";
   title?: string;
+  /** 点了展开一块内容的按钮：现在是不是展开的 */
+  expanded?: boolean;
 }
 
-export function Btn({ children, variant = "", small, icon, href, onClick, disabled, type = "button", title }: BtnProps) {
+export function Btn({ children, variant = "", small, icon, href, onClick, disabled, type = "button", title, expanded }: BtnProps) {
   const cls = `btn${variant ? ` ${variant}` : ""}${small ? " sm" : ""}`;
   const inner = (
     <>
@@ -59,7 +61,7 @@ export function Btn({ children, variant = "", small, icon, href, onClick, disabl
   );
   if (href) return <UiLink href={href} className={cls} title={title} onClick={onClick}>{inner}</UiLink>;
   return (
-    <button type={type} className={cls} onClick={onClick} disabled={disabled} title={title}>
+    <button type={type} className={cls} onClick={onClick} disabled={disabled} title={title} aria-expanded={expanded}>
       {inner}
     </button>
   );

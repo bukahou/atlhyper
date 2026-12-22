@@ -25,7 +25,7 @@ export const servicesJa: typeof servicesZh = {
     also: "同じ Pod のほかの Service：{names}",
   },
   env: {
-    all: "すべての環境",
+    any: "すべて",
     unlabeled: "環境未設定",
     switchLabel: "環境",
     both: "{namespace} · {env}",

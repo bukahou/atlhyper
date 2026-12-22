@@ -20,7 +20,8 @@ import { grouped } from "@/ui/format/number";
 import { uiRangeParams } from "@/ui/hooks/useUiRange";
 import { usePageRange } from "@/ui/hooks/usePageRange";
 import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";
-import { Btn, Chip } from "@/ui/primitives/basic";
+import { FilterBar, useEnvFilter } from "@/ui/primitives/FilterBar";
+import { Btn } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { PageHeader, Stat } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -49,8 +50,7 @@ export default function ErrorsPage() {
     errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service, namespace } : {}), ...(cls ? { class: cls } : {}), ...(env !== null ? { env } : {}) }),
   );
   const options = list.data?.services ?? [];
-  const envFacets = list.data?.environments ?? [];
-  const se = t.ui.services.env;
+  const envFilter = useEnvFilter(list.data?.environments ?? [], env, setEnv);
   // 结论与下面的四个数、列表同一个范围：同样按服务（及命名空间）、类别、环境筛（状态标签不筛，四个数也不随它变）
   const insight = useQuery(
     insightQuery("errors", clusterId, "", true, uiRangeParams(range), {
@@ -64,59 +64,43 @@ export default function ErrorsPage() {
 
   return (
     <main className="content">
-      <PageHeader
-        className="c12"
-        title={s.title}
-        desc={s.desc}
-        actions={
-          <div className="row wrap">
-            <Chip on={state === ""} onClick={() => setState("")}>
-              {s.all} <b>{list.data?.summary.kinds ?? "—"}</b>
-            </Chip>
-            {ERROR_STATES.map((st) => (
-              <Chip key={st} on={state === st} onClick={() => setState(state === st ? "" : st)}>
-                {s.states[st]} <b>{byState ? byState[st] : "—"}</b>
-              </Chip>
-            ))}
-            {ERROR_CLASSES.map((c) => (
-              <Chip key={c} on={cls === c} onClick={() => setCls(cls === c ? "" : c)}>
-                {s.classes[c]} <b>{byClass ? byClass[c].kinds : "—"}</b>
-              </Chip>
-            ))}
-            {envFacets.length > 1 && (
-              <span className="row wrap" role="group" aria-label={se.switchLabel}>
-                <Chip on={env === null} onClick={() => setEnv(null)}>
-                  {se.all}
-                </Chip>
-                {envFacets.map((f) => (
-                  <Chip key={`env:${f.name}`} on={env === f.name} onClick={() => setEnv(env === f.name ? null : f.name)}>
-                    {f.name || se.unlabeled} <b>{f.count}</b>
-                  </Chip>
-                ))}
-              </span>
-            )}
-            {/* 选项、选中哪一项、同名的要不要带命名空间都由后端给；按下标取那一项跳转 */}
-            <select
-              className="input sel"
-              value={String(options.findIndex((x) => x.selected))}
-              onChange={(e) => {
-                const o = options[Number(e.target.value)];
-                router.push(paths.errors(o?.name, { ...keepRange, namespace: o && !o.anyNamespace ? o.namespace : undefined }));
-              }}
-              aria-label={s.service}
-            >
-              <option value="-1">{s.allServices}</option>
-              {options.map((x, i) => (
-                <option key={`${i}`} value={String(i)}>
-                  {fill(x.distinguishBy === "namespace" && !x.anyNamespace ? s.serviceOptionNs : s.serviceOption, { name: x.name, namespace: x.namespace, count: x.count })}
-                </option>
-              ))}
-            </select>
-          </div>
-        }
-      />
+      <PageHeader className="c12" title={s.title} desc={s.desc} />
       {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.errors(service || undefined, { namespace })} />}
       <InsightLine query={insight} />
+      <FilterBar
+        groups={[
+          {
+            key: "state",
+            label: t.ui.states.statusLabel,
+            value: state,
+            options: [{ value: "", label: s.all, count: list.data?.summary.kinds ?? "—" }, ...ERROR_STATES.map((st) => ({ value: st, label: s.states[st], count: byState ? byState[st] : "—" }))],
+            onChange: (v) => setState(v as ErrorGroupState | ""),
+          },
+          {
+            key: "class",
+            label: s.classLabel,
+            value: cls,
+            options: [{ value: "", label: s.all }, ...ERROR_CLASSES.map((c) => ({ value: c, label: s.classes[c], count: byClass ? byClass[c].kinds : "—" }))],
+            onChange: (v) => setCls(v as ErrorGroupClass | ""),
+          },
+          envFilter,
+          {
+            // 选项、选中哪一项、同名的要不要带命名空间都由后端给；按下标取那一项跳转
+            key: "service",
+            label: s.service,
+            value: String(options.findIndex((x) => x.selected)),
+            options: [
+              { value: "-1", label: s.allServices },
+              ...options.map((x, i) => ({ value: String(i), label: fill(x.distinguishBy === "namespace" && !x.anyNamespace ? s.serviceOptionNs : s.serviceOption, { name: x.name, namespace: x.namespace, count: x.count }) })),
+            ],
+            onChange: (v) => {
+              const o = options[Number(v)];
+              router.push(paths.errors(o?.name, { ...keepRange, namespace: o && !o.anyNamespace ? o.namespace : undefined }));
+            },
+            as: "select",
+          },
+        ]}
+      />
       <QueryBlock signal="traces" query={list} requireCluster>
         {(l) => <ErrorsBody list={l} filtered={state !== "" || cls !== ""} keepRange={keepRange} onShowClient={cls === "client" ? undefined : () => setCls("client")} />}
       </QueryBlock>

@@ -13,7 +13,7 @@ import { serviceRowsQuery } from "@/queries/services";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
 import { windowText } from "@/ui/format/time";
-import { Chip } from "@/ui/primitives/basic";
+import { FilterBar, useEnvFilter } from "@/ui/primitives/FilterBar";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
@@ -34,40 +34,29 @@ export default function ServicesPage() {
   // null = 全部环境；空串 = 未标环境
   const [env, setEnv] = useState<string | null>(null);
   const total = query.data?.items.length ?? 0;
-  const envFacets = query.data?.facets.environments ?? [];
+  const envFilter = useEnvFilter(query.data?.facets.environments ?? [], env, setEnv);
   return (
     <main className="content">
       <PageHeader
         className="c12"
         title={s.title}
         desc={query.data ? fill(s.desc, { count: total }) : ""}
-        actions={
-          <span className="row wrap">
-            <Chip on={ns === ""} onClick={() => setNs("")}>
-              {s.all} <b>{total}</b>
-            </Chip>
-            {(query.data?.facets.namespaces ?? []).map((f) => (
-              <Chip key={f.name} on={ns === f.name} onClick={() => setNs(f.name)}>
-                {f.name} <b>{f.count}</b>
-              </Chip>
-            ))}
-            {envFacets.length > 1 && (
-              <span className="row wrap" role="group" aria-label={s.env.switchLabel}>
-                <Chip on={env === null} onClick={() => setEnv(null)}>
-                  {s.env.all}
-                </Chip>
-                {envFacets.map((f) => (
-                  <Chip key={`env:${f.name}`} on={env === f.name} onClick={() => setEnv(f.name)}>
-                    {f.name || s.env.unlabeled} <b>{f.count}</b>
-                  </Chip>
-                ))}
-              </span>
-            )}
-            <ServicesViewSwitch current="list" />
-          </span>
-        }
+        actions={<ServicesViewSwitch current="list" />}
       />
       <InsightLine query={insight} />
+      <FilterBar
+        groups={[
+          {
+            key: "namespace",
+            label: s.cols.namespace,
+            value: ns,
+            options: [{ value: "", label: s.all, count: total }, ...(query.data?.facets.namespaces ?? []).map((f) => ({ value: f.name, label: f.name, count: f.count }))],
+            onChange: setNs,
+            as: "select",
+          },
+          envFilter,
+        ]}
+      />
       <Card
         title={s.tableTitle}
         aside={<span>{s.sortHint}{query.data ? ` · ${fill(s.seriesStep, { step: windowText(query.data.seriesStepSeconds, t.ui.time.span) })}` : ""}</span>}

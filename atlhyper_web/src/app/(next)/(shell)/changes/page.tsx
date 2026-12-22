@@ -18,6 +18,7 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { uiRangeWindow, useUiRange } from "@/ui/hooks/useUiRange";
+import { FilterBar } from "@/ui/primitives/FilterBar";
 import { Btn, Chip } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { ChangeRow } from "@/ui/resources/ChangeRow";
@@ -100,38 +101,19 @@ function ChangesBody({
                 {fill(s.entity, { entity })} ×
               </Chip>
             )}
-            <select className="input sel" value={namespace} onChange={(e) => setNamespace(e.target.value)} aria-label={s.namespace}>
-              <option value="">{s.allNamespaces}</option>
-              {(namespaces.data?.items ?? []).map((n) => (
-                <option key={n.name} value={n.name}>
-                  {n.name}
-                </option>
-              ))}
-            </select>
-            <select className="input sel" value={kind} onChange={(e) => setKind(e.target.value as ChangeKind | "")} aria-label={s.kind}>
-              <option value="">{s.allKinds}</option>
-              {(filters?.kinds ?? []).map((k) => (
-                <option key={k} value={k}>
-                  {s.kinds[k] ?? k}
-                </option>
-              ))}
-            </select>
             <Btn small onClick={() => setPinnedAt(Date.now())}>
               {s.refresh}
             </Btn>
           </div>
         }
       />
-      <div className="c12 row wrap">
-        <Chip on={origin === ""} onClick={() => setOrigin("")}>
-          {s.allOrigins}
-        </Chip>
-        {(filters?.origins ?? []).map((o) => (
-          <Chip key={o} on={origin === o} onClick={() => setOrigin(origin === o ? "" : o)}>
-            {c.origin[o] ?? o}
-          </Chip>
-        ))}
-      </div>
+      <FilterBar
+        groups={[
+          { key: "namespace", label: s.namespace, value: namespace, options: [{ value: "", label: s.allNamespaces }, ...(namespaces.data?.items ?? []).map((n) => ({ value: n.name, label: n.name }))], onChange: setNamespace, as: "select" },
+          { key: "kind", label: s.kind, value: kind, options: [{ value: "", label: s.allKinds }, ...(filters?.kinds ?? []).map((k) => ({ value: k, label: s.kinds[k] ?? k }))], onChange: (v) => setKind(v as ChangeKind | ""), as: "select" },
+          { key: "origin", label: s.origin, value: origin, options: [{ value: "", label: s.allOrigins }, ...(filters?.origins ?? []).map((o) => ({ value: o, label: c.origin[o] ?? o }))], onChange: (v) => setOrigin(v as ChangeOrigin | "") },
+        ]}
+      />
       <Card
         title={first ? fill(s.total, { n: first.total }) : s.title}
         aside={<span>{fill(spanText, { from: shortDateTime(span[0], now), to: shortDateTime(span[1], now) })}</span>}

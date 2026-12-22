@@ -362,6 +362,7 @@ export const resourcesZh = {
     namespace: "命名空间",
     allKinds: "全部种类",
     kind: "种类",
+    origin: "来源",
     allOrigins: "全部来源",
     entity: "只看：{entity}",
     clearEntity: "看全部对象",

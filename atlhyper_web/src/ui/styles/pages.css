@@ -755,6 +755,7 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 
 /* ---------- 筛选：每组前写它管什么，组间有分隔；窄屏收成一行 ---------- */
 .fbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;min-width:0} .fbar > .filterbox{margin-right:18px}
+.fbar.in-card{padding:0 16px 12px}
 .fbar-top{display:none}
 /* 分隔线画在每组左边，每一行最左那条连同它的留白裁掉 */
 .fbar-groups{display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;margin-left:-19px;clip-path:inset(-4px -4px -4px 17px)}

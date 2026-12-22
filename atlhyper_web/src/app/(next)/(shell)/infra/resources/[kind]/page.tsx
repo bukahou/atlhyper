@@ -13,7 +13,8 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { resourceCountsQuery } from "@/queries/infra";
 import { namespaceListQuery } from "@/queries/cluster-lists";
 import { InfraTabs } from "@/ui/infra/InfraTabs";
-import { Chip, UiLink } from "@/ui/primitives/basic";
+import { FilterBar } from "@/ui/primitives/FilterBar";
+import { UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import type { KindFilter } from "@/ui/resources/KindTable";
@@ -22,6 +23,7 @@ import { PodList, ServiceList } from "@/ui/resources/lists/pods-services";
 import { IngressList, NamespaceList, NetworkPolicyList, PVCList, PVList, ServiceAccountList } from "@/ui/resources/lists/network-storage";
 import { ConfigMapList, EventList, LimitRangeList, ResourceQuotaList, SecretList } from "@/ui/resources/lists/config-policy";
 import { GatewayList, HPAList, HTTPRouteList } from "@/ui/resources/lists/scaling-routing";
+import { useSelectedInView } from "@/ui/hooks/useSelectedInView";
 import { useRangeInUse } from "@/ui/shell/range-use";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
@@ -77,11 +79,12 @@ export default function ResourcesPage() {
   // 这一类没有正常与否之分（后端给 null）时不能按「不正常的」筛
   const judged = current?.abnormal != null;
   const List = LISTS[kind];
+  const strip = useSelectedInView<HTMLElement>(`${kind}/${counts.data?.sections.length ?? 0}`);
   return (
     <main className="content">
       <InfraTabs on={group ?? "workloads"} />
       <PageHeader className="c12" title={name} desc={s.hints[kind] ?? ""} />
-      <section className="card c3 kinds" aria-label={s.title}>
+      <section ref={strip} className="card c3 kinds" aria-label={s.title}>
         {(counts.data?.sections ?? []).map((sec) => (
           <div key={sec.key} style={{ display: "contents" }}>
             <h3>{s.sections[sec.key] ?? sec.key}</h3>
@@ -95,27 +98,34 @@ export default function ResourcesPage() {
         ))}
       </section>
       <div className="col c9">
-        <div className="row wrap">
+        <FilterBar
+          className=""
+          groups={[
+            namespaced && {
+              key: "namespace",
+              label: s.namespaceFilter,
+              value: namespace,
+              options: [{ value: "", label: s.allNamespaces }, ...(namespaces.data?.items ?? []).map((n) => ({ value: n.name, label: n.name }))],
+              onChange: setNamespace,
+              as: "select" as const,
+            },
+            {
+              key: "state",
+              label: t.ui.states.statusLabel,
+              value: abnormal && judged ? "abnormal" : "",
+              options: [
+                { value: "", label: s.all },
+                { value: "abnormal", label: kind === "event" ? s.warningsOnly : s.abnormal, count: judged ? (current?.abnormal ?? undefined) : undefined, disabled: current !== undefined && !judged, title: current !== undefined && !judged ? s.abnormalNone : undefined },
+              ],
+              onChange: (v) => setAbnormal(v !== ""),
+            },
+          ]}
+        >
           <label className="ask-box filterbox">
             <Icon name="search" />
             <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder={s.filter} autoComplete="off" aria-label={s.filter} />
           </label>
-          {namespaced && (
-            <select className="input sel" value={namespace} onChange={(e) => setNamespace(e.target.value)} aria-label={s.namespaceFilter}>
-              <option value="">{s.allNamespaces}</option>
-              {(namespaces.data?.items ?? []).map((n) => (
-                <option key={n.name} value={n.name}>
-                  {n.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <Chip on={!abnormal} onClick={() => setAbnormal(false)}>{s.all}</Chip>
-          <Chip on={abnormal && judged} onClick={() => setAbnormal(true)} disabled={current !== undefined && !judged} title={current !== undefined && !judged ? s.abnormalNone : undefined}>
-            {kind === "event" ? s.warningsOnly : s.abnormal}
-            {judged && <b>{current?.abnormal}</b>}
-          </Chip>
-        </div>
+        </FilterBar>
         {List ? (
           <List clusterId={clusterId} filter={{ text, abnormal: abnormal && judged, namespace: namespaced ? namespace : "" }} />
         ) : (

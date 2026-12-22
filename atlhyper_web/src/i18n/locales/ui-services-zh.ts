@@ -30,7 +30,7 @@ export const servicesZh = {
   },
   // 环境（deployment.environment.name）：取值原样显示；没报环境的写「未标环境」
   env: {
-    all: "全部环境",
+    any: "全部",
     unlabeled: "未标环境",
     switchLabel: "环境",
     // 同名的服务靠命名空间与环境都分不开时（后端给 both）两样一起标
