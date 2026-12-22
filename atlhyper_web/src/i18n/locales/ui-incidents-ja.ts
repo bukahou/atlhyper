@@ -221,6 +221,25 @@ export const incidentsJa: typeof incidentsZh = {
       "service.error_rate": "{service} のエラー率が普段の範囲に戻る（≤ {v}、普段は約 {base}）",
     },
     minSamples: "判定期間のリクエストが {n} 件未満なら「データ不足」とし、元に戻さない",
+    unmet: {
+      lead: "達成と判定できなかった条件：{list}。",
+      sep: "、",
+      notMet: {
+        "workload.available": "利用可能なレプリカは期待値の {v} のみ",
+        "workload.restarts": "その間に {v} 個のコンテナが強制終了",
+        "workload.oom_kills": "その間に {v} 個のコンテナがメモリ上限超過で強制終了",
+        "service.p99_ms": "{service} の P99 レイテンシ {v} ミリ秒（≤ {limit} ミリ秒が必要）",
+        "service.error_rate": "{service} のエラー率 {v}（≤ {limit} が必要）",
+      },
+      name: {
+        "workload.available": "利用可能なレプリカ",
+        "workload.restarts": "コンテナの終了記録",
+        "workload.oom_kills": "メモリ上限超過の記録",
+        "service.p99_ms": "{service} の P99 レイテンシ",
+        "service.error_rate": "{service} のエラー率",
+      },
+      unjudged: { no_data: "{name}を取得できず", partial: "{name}の一部しか見えず", too_few: "{name}は判定不可（リクエストが {n} 件のみ）" },
+    },
     criteriaNote: {
       baseline_cold: "このサービスにはまだ普段の値がないため、今回はレイテンシ / エラー率を判定せず、レプリカと再起動だけを見ます",
       no_service: "この対象に対応するサービスを特定できないため、今回はレイテンシ / エラー率を判定せず、レプリカと再起動だけを見ます",

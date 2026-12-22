@@ -72,7 +72,7 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 	}
 	// 读不到、太旧、或对象那一类这一轮没采到：在不在、滚没滚完、副本与模板都不能认
 	if !judgeable(snap, now, plan.Change.Target) {
-		s.awaitData(plan, dueFrom(plan, countFrom, rolloutDone), watch, now)
+		s.awaitData(plan, dueFrom(plan, countFrom, rolloutDone), watch, now, nil)
 		return
 	}
 	// 同名删掉重建了：现在这个对象上的滚动、副本、指标都说明不了这次改动，也不改回去，停下等人看
@@ -90,11 +90,11 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 	}
 	from := dueFrom(plan, countFrom, rolloutDone)
 	due := now.Sub(from) >= watch
-	var service map[string]Reading
-	if due && from != countFrom {
+	var service map[readingKey]Reading
+	if due && !rolloutDone.IsZero() { // 滚动完成过才有判定窗口（可能与进入观察落在同一秒，不能比时刻）
 		service = s.readServiceCriteria(plan, from, now)
 	}
-	outcome, missing := evaluate(snap, plan.Change, plan.Criteria, countFrom, rolloutDone, due, service)
+	outcome, unmet, missing := evaluate(snap, plan.Change, plan.Criteria, countFrom, rolloutDone, due, service)
 	switch {
 	case missing:
 		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
@@ -114,22 +114,22 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanSucceeded, Actor: actorSystem,
 			Code: model.PlanCodeCriteriaMet, ConfirmedBy: s.confirmedBy(plan, snap)})
 	case outcome == OutcomeNoData:
-		s.awaitData(plan, from, watch, now)
+		s.awaitData(plan, from, watch, now, unmet)
 	case outcome == OutcomePartial:
 		if now.Sub(from) >= watch+noDataGrace {
-			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodePodsRebuilt)
+			s.failWatch(plan, now, model.PlanCodePodsRebuilt, unmet)
 		}
 	case outcome == OutcomeTooFew:
-		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeTooFewRequests)
+		s.failWatch(plan, now, model.PlanCodeTooFewRequests, unmet)
 	default: // 没达标
 		if plan.Reversible && plan.Before != nil {
 			// 改回去之前与重启后接手同一处托管核对：已被接管就不改回、留给人；判不了归不归 HPA 管按没数据等
 			switch t := takeoverOf(snap, plan.Change); {
 			case t.managed():
-				s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeRollbackManaged)
+				s.failWatch(plan, now, model.PlanCodeRollbackManaged, unmet)
 				return
 			case t == takeoverUnknown:
-				s.awaitData(plan, from, watch, now)
+				s.awaitData(plan, from, watch, now, unmet)
 				return
 			}
 			// 「改回去中」写成了才下发：写不进的这一轮不发（下一轮还在观察中，重判后再写）；
@@ -137,21 +137,26 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 			// 改回的指令号先记进「改回去中」这一步再下发：主控重启后能按它查到这一次发没发、结果如何
 			cmdID := uuid.NewString()
 			if ok, _ := s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanRollingBack, Actor: actorSystem,
-				CommandID: cmdID, Code: model.PlanCodeCriteriaNotMet, ConfirmedBy: s.confirmedBy(plan, snap)}); !ok {
+				CommandID: cmdID, Code: model.PlanCodeCriteriaNotMet, ConfirmedBy: s.confirmedBy(plan, snap), UnmetJSON: model.UnmetJSON(unmet)}); !ok {
 				return
 			}
 			plan.Status = model.PlanRollingBack
 			s.rollback(plan, cmdID)
 			return
 		}
-		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeCriteriaNotMet)
+		s.failWatch(plan, now, model.PlanCodeCriteriaNotMet, unmet)
 	}
 }
 
-// awaitData 这一轮没有能拿来判的数据：期满后最多顺延 noDataGrace，过了记 no_data（不改回，留给人看）
-func (s *PlanService) awaitData(plan *model.ActionPlan, dueFrom time.Time, watch time.Duration, now time.Time) {
+// failWatch 观察下了结论、没算达标、也不改回：记失败与原因，带上哪几条没达标或没法判
+func (s *PlanService) failWatch(plan *model.ActionPlan, now time.Time, code string, unmet []model.PlanCriterionResult) {
+	s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanFailed, Actor: actorSystem, Code: code, UnmetJSON: model.UnmetJSON(unmet)})
+}
+
+// awaitData 这一轮没有能拿来判的数据：期满后最多顺延 noDataGrace，过了记 no_data（不改回，留给人看）；unmet 是读不到的那几条（整份数据都不能用时为空）
+func (s *PlanService) awaitData(plan *model.ActionPlan, dueFrom time.Time, watch time.Duration, now time.Time, unmet []model.PlanCriterionResult) {
 	if now.Sub(dueFrom) >= watch+noDataGrace {
-		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeNoData)
+		s.failWatch(plan, now, model.PlanCodeNoData, unmet)
 	}
 }
 
@@ -164,8 +169,8 @@ func dueFrom(plan *model.ActionPlan, countFrom, rolloutDone time.Time) time.Time
 }
 
 // readServiceCriteria 期满时按判定窗口现查服务指标（每个服务一次）；查失败的为读不到（下一轮再查，期满后最多顺延 noDataGrace）
-func (s *PlanService) readServiceCriteria(plan *model.ActionPlan, from, to time.Time) map[string]Reading {
-	out := map[string]Reading{}
+func (s *PlanService) readServiceCriteria(plan *model.ActionPlan, from, to time.Time) map[readingKey]Reading {
+	out := map[readingKey]Reading{}
 	if s.src.Services == nil {
 		return out
 	}
@@ -200,7 +205,7 @@ func (s *PlanService) readServiceCriteria(plan *model.ActionPlan, from, to time.
 				}
 			}
 		}
-		out[cr.Metric] = r
+		out[readingKeyOf(cr)] = r
 	}
 	return out
 }

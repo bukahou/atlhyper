@@ -168,13 +168,21 @@ func planStepText(c model.PlanChange, st model.PlanStep) string {
 		}
 		return "执行完成，开始观察（" + planCodeText(st.Code) + "）"
 	case model.PlanRollingBack:
-		return "没达标，开始改回"
+		return "没达标，开始改回" + planUnmetNote(st)
 	}
 	text := planStatusText(c, st.Status)
 	if st.Code != "" && st.Status != model.PlanSucceeded {
 		text += "（" + planCodeText(st.Code) + "）"
 	}
-	return text
+	return text + planUnmetNote(st)
+}
+
+// planUnmetNote 这一步记下的、没达标或没法判的是哪几条（几个服务时写清是哪个）；没记为空串
+func planUnmetNote(st model.PlanStep) string {
+	if text := model.PlanUnmetText(st.Unmet); text != "" {
+		return "（没算达标的：" + text + "）"
+	}
+	return ""
 }
 
 // buildPlans 「这起事件里的方案」一节；没有方案为空串

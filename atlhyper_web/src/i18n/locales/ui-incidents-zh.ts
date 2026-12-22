@@ -233,6 +233,26 @@ export const incidentsZh = {
       "service.error_rate": "{service} 的错误率回到平时范围以内（≤ {v}，平时约 {base}）",
     } as Record<string, string>,
     minSamples: "判定窗口里请求少于 {n} 个时记「数据不够」，不改回",
+    // 下结论时没达标（或没法判）的条件：几个服务各判各的，写清是哪个
+    unmet: {
+      lead: "没算达标的：{list}。",
+      sep: "、",
+      notMet: {
+        "workload.available": "可用副本只有期望的 {v}",
+        "workload.restarts": "期间有 {v} 个容器被终止",
+        "workload.oom_kills": "期间有 {v} 个容器因内存超限被终止",
+        "service.p99_ms": "{service} 的 P99 延迟 {v} 毫秒（要 ≤ {limit} 毫秒）",
+        "service.error_rate": "{service} 的错误率 {v}（要 ≤ {limit}）",
+      } satisfies Record<Schemas["PlanCriterionResult"]["metric"], string>,
+      name: {
+        "workload.available": "可用副本",
+        "workload.restarts": "容器终止记录",
+        "workload.oom_kills": "内存超限记录",
+        "service.p99_ms": "{service} 的 P99 延迟",
+        "service.error_rate": "{service} 的错误率",
+      } satisfies Record<Schemas["PlanCriterionResult"]["metric"], string>,
+      unjudged: { no_data: "{name}读不到", partial: "{name}看不全", too_few: "{name}没法判（只有 {n} 个请求）" } satisfies Record<Exclude<Schemas["PlanCriterionResult"]["outcome"], "not_met">, string>,
+    },
     criteriaNote: {
       baseline_cold: "这个服务还没有平时的数，延迟 / 错误率这次不判，只看副本与重启",
       no_service: "认不出这个对象对应哪个服务，延迟 / 错误率这次不判，只看副本与重启",

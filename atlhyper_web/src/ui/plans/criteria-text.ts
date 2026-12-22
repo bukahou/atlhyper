@@ -12,8 +12,29 @@ type Criterion = ActionPlan["criteria"][number];
 const percent = (v: number) => `${Number((v * 100).toFixed(2))}%`;
 
 /** 一条条件的数按指标的单位写 */
-function amount(c: Criterion, v: number): string {
+function amount(c: Pick<Criterion, "metric">, v: number): string {
   return c.metric === "service.error_rate" ? percent(v) : String(Math.round(v));
+}
+
+type Unmet = ActionPlan["steps"][number]["unmet"];
+
+/** 下结论时没达标（或没法判）的条件写成一句：几个服务各判各的，按服务写清是哪个；没有为空串 */
+export function unmetText(list: Unmet, s: PlanTexts): string {
+  if (list.length === 0) return "";
+  const one = (r: Unmet[number]) => {
+    if (r.outcome !== "not_met" || r.actual === null) {
+      const name = fill(s.unmet.name[r.metric], { service: r.service });
+      return fill(s.unmet.unjudged[r.outcome === "not_met" ? "no_data" : r.outcome], { name, n: r.samples });
+    }
+    const v = r.metric === "workload.available" ? percent(r.actual) : amount(r, r.actual);
+    return fill(s.unmet.notMet[r.metric], { service: r.service, v, limit: amount(r, r.value) });
+  };
+  return fill(s.unmet.lead, { list: list.map(one).join(s.unmet.sep) });
+}
+
+/** 方案下结论的那一步（没达标要改回、或记失败）没算达标的条件 */
+export function planUnmet(p: ActionPlan): Unmet {
+  return p.steps.find((st) => st.status !== "rolled_back" && st.unmet.length > 0)?.unmet ?? [];
 }
 
 /** 条件逐条写成话 */

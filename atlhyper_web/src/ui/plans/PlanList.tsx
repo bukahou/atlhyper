@@ -19,7 +19,7 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { changeText } from "@/ui/incidents/plan-text";
-import { criteriaLines, criteriaNotes, watchText } from "./criteria-text";
+import { criteriaLines, criteriaNotes, planUnmet, unmetText, watchText } from "./criteria-text";
 import { PlanArgo } from "./PlanArgo";
 import { hpaLead } from "./hpa-text";
 import { CaptureResult, CaptureWhat } from "./PlanCapture";
@@ -91,6 +91,10 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
             ))}
           </details>
         )}
+        {(() => {
+          const unmet = unmetText(planUnmet(p), s);
+          return unmet ? <p className="sm warn">{unmet}</p> : null;
+        })()}
         {(() => {
           const note = planNote(p, s, now);
           return note ? <p className="xs mut2">{note}</p> : null;

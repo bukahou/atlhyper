@@ -6,7 +6,7 @@ import { PLAN_IRREVERSIBLE_REASONS, PLAN_STEP_CODES, confirmRevertText, planNote
 
 const now = new Date("2026-12-04T03:00:00Z");
 const plan = (over: Partial<ActionPlan>): ActionPlan =>
-  ({ status: "proposed", expiresAt: "", steps: [{ at: "2026-12-01T00:00:00Z", status: "proposed", actor: "alice", commandId: "", code: "" }], ...over }) as ActionPlan;
+  ({ status: "proposed", expiresAt: "", steps: [{ at: "2026-12-01T00:00:00Z", status: "proposed", actor: "alice", commandId: "", code: "", unmet: [] }], ...over }) as ActionPlan;
 
 describe("planNote", () => {
   it("不挂事件、待批准的方案写出到期时刻", () => {
@@ -18,14 +18,14 @@ describe("planNote", () => {
 
   it("作废的方案按原因说：事件关了 / 过了期限", () => {
     const expired = (code: "incident_closed" | "not_approved_in_time") =>
-      plan({ status: "expired", steps: [{ at: "2026-12-08T05:00:00Z", status: "expired", actor: "atlhyper", commandId: "", code }] });
+      plan({ status: "expired", steps: [{ at: "2026-12-08T05:00:00Z", status: "expired", actor: "atlhyper", commandId: "", code, unmet: [] }] });
     expect(planNote(expired("incident_closed"), incidentsZh.plans, now)).toContain("事件已经关闭");
     expect(planNote(expired("not_approved_in_time"), incidentsZh.plans, now)).toContain("没人批准");
   });
 
   it("下了结论的非重启改动写出改动生效靠什么确认的（按后端给的码，中日文都有）", () => {
     const done = (confirmedBy: ActionPlan["confirmedBy"]) =>
-      plan({ status: "succeeded", confirmedBy, steps: [{ at: "2026-12-08T05:00:00Z", status: "succeeded", actor: "atlhyper", commandId: "", code: "criteria_met" }] });
+      plan({ status: "succeeded", confirmedBy, steps: [{ at: "2026-12-08T05:00:00Z", status: "succeeded", actor: "atlhyper", commandId: "", code: "criteria_met", unmet: [] }] });
     expect(planNote(done("receipt"), incidentsZh.plans, now)).toContain("执行回执确认");
     expect(planNote(done("current_value"), incidentsZh.plans, now)).toContain("没有拿到执行回执");
     expect(planNote(done("current_value"), incidentsJa.plans, now)).toContain("現在値");

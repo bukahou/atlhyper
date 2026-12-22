@@ -14067,8 +14067,13 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [at, status, actor, commandId, code]
+            required: [at, status, actor, commandId, code, unmet]
             properties:
+              unmet:
+                type: array
+                description: 下结论的那一步，哪几条成功条件没达标或没法判、当时读到多少。一个改动关联几个服务时各判各的，都达标才算达标，按这里写清是哪个服务；其余的步与改版前的为空数组
+                items:
+                  $ref: '#/components/schemas/PlanCriterionResult'
               at:
                 type: string
                 format: date-time
@@ -14125,6 +14130,37 @@ components:
             expired:
               type: boolean
               description: 剖析过了 30 天保留期已删
+    PlanCriterionResult:
+      type: object
+      additionalProperties: false
+      required: [metric, entityKey, service, op, value, actual, samples, outcome]
+      properties:
+        metric:
+          type: string
+          enum: [workload.available, workload.restarts, workload.oom_kills, service.p99_ms, service.error_rate]
+        entityKey:
+          type: string
+        service:
+          type: string
+          description: 服务指标对的链路服务名；其余为空串
+        op:
+          type: string
+          enum: [eq, lte, gte]
+        value:
+          type: number
+          description: 阈值；service.p99_ms 是毫秒，service.error_rate 是 0–1
+        actual:
+          type: number
+          nullable: true
+          description: 读到的数（单位同 value）；读不到为 null
+        samples:
+          type: integer
+          format: int64
+          description: 判定窗口里的请求数（服务指标用）；其余、读不到时为 0
+        outcome:
+          type: string
+          enum: [not_met, no_data, partial, too_few]
+          description: not_met：读到了、没达标；no_data：期满了还读不到；partial：只看得到一部分（滚动完成之后 Pod 又重建过）；too_few：判定窗口里请求太少
     PostmortemSections:
       type: object
       additionalProperties: false

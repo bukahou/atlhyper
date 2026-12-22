@@ -6589,6 +6589,8 @@ export interface components {
             /** @description 待批准、不挂在事件上的方案到这个时刻还没人批准就作废（RFC 3339，UTC）；挂在事件上的随事件关闭作废，其余状态为空串 */
             expiresAt: string;
             steps: {
+                /** @description 下结论的那一步，哪几条成功条件没达标或没法判、当时读到多少。一个改动关联几个服务时各判各的，都达标才算达标，按这里写清是哪个服务；其余的步与改版前的为空数组 */
+                unmet: components["schemas"]["PlanCriterionResult"][];
                 /** Format: date-time */
                 at: string;
                 status: string;
@@ -6623,6 +6625,29 @@ export interface components {
                 /** @description 剖析过了 30 天保留期已删 */
                 expired: boolean;
             } | null;
+        };
+        PlanCriterionResult: {
+            /** @enum {string} */
+            metric: "workload.available" | "workload.restarts" | "workload.oom_kills" | "service.p99_ms" | "service.error_rate";
+            entityKey: string;
+            /** @description 服务指标对的链路服务名；其余为空串 */
+            service: string;
+            /** @enum {string} */
+            op: "eq" | "lte" | "gte";
+            /** @description 阈值；service.p99_ms 是毫秒，service.error_rate 是 0–1 */
+            value: number;
+            /** @description 读到的数（单位同 value）；读不到为 null */
+            actual: number | null;
+            /**
+             * Format: int64
+             * @description 判定窗口里的请求数（服务指标用）；其余、读不到时为 0
+             */
+            samples: number;
+            /**
+             * @description not_met：读到了、没达标；no_data：期满了还读不到；partial：只看得到一部分（滚动完成之后 Pod 又重建过）；too_few：判定窗口里请求太少
+             * @enum {string}
+             */
+            outcome: "not_met" | "no_data" | "partial" | "too_few";
         };
         PostmortemSections: {
             summary: string;

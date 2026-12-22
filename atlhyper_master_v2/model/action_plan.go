@@ -393,6 +393,8 @@ type PlanStep struct {
 	CommandID string `json:"commandId"`
 	// Code 这一步的说明代码（如 criteria_met / criteria_not_met / command_failed），没有为空串
 	Code string `json:"code"`
+	// Unmet 下结论的那一步：哪几条成功条件没达标或没法判、当时读到多少（几个服务各判各的，按它写清是哪个）；其余的步与改版前的为空数组
+	Unmet []PlanCriterionResult `json:"unmet"`
 }
 
 // NotIssued 方案的最后一步是「指令没能下发」（失败、代码 PlanCodeNotIssued）：集群没有改动，指令历史里也没有这条指令

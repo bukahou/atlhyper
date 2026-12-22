@@ -774,6 +774,9 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 	p.Steps = make([]model.PlanStep, len(steps))
 	for i, st := range steps {
 		p.Steps[i] = model.PlanStep{At: st.At.UTC().Format(time.RFC3339), Status: st.Status, Actor: st.Actor, CommandID: st.CommandID, Code: st.Code}
+		if p.Steps[i].Unmet, err = model.ParseUnmet(st.UnmetJSON); err != nil {
+			return nil, fmt.Errorf("方案 %s 第 %d 步没达标的条件: %w", row.ID, st.Seq, err)
+		}
 		if st.ConfirmedBy != "" {
 			p.ConfirmedBy = st.ConfirmedBy // 下结论的那一步（只有一步会记）
 		}

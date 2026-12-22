@@ -213,7 +213,7 @@ export const rollbackPlan: Schemas["ActionPlan"] = {
   hpa: null,
   criteria: [{ metric: "service.p99_ms", entityKey: "shop/service/checkout", op: "lte", value: 600, source: "incident", service: "checkout", baseline: 410, minSamples: 50 }],
   watchSeconds: 10 * MINUTE, watchFrom: "rollout_done", criteriaNote: "", reversible: true, irreversibleReason: "", status: "proposed",
-  createdAt: ago(32 * MINUTE), updatedAt: ago(32 * MINUTE), approvedBy: "", approvedAt: "", expiresAt: ago(-3 * HOUR), steps: [{ at: ago(32 * MINUTE), status: "proposed", actor: "", commandId: "", code: "" }], reasonHidden: false, reason: null, result: null,
+  createdAt: ago(32 * MINUTE), updatedAt: ago(32 * MINUTE), approvedBy: "", approvedAt: "", expiresAt: ago(-3 * HOUR), steps: [{ at: ago(32 * MINUTE), status: "proposed", actor: "", commandId: "", code: "", unmet: [] }], reasonHidden: false, reason: null, result: null,
 };
 
 const days = Array.from({ length: 30 }, (_, i) => ago((29 - i) * DAY).slice(0, 10));

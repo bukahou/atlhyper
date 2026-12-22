@@ -62,7 +62,8 @@ func TestWorkloadKinds(t *testing.T) {
 	crit := defaultCriteria(sc)
 	// StatefulSet：只有 2 个副本换到新模板 → 期满不达标；而且观察期内有容器被终止过 → 提前不达标
 	eval := func(c model.PlanChange, crit []model.PlanCriterion, due bool) (Outcome, bool) {
-		return evaluate(snap, c, crit, watch, time.Time{}, due, nil)
+		o, _, missing := evaluate(snap, c, crit, watch, time.Time{}, due, nil)
+		return o, missing
 	}
 	if v, _ := eval(sc, crit, false); v != OutcomeNotMet {
 		t.Errorf("观察期内被终止过：提前不达标，实际 %v", v)

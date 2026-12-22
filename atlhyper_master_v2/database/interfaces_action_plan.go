@@ -48,6 +48,8 @@ type ActionPlanStep struct {
 	Code      string
 	// ConfirmedBy 下结论的那一步（达标、没达标要改回）改动生效靠什么确认的（model.PlanConfirmedBy*）；其余的步与改版前的为空串
 	ConfirmedBy string
+	// UnmetJSON 下结论的那一步哪几条成功条件没达标或没法判（model.PlanCriterionResult 的 JSON 数组）；其余的步与改版前的为空串
+	UnmetJSON string
 }
 
 // ActionPlanQuery 方案列表的条件；空字段 = 不限

@@ -63,7 +63,8 @@ func fullPlan() *model.ActionPlan {
 			Room:     []model.PlanNodeRoom{{Node: "n1", CPUFreeMilli: 500, MemoryFreeBytes: 1 << 29, Fits: 0}},
 			Short:    []string{"n1"},
 			Warnings: []model.Phrase{model.NewPhrase(model.PlanLimitBelowRequest, map[string]any{"key": "memory", "request": "2Gi", "limit": "1Gi"})}},
-		Steps:        []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanWatching, Actor: "atlhyper", CommandID: "cmd-1", Code: "criteria_met"}},
+		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanWatching, Actor: "atlhyper", CommandID: "cmd-1", Code: "criteria_met",
+			Unmet: []model.PlanCriterionResult{{Metric: model.CriterionServiceP99, EntityKey: "shop/service/checkout", Service: "checkout", Op: "lte", Value: 260, Actual: &slowP99, Samples: 500, Outcome: model.PlanUnmetNotMet}}}},
 		Gaps:         []model.PlanNeedGap{{Need: model.PlanNeedLatestReport, Unverified: true}}, // 只核对形状（待批准的才有）
 		ApprovalGaps: []model.PlanNeedGap{{Need: model.PlanNeedFreshData}, {Need: model.PlanNeedEvidence, Unverified: true}}}
 }
@@ -79,7 +80,7 @@ func capturePlan() *model.ActionPlan {
 		Result: &model.PlanProfileResult{ProfileID: "prof-1", CapturedAt: "2026-12-01T05:01:00Z", Kind: "cpu", Pod: "checkout-7d9f-x2k8p",
 			Namespace: "shop", Service: "checkout", Environment: strPtr("prod"),
 			Note: &model.ProfileNote{Code: "profile.blocked_on_db", Params: map[string]any{"count": 16}}},
-		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanSucceeded, Actor: "atlhyper", CommandID: "cmd-2", Code: model.PlanCodeProfileCaptured}},
+		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanSucceeded, Actor: "atlhyper", CommandID: "cmd-2", Code: model.PlanCodeProfileCaptured, Unmet: []model.PlanCriterionResult{}}},
 		Gaps:  []model.PlanNeedGap{{Need: model.PlanNeedIncidentOpen}}}
 }
 
@@ -251,3 +252,6 @@ func TestPlans_Create(t *testing.T) {
 }
 
 func strPtr(s string) *string { return &s }
+
+// slowP99 测试数据里没达标的那条条件读到的数
+var slowP99 = 2000.0
