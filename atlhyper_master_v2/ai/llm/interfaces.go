@@ -4,6 +4,7 @@ package llm
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 )
 
@@ -79,10 +80,13 @@ type Message struct {
 
 // ToolCall LLM 发起的工具调用（落库与前端读取的 JSON 形态由这里的标签定；读旧数据时字段名大小写不敏感）
 type ToolCall struct {
-	ID     string `json:"id"`     // tool call ID
+	ID     string `json:"id"`     // 调用 ID：同一个对话里不重复（厂商不给时由适配层编，见 NewToolCallID）
 	Name   string `json:"name"`   // 函数名
 	Params string `json:"params"` // JSON 参数
 }
+
+// NewToolCallID 给不带调用 ID 的厂商编一个：页面、库里的历史都按它配对，跨轮次也不能重复
+func NewToolCallID() string { return "call_" + rand.Text() }
 
 // ToolResult 工具执行结果
 type ToolResult struct {

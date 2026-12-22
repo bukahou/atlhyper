@@ -177,7 +177,7 @@ func convertPart(part genai.Part) *llm.Chunk {
 		return &llm.Chunk{
 			Type: llm.ChunkToolCall,
 			ToolCall: &llm.ToolCall{
-				ID:     fmt.Sprintf("call_%s", p.Name),
+				ID:     llm.NewToolCallID(), // 这个 SDK 的调用不带 ID
 				Name:   p.Name,
 				Params: string(paramsJSON),
 			},
