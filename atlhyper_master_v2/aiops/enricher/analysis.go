@@ -33,6 +33,8 @@ type AnalysisRequest struct {
 	Note string
 	// alongside 自动调查里与它并行的那次摘要（没有为 nil）：落库（报告或没查完）那一刻摘要已确定没做成，就记成这次开立 / 升级的触发
 	alongside *summaryRun
+	// auto 这次自动调查是哪个触发带出的：排过队时，轮到那一刻照它再判一次该不该查（backgroundTrigger.recheckQueued）。人点的为 nil
+	auto *autoOrigin
 	// heldDetail 先等了一小段、到点读的事件详情（没等的为 nil）：最后判断是不是很快自己恢复（analysis_hold.go）
 	heldDetail *aiops.IncidentDetail
 }
@@ -88,7 +90,7 @@ func (e *Enricher) TriggerAnalysis(req AnalysisRequest) bool {
 		defer e.life.runs.Done()
 		if !free {
 			var started bool
-			if release, started = e.waitForSlot(entry); !started {
+			if release, started = e.waitForSlot(entry, req); !started {
 				return
 			}
 		}

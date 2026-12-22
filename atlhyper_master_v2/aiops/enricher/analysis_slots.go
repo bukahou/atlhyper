@@ -25,11 +25,12 @@ func (s autoSlots) tryAcquire(req AnalysisRequest) (release func(), ok bool) {
 func (s autoSlots) release() { <-s }
 
 // waitForSlot 等到一个名额再开始（先排的先轮到），没开始时 started = false：
+// 排队时情况变了、轮到时已不该查的（dueStill）不开始，名额让给下一起；
 // 停机时登记为结束、不调模型，重启后按没做的再定；被人点的那次接过去时直接退出，进行中的状态归那一次
-func (e *Enricher) waitForSlot(entry *AnalysisJob) (release func(), started bool) {
+func (e *Enricher) waitForSlot(entry *AnalysisJob, req AnalysisRequest) (release func(), started bool) {
 	select {
 	case e.autoSlots <- struct{}{}:
-		if e.jobs.begin(entry) {
+		if e.dueStill(entry, req) && e.jobs.begin(entry) {
 			return e.autoSlots.release, true
 		}
 		e.autoSlots.release()
@@ -42,4 +43,20 @@ func (e *Enricher) waitForSlot(entry *AnalysisJob) (release func(), started bool
 		}
 	}
 	return nil, false
+}
+
+// autoOrigin 自动调查的来历：带出它的后台触发与那次触发
+type autoOrigin struct {
+	bt  *backgroundTrigger
+	evt triggerEvent
+}
+
+// dueStill 轮到时还该不该查。不该查的（原因 recheckQueued 已记进时间线）从进行中的状态里拿掉：没开始，不是没查完。
+// 已被人点的那次接过去、或正在停机的不判，由 begin 与停机的那条路处理
+func (e *Enricher) dueStill(entry *AnalysisJob, req AnalysisRequest) bool {
+	if req.auto == nil || e.stopping() || !e.jobs.isCurrent(entry) || req.auto.bt.recheckQueued(req.auto.evt, req) {
+		return true
+	}
+	e.jobs.drop(entry)
+	return false
 }

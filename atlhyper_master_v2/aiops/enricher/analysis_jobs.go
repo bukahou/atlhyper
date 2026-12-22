@@ -86,6 +86,22 @@ func (a *analysisJobs) begin(entry *AnalysisJob) bool {
 	return true
 }
 
+// isCurrent 这起事件现在登记的还是不是这一次（没被人点的那次接过去）
+func (a *analysisJobs) isCurrent(entry *AnalysisJob) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.jobs[entry.IncidentID] == entry
+}
+
+// drop 排着的这一次不查了：拿掉登记（没开始，不算成功也不算失败）；已被人点的那次接过去的不动
+func (a *analysisJobs) drop(entry *AnalysisJob) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.jobs[entry.IncidentID] == entry {
+		delete(a.jobs, entry.IncidentID)
+	}
+}
+
 // finish 登记结束：err 为 nil → succeeded，否则 failed + 错误码
 func (a *analysisJobs) finish(incidentID string, err error) {
 	a.mu.Lock()

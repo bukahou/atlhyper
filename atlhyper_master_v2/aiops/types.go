@@ -1107,6 +1107,11 @@ const (
 	// InvestigationSkipFreshConclusion 上一份深度分析（LastAt，把握 ConfidencePct）还新、之后没有新的信号种类、新的受影响对象与新的变更：
 	// 这次触发（Trigger）沿用它，没有再自动做一遍深度分析（摘要照常；人可以手动深入调查）。同一起、同一种触发只记一条
 	InvestigationSkipFreshConclusion = "fresh_conclusion"
+	// InvestigationSkipQueue* 自动深度分析排过队（同时查的起数有上限），轮到时已不该查，没有开始、没有调模型（人可以手动深入调查）：
+	// AutoOff 档位已是「只看」（或读不到档位）；NotDue 自动触发的条件已不满足（改成手动、不在定时窗口、门槛改高或关了、读不到设置）；Closed 事件已关闭
+	InvestigationSkipQueueAutoOff = "queue_auto_off"
+	InvestigationSkipQueueNotDue  = "queue_not_due"
+	InvestigationSkipQueueClosed  = "queue_closed"
 )
 
 // InvestigationSkip 复发时没有重新自动调查那一条：为什么、上次自动调查在几点、当时的间隔与上限（结构化，读回时不解析文字）
