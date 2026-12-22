@@ -1,6 +1,7 @@
 package codelocate
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -8,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 )
 
 const (
@@ -108,5 +110,87 @@ func TestLocateError_GeneratedReadsBounded(t *testing.T) {
 	locateFrames(t, host, goFrame(handCart, 1), goFrame("internal/shop/a.go", 1), goFrame("internal/shop/b.go", 1), goFrame(handMain, 1), goFrame(genRouter, 1))
 	if host.calls["file"] != 3 {
 		t.Errorf("新旧判断只看前三帧，读了 %d 个文件", host.calls["file"])
+	}
+}
+
+// searchEvidence 没有调用栈、只有路由的一种错误：走到按路由搜代码
+func searchEvidence() errorgroups.CodeEvidence {
+	return errorgroups.CodeEvidence{Namespace: "shop", Service: "checkout", Environment: "dev", FirstSeen: tHist, StackSample: -1,
+		Samples: []apm.ErrorSample{{Pod: pod(), Route: "/orders/{id}"}}}
+}
+
+func searchGenerated(t *testing.T, files map[string]string, hits ...string) (*model.ErrorCodeView, *fakeHost) {
+	t.Helper()
+	host := generatedHost(files)
+	for _, p := range hits {
+		host.search = append(host.search, codehost.CodeSearchResult{Path: p})
+		if !slices.Contains(host.tree, p) {
+			host.tree = append(host.tree, p)
+		}
+	}
+	return locate(t, locateFixture(host, searchEvidence(), twoReleases()), true), host
+}
+
+func candidatePaths(v *model.ErrorCodeView) []string {
+	out := []string{}
+	for _, c := range v.Candidates {
+		out = append(out, c.RepoPath)
+	}
+	return out
+}
+
+// 按路由搜到的候选里没有生成的文件（路由在生成的路由表里也写着）；自己写的照旧列
+func TestLocateError_SearchSkipsGenerated(t *testing.T) {
+	v, host := searchGenerated(t, allFiles(), genRouter, handCart, genServer, "internal/shop/cart_test.go", handMain)
+	if got := candidatePaths(v); v.Method != model.CodeMethodSearch || !slices.Equal(got, []string{handCart, handMain}) {
+		t.Errorf("候选：%s %v", v.Method, got)
+	}
+	if slices.Contains(v.Reasons, model.CodeLocGeneratedUnchecked) || slices.Contains(v.Reasons, model.CodeLocOnlyGenerated) {
+		t.Errorf("原因：%v", v.Reasons)
+	}
+	if host.calls["file"] != 4 {
+		t.Errorf("测试文件不读，其余每个读一次：%d", host.calls["file"])
+	}
+}
+
+// 搜到的除了测试文件都是生成的：没有候选，写明对到的只有生成的代码，⛔ 不说成搜不到、也不说都是测试文件
+func TestLocateError_SearchOnlyGenerated(t *testing.T) {
+	v, _ := searchGenerated(t, allFiles(), genRouter, "internal/shop/cart_test.go", genServer)
+	if v.Method != model.CodeMethodNone || len(v.Candidates) != 0 || !slices.Contains(v.Reasons, model.CodeLocOnlyGenerated) ||
+		slices.Contains(v.Reasons, model.CodeLocSearchNoMatch) || slices.Contains(v.Reasons, model.CodeLocSearchOnlyTests) {
+		t.Errorf("%s %v %v", v.Method, candidatePaths(v), v.Reasons)
+	}
+	// 对照：都是测试文件时照旧说都是测试文件
+	v, _ = searchGenerated(t, allFiles(), "internal/shop/cart_test.go")
+	if !slices.Contains(v.Reasons, model.CodeLocSearchOnlyTests) || slices.Contains(v.Reasons, model.CodeLocOnlyGenerated) {
+		t.Errorf("都是测试文件：%v", v.Reasons)
+	}
+}
+
+// 没读到文件头的照旧列成候选，并写明有文件没判
+func TestLocateError_SearchGeneratedUnreadable(t *testing.T) {
+	files := allFiles()
+	delete(files, genRouter)
+	v, _ := searchGenerated(t, files, genRouter, handCart)
+	if got := candidatePaths(v); !slices.Equal(got, []string{genRouter, handCart}) || !slices.Contains(v.Reasons, model.CodeLocGeneratedUnchecked) {
+		t.Errorf("候选 %v，原因 %v", got, v.Reasons)
+	}
+}
+
+// 读文件头的次数与主位置那边合计算：候选够了就不再读；全是生成的时读到上限为止，其余写明没判
+func TestLocateError_SearchGeneratedReadsBounded(t *testing.T) {
+	files, own, gen := allFiles(), []string{}, []string{}
+	for i := range 12 {
+		o, g := fmt.Sprintf("internal/shop/own%02d.go", i), fmt.Sprintf("internal/api/route%02d.go", i)
+		files[o], files[g] = handHeader, genHeader
+		own, gen = append(own, o), append(gen, g)
+	}
+	v, host := searchGenerated(t, files, own...)
+	if len(v.Candidates) != maxSearchCandidates || host.calls["file"] != maxSearchCandidates {
+		t.Errorf("候选 %d 个、读了 %d 个文件，应都是 %d", len(v.Candidates), host.calls["file"], maxSearchCandidates)
+	}
+	v, host = searchGenerated(t, files, gen...)
+	if host.calls["file"] != maxGeneratedReads || !slices.Contains(v.Reasons, model.CodeLocGeneratedUnchecked) {
+		t.Errorf("读了 %d 个文件（上限 %d），原因 %v", host.calls["file"], maxGeneratedReads, v.Reasons)
 	}
 }
