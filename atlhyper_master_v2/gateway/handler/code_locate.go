@@ -58,7 +58,7 @@ func (h *CodeLocateHandler) ErrorCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := h.svc.LocateError(r.Context(), codelocate.ErrorQuery{ClusterID: clusterID, Fingerprint: r.PathValue("fingerprint"), From: from, To: to,
-		CanReadContent: callerCan(r, middleware.PermTracesRead)})
+		CanReadContent: callerCan(r, middleware.PermTracesRead), EpisodeReleases: true})
 	if errors.Is(err, codelocate.ErrServiceNotFound) {
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "定位到代码没有接上")
 		return

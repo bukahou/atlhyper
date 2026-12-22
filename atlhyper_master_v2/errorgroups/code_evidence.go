@@ -15,6 +15,8 @@ type CodeEvidence struct {
 	Namespace, Service, Environment string
 	// FirstSeen 这种错误第一次出现（库里记的；没有时取这段时间里的）
 	FirstSeen time.Time
+	// EpisodeStart 看的这段时间对应的那一回什么时候开始（recurrenceOf 的 current）；还没有记下的回合为零值
+	EpisodeStart time.Time
 	// Samples 样例（没有 traces.read 时为空）
 	Samples []apm.ErrorSample
 	// Stack 第一个带认得出的调用栈的样例的堆栈；StackSample 是它在 Samples 里的下标（没有为 -1）
@@ -50,7 +52,13 @@ func (s *Service) CodeEvidence(ctx context.Context, q DetailQuery) (*CodeEvidenc
 	if ref.stored != nil && !ref.stored.FirstSeen.IsZero() && (out.FirstSeen.IsZero() || ref.stored.FirstSeen.Before(out.FirstSeen)) {
 		out.FirstSeen = ref.stored.FirstSeen
 	}
-	if !q.CanReadContent || !ok {
+	if !q.CanReadContent {
+		return out, nil
+	}
+	if out.EpisodeStart, err = s.episodeStart(ctx, q, ref, stat); err != nil {
+		return nil, err
+	}
+	if !ok {
 		return out, nil
 	}
 	out.Samples = stat.Samples
@@ -69,4 +77,24 @@ func (s *Service) CodeEvidence(ctx context.Context, q DetailQuery) (*CodeEvidenc
 		out.StackUnrecognized = true
 	}
 	return out, nil
+}
+
+// episodeStart 看的这段时间对应的那一回开始的时刻；没有为零值
+func (s *Service) episodeStart(ctx context.Context, q DetailQuery, ref groupRef, stat apm.ErrorGroupStat) (time.Time, error) {
+	view, err := s.loadStored(ctx, q.ClusterID)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if stat.Service == "" {
+		stat.ErrorGroupKey = ref.key // 这段时间一次都没有时，按库里记的分组键认
+	}
+	eps, err := s.episodesOf(ctx, q.ClusterID, view.episodeFingerprint(&stat, q.Fingerprint))
+	if err != nil {
+		return time.Time{}, err
+	}
+	cur := recurrenceOf(eps, q.To).Current
+	if cur == nil {
+		return time.Time{}, nil
+	}
+	return time.Parse(time.RFC3339, cur.StartedAt)
 }

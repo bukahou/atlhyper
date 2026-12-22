@@ -75,7 +75,9 @@ export function CodeChangesCard({ params, aside }: { params: CodeChangesParams; 
     body = (
       <>
         <p className="xs mut2">
-          {d.revision ? fill(x.byTimeFromLive, { repo: d.repo, revision: d.revision.slice(0, 7), basis: d.revisionBasis ? t.ui.codeSources.basis[d.revisionBasis] : "" }) : fill(x.byTime, { repo: d.repo })}
+          {fill(d.revision ? x.byTimeFromLive : x.byTime, {
+            why: x.byTimeWhy[d.reason] ?? "", repo: d.repo, revision: d.revision.slice(0, 7), basis: d.revisionBasis ? t.ui.codeSources.basis[d.revisionBasis] : "",
+          })}
         </p>
         {d.commits.length === 0 ? <Empty>{x.noCommits}</Empty> : <CommitList commits={d.commits} />}
       </>

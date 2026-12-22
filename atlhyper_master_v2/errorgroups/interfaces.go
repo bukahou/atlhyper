@@ -49,6 +49,14 @@ type DetailQuery struct {
 	From, To    time.Time
 	// CanReadContent 有 traces.read：堆栈、样例；CanReadLogs 有 logs.read：样例请求的日志
 	CanReadContent, CanReadLogs bool
+	// WithIncident 带上挂着的那起事件与它查到哪一步（详情页要；另两个调用方自己有事件的上下文，不要）；
+	// CanReadInvestigation 有读调查结论的权限（model.InvestigationPermission）
+	WithIncident, CanReadInvestigation bool
+}
+
+// IncidentProgress 一起事件的主体、阶段与调查查到哪一步（service/query 满足）；查不到这起事件时为 nil
+type IncidentProgress interface {
+	ErrorIncident(ctx context.Context, incidentID string, canReadInvestigation bool) *model.ErrorIncidentView
 }
 
 // CommandRunner 下发查询指令并等结果（operations.CommandService 满足）

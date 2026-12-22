@@ -421,6 +421,7 @@ func NewMaster() (*Master, error) {
 		ServiceAccountRepo: db.ServiceAccount,
 		APITokenRepo:       db.APIToken,
 	})
+	errorGroups.SetIncidentProgress(q) // 错误详情里挂着的那起事件查到哪一步
 	log.Info("查询层初始化完成")
 
 	// 初始化 SLO 写入服务
