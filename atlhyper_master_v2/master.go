@@ -469,6 +469,7 @@ func NewMaster() (*Master, error) {
 		Port:           cfg.Server.AgentSDKPort,
 		CommandTimeout: cfg.Timeout.CommandPoll,
 		Bus:            bus,
+		Parallel:       agentsdk.ParallelReads{Ops: cfg.AgentReads.PageQueries, AI: cfg.AgentReads.AIQueries},
 		Processor:      proc,
 		CmdRepo:        db.Command,
 		Gate:           planner,                 // 方案的指令交给 Agent 之前再核对一次：事件恢复了、自动执行关了的撤掉

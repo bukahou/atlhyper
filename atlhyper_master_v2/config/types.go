@@ -73,6 +73,16 @@ type TimeoutConfig struct {
 	CommandPoll time.Duration `env:"MASTER_TIMEOUT_COMMAND_POLL" envDefault:"60s"` // 长轮询超时
 }
 
+// AgentReadsConfig 只读的指令（页面与 AI 工具经 Agent 的查询）最多同时在一个集群的 Agent 上跑几条，随取指令的响应给 Agent。
+// 会改集群的指令不受它影响，始终一条一条做。ClickHouse 上同时跑几条另由 Agent 的连接数封顶，调大这里不会让它多跑
+type AgentReadsConfig struct {
+	PageQueries int `env:"MASTER_AGENT_PARALLEL_PAGE_QUERIES" envDefault:"4"`
+	AIQueries   int `env:"MASTER_AGENT_PARALLEL_AI_QUERIES" envDefault:"2"`
+}
+
+// maxAgentReads 上面两个数各自的上限
+const maxAgentReads = 8
+
 // JWTConfig 访问令牌（JWT）的签名密钥。凭据加密另用 EncryptionConfig；
 // 此前的加密密钥由它派生，所以启动时它排在最后一把只用于解密的旧密钥（见 master.go）
 type JWTConfig struct {
@@ -207,6 +217,7 @@ type AppConfig struct {
 	Event      EventConfig
 	EventAlert EventAlertConfig
 	Timeout    TimeoutConfig
+	AgentReads AgentReadsConfig
 	JWT        JWTConfig
 	Session    SessionConfig
 	Encryption EncryptionConfig

@@ -159,7 +159,7 @@ func TestPollAndExecuteCommands_WithCommands(t *testing.T) {
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	defer s.cancel()
 
-	s.pollAndExecuteCommands("ops")
+	s.pollAndExecuteCommands("ops", s.masterGw.PollCommands)
 
 	if got := executeCalls.Load(); got != 2 {
 		t.Errorf("Execute called %d times, want 2", got)
@@ -182,7 +182,7 @@ func TestPollAndExecuteCommands_NoCommands(t *testing.T) {
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	defer s.cancel()
 
-	s.pollAndExecuteCommands("ops")
+	s.pollAndExecuteCommands("ops", s.masterGw.PollCommands)
 
 	if gw.ReportResultCalls != 0 {
 		t.Errorf("ReportResultCalls = %d, want 0", gw.ReportResultCalls)
@@ -203,7 +203,7 @@ func TestPollAndExecuteCommands_PollError(t *testing.T) {
 	defer s.cancel()
 
 	// Should not panic
-	s.pollAndExecuteCommands("ops")
+	s.pollAndExecuteCommands("ops", s.masterGw.PollCommands)
 
 	if gw.ReportResultCalls != 0 {
 		t.Errorf("ReportResultCalls = %d, want 0", gw.ReportResultCalls)
@@ -237,7 +237,7 @@ func TestPollAndExecuteCommands_ReportError(t *testing.T) {
 	s.reportBackoff = fastBackoff()
 
 	// 回报一直失败：有上限地重试后放弃（不 panic、不无限重试）
-	s.pollAndExecuteCommands("ops")
+	s.pollAndExecuteCommands("ops", s.masterGw.PollCommands)
 
 	if gw.ReportResultCalls != fastBackoff().Steps {
 		t.Errorf("ReportResultCalls = %d, want %d", gw.ReportResultCalls, fastBackoff().Steps)
@@ -276,7 +276,7 @@ func TestPollAndExecuteCommands_ExecuteAndReportHaveOwnBudgets(t *testing.T) {
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	defer s.cancel()
 
-	s.pollAndExecuteCommands("ops")
+	s.pollAndExecuteCommands("ops", s.masterGw.PollCommands)
 
 	if execCtxErr != nil {
 		t.Errorf("执行阶段的 ctx 被轮询预算拖着过期了: %v", execCtxErr)
@@ -313,7 +313,7 @@ func TestPollAndExecuteCommands_ReportsEvenWhenExecutionTimedOut(t *testing.T) {
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	defer s.cancel()
 
-	s.pollAndExecuteCommands("ops")
+	s.pollAndExecuteCommands("ops", s.masterGw.PollCommands)
 
 	if !reported {
 		t.Fatal("执行超时后没有回报结果")

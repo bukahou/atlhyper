@@ -58,6 +58,9 @@ var telemetryQueries = map[string]bool{
 // 指令队列里排在操作后面、排着的条数有上限（见 mq/contract）
 func IsTelemetryQuery(action string) bool { return telemetryQueries[action] }
 
+// RunsInParallel 能不能和别的指令同时在 Agent 上跑：只读的可以；会改集群的、名单外的一条一条做
+func RunsInParallel(action string) bool { return IsValidAction(action) && !IsWriteAction(action) }
+
 // RecordsHistory 这条指令是否写进指令历史。
 // Web 发起的观测查询不写：它们只读、访客也能触发，写库会被刷到无限增长；
 // 操作、内容读取（日志 / ConfigMap / Secret）、AI 发起的指令照常写。
