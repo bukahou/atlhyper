@@ -210,8 +210,8 @@ export type IncidentOwnerAction = components["schemas"]["AIOpsIncidentOwnerActio
 export interface IncidentDetailView {
   /** 看的人在处理人那一栏能做的动作（后端按权限、处理人、是否在等接手给；页面照着出按钮） */
   ownerActions: IncidentOwnerAction[];
-  /** 服务实际恢复（后端按快照给）：风险已回落时给；at 为 null 时写「未知」；还在异常中为 null */
-  actualRecovery: { at: string | null; basis: "" | "pod_ready" | "pods_ready" | "probe_ok" } | null;
+  /** 服务实际恢复（后端按快照给）：风险已回落时给；at 为 null 时按 unknownReason 说明，改说风险回落的时刻；还在异常中为 null */
+  actualRecovery: components["schemas"]["AIOpsIncidentActualRecovery"] | null;
   /** null = 没有证据（原因见 evidenceStatus） */
   headline: IncidentHeadline | null;
   evidenceStatus: IncidentEvidenceStatus;

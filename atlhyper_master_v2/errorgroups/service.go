@@ -525,7 +525,7 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 		return nil, err
 	}
 	out.Concentration = concentrationOf(res.Dimensions, stat.Count)
-	out.Recurrence = recurrenceOf(out.Episodes, q.To)
+	out.Recurrence = recurrenceOf(out.Episodes, q.To, out.Group.FirstSeen)
 	out.SampleCommon = sampleCommonOf(out.Samples, stat.Service, stat.Operation)
 	out.Incident = s.incidentOf(ctx, q, out)
 	// 代码改动从最近一回（各回按开始时间倒序）开始看；没有回合时从第一次出现看

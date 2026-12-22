@@ -6,6 +6,8 @@
  */
 import { useRouter } from "next/navigation";
 import { useCan } from "@/hooks/useCan";
+import { useConnectionStore } from "@/store/connectionStore";
+import { viewErrorCode } from "@/lib/view-error";
 import { AskBox } from "@/ui/ask/AskBox";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
@@ -99,6 +101,7 @@ export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>;
   const now = useNow(60_000);
   const router = useRouter();
   const can = useCan();
+  const down = useConnectionStore((st) => st.down);
   // 总览的提问框：带着问题去提问页（与下面的建议问题同一个流程）
   const ask = (q: string) => {
     setAskDraft(q);
@@ -108,7 +111,7 @@ export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>;
   if (!b) {
     return (
       <section className="hero c12">
-        <div className="hero-l">{query.isPending ? <Skeleton width="60%" /> : <p className="hero-p">{h.unavailable}</p>}</div>
+        <div className="hero-l">{query.isPending ? <Skeleton width="60%" /> : <p className="hero-p">{down ? t.ui.states.connection.title : viewErrorCode(query.error) === "no_snapshot" ? h.unavailable : t.ui.states.loadFailed}</p>}</div>
       </section>
     );
   }

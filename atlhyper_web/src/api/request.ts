@@ -15,6 +15,8 @@
 
 import axios, { type AxiosInstance, type AxiosResponse, type InternalAxiosRequestConfig, type AxiosError } from "axios";
 import { env } from "@/config/env";
+import { connection } from "./connection";
+import { isUnreachable } from "@/lib/connection";
 import { session, SESSION_EXPIRED_CODE } from "./session";
 
 // ============================================================
@@ -62,11 +64,15 @@ request.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
 request.interceptors.response.use(
   (response: AxiosResponse) => {
     // HTTP 2xx 都视为成功，直接返回
+    connection.reportOk();
     return response;
   },
   async (error: AxiosError<{ error?: string; message?: string; code?: string }>) => {
     // 被取消的请求不是失败：不记日志，照样 reject 交给调用方（TanStack Query）处理
     if (!shouldReportRequestFailure(error)) return Promise.reject(error);
+
+    if (isUnreachable(error)) connection.reportLost();
+    else connection.reportOk();
 
     const status = error.response?.status;
     const errorMsg = error.response?.data?.error || error.response?.data?.message || error.message;

@@ -15,11 +15,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 export function PopoverButton({
   className,
   ariaLabel,
+  title,
   children,
   content,
 }: {
   className: string;
   ariaLabel?: string;
+  /** 悬停说明（只有图标时要给） */
+  title?: string;
   children: ReactNode;
   content: (close: () => void, anchor: HTMLElement | null) => ReactNode;
 }) {
@@ -28,7 +31,7 @@ export function PopoverButton({
   const close = useCallback(() => setOpen(false), []);
   return (
     <>
-      <button ref={setAnchor} className={className} type="button" aria-label={ariaLabel} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button ref={setAnchor} className={className} type="button" aria-label={ariaLabel} title={title} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {children}
       </button>
       {open && content(close, anchor)}

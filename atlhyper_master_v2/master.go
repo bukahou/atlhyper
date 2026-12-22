@@ -234,7 +234,10 @@ func NewMaster() (*Master, error) {
 
 	// 4.6 链路服务名与 Deployment 的对应：Deployment 还在就一直记着（Agent 只带最近 7 天的），快照写入之前补进去
 	serviceWorkloads := serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
-	conformanceMemory := conformance.NewReportMemory()
+	conformanceMemory := conformance.NewReportMemory().WithStore(db.ConformanceReport)
+	if err := conformanceMemory.Restore(context.Background()); err != nil {
+		log.Warn("接入体检的上一次结果没读回来，等 Agent 下一次带", "err", err)
+	}
 	logGaps := loggap.NewGapMemory() // 日志平时最长的空档（日志新鲜度判断流用），只在内存里
 
 	// 4.7 代码来源：按镜像摘要读 OCI 标注（公开镜像匿名读，结果按摘要存库）、每个工作负载跑过哪些摘要；后台每分钟一轮，只读快照

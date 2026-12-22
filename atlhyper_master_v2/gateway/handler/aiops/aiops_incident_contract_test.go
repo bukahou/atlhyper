@@ -63,6 +63,7 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	detail.EvidenceStatus = "recorded"
 	if detail.ActualRecovery != nil {
 		detail.ActualRecovery.Basis = aiops.ActualRecoveryPodsReady
+		detail.ActualRecovery.UnknownReason = aiops.RecoveryUnknownNoReadyState
 	}
 	detail.Verdict.Template, detail.Verdict.MemberNoun, detail.Verdict.Suffix = "some_members", "pod", "unavailable_percent"
 	for i := range detail.Members {

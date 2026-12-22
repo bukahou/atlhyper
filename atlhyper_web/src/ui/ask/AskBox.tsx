@@ -55,11 +55,11 @@ export function AskBox({
           }}
         />
         {busy && onStop ? (
-          <button type="button" aria-label={s.stop} onClick={onStop}>
+          <button type="button" aria-label={s.stop} title={s.stop} onClick={onStop}>
             <Icon name="x" />
           </button>
         ) : (
-          <button type="submit" aria-label={s.send} disabled={disabled || !text.trim()}>
+          <button type="submit" aria-label={s.send} title={s.send} disabled={disabled || !text.trim()}>
             <Icon name="up" />
           </button>
         )}

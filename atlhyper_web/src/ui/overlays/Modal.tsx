@@ -25,7 +25,7 @@ export function Modal({ title, onClose, children, footer, wide, sticky }: { titl
         <header>
           <h2>{title}</h2>
           {!sticky && (
-            <button className="icbtn" type="button" aria-label={t.ui.common.close} onClick={onClose}>
+            <button className="icbtn" type="button" aria-label={t.ui.common.close} title={t.ui.common.close} onClick={onClose}>
               <Icon name="x" />
             </button>
           )}

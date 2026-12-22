@@ -17,7 +17,6 @@ import { incidentStateText, isActive, isPlanned } from "@/ui/incidents/format";
 import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
 import { AiLine, Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
@@ -40,6 +39,7 @@ import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
 import { IncidentSimilarCard } from "./_parts/IncidentSimilarCard";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
 import { neighborLines } from "@/lib/incident/neighbors";
+import { recoveryText } from "@/lib/incident/recovery";
 import { observationText, recurRuleText } from "@/lib/incident/round";
 import { useNow } from "@/ui/hooks/useNow";
 
@@ -96,10 +96,10 @@ export default function IncidentDetailPage() {
         desc={
           <>
             {[typeLabel + (x.subjectNamespace ? ` · ${x.subjectNamespace}` : ""), ...verdictMetaParts(x, d, s.duration, now)].join(" · ")}
-            {/* 服务实际恢复：后端按快照给，拿不到写未知；还在异常中不写 */}
+            {/* 服务实际恢复：后端按快照给；拿不到时改说风险回落的时刻并说明原因；还在异常中不写 */}
             {x.actualRecovery && (
               <small className="mut2" style={{ display: "block" }}>
-                {x.actualRecovery.at ? fill(d.actualRecovery, { time: shortDateTime(x.actualRecovery.at, now) }) : d.actualRecoveryUnknown}
+                {recoveryText(x.actualRecovery, typeLabel, d, now)}
               </small>
             )}
             {/* 恢复观察中：观察期与预计关闭时刻由后端给 */}

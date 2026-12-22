@@ -7,7 +7,11 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   ongoingFor: "{duration} 継続中",
   clearingFor: "{duration} 継続後にリスク低下、あと {remaining} 安定すれば回復観察へ",
   actualRecovery: "サービス回復：{time}",
-  actualRecoveryUnknown: "サービス回復：不明",
+  riskFell: {
+    no_ready_state: "リスク低下：{time}（指標が普段の範囲に戻った時刻。{kind}には準備完了の状態がないため、サービス回復の時刻は別にありません）",
+    not_observed: "リスク低下：{time}（指標が普段の範囲に戻った時刻。再び準備完了になるのを確認できず、サービス回復の時刻は示せません）",
+  },
+  actualRecoveryLost: "サービス回復：不明（途絶中のデータがありません）",
   evidenceGaps: {
     line: "この証拠が不足しています：「{source}」{state}。最後に信頼できる時刻 {time}",
     lineNoTime: "この証拠が不足しています：「{source}」{state}",

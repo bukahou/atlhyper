@@ -19,7 +19,7 @@ export const codeSourcesZh = {
   summary: "{services} 个服务 · {found} 个齐 · {partial} 个缺一样 · {none} 个都没有",
   conflicts: " · {n} 个登记与自动发现不一致",
   search: "搜服务或仓库",
-  onlyMissing: "只看缺的",
+  onlyMissing: "只看还缺仓库或提交的服务",
   empty: "这个集群里还没见过服务，也没有登记",
   noMatch: "没有对得上的服务",
   colService: "服务 · 环境",

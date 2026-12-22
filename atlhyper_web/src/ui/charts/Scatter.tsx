@@ -6,9 +6,9 @@
 import { useState } from "react";
 import { clockText, crossesDays, rowTime } from "@/ui/format/time";
 import { scatterGeometry } from "./scatter";
+import { useMeasuredWidth } from "./useMeasuredWidth";
 
-const W = 600;
-const H = 200;
+const H = 230;
 const PAD = { left: 56, bottom: 18, top: 6 };
 
 export interface ScatterPoint {
@@ -20,7 +20,8 @@ export interface ScatterPoint {
 
 export function Scatter({ points, label, empty, format, onPick }: { points: ScatterPoint[]; label: string; empty: React.ReactNode; format: (v: number) => string; onPick?: (key: string) => void }) {
   const [hover, setHover] = useState<number | null>(null);
-  const plotW = W - PAD.left - 8;
+  const [box, width] = useMeasuredWidth();
+  const plotW = Math.max(0, width - PAD.left - 8);
   const plotH = H - PAD.bottom - PAD.top;
   const g = scatterGeometry(points, plotW, plotH);
   if (!g) return <div className="empty">{empty}</div>;
@@ -29,18 +30,18 @@ export function Scatter({ points, label, empty, format, onPick }: { points: Scat
   const time = (t: number) => clockText(t, withDate);
   const hp = hover === null ? null : points[hover];
   return (
-    <div className="chart" style={{ position: "relative" }} onMouseLeave={() => setHover(null)}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} style={{ width: "100%", height: 230, display: "block" }} preserveAspectRatio="none">
+    <div className="chart" ref={box} style={{ position: "relative", height: H }} onMouseLeave={() => setHover(null)}>
+      <svg width={width} height={H} role="img" aria-label={label}>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
-            <line x1={PAD.left} x2={W - 8} y1={PAD.top + plotH * (1 - f)} y2={PAD.top + plotH * (1 - f)} style={{ stroke: "var(--line)" }} />
-            <text x={PAD.left - 6} y={PAD.top + plotH * (1 - f) + 4} textAnchor="end" style={{ fontSize: 10, fill: "var(--fg3)" }}>
+            <line x1={PAD.left} x2={width - 8} y1={PAD.top + plotH * (1 - f)} y2={PAD.top + plotH * (1 - f)} style={{ stroke: "var(--line)" }} />
+            <text x={PAD.left - 6} y={PAD.top + plotH * (1 - f) + 4} textAnchor="end" style={{ fontSize: 11, fill: "var(--fg3)" }}>
               {format(g.max * f)}
             </text>
           </g>
         ))}
-        <text x={PAD.left} y={H - 4} style={{ fontSize: 10, fill: "var(--fg3)" }}>{time(g.t0)}</text>
-        <text x={W - 8} y={H - 4} textAnchor="end" style={{ fontSize: 10, fill: "var(--fg3)" }}>{time(g.t1)}</text>
+        <text x={PAD.left} y={H - 4} style={{ fontSize: 11, fill: "var(--fg3)" }}>{time(g.t0)}</text>
+        <text x={width - 8} y={H - 4} textAnchor="end" style={{ fontSize: 11, fill: "var(--fg3)" }}>{time(g.t1)}</text>
         {g.xy.map((p, i) => (
           <circle
             key={points[i].key}

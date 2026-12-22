@@ -16,6 +16,7 @@ import { useCan } from "@/hooks/useCan";
 import { useChatStream } from "@/hooks/useChatStream";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
+import { useAuthStore } from "@/store/authStore";
 import { aiChatReadinessQuery, conversationListQuery, conversationMessagesQuery, deleteConversationMutation } from "@/queries/ai-chat";
 import { AnswerFigure } from "@/ui/ask/AnswerFigure";
 import { AnswerActions, RefsAside } from "@/ui/ask/AnswerRefs";
@@ -31,6 +32,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
+import { AccessPending } from "@/ui/states/Connection";
 import { Locked, LockedAction } from "@/ui/states/Locked";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
@@ -109,6 +111,7 @@ export default function AskThreadPage() {
   const convId = /^\d+$/.test(id) ? Number(id) : null;
   const can = useCan();
   const ready = useSessionReady();
+  const accessFailed = useAuthStore((st) => st.meFailures > 0);
   const canChat = can("ai.chat");
   const readiness = useQuery(aiChatReadinessQuery(canChat));
   const chatReady = canChat && readiness.data?.chatReady === true;
@@ -154,7 +157,7 @@ export default function AskThreadPage() {
     return (
       <main className="content thread">
         <div className="th-main">
-          <Skeleton width="60%" />
+          {accessFailed ? <AccessPending /> : <Skeleton width="60%" />}
         </div>
       </main>
     );

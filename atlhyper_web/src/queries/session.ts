@@ -11,12 +11,12 @@ export { oidcStartURL } from "@/api/auth";
 import { sessionKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
-/** 已接入的集群列表。慢速轮询：新接入的集群与 OTel 可用性变化会自己出现 */
+/** 已接入的集群列表。慢速轮询：新接入的集群与 OTel 可用性变化会自己出现；空着时问得勤一点（后端刚重启，集群一会儿就报上来） */
 export function clusterListQuery() {
   return queryOptions({
     queryKey: sessionKeys.clusterList(),
     queryFn: async ({ signal }) => (await getClusterList(signal)).data?.clusters ?? [],
-    refetchInterval: REFRESH.slow,
+    refetchInterval: (query) => (query.state.data?.length === 0 ? REFRESH.fast : REFRESH.slow),
     staleTime: REFRESH.slow,
   });
 }

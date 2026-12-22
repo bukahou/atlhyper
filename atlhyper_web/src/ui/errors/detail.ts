@@ -109,15 +109,22 @@ export function episodeRange(e: Episode, w: Words["now"], now: Date): string {
   return e.endedAt === "" ? fill(w.ongoing, { at: shortDateTime(e.startedAt, now) }) : rangeText(e.startedAt, e.endedAt);
 }
 
-/** 以前出现过几回 */
+/** 以前出现过几回。seenBefore（后端判）：早就见过、只是更早的没有单独记成一回，不说「第一次」「只有这一回」 */
 export function recurrenceText(r: ErrorGroupDetail["recurrence"], firstSeen: string, w: Words["now"], now: Date): string {
-  if (!r.current) return w.notRecorded;
+  const first = shortDateTime(firstSeen, now);
+  if (!r.current) return r.seenBefore ? fill(w.seenBefore, { first }) : w.notRecorded;
   if (r.earlier === 0 || !r.previous) {
+    if (r.seenBefore) {
+      return r.current.endedAt === ""
+        ? fill(w.seenBeforeNow, { first, at: shortDateTime(r.current.startedAt, now) })
+        : fill(w.seenBeforeOnce, { first, range: episodeRange(r.current, w, now), n: r.current.count });
+    }
     if (r.current.endedAt !== "") return fill(w.onlyOnce, { range: episodeRange(r.current, w, now), n: r.current.count });
     return fill(w.firstTime, { at: shortDateTime(r.current.startedAt, now) });
   }
-  if (r.earlier === 1 && !r.earlierAtLeast) return fill(w.once, { range: episodeRange(r.previous, w, now), n: r.previous.count });
-  return fill(r.earlierAtLeast ? w.manyAtLeast : w.many, { n: r.earlier, at: shortDateTime(firstSeen, now) });
+  const atLeast = r.earlierAtLeast || r.seenBefore;
+  if (r.earlier === 1 && !atLeast) return fill(w.once, { range: episodeRange(r.previous, w, now), n: r.previous.count });
+  return fill(atLeast ? w.manyAtLeast : w.many, { n: r.earlier, at: first });
 }
 
 /** 挂着的事件查到哪一步；没有读结论的权限时为空串 */

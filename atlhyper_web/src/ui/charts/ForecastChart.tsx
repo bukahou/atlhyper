@@ -4,8 +4,9 @@
  * 容量预测图：每天的最大用量（实线）+ 照现在的涨法往后推（虚线）+ 80% 可能的范围（阴影）+ 满线（fullLine，默认 100%）与告警线 + 今天。
  * 悬停显示那一天的值（往后推的还显示范围）。文字由调用方给（本组件不碰文案）。
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { forecastGeometry, nearestForecastPoint, type ForecastDay, type ForecastProjectionDay } from "./forecast";
+import { useMeasuredWidth } from "./useMeasuredWidth";
 
 const HEIGHT = 230;
 
@@ -25,16 +26,8 @@ const md = (day: string) => day.slice(5);
 const pct = (v: number) => `${Math.round(v)}%`;
 
 export function ForecastChart({ history, projection, alertLine, fullLine = 100, text, empty }: { history: ForecastDay[]; projection: ForecastProjectionDay[]; alertLine: number | null; fullLine?: number; text: ForecastChartText; empty: ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const [box, width] = useMeasuredWidth();
   const [hover, setHover] = useState<number | null>(null);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
   const g = forecastGeometry(history, projection, alertLine, width, HEIGHT, fullLine);
   const h = hover !== null && g ? g.points[hover] : null;
   const tagW = text.fullAt ? text.fullAt.length * 7 + 18 : 0;

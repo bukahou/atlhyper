@@ -48,31 +48,43 @@ func ObserveRecovery(subject string, snap *cluster.ClusterSnapshot, probeOK time
 }
 
 // ActualRecoveryOf 服务实际恢复：风险还没回落时为 nil；回落了时先用进入恢复观察时记下的时刻，没记下（改版前的事件、
-// 记的时候还拿不到）或记下的不能用（见 recordedApplies）时按现在的快照取；都拿不到时 At 为 nil，⛔ 不按别的时刻推。
+// 记的时候还拿不到）或记下的不能用（见 recordedApplies）时按现在的快照取；都拿不到时 At 为 nil 并说明原因，⛔ 不按别的时刻推；
+// 风险回落的时刻另给一项（RiskFellAt）。
 // 失联关闭的（ClosedLost）一律未知：开始到关闭之间没有一直看着它，记下的、快照里的就绪时刻都说明不了它就此好了
 func ActualRecoveryOf(detail *IncidentDetail, snap *cluster.ClusterSnapshot, recorded *RecordedRecovery, now time.Time) *IncidentActualRecovery {
 	if detail.Recovery().Lost {
-		return &IncidentActualRecovery{}
+		return &IncidentActualRecovery{UnknownReason: RecoveryUnknownLost}
 	}
-	var end time.Time
+	var end, fell time.Time
 	switch {
 	case detail.Clearing != nil:
-		end = now
+		end, fell = now, detail.Clearing.Since
 	case detail.State == StateRecovery || detail.State == StateStable:
 		end = detail.StartedAt.Add(time.Duration(detail.DurationS) * time.Second)
+		fell = end
 	default:
 		return nil
 	}
 	inRound := func(at time.Time) bool { return !at.Before(detail.RoundStartedAt) && !at.After(end) }
 	if recorded != nil && recordedApplies(detail, recorded, inRound, end) {
 		at := recorded.At
-		return &IncidentActualRecovery{At: &at, Basis: recorded.Basis}
+		return &IncidentActualRecovery{At: &at, Basis: recorded.Basis, RiskFellAt: &fell}
 	}
 	at, basis, ok := ObserveRecovery(detail.Subject, snap, time.Time{})
 	if !ok || !inRound(at) {
-		return &IncidentActualRecovery{}
+		reason := RecoveryUnknownNotObserved
+		if !hasReadyState(detail.Subject) {
+			reason = RecoveryUnknownNoReadyState
+		}
+		return &IncidentActualRecovery{UnknownReason: reason, RiskFellAt: &fell}
 	}
-	return &IncidentActualRecovery{At: &at, Basis: basis}
+	return &IncidentActualRecovery{At: &at, Basis: basis, RiskFellAt: &fell}
+}
+
+// hasReadyState 主体的对象有没有就绪状态可看：Pod 看自己，工作负载看名下的 Pod；服务、入口、日志这些没有
+func hasReadyState(subject string) bool {
+	_, subjectType, _ := SplitEntityKey(subject)
+	return subjectType == "pod" || workloadOwnerKinds[subjectType] != ""
 }
 
 // recordedApplies 记下的服务恢复时刻能不能用：一般要落在这一轮异常期间。

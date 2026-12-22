@@ -3,11 +3,12 @@
 /**
  * 时间折线图（一条线 + 面积）：量出容器宽度后按像素画，文字不变形；悬停显示竖线、圆点和时间与数值。
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import type { FreshnessSignal } from "@/types/observe";
 import { StaleMark } from "@/ui/states/Stale";
 import { nearestIndex, timeChartGeometry, type AxisScale, type TimePoint, type UsualBand } from "./timechart";
+import { useMeasuredWidth } from "./useMeasuredWidth";
 
 const HEIGHT = 170;
 
@@ -26,17 +27,9 @@ export interface TimeMark {
 }
 
 export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band, marks = [], scale }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string }; marks?: TimeMark[]; scale?: AxisScale }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const [box, width] = useMeasuredWidth();
   const [hover, setHover] = useState<number | null>(null);
   const gid = useId();
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
   const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, extra.map((e) => e.points), band, scale);
   // 跨天的范围（如 7 天）刻度与提示带日期
   const withDate = seriesCrossesDays(points.map((p) => p.t));
@@ -65,18 +58,10 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
               <text key={i} className="xl" x={t.x} y={HEIGHT - 4} textAnchor={i === 0 ? "start" : i === g.xTicks.length - 1 ? "end" : "middle"}>{clock(t.t)}</text>
             ))}
             {band && g.band && (
-              <>
-                <rect className="bd" x={g.plot.left} y={g.band.top} width={g.plot.right - g.plot.left} height={Math.max(g.band.bottom - g.band.top, 1)} />
-                <text className="thl" x={g.plot.right - 4} y={g.band.top - 4} textAnchor="end">
-                  {band.label}
-                </text>
-              </>
+              <rect className="bd" x={g.plot.left} y={g.band.top} width={g.plot.right - g.plot.left} height={Math.max(g.band.bottom - g.band.top, 1)} />
             )}
             {refLine && g.refY !== null && (
-              <>
-                <line className="th" x1={g.plot.left} x2={g.plot.right} y1={g.refY} y2={g.refY} />
-                <text className="thl" x={g.plot.right} y={g.refY - 4} textAnchor="end">{refLine.label}</text>
-              </>
+              <line className="th" x1={g.plot.left} x2={g.plot.right} y1={g.refY} y2={g.refY} />
             )}
             <path d={g.area} fill={`url(#${gid})`} />
             {g.extraLines.map((d, i) => d && <path key={i} className={`ln s${i + 2} dim`} d={d} />)}
@@ -114,6 +99,13 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
                 </g>
               );
             })}
+            {/* 两条线的说明画在最上面、带底色描边：不被曲线和竖标记穿过 */}
+            {[
+              [band?.label, g.labels.bandLabelY],
+              [refLine?.label, g.labels.refLabelY],
+            ].map(([text, y]) => text && y !== null && (
+              <text key={text} className="thl over" x={g.plot.right - 4} y={y} textAnchor="end">{text}</text>
+            ))}
           </svg>
           {hover !== null && (
             <div className="tt" style={{ left: Math.min(g.coords[hover].x + 14, width - 150), top: 0 }}>

@@ -8,7 +8,7 @@
 import type { LogHistogramResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
 import { grouped } from "@/ui/format/number";
-import { Meter, type Tone } from "@/ui/primitives/basic";
+import { Meter, Skeleton, type Tone } from "@/ui/primitives/basic";
 import { distinguishText } from "@/ui/services/distinguish";
 
 /** 级别在后端的写法（筛选参数用）；「其他」= 不属于前三类的（后端按类别表排除） */
@@ -68,15 +68,17 @@ export function LogFacets({
   const envs = histogram?.environments ?? [];
   const envMax = Math.max(0, ...envs.map((x) => x.count));
   const se = t.ui.services.env;
+  // 还没取到时不说「没有」
+  const none = histogram ? <p className="sm mut2">{s.facets.none}</p> : <Skeleton width="60%" />;
   return (
     <section className="card pad c3 facets">
       <h3>{s.facets.levels}</h3>
-      {lv.length === 0 && <p className="sm mut2">{s.facets.none}</p>}
+      {lv.length === 0 && none}
       {lv.map(([k, n, tone]) => (
         <Facet key={k} label={s.levels[k]} count={n} max={lvMax} tone={tone} on={level === k} onClick={() => onLevel(level === k ? "" : k)} />
       ))}
       <h3>{s.facets.services}</h3>
-      {services.length === 0 && <p className="sm mut2">{s.facets.none}</p>}
+      {services.length === 0 && none}
       {services.map((x) => {
         // 同名服务几个环境各一行（后端给 distinguishBy）：这一行按服务 + 环境筛；名字唯一的只按服务筛（与以前一样）
         const byEnv = x.distinguishBy !== "";
@@ -94,7 +96,7 @@ export function LogFacets({
         );
       })}
       <h3>{s.facets.namespaces}</h3>
-      {namespaces.length === 0 && <p className="sm mut2">{s.facets.none}</p>}
+      {namespaces.length === 0 && none}
       {namespaces.map((x) => (
         <Facet key={x.namespace} label={x.namespace} count={x.count} max={nsMax} on={namespace === x.namespace} onClick={() => onNamespace(namespace === x.namespace ? "" : x.namespace)} />
       ))}

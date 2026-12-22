@@ -51,8 +51,10 @@
 .logs-sum span{font-size:12.5px;color:var(--fg2)}
 .logs-top{margin:12px 16px 16px;padding:10px 12px;border-radius:9px;background:var(--bg);border:1px solid var(--line);font-size:12px;color:var(--fg3)}
 .logs-top code{display:block;font:400 12px/1.5 var(--f-mono);color:var(--fg);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.inc{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:11px 16px;border-top:1px solid var(--line);font-size:13px}
+.inc{display:grid;grid-template-columns:auto minmax(0,1fr);overflow-wrap:anywhere;gap:2px 10px;padding:11px 16px;border-top:1px solid var(--line);font-size:13px}
 .inc:hover{background:var(--raised)}
+/* 卡片正文自己有留白：里面的这种行不再另加，点与标题对齐 */
+.card-bd .inc{padding-left:0;padding-right:0}
 .inc .dot{margin-top:7px}
 .inc b{font-weight:500}
 .inc span{grid-column:2;font-size:12px;color:var(--fg3)}
@@ -77,7 +79,7 @@
 .recent{display:flex;align-items:center;gap:10px;padding:11px 14px;font-size:13.5px}
 .recent + .recent{border-top:1px solid var(--line)}
 .recent:hover{background:var(--raised)}
-.recent .ic{color:var(--accent)} .recent b{font-weight:500} .recent span{margin-left:auto;font-size:12px;color:var(--fg3)}
+.recent .ic{color:var(--accent);flex:none} .recent b{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .recent span{margin-left:auto;font-size:12px;color:var(--fg3);white-space:nowrap;flex:none}
 .thread{grid-template-columns:minmax(0,1fr) 300px;gap:36px;max-width:1260px;padding-top:36px}
 .th-main{min-width:0;max-width:820px;width:100%;justify-self:center}
 .th-q h1{font:600 clamp(24px,2.4vw,32px)/1.3 var(--f-ui);letter-spacing:-.01em;margin-top:10px;text-wrap:balance}
@@ -466,7 +468,8 @@ a.logs-top{display:block} a.logs-top:hover{border-color:var(--line2)}
 .inv ul,.inv ol{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-left:0;list-style:none}
 .inv li b{display:block;font-size:13px;font-weight:500;line-height:1.5}
 .inv li small{display:block;font-size:12px;color:var(--fg3);line-height:1.5}
-.inv-next ol{list-style:decimal inside}
+.inv-next ol{list-style:decimal outside;padding-left:20px}
+.inv-next ol > li::marker{color:var(--fg3);font-size:13px;font-variant-numeric:tabular-nums}
 .inv-next code,.inv-steps code{font:400 12px/1.5 var(--f-mono);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 6px;display:inline-block;margin-top:4px;max-width:100%;overflow-x:auto;white-space:nowrap}
 /* 代码修改建议的写法：多行、保留缩进 */
 .inv-next pre.inv-suggest{font:400 12px/1.5 var(--f-mono);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-top:4px;max-width:100%;overflow-x:auto;white-space:pre}

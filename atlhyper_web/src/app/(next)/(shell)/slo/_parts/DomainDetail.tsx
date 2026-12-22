@@ -20,6 +20,7 @@ import { sloDomainHistoryQuery, sloLatencyDistributionQuery } from "@/queries/ob
 import { sloDomainInsightQuery } from "@/queries/insight";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { barsGeometry } from "@/ui/charts/bars";
+import { useMeasuredWidth } from "@/ui/charts/useMeasuredWidth";
 import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
 import { grouped, msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
@@ -35,26 +36,28 @@ const CODE_TONE: Record<string, Tone> = { "5xx": "crit", "4xx": "warn" };
 const bound = (b: { le: number; inf?: boolean }, format: (v: number) => string) => (b.inf ? `> ${format(b.le)}` : format(b.le));
 
 function Histogram({ buckets, format }: { buckets: { le: number; count: number; inf?: boolean }[]; format: (v: number) => string }) {
-  const W = 300;
-  const H = 120;
-  const g = barsGeometry(buckets.map((b) => ({ n: b.count })), ["n"], W, H);
+  const H = 134;
+  const [box, width] = useMeasuredWidth();
+  const g = barsGeometry(buckets.map((b) => ({ n: b.count })), ["n"], width, H);
   if (!g) return null;
   return (
-    <svg viewBox={`0 0 ${W} ${H + 16}`} preserveAspectRatio="none" style={{ width: "100%", height: 150, display: "block" }} role="img">
-      {g.bars.map((b, i) => (
-        <g key={i}>
-          <title>{`${bound(buckets[i], format)} · ${grouped(buckets[i].count)}`}</title>
-          {b.segs.map((s) => (
-            <rect key={s.key} x={b.x} y={s.y} width={b.w} height={Math.max(0.5, s.h)} rx={1.5} style={{ fill: "var(--series)" }} />
-          ))}
-        </g>
-      ))}
-      {[0, buckets.length - 1].map((i) => (
-        <text key={i} x={i === 0 ? 0 : W} y={H + 13} textAnchor={i === 0 ? "start" : "end"} style={{ fontSize: 10, fill: "var(--fg3)" }}>
-          {bound(buckets[i], format)}
-        </text>
-      ))}
-    </svg>
+    <div className="chart" ref={box} style={{ height: H + 16 }}>
+      <svg width={width} height={H + 16} role="img">
+        {g.bars.map((b, i) => (
+          <g key={i}>
+            <title>{`${bound(buckets[i], format)} · ${grouped(buckets[i].count)}`}</title>
+            {b.segs.map((s) => (
+              <rect key={s.key} x={b.x} y={s.y} width={b.w} height={Math.max(0.5, s.h)} rx={1.5} style={{ fill: "var(--series)" }} />
+            ))}
+          </g>
+        ))}
+        {[0, buckets.length - 1].map((i) => (
+          <text key={i} x={i === 0 ? 0 : width} y={H + 13} textAnchor={i === 0 ? "start" : "end"} style={{ fontSize: 11, fill: "var(--fg3)" }}>
+            {bound(buckets[i], format)}
+          </text>
+        ))}
+      </svg>
+    </div>
   );
 }
 
