@@ -50,7 +50,7 @@ func (l *linkHarness) connect(t *testing.T) {
 	l.bus = memory.NewMemoryBus()
 	l.ops = operations.NewCommandService(l.bus, l.db.Command, alwaysOnline{})
 	l.svc.cmds = l.ops
-	l.server = agentsdk.NewServer(agentsdk.Config{Bus: l.bus, CmdRepo: l.db.Command, Gate: l.svc, AuthMode: agentsdk.AuthModeOff, CommandTimeout: 20 * time.Millisecond})
+	l.server = agentsdk.NewServer(agentsdk.Config{Bus: l.bus, CmdRepo: l.db.Command, Gate: l.svc, NoteReceipt: NoteLateReceipt, AuthMode: agentsdk.AuthModeOff, CommandTimeout: 20 * time.Millisecond})
 	server := l.server
 	t.Cleanup(func() { _ = server.Stop() })
 }

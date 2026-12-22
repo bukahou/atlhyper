@@ -231,6 +231,15 @@ func (f *failingTransition) Transition(ctx context.Context, p *database.ActionPl
 	return f.ActionPlanRepository.Transition(ctx, p, from, step)
 }
 
+// Conclude 写成结束状态时走这一条，故障相同
+func (f *failingTransition) Conclude(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, rule database.PlanReceiptRule) (bool, error) {
+	if f.left > 0 {
+		f.left--
+		return false, errors.New("库忙")
+	}
+	return f.ActionPlanRepository.Conclude(ctx, row, from, step, rule)
+}
+
 // 在盯改回后的结果时，同一对象上可以批准别的方案（不占「同一对象一个进行中」）
 func TestPlan_AfterRollbackDoesNotBlockNewPlan(t *testing.T) {
 	h, _, _, _, _ := rolledBackService(t)

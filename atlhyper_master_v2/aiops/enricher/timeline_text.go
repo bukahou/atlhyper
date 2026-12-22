@@ -158,7 +158,7 @@ func planTimelineText(it aiops.IncidentTimelineItem) string {
 		return "方案" + model.PlanAfterRollbackText(it.Plan.Code) + change
 	case aiops.TimelinePlanWithdrawn:
 		return withdrawnTimelineText(it) + change
-	case aiops.TimelinePlanRecoveredAfterTaken:
+	case aiops.TimelinePlanRecoveredAfterTaken, aiops.TimelinePlanReceipt:
 		return planCodeText(it.Plan.Code) + change
 	}
 	text := "方案失败" + change
@@ -191,6 +191,8 @@ func captureTimelineText(it aiops.IncidentTimelineItem) string {
 		return "抓到了协程剖析（" + target + "）"
 	case aiops.TimelinePlanWithdrawn:
 		return withdrawnTimelineText(it) + "（抓协程剖析，" + target + "）"
+	case aiops.TimelinePlanReceipt:
+		return planCodeText(it.Plan.Code) + "（抓协程剖析，" + target + "）"
 	}
 	text := "没抓到协程剖析（" + target + "）"
 	if it.Plan.Code != "" {

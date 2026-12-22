@@ -38,6 +38,22 @@ func (s *PlanService) hasReceipt(plan *model.ActionPlan) bool {
 	return s.anyCommandSucceeded(plan)
 }
 
+// lateFailure 进观察时没有执行回执的方案，那条指令后来在历史里记了失败、或其实没交给过 Agent：返回指令号与该记的说明代码；没有时 code 为空串
+func (s *PlanService) lateFailure(plan *model.ActionPlan) (cmdID, code string) {
+	if watchEntryCode(plan) == "" {
+		return "", "" // 等到成功的回执才进的观察
+	}
+	cmdID, _ = lastIssued(plan)
+	prev, failCode := s.previousOutcome(plan.ID, cmdID)
+	switch prev {
+	case prevFailed:
+		return cmdID, failCode
+	case prevNotTaken:
+		return cmdID, model.PlanCodeNotDelivered
+	}
+	return "", ""
+}
+
 // confirmedBy 非重启的改动下结论时（达标、没达标要改回），改动生效靠什么确认的：现值是方案设的值、有执行回执为 receipt，
 // 没有回执为 current_value；重启与抓剖析（没有现值可比）、现值不是方案的值或读不到（结论不记在这次改动上）为空串
 func (s *PlanService) confirmedBy(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) string {

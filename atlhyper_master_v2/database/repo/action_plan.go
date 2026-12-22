@@ -15,10 +15,11 @@ type actionPlanRepo struct {
 	db       *sql.DB
 	dialect  database.ActionPlanDialect
 	commands database.CommandDialect // 撤回时与方案写在同一个事务里
+	receipts planReceipts            // 写结论时补上刚到的回执
 }
 
-func newActionPlanRepo(db *sql.DB, dialect database.ActionPlanDialect, commands database.CommandDialect) *actionPlanRepo {
-	return &actionPlanRepo{db: db, dialect: dialect, commands: commands}
+func newActionPlanRepo(db *sql.DB, dialect database.ActionPlanDialect, commands database.CommandDialect, receipts planReceipts) *actionPlanRepo {
+	return &actionPlanRepo{db: db, dialect: dialect, commands: commands, receipts: receipts}
 }
 
 func (r *actionPlanRepo) Create(ctx context.Context, p *database.ActionPlan, first database.ActionPlanStep) error {
@@ -132,17 +133,21 @@ func (r *actionPlanRepo) Steps(ctx context.Context, planID string) ([]database.A
 }
 
 func (r *actionPlanRepo) Transition(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep) (bool, error) {
+	return r.Conclude(ctx, p, from, step, nil)
+}
+
+func (r *actionPlanRepo) Conclude(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep, rule database.PlanReceiptRule) (bool, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
 	}
 	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
 	q, args := r.dialect.UpdateFrom(p, from)
-	return r.transitionIn(ctx, tx, p, step, q, args)
+	return r.transitionIn(ctx, tx, p, step, rule, q, args)
 }
 
-// transitionIn 在 tx 里改状态（update 这一条）、追加一步并提交；影响 0 行时什么都没写、不提交
-func (r *actionPlanRepo) transitionIn(ctx context.Context, tx *sql.Tx, p *database.ActionPlan, step database.ActionPlanStep, update string, args []any) (bool, error) {
+// transitionIn 在 tx 里改状态（update 这一条）、追加一步、按 rule 补记已到的回执（nil = 不核对）并提交；影响 0 行时什么都没写、不提交
+func (r *actionPlanRepo) transitionIn(ctx context.Context, tx *sql.Tx, p *database.ActionPlan, step database.ActionPlanStep, rule database.PlanReceiptRule, update string, args []any) (bool, error) {
 	res, err := tx.ExecContext(ctx, update, args...)
 	if err != nil {
 		if r.dialect.IsTargetBusy(err) {
@@ -162,6 +167,11 @@ func (r *actionPlanRepo) transitionIn(ctx context.Context, tx *sql.Tx, p *databa
 	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 		return false, fmt.Errorf("写方案 %s 的一步: %w", p.ID, err)
 	}
+	if rule != nil {
+		if err := r.receipts.noteConcluded(ctx, tx, rule, p, step.At); err != nil {
+			return false, err
+		}
+	}
 	return true, tx.Commit()
 }
 
@@ -172,7 +182,7 @@ func (r *actionPlanRepo) TransitionGuarded(ctx context.Context, p *database.Acti
 	}
 	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
 	q, args := r.dialect.UpdateFromGuarded(p, from, guard)
-	ok, err := r.transitionIn(ctx, tx, p, step, q, args)
+	ok, err := r.transitionIn(ctx, tx, p, step, nil, q, args)
 	if ok || err != nil {
 		return ok, err
 	}
@@ -237,7 +247,7 @@ func (r *actionPlanRepo) Withdraw(ctx context.Context, p *database.ActionPlan, f
 		}
 	}
 	q, args = r.dialect.UpdateFrom(p, from)
-	ok, err := r.transitionIn(ctx, tx, p, step, q, args)
+	ok, err := r.transitionIn(ctx, tx, p, step, nil, q, args)
 	if err != nil || !ok {
 		return database.PlanStateMoved, err
 	}
@@ -246,20 +256,8 @@ func (r *actionPlanRepo) Withdraw(ctx context.Context, p *database.ActionPlan, f
 
 // commandTaken 没能撤回的指令是不是已经交给过 Agent（执行中、有结论、结果未知）；历史里没有、或确定没执行的不算
 func (r *actionPlanRepo) commandTaken(ctx context.Context, tx *sql.Tx, cmdID string) (bool, error) {
-	q, args := r.commands.SelectByCommandID(cmdID)
-	rows, err := tx.QueryContext(ctx, q, args...)
-	if err != nil {
-		return false, err
-	}
-	defer rows.Close()
-	if !rows.Next() {
-		return false, rows.Err()
-	}
-	row, err := r.commands.ScanRow(rows)
-	if err != nil {
-		return false, err
-	}
-	return !command.NotExecuted(row.Status), nil
+	row, err := r.receipts.command(ctx, tx, cmdID)
+	return row != nil && !command.NotExecuted(row.Status), err
 }
 
 func (r *actionPlanRepo) PlanByCommand(ctx context.Context, cmdID string) (*database.ActionPlan, error) {

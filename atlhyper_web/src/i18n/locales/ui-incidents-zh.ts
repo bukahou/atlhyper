@@ -192,6 +192,11 @@ export const incidentsZh = {
       incident_recovered: "批准之后事件已经恢复或关闭，指令还没被 Agent 取走，撤掉了，集群没有改动。",
       auto_disabled: "自动执行已经关掉，或白名单不再允许这种改动；指令还没被 Agent 取走，撤掉了，集群没有改动。",
       recovered_after_taken: "批准后事件已恢复，指令当时已经取走：改动照常执行，恢复不是它的作用。",
+      late_success: "下结论之后才收到执行回执：Agent 回报执行成功。",
+      late_failure: "下结论之后才收到执行回执：Agent 回报执行失败，这次改动没有执行。",
+      late_rollback_success: "下结论之后才收到改回去的执行回执：Agent 回报执行成功。",
+      late_rollback_failure: "下结论之后才收到改回去的执行回执：Agent 回报执行失败，没有改回去。",
+      conflicting_receipts: "同一条指令先后回报了相反的结果，两条都留着，以先收到的为准。",
       not_issued: "指令没能下发（指令历史写不进，或集群当时收不到指令），集群没有改动。",
       result_unknown: "指令已经发出，但没等到结果；照常观察，期满按结果判断。",
       changed_elsewhere: "这个对象被别处改过，为了不覆盖别人的改动，没有自动改回或重发，需要人看。",
@@ -217,6 +222,11 @@ export const incidentsZh = {
       profile_unreached: "连不上剖析端口或超时，没抓到。",
       no_profile_target: "这个服务已经没有能抓的 Pod 了。",
     } as Record<string, string>,
+    // 待核实的原因（后端给的码）：不改原结论、不重新执行
+    needsVerification: {
+      receipt_contradicts: "待核实：后来收到的执行回执和这里的结论相反。结论没有改、也没有重新执行，请到集群里看一眼改动到底生效没有。",
+      conflicting_receipts: "待核实：同一条指令回报了两个相反的结果。没有重新执行，请到集群里看一眼改动到底生效没有。",
+    } satisfies Record<Exclude<Schemas["ActionPlan"]["needsVerification"], "">, string>,
     // 改回去之后按同一套条件再盯一段的结果；没法判的原因按那一步的说明代码
     afterRollback: {
       watching: "改回后还在按同一套条件盯，看恢复没有；盯满后写在这里。",
@@ -456,6 +466,7 @@ export const incidentsZh = {
       plan_withdrawn: "{actor} 撤回了方案，没有执行：{change} · {object}",
       plan_withdrawn_auto: "方案在执行之前撤回了：{change} · {object}",
       plan_recovered_after_taken: "执行的时候事件已经恢复了：{change} · {object}",
+      plan_receipt: "补记方案的执行回执：{change} · {object}",
       plan_auto_held: "白名单里的方案没有自动执行（要的几项没齐），留在待批准：{change} · {object}",
       plan_auto_held_capture: "没有自动抓剖析（要的几项没齐），留在待批准：{object}",
       plan_approved_capture: "{actor} 批准抓剖析：{object}",

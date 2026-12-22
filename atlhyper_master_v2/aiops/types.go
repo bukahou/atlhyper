@@ -1032,6 +1032,8 @@ const (
 	TimelinePlanRollbackUnjudged     = "plan_rollback_unjudged"
 	// TimelinePlanWithdrawn 批准之后、指令被 Agent 取走之前撤掉了（谁撤的在 Detail 的 actor，为什么在说明代码）
 	TimelinePlanWithdrawn = "plan_withdrawn"
+	// TimelinePlanReceipt 方案下结论之后才到的执行回执（成没成、与结论反不反在说明代码 late_* / conflicting_receipts）
+	TimelinePlanReceipt = "plan_receipt"
 	// TimelinePlanRecoveredAfterTaken 批准之后事件已经恢复，但指令当时已被 Agent 取走，照做
 	TimelinePlanRecoveredAfterTaken = "plan_recovered_after_taken"
 	TimelinePlanAutoHeld            = "plan_auto_held" // 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 Detail 的 gaps），方案留在待批准
@@ -1135,7 +1137,7 @@ const InvestigationScopeSubject = "subject"
 var TimelinePlanKinds = []string{
 	TimelinePlanApproved, TimelinePlanExecuted, TimelinePlanSucceeded, TimelinePlanFailed, TimelinePlanRolledBack, TimelinePlanRollbackFailed,
 	TimelinePlanRollbackRecovered, TimelinePlanRollbackNotRecovered, TimelinePlanRollbackUnjudged,
-	TimelinePlanWithdrawn, TimelinePlanRecoveredAfterTaken, TimelinePlanAutoHeld,
+	TimelinePlanWithdrawn, TimelinePlanRecoveredAfterTaken, TimelinePlanReceipt, TimelinePlanAutoHeld,
 }
 
 // PlanStepDetail 方案那几条时间线的内容（结构化，读回时不解析文字）

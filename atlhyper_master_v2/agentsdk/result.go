@@ -6,11 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
-	"slices"
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/model_v3/command"
 )
 
@@ -191,57 +192,34 @@ func (s *Server) retryPersist(reporter string, result *command.Result, wake bool
 	}()
 }
 
-// persistResult 持久化指令执行结果。reporter 是回报方的集群：非空且历史里这条指令属于另一个集群时
-// 返回 command.ErrNotOwnedByCluster，不写入（空串表示不核对）。recorded：历史里有没有这条指令
+// persistResult 把执行结果记进指令历史（只存结论：Output 只交给同步等待方，不进入持久化）；方案已有结论的，在同一个事务里补记进方案与事件时间线。
+// 与已存下的结论相反的另外留下、照样算收下（⛔ 不让 Agent 一直报）。reporter 是回报方的集群：指令属于另一个集群时返回
+// command.ErrNotOwnedByCluster（空串表示不核对）。recorded：历史里有没有这条指令
 func (s *Server) persistResult(ctx context.Context, reporter, cmdID string, result *command.Result) (recorded bool, err error) {
 	if s.cmdRepo == nil {
 		return false, nil
 	}
-
-	// 获取现有记录
-	history, err := s.cmdRepo.GetByCommandID(ctx, cmdID)
+	resultJSON, err := json.Marshal(result.Metadata())
 	if err != nil {
-		log.ErrorContext(ctx, "读取指令历史失败，执行结果未记入历史", "cmd", cmdID, "err", err)
+		return false, fmt.Errorf("序列化执行结论: %w", err)
+	}
+	outcome, err := s.cmdRepo.RecordResult(ctx, database.ResultRecord{CommandID: cmdID, Reporter: reporter,
+		Status: result.FinalStatus(), ResultJSON: string(resultJSON), ErrorMessage: result.Error, At: time.Now(), Note: s.noteReceipt})
+	if err != nil {
 		return false, err
 	}
-	if history == nil {
-		// 没有历史记录，无需更新：Web 发起的观测查询不写历史（见 command.RecordsHistory），写历史失败的指令也没有
+	switch outcome {
+	case database.ResultNoRecord:
+		// Web 发起的观测查询不写历史（见 command.RecordsHistory）；过了保留期的已清
 		log.DebugContext(ctx, "指令没有历史记录，跳过", "cmd", cmdID)
 		return false, nil
-	}
-	if reporter != "" && history.ClusterID != "" && history.ClusterID != reporter {
+	case database.ResultNotOwned:
 		return true, command.ErrNotOwnedByCluster
-	}
-	if !slices.Contains(awaitingResult, history.Status) {
-		// 已有最终结果：同一条结果的重复回报或重试，不改已存的（结果未知不算最终，迟到的结果照常补上）
-		log.DebugContext(ctx, "指令历史已有最终结果，跳过", "cmd", cmdID, "status", history.Status)
-		return true, nil
-	}
-
-	// 更新结果
-	now := time.Now()
-	history.FinishedAt = &now
-	history.Status = result.FinalStatus()
-	history.ErrorMessage = result.Error
-
-	// 只存执行结论：Output 只交给同步等待方，不进入持久化
-	resultJSON, _ := json.Marshal(result.Metadata())
-	history.Result = string(resultJSON)
-
-	if history.StartedAt == nil {
-		history.StartedAt = &now
-	}
-	history.DurationMs = now.Sub(history.CreatedAt).Milliseconds()
-
-	if _, err := s.cmdRepo.UpdateFrom(ctx, history, awaitingResult...); err != nil {
-		log.ErrorContext(ctx, "更新指令历史失败", "cmd", cmdID, "err", err)
-		return true, err
+	case database.ResultConflict:
+		log.WarnContext(ctx, "同一条指令回报了相反的结果，两条都留着，以先存下的为准", "cmd", cmdID, "success", result.Success, "code", result.Code)
 	}
 	return true, nil
 }
-
-// awaitingResult 历史里还能被执行结果写入的状态；其余是最终结果，不再改写
-var awaitingResult = []string{command.StatusPending, command.StatusRunning, command.StatusUnknown}
 
 // persistExpired 把未被执行的过期指令在历史里标成 timeout
 func (s *Server) persistExpired(cmdID, reason string) {

@@ -186,6 +186,9 @@ type CommandHistoryRepository interface {
 	// UpdateFrom 当前状态在 from 里时写入 cmd 的状态与结果；状态已被别处改过（影响 0 行）时返回 false、什么都不写。
 	// 没有「不看状态就改」的写法：清理、撤回、超时与回执会同时来改同一行
 	UpdateFrom(ctx context.Context, cmd *CommandHistory, from ...string) (bool, error)
+	// RecordResult 把一份执行结果记进历史：还没有结论的写上，已有同样结论的不动，相反的另外留下（两条都在，以先存下的为准）。
+	// 方案下发的指令，按 r.Note 在同一个事务里核对要不要补记进方案与事件时间线；同样的结论再来不再核对（同一条只补一次）
+	RecordResult(ctx context.Context, r ResultRecord) (ResultOutcome, error)
 	// Claim 交给 Agent 之前把这条指令从等待中记为执行中（at 是取走的时刻）。与撤回竞争同一行，只有一个会成
 	Claim(ctx context.Context, cmdID string, at time.Time) (CommandClaim, error)
 	// Revoke 还没被取走的指令记为已撤回；已经不是等待中时返回 false、什么都不写
@@ -560,6 +563,8 @@ type CommandDialect interface {
 	Insert(cmd *CommandHistory) (query string, args []any)
 	UpdateFrom(cmd *CommandHistory, from []string) (query string, args []any)
 	Claim(cmdID string, at time.Time) (query string, args []any)
+	// KeepConflict 留下与已存结果相反的那一份（只留第一份）
+	KeepConflict(cmdID, resultJSON string, at time.Time) (query string, args []any)
 	// Revoke 还没被取走（等待中）的指令记为已撤回，写明原因
 	Revoke(cmdID, reason string, at time.Time) (query string, args []any)
 	SelectByCommandID(cmdID string) (query string, args []any)

@@ -17,13 +17,13 @@ import (
 	"AtlHyper/model_v3/command"
 )
 
-// flakyCmdRepo UpdateFrom 前 failUpdates 次失败；只有成功的才写进 row
+// flakyCmdRepo RecordResult 前 failUpdates 次失败；只有成功的才写进 row
 type flakyCmdRepo struct {
 	database.CommandHistoryRepository
 	mu          sync.Mutex
 	row         *database.CommandHistory
 	failUpdates int
-	updates     int // 尝试 UpdateFrom 的次数（含失败）
+	updates     int // 尝试写的次数（含失败）
 }
 
 func (f *flakyCmdRepo) GetByCommandID(_ context.Context, cmdID string) (*database.CommandHistory, error) {
@@ -36,19 +36,26 @@ func (f *flakyCmdRepo) GetByCommandID(_ context.Context, cmdID string) (*databas
 	return &cp, nil
 }
 
-func (f *flakyCmdRepo) UpdateFrom(_ context.Context, cmd *database.CommandHistory, from ...string) (bool, error) {
+func (f *flakyCmdRepo) RecordResult(_ context.Context, r database.ResultRecord) (database.ResultOutcome, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.row == nil || f.row.CommandID != r.CommandID {
+		return database.ResultNoRecord, nil
+	}
+	if r.Reporter != "" && f.row.ClusterID != "" && f.row.ClusterID != r.Reporter {
+		return database.ResultNotOwned, nil
+	}
 	f.updates++
 	if f.updates <= f.failUpdates {
-		return false, errors.New("database is locked")
+		return database.ResultNoRecord, errors.New("database is locked")
 	}
-	if !slices.Contains(from, f.row.Status) {
-		return false, nil
+	if !slices.Contains([]string{command.StatusPending, command.StatusRunning, command.StatusUnknown}, f.row.Status) {
+		return database.ResultDuplicate, nil
 	}
-	cp := *cmd
+	cp := *f.row
+	cp.Status, cp.Result, cp.ErrorMessage, cp.FinishedAt = r.Status, r.ResultJSON, r.ErrorMessage, &r.At
 	f.row = &cp
-	return true, nil
+	return database.ResultStored, nil
 }
 
 func (f *flakyCmdRepo) snapshot() (database.CommandHistory, int) {
@@ -149,32 +156,6 @@ func TestPersistRetryBudgetWithinRetention(t *testing.T) {
 	}
 	if total <= 0 || total > memory.FinishedRetention/2 {
 		t.Errorf("重试合计 %s，应远短于保留期 %s", total, memory.FinishedRetention)
-	}
-}
-
-// 同一条结果回报两次：已存成功的不被第二次回报改坏
-func TestPersistResult_DuplicateReportKeepsStored(t *testing.T) {
-	finished := time.Now().Add(-time.Minute)
-	repo := &flakyCmdRepo{row: &database.CommandHistory{CommandID: "cmd-1", Status: command.StatusSuccess, FinishedAt: &finished, CreatedAt: finished.Add(-time.Second)}}
-	s := &Server{cmdRepo: repo}
-	if _, err := s.persistResult(context.Background(), "", "cmd-1", &command.Result{CommandID: "cmd-1", Success: false, Error: "again"}); err != nil {
-		t.Fatal(err)
-	}
-	row, updates := repo.snapshot()
-	if row.Status != command.StatusSuccess || updates != 0 || !row.FinishedAt.Equal(finished) {
-		t.Errorf("已存的结果被改了：status=%q updates=%d", row.Status, updates)
-	}
-}
-
-// 已记为结果未知的指令，迟到的结果照常补上
-func TestPersistResult_LateResultReplacesUnknown(t *testing.T) {
-	repo := &flakyCmdRepo{row: &database.CommandHistory{CommandID: "cmd-1", Status: command.StatusUnknown, ErrorMessage: "x", CreatedAt: time.Now().Add(-time.Hour)}}
-	s := &Server{cmdRepo: repo}
-	if _, err := s.persistResult(context.Background(), "", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true}); err != nil {
-		t.Fatal(err)
-	}
-	if row, _ := repo.snapshot(); row.Status != command.StatusSuccess || row.ErrorMessage != "" {
-		t.Errorf("结果未知之后到的结果应补上：status=%q err=%q", row.Status, row.ErrorMessage)
 	}
 }
 

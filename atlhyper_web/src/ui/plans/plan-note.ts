@@ -46,6 +46,11 @@ const STEP_CODES: Record<StepCode, boolean> = {
   incident_recovered: true,
   auto_disabled: true,
   recovered_after_taken: false, // 之后还有别的步，另由 recoveredAfterTakenText 一直写着
+  late_success: true,
+  late_failure: true,
+  late_rollback_success: true,
+  late_rollback_failure: true,
+  conflicting_receipts: true,
 };
 export const PLAN_STEP_CODES = (Object.keys(STEP_CODES) as StepCode[]).filter((c) => STEP_CODES[c]);
 
@@ -67,10 +72,23 @@ export function confirmRevertText(p: ActionPlan, s: (typeof incidentsZh)["plans"
   return (p.irreversibleReason && s.irreversible[p.irreversibleReason]) || s.confirmNoRevert;
 }
 
+// 下结论之后补记的执行回执：状态不变，不是新的结论
+const RECEIPT_CODES = new Set<string>(["late_success", "late_failure", "late_rollback_success", "late_rollback_failure", "conflicting_receipts"] satisfies StepCode[]);
+
+/** 现在这个状态是哪一步定下的（跳过之后补记的回执） */
+function conclusionStep(p: ActionPlan): ActionPlan["steps"][number] | undefined {
+  return p.steps.findLast((st) => !RECEIPT_CODES.has(st.code));
+}
+
+/** 补记的回执，一份一句 */
+export function receiptNotes(p: ActionPlan, s: (typeof incidentsZh)["plans"]): string[] {
+  return p.steps.filter((st) => RECEIPT_CODES.has(st.code)).map((st) => s.codes[st.code]);
+}
+
 export function planNote(p: ActionPlan, s: (typeof incidentsZh)["plans"], now: Date): string {
   if (p.status === "proposed" && p.expiresAt) return fill(s.expiresAt, { time: shortDateTime(p.expiresAt, now) });
   // 已改回之后的那几步（盯恢复没有）由 afterRollbackText 说
-  const code = p.steps.length > 0 && p.status !== "rolled_back" ? p.steps[p.steps.length - 1].code : "";
+  const code = p.status !== "rolled_back" ? (conclusionStep(p)?.code ?? "") : "";
   const note = (code && s.codes[code]) || "";
   const confirmed = (p.confirmedBy && s.confirmedBy[p.confirmedBy]) || "";
   return [note, confirmed].filter(Boolean).join(s.noteSep);
@@ -83,7 +101,7 @@ export function recoveredAfterTakenText(p: ActionPlan, s: (typeof incidentsZh)["
 
 /** 改回去之后服务恢复没有（后端按同一套条件再盯一段的结果）；没改回过、升级前就已改回的为 null */
 export function afterRollbackText(p: ActionPlan, s: (typeof incidentsZh)["plans"]): { text: string; tone: "ok" | "crit" | "warn" | "mut2" } | null {
-  const last = p.steps[p.steps.length - 1];
+  const last = conclusionStep(p);
   switch (p.afterRollback) {
     case "":
       return null;

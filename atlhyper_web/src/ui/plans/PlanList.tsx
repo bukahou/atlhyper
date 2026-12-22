@@ -25,7 +25,7 @@ import { hpaLead } from "./hpa-text";
 import { CaptureResult, CaptureWhat } from "./PlanCapture";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { PlanImpact } from "./PlanImpact";
-import { afterRollbackText, confirmRevertText, planNote, recoveredAfterTakenText } from "./plan-note";
+import { afterRollbackText, confirmRevertText, planNote, receiptNotes, recoveredAfterTakenText } from "./plan-note";
 import { planGapsNote } from "./gaps-text";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
@@ -105,6 +105,12 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           const after = afterRollbackText(p, s);
           return after ? <p className={`sm ${after.tone}`}>{after.text}</p> : null;
         })()}
+        {p.needsVerification && <p className="sm crit">{s.needsVerification[p.needsVerification]}</p>}
+        {receiptNotes(p, s).map((note, i) => (
+          <p key={i} className={p.needsVerification ? "sm warn" : "xs mut2"}>
+            {note}
+          </p>
+        ))}
         {recoveredAfterTakenText(p, s) && <p className="sm warn">{recoveredAfterTakenText(p, s)}</p>}
         {(() => {
           const note = planNote(p, s, now);

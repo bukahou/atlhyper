@@ -27,6 +27,17 @@ func (f *fakeCmdRepo) UpdateFrom(_ context.Context, cmd *database.CommandHistory
 	return true, nil
 }
 
+func (f *fakeCmdRepo) RecordResult(_ context.Context, r database.ResultRecord) (database.ResultOutcome, error) {
+	if f.row == nil {
+		return database.ResultNoRecord, nil
+	}
+	if r.Reporter != "" && f.row.ClusterID != "" && f.row.ClusterID != r.Reporter {
+		return database.ResultNotOwned, nil
+	}
+	f.row.Status, f.row.Result = r.Status, r.ResultJSON
+	return database.ResultStored, nil
+}
+
 // Claim row 是哪条指令的历史就占哪条，known 里的也占得到，别的没有历史
 func (f *fakeCmdRepo) Claim(_ context.Context, cmdID string, _ time.Time) (database.CommandClaim, error) {
 	if slices.Contains(f.known, cmdID) {

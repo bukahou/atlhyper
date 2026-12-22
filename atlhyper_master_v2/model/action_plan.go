@@ -102,7 +102,7 @@ const (
 // PlanWatchMarker 观察里的标记步：状态不变，只记下从哪一刻起盯、在等什么、或执行时事件已经恢复，不是一次新的执行
 func PlanWatchMarker(code string) bool {
 	switch code {
-	case PlanCodeRolloutDone, PlanCodeAwaitingController, PlanCodeControllerCaughtUp, PlanCodeRecoveredAfterTaken:
+	case PlanCodeRolloutDone, PlanCodeAwaitingController, PlanCodeControllerCaughtUp, PlanCodeRecoveredAfterTaken, PlanCodeConflictingReceipts:
 		return true
 	}
 	return false
@@ -490,6 +490,9 @@ type ActionPlan struct {
 	// ConfirmedBy 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的：PlanConfirmedBy*；
 	// 还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
 	ConfirmedBy string `json:"confirmedBy"`
+	// NeedsVerification 待核实：方案下结论之后才到的执行回执与结论相反，或同一条指令回报了两个相反的结果（PlanVerify*）。
+	// 不改原结论、不重新执行，等人看；没有为空串
+	NeedsVerification string `json:"needsVerification"`
 	// Withdrawable 现在能不能撤回：执行中、指令还没被 Agent 取走（取走之后撤不掉）
 	Withdrawable bool `json:"withdrawable"`
 	// AfterRollback 改回去之后再盯一段的结果（PlanAfterRollback*）；没改回过、升级前就已改回的为空串

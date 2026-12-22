@@ -106,6 +106,21 @@ test("取走之后事件才恢复：写明改动照常执行、恢复不是它�
   await expect(page.locator(`#plan-${waitingPlan.id}`).getByText(t.ui.incidents.plans.codes.recovered_after_taken)).toBeVisible();
 });
 
+test("下结论之后才到、与结论相反的回执：结论照旧写着，另写明待核实与收到了什么", async ({ page, app, backend, t }) => {
+  const s = t.ui.incidents.plans;
+  const at = waitingPlan.steps[1].at;
+  const step = (status: string, code: "" | "changed_elsewhere" | "criteria_met" | "late_failure") => ({ at, status, actor: "atlhyper", commandId: "cmd-81", code, unmet: [] });
+  const verify = { ...waitingPlan, status: "succeeded" as const, withdrawable: false, confirmedBy: "current_value" as const, needsVerification: "receipt_contradicts" as const,
+    steps: [...waitingPlan.steps, step("watching", ""), step("succeeded", "criteria_met"), step("succeeded", "late_failure")] };
+  backend.on("GET /api/v2/plans", { plans: [verify], finishedOmitted: 0, leftover: [] });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const plan = page.locator(`#plan-${waitingPlan.id}`);
+  await expect(plan.getByText(s.status.succeeded, { exact: true })).toBeVisible();
+  await expect(plan.getByText(s.needsVerification.receipt_contradicts)).toBeVisible();
+  await expect(plan.getByText(s.codes.late_failure)).toBeVisible();
+  await expect(plan.getByText(s.confirmedBy.current_value)).toBeVisible();
+});
+
 const LEFT_INCIDENT = "inc-before-501";
 const leftover = {
   ...rolledBackPlan, id: "plan-640", incidentId: LEFT_INCIDENT, title: "Add one replica to checkout", status: "failed" as const, afterRollback: "" as const,

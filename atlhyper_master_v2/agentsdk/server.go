@@ -24,14 +24,16 @@ var log = logger.Module("AgentSDK")
 
 // Server AgentSDK HTTP Server
 type Server struct {
-	port       int
-	timeout    time.Duration
-	bus        mq.Consumer
-	processor  processor.Processor
-	cmdRepo    database.CommandHistoryRepository
-	gate       DeliveryGate
-	cmdTTL     time.Duration // 指令有效期，0 表示用默认值
-	httpServer *http.Server
+	port      int
+	timeout   time.Duration
+	bus       mq.Consumer
+	processor processor.Processor
+	cmdRepo   database.CommandHistoryRepository
+	gate      DeliveryGate
+	// noteReceipt 方案已有结论之后才到的回执怎么补记
+	noteReceipt database.PlanReceiptRule
+	cmdTTL      time.Duration // 指令有效期，0 表示用默认值
+	httpServer  *http.Server
 
 	authMode         AuthMode
 	clusters         ClusterDirectory
@@ -71,6 +73,8 @@ type Config struct {
 	CmdRepo        database.CommandHistoryRepository
 	// Gate 会改集群的指令交给 Agent 之前再核对一次（可选；nil = 不核对）
 	Gate DeliveryGate
+	// NoteReceipt 方案已有结论之后才到的回执要不要补记进方案与事件时间线（可选；nil = 只记指令历史）
+	NoteReceipt database.PlanReceiptRule
 
 	// AuthMode 认证模式；空值按 enforce（见 authModeOrEnforce），关闭必须显式给 off
 	AuthMode AuthMode
@@ -102,6 +106,7 @@ func NewServer(cfg Config) *Server {
 		processor:        cfg.Processor,
 		cmdRepo:          cfg.CmdRepo,
 		gate:             cfg.Gate,
+		noteReceipt:      cfg.NoteReceipt,
 		authMode:         authModeOrEnforce(cfg.AuthMode),
 		clusters:         cfg.Clusters,
 		warnings:         newWarnLimiter(unauthenticatedWarnWindow, time.Now),

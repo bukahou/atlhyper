@@ -186,6 +186,10 @@ func (m *mockCommandRepo) Create(ctx context.Context, cmd *database.CommandHisto
 func (m *mockCommandRepo) UpdateFrom(context.Context, *database.CommandHistory, ...string) (bool, error) {
 	return true, nil
 }
+func (m *mockCommandRepo) RecordResult(context.Context, database.ResultRecord) (database.ResultOutcome, error) {
+	return database.ResultStored, nil
+}
+
 func (m *mockCommandRepo) Claim(context.Context, string, time.Time) (database.CommandClaim, error) {
 	return database.CommandClaimed, nil
 }

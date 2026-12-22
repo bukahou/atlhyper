@@ -675,7 +675,13 @@ func (s *PlanService) writeStep(ctx context.Context, id, from string, step datab
 	for _, change := range also {
 		change(row)
 	}
-	ok, err := s.repo.Transition(ctx, row, from, step)
+	write := s.repo.Transition
+	if !model.PlanIsOpen(step.Status) { // 下结论：判完到写下之间刚到的回执在同一个事务里补上
+		write = func(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep) (bool, error) {
+			return s.repo.Conclude(ctx, p, from, step, NoteLateReceipt)
+		}
+	}
+	ok, err := write(ctx, row, from, step)
 	if err != nil {
 		log.Error("改方案状态失败", "plan", id, "to", step.Status, "err", err)
 		return false, err
@@ -792,8 +798,8 @@ func keepsChange(p *model.ActionPlan) bool {
 	if p.Change.IsReadOnly() {
 		return false
 	}
-	if p.Status == model.PlanFailed && len(p.Steps) > 0 {
-		return p.Steps[len(p.Steps)-1].Code == model.PlanCodeIncidentReopened
+	if st := p.ConclusionStep(); p.Status == model.PlanFailed && st != nil {
+		return st.Code == model.PlanCodeIncidentReopened
 	}
 	return p.Status == model.PlanSucceeded
 }

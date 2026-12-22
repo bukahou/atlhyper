@@ -79,6 +79,11 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		return
 	}
 	now := s.now()
+	// 进观察时结果没回来、之后才收到失败的回执：那条指令没改过东西，现值正好相符也不是它做成的，不往下判、不改回去
+	if cmdID, code := s.lateFailure(plan); code != "" {
+		s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanFailed, Actor: actorSystem, CommandID: cmdID, Code: code})
+		return
+	}
 	o := s.observe(plan, window{status: model.PlanWatching, start: start}, now)
 	switch o.verdict {
 	case verdictWaiting:

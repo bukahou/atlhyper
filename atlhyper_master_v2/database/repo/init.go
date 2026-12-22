@@ -48,7 +48,8 @@ func Init(db *database.DB, dialect database.Dialect) {
 	db.ConformanceReport = newConformanceReportRepo(db.Conn, dialect.ConformanceReport())
 	db.ErrorGroups = newErrorGroupRepo(db.Conn, dialect.ErrorGroup())
 	db.Cluster = newClusterRepo(db.Conn, dialect.Cluster())
-	db.Command = newCommandRepo(db.Conn, dialect.Command())
+	receipts := planReceipts{plans: dialect.ActionPlan(), commands: dialect.Command(), incidents: dialect.AIOpsIncident()}
+	db.Command = newCommandRepo(db.Conn, dialect.Command(), receipts)
 	db.Settings = newSettingsRepo(db.Conn, dialect.Settings())
 	db.AIConversation = newAIConversationRepo(db.Conn, dialect.AIConversation())
 	db.AIMessage = newAIMessageRepo(db.Conn, dialect.AIMessage())
@@ -63,7 +64,7 @@ func Init(db *database.DB, dialect database.Dialect) {
 	db.AIOpsGraph = newAIOpsGraphRepo(db.Conn, dialect.AIOpsGraph())
 	db.AIOpsIncident = newAIOpsIncidentRepo(db.Conn, dialect.AIOpsIncident())
 	db.AIOpsRiskHistory = newAIOpsRiskHistoryRepo(db.Conn, dialect.AIOpsRiskHistory())
-	db.ActionPlans = newActionPlanRepo(db.Conn, dialect.ActionPlan(), dialect.Command())
+	db.ActionPlans = newActionPlanRepo(db.Conn, dialect.ActionPlan(), dialect.Command(), receipts)
 	db.IncidentOwners = newIncidentOwnerRepo(db.Conn, dialect.IncidentOwner(), dialect.AIOpsIncident().InsertTimeline)
 	db.AIAutonomy = newAIAutonomyRepo(db.Conn, dialect.AIAutonomy())
 	db.AlertConditions = newAlertConditionRepo(db.Conn, dialect.AlertCondition())
