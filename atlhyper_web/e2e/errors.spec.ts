@@ -21,6 +21,14 @@ test("旧问题：早就出现过的不说成第一次出现", async ({ page, ap
   await expect(page.getByText(sentence(x.now.firstTime))).toHaveCount(0);
 });
 
+test("定位不到行：出错的请求接在主卡下面，不留一大块空白", async ({ page, app, t }) => {
+  await app.open(paths.error(UNLOCATED_ERROR));
+  const main = (await page.locator(".ed-main").boundingBox())!;
+  const requests = (await page.locator(".card", { has: page.getByRole("heading", { name: t.ui.errors.detail.requests.title }) }).boundingBox())!;
+  expect([requests.x, requests.width]).toEqual([main.x, main.width]);
+  expect(requests.y - (main.y + main.height)).toBeLessThan(24);
+});
+
 test("定位不到行：写为什么没有、怎么才能有", async ({ page, app, t }) => {
   const x = t.ui.errors.detail;
   await app.open(paths.error(UNLOCATED_ERROR));

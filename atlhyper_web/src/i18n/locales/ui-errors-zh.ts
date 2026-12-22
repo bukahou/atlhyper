@@ -13,6 +13,7 @@ export const errorsZh = {
   title: "错误",
   desc: "同一种错误合并成一条。看它是新出现的还是老问题、什么时候开始的、影响了多少请求。",
   all: "全部",
+  classLabel: "谁的问题",
   service: "服务",
   allServices: "全部服务",
   /** 「服务」下拉的一项：名字唯一时 */

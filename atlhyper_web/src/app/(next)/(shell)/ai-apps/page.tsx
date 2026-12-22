@@ -21,6 +21,8 @@ import { UsesOverview } from "@/ui/ai-apps/UsesOverview";
 import { ToolsTable } from "@/ui/ai-apps/ToolsTable";
 import { BudgetCard, CallsCard, NotInstrumented, UsesTable } from "@/ui/ai-apps/UsesTables";
 import { useUiRange } from "@/ui/hooks/useUiRange";
+import { InsightView } from "@/ui/insight/InsightLine";
+import { FilterBar } from "@/ui/primitives/FilterBar";
 import { PageHeader } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -45,39 +47,37 @@ export default function AIAppsPage() {
   const budgets = useQuery(aiBudgetsQuery(ready && can("ai.settings.read")));
   return (
     <main className="content">
-      <PageHeader
-        className="c12"
-        title={a.title}
-        desc={a.desc}
-        actions={
-          <div className="row wrap">
-            <select
-              className="input sel"
-              value={String(pickedIndex)}
-              onChange={(e) => {
-                const o = serviceOptions[Number(e.target.value)];
-                setFilter((f) => ({ ...f, namespace: o?.namespace ?? "", service: o?.name ?? "", env: o ? o.environment : undefined }));
-              }}
-              aria-label={a.filterService}
-            >
-              <option value="-1">{a.allServices}</option>
-              {serviceOptions.map((o, i) => {
+      <PageHeader className="c12" title={a.title} desc={a.desc} />
+      {/* 那句结论与「看这一次」由后端给 */}
+      {uses.data && <InsightView insight={uses.data.insight} />}
+      <FilterBar
+        groups={[
+          {
+            key: "service",
+            label: a.filterService,
+            value: String(pickedIndex),
+            options: [
+              { value: "-1", label: a.allServices },
+              ...serviceOptions.map((o, i) => {
                 const tag = distinguishText(o, t.ui.services);
-                return (
-                  <option key={`${i}`} value={String(i)}>
-                    {fill(tag ? a.optionTagged : a.option, { name: o.name, tag, calls: o.calls })}
-                  </option>
-                );
-              })}
-            </select>
-            <select className="input sel" value={filter.model} onChange={(e) => setFilter((f) => ({ ...f, model: e.target.value }))} aria-label={a.filterModel}>
-              <option value="">{a.allModels}</option>
-              {(uses.data?.models ?? []).map((o) => (
-                <option key={o.name} value={o.name}>{fill(a.option, { name: o.name, calls: o.calls })}</option>
-              ))}
-            </select>
-          </div>
-        }
+                return { value: String(i), label: fill(tag ? a.optionTagged : a.option, { name: o.name, tag, calls: o.calls }) };
+              }),
+            ],
+            onChange: (v) => {
+              const o = serviceOptions[Number(v)];
+              setFilter((f) => ({ ...f, namespace: o?.namespace ?? "", service: o?.name ?? "", env: o ? o.environment : undefined }));
+            },
+            as: "select",
+          },
+          {
+            key: "model",
+            label: a.filterModel,
+            value: filter.model,
+            options: [{ value: "", label: a.allModels }, ...(uses.data?.models ?? []).map((o) => ({ value: o.name, label: fill(a.option, { name: o.name, calls: o.calls }) }))],
+            onChange: (model) => setFilter((f) => ({ ...f, model })),
+            as: "select",
+          },
+        ]}
       />
       {uses.data ? (
         <>

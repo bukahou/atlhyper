@@ -472,9 +472,12 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 		}
 	}
 	out.Summary.UnderRequested.Count = len(under)
-	out.Summary.UnderRequested.Items = model.ListedWorkloads(under)
+	out.Summary.UnderRequested.Items = model.ListedWorkloads(under)[:min(underNamed, len(under))]
 	return out, nil
 }
+
+// underNamed 「申请不够的」点名几个（最要紧的在前）；其余看 rightsizing 表
+const underNamed = 2
 
 // ForecastDetail 见 Capacity
 func (s *Service) ForecastDetail(ctx context.Context, clusterID, key string) (*model.CapacityForecastDetail, error) {

@@ -17,6 +17,7 @@ import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { paths } from "@/ui/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
+import { singleRow } from "@/ui/resources/change-text";
 import { ChangeRow } from "@/ui/resources/ChangeRow";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { TimelineEvent } from "./TimelineEvent";
@@ -31,7 +32,7 @@ export function IncidentTimelineCard({ query, planned, now, className }: { query
   // 早于开始的写出早多久；入口事件路径上的组件：后端写了为什么有关。都放在这一行下面
   const change = (ch: ChangeItem, inTimeline: boolean) => (
     <div className="if-change" key={ch.id}>
-      <ChangeRow item={ch} now={now} showEntity inTimeline={inTimeline} />
+      <ChangeRow row={singleRow(ch)} now={now} showEntity inTimeline={inTimeline} />
       {ch.beforeStartSeconds !== undefined && <p className="sm mut">{beforeStartText(ch.beforeStartSeconds, round, c, t.ui.incidents.duration)}</p>}
       {ch.related && <p className="sm mut">{fill(c.relatedBecause, { why: phrase(ch.related) })}</p>}
     </div>

@@ -26,6 +26,7 @@ export const sloJa: typeof sloZh = {
   table: {
     title: "外部向けの入口",
     hint: "{count} 個 · 行をクリックすると下に詳細を表示",
+    quiet: "ほか {n} 個は目標期間（{target}）内にリクエストがありません",
     entry: "入口",
     bars: "直近 7 日",
     bars24h: "直近 24 時間",

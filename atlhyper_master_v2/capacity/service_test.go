@@ -275,7 +275,7 @@ func TestForecasts_ComparedCount(t *testing.T) {
 	}
 }
 
-// 「申请不够的」列出的名字由后端给成显示形式：命名空间/名字（两个命名空间里同名的分得开）；同一命名空间里同名的不同类型再带上类型；顺序同 rightsizing 表
+// 「申请不够的」写个数与最要紧的两个；名字由后端给成显示形式：命名空间/名字（两个命名空间里同名的分得开）；顺序同 rightsizing 表
 func TestForecasts_UnderRequestedLabels(t *testing.T) {
 	s, _ := newTestService(&fakeAgent{}, nil)
 	ctx := context.Background()
@@ -300,7 +300,8 @@ func TestForecasts_UnderRequestedLabels(t *testing.T) {
 	for _, it := range list.Summary.UnderRequested.Items {
 		got = append(got, it.Label)
 	}
-	want := []string{"shop/agent", "shop-dev/agent", "data/deployment/cache", "data/statefulset/cache"}
+	// 个数是全部的，名字只给最要紧的两个（名单在 rightsizing 表里）
+	want := []string{"shop/agent", "shop-dev/agent"}
 	if list.Summary.UnderRequested.Count != 4 || !slices.Equal(got, want) {
 		t.Errorf("显示名 got %q want %q（count %d）", got, want, list.Summary.UnderRequested.Count)
 	}

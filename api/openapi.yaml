@@ -256,7 +256,7 @@ paths:
       description: >-
         0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串。设置的修改（setting_changed）：谁改的、改前改后的值（detail.fields）、
         自定告警条件的名字（detail.conditionName）只给有 audit.read 的人。不给时间窗时取最近 24 小时；带 entity 时取整个保留期（30 天）。
-        翻页：时间窗固定，按 nextOffset 往前取
+        同一次发布的几个组件合成一行；offset 与 limit 按行数。翻页：时间窗固定，按 nextOffset 往前取
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -284,7 +284,7 @@ paths:
           minimum: 0
           maximum: 5000
           default: 0
-        description: 跳过最新的多少条（同一个时间窗往前翻页）
+        description: 跳过最新的多少行（同一个时间窗往前翻页）
       - name: kinds
         in: query
         schema:
@@ -303,7 +303,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ChangeListResponse'
+                $ref: '#/components/schemas/ChangeRowsResponse'
         '400':
           description: 参数不对
           content:
@@ -9232,11 +9232,11 @@ components:
       - schedule
       - unknown
       - none
-    ChangeListResponse:
+    ChangeRowsResponse:
       type: object
       additionalProperties: false
       required:
-      - items
+      - rows
       - total
       - nextOffset
       - filters
@@ -9258,18 +9258,66 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/ChangeOrigin'
-        items:
+        rows:
           type: array
+          description: 最新的在前，最多 limit 行；同一次发布的几个组件合成一行
           items:
-            $ref: '#/components/schemas/ChangeItem'
+            $ref: '#/components/schemas/ChangeRow'
         total:
           type: integer
           format: int64
-          description: 时间窗内满足条件的总条数（可能多于 items）
+          description: 时间窗内满足条件的变更共多少条（合成一行的按条数算，所以可能多于行数）
         nextOffset:
           type: integer
           nullable: true
-          description: 还有更早的：同一个时间窗、用这个 offset 取下一页；没有了为 null
+          description: 还有更早的：同一个时间窗、用这个 offset（按行数）取下一页；没有了为 null
+    ChangeRow:
+      type: object
+      additionalProperties: false
+      description: 变更列表的一行：一条变更，或同一次发布的几个组件
+      required: [id, at, items]
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+          format: date-time
+          description: 几个组件时是最晚的那个
+        items:
+          type: array
+          minItems: 1
+          description: 几个组件时最晚的在前
+          items:
+            $ref: '#/components/schemas/ChangeItem'
+        release:
+          $ref: '#/components/schemas/ChangeRelease'
+    ChangeRelease:
+      type: object
+      additionalProperties: false
+      description: 几个组件合成一行时才有：同一个应用的几个组件 10 分钟内换到同一个版本
+      required: [app, version, components]
+      properties:
+        app:
+          type: string
+          description: Argo 应用；不是 Argo 同步的是命名空间
+        version:
+          $ref: '#/components/schemas/ChangeVersion'
+        components:
+          type: array
+          description: 工作负载的名字，几个共有的开头不写（shop-web、shop-api → web、api）
+          items:
+            type: string
+    ChangeVersion:
+      type: object
+      additionalProperties: false
+      description: 换镜像的前后两版：标签（两版都带提交号时去掉共有的开头，如 dev-2d63177 → 2d63177），没有标签时是摘要的前 12 位
+      required: [from, to]
+      properties:
+        from:
+          type: string
+          description: 几个组件从不同的版本换过来时为空串
+        to:
+          type: string
     ChangeItem:
       type: object
       additionalProperties: false
@@ -9294,6 +9342,9 @@ components:
           $ref: '#/components/schemas/ChangeEntity'
         detail:
           $ref: '#/components/schemas/ChangeDetail'
+        version:
+          description: 只在 rollout：换了镜像时的前后两版；没换镜像、只换了镜像仓库时不给
+          allOf: [{$ref: '#/components/schemas/ChangeVersion'}]
         actor:
           type: string
           description: 操作人（经 AtlHyper 下发的人、Argo 手动同步时 Argo 记下的发起人；设置的修改要 audit.read）；认不出、或调用方无权看时为空串
@@ -12184,6 +12235,7 @@ components:
           description: 顶栏的时间范围对不上时怎么换的：rounded = 没有这一档，用了能盖住它的最短一档；custom = 终点不在现在的时段用不了，用默认窗口；对得上为空串
         domains:
           type: array
+          description: 要紧的在前：没达标的、达标的（各按错误预算剩得少的在前）、这一轮没采到的、目标窗口里没有请求的
           items:
             $ref: '#/components/schemas/SLOV2DomainSLOResponseV2'
         summary:
@@ -15746,6 +15798,7 @@ components:
           type: integer
         items:
           type: array
+          description: 最要紧的两个（count 是全部的个数，全部在 /capacity/rightsizing 里）
           items:
             $ref: '#/components/schemas/CapacityListedWorkload'
     CapacityListedWorkload:
@@ -18511,7 +18564,7 @@ components:
     APMTraceDetailView:
       type: object
       additionalProperties: false
-      required: [traceId, durationMs, serviceCount, spanCount, spans, hasError, focusSpanId]
+      required: [traceId, durationMs, serviceCount, spanCount, spans, hasError, focusSpanId, repeats]
       description: 链路详情页：链路本身加上失败与否、默认选中的一段（判法只在后端）
       properties:
         traceId:
@@ -18529,6 +18582,27 @@ components:
         hasError:
           type: boolean
           description: 有任一段出错（与链路列表的 hasError 同一判法）
+        repeats:
+          type: array
+          description: spans 里连着重复的同一种操作（同一个上级、同一个服务、同一种操作、语句只有值不同；至少连着 3 段，带下级的、出错的不算），页面合成一行
+          items:
+            type: object
+            additionalProperties: false
+            required: [firstSpanId, count, offsetMs, elapsedMs, slowestMs]
+            properties:
+              firstSpanId:
+                type: string
+              count:
+                type: integer
+                description: 从第一段起连着的几段（spans 的顺序）
+              offsetMs:
+                type: number
+                description: 第一段从整条链路开始过了多久（毫秒）
+              elapsedMs:
+                type: number
+                description: 从第一段开始到最后结束的那段结束（毫秒）
+              slowestMs:
+                type: number
         focusSpanId:
           type: string
           description: 默认选中的一段：第一段出错的，没有出错的选根；没有段为空串
@@ -18983,6 +19057,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InsightPhrase'
+        anomalies:
+          description: 只在标题是 brief.calm_anomalies 时：是哪几个对象
+          allOf: [{$ref: '#/components/schemas/BriefAnomalies'}]
         incidentId:
           type: string
           nullable: true
@@ -19008,6 +19085,33 @@ components:
           items:
             type: string
             enum: [signals, incidents, risk, incident_detail, investigation, slo]
+    BriefAnomalies:
+      type: object
+      additionalProperties: false
+      description: 有异常信号、还没到开事件的对象
+      required: [items, more]
+      properties:
+        items:
+          type: array
+          description: 风险最高的几个（最多 3 个，最高的在前）
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, namespace, name]
+            properties:
+              type:
+                type: string
+                description: service / pod / node / ingress 等
+              namespace:
+                type: string
+              name:
+                type: string
+              host:
+                type: string
+                description: 入口对应的域名；对不上时不给
+        more:
+          type: integer
+          description: 没列出来的还有几个
     BriefKPI:
       type: object
       additionalProperties: false
@@ -20232,6 +20336,17 @@ components:
                 minimum: 0
                 maximum: 4
                 description: 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算；没有业务服务调用它的为 1），最多 4 列；其余层为 0
+              randomDatabase:
+                type: object
+                additionalProperties: false
+                description: 数据库的库名是程序随机起的（一个 UUID，嵌入式数据库的内存库常这样）时给，页面用它写成看得懂的名字；其余不给
+                required: [system, short]
+                properties:
+                  system:
+                    type: string
+                  short:
+                    type: string
+                    description: 编号的前 8 位
               nodeNames:
                 type: array
                 description: 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组

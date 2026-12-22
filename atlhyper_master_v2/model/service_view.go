@@ -371,6 +371,14 @@ type ServiceMapNode struct {
 	// Depth 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算），
 	// 最多 4 列；其余层为 0
 	Depth int `json:"depth"`
+	// RandomDatabase 数据库的库名是程序随机起的（一个 UUID）时，给人看的写法用它；其余没有
+	RandomDatabase *RandomDatabase `json:"randomDatabase,omitempty"`
+}
+
+// RandomDatabase 库名是随机起的数据库：是哪种数据库、编号的前 8 位
+type RandomDatabase struct {
+	System string `json:"system"`
+	Short  string `json:"short"`
 }
 
 // ServiceMapEdge 一条调用（入口 → 服务的边只有 source / target）

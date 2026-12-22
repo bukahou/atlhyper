@@ -55,6 +55,9 @@ export const tracesZh = {
     ask: "问 AtlHyper",
     waterfall: "每一段花了多久",
     waterfallSub: "缩进表示谁调用谁，点一段看它的详情",
+    // 连着重复的同一种操作合成一行
+    repeat: "× {n}，最慢 {slowest}",
+    repeatHide: "收起这 {n} 段",
     oldAgent: "这个集群的 Agent 版本较旧，没有排好的层级，按时间顺序列出。",
     selected: "选中的这一段",
     fields: { operation: "操作", spanName: "段名", kind: "类型", service: "服务", peer: "调的是谁", rpc: "远程调用", start: "开始", startText: "请求开始后 {ms}", duration: "耗时", status: "结果", statusCode: "状态码 {code}", db: "数据库", statement: "语句", http: "HTTP", error: "错误", statusMessage: "状态信息", errorSource: "异常来自", stacktrace: "调用栈" },

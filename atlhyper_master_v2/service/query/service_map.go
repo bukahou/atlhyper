@@ -136,6 +136,9 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 		if n.Type == "database" {
 			node.Kind, node.Tier, node.Namespace = "database", model.MapTierData, ""
 			node.Status = healthStatus(n.Status)
+			if system, short, ok := apm.RandomDatabase(n.Name); ok {
+				node.RandomDatabase = &model.RandomDatabase{System: system, Short: short}
+			}
 		} else {
 			node.Kind, node.Tier = "service", model.MapTierApp
 			if edgeTier[n.Id] {

@@ -135,7 +135,7 @@ export interface paths {
         };
         /**
          * 变更时间线（快照比对发现的变更、方案的执行与改回、AtlHyper 下发的写指令、AtlHyper 自己的设置修改，最新的在前）
-         * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串。设置的修改（setting_changed）：谁改的、改前改后的值（detail.fields）、 自定告警条件的名字（detail.conditionName）只给有 audit.read 的人。不给时间窗时取最近 24 小时；带 entity 时取整个保留期（30 天）。 翻页：时间窗固定，按 nextOffset 往前取
+         * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串。设置的修改（setting_changed）：谁改的、改前改后的值（detail.fields）、 自定告警条件的名字（detail.conditionName）只给有 audit.read 的人。不给时间窗时取最近 24 小时；带 entity 时取整个保留期（30 天）。 同一次发布的几个组件合成一行；offset 与 limit 按行数。翻页：时间窗固定，按 nextOffset 往前取
          */
         get: operations["listChanges"];
         put?: never;
@@ -3964,21 +3964,48 @@ export interface components {
          * @enum {string}
          */
         ChangeOrigin: "atlhyper" | "argocd" | "restart" | "hpa" | "manual" | "schedule" | "unknown" | "none";
-        ChangeListResponse: {
+        ChangeRowsResponse: {
             window: components["schemas"]["DataWindow"];
             /** @description 可以筛的种类与来源（页面的可选项） */
             filters: {
                 kinds: components["schemas"]["ChangeKind"][];
                 origins: components["schemas"]["ChangeOrigin"][];
             };
-            items: components["schemas"]["ChangeItem"][];
+            /** @description 最新的在前，最多 limit 行；同一次发布的几个组件合成一行 */
+            rows: components["schemas"]["ChangeRow"][];
             /**
              * Format: int64
-             * @description 时间窗内满足条件的总条数（可能多于 items）
+             * @description 时间窗内满足条件的变更共多少条（合成一行的按条数算，所以可能多于行数）
              */
             total: number;
-            /** @description 还有更早的：同一个时间窗、用这个 offset 取下一页；没有了为 null */
+            /** @description 还有更早的：同一个时间窗、用这个 offset（按行数）取下一页；没有了为 null */
             nextOffset: number | null;
+        };
+        /** @description 变更列表的一行：一条变更，或同一次发布的几个组件 */
+        ChangeRow: {
+            id: string;
+            /**
+             * Format: date-time
+             * @description 几个组件时是最晚的那个
+             */
+            at: string;
+            /** @description 几个组件时最晚的在前 */
+            items: components["schemas"]["ChangeItem"][];
+            release?: components["schemas"]["ChangeRelease"];
+        };
+        /** @description 几个组件合成一行时才有：同一个应用的几个组件 10 分钟内换到同一个版本 */
+        ChangeRelease: {
+            /** @description Argo 应用；不是 Argo 同步的是命名空间 */
+            app: string;
+            version: components["schemas"]["ChangeVersion"];
+            /** @description 工作负载的名字，几个共有的开头不写（shop-web、shop-api → web、api） */
+            components: string[];
+        };
+        /** @description 换镜像的前后两版：标签（两版都带提交号时去掉共有的开头，如 dev-2d63177 → 2d63177），没有标签时是摘要的前 12 位 */
+        ChangeVersion: {
+            /** @description 几个组件从不同的版本换过来时为空串 */
+            from: string;
+            to: string;
         };
         ChangeItem: {
             id: string;
@@ -3987,6 +4014,8 @@ export interface components {
             kind: components["schemas"]["ChangeKind"];
             entity: components["schemas"]["ChangeEntity"];
             detail: components["schemas"]["ChangeDetail"];
+            /** @description 只在 rollout：换了镜像时的前后两版；没换镜像、只换了镜像仓库时不给 */
+            version?: components["schemas"]["ChangeVersion"];
             /** @description 操作人（经 AtlHyper 下发的人、Argo 手动同步时 Argo 记下的发起人；设置的修改要 audit.read）；认不出、或调用方无权看时为空串 */
             actor: string;
             /**
@@ -5655,6 +5684,7 @@ export interface components {
              * @enum {string}
              */
             windowNote: "" | "rounded" | "custom";
+            /** @description 要紧的在前：没达标的、达标的（各按错误预算剩得少的在前）、这一轮没采到的、目标窗口里没有请求的 */
             domains: components["schemas"]["SLOV2DomainSLOResponseV2"][];
             summary: components["schemas"]["SLOV2SLOSummary"];
             windowOptions: number[];
@@ -7514,6 +7544,7 @@ export interface components {
         };
         CapacityUnderRequested: {
             count: number;
+            /** @description 最要紧的两个（count 是全部的个数，全部在 /capacity/rightsizing 里） */
             items: components["schemas"]["CapacityListedWorkload"][];
         };
         /** @description 列给人看的工作负载（顺序由后端排好） */
@@ -8838,6 +8869,17 @@ export interface components {
             spans: components["schemas"]["APMSpan"][];
             /** @description 有任一段出错（与链路列表的 hasError 同一判法） */
             hasError: boolean;
+            /** @description spans 里连着重复的同一种操作（同一个上级、同一个服务、同一种操作、语句只有值不同；至少连着 3 段，带下级的、出错的不算），页面合成一行 */
+            repeats: {
+                firstSpanId: string;
+                /** @description 从第一段起连着的几段（spans 的顺序） */
+                count: number;
+                /** @description 第一段从整条链路开始过了多久（毫秒） */
+                offsetMs: number;
+                /** @description 从第一段开始到最后结束的那段结束（毫秒） */
+                elapsedMs: number;
+                slowestMs: number;
+            }[];
             /** @description 默认选中的一段：第一段出错的，没有出错的选根；没有段为空串 */
             focusSpanId: string;
         };
@@ -9080,6 +9122,8 @@ export interface components {
             tone: "ok" | "warn" | "crit";
             title: components["schemas"]["InsightPhrase"];
             body: components["schemas"]["InsightPhrase"][];
+            /** @description 只在标题是 brief.calm_anomalies 时：是哪几个对象 */
+            anomalies?: components["schemas"]["BriefAnomalies"];
             /** @description 有事件时指向最早那起进行中的事件 */
             incidentId: string | null;
             /** @description 建议的问题（点了等于在提问框里问这句） */
@@ -9089,6 +9133,20 @@ export interface components {
             kpis: components["schemas"]["BriefKPI"][];
             /** @description 这份简报里读不到的部分（其余照出）；都读到为空数组。slo = 入口达标情况（与 SLO 页同一份汇总） */
             unavailable: ("signals" | "incidents" | "risk" | "incident_detail" | "investigation" | "slo")[];
+        };
+        /** @description 有异常信号、还没到开事件的对象 */
+        BriefAnomalies: {
+            /** @description 风险最高的几个（最多 3 个，最高的在前） */
+            items: {
+                /** @description service / pod / node / ingress 等 */
+                type: string;
+                namespace: string;
+                name: string;
+                /** @description 入口对应的域名；对不上时不给 */
+                host?: string;
+            }[];
+            /** @description 没列出来的还有几个 */
+            more: number;
         };
         BriefKPI: {
             /** @enum {string} */
@@ -9768,6 +9826,12 @@ export interface components {
                 distinguishBy: "" | "environment" | "namespace" | "both";
                 /** @description 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算；没有业务服务调用它的为 1），最多 4 列；其余层为 0 */
                 depth: number;
+                /** @description 数据库的库名是程序随机起的（一个 UUID，嵌入式数据库的内存库常这样）时给，页面用它写成看得懂的名字；其余不给 */
+                randomDatabase?: {
+                    system: string;
+                    /** @description 编号的前 8 位 */
+                    short: string;
+                };
                 /** @description 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组 */
                 nodeNames: string[];
                 /** @description 它是某起进行中事件的源头时为那起事件的编号，否则为空串 */
@@ -12449,7 +12513,7 @@ export interface operations {
                 namespace?: string;
                 /** @description 只看这些来源，逗号分隔（ChangeOrigin） */
                 origins?: string;
-                /** @description 跳过最新的多少条（同一个时间窗往前翻页） */
+                /** @description 跳过最新的多少行（同一个时间窗往前翻页） */
                 offset?: number;
                 /** @description 只看这些种类，逗号分隔（ChangeKind） */
                 kinds?: string;
@@ -12467,7 +12531,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChangeListResponse"];
+                    "application/json": components["schemas"]["ChangeRowsResponse"];
                 };
             };
             /** @description 参数不对 */

@@ -14,7 +14,8 @@ import { mockAuditPage } from "@/mock/audit";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Btn, Chip, Seg, Tag, type Tone } from "@/ui/primitives/basic";
+import { FilterBar } from "@/ui/primitives/FilterBar";
+import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -58,13 +59,13 @@ export default function AuditPage() {
     setFilter(next);
     setOffset(0);
   };
-  const actions = (
-    <span className="row wrap">
-      {(["all", "failed", "operation", "read"] as const).map((f) => (
-        <Chip key={f} on={filter === f} onClick={() => choose(f)}>{a.filters[f]}</Chip>
-      ))}
-      <Seg label={a.colTime} value={range} onChange={(r) => { setRange(r); setOffset(0); }} options={(["day", "week", "month", "all"] as const).map((r) => ({ value: r, label: a.ranges[r] }))} />
-    </span>
+  const filters = (
+    <FilterBar
+      groups={[
+        { key: "what", label: a.filterLabel, value: filter, options: (["all", "failed", "operation", "read"] as const).map((f) => ({ value: f, label: a.filters[f] })), onChange: (v) => choose(v as Filter) },
+        { key: "time", label: a.colTime, value: range, options: (["all", "day", "week", "month"] as const).map((r) => ({ value: r, label: a.ranges[r] })), onChange: (v) => { setRange(v as Range); setOffset(0); } },
+      ]}
+    />
   );
 
   const records = (items: AuditLogItem[], total: number, retentionDays: number) => (
@@ -87,7 +88,8 @@ export default function AuditPage() {
   );
 
   return (
-    <SettingsFrame section="audit" mode={mode} actions={actions}>
+    <SettingsFrame section="audit" mode={mode}>
+      {filters}
       {real ? <QueryBlock query={page}>{(p) => records(p.items, p.total, p.retentionDays)}</QueryBlock> : records(demo.items, demo.total, demo.retentionDays)}
     </SettingsFrame>
   );

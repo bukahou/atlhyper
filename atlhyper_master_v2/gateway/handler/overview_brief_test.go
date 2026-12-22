@@ -49,7 +49,8 @@ func TestOverviewBrief_Responses(t *testing.T) {
 	full := &model.OverviewBrief{State: model.BriefStateIncident, Pill: model.BriefPillIncident, Since: &since, GeneratedAt: "2026-11-30T05:32:00Z", Basis: []string{"metrics"},
 		Tone: model.ToneCrit, Title: model.NewPhrase(insight.CodeBriefIncidentPlain, map[string]any{"subject": "checkout"}), Body: []model.Phrase{phrase},
 		IncidentID: &id, Suggestions: []model.Phrase{model.NewPhrase(insight.CodeAskHowToFix, nil)}, Minutes: []string{"2026-11-30T05:31:00Z", "2026-11-30T05:32:00Z"},
-		KPIs: []model.BriefKPI{{Key: "rps", Value: &v, Unit: "rps", Tone: model.ToneOK, Note: phrase, Series: []*float64{&v, nil}}}, Unavailable: []string{model.BriefPartRisk}}
+		KPIs: []model.BriefKPI{{Key: "rps", Value: &v, Unit: "rps", Tone: model.ToneOK, Note: phrase, Series: []*float64{&v, nil}}}, Unavailable: []string{model.BriefPartRisk},
+		Anomalies: &model.BriefAnomalies{Items: []model.BriefEntity{{Type: "ingress", Namespace: "shop", Name: "web-80", Host: "shop.example.com"}}, More: 2}}
 	for name, c := range map[string]struct {
 		query string
 		b     *fakeBriefer

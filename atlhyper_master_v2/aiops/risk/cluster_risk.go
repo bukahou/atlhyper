@@ -54,10 +54,10 @@ func Aggregate(
 	topEntities := topN(entityRisks, 5)
 
 	// 5. 异常计数（有局部风险的实体即为异常）
-	anomalyCount := 0
+	anomalies := map[string]*aiops.EntityRisk{}
 	for key := range finalRisks {
 		if entityRisks[key] != nil && entityRisks[key].RLocal > 0 {
-			anomalyCount++
+			anomalies[key] = entityRisks[key]
 		}
 	}
 
@@ -67,7 +67,8 @@ func Aggregate(
 		Level:         aiops.ClusterRiskLevel(risk),
 		TopEntities:   topEntities,
 		TotalEntities: len(entityRisks),
-		AnomalyCount:  anomalyCount,
+		AnomalyCount:  len(anomalies),
+		Anomalies:     topN(anomalies, aiops.AnomaliesNamed),
 		UpdatedAt:     now,
 	}
 }
@@ -79,7 +80,10 @@ func topN(risks map[string]*aiops.EntityRisk, n int) []*aiops.EntityRisk {
 		sorted = append(sorted, r)
 	}
 	sort.Slice(sorted, func(i, j int) bool {
-		return sorted[i].RFinal > sorted[j].RFinal
+		if sorted[i].RFinal != sorted[j].RFinal {
+			return sorted[i].RFinal > sorted[j].RFinal
+		}
+		return sorted[i].EntityKey < sorted[j].EntityKey // 一样高时顺序也固定，免得每轮换着点名
 	})
 	if len(sorted) > n {
 		sorted = sorted[:n]

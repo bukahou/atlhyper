@@ -29,9 +29,9 @@ export default function InfraPage() {
 
   return (
     <main className="content">
-      <PageHeader className="c12" title={s.title} desc={s.desc} />
-      <InsightLine query={insight} />
       <InfraTabs on="nodes" />
+      <PageHeader className="c12" title={s.nodesTitle} desc={s.nodesDesc} />
+      <InsightLine query={insight} />
       <InfraStats query={summary} />
       <NodesCard query={nodes} summary={summary.data} />
       <HardwareCard />

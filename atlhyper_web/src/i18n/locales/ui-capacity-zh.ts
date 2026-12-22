@@ -7,6 +7,8 @@ type Schemas = components["schemas"];
 
 export const capacityZh = {
   crumb: "容量",
+  title: "容量",
+  desc: "照现在的涨法还能用多久，哪些工作负载申请的和实际用的对不上。",
   stats: {
     first: "最先用完",
     firstUnit: "天",
@@ -22,6 +24,8 @@ export const capacityZh = {
     notComparableNote: "实际用量还没采到",
     under: "申请不够的",
     underUnit: "个",
+    underNote: "最要紧的：{names}",
+    nameSeparator: "、",
     underNone: "没有",
     noData: "还没算过",
   },

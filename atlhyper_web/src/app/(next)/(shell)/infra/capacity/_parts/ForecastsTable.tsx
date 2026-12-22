@@ -7,13 +7,18 @@ import type { CapacityForecastList } from "@/api/capacity";
 import { useI18n } from "@/i18n/context";
 import { etaReason, etaText, forecastLabel, forecastSub, forecastTag, jumpsText, weeklyText } from "@/ui/capacity/capacity-text";
 import { MeterValue, Tag } from "@/ui/primitives/basic";
+import { useFirstRows } from "@/ui/primitives/MoreRows";
 import { Table } from "@/ui/primitives/table";
+
+/** 左边是一张图那么高：先列最快用完的几项。每一项的说明在这里只写一行，选中的那一项在图上写全 */
+const SHOWN = 5;
 
 /** 表本身（卡片外壳与标题由页面给） */
 export function ForecastsTable({ list, picked, onPick }: { list: CapacityForecastList; picked: string; onPick?: (key: string) => void }) {
   const { t } = useI18n();
   const s = t.ui.capacity;
   const f = s.forecasts;
+  const { shown, more } = useFirstRows(list.items, SHOWN);
   return (
     <>
       {list.items.length === 0 ? (
@@ -23,12 +28,12 @@ export function ForecastsTable({ list, picked, onPick }: { list: CapacityForecas
           label={f.title}
           columns={[
             // 卡片只占五列宽：标签放在「多久用完」那一格里（不单独占一列），窄的列允许换行，整张表在卡片里放得下
-            { key: "what", header: f.colWhat, width: "minmax(100px,1.4fr)", wrap: true },
+            { key: "what", header: f.colWhat, width: "minmax(100px,1.8fr)" },
             { key: "now", header: f.colNow, width: "minmax(102px,1fr)" },
             { key: "weekly", header: f.colWeekly, width: "64px", align: "right", wrap: true },
             { key: "eta", header: f.colEta, width: "84px", align: "right", wrap: true },
           ]}
-          rows={list.items.map((it) => {
+          rows={shown.map((it) => {
             const tag = forecastTag(it);
             const hot = tag.tone === "crit" || tag.tone === "warn";
             // 先不估的（数据不够 / 刚跳上去）只写一句原因，后面几列留空
@@ -42,9 +47,7 @@ export function ForecastsTable({ list, picked, onPick }: { list: CapacityForecas
                 what: (
                   <span className="two">
                     <b>{forecastLabel(it, s)}</b>
-                    <small className="mono">{forecastSub(it, s)}</small>
-                    {jumps && <small>{jumps}</small>}
-                    {reason && <small>{reason}</small>}
+                    <small>{[reason, forecastSub(it, s), jumps].filter(Boolean).join(" · ")}</small>
                   </span>
                 ),
                 now: (
@@ -64,6 +67,7 @@ export function ForecastsTable({ list, picked, onPick }: { list: CapacityForecas
           })}
         />
       )}
+      {more}
     </>
   );
 }

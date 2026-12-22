@@ -71,3 +71,16 @@ func TestOverviewSignals_AgentSiteSeries(t *testing.T) {
 		t.Errorf("全站时序：%v %v %v / %v %v", *s.RPS[59], *s.ErrorPct[59], s.P95Ms[59], s.RPS[58], s.P95Ms[58])
 	}
 }
+
+// 入口对应的域名：对得上路由的给，对不上的不在里面
+func TestOverviewSignals_EntryHosts(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		Ingresses: []cluster.Ingress{{Summary: cluster.IngressSummary{Name: "web", Namespace: "shop"}, Spec: cluster.IngressSpec{Rules: []cluster.IngressRule{
+			{Host: "shop.example.com", Paths: []cluster.IngressPath{{Path: "/", Backend: &cluster.IngressBackend{Service: &cluster.IngressServiceBackend{Name: "web"}}}}},
+		}}}},
+		OTel: &cluster.OTelSnapshot{SLOIngress: []slo.IngressSLO{{ServiceKey: slo.ServiceKey("shop", "web")}, {ServiceKey: slo.ServiceKey("shop", "gone")}}},
+	}
+	if got := overviewSignals(snap).EntryHosts; len(got) != 1 || got[slo.ServiceKey("shop", "web")] != "shop.example.com" {
+		t.Errorf("%v", got)
+	}
+}

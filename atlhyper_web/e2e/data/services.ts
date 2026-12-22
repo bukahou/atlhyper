@@ -30,7 +30,7 @@ export const event = (reason: string, kind: string, namespace: string, name: str
 
 const steps = Array.from({ length: 30 }, (_, i) => ago((29 - i) * 2 * MINUTE));
 
-const detail: Schemas["ServiceDetailView"] = {
+export const checkoutDetail: Schemas["ServiceDetailView"] = {
   environments: [{ name: "prod", current: true }, { name: "staging", current: false }], environmentRequired: false, viaK8sService: null, seenInTraces: true, calleesUnresolved: { peers: 0, calls: 0, errorPct: 0 }, callsTruncated: false, entryHosts: ["shop.example.com"],
   ranges: [range("apm_rps", "rps", 41, 30, 55), range("apm_error_rate", "pct", 0.3, 0, 0.9), range("apm_p99_latency", "ms", 410, 240, 305)],
   usage: { cpu: { pod: "checkout-7d9f8b6c5-x2k4j", pct: 38.2 }, memory: { pod: "checkout-7d9f8b6c5-x2k4j", pct: 71.4 }, tightPct: 85 },
@@ -83,7 +83,7 @@ export const servicesData = {
     nodes: [node("shop.example.com", "entry", "entry", 0, "crit", "errors_over_target"), node("web", "service", "edge", 0, "warn", "affected"), node("checkout", "service", "app", 0, "crit", "slow", { incidentId: "inc-1001" }), node("catalog", "service", "app", 0, "ok", "ok"), node("recommendation-engine-worker", "service", "app", 1, "ok", "ok"), node("orders-db", "database", "data", 0, "ok", "ok")],
     edges: [edge("shop.example.com", "web", "crit", { onIncidentPath: true }), edge("web", "checkout", "crit", { onIncidentPath: true }), edge("web", "catalog", "ok"), edge("catalog", "recommendation-engine-worker", "ok", { idle: true, rps: 0 }), edge("checkout", "orders-db", "warn")],
   },
-  "GET /api/v2/observe/services/{namespace}/{name}": detail,
+  "GET /api/v2/observe/services/{namespace}/{name}": checkoutDetail,
   "GET /api/v2/observe/services/{namespace}/{name}/releases": {
     workload: "shop/deployment/checkout", sideMinutes: 30, verdictMinRequests: 100, verdictMinMinutes: 5,
     releases: [{ at: checkoutRelease.at, change: checkoutRelease, compare: { status: "ok", before: { from: ago(82 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 74210, errorPct: 0.3, p95Ms: 230, p99Ms: 410 }, after: { from: ago(52 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 71004, errorPct: 2.2, p95Ms: 1180, p99Ms: 1950 }, verdict: { status: "worse", metrics: [{ metric: "p99Ms", after: 1950, high: 520, worse: true }, { metric: "errorPct", after: 2.2, high: 0.9, worse: true }] } } }],

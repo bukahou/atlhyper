@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/slo"
 )
 
 // BriefSource 总览简报的数据（service.Query 满足）：除了调查结论，都是总览同样权限能看到的
@@ -257,6 +258,7 @@ func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiop
 	switch {
 	case anomalies:
 		out.Title = model.NewPhrase(CodeBriefCalmAnomalies, map[string]any{"count": risk.AnomalyCount})
+		out.Anomalies = namedAnomalies(risk, sig)
 	case ingressDown:
 		out.Title = model.NewPhrase(CodeBriefCalmIngress, map[string]any{"count": sloSum.Judged - sloSum.Passing, "total": sloSum.Judged})
 	case risk != nil && risk.TotalEntities > 0:
@@ -290,6 +292,19 @@ func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiop
 		out.Body = append(out.Body, model.NewPhrase(CodeBriefTightestNode, map[string]any{"node": sig.Tightest.Name, "pct": sig.Tightest.MemPct}))
 	}
 	out.Suggestions = phrases(CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget)
+}
+
+// namedAnomalies 点名有异常信号的对象（风险最高的在前），其余给个数
+func namedAnomalies(risk *aiops.ClusterRisk, sig *model.OverviewSignals) *model.BriefAnomalies {
+	out := &model.BriefAnomalies{Items: make([]model.BriefEntity, 0, len(risk.Anomalies)), More: risk.AnomalyCount - len(risk.Anomalies)}
+	for _, a := range risk.Anomalies {
+		e := model.BriefEntity{Type: a.EntityType, Namespace: a.Namespace, Name: a.Name}
+		if a.EntityType == "ingress" {
+			e.Host = sig.EntryHosts[slo.ServiceKey(a.Namespace, a.Name)]
+		}
+		out.Items = append(out.Items, e)
+	}
+	return out
 }
 
 func phrases(codes ...string) []model.Phrase {

@@ -29,6 +29,7 @@ import { Dot, Meter, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { ServicesTable } from "@/ui/services/ServicesTable";
 import { DomainsTable } from "@/ui/slo/DomainsTable";
+import { splitQuiet } from "@/ui/slo/quiet";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
 
@@ -44,8 +45,8 @@ function Titled({ title, window }: { title: ReactNode; window: string }) {
   );
 }
 const LAST_HOUR = uiRangeParams({ kind: "preset", preset: "1h" });
-/** 总览的服务卡片列几行 */
-const HOME_SERVICES = 6;
+/** 总览的服务、对外入口两张卡并排，各列几行 */
+const HOME_ROWS = 6;
 
 export function HomeServices({ clusterId }: { clusterId: string }) {
   const { t } = useI18n();
@@ -55,11 +56,11 @@ export function HomeServices({ clusterId }: { clusterId: string }) {
   const total = query.data?.items.length ?? 0;
   const win = query.data ? windowText(query.data.window, t.ui.home.win) : "";
   // 只列影响最大的前几个；比总数少时写明
-  const aside = !query.data ? h.asidePlain : total > HOME_SERVICES ? fill(h.asideTop, { shown: HOME_SERVICES, n: total }) : fill(h.aside, { n: total });
+  const aside = !query.data ? h.asidePlain : total > HOME_ROWS ? fill(h.asideTop, { shown: HOME_ROWS, n: total }) : fill(h.aside, { n: total });
   return (
     <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.services()}>{aside}</UiLink>} className="c7">
       <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={fill(h.empty, { window: win })}>
-        {(d) => <ServicesTable compact rows={d.items.slice(0, HOME_SERVICES)} />}
+        {(d) => <ServicesTable compact rows={d.items.slice(0, HOME_ROWS)} />}
       </QueryBlock>
     </Card>
   );
@@ -77,15 +78,16 @@ export function HomeIngress({ clusterId }: { clusterId: string }) {
     <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.slo()}>{query.data ? fill(h.aside, { n: query.data.domains.length }) : h.asidePlain}</UiLink>} className="c5">
       <QueryBlock signal="slo" query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={h.empty}>
         {(d) => {
-          // 卡片里只列目标窗口里有请求的入口；没有请求的收成一行（已加载数据的即时筛选）
-          const withData = d.domains.filter((x) => x.targetSummary);
-          const quiet = d.domains.length - withData.length;
+          // 只列最要紧的几个（后端排好）；其余与没有请求的收成一行
+          const { busy, quiet } = splitQuiet(d.domains);
+          const rest = Math.max(0, busy.length - HOME_ROWS);
+          const others = [rest > 0 && fill(h.rest, { n: rest }), quiet.length > 0 && fill(h.quiet, { n: quiet.length })].filter(Boolean);
           return (
             <>
-              <DomainsTable compact domains={withData} windowDays={d.summary.windowDays} selected="" onSelect={(host) => router.push(paths.slo(host))} />
-              {quiet > 0 && (
+              <DomainsTable compact domains={busy.slice(0, HOME_ROWS)} windowDays={d.summary.windowDays} selected="" onSelect={(host) => router.push(paths.slo(host))} />
+              {others.length > 0 && (
                 <div className="xs mut2" style={{ padding: "8px 16px 12px" }}>
-                  <UiLink href={paths.slo()}>{fill(h.quiet, { n: quiet })}</UiLink>
+                  <UiLink href={paths.slo()}>{others.join(h.sep)} →</UiLink>
                 </div>
               )}
             </>
@@ -206,7 +208,7 @@ export function HomeIncidents({ clusterId }: { clusterId: string }) {
 }
 
 /** 总览：后端默认时间窗里的几条变更（window 写明），全部在变更页 */
-const HOME_CHANGES = 5;
+const HOME_CHANGES = 8;
 
 export function HomeChanges({ clusterId }: { clusterId: string }) {
   const { t } = useI18n();
@@ -218,11 +220,11 @@ export function HomeChanges({ clusterId }: { clusterId: string }) {
   const win = query.data ? windowText(query.data.window, t.ui.home.win) : "";
   return (
     <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.changes()}>{total > 0 ? fill(h.asideCount, { window: win, n: total }) : h.aside}</UiLink>} className="c12">
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={fill(h.empty, { window: win })}>
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.rows.length === 0} empty={fill(h.empty, { window: win })}>
         {(d) => (
-          <div>
-            {d.items.map((c) => (
-              <ChangeRow key={c.id} item={c} now={now} showEntity />
+          <div className="chg-list">
+            {d.rows.map((c) => (
+              <ChangeRow key={c.id} row={c} now={now} showEntity />
             ))}
           </div>
         )}

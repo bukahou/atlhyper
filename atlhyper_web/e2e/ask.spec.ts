@@ -22,3 +22,19 @@ test("长问题整句交给后端当标题，页面不先截短；问完停在�
   await expect(page.getByText(backend.answerText)).toBeVisible();
   expect(backend.callsTo("POST /api/v2/ai/conversations").map((c) => c.body)).toEqual([{ clusterId: CLUSTER, title: QUESTION }]);
 });
+
+test("往下滚时，回答的字不从底下的提问框后面透出来", async ({ page, app, backend }) => {
+  const message = { conversationId: conversations[0].id, createdAt: conversations[0].createdAt };
+  const answer = Array.from({ length: 80 }, (_, i) => `Paragraph ${i}: checkout waited for the orders database.`).join("\n\n");
+  backend.on("GET /api/v2/ai/conversations/{id}/messages", [{ ...message, id: 1, role: "user", content: QUESTION }, { ...message, id: 2, role: "assistant", content: answer, end: "answered" }]);
+  await app.open(paths.askConversation(conversations[0].id));
+  // 圆角外面本来就看得到后面，只看里面那一块
+  const box = (await page.locator(".ask.float").boundingBox())!;
+  const clip = { x: box.x + 16, y: box.y + 4, width: box.width - 32, height: box.height - 8 };
+  const shots: Buffer[] = [];
+  for (const y of [300, 311, 322]) {
+    await page.evaluate((top) => window.scrollTo(0, top), y);
+    shots.push(await page.screenshot({ clip, animations: "disabled" }));
+  }
+  expect(shots.map((s) => s.equals(shots[0])), "滚到哪提问框都一样").toEqual([true, true, true]);
+});

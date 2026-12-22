@@ -2,6 +2,7 @@ package apm
 
 import (
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -74,4 +75,16 @@ func DatabaseNodeName(system, dbName string) string {
 		return system
 	}
 	return system + ":" + dbName
+}
+
+// randomDBName 程序启动时随机起的库名（嵌入式数据库的内存库常这样）：一个 UUID
+var randomDBName = regexp.MustCompile(`(?i)^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$`)
+
+// RandomDatabase 数据库节点的库名是随机起的时，拆出系统与编号的前 8 位；不是时 ok 为 false
+func RandomDatabase(nodeName string) (system, short string, ok bool) {
+	system, name, found := strings.Cut(nodeName, ":")
+	if !found || !randomDBName.MatchString(name) {
+		return "", "", false
+	}
+	return system, name[:8], true
 }

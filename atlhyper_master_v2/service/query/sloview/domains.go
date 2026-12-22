@@ -3,6 +3,7 @@
 package sloview
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -149,12 +150,37 @@ func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*mod
 		withViewCoverage(&a.domains[i], a.otel, timeRange, a.attributed)
 	}
 	withBars(a.domains, a.otel, time.Now())
+	sortDomains(a.domains)
 	return &model.SLODomainsResponseV2{
 		Window:        timeRange,
 		WindowOptions: model.SLOWindowOptions,
 		Domains:       a.domains,
 		Summary:       a.summary,
 	}, nil
+}
+
+// sortDomains 要紧的在前：没达标的、达标的（各按错误预算剩得少的在前）、这一轮没采到的、目标窗口里没有请求的；同样的按域名
+func sortDomains(domains []model.DomainSLOResponseV2) {
+	rank := func(d model.DomainSLOResponseV2) int {
+		switch {
+		case d.TargetSummary == nil && d.TargetWindowCollected:
+			return 3
+		case d.TargetSummary == nil:
+			return 2
+		case d.Status == statusHealthy:
+			return 1
+		}
+		return 0
+	}
+	left := func(d model.DomainSLOResponseV2) float64 {
+		if d.ErrorBudgetRemaining == nil {
+			return 100
+		}
+		return *d.ErrorBudgetRemaining
+	}
+	slices.SortStableFunc(domains, func(a, b model.DomainSLOResponseV2) int {
+		return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(left(a), left(b)), cmp.Compare(a.Domain, b.Domain))
+	})
 }
 
 // viewIngress 查看窗口的入口数据（按后端）：这一档没有数据时退回最近 5 分钟（SLOIngress）

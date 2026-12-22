@@ -3,7 +3,8 @@
  */
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useSelectedInView } from "@/ui/hooks/useSelectedInView";
 import { Icon, type IconName } from "./icons";
 import { Dot, type Tone } from "./basic";
 
@@ -81,12 +82,7 @@ export function AiLine({ children, action, className }: { children: ReactNode; a
 
 /** 页签；窄屏放不下时横向滚动，选中的那个始终滚到看得见的地方 */
 export function Tabs<T extends string>({ tabs, value, onChange, className }: { tabs: { value: T; label: ReactNode; count?: number }[]; value: T; onChange: (v: T) => void; className?: string }) {
-  const strip = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const box = strip.current?.getBoundingClientRect();
-    const on = strip.current?.querySelector('[aria-selected="true"]')?.getBoundingClientRect();
-    if (strip.current && box && on) strip.current.scrollLeft += on.left - box.left - (box.width - on.width) / 2;
-  }, [value]);
+  const strip = useSelectedInView<HTMLElement>(value);
   return (
     <nav ref={strip} className={`tabs${className ? ` ${className}` : ""}`} role="tablist">
       {tabs.map((t) => (

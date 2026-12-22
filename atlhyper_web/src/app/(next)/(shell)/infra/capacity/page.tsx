@@ -53,8 +53,8 @@ export default function CapacityPage() {
   if (ready && !real) {
     return (
       <main className="content">
-        <PageHeader className="c12" title={infra.title} desc={infra.desc} />
         <InfraTabs on="capacity" />
+        <PageHeader className="c12" title={s.title} desc={s.desc} />
         <div className="c12">
           <Locked need="metrics.read" />
         </div>
@@ -63,9 +63,9 @@ export default function CapacityPage() {
   }
   return (
     <main className="content">
-      <PageHeader className="c12" title={infra.title} desc={infra.desc} />
-      <InsightLine query={insight} />
       <InfraTabs on="capacity" />
+      <PageHeader className="c12" title={s.title} desc={s.desc} />
+      <InsightLine query={insight} />
       <CapacityStats list={list} failed={real && forecasts.isError} />
       <ForecastChartCard item={item} detail={detail.data} loading={!ready || forecasts.isPending} pending={picked !== "" && detail.isPending} failed={forecasts.isError && !forecasts.data} detailFailed={detail.isError} />
       <Card title={s.forecasts.title} aside={list && list.dataDays > 0 && <span>{fill(s.forecasts.aside, { days: list.dataDays })}</span>} className="c5">
