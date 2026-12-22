@@ -4,11 +4,12 @@
  */
 import type { Page } from "@playwright/test";
 import { changesData } from "./data/changes";
-import { ACTIVE_INCIDENT } from "./data/incidents";
+import { ACTIVE_INCIDENT, activeIncident, rollbackPlan, rolledBackPlan, unverifiedPlan } from "./data/incidents";
 import { defaultData } from "./data";
 import { NOW } from "./data/time";
-import { OtherVersion } from "./support/routes";
+import { OtherVersion, type Schemas } from "./support/routes";
 import { expect, test } from "./support/test";
+import { sentence } from "./support/wording";
 import { REFRESH } from "@/queries/refresh";
 import { paths } from "@/ui/paths";
 
@@ -116,4 +117,19 @@ test("主控先换、整套回应都认不出：外壳还在，每一块说没�
     await expect(page.getByText(t.ui.states.loadFailed).first(), path).toBeVisible();
     await expect(page.getByRole("navigation", { name: t.ui.shell.navLabel }).getByRole("link", { name: t.ui.shell.nav.services, exact: true }), path).toBeVisible();
   }
+});
+
+test("旧版主控不认「只要待核实的」：不把全部方案说成待核实；方案缺几项也照样画出来", async ({ page, app, backend, t }) => {
+  const old = (p: Schemas["ActionPlan"]) => {
+    const { previousUnverified: _p, facts: _f, needsVerification: _n, evidence: _e, ...rest } = p;
+    return rest;
+  };
+  backend.on("GET /api/v2/plans", () => new OtherVersion({ plans: [rollbackPlan, rolledBackPlan, unverifiedPlan].map(old) }));
+  await app.open(paths.incidents());
+  await expect(page.getByRole("table", { name: t.ui.incidents.table.title }).getByRole("link", { name: activeIncident.subjectName }).first()).toBeVisible();
+  await expect(page.getByText(sentence(t.ui.incidents.plans.verify.listTitle))).toHaveCount(0);
+
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  await expect(page.locator(".plan").filter({ hasText: rollbackPlan.title }).first()).toBeVisible();
+  await expect(page.getByText(t.ui.states.unreadable)).toHaveCount(0);
 });
