@@ -82,7 +82,7 @@ export const codeLocateZh = {
     } satisfies Table<Origin["reasons"][number]>,
     lines: "看的行：{path} 第 {from}–{to} 行",
     lastChange: "这几行最后的改动",
-    liveSince: "随这次发布上线",
+    liveSince: "随发布上线、新版本开始运行",
     firstSeen: "这种错误第一次出现",
     beforeHistory: "早于有记录的最早一次发布（{from}）",
     notInHistory: "有记录的发布都不包含它",
@@ -90,8 +90,8 @@ export const codeLocateZh = {
     gap: "上线后 {gap} 第一次出现",
     none: "—",
     releasesBefore: "第一次出现之前的发布",
-    release: "{at} · {from} → {to} · {n} 个提交",
-    notCompared: "{at} · {from} → {to} · 没比较成",
+    release: "{at} 开始运行 · {from} → {to} · {n} 个提交",
+    notCompared: "{at} 开始运行 · {from} → {to} · 没比较成",
     touched: "改了栈上的文件：{files}",
     limits: "只看「这几行最后谁改的」，看不到别处改了导致这里出错；版本历史只有 AtlHyper 自己记下的那一段。",
     showCommit: "看这个提交改了什么",
@@ -119,6 +119,6 @@ export const codeLocateZh = {
   commit: { loading: "正在读这个提交……", failed: "这个提交没读到", files: "{shown} / {total} 个文件", filesClipped: "{shown} 个文件（GitHub 只给了一部分）", patchClipped: "（改动太长，只给了前面的）", withheld: "凭据类文件，不给改动" },
   history: {
     loading: "正在读修改历史……", failed: "修改历史没读到", empty: "从线上的提交往回，没有改这个文件的提交",
-    live: { history: "随 {at} 的发布（{rev}）上线", before_history: "早于有记录的发布", unknown: "不知道随哪次发布上线" } satisfies Table<Schemas["CodePathCommit"]["liveBasis"]>,
+    live: { history: "随 {rev} 上线（{at} 开始运行）", before_history: "早于有记录的发布", unknown: "不知道随哪次发布上线" } satisfies Table<Schemas["CodePathCommit"]["liveBasis"]>,
   },
 };

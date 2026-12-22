@@ -108,7 +108,7 @@ type CodeChanges struct {
 
 // CodeRelease 一次发布带进来的提交
 type CodeRelease struct {
-	At        string       `json:"at"`
+	At        string       `json:"at"`       // 工作负载的模板开始变更的时刻；新版本的 Pod 跑起来要晚一点（见 CodeLiveSince）
 	Workload  string       `json:"workload"` // 实体键 namespace/类型小写/名字
 	Container string       `json:"container"`
 	FromImage string       `json:"fromImage"`

@@ -10059,6 +10059,7 @@ export interface components {
             to: string;
             /** @description 这段时间（往前多找 24 小时）里的发布，新的在前 */
             releases: {
+                /** @description 工作负载的模板开始变更的时刻；新版本的 Pod 跑起来要晚一点（见 CodeLiveSince.at） */
                 at: string;
                 /** @description 实体键 namespace/类型小写/名字 */
                 workload: string;
@@ -10266,7 +10267,7 @@ export interface components {
         };
         /** @description 改动什么时候上线 */
         CodeLiveSince: {
-            /** @description history 时那次发布第一次看到的时刻；其余为空串 */
+            /** @description history 时第一次看到那个版本的 Pod 在跑的时刻（比发布记录里开始变更的时刻晚一点）；其余为空串 */
             at: string;
             revision: string;
             /** @enum {string} */
@@ -10285,6 +10286,7 @@ export interface components {
         };
         /** @description 一次发布带进来的改动 */
         CodeReleaseNear: {
+            /** @description 第一次看到新版本的 Pod 在跑的时刻 */
             at: string;
             workload: string;
             fromRevision: string;

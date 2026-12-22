@@ -25,7 +25,7 @@ func TestDescribeForModel(t *testing.T) {
 	}
 	got := strings.Join(DescribeForModel(located, tokyo), "\n")
 	for _, want := range []string{"example-org/example-repo @ 3333333", "镜像标注", "按那时在线的版本", "internal/checkout/api.go:188（checkout.Pay）", "到行",
-		"新引入", "2222222", "2026-12-18T11:00:00+09:00", "上线后 2m0s", "带进 3 个提交，改了栈上的 internal/checkout/api.go"} {
+		"新引入", "2222222", "2026-12-18T11:00:00+09:00 开始运行", "上线后 2m0s", "带进 3 个提交，改了栈上的 internal/checkout/api.go"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("定位到行缺「%s」：\n%s", want, got)
 		}

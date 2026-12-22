@@ -807,7 +807,7 @@ export const uiZh = {
     aside: "按发布带进来的提交",
     loading: "正在读代码改动……",
     failed: "代码改动没读到",
-    release: "{time} 发布 · {container}：{from} → {to}",
+    release: "{time} 开始发布 · {container}：{from} → {to}",
     byTime: "镜像标签里没有提交号，按时间列出 {repo} 在这段时间里的提交：",
     byTimeFromLive: "镜像标签里没有提交号，从线上的提交 {revision}（依据：{basis}）往回列出 {repo} 在这段时间里的提交：",
     noCommits: "没有提交",

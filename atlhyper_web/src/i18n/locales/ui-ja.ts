@@ -791,7 +791,7 @@ export const uiJa: UiTranslations = {
     aside: "リリースで入ったコミット",
     loading: "コード変更を読み込み中……",
     failed: "コード変更を読み込めませんでした",
-    release: "{time} リリース · {container}：{from} → {to}",
+    release: "{time} リリース開始 · {container}：{from} → {to}",
     byTime: "イメージのタグにコミット番号がないため、{repo} のこの期間のコミットを時刻順に表示します：",
     byTimeFromLive: "イメージのタグにコミット番号がないため、本番のコミット {revision}（根拠：{basis}）からさかのぼって {repo} のこの期間のコミットを表示します：",
     noCommits: "コミットはありません",

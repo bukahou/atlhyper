@@ -141,7 +141,7 @@ func describeOrigin(o model.CodeOrigin, at func(string) string) []string {
 	if s := o.LiveSince; s != nil {
 		switch s.Basis {
 		case origin.LiveHistory:
-			facts = append(facts, fmt.Sprintf("随 %s 的发布（%s）上线", at(s.At), s.Revision))
+			facts = append(facts, fmt.Sprintf("随版本 %s 上线（%s 开始运行）", s.Revision, at(s.At)))
 		case origin.LiveBeforeHistory:
 			facts = append(facts, fmt.Sprintf("早于有记录的最早一次发布（%s）", at(s.HistoryFrom)))
 		case origin.LiveNotInHistory:
@@ -162,7 +162,7 @@ func describeOrigin(o model.CodeOrigin, at func(string) string) []string {
 		lines = append(lines, "依据："+strings.Join(facts, "；"))
 	}
 	for _, r := range o.ReleasesBefore {
-		l := fmt.Sprintf("第一次出现之前的发布：%s · %s → %s", at(r.At), r.FromRevision, r.ToRevision)
+		l := fmt.Sprintf("第一次出现之前的发布：%s 开始运行 · %s → %s", at(r.At), r.FromRevision, r.ToRevision)
 		if !r.Compared {
 			l += " · 没比较成"
 		} else {

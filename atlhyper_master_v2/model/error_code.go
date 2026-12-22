@@ -159,7 +159,7 @@ type CodeCommitRef struct {
 	FrameIndex int `json:"frameIndex"`
 }
 
-// CodeLiveSince 改动什么时候上线：history = 版本历史里第一个包含它的发布；before_history = 有记录的最早一次发布就包含它；not_in_history；unknown
+// CodeLiveSince 改动什么时候上线（At = 第一次看到新版本的 Pod 在跑的时刻，比发布记录里开始变更的时刻晚一点）：history = 版本历史里第一个包含它的发布；before_history = 有记录的最早一次发布就包含它；not_in_history；unknown
 type CodeLiveSince struct {
 	At          string `json:"at"`
 	Revision    string `json:"revision"`
