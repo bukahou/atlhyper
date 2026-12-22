@@ -24,11 +24,15 @@ func NodePodRow(src *cluster.Pod) model.NodePodRow {
 	}
 }
 
-// CPUMilliText CPU 用量 → 毫核（"0m"、"63m"、"1500m"），超过一核也不换成核数；没有读数为空串
+// CPUMilliText CPU 用量 → 毫核（"0m"、"63m"、"1500m"），超过一核也不换成核数；没有读数为空串，写法认不出时原样
 func CPUMilliText(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return ""
 	}
-	return fmt.Sprintf("%dm", model_v3.ParseCPU(raw))
+	milli, ok := model_v3.ParseCPU(raw)
+	if !ok {
+		return raw
+	}
+	return fmt.Sprintf("%dm", milli)
 }

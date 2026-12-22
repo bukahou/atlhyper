@@ -43,6 +43,9 @@ func (p *AlertPipeline) sendDueBatches(current *settings, now time.Time) {
 			p.closeBatch(batch, database.NotifyDeliveryAbandoned, "接收人已停用", errorReceiverDisabled, now)
 			continue
 		}
+		if (batch.attempts > 0 || batch.restored) && !p.recheckBatch(batch, current, now) {
+			continue
+		}
 		message, reason := p.renderBatch(batch, receiver.Type, now)
 		if message == nil {
 			p.closeBatch(batch, database.NotifyDeliveryAbandoned, reason, errorRenderFailed, now)
@@ -122,6 +125,12 @@ const (
 	errorReceiverDeleted  = "receiver_deleted"
 	errorReceiverDisabled = "receiver_disabled"
 	errorRenderFailed     = "render_failed" // 告警或说明已不在、消息渲染失败
+	// 重试之前按现在的配置重看，这个接收人不该再收到（见 recheck.go）
+	errorNotRouted        = "not_routed"         // 规则改了，不再发给它
+	errorBelowMinSeverity = "below_min_severity" // 不到默认策略现在的严重度门槛
+	errorSilenced         = "silenced"           // 被静默了
+	errorSourceDisabled   = "source_disabled"    // 这一类告警的通知关掉了
+	errorResolvedDisabled = "resolved_disabled"  // 恢复消息关掉了
 )
 
 // recordSendResult 记下一次发送的结果：成功即结束；失败则安排重试，重试用尽后放弃。
@@ -165,11 +174,20 @@ func (p *AlertPipeline) closeBatchWith(batch *batchState, result database.Notify
 	delete(p.batches, batch.id)
 }
 
+// updateBatch 把结果写到批次现在还有的几项上（重试前停下的几项已各自写了原因，不再动）
 func (p *AlertPipeline) updateBatch(batch *batchState, result database.NotifyDeliveryResult) {
+	fingerprints := make([]string, len(batch.items))
+	for i, item := range batch.items {
+		fingerprints[i] = item.fingerprint
+	}
+	p.updateDeliveries(batch.id, fingerprints, result)
+}
+
+func (p *AlertPipeline) updateDeliveries(batchID string, fingerprints []string, result database.NotifyDeliveryResult) {
 	ctx, cancel := p.storeContext()
 	defer cancel()
-	if err := p.repos.Deliveries.UpdateBatch(ctx, batch.id, result); err != nil {
-		log.Error("送达记录更新失败", "batch", batch.id, "err", err)
+	if err := p.repos.Deliveries.UpdateBatch(ctx, batchID, fingerprints, result); err != nil {
+		log.Error("送达记录更新失败", "batch", batchID, "err", err)
 	}
 }
 

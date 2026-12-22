@@ -51,7 +51,7 @@ func (p *AlertPipeline) restoreFromStore() {
 		if batch == nil {
 			p.batchSeq++
 			batch = &batchState{id: delivery.BatchID, seq: p.batchSeq, receiverID: delivery.ReceiverID,
-				attempts: delivery.Attempts, nextAttemptAt: now}
+				attempts: delivery.Attempts, nextAttemptAt: now, restored: true}
 			if delivery.NextAttemptAt != nil {
 				batch.nextAttemptAt = *delivery.NextAttemptAt
 			}
@@ -60,6 +60,8 @@ func (p *AlertPipeline) restoreFromStore() {
 		item := batchItem{fingerprint: delivery.Fingerprint, kind: alert.Kind(delivery.Kind)}
 		if id, isNotice := alert.NoticeIDOf(delivery.Fingerprint); isNotice {
 			item.noticeID = id
+		} else if state := p.alerts[delivery.Fingerprint]; state != nil {
+			item.severity = state.lastNotifiedSeverity
 		}
 		batch.items = append(batch.items, item)
 	}

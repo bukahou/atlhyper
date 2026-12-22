@@ -7,7 +7,7 @@ const windowed = [
   "logs.none", "logs.ok", "logs.errors",
   "traces.none", "traces.ok", "traces.errors",
   "services.none", "map.none",
-  "errors.none", "errors.some", "error.active", "error.quiet",
+  "errors.none", "errors.some",
 ] as const;
 
 const fixedWindow = /最近\s*\d+\s*分钟|直近|\d+\s*分間|这段时间|この期間/;

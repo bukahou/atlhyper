@@ -358,12 +358,13 @@ func listServicesQuery(sec int64, whereClause string) string {
 		       arrayElement(quantiles(0.50, 0.95, 0.99)(Duration), 2) / 1e6 AS p95Ms,
 		       arrayElement(quantiles(0.50, 0.95, 0.99)(Duration), 3) / 1e6 AS p99Ms,
 		       count() / %d AS rps,
-		       max(Timestamp) AS latestSpan
+		       max(Timestamp) AS latestSpan,
+		       maxIf(Timestamp, Duration > %d) AS latestSlow
 		FROM otel_traces
 		WHERE %s
 		GROUP BY ServiceName, ns, env
 		LIMIT %d
-	`, sec, whereClause, maxListServices)
+	`, sec, int64(apm.HighP99LatencyMs*time.Millisecond), whereClause, maxListServices)
 }
 
 // ListServices 查询服务列表（聚合统计）：一行 =（服务名，命名空间，环境）
@@ -388,17 +389,20 @@ func (r *traceRepository) ListServices(ctx context.Context, since time.Duration,
 	var result []apm.APMService
 	for rows.Next() {
 		var s apm.APMService
-		var latestSpan time.Time
+		var latestSpan, latestSlow time.Time
 		var workloadRef string
 		if err := rows.Scan(
 			&s.Name, &s.Namespace, &s.Environment, &s.Workload, &s.K8sNamespace, &workloadRef, &s.Pod, &s.SpanCount, &s.ErrorCount,
-			&s.SuccessRate, &s.AvgDurationMs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &s.RPS, &latestSpan,
+			&s.SuccessRate, &s.AvgDurationMs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &s.RPS, &latestSpan, &latestSlow,
 		); err != nil {
 			skips.add(err)
 			continue
 		}
 		s.WorkloadKind, s.WorkloadName = apm.SplitWorkloadRef(workloadRef)
 		s.LatestSpanUnixNano = latestSpan.UnixNano()
+		if latestSlow.Unix() > 0 { // 一个慢请求都没有时 maxIf 给的是 1970-01-01
+			s.LatestSlowUnixNano = latestSlow.UnixNano()
+		}
 		s.SuccessRate = roundTo(s.SuccessRate, 4)
 		s.AvgDurationMs = roundTo(s.AvgDurationMs, 2)
 		s.P50Ms = roundTo(s.P50Ms, 2)

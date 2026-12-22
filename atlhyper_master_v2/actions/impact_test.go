@@ -93,3 +93,48 @@ func TestImpactOf(t *testing.T) {
 		t.Errorf("没有可分配量：%+v", im)
 	}
 }
+
+// 有一项的写法认不出：放不放得下说不准，不拿 0 去算；剩多少不知道的节点不列出来
+func TestImpactOf_UnknownQuantityIsNotZero(t *testing.T) {
+	scale := webChange(model.ChangeScale)
+	scale.Replicas = ptr32(4)
+
+	other := impactSnap()
+	other.Pods[2].Containers[0].Requests["memory"] = "two-gigs" // n1 上另一个 Pod 的申请认不出
+	if im := impactOf(other, scale); im.Fits != model.FitsUnknown || len(im.Room) != 1 || im.Room[0].Node != "n2" {
+		t.Errorf("n1 剩多少不知道：%+v", im)
+	}
+
+	alloc := impactSnap()
+	alloc.Nodes[1].Allocatable.Memory = "two-gigs"
+	if im := impactOf(alloc, scale); im.Fits != model.FitsUnknown || len(im.Room) != 1 || im.Room[0].Node != "n1" {
+		t.Errorf("n2 可分配多少不知道：%+v", im)
+	}
+
+	self := impactSnap()
+	self.Deployments[0].Template.Containers[0].Requests["cpu"] = "half"
+	if im := impactOf(self, scale); im.Fits != model.FitsUnknown || len(im.Room) != 0 || im.Add != 2 {
+		t.Errorf("新 Pod 要多少不知道：%+v", im)
+	}
+}
+
+// 对象现在的值是不是方案设的值：按数量比，K8s 认的写法都认；两个写法不同又认不出的不算一样
+func TestCurrentMatches_QuantitiesByValue(t *testing.T) {
+	for _, tc := range []struct {
+		current, want string
+		match         bool
+	}{
+		{"1Gi", "1024Mi", true},
+		{"65536k", "65536000", true},
+		{"1P", "65536k", false},
+		{"64GB", "32GB", false},
+	} {
+		snap := impactSnap()
+		snap.Deployments[0].Template.Containers[0].Requests["memory"] = tc.current
+		c := webChange(model.ChangeSetResources)
+		c.Requests = map[string]string{"memory": tc.want}
+		if match, known := currentMatches(snap, c); match != tc.match || !known {
+			t.Errorf("现在 %s、方案 %s：相同 %v（判得了 %v），应为 %v", tc.current, tc.want, match, known, tc.match)
+		}
+	}
+}

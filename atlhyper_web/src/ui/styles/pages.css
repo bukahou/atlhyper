@@ -409,7 +409,6 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .ft{font:400 11px var(--f-mono);fill:var(--fg);pointer-events:none}
 .ft.lib{fill:var(--fg2)}
 .legend i.own{background:color-mix(in srgb,var(--series) 44%,var(--surface))} .legend i.lib{background:var(--hover);box-shadow:inset 0 0 0 1px var(--line2)} .legend i.hotf{background:color-mix(in srgb,var(--crit) 50%,var(--surface))}
-.stack{display:grid;padding:2px 16px 14px}
 .rs{display:grid;gap:5px;min-width:0}
 .rs i{display:block;position:relative;height:6px;border-radius:3px;background:var(--hover)}
 .rs i u{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--series)}

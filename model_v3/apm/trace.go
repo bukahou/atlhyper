@@ -223,6 +223,9 @@ type APMService struct {
 	// LatestSpanUnixNano 窗口里这个服务最新一个服务端 span 的时间（Unix 纳秒）。
 	// 两次读到的这个时间相同 = 这期间没有新请求，统计是同一批请求的；旧版 Agent 不带（0）
 	LatestSpanUnixNano int64 `json:"latestSpanUnixNano,omitempty"`
+	// LatestSlowUnixNano 窗口里这个服务最近一个慢请求（服务端 span 的耗时超过 HighP99LatencyMs）的时间（Unix 纳秒）。
+	// 0 = 窗口里没有慢请求，或旧版 Agent 不带；P99 超过同一条线时窗口里一定有慢请求，那时的 0 只能是旧版 Agent
+	LatestSlowUnixNano int64 `json:"latestSlowUnixNano,omitempty"`
 	// Repeated 接收方自己判定、不随数据传：这一行与上一次收到的是同一批请求（最新 span 时间没往前走）。
 	// 照样给页面显示，但不当新读数学基线、推进状态机、进时序
 	Repeated bool `json:"-"`
@@ -230,7 +233,14 @@ type APMService struct {
 	// 窗口里的失败只会因为新请求进来而变多（旧的移出只会变少），所以多了 = 两次读数之间至少来了一个新的失败；
 	// 旧的移出与新的进来同时发生、数没变时认不出（只会少认，不会多认）。上一次没读到这个服务（主控刚启动、服务刚出现）时不认
 	NewErrors bool `json:"-"`
+	// SlowRepeated 接收方自己判定、不随数据传：窗口里有慢请求，但最近一个与上一次读到的是同一个（期间没有新的慢请求，
+	// 新来的都是快请求，或没有新请求）。旧版 Agent 不带慢请求时间，恒为 false
+	SlowRepeated bool `json:"-"`
 }
+
+// HighP99LatencyMs 服务 P99 超过这么多毫秒算高延迟（正好等于不算）；一个请求算不算慢用同一条线
+// （Agent 查最近一个慢请求的时间，主控判 P99 过线）
+const HighP99LatencyMs = 5000
 
 // ServiceRef 一行服务数据是谁：（命名空间，服务名，环境）。用作按行聚合、对行的键（曲线、接口统计、服务清单）；
 // AIOps 的服务实体键另由主控拼（环境进实体键之前，同一个命名空间与服务名的几个环境仍是一个实体）

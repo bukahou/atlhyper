@@ -184,15 +184,13 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 	var peakCPUNode, peakMemNode string
 
 	for _, node := range snapshot.Nodes {
-		cpuAllocatable := model_v3.ParseCPU(node.Allocatable.CPU)
-		memAllocatable := model_v3.ParseMemory(node.Allocatable.Memory)
-
-		// 从 Metrics 获取使用量
-		var cpuUsage, memUsage int64
+		// 用量或可分配量认不出的，这个节点的那一项不计入合计
+		var cpuRaw, memRaw string
 		if node.Metrics != nil {
-			cpuUsage = model_v3.ParseCPU(node.Metrics.CPU.Usage)
-			memUsage = model_v3.ParseMemory(node.Metrics.Memory.Usage)
+			cpuRaw, memRaw = node.Metrics.CPU.Usage, node.Metrics.Memory.Usage
 		}
+		cpuUsage, cpuAllocatable := usageOfAllocatable(cpuRaw, node.Allocatable.CPU, model_v3.ParseCPU)
+		memUsage, memAllocatable := usageOfAllocatable(memRaw, node.Allocatable.Memory, model_v3.ParseMemory)
 
 		totalCPUAllocatable += cpuAllocatable
 		totalCPUUsage += cpuUsage
@@ -441,4 +439,14 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 	}
 
 	return overview, nil
+}
+
+// usageOfAllocatable 一项资源的用量与可分配量；有一个认不出时两个都是 0（只少算其中一个会把使用率算歪）
+func usageOfAllocatable(usage, allocatable string, parse func(string) (int64, bool)) (used, total int64) {
+	used, okUsed := parse(usage)
+	total, okTotal := parse(allocatable)
+	if !okUsed || !okTotal {
+		return 0, 0
+	}
+	return used, total
 }

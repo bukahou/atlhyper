@@ -77,7 +77,7 @@ export function RegisterModal({ options, preset, onClose }: { options: ServiceCo
       footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={t.ui.common.save} pending={save.isPending} disabled={blocked} />}>
       <Field label={m.services} hint={m.servicesHint}>
         <input className="input" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={c.search} aria-label={c.search} />
-        <div className="stack" role="group" aria-label={m.services} style={{ maxHeight: 220, overflowY: "auto" }}>
+        <div className="stack" role="group" aria-label={m.services} style={{ maxHeight: 220, overflowY: "auto", padding: 2 }}>
           {choices.map((o) => {
             const k = serviceKey(o);
             return (

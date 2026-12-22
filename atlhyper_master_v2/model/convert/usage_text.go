@@ -29,17 +29,11 @@ func MemoryUsageText(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	if !quantityLike(raw) {
+	b, ok := model_v3.ParseMemory(raw)
+	if !ok {
 		return raw
 	}
-	return BytesText(model_v3.ParseMemory(raw))
-}
-
-// quantityLike 数字开头、去掉 K8s 的单位后缀后是数字
-func quantityLike(raw string) bool {
-	num := strings.TrimRight(raw, "KMGTPEikmgtpe")
-	_, err := strconv.ParseFloat(num, 64)
-	return err == nil
+	return BytesText(b)
 }
 
 // CPUUsageText CPU 用量（"123456789n" 纳核或 "100m" 毫核）→ 毫核（"123m"）；1000m 以上写核数（"1.50"）；解析不了时原样
@@ -48,21 +42,8 @@ func CPUUsageText(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	var milli int64
-	switch {
-	case strings.HasSuffix(raw, "n"):
-		nano, err := strconv.ParseInt(strings.TrimSuffix(raw, "n"), 10, 64)
-		if err != nil {
-			return raw
-		}
-		milli = nano / 1_000_000
-	case strings.HasSuffix(raw, "m"):
-		m, err := strconv.ParseInt(strings.TrimSuffix(raw, "m"), 10, 64)
-		if err != nil {
-			return raw
-		}
-		milli = m
-	default:
+	milli, ok := model_v3.ParseCPU(raw)
+	if !ok {
 		return raw
 	}
 	if milli >= 1000 {

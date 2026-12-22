@@ -315,13 +315,6 @@ export const insightJa: typeof insightZh = {
     "errors.calm": "どれも以前からあるもので、回数は普段とほぼ同じです。",
     "errors.top": "最も多いのは {service} で、全体の {pct}% です。",
     "errors.client": "うち {kinds} 種類・{occurrences} 回は呼び出し側の問題（4xx、差し戻し）で、サービスの障害には数えていません。",
-    "error.active": "今回は {startedAt} から始まり、この {span}に {count} 回発生しています。",
-    "error.quiet": "この {span}には発生していません。最後は {lastAt} です。",
-    "error.with_incident": "{subject} のインシデントと同じ時間帯です。",
-    "error.with_incident_unnamed": "あるインシデントと同じ時間帯です。",
-    "error.kills": "同じ時間帯にこのサービスの {n} 個のコンテナが強制終了されました（最初は {firstAt}）。",
-    "error.episodes": "これまでに {n} 回現れています。",
-    "error.known": "既知として扱われています。",
   },
   /** {span}：结论句说的那段时间（后端给秒数） */
   span: { minutes: "{n} 分間", hours: "{n} 時間", days: "{n} 日間" },

@@ -209,14 +209,14 @@ func TestNotifyDelivery_LifecycleAndQueries(t *testing.T) {
 
 	// 一次失败：整个批次一起更新
 	retryAt := notifyT0.Add(30 * time.Second)
-	err := db.NotifyDelivery.UpdateBatch(ctx, "b-1", database.NotifyDeliveryResult{
+	err := db.NotifyDelivery.UpdateBatch(ctx, "b-1", []string{"incident:inc-1", "incident:inc-2"}, database.NotifyDeliveryResult{
 		Status: database.NotifyDeliveryFailed, Attempts: 1, LastError: "对端返回 500",
 		NextAttemptAt: &retryAt, UpdatedAt: notifyT0.Add(time.Second),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-2", database.NotifyDeliveryResult{
+	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-2", []string{"incident:inc-1"}, database.NotifyDeliveryResult{
 		Status: database.NotifyDeliverySuccess, Attempts: 1, UpdatedAt: notifyT0.Add(time.Hour),
 	}); err != nil {
 		t.Fatal(err)
@@ -506,7 +506,7 @@ func TestNotifyDelivery_LatestByReceiver(t *testing.T) {
 	}
 }
 
-// 发送结果带着消息：写到批次的全部记录上；读回按记录编号；没存过的为空、不存在的记录为 nil
+// 发送结果带着消息：写到批次里给出的几条记录上；读回按记录编号；没存过的为空、不存在的记录为 nil
 func TestNotifyDeliveryMessage(t *testing.T) {
 	db := openNotifyTestDB(t)
 	ctx := context.Background()
@@ -521,7 +521,7 @@ func TestNotifyDeliveryMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	msg := &database.NotifyDeliveryMessage{Subject: "[prod] 标题", Body: "正文第一行\n第二行", Format: "markdown"}
-	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-1", database.NotifyDeliveryResult{Status: "success", Attempts: 1, UpdatedAt: now, Message: msg}); err != nil {
+	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-1", []string{"incident:a", "incident:b"}, database.NotifyDeliveryResult{Status: "success", Attempts: 1, UpdatedAt: now, Message: msg}); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := db.NotifyDelivery.List(ctx, database.NotifyDeliveryQueryOpts{Limit: 10})
@@ -542,7 +542,7 @@ func TestNotifyDeliveryMessage(t *testing.T) {
 		}
 	}
 	// 只更新状态（不带消息）时不冲掉已存的消息
-	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-1", database.NotifyDeliveryResult{Status: "success", Attempts: 2, UpdatedAt: now}); err != nil {
+	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-1", []string{"incident:a", "incident:b"}, database.NotifyDeliveryResult{Status: "success", Attempts: 2, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := db.NotifyDelivery.GetMessage(ctx, rows[0].ID); rows[0].BatchID == "b-1" && got.Body != msg.Body {

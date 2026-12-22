@@ -36,8 +36,8 @@ type NotifyAlertRepository interface {
 type NotifyDeliveryRepository interface {
 	// Create 写入一条记录并回填 ID；时间戳由调用方给出
 	Create(ctx context.Context, delivery *NotifyDelivery) error
-	// UpdateBatch 把一次发送的结果写到该批次的全部记录上
-	UpdateBatch(ctx context.Context, batchID string, result NotifyDeliveryResult) error
+	// UpdateBatch 把一次发送的结果写到该批次里这几个指纹的记录上
+	UpdateBatch(ctx context.Context, batchID string, fingerprints []string, result NotifyDeliveryResult) error
 	// ListUnfinished 还没有定论的记录（pending / failed），供重启后接着重试
 	ListUnfinished(ctx context.Context) ([]*NotifyDelivery, error)
 	List(ctx context.Context, opts NotifyDeliveryQueryOpts) ([]*NotifyDelivery, error)
@@ -130,7 +130,7 @@ type NotifyAlertDialect interface {
 // NotifyDeliveryDialect 送达记录 SQL 方言
 type NotifyDeliveryDialect interface {
 	Insert(delivery *NotifyDelivery) (query string, args []any)
-	UpdateBatch(batchID string, result NotifyDeliveryResult) (query string, args []any)
+	UpdateBatch(batchID string, fingerprints []string, result NotifyDeliveryResult) (query string, args []any)
 	SelectUnfinished() (query string, args []any)
 	List(opts NotifyDeliveryQueryOpts) (query string, args []any)
 	Count(opts NotifyDeliveryQueryOpts) (query string, args []any)

@@ -45,19 +45,20 @@ func PodUsage(src *cluster.Pod) model.PodUsage {
 	var cpuLimit, memLimit int64
 	cpuAll, memAll := len(src.Containers) > 0, len(src.Containers) > 0
 	for _, c := range src.Containers {
-		cl, ml := model_v3.ParseCPU(c.Limits["cpu"]), model_v3.ParseMemory(c.Limits["memory"])
+		cl, _ := model_v3.ParseCPU(c.Limits["cpu"]) // 没写与认不出都是 0：总上限不知道，不算占比
+		ml, _ := model_v3.ParseMemory(c.Limits["memory"])
 		cpuAll = cpuAll && cl > 0
 		memAll = memAll && ml > 0
 		cpuLimit += cl
 		memLimit += ml
 	}
 	out := model.PodUsage{}
-	if cpuAll && src.Status.CPUUsage != "" {
-		v := ratioPct(model_v3.ParseCPU(src.Status.CPUUsage), cpuLimit)
+	if used, ok := model_v3.ParseCPU(src.Status.CPUUsage); ok && cpuAll && src.Status.CPUUsage != "" {
+		v := ratioPct(used, cpuLimit)
 		out.CPULimitPct = &v
 	}
-	if memAll && src.Status.MemoryUsage != "" {
-		v := ratioPct(model_v3.ParseMemory(src.Status.MemoryUsage), memLimit)
+	if used, ok := model_v3.ParseMemory(src.Status.MemoryUsage); ok && memAll && src.Status.MemoryUsage != "" {
+		v := ratioPct(used, memLimit)
 		out.MemoryLimitPct = &v
 	}
 	return out

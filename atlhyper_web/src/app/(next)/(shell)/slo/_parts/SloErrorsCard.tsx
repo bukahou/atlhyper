@@ -14,7 +14,7 @@ import { StackedBars } from "@/ui/charts/StackedBars";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { rangeText, spanText } from "@/ui/format/time";
-import { Card } from "@/ui/primitives/layout";
+import { Card, CardBody } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { SloErrorsDrill, targetNote } from "./SloErrorsDrill";
 
@@ -25,10 +25,12 @@ export function SloErrorsCard({ domain, window, windowName }: { domain: string; 
   const errors = useQuery(sloDomainErrorsQuery(clusterId, domain, window));
   const step = errors.data?.stepSeconds ?? 0;
   return (
-    <Card title={e.title} aside={step > 0 ? <span>{fill(e.sub, { window: windowName, step: spanText(step, t.ui.time.span) })}</span> : undefined} className="c12" pad>
-      <QueryBlock query={errors} requireCluster isEmpty={(d) => !d.collected || d.buckets.length === 0} empty={t.ui.slo.detail.empty}>
-        {(d) => <ErrorsBody key={`${d.host}|${d.window}`} d={d} />}
-      </QueryBlock>
+    <Card title={e.title} aside={step > 0 ? <span>{fill(e.sub, { window: windowName, step: spanText(step, t.ui.time.span) })}</span> : undefined} className="c12">
+      <CardBody>
+        <QueryBlock query={errors} requireCluster isEmpty={(d) => !d.collected || d.buckets.length === 0} empty={t.ui.slo.detail.empty}>
+          {(d) => <ErrorsBody key={`${d.host}|${d.window}`} d={d} />}
+        </QueryBlock>
+      </CardBody>
     </Card>
   );
 }

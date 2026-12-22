@@ -46,7 +46,12 @@ func (q *K8sQuery) GetPods(ctx context.Context, clusterID string, opts model.Pod
 	switch opts.SortBy {
 	case model.PodSortMemory:
 		sort.SliceStable(result, func(i, j int) bool {
-			return model_v3.ParseMemory(result[i].Status.MemoryUsage) > model_v3.ParseMemory(result[j].Status.MemoryUsage)
+			vi, hasI := usageValue(result[i].Status.MemoryUsage, model_v3.ParseMemory)
+			vj, hasJ := usageValue(result[j].Status.MemoryUsage, model_v3.ParseMemory)
+			if hasI != hasJ {
+				return hasI // 没有读数、认不出的排最后
+			}
+			return vi > vj
 		})
 	case model.PodSortAbnormal:
 		sort.SliceStable(result, func(i, j int) bool {

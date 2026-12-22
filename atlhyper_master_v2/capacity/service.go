@@ -353,8 +353,8 @@ func primaryDiskDays(days []metrics.NodeDiskDay) map[string][]metrics.NodeDiskDa
 
 // podSlotsToday 集群按内存的申请量还能放多少：没结束的 Pod 申请的内存合计 ÷ 所有节点可分配的内存
 func podSlotsToday(snap *cluster.ClusterSnapshot, today time.Time) (freshEntry, bool) {
-	requested, allocatable := memoryRequested(snap)
-	if allocatable <= 0 {
+	requested, allocatable, known := memoryRequested(snap)
+	if !known || allocatable <= 0 {
 		return freshEntry{}, false
 	}
 	key := model.CapacityKindPodSlots
@@ -365,12 +365,18 @@ func podSlotsToday(snap *cluster.ClusterSnapshot, today time.Time) (freshEntry, 
 	}, true
 }
 
-func memoryRequested(snap *cluster.ClusterSnapshot) (requested, allocatable int64) {
+// memoryRequested 全部没结束的 Pod 申请的内存与各节点可分配的内存；有一项的写法认不出时合计不知道（known 为 false）
+func memoryRequested(snap *cluster.ClusterSnapshot) (requested, allocatable int64, known bool) {
 	if snap == nil {
-		return 0, 0
+		return 0, 0, true
+	}
+	known = true
+	add := func(total *int64, quantity string) {
+		v, ok := model_v3.ParseMemory(quantity)
+		*total, known = *total+v, known && ok
 	}
 	for i := range snap.Nodes {
-		allocatable += model_v3.ParseMemory(snap.Nodes[i].Allocatable.Memory)
+		add(&allocatable, snap.Nodes[i].Allocatable.Memory)
 	}
 	for i := range snap.Pods {
 		p := &snap.Pods[i]
@@ -378,10 +384,10 @@ func memoryRequested(snap *cluster.ClusterSnapshot) (requested, allocatable int6
 			continue
 		}
 		for _, c := range p.Containers {
-			requested += model_v3.ParseMemory(c.Requests["memory"])
+			add(&requested, c.Requests["memory"])
 		}
 	}
-	return requested, allocatable
+	return requested, allocatable, known
 }
 
 // planable 方案目前能改的对象
@@ -499,14 +505,14 @@ func (s *Service) withLive(d model.CapacityForecastDetail, snap *cluster.Cluster
 }
 
 // liveOf 一项的实时读数：节点的内存与系统盘取指标快照里同一个节点（系统盘按同一个挂载点，与节点页同一块），
-// 存储卷取 kubelet 统计（VolumesNow），集群申请量取 K8s 快照。没有快照、这一节没采到、对象不在时为 nil
+// 存储卷取 kubelet 统计（VolumesNow），集群申请量取 K8s 快照。没有快照、这一节没采到、对象不在、有一项数量认不出时为 nil
 func liveOf(snap *cluster.ClusterSnapshot, item model.CapacityForecast) *liveReading {
 	if snap == nil {
 		return nil
 	}
 	if item.Kind == model.CapacityKindPodSlots {
-		requested, allocatable := memoryRequested(snap)
-		if allocatable <= 0 {
+		requested, allocatable, known := memoryRequested(snap)
+		if !known || allocatable <= 0 {
 			return nil
 		}
 		return &liveReading{pct: float64(requested) / float64(allocatable) * 100, usedBytes: requested, capacityBytes: allocatable}

@@ -15,14 +15,15 @@ type fakeOwners struct {
 }
 
 func (f *fakeOwners) Get(context.Context, string) (*database.IncidentOwner, error) { return nil, nil }
-func (f *fakeOwners) GetMany(context.Context, []string) (map[string]*database.IncidentOwner, error) {
-	return f.m, nil
+func (f *fakeOwners) Ownerships(_ context.Context, ids []string) (map[string]database.IncidentOwnership, error) {
+	out := map[string]database.IncidentOwnership{}
+	for _, id := range ids {
+		out[id] = database.IncidentOwnership{Owner: f.m[id], Version: f.versions[id]}
+	}
+	return out, nil
 }
 func (f *fakeOwners) Set(context.Context, *database.IncidentOwner) error { return nil }
 func (f *fakeOwners) Delete(context.Context, string) error               { return nil }
-func (f *fakeOwners) Versions(context.Context, []string) (map[string]int64, error) {
-	return f.versions, nil
-}
 func (f *fakeOwners) Change(context.Context, database.OwnerChange) error { return nil }
 
 type fakeDeliveries struct {
@@ -111,13 +112,14 @@ func (f *fakeIncidentPlans) List(_ context.Context, q database.ActionPlanQuery) 
 // 没人认领就恢复了、有达标的方案：按方案恢复（几份、谁批准的，按批准先后去重）；方案没达标的仍是自己恢复的；有人认领的照旧
 func TestWithOwners_PlanRecovered(t *testing.T) {
 	at := time.Date(2026, 12, 4, 14, 32, 0, 0, time.UTC)
+	const scaleChange = `{"kind":"scale","replicas":3}`
 	plans := &fakeIncidentPlans{rows: []*database.ActionPlan{
-		{ID: "p2", IncidentID: "c", Status: "succeeded", ApprovedBy: "bob", ApprovedAt: at.Add(time.Minute)},
-		{ID: "p1", IncidentID: "c", Status: "succeeded", ApprovedBy: "alice", ApprovedAt: at},
-		{ID: "p3", IncidentID: "c", Status: "succeeded", ApprovedBy: "alice", ApprovedAt: at.Add(2 * time.Minute)},
-		{ID: "p6", IncidentID: "c", Status: "succeeded", ApprovedBy: "atlhyper", ApprovedAt: at.Add(3 * time.Minute)},
-		{ID: "p4", IncidentID: "f", Status: "rolled_back", ApprovedBy: "alice", ApprovedAt: at},
-		{ID: "p5", IncidentID: "e", Status: "succeeded", ApprovedBy: "alice", ApprovedAt: at},
+		{ID: "p2", IncidentID: "c", ChangeJSON: scaleChange, Status: "succeeded", ApprovedBy: "bob", ApprovedAt: at.Add(time.Minute)},
+		{ID: "p1", IncidentID: "c", ChangeJSON: scaleChange, Status: "succeeded", ApprovedBy: "alice", ApprovedAt: at},
+		{ID: "p3", IncidentID: "c", ChangeJSON: scaleChange, Status: "succeeded", ApprovedBy: "alice", ApprovedAt: at.Add(2 * time.Minute)},
+		{ID: "p6", IncidentID: "c", ChangeJSON: scaleChange, Status: "succeeded", ApprovedBy: "atlhyper", ApprovedAt: at.Add(3 * time.Minute)},
+		{ID: "p4", IncidentID: "f", ChangeJSON: scaleChange, Status: "rolled_back", ApprovedBy: "alice", ApprovedAt: at},
+		{ID: "p5", IncidentID: "e", ChangeJSON: scaleChange, Status: "succeeded", ApprovedBy: "alice", ApprovedAt: at},
 	}}
 	q := &AIOpsQuery{owners: &fakeOwners{m: map[string]*database.IncidentOwner{"e": {IncidentID: "e", UserID: 1}}}, plans: plans}
 	list := []*aiops.Incident{
@@ -143,5 +145,39 @@ func TestWithOwners_PlanRecovered(t *testing.T) {
 	}
 	if len(plans.got.IncidentIDs) != 2 || plans.got.Statuses[0] != "succeeded" {
 		t.Errorf("只查没人认领、已恢复的那几起的达标方案：%+v", plans.got)
+	}
+}
+
+// 只有改了对象的方案才算「按方案恢复」：抓剖析只读，做成了也没改任何东西；认不出种类的、读不出内容的不算，批准人也不列
+func TestWithOwners_PlanRecoveredNeedsChange(t *testing.T) {
+	at := time.Date(2026, 12, 4, 14, 32, 0, 0, time.UTC)
+	row := func(id, incident, change, by string) *database.ActionPlan {
+		return &database.ActionPlan{ID: id, IncidentID: incident, ChangeJSON: change, Status: "succeeded", ApprovedBy: by, ApprovedAt: at}
+	}
+	plans := &fakeIncidentPlans{rows: []*database.ActionPlan{
+		row("p1", "profile", `{"kind":"capture_profile"}`, "alice"),
+		row("p2", "mixed", `{"kind":"capture_profile"}`, "alice"),
+		row("p3", "mixed", `{"kind":"restart"}`, "bob"),
+		row("p4", "unknown", `{"kind":"something_else"}`, "alice"),
+		row("p5", "broken", `{`, "alice"),
+	}}
+	q := &AIOpsQuery{owners: &fakeOwners{}, plans: plans}
+	list := []*aiops.Incident{
+		{ID: "profile", State: aiops.StateStable}, {ID: "mixed", State: aiops.StateStable},
+		{ID: "unknown", State: aiops.StateStable}, {ID: "broken", State: aiops.StateStable},
+	}
+	if err := q.withOwners(context.Background(), list); err != nil {
+		t.Fatal(err)
+	}
+	for i, inc := range list {
+		if i == 1 {
+			continue
+		}
+		if inc.OwnerStatus != aiops.OwnerSelfRecovered || inc.PlanRecovery != nil {
+			t.Errorf("%s：没有改动对象的方案，应是自己恢复的：%q %+v", inc.ID, inc.OwnerStatus, inc.PlanRecovery)
+		}
+	}
+	if r := list[1].PlanRecovery; list[1].OwnerStatus != aiops.OwnerPlanRecovered || r == nil || r.Plans != 1 || len(r.ApprovedBy) != 1 || r.ApprovedBy[0] != "bob" {
+		t.Errorf("mixed：只算重启那一份、只列它的批准人：%q %+v", list[1].OwnerStatus, r)
 	}
 }
