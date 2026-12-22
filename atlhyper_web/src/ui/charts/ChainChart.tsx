@@ -66,7 +66,7 @@ export function ChainChart({
   return (
     <div className={`chain${compact ? " compact" : ""}`} style={{ "--rh": `${rowH}px`, "--n": lanes.length } as React.CSSProperties}>
       {lanes.map((l, k) => (
-        <div key={l.key} className={`cl${k === selected ? " on" : ""}`} style={{ gridRow: k + 1, cursor: onSelect ? "pointer" : "default" }} {...(onSelect && pickable(() => onSelect(k), k === selected))}>
+        <div key={l.key} className={`cl${k === selected ? " on" : ""}`} style={{ gridRow: k + 1, cursor: onSelect ? "pointer" : "default" }} {...(onSelect && pickable(() => onSelect(k), k === selected, l.name))}>
           {l.left}
         </div>
       ))}
@@ -170,7 +170,7 @@ export function ChainChart({
         )}
       </div>
       {lanes.map((l, k) => (
-        <div key={l.key} className={`cv${k === selected ? " on" : ""}`} style={{ gridRow: k + 1, cursor: onSelect ? "pointer" : "default" }} onClick={onSelect ? () => onSelect(k) : undefined}>
+        <div key={l.key} data-mouse-twin="" className={`cv${k === selected ? " on" : ""}`} style={{ gridRow: k + 1, cursor: onSelect ? "pointer" : "default" }} onClick={onSelect ? () => onSelect(k) : undefined}>
           {l.right}
         </div>
       ))}
