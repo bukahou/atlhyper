@@ -150,15 +150,15 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 	defer llmClient.Close()
 
 	ctx, agent := startAgentSpan(ctx, apm.GenAIAgentBackground, roleCfg.Config, 0, "")
-	model := &modelMeter{client: llmClient}
+	meter := &modelMeter{client: llmClient}
 	// 流出错或没按约定收尾 → 报错，不把半截文本当结果
-	res, err := model.ask(ctx, &llm.Request{
+	res, err := meter.ask(ctx, &llm.Request{
 		SystemPrompt: req.SystemPrompt,
 		Thinking:     thinkingFor(role),
 		// 后台摘要的用户消息里有事件证据的原文：交给模型之前过兜底
 		Messages: []llm.Message{{Role: "user", Content: toolbase.ScrubPrompt(ctx, toolbase.ChannelBackground, "prompt", req.UserPrompt)}},
 	}, nil)
-	s.charge(ctx, role, roleCfg.ProviderID, model.asked, model.usage) // 失败与被打断的也记
+	s.charge(ctx, role, roleCfg.ProviderID, meter.asked, meter.usage) // 失败与被打断的也记
 	agent.end(err)
 	if err != nil {
 		if !errors.Is(ctx.Err(), context.Canceled) { // 被取消（如停机）不是提供商的问题；只问一次，超时算它没答上来
@@ -172,8 +172,8 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 
 	return &CompleteResult{
 		Response:     res.Text,
-		InputTokens:  model.usage.InputTokens,
-		OutputTokens: model.usage.OutputTokens,
+		InputTokens:  meter.usage.InputTokens,
+		OutputTokens: meter.usage.OutputTokens,
 		ProviderID:   roleCfg.ProviderID,
 		ProviderName: roleCfg.ProviderName,
 		Model:        roleCfg.Config.Model,

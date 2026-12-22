@@ -84,17 +84,17 @@ func closingFrom(p loopParams) int {
 //   - 已知上下文窗口时每轮发之前估整次请求（系统提示词、消息、工具定义），放不下就不发，按「预算用尽」结束
 func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p loopParams) (*loopOutcome, error) {
 	flow := &reportFlow{p: p, closing: closingFrom(p)}
-	model := &modelMeter{client: client}
+	meter := &modelMeter{client: client}
 	choice := llm.ToolChoice{Mode: llm.ToolChoiceNone}
 	if p.Finish != nil {
 		choice = llm.RequireTool(p.Finish.Name)
 	}
-	loop := &toolLoop{model: model, exec: exec, flow: flow, systemPrompt: p.SystemPrompt, tools: p.Tools,
+	loop := &toolLoop{model: meter, exec: exec, flow: flow, systemPrompt: p.SystemPrompt, tools: p.Tools,
 		maxToolResult: p.MaxToolResult, maxRounds: p.MaxRounds, closing: flow.closing, closingChoice: choice}
 	res, err := loop.run(ctx, []llm.Message{{Role: "user", Content: p.UserPrompt}})
 	return &loopOutcome{
 		End: res.End, Response: flow.response, Finished: res.End == EndSubmitted,
-		Rounds: model.asked, ToolCalls: res.Executed, RequestedCalls: res.Requested, Usage: model.usage,
+		Rounds: meter.asked, ToolCalls: res.Executed, RequestedCalls: res.Requested, Usage: meter.usage,
 		Steps: flow.steps, ReportRejections: flow.rejections, LastReportIssues: flow.lastIssues,
 	}, err
 }

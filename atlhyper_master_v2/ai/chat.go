@@ -140,11 +140,11 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 	log.Info("对话开始", "conv", convID, "provider", roleCfg.Provider, "model", roleCfg.Model, "contextWindow", roleCfg.ContextWindow)
 
 	maxToolResult := toolResultMaxLen(roleCfg.ContextWindow)
-	model := &modelMeter{client: llmClient}
+	meter := &modelMeter{client: llmClient}
 	flow := &chatFlow{s: s, ch: ch, clusterID: clusterID, convID: convID, window: NewContextManager(roleCfg.ContextWindow),
 		question: len(messages) - 1, maxStored: maxToolResult, notSaved: !userSaved}
 	loop := &toolLoop{
-		model: model, flow: flow, exec: s.toolExecutor(caller, clusterID),
+		model: meter, flow: flow, exec: s.toolExecutor(caller, clusterID),
 		systemPrompt:  prompts.BuildChatPrompt(MaxToolCallsPerRound), // 整个对话里逐字不变（缓存断点打在它上面）
 		tools:         s.toolDefinitions(caller),                     // 已注册 ∩ 调用者看得见 ∩ 通道放行
 		maxToolResult: maxToolResult,
@@ -155,10 +155,10 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 
 	// 用量记账：不论答完、出错还是被停止。答完时在发 done 之前记，让前端收到 done 后重取的统计是新的
 	settle := func() {
-		if model.asked > 0 {
-			s.accumulateConversationStats(context.WithoutCancel(ctx), convID, model.usage.InputTokens, model.usage.OutputTokens, flow.calls)
+		if meter.asked > 0 {
+			s.accumulateConversationStats(context.WithoutCancel(ctx), convID, meter.usage.InputTokens, meter.usage.OutputTokens, flow.calls)
 		}
-		s.charge(ctx, RoleChat, roleCfg.ProviderID, model.asked, model.usage)
+		s.charge(ctx, RoleChat, roleCfg.ProviderID, meter.asked, meter.usage)
 	}
 
 	if err != nil {
@@ -196,8 +196,8 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		Stats: &ChatStats{
 			Rounds:         flow.rounds, // 只统计有 Tool 调用的轮次
 			TotalToolCalls: flow.calls,
-			InputTokens:    model.usage.InputTokens,
-			OutputTokens:   model.usage.OutputTokens,
+			InputTokens:    meter.usage.InputTokens,
+			OutputTokens:   meter.usage.OutputTokens,
 		},
 		End:      end,
 		NotSaved: flow.notSaved,
@@ -208,7 +208,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		"notSaved", flow.notSaved,
 		"rounds", flow.rounds,
 		"tools", flow.calls,
-		"tokens", model.usage.InputTokens+model.usage.OutputTokens,
+		"tokens", meter.usage.InputTokens+meter.usage.OutputTokens,
 		"duration", logger.Duration(time.Since(startTime)),
 	)
 }
