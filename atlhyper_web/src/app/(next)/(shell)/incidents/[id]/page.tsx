@@ -28,6 +28,7 @@ import { InvestigationCard } from "./_parts/InvestigationCard";
 import { NextStepsCard } from "./_parts/NextStepsCard";
 import { OwnerBar } from "./_parts/OwnerBar";
 import { PostmortemCard } from "./_parts/PostmortemCard";
+import { ViewErrorButton } from "./_parts/ViewErrorButton";
 import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
 import { IncidentRootBar } from "./_parts/IncidentRootBar";
 import { EvidenceGapsBar } from "./_parts/EvidenceGapsBar";
@@ -121,7 +122,7 @@ export default function IncidentDetailPage() {
             {x.conditionTarget.errorGroup?.regrouped && <small className="t-warn" style={{ display: "block" }}>{s.watchingRegrouped}</small>}
             <small className="mut2" style={{ display: "block" }}>{s.watchingBasis}</small>
           </span>
-          <Btn small href={paths.error(x.conditionTarget.name)}>{s.viewError}</Btn>
+          <ViewErrorButton incidentId={id} fingerprint={x.conditionTarget.name} />
         </div>
       )}
       {x.source === "detector" && x.detector && (

@@ -54,7 +54,7 @@ export function ErrorGroupEvidence({ fingerprint, from, to }: { fingerprint: str
                 format={(v) => fill(e.countUnit, { n: grouped(v) })}
               />
               <small>
-                <UiLink href={paths.error(fingerprint)}>{fill(e.total, { n: grouped(d.group.count) })}</UiLink>
+                <UiLink href={paths.error(fingerprint, { from, to })}>{fill(e.total, { n: grouped(d.group.count) })}</UiLink>
               </small>
             </>
           )}

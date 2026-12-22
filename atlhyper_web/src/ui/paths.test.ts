@@ -40,6 +40,10 @@ describe("带时间段跳到错误页、链路页", () => {
       "/errors?service=shop-web&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z&class=server",
     );
   });
+  it("一种错误的详情：起止；不带时只有指纹", () => {
+    expect(paths.error("0123456789abcdef", { from, to })).toBe("/errors/0123456789abcdef?from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z");
+    expect(paths.error("0123456789abcdef")).toBe("/errors/0123456789abcdef");
+  });
   it("链路页：服务与起止；不带时与原来一样", () => {
     expect(paths.traces("shop-web", { from, to })).toBe("/traces?service=shop-web&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z");
     expect(paths.traces("shop-web")).toBe("/traces?service=shop-web");
