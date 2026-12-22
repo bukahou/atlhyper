@@ -1,5 +1,5 @@
 // atlhyper_master_v2/aiops/types.go
-// AIOps 引擎共用类型定义
+// AIOps 引擎共用的风险评分与状态机类型；依赖图、基线与事件的各个方面在同目录按名字分开的文件里
 package aiops
 
 import (
@@ -156,7 +156,7 @@ type StateMachineEntry struct {
 	// 与 ConditionMetSince 分开：后者在每次评估「没有出口条件满足」时清零，不能用来计观察期。
 	RecoveryStartedAt int64 `json:"recoveryStartedAt,omitempty"`
 
-	// 以下随事件走，重启后从库里取回（见 core/engine.go 的 reloadActiveIncidents）
+	// 以下随事件走，重启后从库里取回（见 core/restore.go 的 reloadActiveIncidents）
 	ReachedIncident bool    `json:"reachedIncident"` // 是否升级到过「事件中」：决定观察期长短与复发是否立即生效
 	PeakRisk        float64 `json:"peakRisk"`        // 事件至今的最高风险
 	Severity        string  `json:"severity"`        // 峰值严重度，只升不降

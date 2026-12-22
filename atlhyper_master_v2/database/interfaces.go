@@ -1,6 +1,5 @@
 // atlhyper_master_v2/database/interfaces.go
-// Database 统一接口定义
-// 包含: DB 结构体 + Repository 接口 + Dialect 接口
+// Database 统一接口定义：DB 结构体、方言总表与系统设置；其余各领域的仓库与方言接口在 interfaces_*.go
 package database
 
 import (

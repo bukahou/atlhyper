@@ -10,7 +10,7 @@
 //	K8sQuery              k8s.go
 //	OTelQuery             otel.go、metrics_hardware.go、node_detail.go、node_levels.go、infra_summary.go、overview_signals.go、observe_freshness.go
 //	SLOQuery              slo.go
-//	AIOpsQuery            aiops.go、aiops_incident_view.go
+//	AIOpsQuery            aiops.go、aiops_*.go
 //	OverviewQuery         overview.go
 //	AdminQuery            admin.go
 //	GitHubQuery           github.go
