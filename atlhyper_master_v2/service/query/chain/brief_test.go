@@ -178,3 +178,29 @@ func TestBrief_ExternalProbe(t *testing.T) {
 		t.Errorf("影响：%+v", c.Brief.Impact)
 	}
 }
+
+// 发现得比发生晚：尖峰落在起点前一格时照样算最高；更早的不算（那是平时的起伏）
+func TestLanePeak_CountsTheCellJustBeforeOnset(t *testing.T) {
+	v := func(xs ...float64) []*float64 {
+		out := make([]*float64, len(xs))
+		for i := range xs {
+			out[i] = &xs[i]
+		}
+		return out
+	}
+	times := []string{"t0", "t1", "t2", "t3", "t4"}
+	onset := 3
+	lane := func(values []*float64, at *int) *model.ChainLane {
+		return &model.ChainLane{Metric: &model.ChainMetric{Unit: "percent"}, Values: values, OnsetIndex: at}
+	}
+	if p := lanePeak(lane(v(0, 0, 60, 0, 0), &onset), times); p == nil || p.Value != 60 || p.At != "t2" {
+		t.Errorf("前一格的尖峰该算：%+v", p)
+	}
+	if p := lanePeak(lane(v(0, 90, 5, 20, 10), &onset), times); p == nil || p.Value != 20 || p.At != "t3" {
+		t.Errorf("更早的不算：%+v", p)
+	}
+	first := 0
+	if p := lanePeak(lane(v(30, 10), &first), times[:2]); p == nil || p.Value != 30 {
+		t.Errorf("起点就是第一格：%+v", p)
+	}
+}

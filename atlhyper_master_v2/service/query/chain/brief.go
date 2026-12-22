@@ -71,14 +71,14 @@ func healthOf(l *model.ChainLane) string {
 	return model.ChainHealthUnknown
 }
 
-// lanePeak 起点之后最高的点（没有起点的看整条时间轴）
+// lanePeak 起点前一格到现在最高的点（没有起点的看整条时间轴）。起点是发现的时刻，总比发生晚一点，尖峰可能落在前一格
 func lanePeak(l *model.ChainLane, times []string) *model.ChainCurrent {
 	if l.Metric == nil {
 		return nil
 	}
 	from := 0
 	if l.OnsetIndex != nil {
-		from = *l.OnsetIndex
+		from = max(0, *l.OnsetIndex-1)
 	}
 	var out *model.ChainCurrent
 	for i := from; i < len(l.Values); i++ {

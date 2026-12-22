@@ -166,7 +166,7 @@ type ChainLane struct {
 	Marks                []ChainMark `json:"marks"`
 	// Current 最后一个有值的点；没有曲线时为 null
 	Current *ChainCurrent `json:"current"`
-	// Peak 起点之后（没有起点的是整条时间轴）最高的点；没有曲线时为 null
+	// Peak 起点前一格到现在（没有起点的是整条时间轴）最高的点；没有曲线时为 null
 	Peak *ChainCurrent `json:"peak"`
 	// Health 这一环算有问题、没发现异常，还是说不准（ChainHealth*）
 	Health string `json:"health"`

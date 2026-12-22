@@ -57,8 +57,11 @@ const entity = (name: string, entityType: string, namespace: string, role: strin
   incidentId: ACTIVE_INCIDENT, entityKey: `${namespace}/${entityType}/${name}`, entityType, namespace, name, rLocal: risk, rFinal: risk, role,
 });
 
+const moment = (kind: Schemas["IncidentMoment"]["kind"], at: string, over: Partial<Schemas["IncidentMoment"]> = {}): Schemas["IncidentMoment"] => ({ kind, at, notAfter: false, ref: "", url: "", ...over });
+
 export const incidentDetail: Schemas["AIOpsIncidentDetail"] = {
   ...activeIncident,
+  expectedRelease: null, moments: [moment("started", ago(41 * MINUTE))], investigationState: "found",
   impactsLimit: 20,
   impacts: [
     { entityKey: "shop/service/web", name: "web", environment: "prod", kind: "service", via: "shop/service/checkout", viaName: "checkout", viaEnvironment: "prod", edge: "calls", firstSeen: ago(38 * MINUTE), lastSeen: ago(MINUTE), failedCalls: 1204, peakErrorPct: 6.4, source: "caller_edge" },
@@ -93,22 +96,40 @@ export const incidentDetail: Schemas["AIOpsIncidentDetail"] = {
   ],
 };
 
+/** 计划内的那一起：没有调查，主卡写为什么断 */
+export const plannedDetail: Schemas["AIOpsIncidentDetail"] = {
+  ...incidentDetail, ...plannedIncident, impacts: [], ownerActions: [], previous: null, similar: null, evidence: [], members: [], entities: [],
+  expectedRelease: { at: ago(6 * HOUR + MINUTE), from: "3.5.5-1111111", to: "3.5.6-abc1234" }, investigationState: "none",
+  moments: [moment("release", ago(6 * HOUR + MINUTE)), moment("started", ago(6 * HOUR)), moment("recovered", ago(6 * HOUR - 7 * MINUTE)), moment("closed", ago(6 * HOUR - 17 * MINUTE))],
+  timelineView: [{ at: ago(6 * HOUR), kind: "created", risk: 54, severity: "medium" }],
+};
+
 const times = Array.from({ length: 40 }, (_, i) => ago((39 - i) * 90));
 
 const lane = (key: string, type: Schemas["ChainLane"]["type"], kind: string, namespace: string, name: string, over: Partial<Schemas["ChainLane"]>): Schemas["ChainLane"] => ({
-  key, type, entity: { key: `${namespace}/${kind}/${name}`, kind, namespace, name, present: true }, metric: null, values: [], onsetIndex: null, delayFromRootSeconds: null, role: "propagated", marks: [], current: null, note: "no_signal", status: "ok", reason: "", linked: null, ...over,
+  key, type, entity: { key: `${namespace}/${kind}/${name}`, kind, namespace, name, present: true }, metric: null, values: [], onsetIndex: null, delayFromRootSeconds: null, role: "propagated", marks: [], current: null, peak: null, health: "problem", note: "no_signal", status: "ok", reason: "", linked: null, ...over,
 });
 
 export const chain: Schemas["IncidentChain"] = {
+  brief: {
+    focusLane: "shop/service/checkout", line: { value: 800, unit: "ms", basis: "condition" },
+    impact: [{ code: "incident.impact_requests", params: { count: 1204, pct: 6.4 } }, { code: "incident.impact_latency", params: { toMs: 1240, fromMs: 230 } }],
+    known: [{ code: "incident.known_latency", params: { fromMs: 230, toMs: 1240, at: ago(41 * MINUTE) } }, { code: "incident.known_deploy", params: { name: "checkout", to: "3.5.6-abc1234", at: checkoutRelease.at } }],
+    suspect: { key: "shop/deployment/checkout", namespace: "shop", name: "checkout", at: checkoutRelease.at, beforeSeconds: 11 * MINUTE, from: "3.5.5-1111111", to: "3.5.6-abc1234" },
+  },
+  timeline: [
+    { at: checkoutRelease.at, event: null, change: { ...checkoutRelease, beforeStartSeconds: 11 * MINUTE } },
+    ...incidentDetail.timelineView.map((event) => ({ at: event.at, event, change: null })),
+  ],
   incidentId: ACTIVE_INCIDENT, round: null, changesBeforeSeconds: HOUR, emptyReason: "", rootDisagreement: false,
   changes: [{ ...checkoutRelease, beforeStartSeconds: 11 * MINUTE }], otherChanges: [],
   changeSummary: [{ code: "changes.deploy_before_onset", params: { minutes: 11, namespace: "shop", name: "checkout", at: checkoutRelease.at } }],
   window: { from: times[0], to: times[39], stepSeconds: 90 }, timestamps: times, propagationSeconds: 3 * MINUTE,
   lanes: [
     lane("shop.example.com", "ingress", "ingress", "shop", "shop.example.com", { metric: { key: "ingress.error_rate", unit: "percent" }, values: rise(40, 0.3, 4.6, 16), onsetIndex: 16, delayFromRootSeconds: 180, note: "onset", current: { value: 4.7, unit: "percent", at: NOW }, entity: { key: "shop.example.com", kind: "ingress", namespace: "shop", name: "shop.example.com", host: "shop.example.com", present: true } }),
-    lane("shop/service/checkout", "service", "service", "shop", "checkout", { metric: { key: "service.p95", unit: "ms" }, values: rise(40, 230, 1190, 13), onsetIndex: 13, delayFromRootSeconds: 0, role: "root", note: "onset", current: { value: 1240, unit: "ms", at: NOW } }),
+    lane("shop/service/checkout", "service", "service", "shop", "checkout", { metric: { key: "service.p95", unit: "ms" }, values: rise(40, 230, 1190, 13), onsetIndex: 13, delayFromRootSeconds: 0, role: "root", note: "onset", current: { value: 1240, unit: "ms", at: NOW }, peak: { value: 1258, unit: "ms", at: ago(6 * MINUTE) } }),
     lane("data/pod/orders-db-0", "pod", "pod", "data", "orders-db-0", { metric: { key: "pod.memory_limit", unit: "percent" }, values: rise(40, 48, 91, 14), onsetIndex: 14, delayFromRootSeconds: 90, note: "killed", marks: [{ index: 22, count: 2, kind: "oom_killed" }], current: { value: 92, unit: "percent", at: NOW } }),
-    lane("_cluster/node/node-2", "node", "node", "_cluster", "node-2", { metric: { key: "node.memory", unit: "percent" }, values: wave(40, 84, 3), role: "context", current: { value: 87, unit: "percent", at: NOW } }),
+    lane("_cluster/node/node-2", "node", "node", "_cluster", "node-2", { metric: { key: "node.memory", unit: "percent" }, values: wave(40, 84, 3), role: "context", health: "quiet", current: { value: 87, unit: "percent", at: NOW } }),
   ],
 };
 
@@ -135,6 +156,8 @@ const evidence: Schemas["LaneEvidence"] = {
 const point = (statement: string, basis: string): Schemas["InvestigationPoint"] => ({ statement, basis });
 
 export const investigation: Schemas["IncidentInvestigation"] = {
+  conclusion: "found",
+  moments: [moment("changed", ago(2 * DAY), { ref: "abc1234", url: "https://github.com/example-org/checkout/commit/abc1234" }), moment("live", ago(52 * MINUTE)), moment("started", ago(41 * MINUTE))],
   status: "done", errorCode: "", reportId: 301, startedAt: ago(35 * MINUTE), trigger: "state_escalated", durationMs: 184000, structured: true,
   findings: {
     summary: "Order history queries in checkout started scanning the whole table after release 3.5.6 removed the index hint.",
@@ -161,6 +184,25 @@ export const investigation: Schemas["IncidentInvestigation"] = {
   reportRejections: 0, rejectedParts: [], groupJoinedAfter: 0, adviceStatus: "current", adviceChangedAt: "", lastFailure: null, rejections: [], rejectedAt: "", budgetSkip: null,
 };
 
+const notInvestigated: Schemas["IncidentInvestigation"] = {
+  ...investigation, conclusion: "", moments: [], status: "none", reportId: 0, startedAt: "", trigger: "", durationMs: 0, structured: false, proposals: [], steps: [], history: [], model: "", tokensIn: 0, tokensOut: 0, adviceStatus: "current",
+  findings: { summary: "", rootCause: { statement: "", entityKey: "" }, confirmed: [], ruledOut: [], open: [], confidence: 0, codeFixes: [] },
+};
+
+/** 第一条对得上原文，写成「− / +」；第二条只有文字 */
+const codeFixes: Schemas["CodeFixList"] = {
+  items: (investigation.findings.codeFixes ?? []).map((fix, i) => ({
+    ...fix,
+    noDiff: i === 0 ? ("" as const) : ("no_suggestion" as const),
+    lines: i > 0 ? [] : [
+      { op: "same" as const, line: 42, text: "rows, err := r.db.QueryContext(ctx," },
+      { op: "del" as const, line: 43, text: '\t"SELECT id, total FROM orders WHERE customer_id = $1 ORDER BY created_at DESC", id)' },
+      { op: "add" as const, line: 43, text: '\t"SELECT id, total FROM orders WHERE customer_id = $1 ORDER BY created_at DESC LIMIT 50", id)' },
+      { op: "same" as const, line: 44, text: "if err != nil {" },
+    ],
+  })),
+};
+
 export const rollbackPlan: Schemas["ActionPlan"] = {
   confirmedBy: "", changeGone: false, gaps: [], approvalGaps: null, id: "plan-701", clusterId: CLUSTER, incidentId: ACTIVE_INCIDENT, source: "investigation", reportId: 301,
   title: "Roll back checkout to 3.5.5", rationale: "The previous release did not have the slow query.",
@@ -184,10 +226,11 @@ export const incidentsData = {
     last7d: 4, last7dSevere: 3, expectedLast7d: 1, severeFrom: "high", mttrSeconds: 1240, mttrPrevWeekSeconds: 1800, activeMeanSeconds: 1100, activeMeanPrevWeekSeconds: 1500, mttr: recovery, mttrPrevWeek: recovery, lastResolvedAt: ago(3 * DAY),
     recurring: [{ entityKey: "shop/service/checkout", name: "checkout", count: 3 }], daily: days.map((day, i) => ({ day, warning: i % 5 === 0 ? 1 : 0, critical: i % 11 === 0 ? 1 : 0 })),
   },
-  "GET /api/v2/aiops/incidents/{id}": incidentDetail,
-  "GET /api/v2/aiops/incidents/{id}/chain": chain,
+  "GET /api/v2/aiops/incidents/{id}": ({ params }) => (params.id === plannedIncident.id ? plannedDetail : incidentDetail),
+  "GET /api/v2/aiops/incidents/{id}/chain": ({ params }) => (params.id === plannedIncident.id ? { ...chain, incidentId: plannedIncident.id, lanes: [], timeline: [], changes: [], changeSummary: [], brief: { focusLane: "", line: null, impact: [], known: [], suspect: null } } : chain),
+  "GET /api/v2/aiops/incidents/{id}/code-fixes": codeFixes,
   "GET /api/v2/aiops/incidents/{id}/evidence": ({ query }) => ({ ...evidence, laneKey: query.get("lane") ?? evidence.laneKey }),
-  "GET /api/v2/aiops/incidents/{id}/investigation": investigation,
+  "GET /api/v2/aiops/incidents/{id}/investigation": ({ params }) => (params.id === plannedIncident.id ? notInvestigated : investigation),
   "GET /api/v2/aiops/incidents/{id}/postmortem": {
     autoSkipped: null, groupedWith: "", groupKind: "", linkedTo: "", draftStale: false, incidentId: ACTIVE_INCIDENT, clusterId: CLUSTER, status: "none", required: true, ready: false,
     times: { detectSeconds: 60, notifySeconds: 95, ackSeconds: null, recoverSeconds: null, lostClosedAt: null }, sections: { summary: "", impact: "", rootCause: "", recovery: "", improvements: [] },

@@ -647,7 +647,7 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 /* 建议这样改 */
 .if-fix{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:13.5px} .if-fix + .if-fix,.ed-more .if-fix{margin-top:14px} .if-fix .mut2{font-size:13px} .if-fix .xs{font-size:12px}
 .if-diff{font:400 13px/1.75 var(--f-mono);border:1px solid var(--line);border-radius:10px;overflow-x:auto;background:var(--bg);tab-size:4} .if-diff.plain{padding:8px 12px;white-space:pre;color:var(--fg2)}
-.if-diff div{display:grid;grid-template-columns:44px 18px minmax(max-content,1fr);min-width:max-content;white-space:pre;color:var(--fg2)} .if-diff i{font-style:normal;text-align:right;padding-right:12px;color:var(--fg4);user-select:none} .if-diff i + i{padding:0;text-align:left;color:inherit}
+.if-diff div{display:grid;grid-template-columns:44px 18px minmax(max-content,1fr);min-width:max-content;white-space:pre;color:var(--fg2)} .if-diff i{font-style:normal;text-align:right;padding-right:12px;color:var(--fg3);user-select:none} .if-diff .del i,.if-diff .add i{color:var(--fg2)} .if-diff i + i{padding:0;text-align:left;color:inherit}
 .if-diff .del{background:var(--crit-bg);color:var(--fg)} .if-diff .del i + i{color:var(--crit)} .if-diff .add{background:var(--ok-bg);color:var(--fg)} .if-diff .add i + i{color:var(--ok)}
 /* 接下来做什么 */
 .if-todo{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;counter-reset:todo;list-style:none;padding:0} .if-todo > li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;counter-increment:todo}

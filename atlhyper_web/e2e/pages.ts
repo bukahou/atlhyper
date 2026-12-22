@@ -5,7 +5,7 @@
 import { paths } from "@/ui/paths";
 import { AI_CALL } from "./data/ai";
 import { CLIENT_ERROR, NEW_ERROR, OLD_ERROR, UNLOCATED_ERROR } from "./data/errors";
-import { ACTIVE_INCIDENT } from "./data/incidents";
+import { ACTIVE_INCIDENT, plannedIncident } from "./data/incidents";
 import { PROBLEM_POD } from "./data/infra";
 import { conversations } from "./data/session";
 import { HOST } from "./data/slo";
@@ -28,6 +28,8 @@ export const PAGES: PageEntry[] = [
   { name: "事件", path: paths.incidents() },
   { name: "事件：计划内展开", path: paths.incidents({ planned: true }) },
   { name: "事件详情", path: paths.incident(ACTIVE_INCIDENT) },
+  { name: "事件详情：计划内", path: paths.incident(plannedIncident.id) },
+  guest("事件详情", paths.incident(ACTIVE_INCIDENT)),
   { name: "变更", path: paths.changes() },
   { name: "服务", path: paths.services() },
   { name: "服务依赖图", path: paths.serviceMap() },

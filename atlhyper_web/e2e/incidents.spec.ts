@@ -1,5 +1,5 @@
-/** 事件：计划内的单独看得见；调查报告的序号与标题在同一行 */
-import { ACTIVE_INCIDENT, activeIncident, plannedIncident } from "./data/incidents";
+/** 事件：计划内的单独看得见；详情页第一屏就有原因与怎么办，序号与标题在同一行 */
+import { ACTIVE_INCIDENT, activeIncident, investigation, plannedDetail, plannedIncident } from "./data/incidents";
 import { expect, test } from "./support/test";
 import { paths } from "@/ui/paths";
 
@@ -17,11 +17,28 @@ test("计划内的事件不混在故障里，点「计划内」看得到、写�
   await expect(planned.getByText(plannedIncident.expected!.label)).toBeVisible();
 });
 
-test("调查报告里「代码修改建议」「下一步」的序号和标题在同一行", async ({ page, app }) => {
+test("「接下来做什么」的序号和标题在同一行", async ({ page, app }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
-  for (const title of ["Limit the order history query", "Set a query timeout shorter than the request timeout", "Raise the memory limit of orders-db"]) {
+  for (const title of ["Roll back checkout to 3.5.5", "Raise the memory limit of orders-db"]) {
     const item = page.getByRole("listitem").filter({ hasText: title }).last();
     const [row, text] = [(await item.boundingBox())!, (await item.getByText(title, { exact: true }).boundingBox())!];
     expect(text.y - row.y, `「${title}」前面的序号没有单独占一行`).toBeLessThan(text.height / 2);
   }
+});
+
+test("事件详情：不用滚动就看得到原因与建议的写法", async ({ page, app }) => {
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const fold = page.viewportSize()!.height;
+  for (const text of [investigation.findings.rootCause.statement, "Limit the order history query"]) {
+    const box = (await page.getByText(text).first().boundingBox())!;
+    expect(box.y + box.height, `「${text}」在第一屏`).toBeLessThan(fold);
+  }
+  await expect(page.getByText("LIMIT 50", { exact: false }).first()).toBeVisible();
+});
+
+test("事件详情：计划内的先说不是故障、为什么断，不摆调查结论", async ({ page, app, t }) => {
+  await app.open(paths.incident(plannedIncident.id));
+  await expect(page.getByText(t.ui.expected.tag, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(plannedDetail.expectedRelease!.to, { exact: false }).first()).toBeVisible();
+  await expect(page.getByText(investigation.findings.rootCause.statement)).toHaveCount(0);
 });
