@@ -37,6 +37,29 @@ func TestGetIncident_ObservationWhileRecovering(t *testing.T) {
 	}
 }
 
+// 计划内的中断不另外观察：预计关闭 = 确认恢复那一刻；维护时段里的最早到时段结束。转成正常故障后照平时的观察期
+func TestObservationOf_Expected(t *testing.T) {
+	recovered, end := transitionEpoch.Add(8*time.Minute), transitionEpoch.Add(20*time.Minute)
+	for _, c := range []struct {
+		name    string
+		kind    string
+		until   time.Time
+		overdue *time.Time
+		closeAt time.Time
+	}{
+		{"时段里恢复，等到结束", aiops.ExpectedKindWindow, end, nil, end},
+		{"时段结束后才恢复", aiops.ExpectedKindWindow, recovered.Add(-time.Minute), nil, recovered},
+		{"发布的，确认恢复就关", aiops.ExpectedKindRollout, end, nil, recovered},
+		{"转成正常故障的", aiops.ExpectedKindWindow, end, &end, recovered.Add(aiops.ObservationEscalated)},
+	} {
+		inc := aiops.Incident{State: aiops.StateRecovery, Source: "detector", Expected: &aiops.IncidentExpected{Kind: c.kind, Until: c.until, OverdueAt: c.overdue}}
+		obs := aiops.ObservationOf(inc, recovered, true)
+		if obs == nil || obs.CloseAt == nil || !obs.CloseAt.Equal(c.closeAt) {
+			t.Errorf("%s：预计 %v 关闭，要 %v", c.name, obs.CloseAt, c.closeAt)
+		}
+	}
+}
+
 // 对照：还在异常中、已关闭的不给
 func TestGetIncident_NoObservationOutsideRecovery(t *testing.T) {
 	s, _ := openSQLiteStore(t)

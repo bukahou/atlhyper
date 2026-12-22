@@ -12,7 +12,7 @@ const (
 	ObservationEscalated = 48 * time.Hour
 	// ObservationNeverEscalated 风险状态机开的、只到过警告的事件
 	ObservationNeverEscalated = 6 * time.Hour
-	// ObservationExpected 计划内的中断：不另外观察，确认恢复（回到线内的保持期满）就关闭
+	// ObservationExpected 计划内的中断：不另外观察，确认恢复（回到线内的保持期满）就关闭；维护时段里的最早到时段结束
 	ObservationExpected = 0
 )
 
@@ -33,7 +33,7 @@ type IncidentObservation struct {
 	PeriodSeconds int64 `json:"periodSeconds"`
 	// Since 进入恢复观察的时刻（时间线记的）；读不到为 null
 	Since *time.Time `json:"since"`
-	// CloseAt 预计关闭的时刻 = Since + 观察期（期间再出问题就不关）；Since 读不到为 null。
+	// CloseAt 预计关闭的时刻 = Since + 观察期（期间再出问题就不关），维护时段里恢复的最早到时段结束；Since 读不到为 null。
 	// 主控停机过久后告警条件的事件从重启后重新计时，实际关闭会晚于它；关闭由定时检查做，也会晚一个检查周期以内
 	CloseAt *time.Time `json:"closeAt"`
 }
@@ -48,6 +48,9 @@ func ObservationOf(inc Incident, recoveredAt time.Time, known bool) *IncidentObs
 	if known {
 		since := recoveredAt.UTC()
 		closeAt := since.Add(period)
+		if x := inc.Expected; inc.IsExpected() && x.Kind == ExpectedKindWindow && x.Until.After(closeAt) {
+			closeAt = x.Until.UTC() // 维护时段里恢复的，最早到时段结束才关（expected.WindowJudge）
+		}
 		out.Since, out.CloseAt = &since, &closeAt
 	}
 	return out

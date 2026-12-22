@@ -10711,7 +10711,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: 预计关闭的时刻 = since + 观察期（期间再出问题就不关；关闭由定时检查做，会晚一个检查周期以内；主控停机过久后告警条件的事件从重启后重新计时，实际关闭会更晚）；since 读不到为 null
+          description: 预计关闭的时刻 = since + 观察期，维护时段里恢复的最早到时段结束（periodSeconds 仍为 0）（期间再出问题就不关；关闭由定时检查做，会晚一个检查周期以内；主控停机过久后告警条件的事件从重启后重新计时，实际关闭会更晚）；since 读不到为 null
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
