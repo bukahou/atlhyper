@@ -5,7 +5,7 @@
 //   - Java agent (logback) 写: TRACE / DEBUG / INFO / WARN / ERROR
 //   - 个别运行时会出现 WARNING / SEVERE / FATAL / CRITICAL 的别名（CRITICAL：Python logging）
 //
-// Agent 的日志聚合 SQL (repository/ch/query/log.go) 按这些字符串计数。
+// Agent 的日志聚合 SQL (repository/ch/query/log_summary.go) 按这些字符串计数。
 // 若某个 SDK 写入了集合之外的值 (如小写 "info"), 该级别在概览里会被静默归零 ——
 // 与 APM 枚举漂移 (见 model_v3/apm/enum.go) 同类问题, 因此纳入 Agent 启动/周期契约自检。
 package log

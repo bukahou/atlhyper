@@ -11,9 +11,12 @@
 //   - 只记录第一个错误，即使部分资源采集失败也返回已采集的数据
 //
 // 文件分布:
-//   - snapshot.go       — 结构体定义、K8s 采集、Namespace 统计
-//   - otel_collector.go — OTel 快照缓存与聚合
-//   - slo_collector.go  — SLO 多窗口数据采集
+//   - snapshot.go         — 结构体定义、一轮采集的主流程
+//   - snapshot_options.go — 可选的几项
+//   - snapshot_kinds.go   — K8s 采集（每类资源的并发、记账、沿用在 kind_collector.go）
+//   - snapshot_counts.go  — Namespace、Node 的汇总数
+//   - otel_collector.go   — OTel 快照缓存与聚合
+//   - slo_collector.go    — SLO 多窗口数据采集
 package snapshot
 
 import (
