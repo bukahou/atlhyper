@@ -37,3 +37,9 @@ describe("样式类不撞名", () => {
     expect([...load("app.css")].filter((c) => pages.has(c))).toEqual([]);
   });
 });
+
+describe("带序号的列表", () => {
+  it("序号写在内容外面：写在里面时，标题一换行（块级）序号就单独占一行", () => {
+    for (const name of ["app.css", "pages.css"]) expect(readFileSync(path.join(__dirname, name), "utf8")).not.toMatch(/list-style[^;}]*\binside\b/);
+  });
+});
