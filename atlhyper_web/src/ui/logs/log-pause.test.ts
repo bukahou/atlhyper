@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { InfiniteQueryObserver, QueryClient } from "@tanstack/react-query";
 import { logPagesQuery } from "@/queries/observe-logs";
 import type { LogQueryResult } from "@/types/model/log";
-import { activePin, keptPin, logListView, moreAfterPinStep, pauseStep, pinScope, type LogPin } from "./log-pause";
+import { activePin, keptPin, listSpan, logListView, moreAfterPinStep, pauseStep, pinScope, type LogPin } from "./log-pause";
 
 // 新条件的结果一直没回来（请求挂着）
 vi.mock("@/queries/logs-fetch", () => ({ queryLogs: vi.fn(() => new Promise(() => {})) }));
@@ -135,5 +135,31 @@ describe("用真实的查询工厂：换了条件、新结果还没回来时点�
     expect(pauseStep(null, now)).toMatchObject({ kind: "pin", window: win, page: { logs: [{ body: "current" }] } });
     unsubscribe();
     client.clear();
+  });
+});
+
+describe("地址里带了一段时间：列表就看这一段，不实时、也不用暂停", () => {
+  const range = { from: "2026-11-30T02:00:00Z", to: "2026-11-30T03:00:00Z" };
+  const current = { data: { pages: [page("x", range)] }, isPlaceholderData: false };
+  it("取的就是这一段，不刷新", () => {
+    expect(listSpan(range, null)).toEqual({ live: false, window: range });
+  });
+  it("展开一行、往前翻时不另外固定：不显示「已暂停」", () => {
+    expect(pauseStep(null, current, range)).toEqual({ kind: "already" });
+    expect(pauseStep(null, { data: undefined, isPlaceholderData: false }, range)).toEqual({ kind: "already" });
+    expect(logListView(null, current)).toEqual({ waiting: false, pausedAt: null });
+  });
+  it("实时列表上停着时带着一段时间跳过来：那次暂停丢掉", () => {
+    const pin: LogPin = { scope: pinScope("cluster-a", filterOld), window: win };
+    const scope = pinScope("cluster-a", { startTime: range.from, endTime: range.to, search: "old" });
+    expect(keptPin(pin, scope)).toBeNull();
+    expect(listSpan(range, activePin(pin, scope))).toEqual({ live: false, window: range });
+  });
+  it("对照：没带时与原来一样：实时；停下后看固定的那一段；停在第一份结果上时不刷新、还没有固定的一段", () => {
+    const scope = pinScope("cluster-a", filterOld);
+    expect(listSpan(null, null)).toEqual({ live: true, window: null });
+    expect(listSpan(null, { scope, window: win })).toEqual({ live: false, window: win });
+    expect(listSpan(null, { scope, window: null })).toEqual({ live: false, window: null });
+    expect(pauseStep(null, current, null)).toMatchObject({ kind: "pin", window: range });
   });
 });

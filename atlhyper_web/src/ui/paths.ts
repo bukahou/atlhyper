@@ -70,8 +70,8 @@ export const paths = {
     ui(`/infra/resources/${encodeURIComponent(kind)}${open ? `?open=${encodeURIComponent(open.namespace ? `${open.namespace}/${open.name}` : open.name)}` : ""}`),
   /** 基础设施 · 容量 */
   capacity: () => ui("/infra/capacity"),
-  /** service：打开时先按这个服务筛 */
-  logs: (service?: string) => ui(`/logs${service ? `?service=${encodeURIComponent(service)}` : ""}`),
+  /** service：打开时先按这个服务筛；from / to：只看这一段（不跟顶栏） */
+  logs: (service?: string, q: PathRange = {}) => withQuery("/logs", { service, from: q.from, to: q.to }),
   /** from / to：只看这一段（不跟顶栏） */
   traces: (service?: string, q: PathRange = {}) => withQuery("/traces", { service, from: q.from, to: q.to }),
   trace: (traceId: string) => ui(`/traces/${encodeURIComponent(traceId)}`),
