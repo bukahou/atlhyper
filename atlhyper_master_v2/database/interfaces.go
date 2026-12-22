@@ -30,10 +30,12 @@ type DB struct {
 	NotifySMTP     NotifySMTPRepository
 	NotifyNotice   NotifyNoticeRepository   // 说明类消息（认领、方案的结果），接口定义见 interfaces_notify_notice.go
 	NotifyDetector NotifyDetectorRepository // 系统自带检测的开关，接口定义见 interfaces_notify_detector.go
-	Profile        ProfileRepository        // 按需剖析的结果，接口定义见 interfaces_profile.go
-	CapacityResult CapacityResultRepository // 容量的计算结果，接口定义见 interfaces_capacity.go
-	ErrorGroups    ErrorGroupRepository     // 错误合并的种类与每一回，接口定义见 interfaces_error_group.go
-	ProbeTarget    ProbeTargetRepository    // 外部探测的配置，接口定义见 interfaces_probe_target.go
+	// MaintenanceWindows 维护时段（接口定义见 interfaces_maintenance_window.go）
+	MaintenanceWindows MaintenanceWindowRepository
+	Profile            ProfileRepository        // 按需剖析的结果，接口定义见 interfaces_profile.go
+	CapacityResult     CapacityResultRepository // 容量的计算结果，接口定义见 interfaces_capacity.go
+	ErrorGroups        ErrorGroupRepository     // 错误合并的种类与每一回，接口定义见 interfaces_error_group.go
+	ProbeTarget        ProbeTargetRepository    // 外部探测的配置，接口定义见 interfaces_probe_target.go
 	// EntryComponents 入口路径上的共用组件（按集群的清单，接口定义见 interfaces_entry_component.go）
 	EntryComponents EntryComponentRepository
 	Cluster         ClusterRepository
@@ -441,6 +443,7 @@ type Dialect interface {
 	ProbeTarget() ProbeTargetDialect
 	EntryComponent() EntryComponentDialect
 	NotifyDetector() NotifyDetectorDialect
+	MaintenanceWindow() MaintenanceWindowDialect
 	Profile() ProfileDialect
 	CapacityResult() CapacityResultDialect
 	ErrorGroup() ErrorGroupDialect
