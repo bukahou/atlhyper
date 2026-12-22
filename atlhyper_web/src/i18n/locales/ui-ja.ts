@@ -87,6 +87,8 @@ export const uiJa: UiTranslations = {
     names: { 0: "メンバー", 1: "閲覧者", 2: "運用担当", 3: "管理者" },
   },
   states: {
+    moreRows: "ほか {n} 件",
+    fewerRows: "閉じる",
     loading: "読み込み中",
     loadFailed: "このブロックのデータを取得できませんでした",
     refreshFailed: "更新に失敗しました。{time} に取得したデータを表示しています",

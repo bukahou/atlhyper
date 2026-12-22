@@ -67,7 +67,9 @@ export const servicesZh = {
       line: "现在 {now}，平时 {usual}",
       range: "平时在 {low} – {high}",
       rangeBelow: "平时不到 {v}",
-      rangesTitle: "其余指标平时的范围",
+      rangesShow: "看 {n} 项指标平时的范围",
+      rangesShowRest: "看其余 {n} 项指标平时的范围",
+      rangesHide: "收起平时的范围",
       learning: "还在学平时的样子（{n} / {of} 个点）",
       metrics: {
         runtime_goroutines: "协程 / 线程数",

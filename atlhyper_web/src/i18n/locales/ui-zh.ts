@@ -89,6 +89,8 @@ export const uiZh = {
     names: { 0: "成员", 1: "查看者", 2: "运维", 3: "管理员" },
   },
   states: {
+    moreRows: "另外 {n} 个",
+    fewerRows: "收起",
     loading: "加载中",
     loadFailed: "这一块没取到数据",
     refreshFailed: "刷新失败，显示的是 {time} 取到的数据",

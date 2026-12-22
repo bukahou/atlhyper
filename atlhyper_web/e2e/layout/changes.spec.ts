@@ -1,8 +1,8 @@
-/** 版面的目标：一屏放得下多少、什么排在最前、什么在第一屏。每条量的是画出来的位置，不是有没有那个字。 */
+/** 变更列表的版面：一屏放得下多少、每条先写什么。量的是画出来的位置，不是有没有那个字 */
 import { paths } from "@/ui/paths";
-import { releaseRow, single, checkoutRelease } from "./data/changes";
-import { lastDay } from "./data/time";
-import { expect, test } from "./support/test";
+import { releaseRow, single, checkoutRelease } from "../data/changes";
+import { lastDay } from "../data/time";
+import { expect, test } from "../support/test";
 
 test.describe("变更列表", () => {
   const rows = Array.from({ length: 30 }, (_, i) => releaseRow(6 + i * 20, ["web", "controller", "worker"], `aaaaa${10 + i}`, `bbbbb${10 + i}`));

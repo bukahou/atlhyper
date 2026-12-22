@@ -44,27 +44,33 @@ export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetail
   return (
     <>
       <ServiceCharts series={v.series} latencyTarget={v.latencyTarget} marks={marks} />
-      <Card title={r.title} aside={<span>{fill(r.aside, { m: query.data?.sideMinutes ?? 30 })}</span>} className="c12">
-        <CardBody>
-          <QueryBlock query={query} isEmpty={(d) => d.releases.length === 0} empty={query.data?.workload === "" ? r.noWorkload : r.none}>
-            {(d) => (
-              <div className="stack">
-                <div className="row wrap">
-                  {d.releases.map((x) => (
-                    <Chip key={x.change.id} on={x === selected} onClick={() => setPicked(x.change.id)}>
-                      {shortDateTime(x.at, now)}
-                    </Chip>
-                  ))}
+      {query.data?.releases.length === 0 ? (
+        <p className="c12 sm mut2">{query.data.workload === "" ? r.noWorkload : r.none}</p>
+      ) : (
+        <Card title={r.title} aside={<span>{fill(r.aside, { m: query.data?.sideMinutes ?? 30 })}</span>} className="c12">
+          <CardBody>
+            <QueryBlock query={query}>
+              {(d) => (
+                <div className="stack">
+                  <div className="row wrap">
+                    {d.releases.map((x) => (
+                      <Chip key={x.change.id} on={x === selected} onClick={() => setPicked(x.change.id)}>
+                        {shortDateTime(x.at, now)}
+                      </Chip>
+                    ))}
+                  </div>
+                  {selected && <ReleaseDetail release={selected} side={d.sideMinutes} limits={{ minutes: d.verdictMinMinutes, requests: d.verdictMinRequests }} now={now} />}
                 </div>
-                {selected && <ReleaseDetail release={selected} side={d.sideMinutes} limits={{ minutes: d.verdictMinMinutes, requests: d.verdictMinRequests }} now={now} />}
-              </div>
-            )}
-          </QueryBlock>
-        </CardBody>
-      </Card>
+              )}
+            </QueryBlock>
+          </CardBody>
+        </Card>
+      )}
     </>
   );
 }
+
+const METRICS = ["requests", "errorPct", "p95Ms", "p99Ms"] as const;
 
 function ReleaseDetail({ release, side, limits, now }: { release: ServiceRelease; side: number; limits: { minutes: number; requests: number }; now: Date }) {
   const { t } = useI18n();
@@ -88,20 +94,15 @@ function ReleaseDetail({ release, side, limits, now }: { release: ServiceRelease
       ) : (
         <Table
           label={r.title}
-          columns={[
-            { key: "metric", header: "", width: "minmax(80px,1fr)" },
-            { key: "before", header: fill(r.before, { m: side }), width: "minmax(120px,1fr)", align: "right" },
+          columns={[{ key: "when", header: "", width: "minmax(150px,1.6fr)", wrap: true }, ...METRICS.map((k) => ({ key: k, header: r[k], width: "minmax(64px,1fr)", align: "right" as const }))]}
+          rows={[
+            { key: "before", when: fill(r.before, { m: side }), w: cmp.before },
             {
               key: "after",
-              header: cmp.after.partial ? fill(r.afterPartial, { m: Math.max(0, Math.round((Date.parse(cmp.after.to) - Date.parse(cmp.after.from)) / 60_000)) }) : fill(r.after, { m: side }),
-              width: "minmax(120px,1fr)",
-              align: "right",
+              when: cmp.after.partial ? fill(r.afterPartial, { m: Math.max(0, Math.round((Date.parse(cmp.after.to) - Date.parse(cmp.after.from)) / 60_000)) }) : fill(r.after, { m: side }),
+              w: cmp.after,
             },
-          ]}
-          rows={(["requests", "errorPct", "p95Ms", "p99Ms"] as const).map((k) => ({
-            key: k,
-            cells: { metric: r[k], before: <span className="mono">{cell(cmp.before!, k)}</span>, after: <span className="mono">{cell(cmp.after!, k)}</span> },
-          }))}
+          ].map(({ key, when, w }) => ({ key, cells: { when, ...Object.fromEntries(METRICS.map((k) => [k, <span key={k} className="mono">{cell(w, k)}</span>])) } }))}
         />
       )}
       {cmp && cmp.status === "ok" && (cmp.before?.requests === 0 || cmp.after?.requests === 0) && <p className="sm mut2">{r.noRequests}</p>}

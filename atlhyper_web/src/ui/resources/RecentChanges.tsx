@@ -13,13 +13,16 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
 import { ChangeRow } from "./ChangeRow";
 
+/** 放在卡片里（旁边是一张差不多高的表）时列几行，其余点「全部变更」看 */
+const CARD_ROWS = 12;
+
 /** entity 对象的实体键：服务详情用后端给的（工作负载在落点的 K8s 命名空间里），资源抽屉用对象自己的 */
 export function RecentChanges({ entity, inCard = false }: { entity: string; /** 放在卡片里：标题由卡片给，底下的链接放卡片的底栏 */ inCard?: boolean }) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const now = useNow(60_000);
   const { clusterId } = useCurrentCluster();
-  const query = useQuery(changesQuery(clusterId, { entity, limit: 20 }));
+  const query = useQuery(changesQuery(clusterId, { entity, limit: inCard ? CARD_ROWS : 20 }));
   return (
     <div>
       {!inCard && <h2>{s.drawer.changes}</h2>}
