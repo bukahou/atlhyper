@@ -104,6 +104,12 @@ func TestPlan_AfterRollbackUnjudged(t *testing.T) {
 			svc.stats = &apm.APMService{Name: "db-api", Namespace: "data", P99Ms: 100, SpanCount: 500}
 			h.setSnap(tracedSnapWith(2, "2Gi", "", time.Time{}))
 		}, full, model.PlanCodeChangedElsewhere},
+		"改回的容器不在了": {func(_ *testing.T, h *harness, svc *fakeServiceStats, _ time.Time) {
+			svc.stats = &apm.APMService{Name: "db-api", Namespace: "data", P99Ms: 100, SpanCount: 500}
+			s := tracedSnapWith(2, "512Mi", "", time.Time{})
+			s.Deployments[0].Template.Containers[0].Name = "other"
+			h.setSnap(s)
+		}, full, model.PlanCodeChangedElsewhere},
 		"又有别的方案在动它": {func(t *testing.T, h *harness, svc *fakeServiceStats, back time.Time) {
 			svc.stats = &apm.APMService{Name: "db-api", Namespace: "data", P99Ms: 100, SpanCount: 500}
 			if err := h.db.ActionPlans.Create(context.Background(), &database.ActionPlan{ID: "plan-other", ClusterID: "c1", IncidentID: "inc-1", Source: "manual", ChangeJSON: `{"kind":"restart","target":{"kind":"Deployment","namespace":"data","name":"db"}}`,
