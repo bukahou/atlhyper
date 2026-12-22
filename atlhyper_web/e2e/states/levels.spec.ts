@@ -62,6 +62,12 @@ const DIFFERENT: Record<Exclude<Viewer, "admin">, [string, string][]> = {
 
 const texts = getTranslations("zh").ui;
 
+/** 句子里写着要哪一级的那几处 */
+const SENTENCES_WITH_LEVEL = [
+  texts.shell.askNeedsLevel, texts.home.askLocked, texts.logs.searchLocked, texts.errors.table.contentHidden, texts.errors.detail.requests.logsLocked,
+  texts.incidents.plans.reasonHidden, texts.incidents.fromHiddenCondition, texts.conformance.unrecognized.hidden, texts.resources.detail.envHidden,
+];
+
 /** 锁住的地方（整块的锁、带锁的按钮）都写着要哪一级；不写「要更高的权限」这种说不清的 */
 async function expectLocksNameLevel(page: Page) {
   const s = texts.states;
@@ -70,6 +76,8 @@ async function expectLocksNameLevel(page: Page) {
   expect.soft(buttons.filter((title) => !named.some((n) => n.test(title))), "锁住的按钮写着要哪一级").toEqual([]);
   const words = await page.evaluate(() => window.pageProbe.words());
   expect.soft(words.filter((w) => w === s.lockedSee || w === s.lockedDo || w.includes("登录后可见")), "没有说不清要什么权限的锁").toEqual([]);
+  const vague = SENTENCES_WITH_LEVEL.map((x) => sentence(x.replace("{need}", s.needHigher)));
+  expect.soft(words.filter((w) => vague.some((x) => x.test(w))), "写了是哪一级").toEqual([]);
   expect.soft(words.filter((w) => w === s.loadFailed), "没权限不说成没取到").toEqual([]);
   expect.soft(leakedCodes(words), "没有露出代码或没填的占位").toEqual([]);
 }
