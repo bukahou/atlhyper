@@ -124,6 +124,8 @@ func TestServiceMap_Responses(t *testing.T) {
 		Nodes: []model.ServiceMapNode{
 			{ID: "entry:shop.example.com", Kind: "entry", Tier: model.MapTierEntry, Name: "shop.example.com", Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, NodeNames: []string{}},
 			{ID: "shop/gateway", Kind: "service", Tier: model.MapTierEdge, Name: "gateway", Namespace: "shop", RPS: 10, ErrorPct: 0.1, P95Ms: 80, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, NodeNames: []string{"worker-1"}},
+			{ID: "h2:0a1b2c3d-0000-4000-8000-000000000001", Kind: "database", Tier: model.MapTierData, Name: "h2:0a1b2c3d-0000-4000-8000-000000000001", Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, NodeNames: []string{},
+				RandomDatabase: &model.RandomDatabase{System: "h2", Short: "0a1b2c3d"}},
 		},
 		Edges: []model.ServiceMapEdge{{Source: "entry:shop.example.com", Target: "shop/gateway", RPS: 10, TimeSharePct: 0, Tone: model.ToneOK}},
 		Hosts: []model.ServiceMapHost{{Node: "worker-1", ServiceIDs: []string{"shop/gateway"}}},

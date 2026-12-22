@@ -9826,6 +9826,12 @@ export interface components {
                 distinguishBy: "" | "environment" | "namespace" | "both";
                 /** @description 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算；没有业务服务调用它的为 1），最多 4 列；其余层为 0 */
                 depth: number;
+                /** @description 数据库的库名是程序随机起的（一个 UUID，嵌入式数据库的内存库常这样）时给，页面用它写成看得懂的名字；其余不给 */
+                randomDatabase?: {
+                    system: string;
+                    /** @description 编号的前 8 位 */
+                    short: string;
+                };
                 /** @description 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组 */
                 nodeNames: string[];
                 /** @description 它是某起进行中事件的源头时为那起事件的编号，否则为空串 */

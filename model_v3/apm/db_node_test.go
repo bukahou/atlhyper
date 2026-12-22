@@ -14,3 +14,17 @@ func TestDatabaseNodeName(t *testing.T) {
 		}
 	}
 }
+
+func TestRandomDatabase(t *testing.T) {
+	for _, c := range []struct{ node, system, short string }{
+		{"h2:0a1b2c3d-0000-4000-8000-000000000001", "h2", "0a1b2c3d"},
+		{"mysql:orders", "", ""},
+		{"redis", "", ""},
+		{"postgresql:0a1b2c3d", "", ""},
+	} {
+		system, short, ok := RandomDatabase(c.node)
+		if system != c.system || short != c.short || ok != (c.short != "") {
+			t.Errorf("%s：%q %q %v", c.node, system, short, ok)
+		}
+	}
+}

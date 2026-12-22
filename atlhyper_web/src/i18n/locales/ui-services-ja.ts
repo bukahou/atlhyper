@@ -42,6 +42,7 @@ export const servicesJa: typeof servicesZh = {
   root: "発生源",
   units: { perSec: "{n}/秒", ms: "{n} ms", s: "{n} 秒" },
   graph: {
+    randomDb: "{system}（自動生成の名前 {short}）",
     title: "依存関係図",
     desc: "誰が誰を呼んでいるか。左が外部からの入口で、右に行くほど奥のサービスです。線が明るいほど問題が大きいことを示します。",
     cols: { entry: "入口", edge: "ゲートウェイとフロントエンド", app: "アプリケーション", data: "データ" },

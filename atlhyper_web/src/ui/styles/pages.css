@@ -175,15 +175,17 @@ html[lang=ja] .mt{grid-template-columns:46px 1fr 34px}
 .dep-facts{display:flex;flex-wrap:wrap;gap:2px 12px;margin:-4px 0 6px 18px;font-variant-numeric:tabular-nums}
 .dep-facts .dep-callee{color:var(--fg3)}
 .dep-facts .dep-note{flex-basis:100%;margin:0} .dep-facts .dep-note.warn{color:var(--warn)}
-.deps h3,.mapside h3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em;margin:12px 0 4px}
+.mapside h3{margin:2px 0 4px}
+.deps h3{margin:12px 0 4px} .deps h3,.mapside h3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em}
 .deps h3:first-child{margin-top:4px}
-.mapside{display:flex;flex-direction:column;gap:6px;align-self:start}
+.mapside{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-self:start} .mapside > div{display:flex;flex-direction:column;gap:6px;min-width:0;padding:14px 16px} .mapside > div + div{border-left:1px solid var(--line)} .mapside b{overflow-wrap:anywhere;white-space:normal} .mapside .dep{grid-template-columns:minmax(0,3fr) minmax(40px,1fr) 64px}
+@media(max-width:1080px){.mapside{grid-template-columns:minmax(0,1fr)} .mapside > div + div{border-left:0;border-top:1px solid var(--line)}}
 .mapside .kv{margin:10px 0 2px}
 .mapside .btn{margin-top:12px;align-self:flex-start}
 .mapside .btn .ic{color:inherit}
 .mapwrap{overflow-x:auto;padding:6px 10px 4px}
-.mapwrap svg{display:block;width:100%;min-width:900px;height:auto}
-.mcol{font:500 11.5px var(--f-ui);fill:var(--fg3);letter-spacing:.06em}
+.mapwrap svg{display:block}
+.mcol{font:500 12px var(--f-ui);fill:var(--fg3);letter-spacing:.06em}
 .me{fill:none;stroke:var(--fg4);stroke-width:1.4;opacity:.8}
 .me.idle{stroke-dasharray:4 4;opacity:.5}
 .legend i.idle{width:14px;height:0;border-top:1.5px dashed var(--fg4);background:none;border-radius:0}
@@ -194,8 +196,10 @@ html[lang=ja] .mt{grid-template-columns:46px 1fr 34px}
 .mn.sel{stroke:var(--accent);stroke-width:1.6}
 a:hover > .mn{fill:var(--hover)}
 .md{fill:var(--fg4)} .md.warn{fill:var(--warn)} .md.crit{fill:var(--crit)}
+/* 按字体原本的字宽排，不取整：方块里写得下几个字按它算（map-layout.ts 的 fitMapText） */
+.mapwrap text{text-rendering:geometricPrecision}
 .mt1{font:500 12.5px var(--f-mono);fill:var(--fg)}
-.mt2{font:400 11px var(--f-mono);fill:var(--fg3)}
+.mt2{font:400 12px var(--f-mono);fill:var(--fg3)}
 
 /* ---------- 基础设施 ---------- */
 .kinds{padding:6px 8px 10px;align-self:start}
