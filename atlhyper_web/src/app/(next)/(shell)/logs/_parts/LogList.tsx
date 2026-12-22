@@ -14,6 +14,7 @@ import { useCan } from "@/hooks/useCan";
 import { fill } from "@/ui/format/template";
 import { grouped } from "@/ui/format/number";
 import { Btn, Skeleton, Tag } from "@/ui/primitives/basic";
+import { listHint, rowTimes } from "@/ui/logs/list-hint";
 import { logLevelTone } from "@/ui/logs/log-level";
 import { Kv } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
@@ -22,6 +23,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onToggle: () => void; withDate: boolean }) {
   const { t } = useI18n();
   const s = t.ui.logs;
+  const times = rowTimes(e.timestamp);
   const attrs = Object.entries(e.attributes ?? {});
   return (
     <>
@@ -35,7 +37,8 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
         <div className="logdetail">
           <Kv
             rows={[
-              [s.fields.time, <span key="t" className="mono">{e.timestamp}</span>],
+              [s.fields.time, <span key="t" className="mono">{times.local}</span>],
+              [s.fields.timeUtc, <span key="u" className="mono mut2">{times.utc}</span>],
               [s.fields.service, <span key="s" className="mono">{e.serviceName || "—"}</span>],
               [s.fields.scope, <span key="c" className="mono">{e.scopeName || "—"}</span>],
               [s.fields.trace, <span key="r" className="mono">{e.traceId || "—"}</span>],
@@ -97,10 +100,10 @@ export function LogList({
     <section className="card c9">
       <header className="card-hd">
         <h2>{s.list.title}</h2>
-        <span>{first && total > rows.length ? fill(s.list.shown, { total: grouped(total), count: grouped(rows.length) }) : s.list.hint}</span>
+        <span>{listHint({ total, shown: rows.length, pausedTo: paused === null ? null : rowTime(paused, withDate) }, s.list)}</span>
       </header>
       {paused !== null && (
-        <div className="card-bd alignrow">
+        <div className="card-bd row wrap">
           <span className="mut">{fill(s.list.paused, { to: rowTime(paused, withDate) })}</span>
           <Btn small onClick={() => { setOpen(null); onResume(); }}>{s.list.resume}</Btn>
         </div>

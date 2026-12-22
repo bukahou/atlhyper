@@ -110,7 +110,7 @@ export default function LogsPage() {
   const compareOn = service !== "" && can("apm.summary.read") && !!rangeParams.since;
   const compareScope = { ...(namespace ? { namespace } : {}), ...(env !== null ? { env } : {}) };
   const compare = useQuery({ ...apmServiceSeriesQuery(clusterId, service, rangeParams, compareScope), enabled: compareOn && clusterId !== "" });
-  // 那句结论与柱图同一组筛选（后端按同一组参数现查，落到同一份缓存）
+  // 那句结论与柱图同一组筛选（后端按同一组参数现查，落到同一份缓存）；跟着柱图一起刷新，两处的条数才对得上
   const insightFilter = {
     ...(search && canSearch ? { query: search } : {}),
     ...(level ? { level: LEVEL_PARAM[level] } : {}),
@@ -118,7 +118,15 @@ export default function LogsPage() {
     ...(namespace ? { namespace } : {}),
     ...(env !== null ? { env } : {}),
   };
-  const insight = useQuery(insightQuery("logs", clusterId, "", true, uiRangeParams(range), insightFilter));
+  const insight = useQuery({ ...insightQuery("logs", clusterId, "", !histogram.isPending, uiRangeParams(range), insightFilter), refetchInterval: false, staleTime: 0 });
+  const { refetch: refetchInsight } = insight;
+  const chartAt = histogram.dataUpdatedAt;
+  const lastChartAt = useRef(0);
+  useEffect(() => {
+    // 第一份由上面的 enabled 取；之后柱图每换一份，结论跟着取一次
+    if (chartAt > 0 && lastChartAt.current > 0 && chartAt !== lastChartAt.current) void refetchInsight();
+    lastChartAt.current = chartAt;
+  }, [chartAt, refetchInsight]);
   const reset = (fn: () => void) => {
     fn();
     setPinned(null);

@@ -7,7 +7,7 @@
 import type { InsightPhrase } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
 import { formatBytes } from "@/lib/format";
-import { compactNumber, msText, rpsText } from "@/ui/format/number";
+import { compactNumber, grouped, msText, rpsText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime, windowText } from "@/ui/format/time";
 import { delayLabel } from "@/ui/incidents/format";
@@ -46,7 +46,7 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     // 句子说的那段时间（后端给秒数；各入口的目标窗口不一样时给 mixed）
     if (typeof params.span === "number") params.span = windowText(params.span, ti.span);
     else if (params.span === "mixed") params.span = ti.spanMixed;
-    // 数的显示写法：…Ms 是毫秒、rps 是每秒请求数、…pct / …Pct 是百分比、…Seconds 是一段时长、…Bytes 是字节数
+    // 数的显示写法：…Ms 是毫秒、rps 是每秒请求数、…pct / …Pct 是百分比、…Seconds 是一段时长、…Bytes 是字节数，其余整数是个数（带千分位）
     for (const [k, v] of Object.entries(params)) {
       if (typeof v !== "number") continue;
       if (k.endsWith("Ms")) params[k] = msText(v, t.ui.services.units);
@@ -55,6 +55,7 @@ export function usePhraseText(): (p: InsightPhrase) => string {
       else if (k.endsWith("Seconds")) params[k] = delayLabel(v, t.ui.incidents.chain.delay);
       else if (k === "rps") params[k] = rpsText(v, t.ui.services.units.perSec);
       else if (k === "pct" || k.endsWith("Pct")) params[k] = Number(v.toFixed(1));
+      else if (Number.isInteger(v)) params[k] = grouped(v);
     }
     return fill(ti.codes[p.code], params);
   };
