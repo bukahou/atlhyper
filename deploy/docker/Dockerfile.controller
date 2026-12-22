@@ -54,9 +54,8 @@ ARG COMMIT=
 LABEL org.opencontainers.image.revision=$COMMIT
 
 # 安装运行时依赖
-RUN apk add --no-cache sqlite-libs ca-certificates tzdata
+RUN apk add --no-cache ca-certificates tzdata
 
-# 设置时区
 # 不设 TZ：进程按 UTC 运行，时间一律按 UTC 存储与传输；面向人的显示时区由 MASTER_TIMEZONE / 浏览器决定
 
 WORKDIR /app
