@@ -11,12 +11,13 @@ import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getIncidentC
 import { aiopsKeys } from "./keys";
 import { isSameFilterOtherPage } from "./previous-data";
 import { REFRESH } from "./refresh";
+import { withFields } from "@/lib/unreadable";
 
 /** 事件统计（近 7 天，由后端取默认周期） */
 export function incidentStatsQuery(clusterId: string) {
   return queryOptions({
     queryKey: aiopsKeys.incidentStats(clusterId),
-    queryFn: ({ signal }) => getIncidentStats(clusterId, undefined, signal),
+    queryFn: async ({ signal }) => withFields(await getIncidentStats(clusterId, undefined, signal), "activeIncidents"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "",
@@ -36,7 +37,7 @@ export function incidentDetailQuery(incidentId: string) {
 export function incidentsOverviewQuery(clusterId: string, tz: string) {
   return queryOptions({
     queryKey: aiopsKeys.incidentsOverview(clusterId, tz),
-    queryFn: ({ signal }) => getIncidentsOverview(clusterId, tz, signal),
+    queryFn: async ({ signal }) => withFields(await getIncidentsOverview(clusterId, tz, signal), "daily", "recurring"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "",

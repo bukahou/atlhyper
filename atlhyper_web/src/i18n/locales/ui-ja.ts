@@ -29,6 +29,7 @@ import { expectedJa } from "./ui-expected-ja";
 import { maintenanceJa } from "./ui-maintenance-ja";
 import { homeJa } from "./ui-home-ja";
 import { askJa } from "./ui-ask-ja";
+import type { FreshnessSignal } from "@/types/observe";
 
 export const uiJa: UiTranslations = {
   insight: insightJa,
@@ -100,15 +101,31 @@ export const uiJa: UiTranslations = {
       reload: "再読み込み",
       reloaded: "AtlHyper が更新されたため、ページを自動で再読み込みしました",
     },
+    optionsFailed: "{all}（他の選択肢を取得できませんでした）",
     refreshFailed: "更新に失敗しました。{time} に取得したデータを表示しています",
+    noMatch: "現在の絞り込みに合うものはありません。",
+    clearFilters: "絞り込みを解除",
+    // 这个来源从来没有过数据：下一步做什么
+    never: {
+      traces: "トレースをまだ受信していません。アプリが OpenTelemetry でクラスター内のコレクターへ送ると、1〜2 分でここに表示されます。",
+      logs: "ログをまだ受信していません。コレクターがログの収集を始めると、1〜2 分でここに表示されます。",
+      metrics: "ノードのメトリクスをまだ受信していません。コレクターが各ノードで動き始めると、1〜2 分でここに表示されます。",
+      slo: "入口のデータをまだ受信していません。入口ゲートウェイのメトリクスをコレクターにつなぎ、リクエストが通るとここに表示されます。",
+      k8s: "このクラスターからまだデータが届いていません。Agent が接続すると 1 分以内に表示されます。",
+    } satisfies Record<FreshnessSignal, string>,
     noSnapshot: "このクラスターからはまだデータが届いていません。Agent が接続すると 1 分以内に表示されます。",
+    noSnapshotShort: "まだデータが届いていません",
     noClusterTitle: "まだデータを送っているクラスターがありません",
     noClusterDesc: "クラスターを登録して Agent をデプロイすると、1〜2 分でここにデータが表示されます。",
+    registerNeeds: "クラスターを登録するには{need}が必要です。{hint}",
     goRegister: "登録する",
     lockedSee: "閲覧には上位の権限が必要です",
     lockedDo: "操作には上位の権限が必要です",
     lockedNeedSee: "閲覧には「{level}」権限が必要です",
     lockedNeedDo: "操作には「{level}」権限が必要です",
+    // 句子里的「要…才能…」：{need} 填这两个
+    needLevel: "「{level}」権限",
+    needHigher: "より高い権限",
     lockedLogin: "ログイン後、管理者に権限を付与してもらってください。",
     lockedAskAdmin: "管理者に権限の付与を依頼してください。",
     checkingAccess: "権限を確認しています…",
@@ -192,10 +209,9 @@ export const uiJa: UiTranslations = {
     wipHint: "このページは準備中です",
     threads: "調査",
     newThread: "+ 新規",
-    loginToAsk: "ログインすると質問できます",
-    askNeedsLevel: "現在のレベルでは質問できません",
-    askAskAdmin: "質問には Viewer 以上が必要です。管理者に連絡してください",
-    guestSeesState: "ゲストはクラスターの状態のみ閲覧できます",
+    activeUnknown: "進行中のインシデント数を取得できませんでした",
+    threadsFailed: "最近の調査を取得できませんでした",
+    askNeedsLevel: "質問するには{need}が必要です",
     kit: "デザインガイド",
     devOnly: "開発用",
     settings: "設定",
@@ -287,7 +303,7 @@ export const uiJa: UiTranslations = {
       incident: "インシデント · {state}",
       incidentPlanned: "インシデント · {state} · 計画内",
       error: "エラー · {service} · {operation}",
-      errorCall: "エラー · {service} · 外部呼び出し（パスはログイン後に表示）",
+      errorCall: "エラー · {service} · 外部呼び出し（パスを見るにはより高い権限が必要です）",
     },
   },
   notify: {
@@ -980,7 +996,7 @@ export const uiJa: UiTranslations = {
   },
   login: {
     title: "ログイン",
-    desc: "ログインするとログの内容や個々のトレースが見られ、AtlHyper に質問もできます。できることは管理者が付与したレベルで決まります。",
+    desc: "ログイン後、管理者が権限を付与すると、ログの内容と個々のトレースを見たり、AtlHyper に質問したりできます。",
     continueWith: "{name} でログイン",
     or: "または",
     username: "アカウント",
@@ -1091,7 +1107,7 @@ export const uiJa: UiTranslations = {
     },
     emptySample: "直近 1 時間に遅いリクエストはありません。遅いリクエストが出るとここに表示されます。",
     errorSample: ["このブロックのデータを取得できませんでした", "時系列データベースが 30 秒応答しません。ほかのブロックには影響ありません。"],
-    lockedSample: ["ログの内容はログイン後に見られます", "ゲストは件数と分布を見られます。"],
+    lockedSample: ["ログの内容を見るには「閲覧者」権限が必要です", "ゲストは件数と分布を見られます。"],
     staleSample: "データが古くなっています · 最終 14:26",
     notInstrumentedSample: ["このサービスはランタイムデータを報告していません", "OpenTelemetry のメトリクス報告を有効にすると、ゴルーチン、メモリ、コネクションプールが表示されます。", "接続方法を見る"],
     investigating: "AtlHyper が調査中",

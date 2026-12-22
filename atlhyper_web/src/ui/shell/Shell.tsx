@@ -9,13 +9,19 @@ import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { RangeRetentionNote } from "./RangeRetentionNote";
 import { NarrowRangeBar } from "./RangeFilter";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { ConnectionBanner } from "@/ui/states/Connection";
+import { NoClusterPage } from "@/ui/states/NoCluster";
+import { needsCluster } from "./nav";
 import { Palette } from "./Palette";
 
 export function Shell({ children }: { children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const pathname = usePathname();
+  // 集群列表取到了、一个都没有：每一块各说一遍不如整页说一次
+  const { hasCluster, listLoaded } = useCurrentCluster();
+  const noCluster = listLoaded && !hasCluster && needsCluster(pathname);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -48,7 +54,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <ConnectionBanner />
         <RangeRetentionNote />
         <NarrowRangeBar />
-        {children}
+        {noCluster ? <NoClusterPage /> : children}
       </div>
       {palette && <Palette onClose={() => setPalette(false)} />}
     </div>

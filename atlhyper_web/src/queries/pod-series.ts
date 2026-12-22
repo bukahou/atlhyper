@@ -6,12 +6,13 @@ import { getPodSeries, getWorkloadSeries, type PodSeriesMetric, type WorkloadKin
 import { REFRESH } from "./refresh";
 import type { WindowRange } from "./window-range";
 import { podSeriesKeys } from "./keys";
+import { withFields } from "@/lib/unreadable";
 
 /** 一个 Pod 在顶栏时间范围里的曲线（格宽由后端按范围定） */
 export function podSeriesQuery(clusterId: string, namespace: string, name: string, metric: PodSeriesMetric, range: WindowRange) {
   return queryOptions({
     queryKey: podSeriesKeys.pod(clusterId, namespace, name, metric, range.key),
-    queryFn: ({ signal }) => getPodSeries(clusterId, namespace, name, metric, range.resolve(), signal),
+    queryFn: async ({ signal }) => withFields(await getPodSeries(clusterId, namespace, name, metric, range.resolve(), signal), "points"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "" && namespace !== "" && name !== "",
@@ -22,7 +23,7 @@ export function podSeriesQuery(clusterId: string, namespace: string, name: strin
 export function workloadSeriesQuery(clusterId: string, namespace: string, kind: WorkloadKind, name: string, metric: PodSeriesMetric, range: WindowRange) {
   return queryOptions({
     queryKey: podSeriesKeys.workload(clusterId, namespace, kind, name, metric, range.key),
-    queryFn: ({ signal }) => getWorkloadSeries(clusterId, namespace, kind, name, metric, range.resolve(), signal),
+    queryFn: async ({ signal }) => withFields(await getWorkloadSeries(clusterId, namespace, kind, name, metric, range.resolve(), signal), "points"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "" && namespace !== "" && name !== "",

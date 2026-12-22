@@ -12,11 +12,11 @@ import { durationLabel } from "@/ui/incidents/format";
 import { Stat } from "@/ui/primitives/layout";
 import { PendingStats } from "@/ui/states/PendingStats";
 
-export function IncidentStats({ data, failed = false }: { data?: IncidentsOverview; failed?: boolean }) {
+export function IncidentStats({ data, error }: { data?: IncidentsOverview; error?: unknown }) {
   const { t } = useI18n();
   const inc = t.ui.incidents;
   const s = inc.stats;
-  if (!data) return <PendingStats labels={[s.active, s.last7d, s.mttr, s.top]} failed={failed} />;
+  if (!data) return <PendingStats labels={[s.active, s.last7d, s.mttr, s.top]} error={error} />;
   const span = (v: number | null) => (v === null ? null : durationLabel(v, inc.duration));
   const mttr = span(data.mttrSeconds);
   const prev = span(data.mttrPrevWeekSeconds);

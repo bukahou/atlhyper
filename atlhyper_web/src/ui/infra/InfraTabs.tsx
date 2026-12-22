@@ -15,6 +15,8 @@ import { useSelectedInView } from "@/ui/hooks/useSelectedInView";
 import { Icon } from "@/ui/primitives/icons";
 import { paths } from "@/ui/paths";
 import { tabGapNote } from "./tab-gaps";
+import { LoadFailed } from "@/ui/states/LoadFailed";
+import { notFetched } from "@/lib/view-error";
 
 export type InfraTab = "nodes" | "capacity" | ResourceGroup;
 
@@ -49,6 +51,8 @@ export function InfraTabs({ on }: { on: InfraTab }) {
           )}
         </UiLink>
       ))}
+      {/* 资源的几组由后端给：没取到时说出来，不让页签悄悄少几个 */}
+      {notFetched(counts) && <LoadFailed query={counts} line what={t.ui.infra.groupsFailed} />}
     </nav>
   );
 }

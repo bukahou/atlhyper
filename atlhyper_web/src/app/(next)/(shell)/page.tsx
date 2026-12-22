@@ -15,6 +15,7 @@ import { BriefHero } from "./_home/BriefHero";
 import { HomeChanges, HomeIncidents, HomeIngress, HomeLogs, HomeNodes, HomeServices } from "./_home/HomeCards";
 import { UnverifiedPlans } from "@/ui/plans/UnverifiedPlans";
 import { KpiCards } from "./_home/KpiCards";
+import { BlockBoundary } from "@/ui/states/BlockBoundary";
 
 export default function NextHome() {
   const { t } = useI18n();
@@ -24,15 +25,15 @@ export default function NextHome() {
   const brief = useQuery(overviewBriefQuery(clusterId, tz));
   return (
     <main className="content">
-      <BriefHero query={brief} tz={tz} />
-      <KpiCards brief={brief.data} pending={brief.isPending} />
+      <BlockBoundary card="c12"><BriefHero query={brief} tz={tz} /></BlockBoundary>
+      <BlockBoundary card="c12"><KpiCards brief={brief.data} pending={brief.isPending} error={brief.error} /></BlockBoundary>
       <UnverifiedPlans clusterId={clusterId} />
-      <HomeServices clusterId={clusterId} />
-      <HomeIngress clusterId={clusterId} />
-      <HomeNodes clusterId={clusterId} />
-      <HomeLogs clusterId={clusterId} />
-      <HomeIncidents clusterId={clusterId} />
-      <HomeChanges clusterId={clusterId} />
+      <BlockBoundary card="c12"><HomeServices clusterId={clusterId} /></BlockBoundary>
+      <BlockBoundary card="c5"><HomeIngress clusterId={clusterId} /></BlockBoundary>
+      <BlockBoundary card="c4"><HomeNodes clusterId={clusterId} /></BlockBoundary>
+      <BlockBoundary card="c4"><HomeLogs clusterId={clusterId} /></BlockBoundary>
+      <BlockBoundary card="c3"><HomeIncidents clusterId={clusterId} /></BlockBoundary>
+      <BlockBoundary card="c5"><HomeChanges clusterId={clusterId} /></BlockBoundary>
     </main>
   );
 }

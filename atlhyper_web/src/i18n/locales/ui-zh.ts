@@ -30,6 +30,7 @@ import { maintenanceZh } from "./ui-maintenance-zh";
 import { homeZh } from "./ui-home-zh";
 import { askZh } from "./ui-ask-zh";
 import type { CollectionReason } from "@/api/list-collection";
+import type { FreshnessSignal } from "@/types/observe";
 
 export const uiZh = {
   insight: insightZh,
@@ -103,15 +104,31 @@ export const uiZh = {
       reload: "刷新",
       reloaded: "AtlHyper 更新了，页面已经自动刷新",
     },
+    optionsFailed: "{all}（别的选项没取到）",
     refreshFailed: "刷新失败，显示的是 {time} 取到的数据",
+    noMatch: "按现在的筛选一条都没有。",
+    clearFilters: "清除筛选",
+    // 这个来源从来没有过数据：下一步做什么
+    never: {
+      traces: "还没有收到过链路。应用用 OpenTelemetry 把链路发到集群里的采集器后，一两分钟内这里会有。",
+      logs: "还没有收到过日志。采集器开始收日志后，一两分钟内这里会有。",
+      metrics: "还没有收到过节点指标。采集器在每个节点上跑起来后，一两分钟内这里会有。",
+      slo: "还没有收到过入口的数据。入口网关的指标接进采集器、有请求经过后，这里会有。",
+      k8s: "这个集群还没有上报数据。Agent 连上后一分钟内会有。",
+    } satisfies Record<FreshnessSignal, string>,
     noSnapshot: "这个集群还没有上报数据。Agent 连上后一分钟内会有。",
+    noSnapshotShort: "还没有上报数据",
     noClusterTitle: "还没有集群在上报",
     noClusterDesc: "登记一个集群、部署 Agent，一两分钟后这里就有数据。",
+    registerNeeds: "登记集群要{need}。{hint}",
     goRegister: "去登记",
     lockedSee: "要更高的权限才能看",
     lockedDo: "要更高的权限才能做",
     lockedNeedSee: "要「{level}」权限才能看",
     lockedNeedDo: "要「{level}」权限才能做",
+    // 句子里的「要…才能…」：{need} 填这两个
+    needLevel: "「{level}」权限",
+    needHigher: "更高的权限",
     lockedLogin: "登录后，由管理员开通权限。",
     lockedAskAdmin: "请管理员给你开通。",
     checkingAccess: "正在确认权限…",
@@ -201,10 +218,9 @@ export const uiZh = {
     wipHint: "这一页还在做",
     threads: "调查",
     newThread: "+ 新建",
-    loginToAsk: "登录后可以提问",
-    askNeedsLevel: "你的等级还不能提问",
-    askAskAdmin: "提问要 Viewer 及以上，请联系管理员",
-    guestSeesState: "访客只能看集群状态",
+    activeUnknown: "进行中的事件数没取到",
+    threadsFailed: "最近的调查没取到",
+    askNeedsLevel: "提问要{need}",
     kit: "设计规范",
     devOnly: "开发用",
     settings: "设置",
@@ -296,7 +312,7 @@ export const uiZh = {
       incident: "事件 · {state}",
       incidentPlanned: "事件 · {state} · 计划内",
       error: "错误 · {service} · {operation}",
-      errorCall: "错误 · {service} · 调用别人（路径登录后可见）",
+      errorCall: "错误 · {service} · 调用别人（路径要更高的权限才能看）",
     },
   },
   notify: {
@@ -1000,7 +1016,7 @@ export const uiZh = {
   },
   login: {
     title: "登录",
-    desc: "登录后能看到日志内容和单条链路，也能向 AtlHyper 提问。能做什么由管理员给你的等级决定。",
+    desc: "登录后，管理员给你开通权限，就能看日志内容和单条链路，也能向 AtlHyper 提问。",
     continueWith: "用 {name} 登录",
     or: "或者",
     username: "账号",
@@ -1111,7 +1127,7 @@ export const uiZh = {
     },
     emptySample: "最近 1 小时没有慢请求。出现慢请求时，这里会列出来。",
     errorSample: ["这一块没取到数据", "时序数据库 30 秒没有回应。其它块不受影响。"],
-    lockedSample: ["日志的内容要登录后才能看", "访客能看到条数和分布。"],
+    lockedSample: ["日志的内容要「查看者」权限才能看", "访客能看到条数和分布。"],
     staleSample: "数据旧了 · 最后是 14:26",
     notInstrumentedSample: ["这个服务没有上报运行时数据", "打开 OpenTelemetry 的指标上报后，这里会出现协程、内存和连接池。", "看怎么接入"],
     investigating: "AtlHyper 正在调查",

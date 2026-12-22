@@ -7,6 +7,7 @@ import { getServiceDetail, getServiceMap, getServiceReleases, getServiceRows, ty
 import type { TimeRangeParams } from "@/lib/time-range";
 import { serviceKeys } from "./keys-ui";
 import { REFRESH } from "./refresh";
+import { withFields } from "@/lib/unreadable";
 
 function toWindow(range: TimeRangeParams): ServiceWindowParams {
   return {
@@ -20,7 +21,7 @@ export function serviceRowsQuery(clusterId: string, range: TimeRangeParams) {
   const window = toWindow(range);
   return queryOptions({
     queryKey: [...serviceKeys.list(clusterId), window] as const,
-    queryFn: async ({ signal }) => (await getServiceRows(clusterId, window, signal)).data,
+    queryFn: async ({ signal }) => withFields((await getServiceRows(clusterId, window, signal)).data, "items", "untraced", "facets"),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",
@@ -31,7 +32,7 @@ export function serviceDetailQuery(clusterId: string, namespace: string, name: s
   const window = toWindow(range);
   return queryOptions({
     queryKey: [...serviceKeys.detail(clusterId, namespace, name), window, { env: env ?? null }] as const,
-    queryFn: async ({ signal }) => (await getServiceDetail(clusterId, namespace, name, window, env, signal)).data,
+    queryFn: async ({ signal }) => withFields((await getServiceDetail(clusterId, namespace, name, window, env, signal)).data, "service"),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "" && namespace !== "" && name !== "",
@@ -43,7 +44,7 @@ export function serviceReleasesQuery(clusterId: string, namespace: string, name:
   const window = toWindow(range);
   return queryOptions({
     queryKey: [...serviceKeys.releases(clusterId, namespace, name), window] as const,
-    queryFn: async ({ signal }) => (await getServiceReleases(clusterId, namespace, name, window, signal)).data,
+    queryFn: async ({ signal }) => withFields((await getServiceReleases(clusterId, namespace, name, window, signal)).data, "releases"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "" && namespace !== "" && name !== "",
@@ -54,7 +55,7 @@ export function serviceMapQuery(clusterId: string, range: TimeRangeParams) {
   const window = toWindow(range);
   return queryOptions({
     queryKey: [...serviceKeys.map(clusterId), window] as const,
-    queryFn: async ({ signal }) => (await getServiceMap(clusterId, window, signal)).data,
+    queryFn: async ({ signal }) => withFields((await getServiceMap(clusterId, window, signal)).data, "nodes"),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",

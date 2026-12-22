@@ -50,7 +50,7 @@ export function DeliveriesTab({ mode }: { mode: Mode }) {
   return (
     <Card title={u.sent} aside={<span>{u.sentAside}</span>}>
       {filters}
-      <QueryBlock query={page} isEmpty={(d) => d.items.length === 0} empty={n.empty}>
+      <QueryBlock query={page} isEmpty={(d) => d.items.length === 0} empty={n.empty} onClearFilters={status ? () => { setStatus(""); setOffset(0); } : undefined}>
         {(d) => (
           <>
             <List items={d.items} withMessage />

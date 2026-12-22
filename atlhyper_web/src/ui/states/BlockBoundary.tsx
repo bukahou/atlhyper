@@ -15,6 +15,8 @@ interface Props {
   children: ReactNode;
   /** 外面没有卡片时给：没取到的那一句自带卡片，这是它的版面类名（如 c8） */
   card?: string;
+  /** 那一句要换个样子写时给（如每页顶上的一行）；retry 会重取并再画一次 */
+  notice?: (retry: () => void) => ReactNode;
 }
 
 export class BlockBoundary extends Component<Props, { broken: boolean }> {
@@ -32,13 +34,13 @@ export class BlockBoundary extends Component<Props, { broken: boolean }> {
 
   render() {
     if (!this.state.broken) return this.props.children;
-    const notice = <Unreadable retry={this.retry} />;
+    const notice = <Unreadable retry={this.retry} notice={this.props.notice} />;
     return this.props.card === undefined ? notice : <section className={`card ${this.props.card}`}>{notice}</section>;
   }
 }
 
 /** 「没取到」的那一句；在页面上时算一块画不出来的 */
-export function Unreadable({ retry }: { retry: () => void }) {
+export function Unreadable({ retry, notice }: { retry: () => void; notice?: Props["notice"] }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const s = t.ui.states;
@@ -48,6 +50,7 @@ export function Unreadable({ retry }: { retry: () => void }) {
     void queryClient.invalidateQueries();
     retry();
   };
+  if (notice) return notice(again);
   return (
     <div className="card-bd">
       <div className="lock">

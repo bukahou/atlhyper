@@ -264,7 +264,7 @@ export const resourcesJa: typeof resourcesZh = {
     lastExit: "前回の終了",
     envs: "環境変数",
     envFrom: "{ref} から",
-    envHidden: "環境変数を見る権限が必要です",
+    envHidden: "環境変数の値を見るには{need}が必要です",
     noEnvs: "環境変数はありません。",
     belongsTo: "{kind} {name} に所属",
     gone: "クラスターにこのオブジェクトはもうありません（削除または名前変更の可能性）。",

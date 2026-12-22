@@ -12,11 +12,11 @@ import { forecastLabel } from "@/ui/capacity/capacity-text";
 import { Stat } from "@/ui/primitives/layout";
 import { PendingStats } from "@/ui/states/PendingStats";
 
-export function CapacityStats({ list, failed = false }: { list: CapacityForecastList | undefined; failed?: boolean }) {
+export function CapacityStats({ list, error }: { list: CapacityForecastList | undefined; error?: unknown }) {
   const { t } = useI18n();
   const s = t.ui.capacity;
   const st = s.stats;
-  if (!list) return <PendingStats labels={[st.first, st.requested, st.over, st.under]} failed={failed} />;
+  if (!list) return <PendingStats labels={[st.first, st.requested, st.over, st.under]} error={error} />;
   const sum = list.summary;
   const firstItem = sum.first ? list.items.find((it) => it.key === sum.first!.key) : undefined;
   const firstName = firstItem ? forecastLabel(firstItem, s) : undefined;

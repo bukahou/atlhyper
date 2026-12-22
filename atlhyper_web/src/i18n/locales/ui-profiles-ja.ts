@@ -28,6 +28,7 @@ export const profilesJa: UiTranslations["profiles"] = {
     "profile.top_own": "最も多くを占めるのは自前のコード {function} です（{pct}%）。",
     "profile.top_lib": "最も多くを占めるのはライブラリの {function} です（{pct}%）。自前のコードは主因ではありません。",
   },
+  listFailed: "取得済みのプロファイルを読み込めませんでした",
   noneYet: "このサービスはまだプロファイルを取得していません。",
   lockedLine: "プロファイルの結論とフレームグラフには関数名やコードの構造が含まれます。{lock}。",
   history: "取得履歴",

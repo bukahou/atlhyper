@@ -25,6 +25,7 @@ import { ChangeRow } from "@/ui/resources/ChangeRow";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
+import { notFetched } from "@/lib/view-error";
 
 const PAGE_SIZE = 50;
 const ENTITY_WINDOW_MS = 30 * 24 * 3600_000; // 变更的保留期
@@ -109,7 +110,7 @@ function ChangesBody({
       />
       <FilterBar
         groups={[
-          { key: "namespace", label: s.namespace, value: namespace, options: [{ value: "", label: s.allNamespaces }, ...(namespaces.data?.items ?? []).map((n) => ({ value: n.name, label: n.name }))], onChange: setNamespace, as: "select" },
+          { key: "namespace", label: s.namespace, value: namespace, options: [{ value: "", label: notFetched(namespaces) ? fill(t.ui.states.optionsFailed, { all: s.allNamespaces }) : s.allNamespaces }, ...(namespaces.data?.items ?? []).map((n) => ({ value: n.name, label: n.name }))], onChange: setNamespace, as: "select" },
           { key: "kind", label: s.kind, value: kind, options: [{ value: "", label: s.allKinds }, ...(filters?.kinds ?? []).map((k) => ({ value: k, label: s.kinds[k] ?? k }))], onChange: (v) => setKind(v as ChangeKind | ""), as: "select" },
           { key: "origin", label: s.origin, value: origin, options: [{ value: "", label: s.allOrigins }, ...(filters?.origins ?? []).map((o) => ({ value: o, label: c.origin[o] ?? o }))], onChange: (v) => setOrigin(v as ChangeOrigin | "") },
         ]}
@@ -119,7 +120,7 @@ function ChangesBody({
         aside={<span>{fill(spanText, { from: shortDateTime(span[0], now), to: shortDateTime(span[1], now) })}</span>}
         className="c12"
       >
-        <QueryBlock query={query} requireCluster isEmpty={(d) => d.pages[0].rows.length === 0} empty={s.empty}>
+        <QueryBlock query={query} requireCluster isEmpty={(d) => d.pages[0].rows.length === 0} empty={s.empty} onClearFilters={namespace || origin || kind ? () => { setNamespace(""); setOrigin(""); setKind(""); } : undefined}>
           {(d) => (
             <div className="chg-list">
               {d.pages.flatMap((p) => p.rows).map((row) => (

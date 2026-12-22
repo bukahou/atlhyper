@@ -15,9 +15,11 @@ import { Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { paths, type PathRange } from "@/ui/paths";
+import { NeedText } from "@/ui/states/Locked";
+import { NoMatch } from "@/ui/states/NoMatch";
 
 /** keepRange：列表按固定的一段时间显示时，点进详情也带着这一段 */
-export function ErrorsTable({ list, filtered, keepRange }: { list: ErrorGroupList; filtered: boolean; keepRange: PathRange }) {
+export function ErrorsTable({ list, onClearFilters, keepRange }: { list: ErrorGroupList; /** 现在筛着时给 */ onClearFilters?: () => void; keepRange: PathRange }) {
   const { t } = useI18n();
   const showEnv = list.environments.length > 1;
   const s = t.ui.errors;
@@ -26,7 +28,7 @@ export function ErrorsTable({ list, filtered, keepRange }: { list: ErrorGroupLis
   return (
     <Card title={c.title} aside={<span>{c.aside}</span>} className="c12">
       {list.items.length === 0 ? (
-        <div className="empty">{filtered ? c.emptyState : c.empty}</div>
+        onClearFilters ? <NoMatch onClear={onClearFilters} /> : <div className="empty">{c.empty}</div>
       ) : (
         <Table
           label={c.title}
@@ -86,7 +88,7 @@ export function ErrorsTable({ list, filtered, keepRange }: { list: ErrorGroupLis
       )}
       {(list.contentHidden || list.truncated) && (
         <div className="card-ft">
-          {list.contentHidden && <span>{c.contentHidden}</span>}
+          {list.contentHidden && <span><NeedText need="traces.read" text={c.contentHidden} /></span>}
           {list.truncated && <span>{c.truncated}</span>}
         </div>
       )}

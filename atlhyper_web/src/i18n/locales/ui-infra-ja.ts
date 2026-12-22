@@ -19,6 +19,7 @@ export const infraJa: typeof infraZh = {
     config: "設定",
     events: "K8s イベント",
   },
+  groupsFailed: "K8s リソースの分類を取得できませんでした",
   tabGaps: {
     mark: "件数が不完全",
     title: "件数が不完全です：{kinds}",

@@ -7,7 +7,6 @@
  */
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import type { ErrorGroupDetail } from "@/api/errors";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
@@ -20,6 +19,7 @@ import { usePageRange } from "@/ui/hooks/usePageRange";
 import { uiRangeParams } from "@/ui/hooks/useUiRange";
 import { paths, type PathRange } from "@/ui/paths";
 import { Empty } from "@/ui/primitives/layout";
+import { isNotFound } from "@/lib/view-error";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -42,7 +42,7 @@ export default function ErrorDetailPage() {
   const d = query.data;
   useCrumbs([{ label: s.crumb, href: paths.errors(undefined, keepRange) }, { label: d ? errorTitle(d.group, s.table) : fingerprint }]);
 
-  const notFound = !d && query.isError && isAxiosError(query.error) && query.error.response?.status === 404;
+  const notFound = !d && isNotFound(query.error);
   if (notFound) {
     return (
       <main className="content">

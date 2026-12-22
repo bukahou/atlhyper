@@ -18,6 +18,7 @@ import * as serviceAccountApi from "@/api/service-account";
 import * as serviceApi from "@/api/service";
 import * as workloadApi from "@/api/workload";
 import { listed } from "@/api/list-collection";
+import { listField } from "@/lib/unreadable";
 
 /** 列表查询：按集群取，namespace 可选（不传 = 全部 namespace） */
 export interface NamespacedListParams {
@@ -87,7 +88,7 @@ export async function getEventsByResource(
   params: { cluster_id: string; kind: string; namespace?: string; name: string },
   signal?: AbortSignal,
 ) {
-  return (await eventApi.getEventsByResource(params, signal)).data.events ?? [];
+  return listField((await eventApi.getEventsByResource(params, signal)).data.events);
 }
 
 // ============================================================

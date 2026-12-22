@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { CodeTarget } from "@/api/code";
 import { useI18n } from "@/i18n/context";
 import { codeSnippetQuery } from "@/queries/code";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 /** 片段默认前后几行 */
 const AROUND = 8;
@@ -17,7 +18,7 @@ export function CodeSnippet({ clusterId, target, path, line }: { clusterId: stri
   const x = t.ui.codeLocate;
   const q = useQuery(codeSnippetQuery(clusterId, target, path, line, AROUND));
   if (q.isPending) return <div className="code-snip-ft">{x.snippet.loading}</div>;
-  if (q.isError || !q.data) return <div className="code-snip-ft">{x.snippet.failed}</div>;
+  if (q.isError || !q.data) return <div className="code-snip-ft"><LoadFailed query={q} line what={x.snippet.failed} /></div>;
   const s = q.data;
   if (s.withheld) return <div className="code-snip-ft">{x.snippet.withheld}</div>;
   return (

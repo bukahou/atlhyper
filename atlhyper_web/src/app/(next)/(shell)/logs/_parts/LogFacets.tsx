@@ -33,6 +33,7 @@ function Facet({ label, count, max, tone = "", on, onClick }: { label: string; c
 
 export function LogFacets({
   histogram,
+  failed,
   level,
   service,
   namespace,
@@ -43,6 +44,8 @@ export function LogFacets({
   onEnv,
   onServiceEnv,
 }: {
+  /** 没有数据可列时的那一句：没取到（与柱图是同一份，重试在柱图那里），或集群还没上报；空串 = 还在取 */
+  failed: string;
   histogram?: LogHistogramResult;
   level: string;
   service: string;
@@ -71,7 +74,7 @@ export function LogFacets({
   // 数字那一列按整栏里最长的数留宽：几段的条仍上下对齐，位数再多也写得全
   const digits = longestNumber([lvMax, svcMax, nsMax, envMax]);
   // 还没取到时不说「没有」
-  const none = histogram ? <p className="sm mut2">{s.facets.none}</p> : <Skeleton width="60%" />;
+  const none = histogram ? <p className="sm mut2">{s.facets.none}</p> : failed ? <p className="sm mut2">{failed}</p> : <Skeleton width="60%" />;
   return (
     <section className="card pad c3 facets" style={{ "--digits": digits } as React.CSSProperties}>
       <h3>{s.facets.levels}</h3>

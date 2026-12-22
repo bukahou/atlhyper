@@ -17,13 +17,17 @@ import { UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { planAnchor } from "./plan-anchor";
 import { VerifyAction, VerifyWhy } from "./PlanVerify";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 export function UnverifiedPlans({ clusterId }: { clusterId: string }) {
   const { t } = useI18n();
   const s = t.ui.incidents.plans;
   const can = useCan();
   const now = useNow(60_000);
-  const plans = useQuery(unverifiedPlansQuery(clusterId, can("commands.read"))).data ?? [];
+  const query = useQuery(unverifiedPlansQuery(clusterId, can("commands.read")));
+  // 没取到时写出来：不出现等于说「没有要核实的」
+  if (query.isError && !query.data) return <Card pad><LoadFailed query={query} line what={s.verify.listFailed} /></Card>;
+  const plans = query.data ?? [];
   if (plans.length === 0) return null;
   return (
     <Card title={fill(s.verify.listTitle, { n: plans.length })} pad>

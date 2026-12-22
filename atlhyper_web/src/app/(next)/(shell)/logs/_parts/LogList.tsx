@@ -70,6 +70,7 @@ export function LogList({
   onMore,
   onResume,
   withDate,
+  onClearFilters,
 }: {
   query: UseInfiniteQueryResult<Pages>;
   paused: string | null;
@@ -78,6 +79,8 @@ export function LogList({
   onMore: () => void;
   onResume: () => void;
   withDate: boolean;
+  /** 现在筛着时给 */
+  onClearFilters?: () => void;
 }) {
   const { t } = useI18n();
   const s = t.ui.logs;
@@ -118,7 +121,7 @@ export function LogList({
           <Skeleton width="80%" />
         </div>
       ) : (
-        <QueryBlock signal="logs" query={query} requireCluster isEmpty={(d) => d.pages[0].logs.length === 0} empty={s.list.empty}>
+        <QueryBlock signal="logs" query={query} requireCluster isEmpty={(d) => d.pages[0].logs.length === 0} empty={s.list.empty} onClearFilters={onClearFilters}>
           {() => (
             <>
               {rows.map((e, i) => {

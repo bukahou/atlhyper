@@ -27,6 +27,7 @@ import { CapacityStats } from "./_parts/CapacityStats";
 import { ForecastChartCard } from "./_parts/ForecastChartCard";
 import { ForecastsTable } from "./_parts/ForecastsTable";
 import { RightsizingTable } from "./_parts/RightsizingTable";
+import { BlockBoundary } from "@/ui/states/BlockBoundary";
 
 export default function CapacityPage() {
   const { t } = useI18n();
@@ -66,8 +67,10 @@ export default function CapacityPage() {
       <InfraTabs on="capacity" />
       <PageHeader className="c12" title={s.title} desc={s.desc} />
       <InsightLine query={insight} />
-      <CapacityStats list={list} failed={real && forecasts.isError} />
-      <ForecastChartCard item={item} detail={detail.data} loading={!ready || forecasts.isPending} pending={picked !== "" && detail.isPending} failed={forecasts.isError && !forecasts.data} detailFailed={detail.isError} />
+      <BlockBoundary card="c12"><CapacityStats list={list} error={forecasts.error} /></BlockBoundary>
+      <BlockBoundary card="c7">
+        <ForecastChartCard item={item} list={forecasts} detail={detail} loading={!ready || forecasts.isPending} />
+      </BlockBoundary>
       <Card title={s.forecasts.title} aside={list && list.dataDays > 0 && <span>{fill(s.forecasts.aside, { days: list.dataDays })}</span>} className="c5">
         <QueryBlock query={forecasts} requireCluster>
           {(l) => <ForecastsTable list={l} picked={picked} onPick={setPickedKey} />}

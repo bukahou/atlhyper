@@ -32,6 +32,8 @@ import { DomainsTable } from "@/ui/slo/DomainsTable";
 import { splitQuiet } from "@/ui/slo/quiet";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
+import { LoadFailed } from "@/ui/states/LoadFailed";
+import { notFetched } from "@/lib/view-error";
 
 const toneOf = (tone: string): Tone => (tone === "warn" || tone === "crit" ? tone : "");
 
@@ -155,6 +157,7 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
   const w = t.ui.home.win;
   // 条数来自快照的摘要、柱图与「出现最多的错误」各按自己的接口：三个窗口各写各的
   const parts = [
+    notFetched(summary) ? h.totalFailed : "",
     s ? `${fill(h.total, { window: windowText(s.window, w), n: grouped(s.totalEntries) })} · ${fill(h.errors, { n: grouped(s.severityCounts.ERROR ?? 0) })}` : "",
     histogram.data?.window ? fill(h.chart, { window: windowText(histogram.data.window, w) }) : "",
   ];
@@ -171,8 +174,10 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
             {fill(h.topError, { window: errorsWindow, service: topError.service, n: grouped(topError.count) })}
             <code>{topError.sampleMessage ? `${topError.type || topError.operation}: ${topError.sampleMessage}` : topError.type || topError.operation}</code>
           </UiLink>
+        ) : errors.data ? (
+          <div className="logs-top">{fill(h.noErrors, { window: errorsWindow })}</div>
         ) : (
-          errors.data && <div className="logs-top">{fill(h.noErrors, { window: errorsWindow })}</div>
+          notFetched(errors) && <div className="logs-top"><LoadFailed query={errors} line what={h.topErrorFailed} /></div>
         )
       }
     />

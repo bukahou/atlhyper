@@ -19,6 +19,7 @@ import { AccessPending } from "@/ui/states/Connection";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { paths } from "@/ui/paths";
 import { Btn, UiLink } from "@/ui/primitives/basic";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 export interface CodeLayer {
   query: UseQueryResult<ErrorCodeView>;
@@ -36,7 +37,7 @@ export function MainCard({ d, code }: { d: ErrorGroupDetail; code: CodeLayer }) 
   return (
     <section className="card ed-main" aria-busy={code.query.isPending}>
       {!v ? (
-        <p className="ed-wait">{code.query.isPending ? x.loading : x.failed}</p>
+        code.query.isPending ? <p className="ed-wait">{x.loading}</p> : <LoadFailed query={code.query} what={x.failed} />
       ) : v.primary ? (
         <Located v={v} primary={v.primary} message={d.sampleCommon.message || d.group.sampleMessage} calm={d.group.class === "client"} code={code} />
       ) : (

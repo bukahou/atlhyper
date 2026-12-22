@@ -5,11 +5,12 @@ import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { captureProfile, getProfile, getProfileTargets, listProfiles, type ProfileCaptureRequest, type ProfileService } from "@/api/profiles";
 import { profileKeys } from "./keys";
 import { REFRESH } from "./refresh";
+import { withFields } from "@/lib/unreadable";
 
 export function profileTargetsQuery({ clusterId, namespace, service, env }: ProfileService) {
   return queryOptions({
     queryKey: profileKeys.targets(clusterId, namespace, service, env),
-    queryFn: ({ signal }) => getProfileTargets({ clusterId, namespace, service, env }, signal),
+    queryFn: async ({ signal }) => withFields(await getProfileTargets({ clusterId, namespace, service, env }, signal), "instrumented"),
     refetchInterval: REFRESH.minute,
     enabled: clusterId !== "",
   });
@@ -18,7 +19,7 @@ export function profileTargetsQuery({ clusterId, namespace, service, env }: Prof
 export function profileListQuery({ clusterId, namespace, service, env }: ProfileService, canRead: boolean) {
   return queryOptions({
     queryKey: profileKeys.list(clusterId, namespace, service, env),
-    queryFn: ({ signal }) => listProfiles({ clusterId, namespace, service, env }, signal),
+    queryFn: async ({ signal }) => withFields(await listProfiles({ clusterId, namespace, service, env }, signal), "items"),
     enabled: canRead && clusterId !== "",
   });
 }
@@ -26,7 +27,7 @@ export function profileListQuery({ clusterId, namespace, service, env }: Profile
 export function profileDetailQuery(id: string | null, canRead: boolean) {
   return queryOptions({
     queryKey: profileKeys.detail(id ?? ""),
-    queryFn: ({ signal }) => getProfile(id ?? "", signal),
+    queryFn: async ({ signal }) => withFields(await getProfile(id ?? "", signal), "kind"),
     enabled: canRead && !!id,
     staleTime: Infinity, // 抓到的结果不会再变
   });

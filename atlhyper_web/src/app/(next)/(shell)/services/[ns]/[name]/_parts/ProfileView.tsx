@@ -14,6 +14,8 @@ import { useNow } from "@/ui/hooks/useNow";
 import { MeterValue, Skeleton } from "@/ui/primitives/basic";
 import { Card, CardBody } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
+import { LoadFailed } from "@/ui/states/LoadFailed";
+import type { UseQueryResult } from "@tanstack/react-query";
 
 type Unit = Profile["total"]["unit"];
 
@@ -33,19 +35,19 @@ function useFormat() {
 }
 
 export function ProfileView({
-  detail,
-  pending,
-  failed,
+  query,
+  on,
 }: {
-  detail: Profile | undefined;
-  pending: boolean;
-  failed: boolean;
+  query: UseQueryResult<Profile>;
+  /** 选中了哪一次（一次都没抓过时为假，这一块不出现） */
+  on: boolean;
 }) {
+  const detail = query.data;
   const { t } = useI18n();
   const p = t.ui.profiles;
   const format = useFormat();
   const now = useNow(60_000);
-  if (pending) {
+  if (on && query.isPending) {
     return (
       <Card className="c12">
         <CardBody>
@@ -55,12 +57,10 @@ export function ProfileView({
     );
   }
   if (!detail) {
-    if (!failed) return null;
+    if (!on || !query.isError) return null;
     return (
       <Card className="c12">
-        <CardBody>
-          <div className="empty">{t.ui.states.loadFailed}</div>
-        </CardBody>
+        <LoadFailed query={query} />
       </Card>
     );
   }

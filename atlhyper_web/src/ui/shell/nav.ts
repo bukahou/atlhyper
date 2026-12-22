@@ -30,3 +30,9 @@ export function isCurrent(pathname: string, href: string): boolean {
   if (base === "/") return pathname === "/";
   return pathname === base || pathname.startsWith(`${base}/`);
 }
+
+/** 这一页按集群取数，没有集群时整页没东西可看。设置、设计规范不按集群；单独一起事件、一次对话按编号取，集群不在了也看得到 */
+export function needsCluster(pathname: string): boolean {
+  if ([paths.settingsRoot(), paths.kit()].some((base) => pathname === base || pathname.startsWith(`${base}/`))) return false;
+  return ![paths.incidents(), paths.ask()].some((list) => pathname.startsWith(`${list}/`));
+}

@@ -29,6 +29,8 @@ import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { Btn, Pill, Skeleton, UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { paths } from "@/ui/paths";
+import { LoadFailed } from "@/ui/states/LoadFailed";
+import { useLockText } from "@/ui/hooks/useLockText";
 
 const TONE = { ok: "ok", warn: "warn", crit: "crit" } as const;
 
@@ -64,7 +66,7 @@ function HeroChain({ incidentId }: { incidentId: string }) {
           <div className="empty">{c.empty}</div>
         )
       ) : chain.isError ? (
-        <div className="empty">{t.ui.states.loadFailed}</div>
+        <LoadFailed query={chain} />
       ) : (
         <Skeleton width="100%" />
       )}
@@ -109,6 +111,7 @@ export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>;
   const now = useNow(60_000);
   const router = useRouter();
   const can = useCan();
+  const askLock = useLockText("ai.chat", "do");
   const down = useConnectionStore((st) => st.down);
   // 总览的提问框：带着问题去提问页（与下面的建议问题同一个流程）
   const ask = (q: string) => {
@@ -119,7 +122,7 @@ export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>;
   if (!b) {
     return (
       <section className="hero c12">
-        <div className="hero-l">{query.isPending ? <Skeleton width="60%" /> : <p className="hero-p">{down ? t.ui.states.connection.title : viewErrorCode(query.error) === "no_snapshot" ? h.unavailable : t.ui.states.loadFailed}</p>}</div>
+        <div className="hero-l">{query.isPending ? <Skeleton width="60%" /> : <p className="hero-p">{!down && viewErrorCode(query.error) === "no_snapshot" ? h.unavailable : <LoadFailed query={query} line what={h.loadFailed} />}</p>}</div>
       </section>
     );
   }
@@ -181,7 +184,7 @@ export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>;
       </div>
       <div className="hero-r">{incident && b.incidentId ? <HeroChain incidentId={b.incidentId} /> : <HeroP95 brief={b} />}</div>
       <div className="hero-ask">
-        <AskBox placeholder={can("ai.chat") ? h.askPlaceholder : h.askLocked} disabled={!can("ai.chat")} onSend={ask} />
+        <AskBox placeholder={can("ai.chat") ? h.askPlaceholder : fill(h.askLocked, { need: askLock.need })} disabled={!can("ai.chat")} onSend={ask} />
         <div className="chips">
           {b.suggestions.map((s) => (
             <UiLink key={s.code} className="chip" href={paths.ask()} onClick={() => setAskDraft(text(s))}>

@@ -22,6 +22,7 @@ import {
 import { receiverRequestBody, type NotifyReceiverSettings } from "@/lib/notify-receiver-input";
 import type { NotifyRuleBody, NotifyRuleMatchRequest } from "@/types/notify";
 import { notifyKeys } from "./keys";
+import { listField } from "@/lib/unreadable";
 
 // ============================================================
 // 接收人
@@ -36,7 +37,7 @@ function invalidateReceivers(client: QueryClient): void {
 export function notifyReceiversQuery(canManageNotifications: boolean) {
   return queryOptions({
     queryKey: notifyKeys.receivers(),
-    queryFn: async ({ signal }) => (await getNotifyReceivers(signal)).data.data ?? [],
+    queryFn: async ({ signal }) => listField((await getNotifyReceivers(signal)).data.data),
     enabled: canManageNotifications,
   });
 }
@@ -109,7 +110,7 @@ export function notifyRulesQuery(canManageNotifications: boolean) {
   return queryOptions({
     queryKey: notifyKeys.rules(),
     queryFn: async ({ signal }) => {
-      const rules = (await getNotifyRules(signal)).data.data ?? [];
+      const rules = listField((await getNotifyRules(signal)).data.data);
       return [...rules].sort((earlier, later) => earlier.position - later.position);
     },
     enabled: canManageNotifications,

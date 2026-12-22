@@ -23,6 +23,7 @@ import { ServicesViewSwitch } from "@/ui/services/ServicesViewSwitch";
 import { ServicesTable } from "@/ui/services/ServicesTable";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { UntracedServicesTable } from "@/ui/services/UntracedServicesTable";
+import { NoMatch } from "@/ui/states/NoMatch";
 
 export default function ServicesPage() {
   const { t } = useI18n();
@@ -36,7 +37,7 @@ export default function ServicesPage() {
   const [ns, setNs] = useState("");
   // null = 全部环境；空串 = 未标环境
   const [env, setEnv] = useState<string | null>(null);
-  const total = query.data?.items.length ?? 0;
+  const total = query.data?.items.length;
   const asOf = asOfText(query.data?.window, s.asOf, now);
   const envFilter = useEnvFilter(query.data?.facets.environments ?? [], env, setEnv);
   return (
@@ -44,7 +45,7 @@ export default function ServicesPage() {
       <PageHeader
         className="c12"
         title={s.title}
-        desc={query.data ? fill(s.desc, { count: total }) : ""}
+        desc={total !== undefined ? fill(s.desc, { count: total }) : ""}
         actions={<ServicesViewSwitch current="list" />}
       />
       <InsightLine query={insight} />
@@ -69,7 +70,7 @@ export default function ServicesPage() {
         <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.empty}>
           {(d) => {
             const rows = d.items.filter((r) => (!ns || r.namespace === ns) && (env === null || r.environment === env));
-            return rows.length === 0 ? <div className="empty">{s.noMatch}</div> : <ServicesTable rows={rows} />;
+            return rows.length === 0 ? <NoMatch onClear={() => { setNs(""); setEnv(null); }} /> : <ServicesTable rows={rows} />;
           }}
         </QueryBlock>
       </Card>
@@ -81,7 +82,7 @@ export default function ServicesPage() {
         <QueryBlock query={query} requireCluster isEmpty={(d) => d.untraced.length === 0} empty={s.untraced.empty}>
           {(d) => {
             const rows = ns ? d.untraced.filter((r) => r.namespace === ns) : d.untraced;
-            return rows.length === 0 ? <div className="empty">{s.untraced.noMatch}</div> : <UntracedServicesTable rows={rows} />;
+            return rows.length === 0 ? <NoMatch onClear={() => setNs("")} /> : <UntracedServicesTable rows={rows} />;
           }}
         </QueryBlock>
       </Card>

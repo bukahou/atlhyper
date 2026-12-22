@@ -12,6 +12,7 @@ import type { NotifyPolicy, NotifySilenceBody, NotifySilenceState } from "@/type
 import { notifyKeys } from "./keys";
 import { isSameFilterOtherPage } from "./previous-data";
 import { REFRESH } from "./refresh";
+import { listField } from "@/lib/unreadable";
 
 // ============================================================
 // 策略
@@ -42,7 +43,7 @@ export function notifyDeliveriesQuery(filter: NotifyDeliveryListParams, canManag
     queryKey: notifyKeys.deliveries(filter),
     queryFn: async ({ signal }) => {
       const page = (await getNotifyDeliveries(filter, signal)).data;
-      return { items: page.data ?? [], total: page.total ?? 0 };
+      return { items: listField(page.data), total: page.total ?? 0 };
     },
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
@@ -75,7 +76,7 @@ function invalidateSilences(client: QueryClient): void {
 export function notifySilencesQuery(state: NotifySilenceState, canManageNotifications: boolean) {
   return queryOptions({
     queryKey: notifyKeys.silences(state),
-    queryFn: async ({ signal }) => (await getNotifySilences(state, signal)).data.data ?? [],
+    queryFn: async ({ signal }) => listField((await getNotifySilences(state, signal)).data.data),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: canManageNotifications,

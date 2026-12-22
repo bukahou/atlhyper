@@ -17,6 +17,7 @@ import { HardwareCard } from "./_parts/HardwareCard";
 import { InfraStats } from "./_parts/InfraStats";
 import { NamespacesCard } from "./_parts/NamespacesCard";
 import { NodesCard } from "./_parts/NodesCard";
+import { BlockBoundary } from "@/ui/states/BlockBoundary";
 
 export default function InfraPage() {
   const { t } = useI18n();
@@ -32,7 +33,7 @@ export default function InfraPage() {
       <InfraTabs on="nodes" />
       <PageHeader className="c12" title={s.nodesTitle} desc={s.nodesDesc} />
       <InsightLine query={insight} />
-      <InfraStats query={summary} />
+      <BlockBoundary card="c12"><InfraStats query={summary} /></BlockBoundary>
       <NodesCard query={nodes} summary={summary.data} />
       <HardwareCard />
       <NamespacesCard query={summary} />

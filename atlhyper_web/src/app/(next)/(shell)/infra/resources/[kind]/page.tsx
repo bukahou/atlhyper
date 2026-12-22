@@ -29,6 +29,9 @@ import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import type { ListCollection } from "@/api/list-collection";
 import { useCollectionView } from "@/ui/states/Collection";
+import { LoadFailed } from "@/ui/states/LoadFailed";
+import { fill } from "@/ui/format/template";
+import { notFetched } from "@/lib/view-error";
 
 /** 没有命名空间的 K8s 类型 */
 const CLUSTER_SCOPED = new Set(["persistentvolume", "namespace"]);
@@ -85,6 +88,7 @@ export default function ResourcesPage() {
       <InfraTabs on={group ?? "workloads"} />
       <PageHeader className="c12" title={name} desc={s.hints[kind] ?? ""} />
       <section ref={strip} className="card c3 kinds" aria-label={s.title}>
+        {counts.isError && !counts.data && <LoadFailed query={counts} />}
         {(counts.data?.sections ?? []).map((sec) => (
           <div key={sec.key} style={{ display: "contents" }}>
             <h3>{s.sections[sec.key] ?? sec.key}</h3>
@@ -105,7 +109,7 @@ export default function ResourcesPage() {
               key: "namespace",
               label: s.namespaceFilter,
               value: namespace,
-              options: [{ value: "", label: s.allNamespaces }, ...(namespaces.data?.items ?? []).map((n) => ({ value: n.name, label: n.name }))],
+              options: [{ value: "", label: notFetched(namespaces) ? fill(t.ui.states.optionsFailed, { all: s.allNamespaces }) : s.allNamespaces }, ...(namespaces.data?.items ?? []).map((n) => ({ value: n.name, label: n.name }))],
               onChange: setNamespace,
               as: "select" as const,
             },

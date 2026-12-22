@@ -6,6 +6,7 @@
 
 import { get } from "./request";
 import type { NodeMetrics, Point, Summary } from "@/types/node-metrics";
+import { withFields } from "@/lib/unreadable";
 
 // ============================================================================
 // API 响应类型
@@ -51,7 +52,7 @@ export async function getNodeMetricsHistory(
     signal,
   );
 
-  const data = response.data;
+  const data = withFields(response.data, "data");
   return {
     nodeName: data.nodeName,
     start: new Date(data.start),

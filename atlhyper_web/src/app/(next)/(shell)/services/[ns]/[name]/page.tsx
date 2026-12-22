@@ -8,7 +8,6 @@
  */
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import type { ServiceDetailView } from "@/api/observe-services";
@@ -22,6 +21,7 @@ import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
 import { Card, Empty, PageHeader, Tabs } from "@/ui/primitives/layout";
 import { RecentChanges } from "@/ui/resources/RecentChanges";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { isNotFound } from "@/lib/view-error";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths, SERVICE_TABS, type ServiceTab } from "@/ui/paths";
 import { ServiceCalls } from "./_parts/ServiceCalls";
@@ -71,7 +71,7 @@ export default function ServiceDetailPage() {
   const shownNs = detail?.service.namespace ?? ns;
   const shownName = detail?.service.name ?? name;
   // 只有 404 算「没有这个服务」；其余错误照常显示取数失败与重试
-  const notFound = !detail && query.isError && isAxiosError(query.error) && query.error.response?.status === 404;
+  const notFound = !detail && isNotFound(query.error);
 
   const title = (
     <span className="row wrap">

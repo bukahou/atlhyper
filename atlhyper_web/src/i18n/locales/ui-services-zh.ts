@@ -17,12 +17,10 @@ export const servicesZh = {
   seriesStep: "曲线每点 {step}",
   asOf: "数据截至 {time}",
   empty: "这段时间没有服务端的链路数据。",
-  noMatch: "这个命名空间里没有服务。",
   untraced: {
     title: "没有链路数据的服务",
     aside: "{count} 个 · 能看 Pod、运行时、剖析和 K8s 信息",
     empty: "没有。集群里带选择器的 Service 都有链路数据。",
-    noMatch: "这个命名空间里没有。",
     tag: "没有链路数据",
     // 有链路数据，只是所选时段里没有请求
     idleTag: "这段时间没有请求",

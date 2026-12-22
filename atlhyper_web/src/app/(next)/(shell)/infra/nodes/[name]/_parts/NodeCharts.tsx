@@ -16,6 +16,7 @@ import { useUiRange, type UiRange } from "@/ui/hooks/useUiRange";
 import { NodeNics } from "@/ui/infra/NodeNics";
 import type { NodeNic } from "@/ui/infra/nic-text";
 import { tempLines } from "@/ui/infra/temp-lines";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 const PRESET_HOURS = { "15m": 1, "1h": 1, "24h": 24, "7d": 168 } as const;
 
@@ -50,7 +51,7 @@ export function NodeCharts({ clusterId, name, system, baselines, nic }: { cluste
     return pts.length > 0 ? pts[pts.length - 1].value : undefined;
   };
   // 还在取、没取到、真的没有数据是三回事
-  const empty = history.isError ? t.ui.states.loadFailed : history.isPending ? t.ui.states.loading : s.empty;
+  const empty = history.isError ? <LoadFailed query={history} line /> : history.isPending ? t.ui.states.loading : s.empty;
   // 引擎的基线还在学的图：说明后面接上学了几个点（点数与门槛由后端给）
   const learning = (key: string) => {
     const b = baselines?.find((x) => x.chart === key);

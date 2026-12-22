@@ -372,5 +372,6 @@ export const insightZh = {
     view_error: "看最多的一种",
     view_ai_call: "看这一次",
   },
+  loadFailed: "这一页的结论没取到。",
   unavailable: "AtlHyper 现在还说不出这一页的结论。",
 };

@@ -5,6 +5,7 @@ import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { getConformanceList, getServiceConformance, recheckServiceConformance } from "@/api/conformance";
 import { REFRESH } from "./refresh";
 import { conformanceKeys } from "./keys";
+import { withFields } from "@/lib/unreadable";
 
 export function serviceConformanceQuery(clusterId: string, namespace: string, name: string, env?: string) {
   return queryOptions({
@@ -19,7 +20,7 @@ export function serviceConformanceQuery(clusterId: string, namespace: string, na
 export function conformanceListQuery(clusterId: string) {
   return queryOptions({
     queryKey: conformanceKeys.list(clusterId),
-    queryFn: ({ signal }) => getConformanceList(clusterId, signal),
+    queryFn: async ({ signal }) => withFields(await getConformanceList(clusterId, signal), "status", "rows"),
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,
     enabled: clusterId !== "",
