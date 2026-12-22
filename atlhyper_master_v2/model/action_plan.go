@@ -42,7 +42,7 @@ const (
 	PlanCodeIncidentRecovered = "incident_recovered"
 	// PlanCodeAutoDisabled 自己执行的方案，指令还没被取走时自动执行被关掉、或白名单不再包括它：撤掉
 	PlanCodeAutoDisabled = "auto_disabled"
-	// PlanCodeRecoveredAfterTaken 批准之后、执行完之前事件已经恢复，但指令当时已被取走：照做（标记步，状态不变）
+	// PlanCodeRecoveredAfterTaken 批准之后、拿到执行结果（或等到上限）之前事件已经恢复，但指令当时已被取走：照做（标记步，状态不变）
 	PlanCodeRecoveredAfterTaken = "recovered_after_taken"
 	// PlanCodeNotIssued 指令没能下发（指令历史写不进、入队失败、集群不在线等）：什么都没改
 	PlanCodeNotIssued = "not_issued"

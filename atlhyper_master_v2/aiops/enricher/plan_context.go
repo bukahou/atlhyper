@@ -31,7 +31,7 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeLateRollbackSuccess: "下结论之后才收到改回去的执行回执：Agent 回报执行成功（结论不变）",
 	model.PlanCodeLateRollbackFailure: "下结论之后才收到改回去的执行回执：Agent 回报执行失败，没有改回去（结论不变）",
 	model.PlanCodeConflictingReceipts: "同一条指令先后回报了相反的结果，两条都留着，以先收到的为准",
-	model.PlanCodeRecoveredAfterTaken: "批准后事件已恢复，指令当时已经被 Agent 取走，照常执行；事件恢复不是这次改动的作用",
+	model.PlanCodeRecoveredAfterTaken: "批准后事件已恢复，指令当时已经被 Agent 取走，照常执行；事件恢复不一定是这次改动的作用",
 
 	model.PlanCodeNotIssued:          "指令没能下发，什么都没改",
 	model.PlanCodeResultUnknown:      "指令的结果没回来，照常观察",

@@ -122,10 +122,12 @@ func (s *Server) claim(ctx context.Context, cmd *command.Command) (bool, error) 
 	write := command.IsWriteAction(cmd.Action)
 	if s.gate != nil {
 		allowed, err := s.gate.AllowDelivery(ctx, cmd.ID)
-		if err != nil {
+		switch {
+		case err != nil && write:
 			return false, fmt.Errorf("核对指令 %s 还该不该下发: %w", cmd.ID, err)
-		}
-		if !allowed {
+		case err != nil:
+			log.WarnContext(ctx, "只读指令没能核对还该不该下发，照常交给 Agent", "cmd", cmd.ID, "err", err)
+		case !allowed:
 			log.InfoContext(ctx, "指令不该再下发，没有交给 Agent", "cmd", cmd.ID, "action", cmd.Action)
 			if _, err := s.cmdRepo.Revoke(ctx, cmd.ID, "交给 Agent 之前核对出不该再下发，已撤回，没有执行", time.Now()); err != nil {
 				log.ErrorContext(ctx, "指令没有交出去，历史没能记成已撤回", "cmd", cmd.ID, "err", err)

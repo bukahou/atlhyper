@@ -3,6 +3,7 @@ package agentsdk
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -143,5 +144,24 @@ func TestHandleCommands_DisconnectedPollReturnsCommand(t *testing.T) {
 	s.handleCommands(rec, httptest.NewRequest(http.MethodGet, "/agent/commands?cluster_id=c1&topic=ops", nil).WithContext(ctx))
 	if len(bus.queue) != 1 || rec.Body.Len() != 0 {
 		t.Errorf("应放回队列：队列 %d 条，响应 %q", len(bus.queue), rec.Body)
+	}
+}
+
+type brokenGate struct{}
+
+func (brokenGate) AllowDelivery(context.Context, string) (bool, error) {
+	return false, errors.New("database is locked")
+}
+
+// 核对不了还该不该下发时：会改集群的不交、留在队列；只读的照常交
+func TestHandleCommands_GateErrorHoldsOnlyWrites(t *testing.T) {
+	for action, delivered := range map[string]bool{command.ActionRestart: false, command.ActionGetLogs: true} {
+		bus := &fakeBus{queue: []*command.Command{{ID: "c", Action: action, Source: command.SourceWeb, CreatedAt: time.Now()}}}
+		s := &Server{bus: bus, cmdRepo: &fakeCmdRepo{known: []string{"c"}}, gate: brokenGate{}, timeout: time.Second}
+		rec := httptest.NewRecorder()
+		s.handleCommands(rec, httptest.NewRequest(http.MethodGet, "/agent/commands?cluster_id=c1&topic=ops", nil))
+		if (rec.Code == http.StatusOK) != delivered || (len(bus.queue) == 0) != delivered {
+			t.Errorf("%s：%d，队列 %d 条", action, rec.Code, len(bus.queue))
+		}
 	}
 }

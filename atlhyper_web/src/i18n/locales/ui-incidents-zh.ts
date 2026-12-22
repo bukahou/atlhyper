@@ -191,7 +191,7 @@ export const incidentsZh = {
       withdrawn: "Agent 取走指令之前有人点了撤回，集群没有改动。",
       incident_recovered: "批准之后事件已经恢复或关闭，指令还没被 Agent 取走，撤掉了，集群没有改动。",
       auto_disabled: "自动执行已经关掉，或白名单不再允许这种改动；指令还没被 Agent 取走，撤掉了，集群没有改动。",
-      recovered_after_taken: "批准后事件已恢复，指令当时已经取走：改动照常执行，恢复不是它的作用。",
+      recovered_after_taken: "批准后事件已恢复，指令当时已经取走：改动照常执行，恢复不一定是它的作用。",
       late_success: "下结论之后才收到执行回执：Agent 回报执行成功。",
       late_failure: "下结论之后才收到执行回执：Agent 回报执行失败，这次改动没有执行。",
       late_rollback_success: "下结论之后才收到改回去的执行回执：Agent 回报执行成功。",

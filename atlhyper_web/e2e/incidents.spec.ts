@@ -98,7 +98,7 @@ test("撤回时指令刚被取走：如实说撤不掉，方案照常", async ({
   consoleErrors.length = 0;
 });
 
-test("取走之后事件才恢复：写明改动照常执行、恢复不是它的作用", async ({ page, app, backend, t }) => {
+test("取走之后事件才恢复：写明改动照常执行、恢复不一定是它的作用", async ({ page, app, backend, t }) => {
   const at = waitingPlan.steps[1].at;
   const step = (code: "" | "recovered_after_taken" | "rollout_done") => ({ at, status: "watching", actor: "atlhyper", commandId: code ? "" : "cmd-81", code, unmet: [] });
   backend.on("GET /api/v2/plans", { plans: [{ ...waitingPlan, status: "watching", withdrawable: false, steps: [...waitingPlan.steps, step(""), step("recovered_after_taken"), step("rollout_done")] }], finishedOmitted: 0, leftover: [] });
