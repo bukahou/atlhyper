@@ -166,6 +166,11 @@ func (d *errorGroupDialect) SelectEpisodeSummaries(clusterID string) (string, []
 		FROM error_group_episodes e WHERE e.cluster_id = ? GROUP BY e.fingerprint`, []any{clusterID}
 }
 
+func (d *errorGroupDialect) SelectIncidentFingerprints(clusterID, incidentID string) (string, []any) {
+	return `SELECT DISTINCT fingerprint FROM error_group_episodes WHERE cluster_id = ? AND incident_id = ? AND incident_id <> '' ORDER BY fingerprint`,
+		[]any{clusterID, incidentID}
+}
+
 func (d *errorGroupDialect) ScanEpisodeSummary(row interface{ Scan(...any) error }) (*database.ErrorEpisodeSummary, error) {
 	s := &database.ErrorEpisodeSummary{}
 	var latest string

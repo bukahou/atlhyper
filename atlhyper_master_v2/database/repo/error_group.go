@@ -190,6 +190,24 @@ func (r *errorGroupRepo) EpisodeSummaries(ctx context.Context, clusterID string)
 	return out, rows.Err()
 }
 
+func (r *errorGroupRepo) IncidentFingerprints(ctx context.Context, clusterID, incidentID string) ([]string, error) {
+	q, args := r.dialect.SelectIncidentFingerprints(clusterID, incidentID)
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var fp string
+		if err := rows.Scan(&fp); err != nil {
+			return nil, err
+		}
+		out = append(out, fp)
+	}
+	return out, rows.Err()
+}
+
 // DeleteBefore 几条删除放在同一个事务里（先删回合再删种类）
 func (r *errorGroupRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
 	tx, err := r.db.BeginTx(ctx, nil)

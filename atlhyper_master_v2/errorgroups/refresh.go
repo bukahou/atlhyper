@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
@@ -270,32 +269,12 @@ func ownerOfService(owners map[string]string, namespace, service, env string) st
 	return best
 }
 
-// incidentFor 主体就是这个服务的进行中事件：同一个命名空间、同名，或按服务名对应规则（serviceresolve.Resolver.ResolveService）
-// 认到同一个工作负载（落点的 K8s 命名空间、类型、名字都相同；主体是它的工作负载，或是名字不同的 K8s Service）；没有快照时只按同名；没有为空串。
-// 主体是带环境的服务实体、而这一种错误的环境不同时不算（同名服务的另一个环境）
+// incidentFor 主体就是这个服务的进行中事件（规则见 serviceEntity.isService）；没有为空串
 func incidentFor(snap *cluster.ClusterSnapshot, active []*aiops.Incident, namespace, service, env string) string {
-	key := ""
-	if snap != nil && namespace != "" {
-		key = serviceresolve.Of(snap).ResolveService(namespace, service).ObjectKey()
-	}
+	workload := workloadOfService(snap, namespace, service)
 	for _, inc := range active {
-		if namespace != "" && inc.SubjectNamespace != namespace {
-			continue
-		}
-		if id, ok := aiops.ParseServiceKey(inc.Subject); ok && id.Env != "" && env != "" && id.Env != env {
-			continue
-		}
-		if inc.SubjectName == service {
-			return inc.ID
-		}
-		if key == "" {
-			continue
-		}
-		subjectKey := subject.ObjectKey(inc.Subject)
-		if _, kind, name := aiops.SplitEntityKey(inc.Subject); subjectKey == "" && kind == "service" {
-			subjectKey = serviceresolve.Of(snap).ResolveService(namespace, name).ObjectKey()
-		}
-		if subjectKey == key {
+		e := &serviceEntity{entityKey: inc.Subject, namespace: inc.SubjectNamespace, name: inc.SubjectName}
+		if e.isService(snap, namespace, service, env, workload) {
 			return inc.ID
 		}
 	}

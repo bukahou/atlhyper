@@ -69,7 +69,7 @@ func TestEvidenceWindows_FollowRound(t *testing.T) {
 	inc, timeline, round := recurredIncident()
 	now := round.Add(time.Hour)
 	from, to := eventWindow(inc, timeline, now)
-	if !from.Equal(round.Add(-eventWindowBefore)) || !to.Equal(now) {
+	if !from.Equal(round.Add(-15*time.Minute)) || !to.Equal(now) {
 		t.Errorf("K8s event 窗口：%v → %v", from, to)
 	}
 	if got := roundStart(inc, timeline); !got.Equal(round) {

@@ -19,11 +19,20 @@ type LaneEvidence struct {
 	Sections []EvidenceSection `json:"sections"`
 	// Why 为什么说是它 / 为什么排除它；没有可说的为 null
 	Why *EvidenceWhy `json:"why"`
-	// TraceFocus 服务一环的链路证据看什么（按事件的来源定）：latency = 这段时间最慢的请求；
-	// error_group = 告警条件盯的那一种错误（样例与次数走势，样例要 traces.read）；不是服务一环为空串
+	// TraceFocus 服务一环的链路证据先看什么：error_group = 挂在这起事件上的那一种错误（告警条件盯的，或这个服务错误率异常时最主要的一种；
+	// 次数走势与样例，样例要 traces.read）；failed_requests = 错误率异常、但没认出是哪一种错误（原因见 ErrorsReason），看失败的请求；
+	// latency = 这段时间最慢的请求；不是服务一环为空串
 	TraceFocus string `json:"traceFocus"`
 	// ErrorGroup TraceFocus = error_group 时那一种错误的指纹；其余为空串
 	ErrorGroup string `json:"errorGroup"`
+	// OtherErrorGroups TraceFocus = error_group 时，这个服务上除它之外还挂着几种错误；没读到、与其余情况为 null
+	OtherErrorGroups *int `json:"otherErrorGroups"`
+	// ErrorsReason TraceFocus = failed_requests 时为什么没认出是哪一种（LaneErrors*）；其余为空串
+	ErrorsReason string `json:"errorsReason"`
+	// SlowRequests 画不画最慢的请求：时延异常的服务，或没有别的可看时。错误率异常、时延没异常时为 false（最慢的多半是成功的请求）
+	SlowRequests bool `json:"slowRequests"`
+	// TracedService 服务一环在链路里的身份（K8s Service 与链路里的服务名不同时按落点认出的那个），错误页与链路页按它打开；不是服务一环为 null
+	TracedService *LaneTracedService `json:"tracedService"`
 	// InvestigationHeld 调查对这一环有结论、但把握低于 InvestigationWhyMinConfidence：「为什么」用规则那句，
 	// 调查的话只在调查卡里看；没有这种情况（没调查、对不上、把握够、没有 ai.analyze）为 null
 	InvestigationHeld *EvidenceHeld `json:"investigationHeld"`
@@ -40,9 +49,25 @@ type EvidenceHeld struct {
 
 // 服务一环的链路证据看什么（LaneEvidence.TraceFocus）
 const (
-	TraceFocusLatency    = "latency"
-	TraceFocusErrorGroup = "error_group"
+	TraceFocusLatency        = "latency"
+	TraceFocusErrorGroup     = "error_group"
+	TraceFocusFailedRequests = "failed_requests"
 )
+
+// 错误率异常、却没认出是哪一种错误的原因（LaneEvidence.ErrorsReason）
+const (
+	LaneErrorsNone            = "none"             // 读到了，这段时间没有挂在这一环上的错误种类
+	LaneErrorsUnavailable     = "unavailable"      // 没读到（查询失败、超时，或种类太多没取全）：不知道，⛔ 不说成没有
+	LaneErrorsBeyondRetention = "beyond_retention" // 事件那一段早于链路的保留期，已经查不到
+)
+
+// LaneTracedService 链路里的一个服务
+type LaneTracedService struct {
+	Service   string `json:"service"`
+	Namespace string `json:"namespace"`
+	// Environment 环境；空串 = 没报环境，null = 认不出（不分环境）
+	Environment *string `json:"environment"`
+}
 
 // EvidenceSection 一节证据：list 用 Items，kv 用 Rows，另一个为空数组
 type EvidenceSection struct {

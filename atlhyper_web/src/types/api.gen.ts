@@ -8589,12 +8589,28 @@ export interface components {
                 minPct: number;
             } | null;
             /**
-             * @description 服务一环的链路证据看什么（按事件的来源定）：latency 这段时间最慢的请求；error_group 告警条件盯的那一种错误（样例与次数走势）；不是服务一环为空串
+             * @description 服务一环的链路证据先看什么：error_group 挂在这起事件上的那一种错误（告警条件盯的，或这个服务错误率异常时最主要的一种；次数走势与样例）； failed_requests 错误率异常、但没认出是哪一种错误（原因见 errorsReason），看失败的请求；latency 这段时间最慢的请求；不是服务一环为空串
              * @enum {string}
              */
-            traceFocus: "" | "latency" | "error_group";
+            traceFocus: "" | "latency" | "error_group" | "failed_requests";
             /** @description traceFocus = error_group 时那一种错误的指纹；其余为空串 */
             errorGroup: string;
+            /** @description traceFocus = error_group 时，这个服务上除它之外还挂着几种错误；没读到、与其余情况为 null */
+            otherErrorGroups: number | null;
+            /**
+             * @description traceFocus = failed_requests 时为什么没认出是哪一种：none 这段时间没有挂在这一环上的错误种类；unavailable 没读到（查询失败、超时，或种类太多没取全）； beyond_retention 早于链路的保留期。其余为空串
+             * @enum {string}
+             */
+            errorsReason: "" | "none" | "unavailable" | "beyond_retention";
+            /** @description 画不画最慢的请求：时延异常的服务，或没有别的可看时；错误率异常而时延没异常时为 false */
+            slowRequests: boolean;
+            /** @description 服务一环在链路里的身份（与 K8s Service 不同名时按落点认出的那个），错误页与链路页按它打开；不是服务一环为 null */
+            tracedService: {
+                service: string;
+                namespace: string;
+                /** @description 空串 = 没报环境；null = 认不出（不分环境） */
+                environment: string | null;
+            } | null;
             laneKey: string;
             sections: components["schemas"]["EvidenceSection"][];
             /** @description 没有可说的为 null */

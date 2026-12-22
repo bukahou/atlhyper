@@ -8,8 +8,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCan } from "@/hooks/useCan";
 import { PodLogsModal } from "@/ui/resources/ops/PodOps";
-import { ErrorGroupEvidence } from "./ErrorGroupEvidence";
-import { ServiceTraceEvidence } from "./ServiceTraceEvidence";
+import { ServiceLaneFocus } from "./ServiceLaneFocus";
 import { Locked, LockedAction } from "@/ui/states/Locked";
 import type { EvidenceRow } from "@/api/aiops";
 import type { Permission } from "@/types/auth";
@@ -120,9 +119,8 @@ export function EvidencePanel({ incidentId, lane, name, kind, namespace, present
                   )}
                 </section>
               ))}
-              {/* 链路证据看什么由后端按事件来源定：条件盯的是一种错误时看那一种错误，其余看最慢的请求 */}
-              {kind === "service" && x.traceFocus === "error_group" && <ErrorGroupEvidence fingerprint={x.errorGroup} from={window.from} to={window.to} />}
-              {kind === "service" && x.traceFocus !== "error_group" && <ServiceTraceEvidence service={name} from={window.from} to={window.to} />}
+              {/* 链路证据看什么由后端定：挂在这起事件上的那种错误、没认出来时失败的请求、时延异常时最慢的请求 */}
+              {kind === "service" && <ServiceLaneFocus evidence={x} name={name} namespace={namespace} window={window} />}
               {kind === "pod" && namespace && present && (
                 // 容器日志要 pod.logs.read，经已有的带审计的日志接口按需取（不随证据一起取、不落库）
                 <section>

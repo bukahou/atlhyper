@@ -23,7 +23,7 @@ import (
 
 // 服务慢而 CPU 不高 → 建议抓一次协程剖析（只由规则提，2 档以上；方案由 PlanService.ProposeProfile 建）。
 // 时间多半花在等待上（锁、连接池、下游），协程剖析能看到停在哪。门槛：
-//   - 事件里有这个服务的延迟类信号（latencySignals，与成功条件共用）；
+//   - 事件里有这个服务的延迟类信号（aiops.IsLatencySignal，与成功条件共用）；
 //   - 事件的源头就是它自己（服务、它的工作负载或 Pod；源头是下游时抓它只会看到都在等下游）；
 //   - 它每个 Pod 的 CPU 都不到上限的 profileCPUMaxPct（没写上限的按申请算，两样都没写、或没有用量的不判）；
 //   - 它有带剖析端口、在运行的 Pod（与服务详情剖析页签同一个判断）。
@@ -232,7 +232,7 @@ func slowServices(signals []*database.AIOpsIncidentSignal) []serviceRef {
 	var out []serviceRef
 	seen := map[string]bool{}
 	for _, sig := range signals {
-		if sig == nil || !slices.Contains(latencySignals, sig.Metric) {
+		if sig == nil || !aiops.IsLatencySignal(sig.Metric) {
 			continue
 		}
 		ns, typ, name := aiops.SplitEntityKey(sig.EntityKey)

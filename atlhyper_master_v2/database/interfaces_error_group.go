@@ -88,6 +88,8 @@ type ErrorGroupRepository interface {
 	ListEpisodes(ctx context.Context, clusterID, fingerprint string, limit int) ([]*ErrorGroupEpisode, error)
 	// EpisodeSummaries 一个集群里每一种错误的回合概况
 	EpisodeSummaries(ctx context.Context, clusterID string) ([]*ErrorEpisodeSummary, error)
+	// IncidentFingerprints 有哪几种错误的某一回（含已经结束的）记着这起事件的编号
+	IncidentFingerprints(ctx context.Context, clusterID, incidentID string) ([]string, error)
 
 	// DeleteBefore 删除最近一次早于 before 的种类（连同各回）与结束早于 before 的回合，返回删除的行数
 	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
@@ -113,6 +115,7 @@ type ErrorGroupDialect interface {
 	SelectEpisodes(clusterID, fingerprint string, limit int) (string, []any)
 	ScanEpisode(row interface{ Scan(...any) error }) (*ErrorGroupEpisode, error)
 	SelectEpisodeSummaries(clusterID string) (string, []any)
+	SelectIncidentFingerprints(clusterID, incidentID string) (string, []any)
 	ScanEpisodeSummary(row interface{ Scan(...any) error }) (*ErrorEpisodeSummary, error)
 
 	// DeleteBefore 依次执行的几条删除，每条只有一个参数：截止时刻
