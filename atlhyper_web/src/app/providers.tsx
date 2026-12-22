@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
+import { useFullTextOnHover } from "@/ui/hooks/useFullTextOnHover";
 import { useSessionExpiry } from "@/hooks/useSessionExpiry";
 import { paths } from "@/ui/paths";
 import { I18nProvider, useI18n } from "@/i18n/context";
@@ -50,6 +51,7 @@ function ThemedToaster() {
 
 export function NextProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(createQueryClient);
+  useFullTextOnHover();
   return (
     <QueryClientProvider client={queryClient}>
       <SessionBootstrap />

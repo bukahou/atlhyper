@@ -40,7 +40,7 @@ export default function SloPage() {
   const window = query.data?.window ?? "";
   const note = query.data?.windowNote ? s.windowNote[query.data.windowNote] : "";
   const windowName = s.windows[window] ?? window;
-  const insight = useQuery(sloInsightQuery(clusterId, window));
+  const insight = useQuery(sloInsightQuery(clusterId));
   const domains = query.data?.domains ?? [];
   // 没点名时默认选预算最紧的（后端在有数据的入口里挑）
   const selected = selectedDomain(domains, host, query.data?.summary.tightestBudget?.host);

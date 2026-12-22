@@ -1,0 +1,56 @@
+/** 日志与链路 */
+import type { Handlers, Schemas } from "../support/routes";
+import { Failure } from "../support/routes";
+import { ago, HOUR, lastDay, lastHour, MINUTE, NOW, wave } from "./time";
+
+export const TRACE_ID = "0af7651916cd43dd8448eb211c80319c";
+
+const points = wave(30, 18660, 900).map((v, i) => ({ timestamp: ago((29 - i) * 2 * MINUTE), error: i > 10 ? 60 : 3, warn: 40, info: Math.round(v), other: 0 }));
+const total = 561157;
+
+const log = (level: Schemas["LogLevel"], serviceName: string, body: string, secondsAgo: number): Schemas["LogEntry"] => ({
+  timestamp: ago(secondsAgo), traceId: level === "error" ? TRACE_ID : "", spanId: level === "error" ? "b7ad6b7169203331" : "", severity: level.toUpperCase(), severityNum: { error: 17, warn: 13, info: 9, other: 0 }[level], level, serviceName, body, scopeName: "app",
+  attributes: { "http.request.method": "POST", "http.route": "/api/v1/orders/{orderId}/payments" }, resource: { "service.name": serviceName, "k8s.pod.name": `${serviceName}-7d9f8b6c5-x2k4j`, "k8s.namespace.name": "shop" },
+});
+
+export const logs = [
+  log("error", "checkout", "payment failed: context deadline exceeded while reading order history", 8),
+  log("warn", "recommendation-engine-worker", "model cache is 91% full, evicting the least recently used entries before the next refresh of the ranking features", 14),
+  log("info", "web", "GET /products/42 200 38ms", 20),
+  log("info", "catalog", '{"msg":"cache refreshed","entries":1204,"took_ms":18}', 31),
+];
+
+const facet = (value: string, count: number) => ({ value, count });
+
+const span = (spanId: string, parentSpanId: string, serviceName: string, operation: string, offsetMs: number, durationMs: number, depth: number, over: Partial<Schemas["APMSpan"]> = {}): Schemas["APMSpan"] => ({
+  timestamp: ago(8), traceId: TRACE_ID, spanId, parentSpanId, spanName: operation, operation, spanKind: "SPAN_KIND_SERVER", serviceName, duration: durationMs * 1e6, durationMs, statusCode: "STATUS_CODE_UNSET", statusMessage: "", resource: { serviceVersion: "3.5.6-abc1234", podName: `${serviceName}-7d9f8b6c5-x2k4j`, nodeName: "node-2", namespaceName: "shop" }, events: [], depth, offsetMs, ...over,
+});
+
+const trace: Schemas["APMTraceDetailView"] = {
+  traceId: TRACE_ID, durationMs: 1312, serviceCount: 4, spanCount: 6, hasError: true, focusSpanId: "s5",
+  spans: [
+    span("s1", "", "web", "POST /checkout", 0, 1312, 0, { http: { method: "POST", route: "/checkout", statusCode: 500 } }),
+    span("s2", "s1", "cart", "GET /api/v1/carts/{cartId}", 12, 46, 1),
+    span("s3", "s1", "checkout", "POST /api/v1/orders/{orderId}/payments", 64, 1230, 1, { http: { method: "POST", route: "/api/v1/orders/{orderId}/payments", statusCode: 500 } }),
+    span("s4", "s3", "checkout", "authorize payment", 70, 1220, 2, { spanKind: "SPAN_KIND_INTERNAL" }),
+    span("s5", "s4", "checkout", "SELECT orders", 78, 1001, 3, { spanKind: "SPAN_KIND_CLIENT", statusCode: "STATUS_CODE_ERROR", statusMessage: "context deadline exceeded", db: { system: "postgresql", name: "orders", operation: "SELECT", table: "orders", statement: "SELECT id, total, currency, created_at, updated_at FROM orders WHERE customer_id = $1 ORDER BY created_at DESC" }, error: { type: "context.DeadlineExceeded", message: "context deadline exceeded while reading order history", source: "span_event", stacktrace: "github.com/example-org/checkout/internal/orders.(*Repository).ListOrderHistory\n\t/src/internal/orders/history.go:44" }, events: [{ timestamp: ago(7), name: "exception", attributes: { "exception.type": "context.DeadlineExceeded" } }] }),
+    span("s6", "s3", "catalog", "GET /api/v1/catalog/items/{itemId}", 1120, 88, 2),
+  ],
+};
+
+const summaryOf = (i: number): Schemas["APMTraceSummary"] => ({
+  traceId: i === 0 ? TRACE_ID : `0af7651916cd43dd8448eb211c8032${String(i).padStart(2, "0")}`, rootService: "web", rootOperation: i % 3 === 0 ? "POST /checkout" : "GET /products/{productId}/recommendations", services: ["web", "checkout", "cart"], durationMs: 1312 - i * 61, spanCount: 6 + i, serviceCount: 3, hasError: i % 4 === 0, ...(i % 4 === 0 ? { errorType: "context.DeadlineExceeded", errorMessage: "context deadline exceeded while reading order history" } : {}), timestamp: ago(i * 97 + 8),
+});
+
+export const telemetryData = {
+  "GET /api/v2/observe/logs/summary": { message: "ok", data: { window: lastDay, totalEntries: total, severityCounts: { ERROR: 1290, WARN: 1200, INFO: 558667 }, topServices: [{ service: "web", count: 301220 }, { service: "checkout", count: 141003 }], latestAt: ago(8), serviceErrors: [{ namespace: "shop", service: "checkout", environment: "prod", count: 1102 }], byNamespace: [{ namespace: "shop", count: total }] } },
+  "GET /api/v2/observe/logs/histogram": {
+    message: "ok",
+    data: { window: lastHour, environments: [{ environment: "prod", count: total }], services: [{ service: "web", environment: "prod", count: 301220, distinguishBy: "" }, { service: "checkout", environment: "prod", count: 141003, distinguishBy: "" }, { service: "recommendation-engine-worker", environment: "prod", count: 88034, distinguishBy: "" }], namespaces: [{ namespace: "shop", count: total }], buckets: [], intervalMs: 120000, points, total, levels: { error: 1290, warn: 1200, info: 558667, other: 0 } },
+  },
+  "POST /api/v2/observe/logs/query": { message: "ok", data: { logs, total, facets: { services: [facet("web", 301220), facet("checkout", 141003)], severities: [facet("INFO", 558667), facet("ERROR", 1290)], scopes: [facet("app", total)] }, window: { from: ago(HOUR), to: NOW }, nextOffset: 50, maxRows: 10000 } },
+  "GET /api/v2/observe/traces/overview": { service: "checkout", namespace: "shop", environment: "prod", requests: 45210, errorPct: 2.3, p95Ms: 1240, slowest: { name: "orders-db", type: "database", sharePct: 71 }, services: ["checkout", "web", "catalog", "cart", "recommendation-engine-worker"], environments: [{ name: "prod", count: 45210 }] },
+  "GET /api/v2/observe/traces": { message: "ok", data: { traces: Array.from({ length: 12 }, (_, i) => summaryOf(i)), total: 45210 } },
+  "GET /api/v2/observe/traces/correlations": { message: "ok", data: { mode: "latency", foregroundCount: 620, backgroundCount: 11800, lowSample: false, thresholdMs: 1000, items: [{ field: "k8s.pod.name", value: "checkout-7d9f8b6c5-x2k4j", fgCount: 570, bgCount: 3900, fgRatio: 0.92, bgRatio: 0.33, lift: 2.8, score: 0.71, impact: "high" }, { field: "service.version", value: "3.5.6-abc1234", fgCount: 612, bgCount: 6100, fgRatio: 0.98, bgRatio: 0.52, lift: 1.9, score: 0.42, impact: "medium" }] } },
+  "GET /api/v2/observe/traces/{id}": ({ params }) => (params.id === TRACE_ID ? { message: "ok", data: trace } : new Failure(404, { error: "not found", code: "not_found" })),
+} satisfies Handlers;

@@ -8,7 +8,7 @@
   --fg:#EDEEF0; --fg2:#A7ADB5; --fg3:#7C838D; --fg4:#4D535B;
   --accent:#7FA2FF; --accent2:#A88BFA;
   --series:#4F8FF7; --s2:#D95926; --s3:#199E70;
-  --crit:#E5484D; --warn:#F5A524; --ok:#30A46C;
+  --crit:#E5484D; --warn:#F5A524; --ok:#30A46C; --crit-ink:#FF9A9D;
   --crit-bg:rgba(229,72,77,.14); --warn-bg:rgba(245,165,36,.13); --ok-bg:rgba(48,164,108,.14); --acc-bg:rgba(127,162,255,.12);
   --f-cjk:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC";
   --f-ui:var(--font-geist-sans),var(--f-cjk),system-ui,sans-serif;
@@ -294,7 +294,7 @@ a.tr:hover{background:var(--raised)}
   --fg:#12151A; --fg2:#4A515B; --fg3:#6F7682; --fg4:#B3B9C2;
   --accent:#2B5BD9; --accent2:#7650E0;
   --series:#2A78D6; --s2:#D95926; --s3:#12855C;
-  --crit:#D03B3B; --warn:#B87400; --ok:#1C8A55;
+  --crit:#D03B3B; --warn:#B87400; --ok:#1C8A55; --crit-ink:#A92A2E;
   --crit-bg:rgba(208,59,59,.10); --warn-bg:rgba(184,116,0,.12); --ok-bg:rgba(28,138,85,.11); --acc-bg:rgba(43,91,217,.09)}
 
 /* ---------- 弹窗、下拉、提示条 ---------- */

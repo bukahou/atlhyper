@@ -5,7 +5,7 @@
  * sticky：只能用底部按钮关（一关就再也看不到的内容，比如只显示一次的令牌）。
  * 写操作的弹窗都要写明「会发生什么」和「会记进审计」（规范页「每一页的骨架」）。
  */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useI18n } from "@/i18n/context";
 import { Icon } from "@/ui/primitives/icons";
 import { useEscapeLayer } from "./useEscapeLayer";
@@ -13,6 +13,7 @@ import { useEscapeLayer } from "./useEscapeLayer";
 export function Modal({ title, onClose, children, footer, wide, sticky }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; sticky?: boolean }) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   useEscapeLayer(sticky ? undefined : onClose);
   // 打开时把焦点放进弹窗（只放一次：父组件重新渲染不会把焦点抢回第一个输入框）
   useEffect(() => {
@@ -21,9 +22,9 @@ export function Modal({ title, onClose, children, footer, wide, sticky }: { titl
   return (
     <>
       <div className="scrim" onClick={sticky ? undefined : onClose} />
-      <div className="modal" role="dialog" aria-modal="true" ref={box} style={wide ? { width: "min(640px, calc(100vw - 32px))" } : undefined}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box} style={wide ? { width: "min(640px, calc(100vw - 32px))" } : undefined}>
         <header>
-          <h2>{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           {!sticky && (
             <button className="icbtn" type="button" aria-label={t.ui.common.close} title={t.ui.common.close} onClick={onClose}>
               <Icon name="x" />

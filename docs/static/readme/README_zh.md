@@ -282,6 +282,15 @@ export AGENT_KUBECONFIG=$HOME/.kube/config  # 在集群内运行时省略
 go run ./cmd/atlhyper_agent_v2
 ```
 
+### 网页测试
+
+```bash
+cd atlhyper_web
+npm test                                       # 单元测试
+npm run test:e2e:browser                       # 只需一次：下载无界面的浏览器
+npm run test:e2e                               # 先构建，再连假后端把每一页打开检查一遍
+```
+
 ### 容器镜像
 
 Dockerfile 在 `deploy/docker/`，在仓库根目录构建：

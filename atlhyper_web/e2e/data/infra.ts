@@ -1,0 +1,125 @@
+/** 基础设施：节点、容量、K8s 资源 */
+import type { Handlers, Schemas } from "../support/routes";
+import { Failure } from "../support/routes";
+import { image } from "./changes";
+import { event } from "./services";
+import { ago, DAY, HOUR, MINUTE, NOW, wave } from "./time";
+
+const GIB = 1024 ** 3;
+const collection: Schemas["K8sListCollection"] = { state: "collected", lastSuccessAt: ago(10), reason: null };
+const levels: Schemas["NodeLevels"] = {
+  conntrack: "good", cpu: "good", cpuLoad: "good", disks: [{ inode: "good", ioUtil: "good", usage: "good" }], entropy: "good", fileFd: "good", iowait: "good", memory: "good", oomKill: "good", procsBlocked: "good",
+  psi: { cpuSome: "good", ioFull: "good", ioSome: "good", memFull: "good", memSome: "good" }, swap: "good", timeSync: "good", vmstat: { majorFaults: "good", swapIn: "good", swapOut: "good" },
+};
+
+const node = (nodeName: string, cpuPct: number, memPct: number, status: Schemas["ViewStatus"], role = ""): Schemas["NodeMetricsView"] => ({
+  conntrackUsagePct: 3.1, cpuLoadPerCore: 0.4, fileFdUsagePct: 0.2, kernel: "6.8.0-45-generic", levels: memPct > 85 ? { ...levels, memory: "warn" } : levels, nodeIP: "192.0.2.10", nodeName, primaryDiskIndex: 0, timestamp: ago(10), uptime: 40 * DAY, role, pods: 14, finishedPods: 1, status,
+  cpu: { cores: 8, iowaitPct: 0.6, load1: 3.2, load5: 2.9, load15: 2.4, systemPct: 6, usagePct: cpuPct, userPct: cpuPct - 6 },
+  disks: [{ availBytes: 210 * GIB, awaitReadMs: 0.4, awaitWriteMs: 1.1, device: "nvme0n1p2", fsType: "ext4", inodeUsagePct: 4, ioUtilPct: 12, mountPoint: "/", queueDepth: 0.2, readBytesPerSec: 120000, readIOPS: 12, readOnly: false, totalBytes: 460 * GIB, usagePct: 54.3, writeBytesPerSec: 3400000, writeIOPS: 88 }],
+  hardware: { cooling: [], fans: [{ chip: "nct6775", rpm: 1180, sensor: "fan1" }], undervoltAlarm: null },
+  memory: { availableBytes: 4 * GIB, buffersBytes: GIB, cachedBytes: 6 * GIB, freeBytes: 2 * GIB, oomKillTotal: 2, swapFreeBytes: 0, swapTotalBytes: 0, swapUsagePct: 0, totalBytes: 32 * GIB, usagePct: memPct },
+  networks: [{ interface: "eth0", mtu: 1500, rxBytesPerSec: 2200000, rxDropPerSec: 0, rxErrPerSec: 0, rxPktPerSec: 2100, speedBps: 1e9, txBytesPerSec: 4100000, txDropPerSec: 0, txErrPerSec: 0, txPktPerSec: 3000, up: true }],
+  psi: { cpuSomePct: 1.2, ioFullPct: 0.1, ioSomePct: 0.4, memFullPct: 0, memSomePct: 0.2 }, softnet: { droppedPerSec: 0, squeezedPerSec: 0 },
+  system: { arpEntries: 40, conntrackEntries: 8100, conntrackLimit: 262144, entropyBits: 256, filefdAllocated: 9000, filefdMax: 9000000, procsBlocked: 0, procsRunning: 3, timeOffsetMs: 0.3, timeSynced: true },
+  tcp: { alloc: 900, currEstab: 410, inUse: 500, socketsUsed: 1200, timeWait: 90 }, temperature: { cpuCritC: 100, cpuMaxC: 90, cpuTempC: 58, sensors: [{ chip: "coretemp", chipName: "coretemp", critC: 100, currentC: 58, maxC: 90, sensor: "Package id 0" }] },
+  vmstat: { pgFaultPerSec: 1200, pgMajFaultPerSec: 0.2, pswpInPerSec: 0, pswpOutPerSec: 0 }, series: { cpu: wave(30, cpuPct, 4), memory: wave(30, memPct, 1.5) },
+});
+
+export const nodes = [
+  node("node-1", 34.2, 61.8, { tone: "ok", code: "ok" }, "control-plane"),
+  node("node-2", 48.9, 87.4, { tone: "warn", code: "memory_tight" }),
+  node("node-3", 21.5, 44.1, { tone: "ok", code: "ok" }),
+];
+
+const good = (value: number): Schemas["HardwareUsageCell"] => ({ status: "good", value });
+const temp = (value: number, status: "good" | "warn" = "good"): Schemas["HardwareTempCell"] => ({ crit: 100, max: 90, status, value });
+
+const podRow = (name: string, namespace: string, cpu: string, cpuPct: number | null, memory: string, memoryPct: number | null, restarts = 0): Schemas["NodePodRow"] => ({
+  name, namespace, phase: "Running", statusLevel: restarts > 3 ? "warning" : "success", restarts, cpu: { text: cpu, limitPct: cpuPct }, memory: { text: memory, limitPct: memoryPct },
+});
+
+const pod = (name: string, namespace: string, deployment: string, over: Partial<Schemas["K8sPodItem"]> = {}): Schemas["K8sPodItem"] => ({
+  name, namespace, deployment, ready: "1/1", phase: "Running", statusLevel: "success", restarts: 0, cpuText: "120m", memoryText: "212.35 MiB", startTime: ago(3 * DAY), node: "node-2", age: "3d", usage: { cpuLimitPct: 12.4, memoryLimitPct: 41.3 }, ...over,
+});
+
+export const PROBLEM_POD = "checkout-7d9f8b6c5-x2k4j";
+
+const deployment = (name: string, namespace: string, ready: string, status: Schemas["ViewStatus"]): Schemas["K8sDeploymentItem"] => ({ name, namespace, image: image(name, "3.5.6-abc1234"), replicas: ready, labelCount: 4, annoCount: 2, createdAt: ago(60 * DAY), readyText: ready, updatedAt: ago(52 * MINUTE), status });
+
+const curve = (base: number, swing: number) => wave(60, base, swing).map((value, i) => ({ timestamp: ago((59 - i) * MINUTE), value }));
+
+const forecast = (key: string, kind: Schemas["CapacityForecast"]["kind"], namespace: string, name: string, nowPct: number, days: number | null, tone: "" | "warn"): Schemas["CapacityForecast"] => ({
+  key, kind, subject: { namespace, name }, mount: kind === "node_disk" ? "/" : "", capacityBytes: 20 * GIB, usedBytes: Math.round((20 * GIB * nowPct) / 100), nowPct, fullPct: 100, nowSource: "live", weeklyGrowthPct: days === null ? 0 : 9.4, days: 30,
+  eta: days === null ? { state: "never", days: null, earliest: "", latest: "" } : { state: "days", days, earliest: ago(-(days - 3) * DAY).slice(0, 10), latest: ago(-(days + 5) * DAY).slice(0, 10) }, tone, jumps: [],
+});
+
+const forecasts = [forecast("volume:data/orders-db-data", "volume", "data", "orders-db-data", 81.5, 12, "warn"), forecast("node_disk:node-1", "node_disk", "", "node-1", 54.3, null, ""), forecast("node_memory:node-2", "node_memory", "", "node-2", 87.4, null, "")];
+
+const params: Schemas["CapacityParams"] = { historyDays: 30, minDays: 7, horizonDays: 90, warnDays: 14, critDays: 7, alertPct: 80, diskFullPct: 85, usageWindowDays: 7, minUsageHours: 24, overRatio: 2, tightRatio: 0.9, suggestFactor: 1.2, limitFactor: 1.5, memStepBytes: 67108864, cpuStepCores: 0.05, jumpMinPct: 5, jumpFactor: 3 };
+
+const day = (offset: number) => ago(-offset * DAY).slice(0, 10);
+
+const counts: Schemas["ResourceCounts"]["sections"] = [
+  { key: "workloads", kinds: [{ kind: "deployment", group: "workloads", count: 9, abnormal: 1, collection }, { kind: "statefulset", group: "workloads", count: 2, abnormal: 0, collection }, { kind: "cronjob", group: "workloads", count: 1, abnormal: 0, collection }] },
+  { key: "instances", kinds: [{ kind: "pod", group: "pods", count: 42, abnormal: 1, collection }] },
+  { key: "network", kinds: [{ kind: "service", group: "network", count: 12, abnormal: 0, collection }, { kind: "ingress", group: "network", count: 2, abnormal: 0, collection }] },
+  { key: "storage", kinds: [{ kind: "persistentvolumeclaim", group: "storage", count: 3, abnormal: 0, collection }] },
+  { key: "config", kinds: [{ kind: "configmap", group: "config", count: 18, abnormal: null, collection }, { kind: "namespace", group: "config", count: 5, abnormal: null, collection }] },
+  { key: "records", kinds: [{ kind: "event", group: "events", count: 2, abnormal: null, collection }] },
+];
+
+const list = <T,>(data: T[]) => ({ message: "ok", data, total: data.length, collection });
+
+const k8sEvents = [event("BackOff", "Pod", "shop", PROBLEM_POD, "warning", "Back-off restarting failed container checkout in pod checkout-7d9f8b6c5-x2k4j", 12), event("Pulled", "Pod", "shop", "catalog-5c8d7f9b4-q7m2n", "info", "Container image already present on machine", 25)];
+
+const services: Schemas["K8sNamespaceItem"][] = ["batch", "data", "edge", "kube-system", "shop"].map((name) => ({ name, status: "Active", statusLevel: "success", podCount: 8, labelCount: 1, annotationCount: 0, createdAt: ago(200 * DAY) }));
+
+export const infraData = {
+  "GET /api/v2/observe/metrics/nodes": { message: "ok", data: nodes, window: { minutes: 60, from: ago(HOUR), to: NOW } },
+  "GET /api/v2/observe/metrics/nodes/{name}": ({ params: p }) => {
+    const found = nodes.find((n) => n.nodeName === p.name);
+    if (!found) return new Failure(404, { error: "not found", code: "not_found" });
+    return { message: "ok", data: { node: found, system: { cpuCores: 8, arch: "amd64", memoryBytes: 32 * GIB, os: "Ubuntu 24.04.1 LTS", kernel: "6.8.0-45-generic", kubelet: "v1.33.2", uptimeSeconds: 40 * DAY, schedulable: true }, baselines: [{ chart: "cpu", metric: "node.cpu", learning: false, samples: 400, learnAfter: 100 }] } };
+  },
+  "GET /api/v2/observe/metrics/summary": {
+    message: "ok",
+    data: { totalNodes: 3, onlineNodes: 3, avgCpuPct: 34.9, avgMemPct: 64.4, maxCpuPct: 48.9, maxMemPct: 87.4, maxCpuTemp: 58, diskPct: 54.3, capacity: { cpuCores: 24, memoryBytes: 96 * GIB, diskBytes: 1380 * GIB }, requested: { cpuPct: 41.2, memoryPct: 58.7 }, pods: { running: 41, total: 42, finished: 1, notRunning: 1, capacity: 330, perNodeMax: 110 }, namespaces: [{ name: "shop", pods: 18, cpuPct: 21.4, memoryPct: 30.2 }, { name: "data", pods: 4, cpuPct: 9.1, memoryPct: 22.8 }, { name: "kube-system", pods: 12, cpuPct: 3.2, memoryPct: 6.4 }] },
+  },
+  "GET /api/v2/observe/metrics/hardware": {
+    message: "ok",
+    data: {
+      checks: 21, summary: { maxDiskAwait: { device: "nvme0n1", nodeName: "node-1", status: "good", valueMs: 1.1 }, maxDiskTemp: null, maxTemp: { nodeName: "node-2", sensor: "coretemp", status: "warn", value: 84 }, throttledNodes: 0, undervoltNodes: 0, warningNodes: 1 },
+      issues: [{ nodeName: "node-2", part: "cpu_temp", status: "warn", value: 84, unit: "celsius", device: "" }],
+      rows: nodes.map((n) => ({ cpuFreq: null, cpuTemp: temp(n.nodeName === "node-2" ? 84 : 58, n.nodeName === "node-2" ? "warn" : "good"), cpuUsage: good(n.cpu.usagePct), diskAwait: { device: "nvme0n1", status: "good", valueMs: 1.1 }, diskTemp: temp(41), diskUsage: good(54.3), fan: { maxState: 0, rpm: 1180, state: 0, status: "good" }, memUsage: good(n.memory.usagePct), nodeName: n.nodeName, otherTemp: null, overall: "good", profile: "desk", profileLabel: "desk", sensors: [], undervolt: null })),
+    },
+  },
+  "GET /api/v2/node-metrics/{name}/history": ({ params: p }) => ({ nodeName: p.name, start: ago(HOUR), end: NOW, data: { cpu: curve(48, 6), memory: curve(86, 2), disk: curve(54, 0.2), temp: curve(58, 4), memPressure: curve(0.4, 0.3), diskIO: curve(3500000, 900000), network: curve(6300000, 1200000) } }),
+  "GET /api/v2/pods/on-node": {
+    message: "ok", collection,
+    data: { sort: "memory", pods: [podRow("orders-db-0", "data", "412m", 41.2, "1.8 GiB", 92.4), podRow(PROBLEM_POD, "shop", "95m", 9.5, "366.42 MiB", 71.4, 4), podRow("recommendation-engine-worker-66f7d9c8d4-4zv8k", "shop", "1.2", 100, "3.4 GiB", 100), podRow("kube-proxy-8xk2p", "kube-system", "4m", null, "38.1 MiB", null)], finished: [{ ...podRow("nightly-report-29500000-w4c7z", "batch", "", null, "", null), phase: "Succeeded" }] },
+  },
+  "GET /api/v2/resources/counts": { sections: counts, groups: (["workloads", "pods", "network", "storage", "config", "events"] as const).map((key) => { const kinds = counts.flatMap((s) => s.kinds).filter((k) => k.group === key); return { key, count: kinds.reduce((n, k) => n + k.count, 0), first: kinds[0].kind, incomplete: [] }; }) },
+  "GET /api/v2/namespaces": { ...list(services), countCollection: { pods: collection } },
+  "GET /api/v2/pods": list([pod(PROBLEM_POD, "shop", "checkout", { restarts: 4, statusLevel: "error", statusReason: "CrashLoopBackOff", ready: "0/1", usage: { cpuLimitPct: 9.5, memoryLimitPct: 100 } }), pod("catalog-5c8d7f9b4-q7m2n", "shop", "catalog"), pod("recommendation-engine-worker-66f7d9c8d4-4zv8k", "shop", "recommendation-engine-worker", { memoryText: "3.4 GiB", usage: { cpuLimitPct: 100, memoryLimitPct: 100 } }), pod("orders-db-0", "data", "orders-db", { memoryText: "1.8 GiB", usage: { cpuLimitPct: null, memoryLimitPct: 92.4 } })]),
+  "GET /api/v2/pods/detail": ({ query }) => ({
+    message: "ok", collection,
+    data: {
+      name: query.get("name") ?? "", namespace: query.get("namespace") ?? "", node: "node-2", podIP: "198.51.100.23", hostIP: "192.0.2.10", qosClass: "Burstable", phase: "Running", statusLevel: "error", statusReason: "CrashLoopBackOff", restarts: 4, createdAt: ago(52 * MINUTE), owner: { kind: "Deployment", namespace: "shop", name: "checkout" }, usage: { cpuLimitPct: 9.5, memoryLimitPct: 100 },
+      containers: [{ name: "checkout", image: image("checkout", "3.5.6-abc1234"), requests: { cpuCores: 0.25, memoryBytes: 268435456 }, limits: { cpuCores: 1, memoryBytes: 536870912 }, ports: [{ name: "http", port: 8080, protocol: "TCP" }], readiness: { type: "http", path: "/healthz", port: 8080, command: "", periodSeconds: 10, failureThreshold: 3 }, liveness: null, state: "waiting", stateReason: "CrashLoopBackOff", ready: false, restarts: 4, lastTermination: { reason: "OOMKilled", at: ago(12 * MINUTE) }, envs: [{ name: "LOG_LEVEL", value: "info" }] }],
+    },
+  }),
+  "GET /api/v2/deployments": list([deployment("checkout", "shop", "2/3", { tone: "warn", code: "degraded" }), deployment("web", "shop", "4/4", { tone: "ok", code: "ok" }), deployment("recommendation-engine-worker", "shop", "1/1", { tone: "ok", code: "ok" })]),
+  "GET /api/v2/events": { collection, cards: { categoriesCount: 1, critical: 0, error: 0, info: 1, kindsCount: 1, totalAlerts: 1, totalEvents: 2, warning: 1 }, events: k8sEvents, source: "realtime", total: 2 },
+  "GET /api/v2/events/by-resource": { collection, cards: { categoriesCount: 1, critical: 0, error: 0, info: 0, kindsCount: 1, totalAlerts: 1, totalEvents: 1, warning: 1 }, events: [k8sEvents[0]], source: "realtime", total: 1 },
+  "GET /api/v2/capacity/forecasts": { items: forecasts, summary: { first: { key: forecasts[0].key, days: 12 }, requestedPct: 58.7, requestedBytes: 56 * GIB, allocatableBytes: 96 * GIB, overRequested: { bytes: 6 * GIB, services: 3 }, underRequested: { count: 2, items: [{ kind: "StatefulSet", namespace: "data", name: "orders-db", label: "orders-db" }, { kind: "Deployment", namespace: "shop", name: "checkout", label: "checkout" }] }, compared: 9 }, computedAt: ago(20 * MINUTE), dataDays: 30, params },
+  "GET /api/v2/capacity/forecasts/{key}": ({ params: p }) => ({
+    item: forecasts.find((f) => f.key === p.key) ?? forecasts[0], history: Array.from({ length: 30 }, (_, i) => ({ day: day(i - 29), value: 41 + i * 1.4 })), projection: Array.from({ length: 14 }, (_, i) => ({ day: day(i + 1), value: 82 + i * 1.4, low: 81 + i, high: 83 + i * 1.8 })), fullAt: day(12), alertLine: 80, computedAt: ago(20 * MINUTE),
+  }),
+  "GET /api/v2/capacity/rightsizing": {
+    computedAt: ago(20 * MINUTE), params, plans: [], rest: { fine: 6, noData: 1 }, suggestionsUnavailable: null,
+    items: [
+      { workload: { kind: "StatefulSet", namespace: "data", name: "orders-db" }, pods: 1, containers: [{ name: "postgres", cpu: { request: 0.5, limit: 1, p95: 0.41, max: 0.6, verdict: "fine" }, memory: { request: 1.5 * GIB, limit: 2 * GIB, p95: 1.8 * GIB, max: 1.9 * GIB, verdict: "tight" } }], suggestion: { code: "raise_limit", container: "postgres", resource: "memory", from: 2 * GIB, to: 3 * GIB, savings: 0 }, verdict: "tight", planable: true, planOpen: false, dataHours: 168, lowerHeld: null },
+      { workload: { kind: "Deployment", namespace: "shop", name: "recommendation-engine-worker" }, pods: 1, containers: [{ name: "worker", cpu: { request: 2, limit: 4, p95: 0.3, max: 0.8, verdict: "over" }, memory: { request: 8 * GIB, limit: 8 * GIB, p95: 2.1 * GIB, max: 2.6 * GIB, verdict: "over" } }], suggestion: { code: "lower_request", container: "worker", resource: "memory", from: 8 * GIB, to: 3 * GIB, savings: 5 * GIB }, verdict: "over", planable: true, planOpen: false, dataHours: 168, lowerHeld: null },
+    ],
+  },
+} satisfies Handlers;

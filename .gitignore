@@ -42,6 +42,8 @@ atlhyper_web/next-env.d.ts
 
 # Testing
 atlhyper_web/coverage/
+atlhyper_web/e2e-results/
+atlhyper_web/e2e-report/
 
 # ===== 通用 =====
 # Binary output

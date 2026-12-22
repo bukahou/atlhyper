@@ -1,0 +1,36 @@
+/**
+ * 假后端每个接口该回什么的类型，由规格生成的 api.gen.ts 推出来：规格改了，假数据先在 tsc 里报错。
+ */
+import type { components, paths } from "@/types/api.gen";
+
+export type Schemas = components["schemas"];
+
+type Method = "get" | "post" | "put" | "delete";
+type JsonBody<R> = R extends { content: { "application/json": infer B } } ? B : undefined;
+type Success<O> = O extends { responses: infer R } ? { [C in keyof R]: C extends 200 | 201 | 202 | 204 ? JsonBody<R[C]> : never }[keyof R] : never;
+type RequestBody<O> = O extends { requestBody: { content: { "application/json": infer B } } } ? B : undefined;
+type OperationAt<P extends keyof paths, M extends Method> = paths[P][M];
+
+/** "GET /api/v2/errors/{fingerprint}" 这样的写法；只列规格里有的 */
+export type RouteKey = { [P in keyof paths & string]: { [M in Method]: OperationAt<P, M> extends { responses: unknown } ? `${Uppercase<M>} ${P}` : never }[Method] }[keyof paths & string];
+
+type Split<K extends RouteKey> = K extends `${infer U} ${infer P extends keyof paths & string}` ? OperationAt<P, Lowercase<U> & Method> : never;
+export type ReplyOf<K extends RouteKey> = Success<Split<K>>;
+export type BodyOf<K extends RouteKey> = RequestBody<Split<K>>;
+
+export interface FakeRequest<K extends RouteKey = RouteKey> {
+  params: Record<string, string>;
+  query: URLSearchParams;
+  body: BodyOf<K>;
+}
+
+/** 回一个失败：状态码与规格里的错误内容 */
+export class Failure {
+  constructor(
+    readonly status: number,
+    readonly body: Schemas["ViewError"] | Schemas["ErrorResponse"],
+  ) {}
+}
+
+export type Handler<K extends RouteKey> = ReplyOf<K> | ((request: FakeRequest<K>) => ReplyOf<K> | Failure);
+export type Handlers = { [K in RouteKey]?: Handler<K> };
