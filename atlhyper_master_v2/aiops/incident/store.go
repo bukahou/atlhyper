@@ -117,9 +117,10 @@ func neighborOf(row *database.AIOpsIncident, followingStart time.Time) *aiops.In
 	return n
 }
 
-// anomalyEnd 异常结束（最后一次进入恢复观察）的时刻：已不在异常中且记了时长时 = 开始 + 时长；还在异常中为 nil
+// anomalyEnd 异常结束（最后一次进入恢复观察）的时刻：已不在异常中且记了时长时 = 开始 + 时长；还在异常中、
+// 因失联关闭（时长算到关闭那一刻，不知道何时结束）为 nil
 func anomalyEnd(inc aiops.Incident) *time.Time {
-	if inc.State == aiops.StateWarning || inc.State == aiops.StateIncident || inc.DurationS <= 0 {
+	if !inc.Recovery().Recovered || inc.DurationS <= 0 {
 		return nil
 	}
 	end := inc.StartedAt.Add(time.Duration(inc.DurationS) * time.Second)
