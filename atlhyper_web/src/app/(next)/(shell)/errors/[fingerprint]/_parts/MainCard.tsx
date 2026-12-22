@@ -63,7 +63,7 @@ function Located({ v, primary, message, calm, code }: { v: ErrorCodeView; primar
         </h2>
         {change && (
           <p>
-            {v.headline.kind !== "introduced" && `${x.commitLast} `}
+            {v.origin.verdict !== "introduced" && `${x.commitLast} `}
             <a className="mono" href={change.url} target="_blank" rel="noreferrer">{change.short}</a> {change.title} · {change.author}
             {moments.length < 2 && ` · ${shortDateTime(change.at, now)}`}
           </p>

@@ -15,6 +15,9 @@ import (
 // sameMomentWithin 这一回开始与第一次出错差在这么多以内就是同一个时刻（第一回），不另列
 const sameMomentWithin = time.Minute
 
+// lateIntroducedAfter 上线之后过了这么久才第一次出错，就不当成刚发布的问题写（新旧判断本身不设时限）
+const lateIntroducedAfter = 7 * 24 * time.Hour
+
 // summarize 页面要的归纳：调用经过的主次、结论一句是哪一种、来龙去脉的几个时刻。只看已经算好的定位与新旧判断，不调 GitHub
 func summarize(v *model.ErrorCodeView, episode, now time.Time) {
 	at := -1
@@ -38,6 +41,9 @@ func headlineOf(v *model.ErrorCodeView, now time.Time) model.ErrorCodeHeadline {
 	switch v.Origin.Verdict {
 	case origin.VerdictIntroduced:
 		h.Kind = model.CodeHeadIntroduced
+		if g := v.Origin.GapSeconds; g != nil && time.Duration(*g)*time.Second > lateIntroducedAfter {
+			h.Kind = model.CodeHeadIntroducedLate
+		}
 	case origin.VerdictPreexisting:
 		h.Kind = model.CodeHeadErrorBeforeChange
 		if slices.Contains(v.Origin.Reasons, origin.ReasonCodeUnchangedSinceBeforeHistory) {

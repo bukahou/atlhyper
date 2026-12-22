@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ErrorCodeView } from "@/api/code";
 import type { ErrorGroupDetail } from "@/api/errors";
+import { uiJa } from "@/i18n/locales/ui-ja";
 import { uiZh } from "@/i18n/locales/ui-zh";
 import {
   atText, callPathView, episodeRange, headlineView, incidentNote, locationOf, messageIndent, momentsView, notLocatedView, podTail, recurrenceText, samplesLead, shareRows, shortFunction,
@@ -27,6 +28,18 @@ describe("主卡的结论一句", () => {
     expect(h.lead).toBe("新引入");
     expect(h.rest).toMatch(/^12-20 \d\d:23 的发布带进来的，上线 2 分钟后开始出错$/);
     expect(h.warn).toBe(true);
+  });
+  it("上线很久才第一次出错：不写成刚引入的，不标黄，「开始运行」也不标", () => {
+    const v = view({
+      headline: { kind: "introduced_late", unchangedSeconds: null, fix: "" },
+      origin: origin({ verdict: "introduced", gapSeconds: 46 * 86400, liveSince: { at: "2026-11-04T10:23:00Z", revision: "240520a", basis: "history", historyFrom: "" } }),
+      timeline: [{ kind: "live", at: "2026-11-04T10:23:00Z", before: false, gapSeconds: 46 * 86400 }],
+    });
+    const h = headlineView(v, words, now);
+    expect(h).toMatchObject({ lead: "早先引入", warn: false });
+    expect(h.rest).toMatch(/^11-04 \d\d:23 的发布带进来的，上线 46 天后才第一次出错$/);
+    expect(momentsView(v, x.main, span, now, false)[0].tone).toBe("");
+    expect(headlineView(v, { ...words, main: uiJa.errors.detail.main }, now).lead).toBe("以前のリリースで混入");
   });
   it("旧问题：这几行多久没改过；不知道多久时不写", () => {
     const v = view({ headline: { kind: "code_unchanged", unchangedSeconds: 80 * 86400, fix: "" } });

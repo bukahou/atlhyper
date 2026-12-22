@@ -96,6 +96,7 @@ type ErrorCodeView struct {
 // 结论一句是哪一种（ErrorCodeHeadline.Kind）
 const (
 	CodeHeadIntroduced        = "introduced"          // 新引入：随哪次发布带进来、隔了多久见 Origin
+	CodeHeadIntroducedLate    = "introduced_late"     // 早先引入：也是那次发布带进来的，上线很久以后才第一次出错（判断仍是 introduced）
 	CodeHeadErrorBeforeChange = "error_before_change" // 旧问题：改这几行的提交上线之前就有这种错误
 	CodeHeadCodeUnchanged     = "code_unchanged"      // 旧问题：有发布记录以来这几行没改过
 	CodeHeadUndecided         = "undecided"           // 定位到了，说不清新旧（原因见 Origin.Reasons）

@@ -34,6 +34,26 @@ func itemsStack(first time.Time) errorgroups.CodeEvidence {
 		model.ErrorStackFrame{Function: "example.com/shop/pkg/server.limit", File: "/app/pkg/server/limit.go", Line: 27})
 }
 
+// 上线很久之后才第一次出错：判断仍是新引入，结论另给一种，页面不当成刚发布的问题写
+func TestHeadlineOf_IntroducedLate(t *testing.T) {
+	secs := func(d time.Duration) *int64 { s := int64(d / time.Second); return &s }
+	for _, c := range []struct {
+		gap  *int64
+		want string
+	}{
+		{nil, model.CodeHeadIntroduced},
+		{secs(2 * time.Minute), model.CodeHeadIntroduced},
+		{secs(lateIntroducedAfter), model.CodeHeadIntroduced},
+		{secs(lateIntroducedAfter + time.Second), model.CodeHeadIntroducedLate},
+		{secs(46 * 24 * time.Hour), model.CodeHeadIntroducedLate},
+	} {
+		v := &model.ErrorCodeView{Primary: &model.ErrorCodePrimary{}, Origin: model.CodeOrigin{Verdict: origin.VerdictIntroduced, GapSeconds: c.gap}}
+		if got := headlineOf(v, time.Now()).Kind; got != c.want {
+			t.Errorf("隔 %v：%s（要 %s）", c.gap, got, c.want)
+		}
+	}
+}
+
 // 新引入：结论、三个时刻、上线到第一次出错隔了多久；第一回不另列「这一回开始」；先列出错的那条线
 func TestLocateError_HeadlineIntroduced(t *testing.T) {
 	host := &fakeHost{order: []string{shaOld, shaChange, shaLive}, tree: []string{itemsGo, "pkg/server/route.go", "pkg/server/limit.go"},

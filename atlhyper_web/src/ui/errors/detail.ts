@@ -21,6 +21,8 @@ export function headlineView(v: ErrorCodeView, w: { main: Words["main"]; reasons
   switch (kind) {
     case "introduced":
       return { lead, warn: true, rest: fill(w.main.introduced, { at: shortDateTime(v.origin.liveSince?.at, now), gap: spanText(v.origin.gapSeconds ?? 0, w.span) }) };
+    case "introduced_late":
+      return { lead, warn: false, rest: fill(w.main.introducedLate, { at: shortDateTime(v.origin.liveSince?.at, now), gap: spanText(v.origin.gapSeconds ?? 0, w.span) }) };
     case "error_before_change":
       return { lead, warn: false, rest: w.main.errorBeforeChange };
     case "code_unchanged":

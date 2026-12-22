@@ -95,8 +95,9 @@ export const errorsZh = {
     main: {
       loading: "正在找出错的那一行……",
       failed: "没找成（接口出错），稍后再看。",
-      lead: { introduced: "新引入", error_before_change: "旧问题", code_unchanged: "旧问题", undecided: "说不清是新是旧", not_located: "" } satisfies Record<Headline["kind"], string>,
+      lead: { introduced: "新引入", introduced_late: "早先引入", error_before_change: "旧问题", code_unchanged: "旧问题", undecided: "说不清是新是旧", not_located: "" } satisfies Record<Headline["kind"], string>,
       introduced: "{at} 的发布带进来的，上线 {gap}后开始出错",
+      introducedLate: "{at} 的发布带进来的，上线 {gap}后才第一次出错",
       errorBeforeChange: "改这几行的提交上线之前，就有这种错误了",
       codeUnchanged: "这几行 {span}没改过，有发布记录以来就是这样",
       codeUnchangedPlain: "有发布记录以来，这几行就没改过",

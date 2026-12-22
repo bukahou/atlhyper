@@ -10278,10 +10278,10 @@ export interface components {
             /** @description 结论一句是哪一种（随哪次发布、隔了多久、说不清的原因见 origin） */
             headline: {
                 /**
-                 * @description introduced = 新引入；error_before_change = 旧问题，改这几行的提交上线之前就有；code_unchanged = 旧问题，有发布记录以来这几行没改过；undecided = 定位到了、说不清新旧；not_located = 没定位到具体哪一行
+                 * @description introduced = 新引入；introduced_late = 早先引入，也是那次发布带进来的，上线 7 天以后才第一次出错；error_before_change = 旧问题，改这几行的提交上线之前就有；code_unchanged = 旧问题，有发布记录以来这几行没改过；undecided = 定位到了、说不清新旧；not_located = 没定位到具体哪一行
                  * @enum {string}
                  */
-                kind: "introduced" | "error_before_change" | "code_unchanged" | "undecided" | "not_located";
+                kind: "introduced" | "introduced_late" | "error_before_change" | "code_unchanged" | "undecided" | "not_located";
                 /** @description 旧问题时这几行最后的改动距现在多久（秒）；其余为 null */
                 unchangedSeconds: number | null;
                 /**

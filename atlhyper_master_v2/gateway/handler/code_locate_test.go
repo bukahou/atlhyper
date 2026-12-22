@@ -119,7 +119,7 @@ func TestErrorCode_HeadlineKindsMatchSpec(t *testing.T) {
 		contract.AssertValid(t, http.MethodGet, "/api/v2/errors/{fingerprint}/code", rec.Code, rec.Body.Bytes())
 	}
 	days := int64(80 * 24 * 3600)
-	for _, kind := range []string{model.CodeHeadIntroduced, model.CodeHeadErrorBeforeChange, model.CodeHeadCodeUnchanged, model.CodeHeadUndecided} {
+	for _, kind := range []string{model.CodeHeadIntroduced, model.CodeHeadIntroducedLate, model.CodeHeadErrorBeforeChange, model.CodeHeadCodeUnchanged, model.CodeHeadUndecided} {
 		serve(func(v *model.ErrorCodeView) {
 			v.Headline = model.ErrorCodeHeadline{Kind: kind, UnchangedSeconds: &days}
 		})

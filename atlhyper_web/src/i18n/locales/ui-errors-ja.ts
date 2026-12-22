@@ -86,8 +86,9 @@ export const errorsJa: typeof errorsZh = {
     main: {
       loading: "エラーが起きた行を探しています……",
       failed: "探せませんでした（API エラー）。しばらくしてからもう一度ご覧ください。",
-      lead: { introduced: "新しく入った問題", error_before_change: "以前からの問題", code_unchanged: "以前からの問題", undecided: "新しいか以前からか判断できません", not_located: "" },
+      lead: { introduced: "新しく入った問題", introduced_late: "以前のリリースで混入", error_before_change: "以前からの問題", code_unchanged: "以前からの問題", undecided: "新しいか以前からか判断できません", not_located: "" },
       introduced: "{at} のリリースで入り、稼働から {gap}後に発生し始めました",
+      introducedLate: "{at} のリリースで入り、稼働から {gap}後に初めて発生しました",
       errorBeforeChange: "この行を変えたコミットが本番に出る前から発生していました",
       codeUnchanged: "この行は {span}変わっておらず、リリースの記録が始まってからずっとこのままです",
       codeUnchangedPlain: "リリースの記録が始まってから、この行は変わっていません",
