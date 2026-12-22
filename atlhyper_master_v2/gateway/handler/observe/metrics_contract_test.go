@@ -29,7 +29,7 @@ func (s metricsQueryStub) GetHardwareHealth(context.Context, string) (*model.Har
 	return s.health, nil
 }
 
-var metricsEnumSamples = []any{model.HardwareGood, metrics.ProfileRaspi5, model.ToneWarn, model.NodeChartMemPressure}
+var metricsEnumSamples = []any{model.HardwareGood, metrics.ProfileRaspi5, model.ToneWarn, model.NodeChartMemPressure, model.NICDropped}
 
 func serveMetrics(t *testing.T, h http.HandlerFunc, path string) *httptest.ResponseRecorder {
 	t.Helper()

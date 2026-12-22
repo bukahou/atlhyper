@@ -298,7 +298,7 @@ func (r *Router) registerRoutes() {
 	serviceAccountH := k8sHandler.NewServiceAccountHandler(r.service)
 
 	// 创建 Handlers — 可观测性 (package observe)
-	nodeMetricsH := observeHandler.NewNodeMetricsHandler(r.service, r.service)
+	nodeMetricsH := observeHandler.NewNodeMetricsHandler(r.service, r.service, r.service)
 	observeH := observeHandler.NewObserveHandler(r.service, r.service)
 
 	// 创建 Handlers — SLO (package slo)

@@ -9183,6 +9183,7 @@ components:
       - node_cordoned
       - node_uncordoned
       - node_rebooted
+      - node_nic_down
       - command
       - plan_executed
       - plan_rolled_back
@@ -9194,7 +9195,7 @@ components:
         谁做的：atlhyper（AtlHyper 下发的指令、方案，或在 AtlHyper 里改的设置）/ argocd（Argo CD 同步：对象归的应用在这段时间同步过，或字段管理者是 Argo）/
         restart（滚动重启：Pod 模板里只有重启注解变了，不是 AtlHyper 做的）/ hpa（HPA 自动伸缩）/ manual（kubectl 等交互式客户端，按字段管理者认）/
         schedule（定时任务起的 Job 与它跑完）/ unknown（认不出，含早于记来源的记录）/
-        none（作业的开始与结束：既不是定时任务起的、也认不出是手动建的；不写来源，不在筛选的可选项里）。
+        none（作业的开始与结束：既不是定时任务起的、也认不出是手动建的；节点的网卡断开；不写来源，不在筛选的可选项里）。
         作业是手动建的（Job 的字段管理者是 kubectl 等）时为 manual，detail.client 是那个客户端
       enum:
       - atlhyper
@@ -9381,6 +9382,22 @@ components:
         kernelVersion:
           type: string
           description: node_rebooted：内核没变时的当前版本（旧版 Agent 不报开机编号、只能按内核认重启时也可能没有）
+        nic:
+          type: string
+          description: node_nic_down：哪块网卡（只有物理网卡）
+        times:
+          type: integer
+          description: node_nic_down：断开几次（同一块网卡反复断开时几分钟合成一条）
+        spanSeconds:
+          type: integer
+          format: int64
+          description: node_nic_down：从这条的时刻到最后一次看到断开的那次采样隔了多久（秒）；只有一次采样时不给
+        loose:
+          type: boolean
+          description: node_nic_down：断开前后两次采样隔得久（多半是断着时采不到这台节点），断开的时刻只知道在 spanSeconds 这一段里
+        down:
+          type: boolean
+          description: node_nic_down：记下时还没连回来
         container:
           type: string
           description: pod_image_changed：哪个容器
@@ -17745,7 +17762,7 @@ components:
     NMNodeMetricsHistoryResponse:
       type: object
       additionalProperties: false
-      required: [nodeName, start, end, data]
+      required: [nodeName, start, end, data, nicDrops]
       properties:
         nodeName:
           type: string
@@ -17768,6 +17785,22 @@ components:
           description: >-
             主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：lvm_volume = 系统盘是 LVM 等 device-mapper 卷，
             读写计数记在 dm-N 上、对不上这块盘，diskIO 为空
+        nicDrops:
+          type: array
+          description: 这一段里物理网卡断开过的时刻（变更记录里的 node_nic_down），按时间先后；网络曲线上的标记
+          items:
+            type: object
+            additionalProperties: false
+            required: [at, nic, times]
+            properties:
+              at:
+                type: string
+                format: date-time
+              nic:
+                type: string
+              times:
+                type: integer
+                description: 断开几次（反复断开时几分钟合成一条）
     NMTimeSeriesPoint:
       type: object
       additionalProperties: false
@@ -22465,6 +22498,8 @@ components:
       - node.pod_restarted_at
       - node.others_restarted
       - node.others_ok
+      - node.nic_dropped
+      - node.nic_down
       - node.hardware
       - node.hardware_ok
       - resource.ok
@@ -22623,6 +22658,7 @@ components:
       - why.root_first
       - why.propagated
       - why.node_ruled_out
+      - why.node_nic_dropped
       - why.no_signal
       - why.investigation_root
       - why.investigation_confirmed
@@ -22675,6 +22711,11 @@ components:
       - evidence.memory_no_estimate
       - evidence.memory_no_series
       - evidence.hardware
+      - evidence.nic
+      - evidence.nic_dropped
+      - evidence.nic_down
+      - evidence.nic_ok
+      - evidence.nic_unknown
       - kv.phase_dns
       - kv.phase_connect
       - kv.phase_tls
@@ -24330,7 +24371,10 @@ components:
           description: 最近 1 小时每分钟一点；没有时序时为 null
         status:
           $ref: '#/components/schemas/ViewStatus'
+        nic:
+          $ref: '#/components/schemas/NodeNICView'
       required:
+      - nic
       - conntrackUsagePct
       - cpu
       - cpuLoadPerCore
@@ -24355,9 +24399,109 @@ components:
       - series
       - status
       type: object
+    NICState:
+      type: string
+      description: >-
+        一块物理网卡最近一段时间断过没有：down（断开后还没连回来）/ dropped（断过，现在连着）/ steady（没断过）/
+        unlinked（整段时间都没连上：没在用的网卡）/ unknown（没有数据：⛔ 不当成没断过）
+      enum:
+      - down
+      - dropped
+      - steady
+      - unlinked
+      - unknown
+    NodeNICView:
+      type: object
+      additionalProperties: false
+      description: 节点的物理网卡最近断过没有（按内核载波变化计数的增量算；重启让计数清零，不算断线）
+      required: [state, tone, windowHours, drops, nics]
+      properties:
+        state:
+          description: 各网卡里最要紧的一种（没在用的网卡不算；全都没连上时为 unlinked）
+          allOf: [{$ref: '#/components/schemas/NICState'}]
+        tone:
+          type: string
+          enum: [ok, warn, unknown]
+        windowHours:
+          type: integer
+          description: 看最近多少小时；没有数据时为 0
+        drops:
+          type: integer
+          description: 各网卡断开的次数合计
+        nics:
+          type: array
+          description: 各物理网卡（虚拟接口不列）：在用的在前
+          items:
+            $ref: '#/components/schemas/NICView'
+    NICView:
+      type: object
+      additionalProperties: false
+      required: [name, state, drops, lastDropAt, lastDropBefore, countedFrom]
+      properties:
+        name:
+          type: string
+        state:
+          $ref: '#/components/schemas/NICState'
+        drops:
+          type: integer
+        lastDropAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 最近一次断开的时刻（断着时就是从什么时候起断的）；没断过、不知道为 null
+        lastDropBefore:
+          type: string
+          format: date-time
+          nullable: true
+          description: 断着时采不到这台节点，断开的时刻只知道在 lastDropAt 与它之间；够准时为 null
+        countedFrom:
+          type: string
+          format: date-time
+          nullable: true
+          description: 数据盖不住整段时，从什么时候起有数（更早的不知道）；盖得住为 null
+    NetworkCarrier:
+      type: object
+      additionalProperties: false
+      description: 一块物理网卡最近一段时间里断过几次（原始记录；页面用 NodeNICView）
+      required: [windowSeconds, from, drops]
+      properties:
+        windowSeconds:
+          type: integer
+          format: int64
+        from:
+          type: string
+          format: date-time
+          description: 从什么时候起有数
+        drops:
+          type: integer
+        downSince:
+          type: string
+          format: date-time
+          description: 断开后还没连回来：从什么时候起；连着时不给
+        recent:
+          type: array
+          description: 最近的几次断开，新的在后，最多 50 条
+          items:
+            type: object
+            additionalProperties: false
+            required: [at, after, times]
+            properties:
+              at:
+                type: string
+                format: date-time
+                description: 第一次看到计数增加的那次采样
+              after:
+                type: string
+                format: date-time
+                description: 它前一次采样；断开的时刻在两者之间
+              times:
+                type: integer
     NodeNetwork:
       additionalProperties: false
       properties:
+        carrier:
+          description: 最近一段时间断过几次；没有这一项 = 不知道（⛔ 不当成没断过），虚拟接口不给
+          allOf: [{$ref: '#/components/schemas/NetworkCarrier'}]
         interface:
           type: string
         mtu:

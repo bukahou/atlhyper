@@ -33,6 +33,9 @@ type metricsRepository struct {
 	hostIDsMu   sync.RWMutex
 	hostIDs     []string
 	hostIDsTime time.Time
+
+	// 各网卡断过几次（nic_carrier.go），所有节点共用一次查询
+	carriers nicCarriers
 }
 
 // hostIDsTTL 主机标识缓存的有效期。标识只随 Collector 配置变化，全节点采集每轮也会刷新。
@@ -936,6 +939,7 @@ func (r *metricsRepository) fillNetworks(ctx context.Context, ip string, nm *met
 		}
 	}
 
+	r.attachCarriers(ctx, ip, ifMap)
 	for _, n := range ifMap {
 		nm.Networks = append(nm.Networks, *n)
 	}

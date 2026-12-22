@@ -58,7 +58,8 @@ func investigationWhy(entityKey string, f model.InvestigationFindings) (*model.E
 	return nil, pct
 }
 
-// whyOf 规则：源头被终止过几次 / 是集群里最早出问题的；外部探测比源头早时说外部先发现；其余说比源头晚（或早）多久；节点没有压力且其它 Pod 都正常就排除它；
+// whyOf 规则：源头被终止过几次 / 是集群里最早出问题的；外部探测比源头早时说外部先发现；其余说比源头晚（或早）多久；节点的网卡这段时间断过时说不能排除；
+// 节点没有压力且其它 Pod 都正常就排除它；
 // 什么信号都没有的说明只是事件成员
 func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {
 	why := func(tone model.Tone, code string, params map[string]any) *model.EvidenceWhy {
@@ -86,6 +87,8 @@ func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {
 		return why(model.ToneWarn, insight.CodeWhyBeforeRoot, map[string]any{"leadSeconds": -*lane.DelayFromRootSeconds})
 	case lane.Role == model.ChainRolePropagated && lane.DelayFromRootSeconds != nil:
 		return why(model.ToneWarn, insight.CodeWhyPropagated, map[string]any{"delaySeconds": *lane.DelayFromRootSeconds})
+	case node != nil && node.nicDropped:
+		return why(model.ToneWarn, insight.CodeWhyNodeNICDropped, nil)
 	case node != nil && !node.pressured && node.podsOK == node.podsTotal:
 		return why(model.ToneOK, insight.CodeWhyNodeRuledOut, map[string]any{"ok": node.podsOK})
 	case lane.OnsetIndex == nil:

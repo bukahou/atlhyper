@@ -326,6 +326,12 @@ export const resourcesZh = {
     node_rebooted: "节点重启",
     kernelChanged: "内核 {from} → {to}",
     kernelSame: "内核没变（{version}）",
+    // 节点的物理网卡断开过（内核的载波计数；几次合成一条、隔得久是因为这一段采不到它，都由后端判好）
+    node_nic_down: "节点的网卡断开过",
+    nicDrops: "{nic} 断了 {times} 次",
+    nicDropsSpan: "{nic} 在 {span}里断了 {times} 次",
+    nicDropLoose: "{nic} 断了 {times} 次：之后 {span}采不到它，断开的时刻在这一段里",
+    nicStillDown: "记下时还没连回来",
     // Pod 镜像就地改动：改了 / 换回了模板写的 / 主控启动时只知道与模板不一致（没见过之前的镜像，后端判好）
     pod_image_changed: "Pod 的镜像被就地改动",
     podImageRestored: "Pod 的镜像被就地换回了模板写的",
@@ -365,7 +371,7 @@ export const resourcesZh = {
     empty: "这段时间没有变更。",
     kinds: {
       rollout: "发布", scale: "扩缩容", config_changed: "改了 ConfigMap / Secret", cronjob_started: "定时任务开始", job_finished: "Job 结束",
-      node_cordoned: "节点封锁", node_uncordoned: "节点解除封锁", node_rebooted: "节点重启", command: "AtlHyper 下发的操作", plan_executed: "方案执行", plan_rolled_back: "方案改回",
+      node_cordoned: "节点封锁", node_uncordoned: "节点解除封锁", node_rebooted: "节点重启", node_nic_down: "节点网卡断开", command: "AtlHyper 下发的操作", plan_executed: "方案执行", plan_rolled_back: "方案改回",
       setting_changed: "AtlHyper 的设置", pod_image_changed: "Pod 镜像就地改动",
     } as Record<string, string>,
   },

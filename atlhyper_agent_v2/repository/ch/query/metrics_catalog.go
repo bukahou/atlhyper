@@ -67,6 +67,7 @@ var NodeExporterMetrics = []string{
 
 	// ── netdev / netclass ──
 	"node_network_up",
+	"node_network_carrier_changes_total", // 断开、连回各加 1，开机清零：增量 = 断过几次（nic_carrier.go）
 	"node_network_speed_bytes",
 	"node_network_mtu_bytes",
 	"node_network_receive_bytes_total",

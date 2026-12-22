@@ -74,6 +74,13 @@ export function changeText(item: ChangeItem, s: Text): { title: string; sub: str
       if (d.kernel) sub.push(fill(c.kernelChanged, { from: d.kernel.from, to: d.kernel.to }));
       else if (d.kernelVersion) sub.push(fill(c.kernelSame, { version: d.kernelVersion }));
       break;
+    case "node_nic_down": {
+      title = c.node_nic_down;
+      const tpl = d.loose ? c.nicDropLoose : d.spanSeconds ? c.nicDropsSpan : c.nicDrops;
+      sub.push(fill(tpl, { nic: d.nic ?? "", times: d.times ?? 0, span: durationText(d.spanSeconds, s) }));
+      if (d.down) sub.push(c.nicStillDown);
+      break;
+    }
     case "command":
       title = fill(c.command, { action: (d.action && c.commandAction[d.action]) || d.action || "" });
       if (d.status) sub.push(c.commandStatus[d.status] ?? d.status);

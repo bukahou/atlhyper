@@ -13,6 +13,15 @@ type NodeMetricsHistoryResponse struct {
 	Data     map[string][]TimeSeriesPoint `json:"data"`
 	// DiskIOUnavailable 主磁盘的读写取不到的原因（取得到为空）：lvm_volume = 系统盘是 LVM 等 device-mapper 卷
 	DiskIOUnavailable string `json:"diskIOUnavailable,omitempty"`
+	// NICDrops 这一段里网卡断开过的时刻（变更记录里的「节点的网卡断开过」，按时间先后）：网络曲线上的标记
+	NICDrops []NICDropMark `json:"nicDrops"`
+}
+
+// NICDropMark 一次网卡断开（反复断开时几分钟合成一条）
+type NICDropMark struct {
+	At    string `json:"at"` // ISO 8601
+	NIC   string `json:"nic"`
+	Times int    `json:"times"`
 }
 
 // DiskIOUnavailableLVM 系统盘是 LVM 等 device-mapper 卷，读写计数对不上这块盘

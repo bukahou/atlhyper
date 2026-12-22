@@ -2,6 +2,7 @@ package insight
 
 import (
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
@@ -52,5 +53,33 @@ func TestNodeInsight_OthersRestartedCounted(t *testing.T) {
 	all := []cluster.Pod{nodePod("a", "1Gi", 3), nodePod("b", "1Gi", 1)}
 	if d := asJSON(t, nodeInsight(&v, all, &model.HardwareHealthResponse{}, testNow).Detail); d != `[{"code":"node.usage","params":{"cpuPct":0,"memoryPct":44}},{"code":"node.pod_restarting","params":{"pod":"a","restarts":3}},{"code":"node.others_restarted","params":{"count":1,"span":86400}},{"code":"node.hardware_ok","params":{}}]` {
 		t.Errorf("都重启过 %s", d)
+	}
+}
+
+// 网卡断过：平时的那句不说「一切正常」；内存吃紧时接在后面；没断过、不知道时不提
+func TestNodeInsight_NIC(t *testing.T) {
+	at := testNow.Add(-time.Hour).UTC().Truncate(time.Second)
+	dropped := model.NodeNICView{State: model.NICDropped, Drops: 2, NICs: []model.NICView{{Name: "eno1", State: model.NICDropped, Drops: 2, LastDropAt: &at}, {Name: "wlan0", State: model.NICUnlinked}}}
+	want := `{"code":"node.nic_dropped","params":{"count":2,"lastAt":"` + at.Format(time.RFC3339) + `","nic":"eno1"}}`
+
+	calm := view("node-03", model.ToneOK, model.NodeStatusOK, 54)
+	calm.NIC = dropped
+	if got := nodeInsight(&calm, nil, nil, testNow); got.Tone != model.ToneWarn || asJSON(t, got.Headline) != want {
+		t.Errorf("平时：%s %s", got.Tone, asJSON(t, got.Headline))
+	}
+	tight := view("node-06", model.ToneCrit, model.NodeStatusMemoryTight, 93)
+	tight.NIC = dropped
+	if got := nodeInsight(&tight, nil, nil, testNow); got.Headline.Code != CodeNodeMemoryTight || len(got.Detail) == 0 || asJSON(t, got.Detail[0]) != want {
+		t.Errorf("内存吃紧：%s %s", asJSON(t, got.Headline), asJSON(t, got.Detail))
+	}
+	calm.NIC = model.NodeNICView{State: model.NICDown, Drops: 1, NICs: []model.NICView{{Name: "eno2", State: model.NICDown, Drops: 1, LastDropAt: &at}}}
+	if got := nodeInsight(&calm, nil, nil, testNow); got.Headline.Code != CodeNodeNICDown || got.Headline.Params["nic"] != "eno2" {
+		t.Errorf("断着：%s", asJSON(t, got.Headline))
+	}
+	for _, state := range []model.NICState{model.NICSteady, model.NICUnknown} {
+		calm.NIC = model.NodeNICView{State: state, NICs: []model.NICView{{Name: "eno1", State: state}}}
+		if got := nodeInsight(&calm, nil, nil, testNow); got.Headline.Code != CodeNodeOK {
+			t.Errorf("%s：%s", state, asJSON(t, got.Headline))
+		}
 	}
 }

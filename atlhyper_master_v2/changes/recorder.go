@@ -41,6 +41,7 @@ type ChangeRecorder struct {
 	prev       map[string]snapshotState
 	bootStates map[string]*nodeBootState
 	reboots    map[string][]aiops.NodeReboot // 集群 → 最近比出来的节点重启
+	nicDrops   map[string]nicDropCursors     // 集群 → 各网卡的断开记到了哪一次（nic_drop.go）
 }
 
 // NewChangeRecorder 创建变更记录器
@@ -54,6 +55,7 @@ func NewChangeRecorder(source SnapshotSource, repo database.ChangeEventRepositor
 
 		bootStates: map[string]*nodeBootState{},
 		reboots:    map[string][]aiops.NodeReboot{},
+		nicDrops:   map[string]nicDropCursors{},
 	}
 }
 
@@ -117,6 +119,7 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 			log.Info("节点重启记成变更", "cluster", clusterID, "count", len(reboots))
 		}
 	}
+	r.recordNICDrops(ctx, clusterID, snap)
 	if !seen {
 		// 第一份只当基线；停机期间的发布按 ReplicaSet 补记
 		if missed := r.baselineRollouts(ctx, clusterID, snap, curr.stale); len(missed) > 0 {

@@ -34,6 +34,11 @@ var phrases = map[string]string{
 	KindNodeRebooted:   "节点重启",
 	"kernelChanged":    "内核 {from} → {to}",
 	"kernelSame":       "内核没变（{version}）",
+	KindNodeNICDown:    "节点的网卡断开过",
+	"nicDrops":         "{nic} 断了 {times} 次",
+	"nicDropsSpan":     "{nic} 在 {span}里断了 {times} 次",
+	"nicDropLoose":     "{nic} 断了 {times} 次：之后 {span}采不到它，断开的时刻在这一段里",
+	"nicStillDown":     "记下时还没连回来",
 	KindCommand:        "AtlHyper 下发的操作：{action}",
 	KindPlanExecuted:   "方案执行：{change}",
 	KindPlanRolledBack: "方案没达标，已改回：{change}",
@@ -147,6 +152,12 @@ type describedDetail struct {
 	Fields           []model.SettingField `json:"fields"`
 	Kernel           *kernelChange        `json:"kernel"`
 	KernelVersion    string               `json:"kernelVersion"`
+	// 网卡断开（node_nic_down）：哪块网卡、断了几次、前后隔多久、隔得久是不是因为这一段采不到它、记下时连回来没有
+	NIC         string `json:"nic"`
+	Times       int64  `json:"times"`
+	SpanSeconds *int64 `json:"spanSeconds"`
+	Loose       bool   `json:"loose"`
+	Down        bool   `json:"down"`
 	// Pod 镜像就地改动（pod_image_changed）：一个容器的前后镜像与模板；from 为空 = 只知道与模板不一致
 	Container string `json:"container"`
 	From      string `json:"from"`
@@ -256,6 +267,8 @@ func describeWhat(kind string, d describedDetail) (title string, sub []string) {
 		case d.KernelVersion != "":
 			sub = append(sub, fill(phrases["kernelSame"], "version", d.KernelVersion))
 		}
+	case KindNodeNICDown:
+		title, sub = phrases[KindNodeNICDown], describeNICDrop(d)
 	case KindCommand:
 		title = fill(phrases[KindCommand], "action", textOr(commandActionText, d.Action))
 		if d.Status != "" {
