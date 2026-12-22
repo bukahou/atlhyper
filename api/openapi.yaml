@@ -13930,10 +13930,21 @@ components:
     PlanList:
       type: object
       additionalProperties: false
-      required: [plans]
+      required: [plans, finishedOmitted, leftover]
       properties:
         plans:
           type: array
+          description: 没结束的全都在（排在前面），其后是最近结束的几份
+          items:
+            $ref: '#/components/schemas/ActionPlan'
+        finishedOmitted:
+          type: integer
+          description: 更早结束、没有列出来的几份
+        leftover:
+          type: array
+          description: >-
+            同一对象上一起事件（incidentId）留下的方案：没达标，但那起事件已结束、又另开了这一起，所以没有自动改回
+            （changeGone 为真的后来又被别处改过）；只在按事件查时有
           items:
             $ref: '#/components/schemas/ActionPlan'
     ActionPlan:
@@ -15961,7 +15972,7 @@ components:
     RightsizingItem:
       type: object
       additionalProperties: false
-      required: [workload, pods, containers, suggestion, verdict, planable, planOpen, dataHours, lowerHeld]
+      required: [workload, pods, containers, suggestion, verdict, planable, planOpen, openPlanId, dataHours, lowerHeld]
       properties:
         workload:
           $ref: '#/components/schemas/CapacityWorkload'
@@ -15984,6 +15995,9 @@ components:
         planOpen:
           type: boolean
           description: 已有从容量页生成、还没结束的方案（待批准、执行、观察、改回去中）；没有 commands.read 的一律 false
+        openPlanId:
+          type: string
+          description: 那一份方案的编号；没有、或没有 commands.read 时为空串
         dataHours:
           type: number
           description: 实际用量从最早到最晚的读数跨了多少小时
@@ -18350,12 +18364,15 @@ components:
     AIChatAction:
       type: object
       additionalProperties: false
-      required: [code, target]
+      required: [code, target, plansUnread]
       description: 回答下面「你还可以」的按钮（能不能点由前端按权限判断）；只按引用的事件配，scale 不再新给（存下的旧回答里还有）
       properties:
         code:
           type: string
           enum: [review_plan, view_chain, scale]
+        plansUnread:
+          type: boolean
+          description: 这起事件有没有等批准的方案没查出来（读库失败）：code 是 view_chain 时不能当成没有方案
         target:
           type: object
           additionalProperties: false

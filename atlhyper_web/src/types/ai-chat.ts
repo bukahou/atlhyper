@@ -169,6 +169,8 @@ export interface ChatRef {
 /** 「你还可以」的按钮（对齐后端 model.ChatAction）；scale 只在存下的旧回答里还有 */
 export interface ChatAction {
   code: "review_plan" | "view_chain" | "scale";
+  /** 这起事件有没有等批准的方案没查出来（code 是 view_chain 时不能当成没有）；存下的旧回答里没有 */
+  plansUnread?: boolean;
   /** name：按钮上写的对象名（事件的主体）；at：事件开始的时刻（RFC 3339）。旧回答里都是空串 */
   target: { kind: string; ref: string; name: string; at: string };
 }

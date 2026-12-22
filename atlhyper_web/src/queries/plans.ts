@@ -2,7 +2,7 @@
  * 方案的查询与两个写操作。有方案在执行、观察或改回去时 10 秒一刷，否则慢档。
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { approvePlan, keepPlan, listPlans, type ActionPlan } from "@/api/plans";
+import { approvePlan, keepPlan, listPlans } from "@/api/plans";
 import { planKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -12,7 +12,7 @@ export function plansQuery(clusterId: string, incidentId: string) {
   return queryOptions({
     queryKey: planKeys.incident(clusterId, incidentId),
     queryFn: ({ signal }) => listPlans(clusterId, incidentId, signal),
-    refetchInterval: (q) => ((q.state.data ?? []).some((p: ActionPlan) => RUNNING.has(p.status)) ? REFRESH.fast : REFRESH.slow),
+    refetchInterval: (q) => (q.state.data?.plans.some((p) => RUNNING.has(p.status)) ? REFRESH.fast : REFRESH.slow),
     staleTime: REFRESH.fast,
     enabled: clusterId !== "" && incidentId !== "",
   });

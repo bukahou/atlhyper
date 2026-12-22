@@ -45,6 +45,8 @@ const (
 type ChatAction struct {
 	Code   string           `json:"code"`
 	Target ChatActionTarget `json:"target"`
+	// PlansUnread 这起事件有没有等批准的方案没查出来（读库失败）：按钮是「看故障链」时，不能当成没有方案
+	PlansUnread bool `json:"plansUnread"`
 }
 
 // ChatActionTarget 按钮指向的对象

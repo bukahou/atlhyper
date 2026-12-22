@@ -1,5 +1,6 @@
 /** 事件：计划内的单独看得见；详情页第一屏就有原因与怎么办，序号与标题在同一行 */
 import { ACTIVE_INCIDENT, activeIncident, investigation, plannedDetail, plannedIncident, rolledBackPlan } from "./data/incidents";
+import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
 import { paths } from "@/ui/paths";
 
@@ -61,4 +62,29 @@ test("改回后还没恢复的那一句用警示色，和旁边的说明分得�
   const s = t.ui.incidents.plans;
   const color = (text: string) => plan.getByText(text).first().evaluate((el) => getComputedStyle(el).color);
   expect(await color(s.afterRollback.not_recovered)).not.toBe(await color(s.confirmedBy.receipt));
+});
+
+const LEFT_INCIDENT = "inc-before-501";
+const leftover = {
+  ...rolledBackPlan, id: "plan-640", incidentId: LEFT_INCIDENT, title: "Add one replica to checkout", status: "failed" as const, afterRollback: "" as const,
+  steps: rolledBackPlan.steps.slice(0, 3).concat({ ...rolledBackPlan.steps[3], status: "failed", code: "incident_reopened" }),
+};
+
+test("事件详情：上一起事件留下、没有改回的改动看得到，点得过去；更早结束的几份写明没列", async ({ page, app, backend, t }) => {
+  backend.on("GET /api/v2/plans", { plans: [rolledBackPlan], finishedOmitted: 7, leftover: [leftover] });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const n = t.ui.incidentPage.next;
+  await expect(page.getByText(n.omitted.replace("{n}", "7"))).toBeVisible();
+  const block = page.locator(".if-plans").filter({ hasText: n.leftover });
+  await expect(block.getByText(leftover.title)).toBeVisible();
+  await expect(block.getByText(t.ui.incidents.plans.codes.incident_reopened)).toBeVisible();
+  await expect(block.getByRole("link", { name: n.leftoverFrom })).toHaveAttribute("href", paths.incident(LEFT_INCIDENT));
+});
+
+test("事件详情：方案没读到时写没取到，不当成没有方案", async ({ page, app, backend, consoleErrors, t }) => {
+  backend.on("GET /api/v2/plans", () => new Failure(500, { error: "db busy" }));
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const block = page.locator(".if-plans").filter({ hasText: t.ui.incidentPage.next.plans });
+  await expect(block.getByText(t.ui.states.loadFailed)).toBeVisible();
+  consoleErrors.length = 0;
 });

@@ -562,26 +562,22 @@ func (s *Service) Rightsizing(ctx context.Context, clusterID string) (*model.Cap
 		return nil, err
 	}
 	if s.plans != nil {
-		plans, err := s.plans.List(ctx, clusterID, "")
+		listing, err := s.plans.ListSourcePlans(ctx, clusterID, model.PlanSourceCapacity, model.CapacityPlansShown)
 		if err != nil {
 			return nil, fmt.Errorf("读方案: %w", err)
 		}
-		open := map[string]bool{}
-		for _, p := range plans {
-			if p.Source != model.PlanSourceCapacity {
-				continue
-			}
-			if len(rs.Plans) < model.CapacityPlansShown {
-				rs.Plans = append(rs.Plans, *p)
-			}
-			if model.PlanIsOpen(p.Status) {
-				open[p.Change.EntityKey()] = true
-			}
+		for _, p := range listing.Plans {
+			rs.Plans = append(rs.Plans, *p)
 		}
-		// 与 ProposeChange 去重同一判法（同一来源、同一对象、没结束），不受上面只列 10 个的限制
+		// 某一项有没有没结束的方案：与 ProposeChange 去重同一判法（过了期限、对象已重建的不算，再提会另建）
+		open, err := s.plans.OpenByTarget(ctx, clusterID, model.PlanSourceCapacity)
+		if err != nil {
+			return nil, fmt.Errorf("读没结束的方案: %w", err)
+		}
 		for i := range rs.Items {
 			if rs.Items[i].Suggestion != nil {
-				rs.Items[i].PlanOpen = open[changeOf(rs.Items[i]).EntityKey()]
+				rs.Items[i].OpenPlanID = open[changeOf(rs.Items[i]).EntityKey()]
+				rs.Items[i].PlanOpen = rs.Items[i].OpenPlanID != ""
 			}
 		}
 	}

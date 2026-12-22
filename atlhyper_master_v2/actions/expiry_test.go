@@ -150,7 +150,7 @@ func TestPlan_SupersedeEarlierProposals(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	list, _ := h.svc.List(ctx, "c1", "inc-1")
+	list, _ := plansIn(h.svc, ctx, "c1", "inc-1")
 	fresh := list[0]
 
 	if err := h.svc.SupersedeProposals(ctx, "c1", "inc-1", 8); err != nil {

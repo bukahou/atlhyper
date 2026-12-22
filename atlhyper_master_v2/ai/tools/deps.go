@@ -145,5 +145,5 @@ type IncidentReader interface {
 
 // PlanReader 一起事件上的方案（actions.Planner 满足）
 type PlanReader interface {
-	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
+	ListPlans(ctx context.Context, clusterID, incidentID string, finished int) (*model.PlanListing, error)
 }

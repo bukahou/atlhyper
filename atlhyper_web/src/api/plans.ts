@@ -7,8 +7,11 @@ import { get, post } from "./request";
 export type ActionPlan = components["schemas"]["ActionPlan"];
 export type PlanChange = components["schemas"]["PlanChange"];
 
-export async function listPlans(clusterId: string, incidentId: string, signal?: AbortSignal): Promise<ActionPlan[]> {
-  return (await get<components["schemas"]["PlanList"]>("/api/v2/plans", { cluster_id: clusterId, incident_id: incidentId }, signal)).data.plans;
+/** 一起事件的方案：plans 没结束的都在、已结束的列最近几份（没列的几份在 finishedOmitted）；leftover 同一对象上一起事件留下、没有自动改回的 */
+export type PlanListing = components["schemas"]["PlanList"];
+
+export async function listPlans(clusterId: string, incidentId: string, signal?: AbortSignal): Promise<PlanListing> {
+  return (await get<PlanListing>("/api/v2/plans", { cluster_id: clusterId, incident_id: incidentId }, signal)).data;
 }
 
 export async function approvePlan(id: string): Promise<ActionPlan> {

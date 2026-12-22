@@ -262,7 +262,8 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 			"关闭原因与是否已恢复（closeReason、recovered，与事件列表同一个写法：stale 失联关闭的不算恢复，实际何时恢复不知道）、"+
 			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+expectedFieldText+linksFieldText+evidenceGapsFieldText+
 			"有读调查结论的权限（与事件页的调查同一个）时带调查结论（根因、把握、证实 / 排除 / 还不确定、做过的各步、时间；之后又查了一次没查完的带 lastFailure：原因代码、时间、谁、补充说明），"+
-			"没有时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果，最多 %d 个；"+
+			"没有时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果；没结束的都在，已结束的最多 %d 个、没列的几个在 plansFinishedOmitted；"+
+			"plansStatus 为 unavailable 是没读到，不是没有方案；previousPlans 是同一对象上一起事件（incidentId）留下的改动：没达标、但因为另开了这一起而没有自动改回，changeGone 为真的后来又被别处改过；"+
 			"changesTarget 为假的没有改过对象，如只抓了剖析的：它的 succeeded 是抓到了，不是达标，也不是它让事件恢复的）。"+
 			"问某起事件的原因、现在怎么样时先用它，已经有的结论与方案不要重查一遍。",
 			maxIncidentEvidence, maxIncidentTimeline, maxIncidentPlans),
@@ -338,34 +339,46 @@ func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentD
 		out["conclusion"], out["conclusionHidden"] = nil, true
 	}
 	if d.Plans != nil && toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermCommandsRead, Sensitivity: toolkit.S0Shape}) {
-		out["plans"] = plansOf(ctx, d, detail)
+		addPlans(ctx, d, detail, out)
 	}
 	return out
 }
 
-func plansOf(ctx context.Context, d Deps, detail *aiops.IncidentDetail) any {
-	plans, err := d.Plans.List(ctx, detail.ClusterID, detail.ID)
+// addPlans 方案几项：plansStatus 读到没有（unavailable 时 plans 也是这个状态，不是空数组）；plans 没结束的都在、已结束的最多 maxIncidentPlans 份，
+// 没列的几份在 plansFinishedOmitted；previousPlans 同一对象上一起事件留下、没有自动改回的
+func addPlans(ctx context.Context, d Deps, detail *aiops.IncidentDetail, out map[string]any) {
+	listing, err := d.Plans.ListPlans(ctx, detail.ClusterID, detail.ID, maxIncidentPlans)
 	if err != nil {
-		return map[string]any{"status": "unavailable"}
+		log.Warn("读事件的方案失败，工具结果写明没读到", "incident", detail.ID, "err", err)
+		out["plansStatus"], out["plans"] = plansUnavailable, map[string]any{"status": plansUnavailable}
+		return
 	}
 	// AI 写的标题与页面同一档权限：没有 ai.analyze 时不给
 	reasoning := toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermAIAnalyze, Sensitivity: toolkit.S0Shape})
-	out := make([]map[string]any, 0, min(len(plans), maxIncidentPlans))
-	for _, pl := range plans {
-		if len(out) == maxIncidentPlans {
-			break
-		}
+	row := func(pl *model.ActionPlan) map[string]any {
 		title := pl.Title
 		if !reasoning {
 			title = ""
 		}
-		out = append(out, map[string]any{"id": pl.ID, "title": title, "status": pl.Status, "change": pl.Change,
+		return map[string]any{"id": pl.ID, "title": title, "status": pl.Status, "change": pl.Change,
 			// 与事件「按方案恢复」同一个判断：只抓剖析的（只读）、种类认不出的为 false
 			"changesTarget": pl.Change.ChangesTarget(),
-			"approvedBy":    pl.ApprovedBy, "approvedAt": pl.ApprovedAt, "steps": pl.Steps})
+			"approvedBy":    pl.ApprovedBy, "approvedAt": pl.ApprovedAt, "steps": pl.Steps}
 	}
-	return out
+	plans, previous := make([]map[string]any, 0, len(listing.Plans)), make([]map[string]any, 0, len(listing.Leftover))
+	for _, pl := range listing.Plans {
+		plans = append(plans, row(pl))
+	}
+	for _, pl := range listing.Leftover {
+		r := row(pl)
+		r["incidentId"], r["changeGone"] = pl.IncidentID, pl.ChangeGone
+		previous = append(previous, r)
+	}
+	out["plansStatus"], out["plans"], out["plansFinishedOmitted"], out["previousPlans"] = "ok", plans, listing.FinishedOmitted, previous
 }
+
+// plansUnavailable 方案没读到（读库失败）
+const plansUnavailable = "unavailable"
 
 // affectedOf 被这一起连带、自己没开事件的对象（与事件详情的 impacts 同一份）；在测试工具名单命名空间里的去掉
 func affectedOf(l testtools.List, detail *aiops.IncidentDetail) []aiops.IncidentAffected {

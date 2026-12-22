@@ -165,7 +165,7 @@ func (h *harness) propose(t *testing.T, c *model.PlanChange) *model.ActionPlan {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	list, err := h.svc.List(ctx, "c1", "inc-1")
+	list, err := plansIn(h.svc, ctx, "c1", "inc-1")
 	if err != nil || len(list) == 0 {
 		t.Fatalf("建方案：%v %v", list, err)
 	}
@@ -185,7 +185,7 @@ func (h *harness) approveAndWait(t *testing.T, id string) *model.ActionPlan {
 func TestPlan_ProposeOnlyValidChanges(t *testing.T) {
 	h := newHarness(t)
 	p := h.propose(t, memChange("1Gi"))
-	list, _ := h.svc.List(context.Background(), "c1", "inc-1")
+	list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1")
 	if len(list) != 1 || p.Status != model.PlanProposed || p.Source != "investigation" || p.ReportID != 7 || len(p.Criteria) != 2 || p.WatchSeconds != 600 || !p.Reversible {
 		t.Errorf("只建合格的那一条：%d 条，%+v", len(list), p)
 	}
@@ -333,7 +333,7 @@ func TestPlan_Level1DoesNotPropose(t *testing.T) {
 	if err := h.svc.ProposeFromReport(context.Background(), "c1", "inc-1", 7, []model.InvestigationProposal{{Title: "调大内存", Change: memChange("1Gi")}}); err != nil {
 		t.Fatal(err)
 	}
-	if list, _ := h.svc.List(context.Background(), "c1", "inc-1"); len(list) != 0 {
+	if list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1"); len(list) != 0 {
 		t.Errorf("1 档不建方案，实际 %d 条", len(list))
 	}
 }
@@ -416,7 +416,7 @@ func TestPlan_Level3AtMostOnePerReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.svc.wg.Wait()
-	list, _ := h.svc.List(context.Background(), "c1", "inc-1")
+	list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1")
 	running := 0
 	for _, p := range list {
 		if p.Status != model.PlanProposed {

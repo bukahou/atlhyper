@@ -256,6 +256,6 @@ export const incidentsData = {
     times: { detectSeconds: 60, notifySeconds: 95, ackSeconds: null, recoverSeconds: null, lostClosedAt: null }, sections: { summary: "", impact: "", rootCause: "", recovery: "", improvements: [] },
     actionItems: [], draftedBy: null, drafting: false, draftError: "", confirmedBy: "", confirmedAt: "", updatedAt: "",
   },
-  "GET /api/v2/plans": { plans: [rollbackPlan, rolledBackPlan] },
+  "GET /api/v2/plans": { plans: [rollbackPlan, rolledBackPlan], finishedOmitted: 0, leftover: [] },
   "GET /api/v2/users/assignable": { users: [] },
 } satisfies Handlers;

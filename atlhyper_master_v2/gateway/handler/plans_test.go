@@ -39,8 +39,17 @@ func (f *fakePlanner) CheckTarget(string, model.PlanChange) (model.ChangeTargetC
 	return model.ChangeTargetCheck{}, nil
 }
 func (f *fakePlanner) Get(context.Context, string) (*model.ActionPlan, error) { return f.plan, f.err }
-func (f *fakePlanner) List(context.Context, string, string) ([]*model.ActionPlan, error) {
-	return []*model.ActionPlan{f.plan, capturePlan()}, f.err
+func (f *fakePlanner) ListPlans(context.Context, string, string, int) (*model.PlanListing, error) {
+	left := *f.plan
+	left.ID, left.IncidentID, left.Status = "plan-left", "inc-0", model.PlanFailed
+	return &model.PlanListing{Plans: []*model.ActionPlan{f.plan, capturePlan()}, FinishedOmitted: 3, Leftover: []*model.ActionPlan{&left}}, f.err
+}
+func (f *fakePlanner) HasProposed(context.Context, string, string) (bool, error) { return false, nil }
+func (f *fakePlanner) OpenByTarget(context.Context, string, string) (map[string]string, error) {
+	return nil, nil
+}
+func (f *fakePlanner) ListSourcePlans(context.Context, string, string, int) (*model.PlanListing, error) {
+	return nil, nil
 }
 
 func fullPlan() *model.ActionPlan {
@@ -119,7 +128,9 @@ func TestPlans_Responses(t *testing.T) {
 		t.Fatalf("列表：%d %s", rec.Code, rec.Body)
 	}
 	// 请求没带登录主体（没有 profiles.read）：抓剖析的结论锁住，没有 note 的内容
-	contract.AssertResponse(t, http.MethodGet, "/api/v2/plans", http.StatusOK, rec.Body.Bytes(), append(captureOnly("plans[].", false), "plans[].result.note.code", "plans[].result.note.params")...)
+	absent := append(captureOnly("plans[].", false), "plans[].result.note.code", "plans[].result.note.params")
+	absent = append(absent, captureOnly("leftover[].", true)...) // 上一起留下的都是动过对象的，没有抓剖析的字段
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/plans", http.StatusOK, rec.Body.Bytes(), absent...)
 	if !strings.Contains(rec.Body.String(), `"note":null,"locked":true`) {
 		t.Errorf("没有 profiles.read 时结论锁住：%s", rec.Body)
 	}

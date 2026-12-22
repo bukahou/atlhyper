@@ -45,7 +45,8 @@ type incidentEvidence struct {
 	// recordedEvents 事件进行期间记下的成员 K8s 事件里，上面的持久化 Warning 没有的（含 Normal；窗口内、已排序、已限量）
 	recordedEvents []*database.AIOpsIncidentK8sEvent
 	concurrent     []*database.AIOpsIncident // 同时段其他事件
-	plans          []*model.ActionPlan       // 挂在这起事件上的方案（谁批准、改了什么、结果）
+	// plans 挂在这起事件上的方案（谁批准、改了什么、结果）；没接上为零值（不写这一节）
+	plans planEvidence
 	// conditionTarget 告警条件开的事件：条件盯的对象（已按分析的权限裁好）；不是条件开的为 nil
 	conditionTarget *model.ConditionTargetView
 	// detector 自带检测开的事件：哪条检测、检测目标与它的探测配置；不是自带检测开的为 nil
@@ -110,13 +111,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		ev.recordedEvents = e.collectRecordedEvents(ctx, incidentID, ev.events, from, to)
 	}
 	ev.concurrent = e.collectConcurrent(ctx, incident, roundStart(incident, timeline))
-	if e.planSource != nil {
-		plans, err := e.planSource.List(ctx, incident.ClusterID, incidentID)
-		if err != nil {
-			log.Warn("读事件的方案失败，上下文里没有方案", "incident", incidentID, "err", err)
-		}
-		ev.plans = plans
-	}
+	ev.plans = e.readPlans(ctx, incident)
 
 	if e.targets != nil {
 		content := e.analysisAllow != nil && e.analysisAllow(toolkit.PermTracesRead)
@@ -217,7 +212,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	pc.EntryPath = ev.entryPath.DescribeForModel()
 	pc.CoGroup = describeCoGroup(ev.incident, ev.coGroup)
 	pc.Links = describeLinks(ev.links, ev.location)
-	pc.Plans = buildPlans(ev.plans, ev.location)
+	pc.Plans = ev.plans.render(ev.location)
 
 	// 快照证据各自有条数上限，不参与截断
 	if ev.snapshot != nil {

@@ -114,7 +114,7 @@ func (h *CapacityHandler) Rightsizing(w http.ResponseWriter, r *http.Request) {
 		} else {
 			cp.Items = make([]model.RightsizingItem, len(out.Items))
 			for i, it := range out.Items {
-				it.PlanOpen = false
+				it.PlanOpen, it.OpenPlanID = false, ""
 				cp.Items[i] = it
 			}
 		}

@@ -37,6 +37,37 @@ func (r *actionPlanRepo) Create(ctx context.Context, p *database.ActionPlan, fir
 	return tx.Commit()
 }
 
+func (r *actionPlanRepo) CreateUnlessOpen(ctx context.Context, p *database.ActionPlan, first database.ActionPlanStep, open []string) (string, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
+	q, args := r.dialect.InsertUnlessOpen(p, open)
+	res, err := tx.ExecContext(ctx, q, args...)
+	if err != nil {
+		return "", fmt.Errorf("写方案 %s: %w", p.ID, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return "", err
+	}
+	if n == 0 {
+		var existing string
+		q, args = r.dialect.SelectOpenSame(p, open)
+		if err := tx.QueryRowContext(ctx, q, args...).Scan(&existing); err != nil {
+			return "", fmt.Errorf("找同一对象没结束的方案: %w", err)
+		}
+		return existing, nil
+	}
+	first.PlanID = p.ID
+	q, args = r.dialect.InsertStep(first)
+	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		return "", fmt.Errorf("写方案 %s 的第一步: %w", p.ID, err)
+	}
+	return "", tx.Commit()
+}
+
 func (r *actionPlanRepo) Get(ctx context.Context, id string) (*database.ActionPlan, error) {
 	q, args := r.dialect.SelectByID(id)
 	p, err := r.dialect.ScanPlan(r.db.QueryRowContext(ctx, q, args...))
@@ -48,6 +79,15 @@ func (r *actionPlanRepo) Get(ctx context.Context, id string) (*database.ActionPl
 
 func (r *actionPlanRepo) List(ctx context.Context, query database.ActionPlanQuery) ([]*database.ActionPlan, error) {
 	q, args := r.dialect.List(query)
+	return r.scanPlans(ctx, q, args)
+}
+
+func (r *actionPlanRepo) Leftovers(ctx context.Context, query database.ActionPlanLeftoverQuery) ([]*database.ActionPlan, error) {
+	q, args := r.dialect.Leftovers(query)
+	return r.scanPlans(ctx, q, args)
+}
+
+func (r *actionPlanRepo) scanPlans(ctx context.Context, q string, args []any) ([]*database.ActionPlan, error) {
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -62,6 +102,13 @@ func (r *actionPlanRepo) List(ctx context.Context, query database.ActionPlanQuer
 		out = append(out, p)
 	}
 	return out, rows.Err()
+}
+
+func (r *actionPlanRepo) Count(ctx context.Context, query database.ActionPlanQuery) (int, error) {
+	q, args := r.dialect.Count(query)
+	var n int
+	err := r.db.QueryRowContext(ctx, q, args...).Scan(&n)
+	return n, err
 }
 
 func (r *actionPlanRepo) Steps(ctx context.Context, planID string) ([]database.ActionPlanStep, error) {

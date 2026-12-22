@@ -6503,7 +6503,12 @@ export interface components {
             }[];
         };
         PlanList: {
+            /** @description 没结束的全都在（排在前面），其后是最近结束的几份 */
             plans: components["schemas"]["ActionPlan"][];
+            /** @description 更早结束、没有列出来的几份 */
+            finishedOmitted: number;
+            /** @description 同一对象上一起事件（incidentId）留下的方案：没达标，但那起事件已结束、又另开了这一起，所以没有自动改回 （changeGone 为真的后来又被别处改过）；只在按事件查时有 */
+            leftover: components["schemas"]["ActionPlan"][];
         };
         ActionPlan: {
             /**
@@ -7645,6 +7650,8 @@ export interface components {
             planable: boolean;
             /** @description 已有从容量页生成、还没结束的方案（待批准、执行、观察、改回去中）；没有 commands.read 的一律 false */
             planOpen: boolean;
+            /** @description 那一份方案的编号；没有、或没有 commands.read 时为空串 */
+            openPlanId: string;
             /** @description 实际用量从最早到最晚的读数跨了多少小时 */
             dataHours: number;
             /** @description 某项资源申请多了、但证明不了实际用量首末之间一直有读数（按整点小时，CPU 与内存各算各的），没给调低申请的建议、只给估算（estimate）， 也不能生成方案；没有这种情况为 null */
@@ -8754,6 +8761,8 @@ export interface components {
         AIChatAction: {
             /** @enum {string} */
             code: "review_plan" | "view_chain" | "scale";
+            /** @description 这起事件有没有等批准的方案没查出来（读库失败）：code 是 view_chain 时不能当成没有方案 */
+            plansUnread: boolean;
             target: {
                 kind: string;
                 /** @description 事件编号；scale 为 namespace/name 的 Deployment */

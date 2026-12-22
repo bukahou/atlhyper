@@ -386,14 +386,14 @@ func (s *PlanService) ProposeProfile(ctx context.Context, clusterID, incidentID 
 	if !policy.Propose {
 		return nil, nil // 1 档以下不建方案
 	}
-	existing, err := s.repo.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, IncidentID: incidentID})
+	existing, err := s.repo.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, IncidentID: incidentID, Source: model.PlanSourceProfileSuggestion})
 	if err != nil {
 		return nil, err
 	}
 	// 同一起事件同一个服务只建一次（不论状态）；环境进键之前建的方案记的是去掉环境的键，当别名一起认
 	keys := aiops.ServiceKeyAliases(change.EntityKey())
 	for _, r := range existing {
-		if r.Source == model.PlanSourceProfileSuggestion && slices.Contains(keys, r.TargetKey) {
+		if slices.Contains(keys, r.TargetKey) {
 			return s.Get(ctx, r.ID)
 		}
 	}

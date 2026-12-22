@@ -217,7 +217,7 @@ func TestPlan_AutoApproveTargetMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.svc.wg.Wait()
-	list, _ := h.svc.List(ctx, "c1", "inc-1")
+	list, _ := plansIn(h.svc, ctx, "c1", "inc-1")
 	status := map[string]string{}
 	for _, p := range list {
 		status[p.Change.Target.Name] = p.Status

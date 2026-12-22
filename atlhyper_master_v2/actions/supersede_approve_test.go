@@ -26,7 +26,7 @@ func (h *harness) proposeFrom(t *testing.T, reportID int64) *model.ActionPlan {
 	if err := h.svc.ProposeFromReport(context.Background(), "c1", "inc-1", reportID, []model.InvestigationProposal{{Title: "调大内存", Change: memChange("1Gi")}}); err != nil {
 		t.Fatal(err)
 	}
-	list, err := h.svc.List(context.Background(), "c1", "inc-1")
+	list, err := plansIn(h.svc, context.Background(), "c1", "inc-1")
 	if err != nil || len(list) == 0 {
 		t.Fatalf("建方案：%v", err)
 	}
@@ -97,7 +97,7 @@ func TestAuto_SupersededAtApprovalNotExecuted(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.svc.wg.Wait()
-	list, _ := h.svc.List(context.Background(), "c1", "inc-1")
+	list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1")
 	if len(list) != 1 || list[0].Status != model.PlanExpired || lastCode(list[0]) != model.PlanCodeSuperseded || len(h.cmds.reqs) != 0 {
 		t.Fatalf("没执行、方案作废：%+v 指令 %d", list, len(h.cmds.reqs))
 	}

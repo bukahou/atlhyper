@@ -469,7 +469,7 @@ type ActionPlan struct {
 	Reason *Phrase `json:"reason"`
 	// Result 抓剖析的方案抓到了什么；其余（与还没抓到的）为 null
 	Result *PlanProfileResult `json:"result"`
-	// ChangeGone 达标、改动保留之后，对象现在的值已经不是方案改成的了（常见是被同步回 git 里的值）；快照里看不到对象时为 false
+	// ChangeGone 达标、改动保留（或没达标、因为同一对象另开了一起事件而没有改回）之后，对象现在的值已经不是方案改成的了（常见是被同步回 git 里的值）；快照里看不到对象时为 false
 	ChangeGone bool `json:"changeGone"`
 	// Gaps 待批准的方案按现在的数据缺哪几项（自动执行要都齐；人批准照常放行）；不是待批准时为空数组
 	Gaps []PlanNeedGap `json:"gaps"`

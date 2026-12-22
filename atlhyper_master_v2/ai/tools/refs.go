@@ -11,9 +11,12 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
+	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
+
+var log = logger.Module("AITools")
 
 // 一次回答最多列几个引用、几个按钮
 const (
@@ -26,9 +29,9 @@ type IncidentDetailReader interface {
 	GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail
 }
 
-// PlanLister 一起事件的方案（方案服务满足）
-type PlanLister interface {
-	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
+// ProposedPlanChecker 一起事件有没有待批准的方案（方案服务满足）
+type ProposedPlanChecker interface {
+	HasProposed(ctx context.Context, clusterID, incidentID string) (bool, error)
 }
 
 // PodSeriesReader Pod 的资源曲线（podmetrics 满足）
@@ -42,13 +45,13 @@ type PodSeriesReader interface {
 type RefResolver struct {
 	snaps     SnapshotReader
 	incidents IncidentDetailReader // nil = 不列事件
-	plans     PlanLister           // nil = 不给「看方案并批准」
+	plans     ProposedPlanChecker  // nil = 不给「看方案并批准」
 	pods      PodSeriesReader      // nil = Pod 卡片没有曲线
 	now       func() time.Time
 }
 
 // NewRefResolver 创建引用解析器
-func NewRefResolver(snaps SnapshotReader, incidents IncidentDetailReader, plans PlanLister, pods PodSeriesReader) *RefResolver {
+func NewRefResolver(snaps SnapshotReader, incidents IncidentDetailReader, plans ProposedPlanChecker, pods PodSeriesReader) *RefResolver {
 	return &RefResolver{snaps: snaps, incidents: incidents, plans: plans, pods: pods, now: time.Now}
 }
 
@@ -317,7 +320,7 @@ func withSeries(c model.ChatRef, points []float64) model.ChatRef {
 	return c
 }
 
-// actionsFor 「你还可以」：引用了事件 → 有等批准的方案时「看方案并批准」，否则「看故障链」，按钮带事件的主体与开始时刻。
+// actionsFor 「你还可以」：引用了事件 → 有等批准的方案时「看方案并批准」，否则「看故障链」（方案没读到时另写明），按钮带事件的主体与开始时刻。
 // 只按引用的种类配，不看问题或回答的文字；查过的 Deployment 不配「调副本数」（看不出与副本有关时宁可不给）。
 // 能不能点（权限）由前端按代码判断
 func (r *RefResolver) actionsFor(ctx context.Context, clusterID string, refs []model.ChatRef, subjects map[string]model.ChatActionTarget) []model.ChatAction {
@@ -329,13 +332,18 @@ func (r *RefResolver) actionsFor(ctx context.Context, clusterID string, refs []m
 		if c.Kind != toolkit.RefIncident {
 			continue
 		}
-		code := model.ChatActionViewChain
-		if r.hasProposedPlan(ctx, clusterID, c.Name) {
-			code = model.ChatActionReviewPlan
+		action := model.ChatAction{Code: model.ChatActionViewChain, Target: subjects[c.Name]}
+		if r.plans != nil {
+			switch proposed, err := r.plans.HasProposed(ctx, clusterID, c.Name); {
+			case err != nil:
+				log.Warn("查事件有没有待批准的方案失败，按钮写明没读到", "incident", c.Name, "err", err)
+				action.PlansUnread = true
+			case proposed:
+				action.Code = model.ChatActionReviewPlan
+			}
 		}
-		target := subjects[c.Name]
-		target.Kind, target.Ref = c.Kind, c.Name
-		out = append(out, model.ChatAction{Code: code, Target: target})
+		action.Target.Kind, action.Target.Ref = c.Kind, c.Name
+		out = append(out, action)
 	}
 	return out
 }
@@ -351,20 +359,4 @@ func incidentActionTarget(inc *aiops.Incident) model.ChatActionTarget {
 		at = inc.StartedAt.UTC().Format(time.RFC3339)
 	}
 	return model.ChatActionTarget{Name: name, At: at}
-}
-
-func (r *RefResolver) hasProposedPlan(ctx context.Context, clusterID, incidentID string) bool {
-	if r.plans == nil {
-		return false
-	}
-	plans, err := r.plans.List(ctx, clusterID, incidentID)
-	if err != nil {
-		return false // 方案读不出来时退回「看故障链」，同一个页面，不影响回答
-	}
-	for _, p := range plans {
-		if p.Status == model.PlanProposed {
-			return true
-		}
-	}
-	return false
 }

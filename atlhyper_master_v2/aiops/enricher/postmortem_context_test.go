@@ -29,8 +29,8 @@ func (r *recordingPostmortemAI) Analyze(ctx context.Context, req *ai.AnalyzeRequ
 
 type staticPlans []*model.ActionPlan
 
-func (p staticPlans) List(context.Context, string, string) ([]*model.ActionPlan, error) {
-	return p, nil
+func (p staticPlans) ListPlans(context.Context, string, string, int) (*model.PlanListing, error) {
+	return &model.PlanListing{Plans: p}, nil
 }
 
 const (

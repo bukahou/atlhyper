@@ -3,13 +3,14 @@
 package enricher
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
-
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -208,7 +209,58 @@ func planUnmetNote(st model.PlanStep) string {
 	return ""
 }
 
-// buildPlans 「这起事件里的方案」一节；没有方案为空串
+// planEvidence 这起事件的方案读到什么：listing 读到的；failed 没读到（读库失败）。两样都是零值 = 没接上方案
+type planEvidence struct {
+	listing *model.PlanListing
+	failed  bool
+}
+
+// maxFinishedPlans 给模型的已结束方案最多几份（没结束的不限；更早结束的几份写明没列）
+const maxFinishedPlans = 10
+
+// plansUnreadNote 方案没读到时给模型的说明（与「没有方案」分开）
+const plansUnreadNote = "没读到（读库失败）：不能据此说这起事件没有方案，也不能说没有人批准过改动。"
+
+// readPlans 这起事件的方案，连同同一对象上一起事件留下、没有改回的
+func (e *Enricher) readPlans(ctx context.Context, incident *database.AIOpsIncident) planEvidence {
+	if e.planSource == nil {
+		return planEvidence{}
+	}
+	listing, err := e.planSource.ListPlans(ctx, incident.ClusterID, incident.ID, maxFinishedPlans)
+	if err != nil {
+		log.Warn("读事件的方案失败，上下文写明没读到", "incident", incident.ID, "err", err)
+		return planEvidence{failed: true}
+	}
+	return planEvidence{listing: listing}
+}
+
+// render 「这起事件里的方案」一节：没读到、没有、只列了一部分各写各的；没接上方案为空串
+func (p planEvidence) render(loc *time.Location) string {
+	switch {
+	case p.failed:
+		return plansUnreadNote
+	case p.listing == nil:
+		return ""
+	}
+	var b strings.Builder
+	if len(p.listing.Plans) == 0 && p.listing.FinishedOmitted == 0 {
+		b.WriteString("没有：这起事件还没有给出过方案。\n")
+	}
+	b.WriteString(buildPlans(p.listing.Plans, loc))
+	if n := p.listing.FinishedOmitted; n > 0 {
+		fmt.Fprintf(&b, "- 另有 %d 份更早结束的方案没列出来（没结束的都在上面）。\n", n)
+	}
+	for _, left := range p.listing.Leftover {
+		still := "改动还留在对象上"
+		if left.ChangeGone {
+			still = "对象之后又被改过，现在已不是它设的值"
+		}
+		fmt.Fprintf(&b, "上一起事件（%s）留下的，不是这起事件的方案；没有自动改回，%s：\n%s", left.IncidentID, still, buildPlans([]*model.ActionPlan{left}, loc))
+	}
+	return b.String()
+}
+
+// buildPlans 各份方案逐条写；没有方案为空串
 func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 	if len(plans) == 0 {
 		return ""
