@@ -70,7 +70,7 @@ const usageSeries = (metric: string): Schemas["PodSeriesView"] => {
   const values = memory ? rise(60, 0.44, 0.71, 20) : wave(60, 0.31, 0.06);
   return {
     metric: memory ? "memory" : "cpu", unit: memory ? "bytes" : "cores", limit, request: limit / 4, stepSeconds: 60, freshness: { lastAt: NOW, stale: false },
-    points: values.map((ratio, i) => ({ at: ago((59 - i) * MINUTE), value: ratio * limit, max: ratio * limit * 1.1, limitRatio: ratio, maxLimitRatio: ratio * 1.1, pods: 3 })),
+    points: values.map((ratio, i) => ({ at: ago((59 - i) * MINUTE), value: ratio * limit, max: ratio * limit * 1.1, limitRatio: Math.round(ratio * 1000) / 10, maxLimitRatio: Math.round(ratio * 1100) / 10, pods: 3 })),
   };
 };
 
