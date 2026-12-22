@@ -39,7 +39,7 @@ const podRow = (name: string, namespace: string, cpu: string, cpuPct: number | n
 });
 
 const pod = (name: string, namespace: string, deployment: string, over: Partial<Schemas["K8sPodItem"]> = {}): Schemas["K8sPodItem"] => ({
-  name, namespace, deployment, ready: "1/1", phase: "Running", statusLevel: "success", restarts: 0, cpuText: "120m", memoryText: "212Mi", startTime: ago(3 * DAY), node: "node-2", age: "3d", usage: { cpuLimitPct: 12.4, memoryLimitPct: 41.3 }, ...over,
+  name, namespace, deployment, ready: "1/1", phase: "Running", statusLevel: "success", restarts: 0, cpuText: "120m", memoryText: "212.35 MiB", startTime: ago(3 * DAY), node: "node-2", age: "3d", usage: { cpuLimitPct: 12.4, memoryLimitPct: 41.3 }, ...over,
 });
 
 export const PROBLEM_POD = "checkout-7d9f8b6c5-x2k4j";
@@ -96,11 +96,11 @@ export const infraData = {
   "GET /api/v2/node-metrics/{name}/history": ({ params: p }) => ({ nodeName: p.name, start: ago(HOUR), end: NOW, data: { cpu: curve(48, 6), memory: curve(86, 2), disk: curve(54, 0.2), temp: curve(58, 4), memPressure: curve(0.4, 0.3), diskIO: curve(3500000, 900000), network: curve(6300000, 1200000) } }),
   "GET /api/v2/pods/on-node": {
     message: "ok", collection,
-    data: { sort: "memory", pods: [podRow("orders-db-0", "data", "412m", 41.2, "1.8Gi", 92.4), podRow(PROBLEM_POD, "shop", "95m", 9.5, "366Mi", 71.4, 4), podRow("recommendation-engine-worker-66f7d9c8d4-4zv8k", "shop", "1.2", 100, "3.4Gi", 100), podRow("kube-proxy-8xk2p", "kube-system", "4m", null, "38Mi", null)], finished: [{ ...podRow("nightly-report-29500000-w4c7z", "batch", "", null, "", null), phase: "Succeeded" }] },
+    data: { sort: "memory", pods: [podRow("orders-db-0", "data", "412m", 41.2, "1.8 GiB", 92.4), podRow(PROBLEM_POD, "shop", "95m", 9.5, "366.42 MiB", 71.4, 4), podRow("recommendation-engine-worker-66f7d9c8d4-4zv8k", "shop", "1.2", 100, "3.4 GiB", 100), podRow("kube-proxy-8xk2p", "kube-system", "4m", null, "38.1 MiB", null)], finished: [{ ...podRow("nightly-report-29500000-w4c7z", "batch", "", null, "", null), phase: "Succeeded" }] },
   },
   "GET /api/v2/resources/counts": { sections: counts, groups: (["workloads", "pods", "network", "storage", "config", "events"] as const).map((key) => { const kinds = counts.flatMap((s) => s.kinds).filter((k) => k.group === key); return { key, count: kinds.reduce((n, k) => n + k.count, 0), first: kinds[0].kind, incomplete: [] }; }) },
   "GET /api/v2/namespaces": { ...list(services), countCollection: { pods: collection } },
-  "GET /api/v2/pods": list([pod(PROBLEM_POD, "shop", "checkout", { restarts: 4, statusLevel: "error", statusReason: "CrashLoopBackOff", ready: "0/1", usage: { cpuLimitPct: 9.5, memoryLimitPct: 100 } }), pod("catalog-5c8d7f9b4-q7m2n", "shop", "catalog"), pod("recommendation-engine-worker-66f7d9c8d4-4zv8k", "shop", "recommendation-engine-worker", { memoryText: "3.4Gi", usage: { cpuLimitPct: 100, memoryLimitPct: 100 } }), pod("orders-db-0", "data", "orders-db", { memoryText: "1.8Gi", usage: { cpuLimitPct: null, memoryLimitPct: 92.4 } })]),
+  "GET /api/v2/pods": list([pod(PROBLEM_POD, "shop", "checkout", { restarts: 4, statusLevel: "error", statusReason: "CrashLoopBackOff", ready: "0/1", usage: { cpuLimitPct: 9.5, memoryLimitPct: 100 } }), pod("catalog-5c8d7f9b4-q7m2n", "shop", "catalog"), pod("recommendation-engine-worker-66f7d9c8d4-4zv8k", "shop", "recommendation-engine-worker", { memoryText: "3.4 GiB", usage: { cpuLimitPct: 100, memoryLimitPct: 100 } }), pod("orders-db-0", "data", "orders-db", { memoryText: "1.8 GiB", usage: { cpuLimitPct: null, memoryLimitPct: 92.4 } })]),
   "GET /api/v2/pods/detail": ({ query }) => ({
     message: "ok", collection,
     data: {

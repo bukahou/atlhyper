@@ -7,6 +7,8 @@ import { checkRequest, checkResponse, matchRoute, successStatusOf } from "./spec
 import { Failure, type FakeRequest, type Handler, type Handlers, type RouteKey } from "./routes";
 
 const API = /^\/api\//;
+/** 对话的回答是一条事件流，规格里没有写它，单独回 */
+const CHAT = "/api/v2/ai/chat";
 
 export interface ReceivedCall {
   key: string;
@@ -18,6 +20,8 @@ export interface ReceivedCall {
 export class FakeBackend {
   readonly problems: string[] = [];
   readonly calls: ReceivedCall[] = [];
+  /** 对话里答什么 */
+  answerText = "Checkout slowed down after release 3.5.6.";
   /** 还没答完的请求数 */
   pending = 0;
   private readonly handlers: Map<string, Handler<RouteKey>>;
@@ -64,6 +68,7 @@ export class FakeBackend {
 
   private async answer(route: Route, url: URL): Promise<void> {
     const method = route.request().method();
+    if (url.pathname === CHAT) return this.stream(route);
     const matched = matchRoute(method, url.pathname);
     const handler = matched && this.handlers.get(matched.key);
     if (!matched || handler === undefined || handler === null) {
@@ -79,6 +84,14 @@ export class FakeBackend {
     const [status, content] = reply instanceof Failure ? [reply.status, reply.body] : [successStatusOf(matched), reply];
     this.note(`${matched.key} 的回应`, checkResponse(matched, status, content));
     return content === undefined ? route.fulfill({ status }) : route.fulfill({ status, json: content });
+  }
+
+  private stream(route: Route): Promise<void> {
+    const events = [
+      { type: "text", round: 1, content: this.answerText },
+      { type: "done", stats: { rounds: 1, totalToolCalls: 0, inputTokens: 1200, outputTokens: 40 }, end: "answered" },
+    ];
+    return route.fulfill({ contentType: "text/event-stream", body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("") });
   }
 
   private note(what: string, problems: string[]) {

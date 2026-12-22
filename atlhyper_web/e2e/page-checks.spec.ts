@@ -9,6 +9,7 @@ const CASES: { check: Exclude<keyof PageProbe, "words">; name: string; bad: stri
   { check: "cut", name: "截断没有省略号", bad: `<b style="${CUT}">a very long title</b>`, good: "<b>a very long title</b>" },
   { check: "cut", name: "有省略号、悬停没有全文", bad: `<b style="${CUT};text-overflow:ellipsis">a very long title</b>`, good: `<b title="a very long title" style="${CUT};text-overflow:ellipsis">a very long title</b>` },
   { check: "cut", name: "数被截掉（有全文也不行）", bad: `<b title="1,043 / 2.31%" style="${CUT};text-overflow:ellipsis">1,043 / 2.31%</b>`, good: "<b>1,043 / 2.31%</b>" },
+  { check: "spilling", name: "字伸到卡片外面", bad: '<div class="card" style="width:60px;white-space:nowrap">a very long title</div>', good: '<div class="card">a very long title</div>' },
   { check: "overlapping", name: "两段字压在一起", bad: '<p style="margin:0">first line</p><p style="margin:-14px 0 0">second line</p>', good: "<p>first line</p><p>second line</p>" },
   { check: "stretched", name: "图里的字被拉长", bad: '<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="600" height="100"><text y="50">12:00</text></svg>', good: '<svg width="600" height="100"><text y="50">12:00</text></svg>' },
   { check: "switchesWithoutText", name: "开关旁边没有字", bad: '<section><p>text above</p><button role="switch" aria-label="only missing" style="display:block">&#8203;</button></section>', good: '<label><button role="switch" aria-label="only missing"></button> only missing</label>' },

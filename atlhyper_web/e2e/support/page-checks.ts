@@ -69,6 +69,19 @@ function installProbe() {
     return [...new Set(found)];
   };
 
+  /** 字伸到了所在卡片的外面 */
+  const spilling = () => {
+    const found = new Set<string>();
+    for (const { text, el, rects } of texts()) {
+      const card = el.closest(".card");
+      // 抽屉写在卡片里、画在最上层，不算在卡片外面
+      if (!card || card.contains(el.closest("[role=dialog]"))) continue;
+      const edge = card.getBoundingClientRect();
+      for (const r of rects.map((rect) => visiblePart(el, rect))) if (r.right > r.left && r.bottom > r.top && (r.right > edge.right + 1 || r.left < edge.left - 1)) found.add(`「${text}」伸出卡片 ${Math.round(Math.max(r.right - edge.right, edge.left - r.left))}px`);
+    }
+    return [...found];
+  };
+
   /** 图里的字被横着或竖着拉过 */
   const stretched = () =>
     [...document.querySelectorAll<SVGTextElement>("svg text")]
@@ -171,12 +184,13 @@ function installProbe() {
 
   const words = () => [...texts()].map(({ text }) => text);
 
-  Object.assign(window, { pageProbe: { sideways, cut, overlapping, stretched, switchesWithoutText, faint, words } });
+  Object.assign(window, { pageProbe: { sideways, cut, spilling, overlapping, stretched, switchesWithoutText, faint, words } });
 }
 
 export interface PageProbe {
   sideways: () => string[];
   cut: () => string[];
+  spilling: () => string[];
   overlapping: () => string[];
   stretched: () => string[];
   switchesWithoutText: () => string[];
