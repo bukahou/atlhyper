@@ -16,9 +16,12 @@ export interface IncidentDetailTranslations {
   ongoingFor: string;
   /** 风险已回落、正在确认：{duration} 持续了多久（到回落为止），{remaining} 还要稳多久（后端给） */
   clearingFor: string;
-  /** 服务实际恢复：{time}；拿不到时用 actualRecoveryUnknown */
+  /** 服务实际恢复：{time} */
   actualRecovery: string;
-  actualRecoveryUnknown: string;
+  /** 拿不到服务恢复的时刻时：改说风险回落的时刻 {time}，并说明为什么（{kind} = 主体的类型） */
+  riskFell: { no_ready_state: string; not_observed: string };
+  /** 失联关闭：两个时刻都没有 */
+  actualRecoveryLost: string;
   /** 这一项证据不足（后端给哪一路 source、沿用还是没采到 state、最后可信时间）：line 带 {source} {state} {time}，不知道时间用 lineNoTime */
   evidenceGaps: {
     line: string;

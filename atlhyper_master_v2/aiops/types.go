@@ -749,11 +749,23 @@ type IncidentClearing struct {
 
 // IncidentActualRecovery 服务实际恢复：主体对象再次就绪的时刻（快照里对象自己的就绪条件给的，落在这一轮异常期间才算）
 type IncidentActualRecovery struct {
-	At *time.Time `json:"at"` // 拿不到为 null（页面写「未知」）
+	At *time.Time `json:"at"` // 拿不到为 null（原因见 UnknownReason）
 	// Basis 时刻从哪来：pod_ready（Pod 就绪）/ pods_ready（工作负载名下的 Pod 都就绪，取最后一个就绪的）/
 	// probe_ok（探测开的事件：失败之后第一次打得开的那次探测）；拿不到为空串
 	Basis string `json:"basis"`
+	// UnknownReason 拿不到时为什么：no_ready_state（这类主体没有就绪状态可看：服务、入口、日志……）/
+	// not_observed（有就绪状态，但没看到它在这一轮里重新就绪）/ lost（失联关闭，期间没有一直看着它）；拿到了为空串
+	UnknownReason string `json:"unknownReason"`
+	// RiskFellAt 风险回落的时刻（事件的时长算到这一刻）：拿不到服务恢复时页面改说这个；失联关闭的没有
+	RiskFellAt *time.Time `json:"riskFellAt"`
 }
+
+// 服务恢复的时刻为什么拿不到
+const (
+	RecoveryUnknownNoReadyState = "no_ready_state"
+	RecoveryUnknownNotObserved  = "not_observed"
+	RecoveryUnknownLost         = "lost"
+)
 
 // 服务实际恢复的时刻从哪来
 const (

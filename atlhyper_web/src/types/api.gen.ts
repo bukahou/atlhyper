@@ -9051,6 +9051,16 @@ export interface components {
              * @enum {string}
              */
             basis: "" | "pod_ready" | "pods_ready" | "probe_ok";
+            /**
+             * @description 拿不到时为什么。no_ready_state = 这类主体没有就绪状态可看（服务、入口、日志……）；not_observed = 没看到它在这一轮里重新就绪；lost = 失联关闭，期间没有一直看着它；拿到了为空串
+             * @enum {string}
+             */
+            unknownReason: "" | "no_ready_state" | "not_observed" | "lost";
+            /**
+             * Format: date-time
+             * @description 风险回落的时刻（事件的时长算到这一刻）；失联关闭的为 null
+             */
+            riskFellAt: string | null;
         };
         ChainRoundSegment: {
             /** @description 第几段（从 1 算） */

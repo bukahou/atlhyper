@@ -18933,7 +18933,7 @@ components:
     AIOpsIncidentActualRecovery:
       type: object
       additionalProperties: false
-      required: [at, basis]
+      required: [at, basis, unknownReason, riskFellAt]
       properties:
         at:
           type: string
@@ -18944,6 +18944,15 @@ components:
           type: string
           enum: ['', pod_ready, pods_ready, probe_ok]
           description: pod_ready = Pod 就绪；pods_ready = 工作负载名下的 Pod 都就绪、取最后一个；probe_ok = 失败之后第一次打得开的那次探测；拿不到为空串
+        unknownReason:
+          type: string
+          enum: ['', no_ready_state, not_observed, lost]
+          description: 拿不到时为什么。no_ready_state = 这类主体没有就绪状态可看（服务、入口、日志……）；not_observed = 没看到它在这一轮里重新就绪；lost = 失联关闭，期间没有一直看着它；拿到了为空串
+        riskFellAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 风险回落的时刻（事件的时长算到这一刻）；失联关闭的为 null
     ChainRoundSegment:
       type: object
       additionalProperties: false
