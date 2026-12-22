@@ -642,7 +642,6 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pAIAnalyze, "/api/v2/aiops/ai/analyze", "execute", "ai_analysis", aiopsAIH.AnalyzeHandler)
 
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/providers", aiProviderH.ProvidersHandler)
-	r.route(mGet, pAISettingsRead, "/api/v2/ai/settings", aiProviderH.SettingsHandler)
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/budgets", aiProviderH.BudgetsHandler)
 	autonomyH := handler.NewAutonomyHandler(r.autonomy)
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/autonomy", autonomyH.Get)

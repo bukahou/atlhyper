@@ -139,15 +139,6 @@ func providerIDOf(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return id, true
 }
 
-// SettingsHandler GET /api/v2/ai/settings
-func (h *AIProviderHandler) SettingsHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-	h.getSettings(w, r)
-}
-
 // ==================== Implementation ====================
 
 // listProviders プロバイダー一覧取得
@@ -332,20 +323,6 @@ func (h *AIProviderHandler) deleteProvider(w http.ResponseWriter, r *http.Reques
 	}
 
 	handler.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
-}
-
-// getSettings AI 全局設定取得
-func (h *AIProviderHandler) getSettings(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-
-	providers, err := h.svc.ListAIProviders(ctx)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 提供商失败")
-		return
-	}
-
-	handler.WriteJSON(w, http.StatusOK, aiSettingsOf(providers))
 }
 
 // aiSettingsOf 是否已有模型负责对话（有模型持有 chat 用途才能开对话）

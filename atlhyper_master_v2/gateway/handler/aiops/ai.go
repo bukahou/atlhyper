@@ -4,6 +4,8 @@
 package aiops
 
 import (
+	"context"
+
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"encoding/json"
 	"errors"
@@ -38,6 +40,8 @@ type conversationListResponse struct {
 	Conversations []*aiPkg.Conversation `json:"conversations"`
 	// RetentionDays 多少天没再提问的对话会自动删除；0 = 不清理
 	RetentionDays int `json:"retentionDays"`
+	// ChatReady 有没有给对话分配模型：能提问的人（1 级起）看不了 AI 设置，由列表带给页面，没有时页面说明而不是给一个用不了的输入框
+	ChatReady bool `json:"chatReady"`
 }
 
 // ==================== 对话管理 ====================
@@ -114,7 +118,13 @@ func (h *AIHandler) listConversations(w http.ResponseWriter, r *http.Request) {
 		convs = []*aiPkg.Conversation{}
 	}
 
-	handler.WriteJSON(w, http.StatusOK, conversationListResponse{Conversations: convs, RetentionDays: handler.RetentionDays(h.conversationRetention)})
+	handler.WriteJSON(w, http.StatusOK, conversationListResponse{Conversations: convs, RetentionDays: handler.RetentionDays(h.conversationRetention), ChatReady: h.chatReady(r.Context())})
+}
+
+// chatReady 有没有给对话分配模型。只有确实没分配才算没准备好：额度用完、读不到设置等照常让人问，提问时说是什么原因
+func (h *AIHandler) chatReady(ctx context.Context) bool {
+	_, err := h.aiService.RouteRole(ctx, aiPkg.RoleChat)
+	return !errors.Is(err, aiPkg.ErrRoleNotAssigned)
 }
 
 // ConversationMessages GET /api/v2/ai/conversations/{id}/messages

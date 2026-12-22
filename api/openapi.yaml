@@ -2778,24 +2778,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
-  /api/v2/ai/settings:
-    get:
-      operationId: getAISettings
-      summary: AI 设置：是否已有模型负责对话
-      x-permission: ai.settings.read
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AISettings'
-        '500':
-          description: 读取失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
   /api/v2/ai/budgets:
     get:
       operationId: listAIRoleBudgets
@@ -18220,7 +18202,7 @@ components:
     AIConversationListResponse:
       type: object
       additionalProperties: false
-      required: [conversations, retentionDays]
+      required: [conversations, retentionDays, chatReady]
       properties:
         conversations:
           type: array
@@ -18230,6 +18212,9 @@ components:
           type: integer
           minimum: 0
           description: 多少天没再提问的对话会自动删除（取 MASTER_AI_CONVERSATION_RETENTION 的实际值，不足一天按一天）；0 = 不清理
+        chatReady:
+          type: boolean
+          description: 有没有给对话分配模型；没有时提不了问（额度用完不算，提问时会说）
     AIConversation:
       type: object
       additionalProperties: false
