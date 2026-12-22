@@ -15,10 +15,18 @@ export const expectedZh = {
   causeUnnamed: { rollout: "发布", window: "维护时段" } satisfies Record<Kind, string> as Record<Kind, string>,
   list: {
     title: "计划内的中断",
-    count: "计划内 {n} 起",
-    hint: "事先知道会断的（发布时先停旧的再起新的等）：不通知、不自动调查，不算进上面的数",
-    show: "展开",
-    hide: "收起",
+    count: "计划内的中断 {n} 起",
+    /** 最近一次：{cause} 原因，{at} 什么时候开始，{d} 断了多久，{state} 现在怎样 */
+    latest: "最近一次：{cause}，{at} 起断了 {d}，{state}",
+    latestLive: "正在断：{cause}，{at} 开始",
+    /** 失联关闭：不知道断了多久 */
+    latestUnknown: "最近一次：{cause}，{at} 开始，{state}",
+    clearing: "已经回落，正在确认",
+    hint: "事先就知道会断的，不是故障：不通知、不自动调查，不算进上面的数",
+    open: "只看计划内的",
+    back: "回到全部事件",
+    sorted: "按最近一次出问题的时间排",
+    empty: "没有计划内的中断",
   },
   /** 统计卡「最近 7 天」的说明里那一句 */
   notCounted: "不含计划内的 {n} 起",

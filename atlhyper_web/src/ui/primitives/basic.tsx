@@ -137,4 +137,4 @@ export function Seg<T extends string>({ options, value, onChange, label }: { opt
 
 export const Spinner = () => <i className="spin" aria-hidden="true" />;
 
-export const Skeleton = ({ width }: { width?: string }) => <div className="skel" style={width ? { width } : undefined} />;
+export const Skeleton = ({ width }: { width?: string }) => <span className="skel" style={width ? { width } : undefined} />;

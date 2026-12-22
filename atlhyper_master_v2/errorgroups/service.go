@@ -38,6 +38,7 @@ type Service struct {
 	incidents IncidentReader    // nil = 一回开始时不记事件
 	watchers  ConditionWatchers // nil = 不反查盯着这一种的条件开的事件
 	snaps     SnapshotReader    // nil = 详情不列被终止的容器
+	progress  IncidentProgress  // nil = 详情不带挂着的事件查到哪一步
 	now       func() time.Time
 
 	mu        sync.Mutex
@@ -520,21 +521,17 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 		out.Logs = s.sampleLogs(ctx, q.ClusterID, stat.Samples[0])
 	}
 	out.Kills = s.killsIn(q.ClusterID, stat.Namespace, stat.Service, res.From, res.To)
-	eps, err := s.repo.ListEpisodes(ctx, q.ClusterID, view.episodeFingerprint(&stat, q.Fingerprint), maxEpisodes)
-	if err != nil {
-		return nil, fmt.Errorf("读错误回合: %w", err)
+	if out.Episodes, err = s.episodesOf(ctx, q.ClusterID, view.episodeFingerprint(&stat, q.Fingerprint)); err != nil {
+		return nil, err
 	}
-	for _, e := range eps {
-		v := model.ErrorEpisodeView{StartedAt: stamp(e.StartedAt), Count: e.Count, IncidentID: e.IncidentID}
-		if !e.EndedAt.IsZero() {
-			v.EndedAt = stamp(e.EndedAt)
-		}
-		out.Episodes = append(out.Episodes, v)
-	}
+	out.Concentration = concentrationOf(res.Dimensions, stat.Count)
+	out.Recurrence = recurrenceOf(out.Episodes, q.To)
+	out.SampleCommon = sampleCommonOf(out.Samples, stat.Service, stat.Operation)
+	out.Incident = s.incidentOf(ctx, q, out)
 	// 代码改动从最近一回（各回按开始时间倒序）开始看；没有回合时从第一次出现看
 	codeStart, _ := seenRange(&stat, q.Fingerprint, view)
-	if len(eps) > 0 {
-		codeStart = eps[0].StartedAt
+	if len(out.Episodes) > 0 {
+		codeStart, _ = time.Parse(time.RFC3339, out.Episodes[0].StartedAt)
 	}
 	out.CodeWindow = codeWindowFor(codeStart, s.now())
 	if out.Group.Environment != "" { // 报了环境的才按环境找仓库；没报环境、旧指纹那一种（几个环境合起来）与以前一样不分环境
@@ -733,6 +730,9 @@ func (s *Service) ErrorGroupName(ctx context.Context, clusterID, fingerprint str
 
 // SetWatchers 接上告警条件：错误分组能反查「哪起事件在盯它」（条件过线晚于这一回开始时，回合里记不到那起事件）
 func (s *Service) SetWatchers(w ConditionWatchers) { s.watchers = w }
+
+// SetIncidentProgress 接上事件的调查进度（错误详情里挂着的那起事件查到哪一步）
+func (s *Service) SetIncidentProgress(p IncidentProgress) { s.progress = p }
 
 // envFacets 环境筛选的选项：种数多的在前，同数按名字（空串 = 未标环境，排在同数的最前）
 func envFacets(kinds map[string]int) []model.EnvironmentFacet {

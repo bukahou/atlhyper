@@ -5,7 +5,8 @@ import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import type { components } from "@/types/api.gen";
 import type { IncidentTimelineItem } from "@/types/incident-view";
 import { isPlanned } from "@/ui/incidents/format";
-import { expectedCause, expectedNotice, expectedTimelineText, incidentTones, last7dNoteText } from "./expected";
+import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
+import { expectedCause, expectedNotice, expectedTimelineText, incidentTones, last7dNoteText, plannedLatestText } from "./expected";
 
 type Expected = components["schemas"]["IncidentExpected"];
 const rollout: Expected = { kind: "rollout", label: "checkout", until: "2026-01-05T03:10:00Z", labelHidden: false, overdueAt: null };
@@ -31,6 +32,24 @@ describe("expectedCause", () => {
     expect(expectedCause(maintenance, expectedZh)).toBe("维护时段「每周重启」");
     expect(expectedCause({ kind: "window", label: "" }, expectedZh)).toBe("维护时段");
     expect(expectedCause(rollout, expectedJa)).toBe("checkout のリリース");
+  });
+});
+
+describe("plannedLatestText（列表上方那条的最近一次）", () => {
+  const base = { state: "stable", startedAt: "03:00", activeSeconds: 30, episodes: 1, endUnknown: false, clearing: null, closeReason: "recovered" as const, expected: rollout };
+  const text = (x: object, zh = true) => plannedLatestText({ ...base, ...x }, zh ? expectedZh : expectedJa, zh ? incidentsZh : incidentsJa, (iso) => iso);
+  it("断完的写原因、什么时候、断了多久、现在怎样", () => {
+    expect(text({})).toBe("最近一次：发布 checkout，03:00 起断了 30 秒，已恢复");
+    expect(text({ state: "recovery", closeReason: "" })).toContain("已恢复");
+    expect(text({ expected: maintenance, activeSeconds: 180 })).toBe("最近一次：维护时段「每周重启」，03:00 起断了 3 分钟，已恢复");
+    expect(text({}, false)).toContain("checkout のリリース、03:00 から 30 秒");
+  });
+  it("还在断的不写断了多久；已回落、正在确认的写正在确认", () => {
+    expect(text({ state: "incident", closeReason: "" })).toBe("正在断：发布 checkout，03:00 开始");
+    expect(text({ state: "incident", closeReason: "", clearing })).toBe("最近一次：发布 checkout，03:00 起断了 30 秒，已经回落，正在确认");
+  });
+  it("失联关闭的不写时长", () => {
+    expect(text({ endUnknown: true, closeReason: "stale" })).not.toMatch(/断了|秒/);
   });
 });
 

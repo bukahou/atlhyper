@@ -1,5 +1,7 @@
 package model
 
+import "AtlHyper/atlhyper_master_v2/codeframe"
+
 // error_code.go 一种错误的代码位置与新旧判断（错误详情「出错的位置」的第二层、「新引入还是旧问题」卡），
 // 代码片段、一个提交改了什么、一个文件或目录的修改历史。规则在 codelocate；这里只是接口的形状，码由页面按码取说法。
 
@@ -82,6 +84,61 @@ type ErrorCodeView struct {
 	SamplePod string     `json:"samplePod"`
 	SampleAt  string     `json:"sampleAt"`
 	Origin    CodeOrigin `json:"origin"`
+	// CallPath 先列哪几层、收起几层（归属按 Frames 的 class，出错的那一层按 Primary）
+	CallPath codeframe.CallPath `json:"callPath"`
+	// Headline 结论一句是哪一种；Timeline 来龙去脉的几个时刻（按先后）
+	Headline ErrorCodeHeadline `json:"headline"`
+	Timeline []ErrorCodeMoment `json:"timeline"`
+	// ReleasesBeforeEpisode 这一回开始之前最近的发布里、不在 Origin.ReleasesBefore 里的（老错误又出现时，第一次出现之前的发布已经很旧）
+	ReleasesBeforeEpisode []CodeReleaseNear `json:"releasesBeforeEpisode"`
+}
+
+// 结论一句是哪一种（ErrorCodeHeadline.Kind）
+const (
+	CodeHeadIntroduced        = "introduced"          // 新引入：随哪次发布带进来、隔了多久见 Origin
+	CodeHeadIntroducedLate    = "introduced_late"     // 早先引入：也是那次发布带进来的，上线很久以后才第一次出错（判断仍是 introduced）
+	CodeHeadErrorBeforeChange = "error_before_change" // 旧问题：改这几行的提交上线之前就有这种错误
+	CodeHeadCodeUnchanged     = "code_unchanged"      // 旧问题：有发布记录以来这几行没改过
+	CodeHeadUndecided         = "undecided"           // 定位到了，说不清新旧（原因见 Origin.Reasons）
+	CodeHeadNotLocated        = "not_located"         // 没定位到具体哪一行（原因见 Reasons，怎么才能有见 Fix）
+)
+
+// 没定位到时怎么才能有（ErrorCodeHeadline.Fix）
+const (
+	CodeFixPickRange       = "pick_range"       // 这段时间里没有样例：换一段有出错的时间
+	CodeFixRegisterSource  = "register_source"  // 登记这个服务的仓库
+	CodeFixAllowRepo       = "allow_repo"       // 让仓库可读
+	CodeFixLabelImage      = "label_image"      // 让镜像写明是哪个提交
+	CodeFixRetryLater      = "retry_later"      // GitHub 限流或出错：稍后再看
+	CodeFixRecordException = "record_exception" // 让应用把异常（带调用栈）记进链路
+	CodeFixStackFormat     = "stack_format"     // 有调用栈但格式认不出：用语言运行时的标准写法
+	CodeFixNone            = ""                 // 没有能做的（如栈里全是库、只有生成的代码），或已经定位到
+)
+
+// ErrorCodeHeadline 结论一句
+type ErrorCodeHeadline struct {
+	Kind string `json:"kind"`
+	// UnchangedSeconds 旧问题时：这几行最后的改动距现在多久（秒）；其余为 null
+	UnchangedSeconds *int64 `json:"unchangedSeconds"`
+	Fix              string `json:"fix"`
+}
+
+// 来龙去脉里的时刻（ErrorCodeMoment.Kind）
+const (
+	CodeMomentChanged   = "changed"    // 这几行最后的改动
+	CodeMomentLive      = "live"       // 随发布开始运行（第一次看到新版本的 Pod 在跑，比发布记录里开始变更的时刻晚一点）
+	CodeMomentFirstSeen = "first_seen" // 第一次出错
+	CodeMomentEpisode   = "episode"    // 这一回开始（第一回就是第一次出错，不另列）
+)
+
+// ErrorCodeMoment 来龙去脉里的一个时刻
+type ErrorCodeMoment struct {
+	Kind string `json:"kind"`
+	At   string `json:"at"`
+	// Before 真正的时刻早于 At（有发布记录之前就在运行、第一次出错比保留期还老）
+	Before bool `json:"before"`
+	// GapSeconds 到下一个时刻隔了多久（秒）：只在开始运行 → 第一次出错这一段给，其余为 null
+	GapSeconds *int64 `json:"gapSeconds"`
 }
 
 // CodeSourceRef 用的是哪个仓库与提交、各靠什么认出来的

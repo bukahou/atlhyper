@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAP_NODE, mapEdgePath, mapLayout } from "./map-layout";
+import { MAP_NODE, mapEdgePath, mapLayout, MAP_TEXT, fitMapText } from "./map-layout";
 
 describe("mapLayout", () => {
   const nodes = [
@@ -61,5 +61,23 @@ describe("mapLayout 的业务层分列", () => {
       { id: "db", tier: "data" },
     ]);
     expect(l.pos.db.x - l.pos.a.x).toBe(280);
+  });
+});
+
+describe("方块里的字", () => {
+  // 等宽字体：拉丁字符 0.6 个字号宽，汉字、假名一个字号宽
+  const widthOf = (text: string, size: number) => [...text].reduce((n, c) => n + (c.charCodeAt(0) < 0x2e80 ? 0.6 : 1) * size, 0);
+  it("装得下的照写；长域名截短并以省略号结尾，不伸出方块", () => {
+    expect(fitMapText("checkout", 12.5)).toBe("checkout");
+    const long = fitMapText("payments-callback-staging.example.com", 12.5);
+    expect(long.startsWith("payments-callback")).toBe(true);
+    expect(long.endsWith("…")).toBe(true);
+    expect(widthOf(long, 12.5)).toBeLessThanOrEqual(MAP_TEXT.width);
+    expect(MAP_TEXT.left + MAP_TEXT.width).toBeLessThan(MAP_NODE.width);
+  });
+  it("汉字按一个字号宽算", () => {
+    const text = fitMapText("命名空间很长很长很长很长 · 120/秒 · 340 毫秒", 11);
+    expect(text.endsWith("…")).toBe(true);
+    expect(widthOf(text, 11)).toBeLessThanOrEqual(MAP_TEXT.width);
   });
 });

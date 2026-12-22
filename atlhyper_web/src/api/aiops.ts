@@ -347,6 +347,8 @@ export interface IncidentCounts {
   resolved: number;
   unowned: number;
   postmortemPending: number;
+  /** 计划内的中断（不在上面几个数里）；旧版主控不给 */
+  expected?: number;
 }
 
 // 依赖图追踪（G3 接线，2026-08-29）：从某实体出发沿边遍历上/下游。

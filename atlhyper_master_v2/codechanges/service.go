@@ -84,10 +84,14 @@ func (s *Service) Changes(ctx context.Context, q Query) (*model.CodeChanges, err
 	if err != nil {
 		return nil, err
 	}
-	compareFailed := false
+	compareFailed, sameCommit := false, 0
 	for _, r := range releases {
 		from, to := source.RevisionOfImageRef(r.FromImage), source.RevisionOfImageRef(r.ToImage)
-		if from == "" || to == "" || from == to {
+		if from != "" && from == to {
+			sameCommit++
+			continue
+		}
+		if from == "" || to == "" {
 			continue
 		}
 		rng, err := s.github.CompareCommits(ctx, repo, from, to)
@@ -110,17 +114,19 @@ func (s *Service) Changes(ctx context.Context, q Query) (*model.CodeChanges, err
 		out.Method = model.CodeByRelease
 		return out, nil
 	}
+	switch {
+	case compareFailed:
+		out.Reason = model.CodeGitHubFailed
+	case len(workloads) == 0:
+		out.Reason = model.CodeNoWorkload
+	case len(releases) == 0:
+		out.Reason = model.CodeNoRelease
+	case sameCommit == len(releases):
+		out.Reason = model.CodeSameCommit
+	default:
+		out.Reason = model.CodeNoCommitInTag
+	}
 	if q.ReleaseOnly {
-		switch {
-		case compareFailed:
-			out.Reason = model.CodeGitHubFailed
-		case len(workloads) == 0:
-			out.Reason = model.CodeNoWorkload
-		case len(releases) == 0:
-			out.Reason = model.CodeNoRelease
-		default:
-			out.Reason = model.CodeNoCommitInTag
-		}
 		return out, nil
 	}
 	commits, err := s.github.ListCommits(ctx, repo, codehost.CommitQuery{Ref: choice.Revision, Since: q.From.Add(-Lookback), Until: q.To, Limit: maxWindowCommits})
