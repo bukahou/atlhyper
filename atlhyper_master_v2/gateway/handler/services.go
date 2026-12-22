@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/telemetry"
 )
 
 // serviceListReader 只用这几个方法（service.Query 满足）
@@ -112,7 +113,9 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out, err := h.svc.ListServiceRows(r.Context(), clusterID, win, env)
+	ctx, done := telemetry.Step(r.Context(), "assemble services.list")
+	out, err := h.svc.ListServiceRows(ctx, clusterID, win, env)
+	done(err)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取服务列表失败")
 		return
@@ -146,7 +149,9 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out, err := h.svc.GetServiceDetail(r.Context(), clusterID, ns, name, win, env)
+	ctx, done := telemetry.Step(r.Context(), "assemble services.detail")
+	out, err := h.svc.GetServiceDetail(ctx, clusterID, ns, name, win, env)
+	done(err)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取服务详情失败")
 		return
@@ -169,7 +174,9 @@ func (h *ServicesHandler) Map(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out, err := h.svc.GetServiceMap(r.Context(), clusterID, win)
+	ctx, done := telemetry.Step(r.Context(), "assemble services.map")
+	out, err := h.svc.GetServiceMap(ctx, clusterID, win)
+	done(err)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取依赖图失败")
 		return

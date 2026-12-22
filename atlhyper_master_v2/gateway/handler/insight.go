@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/telemetry"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 	logmodel "AtlHyper/model_v3/log"
@@ -157,7 +158,9 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 				return
 			}
 		}
-		out, err := h.builder.Build(r.Context(), req)
+		ctx, done := telemetry.Step(r.Context(), "assemble insights."+scope)
+		out, err := h.builder.Build(ctx, req)
+		done(err)
 		switch {
 		case errors.Is(err, insight.ErrInvalidParams):
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
