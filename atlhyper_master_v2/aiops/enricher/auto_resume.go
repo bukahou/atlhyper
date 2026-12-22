@@ -15,8 +15,20 @@ import (
 // resumeLookback 接着定多久之内开立的：最长的等待是一个归组窗口（2 分钟），再留出重启本身要的时间
 const resumeLookback = 15 * time.Minute
 
+// resumeQueuedLookback 还在出问题的往回看得久一些：自动调查同时查的起数有上限，后面的可能排上很久还没轮到
+const resumeQueuedLookback = time.Hour
+
+// resumable 这起事件开立得够近、重启后还要接着定：now 之前 resumeLookback 之内的，或还在出问题、resumeQueuedLookback 之内的
+func resumable(inc *database.AIOpsIncident, now time.Time) bool {
+	if !inc.CreatedAt.Before(now.Add(-resumeLookback)) {
+		return true
+	}
+	active := inc.State == string(aiops.StateWarning) || inc.State == string(aiops.StateIncident)
+	return active && !inc.CreatedAt.Before(now.Add(-resumeQueuedLookback))
+}
+
 // ResumeAutoInvestigations 启动时接着定重启前没定下来的自动调查（须在引擎从库里放回组之后调用）。
-// 只看检测与告警条件开的（会等归组的那几种）、近 resumeLookback 之内开立的事件；已有自动调查的报告、
+// 只看检测与告警条件开的（会等归组的那几种）、开立得够近的事件（resumable）；已有自动调查的报告、
 // 或时间线记过「没有自动调查」的不再动。组里不是代表的直接记一条 grouped（不调模型）；其余的交回队列，
 // 照原来的规则定（代表等到窗口结束，已过了就马上查；之后的上限、预算照常）
 func (e *Enricher) ResumeAutoInvestigations(ctx context.Context) {
@@ -24,17 +36,17 @@ func (e *Enricher) ResumeAutoInvestigations(ctx context.Context) {
 		return
 	}
 	e.restoreWithheldOnStart(ctx)
-	since := time.Now().Add(-resumeLookback)
-	rows, err := e.incidentRepo.ListForCoGroups(ctx, since)
+	now := time.Now()
+	rows, err := e.incidentRepo.ListForCoGroups(ctx, now.Add(-resumeQueuedLookback))
 	if err != nil {
 		log.Warn("读重启前开立的事件失败，重启前没定下来的自动调查不接着定", "err", err)
 		return
 	}
 	resumed, grouped := 0, 0
 	handled := map[string]bool{}
-	defer func() { e.resumeDueAnalyses(ctx, rows, since, handled) }()
+	defer func() { e.resumeDueAnalyses(ctx, rows, now, handled) }()
 	for _, inc := range rows {
-		if !holdsForCoGroup(inc) || inc.CreatedAt.Before(since) || inc.IsExpected() {
+		if !holdsForCoGroup(inc) || !resumable(inc, now) || inc.IsExpected() {
 			continue
 		}
 		decided, err := e.autoDecided(ctx, inc.ID)
@@ -96,16 +108,16 @@ func (e *Enricher) autoDecided(ctx context.Context, incidentID string) (bool, er
 	return false, nil
 }
 
-// resumeDueAnalyses 重启前排着、还没到点的自动深度分析（analysis_hold.go）只在内存里：近 resumeLookback 之内开立、还在进行、
+// resumeDueAnalyses 重启前排着、还没到点的自动深度分析（analysis_hold.go）只在内存里：开立得够近（resumable）、还在进行、
 // 不是组员、上面没有接着定的；这次自动调查有摘要却没有自动的深度分析，时间线也没记过「没有自动调查」「自动调查没有完成」的，
 // 重新排到点（按开立时刻算，已过点的马上判；到点照常判断很快自己恢复）。宁可多判一次，不漏掉还在出问题的事件
-func (e *Enricher) resumeDueAnalyses(ctx context.Context, rows []*database.AIOpsIncident, since time.Time, handled map[string]bool) {
+func (e *Enricher) resumeDueAnalyses(ctx context.Context, rows []*database.AIOpsIncident, now time.Time, handled map[string]bool) {
 	if e.bgTrigger == nil || e.reportRepo == nil || e.details == nil || e.bgTrigger.analysisHold <= 0 {
 		return
 	}
 	n := 0
 	for _, inc := range rows {
-		if handled[inc.ID] || inc.IsExpected() || inc.CreatedAt.Before(since) || (inc.CoGroupID != "" && inc.CoGroupID != inc.ID) {
+		if handled[inc.ID] || inc.IsExpected() || !resumable(inc, now) || (inc.CoGroupID != "" && inc.CoGroupID != inc.ID) {
 			continue
 		}
 		if inc.State != string(aiops.StateWarning) && inc.State != string(aiops.StateIncident) {
