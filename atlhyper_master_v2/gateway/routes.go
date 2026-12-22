@@ -243,12 +243,13 @@ func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger
 }
 
 // Handler 返回包装了中间件的 Handler
-// 顺序: Logging -> CORS -> LimitBody（请求体上限）-> Authenticate（核对访问令牌、解析主体）-> mux（各路由自带权限检查）
+// 顺序: Logging -> LimitBody（请求体上限）-> RateLimitByClientIP（按地址限次）-> Authenticate（核对访问令牌、解析主体）-> mux（各路由自带权限检查）。
+// 没有跨域放行：网页经自己的服务转发、与接口同源，别的站的页面读不到这里的响应
 func (r *Router) Handler() http.Handler {
 	r.registerRoutes()
 	limitBody := middleware.LimitBody(maxRequestBodyBytes())
 	rateLimit := middleware.RateLimitByClientIP(positiveOr(config.GlobalConfig.Server.RateLimitPerMinute, 3000), config.GlobalConfig.Server.ClientIPHeader)
-	return middleware.Logging(middleware.CORS(limitBody(rateLimit(middleware.Authenticate(r.sessions)(r.mux)))))
+	return middleware.Logging(limitBody(rateLimit(middleware.Authenticate(r.sessions)(r.mux))))
 }
 
 func positiveOr(v, def int) int {
