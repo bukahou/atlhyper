@@ -7,16 +7,22 @@
 import { useLayoutEffect } from "react";
 import { create } from "zustand";
 
-export const rangeUseStore = create<{ users: number; enter: () => void; leave: () => void }>((set) => ({
-  users: 0,
-  enter: () => set((s) => ({ users: s.users + 1 })),
-  leave: () => set((s) => ({ users: s.users - 1 })),
-}));
+type Presence = { users: number; enter: () => void; leave: () => void };
 
-/** active 为假时（如这一页带着自己的一段时间）不登记 */
-export function useRangeInUse(active = true) {
-  const enter = rangeUseStore((s) => s.enter);
-  const leave = rangeUseStore((s) => s.leave);
+const presenceStore = () =>
+  create<Presence>((set) => ({
+    users: 0,
+    enter: () => set((s) => ({ users: s.users + 1 })),
+    leave: () => set((s) => ({ users: s.users - 1 })),
+  }));
+
+export const rangeUseStore = presenceStore();
+/** 页面上有没有自己的筛选那一行：有时窄屏的时间范围放进它里面，外壳不另出一行 */
+const filterBarStore = presenceStore();
+
+function usePresence(store: typeof rangeUseStore, active: boolean) {
+  const enter = store((s) => s.enter);
+  const leave = store((s) => s.leave);
   // 画出来之前登记：换页时顶栏不闪
   useLayoutEffect(() => {
     if (!active) return;
@@ -24,5 +30,16 @@ export function useRangeInUse(active = true) {
     return leave;
   }, [active, enter, leave]);
 }
+
+/** active 为假时（如这一页带着自己的一段时间）不登记 */
+export function useRangeInUse(active = true) {
+  usePresence(rangeUseStore, active);
+}
+
+export function useFilterBarPresent(active = true) {
+  usePresence(filterBarStore, active);
+}
+
+export const useHasFilterBar = () => filterBarStore((s) => s.users > 0);
 
 export const useIsRangeInUse = () => rangeUseStore((s) => s.users > 0);

@@ -760,14 +760,14 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 /* ---------- 筛选：每组前写它管什么，组间有分隔；窄屏收成一行 ---------- */
 .fbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;min-width:0} .fbar > .filterbox{margin-right:18px}
 .fbar.in-card{padding:0 16px 12px}
-.fbar-top{display:none}
+.fbar-top,.fgroup.narrow-only,.fbar.narrow-only{display:none}
 /* 分隔线画在每组左边，每一行最左那条连同它的留白裁掉 */
 .fbar-groups{display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;margin-left:-19px;clip-path:inset(-4px -4px -4px 17px)}
 .fgroup{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;padding:0 18px;border-left:1px solid var(--line2)}
 .fgroup > span{font-size:12px;color:var(--fg3);margin-right:2px;white-space:nowrap}
 @media(max-width:640px){
   .fbar{gap:10px} .fbar > .filterbox{margin-right:0;max-width:none;flex-basis:100%}
-  .fbar-top{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+  .fbar-top{display:flex;flex-wrap:wrap;gap:8px;width:100%} .fgroup.narrow-only,.fbar.narrow-only{display:flex} .fbar-shell{margin:12px 16px 0}
   .fbar-groups{display:none;width:100%;margin-left:0;clip-path:none} .fbar.open .fbar-groups{display:grid;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
   .fgroup{padding:0;border-left:0} .fgroup > span{flex-basis:100%}
 }

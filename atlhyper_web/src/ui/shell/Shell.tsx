@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { RangeRetentionNote } from "./RangeRetentionNote";
+import { NarrowRangeBar } from "./RangeFilter";
 import { ConnectionBanner } from "@/ui/states/Connection";
 import { Palette } from "./Palette";
 
@@ -46,6 +47,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </header>
         <ConnectionBanner />
         <RangeRetentionNote />
+        <NarrowRangeBar />
         {children}
       </div>
       {palette && <Palette onClose={() => setPalette(false)} />}
