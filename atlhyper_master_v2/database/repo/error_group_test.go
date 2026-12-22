@@ -94,6 +94,14 @@ func TestErrorGroupRepo(t *testing.T) {
 		t.Fatalf("回合概况：%+v %v", sums, err)
 	}
 
+	// 记着某起事件编号的有哪几种（那一回已经结束也算）；没记编号的回合不会被空编号查出来
+	if fps, err := r.IncidentFingerprints(ctx, "c1", "inc-1"); err != nil || len(fps) != 1 || fps[0] != "fp1" {
+		t.Errorf("记着 inc-1 的：%v %v", fps, err)
+	}
+	if fps, err := r.IncidentFingerprints(ctx, "c1", ""); err != nil || len(fps) != 0 {
+		t.Errorf("空编号：%v %v", fps, err)
+	}
+
 	// 保留期：最近一次早于截止的种类连同各回删掉
 	n, err := r.DeleteBefore(ctx, t0.Add(30*24*time.Hour))
 	if err != nil || n != 3 {

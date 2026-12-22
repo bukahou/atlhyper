@@ -80,8 +80,9 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 	if err != nil {
 		return nil, fmt.Errorf("查询时间线失败: %w", err)
 	}
-	if signals, err := e.incidentRepo.GetSignals(ctx, incidentID); err != nil {
-		log.Warn("读事件证据失败，根因实体按库里记的写", "incident", incidentID, "err", err)
+	signals, signalsErr := e.incidentRepo.GetSignals(ctx, incidentID)
+	if signalsErr != nil {
+		log.Warn("读事件证据失败，根因实体按库里记的写", "incident", incidentID, "err", signalsErr)
 	} else {
 		entities = withSourceRole(entities, incident.RootCause, signals)
 	}
@@ -138,8 +139,10 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		ev.entryPath = e.entryPaths.ForIncident(ctx, incident.ClusterID, incident.Subject, probeHostsOf(incident, ev.conditionTarget), ev.snapshot)
 	}
 	ev.resources = e.collectResources(ctx, incident, ev.entities, timeline, ev.snapshot)
-	codeFrom, codeTo := eventWindow(incident, timeline, time.Now())
-	ev.code = e.collectCode(ctx, incident, codeFrom, codeTo, ev.conditionTarget)
+	ev.code = e.collectCode(ctx, e.incidentErrorsQuery(ev, signals, time.Now()))
+	if signalsErr != nil {
+		ev.code.signalsUnread() // 不知道哪些服务的错误率异常：一种都没认出来时不说成没有
+	}
 	return ev, nil
 }
 

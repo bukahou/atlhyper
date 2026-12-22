@@ -25,8 +25,6 @@ type EventHistoryReader interface {
 }
 
 const (
-	eventWindowBefore    = 15 * time.Minute // 事件开始前多看一段：触发信号往往早于状态变化
-	eventWindowAfter     = 5 * time.Minute  // 恢复后多看一段：收尾的事件
 	concurrentWindow     = 15 * time.Minute // 同时段 = 开始时间前后 15 分钟
 	MaxEventEntries      = 20
 	MaxConcurrentEntries = 20
@@ -38,13 +36,10 @@ func (e *Enricher) SetEventSource(reader EventHistoryReader) {
 	e.events = reader
 }
 
-// eventWindow 开始前 15min → 异常结束后 5min（仍在异常中则到 now）；复发过的按这一轮的起点算
+// eventWindow 开始前一段 → 异常结束后一段（仍在异常中则到 now，见 aiops.EvidenceWindow）；复发过的按这一轮的起点算
 func eventWindow(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline, now time.Time) (from, to time.Time) {
-	from = roundStart(inc, timeline).Add(-eventWindowBefore)
-	if end, recovered := incident.ActiveWindow(timeline); recovered {
-		return from, end.Add(eventWindowAfter)
-	}
-	return from, now
+	end, _ := incident.ActiveWindow(timeline) // 仍在异常中为零值
+	return aiops.EvidenceWindow(roundStart(inc, timeline), end, now)
 }
 
 // entityEventTarget 实体 → event 的 involvedObject；service / ingress 等不挂 event，返回 ok=false

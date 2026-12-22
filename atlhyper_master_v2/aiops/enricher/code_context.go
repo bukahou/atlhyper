@@ -3,12 +3,13 @@ package enricher
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -16,11 +17,14 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// 调查上下文「代码位置」一节：挂在这起事件上的错误（按次数取前几种）由后端先对到代码（不调模型、⛔ 不放代码内容）
+// 调查上下文「代码位置」一节：挂在这起事件上的错误（最主要的前几种）由后端先对到代码（不调模型、⛔ 不放代码内容）
 const (
-	codeErrorGroups = 2                  // 最多对几种错误
-	codeErrorsSpan  = 7 * 24 * time.Hour // 找错误的时间段最长（与错误页同一个上限）
-	codeContextTTL  = 10 * time.Minute   // 同一起事件这么久之内再组装用同一份（后台摘要与深度分析看到的一样，也不重复调 GitHub）
+	codeErrorGroups = 2 // 最多对几种错误
+	// codeContextTTL 定位到了的，同一起事件这么久之内再组装用同一份（不重复调 GitHub）。
+	// 没有错误、没读到、一种都没定位成的不留：事件刚建立时还没有错误，过两分钟的深度分析要重新取。
+	// 于是后台摘要写着「没有」时，深度分析看到的可以更新；摘要已经定位到的，深度分析看到的是同一份。
+	// 存进报告的新旧判断取深度分析自己看到的那一份（reportCodeFor），两者总是一致
+	codeContextTTL = 10 * time.Minute
 )
 
 // CodeLocator 一种错误的代码位置与新旧判断（codelocate.Locator 满足）
@@ -28,13 +32,13 @@ type CodeLocator interface {
 	LocateError(ctx context.Context, q codelocate.ErrorQuery) (*model.ErrorCodeView, error)
 }
 
-// ErrorGroupLister 这段时间的错误分组（errorgroups.Service 满足）
-type ErrorGroupLister interface {
-	List(ctx context.Context, q errorgroups.ListQuery) (*model.ErrorGroupList, error)
+// IncidentErrorReader 一起事件挂着哪几种错误（errorgroups.Service 满足；事件页的链路证据用同一处）
+type IncidentErrorReader interface {
+	ErrorsOfIncident(ctx context.Context, q errorgroups.IncidentErrorsQuery) (*errorgroups.IncidentErrors, error)
 }
 
 // SetCodeLocations 接上定位到代码：调查与复盘的上下文多「代码位置」一节，交报告时核对代码位置（host 为 nil = 不核对路径与行）
-func (e *Enricher) SetCodeLocations(locator CodeLocator, errs ErrorGroupLister, host codehost.CodeHost) {
+func (e *Enricher) SetCodeLocations(locator CodeLocator, errs IncidentErrorReader, host codehost.CodeHost) {
 	e.code = &codeContext{locator: locator, errs: errs, host: host, cache: map[string]codeCacheEntry{}, now: time.Now}
 }
 
@@ -53,6 +57,8 @@ type codeEvidence struct {
 	findings []codeFinding
 	// listFailed 找挂在事件上的错误时读失败了
 	listFailed bool
+	// incomplete 一种都没认出来，但错误种类太多只取到一部分：⛔ 不说成没有
+	incomplete bool
 }
 
 type codeCacheEntry struct {
@@ -62,15 +68,15 @@ type codeCacheEntry struct {
 
 type codeContext struct {
 	locator CodeLocator
-	errs    ErrorGroupLister
+	errs    IncidentErrorReader
 	host    codehost.CodeHost
 	mu      sync.Mutex
 	cache   map[string]codeCacheEntry
 	now     func() time.Time
 }
 
-// collectCode 挂在这起事件上的错误（错误分组记的事件编号是它的，加上告警条件盯的那一种），按次数取前 codeErrorGroups 种，各对到代码
-func (e *Enricher) collectCode(ctx context.Context, inc *database.AIOpsIncident, from, to time.Time, target *model.ConditionTargetView) *codeEvidence {
+// collectCode 挂在这起事件上的错误（errorgroups.ErrorsOfIncident，最主要的在前）取前 codeErrorGroups 种，各对到代码
+func (e *Enricher) collectCode(ctx context.Context, q errorgroups.IncidentErrorsQuery) *codeEvidence {
 	c := e.code
 	if c == nil {
 		return nil
@@ -79,7 +85,7 @@ func (e *Enricher) collectCode(ctx context.Context, inc *database.AIOpsIncident,
 	if allow == nil || !allow(toolkit.PermCodeRead) || !allow(toolkit.PermTracesRead) {
 		return &codeEvidence{denied: true}
 	}
-	key := inc.ClusterID + "/" + inc.ID
+	key := q.ClusterID + "/" + q.IncidentID
 	c.mu.Lock()
 	if hit, ok := c.cache[key]; ok && c.now().Sub(hit.at) < codeContextTTL {
 		c.mu.Unlock()
@@ -88,17 +94,18 @@ func (e *Enricher) collectCode(ctx context.Context, inc *database.AIOpsIncident,
 	c.mu.Unlock()
 
 	ev := &codeEvidence{}
-	if to.Sub(from) > codeErrorsSpan {
-		from = to.Add(-codeErrorsSpan)
-	}
-	list, err := c.errs.List(ctx, errorgroups.ListQuery{ClusterID: inc.ClusterID, From: from, To: to, Hidden: e.contextHidden(inc)})
+	attached, err := c.errs.ErrorsOfIncident(ctx, q)
 	if err != nil {
-		log.Warn("找挂在事件上的错误失败，代码位置一节写明没读到", "incident", inc.ID, "err", err)
+		log.Warn("找挂在事件上的错误失败，代码位置一节写明没读到", "incident", q.IncidentID, "err", err)
 		ev.listFailed = true
-	} else {
-		for _, g := range pickCodeGroups(list.Items, inc.ID, conditionFingerprint(target)) {
-			ev.findings = append(ev.findings, c.locate(ctx, inc.ClusterID, g, from, to))
-		}
+		return ev
+	}
+	ev.incomplete = attached.Truncated && len(attached.Items) == 0
+	for _, g := range attached.Items[:min(len(attached.Items), codeErrorGroups)] {
+		ev.findings = append(ev.findings, c.locate(ctx, q.ClusterID, g, attached.From, attached.To))
+	}
+	if !slices.ContainsFunc(ev.findings, func(f codeFinding) bool { return !f.failed && f.view != nil }) {
+		return ev
 	}
 	c.mu.Lock()
 	c.cache[key] = codeCacheEntry{at: c.now(), ev: ev}
@@ -109,6 +116,20 @@ func (e *Enricher) collectCode(ctx context.Context, inc *database.AIOpsIncident,
 	}
 	c.mu.Unlock()
 	return ev
+}
+
+// incidentErrorsQuery 按事件的主体、成员、信号与时间段（复发过的取这一轮）找挂在它上面的错误
+func (e *Enricher) incidentErrorsQuery(ev *incidentEvidence, signals []*database.AIOpsIncidentSignal, now time.Time) errorgroups.IncidentErrorsQuery {
+	q := errorgroups.IncidentErrorsQuery{ClusterID: ev.incident.ClusterID, IncidentID: ev.incident.ID, Subject: ev.incident.Subject,
+		Watched: conditionFingerprint(ev.conditionTarget), Hidden: e.contextHidden(ev.incident)}
+	q.From, q.To = eventWindow(ev.incident, ev.timeline, now)
+	for _, m := range ev.entities {
+		q.Members = append(q.Members, m.EntityKey)
+	}
+	for _, s := range signals {
+		q.Signals = append(q.Signals, aiops.MemberSignal{EntityKey: s.EntityKey, Metric: s.Metric, FirstSeen: s.FirstSeen, LastSeen: s.LastSeen, Hits: s.Hits, MaxScore: s.MaxScore})
+	}
+	return q
 }
 
 func (c *codeContext) locate(ctx context.Context, clusterID string, g model.ErrorGroupItem, from, to time.Time) codeFinding {
@@ -131,20 +152,11 @@ func conditionFingerprint(t *model.ConditionTargetView) string {
 	return t.Name
 }
 
-// pickCodeGroups 条件盯的那一种在前，其余挂在这起事件上的按次数从多到少，最多 codeErrorGroups 种
-func pickCodeGroups(items []model.ErrorGroupItem, incidentID, watched string) []model.ErrorGroupItem {
-	var first, rest []model.ErrorGroupItem
-	for _, g := range items {
-		switch {
-		case watched != "" && g.Fingerprint == watched:
-			first = append(first, g)
-		case g.IncidentID == incidentID:
-			rest = append(rest, g)
-		}
+// signalsUnread 事件的异常信号没读到：没认出错误时改成「没读到」（没认出来的那一份不在缓存里，改它不影响别处）
+func (ev *codeEvidence) signalsUnread() {
+	if ev != nil && !ev.denied && len(ev.findings) == 0 {
+		ev.listFailed = true
 	}
-	sort.SliceStable(rest, func(i, j int) bool { return rest[i].Count > rest[j].Count })
-	out := append(first, rest...)
-	return out[:min(len(out), codeErrorGroups)]
 }
 
 // render 「代码位置（后端定位）」一节的正文；没接上时为空串（这一节不出现）
@@ -156,6 +168,8 @@ func (ev *codeEvidence) render(loc *time.Location) string {
 		return "读代码位置要读代码与读调用栈的权限，这一次的调查没有，这一节不给。"
 	case ev.listFailed:
 		return "没读到挂在这起事件上的错误（读错误分组失败），代码位置不知道。"
+	case ev.incomplete:
+		return "没读全这段时间的错误（种类太多，只取到一部分），取到的里面没有挂在这起事件上的，代码位置不知道。"
 	case len(ev.findings) == 0:
 		return "这起事件这段时间没有挂在它上面的错误，没有可对到代码的。"
 	}
@@ -176,7 +190,7 @@ func (ev *codeEvidence) render(loc *time.Location) string {
 	return b.String()
 }
 
-// primaryOrigin 交报告时存进报告的那一份新旧判断：第一种定位到了的错误（条件盯的那一种、或次数最多的）；都没定位到时取第一种
+// primaryOrigin 交报告时存进报告的那一份新旧判断：第一种定位到了的错误（条件盯的那一种、或最主要的）；都没定位到时取第一种
 func (ev *codeEvidence) primaryOrigin() *model.InvestigationCodeOrigin {
 	if ev == nil {
 		return nil

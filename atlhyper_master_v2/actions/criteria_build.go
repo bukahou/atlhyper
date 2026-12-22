@@ -19,12 +19,6 @@ const (
 	minServiceSamples = aiops.MinServiceRequests
 )
 
-// 事件里哪些信号算「延迟异常」「错误率异常」（AIOps 的指标名与告警条件的指标名）：成功条件与「慢而 CPU 不高」的抓剖析建议共用
-var (
-	latencySignals   = []string{"apm_high_p99_latency", "apm_p99_latency", "avg_latency", "service.p95"}
-	errorRateSignals = []string{"apm_high_error_rate", "apm_error_rate", "error_rate"}
-)
-
 // defaultCriteria 改一个工作负载后都有的两条：副本全部可用（DaemonSet 按应调度的个数）、观察期内没有容器被终止过
 func defaultCriteria(c model.PlanChange) []model.PlanCriterion {
 	key := c.EntityKey()
@@ -78,7 +72,7 @@ func (s *PlanService) criteriaFor(ctx context.Context, p *model.ActionPlan, snap
 	sawServiceSignal := false
 	for _, sig := range signals {
 		id, ok := aiops.ParseServiceKey(sig.EntityKey)
-		isLatency, isErrors := slices.Contains(latencySignals, sig.Metric), slices.Contains(errorRateSignals, sig.Metric)
+		isLatency, isErrors := aiops.IsLatencySignal(sig.Metric), slices.Contains(aiops.ErrorRateSignals, sig.Metric)
 		if !ok || (!isLatency && !isErrors) {
 			continue
 		}
