@@ -82,6 +82,10 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 			return fmt.Sprintf("开立后等了 %s，那时风险已回落、累计异常 %s，不到 %s（很快自己恢复），没有自动做深度分析（摘要照常）",
 				formatDuration(int64(it.Skip.WaitSeconds)), formatDuration(it.Skip.ActiveSeconds), formatDuration(int64(it.Skip.LimitSeconds)))
 		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipFreshConclusion {
+			return fmt.Sprintf("%s时没有再自动做深度分析：沿用 %s 那份结论（把握 %d%%），那之后没有新的信号种类、新的受影响对象和新的变更",
+				triggerWords[it.Skip.Trigger], it.Skip.LastAt.UTC().Format(time.RFC3339), it.Skip.ConfidencePct)
+		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipTestTool {
 			return "按设置这一起不自动调查（可以手动调查）"
 		}

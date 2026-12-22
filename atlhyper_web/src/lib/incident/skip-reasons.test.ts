@@ -7,7 +7,7 @@ type SkipReason = components["schemas"]["InvestigationSkip"]["reason"];
 
 // 规格里的每个原因都有中日文的一句（新增的 weak_signal 在内）；daily_cap 另有按对象算的那一句
 const reasons: Record<SkipReason, true> = {
-  interval: true, daily_cap: true, grouped: true, budget: true, test_tool: true, same_trigger: true, linked: true, weak_signal: true, quick_recovery: true, expected: true,
+  interval: true, daily_cap: true, grouped: true, budget: true, test_tool: true, same_trigger: true, linked: true, weak_signal: true, quick_recovery: true, expected: true, fresh_conclusion: true,
 };
 
 describe("时间线「没有自动调查」的原因", () => {

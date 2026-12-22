@@ -31,6 +31,12 @@ type InvestigationFindings struct {
 	CodeOrigin *InvestigationCodeOrigin `json:"codeOrigin,omitempty"`
 }
 
+// WellFounded 有依据、把握高：有证实了的判断，对根因的把握不低于 PlanAutoMinConfidence。
+// 方案自动执行的「动作有依据」与自动深度分析沿用上一份结论用同一个判断
+func (f InvestigationFindings) WellFounded() bool {
+	return len(f.Confirmed) > 0 && f.Confidence >= PlanAutoMinConfidence
+}
+
 // InvestigationCodeColumns 报告里的代码位置与修改建议两栏（模型另用一个工具交，后端核对后并进报告；JSON 里与结论的其他栏平级）
 type InvestigationCodeColumns struct {
 	CodeLocations []InvestigationCodeLocation `json:"codeLocations,omitempty" jsonschema:"出错的代码位置（判断是应用自身的问题时给；没有就交空数组）"`

@@ -420,6 +420,7 @@ func NewMaster() (*Master, error) {
 		APITokenRepo:       db.APIToken,
 	})
 	errorGroups.SetIncidentProgress(q) // 错误详情里挂着的那起事件查到哪一步
+	aiopsEnricher.SetChanges(q)        // 上一份调查结论之后有没有新的变更：没有新证据时自动深度分析沿用它
 	log.Info("查询层初始化完成")
 
 	// 初始化 SLO 写入服务
