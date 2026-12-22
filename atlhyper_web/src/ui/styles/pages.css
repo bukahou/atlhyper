@@ -314,7 +314,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .aicard h3,.hop h3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em;margin-top:4px}
 .plan{padding:2px 16px 12px;display:grid;gap:8px}
 .plan b{font-weight:600;font-size:14px}
-.plan p{font-size:12.5px;color:var(--fg2)} .plan p.warn{color:var(--warn)}
+.plan p{font-size:12.5px;color:var(--fg2)} .plan p.warn{color:var(--warn)} .plan p.crit{color:var(--crit)} .plan p.ok{color:var(--ok)}
 .codeblk.diff{line-height:1.7}
 .flow4{display:flex;gap:4px;counter-reset:f;font-size:11.5px;color:var(--fg3)}
 .flow4 li{flex:1;counter-increment:f;padding:7px 4px 6px;border-top:2px solid var(--line2);text-align:center;white-space:nowrap}

@@ -54,3 +54,11 @@ test("事件详情：改动没达标时写清是哪个服务、读到多少；�
   await expect(plan.getByText(unmet("980"))).toBeVisible();
   await expect(plan).not.toContainText(s.codes.changed_elsewhere);
 });
+
+test("改回后还没恢复的那一句用警示色，和旁边的说明分得开", async ({ page, app, t }) => {
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const plan = page.locator(".plan").filter({ hasText: rolledBackPlan.title });
+  const s = t.ui.incidents.plans;
+  const color = (text: string) => plan.getByText(text).first().evaluate((el) => getComputedStyle(el).color);
+  expect(await color(s.afterRollback.not_recovered)).not.toBe(await color(s.confirmedBy.receipt));
+});
