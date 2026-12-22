@@ -6,8 +6,12 @@
 import type { ServiceMapView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
 import { msText, rpsText } from "@/ui/format/number";
-import { MAP_NODE, mapEdgePath, mapLayout } from "@/ui/services/map-layout";
+import { MAP_NODE, MAP_TEXT, fitMapText, mapEdgePath, mapLayout } from "@/ui/services/map-layout";
 import { distinguishText } from "@/ui/services/distinguish";
+
+/** 方块里两行字的字号（与 .mt1 / .mt2 一致，截短按它算） */
+const NAME_SIZE = 12.5;
+const SUB_SIZE = 11;
 
 const toneClass = (t: string) => (t === "warn" || t === "crit" ? t : "");
 
@@ -50,14 +54,15 @@ export function MapCanvas({ graph, selected, onSelect, highlight }: { graph: Ser
           const tone = toneClass(n.status.tone);
           return (
             <g key={n.id} role="button" tabIndex={0} aria-label={n.name} onClick={() => onSelect(n.id)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && onSelect(n.id)} style={{ cursor: "pointer" }}>
+              <title>{[n.name, sub(n)].filter(Boolean).join("\n")}</title>
               <rect className={`mn ${n.incidentId ? "crit" : tone}${n.id === selected || highlight?.has(n.id) ? " sel" : ""}`} x={p.x} y={p.y} width={MAP_NODE.width} height={MAP_NODE.height} rx={10} />
               <circle className={`md ${tone}`} cx={p.x + 16} cy={p.y + 17} r={3.5} />
-              <text className="mt1" x={p.x + 28} y={p.y + (sub(n) ? 21 : 27)}>
-                {n.name}
+              <text className="mt1" x={p.x + MAP_TEXT.left} y={p.y + (sub(n) ? 21 : 27)}>
+                {fitMapText(n.name, NAME_SIZE)}
               </text>
               {sub(n) && (
-                <text className="mt2" x={p.x + 28} y={p.y + 36}>
-                  {sub(n)}
+                <text className="mt2" x={p.x + MAP_TEXT.left} y={p.y + 36}>
+                  {fitMapText(sub(n), SUB_SIZE)}
                 </text>
               )}
             </g>
