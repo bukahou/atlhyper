@@ -28,10 +28,11 @@ func ruleOfTransition(t aiops.IncidentTransition) string {
 }
 
 // trackCoGroup 每次事件变化：新开立的交给归组规则（组成或加入就落库、发给订阅者）；关闭的不再记着（组员关闭也发给订阅者）。
-// 检测开的按「同一时刻同一条检测」归；状态机开的按「同一组副本先后出同样的事」归（cogroup_replicas.go）
+// 检测开的按「同一时刻同一条检测」归；状态机开的按节点（node_down.go）、同一次发布（cogroup_release.go）、
+// 同一组副本先后出同样的事（cogroup_replicas.go）归
 func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, risk *aiops.SubjectRisk) {
-	if e.coGroups == nil {
-		return
+	if e.coGroups == nil || t.Expected != nil {
+		return // 计划内的中断不与别的事件归成一组：归进去别的那几起就跟着不通知、不调查了
 	}
 	switch t.Kind {
 	case aiops.TransitionClosed, aiops.TransitionClosedStale:
@@ -51,8 +52,12 @@ func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, r
 	}
 	rule := ruleOfTransition(t)
 	if rule == "" {
-		// 状态机开的：对象在出事的节点上按节点归（代表是节点那一起），否则按副本组；规则开立时算出、存下（重启后放回时照它判断）
+		// 状态机开的：对象在出事的节点上按节点归（代表是节点那一起），否则开始前不久有同步带来的发布时按这次发布归，
+		// 再否则按副本组；规则开立时算出、存下（重启后放回时照它判断）
 		if rule = e.nodeRuleOf(t); rule == "" {
+			rule = e.releaseRule(ctx, t)
+		}
+		if rule == "" {
 			rule = e.replicaRule(t, risk)
 		}
 		if rule != "" {
@@ -95,7 +100,7 @@ func (e *engine) CoGroupHold(incidentID string) aiops.CoGroupHold {
 		return aiops.CoGroupHold{}
 	}
 	h := e.coGroups.Hold(incidentID)
-	return aiops.CoGroupHold{Until: h.Until, GroupID: h.GroupID, Representative: h.Representative}
+	return aiops.CoGroupHold{Until: h.Until, GroupID: h.GroupID, Representative: h.Representative, Kind: h.Kind}
 }
 
 // reloadCoGroups 启动时从库里放回近期开立的与没关闭的组员，并把没关闭的组员逐条发给订阅者
@@ -107,6 +112,9 @@ func (e *engine) reloadCoGroups() {
 	opened := make([]cogroup.Opened, 0, len(rows))
 	members := 0
 	for _, row := range rows {
+		if row.IsExpected() {
+			continue // 计划内的中断不归组
+		}
 		rule := cogroup.RuleOf(row.Source, row.ConditionID, row.DetectorKey)
 		if rule == "" {
 			rule = row.CoGroupRule

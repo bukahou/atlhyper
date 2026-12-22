@@ -17,7 +17,8 @@ type Scorer struct {
 	results      map[string]*aiops.ClusterRisk           // clusterID -> ClusterRisk
 	entityMap    map[string]map[string]*aiops.EntityRisk // clusterID -> entityKey -> EntityRisk
 	propagations map[string][]*aiops.PropagationPath     // clusterID -> propagation paths
-	firstAnomaly map[string]int64                        // entityKey -> 首次异常时间
+	firstAnomaly map[string]map[string]int64             // clusterID -> entityKey -> 首次异常时间（各集群各自计时）
+	calculatedAt map[string]int64                        // clusterID -> 最近一次 Calculate 用的时刻（FreshFinalRisks 沿用它）
 	now          func() time.Time                        // 时序权重用的时钟；测试可换
 }
 
@@ -31,7 +32,8 @@ func NewScorer(config *RiskConfig) *Scorer {
 		results:      make(map[string]*aiops.ClusterRisk),
 		entityMap:    make(map[string]map[string]*aiops.EntityRisk),
 		propagations: make(map[string][]*aiops.PropagationPath),
-		firstAnomaly: make(map[string]int64),
+		firstAnomaly: make(map[string]map[string]int64),
+		calculatedAt: make(map[string]int64),
 		now:          time.Now,
 	}
 }
@@ -54,22 +56,23 @@ func (s *Scorer) Calculate(
 	defer s.mu.Unlock()
 
 	now := s.now().Unix()
+	s.calculatedAt[clusterID] = now
 
-	// 更新首次异常时间记录
-	s.updateFirstAnomalyTimes(anomalies, now)
+	// 更新本集群的首次异常时间记录
+	firstAnomaly := s.updateFirstAnomalyTimes(clusterID, anomalies, now)
 
 	// Stage 1: 局部风险
 	localRisks := ComputeLocalRisks(anomalies, s.config)
 
 	// Stage 2: 时序权重
-	weightedRisks := ApplyTemporalWeights(localRisks, s.firstAnomaly, now, s.config.TemporalHalfLife)
+	weightedRisks := ApplyTemporalWeights(localRisks, firstAnomaly, now, s.config.TemporalTimeConstant)
 
 	// Stage 3: 图传播
 	finalRisks, paths := Propagate(graph, weightedRisks, s.config.SelfWeight)
 	s.propagations[clusterID] = paths
 
 	// 构建 EntityRisk 列表
-	entityRisks := s.buildEntityRisks(graph, localRisks, weightedRisks, finalRisks)
+	entityRisks := buildEntityRisks(graph, firstAnomaly, localRisks, weightedRisks, finalRisks)
 	attachSignals(entityRisks, anomalies)
 	s.entityMap[clusterID] = entityRisks
 
@@ -78,6 +81,28 @@ func (s *Scorer) Calculate(
 	s.results[clusterID] = clusterRisk
 
 	return clusterRisk
+}
+
+// FreshFinalRisks 只用 keep 留下的异常重算一遍各实体传播后的风险（与最近一次 Calculate 同一份配置、同一份首次异常时刻、同一个时刻），
+// 不改评分器里的任何记录。用来算「只按这一轮新证据」的风险：没有新证据的那几项拿掉后，传给依赖方的那一份也随之拿掉
+func (s *Scorer) FreshFinalRisks(
+	clusterID string,
+	graph *aiops.DependencyGraph,
+	anomalies []*aiops.AnomalyResult,
+	keep func(*aiops.AnomalyResult) bool,
+) map[string]float64 {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	kept := make([]*aiops.AnomalyResult, 0, len(anomalies))
+	for _, a := range anomalies {
+		if keep(a) {
+			kept = append(kept, a)
+		}
+	}
+	localRisks := ComputeLocalRisks(kept, s.config)
+	weightedRisks := ApplyTemporalWeights(localRisks, s.firstAnomaly[clusterID], s.calculatedAt[clusterID], s.config.TemporalTimeConstant)
+	finalRisks, _ := Propagate(graph, weightedRisks, s.config.SelfWeight)
+	return finalRisks
 }
 
 // GetClusterRisk 获取集群风险
@@ -154,28 +179,36 @@ func (s *Scorer) GetEntityCount(clusterID string) int {
 	return len(s.entityMap[clusterID])
 }
 
-// updateFirstAnomalyTimes 记录每个实体首次出现异常的时间
-func (s *Scorer) updateFirstAnomalyTimes(anomalies []*aiops.AnomalyResult, now int64) {
+// updateFirstAnomalyTimes 记录本集群每个实体首次出现异常的时间，返回本集群的记录。
+// 只增删本集群的记录：另一个集群的上报（哪怕有同名实体）不改本集群的计时
+func (s *Scorer) updateFirstAnomalyTimes(clusterID string, anomalies []*aiops.AnomalyResult, now int64) map[string]int64 {
+	times := s.firstAnomaly[clusterID]
+	if times == nil {
+		times = make(map[string]int64)
+		s.firstAnomaly[clusterID] = times
+	}
 	currentAnomaly := map[string]bool{}
 	for _, a := range anomalies {
 		if a.IsAnomaly {
 			currentAnomaly[a.EntityKey] = true
-			if _, exists := s.firstAnomaly[a.EntityKey]; !exists {
-				s.firstAnomaly[a.EntityKey] = now
+			if _, exists := times[a.EntityKey]; !exists {
+				times[a.EntityKey] = now
 			}
 		}
 	}
-	// 清除已恢复的实体
-	for key := range s.firstAnomaly {
+	// 清除本集群已恢复的实体
+	for key := range times {
 		if !currentAnomaly[key] {
-			delete(s.firstAnomaly, key)
+			delete(times, key)
 		}
 	}
+	return times
 }
 
-// buildEntityRisks 构建 EntityRisk 映射
-func (s *Scorer) buildEntityRisks(
+// buildEntityRisks 构建 EntityRisk 映射；firstAnomalyTimes 是本集群的首次异常记录
+func buildEntityRisks(
 	graph *aiops.DependencyGraph,
+	firstAnomalyTimes map[string]int64,
 	localRisks, weightedRisks, finalRisks map[string]float64,
 ) map[string]*aiops.EntityRisk {
 	entityRisks := make(map[string]*aiops.EntityRisk, len(graph.Nodes))
@@ -190,7 +223,7 @@ func (s *Scorer) buildEntityRisks(
 			wTime = rWeighted / rLocal
 		}
 
-		firstAnomaly := s.firstAnomaly[key]
+		firstAnomaly := firstAnomalyTimes[key]
 
 		entityRisks[key] = &aiops.EntityRisk{
 			EntityKey:    key,
@@ -231,7 +264,16 @@ func attachSignals(entityRisks map[string]*aiops.EntityRisk, anomalies []*aiops.
 		}
 		er.Signals = make([]aiops.RiskSignal, len(list))
 		for i, a := range list {
-			er.Signals[i] = aiops.RiskSignal{Metric: a.MetricName, Score: a.Score, Detail: aiops.DescribeAnomaly(a), Reason: a.Reason}
+			er.Signals[i] = riskSignalOf(a)
 		}
 	}
+}
+
+// riskSignalOf 一条异常 → 风险信号：给人的原文与给模型的原文各按各的写法渲染（没有单独的给模型原文时留空）
+func riskSignalOf(a *aiops.AnomalyResult) aiops.RiskSignal {
+	signal := aiops.RiskSignal{Metric: a.MetricName, Score: a.Score, Detail: aiops.DescribeAnomaly(a), Reason: a.Reason}
+	if a.ModelDetail != "" {
+		signal.ModelDetail = aiops.DescribeAnomalyForModel(a)
+	}
+	return signal
 }

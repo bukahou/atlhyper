@@ -8,7 +8,7 @@ import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import type { components } from "@/types/api.gen";
 import type { IncidentImpact, IncidentSignal } from "@/types/incident-view";
 import { shortDateTime } from "@/ui/format/time";
-import { activeDurationText, type DurationUnits } from "@/ui/incidents/format";
+import { activeDurationText, durationLabel, type DurationUnits } from "@/ui/incidents/format";
 
 /** 把模板里的 {key} 换成对应的值；没提供的占位原样保留，方便发现漏填 */
 export function fillTemplate(template: string, values: Record<string, string | number>): string {
@@ -29,11 +29,14 @@ export interface ReasonTexts {
   jobReasons?: Record<string, string>;
   /** 节点不就绪或重启的原因 */
   nodeDownReasons?: Record<string, string>;
+  /** 有码表的信号（容器、Job、节点）里没登记的原因码的通用说法（⛔ 不露原码）；不给时原样 */
+  otherReason?: string;
 }
 
 /**
  * 信号的原因码 / 取值怎么显示：工作负载不可用的取值是百分比整数；告警条件的是指标键，换成指标名；
- * 容器异常、容器没就绪（如 Pod 正在被删除）与 K8s 事件的原因写成话；表里没有的原样
+ * 容器异常、容器没就绪（如 Pod 正在被删除）与 K8s 事件的原因写成话。容器、Job、节点的原因是固定的码表，表里没有的写通用说法
+ * （与后端 aiops.ReasonWords 同一份，中文逐条相同由后端测试核对）；K8s 事件的原因是 K8s 自己的叫法，表里没有的原样
  */
 export function signalReasonText(signal: IncidentSignal, reason: string, texts: ReasonTexts = {}): string {
   if (reason === "") return "";
@@ -44,13 +47,13 @@ export function signalReasonText(signal: IncidentSignal, reason: string, texts: 
       return texts.conditionMetrics?.[reason] ?? reason;
     case "container_crash":
     case "not_ready":
-      return texts.podReasons?.[reason] ?? reason;
+      return texts.podReasons?.[reason] ?? texts.otherReason ?? reason;
     case "k8s_event":
       return texts.eventReasons?.[reason] ?? reason;
     case "job_failed":
-      return texts.jobReasons?.[reason] ?? reason;
+      return texts.jobReasons?.[reason] ?? texts.otherReason ?? reason;
     case "node_down":
-      return texts.nodeDownReasons?.[reason] ?? reason;
+      return texts.nodeDownReasons?.[reason] ?? texts.otherReason ?? reason;
   }
   return reason;
 }
@@ -126,8 +129,14 @@ export function impactItems(impact: IncidentImpact, peak: string, texts: Inciden
       fillTemplate(texts.impact.replicas, { available: impact.availableReplicas, desired: impact.desiredReplicas }),
     );
   }
-  if (impact.restartsTotal !== null) {
-    items.push(fillTemplate(texts.impact.restarts, { count: impact.restartsTotal }));
+  if (impact.restartedPods !== null && impact.restartsTotal !== null) {
+    items.push(
+      fillTemplate(texts.impact.restarts, {
+        hours: Math.round(impact.restartWindowSeconds / 3600),
+        pods: impact.restartedPods,
+        count: impact.restartsTotal,
+      }),
+    );
   }
   items.push(peak);
   return items;
@@ -152,6 +161,8 @@ interface VerdictMetaSource {
   /** 各段出问题的时长相加与段数（后端给） */
   activeSeconds: number;
   episodes: number;
+  /** 失联关闭：不知道何时结束（后端给），不写时长 */
+  endUnknown?: boolean;
   startedAt: string;
   /** 最后一段的开始：复发过时是最后一次复发那一段开始出问题的时刻（后端给） */
   lastActiveAt: string;
@@ -160,6 +171,8 @@ interface VerdictMetaSource {
   roundFirstEpisode: number;
   escalatedAt: string | null;
   recurrence: number;
+  /** 风险已回落、正在确认（后端给，还要等几秒也由后端给） */
+  clearing?: { remainingSeconds: number } | null;
 }
 
 /**
@@ -175,9 +188,14 @@ export function verdictMetaParts(
 ): string[] {
   const ongoing = incident.state === "warning" || incident.state === "incident";
   // 时长与日期与列表、时间线同一种写法
-  const duration = activeDurationText(incident, durationText, texts.episodesSum);
+  const duration = activeDurationText(incident, durationText, texts.episodesSum, texts.endUnknown);
+  const first = incident.endUnknown
+    ? texts.endUnknown
+    : incident.clearing
+    ? fillTemplate(texts.clearingFor, { duration, remaining: durationLabel(incident.clearing.remainingSeconds, durationText) })
+    : fillTemplate(ongoing ? texts.ongoingFor : texts.lastedFor, { duration });
   return [
-    fillTemplate(ongoing ? texts.ongoingFor : texts.lastedFor, { duration }),
+    first,
     fillTemplate(texts.startedAtShort, { time: shortDateTime(incident.startedAt, now) }),
     // 这一轮只有最后一段、或从事件开始起时，与「开始」「最后一段」重复，不写
     ...(incident.roundFirstEpisode > 1 && incident.roundFirstEpisode < incident.episodes

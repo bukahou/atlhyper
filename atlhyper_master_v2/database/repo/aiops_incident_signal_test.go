@@ -58,3 +58,68 @@ func TestIncidentSignal_UpsertAccumulates(t *testing.T) {
 		t.Errorf("没有记录时应是空切片，实际 (%v, %v)", empty, err)
 	}
 }
+
+// 给模型的原文与给人的原文分开存：证据与时间线各自读回；没有单独写法的行读回空串（读的一方退回 Detail）
+func TestIncidentSignalAndTimeline_KeepModelDetail(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	storeSubjectIncident(t, db, "inc-1", "c1", "shop/deployment/api", "high")
+	at := time.Date(2026, 11, 15, 5, 52, 0, 0, time.UTC)
+
+	for _, s := range []*database.AIOpsIncidentSignal{
+		{IncidentID: "inc-1", EntityKey: "shop/pod/api-a", Metric: "container_anomaly", LastSeen: at, MaxScore: 0.95,
+			Detail: "容器 app: 内存超限被终止", ModelDetail: "容器 app: OOMKilled", Reason: "OOMKilled"},
+		{IncidentID: "inc-1", EntityKey: "shop/pod/api-a", Metric: "critical_event", LastSeen: at, MaxScore: 0.8, Detail: "BackOff: x"},
+	} {
+		if err := db.AIOpsIncident.UpsertSignal(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 同一行再记一次：给模型的原文也换成最新
+	if err := db.AIOpsIncident.UpsertSignal(ctx, &database.AIOpsIncidentSignal{IncidentID: "inc-1", EntityKey: "shop/pod/api-a", Metric: "container_anomaly",
+		LastSeen: at.Add(time.Minute), MaxScore: 0.75, Detail: "容器 app: 刚崩溃过，已重启", ModelDetail: "容器 app: 刚崩溃过，已重启（RecentCrash）", Reason: "RecentCrash"}); err != nil {
+		t.Fatal(err)
+	}
+	signals, err := db.AIOpsIncident.GetSignals(ctx, "inc-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]*database.AIOpsIncidentSignal{}
+	for _, s := range signals {
+		got[s.Metric] = s
+	}
+	if s := got["container_anomaly"]; s == nil || s.Detail != "容器 app: 刚崩溃过，已重启" || s.ModelDetail != "容器 app: 刚崩溃过，已重启（RecentCrash）" {
+		t.Errorf("证据：%+v", s)
+	}
+	if s := got["critical_event"]; s == nil || s.ModelDetail != "" || s.Detail != "BackOff: x" {
+		t.Errorf("没有单独写法的证据：%+v", s)
+	}
+
+	if err := db.AIOpsIncident.AddTimeline(ctx, &database.AIOpsIncidentTimeline{IncidentID: "inc-1", Timestamp: at, EventType: "anomaly_detected",
+		EntityKey: "shop/pod/api-a", Detail: "容器异常: 容器 app: 内存超限被终止", ModelDetail: "容器异常: 容器 app: OOMKilled"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AIOpsIncident.AddTimeline(ctx, &database.AIOpsIncidentTimeline{IncidentID: "inc-1", Timestamp: at.Add(time.Second), EventType: "state_change",
+		EntityKey: "shop/deployment/api", Detail: "状态变更"}); err != nil {
+		t.Fatal(err)
+	}
+	timeline, err := db.AIOpsIncident.GetTimeline(ctx, "inc-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var anomaly, other *database.AIOpsIncidentTimeline
+	for _, row := range timeline {
+		switch row.EventType {
+		case "anomaly_detected":
+			anomaly = row
+		case "state_change":
+			other = row
+		}
+	}
+	if anomaly == nil || anomaly.Detail != "容器异常: 容器 app: 内存超限被终止" || anomaly.ModelDetail != "容器异常: 容器 app: OOMKilled" {
+		t.Errorf("时间线：%+v", anomaly)
+	}
+	if other == nil || other.ModelDetail != "" {
+		t.Errorf("没有单独写法的时间线：%+v", other)
+	}
+}

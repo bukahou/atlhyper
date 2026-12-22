@@ -27,6 +27,10 @@ import (
 var (
 	mu            sync.RWMutex
 	defaultLogger *slog.Logger
+	// currentConfig 最近一次 Init 的配置（加减出口时按它重建）
+	currentConfig Config
+	// export stdout 之外的出口（如 OTLP）；nil = 只写 stdout
+	export slog.Handler
 )
 
 // Config 日志配置
@@ -48,6 +52,7 @@ func Init(cfg Config) {
 
 // initLogger 构建 handler 并替换全局日志器。调用方必须持有 mu 写锁。
 func initLogger(cfg Config) {
+	currentConfig = cfg
 	level := parseLevel(cfg.Level)
 	isJSON := strings.ToLower(cfg.Format) == "json"
 
@@ -76,8 +81,48 @@ func initLogger(cfg Config) {
 		handler = slog.NewTextHandler(output, opts)
 	}
 
+	if export != nil {
+		floor := max(level, slog.LevelInfo)
+		handler = slog.NewMultiHandler(handler, &minLevelHandler{min: floor, next: localOnlyFilter{next: export}})
+	}
+
 	defaultLogger = slog.New(handler)
 	slog.SetDefault(defaultLogger)
+}
+
+// minLevelHandler 只把不低于 min 的记录交给 next
+type minLevelHandler struct {
+	min  slog.Level
+	next slog.Handler
+}
+
+func (h *minLevelHandler) Enabled(ctx context.Context, l slog.Level) bool {
+	return l >= h.min && h.next.Enabled(ctx, l)
+}
+func (h *minLevelHandler) Handle(ctx context.Context, r slog.Record) error {
+	return h.next.Handle(ctx, r)
+}
+func (h *minLevelHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return &minLevelHandler{min: h.min, next: h.next.WithAttrs(attrs)}
+}
+func (h *minLevelHandler) WithGroup(name string) slog.Handler {
+	return &minLevelHandler{min: h.min, next: h.next.WithGroup(name)}
+}
+
+// SetExport 在 stdout 之外再加一个出口（如 OTLP），nil 去掉。stdout 照旧；
+// 出口只收 INFO 及以上、且不低于配置的级别（调试日志只留在 stdout），且不收只写本地的字段（见 localonly.go）。
+func SetExport(h slog.Handler) {
+	mu.Lock()
+	defer mu.Unlock()
+	export = h
+	initLogger(currentConfig)
+}
+
+// Exporting 是否装着 stdout 之外的出口
+func Exporting() bool {
+	mu.RLock()
+	defer mu.RUnlock()
+	return export != nil
 }
 
 func parseLevel(s string) slog.Level {
@@ -141,6 +186,21 @@ func (m *ModuleLogger) Warn(msg string, args ...any) { m.l().Warn(msg, args...) 
 
 // Error 错误日志（需要关注的错误）
 func (m *ModuleLogger) Error(msg string, args ...any) { m.l().Error(msg, args...) }
+
+// DebugContext / InfoContext / WarnContext / ErrorContext 带 ctx 的写法：ctx 里有链路的段时，
+// 发到出口的日志带上它的 trace / span id（stdout 不变）。处理请求时用请求的 ctx。
+func (m *ModuleLogger) DebugContext(ctx context.Context, msg string, args ...any) {
+	m.l().DebugContext(ctx, msg, args...)
+}
+func (m *ModuleLogger) InfoContext(ctx context.Context, msg string, args ...any) {
+	m.l().InfoContext(ctx, msg, args...)
+}
+func (m *ModuleLogger) WarnContext(ctx context.Context, msg string, args ...any) {
+	m.l().WarnContext(ctx, msg, args...)
+}
+func (m *ModuleLogger) ErrorContext(ctx context.Context, msg string, args ...any) {
+	m.l().ErrorContext(ctx, msg, args...)
+}
 
 // With 添加上下文字段，返回新的模块日志器（原对象不变）。
 func (m *ModuleLogger) With(args ...any) *ModuleLogger {

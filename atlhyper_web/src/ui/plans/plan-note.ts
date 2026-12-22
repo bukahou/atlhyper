@@ -15,6 +15,7 @@ const STEP_CODES: Record<StepCode, boolean> = {
   command_failed: true,
   resumed: true,
   not_delivered: true,
+  not_issued: true,
   result_unknown: true,
   changed_elsewhere: true,
   no_data: true,
@@ -24,6 +25,13 @@ const STEP_CODES: Record<StepCode, boolean> = {
   superseded: true,
   rollout_done: true,
   too_few_requests: true,
+  pods_rebuilt: true,
+  restart_unconfirmed: true,
+  resume_unverified: true,
+  resume_managed: true,
+  rollback_managed: true,
+  target_replaced: true,
+  target_changed: true,
   profile_captured: false,
   profile_unreached: true,
   no_profile_target: true,
@@ -51,5 +59,7 @@ export function confirmRevertText(p: ActionPlan, s: (typeof incidentsZh)["plans"
 export function planNote(p: ActionPlan, s: (typeof incidentsZh)["plans"], now: Date): string {
   if (p.status === "proposed" && p.expiresAt) return fill(s.expiresAt, { time: shortDateTime(p.expiresAt, now) });
   const code = p.steps.length > 0 ? p.steps[p.steps.length - 1].code : "";
-  return (code && s.codes[code]) || "";
+  const note = (code && s.codes[code]) || "";
+  const confirmed = (p.confirmedBy && s.confirmedBy[p.confirmedBy]) || "";
+  return [note, confirmed].filter(Boolean).join(s.noteSep);
 }

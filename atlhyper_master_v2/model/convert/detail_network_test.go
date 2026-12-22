@@ -15,7 +15,7 @@ func TestServiceDetail_BackendsFromSelector(t *testing.T) {
 	}}
 	svc := cluster.Service{Summary: cluster.ServiceSummary{Name: "api", Namespace: "shop", Type: "ClusterIP"}, Selector: map[string]string{"app": "api"},
 		Ports: []cluster.ServicePort{{Port: 80, TargetPort: "8080", Protocol: "TCP"}}}
-	got := K8sServiceDetail(&svc, snap)
+	got := K8sServiceDetail(&svc, snap, relatedNow)
 	if got.Status.Code != "partial" || len(got.Backends) != 2 || got.Backends[0].Pod != "a" || !got.Backends[0].Ready || got.Ports[0].TargetPort != "8080" || got.Selector != "app=api" {
 		t.Errorf("%+v", got)
 	}
@@ -43,11 +43,11 @@ func TestPVCDetail_UsedBy(t *testing.T) {
 		{Summary: cluster.PodSummary{Name: "db-0", Namespace: "data"}, Volumes: []cluster.VolumeSpec{{Name: "data", Type: "PVC", Source: "db-data"}}},
 		{Summary: cluster.PodSummary{Name: "web", Namespace: "data"}, Volumes: []cluster.VolumeSpec{{Name: "cfg", Type: "ConfigMap", Source: "db-data"}}},
 	}}
-	got := PVCDetail(&cluster.PersistentVolumeClaim{CommonMeta: model_v3.CommonMeta{Name: "db-data", Namespace: "data"}, Phase: "Bound", VolumeName: "pv-1"}, snap)
+	got := PVCDetail(&cluster.PersistentVolumeClaim{CommonMeta: model_v3.CommonMeta{Name: "db-data", Namespace: "data"}, Phase: "Bound", VolumeName: "pv-1"}, snap, relatedNow)
 	if len(got.UsedBy) != 1 || got.UsedBy[0].Name != "db-0" || got.Volume == nil || got.Volume.Kind != "persistentvolume" || got.Status.Code != "bound" {
 		t.Errorf("%+v", got)
 	}
-	pv := PVDetail(&cluster.PersistentVolume{CommonMeta: model_v3.CommonMeta{Name: "pv-1"}, Phase: "Bound", ClaimRefName: "db-data", ClaimRefNS: "data"}, snap)
+	pv := PVDetail(&cluster.PersistentVolume{CommonMeta: model_v3.CommonMeta{Name: "pv-1"}, Phase: "Bound", ClaimRefName: "db-data", ClaimRefNS: "data"}, snap, relatedNow)
 	if pv.Claim == nil || pv.Claim.Name != "db-data" || len(pv.UsedBy) != 1 {
 		t.Errorf("PV %+v", pv)
 	}

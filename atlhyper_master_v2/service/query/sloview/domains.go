@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"sort"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -147,6 +146,7 @@ func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*mod
 	current, previous := viewIngress(a.otel, timeRange)
 	for i := range a.domains {
 		withViewReadings(&a.domains[i], current, previous)
+		withViewCoverage(&a.domains[i], a.otel, timeRange, a.attributed)
 	}
 	withBars(a.domains, a.otel, time.Now())
 	return &model.SLODomainsResponseV2{
@@ -294,7 +294,7 @@ func ingressToSLOMetrics(ing slomodel.IngressSLO) *model.SLOMetrics {
 }
 
 // ServiceLatencyTarget 一个服务的延迟目标：转到它的各个对外域名里最紧的 P95 目标（与 SLO 页同一套取法：没配过的域名用默认）；
-// serviceKeys 是路由里这个服务可能写成的后端（namespace/name，见 ClusterSnapshot.BackendKeysOf）；没有域名转到它时 ok = false
+// serviceKeys 是路由里这个服务可能写成的后端（namespace/name，见 serviceresolve.Resolver.BackendKeysOf）；没有域名转到它时 ok = false
 func ServiceLatencyTarget(routes []cluster.HostRoute, targets []model.SLOTargetResponse, serviceKeys ...string) (host string, p95Ms float64, ok bool) {
 	targetMap := buildTargetMap(targets)
 	for _, r := range routes {
@@ -307,20 +307,4 @@ func ServiceLatencyTarget(routes []cluster.HostRoute, targets []model.SLOTargetR
 		}
 	}
 	return host, p95Ms, ok
-}
-
-// keysByRequests 域名下的后端，按 ingress（目标窗口）里的请求数从多到少（一样多按名字）
-func keysByRequests(services []model.ServiceSLO, ingress map[string]slomodel.IngressSLO) []string {
-	keys := make([]string, 0, len(services))
-	for _, s := range services {
-		keys = append(keys, s.ServiceKey)
-	}
-	sort.Slice(keys, func(i, j int) bool {
-		a, b := ingress[keys[i]].TotalRequests, ingress[keys[j]].TotalRequests
-		if a != b {
-			return a > b
-		}
-		return keys[i] < keys[j]
-	})
-	return keys
 }

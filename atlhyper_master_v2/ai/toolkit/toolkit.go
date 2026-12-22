@@ -59,6 +59,8 @@ var (
 	ErrInvalidParams    = errors.New("参数不合法")
 	// ErrNotFound 按给的编号、名字查不到对象（与参数不合法同属调用方能改的，单独一类便于统计）
 	ErrNotFound = errors.New("查不到对象")
+	// ErrCodeBudgetExhausted 这一次调查读代码的次数用完了（代码工具的调用次数，或对代码托管的请求次数）
+	ErrCodeBudgetExhausted = errors.New("code_budget_exhausted")
 )
 
 // Spec 定义一个工具。P 是参数结构体：字段的 json 标签是参数名，没有 omitempty 的字段是必填，
@@ -85,10 +87,16 @@ type Spec[P any] struct {
 	Effect Effect
 	// NoCluster 工具不针对某个集群（如列出集群）：处理函数收到的 clusterID 没有意义，调用方不必提供
 	NoCluster bool
+	// SectionOf 参数的顶层字段属于哪一栏：设了时 schema 校验没过按位置逐处退回（Field 写到数组下标与字段，Section 按它给），
+	// 不设 = 整个算一处 IssueSchema
+	SectionOf func(field string) string
 	Refine    func(*jsonschema.Schema)
 	Handler   func(ctx context.Context, clusterID string, p P) (string, error)
 	// Refs 这次调用查过哪些对象（回答旁「引用的数据」、审计的对象用）；不填 = 不算引用
 	Refs func(P) []Ref
+	// ReadsWithoutHidden 处理函数读数据时就按 Invocation.Hidden 去掉测试工具名单里的行：点名查名单里的对象，
+	// 由它按查一个不存在的对象那样回答（条数、说明都与真的不存在相同），底座不再代答「查不到」
+	ReadsWithoutHidden bool
 	// ViewAt 这种用法被拦下时，人在资源页上去哪儿看（「到资源页查看」）；不填或返回 nil = 没有链接
 	ViewAt func(P, AccessCase) *ViewTarget
 	// UsedOnlyWith 只配某个枚举取值用的参数（参数名 → 那个取值）：那个取值在某个通道上被拦下、从清单的枚举里去掉时，
@@ -123,6 +131,8 @@ type Tool struct {
 type Resolved struct {
 	Case AccessCase
 	Refs []Ref
+	// ReadsWithoutHidden 见 Spec.ReadsWithoutHidden
+	ReadsWithoutHidden bool
 	// ViewAt 这种用法被拦下时人在资源页上去哪儿看；没有为 nil
 	ViewAt *ViewTarget
 	run    func(ctx context.Context, clusterID string) (string, error)
@@ -145,6 +155,12 @@ func Define[P any](spec Spec[P]) (*Tool, error) {
 	resolved, err := schema.Resolve(nil)
 	if err != nil {
 		return nil, fmt.Errorf("工具 %s 的 schema 无效: %w", spec.Name, err)
+	}
+	var locator *schemaLocator
+	if spec.SectionOf != nil {
+		if locator, err = newSchemaLocator(schema, spec.SectionOf); err != nil {
+			return nil, fmt.Errorf("工具 %s 的 schema 逐处解析失败: %w", spec.Name, err)
+		}
 	}
 	schemaJSON, err := json.Marshal(schema)
 	if err != nil {
@@ -192,7 +208,7 @@ func Define[P any](spec Spec[P]) (*Tool, error) {
 		noCluster:   spec.NoCluster,
 	}
 	t.resolve = func(raw []byte) (*Resolved, error) {
-		params, fields, err := decodeParams[P](resolved, raw)
+		params, fields, err := decodeParams[P](resolved, locator, raw)
 		if err != nil {
 			return nil, err
 		}
@@ -201,7 +217,7 @@ func Define[P any](spec Spec[P]) (*Tool, error) {
 			// Define 核对过枚举组合全覆盖，走到这里说明用法表与参数对不上：不执行（失败即关）
 			return nil, fmt.Errorf("%w：%s 的这种用法没有登记", ErrInvalidParams, spec.Name)
 		}
-		r := &Resolved{Case: c, run: func(ctx context.Context, clusterID string) (string, error) {
+		r := &Resolved{Case: c, ReadsWithoutHidden: spec.ReadsWithoutHidden, run: func(ctx context.Context, clusterID string) (string, error) {
 			return spec.Handler(ctx, clusterID, params)
 		}}
 		if spec.Refs != nil {
@@ -224,8 +240,9 @@ func MustDefine[P any](spec Spec[P]) *Tool {
 	return t
 }
 
-// decodeParams 先按 schema 校验，再解码进参数结构体（未知字段拒绝）；同时给出参数的原始键值（按用法表命中用）
-func decodeParams[P any](resolved *jsonschema.Resolved, raw []byte) (P, map[string]any, error) {
+// decodeParams 先按 schema 校验，再解码进参数结构体（未知字段拒绝）；同时给出参数的原始键值（按用法表命中用）。
+// locator 不为 nil 时 schema 没过按位置逐处退回
+func decodeParams[P any](resolved *jsonschema.Resolved, locator *schemaLocator, raw []byte) (P, map[string]any, error) {
 	var params P
 	if len(bytes.TrimSpace(raw)) == 0 {
 		raw = []byte("{}")
@@ -235,6 +252,11 @@ func decodeParams[P any](resolved *jsonschema.Resolved, raw []byte) (P, map[stri
 		return params, nil, fmt.Errorf("%w：不是合法的 JSON: %v", ErrInvalidParams, err)
 	}
 	if err := resolved.Validate(instance); err != nil {
+		if locator != nil {
+			if issues := locator.issues(instance); len(issues) > 0 {
+				return params, nil, &ParamIssuesError{Issues: issues}
+			}
+		}
 		return params, nil, fmt.Errorf("%w：%v", ErrInvalidParams, err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))

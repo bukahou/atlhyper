@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub/memory"
 	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
@@ -31,13 +32,19 @@ type mergeEngine struct {
 
 func newMergeEngine(t *testing.T) *mergeEngine {
 	t.Helper()
+	return newMergeEngineOn(t, openIncidentRepo(t))
+}
+
+// newMergeEngineOn 同 newMergeEngine，事件存到给定的库（模拟主控重启：同一个库、新的引擎）
+func newMergeEngineOn(t *testing.T, incidentRepo database.AIOpsIncidentRepository) *mergeEngine {
+	t.Helper()
 	m := &mergeEngine{store: memory.NewMemoryStore(time.Hour, time.Hour, time.Hour), clock: time.Now()}
 	m.engine = &engine{
 		store:         m.store,
 		corr:          correlator.NewCorrelator(),
 		stateManager:  baseline.NewStateManager(nil),
 		scorer:        risk.NewScorer(nil),
-		incidentStore: incident.NewStore(openIncidentRepo(t)),
+		incidentStore: incident.NewStore(incidentRepo),
 		anomalyCache:  make(map[string][]*aiops.AnomalyResult),
 		bgCtx:         context.Background(),
 	}

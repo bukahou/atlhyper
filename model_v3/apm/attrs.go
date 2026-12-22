@@ -17,11 +17,4 @@ const (
 	AttrExceptionStacktrace = "exception.stacktrace"
 )
 
-// 资源属性里的键
-const (
-	ResAttrK8sNamespace  = "k8s.namespace.name"
-	ResAttrK8sPod        = "k8s.pod.name"
-	ResAttrK8sNode       = "k8s.node.name"
-	ResAttrServiceVer    = "service.version"
-	ResAttrK8sDeployment = "k8s.deployment.name"
-)
+// 资源属性的名字见 resource_semconv.go（新旧名都认的对照表）

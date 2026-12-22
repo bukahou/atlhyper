@@ -60,6 +60,14 @@ func TestServiceInsight(t *testing.T) {
 	if untraced.Headline.Code != CodeServiceUntraced || len(untraced.Detail) != 1 || untraced.Detail[0].Code != CodeServicePodsNotReady {
 		t.Errorf("没有链路数据：不报 P95，只说没有链路与 Pod 的情况：%+v %+v", untraced.Headline, untraced.Detail)
 	}
+	idle := serviceInsight(&model.ServiceDetailView{SeenInTraces: true})
+	if idle.Headline.Code != CodeServiceNoRequests {
+		t.Errorf("有链路数据、这段时间没有请求：不说没有链路数据：%+v", idle.Headline)
+	}
+	choose := serviceInsight(&model.ServiceDetailView{SeenInTraces: true, EnvironmentRequired: true, Environments: []model.ServiceEnvironment{{Name: "dev"}, {Name: "prod"}}})
+	if choose.Headline.Code != CodeServiceEnvRequired || choose.Headline.Params["count"] != 2 {
+		t.Errorf("几个环境、没说看哪个：%+v", choose.Headline)
+	}
 }
 
 func TestMapInsight(t *testing.T) {
@@ -76,6 +84,63 @@ func TestMapInsight(t *testing.T) {
 	})
 	if ok.Headline.Code != CodeMapOK || ok.Headline.Params["calls"] != 1 || len(ok.Detail) != 1 || ok.Detail[0].Params["source"] != "gateway" {
 		t.Errorf("都正常时说最忙的一条：%+v %+v", ok.Headline, ok.Detail)
+	}
+}
+
+// 线的色调与结论句同一个判断：服务自己都正常、但有调用的线是 warn / crit 时，不说「都正常」，点出最重的那一条
+func TestMapInsight_FailingCallEdge(t *testing.T) {
+	nodes := []model.ServiceMapNode{
+		{ID: "entry:shop.example.com", Kind: "entry", Name: "shop.example.com", Status: stOK},
+		{ID: "shop/gateway", Kind: "service", Name: "gateway", Namespace: "shop", Status: stOK},
+		{ID: "shop/checkout", Kind: "service", Name: "checkout", Namespace: "shop", Status: stOK},
+		{ID: "shop/payment", Kind: "service", Name: "payment", Namespace: "shop", Status: stOK},
+		{ID: "db:orders", Kind: "database", Name: "orders", Status: stOK},
+	}
+	g := mapInsight(&model.ServiceMapView{Nodes: nodes, Edges: []model.ServiceMapEdge{
+		{Source: "entry:shop.example.com", Target: "shop/gateway", Tone: model.ToneOK},
+		{Source: "shop/gateway", Target: "shop/checkout", RPS: 3, Tone: model.ToneWarn},
+		{Source: "shop/checkout", Target: "shop/payment", RPS: 0.01, Tone: model.ToneWarn},
+		{Source: "shop/checkout", Target: "db:orders", RPS: 5, Tone: model.ToneOK},
+	}})
+	if g.Headline.Code != CodeMapCallsFailing || g.Tone != model.ToneWarn {
+		t.Fatalf("有 warn 的线时不该说都正常：%s %+v", g.Tone, g.Headline)
+	}
+	if g.Headline.Params["count"] != 2 || g.Headline.Params["source"] != "gateway" || g.Headline.Params["target"] != "checkout" {
+		t.Errorf("点出几条、先看哪条（同样重时流量大的在前）：%+v", g.Headline.Params)
+	}
+	if len(g.Detail) != 0 {
+		t.Errorf("有问题时不再说最忙的一条：%+v", g.Detail)
+	}
+
+	crit := mapInsight(&model.ServiceMapView{Nodes: nodes, Edges: []model.ServiceMapEdge{
+		{Source: "shop/gateway", Target: "shop/checkout", RPS: 3, Tone: model.ToneWarn},
+		{Source: "shop/checkout", Target: "shop/payment", RPS: 0.01, Tone: model.ToneCrit},
+	}})
+	if crit.Tone != model.ToneCrit || crit.Headline.Params["source"] != "checkout" || crit.Headline.Params["target"] != "payment" {
+		t.Errorf("有 crit 的线：色调取最重的、先看 crit 的那条：%s %+v", crit.Tone, crit.Headline.Params)
+	}
+}
+
+// 都正常时数的是图上画的全部线（入口到服务的、服务到数据库的、流量取整后为 0 的都算），与图上的线条数一致
+func TestMapInsight_CallsCountMatchesDrawnLines(t *testing.T) {
+	g := mapInsight(&model.ServiceMapView{
+		Nodes: []model.ServiceMapNode{
+			{ID: "entry:shop.example.com", Kind: "entry", Name: "shop.example.com", Status: stOK},
+			{ID: "shop/gateway", Kind: "service", Name: "gateway", Namespace: "shop", Status: stOK},
+			{ID: "shop/checkout", Kind: "service", Name: "checkout", Namespace: "shop", Status: stOK},
+			{ID: "db:orders", Kind: "database", Name: "orders", Status: stOK},
+		},
+		Edges: []model.ServiceMapEdge{
+			{Source: "entry:shop.example.com", Target: "shop/gateway", Tone: model.ToneOK},
+			{Source: "shop/gateway", Target: "shop/checkout", RPS: 0, Tone: model.ToneOK},
+			{Source: "shop/checkout", Target: "db:orders", RPS: 5, Tone: model.ToneOK},
+		},
+	})
+	if g.Headline.Code != CodeMapOK || g.Tone != model.ToneOK || g.Headline.Params["calls"] != 3 {
+		t.Errorf("条数应等于图上画的线：%s %+v", g.Tone, g.Headline)
+	}
+	if len(g.Detail) != 1 || g.Detail[0].Params["source"] != "checkout" || g.Detail[0].Params["target"] != "orders" {
+		t.Errorf("最忙的一条照旧：%+v", g.Detail)
 	}
 }
 

@@ -35,6 +35,8 @@ type K8sServiceDetail struct {
 	SessionAffinity     string              `json:"sessionAffinity"`
 	CreatedAt           string              `json:"createdAt"`
 	Backends            []DetailBackend     `json:"backends"` // 就绪的在前
+	// BackendsCollection 后面的 Pod 那一节这一轮采没采到：来自 EndpointSlice 时看 Service 那一类，按选择器从 Pod 找时看 Pod 那一类
+	BackendsCollection ListCollection `json:"backendsCollection"`
 }
 
 // DetailIngressRule Ingress 的一条规则（域名 + 路径 → Service:端口）
@@ -123,7 +125,9 @@ type PVDetail struct {
 	Source        string      `json:"source"` // 卷的来源类型（K8s 原值，如 local、nfs、csi）
 	Claim         *DetailRef  `json:"claim"`  // 绑定到哪个申领；没有为 null
 	UsedBy        []DetailRef `json:"usedBy"` // 挂着它的 Pod（经申领）
-	CreatedAt     string      `json:"createdAt"`
+	// UsedByCollection「谁在用」这一节这一轮采没采到：绑定了申领时看 Pod 那一类，没绑定时看 PV 自己那一类
+	UsedByCollection ListCollection `json:"usedByCollection"`
+	CreatedAt        string         `json:"createdAt"`
 }
 
 // PVCDetail PersistentVolumeClaim 抽屉
@@ -138,5 +142,7 @@ type PVCDetail struct {
 	VolumeMode   string      `json:"volumeMode"`
 	Volume       *DetailRef  `json:"volume"` // 绑定的卷；没有为 null
 	UsedBy       []DetailRef `json:"usedBy"` // 挂着它的 Pod
-	CreatedAt    string      `json:"createdAt"`
+	// UsedByCollection「谁在用」这一节这一轮采没采到（看 Pod 那一类）
+	UsedByCollection ListCollection `json:"usedByCollection"`
+	CreatedAt        string         `json:"createdAt"`
 }

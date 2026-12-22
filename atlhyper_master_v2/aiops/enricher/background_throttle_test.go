@@ -29,9 +29,9 @@ func TestAutoInvestigation_CooldownNotRecorded(t *testing.T) {
 		t.Fatalf("冷却挡下的错误码应是 %s：%v（%s）", ai.CodeCooldown, err, ai.ErrorCode(err))
 	}
 
-	budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-cd", Severity: "high", Trigger: TriggerIncidentCreated})
-	if svc.callCount != 0 {
-		t.Fatalf("冷却时间内不调模型（调了 %d 次）", svc.callCount)
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-cd", Severity: "high", Trigger: TriggerIncidentCreated})
+	if svc.callCount.Load() != 0 {
+		t.Fatalf("冷却时间内不调模型（调了 %d 次）", svc.callCount.Load())
 	}
 	if n := len(failuresOf(t, db, "inc-cd")); n != 0 {
 		t.Errorf("冷却挡下的不记没查完（%d 条）", n)
@@ -42,8 +42,8 @@ func TestAutoInvestigation_CooldownNotRecorded(t *testing.T) {
 
 	again := newMockAIService(throttleSummary)
 	restartWith(t, db, again)
-	if again.callCount != 1 || autoReportsOf(t, db, "inc-cd") != 1 {
-		t.Errorf("重启后接着定时照常查一次（调了 %d 次）", again.callCount)
+	if again.callCount.Load() != 1 || autoReportsOf(t, db, "inc-cd") != 1 {
+		t.Errorf("重启后接着定时照常查一次（调了 %d 次）", again.callCount.Load())
 	}
 }
 
@@ -68,7 +68,7 @@ func TestBackgroundBusy_WaitsForSlot(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-busy", Severity: "high", Trigger: TriggerIncidentCreated})
+		budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-busy", Severity: "high", Trigger: TriggerIncidentCreated})
 		close(done)
 	}()
 	time.Sleep(100 * time.Millisecond)
@@ -78,8 +78,8 @@ func TestBackgroundBusy_WaitsForSlot(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("空出位子后应接着做完")
 	}
-	if svc.callCount != 1 || autoReportsOf(t, db, "inc-busy") != 1 {
-		t.Errorf("等到空位后照常查一次（调了 %d 次）", svc.callCount)
+	if svc.callCount.Load() != 1 || autoReportsOf(t, db, "inc-busy") != 1 {
+		t.Errorf("等到空位后照常查一次（调了 %d 次）", svc.callCount.Load())
 	}
 	if n := len(failuresOf(t, db, "inc-busy")); n != 0 {
 		t.Errorf("等到了就不记没查完（%d 条）", n)
@@ -106,8 +106,8 @@ func TestBackgroundBusy_TimeoutNotRecorded(t *testing.T) {
 	if ai.ErrorCode(err) != ai.CodeBackgroundBusy {
 		t.Fatalf("没等到空位的错误码应是 %s：%v（%s）", ai.CodeBackgroundBusy, err, ai.ErrorCode(err))
 	}
-	if svc.callCount != 0 {
-		t.Errorf("没等到空位不调模型（调了 %d 次）", svc.callCount)
+	if svc.callCount.Load() != 0 {
+		t.Errorf("没等到空位不调模型（调了 %d 次）", svc.callCount.Load())
 	}
 	e.recordFailure("inc-full", failureOf("background", TriggerIncidentCreated, "", "", startedAt, err), err)
 	if n := len(failuresOf(t, db, "inc-full")); n != 0 {
@@ -137,9 +137,9 @@ func TestAutoInvestigation_CooldownStillLeadsToDeepAnalysis(t *testing.T) {
 			e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
 			e.recordCall("inc-cd2") // 同一起的后台分析刚做完（例如人刚点过）
-			budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-cd2", Severity: c.severity, Trigger: TriggerStateEscalated})
-			if svc.callCount != 0 {
-				t.Fatalf("冷却时间内不调后台模型（调了 %d 次）", svc.callCount)
+			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-cd2", Severity: c.severity, Trigger: TriggerStateEscalated})
+			if svc.callCount.Load() != 0 {
+				t.Fatalf("冷却时间内不调后台模型（调了 %d 次）", svc.callCount.Load())
 			}
 			job, started := e.AnalysisStatus("inc-cd2")
 			if started != c.want {

@@ -11,7 +11,7 @@ func TestPreviousRunsOnlyWhereToolsExist(t *testing.T) {
 		PreviousRuns: "- Pod shop/web-1 的容器 app\n"}
 	for name, text := range map[string]string{
 		"analysis":   BuildAnalysisUserPrompt(ctx),
-		"postmortem": BuildPostmortemUserPrompt(ctx, PostmortemTimes{}, ""),
+		"postmortem": BuildPostmortemUserPrompt(ctx, PostmortemTimes{}, "", nil),
 	} {
 		if !strings.Contains(text, "## 被结束后又重启的容器") || !strings.Contains(text, "Pod shop/web-1 的容器 app") ||
 			!strings.Contains(text, "上一次运行") || !strings.Contains(text, "「Pod 容器状态」") {

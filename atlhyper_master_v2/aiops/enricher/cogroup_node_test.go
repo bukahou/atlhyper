@@ -59,13 +59,13 @@ func TestBackgroundTrigger_NodeGroupInvestigatedOnce(t *testing.T) {
 		holds[row.ID] = aiops.CoGroupHold{GroupID: "inc-node"}
 	}
 	e.SetCoGroups(holds)
-	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
+	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 	for _, row := range rows[1:] {
-		bt.process(triggerEvent{IncidentID: row.ID, Severity: row.Severity, Trigger: TriggerIncidentCreated})
+		bt.processSync(triggerEvent{IncidentID: row.ID, Severity: row.Severity, Trigger: TriggerIncidentCreated})
 	}
-	bt.process(triggerEvent{IncidentID: "inc-node", Severity: "high", Trigger: TriggerIncidentCreated})
-	if svc.callCount != 1 {
-		t.Fatalf("只调查节点那一起：调了 %d 次", svc.callCount)
+	bt.processSync(triggerEvent{IncidentID: "inc-node", Severity: "high", Trigger: TriggerIncidentCreated})
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("只调查节点那一起：调了 %d 次", svc.callCount.Load())
 	}
 	skips := 0
 	for _, a := range repo.added {

@@ -44,15 +44,17 @@ const maxErrorBodyBytes = 256
 //   - clusterID: 集群标识
 //   - masterToken: 集群令牌（Master 签发）；空串表示不带认证头
 //   - httpTimeout: HTTP 客户端超时时间 (长轮询需要较长超时)
+//
+// 返回的网关带协议版本被拒后的统一暂停（见 protocolHoldGateway）
 func NewMasterGateway(masterURL, clusterID, masterToken string, httpTimeout time.Duration) MasterGateway {
-	return &masterGateway{
+	return withProtocolHold(&masterGateway{
 		masterURL:   masterURL,
 		clusterID:   clusterID,
 		masterToken: masterToken,
 		httpClient: &http.Client{
 			Timeout: httpTimeout,
 		},
-	}
+	}, time.Now)
 }
 
 // newRequest 构建发往 Master 的请求：四条通道共用，保证集群标识与认证头一处设置、不会漏掉
@@ -74,10 +76,18 @@ func (g *masterGateway) newRequest(ctx context.Context, method, path string, que
 }
 
 // unexpectedStatusError 把非预期的状态码转成错误。
-// 401 / 403 包成 ErrMasterRejectedIdentity，让上层与日志能认出这是身份问题而不是网络问题。
+// 401 / 403 包成 ErrMasterRejectedIdentity，426 包成 *ProtocolRejectedError（ErrMasterRejectedProtocol），
+// 让上层与日志能认出这是身份或协议版本问题，而不是网络问题。
 func unexpectedStatusError(resp *http.Response) error {
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
 	reason := strings.TrimSpace(string(body))
+	if resp.StatusCode == http.StatusUpgradeRequired {
+		rejected := &ProtocolRejectedError{Detail: reason}
+		if json.Unmarshal(body, &rejected.Rejection) != nil {
+			rejected.Rejection = agentproto.Rejection{}
+		}
+		return rejected
+	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		return fmt.Errorf("%w: HTTP %d, body: %s", ErrMasterRejectedIdentity, resp.StatusCode, reason)
 	}

@@ -3,13 +3,13 @@ package query
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -21,11 +21,7 @@ func newNotifyQueryService(t *testing.T) (*QueryService, *database.DB) {
 	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 
 	q := NewQueryService(QueryServiceDeps{NotifyRepos: NotifyRepos{
@@ -206,7 +202,7 @@ func TestGetNotifyDeliveryMessage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-new", database.NotifyDeliveryResult{Status: "success", Attempts: 1, UpdatedAt: notifyQueryNow,
+	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-new", []string{"incident:a"}, database.NotifyDeliveryResult{Status: "success", Attempts: 1, UpdatedAt: notifyQueryNow,
 		Message: &database.NotifyDeliveryMessage{Subject: "[prod] 标题", Body: "正文", Format: "markdown"}}); err != nil {
 		t.Fatal(err)
 	}

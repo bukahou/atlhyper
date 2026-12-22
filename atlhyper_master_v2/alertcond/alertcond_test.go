@@ -3,7 +3,6 @@ package alertcond
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/model"
 	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
@@ -25,6 +25,31 @@ type fakeSink struct {
 	transitions []aiops.IncidentTransition
 	risks       []*aiops.SubjectRisk
 	open        []*aiops.Incident
+	// recoveryStarted 事件进入恢复观察的时刻（库里时间线记的）；没有的按不知道
+	recoveryStarted map[string]time.Time
+	// openFails 启动恢复读没关闭的事件时先失败几次；-1 = 一直失败
+	openFails int
+}
+
+var errOpenReadFailed = errors.New("读没关闭的事件失败")
+
+// failOpenRead 这一次读没关闭的事件要不要失败（按 openFails 计）
+func (f *fakeSink) failOpenRead() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	switch {
+	case f.openFails < 0:
+		return true
+	case f.openFails > 0:
+		f.openFails--
+		return true
+	}
+	return false
+}
+
+func (f *fakeSink) IncidentRecoveryStartedAt(_ context.Context, incidentID string) (time.Time, bool) {
+	at, ok := f.recoveryStarted[incidentID]
+	return at, ok
 }
 
 func (f *fakeSink) RecordExternalTransition(_ context.Context, t aiops.IncidentTransition, r *aiops.SubjectRisk) {
@@ -36,6 +61,13 @@ func (f *fakeSink) RecordExternalTransition(_ context.Context, t aiops.IncidentT
 
 func (f *fakeSink) GetIncidents(context.Context, aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
 	return f.open, len(f.open), nil
+}
+
+func (f *fakeSink) OpenIncidents(context.Context) ([]*aiops.Incident, error) {
+	if f.failOpenRead() {
+		return nil, errOpenReadFailed
+	}
+	return f.open, nil
 }
 
 func (f *fakeSink) kinds() []aiops.TransitionKind {
@@ -132,11 +164,7 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	h := &harness{sink: &fakeSink{}, snaps: &fakeSnaps{snap: snapWith(1)}, clock: time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC), db: db}
 	h.svc = NewConditionService(db.AlertConditions, h.sink, h.snaps)
@@ -405,3 +433,6 @@ func TestService_RPSBelowFiresWhenTrafficStops(t *testing.T) {
 		t.Errorf("错误率没有请求时没有读数 %+v", rs)
 	}
 }
+
+// observation 告警条件与自带检测开的事件的恢复观察期
+const observation = aiops.ObservationEscalated

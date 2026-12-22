@@ -4,16 +4,19 @@ package enricher
 
 import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -126,13 +129,14 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 	}
 	box := &postmortemBox{}
 	result, err := e.aiService.Analyze(ctx, &ai.AnalyzeRequest{
-		ClusterID:    ev.incident.ClusterID,
-		Role:         ai.RoleAnalysis,
-		Agent:        apm.GenAIAgentPostmortem,
-		IncidentID:   incidentID,
-		SystemPrompt: prompts.BuildPostmortemPrompt(model.MaxPostmortemItems, ai.MaxToolCallsPerRound, PostmortemToolName),
-		UserPrompt: e.forModel(prompts.BuildPostmortemUserPrompt(ev.promptContext(0), prompts.PostmortemTimes{
-			Detect: times.DetectSeconds, Notify: times.NotifySeconds, Ack: times.AckSeconds, Recover: times.RecoverSeconds}, findings) +
+		ClusterID:  ev.incident.ClusterID,
+		Role:       ai.RoleAnalysis,
+		Agent:      apm.GenAIAgentPostmortem,
+		IncidentID: incidentID,
+		SystemPromptFor: func(offered func(string) bool) string {
+			return prompts.BuildPostmortemPrompt(model.MaxPostmortemItems, ai.MaxToolCallsPerRound, PostmortemToolName, codeReading(false), offered)
+		},
+		UserPrompt: e.forModel(prompts.BuildPostmortemUserPrompt(ev.promptContext(0), e.postmortemTimes(times, ev.incident.State), findings, e.notifyPolicyLines(ctx, ev.incident.ClusterID, ev.incident.Severity)) +
 			e.writingLanguageLine(ctx)),
 		MaxRounds: postmortemMaxRounds,
 		Allow:     e.analysisAllow,
@@ -145,11 +149,41 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 	if err != nil {
 		return nil, fmt.Errorf("起草复盘: %w", err)
 	}
+	if err := result.EndError(); err != nil {
+		return nil, fmt.Errorf("起草复盘没有交上（%s）: %w", result.End, err)
+	}
 	got := box.take()
 	if got == nil {
-		return nil, fmt.Errorf("%w：没有交复盘稿（%d 次工具调用）", ai.ErrNoReport, result.ToolCalls)
+		return nil, fmt.Errorf("%w：结束原因 %s 却没收到复盘稿", ai.ErrNoReport, result.End)
 	}
 	return &model.DraftedPostmortem{Sections: got.Sections, ActionItems: got.items(), Model: result.Model}, nil
+}
+
+// postmortemTimes 四个时间交给模型的写法：失联关闭的时刻按显示时区写；state 是事件现在的状态（还在恢复观察的另外写明）
+func (e *Enricher) postmortemTimes(times model.PostmortemTimes, state string) prompts.PostmortemTimes {
+	out := prompts.PostmortemTimes{Detect: times.DetectSeconds, Notify: times.NotifySeconds, Ack: times.AckSeconds, Recover: times.RecoverSeconds,
+		Observing: state == string(aiops.StateRecovery)}
+	if times.LostClosedAt != nil {
+		if at, err := time.Parse(time.RFC3339, *times.LostClosedAt); err == nil {
+			out.LostClosedAt = modeltime.Stamp(at, e.displayZone())
+		} else {
+			out.LostClosedAt = *times.LostClosedAt
+		}
+	}
+	return out
+}
+
+// notifyPolicyLines 这起事件适用的通知策略；没接上或读不到时为 nil（用户消息里写明读不到）
+func (e *Enricher) notifyPolicyLines(ctx context.Context, clusterID, severity string) []string {
+	if e.notifyPolicy == nil {
+		return nil
+	}
+	lines, err := e.notifyPolicy.DescribeIncidentPolicy(ctx, clusterID, severity)
+	if err != nil {
+		log.Warn("读取通知策略失败，复盘材料里写明读不到", "cluster", clusterID, "err", err)
+		return nil
+	}
+	return lines
 }
 
 // latestFindings 最近一次带结构化结论的深度分析，写成给人读的几行（⛔ 不给 JSON：字段名会被抄进复盘正文）；没有为空串

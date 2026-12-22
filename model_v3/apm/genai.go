@@ -35,6 +35,8 @@ type GenAICallRow struct {
 	SpanID    string `json:"spanId"`
 	Service   string `json:"service"`
 	Namespace string `json:"namespace"`
+	// Environment 服务的环境（没报、或旧版 Agent 为空串）
+	Environment string `json:"environment,omitempty"`
 	// Agent gen_ai.agent.name；没有时为空串
 	Agent string `json:"agent"`
 	// EntrySpan 这个服务在这条链路里最早的那一段的名字（没有 Agent 时当用途）
@@ -84,10 +86,12 @@ type GenAIDailyUsage struct {
 	Day       time.Time `json:"day"`
 	Service   string    `json:"service"`
 	Namespace string    `json:"namespace"`
-	Agent     string    `json:"agent"`
-	EntrySpan string    `json:"entrySpan"`
-	Calls     int       `json:"calls"`
-	Tokens    int64     `json:"tokens"`
+	// Environment 服务的环境（没报、或旧版 Agent 为空串）
+	Environment string `json:"environment,omitempty"`
+	Agent       string `json:"agent"`
+	EntrySpan   string `json:"entrySpan"`
+	Calls       int    `json:"calls"`
+	Tokens      int64  `json:"tokens"`
 }
 
 // GenAISpan 一次调用里的一段（同一个服务在这条链路里的段）
@@ -117,10 +121,12 @@ type GenAISpan struct {
 
 // GenAICallSpans 一次调用的每一段（按开始时间排好）
 type GenAICallSpans struct {
-	TraceID   string      `json:"traceId"`
-	Service   string      `json:"service"`
-	Namespace string      `json:"namespace"`
-	Spans     []GenAISpan `json:"spans"`
+	TraceID   string `json:"traceId"`
+	Service   string `json:"service"`
+	Namespace string `json:"namespace"`
+	// Environment 服务的环境（没报、或旧版 Agent 为空串）
+	Environment string      `json:"environment,omitempty"`
+	Spans       []GenAISpan `json:"spans"`
 	// ContentCaptured 这次调用有没有采集提示词和回答（任一段带内容属性即为 true）
 	ContentCaptured bool `json:"contentCaptured"`
 	// ContentTruncated 内容合计超过上限，后面几段没带内容（只有查内容的子动作会是 true）

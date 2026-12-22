@@ -23,6 +23,15 @@ describe("planNote", () => {
     expect(planNote(expired("not_approved_in_time"), incidentsZh.plans, now)).toContain("没人批准");
   });
 
+  it("下了结论的非重启改动写出改动生效靠什么确认的（按后端给的码，中日文都有）", () => {
+    const done = (confirmedBy: ActionPlan["confirmedBy"]) =>
+      plan({ status: "succeeded", confirmedBy, steps: [{ at: "2026-12-08T05:00:00Z", status: "succeeded", actor: "atlhyper", commandId: "", code: "criteria_met" }] });
+    expect(planNote(done("receipt"), incidentsZh.plans, now)).toContain("执行回执确认");
+    expect(planNote(done("current_value"), incidentsZh.plans, now)).toContain("没有拿到执行回执");
+    expect(planNote(done("current_value"), incidentsJa.plans, now)).toContain("現在値");
+    expect(planNote(done(""), incidentsZh.plans, now)).not.toContain("回执");
+  });
+
   it("没有说明时为空", () => {
     expect(planNote(plan({}), incidentsZh.plans, now)).toBe("");
   });
@@ -74,9 +83,14 @@ describe("confirmRevertText", () => {
 
 describe("批准被拦下的原因", () => {
   it("批准接口回 409 的原因代码都有中日文", () => {
-    for (const code of ["plan_state", "plan_expired", "target_busy", "argo_managed", "hpa_managed", "target_missing"]) {
+    for (const code of ["plan_state", "plan_expired", "plan_superseded", "target_busy", "argo_managed", "hpa_managed", "target_missing"]) {
       expect(incidentsZh.plans.errors[code], code).toBeTruthy();
       expect(incidentsJa.plans.errors[code], code).toBeTruthy();
     }
+  });
+  it("没下发、记失败暂时写不进库（503 plan_result_pending）：中日文都说集群没有改动、不会再下发", () => {
+    expect(incidentsZh.plans.errors.plan_result_pending).toContain("集群没有改动");
+    expect(incidentsZh.plans.errors.plan_result_pending).toContain("不会再下发");
+    expect(incidentsJa.plans.errors.plan_result_pending).toContain("クラスターは変更されていません");
   });
 });

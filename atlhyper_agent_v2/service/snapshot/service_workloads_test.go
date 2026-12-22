@@ -81,3 +81,23 @@ func TestServiceWorkloadMemory_SeedRetry(t *testing.T) {
 		t.Errorf("没有仓库（没配 ClickHouse 不会走到这里）也能用：%+v", got)
 	}
 }
+
+// 同名服务在两个环境：各记一条，带各自的 K8s 命名空间（不互相覆盖）；没报环境的与以前一样一条
+func TestServiceWorkloadMemory_ByEnvironment(t *testing.T) {
+	t0 := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	m := newServiceWorkloadMemory(nil)
+	got := m.observe(context.Background(), t0, []apm.APMService{
+		{Namespace: "shop", Name: "checkout", Environment: "dev", K8sNamespace: "shop-dev", Workload: "checkout"},
+		{Namespace: "shop", Name: "checkout", Environment: "prod", K8sNamespace: "shop-prod", Workload: "checkout"},
+		{Namespace: "shop", Name: "cart", Workload: "cart"},
+	})
+	if len(got) != 3 {
+		t.Fatalf("两个环境各一条：%+v", got)
+	}
+	if got[1].Environment != "dev" || got[1].K8sNamespace != "shop-dev" || got[2].Environment != "prod" || got[2].K8sNamespace != "shop-prod" {
+		t.Errorf("各带自己的落点：%+v", got)
+	}
+	if got[0].Service != "cart" || got[0].Environment != "" || got[0].K8sNamespace != "" {
+		t.Errorf("没报环境的与以前一样：%+v", got[0])
+	}
+}

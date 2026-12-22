@@ -253,6 +253,7 @@ func convertPodContainer(spec *corev1.Container, status corev1.ContainerStatus) 
 		// 从 spec 获取
 		Name:            spec.Name,
 		Image:           spec.Image,
+		SpecImage:       spec.Image,
 		ImagePullPolicy: string(spec.ImagePullPolicy),
 		Command:         spec.Command,
 		Args:            spec.Args,
@@ -317,7 +318,8 @@ func convertPodContainer(spec *corev1.Container, status corev1.ContainerStatus) 
 
 	// 从 status 获取运行状态
 	if status.Name != "" {
-		cd.Image = status.Image // 使用实际运行的镜像
+		cd.Image = status.Image // 使用实际运行的镜像（spec 写的另记在 SpecImage）
+		cd.ImageID = status.ImageID
 		cd.Ready = status.Ready
 		cd.RestartCount = status.RestartCount
 
@@ -511,6 +513,8 @@ func ConvertDeployment(k8sDeploy *appsv1.Deployment) cluster.Deployment {
 
 	deploy := cluster.Deployment{
 		Summary: cluster.DeploymentSummary{
+			UID:         string(k8sDeploy.UID),
+			Generation:  k8sDeploy.Generation,
 			Name:        k8sDeploy.Name,
 			Namespace:   k8sDeploy.Namespace,
 			Strategy:    string(k8sDeploy.Spec.Strategy.Type),
@@ -1305,6 +1309,8 @@ func ConvertStatefulSet(k8sSts *appsv1.StatefulSet) cluster.StatefulSet {
 	sts := cluster.StatefulSet{
 		// Summary
 		Summary: cluster.StatefulSetSummary{
+			UID:         string(k8sSts.UID),
+			Generation:  k8sSts.Generation,
 			Name:        k8sSts.Name,
 			Namespace:   k8sSts.Namespace,
 			Replicas:    replicas,
@@ -1483,6 +1489,8 @@ func ConvertDaemonSet(k8sDs *appsv1.DaemonSet) cluster.DaemonSet {
 	ds := cluster.DaemonSet{
 		// Summary
 		Summary: cluster.DaemonSetSummary{
+			UID:                    string(k8sDs.UID),
+			Generation:             k8sDs.Generation,
 			Name:                   k8sDs.Name,
 			Namespace:              k8sDs.Namespace,
 			DesiredNumberScheduled: k8sDs.Status.DesiredNumberScheduled,

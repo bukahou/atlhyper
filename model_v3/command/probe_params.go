@@ -3,6 +3,8 @@ package command
 import (
 	"fmt"
 	"time"
+
+	"AtlHyper/model_v3/probe"
 )
 
 // 外部探测查询的子动作
@@ -10,6 +12,8 @@ const (
 	ProbesLatest = "latest" // 默认：每个入口最近几次的结果、最近一次的耗时、证书到期
 	ProbesBars   = "bars"   // 每个入口按时间分格的次数（页面上 24 小时的状态条）
 	ProbesSeries = "series" // 一个入口按时间分格的次数与平均耗时
+	// ProbesLastFailure 一个入口在这段时间里最近一次没打开的（按 expect 判；回 0 或 1 次）
+	ProbesLastFailure = "last_failure"
 )
 
 // 取值范围（Agent 侧也按这些截断）
@@ -21,15 +25,17 @@ const (
 	MaxProbeSince       = 8 * 24 * time.Hour
 )
 
-var probeSubActions = setOf(ProbesLatest, ProbesBars, ProbesSeries)
+var probeSubActions = setOf(ProbesLatest, ProbesBars, ProbesSeries, ProbesLastFailure)
 
 // QueryProbesParams query_probes 指令的参数
 type QueryProbesParams struct {
 	SubAction string `json:"sub_action,omitempty"` // 见 Probes* 常量；空 = latest
 	TimeWindow
-	Host          string `json:"host,omitempty"`           // series 必填
+	Host          string `json:"host,omitempty"`           // series / last_failure 必填
 	BucketSeconds int    `json:"bucket_seconds,omitempty"` // bars / series 必填
 	Attempts      int    `json:"attempts,omitempty"`       // latest：每个入口回几次（0 = 1）
+	// Expect last_failure：按哪种期望算打得开（probe.Expect*；空 = 默认）
+	Expect string `json:"expect,omitempty"`
 }
 
 // Action 子动作（空按默认）
@@ -55,8 +61,11 @@ func (p QueryProbesParams) Validate() error {
 	if len(p.Host) > maxProbeHostLength {
 		return fmt.Errorf("host 不超过 %d 个字符", maxProbeHostLength)
 	}
-	if action == ProbesSeries && p.Host == "" {
+	if (action == ProbesSeries || action == ProbesLastFailure) && p.Host == "" {
 		return fmt.Errorf("%s 须给出 host", action)
+	}
+	if p.Expect != "" && p.Expect != probe.Expect2xx && p.Expect != probe.Expect2xx3xx {
+		return fmt.Errorf("expect 只能是 %s / %s", probe.Expect2xx, probe.Expect2xx3xx)
 	}
 	if p.Attempts < 0 || p.Attempts > MaxProbeAttempts {
 		return fmt.Errorf("attempts 须在 0–%d 之间", MaxProbeAttempts)

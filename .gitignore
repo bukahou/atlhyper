@@ -5,6 +5,8 @@
 # ===== 后端 (Go) =====
 atlhyper_master/db/data/atlhyper.db
 atlhyper_master_v2/database/sqlite/data/
+# 主控默认库目录（在仓库根目录 go run 时）
+/data/
 
 # ===== 前端 (Next.js) =====
 # Dependencies

@@ -10,6 +10,8 @@ package slo
 
 import (
 	"math"
+	"math/big"
+	"strconv"
 	"time"
 
 	slomodel "AtlHyper/model_v3/slo"
@@ -64,29 +66,51 @@ type ErrorBudget struct {
 	RemainingPct   float64 `json:"remainingPct"`
 }
 
-// CalculateBurnRate 燃烧率 = 实际错误率 ÷ 允许错误率。
-// errorRate 与 targetAvailability 都是百分数（如 0.5 表示 0.5%、99.5 表示 99.5%）。
-func CalculateBurnRate(errorRate, targetAvailability float64) float64 {
-	allowed := 100 - targetAvailability
-	if allowed <= 0 {
-		// 目标 100%：没有预算可烧
-		if errorRate <= 0 {
-			return 0
-		}
-		return maxBurnRate
+// BurnRateOfCounts 燃烧率 = 实际错误率 ÷ 允许错误率，按次数与目标的十进制写法精确算（见 burnRateRat），只在返回时换成浮点。
+// targetAvailability 是百分数（如 99.5 表示 99.5%）
+func BurnRateOfCounts(totalRequests, badRequests int64, targetAvailability float64) float64 {
+	f, _ := burnRateRat(totalRequests, badRequests, targetAvailability).Float64()
+	return f
+}
+
+// burnRateRat 燃烧率的精确值：错误 × 100 ÷ (请求 × (100 − 目标))，目标按十进制写法（浮点里 100 − 99.9 不是 0.1，
+// 恰好等于门槛的会算成略大于门槛）。没有请求或没有错误时为 0；目标 100%（没有预算可烧）有错时、超过上限时取 maxBurnRate。
+// 错误数比请求数还多（数据不一致）时照算，不截断
+func burnRateRat(totalRequests, badRequests int64, targetAvailability float64) *big.Rat {
+	if totalRequests <= 0 || badRequests <= 0 {
+		return new(big.Rat)
 	}
-	rate := errorRate / allowed
-	if rate > maxBurnRate {
-		return maxBurnRate
+	capped := big.NewRat(maxBurnRate, 1)
+	allowed, ok := allowedPct(targetAvailability)
+	if !ok || allowed.Sign() <= 0 {
+		return capped
+	}
+	rate := new(big.Rat).SetFrac(new(big.Int).Mul(big.NewInt(badRequests), big.NewInt(100)), big.NewInt(totalRequests))
+	rate.Quo(rate, allowed)
+	if rate.Cmp(capped) > 0 {
+		return capped
 	}
 	return rate
+}
+
+// allowedPct 允许出错的百分数 100 − 目标，按目标的十进制写法精确表示；目标写不成十进制数（非有限值）时 ok = false
+func allowedPct(targetAvailability float64) (*big.Rat, bool) {
+	target, ok := decimalRat(targetAvailability)
+	if !ok {
+		return nil, false
+	}
+	return new(big.Rat).Sub(big.NewRat(100, 1), target), true
+}
+
+// decimalRat 浮点数按它最短的十进制写法（如 99.9、14.4）表示成有理数
+func decimalRat(v float64) (*big.Rat, bool) {
+	return new(big.Rat).SetString(strconv.FormatFloat(v, 'f', -1, 64))
 }
 
 // CalculateErrorBudget 按事件计数算预算。
 // totalRequests 为 0 时返回满预算 —— 没有流量不等于出了问题。
 func CalculateErrorBudget(totalRequests, badRequests int64, targetAvailability float64) ErrorBudget {
-	allowedRatio := (100 - targetAvailability) / 100
-	allowed := int64(math.Floor(float64(totalRequests) * allowedRatio))
+	allowed := allowedBadEvents(totalRequests, targetAvailability)
 
 	b := ErrorBudget{
 		AllowedEvents:  allowed,
@@ -110,11 +134,31 @@ func CalculateErrorBudget(totalRequests, badRequests int64, targetAvailability f
 	return b
 }
 
-// burnRateStatus 按窗口阈值判定。1h 窗口只有 crit 一档（超了就该呼叫），
-// 其余窗口超阈值算 warn。
-func burnRateStatus(window string, rate float64) string {
+// allowedBadEvents 允许出错的次数：floor(请求数 × (100 − 目标) / 100)，按目标的十进制写法精确计算。
+// 浮点里 100 − 99.9 = 0.0999…，直接相乘再向下取整会在整数边界少一次（1,000 次请求得 0、10,000 次得 9）
+func allowedBadEvents(totalRequests int64, targetAvailability float64) int64 {
+	if totalRequests <= 0 {
+		return 0
+	}
+	allowed, ok := allowedPct(targetAvailability)
+	if !ok || allowed.Sign() <= 0 {
+		return 0
+	}
+	hundred := big.NewRat(100, 1)
+	allowed.Mul(allowed, new(big.Rat).SetInt64(totalRequests))
+	allowed.Quo(allowed, hundred)
+	// 非负有理数：分子整除分母即向下取整
+	return new(big.Int).Quo(allowed.Num(), allowed.Denom()).Int64()
+}
+
+// burnRateStatus 按窗口阈值判定：严格大于阈值才算（恰好等于是 good），精确值与阈值的十进制写法比。
+// 1h 窗口只有 crit 一档（超了就该呼叫），其余窗口超阈值算 warn。
+func burnRateStatus(window string, rate *big.Rat) string {
 	threshold, ok := burnRateThresholds[window]
-	if !ok || rate <= threshold {
+	if !ok {
+		return "good"
+	}
+	if t, ok := decimalRat(threshold); !ok || rate.Cmp(t) <= 0 {
 		return "good"
 	}
 	if window == "1h" {
@@ -123,12 +167,13 @@ func burnRateStatus(window string, rate float64) string {
 	return "warn"
 }
 
-// BuildBurnRateWindow 组装单个窗口的判定结果
-func BuildBurnRateWindow(window string, errorRate, targetAvailability float64) BurnRateWindow {
-	rate := CalculateBurnRate(errorRate, targetAvailability)
+// BuildBurnRateWindow 组装单个窗口的判定结果：按这一档的请求数与错误数精确判，燃烧率只在输出时取两位小数
+func BuildBurnRateWindow(window string, totalRequests, badRequests int64, targetAvailability float64) BurnRateWindow {
+	rate := burnRateRat(totalRequests, badRequests, targetAvailability)
+	f, _ := rate.Float64()
 	return BurnRateWindow{
 		Window:    window,
-		Rate:      round2(rate),
+		Rate:      round2(f),
 		Threshold: burnRateThresholds[window],
 		Status:    burnRateStatus(window, rate),
 	}

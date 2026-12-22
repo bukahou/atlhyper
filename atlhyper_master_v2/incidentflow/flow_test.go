@@ -3,7 +3,6 @@ package incidentflow
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -12,16 +11,13 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
 func setup(t *testing.T) (*Service, *database.DB) {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	ctx := context.Background()
 	at := time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
@@ -64,31 +60,31 @@ func TestFlow(t *testing.T) {
 	var published []aiops.IncidentActivity
 	s.SubscribeActivity(func(a aiops.IncidentActivity) { published = append(published, a) })
 
-	if _, err := s.Claim(ctx, "inc-done", alice); !errors.Is(err, ErrNotActive) {
+	if _, err := s.Claim(ctx, "inc-done", alice, seenNow(t, db, "inc-done")); !errors.Is(err, ErrNotActive) {
 		t.Errorf("已恢复的不能认领：%v", err)
 	}
-	if err := s.Release(ctx, "inc-done", alice); !errors.Is(err, ErrNotActive) {
+	if err := s.Release(ctx, "inc-done", alice, seenNow(t, db, "inc-done")); !errors.Is(err, ErrNotActive) {
 		t.Errorf("已恢复的不能放手（关闭后处理人保留）：%v", err)
 	}
-	if _, err := s.Claim(ctx, "nope", alice); !errors.Is(err, model.ErrIncidentNotFound) {
+	if _, err := s.Claim(ctx, "nope", alice, seenNow(t, db, "nope")); !errors.Is(err, model.ErrIncidentNotFound) {
 		t.Errorf("没有的事件：%v", err)
 	}
-	o, err := s.Claim(ctx, "inc-live", alice)
+	o, err := s.Claim(ctx, "inc-live", alice, seenNow(t, db, "inc-live"))
 	if err != nil || o.Name != "Alice" {
 		t.Fatalf("认领：%+v %v", o, err)
 	}
 	for name, to := range map[string]int64{"只读的人": viewer, "已停用": gone} {
-		if _, err := s.Handoff(ctx, "inc-live", alice, to, ""); !errors.Is(err, ErrTargetNotAllowed) {
+		if _, err := s.Handoff(ctx, "inc-live", alice, to, "", seenNow(t, db, "inc-live")); !errors.Is(err, ErrTargetNotAllowed) {
 			t.Errorf("转交给%s：%v", name, err)
 		}
 	}
-	if o, err = s.Handoff(ctx, "inc-live", alice, bob, "我去开会"); err != nil || o.Name != "bob" {
+	if o, err = s.Handoff(ctx, "inc-live", alice, bob, "我去开会", seenNow(t, db, "inc-live")); err != nil || o.Name != "bob" {
 		t.Fatalf("转交：%+v %v", o, err)
 	}
-	if err := s.Release(ctx, "inc-live", bob); err != nil {
+	if err := s.Release(ctx, "inc-live", bob, seenNow(t, db, "inc-live")); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Release(ctx, "inc-live", bob); !errors.Is(err, ErrNoOwner) {
+	if err := s.Release(ctx, "inc-live", bob, seenNow(t, db, "inc-live")); !errors.Is(err, ErrNoOwner) {
 		t.Errorf("没人认领时放手：%v", err)
 	}
 

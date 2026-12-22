@@ -1,15 +1,10 @@
 package sqlite
 
 import (
-	"context"
 	"database/sql"
 	"fmt"
 	"strings"
 	"testing"
-
-	"github.com/pressly/goose/v3"
-
-	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
 )
 
 // droppedByMigration 迁移时有意删掉的表（下线的功能）→ 删它的那一版：升级后不在了是对的。
@@ -18,6 +13,8 @@ var droppedByMigration = map[string]int64{
 	"deploy_history": 5,
 	"deploy_config":  5,
 	"ai_settings":    29,
+	// 登记搬到 code_registrations（以服务为中心），数据随迁移搬过去
+	"github_repo_services": 80,
 }
 
 // unexpectedlyDropped 种过数据、升级后不见了、又没登记为有意删掉的表
@@ -43,18 +40,12 @@ func tableExists(t *testing.T, db *sql.DB, table string) bool {
 // 每个旧版本的库里「每张表都有一行」时再升级到最新：升级不出错，还在的表数据还在，不见了的表只有登记过的那几张。
 // 种的行按列的类型填（文字 "x"、数字 1），只为证明「有数据时迁移跑得过」，不代表业务上合法的数据
 func TestMigrate_EveryVersionWithData(t *testing.T) {
+	t.Parallel()
 	latest := latestVersion(t)
 	for v := int64(1); v < latest; v++ {
 		t.Run(fmt.Sprintf("from_v%d", v), func(t *testing.T) {
-			ctx := context.Background()
-			db := openTestDB(t)
-			p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := p.UpTo(ctx, v); err != nil {
-				t.Fatalf("迁到第 %d 版: %v", v, err)
-			}
+			t.Parallel()
+			db := openTestDBAt(t, v)
 			seeded := seedEveryTable(t, db)
 			if len(seeded) < 10 {
 				t.Fatalf("第 %d 版只种了 %d 张表，种数据的办法可能失效了", v, len(seeded))
@@ -88,6 +79,10 @@ func TestMigrate_EveryVersionWithData(t *testing.T) {
 // seedOverrides 带 CHECK 约束、又没有默认值的列：填一个合法的值（表.列 → 值）
 var seedOverrides = map[string]any{
 	"auth_sessions.method": "password", // CHECK 只认 password / oidc，又没有默认值
+	// 种类只认 once / weekly；一次性的要有先后对的起止
+	"maintenance_windows.kind":      "once",
+	"maintenance_windows.starts_at": "2026-01-05T03:00:00Z",
+	"maintenance_windows.ends_at":   "2026-01-05T04:00:00Z",
 }
 
 // seedEveryTable 每张业务表插一行（外键检查关掉：只验证迁移本身），返回插了的表

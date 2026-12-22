@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/atlhyper_master_v2/auth/oauthtoken"
+	"AtlHyper/common/logger"
 )
 
 // 拒绝时交给客户端的说明（原因只进日志）
@@ -110,7 +111,7 @@ func (s *Server) verifyMemberToken(ctx context.Context, token string, r *http.Re
 	member, err := s.oauth.authenticator.Authenticate(ctx, token)
 	if err != nil {
 		if errors.Is(err, oauthtoken.ErrInvalidToken) || errors.Is(err, oauthtoken.ErrInsufficientScope) || errors.Is(err, oauthtoken.ErrNoMember) {
-			log.Warn("授权服务器签的访问令牌被拒", "reason", err, "remote", remoteHost(r))
+			log.Warn("授权服务器签的访问令牌被拒", "reason", err, logger.KeyClientAddress, remoteHost(r))
 		}
 		return nil, err
 	}

@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/entrypath"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -24,7 +25,7 @@ func (f *fakeEntryPaths) ForIncident(_ context.Context, clusterID, subject strin
 		return nil
 	}
 	return &entrypath.Path{Hosts: hosts, Declared: f.declared,
-		Gateways: []model.EntryGateway{{Namespace: "gw", Name: "main", ClassName: "class-a", WorkloadUnknown: cluster.GatewayWorkloadNoSelector}}}
+		Gateways: []model.EntryGateway{{Namespace: "gw", Name: "main", ClassName: "class-a", WorkloadUnknown: serviceresolve.GatewayWorkloadNoSelector}}}
 }
 
 func entryPathContext(t *testing.T, repo *mockIncidentRepo, paths entrypath.IncidentPaths) *prompts.IncidentPromptContext {
@@ -46,7 +47,7 @@ func TestContextHasEntryPath(t *testing.T) {
 
 	background := prompts.BuildBackgroundPrompt(pc)
 	deep := prompts.BuildAnalysisUserPrompt(pc)
-	postmortem := prompts.BuildPostmortemUserPrompt(pc, prompts.PostmortemTimes{}, "")
+	postmortem := prompts.BuildPostmortemUserPrompt(pc, prompts.PostmortemTimes{}, "", nil)
 	for _, want := range []string{"## 从外面到这个入口经过的组件", "shop.example.com", "Deployment edge/tunnel", "公网流量先经过它", "所有从外面进来的入口都经过", "gw/main"} {
 		for name, text := range map[string]string{"后台分析": background.User, "深度分析": deep, "复盘": postmortem} {
 			if !strings.Contains(text, want) {
@@ -54,7 +55,7 @@ func TestContextHasEntryPath(t *testing.T) {
 			}
 		}
 	}
-	if strings.Contains(background.System, "tunnel") || strings.Contains(prompts.BuildAnalysisPrompt(5, "submit_report"), "tunnel") {
+	if strings.Contains(background.System, "tunnel") || strings.Contains(prompts.BuildAnalysisPrompt(5, "submit_report", prompts.CodeReading{}, nil), "tunnel") {
 		t.Error("每起事件不同的内容不进系统提示词")
 	}
 	if len(paths.asked) != 1 || paths.asked[0] != "c1 shop/ingress/web shop.example.com" {

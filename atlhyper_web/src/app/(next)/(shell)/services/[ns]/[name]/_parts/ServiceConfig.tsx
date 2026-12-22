@@ -30,7 +30,7 @@ export function ServiceConfig({ detail }: { detail: ServiceDetailView }) {
       </Card>
     );
   }
-  const ns = detail.service.namespace;
+  const ns = detail.service.k8s?.namespace ?? detail.service.namespace; // 工作负载在落点的 K8s 命名空间里
   const res = (request: string, limit: string) => fill(c.resources, { request: request || c.unset, limit: limit || c.unset });
   const rows: [string, React.ReactNode][] = [
     [c.kind, `${kinds[w.kind] ?? w.kind} · ${ns}`],

@@ -214,7 +214,7 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 	}
 	rs := rightsize(indexWorkloads(snap), usage, s.cfg.Params, planable)
 	rs.ComputedAt = now.Format(time.RFC3339)
-	return s.save(ctx, clusterID, kindRightsizing, rightsizingKey, now, rs)
+	return s.save(ctx, clusterID, kindRightsizing, rightsizingKey, now, rightsizingRecord{CapacityRightsizing: rs, Version: rightsizingVersion})
 }
 
 // merged 一项预测的对象与历史：这一轮取到了新数就并进已有的历史（对象的容量、用量取新的），没取到只有已有的
@@ -353,8 +353,8 @@ func primaryDiskDays(days []metrics.NodeDiskDay) map[string][]metrics.NodeDiskDa
 
 // podSlotsToday 集群按内存的申请量还能放多少：没结束的 Pod 申请的内存合计 ÷ 所有节点可分配的内存
 func podSlotsToday(snap *cluster.ClusterSnapshot, today time.Time) (freshEntry, bool) {
-	requested, allocatable := memoryRequested(snap)
-	if allocatable <= 0 {
+	requested, allocatable, known := memoryRequested(snap)
+	if !known || allocatable <= 0 {
 		return freshEntry{}, false
 	}
 	key := model.CapacityKindPodSlots
@@ -365,12 +365,18 @@ func podSlotsToday(snap *cluster.ClusterSnapshot, today time.Time) (freshEntry, 
 	}, true
 }
 
-func memoryRequested(snap *cluster.ClusterSnapshot) (requested, allocatable int64) {
+// memoryRequested 全部没结束的 Pod 申请的内存与各节点可分配的内存；有一项的写法认不出时合计不知道（known 为 false）
+func memoryRequested(snap *cluster.ClusterSnapshot) (requested, allocatable int64, known bool) {
 	if snap == nil {
-		return 0, 0
+		return 0, 0, true
+	}
+	known = true
+	add := func(total *int64, quantity string) {
+		v, ok := model_v3.ParseMemory(quantity)
+		*total, known = *total+v, known && ok
 	}
 	for i := range snap.Nodes {
-		allocatable += model_v3.ParseMemory(snap.Nodes[i].Allocatable.Memory)
+		add(&allocatable, snap.Nodes[i].Allocatable.Memory)
 	}
 	for i := range snap.Pods {
 		p := &snap.Pods[i]
@@ -378,10 +384,10 @@ func memoryRequested(snap *cluster.ClusterSnapshot) (requested, allocatable int6
 			continue
 		}
 		for _, c := range p.Containers {
-			requested += model_v3.ParseMemory(c.Requests["memory"])
+			add(&requested, c.Requests["memory"])
 		}
 	}
-	return requested, allocatable
+	return requested, allocatable, known
 }
 
 // planable 方案目前能改的对象
@@ -423,7 +429,7 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 		return nil, err
 	}
 	out := &model.CapacityForecastList{Items: []model.CapacityForecast{}, Params: s.cfg.Params,
-		Summary: model.CapacitySummary{UnderRequested: model.CapacityUnderRequested{Items: []model.CapacityWorkload{}}}}
+		Summary: model.CapacitySummary{UnderRequested: model.CapacityUnderRequested{Items: []model.CapacityListedWorkload{}}}}
 	var latest time.Time
 	snap, _ := s.snaps.GetSnapshot(clusterID)
 	for _, r := range rows {
@@ -444,36 +450,29 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 		}
 	}
 	sortForecasts(out.Items)
-	for _, it := range out.Items {
-		if it.Eta.State == model.CapacityEtaAlready {
-			out.Summary.First = &model.CapacityFirst{Key: it.Key}
-			break
-		}
-		if it.Eta.State == model.CapacityEtaDays {
-			out.Summary.First = &model.CapacityFirst{Key: it.Key, Days: *it.Eta.Days}
-			break
-		}
-	}
+	out.Summary.First = model.FirstToRunOut(out.Items)
 	if !latest.IsZero() {
 		out.ComputedAt = latest.UTC().Format(time.RFC3339)
 	}
 
-	rs, err := s.loadRightsizing(ctx, clusterID)
+	rs, err := s.loadRightsizingRecord(ctx, clusterID) // 合计是上一次计算的读数，与表里的判断同一次；建议失效不影响它
 	if err != nil {
 		return nil, err
 	}
 	// 列出的都是有实际用量、判过的（合适的与数据不够的不列）
 	out.Summary.Compared = rs.Rest.Fine + len(rs.Items)
+	var under []model.CapacityWorkload
 	for _, it := range rs.Items {
 		if sg := it.Suggestion; sg != nil && sg.Code == model.SuggestLowerRequest && sg.Resource == resourceMemory {
 			out.Summary.OverRequested.Bytes += int64(sg.Savings)
 			out.Summary.OverRequested.Services++
 		}
 		if it.Verdict == model.RightsizeTight || it.Verdict == model.RightsizeUnder {
-			out.Summary.UnderRequested.Count++
-			out.Summary.UnderRequested.Items = append(out.Summary.UnderRequested.Items, it.Workload)
+			under = append(under, it.Workload)
 		}
 	}
+	out.Summary.UnderRequested.Count = len(under)
+	out.Summary.UnderRequested.Items = model.ListedWorkloads(under)
 	return out, nil
 }
 
@@ -506,14 +505,14 @@ func (s *Service) withLive(d model.CapacityForecastDetail, snap *cluster.Cluster
 }
 
 // liveOf 一项的实时读数：节点的内存与系统盘取指标快照里同一个节点（系统盘按同一个挂载点，与节点页同一块），
-// 存储卷取 kubelet 统计（VolumesNow），集群申请量取 K8s 快照。没有快照、这一节没采到、对象不在时为 nil
+// 存储卷取 kubelet 统计（VolumesNow），集群申请量取 K8s 快照。没有快照、这一节没采到、对象不在、有一项数量认不出时为 nil
 func liveOf(snap *cluster.ClusterSnapshot, item model.CapacityForecast) *liveReading {
 	if snap == nil {
 		return nil
 	}
 	if item.Kind == model.CapacityKindPodSlots {
-		requested, allocatable := memoryRequested(snap)
-		if allocatable <= 0 {
+		requested, allocatable, known := memoryRequested(snap)
+		if !known || allocatable <= 0 {
 			return nil
 		}
 		return &liveReading{pct: float64(requested) / float64(allocatable) * 100, usedBytes: requested, capacityBytes: allocatable}
@@ -586,17 +585,35 @@ func (s *Service) Rightsizing(ctx context.Context, clusterID string) (*model.Cap
 	return rs, nil
 }
 
-// loadRightsizing 还没算过时是空的结果（参数照给）
+// loadRightsizing 还没算过时是空的结果（参数照给）；缓存的建议失效时给出原因（见 suggestionsUnavailable），
+// 并且各项不给建议、不能生成方案（页面、证据、生成方案都经这里）。概览的「多申请的」合计按存下的建议算（loadRightsizingRecord）
 func (s *Service) loadRightsizing(ctx context.Context, clusterID string) (*model.CapacityRightsizing, error) {
+	out, err := s.loadRightsizingRecord(ctx, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	if out.SuggestionsUnavailable != nil {
+		for i := range out.Items {
+			out.Items[i].Suggestion, out.Items[i].Planable = nil, false
+		}
+	}
+	return out, nil
+}
+
+// loadRightsizingRecord 库里存的结果，建议照旧留着；失效时只给原因
+func (s *Service) loadRightsizingRecord(ctx context.Context, clusterID string) (*model.CapacityRightsizing, error) {
 	r, err := s.repo.Get(ctx, clusterID, kindRightsizing, rightsizingKey)
 	if err != nil {
 		return nil, err
 	}
 	out := &model.CapacityRightsizing{Items: []model.RightsizingItem{}, Plans: []model.ActionPlan{}}
 	if r != nil {
-		if err := json.Unmarshal([]byte(r.ResultJSON), out); err != nil {
+		rec := rightsizingRecord{CapacityRightsizing: *out}
+		if err := json.Unmarshal([]byte(r.ResultJSON), &rec); err != nil {
 			return nil, fmt.Errorf("解析申请与实际: %w", err)
 		}
+		out = &rec.CapacityRightsizing
+		out.SuggestionsUnavailable = s.suggestionsUnavailable(r, &rec)
 		out.Plans = []model.ActionPlan{}
 	}
 	out.Params = s.cfg.Params
@@ -616,11 +633,24 @@ func (s *Service) ProposePlan(ctx context.Context, clusterID string, w model.Cap
 		if !strings.EqualFold(it.Workload.Kind, w.Kind) || it.Workload.Namespace != w.Namespace || it.Workload.Name != w.Name {
 			continue
 		}
+		if rs.SuggestionsUnavailable != nil {
+			return nil, model.ErrCapacityStale
+		}
 		if it.Suggestion == nil {
+			if it.LowerHeld != nil {
+				return nil, model.ErrCapacityLowerUnproven // 只有估算：证明不了中间一直有读数
+			}
 			return nil, model.ErrCapacityNotFound
 		}
 		if !planable(it.Workload.Kind) {
 			return nil, model.ErrCapacityNotPlanable
+		}
+		snap, err := s.snaps.GetSnapshot(clusterID)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %v", model.ErrCapacityNoSnapshot, err)
+		}
+		if err := checkAgainstSnapshot(snap, it); err != nil {
+			return nil, err
 		}
 		return s.plans.ProposeChange(ctx, clusterID, model.PlanSourceCapacity, changeOf(it), actor)
 	}

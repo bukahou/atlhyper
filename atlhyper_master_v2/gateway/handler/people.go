@@ -19,6 +19,11 @@ const (
 // CanSeeOperators 这次请求的人能不能看「谁做的」与方案
 func CanSeeOperators(r *http.Request) bool { return callerCan(r, PermOperatorsRead) }
 
+// CanManageIncidents 这次请求的人能不能认领、转交、放手事件（aiops.OwnerManagePermission）
+func CanManageIncidents(r *http.Request) bool {
+	return callerCan(r, middleware.Permission(aiops.OwnerManagePermission))
+}
+
 // CanReadAudit 这次请求的人有没有审计权限（设置的修改给出谁改的、前后的值）
 func CanReadAudit(r *http.Request) bool { return callerCan(r, middleware.PermAuditRead) }
 

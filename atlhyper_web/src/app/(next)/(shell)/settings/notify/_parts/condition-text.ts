@@ -5,7 +5,7 @@ import type { AlertCondition, ConditionTarget, ConditionUnit } from "@/api/condi
 import { fill } from "@/ui/format/template";
 
 export interface ConditionCopy {
-  target: { service: string; podAll: string; podWorkload: string; nodeAll: string; node: string; host: string; errorGroup: string; pvcAll: string; pvc: string };
+  target: { service: string; serviceEnv: string; envUnlabeled: string; podAll: string; podWorkload: string; nodeAll: string; node: string; host: string; errorGroup: string; pvcAll: string; pvc: string };
   metrics: Record<string, string>;
   units: Record<ConditionUnit, string>;
   ops: { gt: string; lt: string };
@@ -22,7 +22,10 @@ export function valueText(value: number, unit: ConditionUnit, copy: Pick<Conditi
 export function targetText(t: ConditionTarget, copy: Pick<ConditionCopy, "target">): string {
   switch (t.kind) {
     case "service":
-      return fill(copy.target.service, { ns: t.namespace, name: t.name });
+      // 带环境的条件写出盯的是哪个环境（空串 = 未标环境）；不带的（各环境都算）照旧
+      return t.env === undefined || t.env === null
+        ? fill(copy.target.service, { ns: t.namespace, name: t.name })
+        : fill(copy.target.serviceEnv, { ns: t.namespace, name: t.name, env: t.env || copy.target.envUnlabeled });
     case "pod":
       return t.name ? fill(copy.target.podWorkload, { ns: t.namespace, name: t.name }) : fill(copy.target.podAll, { ns: t.namespace });
     case "node":

@@ -2,7 +2,7 @@
  * 资源抽屉的详情查询：键与旧的详情同前缀（cluster/{kind}-detail），写操作之后随 resourceScope 一起失效
  */
 import { queryOptions } from "@tanstack/react-query";
-import { getResourceDetail, hasDetail as hasDetailApi, type DetailKind } from "@/api/resource-detail";
+import { getResourceDetail, hasDetail as hasDetailApi, notCollectedOf as notCollectedOfApi, type DetailKind } from "@/api/resource-detail";
 import { clusterKeys, type ClusterResourceKind } from "./keys";
 
 /** 缓存键沿用各类旧的简写（写操作后按 resourceScope 失效的范围不变） */
@@ -40,3 +40,6 @@ export function resourceDetailQuery<K extends DetailKind>(clusterId: string, kin
 
 /** 这一类有没有自己的详情接口（抽屉据此决定显示各类自己的块，还是清单那一行） */
 export const hasDetail = (kind: string): kind is DetailKind => hasDetailApi(kind);
+
+/** 详情 404 not_collected 时这一类的采集情况；别的错误为 null（抽屉据此不说「对象不在了」） */
+export const notCollectedOf = (error: unknown) => notCollectedOfApi(error);

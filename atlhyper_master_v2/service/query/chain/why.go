@@ -66,7 +66,7 @@ func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {
 	}
 	switch {
 	case lane.Type == "dependency":
-		return why(model.ToneOK, insight.CodeWhyDependency, map[string]any{"via": lane.Via})
+		return why(model.ToneOK, insight.CodeWhyDependency, map[string]any{"via": lane.ViaName, "viaEnv": lane.ViaEnvironment})
 	case lane.Role == model.ChainRoleRoot:
 		// 次数与行上的「×N」同源：一个 K8s 事件对象会合并多次发生，按它的 count 相加
 		killed := 0

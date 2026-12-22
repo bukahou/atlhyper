@@ -18,6 +18,9 @@ type workloadTemplate struct {
 	template *cluster.PodTemplate
 }
 
+// templateKinds workloadTemplates 读的那几类（「谁在用」这一节这一轮采没采到看它们）
+var templateKinds = []string{cluster.StaleKindDeployments, cluster.StaleKindStatefulSets, cluster.StaleKindDaemonSets, cluster.StaleKindCronJobs}
+
 func workloadTemplates(snap *cluster.ClusterSnapshot, namespace string) []workloadTemplate {
 	var out []workloadTemplate
 	add := func(kind, ns, name string, t *cluster.PodTemplate) {
@@ -62,7 +65,7 @@ func templateUses(t *cluster.PodTemplate, volumeType, envPrefix, name string) bo
 }
 
 // ConfigMapDetail ConfigMap 抽屉；lastChange 为最近一次改动（变更记录，没有为 nil）
-func ConfigMapDetail(src *cluster.ConfigMap, snap *cluster.ClusterSnapshot, lastChange *time.Time) model.ConfigMapDetail {
+func ConfigMapDetail(src *cluster.ConfigMap, snap *cluster.ClusterSnapshot, lastChange *time.Time, now time.Time) model.ConfigMapDetail {
 	used := []model.DetailRef{}
 	for _, w := range workloadTemplates(snap, src.Namespace) {
 		if templateUses(w.template, "ConfigMap", "configmap:", src.Name) {
@@ -71,7 +74,8 @@ func ConfigMapDetail(src *cluster.ConfigMap, snap *cluster.ClusterSnapshot, last
 	}
 	return model.ConfigMapDetail{
 		Name: src.Name, Namespace: src.Namespace, Keys: sortedStrings(src.DataKeys), KeySizes: configMapKeySizes(src),
-		LastChange: stampPtr(lastChange), UsedBy: used, CreatedAt: stamp(src.CreatedAt),
+		LastChange: stampPtr(lastChange), UsedBy: used, UsedByCollection: RelatedCollectionOf(snap, now, templateKinds...),
+		CreatedAt: stamp(src.CreatedAt),
 	}
 }
 
@@ -87,7 +91,7 @@ func configMapKeySizes(src *cluster.ConfigMap) []model.ConfigMapKeySize {
 }
 
 // SecretDetail Secret 抽屉：谁在用 = 引用它的工作负载 + 拉镜像用它的 ServiceAccount + 用它做证书的 Ingress
-func SecretDetail(src *cluster.Secret, snap *cluster.ClusterSnapshot, lastChange *time.Time) model.SecretDetail {
+func SecretDetail(src *cluster.Secret, snap *cluster.ClusterSnapshot, lastChange *time.Time, now time.Time) model.SecretDetail {
 	used := []model.DetailRef{}
 	for _, w := range workloadTemplates(snap, src.Namespace) {
 		pulls := false
@@ -124,12 +128,14 @@ func SecretDetail(src *cluster.Secret, snap *cluster.ClusterSnapshot, lastChange
 	}
 	return model.SecretDetail{
 		Name: src.Name, Namespace: src.Namespace, Type: src.Type, Keys: sortedStrings(src.DataKeys),
-		LastChange: stampPtr(lastChange), UsedBy: used, CreatedAt: stamp(src.CreatedAt),
+		LastChange: stampPtr(lastChange), UsedBy: used,
+		UsedByCollection: RelatedCollectionOf(snap, now, append(slices.Clone(templateKinds), cluster.StaleKindServiceAccounts, cluster.StaleKindIngresses)...),
+		CreatedAt:        stamp(src.CreatedAt),
 	}
 }
 
 // ServiceAccountDetail ServiceAccount 抽屉：谁在用 = 模板里写了它的工作负载（没写的用 default）
-func ServiceAccountDetail(src *cluster.ServiceAccount, snap *cluster.ClusterSnapshot) model.ServiceAccountDetail {
+func ServiceAccountDetail(src *cluster.ServiceAccount, snap *cluster.ClusterSnapshot, now time.Time) model.ServiceAccountDetail {
 	used := []model.DetailRef{}
 	for _, w := range workloadTemplates(snap, src.Namespace) {
 		name := w.template.ServiceAccountName
@@ -143,7 +149,7 @@ func ServiceAccountDetail(src *cluster.ServiceAccount, snap *cluster.ClusterSnap
 	return model.ServiceAccountDetail{
 		Name: src.Name, Namespace: src.Namespace, Automount: src.AutomountServiceAccountToken,
 		Secrets: nonNil(src.SecretNames), ImagePullSecrets: nonNil(src.ImagePullSecretNames),
-		UsedBy: used, CreatedAt: src.CreatedAt,
+		UsedBy: used, UsedByCollection: RelatedCollectionOf(snap, now, templateKinds...), CreatedAt: src.CreatedAt,
 	}
 }
 
@@ -180,8 +186,9 @@ func LimitRangeDetail(src *cluster.LimitRange) model.LimitRangeDetail {
 // namespaceKinds 命名空间抽屉里「里面有什么」的顺序
 var namespaceKinds = []string{"pod", "deployment", "statefulset", "daemonset", "job", "cronjob", "service", "ingress", "persistentvolumeclaim", "configmap", "secret", "serviceaccount", "networkpolicy", "resourcequota", "limitrange"}
 
-// NamespaceDetail Namespace 抽屉：各类有几个、不正常的几个（与资源个数同一套规则）、配额用得最多的一项、网络策略各管什么
-func NamespaceDetail(src *cluster.Namespace, snap *cluster.ClusterSnapshot) model.NamespaceDetail {
+// NamespaceDetail Namespace 抽屉：各类有几个、不正常的几个（与资源个数同一套规则）、配额用得最多的一项、网络策略各管什么。
+// 各类带到 now 为止这一轮的采集情况；不是这一轮采到的类即使是 0 也列出（不能当成这个命名空间里没有），采到且为 0 的不列
+func NamespaceDetail(src *cluster.Namespace, snap *cluster.ClusterSnapshot, now time.Time) model.NamespaceDetail {
 	sub := namespaceSnapshot(snap, src.Summary.Name)
 	abnormal := AbnormalCounts(sub)
 	n := map[string]int{
@@ -192,8 +199,9 @@ func NamespaceDetail(src *cluster.Namespace, snap *cluster.ClusterSnapshot) mode
 	}
 	counts := []model.NamespaceCount{}
 	for _, k := range namespaceKinds {
-		if n[k] > 0 {
-			counts = append(counts, model.NamespaceCount{Kind: k, Count: n[k], Abnormal: abnormal[k]})
+		collection := KindCollectionOf(snap, k, now)
+		if n[k] > 0 || collection.State != cluster.CollectionCollected {
+			counts = append(counts, model.NamespaceCount{Kind: k, Count: n[k], Abnormal: abnormal[k], Collection: collection})
 		}
 	}
 	quotas := []model.NamespaceQuota{}

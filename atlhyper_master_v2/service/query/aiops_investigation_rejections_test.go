@@ -27,7 +27,7 @@ func (rejectingAI) Analyze(_ context.Context, req *ai.AnalyzeRequest) (*ai.Analy
 			{Field: "rootCause.statement", Category: toolkit.IssueEmpty, Section: enricher.SectionRootCause, Detail: "不能为空"}}}}})
 	req.OnStep(ai.AnalyzeStep{Round: 3, ToolCalls: []ai.ToolCallRecord{{Tool: enricher.ReportName, Params: `{}`, ResultSummary: "执行失败",
 		Access: &toolkit.Access{Sensitivity: toolkit.S0Shape}, Issues: last}}})
-	return &ai.AnalyzeResult{ReportRejections: 2, LastReportIssues: last}, nil
+	return &ai.AnalyzeResult{End: ai.EndReportRejected, ReportRejections: 2, LastReportIssues: last}, nil
 }
 
 func rejectOnce(t *testing.T, db *database.DB, id string) *enricher.Enricher {

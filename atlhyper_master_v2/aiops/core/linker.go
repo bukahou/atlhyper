@@ -4,10 +4,13 @@
 package core
 
 import (
+	"slices"
 	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/baseline"
+	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/grouping"
 )
 
@@ -47,6 +50,18 @@ func (s *linkState) diff(clusterID string, next map[string]grouping.Link, now ti
 	return changes
 }
 
+// rootOf 这一起现在归在哪个源头下；没有为空串
+func (s *linkState) rootOf(incidentID string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, links := range s.current {
+		if link, ok := links[incidentID]; ok {
+			return link.RootIncidentID
+		}
+	}
+	return ""
+}
+
 // restore 启动时放入库里恢复的有效关联
 func (s *linkState) restore(links []aiops.IncidentLink) {
 	s.mu.Lock()
@@ -62,17 +77,27 @@ func (s *linkState) restore(links []aiops.IncidentLink) {
 	}
 }
 
-// updateLinks 本轮评估之后对本集群的活跃事件归组，变化落库并发布
-func (e *engine) updateLinks(clusterID string, subjects map[string]string, now time.Time) {
+// updateLinks 本轮评估之后对本集群的活跃事件归组，变化落库并发布。
+// 候选 = 状态机的活跃条目 + 引擎外（告警条件、自带检测）开的、还在进行的事件（只能挂到别人下面）。
+// 返回这一轮归并用到的（被连带对象接着用）；没有归并时为 nil
+func (e *engine) updateLinks(clusterID string, subjects map[string]string, now time.Time) *linkRound {
 	if e.sm == nil || e.incidentStore == nil || e.corr == nil {
-		return
+		return nil
 	}
 	graph := e.corr.GetGraph(clusterID)
 	if graph == nil {
-		return
+		return nil
 	}
-	candidates := linkCandidates(e.sm.ActiveIncidents(clusterID), subjectMembers(graph, subjects), now)
-	changes := e.links.diff(clusterID, grouping.Group(candidates, graph), now)
+	// 集群级的错误日志激增：经这一轮错误日志明显变多的服务走到源头（只加在归并用的这一份图上）
+	graph = correlator.WithLogSources(graph, baseline.ElevatedLogServices(e.cachedAnomalies(clusterID)))
+	members := subjectMembers(graph, subjects)
+	candidates := linkCandidates(e.sm.ActiveIncidents(clusterID), members, now)
+	candidates = append(candidates, externalCandidates(e.external.list(clusterID), members)...)
+	// 计划内的中断不当源头、也不挂到别人下面：别的对象的故障挂过去就跟着不通知、不调查了。被连带的对象照常记
+	unplanned := slices.DeleteFunc(slices.Clone(candidates), func(c grouping.Candidate) bool { return e.expected.has(c.IncidentID) })
+	grouped := grouping.Group(unplanned, graph)
+	round := &linkRound{graph: graph, candidates: candidates, links: grouped}
+	changes := e.links.diff(clusterID, grouped, now)
 	subjectOf := make(map[string]string, len(candidates))
 	for _, c := range candidates {
 		subjectOf[c.IncidentID] = c.SubjectKey
@@ -81,12 +106,20 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 		changes[i].Subject = subjectOf[changes[i].IncidentID]
 	}
 	if len(changes) == 0 {
-		return
+		return round
 	}
 	e.incidentStore.ApplyLinks(e.bgCtx, changes)
 	for _, change := range changes {
 		e.publishLink(change)
 	}
+	return round
+}
+
+// cachedAnomalies 这一轮的异常结果（评分之前缓存的那一份）
+func (e *engine) cachedAnomalies(clusterID string) []*aiops.AnomalyResult {
+	e.anomalyMu.RLock()
+	defer e.anomalyMu.RUnlock()
+	return e.anomalyCache[clusterID]
 }
 
 // subjectMembers 主体 → 成员实体：依赖图里的每个实体按主体归类；没有上级主体的实体，主体就是自己
@@ -119,6 +152,11 @@ func linkCandidates(entries []aiops.StateMachineEntry, members map[string][]stri
 		})
 	}
 	return candidates
+}
+
+// LinkedRoot 见 aiops.Engine
+func (e *engine) LinkedRoot(incidentID string) string {
+	return e.links.rootOf(incidentID)
 }
 
 // SubscribeLinks 订阅关联变化（须在 Start 之前调用）

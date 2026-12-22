@@ -6,6 +6,8 @@
  */
 import { useRouter } from "next/navigation";
 import { useCan } from "@/hooks/useCan";
+import { useConnectionStore } from "@/store/connectionStore";
+import { viewErrorCode } from "@/lib/view-error";
 import { AskBox } from "@/ui/ask/AskBox";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
@@ -92,13 +94,14 @@ function HeroP95({ brief }: { brief: OverviewBrief }) {
   );
 }
 
-export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
+export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>; tz: string }) {
   const { t } = useI18n();
   const h = t.ui.home;
   const text = usePhraseText();
   const now = useNow(60_000);
   const router = useRouter();
   const can = useCan();
+  const down = useConnectionStore((st) => st.down);
   // 总览的提问框：带着问题去提问页（与下面的建议问题同一个流程）
   const ask = (q: string) => {
     setAskDraft(q);
@@ -108,15 +111,17 @@ export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
   if (!b) {
     return (
       <section className="hero c12">
-        <div className="hero-l">{query.isPending ? <Skeleton width="60%" /> : <p className="hero-p">{h.unavailable}</p>}</div>
+        <div className="hero-l">{query.isPending ? <Skeleton width="60%" /> : <p className="hero-p">{down ? t.ui.states.connection.title : viewErrorCode(query.error) === "no_snapshot" ? h.unavailable : t.ui.states.loadFailed}</p>}</div>
       </section>
     );
   }
-  const incident = b.state === "incident";
+  // 风险已回落、正在确认时徽章不闪（后端换了徽章种类）
+  const incident = b.state === "incident" && b.pill === "incident";
   const since = b.since ? durationLabel((now.getTime() - Date.parse(b.since)) / 1000, t.ui.incidents.duration) : null;
   // 徽章说哪一种由后端定（与标题同一个判断），这里只按它取模板
   const [withSince, noSince] = {
     incident: [h.pill.incident, h.pill.incidentNoSince],
+    clearing: [h.pill.clearing, h.pill.clearing],
     all_clear: [h.pill.calm, h.pill.calmNoSince],
     watch: [h.pill.watch, h.pill.watchNoSince],
     unknown: [h.pill.unknown, h.pill.unknownNoSince],
@@ -133,6 +138,8 @@ export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
           <span>
             {fill(h.generated, { time: shortDateTime(b.generatedAt, now) })}
             {b.basis.length > 0 && ` · ${h.basisLead} ${b.basis.map((x) => h.basis[x] ?? x).join("、")}`}
+            {/* 「最近 7 天」按取简报时带的设备时区切天（后端按它算） */}
+            {` · ${fill(h.dayZone, { tz })}`}
           </span>
         </div>
         <Pill tone={TONE[b.tone]} pulse={incident}>

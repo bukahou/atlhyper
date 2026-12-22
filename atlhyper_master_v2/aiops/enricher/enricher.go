@@ -42,6 +42,7 @@ type Enricher struct {
 	nodeHistory  AgentQuerySource            // 可选：调查上下文的节点走势在快照盖不住时经 Agent 查节点历史
 	regroup      regroupOnce                 // 一组的代表因组员加入自动重查过的（每组最多一次）
 	events       EventHistoryReader          // 持久化 K8s event（可选）
+	notifyPolicy NotifyPolicyDescriber       // 可选：起草复盘时这起事件适用的通知策略
 	// testTools 测试工具名单：调查上下文里去掉名单命名空间的对象；主体在其中的事件不自动调查（空 = 不藏）
 	testTools testtools.List
 
@@ -78,6 +79,14 @@ type Enricher struct {
 	entryPaths    entrypath.IncidentPaths  // 可选：入口事件从外面到入口经过的组件进上下文
 	writing       WritingLanguageSource    // 可选：后台调查与复盘的写作语言（不接按默认语言）
 	coGroups      CoGroupHolds             // 可选：同一时刻一起出问题的一组只自动调查代表（不接时各查各的）
+	links         LinkReader               // 可选：拓扑归并的源头与受影响事件进上下文
+	autoGate      AutoModelGate            // 可选：档位（0 档不自动调模型；不接时照旧）
+	details       IncidentDetailReader     // 可选：自动深度分析先等一小段，到点据此判断很快自己恢复（不接时不等）
+	code          *codeContext             // 可选：调查上下文的「代码位置」一节与交报告时核对代码位置（不接时没有这一节）
+
+	// life 生命周期（lifecycle.go）：Stop 关入口、取消进行中的调查并等它们退出，最多等 stopWait
+	life     lifecycle
+	stopWait time.Duration
 }
 
 // PlanLister 挂在一起事件上的方案（actions.Planner 满足）
@@ -105,7 +114,19 @@ func NewEnricher(
 		maxCache:       defaultMaxCache,
 		cacheTTL:       defaultCacheTTL,
 		jobs:           newAnalysisJobs(time.Now),
+		life:           newLifecycle(),
+		stopWait:       defaultStopWait,
 	}
+}
+
+// NotifyPolicyDescriber 这起事件适用的通知策略：哪些变化会发通知，写成给人读的几行（从通知的实际配置与规则渲染）
+type NotifyPolicyDescriber interface {
+	DescribeIncidentPolicy(ctx context.Context, clusterID, severity string) ([]string, error)
+}
+
+// SetNotifyPolicy 起草复盘时把这起事件适用的通知策略交给模型（nil = 写明读不到）
+func (e *Enricher) SetNotifyPolicy(describer NotifyPolicyDescriber) {
+	e.notifyPolicy = describer
 }
 
 // SetStore 设置数据存储（用于读取 OTelSnapshot 丰富事件上下文）
@@ -163,36 +184,41 @@ func (e *Enricher) EnableBackgroundTrigger(budgetRepo database.AIRoleBudgetRepos
 	log.Info("后台自动分析触发器已启用")
 }
 
-// OnIncidentTransition 订阅 AIOps 引擎的事件变化（Engine.SubscribeTransitions）：建事件与升级时触发后台分析。
+// OnIncidentTransition 订阅 AIOps 引擎的事件变化（Engine.SubscribeTransitions）：建事件与升级时触发后台分析；
+// 严重度升高（单独升档，或复发时一起升的）交一次 severity_raised，是不是第一次够到深度分析的门槛在处理时判断。
 // 引擎在快照处理主路径上同步调用，这里只把触发放进队列，队列满了就丢弃。
 func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 	if e.bgTrigger == nil {
 		return
 	}
+	if transition.Expected != nil && transition.Kind != aiops.TransitionCreated {
+		return // 计划内的中断不自动调查；开立那次交一次，好在时间线记一条
+	}
 	var trigger string
 	switch transition.Kind {
-	case aiops.TransitionCreated:
+	case aiops.TransitionCreated, aiops.TransitionExpectedOverdue: // 转成正常故障 = 从这时起当新开的一起
 		trigger = TriggerIncidentCreated
 	case aiops.TransitionEscalated:
 		trigger = TriggerStateEscalated
+	case aiops.TransitionSeverityRaised, aiops.TransitionRecurred:
+		if transition.PreviousSeverity == "" {
+			return // 复发时严重度没升
+		}
+		trigger = TriggerSeverityRaised
 	default:
 		return
 	}
-	e.bgTrigger.Submit(triggerEvent{IncidentID: transition.IncidentID, Severity: transition.Severity, Trigger: trigger, Recurrence: transition.Recurrence})
+	e.bgTrigger.submitTransition(triggerEvent{IncidentID: transition.IncidentID, Severity: transition.Severity, Trigger: trigger, Recurrence: transition.Recurrence,
+		FromSeverity: transition.PreviousSeverity, WeakOpening: transition.WeakOpening, Expected: transition.Expected != nil, At: transition.At})
 }
 
 // 分析的触发来源（写入报告的 trigger 字段，前端据此显示触发方式）
 const (
 	TriggerIncidentCreated = "incident_created" // 自动调查：建事件时（后台分析；后台分析没做成时直接做的深度分析也记这个）
 	TriggerStateEscalated  = "state_escalated"  // 自动调查：事件升级时（同上）
-	TriggerManual          = "manual"           // 深度分析：用户点「深入调查」
-	TriggerAutoEscalation  = "auto_escalation"  // 深度分析：后台分析做完后按角色预算配置自动带出
-	TriggerAutoRegroup     = "auto_regroup"     // 深度分析：一组的代表有结论之后又有组员加入，自动重查一次（每组最多一次）
+	// TriggerSeverityRaised 自动调查：严重度升档后第一次够到深度分析的自动门槛（开立时没到），只做深度分析、不另做摘要
+	TriggerSeverityRaised = "severity_raised"
+	TriggerManual         = "manual"          // 深度分析：用户点「深入调查」
+	TriggerAutoEscalation = "auto_escalation" // 深度分析：后台分析做完后按角色预算配置自动带出
+	TriggerAutoRegroup    = "auto_regroup"    // 深度分析：一组的代表有结论之后又有组员加入，自动重查一次（每组最多一次）
 )
-
-// Stop 停止后台任务
-func (e *Enricher) Stop() {
-	if e.bgTrigger != nil {
-		e.bgTrigger.Stop()
-	}
-}

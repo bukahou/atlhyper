@@ -7,6 +7,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Insight, InsightAction } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
+import { useConnectionStore } from "@/store/connectionStore";
 import { fill } from "@/ui/format/template";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { AiLine } from "@/ui/primitives/layout";
@@ -46,6 +47,7 @@ export function insightActionHref(action: InsightAction): string | null {
 
 export function InsightLine({ query, className = "c12" }: { query: UseQueryResult<Insight>; className?: string }) {
   const { t } = useI18n();
+  const down = useConnectionStore((st) => st.down);
   if (query.isPending) {
     return (
       <AiLine className={className}>
@@ -53,7 +55,7 @@ export function InsightLine({ query, className = "c12" }: { query: UseQueryResul
       </AiLine>
     );
   }
-  if (!query.data) return <AiLine className={className}>{t.ui.insight.unavailable}</AiLine>;
+  if (!query.data) return <AiLine className={className}>{down ? t.ui.states.connection.title : t.ui.insight.unavailable}</AiLine>;
   return <InsightView insight={query.data} className={className} />;
 }
 
@@ -70,7 +72,7 @@ export function InsightView({ insight, className = "c12" }: { insight: Insight; 
       className={className}
       action={actions.map(({ a, href }) => (
         <Btn key={a.code + a.target.ref} small href={href}>
-          {fill(ti.actions[a.code], { ref: a.target.ref })}
+          {a.target.name ? fill(ti.actions.view_incident_named, { name: a.target.name }) : fill(ti.actions[a.code], { ref: a.target.ref })}
         </Btn>
       ))}
     >

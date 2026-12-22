@@ -93,14 +93,36 @@ func TestDetect_AbsoluteGuard_Boundaries(t *testing.T) {
 	}
 }
 
-// 冷启动期不得因绝对阈值告警 —— 冷启动的语义是「还没资格判断」
-func TestDetect_AbsoluteGuard_SilentDuringColdStart(t *testing.T) {
+// 统计通道的边界：偏离正好 3σ 不算异常（严格大于才算），超过一点就算；值都在硬线以下，只看统计通道
+func TestDetect_StatisticalBoundary(t *testing.T) {
+	tests := []struct {
+		name          string
+		value         float64
+		wantDeviation float64
+		want          bool
+	}{
+		{"正好 3σ：不算", 26, 3, false},
+		{"3.01σ：算", 26.02, 3.01, true},
+		{"2.99σ：不算", 25.98, 2.99, false},
+	}
+	for _, tt := range tests {
+		// σ = 2（方差 4，比 cpu_usage 的下限 5% × 20 = 1 大）
+		st := &aiops.BaselineState{EntityKey: "e", MetricName: "cpu_usage", EMA: 20, Variance: 4, Count: aiops.ColdStartMinCount + 1}
+		_, res := Detect(st, tt.value, 0)
+		if res == nil || res.AbsoluteBreach || math.Abs(res.Deviation-tt.wantDeviation) > 1e-9 || res.IsAnomaly != tt.want {
+			t.Errorf("%s：%+v，要偏离 %vσ、IsAnomaly=%v", tt.name, res, tt.wantDeviation, tt.want)
+		}
+	}
+}
+
+// 冷启动期的硬线：单独一个超线点不报（防抖：至少 3 个点、跨 60 秒）
+func TestDetect_ColdStartHardLine_SinglePointSilent(t *testing.T) {
 	st := &aiops.BaselineState{
 		EntityKey: "e", MetricName: "cpu_usage", Count: 5,
 	}
 	_, res := Detect(st, 99, 0)
 	if res != nil {
-		t.Errorf("冷启动期应只学习不告警，得到 %+v", res)
+		t.Errorf("冷启动期单独一个超线点应不报，得到 %+v", res)
 	}
 }
 

@@ -134,20 +134,23 @@ $.rootCause "object" {statement entityKey} required=[statement] additionalProper
 $.rootCause.statement "string"
 $.rootCause.entityKey "string"
 $.confirmed ["null","array"]
-$.confirmed[] "object" {statement basis entityKey} required=[statement basis] additionalProperties=false
+$.confirmed[] "object" {statement basis entityKey key} required=[statement basis key] additionalProperties=false
 $.confirmed[].statement "string"
 $.confirmed[].basis "string"
 $.confirmed[].entityKey "string"
+$.confirmed[].key "string"
 $.ruledOut ["null","array"]
-$.ruledOut[] "object" {statement basis entityKey} required=[statement basis] additionalProperties=false
+$.ruledOut[] "object" {statement basis entityKey key} required=[statement basis key] additionalProperties=false
 $.ruledOut[].statement "string"
 $.ruledOut[].basis "string"
 $.ruledOut[].entityKey "string"
+$.ruledOut[].key "string"
 $.open ["null","array"]
-$.open[] "object" {statement basis entityKey} required=[statement basis] additionalProperties=false
+$.open[] "object" {statement basis entityKey key} required=[statement basis key] additionalProperties=false
 $.open[].statement "string"
 $.open[].basis "string"
 $.open[].entityKey "string"
+$.open[].key "string"
 $.confidence "number"
 $.proposals ["null","array"]
 $.proposals[] "object" {title rationale command change} required=[title rationale] additionalProperties=false
@@ -171,7 +174,7 @@ $.proposals[].change.limits.cpu "string"
 $.proposals[].change.limits.memory "string"`
 
 func TestReportTool_ClaudeWireSchema(t *testing.T) {
-	if got := schemaOutline(t, claudeWireSchema(t, newReportTool(&reportBox{}, "", nil).Definition())); got != reportWireOutline {
+	if got := schemaOutline(t, claudeWireSchema(t, newReportTool(&reportBox{}, "", nil, reportCode{}).Definition())); got != reportWireOutline {
 		t.Errorf("交报告工具发给 Claude 的结构变了：\n%s\n\n要：\n%s", got, reportWireOutline)
 	}
 }
@@ -230,7 +233,7 @@ func TestPostmortemTool_ClaudeWireSchema(t *testing.T) {
 // 字段按结构体顺序，改动里带着容器与改成多少
 const liveShapedReport = `{"summary": "Deployment demo/web-app 的容器 web 最近 1 小时因内存超限被终止 12 次，当前 limits.memory 为 32Mi。",
  "rootCause": {"statement":"容器 web 的 limits.memory 为 32Mi，低于运行所需，反复被内存超限终止"},
- "confirmed": [{"statement":"容器 web 因内存超限被终止频繁发生","basis":"最近 1 小时被终止 12 次","entityKey":"demo/deployment/web-app"}],
+ "confirmed": [{"statement":"容器 web 因内存超限被终止频繁发生","basis":"最近 1 小时被终止 12 次","entityKey":"demo/deployment/web-app","key":"oom-kill"}],
  "ruledOut": [], "open": [], "confidence": 0.8,
  "proposals": [{"title":"把容器 web 的 limits.memory 从 32Mi 提高到 64Mi","rationale":"32Mi 不够用，提高到 64Mi 以免反复被终止；requests 不改",
    "change":{"kind":"set_resources","target":{"kind":"Deployment","namespace":"demo","name":"web-app"},"container":"web","limits":{"memory":"64Mi"}}}]}`
@@ -245,7 +248,7 @@ func (s *scriptedAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest)
 	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(s.report)); err != nil {
 		return nil, err
 	}
-	return &ai.AnalyzeResult{Finished: true, ProviderName: "p", Model: "m"}, nil
+	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
 }
 
 type proposalSink struct{ got []model.InvestigationProposal }

@@ -35,7 +35,8 @@ func TestCoGroupReplicas_TitleAndSeverityFloor(t *testing.T) {
 	h.advance(time.Second)
 	h.advance(groupWait)
 	messages := h.wantSent(1)
-	if !strings.Contains(messages[0].subject, "2 个 Pod 先后出同样的问题") {
+	// 什么问题经同一个说法写成话，不露原因码
+	if !strings.Contains(messages[0].subject, "2 个 Pod 先后出同样的问题：容器异常（内存超限被终止）") || strings.Contains(messages[0].subject, "OOMKilled") {
 		t.Errorf("副本组的标题：%+v", messages[0])
 	}
 	d := h.deliveries(alert.CoGroupFingerprint("cache-0"))

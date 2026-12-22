@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/codeframe"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -17,6 +18,7 @@ type fakeErrorGroups struct {
 	detail errorgroups.DetailQuery
 	known  []string
 	err    error
+	edit   func(*model.ErrorGroupDetail) // 改详情的归纳部分（各种取值都要合规格）
 }
 
 func fullErrorItem() model.ErrorGroupItem {
@@ -32,8 +34,9 @@ func (f *fakeErrorGroups) List(_ context.Context, q errorgroups.ListQuery) (*mod
 		return nil, f.err
 	}
 	return &model.ErrorGroupList{
-		Services: []model.ErrorServiceCount{{Name: "checkout", Count: 40}},
-		From:     "2026-12-01T02:00:00Z", To: "2026-12-01T03:00:00Z", StepSeconds: 1800,
+		Services:     []model.ErrorServiceCount{{Name: "checkout", Count: 40}},
+		Environments: []model.EnvironmentFacet{{Name: "prod", Count: 1}, {Name: "", Count: 1}},
+		From:         "2026-12-01T02:00:00Z", To: "2026-12-01T03:00:00Z", StepSeconds: 1800,
 		Rules:   model.ErrorGroupRules{QuietHours: 24, RisingFactor: 3, BaselineDays: 7, RisingApplies: true},
 		Summary: model.ErrorGroupSummary{Kinds: 1, Occurrences: 40, ErrorRequestPct: 9.5, TopService: "checkout", TopServiceCount: 40, TopServicePct: 100, ByState: model.ErrorStateCounts{Back: 1}},
 		PerStep: model.ErrorStepCounts{Fresh: []int64{0, 40}, Old: []int64{0, 0}},
@@ -47,19 +50,32 @@ func (f *fakeErrorGroups) Detail(_ context.Context, q errorgroups.DetailQuery) (
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &model.ErrorGroupDetail{
+	out := &model.ErrorGroupDetail{
 		Group: fullErrorItem(), From: "2026-12-01T02:00:00Z", To: "2026-12-01T03:00:00Z", StepSeconds: 1800,
+		SplitInto:  []model.ErrorGroupRef{{Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Environment: "prod", ErrorType: "Timeout"}},
+		SplitBy:    model.ErrorSplitByExceptionType,
 		Rules:      model.ErrorGroupRules{QuietHours: 24, RisingFactor: 3, BaselineDays: 7, RisingApplies: true},
 		Kills:      []model.ErrorKill{{At: "2026-12-01T02:20:00Z", Pod: "inventory-db-0", Container: "db", Reason: "OOMKilled"}},
 		Dimensions: []model.ErrorDimension{{Field: model.ErrorDimPod, Value: "checkout-1", Count: 20, Pct: 50}}, DimensionsOnly: []model.ErrorDimensionValue{{Field: "version", Value: "v1.2.0"}},
 		Stack: &model.ErrorStack{Frames: []model.ErrorStackFrame{{Function: "inventory.(*Client).Reserve", File: "/app/inventory/client.go", Line: 88, Class: "own"}},
-			LibFrames: 0, Truncated: false},
-		Samples:    []model.ErrorSampleView{{TraceID: "t1", SpanID: "s1", At: "2026-12-01T02:31:52Z", DurationMs: 1920, Pod: "checkout-1", Message: "timeout"}},
-		Logs:       []model.ErrorLogLine{{At: "2026-12-01T02:31:52Z", Service: "gateway", Severity: "ERROR", Level: "error", Body: "upstream timeout", TraceID: "t1"}},
-		Episodes:   []model.ErrorEpisodeView{{StartedAt: "2026-11-26T19:05:00Z", EndedAt: "2026-11-26T19:22:00Z", Count: 96, IncidentID: "inc-0"}},
-		Locks:      model.ErrorDetailLocks{Content: false, Logs: false},
-		CodeWindow: model.ErrorCodeWindowRange{From: "2026-11-26T19:05:00Z", To: "2026-11-26T20:05:00Z"},
-	}, nil
+			LibFrames: 0, Truncated: false, Source: "log_record", CallPath: codeframe.CallPath{Listed: []codeframe.CallPathStep{{Frame: 0}}, RestLib: 3}},
+		// 真的响应里有堆栈时不给源码位置；这里两个都给，只为核对形状
+		CodeLocation: &model.ErrorCodeLocation{File: "/app/inventory/client.go", Line: 88},
+		Samples:      []model.ErrorSampleView{{TraceID: "t1", SpanID: "s1", At: "2026-12-01T02:31:52Z", DurationMs: 1920, Pod: "checkout-1", Message: "timeout", ErrorSource: "log_record"}},
+		Logs:         []model.ErrorLogLine{{At: "2026-12-01T02:31:52Z", Service: "gateway", Severity: "ERROR", Level: "error", Body: "upstream timeout", TraceID: "t1"}},
+		Episodes:     []model.ErrorEpisodeView{{StartedAt: "2026-11-26T19:05:00Z", EndedAt: "2026-11-26T19:22:00Z", Count: 96, IncidentID: "inc-0"}},
+		Locks:        model.ErrorDetailLocks{Content: false, Logs: false},
+		CodeWindow:   model.ErrorCodeWindowRange{From: "2026-11-26T19:05:00Z", To: "2026-11-26T20:05:00Z", Env: &codeEnv},
+
+		Concentration: model.ErrorConcentration{Kind: model.ErrorAtOnePod, Pod: "checkout-1", Node: "node-a", Pods: 1},
+		Recurrence:    model.ErrorRecurrence{Current: &model.ErrorEpisodeView{StartedAt: "2026-12-01T02:10:00Z", Count: 40}, Previous: &model.ErrorEpisodeView{StartedAt: "2026-11-26T19:05:00Z", EndedAt: "2026-11-26T19:22:00Z", Count: 96}, Earlier: 1},
+		SampleCommon:  model.ErrorSampleCommon{SameMessage: true, Message: "timeout", SameRequest: true, RootService: "gateway", RootOperation: "GET /shop"},
+		Incident:      &model.ErrorIncidentView{ID: "inc-1", SubjectName: "checkout", State: "incident", Investigation: model.InvestigationDone, ConfidencePct: 90, HasFix: true},
+	}
+	if f.edit != nil {
+		f.edit(out)
+	}
+	return out, nil
 }
 
 func (f *fakeErrorGroups) MarkKnown(_ context.Context, clusterID, fp, actor string) error {
@@ -94,6 +110,15 @@ func TestErrorGroups_Responses(t *testing.T) {
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/errors", http.StatusOK, rec.Body.Bytes())
 	if !f.list.To.Equal(time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)) || f.list.To.Sub(f.list.From) != time.Hour || f.list.State != "back" || f.list.Service != "checkout" || f.list.CanReadContent {
 		t.Errorf("since 的终点对齐到 30 秒；访客不给内容：%+v", f.list)
+	}
+	if f.list.Env != nil {
+		t.Errorf("不带 env = 全部环境：%v", *f.list.Env)
+	}
+	if rec := serve(f, http.MethodGet, "/api/v2/errors?cluster_id=c1&since=1h&env="); rec.Code != http.StatusOK || f.list.Env == nil || *f.list.Env != "" {
+		t.Errorf("env= 是未标环境：%d %v", rec.Code, f.list.Env)
+	}
+	if rec := serve(f, http.MethodGet, "/api/v2/errors?cluster_id=c1&since=1h&env=prod"); rec.Code != http.StatusOK || f.list.Env == nil || *f.list.Env != "prod" {
+		t.Errorf("env=prod：%d %v", rec.Code, f.list.Env)
 	}
 
 	rec = serve(f, http.MethodGet, "/api/v2/errors/0123456789abcdef?cluster_id=c1&from=2026-11-30T00:00:00Z&to=2026-11-30T06:00:00Z")
@@ -140,5 +165,38 @@ func TestErrorGroups_Responses(t *testing.T) {
 	}
 	if rec := serve(nil, http.MethodGet, "/api/v2/errors?cluster_id=c1"); rec.Code != http.StatusNotFound {
 		t.Errorf("没接上：%d", rec.Code)
+	}
+}
+
+var codeEnv = "dev"
+
+// 归纳部分的各种取值都合规格；事件只在详情页要，按调用者的权限决定给不给查到哪一步
+func TestErrorDetail_SummaryKindsMatchSpec(t *testing.T) {
+	serve := func(f *fakeErrorGroups) {
+		t.Helper()
+		h := NewErrorGroupsHandler(f)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/errors/{fingerprint}", h.Detail)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/errors/0123456789abcdef?cluster_id=c1", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		contract.AssertValid(t, http.MethodGet, "/api/v2/errors/{fingerprint}", rec.Code, rec.Body.Bytes())
+	}
+	for _, kind := range []string{model.ErrorAtNothing, model.ErrorAtOnePod, model.ErrorAtOneNode, model.ErrorAtMostlyPod, model.ErrorAtEvenPods, model.ErrorAtSeveralPods, model.ErrorAtNoPattern, model.ErrorAtUnknown} {
+		serve(&fakeErrorGroups{edit: func(d *model.ErrorGroupDetail) { d.Concentration = model.ErrorConcentration{Kind: kind} }})
+	}
+	for _, step := range []string{model.ErrorInvestigationHidden, model.InvestigationNone, model.InvestigationRunning, model.InvestigationDone, model.InvestigationFailed} {
+		serve(&fakeErrorGroups{edit: func(d *model.ErrorGroupDetail) { d.Incident.Investigation = step }})
+	}
+	// 访客：没有堆栈、样例、事件与记下的回合
+	f := &fakeErrorGroups{edit: func(d *model.ErrorGroupDetail) {
+		d.Stack, d.CodeLocation, d.Incident, d.Recurrence, d.SampleCommon = nil, nil, nil, model.ErrorRecurrence{}, model.ErrorSampleCommon{}
+		d.Samples, d.Logs, d.Locks = []model.ErrorSampleView{}, []model.ErrorLogLine{}, model.ErrorDetailLocks{Content: true, Logs: true}
+	}}
+	serve(f)
+	if !f.detail.WithIncident || f.detail.CanReadInvestigation || f.detail.CanReadContent {
+		t.Errorf("访客：要事件、不给查到哪一步：%+v", f.detail)
 	}
 }

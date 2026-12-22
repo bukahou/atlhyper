@@ -34,6 +34,9 @@ export interface ForecastGeometry {
   now: { x: number; y: number };
   fullY: number;
   alertY: number | null;
+  /** 满线、告警线那两行字的基线（字在线上方；两条线靠得近时告警线的字挪到线下方） */
+  fullLabelY: number;
+  alertLabelY: number | null;
   /** 中间估计第一次到满的位置；推到的范围里没满为 null */
   fullX: number | null;
   yTicks: { y: number; v: number }[];
@@ -44,6 +47,15 @@ export interface ForecastGeometry {
 const DAY = 86_400_000;
 /** 纵轴到 110%：满线不贴着顶边 */
 const Y_TOP = 110;
+/** 两行参考线的字（11px）基线至少隔这么远才不叠 */
+export const FORECAST_LABEL_GAP = 14;
+
+/** 参考线的字的基线：都在各自的线上方；告警线离满线不到一行字高时，告警线的字挪到它的线下方 */
+export function thresholdLabelYs(fullY: number, alertY: number | null): { full: number; alert: number | null } {
+  const full = fullY - 5;
+  if (alertY === null) return { full, alert: null };
+  return { full, alert: alertY - fullY < FORECAST_LABEL_GAP ? alertY + 13 : alertY - 5 };
+}
 
 const ms = (day: string) => Date.parse(`${day}T00:00:00Z`);
 
@@ -76,6 +88,9 @@ export function forecastGeometry(history: ForecastDay[], projection: ForecastPro
     ...hist.map((p) => ({ x: x(p.day), y: y(p.value), day: p.day, value: p.value, past: true })),
     ...proj.map((p) => ({ x: x(p.day), y: y(p.value), day: p.day, value: p.value, low: p.low, high: p.high, past: false })),
   ];
+  const fullY = y(fullLine);
+  const alertY = alertLine !== null && alertLine > 0 && alertLine < fullLine ? y(alertLine) : null;
+  const labels = thresholdLabelYs(fullY, alertY);
   const span = Math.round((t1 - t0) / DAY);
   const tickDays = span <= 0 ? [hist[0].day] : [0, 0.25, 0.5, 0.75, 1].map((f) => new Date(t0 + Math.round(span * f) * DAY).toISOString().slice(0, 10));
   return {
@@ -85,8 +100,10 @@ export function forecastGeometry(history: ForecastDay[], projection: ForecastPro
     projLine,
     cone,
     now: { x: x(last.day), y: y(last.value) },
-    fullY: y(fullLine),
-    alertY: alertLine !== null && alertLine > 0 && alertLine < fullLine ? y(alertLine) : null,
+    fullY,
+    alertY,
+    fullLabelY: labels.full,
+    alertLabelY: labels.alert,
     fullX: firstFull ? x(firstFull.day) : null,
     yTicks: [0, 25, 50, 75, 100].map((v) => ({ y: y(v), v })),
     xTicks: Array.from(new Set(tickDays)).map((day) => ({ x: x(day), day })),

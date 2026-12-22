@@ -145,6 +145,8 @@ type GenericRepository interface {
 	RestartWorkload(ctx context.Context, kind, namespace, name string) error
 	UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string) error
 	SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error
+	// WorkloadIdentity 工作负载现在的 UID 与 generation（写之前核对指令期望的对象）；不在时返回 K8s 的 NotFound
+	WorkloadIdentity(ctx context.Context, kind, namespace, name string) (uid string, generation int64, err error)
 	CordonNode(ctx context.Context, name string) error
 	UncordonNode(ctx context.Context, name string) error
 	GetConfigMapData(ctx context.Context, namespace, name string) (map[string]string, error)
@@ -172,23 +174,24 @@ type OTelSummaryRepository interface {
 // 空字符串表示不使用绝对时间，回退到 since 相对时间。
 type TraceQueryRepository interface {
 	// ListTraces statusCode 是具体的码（如 503）或一类（如 5xx，见 command.TraceStatusClasses）
-	ListTraces(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error)
+	ListTraces(ctx context.Context, service string, scope apm.ServiceScope, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error)
 	GetTraceDetail(ctx context.Context, traceID string) (*apm.TraceDetail, error)
 	ListServices(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error)
 	GetTopology(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.Topology, error)
 	ListOperations(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.OperationStats, error)
-	GetHTTPStats(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)
-	GetDBStats(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)
+	GetHTTPStats(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)
+	GetDBStats(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)
 	// GetServiceTimeSeries 一个服务按时间桶的统计（namespace 为空时不分命名空间）
 	// stepSeconds 为 0 时按范围自动定格宽
-	GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error)
+	GetServiceTimeSeries(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error)
 	// GetEdgeSeries 调用关系按格的调用次数与 P95（namespace 非空时只看这个命名空间里的调用方）；起止为 RFC 3339
 	GetEdgeSeries(ctx context.Context, namespace, startTime, endTime string, stepSeconds int64) (*apm.EdgeSeries, error)
 	// ListServicesTimeSeries 各服务按时间桶的统计（服务列表的迷你曲线，约 30 个点）
 	ListServicesTimeSeries(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error)
 	// GetTraceCorrelations 相关性分析：慢/错的入口 span 相比全量，
 	// 哪些属性值显著超标（mode = latency / failure）
-	GetTraceCorrelations(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
+	// scope 与 service 一起用：只看这个命名空间 / 环境里的（零值 = 不分）
+	GetTraceCorrelations(ctx context.Context, service string, scope apm.ServiceScope, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
 	// GetErrorGroups 错误合并：出错的 span 按「服务 + 错误类型 + 操作」分组计数（S4）
 	GetErrorGroups(ctx context.Context, q ErrorGroupsQuery) (*apm.ErrorGroupsResult, error)
 }
@@ -198,19 +201,26 @@ type ErrorGroupsQuery struct {
 	From, To time.Time
 	// Service / Operation 不为空时只看这个服务 / 操作；Group 为 true 时再按 ErrorType、Peer 与 Class 精确到一种错误（都可以是空串）
 	Service, Operation, ErrorType, Peer, Class string
-	Group                                      bool
-	Series                                     bool // 要每个分组的分桶次数
-	BaselineDays                               int  // 再查过去几天同一时段的次数（0 = 不查）
-	Samples                                    int  // 每个分组带几条样例（至少 1）
-	Limit                                      int  // 最多几种（按次数从多到少）
-	StepSeconds                                int  // 分桶宽度；0 = 按时间范围自动定（约 60 个桶）
+	// Namespace 不为空时只看这个命名空间里的服务；Env 不为 nil 时只看这个环境（指向空串 = 没报环境的）
+	Namespace    string
+	Env          *string
+	Group        bool
+	Series       bool // 要每个分组的分桶次数
+	BaselineDays int  // 再查过去几天同一时段的次数（0 = 不查）
+	Samples      int  // 每个分组带几条样例（至少 1）
+	Limit        int  // 最多几种（按次数从多到少）
+	StepSeconds  int  // 分桶宽度；0 = 按时间范围自动定（约 60 个桶）
+	// EventTypesOnly 错误类型只认 span 事件、不认同一段日志记录里的（第 4 版的分法）：按拆之前那一种（异常类型为空）查次数时用
+	EventTypesOnly bool
 }
 
 // LogQueryOptions 日志查询选项
 type LogQueryOptions struct {
-	Query     string        // Body 全文搜索
-	Service   string        // ServiceName 过滤
-	Namespace string        // 服务所在命名空间过滤（与概要里按命名空间的计数同一取法）
+	Query     string // Body 全文搜索
+	Service   string // ServiceName 过滤
+	Namespace string // 服务所在命名空间过滤（与概要里按命名空间的计数同一取法）
+	// Env 只要这个环境的（与链路同一个取法）；nil = 全部环境，指向空串 = 只要没报环境的
+	Env       *string
 	Level     string        // SeverityText 过滤
 	Scope     string        // ScopeName 过滤
 	TraceId   string        // TraceId 精确匹配（跨信号关联）
@@ -220,6 +230,8 @@ type LogQueryOptions struct {
 	Since     time.Duration // 时间范围（相对）
 	StartTime string        // 绝对开始时间（RFC3339，brush 选区）
 	EndTime   string        // 绝对结束时间（RFC3339，brush 选区）
+	// ExcludeNamespaces 不查这些命名空间（与 Namespace 同一取法）；空 = 不排除
+	ExcludeNamespaces []string
 }
 
 // LogQueryRepository Log 查询仓库（按需查询）
@@ -241,6 +253,8 @@ type GenAIQueryOptions struct {
 	Namespace string
 	Agent     string
 	Entry     string
+	// Env 只要这个环境的调用（与链路同一个取法）；nil = 全部环境，指向空串 = 只要没报环境的
+	Env *string
 }
 
 // GenAIQueryRepository 调用大模型的链路（按 OpenTelemetry 大模型约定的 span）
@@ -256,7 +270,8 @@ type GenAIQueryRepository interface {
 // RuntimeQueryRepository 服务自己上报的运行时指标（协程、内存、回收停顿、连接池）
 type RuntimeQueryRepository interface {
 	// GetRuntime namespace 为空时不按命名空间筛；start / end 成对时优先于 since
-	GetRuntime(ctx context.Context, service, namespace string, since time.Duration, start, end string) (*apm.RuntimeData, error)
+	// env 为 nil = 全部环境，指向空串 = 只要没报环境的
+	GetRuntime(ctx context.Context, service, namespace string, env *string, since time.Duration, start, end string) (*apm.RuntimeData, error)
 	RuntimeNowRepository
 }
 
@@ -336,7 +351,8 @@ type APMDashboardRepository interface {
 
 // SLODashboardRepository SLO Dashboard 数据采集
 type SLODashboardRepository interface {
-	ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
+	// ListIngressSLO 有请求的后端，与这段时间有样本、请求数没增加的后端（同一次查询）
+	ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, *slo.SLOWindowCoverage, error)
 	ListIngressSLOPrevious(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
 	GetIngressSLOHistory(ctx context.Context, since, bucket time.Duration) ([]slo.SLOHistoryPoint, error)
 	// 注: 服务网格 SLO 已移除 —— SLO 只做 ingress 外部视角,
@@ -442,6 +458,8 @@ type ProbeQueryRepository interface {
 	Latest(ctx context.Context, clusterID string, since time.Duration, attempts int) ([]probe.HostLatest, error)
 	// Buckets 按时间分格的次数；host 为空 = 全部域名；withPhases 时带各段平均耗时
 	Buckets(ctx context.Context, clusterID, host string, rng ProbeRange, bucket time.Duration, withPhases bool) ([]probe.HostBuckets, error)
+	// LastFailure 一个域名在这段时间里最近一次没打开的（按 expect 算打得开的类别）；没有时为空列表
+	LastFailure(ctx context.Context, clusterID, host string, rng ProbeRange, expect string) ([]probe.Attempt, error)
 	ProbeCounter
 }
 
@@ -453,7 +471,8 @@ type ProbeRange struct {
 
 // SLOQueryRepository SLO 查询仓库（按需查询）
 type SLOQueryRepository interface {
-	ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
+	// ListIngressSLO 有请求的后端，与这段时间有样本、请求数没增加的后端（同一次查询）
+	ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, *slo.SLOWindowCoverage, error)
 	ListIngressSLOPrevious(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
 	GetIngressSLOHistory(ctx context.Context, since, bucket time.Duration) ([]slo.SLOHistoryPoint, error)
 	IngressSeriesQueryRepository
@@ -462,4 +481,11 @@ type SLOQueryRepository interface {
 // IngressSeriesQueryRepository 各入口在一段绝对时间里按格的请求数与错误率（故障链入口行的历史）
 type IngressSeriesQueryRepository interface {
 	IngressSeries(ctx context.Context, from, to time.Time, step time.Duration) ([]slo.SLOHistoryPoint, error)
+}
+
+// ConformanceRepository 接入体检的自查：[from, to) 里每个服务报了哪些属性名、指标名（只带名字，不带值）。
+// service 为空时查全部服务，否则只查这个服务名（各命名空间、各环境的同名服务）。
+// 链路里没有的服务不列；日志或指标查失败时整次返回错误（按「没有」判会误报成缺）
+type ConformanceRepository interface {
+	CheckConformance(ctx context.Context, from, to time.Time, service string) ([]apm.ServiceConformance, error)
 }

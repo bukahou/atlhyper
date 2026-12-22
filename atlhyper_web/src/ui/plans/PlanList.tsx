@@ -5,6 +5,7 @@
  * 四步进度（方案已生成 → 等你批准 → 执行 → 执行后 / 滚动完成后盯 N 分钟），结束后写结果。批准并执行、只要方案要 cluster.operate（没有时上锁）；批准前弹窗说清会做什么、怎么算达标、没达标会怎样。
  * 抓剖析的方案（只读）：三步（已生成 → 等你批准 → 抓取），不写达标条件，写会连哪个 Pod 抓、抓到了什么（PlanCapture）。
  * 调副本数而对象归 HPA 管（后端给 hpa）：写明会被 HPA 改回、去哪里改，不给批准按钮。
+ * 自动执行要的几项（后端按码给）：待批准时写现在缺的（AtlHyper 不会自己执行，人批准照常执行），批准后写批准时缺的。
  */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -25,6 +26,7 @@ import { CaptureResult, CaptureWhat } from "./PlanCapture";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { PlanImpact } from "./PlanImpact";
 import { confirmRevertText, planNote } from "./plan-note";
+import { planGapsNote } from "./gaps-text";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
 import { LockedAction } from "@/ui/states/Locked";
@@ -93,6 +95,10 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           const note = planNote(p, s, now);
           return note ? <p className="xs mut2">{note}</p> : null;
         })()}
+        {(() => {
+          const gaps = planGapsNote(p, s.gaps);
+          return gaps ? <p className={p.status === "proposed" ? "xs warn" : "xs mut2"}>{gaps}</p> : null;
+        })()}
         {p.status !== "kept" && p.status !== "expired" && (
           <ol className="flow4">
             {steps.map((label, i) => (
@@ -103,6 +109,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           </ol>
         )}
         <div className="row wrap plan-ft">
+          {p.createdAt && <span className="mut2">{fill(s.createdAt, { time: shortDateTime(p.createdAt, now) })}</span>}
           {p.approvedAt && <span className="mut2">{p.approvedBy ? fill(s.approvedBy, { who: p.approvedBy, time: shortDateTime(p.approvedAt, now) }) : fill(s.approvedAt, { time: shortDateTime(p.approvedAt, now) })}</span>}
           {p.status === "proposed" &&
             (operate ? (
@@ -155,6 +162,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           <p>
             <b>{s.confirmWhat}</b>：{changeText(confirming.change, s.change, kinds)}
           </p>
+          {confirming.gaps.length > 0 && <p className="warn">{planGapsNote(confirming, s.gaps)}</p>}
           {confirming.change.kind === "capture_profile" && <CaptureWhat plan={confirming} />}
           {confirming.argo && <PlanArgo argo={confirming.argo} />}
           {confirming.impact && <PlanImpact impact={confirming.impact} />}

@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -73,8 +74,10 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 		Content:        req.Message,
 		CreatedAt:      time.Now(),
 	}
+	userSaved := true
 	if err := s.msgRepo.Create(ctx, userMsg); err != nil {
 		log.Warn("持久化用户消息失败", "err", err)
+		userSaved = false
 	}
 
 	// 7. 启动异步 Chat 循环（带全局超时）：工具按提问人本人当前的权限执行
@@ -85,35 +88,50 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 		Via:     toolbase.ViaConversation(req.ConversationID),
 		// 工具返回的时间与提问时那一行同一个时区（没给设备时区时那一行写 UTC）
 		TimeZone: askerZone(req.TimeZone),
+		// 每轮提问一份：读代码的调用上限等在这一轮的各次工具调用之间共用
+		Run: toolkit.NewRun(),
 	}
 	chatCtx, cancel := context.WithTimeout(ctx, chatTimeout)
 	ch := make(chan *ChatChunk, 64)
 	go func() {
 		defer close(ch)
 		defer cancel()
-		s.chatLoop(chatCtx, req.ClusterID, req.ConversationID, caller, messages, ch)
+		s.chatLoop(chatCtx, req.ClusterID, req.ConversationID, caller, messages, ch, userSaved)
 	}()
 
 	return ch, nil
 }
 
-// chatLoop 多轮 Tool Calling 循环
-func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID int64, caller toolbase.Caller, messages []llm.Message, ch chan<- *ChatChunk) {
+// chatLoop 多轮 Tool Calling 循环。流总以 done 或 error 收尾（每个出口都发，兜底见下面的 defer）；
+// userSaved = 这次提问的用户消息存上了没有（没存上时 done 带 notSaved）
+func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID int64, caller toolbase.Caller, messages []llm.Message, ch chan<- *ChatChunk, userSaved bool) {
 	allow := caller.Allow
 	startTime := time.Now()
+	notSaved := !userSaved // 这一次有没存进库的（提问、带工具调用的各轮、工具结果、最终回答）
+	terminated := false    // 已发 done 或 error
+	defer func() {
+		if !terminated {
+			sendError(ch, CodeInterrupted) // 没有走到任何收尾的出口：按回答中断告诉前端，⛔ 不让流无声结束
+		}
+	}()
+	// fail 发错误分段并记下已收尾
+	fail := func(code string, err error) {
+		terminated = true
+		sendErrorFor(ch, code, err)
+	}
 
 	// 每次 Chat 从 DB 获取最新配置并创建 LLM Client（支持热更新）
 	roleCfg, err := s.loadAIConfigForRole(ctx, RoleChat)
 	if err != nil {
 		log.Warn("对话没有可用的 AI 配置", "err", err)
-		sendErrorFor(ch, configErrorCode(err), err)
+		fail(configErrorCode(err), err)
 		return
 	}
 
 	llmClient, err := s.createClient(roleCfg.Config)
 	if err != nil {
 		s.recordProviderError(ctx, roleCfg.ProviderID, CodeConfig, err)
-		sendError(ch, CodeConfig)
+		fail(CodeConfig, err)
 		return
 	}
 	defer llmClient.Close()
@@ -180,12 +198,13 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 			agentErr = err
 			if ctx.Err() != nil { // 用户停止或对话整体超时：不是提供商的问题
 				log.Info("对话被中止", "conv", convID, "err", ctx.Err())
+				fail(stoppedCode(ctx), ctx.Err())
 				return llm.StreamResult{}, false
 			}
 			code := ErrorCode(err)
 			log.Error("调用模型失败", "conv", convID, "provider", roleCfg.Provider, "code", code, "err", err)
 			s.markProviderError(ctx, roleCfg.ProviderID, code)
-			sendError(ch, code)
+			fail(code, err)
 			return llm.StreamResult{}, false
 		}
 		res, err := llm.ReadStream(ctx, stream, func(text string) {
@@ -201,11 +220,12 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 			switch {
 			case ctx.Err() != nil:
 				log.Info("对话被中止", "conv", convID, "err", ctx.Err())
+				fail(stoppedCode(ctx), ctx.Err())
 			default:
 				code := ErrorCode(err)
 				log.Error("模型的流出错", "conv", convID, "provider", roleCfg.Provider, "code", code, "err", err)
 				s.markProviderError(ctx, roleCfg.ProviderID, code)
-				sendError(ch, code)
+				fail(code, err)
 			}
 			return res, false
 		}
@@ -224,15 +244,24 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		return fitted
 	}
 
-	finish := func() {
-		finished = true
+	// finish 正常收尾：end 是这次回答为什么停（ChatEnds）；最后一轮没写文字的按没有结论
+	finish := func(end AnalyzeEnd) {
+		finished, terminated = true, true
+		if end == EndAnswered && strings.TrimSpace(finalText) == "" {
+			end = EndNoAnswer
+		}
 		refs := s.resolveRefs(ctx, clusterID, allow, cited)
 		if refs != nil {
 			ch <- &ChatChunk{Type: "refs", Refs: refs}
 		}
-		s.persistFinalAssistantMessage(ctx, convID, finalText, refs)
+		// 结束原因与「前面有没存上的」随最终回答存下（刷新后照样看得到）；最终回答本身没存上时只在流里
+		if err := s.persistFinalAssistantMessage(ctx, convID, finalText, refs, end, notSaved); err != nil {
+			notSaved = true
+		}
 		settleUsage()
-		s.clearProviderError(ctx, roleCfg.ProviderID) // 整轮对话成功：清掉之前留下的错误状态
+		if end != EndOutputTruncated && end != EndContentFiltered {
+			s.clearProviderError(ctx, roleCfg.ProviderID) // 模型正常答完（含没有结论）：清掉之前留下的错误状态
+		}
 		ch <- &ChatChunk{
 			Type: "done",
 			Stats: &ChatStats{
@@ -241,14 +270,24 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 				InputTokens:    totalInputTokens,
 				OutputTokens:   totalOutputTokens,
 			},
+			End:      end,
+			NotSaved: notSaved,
 		}
 		log.Info("对话完成",
 			"conv", convID,
+			"end", end,
+			"notSaved", notSaved,
 			"rounds", toolRounds,
 			"tools", totalToolCalls,
 			"tokens", totalInputTokens+totalOutputTokens,
 			"duration", logger.Duration(time.Since(startTime)),
 		)
+	}
+	// saved 一次落库的结果：失败记进 notSaved
+	saved := func(err error) {
+		if err != nil {
+			notSaved = true
+		}
 	}
 
 	for round := 0; round < maxToolRounds; round++ {
@@ -258,10 +297,16 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		}
 		text, toolCalls := res.Text, res.ToolCalls
 
+		// 输出到了上限或被安全审核拦下：这一轮的工具一个都不执行（参数可能是半截的），已经写出的文字作为回答、标明为什么停
+		if end := endOfStop(res.FinishReason); end != "" {
+			finalText = text
+			finish(end)
+			return
+		}
 		// 没有 Tool Call → 这一轮的正文就是最终回答
 		if len(toolCalls) == 0 {
 			finalText = text
-			finish()
+			finish(EndAnswered)
 			return
 		}
 
@@ -279,7 +324,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 			ProviderTurn: res.ProviderTurn, // 整轮回答原样带回（如 Claude 的思考块），不落库
 		})
 		// 先保存带 tool_use 的 assistant 消息：Anthropic 要求 tool_use 之后紧跟 tool_result
-		s.persistAssistantWithToolCalls(ctx, convID, text, toolCalls)
+		saved(s.persistAssistantWithToolCalls(ctx, convID, text, toolCalls))
 
 		remaining := maxToolRounds - round - 1
 		for i := range toolCalls {
@@ -327,7 +372,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 				st.Content = clipToolResult(st.Content, maxToolResult)
 				stored = &st
 			}
-			s.persistToolResultMessage(ctx, convID, toolResult, stored)
+			saved(s.persistToolResultMessage(ctx, convID, toolResult, stored))
 			inRequest := *toolResult
 			if i == len(toolCalls)-1 {
 				inRequest.Content += roundBudgetHint(remaining)
@@ -343,21 +388,40 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		if !ok {
 			return
 		}
-		if len(res.ToolCalls) == 0 || attempt > 0 {
+		if end := endOfStop(res.FinishReason); end != "" {
 			finalText = res.Text
-			finish()
+			finish(end)
+			return
+		}
+		if len(res.ToolCalls) == 0 {
+			finalText = res.Text
+			finish(EndAnswered)
+			return
+		}
+		if attempt > 0 {
+			// 回了「已用完」之后仍只要调工具：没有结论（写出的文字照存，页面标明没有结论）
+			finalText = res.Text
+			finish(EndNoAnswer)
 			return
 		}
 		messages = append(messages, llm.Message{Role: "assistant", Content: res.Text, ToolCalls: res.ToolCalls, ProviderTurn: res.ProviderTurn})
-		s.persistAssistantWithToolCalls(ctx, convID, res.Text, res.ToolCalls)
+		saved(s.persistAssistantWithToolCalls(ctx, convID, res.Text, res.ToolCalls))
 		for _, tc := range res.ToolCalls {
 			ch <- &ChatChunk{Type: "tool_call", Round: callRound, CallID: tc.ID, Tool: tc.Name, Params: tc.Params, Target: s.callTarget(ctx, clusterID, tc.Params)}
 			refused := &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: toolBudgetSpent, IsError: true}
 			ch <- &ChatChunk{Type: "tool_result", Round: callRound, CallID: tc.ID, Tool: tc.Name, Content: toolBudgetSpent, IsError: true}
-			s.persistToolResultMessage(ctx, convID, refused, nil)
+			saved(s.persistToolResultMessage(ctx, convID, refused, nil))
 			messages = append(messages, llm.Message{Role: "tool", ToolResult: refused})
 		}
 	}
+}
+
+// stoppedCode 对话的上下文结束时发给前端的错误码：整体超时为超时，其余（用户停止）为回答中断
+func stoppedCode(ctx context.Context) string {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return CodeTimeout
+	}
+	return CodeInterrupted
 }
 
 // toolBudgetSpent 轮次用尽后模型仍调工具时回给它的话（不执行）
@@ -388,16 +452,20 @@ func (s *aiServiceImpl) resolveRefs(ctx context.Context, clusterID string, allow
 	return &refs
 }
 
-// persistFinalAssistantMessage 持久化最终的 assistant 消息（纯文本回答，带引用时一起存）
+// persistFinalAssistantMessage 持久化最终的 assistant 消息（纯文本回答，带引用时一起存）；end 是回答为什么停，
+// incomplete = 这次提问前面有没存上的（提问、各轮、工具结果）
 // tool_use 相关的 assistant 消息已在 persistAssistantWithToolCalls 中保存
-func (s *aiServiceImpl) persistFinalAssistantMessage(ctx context.Context, convID int64, content string, refs *model.ChatRefs) {
+func (s *aiServiceImpl) persistFinalAssistantMessage(ctx context.Context, convID int64, content string, refs *model.ChatRefs, end AnalyzeEnd, incomplete bool) error {
 	// 只有当有内容时才保存（避免空消息）
+	var saveErr error
 	if content != "" {
 		msg := &database.AIMessage{
-			ConversationID: convID,
-			Role:           "assistant",
-			Content:        content,
-			CreatedAt:      time.Now(),
+			ConversationID:    convID,
+			Role:              "assistant",
+			Content:           content,
+			EndReason:         string(end),
+			HistoryIncomplete: incomplete,
+			CreatedAt:         time.Now(),
 		}
 		if refs != nil {
 			if b, err := json.Marshal(refs); err == nil {
@@ -409,11 +477,13 @@ func (s *aiServiceImpl) persistFinalAssistantMessage(ctx context.Context, convID
 
 		if err := s.msgRepo.Create(ctx, msg); err != nil {
 			log.Warn("持久化 assistant 消息失败", "err", err)
+			saveErr = err
 		}
 	}
 
 	// 更新对话 message_count 和 updated_at
 	s.updateConversationStats(ctx, convID)
+	return saveErr
 }
 
 // updateConversationStats 更新对话统计信息
@@ -453,20 +523,22 @@ func (s *aiServiceImpl) accumulateConversationStats(ctx context.Context, convID 
 
 // persistToolResultMessage 持久化 tool 结果消息（stored 为 nil = 失败或没执行的说明）
 // Anthropic 要求 tool_use 后必须有 tool_result，所以必须保存以便历史加载
-func (s *aiServiceImpl) persistToolResultMessage(ctx context.Context, convID int64, toolResult *llm.ToolResult, stored *toolbase.Stored) {
+func (s *aiServiceImpl) persistToolResultMessage(ctx context.Context, convID int64, toolResult *llm.ToolResult, stored *toolbase.Stored) error {
 	msg, err := toolMessageRow(convID, *toolResult, stored, time.Now())
 	if err != nil {
 		log.Warn("序列化 tool 结果失败", "err", err)
-		return
+		return err
 	}
 	if err := s.msgRepo.Create(ctx, msg); err != nil {
 		log.Warn("持久化 tool 结果消息失败", "err", err)
+		return err
 	}
+	return nil
 }
 
 // persistAssistantWithToolCalls 持久化带 tool_use 的 assistant 消息
 // 必须在 tool_result 之前保存，以满足 Anthropic API 的消息顺序要求
-func (s *aiServiceImpl) persistAssistantWithToolCalls(ctx context.Context, convID int64, content string, toolCalls []llm.ToolCall) {
+func (s *aiServiceImpl) persistAssistantWithToolCalls(ctx context.Context, convID int64, content string, toolCalls []llm.ToolCall) error {
 	msg := &database.AIMessage{
 		ConversationID: convID,
 		Role:           "assistant",
@@ -481,7 +553,9 @@ func (s *aiServiceImpl) persistAssistantWithToolCalls(ctx context.Context, convI
 
 	if err := s.msgRepo.Create(ctx, msg); err != nil {
 		log.Warn("持久化 assistant(tool_use) 消息失败", "err", err)
+		return err
 	}
+	return nil
 }
 
 // storedToolResult 库里 tool 消息的形态：工具结果 + 回答里的图（没有图时不写这个键）

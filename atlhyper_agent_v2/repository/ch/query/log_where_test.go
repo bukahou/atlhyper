@@ -45,6 +45,22 @@ func TestBuildWhere_Namespace(t *testing.T) {
 	}
 }
 
+// 测试工具名单的命名空间：同一取法 NOT IN，参数化；不给时没有这个条件（阳性对照）
+func TestBuildWhere_ExcludeNamespaces(t *testing.T) {
+	r := &logRepository{}
+	where, args, err := r.buildWhere(300, repository.LogQueryOptions{ExcludeNamespaces: []string{"example-testing", "example-tools"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(where, serviceNamespaceExpr("")+" NOT IN (?, ?)") || !slices.Equal(args[len(args)-2:], []any{"example-testing", "example-tools"}) {
+		t.Errorf("where=%s args=%v", where, args)
+	}
+	plain, _, _ := r.buildWhere(300, repository.LogQueryOptions{})
+	if strings.Contains(plain, "NOT IN") {
+		t.Errorf("没给名单不应排除：%s", plain)
+	}
+}
+
 // 选「错误」：ERROR、SEVERE、FATAL、CRITICAL 都算（与计数同一张表），参数化
 func TestBuildWhere_LevelExpandsToClass(t *testing.T) {
 	r := &logRepository{}

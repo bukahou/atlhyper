@@ -5,6 +5,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"path"
 	"time"
@@ -12,7 +13,9 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/schemaguard"
 
+	"AtlHyper/atlhyper_master_v2/auth/accountname"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/common/logger"
 
@@ -44,6 +47,9 @@ func migrate(db *sql.DB) error {
 	ctx := context.Background()
 	provider, err := newMigrationProvider(db)
 	if err != nil {
+		return err
+	}
+	if err := schemaguard.RefuseNewerThanCode(ctx, provider, "主库"); err != nil {
 		return err
 	}
 	results, err := provider.Up(ctx)
@@ -87,15 +93,25 @@ func initDefaultAdmin(db *sql.DB) error {
 		return nil
 	}
 
-	// 检查用户是否已存在
-	var count int
-	err := db.QueryRow("SELECT COUNT(*) FROM users WHERE username = ?", adminCfg.Username).Scan(&count)
-	if err != nil {
+	// 检查用户是否已存在（username 唯一）
+	var existingID int64
+	err := db.QueryRow("SELECT id FROM users WHERE username = ?", adminCfg.Username).Scan(&existingID)
+	switch {
+	case err == nil:
+		log.Info("管理员用户已存在，跳过创建", "user_id", existingID, logger.KeyUsername, adminCfg.Username)
+		if problem := accountname.Problem(adminCfg.Username); problem != "" {
+			// 已有的行不改：改了账号名，原来的人就登不进了
+			log.Warn("已有的管理员账号不合现在的账号规则（只许小写字母、数字和 . _ -）：登录按原样比对，照常可用",
+				"user_id", existingID, logger.KeyUsername, adminCfg.Username, "problem", problem)
+		}
+		return nil
+	case !errors.Is(err, sql.ErrNoRows):
 		return err
 	}
-	if count > 0 {
-		log.Info("管理员用户已存在，跳过创建", "username", adminCfg.Username)
-		return nil
+	// 新建时照页面建号的同一套账号规则：不合的启动失败（不建一个与登录锁定按小写计数对不上的账号）
+	if problem := accountname.Problem(adminCfg.Username); problem != "" {
+		return fmt.Errorf("MASTER_ADMIN_USERNAME 不合账号规则（%s）：%d–%d 个字符，只许小写字母、数字和 . _ -，以字母或数字开头",
+			problem, accountname.MinLen, accountname.MaxLen)
 	}
 
 	// 加密密码
@@ -107,7 +123,7 @@ func initDefaultAdmin(db *sql.DB) error {
 
 	// 插入默认管理员
 	now := utcStamp(time.Now())
-	_, err = db.Exec(`
+	res, err := db.Exec(`
 		INSERT INTO users (username, password_hash, display_name, role, status, created_at, updated_at)
 		VALUES (?, ?, ?, 3, 1, ?, ?)`,
 		adminCfg.Username, string(hashedPassword), adminCfg.DisplayName, now, now)
@@ -115,8 +131,12 @@ func initDefaultAdmin(db *sql.DB) error {
 		log.Error("创建默认管理员失败", "err", err)
 		return err
 	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return fmt.Errorf("读取默认管理员的编号: %w", err)
+	}
 
-	log.Info("已创建默认管理员", "username", adminCfg.Username)
+	log.Info("已创建默认管理员", "user_id", id, logger.KeyUsername, adminCfg.Username)
 	return nil
 }
 

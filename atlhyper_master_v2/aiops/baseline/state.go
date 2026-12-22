@@ -43,13 +43,18 @@ func NewStateManager(repo database.AIOpsBaselineRepository) *StateManager {
 	}
 }
 
-// Update 用一个集群本轮的指标更新基线并检测异常。points 是这个集群这一轮的全部指标：
-// 这一轮没出点的指标（如请求太少不出的服务错误率），上一轮的异常判定从缓存里去掉，不当成还在异常
+// Update 用一个集群本轮的指标更新基线并检测异常（时刻取现在，见 UpdateAt）
 func (m *StateManager) Update(clusterID string, points []aiops.MetricDataPoint) []*aiops.AnomalyResult {
+	return m.UpdateAt(clusterID, points, time.Now())
+}
+
+// UpdateAt 用一个集群本轮的指标更新基线并检测异常，at 是这一轮检测的时刻。points 是这个集群这一轮的全部指标：
+// 这一轮没出点的指标（如请求太少不出的服务错误率），上一轮的异常判定从缓存里去掉，不当成还在异常
+func (m *StateManager) UpdateAt(clusterID string, points []aiops.MetricDataPoint, at time.Time) []*aiops.AnomalyResult {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	now := time.Now().Unix()
+	now := at.Unix()
 	var results []*aiops.AnomalyResult
 	observed := make(map[baselineKey]bool, len(points))
 
@@ -57,6 +62,14 @@ func (m *StateManager) Update(clusterID string, points []aiops.MetricDataPoint) 
 		entity := aiops.EntityRef{ClusterID: clusterID, EntityKey: p.EntityKey}
 		key := baselineKey{entity: entity, metricName: p.MetricName}
 		observed[key] = true
+
+		// 同一份读数再到：沿用上一次的判定（没有就不出），不学、不建状态
+		if p.Repeat {
+			if last := resultFor(m.anomalies[entity], p.MetricName); last != nil {
+				results = append(results, last)
+			}
+			continue
+		}
 
 		// 获取或创建状态
 		state, ok := m.states[key]
@@ -84,6 +97,16 @@ func (m *StateManager) Update(clusterID string, points []aiops.MetricDataPoint) 
 	m.dropUnobservedAnomalies(clusterID, observed)
 
 	return results
+}
+
+// resultFor 一个实体某个指标上一次的判定（没有为 nil）
+func resultFor(list []*aiops.AnomalyResult, metricName string) *aiops.AnomalyResult {
+	for _, a := range list {
+		if a.MetricName == metricName {
+			return a
+		}
+	}
+	return nil
 }
 
 // dropUnobservedAnomalies 去掉一个集群里这一轮没出点的指标的异常缓存。

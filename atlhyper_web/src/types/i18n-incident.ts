@@ -4,13 +4,34 @@
  * 从 i18n.ts 拆出来单放：i18n.ts 已经很长。挂在 t.aiops.detail 下。
  * 带 {xxx} 的文案是模板，由 components/incident-*.ts 里的纯函数填入。
  */
-import type { IncidentSignal, IncidentTimelineKind } from "./incident-view";
+import type { components } from "@/types/api.gen";
+import type { IncidentRecurRule, IncidentSignal, IncidentTimelineKind } from "./incident-view";
+
+type Schemas = components["schemas"];
 
 export interface IncidentDetailTranslations {
   clusterLabel: string;
 
   // 结论
   ongoingFor: string;
+  /** 风险已回落、正在确认：{duration} 持续了多久（到回落为止），{remaining} 还要稳多久（后端给） */
+  clearingFor: string;
+  /** 服务实际恢复：{time} */
+  actualRecovery: string;
+  /** 拿不到服务恢复的时刻时：改说风险回落的时刻 {time}，并说明为什么（{kind} = 主体的类型） */
+  riskFell: { no_ready_state: string; not_observed: string };
+  /** 失联关闭：两个时刻都没有 */
+  actualRecoveryLost: string;
+  /** 这一项证据不足（后端给哪一路 source、沿用还是没采到 state、最后可信时间）：line 带 {source} {state} {time}，不知道时间用 lineNoTime */
+  evidenceGaps: {
+    line: string;
+    lineNoTime: string;
+    /** 跟在后面的一句：采集恢复前事件停在当前状态 */
+    note: string;
+    /** 规格生成的枚举（少键编译不过） */
+    sources: Record<Schemas["AIOpsEvidenceGap"]["source"], string>;
+    states: Record<Schemas["AIOpsEvidenceGap"]["state"], string>;
+  };
   lastedFor: string;
   startedAtShort: string;
   escalatedAtShort: string;
@@ -19,12 +40,23 @@ export interface IncidentDetailTranslations {
   recurredTimes: string;
   /** 复发过的时长后面：几段相加 */
   episodesSum: string;
+  /** 失联关闭：不知道何时结束（不写时长） */
+  endUnknown: string;
   /** 复发过的：最后一段（第 {n} 段）从 {time} 开始 */
   segmentStartedAt: string;
   /** 这一轮不止一段、又不是从事件开始起：这一轮（第 {from}–{to} 段）从 {time} 开始 */
   roundStartedAt: string;
   /** 恢复后再出问题算不算同一起，按这起事件适用的那一种写：{within} 另开的门槛 */
-  recurRule: { reopen: string; same: string };
+  /** 恢复观察中：观察期 {hours} 小时、到 {closeAt} 没再出问题就关闭（后端给观察期与预计关闭时刻） */
+  observation: string;
+  observationNoTime: string;
+  /** 观察期为 0（计划内的中断）：已确认恢复、等下一次检查时关闭 */
+  observationNone: string;
+  /** 维护时段里已确认恢复、时段还没结束：{closeAt} 时段结束的时刻 */
+  observationWindow: string;
+  recurRule: Record<IncidentRecurRule, string>;
+  /** recurRule = expected、原因是维护时段的 */
+  recurRuleWindow: string;
   /** 这一起接在前一起后面：{gap} 前一起恢复到这一起开始稳定了多久、{start} {end} 前一起的起止；gapUnknown 是不知道稳定了多久时 */
   previousIncident: { text: string; gapUnknown: string; view: string };
   /** 这一起后面另开了一起：{gap} 这一起恢复到后一起开始稳定了多久、{start} 后一起的开始 */
@@ -78,6 +110,8 @@ export interface IncidentDetailTranslations {
   jobFailureReasons: Record<string, string>;
   /** 节点不就绪或重启的原因码（not_ready / rebooted） */
   nodeDownReasons: Record<string, string>;
+  /** 有码表的信号里没登记的原因码的通用说法 */
+  otherReason: string;
   evidenceAffected: string;
   evidenceFirstSeen: string;
   evidenceLastSeen: string;
@@ -117,13 +151,17 @@ export interface IncidentDetailTranslations {
   timelineCollapse: string;
   timelineKind: Record<IncidentTimelineKind, string>;
   timelineUnknownKind: string;
+  /** note 且 reason = unreadable：这一条结构化记录读不出来（后端不给原文） */
+  timelineUnreadable: string;
   /** condition_matched：{condition} = 条件名 */
   timelineConditionMatched: string;
   /** condition_matched：看的人没有通知设置权限，条件名不给 */
   timelineConditionMatchedHidden: string;
   timelineDetectorMatched: string;
-  /** investigation_skipped：按原因（interval / daily_cap；按对象算的每天上限是 daily_cap_subject；grouped 同一组只查代表，{others} 另外几起，组里几起不知道时用 grouped_unknown；budget 额度用完，见 budgetSkipPeriods；test_tool 主体在测试工具名单里）；{time} 上次自动调查、{after} 间隔、{n} 24 小时内次数、{perDay} 上限 */
+  /** investigation_skipped：按原因（interval / daily_cap；按对象算的每天上限是 daily_cap_subject；grouped 同一组只查代表，{others} 另外几起，组里几起不知道时用 grouped_unknown；budget 额度用完，见 budgetSkipPeriods；test_tool 主体在测试工具名单里；same_trigger 同一种触发刚自动调查过）；{time} 上次自动调查、{after} 间隔、{n} 24 小时内次数、{perDay} 上限、{trigger} 被挡下的触发 */
   timelineInvestigationSkipped: Record<string, string>;
+  /** investigation_skipped 且 reason = same_trigger 那一句里被挡下的触发（incident_created / state_escalated / severity_raised）；模板里是 {trigger} */
+  timelineSkipTriggers: Record<string, string>;
   /** investigation_skipped 且 reason = budget 那一句里的周期（daily / monthly）与哪一项（calls / input_tokens / output_tokens）；
    * 模板是 timelineInvestigationSkipped.budget：{role} 用途、{period}、{limit}、{time} 恢复时刻 */
   budgetSkipPeriods: Record<string, string>;
@@ -135,6 +173,8 @@ export interface IncidentDetailTranslations {
   /** recovery_started 且原因是对象已删除时的文案 */
   timelineRecoverySubjectDeleted: string;
   timelineSeverityRaisedTo: string;
+  /** severity_capped：按原因码（old_version_serving / replicas_available）；{risk} 按风险本来该到的档、{ceiling} 封在哪一档、{available} / {desired} 副本数 */
+  timelineSeverityCapped: Record<Schemas["SeverityCap"]["reason"], string>;
   timelineSeverity: string;
   timelineRisk: string;
   timelineAnomalyMerged: string;
@@ -167,6 +207,10 @@ export interface IncidentGroupingTranslations {
   rootLabel: string;
   via: string;
   rootLinkHint: string;
+  /** 组员页顶上那一行（说法码由后端定）：{root} */
+  rootNote: Record<"under" | "root_recovered" | "was_under", string>;
+  /** 那一行右边的按钮 */
+  rootNoteView: string;
   /** 归入时刻：{time} */
   linkedAt: string;
 
@@ -176,12 +220,38 @@ export interface IncidentGroupingTranslations {
   impactHint: string;
   impactOpenHint: string;
 
+  // 详情：被连带、自己没开事件的对象（码由后端给）
+  /** {count} */
+  affectedTitle: string;
+  affectedHint: string;
+  /** impactsStatus = no_data */
+  affectedNoData: string;
+  /** 有几类证据没取到过：{sources} */
+  affectedUnchecked: string;
+  affectedKind: Record<"service" | "ingress" | "external", string>;
+  affectedSource: Record<"caller_edge" | "ingress_slo" | "probe", string>;
+  /** 失败次数：{count} */
+  affectedFailed: Record<"caller_edge" | "ingress_slo" | "probe", string>;
+  /** {pct} */
+  affectedPeak: string;
+  /** 被连带对象到了上限：{n} */
+  affectedLimit: string;
+  /** {first} {last} */
+  affectedSeen: string;
+  /** 带环境的服务的名字：{name}、{env}（名字与环境由后端分开给） */
+  nameWithEnv: string;
+
   // 依赖路径
   /** 边类型的文案；起点（空串）没有边 */
-  edge: Record<"calls" | "selects" | "runs_on" | "routes_to", string>;
+  edge: Record<"calls" | "selects" | "runs_on" | "routes_to" | "logs_from" | "serves", string>;
   /** 折叠起来的中间实体：{count} */
   pathGap: string;
   pathExpand: string;
   pathCollapse: string;
   pathEmpty: string;
+
+  // 归到源头下的事件：时间线「调查与复盘见源头」后面、复盘卡片里指向源头的链接
+  viewRoot: string;
+  /** 复盘卡片：这一起只在源头那一起自动起草复盘 */
+  postmortemAtRoot: string;
 }

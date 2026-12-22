@@ -9,6 +9,8 @@ import type { LogHistogramResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
 import { StackedBars } from "@/ui/charts/StackedBars";
 import { grouped } from "@/ui/format/number";
+import { fill } from "@/ui/format/template";
+import { rowTime } from "@/ui/format/time";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
 export function LogHistogram({
@@ -29,6 +31,7 @@ export function LogHistogram({
   const { t } = useI18n();
   const s = t.ui.logs;
   const total = query.data?.total;
+  const until = query.data?.window?.to;
   const layers = [
     { key: "error", label: s.levels.error, color: "var(--crit)" },
     { key: "warn", label: s.levels.warn, color: "var(--warn)" },
@@ -40,7 +43,7 @@ export function LogHistogram({
       <div className="cc-hd">
         <div>
           <b>{title ?? s.chart.title}</b>
-          <span>{sub ?? s.chart.sub}</span>
+          <span>{sub ?? (until ? fill(s.chart.subUntil, { to: rowTime(until, false) }) : s.chart.sub)}</span>
         </div>
         <div className="row">
           <div className="legend">

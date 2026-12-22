@@ -17,6 +17,15 @@ export const infraZh = {
     config: "配置",
     events: "K8s 事件",
   },
+  // 页签合计旁的「数不全」：这个页签里有不是这一轮采到的类（哪几类由后端给）
+  tabGaps: {
+    mark: "数不全",
+    title: "数不全：{kinds}",
+    missing: "{kind} 这一轮没采到，按 0 算",
+    reused: "{kind} 用的是 {time} 采到的数",
+    reusedUnknown: "{kind} 用的是之前采到的数",
+    separator: "；",
+  },
   stats: {
     cpu: "CPU",
     cpuNote: "共 {cores} 核，已申请 {pct}%",
@@ -90,6 +99,8 @@ export const infraZh = {
       tempPeak: "每格的最高",
       tempAvgPeak: "线是每格的平均，细线是每格里的最高（短时冲高看它）",
       empty: "这段时间没有读数。",
+      // 引擎的基线还在学（点数与门槛由后端给），接在图的说明后面
+      learning: "还在学平时的样子（{n} / {of} 个点）",
     },
     pods: {
       title: "这个节点上的 Pod",

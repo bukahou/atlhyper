@@ -88,6 +88,8 @@ type Caller struct {
 	// nil = 原样（MCP：客户端自己按 UTC 读）
 	TimeZone *time.Location
 	Origin   Origin
+	// Run 这一次调查里各次调用共用的东西（读代码的调用上限等）：深度分析、复盘起草每次一份，对话每轮提问一份；nil = 各次调用各算各的
+	Run *toolkit.Run
 }
 
 // lists 允许名单里有没有这个工具（没有名单 = 都有）
@@ -105,7 +107,9 @@ type Call struct {
 
 // Result 一次成功调用的结果
 type Result struct {
-	ForModel  string          // 交给模型 / 客户端的文本（带图的结果只有给模型的那一句）；超过 ResultLimit 已截断
+	ForModel string // 交给模型 / 客户端的文本（带图的结果只有给模型的那一句）；超过 ResultLimit 已截断
+	// Record 调查步骤只存这一句（工具用 toolkit.WithRecord 给的，如读代码时的仓库、提交、路径、行段）；空 = 照 ForModel 存
+	Record    string
 	Truncated bool            // 超过 ResultLimit 被截断
 	Figure    json.RawMessage // 给人看的图（只对话用；不交给模型）
 	Refs      []toolkit.Ref   // 这次调用查过的对象（回答旁「引用的数据」）

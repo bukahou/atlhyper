@@ -16,12 +16,13 @@
 //	GitHubQuery           github.go
 //	UserQuery             user.go
 //	ClusterRegistryQuery  cluster_registry.go
-//	NotifyQuery           notify.go
+//	NotifyQuery           notify.go、maintenance_window.go
 //	ServiceAccountQuery   service_account_token.go
 //	AboutQuery            about.go
 //	ChangeQuery           changes.go
 //	ServicesQuery         services.go
 //	SearchQuery           search.go
+//	ConformanceQuery      conformance.go
 package query
 
 import (
@@ -56,6 +57,7 @@ type QueryService struct {
 	*ChangeQuery
 	*ServicesQuery
 	*SearchQuery
+	*ConformanceQuery
 }
 
 // ==================== 功能域小服务 ====================
@@ -73,11 +75,20 @@ func NewK8sQuery(store datahub.Store) *K8sQuery {
 // OTelQuery OTel 快照 / 时间线与据此算出的指标视图：硬件健康、节点对比、信号新鲜度（满足 service.QueryOTel）
 type OTelQuery struct {
 	store datahub.Store
+	// baselines 引擎的基线（节点详情的学习进度）；nil = 不给
+	baselines baselineReader
+	// logGaps 各集群日志平时最长的空档（日志新鲜度判断流用）；nil = 没学过，不判断流
+	logGaps LogGapReader
 }
 
-// NewOTelQuery 创建 OTelQuery
-func NewOTelQuery(store datahub.Store) *OTelQuery {
-	return &OTelQuery{store: store}
+// baselineReader 读引擎里一个实体的基线（aiops.Engine 的一部分）
+type baselineReader interface {
+	GetBaseline(clusterID, entityKey string) *aiops.EntityBaseline
+}
+
+// NewOTelQuery 创建 OTelQuery；baselines 可为 nil（节点详情不给学习进度）
+func NewOTelQuery(store datahub.Store, baselines baselineReader) *OTelQuery {
+	return &OTelQuery{store: store, baselines: baselines}
 }
 
 // SLOQuery SLO 服务网格与路由映射查询（满足 service.QuerySLO）
@@ -182,12 +193,11 @@ func NewAdminQuery(eventRepo database.ClusterEventRepository, auditRepo database
 type GitHubQuery struct {
 	githubInstallRepo database.GitHubInstallationRepository
 	repoConfigRepo    database.RepoConfigRepository
-	repoServiceRepo   database.RepoServiceRepository
 }
 
 // NewGitHubQuery 创建 GitHubQuery
 func NewGitHubQuery(repos GitHubRepos) *GitHubQuery {
-	return &GitHubQuery{githubInstallRepo: repos.GitHubInstall, repoConfigRepo: repos.RepoConfig, repoServiceRepo: repos.RepoServices}
+	return &GitHubQuery{githubInstallRepo: repos.GitHubInstall, repoConfigRepo: repos.RepoConfig}
 }
 
 // UserQuery 用户与外部身份查询（满足 service.QueryUser）
@@ -206,14 +216,15 @@ type ClusterRegistryQuery struct {
 	store             datahub.Store
 	clusterRepo       ClusterRegistryReader
 	clusterAuthStatus ClusterAuthStatus
+	clusterProtocol   ClusterProtocolStatus
 }
 
 // NewClusterRegistryQuery 创建 ClusterRegistryQuery
-func NewClusterRegistryQuery(store datahub.Store, clusterRepo ClusterRegistryReader, clusterAuthStatus ClusterAuthStatus) *ClusterRegistryQuery {
-	return &ClusterRegistryQuery{store: store, clusterRepo: clusterRepo, clusterAuthStatus: clusterAuthStatus}
+func NewClusterRegistryQuery(store datahub.Store, clusterRepo ClusterRegistryReader, clusterAuthStatus ClusterAuthStatus, clusterProtocol ClusterProtocolStatus) *ClusterRegistryQuery {
+	return &ClusterRegistryQuery{store: store, clusterRepo: clusterRepo, clusterAuthStatus: clusterAuthStatus, clusterProtocol: clusterProtocol}
 }
 
-// NotifyQuery 通知设置页查询：策略、发件设置、告警、送达记录、接收人、路由规则、静默（满足 service.QueryNotify）
+// NotifyQuery 通知设置页查询：策略、发件设置、告警、送达记录、接收人、路由规则、静默、维护时段（满足 service.QueryNotify）
 type NotifyQuery struct {
 	notify NotifyRepos
 	now    func() time.Time
@@ -257,7 +268,6 @@ type AdminRepos struct {
 type GitHubRepos struct {
 	GitHubInstall database.GitHubInstallationRepository
 	RepoConfig    database.RepoConfigRepository
-	RepoServices  database.RepoServiceRepository
 }
 
 // QueryServiceDeps QueryService 全部依赖
@@ -269,6 +279,7 @@ type QueryServiceDeps struct {
 	SLORepo      database.SLORepository          // 必需（Phase 2 新增）
 	AIOpsEngine  aiops.Engine                    // 可选，nil = AIOps 查询返回空
 	AIOpsAI      *enricher.Enricher              // 可选，nil = AI 增强禁用
+	LogGaps      LogGapReader                    // 可选，nil = 日志新鲜度不判断流
 	AdminRepos   AdminRepos                      // 必需（管理查询）
 	GitHubRepos  GitHubRepos                     // 必需（GitHub 集成）
 	UserRepo     database.UserRepository         // 必需（用户管理）
@@ -276,6 +287,7 @@ type QueryServiceDeps struct {
 
 	ClusterRepo       ClusterRegistryReader // 必需（集群管理页）
 	ClusterAuthStatus ClusterAuthStatus     // 可选，nil = 认证状态一律显示为未认证
+	ClusterProtocol   ClusterProtocolStatus // 可选，nil = 协议版本一律显示为不知道
 
 	NotifyRepos NotifyRepos // 必需（通知设置页）
 
@@ -309,7 +321,7 @@ type QueryServiceDeps struct {
 func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q := &QueryService{
 		K8sQuery:      NewK8sQuery(deps.Store),
-		OTelQuery:     NewOTelQuery(deps.Store),
+		OTelQuery:     NewOTelQuery(deps.Store, deps.AIOpsEngine),
 		SLOQuery:      NewSLOQuery(deps.SLORepo),
 		AIOpsQuery:    NewAIOpsQuery(deps.Store, deps.AIOpsEngine, deps.AIOpsAI, deps.AdminRepos.AIReport),
 		OverviewQuery: NewOverviewQuery(deps.Store, deps.Bus, deps.EventRepo, deps.AdminRepos.Command),
@@ -317,7 +329,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 			deps.AdminRepos.AIProvider, deps.AdminRepos.AIModel, deps.AdminRepos.AIBudget),
 		GitHubQuery:          NewGitHubQuery(deps.GitHubRepos),
 		UserQuery:            NewUserQuery(deps.UserRepo, deps.IdentityRepo),
-		ClusterRegistryQuery: NewClusterRegistryQuery(deps.Store, deps.ClusterRepo, deps.ClusterAuthStatus),
+		ClusterRegistryQuery: NewClusterRegistryQuery(deps.Store, deps.ClusterRepo, deps.ClusterAuthStatus, deps.ClusterProtocol),
 		NotifyQuery:          NewNotifyQuery(deps.NotifyRepos, nil),
 		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
 	}
@@ -335,6 +347,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
 	q.ServicesQuery.sloTargets = q.SLOQuery
 	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
+	q.ConformanceQuery = NewConformanceQuery(deps.Store)
 	if deps.ErrorGroups != nil {
 		q.SearchQuery.SetErrorSource(deps.ErrorGroups)
 	}
@@ -354,5 +367,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.startedAt = deps.About.StartedAt
 	q.AIOpsQuery.toolView = deps.AIToolView
 	q.AIOpsQuery.errorNames = deps.ErrorGroupNames
+	q.OTelQuery.logGaps = deps.LogGaps
 	return q
 }

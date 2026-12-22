@@ -4,14 +4,13 @@
 package tools
 
 import (
-	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/entrypath"
 	"context"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
-	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
@@ -78,13 +77,17 @@ type Deps struct {
 	Nodes     NodeMetricsReader   // 基础设施页：节点的 CPU、内存、磁盘、温度
 	Services  ServiceDetailReader // 服务详情页：P95、时间花在哪个下游、最慢的接口、对应的工作负载
 	Incidents IncidentReader      // 事件页：列表（阶段、处理人、按方案恢复）、详情、调查结论
-	Plans     PlanReader          // 事件里的方案：谁批准、改了什么、结果；为 nil 时事件详情不带方案
-	Probes    ProbeReader         // 探测页：外部探测的最近几次、按格的次数与失败数
+	// IncidentsOverview 事件页顶部的汇总（最近 7 天几起、每天几起、平均恢复时间）：与页面同一个算法；为 nil 时调用报没接上
+	IncidentsOverview IncidentsOverviewReader
+	Plans             PlanReader  // 事件里的方案：谁批准、改了什么、结果；为 nil 时事件详情不带方案
+	Probes            ProbeReader // 探测页：外部探测的最近几次、按格的次数与失败数
 
-	GitHub      github.Client // nil = 不注册 GitHub 工具
+	GitHub      codehost.CodeHost // nil = 不注册 GitHub 工具
 	GitHubScope *GitHubRepoScope
-	// RepoServices 仓库与服务的对应（设置 · GitHub 里登记的）；为 nil 时「按服务找仓库」回答没有登记
-	RepoServices RepoServiceLister
+	// CodeSources 服务的代码来源（设置 · 代码来源与服务详情同一份）；nil = 不注册 code_source
+	CodeSources CodeSourceReader
+	// CodeLocator 定位到代码（按服务读代码、定位一种错误）；nil 时这几种用法调用时说没接上
+	CodeLocator CodeLocator
 }
 
 // ConfigMapDetailReader 页面 ConfigMap 详情（service.Query 满足；GET /api/v2/configmaps/detail 调的同一个函数）。没有时返回 (nil, nil)
@@ -97,9 +100,10 @@ type SLORouteReader interface {
 	GetSLORouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*model.SLORouteMapping, error)
 }
 
-// RepoServiceLister 仓库与服务的全部对应（service.Query 满足）
-type RepoServiceLister interface {
-	ListRepoServices(ctx context.Context) ([]database.RepoService, error)
+// CodeSourceReader 一个集群的服务的代码来源（codelocate.Locator 满足）
+type CodeSourceReader interface {
+	// ServiceSources 一个服务的那几行（env 为 nil = 各环境都列）；没见过、没这个环境的错误与读代码同一套
+	ServiceSources(ctx context.Context, clusterID, namespace, name string, env *string) ([]model.ServiceCodeSource, error)
 }
 
 // SLOViewReader SLO 页的入口列表（service.Query 满足；页面 GET /api/v2/slo/domains/v2 调的同一个函数）
@@ -128,7 +132,7 @@ type NodeMetricsReader interface {
 
 // ServiceDetailReader 服务详情页（service.Query 满足）；win 为 nil = 快照覆盖的默认窗口
 type ServiceDetailReader interface {
-	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error)
+	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow, env *string) (*model.ServiceDetailView, error)
 }
 
 // IncidentReader 事件页的读接口（service.Query 满足：列表与详情带查询层补的条件名、处理人、复盘状态）

@@ -31,6 +31,11 @@ type snapshotState struct {
 	// hpasKnown 这一份的 HPA 可以当真（Agent 带了这一类且这一轮采到了）；hpas 工作负载实体键 → 管它的 HPA
 	hpasKnown bool
 	hpas      map[string]hpaState
+	// podsKnown 这一轮的 Pod 是采到的；pods 实体键 → 各容器的镜像（没采到时沿用上一份）
+	podsKnown bool
+	pods      map[string]podImageState
+	// podsUnseen 还没采到过 Pod（基线那份就没采到，之后一直沿用）：第一次采到的那份按库里的记录与模板比，不按空基线比
+	podsUnseen bool
 }
 
 // hpaState 管这个工作负载的 HPA：名字与上次调整副本数的时刻（从没调过为 nil）
@@ -81,6 +86,11 @@ func newSnapshotState(snap *cluster.ClusterSnapshot) snapshotState {
 		at:           snap.FetchedAt,
 		hpasKnown:    snap.HPAsCollected(),
 		hpas:         map[string]hpaState{},
+		podsKnown:    snap.CollectionOf(cluster.StaleKindPods, snap.FetchedAt).State == cluster.CollectionCollected,
+		pods:         map[string]podImageState{},
+	}
+	if st.podsKnown {
+		st.pods = newPodImageStates(snap)
 	}
 	for _, k := range snap.StaleKinds {
 		st.stale[k.Kind] = true

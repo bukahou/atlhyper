@@ -3,9 +3,11 @@
 package model
 
 import (
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"AtlHyper/model_v3/command"
 )
@@ -32,11 +34,13 @@ const (
 	PlanCodeResumed        = "resumed" // Master 重启后接着观察
 	// PlanCodeNotDelivered 指令到时限没被 Agent 取走、已撤回：什么都没改
 	PlanCodeNotDelivered = "not_delivered"
+	// PlanCodeNotIssued 指令没能下发（指令历史写不进、入队失败、集群不在线等）：什么都没改
+	PlanCodeNotIssued = "not_issued"
 	// PlanCodeResultUnknown 指令已被取走、结果没回来：照常观察
 	PlanCodeResultUnknown = "result_unknown"
 	// PlanCodeChangedElsewhere 观察期内对象被别处改过：不自动改回，要人看
 	PlanCodeChangedElsewhere = "changed_elsewhere"
-	// PlanCodeNoData 观察期满后一直读不到快照：没法判，不改回
+	// PlanCodeNoData 观察期满后一直没有能拿来判的新数据（快照读不到或太旧、要看的那类这一轮没采到、服务指标查不到）：没法判，不改回
 	PlanCodeNoData = "no_data"
 	// PlanCodeTargetMissing 对象不在了
 	PlanCodeTargetMissing = "target_missing"
@@ -46,10 +50,28 @@ const (
 	PlanCodeNotApprovedInTime = "not_approved_in_time"
 	// PlanCodeSuperseded 同一事件有了新的调查结论：更早报告里还待批准的方案作废
 	PlanCodeSuperseded = "superseded"
-	// PlanCodeRolloutDone 滚动完成，从这一刻起盯（有服务指标条件时；状态仍是观察中）
+	// PlanCodeRolloutDone 滚动完成（状态仍是观察中）；有服务指标条件时从这一刻起盯
 	PlanCodeRolloutDone = "rollout_done"
 	// PlanCodeTooFewRequests 判定窗口里请求太少，没法判延迟 / 错误率：不改回
 	PlanCodeTooFewRequests = "too_few_requests"
+	// PlanCodePodsRebuilt 滚动完成之后对象的 Pod 又被删掉重建过：读容器结束记录的条件（重启、内存超限）看不全，期满顺延后仍看不全，不改回
+	PlanCodePodsRebuilt = "pods_rebuilt"
+	// PlanCodeRestartUnconfirmed 重启的观察期满、服务指标达标，但重启有没有执行没法确认（没有执行回执，也没看到下发之后新起的 Pod）：
+	// 不把效果记在这次重启上，状态记失败
+	PlanCodeRestartUnconfirmed = "restart_unconfirmed"
+	// PlanCodeResumeUnverified 主控重启后接手（执行或改回去）：上一条指令有没有执行查不清（指令历史查不到或结果不明，宽限期内也没等到；
+	// 改版前进的改回去中没记指令号），对象也还不是那条指令要设的值：没有重发，记失败等人看
+	PlanCodeResumeUnverified = "resume_unverified"
+	// PlanCodeResumeManaged 主控重启后接手：对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，重发会被改回：没有重发，记失败等人看
+	PlanCodeResumeManaged = "resume_managed"
+	// PlanCodeRollbackManaged 观察期满没达标、要改回去时，对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走：没有改回，记失败等人看
+	PlanCodeRollbackManaged = "rollback_managed"
+	// PlanCodeTargetReplaced 方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认）：
+	// 现在的不是方案当初看的那一个，不下发、不改回，记失败等人看
+	PlanCodeTargetReplaced = "target_replaced"
+	// PlanCodeTargetChanged Agent 写之前核对出对象的设定在下发之后被改过（generation 不是下发时快照里的）：没有执行，
+	// 记失败等人看（改回去时同样不改回）
+	PlanCodeTargetChanged = "target_changed"
 	// PlanCodeProfileCaptured 抓剖析：抓到了
 	PlanCodeProfileCaptured = "profile_captured"
 	// PlanCodeProfileUnreached 抓剖析：连不上剖析端口或超时
@@ -155,6 +177,10 @@ var (
 	ErrPlanHPAManaged = errors.New("对象归 HPA 管，调的副本数会被 HPA 改回，请去改 HPA 的最少 / 最多副本数")
 	// ErrPlanTargetMissing 批准时集群最新快照里找不到改动的对象或容器：不执行，方案留在待批准
 	ErrPlanTargetMissing = errors.New("集群最新快照里找不到改动的对象或容器，没有执行")
+	// ErrPlanTargetReplaced 批准时改的对象已被删掉、又建了同名的（不是方案当初看的那一个）：不执行，方案留在待批准
+	ErrPlanTargetReplaced = errors.New("改的对象已被删掉重建，现在的不是方案当初看的那一个，没有执行")
+	// ErrPlanResultPending 批准后指令没能下发（集群没有改动），记成失败时写不进库：方案暂时还是执行中，库恢复后补记成没下发
+	ErrPlanResultPending = errors.New("指令没能下发，集群没有改动；记成失败时暂时写不进库，恢复后补记")
 )
 
 // PlanTarget 改哪个对象
@@ -173,11 +199,29 @@ type PlanChange struct {
 	Image     string            `json:"image,omitempty" jsonschema:"update_image 必填：新镜像"`
 	Requests  map[string]string `json:"requests,omitempty" jsonschema:"set_resources：改成的 requests（只写要改的项，键是 cpu / memory，值是 K8s 数量写法如 512Mi）"`
 	Limits    map[string]string `json:"limits,omitempty" jsonschema:"set_resources：改成的 limits（只写要改的项，cpu / memory）"`
-	// 以下四项只有 capture_profile 用（交报告工具不提供，见 enricher）：服务的链路名、抓哪个 Pod（空 = 批准时再选）、剖析种类与秒数
+	// 以下几项只有 capture_profile 用（CaptureProfileFields，交报告工具不提供，见 enricher）：服务的链路名、抓哪个 Pod（空 = 批准时再选）、
+	// 剖析种类与秒数、服务的命名空间与环境。capture_profile 的 Target 是服务背后的 K8s 工作负载（命名空间是 K8s 落点）；
+	// 不带 serviceNamespace 的是加这一项之前建的方案，那时 Target.Namespace 记的是服务的命名空间（ProfileService 照此读）
 	Service     string `json:"service,omitempty"`
 	Pod         string `json:"pod,omitempty"`
 	ProfileKind string `json:"profileKind,omitempty"`
 	Seconds     int    `json:"seconds,omitempty"`
+	// ServiceNamespace 服务的命名空间（链路里的，可能与 K8s 落点不同；空串 = 服务没报命名空间）
+	ServiceNamespace *string `json:"serviceNamespace,omitempty"`
+	// Environment 服务的环境（空串 = 没报环境）；不带 = 不分环境（以前建的方案都是这样）
+	Environment *string `json:"environment,omitempty"`
+}
+
+// CaptureProfileFields 只有 capture_profile 用的几项（JSON 名）：别的改动不许带，交报告工具不给模型
+var CaptureProfileFields = []string{"service", "pod", "profileKind", "seconds", "serviceNamespace", "environment"}
+
+// ProfileService capture_profile 抓的是哪个服务：服务的命名空间与环境（nil = 不分环境）。
+// 加 serviceNamespace 之前建的方案按 Target.Namespace（那时记的就是服务的命名空间）
+func (c PlanChange) ProfileService() (namespace string, env *string) {
+	if c.ServiceNamespace != nil {
+		return *c.ServiceNamespace, c.Environment
+	}
+	return c.Target.Namespace, c.Environment
 }
 
 // Validate 按 kind 校验，返回第一处问题（各处见 Problems）；参数校验与 Agent 执行前用的是同一套（model_v3/command）
@@ -248,11 +292,22 @@ func (c PlanChange) Reversible() bool {
 // IsReadOnly 只读的改动（抓剖析）：不查 Argo、不记原值、不观察
 func (c PlanChange) IsReadOnly() bool { return c.Kind == ChangeCaptureProfile }
 
+// ChangesTarget 做成了就动过对象的改动：认得的种类里去掉只读的；认不出种类的不算
+func (c PlanChange) ChangesTarget() bool {
+	return slices.Contains(PlanChangeKinds, c.Kind) && !c.IsReadOnly()
+}
+
 // EntityKey 改动对象的实体键（与 AIOps 同一写法：namespace/类型小写/名字）。
 // 抓剖析用服务的实体键：它不改对象，不该与改同一工作负载的方案互斥（同一对象同时只能一个方案在执行 / 观察）
 func (c PlanChange) EntityKey() string {
 	if c.Kind == ChangeCaptureProfile {
-		return c.Target.Namespace + "/service/" + c.Service
+		// 服务实体键（与事件里这个服务同一个键；带环境时环境进名字段）。以前建的方案（没有服务命名空间与环境）与以前逐字相同
+		ns, env := c.ProfileService()
+		e := ""
+		if env != nil {
+			e = *env
+		}
+		return aiops.ServiceKey(ns, c.Service, e)
 	}
 	return c.Target.Namespace + "/" + lowerKind(c.Target.Kind) + "/" + c.Target.Name
 }
@@ -340,6 +395,15 @@ type PlanStep struct {
 	Code string `json:"code"`
 }
 
+// NotIssued 方案的最后一步是「指令没能下发」（失败、代码 PlanCodeNotIssued）：集群没有改动，指令历史里也没有这条指令
+func (p *ActionPlan) NotIssued() bool {
+	if p == nil || len(p.Steps) == 0 {
+		return false
+	}
+	last := p.Steps[len(p.Steps)-1]
+	return last.Status == PlanFailed && last.Code == PlanCodeNotIssued
+}
+
 // ActionPlan 一个方案
 type ActionPlan struct {
 	ID         string     `json:"id"`
@@ -383,7 +447,26 @@ type ActionPlan struct {
 	Result *PlanProfileResult `json:"result"`
 	// ChangeGone 达标、改动保留之后，对象现在的值已经不是方案改成的了（常见是被同步回 git 里的值）；快照里看不到对象时为 false
 	ChangeGone bool `json:"changeGone"`
+	// Gaps 待批准的方案按现在的数据缺哪几项（自动执行要都齐；人批准照常放行）；不是待批准时为空数组
+	Gaps []PlanNeedGap `json:"gaps"`
+	// ApprovalGaps 批准那一刻缺的几项（空数组 = 都齐）；还没批准、或批准时还没记这一项（改版前）为 null
+	ApprovalGaps []PlanNeedGap `json:"approvalGaps"`
+	// ConfirmedBy 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的：PlanConfirmedBy*；
+	// 还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
+	ConfirmedBy string `json:"confirmedBy"`
+	// TargetUID / TargetCreatedAt 改的是哪一个对象（建方案时按快照记、批准时重记；不对外）：UID 旧版 Agent 不带时为空串，
+	// 创建时间读不到为零；改版前的方案都没记
+	TargetUID       string    `json:"-"`
+	TargetCreatedAt time.Time `json:"-"`
 }
+
+// 改动生效靠什么确认的（判断都先比对象现值是不是方案设的值；这里只记有没有执行回执）
+const (
+	// PlanConfirmedByReceipt Agent 回报执行成功（当场，或之后写进指令历史）
+	PlanConfirmedByReceipt = "receipt"
+	// PlanConfirmedByCurrentValue 没有执行回执（结果没回来、重启后接手时查不清），只凭对象现值是方案设的值：可能是别处改成了同样的值
+	PlanConfirmedByCurrentValue = "current_value"
+)
 
 // PlanProfileResult 抓剖析的方案的结果（按剖析的 requested_by = plan:<方案编号> 现查）
 type PlanProfileResult struct {
@@ -391,6 +474,11 @@ type PlanProfileResult struct {
 	CapturedAt string `json:"capturedAt"`
 	Kind       string `json:"kind"`
 	Pod        string `json:"pod"`
+	// Namespace / Service / Environment 抓的是哪个服务（剖析记下的服务身份；页面「看剖析」按它去服务详情）；过期时为空，
+	// 环境不知道（加环境之前抓的）时不给
+	Namespace   string  `json:"namespace"`
+	Service     string  `json:"service"`
+	Environment *string `json:"environment,omitempty"`
 	// Note 那一句结论（含函数名，属内容级）：看的人没有 profiles.read 时为 null 且 Locked
 	Note   *ProfileNote `json:"note"`
 	Locked bool         `json:"locked"`

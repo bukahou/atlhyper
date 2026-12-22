@@ -19,7 +19,11 @@ type rejectingAIService struct {
 }
 
 func (s *rejectingAIService) Analyze(context.Context, *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
-	return &ai.AnalyzeResult{ProviderName: "p", Model: "m", ToolCalls: 13, ReportRejections: s.rejections, LastReportIssues: s.issues}, nil
+	end := ai.EndNoReport
+	if s.rejections > 0 {
+		end = ai.EndReportRejected
+	}
+	return &ai.AnalyzeResult{End: end, ProviderName: "p", Model: "m", ToolCalls: 13, ReportRejections: s.rejections, LastReportIssues: s.issues}, nil
 }
 
 // 交了报告但都被退回：失败的错误码是 ai_report_rejected；状态里记退回了几次、最后一次哪几栏不合格（去重、按出现的先后）

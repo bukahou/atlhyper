@@ -13,8 +13,10 @@ export async function getServiceRuntime(
   namespace: string,
   service: string,
   window: { from?: string; to?: string },
+  env?: string,
   signal?: AbortSignal,
 ): Promise<ServiceRuntime> {
   const path = `/api/v2/observe/runtime/${encodeURIComponent(namespace)}/${encodeURIComponent(service)}`;
-  return (await get<ServiceRuntime>(path, { cluster_id: clusterId, ...window }, signal)).data;
+  // env：与服务详情同一个环境（空串 = 未标环境）；不给 = 全部环境
+  return (await get<ServiceRuntime>(path, { cluster_id: clusterId, ...window, ...(env !== undefined ? { env } : {}) }, signal)).data;
 }

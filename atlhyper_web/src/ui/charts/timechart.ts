@@ -23,6 +23,13 @@ export interface TimeChartGeometry {
   xAt: (t: number) => number | null;
   /** 平时的范围（带）的上下沿纵坐标；没给时为 null */
   band: { top: number; bottom: number } | null;
+  /** 参考线与平时范围的说明写在哪（文字基线的纵坐标），互不重叠；没画的为 null */
+  labels: LineLabels;
+}
+
+export interface LineLabels {
+  refLabelY: number | null;
+  bandLabelY: number | null;
 }
 
 /** 平时的范围（后端算好的上下沿，与曲线同一单位） */
@@ -41,14 +48,45 @@ export function niceMax(v: number): number {
   return 10 * p;
 }
 
-export function timeChartGeometry(points: TimePoint[], width: number, height: number, yMax?: number, refValue?: number, extra: TimePoint[][] = [], band?: UsualBand): TimeChartGeometry | null {
+/** 二进制单位（KiB / MiB / GiB）的轴：往上取到 2 的幂，上限与中间那一格按 1024 进位都是整数（512 MiB、1 GiB） */
+export function niceMaxBinary(v: number): number {
+  if (!(v > 0)) return 1;
+  let top = 1;
+  while (top < v) top *= 2;
+  return top;
+}
+
+/** 纵轴怎么取整：decimal = 1 / 2 / 2.5 / 5 × 10^n；binary = 2 的幂（按 1024 进位显示的字节数） */
+export type AxisScale = "decimal" | "binary";
+
+/** 两行说明的基线至少隔这么多（11px 的字加一点空） */
+export const LABEL_GAP = 14;
+
+/**
+ * 参考线（目标、上限）与平时范围的说明写在哪：各自写在自己的线上面，写不下（太靠上）就写到线下面。
+ * 两条线挨着时挪开平时范围的那一行，依次试带的上沿之上、带里、带的下沿之下、参考线说明的下一行与上一行，优先不压在参考线上。
+ */
+export function placeLineLabels(plot: { top: number; bottom: number }, refY: number | null, band: { top: number; bottom: number } | null): LineLabels {
+  const min = plot.top + 8;
+  const max = plot.bottom;
+  const above = (y: number) => (y - 4 >= min ? y - 4 : y + 13);
+  const refLabelY = refY === null ? null : above(refY);
+  if (!band) return { refLabelY, bandLabelY: null };
+  if (refY === null || refLabelY === null) return { refLabelY, bandLabelY: above(band.top) };
+  const fits = [band.top - 4, band.top + 13, band.bottom + 13, refLabelY + LABEL_GAP, refLabelY - LABEL_GAP].filter((y) => y >= min && y <= max && Math.abs(y - refLabelY) >= LABEL_GAP);
+  const clear = fits.find((y) => refY <= y - 10 || refY >= y + 3);
+  return { refLabelY, bandLabelY: clear ?? fits[0] ?? refLabelY + LABEL_GAP };
+}
+
+export function timeChartGeometry(points: TimePoint[], width: number, height: number, yMax?: number, refValue?: number, extra: TimePoint[][] = [], band?: UsualBand, scale: AxisScale = "decimal"): TimeChartGeometry | null {
   const pts = points.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t));
   if (pts.length < 2 || width <= CHART_PAD.left + CHART_PAD.right) return null;
   const plot = { left: CHART_PAD.left, right: width - CHART_PAD.right, top: CHART_PAD.top, bottom: height - CHART_PAD.bottom };
   const t0 = pts[0].t;
   const t1 = pts[pts.length - 1].t;
   const extraPts = extra.map((line) => line.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t)));
-  const top = yMax ?? niceMax(Math.max(...pts.map((p) => p.v), ...extraPts.flat().map((p) => p.v), refValue ?? 0, band?.high ?? 0));
+  const nice = scale === "binary" ? niceMaxBinary : niceMax;
+  const top = yMax ?? nice(Math.max(...pts.map((p) => p.v), ...extraPts.flat().map((p) => p.v), refValue ?? 0, band?.high ?? 0));
   const x = (t: number) => plot.left + (t1 === t0 ? 0 : ((t - t0) / (t1 - t0)) * (plot.right - plot.left));
   const y = (v: number) => plot.bottom - (Math.min(Math.max(v, 0), top) / top) * (plot.bottom - plot.top);
   const coords = pts.map((p) => ({ x: x(p.t), y: y(p.v) }));
@@ -64,7 +102,7 @@ export function timeChartGeometry(points: TimePoint[], width: number, height: nu
   const bandY = band ? { top: y(band.high), bottom: y(band.low) } : null;
   // 竖标记（发布）：时间轴以外的不画
   const xAt = (t: number) => (t < t0 || t > t1 ? null : x(t));
-  return { line, area, yTicks, xTicks, coords, plot, refY, extraLines, band: bandY, xAt };
+  return { line, area, yTicks, xTicks, coords, plot, refY, extraLines, band: bandY, labels: placeLineLabels(plot, refY, bandY), xAt };
 }
 
 /** 离 x 最近的点的下标 */

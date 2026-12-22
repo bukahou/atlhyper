@@ -16,10 +16,28 @@ const (
 	CodeUpstreamTimeout     ViewErrorCode = "upstream_timeout"
 	CodeUpstreamUnavailable ViewErrorCode = "upstream_unavailable"
 	CodeForbiddenField      ViewErrorCode = "forbidden_field"
+	// CodeCodeNotReadable 这个服务的代码读不了（不知道仓库、仓库读不了、没连 GitHub）
+	CodeCodeNotReadable ViewErrorCode = "code_not_readable"
+	// CodeRevisionUnknown 不知道这个服务线上跑的是哪个提交，或给的提交不是它跑过的
+	CodeRevisionUnknown ViewErrorCode = "revision_unknown"
+	// CodeEnvironmentRequired 这个服务在几个环境里跑的代码不一样，没说要看哪一个
+	CodeEnvironmentRequired ViewErrorCode = "environment_required"
+	// CodeEnvironmentUnknown 见过这个服务，但没在给的这个环境里见过
+	CodeEnvironmentUnknown ViewErrorCode = "environment_unknown"
+	// CodeFileTooLarge 有这个文件，但太大没有读
+	CodeFileTooLarge ViewErrorCode = "file_too_large"
+	// CodeCodeHostLimited GitHub 限流中，或这一次调 GitHub 的次数用完了
+	CodeCodeHostLimited ViewErrorCode = "code_host_limited"
+	// CodeHistoryUnavailable 会改集群的操作写不进指令历史：为了留痕没有下发，集群没有改动
+	CodeHistoryUnavailable ViewErrorCode = "history_unavailable"
 	// CodePlanState 方案当前的状态不允许这样做（如已经批准过）
 	CodePlanState ViewErrorCode = "plan_state"
+	// CodeOwnerChanged 认领 / 转交 / 放手时，提交的人看到的处理人已经过时（期间有人认领、转交、接手或放手）：刷新后再操作
+	CodeOwnerChanged ViewErrorCode = "owner_changed"
 	// CodePlanExpired 方案已作废：挂的事件已关闭，或不挂事件的方案过了批准期限
 	CodePlanExpired ViewErrorCode = "plan_expired"
+	// CodePlanSuperseded 批准时方案来源的调查已被更新的调查取代：方案已作废，没有执行
+	CodePlanSuperseded ViewErrorCode = "plan_superseded"
 	// CodeTargetBusy 同一个对象上已经有方案在执行或观察
 	CodeTargetBusy ViewErrorCode = "target_busy"
 	// CodeArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，改动要去 git 里改
@@ -28,6 +46,14 @@ const (
 	CodeHPAManaged ViewErrorCode = "hpa_managed"
 	// CodeTargetMissing 批准时集群最新快照里找不到改动的对象或容器：没有执行，方案留在待批准
 	CodeTargetMissing ViewErrorCode = "target_missing"
+	// CodeTargetReplaced 批准时改的对象已被删掉、又建了同名的（不是方案当初看的那一个）：没有执行，方案留在待批准
+	CodeTargetReplaced ViewErrorCode = "target_replaced"
+	// CodeSuggestionStale 按容量建议生成方案时，建议是按旧的情况算的（缓存已失效，或对象的原值、Pod 数已变）：没有生成，等下一次计算
+	CodeSuggestionStale ViewErrorCode = "suggestion_stale"
+	// CodeLowerUnproven 按容量建议生成方案时，调低申请只有估算（证明不了实际用量中间一直有读数）：没有生成
+	CodeLowerUnproven ViewErrorCode = "lower_unproven"
+	// CodePlanResultPending 批准后指令没能下发（集群没有改动），记成失败时暂时写不进库：方案先显示执行中，恢复后补记成没下发
+	CodePlanResultPending ViewErrorCode = "plan_result_pending"
 	// CodePostmortemState 事件还没恢复，或复盘已确认
 	CodePostmortemState ViewErrorCode = "postmortem_state"
 	// CodeDrafting 这起事件的复盘正在起草
@@ -36,9 +62,14 @@ const (
 	CodeInternal ViewErrorCode = "internal"
 	// CodeNoSnapshot 集群还没上报快照（Agent 刚接入或一直没连上）
 	CodeNoSnapshot ViewErrorCode = "no_snapshot"
+	// CodeNotCollected 对象不在快照里，而这一类这一轮没采到（沿用的上一轮里也没有，或已留空）：不能说对象不在了
+	CodeNotCollected ViewErrorCode = "not_collected"
 	// CodeBadCredentials 账号或密码不对；CodeAccountLocked 连续输错已锁定（见登录接口）
 	CodeBadCredentials ViewErrorCode = "bad_credentials"
 	CodeAccountLocked  ViewErrorCode = "account_locked"
+	// CodeRateLimited 同一件事刚做过、还没到下一次（如接入体检的立刻重查，同一服务 1 分钟一次），
+	// 或请求太多（同一调用者调会发 Agent 指令的接口太频繁、集群排着的查询满了）；响应头 Retry-After 给秒数
+	CodeRateLimited ViewErrorCode = "rate_limited"
 	// CodeAnalysisNotConfigured 深度分析还没有分配模型（改档位要先分配）
 	CodeAnalysisNotConfigured ViewErrorCode = "analysis_not_configured"
 	// CodeLoginRequired 没登录；CodeSessionExpired 登录已失效（过期、退出、作废、停用）：认证中间件与刷新接口用，取值定义在中间件

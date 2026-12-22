@@ -2,6 +2,7 @@ package testtools
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -85,5 +86,89 @@ func TestListJSONRoundTrip(t *testing.T) {
 	}
 	if b, _ := json.Marshal(List{}); string(b) != "{}" {
 		t.Fatalf("空名单不带字段：%s", b)
+	}
+}
+
+func TestParseAnnotationPrefixes(t *testing.T) {
+	var p AnnotationPrefixes
+	if err := p.UnmarshalText([]byte(" testing.example.com/ , testing.example.com/example-injector-,example-injector-,testing.example.com/")); err != nil {
+		t.Fatal(err)
+	}
+	if len(p) != 3 || p[0] != "testing.example.com/" || p[1] != "testing.example.com/example-injector-" || p[2] != "example-injector-" {
+		t.Fatalf("去空白、去重：%v", p)
+	}
+	var empty AnnotationPrefixes
+	if err := empty.UnmarshalText([]byte("")); err != nil || len(empty) != 0 {
+		t.Fatalf("空串 = 空名单：%v %v", empty, err)
+	}
+	for _, bad := range []string{"a,,b", "testing.example.com/,", "Testing.example.com/", "has space/", "a/b/c", "/x", "testing.example.com/-x", "x y", "测试/"} {
+		var x AnnotationPrefixes
+		if err := x.UnmarshalText([]byte(bad)); err == nil {
+			t.Errorf("%q 格式不对，应报错", bad)
+		}
+	}
+}
+
+func TestHasAnnotation(t *testing.T) {
+	l := List{AnnotationPrefixes: AnnotationPrefixes{"testing.example.com/"}}
+	if l.IsEmpty() {
+		t.Fatal("只配了注解前缀的名单不是空的")
+	}
+	if !l.HasAnnotation("testing.example.com/exp-1-pod-failure-web-normal-image") {
+		t.Error("命中前缀的键应命中")
+	}
+	for _, key := range []string{"", "example.com/keep", "testing.example.com.other/x", "kubectl.kubernetes.io/restartedAt"} {
+		if l.HasAnnotation(key) {
+			t.Errorf("%q 不应命中", key)
+		}
+	}
+	if (List{}).HasAnnotation("testing.example.com/x") {
+		t.Error("空名单什么也不命中")
+	}
+}
+
+// 解码后的 JSON 里每个 annotations 对象去掉命中前缀的键（变空的 annotations 整个去掉）；其余字段不动
+func TestDropAnnotations(t *testing.T) {
+	l := List{AnnotationPrefixes: AnnotationPrefixes{"testing.example.com/"}}
+	var v any
+	raw := `{"metadata":{"name":"web","annotations":{"testing.example.com/a-normal-image":"img:1","example.com/keep":"k"}},
+		"spec":{"template":{"metadata":{"annotations":{"testing.example.com/b":"x"}}}},
+		"items":[{"annotations":{"testing.example.com/c":"y"}}],
+		"labels":{"testing.example.com/d":"z"}}`
+	if err := json.Unmarshal([]byte(raw), &v); err != nil {
+		t.Fatal(err)
+	}
+	if n := l.DropAnnotations(v); n != 3 {
+		t.Fatalf("应去掉 3 个：%d", n)
+	}
+	b, _ := json.Marshal(v)
+	got := string(b)
+	for _, gone := range []string{"a-normal-image", "testing.example.com/b", "testing.example.com/c", `"annotations":{}`} {
+		if strings.Contains(got, gone) {
+			t.Errorf("不应还有 %s：%s", gone, got)
+		}
+	}
+	for _, kept := range []string{`"example.com/keep":"k"`, `"testing.example.com/d":"z"`, `"name":"web"`} {
+		if !strings.Contains(got, kept) {
+			t.Errorf("应留下 %s：%s", kept, got)
+		}
+	}
+	// 阳性对照：名单为空时什么也不去
+	var w any
+	_ = json.Unmarshal([]byte(raw), &w)
+	if n := (List{}).DropAnnotations(w); n != 0 {
+		t.Fatalf("空名单不去：%d", n)
+	}
+}
+
+func TestListJSONRoundTripAnnotations(t *testing.T) {
+	l := List{AnnotationPrefixes: AnnotationPrefixes{"testing.example.com/"}}
+	b, _ := json.Marshal(l)
+	var back List
+	if err := json.Unmarshal(b, &back); err != nil || !back.HasAnnotation("testing.example.com/x") {
+		t.Fatalf("%s → %+v %v", b, back, err)
+	}
+	if err := json.Unmarshal([]byte(`{"annotationPrefixes":["Bad/"]}`), &back); err == nil {
+		t.Fatal("随指令带来的前缀同样校验")
 	}
 }

@@ -3,7 +3,6 @@ package session
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 )
 
 // fakeClock 可拨动的时钟（不真等）
@@ -29,11 +29,7 @@ func testConfig(c *fakeClock) Config {
 // newTestManager 真实的 SQLite（与生产同一种库）+ 可拨动的时钟；库里一个启用中的人 alice
 func newTestManager(t *testing.T) (*Manager, *database.DB, *fakeClock, *database.User) {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "master.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	u := &database.User{Username: "alice", PasswordHash: "placeholder-not-a-real-hash", Role: 1, Status: 1}
 	if err := db.User.Create(context.Background(), u); err != nil {

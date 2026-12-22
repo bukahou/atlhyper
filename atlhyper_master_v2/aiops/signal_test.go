@@ -63,19 +63,19 @@ func TestDescribePodDeletion(t *testing.T) {
 // 给人（与模型）读的说法：对象写成「类型 名字」，指标、关系、等级都不出代码名
 func TestDisplayNames(t *testing.T) {
 	cases := map[string]string{
-		DescribeEntity("_cluster/node/desk-zero"):         "节点 desk-zero",
-		DescribeEntity("atlhyper-dev/pod/plan-sandbox-1"): "Pod atlhyper-dev/plan-sandbox-1",
-		DescribeEntity("shop/service/checkout"):           "服务 shop/checkout",
-		DescribeEntity("shop/ingress/checkout"):           "入口 shop/checkout",
-		DescribeEntity("odd-key"):                         "odd-key",
-		DescribeEntity("batch/job/nightly"):               "Job batch/nightly",
-		DescribeEntity("batch/cronjob/nightly"):           "CronJob batch/nightly",
-		MetricLabel("container_anomaly"):                  "容器异常",
-		MetricLabel("apm_p99_latency"):                    "P99 延迟（毫秒）",
-		MetricLabel("brand_new"):                          "brand_new",
-		EdgeLabel("runs_on"):                              "运行在",
-		RiskLevelLabel("critical"):                        "严重",
-		DirectionLabel("upstream"):                        "上游",
+		DescribeEntity("_cluster/node/node-1"):        "节点 node-1",
+		DescribeEntity("shop-dev/pod/plan-sandbox-1"): "Pod shop-dev/plan-sandbox-1",
+		DescribeEntity("shop/service/checkout"):       "服务 shop/checkout",
+		DescribeEntity("shop/ingress/checkout"):       "入口 shop/checkout",
+		DescribeEntity("odd-key"):                     "odd-key",
+		DescribeEntity("batch/job/nightly"):           "Job batch/nightly",
+		DescribeEntity("batch/cronjob/nightly"):       "CronJob batch/nightly",
+		MetricLabel("container_anomaly"):              "容器异常",
+		MetricLabel("apm_p99_latency"):                "P99 延迟（毫秒）",
+		MetricLabel("brand_new"):                      "brand_new",
+		EdgeLabel("runs_on"):                          "运行在",
+		RiskLevelLabel("critical"):                    "严重",
+		DirectionLabel("upstream"):                    "上游",
 	}
 	for got, want := range cases {
 		if got != want {

@@ -34,21 +34,29 @@ func NewIncidentSource(submitter AlertSubmitter) *IncidentSource {
 //
 // 调用方持有状态机的锁，且可能在快照处理的主路径上：这里只把变化放进管道的有界队列就返回。
 // 「要不要产生告警」取决于通知策略（开关、反复阈值），读库与判断都推迟到管道的协程里做。
-// 队列满时这次变化被丢弃，由管道计数并限频记日志
+// 队列满时这次变化被丢弃、不会补发：管道计数并限频记日志，这里另记一条写明哪种变化、哪一起事件
 func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 	if transition.Kind == aiops.TransitionCreated {
 		return // 建事件永远不产生告警，不必占队列
 	}
+	if transition.Expected != nil {
+		return // 计划内的中断不通知（升级、恢复、关闭都不发）；转成正常故障的那次变化不带这个标记
+	}
 	// 成员切片可能被引擎复用：留一份自己的
 	transition.Members = append([]string(nil), transition.Members...)
-	s.submitter.SubmitDeferred(func(policy *database.NotifyPolicy) (alert.Alert, bool) {
+	queued := s.submitter.SubmitDeferred(func(policy *database.NotifyPolicy) (alert.Alert, bool) {
 		return IncidentAlert(transition, policy)
 	})
+	if !queued {
+		log.Warn("通知队列已满或管道已停止，这次事件变化没有入队，不会补发",
+			"kind", string(transition.Kind), "incident", transition.IncidentID, "cluster", transition.ClusterID, "subject", transition.SubjectKey)
+	}
 }
 
 // IncidentAlert 按当前策略把一次事件变化变成告警；第二个返回值为假表示这次变化不产生告警。
 //
 //	escalated（进入事件中）                         → 触发
+//	expected_overdue，且事件处于事件中              → 触发（计划内的中断转成正常故障；只到警告的与平时一样，升级时才通知）
 //	severity_raised，且事件处于事件中               → 升级
 //	recovery_started，事件升级过                    → 结束，发恢复通知
 //	recurred，事件升级过                            → 复发
@@ -63,8 +71,26 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 // 否则每抖一次都是「恢复 + 反复」两条。
 // 事件告警被策略关掉时不再产生新的告警，但「结束」照常放行 —— 否则已有的告警会永远停在持续中
 func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyPolicy) (alert.Alert, bool) {
+	if transition.Expected != nil {
+		return alert.Alert{}, false
+	}
 	peakRisk := riskPercent(transition.PeakRisk)
 	switch transition.Kind {
+	case aiops.TransitionExpectedOverdue:
+		if transition.ToState != aiops.StateIncident || transition.Overdue == nil {
+			return alert.Alert{}, false
+		}
+		summary := aiops.ExpectedOverdueText(*transition.Overdue)
+		switch {
+		case transition.Condition != nil:
+			summary += "：" + conditionCrossed(transition.Condition)
+		case transition.Detector != nil:
+			summary += "：" + detectorCrossed(transition.Detector)
+		case transition.Problem != nil:
+			summary += "：" + aiops.ProblemLabel(transition.Problem.Signal, transition.Problem.Reason)
+		}
+		return openingAlert(transition, policy, alert.KindFiring, summary)
+
 	case aiops.TransitionEscalated:
 		if c := transition.Condition; c != nil {
 			return openingAlert(transition, policy, alert.KindFiring, conditionCrossed(c))
@@ -153,7 +179,7 @@ func openingAlert(transition aiops.IncidentTransition, policy *database.NotifyPo
 // closingAlert 一条「结束」的告警
 func closingAlert(transition aiops.IncidentTransition, summary string, quiet bool) alert.Alert {
 	base := incidentAlertBase(transition)
-	endsAt := transition.At
+	endsAt := transition.AnomalyEndedAt() // 与事件时长同一个结束时刻：通知里的持续时间与事件页一致
 	base.Status, base.Kind, base.Summary, base.EndsAt, base.Quiet = alert.StatusResolved, alert.KindResolved, summary, &endsAt, quiet
 	return base
 }

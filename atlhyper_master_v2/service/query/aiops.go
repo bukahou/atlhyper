@@ -54,7 +54,7 @@ func (q *AIOpsQuery) GetAIOpsIncidentCounts(ctx context.Context, clusterID strin
 	if q.aiopsEngine == nil {
 		return out, nil
 	}
-	base := aiops.IncidentQueryOpts{ClusterID: clusterID, Grouped: grouped, Limit: 1}
+	base := aiops.IncidentQueryOpts{ClusterID: clusterID, Grouped: grouped, Limit: 1, Expected: aiops.ExpectedExclude}
 	for _, c := range []struct {
 		dst *int
 		set func(*aiops.IncidentQueryOpts)
@@ -64,6 +64,7 @@ func (q *AIOpsQuery) GetAIOpsIncidentCounts(ctx context.Context, clusterID strin
 		{&out.Resolved, func(o *aiops.IncidentQueryOpts) { o.Phase = aiops.PhaseResolved }},
 		{&out.Unowned, func(o *aiops.IncidentQueryOpts) { o.Unowned = true }},
 		{&out.PostmortemPending, func(o *aiops.IncidentQueryOpts) { o.PostmortemPending = true }},
+		{&out.Expected, func(o *aiops.IncidentQueryOpts) { o.Expected = aiops.ExpectedOnly }},
 	} {
 		opts := base
 		c.set(&opts)
@@ -146,7 +147,7 @@ func (q *AIOpsQuery) withPostmortems(ctx context.Context, list []*aiops.Incident
 		if st, ok := statuses[inc.ID]; ok {
 			inc.PostmortemStatus = st
 		} else {
-			inc.PostmortemStatus = model.PostmortemDefaultStatus(inc.Severity)
+			inc.PostmortemStatus = model.PostmortemDefaultStatus(inc.Severity, inc.IsExpected())
 		}
 	}
 	return nil
@@ -161,7 +162,7 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 	for i, inc := range list {
 		ids[i] = inc.ID
 	}
-	owners, err := q.owners.GetMany(ctx, ids)
+	ownerships, err := q.owners.Ownerships(ctx, ids)
 	if err != nil {
 		return fmt.Errorf("读事件的处理人: %w", err)
 	}
@@ -169,9 +170,22 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 	var recovered []*aiops.Incident // 没人认领就恢复了的：再看有没有达标的方案
 	for _, inc := range list {
 		active := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
-		if o, ok := owners[inc.ID]; ok {
-			inc.Owner = &aiops.IncidentOwner{UserID: o.UserID, Name: o.Name, ClaimedAt: o.ClaimedAt}
+		ownership := ownerships[inc.ID]
+		inc.OwnerVersion = ownership.Version
+		if o := ownership.Owner; o != nil {
+			inc.Owner = &aiops.IncidentOwner{UserID: o.UserID, Name: o.Name, ClaimedAt: o.ClaimedAt, Awaiting: o.Awaiting}
 			inc.OwnerStatus = aiops.OwnerClaimed
+			if o.Awaiting {
+				inc.OwnerStatus = aiops.OwnerAwaiting
+			}
+			continue
+		}
+		if !active && inc.Recovery().Lost {
+			inc.OwnerStatus = aiops.OwnerLostClosed
+			continue
+		}
+		if inc.IsExpected() { // 不通知，也就没有「通知发出去多久了」
+			inc.OwnerStatus = aiops.OwnerNotNeeded
 			continue
 		}
 		if !active {
@@ -183,7 +197,7 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 		if q.deliveries == nil {
 			continue
 		}
-		first, err := database.FirstDeliveredAt(ctx, q.deliveries, alert.IncidentFingerprint(inc.ID))
+		first, err := database.FirstDeliveredAt(ctx, q.deliveries, alert.IncidentFingerprint(inc.ID), alert.NeedsResponseKind)
 		if err != nil {
 			return fmt.Errorf("读事件的送达记录: %w", err)
 		}
@@ -195,7 +209,8 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 	return q.withPlanRecovery(ctx, recovered)
 }
 
-// withPlanRecovery 没人认领就恢复了的事件里，有达标的方案的改成「按方案恢复」，带上几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 自己执行的
+// withPlanRecovery 没人认领就恢复了的事件里，有达标的方案的改成「按方案恢复」，带上几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 自己执行的。
+// 只算动过对象的方案：抓剖析只读，做成了也不是它让事件恢复的；种类认不出的不算
 func (q *AIOpsQuery) withPlanRecovery(ctx context.Context, recovered []*aiops.Incident) error {
 	if q.plans == nil || len(recovered) == 0 {
 		return nil
@@ -211,6 +226,10 @@ func (q *AIOpsQuery) withPlanRecovery(ctx context.Context, recovered []*aiops.In
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].ApprovedAt.Before(rows[j].ApprovedAt) })
 	byIncident := map[string]*aiops.IncidentPlanRecovery{}
 	for _, r := range rows {
+		var change model.PlanChange
+		if json.Unmarshal([]byte(r.ChangeJSON), &change) != nil || !change.ChangesTarget() {
+			continue
+		}
 		rec := byIncident[r.IncidentID]
 		if rec == nil {
 			rec = &aiops.IncidentPlanRecovery{ApprovedBy: []string{}}
@@ -249,14 +268,20 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 			return nil, err
 		}
 	}
-	if detail != nil && q.store != nil {
-		// 快照读不到不影响详情本身：成员状态与影响数字留空
-		if snap, err := q.store.GetSnapshot(detail.ClusterID); err == nil {
-			enrichIncidentDetail(detail, snap)
+	if detail != nil {
+		// 快照读不到不影响详情本身：成员状态与影响数字留空；服务恢复先看进入恢复观察时记下的，没记下再按快照，都没有写未知
+		var snap *cluster.ClusterSnapshot
+		if q.store != nil {
+			if s, err := q.store.GetSnapshot(detail.ClusterID); err == nil && s != nil {
+				snap = s
+				enrichIncidentDetail(detail, snap)
+			}
 		}
+		detail.ActualRecovery = aiops.ActualRecoveryOf(detail, snap, q.aiopsEngine.IncidentRecordedRecovery(ctx, incidentID), time.Now())
 	}
 	if detail != nil {
 		detail.Verdict = aiops.VerdictOf(detail) // 成员数与影响数字补完之后再选模板
+		detail.RootNote = aiops.RootNoteOf(detail)
 		detail.Similar = q.similarIncidents(ctx, detail)
 	}
 	return detail, nil
@@ -284,19 +309,7 @@ func (q *AIOpsQuery) similarIncidents(ctx context.Context, detail *aiops.Inciden
 			}
 		}
 	}
-	sort.Slice(past, func(i, j int) bool { return past[i].StartedAt.After(past[j].StartedAt) })
-	out := &aiops.IncidentSimilar{WindowDays: similarWindowDays, Count: len(past), Recent: []aiops.IncidentSimilarItem{}}
-	var total int64
-	for i, inc := range past {
-		total += inc.DurationS
-		if i < similarRecent {
-			out.Recent = append(out.Recent, aiops.IncidentSimilarItem{ID: inc.ID, StartedAt: inc.StartedAt, DurationS: inc.DurationS, Severity: inc.Severity, State: string(inc.State)})
-		}
-	}
-	if len(past) > 0 {
-		out.AvgDurationS = total / int64(len(past))
-	}
-	return out
+	return similarOf(past, similarWindowDays)
 }
 
 // GetIncidentChain 一起事件的故障链：成员一环一行，配上各自的曲线（快照盖得住时间轴时用快照，否则按时间轴经 Agent 另取）与开始出问题的时刻。
@@ -322,10 +335,10 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 			continue
 		}
 		lane := &c.Lanes[i]
-		ev := chain.Evidence(lane, snap, c.Window)
+		ev := chain.EvidenceWithRecorded(lane, snap, c.Window, q.recordedK8sEvents(ctx, incidentID, lane))
 		q.moreEvidence(ctx, ev, c, lane, snap, clusterID, now, access)
 		if lane.Type == "service" {
-			ev.TraceFocus, ev.ErrorGroup = q.traceFocus(ctx, incidentID, lane)
+			q.traceEvidence(ctx, ev, incidentID, lane, snap, now)
 		}
 		if access.Allowed(model.EvidencePermInvestigation) {
 			inv, err := q.GetIncidentInvestigation(ctx, incidentID, nil) // 只用结论，不用步骤
@@ -345,23 +358,15 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 	return nil, model.ErrLaneNotFound
 }
 
-// traceFocus 服务一环的链路证据看什么：条件开的事件盯的是这个服务的一种错误时看那一种错误，其余看最慢的请求
-func (q *AIOpsQuery) traceFocus(ctx context.Context, incidentID string, lane *model.ChainLane) (focus, fingerprint string) {
-	if q.aiopsEngine == nil {
-		return model.TraceFocusLatency, ""
+// recordedK8sEvents Pod 一环要用的、事件进行期间记下的 K8s 事件（快照里已经没有时读它）；别的种类不读库
+func (q *AIOpsQuery) recordedK8sEvents(ctx context.Context, incidentID string, lane *model.ChainLane) []aiops.IncidentK8sEvent {
+	if lane.Type != "pod" || q.aiopsEngine == nil {
+		return nil
 	}
-	detail := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
-	if detail == nil {
-		return model.TraceFocusLatency, ""
+	if lane.Linked != nil && lane.Linked.IncidentID != "" { // 受影响 / 源头那一行：那一起记下的
+		incidentID = lane.Linked.IncidentID
 	}
-	t := q.GetIncidentConditionTarget(ctx, &detail.Incident)
-	if t == nil || t.Kind != model.ConditionTargetErrorGroup || t.ErrorGroup == nil {
-		return model.TraceFocusLatency, ""
-	}
-	if t.ErrorGroup.Namespace != lane.Entity.Namespace || t.ErrorGroup.Service != lane.Entity.Name {
-		return model.TraceFocusLatency, ""
-	}
-	return model.TraceFocusErrorGroup, t.ErrorGroup.Fingerprint
+	return q.aiopsEngine.IncidentK8sEvents(ctx, incidentID)
 }
 
 // incidentChain 组装故障链，连同用到的快照（读不到为 nil）与事件所在的集群。
@@ -383,6 +388,8 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	detail, signals = chain.CurrentRound(detail, signals)
 	// 链上各处（角色、时延、运行时与外部行、变更结论）用同一个源头
 	detail, disagree := chain.SourceDetail(detail, signals)
+	// 源头 / 受影响的那几起按各自根因信号开始变坏的时刻画（与本事件各环同一种时刻）
+	detail = chain.WithLinkedOnsets(ctx, detail, q.aiopsEngine.GetIncidentSignals)
 	var snap *cluster.ClusterSnapshot
 	if q.store != nil {
 		if s, err := q.store.GetSnapshot(detail.ClusterID); err == nil {
@@ -397,9 +404,10 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	if !full {
 		c := chain.Build(ctx, detail, signals, snap, nil, now)
 		chain.PreferHosts(c, snap, hosts)
-		chain.WithHistory(ctx, c, detail, q.history, now) // 依赖行按那一段的调用关系挑，取证据时要与整条链同一组（同一份缓存）
+		chain.WithHistory(ctx, c, detail, q.history, snap, now) // 依赖行按那一段的调用关系挑，取证据时要与整条链同一组（同一份缓存）
 		chain.WithExternal(ctx, c, detail, signals, probeSeries, now)
 		chain.WithRuntime(ctx, c, detail, signals, nil, now)
+		chain.WithLinked(ctx, c, detail, signals, nil, snap, now) // 只排行，不取曲线（取证据时要找得到这几行）
 		chain.MarkEmpty(c, detail)
 		c.RootDisagreement = disagree
 		return c, snap, detail.ClusterID, nil
@@ -407,11 +415,12 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	c := chain.Build(ctx, detail, signals, snap, q.podSeries, now)
 	c.RootDisagreement = disagree
 	chain.PreferHosts(c, snap, hosts)
-	if st := chain.WithHistory(ctx, c, detail, q.history, now); st.Asks > 0 {
+	if st := chain.WithHistory(ctx, c, detail, q.history, snap, now); st.Asks > 0 {
 		chainLog.Info("故障链按时间轴取历史曲线", "incident", detail.ID, "asks", st.Asks, "elapsed", st.Elapsed, "window", c.Window.From+"/"+c.Window.To)
 	}
 	chain.WithExternal(ctx, c, detail, signals, probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
 	chain.WithRuntime(ctx, c, detail, signals, q.runtime, now)
+	chain.WithLinked(ctx, c, detail, signals, q.history, snap, now)
 	chain.MarkEmpty(c, detail)
 	q.withChainChanges(ctx, c, detail, signals, snap, hosts)
 	return c, snap, detail.ClusterID, nil
@@ -491,7 +500,7 @@ func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChai
 			rootOnset = &t
 		}
 	}
-	rootNS, _, _ := aiops.SplitEntityKey(detail.RootCause)
+	rootNS := chain.RootNamespace(detail.RootCause, snap)
 	related := chain.RelatedKeys(c, detail.Subject, snap)
 	chain.AddSettingKeys(related, detail.ConditionID, detail.Detector)
 	var entryReasons map[string]model.Phrase
@@ -501,7 +510,7 @@ func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChai
 			related[k] = true
 		}
 	}
-	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS, q.startedAt, related)
+	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS, q.startedAt, related, chain.SubjectKeys(detail.Subject, snap))
 	chain.WithUnrecordedOwners(c, snap)
 	chain.WithEntryPath(c, entryReasons)
 }
@@ -536,17 +545,6 @@ func (q *AIOpsQuery) GetIncidentConditionTarget(ctx context.Context, inc *aiops.
 		return nil
 	}
 	return alertcond.DescribeIncidentTarget(ctx, q.targets, inc.Source, inc.ConditionID)
-}
-
-// IncidentSubjectName 一起事件的主体名（错误详情的结论写「和 X 的事件同时」）；没有这起事件或没接上事件引擎时为空串
-func (q *AIOpsQuery) IncidentSubjectName(ctx context.Context, incidentID string) string {
-	if q.aiopsEngine == nil || incidentID == "" {
-		return ""
-	}
-	if d := q.aiopsEngine.GetIncidentDetail(ctx, incidentID); d != nil {
-		return d.SubjectName
-	}
-	return ""
 }
 
 // auditIncidentKinds 审计里对象是事件编号的几类（处理人、复盘、执行 AI 分析）

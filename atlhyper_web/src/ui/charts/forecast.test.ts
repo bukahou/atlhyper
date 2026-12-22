@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forecastGeometry, nearestForecastPoint } from "./forecast";
+import { FORECAST_LABEL_GAP, forecastGeometry, nearestForecastPoint } from "./forecast";
 
 const hist = [
   { day: "2026-11-29", value: 70 },
@@ -43,6 +43,19 @@ describe("forecastGeometry", () => {
     expect(g100.fullX).toBeNull();
     expect(g.alertY).toBeGreaterThan(g.fullY);
     expect(forecastGeometry(hist, disk, 95, 600, 230, 90)!.alertY).toBeNull(); // 告警线在满线以上时不画
+  });
+  it("满线与告警线靠得近时（满 90%、警告 85%）两行字错开：满线的字在线上方，告警线的字挪到线下方，不叠在一起", () => {
+    const g = forecastGeometry(hist, proj, 85, 600, 230, 90)!;
+    expect(g.alertY! - g.fullY).toBeLessThan(FORECAST_LABEL_GAP); // 两条线本身靠得近
+    expect(g.fullLabelY).toBeCloseTo(g.fullY - 5);
+    expect(g.alertLabelY!).toBeGreaterThan(g.alertY!); // 挪到线下方
+    expect(g.alertLabelY! - g.fullLabelY).toBeGreaterThanOrEqual(FORECAST_LABEL_GAP);
+  });
+  it("对照：两条线离得开时（满 100%、警告 80%）字都在各自的线上方，与原来一样", () => {
+    const g = forecastGeometry(hist, proj, 80, 600, 230)!;
+    expect(g.fullLabelY).toBeCloseTo(g.fullY - 5);
+    expect(g.alertLabelY).toBeCloseTo(g.alertY! - 5);
+    expect(forecastGeometry(hist, [], null, 600, 230)!.alertLabelY).toBeNull();
   });
   it("点太少或太窄画不了", () => {
     expect(forecastGeometry([hist[0]], [], 85, 600, 230)).toBeNull();

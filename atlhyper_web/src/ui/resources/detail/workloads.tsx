@@ -12,6 +12,7 @@ import { Btn, Dot, Tag } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
 import { durationText } from "../change-text";
 import { ContainerCard, Kv, mono, OwnerLine, PodRows, Section, type DetailTexts } from "./blocks";
+import { Related } from "./Related";
 
 type Strategy = DeploymentDetail["strategy"];
 
@@ -59,7 +60,7 @@ export function DeploymentBody({ x }: { x: DeploymentDetail }) {
         ))}
       </Section>
       <Section title={d.pods}>
-        <PodRows pods={x.pods} />
+        <PodRows pods={x.pods} collection={x.podsCollection} />
       </Section>
     </>
   );
@@ -86,7 +87,7 @@ export function StatefulSetBody({ x }: { x: StatefulSetDetail }) {
         ))}
       </Section>
       <Section title={d.pods}>
-        <PodRows pods={x.pods} />
+        <PodRows pods={x.pods} collection={x.podsCollection} />
       </Section>
     </>
   );
@@ -115,7 +116,7 @@ export function DaemonSetBody({ x }: { x: DaemonSetDetail }) {
         ))}
       </Section>
       <Section title={d.pods}>
-        <PodRows pods={x.pods} />
+        <PodRows pods={x.pods} collection={x.podsCollection} />
       </Section>
     </>
   );
@@ -152,7 +153,7 @@ export function JobBody({ x }: { x: JobDetail }) {
         ))}
       </Section>
       <Section title={d.pods}>
-        <PodRows pods={x.pods} />
+        <PodRows pods={x.pods} collection={x.podsCollection} />
       </Section>
     </>
   );
@@ -178,9 +179,7 @@ export function CronJobBody({ x }: { x: CronJobDetail }) {
         />
       </Section>
       <Section title={d.runs}>
-        {x.runs.length === 0 ? (
-          <p className="sm mut2">{d.noRuns}</p>
-        ) : (
+        <Related collection={x.runsCollection} empty={d.noRuns} isEmpty={x.runs.length === 0}>
           <div>
             {x.runs.map((r) => (
               <div key={r.job} className={`inc${r.result.code === "running" || r.result.code === "failed" ? "" : " done"}`}>
@@ -193,7 +192,7 @@ export function CronJobBody({ x }: { x: CronJobDetail }) {
             ))}
             {x.typicalSeconds !== null && <p className="xs mut2">{fill(d.typical, { d: durationText(x.typicalSeconds, s) })}</p>}
           </div>
-        )}
+        </Related>
       </Section>
       <Section title={d.containers}>
         {x.containers.map((c) => (

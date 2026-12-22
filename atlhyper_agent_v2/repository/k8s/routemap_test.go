@@ -121,3 +121,29 @@ func TestIngressesToRouteEntries(t *testing.T) {
 		t.Errorf("= %v, want %v", got, want)
 	}
 }
+
+// 一个 Ingress 有几个域名时，每个域名只配它自己的后端（两个方向都是）；
+// 对照：同一个域名写在两条 rule 里的合到一起
+func TestIngressesToRouteEntries_EachHostOwnBackends(t *testing.T) {
+	path := func(p, name string) cluster.IngressPath {
+		return cluster.IngressPath{Path: p, PathType: "Prefix", Backend: &cluster.IngressBackend{Service: &cluster.IngressServiceBackend{Name: name}}}
+	}
+	ings := []cluster.Ingress{{
+		Summary: cluster.IngressSummary{Namespace: "shop", Name: "shop-ing"},
+		Spec: cluster.IngressSpec{Rules: []cluster.IngressRule{
+			{Host: "a.example.com", Paths: []cluster.IngressPath{path("/", "web"), path("/api", "api")}},
+			{Host: "b.example.com", Paths: []cluster.IngressPath{path("/", "admin")}},
+			{Host: "a.example.com", Paths: []cluster.IngressPath{path("/img", "images")}},
+			{Paths: []cluster.IngressPath{path("/", "fallback")}}, // 没写 host：没有域名可归
+		}},
+	}}
+	entries := IngressesToRouteEntries(ings)
+	wantHosts := map[string][]string{"a.example.com": {"shop/api", "shop/images", "shop/web"}, "b.example.com": {"shop/admin"}}
+	if got := BuildHostBackends(entries); !reflect.DeepEqual(got, wantHosts) {
+		t.Errorf("域名 → 后端 = %v，want %v", got, wantHosts)
+	}
+	wantServices := map[string]string{"shop/web": "a.example.com", "shop/api": "a.example.com", "shop/images": "a.example.com", "shop/admin": "b.example.com"}
+	if got := BuildRouteMap(entries); !reflect.DeepEqual(got, wantServices) {
+		t.Errorf("后端 → 域名 = %v，want %v", got, wantServices)
+	}
+}

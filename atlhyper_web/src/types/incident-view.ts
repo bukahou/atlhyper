@@ -48,8 +48,12 @@ export interface IncidentImpact {
   desiredReplicas: number | null;
   /** 只对 Deployment / StatefulSet / DaemonSet 主体 */
   availableReplicas: number | null;
-  /** 当前仍存在的成员 Pod 的重启次数之和 */
+  /** 上一次重启在近 restartWindowSeconds 内（或时刻不知道）的成员 Pod 个数；没有时为 null（不写这一句） */
+  restartedPods: number | null;
+  /** restartedPods 那几个成员 Pod 的累计重启次数之和 */
   restartsTotal: number | null;
+  /** 算「近期重启过」的窗口（秒，后端给） */
+  restartWindowSeconds: number;
 }
 
 /** 关键证据：按信号类型去重，按最高分数从高到低 */
@@ -98,6 +102,10 @@ export type IncidentTimelineKind =
   | "created"
   | "escalated"
   | "severity_raised"
+  /** 风险已到更高一档，严重度封顶（原因、本来该到的档、副本数在 cap；封在哪一档也在 severity） */
+  | "severity_capped"
+  /** 风险降到门槛以下、这一段异常到此结束（之后保持一段时间没回升才进入恢复观察） */
+  | "risk_cleared"
   | "recovery_started"
   | "recurred"
   | "closed"
@@ -106,6 +114,8 @@ export type IncidentTimelineKind =
   /** 其余（旧版本写下的类型），原文在 detail */
   | "note"
   | "claimed"
+  /** 转交给自己的那一起点了「我来处理」（接手） */
+  | "accepted"
   | "handed_off"
   | "released"
   /** 告警条件命中了这起事件的对象，并进来（条件名在 condition，严重度在 severity） */
@@ -117,12 +127,16 @@ export type IncidentTimelineKind =
   | "plan_failed"
   | "plan_rolled_back"
   | "plan_rollback_failed"
+  /** 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 plan.gaps），方案留在待批准 */
+  | "plan_auto_held"
   /** 复发了、但没有重新自动调查（原因与上次的时刻在 skip） */
   | "investigation_skipped"
   /** 恢复后稳定够久又出问题，另开了一起，这一起到此结束（后一起与稳定了多久在 followedBy） */
   | "followed_by"
   /** 调查没产出结论就结束了（原因在 failure；人点的谁点的在 actor、补充说明在 note） */
-  | "investigation_failed";
+  | "investigation_failed"
+  /** 计划内的中断转成正常故障（原来算哪一种、为什么转在 expected） */
+  | "expected_overdue";
 
 /** 时间线展示形态：状态与严重度的变化 + 合并后的检测记录 */
 export interface IncidentTimelineItem {
@@ -138,7 +152,7 @@ export interface IncidentTimelineItem {
   firstAt?: string | null;
   /** anomaly：合并范围的末条时刻 */
   lastAt?: string | null;
-  /** recovery_started：subject_deleted = 对象已删除（不是风险回落） */
+  /** recovery_started：subject_deleted = 对象已删除（不是风险回落）；note：unreadable = 这一条结构化记录读不出来（不给原文） */
   reason?: string | null;
   /** claimed / handed_off / released：谁做的 */
   actor?: string | null;
@@ -160,6 +174,10 @@ export interface IncidentTimelineItem {
   followedBy?: { nextIncidentId: string; stableSeconds: number; recurWithinSeconds: number } | null;
   /** investigation_failed：哪一步、人点的还是自动、原因（错误码）、开始时刻与退回的情况（结构见规格） */
   failure?: components["schemas"]["IncidentInvestigationFailure"] | null;
+  /** expected_overdue：原来算哪一种计划内、叫什么、为什么转 */
+  expected?: components["schemas"]["ExpectedOverdueDetail"] | null;
+  /** severity_capped：原因码、按风险本来该到的档、封在哪一档、当时的可用与期望副本数 */
+  cap?: components["schemas"]["SeverityCap"] | null;
 }
 
 /** 时间线里方案那几条的内容 */
@@ -172,7 +190,12 @@ export interface IncidentTimelinePlan {
   code: string;
   /** plan_approved：AtlHyper 按白名单自己执行的（不是人批准的） */
   auto: boolean;
+  /** plan_approved：批准那一刻缺的几项（人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行（后端给码） */
+  gaps: PlanNeedGap[];
 }
+
+/** 方案执行前缺的一项（码由后端给） */
+export type PlanNeedGap = import("@/types/api.gen").components["schemas"]["PlanNeedGap"];
 
 /**
  * 证据的情况：recorded = 有证据；propagation_only = 只有依赖传播、本主体没有本地异常；
@@ -180,8 +203,15 @@ export interface IncidentTimelinePlan {
  */
 type IncidentEvidenceStatus = "recorded" | "propagation_only" | "not_recorded";
 
+/** 处理人那一栏的一个动作：claim / handoff / release；locked = 没有权限，出带锁的按钮 */
+export type IncidentOwnerAction = components["schemas"]["AIOpsIncidentOwnerAction"];
+
 /** 详情响应在原有字段之外新增的几项 */
 export interface IncidentDetailView {
+  /** 看的人在处理人那一栏能做的动作（后端按权限、处理人、是否在等接手给；页面照着出按钮） */
+  ownerActions: IncidentOwnerAction[];
+  /** 服务实际恢复（后端按快照给）：风险已回落时给；at 为 null 时按 unknownReason 说明，改说风险回落的时刻；还在异常中为 null */
+  actualRecovery: components["schemas"]["AIOpsIncidentActualRecovery"] | null;
   /** null = 没有证据（原因见 evidenceStatus） */
   headline: IncidentHeadline | null;
   evidenceStatus: IncidentEvidenceStatus;
@@ -204,9 +234,11 @@ export interface IncidentDetailView {
   recurRule: IncidentRecurRule;
   /** 另开一起的门槛（秒） */
   recurWithinSeconds: number;
+  /** 恢复观察中：观察期（秒）、从哪一刻起、预计何时关闭（后端按推进事件时同一条规则给）；不在恢复观察中为 null */
+  observation: { periodSeconds: number; since: string | null; closeAt: string | null } | null;
 }
 
-export type IncidentRecurRule = "reopen" | "same";
+export type IncidentRecurRule = components["schemas"]["AIOpsIncidentDetail"]["recurRule"];
 
 /** 同一对象前后相接的另一起：编号、开始、异常结束（还在异常中为 null）、两起之间稳定了多久（秒，后端算好；不知道为 null） */
 export interface IncidentNeighbor {
@@ -220,8 +252,14 @@ export interface IncidentNeighbor {
 interface IncidentSimilar {
   windowDays: number;
   count: number;
-  /** 平均持续秒数；没有时为 0 */
-  avgDurationS: number;
+  /** 一般持续多久（中位数，后端算；失联关闭的不算在内）；能算时长的不到 2 起为 null */
+  medianDurationS: number | null;
+  /** 最长的一起（后端算；失联关闭的不算在内） */
+  maxDurationS: number;
+  /** 中位数与最长按几起算的（后端给） */
+  measuredCount: number;
+  /** 失联关闭、没算进时长的几起（后端给） */
+  lostCount: number;
   /** 最近的几起，新的在前 */
-  recent: { id: string; startedAt: string; durationS: number; severity: string; state: string }[];
+  recent: { id: string; startedAt: string; durationS: number; severity: string; state: string; /** 那一起因失联关闭：不知道何时结束，不写时长 */ endUnknown: boolean }[];
 }

@@ -37,7 +37,7 @@ type NotifyAlert struct {
 	EndsAt         string `json:"endsAt"`         // 持续中为空串
 	LastNotifiedAt string `json:"lastNotifiedAt"` // 还没通知过为空串
 	NotifyCount    int    `json:"notifyCount"`
-	SuppressedBy   string `json:"suppressedBy"` // 被什么抑制（cluster-offline）；空 = 没有
+	SuppressedBy   string `json:"suppressedBy"` // 被什么抑制（cluster-offline / root-incident / co-group / root-covered / maintenance-window）；空 = 没有
 	SilencedBy     int64  `json:"silencedBy"`   // 命中的静默 id；0 = 没有
 }
 

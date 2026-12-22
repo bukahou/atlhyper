@@ -3,7 +3,6 @@ package operations
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -11,15 +10,12 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 )
 
 // 停用账号：这个用户的全部网页登录立刻作废（重新启用也不复活）；只改角色、显示名不动登录
 func TestUpdateUser_DisableRevokesAllSessions(t *testing.T) {
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "master.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	ctx := context.Background()
 	mgr := session.NewSessionManager(session.Config{Secret: "operations-test-secret-placeholder", AccessTTL: 15 * time.Minute, IdleTimeout: time.Hour, MaxLifetime: 24 * time.Hour}, db.AuthSessions)

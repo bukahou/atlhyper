@@ -59,7 +59,7 @@ func buildSummary(inc *database.AIOpsIncident, timeline []*database.AIOpsInciden
   %s
   峰值风险: %s | 复发次数: %d`,
 		inc.ID,
-		aiops.IncidentStateLabel(inc.State), aiops.SeverityLabel(inc.Severity),
+		incidentStateText(inc), aiops.SeverityLabel(inc.Severity),
 		inc.ClusterID,
 		describeStart(inc, timeline),
 		describeActivePeriod(inc, timeline),
@@ -78,34 +78,42 @@ func peakRiskText(inc *database.AIOpsIncident) string {
 	return riskScore(inc.PeakRisk) + "（0-100）"
 }
 
-// describeActivePeriod 「异常持续」一行 + 恢复后的当前阶段
+// incidentStateText 概要里的状态：失联关闭的不写「已恢复」（aiops.ClosedLost）
+func incidentStateText(inc *database.AIOpsIncident) string {
+	if aiops.ClosedLost(inc.CloseReason) {
+		return "因失联关闭"
+	}
+	return aiops.IncidentStateLabel(inc.State)
+}
+
+// lostClosedText 失联关闭的事件交给模型的写法：关闭时刻不是恢复时刻
+func lostClosedText(at time.Time) string {
+	return fmt.Sprintf("因失联关闭于 %s（主体长时间没有数据：对象已删除或 Agent 断连），实际何时恢复不知道", stamp(at))
+}
+
+// describeActivePeriod 「异常持续」一行 + 恢复后的当前阶段；失联关闭的不写恢复时刻
 func describeActivePeriod(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) string {
-	end, recovered := incident.ActiveWindow(timeline)
+	if aiops.ClosedLost(inc.CloseReason) && inc.ResolvedAt != nil {
+		return "异常持续: 不知道，" + lostClosedText(*inc.ResolvedAt)
+	}
+	end, recovered := incident.AnomalyEnd(timeline)
 	inRecoveryPhase := inc.State == string(aiops.StateRecovery) || inc.State == string(aiops.StateStable)
 
 	start := inc.StartedAt
-	label, note := "异常持续", ""
 	if inc.Recurrence > 0 {
-		segments := segmentsOf(inc, timeline)
-		first := incident.RoundStart(segments)
-		start, label = modeltime.In(segments[first].StartedAt, inc.StartedAt.Location()), "这一轮异常持续"
-		if first < len(segments)-1 {
-			note = "，中间短暂恢复过，各段见上"
-		}
+		return describeRecurredDurations(inc, timeline, time.Now())
 	}
 	switch {
 	case recovered:
-		active := fmt.Sprintf("%s: %s（%s → %s%s）", label,
+		active := fmt.Sprintf("异常持续: %s（%s → %s）",
 			formatDuration(int64(end.Sub(start).Seconds())),
-			stamp(start), modeltime.Stamp(end, start.Location()), note)
+			stamp(start), modeltime.Stamp(end, start.Location()))
 		if inc.ResolvedAt != nil {
 			return active + fmt.Sprintf("\n  当前: 已关闭（%s）", stamp(*inc.ResolvedAt))
 		}
-		return active + fmt.Sprintf("\n  当前: 恢复观察期（距开始 %s；48h 内无复发才关闭）", formatDuration(inc.DurationS))
+		return active + fmt.Sprintf("\n  当前: 恢复观察期（距开始 %s；%s 内无复发才关闭）", formatDuration(inc.DurationS), observationPeriodText(inc))
 	case inRecoveryPhase:
 		return "异常持续: 未记录（时间线中没有恢复时刻）"
-	case inc.Recurrence > 0:
-		return fmt.Sprintf("%s: %s（进行中，从 %s 起）", label, formatDuration(int64(time.Since(start)/time.Second)), stamp(start))
 	default:
 		return fmt.Sprintf("异常持续: %s（进行中）", formatDuration(inc.DurationS))
 	}
@@ -187,8 +195,11 @@ func buildHistorical(incidents []*database.AIOpsIncident) string {
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf("历史相似事件 (%d 个):\n", total))
 	for i, inc := range entries {
-		duration := formatDuration(inc.DurationS)
-		b.WriteString(fmt.Sprintf("  %d. %s (%s) — %s, 持续 %s\n",
+		duration := "持续 " + formatDuration(inc.DurationS)
+		if aiops.ClosedLost(inc.CloseReason) {
+			duration = "因失联关闭，持续多久不知道"
+		}
+		b.WriteString(fmt.Sprintf("  %d. %s (%s) — %s, %s\n",
 			i+1, inc.ID, stamp(inc.StartedAt), aiops.DescribeEntity(inc.RootCause), duration))
 	}
 	if total > MaxHistoricalEntries {

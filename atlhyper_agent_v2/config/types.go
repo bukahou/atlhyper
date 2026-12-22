@@ -38,6 +38,10 @@ type KubernetesConfig struct {
 type AgentConfig struct {
 	ClusterID  string `env:"AGENT_CLUSTER_ID"`                     // 集群唯一标识；空则自动获取集群 UID
 	HealthAddr string `env:"AGENT_HEALTH_ADDR" envDefault:":8082"` // 健康检查服务的监听地址（探针用）
+	// PodNamespace / PodName 所在的命名空间与 Pod（Downward API，报 OpenTelemetry 资源属性用）；
+	// 没配时命名空间读 Pod 里挂的服务账号文件，Pod 名取主机名
+	PodNamespace string `env:"POD_NAMESPACE"`
+	PodName      string `env:"POD_NAME"`
 }
 
 // LogConfig 日志配置

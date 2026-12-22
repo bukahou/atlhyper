@@ -49,6 +49,9 @@ FROM alpine:3.19
 
 LABEL maintainer="AtlHyper Team"
 LABEL description="AtlHyper Controller - Kubernetes Monitoring Platform API"
+# 构建所用源码的提交（OCI image-spec 的 org.opencontainers.image.revision）：流水线传入完整提交号，本地构建不传时为空
+ARG COMMIT=
+LABEL org.opencontainers.image.revision=$COMMIT
 
 # 安装运行时依赖
 RUN apk add --no-cache sqlite-libs ca-certificates tzdata
@@ -61,7 +64,7 @@ WORKDIR /app
 # 从构建阶段复制二进制
 COPY --from=builder /app/atlhyper-controller .
 
-# 创建数据目录
+# 数据目录：主控默认库路径 data/master.db（相对工作目录）落在这里，持久卷挂到这里（与 config.DefaultDBPath 一致，config 包的测试核对）
 RUN mkdir -p /app/data && chmod +x ./atlhyper-controller
 
 # 健康检查

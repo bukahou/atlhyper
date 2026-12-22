@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { isInternalPath, paths, safeReturnPath } from "./paths";
 
 describe("safeReturnPath", () => {
+  it("事件列表：计划内那一行展开时写进地址，收起时不带参数", () => {
+    expect(paths.incidents({ planned: true })).toBe("/incidents?planned=1");
+    expect(paths.incidents({ planned: false })).toBe("/incidents");
+    expect(paths.incidents()).toBe("/incidents");
+  });
   it("站内地址原样回去", () => {
     expect(safeReturnPath("/settings/notify?tab=rule")).toBe("/settings/notify?tab=rule");
     expect(safeReturnPath("/")).toBe("/");
@@ -40,10 +45,26 @@ describe("带时间段跳到错误页、链路页", () => {
       "/errors?service=shop-web&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z&class=server",
     );
   });
+  it("一种错误的详情：起止；不带时只有指纹", () => {
+    expect(paths.error("0123456789abcdef", { from, to })).toBe("/errors/0123456789abcdef?from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z");
+    expect(paths.error("0123456789abcdef")).toBe("/errors/0123456789abcdef");
+  });
   it("链路页：服务与起止；不带时与原来一样", () => {
     expect(paths.traces("shop-web", { from, to })).toBe("/traces?service=shop-web&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z");
     expect(paths.traces("shop-web")).toBe("/traces?service=shop-web");
+    expect(paths.logs("shop-web", { from, to })).toBe("/logs?service=shop-web&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z");
+    expect(paths.logs("shop-web")).toBe("/logs?service=shop-web");
+    expect(paths.logs()).toBe("/logs");
     expect(paths.errors()).toBe("/errors");
     expect(paths.errors("a b")).toBe("/errors?service=a+b");
+  });
+});
+
+describe("paths.service", () => {
+  it("页签与环境：不给环境时不带 env；给空串是未标环境", () => {
+    expect(paths.service("shop", "checkout")).toBe("/services/shop/checkout");
+    expect(paths.service("shop", "checkout", "runtime")).toBe("/services/shop/checkout?tab=runtime");
+    expect(paths.service("shop", "checkout", undefined, "prod")).toBe("/services/shop/checkout?env=prod");
+    expect(paths.service("shop", "checkout", "operations", "")).toBe("/services/shop/checkout?tab=operations&env=");
   });
 });

@@ -9,6 +9,7 @@
  */
 import { env } from "@/config/env";
 import type { components, operations } from "@/types/api.gen";
+import { answeredByServer } from "@/lib/connection";
 import { createSessionToken, type RefreshResult, type SessionData } from "@/lib/session-token";
 
 type SessionHeaders = operations["refreshSession"]["parameters"]["header"] & operations["logoutSession"]["parameters"]["header"];
@@ -30,9 +31,9 @@ export async function requestSessionRefresh(): Promise<RefreshResult> {
     const body = (await res.json().catch(() => null)) as (components["schemas"]["SessionResponse"] & components["schemas"]["ViewError"]) | null;
     if (res.ok && body?.data) return { kind: "ok", session: body.data };
     if (res.status === 401 && body?.code === SESSION_EXPIRED_CODE) return { kind: "rejected" };
-    return { kind: "failed" };
+    return { kind: "failed", unreachable: !answeredByServer(res.status, body) };
   } catch {
-    return { kind: "failed" };
+    return { kind: "failed", unreachable: true };
   }
 }
 

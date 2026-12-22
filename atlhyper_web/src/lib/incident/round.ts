@@ -4,7 +4,7 @@
 import type { IncidentChain } from "@/api/aiops";
 import type { IncidentRecurRule } from "@/types/incident-view";
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
-import { clockText, rangeText, windowText } from "@/ui/format/time";
+import { clockText, rangeText, shortDateTime, windowText } from "@/ui/format/time";
 import { durationLabel, type DurationUnits } from "@/ui/incidents/format";
 import { fillTemplate } from "./view-format";
 
@@ -32,11 +32,28 @@ export function beforeStartText(seconds: number | undefined, round: boolean, tex
   return fillTemplate(round ? texts.beforeRoundStart : texts.beforeStart, { d: durationLabel(seconds, units) });
 }
 
-/** 事件标题下那句说明：恢复后再出问题算不算同一起（按这起事件适用的那一种；门槛由后端给） */
+/** 事件标题下那句说明：恢复后再出问题算不算同一起（按这起事件适用的那一种；门槛由后端给）。计划内的另分维护时段：到时段结束才关 */
 export function recurRuleText(
-  x: { recurRule: IncidentRecurRule; recurWithinSeconds: number },
+  x: { recurRule: IncidentRecurRule; recurWithinSeconds: number; expected?: { kind: string } | null },
   texts: IncidentDetailTranslations,
   span: { minutes: string; hours: string; days: string },
 ): string {
+  if (x.recurRule === "expected" && x.expected?.kind === "window") return texts.recurRuleWindow;
   return fillTemplate(texts.recurRule[x.recurRule] ?? texts.recurRule.reopen, { within: windowText(x.recurWithinSeconds, span) });
+}
+
+/** 恢复观察中那一句：观察期几小时、到什么时刻没再出问题就关闭（观察期与预计关闭时刻都是后端给的）；
+ * 观察期为 0 的（计划内的中断）：预计关闭的时刻还没到 = 要等维护时段结束，写到什么时候；否则只写等着关闭。不在恢复观察中为空串 */
+export function observationText(
+  obs: { periodSeconds: number; closeAt: string | null } | null | undefined,
+  texts: Pick<IncidentDetailTranslations, "observation" | "observationNoTime" | "observationNone" | "observationWindow">,
+  now: Date,
+): string {
+  if (!obs) return "";
+  if (obs.periodSeconds === 0) {
+    const waiting = obs.closeAt !== null && new Date(obs.closeAt).getTime() > now.getTime();
+    return waiting ? fillTemplate(texts.observationWindow, { closeAt: shortDateTime(obs.closeAt, now) }) : texts.observationNone;
+  }
+  const hours = Math.round(obs.periodSeconds / 3600);
+  return obs.closeAt ? fillTemplate(texts.observation, { hours, closeAt: shortDateTime(obs.closeAt, now) }) : fillTemplate(texts.observationNoTime, { hours });
 }

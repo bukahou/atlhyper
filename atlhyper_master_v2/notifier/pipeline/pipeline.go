@@ -49,6 +49,12 @@ const (
 	SuppressedByRootIncident = "root-incident"
 	// SuppressedByCoGroup 抑制原因：它与同一时刻一起出问题的几起归成了一组，通知合成组的那一条（见 cogroup.go）
 	SuppressedByCoGroup = "co-group"
+	// SuppressedByRootCovered 不再归在持续中的源头下面，但源头的通知已经把它列进影响范围（或它在源头下面时已经结束）：
+	// 之前的变化不再单独补发，只有它自己的新变化才发
+	SuppressedByRootCovered = "root-covered"
+	// SuppressedByMaintenanceWindow 抑制原因：维护时段里才出的问题。只对不经过事件的两种来源（集群失联、K8s 事件）；
+	// 事件的告警由事件自己的计划内标记管（见 maintenance.go）
+	SuppressedByMaintenanceWindow = "maintenance-window"
 )
 
 // retryBackoff 发送失败后的重试间隔：30 秒、2 分钟、10 分钟；三次重试都失败即放弃
@@ -75,6 +81,23 @@ type Repos struct {
 	Rules      database.NotifyRuleRepository
 	Silences   database.NotifySilenceRepository
 	Notices    database.NotifyNoticeRepository
+	// Windows 维护时段（只读）；nil = 没有
+	Windows MaintenanceWindowReader
+	// Incidents 事件的当前状态（只读）：放出被源头压住的告警、写源头恢复通知里的影响对象之前核对；nil = 不核对
+	Incidents IncidentStateReader
+	// Clearing 进行中的事件风险是否已回落、在确认中（只读）：源头恢复通知里把这样的影响对象写成「已回落，确认中」；nil = 不分
+	Clearing IncidentClearingReader
+}
+
+// IncidentStateReader 按事件号读事件（只用它的当前状态）；没有为 nil, nil
+type IncidentStateReader interface {
+	GetByID(ctx context.Context, id string) (*database.AIOpsIncident, error)
+}
+
+// IncidentClearingReader 进行中（警告 / 事件中）的这起事件风险是否已降到清除门槛以下、正在等保持期进入恢复观察
+// （与事件页「已回落，确认中」同一个判断）；是时返回回落的时刻
+type IncidentClearingReader interface {
+	IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool)
 }
 
 // Config 管道的依赖与参数。时钟与发送器可替换，便于测试
@@ -97,6 +120,7 @@ type submission struct {
 	alert    *alert.Alert
 	build    func(policy *database.NotifyPolicy) (alert.Alert, bool)
 	link     *linkUpdate
+	affected *affectedUpdate
 	coMember *coMemberUpdate
 	notice   *alert.Notice
 }
@@ -136,6 +160,10 @@ type AlertPipeline struct {
 
 	// inhibitors 拓扑归并：受影响告警指纹 → 归到的源头（与受影响主体）。源头告警持续时，受影响告警被抑制
 	inhibitors map[string]linkUpdate
+	// rootImpacts 源头告警指纹 → 归到它下面过的受影响告警指纹 → 主体（关联解除后仍记着，源头恢复时写影响对象；见 root_cover.go）
+	rootImpacts map[string]map[string]string
+	// rootAffected 告警指纹 → 被这一起连带、自己没开事件的对象（源头那条的影响范围写上；见 affected.go）
+	rootAffected map[string]*affectedEntry
 	// coMembers 同一时刻一起出问题的一组：组员告警指纹 → 组（组员一律不单独发，组合成一条）。
 	// 一组收尾后清掉，最多记 coMemberLimit 个（见 cogroup.go）
 	coMembers     map[string]coMemberUpdate
@@ -144,6 +172,8 @@ type AlertPipeline struct {
 
 	// noReceiverWarnings 「没有任何可用的接收人」日志的限频（按集群）
 	noReceiverWarnings *repeatLogLimiter
+	// windowWarnings 「维护时段读不出来」日志的限频（每一轮都读）
+	windowWarnings *repeatLogLimiter
 }
 
 // NewAlertPipeline 创建通知管道
@@ -174,10 +204,13 @@ func NewAlertPipeline(cfg Config) *AlertPipeline {
 		groups:          make(map[groupKey]*groupState),
 		batches:         make(map[string]*batchState),
 		inhibitors:      make(map[string]linkUpdate),
+		rootImpacts:     make(map[string]map[string]string),
+		rootAffected:    make(map[string]*affectedEntry),
 		coMembers:       make(map[string]coMemberUpdate),
 		coMemberLimit:   defaultCoMemberLimit,
 
 		noReceiverWarnings: newRepeatLogLimiter(noReceiverWarnWindow, cfg.Now),
+		windowWarnings:     newRepeatLogLimiter(noReceiverWarnWindow, cfg.Now),
 	}
 }
 
@@ -291,6 +324,10 @@ func (p *AlertPipeline) process(item submission) {
 		p.applyLink(*item.link)
 		return
 	}
+	if item.affected != nil {
+		p.applyAffected(*item.affected)
+		return
+	}
 	if item.coMember != nil {
 		p.applyCoMember(*item.coMember)
 		return
@@ -335,6 +372,8 @@ func (p *AlertPipeline) tick() {
 	now := p.now()
 	defer p.cleanupIfDue(now)
 	p.pruneCoMembers() // 没有告警时也要清：从来没有告警的组只在这里收尾
+	p.pruneRootImpacts()
+	p.pruneRootAffected()
 	if p.idle() {
 		return
 	}

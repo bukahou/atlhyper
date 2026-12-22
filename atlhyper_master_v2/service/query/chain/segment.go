@@ -8,7 +8,7 @@ import (
 )
 
 // CurrentRound 复发过的事件只看这一轮（最后一段与之前挨得近的几段，见 incident.RoundStart）：时间轴、各环的起点、变更与作业都按这一轮的起点算。
-// 返回的详情是副本：开始换成这一轮的起点，已不在异常中的异常时长换成从这一轮起点到最后一次进入恢复观察；
+// 返回的详情是副本：开始换成这一轮的起点，已不在异常中的异常时长换成从这一轮起点到风险回落（DurationS 的终点）；
 // 只在这一轮之前出现过的信号去掉，跨进这一轮的起点不早于这一轮的起点（库里的信号只记第一次出现，分不出这一轮里谁先）。
 // 没复发过、或这一轮就从事件开始起的原样返回
 func CurrentRound(detail *aiops.IncidentDetail, signals []aiops.MemberSignal) (*aiops.IncidentDetail, []aiops.MemberSignal) {

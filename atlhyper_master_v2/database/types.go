@@ -38,6 +38,9 @@ type AuditLog struct {
 	CommandID    string       // 这次请求下发的指令编号（运维操作）；没有下发指令时为空
 	Target       *AuditTarget // 这次操作的对象；记不出来时为 nil
 	ClusterID    string       // 改的是哪个集群的设置（按集群的设置才有）；全局设置与其它操作为空
+	// PlanGapsJSON 批准方案（人批准、或 AtlHyper 自动执行 / 没自动执行）那一刻缺的几项（[]model.PlanNeedGap 的 JSON；"[]" = 都齐）；
+	// 别的操作与改版前的记录为空串
+	PlanGapsJSON string
 	// CommandStatus 下发的指令在指令历史里的状态（pending / running / success / failed / timeout）：
 	// 查询时连指令历史取，不存进审计（审计记录写下后不改）；没有指令或历史里没有时为空
 	CommandStatus string
@@ -85,6 +88,11 @@ const (
 	AuditResourceAIAutonomy     = "ai_autonomy"     // AI 能做到哪一步（不分集群）
 	// AuditResourceAIWritingLanguage 后台调查与复盘的写作语言（不分集群）
 	AuditResourceAIWritingLanguage = "ai_writing_language"
+	// AuditResourceCodeRegistration 代码来源的人工登记（不分集群；旧的按仓库登记记作 github_repo_services，审计里照留）
+	AuditResourceCodeRegistration = "code_registration"
+	// AuditResourceCodeSnippet / AuditResourceCodeCommit 读了私有仓库的代码片段 / 一个提交的改动（目标：仓库与「提交:路径#行」或提交号；⛔ 不记代码）
+	AuditResourceCodeSnippet = "code_snippet"
+	AuditResourceCodeCommit  = "code_commit"
 )
 
 // 账号种类（users.kind）
@@ -290,7 +298,11 @@ type AIMessage struct {
 	// Redactions 出口兜底换掉的计数（[{kind,count}] 的 JSON）；Narrowed 来源 AI 的查询按名单去掉了什么（JSON）。空串 = 没有
 	Redactions string
 	Narrowed   string
-	CreatedAt  time.Time
+	// EndReason / HistoryIncomplete 只对提问的最终回答有意义：回答为什么停（ai.ChatEnds 的码）、这次提问有别的部分没存上；
+	// 其余消息与改版前的回答为空串 / false
+	EndReason         string
+	HistoryIncomplete bool
+	CreatedAt         time.Time
 }
 
 // AIProvider AI 提供商配置
@@ -515,6 +527,18 @@ type AIOpsIncident struct {
 	CoGroupID string
 	// CoGroupRule 状态机开的事件按副本归组的规则（开立时按快照算出；重启后放回时照它判断）；检测开的、认不出的为空串
 	CoGroupRule string
+	// ExpectedKind 计划内的中断从哪来（aiops.ExpectedKind*）；空串 = 不是计划内的。ExpectedRef 是来源自己认的编号，ExpectedLabel 给人看
+	ExpectedKind  string
+	ExpectedRef   string
+	ExpectedLabel string
+	// ExpectedUntil 到这一刻还没恢复就转成正常故障；ExpectedOverdueAt 转的时刻（nil = 没转过，仍按计划内）
+	ExpectedUntil     *time.Time
+	ExpectedOverdueAt *time.Time
+}
+
+// IsExpected 现在按计划内的中断算：标了计划内、还没转成正常故障（与 repo 里 SQL 的 isExpected 同一个判断）
+func (inc *AIOpsIncident) IsExpected() bool {
+	return inc.ExpectedKind != "" && inc.ExpectedOverdueAt == nil
 }
 
 // 事件的来源
@@ -542,6 +566,16 @@ type AIOpsIncidentTimeline struct {
 	EventType  string
 	EntityKey  string
 	Detail     string
+	// ModelDetail 同一条记录交给模型的原文（检测记录的原因码按模型的写法）；没有单独写法与旧记录为空，读的一方退回 Detail
+	ModelDetail string
+}
+
+// DetailForModel 交给模型的原文：有单独的写法用它，否则就是 Detail
+func (t *AIOpsIncidentTimeline) DetailForModel() string {
+	if t.ModelDetail != "" {
+		return t.ModelDetail
+	}
+	return t.Detail
 }
 
 // AIOpsIncidentSignal 事件里某个成员的某个指标的累计异常记录（关键证据的来源）。
@@ -556,6 +590,8 @@ type AIOpsIncidentSignal struct {
 	MaxScore   float64
 	Detail     string // 最近一次的原文
 	Reason     string // 最近一次的原因码（提取器单独给的；旧记录与没有原因码的信号为空）
+	// ModelDetail 最近一次交给模型的原文；没有单独写法与旧记录为空，读的一方退回 Detail
+	ModelDetail string
 }
 
 // AIOpsIncidentLink 拓扑归并：受影响事件归到源头事件。UnlinkedAt 为空表示关联仍有效
@@ -568,27 +604,80 @@ type AIOpsIncidentLink struct {
 	UnlinkedAt     *time.Time
 }
 
+// AIOpsIncidentImpact 被一起事件连带、自己没开事件的对象（aiops_incident_impacts 一行）
+type AIOpsIncidentImpact struct {
+	IncidentID string
+	ClusterID  string
+	EntityKey  string
+	Kind       string // service / ingress / external
+	Via        string // 经它连带上的那个对象（实体键）
+	Edge       string // 那一步的边：calls / routes_to / serves
+	Source     string // 证据来源：caller_edge / ingress_slo / probe
+	FirstSeen  time.Time
+	LastSeen   time.Time
+	// FailedCalls 各轮里最大的失败次数（调用、入口为窗口内的失败次数，域名为连续失败次数）
+	FailedCalls int64
+	// PeakErrorPct 各轮里最高的错误率（百分数）；域名没有错误率为 nil
+	PeakErrorPct *float64
+}
+
+// AIOpsIncidentK8sEvent 一起事件进行期间记下的、成员的一条 K8s 事件（aiops_incident_k8s_events 一行）。
+// FirstAt / LastAt / Count 是 K8s 事件自己记的（同一条在连续几轮快照里都在时不累加）
+type AIOpsIncidentK8sEvent struct {
+	IncidentID   string
+	InvolvedKind string // Pod / Node / Deployment / ReplicaSet …（K8s 原样）
+	Namespace    string // 集群级对象为空串
+	Name         string
+	Type         string // Normal / Warning
+	Reason       string
+	Message      string // 截到 1 KB
+	MessageHash  string // 截断前文字的消息类别（cluster.EventMessageClass，去重键的一部分）；改用类别之前写的行是全文的哈希
+	FirstAt      time.Time
+	LastAt       time.Time
+	Count        int64
+}
+
+// AIOpsIncidentRecovery 事件进入恢复观察时记下的服务恢复时刻（aiops_incident_recoveries 一行）
+type AIOpsIncidentRecovery struct {
+	IncidentID string
+	At         time.Time
+	Basis      string // pod_ready / pods_ready / probe_ok（aiops.ActualRecovery*）
+}
+
 // AIOpsIncidentQueryOpts 事件查询选项
 type AIOpsIncidentQueryOpts struct {
 	ClusterID string
 	State     string
 	Severity  string
-	From      time.Time
-	To        time.Time
-	Limit     int
-	Offset    int
+	// From / To 按开始时间切，左闭右开 [From, To)；零值不限
+	From   time.Time
+	To     time.Time
+	Limit  int
+	Offset int
 	// ExcludeLinked 不列出归到过源头下的受影响事件（拓扑归并的折叠视图；解除了的也算），
 	// 也不列出同一时刻一起出问题那一组里代表以外的几起（折叠到代表下面）
 	ExcludeLinked bool
 	// Phase active = state 为 warning / incident；resolved = recovery / stable；空 = 不限
 	Phase string
-	// Unowned 进行中且 incident_owners 里没有
+	// Unowned 进行中且 incident_owners 里没有；不含计划内的中断
 	Unowned bool
+	// Open 没关闭的（警告 / 事件中 / 恢复观察中，且没有结束时间）：启动时把还在进行的事件放回内存用
+	Open bool
 	// PostmortemPending 已恢复，且复盘记录的状态在 PostmortemPendingStatuses 里，或没有记录且严重度在 PostmortemRequiredSeverities 里
 	PostmortemPending            bool
 	PostmortemPendingStatuses    []string
 	PostmortemRequiredSeverities []string
+	// Expected 计划内的中断：exclude 不列、only 只列；空 = 都列。转成正常故障的不算计划内
+	Expected string
+	// ExcludeSubjectNamespaces 主体（命名空间/类型/名字）的命名空间在其中的不算（区分大小写，与 aiops.SplitEntityKey 取的命名空间一致）
+	ExcludeSubjectNamespaces []string
 }
+
+// AIOpsIncidentQueryOpts.Expected 的取值
+const (
+	ExpectedExclude = "exclude"
+	ExpectedOnly    = "only"
+)
 
 // AIOpsIncidentStatsRaw Repository 层返回的统计原始数据
 type AIOpsIncidentStatsRaw struct {
@@ -614,13 +703,6 @@ type GitHubInstallation struct {
 	InstallationID int64     `json:"installationId"`
 	AccountLogin   string    `json:"accountLogin"`
 	CreatedAt      time.Time `json:"createdAt"`
-}
-
-// RepoService GitHub 仓库与集群服务的一条对应
-type RepoService struct {
-	Repo      string // owner/name
-	Namespace string
-	Service   string
 }
 
 // RepoConfig 仓库映射配置

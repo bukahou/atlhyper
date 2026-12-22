@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/config"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 	"AtlHyper/model_v3/slo"
@@ -77,6 +78,13 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 	setError := func() {
 		mu.Lock()
 		hasError = true
+		mu.Unlock()
+	}
+	// 列表各路这一轮查询失败的（OTelSignal*）：补回上一份之后据此标出沿用 / 没有可沿用的
+	failed := map[string]bool{}
+	markFailed := func(signal string) {
+		mu.Lock()
+		failed[signal] = true
 		mu.Unlock()
 	}
 
@@ -167,8 +175,9 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		snapshot.RecentTraces = cached.RecentTraces
 		// RecentLogs 不再缓存到快照（日志走 Command → ClickHouse 按需查询）
 		snapshot.LogsSummary = cached.LogsSummary
+		snapshot.StaleSignals = cached.StaleSignals // 缓存里是补回的那几路，照样标着
 	} else if s.dashboardRepo != nil {
-		defaultSince := 5 * time.Minute
+		defaultSince := slo.IngressRecentWindow
 
 		// 7 路：APMOperations / MetricsNodes(+Summary) / APMServices / APMTopology /
 		// SLOIngress(+Summary) / RecentTraces / LogsSummary。
@@ -193,6 +202,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			result, err := s.dashboardRepo.ListAllNodeMetrics(ctx)
 			if err != nil {
 				log.Warn("Dashboard MetricsNodes 查询失败", "err", err)
+				markFailed(cluster.OTelSignalNodeMetrics)
 				return
 			}
 			mu.Lock()
@@ -206,7 +216,11 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			result, err := s.dashboardRepo.ListAPMServices(ctx)
 			if err != nil {
 				log.Warn("Dashboard APMServices 查询失败", "err", err)
+				markFailed(cluster.OTelSignalAPMServices)
 				return
+			}
+			if result == nil {
+				result = []apm.APMService{} // 查询成功、窗口里没有服务：空切片，不按失败沿用上一份
 			}
 			mu.Lock()
 			snapshot.APMServices = result
@@ -218,6 +232,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			result, err := s.dashboardRepo.GetAPMTopology(ctx)
 			if err != nil {
 				log.Warn("Dashboard APMTopology 查询失败", "err", err)
+				markFailed(cluster.OTelSignalTopology)
 				return
 			}
 			mu.Lock()
@@ -227,9 +242,10 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 
 		go func() {
 			defer wg.Done()
-			result, err := s.dashboardRepo.ListIngressSLO(ctx, defaultSince)
+			result, _, err := s.dashboardRepo.ListIngressSLO(ctx, defaultSince)
 			if err != nil {
 				log.Warn("Dashboard SLOIngress 查询失败", "err", err)
+				markFailed(cluster.OTelSignalIngressSLO)
 				return
 			}
 			mu.Lock()
@@ -258,6 +274,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			summary, err := s.dashboardRepo.GetLogsSummary(ctx)
 			if err != nil {
 				log.Warn("Dashboard LogsSummary 查询失败", "err", err)
+				markFailed(cluster.OTelSignalLogs)
 				return
 			}
 			mu.Lock()
@@ -273,6 +290,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 				result, err := s.runtimeNow.LatestRuntimeByService(ctx)
 				if err != nil {
 					log.Warn("Dashboard RuntimeNow 查询失败", "err", err)
+					markFailed(cluster.OTelSignalRuntime)
 					return
 				}
 				mu.Lock()
@@ -336,6 +354,9 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 	if s.otelCache != nil {
 		restored = restoreMissingFromPrev(snapshot, s.otelCache)
 	}
+	if !dashboardFresh && s.dashboardRepo != nil {
+		snapshot.StaleSignals = s.otelSignals.staleSignals(failed, snapshot, now)
+	}
 	if s.serviceWorkloads != nil {
 		snapshot.ServiceWorkloads = s.serviceWorkloads.observe(rootCtx, now, snapshot.APMServices)
 	}
@@ -367,9 +388,10 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		if restored.SLOIngress {
 			ingestSLO = nil
 		}
-		ingestAPM := snapshot.APMServices
-		if restored.APMServices {
-			ingestAPM = nil
+		// 服务统计只在本轮真查到时进时序，且只进有新请求的服务：命中缓存、沿用上一份、同一批请求都不是新读数
+		var ingestAPM []apm.APMService
+		if !dashboardFresh && !restored.APMServices {
+			ingestAPM = s.apmReadings.newReadings(snapshot.APMServices)
 		}
 		s.conc.Ingest(ingestNodes, ingestSLO, ingestAPM, now)
 		if snapshot.APMTopology != nil && !restored.APMTopology {

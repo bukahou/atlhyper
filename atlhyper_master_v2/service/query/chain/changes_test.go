@@ -33,7 +33,7 @@ func TestWithChanges(t *testing.T) {
 		change(changes.KindRollout, "other", "x", t0.Add(-20*time.Hour), "{}"),                    // 24 小时内、别的命名空间
 		change(changes.KindCommand, "shop", "api", t0.Add(-50*time.Minute), `{"action":"scale"}`), // 不是发布
 	}
-	WithChanges(c, items, &onset, t0, "shop", time.Time{}, nil)
+	WithChanges(c, items, &onset, t0, "shop", time.Time{}, nil, nil)
 	if len(c.Changes) != 2 || c.Changes[0].Entity.Name != "web" || c.Changes[1].Entity.Name != "checkout" || c.Changes[1].BeforeStartSeconds == nil || *c.Changes[1].BeforeStartSeconds != 600 {
 		t.Errorf("时间轴内的调副本，加上开始前 10 分钟的发布（在时间轴外，但不久前、有关，列出来并写出早多久）：%+v", c.Changes)
 	}
@@ -43,14 +43,14 @@ func TestWithChanges(t *testing.T) {
 	}
 
 	quiet := &model.IncidentChain{Window: c.Window}
-	WithChanges(quiet, nil, &onset, t0, "shop", time.Time{}, nil)
+	WithChanges(quiet, nil, &onset, t0, "shop", time.Time{}, nil, nil)
 	if got := codes(quiet.ChangeSummary); len(got) != 2 || got[0] != insight.CodeChangesNoneInWindow || got[1] != insight.CodeChangesNoDeploy24h || quiet.Changes == nil {
 		t.Errorf("什么都没有：%v %+v", got, quiet.Changes)
 	}
 
 	// 方案换镜像也算发布
 	img := &model.IncidentChain{Window: c.Window}
-	WithChanges(img, []model.ChangeItem{change(changes.KindCommand, "shop", "api", t0.Add(-5*time.Minute), `{"action":"update_image"}`)}, &onset, t0, "shop", time.Time{}, nil)
+	WithChanges(img, []model.ChangeItem{change(changes.KindCommand, "shop", "api", t0.Add(-5*time.Minute), `{"action":"update_image"}`)}, &onset, t0, "shop", time.Time{}, nil, nil)
 	if got := codes(img.ChangeSummary); len(got) != 1 || got[0] != insight.CodeChangesDeployBeforeOnset {
 		t.Errorf("AtlHyper 换镜像：%v", got)
 	}
@@ -61,13 +61,13 @@ func TestWithChanges_RecordingGap(t *testing.T) {
 	onset := t0
 	window := model.ChainWindow{From: t0.Add(-8 * time.Minute).Format(time.RFC3339), To: t0.Add(25 * time.Minute).Format(time.RFC3339)}
 	quiet := &model.IncidentChain{Window: window}
-	WithChanges(quiet, nil, &onset, t0, "shop", t0.Add(-3*time.Hour), nil)
+	WithChanges(quiet, nil, &onset, t0, "shop", t0.Add(-3*time.Hour), nil, nil)
 	if got := codes(quiet.ChangeSummary); len(got) != 1 || got[0] != insight.CodeChangesRecordingGap || quiet.ChangeSummary[0].Params["at"] != t0.Add(-3*time.Hour).UTC().Format(time.RFC3339) {
 		t.Errorf("重启过：%v %+v", got, quiet.ChangeSummary)
 	}
 	// 重启在开始前 24 小时之外：照常下结论
 	old := &model.IncidentChain{Window: window}
-	WithChanges(old, nil, &onset, t0, "shop", t0.Add(-30*time.Hour), nil)
+	WithChanges(old, nil, &onset, t0, "shop", t0.Add(-30*time.Hour), nil, nil)
 	if got := codes(old.ChangeSummary); len(got) != 2 {
 		t.Errorf("重启早于回看范围：%v", got)
 	}
@@ -84,7 +84,7 @@ func TestWithChanges_RelatedAndMerged(t *testing.T) {
 		change(changes.KindScale, "sandbox", "x", t0.Add(4*time.Minute), `{}`),
 	}
 	related := map[string]bool{"shop/deployment/checkout": true, "shop/deployment/payment": true}
-	WithChanges(c, items, nil, t0, "shop", time.Time{}, related)
+	WithChanges(c, items, nil, t0, "shop", time.Time{}, related, nil)
 	names := []string{}
 	for _, ch := range c.Changes {
 		names = append(names, ch.Entity.Name+":"+string(ch.Detail))
@@ -105,7 +105,7 @@ func TestWithChanges_UnrelatedShortlyBeforeFolded(t *testing.T) {
 		change(changes.KindRollout, "shop", "web", t0.Add(-20*time.Minute), "{}"),     // 开始前 20 分钟、有关
 		change(changes.KindScale, "batch", "worker", t0.Add(-45*time.Minute), "{}"),   // 太早
 	}
-	WithChanges(c, items, nil, t0, "shop", time.Time{}, map[string]bool{"shop/deployment/web": true})
+	WithChanges(c, items, nil, t0, "shop", time.Time{}, map[string]bool{"shop/deployment/web": true}, nil)
 	if len(c.Changes) != 1 || c.Changes[0].Entity.Name != "web" || c.Changes[0].BeforeStartSeconds == nil || *c.Changes[0].BeforeStartSeconds != 1200 {
 		t.Errorf("有关的照旧列在外面：%+v", c.Changes)
 	}
@@ -142,7 +142,7 @@ func TestWithEntryPath(t *testing.T) {
 
 	// 没有声明：隧道仍在折叠里
 	c := &model.IncidentChain{Window: window}
-	WithChanges(c, items, nil, t0, "shop", time.Time{}, related)
+	WithChanges(c, items, nil, t0, "shop", time.Time{}, related, nil)
 	WithEntryPath(c, map[string]model.Phrase{})
 	if len(c.Changes) != 1 || c.Changes[0].Entity.Name != "web" || c.Changes[0].Related != nil || len(c.OtherChanges) != 2 {
 		t.Errorf("没有声明时照旧：%+v / %+v", c.Changes, c.OtherChanges)
@@ -150,7 +150,7 @@ func TestWithEntryPath(t *testing.T) {
 
 	// 声明了隧道：它进「有关」并写出为什么；按时间倒序
 	c = &model.IncidentChain{Window: window}
-	WithChanges(c, items, nil, t0, "shop", time.Time{}, related)
+	WithChanges(c, items, nil, t0, "shop", time.Time{}, related, nil)
 	WithEntryPath(c, map[string]model.Phrase{"edge/deployment/tunnel": declared})
 	if len(c.Changes) != 2 || c.Changes[0].Entity.Name != "web" || c.Changes[1].Entity.Name != "tunnel" {
 		t.Fatalf("隧道进有关、时间倒序：%+v", c.Changes)

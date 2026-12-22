@@ -5,17 +5,23 @@ package core
 import (
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
+
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
+	"AtlHyper/atlhyper_master_v2/aiops/expected"
+	"AtlHyper/atlhyper_master_v2/aiops/impact"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
+	"AtlHyper/atlhyper_master_v2/aiops/k8sevents"
 	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/model_v3/testtools"
 )
 
 // EngineConfig AIOps 引擎配置
@@ -32,6 +38,18 @@ type EngineConfig struct {
 	Detectors detector.Gate
 	// NodeReboots 变更记录器比出来的节点重启（节点不就绪或重启当根因）；nil = 只看节点的 Ready 条件
 	NodeReboots NodeReboots
+	// Releases 变更记录里工作负载的发布（同一次发布带出的几起归成一组）；nil = 不按发布归组
+	Releases Releases
+	// Expected 判断一起中断是不是计划内的；nil = 一律按正常故障
+	Expected expected.Judge
+	// TestTools 测试工具名单：来源命中名单前缀的 K8s 事件不记进事件（与 K8s 事件落库同一份）；空 = 都记
+	TestTools testtools.List
+	// RecurrenceJournal 复发日志（主库旁边另一个 SQLite 文件）：复发写进主库之前先记下，停机时没写成的下次启动补写；nil = 不记
+	RecurrenceJournal database.RecurrenceJournal
+	// Meter 事件写入积压、丢弃与复发补写的指标发到这里；nil = 只记日志
+	Meter metric.Meter
+	// Now 检测、状态机与归并用的时钟；nil = time.Now（测试用它让持续时间走完）
+	Now func() time.Time
 }
 
 // NewEngine 创建 AIOps 引擎
@@ -40,7 +58,10 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		cfg.FlushInterval = 5 * time.Minute
 	}
 
-	incStore := incident.NewStore(cfg.IncidentRepo)
+	incStore := incident.NewStore(cfg.IncidentRepo).WithRecurrenceJournal(cfg.RecurrenceJournal)
+	if cfg.Meter != nil {
+		incStore.ExportMetrics(cfg.Meter)
+	}
 
 	e := &engine{
 		store:         cfg.Store,
@@ -54,8 +75,14 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		detectors:     cfg.Detectors,
 		anomalyCache:  make(map[string][]*aiops.AnomalyResult),
 		coGroups:      cogroup.NewTracker(),
+		impacts:       impact.NewTracker(),
+		k8sEvents:     k8sevents.NewTracker(),
+		testTools:     cfg.TestTools,
 		nodeDowns:     nodedown.NewTracker(),
+		crashes:       baseline.NewCrashMemory(),
 		reboots:       cfg.NodeReboots,
+		releases:      cfg.Releases,
+		expected:      expectedIncidents{judge: cfg.Expected},
 		flushInterval: cfg.FlushInterval,
 	}
 
@@ -64,6 +91,11 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 
 	// 创建状态机，engine 本身作为 TransitionHandler；事件号由事件存储一侧分配
 	e.sm = statemachine.NewStateMachine(e, incident.NewIncidentID)
+	e.sm.SetExpected(e.ExpectedState, e.expectDetected)
+	if cfg.Now != nil {
+		e.now = cfg.Now
+		e.sm.SetClock(cfg.Now)
+	}
 
 	return e
 }

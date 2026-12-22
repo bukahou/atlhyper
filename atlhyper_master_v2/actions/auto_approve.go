@@ -1,0 +1,71 @@
+package actions
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
+)
+
+// autoApprove 3 档白名单里的方案：以 atlhyper 的名义批准并执行，写一条来源为 ai 的审计；
+// 同一对象正忙等批准失败时方案留在待批准，审计照写失败。
+// 执行那一刻自动执行要的几项（gapsOf + 授权）缺任何一项时不执行、方案留在待批准，审计与事件时间线记下缺的几项，返回 held = true
+func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) (held bool) {
+	start := s.now().UTC()
+	approved, err := s.approve(ctx, plan.ID, model.PlanActor{Name: actorSystem}, true)
+	entry := &database.AuditLog{
+		Timestamp: start, Username: actorSystem, Source: command.SourceAI, Action: "execute", Resource: "action_plan",
+		Path: "/api/v2/plans/" + plan.ID, StatusCode: 200, Success: err == nil,
+	}
+	if gaps := heldGaps(err); gaps != nil {
+		log.Info("白名单里的方案没有自动执行：要的几项没齐，留在待批准", "plan", plan.ID, "gaps", gapsJSON(gaps))
+		entry.StatusCode, entry.ErrorMessage, entry.PlanGapsJSON = 409, err.Error(), gapsJSON(gaps)
+		s.recordAutoHeld(context.WithoutCancel(ctx), plan, start, gaps)
+		if aerr := s.audit.Create(context.WithoutCancel(ctx), entry); aerr != nil {
+			log.Error("写没有自动执行的审计失败", "plan", plan.ID, "err", aerr)
+		}
+		return true
+	}
+	if err == nil {
+		entry.PlanGapsJSON = gapsJSON(approved.ApprovalGaps)
+		title := approved.Title
+		if title == "" {
+			title = model.PlanChangeLabel(approved.Change.Kind)
+		}
+		s.publish(aiops.ActivityPlanAuto, approved.IncidentID, actorSystem,
+			aiops.PlanActivity{ID: approved.ID, Title: title, Target: approved.Change.EntityKey(), Change: approved.Change.Kind})
+		entry.CommandID = executingCommand(approved) // 与人批准时网关记的一样：审计带上下发的指令
+		if approved.NotIssued() {
+			// 指令没能下发：指令历史里没有这条指令，与网关一样记失败、不带指令号
+			entry.Success, entry.CommandID = false, ""
+		}
+	}
+	switch {
+	case errors.Is(err, model.ErrPlanResultPending):
+		log.Warn("白名单里的方案没能下发，记失败暂时写不进库，之后补记", "plan", plan.ID, "err", err)
+		entry.StatusCode, entry.ErrorMessage = 503, err.Error()
+	case err != nil:
+		log.Warn("白名单里的方案没能自己执行，留在待批准", "plan", plan.ID, "err", err)
+		entry.StatusCode, entry.ErrorMessage = 409, err.Error()
+		if !isApproveConflict(err) {
+			entry.StatusCode = 500
+		}
+	}
+	if aerr := s.audit.Create(context.WithoutCancel(ctx), entry); aerr != nil {
+		log.Error("写自己执行的审计失败", "plan", plan.ID, "err", aerr)
+	}
+	return false
+}
+
+// approveConflicts 批准被拦下、没有执行的几种原因（网关回 409；自己执行时审计记 409，不当成执行失败）。
+// 来源的调查被取代时方案作废，别的留在待批准
+var approveConflicts = []error{model.ErrPlanTargetBusy, model.ErrPlanState, model.ErrPlanArgoManaged, model.ErrPlanHPAManaged, model.ErrPlanTargetMissing,
+	model.ErrPlanTargetReplaced, model.ErrPlanSuperseded}
+
+func isApproveConflict(err error) bool {
+	return slices.ContainsFunc(approveConflicts, func(target error) bool { return errors.Is(err, target) })
+}

@@ -12,8 +12,10 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/testtools"
 )
 
 const (
@@ -23,11 +25,12 @@ const (
 )
 
 type queryServiceParams struct {
-	Namespace string `json:"namespace" jsonschema:"服务的命名空间"`
-	Name      string `json:"name" jsonschema:"服务名（链路里的服务名，或 K8s Service 的名字）"`
-	TimeRange string `json:"time_range,omitempty" jsonschema:"统计最近多久：与服务页顶栏同一种写法（如 15m、1h、6h、24h、7d）；不给为最近 15 分钟。与 start / end 只给一种"`
-	Start     string `json:"start,omitempty" jsonschema:"统计一段绝对时间的起点（带时区偏移的 RFC 3339，如 2026-12-04T17:30:00+09:00），与 end 成对给；最长 7 天、最早 7 天以前"`
-	End       string `json:"end,omitempty" jsonschema:"统计一段绝对时间的终点，与 start 成对给"`
+	Namespace   string `json:"namespace" jsonschema:"服务的命名空间"`
+	Name        string `json:"name" jsonschema:"服务名（链路里的服务名，或 K8s Service 的名字）"`
+	Environment string `json:"environment,omitempty"`
+	TimeRange   string `json:"time_range,omitempty" jsonschema:"统计最近多久：与服务页顶栏同一种写法（如 15m、1h、6h、24h、7d）；不给为最近 15 分钟。与 start / end 只给一种"`
+	Start       string `json:"start,omitempty" jsonschema:"统计一段绝对时间的起点（带时区偏移的 RFC 3339，如 2026-12-04T17:30:00+09:00），与 end 成对给；最长 7 天、最早 7 天以前"`
+	End         string `json:"end,omitempty" jsonschema:"统计一段绝对时间的终点，与 start 成对给"`
 }
 
 type queryRoutingParams struct {
@@ -43,12 +46,16 @@ func serviceTools(d Deps) []*toolkit.Tool {
 			Name: "query_service",
 			Description: fmt.Sprintf("一个服务的详情，与服务详情页同一份（默认最近 %s，与服务页一样可以给 time_range 或 start / end 看别的时间，数与服务页顶栏选同一段时间时相同）：每秒请求、错误率、P50 / P95 / P99 延迟（毫秒）、状态、"+
 				"它对应的工作负载（类型、名字、副本、容器的镜像与资源申请 / 上限）、接口按 P95 从慢到快（最多 %d 个）、谁调用它、它调用谁以及处理请求的时间里花在每个下游上的占比、"+
-				"按基线判出的不正常指标、延迟目标（来自转到它的对外域名）。问「某服务慢不慢、慢在哪」时先用它。",
+				"每条调用的错误率与 P95（basis=caller 时按调用方记的出站段，被调方连不上、回包丢了也算失败；basis=callee 时只有被调方的记录，调用失败可能漏算；"+
+				"被调方自己记的另给，两边对不上时 mismatch 为 not_reached = 请求可能没到被调方、response_lost = 回包可能没回来）、认不出是哪个服务的对端的个数、"+
+				"按基线判出的不正常指标、延迟目标（来自转到它的对外域名）。名字给链路里的服务名或 K8s Service 名都行，结果里的 name 是链路里的名字；"+
+				"没有数的项不给，note 写明是没有链路数据、这段时间没有请求，还是要先给 environment。问「某服务慢不慢、慢在哪」时先用它。",
 				serviceWindowText, maxServiceOperations),
 			Mentions:    []toolkit.Mention{{Tools: []string{"query_traces"}, Text: "要看具体的慢请求再用 %s。"}},
 			Permission:  toolkit.PermAPMSummaryRead,
 			Sensitivity: toolkit.S0Shape,
 			Refs:        func(p queryServiceParams) []toolkit.Ref { return serviceRef(p.Namespace + "/" + p.Name) },
+			Refine:      environmentProp,
 			Handler: func(ctx context.Context, clusterID string, p queryServiceParams) (string, error) {
 				if d.Services == nil {
 					return "", errNotWired("服务详情")
@@ -57,13 +64,13 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				if err != nil {
 					return "", err
 				}
-				detail, err := d.Services.GetServiceDetail(ctx, clusterID, p.Namespace, p.Name, win)
+				detail, err := d.Services.GetServiceDetail(ctx, clusterID, p.Namespace, p.Name, win, envFilter(p.Environment))
 				if err != nil {
 					return "", fmt.Errorf("读服务详情失败: %w", err)
 				}
 				// 名单命名空间里的服务：与链路里没有这个服务同样的回答
-				if detail == nil || hiddenOf(ctx).HasNamespace(p.Namespace) {
-					return "", fmt.Errorf("%w：%s里链路中没有服务 %s/%s%s", toolkit.ErrInvalidParams, text, p.Namespace, p.Name, toolkit.MentionIn(ctx, routingHint))
+				if detail == nil || hiddenOf(ctx).HasNamespace(p.Namespace) || hiddenOf(ctx).HasNamespace(detail.Service.Namespace) {
+					return "", fmt.Errorf("%w：%s里链路中没有服务 %s/%s，也没有这个名字的 K8s Service%s", toolkit.ErrInvalidParams, text, p.Namespace, p.Name, toolkit.MentionIn(ctx, routingHint))
 				}
 				return marshal(serviceForModel(detail, text))
 			},
@@ -102,7 +109,7 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				if p.Name != "" {
 					return marshal(serviceMapping(snap, p.Namespace, p.Name))
 				}
-				routes := hostRoutes(snap, p.Host)
+				routes := hostRoutes(snap, p.Host, hiddenOf(ctx))
 				if p.Host != "" && routes["count"] == 0 && len(snap.Routes) > 0 {
 					return "", fmt.Errorf("%w：集群里没有对外域名 %q（host 写域名；按服务查给 namespace 与 name）", toolkit.ErrNotFound, p.Host)
 				}
@@ -183,6 +190,8 @@ func (q aiQuerier) RunInto(ctx context.Context, clusterID, action string, params
 	return json.Unmarshal([]byte(raw), out)
 }
 
+// serviceForModel 服务详情写给模型的样子（与服务详情页同一份数）。没有统计时不给请求量、错误率、延迟这几项（⛔ 不给 0），note 写明是哪一种没有：
+// 要先选环境、有链路数据但这段时间没有请求、没有链路数据
 func serviceForModel(d *model.ServiceDetailView, window string) map[string]any {
 	s := d.Service
 	ops := d.Operations
@@ -190,24 +199,70 @@ func serviceForModel(d *model.ServiceDetailView, window string) map[string]any {
 		ops = ops[:maxServiceOperations]
 	}
 	out := map[string]any{
-		"window": window, "name": s.Name, "namespace": s.Namespace, "traced": s.Traced,
-		"rps": s.RPS, "errorPct": s.ErrorPct, "p50Ms": s.P50Ms, "p95Ms": s.P95Ms, "p99Ms": s.P99Ms, "status": s.Status.Code,
+		"window": window, "name": s.Name, "namespace": s.Namespace, "traced": s.Traced || d.SeenInTraces, "status": s.Status.Code,
 		"incidentId": s.IncidentID, "workload": d.Workload, "operations": ops, "callers": d.Callers, "callees": d.Callees,
+		// 调用的数按 basis 那一方的记录（caller = 调用方记的出站段；callee = 只有被调方记的，调用失败可能漏算），
+		// 被调方记的另给（calleeCalls / calleeErrorPct / calleeP95Ms），对不上时 mismatch 给码；认不出的对端只有个数
+		"calleesUnresolved": d.CalleesUnresolved, "callsTruncated": d.CallsTruncated,
 		"abnormal": d.Abnormal, "latencyTarget": d.LatencyTarget,
+	}
+	if s.Environment != "" {
+		out["environment"] = s.Environment
+	}
+	var notes []string
+	if v := d.ViaK8sService; v != nil {
+		out["k8sService"] = v.Namespace + "/" + v.Name
+		notes = append(notes, fmt.Sprintf("按 K8s Service %s/%s 认到链路里的服务 %s/%s，下面都是这个链路服务的数；查链路、日志、错误时用链路里的名字", v.Namespace, v.Name, s.Namespace, s.Name))
+	}
+	switch {
+	case s.Traced:
+		out["rps"], out["errorPct"], out["p50Ms"], out["p95Ms"], out["p99Ms"] = s.RPS, s.ErrorPct, s.P50Ms, s.P95Ms, s.P99Ms
+	case d.EnvironmentRequired:
+		names := make([]string, 0, len(d.Environments))
+		for _, e := range d.Environments {
+			names = append(names, e.Name)
+		}
+		out["environments"] = names
+		notes = append(notes, "这个服务在几个环境里都有数据，不合在一起算：给 environment 再查一次（environments 里的空串是没报环境的那个，按环境筛不出它）")
+	case d.SeenInTraces:
+		notes = append(notes, "这个服务有链路数据，但这段时间里没有请求：请求量、错误率、延迟没有数，不是 0")
+	default:
+		delete(out, "operations")
+		// 别的服务调它、它调别的服务，另一头记了的照给；都没有时不给空的
+		if len(d.Callers) == 0 && len(d.Callees) == 0 && d.CalleesUnresolved.Calls == 0 {
+			for _, k := range []string{"callers", "callees", "calleesUnresolved", "callsTruncated"} {
+				delete(out, k)
+			}
+		}
+		notes = append(notes, "它自己没有链路数据：请求量、错误率、延迟和接口都没有数，不是 0")
+	}
+	if len(notes) > 0 {
+		out["note"] = strings.Join(notes, "。")
 	}
 	return out
 }
 
-// routedBackend 域名转给的一个 K8s Service 与它对应的工作负载、链路里的名字
+// routedBackend 域名转给的一个 K8s Service 与它对应的工作负载、链路里的服务（命名空间、名字、环境：查 query_service 用这三项）
 type routedBackend struct {
-	Service    string `json:"service"`
-	Workload   string `json:"workload"`
-	TracedName string `json:"tracedName"`
+	Service           string `json:"service"`
+	Workload          string `json:"workload"`
+	TracedName        string `json:"tracedName"`
+	TracedNamespace   string `json:"tracedNamespace"`
+	TracedEnvironment string `json:"tracedEnvironment,omitempty"`
 }
 
 func backendOf(snap *cluster.ClusterSnapshot, key string) routedBackend {
 	ns, name, _ := strings.Cut(key, "/")
-	return routedBackend{Service: key, Workload: snap.ResolveService(ns, name).WorkloadKey(), TracedName: snap.TracedName(ns, name)}
+	id := tracedIdentity(snap, ns, name)
+	return routedBackend{Service: key, Workload: serviceresolve.Of(snap).ResolveService(ns, name).WorkloadKey(), TracedName: id.Name, TracedNamespace: id.Namespace, TracedEnvironment: id.Env}
+}
+
+// tracedIdentity K8s Service 在链路里的服务身份（按 K8s 落点反查）；对不上时原样（命名空间与名字照旧、不带环境）
+func tracedIdentity(snap *cluster.ClusterSnapshot, k8sNamespace, k8sName string) serviceresolve.TracedIdentity {
+	if id, ok := serviceresolve.Of(snap).TracedIdentityOf(k8sNamespace, k8sName); ok {
+		return id
+	}
+	return serviceresolve.TracedIdentity{Namespace: k8sNamespace, Name: k8sName}
 }
 
 // entryPathForModel 这个域名从外面进来经过的组件（与调查上下文那一节同一个出处）
@@ -229,7 +284,8 @@ func entryPathForModel(p *entrypath.Path) map[string]any {
 	return map[string]any{"routes": p.Routes, "gateways": p.Gateways, "declared": declared, "note": note}
 }
 
-func hostRoutes(snap *cluster.ClusterSnapshot, host string) map[string]any {
+// hostRoutes 对外域名 → 后端；测试工具名单命名空间里的后端在读到时就去掉，后端全在名单里的域名整条不列（条数随之）
+func hostRoutes(snap *cluster.ClusterSnapshot, host string, hidden testtools.List) map[string]any {
 	type route struct {
 		Host     string          `json:"host"`
 		Backends []routedBackend `json:"backends"`
@@ -241,7 +297,13 @@ func hostRoutes(snap *cluster.ClusterSnapshot, host string) map[string]any {
 		}
 		rt := route{Host: r.Host, Backends: []routedBackend{}}
 		for _, b := range r.Backends {
+			if ns, _, _ := strings.Cut(b, "/"); hidden.HasNamespace(ns) {
+				continue
+			}
 			rt.Backends = append(rt.Backends, backendOf(snap, b))
+		}
+		if len(rt.Backends) == 0 && len(r.Backends) > 0 {
+			continue
 		}
 		routes = append(routes, rt)
 		if len(routes) == maxRoutingHosts {
@@ -256,7 +318,7 @@ func hostRoutes(snap *cluster.ClusterSnapshot, host string) map[string]any {
 }
 
 func serviceMapping(snap *cluster.ClusterSnapshot, namespace, name string) map[string]any {
-	target := snap.ResolveService(namespace, name)
+	target := serviceresolve.Of(snap).ResolveService(namespace, name)
 	pods := make([]string, 0, min(len(target.Pods), maxRoutingPods))
 	for _, p := range target.Pods {
 		if len(pods) == maxRoutingPods {
@@ -278,9 +340,14 @@ func serviceMapping(snap *cluster.ClusterSnapshot, namespace, name string) map[s
 			}
 		}
 	}
-	return map[string]any{
+	traced := tracedIdentity(snap, namespace, name)
+	out := map[string]any{
 		"namespace": namespace, "name": name, "k8sService": k8sService,
 		"workload": target.WorkloadKey(), "pods": pods, "podCount": len(target.Pods),
-		"tracedName": snap.TracedName(namespace, name), "hosts": hosts,
+		"tracedName": traced.Name, "tracedNamespace": traced.Namespace, "hosts": hosts,
 	}
+	if traced.Env != "" {
+		out["tracedEnvironment"] = traced.Env
+	}
+	return out
 }

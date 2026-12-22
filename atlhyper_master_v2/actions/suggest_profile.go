@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -22,7 +23,7 @@ import (
 
 // 服务慢而 CPU 不高 → 建议抓一次协程剖析（只由规则提，2 档以上；方案由 PlanService.ProposeProfile 建）。
 // 时间多半花在等待上（锁、连接池、下游），协程剖析能看到停在哪。门槛：
-//   - 事件里有这个服务的延迟类信号（latencySignals，与成功条件共用）；
+//   - 事件里有这个服务的延迟类信号（aiops.IsLatencySignal，与成功条件共用）；
 //   - 事件的源头就是它自己（服务、它的工作负载或 Pod；源头是下游时抓它只会看到都在等下游）；
 //   - 它每个 Pod 的 CPU 都不到上限的 profileCPUMaxPct（没写上限的按申请算，两样都没写、或没有用量的不判）；
 //   - 它有带剖析端口、在运行的 Pod（与服务详情剖析页签同一个判断）。
@@ -46,7 +47,7 @@ type profileProposer interface {
 
 // ProfileTargetReader 一个服务里能抓的 Pod（profiles.Service 满足）
 type ProfileTargetReader interface {
-	Targets(ctx context.Context, clusterID, namespace, service string) (*model.ProfileTargets, error)
+	Targets(ctx context.Context, clusterID, namespace, service string, env *string) (*model.ProfileTargets, error)
 }
 
 // ProfileSuggestDeps 判门槛要的数
@@ -87,7 +88,11 @@ func NewProfileSuggester(planner profileProposer, deps ProfileSuggestDeps) *Prof
 
 // OnTransition 引擎的订阅回调：升级为事件中、复发时入队，别的不管
 func (s *ProfileSuggester) OnTransition(t aiops.IncidentTransition) {
-	if t.Kind != aiops.TransitionEscalated && t.Kind != aiops.TransitionRecurred {
+	if t.Expected != nil {
+		return // 计划内的中断不提方案
+	}
+	overdue := t.Kind == aiops.TransitionExpectedOverdue && t.ToState == aiops.StateIncident // 转成正常故障：补上升级那一次
+	if t.Kind != aiops.TransitionEscalated && t.Kind != aiops.TransitionRecurred && !overdue {
 		return
 	}
 	t.Members = append([]string(nil), t.Members...) // 成员切片可能被引擎复用
@@ -168,12 +173,12 @@ func (s *ProfileSuggester) handle(t aiops.IncidentTransition) {
 		root = t.SubjectKey
 	}
 	for _, svc := range services {
-		targets, err := s.deps.Targets.Targets(ctx, t.ClusterID, svc.namespace, svc.name)
+		targets, err := s.deps.Targets.Targets(ctx, t.ClusterID, svc.namespace, svc.name, svc.env())
 		if err != nil {
 			log.Warn("读能抓的 Pod 失败，这个服务不判", "incident", t.IncidentID, "service", svc.name, "err", err)
 			continue
 		}
-		in := suggestInput{Namespace: svc.namespace, Service: svc.name, RootCause: root, Members: t.Members, Snap: snap, Targets: targets}
+		in := suggestInput{Namespace: svc.namespace, Service: svc.name, Env: svc.env(), RootCause: root, Members: t.Members, Snap: snap, Targets: targets}
 		in.P99Now, in.P99Usual = s.p99(t.ClusterID, svc, snap)
 		out, ok := shouldSuggest(in)
 		if !ok {
@@ -193,8 +198,9 @@ func (s *ProfileSuggester) handle(t aiops.IncidentTransition) {
 // p99 服务现在的 P99 与平时的（基线 EMA，点数够了才算）；不知道为 0
 func (s *ProfileSuggester) p99(clusterID string, svc serviceRef, snap *cluster.ClusterSnapshot) (now, usual float64) {
 	if snap.OTel != nil {
+		env := svc.env()
 		for _, a := range snap.OTel.APMServices {
-			if a.Namespace == svc.namespace && a.Name == svc.name {
+			if a.Namespace == svc.namespace && a.Name == svc.name && (env == nil || a.Environment == *env) {
 				now = a.P99Ms
 			}
 		}
@@ -212,16 +218,25 @@ func (s *ProfileSuggester) p99(clusterID string, svc serviceRef, snap *cluster.C
 	return now, usual
 }
 
-type serviceRef struct{ namespace, name string }
+// serviceRef 信号里的服务实体：键原样留着（带环境），命名空间与服务名供剖析与按名字的查找用
+type serviceRef struct{ namespace, name, entityKey string }
 
-func (r serviceRef) key() string { return aiops.EntityKey(r.namespace, "service", r.name) }
+func (r serviceRef) key() string { return r.entityKey }
+
+// env 键里带的环境；不带（没报环境，或环境进键之前开的事件）时为 nil：不分环境认 Pod，与以前一样
+func (r serviceRef) env() *string {
+	if id, ok := aiops.ParseServiceKey(r.entityKey); ok && id.Env != "" {
+		return &id.Env
+	}
+	return nil
+}
 
 // slowServices 事件信号里出过延迟类信号的服务（按出现顺序去重）
 func slowServices(signals []*database.AIOpsIncidentSignal) []serviceRef {
 	var out []serviceRef
 	seen := map[string]bool{}
 	for _, sig := range signals {
-		if sig == nil || !slices.Contains(latencySignals, sig.Metric) {
+		if sig == nil || !aiops.IsLatencySignal(sig.Metric) {
 			continue
 		}
 		ns, typ, name := aiops.SplitEntityKey(sig.EntityKey)
@@ -229,7 +244,7 @@ func slowServices(signals []*database.AIOpsIncidentSignal) []serviceRef {
 			continue
 		}
 		seen[sig.EntityKey] = true
-		out = append(out, serviceRef{ns, name})
+		out = append(out, serviceRef{ns, name, sig.EntityKey})
 	}
 	return out
 }
@@ -237,6 +252,7 @@ func slowServices(signals []*database.AIOpsIncidentSignal) []serviceRef {
 // suggestInput 判一个服务要不要建议抓剖析的全部输入（纯函数 shouldSuggest 用）
 type suggestInput struct {
 	Namespace, Service string
+	Env                *string  // 信号实体键里的环境；nil = 键不带环境（不分环境认，与以前一样）
 	RootCause          string   // 事件的源头（实体键）
 	Members            []string // 事件成员（优先抓它们）
 	Snap               *cluster.ClusterSnapshot
@@ -254,9 +270,14 @@ func shouldSuggest(in suggestInput) (suggestion, bool) {
 	if in.Snap == nil || in.Targets == nil || !in.Targets.Instrumented {
 		return suggestion{}, false
 	}
-	target := in.Snap.ResolveService(in.Namespace, in.Service)
+	target := serviceresolve.Of(in.Snap).ResolveServiceEnv(in.Namespace, in.Service, in.Env)
 	if target.Workload == "" || len(target.Pods) == 0 {
 		return suggestion{}, false
+	}
+	// 方案的对象是服务背后的 K8s 工作负载：命名空间取它的 K8s 落点（与抓剖析的指令发往的命名空间同一个）
+	k8sNs := target.K8sNamespace
+	if k8sNs == "" {
+		k8sNs = in.Namespace
 	}
 	if !ownSource(in.RootCause, in.Namespace, in.Service, target) {
 		return suggestion{}, false
@@ -272,7 +293,7 @@ func shouldSuggest(in suggestInput) (suggestion, bool) {
 			of = "request"
 		}
 	}
-	pod := choosePod(in.Targets, in.Members, in.Namespace)
+	pod := choosePod(in.Targets, in.Members, k8sNs)
 	if pod == "" {
 		return suggestion{}, false
 	}
@@ -284,18 +305,18 @@ func shouldSuggest(in suggestInput) (suggestion, bool) {
 		params["usualMs"] = math.Round(in.P99Usual*10) / 10
 	}
 	return suggestion{
-		change: model.PlanChange{Kind: model.ChangeCaptureProfile, Target: model.PlanTarget{Kind: target.Kind, Namespace: in.Namespace, Name: target.Workload},
-			Service: in.Service, Pod: pod, ProfileKind: command.ProfileGoroutine},
+		change: model.PlanChange{Kind: model.ChangeCaptureProfile, Target: model.PlanTarget{Kind: target.Kind, Namespace: k8sNs, Name: target.Workload},
+			Service: in.Service, ServiceNamespace: &in.Namespace, Environment: in.Env, Pod: pod, ProfileKind: command.ProfileGoroutine},
 		reason: model.NewPhrase(code, params),
 	}, true
 }
 
 // ownSource 事件的源头是不是这个服务自己：服务实体、它的工作负载或它名下的 Pod
-func ownSource(root, namespace, service string, target cluster.ServiceTarget) bool {
+func ownSource(root, namespace, service string, target serviceresolve.ServiceTarget) bool {
 	if root == "" {
 		return false
 	}
-	if root == aiops.EntityKey(namespace, "service", service) || root == aiops.EntityKey(namespace, strings.ToLower(target.Kind), target.Workload) {
+	if id, ok := aiops.ParseServiceKey(root); (ok && id.Namespace == namespace && id.Name == service) || root == aiops.EntityKey(target.K8sNamespace, strings.ToLower(target.Kind), target.Workload) {
 		return true
 	}
 	for _, p := range target.Pods {
@@ -307,17 +328,20 @@ func ownSource(root, namespace, service string, target cluster.ServiceTarget) bo
 }
 
 // podCPUPct Pod 的 CPU 用量占上限的百分比（每个容器都写了上限）；不全时按申请（每个容器都写了申请）；
-// 两样都不全、或没有用量（metrics-server 没给）时 ok = false
+// 两样都不全、或没有用量（metrics-server 没给、写法认不出）时 ok = false
 func podCPUPct(p *cluster.Pod) (pct float64, of string, ok bool) {
 	if p.Status.CPUUsage == "" || len(p.Containers) == 0 {
 		return 0, "", false
 	}
-	usage := modelv3.ParseCPU(p.Status.CPUUsage)
+	usage, known := modelv3.ParseCPU(p.Status.CPUUsage)
+	if !known {
+		return 0, "", false
+	}
 	sum := func(field func(c cluster.PodContainerDetail) map[string]string) (int64, bool) {
 		var total int64
 		for _, c := range p.Containers {
-			v := modelv3.ParseCPU(field(c)["cpu"])
-			if v <= 0 {
+			v, ok := modelv3.ParseCPU(field(c)["cpu"])
+			if !ok || v <= 0 {
 				return 0, false
 			}
 			total += v
@@ -333,11 +357,11 @@ func podCPUPct(p *cluster.Pod) (pct float64, of string, ok bool) {
 	return 0, "", false
 }
 
-// choosePod 抓哪个：事件成员里属于这个服务、能抓且在运行的优先；没有时取能抓且在运行的、按名字排第一个
-func choosePod(t *model.ProfileTargets, members []string, namespace string) string {
+// choosePod 抓哪个：事件成员里属于这个服务（Pod 的键按 K8s 命名空间）、能抓且在运行的优先；没有时取能抓且在运行的、按名字排第一个
+func choosePod(t *model.ProfileTargets, members []string, k8sNamespace string) string {
 	for _, m := range members {
 		ns, typ, name := aiops.SplitEntityKey(m)
-		if typ != "pod" || ns != namespace {
+		if typ != "pod" || ns != k8sNamespace {
 			continue
 		}
 		if slices.ContainsFunc(t.Pods, func(p model.ProfileTargetPod) bool { return p.Name == name && p.Ready }) {
@@ -366,9 +390,11 @@ func (s *PlanService) ProposeProfile(ctx context.Context, clusterID, incidentID 
 	if err != nil {
 		return nil, err
 	}
+	// 同一起事件同一个服务只建一次（不论状态）；环境进键之前建的方案记的是去掉环境的键，当别名一起认
+	keys := aiops.ServiceKeyAliases(change.EntityKey())
 	for _, r := range existing {
-		if r.Source == model.PlanSourceProfileSuggestion && r.TargetKey == change.EntityKey() {
-			return s.Get(ctx, r.ID) // 同一起事件同一个服务只建一次（不论状态）
+		if r.Source == model.PlanSourceProfileSuggestion && slices.Contains(keys, r.TargetKey) {
+			return s.Get(ctx, r.ID)
 		}
 	}
 	created, err := s.create(ctx, &model.ActionPlan{ClusterID: clusterID, IncidentID: incidentID, Source: model.PlanSourceProfileSuggestion,

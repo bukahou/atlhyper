@@ -67,7 +67,8 @@ func LoadConfig() {
 		"sessionIdleTimeout", cfg.Session.IdleTimeout.String(),
 		"sessionMaxLifetime", cfg.Session.MaxLifetime.String())
 	// 名单本身（不是凭据）：空时写「空」，配了就能在启动日志里核对生效的是哪几项
-	log.Info("测试工具名单", "namespaces", listText(cfg.TestTools.Namespaces), "eventApiPrefixes", listText(cfg.TestTools.EventAPIPrefixes))
+	log.Info("测试工具名单", "namespaces", listText(cfg.TestTools.Namespaces), "eventApiPrefixes", listText(cfg.TestTools.EventAPIPrefixes),
+		"annotationPrefixes", listText(cfg.TestTools.AnnotationPrefixes))
 }
 
 // listText 名单写进日志的样子：空为「空」

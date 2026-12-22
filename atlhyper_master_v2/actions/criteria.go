@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -12,11 +13,13 @@ const (
 	defaultWatch = 10 * time.Minute
 )
 
-// Reading 一个条件这一轮读到的数：Known = 读到了；Samples = 判定窗口里的请求数（服务指标用，其余为 -1）
+// Reading 一个条件这一轮读到的数：Known = 读到了；Samples = 判定窗口里的请求数（服务指标用，其余为 -1）；
+// Partial = 读到的只是一部分（滚动完成之后 Pod 重建过，之前的容器结束记录看不到）
 type Reading struct {
 	Value   float64
 	Known   bool
 	Samples int64
+	Partial bool
 }
 
 // Outcome 一个条件（或整个方案）这一轮的结果
@@ -27,6 +30,7 @@ const (
 	OutcomeMet                    // 达标
 	OutcomeNotMet                 // 没达标
 	OutcomeNoData                 // 期满了还读不到
+	OutcomePartial                // 期满了只看得到一部分（滚动完成之后 Pod 重建过，之前的容器结束记录看不到）
 	OutcomeTooFew                 // 服务指标：判定窗口里请求太少，没法判
 )
 
@@ -58,6 +62,13 @@ func JudgeCriterion(c model.PlanCriterion, r Reading, due bool) Outcome {
 		return OutcomePending
 	}
 	met := compare(r.Value, c.Op, c.Value)
+	if r.Partial && met {
+		// 看得到的这部分达标不等于真的达标：期满前等、期满后看不全（看得到的已经没达标照常判）
+		if due {
+			return OutcomePartial
+		}
+		return OutcomePending
+	}
 	switch {
 	case !met && earlyFail[c.Metric]:
 		return OutcomeNotMet
@@ -69,7 +80,7 @@ func JudgeCriterion(c model.PlanCriterion, r Reading, due bool) Outcome {
 	return OutcomeNotMet
 }
 
-// combineOutcomes 方案整体：任一没达标 → 没达标；还有在等的 → 等；有读不到 → 没数据；有请求太少 → 数据不够；全部达标 → 达标
+// combineOutcomes 方案整体：任一没达标 → 没达标；还有在等的 → 等；有读不到 → 没数据；有看不全 → 看不全；有请求太少 → 数据不够；全部达标 → 达标
 func combineOutcomes(outcomes []Outcome) Outcome {
 	has := map[Outcome]bool{}
 	for _, o := range outcomes {
@@ -82,6 +93,8 @@ func combineOutcomes(outcomes []Outcome) Outcome {
 		return OutcomePending
 	case has[OutcomeNoData]:
 		return OutcomeNoData
+	case has[OutcomePartial]:
+		return OutcomePartial
 	case has[OutcomeTooFew]:
 		return OutcomeTooFew
 	}
@@ -89,8 +102,9 @@ func combineOutcomes(outcomes []Outcome) Outcome {
 }
 
 // evaluate 一轮判断：工作负载指标从快照读（重启与内存超限从 countFrom 起数），服务指标用期满时现查的读数（没查时为读不到）。
-// 对象不在快照里时 missing = true
-func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []model.PlanCriterion, countFrom time.Time, due bool, service map[string]Reading) (Outcome, bool) {
+// rolloutDone 滚动完成的时刻（还没完为零值）：之后才建的 Pod 是被删掉重建的，重启与内存超限看不全。
+// 要用的数据这一轮没采到的条件按读不到算（见 criterionCollected）。对象不在快照里时 missing = true（调用方先用 judgeable 核过这一类采到了）
+func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []model.PlanCriterion, countFrom, rolloutDone time.Time, due bool, service map[string]Reading) (Outcome, bool) {
 	w := findWorkload(snap, c.Target.Kind, c.Target.Namespace, c.Target.Name)
 	if w == nil {
 		return OutcomeNotMet, true
@@ -98,10 +112,15 @@ func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []mode
 	outcomes := make([]Outcome, 0, len(criteria))
 	for _, cr := range criteria {
 		var r Reading
-		if model.IsServiceCriterion(cr.Metric) {
+		switch {
+		case model.IsServiceCriterion(cr.Metric):
 			r = service[cr.Metric] // 没现查（还没到期）时为读不到：期满前判「等」
-		} else if v, ok := measure(snap, w, c.Target, cr.Metric, countFrom); ok {
-			r = Reading{Value: v, Known: true, Samples: -1}
+		case !criterionCollected(snap, c.Target, cr.Metric):
+			// 读不到：沿用的记录可能漏了新的终止，留空的会数成零
+		default:
+			if v, ok := measure(snap, w, c.Target, cr.Metric, countFrom); ok {
+				r = Reading{Value: v, Known: true, Samples: -1, Partial: readsTerminations[cr.Metric] && rebuiltSince(snap, c.Target, rolloutDone)}
+			}
 		}
 		outcomes = append(outcomes, JudgeCriterion(cr, r, due))
 	}
@@ -116,6 +135,23 @@ func rolledOut(snap *cluster.ClusterSnapshot, c model.PlanChange) bool {
 	}
 	v, ok := measure(snap, w, c.Target, model.CriterionAvailable, time.Time{})
 	return ok && v >= 1
+}
+
+// readsTerminations 读容器上一次结束记录的条件：Pod 被删掉重建后之前的记录看不到
+var readsTerminations = map[string]bool{model.CriterionRestarts: true, model.CriterionOOMKills: true}
+
+// rebuiltSince 对象的 Pod 里有没有在 at（滚动完成）之后才建的；at 为零值（还没滚动完）时不算
+func rebuiltSince(snap *cluster.ClusterSnapshot, t model.PlanTarget, at time.Time) bool {
+	if at.IsZero() {
+		return false
+	}
+	pods, _ := serviceresolve.Of(snap).PodsOwnedBy(t.Namespace, t.Kind, t.Name)
+	for _, p := range pods {
+		if p.Summary.CreatedAt.After(at) {
+			return true
+		}
+	}
+	return false
 }
 
 func measure(snap *cluster.ClusterSnapshot, w *workload, t model.PlanTarget, metric string, countFrom time.Time) (float64, bool) {

@@ -164,8 +164,8 @@ func (r *sloRepo) GetAllDomains(ctx context.Context, clusterID string) ([]string
 	return domains, rows.Err()
 }
 
-func (r *sloRepo) DeleteRouteMapping(ctx context.Context, clusterID, domain, pathPrefix string) error {
-	query, args := r.dialect.DeleteRouteMapping(clusterID, domain, pathPrefix)
+func (r *sloRepo) DeleteRouteMapping(ctx context.Context, clusterID, domain, pathPrefix, serviceKey string) error {
+	query, args := r.dialect.DeleteRouteMapping(clusterID, domain, pathPrefix, serviceKey)
 	_, err := r.db.ExecContext(ctx, query, args...)
 	return err
 }

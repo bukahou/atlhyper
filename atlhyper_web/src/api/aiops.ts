@@ -5,6 +5,7 @@
 import { get, post } from "./request";
 import type { IncidentDetailGrouping, IncidentListGrouping } from "@/types/incident-grouping";
 import type { IncidentDetailView } from "@/types/incident-view";
+import type { components } from "@/types/api.gen";
 
 // ==================== 类型定义 ====================
 
@@ -59,7 +60,6 @@ export interface CausalTreeNode {
 export interface EntityRiskDetail extends EntityRisk {
   metrics: AnomalyResult[];
   propagation: PropagationPath[];
-  causalChain: CausalEntry[];
   causalTree?: CausalTreeNode[];
 }
 
@@ -108,13 +108,6 @@ export interface PropagationPath {
   contribution: number;
 }
 
-export interface CausalEntry {
-  entityKey: string;
-  metricName: string;
-  deviation: number;
-  detectedAt: number;
-}
-
 // 依赖图相关
 export interface DependencyGraph {
   clusterId: string;
@@ -153,8 +146,10 @@ export interface Incident extends IncidentListGrouping {
   id: string;
   /** 处理人（认领 / 转交后）；没人认领为 null。旧版主控不给这个字段 */
   owner?: IncidentOwner | null;
-  /** 处理人一栏显示哪种（后端判）：有人认领 / 进行中没人认领 / 没人认领、按方案恢复 / 没人认领就恢复了 */
-  ownerStatus?: "claimed" | "unclaimed" | "plan_recovered" | "self_recovered";
+  /** 处理人版本（后端给）：认领 / 转交 / 放手时原样带回去，期间别人改过处理人时后端回 409 owner_changed。旧版主控不给 */
+  ownerVersion?: number;
+  /** 处理人一栏显示哪种（后端判）：有人认领 / 进行中没人认领 / 没人认领、按方案恢复 / 没人认领就恢复了 / 计划内的中断不需要认领 */
+  ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed" | "not_needed";
   /** ownerStatus = plan_recovered 时：几份方案达标、哪些人批准的（看不到操作人时为空）、有没有 AtlHyper 自己执行的；其余为 null */
   planRecovery?: { plans: number; approvedBy: string[]; auto: boolean } | null;
   /** 进行中、没人认领时：第一条通知发出去多少秒了；不适用或还没发出过通知为 null。旧版主控不给 */
@@ -168,6 +163,8 @@ export interface Incident extends IncidentListGrouping {
   conditionHidden?: boolean;
   /** source = detector 时：哪一项、哪个域名；其余为 null */
   detector?: IncidentDetector | null;
+  /** 计划内的中断：哪一种、叫什么、到什么时候没恢复就转成正常故障、转的时刻；不是计划内开的为 null。旧版主控不给 */
+  expected?: import("@/types/api.gen").components["schemas"]["IncidentExpected"] | null;
   /** 复盘状态：none / draft / confirmed / skipped；还在进行为空串。旧版主控不给 */
   postmortemStatus?: string;
   clusterId: string;
@@ -204,14 +201,20 @@ export interface Incident extends IncidentListGrouping {
   recurrence: number;
   /** 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它从新到旧排） */
   lastActiveAt: string;
-  /** 实际出问题的时长（秒）：开始与每次复发各起一段、进入恢复观察止一段，各段相加（后端算，⛔ 前端不另算） */
+  /** 实际出问题的时长（秒）：开始与每次复发各起一段、风险回落止一段，各段相加（后端算，⛔ 前端不另算） */
   activeSeconds: number;
+  /** 因失联关闭：不知道何时结束（后端给），activeSeconds 为 0，页面写「不知道何时结束」不写时长 */
+  endUnknown: boolean;
   /** 出问题的段数（= 复发次数 + 1） */
   episodes: number;
   /** 这一轮的起点：从最后一段往前，与上一段的恢复相隔不到同一起的门槛的几段算同一轮（后端算）；没复发过为开始时刻 */
   roundStartedAt: string;
   /** 这一轮从第几段起（从 1 算）；没复发过为 1 */
   roundFirstEpisode: number;
+  /** 风险已回落、正在确认（「已回落，确认中」）；其余为 null。还要等几秒由后端给（⛔ 前端不另算） */
+  clearing: { since: string; confirmAt: string; remainingSeconds: number } | null;
+  /** 这一项证据不足：这一轮所依据、采集断了的几路（哪一路、沿用还是没采到、最后可信时间，后端给码）；没有为 null。旧版主控不给 */
+  evidenceGaps?: import("@/types/api.gen").components["schemas"]["AIOpsEvidenceGap"][] | null;
   createdAt: string;
 }
 
@@ -334,6 +337,8 @@ export interface IncidentListParams {
   owner?: "none";
   /** pending = 已恢复、复盘还没完成 */
   postmortem?: "pending";
+  /** 计划内的中断：exclude 不列、only 只列、不给都列（转成正常故障的不算计划内） */
+  expected?: "exclude" | "only";
 }
 
 /** 事件列表各筛选的个数（后端随列表一起给） */
@@ -343,6 +348,8 @@ export interface IncidentCounts {
   resolved: number;
   unowned: number;
   postmortemPending: number;
+  /** 计划内的中断（不在上面几个数里）；旧版主控不给 */
+  expected?: number;
 }
 
 // 依赖图追踪（G3 接线，2026-08-29）：从某实体出发沿边遍历上/下游。
@@ -355,9 +362,19 @@ export interface GraphTraceResult {
 
 // 事件
 /** 事件列表的一页与总数（总数由后端数，不受 limit 约束） */
-export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<{ incidents: Incident[]; total: number; counts?: IncidentCounts }> {
-  const resp = (await get<{ data: Incident[]; total: number; counts?: IncidentCounts }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
-  return { incidents: resp?.data ?? [], total: resp?.total ?? 0, counts: resp?.counts };
+export interface IncidentPage {
+  incidents: Incident[];
+  total: number;
+  counts?: IncidentCounts;
+  /** 同样的筛选条件下计划内的中断有几起（不看这一页列不列它们）；旧版主控不给，按 0 */
+  expectedCount: number;
+  /** 最近一次计划内的中断合起来说（不看筛选）；没有、旧版主控不给时为 null */
+  latestExpected: components["schemas"]["ExpectedRound"] | null;
+}
+
+export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<IncidentPage> {
+  const resp = (await get<{ data: Incident[]; total: number; counts?: IncidentCounts; expectedCount?: number; latestExpected?: IncidentPage["latestExpected"] }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
+  return { incidents: resp?.data ?? [], total: resp?.total ?? 0, counts: resp?.counts, expectedCount: resp?.expectedCount ?? 0, latestExpected: resp?.latestExpected ?? null };
 }
 
 // 历史事件模式（G2 接线，2026-08-29）：同一实体过去反复出的事件归组。
@@ -424,16 +441,17 @@ export async function getIncidentInvestigation(id: string, signal?: AbortSignal)
 export type IncidentOwner = import("@/types/api.gen").components["schemas"]["OwnerReply"]["owner"] & {};
 export type Assignee = import("@/types/api.gen").components["schemas"]["AssigneeList"]["users"][number];
 
-export async function claimIncident(id: string): Promise<IncidentOwner | null> {
-  return (await post<{ owner: IncidentOwner | null }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/claim`, {})).data.owner;
+/** ownerVersion：页面看到的处理人版本（事件的 ownerVersion） */
+export async function claimIncident(id: string, ownerVersion: number): Promise<IncidentOwner | null> {
+  return (await post<{ owner: IncidentOwner | null }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/claim`, { ownerVersion })).data.owner;
 }
 
-export async function handoffIncident(id: string, toUserId: number, note: string): Promise<IncidentOwner | null> {
-  return (await post<{ owner: IncidentOwner | null }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/handoff`, { toUserId, note })).data.owner;
+export async function handoffIncident(id: string, toUserId: number, note: string, ownerVersion: number): Promise<IncidentOwner | null> {
+  return (await post<{ owner: IncidentOwner | null }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/handoff`, { toUserId, note, ownerVersion })).data.owner;
 }
 
-export async function releaseIncident(id: string): Promise<void> {
-  await post(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/release`, {});
+export async function releaseIncident(id: string, ownerVersion: number): Promise<void> {
+  await post(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/release`, { ownerVersion });
 }
 
 export async function listAssignable(signal?: AbortSignal): Promise<Assignee[]> {

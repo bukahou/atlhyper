@@ -6,6 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 )
 
 // serviceHarness 一个改内存的方案，事件里服务 db-api 出过延迟异常（平时 200 毫秒，上沿 260）；批准、执行完，进入观察
@@ -125,5 +126,76 @@ func TestPlan_OOMKillFailsEarly(t *testing.T) {
 	h.tickAt(t0.Add(time.Minute))
 	if got := h.get(t, p.ID); got.Status != model.PlanRolledBack {
 		t.Errorf("观察期内又被 OOM 杀 → 立刻改回：%s %q", got.Status, lastCode(got))
+	}
+}
+
+// oomPlanWatching 一个改内存、要「不再被 OOM 杀」的方案（没有服务条件，从执行完成起盯）；批准、执行完，进入观察
+func oomPlanWatching(t *testing.T) (*harness, *model.ActionPlan) {
+	t.Helper()
+	h := newHarness(t)
+	h.incidents.started = h.clock.Add(-time.Hour)
+	h.setSnap(tracedSnap(2, "OOMKilled", h.clock.Add(-time.Minute)))
+	h.svc.SetCriteriaSources(CriteriaSources{Signals: fakeSignals{}, Baselines: fakeBaselines{}, Services: &fakeServiceStats{}})
+	p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
+	if p.Status != model.PlanWatching || findCriterion(p, model.CriterionOOMKills) == nil {
+		t.Fatalf("进入观察、要有「不再被 OOM 杀」：%s %+v", p.Status, p.Criteria)
+	}
+	return h, p
+}
+
+// rolledSnap 改完内存、两个副本都可用；对象的 Pod 在 created 那一刻建的，没有容器被终止过
+func rolledSnap(created time.Time) *cluster.ClusterSnapshot {
+	s := tracedSnapWith(2, "1Gi", "", time.Time{})
+	s.Pods[0].Summary.CreatedAt = created
+	return s
+}
+
+// 滚动完成之后对象的 Pod 又被删掉重建：之前的容器结束记录看不到，「没有被 OOM 杀」判看不全 ——
+// 期满不判通过，顺延 noDataGrace 后记失败（原因：重建过，看不全），不改回
+func TestPlan_PodRebuiltAfterRolloutIsPartial(t *testing.T) {
+	h, p := oomPlanWatching(t)
+	t0 := h.clock
+	h.setSnap(rolledSnap(t0.Add(20 * time.Second))) // 这次改动滚动出来的新 Pod
+	h.tickAt(t0.Add(time.Minute))
+	if got := h.get(t, p.ID); countCode(got, model.PlanCodeRolloutDone) != 1 || got.Status != model.PlanWatching {
+		t.Fatalf("不论从哪起盯，滚动完成都记一步：%s %+v", got.Status, got.Steps)
+	}
+	h.setSnap(rolledSnap(t0.Add(3 * time.Minute))) // 滚动完成之后又被删掉重建
+	before := len(h.cmds.reqs)
+	h.tickAt(t0.Add(10 * time.Minute))
+	if got := h.get(t, p.ID); got.Status != model.PlanWatching {
+		t.Fatalf("期满看不全不判通过，先顺延：%s %q", got.Status, lastCode(got))
+	}
+	h.tickAt(t0.Add(10*time.Minute + noDataGrace))
+	got := h.get(t, p.ID)
+	if got.Status != model.PlanFailed || lastCode(got) != model.PlanCodePodsRebuilt || len(h.cmds.reqs) != before {
+		t.Errorf("顺延后仍看不全 → 记失败、不改回：%s %q，下发 %d 条", got.Status, lastCode(got), len(h.cmds.reqs)-before)
+	}
+}
+
+// 阳性对照：只有这次改动滚动出来的新 Pod（建在滚动完成之前）→ 照常判，期满没被 OOM 杀 → 达标
+func TestPlan_OwnRolloutPodsJudgedNormally(t *testing.T) {
+	h, p := oomPlanWatching(t)
+	t0 := h.clock
+	h.setSnap(rolledSnap(t0.Add(20 * time.Second)))
+	h.tickAt(t0.Add(time.Minute))
+	h.tickAt(t0.Add(10 * time.Minute))
+	if got := h.get(t, p.ID); got.Status != model.PlanSucceeded || lastCode(got) != model.PlanCodeCriteriaMet {
+		t.Errorf("自己滚动出来的新 Pod 不算重建：%s %q", got.Status, lastCode(got))
+	}
+}
+
+// 重建之后看得到的结束记录已经没达标：照常提前判没达标（看不全只挡「通过」）
+func TestPlan_PodRebuiltButTerminationSeenFailsEarly(t *testing.T) {
+	h, p := oomPlanWatching(t)
+	t0 := h.clock
+	h.setSnap(rolledSnap(t0.Add(20 * time.Second)))
+	h.tickAt(t0.Add(time.Minute))
+	s := tracedSnapWith(2, "1Gi", "OOMKilled", t0.Add(4*time.Minute))
+	s.Pods[0].Summary.CreatedAt = t0.Add(3 * time.Minute)
+	h.setSnap(s)
+	h.tickAt(t0.Add(5 * time.Minute))
+	if got := h.get(t, p.ID); got.Status != model.PlanRolledBack {
+		t.Errorf("看得到的内存超限照样提前改回：%s %q", got.Status, lastCode(got))
 	}
 }

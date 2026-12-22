@@ -12,6 +12,7 @@ type workloadSpec struct {
 	ref        model.CapacityWorkload
 	containers []cluster.ContainerDetail
 	pods       int
+	podNames   []string // 快照里现在的 Pod（调低申请要它们各自都有持续的读数）
 }
 
 // workloadIndex 从快照把 Pod 名认回工作负载。
@@ -66,6 +67,7 @@ func indexWorkloads(snap *cluster.ClusterSnapshot) *workloadIndex {
 		if spec := idx.specs[k]; spec != nil {
 			idx.byPod[p.Namespace+"/"+p.Name] = k
 			spec.pods++
+			spec.podNames = append(spec.podNames, p.Name)
 		}
 	}
 	return idx

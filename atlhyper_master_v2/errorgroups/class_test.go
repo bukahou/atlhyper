@@ -13,7 +13,7 @@ import (
 
 // 调用方的问题（4xx 等）与服务端的错误分开：类别是「同一种」的一部分，指纹带上它（服务端的指纹不变）；
 // 列表每一种标出类别、能按类别筛、汇总按类别各数一份
-var keyCallNotFound = apm.ErrorGroupKey{Service: "gateway", Operation: "POST /history.v1.HistoryService/GetProgress", Peer: "history.shop.svc", Class: apm.ErrorClassClient}
+var keyCallNotFound = apm.ErrorGroupKey{Service: "gateway", Namespace: "shop", Operation: "POST /history.v1.HistoryService/GetProgress", Peer: "history.shop.svc", Class: apm.ErrorClassClient}
 
 func TestFingerprint_Class(t *testing.T) {
 	server := keyCallNotFound
@@ -21,7 +21,7 @@ func TestFingerprint_Class(t *testing.T) {
 	if Fingerprint(keyCallNotFound) == Fingerprint(server) {
 		t.Error("同一个调用的 4xx 与 5xx 应是两种错误")
 	}
-	if Fingerprint(keyCallMedia) != Fingerprint(apm.ErrorGroupKey{Service: keyCallMedia.Service, Operation: keyCallMedia.Operation, Peer: keyCallMedia.Peer}) {
+	if Fingerprint(keyCallMedia) != Fingerprint(apm.ErrorGroupKey{Service: keyCallMedia.Service, Namespace: "shop", Operation: keyCallMedia.Operation, Peer: keyCallMedia.Peer}) {
 		t.Error("服务端那一类的指纹与加类别之前相同")
 	}
 }
@@ -97,7 +97,7 @@ func TestDetail_ClassFromStore(t *testing.T) {
 func TestList_ClientRising(t *testing.T) {
 	t0 := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	from, to := t0.Add(-time.Hour), t0
-	keyAuth := apm.ErrorGroupKey{Service: "gateway", Operation: "GET /api/me", Class: apm.ErrorClassClient}
+	keyAuth := apm.ErrorGroupKey{Service: "gateway", Namespace: "shop", Operation: "GET /api/me", Class: apm.ErrorClassClient}
 	var baseline int64 = 14
 	agent := &fakeAgent{groups: func(p command.QueryTracesParams) apm.ErrorGroupsResult {
 		return apm.ErrorGroupsResult{From: from, To: to, StepSeconds: 1800,

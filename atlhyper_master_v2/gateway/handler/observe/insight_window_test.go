@@ -45,13 +45,30 @@ func TestInsightWindow_SameParamsAsPage(t *testing.T) {
 	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{}))
 	NewObserveHandler(page, nil).LogsHistogram(httptest.NewRecorder(), req)
 	ins = &paramsOps{}
-	if _, err := NewObserveHandler(ins, nil).LogsIn(context.Background(), "c1", command.TimeWindow{Since: "7d"}); err != nil {
+	if _, err := NewObserveHandler(ins, nil).LogsIn(context.Background(), "c1", command.TimeWindow{Since: "7d"}, model.LogsFilter{}); err != nil {
 		t.Fatal(err)
 	}
 	pj, _ := json.Marshal(page.sent)
 	ij, _ := json.Marshal(ins.sent)
 	if len(page.sent) != 1 || string(pj) != string(ij) {
 		t.Errorf("日志条数：页面 %s\n结论 %s", pj, ij)
+	}
+
+	// 带了筛选（服务、命名空间、级别、关键词、环境）：同样与柱图一组参数
+	page = &paramsOps{}
+	req = httptest.NewRequest(http.MethodGet, "/x?cluster_id=c1&since=7d&service=checkout&namespace=shop&level=ERROR&query=timeout&env=prod", nil)
+	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: middleware.RoleViewer}))
+	NewObserveHandler(page, nil).LogsHistogram(httptest.NewRecorder(), req)
+	ins = &paramsOps{}
+	prod := "prod"
+	f := model.LogsFilter{Service: "checkout", Namespace: "shop", Level: "ERROR", Query: "timeout", Env: &prod}
+	if _, err := NewObserveHandler(ins, nil).LogsIn(context.Background(), "c1", command.TimeWindow{Since: "7d"}, f); err != nil {
+		t.Fatal(err)
+	}
+	pj, _ = json.Marshal(page.sent)
+	ij, _ = json.Marshal(ins.sent)
+	if len(page.sent) != 1 || string(pj) != string(ij) {
+		t.Errorf("带筛选的日志条数：页面 %s\n结论 %s", pj, ij)
 	}
 }
 

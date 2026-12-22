@@ -29,6 +29,12 @@ type ActionPlan struct {
 	ApprovedBy   string
 	ApprovedAt   time.Time // 零值 = 没批准
 	ReasonJSON   string    // 规则建的方案为什么建（model.Phrase 的 JSON）；其余为空串
+	// ApprovalGapsJSON 批准那一刻缺的几项（[]model.PlanNeedGap 的 JSON；"[]" = 都齐）；还没批准、或改版前批准的为空串
+	ApprovalGapsJSON string
+	// TargetUID / TargetCreatedAt 改的是哪一个对象（建方案时记、批准时重记）：UID 旧版 Agent 不带时为空串；
+	// 创建时间读不到为零。改版前的方案两项都没记
+	TargetUID       string
+	TargetCreatedAt time.Time
 }
 
 // ActionPlanStep 方案的一步
@@ -40,6 +46,8 @@ type ActionPlanStep struct {
 	Actor     string
 	CommandID string
 	Code      string
+	// ConfirmedBy 下结论的那一步（达标、没达标要改回）改动生效靠什么确认的（model.PlanConfirmedBy*）；其余的步与改版前的为空串
+	ConfirmedBy string
 }
 
 // ActionPlanQuery 方案列表的条件；空字段 = 不限
@@ -79,6 +87,9 @@ type ActionPlanRepository interface {
 	Steps(ctx context.Context, planID string) ([]ActionPlanStep, error)
 	// Transition 状态从 from 改成 p.Status（顺带写 p 的其它可变字段）并追加一步；当前状态不是 from 时返回 false（已被别人改过）
 	Transition(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep) (bool, error)
+	// TransitionIfReportCurrent 同 Transition，另在同一个事务里先核对 p.ReportID 那份报告仍是它那起事件最新的、角色为 role 的报告：
+	// 已有更新的时返回 ErrActionPlanReportSuperseded，什么都不写。报告已不在时不拦（说不上被取代）
+	TransitionIfReportCurrent(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep, role string) (bool, error)
 	// CountActive 同一集群同一对象处在 statuses 里的方案数
 	CountActive(ctx context.Context, clusterID, targetKey string, statuses []string) (int, error)
 	// DeleteDetachedBefore 删不挂在事件上、状态不在 keep 里、最后一次改状态早于 before 的方案（连同步骤，一个事务），返回删了几个
@@ -97,6 +108,8 @@ type ActionPlanDialect interface {
 	List(q ActionPlanQuery) (query string, args []any)
 	SelectSteps(planID string) (query string, args []any)
 	UpdateFrom(p *ActionPlan, from string) (query string, args []any)
+	// NewerReport reportID 那份报告所在的事件里，有没有比它更新（编号更大）、角色为 role 的报告：一行一列的布尔
+	NewerReport(reportID int64, role string) (query string, args []any)
 	CountActive(clusterID, targetKey string, statuses []string) (query string, args []any)
 	// DeleteDetachedBefore 依次执行的两条删除（先步骤、后方案），共用 args
 	DeleteDetachedBefore(before time.Time, keep []string) (steps, plans string, args []any)
@@ -112,3 +125,6 @@ type ActionPlanDialect interface {
 
 // ErrActionPlanTargetBusy 迁到进行中时，同一对象已有另一个进行中的方案（并发批准时由数据库约束挡下）
 var ErrActionPlanTargetBusy = errors.New("同一对象已有进行中的方案")
+
+// ErrActionPlanReportSuperseded 方案来源的调查报告已被同一事件更新的报告取代（TransitionIfReportCurrent）
+var ErrActionPlanReportSuperseded = errors.New("方案来源的调查报告已被更新的报告取代")

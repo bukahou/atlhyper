@@ -2,6 +2,7 @@ package capacity
 
 import (
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3"
@@ -62,9 +63,24 @@ func rightsizeSnapshot() *cluster.ClusterSnapshot {
 	return snap
 }
 
+// use 新版 Agent 的一行：从 first 到 2026-12-01 00:00 每个整点小时 CPU、内存都有读数
 func use(ns, pod, ctr string, cpuP95, memP95MiB float64, first string) metrics.ContainerUsage {
-	return metrics.ContainerUsage{Namespace: ns, Pod: pod, Container: ctr, CPUP95: cpuP95, CPUMax: cpuP95 * 1.2,
-		MemP95: int64(memP95MiB * mi), MemMax: int64(memP95MiB * mi * 1.05), FirstAt: first, LastAt: "2026-12-01T00:00:00Z"}
+	return withSampled(metrics.ContainerUsage{Namespace: ns, Pod: pod, Container: ctr, CPUP95: cpuP95, CPUMax: cpuP95 * 1.2,
+		MemP95: int64(memP95MiB * mi), MemMax: int64(memP95MiB * mi * 1.05), FirstAt: first, LastAt: "2026-12-01T00:00:00Z"})
+}
+
+// withSampled 按 FirstAt 到 LastAt 每个整点小时都有读数（CPU、内存都是）记上样本情况
+func withSampled(u metrics.ContainerUsage) metrics.ContainerUsage {
+	h := hourSpan(u.FirstAt, u.LastAt)
+	u.Sampled = &metrics.UsageSampled{CPU: []metrics.HourSpan{h}, Memory: []metrics.HourSpan{h}}
+	return u
+}
+
+// hourSpan from 所在的整点小时到 last 所在的整点小时（含）
+func hourSpan(from, last string) metrics.HourSpan {
+	f, _ := time.Parse(time.RFC3339, from)
+	l, _ := time.Parse(time.RFC3339, last)
+	return metrics.HourSpan{From: f.Truncate(time.Hour).Format(time.RFC3339), To: l.Truncate(time.Hour).Add(time.Hour).Format(time.RFC3339)}
 }
 
 func TestRightsize(t *testing.T) {
@@ -72,6 +88,7 @@ func TestRightsize(t *testing.T) {
 	week := "2026-11-24T00:00:00Z"
 	usage := []metrics.ContainerUsage{
 		use("shop", "catalog-7d9f-aaaaa", "app", 0.15, 300, week),
+		use("shop", "catalog-7d9f-bbbbb", "app", 0.15, 290, week),
 		use("shop", "catalog-5c4b-zzzzz", "app", 0.1, 310, week), // 旧 ReplicaSet 的 Pod，已经不在快照里
 		use("shop", "checkout-6a1b-ccccc", "app", 0.34, 200, week),
 		use("shop", "fine-1111-ddddd", "app", 0.08, 100, week),

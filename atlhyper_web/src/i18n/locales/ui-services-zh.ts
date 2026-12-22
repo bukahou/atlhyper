@@ -1,6 +1,10 @@
 /**
  * 服务（列表、依赖图、服务详情）的中文文案。日文在 ui-services-ja.ts。
  */
+import type { components } from "@/types/api.gen";
+
+type Schemas = components["schemas"];
+
 export const servicesZh = {
   crumb: "服务",
   title: "服务",
@@ -19,10 +23,29 @@ export const servicesZh = {
     empty: "没有。集群里带选择器的 Service 都有链路数据。",
     noMatch: "这个命名空间里没有。",
     tag: "没有链路数据",
+    // 有链路数据，只是所选时段里没有请求
+    idleTag: "这段时间没有请求",
     // 背后是同一个工作负载的几个 Service 并成一行（后端按选择器认到的工作负载并）
     also: "同一组 Pod 还有：{names}",
   },
-  cols: { service: "服务", namespace: "命名空间", rps: "请求量", error: "错误率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
+  // 环境（deployment.environment.name）：取值原样显示；没报环境的写「未标环境」
+  env: {
+    all: "全部环境",
+    unlabeled: "未标环境",
+    switchLabel: "环境",
+    // 同名的服务靠命名空间与环境都分不开时（后端给 both）两样一起标
+    both: "{namespace} · {env}",
+    required: "这个服务在几个环境里都有数据。先选一个环境（不同环境的请求不合在一起算）。",
+  },
+  // 服务对到的 K8s 对象（落点）：与服务的命名空间不同时标出；依据由后端给
+  k8s: {
+    runsIn: "跑在 {namespace}",
+    // 按 K8s Service 名打开、它在链路里叫别的名字时标出是从哪个 Service 认到的
+    via: "K8s Service：{name}",
+    none: "没对上 K8s 对象",
+    basis: { pod: "按数据带的 Pod 认出", workload: "按数据带的工作负载名认出", name: "按同名的 Service 或工作负载认出" } satisfies Record<NonNullable<Schemas["ServiceRow"]["k8s"]>["basis"], string> as Record<NonNullable<Schemas["ServiceRow"]["k8s"]>["basis"], string>,
+  },
+  cols: { service: "服务", namespace: "命名空间", env: "环境", rps: "请求量", error: "错误率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "变慢", affected: "受波及", ok: "正常", unknown: "未知", errors_over_target: "错误率超过目标", slow_over_target: "P95 超过目标" } as Record<string, string>,
   root: "源头",
   units: { perSec: "{n}/秒", ms: "{n} 毫秒", s: "{n} 秒" },
@@ -30,10 +53,10 @@ export const servicesZh = {
     title: "依赖图",
     desc: "谁调用谁。左边是对外的入口，往右是越来越靠后的服务。线越亮，问题越大。",
     cols: { entry: "入口", edge: "网关与前端", app: "业务", data: "数据" } as Record<string, string>,
-    legend: { ok: "正常", warn: "受波及", crit: "出问题", hint: "点一个方块看它的详情" },
+    legend: { ok: "正常", warn: "受波及", crit: "出问题", idle: "虚线：最近 {span}没有调用，不再沿它传风险、归到源头或算被连带", hint: "点一个方块看它的详情" },
     empty: "这段时间没有拓扑数据。",
     aria: "服务依赖图",
-    side: { open: "打开服务详情", none: "没有。", entryNote: "入口的状态：最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标。" },
+    side: { open: "打开服务详情", none: "没有。", entryNote: "入口的状态：最近 {span}这个域名的错误率与 P95 对它的 SLO 目标。" },
     hosts: { show: "显示所在节点", hide: "收起所在节点", hint: "按所在的 K8s 节点归组；点节点名，图上标出它上面的服务", none: "对不上 K8s Service 的服务没有节点信息。", troubled: "{n} 个有异常", open: "节点详情" },
   },
   detail: {
@@ -114,12 +137,25 @@ export const servicesZh = {
       fromEntryToo: "另有请求从对外入口进来：",
       entrySep: "、",
       mapLink: "依赖图",
+      // 一条调用的数：以调用方记的为准，被调方自己记的另一小格；两边对不上时后端给码
+      figures: "错误 {err}% · P95 {p95}",
+      callee: "被调方记的：错误 {err}% · P95 {p95}",
+      calleeNone: "被调方没有记到这些调用",
+      calleeUntraced: "被调方没有链路数据，没法对照",
+      basisCallee: "按被调方记录算，调用失败可能漏算",
+      mismatch: {
+        not_reached: "调用方记到的失败，被调方几乎没有记录：请求可能没到被调方。",
+        response_lost: "被调方记到了这些请求且多数成功，调用方却失败了：回包可能没回来。",
+      },
+      unresolved: "另有 {peers} 个认不出是哪个服务的对端（{calls} 次调用，错误 {err}%），不在上面。",
+      truncated: "调用关系太多，这一轮只取了调用次数多的那些。",
     },
     operations: { title: "接口", count: "{count} 个 · 按 P95 从慢到快", top: "最慢的 {count} 个", all: "全部接口", empty: "这段时间没有接口数据。" },
     events: { title: "K8s 事件", all: "全部 K8s 事件", empty: "现在没有这个服务的事件。", noWorkload: "认不出这个服务的工作负载，没法取它的事件。" },
     changes: "最近的变更",
     noTraces: "这个服务没有链路数据，请求量、错误率、延迟三张图都是空的。接上 OpenTelemetry 之后才有。",
-    // 下面的 Pod 资源这段时间有数据时接在 noTraces 后面
+    noRequests: "这段时间里这个服务没有请求，请求量、错误率、延迟三张图都是空的。换一段时间再看。",
+    // 下面的 Pod 资源这段时间有数据时接在 noTraces / noRequests 后面
     noTracesPodsOk: "下面的 Pod 资源来自 kubelet 统计，不受影响。",
     changesNoWorkload: "认不出这个服务的工作负载，没法列它的变更。",
     slow: { title: "这段时间最慢的请求", all: "全部链路", empty: "这段时间没有这个服务的请求。" },

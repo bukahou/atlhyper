@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/entrypath"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -16,7 +17,7 @@ type fakeRoutingEntryPaths struct{ declared []model.EntryComponentView }
 func (f fakeRoutingEntryPaths) ForIncident(_ context.Context, _, subject string, probeHosts []string, snap *cluster.ClusterSnapshot) *entrypath.Path {
 	hosts, _ := entrypath.IncidentHosts(subject, probeHosts, snap)
 	return &entrypath.Path{Hosts: hosts, Declared: f.declared, Routes: []entrypath.ObjectRef{{Kind: "HTTPRoute", Namespace: "shop", Name: "web"}},
-		Gateways: []model.EntryGateway{{Namespace: "gw", Name: "main", WorkloadUnknown: cluster.GatewayWorkloadNoSelector}}}
+		Gateways: []model.EntryGateway{{Namespace: "gw", Name: "main", WorkloadUnknown: serviceresolve.GatewayWorkloadNoSelector}}}
 }
 
 // 按域名查 query_routing 时带上这个入口从外面进来经过的组件（自动推的与集群设置里声明的）

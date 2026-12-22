@@ -1,6 +1,6 @@
 // atlhyper_master_v2/aiops/display.go
 // 给人读的说法：对象、指标、关系、风险等级。事件上下文、AI 工具结果与信号文本都按这一份写，
-// 读的人（与把它写进正文的模型）看到的是「节点 desk-zero」「容器异常」「运行在」，不是实体键与代码名
+// 读的人（与把它写进正文的模型）看到的是「节点 node-1」「容器异常」「运行在」，不是实体键与代码名
 package aiops
 
 // entityTypeLabel 实体类型的叫法
@@ -88,6 +88,7 @@ var edgeLabel = map[string]string{
 	"calls":     "调用",
 	"selects":   "选中",
 	"routes_to": "转发到",
+	"logs_from": "日志来自",
 }
 
 // EdgeLabel 边的叫法；没登记的原样返回
@@ -181,6 +182,7 @@ var timelineLabel = map[string]string{
 	TimelineConditionMatched:     "告警条件命中",
 	TimelineInvestigationSkipped: "复发没有重新自动调查",
 	TimelineFollowedBy:           "另开了一起",
+	TimelineExpectedOverdue:      "计划内的中断转成正常故障",
 	TimelineInvestigationFailed:  "调查没有完成",
 }
 

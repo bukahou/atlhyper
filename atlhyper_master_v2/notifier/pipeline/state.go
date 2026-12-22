@@ -22,6 +22,9 @@ type alertState struct {
 	notifyCount          int
 	suppressedBy         string
 	silencedBy           int64
+	// rootCovered 归在源头下面时已由源头的通知覆盖（或在那时已经结束）：不再被源头压住后，之前的变化也不单独补发。
+	// 落库为 suppressedBy = root-covered；自己的新变化清掉它
+	rootCovered bool
 	// 反复的合并（见 reoccur.go）：这一轮反复的次数、最近一次发「反复出现」的时刻、恢复通知压到何时、这次结束后不再有通知的时刻
 	reoccurrences     int
 	reoccurNotifiedAt time.Time
@@ -79,6 +82,8 @@ func stateFromRow(row *database.NotifyAlert) *alertState {
 		notifyCount:          row.NotifyCount,
 		suppressedBy:         row.SuppressedBy,
 		silencedBy:           row.SilencedBy,
+		// 重启前被源头压住的：关联要等引擎重新发来，这之前不当成刚放出来的补发
+		rootCovered: row.SuppressedBy == SuppressedByRootCovered || row.SuppressedBy == SuppressedByRootIncident,
 	}
 	if row.LastNotifiedAt != nil {
 		state.lastNotifiedAt = *row.LastNotifiedAt
@@ -135,6 +140,7 @@ type batchItem struct {
 	fingerprint string
 	kind        alert.Kind
 	noticeID    string
+	severity    alert.Severity // 进批次时告警的严重度；重启后恢复的取告警上次通知时的，告警已结束的没有（空）
 }
 
 // batchState 一个批次：一条消息发给一个接收人
@@ -145,6 +151,7 @@ type batchState struct {
 	items         []batchItem
 	attempts      int
 	nextAttemptAt time.Time
+	restored      bool // 重启后从库里恢复的：发之前按现在的配置重看（见 recheck.go）
 }
 
 // settings 一轮处理用到的配置快照
@@ -153,6 +160,7 @@ type settings struct {
 	rules     []*database.NotifyRule
 	receivers []*database.NotifyReceiver
 	silences  []*database.NotifySilence
+	windows   []*database.MaintenanceWindow
 }
 
 // receiver 按 id 找接收人；已不存在时返回 nil
@@ -182,7 +190,7 @@ func (s *settings) sourceEnabled(source alert.Source) bool {
 	}
 }
 
-// loadSettings 读出当前的策略、规则、接收人与静默
+// loadSettings 读出当前的策略、规则、接收人、静默与维护时段
 func (p *AlertPipeline) loadSettings() (*settings, error) {
 	ctx, cancel := p.storeContext()
 	defer cancel()
@@ -203,7 +211,7 @@ func (p *AlertPipeline) loadSettings() (*settings, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &settings{policy: policy, rules: rules, receivers: receivers, silences: silences}, nil
+	return &settings{policy: policy, rules: rules, receivers: receivers, silences: silences, windows: p.loadWindows(ctx)}, nil
 }
 
 // sortedFingerprints 全部告警的指纹，按字典序 —— map 的遍历顺序不固定，处理顺序要稳定

@@ -97,6 +97,16 @@ type snapshotService struct {
 	// otelLatest 最近一次刷新好的 OTel 概览：RefreshOTel 写，Collect 读
 	otelLatest atomic.Pointer[cluster.OTelSnapshot]
 
+	// version 给每份快照编进程标识与序号（主控据此认出重复与迟到的）
+	version snapshotVersioner
+	// apmReadings 服务统计哪些是新读数（进时序用）
+	apmReadings apmReadingMemory
+	// conformance 接入体检的自查（可选；nil 时快照不带体检结果 = 旧版行为）
+	conformance *ConformanceChecker
+
+	// otelSignals 列表各路最后一次查到的时刻（标沿用时带上）
+	otelSignals otelSignalMemory
+
 	// Concentrator 预聚合时序（可选）
 	conc concentrator.TimeSeriesAggregator
 
@@ -286,17 +296,30 @@ func (s *snapshotService) Collect(ctx context.Context) (*cluster.ClusterSnapshot
 	enrichNodePodCount(snapshot)
 
 	// OTel 概览：附上最近一次刷新好的结果（刷新在独立循环里，ClickHouse 慢不拖住 K8s 快照）
-	if latest := s.otelLatest.Load(); latest != nil {
-		snapshot.OTel = latest
-	}
+	s.attachOTel(snapshot)
 
 	// 统计每个 Namespace 的资源数量
 	s.calculateNamespaceResources(snapshot)
 
 	// 生成摘要
 	snapshot.Summary = snapshot.GenerateSummary()
+	s.version.stamp(snapshot)
 
 	return snapshot, nil
+}
+
+// attachOTel 附上最近一次刷新好的 OTel 概览；有接入体检时附在它的副本上（那一份被几份快照共用，不改它）
+func (s *snapshotService) attachOTel(snapshot *cluster.ClusterSnapshot) {
+	latest := s.otelLatest.Load()
+	if latest == nil {
+		return
+	}
+	snapshot.OTel = latest
+	if s.conformance != nil {
+		withConformance := *latest
+		withConformance.Conformance = s.conformance.attach()
+		snapshot.OTel = &withConformance
+	}
 }
 
 // kindCollectors 20 类 K8s 资源的采集器，结果写入 snapshot
@@ -304,70 +327,70 @@ func (s *snapshotService) kindCollectors(ctx context.Context, snapshot *cluster.
 	opts := model.ListOptions{}
 	type snap = cluster.ClusterSnapshot
 	collectors := []kindCollector{
-		collectorFor("pods", true, snapshot,
+		collectorFor(cluster.StaleKindPods, true, snapshot,
 			func(c *snap) *[]cluster.Pod { return &c.Pods },
 			func() ([]cluster.Pod, error) { return s.podRepo.List(ctx, "", opts) }),
-		collectorFor("nodes", true, snapshot,
+		collectorFor(cluster.StaleKindNodes, true, snapshot,
 			func(c *snap) *[]cluster.Node { return &c.Nodes },
 			func() ([]cluster.Node, error) { return s.nodeRepo.List(ctx, opts) }),
-		collectorFor("deployments", false, snapshot,
+		collectorFor(cluster.StaleKindDeployments, false, snapshot,
 			func(c *snap) *[]cluster.Deployment { return &c.Deployments },
 			func() ([]cluster.Deployment, error) { return s.deploymentRepo.List(ctx, "", opts) }),
-		collectorFor("statefulsets", false, snapshot,
+		collectorFor(cluster.StaleKindStatefulSets, false, snapshot,
 			func(c *snap) *[]cluster.StatefulSet { return &c.StatefulSets },
 			func() ([]cluster.StatefulSet, error) { return s.statefulSetRepo.List(ctx, "", opts) }),
-		collectorFor("daemonsets", false, snapshot,
+		collectorFor(cluster.StaleKindDaemonSets, false, snapshot,
 			func(c *snap) *[]cluster.DaemonSet { return &c.DaemonSets },
 			func() ([]cluster.DaemonSet, error) { return s.daemonSetRepo.List(ctx, "", opts) }),
-		collectorFor("replicasets", false, snapshot,
+		collectorFor(cluster.StaleKindReplicaSets, false, snapshot,
 			func(c *snap) *[]cluster.ReplicaSet { return &c.ReplicaSets },
 			func() ([]cluster.ReplicaSet, error) { return s.replicaSetRepo.List(ctx, "", opts) }),
-		collectorFor("services", false, snapshot,
+		collectorFor(cluster.StaleKindServices, false, snapshot,
 			func(c *snap) *[]cluster.Service { return &c.Services },
 			func() ([]cluster.Service, error) { return s.serviceRepo.List(ctx, "", opts) }),
-		collectorFor("ingresses", false, snapshot,
+		collectorFor(cluster.StaleKindIngresses, false, snapshot,
 			func(c *snap) *[]cluster.Ingress { return &c.Ingresses },
 			func() ([]cluster.Ingress, error) { return s.ingressRepo.List(ctx, "", opts) }),
-		collectorFor("configmaps", false, snapshot,
+		collectorFor(cluster.StaleKindConfigMaps, false, snapshot,
 			func(c *snap) *[]cluster.ConfigMap { return &c.ConfigMaps },
 			func() ([]cluster.ConfigMap, error) { return s.configMapRepo.List(ctx, "", opts) }),
-		collectorFor("secrets", false, snapshot,
+		collectorFor(cluster.StaleKindSecrets, false, snapshot,
 			func(c *snap) *[]cluster.Secret { return &c.Secrets },
 			func() ([]cluster.Secret, error) { return s.secretRepo.List(ctx, "", opts) }),
-		collectorFor("namespaces", false, snapshot,
+		collectorFor(cluster.StaleKindNamespaces, false, snapshot,
 			func(c *snap) *[]cluster.Namespace { return &c.Namespaces },
 			func() ([]cluster.Namespace, error) { return s.namespaceRepo.List(ctx, opts) }),
-		collectorFor("events", false, snapshot,
+		collectorFor(cluster.StaleKindEvents, false, snapshot,
 			func(c *snap) *[]cluster.Event { return &c.Events },
 			func() ([]cluster.Event, error) { return s.eventRepo.List(ctx, "", opts) }),
-		collectorFor("jobs", false, snapshot,
+		collectorFor(cluster.StaleKindJobs, false, snapshot,
 			func(c *snap) *[]cluster.Job { return &c.Jobs },
 			func() ([]cluster.Job, error) { return s.jobRepo.List(ctx, "", opts) }),
-		collectorFor("cronjobs", false, snapshot,
+		collectorFor(cluster.StaleKindCronJobs, false, snapshot,
 			func(c *snap) *[]cluster.CronJob { return &c.CronJobs },
 			func() ([]cluster.CronJob, error) { return s.cronJobRepo.List(ctx, "", opts) }),
-		collectorFor("persistentvolumes", false, snapshot,
+		collectorFor(cluster.StaleKindPersistentVolumes, false, snapshot,
 			func(c *snap) *[]cluster.PersistentVolume { return &c.PersistentVolumes },
 			func() ([]cluster.PersistentVolume, error) { return s.pvRepo.List(ctx, opts) }),
-		collectorFor("persistentvolumeclaims", false, snapshot,
+		collectorFor(cluster.StaleKindPersistentVolumeClaims, false, snapshot,
 			func(c *snap) *[]cluster.PersistentVolumeClaim { return &c.PersistentVolumeClaims },
 			func() ([]cluster.PersistentVolumeClaim, error) { return s.pvcRepo.List(ctx, "", opts) }),
-		collectorFor("resourcequotas", false, snapshot,
+		collectorFor(cluster.StaleKindResourceQuotas, false, snapshot,
 			func(c *snap) *[]cluster.ResourceQuota { return &c.ResourceQuotas },
 			func() ([]cluster.ResourceQuota, error) { return s.resourceQuotaRepo.List(ctx, "", opts) }),
-		collectorFor("limitranges", false, snapshot,
+		collectorFor(cluster.StaleKindLimitRanges, false, snapshot,
 			func(c *snap) *[]cluster.LimitRange { return &c.LimitRanges },
 			func() ([]cluster.LimitRange, error) { return s.limitRangeRepo.List(ctx, "", opts) }),
-		collectorFor("networkpolicies", false, snapshot,
+		collectorFor(cluster.StaleKindNetworkPolicies, false, snapshot,
 			func(c *snap) *[]cluster.NetworkPolicy { return &c.NetworkPolicies },
 			func() ([]cluster.NetworkPolicy, error) { return s.networkPolicyRepo.List(ctx, "", opts) }),
-		collectorFor("serviceaccounts", false, snapshot,
+		collectorFor(cluster.StaleKindServiceAccounts, false, snapshot,
 			func(c *snap) *[]cluster.ServiceAccount { return &c.ServiceAccounts },
 			func() ([]cluster.ServiceAccount, error) { return s.serviceAccountRepo.List(ctx, "", opts) }),
 	}
 	if s.routeRepo != nil {
 		// 对外域名 → 后端（HTTPRoute 与 Ingress 合并）：Master 的路由映射只看 Ingress 时，用 Gateway API 的集群一个域名都认不到
-		collectors = append(collectors, collectorFor("routes", false, snapshot,
+		collectors = append(collectors, collectorFor(cluster.StaleKindRoutes, false, snapshot,
 			func(c *snap) *[]cluster.HostRoute { return &c.Routes },
 			func() ([]cluster.HostRoute, error) {
 				hostBackends, err := s.routeRepo.GetHostBackends(ctx)
@@ -377,12 +400,12 @@ func (s *snapshotService) kindCollectors(ctx context.Context, snapshot *cluster.
 				return cluster.HostRoutesFrom(hostBackends), nil
 			}))
 		// HTTPRoute 对象本身（资源页列出）：读失败时沿用上一次
-		collectors = append(collectors, collectorFor("httproutes", false, snapshot,
+		collectors = append(collectors, collectorFor(cluster.StaleKindHTTPRoutes, false, snapshot,
 			func(c *snap) *[]cluster.HTTPRoute { return &c.HTTPRoutes },
 			func() ([]cluster.HTTPRoute, error) { return s.routeRepo.ListHTTPRoutes(ctx) }))
 		// Gateway 对象（资源页列出）：没有读权限时标没采到（不算失败、不沿用）；其余读失败时沿用上一次
 		collectors = append(collectors, kindCollector{
-			kind: "gateways",
+			kind: cluster.StaleKindGateways,
 			collect: func() error {
 				gateways, collected, err := s.routeRepo.ListGateways(ctx)
 				if err != nil {
@@ -398,7 +421,7 @@ func (s *snapshotService) kindCollectors(ctx context.Context, snapshot *cluster.
 	}
 	if s.argoApps != nil {
 		// 没有读权限时报错、沿用上一次；没装 Argo 时为空
-		collectors = append(collectors, collectorFor("argoapps", false, snapshot,
+		collectors = append(collectors, collectorFor(cluster.StaleKindArgoApps, false, snapshot,
 			func(c *snap) *[]cluster.ArgoApp { return &c.ArgoApps },
 			func() ([]cluster.ArgoApp, error) { return s.argoApps.List(ctx) }))
 	}

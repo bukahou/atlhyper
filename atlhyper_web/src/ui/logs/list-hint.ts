@@ -1,0 +1,27 @@
+/**
+ * 日志列表上的两处写法（纯函数）：右上角那一句、展开一行后的时间。
+ */
+import { grouped } from "@/ui/format/number";
+import { fill } from "@/ui/format/template";
+import { rowTime } from "@/ui/format/time";
+
+export interface ListHintTexts {
+  hint: string;
+  latest: string;
+  shownUntil: string;
+}
+
+/**
+ * 实时时不写总数：柱图上已经有，两处各自刷新、查的时刻不同，各写一个会对不上。
+ * 停下后（pausedTo：停在什么时候）总数不再变，写出来并说明截到什么时候。
+ */
+export function listHint({ total, shown, pausedTo }: { total: number; shown: number; pausedTo: string | null }, w: ListHintTexts): string {
+  if (total <= shown) return w.hint;
+  if (pausedTo === null) return fill(w.latest, { count: grouped(shown) });
+  return fill(w.shownUntil, { to: pausedTo, total: grouped(total), count: grouped(shown) });
+}
+
+/** 展开一行后的时间：先写设备时区的（与列表同一个时区，总带日期），再写原始的 UTC */
+export function rowTimes(iso: string): { local: string; utc: string } {
+  return { local: rowTime(iso, true, true), utc: iso };
+}

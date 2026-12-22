@@ -11,12 +11,16 @@ import (
 	"crypto/x509"
 	"errors"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"AtlHyper/common/buildinfo"
 	"AtlHyper/model_v3/probe"
@@ -24,6 +28,9 @@ import (
 
 // maxBodyRead 读回应体的上限：只为把这次请求走完，不关心内容
 const maxBodyRead = 64 << 10
+
+// maxHeaderValue 记下的回应头取值的上限（字节）：只为认出是谁回的，不留整段
+const maxHeaderValue = 64
 
 // Result 一次探测的结果
 type Result struct {
@@ -34,6 +41,10 @@ type Result struct {
 	TotalMs    float64
 	StatusCode int    // 没收到回应为 0
 	ErrorType  string // 收到回应为空串
+	// Server / ContentType 回应头里的 Server 与内容类型（只取媒体类型，不含 charset 等参数），各截到 maxHeaderValue 字节：
+	// 分清这个状态码是谁回的（网关自己回的与应用回的，这两项一般不同）。收到回应时才有意义，回应里没有这个头为空串
+	Server      string
+	ContentType string
 	// CertNotAfter 握手拿到的证书到期时间；没完成握手为零值
 	CertNotAfter time.Time
 }
@@ -176,6 +187,7 @@ func (p *httpProber) Probe(ctx context.Context, host, path string) Result {
 		_, err = io.Copy(io.Discard, io.LimitReader(resp.Body, maxBodyRead))
 		resp.Body.Close()
 		res.StatusCode = resp.StatusCode
+		res.Server, res.ContentType = serverHeader(resp.Header), mediaType(resp.Header)
 		if err != nil && !errors.Is(err, io.EOF) {
 			res.StatusCode = 0 // 回应头收到了但体没读完：按没打开算
 		} else {
@@ -230,4 +242,39 @@ func classify(err error, m marks) string {
 		return probe.ErrorTLS
 	}
 	return probe.ErrorOther
+}
+
+// serverHeader 回应头 Server：去掉控制字符，截到 maxHeaderValue 字节
+func serverHeader(h http.Header) string {
+	return clip(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, strings.TrimSpace(h.Get("Server"))))
+}
+
+// mediaType 回应的内容类型只取媒体类型（小写，不含参数）；格式不对时取分号前那一段
+func mediaType(h http.Header) string {
+	raw := strings.TrimSpace(h.Get("Content-Type"))
+	if raw == "" {
+		return ""
+	}
+	mt, _, err := mime.ParseMediaType(raw)
+	if err != nil {
+		mt, _, _ = strings.Cut(raw, ";")
+	}
+	return clip(strings.ToLower(strings.TrimSpace(mt)))
+}
+
+// clip 截到最多 maxHeaderValue 字节，不切断一个字
+func clip(s string) string {
+	if len(s) <= maxHeaderValue {
+		return s
+	}
+	end := maxHeaderValue
+	for end > 0 && !utf8.RuneStart(s[end]) {
+		end--
+	}
+	return s[:end]
 }

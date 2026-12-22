@@ -22,6 +22,7 @@ import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
 import { ProbeConfigModal } from "./ProbeConfigModal";
+import { ProbeFailureNote } from "./ProbeFailureNote";
 
 const STATE_TONE: Record<string, Tone> = { ok: "ok", failing: "warn", down: "crit", unknown: "" };
 const TAG_TONE: Record<string, Tone> = { unreachable: "crit", failing: "warn", cert_expiring: "warn" };
@@ -86,24 +87,23 @@ export function ProbesCard() {
   );
 }
 
-/** 顶栏的时间换成探测曲线认的几档（15 分钟没有单独一档，按 1 小时） */
-const SERIES_WINDOW: Record<string, string> = { "15m": "1h", "1h": "1h", "24h": "24h", "7d": "7d" };
-
+/** 一个域名的探测曲线与下面那一行说明：同一份结果、同一段时间（后端按顶栏的时段定，自定义起止时用后端的默认） */
 function ProbeSeriesChart({ host }: { host: string }) {
   const { t } = useI18n();
   const p = t.ui.slo.probes;
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
-  const window = range.kind === "preset" ? (SERIES_WINDOW[range.preset] ?? "1h") : "24h";
-  const query = useQuery(probeSeriesQuery(clusterId, host, window));
+  const query = useQuery(probeSeriesQuery(clusterId, host, range.kind === "preset" ? range.preset : ""));
   const ms = (v: number) => msText(v, t.ui.services.units);
-  const points = (query.data?.points ?? []).filter((x) => x.count > 0).map((x) => ({ t: Date.parse(x.at), v: x.totalMs }));
-  const failed = (query.data?.points ?? []).reduce((n, x) => n + x.failed, 0);
+  const series = query.data;
+  const points = (series?.points ?? []).filter((x) => x.count > 0).map((x) => ({ t: Date.parse(x.at), v: x.totalMs }));
+  const windowText = series ? (p.windows[series.window] ?? series.window) : "";
   return (
-    <ChartCard className="c12" title={fill(p.seriesTitle, { host })} sub={failed > 0 ? fill(p.seriesFailed, { n: failed }) : p.seriesSub}>
+    <ChartCard className="c12" title={fill(p.seriesTitle, { host })} sub={series && series.failed > 0 ? fill(p.seriesFailed, { window: windowText, n: series.failed }) : p.seriesSub}>
       <QueryBlock query={query} requireCluster>
         {() => <TimeChart points={points} format={ms} label={p.seriesTitle.replace("{host}", host)} empty={p.noData} />}
       </QueryBlock>
+      {series && <ProbeFailureNote series={series} />}
     </ChartCard>
   );
 }

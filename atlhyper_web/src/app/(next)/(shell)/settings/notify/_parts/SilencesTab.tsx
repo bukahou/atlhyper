@@ -47,7 +47,7 @@ function SilencesView({ live, ended, real, onExpire }: { live: NotifySilence[]; 
   };
   return (
     <>
-      <Card title={n.stateLabel.active} aside={<span>{u.silenceAside}</span>}>
+      <Card title={n.stateLabel.active}>
         {live.length === 0 ? (
           <div className="empty">{n.empty.active}</div>
         ) : (

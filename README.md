@@ -6,27 +6,79 @@ English | [中文](docs/static/readme/README_zh.md) | [日本語](docs/static/re
 
 ---
 
-AtlHyper is a next-generation SRE platform for the AI era, adopting a Master-Agent architecture to manage multi-cluster Kubernetes environments. It provides full-stack observability across four signal domains (Metrics / APM / Logs / SLO), an algorithm-driven AIOps engine, and AI-assisted operations, with the goal of building a "system runtime cognitive model" that lets systems understand themselves.
+AtlHyper is an SRE platform for Kubernetes. It watches one or more clusters, turns metrics, traces, logs, SLOs, changes and Kubernetes state into incidents with a fault chain, and can investigate them with an AI model and propose changes that a person approves.
+
+It is built for a common problem: these signals usually live in separate tools, and connecting them during an outage is left to the person on call. AtlHyper maps every signal onto the same entities (ingress, service, Pod, node), keeps a dependency graph between them, and works out which problem started first and what it affected.
+
+It uses a Master–Agent design: one Master holds the state, the API and the web UI; one Agent per cluster collects data and runs commands.
 
 ---
 
 ## Features
 
-- **Multi-Cluster Management** — Manage multiple Kubernetes clusters from a single dashboard with automatic Agent registration
-- **Real-Time Monitoring** — Live status and metrics visualization for 21 K8s resource types including Pod, Node, Deployment, etc.
-- **Four-Signal Observability** — Full-stack Metrics / APM / Logs / SLO observability based on ClickHouse + OTel Collector
-- **Distributed Tracing (APM)** — Trace waterfall, Span details, service topology, latency distribution, database call analysis
-- **Log Query** — Multi-dimensional filtering (service/level/source class), timeline histogram, structured log details, Trace correlation
-- **SLO Monitoring** — Dual-layer SLO tracking for Ingress (Traefik) + service mesh (Linkerd): latency distribution, error budget, status code distribution
-- **AIOps Engine** — Dependency graph construction, EMA dynamic baseline, 3-stage risk scoring, state machine, incident lifecycle management
-- **Causal Topology Graph** — Four-layer directed acyclic graph (Ingress -> Service -> Pod -> Node) with risk propagation visualization
-- **AI Assistant** — Multi-model natural language operations (Chat + Tool Use), supports Gemini / OpenAI / Claude / Ollama / AWS Bedrock (local), incident summary and root cause analysis
-- **AI Multi-Role Routing** — Three AI roles (background / chat / analysis) with per-role provider routing and daily token/call budget controls
-- **AI Incident Analysis** — Automatic background analysis on incident creation, deep investigation with multi-round Tool Calling (up to 8 rounds), structured reports with confidence scoring
-- **Alert Notifications** — Email (SMTP) and Slack (Webhook) integrations
-- **Remote Operations** — Execute kubectl commands, restart Pods, scale deployments, cordon/uncordon Nodes remotely
-- **Audit Logging** — Complete operation history with user tracking
-- **Multi-Language** — Chinese, Japanese
+### Incidents
+
+- **Overview brief** — A rule-based summary at the top of the home page (status, a headline, a few sentences, suggested questions) with request volume, error rate, P95 latency and risk score.
+- **Incidents and fault chain** — Incidents are opened by the AIOps engine, by built-in detectors or by alert conditions you define. Each incident shows a fault chain: every affected member on a shared time axis, when it started and how long after the source, with the evidence for each link.
+- **Grouping** — Incidents caused by the same failure are related: downstream incidents are attached to the source incident along the dependency graph, and incidents that start together (same detector, a node going down, replicas of one workload) are grouped so they are investigated once and notified once. A problem that comes back shortly after recovery counts as the same incident.
+- **Claim and hand off** — Take an incident, hand it to someone else with a note, or release it. Every step goes into the incident timeline.
+- **Postmortems** — After recovery, a postmortem with detection, notification, response and recovery times, impact, root cause and follow-ups. The AI model can write the first draft; a person edits and confirms it, or marks it as not needed.
+
+### AI investigation and changes
+
+- **Investigation** — The AI model reads the incident through read-only tools (cluster state, metrics, traces, logs, changes and, when connected, code on GitHub) and gives a root cause, what it confirmed, what it ruled out, what is still uncertain and the steps it took.
+- **Ask** — A chat page for questions about the cluster, using the same tools, with streamed answers.
+- **Change plans** — When an investigation suggests a concrete change (restart, scale, roll back to the previous image, update image, set resources, capture a profile), AtlHyper can turn it into a plan. A person approves it, AtlHyper sends the command, watches the result for a while, and reverts the change if it did not help and can be undone. Objects whose replicas an HPA manages, or that an auto-syncing Argo CD application owns, are not changed directly.
+- **Autonomy levels** — An administrator chooses how far AtlHyper may go. See [Automation and AI](#automation-and-ai).
+
+### Signals
+
+- **Services and dependency map** — Services ranked by impact; a four-layer map (entry, gateways and front ends, business services, data); per-service detail with endpoints, runtime metrics (threads or goroutines, memory, GC pauses, connection pools), Kubernetes events, configuration and release markers with before/after comparison.
+- **Traces** — Trace list filtered by service and duration, waterfall view, span attributes and the logs of the same request.
+- **Logs** — Search and filters, counts over time by level, structured log entries linked to traces.
+- **Errors** — Errors grouped by service, error type and operation, marked as new, returning, increasing or ongoing, with where they happen, what the failing requests have in common, samples and recent code changes.
+- **Changes** — One timeline of rollouts, scaling, configuration changes, Jobs, node cordon and reboot, in-place image changes, commands and plans run by AtlHyper, and settings changes. Each change shows who made it (AtlHyper, Argo CD, HPA, a rollout restart, kubectl, a schedule) when that can be determined.
+- **SLO and external probes** — SLO targets, error budgets and latency distribution per public domain, from ingress metrics. The Agent also probes each public domain and records whether it can be reached and when its certificate expires.
+- **Infrastructure and capacity** — Node hardware metrics and health, the 21 Kubernetes resource types, forecasts of when volumes, node memory and schedulable memory run out, and workloads whose requests differ from actual use (a fix can be turned into a plan).
+- **AI apps** — Services in the cluster that call LLMs (including AtlHyper itself), from traces that follow the OpenTelemetry GenAI conventions: calls, token use, errors and, if the service records them, prompts and responses.
+- **On-demand profiling** — Capture CPU, heap or goroutine profiles from Pods that expose a container port named `pprof`.
+- **Collection status** — The top bar shows how fresh each signal is (metrics, traces, logs, SLO, Kubernetes) and whether collectors are online.
+
+### Operations and administration
+
+- **Multi-cluster** — Register clusters and issue a token for each Agent.
+- **Cluster operations** — Restart Pods and workloads, scale, update an image, cordon and uncordon nodes. A dialog shows the relevant facts before anything is sent.
+- **Notifications** — Email (SMTP) and Slack (webhook). Routing rules, silences, inhibition, grouping, repeat reminders, retries and a delivery log. Built-in detectors can be switched off one by one.
+- **Permissions and sign-in** — Four permission levels; local accounts and sign-in through an OpenID Connect provider; service accounts with tokens for the MCP endpoint.
+- **Audit log** — Who did what and when, with the result.
+- **MCP server** — An optional endpoint that lets external AI clients use AtlHyper's read-only tools.
+- **GitHub** — Connect a GitHub App so that the AI can read code and commits, and releases show the commits they brought in.
+- **Languages** — The web UI is available in Chinese and Japanese.
+
+---
+
+## Automation and AI
+
+All AI features need a model. They stay off until an administrator adds a model provider in **Settings → AI** and assigns it to a role. Providers: OpenAI (and compatible APIs), Anthropic, Google Gemini, Ollama and AWS Bedrock. Models are configurable; AtlHyper does not depend on a specific one.
+
+| Role | Used for |
+|------|----------|
+| background | Short incident summaries |
+| chat | The Ask page |
+| analysis | Incident investigations and postmortem drafts |
+
+Each role has its own provider, daily and monthly token and call limits, and an optional fallback provider.
+
+How far AtlHyper may go is set by one of four levels:
+
+| Level | What happens | Default |
+|-------|--------------|---------|
+| 0 Watch | No automatic investigation; investigations are started by hand | |
+| 1 Investigate | Incidents at or above a chosen severity are investigated automatically; no plans are created | Yes, once a model is assigned to `analysis` |
+| 2 Propose | Changes suggested by an investigation become plans that wait for approval | Off; an administrator turns it on |
+| 3 Act | Plans that match an allowlist run without waiting for approval; others wait as in level 2 | Off; an administrator turns it on |
+
+The level 3 allowlist can only contain restarts, scaling, rolling back to the previous image and capturing a profile, each limited to chosen object kinds and namespaces. Updating an image and changing resources always need a person to approve.
 
 ---
 
@@ -34,149 +86,154 @@ AtlHyper is a next-generation SRE platform for the AI era, adopting a Master-Age
 
 | Component | Technology | Description |
 |-----------|------------|-------------|
-| **Master** | Go 1.24 + net/http + SQLite | Central control, data aggregation, API server, AIOps engine |
-| **Agent** | Go 1.24 + client-go + ClickHouse | Cluster data collection, OTel data query, command execution |
-| **Web** | Next.js 16 + React 19 + Tailwind CSS 4 + ECharts + G6 | Visual management interface |
-| **Observability** | ClickHouse + OTel Collector + Linkerd | Time-series storage, telemetry collection, service mesh |
-| **AI** | Gemini / OpenAI / Claude / Ollama / AWS Bedrock (Chat + Tool Use) | AI conversational operations, multi-role routing, incident analysis |
+| **Master** | Go 1.26 + net/http + SQLite | API, state, AIOps engine, AI, plans, notifications, MCP endpoint |
+| **Agent** | Go 1.26 + client-go + ClickHouse client | Cluster snapshots, ClickHouse queries, external probes, command execution |
+| **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web UI; charts and the dependency map are drawn in SVG |
+| **Telemetry** | OpenTelemetry Collector + ClickHouse | Storage for traces, logs and metrics; the Agent queries it |
+| **AI** | OpenAI (and compatible) / Anthropic / Gemini / Ollama / AWS Bedrock | Investigation, chat, summaries and postmortem drafts |
 
 ---
 
 ## Architecture
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                              AtlHyper Platform                                    │
-├──────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                  │
-│  ┌──────────┐    ┌──────────────────────────────────────────────────────────┐    │
-│  │  Web UI  │───▶│                        Master                           │    │
-│  │(Next.js) │◀───│                                                          │    │
-│  └──────────┘    │  ┌─────────┐ ┌────────┐ ┌─────────┐ ┌────────────────┐  │    │
-│                  │  │ Gateway │ │DataHub │ │ Service │ │   Database     │  │    │
-│                  │  │  (API)  │ │(Memory)│ │(Business│ │   (SQLite)     │  │    │
-│                  │  └─────────┘ └────────┘ │ Logic)  │ └────────────────┘  │    │
-│                  │  ┌──────────────────┐   └─────────┘                     │    │
-│                  │  │  AIOps Engine    │   ┌──────────────────────────┐     │    │
-│                  │  │ Graph│Baseline│  │   │    AI (Multi-LLM+Role)  │     │    │
-│                  │  │ Risk │State   │  │   │ Gemini│OpenAI│Claude   │     │    │
-│                  │  │ Machine│Store  │  │   │ Ollama│Role Routing    │     │    │
-│                  │  │        │       │  │   └──────────────────────────┘     │    │
-│                  │  └──────────────────┘                                    │    │
-│                  └──────────────────────────────────────────────────────────┘    │
-│                                          │                                       │
-│         ┌────────────────────────────────┼────────────────────────────────┐      │
-│         │                                │                                │      │
-│         ▼                                ▼                                ▼      │
-│  ┌──────────────────┐         ┌──────────────────┐         ┌──────────────────┐  │
-│  │  Agent (Cluster A)│        │  Agent (Cluster B)│        │  Agent (Cluster N)│ │
-│  │                  │         │                  │         │                  │  │
-│  │ SDK (K8s+CH)     │         │ SDK (K8s+CH)     │         │ SDK (K8s+CH)     │  │
-│  │ Repository       │         │ Repository       │         │ Repository       │  │
-│  │ Concentrator     │         │ Concentrator     │         │ Concentrator     │  │
-│  │ Service          │         │ Service          │         │ Service          │  │
-│  │ Scheduler        │         │ Scheduler        │         │ Scheduler        │  │
-│  └────────┬─────────┘         └────────┬─────────┘         └────────┬─────────┘  │
-│           │                            │                            │            │
-│           ▼                            ▼                            ▼            │
-│  ┌──────────────────┐         ┌──────────────────┐         ┌──────────────────┐  │
-│  │ Kubernetes Cluster│        │ Kubernetes Cluster│        │ Kubernetes Cluster│ │
-│  │                  │         │                  │         │                  │  │
-│  │ ┌──────────────┐ │         │ ┌──────────────┐ │         │ ┌──────────────┐ │  │
-│  │ │OTel Collector│ │         │ │OTel Collector│ │         │ │OTel Collector│ │  │
-│  │ │node_exporter │ │         │ │node_exporter │ │         │ │node_exporter │ │  │
-│  │ │   Linkerd    │ │         │ │   Linkerd    │ │         │ │   Linkerd    │ │  │
-│  │ │  ClickHouse  │ │         │ │  ClickHouse  │ │         │ │  ClickHouse  │ │  │
-│  │ └──────────────┘ │         │ └──────────────┘ │         │ └──────────────┘ │  │
-│  └──────────────────┘         └──────────────────┘         └──────────────────┘  │
-└──────────────────────────────────────────────────────────────────────────────────┘
+  Browser ──▶ Web (Next.js) ── /api/v2 ──┐        External AI clients ── MCP ──┐
+                                         ▼                                      ▼
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│ Master                                                                              │
+│                                                                                     │
+│   Gateway (HTTP API, sign-in, permissions)        MCP endpoint (read-only tools)    │
+│        │                                                                            │
+│   Service (queries and operations)                                                  │
+│        │                                                                            │
+│   DataHub (latest snapshots, in memory) · SQLite · Command queue                    │
+│                                                                                     │
+│   AIOps engine · AI (models, tools) · Plans · Notifications · Errors · Changes      │
+│   SLO · Capacity · Probes · Postmortems · Profiles · ...                            │
+│                                                                                     │
+│   AgentSDK (snapshots, commands, heartbeats)                                        │
+└────────────────────────────────────────▲────────────────────────────────────────────┘
+                                         │  HTTP, one token per cluster
+              ┌──────────────────────────┼──────────────────────────┐
+              │                          │                          │
+     ┌────────┴────────┐        ┌────────┴────────┐        ┌────────┴────────┐
+     │ Agent (cluster A)│       │ Agent (cluster B)│       │ Agent (cluster N)│
+     │ Kubernetes API   │       │       ...        │       │       ...        │
+     │ ClickHouse query │       │                  │       │                  │
+     │ External probes  │       │                  │       │                  │
+     │ Commands         │       │                  │       │                  │
+     └────────┬─────────┘       └──────────────────┘       └──────────────────┘
+              │
+     ┌────────┴──────────────────────────────────────────────┐
+     │ Cluster: OpenTelemetry Collector ──▶ ClickHouse         │
+     │ (traces, logs, node and kubelet metrics, ingress        │
+     │  metrics, probe results)                                │
+     └─────────────────────────────────────────────────────────┘
 ```
 
 ---
 
 ## Screenshots
 
-### Cluster Overview
-Cluster health status, workload summary, SLO overview, node resource usage, recent alerts.
+### Overview
+The brief at the top, request volume, error rate, P95 latency and risk score, and the services, entry points, nodes, logs, incidents and changes that need attention.
 
-![Cluster Overview](docs/static/img/overview.png)
+![Overview](docs/static/img/01-overview.png)
 
-### Pod Management
-Cross-namespace Pod list with filtering. Side drawer displays Pod details (basic info, containers, volume mounts, networking, scheduling).
+### Incidents
+Ongoing and recovered incidents, incidents per day for the last 7 days, and subjects that keep coming back.
 
-![Pod Management](docs/static/img/cluster-pod.png)
+![Incidents](docs/static/img/02-incidents.png)
 
-### Node Management
-Node list with detail drawer showing system info, roles, Pod CIDR, container runtime version. Supports cordon/uncordon operations.
+### Incident Detail
+Impact scope, the fault chain on one time axis (the root cause, its dependencies and the incidents grouped under it), and the evidence behind each step.
 
-![Node Management](docs/static/img/cluster-node.png)
+![Incident Detail](docs/static/img/03-incident-detail.png)
 
-### Node Metrics
-Cluster-wide node-level hardware metrics: CPU, memory, disk, temperature. Supports multiple time ranges (1h/6h/1d/7d) and granularities (1m/5m/15m).
+### Changes
+Rollouts, scaling, configuration changes, Jobs and node events in one timeline, with who made each change.
 
-![Node Metrics](docs/static/img/observe-metrics.png)
+![Changes](docs/static/img/04-changes.png)
 
-### APM Distributed Tracing
-Distributed trace analysis: latency distribution histogram, trace waterfall, Span details (with database attributes and K8s context). Supports Trace-Log correlation.
+### Services
+Services ranked by impact, with request volume, error rate and latency.
 
-![APM Distributed Tracing](docs/static/img/observe-apm.png)
+![Services](docs/static/img/05-services.png)
 
-### Log Query
-Multi-dimensional log filtering (service/level/source class), timeline histogram, structured log details (with Trace ID and K8s resource info). Supports full-text search.
+### Dependency Map
+Four layers (entry, gateways and front ends, business services, data); the panel on the right shows the selected service.
 
-![Log Query](docs/static/img/observe-logs.png)
+![Dependency Map](docs/static/img/06-service-map.png)
 
-### SLO Monitoring
-Domain-level SLO overview (availability, P95 latency, error rate, error budget), latency distribution histogram, request method distribution, status code distribution.
+### Service Detail
+Status, endpoints, runtime metrics, Kubernetes events and release markers of one service.
 
-![SLO Monitoring](docs/static/img/observe-slo.png)
+![Service Detail](docs/static/img/06-service-detail.png)
 
-### AIOps Risk Dashboard
-Cluster risk score (0-100), high-risk entity list showing local risk / final risk / risk level and first anomaly time.
+### Errors
+Errors grouped by service, type and operation, marked as new, returning, increasing or ongoing.
 
-![AIOps Risk](docs/static/img/aiops-risk.png)
+![Errors](docs/static/img/07-errors.png)
 
-### AIOps Causal Topology
-Four-layer dependency graph (Node -> Pod -> Service -> Ingress) with risk propagation visualization. Node detail panel shows baseline metrics and causal chains.
+### AI Apps
+Services that call LLMs: calls, token use and errors by purpose.
 
-![AIOps Topology](docs/static/img/aiops-topology.png)
+![AI Apps](docs/static/img/08-ai-apps.png)
 
-### AI Assistant
-Multi-model natural language operations chat (supports Gemini / OpenAI / Claude / Ollama / AWS Bedrock) with Tool Use (incident query, analysis). Three AI roles (background / chat / analysis) with per-role provider routing and budget controls. Automatically outputs structured incident summaries and root cause analysis.
+### Infrastructure
+Node CPU, memory, disk and Pods, and hardware health.
 
-![AI Assistant](docs/static/img/aiops-chat.png)
+![Infrastructure](docs/static/img/09-infra.png)
+
+### Capacity
+When volumes and memory will run out, and workloads whose requests differ from actual use.
+
+![Capacity](docs/static/img/09-infra-capacity.png)
+
+### Logs
+Log counts over time by level and by service. Log entries are shown to users with the Viewer role; guests see the counts.
+
+![Logs](docs/static/img/10-logs.png)
+
+### Traces
+Request count, error rate, P95 and the slowest span of a service. Trace lists and details are shown to users with the Viewer role.
+
+![Traces](docs/static/img/11-traces.png)
 
 ---
 
 ## Data Flow
 
-### Agent -> Master (Snapshot Reporting + Command Execution)
+### Agent ↔ Master
 
 ```
-[Snapshot Stream]
-K8s SDK ──▶ Repository ──▶ SnapshotService ──▶ Scheduler ──▶ Master
-• K8s Resources: Pod, Node, Deployment, Service, Ingress, and 21 resource types total
-• OTel Data: ClickHouse queries across Metrics / APM / Logs / SLO signal domains
-• Time-Series Aggregation: Concentrator ring buffer (1 hour x 1 minute granularity)
+[Snapshots]   Agent ──▶ Master
+              Kubernetes resources and events, plus per-window aggregates queried from
+              ClickHouse (services, calls between services, ingress SLO, node metrics, logs)
 
-[Command Stream]
-Master ──▶ Agent Poll ──▶ CommandService ──▶ K8s SDK ──▶ Result → Master
+[Commands]    Master queue ◀── Agent polls ──▶ runs the command ──▶ result ──▶ Master
+              Writes: restart, scale, update image, set resources, cordon / uncordon
+              Reads:  trace, log, metric and probe queries; Pod logs; ConfigMap and Secret
+                      values; profile capture
 
-[Heartbeat Stream]
-Agent ──▶ Periodic Heartbeat ──▶ Master (connection state maintenance)
+[Heartbeat]   Agent ──▶ Master (connection state)
 ```
 
-### Observability Pipeline (OTel -> ClickHouse -> Agent)
+Data that only exists in ClickHouse (single traces, log entries, long time ranges) is fetched on demand through the command channel, so the Master never connects to ClickHouse itself.
+
+### Telemetry pipeline
 
 ```
-[Node Metrics]  node_exporter ──▶ OTel Collector ──▶ ClickHouse
-[Ingress]       Traefik ──▶ OTel Collector ──▶ ClickHouse
-[Mesh]          Linkerd Proxy ──▶ OTel Collector ──▶ ClickHouse
-[Traces]        App SDK ──▶ OTel Collector ──▶ ClickHouse
-[Logs]          App Logs ──▶ Filebeat ──▶ OTel Collector ──▶ ClickHouse
+[Traces, logs]     Applications ────────────────────▶ OTel Collector ──▶ ClickHouse
+[Node metrics]     node_exporter ───────────────────▶ OTel Collector ──▶ ClickHouse
+[Pod metrics]      kubelet stats ───────────────────▶ OTel Collector ──▶ ClickHouse
+[Ingress metrics]  ingress or gateway ──────────────▶ OTel Collector ──▶ ClickHouse
+[Probe results]    Agent (OTLP) ────────────────────▶ OTel Collector ──▶ ClickHouse
 
-                    ClickHouse ◀── Agent periodic queries
+                   ClickHouse ◀── Agent queries
 ```
+
+The Agent reads the standard tables of the Collector's ClickHouse exporter. Ingress metrics are queried under neutral names (`ingress_request_total`, `ingress_request_duration_bucket`), so the Collector maps whatever ingress or gateway the cluster runs onto those names. Calls between services come from traces, so no service mesh is required.
 
 ---
 
@@ -184,86 +241,127 @@ Agent ──▶ Periodic Heartbeat ──▶ Master (connection state maintenanc
 
 ### Prerequisites
 
-- Go 1.24+
-- Node.js 20+
-- Kubernetes cluster(s) for Agent deployment
-- ClickHouse (observability data storage)
+- Go 1.26 (see `go.mod`)
+- Node.js 20
+- A Kubernetes cluster for the Agent
+- Optional: an OpenTelemetry Collector writing to ClickHouse. Without it the Agent runs in Kubernetes-only mode (resources, events, changes and operations work; traces, logs, metrics and SLO stay empty).
 
-### Quick Start (Development)
+### Quick start (development)
 
-**1. Start Master**
+Run the commands from the repository root.
+
+**1. Start the Master**
 ```bash
 export MASTER_ADMIN_USERNAME=admin
 export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
 export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
-cd cmd/atlhyper_master_v2
-go run main.go
-# Gateway: :8080, AgentSDK: :8081
+go run ./cmd/atlhyper_master_v2
+# Web/API: :8080, Agent endpoint: :8081
+# SQLite file: data/master.db
 ```
 
-**2. Start Web**
+**2. Start the web UI**
 ```bash
 cd atlhyper_web
-npm install && npm run dev
-# Access: http://localhost:3000
+npm ci --legacy-peer-deps
+API_URL=http://localhost:8080 npm run dev
+# Open http://localhost:3000
 ```
 
-**3. Register the cluster and start Agent (in K8s cluster)**
+**3. Register the cluster and start the Agent**
 
-Sign in as the admin, open Admin → Cluster registry, register the cluster ID, then issue a token (shown only once). The Agent refuses to start without a token.
+Sign in as the admin, open **Settings → Clusters**, register a cluster ID and issue a token (it is shown only once). The Agent refuses to start without a token.
 ```bash
-export AGENT_MASTER_URL=http://<MASTER_IP>:8081
-export AGENT_CLUSTER_ID=my-cluster          # Must match the registered cluster ID exactly
+export AGENT_MASTER_URL=http://localhost:8081
 export AGENT_MASTER_TOKEN=<issued-token>
+export AGENT_CLUSTER_ID=my-cluster          # must match the registered cluster ID
+export AGENT_KUBECONFIG=$HOME/.kube/config  # omit when running inside the cluster
+# Optional: export AGENT_CLICKHOUSE_ENDPOINT=clickhouse://localhost:9000
 
-cd cmd/atlhyper_agent_v2
-go run main.go
+go run ./cmd/atlhyper_agent_v2
 ```
 
-### Configuration Reference
+### Container images
 
-#### Master Environment Variables
+The Dockerfiles are in `deploy/docker/`. Build from the repository root:
+
+```bash
+docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   # Master
+docker build -f deploy/docker/Dockerfile.agent      -t atlhyper-agent .
+docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
+```
+
+Only one Master replica can run at a time, because its database is a single SQLite file. In the Master image the database is `/app/data/master.db` by default: mount a persistent volume at `/app/data`, otherwise the data is lost when the container is replaced (the startup log says so).
+
+### Configuration reference
+
+Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_master_v2/config/types.go` and `atlhyper_agent_v2/config/types.go`.
+
+#### Master
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `MASTER_ADMIN_USERNAME` | Yes | - | Admin username |
+| `MASTER_ADMIN_USERNAME` | Yes | - | Admin username, created on first start. 3–32 lowercase letters, digits and `. _ -`, starting with a letter or digit; otherwise the first start fails |
 | `MASTER_ADMIN_PASSWORD` | Yes | - | Admin password |
-| `MASTER_JWT_SECRET` | Yes | - | JWT signing key; at least 32 bytes |
-| `MASTER_ENCRYPTION_KEY` | Yes | - | Key for encrypting stored credentials (model API keys, notification settings); at least 32 bytes |
-| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | No | - | Comma-separated old keys used only for decryption while rotating `MASTER_ENCRYPTION_KEY`; data is re-encrypted with the current key on startup |
-| `MASTER_SESSION_ACCESS_TTL` | No | `15m` | Lifetime of the web access token. The page renews it in the background with the refresh token (an `HttpOnly` cookie), so staying active never logs you out (1m–1h) |
-| `MASTER_SESSION_IDLE_TIMEOUT` | No | `168h` | A login not used for this long expires (at least 10m, at most `MASTER_SESSION_MAX_LIFETIME`) |
-| `MASTER_SESSION_MAX_LIFETIME` | No | `720h` | A login must be renewed by signing in again after this long, however active it is (at most 1 year). Logging out or disabling an account ends logins immediately |
+| `MASTER_JWT_SECRET` | Yes | - | Signing key for web sessions; at least 32 bytes |
+| `MASTER_ENCRYPTION_KEY` | Yes | - | Key for encrypting stored credentials (model API keys, notification settings); at least 32 bytes. The database keeps a check value encrypted with it: starting with a key that does not match the database fails. Keep the key together with database backups |
+| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | No | - | Comma-separated old keys, used only for decryption while rotating `MASTER_ENCRYPTION_KEY`; data is re-encrypted with the current key on startup |
+| `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE` | No | - | Only for a lost encryption key; leave unset otherwise. See [Lost encryption key](#lost-encryption-key) |
 | `MASTER_GATEWAY_PORT` | No | `8080` | Web/API port |
-| `MASTER_AGENTSDK_PORT` | No | `8081` | Agent data port |
-| `MASTER_MCP_PORT` | No | `0` | MCP endpoint port for external AI clients (`/mcp`, Streamable HTTP, read-only tools); `0` disables it. Every request must carry an access token issued to a service account (Admin → Service accounts), or, when `MASTER_MCP_OAUTH_*` are set, an access token from that authorization server |
-| `MASTER_MCP_RATE_LIMIT_PER_MINUTE` | No | `120` | MCP requests per minute per service-account token or per member |
-| `MASTER_MCP_MAX_RESULT_CHARS` | No | `20000` | Maximum characters of one MCP tool result; longer results are truncated and flagged |
-| `MASTER_MCP_OAUTH_ISSUER` | No | - | Issuer of the OAuth authorization server whose access tokens the MCP endpoint accepts (JWT access tokens per RFC 9068, `RS256`, scope `read`). Set all three `MASTER_MCP_OAUTH_*` or none; with them set, MCP clients such as Claude Code connect by signing in and approving instead of using a service-account token. The token's `iss` must equal this value exactly. The token's `iss` + `sub` must match an identity created by web sign-in (`MASTER_OIDC_ISSUER`, same value), so a person signs in to the web once first; tools follow that member's current role, and disabled or unknown members are refused |
-| `MASTER_MCP_OAUTH_JWKS_URL` | No | - | JWKS URL of that issuer (`https`); keys are cached for at most one hour |
-| `MASTER_MCP_OAUTH_RESOURCE` | No | - | Resource identifier of this MCP endpoint: exactly the URL clients connect to (e.g. `https://mcp.example.com/mcp`, no trailing slash). Tokens must carry it as `aud`. Protected resource metadata (RFC 9728) is served at `/.well-known/oauth-protected-resource/<path>` and at `/.well-known/oauth-protected-resource` |
-| `MASTER_PUBLIC_URL` | No | - | Address users open this system at (e.g. `https://atlhyper.example.com`). Used to put an incident link in notifications; when unset, notifications carry no link |
-| `MASTER_TIMEZONE` | No | `UTC` | Time zone (IANA name, e.g. `Asia/Tokyo`) used to display times in notification messages. Storage and APIs always use UTC; an invalid name falls back to UTC |
-| `MASTER_AGENT_AUTH_MODE` | No | `enforce` | Agent token authentication: `off` / `warn` (accept requests without a valid token, log a warning) / `enforce` (reject them). Any other value fails startup |
-| `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | No | `256` | Maximum size of a single snapshot in MB (applies before and after decompression) |
-| `MASTER_LOG_LEVEL` | No | `info` | Log level |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | - | OTLP endpoint for AtlHyper's own traces and runtime metrics (standard OpenTelemetry variable). When unset, AtlHyper itself does not appear under "AI apps" or in a service's "Runtime" tab |
-| `MASTER_PPROF_PORT` | No | `0` | Port serving only `/debug/pprof/`, so the Agent can capture profiles of the Master on demand; `0` disables it |
-| `MASTER_AI_GITHUB_PRIVATE_REPOS` | No | - | Private repositories (`owner/repo`, comma-separated) the AI's GitHub tools may read; empty = public repositories only. Do not list repositories that hold credentials |
+| `MASTER_AGENTSDK_PORT` | No | `8081` | Agent endpoint port |
+| `MASTER_DB_PATH` | No | `data/master.db` | SQLite file, relative to the working directory (`/app/data/master.db` in the image). The incident journal `incident-journal.db` sits in the same directory |
+| `MASTER_PUBLIC_URL` | No | - | Address users open AtlHyper at (e.g. `https://atlhyper.example.com`); used for incident links in notifications |
+| `MASTER_TIMEZONE` | No | `UTC` | IANA time zone used to display times in notifications; storage and APIs always use UTC |
+| `MASTER_GATEWAY_CLIENT_IP_HEADER` | No | - | Header in which the outermost entry point (such as a CDN) writes the real client address. Empty means the TCP peer address is used. Do not use `X-Forwarded-For`; clients can forge it |
+| `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_MAX_BODY_KB` | No | see config | Request limits of the web API |
+| `MASTER_SESSION_ACCESS_TTL`, `MASTER_SESSION_IDLE_TIMEOUT`, `MASTER_SESSION_MAX_LIFETIME` | No | see config | Web session lifetimes. The page renews the access token in the background with a refresh token in an `HttpOnly` cookie. Logging out or disabling an account ends its sessions immediately |
+| `MASTER_OIDC_ISSUER` | No | - | Enables sign-in through an OpenID Connect provider. When set, `MASTER_OIDC_CLIENT_ID`, `MASTER_OIDC_CLIENT_SECRET`, `MASTER_OIDC_REDIRECT_URL` (`https://<web-host>/api/v2/auth/oidc/callback`) and `MASTER_OIDC_COOKIE_SECRET` (at least 32 bytes) are required. `MASTER_OIDC_DISPLAY_NAME` sets the button text |
+| `MASTER_AGENT_AUTH_MODE` | No | `enforce` | Agent token check: `off` / `warn` / `enforce`. Any other value fails startup |
+| `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | No | see config | Maximum size of one snapshot |
+| `MASTER_MCP_PORT` | No | `0` | Port of the MCP endpoint (`/mcp`, Streamable HTTP, read-only tools); `0` disables it. Requests carry a service-account token (**Settings → Members**) or, with `MASTER_MCP_OAUTH_*` set, an OAuth access token |
+| `MASTER_MCP_OAUTH_ISSUER`, `MASTER_MCP_OAUTH_JWKS_URL`, `MASTER_MCP_OAUTH_RESOURCE` | No | - | Accept JWT access tokens (RFC 9068, `RS256`, scope `read`) from an OAuth authorization server, so MCP clients connect by signing in. Set all three or none. The resource is the exact URL clients connect to (e.g. `https://mcp.example.com/mcp`); protected resource metadata (RFC 9728) is served under `/.well-known/oauth-protected-resource`. The token's issuer and subject must match an account created by web sign-in through `MASTER_OIDC_ISSUER`; tools follow that member's current role |
+| `MASTER_MCP_RATE_LIMIT_PER_MINUTE`, `MASTER_MCP_MAX_RESULT_CHARS` | No | see config | Limits of the MCP endpoint |
+| `MASTER_AI_SEED_PROVIDER`, `MASTER_AI_SEED_NAME`, `MASTER_AI_SEED_MODEL`, `MASTER_AI_SEED_API_KEY`, `MASTER_AI_SEED_BASE_URL` | No | - | Create one model provider on first start when none exists (`gemini` / `openai` / `anthropic` / `ollama`). Roles are still assigned in **Settings → AI** |
+| `MASTER_AI_BEDROCK_REGION` | No | see config | AWS region for Bedrock providers |
+| `MASTER_AI_GITHUB_PRIVATE_REPOS` | No | - | Private repositories (`owner/repo`, comma-separated) the AI's GitHub tools may read; empty means public repositories only. Do not list repositories that hold credentials |
+| `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_PRIVATE_KEY_PATH`, `GITHUB_CALLBACK_URL` | No | - | GitHub App used for the GitHub connection; the callback is `<web-address>/auth/github/callback` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | - | OTLP endpoint for AtlHyper's own traces, runtime metrics and logs. When unset, AtlHyper itself does not appear under AI apps or in a service's runtime tab |
+| `MASTER_PPROF_PORT` | No | `0` | Port that serves only `/debug/pprof/`, so the Agent can profile the Master; `0` disables it |
+| `MASTER_LOG_LEVEL`, `MASTER_LOG_FORMAT` | No | `info`, `text` | Log level and format (`text` / `json`) |
 
-#### Agent Environment Variables
+#### Agent
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `AGENT_MASTER_URL` | Yes | - | Master AgentSDK URL |
-| `AGENT_MASTER_TOKEN` | Yes | - | Cluster token issued by Master (Admin → cluster registry). Sent as `Authorization: Bearer` on every request; the Agent refuses to start without it. Treat as a credential |
-| `AGENT_CLUSTER_ID` | No | Auto-detected | Unique cluster identifier (defaults to kube-system UID) |
-| `AGENT_CLICKHOUSE_DSN` | No | - | ClickHouse connection URL (enables OTel queries) |
-| `AGENT_PROBE_INTERVAL` | No | `30s` | How often the external prober checks which domains are due (each domain's own interval is configured in Master, minimum 30s) |
-| `AGENT_PROBE_TIMEOUT` | No | `10s` | Upper bound of one probe |
-| `AGENT_PROBE_CONFIG_INTERVAL` | No | `60s` | How often the Agent pulls probe settings from Master and re-reads the routes |
+| `AGENT_MASTER_URL` | No | `http://localhost:8081` | Master Agent endpoint |
+| `AGENT_MASTER_TOKEN` | Yes | - | Cluster token issued in **Settings → Clusters**. Sent as `Authorization: Bearer` on every request. Treat it as a credential |
+| `AGENT_CLUSTER_ID` | No | kube-system UID | Cluster ID; must match the registered one |
+| `AGENT_KUBECONFIG` | No | - | kubeconfig path; falls back to `KUBECONFIG`, then to in-cluster configuration |
+| `AGENT_CLICKHOUSE_ENDPOINT` | No | - | ClickHouse address (e.g. `clickhouse://localhost:9000`); empty means Kubernetes-only mode |
+| `AGENT_CLICKHOUSE_DATABASE` | No | `atlhyper` | ClickHouse database |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | - | Where the Agent sends external probe results. When unset, probes still run but SLO has no external view |
+| `AGENT_PROBE_INTERVAL`, `AGENT_PROBE_TIMEOUT`, `AGENT_PROBE_CONFIG_INTERVAL` | No | see config | External probe timing; each domain's own interval is set in the web UI |
+| `AGENT_HEALTH_ADDR` | No | `:8082` | Health check address |
+| `AGENT_LOG_LEVEL`, `AGENT_LOG_FORMAT` | No | `info`, `text` | Log level and format |
+
+#### Web
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `API_URL` | No | `http://localhost:8080` | Master Web/API address. Read at runtime; requests under `/api/v2` and `/api/github` are forwarded to it |
+
+### Lost encryption key
+
+When `MASTER_ENCRYPTION_KEY` does not match the database, the Master refuses to start and its error says why. First make sure the key is really gone: when rotating, put the old key in `MASTER_ENCRYPTION_PREVIOUS_KEYS`; when restoring a backup, use the key from the time of that backup.
+
+If the key cannot be recovered, the same error gives a fingerprint for this mismatch. Set `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE=<fingerprint>` and start again. The Master then:
+
+- empties every stored credential that no configured key can decrypt: model API keys, the outgoing mail settings and notification receivers' settings (receivers keep their name, type and on/off state). Fill them in again in Settings;
+- re-encrypts the check value with the current key, and logs how many entries it emptied in each store (never their contents).
+
+Credentials that a configured key can still decrypt are kept. Other data (users, incidents, audit, other settings) is not touched. The fingerprint is valid only for that one mismatch: once the Master is up, remove the variable. Left set, it does nothing (the Master logs a reminder), and a later mismatch has a different fingerprint, so it is never emptied by accident. Without the variable, or with a different value, a mismatch still stops the Master and nothing is changed.
 
 ---
 
@@ -271,157 +369,112 @@ go run main.go
 
 ```
 atlhyper/
-├── atlhyper_master_v2/     # Master (Central Control) — 41k lines
-│   ├── gateway/            #   HTTP API Gateway
-│   │   └── handler/        #     Handlers (k8s/observe/aiops/admin/slo subdirectories)
-│   ├── service/            #   Business Logic (query + operations)
-│   ├── datahub/            #   In-Memory Data Store
-│   ├── database/           #   Persistent Storage (SQLite)
-│   ├── processor/          #   Data Processing
-│   ├── agentsdk/           #   Agent Communication Layer
-│   ├── mq/                 #   Message Queue
-│   ├── aiops/              #   AIOps Engine
-│   ├── ai/                 #   AI Assistant (Gemini/OpenAI/Claude/Ollama/Bedrock)
-│   ├── slo/                #   SLO Route Updater
-│   ├── notifier/           #   Alert Notifications
-│   └── config/             #   Configuration
+├── atlhyper_master_v2/     # Master
+│   ├── gateway/            #   HTTP API, sign-in, permission table
+│   ├── service/            #   Query and operation entry points used by the gateway
+│   ├── agentsdk/           #   Agent endpoint (snapshots, commands, heartbeats)
+│   ├── processor/          #   Snapshot processing
+│   ├── datahub/            #   In-memory store of the latest snapshots
+│   ├── mq/                 #   Command queue
+│   ├── database/           #   SQLite storage and migrations
+│   ├── aiops/              #   AIOps engine (graph, baseline, risk, state machine, incidents)
+│   ├── ai/                 #   Model adapters, tools, investigation, chat
+│   ├── actions/            #   Change plans (approval, execution, watching, revert)
+│   ├── notifier/           #   Notification pipeline and channels
+│   ├── mcpserver/          #   MCP endpoint
+│   ├── auth/               #   Sessions, OIDC, tokens
+│   └── ...                 #   One directory per feature: changes, errorgroups, capacity,
+│                           #   probes, slo, postmortem, profiles, genai, insight, github, ...
 │
-├── atlhyper_agent_v2/      # Agent (Cluster Proxy) — 20k lines
-│   ├── sdk/                #   K8s + ClickHouse SDK
-│   ├── repository/         #   Data Repository (K8s + CH queries)
-│   ├── service/            #   Snapshot / Command Services
-│   ├── concentrator/       #   OTel Time-Series Aggregation (Ring Buffer)
-│   ├── scheduler/          #   Scheduler
-│   └── gateway/            #   Agent ↔ Master Communication
+├── atlhyper_agent_v2/      # Agent
+│   ├── sdk/                #   Kubernetes and ClickHouse clients
+│   ├── repository/         #   Kubernetes resources and ClickHouse queries
+│   ├── service/            #   Snapshots, commands, external probes
+│   ├── concentrator/       #   Time-series aggregation
+│   ├── scheduler/          #   Snapshot, command and heartbeat loops
+│   └── gateway/            #   Communication with the Master
 │
-├── atlhyper_web/           # Web Frontend — 55k lines
-│   ├── src/app/            #   Next.js Pages
-│   ├── src/components/     #   React Components
-│   ├── src/api/            #   API Client
-│   ├── src/datasource/     #   Data Source Layer (API + mock fallback)
-│   └── src/i18n/           #   Internationalization (Chinese/Japanese)
+├── atlhyper_web/           # Web UI (Next.js)
+│   └── src/
+│       ├── app/            #   Pages
+│       ├── ui/             #   Components by page area
+│       ├── queries/        #   Data fetching
+│       ├── api/            #   API client
+│       └── i18n/           #   Chinese and Japanese
 │
-├── model_v3/               # Shared Models (cluster/agent/metrics/slo/command/apm/log)
-├── common/                 # Utility Packages (logger/crypto/gzip)
-├── cmd/                    # Entry Points
-└── docs/                   # Screenshots & translations
+├── api/                    # OpenAPI spec (openapi.yaml); web types are generated from it
+├── model_v3/               # Models shared by Master and Agent
+├── common/                 # Shared packages (logger, crypto, gzip, ...)
+├── cmd/                    # Entry points
+├── deploy/docker/          # Dockerfiles
+├── tools/                  # Developer tools
+└── docs/                   # Screenshots and translations
 ```
 
 ---
 
 ## AIOps Engine
 
-An algorithm-driven AIOps engine implementing automated anomaly detection, root cause localization, and incident lifecycle management. Core design principle: **Explainable algorithms** — every risk score traces back to specific formulas and input metrics, not an ML black box.
+The engine runs on every snapshot. Its design rule is that every score can be explained: each risk value traces back to the inputs and rules that produced it, with no black-box model.
 
-### M1 — Dependency Graph (Correlator)
+### Dependency graph
 
-Automatically builds a four-layer directed acyclic graph (DAG) from `ClusterSnapshot`:
-
-```
-Ingress ──routes_to──▶ Service ──selects──▶ Pod ──runs_on──▶ Node
-                         │
-                         └──calls──▶ Service (Linkerd inter-service traffic)
-```
-
-- **Data Sources**: K8s API (resource relationships) + Linkerd outbound (service-to-service calls) + OTel Traces (trace links)
-- **Graph Structure**: Forward/reverse adjacency lists supporting BFS link tracing
-- **Persistence**: Async write to SQLite after each snapshot
-
-### M2 — Baseline Engine (Baseline)
-
-**EMA (Exponential Moving Average) + 3-sigma dynamic baseline**, dual-channel anomaly detection:
-
-**Channel A — Statistical Detection:**
+Built from each snapshot:
 
 ```
-EMA_t = alpha x x_t + (1-alpha) x EMA_{t-1}     (alpha = 0.033, equivalent to 60-sample window)
-Anomaly Score = sigmoid(|x - EMA| / sigma - 3)   (deviation > 3-sigma = anomaly)
+Ingress / entry ──routes_to──▶ Service ──selects──▶ Pod ──runs_on──▶ Node
+                                 │
+                                 └──calls──▶ Service (from traces)
 ```
 
-| Entity | Monitored Metrics |
-|--------|-------------------|
-| Node | cpu_usage, memory_usage, disk_usage, psi_cpu/memory/io |
-| Pod | restart_count, is_running, not_ready_containers |
-| Service (Linkerd) | error_rate, avg_latency, request_rate |
-| Ingress (Traefik) | error_rate, avg_latency |
+Services that only appear in traces or logs are part of the graph too. Jobs and CronJobs are included as places where failures are recorded.
 
-**Channel B — Deterministic Detection (bypasses cold start):**
+### Baseline and signals
 
-| Detection | Score |
-|-----------|-------|
-| OOMKilled | 0.95 |
-| CrashLoopBackOff | 0.90 |
-| Configuration Error | 0.80 |
-| K8s Critical Event (within 5 min) | 0.85 |
-| Deployment Unavailable >= 75% | 0.95 |
+- **Statistical** — Each entity's metrics (node usage and pressure, Pod restarts and readiness, service request rate, error rate and latency from traces, ingress error rate and latency, log counts) are compared with an exponential moving average and its spread, learned per entity.
+- **Deterministic** — Clear failures need no baseline: OOMKilled, CrashLoopBackOff, image pull and configuration errors, repeated container crashes, unavailable Deployments, failed Jobs, important Kubernetes events, sudden spikes of error logs.
 
-### M3 — Risk Scoring (Risk Scorer)
+### Risk scoring
 
-Three-stage pipeline from local metrics to global topology:
+Three stages: local risk from the signals of one entity, a time weight so that new problems count, and propagation along the dependency graph so that an entity's risk reflects what it depends on.
+
+### State machine and incidents
 
 ```
-Stage 1 — Local Risk:    R_local = max(R_stat, R_det)
-Stage 2 — Temporal Decay: W_time = 0.7 + 0.3 x (1 - exp(-dt / tau))
-Stage 3 — Graph Propagation: R_final = f(R_weighted, avg(R_final(deps)), SLO_context)
+Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
+               ▲                         │
+               └──── problem returns ────┘
 ```
 
-| R_final | Level |
-|---------|-------|
-| >= 0.8 | Critical |
-| >= 0.6 | High |
-| >= 0.4 | Medium |
-| >= 0.2 | Low |
-| < 0.2 | Healthy |
-
-### M4 — State Machine (State Machine)
-
-```
-                    R>0.2 sustained >=2min        R>0.5 sustained >=5min
-  Healthy ──────────────────▶ Warning ──────────────────▶ Incident
-     ^  R<0.15 sustained >=5min  │                            │
-     └───────────────────────────┘          R<0.15 sustained >=10min
-                                                              │
-                                                              ▼
-                               R>0.2 immediate relapse     Recovery
-                    Warning ◀──────────────────────────────── │
-                                                              │
-                                           Scheduled check (10min)
-                                              Stable ◀────────┘
-```
-
-### M5 — Incident Store (Incident Store)
-
-SQLite-persisted structured incident records:
-
-| Data | Content |
-|------|---------|
-| **Incident** | ID, cluster, status, severity, root cause entity, peak risk, duration |
-| **Entity** | Affected entity list (with R_local / R_final / role) |
-| **Timeline** | State transition timeline |
-| **Statistics** | MTTR, recurrence rate, severity distribution, Top root causes |
-
-### M6 — AI Enhancement (AI Enhancer)
-
-LLM-powered incident analysis with three AI roles:
-
-| Role | Trigger | Description |
-|------|---------|-------------|
-| **background** | Auto (incident created/escalated) | Fast summary, recommendations, similar incidents. Rate-limited (60s per incident), results cached 24h |
-| **chat** | User-initiated | Interactive natural language operations with SSE streaming |
-| **analysis** | User-initiated | Deep multi-round investigation (up to 8 rounds x 5 tool calls), structured report with confidence scoring |
-
-- **Multi-Provider**: Gemini / OpenAI / Claude / Ollama / AWS Bedrock (local), each role can route to a different provider
-- **Per-Role Budget**: Daily token limit and call limit per role, with fallback provider on budget exhaustion
-- **Report Persistence**: All AI reports (summary, root cause analysis, investigation steps) persisted to SQLite
+A state change needs the risk to stay above or below its threshold for a while, so short spikes do not open incidents. Incidents are stored in SQLite with their members, timeline, owners, evidence, investigation results, plans and postmortem.
 
 ---
 
 ## Security
 
-- **Never hardcode** API keys, passwords, or secrets in code
-- All credentials use environment variables
-- AI API keys are stored encrypted in database (configured via Web UI)
-- K8s Secret contents are masked in display
+### Permission levels
+
+The server is the only source of permissions. Every API declares the permission it needs, and fields a caller may not see are removed on the server.
+
+| Level | Who | Can see and do |
+|-------|-----|----------------|
+| 0 | Visitors who are not signed in, and new members | Cluster state and shape: resources, events, metrics, hardware, SLO, service aggregates, AIOps, log counts |
+| 1 Viewer | Raised by an administrator | Plus content: log entries, traces, environment variable values, command history, profiles, code changes, the Ask page |
+| 2 Operator | Raised by an administrator | Plus credentials and changes: Secret and ConfigMap contents, Pod logs, cluster operations, approving plans, starting investigations, incident handling and postmortems, notifications, SLO targets, audit log, AI settings (read), recorded LLM prompts |
+| 3 Admin | Raised by an administrator | Plus system settings: members and roles, AI settings, GitHub, cluster registry |
+
+Visitors who are not signed in have level 0. If that data should not be visible, limit access to the web address at the network level.
+
+### Other measures
+
+- **Sign-in** — Local accounts (bcrypt) or an OpenID Connect provider. A first OIDC sign-in creates a level 0 member. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited and audited.
+- **Secrets** — Secret values are read through the Agent only when an Operator asks for them, and each read is written to the audit log.
+- **Audit** — Logins, operations, plan approvals, setting changes and reads of sensitive content are audited.
+- **Stored credentials** — Model API keys and notification credentials are encrypted in the database with `MASTER_ENCRYPTION_KEY`. Cluster tokens and service-account tokens are stored only as hashes and shown once when issued.
+- **AtlHyper's own telemetry** — When `OTEL_EXPORTER_OTLP_ENDPOINT` is set, AtlHyper's own request spans carry no client address or user agent, and its exported logs carry user IDs only: no usernames, roles, client addresses, or raw Agent errors. The Master's standard output still has them for whoever can read its container logs; the audit log keeps who did what from where.
+- **Agents** — Every Agent request carries its cluster's token; requests without a valid token are rejected by default.
+- **AI output** — Text sent to external models and MCP clients has credential-like strings replaced before it leaves. Prompts and responses recorded from other services are visible only to Operators and above, and each view is audited.
+- **Code** — No credentials are hardcoded; every credential comes from environment variables or the encrypted settings.
 
 ---
 

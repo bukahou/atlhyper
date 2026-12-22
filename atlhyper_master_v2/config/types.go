@@ -48,8 +48,8 @@ type DataHubConfig struct {
 
 // DatabaseConfig 数据库配置
 type DatabaseConfig struct {
-	Type string `env:"MASTER_DB_TYPE" envDefault:"sqlite"`                                            // 类型：目前只实现了 sqlite
-	Path string `env:"MASTER_DB_PATH" envDefault:"atlhyper_master_v2/database/sqlite/data/master.db"` // SQLite 路径
+	Type string `env:"MASTER_DB_TYPE" envDefault:"sqlite"`         // 类型：目前只实现了 sqlite
+	Path string `env:"MASTER_DB_PATH" envDefault:"data/master.db"` // SQLite 路径（默认值即 DefaultDBPath；同目录还有复发日志库）
 
 	CommandHistoryRetention time.Duration `env:"MASTER_COMMAND_HISTORY_RETENTION" envDefault:"2160h"` // 90 天
 	AuditRetention          time.Duration `env:"MASTER_AUDIT_RETENTION" envDefault:"4320h"`           // 180 天
@@ -124,6 +124,9 @@ type TelemetryConfig struct {
 type EncryptionConfig struct {
 	Key          string  `env:"MASTER_ENCRYPTION_KEY,required,notEmpty"` // 当前加密密钥（凭证：无默认值，≥ 32 字节）
 	PreviousKeys CSVList `env:"MASTER_ENCRYPTION_PREVIOUS_KEYS"`         // 只用于解密的旧密钥（轮换加密密钥时用，逗号分隔）
+	// DiscardUndecryptable 密钥丢了时的显式放宽，平时不设：值是密钥与库不匹配时启动报错里给出的指纹，对上时清掉解不开的凭据
+	// （模型 API Key、发件设置、接收人配置）并用当前密钥重写校验值；对不上照旧启动失败。指纹只对那一次有效，留着也不会再清
+	DiscardUndecryptable string `env:"MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE"`
 }
 
 // AdminConfig 默认管理员配置
@@ -216,17 +219,19 @@ type AppConfig struct {
 
 // TestToolsConfig 测试工具名单（默认空 = 什么也不命中）：名单里命名空间的对象照常检测与展示，但不交给 AtlHyper 自己的 AI
 // （对话、深度分析、后台摘要、复盘；MCP 不在此列），主体在其中的事件不自动调查、不自动起草复盘；
-// 来源命中的 K8s 事件不落库、不通知、不交给 AI、检测不读
+// 来源命中的 K8s 事件不落库、不通知、不交给 AI、检测不读；键命中注解前缀的注解不交给 AI（对象本身照常）
 type TestToolsConfig struct {
 	// Namespaces 逗号分隔的命名空间名，如 example-testing,example-tools
 	Namespaces testtools.Namespaces `env:"MASTER_TESTTOOL_NAMESPACES"`
 	// EventAPIPrefixes 逗号分隔的 API 组前缀（「API 组名/」），按 K8s 事件的 involvedObject.apiVersion 前缀比
 	EventAPIPrefixes testtools.EventAPIPrefixes `env:"MASTER_TESTTOOL_EVENT_API_PREFIXES"`
+	// AnnotationPrefixes 逗号分隔的注解键前缀（「前缀段/」或「前缀段/名字开头」）：测试工具写在目标对象上的注解，交给 AI 的对象上去掉这些键
+	AnnotationPrefixes testtools.AnnotationPrefixes `env:"MASTER_TESTTOOL_ANNOTATION_PREFIXES"`
 }
 
 // List 名单本身
 func (c TestToolsConfig) List() testtools.List {
-	return testtools.List{Namespaces: c.Namespaces, EventAPIPrefixes: c.EventAPIPrefixes}
+	return testtools.List{Namespaces: c.Namespaces, EventAPIPrefixes: c.EventAPIPrefixes, AnnotationPrefixes: c.AnnotationPrefixes}
 }
 
 // GlobalConfig 全局配置实例

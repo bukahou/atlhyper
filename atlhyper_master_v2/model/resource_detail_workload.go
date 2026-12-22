@@ -22,8 +22,10 @@ type DeploymentDetail struct {
 	CreatedAt  string            `json:"createdAt"`
 	UpdatedAt  *string           `json:"updatedAt"` // 最近一次发布（变更记录）；没有记录为 null
 	Containers []DetailContainer `json:"containers"`
-	Pods       []DetailPod       `json:"pods"`     // 不正常的在前
-	Services   []DetailRef       `json:"services"` // 选中它的 Pod 的 Service（「看服务详情」）
+	Pods       []DetailPod       `json:"pods"` // 不正常的在前
+	// PodsCollection Pod 那一节这一轮采没采到（Pod 与 ReplicaSet 两类里差的那一类；与列表同一个判断）：没采到时 pods 为空不代表没有
+	PodsCollection ListCollection `json:"podsCollection"`
+	Services       []DetailRef    `json:"services"` // 选中它的 Pod 的 Service（「看服务详情」）
 }
 
 // DetailVolumeClaim StatefulSet 每个实例的存储模板
@@ -46,6 +48,8 @@ type StatefulSetDetail struct {
 	VolumeClaims []DetailVolumeClaim `json:"volumeClaims"`
 	Containers   []DetailContainer   `json:"containers"`
 	Pods         []DetailPod         `json:"pods"`
+	// PodsCollection Pod 那一节这一轮采没采到（同 DeploymentDetail.PodsCollection，只看 Pod 那一类）
+	PodsCollection ListCollection `json:"podsCollection"`
 }
 
 // DaemonSetDetail DaemonSet 抽屉
@@ -64,6 +68,8 @@ type DaemonSetDetail struct {
 	CreatedAt    string            `json:"createdAt"`
 	Containers   []DetailContainer `json:"containers"`
 	Pods         []DetailPod       `json:"pods"`
+	// PodsCollection Pod 那一节这一轮采没采到（只看 Pod 那一类）
+	PodsCollection ListCollection `json:"podsCollection"`
 }
 
 // JobDetail Job 抽屉
@@ -87,6 +93,8 @@ type JobDetail struct {
 	CreatedAt      string            `json:"createdAt"`
 	Containers     []DetailContainer `json:"containers"`
 	Pods           []DetailPod       `json:"pods"`
+	// PodsCollection Pod 那一节这一轮采没采到（只看 Pod 那一类）
+	PodsCollection ListCollection `json:"podsCollection"`
 }
 
 // CronJobRun CronJob 最近的一次运行（它创建的 Job）
@@ -113,7 +121,9 @@ type CronJobDetail struct {
 	NextRunAt *string `json:"nextRunAt"`
 	Active    int32   `json:"active"`
 	// Runs 最近几次（集群里还留着的它创建的 Job，最新的在前）
-	Runs           []CronJobRun      `json:"runs"`
+	Runs []CronJobRun `json:"runs"`
+	// RunsCollection 运行记录那一节这一轮采没采到（看 Job 那一类）：没采到时 runs 为空不代表没跑过
+	RunsCollection ListCollection    `json:"runsCollection"`
 	TypicalSeconds *int64            `json:"typicalSeconds"`
 	CreatedAt      string            `json:"createdAt"`
 	Containers     []DetailContainer `json:"containers"`

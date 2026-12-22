@@ -19,10 +19,12 @@ type fakeProfiles struct {
 	err   error
 }
 
+var sampleEnv = "dev"
+
 func sampleProfile() *model.Profile {
 	return &model.Profile{
 		ProfileSummary: model.ProfileSummary{
-			ID: "prof-1", Kind: "goroutine", Pod: "checkout-1", Seconds: 0, CapturedAt: "2026-12-01T03:00:00Z",
+			ID: "prof-1", Kind: "goroutine", Environment: &sampleEnv, Pod: "checkout-1", Seconds: 0, CapturedAt: "2026-12-01T03:00:00Z",
 			RequestedBy: model.ProfileRequester{Kind: "plan", Name: "", PlanID: "plan-1"},
 			Total:       model.ProfileTotal{Value: 104, Unit: "goroutines"},
 			Note:        &model.ProfileNote{Code: "profile.blocked_on_db", Params: map[string]any{"count": 40, "pct": 38.4}},
@@ -36,7 +38,7 @@ func sampleProfile() *model.Profile {
 	}
 }
 
-func (f *fakeProfiles) Targets(context.Context, string, string, string) (*model.ProfileTargets, error) {
+func (f *fakeProfiles) Targets(context.Context, string, string, string, *string) (*model.ProfileTargets, error) {
 	return &model.ProfileTargets{Instrumented: true, Reason: "", Pods: []model.ProfileTargetPod{{Name: "checkout-1", Ready: true}},
 		Kinds: []string{"cpu", "heap", "goroutine"}, CPUSeconds: []int{10, 30}, PortName: "pprof"}, nil
 }
@@ -47,7 +49,7 @@ func (f *fakeProfiles) Capture(_ context.Context, req model.ProfileCaptureReques
 	}
 	return sampleProfile(), nil
 }
-func (f *fakeProfiles) List(context.Context, string, string, string) (*model.ProfileList, error) {
+func (f *fakeProfiles) List(context.Context, string, string, string, *string) (*model.ProfileList, error) {
 	return &model.ProfileList{Items: []model.ProfileSummary{sampleProfile().ProfileSummary}}, nil
 }
 func (f *fakeProfiles) Get(_ context.Context, id string) (*model.Profile, error) {
@@ -72,7 +74,7 @@ func TestProfiles_Responses(t *testing.T) {
 		return rec
 	}
 	f := &fakeProfiles{}
-	q := "?cluster_id=c1&namespace=shop&service=checkout"
+	q := "?cluster_id=c1&namespace=shop&service=checkout&env=dev"
 	for _, c := range []struct{ path, spec string }{
 		{"/api/v2/profiles/targets" + q, "/api/v2/profiles/targets"},
 		{"/api/v2/profiles" + q, "/api/v2/profiles"},

@@ -11,11 +11,11 @@ import type { components } from "@/types/api.gen";
 
 export type SessionData = components["schemas"]["SessionData"];
 
-export type RefreshResult = { kind: "ok"; session: SessionData } | { kind: "rejected" } | { kind: "failed" };
+export type RefreshResult = { kind: "ok"; session: SessionData } | { kind: "rejected" } | { kind: "failed"; /** 没人回答（网络断、后端正在重启）；false = 后端回了，只是这次换不了 */ unreachable: boolean };
 
 /** 刷新暂时做不了：这次请求不发（发出去会被当成访客，拿到的不是这个人该看的） */
 export class SessionUnavailableError extends Error {
-  constructor() {
+  constructor(readonly unreachable: boolean) {
     super("session refresh unavailable");
     this.name = "SessionUnavailableError";
   }
@@ -77,7 +77,7 @@ export function createSessionToken(deps: SessionTokenDeps): SessionToken {
           deps.onExpired();
           return null;
         }
-        throw new SessionUnavailableError();
+        throw new SessionUnavailableError(result.unreachable);
       })
       .finally(() => {
         inflight = null;

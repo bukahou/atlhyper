@@ -31,8 +31,9 @@ export const serviceKeys = {
 };
 
 export const profileKeys = {
-  targets: (clusterId: string, namespace: string, service: string) => ["profiles", "targets", { clusterId, namespace, service }] as const,
-  list: (clusterId: string, namespace: string, service: string) => ["profiles", "list", { clusterId, namespace, service }] as const,
+  targets: (clusterId: string, namespace: string, service: string, env?: string) => ["profiles", "targets", { clusterId, namespace, service, ...(env !== undefined ? { env } : {}) }] as const,
+  // 抓完重取列表时不带 env：按前缀与部分键匹配，各环境的列表都重取
+  list: (clusterId: string, namespace: string, service: string, env?: string) => ["profiles", "list", { clusterId, namespace, service, ...(env !== undefined ? { env } : {}) }] as const,
   detail: (id: string) => ["profiles", "detail", id] as const,
 };
 
@@ -80,9 +81,10 @@ export const genaiKeys = {
   content: (clusterId: string, traceId: string, spanId: string, service: string) => ["genai", "content", { clusterId, traceId, spanId, service }] as const,
 };
 
-/** 服务的运行时页签（window 同 genaiKeys） */
+/** 服务的运行时页签（window 同 genaiKeys；env 不给 = 全部环境，空串 = 未标环境） */
 export const runtimeKeys = {
-  service: (clusterId: string, namespace: string, service: string, window: string) => ["runtime", { clusterId, namespace, service, window }] as const,
+  service: (clusterId: string, namespace: string, service: string, window: string, env?: string) =>
+    ["runtime", { clusterId, namespace, service, window, env: env ?? null }] as const,
 };
 
 /** Pod 的资源曲线（kubelet 统计）：一个 Pod、一个工作负载的所有 Pod */
@@ -90,4 +92,10 @@ export const podSeriesKeys = {
   pod: (clusterId: string, namespace: string, name: string, metric: string, range: string) => ["pod-series", "pod", { clusterId, namespace, name, metric, range }] as const,
   workload: (clusterId: string, namespace: string, kind: string, name: string, metric: string, range: string) =>
     ["pod-series", "workload", { clusterId, namespace, kind, name, metric, range }] as const,
+};
+
+/** 接入体检：一个服务的（env 不给 = 后端定，空串 = 未标环境）与全部服务的一览 */
+export const conformanceKeys = {
+  service: (clusterId: string, namespace: string, name: string, env?: string) => ["conformance", "service", { clusterId, namespace, name, env: env ?? null }] as const,
+  list: (clusterId: string) => ["conformance", "list", { clusterId }] as const,
 };

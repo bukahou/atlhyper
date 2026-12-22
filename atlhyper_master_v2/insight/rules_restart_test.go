@@ -59,7 +59,7 @@ func TestRecentRestartOf(t *testing.T) {
 
 // 节点结论：很早以前重启过的不点名、算进「近 24 小时没重启」；点名的写上一次重启的时刻与累计次数
 func TestNodeInsight_RestartsByWindow(t *testing.T) {
-	v := view("archangel", model.ToneOK, model.NodeStatusOK, 44)
+	v := view("node-4", model.ToneOK, model.NodeStatusOK, 44)
 	pods := []cluster.Pod{restartedPod("old-1", 27, "2026-12-01T00:00:00Z"), restartedPod("recent-1", 2, "2026-12-09T10:00:00Z"), nodePod("web-1", "80Mi", 0)}
 	got := nodeInsight(&v, pods, &model.HardwareHealthResponse{}, testNow)
 	if d := asJSON(t, got.Detail); d != `[{"code":"node.usage","params":{"cpuPct":0,"memoryPct":44}},{"code":"node.pod_restarted_at","params":{"at":"2026-12-09T10:00:00Z","pod":"recent-1","restarts":2}},{"code":"node.others_ok","params":{"count":2,"span":86400}},{"code":"node.hardware_ok","params":{}}]` {

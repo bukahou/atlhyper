@@ -11,8 +11,12 @@ type TraceOverview struct {
 	P95Ms     float64 `json:"p95Ms"`
 	// Slowest 时间占比最大的下游；没有下游时为 null
 	Slowest *TraceSegment `json:"slowest"`
-	// Services 这个时间窗里有链路的服务（筛选用），按请求数从多到少
+	// Environment 汇总的是哪个环境的那一行（没报环境为空串）
+	Environment string `json:"environment"`
+	// Services 这个时间窗里（选了环境时只是这个环境里）有链路的服务（筛选用），按请求数从多到少、名字不重复
 	Services []string `json:"services"`
+	// Environments 环境筛选的选项（按全部服务数，选了一个之后别的还在）：两个以上时页面给环境筛选
+	Environments []EnvironmentFacet `json:"environments"`
 }
 
 // TraceSegment 一个下游与它占的时间

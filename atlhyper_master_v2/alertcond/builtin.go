@@ -1,6 +1,7 @@
 package alertcond
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"time"
@@ -162,9 +163,8 @@ func (v *readingViews) builtinVerdict(it builtinItem) verdict {
 }
 
 // stepBuiltins 判一轮自带条件（调用方持锁）：返回要发出的变化与还有进度的条目
-func (s *Service) stepBuiltins(views *readingViews, hosts openHosts, items map[string]builtinItem, now time.Time) ([]emit, []string) {
-	var out []emit
-	var kept []string
+// rest 是这一轮没有变化的条目，交给 reviewExpected
+func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts openHosts, items map[string]builtinItem, now time.Time) (out []emit, kept []string, rest []stepped) {
 	for id, it := range items {
 		st := s.states[id]
 		enabled := s.gate.Enabled(it.spec.key)
@@ -190,15 +190,19 @@ func (s *Service) stepBuiltins(views *readingViews, hosts openHosts, items map[s
 		c := &model.AlertCondition{ID: id, ClusterID: it.clusterID, Source: model.ConditionSourceProbe,
 			Target: model.ConditionTarget{Kind: model.ConditionTargetHost, Name: it.host}, Metric: it.spec.metric,
 			Severity: it.spec.severity, Enabled: it.routed}
-		emits, drop := st.step(now, c, v, nil, hosts.lookup(st.clusterID, id))
+		s.refreshExpected(st)
+		emits, drop := st.step(now, c, v, nil, hosts.lookup(st.clusterID, id), s.planFor(ctx, st, c, now))
 		out = append(out, emits...)
 		if drop {
 			delete(s.states, id)
 			continue
 		}
+		if len(emits) == 0 {
+			rest = append(rest, stepped{st: st, c: c, v: v})
+		}
 		kept = append(kept, id)
 	}
-	return out, kept
+	return out, kept, rest
 }
 
 // detectorSignalDetail 自带检测过线的一句（时间线与证据给人看；程序不读它）

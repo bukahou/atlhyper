@@ -1,6 +1,10 @@
 /**
  * 链路列表与一条链路的中文文案。日文在 ui-traces-ja.ts。
  */
+import type { components } from "@/types/api.gen";
+
+type Schemas = components["schemas"];
+
 export const tracesZh = {
   crumb: "链路",
   title: "链路",
@@ -53,7 +57,10 @@ export const tracesZh = {
     waterfallSub: "缩进表示谁调用谁，点一段看它的详情",
     oldAgent: "这个集群的 Agent 版本较旧，没有排好的层级，按时间顺序列出。",
     selected: "选中的这一段",
-    fields: { operation: "操作", spanName: "段名", kind: "类型", service: "服务", peer: "调的是谁", rpc: "远程调用", start: "开始", startText: "请求开始后 {ms}", duration: "耗时", status: "结果", statusCode: "状态码 {code}", db: "数据库", statement: "语句", http: "HTTP", error: "错误", statusMessage: "状态信息" },
+    fields: { operation: "操作", spanName: "段名", kind: "类型", service: "服务", peer: "调的是谁", rpc: "远程调用", start: "开始", startText: "请求开始后 {ms}", duration: "耗时", status: "结果", statusCode: "状态码 {code}", db: "数据库", statement: "语句", http: "HTTP", error: "错误", statusMessage: "状态信息", errorSource: "异常来自", stacktrace: "调用栈" },
+    // 错误证据来自哪里（后端给码）；trace_log 是同一条链路里别的日志，只作旁证
+    errorSources: { span_event: "span 事件", log_record: "这一段的日志记录", status_message: "只有状态", trace_log: "同一条链路的日志（旁证）" } satisfies Record<NonNullable<Schemas["APMSpanError"]["source"]>, string> as Record<NonNullable<Schemas["APMSpanError"]["source"]>, string>,
+    errorSourceService: "{source} · {service}",
     kinds: { Server: "处理请求", Client: "调用别人", Internal: "内部步骤", Producer: "发消息", Consumer: "收消息" } as Record<string, string>,
     ok: "成功",
     failed: "出错",

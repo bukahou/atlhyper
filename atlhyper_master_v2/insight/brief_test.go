@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/slo"
 )
 
 var briefNow = time.Date(2026, 11, 30, 5, 32, 0, 0, time.UTC)
@@ -24,7 +25,8 @@ func flat(n int, v float64) []*float64 {
 
 func TestBrief_Incident(t *testing.T) {
 	restarts := 6
-	ov := &model.IncidentsOverview{Active: 2, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"}}
+	ov := &model.IncidentsOverview{Active: 2, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"},
+		ActiveLead: &model.ActiveLead{ID: "inc-1", SubjectName: "checkout", Severity: "high", Via: model.ActiveLeadViaSelf}}
 	detail := &aiops.IncidentDetail{Incident: aiops.Incident{StartedAt: briefNow.Add(-12 * time.Minute), RootCause: "data/pod/inventory-db-0"},
 		Headline: &aiops.IncidentHeadline{Signal: "container_crash", AffectedMembers: 1, TotalMembers: 3},
 		Impact:   aiops.IncidentImpact{RestartsTotal: &restarts}}
@@ -107,7 +109,7 @@ func TestBriefKPIs(t *testing.T) {
 	risk := &aiops.ClusterRisk{Risk: 62, Level: "critical", TopEntities: []*aiops.EntityRisk{{Name: "inventory-db-0", RFinal: 0.8}},
 		Series: []aiops.RiskPoint{{At: briefNow.Add(-2 * time.Minute), Score: 40}, {At: briefNow, Score: 62}}}
 	grid := kpiGrid(&model.OverviewSignals{}, briefNow)
-	k := briefKPIs(sig, risk, grid)
+	k := briefKPIs(sig, risk, grid, briefNow)
 	if len(k) != 4 || k[0].Key != "rps" || k[1].Key != "error_rate" || k[2].Key != "p95" || k[3].Key != "risk" {
 		t.Fatalf("顺序：%+v", k)
 	}
@@ -124,7 +126,7 @@ func TestBriefKPIs(t *testing.T) {
 		t.Errorf("风险分：%+v", k[3])
 	}
 
-	empty := briefKPIs(&model.OverviewSignals{}, nil, grid)
+	empty := briefKPIs(&model.OverviewSignals{}, nil, grid, briefNow)
 	for _, x := range empty {
 		if x.Value != nil || x.Note.Code != CodeKPINoData || len(x.Series) != 60 {
 			t.Errorf("没有数据：%+v", x)
@@ -142,12 +144,22 @@ func TestBrief_SharedAxis(t *testing.T) {
 			t.Errorf("%s 的曲线与轴不一样长：%d", k.Key, len(k.Series))
 		}
 	}
-	// 页面照写的窗口：曲线最近 60 分钟（到最后一分钟的末尾），四个数是最后一分钟
+	// 页面照写的窗口：曲线最近 60 分钟（到最后一分钟的末尾）
 	if b.Window.Minutes != 60 || b.Window.From.Format(time.RFC3339) != "2026-11-30T04:33:00Z" || b.Window.To.Format(time.RFC3339) != "2026-11-30T05:33:00Z" {
 		t.Errorf("曲线的窗口：%+v", b.Window)
 	}
-	if b.ValueWindow.Minutes != 1 || b.ValueWindow.From.Format(time.RFC3339) != "2026-11-30T05:32:00Z" {
-		t.Errorf("四个数的窗口：%+v", b.ValueWindow)
+	// 数本身：入口的三个数是 Agent 按最近 slo.IngressRecentWindow 算的（到最后一分钟的末尾），风险分是现在的读数
+	for _, k := range b.KPIs {
+		if k.Key == "risk" {
+			if k.ValueWindow.Minutes != 0 {
+				t.Errorf("风险分的数是现在的读数：%+v", k.ValueWindow)
+			}
+			continue
+		}
+		if k.ValueWindow.Minutes != int(slo.IngressRecentWindow/time.Minute) ||
+			k.ValueWindow.From.Format(time.RFC3339) != "2026-11-30T05:28:00Z" || k.ValueWindow.To.Format(time.RFC3339) != "2026-11-30T05:33:00Z" {
+			t.Errorf("%s 的数的窗口：%+v", k.Key, k.ValueWindow)
+		}
 	}
 }
 
@@ -186,7 +198,8 @@ func (s briefSourceStub) GetIncidentsOverview(context.Context, string, *time.Loc
 	if s.ovErr != nil {
 		return nil, s.ovErr
 	}
-	return &model.IncidentsOverview{Active: 1, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"}}, nil
+	return &model.IncidentsOverview{Active: 1, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"},
+		ActiveLead: &model.ActiveLead{ID: "inc-1", SubjectName: "checkout", Severity: "high", Via: model.ActiveLeadViaSelf}}, nil
 }
 func (s briefSourceStub) GetIncidentInvestigation(context.Context, string, func(string) bool) (*model.IncidentInvestigation, error) {
 	if s.invAsked != nil {
@@ -316,5 +329,44 @@ func TestBrief_RestartsWithinRecentWindow(t *testing.T) {
 		if p.Code == CodeBriefIncidentRestarts {
 			t.Errorf("都很久没重启，不说重启：%+v", p)
 		}
+	}
+}
+
+// 最早那起风险已回落、正在确认：徽章换成「已回落，确认中」，正文第一句写还要多久（后端给秒数）；色调不再是红
+func TestBrief_IncidentClearing(t *testing.T) {
+	ov := &model.IncidentsOverview{Active: 1, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"},
+		ActiveLead: &model.ActiveLead{ID: "inc-1", SubjectName: "checkout", Severity: "high", Via: model.ActiveLeadViaSelf}}
+	detail := &aiops.IncidentDetail{Incident: aiops.Incident{StartedAt: briefNow.Add(-30 * time.Minute)}}
+	detail.Clearing = aiops.NewIncidentClearing(briefNow.Add(-4*time.Minute), briefNow.Add(6*time.Minute), briefNow)
+	b := briefOf(ov, detail, nil, nil, &model.OverviewSignals{}, nil, briefNow)
+	if b.Pill != model.BriefPillClearing || b.Tone != model.ToneWarn || b.IncidentID == nil {
+		t.Fatalf("确认中：%+v", b)
+	}
+	if len(b.Body) == 0 || b.Body[0].Code != CodeBriefIncidentClearing || b.Body[0].Params["remainingSeconds"] != int64(360) {
+		t.Errorf("正文第一句写还要多久：%+v", b.Body)
+	}
+	// 阳性对照：没回落的照旧是进行中
+	detail.Clearing = nil
+	if b := briefOf(ov, detail, nil, nil, &model.OverviewSignals{}, nil, briefNow); b.Pill != model.BriefPillIncident || b.Tone != model.ToneCrit {
+		t.Errorf("没回落：%+v", b)
+	}
+}
+
+// 最近 7 天的事件里还有在恢复观察的：简报不说「都已恢复」
+func TestBrief_RecentIncidentsRecovering(t *testing.T) {
+	ov := &model.IncidentsOverview{Last7d: 86, MTTR: model.RecoveryBasis{Closed: 82, Recovering: 4}}
+	sig := &model.OverviewSignals{Tightest: &model.NodeUsage{Name: "node-a", MemPct: 50}}
+	b := briefOf(ov, nil, nil, &aiops.ClusterRisk{TotalEntities: 10}, sig, &model.SLOSummary{WindowDays: 7}, briefNow)
+	found := false
+	for _, p := range b.Body {
+		if p.Code == CodeBriefRecentIncidents {
+			t.Errorf("还有在观察的不说都已恢复：%+v", b.Body)
+		}
+		if p.Code == CodeBriefRecentIncidentsRecovering && p.Params["count"] == 86 && p.Params["recovering"] == 4 {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("正文：%+v", b.Body)
 	}
 }

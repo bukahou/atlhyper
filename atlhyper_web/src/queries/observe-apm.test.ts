@@ -109,13 +109,13 @@ describe("服务详情：趋势 / HTTP 状态码 / 数据库统计", () => {
     ]);
   });
 
-  it.each(serviceFactories)("$name：把服务名、时间范围与取消信号交给数据源", async ({ factory, reader }) => {
+  it.each(serviceFactories)("$name：把服务名、时间范围、范围（不给 = 空）与取消信号交给数据源", async ({ factory, reader }) => {
     reader.mockResolvedValue([]);
 
     await new QueryClient().fetchQuery(factory("c1", "gateway", lastHour) as Parameters<QueryClient["fetchQuery"]>[0]);
 
-    const [clusterId, serviceName, range, signal] = reader.mock.calls[0];
-    expect([clusterId, serviceName, range]).toEqual(["c1", "gateway", { since: "1h" }]);
+    const [clusterId, serviceName, range, scope, signal] = reader.mock.calls[0];
+    expect([clusterId, serviceName, range, scope]).toEqual(["c1", "gateway", { since: "1h" }, {}]);
     expect(signal).toBeInstanceOf(AbortSignal);
   });
 });

@@ -15,7 +15,7 @@ func TestCapacityQueries_BoundedAndCatalogued(t *testing.T) {
 		"节点内存":      nodeMemoryDailyQuery(),
 		"节点磁盘":      diskDailyQuery(),
 		"PVC":       volumeDailyQuery(),
-		"容器用量":      containerUsageQuery(),
+		"容器用量":      containerUsageQuery(170),
 		"PVC 现在":    volumeNowQuery(),
 		"PVC 曲线":    volumeSeriesQuery(false),
 		"一个 PVC 曲线": volumeSeriesQuery(true),
@@ -112,5 +112,38 @@ func TestCapacityDaily_Disks(t *testing.T) {
 	}
 	if args := client.args[diskDailyQuery()]; len(args) != 1 || args[0] != int64(8*24*3600) {
 		t.Errorf("节点磁盘查询带时间窗：%v", args)
+	}
+}
+
+// 有读数的小时：CPU、内存各一列，同一次扫描里算，每组有上限
+func TestContainerUsageQuery_SampledHours(t *testing.T) {
+	q := containerUsageQuery(170)
+	for _, want := range []string{
+		"groupUniqArrayIf(170)(toUInt64(intDiv(toUnixTimestamp(TimeUnix), 3600)), MetricName = '" + KubeletContainerCPU + "') AS cpu_hours",
+		"groupUniqArrayIf(170)(toUInt64(intDiv(toUnixTimestamp(TimeUnix), 3600)), MetricName = '" + KubeletContainerMemory + "') AS mem_hours",
+	} {
+		if !strings.Contains(q, want) {
+			t.Errorf("缺：%s\n%s", want, q)
+		}
+	}
+	if got := usageMaxHours(7 * 24 * time.Hour); got != 170 {
+		t.Errorf("七天窗口每组最多 %d 个小时号", got)
+	}
+}
+
+// 小时号 → 连续的几段：无序、重复的照样认；中间断了另起一段
+func TestHourSpans(t *testing.T) {
+	base := uint64(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC).Unix() / 3600)
+	got := HourSpans([]uint64{base + 2, base, base + 1, base + 1, base + 5})
+	want := []string{"2026-12-01T00:00:00Z~2026-12-01T03:00:00Z", "2026-12-01T05:00:00Z~2026-12-01T06:00:00Z"}
+	var s []string
+	for _, h := range got {
+		s = append(s, h.From+"~"+h.To)
+	}
+	if !slices.Equal(s, want) {
+		t.Errorf("%v", s)
+	}
+	if empty := HourSpans(nil); empty == nil || len(empty) != 0 {
+		t.Errorf("没有读数时是空的几段（不是 nil）：%v", empty)
 	}
 }

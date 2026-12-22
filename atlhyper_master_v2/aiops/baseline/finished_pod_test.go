@@ -80,7 +80,7 @@ func TestExtractDeterministic_FinishedPodNoContainerAnomaly(t *testing.T) {
 			switch {
 			case tc.wantReason == "" && got != nil:
 				t.Errorf("正常跑完的 Pod 不该有容器异常，实际 %q", got.Detail)
-			case tc.wantReason != "" && (got == nil || got.Detail != "容器 k6: "+tc.wantReason):
+			case tc.wantReason != "" && (got == nil || got.Reason != tc.wantReason || got.Detail != "容器 k6: 内存超限被终止"):
 				t.Errorf("应判容器 %s，实际 %+v", tc.wantReason, got)
 			}
 		})

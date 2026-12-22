@@ -2,6 +2,8 @@
 // 新界面的服务列表（GET /api/v2/observe/services）：每行是前端可直接渲染的形态，按影响排序
 package model
 
+import "sort"
+
 // 服务的状态代码（ViewStatus.Code）
 const (
 	ServiceSlow     = "slow"     // 自己有异常信号（延迟 / 错误率偏离基线）
@@ -35,22 +37,40 @@ type ServiceListView struct {
 type ServiceRow struct {
 	Name      string `json:"name"`
 	Namespace string `json:"namespace"`
-	// Traced 有没有链路数据；没有时请求量、错误率、延迟都是 0，曲线为空
+	// Environment 环境（deployment.environment.name，旧名 deployment.environment）；空串 = 未标环境。
+	// 同一个服务在几个环境里有数据时列表上是几行；没有链路数据的服务为空串
+	Environment string `json:"environment"`
+	// DistinguishBy 列表里有同名的服务时这一行靠什么分开（DistinguishSameNames：environment / namespace / both）；
+	// 名字唯一、没有链路数据的为空串
+	DistinguishBy string `json:"distinguishBy"`
+	// Traced 所选时段里有没有链路数据；没有时请求量、错误率、延迟都是 0（不是真的 0，页面不显示），曲线为空
 	Traced   bool    `json:"traced"`
 	RPS      float64 `json:"rps"`
 	ErrorPct float64 `json:"errorPct"` // 0–100
 	P50Ms    float64 `json:"p50Ms"`
 	P95Ms    float64 `json:"p95Ms"`
 	P99Ms    float64 `json:"p99Ms"`
-	// Pods 服务的 Pod（按 ClusterSnapshot.ResolveService 认）；认不出时为 null
-	Pods   *ServicePods  `json:"pods"`
-	Series ServiceSeries `json:"series"`
-	Status ViewStatus    `json:"status"`
+	// Pods 服务的 Pod（按 serviceresolve.Resolver.ResolveServiceEnv 认，有环境时只看这个环境）；认不出时为 null
+	Pods *ServicePods `json:"pods"`
+	// K8s 服务对到的 K8s 对象（落点，与服务的命名空间是两回事）；没对上 K8s 对象时为 null
+	K8s    *ServiceK8sRef `json:"k8s"`
+	Series ServiceSeries  `json:"series"`
+	Status ViewStatus     `json:"status"`
 	// IncidentID 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串
 	IncidentID string `json:"incidentId"`
 	// AlsoServices 没有链路数据的服务按背后的工作负载并成一行时，同一个工作负载的其它 K8s Service（按名字排）；
 	// 没有并的、链路里的服务为空数组
 	AlsoServices []string `json:"alsoServices"`
+}
+
+// ServiceK8sRef 服务对到的 K8s 对象：在哪个 K8s 命名空间、哪个工作负载，按哪一步认出
+type ServiceK8sRef struct {
+	Namespace string `json:"namespace"`
+	// Kind Deployment / StatefulSet / DaemonSet；Workload 是它在 K8s 里的名字。Pod 不全属于同一个工作负载时两者为空串
+	Kind     string `json:"kind"`
+	Workload string `json:"workload"`
+	// Basis pod（数据带的 Pod 按所有者认）/ workload（数据带的工作负载名）/ name（同名 K8s Service 或工作负载）
+	Basis string `json:"basis"`
 }
 
 // ServiceSeries 与列表同一个时间窗的分桶曲线（约 30 点，桶长见 ServiceListView.SeriesStepSeconds；没有时为空数组）
@@ -61,7 +81,41 @@ type ServiceSeries struct {
 
 // ServiceFacets 列表顶上的筛选标签与个数
 type ServiceFacets struct {
+	// Namespaces 只数所选环境里的行（没选环境时数全部）
 	Namespaces []NamespaceFacet `json:"namespaces"`
+	// Environments 全部行按环境数（name 为空串 = 未标环境），按个数从多到少、同数按名字，未标环境排最后
+	Environments []EnvironmentFacet `json:"environments"`
+}
+
+// EnvironmentFacet 一个环境里有几行服务
+type EnvironmentFacet struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// EnvironmentFacetsOf 各环境几个：按个数从多到少、同数按名字，未标环境（空串）排最后
+func EnvironmentFacetsOf(count map[string]int) []EnvironmentFacet {
+	out := make([]EnvironmentFacet, 0, len(count))
+	for name, n := range count {
+		out = append(out, EnvironmentFacet{Name: name, Count: n})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if (a.Name == "") != (b.Name == "") {
+			return b.Name == ""
+		}
+		if a.Count != b.Count {
+			return a.Count > b.Count
+		}
+		return a.Name < b.Name
+	})
+	return out
+}
+
+// ServiceEnvironment 这个服务在所选时段里有数据的一个环境（name 为空串 = 未标环境）；current = 详情显示的是它
+type ServiceEnvironment struct {
+	Name    string `json:"name"`
+	Current bool   `json:"current"`
 }
 
 // NamespaceFacet 一个命名空间里有几个服务
@@ -70,10 +124,26 @@ type NamespaceFacet struct {
 	Count int    `json:"count"`
 }
 
+// ServiceNameRef 一个服务的命名空间与名字
+type ServiceNameRef struct {
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+}
+
 // ServiceDetailView 一个服务的详情（GET /api/v2/observe/services/{namespace}/{name}）
 type ServiceDetailView struct {
+	// Service 链路里的那个服务（命名空间、名字、环境都是链路里的）；对不上链路里任何服务的 K8s Service 是它自己
 	Service ServiceRow `json:"service"`
-	// Workload 服务的 Deployment / StatefulSet / DaemonSet（按 ClusterSnapshot.ResolveService 认，Name 是 K8s 里的名字）；认不出时为 null
+	// ViaK8sService 请求里给的是 K8s Service 名、它在链路里叫别的名字时，请求里的那个名字；本来就是链路名时为 null
+	ViaK8sService *ServiceNameRef `json:"viaK8sService"`
+	// SeenInTraces 链路里有没有这个服务（服务清单，或最近见过的对应里有）。它为 true 而 service.traced 为 false
+	// = 有链路数据，只是所选时段里没有请求（或要先选环境）；两者都为 false = 没有链路数据
+	SeenInTraces bool `json:"seenInTraces"`
+	// Environments 同一个（命名空间，服务名）在所选时段里有数据的环境（按名字排，未标环境排最后；请求里指定了、但这段时间没有数据的也列上）
+	Environments []ServiceEnvironment `json:"environments"`
+	// EnvironmentRequired 没指定环境而这个服务有几个环境：链路那几部分（统计、曲线、接口）不合在一起算、为空，页面先让人选环境
+	EnvironmentRequired bool `json:"environmentRequired"`
+	// Workload 服务的 Deployment / StatefulSet / DaemonSet（按 serviceresolve.Resolver.ResolveService 认，Name 是 K8s 里的名字）；认不出时为 null
 	Workload *ServiceWorkload    `json:"workload"`
 	Series   ServiceDetailSeries `json:"series"`
 	// Operations 接口，按 P95 从慢到快
@@ -81,6 +151,10 @@ type ServiceDetailView struct {
 	// Callers 谁调用它（按每秒调用数）；Callees 它调用谁（按时间占比）
 	Callers []ServiceCall `json:"callers"`
 	Callees []ServiceCall `json:"callees"`
+	// CalleesUnresolved 它调用的、认不出是哪个服务的对端（不在 callees 里）
+	CalleesUnresolved ServiceCallsUnresolved `json:"calleesUnresolved"`
+	// CallsTruncated 调用一侧的聚合这一轮到了行数上限，调用少的那些没有取到
+	CallsTruncated bool `json:"callsTruncated"`
 	// Events 工作负载、它的 ReplicaSet 与 Pod 的 K8s 事件，新的在前
 	Events []EventLog `json:"events"`
 	// Abnormal 概览「不正常的指标」：引擎按基线判出的异常（值已换成显示单位）；没有时为空数组
@@ -152,8 +226,10 @@ type ServiceUsageTop struct {
 
 // ServiceWorkload 服务背后的工作负载（配置页签用）
 type ServiceWorkload struct {
-	Kind       string                 `json:"kind"` // deployment / statefulset / daemonset
-	Name       string                 `json:"name"`
+	Kind string `json:"kind"` // deployment / statefulset / daemonset
+	Name string `json:"name"`
+	// Entity 它的变更对象键（落点的 K8s 命名空间/类型/名字，与服务的命名空间是两回事）：页面按它取最近的变更
+	Entity     string                 `json:"entity"`
 	Ready      int32                  `json:"ready"`
 	Desired    int32                  `json:"desired"`
 	Containers []ServiceContainerSpec `json:"containers"`
@@ -194,8 +270,55 @@ type ServiceCall struct {
 	RPS       float64 `json:"rps"`
 	AvgMs     float64 `json:"avgMs"`
 	ErrorPct  float64 `json:"errorPct"`
+	P95Ms     float64 `json:"p95Ms"`
 	// TimeSharePct 只有 callees 有意义：它处理请求的时间里花在这个下游上的占比（0–100）
 	TimeSharePct float64 `json:"timeSharePct"`
+	// Basis 上面几个数按谁的记录算：CallBasisCaller（调用方记的出站段）/ CallBasisCallee（只有被调方记的，调用失败可能漏算）
+	Basis string `json:"basis"`
+	// CalleeCalls 被调方自己记到的这条调用的次数（Basis 为 caller、被调方有链路数据时才有；被调方一次都没记到时为 0）；
+	// 没有可对照的记录时为 null
+	CalleeCalls *int64 `json:"calleeCalls"`
+	// CalleeErrorPct / CalleeP95Ms 被调方自己记的错误率与 P95；CalleeCalls 为 null 或 0 时为 null
+	CalleeErrorPct *float64 `json:"calleeErrorPct"`
+	CalleeP95Ms    *float64 `json:"calleeP95Ms"`
+	// Mismatch 两边对不上时的说法码（CallMismatch*）；对得上或没法对照时为空串
+	Mismatch string `json:"mismatch"`
+}
+
+// 一条调用边的数按谁的记录算
+const (
+	CallBasisCaller = "caller" // 调用方自己记的出站段（被调方连不上、回包丢了也算失败）
+	CallBasisCallee = "callee" // 只有被调方记的（旧版 Agent，或调用方没有带对端的出站段）
+)
+
+// 调用方与被调方的记录对不上时的说法码（callgraph 判，页面只按码取说法）
+const (
+	CallMismatchNotReached   = "not_reached"   // 调用方失败多、被调方几乎没有记录：请求可能没到被调方
+	CallMismatchResponseLost = "response_lost" // 被调方记到了、多数成功，调用方却失败：回包可能没回来
+)
+
+// 判对不上的门槛：调用方失败至少 CallMismatchMinFailures 次，且被调方记的失败不到调用方的 CallMismatchRatio；
+// 再按被调方记到的次数是否不到调用方的 CallMismatchRatio 分成没到被调方 / 回包没回来
+const (
+	CallMismatchMinFailures = 5
+	CallMismatchRatio       = 0.5
+)
+
+// CallErrorWarnRate 一条调用失败够多（CallMismatchMinFailures）且错误率到这个比例时，故障链依赖行的错误率标注意
+const CallErrorWarnRate = 0.01
+
+// CallFailing 一条调用（或一个入口的请求）失败够多：失败至少 CallMismatchMinFailures 次且错误率（0–1）至少 CallErrorWarnRate。
+// 故障链依赖行的色调、事件的被连带对象（调用方、入口）都按它判
+func CallFailing(failures int64, errorRate float64) bool {
+	return failures >= CallMismatchMinFailures && errorRate >= CallErrorWarnRate
+}
+
+// ServiceCallsUnresolved 它调用的、认不出是哪个服务的对端（主机不是 K8s Service 的 DNS 形态、快照里没有那个 Service、只有 IP，
+// 或出站段上没写对端）：这些调用不在 callees 里，只给个数
+type ServiceCallsUnresolved struct {
+	Peers    int     `json:"peers"`
+	Calls    int64   `json:"calls"`
+	ErrorPct float64 `json:"errorPct"`
 }
 
 // 依赖图的层（从左到右）
@@ -212,6 +335,10 @@ type ServiceMapView struct {
 	Edges []ServiceMapEdge `json:"edges"`
 	// Hosts 按 K8s 节点归组的服务（「显示所在节点」用）：有异常的服务多的节点在前
 	Hosts []ServiceMapHost `json:"hosts"`
+	// IdleAfterSeconds 服务之间的调用多久没见到算最近没调用（aiops.CallsIdleAfter），图例用
+	IdleAfterSeconds int `json:"idleAfterSeconds"`
+	// EntryWindowSeconds 入口的状态按最近多长一段的错误率与 P95 判（slo.IngressRecentWindow），入口的说明用
+	EntryWindowSeconds int `json:"entryWindowSeconds"`
 }
 
 // ServiceMapHost 一个 K8s 节点与跑在它上面的服务
@@ -228,6 +355,10 @@ type ServiceMapNode struct {
 	Tier      string `json:"tier"`
 	Name      string `json:"name"`
 	Namespace string `json:"namespace"` // 入口与数据库为空串
+	// Environment 服务节点的环境（同一个命名空间与服务名几个环境是几个节点）；空串 = 未标环境，入口与数据库为空串
+	Environment string `json:"environment"`
+	// DistinguishBy 图上有同名的服务方块时这一块靠什么分开（DistinguishSameNames）；名字唯一、入口与数据库为空串
+	DistinguishBy string `json:"distinguishBy"`
 	// 入口没有链路统计，三个数为 0（入口的状态另按 SLO 目标判，见 EntryErrorsOverTarget）
 	RPS      float64    `json:"rps"`
 	ErrorPct float64    `json:"errorPct"`
@@ -252,4 +383,6 @@ type ServiceMapEdge struct {
 	Tone Tone `json:"tone"`
 	// OnIncidentPath 从入口一路调到某起进行中事件的源头的那几条线（出事的那条路径）
 	OnIncidentPath bool `json:"onIncidentPath"`
+	// Idle 两端都是服务、AIOps 依赖图里这条调用最近没调用（超过 IdleAfterSeconds 没见到，不再沿它传风险）
+	Idle bool `json:"idle"`
 }

@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
@@ -45,7 +46,12 @@ func (q *K8sQuery) GetPods(ctx context.Context, clusterID string, opts model.Pod
 	switch opts.SortBy {
 	case model.PodSortMemory:
 		sort.SliceStable(result, func(i, j int) bool {
-			return model_v3.ParseMemory(result[i].Status.MemoryUsage) > model_v3.ParseMemory(result[j].Status.MemoryUsage)
+			vi, hasI := usageValue(result[i].Status.MemoryUsage, model_v3.ParseMemory)
+			vj, hasJ := usageValue(result[j].Status.MemoryUsage, model_v3.ParseMemory)
+			if hasI != hasJ {
+				return hasI // 没有读数、认不出的排最后
+			}
+			return vi > vj
 		})
 	case model.PodSortAbnormal:
 		sort.SliceStable(result, func(i, j int) bool {
@@ -106,7 +112,7 @@ func (q *K8sQuery) GetServices(ctx context.Context, clusterID string, namespace 
 // withBackends 补上每个 Service 后面的 Pod（Agent 没带 EndpointSlice 信息时按选择器从快照推出）；改的是副本，不动快照
 func withBackends(snap *cluster.ClusterSnapshot, services []cluster.Service) []cluster.Service {
 	for i := range services {
-		services[i].Backends = snap.SelectedBackends(&services[i])
+		services[i].Backends = serviceresolve.Of(snap).SelectedBackends(&services[i])
 	}
 	return services
 }
@@ -327,13 +333,13 @@ func (q *K8sQuery) GetHTTPRoutes(ctx context.Context, clusterID string, namespac
 	return inNamespace(snapshot.HTTPRoutes, namespace, func(r cluster.HTTPRoute) string { return r.Namespace }), nil
 }
 
-// GetGateways 快照里的 Gateway（namespace 为空 = 全部）；notCollected = Agent 没有读权限、这一类没采到
-func (q *K8sQuery) GetGateways(ctx context.Context, clusterID string, namespace string) ([]cluster.Gateway, bool, error) {
+// GetGateways 快照里的 Gateway（namespace 为空 = 全部）；Agent 没有读权限时为空，这一类采没采到见 cluster.CollectionOf
+func (q *K8sQuery) GetGateways(ctx context.Context, clusterID string, namespace string) ([]cluster.Gateway, error) {
 	snapshot, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snapshot == nil {
-		return nil, false, err
+		return nil, err
 	}
-	return inNamespace(snapshot.Gateways, namespace, func(g cluster.Gateway) string { return g.Namespace }), snapshot.GatewaysNotCollected, nil
+	return inNamespace(snapshot.Gateways, namespace, func(g cluster.Gateway) string { return g.Namespace }), nil
 }
 
 // inNamespace 只留某个命名空间的（namespace 为空 = 全部）；结果不是 nil

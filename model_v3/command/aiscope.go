@@ -66,7 +66,7 @@ var ErrNotAIObject = errors.New("结果不是可以按名单收窄的形状")
 // Narrowing 来源 AI 的结果按名单去掉了什么（只计数）
 type Narrowing struct {
 	Attributes int `json:"attributes"` // 日志里名单外的属性
-	Fields     int `json:"fields"`     // 对象里不交给 AI 的字段（last-applied 注解、容器终止信息的文字）
+	Fields     int `json:"fields"`     // 对象里不交给 AI 的字段（last-applied 注解、容器终止信息的文字、测试工具名单里的注解）
 	Rows       int `json:"rows"`       // 不带命名空间的列表里系统命名空间的行
 }
 
@@ -281,6 +281,27 @@ func hiddenItem(m map[string]any, namespaceList bool, hidden testtools.List) boo
 		}
 	}
 	return false
+}
+
+// DropHiddenAnnotations 一个 K8s 对象或列表（JSON）里每个 annotations 去掉键命中测试工具名单前缀的项（testtools.List.DropAnnotations）；
+// 返回去掉后的 JSON 与去掉了几个。名单里没有注解前缀或没去掉什么时原样返回；不是 JSON 报错（失败即关）
+func DropHiddenAnnotations(raw []byte, hidden testtools.List) ([]byte, int, error) {
+	if len(hidden.AnnotationPrefixes) == 0 {
+		return raw, 0, nil
+	}
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil, 0, fmt.Errorf("%w：结果解析失败: %v", ErrNotAIObject, err)
+	}
+	n := hidden.DropAnnotations(v)
+	if n == 0 {
+		return raw, 0, nil
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		return nil, 0, err
+	}
+	return out, n, nil
 }
 
 // CheckAINamespace 来源 AI 的指令显式指定了系统命名空间：拒绝（执行方自己守门）

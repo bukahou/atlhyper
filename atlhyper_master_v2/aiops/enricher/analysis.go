@@ -7,9 +7,11 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/apm"
 	"context"
 	"encoding/json"
@@ -30,26 +32,67 @@ type AnalysisRequest struct {
 	Requester *toolbase.Actor
 	// Note 人补充的说明：只附在这一次发给模型的用户消息里（连同上一次的结论），记进报告
 	Note string
+	// alongside 自动调查里与它并行的那次摘要（没有为 nil）：落库（报告或没查完）那一刻摘要已确定没做成，就记成这次开立 / 升级的触发
+	alongside *summaryRun
+	// heldDetail 先等了一小段、到点读的事件详情（没等的为 nil）：最后判断是不是很快自己恢复（analysis_hold.go）
+	heldDetail *aiops.IncidentDetail
+}
+
+// recountAnalysisAsAuto 摘要在深度分析落库之后才没做成：那份深度分析（auto_escalation）改记成这次开立 / 升级的触发，
+// 这次自动调查按它计数（复发限次、按对象每天上限）。改不成只能留日志：深度分析本身已存下
+func (e *Enricher) recountAnalysisAsAuto(reportID int64, evt triggerEvent) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	n, err := e.reportRepo.ReplaceTrigger(ctx, reportID, TriggerAutoEscalation, evt.Trigger)
+	switch {
+	case err != nil:
+		log.Error("摘要没做成，已存下的深度分析没能改记成这次的自动调查（复发限次与每天上限会少数这一次）",
+			"incident", evt.IncidentID, "report", reportID, "trigger", evt.Trigger, "err", err)
+	case n == 0:
+		log.Warn("摘要没做成，已存下的深度分析已不是 auto_escalation，没有改记", "incident", evt.IncidentID, "report", reportID)
+	default:
+		log.Info("摘要没做成，已存下的深度分析改记成这次的自动调查", "incident", evt.IncidentID, "report", reportID, "trigger", evt.Trigger)
+	}
+}
+
+// recordedTrigger 报告与没查完那一条记的触发
+func (r AnalysisRequest) recordedTrigger() string {
+	if r.alongside != nil && r.alongside.failedSoFar() {
+		return r.alongside.evt.Trigger
+	}
+	return r.Trigger
 }
 
 // TriggerAnalysis 触发深度分析（异步）
-// 同一事件已在分析中则不重复启动，返回 false；状态经 AnalysisStatus 查询
+// 同一事件已在分析中、或主控正在停止则不启动，返回 false；状态经 AnalysisStatus 查询
 func (e *Enricher) TriggerAnalysis(req AnalysisRequest) bool {
+	if !e.beginRun() {
+		log.Warn("主控正在停止，不再开始深度分析", "incident", req.IncidentID, "trigger", req.Trigger)
+		return false
+	}
 	if !e.jobs.start(req) {
+		e.life.runs.Done()
 		log.Info("深度分析已在进行，忽略重复触发", "incident", req.IncidentID)
 		return false
 	}
-	log.Info("触发深度分析", "incident", req.IncidentID, "trigger", req.Trigger, "by", req.RequestedBy, "withNote", req.Note != "")
+	log.Info("触发深度分析", "incident", req.IncidentID, "trigger", req.Trigger, logger.KeyActor, req.RequestedBy, "withNote", req.Note != "")
 
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), analysisTimeout)
+		defer e.life.runs.Done()
+		ctx, cancel := context.WithTimeout(e.lifetime(), analysisTimeout)
 		defer cancel()
 
 		err := e.runAnalysis(ctx, req)
+		if err != nil && e.stopping() {
+			// 停机打断（或停止后才回来）的不记「没有完成」：与后台摘要同一个规矩，重启后按没做的再定
+			e.jobs.finish(req.IncidentID, err)
+			log.Info("停机，深度分析中断，不保存", "incident", req.IncidentID, "err", err)
+			return
+		}
 		if err != nil {
 			// 先落库再标结束：调查结果看到「不在进行中」时，没查完的那一条已经读得到
 			job, _ := e.jobs.get(req.IncidentID)
-			e.recordFailure(req.IncidentID, failureOf(aiops.InvestigationRoleAnalysis, req.Trigger, req.RequestedBy, req.Note, job.StartedAt, err), err)
+			e.recordFailure(req.IncidentID, failureOf(aiops.InvestigationRoleAnalysis, req.recordedTrigger(), req.RequestedBy, req.Note, job.StartedAt, err), err)
 		}
 		e.jobs.finish(req.IncidentID, err)
 		if err != nil {
@@ -91,42 +134,50 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 
 	// 3. 调用 ai.AIService.Analyze（多轮 Tool Calling；模型调用 submit_report 交报告即收尾）
 	box := &reportBox{}
+	run, code := e.reportCodeFor(ev)
 	result, err := e.aiService.Analyze(ctx, &ai.AnalyzeRequest{
-		ClusterID:    incident.ClusterID,
-		Role:         ai.RoleAnalysis,
-		Agent:        apm.GenAIAgentIncidentAnalysis,
-		IncidentID:   incident.ID,
-		SystemPrompt: prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, ReportName),
-		UserPrompt:   userPrompt,
-		Allow:        e.analysisAllow,
-		Channel:      toolbase.ChannelAnalysis,
-		Actor:        e.requester(req.Requester),
-		Via:          toolbase.ViaIncident(incident.ID),
-		TimeZone:     e.displayZone(),
-		Finish:       newReportTool(box, incident.ID, e.plans, e.aiService.Tools().Names()...),
-		OnStep:       func(step ai.AnalyzeStep) { e.jobs.addStep(incidentID, step) },
+		ClusterID:  incident.ClusterID,
+		Role:       ai.RoleAnalysis,
+		Agent:      apm.GenAIAgentIncidentAnalysis,
+		IncidentID: incident.ID,
+		SystemPromptFor: func(offered func(string) bool) string {
+			return prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, ReportName, codeReading(true), offered)
+		},
+		UserPrompt: userPrompt,
+		Allow:      e.analysisAllow,
+		Channel:    toolbase.ChannelAnalysis,
+		Actor:      e.requester(req.Requester),
+		Via:        toolbase.ViaIncident(incident.ID),
+		TimeZone:   e.displayZone(),
+		Finish:     newReportTool(box, incident.ID, e.plans, code, e.aiService.Tools().Names()...),
+		// 代码两栏另用一个不开 strict 的工具先交：并进交报告的 strict 结构时厂商编出的语法太大、整次调用被拒
+		ReportParts: []*toolkit.Tool{newCodeFindingsTool(box, code, e.aiService.Tools().Names()...)},
+		Run:         run,
+		OnStep:      func(step ai.AnalyzeStep) { e.jobs.addStep(incidentID, step) },
 	})
 	if err != nil {
 		return fmt.Errorf("深度分析失败: %w", err)
 	}
 
-	// 4. 保存分析报告：只认 submit_report 交的结构化报告；模型只输出文字也算没交（⛔ 不从文字里解析成「改版前的报告」）
+	// 4. 保存分析报告：只认 submit_report 交的结构化报告；没交上的按结束原因（ai.AnalyzeEnd）记失败
+	// （模型只输出文字也算没交，⛔ 不从文字里解析成「改版前的报告」）
+	if err := result.EndError(); err != nil {
+		log.Warn("深度分析没有交上报告", "incident", incidentID, "end", result.End, "rejections", result.ReportRejections,
+			"toolCalls", result.ToolCalls, "requested", result.RequestedCalls, "hasText", result.Response != "")
+		return err
+	}
 	rep := box.take()
-	if rep == nil && result.ReportRejections > 0 {
-		log.Warn("深度分析交的报告都被退回", "incident", incidentID, "rejections", result.ReportRejections, "toolCalls", result.ToolCalls)
-		return &ai.ReportRejectedError{Rejections: result.ReportRejections, Issues: result.LastReportIssues}
-	}
 	if rep == nil {
-		log.Warn("深度分析没有交报告", "incident", incidentID, "toolCalls", result.ToolCalls, "hasText", result.Response != "")
-		return fmt.Errorf("%w（已使用 %d tokens，%d 轮 tool calls）", ai.ErrNoReport, result.InputTokens+result.OutputTokens, result.ToolCalls)
+		return fmt.Errorf("%w：结束原因 %s 却没收到报告", ai.ErrNoReport, result.End)
 	}
-	if err := e.saveAnalysisReport(ctx, req, ev, result, rep); err != nil {
+	if err := e.saveUnlessStopping(ctx, func(ctx context.Context) error { return e.saveAnalysisReport(ctx, req, ev, result, rep) }); err != nil {
 		return err
 	}
 
 	log.Info("深度分析完成",
 		"incident", incidentID,
 		"tools", result.ToolCalls,
+		"requested", result.RequestedCalls,
 		"tokens", result.InputTokens+result.OutputTokens,
 	)
 	return nil
@@ -166,7 +217,6 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, 
 		IncidentID:         incidentID,
 		ClusterID:          incident.ClusterID,
 		Role:               "analysis",
-		Trigger:            req.Trigger,
 		RequestedBy:        req.RequestedBy,
 		Note:               req.Note,
 		Summary:            parsed.Summary,
@@ -185,7 +235,17 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, 
 		CreatedAt:          time.Now(),
 	}
 
-	if err := e.reportRepo.Create(ctx, report); err != nil {
+	create := func(trigger string) (int64, error) {
+		report.Trigger = trigger
+		err := e.reportRepo.Create(ctx, report)
+		return report.ID, err
+	}
+	if req.alongside != nil {
+		err = req.alongside.saveAnalysis(req.Trigger, create)
+	} else {
+		_, err = create(req.Trigger)
+	}
+	if err != nil {
 		return fmt.Errorf("保存分析报告: %w", err)
 	}
 	if e.plans != nil {

@@ -3,7 +3,6 @@ package pipeline
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -13,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/channel"
 	"AtlHyper/atlhyper_master_v2/notifier/template"
@@ -103,6 +103,48 @@ type harness struct {
 	clock  *fakeClock
 	sender *fakeSender
 	p      *AlertPipeline
+	// incidents 事件的当前状态（假的）：事件号 → 状态；没登记的读作不存在
+	incidents *fakeIncidents
+}
+
+// fakeIncidents 假的事件状态读取；clearing 里的事件读作风险已回落、在确认中
+type fakeIncidents struct {
+	mu       sync.Mutex
+	states   map[string]string
+	clearing map[string]bool
+}
+
+func (f *fakeIncidents) IncidentClearingSince(_, _, incidentID string) (time.Time, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.clearing[incidentID] {
+		return testStart, true
+	}
+	return time.Time{}, false
+}
+
+// setIncidentClearing 登记事件的风险已回落、在确认中（状态仍是 warning / incident）
+func (h *harness) setIncidentClearing(id string, clearing bool) {
+	h.incidents.mu.Lock()
+	defer h.incidents.mu.Unlock()
+	h.incidents.clearing[id] = clearing
+}
+
+func (f *fakeIncidents) GetByID(_ context.Context, id string) (*database.AIOpsIncident, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	state, ok := f.states[id]
+	if !ok {
+		return nil, nil
+	}
+	return &database.AIOpsIncident{ID: id, State: state}, nil
+}
+
+// setIncidentState 登记事件的当前状态（warning / incident / recovery / stable）
+func (h *harness) setIncidentState(id, state string) {
+	h.incidents.mu.Lock()
+	defer h.incidents.mu.Unlock()
+	h.incidents.states[id] = state
 }
 
 func newHarness(t *testing.T) *harness {
@@ -110,14 +152,10 @@ func newHarness(t *testing.T) *harness {
 	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 
-	h := &harness{t: t, db: db, clock: &fakeClock{current: testStart}, sender: &fakeSender{}}
+	h := &harness{t: t, db: db, clock: &fakeClock{current: testStart}, sender: &fakeSender{}, incidents: &fakeIncidents{states: map[string]string{}, clearing: map[string]bool{}}}
 	h.p = h.newPipeline()
 	return h
 }
@@ -131,6 +169,8 @@ func (h *harness) newPipeline() *AlertPipeline {
 		Repos: Repos{
 			Policy: h.db.NotifyPolicy, Alerts: h.db.NotifyAlert, Deliveries: h.db.NotifyDelivery,
 			Receivers: h.db.NotifyReceiver, Rules: h.db.NotifyRule, Silences: h.db.NotifySilence, Notices: h.db.NotifyNotice,
+			Windows:   h.db.MaintenanceWindows,
+			Incidents: h.incidents, Clearing: h.incidents,
 		},
 		Sender:   h.sender,
 		Renderer: renderer,

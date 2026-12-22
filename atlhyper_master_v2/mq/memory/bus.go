@@ -5,6 +5,7 @@ package memory
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -45,6 +46,9 @@ type commandQueue struct {
 	mu         sync.Mutex
 	lastActive time.Time // 最近一次入队或被取的时间（受 mu 保护）
 }
+
+// FinishedRetention 已完成的指令状态（结论；没人取走的结果连同输出）在内存里保留多久
+const FinishedRetention = 5 * time.Minute
 
 const (
 	defaultMaxQueueLen    = 1000
@@ -115,7 +119,15 @@ func (b *MemoryBus) EnqueueCommand(clusterID, topic string, cmd *command.Command
 		q.mu.Unlock()
 		return fmt.Errorf("%w: %s/%s 已有 %d 条", contract.ErrQueueFull, clusterID, topic, b.maxQueueLen)
 	}
-	q.commands = append(q.commands, cmd)
+	if command.IsTelemetryQuery(cmd.Action) {
+		if q.queuedQueries() >= contract.MaxQueuedQueries {
+			q.mu.Unlock()
+			return fmt.Errorf("%w: %s/%s 已排着 %d 条", contract.ErrQueryBacklogFull, clusterID, topic, contract.MaxQueuedQueries)
+		}
+		q.commands = append(q.commands, cmd)
+	} else {
+		q.insertAheadOfQueries(cmd)
+	}
 	q.lastActive = time.Now()
 	q.mu.Unlock()
 
@@ -138,6 +150,29 @@ func (b *MemoryBus) EnqueueCommand(clusterID, topic string, cmd *command.Command
 
 	log.Debug("指令已入队", "cmd", cmd.ID, "cluster", clusterID, "topic", topic)
 	return nil
+}
+
+// queuedQueries 排着的观测查询条数（调用方持有 q.mu）
+func (q *commandQueue) queuedQueries() int {
+	n := 0
+	for _, c := range q.commands {
+		if command.IsTelemetryQuery(c.Action) {
+			n++
+		}
+	}
+	return n
+}
+
+// insertAheadOfQueries 操作插在第一条排着的观测查询前面（操作之间仍先来先取；调用方持有 q.mu）
+func (q *commandQueue) insertAheadOfQueries(cmd *command.Command) {
+	at := len(q.commands)
+	for i, c := range q.commands {
+		if command.IsTelemetryQuery(c.Action) {
+			at = i
+			break
+		}
+	}
+	q.commands = slices.Insert(q.commands, at, cmd)
 }
 
 // WaitCommand 等待指定 topic 的指令（长轮询）
@@ -199,18 +234,25 @@ func (b *MemoryBus) updateCommandStatus(cmdID, status string) {
 	}
 }
 
-// AckCommand 确认指令完成
-func (b *MemoryBus) AckCommand(clusterID, cmdID string, result *command.Result) error {
+// AckCommand 见 mq.Consumer
+func (b *MemoryBus) AckCommand(clusterID, cmdID string, result *command.Result) (*command.Result, error) {
 	b.commandsMu.Lock()
 
 	cs, ok := b.commands[cmdID]
 	if !ok {
 		b.commandsMu.Unlock()
-		return nil
+		return result, nil
 	}
 	if clusterID != "" && cs.ClusterID != "" && cs.ClusterID != clusterID {
 		b.commandsMu.Unlock()
-		return command.ErrNotOwnedByCluster
+		return nil, command.ErrNotOwnedByCluster
+	}
+	if cs.Result != nil {
+		// 已经有结果：同一条结果重复回报以第一次为准，不改状态、不再唤醒（等待方可能已取走并释放了输出）
+		kept := cs.Result
+		b.commandsMu.Unlock()
+		log.Debug("重复回报的结果已忽略", "cmd", cmdID, "kept_success", kept.Success, "reported_success", result.Success)
+		return kept, nil
 	}
 
 	now := time.Now()
@@ -238,7 +280,7 @@ func (b *MemoryBus) AckCommand(clusterID, cmdID string, result *command.Result) 
 	b.commandWaitersMu.Unlock()
 
 	log.Debug("指令已完成", "cmd", cmdID, "status", finalStatus)
-	return nil
+	return result, nil
 }
 
 // GetCommandStatus 获取指令状态。
@@ -277,6 +319,7 @@ func (b *MemoryBus) WaitCommandResult(ctx context.Context, cmdID string, timeout
 	if cs, ok := b.commands[cmdID]; ok && cs.Result != nil {
 		result := cs.Result
 		b.commandsMu.RUnlock()
+		b.releaseOutput(cmdID)
 		return result, nil
 	}
 	b.commandsMu.RUnlock()
@@ -284,6 +327,7 @@ func (b *MemoryBus) WaitCommandResult(ctx context.Context, cmdID string, timeout
 	// 等待结果、超时、或 ctx 取消
 	select {
 	case result := <-ch:
+		b.releaseOutput(cmdID)
 		return result, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -292,6 +336,17 @@ func (b *MemoryBus) WaitCommandResult(ctx context.Context, cmdID string, timeout
 			return nil, contract.ErrNotDelivered
 		}
 		return nil, contract.ErrWaitTimeout
+	}
+}
+
+// releaseOutput 结果已交给同步等待方：状态里换成不含输出的结论（换指针，不改已交出去的那份），
+// 大的输出不再跟着状态留到保留期满
+func (b *MemoryBus) releaseOutput(cmdID string) {
+	b.commandsMu.Lock()
+	defer b.commandsMu.Unlock()
+	if cs, ok := b.commands[cmdID]; ok && cs.Result != nil && cs.Result.Output != "" {
+		meta := cs.Result.Metadata()
+		cs.Result = &meta
 	}
 }
 
@@ -336,12 +391,10 @@ func (b *MemoryBus) cleanupLoop() {
 // cleanup 清理三类东西：完成超过 5 分钟的状态记录；超过上限仍未完成的状态记录
 // （结果再也不会来的指令）；空闲超过上限的空队列（任意集群 ID 的长轮询建出来的）
 func (b *MemoryBus) cleanup(now time.Time) {
-	const finishedRetention = 5 * time.Minute
-
 	b.commandsMu.Lock()
 	for id, cs := range b.commands {
 		switch {
-		case cs.FinishedAt != nil && now.Sub(*cs.FinishedAt) > finishedRetention:
+		case cs.FinishedAt != nil && now.Sub(*cs.FinishedAt) > FinishedRetention:
 			delete(b.commands, id)
 		case cs.FinishedAt == nil && now.Sub(cs.CreatedAt) > b.staleStatusTTL:
 			delete(b.commands, id)

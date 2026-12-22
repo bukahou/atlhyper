@@ -16,6 +16,11 @@ type ClusterSnapshot struct {
 	ClusterID string    `json:"clusterId"`
 	FetchedAt time.Time `json:"fetchedAt"`
 
+	// AgentRunID 采集这份快照的 Agent 进程（每次启动新取一个）；SnapshotSeq 同一进程里按采集先后从 1 递增。
+	// 主控据此认出同一进程重复送到的、比已收下的更早采集的快照。旧版 Agent 不带（两者都为零值）
+	AgentRunID  string `json:"agentRunId,omitempty"`
+	SnapshotSeq uint64 `json:"snapshotSeq,omitempty"`
+
 	// StaleKinds 本轮没采到、用了旧数据或留空的资源类别（全部采到时为空）
 	StaleKinds []StaleKind `json:"staleKinds,omitempty"`
 
@@ -198,6 +203,9 @@ type OTelSnapshot struct {
 	// ServiceWorkloads 链路里见过的服务名 → 采集器标的 Deployment（服务名对应规则的第一步用，不依赖最近 15 分钟）：
 	// Agent 带最近 7 天的，Master 收到时补上自己记下的（Deployment 还在的）；旧版 Agent 不带
 	ServiceWorkloads []apm.ServiceWorkload `json:"serviceWorkloads,omitempty"`
+	// KnownServiceEnvs 主控记下的、最近 7 天见过的服务（命名空间，服务名，环境）与当时的 K8s 命名空间（每个落点只留最近一次的环境）；
+	// Agent 不带。服务闲下来、不在最近 15 分钟的服务清单里时，按它认服务实体带哪个环境（实体键不随有没有请求来回变）
+	KnownServiceEnvs []apm.KnownServiceEnv `json:"knownServiceEnvs,omitempty"`
 	// RuntimeNow 各服务运行时的最新值（协程、堆、连接池；最近几分钟各 Pod 合计），基线按它判运行时异常；旧版 Agent 不带
 	RuntimeNow  []apm.ServiceRuntimeNow `json:"runtimeNow,omitempty"`
 	APMTopology *apm.Topology           `json:"apmTopology,omitempty"`
@@ -238,7 +246,25 @@ type OTelSnapshot struct {
 	// 用来在页面上区分「没有流量」和「采集挂了」—— 两者在页面上都是空白，
 	// 但一个不用管，一个要救火。nil 表示上报方（旧版 Agent）不采集。
 	Freshness *SignalFreshness `json:"freshness,omitempty"`
+
+	// Conformance 接入体检：Agent 每 10 分钟自查一次的结果（apm.ConformanceReport：变了或满 10 分钟带完整的，其余只带时刻与摘要）。
+	// 主控收到后补成它手里最近一次的完整结果再进 DataHub；旧版 Agent 不带（nil = 这个集群的 Agent 还不支持体检）
+	Conformance *apm.ConformanceReport `json:"conformance,omitempty"`
+
+	// StaleSignals 这一轮查询失败的几路（Kind 取 OTelSignal*）：从上一份沿用的（Unavailable 为假，数据还在）或没有可沿用的（Unavailable 为真）；
+	// 命中缓存的轮次带着缓存那一份的标记。全部查到时为空；旧版 Agent 不带
+	StaleSignals []StaleKind `json:"staleSignals,omitempty"`
 }
+
+// OTel 各路在 OTelSnapshot.StaleSignals 里的名字
+const (
+	OTelSignalAPMServices = "apm_services" // 服务列表（APMServices）
+	OTelSignalLogs        = "logs"         // 日志概要（LogsSummary）
+	OTelSignalRuntime     = "runtime"      // 各服务运行时（RuntimeNow）
+	OTelSignalNodeMetrics = "node_metrics" // 节点指标（MetricsNodes）
+	OTelSignalIngressSLO  = "ingress_slo"  // 入口 SLO（SLOIngress）
+	OTelSignalTopology    = "apm_topology" // 服务拓扑（APMTopology）
+)
 
 // SignalFreshness 各信号最近一条数据的时间戳。
 //
@@ -331,6 +357,8 @@ type SLOTimePoint struct {
 type APMServiceTimeSeries struct {
 	ServiceName string `json:"serviceName"`
 	Namespace   string `json:"namespace"`
+	// Environment 哪个环境的曲线（空串 = 未标环境；旧版 Agent 不分环境）
+	Environment string `json:"environment,omitempty"`
 	// StepSeconds 每点覆盖多长；0 = Agent 汇聚的每分钟一点（最近 1 小时的滚动采样）
 	StepSeconds int64          `json:"stepSeconds,omitempty"`
 	Points      []APMTimePoint `json:"points"`

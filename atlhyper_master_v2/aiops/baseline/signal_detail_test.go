@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -41,9 +42,9 @@ func TestExtractContainerAnomalies_DetailNamesContainer(t *testing.T) {
 			makeContainer("app", "waiting", "CrashLoopBackOff", false, 3, ""),
 		),
 	}}
-	r := findResult(extractContainerAnomalies(snap, time.Now().Unix()), "default/pod/p", "container_anomaly")
-	if r == nil || r.Detail != "容器 app: CrashLoopBackOff" {
-		t.Errorf("Detail 应指明最严重的容器，got %+v", r)
+	r := findResult(extractContainerAnomalies(snap, time.Now().Unix(), nil), "default/pod/p", "container_anomaly")
+	if r == nil || r.Detail != "容器 app: 反复被终止" {
+		t.Errorf("Detail 应指明最严重的容器，原因写成话，got %+v", r)
 	}
 }
 
@@ -83,5 +84,41 @@ func TestExtractOTelDeterministic_Detail(t *testing.T) {
 	}
 	if r := findResult(results, "default/service/api", "apm_high_p99_latency"); r == nil || r.Detail != "P99 6200ms" {
 		t.Errorf("p99 detail: %+v", r)
+	}
+}
+
+// 运行中、刚崩溃过又重启回来（RecentCrash）与没就绪（NotReady）：Detail 里写成话，不露原码
+func TestExtractContainerAnomalies_DetailWordsForDetectorCodes(t *testing.T) {
+	recent := makeContainerWithTime("app", "running", "", true, 2, "Error", time.Now().Add(-time.Minute).Format(time.RFC3339))
+	notReady := makeContainer("app", "running", "", false, 0, "")
+	for code, c := range map[string]cluster.PodContainerDetail{"RecentCrash": recent, "NotReady": notReady} {
+		snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{makePod("default", "p", "Running", 1, c)}}
+		r := findResult(extractContainerAnomalies(snap, time.Now().Unix(), nil), "default/pod/p", "container_anomaly")
+		if r == nil || r.Reason != code || strings.Contains(r.Detail, code) || r.Detail != "容器 app: "+aiops.ReasonWords(aiops.SignalContainerCrash, code) {
+			t.Errorf("%s：%+v", code, r)
+		}
+	}
+}
+
+// 给模型的原文（ModelDetail）：K8s 原因名原样、自己的码「说法（原码）」；给人的 Detail 不变（阳性对照）
+func TestExtractContainerAnomalies_ModelDetailKeepsK8sNames(t *testing.T) {
+	recent := makeContainerWithTime("app", "running", "", true, 2, "Error", time.Now().Add(-time.Minute).Format(time.RFC3339))
+	oom := makeContainerWithTime("app", "running", "", true, 2, "OOMKilled", time.Now().Add(-time.Minute).Format(time.RFC3339))
+	notReady := makeContainer("app", "running", "", false, 0, "")
+	crashLoop := makeContainer("app", "waiting", "CrashLoopBackOff", false, 3, "")
+	for _, c := range []struct {
+		code, model, human string
+		container          cluster.PodContainerDetail
+	}{
+		{"RecentCrash", "容器 app: 刚崩溃过，已重启（RecentCrash）", "容器 app: 刚崩溃过，已重启", recent},
+		{"NotReady", "容器 app: 没就绪（NotReady）", "容器 app: 没就绪", notReady},
+		{"OOMKilled", "容器 app: OOMKilled", "容器 app: 内存超限被终止", oom},
+		{"CrashLoopBackOff", "容器 app: CrashLoopBackOff", "容器 app: 反复被终止", crashLoop},
+	} {
+		snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{makePod("default", "p", "Running", 1, c.container)}}
+		r := findResult(extractContainerAnomalies(snap, time.Now().Unix(), nil), "default/pod/p", "container_anomaly")
+		if r == nil || r.Reason != c.code || r.ModelDetail != c.model || r.Detail != c.human {
+			t.Errorf("%s：%+v", c.code, r)
+		}
 	}
 }

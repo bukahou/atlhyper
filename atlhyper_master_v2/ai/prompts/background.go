@@ -14,6 +14,8 @@ type IncidentPromptContext struct {
 	AffectedEntities  string // 受影响实体及其风险评分
 	RootCauseEntity   string // 根因实体详情
 	HistoricalContext string // 历史相似事件
+	// PreviousOpen 同一对象上一起已结束事件的调查留下的「还不确定」（哪一起、什么时候、最多几条）；没有为空
+	PreviousOpen string
 
 	// OTel 上下文（Phase 3 新增）
 	RecentErrorTraces string // 受影响服务的最近错误 Traces（Top 5）
@@ -26,7 +28,7 @@ type IncidentPromptContext struct {
 	// 事件涉及 Job 的状态（来自 Agent 快照：为什么失败、留着的 Pod 怎么结束的）
 	JobStates string
 
-	// 事件时间窗内实体的 K8s Warning 事件（master 持久化，同资源同原因合并为一行）
+	// 事件时间窗内实体的 K8s Warning 事件（master 持久化，同资源同原因、同一类消息合并为一行）
 	K8sEvents string
 	// 开始时间前后 15 分钟内同集群的其他事件（用于识别共同依赖）
 	ConcurrentIncidents string
@@ -38,6 +40,8 @@ type IncidentPromptContext struct {
 	DetectorTarget string
 	// EntryPath 入口事件：从外面到这个入口经过的组件（自动推的网关一段与集群设置里声明的）；其余事件为空
 	EntryPath string
+	// Links 拓扑归并（依赖链上的源头与受影响的事件）：这一起归到哪个源头下、或哪些事件归到它下面，带判定口径；没有关联为空
+	Links string
 	// CoGroup 归成一组时（同一时刻同一条检测一起触发的，或同一组副本先后出同样的事的）：组里各起的对象、时刻与该怎么看；不在组里为空
 	CoGroup string
 	// NodeResources 事件对象所在节点在这一轮起点前后的内存可用量与 CPU 走势（后端算好的起止、最低 / 最高、走势），
@@ -45,15 +49,34 @@ type IncidentPromptContext struct {
 	NodeResources string
 	// PeerPods 同命名空间、同容器名的其他 Pod 这段时间的状态（重启、被结束的原因、有没有开事件）；没有时为空
 	PeerPods string
+	// CodeLocations 挂在这起事件上的错误由后端对到代码的结果（仓库 @ 提交、定位方法与把握、主位置、新旧判断与依据；⛔ 不含代码）；
+	// 没接上定位到代码时为空（这一节不出现）
+	CodeLocations string
+	// WorkloadConstraints 事件主体（Pod 取它所属的 Deployment / StatefulSet）现在的期望副本数、更新策略、挂的卷与访问模式
+	// （集群快照，只读）；主体不是这几类时为空
+	WorkloadConstraints string
 }
+
+// LinksSection 「归并关系」一节的标题（复盘系统提示词按这个名字指它）
+const LinksSection = "归并关系（依赖链上的源头与受影响的事件）"
 
 // resourceMethod 排除某一层之前先看节点走势与同类对象（写在消息里：系统提示词逐字不变，缓存才不失效）
 const resourceMethod = "做法：写「原因未确定」或排除某一层（如「不是节点层面的问题」）之前，先看上面节点的资源走势，" +
 	"以及同命名空间同类对象这段时间的状态（有没有也重启、也被结束、也开了事件）；拿不到的数据照实写拿不到，不要写成查过了。"
 
+// constraintsMethod 提改动前先对照现有配置（写在消息里：系统提示词逐字不变，缓存才不失效）
+const constraintsMethod = "提出改副本数、更新策略、让新旧 Pod 重叠运行之类的改动之前，先对照上面的现有配置，写明这个改动与它冲不冲突。" +
+	"卷能不能同时挂到几个 Pod 上，与应用允不允许几个实例同时写入是两件事：后者这里看不到，没有依据时写明需要先确认，不要当成可以。"
+
 // previousRunMethod 被结束后又重启的容器：上一次运行的日志现在还读得到（写在消息里；后台摘要不能调工具，不写）
 const previousRunMethod = "这些容器被结束的原因与时刻见上面「Pod 容器状态」一节。被结束前那一次运行最后的日志现在还读得到：" +
 	"读容器日志时选上一次运行（previous=true），看它被结束之前在做什么、报了什么错；容器再重启一次，这一段就读不到了。"
+
+// previousOpenMethod 上一次没查清的几条怎么用（写在消息里：系统提示词逐字不变，缓存才不失效）
+const previousOpenMethod = "这几条是上一次调查的结论，不是这一次查到的。这一次能查清的写明查清了什么；还查不清的写明还缺什么，与上一次是不是卡在同一个地方。"
+
+// codeMethod 「代码位置」一节后面的一句（写在消息里：系统提示词逐字不变；后台摘要也用得上）
+const codeMethod = "这一节是后端按调用栈等对到代码的结果，不含代码内容；新引入还是旧问题以这里的判断为准，不要自己推断提交与发布的先后。"
 
 // renderPreviousRuns 「被结束后又重启的容器」一节；没有为空串
 func renderPreviousRuns(ctx *IncidentPromptContext) string {
@@ -128,6 +151,9 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	if ctx.CoGroup != "" {
 		content += "## 归成一组的几起事件\n" + ctx.CoGroup + "\n\n"
 	}
+	if ctx.Links != "" {
+		content += "## " + LinksSection + "\n" + ctx.Links + "\n\n"
+	}
 	if ctx.ConditionTarget != "" {
 		content += "## 告警条件盯的对象\n" + ctx.ConditionTarget + "\n\n"
 	}
@@ -139,10 +165,16 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 		ctx.AffectedEntities + "\n\n" +
 		ctx.TimelineText + "\n\n" +
 		ctx.HistoricalContext
+	if ctx.PreviousOpen != "" {
+		content += "\n\n## 上一次没查清的（同一对象上一起事件的调查留下的）\n" + ctx.PreviousOpen + "\n" + previousOpenMethod
+	}
 
 	// 以下各节非空时追加
 	if ctx.RecentErrorTraces != "" {
 		content += "\n\n## 最近错误 Traces\n" + ctx.RecentErrorTraces
+	}
+	if ctx.CodeLocations != "" {
+		content += "\n\n## " + CodeSection + "\n" + ctx.CodeLocations + "\n" + codeMethod
 	}
 	if ctx.SLOContext != "" {
 		content += "\n\n## SLO 指标\n" + ctx.SLOContext
@@ -154,7 +186,7 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 		content += "\n\n## Job 状态（集群快照）\n" + ctx.JobStates
 	}
 	if ctx.K8sEvents != "" {
-		content += "\n\n## K8s 事件（atlhyper 持久化，同资源同原因合并为一行，次数为累计值）\n" + ctx.K8sEvents
+		content += "\n\n## K8s 事件（atlhyper 持久化，同资源同原因、同一类消息合并为一行，次数为累计值）\n" + ctx.K8sEvents
 	}
 	if ctx.ConcurrentIncidents != "" {
 		content += "\n\n## 同时段其他事件\n" + ctx.ConcurrentIncidents
@@ -167,6 +199,9 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	}
 	if ctx.NodeResources != "" || ctx.PeerPods != "" {
 		content += "\n\n" + resourceMethod
+	}
+	if ctx.WorkloadConstraints != "" {
+		content += "\n\n## 改动前要对照的现有配置（集群快照）\n" + ctx.WorkloadConstraints + constraintsMethod
 	}
 	if ctx.Plans != "" {
 		content += "\n\n## 这起事件里的方案（谁批准、改了什么、经过与结果）\n" + ctx.Plans

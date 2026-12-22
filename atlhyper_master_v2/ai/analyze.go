@@ -59,6 +59,15 @@ func logFinishRejected(incidentID, tool string, err error) {
 	}
 }
 
+// offeredIn 一份工具清单的「在不在清单上」
+func offeredIn(defs []llm.ToolDefinition) func(name string) bool {
+	names := make(map[string]bool, len(defs))
+	for _, d := range defs {
+		names[d.Name] = true
+	}
+	return func(name string) bool { return names[name] }
+}
+
 // Analyze 执行非交互式多轮 Tool Calling 分析
 func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*AnalyzeResult, error) {
 	start := time.Now()
@@ -76,7 +85,12 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	if req.Channel != toolbase.ChannelAnalysis && req.Channel != toolbase.ChannelPostmortem {
 		return nil, fmt.Errorf("分析请求的通道不对：%q", req.Channel)
 	}
-	caller := toolbase.Caller{Actor: req.Actor, Channel: req.Channel, Allow: req.Allow, Via: req.Via, TimeZone: req.TimeZone}
+	// 一次分析一份：读代码的调用上限等在各次工具调用之间共用
+	run := req.Run
+	if run == nil {
+		run = toolkit.NewRun()
+	}
+	caller := toolbase.Caller{Actor: req.Actor, Channel: req.Channel, Allow: req.Allow, Via: req.Via, TimeZone: req.TimeZone, Run: run}
 	if req.IncidentID != "" {
 		caller.About = &toolkit.Ref{Kind: toolkit.RefIncident, Name: req.IncidentID}
 	}
@@ -118,6 +132,13 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 
 	// 只给只读工具（通道表决定）：分析本身就是这次调查，会再调大模型、写报告的工具（analyze_incident）不给，工具名也就不会进正文
 	tools := s.toolDefinitions(caller)
+	parts := make(map[string]*toolkit.Tool, len(req.ReportParts))
+	partNames := make(map[string]bool, len(req.ReportParts))
+	for _, p := range req.ReportParts {
+		parts[p.Name()], partNames[p.Name()] = p, true
+		tools = append(tools, p.Definition()) // 不开 strict：厂商把 strict 的结构编成语法，语法有大小上限
+	}
+	systemPrompt := req.System(offeredIn(tools)) // 系统提示词点名的工具都在这一份清单上
 	var finish *llm.ToolDefinition
 	if req.Finish != nil {
 		def := req.Finish.Definition()
@@ -136,21 +157,33 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 			}
 			return finishOutput(out), err
 		}
+		if part := parts[tc.Name]; part != nil {
+			// 交报告之前先交的部分：方向同交报告，不经底座
+			out, err := runTracedTool(ctx, tc, func(ctx context.Context, tc *llm.ToolCall) (string, error) {
+				return part.Call(ctx, req.ClusterID, req.Allow, []byte(tc.Params))
+			})
+			if err != nil {
+				logFinishRejected(req.IncidentID, tc.Name, err)
+			}
+			return finishOutput(out), err
+		}
 		res, err := s.invokeTool(ctx, caller, req.ClusterID, tc)
 		if err != nil {
 			return toolOutput{}, err
 		}
-		return toolOutput{Text: res.ForModel, Access: res.Access, Label: res.Label, Keep: res.Keep, Redactions: res.Redactions, Narrowed: res.Narrowed}, nil
+		return toolOutput{Text: res.ForModel, Record: res.Record, Access: res.Access, Label: res.Label, Keep: res.Keep, Redactions: res.Redactions, Narrowed: res.Narrowed}, nil
 	}
 	out, err := runToolLoop(ctx, llmClient, exec, loopParams{
-		SystemPrompt: req.SystemPrompt,
+		SystemPrompt: systemPrompt,
 		// 用户消息里有事件证据的原文（链路错误信息、K8s 事件消息）：交给模型之前过兜底
 		UserPrompt:    toolbase.ScrubPrompt(ctx, req.Channel, "prompt", req.UserPrompt),
 		MaxRounds:     maxRounds,
 		Tools:         tools,
 		MaxToolResult: toolResultMaxLen(roleCfg.ContextWindow),
 		Finish:        finish,
+		Parts:         partNames,
 		OnStep:        req.OnStep,
+		ContextWindow: roleCfg.ContextWindow,
 	})
 	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, llm.Usage{InputTokens: out.InputTokens, OutputTokens: out.OutputTokens, CacheReadInputTokens: out.CacheReadTokens}) // 失败与中止也记
 	agent.end(err)
@@ -158,26 +191,31 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
 		return nil, err
 	}
-	if out.Response != "" || out.Finished {
-		s.clearProviderError(ctx, roleCfg.ProviderID)
+	switch out.End {
+	case EndSubmitted, EndAnswered, EndNoReport, EndReportRejected:
+		s.clearProviderError(ctx, roleCfg.ProviderID) // 模型正常答完了（没交上是调查的结果，不是提供商出错）
 	}
 
 	log.Info("分析完成",
 		"cluster", req.ClusterID,
+		"end", out.End,
 		"rounds", out.Rounds,
 		"tools", out.ToolCalls,
+		"requested", out.RequestedCalls,
 		"tokens", out.InputTokens+out.OutputTokens,
 	)
 	return &AnalyzeResult{
-		Response:     out.Response,
-		Finished:     out.Finished,
-		ToolCalls:    out.ToolCalls,
-		InputTokens:  out.InputTokens,
-		OutputTokens: out.OutputTokens,
-		ProviderName: roleCfg.ProviderName,
-		Model:        roleCfg.Config.Model,
-		Steps:        out.Steps,
-		Duration:     time.Since(start),
+		End:            out.End,
+		Response:       out.Response,
+		Finished:       out.Finished,
+		ToolCalls:      out.ToolCalls,
+		RequestedCalls: out.RequestedCalls,
+		InputTokens:    out.InputTokens,
+		OutputTokens:   out.OutputTokens,
+		ProviderName:   roleCfg.ProviderName,
+		Model:          roleCfg.Config.Model,
+		Steps:          out.Steps,
+		Duration:       time.Since(start),
 
 		ReportRejections: out.ReportRejections,
 		LastReportIssues: out.LastReportIssues,

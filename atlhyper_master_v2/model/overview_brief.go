@@ -13,6 +13,7 @@ const (
 // 左上徽章说什么（与标题、色调同一个判断）
 const (
 	BriefPillIncident = "incident"  // 事件进行中
+	BriefPillClearing = "clearing"  // 最早那起事件的风险已回落，正在确认（保持够了才进入恢复观察）
 	BriefPillAllClear = "all_clear" // 没有事件，也没有异常信号、入口都达标：一切正常
 	BriefPillWatch    = "watch"     // 没有事件，但有异常信号或有入口没达标
 	BriefPillUnknown  = "unknown"   // 读不到事件汇总：不知道有没有事件
@@ -46,9 +47,8 @@ type OverviewBrief struct {
 	// Minutes 四个数的曲线共用的时间轴：最近 1 小时每分钟（UTC 的 RFC 3339），各曲线与它一一对应
 	Minutes []string   `json:"minutes"`
 	KPIs    []BriefKPI `json:"kpis"`
-	// Window 曲线（四个数的迷你曲线、主图）覆盖的时间；ValueWindow 四个数本身（最后一分钟）
-	Window      DataWindow `json:"window"`
-	ValueWindow DataWindow `json:"valueWindow"`
+	// Window 曲线（四个数的迷你曲线、主图）覆盖的时间；四个数本身各按什么时间算见 BriefKPI.ValueWindow
+	Window DataWindow `json:"window"`
 	// Unavailable 读不到的部分（见 BriefPart*），按读的先后；都读到为空数组
 	Unavailable []string `json:"unavailable"`
 }
@@ -56,8 +56,10 @@ type OverviewBrief struct {
 // BriefKPI 四个数之一：请求量 / 错误率 / P95 延迟 / 风险分
 type BriefKPI struct {
 	Key string `json:"key"` // rps / error_rate / p95 / risk
-	// Value 最近一分钟的值；没有数据为 null
+	// Value 曲线最后一个有数的点；没有数据为 null。入口的三个数每个点都是 Agent 按最近 slo.IngressRecentWindow 算的，风险分是当时的分
 	Value *float64 `json:"value"`
+	// ValueWindow 这个数按什么时间算：入口的三个数是最近 slo.IngressRecentWindow（到最后一分钟的末尾），风险分是现在的读数（0 分钟）
+	ValueWindow DataWindow `json:"valueWindow"`
 	Unit  string   `json:"unit"` // rps / percent / ms / score
 	Tone  Tone     `json:"tone"`
 	// Note 数下面那句（平稳 / 升高 / 被谁拉高……）

@@ -121,7 +121,8 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 			if err != nil {
 				return "", err
 			}
-			if !hidden.IsEmpty() && (p.Action == "list" || p.Action == "get_events") {
+			// 名单随动态查询带给 Agent：list / get_events 去掉名单里的行，各动作去掉命中前缀的注解
+			if !hidden.IsEmpty() && action == command.ActionDynamic {
 				params["hidden"] = hidden
 			}
 			out, err := runCommand(ctx, d, &model.CreateCommandRequest{
@@ -133,7 +134,7 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 				Source:          command.SourceAI,
 				Params:          params,
 			})
-			// get / describe 的原始对象在 runCommand 里已按名单收窄（终止信息的文字、last-applied 注解）
+			// get / describe 的原始对象在 runCommand 里已按名单收窄（终止信息的文字、last-applied 注解、测试工具名单里的注解）
 			if err == nil && p.Kind == "Pod" && p.Action == "describe" {
 				return describePod(out) // 要点里只有终止的原因与退出码
 			}
@@ -244,7 +245,8 @@ func agentFailure(result *command.Result) error {
 }
 
 // narrowForAI 按指令的动作对 Agent 的结果再收窄一次（command 包的名单与函数）：
-// 动态查询 get / describe 的对象去掉不交给 AI 的字段；不带命名空间（或带了测试工具名单）的 get_events 去掉系统命名空间与名单的行；日志搜索按属性名单收窄。
+// 动态查询 get / describe 的对象去掉不交给 AI 的字段；不带命名空间（或带了测试工具名单）的 get_events 去掉系统命名空间与名单的行；
+// 带了测试工具名单的 get / describe / get_events 再去掉命中前缀的注解；日志搜索按属性名单收窄。
 // list 的结果是 Agent 排好的表格（给人看的文字），不解析，只靠 Agent 那一道。收窄不了（形状不对）报错，⛔ 原样交出
 func narrowForAI(req *model.CreateCommandRequest, out string) (string, command.Narrowing, error) {
 	var n command.Narrowing
@@ -262,6 +264,12 @@ func narrowForAI(req *model.CreateCommandRequest, out string) (string, command.N
 			b, n.Rows, err = command.FilterAIItems([]byte(out), hidden)
 		default:
 			return out, n, nil
+		}
+		if err == nil {
+			// 测试工具名单里的注解：Agent 已按同一份名单去过一遍，旧版 Agent 不认时由这里兜住
+			var dropped int
+			b, dropped, err = command.DropHiddenAnnotations(b, hidden)
+			n.Fields += dropped
 		}
 	case command.ActionQueryLogs:
 		b, n.Attributes, err = command.NarrowLogResultForAI([]byte(out))

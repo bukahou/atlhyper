@@ -61,7 +61,7 @@ func TestOtherParams_Problems(t *testing.T) {
 		"换镜像两处都不对": {UpdateImageParams{Container: "Web_1", Image: "nginx latest"}.Problems(), []string{"container:invalid_name:Web_1", "image:invalid_image:nginx latest"}},
 		"换镜像都没写":   {UpdateImageParams{}.Problems(), []string{"container:required:", "image:required:"}},
 		"没写改什么":    {SetResourcesParams{Container: "app"}.Problems(), []string{":nothing_to_change:"}},
-		"目标两处都不对":  {TargetProblems("Bad_NS", "atlhyper-dev/plan-sandbox"), []string{"namespace:invalid_name:Bad_NS", "name:invalid_name:atlhyper-dev/plan-sandbox"}},
+		"目标两处都不对":  {TargetProblems("Bad_NS", "shop-dev/plan-sandbox"), []string{"namespace:invalid_name:Bad_NS", "name:invalid_name:shop-dev/plan-sandbox"}},
 	} {
 		if g := codes(c.got); !reflect.DeepEqual(g, c.want) {
 			t.Errorf("%s：%v，要 %v", name, g, c.want)

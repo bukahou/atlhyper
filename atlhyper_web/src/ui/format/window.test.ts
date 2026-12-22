@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { minutesBetween, windowText } from "./window";
+import { windowText } from "./window";
 
 const w = { last: "最近 {span}", now: "现在的读数", m: "{n} 分钟", h: "{n} 小时", d: "{n} 天", hm: "{h} 小时 {m} 分钟" };
 
@@ -13,8 +13,5 @@ describe("windowText", () => {
   });
   it("0 分钟 = 一个时刻的读数", () => {
     expect(windowText({ minutes: 0 }, w)).toBe("现在的读数");
-  });
-  it("只有起止时（后端给的 from / to）换成分钟", () => {
-    expect(minutesBetween("2026-01-01T00:00:00Z", "2026-01-01T01:00:00Z")).toBe(60);
   });
 });

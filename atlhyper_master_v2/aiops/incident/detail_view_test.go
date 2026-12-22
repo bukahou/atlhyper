@@ -1,6 +1,7 @@
 package incident
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -33,8 +34,8 @@ func TestSignalOf(t *testing.T) {
 }
 
 func TestCleanSignalDetail_StripsPodUID(t *testing.T) {
-	raw := "BackOff: Back-off restarting failed container crasher in pod api-57464786c8-n9shq_atlhyper-dev(8a498a3e-ef21-4b20-982f-1b69ce501aab)"
-	want := "BackOff: Back-off restarting failed container crasher in pod api-57464786c8-n9shq_atlhyper-dev"
+	raw := "BackOff: Back-off restarting failed container crasher in pod api-57464786c8-n9shq_shop-dev(8a498a3e-ef21-4b20-982f-1b69ce501aab)"
+	want := "BackOff: Back-off restarting failed container crasher in pod api-57464786c8-n9shq_shop-dev"
 	if got := cleanSignalDetail(raw); got != want {
 		t.Errorf("得到 %q", got)
 	}
@@ -263,7 +264,7 @@ func TestBuildTimelineView_PlanSteps(t *testing.T) {
 	}
 	approved, executed, succeeded, broken := view[1], view[2], view[3], view[4]
 	if approved.Kind != aiops.TimelinePlanApproved || approved.Actor != "alice" || approved.Risk != nil || approved.Plan == nil ||
-		*approved.Plan != (aiops.IncidentTimelinePlan{ID: "plan-1", Change: "set_resources", Namespace: "shop", Name: "api"}) {
+		!reflect.DeepEqual(*approved.Plan, aiops.IncidentTimelinePlan{ID: "plan-1", Change: "set_resources", Namespace: "shop", Name: "api", Gaps: []aiops.PlanNeedGap{}}) {
 		t.Errorf("批准：%+v %+v", approved, approved.Plan)
 	}
 	if executed.Kind != aiops.TimelinePlanExecuted || executed.Actor != "" || executed.Plan == nil {
@@ -272,8 +273,8 @@ func TestBuildTimelineView_PlanSteps(t *testing.T) {
 	if succeeded.Kind != aiops.TimelinePlanSucceeded || succeeded.Plan == nil || succeeded.Plan.Code != "criteria_met" {
 		t.Errorf("达标：%+v %+v", succeeded, succeeded.Plan)
 	}
-	if broken.Kind != aiops.TimelineItemNote || broken.Detail != "不是 JSON" || broken.Plan != nil {
-		t.Errorf("读不出来的按原文：%+v", broken)
+	if broken.Kind != aiops.TimelineItemNote || broken.Detail != "" || broken.Reason != TimelineReasonUnreadable || broken.Plan != nil {
+		t.Errorf("读不出来的只给原因码、不带原文：%+v", broken)
 	}
 }
 

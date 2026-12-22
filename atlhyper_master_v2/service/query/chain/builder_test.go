@@ -198,7 +198,7 @@ func TestBuild_IngressLaneErrorRate(t *testing.T) {
 		h.ingressPoints = append(h.ingressPoints, slo.SLOHistoryPoint{Timestamp: t0.Add(time.Duration(i) * time.Minute), ServiceKey: "shop/checkout", ErrorRate: 2.5})
 	}
 	c := Build(context.Background(), detail, nil, snap, nil, t0.Add(time.Hour))
-	WithHistory(context.Background(), c, detail, h, t0.Add(time.Hour))
+	WithHistory(context.Background(), c, detail, h, nil, t0.Add(time.Hour))
 
 	l := lane(c, "checkout")
 	if l == nil || l.Type != "ingress" {

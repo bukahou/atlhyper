@@ -18,8 +18,8 @@ import (
 // autoCallable 自动调查调用之前定这次能不能调：与人点的调查调用时同一处判断（ai.AIService.RouteRole，含额度用完换备用提供商）。
 // 额度用完而备用可用 → 照常查（用备用）；额度用完且没有可用的备用 → 时间线记一条额度用完（写的是这个用途挡住的那一项）、不调用；
 // 没分配提供商 → 照常往下走（调用时失败，按「AI 没配」只提示、不记）；别的读不出 → 这次不调用、只留日志
-func (e *Enricher) autoCallable(incidentID, role string) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), recordTimeout)
+func (e *Enricher) autoCallable(ctx context.Context, incidentID, role string) bool {
+	ctx, cancel := context.WithTimeout(ctx, recordTimeout)
 	defer cancel()
 	route, err := e.aiService.RouteRole(ctx, role)
 	var exhausted *ai.BudgetExhaustedError
@@ -31,7 +31,7 @@ func (e *Enricher) autoCallable(incidentID, role string) bool {
 		return true
 	case errors.As(err, &exhausted):
 		log.Warn("额度用完且没有可用的备用提供商，跳过自动调查", "incident", incidentID, "role", role)
-		e.skipBudget(incidentID, &exhausted.Exhaustion)
+		e.skipBudget(ctx, incidentID, &exhausted.Exhaustion)
 		return false
 	case errors.Is(err, ai.ErrRoleNotAssigned):
 		return true
@@ -42,11 +42,11 @@ func (e *Enricher) autoCallable(incidentID, role string) bool {
 }
 
 // skipBudget 额度用完、这次自动调查不调用：时间线记一条（这起事件这个用途已记过就不再记）。读时间线失败时照记（多一条比漏掉原因好）
-func (e *Enricher) skipBudget(incidentID string, exhausted *budget.Exhaustion) {
+func (e *Enricher) skipBudget(ctx context.Context, incidentID string, exhausted *budget.Exhaustion) {
 	if exhausted == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), recordTimeout)
+	ctx, cancel := context.WithTimeout(ctx, recordTimeout)
 	defer cancel()
 	skips, err := e.budgetSkipsOf(ctx, incidentID)
 	if err != nil {

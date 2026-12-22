@@ -4,9 +4,10 @@
  * 故障链图：左列是各环的名字，中间共用一条时间轴、一环一条带，右列是各环的结论。
  * 每条带在起点之后改成红色；各环起点按时间连成虚线，起点旁写比源头晚多久。悬停显示那一刻各环的值与 K8s 事件。
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import { chainGeometry } from "./chain";
+import { useMeasuredWidth } from "./useMeasuredWidth";
 
 export interface ChainChartLane {
   key: string;
@@ -45,17 +46,9 @@ export function ChainChart({
   selected?: number;
   onSelect?: (k: number) => void;
 }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const [box, width] = useMeasuredWidth();
   const [hover, setHover] = useState<number | null>(null);
   const uid = useId().replace(/:/g, "");
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
   const n = times.length;
   // 跨天的事件（如持续一天以上）刻度与提示带日期
   const withDate = seriesCrossesDays(times.map((x) => Date.parse(x)));

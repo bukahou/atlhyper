@@ -7,10 +7,8 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// RecentTerminationWindow 容器上一次结束在这段时间内才算近期的事：资源抽屉里内存超限被终止标红、
-// 基础设施页与节点结论点名「在重启」的 Pod 都按它。上一次结束的原因与累计重启次数会一直留在容器状态里，
-// 直到下一次结束，所以要先按上一次结束的时刻核对
-const RecentTerminationWindow = 24 * time.Hour
+// RecentTerminationWindow 见 model.RecentTerminationWindow（规则只在那一处）
+const RecentTerminationWindow = model.RecentTerminationWindow
 
 // podRestart 一个 Pod 的重启：累计次数（各容器之和）与上一次重启的时刻
 type podRestart struct {
@@ -19,37 +17,13 @@ type podRestart struct {
 	at       time.Time // 重启过的容器里上一次结束最晚的那个时刻；零值 = 时刻不知道
 }
 
-// recentRestartOf 累计重启过、且不知道上一次重启早于 cutoff 的 Pod 才算近期重启过。
-// 时刻不知道的照旧算（与内存超限标红同一处理）；有容器时刻不知道时不写时刻
+// recentRestartOf 近期重启过的 Pod（规则在 cluster.Pod.RecentRestart，事件详情的影响一栏同用）；时刻不知道的照旧算、不写时刻
 func recentRestartOf(p *cluster.Pod, cutoff time.Time) (podRestart, bool) {
-	if p.Status.Restarts <= 0 {
+	at, ok := p.RecentRestart(cutoff)
+	if !ok {
 		return podRestart{}, false
 	}
-	r := podRestart{name: p.Summary.Name, restarts: p.Status.Restarts}
-	known, unknown := false, false // 重启过的容器里有没有给出 / 没给出上一次结束时刻的
-	for i := range p.Containers {
-		c := &p.Containers[i]
-		if c.RestartCount <= 0 {
-			continue
-		}
-		at, ok := c.LastTerminatedAt()
-		if !ok {
-			unknown = true
-			continue
-		}
-		known = true
-		if at.After(r.at) {
-			r.at = at
-		}
-	}
-	switch {
-	case known && !r.at.Before(cutoff):
-		return r, true
-	case unknown || !known: // 有容器时刻不知道（或快照里没有容器明细）：排除不了，照旧算、不写时刻
-		r.at = time.Time{}
-		return r, true
-	}
-	return podRestart{}, false
+	return podRestart{name: p.Summary.Name, restarts: p.Status.Restarts, at: at}, true
 }
 
 // mostRestartedRecently 近期重启过的 Pod 里累计重启最多的（同样多取在前的）；都没有为 nil

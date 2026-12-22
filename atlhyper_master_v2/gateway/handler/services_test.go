@@ -15,17 +15,25 @@ type fakeServiceList struct {
 	out    *model.ServiceListView
 	detail *model.ServiceDetailView
 	graph  *model.ServiceMapView
+	traced *model.ServiceNameRef // 名字认成链路里的哪一个；nil = 原样
 }
 
 func (f fakeServiceList) GetServiceMap(context.Context, string, *model.APMWindow) (*model.ServiceMapView, error) {
 	return f.graph, nil
 }
 
-func (f fakeServiceList) ListServiceRows(context.Context, string, *model.APMWindow) (*model.ServiceListView, error) {
+func (f fakeServiceList) ListServiceRows(context.Context, string, *model.APMWindow, *string) (*model.ServiceListView, error) {
 	return f.out, nil
 }
 
-func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string, _ *model.APMWindow) (*model.ServiceDetailView, error) {
+func (f fakeServiceList) TracedServiceNamed(_ context.Context, _, ns, name string, env *string) (string, string, *string, error) {
+	if f.traced != nil {
+		return f.traced.Namespace, f.traced.Name, env, nil
+	}
+	return ns, name, env, nil
+}
+
+func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string, _ *model.APMWindow, _ *string) (*model.ServiceDetailView, error) {
 	if f.detail == nil || f.detail.Service.Namespace != ns || f.detail.Service.Name != name {
 		return nil, nil
 	}
@@ -36,12 +44,15 @@ func TestServices_Responses(t *testing.T) {
 	ok := &model.ServiceListView{
 		Items: []model.ServiceRow{{Name: "checkout", Namespace: "shop", Traced: true, RPS: 12.5, ErrorPct: 0.4, P50Ms: 20, P95Ms: 80, P99Ms: 120,
 			Pods:   &model.ServicePods{Ready: 2, Total: 3},
+			K8s:    &model.ServiceK8sRef{Namespace: "shop-dev", Kind: "Deployment", Workload: "checkout", Basis: "pod"},
 			Series: model.ServiceSeries{RPS: []float64{1, 2}, P95Ms: []float64{70, 80}},
 			Status: model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceAffected}, AlsoServices: []string{}},
 			{Name: "batch", Namespace: "ops", Traced: true, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, AlsoServices: []string{}}},
 		Untraced: []model.ServiceRow{{Name: "controller", Namespace: "ops", Pods: &model.ServicePods{Ready: 1, Total: 1},
+			K8s:    &model.ServiceK8sRef{Namespace: "ops", Kind: "Deployment", Workload: "controller", Basis: "name"},
 			Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, AlsoServices: []string{"controller-metrics"}}},
-		Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{{Name: "shop", Count: 1}, {Name: "ops", Count: 1}}},
+		Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{{Name: "shop", Count: 1}, {Name: "ops", Count: 1}},
+			Environments: []model.EnvironmentFacet{{Name: "dev", Count: 1}, {Name: "", Count: 1}}},
 	}
 	for name, c := range map[string]struct {
 		query string
@@ -65,19 +76,24 @@ func TestServices_Responses(t *testing.T) {
 
 func TestServiceDetail_Responses(t *testing.T) {
 	d := &model.ServiceDetailView{
+		ViaK8sService: &model.ServiceNameRef{Namespace: "shop-dev", Name: "checkout-api"},
+		SeenInTraces:  true,
+		Environments:  []model.ServiceEnvironment{{Name: "dev", Current: true}},
 		LatencyTarget: &model.ServiceLatencyTarget{Host: "shop.example.com", P95Ms: 300},
 		Abnormal:      []model.ServiceAbnormalMetric{{Metric: "apm_error_rate", Unit: "pct", Current: 5, Baseline: 0.1}},
 		Ranges:        []model.ServiceMetricRange{{Metric: "apm_error_rate", Unit: "pct", Baseline: 0.1, Low: 0, High: 0.4, Samples: 500, LearnAfter: 100}},
-		Service:       model.ServiceRow{Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, AlsoServices: []string{}},
+		Service:       model.ServiceRow{Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, K8s: &model.ServiceK8sRef{Namespace: "shop", Kind: "StatefulSet", Workload: "checkout", Basis: "workload"}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, AlsoServices: []string{}},
 		Workload: &model.ServiceWorkload{Kind: "deployment", Name: "checkout", Ready: 3, Desired: 3,
 			Containers: []model.ServiceContainerSpec{{Name: "app", Image: "app:v1", CPURequest: "200m", MemoryLimit: "512Mi", Envs: []model.DetailEnv{{Name: "MODE", Value: "prod"}, {Name: "PASS", ValueFrom: "secret:db"}}, EnvFromSecrets: []string{"checkout-secret"}}}, ConfigMaps: []string{"checkout-config"}, EnvCount: 6},
 		Series: model.ServiceDetailSeries{At: []string{"2026-12-01T00:00:00Z"}, RPS: []float64{1}, ErrorPct: []float64{0}, P50Ms: []float64{10}, P95Ms: []float64{20}, P99Ms: []float64{30},
 			P99Band: &model.ServiceMetricRange{Metric: "apm_p99_latency", Unit: "ms", Baseline: 30, Low: 20, High: 40, Samples: 500, LearnAfter: 100}},
 		Usage:      model.ServiceUsage{CPU: &model.ServiceUsageTop{Pod: "checkout-0", Pct: 20}, Memory: &model.ServiceUsageTop{Pod: "checkout-1", Pct: 97.7}, TightPct: 95},
 		Operations: []model.ServiceOperation{{Name: "POST /checkout", RPS: 3, P95Ms: 410}},
-		Callers:    []model.ServiceCall{{Name: "gateway", Namespace: "shop", Type: "service", RPS: 3}},
-		EntryHosts: []string{"shop.example.com"},
-		Callees:    []model.ServiceCall{{Name: "postgresql:inventory", Type: "database", RPS: 9, AvgMs: 4, TimeSharePct: 38}},
+		Callers: []model.ServiceCall{{Name: "gateway", Namespace: "shop", Type: "service", RPS: 3, ErrorPct: 30, P95Ms: 10004, Basis: model.CallBasisCaller,
+			CalleeCalls: int64Ptr(98), CalleeErrorPct: fptr(0), CalleeP95Ms: fptr(27.1), Mismatch: model.CallMismatchResponseLost}},
+		EntryHosts:        []string{"shop.example.com"},
+		Callees:           []model.ServiceCall{{Name: "postgresql:inventory", Type: "database", RPS: 9, AvgMs: 4, TimeSharePct: 38, Basis: model.CallBasisCaller}},
+		CalleesUnresolved: model.ServiceCallsUnresolved{Peers: 2, Calls: 40, ErrorPct: 7.5},
 		Events: []model.EventLog{{ClusterID: "c1", Category: "Warning", EventTime: "2026-12-01T00:00:00Z", Kind: "Pod", Message: "Readiness probe failed",
 			Name: "checkout-1", Namespace: "shop", Node: "node-a", Source: "kubelet", Count: 3, Reason: "Unhealthy", Severity: model.EventSeverityWarning, Time: "2026-12-01T00:00:00Z"}},
 	}
@@ -137,7 +153,7 @@ type windowList struct {
 	got *model.APMWindow
 }
 
-func (f *windowList) ListServiceRows(_ context.Context, _ string, win *model.APMWindow) (*model.ServiceListView, error) {
+func (f *windowList) ListServiceRows(_ context.Context, _ string, win *model.APMWindow, _ *string) (*model.ServiceListView, error) {
 	f.got = win
 	return &model.ServiceListView{Items: []model.ServiceRow{}}, nil
 }
@@ -164,5 +180,45 @@ func TestServicesList_FollowsWindow(t *testing.T) {
 	NewServicesHandler(svc, fakeWindow{err: &WindowError{Status: http.StatusGatewayTimeout, Code: "upstream_timeout", Message: "等待 Agent 结果超时"}}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?cluster_id=c1&time_range=6h", nil))
 	if rec.Code != http.StatusGatewayTimeout || !strings.Contains(rec.Body.String(), `"code":"upstream_timeout"`) {
 		t.Errorf("%d %s", rec.Code, rec.Body)
+	}
+}
+
+func int64Ptr(v int64) *int64 { return &v }
+
+// env 参数：不带 = 全部环境（nil）；带空值 = 未标环境；超长不认
+func TestEnvParam(t *testing.T) {
+	get := func(q string) (*string, bool) {
+		return envParam(httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?cluster_id=c1"+q, nil))
+	}
+	if env, ok := get(""); env != nil || !ok {
+		t.Errorf("不带：%v %v", env, ok)
+	}
+	if env, ok := get("&env="); env == nil || *env != "" || !ok {
+		t.Errorf("带空值：%v %v", env, ok)
+	}
+	if env, ok := get("&env=prod"); env == nil || *env != "prod" || !ok {
+		t.Errorf("带值：%v %v", env, ok)
+	}
+	if _, ok := get("&env=" + strings.Repeat("x", maxEnvParamLen+1)); ok {
+		t.Error("超长应当不认")
+	}
+}
+
+type recordedWindow struct{ want APMRequest }
+
+func (f *recordedWindow) FetchAPMWindow(_ *http.Request, _ string, want APMRequest) (*model.APMWindow, error) {
+	f.want = want
+	return &model.APMWindow{}, nil
+}
+
+// 按 K8s Service 名打开详情：曲线按链路里的名字查，不拿 K8s 名去查出一条空的
+func TestServiceDetail_SeriesByTracedName(t *testing.T) {
+	win := &recordedWindow{}
+	h := NewServicesHandler(fakeServiceList{detail: &model.ServiceDetailView{}, traced: &model.ServiceNameRef{Namespace: "shop", Name: "gateway-dev"}}, win)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/observe/services/{namespace}/{name}", h.Detail)
+	mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v2/observe/services/edge/gateway?cluster_id=c1", nil))
+	if win.want.Service != "gateway-dev" || win.want.Namespace != "shop" {
+		t.Errorf("曲线按链路里的名字查：%+v", win.want)
 	}
 }

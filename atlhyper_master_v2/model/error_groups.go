@@ -3,6 +3,8 @@ package model
 import (
 	"errors"
 	"time"
+
+	"AtlHyper/atlhyper_master_v2/codeframe"
 )
 
 // 错误合并（S4）：同一种错误 = 服务 + 错误类型 + 出错的操作。页面上的次数与曲线按需经 Agent 查，种类与每一回存在库里。
@@ -63,6 +65,8 @@ type ErrorGroupItem struct {
 	Fingerprint string `json:"fingerprint"`
 	Service     string `json:"service"`
 	Namespace   string `json:"namespace"`
+	// Environment 服务的环境；没报环境、旧指纹那一种（几个环境合起来）为空串
+	Environment string `json:"environment"`
 	Type        string `json:"type"` // 错误类型（exception.type）；空串 = 没有异常事件
 	// Operation 出错的操作：路由模板，或路径里编号折叠后的段名；出错的是调用别人的那一段时为「方法 + 被调的路径」
 	Operation string `json:"operation"`
@@ -159,8 +163,10 @@ type ErrorStepCounts struct {
 
 // ErrorGroupList GET /api/v2/errors
 type ErrorGroupList struct {
-	From        string            `json:"from"`
-	To          string            `json:"to"`
+	From string `json:"from"`
+	To   string `json:"to"`
+	// Window 请求的这段时间（写「最近 N」用）；From / To 是分桶对齐后的起止，起点可能早出不到一个桶
+	Window      DataWindow        `json:"window"`
 	StepSeconds int               `json:"stepSeconds"`
 	Rules       ErrorGroupRules   `json:"rules"`
 	Summary     ErrorGroupSummary `json:"summary"`
@@ -173,6 +179,9 @@ type ErrorGroupList struct {
 	ContentHidden bool `json:"contentHidden"`
 	// Services 「服务」下拉：这段时间出过错的服务与次数（多的在前，不受服务筛选影响）
 	Services []ErrorServiceCount `json:"services"`
+	// Environments 环境筛选：这段时间出过错的各环境与种数（只数服务端与调用方两类筛选后的，不受环境筛选影响；
+	// 空串 = 未标环境）。页面只在两个以上时出筛选
+	Environments []EnvironmentFacet `json:"environments"`
 	// ClientRising 调用方的问题里有「变多」的（与服务端同一套门槛：Rules 的倍数与天数）：页面单独一句黄色提示，
 	// 不标红、不开事件（认证坏了、路由错了时 4xx 会突然变多）；没有或这段时间不判变多时为 null。不受类别筛选影响
 	ClientRising *ErrorClientRising `json:"clientRising"`
@@ -184,10 +193,17 @@ type ErrorClientRising struct {
 	Occurrences int64 `json:"occurrences"`
 }
 
-// ErrorServiceCount 一个服务这段时间的出错次数
+// ErrorServiceCount 「服务」下拉的一项：一个服务（命名空间，服务名）这段时间的出错次数
 type ErrorServiceCount struct {
-	Name  string `json:"name"`
-	Count int64  `json:"count"`
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+	Count     int64  `json:"count"`
+	// DistinguishBy 与同名的靠什么分开：名字唯一为空串，否则 namespace（规则同 DistinguishSameNames，下拉不分环境）
+	DistinguishBy string `json:"distinguishBy"`
+	// Selected 当前筛的就是这一项
+	Selected bool `json:"selected"`
+	// AnyNamespace 只带服务名的筛选（旧链接）且这个名字不止一个命名空间、或这段时间没出错：这一项不分命名空间，跳转时不带命名空间
+	AnyNamespace bool `json:"anyNamespace"`
 }
 
 // ErrorStackFrame 堆栈的一帧
@@ -205,6 +221,16 @@ type ErrorStack struct {
 	LibFrames int `json:"libFrames"`
 	// Truncated 帧太多，只给了前面的
 	Truncated bool `json:"truncated"`
+	// Source 这份堆栈来自哪里：apm.ErrorSourceSpanEvent / apm.ErrorSourceLogRecord；旧版 Agent 不给，为空串
+	Source string `json:"source"`
+	// CallPath 先列哪几层、收起几层（按名单判的归属；代码位置到了以后以 ErrorCodeView.CallPath 为准）
+	CallPath codeframe.CallPath `json:"callPath"`
+}
+
+// ErrorCodeLocation 源码位置（同一段日志记录上的 code.file.path / code.line.number）
+type ErrorCodeLocation struct {
+	File string `json:"file"`
+	Line int    `json:"line"` // 没有为 0
 }
 
 // ErrorKill 同一段时间里同一个命名空间被终止的容器
@@ -244,6 +270,9 @@ type ErrorSampleView struct {
 	RootOperation string `json:"rootOperation"`
 	// Peer 调的是谁；不是调用时为空串
 	Peer string `json:"peer"`
+	// ErrorSource 这一次的异常来自哪里：apm.ErrorSourceSpanEvent（span 事件）/ apm.ErrorSourceLogRecord（同一段的日志记录）/
+	// apm.ErrorSourceStatusMessage（只有状态）；旧版 Agent 不给，为空串
+	ErrorSource string `json:"errorSource"`
 }
 
 // ErrorLogLine 样例请求的日志
@@ -278,7 +307,14 @@ type ErrorGroupDetail struct {
 	Quiet bool `json:"quiet"`
 	// Regrouped 这段时间查不到，而库里这一种是按旧分法记的（分法变了以后没再出现）：
 	// 页面写「按旧的分法记的，现在查不到」，不写「0 次」
-	Regrouped   bool            `json:"regrouped"`
+	Regrouped bool `json:"regrouped"`
+	// SplitInto 这一种现在分成的几种（最近出现的在前），怎么分的见 SplitBy：
+	//   - 打开的是分法加命名空间与环境之前的指纹（旧链接、告警条件）：详情里的数是这几种合起来的；
+	//   - 打开的是异常类型为空的那一种：按同一段日志记录里的异常类型分出去的几种，详情里的数只算还留在这一种里的。
+	// 都不是时为空数组
+	SplitInto []ErrorGroupRef `json:"splitInto"`
+	// SplitBy SplitInto 是怎么分的：ErrorSplitByNamespaceEnv / ErrorSplitByExceptionType；SplitInto 为空时为空串
+	SplitBy     string          `json:"splitBy"`
 	From        string          `json:"from"`
 	To          string          `json:"to"`
 	StepSeconds int             `json:"stepSeconds"`
@@ -288,18 +324,28 @@ type ErrorGroupDetail struct {
 	Dimensions     []ErrorDimension      `json:"dimensions"`
 	DimensionsOnly []ErrorDimensionValue `json:"dimensionsOnly"`
 	Stack          *ErrorStack           `json:"stack"` // 样例里没有堆栈或没有 traces.read 时为 null
-	Samples        []ErrorSampleView     `json:"samples"`
-	Logs           []ErrorLogLine        `json:"logs"`
-	Episodes       []ErrorEpisodeView    `json:"episodes"`
-	Locks          ErrorDetailLocks      `json:"locks"`
+	// CodeLocation 没有调用栈时（按操作归类），样例里同一段日志记录上的源码位置；有堆栈、日志里也没有、没有 traces.read 时为 null
+	CodeLocation *ErrorCodeLocation `json:"codeLocation"`
+	Samples      []ErrorSampleView  `json:"samples"`
+	Logs         []ErrorLogLine     `json:"logs"`
+	Episodes     []ErrorEpisodeView `json:"episodes"`
+	Locks        ErrorDetailLocks   `json:"locks"`
 	// CodeWindow 「这段代码最近的改动」查哪段时间：页面原样拿去调代码改动接口
 	CodeWindow ErrorCodeWindowRange `json:"codeWindow"`
+	// 归纳（error_detail.go）：都出在哪、第几回、几条样例有什么相同
+	Concentration ErrorConcentration `json:"concentration"`
+	Recurrence    ErrorRecurrence    `json:"recurrence"`
+	SampleCommon  ErrorSampleCommon  `json:"sampleCommon"`
+	// Incident 挂着的那起事件（还开着的这一回，没有时取这段时间对应的那一回记下的）；没有、或调用方没要时为 null
+	Incident *ErrorIncidentView `json:"incident"`
 }
 
 // ErrorCodeWindowRange 代码改动的查询时段：这一回（没有回合时取第一次出现）开始起 ErrorCodeWindow，不超过现在
 type ErrorCodeWindowRange struct {
 	From string `json:"from"`
 	To   string `json:"to"`
+	// Env 按这个环境找仓库登记（代码改动接口的 env）；没报环境、旧指纹那一种不给（不分环境）
+	Env *string `json:"env,omitempty"`
 }
 
 // ErrorFingerprintLen 一种错误的指纹：sha256 十六进制的前 16 位（errorgroups.Fingerprint 算出）
@@ -339,6 +385,7 @@ type ErrorGroupBrief struct {
 	Fingerprint string
 	Service     string
 	Namespace   string
+	Environment string // 没报环境、旧指纹（几个环境合起来）为空串
 	Type        string
 	Operation   string
 	Call        bool // 出错的是调用别人的那一段（被调的路径对没有 traces.read 的人隐去，见 ErrorCallView）
@@ -378,3 +425,21 @@ func ErrorCallView(call, canReadContent bool, operation, peer string) (op, pr st
 	}
 	return "", "", true, peer != ""
 }
+
+// ErrorGroupRef 一种错误的名目（详情里「现在分成的几种」）
+type ErrorGroupRef struct {
+	Fingerprint string `json:"fingerprint"`
+	Service     string `json:"service"`
+	Namespace   string `json:"namespace"`
+	Environment string `json:"environment"`
+	// ErrorType 这一种的异常类型（按异常类型分出去的几种，页面按它写按钮）
+	ErrorType string `json:"errorType"`
+}
+
+// ErrorGroupDetail.SplitBy 取值
+const (
+	// ErrorSplitByNamespaceEnv 分法加命名空间与环境：旧指纹那一种按命名空间与环境分成几种
+	ErrorSplitByNamespaceEnv = "namespace_env"
+	// ErrorSplitByExceptionType 异常类型认同一段日志记录里的：异常类型为空的那一种按日志里的异常类型分出几种
+	ErrorSplitByExceptionType = "exception_type"
+)

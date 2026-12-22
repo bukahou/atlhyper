@@ -31,8 +31,9 @@ func (l *traceErrorLog) hasException() bool {
 // attachLogErrors 按证据优先级为每个 Error span 填充 SpanError：
 //
 //	span_event（Events 里的 exception，已由 GetTraceDetail 解析）
+//	  > log_record（同一段的日志记录：SpanId 相同、带 exception.*；类型、消息、堆栈都取）
 //	  > status_message（span 自带）
-//	  > trace_log（SpanId 精确匹配 > 同服务日志 > 跨服务日志）
+//	  > trace_log（同服务日志 > 跨服务日志，只作旁证）
 //
 // 跨服务日志作为最后手段是有意的：下游 span 的错误详情往往只在上游
 // 日志里，宁可给出标注了来源的跨服务证据，也不留一句空白。
@@ -57,7 +58,17 @@ func attachLogErrors(spans []apm.Span, logs []traceErrorLog) {
 			}
 			continue
 		}
-		// 2. StatusMessage
+		// 2. 同一段的日志记录（按时间最早的一条）
+		if l := sameSpanLog(evidence, s.SpanId); l != nil {
+			s.Error = &apm.SpanError{
+				Type:       l.Attributes[apm.AttrExceptionType],
+				Message:    l.Attributes[apm.AttrExceptionMessage],
+				Stacktrace: l.Attributes[apm.AttrExceptionStacktrace],
+				Source:     apm.ErrorSourceLogRecord,
+			}
+			continue
+		}
+		// 3. StatusMessage
 		if s.StatusMessage != "" {
 			s.Error = &apm.SpanError{
 				Message: s.StatusMessage,
@@ -65,16 +76,13 @@ func attachLogErrors(spans []apm.Span, logs []traceErrorLog) {
 			}
 			continue
 		}
-		// 3. trace 日志：SpanId 精确 > 同服务 > 跨服务
+		// 4. trace 里别的日志：同服务 > 跨服务
 		var best *traceErrorLog
 		bestRank := 99
 		for j := range evidence {
 			l := &evidence[j]
 			rank := 3
-			switch {
-			case l.SpanId != "" && l.SpanId == s.SpanId:
-				rank = 1
-			case l.ServiceName == s.ServiceName:
+			if l.ServiceName == s.ServiceName {
 				rank = 2
 			}
 			if rank < bestRank {
@@ -92,21 +100,38 @@ func attachLogErrors(spans []apm.Span, logs []traceErrorLog) {
 	}
 }
 
-// traceErrorLogsQuery 一条 trace 的错误级日志：什么算错误用 logErrorCondition（与日志概要、筛选同一份）
+// sameSpanLog 同一段的第一条带异常的日志记录（日志已按时间排好）；没有为 nil
+func sameSpanLog(evidence []traceErrorLog, spanID string) *traceErrorLog {
+	if spanID == "" {
+		return nil
+	}
+	for j := range evidence {
+		if evidence[j].SpanId == spanID {
+			return &evidence[j]
+		}
+	}
+	return nil
+}
+
+// logExceptionCondition 带异常属性的日志（exception.type 或 exception.message）：只看属性，⛔ 不看日志正文
+var logExceptionCondition = "(LogAttributes[" + sqlString(apm.AttrExceptionType) + "] != '' OR LogAttributes[" + sqlString(apm.AttrExceptionMessage) + "] != '')"
+
+// traceErrorLogsQuery 一条 trace 里带异常的日志：WARN 及以上（logExceptionLevelCondition）、带 exception.*（logExceptionCondition），
+// 按链路的时间段（traceWindow）裁剪
 var traceErrorLogsQuery = `
 		SELECT Timestamp, SpanId, ServiceName, Body, LogAttributes
 		FROM otel_logs
-		WHERE TraceId = ? AND ` + logErrorCondition + `
+		WHERE TraceId = ? AND Timestamp >= ? AND Timestamp <= ? AND ` + logExceptionLevelCondition + ` AND ` + logExceptionCondition + `
 		ORDER BY Timestamp
 		LIMIT 50
 	`
 
-// queryTraceErrorLogs 拉取一条 trace 的全部错误级日志（证据候选）。
+// queryTraceErrorLogs 拉取一条 trace 在 [from, to] 里带异常的日志（证据候选）。
 // 失败时返回空切片而非错误 —— 证据链是增强信息，不应让整个详情查询失败。
-func (r *traceRepository) queryTraceErrorLogs(ctx context.Context, traceID string) []traceErrorLog {
+func (r *traceRepository) queryTraceErrorLogs(ctx context.Context, traceID string, from, to time.Time) []traceErrorLog {
 	skips := newScanSkips("queryTraceErrorLogs")
 	defer skips.report()
-	rows, err := r.client.Query(ctx, traceErrorLogsQuery, traceID)
+	rows, err := r.client.Query(ctx, traceErrorLogsQuery, traceID, from, to)
 	if err != nil {
 		return nil
 	}

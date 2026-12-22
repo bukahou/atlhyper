@@ -13,9 +13,11 @@ import { useAuthStore } from "@/store/authStore";
 import { useClusterStore } from "@/store/clusterStore";
 import { clusterListQuery } from "@/queries/session";
 import { signalFreshnessQuery } from "@/queries/observe-freshness";
+import { signalRowView } from "./freshness-view";
 import { notifyDeliveriesQuery } from "@/queries/notify";
 import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
+import { silentServicesText } from "./fresh-text";
 import { useNow } from "@/ui/hooks/useNow";
 import { customRangeValue, uiRangeStore, uiRangeWindow, useUiRange } from "@/ui/hooks/useUiRange";
 import { usePathname } from "next/navigation";
@@ -65,6 +67,8 @@ export function ClusterPop({ anchor, onClose }: PopProps) {
         </button>
       ))}
       {clusters.data?.length === 0 && <p className="xs mut2">{s.clusterNone}</p>}
+      {/* 列表没取到：不说没有集群 */}
+      {!clusters.data && clusters.isError && <p className="xs warn">{t.ui.states.connection.clusterUnknown}</p>}
       {/* 管理入口要 clusters.manage；没有的人不给链接（进去也只是演示数据） */}
       {can("clusters.manage") && <UiLink className="pl" href={paths.settings("clusters")} onClick={onClose}>{s.clusterManage}</UiLink>}
     </Popover>
@@ -81,22 +85,36 @@ export function FreshPop({ anchor, onClose }: PopProps) {
   return (
     <Popover anchor={anchor} onClose={onClose}>
       <h3>{s.freshTitle}</h3>
-      {(fresh.data?.signals ?? []).map((sig) => (
-        <div className="pr" key={sig.signal}>
-          <span>
-            <Dot tone={sig.status === "stale" || sig.status === "absent" ? "warn" : "ok"} />
-            {s.signals[sig.signal]}
-          </span>
-          <em>{sig.lastDataAt ? ago(sig.lastDataAt, now, agoText) : s.freshNever}</em>
-        </div>
-      ))}
+      {/* 请求失败时还留着上一次的结果：先说清楚，各信号与采集那几行都说未知 */}
+      {fresh.isError && <p className="xs warn">{s.freshFailed}</p>}
+      {(fresh.data?.signals ?? []).map((sig) => {
+        const row = signalRowView(fresh.isError, sig);
+        return (
+          <div className="pr" key={sig.signal}>
+            <span>
+              <Dot tone={row.warn ? "warn" : "ok"} />
+              {s.signals[sig.signal]}
+            </span>
+            <em>
+              {row.kind === "unknown" ? s.signalUnknown : row.kind === "clock_ahead" ? s.clockAhead : row.kind === "ago" ? ago(row.at, now, agoText) : s.freshNever}
+              {row.kind !== "unknown" && row.note && ` · ${row.note === "quiet" ? s.quiet : s.logsSilent}`}
+            </em>
+            {/* 日志整体还在来、但有服务超过它平时最长的空档没来（后端判）；请求失败时不说 */}
+            {row.kind !== "unknown" && sig.silentServices && sig.silentServices.length > 0 && (
+              <small className="xs warn brk" style={{ flexBasis: "100%" }}>
+                {silentServicesText(sig.silentServices, now, s, agoText, t.ui.incidents.duration)}
+              </small>
+            )}
+          </div>
+        );
+      })}
       {fresh.data && (
         <div className="pr">
           <span>
-            <Dot tone={fresh.data.collectorHealthy ? "ok" : "crit"} />
+            <Dot tone={fresh.isError ? "warn" : fresh.data.collectorHealthy ? "ok" : "crit"} />
             {s.collector}
           </span>
-          <em>{fresh.data.collectorHealthy ? s.collectorUp : s.collectorDown}</em>
+          <em>{fresh.isError ? s.collectorUnknown : fresh.data.collectorHealthy ? s.collectorUp : s.collectorDown}</em>
         </div>
       )}
       <p className="xs mut2">{s.freshHint}</p>

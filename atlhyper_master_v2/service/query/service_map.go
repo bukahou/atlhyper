@@ -6,14 +6,21 @@ import (
 	"context"
 	"sort"
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/callgraph"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service/query/sloview"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/slo"
 )
+
+// entryWindowSeconds 入口的状态按最近多长一段判：快照里的入口数据是 Agent 按这么久查的
+const entryWindowSeconds = int(slo.IngressRecentWindow / time.Second)
 
 // GetServiceMap 依赖图；集群还没有快照时返回 (nil, nil)，有快照但没有拓扑数据时节点与线都是空的
 func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error) {
@@ -23,7 +30,8 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 	}
 	snap = withAPMWindow(snap, win)
 	if snap.OTel == nil || snap.OTel.APMTopology == nil {
-		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{}}, nil
+		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{},
+			IdleAfterSeconds: idleAfterSeconds, EntryWindowSeconds: entryWindowSeconds}, nil
 	}
 	risks := map[string]*aiops.EntityRisk{}
 	if q.aiopsEngine != nil {
@@ -33,10 +41,15 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 	}
 	m := serviceMap(snap, risks, q.entryJudge(ctx, clusterID, snap))
 	markIncidentPath(m, activeIncidentRoots(ctx, q.aiopsEngine, clusterID).byNode(snap, m))
+	var graph *aiops.DependencyGraph
+	if q.aiopsEngine != nil {
+		graph = q.aiopsEngine.GetGraph(clusterID)
+	}
+	markIdleCalls(m, snap, graph)
 	return m, nil
 }
 
-// entryJudge 入口节点按 SLO 目标判状态用（快照里最近 5 分钟的入口数据 + 集群的 SLO 目标）；目标没读到时为 nil（入口一律未知）
+// entryJudge 入口节点按 SLO 目标判状态用（快照里最近 slo.IngressRecentWindow 的入口数据 + 集群的 SLO 目标）；目标没读到时为 nil（入口一律未知）
 func (q *ServicesQuery) entryJudge(ctx context.Context, clusterID string, snap *cluster.ClusterSnapshot) *sloview.EntryJudge {
 	if q.sloTargets == nil || snap.OTel == nil {
 		return nil
@@ -52,35 +65,37 @@ func (q *ServicesQuery) entryJudge(ctx context.Context, clusterID string, snap *
 // serviceMap judge 为 nil 时入口的状态都是未知
 func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk, judge *sloview.EntryJudge) *model.ServiceMapView {
 	topo := snap.OTel.APMTopology
-	out := &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{}}
+	out := &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{}, EntryWindowSeconds: entryWindowSeconds}
 	apmByID := map[string]int{}
 	for i := range snap.OTel.APMServices {
 		a := &snap.OTel.APMServices[i]
-		apmByID[a.Namespace+"/"+a.Name] = i
+		apmByID[apm.ServiceNodeID(a.Namespace, a.Name, a.Environment)] = i
 	}
 
 	// 入口：对外域名 → 后端服务（HTTPRoute 与 Ingress 合并后的那份；只连到拓扑里有的服务）。
 	// 路由的后端是 K8s Service 名，拓扑节点是链路名：名字对不上时按服务名对应规则连到同一个服务
 	inTopo := map[string]bool{}
-	topoByWorkload := map[string][]string{} // 命名空间/类型/名字 → 拓扑里的服务节点
+	topoByWorkload := map[string][]string{} // 落点的 K8s 命名空间/类型/名字（cluster.ObjectKey）→ 拓扑里的服务节点
+	topoByName := map[string][]string{}     // 命名空间/服务名 → 拓扑里的服务节点（几个环境是几个节点）
 	for _, n := range topo.Nodes {
 		inTopo[n.Id] = true
 		if n.Type == "" || n.Type == "service" {
-			if k := snap.ResolveService(n.Namespace, n.Name).WorkloadKey(); k != "" {
-				topoByWorkload[n.Namespace+"/"+k] = append(topoByWorkload[n.Namespace+"/"+k], n.Id)
+			topoByName[n.Namespace+"/"+n.Name] = append(topoByName[n.Namespace+"/"+n.Name], n.Id)
+			if k := serviceresolve.Of(snap).ResolveService(n.Namespace, n.Name).ObjectKey(); k != "" {
+				topoByWorkload[k] = append(topoByWorkload[k], n.Id)
 			}
 		}
 	}
 	topoTargets := func(backend string) []string {
-		if inTopo[backend] {
-			return []string{backend}
+		if ids := topoByName[backend]; len(ids) > 0 {
+			return ids
 		}
 		ns, name, ok := strings.Cut(backend, "/")
 		if !ok {
 			return nil
 		}
-		if k := snap.ResolveService(ns, name).WorkloadKey(); k != "" {
-			return topoByWorkload[ns+"/"+k]
+		if k := serviceresolve.Of(snap).ResolveService(ns, name).ObjectKey(); k != "" {
+			return topoByWorkload[k]
 		}
 		return nil
 	}
@@ -126,7 +141,8 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 			if edgeTier[n.Id] {
 				node.Tier = model.MapTierEdge
 			}
-			node.Status = ServiceStatus(riskOf.of(n.Namespace, n.Name))
+			node.Environment = n.Environment
+			node.Status = ServiceStatus(riskOf.of(n.Namespace, n.Name, &n.Environment))
 			if i, ok := apmByID[n.Id]; ok {
 				node.P95Ms = snap.OTel.APMServices[i].P95Ms // 与服务列表同一个口径（15 分钟窗口）
 			}
@@ -135,15 +151,37 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 		status[n.Id] = node.Status
 		out.Nodes = append(out.Nodes, node)
 	}
-	for _, e := range topo.Edges {
+	// 线读合成的调用边（callgraph）：调用方记的为准；被调方这段时间没有自己的段（没起来）时补上它的方块，线照样连上
+	calls := callgraph.Build(snap, topo).Edges
+	depthEdges := make([]apm.TopologyEdge, 0, len(calls))
+	for _, e := range calls {
+		if !inTopo[e.Source] {
+			continue
+		}
+		if !inTopo[e.Target] {
+			if e.Kind != callgraph.KindService {
+				continue
+			}
+			inTopo[e.Target] = true
+			node := model.ServiceMapNode{ID: e.Target, Kind: "service", Tier: model.MapTierApp, Name: e.TargetName, Namespace: e.TargetNamespace,
+				Environment: e.TargetEnv,
+				Status:      ServiceStatus(riskOf.of(e.TargetNamespace, e.TargetName, envOrUnknown(e.TargetEnv))), NodeNames: serviceNodeNames(snap, e.TargetNamespace, e.TargetName)}
+			status[e.Target] = node.Status
+			out.Nodes = append(out.Nodes, node)
+		}
 		tone := model.ToneOK
 		if st := status[e.Target]; st.Code == model.ServiceSlow || st.Tone == model.ToneCrit {
 			tone = st.Tone
 		}
+		if ct := e.Tone(); ct == model.ToneCrit || ct == model.ToneWarn && tone == model.ToneOK {
+			tone = ct
+		}
 		out.Edges = append(out.Edges, model.ServiceMapEdge{Source: e.Source, Target: e.Target, RPS: e.RPS, TimeSharePct: e.TimeSharePct, Tone: tone})
+		depthEdges = append(depthEdges, apm.TopologyEdge{Source: e.Source, Target: e.Target})
 	}
 	out.Hosts = mapHosts(out.Nodes)
-	setAppDepths(out.Nodes, topo.Edges)
+	setAppDepths(out.Nodes, depthEdges)
+	distinguishServiceNodes(out.Nodes)
 	tierOrder := map[string]int{model.MapTierEntry: 0, model.MapTierEdge: 1, model.MapTierApp: 2, model.MapTierData: 3}
 	sort.SliceStable(out.Nodes, func(i, j int) bool {
 		a, b := out.Nodes[i], out.Nodes[j]
@@ -181,11 +219,11 @@ func setAppDepths(nodes []model.ServiceMapNode, edges []apm.TopologyEdge) {
 	}
 }
 
-// serviceNodeNames 服务的 Pod 落在哪些节点（按 ClusterSnapshot.ServicePods 认，排序、去重）；对不上时为空数组
+// serviceNodeNames 服务的 Pod 落在哪些节点（按 serviceresolve.Resolver.ServicePods 认，排序、去重）；对不上时为空数组
 func serviceNodeNames(snap *cluster.ClusterSnapshot, namespace, name string) []string {
 	out := []string{}
 	seen := map[string]bool{}
-	for _, p := range snap.ServicePods(namespace, name) {
+	for _, p := range serviceresolve.Of(snap).ServicePods(namespace, name) {
 		if n := p.Summary.NodeName; n != "" && !seen[n] {
 			seen[n] = true
 			out = append(out, n)
@@ -250,4 +288,25 @@ func healthStatus(h model_v3.HealthStatus) model.ViewStatus {
 		return model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}
 	}
 	return model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}
+}
+
+// envOrUnknown 调用边一端的环境：空串是「认不准」（对端解析没认出环境），按 nil（这一轮只有一个环境时就是它）
+func envOrUnknown(env string) *string {
+	if env == "" {
+		return nil
+	}
+	return &env
+}
+
+// distinguishServiceNodes 同名的服务方块标上靠什么分开（入口、数据库不参与）
+func distinguishServiceNodes(nodes []model.ServiceMapNode) {
+	ids := make([]model.ServiceIdentity, len(nodes))
+	for i, n := range nodes {
+		if n.Kind == "service" {
+			ids[i] = model.ServiceIdentity{Name: n.Name, Namespace: n.Namespace, Environment: n.Environment}
+		}
+	}
+	for i, by := range model.DistinguishSameNames(ids) {
+		nodes[i].DistinguishBy = by
+	}
 }

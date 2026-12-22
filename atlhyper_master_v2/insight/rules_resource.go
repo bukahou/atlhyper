@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 )
@@ -56,8 +57,8 @@ func buildResource(ctx context.Context, src ResourceSource, req Request) (*model
 	}
 	var active []*aiops.Incident
 	if k.kind == "job" {
-		// Job 要和进行中的事件对照时间（E20）；读不到就不对照，其余照常
-		list, _, err := src.GetAIOpsIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: req.ClusterID, Phase: aiops.PhaseActive, Grouped: true, Limit: 50})
+		// Job 要和进行中的事件对照时间（E20），计划内的中断不对照：它的原因已经知道；读不到就不对照，其余照常
+		list, _, err := src.GetAIOpsIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: req.ClusterID, Phase: aiops.PhaseActive, Grouped: true, Expected: aiops.ExpectedExclude, Limit: 50})
 		if err != nil {
 			resourceLog.Warn("读进行中的事件失败，Job 不对照事件", "cluster", req.ClusterID, "err", err)
 		}
@@ -113,7 +114,7 @@ func resourceInsight(snap *cluster.ClusterSnapshot, k resourceKey, active []*aio
 	case "service":
 		for i := range snap.Services {
 			if s := snap.Services[i]; s.Summary.Namespace == k.namespace && s.Summary.Name == k.name {
-				s.Backends = snap.SelectedBackends(&s)
+				s.Backends = serviceresolve.Of(snap).SelectedBackends(&s)
 				return statusInsight(k.kind, convert.ServiceStatus(&s)), nil
 			}
 		}
@@ -122,7 +123,7 @@ func resourceInsight(snap *cluster.ClusterSnapshot, k resourceKey, active []*aio
 			if ing := &snap.Ingresses[i]; ing.Summary.Namespace == k.namespace && ing.Summary.Name == k.name {
 				services := append([]cluster.Service(nil), snap.Services...)
 				for j := range services {
-					services[j].Backends = snap.SelectedBackends(&services[j])
+					services[j].Backends = serviceresolve.Of(snap).SelectedBackends(&services[j])
 				}
 				return statusInsight(k.kind, convert.IngressDetail(ing, services).Status), nil
 			}
@@ -336,6 +337,6 @@ func jobInsight(result string) *model.Insight {
 }
 
 func ownedPods(snap *cluster.ClusterSnapshot, ns, kind, name string) []*cluster.Pod {
-	pods, _ := snap.PodsOwnedBy(ns, kind, name)
+	pods, _ := serviceresolve.Of(snap).PodsOwnedBy(ns, kind, name)
 	return pods
 }

@@ -14,10 +14,12 @@ import { useNow } from "@/ui/hooks/useNow";
 import { Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
-import { paths } from "@/ui/paths";
+import { paths, type PathRange } from "@/ui/paths";
 
-export function ErrorsTable({ list, filtered }: { list: ErrorGroupList; filtered: boolean }) {
+/** keepRange：列表按固定的一段时间显示时，点进详情也带着这一段 */
+export function ErrorsTable({ list, filtered, keepRange }: { list: ErrorGroupList; filtered: boolean; keepRange: PathRange }) {
   const { t } = useI18n();
+  const showEnv = list.environments.length > 1;
   const s = t.ui.errors;
   const c = s.table;
   const now = useNow(60_000);
@@ -39,7 +41,7 @@ export function ErrorsTable({ list, filtered }: { list: ErrorGroupList; filtered
           ]}
           rows={list.items.map((it) => ({
             key: it.fingerprint,
-            href: paths.error(it.fingerprint),
+            href: paths.error(it.fingerprint, keepRange),
             cells: {
               error: (
                 <span className="two">
@@ -61,7 +63,13 @@ export function ErrorsTable({ list, filtered }: { list: ErrorGroupList; filtered
                   ))}
                 </span>
               ),
-              service: <span className="mono mut">{it.service}</span>,
+              service: (
+                <span className="mono mut">
+                  {it.service}
+                  {/* 这段时间出过错的环境有两个以上时标出这一种的环境（同名服务的几个环境是几种） */}
+                  {showEnv && <Tag line>{it.environment || t.ui.services.env.unlabeled}</Tag>}
+                </span>
+              ),
               count: (
                 <span className="sp">
                   <Sparkline values={it.series} tone={errorStateTone(it.state, it.class)} />

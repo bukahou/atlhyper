@@ -88,6 +88,11 @@ func (r *actionPlanRepo) Transition(ctx context.Context, p *database.ActionPlan,
 		return false, err
 	}
 	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
+	return r.transitionIn(ctx, tx, p, from, step)
+}
+
+// transitionIn 在 tx 里改状态、追加一步并提交
+func (r *actionPlanRepo) transitionIn(ctx context.Context, tx *sql.Tx, p *database.ActionPlan, from string, step database.ActionPlanStep) (bool, error) {
 	q, args := r.dialect.UpdateFrom(p, from)
 	res, err := tx.ExecContext(ctx, q, args...)
 	if err != nil {
@@ -109,6 +114,23 @@ func (r *actionPlanRepo) Transition(ctx context.Context, p *database.ActionPlan,
 		return false, fmt.Errorf("写方案 %s 的一步: %w", p.ID, err)
 	}
 	return true, tx.Commit()
+}
+
+func (r *actionPlanRepo) TransitionIfReportCurrent(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep, role string) (bool, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
+	q, args := r.dialect.NewerReport(p.ReportID, role)
+	var newer bool
+	if err := tx.QueryRowContext(ctx, q, args...).Scan(&newer); err != nil {
+		return false, fmt.Errorf("核对方案 %s 来源的报告: %w", p.ID, err)
+	}
+	if newer {
+		return false, database.ErrActionPlanReportSuperseded
+	}
+	return r.transitionIn(ctx, tx, p, from, step)
 }
 
 func (r *actionPlanRepo) CountActive(ctx context.Context, clusterID, targetKey string, statuses []string) (int, error) {

@@ -2,7 +2,8 @@
 
 /**
  * 一起事件（/incidents/{id}）：主体与严重度、状态说明（含再出问题算不算同一起）、顶上那句（按后端的主证据与影响数字拼）、影响数字、
- * 故障链（点一环看证据）、AtlHyper 的调查、关键证据、成员、归并关系、时间线。
+ * 归到源头下的组员在顶上那句下面多一行「归到 <源头> 下（经 …）· 看源头」；同组与归并关系两块排在故障链之前；
+ * 故障链（点一环看证据）、AtlHyper 的调查、关键证据、成员、时间线。
  */
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +12,8 @@ import { useI18n } from "@/i18n/context";
 import { headlineSentence, impactLine, peakText, verdictMetaParts } from "@/lib/incident/view-format";
 import type { ConditionTargetView } from "@/api/aiops";
 import { incidentDetailQuery } from "@/queries/aiops";
-import { isActive, SEVERITY_TONE } from "@/ui/incidents/format";
+import { incidentTones } from "@/lib/incident/expected";
+import { incidentStateText, isActive, isPlanned } from "@/ui/incidents/format";
 import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { fill } from "@/ui/format/template";
@@ -26,14 +28,19 @@ import { InvestigationCard } from "./_parts/InvestigationCard";
 import { NextStepsCard } from "./_parts/NextStepsCard";
 import { OwnerBar } from "./_parts/OwnerBar";
 import { PostmortemCard } from "./_parts/PostmortemCard";
+import { ViewErrorButton } from "./_parts/ViewErrorButton";
 import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
+import { IncidentRootBar } from "./_parts/IncidentRootBar";
+import { EvidenceGapsBar } from "./_parts/EvidenceGapsBar";
+import { ExpectedBar } from "./_parts/ExpectedBar";
 import { IncidentCoGroupCard } from "./_parts/IncidentCoGroupCard";
 import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
 import { IncidentSimilarCard } from "./_parts/IncidentSimilarCard";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
 import { neighborLines } from "@/lib/incident/neighbors";
-import { recurRuleText } from "@/lib/incident/round";
+import { recoveryText } from "@/lib/incident/recovery";
+import { observationText, recurRuleText } from "@/lib/incident/round";
 import { useNow } from "@/ui/hooks/useNow";
 
 export default function IncidentDetailPage() {
@@ -70,6 +77,7 @@ export default function IncidentDetailPage() {
     );
   }
   const live = isActive(x.state);
+  const tone = incidentTones(x);
   const typeLabel = s.subjectType[x.subjectType] ?? x.subjectType;
   const sentence = headlineSentence({ verdict: x.verdict, subjectTypeLabel: typeLabel, reasonTexts }, d);
   const neighbors = neighborLines(x, d, s.duration, now);
@@ -80,19 +88,30 @@ export default function IncidentDetailPage() {
         title={
           <span className="row wrap">
             <span className="mono">{x.subjectName}</span>
-            <Pill tone={SEVERITY_TONE[x.severity] ?? ""} pulse={live}>{s.severity[x.severity] ?? x.severity}</Pill>
-            <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>
+            <Pill tone={tone.severity} pulse={tone.hot}>{s.severity[x.severity] ?? x.severity}</Pill>
+            <Tag tone={tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s)}</Tag>
+            {isPlanned(x) && <Tag tone="acc">{t.ui.expected.tag}</Tag>}
           </span>
         }
         desc={
           <>
             {[typeLabel + (x.subjectNamespace ? ` · ${x.subjectNamespace}` : ""), ...verdictMetaParts(x, d, s.duration, now)].join(" · ")}
+            {/* 服务实际恢复：后端按快照给；拿不到时改说风险回落的时刻并说明原因；还在异常中不写 */}
+            {x.actualRecovery && (
+              <small className="mut2" style={{ display: "block" }}>
+                {recoveryText(x.actualRecovery, typeLabel, d, now)}
+              </small>
+            )}
+            {/* 恢复观察中：观察期与预计关闭时刻由后端给 */}
+            {x.observation && <small className="mut2" style={{ display: "block" }}>{observationText(x.observation, d, now)}</small>}
             {/* 再出问题算不算同一起：规则与门槛由后端给 */}
             <small className="mut2" style={{ display: "block" }}>{recurRuleText(x, d, t.ui.insight.span)}</small>
           </>
         }
       />
-      <OwnerBar incidentId={id} owner={x.owner} ownerStatus={x.ownerStatus} planRecovery={x.planRecovery} active={live} waitingSeconds={x.waitingSeconds} />
+      <ExpectedBar detail={x} now={now} />
+      <EvidenceGapsBar detail={x} now={now} />
+      <OwnerBar incidentId={id} owner={x.owner} ownerStatus={x.ownerStatus} planRecovery={x.planRecovery} actions={x.ownerActions} waitingSeconds={x.waitingSeconds} ownerVersion={x.ownerVersion} />
       {x.source === "condition" && (
         <div className="owner-bar c12">
           <Icon name="bell" />
@@ -108,7 +127,7 @@ export default function IncidentDetailPage() {
             {x.conditionTarget.errorGroup?.regrouped && <small className="t-warn" style={{ display: "block" }}>{s.watchingRegrouped}</small>}
             <small className="mut2" style={{ display: "block" }}>{s.watchingBasis}</small>
           </span>
-          <Btn small href={paths.error(x.conditionTarget.name)}>{s.viewError}</Btn>
+          <ViewErrorButton incidentId={id} fingerprint={x.conditionTarget.name} />
         </div>
       )}
       {x.source === "detector" && x.detector && (
@@ -136,16 +155,17 @@ export default function IncidentDetailPage() {
         <b>{d.impact.then}{sentence}</b>
         <span>{impactLine(x.impact, peakText(x, s.severity[x.severity] ?? x.severity, d), d)}</span>
       </AiLine>
+      <IncidentRootBar detail={x} />
       <IncidentCoGroupCard detail={x} />
+      <IncidentLinksCard detail={x} />
       <IncidentChainCard id={id} />
       <ChainChangesCard id={id} />
       <InvestigationCard id={id} subject={x.subjectName} coGroup={x.coGroup ?? null} />
       <NextStepsCard incidentId={id} recovered={!live} />
-      <PostmortemCard incident={{ id, subjectName: x.subjectName, severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt }} />
+      <PostmortemCard incident={{ id, subjectName: x.subjectName, severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt, planned: isPlanned(x) }} />
       <IncidentEvidenceCard detail={x} />
       <IncidentSimilarCard detail={x} />
       <IncidentMembersCard detail={x} />
-      <IncidentLinksCard detail={x} />
       <IncidentTimelineCard detail={x} />
     </main>
   );

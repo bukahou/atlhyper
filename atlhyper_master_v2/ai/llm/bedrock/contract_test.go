@@ -72,11 +72,24 @@ func (bedrockWire) Stream(reply llmtest.Reply) llmtest.Response {
 		event("contentBlockStop", map[string]any{"contentBlockIndex": index})
 	}
 	if reply.Finished {
-		stopReason := "end_turn"
-		if reply.ToolCall != nil {
-			stopReason = "tool_use"
+		if reply.Fault == llmtest.FaultUndecodable {
+			frames = append(frames, rawFrame("event", "contentBlockDelta", []byte(`{"contentBlockIndex":`)))
 		}
-		event("messageStop", map[string]any{"stopReason": stopReason})
+		stop := map[string]any{"stopReason": "end_turn"}
+		if reply.ToolCall != nil {
+			stop["stopReason"] = "tool_use"
+		}
+		switch reply.Stop {
+		case llmtest.StopOmitted:
+			delete(stop, "stopReason")
+		case llmtest.StopUnrecognized:
+			stop["stopReason"] = "unrecognized_reason"
+		}
+		event("messageStop", stop)
+		if reply.Fault == llmtest.FaultErrorObject {
+			body, _ := json.Marshal(map[string]any{"message": "contract test: interrupted"})
+			frames = append(frames, rawFrame("exception", "modelStreamErrorException", body))
+		}
 		event("metadata", map[string]any{
 			"usage": map[string]any{
 				"inputTokens":  reply.Usage.InputTokens,
@@ -107,9 +120,18 @@ func (bedrockWire) Error(status int) llmtest.Response {
 // eventFrame 编一帧 event-stream 消息
 func eventFrame(eventType string, payload map[string]any) []byte {
 	body, _ := json.Marshal(payload)
+	return rawFrame("event", eventType, body)
+}
+
+// rawFrame 编一帧 event-stream 消息（载荷原样；异常帧的类型头是 :exception-type）
+func rawFrame(messageType, eventType string, body []byte) []byte {
 	var headers eventstream.Headers
-	headers.Set(":message-type", eventstream.StringValue("event"))
-	headers.Set(":event-type", eventstream.StringValue(eventType))
+	headers.Set(":message-type", eventstream.StringValue(messageType))
+	if messageType == "exception" {
+		headers.Set(":exception-type", eventstream.StringValue(eventType))
+	} else {
+		headers.Set(":event-type", eventstream.StringValue(eventType))
+	}
 	headers.Set(":content-type", eventstream.StringValue("application/json"))
 	var buf bytes.Buffer
 	if err := eventstream.NewEncoder().Encode(&buf, eventstream.Message{Headers: headers, Payload: body}); err != nil {

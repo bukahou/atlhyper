@@ -17,7 +17,7 @@ import { serviceRowsQuery } from "@/queries/services";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
-import { minutesBetween, windowText } from "@/ui/format/window";
+import { windowText } from "@/ui/format/window";
 import { targetSpanText } from "@/ui/slo/budget";
 import type { ReactNode } from "react";
 import { useNow } from "@/ui/hooks/useNow";
@@ -55,7 +55,7 @@ export function HomeServices({ clusterId }: { clusterId: string }) {
   const total = query.data?.items.length ?? 0;
   const win = query.data ? windowText(query.data.window, t.ui.home.win) : "";
   // 只列影响最大的前几个；比总数少时写明
-  const aside = total > HOME_SERVICES ? fill(h.asideTop, { shown: HOME_SERVICES, n: total }) : fill(h.aside, { n: total });
+  const aside = !query.data ? h.asidePlain : total > HOME_SERVICES ? fill(h.asideTop, { shown: HOME_SERVICES, n: total }) : fill(h.aside, { n: total });
   return (
     <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.services()}>{aside}</UiLink>} className="c7">
       <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={fill(h.empty, { window: win })}>
@@ -74,7 +74,7 @@ export function HomeIngress({ clusterId }: { clusterId: string }) {
   // 达标按各入口的目标窗口、色带按后端选的那一档（都随数据给）
   const win = d0 ? fill(h.window, { target: targetSpanText(d0.summary.windowDays, t.ui.slo.targetSpan), bars: t.ui.slo.windows[d0.window] ?? d0.window }) : "";
   return (
-    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.slo()}>{fill(h.aside, { n: query.data?.domains.length ?? 0 })}</UiLink>} className="c5">
+    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.slo()}>{query.data ? fill(h.aside, { n: query.data.domains.length }) : h.asidePlain}</UiLink>} className="c5">
       <QueryBlock signal="slo" query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={h.empty}>
         {(d) => {
           // 卡片里只列目标窗口里有请求的入口；没有请求的收成一行（已加载数据的即时筛选）
@@ -110,7 +110,7 @@ export function HomeNodes({ clusterId }: { clusterId: string }) {
     </div>
   );
   return (
-    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.infra()}>{fill(h.aside, { n: query.data?.length ?? 0 })}</UiLink>} className="c5">
+    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.infra()}>{query.data ? fill(h.aside, { n: query.data.length }) : h.asidePlain}</UiLink>} className="c5">
       <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={h.empty}>
         {(nodes) => (
           <div className={`node-grid${nodes.length === 4 || nodes.length === 2 ? " two-col" : ""}`}>
@@ -156,7 +156,7 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
     s ? `${fill(h.total, { window: windowText(s.window, w), n: grouped(s.totalEntries) })} · ${fill(h.errors, { n: grouped(s.severityCounts.ERROR ?? 0) })}` : "",
     histogram.data?.window ? fill(h.chart, { window: windowText(histogram.data.window, w) }) : "",
   ];
-  const errorsWindow = errors.data ? windowText({ minutes: minutesBetween(errors.data.from, errors.data.to) }, w) : "";
+  const errorsWindow = errors.data ? windowText(errors.data.window, w) : "";
   return (
     <LogHistogram
       query={histogram}
@@ -166,7 +166,7 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
       after={
         topError ? (
           <UiLink className="logs-top" href={paths.error(topError.fingerprint)}>
-            {fill(h.topError, { service: topError.service, n: grouped(topError.count) })}
+            {fill(h.topError, { window: errorsWindow, service: topError.service, n: grouped(topError.count) })}
             <code>{topError.sampleMessage ? `${topError.type || topError.operation}: ${topError.sampleMessage}` : topError.type || topError.operation}</code>
           </UiLink>
         ) : (
@@ -188,13 +188,13 @@ export function HomeIncidents({ clusterId }: { clusterId: string }) {
         {(d) =>
           d.incidents.map((x) => {
             const live = isActive(x.state);
-            const dur = activeDurationText(x, t.ui.incidents.duration, t.ui.incidents.table.episodesSum);
+            const dur = activeDurationText(x, t.ui.incidents.duration, t.ui.incidents.table.episodesSum, t.ui.incidents.table.endUnknown);
             return (
               <UiLink key={x.id} className={`inc${live ? "" : " done"}`} href={paths.incident(x.id)}>
                 <Dot tone={live ? (SEVERITY_TONE[x.severity] ?? "") : ""} />
                 <b>{x.subjectName}</b>
                 <span>
-                  {shortDateTime(x.lastActiveAt, now)} · {fill(live ? h.ongoing : h.recovered, { d: dur })}
+                  {shortDateTime(x.lastActiveAt, now)} · {x.clearing ? t.ui.incidents.stateClearing : fill(live ? h.ongoing : h.recovered, { d: dur })}
                 </span>
               </UiLink>
             );

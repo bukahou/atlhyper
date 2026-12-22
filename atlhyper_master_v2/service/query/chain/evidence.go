@@ -4,6 +4,8 @@ import (
 	"sort"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
@@ -19,8 +21,20 @@ const (
 // Evidence 一环的证据：按这一环的类型从快照取几节原始证据，再按规则给一句判断。snap 为 nil 时只有判断。
 // window 是故障链的时间轴：容器上一次被终止只有落在这里面才算这次的事
 func Evidence(lane *model.ChainLane, snap *cluster.ClusterSnapshot, window model.ChainWindow) *model.LaneEvidence {
+	return EvidenceWithRecorded(lane, snap, window, nil)
+}
+
+// EvidenceWithRecorded 同 Evidence；recorded 是这起事件进行期间记下的成员 K8s 事件：Pod 的 K8s 事件先读快照，
+// 快照里已经没有的（K8s 过期了，或 Pod 已经不在）读记下的，并标明（EvidenceItem.Recorded）
+func EvidenceWithRecorded(lane *model.ChainLane, snap *cluster.ClusterSnapshot, window model.ChainWindow, recorded []aiops.IncidentK8sEvent) *model.LaneEvidence {
 	out := &model.LaneEvidence{LaneKey: lane.Key, Sections: []model.EvidenceSection{}}
 	var nodeOK *nodeHealth
+	if lane.Type == "pod" && (snap == nil || findPod(snap, lane.Entity.Namespace, lane.Entity.Name) == nil) {
+		// Pod 已经不在快照里（或读不到快照）：只有记下的；一条都没有时不出这一节（与改版前一样）
+		if sec, ok := podEvents(nil, recorded, lane.Entity.Namespace, lane.Entity.Name); ok {
+			out.Sections = append(out.Sections, sec)
+		}
+	}
 	if snap != nil {
 		switch lane.Type {
 		case "pod":
@@ -28,7 +42,11 @@ func Evidence(lane *model.ChainLane, snap *cluster.ClusterSnapshot, window model
 				if d, ok := pod.Deletion(); ok {
 					out.Sections = append(out.Sections, podDeletion(d))
 				}
-				out.Sections = append(out.Sections, podEvents(snap.Events, pod), podContainers(pod, window))
+				events, _ := podEvents(snap.Events, recorded, pod.Summary.Namespace, pod.Summary.Name)
+				out.Sections = append(out.Sections, events, podContainers(pod, window))
+				if sec := podImageDrift(snap, pod); sec != nil {
+					out.Sections = append(out.Sections, *sec)
+				}
 			}
 		case "node":
 			if node := findNode(snap, lane.Entity.Name); node != nil {
@@ -101,37 +119,67 @@ func findNode(snap *cluster.ClusterSnapshot, name string) *cluster.Node {
 
 // podDeletion Pod 正在被删除：发起删除的时刻、宽限多久、什么时候到期（到期仍未结束会被强制结束）。
 // 放在最前：这一环的没就绪、容器被结束要先对照删除
+// podImageDrift 容器现在的 spec 镜像与模板不一致（与变更记录同一条规则 changes.PodImageDrifts）；都一致或比不了模板时为 nil
+func podImageDrift(snap *cluster.ClusterSnapshot, pod *cluster.Pod) *model.EvidenceSection {
+	drifts := changes.PodImageDrifts(snap, pod)
+	if len(drifts) == 0 {
+		return nil
+	}
+	sec := list(insight.CodeEvidencePodImage)
+	for _, d := range drifts {
+		sec = withItem(sec, model.ToneWarn, insight.CodeEvidencePodImageDrift, map[string]any{"container": d.Container, "image": d.Image, "template": d.Template})
+	}
+	return &sec
+}
+
 func podDeletion(d cluster.PodDeletion) model.EvidenceSection {
 	return withItem(list(insight.CodeEvidencePodDeletion), model.ToneWarn, insight.CodeEvidencePodTerminating, map[string]any{
 		"at": d.RequestedAt.UTC().Format(time.RFC3339), "graceSeconds": d.GraceSeconds, "deadlineAt": d.Deadline.UTC().Format(time.RFC3339),
 	})
 }
 
-// podEvents 这个 Pod 的 K8s 事件，最近的在前
-func podEvents(events []cluster.Event, pod *cluster.Pod) model.EvidenceSection {
-	sec := list(insight.CodeEvidenceK8sEvents)
-	mine := []cluster.Event{}
+// podEvents 这个 Pod 的 K8s 事件，最近的在前：快照里的，加上记下的里快照已经没有的（同一个原因、同一类消息算同一条，
+// 与记下时的合并口径 cluster.EventMessageClass 相同；标 Recorded）；
+// 每行带上它自己的消息（EvidenceItem.Message）。
+// ok 为假 = 两边都没有（节里只有「没有事件」一句）
+func podEvents(events []cluster.Event, recorded []aiops.IncidentK8sEvent, ns, name string) (model.EvidenceSection, bool) {
+	type line struct {
+		typ, reason, message string
+		count                int64
+		last                 time.Time
+		recorded             bool
+	}
+	var mine []line
+	inSnap := map[[2]string]bool{}
 	for _, e := range events {
-		if e.InvolvedObject.Kind == "Pod" && e.InvolvedObject.Namespace == pod.Summary.Namespace && e.InvolvedObject.Name == pod.Summary.Name {
-			mine = append(mine, e)
+		if e.InvolvedObject.Kind == "Pod" && e.InvolvedObject.Namespace == ns && e.InvolvedObject.Name == name {
+			mine = append(mine, line{typ: e.Type, reason: e.Reason, message: e.Message, count: int64(e.Count), last: e.LastTimestamp})
+			inSnap[[2]string{e.Reason, cluster.EventMessageClass(e.Message)}] = true
 		}
 	}
-	sort.SliceStable(mine, func(i, j int) bool { return mine[i].LastTimestamp.After(mine[j].LastTimestamp) })
+	for _, r := range recorded {
+		if r.InvolvedKind == "Pod" && r.Namespace == ns && r.Name == name && !inSnap[[2]string{r.Reason, cluster.EventMessageClass(r.Message)}] {
+			mine = append(mine, line{typ: r.Type, reason: r.Reason, message: r.Message, count: r.Count, last: r.LastAt, recorded: true})
+		}
+	}
+	sec := list(insight.CodeEvidenceK8sEvents)
+	sort.SliceStable(mine, func(i, j int) bool { return mine[i].last.After(mine[j].last) })
 	for i, e := range mine {
 		if i == maxEvents {
 			break
 		}
 		tone := model.ToneOK
-		if e.IsWarning() {
+		if e.typ == "Warning" {
 			tone = model.ToneCrit
 		}
-		sub := model.NewPhrase(insight.CodeEvidenceLastAt, map[string]any{"at": e.LastTimestamp.UTC().Format(time.RFC3339)})
-		sec.Items = append(sec.Items, model.EvidenceItem{Tone: tone, Text: model.NewPhrase(insight.CodeEvidenceEvent, map[string]any{"reason": e.Reason, "count": e.Count}), Sub: &sub})
+		sub := model.NewPhrase(insight.CodeEvidenceLastAt, map[string]any{"at": e.last.UTC().Format(time.RFC3339)})
+		sec.Items = append(sec.Items, model.EvidenceItem{Tone: tone, Text: model.NewPhrase(insight.CodeEvidenceEvent, map[string]any{"reason": e.reason, "count": e.count}), Sub: &sub, Recorded: e.recorded, Message: e.message})
 	}
 	if len(sec.Items) == 0 {
 		sec.Items = append(sec.Items, model.EvidenceItem{Tone: model.ToneOK, Text: model.NewPhrase(insight.CodeEvidenceNoEvents, nil)})
+		return sec, false
 	}
-	return sec
+	return sec, true
 }
 
 // podContainers 各容器的内存上限与请求、重启次数、上次被终止的原因（K8s 原样）

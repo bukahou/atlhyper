@@ -20,6 +20,18 @@ func hiddenOf(ctx context.Context) testtools.List {
 	return testtools.List{}
 }
 
+// withoutHidden 经 Agent 的 JSON 结果在计数之前按名单去掉条目（与底座同一条规则 toolkit.HideTestTools）；名单为空或没去掉时原样
+func withoutHidden(ctx context.Context, raw string) string {
+	out, dropped, _ := toolkit.HideTestTools(raw, hiddenOf(ctx))
+	if dropped.IsZero() {
+		return raw
+	}
+	if inv, ok := toolkit.InvocationFrom(ctx); ok {
+		inv.RecordNarrowed(dropped)
+	}
+	return out
+}
+
 // incidentHidden 事件的主体在名单命名空间里
 func incidentHidden(l testtools.List, inc *aiops.Incident) bool {
 	if l.HasNamespace(inc.SubjectNamespace) {

@@ -79,10 +79,17 @@ export const notifyKeys = {
   /** 某个集群的告警条件（带「现在」一列） */
   conditions: (clusterId: string) => ["notify", "conditions", { clusterId }] as const,
   detectors: () => ["notify", "detectors"] as const,
+  maintenanceWindows: () => ["notify", "maintenance-windows"] as const,
 };
 
 export const githubKeys = {
   all: ["github"] as const,
   connection: () => ["github", "connection"] as const,
   repos: () => ["github", "repos"] as const,
+};
+
+export const codeSourceKeys = {
+  all: ["code-sources"] as const,
+  list: (clusterId: string) => ["code-sources", "list", clusterId] as const,
+  detail: (clusterId: string, namespace: string, name: string, env: string) => ["code-sources", "detail", clusterId, namespace, name, env] as const,
 };

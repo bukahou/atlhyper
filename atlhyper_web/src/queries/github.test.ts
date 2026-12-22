@@ -8,7 +8,6 @@ const github = vi.hoisted(() => ({
   connect: vi.fn(),
   disconnect: vi.fn(),
   callback: vi.fn(),
-  setRepoServices: vi.fn(),
 }));
 vi.mock("@/api/github", () => github);
 

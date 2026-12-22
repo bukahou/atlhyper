@@ -1,6 +1,9 @@
-// Package incidentflow 事件的处理流程（A3）：认领、转交、放手。
+// Package incidentflow 事件的处理流程：认领、转交、放手。
 //
-// 只有进行中的事件（warning / incident）能认领与转交；放手随时可以。每一步记进事件时间线（结构化的谁 / 转给谁 / 留言）。
+// 只有进行中的事件（warning / incident）能认领、转交与放手。每一步记进事件时间线（结构化的谁 / 转给谁 / 留言）。
+// 每一步都带提交的人看到的处理人版本：事件仍在进行、版本没变才改（同一个事务里核对），改了版本前进一次（放手也算）；
+// 期间别人改过处理人时按 ErrOwnerChanged 拒绝，不写时间线、不发活动。
+// 转交只是指派：对方点「我来处理」才算接手（接手那一刻记进时间线，复盘的「接手」按它算）。
 // 事件关闭后处理人保留（列表里显示「谁处理的」）。
 package incidentflow
 
@@ -23,13 +26,15 @@ var (
 	ErrTargetNotAllowed = errors.New("只能转交给有处理事件权限的人")
 	// ErrNoOwner 没人认领，谈不上放手
 	ErrNoOwner = errors.New("这起事件没人认领")
+	// ErrOwnerChanged 提交的人看到的处理人已经过时（期间有人认领、转交、接手或放手）：要刷新后再操作
+	ErrOwnerChanged = errors.New("处理人已经变了")
 )
 
-// Owners 处理流程的对外入口（网关只认它）
+// Owners 处理流程的对外入口（网关只认它）。seen 是提交的人看到的处理人版本（事件的 ownerVersion）
 type Owners interface {
-	Claim(ctx context.Context, incidentID string, userID int64) (*aiops.IncidentOwner, error)
-	Handoff(ctx context.Context, incidentID string, actorID, toUserID int64, note string) (*aiops.IncidentOwner, error)
-	Release(ctx context.Context, incidentID string, actorID int64) error
+	Claim(ctx context.Context, incidentID string, userID, seen int64) (*aiops.IncidentOwner, error)
+	Handoff(ctx context.Context, incidentID string, actorID, toUserID int64, note string, seen int64) (*aiops.IncidentOwner, error)
+	Release(ctx context.Context, incidentID string, actorID, seen int64) error
 	// Assignable 能接手事件的人（id 与显示名），不含 except（转交的人自己；0 = 不去掉谁）
 	Assignable(ctx context.Context, except int64) ([]Assignee, error)
 }
@@ -62,8 +67,8 @@ func (s *Service) SubscribeActivity(fn aiops.ActivityListener) {
 	s.listeners = append(s.listeners, fn)
 }
 
-// Claim 我来处理（已经有人认领时由我接过来，同样记一条「认领」）
-func (s *Service) Claim(ctx context.Context, incidentID string, userID int64) (*aiops.IncidentOwner, error) {
+// Claim 我来处理（已经有人认领时由我接过来，同样记一条「认领」；转交给我、还在等接手的，这一条是接手）
+func (s *Service) Claim(ctx context.Context, incidentID string, userID, seen int64) (*aiops.IncidentOwner, error) {
 	if err := s.active(ctx, incidentID); err != nil {
 		return nil, err
 	}
@@ -71,16 +76,20 @@ func (s *Service) Claim(ctx context.Context, incidentID string, userID int64) (*
 	if err != nil || u == nil {
 		return nil, fmt.Errorf("读用户 %d: %v", userID, err)
 	}
-	d := aiops.OwnerChangeDetail{Actor: displayName(u)}
-	owner, err := s.setOwner(ctx, incidentID, u, aiops.TimelineClaimed, d)
+	cur, err := s.owners.Get(ctx, incidentID)
+	if err != nil {
+		return nil, err
+	}
+	d := aiops.OwnerChangeDetail{Actor: displayName(u), Accepted: cur != nil && cur.Awaiting && cur.UserID == u.ID}
+	owner, err := s.setOwner(ctx, incidentID, seen, u, aiops.TimelineClaimed, d, false)
 	if err == nil {
 		s.publish(aiops.ActivityClaimed, incidentID, d)
 	}
 	return owner, err
 }
 
-// Handoff 转交给别人（对方要有处理事件的权限）
-func (s *Service) Handoff(ctx context.Context, incidentID string, actorID, toUserID int64, note string) (*aiops.IncidentOwner, error) {
+// Handoff 转交给别人（对方要有处理事件的权限）：只是指派，对方点「我来处理」才算接手
+func (s *Service) Handoff(ctx context.Context, incidentID string, actorID, toUserID int64, note string, seen int64) (*aiops.IncidentOwner, error) {
 	if err := s.active(ctx, incidentID); err != nil {
 		return nil, err
 	}
@@ -96,7 +105,7 @@ func (s *Service) Handoff(ctx context.Context, incidentID string, actorID, toUse
 		return nil, fmt.Errorf("读用户 %d: %v", actorID, err)
 	}
 	d := aiops.OwnerChangeDetail{Actor: displayName(actor), To: displayName(to), Note: note}
-	owner, err := s.setOwner(ctx, incidentID, to, aiops.TimelineHandedOff, d)
+	owner, err := s.setOwner(ctx, incidentID, seen, to, aiops.TimelineHandedOff, d, true)
 	if err == nil {
 		s.publish(aiops.ActivityHandedOff, incidentID, d)
 	}
@@ -104,28 +113,24 @@ func (s *Service) Handoff(ctx context.Context, incidentID string, actorID, toUse
 }
 
 // Release 放手：没人处理了
-func (s *Service) Release(ctx context.Context, incidentID string, actorID int64) error {
+func (s *Service) Release(ctx context.Context, incidentID string, actorID, seen int64) error {
 	// 关闭后保留处理人（列表里显示「谁处理的」），不能放手
 	if err := s.active(ctx, incidentID); err != nil {
 		return err
 	}
-	cur, err := s.owners.Get(ctx, incidentID)
-	if err != nil {
-		return err
-	}
-	if cur == nil {
-		return ErrNoOwner
-	}
+	// 没人认领在事务里判（先核对版本）：页面停在「有人」而别人已放手时是处理人已变，不是没人认领
 	actor, err := s.users.GetByID(ctx, actorID)
 	if err != nil || actor == nil {
 		return fmt.Errorf("读用户 %d: %v", actorID, err)
 	}
-	if err := s.owners.Delete(ctx, incidentID); err != nil {
+	d := aiops.OwnerChangeDetail{Actor: displayName(actor)}
+	entry, err := s.timelineEntry(incidentID, aiops.TimelineReleased, d)
+	if err != nil {
 		return err
 	}
-	d := aiops.OwnerChangeDetail{Actor: displayName(actor)}
-	if err := s.timeline(ctx, incidentID, aiops.TimelineReleased, d); err != nil {
-		return err
+	// 核对、清处理人与记时间线同一个事务：任一步不成处理人不变，返回的失败与库里的状态一致
+	if err := s.owners.Change(ctx, database.OwnerChange{IncidentID: incidentID, Expected: seen, Timeline: entry}); err != nil {
+		return changeError(err)
 	}
 	s.publish(aiops.ActivityReleased, incidentID, d)
 	return nil
@@ -160,23 +165,43 @@ func (s *Service) active(ctx context.Context, incidentID string) error {
 	return nil
 }
 
-func (s *Service) setOwner(ctx context.Context, incidentID string, u *database.User, kind string, d aiops.OwnerChangeDetail) (*aiops.IncidentOwner, error) {
+// setOwner 改处理人；seen = 提交的人看到的处理人版本，awaiting = 转交（已指派，等对方接手）
+func (s *Service) setOwner(ctx context.Context, incidentID string, seen int64, u *database.User, kind string, d aiops.OwnerChangeDetail, awaiting bool) (*aiops.IncidentOwner, error) {
 	now := s.now().UTC()
-	if err := s.owners.Set(ctx, &database.IncidentOwner{IncidentID: incidentID, UserID: u.ID, Name: displayName(u), ClaimedAt: now}); err != nil {
+	entry, err := s.timelineEntry(incidentID, kind, d)
+	if err != nil {
 		return nil, err
 	}
-	if err := s.timeline(ctx, incidentID, kind, d); err != nil {
-		return nil, err
+	// 核对、改处理人与记时间线同一个事务：任一步不成处理人不变，返回的失败与库里的状态一致
+	owner := &database.IncidentOwner{IncidentID: incidentID, UserID: u.ID, Name: displayName(u), ClaimedAt: now, Awaiting: awaiting}
+	if err := s.owners.Change(ctx, database.OwnerChange{IncidentID: incidentID, Expected: seen, Owner: owner, Timeline: entry}); err != nil {
+		return nil, changeError(err)
 	}
-	return &aiops.IncidentOwner{UserID: u.ID, Name: displayName(u), ClaimedAt: now}, nil
+	return &aiops.IncidentOwner{UserID: u.ID, Name: displayName(u), ClaimedAt: now, Awaiting: awaiting}, nil
 }
 
-func (s *Service) timeline(ctx context.Context, incidentID, kind string, d aiops.OwnerChangeDetail) error {
+// changeError 有条件的变更没成时，换成本包对外的错误（网关按它们回状态码与错误码）
+func changeError(err error) error {
+	switch {
+	case errors.Is(err, database.ErrOwnerIncidentMissing):
+		return model.ErrIncidentNotFound
+	case errors.Is(err, database.ErrOwnerIncidentInactive):
+		return ErrNotActive
+	case errors.Is(err, database.ErrOwnerVersionChanged):
+		return ErrOwnerChanged
+	case errors.Is(err, database.ErrOwnerAbsent):
+		return ErrNoOwner
+	}
+	return err
+}
+
+// timelineEntry 这一步在事件时间线上的那一条（结构化的谁 / 转给谁 / 留言）
+func (s *Service) timelineEntry(incidentID, kind string, d aiops.OwnerChangeDetail) (*database.AIOpsIncidentTimeline, error) {
 	b, err := json.Marshal(d)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.incidents.AddTimeline(ctx, &database.AIOpsIncidentTimeline{IncidentID: incidentID, Timestamp: s.now().UTC(), EventType: kind, Detail: string(b)})
+	return &database.AIOpsIncidentTimeline{IncidentID: incidentID, Timestamp: s.now().UTC(), EventType: kind, Detail: string(b)}, nil
 }
 
 // publish 把这一步交给各监听者

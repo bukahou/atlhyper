@@ -89,7 +89,6 @@ export const resourcesZh = {
   abnormalNone: "这一类没有正常与否之分",
   gatewayListener: "{protocol} {port} · {host}",
   gatewayAnyHost: "任意域名",
-  gatewayNotCollected: "Agent 没有读 Gateway 的权限，这一类没采到（不代表集群里没有）。",
   notCollected: "没采到",
   hpaReplicas: "{current} / {desired}（{min}–{max}）",
   hpaNeverScaled: "没调过",
@@ -327,10 +326,16 @@ export const resourcesZh = {
     node_rebooted: "节点重启",
     kernelChanged: "内核 {from} → {to}",
     kernelSame: "内核没变（{version}）",
+    // Pod 镜像就地改动：改了 / 换回了模板写的 / 主控启动时只知道与模板不一致（没见过之前的镜像，后端判好）
+    pod_image_changed: "Pod 的镜像被就地改动",
+    podImageRestored: "Pod 的镜像被就地换回了模板写的",
+    podImageMismatch: "Pod 的镜像与模板不一致",
+    podImageNow: "{container} 现在是 {to}",
+    podImageTemplate: "模板写的是 {template}",
     command: "AtlHyper 下发的操作：{action}",
     plan_executed: "方案执行：{change}",
     plan_rolled_back: "方案没达标，已改回：{change}",
-    commandStatus: { pending: "等待执行", running: "执行中", success: "成功", failed: "失败", timeout: "超时" } as Record<string, string>,
+    commandStatus: { pending: "等待执行", running: "执行中", success: "成功", failed: "失败", timeout: "超时", unknown: "结果未知" } as Record<string, string>,
     commandAction: { scale: "调副本数", restart: "滚动重启", update_image: "换镜像", set_resources: "改 CPU / 内存", delete: "删除", cordon: "封锁节点", uncordon: "解封节点" } as Record<string, string>,
     // 方案的改动类型：与设置 · AI 的白名单同一份
     planChange: planChangeKindsZh as Record<string, string>,
@@ -361,7 +366,7 @@ export const resourcesZh = {
     kinds: {
       rollout: "发布", scale: "扩缩容", config_changed: "改了 ConfigMap / Secret", cronjob_started: "定时任务开始", job_finished: "Job 结束",
       node_cordoned: "节点封锁", node_uncordoned: "节点解除封锁", node_rebooted: "节点重启", command: "AtlHyper 下发的操作", plan_executed: "方案执行", plan_rolled_back: "方案改回",
-      setting_changed: "AtlHyper 的设置",
+      setting_changed: "AtlHyper 的设置", pod_image_changed: "Pod 镜像就地改动",
     } as Record<string, string>,
   },
 };

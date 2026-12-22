@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
@@ -90,24 +91,24 @@ func newQuestionFixture() *questionFixture {
 		capacity: &model.CapacityForecastList{
 			ComputedAt: "2026-12-05T12:00:00Z", Params: model.DefaultCapacityParams(),
 			Items: []model.CapacityForecast{
-				{Key: "node_disk:desk-zero", Kind: model.CapacityKindNodeDisk, Subject: model.CapacitySubject{Name: "desk-zero"}, Mount: "/",
+				{Key: "node_disk:node-1", Kind: model.CapacityKindNodeDisk, Subject: model.CapacitySubject{Name: "node-1"}, Mount: "/",
 					NowPct: 52, FullPct: 90, WeeklyGrowthPct: f64(4.8), Days: 12, Eta: model.CapacityEta{State: model.CapacityEtaDays, Days: f64(55), Earliest: "2027-01-20", Latest: "2027-03-01"}},
 				{Key: "volume:shop/data", Kind: model.CapacityKindVolume, Subject: model.CapacitySubject{Namespace: "shop", Name: "data"},
 					NowPct: 30, FullPct: 100, WeeklyGrowthPct: f64(0), Days: 20, Eta: model.CapacityEta{State: model.CapacityEtaNever}},
-				{Key: "node_memory:desk-one", Kind: model.CapacityKindNodeMemory, Subject: model.CapacitySubject{Name: "desk-one"},
+				{Key: "node_memory:node-2", Kind: model.CapacityKindNodeMemory, Subject: model.CapacitySubject{Name: "node-2"},
 					NowPct: 40, FullPct: 100, Days: 3, Eta: model.CapacityEta{State: model.CapacityEtaInsufficient}},
 			},
-			Summary: model.CapacitySummary{First: &model.CapacityFirst{Key: "node_disk:desk-zero", Days: 55}},
+			Summary: model.CapacitySummary{First: &model.CapacityFirst{Key: "node_disk:node-1", Days: 55}},
 		},
 		nodes: []model.NodeMetricsView{
-			nodeView("archangel", 23, 46, 61, 58),
-			nodeView("desk-two", 30, 34, 40, 49),
+			nodeView("node-4", 23, 46, 61, 58),
+			nodeView("node-3", 30, 34, 40, 49),
 		},
 	}
 	// 概览来自 K8s 的节点用量（另一个出处，与基础设施页不同）
 	f.overview = &cluster.ClusterOverview{ClusterID: "c1",
-		Nodes:     cluster.OverviewNodes{Usage: []cluster.NodeUsage{{Node: "desk-two", MemUsage: 34.5}, {Node: "archangel", MemUsage: 31.5}}},
-		Workloads: cluster.OverviewWorkloads{PeakStats: &cluster.PeakStats{PeakMem: 34.5, PeakMemNode: "desk-two", HasData: true}}}
+		Nodes:     cluster.OverviewNodes{Usage: []cluster.NodeUsage{{Node: "node-3", MemUsage: 34.5}, {Node: "node-4", MemUsage: 31.5}}},
+		Workloads: cluster.OverviewWorkloads{PeakStats: &cluster.PeakStats{PeakMem: 34.5, PeakMemNode: "node-3", HasData: true}}}
 	ing := []slomodel.IngressSLO{
 		{ServiceKey: "shop/gateway", DisplayName: "shop.example.com", TotalRequests: 9352, SuccessRate: 93.86, ErrorRate: 6.14, P50Ms: 30, P90Ms: 90, P99Ms: 410},
 	}
@@ -151,6 +152,8 @@ func (f *questionFixture) registry() *toolkit.Registry {
 		Nodes:     fixturePages{f},
 		Services:  fixturePages{f},
 		Incidents: fixturePages{f},
+		// 事件汇总与列表同一个夹具
+		IncidentsOverview: fixturePages{f},
 	})
 	return reg
 }
@@ -177,22 +180,48 @@ func (p fixturePages) ListNodeMetricsViews(context.Context, string) ([]model.Nod
 func (p fixturePages) GetInfraSummary(context.Context, string) (*model.InfraSummary, error) {
 	return &model.InfraSummary{}, nil
 }
-func (p fixturePages) GetServiceDetail(_ context.Context, _, ns, name string, _ *model.APMWindow) (*model.ServiceDetailView, error) {
+func (p fixturePages) GetServiceDetail(_ context.Context, _, ns, name string, _ *model.APMWindow, _ *string) (*model.ServiceDetailView, error) {
 	if ns != p.f.service.Service.Namespace || name != p.f.service.Service.Name {
 		return nil, nil
 	}
 	return p.f.service, nil
 }
 func (p fixturePages) GetAIOpsIncidents(_ context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
+	out := fixtureIncidentsMatching(p.f.incidents, opts)
+	total := len(out)
+	if opts.Limit > 0 && len(out) > opts.Limit {
+		out = out[:opts.Limit]
+	}
+	return out, total, nil
+}
+
+// fixtureIncidentsMatching 与查询层同一个口径：阶段、状态、计划内的筛选、主体命名空间在排除名单里的不算
+func fixtureIncidentsMatching(all []*aiops.Incident, opts aiops.IncidentQueryOpts) []*aiops.Incident {
 	var out []*aiops.Incident
-	for _, inc := range p.f.incidents {
+	for _, inc := range all {
 		active := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
 		if (opts.Phase == aiops.PhaseActive && !active) || (opts.State != "" && string(inc.State) != opts.State) {
 			continue
 		}
+		if (opts.Expected == aiops.ExpectedExclude && inc.IsExpected()) || (opts.Expected == aiops.ExpectedOnly && !inc.IsExpected()) {
+			continue
+		}
+		if ns, _, _ := aiops.SplitEntityKey(inc.Subject); slices.Contains(opts.ExcludeSubjectNamespaces, ns) {
+			continue
+		}
 		out = append(out, inc)
 	}
-	return out, len(out), nil
+	return out
+}
+
+// GetIncidentsOverviewExcluding 夹具的事件汇总：只数进行中的几起（与查询层同一个排除口径）
+func (p fixturePages) GetIncidentsOverviewExcluding(_ context.Context, _ string, loc *time.Location, _ time.Time, exclude []string) (*model.IncidentsOverview, error) {
+	active := fixtureIncidentsMatching(p.f.incidents, aiops.IncidentQueryOpts{Phase: aiops.PhaseActive, ExcludeSubjectNamespaces: exclude})
+	out := &model.IncidentsOverview{TZ: loc.String(), Active: len(active), ActiveList: []model.ActiveIncidentRef{}, Recurring: []model.SubjectCount{}}
+	for _, inc := range active {
+		out.ActiveList = append(out.ActiveList, model.ActiveIncidentRef{ID: inc.ID, SubjectName: inc.SubjectName})
+	}
+	return out, nil
 }
 func (p fixturePages) GetAIOpsIncidentDetail(_ context.Context, id string) (*aiops.IncidentDetail, error) {
 	if d := p.f.incidentDetail; d != nil && d.ID == id {
@@ -222,7 +251,21 @@ type fixtureErrors struct {
 
 func (e *fixtureErrors) List(_ context.Context, q errorgroups.ListQuery) (*model.ErrorGroupList, error) {
 	e.listContent = append(e.listContent, q.CanReadContent)
-	return e.f.errors, nil
+	if q.Hidden.IsEmpty() {
+		return e.f.errors, nil
+	}
+	// 像错误页的服务那样：名单命名空间里的错误不列、不算进汇总
+	out := *e.f.errors
+	out.Items = nil
+	for _, it := range e.f.errors.Items {
+		if q.Hidden.HasNamespace(it.Namespace) {
+			out.Summary.Kinds--
+			out.Summary.Occurrences -= it.Count
+			continue
+		}
+		out.Items = append(out.Items, it)
+	}
+	return &out, nil
 }
 func (e *fixtureErrors) Detail(_ context.Context, q errorgroups.DetailQuery) (*model.ErrorGroupDetail, error) {
 	e.detailQ = append(e.detailQ, q)

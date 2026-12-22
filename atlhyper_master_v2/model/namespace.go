@@ -3,6 +3,12 @@
 package model
 
 // NamespaceItem Namespace 列表项（扁平）
+// NamespaceCountCollection 命名空间清单里的个数取自哪一类、那一类这一轮的采集情况（podCount 是从 Pod 这一类数的）：
+// 没采到时个数是 0 不代表这个命名空间里没有，沿用时是上次采到的数
+type NamespaceCountCollection struct {
+	Pods ListCollection `json:"pods"`
+}
+
 type NamespaceItem struct {
 	Name            string      `json:"name"`
 	Status          string      `json:"status"`

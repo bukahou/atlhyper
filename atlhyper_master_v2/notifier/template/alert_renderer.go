@@ -37,6 +37,8 @@ type Item struct {
 	Kind  alert.Kind
 	// Impacted 拓扑归并：归到这条告警（源头）下面的受影响主体；消息里写成「影响范围」
 	Impacted []string
+	// Affected 被这一起连带、自己没开事件的对象（实体键）；写在「影响范围」那一行里
+	Affected []string
 }
 
 // AlertRenderer 告警消息渲染器
@@ -204,13 +206,16 @@ func (r *AlertRenderer) itemView(item Item, now time.Time, escape func(string) s
 	add("证书到期时间", r.formatStamp(a.Detail(alert.DetailCertNotAfter)))
 	add("同时出问题的对象", a.Detail(alert.DetailCoGroupTargets))
 	add("开始时间", r.formatTime(a.StartsAt))
-	add("影响范围", impactedText(item.Impacted))
+	add("影响范围", impactedText(item.Impacted, item.Affected))
+	if item.Kind == alert.KindResolved {
+		add("影响对象", impactOutcomeText(a))
+	}
 
-	// 分组消息里每条只占一行：变化、根因、峰值风险、持续时间
+	// 分组消息里每条只占一行：变化、根因、峰值风险、持续时间；源头恢复时还有影响对象
 	var brief []string
 	for _, field := range fields {
 		switch field.Label {
-		case "变化", "根因实体", "峰值风险", "持续时间":
+		case "变化", "根因实体", "峰值风险", "持续时间", "影响对象":
 			brief = append(brief, field.Label+": "+field.Value)
 		}
 	}
@@ -356,11 +361,41 @@ func (r *AlertRenderer) formatStamp(stamp string) string {
 // maxImpactedListed 影响范围里最多列几个对象，其余写「等」
 const maxImpactedListed = 5
 
-// impactedText 「N 个对象：a、b、c 等」，每个写成「类型 命名空间/名字」；没有时为空串（不显示这一行）
-func impactedText(subjects []string) string {
-	if len(subjects) == 0 {
-		return ""
+// impactedText 「N 个对象：a、b、c 等」，每个写成「类型 命名空间/名字」；有被连带、没开事件的对象时接着写
+// 「另有 M 个对象被连带：…」（没有受影响的事件时写「M 个对象被连带：…」）；都没有时为空串（不显示这一行）
+func impactedText(subjects, affected []string) string {
+	var parts []string
+	if len(subjects) > 0 {
+		parts = append(parts, fmt.Sprintf("%d 个对象：%s", len(subjects), listedSubjects(subjects)))
 	}
+	if len(affected) > 0 {
+		lead := ""
+		if len(subjects) > 0 {
+			lead = "另有 "
+		}
+		parts = append(parts, fmt.Sprintf("%s%d 个对象被连带：%s", lead, len(affected), listedSubjects(affected)))
+	}
+	return strings.Join(parts, "；")
+}
+
+// impactOutcomeText 源头恢复时归到它下面过的受影响主体现在怎样：「已一并恢复 N 个：…；已回落，确认中 K 个：…；仍未恢复 M 个：…」；
+// 读不到状态的单写一段；都没有时为空串（不显示这一行）
+func impactOutcomeText(a *alert.Alert) string {
+	var parts []string
+	for _, part := range []struct{ label, key string }{
+		{"已一并恢复", alert.DetailImpactRecovered}, {"已回落，确认中", alert.DetailImpactClearing},
+		{"仍未恢复", alert.DetailImpactOngoing}, {"状态未知", alert.DetailImpactUnknown},
+	} {
+		if value := a.Detail(part.key); value != "" {
+			subjects := strings.Split(value, ",")
+			parts = append(parts, fmt.Sprintf("%s %d 个：%s", part.label, len(subjects), listedSubjects(subjects)))
+		}
+	}
+	return strings.Join(parts, "；")
+}
+
+// listedSubjects 「a、b、c 等」，每个写成「类型 命名空间/名字」，过多时只列前几个
+func listedSubjects(subjects []string) string {
 	listed := subjects
 	suffix := ""
 	if len(listed) > maxImpactedListed {
@@ -370,5 +405,5 @@ func impactedText(subjects []string) string {
 	for i, subject := range listed {
 		names[i] = aiops.DescribeEntity(subject)
 	}
-	return fmt.Sprintf("%d 个对象：%s%s", len(subjects), strings.Join(names, "、"), suffix)
+	return strings.Join(names, "、") + suffix
 }

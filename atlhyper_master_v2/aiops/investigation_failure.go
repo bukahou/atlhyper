@@ -22,7 +22,7 @@ const (
 // InvestigationFailure 没查完的那一次：哪一步、怎么发起的、原因（ai 的错误分类）、什么时候开始的、交的报告被退回的情况
 type InvestigationFailure struct {
 	Role    string `json:"role"`    // InvestigationRole*
-	Trigger string `json:"trigger"` // manual / auto_escalation / incident_created / state_escalated
+	Trigger string `json:"trigger"` // manual / auto_escalation / auto_regroup / incident_created / state_escalated / severity_raised
 	// Auto 自动发起的（不是人点的）；写入时按 trigger 定，读的一方不再推
 	Auto      bool      `json:"auto"`
 	ErrorCode string    `json:"errorCode"`

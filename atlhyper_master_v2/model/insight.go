@@ -27,6 +27,8 @@ type InsightAction struct {
 type InsightTarget struct {
 	Kind string `json:"kind"` // node / capacity / incident / …
 	Ref  string `json:"ref"`  // 对象的名称或编号；不需要时为空串
+	// Name 按钮上写的对象名（ref 是编号、不便给人看时给，如事件按主体名）；不需要时省略
+	Name string `json:"name,omitempty"`
 }
 
 // NewPhrase 便捷构造

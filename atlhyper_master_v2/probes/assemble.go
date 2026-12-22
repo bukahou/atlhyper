@@ -20,15 +20,9 @@ func effectiveTarget(host string, stored map[string]*database.ProbeTarget) probe
 	return probe.DefaultTarget(host)
 }
 
-// succeeded 按期望判一次结果算不算打得开：没收到回应一律不算
+// succeeded 按期望判一次结果算不算打得开（与 Agent 查「最近一次没打开」同一份判断）
 func succeeded(statusCode int, errType, expect string) bool {
-	if errType != "" || statusCode == 0 {
-		return false
-	}
-	if expect == probe.Expect2xx3xx {
-		return statusCode >= 200 && statusCode < 400
-	}
-	return statusCode >= 200 && statusCode < 300
+	return probe.Succeeded(statusCode, errType, expect)
 }
 
 // consecutiveFailures 从最近一次往回数，连续几次没打开
@@ -149,6 +143,8 @@ func statusOf(t probe.Target, latest *probe.HostLatest, now time.Time) model.Pro
 		st.LastErrorType, st.LastStatusCode = it.Last.ErrorType, it.Last.StatusCode
 	}
 	st.LastFailureAt = lastFailureAt(latest, t.Expect)
+	st.RecoveredAt = recoveredAt(latest, t.Expect)
+	st.FailingSince = failingSince(latest, t.Expect)
 	if it.Cert != nil {
 		st.CertKnown, st.CertExpiring, st.CertDaysLeft, st.CertNotAfter = true, it.Cert.Expiring, it.Cert.DaysLeft, it.Cert.NotAfter
 	}
@@ -173,7 +169,77 @@ func lastFailureAt(latest *probe.HostLatest, expect string) time.Time {
 	return time.Time{}
 }
 
+// failingSince 现在这一段连续失败里最早那次的时刻：只有它前面还有一次打得开时才知道从哪开始；
+// 最近一次打得开、最近几次全都没打开（更早的滚出去了）、时刻读不出时为零
+func failingSince(latest *probe.HostLatest, expect string) time.Time {
+	if latest == nil {
+		return time.Time{}
+	}
+	n := consecutiveFailures(latest.Attempts, expect)
+	if n == 0 || n == len(latest.Attempts) {
+		return time.Time{}
+	}
+	at, err := time.Parse(time.RFC3339, latest.Attempts[n-1].At)
+	if err != nil {
+		return time.Time{}
+	}
+	return at
+}
+
+// recoveredAt 最近几次里最近一次没打开之后第一次打得开的那次（新 → 旧，取第一个没打开的前一个）；
+// 最近一次就没打开、都打得开、没有结果或时刻读不出时为零
+func recoveredAt(latest *probe.HostLatest, expect string) time.Time {
+	if latest == nil {
+		return time.Time{}
+	}
+	for i, a := range latest.Attempts {
+		if succeeded(a.StatusCode, a.ErrorType, expect) {
+			continue
+		}
+		if i == 0 {
+			return time.Time{}
+		}
+		at, err := time.Parse(time.RFC3339, latest.Attempts[i-1].At)
+		if err != nil {
+			return time.Time{}
+		}
+		return at
+	}
+	return time.Time{}
+}
+
 // probeableHost 路由映射里的域名有通配的，不探测也不列
 func probeableHost(host string) bool {
 	return host != "" && !strings.Contains(host, "*")
+}
+
+// usualContentType 这个域名正常时的媒体类型：最近几次里（新 → 旧）第一次打得开、记下了回应头的那次；没有时为空串
+func usualContentType(attempts []probe.Attempt, expect string) string {
+	for _, a := range attempts {
+		if a.HeadersKnown && succeeded(a.StatusCode, a.ErrorType, expect) {
+			return a.ContentType
+		}
+	}
+	return ""
+}
+
+// responderOf 一次探测是谁回的；没收到回应或没记下回应头为 nil
+func responderOf(a probe.Attempt, usual string) *model.ProbeResponder {
+	if !a.HeadersKnown || a.StatusCode == 0 {
+		return nil
+	}
+	r := &model.ProbeResponder{Server: a.Server, ContentType: a.ContentType, UsualContentType: usual, ContentTypeMatch: model.ProbeContentTypeUnknown}
+	switch {
+	case usual == "":
+	case a.ContentType == usual:
+		r.ContentTypeMatch = model.ProbeContentTypeSame
+	default:
+		r.ContentTypeMatch = model.ProbeContentTypeDifferent
+	}
+	return r
+}
+
+// failureOf 一次没打开的探测：时刻、结果、是谁回的（usual 是这个域名正常时的媒体类型）
+func failureOf(a probe.Attempt, usual string) *model.ProbeFailure {
+	return &model.ProbeFailure{At: a.At, StatusCode: a.StatusCode, ErrorType: a.ErrorType, Responder: responderOf(a, usual)}
 }

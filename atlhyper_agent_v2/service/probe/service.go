@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_agent_v2/gateway"
 	"AtlHyper/atlhyper_agent_v2/service"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/probe"
@@ -60,7 +61,7 @@ func (s *probeService) RefreshTargets(ctx context.Context) {
 		log.Warn("读路由资源失败，沿用上一次的探测目标", "err", err)
 	}
 	configured, cerr := s.config.GetProbeTargets(ctx)
-	if cerr != nil {
+	if cerr != nil && !gateway.IsProtocolRejection(cerr) { // 协议版本被拒由网关统一记
 		log.Warn("拉探测配置失败，沿用上一次的配置", "err", cerr)
 	}
 

@@ -3,7 +3,11 @@
 package query
 
 import (
+	"time"
+
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/slo"
 )
@@ -30,7 +34,8 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 		nodes[aiops.EntityKey("", "node", node.Summary.Name)] = node
 	}
 
-	restartsTotal, anyPod, presentCount := 0, false, 0
+	cutoff := time.Now().Add(-model.RecentTerminationWindow)
+	restartedPods, restartsTotal, presentCount := 0, 0, 0
 	for i := range detail.Members {
 		member := &detail.Members[i]
 		switch member.EntityType {
@@ -45,8 +50,10 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 				at := created.UTC()
 				member.CreatedAt, member.CreatedAfterStart = &at, !detail.StartedAt.IsZero() && created.After(detail.StartedAt)
 			}
-			restartsTotal += restarts
-			anyPod = true
+			if _, recent := pod.RecentRestart(cutoff); recent {
+				restartedPods++
+				restartsTotal += restarts
+			}
 		case "job":
 			if job, ok := jobs[member.EntityKey]; ok {
 				member.Present, member.Status = true, jobMemberStatus(job)
@@ -76,9 +83,9 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 		detail.Headline.TotalMembers = max(presentCount, detail.Headline.AffectedMembers)
 	}
 
-	impact := aiops.IncidentImpact{}
-	if anyPod {
-		impact.RestartsTotal = &restartsTotal
+	impact := aiops.IncidentImpact{RestartWindowSeconds: int(model.RecentTerminationWindow / time.Second)}
+	if restartedPods > 0 {
+		impact.RestartedPods, impact.RestartsTotal = &restartedPods, &restartsTotal
 	}
 	impact.DesiredReplicas, impact.AvailableReplicas = workloadReplicas(detail.Subject, snap)
 	detail.Impact = impact
@@ -132,7 +139,7 @@ func subjectPresent(subjectKey string, snap *cluster.ClusterSnapshot) *bool {
 		for _, s := range snap.Services {
 			found = found || (s.Summary.Namespace == namespace && s.Summary.Name == name)
 		}
-		found = found || snap.SeenInTraces(namespace, name)
+		found = found || serviceresolve.Of(snap).SeenInTraces(namespace, name)
 	case "node":
 		for _, n := range snap.Nodes {
 			found = found || n.Summary.Name == name
@@ -143,32 +150,11 @@ func subjectPresent(subjectKey string, snap *cluster.ClusterSnapshot) *bool {
 	return &found
 }
 
-// workloadReplicas 主体是 Deployment / StatefulSet / DaemonSet 时的期望与可用副本数；其余为 nil
+// workloadReplicas 主体是 Deployment / StatefulSet / DaemonSet 时的期望与可用副本数（aiops.WorkloadReplicasOf）；其余为 nil
 func workloadReplicas(subjectKey string, snap *cluster.ClusterSnapshot) (desired, available *int) {
-	namespace, subjectType, name := aiops.SplitEntityKey(subjectKey)
-	pair := func(d, a int32) (*int, *int) {
-		desiredValue, availableValue := int(d), int(a)
-		return &desiredValue, &availableValue
+	replicas, ok := aiops.WorkloadReplicasOf(subjectKey, snap)
+	if !ok {
+		return nil, nil
 	}
-	switch subjectType {
-	case "deployment":
-		for _, d := range snap.Deployments {
-			if d.Summary.Namespace == namespace && d.Summary.Name == name {
-				return pair(d.Summary.Replicas, d.Summary.Available)
-			}
-		}
-	case "statefulset":
-		for _, s := range snap.StatefulSets {
-			if s.Summary.Namespace == namespace && s.Summary.Name == name {
-				return pair(s.Summary.Replicas, s.Summary.Available)
-			}
-		}
-	case "daemonset":
-		for _, d := range snap.DaemonSets {
-			if d.Summary.Namespace == namespace && d.Summary.Name == name {
-				return pair(d.Summary.DesiredNumberScheduled, d.Summary.NumberAvailable)
-			}
-		}
-	}
-	return nil, nil
+	return &replicas.Desired, &replicas.Available
 }

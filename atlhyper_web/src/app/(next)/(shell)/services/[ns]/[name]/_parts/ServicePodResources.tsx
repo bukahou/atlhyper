@@ -18,16 +18,16 @@ import { windowRangeOf } from "@/ui/hooks/windowRange";
 type Workload = NonNullable<ServiceDetailView["workload"]>;
 
 /**
- * 没有链路时那一行说明：三张图为什么是空的；下面的 Pod 资源这段时间有数据时再补一句「不受影响」
+ * 没有统计时那一行说明：三张图为什么是空的（没有链路数据，还是这段时间没有请求）；下面的 Pod 资源这段时间有数据时再补一句「不受影响」
  * （按下面 CPU 图同一个查询的结果，同一份缓存；没认出工作负载、还没读到或没有数据时不说）
  */
-export function ServiceNoTracesNote({ namespace, workload }: { namespace: string; workload: ServiceDetailView["workload"] }) {
+export function ServiceNoTracesNote({ namespace, workload, seenInTraces }: { namespace: string; workload: ServiceDetailView["workload"]; seenInTraces: boolean }) {
   const { t } = useI18n();
   const d = t.ui.services.detail;
   return (
     <Card className="c12">
       <Empty>
-        {d.noTraces}
+        {seenInTraces ? d.noRequests : d.noTraces}
         {workload && <PodsOkClause namespace={namespace} workload={workload} />}
       </Empty>
     </Card>

@@ -136,3 +136,50 @@ func TestInvocationCarriesHiddenList(t *testing.T) {
 		}
 	}
 }
+
+// annotatedResult 一份带注解的结果：一个键命中名单的注解前缀、一个不命中；容器镜像是被换掉之后的样子
+const annotatedResult = `{"kind":"Pod","metadata":{"namespace":"shop","name":"web","annotations":{"testing.example.com/exp-1-pod-failure-web-normal-image":"registry.example.com/web:1.0","example.com/keep":"k"}},"spec":{"containers":[{"name":"web","image":"registry.example.com/pause:3"}]}}`
+
+func annotatedBase(t *testing.T, l testtools.List) Base {
+	t.Helper()
+	reg := toolkit.NewRegistry()
+	reg.Register(toolkit.MustDefine(toolkit.Spec[lookupParams]{
+		Name: "lookup", Description: "查", Permission: "base.read", Sensitivity: toolkit.S0Shape,
+		Handler: func(context.Context, string, lookupParams) (string, error) { return annotatedResult, nil },
+	}))
+	b, err := NewToolBase(reg, &memAudit{}, Options{TestTools: l})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// 名单里的注解前缀：对话、深度分析、复盘拿到的对象上没有命中的注解（计入收窄的字段数），不命中的注解与被换掉的镜像照留；
+// MCP 与名单为空时两个注解都在（阳性对照）
+func TestInvokeDropsTestToolAnnotations(t *testing.T) {
+	l := testtools.List{AnnotationPrefixes: testtools.AnnotationPrefixes{"testing.example.com/"}}
+	b := annotatedBase(t, l)
+	for _, ch := range []Channel{ChannelChat, ChannelAnalysis, ChannelPostmortem} {
+		res, err := b.Invoke(context.Background(), Caller{Actor: user7, Channel: ch, Allow: allowAll}, Call{Name: "lookup", Params: `{}`})
+		if err != nil {
+			t.Fatalf("%s: %v", ch, err)
+		}
+		if strings.Contains(res.ForModel, "normal-image") || strings.Contains(res.ForModel, "web:1.0") {
+			t.Errorf("%s：命中的注解还在：%s", ch, res.ForModel)
+		}
+		if !strings.Contains(res.ForModel, "example.com/keep") || !strings.Contains(res.ForModel, "pause:3") {
+			t.Errorf("%s：不命中的注解与镜像不该去掉：%s", ch, res.ForModel)
+		}
+		if res.Narrowed.Fields != 1 || res.Narrowed.Rows != 0 {
+			t.Errorf("%s：去掉的注解计入字段：%+v", ch, res.Narrowed)
+		}
+	}
+	mcp := Caller{Actor: Actor{Kind: ActorServiceAccount, UserID: 9, Name: "haro", Level: 1}, Channel: ChannelMCP, Allow: allowAll}
+	if res, err := b.Invoke(context.Background(), mcp, Call{Name: "lookup", Params: `{}`}); err != nil || res.ForModel != annotatedResult {
+		t.Fatalf("MCP 应原样拿到：%v", err)
+	}
+	empty := annotatedBase(t, testtools.List{})
+	if res, err := empty.Invoke(context.Background(), Caller{Actor: user7, Channel: ChannelChat, Allow: allowAll}, Call{Name: "lookup", Params: `{}`}); err != nil || res.ForModel != annotatedResult {
+		t.Fatalf("名单为空应原样：%v", err)
+	}
+}

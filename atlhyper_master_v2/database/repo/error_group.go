@@ -27,6 +27,20 @@ func (r *errorGroupRepo) UpsertGroup(ctx context.Context, g *database.ErrorGroup
 
 func (r *errorGroupRepo) ListGroups(ctx context.Context, clusterID string, limit int) ([]*database.ErrorGroup, error) {
 	q, args := r.dialect.SelectGroups(clusterID, limit)
+	return r.queryGroups(ctx, q, args)
+}
+
+func (r *errorGroupRepo) ListSuccessors(ctx context.Context, clusterID, legacyFingerprint string, limit int) ([]*database.ErrorGroup, error) {
+	q, args := r.dialect.SelectSuccessors(clusterID, legacyFingerprint, limit)
+	return r.queryGroups(ctx, q, args)
+}
+
+func (r *errorGroupRepo) ListSplitFrom(ctx context.Context, clusterID, splitFrom string, limit int) ([]*database.ErrorGroup, error) {
+	q, args := r.dialect.SelectSplitFrom(clusterID, splitFrom, limit)
+	return r.queryGroups(ctx, q, args)
+}
+
+func (r *errorGroupRepo) queryGroups(ctx context.Context, q string, args []any) ([]*database.ErrorGroup, error) {
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -106,6 +120,16 @@ func (r *errorGroupRepo) InsertEpisode(ctx context.Context, e *database.ErrorGro
 	return err
 }
 
+func (r *errorGroupRepo) FillEpisodeIncident(ctx context.Context, clusterID, fingerprint string, startedAt time.Time, incidentID string) (bool, error) {
+	q, args := r.dialect.FillEpisodeIncident(clusterID, fingerprint, startedAt, incidentID)
+	res, err := r.db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
 func (r *errorGroupRepo) AddToEpisode(ctx context.Context, clusterID, fingerprint string, startedAt time.Time, n int64) error {
 	q, args := r.dialect.AddToEpisode(clusterID, fingerprint, startedAt, n)
 	res, err := r.db.ExecContext(ctx, q, args...)
@@ -162,6 +186,24 @@ func (r *errorGroupRepo) EpisodeSummaries(ctx context.Context, clusterID string)
 			return nil, err
 		}
 		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func (r *errorGroupRepo) IncidentFingerprints(ctx context.Context, clusterID, incidentID string) ([]string, error) {
+	q, args := r.dialect.SelectIncidentFingerprints(clusterID, incidentID)
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var fp string
+		if err := rows.Scan(&fp); err != nil {
+			return nil, err
+		}
+		out = append(out, fp)
 	}
 	return out, rows.Err()
 }

@@ -42,6 +42,8 @@ const (
 	// ProbeRecoverSeconds 打不开之后多久算恢复：这么长时间里每一次探测都打得开，中间失败一次重新计时
 	// （自带检测「从外面打不开」与看「从外面连续失败次数」的条件共用；时好时坏期间事件一直进行中）
 	ProbeRecoverSeconds = 600
+	// ProbeImpactMinFailures 连续失败到几次，域名算被一起事件连带（事件的被连带对象；与开事件的门槛 FailAfter 无关）
+	ProbeImpactMinFailures = 2
 )
 
 // ProbeLast 最近一次探测
@@ -82,6 +84,32 @@ type ProbeItem struct {
 	Tag                 string     `json:"tag"`
 }
 
+// ProbeResponder 一次探测收到的回应是谁回的：回应头 Server（截短，回应里没有为空串）与媒体类型，
+// 媒体类型与这个域名正常时（最近一次打得开的那次）的比：ProbeContentType*
+type ProbeResponder struct {
+	Server           string `json:"server"`
+	ContentType      string `json:"contentType"`
+	ContentTypeMatch string `json:"contentTypeMatch"`
+	// UsualContentType 正常时的媒体类型；最近几次里没有打得开、记下了回应头的为空串
+	UsualContentType string `json:"usualContentType"`
+}
+
+// 这次回应的媒体类型与正常时比
+const (
+	ProbeContentTypeSame      = "same"      // 与正常时相同
+	ProbeContentTypeDifferent = "different" // 与正常时不同（多半不是应用自己回的）
+	ProbeContentTypeUnknown   = "unknown"   // 没有可比的（最近几次没有打得开的那次）
+)
+
+// ProbeFailure 最近一次没打开：时刻、状态码 / 错误类别，收到回应时是谁回的
+type ProbeFailure struct {
+	At         string `json:"at"`
+	StatusCode int    `json:"statusCode"` // 没收到回应为 0
+	ErrorType  string `json:"errorType"`  // 收到回应为空串
+	// Responder 收到回应且记下了回应头时给；没收到回应、或改版前的 Agent 探测的为 null（不知道）
+	Responder *ProbeResponder `json:"responder"`
+}
+
 // ProbeList GET /api/v2/probes
 type ProbeList struct {
 	Items        []ProbeItem `json:"items"`
@@ -103,12 +131,17 @@ type ProbeSeriesPoint struct {
 	TotalMs  float64      `json:"totalMs"`
 }
 
-// ProbeSeries GET /api/v2/probes/{host}/series
+// ProbeSeries GET /api/v2/probes/{host}/series：曲线与它下面那一行说明说的是同一段（Window）
 type ProbeSeries struct {
 	Host          string             `json:"host"`
 	Window        string             `json:"window"`
 	BucketSeconds int                `json:"bucketSeconds"`
 	Points        []ProbeSeriesPoint `json:"points"`
+	// Count / Failed 这段时间探测了几次、几次没打开（各格相加，按这个域名的期望）
+	Count  int64 `json:"count"`
+	Failed int64 `json:"failed"`
+	// LastFailure 这段时间里最近一次没打开的（谁回的）；都打开了、没有探测，或 Agent 取不到（旧版不认得这个查询）为 null
+	LastFailure *ProbeFailure `json:"lastFailure"`
 }
 
 // ProbeTargetView 一个域名的探测配置
@@ -159,7 +192,12 @@ type ProbeHostStatus struct {
 	ConsecutiveFailures int
 	FailAfter           int
 	// LastFailureAt 最近几次里最近一次没打开的时刻；最近几次都打得开时为零（恢复计时用：两轮判断之间失败过也看得到）
-	LastFailureAt  time.Time
+	LastFailureAt time.Time
+	// RecoveredAt 最近一次没打开之后第一次打得开的那次（入口一类事件的服务恢复时刻）；最近一次就没打开、
+	// 最近几次都打得开、没有结果或时刻读不出时为零
+	RecoveredAt time.Time
+	// FailingSince 现在这一段连续失败从哪一次开始；最近一次打得开、或开始得太早已看不到时为零
+	FailingSince   time.Time
 	LastErrorType  string
 	LastStatusCode int
 	CertKnown      bool
@@ -174,6 +212,8 @@ type ProbeAttemptView struct {
 	OK         bool
 	StatusCode int    // 没收到回应为 0
 	ErrorType  string // 收到回应为空串；否则 dns / connect / tls / timeout / other
+	// Responder 谁回的；没收到回应或没记下回应头为 nil
+	Responder *ProbeResponder
 }
 
 // ProbeHostEvidence 一个域名最近几次探测与证书（故障链外部一环的证据、AI 读探测结果用，不直接对外）

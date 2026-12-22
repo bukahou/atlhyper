@@ -7,7 +7,7 @@ const windowed = [
   "logs.none", "logs.ok", "logs.errors",
   "traces.none", "traces.ok", "traces.errors",
   "services.none", "map.none",
-  "errors.none", "errors.some", "error.active", "error.quiet",
+  "errors.none", "errors.some",
 ] as const;
 
 const fixedWindow = /最近\s*\d+\s*分钟|直近|\d+\s*分間|这段时间|この期間/;
@@ -33,4 +33,12 @@ describe("{span} 后面紧跟中日文", () => {
       expect(bad).toEqual([]);
     });
   }
+});
+
+// 简报里成员重启那一句：累计次数是这些 Pod 起来以来的总数，⛔ 不写成「近 {span}内累计重启 N 次」那样读成窗口内的次数
+describe("简报成员重启那一句", () => {
+  it("中文、日文都写明是起来以来的次数", () => {
+    expect(insightZh.codes["brief.incident_restarts"]).toBe("成员 Pod 里有 {pods} 个在近 {span}内重启过（这些 Pod 起来以来共重启 {count} 次）。");
+    expect(insightJa.codes["brief.incident_restarts"]).toBe("メンバー Pod のうち {pods} 個が直近 {span}以内に再起動しています（これらの Pod の起動以来の再起動は計 {count} 回）。");
+  });
 });

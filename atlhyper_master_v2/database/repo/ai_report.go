@@ -52,6 +52,19 @@ func (r *aiReportRepo) ListByIncident(ctx context.Context, incidentID string) ([
 	return reports, nil
 }
 
+func (r *aiReportRepo) GetByID(ctx context.Context, id int64) (*database.AIReport, error) {
+	query, args := r.dialect.SelectByID(id)
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return nil, rows.Err()
+	}
+	return r.dialect.ScanRow(rows)
+}
+
 func (r *aiReportRepo) ListByCluster(ctx context.Context, clusterID, role string, limit int) ([]*database.AIReport, error) {
 	query, args := r.dialect.SelectByCluster(clusterID, role, limit)
 	rows, err := r.db.QueryContext(ctx, query, args...)
@@ -106,6 +119,15 @@ func (r *aiReportRepo) UpdateInvestigationSteps(ctx context.Context, id int64, s
 	query, args := r.dialect.UpdateInvestigationSteps(id, steps)
 	_, err := r.db.ExecContext(ctx, query, args...)
 	return err
+}
+
+func (r *aiReportRepo) ReplaceTrigger(ctx context.Context, id int64, from, to string) (int64, error) {
+	query, args := r.dialect.ReplaceTrigger(id, from, to)
+	result, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 var _ database.AIReportRepository = (*aiReportRepo)(nil)

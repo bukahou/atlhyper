@@ -21,15 +21,17 @@ type logsQueryBody struct {
 	Query     string `json:"query,omitempty"`
 	Service   string `json:"service,omitempty"`
 	Namespace string `json:"namespace,omitempty"`
-	Level     string `json:"level,omitempty"`
-	Scope     string `json:"scope,omitempty"`
-	TraceID   string `json:"trace_id,omitempty"`
-	SpanID    string `json:"span_id,omitempty"`
-	Limit     int    `json:"limit,omitempty"`
-	Offset    int    `json:"offset,omitempty"`
-	Since     string `json:"since,omitempty"`
-	StartTime string `json:"start_time,omitempty"`
-	EndTime   string `json:"end_time,omitempty"`
+	// Env 不带 = 全部环境；带了（含空串 = 未标环境）只要这个环境的
+	Env       *string `json:"env,omitempty"`
+	Level     string  `json:"level,omitempty"`
+	Scope     string  `json:"scope,omitempty"`
+	TraceID   string  `json:"trace_id,omitempty"`
+	SpanID    string  `json:"span_id,omitempty"`
+	Limit     int     `json:"limit,omitempty"`
+	Offset    int     `json:"offset,omitempty"`
+	Since     string  `json:"since,omitempty"`
+	StartTime string  `json:"start_time,omitempty"`
+	EndTime   string  `json:"end_time,omitempty"`
 }
 
 // params 转成下发给 Agent 的日志列表查询
@@ -40,6 +42,7 @@ func (b logsQueryBody) params() command.QueryLogsParams {
 		Query:      b.Query,
 		Service:    b.Service,
 		Namespace:  b.Namespace,
+		Env:        b.Env,
 		Level:      b.Level,
 		Scope:      b.Scope,
 		TraceID:    b.TraceID,
@@ -114,7 +117,7 @@ type logsWindow struct {
 	To   time.Time `json:"to"`
 }
 
-// pinLogsWindow 日志列表的时间窗定成绝对的起止：给了起止照用；给了 since（或都没给、默认 15 分钟）换成「now 往前多久 → now」；
+// pinLogsWindow 日志列表的时间窗定成绝对的起止：给了起止照用；给了 since（或都没给、默认 logmodel.DefaultWindow）换成「now 往前多久 → now」；
 // 按链路查、不带时间窗时不加时间条件（返回 nil）
 func pinLogsWindow(p *command.QueryLogsParams, now time.Time) (*logsWindow, string) {
 	if p.StartTime != "" || p.EndTime != "" {
@@ -131,7 +134,7 @@ func pinLogsWindow(p *command.QueryLogsParams, now time.Time) (*logsWindow, stri
 	}
 	since := p.Since
 	if since == "" {
-		since = "15m"
+		since = defaultLogsSince()
 	}
 	m, ok := parseTimeRangeMinutes(since)
 	if !ok {
@@ -169,8 +172,17 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params.SubAction = command.LogsHistogram
-	params.Service, params.Namespace, params.Level = q.Get("service"), q.Get("namespace"), q.Get("level")
-	params.Scope, params.Query = q.Get("scope"), q.Get("query")
+	filter := model.LogsFilter{Service: q.Get("service"), Namespace: q.Get("namespace"), Level: q.Get("level"), Query: q.Get("query")}
+	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
+		env := q.Get("env")
+		filter.Env = &env
+	}
+	applyLogsFilter(&params, filter)
+	params.Scope = q.Get("scope")
+	if err := params.Validate(); err != nil {
+		writeInvalidQuery(w, err.Error())
+		return
+	}
 
 	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
 	if err != nil {
@@ -179,12 +191,18 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	}
 	var view struct {
 		logmodel.HistogramResult
-		Window model.DataWindow `json:"window"`
+		// Services 盖过 Agent 给的那一项：按（服务，环境）一行，带上同名时靠什么分开
+		Services []model.LogServiceFacet `json:"services"`
+		Window   model.DataWindow        `json:"window"`
 	}
 	if err := json.Unmarshal(raw, &view.HistogramResult); err != nil {
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的柱图无法解析")
 		return
 	}
+	if view.Environments == nil {
+		view.Environments = []logmodel.EnvironmentCount{} // 旧版 Agent 不带：没有环境选项
+	}
+	view.Services = model.LogServiceFacetsOf(view.HistogramResult.Services)
 	view.Window = dataWindowOf(params.TimeWindow, time.Now())
 	if params.Since == "" && params.StartTime == "" {
 		view.Window = model.WindowLast(minutes, time.Now()) // 都没给：默认的 15 分钟
@@ -192,11 +210,21 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": view})
 }
 
+// applyLogsFilter 柱图的筛选条件写进指令：柱图与日志页那句结论走这同一处（参数相同，落到同一份缓存）
+func applyLogsFilter(p *command.QueryLogsParams, f model.LogsFilter) {
+	p.Service, p.Namespace, p.Level, p.Query, p.Env = f.Service, f.Namespace, f.Level, f.Query, f.Env
+}
+
+// defaultLogsSince 不给时间时的 since（logmodel.DefaultWindow）
+func defaultLogsSince() string {
+	return fmt.Sprintf("%dm", int(logmodel.DefaultWindow/time.Minute))
+}
+
 // histogramWindow 柱图（与日志页那句结论）的时间窗：since 换成分钟数（超过上限按上限），给了起止时刻时照用；
-// minutes 是窗口长度（定缓存期），默认 15 分钟
+// minutes 是窗口长度（定缓存期），都不给时 logmodel.DefaultWindow（Agent 的默认同一个）
 func histogramWindow(since, start, end string) (command.QueryLogsParams, int, string) {
 	params := command.QueryLogsParams{TimeWindow: command.TimeWindow{StartTime: start, EndTime: end}}
-	minutes := 15
+	minutes := int(logmodel.DefaultWindow / time.Minute)
 	if since != "" {
 		m, ok := parseTimeRangeMinutes(since)
 		if !ok {

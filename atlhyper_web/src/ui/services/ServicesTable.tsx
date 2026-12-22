@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * 服务表：状态点 + 名字、命名空间、请求量与 P95 的迷你曲线、错误率、P50、P99、Pod、状态标签。
- * 顺序就是后端给的（按影响）；只按命名空间做已加载数据的即时筛选。
+ * 服务表：状态点 + 名字、命名空间、环境、请求量与 P95 的迷你曲线、错误率、P50、P99、Pod、状态标签。
+ * 一行 = 命名空间 + 服务名 + 环境（同一个服务在几个环境里有数据时是几行）。
+ * 顺序就是后端给的（按影响）；只按命名空间、环境做已加载数据的即时筛选。
  */
 import type { ServiceRow } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
@@ -11,6 +12,7 @@ import { msText, rpsText } from "@/ui/format/number";
 import { Dot, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { paths } from "@/ui/paths";
+import { distinguishText } from "./distinguish";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
 
@@ -22,6 +24,7 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
   const full = [
     { key: "name", header: s.cols.service, width: "minmax(150px,1.2fr)" },
     { key: "namespace", header: s.cols.namespace, width: "96px" },
+    { key: "env", header: s.cols.env, width: "88px" },
     { key: "rps", header: s.cols.rps, width: "minmax(140px,1.3fr)" },
     { key: "error", header: s.cols.error, width: "64px", align: "right" as const },
     { key: "p50", header: s.cols.p50, width: "80px", align: "right" as const },
@@ -32,7 +35,7 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
   ];
   const narrow: Record<string, string> = { name: "minmax(130px,1.2fr)", rps: "minmax(96px,1fr)", p95: "minmax(96px,1fr)", p99: "72px" };
   const columns = compact
-    ? full.filter((c) => c.key !== "namespace" && c.key !== "p50").map((c) => ({ ...c, width: narrow[c.key] ?? c.width }))
+    ? full.filter((c) => c.key !== "namespace" && c.key !== "env" && c.key !== "p50").map((c) => ({ ...c, width: narrow[c.key] ?? c.width }))
     : full;
   return (
     <Table
@@ -41,8 +44,9 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
       rows={rows.map((r) => {
         const tone = toneOf(r.status.tone);
         return {
-          key: `${r.namespace}/${r.name}`,
-          href: paths.service(r.namespace, r.name),
+          key: `${r.namespace}/${r.name}/${r.environment}`,
+          // 一行是一个环境：带上这一行的环境打开详情（未标环境带空值），同一个服务另有别的环境时也直接看这一行的
+          href: paths.service(r.namespace, r.name, undefined, r.traced ? r.environment : undefined),
           cells: {
             name: (
               <span className="nm">
@@ -55,10 +59,13 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
                 ) : (
                   <b>{r.name}</b>
                 )}
+                {/* 窄表没有命名空间与环境两列：同名的行按后端给的码标上靠什么分开 */}
+                {compact && distinguishText(r, s) && <Tag line>{distinguishText(r, s)}</Tag>}
                 {r.incidentId && <Tag tone="crit">{s.root}</Tag>}
               </span>
             ),
             namespace: <span className="mut2">{r.namespace}</span>,
+            env: r.environment ? <Tag line>{r.environment}</Tag> : <span className="mut2">{s.env.unlabeled}</span>,
             rps: <SparkValue values={r.series.rps}>{rpsText(r.rps, s.units.perSec)}</SparkValue>,
             error: <span className="num">{r.errorPct}%</span>,
             p50: <span className="num">{ms(r.p50Ms)}</span>,

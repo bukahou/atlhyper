@@ -2,9 +2,11 @@ package actions
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -14,19 +16,51 @@ type fakeEntityIncidents struct {
 	byKey map[string][]*database.AIOpsIncident
 }
 
-func (f *fakeEntityIncidents) ListByEntity(_ context.Context, _, entityKey string, _ time.Time) ([]*database.AIOpsIncident, error) {
-	return f.byKey[entityKey], nil
-}
-
-// 一起事件的调查报告
-type fakeReports struct{ byIncident map[string][]int64 }
-
-func (f *fakeReports) ListByIncident(_ context.Context, incidentID string) ([]*database.AIReport, error) {
-	out := []*database.AIReport{}
-	for _, id := range f.byIncident[incidentID] {
-		out = append(out, &database.AIReport{ID: id, IncidentID: incidentID})
+func (f *fakeEntityIncidents) ListByEntity(_ context.Context, _ string, entityKeys []string, _ time.Time) ([]*database.AIOpsIncident, error) {
+	var out []*database.AIOpsIncident
+	for _, k := range entityKeys {
+		out = append(out, f.byKey[k]...)
 	}
 	return out, nil
+}
+
+// 一起事件的调查报告：角色缺省是深度分析；findings 是各份报告的结构化结论（没给的是旧的文字报告）
+type fakeReports struct {
+	byIncident map[string][]int64
+	roles      map[int64]string
+	findings   map[int64]string
+	err        error // 读报告出错
+}
+
+func (f *fakeReports) report(id int64, incidentID string) *database.AIReport {
+	role := f.roles[id]
+	if role == "" {
+		role = aiops.InvestigationRoleAnalysis
+	}
+	return &database.AIReport{ID: id, IncidentID: incidentID, Role: role, Findings: f.findings[id]}
+}
+
+func (f *fakeReports) ListByIncident(_ context.Context, incidentID string) ([]*database.AIReport, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	out := []*database.AIReport{}
+	for _, id := range f.byIncident[incidentID] {
+		out = append(out, f.report(id, incidentID))
+	}
+	return out, nil
+}
+
+func (f *fakeReports) GetByID(_ context.Context, id int64) (*database.AIReport, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	for incidentID, ids := range f.byIncident {
+		if slices.Contains(ids, id) {
+			return f.report(id, incidentID), nil
+		}
+	}
+	return nil, nil
 }
 
 func stsRestart(name string) *model.PlanChange {
@@ -43,13 +77,15 @@ func TestPlan_AttachedToObjectsOwnIncident(t *testing.T) {
 			{ID: "inc-cache-new", Subject: "data/statefulset/cache", State: "recovery"},
 			{ID: "inc-cache-old", Subject: "data/statefulset/cache", State: "incident"},
 		},
-		"data/statefulset/closed": {{ID: "inc-closed", Subject: "data/statefulset/closed", State: "stable", ResolvedAt: &resolved}},
-		"data/statefulset/member": {{ID: "inc-svc", Subject: "data/service/member", State: "incident"}},
+		"data/statefulset/closed":  {{ID: "inc-closed", Subject: "data/statefulset/closed", State: "stable", ResolvedAt: &resolved}},
+		"data/statefulset/planned": {{ID: "inc-planned", Subject: "data/statefulset/planned", State: "incident", ExpectedKind: "rollout"}},
+		"data/statefulset/member":  {{ID: "inc-svc", Subject: "data/service/member", State: "incident"}},
 	}}})
 	if err := h.svc.ProposeFromReport(ctx, "c1", "inc-1", 7, []model.InvestigationProposal{
 		{Title: "有自己的事件（恢复观察中）", Change: stsRestart("cache")},
 		{Title: "自己的事件已关闭", Change: stsRestart("closed")},
 		{Title: "只是别的事件的成员", Change: stsRestart("member")},
+		{Title: "自己那起是计划内的中断", Change: stsRestart("planned")},
 		{Title: "没有自己的事件", Change: memChange("1Gi")},
 	}); err != nil {
 		t.Fatal(err)
@@ -67,6 +103,7 @@ func TestPlan_AttachedToObjectsOwnIncident(t *testing.T) {
 		"自己的事件已关闭":      "inc-1",
 		"只是别的事件的成员":     "inc-1",
 		"没有自己的事件":       "inc-1",
+		"自己那起是计划内的中断":   "inc-1",
 	}
 	for title, w := range want {
 		if got[title] != w {

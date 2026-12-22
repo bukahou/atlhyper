@@ -30,7 +30,7 @@ type K8sEventConfig struct {
 
 // K8sEventSource 轮询持久化的 K8s Warning 事件。
 //
-//   - 新出现的事件（同一资源的同一 Reason 是一条）→ 一条 low 告警
+//   - 新出现的事件（同一资源的同一 Reason 是一条；按消息类别分出的后几行不算新的）→ 一条 low 告警
 //   - 告警 10 分钟没有再出现 → 安静结束，不发恢复通知
 //   - 开关关着的时候不产生告警，期间出现的事件之后也不补报；已有的告警到点照样结束
 type K8sEventSource struct {
@@ -124,10 +124,26 @@ func (s *K8sEventSource) reportNewEvents(ctx context.Context, enabled bool) {
 		if event.ID > s.lastSeenID {
 			s.lastSeenID = event.ID
 		}
-		if enabled {
-			s.submitter.Submit(K8sEventAlert(event))
+		if enabled && !s.knownBefore(ctx, event) {
+			submitAlert(s.submitter, K8sEventAlert(event))
 		}
 	}
+}
+
+// knownBefore 同一资源同一原因已有更早的一行：事件按消息类别分行存，另一类消息新起的行不是新出现的事件
+// （告警的指纹按资源与原因，一条告警对应的仍是「同一资源的同一原因」）。查询失败时按新事件处理
+func (s *K8sEventSource) knownBefore(ctx context.Context, event *database.ClusterEvent) bool {
+	rows, err := s.events.ListByInvolvedResource(ctx, event.ClusterID, event.InvolvedKind, event.InvolvedNamespace, event.InvolvedName)
+	if err != nil {
+		log.Error("查询同一资源的已有事件失败，按新事件处理", "err", err)
+		return false
+	}
+	for _, row := range rows {
+		if row.ID < event.ID && row.Reason == event.Reason {
+			return true
+		}
+	}
+	return false
 }
 
 // expireStaleAlerts 结束久未再出现的 K8s 事件告警。
@@ -147,11 +163,11 @@ func (s *K8sEventSource) expireStaleAlerts(ctx context.Context, enabled bool) {
 		}
 		if enabled {
 			if recurring := s.recentOccurrence(ctx, row, now); recurring != nil {
-				s.submitter.Submit(K8sEventAlert(recurring)) // 内容相同：管道只刷新更新时间，不另发通知
+				submitAlert(s.submitter, K8sEventAlert(recurring)) // 内容相同：管道只刷新更新时间，不另发通知
 				continue
 			}
 		}
-		s.submitter.Submit(alert.Alert{
+		submitAlert(s.submitter, alert.Alert{
 			Fingerprint: row.Fingerprint, Source: alert.SourceK8sEvent, ClusterID: row.ClusterID,
 			Status: alert.StatusResolved, Kind: alert.KindResolved, EndsAt: &now,
 			Quiet: true, // 只是不再出现，并不代表问题解决了：不发恢复通知

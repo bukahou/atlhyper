@@ -25,12 +25,12 @@ type autoRun struct {
 	members  int
 }
 
-// autoRunsOf 报告里的自动调查（新 → 旧）：认开立 / 升级触发的报告——后台分析，或后台分析没做成时直接做的深度分析
-// （两种角色都按这两个触发记）；后台分析做完后带出的深度分析（auto_escalation）与它算同一次，不另算
+// autoRunsOf 调查记录里的自动调查（新 → 旧）：认开立 / 升级 / 严重度升档触发的那几条——后台分析，或后台分析没做成时直接做的深度分析
+// （两种角色都按这几个触发记；严重度升档的只有深度分析）；后台分析做完后带出的深度分析（auto_escalation）与它算同一次，不另算
 func autoRunsOf(reports []*database.AIReport) []autoRun {
 	var out []autoRun
 	for _, r := range reports {
-		if r.Trigger != TriggerIncidentCreated && r.Trigger != TriggerStateEscalated {
+		if r.Trigger != TriggerIncidentCreated && r.Trigger != TriggerStateEscalated && r.Trigger != TriggerSeverityRaised {
 			continue
 		}
 		out = append(out, autoRun{at: r.CreatedAt, severity: r.IncidentSeverity, members: r.IncidentMembers})
@@ -137,7 +137,7 @@ func (e *Enricher) skipSubjectCap(ctx context.Context, evt triggerEvent) bool {
 		return false
 	}
 	now := time.Now()
-	siblings, err := e.incidentRepo.ListByEntity(ctx, inc.ClusterID, inc.Subject, now.Add(-subjectLookback))
+	siblings, err := e.incidentRepo.ListByEntity(ctx, inc.ClusterID, aiops.ServiceKeyAliases(inc.Subject), now.Add(-subjectLookback))
 	if err != nil {
 		log.Warn("读同一对象的事件失败，照常自动调查", "incident", evt.IncidentID, "err", err)
 		return false

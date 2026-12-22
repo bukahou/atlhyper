@@ -106,7 +106,7 @@ func TestIncidentListByEntity_ScopedToCluster(t *testing.T) {
 	storeIncident(t, db, "inc-c1", "c1", "default/pod/nginx", startedAt)
 	storeIncident(t, db, "inc-c2", "c2", "default/pod/nginx", startedAt)
 
-	incidents, err := db.AIOpsIncident.ListByEntity(context.Background(), "c1", "default/pod/nginx", startedAt.Add(-time.Hour))
+	incidents, err := db.AIOpsIncident.ListByEntity(context.Background(), "c1", []string{"default/pod/nginx"}, startedAt.Add(-time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}

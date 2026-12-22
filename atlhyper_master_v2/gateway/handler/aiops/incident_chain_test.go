@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -54,8 +55,11 @@ func TestIncidentChain_Responses(t *testing.T) {
 	lane.Metric.Key, lane.Metric.Unit = "service.p95", "ms"
 	lane.Marks[0].Kind = "backoff"
 	lane.Note, lane.Current.At = model.ChainNoteOnset, "2026-11-30T05:00:00Z"
+	linkedAt := "2026-11-30T05:00:00Z"
+	lane.Linked.StartedAt = &linkedAt // 拓扑归并带出来的行才有 linked（这里只核对形状）
+	lane.Linked.ComparedBy = model.ChainComparedByOpening
 	ch := &full.Changes[0]
-	ch.Kind, ch.At, ch.Detail, ch.Source, ch.Entity.Kind = "rollout", "2026-11-30T05:00:00Z", json.RawMessage(`{"images":[{"container":"app","from":"a:1","to":"a:2"}],"resourcesChanged":true,"envChanged":true,"restarted":true,"envCount":{"from":1,"to":2},"replicas":{"from":1,"to":2},"scaledBy":"manual","hpa":"web-hpa","kind":"configmap","job":"j-1","result":"succeeded","durationSeconds":30,"kernel":{"from":"6.8.0-1","to":"6.8.0-2"},"kernelVersion":"6.8.0-2","action":"scale","status":"success","commandId":"cmd-1","planId":"plan-1","change":"scale","parts":["probes"],"client":"kubectl-edit","clients":["helm"],"argoApp":"shop","argoRevision":"abc1234","argoAutomated":true,"setting":"probe","op":"update","host":"shop.example.com","conditionId":"c","conditionName":"n","detector":"d","fields":[{"key":"path","from":null,"to":"/"}],"usualAtRelease":{"web":[{"metric":"p99Ms","high":400,"learning":false}]}}`), "k8s", "deployment"
+	ch.Kind, ch.At, ch.Detail, ch.Source, ch.Entity.Kind = "rollout", "2026-11-30T05:00:00Z", json.RawMessage(`{"images":[{"container":"app","from":"a:1","to":"a:2"}],"resourcesChanged":true,"envChanged":true,"restarted":true,"envCount":{"from":1,"to":2},"replicas":{"from":1,"to":2},"scaledBy":"manual","hpa":"web-hpa","kind":"configmap","job":"j-1","result":"succeeded","durationSeconds":30,"kernel":{"from":"6.8.0-1","to":"6.8.0-2"},"kernelVersion":"6.8.0-2","container":"app","from":"a:1","to":"a:2","template":"a:1","restored":false,"action":"scale","status":"success","commandId":"cmd-1","planId":"plan-1","change":"scale","parts":["probes"],"client":"kubectl-edit","clients":["helm"],"argoApp":"shop","argoRevision":"abc1234","argoAutomated":true,"setting":"probe","op":"update","host":"shop.example.com","conditionId":"c","conditionName":"n","detector":"d","fields":[{"key":"path","from":null,"to":"/"}],"usualAtRelease":{"web":[{"metric":"p99Ms","high":400,"learning":false}]}}`), "k8s", "deployment"
 	ch.Origin = "argocd"
 	related := model.NewPhrase("changes.related_entry_declared_note", map[string]any{"note": "公网流量先经过它"}) // 入口路径上的组件才有
 	ch.Related = &related
@@ -95,11 +99,14 @@ func TestIncidentChain_Responses(t *testing.T) {
 func TestLaneEvidence_Responses(t *testing.T) {
 	v := 6.0
 	sub := model.NewPhrase("evidence.last_at", map[string]any{"at": "2026-11-30T05:20:00Z"})
+	others, env := 1, "production"
 	full := &model.LaneEvidence{LaneKey: "lane-data/pod/db-0", Sections: []model.EvidenceSection{{Kind: model.EvidenceKindKV, Title: model.NewPhrase("evidence.containers", nil),
 		Items: []model.EvidenceItem{{Tone: model.ToneCrit, Text: model.NewPhrase("evidence.event", map[string]any{"reason": "OOMKilling", "count": 6}), Sub: &sub}},
 		Rows:  []model.EvidenceRow{{Label: model.NewPhrase("kv.restarts", map[string]any{"container": "db"}), Value: &v, Unit: "", Text: "", Tone: model.ToneWarn}}}},
 		Why:               &model.EvidenceWhy{Tone: model.ToneCrit, Phrase: model.NewPhrase("why.root_first", nil), Source: "rules"},
-		InvestigationHeld: &model.EvidenceHeld{Pct: 60, MinPct: 70}}
+		InvestigationHeld: &model.EvidenceHeld{Pct: 60, MinPct: 70},
+		TraceFocus:        model.TraceFocusErrorGroup, ErrorGroup: "0123456789abcdef", OtherErrorGroups: &others,
+		TracedService: &model.LaneTracedService{Service: "checkout", Namespace: "shop", Environment: &env}}
 	for name, c := range map[string]struct {
 		query string
 		stub  *chainStub
@@ -131,7 +138,20 @@ var rejectedPoints = []aiops.InvestigationRejectedPoint{{Round: 2, Field: "propo
 func TestInvestigation_Responses(t *testing.T) {
 	full := &model.IncidentInvestigation{Status: model.InvestigationDone, ReportID: 7, StartedAt: "2026-11-30T05:21:00Z", Trigger: "auto", DurationMs: 41000, Structured: true,
 		Findings: model.InvestigationFindings{Summary: "s", RootCause: model.InvestigationRoot{Statement: "内存不够", EntityKey: "data/pod/db-0"},
-			Confirmed: []model.InvestigationPoint{{Statement: "最早", Basis: "早 1 分钟", EntityKey: "data/pod/db-0"}}, RuledOut: []model.InvestigationPoint{{Statement: "不是发布", Basis: "24 小时没变更", EntityKey: "x"}}, Open: []model.InvestigationPoint{{Statement: "为什么涨得快", Basis: "缺数据", EntityKey: "y"}}, Confidence: 0.8},
+			Confirmed: []model.InvestigationPoint{{Statement: "最早", Basis: "早 1 分钟", EntityKey: "data/pod/db-0", Key: "db-first"}}, RuledOut: []model.InvestigationPoint{{Statement: "不是发布", Basis: "24 小时没变更", EntityKey: "x", Key: "recent-deploy"}}, Open: []model.InvestigationPoint{{Statement: "为什么涨得快", Basis: "缺数据", EntityKey: "y", Key: "fast-growth"}}, Confidence: 0.8,
+			InvestigationCodeColumns: model.InvestigationCodeColumns{CodeLocations: []model.InvestigationCodeLocation{{Repo: "example-org/example-repo", Revision: strings.Repeat("3", 40), Path: "internal/checkout/api.go", StartLine: 180, EndLine: 190,
+				Role: model.CodeRoleErrorSite, Statement: "没判空", Basis: "调用栈第 0 帧", URL: "https://github.com/example-org/example-repo/blob/x/internal/checkout/api.go#L180-L190"}},
+				CodeFixes: []model.InvestigationCodeFix{{Key: "nil-check", Repo: "example-org/example-repo", Path: "internal/checkout/api.go", StartLine: 188, EndLine: 188, Title: "先判空",
+					Rationale: "空购物车", Suggestion: "if cart == nil {}", Revision: strings.Repeat("3", 40), URL: "https://github.com/example-org/example-repo/blob/x/internal/checkout/api.go#L188"}}},
+			CodeOrigin: &model.InvestigationCodeOrigin{Fingerprint: "0123456789abcdef", Namespace: "shop", Service: "checkout", Environment: "dev", LocatedAt: "2026-11-30T05:20:00Z",
+				Source:  model.CodeSourceRef{Repo: "example-org/example-repo", Revision: strings.Repeat("3", 40), Short: "3333333", RepoBasis: "image", RevisionBasis: "image", SampleRevision: "pod"},
+				Primary: &model.ErrorCodePrimary{FrameIndex: 0, RepoPath: "internal/checkout/api.go", Line: 188, Function: "checkout.Pay", URL: "https://github.com/example-org/example-repo/blob/x/internal/checkout/api.go#L188"},
+				Origin: model.CodeOrigin{Verdict: "preexisting", Reasons: []string{"error_before_change"}, Lines: []model.CodeLineRange{{FrameIndex: 0, Path: "internal/checkout/api.go", From: 185, To: 191}},
+					LastChange:     &model.CodeCommitRef{SHA: strings.Repeat("2", 40), Short: "2222222", Title: "改结算", Author: "dev-a", At: "2026-11-29T01:00:00Z", URL: "https://github.com/example-org/example-repo/commit/2", FrameIndex: 0},
+					LiveSince:      &model.CodeLiveSince{At: "2026-11-29T02:00:00Z", Revision: "2222222", Basis: "history", HistoryFrom: "2026-11-20T00:00:00Z"},
+					FirstSeen:      &model.CodeFirstSeen{At: "2026-11-28T00:00:00Z", Basis: "error_group"},
+					ReleasesBefore: []model.CodeReleaseNear{{At: "2026-11-27T00:00:00Z", Workload: "shop/deployment/checkout", FromRevision: "1111111", ToRevision: "2222222", Compared: true, Commits: 2, TouchedStackFiles: []string{"internal/checkout/api.go"}}},
+					GapSeconds:     func() *int64 { g := int64(60); return &g }()}}},
 		Proposals: []model.InvestigationProposal{{Title: "调到 1Gi", Rationale: "估算", Command: "kubectl ...", Change: func() *model.PlanChange {
 			three := int32(3)
 			return &model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "db"}, Container: "postgres",
@@ -187,10 +207,12 @@ func TestInvestigation_Responses(t *testing.T) {
 		}
 		switch name {
 		case "成功":
-			// 调查提不了抓剖析（交报告工具里没有这四项），改动里不会出现
-			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes(),
-				"budgetSkip.role", "budgetSkip.period", "budgetSkip.limit", "budgetSkip.resetsAt", // 只在 status = none 时有，见「额度用完」
-				"proposals[].change.service", "proposals[].change.pod", "proposals[].change.profileKind", "proposals[].change.seconds")
+			// 调查提不了抓剖析（交报告工具里没有只有它用的几项），改动里不会出现
+			absent := []string{"budgetSkip.role", "budgetSkip.period", "budgetSkip.limit", "budgetSkip.resetsAt"} // 只在 status = none 时有，见「额度用完」
+			for _, f := range model.CaptureProfileFields {
+				absent = append(absent, "proposals[].change."+f)
+			}
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes(), absent...)
 		case "报告被退回", "额度用完":
 			contract.AssertValid(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes())
 		}

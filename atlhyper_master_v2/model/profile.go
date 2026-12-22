@@ -53,8 +53,10 @@ type ProfileRequester struct {
 
 // ProfileSummary 列表里的一次剖析（不带树）
 type ProfileSummary struct {
-	ID          string           `json:"id"`
-	Kind        string           `json:"kind"`
+	ID   string `json:"id"`
+	Kind string `json:"kind"`
+	// Environment 抓的是哪个环境的服务（空串 = 没报环境）；加环境之前抓的不知道，不给
+	Environment *string          `json:"environment,omitempty"`
 	Pod         string           `json:"pod"`
 	Seconds     int              `json:"seconds"`
 	CapturedAt  string           `json:"capturedAt"`
@@ -99,9 +101,11 @@ type ProfileCaptureRequest struct {
 	ClusterID string `json:"clusterId"`
 	Namespace string `json:"namespace"`
 	Service   string `json:"service"`
-	Pod       string `json:"pod"`
-	Kind      string `json:"kind"`
-	Seconds   int    `json:"seconds"`
+	// Environment 服务的环境（空串 = 没报环境）；不带时按快照认（这个服务只有一个环境时就是它，否则记不知道）
+	Environment *string `json:"environment,omitempty"`
+	Pod         string  `json:"pod"`
+	Kind        string  `json:"kind"`
+	Seconds     int     `json:"seconds"`
 }
 
 // ProfileCaptureBy 替谁抓（方案用）：要求者写进剖析（plan:<方案编号>），指令带上方案先定好的编号与下发者说明，

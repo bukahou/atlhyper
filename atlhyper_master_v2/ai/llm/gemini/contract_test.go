@@ -21,10 +21,11 @@ func TestContract(t *testing.T) {
 			}
 			return client
 		},
-		Wire:               geminiWire{},
-		Path:               "/v1beta/models/gemini-contract:streamGenerateContent",
-		ToolCallIDOnWire:   false, // SDK（generative-ai-go）的 FunctionCall 只有名称与参数，没有 id
-		ToolArgsInOnePiece: "functionCall.args 是完整的 JSON 对象，随一个 GenerateContentResponse 一次给出，不分段",
+		Wire:                  geminiWire{},
+		Path:                  "/v1beta/models/gemini-contract:streamGenerateContent",
+		ToolCallIDOnWire:      false, // SDK（generative-ai-go）的 FunctionCall 只有名称与参数，没有 id
+		ToolArgsInOnePiece:    "functionCall.args 是完整的 JSON 对象，随一个 GenerateContentResponse 一次给出，不分段",
+		StopReasonIsEndMarker: "候选的 finishReason 是唯一可靠的收尾标志（SDK 读 JSON 数组流时，响应体在 ']' 之前结束也可能当作读完），没有它按未完成",
 	})
 }
 
@@ -36,11 +37,23 @@ const finishReasonStop = 1 // FinishReason.STOP
 
 func (geminiWire) Stream(reply llmtest.Reply) llmtest.Response {
 	var frames [][]byte
+	appendElement := func(payload []byte) {
+		separator := []byte(",\r\n")
+		if len(frames) == 0 {
+			separator = []byte("[")
+		}
+		frames = append(frames, append(separator, payload...))
+	}
 	element := func(parts []any, finished bool) {
 		candidate := map[string]any{"content": map[string]any{"role": "model", "parts": parts}, "index": 0}
 		body := map[string]any{"candidates": []any{candidate}, "modelVersion": "gemini-contract"}
 		if finished {
-			candidate["finishReason"] = finishReasonStop
+			switch reply.Stop {
+			case llmtest.StopByContent:
+				candidate["finishReason"] = finishReasonStop
+			case llmtest.StopUnrecognized:
+				candidate["finishReason"] = 999 // 没定义过的枚举值
+			}
 			body["usageMetadata"] = map[string]any{
 				"promptTokenCount":     reply.Usage.InputTokens,
 				"candidatesTokenCount": reply.Usage.OutputTokens,
@@ -48,11 +61,7 @@ func (geminiWire) Stream(reply llmtest.Reply) llmtest.Response {
 			}
 		}
 		payload, _ := json.Marshal(body)
-		separator := []byte(",\r\n")
-		if len(frames) == 0 {
-			separator = []byte("[")
-		}
-		frames = append(frames, append(separator, payload...))
+		appendElement(payload)
 	}
 
 	for _, text := range reply.Texts {
@@ -64,6 +73,12 @@ func (geminiWire) Stream(reply llmtest.Reply) llmtest.Response {
 		}}}, false)
 	}
 	if reply.Finished {
+		if reply.Fault == llmtest.FaultUndecodable {
+			appendElement([]byte(`{"candidates":[`))
+		}
+		if reply.Fault == llmtest.FaultErrorObject {
+			appendElement([]byte(`{"error":{"code":500,"message":"contract test: interrupted","status":"INTERNAL"}}`))
+		}
 		element([]any{map[string]any{"text": ""}}, true)
 		frames = append(frames, []byte("]"))
 	}

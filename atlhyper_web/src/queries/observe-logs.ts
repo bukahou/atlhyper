@@ -4,7 +4,7 @@
  * 列表与直方图是两个独立的查询：直方图只有计数（所有人可见），列表是日志正文（需要 logs.read）。
  * 两者互不依赖 —— 列表的键里只有它自己的查询条件，直方图返回什么都不会让列表重新请求。
  */
-import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { getLogsSummary, queryLogHistogram, queryLogs } from "./logs-fetch";
 import type { LogHistogramParams, LogQueryParams } from "@/types/observe-query";
 import type { LogQueryResult } from "@/types/model/log";
@@ -31,7 +31,7 @@ export function logPagesQuery(clusterId: string, params: Omit<LogQueryParams, "o
     getNextPageParam: (last: LogQueryResult) => last.nextOffset ?? undefined,
     refetchInterval: live ? REFRESH.moderate : false,
     staleTime: live ? REFRESH.moderate : Infinity,
-    placeholderData: keepPreviousData,
+    // 换集群、搜索词、时间段时不留上一份正文（那是别的条件的结果）：先显示加载中
     enabled: clusterId !== "" && canReadLogs,
   });
 }
@@ -43,8 +43,7 @@ export function logHistogramQuery(clusterId: string, params: LogHistogramParams)
     queryFn: ({ signal }) => queryLogHistogram(clusterId, params, signal),
     refetchInterval: REFRESH.moderate,
     staleTime: REFRESH.moderate,
-    // 换筛选条件时先留着上一份图，不闪成「暂无数据」
-    placeholderData: keepPreviousData,
+    // 换筛选条件时不留上一份图与计数（那是别的条件的结果）：先显示加载中
     enabled: clusterId !== "",
   });
 }

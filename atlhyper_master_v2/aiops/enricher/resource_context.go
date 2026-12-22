@@ -42,6 +42,7 @@ type resourceInput struct {
 	clusterID string
 	entities  []*database.AIOpsIncidentEntity
 	round     time.Time // 这一轮的起点
+	recurred  bool      // 这一轮是复发后另起的（不是从事件开始算的）
 	now       time.Time
 	snap      *cluster.ClusterSnapshot
 	podSeries PodSeriesReader // nil = 没接上
@@ -112,7 +113,7 @@ func gatherResources(ctx context.Context, in resourceInput) *resourceEvidence {
 	}
 	ev.peers = collectPeers(in.snap, pods, in.incidents)
 	if ev.peers != nil {
-		ev.peers.incidentsUnknown, ev.peers.since = in.incidentsUnknown, in.round
+		ev.peers.incidentsUnknown, ev.peers.round = in.incidentsUnknown, incidentRound{start: in.round, recurred: in.recurred}
 	}
 	return ev
 }
@@ -232,8 +233,9 @@ func readPodMemory(ctx context.Context, src PodSeriesReader, clusterID, podKey s
 // collectResources 调查上下文的资源证据：时间段按这一轮的起点；同类 Pod 有没有开事件按这段时间开立的事件认（读不出时写不知道）
 func (e *Enricher) collectResources(ctx context.Context, inc *database.AIOpsIncident, entities []*database.AIOpsIncidentEntity,
 	timeline []*database.AIOpsIncidentTimeline, snap *cluster.ClusterSnapshot) *resourceEvidence {
-	round, now := roundStart(inc, timeline), time.Now()
-	in := resourceInput{clusterID: inc.ClusterID, entities: entities, round: round, now: now, snap: snap, podSeries: e.podSeries, nodeHistory: e.nodeHistory}
+	r, now := roundOf(inc, timeline), time.Now()
+	round := r.start
+	in := resourceInput{clusterID: inc.ClusterID, entities: entities, round: round, recurred: r.recurred, now: now, snap: snap, podSeries: e.podSeries, nodeHistory: e.nodeHistory}
 	if len(incidentPods(entities)) > 0 {
 		list, err := e.incidentRepo.List(ctx, database.AIOpsIncidentQueryOpts{ClusterID: inc.ClusterID, From: round.Add(-peerIncidentLookback).UTC(), To: now.UTC(), Limit: 200})
 		if err != nil {

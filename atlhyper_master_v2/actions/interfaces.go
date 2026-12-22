@@ -25,7 +25,8 @@ type Planner interface {
 	// SupersedeProposals 事件有了新的调查结论（reportID）：更早报告里还待批准的方案作废（superseded）；已批准的不动
 	SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error
 	// Approve 批准并执行（同一对象上已有方案在执行或观察时返回 model.ErrPlanTargetBusy；集群最新快照里找不到改动的对象或容器时
-	// 返回 model.ErrPlanTargetMissing，核对不了时照旧执行）。返回的方案里「执行中」那一步带着下发的指令编号
+	// 返回 model.ErrPlanTargetMissing，核对不了时照旧执行；来源的调查已被更新的调查取代时方案作废、返回 model.ErrPlanSuperseded）。
+	// 自动执行要的几项缺了也照常执行，缺的几项记在返回方案的 ApprovalGaps 里。返回的方案里「执行中」那一步带着下发的指令编号
 	Approve(ctx context.Context, id string, actor model.PlanActor) (*model.ActionPlan, error)
 	// Keep 只要方案，不执行
 	Keep(ctx context.Context, id, actor string) (*model.ActionPlan, error)
@@ -44,7 +45,7 @@ type Planner interface {
 // ProfileCapturer 抓剖析的方案用的剖析服务（profiles.Service 满足）
 type ProfileCapturer interface {
 	// Targets 一个服务里能抓的 Pod（按名字排）
-	Targets(ctx context.Context, clusterID, namespace, service string) (*model.ProfileTargets, error)
+	Targets(ctx context.Context, clusterID, namespace, service string, env *string) (*model.ProfileTargets, error)
 	// CaptureFor 替方案抓一次（指令编号、下发者说明、历史来源由方案给）
 	CaptureFor(ctx context.Context, req model.ProfileCaptureRequest, by model.ProfileCaptureBy) (*model.Profile, error)
 	// ByRequester 方案抓到的那次；没有（没抓到或过了保留期）为 nil
@@ -55,6 +56,12 @@ type ProfileCapturer interface {
 type CommandRunner interface {
 	CreateCommand(ctx context.Context, req *model.CreateCommandRequest) (*model.CreateCommandResponse, error)
 	WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error)
+}
+
+// CommandRecords 按指令号查指令历史（database.CommandHistoryRepository 满足）：结果没回来的重启核对后来有没有回执，
+// 主控重启后接手时核对上一条指令
+type CommandRecords interface {
+	GetByCommandID(ctx context.Context, cmdID string) (*database.CommandHistory, error)
 }
 
 // SnapshotReader 集群快照（记原值、判成功条件用）
@@ -69,7 +76,7 @@ type IncidentReader interface {
 
 // EntityIncidentLister 与某个对象相关的事件，按开始时间从新到旧（database.AIOpsIncidentRepository 满足）
 type EntityIncidentLister interface {
-	ListByEntity(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*database.AIOpsIncident, error)
+	ListByEntity(ctx context.Context, clusterID string, entityKeys []string, since time.Time) ([]*database.AIOpsIncident, error)
 }
 
 // ReportLister 一起事件的调查报告（database.AIReportRepository 满足）
@@ -79,10 +86,10 @@ type ReportLister interface {
 
 // IncidentRouting 调查给的方案挂哪起事件：Entities 找改动的对象自己的那起事件（没接上时一律挂调查所在的事件）；
 // Reports 认一份方案是哪起事件的调查给的 —— 新结论作废的是这起事件的调查更早给的方案，不论挂在哪起事件上
-// （没接上时只作废挂在这起事件上的）
+// （没接上时只作废挂在这起事件上的）；执行前也按它核对报告的依据与是不是最新（没接上时这两项核对不了，自动执行不做）
 type IncidentRouting struct {
 	Entities EntityIncidentLister
-	Reports  ReportLister
+	Reports  ReportSource
 }
 
 // IncidentTimeline 方案的批准、执行与结果记进挂的那起事件的时间线（database.AIOpsIncidentRepository 满足）
@@ -132,9 +139,11 @@ type BaselineReader interface {
 	GetBaseline(clusterID, entityKey string) *aiops.EntityBaseline
 }
 
-// ServiceMetricsReader 一个服务（命名空间 + 链路名）在一段时间里的统计（经 Agent 现查；chainsource 满足）；这段时间里没有它的请求时为 nil
+// ServiceMetricsReader 一个服务（命名空间 + 链路名 + 环境）在一段时间里的统计（经 Agent 现查；chainsource 满足）。
+// env 为 nil = 不知道环境：这个命名空间与服务名只有一个环境有数据时取它，几个环境都有时认不准、为 nil（不猜）；
+// 这段时间里没有它的请求时为 nil
 type ServiceMetricsReader interface {
-	ServiceStats(ctx context.Context, clusterID, namespace, service string, from, to time.Time) (*apm.APMService, error)
+	ServiceStats(ctx context.Context, clusterID, namespace, service string, env *string, from, to time.Time) (*apm.APMService, error)
 }
 
 // CriteriaSources 按事件推成功条件、期满时判服务指标要的数。都没接上时每个方案只有默认的两条（改内存的另加「不再被 OOM 杀」）

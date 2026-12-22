@@ -31,7 +31,7 @@ func (r *runtimeRepository) LatestRuntimeByService(ctx context.Context) ([]apm.S
 	}
 	args := append(append([]any{}, names...), timeArgs...)
 	q := fmt.Sprintf(`
-		SELECT ServiceName, %s AS ns, MetricName, ResourceAttributes['k8s.pod.name'] AS pod,
+		SELECT ServiceName, %s AS ns, MetricName, `+instanceExpr()+` AS pod,
 		       any(Attributes) AS attrs, argMax(Value, TimeUnix) AS v
 		FROM otel_metrics_sum
 		WHERE %s

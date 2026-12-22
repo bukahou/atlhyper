@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 归并关系：这起事件归到了哪个源头（带依赖路径），或者它是源头时，受它影响、归到它下面的事件。两样都没有时不显示这一块。
+ * 归并关系：这起事件归到了哪个源头（带依赖路径），或者它是源头时，受它影响、归到它下面的事件；
+ * 另有被它连带、自己没开事件的对象时（或没取到调用数据时）跟着一张「被连带」。都没有时不显示这一块。
  */
 import type { IncidentDetail } from "@/api/aiops";
 import type { IncidentLinkDetail } from "@/types/incident-grouping";
@@ -11,8 +12,11 @@ import { Dot, UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { SEVERITY_TONE } from "@/ui/incidents/format";
 import { paths } from "@/ui/paths";
+import { labelText, showAffected } from "@/lib/incident/affected";
+import { IncidentAffectedList } from "./IncidentAffected";
 
-function Path({ link }: { link: IncidentLinkDetail }) {
+/** 依赖路径「经 A → 调用 → B」（事件页顶上那一行也用） */
+export function LinkPath({ link }: { link: IncidentLinkDetail }) {
   const { t } = useI18n();
   const g = t.aiops.grouping;
   return (
@@ -21,7 +25,7 @@ function Path({ link }: { link: IncidentLinkDetail }) {
       {(link.path ?? []).map((step, i) => (
         <span key={`${step.entityKey}-${i}`} className="mono">
           {step.edge && ` → ${g.edge[step.edge as keyof typeof g.edge] ?? step.edge} → `}
-          {step.entityKey.split("/").pop()}
+          {labelText(step.name, step.environment, g)}
         </span>
       ))}
     </span>
@@ -31,21 +35,31 @@ function Path({ link }: { link: IncidentLinkDetail }) {
 export function IncidentLinksCard({ detail }: { detail: IncidentDetail }) {
   const { t } = useI18n();
   const g = t.aiops.grouping;
-  if (!detail.root && detail.impacted.length === 0) return null;
+  const affected = showAffected(detail) && (
+    <Card title={fillTemplate(g.affectedTitle, { count: detail.impacts.length })} aside={<span>{g.affectedHint}</span>} className="c12">
+      <IncidentAffectedList detail={detail} />
+    </Card>
+  );
+  if (!detail.root && detail.impacted.length === 0) return affected || null;
   const row = (l: IncidentLinkDetail) => (
     <UiLink key={l.incidentId} href={paths.incident(l.incidentId)} className="inc">
       <Dot tone={SEVERITY_TONE[l.severity] ?? ""} />
       <b>{l.subjectName || l.subject}</b>
-      <Path link={l} />
+      <LinkPath link={l} />
     </UiLink>
   );
-  return detail.root ? (
-    <Card title={g.rootLabel} aside={<span>{g.rootLinkHint}</span>} className="c12">
-      {row(detail.root)}
-    </Card>
-  ) : (
-    <Card title={fillTemplate(g.impactTitle, { count: detail.impacted.length })} aside={<span>{g.impactHint}</span>} className="c12">
-      {detail.impacted.map(row)}
-    </Card>
+  return (
+    <>
+      {detail.root ? (
+        <Card title={g.rootLabel} aside={<span>{g.rootLinkHint}</span>} className="c12">
+          {row(detail.root)}
+        </Card>
+      ) : (
+        <Card title={fillTemplate(g.impactTitle, { count: detail.impacted.length })} aside={<span>{g.impactHint}</span>} className="c12">
+          {detail.impacted.map(row)}
+        </Card>
+      )}
+      {affected}
+    </>
   );
 }

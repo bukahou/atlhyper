@@ -54,7 +54,11 @@ export function nodeDetailQuery(clusterId: string, nodeName: string) {
 export function nodePodsQuery(clusterId: string, nodeName: string, sort: NodePodSort) {
   return queryOptions({
     queryKey: infraKeys.nodePods(clusterId, nodeName, sort),
-    queryFn: async ({ signal }) => (await getNodePods({ cluster_id: clusterId, node: nodeName, sort }, signal)).data.data,
+    // 与 Pod 列表同一个采集情况一起给（这个节点上的 Pod 是快照里 Pod 那一类的一部分）
+    queryFn: async ({ signal }) => {
+      const r = (await getNodePods({ cluster_id: clusterId, node: nodeName, sort }, signal)).data;
+      return { ...r.data, collection: r.collection };
+    },
     refetchInterval: REFRESH.fast,
     staleTime: REFRESH.fast,
     enabled: clusterId !== "" && nodeName !== "",

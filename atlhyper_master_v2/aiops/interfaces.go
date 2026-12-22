@@ -34,9 +34,17 @@ type Engine interface {
 
 	// GetIncidents 查询事件列表
 	GetIncidents(ctx context.Context, opts IncidentQueryOpts) ([]*Incident, int, error)
+	// OpenIncidents 没关闭的事件（警告 / 事件中 / 恢复观察中），按最近活动倒序；读库失败返回 error（不当成「没有」）
+	OpenIncidents(ctx context.Context) ([]*Incident, error)
+	// ExpectedInterruptions 计划内的中断：告警条件与自带检测开事件前问、每轮复查
+	ExpectedInterruptions
 
 	// GetIncidentDetail 获取事件详情
 	GetIncidentDetail(ctx context.Context, incidentID string) *IncidentDetail
+	// IncidentLinks 一起事件的归并关系：归到的源头与归到它下面的受影响事件（带路径与关联时刻），与 GetIncidentDetail 的 root / impacted 同一份
+	IncidentLinks(ctx context.Context, clusterID, incidentID string) (root *IncidentLinkRef, impacted []IncidentLinkRef)
+	// LinkedRoot 这一起现在归在哪个源头下（引擎这一轮的拓扑归并结果，与通知的源头覆盖同一份）；没归到源头下为空串
+	LinkedRoot(incidentID string) string
 	// GetIncidentSignals 事件里每个成员各自的异常指标（不按信号类型合并；取不到时返回 error）
 	GetIncidentSignals(ctx context.Context, incidentID string) ([]MemberSignal, error)
 
@@ -54,6 +62,33 @@ type Engine interface {
 	// RecordExternalTransition 引擎外（告警条件）开立 / 推进的事件：先落库，再发给订阅者，与状态机的变化走同一条路
 	RecordExternalTransition(ctx context.Context, transition IncidentTransition, risk *SubjectRisk)
 
+	// IncidentRecoveryStartedAt 事件最近一次进入恢复观察的时刻（时间线记的）；不在恢复观察或读不到时 ok = false
+	IncidentRecoveryStartedAt(ctx context.Context, incidentID string) (time.Time, bool)
+
+	// IncidentClearingSince 进行中（警告 / 事件中）的这起事件风险已降到清除门槛以下、正在等保持期进入恢复观察时，回落的时刻
+	// （与事件页「已回落，确认中」同一个判断；状态机的，与接上的条件 / 自带检测的）；不是时 ok = false
+	IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool)
+
+	// SetConditionClearing 接上条件与自带检测开的事件「已回到线内、等保持期」的进度（须在 Start 之前调用）：
+	// 事件页、通知与自动调查的「已回落」与状态机的事件同一个判断；不接时只有状态机的
+	SetConditionClearing(src ClearingSource)
+
+	// SetProbeFailures 接上各域名最近读到的探测结果（被连带对象的域名一层用）；不接时那一类记成没取到
+	SetProbeFailures(src ProbeFailureSource)
+
+	// SubscribeImpacts 订阅被连带对象的变化（须在 Start 之前调用）：一起事件多了被连带的对象时发一次，带这起事件进行期间记下的全部
+	SubscribeImpacts(fn func(IncidentAffectedUpdate))
+
+	// IncidentImpacts 一起事件的被连带对象（与 GetIncidentDetail 的 impacts 同一份）；读不到时为空
+	IncidentImpacts(ctx context.Context, incidentID string) []IncidentAffected
+	// IncidentK8sEvents 一起事件进行期间记下的成员 K8s 事件（最近的在前；快照里已经没有时故障链证据与调查上下文读它）；读不到时为空
+	IncidentK8sEvents(ctx context.Context, incidentID string) []IncidentK8sEvent
+	// IncidentRecordedRecovery 事件进入恢复观察时记下的服务恢复时刻；没记下或读不到时为 nil
+	IncidentRecordedRecovery(ctx context.Context, incidentID string) *RecordedRecovery
+
+	// ActiveImpactOwners 某个集群里还在进行的事件的被连带对象：实体键 → 事件号；读不到时为空
+	ActiveImpactOwners(ctx context.Context, clusterID string) map[string]string
+
 	// SubscribeLinks 订阅拓扑归并的关联变化（须在 Start 之前调用）：受影响事件归到源头、换源头、解除（RootIncidentID 为空）。
 	// Start 时会把库里恢复的有效关联逐条发一次，订阅者据此重建状态。约束同 SubscribeTransitions
 	SubscribeLinks(fn func(IncidentLink))
@@ -66,9 +101,21 @@ type Engine interface {
 	// 还说不准会不会归组的等到说得准。不是检测开的、或已出了窗口的不用等
 	CoGroupHold(incidentID string) CoGroupHold
 
-	// Start 启动引擎（加载 DB 状态 + 定时 flush + Recovery 检查）
+	// Start 启动引擎（加载 DB 状态 + 定时 flush + Recovery 检查）。
+	// 库里没关闭的事件读不出来时重试几次，仍读不出来返回 error：不带着空的状态评估（否则同一个持续的故障会另开一起）
 	Start(ctx context.Context) error
 
 	// Stop 停止引擎（最终 flush + 清理）
 	Stop() error
+}
+
+// ProbeFailureSource 各域名最近读到的探测结果（探测模块满足）：只读已经读到的，不另查。
+// maxAge 内读过时 ok = true，返回这段时间有探测结果的域名 → 连续失败次数；没读过或太旧时 ok = false
+type ProbeFailureSource interface {
+	RecentProbeFailures(clusterID string, maxAge time.Duration) (failures map[string]int, ok bool)
+}
+
+// ClearingSource 一起进行中的事件是不是已回落、正在等保持期：回落的时刻与保持到哪一刻（alertcond.Service 满足）
+type ClearingSource interface {
+	ClearingOf(clusterID, subjectKey, incidentID string) (since, confirmAt time.Time, ok bool)
 }

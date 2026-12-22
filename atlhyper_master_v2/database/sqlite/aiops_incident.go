@@ -19,6 +19,7 @@ var incidentColumns = []string{
 	"id", "cluster_id", "state", "severity", "subject", "root_cause", "peak_risk",
 	"started_at", "escalated_at", "resolved_at", "close_reason", "duration_s", "recurrence", "summary", "created_at",
 	"source", "condition_id", "detector_key", "detector_target", "previous_incident_id", "cogroup_id", "cogroup_rule",
+	"expected_kind", "expected_ref", "expected_label", "expected_until", "expected_overdue_at",
 }
 
 func (d *aIOpsIncidentDialect) IncidentColumns(prefix string) string {
@@ -30,10 +31,32 @@ func (d *aIOpsIncidentDialect) InsertIncident(inc *database.AIOpsIncident) (stri
 	if source == "" {
 		source = database.IncidentSourceDetected
 	}
-	return `INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, summary, created_at, source, condition_id, detector_key, detector_target, previous_incident_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	return `INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, summary, created_at, source, condition_id, detector_key, detector_target, previous_incident_id,
+			expected_kind, expected_ref, expected_label, expected_until)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		[]any{inc.ID, inc.ClusterID, inc.State, inc.Severity, inc.Subject, inc.RootCause, inc.PeakRisk,
-			utcStamp(inc.StartedAt), inc.Summary, utcStamp(inc.CreatedAt), source, inc.ConditionID, inc.DetectorKey, inc.DetectorTarget, inc.PreviousIncidentID}
+			utcStamp(inc.StartedAt), inc.Summary, utcStamp(inc.CreatedAt), source, inc.ConditionID, inc.DetectorKey, inc.DetectorTarget, inc.PreviousIncidentID,
+			inc.ExpectedKind, inc.ExpectedRef, inc.ExpectedLabel, stampOrNull(inc.ExpectedUntil)}
+}
+
+// stampOrNull 没有时刻时写 NULL
+func stampOrNull(at *time.Time) any {
+	if at == nil {
+		return nil
+	}
+	return utcStamp(*at)
+}
+
+// SetExpected 已转成正常故障的不动
+func (d *aIOpsIncidentDialect) SetExpected(id, ref, label string, until time.Time) (string, []any) {
+	return `UPDATE aiops_incidents SET expected_ref = ?, expected_label = ?, expected_until = ?
+		WHERE id = ? AND expected_kind != '' AND expected_overdue_at IS NULL`, []any{ref, label, utcStamp(until), id}
+}
+
+// MarkExpectedOverdue 转过的不改时刻
+func (d *aIOpsIncidentDialect) MarkExpectedOverdue(id string, at time.Time) (string, []any) {
+	return `UPDATE aiops_incidents SET expected_overdue_at = ? WHERE id = ? AND expected_kind != '' AND expected_overdue_at IS NULL`,
+		[]any{utcStamp(at), id}
 }
 
 // SelectFollowing 接在这一起后面另开的那一起（按前一起反查；不止一起时取最早开始的）
@@ -114,8 +137,17 @@ func (d *aIOpsIncidentDialect) UpdatePeakRisk(id string, peakRisk float64) (stri
 	return `UPDATE aiops_incidents SET peak_risk = MAX(peak_risk, ?) WHERE id = ?`, []any{peakRisk, id}
 }
 
-func (d *aIOpsIncidentDialect) IncrementRecurrence(id string) (string, []any) {
-	return `UPDATE aiops_incidents SET recurrence = recurrence + 1 WHERE id = ?`, []any{id}
+// Recur 已关闭（stable，有结束时间）的不动：迟到的复发不把关闭了的事件重开
+func (d *aIOpsIncidentDialect) Recur(id, state, eventType string, at time.Time) (string, []any) {
+	return `UPDATE aiops_incidents SET recurrence = recurrence + 1, state = ?
+		WHERE id = ? AND state <> 'stable' AND resolved_at IS NULL
+		AND NOT EXISTS (SELECT 1 FROM aiops_incident_timeline WHERE incident_id = ? AND event_type = ? AND timestamp = ?)`,
+		[]any{state, id, id, eventType, utcStamp(at)}
+}
+
+func (d *aIOpsIncidentDialect) CountTimelineAt(incidentID, eventType string, at time.Time) (string, []any) {
+	return `SELECT COUNT(*) FROM aiops_incident_timeline WHERE incident_id = ? AND event_type = ? AND timestamp = ?`,
+		[]any{incidentID, eventType, utcStamp(at)}
 }
 
 func (d *aIOpsIncidentDialect) InsertEntity(entity *database.AIOpsIncidentEntity) (string, []any) {
@@ -130,40 +162,41 @@ func (d *aIOpsIncidentDialect) SelectEntities(incidentID string) (string, []any)
 }
 
 func (d *aIOpsIncidentDialect) InsertTimeline(entry *database.AIOpsIncidentTimeline) (string, []any) {
-	return `INSERT INTO aiops_incident_timeline (incident_id, timestamp, event_type, entity_key, detail)
-		VALUES (?, ?, ?, ?, ?)`,
-		[]any{entry.IncidentID, utcStamp(entry.Timestamp), entry.EventType, entry.EntityKey, entry.Detail}
+	return `INSERT INTO aiops_incident_timeline (incident_id, timestamp, event_type, entity_key, detail, model_detail)
+		VALUES (?, ?, ?, ?, ?, ?)`,
+		[]any{entry.IncidentID, utcStamp(entry.Timestamp), entry.EventType, entry.EntityKey, entry.Detail, entry.ModelDetail}
 }
 
 func (d *aIOpsIncidentDialect) SelectTimeline(incidentID string) (string, []any) {
-	return `SELECT id, incident_id, timestamp, event_type, entity_key, detail
+	return `SELECT id, incident_id, timestamp, event_type, entity_key, detail, model_detail
 		FROM aiops_incident_timeline WHERE incident_id = ? ORDER BY timestamp ASC`, []any{incidentID}
 }
 
 func (d *aIOpsIncidentDialect) UpsertSignal(signal *database.AIOpsIncidentSignal) (string, []any) {
 	return `INSERT INTO aiops_incident_signals
-			(incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason)
-		VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
+			(incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason, model_detail)
+		VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
 		ON CONFLICT(incident_id, entity_key, metric) DO UPDATE SET
 			last_seen = excluded.last_seen,
 			hits = aiops_incident_signals.hits + 1,
 			max_score = MAX(aiops_incident_signals.max_score, excluded.max_score),
 			detail = excluded.detail,
-			reason = excluded.reason`,
+			reason = excluded.reason,
+			model_detail = excluded.model_detail`,
 		[]any{signal.IncidentID, signal.EntityKey, signal.Metric,
 			utcStamp(signal.LastSeen), utcStamp(signal.LastSeen),
-			signal.MaxScore, signal.Detail, signal.Reason}
+			signal.MaxScore, signal.Detail, signal.Reason, signal.ModelDetail}
 }
 
 func (d *aIOpsIncidentDialect) SelectSignals(incidentID string) (string, []any) {
-	return `SELECT incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason
+	return `SELECT incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason, model_detail
 		FROM aiops_incident_signals WHERE incident_id = ? ORDER BY max_score DESC, metric, entity_key`, []any{incidentID}
 }
 
 func (d *aIOpsIncidentDialect) ScanSignal(rows *sql.Rows) (*database.AIOpsIncidentSignal, error) {
 	s := &database.AIOpsIncidentSignal{}
 	var firstSeen, lastSeen string
-	if err := rows.Scan(&s.IncidentID, &s.EntityKey, &s.Metric, &firstSeen, &lastSeen, &s.Hits, &s.MaxScore, &s.Detail, &s.Reason); err != nil {
+	if err := rows.Scan(&s.IncidentID, &s.EntityKey, &s.Metric, &firstSeen, &lastSeen, &s.Hits, &s.MaxScore, &s.Detail, &s.Reason, &s.ModelDetail); err != nil {
 		return nil, err
 	}
 	s.FirstSeen, _ = time.Parse(time.RFC3339, firstSeen)
@@ -223,10 +256,11 @@ func (d *aIOpsIncidentDialect) ScanLink(rows *sql.Rows) (*database.AIOpsIncident
 func (d *aIOpsIncidentDialect) ScanIncident(rows *sql.Rows) (*database.AIOpsIncident, error) {
 	inc := &database.AIOpsIncident{}
 	var startedAt, createdAt string
-	var escalatedAt, resolvedAt, rootCause, summary sql.NullString
+	var escalatedAt, resolvedAt, rootCause, summary, expectedUntil, expectedOverdueAt sql.NullString
 	err := rows.Scan(&inc.ID, &inc.ClusterID, &inc.State, &inc.Severity, &inc.Subject, &rootCause, &inc.PeakRisk,
 		&startedAt, &escalatedAt, &resolvedAt, &inc.CloseReason, &inc.DurationS, &inc.Recurrence, &summary, &createdAt,
-		&inc.Source, &inc.ConditionID, &inc.DetectorKey, &inc.DetectorTarget, &inc.PreviousIncidentID, &inc.CoGroupID, &inc.CoGroupRule)
+		&inc.Source, &inc.ConditionID, &inc.DetectorKey, &inc.DetectorTarget, &inc.PreviousIncidentID, &inc.CoGroupID, &inc.CoGroupRule,
+		&inc.ExpectedKind, &inc.ExpectedRef, &inc.ExpectedLabel, &expectedUntil, &expectedOverdueAt)
 	if err != nil {
 		return nil, err
 	}
@@ -240,6 +274,14 @@ func (d *aIOpsIncidentDialect) ScanIncident(rows *sql.Rows) (*database.AIOpsInci
 	if resolvedAt.Valid {
 		t, _ := time.Parse(time.RFC3339, resolvedAt.String)
 		inc.ResolvedAt = &t
+	}
+	if expectedUntil.Valid {
+		t := parseStamp(expectedUntil.String)
+		inc.ExpectedUntil = &t
+	}
+	if expectedOverdueAt.Valid {
+		t := parseStamp(expectedOverdueAt.String)
+		inc.ExpectedOverdueAt = &t
 	}
 	// 时长是「异常持续了多久」：仍在异常中的事件按当前时刻动态算；
 	// 恢复观察中的事件用进入观察期时记下的值（观察期不算异常时长）
@@ -261,7 +303,7 @@ func (d *aIOpsIncidentDialect) ScanEntity(rows *sql.Rows) (*database.AIOpsIncide
 func (d *aIOpsIncidentDialect) ScanTimeline(rows *sql.Rows) (*database.AIOpsIncidentTimeline, error) {
 	t := &database.AIOpsIncidentTimeline{}
 	var timestamp string
-	err := rows.Scan(&t.ID, &t.IncidentID, &timestamp, &t.EventType, &t.EntityKey, &t.Detail)
+	err := rows.Scan(&t.ID, &t.IncidentID, &timestamp, &t.EventType, &t.EntityKey, &t.Detail, &t.ModelDetail)
 	if err != nil {
 		return nil, err
 	}
@@ -277,10 +319,72 @@ func (d *aIOpsIncidentDialect) DeleteResolvedChildren() []string {
 		"DELETE FROM action_plan_steps WHERE plan_id IN (SELECT id FROM action_plans WHERE incident_id != '' AND incident_id IN (" + resolvedBeforeIDs + "))",
 		"DELETE FROM action_plans WHERE incident_id != '' AND incident_id IN (" + resolvedBeforeIDs + ")",
 		"DELETE FROM incident_owners WHERE incident_id IN (" + resolvedBeforeIDs + ")",
+		"DELETE FROM incident_owner_versions WHERE incident_id IN (" + resolvedBeforeIDs + ")",
 		"DELETE FROM incident_postmortems WHERE incident_id IN (" + resolvedBeforeIDs + ")",
 	}
 }
 
 func (d *aIOpsIncidentDialect) DeleteResolvedBefore(before time.Time) (string, []any) {
 	return "DELETE FROM aiops_incidents WHERE resolved_at IS NOT NULL AND resolved_at < ?", []any{utcStamp(before)}
+}
+
+const impactCols = `incident_id, cluster_id, entity_key, kind, via, edge, source, first_seen, last_seen, failed_calls, peak_error_pct`
+
+// UpsertImpact 首次与经哪条路取第一次的；最近时刻、失败次数、峰值错误率取大（时刻是同一格式的 UTC 文本，按字符串比即按时间比）。
+// 这起事件已有 limit 个对象、且这个对象还没有时不插入（影响 0 行）；已有的照常更新
+func (d *aIOpsIncidentDialect) UpsertImpact(impact *database.AIOpsIncidentImpact, limit int) (string, []any) {
+	var peak any
+	if impact.PeakErrorPct != nil {
+		peak = *impact.PeakErrorPct
+	}
+	return `INSERT INTO aiops_incident_impacts (` + impactCols + `) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+		WHERE (SELECT COUNT(*) FROM aiops_incident_impacts WHERE incident_id = ?) < ?
+			OR EXISTS (SELECT 1 FROM aiops_incident_impacts WHERE incident_id = ? AND entity_key = ?)
+		ON CONFLICT(incident_id, entity_key) DO UPDATE SET
+			last_seen = MAX(last_seen, excluded.last_seen),
+			failed_calls = MAX(failed_calls, excluded.failed_calls),
+			peak_error_pct = CASE
+				WHEN excluded.peak_error_pct IS NULL THEN peak_error_pct
+				WHEN peak_error_pct IS NULL THEN excluded.peak_error_pct
+				ELSE MAX(peak_error_pct, excluded.peak_error_pct) END`,
+		[]any{impact.IncidentID, impact.ClusterID, impact.EntityKey, impact.Kind, impact.Via, impact.Edge, impact.Source,
+			utcStamp(impact.FirstSeen), utcStamp(impact.LastSeen), impact.FailedCalls, peak,
+			impact.IncidentID, limit, impact.IncidentID, impact.EntityKey}
+}
+
+func (d *aIOpsIncidentDialect) MarkImpactChecked(incidentID, source string, at time.Time) (string, []any) {
+	return `INSERT OR IGNORE INTO aiops_incident_impact_checks (incident_id, source, checked_at) VALUES (?, ?, ?)`,
+		[]any{incidentID, source, utcStamp(at)}
+}
+
+func (d *aIOpsIncidentDialect) SelectImpacts(incidentID string) (string, []any) {
+	return `SELECT ` + impactCols + ` FROM aiops_incident_impacts WHERE incident_id = ? ORDER BY first_seen, entity_key`,
+		[]any{incidentID}
+}
+
+func (d *aIOpsIncidentDialect) SelectImpactChecks(incidentID string) (string, []any) {
+	return `SELECT source FROM aiops_incident_impact_checks WHERE incident_id = ? ORDER BY source`, []any{incidentID}
+}
+
+func (d *aIOpsIncidentDialect) SelectActiveImpacts(clusterID string) (string, []any) {
+	return `SELECT i.incident_id, i.cluster_id, i.entity_key, i.kind, i.via, i.edge, i.source, i.first_seen, i.last_seen, i.failed_calls, i.peak_error_pct
+		FROM aiops_incident_impacts i JOIN aiops_incidents r ON r.id = i.incident_id
+		WHERE i.cluster_id = ? AND r.state IN ('warning', 'incident') ORDER BY i.first_seen, i.incident_id, i.entity_key`,
+		[]any{clusterID}
+}
+
+func (d *aIOpsIncidentDialect) ScanImpact(rows *sql.Rows) (*database.AIOpsIncidentImpact, error) {
+	impact := &database.AIOpsIncidentImpact{}
+	var firstSeen, lastSeen string
+	var peak sql.NullFloat64
+	if err := rows.Scan(&impact.IncidentID, &impact.ClusterID, &impact.EntityKey, &impact.Kind, &impact.Via, &impact.Edge, &impact.Source,
+		&firstSeen, &lastSeen, &impact.FailedCalls, &peak); err != nil {
+		return nil, err
+	}
+	impact.FirstSeen, impact.LastSeen = parseStamp(firstSeen), parseStamp(lastSeen)
+	if peak.Valid {
+		v := peak.Float64
+		impact.PeakErrorPct = &v
+	}
+	return impact, nil
 }

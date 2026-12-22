@@ -124,6 +124,10 @@ type ChatChunk struct {
 	// Refs refs：回答引用的对象与「你还可以」的按钮（在 done 之前、最终回答之后发）
 	Refs  *model.ChatRefs `json:"refs,omitempty"`
 	Stats *ChatStats      `json:"stats,omitempty"` // 统计信息（done 时返回）
+	// End done：这次回答为什么停（ChatEnds 之一：answered / output_truncated / content_filter / no_answer），页面按码写
+	End AnalyzeEnd `json:"end,omitempty"`
+	// NotSaved done：这一次的提问或回答有没存进库的（重取历史会缺这一部分）；页面据此保留流里的内容、标明没存上
+	NotSaved bool `json:"notSaved,omitempty"`
 }
 
 // 流里的提示代码（文案由前端按语言出，⛔ 不以正文文字混进回答）
@@ -167,8 +171,12 @@ type Message struct {
 	// Figure tool 消息带的图（show_figure 的结果，当时取的数据，回看时不重新取）
 	Figure json.RawMessage `json:"figure,omitempty"`
 	// Refs 最终回答引用的对象与按钮（回答结束时取的值，回看时不重新取）
-	Refs      *model.ChatRefs `json:"refs,omitempty"`
-	CreatedAt time.Time       `json:"createdAt"`
+	Refs *model.ChatRefs `json:"refs,omitempty"`
+	// End 提问的最终回答为什么停（ChatEnds 的码）；NotSaved 这次提问有别的部分没存上（提问、各轮、工具结果），历史可能不全。
+	// 其余消息与改版前存的回答不给
+	End       AnalyzeEnd `json:"end,omitempty"`
+	NotSaved  bool       `json:"notSaved,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
 }
 
 // MessageToolResult 消息里的一次工具结果：被裁（凭据档没存、权限不够、过了保留期）时内容为空、带原因
@@ -189,6 +197,14 @@ type MessageToolCall struct {
 
 // ==================== Analyze（多轮 Tool Calling）====================
 
+// System 这一次的系统提示词：给了 SystemPromptFor 时按 offered（这一次的工具清单）渲染，否则是 SystemPrompt
+func (r *AnalyzeRequest) System(offered func(name string) bool) string {
+	if r.SystemPromptFor != nil {
+		return r.SystemPromptFor(offered)
+	}
+	return r.SystemPrompt
+}
+
 // AnalyzeRequest 非交互式分析请求
 type AnalyzeRequest struct {
 	ClusterID string // 目标集群
@@ -197,10 +213,14 @@ type AnalyzeRequest struct {
 	Agent string
 	// IncidentID 为哪个事件（事件分析、复盘起草）；记在这次调用的段上，AI 应用页据此「查看事件」
 	IncidentID   string
-	SystemPrompt string        // 调用方提供的系统提示词
-	UserPrompt   string        // 调用方构建的用户提示词
-	MaxRounds    int           // 最大 Tool 调用轮次（默认 8）
-	Timeout      time.Duration // 全局超时（默认 5min）
+	SystemPrompt string // 调用方提供的系统提示词
+	// SystemPromptFor 系统提示词要按这一次实际提供的工具清单点名时给它（给了就不用 SystemPrompt）：offered 判断某个工具在不在清单上
+	SystemPromptFor func(offered func(name string) bool) string
+	// Run 这一次调查里各次工具调用共用的东西（读代码的上限、读过的代码）：调用方要在交报告时用到时自己建一份传进来；nil = 新建
+	Run        *toolkit.Run
+	UserPrompt string        // 调用方构建的用户提示词
+	MaxRounds  int           // 最大 Tool 调用轮次（默认 8）
+	Timeout    time.Duration // 全局超时（默认 5min）
 
 	// Allow 分析报告读者拥有的权限：工具清单与工具执行都按它过滤；nil = 一律拒绝
 	Allow PermissionCheck
@@ -216,6 +236,10 @@ type AnalyzeRequest struct {
 	// Finish 交报告的工具（只给这次分析用，不进注册表）：模型调用它且参数通过校验即收尾，结果由它的处理函数收下。
 	// 为 nil 时按「某轮不调工具」收尾，最终文字在 Response
 	Finish *toolkit.Tool
+	// ReportParts 交报告之前可以先交的部分（如代码两栏；只给这次分析用，不进注册表，不开 strict）：
+	// 与 Finish 一样不经底座、按 Allow 直接调，收下的由各自的处理函数留到交报告时并进报告。
+	// 不算取证：收下了不挡同一轮后面的交报告；被退回时挡下（模型还没看到退回的原因）。只能交报告的几轮里不执行
+	ReportParts []*toolkit.Tool
 
 	// OnStep 每轮工具执行完调用一次（在分析的 goroutine 里，按轮次先后）；进行中显示已完成的步骤用。nil = 不通知
 	OnStep func(AnalyzeStep)
@@ -223,15 +247,18 @@ type AnalyzeRequest struct {
 
 // AnalyzeResult 分析结果
 type AnalyzeResult struct {
-	Response     string        // LLM 最终文本输出
-	Finished     bool          // 通过交报告的工具收尾（报告在 Finish 的处理函数里）
-	ToolCalls    int           // 总 Tool 调用次数
-	InputTokens  int           // 总输入 Token
-	OutputTokens int           // 总输出 Token
-	ProviderName string        // Provider 名称
-	Model        string        // 模型名称
-	Steps        []AnalyzeStep // 调查步骤记录
-	Duration     time.Duration // 分析总耗时（含各轮 LLM 调用与工具执行）
+	End       AnalyzeEnd // 为什么停；成败按 EndError 判
+	Response  string     // LLM 最终文本输出
+	Finished  bool       // 通过交报告的工具收尾（报告在 Finish 的处理函数里）
+	ToolCalls int        // 真正执行了几次工具调用
+	// RequestedCalls 模型一共提了几次（含超过每轮上限、收尾轮里、交报告成功之后没执行的）
+	RequestedCalls int
+	InputTokens    int           // 总输入 Token
+	OutputTokens   int           // 总输出 Token
+	ProviderName   string        // Provider 名称
+	Model          string        // 模型名称
+	Steps          []AnalyzeStep // 调查步骤记录
+	Duration       time.Duration // 分析总耗时（含各轮 LLM 调用与工具执行）
 	// ReportRejections 交报告的工具因参数不合格被退回了几次；LastReportIssues 最后一次退回的各处
 	ReportRejections int
 	LastReportIssues []toolkit.ParamIssue

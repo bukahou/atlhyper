@@ -19,6 +19,9 @@ type Command struct {
 	Source    string         `json:"source,omitempty"`
 	CreatedBy string         `json:"createdBy,omitempty"`
 	CreatedAt time.Time      `json:"createdAt"`
+	// Expect 写指令期望改的是哪一个对象（见 expect.go）；不带 = 不核对。放在顶层而不放进 Params：
+	// 写指令的 Params 在执行方严格解析，多出的键会让旧版 Agent 整条拒绝；顶层多出的字段旧版 Agent 忽略
+	Expect *TargetExpect `json:"expect,omitempty"`
 }
 
 // Result 指令执行结果（Agent 上报）
@@ -57,6 +60,8 @@ const (
 	StatusSuccess = "success"
 	StatusFailed  = "failed"
 	StatusTimeout = "timeout"
+	// StatusUnknown 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来——可能已经执行
+	StatusUnknown = "unknown"
 )
 
 // 指令动作常量
@@ -83,6 +88,9 @@ const (
 
 	// ActionCaptureProfile 连目标 Pod 名为 pprof 的端口抓一次剖析，原样交回（只读）
 	ActionCaptureProfile = "capture_profile"
+
+	// ActionCheckConformance 接入体检现查一个服务（链路里的服务名），交回它的结果（只读）
+	ActionCheckConformance = "check_conformance"
 )
 
 // writeActions 会改动集群的动作；其余动作只读

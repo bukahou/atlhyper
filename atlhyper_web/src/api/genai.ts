@@ -26,11 +26,14 @@ export interface GenAIFilter {
   namespace: string;
   service: string;
   model: string;
+  /** 与 service 一起用：只看这个环境（空串 = 未标环境）；不给 = 全部环境 */
+  env?: string;
 }
 
 const filterParams = (f: GenAIFilter) => ({
   ...(f.namespace ? { namespace: f.namespace } : {}),
   ...(f.service ? { service: f.service } : {}),
+  ...(f.service && f.env !== undefined ? { env: f.env } : {}),
   ...(f.model ? { model: f.model } : {}),
 });
 
@@ -43,13 +46,14 @@ export async function getGenAIUses(clusterId: string, window: GenAIWindow, filte
 export interface GenAICallsParams extends GenAIWindow {
   namespace?: string;
   service?: string;
+  env?: string;
   model?: string;
   use?: string;
   limit?: number;
 }
 
 /** 汇总的筛选换成「最近的调用」的参数（两边同一套条件） */
-export function callsParamsOf(filter: GenAIFilter): Pick<GenAICallsParams, "namespace" | "service" | "model"> {
+export function callsParamsOf(filter: GenAIFilter): Pick<GenAICallsParams, "namespace" | "service" | "env" | "model"> {
   return filterParams(filter);
 }
 

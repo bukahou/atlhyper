@@ -6,27 +6,79 @@
 
 ---
 
-AtlHyper 是面向 AI 时代的次世代 SRE 平台，采用 Master-Agent 架构管理多集群 Kubernetes 环境。提供四信号域全栈可观测（Metrics / APM / Logs / SLO）、算法驱动的 AIOps 引擎和 AI 辅助运维，目标是构建「系统运行认知模型」，让系统理解自己。
+AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集群，把指标、链路、日志、SLO、变更和 Kubernetes 的状态整理成带故障链的事件；可以让 AI 模型去调查，并提出由人批准的改动。
+
+它要解决的是一个常见的问题：这些信号通常分散在不同的工具里，出故障时要靠值班的人自己把它们串起来。AtlHyper 把所有信号对到同一组对象上（入口、服务、Pod、节点），维护它们之间的依赖图，算出哪个问题先出现、又影响到了哪些地方。
+
+整体是 Master–Agent 结构：一个 Master 负责状态、API 和网页界面；每个集群一个 Agent，负责采集数据和执行指令。
 
 ---
 
 ## 功能特性
 
-- **多集群管理** — 单一控制台管理多个 Kubernetes 集群，Agent 自动注册
-- **实时监控** — Pod、Node、Deployment 等 21 种 K8s 资源实时状态与指标可视化
-- **四信号域可观测** — 基于 ClickHouse + OTel Collector 的 Metrics / APM / Logs / SLO 全栈可观测
-- **分布式追踪 (APM)** — Trace 瀑布图、Span 详情、服务拓扑、延迟分布、数据库调用分析
-- **日志查询** — 多维度过滤（服务/级别/来源类）、柱状图时间线、结构化日志详情、Trace 关联
-- **SLO 监控** — Ingress（Traefik）+ 服务网格（Linkerd）双层 SLO 追踪，延迟分布、错误预算、状态码分布
-- **AIOps 引擎** — 依赖图构建、EMA 动态基线、三阶段风险评分、状态机、事件生命周期管理
-- **因果拓扑图** — 四层有向无环图（Ingress→Service→Pod→Node），风险传播可视化
-- **AI 助手** — 多模型驱动的自然语言运维（Chat + Tool Use），支持 Gemini / OpenAI / Claude / Ollama / AWS Bedrock（本地），事件摘要与根因分析
-- **AI 多角色路由** — 三种 AI 角色（background / chat / analysis），按角色独立路由 Provider，每角色每日 Token/调用预算控制
-- **AI 事件分析** — 事件创建时自动后台分析，深度调查支持多轮 Tool Calling（最多 8 轮），结构化报告含置信度评分
-- **告警通知** — 支持邮件 (SMTP) 和 Slack (Webhook) 通知
-- **远程运维** — 远程执行 kubectl 命令、重启 Pod、调整副本数、隔离节点
-- **审计日志** — 完整的操作历史记录与用户追踪
-- **多语言支持** — 中文、日语
+### 事件
+
+- **总览简报** — 首页顶部按规则生成的一段概括（状态、一句标题、几句正文、建议的问题），附请求量、错误率、P95 延迟和风险分。
+- **事件与故障链** — 事件由 AIOps 引擎、系统自带的检测或你自己定义的告警条件开立。每起事件都有一条故障链：受影响的成员排在同一条时间轴上，标出各自从什么时候开始、比源头晚多久，每一环都附有证据。
+- **归并** — 同一次故障引起的事件会关联起来：下游的事件沿依赖图挂到源头事件下；同时开始的事件（同一项检测、某台节点倒下、同一个工作负载的几个副本）归成一组，只调查一次、只通知一次。恢复后不久又出的问题仍算同一起事件。
+- **认领与转交** — 接手一起事件、附上留言转交给别人，或者放手。每一步都记进事件的时间线。
+- **复盘** — 事件恢复后写复盘：发现、通知、接手、恢复四个时间，以及影响、根因和后续要做的事。初稿可以由 AI 模型起草，再由人修改并确认，也可以标为「不需要」。
+
+### AI 调查与改动
+
+- **调查** — AI 模型通过只读工具（集群状态、指标、链路、日志、变更，接上 GitHub 后还有代码）查看事件，给出根因、证实了什么、排除了什么、还不确定什么，以及调查的步骤。
+- **提问** — 用对话的方式询问集群的情况，使用同一套工具，回答以流式返回。
+- **改动方案** — 调查提出具体的改动（重启、扩缩容、回到上一次的镜像、更换镜像、调整资源、抓取剖析）时，AtlHyper 可以把它做成方案。由人批准后，AtlHyper 下发指令、观察一段时间的结果；没有起效且可以改回时就改回去。副本数由 HPA 管理的对象、归自动同步的 Argo CD 应用管理的对象不会被直接修改。
+- **自动化档位** — 由管理员决定 AtlHyper 能做到哪一步，见 [自动化与 AI](#自动化与-ai)。
+
+### 信号
+
+- **服务与依赖图** — 按影响排序的服务列表；四层的依赖图（入口、网关与前端、业务、数据）；服务详情包括接口、运行时指标（线程或协程、内存、GC 停顿、连接池）、K8s 事件、配置，以及带前后对比的发布标记。
+- **链路** — 按服务和耗时筛选链路，瀑布图、每一段的属性，以及同一个请求的日志。
+- **日志** — 搜索与筛选、按级别统计的条数曲线、与链路关联的结构化日志。
+- **错误** — 按服务、错误类型和出错的操作把同一种错误合成一条，标明新出现、又出现、变多还是持续，并给出出错的位置、出错请求的共同点、样例和最近的代码改动。
+- **变更** — 一条时间线汇总发布、扩缩容、配置改动、Job、节点封锁与重启、Pod 镜像就地改动、AtlHyper 下发的指令和方案，以及设置的改动。能判断出来时标明是谁做的（AtlHyper、Argo CD、HPA、滚动重启、kubectl、定时任务）。
+- **SLO 与外部探测** — 按对外域名设定 SLO 目标，查看错误预算和延迟分布，数据来自入口的指标。Agent 还会探测每个对外域名，记录能否打开、证书何时到期。
+- **基础设施与容量** — 节点的硬件指标与健康状况、21 类 Kubernetes 资源；预测存储卷、节点内存和集群可调度内存什么时候用完；列出申请量与实际用量相差较大的工作负载（调整可以做成方案）。
+- **AI 应用** — 集群里调用大模型的服务（包括 AtlHyper 自己），数据来自遵循 OpenTelemetry GenAI 约定的链路：调用次数、token 用量、错误；服务记录了的话，还能看到提示词和回答。
+- **按需剖析** — 对容器上有名为 `pprof` 端口的 Pod 抓取 CPU、堆内存或协程剖析。
+- **采集状态** — 顶栏显示各类信号（指标、链路、日志、SLO、Kubernetes）的数据有多新，以及采集器是否在线。
+
+### 运维与管理
+
+- **多集群** — 登记集群，为每个 Agent 签发令牌。
+- **集群操作** — 重启 Pod 和工作负载、扩缩容、更换镜像、封锁与解封节点。下发之前，弹窗会列出相关的事实与提醒。
+- **通知** — 邮件（SMTP）和 Slack（Webhook）。支持路由规则、静默、抑制、分组、重复提醒、重试和送达记录。系统自带的检测可以逐项关闭。
+- **权限与登录** — 四个权限等级；本地账号，也可以通过 OpenID Connect 提供方登录；服务账号的令牌用于 MCP 入口。
+- **审计日志** — 谁在什么时候做了什么，结果如何。
+- **MCP 服务端** — 一个可选的入口，让外部的 AI 客户端使用 AtlHyper 的只读工具。
+- **GitHub** — 接上 GitHub App 后，AI 可以读代码和提交记录，发布也能显示带进来了哪些提交。
+- **多语言** — 网页界面支持中文和日文。
+
+---
+
+## 自动化与 AI
+
+所有 AI 功能都需要模型。在管理员到 **设置 → AI** 添加模型提供方并分配给用途之前，这些功能都不会运行。支持的提供方：OpenAI（及兼容的 API）、Anthropic、Google Gemini、Ollama、AWS Bedrock。模型可以自由配置，AtlHyper 不依赖某一个特定的模型。
+
+| 用途 | 用在哪里 |
+|------|----------|
+| background | 事件的简短摘要 |
+| chat | 提问页 |
+| analysis | 事件调查与复盘初稿 |
+
+每种用途可以分别指定提供方、每日与每月的 token 和调用次数上限，以及备用的提供方。
+
+AtlHyper 能做到哪一步，由下面四个档位之一决定：
+
+| 档位 | 会发生什么 | 默认 |
+|------|------------|------|
+| 0 只看 | 不自动调查，调查由人手动发起 | |
+| 1 调查 | 达到所选严重度的事件会自动调查；不生成方案 | 是（给 `analysis` 分配了模型之后） |
+| 2 批准后动手 | 调查提出的改动做成方案，等人批准 | 关闭；由管理员打开 |
+| 3 自己动手 | 符合白名单的方案不等批准直接执行；其余和 2 档一样等批准 | 关闭；由管理员打开 |
+
+3 档的白名单只能放重启、扩缩容、回到上一次的镜像和抓取剖析，并且每一条都限定对象类型和命名空间。更换镜像和调整资源始终需要人批准。
 
 ---
 
@@ -34,161 +86,168 @@ AtlHyper 是面向 AI 时代的次世代 SRE 平台，采用 Master-Agent 架构
 
 | 组件 | 技术 | 说明 |
 |------|------|------|
-| **Master** | Go 1.24 + net/http + SQLite | 中央控制、数据聚合、API 服务、AIOps 引擎 |
-| **Agent** | Go 1.24 + client-go + ClickHouse | 集群数据采集、OTel 数据查询、命令执行 |
-| **Web** | Next.js 16 + React 19 + Tailwind CSS 4 + ECharts + G6 | 可视化管理界面 |
-| **可观测** | ClickHouse + OTel Collector + Linkerd | 时序存储、遥测采集、服务网格 |
-| **AI** | Gemini / OpenAI / Claude / Ollama / AWS Bedrock (Chat + Tool Use) | AI 对话运维、多角色路由、事件分析 |
+| **Master** | Go 1.26 + net/http + SQLite | API、状态、AIOps 引擎、AI、方案、通知、MCP 入口 |
+| **Agent** | Go 1.26 + client-go + ClickHouse 客户端 | 集群快照、ClickHouse 查询、外部探测、指令执行 |
+| **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | 网页界面；图表与依赖图用 SVG 绘制 |
+| **遥测** | OpenTelemetry Collector + ClickHouse | 存放链路、日志和指标，由 Agent 查询 |
+| **AI** | OpenAI（及兼容）/ Anthropic / Gemini / Ollama / AWS Bedrock | 调查、对话、摘要和复盘初稿 |
 
 ---
 
 ## 系统架构
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                              AtlHyper 平台                                        │
-├──────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                  │
-│  ┌──────────┐    ┌──────────────────────────────────────────────────────────┐    │
-│  │  Web UI  │───▶│                        Master                           │    │
-│  │(Next.js) │◀───│                                                          │    │
-│  └──────────┘    │  ┌─────────┐ ┌────────┐ ┌─────────┐ ┌────────────────┐  │    │
-│                  │  │ Gateway │ │DataHub │ │ Service │ │   Database     │  │    │
-│                  │  │  (API)  │ │ (内存) │ │(业务层) │ │   (SQLite)     │  │    │
-│                  │  └─────────┘ └────────┘ └─────────┘ └────────────────┘  │    │
-│                  │  ┌──────────────────┐   ┌──────────────────────────┐     │    │
-│                  │  │  AIOps Engine    │   │  AI (Multi-LLM+角色路由) │     │    │
-│                  │  │ 依赖图│基线│风险  │   │ Gemini│OpenAI│Claude   │     │    │
-│                  │  │ 状态机│事件存储   │   │ Ollama│角色预算       │     │    │
-│                  │  │       │          │   └──────────────────────────┘     │    │
-│                  │  └──────────────────┘                                    │    │
-│                  └──────────────────────────────────────────────────────────┘    │
-│                                          │                                       │
-│         ┌────────────────────────────────┼────────────────────────────────┐      │
-│         │                                │                                │      │
-│         ▼                                ▼                                ▼      │
-│  ┌──────────────────┐         ┌──────────────────┐         ┌──────────────────┐  │
-│  │  Agent (集群 A)  │         │  Agent (集群 B)  │         │  Agent (集群 N)  │  │
-│  │                  │         │                  │         │                  │  │
-│  │ SDK (K8s+CH)     │         │ SDK (K8s+CH)     │         │ SDK (K8s+CH)     │  │
-│  │ Repository       │         │ Repository       │         │ Repository       │  │
-│  │ Concentrator     │         │ Concentrator     │         │ Concentrator     │  │
-│  │ Service          │         │ Service          │         │ Service          │  │
-│  │ Scheduler        │         │ Scheduler        │         │ Scheduler        │  │
-│  └────────┬─────────┘         └────────┬─────────┘         └────────┬─────────┘  │
-│           │                            │                            │            │
-│           ▼                            ▼                            ▼            │
-│  ┌──────────────────┐         ┌──────────────────┐         ┌──────────────────┐  │
-│  │  Kubernetes 集群  │         │  Kubernetes 集群  │         │  Kubernetes 集群  │  │
-│  │                  │         │                  │         │                  │  │
-│  │ ┌──────────────┐ │         │ ┌──────────────┐ │         │ ┌──────────────┐ │  │
-│  │ │OTel Collector│ │         │ │OTel Collector│ │         │ │OTel Collector│ │  │
-│  │ │node_exporter │ │         │ │node_exporter │ │         │ │node_exporter │ │  │
-│  │ │   Linkerd    │ │         │ │   Linkerd    │ │         │ │   Linkerd    │ │  │
-│  │ │  ClickHouse  │ │         │ │  ClickHouse  │ │         │ │  ClickHouse  │ │  │
-│  │ └──────────────┘ │         │ └──────────────┘ │         │ └──────────────┘ │  │
-│  └──────────────────┘         └──────────────────┘         └──────────────────┘  │
-└──────────────────────────────────────────────────────────────────────────────────┘
+  Browser ──▶ Web (Next.js) ── /api/v2 ──┐        External AI clients ── MCP ──┐
+                                         ▼                                      ▼
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│ Master                                                                              │
+│                                                                                     │
+│   Gateway (HTTP API, sign-in, permissions)        MCP endpoint (read-only tools)    │
+│        │                                                                            │
+│   Service (queries and operations)                                                  │
+│        │                                                                            │
+│   DataHub (latest snapshots, in memory) · SQLite · Command queue                    │
+│                                                                                     │
+│   AIOps engine · AI (models, tools) · Plans · Notifications · Errors · Changes      │
+│   SLO · Capacity · Probes · Postmortems · Profiles · ...                            │
+│                                                                                     │
+│   AgentSDK (snapshots, commands, heartbeats)                                        │
+└────────────────────────────────────────▲────────────────────────────────────────────┘
+                                         │  HTTP, one token per cluster
+              ┌──────────────────────────┼──────────────────────────┐
+              │                          │                          │
+     ┌────────┴────────┐        ┌────────┴────────┐        ┌────────┴────────┐
+     │ Agent (cluster A)│       │ Agent (cluster B)│       │ Agent (cluster N)│
+     │ Kubernetes API   │       │       ...        │       │       ...        │
+     │ ClickHouse query │       │                  │       │                  │
+     │ External probes  │       │                  │       │                  │
+     │ Commands         │       │                  │       │                  │
+     └────────┬─────────┘       └──────────────────┘       └──────────────────┘
+              │
+     ┌────────┴──────────────────────────────────────────────┐
+     │ Cluster: OpenTelemetry Collector ──▶ ClickHouse         │
+     │ (traces, logs, node and kubelet metrics, ingress        │
+     │  metrics, probe results)                                │
+     └─────────────────────────────────────────────────────────┘
 ```
 
 ---
 
 ## 界面截图
 
-### 集群总览
-集群健康状态、工作负载概要、SLO 概要、节点资源使用量、最近告警。
+### 总览
+顶部的简报，请求量、错误率、P95 延迟和风险分，以及需要关注的服务、入口、节点、日志、事件和变更。
 
-![集群总览](../img/overview.png)
+![总览](../img/01-overview.png)
 
-### Pod 管理
-跨命名空间 Pod 列表，支持筛选过滤，右侧抽屉展示 Pod 详情（基本信息、容器、卷挂载、网络、调度）。
+### 事件
+进行中和已恢复的事件、最近 7 天每天的事件数，以及反复出问题的对象。
 
-![Pod 管理](../img/cluster-pod.png)
+![事件](../img/02-incidents.png)
 
-### Node 管理
-节点列表与详情抽屉，展示系统信息、角色、Pod CIDR、容器运行时版本。支持节点隔离/解除隔离操作。
+### 事件详情
+影响范围、同一条时间轴上的故障链（源头、它的依赖、归到它下面的事件），以及每一段的证据。
 
-![Node 管理](../img/cluster-node.png)
+![事件详情](../img/03-incident-detail.png)
 
-### 节点指标
-全集群节点级硬件指标：CPU、内存、磁盘、温度，支持多时间范围（1h/6h/1d/7d）和多粒度（1m/5m/15m）。
+### 变更
+发布、扩缩容、配置改动、Job 和节点的事件汇总在一条时间线上，并标明是谁做的。
 
-![节点指标](../img/observe-metrics.png)
+![变更](../img/04-changes.png)
 
-### APM 链路追踪
-分布式追踪分析：延迟分布直方图、Trace 瀑布图、Span 详情（含数据库属性和 K8s 上下文），支持 Trace ↔ Log 关联。
+### 服务
+按影响排序的服务，附请求量、错误率和延迟。
 
-![APM 链路追踪](../img/observe-apm.png)
+![服务](../img/05-services.png)
 
-### 日志查询
-多维度日志过滤（服务/级别/来源类），时间线柱状图，结构化日志详情（含 Trace ID、K8s 资源信息），支持全文搜索。
+### 依赖图
+四层（入口、网关与前端、业务、数据）；右侧显示选中服务的详情。
 
-![日志查询](../img/observe-logs.png)
+![依赖图](../img/06-service-map.png)
 
-### SLO 监控
-域级 SLO 总览（可用性、P95 延迟、错误率、错误预算），延迟分布直方图、请求方法分布、状态码分布。
+### 服务详情
+一个服务的状态、接口、运行时指标、K8s 事件和发布标记。
 
-![SLO 监控](../img/observe-slo.png)
+![服务详情](../img/06-service-detail.png)
 
-### AIOps 风险仪表盘
-集群风险评分（0-100）、高风险实体列表，展示局部风险/最终风险/风险等级和首次异常时间。
+### 错误
+按服务、类型和操作合并的错误，标明新出现、又出现、变多还是持续。
 
-![AIOps 风险](../img/aiops-risk.png)
+![错误](../img/07-errors.png)
 
-### AIOps 因果拓扑
-四层依赖图（Node→Pod→Service→Ingress），风险传播可视化。节点详情面板展示基线指标和因果链路。
+### AI 应用
+调用大模型的服务：按用途统计的调用次数、token 用量和错误。
 
-![AIOps 拓扑](../img/aiops-topology.png)
+![AI 应用](../img/08-ai-apps.png)
 
-### AI 助手
-多模型驱动的自然语言运维对话（支持 Gemini / OpenAI / Claude / Ollama / AWS Bedrock），Tool Use（事件查询、分析）。三种 AI 角色（background / chat / analysis）按角色独立路由 Provider 并控制预算。自动输出结构化事件摘要和根因分析。
+### 基础设施
+节点的 CPU、内存、磁盘、Pod 以及硬件健康状况。
 
-![AI 助手](../img/aiops-chat.png)
+![基础设施](../img/09-infra.png)
+
+### 容量
+存储卷和内存什么时候用完，以及申请量与实际用量相差较大的工作负载。
+
+![容量](../img/09-infra-capacity.png)
+
+### 日志
+按级别和服务统计的条数曲线。日志正文要「查看者」权限才显示，访客只看得到条数。
+
+![日志](../img/10-logs.png)
+
+### 链路
+一个服务的请求数、错误率、P95 和最慢的一段。链路列表与详情要「查看者」权限才显示。
+
+![链路](../img/11-traces.png)
 
 ---
 
 ## 数据流
 
-### Agent → Master（快照上报 + 命令执行）
+### Agent ↔ Master
 
 ```
-[快照流]
-K8s SDK ──▶ Repository ──▶ SnapshotService ──▶ Scheduler ──▶ Master
-• K8s 资源: Pod、Node、Deployment、Service、Ingress 等 21 种资源
-• OTel 数据: ClickHouse 查询 Metrics / APM / Logs / SLO 四信号域
-• 时序聚合: Concentrator 环形缓冲（1 小时 × 1 分钟粒度）
+[快照]   Agent ──▶ Master
+         Kubernetes 资源与事件，加上从 ClickHouse 查出的按时间窗聚合的数据
+         （服务、服务之间的调用、入口 SLO、节点指标、日志）
 
-[命令流]
-Master ──▶ Agent Poll ──▶ CommandService ──▶ K8s SDK ──▶ 结果 → Master
+[指令]   Master 队列 ◀── Agent 轮询 ──▶ 执行 ──▶ 结果 ──▶ Master
+         写：重启、扩缩容、更换镜像、调整资源、封锁 / 解封节点
+         读：链路、日志、指标和探测结果的查询；Pod 日志；ConfigMap 与 Secret 的值；抓取剖析
 
-[心跳流]
-Agent ──▶ 定时心跳 ──▶ Master（连接状态维护）
+[心跳]   Agent ──▶ Master（连接状态）
 ```
 
-### 可观测管道（OTel → ClickHouse → Agent）
+只存在于 ClickHouse 里的数据（单条链路、日志正文、较长的时间范围）按需经指令通道取回，Master 自己从不连接 ClickHouse。
+
+### 遥测管道
 
 ```
-[节点指标]  node_exporter ──▶ OTel Collector ──▶ ClickHouse
-[Ingress]   Traefik ──▶ OTel Collector ──▶ ClickHouse
-[Mesh]      Linkerd Proxy ──▶ OTel Collector ──▶ ClickHouse
-[Traces]    应用 SDK ──▶ OTel Collector ──▶ ClickHouse
-[Logs]      应用日志 ──▶ Filebeat ──▶ OTel Collector ──▶ ClickHouse
+[链路、日志]   应用 ─────────────────▶ OTel Collector ──▶ ClickHouse
+[节点指标]     node_exporter ────────▶ OTel Collector ──▶ ClickHouse
+[Pod 指标]     kubelet stats ────────▶ OTel Collector ──▶ ClickHouse
+[入口指标]     Ingress 或网关 ───────▶ OTel Collector ──▶ ClickHouse
+[探测结果]     Agent（OTLP）─────────▶ OTel Collector ──▶ ClickHouse
 
-                    ClickHouse ◀── Agent 定时查询
+               ClickHouse ◀── Agent 查询
 ```
+
+Agent 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指标按中立的名字查询（`ingress_request_total`、`ingress_request_duration_bucket`），集群里用的是哪种 Ingress 或网关，都由 Collector 映射成这两个名字。服务之间的调用来自链路，因此不需要服务网格。
 
 ---
 
 ## 部署
 
-### 环境要求
+### 前置条件
 
-- Go 1.24+
-- Node.js 20+
-- Kubernetes 集群（用于 Agent 部署）
-- ClickHouse（可观测数据存储）
+- Go 1.26（见 `go.mod`）
+- Node.js 20
+- 运行 Agent 的 Kubernetes 集群
+- 可选：写入 ClickHouse 的 OpenTelemetry Collector。没有它时 Agent 以纯 Kubernetes 模式运行（资源、事件、变更和操作可用；链路、日志、指标和 SLO 为空）。
 
-### 快速开始（开发环境）
+### 快速开始（开发）
+
+以下命令都在仓库根目录执行。
 
 **1. 启动 Master**
 ```bash
@@ -197,72 +256,111 @@ export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
 export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
-cd cmd/atlhyper_master_v2
-go run main.go
-# Gateway: :8080, AgentSDK: :8081
+go run ./cmd/atlhyper_master_v2
+# Web/API: :8080, Agent 入口: :8081
+# SQLite 文件: data/master.db
 ```
 
-**2. 启动 Web**
+**2. 启动网页界面**
 ```bash
 cd atlhyper_web
-npm install && npm run dev
-# 访问: http://localhost:3000
+npm ci --legacy-peer-deps
+API_URL=http://localhost:8080 npm run dev
+# 打开 http://localhost:3000
 ```
 
-**3. 登记集群并启动 Agent（在 K8s 集群中）**
+**3. 登记集群并启动 Agent**
 
-用管理员登录，打开「管理 → 集群」，登记集群 ID 后签发令牌（只显示一次）。没有令牌时 Agent 不会启动。
+以管理员登录，打开 **设置 → 集群**，登记集群 ID 并签发令牌（令牌只显示一次）。没有令牌时 Agent 不会启动。
 ```bash
-export AGENT_MASTER_URL=http://<MASTER_IP>:8081
-export AGENT_CLUSTER_ID=my-cluster          # 必须与登记的集群 ID 逐字一致
-export AGENT_MASTER_TOKEN=<签发的令牌>
+export AGENT_MASTER_URL=http://localhost:8081
+export AGENT_MASTER_TOKEN=<issued-token>
+export AGENT_CLUSTER_ID=my-cluster          # 必须与登记的集群 ID 一致
+export AGENT_KUBECONFIG=$HOME/.kube/config  # 在集群内运行时省略
+# 可选: export AGENT_CLICKHOUSE_ENDPOINT=clickhouse://localhost:9000
 
-cd cmd/atlhyper_agent_v2
-go run main.go
+go run ./cmd/atlhyper_agent_v2
 ```
+
+### 容器镜像
+
+Dockerfile 在 `deploy/docker/`，在仓库根目录构建：
+
+```bash
+docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   # Master
+docker build -f deploy/docker/Dockerfile.agent      -t atlhyper-agent .
+docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
+```
+
+Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一个副本。在 Master 镜像里库默认是 `/app/data/master.db`：给 `/app/data` 挂持久卷，否则换容器后数据不会留下（启动日志会写明）。
 
 ### 配置参考
 
-#### Master 环境变量
+下表没有列出的默认值（各种上限、保留期、超时）见 `atlhyper_master_v2/config/types.go` 和 `atlhyper_agent_v2/config/types.go`。
+
+#### Master
 
 | 变量 | 必填 | 默认值 | 说明 |
 |------|------|--------|------|
-| `MASTER_ADMIN_USERNAME` | 是 | - | 管理员用户名 |
+| `MASTER_ADMIN_USERNAME` | 是 | - | 管理员用户名，首次启动时创建。3–32 个小写字母、数字和 `. _ -`，以字母或数字开头；不合时首次启动失败 |
 | `MASTER_ADMIN_PASSWORD` | 是 | - | 管理员密码 |
-| `MASTER_JWT_SECRET` | 是 | - | JWT 签名密钥，至少 32 字节 |
-| `MASTER_ENCRYPTION_KEY` | 是 | - | 已存凭据（模型服务 API Key、通知设置）的加密密钥，至少 32 字节 |
-| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | 否 | - | 轮换 `MASTER_ENCRYPTION_KEY` 时只用于解密的旧密钥（逗号分隔）；启动时自动改用当前密钥重新加密 |
-| `MASTER_SESSION_ACCESS_TTL` | 否 | `15m` | 网页访问令牌的有效期；页面在后台用刷新令牌（`HttpOnly` Cookie）续期，一直在用就不会被踢（1 分钟到 1 小时） |
-| `MASTER_SESSION_IDLE_TIMEOUT` | 否 | `168h` | 登录闲置这么久就过期（不短于 10 分钟，不超过 `MASTER_SESSION_MAX_LIFETIME`） |
-| `MASTER_SESSION_MAX_LIFETIME` | 否 | `720h` | 不管多活跃，登录满这么久都要重新登录（不超过 1 年）。退出登录、停用账号时登录立即失效 |
+| `MASTER_JWT_SECRET` | 是 | - | 网页会话的签名密钥，至少 32 字节 |
+| `MASTER_ENCRYPTION_KEY` | 是 | - | 加密库中凭据（模型 API Key、通知设置）的密钥，至少 32 字节。库里存着用它加密的校验值：密钥与库对不上时启动失败。备份库时把密钥另外保存好 |
+| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | 否 | - | 逗号分隔的旧密钥，只在轮换 `MASTER_ENCRYPTION_KEY` 时用于解密；启动时用当前密钥重新加密 |
+| `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE` | 否 | - | 只在加密密钥丢了时用，平时不设。见[加密密钥丢了](#加密密钥丢了) |
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
-| `MASTER_AGENTSDK_PORT` | 否 | `8081` | Agent 数据端口 |
-| `MASTER_MCP_PORT` | 否 | `0` | MCP 入口端口，供外部 AI 客户端调用只读工具（`/mcp`，Streamable HTTP）；`0` 为不启用。每个请求都要带服务账号的访问令牌（管理 → 服务账号 签发），或在配了 `MASTER_MCP_OAUTH_*` 时带那个授权服务器签的访问令牌 |
-| `MASTER_MCP_RATE_LIMIT_PER_MINUTE` | 否 | `120` | 每枚服务账号令牌 / 每个成员每分钟的 MCP 请求数 |
-| `MASTER_MCP_MAX_RESULT_CHARS` | 否 | `20000` | 单次 MCP 工具结果的字符上限，超出截断并标记 |
-| `MASTER_MCP_OAUTH_ISSUER` | 否 | - | MCP 入口认的 OAuth 授权服务器的签发方（RFC 9068 的 JWT 访问令牌，`RS256`，范围 `read`）。三项 `MASTER_MCP_OAUTH_*` 要么都配、要么都不配；配了之后，Claude Code 等 MCP 客户端可以登录并同意后直接连接，不用服务账号令牌。令牌的 `iss` 须与此值逐字相同。令牌的 `iss` + `sub` 须对得上网页登录建的外部身份（`MASTER_OIDC_ISSUER`，同一个值），所以要先用同一身份登录一次网页；工具按这个成员当前的等级给，成员不存在或已停用时拒绝 |
-| `MASTER_MCP_OAUTH_JWKS_URL` | 否 | - | 该签发方的公钥集（JWKS）地址（`https`）；公钥最多缓存 1 小时 |
-| `MASTER_MCP_OAUTH_RESOURCE` | 否 | - | 本 MCP 入口的资源地址，即客户端连接的地址本身（如 `https://mcp.example.com/mcp`，不带结尾斜杠）。令牌的 `aud` 须是它。资源元数据（RFC 9728）在 `/.well-known/oauth-protected-resource/<路径>` 与 `/.well-known/oauth-protected-resource` 提供 |
-| `MASTER_PUBLIC_URL` | 否 | - | 用户从浏览器访问本系统的地址（如 `https://atlhyper.example.com`）。用于在通知里带上事件页面的链接；不配则通知不带链接 |
-| `MASTER_TIMEZONE` | 否 | `UTC` | 通知消息里时间的显示时区（IANA 名，如 `Asia/Tokyo`）。存储与接口一律 UTC；不合法时按 UTC 显示 |
-| `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Agent 令牌认证模式：`off` / `warn`（没带有效令牌的请求照常接收并记告警）/ `enforce`（拒绝）。其他取值启动失败 |
-| `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | 否 | `256` | 单份快照的大小上限（MB，压缩前后都适用） |
-| `MASTER_LOG_LEVEL` | 否 | `info` | 日志级别 |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | AtlHyper 自己的链路与运行时指标发往的 OTLP 地址（OpenTelemetry 的标准变量）。不配时「AI 应用」与服务的「运行时」里不会有 AtlHyper 自己 |
-| `MASTER_PPROF_PORT` | 否 | `0` | 只开 `/debug/pprof/` 的端口，供 Agent 按需抓 Master 自己的剖析；`0` 不开 |
-| `MASTER_AI_GITHUB_PRIVATE_REPOS` | 否 | - | AI 的 GitHub 工具可读的私有仓库（`owner/repo`，逗号分隔）；空 = 只读公开仓库。不要放存有凭据的仓库 |
+| `MASTER_AGENTSDK_PORT` | 否 | `8081` | Agent 入口端口 |
+| `MASTER_DB_PATH` | 否 | `data/master.db` | SQLite 文件，相对工作目录（镜像里是 `/app/data/master.db`）；复发日志库 `incident-journal.db` 在同一目录 |
+| `MASTER_PUBLIC_URL` | 否 | - | 用户访问 AtlHyper 的地址（如 `https://atlhyper.example.com`），用于在通知里附上事件链接 |
+| `MASTER_TIMEZONE` | 否 | `UTC` | 通知里显示时间用的 IANA 时区；存储和接口一律用 UTC |
+| `MASTER_GATEWAY_CLIENT_IP_HEADER` | 否 | - | 最外层入口（如 CDN）写入真实客户端地址的头名。为空时取 TCP 对端地址。不要用 `X-Forwarded-For`，客户端可以伪造 |
+| `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_MAX_BODY_KB` | 否 | 见配置 | Web API 的请求限制 |
+| `MASTER_SESSION_ACCESS_TTL`、`MASTER_SESSION_IDLE_TIMEOUT`、`MASTER_SESSION_MAX_LIFETIME` | 否 | 见配置 | 网页会话的有效期。页面在后台用 `HttpOnly` Cookie 里的刷新令牌续期访问令牌。退出登录或停用账号会立即结束其会话 |
+| `MASTER_OIDC_ISSUER` | 否 | - | 启用通过 OpenID Connect 提供方登录。设置后 `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_REDIRECT_URL`（`https://<web-host>/api/v2/auth/oidc/callback`）和 `MASTER_OIDC_COOKIE_SECRET`（至少 32 字节）为必填。`MASTER_OIDC_DISPLAY_NAME` 设置登录按钮的文字 |
+| `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Agent 令牌校验：`off` / `warn` / `enforce`，其他值启动失败 |
+| `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | 否 | 见配置 | 单份快照的大小上限 |
+| `MASTER_MCP_PORT` | 否 | `0` | MCP 入口的端口（`/mcp`，Streamable HTTP，只读工具）；`0` 表示不启用。请求要带服务账号的令牌（**设置 → 成员与权限**），设置了 `MASTER_MCP_OAUTH_*` 时也可以带 OAuth 访问令牌 |
+| `MASTER_MCP_OAUTH_ISSUER`、`MASTER_MCP_OAUTH_JWKS_URL`、`MASTER_MCP_OAUTH_RESOURCE` | 否 | - | 接受 OAuth 授权服务器签发的 JWT 访问令牌（RFC 9068、`RS256`、scope `read`），让 MCP 客户端通过登录来连接。三项要么都设，要么都不设。resource 是客户端连接的确切地址（如 `https://mcp.example.com/mcp`）；受保护资源元数据（RFC 9728）在 `/.well-known/oauth-protected-resource` 下提供。令牌的签发方和主体必须对应一个通过 `MASTER_OIDC_ISSUER` 网页登录建立的账号；工具按该成员当前的等级开放 |
+| `MASTER_MCP_RATE_LIMIT_PER_MINUTE`、`MASTER_MCP_MAX_RESULT_CHARS` | 否 | 见配置 | MCP 入口的限制 |
+| `MASTER_AI_SEED_PROVIDER`、`MASTER_AI_SEED_NAME`、`MASTER_AI_SEED_MODEL`、`MASTER_AI_SEED_API_KEY`、`MASTER_AI_SEED_BASE_URL` | 否 | - | 首次启动且还没有提供方时创建一个（`gemini` / `openai` / `anthropic` / `ollama`）。用途仍要在 **设置 → AI** 里分配 |
+| `MASTER_AI_BEDROCK_REGION` | 否 | 见配置 | Bedrock 提供方使用的 AWS 区域 |
+| `MASTER_AI_GITHUB_PRIVATE_REPOS` | 否 | - | AI 的 GitHub 工具可以读取的私有仓库（`owner/repo`，逗号分隔）；为空时只读公开仓库。不要放存有凭据的仓库 |
+| `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | 否 | - | 用于 GitHub 连接的 GitHub App；回调地址是 `<网页地址>/auth/github/callback` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | AtlHyper 自身链路、运行时指标与日志的 OTLP 地址。不设时，AtlHyper 自己不会出现在 AI 应用和服务的运行时页签里 |
+| `MASTER_PPROF_PORT` | 否 | `0` | 只提供 `/debug/pprof/` 的端口，让 Agent 可以对 Master 做剖析；`0` 表示不开 |
+| `MASTER_LOG_LEVEL`、`MASTER_LOG_FORMAT` | 否 | `info`、`text` | 日志级别与格式（`text` / `json`） |
 
-#### Agent 环境变量
+#### Agent
 
 | 变量 | 必填 | 默认值 | 说明 |
 |------|------|--------|------|
-| `AGENT_MASTER_URL` | 是 | - | Master AgentSDK 地址 |
-| `AGENT_MASTER_TOKEN` | 是 | - | Master 签发的集群令牌（管理员在集群注册表里签发）。每个请求以 `Authorization: Bearer` 携带；没配时 Agent 启动失败。属于凭证 |
-| `AGENT_CLUSTER_ID` | 否 | 自动检测 | 集群唯一标识（默认使用 kube-system UID） |
-| `AGENT_CLICKHOUSE_DSN` | 否 | - | ClickHouse 连接地址（启用 OTel 查询） |
-| `AGENT_PROBE_INTERVAL` | 否 | `30s` | 外部探测多久看一次哪些域名到时间了（每个域名自己的间隔在 Master 里配，最短 30 秒） |
-| `AGENT_PROBE_TIMEOUT` | 否 | `10s` | 一次探测的上限 |
-| `AGENT_PROBE_CONFIG_INTERVAL` | 否 | `60s` | 多久从 Master 拉一次探测配置、重读一次路由 |
+| `AGENT_MASTER_URL` | 否 | `http://localhost:8081` | Master 的 Agent 入口 |
+| `AGENT_MASTER_TOKEN` | 是 | - | 在 **设置 → 集群** 签发的集群令牌，每个请求都以 `Authorization: Bearer` 发送。请当作凭据保管 |
+| `AGENT_CLUSTER_ID` | 否 | kube-system 的 UID | 集群 ID，必须与登记的一致 |
+| `AGENT_KUBECONFIG` | 否 | - | kubeconfig 路径；为空时取 `KUBECONFIG`，再为空则用集群内配置 |
+| `AGENT_CLICKHOUSE_ENDPOINT` | 否 | - | ClickHouse 地址（如 `clickhouse://localhost:9000`）；为空时是纯 Kubernetes 模式 |
+| `AGENT_CLICKHOUSE_DATABASE` | 否 | `atlhyper` | ClickHouse 数据库 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | Agent 发送外部探测结果的地址。不设时探测照常运行，但 SLO 没有外部视角的数据 |
+| `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | 否 | 见配置 | 外部探测的时间设置；每个域名自己的间隔在网页上设定 |
+| `AGENT_HEALTH_ADDR` | 否 | `:8082` | 健康检查地址 |
+| `AGENT_LOG_LEVEL`、`AGENT_LOG_FORMAT` | 否 | `info`、`text` | 日志级别与格式 |
+
+#### Web
+
+| 变量 | 必填 | 默认值 | 说明 |
+|------|------|--------|------|
+| `API_URL` | 否 | `http://localhost:8080` | Master 的 Web/API 地址，运行时读取；`/api/v2` 与 `/api/github` 下的请求会转发过去 |
+
+### 加密密钥丢了
+
+`MASTER_ENCRYPTION_KEY` 与库对不上时，主控拒绝启动，报错里写明原因。先确认密钥确实找不回了：轮换密钥时把原来的密钥放进 `MASTER_ENCRYPTION_PREVIOUS_KEYS`；还原备份时用备份那时的密钥。
+
+确实找不回时，同一条报错里给出这一次的指纹。设 `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE=<指纹>` 再启动，主控会：
+
+- 清空配置的密钥都解不开的凭据：模型 API Key、发件设置、通知接收人的配置（接收人的名字、类型与开关保留）。之后在设置里重新填写；
+- 用当前密钥重写校验值，并在启动日志里写明每个存储清空了几条（不写内容）。
+
+配置的密钥还解得开的凭据保留；别的数据（用户、事件、审计、其余设置）不动。指纹只对那一次有效：主控起来之后把这个变量去掉。留着也不起作用（主控会在日志里提醒），以后再有一次不匹配时指纹不同，不会被误清。不设这个变量或值不对时，对不上照旧拒绝启动，什么都不改。
 
 ---
 
@@ -270,39 +368,45 @@ go run main.go
 
 ```
 atlhyper/
-├── atlhyper_master_v2/     # Master（中央控制）— 41k 行
-│   ├── gateway/            #   HTTP API 网关
-│   │   └── handler/        #     Handler（k8s/observe/aiops/admin/slo 子目录）
-│   ├── service/            #   业务逻辑（query + operations）
-│   ├── datahub/            #   内存数据存储
-│   ├── database/           #   持久化 (SQLite)
-│   ├── processor/          #   数据处理
-│   ├── agentsdk/           #   Agent 通信层
-│   ├── mq/                 #   消息队列
-│   ├── aiops/              #   AIOps 引擎
-│   ├── ai/                 #   AI 助手 (Gemini/OpenAI/Claude/Ollama/Bedrock)
-│   ├── slo/                #   SLO 路由更新
-│   ├── notifier/           #   告警通知
-│   └── config/             #   配置
+├── atlhyper_master_v2/     # Master
+│   ├── gateway/            #   HTTP API、登录、权限表
+│   ├── service/            #   网关调用的查询与操作入口
+│   ├── agentsdk/           #   Agent 入口（快照、指令、心跳）
+│   ├── processor/          #   快照处理
+│   ├── datahub/            #   最新快照的内存存储
+│   ├── mq/                 #   指令队列
+│   ├── database/           #   SQLite 存储与迁移
+│   ├── aiops/              #   AIOps 引擎（依赖图、基线、风险、状态机、事件）
+│   ├── ai/                 #   模型适配、工具、调查、对话
+│   ├── actions/            #   改动方案（批准、执行、观察、改回）
+│   ├── notifier/           #   通知管道与渠道
+│   ├── mcpserver/          #   MCP 入口
+│   ├── auth/               #   会话、OIDC、令牌
+│   └── ...                 #   每个功能一个目录：changes、errorgroups、capacity、
+│                           #   probes、slo、postmortem、profiles、genai、insight、github ……
 │
-├── atlhyper_agent_v2/      # Agent（集群代理）— 20k 行
-│   ├── sdk/                #   K8s + ClickHouse SDK
-│   ├── repository/         #   数据仓库 (K8s + CH 查询)
-│   ├── service/            #   快照/命令服务
-│   ├── concentrator/       #   OTel 时序聚合（环形缓冲）
-│   ├── scheduler/          #   调度器
-│   └── gateway/            #   Agent↔Master 通信
+├── atlhyper_agent_v2/      # Agent
+│   ├── sdk/                #   Kubernetes 与 ClickHouse 客户端
+│   ├── repository/         #   Kubernetes 资源与 ClickHouse 查询
+│   ├── service/            #   快照、指令、外部探测
+│   ├── concentrator/       #   时序聚合
+│   ├── scheduler/          #   快照、指令、心跳的循环
+│   └── gateway/            #   与 Master 通信
 │
-├── atlhyper_web/           # Web 前端 — 55k 行
-│   ├── src/app/            #   Next.js 页面
-│   ├── src/components/     #   React 组件
-│   ├── src/api/            #   API 客户端
-│   ├── src/datasource/     #   数据源层（API + mock 降级）
-│   └── src/i18n/           #   国际化 (中文/日语)
+├── atlhyper_web/           # 网页界面（Next.js）
+│   └── src/
+│       ├── app/            #   页面
+│       ├── ui/             #   按页面区域划分的组件
+│       ├── queries/        #   取数
+│       ├── api/            #   API 客户端
+│       └── i18n/           #   中文与日文
 │
-├── model_v3/               # 共享模型 (cluster/agent/metrics/slo/command/apm/log)
-├── common/                 # 工具包 (logger/crypto/gzip)
-├── cmd/                    # 入口程序
+├── api/                    # OpenAPI 规格（openapi.yaml），前端类型由它生成
+├── model_v3/               # Master 与 Agent 共用的数据模型
+├── common/                 # 共用包（logger、crypto、gzip 等）
+├── cmd/                    # 入口
+├── deploy/docker/          # Dockerfile
+├── tools/                  # 开发工具
 └── docs/                   # 截图与译文
 ```
 
@@ -310,116 +414,66 @@ atlhyper/
 
 ## AIOps 引擎
 
-算法驱动的 AIOps 引擎，实现自动化异常检测、根因定位和事件生命周期管理。核心设计原则：**算法可解释** — 每个风险评分都能追溯到具体公式和输入指标，不是 ML 黑盒。
+引擎在每份快照到达时运行。它的设计原则是每个分数都能解释：每个风险值都能追溯到产生它的输入和规则，不用黑盒模型。
 
-### M1 — 依赖图（Correlator）
+### 依赖图
 
-从 `ClusterSnapshot` 自动构建四层有向无环图（DAG）：
-
-```
-Ingress ──routes_to──▶ Service ──selects──▶ Pod ──runs_on──▶ Node
-                         │
-                         └──calls──▶ Service（Linkerd 服务间流量）
-```
-
-- **数据源**: K8s API（资源关系）+ Linkerd outbound（服务间调用）+ OTel Traces（追踪链路）
-- **图结构**: 正向/反向邻接表，支持 BFS 链路追踪
-- **持久化**: 每次快照后异步写入 SQLite
-
-### M2 — 基线引擎（Baseline）
-
-**EMA（指数移动平均）+ 3σ 动态基线**，双通道异常检测：
-
-**通道 A — 统计型检测：**
+由每份快照构建：
 
 ```
-EMA_t = α × x_t + (1-α) × EMA_{t-1}     (α = 0.033, 等效 60 采样点窗口)
-异常分 = sigmoid(|x - EMA| / σ - 3)       (偏离度 > 3σ 即为异常)
+Ingress / entry ──routes_to──▶ Service ──selects──▶ Pod ──runs_on──▶ Node
+                                 │
+                                 └──calls──▶ Service (from traces)
 ```
 
-| 实体 | 监控指标 |
-|------|---------|
-| Node | cpu_usage, memory_usage, disk_usage, psi_cpu/memory/io |
-| Pod | restart_count, is_running, not_ready_containers |
-| Service (Linkerd) | error_rate, avg_latency, request_rate |
-| Ingress (Traefik) | error_rate, avg_latency |
+只出现在链路或日志里的服务也在图上。Job 和 CronJob 也在图里，作为记录失败的落点。
 
-**通道 B — 确定性检测（绕过冷启动）：**
+### 基线与信号
 
-| 检测项 | 分数 |
-|--------|------|
-| OOMKilled | 0.95 |
-| CrashLoopBackOff | 0.90 |
-| 配置错误 | 0.80 |
-| K8s Critical Event（5 分钟内） | 0.85 |
-| Deployment 不可用 ≥75% | 0.95 |
+- **统计型** — 每个对象的指标（节点的用量与压力、Pod 的重启与就绪、链路中服务的请求量、错误率和延迟、入口的错误率和延迟、日志条数）与按对象学到的指数移动平均及其波动范围比较。
+- **确定性** — 明确的故障不需要基线：OOMKilled、CrashLoopBackOff、拉取镜像与配置错误、容器反复崩溃、Deployment 不可用、Job 失败、重要的 Kubernetes 事件、错误日志突增。
 
-### M3 — 风险评分（Risk Scorer）
+### 风险评分
 
-三阶段流水线，从局部指标到全局拓扑：
+分三步：根据一个对象自身的信号算局部风险；加上时间权重，让新出现的问题更受重视；再沿依赖图传播，让一个对象的风险反映它所依赖的对象。
+
+### 状态机与事件
 
 ```
-Stage 1 — 局部风险:  R_local = max(R_stat, R_det)
-Stage 2 — 时序衰减:  W_time = 0.7 + 0.3 × (1 - exp(-Δt / τ))
-Stage 3 — 图传播:    R_final = f(R_weighted, avg(R_final(deps)), SLO_context)
+Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
+               ▲                         │
+               └──── problem returns ────┘
 ```
 
-| R_final | 等级 |
-|---------|------|
-| ≥ 0.8 | Critical |
-| ≥ 0.6 | High |
-| ≥ 0.4 | Medium |
-| ≥ 0.2 | Low |
-| < 0.2 | Healthy |
-
-### M4 — 状态机（State Machine）
-
-```
-                    R>0.2 持续≥2min           R>0.5 持续≥5min
-  Healthy ──────────────────▶ Warning ──────────────────▶ Incident
-     ▲  R<0.15 持续≥5min       │                            │
-     └──────────────────────────┘          R<0.15 持续≥10min │
-                                                             ▼
-                               R>0.2 立即复发             Recovery
-                    Warning ◀─────────────────────────────── │
-                                                             │
-                                           定时检查（10min） │
-                                              Stable ◀───────┘
-```
-
-### M5 — 事件存储（Incident Store）
-
-SQLite 持久化，结构化事件记录：
-
-| 数据 | 内容 |
-|------|------|
-| **Incident** | ID、集群、状态、严重性、根因实体、峰值风险、持续时间 |
-| **Entity** | 受影响实体列表（含 R_local / R_final / 角色） |
-| **Timeline** | 状态变更时间线 |
-| **Statistics** | MTTR、复发率、严重性分布、Top 根因 |
-
-### M6 — AI 增强（AI Enhancer）
-
-LLM 驱动的事件分析，三种 AI 角色：
-
-| 角色 | 触发方式 | 说明 |
-|------|---------|------|
-| **background** | 自动（事件创建/升级时） | 快速摘要、处置建议、相似事件。频率限制（60s/事件），结果缓存 24h |
-| **chat** | 用户发起 | 交互式自然语言运维，SSE 流式推送 |
-| **analysis** | 用户发起 | 深度多轮调查（最多 8 轮 × 5 次 Tool Call），结构化报告含置信度评分 |
-
-- **多 Provider**: Gemini / OpenAI / Claude / Ollama / AWS Bedrock（本地），每个角色可路由到不同 Provider
-- **角色预算**: 每角色每日 Token 限额和调用次数限额，预算用尽可降级到备用 Provider
-- **报告持久化**: 所有 AI 报告（摘要、根因分析、调查步骤）持久化到 SQLite
+状态变化要求风险在门槛之上或之下持续一段时间，短暂的尖峰不会开立事件。事件连同成员、时间线、处理人、证据、调查结果、方案和复盘存进 SQLite。
 
 ---
 
 ## 安全
 
-- **禁止硬编码** API 密钥、密码或密钥到代码中
-- 所有凭证使用环境变量
-- AI API 密钥加密存储在数据库中（通过 Web UI 配置）
-- K8s Secret 内容脱敏展示
+### 权限等级
+
+服务端是唯一的权限来源。每个接口都声明所需的权限，调用方无权查看的字段在服务端就去掉。
+
+| 等级 | 对象 | 能看、能做什么 |
+|------|------|----------------|
+| 0 | 未登录的访客，以及新成员 | 集群的状态与形状：资源、事件、指标、硬件、SLO、服务的聚合数据、AIOps、日志条数 |
+| 1 Viewer | 由管理员提升 | 再加内容：日志正文、链路、环境变量的值、指令历史、剖析、代码改动、提问页 |
+| 2 Operator | 由管理员提升 | 再加凭据与改动：Secret 和 ConfigMap 的内容、Pod 日志、集群操作、批准方案、发起调查、处理事件与复盘、通知、SLO 目标、审计日志、查看 AI 设置、服务记录下来的大模型提示词 |
+| 3 Admin | 由管理员提升 | 再加系统设置：成员与等级、AI 设置、GitHub、集群登记 |
+
+未登录的访客属于 0 级。如果不希望这些数据被看到，请在网络层面限制对网页地址的访问。
+
+### 其他措施
+
+- **登录** — 本地账号（bcrypt），或 OpenID Connect 提供方。第一次通过 OIDC 登录时建立 0 级成员。每个请求都从数据库读取当前的等级和账号状态，不信任令牌里的内容。登录尝试有频率限制并记入审计。
+- **Secret** — Secret 的值只在 Operator 请求时经 Agent 读取，每次读取都写进审计日志。
+- **审计** — 登录、操作、方案的批准、设置的改动以及敏感内容的读取都会记入审计。
+- **库中的凭据** — 模型 API Key 和通知用的凭据用 `MASTER_ENCRYPTION_KEY` 加密存储。集群令牌和服务账号令牌只存哈希，签发时只显示一次。
+- **AtlHyper 自己的遥测** — 设了 `OTEL_EXPORTER_OTLP_ENDPOINT` 时，AtlHyper 自己收请求的段不记客户端地址与 UA，导出的日志只带用户编号：不带用户名、角色、客户端地址和 Agent 的原始错误。主控的标准输出里仍有这些，只有能读它容器日志的人看得到；谁在什么时候从哪里做了什么，看审计。
+- **Agent** — Agent 的每个请求都带着所属集群的令牌；默认拒绝没有有效令牌的请求。
+- **AI 的输出** — 发给外部模型和 MCP 客户端的文本，在发出前把形似凭据的字符串替换掉。从其他服务记录下来的提示词和回答只有 Operator 及以上可以查看，每次查看都记入审计。
+- **代码** — 代码里不硬编码任何凭据，所有凭据都来自环境变量或加密存储的设置。
 
 ---
 

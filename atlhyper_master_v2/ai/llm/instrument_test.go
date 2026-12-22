@@ -161,3 +161,27 @@ func TestTracedClient_CancelKeepsUsage(t *testing.T) {
 		t.Errorf("段上应记下用量：%v", spans)
 	}
 }
+
+// 有工具调用、收尾没有明确的停止原因：段记未完成（与读流同一条规则），用量照记；带着停止原因的照常成功
+func TestTracedClient_ToolCallsWithoutStopReason(t *testing.T) {
+	for _, reason := range []FinishReason{"", FinishToolCalls} {
+		c, rec := tracedFor(&scripted{chunks: []*Chunk{
+			{Type: ChunkToolCall, ToolCall: &ToolCall{ID: "1", Name: "submit_report", Params: "{}"}},
+			{Type: ChunkDone, FinishReason: reason, Usage: &Usage{InputTokens: 12, OutputTokens: 9}},
+		}})
+		stream, _ := c.ChatStream(context.Background(), &Request{})
+		_, err := ReadStream(context.Background(), stream, nil)
+		s := rec.Ended()[0]
+		a := attrs(s)
+		if reason == "" {
+			if !errors.Is(err, ErrStopReasonMissing) || a[apm.AttrErrorType].AsString() != "incomplete" || s.Status().Code != codes.Error {
+				t.Errorf("没有停止原因：err=%v 段 %v %+v", err, a, s.Status())
+			}
+		} else if err != nil || s.Status().Code == codes.Error {
+			t.Errorf("带停止原因：err=%v 段 %+v", err, s.Status())
+		}
+		if a[apm.GenAIAttrInputTokens].AsInt64() != 12 || a[apm.GenAIAttrOutputTokens].AsInt64() != 9 {
+			t.Errorf("停止原因 %q：用量照记 %v", reason, a)
+		}
+	}
+}

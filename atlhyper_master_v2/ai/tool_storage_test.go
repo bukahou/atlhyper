@@ -63,7 +63,7 @@ func callWith(id, name, params string) *llm.Chunk {
 func runChatWith(t *testing.T, s *aiServiceImpl, caller toolbase.Caller, history []llm.Message) []*ChatChunk {
 	t.Helper()
 	out := make(chan *ChatChunk, 64)
-	s.chatLoop(context.Background(), "c1", 7, caller, history, out)
+	s.chatLoop(context.Background(), "c1", 7, caller, history, out, true)
 	close(out)
 	var chunks []*ChatChunk
 	for c := range out {

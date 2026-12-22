@@ -16,6 +16,15 @@ type ResourceGroupCount struct {
 	Count int    `json:"count"`
 	// First 点页签时先打开的那一类
 	First string `json:"first"`
+	// Incomplete 这个页签里不是这一轮采到的那几类（按左侧顺序；都采到时为空数组）：
+	// 没采到的按 0、沿用的按上次的数算进 Count，页面据它在合计旁标「数不全」
+	Incomplete []ResourceGroupGap `json:"incomplete"`
+}
+
+// ResourceGroupGap 页签里不是这一轮采到的一类
+type ResourceGroupGap struct {
+	Kind       string         `json:"kind"`
+	Collection ListCollection `json:"collection"` // 与这一类的列表、左侧个数同一个
 }
 
 // ResourceSection 左侧的一个分类
@@ -31,6 +40,6 @@ type ResourceKindCount struct {
 	Count int    `json:"count"`
 	// Abnormal 不正常的个数（与清单里状态点是黄 / 红的那些行一致）；这一类没有正常与否之分时为 null
 	Abnormal *int `json:"abnormal"`
-	// NotCollected Agent 没有读这一类的权限、没采到（个数为 0 不代表集群里没有）
-	NotCollected bool `json:"notCollected,omitempty"`
+	// Collection 这一类这一轮的采集情况（与这一类的列表同一个）：没采到时个数为 0 不代表集群里没有
+	Collection ListCollection `json:"collection"`
 }

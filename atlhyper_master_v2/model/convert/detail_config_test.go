@@ -3,7 +3,9 @@ package convert
 import (
 	"fmt"
 	"testing"
+	"time"
 
+	"AtlHyper/atlhyper_master_v2/model"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
@@ -28,11 +30,11 @@ func configSnap() *cluster.ClusterSnapshot {
 
 func TestConfigMapAndSecretDetail_UsedBy(t *testing.T) {
 	snap := configSnap()
-	cm := ConfigMapDetail(&snap.ConfigMaps[0], snap, nil)
+	cm := ConfigMapDetail(&snap.ConfigMaps[0], snap, nil, relatedNow)
 	if len(cm.UsedBy) != 2 || cm.UsedBy[0].Name != "api" || cm.UsedBy[1].Kind != "statefulset" || cm.Keys[0] != "a" {
 		t.Errorf("ConfigMap %+v", cm)
 	}
-	sec := SecretDetail(&cluster.Secret{CommonMeta: model_v3.CommonMeta{Name: "db-auth", Namespace: "shop"}, Type: "Opaque"}, snap, nil)
+	sec := SecretDetail(&cluster.Secret{CommonMeta: model_v3.CommonMeta{Name: "db-auth", Namespace: "shop"}, Type: "Opaque"}, snap, nil, relatedNow)
 	var kinds []string
 	for _, r := range sec.UsedBy {
 		kinds = append(kinds, r.Kind+"/"+r.Name)
@@ -44,7 +46,7 @@ func TestConfigMapAndSecretDetail_UsedBy(t *testing.T) {
 
 func TestServiceAccountDetail_DefaultUsers(t *testing.T) {
 	snap := configSnap()
-	got := ServiceAccountDetail(&cluster.ServiceAccount{Name: "default", Namespace: "shop"}, snap)
+	got := ServiceAccountDetail(&cluster.ServiceAccount{Name: "default", Namespace: "shop"}, snap, relatedNow)
 	if len(got.UsedBy) != 2 {
 		t.Errorf("没写的用 default：%+v", got.UsedBy)
 	}
@@ -56,7 +58,7 @@ func TestLimitRangeAndNamespaceDetail(t *testing.T) {
 		t.Errorf("LimitRange %+v", lr)
 	}
 	snap := configSnap()
-	ns := NamespaceDetail(&cluster.Namespace{Summary: cluster.NamespaceSummary{Name: "shop"}, Status: cluster.NamespaceStatus{Phase: "Active"}}, snap)
+	ns := NamespaceDetail(&cluster.Namespace{Summary: cluster.NamespaceSummary{Name: "shop"}, Status: cluster.NamespaceStatus{Phase: "Active"}}, snap, time.Now())
 	counts := map[string]string{}
 	for _, c := range ns.Counts {
 		a := "null"
@@ -77,7 +79,7 @@ func TestLimitRangeAndNamespaceDetail(t *testing.T) {
 func TestConfigMapDetail_KeySizes(t *testing.T) {
 	src := &cluster.ConfigMap{CommonMeta: model_v3.CommonMeta{Name: "c", Namespace: "shop"}, DataKeys: []string{"b.yaml", "a.png", "empty"},
 		BinaryKeys: []string{"a.png"}, KeySizes: map[string]int64{"b.yaml": 1200, "a.png": 4096, "empty": 0}}
-	d := ConfigMapDetail(src, configSnap(), nil)
+	d := ConfigMapDetail(src, configSnap(), nil, relatedNow)
 	want := []string{"a.png:4096:true", "b.yaml:1200:false", "empty:0:false"}
 	if len(d.KeySizes) != 3 {
 		t.Fatalf("每个键一行：%+v", d.KeySizes)
@@ -87,8 +89,40 @@ func TestConfigMapDetail_KeySizes(t *testing.T) {
 			t.Errorf("第 %d 行：%s，期望 %s", i, got, want[i])
 		}
 	}
-	old := ConfigMapDetail(&cluster.ConfigMap{CommonMeta: model_v3.CommonMeta{Name: "c", Namespace: "shop"}, DataKeys: []string{"x"}}, configSnap(), nil)
+	old := ConfigMapDetail(&cluster.ConfigMap{CommonMeta: model_v3.CommonMeta{Name: "c", Namespace: "shop"}, DataKeys: []string{"x"}}, configSnap(), nil, relatedNow)
 	if old.KeySizes == nil || len(old.KeySizes) != 0 || len(old.Keys) != 1 {
 		t.Errorf("旧版 Agent 没报大小：键照给、大小为空数组：%+v", old)
+	}
+}
+
+// 命名空间抽屉「里面有什么」：每类带这一类这一轮的采集情况；没采到 / 沿用的类即使是 0 也列出（不能当成这个命名空间里没有），
+// 这一轮采到且为 0 的照旧不列
+func TestNamespaceDetail_Collection(t *testing.T) {
+	fetched := time.Now().UTC().Truncate(time.Second)
+	last := fetched.Add(-time.Minute)
+	snap := configSnap()
+	snap.FetchedAt = fetched
+	snap.Pods = nil
+	snap.StaleKinds = []cluster.StaleKind{
+		{Kind: cluster.StaleKindPods, LastSuccessAt: last, Unavailable: true},
+		{Kind: cluster.StaleKindServices, LastSuccessAt: last},
+	}
+	ns := NamespaceDetail(&cluster.Namespace{Summary: cluster.NamespaceSummary{Name: "shop"}}, snap, fetched)
+	got := map[string]model.NamespaceCount{}
+	for _, c := range ns.Counts {
+		got[c.Kind] = c
+	}
+	if p, ok := got["pod"]; !ok || p.Count != 0 || p.Collection.State != cluster.CollectionNotCollected || p.Collection.LastSuccessAt == nil {
+		t.Errorf("Pod 没采到：要列出、标没采到：%+v（有没有 %v）", p, ok)
+	}
+	if s, ok := got["service"]; !ok || s.Collection.State != cluster.CollectionReused {
+		t.Errorf("Service 沿用上次：要列出、标沿用：%+v（有没有 %v）", s, ok)
+	}
+	// 阳性对照：这一轮采到的照旧（有的列出、标采到；为 0 的不列）
+	if d := got["deployment"]; d.Count != 2 || d.Collection.State != cluster.CollectionCollected {
+		t.Errorf("deployment：%+v", d)
+	}
+	if _, ok := got["limitrange"]; ok {
+		t.Errorf("这一轮采到且为 0 的不列：%+v", got["limitrange"])
 	}
 }

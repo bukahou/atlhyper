@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"time"
 
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -32,7 +33,7 @@ const (
 	TraceDBStats        = "db_stats"
 	TraceServiceSeries  = "service_series"
 	TraceServicesSeries = "services_series" // 各服务按时间桶的统计（服务列表的迷你曲线）
-	TraceErrorGroups    = "error_groups"    // 错误合并：按服务 + 错误类型 + 出错的操作分组计数
+	TraceErrorGroups    = "error_groups"    // 错误合并：按服务（命名空间、服务名、环境）+ 错误类型 + 出错的操作分组计数
 	// 调用大模型的链路（大模型约定的 span）
 	TraceGenAIUses    = "genai_uses"    // 每天每个用途的用量
 	TraceGenAICalls   = "genai_calls"   // 时间范围里的每次调用
@@ -75,8 +76,8 @@ const (
 	MaxTraceLimit = 2000
 	MaxLogLimit   = 500
 	// MaxLogRows 日志列表往前翻最多到第几条（offset + limit 不超过它）：再往前请缩小时间范围或加筛选
-	MaxLogRows = 2000
-	maxIDLength   = 128
+	MaxLogRows  = 2000
+	maxIDLength = 128
 	// maxUseNameLength 大模型调用的用途名（智能体名、入口段名）最多多少字节
 	maxUseNameLength = 256
 	// MaxCapacitySince 容量两个子动作最多回看多久（ClickHouse 只留 7 天，多给也取不到）
@@ -158,8 +159,12 @@ type QueryTracesParams struct {
 	SubAction string `json:"sub_action,omitempty"` // 见 Trace* 常量；空 = list_traces
 	TimeWindow
 	Service string `json:"service,omitempty"`
-	// Namespace service_series：只看这个命名空间里的服务（与服务列表同一个命名空间取法）；空 = 不分命名空间
-	Namespace     string  `json:"namespace,omitempty"`
+	// Namespace service_series / list_traces / http_stats / db_stats / correlations / error_groups：只看这个命名空间里的服务（与服务列表同一个命名空间取法）；
+	// 空 = 不分命名空间
+	Namespace string `json:"namespace,omitempty"`
+	// Env 与 Namespace 同几个子动作：只看这个环境（deployment.environment.name，旧名 deployment.environment）的；
+	// 不给（nil）= 全部环境，给空串 = 只要没报环境的。旧版 Agent 不认这一项（按全部环境查）
+	Env           *string `json:"env,omitempty"`
 	Operation     string  `json:"operation,omitempty"`
 	MinDurationMs float64 `json:"min_duration_ms,omitempty"`
 	Limit         int     `json:"limit,omitempty"`
@@ -182,6 +187,9 @@ type QueryTracesParams struct {
 	Samples      int    `json:"samples,omitempty"`       // 每个分组带几条样例（0 = 1 条）
 	// StepSeconds 分桶的宽度（只在 group + series 时可给，告警条件回放按它数一段时间里的次数）；0 = 按时间范围自动定
 	StepSeconds int `json:"step_seconds,omitempty"`
+	// EventTypesOnly error_groups：错误类型只认 span 事件、不认同一段日志记录里的（第 4 版的分法），只与 group 一起给。
+	// 按拆之前那一种（异常类型为空）回放次数时用；旧版 Agent 不认这一项（它本来就只认 span 事件）
+	EventTypesOnly bool `json:"event_types_only,omitempty"`
 	// TraceID genai_call / genai_content：哪一条链路
 	TraceID string `json:"trace_id,omitempty"`
 	// TZ genai_uses：按这个时区切天（IANA 名，如 Asia/Tokyo；空 = UTC）
@@ -197,6 +205,11 @@ var TraceStatusClasses = map[string]bool{"1xx": true, "2xx": true, "3xx": true, 
 
 // tzName IANA 时区名的写法（字母、数字、_ + - /，最多 64 个字符）：执行方把它作为参数交给 ClickHouse 的 toDate
 var tzName = regexp.MustCompile(`^[A-Za-z0-9_+\-/]{1,64}$`)
+
+// Scope 按服务筛时的命名空间与环境
+func (p QueryTracesParams) Scope() apm.ServiceScope {
+	return apm.ServiceScope{Namespace: p.Namespace, Env: p.Env}
+}
 
 // Action 子动作（空按默认）
 func (p QueryTracesParams) Action() string {
@@ -223,6 +236,9 @@ func (p QueryTracesParams) Validate() error {
 	}
 	if len(p.TraceID) > maxIDLength {
 		return errors.New("trace_id 不超过 128 个字符")
+	}
+	if p.Env != nil && len(*p.Env) > maxIDLength {
+		return errors.New("env 不超过 128 个字符")
 	}
 	if p.Limit < 0 || p.Limit > MaxTraceLimit {
 		return fmt.Errorf("limit 须在 0–%d 之间，收到 %d", MaxTraceLimit, p.Limit)
@@ -290,6 +306,9 @@ func (p QueryTracesParams) validateErrorGroups() error {
 	if p.Samples < 0 || p.Samples > MaxErrorSamples {
 		return fmt.Errorf("samples 须在 0–%d 之间，收到 %d", MaxErrorSamples, p.Samples)
 	}
+	if p.EventTypesOnly && !p.Group {
+		return errors.New("event_types_only 只能与 group 一起给")
+	}
 	if p.StepSeconds != 0 {
 		if !p.Group || !p.Series {
 			return errors.New("step_seconds 只能与 group、series 一起给")
@@ -328,12 +347,16 @@ type QueryLogsParams struct {
 	Service string `json:"service,omitempty"`
 	// Namespace 服务所在的命名空间（service.namespace，其次 k8s.namespace.name）
 	Namespace string `json:"namespace,omitempty"`
-	Level     string `json:"level,omitempty"`
-	Scope     string `json:"scope,omitempty"`
-	TraceID   string `json:"trace_id,omitempty"`
-	SpanID    string `json:"span_id,omitempty"`
-	Limit     int    `json:"limit,omitempty"`
-	Offset    int    `json:"offset,omitempty"`
+	// Env 只要这个环境的（与链路同一个取法）；不给（nil）= 全部环境，给空串 = 只要没报环境的。旧版 Agent 不认这一项（按全部环境查）
+	Env     *string `json:"env,omitempty"`
+	Level   string  `json:"level,omitempty"`
+	Scope   string  `json:"scope,omitempty"`
+	TraceID string  `json:"trace_id,omitempty"`
+	SpanID  string  `json:"span_id,omitempty"`
+	Limit   int     `json:"limit,omitempty"`
+	Offset  int     `json:"offset,omitempty"`
+	// HiddenNamespaces 不查这些命名空间的日志（测试工具名单；与 Namespace 同一取法），总数与条目都不含它们；空 = 不排除
+	HiddenNamespaces []string `json:"hidden_namespaces,omitempty"`
 }
 
 // ToParams 转成 Command.Params
@@ -343,6 +366,9 @@ func (p QueryLogsParams) ToParams() map[string]any { return toParams(p) }
 func (p QueryLogsParams) Validate() error {
 	if p.SubAction != LogsList && p.SubAction != LogsHistogram {
 		return fmt.Errorf("未知的日志查询 sub_action: %q", p.SubAction)
+	}
+	if p.Env != nil && len(*p.Env) > maxIDLength {
+		return errors.New("env 不超过 128 个字符")
 	}
 	if p.Limit < 0 || p.Limit > MaxLogLimit {
 		return fmt.Errorf("limit 须在 0–%d 之间，收到 %d", MaxLogLimit, p.Limit)
@@ -374,8 +400,10 @@ type QueryMetricsParams struct {
 	// get_runtime：哪个服务（service.name）、在哪个命名空间（空 = 不筛）、绝对时间（成对，优先于 since）
 	Service   string `json:"service,omitempty"`
 	Namespace string `json:"namespace,omitempty"`
-	StartTime string `json:"start_time,omitempty"`
-	EndTime   string `json:"end_time,omitempty"`
+	// Env get_runtime：只看这个环境的（不给 = 全部环境，给空串 = 只要没报环境的）。旧版 Agent 不认这一项（按全部环境查）
+	Env       *string `json:"env,omitempty"`
+	StartTime string  `json:"start_time,omitempty"`
+	EndTime   string  `json:"end_time,omitempty"`
 	// get_pod_series：哪个 Pod；get_workload_series：名下 Pod 的起名规则。两者的 Metric 是 cpu / memory
 	Pod         string             `json:"pod,omitempty"`
 	Owners      []metrics.PodOwner `json:"owners,omitempty"`
@@ -422,6 +450,9 @@ func (p QueryMetricsParams) Validate() error {
 	case MetricsGetRuntime:
 		if p.Service == "" {
 			return fmt.Errorf("%s 须给出 service", action)
+		}
+		if p.Env != nil && len(*p.Env) > maxIDLength {
+			return errors.New("env 不超过 128 个字符")
 		}
 	case MetricsGetPodSeries, MetricsGetWorkloadSeries:
 		if err := p.validatePodSeries(action); err != nil {

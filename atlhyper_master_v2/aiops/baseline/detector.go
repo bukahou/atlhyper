@@ -4,17 +4,18 @@ package baseline
 
 import (
 	"math"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 )
 
 // Detect 对单个指标执行异常检测
-// 返回更新后的状态和异常结果（冷启动期间 result 为 nil）
+// 返回更新后的状态和异常结果（冷启动期间只在持续超硬线时有结果，见 coldStartBreach；其余为 nil）
 func Detect(state *aiops.BaselineState, value float64, now int64) (*aiops.BaselineState, *aiops.AnomalyResult) {
 	state.Count++
 	alpha := aiops.DefaultAlpha
 
-	// 冷启动：只学习，不告警
+	// 冷启动：统计检测只学习不判；硬线照判（加防抖）
 	if state.Count <= aiops.ColdStartMinCount {
 		// 零值计数器快速通道：
 		// restart_count / not_ready_containers 等指标正常值恒为 0，
@@ -39,7 +40,7 @@ func Detect(state *aiops.BaselineState, value float64, now int64) (*aiops.Baseli
 				state.Variance = alpha*diff*diff + (1-alpha)*state.Variance
 			}
 			state.UpdatedAt = now
-			return state, nil
+			return state, coldStartBreach(state, value, now)
 		}
 	}
 
@@ -81,18 +82,8 @@ func Detect(state *aiops.BaselineState, value float64, now int64) (*aiops.Baseli
 	absoluteBreach := false
 	if limit, ok := aiops.AbsoluteThresholds[state.MetricName]; ok && value >= limit {
 		absoluteBreach = true
-		// 触线必须给出与严重性匹配的分数，否则加权后够不到 incident 线。
-		// 基准 AbsoluteBreachScore，按超出比例线性升至 1.0（超一倍即满分）；
-		// 与统计分数取较大值 —— 硬线是下限，不是上限。
-		excess := 0.0
-		if limit > 0 {
-			excess = (value - limit) / limit
-		}
-		if excess > 1 {
-			excess = 1
-		}
-		guardScore := aiops.AbsoluteBreachScore + (1-aiops.AbsoluteBreachScore)*excess
-		if guardScore > score {
+		// 与统计分数取较大值 —— 硬线是下限，不是上限
+		if guardScore := absoluteBreachScore(value, limit); guardScore > score {
 			score = guardScore
 		}
 	}
@@ -110,6 +101,52 @@ func Detect(state *aiops.BaselineState, value float64, now int64) (*aiops.Baseli
 	}
 
 	return state, result
+}
+
+// absoluteBreachScore 触硬线的分数：触线必须给出与严重性匹配的分数，否则加权后够不到 incident 线。
+// 基准 AbsoluteBreachScore，按超出比例线性升至 1.0（超一倍即满分）
+func absoluteBreachScore(value, limit float64) float64 {
+	excess := 0.0
+	if limit > 0 {
+		excess = (value - limit) / limit
+	}
+	if excess > 1 {
+		excess = 1
+	}
+	return aiops.AbsoluteBreachScore + (1-aiops.AbsoluteBreachScore)*excess
+}
+
+// coldStartBreach 冷启动期的硬线（防抖规则见 aiops.ColdStartBreachPoints）：这一点超线且这一段够长时给出触线结果，
+// 否则 nil。基线还在学，结果里的基线写硬线本身、偏离记 0（统计上还判不了）。
+// 同一时刻再到的点、时刻倒退的点不算新的一点；不超线或断开太久时这一段作废
+func coldStartBreach(state *aiops.BaselineState, value float64, now int64) *aiops.AnomalyResult {
+	limit, ok := aiops.AbsoluteThresholds[state.MetricName]
+	if !ok || value < limit {
+		state.BreachSince, state.BreachLastAt, state.BreachPoints = 0, 0, 0
+		return nil
+	}
+	maxGap := int64(aiops.ColdStartBreachMaxGap / time.Second)
+	switch {
+	case state.BreachPoints == 0 || now-state.BreachLastAt > maxGap:
+		state.BreachSince, state.BreachLastAt, state.BreachPoints = now, now, 1
+	case now > state.BreachLastAt:
+		state.BreachLastAt = now
+		state.BreachPoints++
+	}
+	span := int64(aiops.ColdStartBreachSpan / time.Second)
+	if state.BreachPoints < aiops.ColdStartBreachPoints || state.BreachLastAt-state.BreachSince < span {
+		return nil
+	}
+	return &aiops.AnomalyResult{
+		EntityKey:      state.EntityKey,
+		MetricName:     state.MetricName,
+		CurrentValue:   value,
+		Baseline:       limit,
+		Score:          absoluteBreachScore(value, limit),
+		IsAnomaly:      true,
+		AbsoluteBreach: true,
+		DetectedAt:     now,
+	}
 }
 
 // sigmoid 归一化函数

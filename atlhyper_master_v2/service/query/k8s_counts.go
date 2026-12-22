@@ -2,23 +2,28 @@ package query
 
 import (
 	"context"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/cluster"
 )
+
+// layoutKind 一类资源：小写的 K8s 类型、属于哪个页签（采集器类别名见 convert.StaleKindOf）
+type layoutKind struct{ kind, group string }
 
 // resourceLayout 21 类资源属于哪个页签、在左侧哪个分类下（顺序即显示顺序）
 var resourceLayout = []struct {
 	section string
-	kinds   []struct{ kind, group string }
+	kinds   []layoutKind
 }{
-	{"workloads", []struct{ kind, group string }{{"deployment", "workloads"}, {"statefulset", "workloads"}, {"daemonset", "workloads"}, {"job", "workloads"}, {"cronjob", "workloads"}, {"hpa", "workloads"}}},
-	{"instances", []struct{ kind, group string }{{"pod", "pods"}}},
-	{"network", []struct{ kind, group string }{{"service", "network"}, {"gateway", "network"}, {"httproute", "network"}, {"ingress", "network"}, {"networkpolicy", "network"}}},
-	{"storage", []struct{ kind, group string }{{"persistentvolume", "storage"}, {"persistentvolumeclaim", "storage"}}},
-	{"config", []struct{ kind, group string }{{"configmap", "config"}, {"secret", "config"}, {"serviceaccount", "config"}}},
-	{"policy", []struct{ kind, group string }{{"resourcequota", "config"}, {"limitrange", "config"}, {"namespace", "config"}}},
-	{"records", []struct{ kind, group string }{{"event", "events"}}},
+	{"workloads", []layoutKind{{"deployment", "workloads"}, {"statefulset", "workloads"}, {"daemonset", "workloads"}, {"job", "workloads"}, {"cronjob", "workloads"}, {"hpa", "workloads"}}},
+	{"instances", []layoutKind{{"pod", "pods"}}},
+	{"network", []layoutKind{{"service", "network"}, {"gateway", "network"}, {"httproute", "network"}, {"ingress", "network"}, {"networkpolicy", "network"}}},
+	{"storage", []layoutKind{{"persistentvolume", "storage"}, {"persistentvolumeclaim", "storage"}}},
+	{"config", []layoutKind{{"configmap", "config"}, {"secret", "config"}, {"serviceaccount", "config"}}},
+	{"policy", []layoutKind{{"resourcequota", "config"}, {"limitrange", "config"}, {"namespace", "config"}}},
+	{"records", []layoutKind{{"event", "events"}}},
 }
 
 // resourceGroups 页签顺序
@@ -30,10 +35,10 @@ func (q *K8sQuery) GetResourceCounts(ctx context.Context, clusterID string) (*mo
 	if err != nil || snap == nil {
 		return nil, err
 	}
-	return resourceCounts(snap), nil
+	return resourceCounts(snap, time.Now()), nil
 }
 
-func resourceCounts(snap *cluster.ClusterSnapshot) *model.ResourceCounts {
+func resourceCounts(snap *cluster.ClusterSnapshot, now time.Time) *model.ResourceCounts {
 	n := map[string]int{
 		"deployment": len(snap.Deployments), "statefulset": len(snap.StatefulSets), "daemonset": len(snap.DaemonSets),
 		"job": len(snap.Jobs), "cronjob": len(snap.CronJobs), "pod": len(snap.Pods),
@@ -43,25 +48,32 @@ func resourceCounts(snap *cluster.ClusterSnapshot) *model.ResourceCounts {
 		"resourcequota": len(snap.ResourceQuotas), "limitrange": len(snap.LimitRanges), "namespace": len(snap.Namespaces),
 		"event": len(snap.Events), "hpa": len(snap.HPAs), "httproute": len(snap.HTTPRoutes), "gateway": len(snap.Gateways),
 	}
-	// Agent 没有读权限、没采到的类（与「集群里没有」分开）
-	notCollected := map[string]bool{"gateway": snap.GatewaysNotCollected}
 	abnormal := abnormalCounts(snap)
 	out := &model.ResourceCounts{Groups: []model.ResourceGroupCount{}, Sections: []model.ResourceSection{}}
 	groupCount := map[string]int{}
 	groupFirst := map[string]string{}
+	groupGaps := map[string][]model.ResourceGroupGap{}
 	for _, sec := range resourceLayout {
 		s := model.ResourceSection{Key: sec.section, Kinds: []model.ResourceKindCount{}}
 		for _, k := range sec.kinds {
-			s.Kinds = append(s.Kinds, model.ResourceKindCount{Kind: k.kind, Group: k.group, Count: n[k.kind], Abnormal: abnormal[k.kind], NotCollected: notCollected[k.kind]})
+			collection := convert.KindCollectionOf(snap, k.kind, now)
+			s.Kinds = append(s.Kinds, model.ResourceKindCount{Kind: k.kind, Group: k.group, Count: n[k.kind], Abnormal: abnormal[k.kind], Collection: collection})
 			groupCount[k.group] += n[k.kind]
 			if groupFirst[k.group] == "" {
 				groupFirst[k.group] = k.kind
+			}
+			if collection.State != cluster.CollectionCollected {
+				groupGaps[k.group] = append(groupGaps[k.group], model.ResourceGroupGap{Kind: k.kind, Collection: collection})
 			}
 		}
 		out.Sections = append(out.Sections, s)
 	}
 	for _, g := range resourceGroups {
-		out.Groups = append(out.Groups, model.ResourceGroupCount{Key: g, Count: groupCount[g], First: groupFirst[g]})
+		gaps := groupGaps[g]
+		if gaps == nil {
+			gaps = []model.ResourceGroupGap{}
+		}
+		out.Groups = append(out.Groups, model.ResourceGroupCount{Key: g, Count: groupCount[g], First: groupFirst[g], Incomplete: gaps})
 	}
 	return out
 }

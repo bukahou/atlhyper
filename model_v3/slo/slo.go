@@ -87,8 +87,17 @@ type SLOWindowData struct {
 	Current  []IngressSLO      `json:"current"`            // 当前窗口聚合
 	Previous []IngressSLO      `json:"previous,omitempty"` // 上一周期聚合（用于对比）
 	History  []SLOHistoryPoint `json:"history,omitempty"`  // 时序数据
+	// Coverage Current 之外各后端在这一档里的样本情况；旧版 Agent 不带（nil = 不知道没出现在 Current 的后端是没请求还是没采到）
+	Coverage *SLOWindowCoverage `json:"coverage,omitempty"`
 
 	// Mesh 数据（Linkerd 服务网格，按窗口时间范围聚合）
+}
+
+// SLOWindowCoverage 一档窗口里各后端有没有样本。Current 只列这段时间请求数有增加的后端；
+// 不在 Current、也不在 IdleBackends 里的后端这段时间一个样本都没有（没采到）
+type SLOWindowCoverage struct {
+	// IdleBackends 这段时间有样本、但请求数没有增加的后端（看到了零流量；服务键，已排序）
+	IdleBackends []string `json:"idleBackends"`
 }
 
 // SLOHistoryPoint 时序数据点（按桶聚合）

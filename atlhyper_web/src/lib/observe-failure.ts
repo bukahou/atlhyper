@@ -13,6 +13,8 @@ const OBSERVE_FAILURE_CODES = [
   "rejected",
   "forbidden",
   "not_found",
+  "target_replaced",
+  "target_changed",
   "failed",
 ] as const satisfies readonly ObserveFailureCode[];
 
@@ -43,6 +45,10 @@ export function observeFailureReason(error: unknown, texts: ObserveFailureTransl
       return texts.forbidden;
     case "not_found":
       return texts.notFound;
+    case "target_replaced":
+      return texts.targetReplaced;
+    case "target_changed":
+      return texts.targetChanged;
     case "failed":
       return texts.failed;
     default: {

@@ -1,6 +1,7 @@
 package scheduler
 
 import (
+	"AtlHyper/model_v3/agentproto"
 	"context"
 	"errors"
 	"fmt"
@@ -62,6 +63,25 @@ func TestReportResult_DoesNotRetryIdentityRejection(t *testing.T) {
 	s.pollAndExecuteCommands("ops")
 	if calls.Load() != 1 {
 		t.Errorf("回报调用 %d 次，want 1", calls.Load())
+	}
+}
+
+// 协议版本被拒（或正在因此暂停）：重试也不会好，不重试
+func TestReportResult_DoesNotRetryProtocolRejection(t *testing.T) {
+	for name, rejection := range map[string]error{
+		"主控拒绝": &gateway.ProtocolRejectedError{Rejection: agentproto.Rejection{Code: agentproto.CodeTooOld}},
+		"暂停中":  gateway.ErrProtocolHold,
+	} {
+		var calls atomic.Int32
+		s, _ := reportingScheduler(func(context.Context, *command.Result) error {
+			calls.Add(1)
+			return rejection
+		})
+		s.pollAndExecuteCommands("ops")
+		s.cancel()
+		if calls.Load() != 1 {
+			t.Errorf("%s：回报调用 %d 次，want 1", name, calls.Load())
+		}
 	}
 }
 

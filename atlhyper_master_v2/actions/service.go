@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 
 	"github.com/google/uuid"
@@ -46,6 +48,9 @@ type PlanService struct {
 	// running 本进程正在后台下发的方案（观察循环不碰它们）
 	running   map[string]bool
 	runningMu sync.Mutex
+	// pendingResults 已经拿到执行结果、写库出错还没写进去的方案（runningMu 保护）：观察循环每轮先补写，期间不碰这些方案、不重新执行。
+	// 只在本进程内存里，主控重启后没有了（重启后接手见 adopt）
+	pendingResults map[string]pendingResult
 
 	// listeners 方案有了结果、3 档自己执行时通知谁（通知模块）；只在装配时登记
 	listeners []aiops.ActivityListener
@@ -59,7 +64,12 @@ type PlanService struct {
 	routing IncidentRouting
 	// profiles 抓剖析的方案用的剖析服务；只在装配时设
 	profiles ProfileCapturer
+	// records 指令历史；没接上时不按它核对（当作查不到）。只在装配时设
+	records CommandRecords
 }
+
+// SetCommandRecords 接上指令历史。只在装配时调用（Start 之前）
+func (s *PlanService) SetCommandRecords(r CommandRecords) { s.records = r }
 
 // SetIncidentRouting 接上「方案按改动的对象挂到它自己的事件」要的两样。只在装配时调用（Start 之前）
 func (s *PlanService) SetIncidentRouting(r IncidentRouting) { s.routing = r }
@@ -156,69 +166,34 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 			log.Warn("分析建议没能建成方案，跳过这一条", "incident", incidentID, "title", p.Title, "kind", p.Change.Kind, "target", p.Change.EntityKey(), "err", err)
 			continue
 		}
-		// 调副本数而对象归 HPA 管：执行了也会被改回，白名单里的也不自动执行（不占这份报告的名额）
+		// 调副本数而对象归 HPA 管：执行了也会被改回，白名单里的也不自动执行（不占这份报告的名额）；
+		// 自动执行要的几项没齐、没执行的同样不占名额
 		if created.HPA == nil && policy.AutoApproves(created.Change) && auto < policy.MaxAutoPerReport {
-			auto++
-			s.autoApprove(ctx, created)
+			if held := s.autoApprove(ctx, created); !held {
+				auto++
+			}
 		}
 	}
 	return nil
 }
 
-// incidentOf 方案挂哪起事件：改动的对象自己有没关闭的事件（主体就是它；进行中或恢复观察中）时挂那起，有几起取最近开始的；
+// incidentOf 方案挂哪起事件：改动的对象自己有没关闭的事件（主体就是它；进行中或恢复观察中）时挂那起，有几起取最近开始的（计划内的中断不挂）；
 // 没有、或查不到时挂调查所在的那起
 func (s *PlanService) incidentOf(ctx context.Context, clusterID, objectKey, investigated string) string {
 	if s.routing.Entities == nil {
 		return investigated
 	}
-	rows, err := s.routing.Entities.ListByEntity(ctx, clusterID, objectKey, time.Time{})
+	rows, err := s.routing.Entities.ListByEntity(ctx, clusterID, []string{objectKey}, time.Time{})
 	if err != nil {
 		log.Warn("查改动对象自己的事件失败，方案挂在调查所在的事件", "incident", investigated, "object", objectKey, "err", err)
 		return investigated
 	}
 	for _, inc := range rows {
-		if inc.Subject == objectKey && !incidentClosed(inc) {
+		if inc.Subject == objectKey && !incidentClosed(inc) && !inc.IsExpected() {
 			return inc.ID
 		}
 	}
 	return investigated
-}
-
-// autoApprove 3 档白名单里的方案：以 atlhyper 的名义批准并执行，写一条来源为 ai 的审计；
-// 同一对象正忙等批准失败时方案留在待批准，审计照写失败
-func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) {
-	start := s.now().UTC()
-	approved, err := s.Approve(ctx, plan.ID, model.PlanActor{Name: actorSystem})
-	entry := &database.AuditLog{
-		Timestamp: start, Username: actorSystem, Source: command.SourceAI, Action: "execute", Resource: "action_plan",
-		Path: "/api/v2/plans/" + plan.ID, StatusCode: 200, Success: err == nil,
-	}
-	if err == nil {
-		title := approved.Title
-		if title == "" {
-			title = model.PlanChangeLabel(approved.Change.Kind)
-		}
-		s.publish(aiops.ActivityPlanAuto, approved.IncidentID, actorSystem,
-			aiops.PlanActivity{ID: approved.ID, Title: title, Target: approved.Change.EntityKey(), Change: approved.Change.Kind})
-		entry.CommandID = executingCommand(approved) // 与人批准时网关记的一样：审计带上下发的指令
-	}
-	if err != nil {
-		log.Warn("白名单里的方案没能自己执行，留在待批准", "plan", plan.ID, "err", err)
-		entry.StatusCode, entry.ErrorMessage = 409, err.Error()
-		if !isApproveConflict(err) {
-			entry.StatusCode = 500
-		}
-	}
-	if aerr := s.audit.Create(context.WithoutCancel(ctx), entry); aerr != nil {
-		log.Error("写自己执行的审计失败", "plan", plan.ID, "err", aerr)
-	}
-}
-
-// approveConflicts 批准被拦下、方案留在待批准的几种原因（网关回 409；自己执行时审计记 409，不当成执行失败）
-var approveConflicts = []error{model.ErrPlanTargetBusy, model.ErrPlanState, model.ErrPlanArgoManaged, model.ErrPlanHPAManaged, model.ErrPlanTargetMissing}
-
-func isApproveConflict(err error) bool {
-	return slices.ContainsFunc(approveConflicts, func(target error) bool { return errors.Is(err, target) })
 }
 
 // ProposeChange 按给定的改动建一个待批准的方案（容量页等不来自事件分析的入口）。
@@ -240,7 +215,11 @@ func (s *PlanService) ProposeChange(ctx context.Context, clusterID, source strin
 			if err != nil {
 				return nil, err
 			}
-			if code != "" { // 过了期限还没被观察循环标掉：现在标，另建一个
+			if code == "" && s.proposedTargetReplaced(r) {
+				code = model.PlanCodeTargetReplaced
+			}
+			// 过了期限还没被观察循环标掉、或改的对象已删掉重建（批准会被拒、留着只会挡住新的）：现在标，另建一个
+			if code != "" {
 				if err := s.expire(ctx, r, code); err != nil {
 					return nil, err
 				}
@@ -250,6 +229,20 @@ func (s *PlanService) ProposeChange(ctx context.Context, clusterID, source strin
 		return s.Get(ctx, r.ID)
 	}
 	return s.createBy(ctx, &model.ActionPlan{ClusterID: clusterID, Source: source, Change: change}, actor)
+}
+
+// proposedTargetReplaced 待批准的方案改的对象在最新快照里已删掉重建（与批准时同一个核对，见 identity.go）。
+// 读不到快照、方案读不出、对象这一轮不在快照里时判不了，为 false（照旧返回那一份）
+func (s *PlanService) proposedTargetReplaced(r *database.ActionPlan) bool {
+	snap, err := s.snaps.GetSnapshot(r.ClusterID)
+	if err != nil || snap == nil {
+		return false
+	}
+	p, err := fromRow(r)
+	if err != nil {
+		return false
+	}
+	return targetReplaced(p, snap)
 }
 
 // resolveRollback 回到上一次的镜像：建方案时从快照里的版本历史定下镜像（之后执行、改回去都按这个镜像）
@@ -295,6 +288,7 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 		}
 		if snap != nil {
 			p.Reversible, _ = reversibility(snap, p.Change) // 按对象现在的值
+			rememberTarget(p, snap)
 		}
 		if p.Criteria, p.CriteriaNote, err = s.criteriaFor(ctx, p, snap); err != nil {
 			return nil, err
@@ -312,8 +306,15 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 }
 
 // Approve 见 Planner：记原值、迁到执行中（这一步带上指令编号）、同步入队，结果在后台等（受服务的 ctx 约束）。
-// 入队失败（集群不在线等）当场记失败、什么都没改；返回的方案里「执行中」那一步的指令编号供网关记进审计
+// 入队失败（集群不在线等）当场记失败、什么都没改；记失败也写不进库时返回 ErrPlanResultPending（方案在库里还是执行中，之后补记）。
+// 返回的方案里「执行中」那一步的指令编号供网关记进审计
 func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanActor) (*model.ActionPlan, error) {
+	return s.approve(ctx, id, actor, false)
+}
+
+// approve 人批准（auto = false）与 3 档自动执行（auto = true）共用：批准前算一次缺哪几项（gapsOf）并随「执行中」一起记下；
+// 自动执行另核对授权，缺任何一项时返回 autoHeldError（什么都不改）
+func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanActor, auto bool) (*model.ActionPlan, error) {
 	row, plan, err := s.load(ctx, id)
 	if err != nil {
 		return nil, err
@@ -338,12 +339,23 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 	if busy > 0 {
 		return nil, model.ErrPlanTargetBusy
 	}
-	if plan.Change.IsReadOnly() {
-		return s.approveCapture(ctx, row, plan, actor)
+	var snap *cluster.ClusterSnapshot
+	var snapErr error
+	if !plan.Change.IsReadOnly() {
+		snap, snapErr = s.snaps.GetSnapshot(row.ClusterID)
 	}
-	snap, err := s.snaps.GetSnapshot(row.ClusterID)
-	if err != nil {
-		return nil, fmt.Errorf("读快照: %w", err)
+	gaps := s.gapsOf(ctx, plan, snap, snapErr)
+	if auto {
+		if gaps = append(gaps, s.authorizedGap(ctx, plan.Change)...); len(gaps) > 0 {
+			return nil, &autoHeldError{gaps: gaps}
+		}
+	}
+	row.ApprovalGapsJSON = gapsJSON(gaps)
+	if plan.Change.IsReadOnly() {
+		return s.startApproved(ctx, row, plan, actor, nil, nil) // 抓剖析：只读，不记原值
+	}
+	if snapErr != nil {
+		return nil, fmt.Errorf("读快照: %w", snapErr)
 	}
 	// 与交报告时同一套核对：对象或容器不在时不执行；没有快照、这一类这一轮没采到时核对不了，照旧执行
 	switch check := TargetInSnapshot(snap, plan.Change); {
@@ -352,14 +364,31 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 	case check.Skipped != "":
 		log.Info("批准时没核对改动的对象与容器", "plan", id, "target", row.TargetKey, "reason", check.Skipped)
 	}
-	if a := argoOf(snap, plan.Change); a != nil && a.Blocked {
-		return nil, model.ErrPlanArgoManaged
+	// 同名删掉重建了：现在的不是方案当初看的那一个（与接手、观察、改回去同一个核对）；是同一个时按这一刻的快照重记
+	if targetReplaced(plan, snap) {
+		return nil, model.ErrPlanTargetReplaced
 	}
-	if HPAFor(snap, plan.Change) != nil {
+	rememberTarget(plan, snap)
+	row.TargetUID, row.TargetCreatedAt = plan.TargetUID, plan.TargetCreatedAt
+	// 与重启后接手、改回去同一处托管核对；HPA 一类没采到（判不了）时人批准照常放行，缺项已记下（自动执行已在 gaps 里拦下）
+	switch takeoverOf(snap, plan.Change) {
+	case takeoverArgo:
+		return nil, model.ErrPlanArgoManaged
+	case takeoverHPA:
 		return nil, model.ErrPlanHPAManaged
 	}
-	before := beforeOf(snap, plan.Change)
+	return s.startApproved(ctx, row, plan, actor, beforeOf(snap, plan.Change), snap)
+}
+
+// startApproved 迁到执行中（这一步带上指令编号）并开始执行：改动的指令同步入队、结果在后台等；抓剖析在后台抓。
+// 执行权（markRunning）在「执行中」写进库之前占住：观察循环一看到「执行中」，本进程已登记在处理，不会当成重启前留下的去接手。
+// 当场结束的路径在返回前放掉执行权；交给后台的（等结果、抓剖析）由后台做完时放掉
+// snap 是批准时核对用的那份快照（下发的指令按它填期望的对象；只读的抓剖析为 nil）
+func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPlan, plan *model.ActionPlan, actor model.PlanActor, before *model.PlanChange, snap *cluster.ClusterSnapshot) (*model.ActionPlan, error) {
+	id := row.ID
 	now := s.now().UTC()
+	proposed := *row // 来源的调查被取代时按批准前的样子作废（不留批准人、原值）
+	proposed.ApprovalGapsJSON = ""
 	row.Status, row.ApprovedBy, row.ApprovedAt, row.UpdatedAt = model.PlanExecuting, actor.Name, now, now
 	row.Reversible = before != nil
 	if before != nil {
@@ -369,10 +398,26 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 		}
 		row.BeforeJSON = string(b)
 	}
+	if !s.markRunning(id) {
+		return nil, model.ErrPlanState // 同一方案的另一次批准正在处理
+	}
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			s.unmarkRunning(id)
+		}
+	}()
 	cmdID := uuid.NewString()
-	ok, err := s.repo.Transition(ctx, row, model.PlanProposed, database.ActionPlanStep{At: now, Status: model.PlanExecuting, Actor: actor.Name, CommandID: cmdID})
+	ok, err := s.transitionApproved(ctx, row, database.ActionPlanStep{At: now, Status: model.PlanExecuting, Actor: actor.Name, CommandID: cmdID})
+	if errors.Is(err, database.ErrActionPlanReportSuperseded) {
+		if err := s.expire(context.WithoutCancel(ctx), &proposed, model.PlanCodeSuperseded); err != nil {
+			return nil, fmt.Errorf("标方案被取代: %w", err)
+		}
+		log.Info("批准时方案来源的调查已被取代，方案作废", "plan", id, "report", row.ReportID)
+		return nil, model.ErrPlanSuperseded
+	}
 	if errors.Is(err, database.ErrActionPlanTargetBusy) {
-		return nil, model.ErrPlanTargetBusy // 与上面的计数之间被别人抢先批准了同一对象
+		return nil, model.ErrPlanTargetBusy // 与批准前的计数之间被别人抢先批准了同一对象
 	}
 	if err != nil {
 		return nil, err
@@ -381,19 +426,44 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 		return nil, model.ErrPlanState
 	}
 	s.recordTimeline(context.WithoutCancel(ctx), row, now, model.PlanExecuting, actor.Name, "")
-	if err := s.issue(context.WithoutCancel(ctx), planRef{row.ClusterID, id, row.ApprovedBy}, plan.Change, cmdID, actor.UserID); err != nil {
-		log.Warn("方案的指令没能入队", "plan", id, "err", err)
-		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
+	plan.ApprovedBy = actor.Name
+	if plan.Change.IsReadOnly() {
+		s.launchCapture(plan, cmdID, actor.UserID)
+		handedOff = true
+		return s.Get(ctx, id)
+	}
+	if err := s.issue(context.WithoutCancel(ctx), refFor(plan, snap), plan.Change, cmdID, actor.UserID); err != nil {
+		log.Warn("方案的指令没能下发", "plan", id, "err", err)
+		if errors.Is(s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeNotIssued), errResultPending) {
+			// 方案在库里还是执行中：不能当成批准成功返回（页面与审计会以为下发了）
+			return nil, fmt.Errorf("%w: %w", model.ErrPlanResultPending, err)
+		}
 		return s.Get(ctx, id)
 	}
 	s.await(id, cmdID)
+	handedOff = true
 	return s.Get(ctx, id)
 }
 
-// planRef 下发指令时要的方案信息：哪个集群、哪个方案、谁批准的
-type planRef struct{ clusterID, id, approvedBy string }
+// transitionApproved 待批准 → 执行中。调查给的方案在同一个事务里核对来源的报告仍是那起事件最新的深度分析
+// （作废更早方案那一步失败或还没跑到时，旧方案也批不了）
+func (s *PlanService) transitionApproved(ctx context.Context, row *database.ActionPlan, step database.ActionPlanStep) (bool, error) {
+	if row.Source == model.PlanSourceInvestigation && row.ReportID > 0 {
+		return s.repo.TransitionIfReportCurrent(ctx, row, model.PlanProposed, step, aiops.InvestigationRoleAnalysis)
+	}
+	return s.repo.Transition(ctx, row, model.PlanProposed, step)
+}
 
-func refOf(p *model.ActionPlan) planRef { return planRef{p.ClusterID, p.ID, p.ApprovedBy} }
+// planRef 下发指令时要的方案信息：哪个集群、哪个方案、谁批准的；expect 指令期望改的对象（见 expectOf）
+type planRef struct {
+	clusterID, id, approvedBy string
+	expect                    *command.TargetExpect
+}
+
+// refFor 按下发前核对用的那份快照定下指令期望的对象
+func refFor(p *model.ActionPlan, snap *cluster.ClusterSnapshot) planRef {
+	return planRef{clusterID: p.ClusterID, id: p.ID, approvedBy: p.ApprovedBy, expect: expectOf(p, snap)}
+}
 
 // issue 把改动变成指令入队（不等结果）。指令带上方案编号作下发者说明，人批准的带上这个人。
 // 写操作只开放给 web 通道；AtlHyper 自己批准的方案（3 档）在指令历史里记来源 ai，执行、重发、改回去都是
@@ -403,7 +473,7 @@ func (s *PlanService) issue(ctx context.Context, plan planRef, c model.PlanChang
 		return err
 	}
 	req := &model.CreateCommandRequest{ClusterID: plan.clusterID, Action: action, Source: command.SourceWeb, UserID: userID,
-		CommandID: cmdID, Issuer: "plan:" + plan.id,
+		CommandID: cmdID, Issuer: "plan:" + plan.id, Expect: plan.expect,
 		TargetKind: c.Target.Kind, TargetNamespace: c.Target.Namespace, TargetName: c.Target.Name}
 	if plan.approvedBy == actorSystem {
 		req.HistorySource = command.SourceAI
@@ -415,29 +485,30 @@ func (s *PlanService) issue(ctx context.Context, plan planRef, c model.PlanChang
 	return err
 }
 
-// await 在后台等这条指令的结果并迁状态；等的期间观察循环不碰这个方案
+// await 在后台等这条指令的结果并迁状态。调用方已占住执行权（见 startApproved、adopt），由这里等完时放掉；
+// 等的期间观察循环不碰这个方案
 func (s *PlanService) await(id, cmdID string) {
-	s.markRunning(id)
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
 		defer s.unmarkRunning(id)
 		res, err := s.cmds.WaitCommandResult(s.ctx, cmdID, commandTimeout)
-		if err == nil && !res.Success {
-			err = fmt.Errorf("Agent 执行失败: %s", res.Error)
+		if err == nil {
+			err = failedResult(res)
 		}
 		s.settle(id, cmdID, err)
 	}()
 }
 
-// markRunning 记下本进程正在后台处理这个方案；已经在处理时返回 false
+// markRunning 占住这个方案的执行权（本进程正在处理它）；已被占住时返回 false。
+// 批准与观察循环的接手都先占它，占到的才能下发
 func (s *PlanService) markRunning(id string) bool {
 	s.runningMu.Lock()
 	defer s.runningMu.Unlock()
 	if s.running == nil {
 		s.running = map[string]bool{}
 	}
-	if s.running[id] {
+	if _, pending := s.pendingResults[id]; s.running[id] || pending {
 		return false
 	}
 	s.running[id] = true
@@ -450,10 +521,12 @@ func (s *PlanService) unmarkRunning(id string) {
 	s.runningMu.Unlock()
 }
 
+// isRunning 本进程正在处理这个方案，或它有还没写进库的执行结果
 func (s *PlanService) isRunning(id string) bool {
 	s.runningMu.Lock()
 	defer s.runningMu.Unlock()
-	return s.running[id]
+	_, pending := s.pendingResults[id]
+	return s.running[id] || pending
 }
 
 // settle 按下发结果迁状态：
@@ -462,72 +535,144 @@ func (s *PlanService) isRunning(id string) bool {
 func (s *PlanService) settle(id, cmdID string, err error) {
 	switch {
 	case err == nil:
-		s.transition(id, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, "")
+		s.settleStep(id, model.PlanExecuting, model.PlanWatching, cmdID, "")
 	case s.ctx.Err() != nil:
 		log.Info("停机打断了方案执行，重启后接着处理", "plan", id)
 	case errors.Is(err, mq.ErrNotDelivered):
 		log.Warn("方案的指令没被 Agent 取走，已撤回", "plan", id)
-		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeNotDelivered)
+		s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeNotDelivered)
 	case errors.Is(err, mq.ErrWaitTimeout):
 		log.Warn("方案的指令已被取走、结果没回来，照常观察", "plan", id)
-		s.transition(id, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, model.PlanCodeResultUnknown)
+		s.settleStep(id, model.PlanExecuting, model.PlanWatching, cmdID, model.PlanCodeResultUnknown)
 	default:
 		log.Warn("方案执行失败", "plan", id, "err", err)
-		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
+		s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, errPlanCode(err))
 	}
 }
 
-// relaunch 重启前没做完、对象还是原值的方案：用新的指令编号重新下发（以 atlhyper 的名义）
-func (s *PlanService) relaunch(plan *model.ActionPlan) {
+// relaunch 重启前没做完、上一条指令确定没执行、对象还是原值的方案：用新的指令编号重新下发（以 atlhyper 的名义）。
+// 下发前先记一步「接着做」带上新的指令编号（写不进就不发）：再重启时能按这个编号查到这一次。
+// 入队了返回 true（执行权交给 await）；没入队记没下发（集群没有改动），返回 false，执行权仍在调用方
+func (s *PlanService) relaunch(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) bool {
 	cmdID := uuid.NewString()
-	if err := s.issue(s.ctx, refOf(plan), plan.Change, cmdID, 0); err != nil {
+	if !s.transition(plan.ID, model.PlanExecuting, model.PlanExecuting, actorSystem, cmdID, model.PlanCodeResumed) {
+		return false
+	}
+	if err := s.issue(s.ctx, refFor(plan, snap), plan.Change, cmdID, 0); err != nil {
 		if s.ctx.Err() == nil {
-			log.Warn("重新下发没能入队，下一轮再试", "plan", plan.ID, "err", err)
+			log.Warn("重新下发没能入队，记没下发", "plan", plan.ID, "err", err)
+			s.settleStep(plan.ID, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeNotIssued)
 		}
-		return
+		return false
 	}
 	s.await(plan.ID, cmdID)
+	return true
 }
 
-// runSync 下发并等结果（改回去用：在观察循环里同步做）
-func (s *PlanService) runSync(ctx context.Context, plan *model.ActionPlan, c model.PlanChange) (string, error) {
-	cmdID := uuid.NewString()
-	if err := s.issue(ctx, refOf(plan), c, cmdID, 0); err != nil {
-		return "", err
+// errNotIssued 指令没能下发（指令历史写不进、入队失败、集群不在线等）：集群没有改动
+var errNotIssued = errors.New("指令没能下发")
+
+// runSync 用调用方给的指令号（已记进方案的步骤）下发并等结果（改回去用：在观察循环里同步做）。
+// 没能下发时返回的错误满足 errors.Is(err, errNotIssued)
+func (s *PlanService) runSync(ctx context.Context, plan *model.ActionPlan, snap *cluster.ClusterSnapshot, c model.PlanChange, cmdID string) error {
+	if err := s.issue(ctx, refFor(plan, snap), c, cmdID, 0); err != nil {
+		return fmt.Errorf("%w: %w", errNotIssued, err)
 	}
 	res, err := s.cmds.WaitCommandResult(ctx, cmdID, commandTimeout)
 	if err != nil {
-		return cmdID, err
+		return err
 	}
-	if !res.Success {
-		return cmdID, fmt.Errorf("Agent 执行失败: %s", res.Error)
-	}
-	return cmdID, nil
+	return failedResult(res)
 }
 
-// transition 状态 from → to 并追加一步；状态已经被别人改过时什么都不做
-func (s *PlanService) transition(id, from, to, actor, cmdID, code string) {
+// transition 状态 from → to 并追加一步（这一步记现在的时刻）；写成了返回 true。
+// 状态已经被别人改过（影响 0 行）或读写出错时什么都没写，返回 false
+func (s *PlanService) transition(id, from, to, actor, cmdID, code string) bool {
+	ok, _ := s.writeStepNow(id, from, database.ActionPlanStep{At: s.now().UTC(), Status: to, Actor: actor, CommandID: cmdID, Code: code})
+	return ok
+}
+
+// pendingResult 一个还没写进库的执行结果：从哪个状态出去、写哪一步（指令号与拿到结果的时刻都是原来的）
+type pendingResult struct {
+	from string
+	step database.ActionPlanStep
+}
+
+// errResultPending 执行结果写库出错，留在本进程里等观察循环补写
+var errResultPending = errors.New("执行结果还没写进库，等补写")
+
+// settleStep 把已经知道的执行结果写成 from → to 的一步（atlhyper 记的）。写库出错时把这一步原样留在本进程里，
+// 观察循环每轮先补写，期间不碰这个方案、不重新执行，返回 errResultPending；影响 0 行（状态已被别处改过）时以库里的为准
+func (s *PlanService) settleStep(id, from, to, cmdID, code string) error {
+	step := database.ActionPlanStep{At: s.now().UTC(), Status: to, Actor: actorSystem, CommandID: cmdID, Code: code}
+	if _, err := s.writeStepNow(id, from, step); err != nil {
+		s.runningMu.Lock()
+		if s.pendingResults == nil {
+			s.pendingResults = map[string]pendingResult{}
+		}
+		s.pendingResults[id] = pendingResult{from: from, step: step}
+		s.runningMu.Unlock()
+		log.Warn("方案的执行结果没写进库，之后只补写、不重新执行", "plan", id, "to", to, "command", cmdID)
+		return errResultPending
+	}
+	return nil
+}
+
+// retryPendingResults 观察循环每轮先补写还没写进库的执行结果：写成了、或方案已被别处改成别的状态（以库里的为准，丢掉）都不再留；
+// 仍写不进的留到下一轮
+func (s *PlanService) retryPendingResults(ctx context.Context) {
+	s.runningMu.Lock()
+	pending := maps.Clone(s.pendingResults)
+	s.runningMu.Unlock()
+	for id, r := range pending {
+		if ctx.Err() != nil {
+			return
+		}
+		ok, err := s.writeStep(ctx, id, r.from, r.step)
+		if err != nil {
+			continue
+		}
+		if !ok {
+			log.Info("补写执行结果之前方案已被改成别的状态，以库里的为准", "plan", id, "to", r.step.Status)
+		}
+		s.runningMu.Lock()
+		delete(s.pendingResults, id)
+		s.runningMu.Unlock()
+	}
+}
+
+func (s *PlanService) writeStepNow(id, from string, step database.ActionPlanStep) (bool, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ctx), 10*time.Second)
 	defer cancel()
+	return s.writeStep(ctx, id, from, step)
+}
+
+// writeStep 方案仍在 from 时改成 step.Status 并追加这一步，写成了记时间线、有结果的通知；
+// 返回 (true, nil) 写成了，(false, nil) 方案不在了或已不在 from（影响 0 行），(false, err) 读写出错
+func (s *PlanService) writeStep(ctx context.Context, id, from string, step database.ActionPlanStep) (bool, error) {
 	row, err := s.repo.Get(ctx, id)
-	if err != nil || row == nil {
-		log.Error("读方案失败", "plan", id, "err", err)
-		return
-	}
-	now := s.now().UTC()
-	row.Status, row.UpdatedAt = to, now
-	ok, err := s.repo.Transition(ctx, row, from, database.ActionPlanStep{At: now, Status: to, Actor: actor, CommandID: cmdID, Code: code})
 	if err != nil {
-		log.Error("改方案状态失败", "plan", id, "to", to, "err", err)
-		return
+		log.Error("读方案失败", "plan", id, "err", err)
+		return false, err
 	}
-	if ok {
-		s.recordTimeline(ctx, row, now, to, "", code)
+	if row == nil || row.Status != from {
+		return false, nil
 	}
-	if kind, notify := outcomeActivity[to]; ok && notify {
+	row.Status, row.UpdatedAt = step.Status, step.At
+	ok, err := s.repo.Transition(ctx, row, from, step)
+	if err != nil {
+		log.Error("改方案状态失败", "plan", id, "to", step.Status, "err", err)
+		return false, err
+	}
+	if !ok {
+		return false, nil
+	}
+	s.recordTimeline(ctx, row, step.At, step.Status, "", step.Code)
+	if kind, notify := outcomeActivity[step.Status]; notify {
 		change := changeKindOf(row)
-		s.publish(kind, row.IncidentID, actor, aiops.PlanActivity{ID: row.ID, Title: planNoticeTitle(row, change), Target: row.TargetKey, Code: code, Change: change})
+		s.publish(kind, row.IncidentID, step.Actor, aiops.PlanActivity{ID: row.ID, Title: planNoticeTitle(row, change), Target: row.TargetKey, Code: step.Code, Change: change})
 	}
+	return true, nil
 }
 
 // Keep 见 Planner
@@ -601,9 +746,11 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		if deadline := detachedDeadline(row); !deadline.IsZero() {
 			p.ExpiresAt = deadline.UTC().Format(time.RFC3339)
 		}
+		var snap *cluster.ClusterSnapshot
+		var snapErr error
 		if p.Change.IsReadOnly() {
 			p.Reversible, p.IrreversibleReason = false, model.PlanIrreversibleReadOnly
-		} else if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
+		} else if snap, snapErr = s.snaps.GetSnapshot(p.ClusterID); snapErr == nil {
 			if snap != nil {
 				p.Impact, p.Argo, p.HPA = impactOf(snap, p.Change), argoOf(snap, p.Change), HPAFor(snap, p.Change)
 			}
@@ -612,6 +759,7 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		} else if !p.Reversible && !p.Change.Reversible() {
 			p.IrreversibleReason = model.PlanIrreversibleRestart
 		}
+		p.Gaps = s.gapsOf(ctx, p, snap, snapErr)
 	}
 	if p.Status == model.PlanSucceeded && !p.Change.IsReadOnly() {
 		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
@@ -626,6 +774,9 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 	p.Steps = make([]model.PlanStep, len(steps))
 	for i, st := range steps {
 		p.Steps[i] = model.PlanStep{At: st.At.UTC().Format(time.RFC3339), Status: st.Status, Actor: st.Actor, CommandID: st.CommandID, Code: st.Code}
+		if st.ConfirmedBy != "" {
+			p.ConfirmedBy = st.ConfirmedBy // 下结论的那一步（只有一步会记）
+		}
 	}
 	if p.Result, err = s.captureResult(ctx, p); err != nil {
 		return nil, err

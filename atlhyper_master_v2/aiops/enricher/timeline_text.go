@@ -5,6 +5,7 @@ package enricher
 
 import (
 	"fmt"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/budget"
@@ -15,10 +16,10 @@ import (
 	"AtlHyper/common/truncate"
 )
 
-// timelineText 时间线一条写成一句话（按结构化读回的种类写；检测记录的原文本来就是给人读的信号说明）
+// timelineText 时间线一条写成一句话（按结构化读回的种类写；检测记录用给模型的原文：K8s 原因名原样、自己的码带说法）
 func timelineText(row *database.AIOpsIncidentTimeline) string {
 	if row.EventType == aiops.TimelineAnomalyDetected {
-		return "发现异常：" + truncate.Runes(row.Detail, 200, "...")
+		return "发现异常：" + truncate.Runes(row.DetailForModel(), 200, "...")
 	}
 	it := incident.TimelineItemOf(row)
 	risk := ""
@@ -37,6 +38,8 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 			return "对象已删除，进入恢复观察"
 		}
 		return "风险回落，进入恢复观察" + risk
+	case aiops.TimelineItemRiskCleared:
+		return "风险降到门槛以下，这一段异常到此结束（之后保持一段时间没回升才进入恢复观察）"
 	case aiops.TimelineItemRecurred:
 		return "复发" + risk
 	case aiops.TimelineItemClosed:
@@ -58,12 +61,33 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 			return fmt.Sprintf("恢复后稳定了 %s 又出问题（超过 %s 算新的一起），另开了一起事件 %s，这一起到此结束",
 				formatDuration(f.StableSeconds), formatDuration(int64(f.RecurWithinSeconds)), f.NextIncidentID)
 		}
+	case aiops.TimelineItemExpectedOverdue:
+		if x := it.Expected; x != nil {
+			return aiops.ExpectedOverdueText(*x)
+		}
 	case aiops.TimelineItemInvestigationSkipped:
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipExpected {
+			return "这一起是计划内的中断，没有自动调查；到点没恢复转成正常故障后照常自动调查"
+		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipGrouped {
 			return groupedSkipText(it.Skip)
 		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipLinked {
+			return fmt.Sprintf("这一起按依赖路径归到源头 %s 下，没有另外自动调查：调查与复盘见源头", it.Skip.RootIncidentID)
+		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipWeakSignal {
+			return "开立时只有一个弱信号（低流量服务的一次失败这一类），开立时没有自动调查；升级时照常自动调查"
+		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipQuickRecovery {
+			return fmt.Sprintf("开立后等了 %s，那时风险已回落、累计异常 %s，不到 %s（很快自己恢复），没有自动做深度分析（摘要照常）",
+				formatDuration(int64(it.Skip.WaitSeconds)), formatDuration(it.Skip.ActiveSeconds), formatDuration(int64(it.Skip.LimitSeconds)))
+		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipTestTool {
 			return "按设置这一起不自动调查（可以手动调查）"
+		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipSameTrigger {
+			return fmt.Sprintf("这次%s没有再自动调查：同一种触发 %s 内刚自动调查过（上次在 %s）",
+				triggerWords[it.Skip.Trigger], formatDuration(int64(it.Skip.AfterSeconds)), it.Skip.LastAt.UTC().Format(time.RFC3339))
 		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipBudget && it.Skip.Budget != nil {
 			b := it.Skip.Budget
@@ -76,6 +100,10 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 			return fmt.Sprintf("复发了，没有重新自动调查：24 小时内已自动调查 %d 次", it.Skip.Runs)
 		}
 		return "复发了，没有重新自动调查：距上次自动调查还在间隔内"
+	case aiops.TimelineItemSeverityCapped:
+		if c := it.Cap; c != nil {
+			return aiops.SeverityCapText(c)
+		}
 	case aiops.TimelineItemInvestigationFailed:
 		if f := it.Failure; f != nil {
 			return failedTimelineText(f, it.Actor, it.Note)
@@ -103,7 +131,13 @@ func planTimelineText(it aiops.IncidentTimelineItem) string {
 		if it.Actor == planActorSystem {
 			return "AtlHyper 按白名单自己执行了方案" + change
 		}
-		return who(it.Actor) + " 批准了方案，开始执行" + change
+		text := who(it.Actor) + " 批准了方案，开始执行" + change
+		if len(it.Plan.Gaps) > 0 {
+			text += "；批准时缺：" + model.PlanNeedGapsText(it.Plan.Gaps)
+		}
+		return text
+	case aiops.TimelinePlanAutoHeld:
+		return "白名单里的方案没有自动执行" + change + "，留在待批准：缺 " + model.PlanNeedGapsText(it.Plan.Gaps)
 	case aiops.TimelinePlanExecuted:
 		text := "方案执行完成，开始观察" + change
 		if it.Plan.Code != "" {
@@ -133,6 +167,8 @@ func captureTimelineText(it aiops.IncidentTimelineItem) string {
 			return "AtlHyper 按白名单自己抓了一次协程剖析（" + target + "）"
 		}
 		return who(it.Actor) + " 批准抓一次协程剖析（" + target + "）"
+	case aiops.TimelinePlanAutoHeld:
+		return "没有自动抓协程剖析（" + target + "），留在待批准：缺 " + model.PlanNeedGapsText(it.Plan.Gaps)
 	case aiops.TimelinePlanSucceeded:
 		return "抓到了协程剖析（" + target + "）"
 	}
@@ -163,6 +199,9 @@ var budgetWords = map[string]string{
 	budget.LimitCalls: "调用次数", budget.LimitInputTokens: "输入 token", budget.LimitOutputTokens: "输出 token",
 }
 
+// triggerWords 自动调查的触发给模型的叫法（不给代码）
+var triggerWords = map[string]string{TriggerIncidentCreated: "开立", TriggerStateEscalated: "升级", TriggerSeverityRaised: "严重度升档"}
+
 // who 操作人；记录里没有名字时写「有人」
 func who(name string) string {
 	if name == "" {
@@ -171,12 +210,16 @@ func who(name string) string {
 	return name
 }
 
-// concurrentLine 同时段的一起事件：开始时刻、根因实体、峰值风险、状态（都写叫法）
+// concurrentLine 同时段的一起事件：开始时刻、根因实体、峰值风险、状态（都写叫法）；计划内的中断标明
 func concurrentLine(inc *database.AIOpsIncident) string {
 	risk := "峰值风险 " + riskScore(inc.PeakRisk)
 	if aiops.RiskBasisOf(inc.Source) == aiops.RiskBasisSeverity {
 		risk = "严重度 " + aiops.SeverityLabel(inc.Severity) + "（条件定的）"
 	}
-	return fmt.Sprintf("  - %s %s | %s | %s\n",
-		stamp(inc.StartedAt), aiops.DescribeEntity(inc.RootCause), risk, aiops.IncidentStateLabel(inc.State))
+	planned := ""
+	if inc.IsExpected() {
+		planned = " | 计划内的中断（" + aiops.ExpectedCauseText(inc.ExpectedKind, inc.ExpectedLabel) + "），不是故障"
+	}
+	return fmt.Sprintf("  - %s %s | %s | %s%s\n",
+		stamp(inc.StartedAt), aiops.DescribeEntity(inc.RootCause), risk, aiops.IncidentStateLabel(inc.State), planned)
 }

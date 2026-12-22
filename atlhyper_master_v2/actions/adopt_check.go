@@ -1,0 +1,205 @@
+package actions
+
+import (
+	"context"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/command"
+
+	"github.com/google/uuid"
+)
+
+// 主控重启后接手「执行中」的方案：重发之前先按方案上记的指令号核对上一条指令。
+// 指令历史在下发前就写下（见 operations.CommandService.CreateCommand），结果由 Agent 回报写入；
+// 重启丢了内存队列的指令会被记成结果未知（可能已经执行）。
+
+// prevOutcome 上一条指令在指令历史里的结果
+type prevOutcome int
+
+const (
+	prevUnknown   prevOutcome = iota // 查不到、查出错、还在等、结果未知：不知道执行了没有
+	prevSucceeded                    // Agent 回报成功
+	prevFailed                       // Agent 回报失败，或没能入队：没改
+	prevNotTaken                     // 到时限没被 Agent 取走、已撤回：没执行
+	// prevNotRecorded 接上了指令历史、查询没出错，但没有这条：写操作的历史在入队前写，写不进就不下发，所以这条没发过
+	prevNotRecorded
+)
+
+// lastIssued 方案最后一次带指令号进入执行中的那一步：指令号与时刻；没有时为空
+func lastIssued(plan *model.ActionPlan) (string, time.Time) {
+	for i := len(plan.Steps) - 1; i >= 0; i-- {
+		st := plan.Steps[i]
+		if st.Status == model.PlanExecuting && st.CommandID != "" {
+			at, _ := time.Parse(time.RFC3339, st.At)
+			return st.CommandID, at
+		}
+	}
+	return "", time.Time{}
+}
+
+// previousOutcome 按指令号查上一条指令的结果；没接上指令历史、没有指令号时为 prevUnknown。
+// 回报失败时一并给出这一步该记的说明代码（Agent 写之前核对出对象不是期望的那一个时按核对的结论，其余记指令失败）
+func (s *PlanService) previousOutcome(planID, cmdID string) (prevOutcome, string) {
+	if s.records == nil || cmdID == "" {
+		return prevUnknown, ""
+	}
+	ctx, cancel := context.WithTimeout(s.ctx, 10*time.Second)
+	defer cancel()
+	row, err := s.records.GetByCommandID(ctx, cmdID)
+	if err != nil {
+		log.Warn("接手时查上一条指令的历史失败，按结果不明算", "plan", planID, "command", cmdID, "err", err)
+		return prevUnknown, ""
+	}
+	if row == nil {
+		return prevNotRecorded, ""
+	}
+	switch row.Status {
+	case command.StatusSuccess:
+		return prevSucceeded, ""
+	case command.StatusFailed:
+		return prevFailed, storedFailurePlanCode(row.Result)
+	case command.StatusTimeout:
+		return prevNotTaken, ""
+	}
+	return prevUnknown, ""
+}
+
+// adoptRestart 重启不能重复、也没有现值可比：上一条明确失败 / 没被取走的记失败；其余进观察（效果记不记在它头上期满时再核对，见 restartConfirmed）
+func (s *PlanService) adoptRestart(plan *model.ActionPlan) {
+	cmdID, _ := lastIssued(plan)
+	switch prev, failCode := s.previousOutcome(plan.ID, cmdID); prev {
+	case prevFailed:
+		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, failCode)
+	case prevNotTaken:
+		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeNotDelivered)
+	default:
+		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, "", model.PlanCodeResumed)
+	}
+}
+
+// adoptNotYetApplied 接手时对象还不是方案设的值（这一轮的数据能用、对象在）：
+//   - 上一条已回报成功 → 进观察（之后被改走的由观察按「别处改过」处理）；回报失败 → 记失败；
+//   - 对象已归 HPA / 自动纠偏的 Argo CD 管 → 不重发，记 resume_managed；调副本而 HPA 一类这一轮没采到 → 不重发，下一轮再看（见 takeoverOf）；
+//   - 现值既不是方案设的值也不是批准时记的原值 → 别处改过，不重发，记 changed_elsewhere；
+//   - 上一条确定没执行（没被取走、已撤回）且现值是原值 → 重新下发；
+//   - 上一条结果不明：宽限期（noDataGrace，从上一次下发起）内先不重发、下一轮再核对；过了仍不明 → 记 resume_unverified；
+//     记不下原值的方案同样不重发。
+//
+// 重新下发了返回 true（执行权交给 await）
+func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) bool {
+	cmdID, issuedAt := lastIssued(plan)
+	prev, failCode := s.previousOutcome(plan.ID, cmdID)
+	if prev == prevNotRecorded {
+		prev = prevUnknown // 往前执行这一侧按不明处理（宽限期内先不重发）
+	}
+	switch prev {
+	case prevSucceeded:
+		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, model.PlanCodeResumed)
+		return false
+	case prevFailed:
+		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, failCode)
+		return false
+	}
+	takenOver := takeoverOf(snap, plan.Change)
+	if takenOver.managed() {
+		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeResumeManaged)
+		return false
+	}
+	original, known := false, false
+	if plan.Before != nil {
+		original, known = currentMatches(snap, *plan.Before)
+	}
+	switch {
+	case known && !original:
+		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
+		return false
+	case prev == prevNotTaken && original && takenOver == takeoverUnknown:
+		return false // 判不了归不归 HPA 管：不重发，与这一轮数据不能用一样下一轮再看
+	case prev == prevNotTaken && original:
+		log.Info("上一条指令没被取走、对象还是原值，重新下发", "plan", plan.ID, "previous", cmdID)
+		return s.relaunch(plan, snap)
+	case prev == prevUnknown && original && !issuedAt.IsZero() && s.now().Sub(issuedAt) < noDataGrace:
+		return false // 结果可能还会回来（迟到的回报、快照跟上），下一轮再核对
+	}
+	log.Warn("接手时上一条指令有没有执行查不清，没有重发", "plan", plan.ID, "previous", cmdID)
+	s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeResumeUnverified)
+	return false
+}
+
+// lastRollbackIntent 最后一次写成「改回去中」的那一步：记的改回指令号（改版前进的改回去中没有）与时刻
+func lastRollbackIntent(plan *model.ActionPlan) (string, time.Time) {
+	for i := len(plan.Steps) - 1; i >= 0; i-- {
+		if st := plan.Steps[i]; st.Status == model.PlanRollingBack {
+			at, _ := time.Parse(time.RFC3339, st.At)
+			return st.CommandID, at
+		}
+	}
+	return "", time.Time{}
+}
+
+// resumeRollback 接着处理库里的「改回去中」（这一轮数据能用）：返回能不能下发、用哪个指令号（已记进步骤）。
+//   - 现值已是原值 → 记已改回；
+//   - 记下的改回指令已回报成功 → 记已改回（快照可能还没跟上）；回报失败 → 记改回去失败；
+//   - 对象已被删掉重建（identity.go）→ 不重发，记 target_replaced（新对象上的值也不当成已改回）；
+//   - 对象已归 HPA / 自动纠偏的 Argo CD 管 → 不重发，记 resume_managed；调副本而 HPA 一类这一轮没采到 → 下一轮再看；对象不在 / 现值不是方案设的值 → 记失败（不覆盖别处的改动）；
+//   - 记下的指令号历史里没有（没发过）→ 用同一个编号下发；没被取走、已撤回 → 先记一步新的指令号再下发；
+//   - 结果不明、或改版前进的改回去中没记指令号：宽限期（noDataGrace，从那一步起）内先不重发，过了仍不明记 resume_unverified
+func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) (string, bool) {
+	replaced := targetReplaced(plan, snap) // 同名删掉重建了：新对象上的值不能当成改回了，也不下发
+	if reverted, known := currentMatches(snap, *plan.Before); !replaced && known && reverted {
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanRolledBack, actorSystem, "", "")
+		return "", false
+	}
+	cmdID, at := lastRollbackIntent(plan)
+	prev, failCode := prevUnknown, ""
+	if cmdID != "" {
+		prev, failCode = s.previousOutcome(plan.ID, cmdID)
+	}
+	switch prev {
+	case prevSucceeded:
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanRolledBack, actorSystem, cmdID, "")
+		return "", false
+	case prevFailed:
+		s.transition(plan.ID, model.PlanRollingBack, rollbackFailedStatus(failCode), actorSystem, cmdID, failCode)
+		return "", false
+	}
+	if replaced {
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeTargetReplaced)
+		return "", false
+	}
+	takenOver := takeoverOf(snap, plan.Change)
+	if takenOver.managed() {
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeResumeManaged)
+		return "", false
+	}
+	switch match, known := currentMatches(snap, plan.Change); {
+	case !known:
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
+		return "", false
+	case !match:
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
+		return "", false
+	}
+	if takenOver == takeoverUnknown && (prev == prevNotRecorded || prev == prevNotTaken) {
+		return "", false // 判不了归不归 HPA 管：不下发，留在改回去中，下一轮再看
+	}
+	switch prev {
+	case prevNotRecorded:
+		return cmdID, true
+	case prevNotTaken:
+		next := uuid.NewString()
+		if !s.transition(plan.ID, model.PlanRollingBack, model.PlanRollingBack, actorSystem, next, "") {
+			return "", false
+		}
+		log.Info("上一条改回的指令没被取走、对象还是方案设的值，重新下发", "plan", plan.ID, "previous", cmdID)
+		return next, true
+	}
+	if !at.IsZero() && s.now().Sub(at) < noDataGrace {
+		return "", false // 结果可能还会回来，下一轮再核对
+	}
+	log.Warn("接着改回去时上一条改回的指令有没有执行查不清，没有重发", "plan", plan.ID, "previous", cmdID)
+	s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeResumeUnverified)
+	return "", false
+}

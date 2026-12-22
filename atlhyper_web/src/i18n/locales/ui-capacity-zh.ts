@@ -1,6 +1,10 @@
 /**
  * 基础设施 · 容量的中文文案。日文在 ui-capacity-ja.ts。数字与参数都由后端给，这里只有句子。
  */
+import type { components } from "@/types/api.gen";
+
+type Schemas = components["schemas"];
+
 export const capacityZh = {
   crumb: "容量",
   stats: {
@@ -91,9 +95,29 @@ export const capacityZh = {
     plan: "生成方案",
     proposed: "已生成方案，在下面「从这里生成的方案」里批准",
     failed: "没能生成方案，请重试",
+    proposeFailed: {
+      suggestion_stale: "建议是按旧的情况算的（已过期，或这个工作负载的申请、上限、Pod 数已变），没有生成方案；等下一次计算后再试",
+      no_snapshot: "集群现在没有快照，核对不了建议，没有生成方案",
+      target_missing: "集群里找不到这个工作负载或建议改的容器，没有生成方案",
+      lower_unproven: "证明不了实际用量中间一直有读数，调低申请只给估算，没有生成方案；读数连续后再试",
+    } as Record<string, string>,
+    unavailable: {
+      outdated: "这些建议是改版前算的，先不给；下一次计算后恢复。",
+      expired: "这次计算的建议有效到 {validUntil}，已过期，先不给；下一次计算后恢复。",
+      clock_ahead: "这次计算的时刻比现在还晚（时钟不一致），建议先不给；下一次计算后恢复。",
+      params_changed: "计算用的参数已改，按旧参数算的建议先不给；下一次计算后恢复。",
+    } as Record<string, string>,
     confirmTitle: "给 {workload} 生成方案",
     confirmBody: "生成后不会马上改动集群：要在下面「从这里生成的方案」里批准才执行，执行后盯一段时间，没达标会改回去。",
     confirm: "生成",
+    /** 证明不了实际用量首末之间一直有读数、没给调低申请的建议：按原因码（数都由后端给） */
+    lowerHeld: {
+      no_hourly: "{resource}看着多了，但这批读数没带按小时的样本情况（Agent 是旧版），证明不了 {container} 中间一直有读数，先不给建议",
+      short: "{resource}看着多了，但 {container} 的实际用量只有 {coverage} 小时有读数，调低申请要至少 {need} 小时（还差 {short} 小时），先不给建议",
+      gaps: "{resource}看着多了，但 {container} 从第一个读数到现在的 {span} 小时里只有 {coverage} 小时有读数，调低申请要中间至少 {pct}% 的小时都有，先不给建议",
+      replica: "{resource}看着多了，但现在的 {pods} 个 Pod 里有 {uncovered} 个没有持续到现在的读数，证明不了 {container} 每个副本的用量，先不给建议",
+    } satisfies Record<Schemas["RightsizingHeld"]["reason"], string> as Record<Schemas["RightsizingHeld"]["reason"], string>,
+    lowerEstimate: "估算：申请可降到 {to}，共省 {saves}（只作参考，不能生成方案）",
     notPlanable: "这类对象不能生成方案",
     rest: "其余 {fine} 个合适，{noData} 个数据还不够或没写申请",
     empty: "还没算过。",

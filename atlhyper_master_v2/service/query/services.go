@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -34,8 +35,9 @@ func NewServicesQuery(store datahub.Store, aiopsEngine aiops.Engine) *ServicesQu
 	return &ServicesQuery{store: store, aiopsEngine: aiopsEngine}
 }
 
-// ListServiceRows 服务列表；集群还没有快照时返回 (nil, nil)，有快照但没有链路数据时是空列表（没有数据 ≠ 取数失败）
-func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceListView, error) {
+// ListServiceRows 服务列表；集群还没有快照时返回 (nil, nil)，有快照但没有链路数据时是空列表（没有数据 ≠ 取数失败）。
+// env 为 nil = 全部环境；指向一个值 = 只列这个环境的行（空串 = 未标环境）
+func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return nil, err
@@ -52,7 +54,7 @@ func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, w
 			}
 		}
 	}
-	view := serviceListView(snap, risks, activeIncidentRoots(ctx, q.aiopsEngine, clusterID))
+	view := serviceListView(snap, risks, activeIncidentRoots(ctx, q.aiopsEngine, clusterID), env)
 	view.Window = model.WindowLast(int(apm.SnapshotWindow/time.Minute), time.Now()) // 没给时间窗：快照的最近 15 分钟
 	if win != nil && win.Range != nil {
 		view.Window = *win.Range
@@ -60,26 +62,28 @@ func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, w
 	return view, nil
 }
 
-// serviceListView roots 为进行中事件的源头，按服务名对应规则落到行上，列表上标「源头」
-func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk, roots incidentRoots) *model.ServiceListView {
-	series := map[string]*cluster.APMServiceTimeSeries{}
-	for i := range snap.OTel.APMTimeSeries {
-		ts := &snap.OTel.APMTimeSeries[i]
-		series[ts.Namespace+"/"+ts.ServiceName] = ts
-	}
+// serviceListView roots 为进行中事件的源头，按服务名对应规则落到行上，列表上标「源头」。
+// 一行 =（命名空间，服务名，环境）；env 非 nil 时只列这个环境的行（环境的个数照样数全部行）
+func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk, roots incidentRoots, env *string) *model.ServiceListView {
+	series := seriesByRef(snap.OTel.APMTimeSeries)
 
 	type ranked struct {
 		row  model.ServiceRow
 		risk float64
 	}
 	rows := make([]ranked, 0, len(snap.OTel.APMServices))
-	nsCount := map[string]int{}
+	nsCount, envCount := map[string]int{}, map[string]int{}
 	riskOf := newServiceRiskIndex(snap, risks)
 	for i := range snap.OTel.APMServices {
 		a := &snap.OTel.APMServices[i]
-		key := a.Namespace + "/" + a.Name
-		risk := riskOf.of(a.Namespace, a.Name)
-		row := serviceRow(a.Namespace, a.Name, a, series[key], servicePods(snap, a.Namespace, a.Name), risk)
+		envCount[a.Environment]++
+		if env != nil && a.Environment != *env {
+			continue
+		}
+		risk := riskOf.of(a.Namespace, a.Name, &a.Environment)
+		target := serviceresolve.Of(snap).ResolveServiceEnv(a.Namespace, a.Name, &a.Environment)
+		row := serviceRow(a.Namespace, a.Name, a, series[a.Ref()], servicePods(target.Pods), risk)
+		row.K8s = serviceK8sRef(target)
 		r := ranked{row: row}
 		if risk != nil {
 			r.risk = risk.RFinal
@@ -106,18 +110,26 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		return a.row.RPS > b.row.RPS
 	})
 
-	out := &model.ServiceListView{Items: make([]model.ServiceRow, len(rows)), Untraced: []model.ServiceRow{}, Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{}},
+	out := &model.ServiceListView{Items: make([]model.ServiceRow, len(rows)), Untraced: []model.ServiceRow{},
+		Facets:            model.ServiceFacets{Namespaces: []model.NamespaceFacet{}, Environments: model.EnvironmentFacetsOf(envCount)},
 		SeriesStepSeconds: model.SnapshotSeriesStepSeconds}
 	for _, ts := range series {
 		out.SeriesStepSeconds = model.SeriesStepOf(ts) // 同一次查询的曲线桶长相同
 		break
 	}
+	ids := make([]model.ServiceIdentity, len(rows))
 	for i := range rows {
 		out.Items[i] = rows[i].row
-		out.Items[i].IncidentID = roots.idOf(snap, rows[i].row.Namespace, rows[i].row.Name)
+		out.Items[i].IncidentID = roots.idOf(snap, rows[i].row.Namespace, rows[i].row.Name, rowEnv(rows[i].row))
+		ids[i] = model.ServiceIdentity{Name: rows[i].row.Name, Namespace: rows[i].row.Namespace, Environment: rows[i].row.Environment}
+	}
+	for i, by := range model.DistinguishSameNames(ids) {
+		out.Items[i].DistinguishBy = by
 	}
 	for _, g := range groupByWorkload(snap, untracedServices(snap)) {
-		row := serviceRow(g.namespace, g.name, nil, nil, servicePods(snap, g.namespace, g.name), riskOf.of(g.namespace, g.name))
+		target := serviceresolve.Of(snap).ResolveService(g.namespace, g.name)
+		row := serviceRow(g.namespace, g.name, nil, nil, servicePods(target.Pods), riskOf.of(g.namespace, g.name, nil))
+		row.K8s = serviceK8sRef(target)
 		row.AlsoServices = g.also
 		out.Untraced = append(out.Untraced, row)
 	}
@@ -134,6 +146,16 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	return out
 }
 
+// seriesByRef 曲线按（命名空间，服务名，环境）对行
+func seriesByRef(all []cluster.APMServiceTimeSeries) map[apm.ServiceRef]*cluster.APMServiceTimeSeries {
+	out := make(map[apm.ServiceRef]*cluster.APMServiceTimeSeries, len(all))
+	for i := range all {
+		ts := &all[i]
+		out[apm.ServiceRef{Namespace: ts.Namespace, Name: ts.ServiceName, Environment: ts.Environment}] = ts
+	}
+	return out
+}
+
 func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSeries, pods *model.ServicePods, risk *aiops.EntityRisk) model.ServiceRow {
 	row := model.ServiceRow{
 		Name: name, Namespace: ns, Pods: pods, AlsoServices: []string{},
@@ -141,6 +163,7 @@ func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSe
 		Status: ServiceStatus(risk),
 	}
 	if a != nil {
+		row.Environment = a.Environment
 		row.Traced, row.RPS, row.P50Ms, row.P95Ms, row.P99Ms = true, a.RPS, a.P50Ms, a.P95Ms, a.P99Ms
 		if a.SpanCount > 0 {
 			row.ErrorPct = round2((1 - a.SuccessRate) * 100)
@@ -159,9 +182,8 @@ func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSe
 	return row
 }
 
-// servicePods 服务的 Pod 就绪数与总数（按 ClusterSnapshot.ServicePods 认，与依赖图、运行时、剖析同一个规则；已结束的 Pod 不算）；对不上时为 nil
-func servicePods(snap *cluster.ClusterSnapshot, namespace, name string) *model.ServicePods {
-	pods := snap.ServicePods(namespace, name)
+// servicePods 服务的 Pod 就绪数与总数（Pod 按 serviceresolve.Resolver.ResolveServiceEnv 认，与依赖图、运行时、剖析同一个规则；已结束的 Pod 不算）；对不上时为 nil
+func servicePods(pods []*cluster.Pod) *model.ServicePods {
 	if pods == nil {
 		return nil
 	}
@@ -182,15 +204,21 @@ func servicePods(snap *cluster.ClusterSnapshot, namespace, name string) *model.S
 func isK8sService(s *cluster.Service) bool { return len(s.Selector) > 0 }
 
 // untracedServices 没有链路数据的服务：带选择器、链路里没有的 K8s Service，按命名空间、名字排序。
-// 链路里的服务按对应规则（ClusterSnapshot.ResolveService）认到同一个工作负载的 K8s Service 算同一个服务，不另列
+// 链路里的服务按对应规则（serviceresolve.Resolver.ResolveServiceEnv）认到的 K8s 落点里、同一个工作负载的 K8s Service 算同一个服务，不另列
 func untracedServices(snap *cluster.ClusterSnapshot) []*cluster.Service {
 	traced := map[string]bool{}
-	tracedWorkloads := map[string]bool{} // 命名空间/类型/名字
+	tracedWorkloads := map[string]bool{} // 落点的 K8s 命名空间/类型/名字（cluster.ObjectKey）
 	if snap.OTel != nil {
 		for _, a := range snap.OTel.APMServices {
-			traced[a.Namespace+"/"+a.Name] = true
-			if k := snap.ResolveService(a.Namespace, a.Name).WorkloadKey(); k != "" {
-				tracedWorkloads[a.Namespace+"/"+k] = true
+			env := a.Environment
+			t := serviceresolve.Of(snap).ResolveServiceEnv(a.Namespace, a.Name, &env)
+			placed := t.K8sNamespace // 按 K8s 落点：链路服务的命名空间可以与 K8s 命名空间不同
+			if placed == "" {
+				placed = a.Namespace
+			}
+			traced[a.Namespace+"/"+a.Name], traced[placed+"/"+a.Name] = true, true
+			if k := t.ObjectKey(); k != "" {
+				tracedWorkloads[k] = true
 			}
 		}
 	}
@@ -201,7 +229,7 @@ func untracedServices(snap *cluster.ClusterSnapshot) []*cluster.Service {
 		if !isK8sService(s) || traced[ns+"/"+name] {
 			continue
 		}
-		if k := snap.ResolveService(ns, name).WorkloadKey(); k != "" && tracedWorkloads[ns+"/"+k] {
+		if k := serviceresolve.Of(snap).ResolveService(ns, name).ObjectKey(); k != "" && tracedWorkloads[k] {
 			continue
 		}
 		out = append(out, s)
@@ -232,18 +260,19 @@ func groupByWorkload(snap *cluster.ClusterSnapshot, services []*cluster.Service)
 	byKey := map[string]*acc{}
 	for _, svc := range services {
 		ns, name := svc.Summary.Namespace, svc.Summary.Name
-		t := snap.ResolveService(ns, name)
-		key := t.WorkloadKey()
-		if key == "" {
+		t := serviceresolve.Of(snap).ResolveService(ns, name)
+		object := t.ObjectKey() // 同一个工作负载 = 落点的 K8s 命名空间、类型、名字都相同
+		if object == "" {
 			groups = append(groups, &acc{names: []string{ns + "/" + name}})
 			continue
 		}
-		if g, ok := byKey[ns+"/"+key]; ok {
+		key := ns + "\x00" + object // 只在同一个命名空间的 Service 之间并组
+		if g, ok := byKey[key]; ok {
 			g.names = append(g.names, ns+"/"+name)
 			continue
 		}
 		g := &acc{workload: ns + "/" + t.Workload, names: []string{ns + "/" + name}}
-		byKey[ns+"/"+key] = g
+		byKey[key] = g
 		groups = append(groups, g)
 	}
 	out := make([]serviceGroup, 0, len(groups))
@@ -296,17 +325,17 @@ func ServiceStatus(risk *aiops.EntityRisk) model.ViewStatus {
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
-// traceLookup 这个集群的 K8s Service 在链路里的名字（ClusterSnapshot.TracedService）；没有快照时一律当作没有链路数据
+// traceLookup 这个集群的 K8s Service 在链路里的名字（serviceresolve.Resolver.TracedService）；没有快照时一律当作没有链路数据
 func (q *ServicesQuery) traceLookup(clusterID string) func(namespace, name string) (string, bool) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return func(string, string) (string, bool) { return "", false }
 	}
-	return snap.TracedService
+	return serviceresolve.Of(snap).TracedService
 }
 
-// ServicePageRef 服务页认的名字（namespace/name）：K8s Service 与链路里的服务按对应规则是同一个时给链路名
-// （ClusterSnapshot.TracedName），没有快照或对不上时原样
+// ServicePageRef 服务页认的名字（namespace/name）：K8s Service 与链路里的服务按对应规则是同一个时给链路服务的命名空间与名字
+// （serviceresolve.Resolver.TracedIdentityOf，按 K8s 落点反查），没有快照或对不上时原样
 func (q *ServicesQuery) ServicePageRef(_ context.Context, clusterID, ref string) string {
 	ns, name, ok := strings.Cut(ref, "/")
 	if !ok {
@@ -316,5 +345,16 @@ func (q *ServicesQuery) ServicePageRef(_ context.Context, clusterID, ref string)
 	if err != nil || snap == nil {
 		return ref
 	}
-	return ns + "/" + snap.TracedName(ns, name)
+	if id, ok := serviceresolve.Of(snap).TracedIdentityOf(ns, name); ok {
+		return id.Namespace + "/" + id.Name // 链路服务的命名空间可以与 K8s Service 的不同（按 K8s 落点反查）
+	}
+	return ref
+}
+
+// serviceK8sRef 对应规则认到的 K8s 对象；认不出（第 4 步）时为 nil
+func serviceK8sRef(t serviceresolve.ServiceTarget) *model.ServiceK8sRef {
+	if t.Basis == "" {
+		return nil
+	}
+	return &model.ServiceK8sRef{Namespace: t.K8sNamespace, Kind: t.Kind, Workload: t.Workload, Basis: t.Basis}
 }

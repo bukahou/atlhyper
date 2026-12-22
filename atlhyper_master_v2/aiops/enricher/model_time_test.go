@@ -86,7 +86,7 @@ func TestModelContext_AllTimesInOneZoneWithOffset(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertOneOffset(t, "深度分析（重新调查）", prompts.BuildAnalysisUserPrompt(pc)+prompts.BuildReinvestigationNote("ops", "看一下", prev), "+09:00")
-	assertOneOffset(t, "复盘起草", prompts.BuildPostmortemUserPrompt(pc, prompts.PostmortemTimes{}, ""), "+09:00")
+	assertOneOffset(t, "复盘起草", prompts.BuildPostmortemUserPrompt(pc, prompts.PostmortemTimes{}, "", nil), "+09:00")
 	if strings.Contains(prompts.BuildBackgroundPrompt(pc).User, "UTC（带 Z）") {
 		t.Errorf("不再让模型自己换算时区")
 	}

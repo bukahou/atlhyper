@@ -2,6 +2,7 @@ package query
 
 import (
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -245,6 +246,78 @@ func TestServiceMap_AppDepth(t *testing.T) {
 	for name, d := range want {
 		if depth[name] != d {
 			t.Errorf("%s：第 %d 列，期望 %d（全部：%v）", name, depth[name], d, depth)
+		}
+	}
+}
+
+// 线读合成的调用边：被调方这段时间没有自己的段（没起来）时补上它的方块并连上线，两边对不上时线标出问题
+func TestServiceMap_CallerSideCalleeDown(t *testing.T) {
+	now := time.Now()
+	snap := &cluster.ClusterSnapshot{
+		FetchedAt: now,
+		Services:  []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout"}}},
+		OTel: &cluster.OTelSnapshot{
+			ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "checkout", LastSeen: now.Add(-time.Hour)}},
+			APMTopology: &apm.Topology{
+				Nodes:       []apm.TopologyNode{{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service", SuccessRate: 1}},
+				CallerSide:  true,
+				CallerEdges: []apm.CallerEdge{{Namespace: "shop", Service: "gateway", PeerHost: "checkout", Calls: 30, Errors: 30, RPS: 0.3}},
+			},
+		},
+	}
+	m := serviceMap(snap, nil, nil)
+	var down *model.ServiceMapNode
+	for i := range m.Nodes {
+		if m.Nodes[i].ID == "shop/checkout" {
+			down = &m.Nodes[i]
+		}
+	}
+	if down == nil || down.Kind != "service" || down.Name != "checkout" {
+		t.Fatalf("补上被调方的方块：%+v", m.Nodes)
+	}
+	if len(m.Edges) != 1 || m.Edges[0].Source != "shop/gateway" || m.Edges[0].Target != "shop/checkout" || m.Edges[0].Tone != model.ToneCrit {
+		t.Errorf("线：%+v", m.Edges)
+	}
+}
+
+// 两个命名空间里同名、环境不同的服务：图上是两块，各自标出靠环境分开；名字唯一的、数据库不标
+func TestServiceMap_SameNameDistinguished(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{APMTopology: &apm.Topology{
+		Nodes: []apm.TopologyNode{
+			{Id: apm.ServiceNodeID("shop-dev", "library", "dev"), Name: "library", Namespace: "shop-dev", Environment: "dev", Type: "service", SuccessRate: 1},
+			{Id: apm.ServiceNodeID("shop", "library", "prod"), Name: "library", Namespace: "shop", Environment: "prod", Type: "service", SuccessRate: 1},
+			{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service", SuccessRate: 1},
+			{Id: "postgresql:inv", Name: "postgresql:inv", Type: "database", SuccessRate: 1},
+		},
+		Edges: []apm.TopologyEdge{{Source: "shop/gateway", Target: apm.ServiceNodeID("shop", "library", "prod")}},
+	}}}
+	got := map[string]string{}
+	for _, n := range serviceMap(snap, nil, nil).Nodes {
+		got[n.ID] = n.DistinguishBy
+	}
+	want := map[string]string{
+		apm.ServiceNodeID("shop-dev", "library", "dev"): model.DistinguishEnvironment,
+		apm.ServiceNodeID("shop", "library", "prod"):    model.DistinguishEnvironment,
+		"shop/gateway": "", "postgresql:inv": "",
+	}
+	for id, by := range want {
+		if got[id] != by {
+			t.Errorf("%s：%q，期望 %q（全部：%v）", id, got[id], by, got)
+		}
+	}
+}
+
+// 入口状态按多长一段算随响应给（与 Agent 查入口「现在」的读数同一个常量）；没有拓扑数据时也给
+func TestGetServiceMap_EntryWindow(t *testing.T) {
+	withTopology := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{APMTopology: &apm.Topology{}}}
+	for name, snap := range map[string]*cluster.ClusterSnapshot{"有拓扑": withTopology, "没有拓扑": {OTel: &cluster.OTelSnapshot{}}} {
+		q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+		m, err := q.GetServiceMap(t.Context(), "c1", nil)
+		if err != nil || m == nil {
+			t.Fatalf("%s：%v %v", name, m, err)
+		}
+		if want := int(slomodel.IngressRecentWindow.Seconds()); m.EntryWindowSeconds != want || want == 0 {
+			t.Errorf("%s：entryWindowSeconds = %d，want %d", name, m.EntryWindowSeconds, want)
 		}
 	}
 }

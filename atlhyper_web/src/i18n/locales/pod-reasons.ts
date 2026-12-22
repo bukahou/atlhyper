@@ -1,6 +1,7 @@
 /**
  * 容器 / Pod 状态原因（K8s 的 reason 原值 → 话）只有这一份：资源清单、节点详情、⌘K、Pod 与工作负载抽屉、
- * 通知「容器出问题」的条件、设计规范页「怎么说话」都取它。没列到的原因页面显示原值。
+ * 通知「容器出问题」的条件、设计规范页「怎么说话」、事件的原因（含检测自己的 RecentCrash / NotReady）都取它。
+ * 资源页没列到的原因显示原值（K8s 自己的叫法）；事件的原因没列到时写通用说法。中文与后端 aiops/display_problem.go 逐条相同（后端测试核对）。
  */
 export const podReasonsZh: Record<string, string> = {
   CrashLoopBackOff: "反复被终止",
@@ -21,6 +22,8 @@ export const podReasonsZh: Record<string, string> = {
   Evicted: "被驱逐",
   ContainerStatusUnknown: "状态不明",
   Terminating: "Pod 正在被删除",
+  RecentCrash: "刚崩溃过，已重启",
+  NotReady: "没就绪",
 };
 
 export const podReasonsJa: Record<string, string> = {
@@ -42,4 +45,6 @@ export const podReasonsJa: Record<string, string> = {
   Evicted: "退避された",
   ContainerStatusUnknown: "状態不明",
   Terminating: "Pod の削除中",
+  RecentCrash: "直前にクラッシュして再起動",
+  NotReady: "準備できていない",
 };

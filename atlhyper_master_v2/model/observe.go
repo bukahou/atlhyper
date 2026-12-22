@@ -10,12 +10,17 @@ type FreshnessStatus string
 const (
 	// FreshnessLive 数据新鲜
 	FreshnessLive FreshnessStatus = "live"
-	// FreshnessIdle 超过阈值，但采集链路是好的 —— 就是没有请求
+	// FreshnessIdle 超过阈值，但采集链路是好的 —— 就是没有请求；日志另含「链路还在来、但没超过平时最长的空档」（本来就少打日志）
 	FreshnessIdle FreshnessStatus = "idle"
 	// FreshnessStale 采集异常：连拉取式的 metrics 都停了
 	FreshnessStale FreshnessStatus = "stale"
 	// FreshnessAbsent 从未有过数据（新集群，或该信号未接入）
 	FreshnessAbsent FreshnessStatus = "absent"
+	// FreshnessClockSkew 数据时刻比主控现在还晚、超过容许的时钟偏差：来源时钟异常，不算新鲜
+	FreshnessClockSkew FreshnessStatus = "clock_skew"
+	// FreshnessSilent 日志断流：超过阈值、也超过这个集群日志平时最长的空档没有新日志，而链路还在来（有请求）。
+	// 在平时的空档以内（本来就少打日志）、或主控刚启动还没学满一天时不用它，给 idle
+	FreshnessSilent FreshnessStatus = "silent"
 )
 
 // SignalFreshnessItem 单个信号的新鲜度
@@ -24,6 +29,16 @@ type SignalFreshnessItem struct {
 	LastDataAt string          `json:"lastDataAt,omitempty"` // RFC3339；从未有数据时为空
 	LagSeconds int64           `json:"lagSeconds"`
 	Status     FreshnessStatus `json:"status"`
+	// SilentServices 只在日志一项、且日志整体还在来（live）时给：超过 15 分钟、也超过这个服务平时最长的空档没来日志的服务
+	// （主控连续看满 24 小时、认识这个服务满 24 小时才判；本来就少打日志的不算）；没有时不给
+	SilentServices []SilentLogService `json:"silentServices,omitempty"`
+}
+
+// SilentLogService 日志可能断了的一个服务：最新一条的时刻、平时最长的空档
+type SilentLogService struct {
+	Service         string `json:"service"`
+	LastDataAt      string `json:"lastDataAt"` // RFC 3339，UTC
+	UsualGapSeconds int64  `json:"usualGapSeconds"`
 }
 
 // FreshnessResponse GET /api/v2/observe/freshness 的响应
@@ -34,7 +49,7 @@ type FreshnessResponse struct {
 	CollectorHealthy bool `json:"collectorHealthy"`
 	// Headline 顶栏「实时 · N 秒前」那一项：以 K8s 快照为准（Agent 定时推送，最能说明还连着集群）
 	Headline FreshnessHeadline `json:"headline"`
-	// EarliestAt 指标、链路、日志都还留着的最早时间（RFC 3339，UTC）；更早的已过保留期。查不到为 null
+	// EarliestAt 指标、链路、日志都还留着的最早时间（RFC 3339，UTC）；更早的已过保留期。查不到、或比主控现在还晚超过容许的时钟偏差时为 null
 	EarliestAt *string `json:"earliestAt"`
 }
 

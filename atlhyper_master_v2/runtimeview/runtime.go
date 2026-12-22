@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -221,10 +222,10 @@ func deref(v *float64) float64 {
 	return *v
 }
 
-// TotalPods 这个服务的 Pod 数（按 ClusterSnapshot.ServicePods 认，与服务列表、依赖图、剖析同一个规则）
+// TotalPods 这个服务的 Pod 数（按 serviceresolve.Resolver.ServicePods 认，与服务列表、依赖图、剖析同一个规则）
 func TotalPods(snap *cluster.ClusterSnapshot, namespace, name string) int {
 	if snap == nil {
 		return 0
 	}
-	return len(snap.ServicePods(namespace, name))
+	return len(serviceresolve.Of(snap).ServicePods(namespace, name))
 }

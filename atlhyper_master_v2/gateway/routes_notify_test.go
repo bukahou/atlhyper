@@ -28,6 +28,10 @@ func TestRoutes_NotifyDeclared(t *testing.T) {
 		"GET /api/v2/notify/silences":              false,
 		"POST /api/v2/notify/silences":             true,
 		"POST /api/v2/notify/silences/{id}/expire": true,
+		"GET /api/v2/maintenance-windows":          false,
+		"POST /api/v2/maintenance-windows":         true,
+		"PUT /api/v2/maintenance-windows/{id}":     true,
+		"DELETE /api/v2/maintenance-windows/{id}":  true,
 	}
 	found := map[string]bool{}
 	for _, s := range r.specs {
@@ -72,6 +76,10 @@ func TestRoutes_NotifyRequiresOperator(t *testing.T) {
 		{"GET", "/api/v2/notify/silences"},
 		{"POST", "/api/v2/notify/silences"},
 		{"POST", "/api/v2/notify/silences/1/expire"},
+		{"GET", "/api/v2/maintenance-windows"},
+		{"POST", "/api/v2/maintenance-windows"},
+		{"PUT", "/api/v2/maintenance-windows/1"},
+		{"DELETE", "/api/v2/maintenance-windows/1"},
 	}
 	for _, c := range requests {
 		if got := call(t, h, c.method, c.path, 0); got != http.StatusUnauthorized {

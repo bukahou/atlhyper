@@ -26,6 +26,8 @@ export function getTracesList(
   clusterId: string,
   params?: TraceTimeRangeQuery & {
     service?: string;
+    namespace?: string;
+    env?: string;
     operation?: string;
     min_duration?: string;
     max_duration?: string;
@@ -40,11 +42,22 @@ export function getTracesList(
   return get<ObserveResponse<TraceListPayload>>("/api/v2/observe/traces", { cluster_id: clusterId, ...params }, signal);
 }
 
-/** 获取服务时序趋势 (Concentrator 预聚合) */
-export function getAPMServiceSeries(clusterId: string, serviceName: string, minutes?: number, signal?: AbortSignal) {
+/** 服务时序的范围：namespace 不给 = 不分命名空间；env 不给 = 全部环境，空串 = 未标环境 */
+export interface ServiceSeriesScope {
+  namespace?: string;
+  env?: string;
+}
+
+/** 获取服务时序趋势（按时间桶，经 Agent 查） */
+export function getAPMServiceSeries(clusterId: string, serviceName: string, minutes?: number, scope: ServiceSeriesScope = {}, signal?: AbortSignal) {
   return get<ObserveResponse<APMServiceSeriesResponse>>(
     `/api/v2/observe/traces/services/${encodeURIComponent(serviceName)}/series`,
-    { cluster_id: clusterId, ...(minutes ? { minutes: String(minutes) } : {}) },
+    {
+      cluster_id: clusterId,
+      ...(minutes ? { minutes: String(minutes) } : {}),
+      ...(scope.namespace ? { namespace: scope.namespace } : {}),
+      ...(scope.env !== undefined ? { env: scope.env } : {}),
+    },
     signal,
   );
 }
@@ -54,6 +67,8 @@ export function getTracesCorrelations(
   clusterId: string,
   params: TraceTimeRangeQuery & {
     service: string;
+    namespace?: string;
+    env?: string;
     operation?: string;
     mode: "latency" | "failure";
   },
@@ -78,6 +93,6 @@ export function getTraceDetail(clusterId: string, traceId: string, signal?: Abor
 /** 链路页顶上的四个数（某个服务在这个时间窗的请求数、出错占比、P95、最慢的一段）。类型由 api/openapi.yaml 生成 */
 export type TraceOverview = import("@/types/api.gen").components["schemas"]["TraceOverview"];
 
-export function getTracesOverview(clusterId: string, service: string, range: TraceTimeRangeQuery, signal?: AbortSignal) {
-  return get<TraceOverview>("/api/v2/observe/traces/overview", { cluster_id: clusterId, ...(service ? { service } : {}), ...range }, signal);
+export function getTracesOverview(clusterId: string, service: string, env: string | null, range: TraceTimeRangeQuery, signal?: AbortSignal) {
+  return get<TraceOverview>("/api/v2/observe/traces/overview", { cluster_id: clusterId, ...(service ? { service } : {}), ...(env !== null ? { env } : {}), ...range }, signal);
 }

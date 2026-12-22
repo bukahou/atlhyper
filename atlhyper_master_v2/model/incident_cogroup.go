@@ -26,9 +26,24 @@ const (
 	NodeGroupWaitSeconds   = 4 * 60
 )
 
+// 同一次发布带出的几起（风险状态机开的事件）：主体是工作负载，它在这一轮异常开始前 ReleaseLeadSeconds 之内
+// （到开始后 ReleaseLagSeconds 为止：发布与异常常在同一份快照里先后被看到）有一次同步带来、带提交号的发布；
+// 同一个集群里同一个同步应用、同一个提交的发布带出的、开立时间彼此相隔不超过 ReleaseGroupWindowSeconds 的
+// 达到 ReleaseGroupMinIncidents 起归成一组。只认同步（Argo CD）记下的提交号：手动改、认不出来源的发布不归
+const (
+	ReleaseLeadSeconds        = 10 * 60
+	ReleaseLagSeconds         = 60
+	ReleaseGroupWindowSeconds = 5 * 60
+	ReleaseGroupMinIncidents  = 2
+)
+
 // 一组是哪一种（IncidentCoGroup.kind）
 const (
 	CoGroupKindSimultaneous = "simultaneous" // 同一时刻同一条检测在几个对象上一起触发
 	CoGroupKindReplicas     = "replicas"     // 同一组副本先后出同样的事
 	CoGroupKindNode         = "node"         // 同一台节点不就绪或重启时出的事（代表是节点那一起）
+	CoGroupKindRelease      = "release"      // 同一次发布（同一个同步应用、同一个提交）带出的几起
 )
+
+// CoGroupKinds 全部组的种类（给模型的工具说明从它渲染）
+var CoGroupKinds = []string{CoGroupKindSimultaneous, CoGroupKindReplicas, CoGroupKindNode, CoGroupKindRelease}

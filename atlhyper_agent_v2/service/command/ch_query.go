@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
+	logmodel "AtlHyper/model_v3/log"
 )
 
 // =============================================================================
@@ -48,7 +49,7 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		if p.StatusClass != "" { // 与 StatusCode 二选一（Validate 已核对）
 			status = p.StatusClass
 		}
-		return s.traceQueryRepo.ListTraces(ctx, p.Service, p.Operation, p.MinDurationMs, limit,
+		return s.traceQueryRepo.ListTraces(ctx, p.Service, p.Scope(), p.Operation, p.MinDurationMs, limit,
 			p.SinceOr(5*time.Minute), p.Sort, start, end, status, p.Method)
 
 	case command.TraceListServices:
@@ -59,7 +60,7 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		if mode == "" {
 			mode = apm.CorrelationModeFailure
 		}
-		return s.traceQueryRepo.GetTraceCorrelations(ctx, p.Service, p.Operation, mode, p.SinceOr(60*time.Minute), start, end)
+		return s.traceQueryRepo.GetTraceCorrelations(ctx, p.Service, p.Scope(), p.Operation, mode, p.SinceOr(60*time.Minute), start, end)
 
 	case command.TraceTopology:
 		return s.traceQueryRepo.GetTopology(ctx, p.SinceOr(15*time.Minute), start, end)
@@ -68,21 +69,21 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		return s.traceQueryRepo.ListOperations(ctx, p.SinceOr(15*time.Minute), start, end)
 
 	case command.TraceHTTPStats:
-		return s.traceQueryRepo.GetHTTPStats(ctx, p.Service, p.SinceOr(15*time.Minute), start, end)
+		return s.traceQueryRepo.GetHTTPStats(ctx, p.Service, p.Scope(), p.SinceOr(15*time.Minute), start, end)
 
 	case command.TraceDBStats:
-		return s.traceQueryRepo.GetDBStats(ctx, p.Service, p.SinceOr(15*time.Minute), start, end)
+		return s.traceQueryRepo.GetDBStats(ctx, p.Service, p.Scope(), p.SinceOr(15*time.Minute), start, end)
 
 	case command.TraceErrorGroups:
 		from, _ := time.Parse(time.RFC3339Nano, start) // Validate 已核对：error_groups 必有起止
 		to, _ := time.Parse(time.RFC3339Nano, end)
 		return s.traceQueryRepo.GetErrorGroups(ctx, repository.ErrorGroupsQuery{
-			From: from, To: to, Service: p.Service, Operation: p.Operation, ErrorType: p.ErrorType, Peer: p.Peer, Class: p.Class, Group: p.Group,
-			Series: p.Series, BaselineDays: p.BaselineDays, Samples: p.Samples, Limit: p.Limit, StepSeconds: p.StepSeconds,
+			From: from, To: to, Service: p.Service, Namespace: p.Namespace, Env: p.Env, Operation: p.Operation, ErrorType: p.ErrorType, Peer: p.Peer, Class: p.Class, Group: p.Group,
+			Series: p.Series, BaselineDays: p.BaselineDays, Samples: p.Samples, Limit: p.Limit, StepSeconds: p.StepSeconds, EventTypesOnly: p.EventTypesOnly,
 		})
 
 	case command.TraceServiceSeries:
-		return s.traceQueryRepo.GetServiceTimeSeries(ctx, p.Service, p.Namespace, p.SinceOr(60*time.Minute), start, end, int64(p.StepSeconds))
+		return s.traceQueryRepo.GetServiceTimeSeries(ctx, p.Service, p.Scope(), p.SinceOr(60*time.Minute), start, end, int64(p.StepSeconds))
 
 	case command.TraceEdgeSeries:
 		return s.traceQueryRepo.GetEdgeSeries(ctx, p.Namespace, start, end, int64(p.StepSeconds))
@@ -100,7 +101,7 @@ func (s *commandService) handleGenAIQuery(ctx context.Context, p command.QueryTr
 	}
 	opts := repository.GenAIQueryOptions{
 		Service: p.Service, Since: p.SinceOr(24 * time.Hour), StartTime: p.StartTime, EndTime: p.EndTime, Limit: p.Limit, TZ: p.TZ,
-		Namespace: p.Namespace, Agent: p.Agent, Entry: p.Entry,
+		Namespace: p.Namespace, Agent: p.Agent, Entry: p.Entry, Env: p.Env,
 	}
 	switch p.Action() {
 	case command.TraceGenAIUses:
@@ -141,11 +142,14 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 		Query:     p.Query,
 		Service:   p.Service,
 		Namespace: p.Namespace,
+		Env:       p.Env,
 		Level:     p.Level,
 		Scope:     p.Scope,
-		Since:     p.SinceOr(15 * time.Minute),
-		StartTime: p.StartTime,
-		EndTime:   p.EndTime,
+		Since:     p.SinceOr(logmodel.DefaultWindow),
+		// 测试工具名单的命名空间：查询里就排除，总数与条目都不含
+		ExcludeNamespaces: p.HiddenNamespaces,
+		StartTime:         p.StartTime,
+		EndTime:           p.EndTime,
 	}
 	if p.SubAction == command.LogsHistogram {
 		res, err := s.logQueryRepo.QueryHistogram(ctx, opts)
@@ -183,6 +187,8 @@ func (s *commandService) handleQueryProbes(ctx context.Context, cmd *command.Com
 		return s.probeQueryRepo.Buckets(ctx, s.clusterID, p.Host, probeRange(p, 24*time.Hour), time.Duration(p.BucketSeconds)*time.Second, false)
 	case command.ProbesSeries:
 		return s.probeQueryRepo.Buckets(ctx, s.clusterID, p.Host, probeRange(p, 6*time.Hour), time.Duration(p.BucketSeconds)*time.Second, true)
+	case command.ProbesLastFailure:
+		return s.probeQueryRepo.LastFailure(ctx, s.clusterID, p.Host, probeRange(p, 6*time.Hour), p.Expect)
 	}
 	return nil, fmt.Errorf("unknown probes sub_action: %s", p.SubAction) // Validate 已拦下，走不到
 }
@@ -233,7 +239,7 @@ func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Co
 		if s.runtimeQueryRepo == nil {
 			return nil, errClickHouseNotConfigured
 		}
-		return s.runtimeQueryRepo.GetRuntime(ctx, p.Service, p.Namespace, p.SinceOr(time.Hour), p.StartTime, p.EndTime)
+		return s.runtimeQueryRepo.GetRuntime(ctx, p.Service, p.Namespace, p.Env, p.SinceOr(time.Hour), p.StartTime, p.EndTime)
 	case command.MetricsGetPodSeries, command.MetricsGetWorkloadSeries:
 		return s.podSeries(ctx, p)
 	case command.MetricsIngressSeries:
@@ -270,4 +276,16 @@ func (s *commandService) podSeries(ctx context.Context, p command.QueryMetricsPa
 		return s.podSeriesQueryRepo.PodSeries(ctx, p.Namespace, p.Pod, p.Metric, start, end, step)
 	}
 	return s.podSeriesQueryRepo.WorkloadSeries(ctx, p.Namespace, p.Owners, p.Metric, start, end, step)
+}
+
+// handleCheckConformance 接入体检现查一个服务名，交回这次的结果
+func (s *commandService) handleCheckConformance(ctx context.Context, cmd *command.Command) (any, error) {
+	if s.conformance == nil {
+		return nil, errClickHouseNotConfigured
+	}
+	var p command.CheckConformanceParams
+	if err := parseQuery(cmd, &p); err != nil {
+		return nil, err
+	}
+	return s.conformance.RecheckService(ctx, p.Service)
 }

@@ -1,13 +1,16 @@
 package aiops
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 自定告警条件的名字与阈值：没有通知设置权限的人（访客、1 级）在事件列表与详情里都拿不到；2 级拿得到
@@ -54,9 +57,51 @@ func TestIncidentConditionSpecificsByLevel(t *testing.T) {
 	}
 }
 
-// 裁剪用的权限名与网关权限表一致（2 级的通知设置）
+// 维护时段的名字：没有通知设置权限的人在列表与详情（页头、时间线的展示与原文）里都拿不到，只知道是维护时段；2 级拿得到
+func TestIncidentWindowNameByLevel(t *testing.T) {
+	const name = "示例时段名"
+	inc := closedWorkloadIncident()
+	overdueAt := inc.StartedAt.Add(time.Minute)
+	inc.Expected = &aiops.IncidentExpected{Kind: aiops.ExpectedKindWindow, Label: name, Ref: "7", Until: overdueAt, OverdueAt: &overdueAt}
+	overdue := aiops.ExpectedOverdueDetail{Kind: aiops.ExpectedKindWindow, Label: name, Reason: aiops.OverdueWindowEnded}
+	raw, _ := json.Marshal(overdue)
+	detail := &aiops.IncidentDetail{Incident: inc, Timeline: []*aiops.IncidentTimeline{{EventType: aiops.TimelineExpectedOverdue, Detail: string(raw)}},
+		TimelineView: []aiops.IncidentTimelineItem{{Kind: aiops.TimelineItemExpectedOverdue, Expected: &overdue}}}
+	h := NewAIOpsIncidentHandler(&stubIncidentQuery{detail: detail, incidents: []*aiops.Incident{&inc}})
+	for _, c := range []struct {
+		path, pattern string
+		handle        http.HandlerFunc
+		hidden        int // 标着「隐去了」的有几处（详情：页头、时间线的展示与原文）
+	}{
+		{"/api/v2/aiops/incidents/inc-1", "GET /api/v2/aiops/incidents/{id}", h.Detail, 3},
+		{"/api/v2/aiops/incidents?cluster_id=c1", "GET /api/v2/aiops/incidents", h.List, 1},
+	} {
+		for _, level := range []int{middleware.RoleMember, middleware.RoleViewer, middleware.RoleOperator} {
+			mux := http.NewServeMux()
+			mux.HandleFunc(c.pattern, c.handle)
+			req := httptest.NewRequest(http.MethodGet, c.path, nil)
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: level})))
+			body, allowed := rec.Body.String(), level >= middleware.RoleOperator
+			hidden := strings.Count(body, `"labelHidden":true`) + strings.Count(body, `\"labelHidden\":true`)
+			if strings.Contains(body, name) != allowed || (allowed && hidden != 0) || (!allowed && hidden != c.hidden) || !strings.Contains(body, `"kind":"window"`) {
+				t.Errorf("%s 级 %d：给不给名字 %v、隐去 %d 处：%s", c.path, level, allowed, hidden, body)
+			}
+		}
+	}
+	if inc.Expected.Label != name || detail.TimelineView[0].Expected.Label != name {
+		t.Error("不改原对象")
+	}
+}
+
+// 裁剪用的权限名与网关权限表一致（2 级的通知设置）；读调查结论与复盘的人至少是同一级（给模型的材料里带时段名与条件名）
 func TestConditionSpecificsPermission_MatchesGateway(t *testing.T) {
 	if aiops.ConditionSpecificsPermission != string(middleware.PermNotifyManage) || middleware.MinLevelFor(middleware.PermNotifyManage) != middleware.RoleOperator {
 		t.Errorf("ConditionSpecificsPermission = %q", aiops.ConditionSpecificsPermission)
+	}
+	for _, perm := range []middleware.Permission{model.InvestigationPermission, middleware.PermIncidentManage} {
+		if middleware.MinLevelFor(perm) < middleware.MinLevelFor(middleware.PermNotifyManage) {
+			t.Errorf("%s 比通知设置低：模型写的内容会把时段名带给看不到它的人", perm)
+		}
 	}
 }

@@ -10,7 +10,8 @@ import (
 
 // 第 45 版：ai_messages 加出口遮挡与收窄的计数两列。已有的行为空串；空库与第 44 版的已有库都能写进、读回
 func TestMigrate_AIMessageEgress(t *testing.T) {
-	existing := upTo(t, 44)
+	t.Parallel()
+	existing := openTestDBAt(t, 44)
 	execAll(t, existing,
 		`INSERT INTO ai_conversations (id, user_id, cluster_id, title, created_at, updated_at) VALUES (1, 7, 'c1', 't', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`,
 		`INSERT INTO ai_messages (id, conversation_id, role, content, created_at, view_permission, sensitivity, access_label, withheld_reason) VALUES
@@ -21,10 +22,7 @@ func TestMigrate_AIMessageEgress(t *testing.T) {
 	if got := scalar(t, existing, `SELECT redactions || '|' || narrowed FROM ai_messages WHERE id = 1`); got != "|" {
 		t.Errorf("旧行应为空串：%q", got)
 	}
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	execAll(t, fresh, `INSERT INTO ai_conversations (id, user_id, cluster_id, title, created_at, updated_at) VALUES (1, 7, 'c1', 't', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`)
 	d := &aiMessageDialect{}
 	for name, db := range map[string]*sql.DB{"第 44 版的已有库": existing, "空库": fresh} {

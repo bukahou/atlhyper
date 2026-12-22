@@ -29,6 +29,7 @@ type BriefSource interface {
 
 // BriefBuilder 生成总览简报（网关只认它）。withInvestigation：调用人有 ai.analyze，有事件时多一句调查定的根因
 type BriefBuilder interface {
+	// Brief now 带看的人的时区：事件那一段的「最近 7 天」按它的日历切（与事件页的汇总同一个算法）；其余时刻一律按 UTC 写
 	Brief(ctx context.Context, clusterID string, now time.Time, withInvestigation bool) (*model.OverviewBrief, error)
 }
 
@@ -59,7 +60,7 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 		}
 		sig = &model.OverviewSignals{}
 	}
-	ov, err := b.src.GetIncidentsOverview(ctx, clusterID, time.UTC, now)
+	ov, err := b.src.GetIncidentsOverview(ctx, clusterID, now.Location(), now)
 	if err != nil {
 		failed(model.BriefPartIncidents, err)
 		ov = nil
@@ -77,8 +78,8 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 	var detail *aiops.IncidentDetail
 	var restarts *memberRestarts
 	var finding *model.Phrase
-	if ov != nil && ov.Active > 0 && ov.ActiveFirst != nil {
-		if detail, err = b.src.GetAIOpsIncidentDetail(ctx, ov.ActiveFirst.ID); err != nil {
+	if ov != nil && ov.Active > 0 && ov.ActiveLead != nil {
+		if detail, err = b.src.GetAIOpsIncidentDetail(ctx, ov.ActiveLead.ID); err != nil {
 			failed(model.BriefPartIncidentDetail, err)
 			detail = nil
 		}
@@ -90,7 +91,7 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 			}
 		}
 		if withInvestigation {
-			inv, err := b.src.GetIncidentInvestigation(ctx, ov.ActiveFirst.ID, nil) // 只用结论，不用步骤
+			inv, err := b.src.GetIncidentInvestigation(ctx, ov.ActiveLead.ID, nil) // 只用结论，不用步骤
 			switch {
 			case err != nil:
 				failed(model.BriefPartInvestigation, err)
@@ -165,7 +166,7 @@ func recentMemberRestarts(detail *aiops.IncidentDetail, pods []cluster.Pod, cuto
 // briefOf 规则本身（纯函数）。restarts 为 nil = 没有近期重启过的成员 Pod（或读不到），不说重启那句；sloSum 为 nil = 入口达标情况没读到（不说入口那句）
 func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, restarts *memberRestarts, risk *aiops.ClusterRisk, sig *model.OverviewSignals, sloSum *model.SLOSummary, now time.Time) *model.OverviewBrief {
 	grid := kpiGrid(sig, now)
-	out := &model.OverviewBrief{GeneratedAt: now.UTC().Format(time.RFC3339), Basis: sig.Basis, Body: []model.Phrase{}, Minutes: make([]string, len(grid)), KPIs: briefKPIs(sig, risk, grid),
+	out := &model.OverviewBrief{GeneratedAt: now.UTC().Format(time.RFC3339), Basis: sig.Basis, Body: []model.Phrase{}, Minutes: make([]string, len(grid)), KPIs: briefKPIs(sig, risk, grid, now),
 		Unavailable: []string{}}
 	if out.Basis == nil {
 		out.Basis = []string{}
@@ -175,9 +176,9 @@ func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, restarts
 	}
 	if n := len(grid); n > 0 {
 		end := grid[n-1].Add(time.Minute) // 每格是一分钟的开始，最后一格算到它的末尾
-		out.Window, out.ValueWindow = model.WindowBetween(grid[0], end), model.WindowBetween(grid[n-1], end)
+		out.Window = model.WindowBetween(grid[0], end)
 	}
-	if ov != nil && ov.Active > 0 && ov.ActiveFirst != nil {
+	if ov != nil && ov.Active > 0 && ov.ActiveLead != nil {
 		incidentBrief(out, ov, detail, restarts)
 	} else {
 		calmBrief(out, ov, risk, sig, sloSum)
@@ -192,15 +193,17 @@ func unknownBrief(out *model.OverviewBrief, sig *model.OverviewSignals) {
 	out.Since = nil
 	body := []model.Phrase{}
 	for _, p := range out.Body {
-		if p.Code != CodeBriefQuietWeek && p.Code != CodeBriefRecentIncidents {
+		if p.Code != CodeBriefQuietWeek && p.Code != CodeBriefRecentIncidents && p.Code != CodeBriefRecentIncidentsRecovering {
 			body = append(body, p)
 		}
 	}
 	out.Body = body
 }
 
+// incidentBrief 说的是 ActiveLead（开始最早的进行中事件，归在还在进行的源头下 / 是同组组员时取源头 / 代表）：
+// 标题、右边的链（IncidentID）、详情与调查结论都取它的
 func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail *aiops.IncidentDetail, restarts *memberRestarts) {
-	first := ov.ActiveFirst
+	first := ov.ActiveLead
 	out.State = model.BriefStateIncident
 	out.Pill = model.BriefPillIncident
 	out.IncidentID = &first.ID
@@ -209,6 +212,11 @@ func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail
 		out.Tone = model.ToneCrit
 	}
 	out.Title = model.NewPhrase(CodeBriefIncidentPlain, map[string]any{"subject": first.SubjectName})
+	if detail != nil && detail.Clearing != nil {
+		// 风险已回落、正在确认：不再说「进行中」，正文第一句写还要多久（秒数由后端给）
+		out.Pill, out.Tone = model.BriefPillClearing, model.ToneWarn
+		out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentClearing, map[string]any{"remainingSeconds": detail.Clearing.RemainingSeconds}))
+	}
 	if detail != nil {
 		since := detail.StartedAt.UTC().Format(time.RFC3339)
 		out.Since = &since
@@ -226,6 +234,13 @@ func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentRestarts,
 				map[string]any{"pods": restarts.pods, "count": restarts.restarts, "span": int(RecentTerminationWindow / time.Second)}))
 		}
+	}
+	// 是源头 / 同组代表时，标题改说归到它下面（同时出问题）的几起：源头的说法优先（因果），其次同组
+	switch {
+	case first.Impacted > 0:
+		out.Title = model.NewPhrase(CodeBriefIncidentGroup, map[string]any{"root": first.SubjectName, "impacted": first.Impacted})
+	case first.CoGroupOthers > 0:
+		out.Title = model.NewPhrase(CodeBriefIncidentCoGroup, map[string]any{"subject": first.SubjectName, "others": first.CoGroupOthers})
 	}
 	if ov.Active > 1 {
 		out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentMore, map[string]any{"count": ov.Active - 1}))
@@ -258,9 +273,16 @@ func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiop
 	}
 	if ov != nil {
 		out.Since = ov.LastResolvedAt
-		if ov.Last7d > 0 {
+		switch {
+		case ov.Last7d > 0 && ov.MTTR.Lost > 0:
+			// 有失联关闭的：不说「都已恢复」（关闭不等于恢复，aiops.ClosedLost）
+			out.Body = append(out.Body, model.NewPhrase(CodeBriefRecentIncidentsLost, map[string]any{"count": ov.Last7d, "lost": ov.MTTR.Lost}))
+		case ov.Last7d > 0 && ov.MTTR.Recovering > 0:
+			// 有还在恢复观察的：风险回落了，但观察期没满，不说「都已恢复」
+			out.Body = append(out.Body, model.NewPhrase(CodeBriefRecentIncidentsRecovering, map[string]any{"count": ov.Last7d, "recovering": ov.MTTR.Recovering}))
+		case ov.Last7d > 0:
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefRecentIncidents, map[string]any{"count": ov.Last7d}))
-		} else {
+		default:
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefQuietWeek, nil))
 		}
 	}

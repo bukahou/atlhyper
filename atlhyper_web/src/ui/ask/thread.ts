@@ -2,7 +2,7 @@
  * 把对话的消息排成「一问一答」：每个用户问题后面跟着这一轮调过的工具（配上结果）与最后的回答。
  * 历史消息与正在输出的分段用同一个结构，界面只管画。纯函数，不做判断。
  */
-import type { AnswerFigure, ChatRefs, Message, StreamNotice, StreamSegment, ToolNarrowed, ToolWithheld } from "@/types/ai-chat";
+import type { AnswerFigure, ChatEnd, ChatRefs, Message, StreamNotice, StreamSegment, ToolNarrowed, ToolWithheld } from "@/types/ai-chat";
 
 export interface ThreadStep {
   callId: string;
@@ -35,6 +35,10 @@ export interface ThreadTurn {
   refs: ChatRefs | null;
   /** 输出时后端给的提示（省略了较早的对话、工具调用到了上限），不重复；只在正在输出的这一轮有，历史里不存 */
   notices: StreamNotice[];
+  /** 回答为什么停（随最终回答存下的码，后端给）；正在输出的这一轮与以前存的回答为 null（正在输出的由流的状态写） */
+  end: ChatEnd | null;
+  /** 这次提问有别的部分没存上（后端随最终回答存下），这段历史可能不全 */
+  incomplete: boolean;
 }
 
 const RESULT_HEAD = 160;
@@ -46,7 +50,7 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
   let cur: ThreadTurn | null = null;
   for (const m of messages) {
     if (m.role === "user") {
-      cur = { key: `m${m.id}`, question: m.content, at: m.createdAt, steps: [], answer: "", figures: [], refs: null, notices: [] };
+      cur = { key: `m${m.id}`, question: m.content, at: m.createdAt, steps: [], answer: "", figures: [], refs: null, notices: [], end: null, incomplete: false };
       turns.push(cur);
       continue;
     }
@@ -57,6 +61,8 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
       } else if (m.content) {
         cur.answer = m.content;
         cur.refs = m.refs ?? null;
+        cur.end = m.end ?? null;
+        cur.incomplete = m.notSaved === true;
       }
     } else if (m.role === "tool" && m.toolResult) {
       const step = cur.steps.find((s) => s.callId === m.toolResult!.callId);
@@ -76,7 +82,7 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
 
 /** 正在输出的分段 → 这一轮的工具与回答（调了工具的那几轮的文字是过程，不算回答） */
 export function liveTurn(question: string, at: string, segments: StreamSegment[]): ThreadTurn {
-  const turn: ThreadTurn = { key: "live", question, at, steps: [], answer: "", figures: [], refs: null, notices: [] };
+  const turn: ThreadTurn = { key: "live", question, at, steps: [], answer: "", figures: [], refs: null, notices: [], end: null, incomplete: false };
   const textByRound = new Map<number, string>();
   const roundsWithTools = new Set<number>();
   for (const seg of segments) {

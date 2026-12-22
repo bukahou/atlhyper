@@ -9,10 +9,12 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model_v3/testtools"
 )
 
 var log = logger.Module("ErrorGroups")
@@ -36,6 +38,7 @@ type Service struct {
 	incidents IncidentReader    // nil = 一回开始时不记事件
 	watchers  ConditionWatchers // nil = 不反查盯着这一种的条件开的事件
 	snaps     SnapshotReader    // nil = 详情不列被终止的容器
+	progress  IncidentProgress  // nil = 详情不带挂着的事件查到哪一步
 	now       func() time.Time
 
 	mu        sync.Mutex
@@ -104,10 +107,37 @@ func (s *Service) loadStored(ctx context.Context, clusterID string) (*storedView
 	return v, nil
 }
 
-// seenRange 第一次 / 最近一次出现：这段时间 Agent 看到的与库里存的，取较早 / 较晚者
-func seenRange(g *apm.ErrorGroupStat, stored *storedView) (first, last time.Time) {
+// rowOf 指纹 fp 的这一种在库里记的那一行与各回概况。还没按现在的指纹记进库的，读它以前记的那一行（predecessorsOf 的先后）：
+// 分法加命名空间与环境之前的旧指纹那一行；按日志里的异常类型分出来的，再看拆之前那一种（异常类型为空）与它的旧指纹那一行。
+// 上线后没再出现的种类，第一次出现、已知、各回与改之前一样
+func (v *storedView) rowOf(g *apm.ErrorGroupStat, fp string) (*database.ErrorGroup, *database.ErrorEpisodeSummary) {
+	at := v.episodeFingerprint(g, fp)
+	st := v.groups[at]
+	ep := v.episodes[fp]
+	if ep == nil && at != fp {
+		ep = v.episodes[at]
+	}
+	return st, ep
+}
+
+// episodeFingerprint 读哪个指纹那一行（各回也记在它下面）：库里有现在的指纹就是它；没有时按 predecessorsOf 找到的第一行。
+// 回合不并：已按现在的指纹记进库的只列它自己的
+func (v *storedView) episodeFingerprint(g *apm.ErrorGroupStat, fp string) string {
+	if _, ok := v.groups[fp]; ok {
+		return fp
+	}
+	for _, p := range predecessorsOf(g) {
+		if old, found := v.groups[p.fp]; found && (!p.legacyOnly || isLegacyRow(old)) {
+			return p.fp
+		}
+	}
+	return fp
+}
+
+// seenRange 第一次 / 最近一次出现：这段时间 Agent 看到的与库里存的（rowOf 那一行），取较早 / 较晚者
+func seenRange(g *apm.ErrorGroupStat, fp string, stored *storedView) (first, last time.Time) {
 	first, last = g.FirstAt, g.LastAt
-	if st, ok := stored.groups[Fingerprint(g.ErrorGroupKey)]; ok {
+	if st, _ := stored.rowOf(g, fp); st != nil {
 		if !st.FirstSeen.IsZero() && st.FirstSeen.Before(first) {
 			first = st.FirstSeen
 		}
@@ -135,16 +165,26 @@ func codeWindowFor(start, now time.Time) model.ErrorCodeWindowRange {
 	return model.ErrorCodeWindowRange{From: stamp(start), To: stamp(to)}
 }
 
-// item 一种错误这段时间的样子（状态、影响、第一次 / 最近一次取库里的与这段时间的较早 / 较晚者）
-func (s *Service) item(g *apm.ErrorGroupStat, stored *storedView, baseline map[apm.ErrorGroupKey]int64, res *apm.ErrorGroupsResult, from time.Time, rules model.ErrorGroupRules, canReadContent bool) model.ErrorGroupItem {
-	fp := Fingerprint(g.ErrorGroupKey)
-	first, last := seenRange(g, stored)
+// itemInput 一种错误这段时间的数：分组键、指纹（旧指纹那一种是旧指纹）、过去同一时段的次数、所在服务的入口请求数
+type itemInput struct {
+	stat     *apm.ErrorGroupStat
+	fp       string
+	baseline int64
+	requests int64
+}
+
+// item 一种错误这段时间的样子（状态、影响、第一次 / 最近一次取库里的与这段时间的较早 / 较晚者）。
+// 盯着它的条件开的事件按指纹找，找不到再按旧指纹（条件是分法改之前建的）
+func (s *Service) item(x itemInput, stored *storedView, from time.Time, rules model.ErrorGroupRules, canReadContent bool) model.ErrorGroupItem {
+	g, fp := x.stat, x.fp
+	first, last := seenRange(g, fp, stored)
 	known, incident := false, ""
-	in := stateInput{windowFrom: from, count: g.Count, baselineCount: baseline[g.ErrorGroupKey], baselineDays: baselineDaysFor(rules)}
-	if st, ok := stored.groups[fp]; ok {
+	in := stateInput{windowFrom: from, count: g.Count, baselineCount: x.baseline, baselineDays: baselineDaysFor(rules)}
+	st, ep := stored.rowOf(g, fp)
+	if st != nil {
 		known = st.KnownBy != ""
 	}
-	if ep, ok := stored.episodes[fp]; ok {
+	if ep != nil {
 		in.episodes, in.latestEpisodeStart = ep.Episodes, ep.LatestStartedAt
 		if ep.LatestOpen {
 			incident = ep.LatestIncidentID
@@ -153,13 +193,19 @@ func (s *Service) item(g *apm.ErrorGroupStat, stored *storedView, baseline map[a
 	if incident == "" {
 		incident = stored.watching[fp]
 	}
+	for _, p := range predecessorsOf(g) {
+		if incident != "" {
+			break
+		}
+		incident = stored.watching[p.fp]
+	}
 	in.firstSeen, in.known = first, known
 	it := model.ErrorGroupItem{
-		Fingerprint: fp, Service: g.Service, Namespace: g.Namespace, Type: g.ErrorType, Operation: g.Operation,
+		Fingerprint: fp, Service: g.Service, Namespace: g.Namespace, Environment: g.Environment, Type: g.ErrorType, Operation: g.Operation,
 		Call: g.Peer != "", Class: ClassOf(g.ErrorGroupKey), StatusCode: g.StatusCode, Method: g.Method,
 		Count: g.Count, Series: g.Buckets, FirstSeen: stamp(first), LastSeen: stamp(last),
 		State: stateOf(in), Known: known, IncidentID: incident,
-		Affected: model.ErrorAffected{Count: g.Traces, Pct: pct(g.Traces, res.ServiceRequests[g.Service])},
+		Affected: model.ErrorAffected{Count: g.Traces, Pct: pct(g.Traces, x.requests)},
 	}
 	if it.Series == nil {
 		it.Series = []int64{}
@@ -203,26 +249,40 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 	for _, b := range res.Baseline {
 		baseline[b.ErrorGroupKey] = b.Count
 	}
+	requests := requestsOf(res)
 	out := &model.ErrorGroupList{
-		From: stamp(res.From), To: stamp(res.To), StepSeconds: res.StepSeconds, Rules: rules,
+		From: stamp(res.From), To: stamp(res.To), Window: model.WindowBetween(q.From, q.To), StepSeconds: res.StepSeconds, Rules: rules,
 		Items: []model.ErrorGroupItem{}, Truncated: res.Truncated, ContentHidden: !q.CanReadContent,
 	}
+	envKinds := map[string]int{}
+	groups := visibleGroups(res.Groups, q.Hidden)
 	buckets := 0
-	if len(res.Groups) > 0 {
-		buckets = len(res.Groups[0].Buckets)
+	if len(groups) > 0 {
+		buckets = len(groups[0].Buckets)
 	}
 	out.PerStep = model.ErrorStepCounts{Fresh: make([]int64, buckets), Old: make([]int64, buckets)}
 
-	byService := map[string]int64{}
-	var errTraces, requests int64
-	seenService := map[string]bool{}
+	byService := map[[2]string]int64{}
+	var errTraces, requestTotal int64
+	seenService := map[[3]string]bool{}
 	var related map[string][]model.ErrorRelation
 	if q.CanReadContent {
-		related = relatedOf(res.Groups)
+		related = relatedOf(groups)
 	}
-	for i := range res.Groups {
-		it := s.item(&res.Groups[i], stored, baseline, res, res.From, rules, q.CanReadContent)
+	for i := range groups {
+		g := &groups[i]
+		if q.Service != "" && q.Namespace != nil && *q.Namespace != g.Namespace {
+			continue // 按（命名空间，服务名）筛：与服务名的筛选一样在一切计数之前
+		}
+		it := s.item(itemInput{stat: g, fp: Fingerprint(g.ErrorGroupKey), baseline: baseline[g.ErrorGroupKey], requests: requests.of(g.ErrorGroupKey, false)},
+			stored, res.From, rules, q.CanReadContent)
 		it.Related = relatedFor(related, it.Fingerprint)
+		if q.Class == "" || q.Class == it.Class {
+			envKinds[it.Environment]++ // 环境筛选的选项：按类别筛、不按环境筛
+		}
+		if q.Env != nil && *q.Env != it.Environment {
+			continue // 概况的每一项（两类各几种、调用方变多、汇总、按服务计数、每格次数）都只算这个环境
+		}
 		countClass(&out.Summary.ByClass, it)
 		if it.Class == model.ErrorClassClient && it.State == model.ErrorStateRising {
 			if out.ClientRising == nil {
@@ -232,16 +292,16 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 			out.ClientRising.Occurrences += it.Count
 		}
 		if q.Class != "" && q.Class != it.Class {
-			continue // 汇总、按服务计数、每格次数都只算这一类
+			continue // 汇总、按服务计数、每格次数都只算这一类（两类各几种不随类别筛选变）
 		}
 		countState(&out.Summary.ByState, it.State)
 		out.Summary.Kinds++
 		out.Summary.Occurrences += it.Count
-		byService[it.Service] += it.Count
+		byService[[2]string{it.Namespace, it.Service}] += it.Count
 		errTraces += it.Affected.Count
-		if !seenService[it.Service] {
-			seenService[it.Service] = true
-			requests += res.ServiceRequests[it.Service]
+		if svc := [3]string{it.Namespace, it.Service, it.Environment}; !seenService[svc] {
+			seenService[svc] = true
+			requestTotal += requests.of(g.ErrorGroupKey, false)
 		}
 		target := out.PerStep.Old
 		if isFresh(it.State) {
@@ -256,12 +316,15 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 			out.Items = append(out.Items, it)
 		}
 	}
-	out.Summary.ErrorRequestPct = pct(errTraces, requests)
+	out.Summary.ErrorRequestPct = pct(errTraces, requestTotal)
+	out.Environments = envFacets(envKinds)
+	var topKey [2]string
 	for svc, n := range byService {
-		if n > out.Summary.TopServiceCount || (n == out.Summary.TopServiceCount && svc < out.Summary.TopService) {
-			out.Summary.TopService, out.Summary.TopServiceCount = svc, n
+		if n > out.Summary.TopServiceCount || (n == out.Summary.TopServiceCount && (svc[1] < topKey[1] || (svc[1] == topKey[1] && svc[0] < topKey[0]))) {
+			topKey, out.Summary.TopServiceCount = svc, n
 		}
 	}
+	out.Summary.TopService = topKey[1]
 	out.Summary.TopServicePct = pct(out.Summary.TopServiceCount, out.Summary.Occurrences)
 	// 两类都列，服务端的排前面（同类里按次数从多到少）：调用方的问题次数常常多得多，混排会把真故障压在下面
 	sort.SliceStable(out.Items, func(i, j int) bool {
@@ -274,33 +337,79 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 	return out, nil
 }
 
-// serviceOptions 「服务」下拉：没按服务筛时就是这次的按服务计数；按服务筛时另取不筛的那份（与列表页同一个查询、同一份缓存），
-// 取不到时只列当前这个服务（不让整页失败）
-func (s *Service) serviceOptions(ctx context.Context, q ListQuery, rules model.ErrorGroupRules, byService map[string]int64) []model.ErrorServiceCount {
+// visibleGroups 去掉测试工具名单命名空间里的错误（名单为空时原样）
+func visibleGroups(groups []apm.ErrorGroupStat, hidden testtools.List) []apm.ErrorGroupStat {
+	if hidden.IsEmpty() {
+		return groups
+	}
+	out := make([]apm.ErrorGroupStat, 0, len(groups))
+	for _, g := range groups {
+		if !hidden.HasNamespace(g.Namespace) {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+// serviceOptions 「服务」下拉，按（命名空间，服务名）一项：没按服务筛时就是这次的计数；按服务筛时另取不筛的那份
+// （与列表页同一个查询、同一份缓存），取不到时只列当前这个服务（不让整页失败）。选中的那一项由这里标出：
+// 带命名空间时是那一项；只带服务名时这个名字只有一个命名空间就是它，否则（或这段时间没出错）另加一项不分命名空间的
+func (s *Service) serviceOptions(ctx context.Context, q ListQuery, rules model.ErrorGroupRules, byService map[[2]string]int64) []model.ErrorServiceCount {
 	if q.Service != "" {
 		all, err := s.query.errorGroups(ctx, q.ClusterID, command.QueryTracesParams{
 			TimeWindow: windowParams(q.From, q.To), Series: true, BaselineDays: baselineDaysFor(rules), Samples: 1, Limit: maxListGroups,
 		}, pageCacheTTL)
 		if err != nil {
 			log.Warn("取「服务」下拉失败，只列当前服务", "cluster", q.ClusterID, "err", err)
-			return []model.ErrorServiceCount{{Name: q.Service, Count: byService[q.Service]}}
-		}
-		byService = map[string]int64{}
-		for _, g := range all.Groups {
-			byService[g.Service] += g.Count
+		} else {
+			byService = map[[2]string]int64{}
+			for _, g := range visibleGroups(all.Groups, q.Hidden) {
+				byService[[2]string{g.Namespace, g.Service}] += g.Count
+			}
 		}
 	}
-	out := make([]model.ErrorServiceCount, 0, len(byService))
-	for name, n := range byService {
-		out = append(out, model.ErrorServiceCount{Name: name, Count: n})
+	out := make([]model.ErrorServiceCount, 0, len(byService)+1)
+	for k, n := range byService {
+		out = append(out, model.ErrorServiceCount{Namespace: k[0], Name: k[1], Count: n})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Count != out[j].Count {
 			return out[i].Count > out[j].Count
 		}
-		return out[i].Name < out[j].Name
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].Namespace < out[j].Namespace
 	})
-	return out
+	ids := make([]model.ServiceIdentity, len(out))
+	for i, o := range out {
+		ids[i] = model.ServiceIdentity{Name: o.Name, Namespace: o.Namespace}
+	}
+	for i, by := range model.DistinguishSameNames(ids) {
+		if by != model.DistinguishNone {
+			out[i].DistinguishBy = model.DistinguishNamespace // 下拉不分环境：同名的只会在命名空间上不同
+		}
+	}
+	if q.Service == "" {
+		return out
+	}
+	var hits []int
+	var sum int64
+	for i, o := range out {
+		if o.Name == q.Service && (q.Namespace == nil || *q.Namespace == o.Namespace) {
+			hits = append(hits, i)
+			sum += o.Count
+		}
+	}
+	if len(hits) == 1 {
+		out[hits[0]].Selected = true
+		return out
+	}
+	opt := model.ErrorServiceCount{Name: q.Service, Count: sum, Selected: true, AnyNamespace: q.Namespace == nil}
+	if q.Namespace != nil {
+		opt.Namespace = *q.Namespace
+	}
+	return append(out, opt)
 }
 
 // ClassOf 一种错误的类别（页面与筛选用的叫法）：调用方的问题 / 服务端的
@@ -336,30 +445,6 @@ func countState(c *model.ErrorStateCounts, state string) {
 	}
 }
 
-// lookupKey 指纹 → 三项：先看库里；刚出现、还没刷新进库的从这段时间的列表里找（与列表页同一个查询、同一份缓存）
-func (s *Service) lookupKey(ctx context.Context, clusterID, fp string, from, to time.Time) (apm.ErrorGroupKey, *database.ErrorGroup, error) {
-	st, found, err := s.repo.GetGroup(ctx, clusterID, fp)
-	if err != nil {
-		return apm.ErrorGroupKey{}, nil, fmt.Errorf("读错误种类: %w", err)
-	}
-	if found {
-		return apm.ErrorGroupKey{Service: st.Service, ErrorType: st.ErrorType, Operation: st.Operation, Peer: st.Peer, Class: st.Class}, st, nil
-	}
-	rules := rulesFor(from, to)
-	res, err := s.query.errorGroups(ctx, clusterID, command.QueryTracesParams{
-		TimeWindow: windowParams(from, to), Series: true, BaselineDays: baselineDaysFor(rules), Samples: 1, Limit: maxListGroups,
-	}, pageCacheTTL)
-	if err != nil {
-		return apm.ErrorGroupKey{}, nil, err
-	}
-	for _, g := range res.Groups {
-		if Fingerprint(g.ErrorGroupKey) == fp {
-			return g.ErrorGroupKey, nil, nil
-		}
-	}
-	return apm.ErrorGroupKey{}, nil, model.ErrErrorGroupNotFound
-}
-
 // detailBudget 一次详情最多等多久（可能连查三次 Agent；要短于页面请求的超时）：到期先返回，
 // 还在跑的查询照常进缓存，下次打开直接用；样例日志只用剩下的时间，来不及就空着
 var detailBudget = 25 * time.Second
@@ -371,15 +456,15 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	}
 	ctx, cancel := context.WithTimeout(ctx, detailBudget)
 	defer cancel()
-	key, stored, err := s.lookupKey(ctx, q.ClusterID, q.Fingerprint, q.From, q.To)
+	ref, err := s.lookupKey(ctx, q.ClusterID, q.Fingerprint, q.From, q.To)
 	if err != nil {
 		return nil, err
 	}
+	stored := ref.stored
 	rules := rulesFor(q.From, q.To)
-	res, err := s.query.errorGroups(ctx, q.ClusterID, command.QueryTracesParams{
-		TimeWindow: windowParams(q.From, q.To), Service: key.Service, Operation: key.Operation, ErrorType: key.ErrorType, Peer: key.Peer, Class: key.Class, Group: true,
-		Series: true, BaselineDays: baselineDaysFor(rules), Samples: detailSamples, Limit: 1,
-	}, pageCacheTTL)
+	res, err := s.query.errorGroups(ctx, q.ClusterID, ref.groupParams(command.QueryTracesParams{
+		TimeWindow: windowParams(q.From, q.To), Series: true, BaselineDays: baselineDaysFor(rules), Samples: detailSamples,
+	}), pageCacheTTL)
 	if err != nil {
 		return nil, err
 	}
@@ -387,29 +472,32 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	if err != nil {
 		return nil, err
 	}
-	// 这段时间一次都没有时，Agent 不给这一种：用库里的补一个空的（次数 0、曲线全 0）
-	var stat apm.ErrorGroupStat
-	if len(res.Groups) > 0 {
-		stat = res.Groups[0]
-	} else {
-		stat = apm.ErrorGroupStat{ErrorGroupKey: key, Samples: []apm.ErrorSample{}}
+	// 这段时间一次都没有时，Agent 不给这一种：用库里的补一个空的（次数 0、曲线全 0）。旧指纹那一种是几种合起来的
+	stat, ok := ref.pick(res.Groups)
+	if !ok {
+		stat = apm.ErrorGroupStat{ErrorGroupKey: ref.key, Samples: []apm.ErrorSample{}}
 		stat.Buckets = make([]int64, bucketsBetween(res.From, res.To, res.StepSeconds))
 		if stored != nil {
-			stat.Namespace, stat.FirstAt, stat.LastAt = stored.Namespace, stored.FirstSeen, stored.LastSeen
+			stat.FirstAt, stat.LastAt = stored.FirstSeen, stored.LastSeen
 		}
 	}
-	baseline := map[apm.ErrorGroupKey]int64{}
-	for _, b := range res.Baseline {
-		baseline[b.ErrorGroupKey] = b.Count
+	if len(stat.Buckets) == 0 {
+		stat.Buckets = make([]int64, bucketsBetween(res.From, res.To, res.StepSeconds))
+	}
+	if len(stat.Samples) > detailSamples {
+		stat.Samples = stat.Samples[:detailSamples]
 	}
 	spread, only := dimensionsOf(res.Dimensions, stat.Count)
 	out := &model.ErrorGroupDetail{
-		Group: s.item(&stat, view, baseline, res, res.From, rules, q.CanReadContent),
-		From:  stamp(res.From), To: stamp(res.To), StepSeconds: res.StepSeconds, Rules: rules,
+		Group: s.item(itemInput{stat: &stat, fp: q.Fingerprint, baseline: ref.baselineOf(res.Baseline), requests: requestsOf(res).of(stat.ErrorGroupKey, ref.legacy)},
+			view, res.From, rules, q.CanReadContent),
+		SplitInto: []model.ErrorGroupRef{},
+		From:      stamp(res.From), To: stamp(res.To), StepSeconds: res.StepSeconds, Rules: rules,
 		Kills: []model.ErrorKill{}, Dimensions: spread, DimensionsOnly: only,
 		Samples: []model.ErrorSampleView{}, Logs: []model.ErrorLogLine{}, Episodes: []model.ErrorEpisodeView{},
 		Locks: model.ErrorDetailLocks{Content: !q.CanReadContent, Logs: !q.CanReadLogs},
 	}
+	out.SplitInto, out.SplitBy = s.splitInto(ctx, q.ClusterID, ref)
 	out.Quiet = out.Group.Count == 0
 	out.Regrouped = out.Quiet && Regrouped(stored)
 	if q.CanReadContent {
@@ -418,33 +506,38 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	if q.CanReadContent {
 		for _, sm := range stat.Samples {
 			if out.Stack == nil && sm.Stacktrace != "" {
-				out.Stack = parseStack(sm.Stacktrace)
+				if out.Stack = parseStack(sm.Stacktrace); out.Stack != nil {
+					out.Stack.Source = sm.Source
+				}
 			}
 			out.Samples = append(out.Samples, model.ErrorSampleView{TraceID: sm.TraceID, SpanID: sm.SpanID, At: stamp(sm.Timestamp), DurationMs: sm.DurationMs, Pod: sm.Pod, Message: sm.Message,
-				StatusCode: sm.StatusCode, RootService: sm.RootService, RootOperation: sm.RootOperation, Peer: stat.Peer})
+				StatusCode: sm.StatusCode, RootService: sm.RootService, RootOperation: sm.RootOperation, Peer: stat.Peer, ErrorSource: sm.Source})
+		}
+		if out.Stack == nil {
+			out.CodeLocation = codeLocationOf(stat.Samples)
 		}
 	}
 	if q.CanReadLogs && len(stat.Samples) > 0 {
 		out.Logs = s.sampleLogs(ctx, q.ClusterID, stat.Samples[0])
 	}
 	out.Kills = s.killsIn(q.ClusterID, stat.Namespace, stat.Service, res.From, res.To)
-	eps, err := s.repo.ListEpisodes(ctx, q.ClusterID, q.Fingerprint, maxEpisodes)
-	if err != nil {
-		return nil, fmt.Errorf("读错误回合: %w", err)
+	if out.Episodes, err = s.episodesOf(ctx, q.ClusterID, view.episodeFingerprint(&stat, q.Fingerprint)); err != nil {
+		return nil, err
 	}
-	for _, e := range eps {
-		v := model.ErrorEpisodeView{StartedAt: stamp(e.StartedAt), Count: e.Count, IncidentID: e.IncidentID}
-		if !e.EndedAt.IsZero() {
-			v.EndedAt = stamp(e.EndedAt)
-		}
-		out.Episodes = append(out.Episodes, v)
-	}
+	out.Concentration = concentrationOf(res.Dimensions, stat.Count)
+	out.Recurrence = recurrenceOf(out.Episodes, q.To, out.Group.FirstSeen)
+	out.SampleCommon = sampleCommonOf(out.Samples, stat.Service, stat.Operation)
+	out.Incident = s.incidentOf(ctx, q, out)
 	// 代码改动从最近一回（各回按开始时间倒序）开始看；没有回合时从第一次出现看
-	codeStart, _ := seenRange(&stat, view)
-	if len(eps) > 0 {
-		codeStart = eps[0].StartedAt
+	codeStart, _ := seenRange(&stat, q.Fingerprint, view)
+	if len(out.Episodes) > 0 {
+		codeStart, _ = time.Parse(time.RFC3339, out.Episodes[0].StartedAt)
 	}
 	out.CodeWindow = codeWindowFor(codeStart, s.now())
+	if out.Group.Environment != "" { // 报了环境的才按环境找仓库；没报环境、旧指纹那一种（几个环境合起来）与以前一样不分环境
+		env := out.Group.Environment
+		out.CodeWindow.Env = &env
+	}
 	return out, nil
 }
 
@@ -504,7 +597,7 @@ func (s *Service) sampleLogs(ctx context.Context, clusterID string, sm apm.Error
 	return out
 }
 
-// killsIn 这个服务的 Pod（按服务名对应规则 ClusterSnapshot.ServicePods 认）里，最近一次终止落在这段时间里的容器
+// killsIn 这个服务的 Pod（按服务名对应规则 serviceresolve.Resolver.ServicePods 认）里，最近一次终止落在这段时间里的容器
 // （快照只有每个容器最近的一次）；认不出这个服务的 Pod 时为空
 func (s *Service) killsIn(clusterID, namespace, service string, from, to time.Time) []model.ErrorKill {
 	out := []model.ErrorKill{}
@@ -515,7 +608,7 @@ func (s *Service) killsIn(clusterID, namespace, service string, from, to time.Ti
 	if err != nil || snap == nil {
 		return out
 	}
-	for _, p := range snap.ServicePods(namespace, service) {
+	for _, p := range serviceresolve.Of(snap).ServicePods(namespace, service) {
 		for _, c := range p.Containers {
 			at, err := time.Parse(time.RFC3339, c.LastTerminationTime)
 			if err != nil || at.Before(from) || !at.Before(to) {
@@ -538,9 +631,41 @@ func (s *Service) MarkKnown(ctx context.Context, clusterID, fingerprint, actor s
 		return fmt.Errorf("标为已知: %w", err)
 	}
 	if !ok {
-		return model.ErrErrorGroupNotFound
+		// 分法加命名空间与环境之后还没再出现过的一种：页面上读的是旧指纹那一行，按新指纹还没记进库。先记进库（按旧指纹继承）再标
+		if err := s.recordUnseen(ctx, clusterID, fingerprint); err != nil {
+			return err
+		}
+		if ok, err = s.repo.SetKnown(ctx, clusterID, fingerprint, actor, s.now()); err != nil {
+			return fmt.Errorf("标为已知: %w", err)
+		}
+		if !ok {
+			return model.ErrErrorGroupNotFound
+		}
 	}
 	return nil
+}
+
+// recordUnseen 按指纹在最近 7 天的分组里找到这一种并记进库（与每分钟刷新同样的写法，按旧指纹继承第一次出现与已知）；
+// 找不到时返回 model.ErrErrorGroupNotFound。只查分组、样例、请求数三条（不要曲线与往日同时段）
+func (s *Service) recordUnseen(ctx context.Context, clusterID, fp string) error {
+	to := s.now().UTC().Truncate(time.Minute)
+	res, err := s.query.errorGroups(ctx, clusterID, command.QueryTracesParams{
+		TimeWindow: windowParams(to.Add(-command.MaxErrorGroupsWindow), to), Samples: 1, Limit: maxListGroups,
+	}, pageCacheTTL)
+	if err != nil {
+		return err
+	}
+	for i := range res.Groups {
+		g := &res.Groups[i]
+		if Fingerprint(g.ErrorGroupKey) != fp {
+			continue
+		}
+		if err := s.repo.UpsertGroup(ctx, groupRow(clusterID, res.Scheme, g)); err != nil {
+			return fmt.Errorf("记下错误种类: %w", err)
+		}
+		return nil
+	}
+	return model.ErrErrorGroupNotFound
 }
 
 var _ ErrorGroups = (*Service)(nil)
@@ -554,23 +679,39 @@ func (s *Service) SearchCandidates(ctx context.Context, clusterID string) ([]mod
 	if err != nil {
 		return nil, fmt.Errorf("读错误种类: %w", err)
 	}
+	// 分法改之前记下的、现在已分成几种的那一行不再列（列现在的几种）
+	split := map[string]bool{}
+	for _, g := range groups {
+		if g.LegacyFingerprint != "" {
+			split[g.LegacyFingerprint] = true
+		}
+	}
 	out := make([]model.ErrorGroupBrief, 0, len(groups))
 	for _, g := range groups {
-		out = append(out, model.ErrorGroupBrief{Fingerprint: g.Fingerprint, Service: g.Service, Namespace: g.Namespace, Type: g.ErrorType, Operation: g.Operation, Call: g.Peer != ""})
+		if isLegacyRow(g) && split[g.Fingerprint] {
+			continue
+		}
+		out = append(out, model.ErrorGroupBrief{Fingerprint: g.Fingerprint, Service: g.Service, Namespace: g.Namespace, Environment: g.Environment,
+			Type: g.ErrorType, Operation: g.Operation, Call: g.Peer != ""})
 	}
 	return out, nil
 }
 
-// GroupBrief 库里记着的一种错误的名目（告警条件盯的对象要写出它是哪一种）；库里没有这一种时 found = false
+// GroupBrief 库里记着的一种错误的名目（告警条件盯的对象要写出它是哪一种）；库里没有这一种时 found = false。
+// 旧指纹那一行已过保留期时按现在分成的几种里最近出现的写（不写环境：旧指纹是几个环境合起来的）
 func (s *Service) GroupBrief(ctx context.Context, clusterID, fingerprint string) (*model.ErrorGroupBrief, bool, error) {
-	g, found, err := s.repo.GetGroup(ctx, clusterID, fingerprint)
+	g, found, err := s.storedOrSuccessor(ctx, clusterID, fingerprint)
 	if err != nil {
-		return nil, false, fmt.Errorf("读错误种类: %w", err)
+		return nil, false, err
 	}
 	if !found {
 		return nil, false, nil
 	}
-	return &model.ErrorGroupBrief{Fingerprint: g.Fingerprint, Service: g.Service, Namespace: g.Namespace, Type: g.ErrorType,
+	env := g.Environment
+	if g.Fingerprint != fingerprint {
+		env = ""
+	}
+	return &model.ErrorGroupBrief{Fingerprint: fingerprint, Service: g.Service, Namespace: g.Namespace, Environment: env, Type: g.ErrorType,
 		Operation: g.Operation, Call: g.Peer != "", Peer: g.Peer, Method: g.Method, StatusCode: g.StatusCode, Regrouped: Regrouped(g)}, true, nil
 }
 
@@ -589,3 +730,21 @@ func (s *Service) ErrorGroupName(ctx context.Context, clusterID, fingerprint str
 
 // SetWatchers 接上告警条件：错误分组能反查「哪起事件在盯它」（条件过线晚于这一回开始时，回合里记不到那起事件）
 func (s *Service) SetWatchers(w ConditionWatchers) { s.watchers = w }
+
+// SetIncidentProgress 接上事件的调查进度（错误详情里挂着的那起事件查到哪一步）
+func (s *Service) SetIncidentProgress(p IncidentProgress) { s.progress = p }
+
+// envFacets 环境筛选的选项：种数多的在前，同数按名字（空串 = 未标环境，排在同数的最前）
+func envFacets(kinds map[string]int) []model.EnvironmentFacet {
+	out := make([]model.EnvironmentFacet, 0, len(kinds))
+	for env, n := range kinds {
+		out = append(out, model.EnvironmentFacet{Name: env, Count: n})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
+}

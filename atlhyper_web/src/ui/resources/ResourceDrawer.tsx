@@ -71,10 +71,15 @@ export function ResourceDrawer({ target, status, basics, onCommand, onClose }: {
         </div>
       )}
       {basics && (target.kind === "configmap" || target.kind === "secret") && <ConfigContent kind={target.kind} target={target} />}
-      <RecentChanges target={target} />
+      <RecentChanges entity={objectEntity(target)} />
       <ObjectEvents target={target} />
     </Drawer>
   );
+}
+
+/** 抽屉里的对象自己的实体键：它本身就是 K8s 对象，命名空间就是它所在的；集群级对象记作 _cluster */
+function objectEntity(target: DrawerTarget): string {
+  return `${target.namespace || "_cluster"}/${target.kind}/${target.name}`;
 }
 
 function ObjectEvents({ target }: { target: DrawerTarget }) {

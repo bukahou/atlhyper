@@ -15,6 +15,7 @@ type auditNote struct {
 	target    *auditTargetNote // 对象在请求体里时，由处理函数交过来
 	clusterID string           // 改的是哪个集群的设置（变更时间线按集群列设置的修改）
 	keep      bool             // 按需审计的路由：处理函数说要记才记（见 KeepAuditRecord）
+	planGaps  string           // 批准方案那一刻缺的几项（JSON；空串 = 没记）
 }
 
 type auditTargetNote struct {
@@ -110,4 +111,19 @@ func (n *auditNote) kept() bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return n.keep
+}
+
+// RecordAuditPlanGaps 批准方案那一刻缺的几项（自动执行要的几项，JSON 数组）交给审计。没经过审计中间件时什么也不做
+func RecordAuditPlanGaps(ctx context.Context, gapsJSON string) {
+	if note, ok := ctx.Value(auditNoteKey{}).(*auditNote); ok {
+		note.mu.Lock()
+		note.planGaps = gapsJSON
+		note.mu.Unlock()
+	}
+}
+
+func (n *auditNote) planGapsJSON() string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.planGaps
 }

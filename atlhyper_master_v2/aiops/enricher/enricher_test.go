@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -29,6 +30,8 @@ type mockIncidentRepo struct {
 	listOpts database.AIOpsIncidentQueryOpts // List 第一次收到的条件（同时段那一次；之后认同类 Pod 有没有开事件的那次不覆盖）
 	listN    int
 	coGroup  []*database.AIOpsIncident // ListCoGroup 的返回
+	// k8sEvents ListK8sEvents 的返回（事件进行期间记下的成员 K8s 事件）
+	k8sEvents []*database.AIOpsIncidentK8sEvent
 }
 
 func (m *mockIncidentRepo) CreateIncident(ctx context.Context, inc *database.AIOpsIncident) error {
@@ -42,6 +45,10 @@ func (m *mockIncidentRepo) GetFollowing(context.Context, string) (*database.AIOp
 }
 func (m *mockIncidentRepo) SetCoGroup(context.Context, string, []string) error   { return nil }
 func (m *mockIncidentRepo) SetCoGroupRule(context.Context, string, string) error { return nil }
+func (m *mockIncidentRepo) SetExpected(context.Context, string, string, string, time.Time) error {
+	return nil
+}
+func (m *mockIncidentRepo) MarkExpectedOverdue(context.Context, string, time.Time) error { return nil }
 func (m *mockIncidentRepo) ListCoGroup(context.Context, string) ([]*database.AIOpsIncident, error) {
 	return m.coGroup, nil
 }
@@ -69,7 +76,9 @@ func (m *mockIncidentRepo) UpdateRootCause(ctx context.Context, id, rootCause st
 func (m *mockIncidentRepo) UpdatePeakRisk(ctx context.Context, id string, peakRisk float64) error {
 	return nil
 }
-func (m *mockIncidentRepo) IncrementRecurrence(ctx context.Context, id string) error { return nil }
+func (m *mockIncidentRepo) RecordRecurrence(context.Context, string, string, *database.AIOpsIncidentTimeline) error {
+	return nil
+}
 func (m *mockIncidentRepo) List(ctx context.Context, opts database.AIOpsIncidentQueryOpts) ([]*database.AIOpsIncident, error) {
 	if m.listN == 0 {
 		m.listOpts = opts
@@ -95,6 +104,32 @@ func (m *mockIncidentRepo) SaveLink(ctx context.Context, link *database.AIOpsInc
 func (m *mockIncidentRepo) UnlinkIncident(ctx context.Context, incidentID string, at time.Time) error {
 	return nil
 }
+func (m *mockIncidentRepo) UpsertImpact(context.Context, *database.AIOpsIncidentImpact, int) (bool, error) {
+	return true, nil
+}
+func (m *mockIncidentRepo) UpsertK8sEvent(context.Context, *database.AIOpsIncidentK8sEvent, int) error {
+	return nil
+}
+func (m *mockIncidentRepo) SetRecovery(context.Context, *database.AIOpsIncidentRecovery) error { return nil }
+func (m *mockIncidentRepo) DeleteRecovery(context.Context, string) error                      { return nil }
+func (m *mockIncidentRepo) GetRecovery(context.Context, string) (*database.AIOpsIncidentRecovery, bool, error) {
+	return nil, false, nil
+}
+func (m *mockIncidentRepo) ListK8sEvents(context.Context, string) ([]*database.AIOpsIncidentK8sEvent, error) {
+	return m.k8sEvents, nil
+}
+func (m *mockIncidentRepo) MarkImpactChecked(context.Context, string, string, time.Time) error {
+	return nil
+}
+func (m *mockIncidentRepo) ListImpacts(context.Context, string) ([]*database.AIOpsIncidentImpact, error) {
+	return nil, nil
+}
+func (m *mockIncidentRepo) ListImpactChecks(context.Context, string) ([]string, error) {
+	return nil, nil
+}
+func (m *mockIncidentRepo) ListActiveImpacts(context.Context, string) ([]*database.AIOpsIncidentImpact, error) {
+	return nil, nil
+}
 func (m *mockIncidentRepo) ListEverLinks(context.Context, string) ([]*database.AIOpsIncidentLink, error) {
 	return nil, nil
 }
@@ -117,7 +152,7 @@ func (m *mockIncidentRepo) GetIncidentStats(ctx context.Context, clusterID strin
 func (m *mockIncidentRepo) TopRootCauses(ctx context.Context, clusterID string, since time.Time, limit int) ([]database.AIOpsRootCauseCount, error) {
 	return nil, nil
 }
-func (m *mockIncidentRepo) ListByEntity(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*database.AIOpsIncident, error) {
+func (m *mockIncidentRepo) ListByEntity(ctx context.Context, clusterID string, entityKeys []string, since time.Time) ([]*database.AIOpsIncident, error) {
 	return m.byEntity, nil
 }
 
@@ -125,7 +160,7 @@ func (m *mockIncidentRepo) ListByEntity(ctx context.Context, clusterID, entityKe
 type mockAIService struct {
 	completeResponse string
 	completeErr      error
-	callCount        int
+	callCount        atomic.Int64 // 摘要可能在多个协程里同时调
 }
 
 func (m *mockAIService) CreateConversation(ctx context.Context, userID int64, clusterID, title string) (*ai.Conversation, error) {
@@ -156,7 +191,7 @@ func (m *mockAIService) RouteRole(context.Context, string) (*ai.RoleRoute, error
 	return &ai.RoleRoute{ProviderID: 1, ProviderName: "test"}, nil
 }
 func (m *mockAIService) Complete(ctx context.Context, req *ai.CompleteRequest) (*ai.CompleteResult, error) {
-	m.callCount++
+	m.callCount.Add(1)
 	if m.completeErr != nil {
 		return nil, m.completeErr
 	}
@@ -464,8 +499,8 @@ func TestRateLimit_Cooldown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first call should succeed: %v", err)
 	}
-	if svc.callCount != 1 {
-		t.Fatalf("expected 1 LLM call, got %d", svc.callCount)
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("expected 1 LLM call, got %d", svc.callCount.Load())
 	}
 
 	// 立即再次调用同一事件应被 rate limit 拒绝
@@ -476,8 +511,8 @@ func TestRateLimit_Cooldown(t *testing.T) {
 	if !errors.Is(err, ai.ErrCooldown) {
 		t.Fatalf("expected rate limit error, got: %v", err)
 	}
-	if svc.callCount != 1 {
-		t.Fatalf("LLM should not be called again, count=%d", svc.callCount)
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("LLM should not be called again, count=%d", svc.callCount.Load())
 	}
 
 	// 不同事件不受影响
@@ -517,8 +552,8 @@ func TestRateLimit_CooldownExpired(t *testing.T) {
 	if err != nil {
 		t.Fatalf("call after cooldown should succeed: %v", err)
 	}
-	if svc.callCount != 2 {
-		t.Fatalf("expected 2 LLM calls, got %d", svc.callCount)
+	if svc.callCount.Load() != 2 {
+		t.Fatalf("expected 2 LLM calls, got %d", svc.callCount.Load())
 	}
 }
 
@@ -544,8 +579,8 @@ func TestCache_StableIncident(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first call failed: %v", err)
 	}
-	if svc.callCount != 1 {
-		t.Fatalf("expected 1 LLM call, got %d", svc.callCount)
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("expected 1 LLM call, got %d", svc.callCount.Load())
 	}
 
 	// 第二次调用 → 缓存命中，不调 LLM
@@ -553,8 +588,8 @@ func TestCache_StableIncident(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second call failed: %v", err)
 	}
-	if svc.callCount != 1 {
-		t.Fatalf("expected still 1 LLM call (cached), got %d", svc.callCount)
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("expected still 1 LLM call (cached), got %d", svc.callCount.Load())
 	}
 
 	// 缓存返回同一结果
@@ -588,8 +623,8 @@ func TestCache_RecoveryIncident(t *testing.T) {
 		t.Fatalf("second call failed: %v", err)
 	}
 
-	if svc.callCount != 1 {
-		t.Fatalf("expected 1 LLM call for recovery state, got %d", svc.callCount)
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("expected 1 LLM call for recovery state, got %d", svc.callCount.Load())
 	}
 }
 
@@ -619,8 +654,8 @@ func TestCache_ActiveIncident_NoCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second call failed: %v", err)
 	}
-	if svc.callCount != 2 {
-		t.Fatalf("expected 2 LLM calls (no cache for active), got %d", svc.callCount)
+	if svc.callCount.Load() != 2 {
+		t.Fatalf("expected 2 LLM calls (no cache for active), got %d", svc.callCount.Load())
 	}
 }
 
@@ -642,8 +677,8 @@ func TestCache_WarningState_NoCache(t *testing.T) {
 	_, _ = e.Summarize(context.Background(), "inc-test-001")
 	_, _ = e.Summarize(context.Background(), "inc-test-001")
 
-	if svc.callCount != 2 {
-		t.Fatalf("expected 2 LLM calls (no cache for warning), got %d", svc.callCount)
+	if svc.callCount.Load() != 2 {
+		t.Fatalf("expected 2 LLM calls (no cache for warning), got %d", svc.callCount.Load())
 	}
 }
 
@@ -673,8 +708,8 @@ func TestCache_SkipsRateLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("cached call should not be rate limited: %v", err)
 	}
-	if svc.callCount != 1 {
-		t.Fatalf("expected 1 LLM call, got %d", svc.callCount)
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("expected 1 LLM call, got %d", svc.callCount.Load())
 	}
 }
 

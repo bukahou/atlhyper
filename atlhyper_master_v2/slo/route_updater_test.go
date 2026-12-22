@@ -24,7 +24,7 @@ func (r *recordingSLORepo) GetAllRouteMappings(context.Context, string) ([]*data
 }
 
 // 用 Gateway API HTTPRoute 的集群（没有 Ingress）：按快照里的路由认域名；
-// 同一域名也有 Ingress 时，Ingress 的那条（有路径、端口）后写、覆盖
+// 同一域名同一路径也有 Ingress 时由 Ingress 的那条（有路径、端口）顶替：路由的那条不写，Ingress 的在路由的之后写
 func TestSyncSnapshot_RoutesThenIngresses(t *testing.T) {
 	repo := &recordingSLORepo{}
 	u := NewRouteUpdater(repo)
@@ -40,30 +40,30 @@ func TestSyncSnapshot_RoutesThenIngresses(t *testing.T) {
 		}},
 	}
 	u.syncSnapshot(context.Background(), "c1", snap)
-	if len(repo.mappings) != 3 {
-		t.Fatalf("两条路由 + 一条 Ingress：%d", len(repo.mappings))
+	if len(repo.mappings) != 2 {
+		t.Fatalf("一条路由 + 一条 Ingress（被顶替的路由那条不写）：%d", len(repo.mappings))
 	}
 	shop := repo.mappings[0]
 	if shop.Domain != "shop.example.com" || shop.ServiceKey != "shop/web" || shop.Namespace != "shop" || shop.ServiceName != "web" || shop.PathPrefix != "/" {
 		t.Errorf("路由来的映射：%+v", shop)
 	}
-	if last := repo.mappings[2]; last.Domain != "both.example.com" || last.IngressName != "both-ing" || last.ServicePort != 8080 {
+	if last := repo.mappings[1]; last.Domain != "both.example.com" || last.IngressName != "both-ing" || last.ServicePort != 8080 {
 		t.Errorf("Ingress 的那条后写：%+v", last)
 	}
 }
 
-// memorySLORepo 路由映射存在内存里（按集群 + 域名 + 路径一条，与表的唯一键相同）
+// memorySLORepo 路由映射存在内存里（按集群 + 域名 + 路径 + 后端一条，与表的唯一键相同）
 type memorySLORepo struct {
 	database.SLORepository
 	rows map[string]*database.SLORouteMapping
 }
 
-func (r *memorySLORepo) key(cluster, domain, path string) string {
-	return cluster + "|" + domain + "|" + path
+func (r *memorySLORepo) key(cluster, domain, path, serviceKey string) string {
+	return cluster + "|" + domain + "|" + path + "|" + serviceKey
 }
 
 func (r *memorySLORepo) UpsertRouteMapping(_ context.Context, m *database.SLORouteMapping) error {
-	r.rows[r.key(m.ClusterID, m.Domain, m.PathPrefix)] = m
+	r.rows[r.key(m.ClusterID, m.Domain, m.PathPrefix, m.ServiceKey)] = m
 	return nil
 }
 
@@ -77,8 +77,8 @@ func (r *memorySLORepo) GetAllRouteMappings(_ context.Context, clusterID string)
 	return out, nil
 }
 
-func (r *memorySLORepo) DeleteRouteMapping(_ context.Context, clusterID, domain, pathPrefix string) error {
-	delete(r.rows, r.key(clusterID, domain, pathPrefix))
+func (r *memorySLORepo) DeleteRouteMapping(_ context.Context, clusterID, domain, pathPrefix, serviceKey string) error {
+	delete(r.rows, r.key(clusterID, domain, pathPrefix, serviceKey))
 	return nil
 }
 
@@ -96,7 +96,7 @@ func (r *memorySLORepo) domains(clusterID string) map[string]bool {
 // 本轮路由或 Ingress 没采到（沿用旧数据或留空）时不删
 func TestSyncSnapshot_RemovesGoneDomains(t *testing.T) {
 	repo := &memorySLORepo{rows: map[string]*database.SLORouteMapping{}}
-	repo.rows[repo.key("c2", "other.example.com", "/")] = &database.SLORouteMapping{ClusterID: "c2", Domain: "other.example.com", PathPrefix: "/"}
+	repo.rows[repo.key("c2", "other.example.com", "/", "")] = &database.SLORouteMapping{ClusterID: "c2", Domain: "other.example.com", PathPrefix: "/"}
 	u := NewRouteUpdater(repo)
 	ing := func(host, path string) cluster.Ingress {
 		return cluster.Ingress{Summary: cluster.IngressSummary{Namespace: "shop", Name: "ing"},

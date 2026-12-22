@@ -3,6 +3,8 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,6 +24,8 @@ type fakeCapacity struct {
 	wl        model.CapacityWorkload
 	actor     string
 	err       error
+	// unavailable 「申请的和实际用的」带上「建议暂不可用」
+	unavailable *model.RightsizingUnavailable
 }
 
 func fptr(v float64) *float64 { return &v }
@@ -36,12 +40,12 @@ func capacityItem() model.CapacityForecast {
 func (f *fakeCapacity) Forecasts(context.Context, string) (*model.CapacityForecastList, error) {
 	disk := model.CapacityForecast{Key: "node_disk:node-06", Kind: model.CapacityKindNodeDisk, Subject: model.CapacitySubject{Name: "node-06"}, Mount: "/",
 		CapacityBytes: 487900000000, UsedBytes: 122700000000, NowPct: 25.2, FullPct: 90, WeeklyGrowthPct: fptr(9.2), Days: 8,
-		Eta: model.CapacityEta{State: model.CapacityEtaDays, Days: fptr(49.5), Earliest: "2027-01-14", Latest: "2027-02-06"},
+		Eta:       model.CapacityEta{State: model.CapacityEtaDays, Days: fptr(49.5), Earliest: "2027-01-14", Latest: "2027-02-06"},
 		NowSource: model.CapacityNowLive, Jumps: []model.CapacityJump{{Day: "2026-11-28", DeltaPct: 37.4}}}
 	return &model.CapacityForecastList{Items: []model.CapacityForecast{capacityItem(), disk}, ComputedAt: "2026-12-01T10:00:00Z", DataDays: 30, Params: model.DefaultCapacityParams(),
 		Summary: model.CapacitySummary{First: &model.CapacityFirst{Key: "volume:data:db", Days: 17.3}, RequestedPct: fptr(71), RequestedBytes: 136 << 30, AllocatableBytes: 192 << 30,
 			OverRequested:  model.CapacityOverRequested{Bytes: 5 << 30, Services: 3},
-			UnderRequested: model.CapacityUnderRequested{Count: 1, Items: []model.CapacityWorkload{{Kind: "StatefulSet", Namespace: "data", Name: "db"}}}}}, f.err
+			UnderRequested: model.CapacityUnderRequested{Count: 1, Items: model.ListedWorkloads([]model.CapacityWorkload{{Kind: "StatefulSet", Namespace: "data", Name: "db"}})}}}, f.err
 }
 
 func (f *fakeCapacity) ForecastDetail(_ context.Context, _, key string) (*model.CapacityForecastDetail, error) {
@@ -58,8 +62,13 @@ func (f *fakeCapacity) Rightsizing(context.Context, string) (*model.CapacityRigh
 	return &model.CapacityRightsizing{ComputedAt: "2026-12-01T10:00:00Z", Params: model.DefaultCapacityParams(), Rest: model.RightsizingRest{Fine: 29, NoData: 2},
 		Items: []model.RightsizingItem{{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: "shop", Name: "catalog"}, Pods: 3, Verdict: model.RightsizeOver, Planable: true, PlanOpen: true, DataHours: 168,
 			Containers: []model.RightsizingContainer{{Name: "app", CPU: use, Memory: use}},
-			Suggestion: &model.RightsizingSuggestion{Code: model.SuggestLowerRequest, Container: "app", Resource: "memory", From: fptr(1 << 30), To: 448 << 20, Savings: 1.6e9}}},
-		Plans: []model.ActionPlan{*fullPlan()}}, f.err
+			Suggestion: &model.RightsizingSuggestion{Code: model.SuggestLowerRequest, Container: "app", Resource: "memory", From: fptr(1 << 30), To: 448 << 20, Savings: 1.6e9}},
+			// 看着多了、证明不了中间一直有读数：不给调低的建议，只给估算
+			{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: "shop", Name: "search"}, Pods: 2, Verdict: model.RightsizeOver, Planable: false, DataHours: 120,
+				Containers: []model.RightsizingContainer{{Name: "app", CPU: use, Memory: use}},
+				LowerHeld: &model.RightsizingHeld{Container: "app", Resource: "memory", Reason: model.RightsizingHeldReplica, UncoveredPods: 1, Pods: 2, NeedPct: 95,
+					Estimate: &model.RightsizingSuggestion{Code: model.SuggestLowerRequest, Container: "app", Resource: "memory", From: fptr(1 << 30), To: 448 << 20, Savings: 1.2e9}}}},
+		Plans: []model.ActionPlan{*fullPlan()}, SuggestionsUnavailable: f.unavailable}, f.err
 }
 
 func (f *fakeCapacity) RefreshForecast(_ context.Context, _, key string) (*model.CapacityForecastDetail, error) {
@@ -102,7 +111,17 @@ func TestCapacity_Responses(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s：%d %s", c.path, rec.Code, rec.Body)
 		}
-		contract.AssertResponse(t, c.method, c.spec, http.StatusOK, rec.Body.Bytes(), captureOnly("plans[].", true)...) // 容量页的方案不是抓剖析
+		absent := captureOnly("plans[].", true) // 容量页的方案不是抓剖析
+		if c.spec == "/api/v2/capacity/rightsizing" {
+			absent = append(absent, "suggestionsUnavailable.code", "suggestionsUnavailable.validUntil") // 可用时为 null，下面另测
+		}
+		contract.AssertResponse(t, c.method, c.spec, http.StatusOK, rec.Body.Bytes(), absent...)
+	}
+	stale := &fakeCapacity{unavailable: &model.RightsizingUnavailable{Code: model.RightsizingExpired, ValidUntil: "2026-12-01T16:00:00Z"}}
+	if rec := serve(stale, http.MethodGet, "/api/v2/capacity/rightsizing?cluster_id=c1"); rec.Code != http.StatusOK {
+		t.Fatalf("建议暂不可用：%d %s", rec.Code, rec.Body)
+	} else {
+		contract.AssertResponse(t, http.MethodGet, "/api/v2/capacity/rightsizing", http.StatusOK, rec.Body.Bytes(), captureOnly("plans[].", true)...)
 	}
 	// 表 0 级可看，附带的方案要 1 级（与 /plans 同一条）
 	level = middleware.RoleMember
@@ -113,7 +132,7 @@ func TestCapacity_Responses(t *testing.T) {
 	if rec := serve(f, http.MethodGet, "/api/v2/capacity/rightsizing?cluster_id=c1"); rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &guest) != nil || guest.Plans == nil || len(guest.Plans) != 0 {
 		t.Errorf("访客应拿到空的方案列表：%d %s", rec.Code, rec.Body)
 	}
-	if len(guest.Items) != 1 || guest.Items[0].PlanOpen {
+	if len(guest.Items) != 2 || guest.Items[0].PlanOpen {
 		t.Errorf("访客看不到有没有进行中的方案：%+v", guest.Items)
 	}
 	level = middleware.RoleAdmin
@@ -138,10 +157,22 @@ func TestCapacity_Responses(t *testing.T) {
 		{"缺 cluster_id", "/api/v2/capacity/rightsizing/shop/deployment/x/plan", nil, http.StatusBadRequest},
 		{"没有建议", "/api/v2/capacity/rightsizing/shop/deployment/x/plan?cluster_id=c1", model.ErrCapacityNotFound, http.StatusNotFound},
 		{"现在不能改", "/api/v2/capacity/rightsizing/data/statefulset/db/plan?cluster_id=c1", model.ErrCapacityNotPlanable, http.StatusBadRequest},
+		{"建议已过时", "/api/v2/capacity/rightsizing/shop/deployment/catalog/plan?cluster_id=c1", model.ErrCapacityStale, http.StatusConflict},
+		{"没有快照", "/api/v2/capacity/rightsizing/shop/deployment/catalog/plan?cluster_id=c1", fmt.Errorf("%w: boom", model.ErrCapacityNoSnapshot), http.StatusConflict},
+		{"对象不在了", "/api/v2/capacity/rightsizing/shop/deployment/catalog/plan?cluster_id=c1", model.ErrCapacityTargetMissing, http.StatusConflict},
+		{"调低只有估算", "/api/v2/capacity/rightsizing/shop/deployment/catalog/plan?cluster_id=c1", model.ErrCapacityLowerUnproven, http.StatusConflict},
 	} {
 		rec := serve(&fakeCapacity{err: c.err}, http.MethodPost, c.path)
 		if rec.Code != c.code {
 			t.Errorf("%s：期望 %d，实际 %d", c.name, c.code, rec.Code)
+		}
+		want := map[int]ViewErrorCode{http.StatusConflict: map[error]ViewErrorCode{model.ErrCapacityStale: CodeSuggestionStale, model.ErrCapacityTargetMissing: CodeTargetMissing, model.ErrCapacityLowerUnproven: CodeLowerUnproven}[c.err]}[c.code]
+		if errors.Is(c.err, model.ErrCapacityNoSnapshot) {
+			want = CodeNoSnapshot
+		}
+		var body ViewError
+		if want != "" && (json.Unmarshal(rec.Body.Bytes(), &body) != nil || body.Code != want || strings.Contains(body.Error, "boom")) {
+			t.Errorf("%s：原因码 %q（不带底层的错误）：%s", c.name, want, rec.Body)
 		}
 		contract.AssertResponse(t, http.MethodPost, plan, c.code, rec.Body.Bytes())
 	}

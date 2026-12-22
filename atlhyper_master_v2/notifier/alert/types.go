@@ -39,6 +39,19 @@ const (
 	KindReoccurring Kind = "reoccurring"
 )
 
+// NeedsResponse 这种通知是不是要人响应的（开始、升级、复发、反复、重复提醒）：恢复通知不算，认不出的种类也不算。
+// 复盘的「第一次发出通知」、进行中没人认领时的等待都只从这几种算起
+func (k Kind) NeedsResponse() bool {
+	switch k {
+	case KindFiring, KindEscalated, KindRecurred, KindFlapping, KindRepeat, KindReoccurring:
+		return true
+	}
+	return false
+}
+
+// NeedsResponseKind 送达记录里的种类（字符串）是不是要人响应的通知，见 Kind.NeedsResponse
+func NeedsResponseKind(kind string) bool { return Kind(kind).NeedsResponse() }
+
 // Opens 这种变化是否代表「告警开始了」。
 // 开始类的通知还没发出去时，后到的升级不改写它：收件人看到的第一条必须是「开始」
 func (k Kind) Opens() bool {
@@ -84,6 +97,11 @@ const (
 	DetailCoGroupCheck   = "coGroupCheck"
 	DetailCoGroupSize    = "coGroupSize"
 	DetailCoGroupTargets = "coGroupTargets"
+	// 源头恢复时，归到它下面过的受影响主体：已一并恢复的、风险已回落在确认中的、仍未恢复的（逗号分隔的主体键；管道写，恢复通知按它写「影响对象」）
+	DetailImpactRecovered = "impactRecovered"
+	DetailImpactClearing  = "impactClearing"
+	DetailImpactOngoing   = "impactOngoing"
+	DetailImpactUnknown   = "impactUnknown" // 读不到当前状态的
 )
 
 // CoGroupCheckCondition 组合成的那一条：由同一条告警条件开立（自带检测两项用 ProbeCheck* 的值）
@@ -97,6 +115,15 @@ const CoGroupCheckNode = "node"
 
 // DetailCoGroupNode 节点组合成的那一条：哪台节点
 const DetailCoGroupNode = "coGroupNode"
+
+// CoGroupCheckRelease 同一次发布带出的几起合成的那一条（哪一次发布在 DetailCoGroupApp、DetailCoGroupRevision）
+const CoGroupCheckRelease = "release"
+
+// 同一次发布合成的那一条：同步的应用、提交号
+const (
+	DetailCoGroupApp      = "coGroupApp"
+	DetailCoGroupRevision = "coGroupRevision"
+)
 
 // 外部探测告警的两项
 const (

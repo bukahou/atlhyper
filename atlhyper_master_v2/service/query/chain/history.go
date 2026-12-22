@@ -8,8 +8,10 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/callgraph"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/slo"
 )
@@ -71,8 +73,9 @@ func historyLimit(to time.Time, cells int, now time.Time) string {
 
 // WithHistory 服务、入口、依赖行（Build 都标了 no_history）：按事件自己的时间轴、同样的格宽经 Agent 另取。
 // 每类各问一次：入口一次（各入口一起）、每个服务一次、依赖按调用方的命名空间各一次；依赖行按那一段的调用关系重新挑。
+// 依赖行的调用关系按 callgraph.Series 合成（调用方记的为准，snap 用来解析对端；为 nil 时只有被调方记的）。
 // 取不到时写真实原因（不在线 / 超时 / 查询出错 / 没有数据 / 早于保留期 / 时间轴太长）。须在 WithExternal、WithRuntime 之前调用
-func WithHistory(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, hist HistoryReader, now time.Time) HistoryStats {
+func WithHistory(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, hist HistoryReader, snap *cluster.ClusterSnapshot, now time.Time) HistoryStats {
 	var stats HistoryStats
 	if hist == nil || len(c.Timestamps) == 0 {
 		return stats
@@ -126,11 +129,11 @@ func WithHistory(ctx context.Context, c *model.IncidentChain, detail *aiops.Inci
 	if needIngress {
 		ask(func() { ingress, ingressErr = hist.IngressSeries(ctx, detail.ClusterID, from, to, step) })
 	}
-	callers := map[string]bool{}
+	callers := aiops.ServiceNodeIDSet{}
 	namespaces := map[string]bool{}
 	for _, m := range detail.Members {
 		if m.EntityType == "service" {
-			callers[m.Namespace+"/"+m.Name] = true
+			callers.AddKey(m.EntityKey)
 			namespaces[m.Namespace] = true
 		}
 	}
@@ -148,9 +151,7 @@ func WithHistory(ctx context.Context, c *model.IncidentChain, detail *aiops.Inci
 				return
 			}
 			edgeOK++
-			if s != nil {
-				edges = append(edges, s.Edges...)
-			}
+			edges = append(edges, callgraph.Series(snap, s)...)
 		})
 	}
 	wg.Wait()
@@ -218,18 +219,21 @@ func WithHistory(ctx context.Context, c *model.IncidentChain, detail *aiops.Inci
 	return stats
 }
 
-// historyDependencyLanes 那一段里成员服务调用的下游（下游本身是成员的不算）：几个成员调同一个下游取调用最多的那条，最多 maxDependencyLanes 个
-func historyDependencyLanes(members []aiops.IncidentMember, callers map[string]bool, edges []apm.EdgeTimeSeries, n int, index func(time.Time) *int, times []time.Time,
+// historyDependencyLanes 那一段里成员服务调用的下游（下游本身是成员的不算）：几个成员调同一个下游取调用最多的那条，最多 maxDependencyLanes 个。
+// 同一个下游一条边带环境、一条不带（环境进键之前的记录、或对端认不准环境）：这个下游只有一个环境时并成一行（点按格取调用多的那条），
+// 几个环境时认不准，不带环境的单独一行
+func historyDependencyLanes(members []aiops.IncidentMember, callers aiops.ServiceNodeIDSet, edges []apm.EdgeTimeSeries, n int, index func(time.Time) *int, times []time.Time,
 	fill func(*model.ChainLane, *model.ChainMetric, []point, error)) []model.ChainLane {
 	best := map[string]apm.EdgeTimeSeries{}
 	for _, e := range edges {
-		if !callers[e.Source] || callers[e.Target] || e.Source == e.Target {
+		if !callers.Has(e.Source) || callers.Has(e.Target) || e.Source == e.Target {
 			continue
 		}
 		if cur, ok := best[e.Target]; !ok || e.Calls > cur.Calls {
 			best[e.Target] = e
 		}
 	}
+	mergeLegacyTargets(best)
 	picked := make([]apm.EdgeTimeSeries, 0, len(best))
 	for _, e := range best {
 		picked = append(picked, e)
@@ -245,11 +249,11 @@ func historyDependencyLanes(members []aiops.IncidentMember, callers map[string]b
 	}
 	out := make([]model.ChainLane, 0, len(picked))
 	for _, e := range picked {
-		entity := dependencyEntity(dependencyTarget{edge: apm.TopologyEdge{Source: e.Source, Target: e.Target, CallCount: e.Calls}, kind: e.Kind})
-		lane := model.ChainLane{
-			Key: "lane-dep-" + entity.Key, Type: "dependency", Entity: entity, Via: e.Source,
-			Values: make([]*float64, n), Role: model.ChainRoleContext, Marks: []model.ChainMark{}, Status: "unavailable",
+		target := callgraph.Edge{Source: e.Source, Target: e.Target, Kind: e.Kind, Calls: e.Calls, TargetName: e.Target}
+		if e.Kind == callgraph.KindService {
+			target.TargetNamespace, target.TargetName, target.TargetEnv, _ = apm.ParseServiceNodeID(e.Target)
 		}
+		lane := dependencyLane(dependencyEntity(dependencyTarget{edge: target}), e.Source, n)
 		pts := make([]point, 0, len(e.Points))
 		for _, p := range e.Points {
 			pts = append(pts, point{p.At, p.P95Ms})
@@ -257,5 +261,54 @@ func historyDependencyLanes(members []aiops.IncidentMember, callers map[string]b
 		fill(&lane, &model.ChainMetric{Key: model.ChainMetricDependencyP95, Unit: "ms"}, pts, nil)
 		out = append(out, lane)
 	}
+	return out
+}
+
+// mergeLegacyTargets 把不带环境的服务下游并进同一个（命名空间，服务名）唯一带环境的那个：
+// 调用次数相加，点按格取调用多的那条（同一格两条都有时）；调用方取调用多的那条的
+func mergeLegacyTargets(best map[string]apm.EdgeTimeSeries) {
+	envs := map[[2]string][]string{}
+	for id, e := range best {
+		if e.Kind != callgraph.KindService {
+			continue
+		}
+		if ns, name, env, ok := apm.ParseServiceNodeID(id); ok && env != "" {
+			envs[[2]string{ns, name}] = append(envs[[2]string{ns, name}], id)
+		}
+	}
+	for id, legacy := range best {
+		if legacy.Kind != callgraph.KindService {
+			continue
+		}
+		ns, name, env, ok := apm.ParseServiceNodeID(id)
+		if !ok || env != "" || len(envs[[2]string{ns, name}]) != 1 {
+			continue
+		}
+		into := envs[[2]string{ns, name}][0]
+		cur := best[into]
+		merged := cur
+		if legacy.Calls > cur.Calls {
+			merged.Source = legacy.Source
+		}
+		merged.Calls = cur.Calls + legacy.Calls
+		merged.Points = mergeEdgePoints(cur.Points, legacy.Points)
+		best[into] = merged
+		delete(best, id)
+	}
+}
+
+// mergeEdgePoints 两条边的点按格合起来：同一格两条都有时取调用多的那个
+func mergeEdgePoints(a, b []apm.EdgePoint) []apm.EdgePoint {
+	byAt := make(map[time.Time]apm.EdgePoint, len(a)+len(b))
+	for _, p := range append(append([]apm.EdgePoint{}, a...), b...) {
+		if cur, ok := byAt[p.At]; !ok || p.Calls > cur.Calls {
+			byAt[p.At] = p
+		}
+	}
+	out := make([]apm.EdgePoint, 0, len(byAt))
+	for _, p := range byAt {
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
 	return out
 }

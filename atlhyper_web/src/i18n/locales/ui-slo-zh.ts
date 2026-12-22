@@ -1,6 +1,10 @@
 /**
  * SLO 页的中文文案。日文在 ui-slo-ja.ts。
  */
+import type { components } from "@/types/api.gen";
+
+type Schemas = components["schemas"];
+
 export const sloZh = {
   crumb: "SLO",
   title: "SLO",
@@ -38,6 +42,19 @@ export const sloZh = {
   status: { healthy: "达标", warning: "没达标", critical: "没达标", unknown: "没有数据" } as Record<string, string>,
   barsAria: "{host} 最近 7 天每 6 小时一格的状态",
   barsAria24h: "{host} 最近 24 小时每小时一格的状态",
+  /** 入口的读数纳入了几个后端（数、原因码、口径由后端给） */
+  coverage: {
+    observed: "{scope}的读数只是已观测的 {included} 个后端的（应有 {expected} 个），不能当成整个入口都正常 —— {missing}。",
+    partial: "{scope}的读数算了 {included} 个后端（应有 {expected} 个，其余的这段时间没有请求）—— {missing}。",
+    missing: "{service}：{reason}",
+    reasons: {
+      zero_traffic: "这段时间有样本、没有请求",
+      no_samples: "这段时间一个样本都没有（没采到）",
+    } satisfies Record<Schemas["SLOV2SLOMissingBackend"]["reason"], string> as Record<Schemas["SLOV2SLOMissingBackend"]["reason"], string>,
+    unattributed: "这段时间另有 {n} 个后端有请求、但不在任何入口的路由里。",
+    tableMark: "已观测 {included}/{expected} 个后端",
+    scopeTarget: "目标窗口（最近 {days} 天）",
+  },
   detail: {
     through: "经过 {services}",
     budget: "错误预算",
@@ -95,7 +112,9 @@ export const sloZh = {
   probes: {
     seriesTitle: "{host} · 从外面打开的耗时",
     seriesSub: "每段时间的平均耗时；点表里的另一行换一个域名",
-    seriesFailed: "这段时间有 {n} 次没打开",
+    seriesFailed: "{window}有 {n} 次没打开",
+    // 曲线与说明说的是哪一段（后端给的 window）
+    windows: { "15m": "最近 15 分钟", "1h": "最近 1 小时", "6h": "最近 6 小时", "24h": "最近 24 小时", "7d": "最近 7 天" } satisfies Record<Schemas["ProbeSeries"]["window"], string> as Record<Schemas["ProbeSeries"]["window"], string>,
     title: "从外面看",
     aside: "定时从外面打开一次，看域名、证书和进集群的这段路通不通",
     empty: "还没有对外入口可以探测。",
@@ -115,8 +134,24 @@ export const sloZh = {
     noCert: "—",
     noData: "还没有结果",
     failures: "连续失败 {n} 次",
-    errors: { dns: "域名解析失败", connect: "连不上", tls: "加密握手失败", timeout: "超时", other: "出错" } as Record<string, string>,
+    errors: { dns: "域名解析失败", connect: "连不上", tls: "加密握手失败", timeout: "超时", other: "出错" } satisfies Record<Exclude<Schemas["ProbeLast"]["errorType"], "">, string> as Record<Exclude<Schemas["ProbeLast"]["errorType"], "">, string>,
     status: "状态码 {code}",
+    lastFailure: {
+      title: "{window}里最近一次没打开：{at}",
+      none: "{window}都打开了",
+      noAttempts: "{window}没有探测结果",
+      unknown: "{window}有 {n} 次没打开；没取到最近那一次是谁回的（Agent 版本较旧，或这次没查到）",
+      server: "回应头 Server：{server}",
+      noServer: "回应里没有 Server 头",
+      contentType: "内容类型 {type}",
+      noContentType: "回应里没有内容类型",
+      match: {
+        same: "与正常时相同",
+        different: "与正常时（{usual}）不同，多半不是应用自己回的",
+        unknown: "没有可比的正常回应",
+      } satisfies Record<Schemas["ProbeResponder"]["contentTypeMatch"], string> as Record<Schemas["ProbeResponder"]["contentTypeMatch"], string>,
+      noResponder: "这次没记下是谁回的（旧版本的 Agent 探测的）",
+    },
     redirected: "打得开 · 跳转 {code}",
     redirectedHint: "最近一次回的是 {code}（跳转）。这个入口设成 2xx 和 3xx 都算打得开，所以算通过；要只认 2xx，点「改探测」",
     tags: { reachable: "打得开", unreachable: "打不开", cert_expiring: "证书快到期", no_data: "没有数据" } as Record<string, string>,

@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strconv"
 	"sync"
 	"time"
 
@@ -21,11 +22,15 @@ var log = logger.Module("AIOps.Incident")
 type Store struct {
 	repo database.AIOpsIncidentRepository
 
+	// 复发日志（见 recurrence.go）；nil = 不记
+	journal database.RecurrenceJournal
+
 	// 写入的重试队列（见 write_queue.go）
 	writeMu    sync.Mutex
-	pending    []pendingWrite
+	pending    []queuedStep
 	retryAfter time.Time        // 上次暂时性失败后，到这个时刻之前不再尝试写库
 	now        func() time.Time // 可替换的时钟，测试用
+	metrics    writeMetrics     // 见 write_metrics.go
 }
 
 // NewStore 创建事件存储
@@ -55,6 +60,8 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) *aiops.Incid
 	detail.IncidentEpisodes = ActivityOf(detail.Incident, timeline, time.Now())
 	detail.Segments = SegmentsOf(detail.Incident, timeline)
 	detail.RecurRule, detail.RecurWithinSeconds = detail.Incident.RecurRule(), model.IncidentRecurWithinSeconds
+	recoveredAt, recovered := ActiveWindow(timeline)
+	detail.Observation = aiops.ObservationOf(detail.Incident, recoveredAt, recovered)
 	detail.Evidence = BuildEvidence(signals)
 	detail.Headline = BuildHeadline(detail.Evidence, len(detail.Entities))
 	detail.EvidenceStatus = BuildEvidenceStatus(detail.Evidence, detail.Timeline)
@@ -67,6 +74,7 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) *aiops.Incid
 	}
 	detail.Members = baseMembers(detail.Entities, sourceOf(inc.RootCause, entities, signals))
 	s.annotateDetailLinks(ctx, detail)
+	s.annotateImpacts(ctx, detail)
 	s.withNeighbors(ctx, detail, inc.PreviousIncidentID)
 	if inc.CoGroupID != "" {
 		detail.CoGroup = s.coGroupOf(ctx, inc.ID, inc.CoGroupID, s.coGroupRows(ctx, inc.CoGroupID), true)
@@ -110,9 +118,10 @@ func neighborOf(row *database.AIOpsIncident, followingStart time.Time) *aiops.In
 	return n
 }
 
-// anomalyEnd 异常结束（最后一次进入恢复观察）的时刻：已不在异常中且记了时长时 = 开始 + 时长；还在异常中为 nil
+// anomalyEnd 异常结束（最后一次进入恢复观察）的时刻：已不在异常中且记了时长时 = 开始 + 时长；还在异常中、
+// 因失联关闭（时长算到关闭那一刻，不知道何时结束）为 nil
 func anomalyEnd(inc aiops.Incident) *time.Time {
-	if inc.State == aiops.StateWarning || inc.State == aiops.StateIncident || inc.DurationS <= 0 {
+	if !inc.Recovery().Recovered || inc.DurationS <= 0 {
 		return nil
 	}
 	end := inc.StartedAt.Add(time.Duration(inc.DurationS) * time.Second)
@@ -141,6 +150,21 @@ func baseMembers(entities []*aiops.IncidentEntity, source string) []aiops.Incide
 	return members
 }
 
+// OpenIncidents 没关闭的事件（警告 / 事件中 / 恢复观察中），按最近活动倒序，与事件列表同一个顺序。
+// 只读这些行本身（不数总数、不补关联与分段）：启动时据此把还在进行的事件放回内存，读失败要报出来，不能当成「没有」
+func (s *Store) OpenIncidents(ctx context.Context) ([]*aiops.Incident, error) {
+	rows, err := s.repo.List(ctx, database.AIOpsIncidentQueryOpts{Open: true})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*aiops.Incident, len(rows))
+	for i, row := range rows {
+		v := toAIOpsIncident(row)
+		out[i] = &v
+	}
+	return out, nil
+}
+
 // GetIncidents 查询事件列表
 func (s *Store) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
 	dbOpts := database.AIOpsIncidentQueryOpts{
@@ -155,10 +179,12 @@ func (s *Store) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) 
 		ExcludeLinked: opts.Grouped,
 		Phase:         opts.Phase,
 		Unowned:       opts.Unowned,
+		Expected:      opts.Expected,
 
 		PostmortemPending:            opts.PostmortemPending,
 		PostmortemPendingStatuses:    opts.PostmortemPendingStatuses,
 		PostmortemRequiredSeverities: opts.PostmortemRequiredSeverities,
+		ExcludeSubjectNamespaces:     opts.ExcludeSubjectNamespaces,
 	}
 
 	incidents, err := s.repo.List(ctx, dbOpts)
@@ -211,7 +237,25 @@ func toAIOpsIncident(inc *database.AIOpsIncident) aiops.Incident {
 		ConditionID:      inc.ConditionID,
 		Detector:         detectorOf(inc),
 		RiskBasis:        aiops.RiskBasisOf(inc.Source),
+		Expected:         expectedOf(inc),
 	}
+}
+
+// expectedOf 计划内开的事件；不是为 nil
+func expectedOf(inc *database.AIOpsIncident) *aiops.IncidentExpected {
+	if inc.ExpectedKind == "" {
+		return nil
+	}
+	out := &aiops.IncidentExpected{Kind: inc.ExpectedKind, Label: inc.ExpectedLabel, Ref: inc.ExpectedRef, OverdueAt: inc.ExpectedOverdueAt}
+	if inc.ExpectedUntil != nil {
+		out.Until = *inc.ExpectedUntil
+	}
+	if inc.ExpectedKind == aiops.ExpectedKindWindow {
+		if id, err := strconv.ParseInt(inc.ExpectedRef, 10, 64); err == nil {
+			out.WindowID = &id // 维护时段记下的编号就是那一条的 id（expected.WindowJudge）
+		}
+	}
+	return out
 }
 
 // detectorOf 自带检测开立的事件：哪一项、哪个域名；其余来源为 nil

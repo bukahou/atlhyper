@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	agentmodel "AtlHyper/model_v3/agent"
@@ -142,25 +141,20 @@ func (s *Service) refreshSegment(ctx context.Context, clusterID string) (more bo
 	return true, nil
 }
 
-// merge 先结束安静够久的回合，再合入这一段的每一种：种类的第一次 / 最近一次、按哪一版分法记的；有没结束的一回就加次数，没有就开新的一回
+// merge 先结束安静够久的回合，再合入这一段的每一种：种类的第一次 / 最近一次、按哪一版分法记的；有没结束的一回就加次数
+// （那一回的事件号还空着、这时对上了进行中的事件就补上一次），没有就开新的一回。两处记哪起事件同一个判断（incidentOf）
 func (s *Service) merge(ctx context.Context, clusterID string, end time.Time, scheme int, groups []apm.ErrorGroupStat) error {
 	if _, err := s.repo.CloseQuietEpisodes(ctx, clusterID, end.Add(-model.ErrorQuietHours*time.Hour)); err != nil {
 		return fmt.Errorf("结束安静的回合: %w", err)
 	}
-	var active []*aiops.Incident
-	var snap *cluster.ClusterSnapshot
+	var m *incidentMatcher
 	if len(groups) > 0 {
-		active = s.activeIncidents(ctx, clusterID)
-		snap = s.snapshot(clusterID)
+		m = s.matcher(ctx, clusterID)
 	}
 	for i := range groups {
 		g := &groups[i]
 		fp := Fingerprint(g.ErrorGroupKey)
-		if err := s.repo.UpsertGroup(ctx, &database.ErrorGroup{
-			ClusterID: clusterID, Fingerprint: fp, Service: g.Service, Namespace: g.Namespace,
-			ErrorType: g.ErrorType, Operation: g.Operation, Peer: g.Peer, Class: g.Class, FirstSeen: g.FirstAt, LastSeen: g.LastAt, Scheme: scheme,
-			StatusCode: g.StatusCode, Method: g.Method,
-		}); err != nil {
+		if err := s.repo.UpsertGroup(ctx, groupRow(clusterID, scheme, g)); err != nil {
 			return fmt.Errorf("合入错误种类: %w", err)
 		}
 		open, found, err := s.repo.OpenEpisode(ctx, clusterID, fp)
@@ -171,11 +165,18 @@ func (s *Service) merge(ctx context.Context, clusterID string, end time.Time, sc
 			if err := s.repo.AddToEpisode(ctx, clusterID, fp, open.StartedAt, g.Count); err != nil {
 				return fmt.Errorf("回合加次数: %w", err)
 			}
+			if open.IncidentID == "" {
+				if id := m.incidentOf(g); id != "" {
+					if _, err := s.repo.FillEpisodeIncident(ctx, clusterID, fp, open.StartedAt, id); err != nil {
+						return fmt.Errorf("回合补上事件: %w", err)
+					}
+				}
+			}
 			continue
 		}
 		if err := s.repo.InsertEpisode(ctx, &database.ErrorGroupEpisode{
 			ClusterID: clusterID, Fingerprint: fp, StartedAt: g.FirstAt, Count: g.Count,
-			IncidentID: incidentFor(snap, active, g.Namespace, g.Service),
+			IncidentID: m.incidentOf(g),
 		}); err != nil {
 			return fmt.Errorf("开新的一回: %w", err)
 		}
@@ -188,7 +189,7 @@ func (s *Service) activeIncidents(ctx context.Context, clusterID string) []*aiop
 	if s.incidents == nil {
 		return nil
 	}
-	list, _, err := s.incidents.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive, Limit: 200})
+	list, _, err := s.incidents.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive, Expected: aiops.ExpectedExclude, Limit: 200})
 	if err != nil {
 		log.Warn("读进行中的事件失败", "cluster", clusterID, "err", err)
 		return nil
@@ -208,32 +209,27 @@ func (s *Service) snapshot(clusterID string) *cluster.ClusterSnapshot {
 	return snap
 }
 
-// incidentFor 主体就是这个服务的进行中事件：同一个命名空间、同名，或按服务名对应规则（ClusterSnapshot.ResolveService）
-// 认到同一个工作负载（主体是它的工作负载，或是名字不同的 K8s Service）；没有快照时只按同名；没有为空串
-func incidentFor(snap *cluster.ClusterSnapshot, active []*aiops.Incident, namespace, service string) string {
-	key := ""
-	if snap != nil && namespace != "" {
-		key = snap.ResolveService(namespace, service).WorkloadKey()
-	}
-	for _, inc := range active {
-		if namespace != "" && inc.SubjectNamespace != namespace {
-			continue
-		}
-		if inc.SubjectName == service {
-			return inc.ID
-		}
-		if key == "" {
-			continue
-		}
-		subjectKey := subject.WorkloadKey(inc.Subject)
-		if _, kind, name := aiops.SplitEntityKey(inc.Subject); subjectKey == "" && kind == "service" {
-			subjectKey = snap.ResolveService(namespace, name).WorkloadKey()
-		}
-		if subjectKey == key {
-			return inc.ID
+// ownerOfService 被连带对象表里这个服务的事件：先按带环境的键（错误分组带环境）；再按不带环境的键；
+// 环境为空（旧版 Agent）时按命名空间与服务名认带环境的键，几个环境各有一起时取键最小的那个（结果稳定）
+func ownerOfService(owners map[string]string, namespace, service, env string) string {
+	if env != "" {
+		if id, ok := owners[aiops.ServiceKey(namespace, service, env)]; ok {
+			return id
 		}
 	}
-	return ""
+	if id, ok := owners[aiops.EntityKey(namespace, "service", service)]; ok {
+		return id
+	}
+	if env != "" {
+		return ""
+	}
+	best, bestKey := "", ""
+	for key, id := range owners {
+		if sid, ok := aiops.ParseServiceKey(key); ok && sid.Namespace == namespace && sid.Name == service && (bestKey == "" || key < bestKey) {
+			best, bestKey = id, key
+		}
+	}
+	return best
 }
 
 // cleanup 删掉过了保留期的；有调用方（Start）、有启动日志、有测试（G7）

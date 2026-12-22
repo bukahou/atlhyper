@@ -46,10 +46,10 @@ func TestAutoInvestigationFailure_RecordedAndNotRetriedAfterRestart(t *testing.T
 
 	svc := newMockAIServiceErr(fmt.Errorf("调模型: %w", context.DeadlineExceeded))
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
-	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
-	bt.process(triggerEvent{IncidentID: "inc-x", Severity: "high", Trigger: TriggerIncidentCreated})
-	if svc.callCount != 1 {
-		t.Fatalf("应调一次模型（%d 次）", svc.callCount)
+	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
+	bt.processSync(triggerEvent{IncidentID: "inc-x", Severity: "high", Trigger: TriggerIncidentCreated})
+	if svc.callCount.Load() != 1 {
+		t.Fatalf("应调一次模型（%d 次）", svc.callCount.Load())
 	}
 	rows := failuresOf(t, db, "inc-x")
 	if len(rows) != 1 {
@@ -62,8 +62,8 @@ func TestAutoInvestigationFailure_RecordedAndNotRetriedAfterRestart(t *testing.T
 
 	again := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	restartWith(t, db, again)
-	if again.callCount != 0 {
-		t.Errorf("已记过失败的那一次，重启后不自动重试（调了 %d 次）", again.callCount)
+	if again.callCount.Load() != 0 {
+		t.Errorf("已记过失败的那一次，重启后不自动重试（调了 %d 次）", again.callCount.Load())
 	}
 	if n := len(failuresOf(t, db, "inc-x")); n != 1 {
 		t.Errorf("不重复记（%d 条）", n)
@@ -80,14 +80,14 @@ func TestAutoInvestigation_UnconfiguredNotRecorded(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIServiceErr(ai.ErrRoleNotAssigned))
-	(&backgroundTrigger{enricher: e, seen: map[string]time.Time{}}).process(triggerEvent{IncidentID: "inc-y", Severity: "high", Trigger: TriggerIncidentCreated})
+	(&backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}).processSync(triggerEvent{IncidentID: "inc-y", Severity: "high", Trigger: TriggerIncidentCreated})
 	if n := len(failuresOf(t, db, "inc-y")); n != 0 {
 		t.Fatalf("AI 没配不记（%d 条）", n)
 	}
 	again := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
 	restartWith(t, db, again)
-	if again.callCount != 1 {
-		t.Errorf("没记过的照旧再定一次（调了 %d 次）", again.callCount)
+	if again.callCount.Load() != 1 {
+		t.Errorf("没记过的照旧再定一次（调了 %d 次）", again.callCount.Load())
 	}
 }
 

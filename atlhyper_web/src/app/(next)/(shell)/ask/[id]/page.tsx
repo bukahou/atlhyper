@@ -16,6 +16,7 @@ import { useCan } from "@/hooks/useCan";
 import { useChatStream } from "@/hooks/useChatStream";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
+import { useAuthStore } from "@/store/authStore";
 import { aiChatReadinessQuery, conversationListQuery, conversationMessagesQuery, deleteConversationMutation } from "@/queries/ai-chat";
 import { AnswerFigure } from "@/ui/ask/AnswerFigure";
 import { AnswerActions, RefsAside } from "@/ui/ask/AnswerRefs";
@@ -31,6 +32,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
+import { AccessPending } from "@/ui/states/Connection";
 import { Locked, LockedAction } from "@/ui/states/Locked";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
@@ -94,6 +96,8 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
             <AnswerFigure key={f.key} figure={f.figure} />
           ))}
           {turn.refs && <AnswerActions actions={turn.refs.actions} />}
+          {turn.end && turn.end !== "answered" && <p className="mut2">{s.ends[turn.end]}</p>}
+          {turn.incomplete && <p className="err-line">{s.incomplete}</p>}
         </article>
       )}
     </section>
@@ -107,6 +111,7 @@ export default function AskThreadPage() {
   const convId = /^\d+$/.test(id) ? Number(id) : null;
   const can = useCan();
   const ready = useSessionReady();
+  const accessFailed = useAuthStore((st) => st.meFailures > 0);
   const canChat = can("ai.chat");
   const readiness = useQuery(aiChatReadinessQuery(canChat));
   const chatReady = canChat && readiness.data?.chatReady === true;
@@ -152,7 +157,7 @@ export default function AskThreadPage() {
     return (
       <main className="content thread">
         <div className="th-main">
-          <Skeleton width="60%" />
+          {accessFailed ? <AccessPending /> : <Skeleton width="60%" />}
         </div>
       </main>
     );
@@ -186,6 +191,9 @@ export default function AskThreadPage() {
           turns.map((turn, i) => <Turn key={turn.key} turn={turn} first={i === 0} live={!!mine?.streaming && i === turns.length - 1} />)
         )}
         {mine?.stopped && <p className="mut2">{s.thread.stopped}</p>}
+        {/* 流里的这一轮还没换成历史时由流的状态写；换成历史后由那一轮自己写（随回答存下的码） */}
+        {mine && !mine.streaming && mine.messagesWhileStreaming && mine.end && mine.end !== "answered" && <p className="mut2">{s.thread.ends[mine.end]}</p>}
+        {mine?.notSaved && !mine.streaming && <p className="err-line">{s.thread.notSaved}</p>}
         {error && <p className="err-line">{error}</p>}
         {mine?.stats && !mine.streaming && (
           <p className="th-meta">{fill(s.thread.usage, { rounds: mine.stats.rounds, tools: mine.stats.totalToolCalls, tokens: mine.stats.inputTokens + mine.stats.outputTokens })}</p>

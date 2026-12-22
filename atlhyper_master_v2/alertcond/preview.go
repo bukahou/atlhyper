@@ -80,7 +80,7 @@ func (s *Service) history(ctx context.Context, in model.ConditionInput) ([][]sam
 	switch in.Target.Kind {
 	case model.ConditionTargetService:
 		// 带命名空间：与实时判断（readings 按命名空间 + 名字找服务）同一个对象，同名服务在别的命名空间不混进来
-		p := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: in.Target.Name, Namespace: in.Target.Namespace, TimeWindow: command.TimeWindow{Since: since}}
+		p := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: in.Target.Name, Namespace: in.Target.Namespace, Env: in.Target.Env, TimeWindow: command.TimeWindow{Since: since}}
 		var res struct {
 			Points []apm.TimePoint `json:"points"`
 		}

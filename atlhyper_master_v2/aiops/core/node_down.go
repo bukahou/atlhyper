@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -68,6 +69,9 @@ func overlayNodeDowns(subjectRisks map[string]*aiops.SubjectRisk, snap *cluster.
 			members = append(members, m)
 		}
 		sr.Lead, sr.Members, sr.RFinal = lead, members, max(sr.RFinal, lead.RFinal)
+		if sr.Evidence != nil { // 节点失联是这一轮新判出的
+			sr.Evidence.FreshRFinal = max(sr.Evidence.FreshRFinal, lead.RFinal)
+		}
 	}
 }
 
@@ -108,10 +112,10 @@ func (e *engine) nodeRuleOf(t aiops.IncidentTransition) string {
 }
 
 // objectNodes 这些对象在哪些节点上：Pod 看它所在的节点；Service 看端点里各 Pod 所在的节点（Agent 带了 EndpointSlice 就照用，
-// 没带时按选择器认，与 ClusterSnapshot.SelectedBackends 一致）。Service 实体按链路名并过来的也认（TracedServiceNames）
+// 没带时按选择器认，与 serviceresolve.Resolver.SelectedBackends 一致）。Service 实体按链路名并过来的也认（TracedServiceNames）
 func objectNodes(snap *cluster.ClusterSnapshot, keys []string) map[string]bool {
 	out := map[string]bool{}
-	traced := aiops.ServiceEntityNames(snap.TracedServiceNames())
+	traced := aiops.ServiceEntityNames(serviceresolve.Of(snap).TracedServiceNames())
 	for _, key := range keys {
 		ns, typ, name := aiops.SplitEntityKey(key)
 		switch typ {
@@ -124,10 +128,10 @@ func objectNodes(snap *cluster.ClusterSnapshot, keys []string) map[string]bool {
 		case "service":
 			for i := range snap.Services {
 				svc := &snap.Services[i]
-				if svc.Summary.Namespace != ns || (svc.Summary.Name != name && traced.NameOf(ns, svc.Summary.Name) != name) {
+				if id := traced.IdentityOf(svc.Summary.Namespace, svc.Summary.Name); (svc.Summary.Namespace != ns || svc.Summary.Name != name) && (id.Namespace != ns || id.Name != name) {
 					continue
 				}
-				if b := snap.SelectedBackends(svc); b != nil {
+				if b := serviceresolve.Of(snap).SelectedBackends(svc); b != nil {
 					for _, ep := range b.Endpoints {
 						if ep.NodeName != "" {
 							out[ep.NodeName] = true

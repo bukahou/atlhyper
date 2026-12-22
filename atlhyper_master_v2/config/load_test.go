@@ -69,7 +69,7 @@ func TestLoad_Defaults(t *testing.T) {
 		{"DataHub.HeartbeatExpire", c.DataHub.HeartbeatExpire, 45 * time.Second},
 		{"DataHub.SnapshotRetention", c.DataHub.SnapshotRetention, 15 * time.Minute},
 		{"Database.Type", c.Database.Type, "sqlite"},
-		{"Database.Path", c.Database.Path, "atlhyper_master_v2/database/sqlite/data/master.db"},
+		{"Database.Path", c.Database.Path, DefaultDBPath},
 		{"Database.CommandHistoryRetention", c.Database.CommandHistoryRetention, 2160 * time.Hour},
 		{"Database.AuditRetention", c.Database.AuditRetention, 4320 * time.Hour},
 		{"Database.AIOpsIncidentRetention", c.Database.AIOpsIncidentRetention, 4320 * time.Hour},
@@ -146,8 +146,9 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_OIDC_DISPLAY_NAME": "Akasha",
 		"MASTER_MCP_PORT":          "8090", "MASTER_MCP_RATE_LIMIT_PER_MINUTE": "30", "MASTER_MCP_MAX_RESULT_CHARS": "5000",
 		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector.example.com:4317", "OTEL_SERVICE_NAME": "atlhyper-test",
-		"POD_NAMESPACE": "atlhyper-dev", "POD_NAME": "atlhyper-controller-0",
-		"MASTER_ENCRYPTION_PREVIOUS_KEYS": "old-key-placeholder-a, old-key-placeholder-b",
+		"POD_NAMESPACE": "atlhyper-qa", "POD_NAME": "atlhyper-controller-0",
+		"MASTER_ENCRYPTION_PREVIOUS_KEYS":         "old-key-placeholder-a, old-key-placeholder-b",
+		"MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE": "0123456789abcdef",
 	}
 	for k, v := range env {
 		t.Setenv(k, v)
@@ -157,7 +158,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_LOG_LEVEL":                           {c.Log.Level, "debug"},
 		"OTEL_EXPORTER_OTLP_ENDPOINT":                {c.Telemetry.OTLPEndpoint, "http://collector.example.com:4317"},
 		"OTEL_SERVICE_NAME":                          {c.Telemetry.ServiceName, "atlhyper-test"},
-		"POD_NAMESPACE":                              {c.Telemetry.PodNamespace, "atlhyper-dev"},
+		"POD_NAMESPACE":                              {c.Telemetry.PodNamespace, "atlhyper-qa"},
 		"POD_NAME":                                   {c.Telemetry.PodName, "atlhyper-controller-0"},
 		"MASTER_LOG_FORMAT":                          {c.Log.Format, "json"},
 		"MASTER_GATEWAY_PORT":                        {c.Server.GatewayPort, 9090},
@@ -193,6 +194,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_AI_SEED_*":                           {c.AI.Seed, AISeed{Provider: "ollama", Name: "local", APIKey: "key-placeholder", Model: "m", BaseURL: "http://ollama.example.com"}},
 		"MASTER_MCP_*":                               {c.MCP, MCPConfig{Port: 8090, RateLimitPerMinute: 30, MaxResultChars: 5000}},
 		"MASTER_ENCRYPTION_PREVIOUS_KEYS":            {[]string(c.Encryption.PreviousKeys), []string{"old-key-placeholder-a", "old-key-placeholder-b"}},
+		"MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE":    {c.Encryption.DiscardUndecryptable, "0123456789abcdef"},
 		"GITHUB_APP_ID":                              {c.GitHub.AppID, int64(42)},
 		"GITHUB_APP_SLUG":                            {c.GitHub.AppSlug, "slug"},
 		"GITHUB_PRIVATE_KEY_PATH":                    {c.GitHub.PrivateKeyPath, "/k.pem"},
@@ -401,13 +403,18 @@ func TestLoad_TestTools(t *testing.T) {
 	}
 	t.Setenv("MASTER_TESTTOOL_NAMESPACES", "example-testing, example-tools")
 	t.Setenv("MASTER_TESTTOOL_EVENT_API_PREFIXES", "testing.example.com/")
+	t.Setenv("MASTER_TESTTOOL_ANNOTATION_PREFIXES", "testing.example.com/, example-injector-")
 	l := mustLoad(t).TestTools.List()
 	if !l.HasNamespace("example-tools") || !l.HasEventSource("testing.example.com/v1") || l.HasNamespace("shop") {
 		t.Fatalf("名单没取对：%+v", l)
 	}
+	if !l.HasAnnotation("testing.example.com/exp-normal-image") || !l.HasAnnotation("example-injector-x") || l.HasAnnotation("example.com/keep") {
+		t.Fatalf("注解前缀没取对：%+v", l)
+	}
 	for key, bad := range map[string]string{
-		"MASTER_TESTTOOL_NAMESPACES":         "example-testing,,x",
-		"MASTER_TESTTOOL_EVENT_API_PREFIXES": "testing.example.com",
+		"MASTER_TESTTOOL_NAMESPACES":          "example-testing,,x",
+		"MASTER_TESTTOOL_EVENT_API_PREFIXES":  "testing.example.com",
+		"MASTER_TESTTOOL_ANNOTATION_PREFIXES": "Testing.example.com/",
 	} {
 		t.Run(key, func(t *testing.T) {
 			clearEnv(t)

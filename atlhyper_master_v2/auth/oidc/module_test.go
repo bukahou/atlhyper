@@ -14,6 +14,8 @@ import (
 	"github.com/bukahou/akasha/pkg/oidcrp"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/common/logger"
+	"AtlHyper/common/logger/loggertest"
 )
 
 func testModule(acc *memAccounts) *Module {
@@ -214,5 +216,35 @@ func TestOnAuthenticated_ReportsLogin(t *testing.T) {
 	}
 	if gotName == "" {
 		t.Error("登录成功应交出用户名")
+	}
+}
+
+// 登录成功的日志：导出的那一份只带用户编号，⛔ 不带登录名与角色；本地日志照写登录名
+func TestOnAuthenticated_LoginLogExportsUserIDOnly(t *testing.T) {
+	exported, local := loggertest.CaptureExport(t)
+	m := testModule(newMemAccounts())
+	req := httptest.NewRequest(http.MethodGet, "/cb", nil)
+	if _, err := m.onAuthenticated(httptest.NewRecorder(), req, oidcrp.Result{Identity: oidcrp.Identity{Subject: "sub-1", PreferredUsername: "user-a"}}); err != nil {
+		t.Fatal(err)
+	}
+	rec, ok := exported.Find("OIDC 登录成功")
+	if !ok {
+		t.Fatal("登录成功应记一条日志")
+	}
+	if rec.Attrs["user_id"] != "1" {
+		t.Errorf("导出的应带用户编号：%v", rec.Attrs)
+	}
+	for _, k := range []string{logger.KeyUsername, logger.KeyUserRole, "username", "role"} {
+		if v, ok := rec.Attrs[k]; ok {
+			t.Errorf("导出的不该带 %s=%q", k, v)
+		}
+	}
+	for k, v := range rec.Attrs {
+		if strings.Contains(v, "user-a") {
+			t.Errorf("导出的 %s 带着登录名：%q", k, v)
+		}
+	}
+	if !strings.Contains(local.String(), "username=user-a") {
+		t.Errorf("本地日志照写登录名：%q", local.String())
 	}
 }

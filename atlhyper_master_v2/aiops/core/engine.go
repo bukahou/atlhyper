@@ -5,7 +5,7 @@ package core
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"sync"
 	"time"
 
@@ -13,7 +13,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
+	"AtlHyper/atlhyper_master_v2/aiops/impact"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
+	"AtlHyper/atlhyper_master_v2/aiops/k8sevents"
 	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
@@ -22,10 +24,12 @@ import (
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	slocalc "AtlHyper/atlhyper_master_v2/slo"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/slo"
+	"AtlHyper/model_v3/testtools"
 )
 
 var log = logger.Module("AIOps")
@@ -33,21 +37,27 @@ var log = logger.Module("AIOps")
 // engine AIOps 引擎实现
 // 同时实现 statemachine.TransitionHandler 接口
 type engine struct {
-	store         datahub.Store
-	corr          *correlator.Correlator
-	stateManager  *baseline.StateManager
-	scorer        *risk.Scorer
-	sm            *statemachine.StateMachine
-	incidentStore *incident.Store
-	graphRepo     database.AIOpsGraphRepository
-	graphSaver    *graphSnapshotSaver // Start 时创建
-	riskRepo      database.AIOpsRiskHistoryRepository
-	riskHistory   *riskHistoryRecorder // Start 时创建；riskRepo 为 nil 时不记
-	sloRepo       database.SLORepository
-	detectors     detector.Gate // 自带检测的开关；nil = 全开
+	store        datahub.Store
+	corr         *correlator.Correlator
+	stateManager *baseline.StateManager
+	// legacyServices 服务实体键带上环境之前开的事件接着在旧键上走（service_key_change.go）
+	legacyServices legacyServiceSubjects
+	scorer         *risk.Scorer
+	sm             *statemachine.StateMachine
+	condClearing   aiops.ClearingSource // 可选：条件与自带检测开的事件的回落进度（SetConditionClearing）
+	incidentStore  *incident.Store
+	graphRepo      database.AIOpsGraphRepository
+	graphSaver     *graphSnapshotSaver // Start 时创建
+	riskRepo       database.AIOpsRiskHistoryRepository
+	riskHistory    *riskHistoryRecorder // Start 时创建；riskRepo 为 nil 时不记
+	sloRepo        database.SLORepository
+	detectors      detector.Gate // 自带检测的开关；nil = 全开
 
 	// 事件进行中累计证据的节流（同一事件每分钟最多一次）
 	signalThrottle signalThrottle
+
+	// 各集群最近一次带了 OTel 的快照：整份 OTel 没带时据它分「以前有、这一轮没采到」与「没接 OTel」
+	otelSeen otelPresence
 
 	// 事件变化的订阅者（Start 之前注册，之后只读）
 	transitionSubscribers []func(aiops.IncidentTransition)
@@ -55,6 +65,17 @@ type engine struct {
 	// 拓扑归并：各集群当前有效的关联与关联变化的订阅者
 	links           linkState
 	linkSubscribers []func(aiops.IncidentLink)
+	// external 引擎外（告警条件、自带检测）开的、还在进行的事件：归并的另一类候选（只能挂到别人下面）
+	external externalActive
+
+	// 被连带的对象：各事件已记的、取到过的证据类别；探测结果的来源（nil = 域名那一类记成没取到）；变化的订阅者
+	impacts           *impact.Tracker
+	probes            aiops.ProbeFailureSource
+	impactSubscribers []func(aiops.IncidentAffectedUpdate)
+
+	// 事件成员的 K8s 事件：各事件已记下的行；testTools 来源命中名单前缀的不记（与 K8s 事件落库同一份名单）
+	k8sEvents *k8sevents.Tracker
+	testTools testtools.List
 
 	// 同一时刻一起出问题的一组：归组规则的内存状态与组员变化的订阅者
 	coGroups           *cogroup.Tracker
@@ -63,6 +84,10 @@ type engine struct {
 	// 节点不就绪或重启当根因：各节点正在算的那一段；reboots 变更记录器比出来的重启（nil = 只看 Ready 条件）
 	nodeDowns *nodedown.Tracker
 	reboots   NodeReboots
+	// expected 计划内的中断：哪几起是、判断的来源
+	expected expectedIncidents
+	// releases 变更记录里工作负载的发布（同一次发布带出的几起归成一组）；nil = 不按发布归组
+	releases Releases
 
 	// 异常结果缓存（供风险详情查询）
 	anomalyCache map[string][]*aiops.AnomalyResult // clusterID -> anomalies
@@ -75,6 +100,22 @@ type engine struct {
 	bgCtx         context.Context
 	cancel        context.CancelFunc
 	wg            sync.WaitGroup
+
+	// now 确定性检测用的时钟；nil = time.Now（测试换成模拟的时钟）
+	now func() time.Time
+	// retrySleep 启动恢复重试之间的等待；nil = 真等（测试换成不等的）
+	retrySleep func(ctx context.Context, d time.Duration) error
+
+	// crashes 各容器最近一次结束（近期已经结束过的「刚崩溃过」不提前结束）；nil = 不记，都按只结束过一次算
+	crashes *baseline.CrashMemory
+}
+
+// clockNow 这一轮检测的时刻
+func (e *engine) clockNow() time.Time {
+	if e.now != nil {
+		return e.now()
+	}
+	return time.Now()
 }
 
 // SubscribeTransitions 订阅事件变化（须在 Start 之前调用）
@@ -108,14 +149,18 @@ func (e *engine) OnSnapshot(clusterID string) {
 	otel := snap.OTel
 
 	// K8s Service 名与链路里的服务名不同时，K8s Service 的实体并到链路名的实体上（规则见 ClusterSnapshot.TracedName）；
-	// 没带 OTel 的快照里没有链路名，这一轮按 K8s 名
-	names := aiops.ServiceEntityNames(snap.TracedServiceNames())
+	// 没带 OTel 的快照里没有链路名，这一轮按 K8s 名。只因读了主控记下的落点才变的合并，K8s Service 原来的键上
+	// 有没结束的事件时这一轮照旧（holdKnownPlacementMerges）
+	names := aiops.ServiceEntityNames(serviceresolve.Of(snap).TracedServiceNames())
+	if e.sm != nil {
+		names = holdKnownPlacementMerges(clusterID, snap, names, e.sm)
+	}
 	if otel != nil {
 		e.serviceMerges.observe(clusterID, names)
 	}
 
-	// 1. 构建并更新依赖图
-	graph := correlator.BuildFromSnapshot(clusterID, snap, otel, names)
+	// 1. 构建并更新依赖图（同时认定链路服务的评分目标，确定性信号按同一张表换过去）
+	graph, targets := correlator.BuildWithTargets(clusterID, snap, otel, names, e.keepOwnServiceKeys(clusterID))
 	e.corr.Update(clusterID, graph)
 
 	// 持久化图快照（异步，不阻塞主流程；拓扑没变不写）
@@ -143,14 +188,16 @@ func (e *engine) OnSnapshot(clusterID string) {
 		return
 	}
 
-	results := e.stateManager.Update(clusterID, points)
+	results := e.stateManager.UpdateAt(clusterID, points, e.clockNow())
 	keepOpen := e.openIncidentEntities(clusterID, snap)
 	if !e.detectorOn(model.DetectorBaseline) {
 		results = quietBaselineAnomalies(results, keepOpen)
 	}
 
 	// 路径 B: 确定性异常直注（绕过冷启动）
-	deterministicResults := baseline.ExtractDeterministicAnomalies(snap)
+	detectAt := e.clockNow()
+	repeats := e.crashes.Observe(clusterID, snap, detectAt)
+	deterministicResults := baseline.ExtractDeterministicAnomaliesAt(snap, detectAt, repeats)
 	if !e.detectorOn(model.DetectorContainer) {
 		deterministicResults = withoutMetric(deterministicResults, containerAnomalyMetric, keepOpen)
 	}
@@ -160,6 +207,11 @@ func (e *engine) OnSnapshot(clusterID string) {
 	// Enhanced: OTel 确定性异常（APM 高错误率/高延迟、日志错误尖峰）
 	// otel==nil 时函数内部直接 return nil，不影响 Basic 层
 	otelDeterministic := baseline.ExtractOTelDeterministicAnomalies(otel)
+	// 链路里另一个名字的服务信号换到它归属的实体上；换过的这一轮状态机按原来的服务键过滤后重新取同一指标的最高分（roundEvidence）
+	var rerank []*aiops.AnomalyResult
+	if routeServiceSignals(targets, otelDeterministic) > 0 {
+		rerank = otelDeterministic
+	}
 	deterministicResults = append(deterministicResults, otelDeterministic...)
 	results = mergeAnomalyResults(results, deterministicResults)
 	// 正在被删除的 Pod：没就绪 / 不在运行的原因写成正在被删除（异常照报）
@@ -188,50 +240,72 @@ func (e *engine) OnSnapshot(clusterID string) {
 				"risk", clusterRisk.Risk, "level", clusterRisk.Level,
 				"anomalies", clusterRisk.AnomalyCount)
 			if e.riskHistory != nil {
-				e.riskHistory.Observe(clusterID, clusterRisk.Risk, time.Now())
+				e.riskHistory.Observe(clusterID, clusterRisk.Risk, e.clockNow())
 			}
 		}
 
 		// 4. 状态机评估（以主体为单位）；出事的节点直接给风险（不经评分，免得传给节点上所有的 Pod）
 		if e.sm != nil {
-			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), e.observeNodeDowns(clusterID, snap, time.Now()))
+			ev := e.roundEvidence(clusterID, snap, graph, results, rerank)
+			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), ev, e.observeNodeDowns(clusterID, snap, e.clockNow()))
 		}
 	}
 }
 
 // evaluateSubjects 把实体风险按主体聚合后交给状态机。
 // 风险计算、基线、依赖图仍以实体为单位；只有状态机与事件以主体为单位。
+// ev 是这一轮各路的采集情况与只按新证据算的实体风险（nil = 全部是新的），挂在各主体上交给状态机
 func (e *engine) evaluateSubjects(
 	clusterID string,
 	snap *cluster.ClusterSnapshot,
 	entityRisks map[string]*aiops.EntityRisk,
+	ev *roundEvidence,
 	downs []nodedown.Episode,
 ) {
 	subjects := subject.ResolveSubjects(snap)
+	relearning := e.legacyServices.alias(clusterID, entityRisks, subjects, e.sm, e.stateManager, e.clockNow())
 	subjectRisks := subject.AggregateBySubject(entityRisks, subjects)
+	ev.attach(subjectRisks, subjects)
+	attachServing(subjectRisks, snap)
+	markRelearning(subjectRisks, relearning)
 	overlayNodeDowns(subjectRisks, snap, downs)
-	e.sm.Evaluate(e.bgCtx, clusterID, subjectRisks)
-	now := time.Now()
+	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
+	e.reviewExpectedDetected(clusterID, subjectRisks)
+	now := e.clockNow()
 	e.recordActiveSignals(clusterID, subjectRisks, now)
-	e.updateLinks(clusterID, subjects, now)
+	round := e.updateLinks(clusterID, subjects, now)
+	e.updateImpacts(clusterID, snap, round, now)
+	e.recordK8sEvents(clusterID, snap, round, now)
 }
 
 // ==================== TransitionHandler 实现 ====================
 
 // OnTransition 状态机的每一次事件变化：先落库，再发给订阅者。
-// 顺序不能反：订阅者（AI 后台分析、通知）拿到变化后会回头读这条事件。
+// 顺序不能反：订阅者（AI 后台分析、复盘、通知）拿到变化后会回头读这条事件。写库进了重试队列（存储卡住）时，
+// 这次变化排在这些写入后面，写成之后才发；各次变化按发生的先后发出
 func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
+	e.trackExpected(&transition)
 	e.incidentStore.ApplyTransition(ctx, transition, risk)
+	e.recordRecovery(ctx, transition)
+	if transition.Kind == aiops.TransitionSeverityCapped {
+		return // 只记时间线：状态、严重度都没变，不归组、不发给订阅者（通知、调查、复盘）
+	}
 	e.trackCoGroup(ctx, transition, risk) // 建事件那一行落库之后再记组，组员变化先于这次变化发给订阅者
 	if transition.Problem == nil {
 		transition.Problem = incident.ProblemOf(risk) // 通知标题写「什么问题」：与事件页的主证据同一个判断
 	}
-	e.publishTransition(transition)
+	if (transition.Kind == aiops.TransitionCreated || transition.Kind == aiops.TransitionExpectedOverdue) && risk != nil {
+		transition.WeakOpening = risk.OnlyOneWeakSignal()
+	}
+	e.incidentStore.AfterPendingWrites(ctx, "发出事件变化 "+string(transition.Kind)+" "+transition.IncidentID, func() {
+		e.publishTransition(transition)
+	})
 }
 
 // RecordExternalTransition 见 aiops.Engine：与状态机的变化走同一条路（先落库，再发给订阅者）
 func (e *engine) RecordExternalTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	e.OnTransition(ctx, transition, risk)
+	e.external.observe(transition)
 }
 
 // ==================== 查询方法 ====================
@@ -281,24 +355,6 @@ func (e *engine) GetEntityRisk(clusterID, entityKey string) *aiops.EntityRiskDet
 	// 获取传播路径
 	propagation := e.scorer.GetPropagationPaths(clusterID, entityKey)
 
-	// 构建因果链（按时间排序）
-	var causalChain []*aiops.CausalEntry
-	e.anomalyMu.RLock()
-	for _, a := range e.anomalyCache[clusterID] {
-		if a.IsAnomaly {
-			causalChain = append(causalChain, &aiops.CausalEntry{
-				EntityKey:  a.EntityKey,
-				MetricName: a.MetricName,
-				Deviation:  a.Deviation,
-				DetectedAt: a.DetectedAt,
-			})
-		}
-	}
-	e.anomalyMu.RUnlock()
-	sort.Slice(causalChain, func(i, j int) bool {
-		return causalChain[i].DetectedAt < causalChain[j].DetectedAt
-	})
-
 	// 构建因果树：以查询实体为中心，BFS 依赖图，收集关联异常实体
 	causalTree := e.buildCausalTree(clusterID, entityKey)
 
@@ -306,7 +362,6 @@ func (e *engine) GetEntityRisk(clusterID, entityKey string) *aiops.EntityRiskDet
 		EntityRisk:  *entityRisk,
 		Metrics:     metrics,
 		Propagation: propagation,
-		CausalChain: causalChain,
 		CausalTree:  causalTree,
 	}
 }
@@ -330,14 +385,15 @@ func (e *engine) buildCausalTree(clusterID, entityKey string) []*aiops.CausalTre
 	}
 	e.anomalyMu.RUnlock()
 
-	// 获取边类型索引：from|to → edgeType
+	// 获取边类型索引：from|to → edgeType（只取在用的边，与下面的邻接表一致）
 	edgeTypeIndex := make(map[string]string)
 	for _, edge := range graph.Edges {
-		edgeTypeIndex[edge.From+"|"+edge.To] = edge.Type
+		if edge.InUse() {
+			edgeTypeIndex[edge.From+"|"+edge.To] = edge.Type
+		}
 	}
 
 	entityRiskMap := e.scorer.GetEntityRiskMap(clusterID)
-	visited := map[string]bool{entityKey: true}
 
 	// 辅助函数：为邻居创建节点
 	buildNode := func(neighborKey, edgeType, direction string, depth int) *aiops.CausalTreeNode {
@@ -359,60 +415,51 @@ func (e *engine) buildCausalTree(clusterID, entityKey string) []*aiops.CausalTre
 		return node
 	}
 
-	var result []*aiops.CausalTreeNode
-
-	// 上游：谁指向我（reverse adjacency）
-	for _, upKey := range graph.Reverse()[entityKey] {
-		if visited[upKey] {
-			continue
+	// 两个方向各自的邻居（去重、按键排好）：上游 = 谁指向它，下游 = 它指向谁
+	type direction struct {
+		name      string
+		neighbors map[string][]string
+		edgeKey   func(near, far string) string // near 与更远一层 far 之间那条边在 edgeTypeIndex 里的键
+	}
+	dirs := []direction{
+		{"upstream", graph.Reverse(), func(near, far string) string { return far + "|" + near }},
+		{"downstream", graph.Adjacency(), func(near, far string) string { return near + "|" + far }},
+	}
+	neighborsOf := func(index map[string][]string, key string) []string {
+		out := slices.Clone(index[key])
+		slices.Sort(out)
+		return slices.Compact(out)
+	}
+	// 先登记两个方向的全部直连（直连的不再出现在第二层；互相调用的对方上下游各列一次），再扩第二层
+	shown := map[string]bool{entityKey: true}
+	for _, d := range dirs {
+		for _, k := range neighborsOf(d.neighbors, entityKey) {
+			shown[k] = true
 		}
-		visited[upKey] = true
-		edgeType := edgeTypeIndex[upKey+"|"+entityKey]
-		node := buildNode(upKey, edgeType, "upstream", 0)
-		if node == nil {
-			continue
-		}
-
-		// 上游的上游（depth=1）
-		for _, upUpKey := range graph.Reverse()[upKey] {
-			if visited[upUpKey] {
-				continue
-			}
-			visited[upUpKey] = true
-			et := edgeTypeIndex[upUpKey+"|"+upKey]
-			child := buildNode(upUpKey, et, "upstream", 1)
-			if child != nil {
-				node.Children = append(node.Children, child)
-			}
-		}
-		result = append(result, node)
 	}
 
-	// 下游：我指向谁（adjacency）
-	for _, downKey := range graph.Adjacency()[entityKey] {
-		if visited[downKey] {
-			continue
-		}
-		visited[downKey] = true
-		edgeType := edgeTypeIndex[entityKey+"|"+downKey]
-		node := buildNode(downKey, edgeType, "downstream", 0)
-		if node == nil {
-			continue
-		}
-
-		// 下游的下游（depth=1）
-		for _, downDownKey := range graph.Adjacency()[downKey] {
-			if visited[downDownKey] {
+	var result []*aiops.CausalTreeNode
+	for _, d := range dirs {
+		second := map[string]bool{}
+		for _, near := range neighborsOf(d.neighbors, entityKey) {
+			if near == entityKey {
 				continue
 			}
-			visited[downDownKey] = true
-			et := edgeTypeIndex[downKey+"|"+downDownKey]
-			child := buildNode(downDownKey, et, "downstream", 1)
-			if child != nil {
-				node.Children = append(node.Children, child)
+			node := buildNode(near, edgeTypeIndex[d.edgeKey(entityKey, near)], d.name, 0)
+			if node == nil {
+				continue
 			}
+			for _, far := range neighborsOf(d.neighbors, near) {
+				if shown[far] || second[far] {
+					continue
+				}
+				second[far] = true
+				if child := buildNode(far, edgeTypeIndex[d.edgeKey(near, far)], d.name, 1); child != nil {
+					node.Children = append(node.Children, child)
+				}
+			}
+			result = append(result, node)
 		}
-		result = append(result, node)
 	}
 
 	return result
@@ -420,12 +467,46 @@ func (e *engine) buildCausalTree(clusterID, entityKey string) []*aiops.CausalTre
 
 // GetIncidents 查询事件列表
 func (e *engine) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
-	return e.incidentStore.GetIncidents(ctx, opts)
+	list, total, err := e.incidentStore.GetIncidents(ctx, opts)
+	if err == nil {
+		withClearing(e.clearing(), list, e.clockNow())
+		withEvidenceGaps(e.sm, list)
+	}
+	return list, total, err
+}
+
+// OpenIncidents 见 aiops.Engine
+func (e *engine) OpenIncidents(ctx context.Context) ([]*aiops.Incident, error) {
+	return e.incidentStore.OpenIncidents(ctx)
+}
+
+// IncidentClearingSince 见 aiops.Engine：与事件页同一个判断（clearing）
+func (e *engine) IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool) {
+	since, _, ok := e.clearing().ClearingOf(clusterID, subjectKey, incidentID)
+	return since, ok
+}
+
+// IncidentRecoveryStartedAt 事件最近一次进入恢复观察的时刻
+func (e *engine) IncidentRecoveryStartedAt(ctx context.Context, incidentID string) (time.Time, bool) {
+	return e.incidentStore.RecoveryStartedAt(ctx, incidentID)
 }
 
 // GetIncidentDetail 获取事件详情
 func (e *engine) GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail {
-	return e.incidentStore.GetIncident(ctx, incidentID)
+	detail := e.incidentStore.GetIncident(ctx, incidentID)
+	if detail != nil {
+		withClearing(e.clearing(), []*aiops.Incident{&detail.Incident}, e.clockNow())
+		withEvidenceGaps(e.sm, []*aiops.Incident{&detail.Incident})
+	}
+	return detail
+}
+
+// IncidentLinks 见 aiops.Engine
+func (e *engine) IncidentLinks(ctx context.Context, clusterID, incidentID string) (*aiops.IncidentLinkRef, []aiops.IncidentLinkRef) {
+	if e.incidentStore == nil {
+		return nil, nil
+	}
+	return e.incidentStore.IncidentLinks(ctx, clusterID, incidentID)
 }
 
 // GetClusterRiskSeries 集群风险分 since 之后每分钟的点
@@ -487,9 +568,12 @@ func (e *engine) Start(ctx context.Context) error {
 	}
 	log.Info("依赖图恢复完成", "clusters", len(clusterIDs))
 
-	// 3. 从数据库恢复活跃事件到状态机
+	// 3. 先把复发日志里停机前没写进库的复发补写进去，再从数据库恢复活跃事件到状态机：
+	//    读不出来或补写不进时重试，仍不成启动失败（不带着空的、或少了复发的状态评估）
 	if e.sm != nil {
-		e.reloadActiveIncidents(ctx)
+		if err := e.restoreActiveIncidents(ctx); err != nil {
+			return fmt.Errorf("从库里恢复进行中的事件失败: %w", err)
+		}
 	}
 
 	// 4. 启动定期 flush + Recovery→Stable 检查 goroutine
@@ -516,6 +600,9 @@ func (e *engine) Start(ctx context.Context) error {
 	return nil
 }
 
+// finalFlushTimeout 停机前补写积压的事件写入最多等多久（存储仍卡住时不拖住停机）
+const finalFlushTimeout = 10 * time.Second
+
 // Stop 停止引擎
 func (e *engine) Stop() error {
 	if e.cancel != nil {
@@ -529,11 +616,14 @@ func (e *engine) Stop() error {
 		e.riskHistory.wait()
 	}
 
-	// 退出前再试一次积压的事件写入；仍写不进去的只能丢弃（队列只在内存里）
+	// 退出前再真的试一次积压的事件写入（退避期内也试，限时）；仍写不进去的只能丢弃（队列只在内存里），逐步留痕。
+	// 其中的复发留在复发日志里，下次启动时补写
 	if e.incidentStore != nil {
-		e.incidentStore.FlushPending(context.Background())
-		if left := e.incidentStore.PendingWrites(); left > 0 {
-			log.Error("退出时仍有事件写入未完成，已丢弃", "pending", left)
+		ctx, cancel := context.WithTimeout(context.Background(), finalFlushTimeout)
+		left := e.incidentStore.FlushPendingBeforeExit(ctx)
+		cancel()
+		if len(left) > 0 {
+			log.Error("退出时仍有事件写入未完成，已丢弃", "pending", len(left), "writes", left)
 		}
 	}
 
@@ -586,7 +676,7 @@ func (e *engine) buildSLOContext(clusterID string) *risk.SLOContext {
 
 // maxBurnRate 各 SLO 目标的错误预算燃烧率取最大值（没有任何目标对得上入口数据时 ok=false）。
 // 目标按「域名」登记，入口按 IngressSLO.MatchesHost 找（与 SLO 页面同一规则）；
-// 燃烧率用 slo.CalculateBurnRate（错误率与可用性目标都是百分数）
+// 燃烧率按入口的请求数与错误数精确算（slo.BurnRateOfCounts），不用 Agent 四舍五入过的错误率
 func maxBurnRate(targets []*database.SLOTarget, ingresses []slo.IngressSLO) (float64, bool) {
 	var maxRate float64
 	hasData := false
@@ -595,7 +685,7 @@ func maxBurnRate(targets []*database.SLOTarget, ingresses []slo.IngressSLO) (flo
 			if !ingresses[i].MatchesHost(t.Host) {
 				continue
 			}
-			if burn := slocalc.CalculateBurnRate(ingresses[i].ErrorRate, t.AvailabilityTarget); burn > maxRate {
+			if burn := slocalc.BurnRateOfCounts(ingresses[i].TotalRequests, ingresses[i].TotalErrors, t.AvailabilityTarget); burn > maxRate {
 				maxRate = burn
 			}
 			hasData = true
@@ -652,20 +742,67 @@ func mergeAnomalyResults(emaResults []*aiops.AnomalyResult, deterministicResults
 	return emaResults
 }
 
+// restoreRetryWaits 启动时读没关闭的事件失败后，隔多久再读（逐次加长）；全部用完仍失败则启动失败
+var restoreRetryWaits = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}
+
+// restoreActiveIncidents 按 restoreRetryWaits 重试 replayThenReload：补写按事件号 + 时刻幂等、读失败之前不改状态机，重试是安全的
+func (e *engine) restoreActiveIncidents(ctx context.Context) error {
+	err := e.replayThenReload(ctx)
+	for _, wait := range restoreRetryWaits {
+		if err == nil {
+			return nil
+		}
+		log.Warn("恢复进行中的事件失败（补写复发或读没关闭的事件），稍后重试", "after", wait, "err", err)
+		if e.waitRetry(ctx, wait) != nil {
+			return err
+		}
+		err = e.replayThenReload(ctx)
+	}
+	return err
+}
+
+// replayThenReload 复发日志里剩下的先补写进库（不发变化，停机前已发过），再按库里的状态恢复状态机：
+// 补写之后状态机读到的是复发之后的状态（警告、次数加一），从那里接着走
+func (e *engine) replayThenReload(ctx context.Context) error {
+	if _, err := e.incidentStore.ReplayRecurrenceJournal(ctx); err != nil {
+		return err
+	}
+	return e.reloadActiveIncidents(ctx)
+}
+
+// waitRetry 等 d 再重试；ctx 结束时提前返回它的错误。测试换成不等的
+func (e *engine) waitRetry(ctx context.Context, d time.Duration) error {
+	if e.retrySleep != nil {
+		return e.retrySleep(ctx, d)
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
 // reloadActiveIncidents 从 DB 加载未关闭事件，按主体恢复到状态机。
-// 条目里随事件走的各项（是否升级过、峰值、严重度、复发次数、发生时刻、观察期起点）都从库里取回
-func (e *engine) reloadActiveIncidents(ctx context.Context) {
-	incidents, _, err := e.incidentStore.GetIncidents(ctx, aiops.IncidentQueryOpts{})
+// 条目里随事件走的各项（是否升级过、峰值、严重度、复发次数、发生时刻、观察期起点）都从库里取回。
+// 读不出来时返回 error、不动状态机（与「库里没有进行中的事件」区分开）
+func (e *engine) reloadActiveIncidents(ctx context.Context) error {
+	incidents, err := e.incidentStore.OpenIncidents(ctx)
 	if err != nil {
-		log.Warn("加载活跃事件失败", "err", err)
-		return
+		return err
 	}
 
 	count := 0
 	now := time.Now()
 	for _, inc := range incidents {
-		if inc.State == aiops.StateStable || inc.Source == database.IncidentSourceCondition || inc.Source == database.IncidentSourceDetector {
-			continue // 告警条件、自带检测（外部探测）开的事件由条件模块自己恢复，不交给状态机
+		if inc.State == aiops.StateStable {
+			continue
+		}
+		e.restoreExpected(inc)
+		if e.restoreExternal(ctx, inc) {
+			continue // 告警条件、自带检测（外部探测）开的事件由条件模块自己恢复，不交给状态机；还在进行的放回归并的候选
 		}
 		if existing := e.sm.GetEntry(inc.ClusterID, inc.Subject); existing != nil {
 			continue // 列表按开始时间倒序：同一主体只恢复最新的那条
@@ -701,6 +838,7 @@ func (e *engine) reloadActiveIncidents(ctx context.Context) {
 		count++
 	}
 	log.Info("活跃事件恢复到状态机", "count", count)
+	return nil
 }
 
 // isK8sOnlyEntity 只由 K8s 资源决定在不在的实体（Pod、节点、Job、定时任务）
@@ -717,6 +855,7 @@ func isK8sOnlyEntity(entityKey string) bool {
 // K8s Service 按 names 换成它并到的链路名实体（与依赖图同一拼法），服务闲着时链路名实体也一直在
 func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSnapshot, names aiops.ServiceEntityNames) map[string]bool {
 	keys := make(map[string]bool, len(snap.Pods)+len(snap.Nodes)+len(snap.Services))
+	svcKeys := aiops.ServiceKeyIndexOf(otel) // 服务实体键带环境，与依赖图同一认法（correlator.BuildFromSnapshot）
 
 	for i := range snap.Pods {
 		pod := &snap.Pods[i]
@@ -728,7 +867,7 @@ func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSn
 	}
 	for i := range snap.Services {
 		svc := &snap.Services[i]
-		keys[aiops.EntityKey(svc.Summary.Namespace, "service", names.NameOf(svc.Summary.Namespace, svc.Summary.Name))] = true
+		keys[svcKeys.K8sServiceKey(names, svc.Summary.Namespace, svc.Summary.Name)] = true
 	}
 	for i := range snap.Ingresses {
 		ing := &snap.Ingresses[i]
@@ -746,14 +885,14 @@ func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSn
 		}
 		// Enhanced: APM 服务实体
 		for _, svc := range otel.APMServices {
-			keys[aiops.EntityKey(svc.Namespace, "service", svc.Name)] = true
+			keys[aiops.ServiceKey(svc.Namespace, svc.Name, svc.Environment)] = true
 		}
 		// Enhanced: logs 虚拟实体 + 有错误日志的服务实体（与 APM 服务同一拼法；
 		// 只靠日志露面的服务不登记就会每轮被当成已消失，基线永远停在冷启动）
 		if otel.LogsSummary != nil {
 			keys[aiops.EntityKey(aiops.ClusterScope, "logs", "global")] = true
 			for _, se := range otel.LogsSummary.ServiceErrors {
-				keys[aiops.EntityKey(se.Namespace, "service", se.Service)] = true
+				keys[svcKeys.ResolveReported(se.Namespace, se.Service, se.Environment).Key()] = true
 			}
 		}
 	}

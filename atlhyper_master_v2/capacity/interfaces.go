@@ -25,7 +25,9 @@ type Capacity interface {
 	// 经 Agent 取数失败时返回 agentquery 的错误（model.ErrClusterOffline、*agentquery.AgentError 等）
 	RefreshForecast(ctx context.Context, clusterID, key string) (*model.CapacityForecastDetail, error)
 	// ProposePlan 按这个工作负载的建议建一个待批准的方案；没有建议返回 model.ErrCapacityNotFound，
-	// 不能生成方案的对象类型返回 model.ErrCapacityNotPlanable
+	// 不能生成方案的对象类型返回 model.ErrCapacityNotPlanable；建议已失效、或当前快照里的原值 / Pod 数与算建议时不同返回
+	// model.ErrCapacityStale；没有快照返回 model.ErrCapacityNoSnapshot；快照里找不到工作负载或容器返回 model.ErrCapacityTargetMissing；
+	// 调低申请只有估算（证明不了中间一直有读数，见 RightsizingItem.LowerHeld）返回 model.ErrCapacityLowerUnproven
 	ProposePlan(ctx context.Context, clusterID string, w model.CapacityWorkload, actor string) (*model.ActionPlan, error)
 }
 

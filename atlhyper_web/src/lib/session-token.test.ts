@@ -81,10 +81,11 @@ describe("访问令牌：只放内存，快到期就换", () => {
   });
 
   it("暂时换不了（服务端出错、网络断）：不算过期、不清登录，这次请求报错", async () => {
-    const h = harness({ results: [{ kind: "failed" }, ok("a2")] });
+    const h = harness({ results: [{ kind: "failed", unreachable: true }, ok("a2")] });
     const first = h.s.ensure();
     await h.answer();
     await expect(first).rejects.toBeInstanceOf(SessionUnavailableError);
+    await expect(first).rejects.toMatchObject({ unreachable: true });
     expect(h.onExpired).not.toHaveBeenCalled();
     const second = h.s.ensure();
     await h.answer();

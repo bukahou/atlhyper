@@ -2,14 +2,18 @@
 
 /**
  * 基础设施的页签：节点、容量，以及 K8s 资源的六组（个数与先打开哪一类由后端给）。
+ * 页签里有不是这一轮采到的类时，合计旁标「数不全」，悬停写是哪几类（后端随个数给）。
  */
 import { useQuery } from "@tanstack/react-query";
 import type { ResourceGroup } from "@/api/resources";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { infraSummaryQuery, resourceCountsQuery } from "@/queries/infra";
+import { shortDateTime } from "@/ui/format/time";
 import { UiLink } from "@/ui/primitives/basic";
+import { Icon } from "@/ui/primitives/icons";
 import { paths } from "@/ui/paths";
+import { tabGapNote } from "./tab-gaps";
 
 export type InfraTab = "nodes" | "capacity" | ResourceGroup;
 
@@ -21,9 +25,13 @@ export function InfraTabs({ on }: { on: InfraTab }) {
   const summary = useQuery(infraSummaryQuery(clusterId));
   const capacity = paths.capacity();
 
-  const tabs: { key: InfraTab; href: string; count?: number }[] = [{ key: "nodes", href: paths.infra(), count: summary.data?.totalNodes }];
+  const tabs: { key: InfraTab; href: string; count?: number; gaps?: string | null }[] = [{ key: "nodes", href: paths.infra(), count: summary.data?.totalNodes }];
   if (capacity) tabs.push({ key: "capacity", href: capacity });
-  for (const g of counts.data?.groups ?? []) tabs.push({ key: g.key, href: paths.resources(g.first), count: g.count });
+  const kindLabel = (kind: string) => (t.ui.resources.kinds as Record<string, string>)[kind] ?? kind;
+  const time = (iso: string) => shortDateTime(iso, new Date());
+  for (const g of counts.data?.groups ?? []) {
+    tabs.push({ key: g.key, href: paths.resources(g.first), count: g.count, gaps: tabGapNote(g.incomplete, t.ui.infra.tabGaps, kindLabel, time) });
+  }
 
   return (
     <nav className="tabs c12" aria-label={t.ui.infra.title}>
@@ -31,6 +39,12 @@ export function InfraTabs({ on }: { on: InfraTab }) {
         <UiLink key={tab.key} href={tab.href} className={tab.key === on ? "on" : undefined}>
           {s[tab.key]}
           {tab.count !== undefined && <b> {tab.count}</b>}
+          {tab.gaps && (
+            <span className="warn" role="img" title={tab.gaps} aria-label={tab.gaps}>
+              {" "}
+              <Icon name="alert" />
+            </span>
+          )}
         </UiLink>
       ))}
     </nav>

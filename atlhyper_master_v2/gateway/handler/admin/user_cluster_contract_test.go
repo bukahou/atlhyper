@@ -80,11 +80,13 @@ func TestUserUpdates_RequireRoleAndStatus(t *testing.T) {
 
 // 集群登记：列表、登记、改资料、签发令牌、删除登记的响应与规格一致
 func TestClusterRegistryEndpoints_MatchSpec(t *testing.T) {
-	nodes, pods := 4, 170
+	nodes, pods, protocol := 4, 170, 1
 	svc := &stubClusterRegistrySvc{items: []model.ClusterRegistryItem{
 		{ClusterID: "c1", Name: "生产", Description: "主集群", Registered: true, TokenIssued: true, TokenPrefix: "atlk_pla",
 			TokenIssuedAt: "2026-11-14T10:00:00Z", Status: "online", LastSeen: "2026-11-14T10:05:00Z",
-			AgentVersion: "v1", Authenticated: true, NodeCount: &nodes, PodCount: &pods},
+			AgentVersion: "v1", Authenticated: true, NodeCount: &nodes, PodCount: &pods,
+			AgentProtocolVersion: &protocol, AgentProtocolRejection: &model.AgentProtocolRejection{
+				Code: "agent_protocol_too_old", AgentVersion: 1, MinVersion: 2, MasterVersion: 2, At: "2026-11-14T10:06:00Z"}},
 	}}
 	h := newClusterRegistryHandlerForTest(svc)
 	cases := []struct {

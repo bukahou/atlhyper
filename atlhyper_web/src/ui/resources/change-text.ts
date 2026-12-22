@@ -85,6 +85,19 @@ export function changeText(item: ChangeItem, s: Text): { title: string; sub: str
         sub.push(f.from === null ? fill(c.settingFieldNew, { key: f.key, to: f.to }) : fill(c.settingField, { key: f.key, from: f.from, to: f.to }));
       }
       break;
+    case "pod_image_changed": {
+      // 改了 / 换回了模板写的 / 只知道与模板不一致（from 为空）：都由后端判好
+      const container = d.container ?? "";
+      if (!d.from) {
+        title = c.podImageMismatch;
+        sub.push(fill(c.podImageNow, { container, to: d.to ?? "" }));
+      } else {
+        title = d.restored ? c.podImageRestored : c.pod_image_changed;
+        sub.push(fill(c.image, { container, from: d.from, to: d.to ?? "" }));
+      }
+      if (d.template && !d.restored) sub.push(fill(c.podImageTemplate, { template: d.template }));
+      break;
+    }
     case "plan_executed":
     case "plan_rolled_back":
       title = fill(c[item.kind], { change: (d.change && c.planChange[d.change]) || d.change || "" });

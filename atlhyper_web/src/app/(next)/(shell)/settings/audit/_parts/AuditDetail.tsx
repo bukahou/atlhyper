@@ -1,6 +1,6 @@
 "use client";
 
-/** 展开一行：请求、用时、来源地址；下发过指令的，取执行结果（按失败类别说原因，不显示原始错误） */
+/** 展开一行：请求、用时、来源地址；下发过指令的，取执行结果（按失败类别说原因，不显示原始错误）；批准方案的写那一刻缺的几项（码由后端给） */
 import { useQuery } from "@tanstack/react-query";
 import type { CommandStatus } from "@/api/commands";
 import type { AuditLogItem } from "@/types/auth";
@@ -8,6 +8,7 @@ import { useI18n } from "@/i18n/context";
 import { commandStatusQuery } from "@/queries/admin";
 import { MOCK_COMMAND_STATUS } from "@/mock/audit";
 import { fill } from "@/ui/format/template";
+import { gapsList } from "@/ui/plans/gaps-text";
 import { Kv } from "@/ui/primitives/layout";
 
 export function AuditDetail({ log, real }: { log: AuditLogItem; real: boolean }) {
@@ -40,6 +41,7 @@ export function AuditDetail({ log, real }: { log: AuditLogItem; real: boolean })
           ...commandRows(),
           [d.request, <span className="mono" key="r">{`${log.method} ${log.path}`}</span>],
           ...(log.requestSummary ? [[d.body, <span className="mono" key="b">{log.requestSummary}</span>] as [string, React.ReactNode]] : []),
+          ...(log.planGaps ? [[d.planGaps, log.planGaps.length > 0 ? gapsList(log.planGaps, t.ui.incidents.plans.gaps) : d.planGapsNone] as [string, React.ReactNode]] : []),
           [d.httpStatus, <span className="num" key="s">{log.status}</span>],
           ...(log.errorMessage ? [[d.error, log.errorMessage] as [string, React.ReactNode]] : []),
           [d.duration, duration(log.durationMs)],

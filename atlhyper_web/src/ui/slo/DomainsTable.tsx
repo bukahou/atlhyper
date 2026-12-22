@@ -3,6 +3,7 @@
 /**
  * 对外入口表：状态点 + 域名、状态条（后端按目标判）、可用性、P95、错误预算还剩、达标与否。
  * 可用性、P95、预算、达标都是目标窗口里的（后端给 targetSummary），表头写明窗口；没有数据的写「—」。
+ * 目标窗口的读数只是已观测的后端的（后端给 targetCoverage.basis）时，入口名后面写「已观测 N/M 个后端」，悬停看缺的后端与原因。
  */
 import type { DomainSLOV2 } from "@/types/slo";
 import { useI18n } from "@/i18n/context";
@@ -11,6 +12,7 @@ import { fill } from "@/ui/format/template";
 import { Dot, MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { budgetLeftText, targetSpanText } from "@/ui/slo/budget";
+import { coverageNote } from "@/ui/slo/coverage";
 
 const TONE: Record<string, Tone> = { healthy: "ok", warning: "warn", critical: "crit" };
 
@@ -64,6 +66,11 @@ export function DomainsTable({
               <span className="nm">
                 <Dot tone={tone} />
                 <b className={d.domain === selected ? "mono" : undefined}>{d.domain}</b>
+                {!compact && d.targetCoverage?.basis === "observed_backends" && (
+                  <small className="mut2" title={coverageNote(d.targetCoverage, fill(s.coverage.scopeTarget, { days: d.target.windowDays }), s.coverage)}>
+                    {fill(s.coverage.tableMark, { included: d.targetCoverage.included, expected: d.targetCoverage.expected })}
+                  </small>
+                )}
               </span>
             ),
             bars: (

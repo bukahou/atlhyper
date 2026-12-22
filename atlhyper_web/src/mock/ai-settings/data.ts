@@ -232,6 +232,12 @@ export const mockProviderList: ProviderListResponse = {
 // Mock: AtlHyper 能做到哪一步（演示：批准后动手，白名单里一条）
 export const mockAutonomy: AIAutonomy = {
   level: 2,
+  levels: [
+    { level: 0, modelUse: "on_request" },
+    { level: 1, modelUse: "automatic" },
+    { level: 2, modelUse: "automatic" },
+    { level: 3, modelUse: "automatic" },
+  ],
   triggerMode: "auto",
   levelWhenManual: 0,
   levelWhenAuto: 2,

@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
@@ -28,8 +29,8 @@ func testSnapshot() *cluster.ClusterSnapshot {
 			Spec:    cluster.IngressSpec{IngressClassName: "nginx", Rules: []cluster.IngressRule{{Host: "legacy.example.com"}}},
 		}},
 		Services: []cluster.Service{
-			{Summary: cluster.ServiceSummary{Namespace: "gw", Name: "gw-main"}, Labels: map[string]string{cluster.GatewayNameLabel: "main"}},
-			{Summary: cluster.ServiceSummary{Namespace: "edge", Name: "gw-inner"}, Labels: map[string]string{cluster.GatewayNameLabel: "inner"}, Selector: map[string]string{"app": "inner-proxy"}},
+			{Summary: cluster.ServiceSummary{Namespace: "gw", Name: "gw-main"}, Labels: map[string]string{serviceresolve.GatewayNameLabel: "main"}},
+			{Summary: cluster.ServiceSummary{Namespace: "edge", Name: "gw-inner"}, Labels: map[string]string{serviceresolve.GatewayNameLabel: "inner"}, Selector: map[string]string{"app": "inner-proxy"}},
 		},
 		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "edge", Name: "inner-proxy-1", OwnerKind: "Deployment", OwnerName: "inner-proxy"}}},
 		Pods:        []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "edge", Name: "inner-proxy-1-a", OwnerKind: "ReplicaSet", OwnerName: "inner-proxy-1"}, Labels: map[string]string{"app": "inner-proxy"}}},
@@ -50,7 +51,7 @@ func TestDerive_GatewaysAndIngresses(t *testing.T) {
 	if inner.Name != "inner" || inner.ClassName != "class-b" || inner.Workload == nil || inner.Workload.Kind != "Deployment" || inner.Workload.Name != "inner-proxy" || inner.WorkloadUnknown != "" {
 		t.Errorf("inner 背后的工作负载按 Service 的选择器认出：%+v %+v", inner, inner.Workload)
 	}
-	if main.Name != "main" || main.Workload != nil || main.WorkloadUnknown != cluster.GatewayWorkloadNoSelector {
+	if main.Name != "main" || main.Workload != nil || main.WorkloadUnknown != serviceresolve.GatewayWorkloadNoSelector {
 		t.Errorf("main 推不出（Service 没有选择器），不猜：%+v", main)
 	}
 	if strings.Join(main.Hosts, ",") != "shop.example.com" || strings.Join(main.Routes, ",") != "shop/web" {

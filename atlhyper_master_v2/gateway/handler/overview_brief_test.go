@@ -18,11 +18,29 @@ type fakeBriefer struct {
 	out               *model.OverviewBrief
 	err               error
 	withInvestigation bool
+	zone              string
 }
 
-func (f *fakeBriefer) Brief(_ context.Context, _ string, _ time.Time, withInvestigation bool) (*model.OverviewBrief, error) {
-	f.withInvestigation = withInvestigation
+func (f *fakeBriefer) Brief(_ context.Context, _ string, now time.Time, withInvestigation bool) (*model.OverviewBrief, error) {
+	f.withInvestigation, f.zone = withInvestigation, now.Location().String()
 	return f.out, f.err
+}
+
+// 简报按看的人的时区切「最近 7 天」：tz 带进 now 的时区；没给为 UTC；不是 IANA 名时 400
+func TestOverviewBrief_ViewerZone(t *testing.T) {
+	for query, want := range map[string]string{"cluster_id=c1&tz=Asia/Tokyo": "Asia/Tokyo", "cluster_id=c1": "UTC"} {
+		b := &fakeBriefer{out: &model.OverviewBrief{}}
+		rec := httptest.NewRecorder()
+		NewOverviewBriefHandler(b).Brief(rec, httptest.NewRequest(http.MethodGet, "/api/v2/overview/brief?"+query, nil))
+		if rec.Code != http.StatusOK || b.zone != want {
+			t.Errorf("%s：%d %q", query, rec.Code, b.zone)
+		}
+	}
+	rec := httptest.NewRecorder()
+	NewOverviewBriefHandler(&fakeBriefer{}).Brief(rec, httptest.NewRequest(http.MethodGet, "/api/v2/overview/brief?cluster_id=c1&tz=%2B09:00", nil))
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("偏移写法不收：%d", rec.Code)
+	}
 }
 
 func TestOverviewBrief_Responses(t *testing.T) {

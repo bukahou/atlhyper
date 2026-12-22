@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"testing"
 	"time"
@@ -113,7 +114,10 @@ func TestRefreshAndRead(t *testing.T) {
 		daily.Volumes = append(daily.Volumes, metrics.VolumeDay{Namespace: "data", PVC: "db-data", Day: day, MaxUsedBytes: int64((60 + 2*(7-i)) * (1 << 30) / 100), CapacityBytes: 1 << 30})
 		daily.Nodes = append(daily.Nodes, metrics.NodeMemoryDay{Node: "worker-1", Day: day, MaxPct: 50, TotalBytes: 8 << 30})
 	}
-	agent := &fakeAgent{daily: daily, usage: []metrics.ContainerUsage{use("shop", "catalog-7d9f-aaaaa", "app", 0.15, 300, "2026-11-24T00:00:00Z")}}
+	agent := &fakeAgent{daily: daily, usage: []metrics.ContainerUsage{
+		use("shop", "catalog-7d9f-aaaaa", "app", 0.15, 300, "2026-11-24T00:00:00Z"),
+		use("shop", "catalog-7d9f-bbbbb", "app", 0.15, 300, "2026-11-24T00:00:00Z"), // 现在的两个 Pod 都要有持续的读数才给调低
+	}}
 	catalog := model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "shop", Name: "catalog"}}
 	plans := &fakePlans{plans: []*model.ActionPlan{
 		{ID: "p-cap", Source: model.PlanSourceCapacity, Status: model.PlanSucceeded, Change: catalog},
@@ -268,5 +272,39 @@ func TestForecasts_ComparedCount(t *testing.T) {
 	}
 	if list, _ := s.Forecasts(ctx, "c1"); list.Summary.Compared != 0 {
 		t.Errorf("全都没有实际用量：%d", list.Summary.Compared)
+	}
+}
+
+// 「申请不够的」列出的名字由后端给成显示形式：命名空间/名字（两个命名空间里同名的分得开）；同一命名空间里同名的不同类型再带上类型；顺序同 rightsizing 表
+func TestForecasts_UnderRequestedLabels(t *testing.T) {
+	s, _ := newTestService(&fakeAgent{}, nil)
+	ctx := context.Background()
+	w := func(kind, ns, name string, v string) model.RightsizingItem {
+		return model.RightsizingItem{Workload: model.CapacityWorkload{Kind: kind, Namespace: ns, Name: name}, Verdict: v}
+	}
+	rs := model.CapacityRightsizing{Items: []model.RightsizingItem{
+		w("Deployment", "shop", "agent", model.RightsizeTight),
+		w("Deployment", "shop-dev", "agent", model.RightsizeUnder),
+		w("Deployment", "data", "cache", model.RightsizeUnder),
+		w("StatefulSet", "data", "cache", model.RightsizeTight),
+		w("Deployment", "shop", "catalog", model.RightsizeOver), // 多申请的不列
+	}}
+	if err := s.save(ctx, "c1", kindRightsizing, rightsizingKey, today, rs); err != nil {
+		t.Fatal(err)
+	}
+	list, err := s.Forecasts(ctx, "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, it := range list.Summary.UnderRequested.Items {
+		got = append(got, it.Label)
+	}
+	want := []string{"shop/agent", "shop-dev/agent", "data/deployment/cache", "data/statefulset/cache"}
+	if list.Summary.UnderRequested.Count != 4 || !slices.Equal(got, want) {
+		t.Errorf("显示名 got %q want %q（count %d）", got, want, list.Summary.UnderRequested.Count)
+	}
+	if it := list.Summary.UnderRequested.Items[1]; it.Kind != "Deployment" || it.Namespace != "shop-dev" || it.Name != "agent" {
+		t.Errorf("类型、命名空间、名字照旧给：%+v", it)
 	}
 }

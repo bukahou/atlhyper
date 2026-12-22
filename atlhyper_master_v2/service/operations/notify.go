@@ -24,6 +24,7 @@ type NotifyRepos struct {
 	Rules     database.NotifyRuleRepository
 	Silences  database.NotifySilenceRepository
 	SMTP      database.NotifySMTPRepository
+	Windows   database.MaintenanceWindowRepository
 }
 
 // NotifyService 通知设置写入操作

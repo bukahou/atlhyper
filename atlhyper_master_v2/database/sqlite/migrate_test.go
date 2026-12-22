@@ -13,9 +13,15 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
 )
 
+// openTestDB 一个全新的空库（没有表、没迁过），放在这个测试自己的临时目录里
 func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "master.db"))
+	return openTestDBFile(t, filepath.Join(t.TempDir(), "master.db"))
+}
+
+func openTestDBFile(t *testing.T, path string) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,6 +63,7 @@ func scalar(t *testing.T, db *sql.DB, query string, args ...any) string {
 
 // 空库：建全部表、版本到最新、种子补齐
 func TestMigrate_FreshDatabase(t *testing.T) {
+	t.Parallel()
 	db := openTestDB(t)
 	if err := migrate(db); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -70,21 +77,23 @@ func TestMigrate_FreshDatabase(t *testing.T) {
 	if n := scalar(t, db, "SELECT COUNT(*) FROM ai_role_budget"); n != "3" {
 		t.Errorf("默认角色预算应有 3 条，实际 %s", n)
 	}
+	if n := scalar(t, db, "SELECT COUNT(*) FROM incident_owner_versions"); n != "0" {
+		t.Errorf("处理人版本表（第 74 版）应建好且为空，实际 %s", n)
+	}
+	if n := scalar(t, db, "SELECT COUNT(*) FROM aiops_incident_recoveries"); n != "0" {
+		t.Errorf("服务恢复时刻表（第 75 版）应建好且为空，实际 %s", n)
+	}
+	if n := scalar(t, db, "SELECT COUNT(*) FROM action_plans WHERE target_uid = '' AND target_created_at = ''"); n != "0" {
+		t.Errorf("方案记对象的两列（第 77 版）应建好，实际 %s", n)
+	}
 }
 
 // 引入迁移工具之前就存在的库（有表、没有版本表）：不清库，接管为第 1 版后继续迁移
 func TestMigrate_AdoptsExistingDatabase(t *testing.T) {
-	db := openTestDB(t)
-	ctx := context.Background()
+	t.Parallel()
+	db := openTestDBAt(t, 1)
 
 	// 造一个「旧库」：只有第 1 版的表结构，没有 goose 的版本表
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 1); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := db.Exec("DROP TABLE goose_db_version"); err != nil {
 		t.Fatal(err)
 	}
@@ -130,10 +139,20 @@ func TestMigrate_AdoptsExistingDatabase(t *testing.T) {
 	if n := scalar(t, db, "SELECT COUNT(*) FROM slo_targets WHERE host LIKE '%@entrypoint%'"); n != "0" {
 		t.Error("entrypoint 级的 SLO 目标应被清理")
 	}
+	if n := scalar(t, db, "SELECT COUNT(*) FROM incident_owner_versions"); n != "0" {
+		t.Errorf("处理人版本表（第 74 版）应建好且为空，实际 %s", n)
+	}
+	if n := scalar(t, db, "SELECT COUNT(*) FROM aiops_incident_recoveries"); n != "0" {
+		t.Errorf("服务恢复时刻表（第 75 版）应建好且为空，实际 %s", n)
+	}
+	if n := scalar(t, db, "SELECT COUNT(*) FROM action_plans WHERE target_uid = '' AND target_created_at = ''"); n != "0" {
+		t.Errorf("方案记对象的两列（第 77 版）应建好，实际 %s", n)
+	}
 }
 
 // 重复执行：不报错、版本不变、数据不变
 func TestMigrate_Idempotent(t *testing.T) {
+	t.Parallel()
 	db := openTestDB(t)
 	for i := 0; i < 2; i++ {
 		if err := migrate(db); err != nil {
@@ -147,20 +166,13 @@ func TestMigrate_Idempotent(t *testing.T) {
 
 // 部署器删除后它的两张表不再有读写方：已有库升级时连同旧数据删掉，新库里也没有
 func TestMigrate_DropsDeployerTables(t *testing.T) {
-	ctx := context.Background()
+	t.Parallel()
 	tableExists := func(db *sql.DB, name string) bool {
 		return scalar(t, db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", name) == "1"
 	}
 
 	// 上一版本（第 4 版）的已有库：两张表都在，且有数据
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 4); err != nil {
-		t.Fatalf("迁到第 4 版: %v", err)
-	}
+	existing := openTestDBAt(t, 4)
 	if _, err := existing.Exec(`INSERT INTO deploy_config (cluster_id, repo_url, created_at, updated_at) VALUES ('c1', 'https://example.com/repo.git', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
@@ -177,10 +189,7 @@ func TestMigrate_DropsDeployerTables(t *testing.T) {
 	}
 
 	// 新库
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	for _, table := range []string{"deploy_config", "deploy_history"} {
 		if tableExists(fresh, table) {
 			t.Errorf("新库里不应有 %s", table)
@@ -231,10 +240,8 @@ func assertServiceAccountSchema(t *testing.T, db *sql.DB) {
 
 // 新库：建号不写种类时为 human；种类只能是 human 或 service；令牌哈希唯一
 func TestMigrate_ServiceAccounts_FreshDatabase(t *testing.T) {
-	db := openTestDB(t)
-	if err := migrate(db); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
+	t.Parallel()
+	db := openLatestTestDB(t)
 	assertServiceAccountSchema(t, db)
 
 	if _, err := db.Exec(`INSERT INTO users (username, password_hash, role, status, created_at, updated_at)
@@ -261,15 +268,8 @@ func TestMigrate_ServiceAccounts_FreshDatabase(t *testing.T) {
 
 // 上一版本（第 5 版）的已有库：已有用户都成为 human，数据不变
 func TestMigrate_ServiceAccounts_ExistingV5Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 5); err != nil {
-		t.Fatalf("迁到第 5 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 5)
 	if _, err := db.Exec(`INSERT INTO users (username, password_hash, display_name, role, status, created_at, updated_at)
 		VALUES ('ops', 'x', 'Ops', 3, 1, '2026-11-19T10:00:00Z', '2026-11-19T10:00:00Z')`); err != nil {
 		t.Fatal(err)
@@ -289,15 +289,8 @@ func TestMigrate_ServiceAccounts_ExistingV5Database(t *testing.T) {
 
 // 回退到第 5 版：服务账号连同令牌删除，kind 列去掉，人的账号保留
 func TestMigrate_ServiceAccounts_Down(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 6); err != nil {
-		t.Fatalf("迁到第 6 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 6)
 	for _, row := range []struct{ name, kind string }{{"ops", "human"}, {"haro", "service"}} {
 		if _, err := db.Exec(`INSERT INTO users (username, password_hash, kind, created_at, updated_at)
 			VALUES (?, 'x', ?, '2026-11-26T00:00:00Z', '2026-11-26T00:00:00Z')`, row.name, row.kind); err != nil {
@@ -305,9 +298,7 @@ func TestMigrate_ServiceAccounts_Down(t *testing.T) {
 		}
 	}
 
-	if _, err := p.DownTo(ctx, 5); err != nil {
-		t.Fatalf("回退到第 5 版: %v", err)
-	}
+	migrateDownTo(t, db, 5)
 	if n := scalar(t, db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'api_tokens'"); n != "0" {
 		t.Error("回退后不应再有 api_tokens")
 	}
@@ -321,10 +312,7 @@ func TestMigrate_ServiceAccounts_Down(t *testing.T) {
 
 // 迁移完成后能读出版本（建库时记下、关于页显示），等于编号最大的迁移文件
 func TestReadSchemaVersion_IsLatestMigration(t *testing.T) {
-	db := openTestDB(t)
-	if err := migrate(db); err != nil {
-		t.Fatal(err)
-	}
+	db := openLatestTestDB(t)
 	got, err := readSchemaVersion(context.Background(), db)
 	if err != nil {
 		t.Fatal(err)
@@ -336,15 +324,8 @@ func TestReadSchemaVersion_IsLatestMigration(t *testing.T) {
 
 // 第 24 版：同一对象同时只能有一个方案在执行 / 观察 / 改回去（数据库兜底并发批准）；在第 23 版、已有方案的库上升级
 func TestMigrate_PlanInflightUnique_ExistingV23Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 23); err != nil {
-		t.Fatalf("迁到第 23 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 23)
 	insert := func(id, status string) error {
 		_, err := db.Exec(`INSERT INTO action_plans (id, cluster_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at)
 			VALUES (?, 'c1', 'investigation', 't', '{}', 600, 1, ?, 'data/deployment/db', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`, id, status)
@@ -371,15 +352,8 @@ func TestMigrate_PlanInflightUnique_ExistingV23Database(t *testing.T) {
 
 // 第 25 版：已有的送达记录升级后事件编号与失败类别为空串，新列可写
 func TestMigrate_NotifyDeliveryLinks_ExistingV24Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 24); err != nil {
-		t.Fatalf("迁到第 24 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 24)
 	if _, err := db.Exec(`INSERT INTO notify_deliveries (batch_id, fingerprint, alert_title, kind, status, attempts, last_error, created_at, updated_at)
 		VALUES ('b1', 'incident:x', 't', 'firing', 'failed', 1, '对端返回 500', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
@@ -401,15 +375,8 @@ func TestMigrate_NotifyDeliveryLinks_ExistingV24Database(t *testing.T) {
 
 // 第 26 版：已有的审计记录升级后对象为空串
 func TestMigrate_AuditTarget_ExistingV25Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 25); err != nil {
-		t.Fatalf("迁到第 25 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 25)
 	if _, err := db.Exec(`INSERT INTO audit_logs (timestamp, action, resource, method, path, status_code, success)
 		VALUES ('2026-12-01T00:00:00Z', 'read', 'secret', 'POST', '/api/v2/ops/secrets/data', 200, 1)`); err != nil {
 		t.Fatal(err)
@@ -425,15 +392,8 @@ func TestMigrate_AuditTarget_ExistingV25Database(t *testing.T) {
 
 // 第 27 版：已有的库升级后有刷新进度表，可写可读
 func TestMigrate_ErrorGroupProgress_ExistingV26Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 26); err != nil {
-		t.Fatalf("迁到第 26 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 26)
 	if err := migrate(db); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
@@ -444,18 +404,11 @@ func TestMigrate_ErrorGroupProgress_ExistingV26Database(t *testing.T) {
 
 // 第 29 版删掉 ai_settings：上一版本的已有库（表里有一行）升级后表不在，新库里也没有
 func TestMigrate_DropsAISettings(t *testing.T) {
-	ctx := context.Background()
+	t.Parallel()
 	tableExists := func(db *sql.DB) bool {
 		return scalar(t, db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'ai_settings'") == "1"
 	}
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 28); err != nil {
-		t.Fatalf("迁到第 28 版: %v", err)
-	}
+	existing := openTestDBAt(t, 28)
 	if _, err := existing.Exec(`INSERT INTO ai_settings (id, tool_timeout, updated_at) VALUES (1, 30, '2026-11-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
@@ -465,10 +418,7 @@ func TestMigrate_DropsAISettings(t *testing.T) {
 	if tableExists(existing) {
 		t.Error("已有库升级后 ai_settings 应已删除")
 	}
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	if tableExists(fresh) {
 		t.Error("新库里不应有 ai_settings")
 	}
@@ -476,15 +426,8 @@ func TestMigrate_DropsAISettings(t *testing.T) {
 
 // 第 31 版：链路服务名与 Deployment 的对应表。空库与第 30 版的已有库（带别的数据）升级后都能写能读，已有数据不动
 func TestMigrate_TracedServiceWorkloads(t *testing.T) {
-	ctx := context.Background()
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 30); err != nil {
-		t.Fatalf("迁到第 30 版: %v", err)
-	}
+	t.Parallel()
+	existing := openTestDBAt(t, 30)
 	if _, err := existing.Exec(`INSERT INTO alert_condition_progress (condition_id, cluster_id, phase, evaluated_at)
 		VALUES ('cond-1', 'c1', 'breach', '2026-12-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
@@ -495,10 +438,7 @@ func TestMigrate_TracedServiceWorkloads(t *testing.T) {
 	if n := scalar(t, existing, `SELECT COUNT(*) FROM alert_condition_progress`); n != "1" {
 		t.Errorf("已有数据应还在，实际 %s 行", n)
 	}
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	for name, db := range map[string]*sql.DB{"第 30 版的已有库": existing, "空库": fresh} {
 		insert := `INSERT INTO traced_service_workloads (cluster_id, namespace, service, deployment, last_seen, confirmed_at)
 			VALUES ('c1', 'shop', 'gateway-dev', 'gateway', '2026-12-04T00:00:00Z', '2026-12-04T01:00:00Z')`
@@ -517,15 +457,8 @@ func TestMigrate_TracedServiceWorkloads(t *testing.T) {
 
 // 第 32 版：分析报告记下谁发起、带了什么说明。第 31 版的已有库（有一份旧报告）升级后旧报告两项为空串，新旧库都能写能读
 func TestMigrate_AIReportRequester(t *testing.T) {
-	ctx := context.Background()
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 31); err != nil {
-		t.Fatalf("迁到第 31 版: %v", err)
-	}
+	t.Parallel()
+	existing := openTestDBAt(t, 31)
 	if _, err := existing.Exec(`INSERT INTO ai_reports (incident_id, cluster_id, role, trigger, created_at) VALUES ('inc-1', 'c1', 'analysis', 'manual', '2026-12-04T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
@@ -535,10 +468,7 @@ func TestMigrate_AIReportRequester(t *testing.T) {
 	if got := scalar(t, existing, `SELECT requested_by || '|' || note FROM ai_reports WHERE incident_id = 'inc-1'`); got != "|" {
 		t.Errorf("旧报告两项应为空串：%q", got)
 	}
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	for name, db := range map[string]*sql.DB{"第 31 版的已有库": existing, "空库": fresh} {
 		if _, err := db.Exec(`INSERT INTO ai_reports (incident_id, cluster_id, role, trigger, requested_by, note, created_at)
 			VALUES ('inc-2', 'c1', 'analysis', 'manual', 'alice', '这是测试对象', '2026-12-04T01:00:00Z')`); err != nil {
@@ -553,15 +483,8 @@ func TestMigrate_AIReportRequester(t *testing.T) {
 
 // 第 33 版：方案记下条件的说明（为什么这次不判服务指标）。第 32 版的已有库（有一个方案）升级后为空串，新旧库都能写能读
 func TestMigrate_ActionPlanCriteriaNote(t *testing.T) {
-	ctx := context.Background()
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 32); err != nil {
-		t.Fatalf("迁到第 32 版: %v", err)
-	}
+	t.Parallel()
+	existing := openTestDBAt(t, 32)
 	insert := `INSERT INTO action_plans (id, cluster_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at)
 		VALUES (?, 'c1', 'investigation', 't', '{}', 600, 1, 'proposed', 'data/deployment/db', '2026-12-04T00:00:00Z', '2026-12-04T00:00:00Z')`
 	if _, err := existing.Exec(insert, "plan-old"); err != nil {
@@ -573,10 +496,7 @@ func TestMigrate_ActionPlanCriteriaNote(t *testing.T) {
 	if got := scalar(t, existing, `SELECT criteria_note FROM action_plans WHERE id = 'plan-old'`); got != "" {
 		t.Errorf("旧方案应为空串：%q", got)
 	}
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	for name, db := range map[string]*sql.DB{"第 32 版的已有库": existing, "空库": fresh} {
 		if _, err := db.Exec(insert, "plan-new"); err != nil {
 			t.Fatalf("%s：%v", name, err)
@@ -589,15 +509,8 @@ func TestMigrate_ActionPlanCriteriaNote(t *testing.T) {
 
 // 改版前执行过的方案：批准、执行完成与结果补进挂的事件的时间线（与方案模块写的同一种类型与详情）；不挂事件的、滚动完成那一步、作废与只要方案的不补
 func TestMigrate_PlanStepsIntoIncidentTimeline(t *testing.T) {
-	ctx := context.Background()
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 33); err != nil {
-		t.Fatalf("迁到第 33 版: %v", err)
-	}
+	t.Parallel()
+	existing := openTestDBAt(t, 33)
 	stmts := []string{
 		`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source)
 			VALUES ('inc-1', 'c1', 'recovery', 'critical', 'ns/deployment/web', 'ns/pod/web-a', 0.9, '2026-12-04T11:39:42Z', '2026-12-04T11:41:42Z', 'detected')`,
@@ -647,24 +560,13 @@ func TestMigrate_PlanStepsIntoIncidentTimeline(t *testing.T) {
 	if n := scalar(t, existing, `SELECT COUNT(*) FROM aiops_incident_timeline`); n != "3" {
 		t.Errorf("不挂事件的不补：%s 条", n)
 	}
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
 }
 
 // 第 35 版：清掉服务 P99 的基线（此前每轮都学，请求很少的窗口里只有极快的健康检查，平时的范围被压到远低于真实请求），
-// 让它按「请求够数的窗口才学」重新学；同一服务的其他指标、别的实体不动。第 34 版的已有库升级，空库照常
+// 让它按「请求够数的窗口才学」重新学；同一服务的其他指标、别的实体不动。第 34 版的已有库升级
 func TestMigrate_ClearsServiceP99Baselines(t *testing.T) {
-	ctx := context.Background()
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 34); err != nil {
-		t.Fatalf("迁到第 34 版: %v", err)
-	}
+	t.Parallel()
+	existing := openTestDBAt(t, 34)
 	if _, err := existing.Exec(`INSERT INTO aiops_baseline_states (cluster_id, entity_key, metric_name, ema, variance, count, updated_at) VALUES
 		('c1', 'web/service/gw', 'apm_p99_latency', 0.25, 0.001, 742, 1764896000),
 		('c2', 'api/service/orders', 'apm_p99_latency', 180, 400, 90000, 1764896000),
@@ -682,24 +584,13 @@ func TestMigrate_ClearsServiceP99Baselines(t *testing.T) {
 	if got := scalar(t, existing, `SELECT group_concat(entity_key || ':' || metric_name, ',') FROM (SELECT entity_key, metric_name FROM aiops_baseline_states ORDER BY entity_key, metric_name)`); got != "_cluster/node/n1:cpu_usage,web/service/gw:apm_error_rate,web/service/gw:apm_rps" {
 		t.Errorf("其他指标不动：%s", got)
 	}
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
 }
 
 // 第 36 版：事件与判断进度记下开立它的自带检测（哪一项、哪个域名）；还在持续的探测告警就地结束（不发恢复通知），别的告警不动。
 // 第 35 版的已有库升级后旧行两列为空串，新旧库都能写能读
 func TestMigrate_IncidentDetector(t *testing.T) {
-	ctx := context.Background()
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 35); err != nil {
-		t.Fatalf("迁到第 35 版: %v", err)
-	}
+	t.Parallel()
+	existing := openTestDBAt(t, 35)
 	stmts := []string{
 		`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source)
 			VALUES ('inc-old', 'c1', 'incident', 'high', 'ns/deployment/web', 'ns/pod/web-a', 0.7, '2026-12-04T11:39:42Z', '2026-12-04T11:41:42Z', 'detected')`,
@@ -729,10 +620,7 @@ func TestMigrate_IncidentDetector(t *testing.T) {
 	if got := scalar(t, existing, `SELECT status FROM alerts WHERE fingerprint = 'incident:inc-old'`); got != "firing" {
 		t.Errorf("别的告警不动：%q", got)
 	}
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	for name, db := range map[string]*sql.DB{"第 35 版的已有库": existing, "空库": fresh} {
 		if _, err := db.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source, detector_key, detector_target)
 			VALUES ('inc-new', 'c1', 'warning', 'critical', 'shop/ingress/web', 'shop/ingress/web', 0.9, '2026-12-05T00:00:00Z', '2026-12-05T00:00:00Z', 'detector', 'probe_unreachable', 'shop.example.com')`); err != nil {
@@ -752,15 +640,8 @@ func TestMigrate_IncidentDetector(t *testing.T) {
 
 // 第 37 版：方案记下规则建的理由（reason_json），剖析按要求者查有索引。第 36 版的已有库升级后旧方案为空串，新旧库都能写能读
 func TestMigrate_PlanReasonProfileRequester(t *testing.T) {
-	ctx := context.Background()
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 36); err != nil {
-		t.Fatalf("迁到第 36 版: %v", err)
-	}
+	t.Parallel()
+	existing := openTestDBAt(t, 36)
 	insert := `INSERT INTO action_plans (id, cluster_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at)
 		VALUES (?, 'c1', 'investigation', 't', '{}', 600, 1, 'proposed', 'data/deployment/db', '2026-12-05T00:00:00Z', '2026-12-05T00:00:00Z')`
 	if _, err := existing.Exec(insert, "plan-old"); err != nil {
@@ -772,10 +653,7 @@ func TestMigrate_PlanReasonProfileRequester(t *testing.T) {
 	if got := scalar(t, existing, `SELECT reason_json FROM action_plans WHERE id = 'plan-old'`); got != "" {
 		t.Errorf("旧方案应为空串：%q", got)
 	}
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	for name, db := range map[string]*sql.DB{"第 36 版的已有库": existing, "空库": fresh} {
 		if _, err := db.Exec(insert, "plan-new"); err != nil {
 			t.Fatalf("%s：%v", name, err)
@@ -791,15 +669,8 @@ func TestMigrate_PlanReasonProfileRequester(t *testing.T) {
 
 // 第 44 版：已有的设置修改按请求体补上集群；告警条件的删除按同一条件更早的记录补；请求体不是 JSON 的不报错、留空
 func TestMigrate_AuditCluster_ExistingV43Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 43); err != nil {
-		t.Fatalf("迁到第 43 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 43)
 	rows := []struct{ ts, resource, action, body, target string }{
 		{"2026-12-01T00:00:00Z", "probe_target", "update", `{"clusterId":"c1","path":"/x"}`, `{"kind":"probe_target","namespace":"","name":"a.example.com"}`},
 		{"2026-12-01T00:01:00Z", "alert_condition", "create", `{"clusterId":"c2","name":"n"}`, `{"kind":"alert_condition","namespace":"","name":"cond-1"}`},
@@ -841,15 +712,8 @@ func TestMigrate_AuditCluster_ExistingV43Database(t *testing.T) {
 
 // 第 46 版：送达记录存发出去的消息；已有的行升级后为空串（没有存正文）
 func TestMigrate_NotifyDeliveryMessage_ExistingV45Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 45); err != nil {
-		t.Fatalf("迁到第 45 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 45)
 	if _, err := db.Exec(`INSERT INTO notify_deliveries (batch_id, fingerprint, alert_title, kind, status, attempts, last_error, created_at, updated_at)
 		VALUES ('b1', 'incident:x', 't', 'firing', 'success', 1, '', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
@@ -864,15 +728,8 @@ func TestMigrate_NotifyDeliveryMessage_ExistingV45Database(t *testing.T) {
 
 // 第 47 版：错误种类记下分法版本；已有的行升级后为 0（按旧分法记的），之后按新版本再出现时更新上来
 func TestMigrate_ErrorGroupScheme_ExistingV46Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 46); err != nil {
-		t.Fatalf("迁到第 46 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 46)
 	if _, err := db.Exec(`INSERT INTO error_groups (cluster_id, fingerprint, service, namespace, error_type, operation, first_seen, last_seen)
 		VALUES ('c1', '0123456789abcdef', 'gateway', 'shop', '', 'HTTP POST', '2026-12-01T00:00:00Z', '2026-12-01T00:01:00Z')`); err != nil {
 		t.Fatal(err)
@@ -887,15 +744,8 @@ func TestMigrate_ErrorGroupScheme_ExistingV46Database(t *testing.T) {
 
 // 第 48 版：作业跑完的旧记录（来源记成认不出或没记）改成 none —— 作业的开始与结束不写「谁改的」
 func TestMigrate_JobRunOrigin_ExistingV47Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 47); err != nil {
-		t.Fatalf("迁到第 47 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 47)
 	for _, row := range []struct{ id, kind, origin string }{{"a", "job_finished", "unknown"}, {"b", "job_finished", ""}, {"c", "rollout", "unknown"}, {"d", "job_finished", "manual"}} {
 		if _, err := db.Exec(`INSERT INTO change_events (id, cluster_id, at, kind, entity_key, source, origin) VALUES (?, 'c1', '2026-12-01T00:00:00Z', ?, 'shop/job/x', 'k8s', ?)`, row.id, row.kind, row.origin); err != nil {
 			t.Fatal(err)
@@ -913,15 +763,8 @@ func TestMigrate_JobRunOrigin_ExistingV47Database(t *testing.T) {
 
 // 第 49 版：网页登录的会话与刷新令牌两张表；已有的库（第 48 版，有用户）升级后表在、外键随用户删除生效
 func TestMigrate_AuthSessions_ExistingV48Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 48); err != nil {
-		t.Fatalf("迁到第 48 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 48)
 	if _, err := db.Exec(`INSERT INTO users (id, username, password_hash, display_name, email, role, status, created_at, updated_at)
 		VALUES (5, 'u', 'placeholder-not-a-real-hash', '', '', 1, 1, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
@@ -945,15 +788,8 @@ func TestMigrate_AuthSessions_ExistingV48Database(t *testing.T) {
 // 第 50 版：记来源之前的变更（origin 为空串）按当时就有的依据补上来源 —— 与现在列表的显示、筛选是同一套判法：
 // HPA 调的扩缩容 → hpa，定时任务起 Job → schedule，Job 跑完 → none，其余 → unknown；已有来源的不动；详情不是 JSON 的也不出错
 func TestMigrate_ChangeLegacyOrigin_ExistingV49Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 49); err != nil {
-		t.Fatalf("迁到第 49 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 49)
 	rows := []struct{ id, kind, detail, origin, want string }{
 		{"a", "scale", `{"replicas":{"from":1,"to":2},"scaledBy":"hpa"}`, "", "hpa"},
 		{"b", "scale", `{"replicas":{"from":1,"to":2},"scaledBy":"manual"}`, "", "unknown"},
@@ -984,15 +820,8 @@ func TestMigrate_ChangeLegacyOrigin_ExistingV49Database(t *testing.T) {
 
 // 第 51 版：错误种类记下状态码与方法；已有的行为 0 / 空串
 func TestMigrate_ErrorGroupStatus_ExistingV50Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 50); err != nil {
-		t.Fatalf("迁到第 50 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 50)
 	if _, err := db.Exec(`INSERT INTO error_groups (cluster_id, fingerprint, service, namespace, error_type, operation, first_seen, last_seen)
 		VALUES ('c1', '0123456789abcdef', 'gateway', 'shop', '', 'HTTP POST', '2026-12-01T00:00:00Z', '2026-12-01T00:01:00Z')`); err != nil {
 		t.Fatal(err)
@@ -1007,15 +836,8 @@ func TestMigrate_ErrorGroupStatus_ExistingV50Database(t *testing.T) {
 
 // 第 52 版：已有的调查报告升级后「调查时的严重度与成员数」为空串与 0（不知道），新报告能写能读
 func TestMigrate_AIReportIncidentShape_ExistingV51Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 51); err != nil {
-		t.Fatalf("迁到第 51 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 51)
 	if _, err := db.Exec(`INSERT INTO ai_reports (incident_id, cluster_id, role, trigger, created_at) VALUES ('inc-1', 'c1', 'background', 'state_escalated', '2026-12-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
@@ -1032,15 +854,8 @@ func TestMigrate_AIReportIncidentShape_ExistingV51Database(t *testing.T) {
 
 // 第 53 版：已有的策略行取反复合并的出厂值，已有的告警次数为 0、三个时刻为空
 func TestMigrate_NotifyReoccur_ExistingV52Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 52); err != nil {
-		t.Fatalf("迁到第 52 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 52)
 	if _, err := db.Exec(`INSERT INTO notify_policy (id, updated_at) VALUES (1, '2026-12-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
@@ -1061,15 +876,8 @@ func TestMigrate_NotifyReoccur_ExistingV52Database(t *testing.T) {
 
 // 第 54 版：送达记录加「这一轮反复的第几次」，已有的记录为 0（读出来是「没有这个数」）；空库也迁得上去
 func TestMigrate_DeliveryReoccurrences_ExistingV53Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 53); err != nil {
-		t.Fatalf("迁到第 53 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 53)
 	if _, err := db.Exec(`INSERT INTO notify_deliveries (batch_id, fingerprint, alert_title, kind, status, created_at, updated_at)
 		VALUES ('b-1', 'incident:x', 't', 'reoccurring', 'success', '2026-12-07T00:00:00Z', '2026-12-07T00:00:00Z')`); err != nil {
 		t.Fatal(err)
@@ -1081,10 +889,7 @@ func TestMigrate_DeliveryReoccurrences_ExistingV53Database(t *testing.T) {
 		t.Errorf("已有的送达记录：%q", got)
 	}
 
-	empty := openTestDB(t)
-	if err := migrate(empty); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	empty := openLatestTestDB(t)
 	if _, err := empty.Exec(`INSERT INTO notify_deliveries (batch_id, fingerprint, alert_title, kind, status, reoccurrences, created_at, updated_at)
 		VALUES ('b-2', 'incident:y', 't', 'reoccurring', 'success', 4, '2026-12-07T00:00:00Z', '2026-12-07T00:00:00Z')`); err != nil {
 		t.Errorf("新列应可写：%v", err)
@@ -1093,15 +898,8 @@ func TestMigrate_DeliveryReoccurrences_ExistingV53Database(t *testing.T) {
 
 // 第 54 版的库迁上来：已有的事件没有前一起（空串）；空库迁到最新后新列可写、可按它反查后一起
 func TestMigrate_IncidentPrevious_ExistingV54Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 54); err != nil {
-		t.Fatalf("迁到第 54 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 54)
 	if _, err := db.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source)
 		VALUES ('inc-old', 'c1', 'recovery', 'high', 'shop/ingress/web', '', 0.7, '2026-12-07T07:03:00Z', '2026-12-07T07:03:00Z', 'detector')`); err != nil {
 		t.Fatal(err)
@@ -1113,10 +911,7 @@ func TestMigrate_IncidentPrevious_ExistingV54Database(t *testing.T) {
 		t.Errorf("已有的事件：%q", got)
 	}
 
-	empty := openTestDB(t)
-	if err := migrate(empty); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	empty := openLatestTestDB(t)
 	if _, err := empty.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source, previous_incident_id)
 		VALUES ('inc-new', 'c1', 'warning', 'high', 'shop/ingress/web', '', 0.7, '2026-12-07T11:11:00Z', '2026-12-07T11:11:00Z', 'detector', 'inc-old')`); err != nil {
 		t.Fatalf("新列应可写：%v", err)
@@ -1128,23 +923,13 @@ func TestMigrate_IncidentPrevious_ExistingV54Database(t *testing.T) {
 
 // 第 56 版：入口路径上的共用组件（按集群的一张清单）；在第 55 版的已有库上升级，空库直接建
 func TestMigrate_EntryComponents_ExistingV55Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 55); err != nil {
-		t.Fatalf("迁到第 55 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 55)
 	if err := migrate(db); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	for _, d := range []*sql.DB{db, func() *sql.DB {
-		empty := openTestDB(t)
-		if err := migrate(empty); err != nil {
-			t.Fatalf("空库: %v", err)
-		}
+		empty := openLatestTestDB(t)
 		return empty
 	}()} {
 		ins := `INSERT INTO cluster_entry_components (cluster_id, namespace, kind, name, note, created_by, created_at)
@@ -1163,15 +948,8 @@ func TestMigrate_EntryComponents_ExistingV55Database(t *testing.T) {
 
 // 第 57 版：事件记下属于哪一组（同一时刻一起出问题的）；在第 56 版的已有库上升级，已有的事件不在任何组里
 func TestMigrate_IncidentCoGroup_ExistingV56Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 56); err != nil {
-		t.Fatalf("迁到第 56 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 56)
 	if _, err := db.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source)
 		VALUES ('inc-old', 'c1', 'recovery', 'high', '_cluster/host/a.example.com', '', 0.7, '2026-12-07T13:10:14Z', '2026-12-07T13:10:14Z', 'detector')`); err != nil {
 		t.Fatal(err)
@@ -1183,10 +961,7 @@ func TestMigrate_IncidentCoGroup_ExistingV56Database(t *testing.T) {
 		t.Errorf("已有的事件不在任何组里：%q", got)
 	}
 
-	empty := openTestDB(t)
-	if err := migrate(empty); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	empty := openLatestTestDB(t)
 	if _, err := empty.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source, cogroup_id)
 		VALUES ('inc-new', 'c1', 'warning', 'high', '_cluster/host/b.example.com', '', 0.7, '2026-12-07T13:10:14Z', '2026-12-07T13:10:14Z', 'detector', 'inc-rep')`); err != nil {
 		t.Fatalf("新列应可写：%v", err)
@@ -1198,15 +973,8 @@ func TestMigrate_IncidentCoGroup_ExistingV56Database(t *testing.T) {
 
 // 第 58 版：事件记下按副本归组的规则（重启后照样归组）；在第 57 版的已有库上升级，已有的事件为空串
 func TestMigrate_IncidentCoGroupRule_ExistingV57Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 57); err != nil {
-		t.Fatalf("迁到第 57 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 57)
 	if _, err := db.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source, cogroup_id)
 		VALUES ('inc-old', 'c1', 'warning', 'medium', 'shop/pod/cache-0', 'shop/pod/cache-0', 0.7, '2026-12-08T09:00:00Z', '2026-12-08T09:00:00Z', 'detected', 'inc-old')`); err != nil {
 		t.Fatal(err)
@@ -1221,10 +989,7 @@ func TestMigrate_IncidentCoGroupRule_ExistingV57Database(t *testing.T) {
 		t.Errorf("已有的组照旧：%q", got)
 	}
 
-	empty := openTestDB(t)
-	if err := migrate(empty); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	empty := openLatestTestDB(t)
 	if _, err := empty.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source, cogroup_rule)
 		VALUES ('inc-new', 'c1', 'warning', 'medium', 'shop/pod/cache-1', '', 0.7, '2026-12-08T09:00:00Z', '2026-12-08T09:00:00Z', 'detected', 'replica:shop/x/y/cache')`); err != nil {
 		t.Fatalf("新列应可写：%v", err)
@@ -1236,15 +1001,8 @@ func TestMigrate_IncidentCoGroupRule_ExistingV57Database(t *testing.T) {
 
 // 第 59 版：已经软删除的模型服务清空 API Key；没删的不动。上一版本的已有库升级，空库照常
 func TestMigrate_DeletedProviderKeysCleared_ExistingV58Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 58); err != nil {
-		t.Fatalf("迁到第 58 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 58)
 	for _, row := range []struct {
 		name, deletedAt any
 	}{{"live", nil}, {"gone", "2026-12-01T00:00:00Z"}} {
@@ -1266,10 +1024,7 @@ func TestMigrate_DeletedProviderKeysCleared_ExistingV58Database(t *testing.T) {
 		t.Errorf("deleted_at 不动：%q", got)
 	}
 
-	empty := openTestDB(t)
-	if err := migrate(empty); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	empty := openLatestTestDB(t)
 	if got, want := schemaVersion(t, empty), latestVersion(t); got != want || got < 59 {
 		t.Errorf("空库版本 %d，want %d（≥ 59）", got, want)
 	}
@@ -1277,15 +1032,8 @@ func TestMigrate_DeletedProviderKeysCleared_ExistingV58Database(t *testing.T) {
 
 // 第 60 版：角色预算加读缓存的日 / 月用量（已有行为 0，输入用量不动）。上一版本的已有库升级，空库照常
 func TestMigrate_BudgetCacheRead_ExistingV59Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 59); err != nil {
-		t.Fatalf("迁到第 59 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 59)
 	if _, err := db.Exec(`INSERT INTO ai_role_budget (role, monthly_input_tokens_used, updated_at) VALUES ('chat', 123456, '2026-12-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
@@ -1296,10 +1044,7 @@ func TestMigrate_BudgetCacheRead_ExistingV59Database(t *testing.T) {
 		t.Errorf("已有行：读缓存为 0、输入用量不动：%q", got)
 	}
 
-	empty := openTestDB(t)
-	if err := migrate(empty); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	empty := openLatestTestDB(t)
 	if got, want := schemaVersion(t, empty), latestVersion(t); got != want || got < 60 {
 		t.Errorf("空库版本 %d，want %d（≥ 60）", got, want)
 	}
@@ -1310,15 +1055,8 @@ func TestMigrate_BudgetCacheRead_ExistingV59Database(t *testing.T) {
 
 // 第 61 版：节点上次见到的开机编号与内核版本（判重启用）。上一版本的已有库升级后是空表；空库可写可读
 func TestMigrate_NodeBoots_ExistingV60Database(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 60); err != nil {
-		t.Fatalf("迁到第 60 版: %v", err)
-	}
+	t.Parallel()
+	db := openTestDBAt(t, 60)
 	if err := migrate(db); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
@@ -1326,10 +1064,7 @@ func TestMigrate_NodeBoots_ExistingV60Database(t *testing.T) {
 		t.Errorf("升级后是空表：%q", got)
 	}
 
-	empty := openTestDB(t)
-	if err := migrate(empty); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	empty := openLatestTestDB(t)
 	if _, err := empty.Exec(`INSERT INTO node_boots (cluster_id, node, boot_id, kernel_version, seen_at)
 		VALUES ('c1', 'n1', '00000000-0000-0000-0000-000000000001', '6.8.0-1', '2026-12-09T09:00:00Z')`); err != nil {
 		t.Fatalf("新表应可写：%v", err)
@@ -1340,5 +1075,248 @@ func TestMigrate_NodeBoots_ExistingV60Database(t *testing.T) {
 	}
 	if got := scalar(t, empty, `SELECT kernel_version FROM node_boots WHERE cluster_id = 'c1' AND node = 'n1'`); got != "6.8.0-1" {
 		t.Errorf("读回：%q", got)
+	}
+}
+
+// 第 62 版：已有的时间线与证据行升级后给模型的原文为空串（读的一方退回原文），新列可写
+func TestMigrate_IncidentModelDetail_ExistingV61Database(t *testing.T) {
+	t.Parallel()
+	db := openTestDBAt(t, 61)
+	if _, err := db.Exec(`INSERT INTO aiops_incident_timeline (incident_id, timestamp, event_type, entity_key, detail)
+		VALUES ('inc-1', '2026-12-01T00:00:00Z', 'anomaly_detected', 'ns-a/pod/web-1', '容器异常: 容器 web: 内存超限被终止')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO aiops_incident_signals (incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason)
+		VALUES ('inc-1', 'ns-a/pod/web-1', 'container_anomaly', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z', 1, 0.95, '容器 web: 内存超限被终止', 'OOMKilled')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	var timelineModel, signalModel string
+	if err := db.QueryRow(`SELECT model_detail FROM aiops_incident_timeline WHERE incident_id = 'inc-1'`).Scan(&timelineModel); err != nil || timelineModel != "" {
+		t.Errorf("旧时间线行：%q %v", timelineModel, err)
+	}
+	if err := db.QueryRow(`SELECT model_detail FROM aiops_incident_signals WHERE incident_id = 'inc-1'`).Scan(&signalModel); err != nil || signalModel != "" {
+		t.Errorf("旧证据行：%q %v", signalModel, err)
+	}
+	if _, err := db.Exec(`UPDATE aiops_incident_signals SET model_detail = '容器 web: OOMKilled' WHERE incident_id = 'inc-1'`); err != nil {
+		t.Errorf("新列可写：%v", err)
+	}
+}
+
+// 第 63 版：删掉把镜像 ID 与镜像引用比成不一致的就地改动记录（from 为空、to 是镜像 ID、模板是引用）；
+// 前后都是镜像 ID 的、两边都是引用的、别的种类都留着
+func TestMigrate_PodImageIDVsRefCleared_ExistingV62Database(t *testing.T) {
+	t.Parallel()
+	db := openTestDBAt(t, 62)
+	rows := map[string][2]string{
+		"id-vs-ref": {"pod_image_changed", `{"container":"app","from":"","to":"sha256:0000000000000000000000000000000000000000000000000000000000000001","restored":false,"template":"registry.example.com/shop/app:1.2"}`},
+		"id-to-id":  {"pod_image_changed", `{"container":"app","from":"sha256:0000000000000000000000000000000000000000000000000000000000000001","to":"sha256:0000000000000000000000000000000000000000000000000000000000000002","restored":false,"template":"registry.example.com/shop/app:1.2"}`},
+		"ref-only":  {"pod_image_changed", `{"container":"app","from":"","to":"registry.example.com/shop/app:debug","restored":false,"template":"registry.example.com/shop/app:1.2"}`},
+		"no-tpl":    {"pod_image_changed", `{"container":"sidecar","from":"","to":"sha256:0000000000000000000000000000000000000000000000000000000000000003","restored":false}`},
+		"rollout":   {"rollout", `{"from":"","to":"sha256:0000000000000000000000000000000000000000000000000000000000000004","template":"registry.example.com/shop/app:1.2"}`},
+		"bad-json":  {"pod_image_changed", `not json`},
+	}
+	for id, r := range rows {
+		if _, err := db.Exec(`INSERT INTO change_events (id, cluster_id, at, kind, entity_key, detail, actor, source, origin)
+			VALUES (?, 'c1', '2026-12-01T00:00:00Z', ?, 'shop/pod/app-1', ?, '', 'k8s', 'unknown')`, id, r[0], r[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got, want := scalar(t, db, `SELECT group_concat(id, ',') FROM (SELECT id FROM change_events ORDER BY id)`), "bad-json,id-to-id,no-tpl,ref-only,rollout"; got != want {
+		t.Errorf("剩下 %q，期望 %q", got, want)
+	}
+}
+
+// 第 66 版：已有的错误种类升级后环境、旧指纹为空串（它自己的指纹就是旧指纹），新列可写；空库照样建出来
+func TestMigrate_ErrorGroupsEnv_ExistingV65Database(t *testing.T) {
+	t.Parallel()
+	db := openTestDBAt(t, 65)
+	if _, err := db.Exec(`INSERT INTO error_groups (cluster_id, fingerprint, service, namespace, error_type, operation, first_seen, last_seen, known_by, known_at, scheme)
+		VALUES ('c1', 'aaaaaaaaaaaaaaaa', 'checkout', 'shop', 'Timeout', 'POST /pay', '2026-12-01T00:00:00Z', '2026-12-01T01:00:00Z', 'alice', '2026-12-01T02:00:00Z', 3)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got, want := schemaVersion(t, db), latestVersion(t); got != want {
+		t.Errorf("版本 = %d, want %d", got, want)
+	}
+	var env, legacy, knownBy string
+	if err := db.QueryRow(`SELECT environment, legacy_fingerprint, known_by FROM error_groups WHERE fingerprint = 'aaaaaaaaaaaaaaaa'`).Scan(&env, &legacy, &knownBy); err != nil {
+		t.Fatal(err)
+	}
+	if env != "" || legacy != "" || knownBy != "alice" {
+		t.Errorf("已有的一行：环境 %q 旧指纹 %q 已知 %q", env, legacy, knownBy)
+	}
+	if _, err := db.Exec(`INSERT INTO error_groups (cluster_id, fingerprint, service, namespace, error_type, operation, first_seen, last_seen, environment, legacy_fingerprint)
+		VALUES ('c1', 'bbbbbbbbbbbbbbbb', 'checkout', 'shop', 'Timeout', 'POST /pay', '2026-12-02T00:00:00Z', '2026-12-02T00:00:00Z', 'prod', 'aaaaaaaaaaaaaaaa')`); err != nil {
+		t.Errorf("新列可写：%v", err)
+	}
+
+	fresh := openLatestTestDB(t)
+	if _, err := fresh.Exec(`SELECT environment, legacy_fingerprint FROM error_groups`); err != nil {
+		t.Errorf("空库也有新列：%v", err)
+	}
+}
+
+// 第 67 版：链路服务与 Deployment 的对应按环境分、带 K8s 命名空间（主键加环境，重建表），另记见过的服务环境。
+// 第 66 版的已有库：已有的行环境与 K8s 命名空间为空串、其余不变；同名服务两个环境各一行；空库同样
+func TestMigrate_TracedWorkloadsEnv_ExistingV66Database(t *testing.T) {
+	t.Parallel()
+	db := openTestDBAt(t, 66)
+	if _, err := db.Exec(`INSERT INTO traced_service_workloads (cluster_id, namespace, service, deployment, last_seen, confirmed_at)
+		VALUES ('c1', 'shop', 'checkout', 'checkout', '2026-12-04T00:00:00Z', '2026-12-04T01:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("从第 66 版升级: %v", err)
+	}
+	if got := scalar(t, db, `SELECT environment || '|' || k8s_namespace || '|' || deployment || '|' || last_seen || '|' || confirmed_at FROM traced_service_workloads WHERE service = 'checkout'`); got != "||checkout|2026-12-04T00:00:00Z|2026-12-04T01:00:00Z" {
+		t.Errorf("已有的一行：%q", got)
+	}
+	fresh := openLatestTestDB(t)
+	for name, d := range map[string]*sql.DB{"第 66 版的已有库": db, "空库": fresh} {
+		for _, env := range []string{"dev", "prod"} {
+			if _, err := d.Exec(`INSERT INTO traced_service_workloads (cluster_id, namespace, service, environment, k8s_namespace, deployment, last_seen, confirmed_at)
+				VALUES ('c1', 'shop', 'cart', ?, ?, 'cart', '2026-12-04T00:00:00Z', '2026-12-04T00:00:00Z')`, env, "shop-"+env); err != nil {
+				t.Errorf("%s：同名服务两个环境各一行：%v", name, err)
+			}
+		}
+		if _, err := d.Exec(`INSERT INTO traced_service_workloads (cluster_id, namespace, service, environment, k8s_namespace, deployment, last_seen, confirmed_at)
+			VALUES ('c1', 'shop', 'cart', 'dev', 'x', 'cart', '2026-12-04T00:00:00Z', '2026-12-04T00:00:00Z')`); err == nil {
+			t.Errorf("%s：同一个（命名空间，服务名，环境）只能一行", name)
+		}
+		if _, err := d.Exec(`INSERT INTO known_service_envs (cluster_id, namespace, service, k8s_namespace, environment, last_seen)
+			VALUES ('c1', 'shop', 'cart', 'shop-dev', 'dev', '2026-12-04T00:00:00Z')`); err != nil {
+			t.Errorf("%s：见过的服务环境可写：%v", name, err)
+		}
+	}
+}
+
+// 第 69 版：错误分组加 split_from（按日志里的异常类型分出来的一种，拆之前是哪一种）。
+// 第 68 版的已有库：已有的行为空串、其余不变（指纹、已知照旧）；空库同样有这一列
+func TestMigrate_ErrorGroupsSplitFrom_ExistingV68Database(t *testing.T) {
+	t.Parallel()
+	db := openTestDBAt(t, 68)
+	if _, err := db.Exec(`INSERT INTO error_groups (cluster_id, fingerprint, service, namespace, error_type, operation, first_seen, last_seen, known_by, known_at, scheme, environment, legacy_fingerprint)
+		VALUES ('c1', 'aaaaaaaaaaaaaaaa', 'checkout', 'shop', '', 'POST /pay', '2026-12-01T00:00:00Z', '2026-12-01T01:00:00Z', 'alice', '2026-12-01T02:00:00Z', 4, 'prod', 'cccccccccccccccc')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got, want := schemaVersion(t, db), latestVersion(t); got != want {
+		t.Errorf("版本 = %d, want %d", got, want)
+	}
+	var splitFrom, legacy, knownBy string
+	if err := db.QueryRow(`SELECT split_from, legacy_fingerprint, known_by FROM error_groups WHERE fingerprint = 'aaaaaaaaaaaaaaaa'`).Scan(&splitFrom, &legacy, &knownBy); err != nil {
+		t.Fatal(err)
+	}
+	if splitFrom != "" || legacy != "cccccccccccccccc" || knownBy != "alice" {
+		t.Errorf("已有的一行：拆之前 %q 旧指纹 %q 已知 %q", splitFrom, legacy, knownBy)
+	}
+	if _, err := db.Exec(`INSERT INTO error_groups (cluster_id, fingerprint, service, namespace, error_type, operation, first_seen, last_seen, environment, legacy_fingerprint, split_from)
+		VALUES ('c1', 'bbbbbbbbbbbbbbbb', 'checkout', 'shop', 'CardDeclined', 'POST /pay', '2026-12-02T00:00:00Z', '2026-12-02T00:00:00Z', 'prod', 'dddddddddddddddd', 'aaaaaaaaaaaaaaaa')`); err != nil {
+		t.Errorf("新列可写：%v", err)
+	}
+
+	fresh := openLatestTestDB(t)
+	if _, err := fresh.Exec(`SELECT split_from FROM error_groups WHERE cluster_id = 'c1' AND split_from = ''`); err != nil {
+		t.Errorf("空库也有新列：%v", err)
+	}
+}
+
+// 第 81 版：事件是不是计划内的中断；在第 80 版的已有库上升级（已有事件不回填），空库直接建
+func TestMigrate_IncidentExpected_ExistingV80Database(t *testing.T) {
+	t.Parallel()
+	insert := `INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source)
+		VALUES ('inc-old', 'c1', 'incident', 'critical', 'shop/ingress/web', '', 0.9, '2026-01-05T03:00:00Z', '2026-01-05T03:00:00Z', 'detector')`
+	existing := openTestDBAt(t, 80)
+	if _, err := existing.Exec(insert); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	empty := openLatestTestDB(t)
+	if _, err := empty.Exec(insert); err != nil {
+		t.Fatal(err)
+	}
+	for name, db := range map[string]*sql.DB{"已有库": existing, "空库": empty} {
+		if got := scalar(t, db, `SELECT expected_kind || expected_ref || expected_label || COALESCE(expected_until, '') || COALESCE(expected_overdue_at, '') FROM aiops_incidents WHERE id = 'inc-old'`); got != "" {
+			t.Errorf("%s：没标过的都是空：%q", name, got)
+		}
+		if _, err := db.Exec(`UPDATE aiops_incidents SET expected_kind = 'rollout', expected_ref = 'r', expected_label = 'web', expected_until = '2026-01-05T03:10:00Z' WHERE id = 'inc-old'`); err != nil {
+			t.Errorf("%s：新列可写：%v", name, err)
+		}
+	}
+}
+
+// 第 82 版：维护时段；在第 81 版的已有库上升级（已有事件不动），空库直接建。种类与必填的列由表自己守着
+func TestMigrate_MaintenanceWindows_ExistingV81Database(t *testing.T) {
+	t.Parallel()
+	existing := openTestDBAt(t, 81)
+	if _, err := existing.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source, expected_kind, expected_ref, expected_label, expected_until)
+		VALUES ('inc-old', 'c1', 'incident', 'critical', 'shop/ingress/web', '', 0.9, '2026-01-05T03:00:00Z', '2026-01-05T03:00:00Z', 'detector', 'rollout', 'r', 'web', '2026-01-05T03:10:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, existing, `SELECT expected_kind || expected_ref FROM aiops_incidents WHERE id = 'inc-old'`); got != "rolloutr" {
+		t.Errorf("已有事件不动：%q", got)
+	}
+	const insert = `INSERT INTO maintenance_windows (name, kind, starts_at, ends_at, weekdays, start_time, duration_minutes, time_zone, enabled, created_by, created_at, updated_at)
+		VALUES ('w', ?, ?, ?, ?, ?, ?, ?, 1, 'a', '2026-01-05T03:00:00Z', '2026-01-05T03:00:00Z')`
+	for name, db := range map[string]*sql.DB{"已有库": existing, "空库": openLatestTestDB(t)} {
+		for _, row := range []struct {
+			what string
+			ok   bool
+			args []any
+		}{
+			{"每周的", true, []any{"weekly", nil, nil, "[1]", "07:00", 20, "Asia/Tokyo"}},
+			{"一次性的", true, []any{"once", "2026-01-05T03:00:00Z", "2026-01-05T04:00:00Z", "[]", "", 0, ""}},
+			{"别的种类", false, []any{"monthly", nil, nil, "[1]", "07:00", 20, "Asia/Tokyo"}},
+			{"每周的没有星期几", false, []any{"weekly", nil, nil, "[]", "07:00", 20, "Asia/Tokyo"}},
+			{"一次性的没有结束", false, []any{"once", "2026-01-05T03:00:00Z", nil, "[]", "", 0, ""}},
+			{"一次性的结束早于开始", false, []any{"once", "2026-01-05T04:00:00Z", "2026-01-05T03:00:00Z", "[]", "", 0, ""}},
+		} {
+			if _, err := db.Exec(insert, row.args...); (err == nil) != row.ok {
+				t.Errorf("%s：%s：%v", name, row.what, err)
+			}
+		}
+	}
+}
+
+// 第 83 版：接入体检的结果；在第 82 版的已有库上升级（已有的维护时段不动），空库直接建
+func TestMigrate_ConformanceReports_ExistingV82Database(t *testing.T) {
+	t.Parallel()
+	existing := openTestDBAt(t, 82)
+	if _, err := existing.Exec(`INSERT INTO maintenance_windows (name, kind, starts_at, ends_at, weekdays, start_time, duration_minutes, time_zone, enabled, created_by, created_at, updated_at)
+		VALUES ('w', 'once', '2026-01-05T03:00:00Z', '2026-01-05T04:00:00Z', '', '', 0, '', 1, 'a', '2026-01-05T03:00:00Z', '2026-01-05T03:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, existing, `SELECT name FROM maintenance_windows`); got != "w" {
+		t.Errorf("已有的维护时段不动：%q", got)
+	}
+	empty := openTestDB(t)
+	if err := migrate(empty); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	for _, db := range []*sql.DB{existing, empty} {
+		if _, err := db.Exec(`INSERT INTO conformance_reports (cluster_id, checked_at, report_json) VALUES ('c1', '2026-01-05T03:00:00Z', '{}')`); err != nil {
+			t.Errorf("建好就能写: %v", err)
+		}
+		if _, err := db.Exec(`INSERT INTO conformance_reports (cluster_id, checked_at, report_json) VALUES ('c1', '2026-01-05T04:00:00Z', '{}')`); err == nil {
+			t.Error("一个集群只有一行")
+		}
 	}
 }

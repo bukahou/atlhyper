@@ -1,0 +1,192 @@
+package atlhyper_master_v2
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/database/repo"
+	"AtlHyper/common/logger/loggertest"
+)
+
+// 测试用占位密钥（⛔ 都不是真实密钥；≥ 32 字节）
+const (
+	mainDBKeyA = "key-a-placeholder-not-real-0123456789abcdef"
+	mainDBKeyB = "key-b-placeholder-not-real-0123456789abcdef"
+	mainDBJWT  = "jwt-placeholder-not-real-0123456789abcdef"
+	mainDBAPI  = "api-key-placeholder-not-real"
+)
+
+func mainDBConfig(path, key string, previous ...string) *config.AppConfig {
+	cfg := &config.AppConfig{}
+	cfg.Database.Type = "sqlite"
+	cfg.Database.Path = path
+	cfg.Encryption.Key = key
+	cfg.Encryption.PreviousKeys = previous
+	cfg.JWT.SecretKey = mainDBJWT
+	return cfg
+}
+
+// openMainDBForTest 打开主库；成功时测试结束自动关掉
+func openMainDBForTest(t *testing.T, cfg *config.AppConfig) (*database.DB, error) {
+	t.Helper()
+	db, _, err := openMainDatabase(cfg)
+	if err == nil {
+		t.Cleanup(func() { db.Conn.Close() })
+	}
+	return db, err
+}
+
+// seedProvider 写一条加密的模型凭据
+func seedProvider(t *testing.T, db *database.DB) {
+	t.Helper()
+	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	if err := db.AIProvider.Create(context.Background(), &database.AIProvider{Name: "p", Provider: "anthropic", Model: "m", APIKey: mainDBAPI, CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// 用别的密钥打开已有加密凭据的库：启动失败，写明密钥与库不匹配，错误里没有密钥；换回原来的密钥照常起来、凭据读得出
+func TestOpenMainDatabase_WrongKeyRefused(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "master.db")
+	db, err := openMainDBKeepOpen(t, mainDBConfig(path, mainDBKeyA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedProvider(t, db)
+	db.Conn.Close()
+
+	_, err = openMainDBForTest(t, mainDBConfig(path, mainDBKeyB))
+	if !errors.Is(err, database.ErrEncryptionKeyMismatch) {
+		t.Fatalf("错的密钥：err=%v，want ErrEncryptionKeyMismatch", err)
+	}
+	for _, key := range []string{mainDBKeyA, mainDBKeyB, mainDBJWT} {
+		if strings.Contains(err.Error(), key) {
+			t.Error("错误里不能有密钥")
+		}
+	}
+
+	// 阳性对照：原来的密钥
+	db, err = openMainDBForTest(t, mainDBConfig(path, mainDBKeyA))
+	if err != nil {
+		t.Fatalf("原来的密钥应照常起来：%v", err)
+	}
+	providers, err := db.AIProvider.List(context.Background())
+	if err != nil || len(providers) != 1 || providers[0].APIKey != mainDBAPI {
+		t.Fatalf("凭据应读得出：%v %+v", err, providers)
+	}
+}
+
+// openMainDBKeepOpen 打开后不自动关（调用方要先关掉再换密钥重开）
+func openMainDBKeepOpen(t *testing.T, cfg *config.AppConfig) (*database.DB, error) {
+	t.Helper()
+	db, _, err := openMainDatabase(cfg)
+	return db, err
+}
+
+// 改版前建的库（没有校验值，dev / prod 现有的库即此形）：密钥对照常起来并补上校验值；
+// 密钥错启动失败，且失败在重新加密之前（凭据的密文原样，没被改用错的密钥加密）
+func TestOpenMainDatabase_LegacyDatabaseWithoutKeyCheck(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "master.db")
+	db, err := openMainDBKeepOpen(t, mainDBConfig(path, mainDBKeyA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedProvider(t, db)
+	if _, err := db.Conn.Exec("DELETE FROM settings WHERE key = 'encryption.key_check'"); err != nil {
+		t.Fatal(err)
+	}
+	var sealedBefore string
+	if err := db.Conn.QueryRow("SELECT api_key FROM ai_providers").Scan(&sealedBefore); err != nil {
+		t.Fatal(err)
+	}
+	db.Conn.Close()
+
+	if _, err := openMainDBForTest(t, mainDBConfig(path, mainDBKeyB)); !errors.Is(err, database.ErrEncryptionKeyMismatch) {
+		t.Fatalf("旧库、密钥错：err=%v，want ErrEncryptionKeyMismatch", err)
+	}
+
+	db, err = openMainDBForTest(t, mainDBConfig(path, mainDBKeyA))
+	if err != nil {
+		t.Fatalf("旧库、密钥对应照常起来：%v", err)
+	}
+	var sealedAfter string
+	if err := db.Conn.QueryRow("SELECT api_key FROM ai_providers").Scan(&sealedAfter); err != nil || sealedAfter != sealedBefore {
+		t.Errorf("密钥错的那次启动不该改动凭据：%v", err)
+	}
+	var checks int
+	if err := db.Conn.QueryRow("SELECT COUNT(*) FROM settings WHERE key = 'encryption.key_check'").Scan(&checks); err != nil || checks != 1 {
+		t.Errorf("应补上校验值：%d %v", checks, err)
+	}
+}
+
+// 新库：任意密钥都照常起来（写入校验值）；之后用同一把密钥再开照常
+func TestOpenMainDatabase_NewDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "master.db")
+	db, err := openMainDBKeepOpen(t, mainDBConfig(path, mainDBKeyB))
+	if err != nil {
+		t.Fatalf("新库：%v", err)
+	}
+	db.Conn.Close()
+	if _, err := openMainDBForTest(t, mainDBConfig(path, mainDBKeyB)); err != nil {
+		t.Fatalf("同一把密钥再开：%v", err)
+	}
+}
+
+// 密钥丢了：报错写明设哪个开关、会清掉什么，带这一次的指纹；设上指纹 ⇒ 起得来，解不开的模型凭据按未填写，启动日志写清各存储清了几条；
+// 同一把密钥、开关留着再起 ⇒ 照常，什么都不再清，提醒去掉开关；不设开关时（现有测试）照旧启动失败
+func TestOpenMainDatabase_DiscardUndecryptableWithFingerprint(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "master.db")
+	db, err := openMainDBKeepOpen(t, mainDBConfig(path, mainDBKeyA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedProvider(t, db)
+	db.Conn.Close()
+
+	_, err = openMainDBForTest(t, mainDBConfig(path, mainDBKeyB))
+	var mismatch *repo.KeyMismatchError
+	if !errors.As(err, &mismatch) || !strings.Contains(err.Error(), "MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE="+mismatch.Fingerprint) {
+		t.Fatalf("报错应写明开关与这一次的指纹：%v", err)
+	}
+	for _, key := range []string{mainDBKeyA, mainDBKeyB, mainDBJWT, mainDBAPI} {
+		if strings.Contains(err.Error(), key) {
+			t.Error("报错里不能有密钥或凭据")
+		}
+	}
+
+	_, local := loggertest.CaptureExport(t)
+	cfg := mainDBConfig(path, mainDBKeyB)
+	cfg.Encryption.DiscardUndecryptable = mismatch.Fingerprint
+	db, err = openMainDBKeepOpen(t, cfg)
+	if err != nil {
+		t.Fatalf("设上这一次的指纹应起得来：%v", err)
+	}
+	providers, err := db.AIProvider.List(context.Background())
+	if err != nil || len(providers) != 1 || providers[0].APIKey != "" || providers[0].Name != "p" {
+		t.Fatalf("解不开的模型凭据清掉、模型本身还在：%v %+v", err, providers)
+	}
+	for _, want := range []string{"outcome=discarded", "store=ai_providers count=1", "store=notify_smtp count=0", "store=notify_receivers count=0",
+		"store=ai_providers rotated=0 plaintext=0 undecryptable=0"} {
+		if !strings.Contains(local.String(), want) {
+			t.Errorf("启动日志应有 %q：%s", want, local.String())
+		}
+	}
+	if strings.Contains(local.String(), mainDBAPI) {
+		t.Error("日志里不能有凭据内容")
+	}
+	db.Conn.Close()
+
+	local.Reset()
+	if _, err := openMainDBForTest(t, cfg); err != nil {
+		t.Fatalf("同一把密钥、开关留着：%v", err)
+	}
+	if !strings.Contains(local.String(), "outcome=matched") || !strings.Contains(local.String(), "可以去掉这个设置") || strings.Contains(local.String(), "清掉了") {
+		t.Errorf("核对通过、什么都不清，提醒去掉开关：%s", local.String())
+	}
+}

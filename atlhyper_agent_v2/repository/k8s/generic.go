@@ -2,10 +2,13 @@ package k8s
 
 import (
 	"context"
+	"fmt"
 
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // genericRepository 通用操作仓库实现
@@ -52,6 +55,34 @@ func (r *genericRepository) UpdateWorkloadImage(ctx context.Context, kind, names
 // SetWorkloadResources 改容器的 requests / limits
 func (r *genericRepository) SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error {
 	return r.client.SetWorkloadResources(ctx, kind, namespace, name, container, requests, limits)
+}
+
+// WorkloadIdentity 工作负载现在的 UID 与 generation：直接读 API Server（不读快照），写之前核对用
+func (r *genericRepository) WorkloadIdentity(ctx context.Context, kind, namespace, name string) (string, int64, error) {
+	var meta metav1.Object
+	switch kind {
+	case "Deployment":
+		d, err := r.client.GetDeployment(ctx, namespace, name)
+		if err != nil {
+			return "", 0, err
+		}
+		meta = d
+	case "StatefulSet":
+		s, err := r.client.GetStatefulSet(ctx, namespace, name)
+		if err != nil {
+			return "", 0, err
+		}
+		meta = s
+	case "DaemonSet":
+		d, err := r.client.GetDaemonSet(ctx, namespace, name)
+		if err != nil {
+			return "", 0, err
+		}
+		meta = d
+	default:
+		return "", 0, fmt.Errorf("不支持的对象类型 %q（只支持 Deployment / StatefulSet / DaemonSet）", kind)
+	}
+	return string(meta.GetUID()), meta.GetGeneration(), nil
 }
 
 // =============================================================================

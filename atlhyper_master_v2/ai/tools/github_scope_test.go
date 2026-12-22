@@ -1,25 +1,29 @@
 package tools
 
 import (
-	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/database"
 	"context"
 	"errors"
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/github"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/codehost"
+	"AtlHyper/atlhyper_master_v2/codelocate"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // fakeRepoGitHub 记录可见性查询次数与文件读取
 type fakeRepoGitHub struct {
-	github.Client
+	codehost.CodeHost
 	private  map[string]bool // 小写 owner/repo → 是否私有；不在表里 = 查询失败
 	queries  int
 	reads    int
 	contents string
+}
+
+// ResolveCommit 按仓库读不给提交时解析默认分支的最新提交
+func (f *fakeRepoGitHub) ResolveCommit(context.Context, string, string) (string, error) {
+	return "0123456789abcdef0123456789abcdef01234567", nil
 }
 
 func (f *fakeRepoGitHub) IsPrivateRepo(_ context.Context, repo string) (bool, error) {
@@ -31,9 +35,9 @@ func (f *fakeRepoGitHub) IsPrivateRepo(_ context.Context, repo string) (bool, er
 	return p, nil
 }
 
-func (f *fakeRepoGitHub) ReadFile(_ context.Context, _, _, _ string) (string, error) {
+func (f *fakeRepoGitHub) ReadFile(_ context.Context, _, _, _ string) (*codehost.File, error) {
 	f.reads++
-	return f.contents, nil
+	return &codehost.File{Content: f.contents}, nil
 }
 
 func newScopeFake() *fakeRepoGitHub {
@@ -92,93 +96,73 @@ func TestGitHubReadFile_ScopeAndRedaction(t *testing.T) {
 	gh := newScopeFake()
 	gh.contents = "kind: Secret\ndata:\n  PASSWORD: aHVudGVyMg==\n"
 	reg := toolkit.NewRegistry()
-	reg.Register(githubTools(gh, NewGitHubRepoScope(gh, nil), nil, nil)...)
+	reg.Register(codeTools(gh, NewGitHubRepoScope(gh, nil), nil)...)
 	ctx := context.Background()
 	allow := func(string) bool { return true }
 
-	_, err := execTool(ctx, reg, "c1", allow, "github_read_file", `{"repo":"owner/private-repo","path":"secret.yaml"}`)
+	_, err := execTool(ctx, reg, "c1", allow, "code_read_file", `{"repo":"owner/private-repo","path":"secret.yaml"}`)
 	if gh.reads != 0 || err == nil || !strings.Contains(err.Error(), "私有") {
 		t.Errorf("私有仓库不应读取：reads=%d err=%v", gh.reads, err)
 	}
 
-	out, err := execTool(ctx, reg, "c1", allow, "github_read_file", `{"repo":"owner/public-repo","path":"secret.yaml"}`)
+	raw, err := execTool(ctx, reg, "c1", allow, "code_read_file", `{"repo":"owner/public-repo","path":"secret.yaml"}`)
+	out, record, _ := toolkit.SplitRecord(raw)
+	if strings.Contains(record, "PASSWORD") || !strings.Contains(record, "owner/public-repo @ 0123456（仓库默认分支）· secret.yaml") {
+		t.Errorf("步骤只记读了什么：%q", record)
+	}
 	if err != nil || gh.reads != 1 || strings.Contains(out, "aHVudGVyMg==") || !strings.Contains(out, "<redacted>") {
 		t.Errorf("公开仓库可读但 Secret 值要脱敏：reads=%d err=%v out=%q", gh.reads, err, out)
 	}
 }
 
-type fakeRepoServices []database.RepoService
+type fakeCodeSources []model.ServiceCodeSource
 
-func (f fakeRepoServices) ListRepoServices(context.Context) ([]database.RepoService, error) {
-	return f, nil
+func (f fakeCodeSources) ServiceSources(_ context.Context, _, namespace, name string, env *string) ([]model.ServiceCodeSource, error) {
+	var named, rows []model.ServiceCodeSource
+	for _, r := range f {
+		if r.Namespace == namespace && r.Service == name {
+			named = append(named, r)
+			if env == nil || r.Environment == *env {
+				rows = append(rows, r)
+			}
+		}
+	}
+	switch {
+	case len(named) == 0:
+		return nil, codelocate.ErrServiceNotFound
+	case len(rows) == 0:
+		return nil, &codelocate.ServiceEnvError{Kind: codelocate.ErrEnvironmentUnknown, Environments: []codelocate.ServiceEnvironment{{Environment: named[0].Environment}}}
+	}
+	return rows, nil
 }
 
-// 按服务找仓库：只列登记了、且在可读范围内的；没有登记时说没有
-func TestGitHubReposForService(t *testing.T) {
-	gh := newScopeFake()
+// 代码来源：按服务（与环境）挑出那几行；读不了的仓库不写名字（与 GitHub 工具的仓库范围一致）、能读的照写；没见过时说没见过
+func TestCodeSourceTool(t *testing.T) {
+	live := model.CodeLive{Pods: 1, Revisions: []model.CodeLiveRevision{{Revision: "1111111", Short: "1111111", Pods: 1, Basis: "image"}}}
+	src := fakeCodeSources{
+		{Namespace: "shop", Service: "api", Environment: "dev", State: "found", Repo: "owner/public-repo", RepoURL: "https://github.com/owner/public-repo",
+			RepoBasis: "image", Readable: model.CodeReadableOK, Live: live, Missing: []string{}, Hints: []string{}},
+		{Namespace: "shop", Service: "api", Environment: "prod", State: "found", Repo: "owner/private-repo", RepoURL: "https://github.com/owner/private-repo",
+			RepoBasis: "registration", Readable: model.CodeReadablePrivateNotAllowed, Live: live, Missing: []string{}, Hints: []string{},
+			Conflict: &model.CodeSourceConflict{Registered: model.CodeRepoClaim{Repo: "owner/private-repo"}}},
+	}
 	reg := toolkit.NewRegistry()
-	reg.Register(githubTools(gh, NewGitHubRepoScope(gh, nil), fakeRepoServices{
-		{Repo: "owner/public-repo", Namespace: "shop", Service: "api"},
-		{Repo: "owner/private-repo", Namespace: "shop", Service: "api"},
-		{Repo: "owner/public-repo", Namespace: "shop", Service: "web"},
-	}, nil)...)
+	reg.Register(codeSourceTool(src))
 	ctx := context.Background()
 	allow := func(string) bool { return true }
-
-	out, err := execTool(ctx, reg, "c1", allow, "github_repos_for_service", `{"namespace":"shop","service":"api"}`)
-	if err != nil || !strings.Contains(out, "owner/public-repo") || strings.Contains(out, "owner/private-repo") {
-		t.Errorf("只列可读的仓库：%q %v", out, err)
+	out, err := execTool(ctx, reg, "c1", allow, "code_source", `{"namespace":"shop","service":"api","environment":"dev"}`)
+	if err != nil || !strings.Contains(out, "owner/public-repo") || !strings.Contains(out, `"basis":"image"`) || strings.Contains(out, "prod") {
+		t.Errorf("按环境挑、写仓库与依据：%q %v", out, err)
 	}
-	out, err = execTool(ctx, reg, "c1", allow, "github_repos_for_service", `{"namespace":"shop","service":"cart"}`)
-	if err != nil || !strings.Contains(out, "没有登记") {
-		t.Errorf("没有登记时应说明：%q %v", out, err)
+	out, err = execTool(ctx, reg, "c1", allow, "code_source", `{"namespace":"shop","service":"api"}`)
+	if err != nil || !strings.Contains(out, "owner/public-repo") || strings.Contains(out, "private-repo") || !strings.Contains(out, "private_not_allowed") {
+		t.Errorf("不分环境时两行；读不了的不写仓库名：%q %v", out, err)
 	}
-}
-
-type fakeSnapshotOf struct{ snap *cluster.ClusterSnapshot }
-
-func (f fakeSnapshotOf) GetSnapshot(string) (*cluster.ClusterSnapshot, error) {
-	if f.snap == nil {
-		return nil, errors.New("没有快照")
+	out, err = execTool(ctx, reg, "c1", allow, "code_source", `{"namespace":"shop","service":"cart"}`)
+	if !errors.Is(err, toolkit.ErrNotFound) || !strings.Contains(err.Error(), "没见过") {
+		t.Errorf("没见过的服务：%q %v", out, err)
 	}
-	return f.snap, nil
-}
-
-// 按服务找仓库与代码改动同一个对应规则：登记的是 K8s 名、问的是链路名（或反过来）也对得上；
-// 对不上时如实说按什么没对上、这个命名空间登记了哪些服务；对上了但都不可读时说不可读
-func TestGitHubReposForService_TraceAndK8sNames(t *testing.T) {
-	snap := &cluster.ClusterSnapshot{
-		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Name: "media", Namespace: "app-dev"}}},
-		OTel:        &cluster.OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "app-dev", Service: "media-dev", Workload: "media"}}},
-	}
-	rows := fakeRepoServices{
-		{Repo: "owner/public-repo", Namespace: "app-dev", Service: "media"},
-		{Repo: "owner/private-repo", Namespace: "app-dev", Service: "secret-svc"},
-	}
-	gh := newScopeFake()
-	reg := toolkit.NewRegistry()
-	reg.Register(githubTools(gh, NewGitHubRepoScope(gh, nil), rows, fakeSnapshotOf{snap})...)
-	ctx := context.Background()
-	allow := func(string) bool { return true }
-
-	out, err := execTool(ctx, reg, "c1", allow, "github_repos_for_service", `{"namespace":"app-dev","service":"media-dev"}`)
-	if err != nil || !strings.Contains(out, "owner/public-repo") {
-		t.Errorf("链路名应对上按 K8s 名登记的仓库：%q %v", out, err)
-	}
-	out, err = execTool(ctx, reg, "c1", allow, "github_repos_for_service", `{"namespace":"app-dev","service":"cart"}`)
-	if err != nil || !strings.Contains(out, "没有登记") || !strings.Contains(out, "media") || strings.Contains(out, "private-repo") {
-		t.Errorf("对不上时说没有、列出这个命名空间登记了的服务（不列仓库）：%q %v", out, err)
-	}
-	out, err = execTool(ctx, reg, "c1", allow, "github_repos_for_service", `{"namespace":"app-dev","service":"secret-svc"}`)
-	if err != nil || !strings.Contains(out, "可读范围") || strings.Contains(out, "没有登记") || strings.Contains(out, "private-repo") {
-		t.Errorf("登记了但不可读时说不可读、不说没有登记：%q %v", out, err)
-	}
-
-	// 读不到快照：只按名字，并说明没能按工作负载对
-	reg = toolkit.NewRegistry()
-	reg.Register(githubTools(gh, NewGitHubRepoScope(gh, nil), rows, fakeSnapshotOf{})...)
-	out, err = execTool(ctx, reg, "c1", allow, "github_repos_for_service", `{"namespace":"app-dev","service":"media-dev"}`)
-	if err != nil || strings.Contains(out, `"repos"`) || !strings.Contains(out, "快照") {
-		t.Errorf("没有快照时说明只按了名字：%q %v", out, err)
+	if _, err := execTool(ctx, reg, "c1", func(string) bool { return false }, "code_source", `{"namespace":"shop","service":"api"}`); !errors.Is(err, toolkit.ErrPermissionDenied) {
+		t.Errorf("要 code.read：%v", err)
 	}
 }

@@ -30,10 +30,13 @@ type DB struct {
 	NotifySMTP     NotifySMTPRepository
 	NotifyNotice   NotifyNoticeRepository   // 说明类消息（认领、方案的结果），接口定义见 interfaces_notify_notice.go
 	NotifyDetector NotifyDetectorRepository // 系统自带检测的开关，接口定义见 interfaces_notify_detector.go
-	Profile        ProfileRepository        // 按需剖析的结果，接口定义见 interfaces_profile.go
-	CapacityResult CapacityResultRepository // 容量的计算结果，接口定义见 interfaces_capacity.go
-	ErrorGroups    ErrorGroupRepository     // 错误合并的种类与每一回，接口定义见 interfaces_error_group.go
-	ProbeTarget    ProbeTargetRepository    // 外部探测的配置，接口定义见 interfaces_probe_target.go
+	// MaintenanceWindows 维护时段（接口定义见 interfaces_maintenance_window.go）
+	MaintenanceWindows MaintenanceWindowRepository
+	Profile            ProfileRepository           // 按需剖析的结果，接口定义见 interfaces_profile.go
+	CapacityResult     CapacityResultRepository    // 容量的计算结果，接口定义见 interfaces_capacity.go
+	ConformanceReport  ConformanceReportRepository // 接入体检的结果，接口定义见 interfaces_conformance.go
+	ErrorGroups        ErrorGroupRepository        // 错误合并的种类与每一回，接口定义见 interfaces_error_group.go
+	ProbeTarget        ProbeTargetRepository       // 外部探测的配置，接口定义见 interfaces_probe_target.go
 	// EntryComponents 入口路径上的共用组件（按集群的清单，接口定义见 interfaces_entry_component.go）
 	EntryComponents EntryComponentRepository
 	Cluster         ClusterRepository
@@ -68,8 +71,10 @@ type DB struct {
 
 	GitHubInstall GitHubInstallationRepository
 	RepoConfig    RepoConfigRepository
-	RepoServices  RepoServiceRepository
-	ChangeEvents  ChangeEventRepository // 接口定义见 interfaces_change.go
+	// CodeRegistrations 代码来源的人工登记；CodeLocate 镜像标注的缓存与工作负载的版本历史（接口定义见 interfaces_code_locate.go）
+	CodeRegistrations CodeRegistrationRepository
+	CodeLocate        CodeLocateRepository
+	ChangeEvents      ChangeEventRepository // 接口定义见 interfaces_change.go
 	// NodeBoots 节点上次见到的开机编号与内核版本（接口定义见 interfaces_node_boot.go）
 	NodeBoots NodeBootRepository
 
@@ -257,8 +262,8 @@ type SLORepository interface {
 	GetRouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*SLORouteMapping, error)
 	GetAllRouteMappings(ctx context.Context, clusterID string) ([]*SLORouteMapping, error)
 	GetAllDomains(ctx context.Context, clusterID string) ([]string, error)
-	// DeleteRouteMapping 删一条（集群 + 域名 + 路径，与表的唯一键相同）
-	DeleteRouteMapping(ctx context.Context, clusterID, domain, pathPrefix string) error
+	// DeleteRouteMapping 删一条（集群 + 域名 + 路径 + 后端，与表的唯一键相同）
+	DeleteRouteMapping(ctx context.Context, clusterID, domain, pathPrefix, serviceKey string) error
 }
 
 // ==================== AI Role Budget Repository 接口 ====================
@@ -270,8 +275,10 @@ type AIRoleBudgetRepository interface {
 	Upsert(ctx context.Context, budget *AIRoleBudget) error
 	Delete(ctx context.Context, role string) error
 	IncrementUsage(ctx context.Context, role string, usage AIBudgetUsage) error
-	ResetDailyUsage(ctx context.Context, role string) error
-	ResetMonthlyUsage(ctx context.Context, role string) error
+	// ResetDailyUsage / ResetMonthlyUsage 只在库里记的上次重置早于 periodStart（或从没重置过）时清零并把重置时间记为 now，
+	// 判断与清零是同一条语句；返回这次是否清了（false = 本期已经有人清过，库里的用量是本期的）
+	ResetDailyUsage(ctx context.Context, role string, periodStart, now time.Time) (bool, error)
+	ResetMonthlyUsage(ctx context.Context, role string, periodStart, now time.Time) (bool, error)
 }
 
 // ==================== AI Report Repository 接口 ====================
@@ -280,6 +287,8 @@ type AIRoleBudgetRepository interface {
 type AIReportRepository interface {
 	Create(ctx context.Context, report *AIReport) error
 	ListByIncident(ctx context.Context, incidentID string) ([]*AIReport, error)
+	// GetByID 一份报告；没有时 (nil, nil)
+	GetByID(ctx context.Context, id int64) (*AIReport, error)
 	ListByCluster(ctx context.Context, clusterID, role string, limit int) ([]*AIReport, error)
 	CountByClusterAndRole(ctx context.Context, clusterID, role string, since time.Time) (int, error)
 	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
@@ -287,6 +296,8 @@ type AIReportRepository interface {
 	ClearStepContentBefore(ctx context.Context, before time.Time) (int64, error)
 	UpdateInvestigationSteps(ctx context.Context, id int64, steps string) error
 	UpdateResult(ctx context.Context, id int64, report *AIReport) error
+	// ReplaceTrigger 第 id 行的触发还是 from 时改成 to；返回改了几行（已不是 from 时为 0）
+	ReplaceTrigger(ctx context.Context, id int64, from, to string) (int64, error)
 }
 
 // ==================== AIOps Repository 接口 ====================
@@ -325,6 +336,10 @@ type AIOpsIncidentRepository interface {
 	ListCoGroup(ctx context.Context, groupID string) ([]*AIOpsIncident, error)
 	// ListForCoGroups 启动时放回归组判断要的事件：since 之后开立的，以及没关闭、在组里的
 	ListForCoGroups(ctx context.Context, since time.Time) ([]*AIOpsIncident, error)
+	// SetExpected 改一起计划内的中断的来源编号、名字与截止时刻；已转成正常故障的不动
+	SetExpected(ctx context.Context, id, ref, label string, until time.Time) error
+	// MarkExpectedOverdue 计划内的中断转成正常故障（已转过、不是计划内的不动）
+	MarkExpectedOverdue(ctx context.Context, id string, at time.Time) error
 	// UpdateState 只改状态；严重度是峰值，由 RaiseSeverity 单独维护
 	UpdateState(ctx context.Context, id, state string) error
 	// RaiseSeverity 严重度与峰值风险只升不降：传入更低的值不改动
@@ -338,7 +353,10 @@ type AIOpsIncidentRepository interface {
 	Resolve(ctx context.Context, id string, resolvedAt time.Time, reason string) error
 	UpdateRootCause(ctx context.Context, id, rootCause string) error
 	UpdatePeakRisk(ctx context.Context, id string, peakRisk float64) error
-	IncrementRecurrence(ctx context.Context, id string) error
+	// RecordRecurrence 复发：复发次数加一、状态改成 state、写入一条复发时间线，同一个事务（要么都成、要么都不成）。
+	// 同一起事件在 entry 的时刻已有一条同类时间线时这次复发已经写过：什么都不改，返回 ErrRecurrenceAlreadyRecorded（事件号 + 时刻是幂等键）。
+	// 每一步看影响行数：事件不存在或已关闭（不被迟到的复发重开）时 ErrRecurrenceNotApplied，时间线没写上时 ErrRecurrenceTimelineNotWritten，都整笔回滚
+	RecordRecurrence(ctx context.Context, id, state string, entry *AIOpsIncidentTimeline) error
 	List(ctx context.Context, opts AIOpsIncidentQueryOpts) ([]*AIOpsIncident, error)
 	Count(ctx context.Context, opts AIOpsIncidentQueryOpts) (int, error)
 	AddEntity(ctx context.Context, entity *AIOpsIncidentEntity) error
@@ -357,10 +375,32 @@ type AIOpsIncidentRepository interface {
 	ListActiveLinks(ctx context.Context, clusterID string) ([]*AIOpsIncidentLink, error)
 	// ListEverLinks 某个集群曾经有过的关联（含已解除的）：归并过的事件一直算在源头下（列表、计数、详情）
 	ListEverLinks(ctx context.Context, clusterID string) ([]*AIOpsIncidentLink, error)
+	// UpsertImpact 记一个被连带的对象：没有就插入；有就最近时刻、失败次数、峰值错误率各取大，首次与经哪条路不变。
+	// 这起事件已有 limit 个对象时新的不插入（已有的照常更新），stored 为假
+	UpsertImpact(ctx context.Context, impact *AIOpsIncidentImpact, limit int) (stored bool, err error)
+	// MarkImpactChecked 记下这起事件进行期间这一类证据取到过（已记过的不变）
+	MarkImpactChecked(ctx context.Context, incidentID, source string, at time.Time) error
+	// ListImpacts 一起事件的被连带对象（按首次先后）
+	ListImpacts(ctx context.Context, incidentID string) ([]*AIOpsIncidentImpact, error)
+	// ListImpactChecks 一起事件进行期间取到过的证据类别
+	ListImpactChecks(ctx context.Context, incidentID string) ([]string, error)
+	// ListActiveImpacts 某个集群里还在进行（警告 / 事件中）的事件的被连带对象
+	ListActiveImpacts(ctx context.Context, clusterID string) ([]*AIOpsIncidentImpact, error)
+	// UpsertK8sEvent 记一条事件成员的 K8s 事件（按对象、原因、消息类别去重）：没有就插入；有就首次取早、最近与次数取大。
+	// 这起事件已有 limit 行时新的不插入（已有的照常更新）
+	UpsertK8sEvent(ctx context.Context, event *AIOpsIncidentK8sEvent, limit int) error
+	// ListK8sEvents 一起事件记下的 K8s 事件（按最近一次倒序）
+	ListK8sEvents(ctx context.Context, incidentID string) ([]*AIOpsIncidentK8sEvent, error)
+	// SetRecovery 记下（覆盖）一起事件的服务恢复时刻；DeleteRecovery 删掉（没有时不报错）
+	SetRecovery(ctx context.Context, rec *AIOpsIncidentRecovery) error
+	DeleteRecovery(ctx context.Context, incidentID string) error
+	// GetRecovery 一起事件记下的服务恢复时刻；没记下时 found = false
+	GetRecovery(ctx context.Context, incidentID string) (rec *AIOpsIncidentRecovery, found bool, err error)
 	GetIncidentStats(ctx context.Context, clusterID string, since time.Time) (*AIOpsIncidentStatsRaw, error)
 	TopRootCauses(ctx context.Context, clusterID string, since time.Time, limit int) ([]AIOpsRootCauseCount, error)
 	// ListByEntity 某个集群里与指定实体相关的事件：主体是它，或成员实体里有它（键只在集群内唯一）
-	ListByEntity(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*AIOpsIncident, error)
+	// entityKeys 同一个实体的几种写法（服务实体键带环境时加上去掉环境的旧键），任一个对上就算
+	ListByEntity(ctx context.Context, clusterID string, entityKeys []string, since time.Time) ([]*AIOpsIncident, error)
 }
 
 // ==================== GitHub Integration Repository 接口 ====================
@@ -370,14 +410,6 @@ type GitHubInstallationRepository interface {
 	Upsert(ctx context.Context, inst *GitHubInstallation) error
 	Get(ctx context.Context) (*GitHubInstallation, error)
 	Delete(ctx context.Context) error
-}
-
-// RepoServiceRepository GitHub 仓库与服务的对应
-type RepoServiceRepository interface {
-	// List 全部对应，按仓库、命名空间、服务排序
-	List(ctx context.Context) ([]RepoService, error)
-	// Replace 把一个仓库的对应整组换成 services（空 = 清掉）；先删后插在同一个事务里
-	Replace(ctx context.Context, repo string, services []RepoService) error
 }
 
 // RepoConfigRepository 仓库映射配置接口
@@ -412,8 +444,10 @@ type Dialect interface {
 	ProbeTarget() ProbeTargetDialect
 	EntryComponent() EntryComponentDialect
 	NotifyDetector() NotifyDetectorDialect
+	MaintenanceWindow() MaintenanceWindowDialect
 	Profile() ProfileDialect
 	CapacityResult() CapacityResultDialect
+	ConformanceReport() ConformanceReportDialect
 	ErrorGroup() ErrorGroupDialect
 	Cluster() ClusterDialect
 	Command() CommandDialect
@@ -439,19 +473,12 @@ type Dialect interface {
 	NodeBoot() NodeBootDialect
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect
-	RepoService() RepoServiceDialect
+	CodeRegistration() CodeRegistrationDialect
+	CodeLocate() CodeLocateDialect
 	ChangeEvent() ChangeEventDialect
 	Migrate(db *sql.DB) error
 	// SchemaVersion 已执行到的表结构迁移编号
 	SchemaVersion(db *sql.DB) (int64, error)
-}
-
-// RepoServiceDialect 仓库与服务对应的 SQL 方言
-type RepoServiceDialect interface {
-	SelectAll() (query string, args []any)
-	DeleteByRepo(repo string) (query string, args []any)
-	Insert(s RepoService) (query string, args []any)
-	ScanRow(rows *sql.Rows) (RepoService, error)
 }
 
 // AuditDialect 审计日志 SQL 方言
@@ -596,8 +623,8 @@ type AIRoleBudgetDialect interface {
 	SelectAll() (query string, args []any)
 	Delete(role string) (query string, args []any)
 	IncrementUsage(role string, usage AIBudgetUsage) (query string, args []any)
-	ResetDailyUsage(role string) (query string, args []any)
-	ResetMonthlyUsage(role string) (query string, args []any)
+	ResetDailyUsage(role string, periodStart, now time.Time) (query string, args []any)
+	ResetMonthlyUsage(role string, periodStart, now time.Time) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIRoleBudget, error)
 }
 
@@ -605,12 +632,14 @@ type AIRoleBudgetDialect interface {
 type AIReportDialect interface {
 	Insert(r *AIReport) (query string, args []any)
 	SelectByIncident(incidentID string) (query string, args []any)
+	SelectByID(id int64) (query string, args []any)
 	SelectByCluster(clusterID, role string, limit int) (query string, args []any)
 	CountByClusterAndRole(clusterID, role string, since time.Time) (query string, args []any)
 	DeleteBefore(before time.Time) (query string, args []any)
 	ClearStepContentBefore(before time.Time) (query string, args []any)
 	UpdateInvestigationSteps(id int64, steps string) (query string, args []any)
 	UpdateResult(id int64, r *AIReport) (query string, args []any)
+	ReplaceTrigger(id int64, from, to string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIReport, error)
 }
 
@@ -630,7 +659,7 @@ type SLODialect interface {
 	SelectRouteMappingsByDomain(clusterID, domain string) (query string, args []any)
 	SelectAllRouteMappings(clusterID string) (query string, args []any)
 	SelectAllDomains(clusterID string) (query string, args []any)
-	DeleteRouteMapping(clusterID, domain, pathPrefix string) (query string, args []any)
+	DeleteRouteMapping(clusterID, domain, pathPrefix, serviceKey string) (query string, args []any)
 	ScanRouteMapping(rows *sql.Rows) (*SLORouteMapping, error)
 }
 
@@ -666,6 +695,8 @@ type AIOpsIncidentDialect interface {
 	SetCoGroupRule(incidentID, rule string) (string, []any)
 	SelectCoGroup(groupID string) (string, []any)
 	SelectForCoGroups(since time.Time) (string, []any)
+	SetExpected(id, ref, label string, until time.Time) (string, []any)
+	MarkExpectedOverdue(id string, at time.Time) (string, []any)
 	UpdateState(id, state string) (string, []any)
 	RaiseSeverity(id, severity string, peakRisk float64) (string, []any)
 	MarkEscalated(id string, escalatedAt time.Time) (string, []any)
@@ -673,7 +704,11 @@ type AIOpsIncidentDialect interface {
 	Resolve(id string, resolvedAt time.Time, reason string) (string, []any)
 	UpdateRootCause(id, rootCause string) (string, []any)
 	UpdatePeakRisk(id string, peakRisk float64) (string, []any)
-	IncrementRecurrence(id string) (string, []any)
+	// Recur 还没关闭、这一时刻（秒）还没有 eventType 类时间线的事件复发：次数加一、状态改成 state（一条语句）；
+	// 不存在、已关闭或这次复发已写过时影响 0 行
+	Recur(id, state, eventType string, at time.Time) (string, []any)
+	// CountTimelineAt 这起事件在 at 这一时刻（秒）有几条 eventType 类的时间线
+	CountTimelineAt(incidentID, eventType string, at time.Time) (string, []any)
 	InsertEntity(entity *AIOpsIncidentEntity) (string, []any)
 	SelectEntities(incidentID string) (string, []any)
 	InsertTimeline(entry *AIOpsIncidentTimeline) (string, []any)
@@ -686,6 +721,18 @@ type AIOpsIncidentDialect interface {
 	SelectActiveLinks(clusterID string) (string, []any)
 	SelectEverLinks(clusterID string) (string, []any)
 	ScanLink(rows *sql.Rows) (*AIOpsIncidentLink, error)
+	UpsertImpact(impact *AIOpsIncidentImpact, limit int) (string, []any)
+	MarkImpactChecked(incidentID, source string, at time.Time) (string, []any)
+	SelectImpacts(incidentID string) (string, []any)
+	SelectImpactChecks(incidentID string) (string, []any)
+	SelectActiveImpacts(clusterID string) (string, []any)
+	ScanImpact(rows *sql.Rows) (*AIOpsIncidentImpact, error)
+	UpsertK8sEvent(event *AIOpsIncidentK8sEvent, limit int) (string, []any)
+	SelectK8sEvents(incidentID string) (string, []any)
+	ScanK8sEvent(rows *sql.Rows) (*AIOpsIncidentK8sEvent, error)
+	UpsertRecovery(rec *AIOpsIncidentRecovery) (string, []any)
+	DeleteRecovery(incidentID string) (string, []any)
+	SelectRecovery(incidentID string) (string, []any)
 	// IncidentColumns 事件表的列清单（逗号分隔），顺序与 ScanIncident 一致；prefix 为表别名（如 "i."），可为空
 	IncidentColumns(prefix string) string
 	ScanIncident(rows *sql.Rows) (*AIOpsIncident, error)

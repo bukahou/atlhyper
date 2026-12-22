@@ -2,9 +2,15 @@
 // 数据库层错误定义
 package database
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 var (
+	// ErrEncryptionKeyMismatch 配置的凭据加密密钥与库不匹配（库里的校验值或已有的加密凭据用哪把都解不开）
+	ErrEncryptionKeyMismatch = errors.New("加密密钥与库不匹配")
+
 	// ErrIdentityExists 外部身份（issuer + subject）已关联到某个用户
 	ErrIdentityExists = errors.New("外部身份已存在")
 	// ErrUsernameTaken 用户名已被占用
@@ -37,4 +43,29 @@ var (
 	ErrNotifyEncryptionUnavailable = errors.New("未配置加密密钥，无法保存接收人配置")
 	// ErrEncryptionUnavailable 没有加密器，敏感字段（如模型服务的 API Key）无法落库
 	ErrEncryptionUnavailable = errors.New("未配置加密密钥，无法保存敏感字段")
+
+	// ErrRecurrenceNotApplied 复发没有写：事件不存在或已关闭（迟到的复发不重开已关闭的事件）
+	ErrRecurrenceNotApplied = errors.New("复发没有写：事件不存在或已关闭")
+	// ErrRecurrenceTimelineNotWritten 复发的时间线那一条没有写进去（影响 0 行）
+	ErrRecurrenceTimelineNotWritten = errors.New("复发的时间线没有写进去")
+	// ErrRecurrenceAlreadyRecorded 这次复发已经写过：同一起事件在同一时刻已有一条复发时间线（重投、重放时不再加一次）
+	ErrRecurrenceAlreadyRecorded = errors.New("这次复发已经写过")
 )
+
+// ErrSchemaNewerThanCode 库的表结构版本比这版代码认得的最新迁移新：库被更新的版本升级过，又换回了旧版本。
+// 迁移只往上走，旧代码照常起来会按旧的表结构写新表（写失败或写错），所以启动失败
+var ErrSchemaNewerThanCode = errors.New("库的表结构比这版代码新")
+
+// SchemaNewerThanCodeError 库比代码新时的启动错误，带两边的版本（errors.Is 认 ErrSchemaNewerThanCode）
+type SchemaNewerThanCodeError struct {
+	Database        string // 哪个库（主库 / 复发日志库）
+	DatabaseVersion int64  // 库里已执行到的迁移编号
+	CodeVersion     int64  // 这版代码认得的最新迁移编号
+}
+
+func (e *SchemaNewerThanCodeError) Error() string {
+	return fmt.Sprintf("%s的表结构版本 %d 比这版代码认得的最新版本 %d 新（库被更新的版本升级过）：回退镜像要先换回升级前的库，再启动这一版",
+		e.Database, e.DatabaseVersion, e.CodeVersion)
+}
+
+func (e *SchemaNewerThanCodeError) Unwrap() error { return ErrSchemaNewerThanCode }

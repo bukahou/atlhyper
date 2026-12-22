@@ -25,12 +25,15 @@ func (s *statsQuery) GetAIOpsIncidentStats(context.Context, string, time.Time) (
 // 各字段都填上（枚举取合法值），以能看操作人的人请求：响应与规格逐项一致
 func filledIncident() aiops.Incident {
 	var inc aiops.Incident
-	contract.Fill(&inc, aiops.StateIncident)
+	contract.Fill(&inc, aiops.StateIncident, aiops.SourceAPMServices, aiops.EvidenceReused)
 	inc.Severity, inc.CloseReason, inc.Source, inc.PostmortemStatus = "high", "recovered", "detected", "draft"
 	inc.PeakRiskLevel = "warning"
 	inc.OwnerStatus = aiops.OwnerClaimed
 	if inc.Detector != nil {
 		inc.Detector.Key = "probe_unreachable"
+	}
+	if inc.Expected != nil {
+		inc.Expected.Kind = aiops.ExpectedKindRollout
 	}
 	if inc.Root != nil {
 		inc.Root.Severity = "medium"
@@ -54,10 +57,14 @@ func asOperator(r *http.Request) *http.Request {
 func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	inc := filledIncident()
 	var detail aiops.IncidentDetail
-	contract.Fill(&detail, aiops.StateIncident)
+	contract.Fill(&detail, aiops.StateIncident, aiops.SourceAPMServices, aiops.EvidenceReused)
 	detail.Incident = inc
 	// 规格里是枚举的纯字符串字段：填合法值
 	detail.EvidenceStatus = "recorded"
+	if detail.ActualRecovery != nil {
+		detail.ActualRecovery.Basis = aiops.ActualRecoveryPodsReady
+		detail.ActualRecovery.UnknownReason = aiops.RecoveryUnknownNoReadyState
+	}
 	detail.Verdict.Template, detail.Verdict.MemberNoun, detail.Verdict.Suffix = "some_members", "pod", "unavailable_percent"
 	for i := range detail.Members {
 		detail.Members[i].StatusTone = "ok"
@@ -75,23 +82,42 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 		}
 		if p := detail.TimelineView[i].Plan; p != nil {
 			p.Change = "set_resources"
+			for j := range p.Gaps {
+				p.Gaps[j].Need = "fresh_data"
+			}
+		}
+		if x := detail.TimelineView[i].Expected; x != nil {
+			x.Kind, x.Reason = aiops.ExpectedKindRollout, aiops.OverdueStillDown
 		}
 		if sk := detail.TimelineView[i].Skip; sk != nil {
-			sk.Reason, sk.Scope, sk.GroupKind = aiops.InvestigationSkipDailyCap, aiops.InvestigationScopeSubject, "replicas"
+			sk.Reason, sk.Scope, sk.GroupKind, sk.Trigger = aiops.InvestigationSkipDailyCap, aiops.InvestigationScopeSubject, "replicas", "state_escalated"
 			if sk.Budget != nil {
 				sk.Budget.Period, sk.Budget.Limit = "daily", "calls"
 			}
 		}
+		if c := detail.TimelineView[i].Cap; c != nil {
+			c.Reason, c.RiskSeverity, c.Ceiling = aiops.SeverityCapOldVersionServing, "critical", "high"
+		}
 		if f := detail.TimelineView[i].Failure; f != nil {
-			f.Role, f.Trigger, f.RejectedParts = aiops.InvestigationRoleAnalysis, "manual", []string{"change"}
+			f.Role, f.Trigger, f.RejectedParts, f.ErrorCode = aiops.InvestigationRoleAnalysis, "manual", []string{"change"}, "ai_report_rejected"
 			f.Rejections = []aiops.InvestigationRejectedPoint{{Round: 1, Field: "summary", Section: "summary", Category: "too_long", Detail: "x"}}
 		}
 	}
 	detail.RecurRule = aiops.RecurRuleSame
+	detail.ImpactsStatus, detail.ImpactsUnchecked = aiops.ImpactsStatusOK, []string{aiops.ImpactSourceProbe}
+	for i := range detail.Impacts {
+		detail.Impacts[i].Kind, detail.Impacts[i].Edge, detail.Impacts[i].Source = "service", "calls", aiops.ImpactSourceCallerEdge
+	}
+	if detail.RootNote != nil {
+		detail.RootNote.Code = aiops.RootNoteUnder
+	}
 	var stats aiops.IncidentStats
 	contract.Fill(&stats)
+	var round aiops.ExpectedRound
+	contract.Fill(&round)
+	round.Expected.Kind = aiops.ExpectedKindWindow
 	target := model.ConditionTargetOfError("0123456789abcdef", &model.ErrorGroupBrief{Fingerprint: "0123456789abcdef", Service: "s", Namespace: "n", Type: "T", Operation: "op"})
-	h := NewAIOpsIncidentHandler(&statsQuery{stubIncidentQuery: stubIncidentQuery{incidents: []*aiops.Incident{&inc}, detail: &detail, target: target}, stats: &stats})
+	h := NewAIOpsIncidentHandler(&statsQuery{stubIncidentQuery: stubIncidentQuery{incidents: []*aiops.Incident{&inc}, detail: &detail, target: target, round: &round}, stats: &stats})
 
 	for _, c := range []struct {
 		path, target string

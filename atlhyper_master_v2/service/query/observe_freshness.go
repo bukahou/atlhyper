@@ -8,9 +8,15 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/loggap"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
+
+// LogGapReader 各集群日志平时最长的空档（loggap.Memory 满足）
+type LogGapReader interface {
+	UsualGap(clusterID string, now time.Time) loggap.Baseline
+}
 
 // 各信号的陈旧阈值。
 //
@@ -20,8 +26,10 @@ import (
 const (
 	metricsStaleAfter = 5 * time.Minute
 	eventStaleAfter   = 15 * time.Minute
-	// K8s 快照 Agent 几十秒推一次，两分钟没新的就是断了
-	k8sStaleAfter = 2 * time.Minute
+	// K8s 快照多久没新的算断了：与方案观察同一个阈值
+	k8sStaleAfter = cluster.SnapshotStaleAfter
+	// clockSkewTolerance 数据时刻最多比主控现在晚多少仍算正常（节点时钟有对时，正常相差不到一秒；超过它是来源时钟异常）
+	clockSkewTolerance = time.Minute
 )
 
 // GetSignalFreshness 汇报各信号的数据新鲜度：指标 / 链路 / 日志（Agent 查 ClickHouse 得到）、
@@ -34,6 +42,16 @@ func (q *OTelQuery) GetSignalFreshness(ctx context.Context, clusterID string) (*
 	if err != nil {
 		return nil, err
 	}
+	now := time.Now()
+	var usual loggap.Baseline
+	if q.logGaps != nil {
+		usual = q.logGaps.UsualGap(clusterID, now)
+	}
+	return freshnessOf(snap, now, usual), nil
+}
+
+// freshnessOf 按一份快照判各信号到 now 为止的新鲜度（snap 为 nil = 还没有快照）；usual 是这个集群日志平时最长的空档
+func freshnessOf(snap *cluster.ClusterSnapshot, now time.Time, usual loggap.Baseline) *model.FreshnessResponse {
 	var otel *cluster.OTelSnapshot
 	if snap != nil {
 		otel = snap.OTel
@@ -43,12 +61,12 @@ func (q *OTelQuery) GetSignalFreshness(ctx context.Context, clusterID string) (*
 		f = *otel.Freshness
 	}
 
-	now := time.Now()
 	// 先判 metrics：它决定了另外几个由请求触发的信号「超时」该解释为没流量还是采集异常。
 	// 它自己传 collectorHealthy=false —— metrics 是拉取式的，它超时没有「没人访问」
 	// 这种解释，只能是链路出了问题。K8s 快照是定时推送的，同理。
 	metrics := buildFreshnessItem("metrics", f.MetricsAt, now, metricsStaleAfter, false)
 	collectorHealthy := metrics.Status == model.FreshnessLive
+	traces := buildFreshnessItem("traces", f.TracesAt, now, eventStaleAfter, collectorHealthy)
 	var fetchedAt time.Time
 	if snap != nil {
 		fetchedAt = snap.FetchedAt
@@ -61,7 +79,8 @@ func (q *OTelQuery) GetSignalFreshness(ctx context.Context, clusterID string) (*
 		headline.At = &at
 	}
 	var earliest *string
-	if !f.EarliestAt.IsZero() {
+	// 比主控现在还晚、超过容许的时钟偏差的最早时间是来源时钟异常，不当作保留期的下界
+	if !f.EarliestAt.IsZero() && f.EarliestAt.Sub(now) <= clockSkewTolerance {
 		e := f.EarliestAt.UTC().Format(time.RFC3339)
 		earliest = &e
 	}
@@ -69,14 +88,14 @@ func (q *OTelQuery) GetSignalFreshness(ctx context.Context, clusterID string) (*
 		EarliestAt: earliest,
 		Signals: []model.SignalFreshnessItem{
 			metrics,
-			buildFreshnessItem("traces", f.TracesAt, now, eventStaleAfter, collectorHealthy),
-			buildFreshnessItem("logs", f.LogsAt, now, eventStaleAfter, collectorHealthy),
+			traces,
+			logsFreshness(f.LogsAt, now, collectorHealthy, traces.Status == model.FreshnessLive, usual),
 			buildFreshnessItem("slo", latestSLOTraffic(otel), now, eventStaleAfter, collectorHealthy),
 			k8s,
 		},
 		CollectorHealthy: collectorHealthy,
 		Headline:         headline,
-	}, nil
+	}
 }
 
 // latestSLOTraffic SLO 时序里最近一个有请求的点；没有时为零值（absent）
@@ -95,10 +114,30 @@ func latestSLOTraffic(otel *cluster.OTelSnapshot) time.Time {
 	return at
 }
 
+// logsFreshness 日志的新鲜度：超时而链路还在来（有请求）时，比这个集群日志平时最长的空档（usual）还长才算断流（silent）；
+// 在平时的空档以内是本来就少，与链路也停了一样是 idle。还没学满一个窗口（主控刚启动）时不判断流，也是 idle
+func logsFreshness(at, now time.Time, collectorHealthy, tracesLive bool, usual loggap.Baseline) model.SignalFreshnessItem {
+	item := buildFreshnessItem("logs", at, now, eventStaleAfter, collectorHealthy)
+	if item.Status == model.FreshnessIdle && tracesLive && usual.Learned && now.Sub(at) > usual.MaxGap {
+		item.Status = model.FreshnessSilent
+	}
+	if item.Status == model.FreshnessLive && usual.Learned {
+		// 别的服务还在打日志：按服务看，超过 15 分钟、也超过它自己平时最长的空档没来的，算这个服务的日志可能断了
+		for _, sv := range usual.Services {
+			quiet := now.Sub(sv.LastAt)
+			if sv.Learned && quiet > eventStaleAfter && quiet > sv.MaxGap {
+				item.SilentServices = append(item.SilentServices, model.SilentLogService{
+					Service: sv.Service, LastDataAt: sv.LastAt.UTC().Format(time.RFC3339), UsualGapSeconds: int64(sv.MaxGap / time.Second)})
+			}
+		}
+	}
+	return item
+}
+
 // buildFreshnessItem 判定单个信号。
 //
 // collectorHealthy 决定超时后的措辞：采集链路正常时超时是 idle（没人访问），
-// 链路本身有问题时是 stale（该救火了）。
+// 链路本身有问题时是 stale（该救火了）。数据时刻比 now 还晚超过 clockSkewTolerance 时是 clock_skew（来源时钟异常，不算新鲜）
 func buildFreshnessItem(signal string, at, now time.Time, staleAfter time.Duration, collectorHealthy bool) model.SignalFreshnessItem {
 	if at.IsZero() {
 		return model.SignalFreshnessItem{Signal: signal, Status: model.FreshnessAbsent}
@@ -110,6 +149,10 @@ func buildFreshnessItem(signal string, at, now time.Time, staleAfter time.Durati
 		LastDataAt: at.UTC().Format(time.RFC3339),
 		LagSeconds: int64(lag.Seconds()),
 		Status:     model.FreshnessLive,
+	}
+	if -lag > clockSkewTolerance {
+		item.Status = model.FreshnessClockSkew
+		return item
 	}
 	if lag <= staleAfter {
 		return item

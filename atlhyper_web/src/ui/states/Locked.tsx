@@ -10,11 +10,16 @@ import { Icon } from "@/ui/primitives/icons";
 import { Btn, LockedBtn } from "@/ui/primitives/basic";
 import { useLockText } from "@/ui/hooks/useLockText";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
+import { useSessionReady } from "@/hooks/useSessionReady";
+import { AccessPending, useAccessPendingText } from "./Connection";
 
+/** 权限还没取到时（取到之前一律视为无权限）先显示「正在确认权限」或「连不上」，取到了还没有才显示锁 */
 export function Locked({ need, note }: { need: Permission; note?: ReactNode }) {
   const loginHref = useLoginHref();
   const { t } = useI18n();
   const text = useLockText(need, "see");
+  const ready = useSessionReady();
+  if (!ready) return <AccessPending />;
   return (
     <div className="lock">
       <Icon name="lock" />
@@ -28,5 +33,7 @@ export function Locked({ need, note }: { need: Permission; note?: ReactNode }) {
 /** 没权限的操作按钮 */
 export function LockedAction({ need, children }: { need: Permission; children: ReactNode }) {
   const text = useLockText(need, "do");
-  return <LockedBtn title={text.title}>{children}</LockedBtn>;
+  const ready = useSessionReady();
+  const pending = useAccessPendingText();
+  return <LockedBtn title={ready ? text.title : pending}>{children}</LockedBtn>;
 }

@@ -94,18 +94,18 @@ func TestParseStack_Unknown(t *testing.T) {
 }
 
 func TestFingerprint(t *testing.T) {
-	a := Fingerprint(apm.ErrorGroupKey{Service: "checkout", ErrorType: "TimeoutError", Operation: "POST /checkout"})
+	a := Fingerprint(apm.ErrorGroupKey{Service: "checkout", Namespace: "shop", ErrorType: "TimeoutError", Operation: "POST /checkout"})
 	if len(a) != 16 || !model.ValidErrorFingerprint(a) {
 		t.Fatalf("16 位十六进制：%q", a)
 	}
-	if a != Fingerprint(apm.ErrorGroupKey{Service: "checkout", ErrorType: "TimeoutError", Operation: "POST /checkout"}) {
+	if a != Fingerprint(apm.ErrorGroupKey{Service: "checkout", Namespace: "shop", ErrorType: "TimeoutError", Operation: "POST /checkout"}) {
 		t.Error("同一种错误指纹相同")
 	}
 	// 分隔符撞车：服务名里带竖线也不会和另一种撞成一个
-	if Fingerprint(apm.ErrorGroupKey{Service: "a|b", ErrorType: "c"}) == Fingerprint(apm.ErrorGroupKey{Service: "a", ErrorType: "b|c"}) {
+	if Fingerprint(apm.ErrorGroupKey{Service: "a|b", Namespace: "shop", ErrorType: "c"}) == Fingerprint(apm.ErrorGroupKey{Service: "a", Namespace: "shop", ErrorType: "b|c"}) {
 		t.Error("不同的三项不能撞成同一个指纹")
 	}
-	if Fingerprint(apm.ErrorGroupKey{Service: "s", Operation: "op"}) == Fingerprint(apm.ErrorGroupKey{Service: "s", ErrorType: "E", Operation: "op"}) {
+	if Fingerprint(apm.ErrorGroupKey{Service: "s", Namespace: "shop", Operation: "op"}) == Fingerprint(apm.ErrorGroupKey{Service: "s", Namespace: "shop", ErrorType: "E", Operation: "op"}) {
 		t.Error("类型为空的是另一种")
 	}
 	for _, bad := range []string{"", "ABCDEF0123456789", "0123456789abcde", "../../etc/passwd0"} {

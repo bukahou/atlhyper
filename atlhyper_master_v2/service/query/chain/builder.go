@@ -93,7 +93,7 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 		lane := model.ChainLane{
 			Key:    "lane-" + m.EntityKey,
 			Type:   m.EntityType,
-			Entity: model.ChainEntity{Key: m.EntityKey, Kind: m.EntityType, Namespace: m.Namespace, Name: m.Name, Present: presentIn(snap, m)},
+			Entity: model.ChainEntity{Key: m.EntityKey, Kind: m.EntityType, Namespace: m.Namespace, Name: m.Name, Environment: envOfKey(m.EntityKey), Present: presentIn(snap, m)},
 			Values: make([]*float64, n),
 			Role:   model.ChainRoleContext,
 			Marks:  []model.ChainMark{},
@@ -259,6 +259,12 @@ func podMarks(events []cluster.Event, ns, name string, index func(time.Time) *in
 	return marks
 }
 
+// envOfKey 实体键里带的环境（服务实体；其余为空串），显示用
+func envOfKey(key string) string {
+	_, env := aiops.EntityLabel(key)
+	return env
+}
+
 func utc(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
 // presentIn 成员的对象现在还在不在集群里：Pod、节点、K8s Service 按快照判；没有快照、或不是这几类时为 true
@@ -285,7 +291,13 @@ func presentIn(snap *cluster.ClusterSnapshot, m aiops.IncidentMember) bool {
 // MarkEmpty 各环都排完（含外部、运行时）后链仍为空、而事件有成员：成员都是画不成曲线的种类（Job、定时任务等），
 // 标出原因，页面改指下面的关键证据（失败原因、各容器怎么结束的都在那里）
 func MarkEmpty(c *model.IncidentChain, detail *aiops.IncidentDetail) {
-	if len(c.Lanes) == 0 && len(detail.Members) > 0 {
+	own := 0
+	for _, l := range c.Lanes {
+		if l.Linked == nil { // 拓扑归并带出来的行不算本事件的行
+			own++
+		}
+	}
+	if own == 0 && len(detail.Members) > 0 {
 		c.EmptyReason = model.ChainEmptyNoDrawableMembers
 	}
 }

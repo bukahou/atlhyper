@@ -3,8 +3,10 @@ package query
 
 import (
 	"math"
+	"strings"
 	"time"
 
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -134,16 +136,67 @@ func sinceSeconds(since time.Duration) int64 {
 // ClickHouse 由 dev / prod 共用，不能让一条指令扫几年的数据
 const maxQueryWindow = 30 * 24 * time.Hour
 
+// resourceAttrExpr 一个资源属性的取值：先新后旧，第一个非空的（apm.ResourceAttr.From 的 SQL 写法）。
+// alias 是 JOIN 里的表别名，单表查询传空串
+func resourceAttrExpr(alias string, a apm.ResourceAttr) string {
+	col := "ResourceAttributes"
+	if alias != "" {
+		col = alias + "." + col
+	}
+	names := a.Names()
+	at := func(n string) string { return col + "[" + sqlString(n) + "]" }
+	expr := at(names[len(names)-1])
+	for i := len(names) - 2; i >= 0; i-- {
+		expr = "if(" + at(names[i]) + " != '', " + at(names[i]) + ", " + expr + ")"
+	}
+	return expr
+}
+
 // serviceNamespaceExpr 服务所在命名空间的取值表达式：优先 service.namespace，其次 k8s.namespace.name，
-// 都没有时记为 default。主控按「命名空间 + 服务名」拼服务实体键，所以凡是按服务分组、结果要对上
-// 服务实体的查询（APM 服务、拓扑、按服务的错误日志数）都用本函数，⛔ 不各自内联。
+// 都没有时为空串（不在 K8s 里的程序；主控的实体键用自己的占位，不与 K8s 的 default 命名空间混）。
+// 主控按「命名空间 + 服务名」拼服务实体键，所以凡是按服务分组、结果要对上服务实体的查询（APM 服务、拓扑、按服务的错误日志数）
+// 都用本函数，⛔ 不各自内联。
 // alias 是 JOIN 里的表别名，单表查询传空串
 func serviceNamespaceExpr(alias string) string {
-	attrs := "ResourceAttributes"
-	if alias != "" {
-		attrs = alias + "." + attrs
+	byService := resourceAttrExpr(alias, apm.ResAttrServiceNamespace)
+	byPod := resourceAttrExpr(alias, apm.ResAttrK8sNamespace)
+	return "if(" + byService + " != '', " + byService + ", " + byPod + ")"
+}
+
+// envExpr 服务的环境（deployment.environment.name，旧名 deployment.environment）；没报时为空串（未标环境）
+func envExpr(alias string) string { return resourceAttrExpr(alias, apm.ResAttrEnvironment) }
+
+// k8sNamespaceExpr 数据实际来自哪个 K8s 命名空间（K8s 落点；与服务的命名空间是两回事）；没有为空串
+func k8sNamespaceExpr(alias string) string { return resourceAttrExpr(alias, apm.ResAttrK8sNamespace) }
+
+// instanceExpr 实例：Pod 名，没有时 service.instance.id（不在 K8s 里跑的程序）；都没有为空串
+func instanceExpr() string {
+	pod, inst := resourceAttrExpr("", apm.ResAttrK8sPod), resourceAttrExpr("", apm.ResAttrServiceInstance)
+	return "if(" + pod + " != '', " + pod + ", " + inst + ")"
+}
+
+// workloadRefExpr 资源属性标的工作负载「种类/名字」（按 apm.K8sWorkloadAttrs 的顺序认第一个非空的）；
+// 两项拼成一个值取，保证出自同一行（apm.SplitWorkloadRef 拆）。都没标时为空串
+func workloadRefExpr() string {
+	parts := make([]string, 0, 2*len(apm.K8sWorkloadAttrs)+1)
+	for _, w := range apm.K8sWorkloadAttrs {
+		v := resourceAttrExpr("", w.Attr)
+		parts = append(parts, v+" != ''", "concat("+sqlString(w.Kind+apm.WorkloadRefSep)+", "+v+")")
 	}
-	byService := attrs + "['service.namespace']"
-	byPod := attrs + "['k8s.namespace.name']"
-	return "if(" + byService + " != '', " + byService + ", if(" + byPod + " != '', " + byPod + ", 'default'))"
+	return "multiIf(" + strings.Join(append(parts, "''"), ", ") + ")"
+}
+
+// serviceEnvCond 按服务（服务名、可选的命名空间与环境）筛的条件。namespace 为空 = 不分命名空间；
+// env 为 nil = 不分环境（全部），指向空串 = 只要没报环境的
+func serviceEnvCond(service, namespace string, env *string) ([]string, []any) {
+	conds, args := []string{"ServiceName = ?"}, []any{service}
+	if namespace != "" {
+		conds = append(conds, serviceNamespaceExpr("")+" = ?")
+		args = append(args, namespace)
+	}
+	if env != nil {
+		conds = append(conds, envExpr("")+" = ?")
+		args = append(args, *env)
+	}
+	return conds, args
 }

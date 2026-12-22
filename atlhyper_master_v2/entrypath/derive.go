@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -65,7 +66,7 @@ func gatewaysOf(snap *cluster.ClusterSnapshot, keep func(cluster.HTTPRoute) bool
 				g.ClassName = obj.ClassName
 			}
 		}
-		if kind, name, why := snap.GatewayWorkload(g.Namespace, g.Name); name != "" {
+		if kind, name, why := serviceresolve.Of(snap).GatewayWorkload(g.Namespace, g.Name); name != "" {
 			g.Workload = &model.WorkloadRef{Namespace: g.Namespace, Kind: kind, Name: name}
 		} else {
 			g.WorkloadUnknown = why

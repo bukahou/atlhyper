@@ -66,11 +66,33 @@ func TestExtractJobFailures_PodReason(t *testing.T) {
 	if got == nil {
 		t.Fatal("应出「Job 失败」信号")
 	}
-	if !strings.Contains(got.Detail, "BackoffLimitExceeded") || !strings.Contains(got.Detail, "runner") || !strings.Contains(got.Detail, "OOMKilled") {
-		t.Errorf("原文应写出失败原因与容器结束的原因：%q", got.Detail)
+	if !strings.Contains(got.Detail, "重试次数用完") || !strings.Contains(got.Detail, "runner") || !strings.Contains(got.Detail, "内存超限被终止") ||
+		strings.Contains(got.Detail, "BackoffLimitExceeded") || strings.Contains(got.Detail, "OOMKilled") {
+		t.Errorf("原文应写出失败原因与容器结束的原因（写成话，不露原码）：%q", got.Detail)
 	}
 	// 失败结束的 Pod 本身不另出容器异常（Pod 留在历史里多久就会被判多久；失败由 Job 这一条报）
 	if c := findResult(ExtractDeterministicAnomalies(snap), "sim/pod/load-1-abcde", "container_anomaly"); c != nil {
 		t.Errorf("失败结束的 Job Pod 不该另出容器异常：%+v", c)
+	}
+}
+
+// Job 失败给模型的原文：失败原因与容器结束原因都是 K8s 原名；给人的原文照旧是话（阳性对照）
+func TestExtractJobFailures_ModelDetailKeepsK8sNames(t *testing.T) {
+	now := time.Date(2026, 12, 6, 0, 30, 0, 0, time.UTC)
+	job := failedJob("load-1", now.Add(-time.Minute), "BackoffLimitExceeded")
+	job.Namespace = "ns-a"
+	pod := makePodWithOwner("ns-a", "load-1-abcde", "Failed", 0, "Job", "load-1",
+		makeContainer("runner", "terminated", "OOMKilled", false, 0, ""))
+	snap := &cluster.ClusterSnapshot{FetchedAt: now, Jobs: []cluster.Job{job}, Pods: []cluster.Pod{pod}}
+	got := findResult(ExtractDeterministicAnomalies(snap), "ns-a/job/load-1", "job_failed")
+	if got == nil {
+		t.Fatal("应出「Job 失败」信号")
+	}
+	if !strings.HasPrefix(got.ModelDetail, "load-1 BackoffLimitExceeded") || !strings.Contains(got.ModelDetail, "容器 runner: OOMKilled") ||
+		strings.Contains(got.ModelDetail, "重试次数用完") || strings.Contains(got.ModelDetail, "内存超限被终止") {
+		t.Errorf("给模型的原文应是 K8s 原名：%q", got.ModelDetail)
+	}
+	if strings.Replace(strings.Replace(got.ModelDetail, "BackoffLimitExceeded", "重试次数用完", 1), "OOMKilled", "内存超限被终止", 1) != got.Detail {
+		t.Errorf("两句只差原因的写法：%q / %q", got.ModelDetail, got.Detail)
 	}
 }

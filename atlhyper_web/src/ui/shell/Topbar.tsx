@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { useConnectionStore } from "@/store/connectionStore";
 import { signalFreshnessQuery } from "@/queries/observe-freshness";
 import { ago, shortDateTime } from "@/ui/format/time";
 import { fill } from "@/ui/format/template";
@@ -14,6 +15,7 @@ import { PopoverButton } from "@/ui/overlays/Popover";
 import { useCurrentCrumbs } from "./crumbs";
 import { BellPop, FreshPop, RangePop } from "./pops";
 import { useRangeLockReason } from "./range-lock";
+import { headlineView } from "./freshness-view";
 
 export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: () => void }) {
   const { t } = useI18n();
@@ -22,16 +24,16 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
   const { clusterId } = useCurrentCluster();
   const now = useNow(5_000);
   const fresh = useQuery(signalFreshnessQuery(clusterId));
-  // 顶栏这一项由后端给（以 K8s 快照为准）
-  const head = fresh.data?.headline;
-  const stale = head?.status === "stale";
+  const down = useConnectionStore((st) => st.down);
+  // 顶栏这一项由后端给（以 K8s 快照为准），按状态码选说法；取不到时是更新状态未知
+  const head = headlineView(fresh.isError || down, fresh.data);
   const [range, setRange] = useUiRange();
   // 这一页用不上顶栏的时间范围时禁用（原因由页面给，悬停可见）；选的范围不动，离开这一页即恢复
   const lock = useRangeLockReason();
 
   return (
     <>
-      <button className="icbtn menu-btn" type="button" aria-label={s.menu} onClick={onMenu}>
+      <button className="icbtn menu-btn" type="button" aria-label={s.menu} title={s.menu} onClick={onMenu}>
         <Icon name="menu" />
       </button>
       <div className="crumb">
@@ -39,13 +41,15 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
         {crumbs.map((c, i) => (
           <span key={i} style={{ display: "contents" }}>
             <span className="crumb-sep">/</span>
-            {i === crumbs.length - 1 || !c.href ? <b>{c.label}</b> : <UiLink href={c.href}>{c.label}</UiLink>}
+            {i === crumbs.length - 1 || !c.href ? <b title={c.label}>{c.label}</b> : <UiLink href={c.href}>{c.label}</UiLink>}
           </span>
         ))}
       </div>
       <PopoverButton className="live" content={(close, anchor) => <FreshPop anchor={anchor} onClose={close} />}>
-        <i className="pulse" style={stale ? { color: "var(--warn)" } : undefined} />
-        {!head?.at ? s.liveUnknown : fill(stale ? s.staleAgo : s.live, { ago: ago(head.at, now, t.ui.time.ago) })}
+        <i className="pulse" style={head.warn ? { color: "var(--warn)" } : undefined} />
+        {head.kind === "live" || head.kind === "stale"
+          ? fill(head.kind === "stale" ? s.staleAgo : s.live, { ago: ago(head.at, now, t.ui.time.ago) })
+          : { unknown: s.liveUnknown, never: s.liveNever, clock_ahead: s.clockAhead }[head.kind]}
       </PopoverButton>
       <div className={`seg${lock ? " off" : ""}`} role="group" aria-label={s.range} aria-disabled={lock ? true : undefined} title={lock ?? undefined}>
         {UI_RANGE_PRESETS.map((p) => (
@@ -68,7 +72,7 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
         <span>{s.searchOrAsk}</span>
         <kbd>⌘K</kbd>
       </button>
-      <PopoverButton className="icbtn" ariaLabel={s.notifications} content={(close, anchor) => <BellPop anchor={anchor} onClose={close} />}>
+      <PopoverButton className="icbtn" ariaLabel={s.notifications} title={s.notifications} content={(close, anchor) => <BellPop anchor={anchor} onClose={close} />}>
         <Icon name="bell" />
       </PopoverButton>
     </>

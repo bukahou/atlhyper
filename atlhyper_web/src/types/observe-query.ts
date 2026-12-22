@@ -6,6 +6,10 @@ import type { CorrelationMode } from "@/types/model/apm";
 /** 链路列表的筛选条件 */
 export interface TraceFilter {
   service?: string;
+  /** 与 service 一起用：只要这个命名空间里的（两个命名空间里同名的服务分开） */
+  namespace?: string;
+  /** 与 service 一起用：只要这个环境的；空串 = 未标环境，不给 = 全部环境 */
+  env?: string;
   operation?: string;
   minDurationMs?: number;
   limit?: number;
@@ -20,6 +24,9 @@ export interface TraceFilter {
 /** 相关性分析的对象：哪个服务（可选到某个操作）、分析失败还是延迟 */
 export interface CorrelationSubject {
   serviceName: string;
+  /** 只看这个命名空间 / 环境的（env 空串 = 未标环境）；不给 = 不分 */
+  namespace?: string;
+  env?: string;
   correlationMode: CorrelationMode;
   operation?: string;
 }
@@ -30,6 +37,8 @@ export interface LogHistogramParams extends TimeRangeParams {
   services?: string[];
   /** 服务所在的命名空间（只接受一个） */
   namespace?: string;
+  /** 只要这个环境的（空串 = 未标环境）；不给 = 全部环境 */
+  env?: string;
   severities?: string[];
   scopes?: string[];
 }

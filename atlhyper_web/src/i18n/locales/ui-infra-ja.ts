@@ -18,6 +18,14 @@ export const infraJa: typeof infraZh = {
     config: "設定",
     events: "K8s イベント",
   },
+  tabGaps: {
+    mark: "件数が不完全",
+    title: "件数が不完全です：{kinds}",
+    missing: "{kind} は今回収集できず、0 件として数えています",
+    reused: "{kind} は {time} に収集した件数です",
+    reusedUnknown: "{kind} は以前に収集した件数です",
+    separator: "、",
+  },
   stats: {
     cpu: "CPU",
     cpuNote: "全 {cores} コア、要求済み {pct}%",
@@ -91,6 +99,7 @@ export const infraJa: typeof infraZh = {
       tempPeak: "区間ごとの最高",
       tempAvgPeak: "線は区間ごとの平均、細い線は区間内の最高（短時間の上昇はこちら）",
       empty: "この期間の測定値はありません。",
+      learning: "普段の様子を学習中（{n} / {of} 点）",
     },
     pods: {
       title: "このノード上の Pod",

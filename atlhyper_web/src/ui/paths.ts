@@ -13,29 +13,40 @@ const withQuery = (path: string, q: Record<string, string | undefined>) => {
 /** 跳过去时带的一段时间（UTC 的 RFC 3339）：目标页按它显示、不跟顶栏 */
 export type PathRange = { from?: string; to?: string };
 
-export type SettingsSection = "notify" | "ai" | "members" | "clusters" | "github" | "audit" | "about";
-export const SETTINGS_SECTIONS: SettingsSection[] = ["notify", "ai", "members", "clusters", "github", "audit", "about"];
+export type SettingsSection = "notify" | "ai" | "members" | "clusters" | "code" | "audit" | "about";
+export const SETTINGS_SECTIONS: SettingsSection[] = ["notify", "ai", "members", "clusters", "code", "audit", "about"];
+
+export type CodeSettingsTab = "services" | "github";
+export const CODE_SETTINGS_TABS: CodeSettingsTab[] = ["services", "github"];
 
 export type ServiceTab = "overview" | "operations" | "runtime" | "profiles" | "events" | "config";
 export const SERVICE_TABS: ServiceTab[] = ["overview", "operations", "runtime", "profiles", "events", "config"];
 
-export type NotifyTab = "recv" | "rule" | "cond" | "silence" | "sent" | "policy";
-export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "cond", "silence", "sent", "policy"];
+export type NotifyTab = "recv" | "rule" | "cond" | "silence" | "maintenance" | "sent" | "policy";
+export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "cond", "silence", "maintenance", "sent", "policy"];
 
 export const paths = {
   root: () => ui(),
   home: () => ui(),
-  incidents: () => ui("/incidents"),
+  /** planned：列表上方「计划内 N 起」是展开的 */
+  incidents: (q: { planned?: boolean } = {}) => withQuery("/incidents", { planned: q.planned ? "1" : undefined }),
   /** 事件详情；lane = 进去时在故障链里选中的那一环（实体键） */
   incident: (id: string, lane?: string) => ui(`/incidents/${encodeURIComponent(id)}${lane ? `?lane=${encodeURIComponent(lane)}` : ""}`),
   services: () => ui("/services"),
   serviceMap: () => ui("/services/map"),
-  /** 服务详情；tab 不给时是概览 */
-  service: (namespace: string, name: string, tab?: ServiceTab) =>
-    ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}${tab && tab !== "overview" ? `?tab=${tab}` : ""}`),
+  /** 服务清单页的「接入体检」视图（全部服务的一览） */
+  serviceConformance: () => ui("/services/conformance"),
+  /** 服务详情；tab 不给时是概览；env 给了时看这个环境（空串 = 未标环境），不给时后端按这个服务有几个环境定 */
+  service: (namespace: string, name: string, tab?: ServiceTab, env?: string) => {
+    const q = new URLSearchParams();
+    if (tab && tab !== "overview") q.set("tab", tab);
+    if (env !== undefined) q.set("env", env);
+    const qs = q.toString();
+    return ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}${qs ? `?${qs}` : ""}`);
+  },
   /** 服务详情的剖析页签，直接打开某一次剖析 */
-  serviceProfile: (namespace: string, name: string, profileId: string) =>
-    ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}?tab=profiles&profile=${encodeURIComponent(profileId)}`),
+  serviceProfile: (namespace: string, name: string, profileId: string, env?: string) =>
+    ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}?tab=profiles&profile=${encodeURIComponent(profileId)}${env !== undefined ? `&env=${encodeURIComponent(env)}` : ""}`),
   /** service：只看这个服务 */
   /** 全集群的变更时间线；entity / namespace 只看一个对象 / 命名空间，from / to 固定时间窗（不跟顶栏） */
   changes: (q: { entity?: string; namespace?: string; from?: string; to?: string } = {}) => {
@@ -44,9 +55,10 @@ export const paths = {
     return ui(`/changes${tail ? `?${tail}` : ""}`);
   },
   /** service：只看这个服务；from / to：只看这一段（不跟顶栏）；class：只看服务端的 / 调用方的 */
-  errors: (service?: string, q: PathRange & { class?: "server" | "client" } = {}) => withQuery("/errors", { service, from: q.from, to: q.to, class: q.class }),
-  /** 一种错误（fingerprint：服务 + 错误类型 + 出错的操作 的指纹） */
-  error: (fingerprint: string) => ui(`/errors/${encodeURIComponent(fingerprint)}`),
+  errors: (service?: string, q: PathRange & { class?: "server" | "client"; namespace?: string } = {}) =>
+    withQuery("/errors", { service, namespace: service ? q.namespace : undefined, from: q.from, to: q.to, class: q.class }),
+  /** 一种错误（fingerprint：服务 + 错误类型 + 出错的操作 的指纹）；from / to：只看这一段（不跟顶栏） */
+  error: (fingerprint: string, q: PathRange = {}) => withQuery(`/errors/${encodeURIComponent(fingerprint)}`, { from: q.from, to: q.to }),
   aiApps: () => ui("/ai-apps"),
   /** 一次大模型调用的每一步（service：调模型的服务，查询要它） */
   aiCall: (traceId: string, spanId: string, service: string) =>
@@ -59,8 +71,8 @@ export const paths = {
     ui(`/infra/resources/${encodeURIComponent(kind)}${open ? `?open=${encodeURIComponent(open.namespace ? `${open.namespace}/${open.name}` : open.name)}` : ""}`),
   /** 基础设施 · 容量 */
   capacity: () => ui("/infra/capacity"),
-  /** service：打开时先按这个服务筛 */
-  logs: (service?: string) => ui(`/logs${service ? `?service=${encodeURIComponent(service)}` : ""}`),
+  /** service：打开时先按这个服务筛；from / to：只看这一段（不跟顶栏） */
+  logs: (service?: string, q: PathRange = {}) => withQuery("/logs", { service, from: q.from, to: q.to }),
   /** from / to：只看这一段（不跟顶栏） */
   traces: (service?: string, q: PathRange = {}) => withQuery("/traces", { service, from: q.from, to: q.to }),
   trace: (traceId: string) => ui(`/traces/${encodeURIComponent(traceId)}`),
@@ -72,6 +84,11 @@ export const paths = {
   settingsRoot: () => ui("/settings"),
   settings: (section: SettingsSection = "notify") => ui(`/settings/${section}`),
   notify: (tab: NotifyTab = "recv") => ui(`/settings/notify?tab=${tab}`),
+  /** 设置 · 通知的维护时段，标出其中一条 */
+  maintenanceWindow: (id: number) => ui(`/settings/notify?tab=maintenance&window=${encodeURIComponent(String(id))}`),
+  /** 设置 · 代码来源；tab 不给时是「服务」；service 给了时打开登记对话框并预选这个服务（命名空间、服务名、环境） */
+  codeSettings: (tab?: CodeSettingsTab, service?: { namespace: string; name: string; env: string }) =>
+    withQuery("/settings/code", { tab: tab && tab !== "services" ? tab : undefined, ns: service?.namespace, svc: service?.name, env: service ? service.env || undefined : undefined }),
   /** 登录页；next = 登录后回到哪（只认新界面里的地址） */
   login: (next?: string) => (next ? `${ui("/login")}?next=${encodeURIComponent(next)}` : ui("/login")),
   kit: () => ui("/kit"),

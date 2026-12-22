@@ -6,7 +6,18 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/codeframe"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 )
+
+// codeLocationOf 没有调用栈时给的源码位置：样例里第一个带源码位置的（同一段日志记录上的）；都没有为 nil
+func codeLocationOf(samples []apm.ErrorSample) *model.ErrorCodeLocation {
+	for _, sm := range samples {
+		if sm.CodeFile != "" {
+			return &model.ErrorCodeLocation{File: sm.CodeFile, Line: sm.CodeLine}
+		}
+	}
+	return nil
+}
 
 // maxStackFrames 堆栈最多给几帧
 const maxStackFrames = 60
@@ -39,13 +50,16 @@ func parseStack(text string) *model.ErrorStack {
 	if len(out.Frames) > maxStackFrames {
 		out.Frames, out.Truncated = out.Frames[:maxStackFrames], true
 	}
+	classes := make([]codeframe.Class, len(out.Frames))
 	for i := range out.Frames {
 		f := &out.Frames[i]
-		f.Class = string(codeframe.ClassOf(f.Function, f.File))
-		if f.Class == string(codeframe.Lib) {
+		classes[i] = codeframe.ClassOf(f.Function, f.File)
+		f.Class = string(classes[i])
+		if classes[i] == codeframe.Lib {
 			out.LibFrames++
 		}
 	}
+	out.CallPath = codeframe.SplitCallPath(classes, -1)
 	return out
 }
 

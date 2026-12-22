@@ -50,7 +50,7 @@ type QueryK8s interface {
 	// GetHTTPRoutes 快照里的 HTTPRoute（namespace 为空 = 全部）
 	GetHTTPRoutes(ctx context.Context, clusterID string, namespace string) ([]cluster.HTTPRoute, error)
 	// GetGateways 快照里的 Gateway（namespace 为空 = 全部）；notCollected = Agent 没有读权限、这一类没采到
-	GetGateways(ctx context.Context, clusterID string, namespace string) (gateways []cluster.Gateway, notCollected bool, err error)
+	GetGateways(ctx context.Context, clusterID string, namespace string) ([]cluster.Gateway, error)
 	GetResourceQuotas(ctx context.Context, clusterID string, namespace string) ([]cluster.ResourceQuota, error)
 	GetLimitRanges(ctx context.Context, clusterID string, namespace string) ([]cluster.LimitRange, error)
 	GetServiceAccounts(ctx context.Context, clusterID string, namespace string) ([]cluster.ServiceAccount, error)
@@ -87,11 +87,11 @@ type QueryAIOps interface {
 	GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error)
 	// AuditTargetNames 审计「对象」一栏只记了编号的告警条件、事件与方案 → 条件名（withConditionNames 为假时不给）、事件主体与方案标题；查不到的不在结果里
 	AuditTargetNames(ctx context.Context, targets []database.AuditTarget, withConditionNames bool) map[database.AuditTarget]model.AuditTargetName
-	// IncidentSubjectName 一起事件的主体名（错误详情的结论用）；查不到为空串
-	IncidentSubjectName(ctx context.Context, incidentID string) string
 	GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
 	// GetAIOpsIncidentCounts 事件列表各筛选的个数（全部 / 进行中 / 已恢复 / 没人认领 / 等复盘）
 	GetAIOpsIncidentCounts(ctx context.Context, clusterID string, grouped bool) (*aiops.IncidentCounts, error)
+	// GetAIOpsLatestExpectedRound 最近一次计划内的中断合起来说（同一次维护时段、同一次发布带出的几起）；没有计划内的为 nil
+	GetAIOpsLatestExpectedRound(ctx context.Context, clusterID string, grouped bool) (*aiops.ExpectedRound, error)
 	GetAIOpsIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
 	// GetIncidentConditionTarget 条件开的事件：条件盯的对象（内容完整，给谁看由调用方按 traces.read 裁）；不是条件开的为 nil
 	GetIncidentConditionTarget(ctx context.Context, inc *aiops.Incident) *model.ConditionTargetView
@@ -106,6 +106,8 @@ type QueryAIOps interface {
 	GetAIOpsIncidentStats(ctx context.Context, clusterID string, since time.Time) (*aiops.IncidentStats, error)
 	// GetIncidentsOverview 新界面事件页的汇总（四个数、最近 7 天每天几起、反复出现的主体）；loc 只用来切天。AIOps 没开时 (nil, nil)
 	GetIncidentsOverview(ctx context.Context, clusterID string, loc *time.Location, now time.Time) (*model.IncidentsOverview, error)
+	// GetIncidentsOverviewExcluding 同上（同一个算法），主体在 exclude 命名空间里的事件先去掉再数（给 AI 的）
+	GetIncidentsOverviewExcluding(ctx context.Context, clusterID string, loc *time.Location, now time.Time, exclude []string) (*model.IncidentsOverview, error)
 	SummarizeIncident(ctx context.Context, incidentID string) (*enricher.SummarizeResponse, error)
 }
 
@@ -144,8 +146,6 @@ type QueryGitHub interface {
 	GetGitHubInstallation(ctx context.Context) (*database.GitHubInstallation, error)
 	// ListRepoConfigs 已配置的仓库列表
 	ListRepoConfigs(ctx context.Context) ([]*database.RepoConfig, error)
-	// ListRepoServices 仓库与服务的全部对应
-	ListRepoServices(ctx context.Context) ([]database.RepoService, error)
 }
 
 // QueryUser 用户读取能力。
@@ -231,6 +231,10 @@ type QueryNotify interface {
 	GetNotifySilence(ctx context.Context, id int64) (*model.NotifySilence, error)
 	// MatchNotifyRule 试匹配：这样一条告警会命中哪条规则、发给谁
 	MatchNotifyRule(ctx context.Context, req *model.NotifyRuleMatchRequest) (*model.NotifyRuleMatchResult, error)
+	// ListMaintenanceWindows 维护时段，带现在的状态与这一次或下一次的起止；正在进行的在前，其次还没到的、停用的、已经结束的
+	ListMaintenanceWindows(ctx context.Context) ([]model.MaintenanceWindow, error)
+	// GetMaintenanceWindow 不存在时返回 (nil, nil)
+	GetMaintenanceWindow(ctx context.Context, id int64) (*model.MaintenanceWindow, error)
 }
 
 // OpsNotify 通知设置的写入能力。
@@ -252,6 +256,11 @@ type OpsNotify interface {
 	CreateNotifySilence(ctx context.Context, req *model.CreateNotifySilenceRequest, createdBy string) (int64, error)
 	// ExpireNotifySilence 提前结束（还没开始的也可以）
 	ExpireNotifySilence(ctx context.Context, id int64) error
+	// CreateMaintenanceWindow 维护时段：输入不合规 → model.ErrInvalidMaintenanceWindow；到上限 → database.ErrMaintenanceWindowLimitReached
+	CreateMaintenanceWindow(ctx context.Context, req *model.MaintenanceWindowRequest, createdBy string) (int64, error)
+	// UpdateMaintenanceWindow 整体替换；与删除一样只影响之后新出的问题。不存在 → database.ErrMaintenanceWindowNotFound
+	UpdateMaintenanceWindow(ctx context.Context, id int64, req *model.MaintenanceWindowRequest) error
+	DeleteMaintenanceWindow(ctx context.Context, id int64) error
 }
 
 // OpsAdmin 管理写入操作（设置、AI Provider）
@@ -269,8 +278,6 @@ type OpsGitHub interface {
 	UpsertGitHubInstallation(ctx context.Context, inst *database.GitHubInstallation) error
 	// DeleteGitHubInstallation 解除 GitHub App 安装
 	DeleteGitHubInstallation(ctx context.Context) error
-	// ReplaceRepoServices 把一个仓库对应的服务整组换掉
-	ReplaceRepoServices(ctx context.Context, repo string, services []database.RepoService) error
 }
 
 // OpsUser 用户写入能力。
@@ -296,15 +303,27 @@ type QueryAbout interface {
 // QueryServices 新界面的服务列表
 type QueryServices interface {
 	// ListServiceRows 服务列表（按影响排序，带曲线、Pod 与状态）；还没有快照时返回 (nil, nil)，没有链路数据时是空列表
-	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceListView, error)
-	// GetServiceDetail 一个服务的详情；还没有链路数据或链路里没有这个服务时返回 (nil, nil)
-	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error)
+	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error)
+	// TracedServiceNamed 按名字（链路里的服务名或 K8s Service 名）查服务时查的是链路里的哪一个；没给环境而落点认得出时补上环境，对不上时原样
+	TracedServiceNamed(ctx context.Context, clusterID, namespace, name string, env *string) (tracedNamespace, tracedName string, tracedEnv *string, err error)
+	// GetServiceDetail 一个服务的详情，名字给链路里的服务名或 K8s Service 名都行；还没有链路数据或链路里没有这个服务时返回 (nil, nil)
+	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow, env *string) (*model.ServiceDetailView, error)
 	// GetServiceMap 依赖图（入口 / 网关与前端 / 业务 / 数据 四层）；还没有快照时返回 (nil, nil)，没有拓扑数据时是空图
 	GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error)
 	// ServicePageRef 服务页认的名字（namespace/name）：K8s Service 与链路里的服务按对应规则是同一个时给链路名，否则原样
 	ServicePageRef(ctx context.Context, clusterID, ref string) string
 	// ServiceUsualRanges 一个服务每项有基线的指标平时的范围（与服务详情的 ranges 同一份）；没有快照或没有基线时为空数组
-	ServiceUsualRanges(ctx context.Context, clusterID, namespace, name string) ([]model.ServiceMetricRange, error)
+	// env 为 nil = 不知道哪个环境（这一轮只有一个环境时就是它）
+	ServiceUsualRanges(ctx context.Context, clusterID, namespace, name string, env *string) ([]model.ServiceMetricRange, error)
+}
+
+// QueryConformance 接入体检（Agent 自查的结果随快照来，判定在 conformance 包）
+type QueryConformance interface {
+	// GetServiceConformance 一个服务的体检；canSeeNames = 调用者能看链路属性（traces.read），没有时「收到了但不认识的名字」裁掉。
+	// 还没有快照时返回 (nil, nil)
+	GetServiceConformance(ctx context.Context, clusterID, namespace, name string, env *string, canSeeNames bool) (*model.ConformanceView, error)
+	// ListConformance 全部服务的一览（缺项多的在前）；还没有快照时返回 (nil, nil)
+	ListConformance(ctx context.Context, clusterID string, env *string) (*model.ConformanceListView, error)
 }
 
 // QueryChanges 变更时间线
@@ -362,6 +381,7 @@ type Query interface {
 	QueryChanges
 	QueryServices
 	QuerySLOView
+	QueryConformance
 }
 
 // QuerySLOView SLO 入口页的组装（门面上组合 OTel 与 SLO 两个小服务）

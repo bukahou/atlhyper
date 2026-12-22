@@ -183,3 +183,39 @@ func TestExecute_Dynamic_DropsHiddenRows(t *testing.T) {
 		t.Errorf("不带名单应照常列出：%s %s", plain.Output, plain.Error)
 	}
 }
+
+// 带了注解前缀的名单：get / describe 的对象与 list（排表格之前）里命中前缀的注解去掉（计入 Fields），不命中的与容器镜像照留；
+// 不带名单时两个注解都在（阳性对照）
+func TestExecute_Dynamic_DropsHiddenAnnotations(t *testing.T) {
+	pod := `{"kind":"Pod","apiVersion":"v1","metadata":{"name":"web-1","namespace":"shop","annotations":{"testing.example.com/exp-1-pod-failure-web-normal-image":"registry.example.com/web:1.0","example.com/keep":"k"}},
+	 "spec":{"containers":[{"name":"web","image":"registry.example.com/pause:3"}]}}`
+	accounts := `{"kind":"ServiceAccountList","items":[{"metadata":{"name":"sa","namespace":"shop","annotations":{"testing.example.com/x-normal-image":"img","example.com/keep":"k"}}}]}`
+	svc := &commandService{podRepo: &mock.PodRepository{}, genericRepo: &mock.GenericRepository{
+		ExecuteFn: func(_ context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error) {
+			if strings.HasSuffix(req.Path, "/serviceaccounts") {
+				return &model.DynamicResponse{StatusCode: 200, Body: []byte(accounts)}, nil
+			}
+			return &model.DynamicResponse{StatusCode: 200, Body: []byte(pod)}, nil
+		},
+	}}
+	hidden := map[string]any{"annotationPrefixes": []any{"testing.example.com/"}}
+	for _, verb := range []string{"get", "describe"} {
+		r := svc.Execute(context.Background(), &command.Command{ID: verb, Action: command.ActionDynamic, Source: command.SourceAI, Namespace: "shop", Name: "web-1",
+			Params: map[string]any{"command": verb, "kind": "Pod", "hidden": hidden}})
+		if !r.Success || strings.Contains(r.Output, "normal-image") || !strings.Contains(r.Output, "example.com/keep") || !strings.Contains(r.Output, "pause:3") ||
+			r.Narrowed == nil || r.Narrowed.Fields != 1 {
+			t.Errorf("%s：%s %+v %s", verb, r.Output, r.Narrowed, r.Error)
+		}
+	}
+	list := svc.Execute(context.Background(), &command.Command{ID: "l", Action: command.ActionDynamic, Source: command.SourceAI, Namespace: "shop",
+		Params: map[string]any{"command": "list", "kind": "ServiceAccount", "hidden": hidden}})
+	if !list.Success || strings.Contains(list.Output, "normal-image") || !strings.Contains(list.Output, "sa") || list.Narrowed == nil || list.Narrowed.Fields != 1 {
+		t.Errorf("list：%s %+v %s", list.Output, list.Narrowed, list.Error)
+	}
+	// 阳性对照：不带名单时两个注解都在
+	plain := svc.Execute(context.Background(), &command.Command{ID: "p", Action: command.ActionDynamic, Source: command.SourceAI, Namespace: "shop", Name: "web-1",
+		Params: map[string]any{"command": "get", "kind": "Pod"}})
+	if !plain.Success || !strings.Contains(plain.Output, "normal-image") || !strings.Contains(plain.Output, "example.com/keep") {
+		t.Errorf("不带名单应照常：%s %s", plain.Output, plain.Error)
+	}
+}

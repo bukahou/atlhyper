@@ -71,6 +71,16 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// expected=exclude 不列计划内的中断、only 只列、all 与不给都列；转成正常故障的不算计划内
+	switch expected := q.Get("expected"); expected {
+	case "", "all":
+	case aiops.ExpectedExclude, aiops.ExpectedOnly:
+		opts.Expected = expected
+	default:
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "expected 只能是 exclude、only 或 all")
+		return
+	}
+
 	if from := q.Get("from"); from != "" {
 		if t, err := time.Parse(time.RFC3339, from); err == nil {
 			opts.From = t
@@ -101,17 +111,35 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusInternalServerError, "读取事件失败")
 		return
 	}
+	planned := opts // 同样的筛选条件下计划内的有几起（列表收起时那一行「计划内 N 起」）
+	planned.Expected, planned.Limit, planned.Offset = aiops.ExpectedOnly, 1, 0
+	_, expectedCount, err := h.svc.GetAIOpsIncidents(r.Context(), planned)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "统计计划内的中断失败")
+		return
+	}
 	counts, err := h.svc.GetAIOpsIncidentCounts(r.Context(), opts.ClusterID, opts.Grouped)
 	if err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "统计事件个数失败")
 		return
 	}
 
+	latest, err := h.svc.GetAIOpsLatestExpectedRound(r.Context(), opts.ClusterID, opts.Grouped)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "读取最近一次计划内的中断失败")
+		return
+	}
+	if !handler.CanSeeConditionSpecifics(r) {
+		latest = latest.WithoutNotifySettings()
+	}
+
 	handler.WriteJSON(w, http.StatusOK, map[string]any{
-		"message": "获取成功",
-		"data":    withoutOperatorsUnless(r, ScaleIncidents(incidents)),
-		"total":   total,
-		"counts":  counts,
+		"message":        "获取成功",
+		"data":           withoutOperatorsUnless(r, ScaleIncidents(incidents)),
+		"total":          total,
+		"counts":         counts,
+		"expectedCount":  expectedCount,
+		"latestExpected": latest,
 	})
 }
 
@@ -145,20 +173,22 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		out = out.WithoutOperators()
 	}
 	if !handler.CanSeeConditionSpecifics(r) {
-		out = out.WithoutConditionSpecifics()
+		out = out.WithoutNotifySettings()
 	}
 	if !handler.CanReadInvestigation(r) {
 		out = out.WithoutInvestigationText()
 	}
 	// 条件盯的对象：调用别人出的错，被调的路径按 traces.read 裁（与错误页同一条规则）
 	target := h.svc.GetIncidentConditionTarget(r.Context(), &detail.Incident).ForReader(handler.CanReadTraceContent(r))
-	handler.WriteJSON(w, http.StatusOK, incidentDetailResponse{IncidentDetail: out, ConditionTarget: target})
+	actions := aiops.OwnerActionsFor(out.State, out.Owner, out.IsExpected(), handler.CanManageIncidents(r))
+	handler.WriteJSON(w, http.StatusOK, incidentDetailResponse{IncidentDetail: out, ConditionTarget: target, OwnerActions: actions})
 }
 
-// incidentDetailResponse 事件详情 + 条件盯的对象（不是条件开的为 null）
+// incidentDetailResponse 事件详情 + 条件盯的对象（不是条件开的为 null）+ 看的人在处理人那一栏能做的动作
 type incidentDetailResponse struct {
 	*aiops.IncidentDetail
-	ConditionTarget *model.ConditionTargetView `json:"conditionTarget"`
+	ConditionTarget *model.ConditionTargetView  `json:"conditionTarget"`
+	OwnerActions    []aiops.IncidentOwnerAction `json:"ownerActions"`
 }
 
 // Stats 事件统计
@@ -222,7 +252,7 @@ func withoutOperatorsUnless(r *http.Request, list []*aiops.Incident) []*aiops.In
 			out[i] = out[i].WithoutOperators()
 		}
 		if !seeConditions {
-			out[i] = out[i].WithoutConditionSpecifics()
+			out[i] = out[i].WithoutNotifySettings()
 		}
 	}
 	return out

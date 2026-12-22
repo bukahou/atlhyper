@@ -51,12 +51,25 @@ func (ollamaWire) Stream(reply llmtest.Reply) llmtest.Response {
 		}}}, false, nil)
 	}
 	if reply.Finished {
-		line(map[string]any{"role": "assistant", "content": ""}, true, map[string]any{
+		switch reply.Fault {
+		case llmtest.FaultUndecodable:
+			frames = append(frames, []byte(`{"model":"qwen-contract","message":`+"\n"))
+		case llmtest.FaultErrorObject:
+			frames = append(frames, []byte(`{"error":"contract test: interrupted"}`+"\n"))
+		}
+		extra := map[string]any{
 			"done_reason":       "stop",
 			"total_duration":    1000000,
 			"prompt_eval_count": reply.Usage.InputTokens,
 			"eval_count":        reply.Usage.OutputTokens,
-		})
+		}
+		switch reply.Stop {
+		case llmtest.StopOmitted:
+			delete(extra, "done_reason")
+		case llmtest.StopUnrecognized:
+			extra["done_reason"] = "unrecognized_reason"
+		}
+		line(map[string]any{"role": "assistant", "content": ""}, true, extra)
 	}
 	return llmtest.Response{Header: http.Header{"Content-Type": {"application/x-ndjson"}}, Frames: frames}
 }

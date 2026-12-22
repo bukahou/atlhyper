@@ -11,13 +11,15 @@ package tools
 import (
 	"context"
 	"fmt"
+
+	"AtlHyper/atlhyper_master_v2/model"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
 )
 
-// RepoVisibilityChecker 查询仓库是否私有（由 github.Client 提供）
+// RepoVisibilityChecker 查询仓库是否私有（由 codehost.CodeHost 提供）
 type RepoVisibilityChecker interface {
 	IsPrivateRepo(ctx context.Context, repo string) (bool, error)
 }
@@ -74,6 +76,33 @@ func (s *GitHubRepoScope) Check(ctx context.Context, repo string) error {
 		return fmt.Errorf("仓库 %s 是私有仓库，未列入 AI 可读白名单（MASTER_AI_GITHUB_PRIVATE_REPOS）", repo)
 	}
 	return nil
+}
+
+// Readability 页面与代码来源用的能不能读（model.CodeReadable*）：与 Check 同一条规则，只是给码不给句子
+func (s *GitHubRepoScope) Readability(ctx context.Context, repo string) string {
+	if !validRepoName(repo) {
+		return model.CodeReadableUnknown
+	}
+	key := strings.ToLower(repo)
+	if s.privateAllowed[key] {
+		return model.CodeReadableOK
+	}
+	private, err := s.isPrivate(ctx, key)
+	switch {
+	case err != nil:
+		return model.CodeReadableUnknown
+	case private:
+		return model.CodeReadablePrivateNotAllowed
+	}
+	return model.CodeReadableOK
+}
+
+// Private 仓库是不是私有（与 Check 同一份缓存；在可读名单里的私有仓库也照实说是私有）
+func (s *GitHubRepoScope) Private(ctx context.Context, repo string) (bool, error) {
+	if !validRepoName(repo) {
+		return false, fmt.Errorf("仓库名格式不对，应为 owner/repo: %q", repo)
+	}
+	return s.isPrivate(ctx, strings.ToLower(repo))
 }
 
 func validRepoName(repo string) bool {

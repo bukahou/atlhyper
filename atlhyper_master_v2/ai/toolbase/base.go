@@ -14,7 +14,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/truncate"
-	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/testtools"
 )
 
@@ -142,8 +141,9 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 	// ③ 执行：ctx 带上替谁做（经 Agent 的指令按它填下发者）与这个通道要藏的名单
 	inv := invocationOf(c, p, b.hidden)
 	_, inv.Offered = b.offeredTo(c, p)
-	// 点名查名单里的对象：与查不到同样的回答（权限与上限照常在前判，回答与真的不存在无从区分）
-	if r, ok := namedHidden(resolved.Refs, inv.Hidden); ok {
+	// 点名查名单里的对象：与查不到同样的回答（权限与上限照常在前判，回答与真的不存在无从区分）；
+	// 读数据时就去掉名单行的工具由它自己按查不到回答
+	if r, ok := namedHidden(resolved.Refs, inv.Hidden); ok && !resolved.ReadsWithoutHidden {
 		return finish(nil, hiddenObjectError(r), access.Sensitivity, false)
 	}
 	out, err := resolved.Run(toolkit.WithInvocation(ctx, inv), call.ClusterID)
@@ -156,19 +156,24 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 		b.egress.record(ctx, c.Channel, call.Name, rec.Redactions)
 		return finish(nil, err, access.Sensitivity, false)
 	}
-	// 名单里的条目从结果里去掉；结果本身就是名单里的对象时按查不到回答
-	out, hiddenRows, whole := toolkit.HideTestTools(out, inv.Hidden)
+	// 名单里的条目与命中的注解从结果里去掉；结果本身就是名单里的对象时按查不到回答
+	out, hidden, whole := toolkit.HideTestTools(out, inv.Hidden)
 	if whole {
 		return finish(nil, fmt.Errorf("%w：%s", toolkit.ErrNotFound, call.Name), access.Sensitivity, false)
 	}
-	if hiddenRows > 0 {
-		inv.RecordNarrowed(command.Narrowing{Rows: hiddenRows})
+	if !hidden.IsZero() {
+		inv.RecordNarrowed(hidden)
 	}
 	res := &Result{ForModel: out, Refs: resolved.Refs, Access: access, Label: label, Narrowed: inv.Narrowed(),
 		Keep: retentionFor(p, access.Sensitivity, label, b.view.ContentRetention)}
 	// 带图的结果：图给页面，模型只拿到那一句
 	if forModel, fig, ok := toolkit.SplitFigure(out); ok {
 		res.ForModel, res.Figure = forModel, fig
+	}
+	// 只记下读了什么的结果：模型拿全文，步骤只存那一句
+	if forModel, record, ok := toolkit.SplitRecord(out); ok {
+		res.ForModel = forModel
+		res.Record, _ = scrub.Text(record)
 	}
 	// ④ 兜底：公认的凭据形状就地换成占位、只计数（⛔ 不据此改变流程；存库、流给页面的也是换过的这一份）
 	res.ForModel, res.Redactions = scrub.Text(res.ForModel)
@@ -196,7 +201,7 @@ func viewAtOf(t *toolkit.ViewTarget) *model.AIToolViewAt {
 // writeAudit 写审计失败只记日志，不改变调用结果；调用方断开也要记下
 func (b *toolBase) writeAudit(ctx context.Context, c Caller, call Call, rec AuditRecord) {
 	if err := b.audit.Create(context.WithoutCancel(ctx), AuditEntry(c, call, rec)); err != nil {
-		log.Warn("写审计失败", "tool", call.Name, "channel", c.Channel, "actor", c.Actor.Name, "err", err)
+		log.Warn("写审计失败", "tool", call.Name, "channel", c.Channel, "user_id", c.Actor.UserID, logger.KeyActor, c.Actor.Name, "err", err)
 	}
 }
 

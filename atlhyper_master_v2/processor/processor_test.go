@@ -1,6 +1,7 @@
 package processor
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func TestProcessSnapshot_DropsManifestCopyAnnotations(t *testing.T) {
 			Template:    cluster.PodTemplate{Annotations: map[string]string{lastApplied: "{}"}},
 		}},
 	}
-	if err := proc.ProcessSnapshot("c1", snapshot); err != nil {
+	if err := proc.ProcessSnapshot(context.Background(), "c1", snapshot); err != nil {
 		t.Fatalf("ProcessSnapshot: %v", err)
 	}
 
@@ -71,7 +72,7 @@ func TestProcessSnapshot_EnrichesBeforeStoring(t *testing.T) {
 	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
 	rec := &enrichRecorder{store: store}
 	proc := NewProcessor(Config{Store: store, Enricher: rec})
-	if err := proc.ProcessSnapshot("c1", &cluster.ClusterSnapshot{ClusterID: "c1"}); err != nil {
+	if err := proc.ProcessSnapshot(context.Background(), "c1", &cluster.ClusterSnapshot{ClusterID: "c1"}); err != nil {
 		t.Fatal(err)
 	}
 	if rec.clusterID != "c1" || rec.stored {

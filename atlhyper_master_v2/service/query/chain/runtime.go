@@ -69,7 +69,7 @@ func WithRuntime(ctx context.Context, c *model.IncidentChain, detail *aiops.Inci
 		}
 		lane := model.ChainLane{
 			Key: "lane-" + key, Type: "runtime",
-			Entity: model.ChainEntity{Key: key, Kind: "runtime", Namespace: l.Entity.Namespace, Name: l.Entity.Name, Present: true},
+			Entity: model.ChainEntity{Key: key, Kind: "runtime", Namespace: l.Entity.Namespace, Name: l.Entity.Name, Environment: l.Entity.Environment, Present: true},
 			Values: make([]*float64, len(times)), Role: role, Marks: []model.ChainMark{}, Status: "ok",
 			OnsetIndex: index(sig.FirstSeen), DelayFromRootSeconds: delaySince(sig.FirstSeen, rootAt, hasRoot),
 		}

@@ -6,6 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/slo"
 )
 
 // 四个数下面那句的门槛：最近 5 分钟比 1 小时平均高 / 低多少算变了；P95 被哪个入口拉高
@@ -33,8 +34,9 @@ func kpiGrid(sig *model.OverviewSignals, now time.Time) []time.Time {
 	return grid
 }
 
-// briefKPIs 请求量、错误率、P95 延迟、风险分；曲线都排在 grid 上
-func briefKPIs(sig *model.OverviewSignals, risk *aiops.ClusterRisk, grid []time.Time) []model.BriefKPI {
+// briefKPIs 请求量、错误率、P95 延迟、风险分；曲线都排在 grid 上。
+// 数按什么时间算：入口的三个数是 Agent 按最近 slo.IngressRecentWindow 算的（截到最后一分钟的末尾），风险分是现在的读数
+func briefKPIs(sig *model.OverviewSignals, risk *aiops.ClusterRisk, grid []time.Time, now time.Time) []model.BriefKPI {
 	pad := func(s []*float64) []*float64 {
 		if len(s) == len(grid) {
 			return s
@@ -56,7 +58,14 @@ func briefKPIs(sig *model.OverviewSignals, risk *aiops.ClusterRisk, grid []time.
 		p95.Note = model.NewPhrase(CodeKPIPulledBy, map[string]any{"service": sig.Ingresses[0].Name})
 		p95.Tone = model.ToneWarn
 	}
-	return []model.BriefKPI{rps, errRate, p95, riskKPI(risk, grid)}
+	if n := len(grid); n > 0 {
+		end := grid[n-1].Add(time.Minute) // 每格是一分钟的开始
+		recent := model.WindowBetween(end.Add(-slo.IngressRecentWindow), end)
+		rps.ValueWindow, errRate.ValueWindow, p95.ValueWindow = recent, recent, recent
+	}
+	riskK := riskKPI(risk, grid)
+	riskK.ValueWindow = model.WindowBetween(now, now)
+	return []model.BriefKPI{rps, errRate, p95, riskK}
 }
 
 // seriesKPI 值取最后一个有数的点；那句话比较最近 5 分钟与 1 小时平均
@@ -82,6 +91,9 @@ func trendNote(series []*float64) model.Phrase {
 	all, recent := mean(series), mean(series[max(0, len(series)-kpiRecentMinutes):])
 	if all == nil || recent == nil || *all == 0 {
 		return model.NewPhrase(CodeKPISteady, nil)
+	}
+	if *recent == 0 {
+		return model.NewPhrase(CodeKPIZeroNow, map[string]any{"minutes": kpiRecentMinutes})
 	}
 	change := (*recent - *all) / *all * 100
 	switch {

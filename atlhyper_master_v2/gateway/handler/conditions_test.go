@@ -19,8 +19,9 @@ type fakeConditions struct {
 }
 
 func fullCondition(current bool) *model.AlertCondition {
+	env := "prod"
 	c := &model.AlertCondition{ID: "cond-1", ClusterID: "c1", Name: "下单错误率", Source: "metric",
-		Target: model.ConditionTarget{Kind: "service", Namespace: "shop", Name: "checkout"}, Metric: "service.error_rate", Op: "gt",
+		Target: model.ConditionTarget{Kind: "service", Namespace: "shop", Name: "checkout", Env: &env}, Metric: "service.error_rate", Op: "gt",
 		Threshold: model.ConditionThreshold{Value: 5, Unit: "percent"}, ForSeconds: 300, Severity: "critical", Enabled: true,
 		IncidentID: "inc-1", CreatedBy: "alice", CreatedAt: "2026-12-01T05:00:00Z", UpdatedAt: "2026-12-01T05:00:00Z"}
 	if current {
@@ -33,7 +34,7 @@ func fullCondition(current bool) *model.AlertCondition {
 
 func (f *fakeConditions) List(context.Context, string) (*model.ConditionList, error) {
 	return &model.ConditionList{Conditions: []*model.AlertCondition{fullCondition(true), fullCondition(false)}, Options: model.ConditionOptionsNow(),
-		Services: []model.ConditionServiceOption{{Namespace: "shop", Name: "checkout-dev", Workload: "Deployment/checkout"}}}, f.err
+		Services: []model.ConditionServiceOption{{Namespace: "shop", Name: "checkout-dev", Workload: "Deployment/checkout", Environments: []string{"dev", "prod"}}}}, f.err
 }
 func (f *fakeConditions) Create(_ context.Context, _ model.ConditionInput, actor string) (*model.AlertCondition, error) {
 	f.actor = actor

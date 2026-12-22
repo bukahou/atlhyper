@@ -90,12 +90,20 @@ func (h *PlansHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 // Approve POST /api/v2/plans/{id}/approve：批准并执行（批准的人取自登录主体）。
-// 下发的指令编号记进这次请求的审计：指令后来失败时，审计里这一行跟着显示失败
+// 下发的指令编号记进这次请求的审计：指令后来失败时，审计里这一行跟着显示失败；批准那一刻缺的几项（自动执行要的）一并记进审计。
+// 指令没能下发（方案已记失败、代码 not_issued）：指令历史里没有这条指令，审计记失败、不带指令号
 func (h *PlansHandler) Approve(w http.ResponseWriter, r *http.Request) {
 	h.reply(w, r, func(id string) (*model.ActionPlan, error) {
 		p := middleware.GetPrincipal(r.Context())
 		plan, err := h.planner.Approve(r.Context(), id, model.PlanActor{UserID: p.UserID, Name: actorOf(r)})
-		if err == nil {
+		if err == nil && plan.ApprovalGaps != nil {
+			if b, merr := json.Marshal(plan.ApprovalGaps); merr == nil {
+				middleware.RecordAuditPlanGaps(r.Context(), string(b)) // 批准那一刻缺的几项（人批准照常执行）
+			}
+		}
+		if err == nil && plan.NotIssued() {
+			middleware.RecordAuditOutcome(r.Context(), false)
+		} else if err == nil {
 			for _, st := range plan.Steps {
 				if st.Status == model.PlanExecuting && st.CommandID != "" {
 					middleware.RecordCommandID(r.Context(), st.CommandID)
@@ -136,6 +144,8 @@ func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id 
 		WriteViewError(w, http.StatusConflict, CodePlanState, err.Error())
 	case errors.Is(err, model.ErrPlanExpired):
 		WriteViewError(w, http.StatusConflict, CodePlanExpired, err.Error())
+	case errors.Is(err, model.ErrPlanSuperseded):
+		WriteViewError(w, http.StatusConflict, CodePlanSuperseded, err.Error())
 	case errors.Is(err, model.ErrPlanTargetBusy):
 		WriteViewError(w, http.StatusConflict, CodeTargetBusy, err.Error())
 	case errors.Is(err, model.ErrPlanArgoManaged):
@@ -144,6 +154,10 @@ func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id 
 		WriteViewError(w, http.StatusConflict, CodeHPAManaged, err.Error())
 	case errors.Is(err, model.ErrPlanTargetMissing):
 		WriteViewError(w, http.StatusConflict, CodeTargetMissing, err.Error())
+	case errors.Is(err, model.ErrPlanTargetReplaced):
+		WriteViewError(w, http.StatusConflict, CodeTargetReplaced, err.Error())
+	case errors.Is(err, model.ErrPlanResultPending):
+		WriteViewError(w, http.StatusServiceUnavailable, CodePlanResultPending, model.ErrPlanResultPending.Error())
 	case err != nil:
 		WriteError(w, http.StatusInternalServerError, "处理方案失败")
 	default:

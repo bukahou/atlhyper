@@ -5,10 +5,11 @@
  * 集群由调用方用 useCurrentCluster 得到；没有选定集群时不启用。
  * AI 报告与深度分析在 aiops-ai.ts。
  */
-import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getLaneEvidence, getIncidentInvestigation, claimIncident, handoffIncident, releaseIncident, listAssignable, getIncidentPage, type IncidentListParams, getIncidentStats } from "@/api/aiops";
 import { aiopsKeys } from "./keys";
-import { isQueryOfCluster } from "./previous-data";
+import { isSameFilterOtherPage } from "./previous-data";
 import { REFRESH } from "./refresh";
 
 /** 事件统计（近 7 天，由后端取默认周期） */
@@ -53,7 +54,6 @@ export function incidentChainQuery(incidentId: string) {
   });
 }
 
-/** 事件页的列表：前 limit 起（按开始时间倒序，受影响的折叠进源头）与总数；加载更多时 limit 变大，换页期间保留上一份 */
 /** 事件列表页的筛选：后端按它筛，各筛选的个数随列表一起返回 */
 export type IncidentFilter = "all" | "active" | "resolved" | "unowned" | "postmortem";
 const FILTER_PARAMS: Record<IncidentFilter, Partial<IncidentListParams>> = {
@@ -64,13 +64,17 @@ const FILTER_PARAMS: Record<IncidentFilter, Partial<IncidentListParams>> = {
   postmortem: { postmortem: "pending" },
 };
 
-export function incidentPageQuery(clusterId: string, limit: number, filter: IncidentFilter = "all") {
+/** 事件列表：前 limit 起（按开始时间倒序，受影响的折叠进源头）与总数；加载更多时 limit 变大，换页期间保留上一份。
+ * 计划内的中断默认不列（同样筛选条件下有几起在 expectedCount），expected = only 时只列它们 */
+export function incidentPageQuery(clusterId: string, limit: number, filter: IncidentFilter = "all", expected: "exclude" | "only" = "exclude") {
   return queryOptions({
-    queryKey: aiopsKeys.incidentPage(clusterId, limit, filter),
-    queryFn: ({ signal }) => getIncidentPage({ cluster: clusterId, limit, grouped: true, ...FILTER_PARAMS[filter] }, signal),
+    queryKey: aiopsKeys.incidentPage(clusterId, limit, filter, expected),
+    queryFn: ({ signal }) => getIncidentPage({ cluster: clusterId, limit, grouped: true, ...FILTER_PARAMS[filter], expected }, signal),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
-    placeholderData: (previous, previousQuery) => (isQueryOfCluster(previousQuery, clusterId) ? previous : undefined),
+    // 只在「再加载 N 起」（同一集群、同一个筛选，只差条数）时先留着上一份；换筛选不留，免得新筛选下先显示上一个筛选的行与总数
+    placeholderData: (previous, previousQuery) =>
+      isSameFilterOtherPage(previousQuery, { clusterId, filter, expected, limit, offset: 0 }) ? previous : undefined,
     enabled: clusterId !== "",
   });
 }
@@ -107,22 +111,27 @@ export function assignableQuery(enabled: boolean) {
   });
 }
 
-/** 认领 / 转交 / 放手：成功后重取这起事件的详情与事件列表（处理人与时间线都变了） */
+/** 认领 / 转交 / 放手（带页面看到的处理人版本）：成功后重取这起事件的详情与事件列表（处理人与时间线都变了）；
+ *  后端回冲突（处理人已变、事件已不在进行中）时同样重取，页面换成最新的处理人 */
 export function incidentOwnerMutation(incidentId: string) {
+  const refresh = (client: QueryClient) => {
+    void client.invalidateQueries({ queryKey: aiopsKeys.incidentDetail(incidentId) });
+    void client.invalidateQueries({ queryKey: ["aiops", "incident-page"] });
+  };
   return mutationOptions({
-    mutationFn: (action: { kind: "claim" } | { kind: "release" } | { kind: "handoff"; toUserId: number; note: string }) => {
+    mutationFn: (action: ({ kind: "claim" } | { kind: "release" } | { kind: "handoff"; toUserId: number; note: string }) & { ownerVersion: number }) => {
       switch (action.kind) {
         case "claim":
-          return claimIncident(incidentId);
+          return claimIncident(incidentId, action.ownerVersion);
         case "release":
-          return releaseIncident(incidentId).then(() => null);
+          return releaseIncident(incidentId, action.ownerVersion).then(() => null);
         case "handoff":
-          return handoffIncident(incidentId, action.toUserId, action.note);
+          return handoffIncident(incidentId, action.toUserId, action.note, action.ownerVersion);
       }
     },
-    onSuccess: (_owner, _action, _r, context) => {
-      void context.client.invalidateQueries({ queryKey: aiopsKeys.incidentDetail(incidentId) });
-      void context.client.invalidateQueries({ queryKey: ["aiops", "incident-page"] });
+    onSuccess: (_owner, _action, _r, context) => refresh(context.client),
+    onError: (e, _action, _r, context) => {
+      if (isAxiosError(e) && e.response?.status === 409) refresh(context.client);
     },
   });
 }

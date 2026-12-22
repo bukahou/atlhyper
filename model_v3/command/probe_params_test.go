@@ -18,6 +18,10 @@ func TestQueryProbesParams_Validate(t *testing.T) {
 		{"series", QueryProbesParams{SubAction: ProbesSeries, Host: "shop.example.com", BucketSeconds: 300, TimeWindow: TimeWindow{Since: "6h"}}, true},
 		{"since 太长", QueryProbesParams{TimeWindow: TimeWindow{Since: "240h"}}, false},
 		{"未知子动作", QueryProbesParams{SubAction: "drop"}, false},
+		{"最近一次没打开缺 host", QueryProbesParams{SubAction: ProbesLastFailure, TimeWindow: TimeWindow{Since: "1h"}}, false},
+		{"最近一次没打开", QueryProbesParams{SubAction: ProbesLastFailure, Host: "shop.example.com", Expect: "2xx", TimeWindow: TimeWindow{Since: "7d"}}, true},
+		{"最近一次没打开不给期望（按默认）", QueryProbesParams{SubAction: ProbesLastFailure, Host: "shop.example.com"}, true},
+		{"期望不认识", QueryProbesParams{SubAction: ProbesLastFailure, Host: "shop.example.com", Expect: "4xx"}, false},
 	}
 	for _, c := range cases {
 		if err := c.p.Validate(); (err == nil) != c.ok {

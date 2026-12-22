@@ -20,6 +20,9 @@ var sloFields = []struct{ key, text string }{
 	{"inTargetWindow", "目标窗口里的可用性、错误率、P95 与 P99 延迟（毫秒）、每秒请求、好 / 坏请求数"},
 	{"budget", "错误预算：还剩多少（%，超支为负）、允许出错几次、已经出错几次、按现在的燃烧率多少小时用完（不在烧或已用完时为空）、各档燃烧率"},
 	{"backends", "这个入口背后的各个后端在目标窗口里的读数"},
+	{"backendCoverage", "各组读数纳入了几个后端（inTargetWindow 目标窗口、burnRates 各档燃烧率、inViewWindow 这段时间）：included 算进了几个、expected 应有几个、" +
+		"missing 没算进的后端与原因（zero_traffic 这段时间有样本、没有请求；no_samples 一个样本都没有，没采到）、unattributed 这段时间有请求但归不到任何域名的后端个数；" +
+		"basis 为 observed_backends 时那组读数只是已观测的后端的，不能据此说整个入口安全；为 null 时不知道（Agent 没带样本情况）"},
 }
 
 func sloDescription() string {
@@ -78,6 +81,13 @@ type sloBackend struct {
 	InTargetWindow *sloReading `json:"inTargetWindow"`
 }
 
+// sloCoverage 各组读数纳入了几个后端（页面同一份）
+type sloCoverage struct {
+	InTargetWindow *model.SLOBackendCoverage  `json:"inTargetWindow"`
+	BurnRates      []model.SLOBackendCoverage `json:"burnRates"`
+	InViewWindow   *model.SLOBackendCoverage  `json:"inViewWindow,omitempty"`
+}
+
 type sloDomain struct {
 	Domain                string       `json:"domain"`
 	Status                string       `json:"status"`
@@ -87,6 +97,7 @@ type sloDomain struct {
 	InTargetWindow        *sloReading  `json:"inTargetWindow"`
 	Budget                *sloBudget   `json:"budget"`
 	Backends              []sloBackend `json:"backends"`
+	BackendCoverage       sloCoverage  `json:"backendCoverage"`
 	ViewWindow            string       `json:"viewWindow,omitempty"`
 	InViewWindow          *sloReading  `json:"inViewWindow,omitempty"`
 	// ErrorsOverTime 给了域名时：5xx 按时间的分布（格只列有 4xx / 5xx 的）
@@ -164,7 +175,11 @@ func domainErrorsOverTime(ctx context.Context, d Deps, clusterID, host, window s
 
 func sloDomainOf(src *model.DomainSLOResponseV2, viewWindow string) sloDomain {
 	out := sloDomain{Domain: src.Domain, Status: src.Status, TargetWindowCollected: src.TargetWindowCollected,
-		InTargetWindow: readingOf(src.TargetSummary), Backends: []sloBackend{}}
+		InTargetWindow: readingOf(src.TargetSummary), Backends: []sloBackend{},
+		BackendCoverage: sloCoverage{InTargetWindow: src.TargetCoverage, BurnRates: src.BurnCoverage}}
+	if out.BackendCoverage.BurnRates == nil {
+		out.BackendCoverage.BurnRates = []model.SLOBackendCoverage{}
+	}
 	if t := src.Target; t != nil {
 		out.Target = &sloTarget{Availability: t.Availability, P95LatencyMs: t.P95Latency, WindowDays: t.WindowDays}
 		out.TargetWindow, _ = slomodel.TargetWindow(t.WindowDays)
@@ -184,6 +199,7 @@ func sloDomainOf(src *model.DomainSLOResponseV2, viewWindow string) sloDomain {
 	}
 	if viewWindow != "" {
 		out.ViewWindow, out.InViewWindow = viewWindow, readingOf(src.Summary)
+		out.BackendCoverage.InViewWindow = src.Coverage
 	}
 	return out
 }

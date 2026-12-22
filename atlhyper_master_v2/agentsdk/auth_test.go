@@ -39,7 +39,7 @@ type fakeProcessor struct {
 	versions   []string
 }
 
-func (p *fakeProcessor) ProcessSnapshot(clusterID string, _ *cluster.ClusterSnapshot) error {
+func (p *fakeProcessor) ProcessSnapshot(_ context.Context, clusterID string, _ *cluster.ClusterSnapshot) error {
 	p.snapshots = append(p.snapshots, clusterID)
 	return nil
 }
@@ -60,15 +60,15 @@ func (b *ownershipBus) WaitCommand(context.Context, string, string, time.Duratio
 	return nil, nil
 }
 
-func (b *ownershipBus) AckCommand(clusterID, cmdID string, result *command.Result) error {
+func (b *ownershipBus) AckCommand(clusterID, cmdID string, result *command.Result) (*command.Result, error) {
 	if owner, ok := b.owner[cmdID]; ok && clusterID != "" && owner != clusterID {
-		return command.ErrNotOwnedByCluster
+		return nil, command.ErrNotOwnedByCluster
 	}
 	if b.acked == nil {
 		b.acked = map[string]*command.Result{}
 	}
 	b.acked[cmdID] = result
-	return nil
+	return result, nil
 }
 
 type authFixture struct {
@@ -361,31 +361,6 @@ func TestAuthMode_EmptyMeansEnforce(t *testing.T) {
 	}
 	if got := authModeOrEnforce(AuthModeOff); got != AuthModeOff {
 		t.Errorf("显式 off 应保留，实际 %q", got)
-	}
-}
-
-// 协议版本：不带版本头或版本不对的代理请求一律 426，连请求体都不读；当前版本照常处理
-func TestRequireProtocol(t *testing.T) {
-	called := false
-	h := requireProtocol(func(w http.ResponseWriter, r *http.Request) { called = true })
-	for name, value := range map[string]string{"不带版本头": "", "版本不对": "999"} {
-		called = false
-		req := httptest.NewRequest(http.MethodPost, "/agent/snapshot", nil)
-		if value != "" {
-			req.Header.Set(agentproto.Header, value)
-		}
-		rec := httptest.NewRecorder()
-		h(rec, req)
-		if rec.Code != http.StatusUpgradeRequired || called {
-			t.Errorf("%s: status = %d called=%v, want 426 且不进入处理", name, rec.Code, called)
-		}
-	}
-	req := httptest.NewRequest(http.MethodPost, "/agent/snapshot", nil)
-	req.Header.Set(agentproto.Header, agentproto.HeaderValue())
-	rec := httptest.NewRecorder()
-	h(rec, req)
-	if !called {
-		t.Error("当前版本应照常处理")
 	}
 }
 

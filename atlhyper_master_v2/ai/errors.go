@@ -30,6 +30,12 @@ var (
 	ErrCooldown = errors.New("同一起事件刚分析过")
 	// ErrBackgroundBusy 同时进行的后台分析已满，等空位等到了时限：后台分析自己的节流，不是模型出错
 	ErrBackgroundBusy = errors.New("同时进行的后台分析已满")
+	// ErrOutputTruncated 调查的某一轮输出到了上限被截断（这一轮的工具与报告都不算）
+	ErrOutputTruncated = errors.New("模型的输出到了上限，被截断")
+	// ErrContentFiltered 调查的某一轮被提供商的安全审核拦下（错误码与模型拒绝回答同一个）
+	ErrContentFiltered = errors.New("模型的输出被安全审核拦下")
+	// ErrInputBudget 调查的下一轮请求放不进模型的上下文窗口，没有发
+	ErrInputBudget = errors.New("调查材料超出了模型的上下文窗口")
 )
 
 // CooldownError 同一起事件刚分析过：还要等多久（errors.Is 对 ErrCooldown 为真）
@@ -87,7 +93,16 @@ const (
 	CodeReportRejected  = "ai_report_rejected"  // 交了报告但每次都被退回，没交上
 	CodeCooldown        = "ai_cooldown"         // 后台分析：同一起事件刚分析过，冷却时间内不再调模型
 	CodeBackgroundBusy  = "ai_background_busy"  // 后台分析：同时进行的已满，没等到空位
+	CodeOutputTruncated = "ai_output_truncated" // 调查：某一轮的输出到了上限被截断，这一轮不算
+	CodeInputBudget     = "ai_input_budget"     // 调查：材料放不进模型的上下文窗口（总输入预算用尽）
 )
+
+// ErrorCodes 全部错误码（规格的 AIErrorCode 枚举与它一致，页面按码取说法；ErrorSummary 每个都有说法）
+var ErrorCodes = []string{
+	CodeRoleUnassigned, CodeBudgetExhausted, CodeConfig, CodeAuth, CodeRateLimited, CodeTimeout, CodeUnreachable,
+	CodeInterrupted, CodeRefused, CodeBadRequest, CodeUpstream, CodeNoReport, CodeReportRejected, CodeCooldown,
+	CodeBackgroundBusy, CodeOutputTruncated, CodeInputBudget,
+}
 
 // ErrorCode 把错误归为稳定的错误码；nil → ""。
 // 模型调用失败按 llm.Classify 的类别细分（只看错误类型与状态码，⛔ 不看文字）
@@ -107,6 +122,12 @@ func ErrorCode(err error) string {
 		return CodeCooldown
 	case errors.Is(err, ErrBackgroundBusy):
 		return CodeBackgroundBusy
+	case errors.Is(err, ErrOutputTruncated):
+		return CodeOutputTruncated
+	case errors.Is(err, ErrInputBudget):
+		return CodeInputBudget
+	case errors.Is(err, ErrContentFiltered):
+		return CodeRefused
 	}
 	switch llm.Classify(err) {
 	case llm.ErrKindAuth, llm.ErrKindForbidden:
@@ -149,6 +170,12 @@ func ErrorSummary(code string) string {
 		return "同一起事件刚分析过"
 	case CodeBackgroundBusy:
 		return "同时进行的后台分析已满"
+	case CodeOutputTruncated:
+		return "模型的输出到了上限，被截断"
+	case CodeInputBudget:
+		return "调查材料超出了模型的上下文窗口"
+	case CodeBadRequest:
+		return "模型服务拒绝了这次请求（参数不对、上下文过长或模型不存在）"
 	default:
 		return errorSummary(code)
 	}

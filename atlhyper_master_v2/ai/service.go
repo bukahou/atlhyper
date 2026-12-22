@@ -55,7 +55,7 @@ func (s *aiServiceImpl) CreateConversation(ctx context.Context, userID int64, cl
 	conv := &database.AIConversation{
 		UserID:    userID,
 		ClusterID: clusterID,
-		Title:     title,
+		Title:     conversationTitle(title),
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
@@ -150,6 +150,7 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 	ctx, agent := startAgentSpan(ctx, apm.GenAIAgentBackground, roleCfg.Config, 0, "")
 	stream, err := llmClient.ChatStream(ctx, &llm.Request{
 		SystemPrompt: req.SystemPrompt,
+		Thinking:     thinkingFor(role),
 		// 后台摘要的用户消息里有事件证据的原文：交给模型之前过兜底
 		Messages: []llm.Message{{Role: "user", Content: toolbase.ScrubPrompt(ctx, toolbase.ChannelBackground, "prompt", req.UserPrompt)}},
 	})
@@ -216,7 +217,7 @@ func toConversation(c *database.AIConversation) *Conversation {
 		ID:                c.ID,
 		UserID:            c.UserID,
 		ClusterID:         c.ClusterID,
-		Title:             c.Title,
+		Title:             shownTitle(c.Title),
 		MessageCount:      c.MessageCount,
 		TotalInputTokens:  c.TotalInputTokens,
 		TotalOutputTokens: c.TotalOutputTokens,
@@ -240,6 +241,8 @@ func (s *aiServiceImpl) toMessage(m *database.AIMessage, allow PermissionCheck, 
 		Content:        decoded.Content,
 		ToolCalls:      calls,
 		Refs:           storedRefs(m),
+		End:            AnalyzeEnd(m.EndReason),
+		NotSaved:       m.HistoryIncomplete,
 		CreatedAt:      m.CreatedAt,
 	}
 	if decoded.ToolResult != nil {

@@ -41,6 +41,8 @@ export async function queryTraces(
     clusterId,
     {
       service: filter.service,
+      namespace: filter.namespace,
+      env: filter.env,
       operation: filter.operation,
       min_duration: filter.minDurationMs ? String(filter.minDurationMs) : undefined,
       limit: filter.limit,
@@ -59,15 +61,16 @@ export async function getTraceDetail(clusterId: string, traceId: string, signal?
   return (await observeApi.getTraceDetail(clusterId, traceId, signal)).data.data || null;
 }
 
-/** 服务的时序趋势。端点只支持「最近 N 分钟」，所以只用相对范围；绝对范围时退回默认窗口 */
+/** 服务的时序趋势（scope 限定命名空间与环境）。端点只支持「最近 N 分钟」，所以只用相对范围；绝对范围时退回默认窗口 */
 export async function getServiceTimeSeries(
   clusterId: string,
   serviceName: string,
   range: TimeRangeParams,
+  scope: observeApi.ServiceSeriesScope,
   signal?: AbortSignal,
 ): Promise<APMTimePoint[]> {
   const minutes = timeRangeToMinutes(range.since || DEFAULT_RECENT_WINDOW);
-  return (await observeApi.getAPMServiceSeries(clusterId, serviceName, minutes, signal)).data.data?.points || [];
+  return (await observeApi.getAPMServiceSeries(clusterId, serviceName, minutes, scope, signal)).data.data?.points || [];
 }
 
 /** 相关性分析（读的是链路属性，需要 traces.read）。没有结果时为 null */
@@ -81,6 +84,8 @@ export async function getCorrelations(
     clusterId,
     {
       service: subject.serviceName,
+      namespace: subject.namespace,
+      env: subject.env,
       operation: subject.operation,
       mode: subject.correlationMode,
       ...toTimeRangeQuery(range),
@@ -95,6 +100,6 @@ export async function getCorrelations(
 // ============================================================
 
 /** 链路页顶上的四个数；service 为空时后端取请求最多的服务 */
-export async function getTracesOverview(clusterId: string, service: string, range: TimeRangeParams, signal?: AbortSignal) {
-  return (await observeApi.getTracesOverview(clusterId, service, toTimeRangeQuery(range), signal)).data;
+export async function getTracesOverview(clusterId: string, service: string, env: string | null, range: TimeRangeParams, signal?: AbortSignal) {
+  return (await observeApi.getTracesOverview(clusterId, service, env, toTimeRangeQuery(range), signal)).data;
 }

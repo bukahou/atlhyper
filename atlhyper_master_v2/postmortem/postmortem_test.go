@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -66,8 +66,8 @@ func (f *fakeDrafter) DraftPostmortem(_ context.Context, _ string, times model.P
 
 type fakeLevel struct{ level int }
 
-func (f fakeLevel) GetAutonomy(context.Context) (*model.AIAutonomy, error) {
-	return &model.AIAutonomy{Level: f.level}, nil
+func (f fakeLevel) AutoModelCallsAllowed(context.Context) (bool, error) {
+	return model.HandlingAt(f.level).AutoModelCalls, nil
 }
 
 func detail(state aiops.EntityState, sev string) *aiops.IncidentDetail {
@@ -82,14 +82,10 @@ func detail(state aiops.EntityState, sev string) *aiops.IncidentDetail {
 
 func newService(t *testing.T, d *aiops.IncidentDetail, drafter Drafter, level int) (*Service, *database.DB) {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
+	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	s := NewPostmortemService(Deps{Repo: db.Postmortems, Incidents: &fakeIncidents{d: d},
-		Deliveries: &fakeDeliveries{list: []*database.NotifyDelivery{{UpdatedAt: t0.Add(7 * time.Minute)}, {UpdatedAt: t0.Add(5 * time.Minute)}}},
+		Deliveries: &fakeDeliveries{list: []*database.NotifyDelivery{{Kind: "repeat", UpdatedAt: t0.Add(7 * time.Minute)}, {Kind: "firing", UpdatedAt: t0.Add(5 * time.Minute)}}},
 		Users:      fakeUsers{}, Drafter: drafter, Level: fakeLevel{level: level}})
 	s.now = func() time.Time { return t0.Add(time.Hour) }
 	t.Cleanup(s.Stop)
@@ -144,6 +140,44 @@ func TestPostmortem_DefaultsWithoutWriting(t *testing.T) {
 	}
 	if row, _ := db.Postmortems.Get(context.Background(), "inc-1"); row != nil {
 		t.Error("读不写库")
+	}
+}
+
+// 计划内的中断不管多严重都不需要复盘（原因是计划内）：不调模型、不写库；恢复过、之后转成正常故障的，再恢复时照平时的规则起草
+func TestPostmortem_Expected(t *testing.T) {
+	d := detail(aiops.StateIncident, "critical")
+	d.Expected = &aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout, Label: "web", Until: t0}
+	dr := &fakeDrafter{}
+	s, db := newService(t, d, dr, 1)
+	ctx := context.Background()
+	skipped := func(step string, ready bool) {
+		t.Helper()
+		p, err := s.Get(ctx, "inc-1")
+		if err != nil || p.Status != model.PostmortemSkipped || p.Required || p.Ready != ready || p.AutoSkipped == nil || p.AutoSkipped.Reason != model.PostmortemSkipExpected {
+			t.Errorf("%s：%+v %v", step, p, err)
+		}
+	}
+	skipped("还没恢复", false)
+	recovered := aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, IncidentID: "inc-1", ReachedIncident: true}
+	d.State = aiops.StateRecovery
+	planned := recovered
+	planned.Expected = &aiops.ExpectedInterruption{Kind: aiops.ExpectedKindRollout, Label: "web", Until: t0}
+	s.OnIncidentTransition(planned)
+	s.wg.Wait()
+	skipped("按计划恢复了", true)
+	if row, err := db.Postmortems.Get(ctx, "inc-1"); err != nil || row != nil || dr.calls != 0 {
+		t.Errorf("不写库、不调模型：%+v %v，%d 次", row, err, dr.calls)
+	}
+
+	overdue := t0.Add(12 * time.Minute)
+	d.Expected.OverdueAt = &overdue
+	if p, err := s.Get(ctx, "inc-1"); err != nil || p.Status != model.PostmortemNone || !p.Required || p.AutoSkipped != nil {
+		t.Errorf("转成正常故障后：%+v %v", p, err)
+	}
+	s.OnIncidentTransition(recovered)
+	s.wg.Wait()
+	if p, err := s.Get(ctx, "inc-1"); err != nil || p.Status != model.PostmortemDraft || dr.calls != 1 {
+		t.Errorf("再恢复时起草：%+v %v，%d 次", p, err, dr.calls)
 	}
 }
 
@@ -301,14 +335,14 @@ func TestPostmortem_DraftStaleAfterNewInvestigation(t *testing.T) {
 // 同一时刻一起出问题的一组：只自动起草代表的复盘；其余的不自动起草，复盘位置写复盘在代表那一起；人仍可以在这一起起草
 func TestPostmortem_CoGroupOnlyRepresentativeDrafts(t *testing.T) {
 	member := detail(aiops.StateRecovery, "critical")
-	member.CoGroup = &aiops.IncidentCoGroup{ID: "inc-rep", Size: 3}
+	member.CoGroup = &aiops.IncidentCoGroup{ID: "inc-rep", Size: 3, Kind: model.CoGroupKindRelease}
 	dr := &fakeDrafter{}
 	s, _ := newService(t, member, dr, 1)
 	s.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, IncidentID: "inc-1", ReachedIncident: true})
 	s.wg.Wait()
 	p, err := s.Get(context.Background(), "inc-1")
-	if err != nil || dr.calls != 0 || p.Status != model.PostmortemNone || p.GroupedWith != "inc-rep" {
-		t.Fatalf("组员不自动起草、写明复盘在代表那一起：%+v %v calls=%d", p, err, dr.calls)
+	if err != nil || dr.calls != 0 || p.Status != model.PostmortemNone || p.GroupedWith != "inc-rep" || p.GroupKind != model.CoGroupKindRelease {
+		t.Fatalf("组员不自动起草、写明复盘在代表那一起与组的种类：%+v %v calls=%d", p, err, dr.calls)
 	}
 	if _, err := s.Draft(context.Background(), "inc-1", toolbase.Actor{}); err != nil {
 		t.Fatalf("人点起草不受限：%v", err)
@@ -324,7 +358,7 @@ func TestPostmortem_CoGroupOnlyRepresentativeDrafts(t *testing.T) {
 	s2, _ := newService(t, rep, dr2, 1)
 	s2.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, IncidentID: "inc-1", ReachedIncident: true})
 	s2.wg.Wait()
-	if p, _ := s2.Get(context.Background(), "inc-1"); dr2.calls != 1 || p.GroupedWith != "" {
+	if p, _ := s2.Get(context.Background(), "inc-1"); dr2.calls != 1 || p.GroupedWith != "" || p.GroupKind != "" {
 		t.Errorf("代表照常自动起草：calls=%d %+v", dr2.calls, p)
 	}
 }
@@ -345,4 +379,33 @@ func TestPostmortem_TestToolSubjectNotAutoDrafted(t *testing.T) {
 		t.Errorf("人手动起草照常：%+v %v", p, err)
 	}
 	s.wg.Wait()
+}
+
+// 按依赖路径归到源头下的一起：不自动起草，复盘位置写在源头那一起（linkedTo）；人仍可以在这一起起草；没归到源头下的照常自动起草
+func TestPostmortem_LinkedMemberNotAutoDrafted(t *testing.T) {
+	member := detail(aiops.StateRecovery, "critical")
+	member.RootIncidentID = "inc-root"
+	dr := &fakeDrafter{}
+	s, _ := newService(t, member, dr, 1)
+	s.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, IncidentID: "inc-1", ReachedIncident: true})
+	s.wg.Wait()
+	p, err := s.Get(context.Background(), "inc-1")
+	if err != nil || dr.calls != 0 || p.Status != model.PostmortemNone || p.LinkedTo != "inc-root" {
+		t.Fatalf("归到源头下的不自动起草、写明复盘在源头：%+v %v calls=%d", p, err, dr.calls)
+	}
+	if _, err := s.Draft(context.Background(), "inc-1", toolbase.Actor{}); err != nil {
+		t.Fatalf("人点起草不受限：%v", err)
+	}
+	s.wg.Wait()
+	if dr.calls != 1 {
+		t.Errorf("人点的起草照常：%d", dr.calls)
+	}
+
+	dr2 := &fakeDrafter{}
+	s2, _ := newService(t, detail(aiops.StateRecovery, "critical"), dr2, 1)
+	s2.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, IncidentID: "inc-1", ReachedIncident: true})
+	s2.wg.Wait()
+	if p, _ := s2.Get(context.Background(), "inc-1"); dr2.calls != 1 || p.LinkedTo != "" {
+		t.Errorf("没归到源头下的照常自动起草：calls=%d %+v", dr2.calls, p)
+	}
 }

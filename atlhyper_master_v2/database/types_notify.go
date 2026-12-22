@@ -64,7 +64,7 @@ type NotifyAlert struct {
 	LastNotifiedKind     string
 	LastNotifiedSeverity string
 	NotifyCount          int    // 累计发出的通知数（不含「没有接收人」）
-	SuppressedBy         string // 被什么抑制，如 cluster-offline；空 = 没有
+	SuppressedBy         string // 被什么抑制（pipeline.SuppressedBy*，如 cluster-offline、maintenance-window）；空 = 没有
 	SilencedBy           int64  // 命中的静默 id；0 = 没有
 
 	// 反复的合并：Reoccurrences 恢复通知发出（或压着）后短时间内又触发的次数（这一轮反复里的第几次）；

@@ -27,11 +27,11 @@ export function serviceRowsQuery(clusterId: string, range: TimeRangeParams) {
   });
 }
 
-export function serviceDetailQuery(clusterId: string, namespace: string, name: string, range: TimeRangeParams) {
+export function serviceDetailQuery(clusterId: string, namespace: string, name: string, range: TimeRangeParams, env?: string) {
   const window = toWindow(range);
   return queryOptions({
-    queryKey: [...serviceKeys.detail(clusterId, namespace, name), window] as const,
-    queryFn: async ({ signal }) => (await getServiceDetail(clusterId, namespace, name, window, signal)).data,
+    queryKey: [...serviceKeys.detail(clusterId, namespace, name), window, { env: env ?? null }] as const,
+    queryFn: async ({ signal }) => (await getServiceDetail(clusterId, namespace, name, window, env, signal)).data,
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "" && namespace !== "" && name !== "",

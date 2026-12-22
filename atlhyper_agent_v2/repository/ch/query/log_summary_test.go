@@ -50,10 +50,10 @@ func TestLogSummaryQueries_SameWindowAndErrorRule(t *testing.T) {
 func TestServiceErrorsQuery_Shape(t *testing.T) {
 	q := serviceErrorsQuery
 	for _, want := range []string{
-		"SELECT ServiceName, " + serviceNamespaceExpr("") + " AS ns, count() AS errors", // 列序即读取顺序
+		"SELECT ServiceName, " + serviceNamespaceExpr("") + " AS ns, " + envExpr("") + " AS env, count() AS errors", // 列序即读取顺序
 		"FROM otel_logs",
 		"ServiceName != ''",
-		"GROUP BY ServiceName, ns",
+		"GROUP BY ServiceName, ns, env",
 		"ORDER BY errors DESC",
 		"LIMIT 50",
 	} {
@@ -70,13 +70,13 @@ func TestServiceErrorsQuery_Shape(t *testing.T) {
 func TestScanServiceErrors(t *testing.T) {
 	tests := []struct {
 		name      string
-		rows      string // 在 SQLite 上造结果行，列依次是服务名、命名空间、错误数
+		rows      string // 在 SQLite 上造结果行，列依次是服务名、命名空间、环境、错误数
 		want      []log.ServiceErrorCount
 		wantSkips int
 	}{
 		{
 			name: "按查询给出的顺序读出",
-			rows: `SELECT 'checkout', 'shop', 42 UNION ALL SELECT 'worker', 'jobs', 3`,
+			rows: `SELECT 'checkout', 'shop', '', 42 UNION ALL SELECT 'worker', 'jobs', '', 3`,
 			want: []log.ServiceErrorCount{
 				{Namespace: "shop", Service: "checkout", Count: 42},
 				{Namespace: "jobs", Service: "worker", Count: 3},
@@ -84,12 +84,20 @@ func TestScanServiceErrors(t *testing.T) {
 		},
 		{
 			name: "没有出错的服务",
-			rows: `SELECT 'checkout', 'shop', 42 WHERE 0`,
+			rows: `SELECT 'checkout', 'shop', '', 42 WHERE 0`,
 			want: []log.ServiceErrorCount{},
 		},
 		{
+			name: "同名服务两个环境：两行，各带环境",
+			rows: `SELECT 'checkout', 'shop', 'prod', 42 UNION ALL SELECT 'checkout', 'shop', 'dev', 7`,
+			want: []log.ServiceErrorCount{
+				{Namespace: "shop", Service: "checkout", Environment: "prod", Count: 42},
+				{Namespace: "shop", Service: "checkout", Environment: "dev", Count: 7},
+			},
+		},
+		{
 			name:      "解析不了的行跳过并记数",
-			rows:      `SELECT 'checkout', 'shop', 'many' UNION ALL SELECT 'worker', 'jobs', 3`,
+			rows:      `SELECT 'checkout', 'shop', '', 'many' UNION ALL SELECT 'worker', 'jobs', '', 3`,
 			want:      []log.ServiceErrorCount{{Namespace: "jobs", Service: "worker", Count: 3}},
 			wantSkips: 1,
 		},
@@ -132,7 +140,7 @@ func TestGetSummary_ServiceErrors(t *testing.T) {
 	}{
 		{
 			name: "带上按服务的错误数",
-			rows: `SELECT 'checkout', 'shop', 42 UNION ALL SELECT 'worker', 'jobs', 3`,
+			rows: `SELECT 'checkout', 'shop', '', 42 UNION ALL SELECT 'worker', 'jobs', '', 3`,
 			want: []log.ServiceErrorCount{
 				{Namespace: "shop", Service: "checkout", Count: 42},
 				{Namespace: "jobs", Service: "worker", Count: 3},
@@ -140,7 +148,7 @@ func TestGetSummary_ServiceErrors(t *testing.T) {
 		},
 		{
 			name: "没有出错的服务：空列表",
-			rows: `SELECT 'checkout', 'shop', 42 WHERE 0`,
+			rows: `SELECT 'checkout', 'shop', '', 42 WHERE 0`,
 			want: []log.ServiceErrorCount{},
 		},
 		{
@@ -155,7 +163,7 @@ func TestGetSummary_ServiceErrors(t *testing.T) {
 			mustExec(t, db, `INSERT INTO agg VALUES (500, 45, 30, 400, 25, '2026-11-21 09:00:00')`)
 			canned := map[string]string{
 				logSummaryAggQuery:  `SELECT total, errors, warns, infos, debugs, latest_at FROM agg`,
-				logTopServicesQuery: `SELECT 'checkout', 300`,
+				logTopServicesQuery: `SELECT 'checkout', 300, '2026-11-21 09:00:00'`,
 				logNamespacesQuery:  `SELECT 'shop', 320 UNION ALL SELECT 'jobs', 180`,
 			}
 			if tt.rows != "" {
@@ -204,9 +212,9 @@ func TestGetSummary_LatestAt(t *testing.T) {
 			mustExec(t, db, `INSERT INTO agg VALUES `+c.row)
 			client := &cannedClient{db: db, canned: map[string]string{
 				logSummaryAggQuery:  `SELECT total, errors, warns, infos, debugs, latest_at FROM agg`,
-				logTopServicesQuery: `SELECT 'checkout', 300 WHERE 0`,
+				logTopServicesQuery: `SELECT 'checkout', 300, '2026-11-21 09:00:00' WHERE 0`,
 				logNamespacesQuery:  `SELECT 'shop', 320 WHERE 0`,
-				serviceErrorsQuery:  `SELECT 'checkout', 'shop', 42 WHERE 0`,
+				serviceErrorsQuery:  `SELECT 'checkout', 'shop', '', 42 WHERE 0`,
 			}}
 			summary, err := NewLogQueryRepository(client).GetSummary(context.Background())
 			if err != nil {

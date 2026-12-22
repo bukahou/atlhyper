@@ -22,15 +22,45 @@ const (
 // PostmortemRequiredFor 默认要复盘的严重度（其余默认标「不需要」，可以改）
 var PostmortemRequiredFor = []string{severity.Critical, severity.High}
 
-// PostmortemRequired 这个严重度默认要不要复盘
-func PostmortemRequired(sev string) bool { return slices.Contains(PostmortemRequiredFor, sev) }
+// PostmortemRequired 这一起默认要不要复盘：看严重度；planned = 现在按计划内的中断算，不管多严重都不需要
+func PostmortemRequired(sev string, planned bool) bool {
+	return !planned && slices.Contains(PostmortemRequiredFor, sev)
+}
+
+// 很快自己恢复的事件不自动起草复盘：累计异常不到 PostmortemQuickRecoverySeconds、没人认领过、没执行过方案、不是因为对象被删而恢复的，
+// 进入恢复观察时 AtlHyper 把复盘标成「不需要」并记下原因码（人仍可以起草）
+const PostmortemQuickRecoverySeconds = 5 * 60
+
+// AtlHyper 自己把复盘标成「不需要」的原因码（Postmortem.autoSkipped.reason）
+const (
+	PostmortemSkipShortSelfRecovered = "short_self_recovered"
+	// PostmortemSkipCoGroupRepresentative 同一组已有代表的复盘：这一起是组员（不是代表），复盘在代表那一起
+	PostmortemSkipCoGroupRepresentative = "cogroup_representative"
+	// PostmortemSkipExpected 计划内的中断不需要复盘；不存库，按事件现在是不是计划内的给
+	PostmortemSkipExpected = "expected"
+)
+
+// PostmortemAutoSkip AtlHyper 自己把复盘标成「不需要」：原因码与这个原因按的门槛（秒；没有门槛的原因为 0）
+type PostmortemAutoSkip struct {
+	Reason       string `json:"reason"`
+	LimitSeconds int    `json:"limitSeconds"`
+}
+
+// PostmortemAutoSkipOf 按原因码组装：很快自己恢复的带累计异常的门槛（读出时取当前的常量），其余原因门槛为 0
+func PostmortemAutoSkipOf(reason string) *PostmortemAutoSkip {
+	out := &PostmortemAutoSkip{Reason: reason}
+	if reason == PostmortemSkipShortSelfRecovered {
+		out.LimitSeconds = PostmortemQuickRecoverySeconds
+	}
+	return out
+}
 
 // PostmortemPendingStatuses 复盘「还没完成」的状态（事件列表「等复盘」筛选用）
 var PostmortemPendingStatuses = []string{PostmortemNone, PostmortemDraft}
 
 // PostmortemDefaultStatus 还没有复盘记录时的状态：要复盘的是「还没有稿」，其余是「不需要」
-func PostmortemDefaultStatus(sev string) string {
-	if PostmortemRequired(sev) {
+func PostmortemDefaultStatus(sev string, planned bool) string {
+	if PostmortemRequired(sev, planned) {
 		return PostmortemNone
 	}
 	return PostmortemSkipped
@@ -71,8 +101,11 @@ type PostmortemTimes struct {
 	NotifySeconds *int64 `json:"notifySeconds"`
 	// AckSeconds 接手：第一次发出通知 → 第一次认领（没人认领时取第一次有人批准方案）
 	AckSeconds *int64 `json:"ackSeconds"`
-	// RecoverSeconds 恢复：开立 → 进入恢复观察
+	// RecoverSeconds 恢复：开立 → 风险回落（事件时长的终点；进入恢复观察还要再晚一个保持期）
 	RecoverSeconds *int64 `json:"recoverSeconds"`
+	// LostClosedAt 事件因失联（主体长时间没有数据）而关闭的时刻（UTC 的 RFC 3339）：这时 RecoverSeconds 为 null，实际何时恢复不知道；
+	// 其余为 null
+	LostClosedAt *string `json:"lostClosedAt"`
 }
 
 // PostmortemSections 正文
@@ -80,7 +113,7 @@ type PostmortemSections struct {
 	Summary      string   `json:"summary" jsonschema:"发生了什么：按时间顺序两三句"`
 	Impact       string   `json:"impact" jsonschema:"影响：哪些服务、多少请求或用户、持续多久（只写有依据的数字）"`
 	RootCause    string   `json:"rootCause" jsonschema:"根因：一句话结论加依据；拿不准就写还不确定"`
-	Recovery     string   `json:"recovery" jsonschema:"怎么恢复的：谁做了什么、还是自己恢复的"`
+	Recovery     string   `json:"recovery" jsonschema:"怎么恢复的：谁做了什么、方案的结果，还是自己恢复的；还在恢复观察的写到目前为止的情况，因失联关闭的写不知道是否恢复"`
 	Improvements []string `json:"improvements" jsonschema:"可以更好的：发现、通知、处理上各有什么可以改进"`
 }
 
@@ -109,7 +142,7 @@ type Postmortem struct {
 	IncidentID string `json:"incidentId"`
 	ClusterID  string `json:"clusterId"`
 	Status     string `json:"status"`
-	// Required 按严重度默认要不要复盘（业务参数由后端给）
+	// Required 默认要不要复盘：看严重度，计划内的中断不需要（业务参数由后端给）
 	Required bool `json:"required"`
 	// Ready 事件已经恢复（恢复观察或已关闭）：这之后才能起草、确认、标不需要
 	Ready       bool                   `json:"ready"`
@@ -126,9 +159,15 @@ type Postmortem struct {
 	ConfirmedBy string `json:"confirmedBy"`
 	ConfirmedAt string `json:"confirmedAt"`
 	UpdatedAt   string `json:"updatedAt"`
-	// GroupedWith 这一起与同一时刻一起出问题的几起归成了一组、它不是代表：复盘在代表那一起（事件号）；其余为空串。
+	// GroupedWith 这一起与另几起归成了一组、它不是代表：复盘在代表那一起（事件号）；其余为空串。
 	// 只自动起草代表的，人仍可以在这一起起草
 	GroupedWith string `json:"groupedWith"`
+	// GroupKind GroupedWith 不为空时是哪一种组（CoGroupKind*，页面按它写那一句）；其余为空串
+	GroupKind string `json:"groupKind"`
+	// LinkedTo 这一起按依赖路径归到了源头下：复盘在源头那一起（事件号）；其余为空串。只自动起草源头的，人仍可以在这一起起草
+	LinkedTo string `json:"linkedTo"`
+	// AutoSkipped 复盘是 AtlHyper 自己标的「不需要」：原因码与门槛；人标的、其余状态为 null
+	AutoSkipped *PostmortemAutoSkip `json:"autoSkipped"`
 }
 
 // PostmortemUpdate 改正文与后续事项（不改状态）

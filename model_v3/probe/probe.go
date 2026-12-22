@@ -14,6 +14,26 @@ const (
 	Expect2xx3xx = "2xx_3xx"
 )
 
+// SucceededClasses 按期望算打得开的状态码类别（http.status_class 的取值）；没给期望按默认。
+// 主控按格算失败次数与 Agent 查「最近一次没打开」用这同一份
+func SucceededClasses(expect string) []string {
+	if expect == Expect2xx {
+		return []string{"2xx"}
+	}
+	return []string{"2xx", "3xx"}
+}
+
+// Succeeded 按期望判一次结果算不算打得开：没收到回应一律不算
+func Succeeded(statusCode int, errType, expect string) bool {
+	if errType != "" || statusCode == 0 {
+		return false
+	}
+	if expect == Expect2xx {
+		return statusCode >= 200 && statusCode < 300
+	}
+	return statusCode >= 200 && statusCode < 400
+}
+
 // 配置的默认值与取值范围（Master 校验、Agent 兜底，同一份）
 const (
 	DefaultPath = "/"
@@ -134,6 +154,11 @@ type Attempt struct {
 	Path       string `json:"path"`
 	StatusCode int    `json:"statusCode"` // 没收到回应为 0
 	ErrorType  string `json:"errorType"`  // 收到回应为空串
+	// HeadersKnown 这次记下了回应头（收到回应、且是改版后的 Agent 探测的）；为 false 时下面两项不知道，不是「回应里没有」。
+	// 改版前的 Agent 不带这三项（读出来为零值）；改版前的主控忽略它们
+	HeadersKnown bool   `json:"headersKnown,omitempty"`
+	Server       string `json:"server,omitempty"`      // 回应头 Server（截短）
+	ContentType  string `json:"contentType,omitempty"` // 回应的媒体类型（不含参数）
 }
 
 // HostLatest query_probes/latest 一个入口的最近情况

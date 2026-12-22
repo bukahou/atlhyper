@@ -4,6 +4,7 @@
  * 一类 K8s 资源的清单：名字前带状态点，按名字筛、只看不正常的（对已加载的数据即时筛）。
  * 点一行打开详情抽屉：打开的是谁记在地址的 open 参数里（namespace/name），别处可以直接链过来；浏览器「后退」关掉抽屉。
  * 每一类的列与取值在 lists/ 里定义。
+ * 这一类这一轮没采到时按后端给的 collection 说（沿用上次 / 没采到），⛔ 不把没采到说成「没有」。
  */
 import { useCallback, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -14,6 +15,8 @@ import { Btn, Dot, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table, type Column } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { CollectedBody, collectionEmpty, useCollectionView } from "@/ui/states/Collection";
+import type { ListCollection } from "@/api/list-collection";
 import { useCommandSettle } from "@/hooks/useCommandSettle";
 import { changeKeys } from "@/queries/keys-ui";
 import { clusterKeys, type ClusterResourceKind } from "@/queries/keys";
@@ -46,7 +49,7 @@ const SETTLE_SCOPE: Partial<Record<string, ClusterResourceKind>> = { deployment:
 
 export const toneOf = (tone: string | undefined): Tone => (tone === "warn" || tone === "crit" || tone === "ok" ? tone : "");
 
-export function KindTable<T>({ kind, title, query, columns, toRow, filter, total, empty }: { kind: string; title: string; query: UseQueryResult<T[]>; columns: Column[]; toRow: (item: T) => KindRow; filter: KindFilter; /** 后端只给了一页时，分页前的总数 */ total?: number; /** 没有数据时的说法（默认「暂无」；没采到等另有原因时由清单给） */ empty?: ReactNode }) {
+export function KindTable<T>({ kind, title, query, columns, toRow, filter, total, empty }: { kind: string; title: string; /** 列表与这一类这一轮的采集情况（各类列表同一个形状） */ query: UseQueryResult<{ items: T[]; collection?: ListCollection }>; columns: Column[]; toRow: (item: T) => KindRow; filter: KindFilter; /** 后端只给了一页时，分页前的总数 */ total?: number; /** 没有数据时的说法（默认「暂无」） */ empty?: ReactNode }) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const router = useRouter();
@@ -60,7 +63,8 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
     const scope = SETTLE_SCOPE[kind];
     void settle(commandId, [...(scope ? clusterKeys.resourceScope(scope) : []), changeKeys.all]);
   };
-  const all = (query.data ?? []).map(toRow);
+  const view = useCollectionView(query.data?.collection);
+  const all = (query.data?.items ?? []).map(toRow);
   const text = filter.text.trim().toLowerCase();
   const shown = all.filter(
     (r) =>
@@ -82,30 +86,33 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
         : fill(s.total, { count: all.length });
   return (
     <Card title={title} aside={<span>{aside}</span>} className="c12">
-      <QueryBlock signal="k8s" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={empty ?? s.empty}>
-        {() =>
-          shown.length === 0 ? (
-            <div className="empty">{s.noMatch}</div>
-          ) : (
-            <Table
-              label={title}
-              columns={columns}
-              rows={page.rows.map((r) => ({
-                key: r.key,
-                onClick: r.ref ? () => openDrawer(r.ref!) : undefined,
-                cells: {
-                  ...r.cells,
-                  name: (
-                    <span className="nm">
-                      <Dot tone={r.tone} />
-                      <b>{r.name}</b>
-                    </span>
-                  ),
-                },
-              }))}
-            />
-          )
-        }
+      {/* 整份快照旧了也在 collection 里（agent_silent），不再另挂 K8s 新鲜度，免得同一件事说两遍 */}
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={collectionEmpty(view, empty ?? s.empty)}>
+        {() => (
+          <CollectedBody view={view}>
+            {shown.length === 0 ? (
+              <div className="empty">{s.noMatch}</div>
+            ) : (
+              <Table
+                label={title}
+                columns={columns}
+                rows={page.rows.map((r) => ({
+                  key: r.key,
+                  onClick: r.ref ? () => openDrawer(r.ref!) : undefined,
+                  cells: {
+                    ...r.cells,
+                    name: (
+                      <span className="nm">
+                        <Dot tone={r.tone} />
+                        <b>{r.name}</b>
+                      </span>
+                    ),
+                  },
+                }))}
+              />
+            )}
+          </CollectedBody>
+        )}
       </QueryBlock>
       {shown.length > KIND_PAGE && (
         <div className="card-ft">

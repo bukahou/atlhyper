@@ -4,6 +4,7 @@ import { resolveViewState, type ViewStateInput } from "./query-view-state";
 const base: ViewStateInput = {
   requireCluster: true,
   clusterListLoaded: true,
+  clusterListFailed: false,
   hasCluster: true,
   hasData: false,
   isEmpty: false,
@@ -15,6 +16,10 @@ const base: ViewStateInput = {
 describe("resolveViewState", () => {
   it("集群列表还没加载完：加载中，而不是「无集群」", () => {
     expect(resolveViewState({ ...base, clusterListLoaded: false, hasCluster: false, isPending: true })).toBe("loading");
+  });
+
+  it("集群列表没取到：不断定「无集群」", () => {
+    expect(resolveViewState({ ...base, clusterListLoaded: false, clusterListFailed: true, hasCluster: false, isPending: true })).toBe("cluster-unknown");
   });
 
   it("列表加载完仍没有集群：无集群，先于加载中判定", () => {

@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
@@ -51,7 +52,7 @@ func TestNodePods_MatchesSpec(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, err := json.Marshal(map[string]any{"message": "ok", "data": out})
+	body, err := json.Marshal(map[string]any{"message": "ok", "data": out, "collection": convert.ListCollectionOf(snap, cluster.StaleKindPods, time.Now())})
 	if err != nil {
 		t.Fatal(err)
 	}

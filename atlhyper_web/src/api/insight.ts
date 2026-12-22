@@ -24,8 +24,7 @@ export type InsightScope =
   | "slo"
   | "slo.domain"
   | "capacity"
-  | "errors"
-  | "error";
+  | "errors";
 
 /** window 只有 slo.domain 用（与 SLO 页同一个统计窗口） */
 /** 顶栏的时间（日志、链路、服务、依赖图、错误几页的结论用）：相对范围 since，或绝对范围 from / to */
@@ -37,7 +36,9 @@ export interface InsightRange {
 
 /** 错误页的结论与列表同样按服务、类别筛 */
 export type ErrorsInsightFilter = NonNullable<operations["getErrorsInsight"]["parameters"]["query"]>;
-export type InsightFilter = Pick<ErrorsInsightFilter, "service" | "class">;
+type LogsInsightFilter = NonNullable<operations["getLogsInsight"]["parameters"]["query"]>;
+/** 错误页：服务（及其命名空间）、类别、环境；服务详情：环境（与详情同一个；空串 = 未标环境）；日志页另带级别与关键词（与柱图同一组） */
+export type InsightFilter = Pick<ErrorsInsightFilter, "service" | "class" | "namespace"> & Pick<LogsInsightFilter, "level" | "query"> & { env?: string };
 
 export function getInsight(
   scope: InsightScope,
@@ -59,6 +60,12 @@ export function getInsight(
 export type OverviewBrief = components["schemas"]["OverviewBrief"];
 export type BriefKPI = components["schemas"]["BriefKPI"];
 
-export async function getOverviewBrief(clusterId: string, signal?: AbortSignal): Promise<OverviewBrief> {
-  return (await get<OverviewBrief>("/api/v2/overview/brief", { cluster_id: clusterId }, signal)).data;
+/** tz 是看的人的设备时区：「最近 7 天」按它的日历切（与事件页的汇总同一个） */
+export async function getOverviewBrief(clusterId: string, tz: string, signal?: AbortSignal): Promise<OverviewBrief> {
+  return (await get<OverviewBrief>("/api/v2/overview/brief", { cluster_id: clusterId, tz }, signal)).data;
+}
+
+/** 事件页那句结论：带看的人的设备时区（与事件页的汇总同一个 tz，「最近 7 天」按它切） */
+export function getIncidentsInsight(clusterId: string, tz: string, signal?: AbortSignal) {
+  return get<Insight>("/api/v2/insights/incidents", { cluster_id: clusterId, tz }, signal);
 }

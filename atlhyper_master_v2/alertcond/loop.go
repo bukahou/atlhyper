@@ -2,6 +2,7 @@ package alertcond
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -14,9 +15,15 @@ const (
 	tickTimeout = 20 * time.Second
 )
 
-// Start 从没关闭的条件事件恢复进度，然后每 30 秒判一次
-func (s *Service) Start() {
-	s.restore()
+// restoreRetryWaits 启动时读没关闭的事件失败后，隔多久再读（逐次加长）；全部用完仍失败则启动失败
+var restoreRetryWaits = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}
+
+// Start 从没关闭的条件事件恢复进度，然后每 30 秒判一次。
+// 没关闭的事件读不出来时重试，仍读不出来返回 error、不开始判断：带着空的进度判，同一个持续过线的条件会另开一起
+func (s *Service) Start() error {
+	if err := s.restoreWithRetry(); err != nil {
+		return fmt.Errorf("恢复告警条件的进度失败: %w", err)
+	}
 	if s.gate != nil && s.agents != nil {
 		log.Info("自带检测接到告警条件：从外面打不开、证书快到期按在线集群路由里的域名各判一条，过线开事件",
 			string(model.DetectorProbeUnreachable), s.gate.Enabled(model.DetectorProbeUnreachable),
@@ -36,6 +43,38 @@ func (s *Service) Start() {
 			}
 		}
 	}()
+	return nil
+}
+
+// restoreWithRetry 按 restoreRetryWaits 重试 restore；读失败之前不改进度，重试是安全的
+func (s *Service) restoreWithRetry() error {
+	err := s.restore()
+	for _, wait := range restoreRetryWaits {
+		if err == nil {
+			return nil
+		}
+		log.Warn("读没关闭的事件失败，稍后重试", "after", wait, "err", err)
+		if s.waitRetry(wait) != nil {
+			return err
+		}
+		err = s.restore()
+	}
+	return err
+}
+
+// waitRetry 等 d 再重试；停止时提前返回
+func (s *Service) waitRetry(d time.Duration) error {
+	if s.retrySleep != nil {
+		return s.retrySleep(s.ctx, d)
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-s.ctx.Done():
+		return s.ctx.Err()
+	case <-t.C:
+		return nil
+	}
 }
 
 // Stop 停止判断，等这一轮结束
@@ -47,18 +86,18 @@ func (s *Service) Stop() {
 // restore 先接着库里存的判断进度（过线计时、开的或并进的事件、恢复观察），再与库里由条件开立、没关闭的事件对账：
 // 每轮是先写事件变化、后存进度，停机落在两步之间（或存进度失败）时进度会落后于事件——
 // 进度里不是这条条件自己那起没关闭的事件时，以库里的事件为准接着管，否则下一轮会再开一起、旧的没人管。
-// 没存进度的条件事件（存进度之前开的）同样按事件状态接着管；恢复观察从现在起计
-func (s *Service) restore() {
+// 没存进度的条件事件（存进度之前开的）同样按事件状态接着管；恢复观察从现在起计。
+// 没关闭的事件读不出来时返回 error、不动进度（与「没有没关闭的事件」区分开）；进度读不出来时只按事件接（计时从现在起）
+func (s *Service) restore() error {
 	ctx, cancel := context.WithTimeout(s.ctx, tickTimeout)
 	defer cancel()
 	progress, err := s.repo.ListProgress(ctx)
 	if err != nil {
 		log.Warn("读告警条件的判断进度失败，只按没关闭的事件恢复", "err", err)
 	}
-	incidents, _, err := s.sink.GetIncidents(ctx, aiops.IncidentQueryOpts{})
+	incidents, err := s.sink.OpenIncidents(ctx)
 	if err != nil {
-		log.Warn("读没关闭的事件失败，条件事件没有恢复", "err", err)
-		return
+		return err
 	}
 	open := make(map[string]*aiops.Incident, len(incidents))
 	for _, inc := range incidents {
@@ -82,12 +121,13 @@ func (s *Service) restore() {
 			latestOwn[owner] = inc
 		}
 	}
+	recovered := loadRecoveryStarts(ctx, s.sink, open)
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	behind := 0
 	for _, p := range progress {
-		st, ok := stateFromProgress(p, now, open)
+		st, ok := stateFromProgress(p, now, open, recovered)
 		if !ok {
 			continue
 		}
@@ -95,7 +135,7 @@ func (s *Service) restore() {
 			behind++ // 进度落后于库里的条件事件：下面按事件接
 			continue
 		}
-		if ownOpen[p.ConditionID][st.incidentID] && st.alignWithIncident(open[st.incidentID], now) {
+		if ownOpen[p.ConditionID][st.incidentID] && st.alignWithIncident(open[st.incidentID], now, recovered) {
 			behind++
 		}
 		s.states[p.ConditionID] = st
@@ -111,20 +151,21 @@ func (s *Service) restore() {
 			st.detector = &aiops.DetectorTrigger{Key: inc.Detector.Key, Target: inc.Detector.Target}
 		}
 		if inc.State == aiops.StateRecovery {
-			st.phase, st.recovering, st.recoveredAt = phaseRecovering, now, recoveredAtOf(inc)
+			st.phase, st.recovering, st.recoveredAt = phaseRecovering, now, recovered.of(inc)
 		}
 		s.states[id] = st
 	}
 	log.Info("告警条件的进度已恢复", "fromProgress", fromProgress, "fromIncidents", len(s.states)-fromProgress, "progressBehindIncident", behind)
+	return nil
 }
 
 // alignWithIncident 进度里的阶段与库里自己那起事件的状态对不上（进入恢复观察或复发已写、进度没存上）：按事件的状态接着管，
 // 不再发一次同样的变化。返回是否改过；恢复观察从现在起计
-func (st *condState) alignWithIncident(inc *aiops.Incident, now time.Time) bool {
+func (st *condState) alignWithIncident(inc *aiops.Incident, now time.Time, recovered recoveryStarts) bool {
 	ongoing := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
 	switch {
 	case inc.State == aiops.StateRecovery && st.phase == phaseFiring:
-		st.phase, st.recovering, st.recoveredAt = phaseRecovering, now, recoveredAtOf(inc)
+		st.phase, st.recovering, st.recoveredAt = phaseRecovering, now, recovered.of(inc)
 	case ongoing && st.phase == phaseRecovering:
 		st.phase, st.recovering = phaseFiring, time.Time{}
 		st.recurrence = max(st.recurrence, inc.Recurrence)
@@ -157,6 +198,7 @@ func (s *Service) tick() {
 	now := s.now()
 
 	var out []emit
+	var round []stepped
 	var progress []*database.AlertConditionProgress
 	s.mu.Lock()
 	ids := make(map[string]bool, len(conds)+len(s.states))
@@ -182,16 +224,21 @@ func (s *Service) tick() {
 			v = views.verdict(c)
 		}
 		st.remember(id, c, v)
-		emits, drop := st.step(now, c, v, st.trigger, hosts.lookup(st.clusterID, id))
+		s.refreshExpected(st)
+		emits, drop := st.step(now, c, v, st.trigger, hosts.lookup(st.clusterID, id), s.planFor(ctx, st, c, now))
 		out = append(out, emits...)
 		if drop {
 			delete(s.states, id)
 			continue
 		}
+		if len(emits) == 0 {
+			round = append(round, stepped{st: st, c: c, v: v, trigger: st.trigger})
+		}
 		progress = append(progress, st.toProgress(id, now))
 	}
-	builtin, kept := s.stepBuiltins(views, hosts, s.builtinItems(views), now)
+	builtin, kept, rest := s.stepBuiltins(ctx, views, hosts, s.builtinItems(views), now)
 	out = append(out, builtin...)
+	out = append(out, s.reviewExpected(ctx, append(round, rest...), now)...)
 	for _, id := range kept {
 		progress = append(progress, s.states[id].toProgress(id, now))
 	}

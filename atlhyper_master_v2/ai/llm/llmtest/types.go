@@ -30,7 +30,32 @@ type Reply struct {
 	// false 时只写到最后一段内容为止，之后什么都不写（模拟上游没按约定收尾）。
 	Finished bool
 	Usage    llm.Usage // 收尾里带的用量
+	// Stop 收尾里的停止原因怎么写（Finished 时才有收尾）
+	Stop StopWriting
+	// Fault 收尾里夹进的一帧异常（Finished 时才有收尾）
+	Fault Fault
 }
+
+// StopWriting 收尾里的停止原因怎么写
+type StopWriting int
+
+const (
+	StopByContent    StopWriting = iota // 按内容写：有工具调用为「调工具」，否则为「正常说完」
+	StopOmitted                         // 收尾照写（用量、结束标志都在），停止原因空着或那一帧不写
+	StopUnrecognized                    // 写一个该厂商没定义过的停止原因
+)
+
+// Fault 收尾里夹进的一帧异常
+type Fault int
+
+const (
+	FaultNone Fault = iota
+	// FaultUndecodable 停止原因之前夹一帧按该厂商的格式解不开的数据（截断的 JSON），之后照常收尾
+	FaultUndecodable
+	// FaultErrorObject 停止原因之后、结束标志之前收到一个该厂商格式的错误对象，之后照常收尾
+	// （停止原因与结束标志在同一帧的厂商放在那一帧之前）
+	FaultErrorObject
+)
 
 // Ending 写完全部帧之后假上游怎么结束这次响应
 type Ending int
@@ -78,4 +103,7 @@ type Adapter struct {
 	// ToolArgsInOnePiece 不为空 = 该厂商线上格式里工具参数总是一次给全（写明依据），
 	// 「参数分多段到达」用例对它不适用，跳过并输出这条原因
 	ToolArgsInOnePiece string
+	// StopReasonIsEndMarker 不为空 = 该厂商的流里停止原因就是收尾标志（没有另外的结束标志，写明依据）：
+	// 没有停止原因就是没收尾、按未完成，「只有文字、收尾没有停止原因照常说完」对它不适用，跳过并输出这条原因
+	StopReasonIsEndMarker string
 }

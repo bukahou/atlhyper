@@ -24,7 +24,9 @@ const (
 	CodeUnknownTool      = "unknown_tool"
 	CodeTimeout          = "timeout"
 	CodeUnavailable      = "unavailable" // 依赖暂时不可用（集群离线）
-	CodeFailed           = "failed"
+	// CodeCodeBudgetExhausted 这一次调查读代码的次数用完了（一次调查里代码工具与对代码托管的请求都有上限）
+	CodeCodeBudgetExhausted = "code_budget_exhausted"
+	CodeFailed              = "failed"
 )
 
 // maxAuditBodyRunes 审计里记的调用说明（通道、参数、档）的上限
@@ -47,6 +49,8 @@ func FailureCode(err error) string {
 		return CodeTimeout
 	case errors.Is(err, model.ErrClusterOffline):
 		return CodeUnavailable
+	case errors.Is(err, toolkit.ErrCodeBudgetExhausted):
+		return CodeCodeBudgetExhausted
 	}
 	return CodeFailed
 }
@@ -64,6 +68,8 @@ func AuditStatus(code string) int {
 		return http.StatusGatewayTimeout
 	case CodeUnavailable:
 		return http.StatusServiceUnavailable
+	case CodeCodeBudgetExhausted:
+		return http.StatusTooManyRequests
 	}
 	return http.StatusInternalServerError
 }

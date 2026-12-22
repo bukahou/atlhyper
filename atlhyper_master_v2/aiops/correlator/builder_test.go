@@ -2,10 +2,13 @@
 package correlator
 
 import (
+	"sort"
 	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
+	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/log"
@@ -338,7 +341,7 @@ func TestBuildFromSnapshot_MergesK8sServicesIntoTracedName(t *testing.T) {
 		}},
 	}
 	otel := &cluster.OTelSnapshot{SLOIngress: []slo.IngressSLO{{ServiceKey: "shop/gateway"}}}
-	names := aiops.ServiceEntityNames{"shop/gateway": "gateway-dev", "shop/gateway-headless": "gateway-dev"}
+	names := aiops.ServiceEntityNames{"shop/gateway": {Namespace: "shop", Name: "gateway-dev"}, "shop/gateway-headless": {Namespace: "shop", Name: "gateway-dev"}}
 
 	g := BuildFromSnapshot("c1", snap, otel, names)
 
@@ -381,4 +384,205 @@ func TestBuildFromSnapshot_EmptyNamesSameGraph(t *testing.T) {
 	if a, b := Fingerprint(BuildFromSnapshot("c1", snap, otel, nil)), Fingerprint(BuildFromSnapshot("c1", snap, otel, aiops.ServiceEntityNames{})); a != b {
 		t.Errorf("指纹不同：%s / %s", a, b)
 	}
+}
+
+// 依赖图的调用边读合成的调用边（callgraph）：被调方这段时间没有自己的段（没起来）时，调用方记的出站段照样连出这条边；
+// 同名服务在不同命名空间各是各的实体；认不出的对端不连边
+func TestBuildFromSnapshot_CallerEdgeWhenCalleeHasNoSpans(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{Services: []cluster.Service{
+		{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout"}},
+		{Summary: cluster.ServiceSummary{Namespace: "pay", Name: "checkout"}},
+	}}
+	otel := &cluster.OTelSnapshot{APMTopology: &apm.Topology{
+		Nodes:      []apm.TopologyNode{{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service"}},
+		CallerSide: true,
+		CallerEdges: []apm.CallerEdge{
+			{Namespace: "shop", Service: "gateway", PeerHost: "checkout.shop.svc.cluster.local", Calls: 50, Errors: 50},
+			{Namespace: "shop", Service: "gateway", PeerHost: "api.example.com", Calls: 5},
+		},
+	}}
+	graph := BuildFromSnapshot("test", snap, otel, nil)
+	var calls []string
+	for _, edge := range graph.Edges {
+		if edge.Type == "calls" {
+			calls = append(calls, edge.From+" -> "+edge.To)
+		}
+	}
+	want := aiops.EntityKey("shop", "service", "gateway") + " -> " + aiops.EntityKey("shop", "service", "checkout")
+	if len(calls) != 1 || calls[0] != want {
+		t.Fatalf("calls 边 = %v, want [%s]", calls, want)
+	}
+}
+
+// ==================== 有链路数据的服务都是实体 ====================
+
+// serviceNodes 图里的服务节点键，排好序
+func serviceNodes(g *aiops.DependencyGraph) []string {
+	var keys []string
+	for key, n := range g.Nodes {
+		if n.Type == "service" {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func callEdges(g *aiops.DependencyGraph) []string {
+	var out []string
+	for _, e := range g.Edges {
+		if e.Type == "calls" {
+			out = append(out, e.From+" -> "+e.To)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// 有链路数据、是拓扑里的节点，却没有任何调用边、集群里也没有同名 K8s Service 的服务：照样是依赖图上的服务实体，
+// 评分才会遍历到它（它的异常按「命名空间 + 服务名」落在这个键上）
+func TestBuildFromSnapshot_TracedServiceWithoutEdgesIsNode(t *testing.T) {
+	otel := &cluster.OTelSnapshot{
+		APMServices: []apm.APMService{{Namespace: "shop", Name: "worker", SuccessRate: 0}},
+		APMTopology: &apm.Topology{
+			Nodes:      []apm.TopologyNode{{Id: "shop/worker", Name: "worker", Namespace: "shop", Type: "service"}},
+			CallerSide: true,
+		},
+	}
+	g := BuildFromSnapshot("c1", &cluster.ClusterSnapshot{}, otel, nil)
+	n := g.Nodes[aiops.EntityKey("shop", "service", "worker")]
+	if n == nil || n.Type != "service" || n.Namespace != "shop" || n.Name != "worker" {
+		t.Fatalf("孤立的服务节点 = %+v, 全部服务节点 %v", n, serviceNodes(g))
+	}
+}
+
+// 只调数据库的服务：数据库不是服务实体，服务自己仍是实体
+func TestBuildFromSnapshot_ServiceWithOnlyDatabaseEdges(t *testing.T) {
+	otel := &cluster.OTelSnapshot{
+		APMServices: []apm.APMService{{Namespace: "shop", Name: "worker"}},
+		APMTopology: &apm.Topology{
+			Nodes: []apm.TopologyNode{
+				{Id: "shop/worker", Name: "worker", Namespace: "shop", Type: "service"},
+				{Id: "postgresql:orders", Name: "postgresql:orders", Type: "database"},
+			},
+			Edges: []apm.TopologyEdge{{Source: "shop/worker", Target: "postgresql:orders", CallCount: 5}},
+		},
+	}
+	g := BuildFromSnapshot("c1", &cluster.ClusterSnapshot{}, otel, nil)
+	if got := serviceNodes(g); !equalStringSlices(got, []string{"shop/service/worker"}) {
+		t.Errorf("服务节点 = %v, want [shop/service/worker]", got)
+	}
+	if got := callEdges(g); len(got) != 0 {
+		t.Errorf("不应有 calls 边：%v", got)
+	}
+}
+
+// 没有拓扑（拓扑查询失败或旧版 Agent 没给）：服务清单里的服务照样是实体
+func TestBuildFromSnapshot_ServicesWithoutTopology(t *testing.T) {
+	otel := &cluster.OTelSnapshot{APMServices: []apm.APMService{{Namespace: "shop", Name: "worker"}, {Namespace: "", Name: "cron-runner"}}}
+	g := BuildFromSnapshot("c1", &cluster.ClusterSnapshot{}, otel, nil)
+	want := []string{aiops.EntityKey("", "service", "cron-runner"), "shop/service/worker"}
+	sort.Strings(want)
+	if got := serviceNodes(g); !equalStringSlices(got, want) {
+		t.Errorf("服务节点 = %v, want %v", got, want)
+	}
+	if n := g.Nodes[aiops.EntityKey("", "service", "cron-runner")]; n == nil || n.Namespace != aiops.ClusterScope {
+		t.Errorf("没有命名空间的服务按集群级：%+v", n)
+	}
+}
+
+// 同名不同命名空间的两个服务各是各的实体
+func TestBuildFromSnapshot_SameNameDifferentNamespaceTwoNodes(t *testing.T) {
+	otel := &cluster.OTelSnapshot{APMServices: []apm.APMService{{Namespace: "shop", Name: "worker"}, {Namespace: "pay", Name: "worker"}}}
+	g := BuildFromSnapshot("c1", &cluster.ClusterSnapshot{}, otel, nil)
+	if got := serviceNodes(g); !equalStringSlices(got, []string{"pay/service/worker", "shop/service/worker"}) {
+		t.Errorf("服务节点 = %v", got)
+	}
+}
+
+// 调用边时有时无：实体一直是同一个，不重复、不丢；有边那一轮只多出边
+func TestBuildFromSnapshot_EntityStableWhenEdgesComeAndGo(t *testing.T) {
+	services := []apm.APMService{{Namespace: "shop", Name: "gateway"}, {Namespace: "shop", Name: "checkout"}}
+	nodes := []apm.TopologyNode{
+		{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service"},
+		{Id: "shop/checkout", Name: "checkout", Namespace: "shop", Type: "service"},
+	}
+	withEdge := &cluster.OTelSnapshot{APMServices: services, APMTopology: &apm.Topology{
+		Nodes: nodes, Edges: []apm.TopologyEdge{{Source: "shop/gateway", Target: "shop/checkout", CallCount: 10}},
+	}}
+	withoutEdge := &cluster.OTelSnapshot{APMServices: services, APMTopology: &apm.Topology{Nodes: nodes}}
+
+	var rounds [][]string
+	for _, otel := range []*cluster.OTelSnapshot{withEdge, withoutEdge, withEdge} {
+		g := BuildFromSnapshot("c1", &cluster.ClusterSnapshot{}, otel, nil)
+		rounds = append(rounds, serviceNodes(g))
+		if len(g.Nodes) != 2 {
+			t.Errorf("节点数 = %d, want 2（%v）", len(g.Nodes), serviceNodes(g))
+		}
+	}
+	want := []string{"shop/service/checkout", "shop/service/gateway"}
+	for i, got := range rounds {
+		if !equalStringSlices(got, want) {
+			t.Errorf("第 %d 轮服务节点 = %v, want %v", i+1, got, want)
+		}
+	}
+	if got := callEdges(BuildFromSnapshot("c1", &cluster.ClusterSnapshot{}, withEdge, nil)); !equalStringSlices(got, []string{"shop/service/gateway -> shop/service/checkout"}) {
+		t.Errorf("有边那一轮 calls = %v", got)
+	}
+}
+
+// 对照：有调用边的服务，加上服务清单与不加时建出的图一模一样
+func TestBuildFromSnapshot_ServicesWithEdgesUnchanged(t *testing.T) {
+	topo := &apm.Topology{
+		Nodes: []apm.TopologyNode{
+			{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service"},
+			{Id: "shop/checkout", Name: "checkout", Namespace: "shop", Type: "service"},
+		},
+		Edges: []apm.TopologyEdge{{Source: "shop/gateway", Target: "shop/checkout", CallCount: 10}},
+	}
+	before := BuildFromSnapshot("c1", &cluster.ClusterSnapshot{}, &cluster.OTelSnapshot{APMTopology: topo}, nil)
+	after := BuildFromSnapshot("c1", &cluster.ClusterSnapshot{}, &cluster.OTelSnapshot{APMTopology: topo, APMServices: []apm.APMService{
+		{Namespace: "shop", Name: "gateway"}, {Namespace: "shop", Name: "checkout"},
+	}}, nil)
+	if a, b := Fingerprint(before), Fingerprint(after); a != b {
+		t.Errorf("指纹不同：%v / %v", serviceNodes(before), serviceNodes(after))
+	}
+}
+
+// 能对应到 K8s Service 的服务只有一个节点：K8s Service 名与链路名不同（并到链路名上）时不多出 K8s 名的节点；
+// 同一个工作负载在链路里有两个名字（改名前后）时，没并到的那个名字也不另成节点
+func TestBuildFromSnapshot_TracedServiceMappedToK8sServiceOneNode(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "checkout"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-5c", OwnerKind: "Deployment", OwnerName: "checkout"}}},
+		Pods: []cluster.Pod{{
+			Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-5c-a", OwnerKind: "ReplicaSet", OwnerName: "checkout-5c"},
+			Labels:  map[string]string{"app": "checkout"},
+		}},
+		Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout"}, Selector: map[string]string{"app": "checkout"}}},
+		OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{
+			{Namespace: "shop", Name: "checkout-dev", Workload: "checkout"},
+			{Namespace: "shop", Name: "checkout-old", Workload: "checkout"},
+		}},
+	}
+	names := aiops.ServiceEntityNames(serviceresolve.Of(snap).TracedServiceNames())
+	if names.IdentityOf("shop", "checkout").Name != "checkout-dev" {
+		t.Fatalf("前提：K8s Service 应并到 checkout-dev，实际 %v", names)
+	}
+	g := BuildFromSnapshot("c1", snap, snap.OTel, names)
+	if got := serviceNodes(g); !equalStringSlices(got, []string{"shop/service/checkout-dev"}) {
+		t.Errorf("服务节点 = %v, want 只有 shop/service/checkout-dev", got)
+	}
+}
+
+func equalStringSlices(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }

@@ -39,7 +39,7 @@ func invocationOf(c Caller, p channelPolicy, hidden testtools.List) *toolkit.Inv
 	if c.Actor.Kind == ActorSystem {
 		userID = 0
 	}
-	inv := &toolkit.Invocation{UserID: userID, Issuer: issuerOf(c), HistorySource: p.historySource, Allow: c.Allow, Ceiling: p.ceiling}
+	inv := &toolkit.Invocation{UserID: userID, Issuer: issuerOf(c), HistorySource: p.historySource, Allow: c.Allow, Ceiling: p.ceiling, TimeZone: c.TimeZone, Run: c.Run}
 	if !p.keepsTestTools {
 		inv.Hidden = hidden
 	}

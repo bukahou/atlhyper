@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,7 +20,7 @@ type fakeAutonomy struct {
 }
 
 func fullAutonomy() *model.AIAutonomy {
-	return &model.AIAutonomy{Level: 3, TriggerMode: "schedule", UpdatedAt: "2026-12-01T05:00:00Z", UpdatedBy: "alice", AllowedChanges: model.AutonomyChanges, AllowedTargets: model.AutonomyTargetsNow(),
+	return &model.AIAutonomy{Level: 3, Levels: model.AutonomyLevelViews(), TriggerMode: "schedule", UpdatedAt: "2026-12-01T05:00:00Z", UpdatedBy: "alice", AllowedChanges: model.AutonomyChanges, AllowedTargets: model.AutonomyTargetsNow(),
 		Allowlist: []model.AutonomyRule{{Change: model.ChangeRestart, TargetKinds: []string{"Deployment"}, Namespaces: []string{"web"}}},
 		Limits:    model.AutonomyLimits{MaxRounds: 8, MaxToolsPerRound: 5, ToolTimeoutSeconds: 30, ChatMinLevel: 1, MaxTargetsPerRun: 1, WatchMinutes: 10}}
 }
@@ -77,5 +78,36 @@ func TestAutonomy_Responses(t *testing.T) {
 	NewAutonomyHandler(nil).Get(rec, httptest.NewRequest(http.MethodGet, "/api/v2/ai/autonomy", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("没接上：%d", rec.Code)
+	}
+}
+
+// 规格里「每一档怎么用模型」的码与档位清单都与代码同一份；0 档只在人发起时调模型，其余档自动调
+func TestAutonomyLevelsSpec_MatchesCode(t *testing.T) {
+	spec, err := contract.Spec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := spec.Components.Schemas["AIAutonomy"].Value.Properties["levels"].Value.Items.Value
+	var uses, levels []string
+	for _, v := range item.Properties["modelUse"].Value.Enum {
+		uses = append(uses, fmt.Sprint(v))
+	}
+	for _, v := range item.Properties["level"].Value.Enum {
+		levels = append(levels, fmt.Sprint(v))
+	}
+	if want := []string{model.ModelUseOnRequest, model.ModelUseAutomatic}; !slices.Equal(uses, want) {
+		t.Errorf("modelUse 规格 %v 代码 %v", uses, want)
+	}
+	var want []string
+	for _, l := range model.AutonomyLevels {
+		want = append(want, fmt.Sprint(l))
+	}
+	if !slices.Equal(levels, want) {
+		t.Errorf("level 规格 %v 代码 %v", levels, want)
+	}
+	for _, v := range model.AutonomyLevelViews() {
+		if wantUse := map[bool]string{true: model.ModelUseOnRequest, false: model.ModelUseAutomatic}[v.Level == model.AutonomyWatch]; v.ModelUse != wantUse {
+			t.Errorf("%d 档 modelUse = %s，要 %s", v.Level, v.ModelUse, wantUse)
+		}
 	}
 }

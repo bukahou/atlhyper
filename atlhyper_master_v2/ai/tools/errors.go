@@ -35,6 +35,7 @@ type queryErrorsParams struct {
 	Fingerprint string `json:"fingerprint,omitempty" jsonschema:"detail 必填：错误的指纹（16 位十六进制，从 list、事件详情或事件上下文里取）"`
 	Service     string `json:"service,omitempty" jsonschema:"list：只看这个服务（链路里的服务名）"`
 	Namespace   string `json:"namespace,omitempty" jsonschema:"list：只看这个命名空间"`
+	Environment string `json:"environment,omitempty"`
 	State       string `json:"state,omitempty" jsonschema:"list：只看这种状态"`
 	Since       string `json:"since,omitempty" jsonschema:"最近多久，如 15m、1h、24h、7d（不填为 1h）；与 start / end 只给一种"`
 	Start       string `json:"start,omitempty" jsonschema:"某一段时间的开始（RFC 3339，按用户的时区带偏移，如 2026-12-04T17:30:00+09:00）；与 end 成对给"`
@@ -57,6 +58,7 @@ func errorsTool(d Deps) *toolkit.Tool {
 			s.Properties["action"].Enum = []any{errorsActionList, errorsActionDetail}
 			s.Properties["state"].Enum = anySlice(model.ErrorStates)
 			s.Properties["since"].Pattern = errorsSincePattern
+			environmentProp(s)
 		},
 		Refs: func(p queryErrorsParams) []toolkit.Ref { return serviceRef(p.Service) },
 		Handler: func(ctx context.Context, clusterID string, p queryErrorsParams) (string, error) {
@@ -84,7 +86,8 @@ func errorsTool(d Deps) *toolkit.Tool {
 				}
 				return marshal(errorDetailForModel(detail))
 			default:
-				list, err := d.Errors.List(ctx, errorgroups.ListQuery{ClusterID: clusterID, From: from, To: to, Service: p.Service, State: p.State, CanReadContent: content})
+				list, err := d.Errors.List(ctx, errorgroups.ListQuery{ClusterID: clusterID, From: from, To: to, Service: p.Service, State: p.State, Env: envFilter(p.Environment),
+					CanReadContent: content, Hidden: hiddenOf(ctx)})
 				if err != nil {
 					return "", fmt.Errorf("读错误分组失败: %w", err)
 				}

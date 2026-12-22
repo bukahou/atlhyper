@@ -44,7 +44,7 @@ func probeWhere(metric, clusterID string, since time.Duration) (string, []any) {
 	where := fmt.Sprintf("ServiceName = ? AND MetricName = ? AND TimeUnix >= now() - INTERVAL %d SECOND", sinceSeconds(since))
 	args := []any{ProbeServiceName, metric}
 	if clusterID != "" {
-		where += fmt.Sprintf(" AND ResourceAttributes['%s'] = ?", ProbeResourceCluster)
+		where += " AND " + resourceAttrExpr("", ProbeResourceCluster) + " = ?"
 		args = append(args, clusterID)
 	}
 	return where, args
@@ -58,7 +58,7 @@ func probeRangeWhere(metric, clusterID string, rng repository.ProbeRange) (strin
 	where := "ServiceName = ? AND MetricName = ? AND TimeUnix >= ? AND TimeUnix < ?"
 	args := []any{ProbeServiceName, metric, rng.From.UTC(), rng.To.UTC()}
 	if clusterID != "" {
-		where += fmt.Sprintf(" AND ResourceAttributes['%s'] = ?", ProbeResourceCluster)
+		where += " AND " + resourceAttrExpr("", ProbeResourceCluster) + " = ?"
 		args = append(args, clusterID)
 	}
 	return where, args
@@ -66,13 +66,14 @@ func probeRangeWhere(metric, clusterID string, rng repository.ProbeRange) (strin
 
 func buildProbeAttemptsQuery(where string, attempts int) string {
 	return fmt.Sprintf(`
-		SELECT Attributes['%s'] AS host, TimeUnix, Attributes['%s'], Attributes['%s'], Attributes['%s']
+		SELECT Attributes['%[1]s'] AS host, TimeUnix, Attributes['%[2]s'], Attributes['%[3]s'], Attributes['%[4]s'],
+		       Attributes['%[5]s'], Attributes['%[6]s'], mapContains(Attributes, '%[6]s')
 		FROM otel_metrics_gauge
-		WHERE %s
+		WHERE %[7]s
 		ORDER BY host, TimeUnix DESC
-		LIMIT %d BY host
-		LIMIT %d`,
-		ProbeAttrHost, ProbeAttrPath, ProbeAttrStatusCode, ProbeAttrErrorType, where, attempts, probeRowLimit)
+		LIMIT %[8]d BY host
+		LIMIT %[9]d`,
+		ProbeAttrHost, ProbeAttrPath, ProbeAttrStatusCode, ProbeAttrErrorType, ProbeAttrServer, ProbeAttrContentType, where, attempts, probeRowLimit)
 }
 
 func buildProbePhasesQuery(where string) string {
@@ -114,9 +115,10 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 		return nil, fmt.Errorf("query probe attempts: %w", err)
 	}
 	for rows.Next() {
-		var host, path, code, errType string
+		var host, path, code, errType, server, contentType string
 		var at time.Time
-		if err := rows.Scan(&host, &at, &path, &code, &errType); err != nil {
+		var headersKnown bool
+		if err := rows.Scan(&host, &at, &path, &code, &errType, &server, &contentType, &headersKnown); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -127,7 +129,8 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 			latestAt[host] = at
 		}
 		status, _ := strconv.Atoi(code) // 没收到回应时为空串 → 0
-		h.Attempts = append(h.Attempts, probe.Attempt{At: at.UTC().Format(time.RFC3339), Path: path, StatusCode: status, ErrorType: errType})
+		h.Attempts = append(h.Attempts, probe.Attempt{At: at.UTC().Format(time.RFC3339), Path: path, StatusCode: status, ErrorType: errType,
+			Server: server, ContentType: contentType, HeadersKnown: headersKnown})
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -316,6 +319,59 @@ func (r *probeRepository) Buckets(ctx context.Context, clusterID, host string, r
 		}
 		last := &out[len(out)-1]
 		last.Buckets = append(last.Buckets, *cells[k])
+	}
+	return out, nil
+}
+
+// probeLastFailureWhere 一个域名在这段时间里没打开的：状态码类别不在打得开的类别里（没收到回应的类别为空，也算）
+func probeLastFailureWhere(clusterID, host string, rng repository.ProbeRange, expect string) (string, []any) {
+	where, args := probeRangeWhere(ProbeMetricStatus, clusterID, rng)
+	where += fmt.Sprintf(" AND Attributes['%s'] = ?", ProbeAttrHost)
+	args = append(args, host)
+	good := probe.SucceededClasses(expect)
+	where += fmt.Sprintf(" AND Attributes['%s'] NOT IN (%s)", ProbeAttrStatusClass, strings.TrimSuffix(strings.Repeat("?, ", len(good)), ", "))
+	for _, c := range good {
+		args = append(args, c)
+	}
+	return where, args
+}
+
+func buildProbeLastFailureQuery(where string) string {
+	return fmt.Sprintf(`
+		SELECT TimeUnix, Attributes['%[1]s'], Attributes['%[2]s'], Attributes['%[3]s'],
+		       Attributes['%[4]s'], Attributes['%[5]s'], mapContains(Attributes, '%[5]s')
+		FROM otel_metrics_gauge
+		WHERE %[6]s
+		ORDER BY TimeUnix DESC
+		LIMIT 1`,
+		ProbeAttrPath, ProbeAttrStatusCode, ProbeAttrErrorType, ProbeAttrServer, ProbeAttrContentType, where)
+}
+
+// LastFailure 见 ProbeQueryRepository
+func (r *probeRepository) LastFailure(ctx context.Context, clusterID, host string, rng repository.ProbeRange, expect string) ([]probe.Attempt, error) {
+	skips := newScanSkips("probeLastFailure")
+	defer skips.report()
+	where, args := probeLastFailureWhere(clusterID, host, rng, expect)
+	rows, err := r.client.Query(ctx, buildProbeLastFailureQuery(where), args...)
+	if err != nil {
+		return nil, fmt.Errorf("query probe last failure: %w", err)
+	}
+	defer rows.Close()
+	out := []probe.Attempt{}
+	for rows.Next() {
+		var path, code, errType, server, contentType string
+		var at time.Time
+		var headersKnown bool
+		if err := rows.Scan(&at, &path, &code, &errType, &server, &contentType, &headersKnown); err != nil {
+			skips.add(err)
+			continue
+		}
+		status, _ := strconv.Atoi(code) // 没收到回应时为空串 → 0
+		out = append(out, probe.Attempt{At: at.UTC().Format(time.RFC3339), Path: path, StatusCode: status, ErrorType: errType,
+			Server: server, ContentType: contentType, HeadersKnown: headersKnown})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read probe last failure: %w", err)
 	}
 	return out, nil
 }

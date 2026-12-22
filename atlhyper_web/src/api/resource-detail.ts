@@ -2,6 +2,7 @@
  * 资源抽屉：单个对象的详情（GET /api/v2/{kinds}/detail，每类一个接口）。类型由规格生成
  */
 import type { components } from "@/types/api.gen";
+import type { ListCollection } from "./list-collection";
 import { get } from "./request";
 
 type S = components["schemas"];
@@ -73,7 +74,19 @@ const PATH: Record<DetailKind, string> = {
 
 export const hasDetail = (kind: string): kind is DetailKind => kind in PATH;
 
-export async function getResourceDetail<K extends DetailKind>(kind: K, params: { cluster_id: string; namespace: string; name: string }, signal?: AbortSignal): Promise<ResourceDetails[K]> {
-  const res = await get<{ message: string; data: ResourceDetails[K] }>(PATH[kind], params, signal);
-  return res.data.data;
+/** 详情与这一类这一轮的采集情况（沿用上次时详情是 collection.lastSuccessAt 那一次采到的） */
+export interface Detailed<T> {
+  item: T;
+  collection: ListCollection;
+}
+
+export async function getResourceDetail<K extends DetailKind>(kind: K, params: { cluster_id: string; namespace: string; name: string }, signal?: AbortSignal): Promise<Detailed<ResourceDetails[K]>> {
+  const res = await get<{ message: string; data: ResourceDetails[K]; collection: ListCollection }>(PATH[kind], params, signal);
+  return { item: res.data.data, collection: res.data.collection };
+}
+
+/** 详情 404 not_collected（规格 DetailNotCollected）：找不到对象、而这一类这一轮没采到，取出这一类的采集情况；别的错误返回 null */
+export function notCollectedOf(error: unknown): ListCollection | null {
+  const data = (error as { response?: { data?: Partial<S["DetailNotCollected"]> } } | null)?.response?.data;
+  return data?.code === "not_collected" && data.collection ? data.collection : null;
 }

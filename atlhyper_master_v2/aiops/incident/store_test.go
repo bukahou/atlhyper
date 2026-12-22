@@ -15,6 +15,7 @@ type fakeIncidentRepo struct {
 	database.AIOpsIncidentRepository
 	entities map[string]*database.AIOpsIncidentEntity
 	timeline []*database.AIOpsIncidentTimeline
+	signals  []*database.AIOpsIncidentSignal
 }
 
 func newFakeRepo() *fakeIncidentRepo {
@@ -27,9 +28,12 @@ func (f *fakeIncidentRepo) RaiseSeverity(context.Context, string, string, float6
 func (f *fakeIncidentRepo) MarkEscalated(context.Context, string, time.Time) error        { return nil }
 func (f *fakeIncidentRepo) UpdatePeakRisk(context.Context, string, float64) error         { return nil }
 func (f *fakeIncidentRepo) UpdateRootCause(context.Context, string, string) error         { return nil }
-func (f *fakeIncidentRepo) IncrementRecurrence(context.Context, string) error             { return nil }
-func (f *fakeIncidentRepo) SetAnomalyDuration(context.Context, string, time.Time) error   { return nil }
-func (f *fakeIncidentRepo) Resolve(context.Context, string, time.Time, string) error      { return nil }
+func (f *fakeIncidentRepo) RecordRecurrence(_ context.Context, _, _ string, t *database.AIOpsIncidentTimeline) error {
+	f.timeline = append(f.timeline, t)
+	return nil
+}
+func (f *fakeIncidentRepo) SetAnomalyDuration(context.Context, string, time.Time) error { return nil }
+func (f *fakeIncidentRepo) Resolve(context.Context, string, time.Time, string) error    { return nil }
 func (f *fakeIncidentRepo) AddEntity(_ context.Context, e *database.AIOpsIncidentEntity) error {
 	cp := *e
 	f.entities[e.IncidentID+"|"+e.EntityKey] = &cp
@@ -45,7 +49,8 @@ func (f *fakeIncidentRepo) GetEntities(_ context.Context, id string) ([]*databas
 	}
 	return out, nil
 }
-func (f *fakeIncidentRepo) UpsertSignal(context.Context, *database.AIOpsIncidentSignal) error {
+func (f *fakeIncidentRepo) UpsertSignal(_ context.Context, sig *database.AIOpsIncidentSignal) error {
+	f.signals = append(f.signals, sig)
 	return nil
 }
 func (f *fakeIncidentRepo) AddTimeline(_ context.Context, t *database.AIOpsIncidentTimeline) error {
@@ -197,5 +202,45 @@ func TestRecoveryStartedAt(t *testing.T) {
 				t.Errorf("RecoveryStartedAt() = %v, %v; want %v, %v", got, ok, tt.want, tt.wantOK)
 			}
 		})
+	}
+}
+
+// 检测记录与证据另存给模型的原文：有单独写法的信号用它，没有的用给人的原文；给人的原文逐字不变（阳性对照）
+func TestStore_SignalTimelineKeepsModelDetail(t *testing.T) {
+	repo := newFakeRepo()
+	s := NewStore(repo)
+	signals := []aiops.RiskSignal{
+		{Metric: "container_anomaly", Score: 0.95, Detail: "容器异常: 容器 app: 内存超限被终止", ModelDetail: "容器异常: 容器 app: OOMKilled", Reason: "OOMKilled"},
+		{Metric: "critical_event", Score: 0.85, Detail: "K8s 事件 Unhealthy: probe"},
+	}
+	apply(s, aiops.TransitionCreated, selfSubject("ns/pod/a", 0.6, 0.48, signals...))
+	var row *database.AIOpsIncidentTimeline
+	for _, tl := range repo.timeline {
+		if tl.EventType == aiops.TimelineAnomalyDetected {
+			row = tl
+		}
+	}
+	if row == nil || row.Detail != "容器异常: 容器 app: 内存超限被终止；K8s 事件 Unhealthy: probe" ||
+		row.ModelDetail != "容器异常: 容器 app: OOMKilled；K8s 事件 Unhealthy: probe" {
+		t.Fatalf("检测记录：%+v", row)
+	}
+	got := map[string]*database.AIOpsIncidentSignal{}
+	for _, sig := range repo.signals {
+		got[sig.Metric] = sig
+	}
+	if c := got["container_anomaly"]; c == nil || c.ModelDetail != "容器异常: 容器 app: OOMKilled" || c.Detail != "容器异常: 容器 app: 内存超限被终止" {
+		t.Errorf("证据：%+v", c)
+	}
+	if e := got["critical_event"]; e == nil || e.ModelDetail != "" {
+		t.Errorf("没有单独写法的证据：%+v", e)
+	}
+
+	// 阳性对照：所有信号都没有单独写法时，检测记录不另存
+	repo2 := newFakeRepo()
+	apply(NewStore(repo2), aiops.TransitionCreated, selfSubject("ns/pod/b", 0.6, 0.48, signals[1]))
+	for _, tl := range repo2.timeline {
+		if tl.ModelDetail != "" {
+			t.Errorf("不另存：%+v", tl)
+		}
 	}
 }

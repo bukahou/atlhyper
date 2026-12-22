@@ -37,11 +37,32 @@ func logsInsight(total, errs int64, topErrors []log.ServiceErrorCount) *model.In
 		return &model.Insight{Tone: model.ToneOK, Headline: model.NewPhrase(CodeLogsOK, map[string]any{"total": total})}
 	}
 	out := &model.Insight{Tone: model.ToneWarn, Headline: model.NewPhrase(CodeLogsErrors, map[string]any{"count": errs, "total": total})}
-	if len(topErrors) > 0 {
-		top := topErrors[0] // 已按错误数从多到少
+	if top, ok := topErrorService(topErrors); ok {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeLogsTopService, map[string]any{"service": top.Service, "count": top.Count}))
 	}
 	return out
+}
+
+// topErrorService 错误最多的服务：摘要按（命名空间，服务名，环境）分行，句子不分环境（与前一句同一组条件 = 全部环境），
+// 所以同一（命名空间，服务名）的几个环境先加起来再比；同数时取摘要里排在前的
+func topErrorService(rows []log.ServiceErrorCount) (log.ServiceErrorCount, bool) {
+	type key struct{ ns, name string }
+	sums := map[key]int64{}
+	var order []key
+	for _, r := range rows {
+		k := key{r.Namespace, r.Service}
+		if _, seen := sums[k]; !seen {
+			order = append(order, k)
+		}
+		sums[k] += r.Count
+	}
+	var best log.ServiceErrorCount
+	for _, k := range order {
+		if n := sums[k]; n > best.Count {
+			best = log.ServiceErrorCount{Namespace: k.ns, Service: k.name, Count: n}
+		}
+	}
+	return best, best.Count > 0
 }
 
 // buildTraces 链路页（网关按页面的时间窗现查过时用 req.APM，否则用快照的 apm.SnapshotWindow）：这个服务的请求有没有出错、P95、
@@ -54,18 +75,18 @@ func buildTraces(ctx context.Context, src ResourceSource, req Request) (*model.I
 	if snap == nil {
 		return nil, model.ErrSnapshotNotReady
 	}
-	out, err := tracesInsight(req.APM.Apply(snap), req.Key)
+	out, err := tracesInsight(req.APM.Apply(snap), req.Key, req.Env)
 	if err != nil {
 		return nil, err
 	}
 	return withSpan(out, windowSpan(req, req.APM != nil, apm.SnapshotWindow)), nil
 }
 
-func tracesInsight(snap *cluster.ClusterSnapshot, service string) (*model.Insight, error) {
+func tracesInsight(snap *cluster.ClusterSnapshot, service string, env *string) (*model.Insight, error) {
 	if snap.OTel == nil {
 		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(CodeTracesNone, nil)}, nil
 	}
-	o := convert.TraceOverview(snap.OTel.APMServices, snap.OTel.APMTopology, service)
+	o := convert.TraceOverview(snap, snap.OTel.APMServices, snap.OTel.APMTopology, service, env)
 	if o == nil {
 		return nil, ErrNotFound
 	}
@@ -79,8 +100,10 @@ func tracesInsight(snap *cluster.ClusterSnapshot, service string) (*model.Insigh
 	} else {
 		out.Headline = model.NewPhrase(CodeTracesOK, map[string]any{"service": o.Service, "total": o.Requests, "p95Ms": o.P95Ms})
 	}
-	if o.Slowest != nil && o.Slowest.SharePct >= 1 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeServiceTimeIn, map[string]any{"callee": o.Slowest.Name, "pct": o.Slowest.SharePct}))
+	if o.Slowest != nil {
+		if p, ok := timeInPhrase(o.Slowest.Name, o.Slowest.SharePct); ok {
+			out.Detail = append(out.Detail, p)
+		}
 	}
 	return out, nil
 }

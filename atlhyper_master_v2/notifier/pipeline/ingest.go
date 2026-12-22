@@ -81,6 +81,9 @@ func (p *AlertPipeline) updateFiring(state *alertState, incoming alert.Alert) {
 	raised := incoming.Severity.Rank() > previous.Severity.Rank()
 
 	incoming.StartsAt = previous.StartsAt
+	if promoted || raised {
+		state.rootCovered = false // 它自己的新变化：不再算在源头的通知里（还归在持续中的源头下面时照样被压住）
+	}
 	switch {
 	case promoted:
 		state.wantKind = alert.KindFiring

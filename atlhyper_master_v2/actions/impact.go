@@ -7,16 +7,25 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
 
-// request 一个 Pod 申请的 CPU（毫核）与内存（字节）
-type request struct{ cpu, mem int64 }
+// request 一个 Pod 申请的 CPU（毫核）与内存（字节）；unknown = 有一项的写法认不出，两个数不全
+type request struct {
+	cpu, mem int64
+	unknown  bool
+}
 
-func (r request) add(o request) request { return request{r.cpu + o.cpu, r.mem + o.mem} }
-func (r request) sub(o request) request { return request{r.cpu - o.cpu, r.mem - o.mem} }
+func (r request) add(o request) request {
+	return request{r.cpu + o.cpu, r.mem + o.mem, r.unknown || o.unknown}
+}
+
+func (r request) sub(o request) request {
+	return request{r.cpu - o.cpu, r.mem - o.mem, r.unknown || o.unknown}
+}
 
 // fitsIn free 里能放几个 r；r 什么都不申请时 -1（放多少都行）
 func (r request) fitsIn(free request) int {
@@ -34,7 +43,13 @@ func (r request) fitsIn(free request) int {
 }
 
 func requestOf(m map[string]string) request {
-	return request{modelv3.ParseCPU(m["cpu"]), modelv3.ParseMemory(m["memory"])}
+	return quantitiesOf(m["cpu"], m["memory"])
+}
+
+func quantitiesOf(cpu, memory string) request {
+	c, okCPU := modelv3.ParseCPU(cpu)
+	m, okMem := modelv3.ParseMemory(memory)
+	return request{c, m, !okCPU || !okMem}
 }
 
 // ImpactFor 做这个改动之前看「会发生什么」（方案批准前与资源页的操作弹窗共用）；对象不在快照里时为 nil
@@ -54,8 +69,12 @@ func impactOf(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanImpa
 	out.PodCPUMilli, out.PodMemoryBytes = newReq.cpu, newReq.mem
 
 	free, known := nodeFree(snap)
+	known = known && !oldReq.unknown && !newReq.unknown
 	pods := activePods(snap, w)
 	for _, n := range sortedKeys(free) {
+		if newReq.unknown {
+			break // 改完的 Pod 要多少都不知道：不写每个节点能放几个
+		}
 		out.Room = append(out.Room, model.PlanNodeRoom{Node: n, CPUFreeMilli: free[n].cpu, MemoryFreeBytes: free[n].mem, Fits: newReq.fitsIn(free[n])})
 	}
 	sum := func(r request, extra map[string]request) int {
@@ -167,13 +186,21 @@ func requestOfPod(p *cluster.Pod) request {
 	return total
 }
 
-// nodeFree 能放新 Pod 的节点（就绪、没封锁）：可分配减去没结束的 Pod 的申请；known = 至少一个节点有可分配量
+// nodeFree 能放新 Pod 的节点（就绪、没封锁）：可分配减去没结束的 Pod 的申请。known = 至少一个节点有可分配量，
+// 且没有一个节点的数量认不出（剩多少不知道的节点不列，这时放不放得下也不下结论）
 func nodeFree(snap *cluster.ClusterSnapshot) (map[string]request, bool) {
-	out := map[string]request{}
+	out, known := map[string]request{}, true
 	for i := range snap.Nodes {
 		n := &snap.Nodes[i]
-		alloc := request{modelv3.ParseCPU(n.Allocatable.CPU), modelv3.ParseMemory(n.Allocatable.Memory)}
-		if !n.IsReady() || !n.IsSchedulable() || alloc.cpu <= 0 || alloc.mem <= 0 {
+		if !n.IsReady() || !n.IsSchedulable() {
+			continue
+		}
+		alloc := quantitiesOf(n.Allocatable.CPU, n.Allocatable.Memory)
+		if alloc.unknown {
+			known = false
+			continue
+		}
+		if alloc.cpu <= 0 || alloc.mem <= 0 {
 			continue
 		}
 		out[n.Summary.Name] = alloc
@@ -184,12 +211,18 @@ func nodeFree(snap *cluster.ClusterSnapshot) (map[string]request, bool) {
 			out[p.Summary.NodeName] = f.sub(requestOfPod(p))
 		}
 	}
-	return out, len(out) > 0
+	for name, f := range out {
+		if f.unknown {
+			known = false
+			delete(out, name)
+		}
+	}
+	return out, known && len(out) > 0
 }
 
 // activePods 这个对象名下没结束的 Pod
 func activePods(snap *cluster.ClusterSnapshot, w *workload) []*cluster.Pod {
-	all, _ := snap.PodsOwnedBy(w.namespace, w.kind, w.name)
+	all, _ := serviceresolve.Of(snap).PodsOwnedBy(w.namespace, w.kind, w.name)
 	out := all[:0:0]
 	for _, p := range all {
 		if p.Status.Phase != "Succeeded" && p.Status.Phase != "Failed" {

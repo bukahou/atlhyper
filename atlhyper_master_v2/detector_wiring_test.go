@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -35,5 +36,19 @@ func TestDetectorParams_BaselineSigmaFloor(t *testing.T) {
 	}
 	if p.SigmaFloorPercent <= 0 || p.ErrorRateSigmaFloorPoints <= 0 {
 		t.Errorf("下限要随参数下发：%+v", p)
+	}
+}
+
+// 设置页「容器出问题」写的三个时长取自检测自己的常量：刚崩溃过算多久、重新就绪后稳定多久提前不算、之前多久内崩过的不提前
+func TestDetectorParams_ContainerRecentCrash(t *testing.T) {
+	p := detectorParams(time.Minute)[model.DetectorContainer]
+	if p.RecentCrashSeconds != int(baseline.RecentCrashWindow.Seconds()) {
+		t.Errorf("recentCrashSeconds = %d，want %v", p.RecentCrashSeconds, baseline.RecentCrashWindow)
+	}
+	if p.RecentCrashStableSeconds != int(baseline.RecentCrashStableReady.Seconds()) || p.RecentCrashStableSeconds <= 0 {
+		t.Errorf("recentCrashStableSeconds = %d，want %v", p.RecentCrashStableSeconds, baseline.RecentCrashStableReady)
+	}
+	if p.RecentCrashRepeatSeconds != int(baseline.RepeatCrashWindow.Seconds()) || p.RecentCrashRepeatSeconds <= 0 {
+		t.Errorf("recentCrashRepeatSeconds = %d，want %v", p.RecentCrashRepeatSeconds, baseline.RepeatCrashWindow)
 	}
 }

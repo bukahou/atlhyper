@@ -86,7 +86,7 @@ func (s *Service) Update(ctx context.Context, incidentID string, upd model.Postm
 	if err != nil {
 		return nil, err
 	}
-	if !recovered(d.State) || row.Status == model.PostmortemConfirmed {
+	if !ended(d.State) || row.Status == model.PostmortemConfirmed {
 		return nil, model.ErrPostmortemState
 	}
 	if err := s.checkOwners(ctx, upd.ActionItems); err != nil {
@@ -95,7 +95,7 @@ func (s *Service) Update(ctx context.Context, incidentID string, upd model.Postm
 	if err := setContent(row, *upd.Sections, upd.ActionItems); err != nil {
 		return nil, err
 	}
-	row.Status, row.UpdatedAt = model.PostmortemDraft, s.now().UTC()
+	row.Status, row.UpdatedAt, row.SkipReason = model.PostmortemDraft, s.now().UTC(), ""
 	if err := s.repo.Save(ctx, row); err != nil {
 		return nil, fmt.Errorf("保存复盘: %w", err)
 	}
@@ -108,7 +108,7 @@ func (s *Service) Confirm(ctx context.Context, incidentID, actor string) (*model
 	if err != nil {
 		return nil, err
 	}
-	if !recovered(d.State) || row.Status == model.PostmortemConfirmed {
+	if !ended(d.State) || row.Status == model.PostmortemConfirmed {
 		return nil, model.ErrPostmortemState
 	}
 	times, err := s.times(ctx, d)
@@ -120,7 +120,7 @@ func (s *Service) Confirm(ctx context.Context, incidentID, actor string) (*model
 		return nil, err
 	}
 	now := s.now().UTC()
-	row.Status, row.TimesJSON, row.ConfirmedBy, row.ConfirmedAt, row.UpdatedAt = model.PostmortemConfirmed, string(b), actor, now, now
+	row.Status, row.TimesJSON, row.ConfirmedBy, row.ConfirmedAt, row.UpdatedAt, row.SkipReason = model.PostmortemConfirmed, string(b), actor, now, now, ""
 	if err := s.repo.Save(ctx, row); err != nil {
 		return nil, fmt.Errorf("保存复盘: %w", err)
 	}
@@ -133,18 +133,19 @@ func (s *Service) Skip(ctx context.Context, incidentID, actor string) (*model.Po
 	if err != nil {
 		return nil, err
 	}
-	if !recovered(d.State) || row.Status == model.PostmortemConfirmed {
+	if !ended(d.State) || row.Status == model.PostmortemConfirmed {
 		return nil, model.ErrPostmortemState
 	}
-	row.Status, row.UpdatedAt = model.PostmortemSkipped, s.now().UTC()
+	row.Status, row.UpdatedAt, row.SkipReason = model.PostmortemSkipped, s.now().UTC(), ""
 	if err := s.repo.Save(ctx, row); err != nil {
 		return nil, fmt.Errorf("保存复盘: %w", err)
 	}
-	log.Info("复盘标为不需要", "incident", incidentID, "actor", actor)
+	log.Info("复盘标为不需要", "incident", incidentID, logger.KeyActor, actor)
 	return s.view(ctx, d, row)
 }
 
-// load 事件详情与复盘记录（没有记录时给按严重度推出的默认值，不写库）
+// load 事件详情与复盘记录（没有记录时给推出的默认值，不写库：看严重度；计划内的中断一律不需要，原因是计划内——
+// 不记进库里，之后转成正常故障时默认值跟着变回来）
 func (s *Service) load(ctx context.Context, incidentID string) (*aiops.IncidentDetail, *database.IncidentPostmortem, error) {
 	d := s.incidents.GetIncidentDetail(ctx, incidentID)
 	if d == nil {
@@ -155,19 +156,26 @@ func (s *Service) load(ctx context.Context, incidentID string) (*aiops.IncidentD
 		return nil, nil, fmt.Errorf("读复盘: %w", err)
 	}
 	if row == nil {
-		row = &database.IncidentPostmortem{IncidentID: incidentID, ClusterID: d.ClusterID, Status: model.PostmortemDefaultStatus(d.Severity),
+		row = &database.IncidentPostmortem{IncidentID: incidentID, ClusterID: d.ClusterID, Status: model.PostmortemDefaultStatus(d.Severity, d.IsExpected()),
 			SectionsJSON: "{}", ItemsJSON: "[]", UpdatedAt: s.now().UTC()}
+		if d.IsExpected() {
+			row.SkipReason = model.PostmortemSkipExpected
+		}
 	}
 	return d, row, nil
 }
 
 func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *database.IncidentPostmortem) (*model.Postmortem, error) {
-	out := &model.Postmortem{IncidentID: d.ID, ClusterID: d.ClusterID, Status: row.Status, Required: model.PostmortemRequired(d.Severity),
-		Ready: recovered(d.State), ActionItems: []model.PostmortemActionItem{}, DraftError: row.DraftError, ConfirmedBy: row.ConfirmedBy,
+	out := &model.Postmortem{IncidentID: d.ID, ClusterID: d.ClusterID, Status: row.Status, Required: model.PostmortemRequired(d.Severity, d.IsExpected()),
+		Ready: ended(d.State), ActionItems: []model.PostmortemActionItem{}, DraftError: row.DraftError, ConfirmedBy: row.ConfirmedBy,
 		UpdatedAt: row.UpdatedAt.UTC().Format(time.RFC3339)}
 	out.Sections.Improvements = []string{}
 	if g := d.CoGroup; g != nil && !g.Representative {
-		out.GroupedWith = g.ID
+		out.GroupedWith, out.GroupKind = g.ID, g.Kind
+	}
+	out.LinkedTo = d.RootIncidentID
+	if row.Status == model.PostmortemSkipped && row.SkipReason != "" {
+		out.AutoSkipped = model.PostmortemAutoSkipOf(row.SkipReason)
 	}
 	if err := json.Unmarshal([]byte(row.SectionsJSON), &out.Sections); err != nil {
 		return nil, fmt.Errorf("复盘正文: %w", err)
@@ -207,9 +215,9 @@ func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *databa
 	return out, nil
 }
 
-// times 现算四个时间（第一次发出通知 = 这起事件最早一条发送成功的送达记录）
+// times 现算四个时间（第一次发出通知 = 这起事件最早一条发送成功、要人响应的送达记录；恢复消息不算）
 func (s *Service) times(ctx context.Context, d *aiops.IncidentDetail) (model.PostmortemTimes, error) {
-	first, err := database.FirstDeliveredAt(ctx, s.deliveries, alert.IncidentFingerprint(d.ID))
+	first, err := database.FirstDeliveredAt(ctx, s.deliveries, alert.IncidentFingerprint(d.ID), alert.NeedsResponseKind)
 	if err != nil {
 		return model.PostmortemTimes{}, fmt.Errorf("读送达记录: %w", err)
 	}

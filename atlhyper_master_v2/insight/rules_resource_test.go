@@ -1,6 +1,7 @@
 package insight
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -208,5 +209,28 @@ func TestResourceInsight_CronJobAndStatusKinds(t *testing.T) {
 	got, _ := resourceInsight(snap, resourceKey{"persistentvolumeclaim", "ops", "data"}, nil, now)
 	if got.Headline.Code != CodeResourceStatus || got.Tone != model.ToneWarn || got.Headline.Params["state"] != "pending" || got.Headline.Params["kind"] != "persistentvolumeclaim" {
 		t.Errorf("按状态：%+v", got)
+	}
+}
+
+// 计划内的中断不拿来对照 Job：它为什么断已经知道；转成正常故障后照常点名
+func TestBuildResource_JobIgnoresExpected(t *testing.T) {
+	start := time.Now().Add(-10 * time.Minute)
+	snap := &cluster.ClusterSnapshot{Jobs: []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "data", Name: "sync-3"}, Active: 1, StartTime: &start}}}
+	inc := &aiops.Incident{ID: "inc-1", SubjectName: "checkout", StartedAt: start.Add(time.Minute), Expected: &aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout}}
+	src := snapSource{snap: snap, incidents: []*aiops.Incident{inc}}
+	lines := func() int {
+		got, err := buildResource(context.Background(), src, Request{ClusterID: "c1", Key: "job:data/sync-3"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(got.Detail)
+	}
+	if n := lines(); n != 0 {
+		t.Errorf("计划内的不点名：%d 句", n)
+	}
+	now := time.Now()
+	inc.Expected.OverdueAt = &now
+	if n := lines(); n != 1 {
+		t.Errorf("转成正常故障后点名：%d 句", n)
 	}
 }

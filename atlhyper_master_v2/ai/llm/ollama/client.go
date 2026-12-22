@@ -102,6 +102,8 @@ type streamChunk struct {
 	// 最终 chunk (done=true) 包含统计
 	PromptEvalCount int `json:"prompt_eval_count"`
 	EvalCount       int `json:"eval_count"`
+	// Error 流里报的错（{"error": "..."}）
+	Error string `json:"error,omitempty"`
 }
 
 type chunkMessage struct {
@@ -164,6 +166,8 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 	scanner.Buffer(make([]byte, 0, 64*1024), 512*1024)
 
 	var toolCallCounter int
+	// 流里出现过解不开的行或错误：读到 done 那一行（拿到用量）再按出错收尾，不以完成收尾
+	var malformed error
 
 	for scanner.Scan() {
 		select {
@@ -180,7 +184,17 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 
 		var chunk streamChunk
 		if err := json.Unmarshal([]byte(line), &chunk); err != nil {
-			log.Error("JSON 解析失败", "err", err, "line", line)
+			log.Error("JSON 解析失败", "err", err)
+			if malformed == nil {
+				malformed = fmt.Errorf("%w：%v", llm.ErrStreamMalformed, err)
+			}
+			continue
+		}
+		if chunk.Error != "" {
+			log.Error("Ollama 在流里报错")
+			if malformed == nil {
+				malformed = fmt.Errorf("%w：Ollama 在流里报错", llm.ErrStreamMalformed)
+			}
 			continue
 		}
 
@@ -209,12 +223,14 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 
 		// 完成
 		if chunk.Done {
+			usage := &llm.Usage{InputTokens: chunk.PromptEvalCount, OutputTokens: chunk.EvalCount}
+			if malformed != nil {
+				llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usage, Error: malformed})
+				return
+			}
 			llm.SendChunk(ctx, ch, &llm.Chunk{
-				Type: llm.ChunkDone,
-				Usage: &llm.Usage{
-					InputTokens:  chunk.PromptEvalCount,
-					OutputTokens: chunk.EvalCount,
-				},
+				Type:         llm.ChunkDone,
+				Usage:        usage,
 				FinishReason: finishReasonOf(chunk.DoneReason, toolCallCounter > 0),
 			})
 			return
@@ -227,7 +243,10 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 		return
 	}
 	// 响应体结束了却没等到 done=true 的那一行：上游没按约定收尾
-	llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Error: llm.ErrStreamIncomplete})
+	if malformed == nil {
+		malformed = llm.ErrStreamIncomplete
+	}
+	llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Error: malformed})
 }
 
 // Close 关闭客户端

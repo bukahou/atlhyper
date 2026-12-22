@@ -40,6 +40,8 @@ var actionSources = map[string][]string{
 	// 人在服务详情里点「抓一次剖析」（cluster.operate）；Agent 只连快照里那个 Pod 自己的剖析端口
 	ActionCaptureProfile: {SourceWeb},
 	ActionQueryProbes:    {SourceWeb}, // 页面与通知模块的检测，都由 Master 自己下发
+	// 服务详情里点「立刻重查」（traces.read，主控按服务限频）
+	ActionCheckConformance: {SourceWeb},
 }
 
 // telemetryQueries 观测查询：只读、结果直接回给发起方
@@ -49,13 +51,18 @@ var telemetryQueries = map[string]bool{
 	ActionQueryLogs:        true,
 	ActionQueryMetrics:     true,
 	ActionQueryProbes:      true,
+	ActionCheckConformance: true,
 }
+
+// IsTelemetryQuery 是不是观测查询（只读 ClickHouse 等、结果直接回给发起方）：
+// 指令队列里排在操作后面、排着的条数有上限（见 mq/contract）
+func IsTelemetryQuery(action string) bool { return telemetryQueries[action] }
 
 // RecordsHistory 这条指令是否写进指令历史。
 // Web 发起的观测查询不写：它们只读、访客也能触发，写库会被刷到无限增长；
 // 操作、内容读取（日志 / ConfigMap / Secret）、AI 发起的指令照常写。
 func RecordsHistory(action, source string) bool {
-	return !(source == SourceWeb && telemetryQueries[action])
+	return !(source == SourceWeb && IsTelemetryQuery(action))
 }
 
 // IsValidAction 是否是名单里的动作

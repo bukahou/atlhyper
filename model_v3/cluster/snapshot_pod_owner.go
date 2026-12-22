@@ -59,7 +59,7 @@ func (s *ClusterSnapshot) ownerOf(namespace, kind, name string) *OwnerRef {
 func (s *ClusterSnapshot) HasObject(namespace, kind, name string) (has, known bool) {
 	switch kind {
 	case "Deployment", "StatefulSet", "DaemonSet":
-		return s.hasWorkload(namespace, kind, name), true
+		return s.HasWorkload(namespace, kind, name), true
 	case "Job":
 		for i := range s.Jobs {
 			if j := &s.Jobs[i]; j.Namespace == namespace && j.Name == name {
@@ -79,4 +79,29 @@ func (s *ClusterSnapshot) HasObject(namespace, kind, name string) (has, known bo
 		return found, true
 	}
 	return false, false
+}
+
+// HasWorkload 快照里有没有这个工作负载（Deployment / StatefulSet / DaemonSet；别的类型一律为假）
+func (s *ClusterSnapshot) HasWorkload(namespace, kind, name string) bool {
+	switch kind {
+	case "Deployment":
+		for i := range s.Deployments {
+			if d := &s.Deployments[i].Summary; d.Namespace == namespace && d.Name == name {
+				return true
+			}
+		}
+	case "StatefulSet":
+		for i := range s.StatefulSets {
+			if d := &s.StatefulSets[i].Summary; d.Namespace == namespace && d.Name == name {
+				return true
+			}
+		}
+	case "DaemonSet":
+		for i := range s.DaemonSets {
+			if d := &s.DaemonSets[i].Summary; d.Namespace == namespace && d.Name == name {
+				return true
+			}
+		}
+	}
+	return false
 }

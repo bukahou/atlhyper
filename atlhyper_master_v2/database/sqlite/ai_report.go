@@ -35,6 +35,10 @@ func (d *aiReportDialect) SelectByIncident(incidentID string) (string, []any) {
 	return selectAIReportColumns + ` FROM ai_reports WHERE incident_id = ? ORDER BY created_at DESC`, []any{incidentID}
 }
 
+func (d *aiReportDialect) SelectByID(id int64) (string, []any) {
+	return selectAIReportColumns + ` FROM ai_reports WHERE id = ?`, []any{id}
+}
+
 func (d *aiReportDialect) SelectByCluster(clusterID, role string, limit int) (string, []any) {
 	if role != "" {
 		return selectAIReportColumns + ` FROM ai_reports WHERE cluster_id = ? AND role = ? ORDER BY created_at DESC LIMIT ?`,
@@ -95,6 +99,10 @@ func (d *aiReportDialect) ClearStepContentBefore(before time.Time) (string, []an
 
 func (d *aiReportDialect) UpdateInvestigationSteps(id int64, steps string) (string, []any) {
 	return `UPDATE ai_reports SET investigation_steps = ? WHERE id = ?`, []any{steps, id}
+}
+
+func (d *aiReportDialect) ReplaceTrigger(id int64, from, to string) (string, []any) {
+	return `UPDATE ai_reports SET trigger = ? WHERE id = ? AND trigger = ?`, []any{to, id, from}
 }
 
 func (d *aiReportDialect) ScanRow(rows *sql.Rows) (*database.AIReport, error) {

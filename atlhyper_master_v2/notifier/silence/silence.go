@@ -5,6 +5,7 @@ package silence
 import (
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
@@ -30,25 +31,13 @@ func State(silence *database.NotifySilence, now time.Time) string {
 	}
 }
 
-// Matches 这条静默此刻是否压住这条告警：静默生效中，且集群、命名空间、主体三个条件都满足。
-//
-// 空条件视为满足；填了的条件与告警的对应项逐字比较（主体是精确匹配，不是前缀）。
-// 心跳告警没有命名空间与主体，所以只有不限定这两项的静默（只按集群）才会压住它 ——
-// 维护某个命名空间不应把「整个集群失联」一并压掉
+// Matches 这条静默此刻是否压住这条告警：静默生效中，且集群、命名空间、主体三个条件都满足（怎么比见 subject.Scope）
 func Matches(silence *database.NotifySilence, a *alert.Alert, now time.Time) bool {
 	if State(silence, now) != StateActive {
 		return false
 	}
-	if silence.ClusterID != "" && silence.ClusterID != a.ClusterID {
-		return false
-	}
-	if silence.Namespace != "" && silence.Namespace != a.Label(alert.LabelNamespace) {
-		return false
-	}
-	if silence.Subject != "" && silence.Subject != a.Label(alert.LabelSubject) {
-		return false
-	}
-	return true
+	return subject.Scope{ClusterID: silence.ClusterID, Namespace: silence.Namespace, Subject: silence.Subject}.
+		Covers(a.ClusterID, a.Label(alert.LabelNamespace), a.Label(alert.LabelSubject))
 }
 
 // Match 返回压住这条告警的静默的 id；没有则为 0。

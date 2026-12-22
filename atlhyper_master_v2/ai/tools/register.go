@@ -11,8 +11,11 @@ func Register(reg *toolkit.Registry, d Deps) {
 	if d.Chains != nil && d.Snapshots != nil {
 		reg.Register(figureTool(d.Chains, d.Snapshots, d))
 	}
+	if d.CodeSources != nil {
+		reg.Register(codeSourceTool(d.CodeSources))
+	}
 	if d.GitHub != nil {
-		reg.Register(githubTools(d.GitHub, d.GitHubScope, d.RepoServices, d.Snapshots)...)
+		reg.Register(codeTools(d.GitHub, d.GitHubScope, d.CodeLocator)...)
 	}
 }
 
@@ -32,7 +35,7 @@ func coreTools(d Deps) []*toolkit.Tool {
 
 // catalog 全部工具（含可选的）；只用于列出定义与权限，处理函数不会被调用
 func catalog() []*toolkit.Tool {
-	return append(append(coreTools(Deps{}), figureTool(nil, nil, Deps{})), githubTools(nil, nil, nil, nil)...)
+	return append(append(coreTools(Deps{}), figureTool(nil, nil, Deps{}), codeSourceTool(nil)), codeTools(nil, nil, nil)...)
 }
 
 // PermissionNames 全部工具可能要求的权限（给网关测试核对它们都在权限表里）

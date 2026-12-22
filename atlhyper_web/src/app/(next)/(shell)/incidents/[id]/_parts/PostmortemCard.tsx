@@ -13,6 +13,8 @@ import type { Postmortem, PostmortemAction } from "@/api/postmortem";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { aiCodeMessage } from "@/lib/ai-error";
+import { coGroupPostmortemText } from "@/lib/incident/cogroup";
+import { skippedNoteText } from "@/lib/incident/postmortem-skip";
 import { postmortemActionMutation, postmortemQuery } from "@/queries/postmortem";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -35,6 +37,8 @@ export interface PostmortemIncident {
   subjectName: string;
   severityLabel: string;
   startedAt: string;
+  /** 现在按计划内的中断算：不需要复盘 */
+  planned: boolean;
 }
 
 export function PostmortemCard({ incident }: { incident: PostmortemIncident }) {
@@ -59,7 +63,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
   const [confirming, setConfirming] = useState(false);
   const duration = (sec: number) => durationLabel(sec, t.ui.incidents.duration);
 
-  if (!p.ready) return <div className="card-bd mut">{p.required ? s.notReadyRequired : s.notReadyOptional}</div>;
+  if (!p.ready) return <div className="card-bd mut">{incident.planned ? t.ui.expected.postmortemNotReady : p.required ? s.notReadyRequired : s.notReadyOptional}</div>;
 
   const run = (action: PostmortemAction, done: string) =>
     act.mutate(
@@ -76,7 +80,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
       },
     );
   const exportMd = () => {
-    const md = postmortemMarkdown(p, { subject: incident.subjectName, severity: incident.severityLabel, started: shortDateTime(incident.startedAt, new Date()), duration }, s);
+    const md = postmortemMarkdown(p, { subject: incident.subjectName, severity: incident.severityLabel, started: shortDateTime(incident.startedAt, new Date()), duration, stamp: (iso) => shortDateTime(iso, new Date()) }, s);
     const url = URL.createObjectURL(new Blob([md], { type: "text/markdown;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
@@ -89,9 +93,14 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
 
   return (
     <div className="pm">
+      {p.linkedTo && (
+        <p className="pm-note">
+          {t.aiops.grouping.postmortemAtRoot} <UiLink href={paths.incident(p.linkedTo)}>{t.aiops.grouping.viewRoot}</UiLink>
+        </p>
+      )}
       {p.groupedWith && (
         <p className="pm-note">
-          {t.ui.incidents.coGroup.postmortem} <UiLink href={paths.incident(p.groupedWith)}>{t.ui.incidents.coGroup.view}</UiLink>
+          {coGroupPostmortemText(p.groupKind, t.ui.incidents.coGroup)} <UiLink href={paths.incident(p.groupedWith)}>{t.ui.incidents.coGroup.view}</UiLink>
         </p>
       )}
       <div className="pm-times">
@@ -101,7 +110,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
             <div key={k} className="pm-time">
               <span className="mut2">{s.times[k]}</span>
               <b className="num">{v == null ? s.unknown : duration(v)}</b>
-              <small className="mut2">{s.timesHint[k]}</small>
+              <small className="mut2">{k === "recover" && p.times.lostClosedAt ? fill(s.recoverLost, { at: shortDateTime(p.times.lostClosedAt, new Date()) }) : s.timesHint[k]}</small>
             </div>
           );
         })}
@@ -112,7 +121,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
       {editing ? (
         <PostmortemEditor p={p} onDone={() => setEditing(false)} />
       ) : p.status === "skipped" ? (
-        <p className="mut">{s.skippedNote}</p>
+        <p className="mut">{skippedNoteText(p, s, t.ui.insight.span)}</p>
       ) : !hasContent ? (
         <p className="mut">{s.empty}</p>
       ) : (

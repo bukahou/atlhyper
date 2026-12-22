@@ -51,9 +51,9 @@ func TestConditions_CreateRecordsAuditTarget(t *testing.T) {
 // 手动建方案：对象是方案要改的那个对象（与容量页建方案同一种写法：命名空间 + 类型/名字）
 func TestPlans_CreateRecordsAuditTarget(t *testing.T) {
 	h := NewPlansHandler(&fakePlanner{})
-	body := `{"clusterId":"c1","change":{"kind":"scale","target":{"kind":"Deployment","namespace":"atlhyper-dev","name":"plan-sandbox"},"replicas":2}}`
+	body := `{"clusterId":"c1","change":{"kind":"scale","target":{"kind":"Deployment","namespace":"shop-dev","name":"plan-sandbox"},"replicas":2}}`
 	got := auditedTarget(t, "action_plan", "POST /api/v2/plans", http.MethodPost, "/api/v2/plans", body, h.Create)
-	if got == nil || got.Namespace != "atlhyper-dev" || got.Name != "deployment/plan-sandbox" {
+	if got == nil || got.Namespace != "shop-dev" || got.Name != "deployment/plan-sandbox" {
 		t.Errorf("对象：%+v", got)
 	}
 }

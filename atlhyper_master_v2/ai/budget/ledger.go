@@ -26,6 +26,7 @@ func NewLedger(repo database.AIRoleBudgetRepository) *Ledger {
 
 // Current 取角色当前周期的预算：跨了自然日 / 自然月（按 UTC）的先把用量清零。
 // 从没重置过的（种子数据、新建的预算）视为已到期。没有预算记录返回 (nil, nil)，表示不限额。
+// 清零带周期条件：读到上一期之后、清零之前已经有别的读取清过并记了本期用量时，这次清零不生效，改为重读库里本期的用量
 func (l *Ledger) Current(ctx context.Context, role string) (*database.AIRoleBudget, error) {
 	b, err := l.repo.Get(ctx, role)
 	if err != nil {
@@ -35,19 +36,35 @@ func (l *Ledger) Current(ctx context.Context, role string) (*database.AIRoleBudg
 		return nil, nil
 	}
 	now := l.now().UTC()
+	stale := false // 有一项清零没生效：手上这份是上一期的，要重读
 	if dailyRolloverDue(b.DailyResetAt, now) {
-		if err := l.repo.ResetDailyUsage(ctx, role); err != nil {
+		reset, err := l.repo.ResetDailyUsage(ctx, role, dayStart(now), now)
+		if err != nil {
 			return nil, fmt.Errorf("重置角色 %s 的日用量: %w", role, err)
 		}
-		b.DailyInputTokensUsed, b.DailyOutputTokensUsed, b.DailyCallsUsed, b.DailyCacheReadTokensUsed = 0, 0, 0, 0
-		log.Info("角色预算跨日清零", "role", role)
+		if reset {
+			b.DailyInputTokensUsed, b.DailyOutputTokensUsed, b.DailyCallsUsed, b.DailyCacheReadTokensUsed = 0, 0, 0, 0
+			log.Info("角色预算跨日清零", "role", role)
+		} else {
+			stale = true
+		}
 	}
 	if monthlyRolloverDue(b.MonthlyResetAt, now) {
-		if err := l.repo.ResetMonthlyUsage(ctx, role); err != nil {
+		reset, err := l.repo.ResetMonthlyUsage(ctx, role, monthStart(now), now)
+		if err != nil {
 			return nil, fmt.Errorf("重置角色 %s 的月用量: %w", role, err)
 		}
-		b.MonthlyInputTokensUsed, b.MonthlyOutputTokensUsed, b.MonthlyCallsUsed, b.MonthlyCacheReadTokensUsed = 0, 0, 0, 0
-		log.Info("角色预算跨月清零", "role", role)
+		if reset {
+			b.MonthlyInputTokensUsed, b.MonthlyOutputTokensUsed, b.MonthlyCallsUsed, b.MonthlyCacheReadTokensUsed = 0, 0, 0, 0
+			log.Info("角色预算跨月清零", "role", role)
+		} else {
+			stale = true
+		}
+	}
+	if stale {
+		if b, err = l.repo.Get(ctx, role); err != nil {
+			return nil, fmt.Errorf("重读角色 %s 的预算: %w", role, err)
+		}
 	}
 	return b, nil
 }
@@ -73,22 +90,23 @@ func HasRemaining(b *database.AIRoleBudget) bool {
 	return true
 }
 
+// dayStart / monthStart 周期的起点：UTC 自然日 / 自然月的 0 点。上次重置早于起点即到期，库里的清零用同一个起点
+func dayStart(now time.Time) time.Time {
+	y, m, d := now.UTC().Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+func monthStart(now time.Time) time.Time {
+	y, m, _ := now.UTC().Date()
+	return time.Date(y, m, 1, 0, 0, 0, 0, time.UTC)
+}
+
 func dailyRolloverDue(resetAt *time.Time, now time.Time) bool {
-	if resetAt == nil {
-		return true
-	}
-	ry, rm, rd := resetAt.UTC().Date()
-	ny, nm, nd := now.Date()
-	return time.Date(ny, nm, nd, 0, 0, 0, 0, time.UTC).After(time.Date(ry, rm, rd, 0, 0, 0, 0, time.UTC))
+	return resetAt == nil || resetAt.Before(dayStart(now))
 }
 
 func monthlyRolloverDue(resetAt *time.Time, now time.Time) bool {
-	if resetAt == nil {
-		return true
-	}
-	ry, rm, _ := resetAt.UTC().Date()
-	ny, nm, _ := now.Date()
-	return time.Date(ny, nm, 1, 0, 0, 0, 0, time.UTC).After(time.Date(ry, rm, 1, 0, 0, 0, 0, time.UTC))
+	return resetAt == nil || resetAt.Before(monthStart(now))
 }
 
 // 用完的是哪个周期的额度

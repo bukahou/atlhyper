@@ -33,6 +33,11 @@ func NewErrorGroupsHandler(svc errorgroups.ErrorGroups) *ErrorGroupsHandler {
 
 // errorsWindow since（时长，如 1h、7d）或 from / to（RFC 3339）；都不给时最近 1 小时
 func (h *ErrorGroupsHandler) errorsWindow(r *http.Request) (from, to time.Time, err error) {
+	return errorsWindowAt(r, h.now())
+}
+
+// errorsWindowAt 错误页的时间段（since 或 from / to，最多 7 天；对齐到 errorsAlignTo，同一段时间命中同一份缓存）
+func errorsWindowAt(r *http.Request, now time.Time) (from, to time.Time, err error) {
 	if s := r.URL.Query().Get("since"); s != "" {
 		d, perr := command.ParseSince(s)
 		if perr != nil {
@@ -41,10 +46,10 @@ func (h *ErrorGroupsHandler) errorsWindow(r *http.Request) (from, to time.Time, 
 		if d > errorsMaxWindow {
 			return time.Time{}, time.Time{}, errors.New("时间范围最多 7 天")
 		}
-		to = h.now().UTC().Truncate(errorsAlignTo)
+		to = now.UTC().Truncate(errorsAlignTo)
 		return to.Add(-d), to, nil
 	}
-	from, to, err = ParseTimeWindow(r, errorsDefaultWindow, h.now().UTC().Truncate(errorsAlignTo))
+	from, to, err = ParseTimeWindow(r, errorsDefaultWindow, now.UTC().Truncate(errorsAlignTo))
 	if err == nil && to.Sub(from) > errorsMaxWindow {
 		err = errors.New("时间范围最多 7 天")
 	}
@@ -55,7 +60,7 @@ func callerCan(r *http.Request, perm middleware.Permission) bool {
 	return middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, perm)
 }
 
-// List GET /api/v2/errors?cluster_id&since|from&to&service&state&class
+// List GET /api/v2/errors?cluster_id&since|from&to&service&namespace&state&class&env
 func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "错误合并没有接上")
@@ -77,13 +82,23 @@ func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "class 只能是 server 或 client")
 		return
 	}
+	env, ok := envParam(r)
+	if !ok {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
+		return
+	}
+	ns, ok := namespaceParam(r)
+	if !ok {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "namespace 太长")
+		return
+	}
 	from, to, err := h.errorsWindow(r)
 	if err != nil {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 		return
 	}
 	list, err := h.svc.List(r.Context(), errorgroups.ListQuery{
-		ClusterID: clusterID, From: from, To: to, Service: q.Get("service"), State: state, Class: class,
+		ClusterID: clusterID, From: from, To: to, Service: q.Get("service"), Namespace: ns, State: state, Class: class, Env: env,
 		CanReadContent: callerCan(r, middleware.PermTracesRead),
 	})
 	if err != nil {
@@ -112,6 +127,7 @@ func (h *ErrorGroupsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	d, err := h.svc.Detail(r.Context(), errorgroups.DetailQuery{
 		ClusterID: clusterID, Fingerprint: r.PathValue("fingerprint"), From: from, To: to,
 		CanReadContent: callerCan(r, middleware.PermTracesRead), CanReadLogs: callerCan(r, middleware.PermLogsRead),
+		WithIncident: true, CanReadInvestigation: CanReadInvestigation(r),
 	})
 	if err != nil {
 		writeErrorGroupsError(w, err)

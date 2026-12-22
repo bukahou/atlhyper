@@ -28,12 +28,12 @@ func (b *fakeBus) WaitCommand(context.Context, string, string, time.Duration) (*
 	return cmd, nil
 }
 
-func (b *fakeBus) AckCommand(_, cmdID string, result *command.Result) error {
+func (b *fakeBus) AckCommand(_, cmdID string, result *command.Result) (*command.Result, error) {
 	if b.acked == nil {
 		b.acked = map[string]*command.Result{}
 	}
 	b.acked[cmdID] = result
-	return nil
+	return result, nil
 }
 
 func pollCommands(t *testing.T, s *Server) CommandResponse {

@@ -23,6 +23,11 @@ type reading struct {
 	// 探测连续失败的读数才有：最近一次没打开（没到门槛也算）、最近几次里最近一次失败的时刻（严格恢复用）
 	failing       bool
 	lastFailureAt time.Time
+	failingSince  time.Time // 现在这一段连续失败从哪一次开始；不知道为零（ProbeHostStatus.FailingSince）
+	host          string    // 探测的域名
+	recoveredAt   time.Time // 看连续失败的：最近一次没打开之后第一次打得开的时刻（ProbeHostStatus.RecoveredAt）
+	// notNew 这一轮不是新证据（服务统计是同一批请求或沿用的，aiops.ServiceStatsNotNew）：照样显示，不推进计时
+	notNew bool
 }
 
 // readings 快照里条件对象的当前值；没采到的对象不出现（⛔ 不当成 0）
@@ -94,19 +99,26 @@ func serviceReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, met
 	}
 	var out []reading
 	for _, s := range snap.OTel.APMServices {
-		if s.Namespace != t.Namespace || s.Name != t.Name {
+		if !aiops.ServiceNamespaceMatches(t.Namespace, s.Namespace) || s.Name != t.Name || !t.MatchesEnv(s.Environment) {
 			continue
 		}
 		v, ok := serviceMetric(metric, s.RPS, s.SuccessRate, s.P95Ms)
 		if !ok {
 			continue
 		}
-		out = append(out, reading{entityKey: aiops.EntityKey(s.Namespace, "service", s.Name), kind: "service", namespace: s.Namespace, name: s.Name, value: v})
+		// 条件的目标不带环境 = 各环境都算：每个环境一个读数，实体键带各自的环境；带了环境只算那一个
+		out = append(out, reading{entityKey: aiops.ServiceKey(s.Namespace, s.Name, s.Environment), kind: "service", namespace: s.Namespace, name: s.Name, value: v,
+			notNew: aiops.ServiceStatsNotNew(snap.OTel, s)})
 	}
-	if len(out) == 0 && metric == "service.rps" && recentlySeen(snap.OTel.APMTimeSeries, t.Namespace, t.Name) {
+	if len(out) == 0 && metric == "service.rps" {
 		// 服务列表只含最近 15 分钟有请求的服务：流量全停后它会从列表消失。最近一小时的服务曲线里还有它，
-		// 说明是没有请求了，请求量按 0 算（否则「请求量低于 N」恰在流量归零时没有读数、计时断开）
-		out = append(out, reading{entityKey: aiops.EntityKey(t.Namespace, "service", t.Name), kind: "service", namespace: t.Namespace, name: t.Name})
+		// 说明是没有请求了，请求量按 0 算（否则「请求量低于 N」恰在流量归零时没有读数、计时断开）；曲线按环境分，各环境一个
+		for _, at := range recentEnvs(snap.OTel.APMTimeSeries, t.Namespace, t.Name) {
+			if !t.MatchesEnv(at.env) {
+				continue
+			}
+			out = append(out, reading{entityKey: aiops.ServiceKey(at.namespace, t.Name, at.env), kind: "service", namespace: at.namespace, name: t.Name})
+		}
 	}
 	return out
 }
@@ -125,17 +137,22 @@ func serviceMetric(metric string, rps, successRate, p95Ms float64) (float64, boo
 	return 0, false
 }
 
-// recentlySeen 这个服务在最近一小时的服务曲线里（一小时内出现在服务列表里过）
-func recentlySeen(series []cluster.APMServiceTimeSeries, namespace, name string) bool {
+// envAt 一个服务曲线的（命名空间，环境）
+type envAt struct{ namespace, env string }
+
+// recentEnvs 这个服务在最近一小时的服务曲线里有数据的（命名空间，环境）（一小时内出现在服务列表里过；命名空间按 ServiceNamespaceMatches 认）
+func recentEnvs(series []cluster.APMServiceTimeSeries, namespace, name string) []envAt {
+	var out []envAt
 	for _, s := range series {
-		if s.Namespace == namespace && s.ServiceName == name && len(s.Points) > 0 {
-			return true
+		at := envAt{s.Namespace, s.Environment}
+		if aiops.ServiceNamespaceMatches(namespace, s.Namespace) && s.ServiceName == name && len(s.Points) > 0 && !slices.Contains(out, at) {
+			out = append(out, at)
 		}
 	}
-	return false
+	return out
 }
 
-// podReadings 用量占上限的比例：每个容器都设了上限、且有用量时才算（缺一个上限，总上限就不是真的上限）
+// podReadings 用量占上限的比例：每个容器都设了上限、且有用量时才算（缺一个上限、或有一个认不出，总上限就不是真的上限）
 func podReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric string) []reading {
 	var subjects map[string]string
 	if t.Name != "" {
@@ -162,15 +179,15 @@ func podReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric 
 				continue
 			}
 		}
-		usage := usageOf(p)
-		if usage == "" || len(p.Containers) == 0 {
+		used, ok := parse(usageOf(p))
+		if !ok || usageOf(p) == "" || len(p.Containers) == 0 {
 			continue
 		}
 		var limit int64
 		complete := true
 		for _, c := range p.Containers {
-			l := parse(c.Limits[resource])
-			if l <= 0 {
+			l, ok := parse(c.Limits[resource])
+			if !ok || l <= 0 {
 				complete = false
 				break
 			}
@@ -180,7 +197,7 @@ func podReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric 
 			continue
 		}
 		out = append(out, reading{entityKey: key, kind: "pod", namespace: p.Summary.Namespace, name: p.Summary.Name,
-			value: float64(parse(usage)) / float64(limit) * 100})
+			value: float64(used) / float64(limit) * 100})
 	}
 	return out
 }
@@ -252,9 +269,10 @@ func probeReadings(statuses []model.ProbeHostStatus, snap *cluster.ClusterSnapsh
 		default:
 			return nil
 		}
-		r := reading{entityKey: aiops.EntityKey("", "external", st.Host), kind: "external", name: st.Host, value: v}
+		r := reading{entityKey: aiops.EntityKey("", "external", st.Host), kind: "external", name: st.Host, value: v, host: st.Host}
 		if metric == "probe.consecutive_failures" {
-			r.failing, r.lastFailureAt = st.ConsecutiveFailures > 0, st.LastFailureAt
+			r.failing, r.lastFailureAt, r.recoveredAt = st.ConsecutiveFailures > 0, st.LastFailureAt, st.RecoveredAt
+			r.failingSince = st.FailingSince
 		}
 		if backends := hostBackends(snap, st.Host); len(backends) > 0 {
 			ns, svc := slo.SplitServiceKey(backends[0])
@@ -285,11 +303,14 @@ type verdict struct {
 	breached   []reading // 过线的对象（最过线的在前）
 	subjectKey string    // 事件的主体：最过线的对象所属的工作负载（Pod），或对象自身
 	matched    int       // 看到几个对象
+	// noNewEvidence 有读数、但没有一个是这一轮的新证据（服务统计全是同一批请求或沿用的）：这一轮暂停，不推进也不当回到线内
+	noNewEvidence bool
 }
 
 func judge(op string, threshold float64, rs []reading) verdict {
-	var v verdict
+	v := verdict{noNewEvidence: len(rs) > 0}
 	for _, r := range rs {
+		v.noNewEvidence = v.noNewEvidence && r.notNew
 		if !v.has || worse(op, r.value, v.worst.value) {
 			v.worst, v.has = r, true
 		}

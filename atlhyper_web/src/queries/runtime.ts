@@ -7,10 +7,10 @@ import { REFRESH } from "./refresh";
 import { runtimeKeys } from "./keys";
 import type { WindowRange } from "./window-range";
 
-export function serviceRuntimeQuery(clusterId: string, namespace: string, service: string, range: WindowRange) {
+export function serviceRuntimeQuery(clusterId: string, namespace: string, service: string, range: WindowRange, env?: string) {
   return queryOptions({
-    queryKey: runtimeKeys.service(clusterId, namespace, service, range.key),
-    queryFn: ({ signal }) => getServiceRuntime(clusterId, namespace, service, range.resolve(), signal),
+    queryKey: runtimeKeys.service(clusterId, namespace, service, range.key, env),
+    queryFn: ({ signal }) => getServiceRuntime(clusterId, namespace, service, range.resolve(), env, signal),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "" && namespace !== "" && service !== "",

@@ -5,6 +5,7 @@
 //   - 下游 Y 的成员沿依赖方向（依赖图正向边，from 依赖 to）走不超过 maxDepth 步能到达上游 X 的成员
 //   - X 的开始时刻不晚于 Y 的开始时刻 + startSkew（容忍采集与判定的先后误差）
 //   - 源头 = 沿上游关系走到的最上游（没有活跃上游）；有多个时取开始最早的，再取风险高的；链式全部挂到最上游，不嵌套
+//   - 标了 AffectedOnly 的事件只当下游 Y，从不当上游 X（也就不会是源头，也不会是链上的中间一层）
 //
 // 纯函数：输入只有活跃事件与依赖图，调用方负责只传警告 / 事件中的事件
 package grouping
@@ -17,10 +18,12 @@ import (
 )
 
 const (
-	maxDepth  = 4               // 下游到直接上游最多走几步
-	pathDepth = 4 * maxDepth    // 下游到最上游（可能隔几层）的路径最多走几步
-	startSkew = 2 * time.Minute // 上游最多可以比下游晚多久开始
+	maxDepth  = 4            // 下游到直接上游最多走几步
+	pathDepth = 4 * maxDepth // 下游到最上游（可能隔几层）的路径最多走几步
 )
+
+// StartSkew 上游最多可以比下游晚多久开始（调查上下文写判定口径时按它写）
+const StartSkew = 2 * time.Minute
 
 // Candidate 一个活跃事件
 type Candidate struct {
@@ -29,6 +32,9 @@ type Candidate struct {
 	StartedAt  time.Time // 这一轮异常的起点
 	Risk       float64
 	Members    []string // 主体的成员实体键（工作负载 = 它的 Pod；Service / Node 等 = 自身）
+	// AffectedOnly 只能挂到别人下面、不当任何事件的上游（也就不会成为源头）：引擎外（告警条件、自带检测）开的事件，
+	// 主体多是入口、域名这类现象，不是原因
+	AffectedOnly bool
 }
 
 // Link 受影响事件归到源头的结果
@@ -49,7 +55,7 @@ func Group(candidates []Candidate, graph *aiops.DependencyGraph) map[string]Link
 	upstream := make([][]int, len(candidates))
 	for y := range candidates {
 		for _, x := range g.reachableCandidates(y, maxDepth) {
-			if !candidates[x].StartedAt.After(candidates[y].StartedAt.Add(startSkew)) {
+			if !candidates[x].StartedAt.After(candidates[y].StartedAt.Add(StartSkew)) {
 				upstream[y] = append(upstream[y], x)
 			}
 		}

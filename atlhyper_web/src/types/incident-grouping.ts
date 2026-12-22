@@ -5,9 +5,14 @@
  * 只给当前有效的关联；边类型等码由前端按 i18n 显示。
  */
 
-/** 依赖路径的一步：实体键 + 从上一步走到这一步经过的边 */
+import type { components } from "./api.gen";
+
+/** 依赖路径的一步：实体键 + 从上一步走到这一步经过的边；显示用的名字与环境由后端给（页面不拆键） */
 interface IncidentPathStep {
   entityKey: string;
+  name: string;
+  /** 带环境的服务的环境；其余为空串 */
+  environment: string;
   /**
    * 边类型：空串 = 起点；其余是依赖图的边（calls / selects / runs_on / routes_to）。
    * 后端将来新增边类型时可能出现没见过的取值，所以类型放宽为 string，没见过的取值原样显示
@@ -59,8 +64,11 @@ export interface IncidentCoGroup {
   /** 组编号 = 代表那一起的事件号 */
   id: string;
   representative: boolean;
-  /** 哪一种组：simultaneous 同一时刻同一条检测一起触发；replicas 同一组副本先后出同样的事。旧版主控不给，按 simultaneous */
-  kind?: "simultaneous" | "replicas" | "node";
+  /** 哪一种组：simultaneous 同一时刻同一条检测一起触发；replicas 同一组副本先后出同样的事；node 节点不就绪或重启时出的事；
+   * release 同一次发布带出的几起。旧版主控不给，按 simultaneous */
+  kind?: "simultaneous" | "replicas" | "node" | "release";
+  /** kind = release 时：是哪一次发布（同步的应用与提交号）；其余为 null。旧版主控不给 */
+  release?: { origin: string; app: string; revision: string } | null;
   /** 组里一共几起（含代表） */
   size: number;
   /** 开立时间相隔多久之内算同时 */
@@ -69,8 +77,29 @@ export interface IncidentCoGroup {
   members: IncidentLinkSummary[];
 }
 
-/** 详情新增的两项 */
+/** 组员页顶上那一行：归到了哪个源头下；说法码由后端按两起现在的状态定 */
+export interface IncidentRootNote {
+  /** under 两起都还在进行；root_recovered 源头已恢复、这一起还在进行；was_under 这一起已恢复（曾归到源头下） */
+  code: "under" | "root_recovered" | "was_under";
+  rootIncidentId: string;
+  rootSubjectName: string;
+}
+
+/** 被这一起连带、自己没开事件的对象（kind / edge / source 是后端给的码，页面只按码取说法） */
+export type IncidentAffected = components["schemas"]["AIOpsIncidentAffected"];
+
+/** 详情新增的几项 */
 export interface IncidentDetailGrouping {
+  /** 被这一起连带、自己没开事件的对象（记在源头或没有归到别人下面的那一起下） */
+  impacts: IncidentAffected[];
+  /** ok = 取到过证据（impacts 为空就是没有）；no_data = 没取到调用数据；under_root = 记在源头那一起；not_recorded = 没算过（改版前） */
+  impactsStatus: components["schemas"]["AIOpsIncidentDetail"]["impactsStatus"];
+  /** 进行期间一次都没取到的证据类别 */
+  impactsUnchecked: components["schemas"]["AIOpsIncidentDetail"]["impactsUnchecked"];
+  /** 被连带对象到了上限、有对象没记上时为上限 N（写「只记了前 N 个」）；否则 null */
+  impactsLimit: number | null;
+  /** 组员页顶上那一行（与 root 同一份，曾经归到过的都算）；没有归到过源头下为 null */
+  rootNote: IncidentRootNote | null;
   /** 本事件归到某个源头时给出，否则 null */
   root: IncidentLinkDetail | null;
   /** 本事件是源头时：归到它下面的受影响事件；否则空数组 */

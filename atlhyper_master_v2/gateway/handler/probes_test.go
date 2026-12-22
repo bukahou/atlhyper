@@ -41,7 +41,8 @@ func (f *fakeProbes) Series(_ context.Context, _, host, window string) (*model.P
 	}
 	return &model.ProbeSeries{Host: host, Window: "24h", BucketSeconds: 1800, Points: []model.ProbeSeriesPoint{
 		{At: "2026-12-01T12:00:00Z", Count: 60, Failed: 1, PhasesMs: probe.Phases{DNS: 10}, TotalMs: 170},
-	}}, nil
+	}, Count: 60, Failed: 1, LastFailure: &model.ProbeFailure{At: "2026-12-01T12:09:00Z", StatusCode: 404, Responder: &model.ProbeResponder{Server: "gw-a",
+		ContentType: "text/plain", ContentTypeMatch: model.ProbeContentTypeDifferent, UsualContentType: "application/json"}}}, nil
 }
 func (f *fakeProbes) Config(context.Context, string) (*model.ProbeConfigList, error) {
 	return &model.ProbeConfigList{

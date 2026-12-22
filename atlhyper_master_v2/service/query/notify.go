@@ -67,6 +67,7 @@ type NotifyRepos struct {
 	Rules      NotifyRuleReader
 	Silences   NotifySilenceReader
 	SMTP       NotifySMTPReader
+	Windows    MaintenanceWindowReader
 }
 
 // GetNotifyPolicy 当前的通知策略

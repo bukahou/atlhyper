@@ -17,23 +17,37 @@ const planActorSystem = model.PlanActorSystem
 
 // planCodeTexts 方案步骤说明代码的意思
 var planCodeTexts = map[string]string{
-	model.PlanCodeCriteriaMet:       "达标",
-	model.PlanCodeCriteriaNotMet:    "没达标",
-	model.PlanCodeCommandFailed:     "指令执行失败",
-	model.PlanCodeNotDelivered:      "指令没被 Agent 取走，什么都没改",
-	model.PlanCodeResultUnknown:     "指令的结果没回来，照常观察",
-	model.PlanCodeResumed:           "Master 重启后接着观察",
-	model.PlanCodeChangedElsewhere:  "观察期内对象被别处改过，没有自动改回",
-	model.PlanCodeNoData:            "观察期满后读不到数据，没法判断",
-	model.PlanCodeTargetMissing:     "对象不在了",
-	model.PlanCodeIncidentClosed:    "事件已关闭，没批准的方案作废",
-	model.PlanCodeNotApprovedInTime: "到期没人批准，作废",
-	model.PlanCodeSuperseded:        "有了新的调查结论，这份作废",
-	model.PlanCodeRolloutDone:       "滚动完成，从这时起盯",
-	model.PlanCodeTooFewRequests:    "判定窗口里请求太少，没法判断，没有改回",
-	model.PlanCodeProfileCaptured:   "抓到了剖析",
-	model.PlanCodeProfileUnreached:  "连不上剖析端口或超时",
-	model.PlanCodeNoProfileTarget:   "这个服务已经没有能抓的 Pod",
+	model.PlanCodeCriteriaMet:        "达标",
+	model.PlanCodeCriteriaNotMet:     "没达标",
+	model.PlanCodeCommandFailed:      "指令执行失败",
+	model.PlanCodeNotDelivered:       "指令没被 Agent 取走，什么都没改",
+	model.PlanCodeNotIssued:          "指令没能下发，什么都没改",
+	model.PlanCodeResultUnknown:      "指令的结果没回来，照常观察",
+	model.PlanCodeResumed:            "Master 重启后接着观察",
+	model.PlanCodeChangedElsewhere:   "对象被别处改过，没有自动改回或重发",
+	model.PlanCodeResumeUnverified:   "Master 重启后接手时查不清上一条下发的指令（执行或改回去）有没有执行，对象还不是那条指令要设的值，没有重发",
+	model.PlanCodeResumeManaged:      "Master 重启后接手时对象已归 HPA 或自动纠偏的 Argo CD 管，没有重发",
+	model.PlanCodeRollbackManaged:    "没达标，但要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走，没有改回",
+	model.PlanCodeNoData:             "观察期满后读不到数据，没法判断",
+	model.PlanCodeTargetMissing:      "对象不在了",
+	model.PlanCodeTargetReplaced:     "对象已被删掉、又建了同名的，现在的不是方案改的那一个，没有下发或改回",
+	model.PlanCodeTargetChanged:      "Agent 写之前核对出对象的设定在下发之后被改过，没有执行或改回",
+	model.PlanCodeIncidentClosed:     "事件已关闭，没批准的方案作废",
+	model.PlanCodeNotApprovedInTime:  "到期没人批准，作废",
+	model.PlanCodeSuperseded:         "有了新的调查结论，这份作废",
+	model.PlanCodeRolloutDone:        "滚动完成（从滚动完成起盯的从这时起算）",
+	model.PlanCodeTooFewRequests:     "判定窗口里请求太少，没法判断，没有改回",
+	model.PlanCodeRestartUnconfirmed: "服务指标达标，但重启有没有执行没法确认（没有执行回执，也没看到下发之后新起的 Pod），达标不算这次重启的效果",
+	model.PlanCodePodsRebuilt:        "滚动完成之后 Pod 又被删掉重建过，重启 / 内存超限看不全，没法判断，没有改回",
+	model.PlanCodeProfileCaptured:    "抓到了剖析",
+	model.PlanCodeProfileUnreached:   "连不上剖析端口或超时",
+	model.PlanCodeNoProfileTarget:    "这个服务已经没有能抓的 Pod",
+}
+
+// planConfirmedTexts 非重启的改动下结论时，改动生效靠什么确认的（没记的不写）
+var planConfirmedTexts = map[string]string{
+	model.PlanConfirmedByReceipt:      "Agent 回报执行成功",
+	model.PlanConfirmedByCurrentValue: "没有执行回执，只凭对象现值是方案设的值（也可能是别处改成了同样的值）",
 }
 
 func planCodeText(code string) string {
@@ -153,6 +167,16 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 		}
 		if len(steps) > 0 {
 			fmt.Fprintf(&b, "  经过：%s\n", strings.Join(steps, " → "))
+		}
+		// 缺项：待批准的按现在的数据（自动执行缺任何一项就不执行），批准过的按批准那一刻记下的
+		if p.Status == model.PlanProposed && len(p.Gaps) > 0 {
+			fmt.Fprintf(&b, "  自动执行要的几项现在缺：%s（所以 AtlHyper 没有自己执行；人批准照常执行）\n", model.PlanNeedGapsText(p.Gaps))
+		}
+		if len(p.ApprovalGaps) > 0 {
+			fmt.Fprintf(&b, "  批准时缺：%s（照常执行了）\n", model.PlanNeedGapsText(p.ApprovalGaps))
+		}
+		if text, ok := planConfirmedTexts[p.ConfirmedBy]; ok {
+			fmt.Fprintf(&b, "  改动生效：%s\n", text)
 		}
 	}
 	return b.String()

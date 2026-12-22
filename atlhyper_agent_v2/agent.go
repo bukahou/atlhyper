@@ -35,8 +35,11 @@ import (
 	commandsvc "AtlHyper/atlhyper_agent_v2/service/command"
 	probesvc "AtlHyper/atlhyper_agent_v2/service/probe"
 	snapshotsvc "AtlHyper/atlhyper_agent_v2/service/snapshot"
+	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/httpserve"
 	"AtlHyper/common/logger"
+	"AtlHyper/common/selfresource"
+	"AtlHyper/model_v3/apm"
 )
 
 var log = logger.Module("Agent")
@@ -45,9 +48,10 @@ var log = logger.Module("Agent")
 // 封装调度器，提供启动/运行/停止接口
 type Agent struct {
 	scheduler   *scheduler.Scheduler
-	chClient    sdkpkg.ClickHouseClient   // 可选，nil 时不启动
-	nodeRepo    repository.NodeRepository // 契约自检核对节点标识用
-	probeExport bool                      // 外部探测的结果有没有发出（发出时契约自检核对它们进了 ClickHouse）
+	chClient    sdkpkg.ClickHouseClient         // 可选，nil 时不启动
+	nodeRepo    repository.NodeRepository       // 契约自检核对节点标识用
+	probeExport bool                            // 外部探测的结果有没有发出（发出时契约自检核对它们进了 ClickHouse）
+	conformance *snapshotsvc.ConformanceChecker // 接入体检的自查（有 ClickHouse 时才有）
 }
 
 // New 创建并初始化 Agent 实例
@@ -98,6 +102,7 @@ func New() (*Agent, error) {
 	var metricsQueryRepo repository.MetricsQueryRepository
 	var capacityQueryRepo repository.CapacityQueryRepository
 	var commandOpts []commandsvc.Option // 可选的查询仓库
+	var conformance *snapshotsvc.ConformanceChecker
 	// Argo CD 应用的同步策略：没装 Argo 时为空，没有读权限时快照沿用上一次（方案按「读不到策略」处理）
 	snapshotOpts := []snapshotsvc.SnapshotOption{
 		snapshotsvc.WithArgoApps(k8srepo.NewArgoAppRepository(k8sClient)),
@@ -123,13 +128,16 @@ func New() (*Agent, error) {
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo))
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient)
 			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)
+			conformance = snapshotsvc.NewConformanceChecker(chquery.NewConformanceRepository(chClient), nil)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithRuntimeNow(runtimeRepo),
-				snapshotsvc.WithServiceWorkloads(chquery.NewServiceWorkloadRepository(chClient)))
+				snapshotsvc.WithServiceWorkloads(chquery.NewServiceWorkloadRepository(chClient)),
+				snapshotsvc.WithConformance(conformance))
 			commandOpts = append(commandOpts,
 				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
 				commandsvc.WithRuntimeQuery(runtimeRepo),
 				commandsvc.WithPodSeriesQuery(chquery.NewPodSeriesQueryRepository(chClient)),
-				commandsvc.WithIngressSeriesQuery(sloQueryRepo))
+				commandsvc.WithIngressSeriesQuery(sloQueryRepo),
+				commandsvc.WithConformanceRecheck(conformance))
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
 			probeQueryRepo = chquery.NewProbeQueryRepository(chClient)
@@ -173,9 +181,15 @@ func New() (*Agent, error) {
 	// 4.1 外部探测：结果以 OTLP 指标发给采集器；没配出口时照跑但不发（页面上没有数据）
 	probeEmitter := probesvc.NewNopEmitter()
 	if cfg.Probe.OTLPEndpoint != "" {
-		probeEmitter, err = probesvc.NewOTLPEmitter(context.Background(), cfg.Probe.OTLPEndpoint, cfg.Agent.ClusterID)
+		id := selfresource.Resolve(selfresource.Inputs{K8sNamespace: selfresource.K8sNamespaceOr(cfg.Agent.PodNamespace),
+			PodName: cfg.Agent.PodName, Version: buildinfo.Version()})
+		probeEmitter, err = probesvc.NewOTLPEmitter(context.Background(), cfg.Probe.OTLPEndpoint, cfg.Agent.ClusterID, id)
 		if err != nil {
 			return nil, fmt.Errorf("外部探测的 OTLP 出口: %w", err)
+		}
+		log.Info("外部探测指标的资源属性", "serviceNamespace", id.ServiceNamespace, "environment", id.Environment, "version", id.Version, "instance", id.InstanceID)
+		if missing := selfresource.Missing(id.Attributes()); len(missing) > 0 {
+			log.Warn("外部探测指标的资源属性里缺这几项标准项（OTEL_RESOURCE_ATTRIBUTES 给了的以它为准；环境按命名空间「atlhyper-<环境>」推）", "missing", missing)
 		}
 		log.Info("外部探测已启用", "interval", cfg.Probe.Interval.String(), "otlp", config.RedactedEndpoint(cfg.Probe.OTLPEndpoint))
 	} else {
@@ -205,6 +219,7 @@ func New() (*Agent, error) {
 		chClient:    chClient,
 		nodeRepo:    repos.node,
 		probeExport: cfg.Probe.OTLPEndpoint != "",
+		conformance: conformance,
 	}, nil
 }
 
@@ -231,6 +246,10 @@ func (a *Agent) Run(ctx context.Context) error {
 		if a.probeExport {
 			go chquery.RunProbeContractChecks(ctx, a.chClient, 10*time.Minute)
 		}
+	}
+	// 接入体检：每 10 分钟自查一次各服务报了哪些属性名、指标名，结果随快照带给主控
+	if a.conformance != nil {
+		go a.conformance.Run(ctx, apm.ConformanceInterval)
 	}
 
 	// 健康检查服务：先确认端口监听成功，失败即启动失败（不留一个探针永远连不上的进程）

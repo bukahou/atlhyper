@@ -45,11 +45,11 @@ func TestBucketSeconds_PartialEdges(t *testing.T) {
 	}
 }
 
-// 各服务的曲线：一条查询按服务、命名空间、时间桶分组，带时间条件与行数上限（dev / prod 共用 ClickHouse）
+// 各服务的曲线：一条查询按服务、命名空间、环境、时间桶分组，带时间条件与行数上限（dev / prod 共用 ClickHouse）
 func TestServicesSeriesQuery(t *testing.T) {
 	conds, _ := traceTimeCondition("Timestamp", 7*24*time.Hour, "", "")
 	q := servicesSeriesQuery(21600, conds)
-	for _, must := range []string{"INTERVAL 21600 SECOND", "Timestamp >= now() - INTERVAL 604800 SECOND", "GROUP BY ServiceName, ns, bucket", "LIMIT "} {
+	for _, must := range []string{"INTERVAL 21600 SECOND", "Timestamp >= now() - INTERVAL 604800 SECOND", "GROUP BY ServiceName, ns, env, bucket", "deployment.environment.name", "'deployment.environment'", "LIMIT "} {
 		if !strings.Contains(q, must) {
 			t.Errorf("缺少 %q：\n%s", must, q)
 		}

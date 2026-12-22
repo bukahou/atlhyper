@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -21,12 +22,23 @@ type usageAgg struct {
 	cpuP95, cpuMax float64
 	memP95, memMax float64
 	first, last    time.Time
+	// hourly 每一行都带了按小时的样本情况（新版 Agent）；有一行没带就证明不了，调低申请只给估算
+	hourly  bool
+	sampled map[string]*resourceSampled // 资源（cpu / memory）→ 有读数的小时
 }
 
 // rightsize 由快照（申请与上限）与各容器的实际用量算「申请的和实际用的」
 func rightsize(idx *workloadIndex, usage []metrics.ContainerUsage, p model.CapacityParams, planable func(kind string) bool) model.CapacityRightsizing {
 	agg := map[string]map[string]*usageAgg{} // 工作负载键 → 容器名 → 用量
+	ends := sampleEnds{}
 	for _, u := range usage {
+		if u.Sampled != nil {
+			cpu, mem := hourSet{}, hourSet{}
+			cpu.addSpans(u.Sampled.CPU)
+			mem.addSpans(u.Sampled.Memory)
+			ends.note(resourceCPU, cpu)
+			ends.note(resourceMemory, mem)
+		}
 		k := idx.workloadOf(u.Namespace, u.Pod)
 		if k == "" {
 			continue
@@ -36,16 +48,24 @@ func rightsize(idx *workloadIndex, usage []metrics.ContainerUsage, p model.Capac
 		}
 		a := agg[k][u.Container]
 		if a == nil {
-			a = &usageAgg{}
+			a = &usageAgg{hourly: true, sampled: map[string]*resourceSampled{resourceCPU: {}, resourceMemory: {}}}
 			agg[k][u.Container] = a
+		}
+		if u.Sampled == nil {
+			a.hourly = false
+		} else {
+			a.sampled[resourceCPU].add(u.Pod, u.Sampled.CPU)
+			a.sampled[resourceMemory].add(u.Pod, u.Sampled.Memory)
 		}
 		a.cpuP95, a.cpuMax = math.Max(a.cpuP95, u.CPUP95), math.Max(a.cpuMax, u.CPUMax)
 		a.memP95, a.memMax = math.Max(a.memP95, float64(u.MemP95)), math.Max(a.memMax, float64(u.MemMax))
-		if t, err := time.Parse(time.RFC3339, u.FirstAt); err == nil && (a.first.IsZero() || t.Before(a.first)) {
-			a.first = t
+		first, errFirst := time.Parse(time.RFC3339, u.FirstAt)
+		if errFirst == nil && (a.first.IsZero() || first.Before(a.first)) {
+			a.first = first
 		}
-		if t, err := time.Parse(time.RFC3339, u.LastAt); err == nil && t.After(a.last) {
-			a.last = t
+		last, errLast := time.Parse(time.RFC3339, u.LastAt)
+		if errLast == nil && last.After(a.last) {
+			a.last = last
 		}
 	}
 
@@ -57,7 +77,7 @@ func rightsize(idx *workloadIndex, usage []metrics.ContainerUsage, p model.Capac
 	sort.Strings(keys)
 	for _, k := range keys {
 		spec := idx.specs[k]
-		item := rightsizeWorkload(spec, agg[k], p)
+		item := rightsizeWorkload(spec, agg[k], p, ends)
 		switch item.Verdict {
 		case model.RightsizeFine:
 			out.Rest.Fine++
@@ -92,7 +112,7 @@ func savingsOf(it model.RightsizingItem) float64 {
 	return it.Suggestion.Savings
 }
 
-func rightsizeWorkload(spec *workloadSpec, usage map[string]*usageAgg, p model.CapacityParams) model.RightsizingItem {
+func rightsizeWorkload(spec *workloadSpec, usage map[string]*usageAgg, p model.CapacityParams, ends sampleEnds) model.RightsizingItem {
 	item := model.RightsizingItem{Workload: spec.ref, Pods: spec.pods, Containers: []model.RightsizingContainer{}, Verdict: model.RightsizeNoData}
 	var best *model.RightsizingSuggestion
 	bestRank := -1
@@ -104,15 +124,13 @@ func rightsizeWorkload(spec *workloadSpec, usage map[string]*usageAgg, p model.C
 			item.DataHours = math.Max(item.DataHours, round1(hours))
 		}
 		enough := u != nil && hours >= float64(p.MinUsageHours)
-		cpuReq, cpuLim := quantity(c.Requests, resourceCPU), quantity(c.Limits, resourceCPU)
-		memReq, memLim := quantity(c.Requests, resourceMemory), quantity(c.Limits, resourceMemory)
 		rc := model.RightsizingContainer{Name: c.Name}
 		if enough {
-			rc.CPU = judge(cpuReq, cpuLim, u.cpuP95, u.cpuMax, p)
-			rc.Memory = judge(memReq, memLim, u.memP95, u.memMax, p)
+			rc.CPU = resourceUse(c, resourceCPU, &usedAmount{u.cpuP95, u.cpuMax}, p)
+			rc.Memory = resourceUse(c, resourceMemory, &usedAmount{u.memP95, u.memMax}, p)
 		} else {
-			rc.CPU = model.ResourceUse{Request: cpuReq, Limit: cpuLim, Verdict: model.RightsizeNoData}
-			rc.Memory = model.ResourceUse{Request: memReq, Limit: memLim, Verdict: model.RightsizeNoData}
+			rc.CPU = resourceUse(c, resourceCPU, nil, p)
+			rc.Memory = resourceUse(c, resourceMemory, nil, p)
 		}
 		item.Containers = append(item.Containers, rc)
 		for _, r := range []struct {
@@ -127,6 +145,16 @@ func rightsizeWorkload(spec *workloadSpec, usage map[string]*usageAgg, p model.C
 			if s == nil {
 				continue
 			}
+			if r.use.Verdict == model.RightsizeOver {
+				// 调低申请要证明首末之间一直有读数（见 lowerProof）；证明不了只给估算。调高照旧
+				if held := lowerProof(u, r.name, spec.podNames, ends.at(r.name), p); held != nil {
+					if item.LowerHeld == nil {
+						held.Container, held.Estimate = c.Name, s
+						item.LowerHeld = held
+					}
+					continue
+				}
+			}
 			// 同一档里内存优先（排在前面）；申请调低的按省得多的
 			rank := verdictRank[r.use.Verdict]*1e15 + int(math.Min(s.Savings/math.Max(r.step, 1e-9), 1e14))
 			if rank > bestRank {
@@ -135,10 +163,23 @@ func rightsizeWorkload(spec *workloadSpec, usage map[string]*usageAgg, p model.C
 		}
 	}
 	item.Suggestion = best
-	if item.Verdict == model.RightsizeOver && best == nil {
+	if item.Verdict == model.RightsizeOver && best == nil && item.LowerHeld == nil {
 		item.Verdict = model.RightsizeFine // 取整后建议值不比现在低：不算多
 	}
 	return item
+}
+
+// usedAmount 一项资源的用量：95 分位与最大值
+type usedAmount struct{ p95, max float64 }
+
+// resourceUse 一个容器一项资源的申请、上限与判断；用量不够久（used 为 nil），或申请、上限的写法认不出时判不了（no_data）
+func resourceUse(c cluster.ContainerDetail, resource string, used *usedAmount, p model.CapacityParams) model.ResourceUse {
+	req, reqKnown := quantity(c.Requests, resource)
+	lim, limKnown := quantity(c.Limits, resource)
+	if used == nil || !reqKnown || !limKnown {
+		return model.ResourceUse{Request: req, Limit: lim, Verdict: model.RightsizeNoData}
+	}
+	return judge(req, lim, used.p95, used.max, p)
 }
 
 // judge 一项资源的判断：顶着上限 > 比申请多 > 不到申请的 OverRatio > 合适
@@ -189,16 +230,21 @@ func suggest(container, resource string, u model.ResourceUse, step float64, pods
 	return nil
 }
 
-// quantity 申请 / 上限里的一项：CPU 换成核，内存换成字节；没写为 nil
-func quantity(m map[string]string, resource string) *float64 {
-	s, ok := m[resource]
-	if !ok || s == "" {
-		return nil
+// quantity 申请 / 上限里的一项：CPU 换成核，内存换成字节。没写为 nil、true；写法认不出为 nil、false
+func quantity(m map[string]string, resource string) (value *float64, known bool) {
+	s := m[resource]
+	if s == "" {
+		return nil, true
 	}
+	parse, unit := model_v3.ParseMemory, 1.0
 	if resource == resourceCPU {
-		return ptr(float64(model_v3.ParseCPU(s)) / 1000)
+		parse, unit = model_v3.ParseCPU, 1000
 	}
-	return ptr(float64(model_v3.ParseMemory(s)))
+	v, ok := parse(s)
+	if !ok {
+		return nil, false
+	}
+	return ptr(float64(v) / unit), true
 }
 
 // kubeQuantity 建议值写回 K8s 的数量写法：CPU 用毫核，内存用 Mi（建议值都按 64 MiB 取整过）

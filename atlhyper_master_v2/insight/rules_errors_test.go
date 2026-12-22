@@ -11,25 +11,15 @@ import (
 )
 
 type fakeErrors struct {
-	list   *model.ErrorGroupList
-	detail *model.ErrorGroupDetail
-	err    error
-	gotL   errorgroups.ListQuery
-	gotD   errorgroups.DetailQuery
+	list *model.ErrorGroupList
+	err  error
+	gotL errorgroups.ListQuery
 }
 
 func (f *fakeErrors) List(_ context.Context, q errorgroups.ListQuery) (*model.ErrorGroupList, error) {
 	f.gotL = q
 	return f.list, f.err
 }
-func (f *fakeErrors) Detail(_ context.Context, q errorgroups.DetailQuery) (*model.ErrorGroupDetail, error) {
-	f.gotD = q
-	return f.detail, f.err
-}
-
-type fakeSubjects map[string]string
-
-func (f fakeSubjects) IncidentSubjectName(_ context.Context, id string) string { return f[id] }
 
 func codesOf(x *model.Insight) []string {
 	out := []string{x.Headline.Code}
@@ -116,43 +106,9 @@ func TestErrorsInsight_OneClass(t *testing.T) {
 	}
 }
 
-func TestErrorInsight(t *testing.T) {
-	active := &model.ErrorGroupDetail{
-		Group:    model.ErrorGroupItem{Count: 142, State: model.ErrorStateBack, FirstSeen: "2026-11-12T02:40:00Z", IncidentID: "inc-1", Known: true},
-		Episodes: []model.ErrorEpisodeView{{StartedAt: "2026-12-01T05:20:00Z"}, {StartedAt: "2026-11-26T10:05:00Z", EndedAt: "2026-11-26T10:22:00Z"}},
-		Kills:    []model.ErrorKill{{At: "2026-12-01T05:20:30Z"}},
-	}
-	x := errorInsight(active, "checkout")
-	got := codesOf(x)
-	want := []string{CodeErrorActive, CodeErrorWithIncident, CodeErrorKills, CodeErrorEpisodes, CodeErrorKnown}
-	if len(got) != len(want) || x.Tone != model.ToneCrit {
-		t.Fatalf("这一回：%v %s", got, x.Tone)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Errorf("第 %d 句 %s，期望 %s", i, got[i], want[i])
-		}
-	}
-	if x.Headline.Params["startedAt"] != "2026-12-01T05:20:00Z" || x.Actions[0].Target.Ref != "inc-1" {
-		t.Errorf("开始时间取没结束的那一回：%+v", x.Headline.Params)
-	}
-	// 同时的事件写主体（不写编号），按钮去那起事件；主体查不到时只说「和一起事件同时」
-	if p := x.Detail[0].Params; p["subject"] != "checkout" || p["incidentId"] != nil {
-		t.Errorf("同时的事件写主体：%+v", p)
-	}
-	if y := errorInsight(active, ""); y.Detail[0].Code != CodeErrorWithIncidentUnnamed || len(y.Detail[0].Params) != 0 || y.Actions[0].Target.Ref != "inc-1" {
-		t.Errorf("主体查不到：%+v %+v", y.Detail[0], y.Actions)
-	}
-
-	quiet := errorInsight(&model.ErrorGroupDetail{Group: model.ErrorGroupItem{Count: 0, LastSeen: "2026-11-26T10:22:00Z"}}, "")
-	if quiet.Headline.Code != CodeErrorQuiet || quiet.Tone != model.ToneOK || quiet.Headline.Params["lastAt"] != "2026-11-26T10:22:00Z" {
-		t.Errorf("没有出现：%+v", quiet)
-	}
-}
-
 func TestBuildErrorInsights(t *testing.T) {
 	now := time.Date(2026, 12, 1, 3, 0, 17, 0, time.UTC)
-	f := &fakeErrors{list: &model.ErrorGroupList{}, detail: &model.ErrorGroupDetail{}}
+	f := &fakeErrors{list: &model.ErrorGroupList{}}
 	ctx := context.Background()
 	if _, err := buildErrors(ctx, f, Request{ClusterID: "c1", From: now.Add(-time.Hour), To: now}); err != nil {
 		t.Fatal(err)
@@ -170,17 +126,20 @@ func TestBuildErrorInsights(t *testing.T) {
 	if _, err := buildErrors(ctx, f, Request{ClusterID: "c1", From: now.Add(-time.Hour), To: now, ErrorClass: "nope"}); !errors.Is(err, ErrInvalidParams) {
 		t.Errorf("不认识的类别：%v", err)
 	}
-	if _, err := buildError(ctx, f, nil, Request{ClusterID: "c1", From: now.Add(-time.Hour), To: now}); !errors.Is(err, ErrInvalidParams) {
-		t.Errorf("缺指纹：%v", err)
+}
+
+// 错误页的结论与四个数、列表同一个范围：环境筛选、按（命名空间，服务名）筛也跟上
+func TestBuildErrorInsights_EnvAndNamespace(t *testing.T) {
+	now := time.Date(2026, 12, 1, 3, 0, 17, 0, time.UTC)
+	f := &fakeErrors{list: &model.ErrorGroupList{}}
+	env, ns := "dev", "shop"
+	if _, err := buildErrors(context.Background(), f, Request{ClusterID: "c1", From: now.Add(-time.Hour), To: now, Service: "web", Namespace: &ns, Env: &env}); err != nil {
+		t.Fatal(err)
 	}
-	// 同时的事件按编号取主体
-	f.detail = &model.ErrorGroupDetail{Group: model.ErrorGroupItem{Count: 1, IncidentID: "inc-7"}}
-	x, err := buildError(ctx, f, fakeSubjects{"inc-7": "checkout"}, Request{ClusterID: "c1", Key: "0123456789abcdef", From: now.Add(-time.Hour), To: now})
-	if err != nil || x.Detail[0].Code != CodeErrorWithIncident || x.Detail[0].Params["subject"] != "checkout" {
-		t.Errorf("同时的事件写主体：%v %+v", err, x)
+	if f.gotL.Env == nil || *f.gotL.Env != "dev" || f.gotL.Namespace == nil || *f.gotL.Namespace != "shop" {
+		t.Errorf("环境与命名空间：%+v", f.gotL)
 	}
-	f.err = model.ErrErrorGroupNotFound
-	if _, err := buildError(ctx, f, nil, Request{ClusterID: "c1", Key: "0123456789abcdef", From: now.Add(-time.Hour), To: now}); !errors.Is(err, ErrNotFound) {
-		t.Errorf("没有这一种：%v", err)
+	if _, err := buildErrors(context.Background(), f, Request{ClusterID: "c1", From: now.Add(-time.Hour), To: now}); err != nil || f.gotL.Env != nil || f.gotL.Namespace != nil {
+		t.Errorf("没选时不筛（与以前一样）：%v %+v", err, f.gotL)
 	}
 }

@@ -3,6 +3,7 @@ package baseline
 import (
 	"testing"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
@@ -26,8 +27,8 @@ func rolloutSnapshot() *cluster.ClusterSnapshot {
 		Pods: []cluster.Pod{
 			notReady("shop", "api-old-x", "Failed", "ReplicaSet", "api-old", nil),
 			notReady("shop", "api-new-y", "Running", "ReplicaSet", "api-new", nil),
-			notReady("data", "db-0", "Running", "StatefulSet", "db", map[string]string{statefulSetRevisionLabel: "db-b"}),
-			notReady("data", "db-1", "Running", "StatefulSet", "db", map[string]string{statefulSetRevisionLabel: "db-a"}),
+			notReady("data", "db-0", "Running", "StatefulSet", "db", map[string]string{cluster.StatefulSetRevisionLabel: "db-b"}),
+			notReady("data", "db-1", "Running", "StatefulSet", "db", map[string]string{cluster.StatefulSetRevisionLabel: "db-a"}),
 		},
 	}
 }
@@ -84,5 +85,22 @@ func TestReplacedPods_OnlyWhenRevisionsTellSo(t *testing.T) {
 	snap.StatefulSets[0].Status.CurrentRevision = "db-a"
 	if got := replacedPods(snap); len(got) != 0 {
 		t.Errorf("OnDelete 的 StatefulSet 不会自己换 Pod，旧版本的 Pod 照计：%v", got)
+	}
+}
+
+// 只说明「没有可用副本」的信号，与说得出为什么坏的分开：后一类在发布期间出现也是正常故障
+func TestOnlyUnavailable(t *testing.T) {
+	for _, c := range []struct {
+		metric, reason string
+		want           bool
+	}{
+		{"is_running", "", true}, {"not_ready_containers", "", true}, {"deployment_impact", "", true},
+		{"container_anomaly", "NotReady", true}, {"container_anomaly", aiops.ReasonPodTerminating, true},
+		{"container_anomaly", "OOMKilled", false}, {"container_anomaly", "CrashLoopBackOff", false}, {"container_anomaly", "ImagePullBackOff", false},
+		{"restart_count", "", false}, {"apm_error_rate", "", false}, {"memory_usage", "", false},
+	} {
+		if got := OnlyUnavailable(c.metric, c.reason); got != c.want {
+			t.Errorf("%s %s：%v", c.metric, c.reason, got)
+		}
 	}
 }

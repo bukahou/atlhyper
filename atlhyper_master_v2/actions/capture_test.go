@@ -27,7 +27,7 @@ type fakeProfiles struct {
 	stored   map[string]*model.Profile // 要求者 → 剖析
 }
 
-func (f *fakeProfiles) Targets(context.Context, string, string, string) (*model.ProfileTargets, error) {
+func (f *fakeProfiles) Targets(context.Context, string, string, string, *string) (*model.ProfileTargets, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return &model.ProfileTargets{Pods: append([]model.ProfileTargetPod(nil), f.pods...), Instrumented: len(f.pods) > 0}, nil
@@ -40,8 +40,8 @@ func (f *fakeProfiles) CaptureFor(_ context.Context, req model.ProfileCaptureReq
 	if f.err != nil {
 		return nil, f.err
 	}
-	p := &model.Profile{ProfileSummary: model.ProfileSummary{ID: "prof-1", Kind: req.Kind, Pod: req.Pod, CapturedAt: "2026-12-01T05:00:05Z",
-		Note: &model.ProfileNote{Code: model.ProfileNoteBlockedOnDB, Params: map[string]any{"count": 16}}}}
+	p := &model.Profile{ProfileSummary: model.ProfileSummary{ID: "prof-1", Kind: req.Kind, Pod: req.Pod, CapturedAt: "2026-12-01T05:00:05Z", Environment: req.Environment,
+		Note: &model.ProfileNote{Code: model.ProfileNoteBlockedOnDB, Params: map[string]any{"count": 16}}}, Namespace: req.Namespace, Service: req.Service}
 	if f.stored == nil {
 		f.stored = map[string]*model.Profile{}
 	}
@@ -437,5 +437,19 @@ func TestProfileSuggester_OnTransitionNeverBlocks(t *testing.T) {
 	}
 	if s.Dropped() != 5 {
 		t.Errorf("丢弃计数：%d", s.Dropped())
+	}
+}
+
+// 计划内的中断不提方案；转成正常故障（已到事件中）那一刻补上，只到警告的不提
+func TestProfileSuggester_Expected(t *testing.T) {
+	s, _ := suggesterFor(t, nil, PlanPolicy{Propose: true})
+	s.OnTransition(aiops.IncidentTransition{Kind: aiops.TransitionEscalated, IncidentID: "inc", Expected: &aiops.ExpectedInterruption{Kind: aiops.ExpectedKindRollout}})
+	s.OnTransition(aiops.IncidentTransition{Kind: aiops.TransitionExpectedOverdue, IncidentID: "inc", ToState: aiops.StateWarning})
+	if len(s.queue) != 0 {
+		t.Errorf("计划内的、只到警告的不提：%d", len(s.queue))
+	}
+	s.OnTransition(aiops.IncidentTransition{Kind: aiops.TransitionExpectedOverdue, IncidentID: "inc", ToState: aiops.StateIncident})
+	if len(s.queue) != 1 {
+		t.Errorf("转成正常故障补上那一次：%d", len(s.queue))
 	}
 }

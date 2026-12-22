@@ -9,9 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 )
-
-var errBusy = errors.New("database is locked (5) (SQLITE_BUSY)")
 
 // flakyRepo 按调用顺序记录成功的写入；failNext > 0 时接下来的写入失败并返回 failWith
 type flakyRepo struct {
@@ -48,8 +47,17 @@ func (f *flakyRepo) MarkEscalated(_ context.Context, id string, _ time.Time) err
 func (f *flakyRepo) UpdatePeakRisk(_ context.Context, id string, _ float64) error {
 	return f.write("peak:" + id)
 }
-func (f *flakyRepo) IncrementRecurrence(_ context.Context, id string) error {
-	return f.write("recurrence:" + id)
+
+// RecordRecurrence 一个事务：一次尝试，成功时次数、状态、时间线三处一起记下
+func (f *flakyRepo) RecordRecurrence(_ context.Context, id, state string, t *database.AIOpsIncidentTimeline) error {
+	f.attempts++
+	if f.failNext > 0 {
+		f.failNext--
+		return f.failWith
+	}
+	f.writes = append(f.writes, "recurrence:"+id, "state:"+id+":"+state, "timeline:"+id+":"+t.EventType)
+	f.timeline = append(f.timeline, t)
+	return nil
 }
 func (f *flakyRepo) SetAnomalyDuration(context.Context, string, time.Time) error { return nil }
 
@@ -73,8 +81,10 @@ func (f *flakyRepo) AddTimeline(_ context.Context, t *database.AIOpsIncidentTime
 	return nil
 }
 
-func newRetryFixture() (*Store, *flakyRepo, *time.Time) {
-	repo := &flakyRepo{failWith: errBusy}
+// newRetryFixture 失败时返回真实锁冲突里驱动给的错误（结果码 SQLITE_BUSY）
+func newRetryFixture(t *testing.T) (*Store, *flakyRepo, *time.Time) {
+	t.Helper()
+	repo := &flakyRepo{failWith: sqlitetest.BusyError(t)}
 	store := NewStore(repo)
 	current := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	store.now = func() time.Time { return current }
@@ -103,7 +113,7 @@ func stateWrites(writes []string) []string {
 
 // 写锁被占住时，状态写入失败后不丢：稍后按原来的顺序补上，时间线保留原来的时刻。
 func TestStore_TransientFailureIsRetriedInOrder(t *testing.T) {
-	store, repo, clock := newRetryFixture()
+	store, repo, clock := newRetryFixture(t)
 	ctx := context.Background()
 	occurredAt := *clock
 
@@ -138,7 +148,7 @@ func TestStore_TransientFailureIsRetriedInOrder(t *testing.T) {
 // 一次失败之后的退避时间内，后来的写入直接排队，不再去碰数据库：
 // 每次尝试都要等满写锁超时，逐条去试会把快照处理整条拖住。
 func TestStore_NoWriteAttemptsDuringBackoff(t *testing.T) {
-	store, repo, _ := newRetryFixture()
+	store, repo, _ := newRetryFixture(t)
 	ctx := context.Background()
 
 	repo.failNext = 100
@@ -160,7 +170,7 @@ func TestStore_NoWriteAttemptsDuringBackoff(t *testing.T) {
 
 // 重试也不会成功的错误（约束冲突等）只记日志并丢弃，不能把后面的写入堵住。
 func TestStore_PermanentErrorDoesNotBlockQueue(t *testing.T) {
-	store, repo, _ := newRetryFixture()
+	store, repo, _ := newRetryFixture(t)
 	ctx := context.Background()
 
 	repo.failNext = 1
@@ -179,7 +189,7 @@ func TestStore_PermanentErrorDoesNotBlockQueue(t *testing.T) {
 // 创建事件时写库失败：创建本身稍后补上，而且排在这条事件后续的状态变化之前。
 // （事件号由状态机在建事件时就定下，不依赖写库成功。）
 func TestStore_CreateIsRetriedBeforeLaterWrites(t *testing.T) {
-	store, repo, clock := newRetryFixture()
+	store, repo, clock := newRetryFixture(t)
 	ctx := context.Background()
 	id := "inc-1"
 
@@ -201,7 +211,7 @@ func TestStore_CreateIsRetriedBeforeLaterWrites(t *testing.T) {
 
 // 队列有上限：存储长时间不可用时丢最旧的，不无限占内存。
 func TestStore_PendingQueueIsBounded(t *testing.T) {
-	store, repo, _ := newRetryFixture()
+	store, repo, _ := newRetryFixture(t)
 	ctx := context.Background()
 
 	repo.failNext = 1 << 30

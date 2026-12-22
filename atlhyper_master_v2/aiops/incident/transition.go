@@ -50,7 +50,7 @@ func (s *Store) ApplyTransition(ctx context.Context, transition aiops.IncidentTr
 	case aiops.TransitionRecoveryStarted:
 		writes = s.recoveryStartedWrites(transition)
 	case aiops.TransitionRecurred:
-		writes = s.recurredWrites(transition, risk)
+		writes = s.recurredWrites(ctx, transition, risk)
 	case aiops.TransitionClosed:
 		if transition.NextIncidentID != "" {
 			writes = s.followedByWrites(transition)
@@ -61,6 +61,10 @@ func (s *Store) ApplyTransition(ctx context.Context, transition aiops.IncidentTr
 		writes = s.closedWrites(transition, aiops.CloseReasonStale, "事件已关闭: 主体长时间没有数据（对象已删除或 Agent 断连）")
 	case aiops.TransitionConditionMatched:
 		writes = s.conditionMatchedWrites(transition, risk)
+	case aiops.TransitionExpectedOverdue:
+		writes = s.expectedOverdueWrites(transition)
+	case aiops.TransitionSeverityCapped:
+		writes = s.severityCappedWrites(transition)
 	default:
 		log.Warn("未知的事件变化，未落库", "kind", transition.Kind, "incident", transition.IncidentID)
 		return
@@ -90,6 +94,10 @@ func (s *Store) createdWrites(t aiops.IncidentTransition, risk *aiops.SubjectRis
 		inc.Source, inc.ConditionID = database.IncidentSourceCondition, t.Condition.ID
 	case t.Detector != nil:
 		inc.Source, inc.DetectorKey, inc.DetectorTarget = database.IncidentSourceDetector, t.Detector.Key, t.Detector.Target
+	}
+	if e := t.Expected; e != nil {
+		until := e.Until
+		inc.ExpectedKind, inc.ExpectedRef, inc.ExpectedLabel, inc.ExpectedUntil = e.Kind, e.Ref, e.Label, &until
 	}
 	// 事件的开始时间 = 异常的起点（条件开始满足的时刻），开事件的时刻记在 CreatedAt
 	if !t.EpisodeStartedAt.IsZero() {
@@ -200,33 +208,19 @@ func (s *Store) recoveryStartedWrites(t aiops.IncidentTransition) []pendingWrite
 	if t.SubjectGone {
 		detail = fmt.Sprintf("状态变更 → %s (%s)", aiops.StateRecovery, subjectGoneNote)
 	}
-	return []pendingWrite{
-		// 时长先于状态写：读的一方把「恢复观察中且时长已记」当成时长已定
-		{"记录异常时长 " + id, func(ctx context.Context) error { return s.repo.SetAnomalyDuration(ctx, id, t.At) }},
+	ended := t.AnomalyEndedAt()
+	writes := []pendingWrite{
+		// 时长先于状态写：读的一方把「恢复观察中且时长已记」当成时长已定。时长到异常结束为止（与开始对称，不含清除保持期）
+		{"记录异常时长 " + id, func(ctx context.Context) error { return s.repo.SetAnomalyDuration(ctx, id, ended) }},
 		s.stateWrite(id, aiops.StateRecovery),
 		s.peakRiskWrite(t),
-		// 独立类型：异常时长据此结构化识别（文案前缀不变，旧数据仍靠它兼容）
-		s.timelineWrite(id, t.At, aiops.TimelineRecoveryStarted, t.RootCause, detail),
 	}
-}
-
-// recurredWrites 恢复观察 → 警告：复发次数、状态、峰值严重度、根因与成员、时间线
-func (s *Store) recurredWrites(t aiops.IncidentTransition, risk *aiops.SubjectRisk) []pendingWrite {
-	id := t.IncidentID
-	writes := []pendingWrite{
-		{"递增复发次数 " + id, func(ctx context.Context) error { return s.repo.IncrementRecurrence(ctx, id) }},
-		s.stateWrite(id, aiops.StateWarning),
-		s.severityWrite(t),
+	if ended.Before(t.At) {
+		// 复发过的事件按时间线分段，每一段的结束取这一条
+		writes = append(writes, s.timelineWrite(id, ended, aiops.TimelineRiskCleared, t.RootCause, ""))
 	}
-	writes = append(writes, s.leadWrites(t, risk)...)
-	// 「复发」记在这一段开始出问题的时刻（与建事件时事件的开始时间同一个口径）：按段算的开始、调查的时间窗都从它取
-	at := t.At
-	if !t.EpisodeStartedAt.IsZero() && t.EpisodeStartedAt.Before(at) {
-		at = t.EpisodeStartedAt
-	}
-	writes = append(writes, s.timelineWrite(id, at, aiops.TimelineRecurrence, t.RootCause,
-		fmt.Sprintf("复发 (风险 %s)", displayRisk(t.RFinal))))
-	return append(writes, s.leadSignalWrites(id, t.At, risk)...)
+	// 独立类型：进入恢复观察的时刻据此结构化识别（文案前缀不变，旧数据仍靠它兼容）
+	return append(writes, s.timelineWrite(id, t.At, aiops.TimelineRecoveryStarted, t.RootCause, detail))
 }
 
 // followedByWrites 恢复后稳定够久又出问题、另开了一起：这一起按已恢复关闭（异常时长沿用进入恢复观察时记下的），
@@ -251,6 +245,28 @@ func (s *Store) closedWrites(t aiops.IncidentTransition, reason, detail string) 
 		{"关闭事件 " + id, func(ctx context.Context) error { return s.repo.Resolve(ctx, id, t.At, reason) }},
 		s.timelineWrite(id, t.At, aiops.TimelineStateChange, t.RootCause, detail),
 	}
+}
+
+// expectedOverdueWrites 计划内的中断转成正常故障：转的时刻与一条时间线；编号、开始时刻、状态都不动
+func (s *Store) expectedOverdueWrites(t aiops.IncidentTransition) []pendingWrite {
+	id := t.IncidentID
+	detail := aiops.ExpectedOverdueDetail{}
+	if t.Overdue != nil {
+		detail = *t.Overdue
+	}
+	raw, _ := json.Marshal(detail) // 都是字符串字段，编码不会失败
+	log.Info("计划内的中断转成正常故障", "id", id, "subject", t.SubjectKey, "kind", detail.Kind, "reason", detail.Reason)
+	return []pendingWrite{
+		{"计划内的中断转成正常故障 " + id, func(ctx context.Context) error { return s.repo.MarkExpectedOverdue(ctx, id, t.At) }},
+		s.timelineWrite(id, t.At, aiops.TimelineExpectedOverdue, t.RootCause, string(raw)),
+	}
+}
+
+// SetExpected 计划内的中断的起止有变（发布完成后截止时刻提前、期间又发布了一次）
+func (s *Store) SetExpected(ctx context.Context, incidentID string, e aiops.ExpectedInterruption) {
+	s.submit(ctx, pendingWrite{"更新计划内的中断 " + incidentID, func(ctx context.Context) error {
+		return s.repo.SetExpected(ctx, incidentID, e.Ref, e.Label, e.Until)
+	}})
 }
 
 // ==================== 单步写入 ====================

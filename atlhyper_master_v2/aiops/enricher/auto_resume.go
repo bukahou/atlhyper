@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 )
@@ -29,8 +30,10 @@ func (e *Enricher) ResumeAutoInvestigations(ctx context.Context) {
 		return
 	}
 	resumed, grouped := 0, 0
+	handled := map[string]bool{}
+	defer func() { e.resumeDueAnalyses(ctx, rows, since, handled) }()
 	for _, inc := range rows {
-		if !holdsForCoGroup(inc) || inc.CreatedAt.Before(since) {
+		if !holdsForCoGroup(inc) || inc.CreatedAt.Before(since) || inc.IsExpected() {
 			continue
 		}
 		decided, err := e.autoDecided(ctx, inc.ID)
@@ -41,12 +44,15 @@ func (e *Enricher) ResumeAutoInvestigations(ctx context.Context) {
 		if decided {
 			continue
 		}
+		handled[inc.ID] = true // 下面两种都由这里定了（交回队列的照原来的规则走，深度分析也照它排）
 		if inc.CoGroupID != "" && inc.CoGroupID != inc.ID {
-			e.skipGrouped(inc.ID, inc.CoGroupID)
+			e.skipGrouped(ctx, inc.ID, inc.CoGroupID)
 			grouped++
 			continue
 		}
-		e.bgTrigger.Submit(triggerEvent{IncidentID: inc.ID, Severity: inc.Severity, Trigger: TriggerIncidentCreated, Recurrence: inc.Recurrence})
+		if e.bgTrigger.Submit(triggerEvent{IncidentID: inc.ID, Severity: inc.Severity, Trigger: TriggerIncidentCreated, Recurrence: inc.Recurrence}) != nil {
+			continue // 已停止或队列满（Submit 留痕）
+		}
 		resumed++
 	}
 	if resumed+grouped > 0 {
@@ -76,7 +82,7 @@ func (e *Enricher) autoDecided(ctx context.Context, incidentID string) (bool, er
 		return false, err
 	}
 	for _, row := range timeline {
-		if row.EventType == aiops.TimelineInvestigationSkipped {
+		if decidesAuto(row) {
 			return true, nil
 		}
 		// 自动调查没查完、已记下（重试会反复撞上限、反复花钱；人可以点重新调查）。人点的没查完不算自动调查已定
@@ -87,4 +93,83 @@ func (e *Enricher) autoDecided(ctx context.Context, incidentID string) (bool, er
 		}
 	}
 	return false, nil
+}
+
+// resumeDueAnalyses 重启前排着、还没到点的自动深度分析（analysis_hold.go）只在内存里：近 resumeLookback 之内开立、还在进行、
+// 不是组员、上面没有接着定的；这次自动调查有摘要却没有自动的深度分析，时间线也没记过「没有自动调查」「自动调查没有完成」的，
+// 重新排到点（按开立时刻算，已过点的马上判；到点照常判断很快自己恢复）。宁可多判一次，不漏掉还在出问题的事件
+func (e *Enricher) resumeDueAnalyses(ctx context.Context, rows []*database.AIOpsIncident, since time.Time, handled map[string]bool) {
+	if e.bgTrigger == nil || e.reportRepo == nil || e.details == nil || e.bgTrigger.analysisHold <= 0 {
+		return
+	}
+	n := 0
+	for _, inc := range rows {
+		if handled[inc.ID] || inc.IsExpected() || inc.CreatedAt.Before(since) || (inc.CoGroupID != "" && inc.CoGroupID != inc.ID) {
+			continue
+		}
+		if inc.State != string(aiops.StateWarning) && inc.State != string(aiops.StateIncident) {
+			continue
+		}
+		pending, err := e.dueAnalysisLost(ctx, inc.ID)
+		if err != nil {
+			log.Warn("读这起事件的自动调查记录失败，排着的深度分析不接着定", "incident", inc.ID, "err", err)
+			continue
+		}
+		if !pending {
+			continue
+		}
+		evt := triggerEvent{IncidentID: inc.ID, Severity: inc.Severity, Trigger: TriggerIncidentCreated, Recurrence: inc.Recurrence, At: inc.CreatedAt}
+		evt.due = &dueAnalysis{req: AnalysisRequest{IncidentID: inc.ID, Trigger: TriggerAutoEscalation}, opened: inc.CreatedAt}
+		wait := inc.CreatedAt.Add(e.bgTrigger.analysisHold).Sub(e.bgTrigger.clockNow())
+		if !e.bgTrigger.addPendingDue(inc.ID) {
+			continue
+		}
+		if wait > 0 {
+			e.bgTrigger.scheduleDueAnalysis(wait, evt)
+		} else if e.bgTrigger.Submit(evt) != nil {
+			e.bgTrigger.clearPendingDue(inc.ID)
+			continue
+		}
+		n++
+	}
+	if n > 0 {
+		log.Info("接着定重启前排着的自动深度分析", "count", n)
+	}
+}
+
+// dueAnalysisLost 这起事件的自动调查有摘要、却没有自动的深度分析（报告或没查完的记录），时间线也没记过「没有自动调查」：
+// 重启前排着的深度分析多半跟着重启没了
+func (e *Enricher) dueAnalysisLost(ctx context.Context, incidentID string) (bool, error) {
+	reports, err := e.reportRepo.ListByIncident(ctx, incidentID)
+	if err != nil {
+		return false, err
+	}
+	summarized := false
+	for _, r := range reports {
+		auto := r.Trigger == TriggerIncidentCreated || r.Trigger == TriggerStateEscalated || r.Trigger == TriggerAutoEscalation || r.Trigger == TriggerSeverityRaised
+		switch {
+		case r.Role == ai.RoleAnalysis && auto:
+			return false, nil
+		case r.Role == ai.RoleBackground && (r.Trigger == TriggerIncidentCreated || r.Trigger == TriggerStateEscalated):
+			summarized = true
+		}
+	}
+	if !summarized {
+		return false, nil
+	}
+	timeline, err := e.incidentRepo.GetTimeline(ctx, incidentID)
+	if err != nil {
+		return false, err
+	}
+	for _, row := range timeline {
+		if decidesAuto(row) {
+			return false, nil
+		}
+		if row.EventType == aiops.TimelineInvestigationFailed {
+			if f, err := aiops.ParseInvestigationFailed(row.Detail); err == nil && f.Auto && f.Role == aiops.InvestigationRoleAnalysis {
+				return false, nil
+			}
+		}
+	}
+	return true, nil
 }

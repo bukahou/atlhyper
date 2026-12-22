@@ -108,6 +108,20 @@ func (r *aiopsIncidentRepo) queryIncidents(ctx context.Context, query string, ar
 	return out, rows.Err()
 }
 
+// SetExpected 改一起计划内的中断的来源编号、名字与截止时刻
+func (r *aiopsIncidentRepo) SetExpected(ctx context.Context, id, ref, label string, until time.Time) error {
+	query, args := r.dialect.SetExpected(id, ref, label, until)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
+// MarkExpectedOverdue 计划内的中断转成正常故障
+func (r *aiopsIncidentRepo) MarkExpectedOverdue(ctx context.Context, id string, at time.Time) error {
+	query, args := r.dialect.MarkExpectedOverdue(id, at)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
 // UpdateState 更新事件状态（不动严重度）
 func (r *aiopsIncidentRepo) UpdateState(ctx context.Context, id, state string) error {
 	query, args := r.dialect.UpdateState(id, state)
@@ -157,11 +171,39 @@ func (r *aiopsIncidentRepo) UpdatePeakRisk(ctx context.Context, id string, peakR
 	return err
 }
 
-// IncrementRecurrence 递增复发次数
-func (r *aiopsIncidentRepo) IncrementRecurrence(ctx context.Context, id string) error {
-	query, args := r.dialect.IncrementRecurrence(id)
-	_, err := r.db.ExecContext(ctx, query, args...)
-	return err
+// RecordRecurrence 复发的次数、状态与时间线在同一个事务里写：中途失败、或哪一步影响的行数不对（事件不存在或已关闭、
+// 时间线没写上）都整体回滚，库里不会出现次数加了、状态没变或没有复发时间线
+func (r *aiopsIncidentRepo) RecordRecurrence(ctx context.Context, id, state string, entry *database.AIOpsIncidentTimeline) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	// 先写（拿到写锁）再分辨没写的原因：先读后写的事务在 WAL 下升级写锁时可能直接失败，不等忙等超时
+	query, args := r.dialect.Recur(id, state, entry.EventType, entry.Timestamp)
+	n, err := execRows(ctx, tx, query, args)
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		query, args = r.dialect.CountTimelineAt(id, entry.EventType, entry.Timestamp)
+		var recorded int
+		if err := tx.QueryRowContext(ctx, query, args...).Scan(&recorded); err != nil {
+			return err
+		}
+		if recorded > 0 {
+			return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceAlreadyRecorded)
+		}
+		return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceNotApplied)
+	}
+	query, args = r.dialect.InsertTimeline(entry)
+	if n, err = execRows(ctx, tx, query, args); err != nil {
+		return err
+	}
+	if n != 1 {
+		return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceTimelineNotWritten)
+	}
+	return tx.Commit()
 }
 
 // List 按条件查询事件列表
@@ -320,6 +362,78 @@ func (r *aiopsIncidentRepo) listLinks(ctx context.Context, query string, args []
 	return result, rows.Err()
 }
 
+// UpsertImpact 记一个被连带的对象（各项取大）；已有 limit 个对象而它是新的时不插入，stored 为假
+func (r *aiopsIncidentRepo) UpsertImpact(ctx context.Context, impact *database.AIOpsIncidentImpact, limit int) (bool, error) {
+	query, args := r.dialect.UpsertImpact(impact, limit)
+	res, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// MarkImpactChecked 记下这一类证据取到过
+func (r *aiopsIncidentRepo) MarkImpactChecked(ctx context.Context, incidentID, source string, at time.Time) error {
+	query, args := r.dialect.MarkImpactChecked(incidentID, source, at)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
+// ListImpacts 一起事件的被连带对象
+func (r *aiopsIncidentRepo) ListImpacts(ctx context.Context, incidentID string) ([]*database.AIOpsIncidentImpact, error) {
+	query, args := r.dialect.SelectImpacts(incidentID)
+	return r.listImpacts(ctx, query, args)
+}
+
+// ListActiveImpacts 还在进行的事件的被连带对象
+func (r *aiopsIncidentRepo) ListActiveImpacts(ctx context.Context, clusterID string) ([]*database.AIOpsIncidentImpact, error) {
+	query, args := r.dialect.SelectActiveImpacts(clusterID)
+	return r.listImpacts(ctx, query, args)
+}
+
+func (r *aiopsIncidentRepo) listImpacts(ctx context.Context, query string, args []any) ([]*database.AIOpsIncidentImpact, error) {
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []*database.AIOpsIncidentImpact{}
+	for rows.Next() {
+		impact, err := r.dialect.ScanImpact(rows)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, impact)
+	}
+	return result, rows.Err()
+}
+
+// ListImpactChecks 取到过的证据类别
+func (r *aiopsIncidentRepo) ListImpactChecks(ctx context.Context, incidentID string) ([]string, error) {
+	query, args := r.dialect.SelectImpactChecks(incidentID)
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	sources := []string{}
+	for rows.Next() {
+		var source string
+		if err := rows.Scan(&source); err != nil {
+			return nil, err
+		}
+		sources = append(sources, source)
+	}
+	return sources, rows.Err()
+}
+
+// isExpected 现在按计划内算的：标了计划内、还没转成正常故障
+const isExpected = `(expected_kind != '' AND expected_overdue_at IS NULL)`
+
+// notExpected 接在统计的条件后面：计划内的中断不算进去，转成正常故障后才算
+const notExpected = ` AND NOT ` + isExpected
+
 // GetIncidentStats 获取事件统计信息
 func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID string, since time.Time) (*database.AIOpsIncidentStatsRaw, error) {
 	sinceStr := database.Stamp(since)
@@ -327,7 +441,7 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 	// 总事件数
 	var totalIncidents int
 	err := r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ?`,
+		`SELECT COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ?`+notExpected,
 		clusterID, sinceStr).Scan(&totalIncidents)
 	if err != nil {
 		return nil, fmt.Errorf("统计总事件数失败: %w", err)
@@ -336,16 +450,16 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 	// 活跃事件数：仍在异常中的（警告 / 事件中）。恢复观察中的事件问题已经消失，不算活跃
 	var activeIncidents int
 	err = r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND state IN ('warning', 'incident')`,
+		`SELECT COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND state IN ('warning', 'incident')`+notExpected,
 		clusterID, sinceStr).Scan(&activeIncidents)
 	if err != nil {
 		return nil, fmt.Errorf("统计活跃事件数失败: %w", err)
 	}
 
-	// 平均修复时间（MTTR），仅计算已解决的事件
+	// 平均修复时间（MTTR），仅计算已解决的事件；失联关闭的（close_reason = stale，与 aiops.ClosedLost 同一判断）不算恢复
 	var mttr sql.NullFloat64
 	err = r.db.QueryRowContext(ctx,
-		`SELECT AVG(duration_s) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND state = 'stable' AND duration_s > 0`,
+		`SELECT AVG(duration_s) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND state = 'stable' AND duration_s > 0 AND close_reason != 'stale'`+notExpected,
 		clusterID, sinceStr).Scan(&mttr)
 	if err != nil {
 		return nil, fmt.Errorf("统计 MTTR 失败: %w", err)
@@ -354,7 +468,7 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 	// 复发事件数
 	var recurringCount int
 	err = r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND recurrence > 0`,
+		`SELECT COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? AND recurrence > 0`+notExpected,
 		clusterID, sinceStr).Scan(&recurringCount)
 	if err != nil {
 		return nil, fmt.Errorf("统计复发事件数失败: %w", err)
@@ -363,7 +477,7 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 	// 按严重程度分组统计
 	bySeverity := make(map[string]int)
 	sevRows, err := r.db.QueryContext(ctx,
-		`SELECT severity, COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? GROUP BY severity`,
+		`SELECT severity, COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ?`+notExpected+` GROUP BY severity`,
 		clusterID, sinceStr)
 	if err != nil {
 		return nil, fmt.Errorf("按严重程度统计失败: %w", err)
@@ -384,7 +498,7 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 	// 按状态分组统计
 	byState := make(map[string]int)
 	stateRows, err := r.db.QueryContext(ctx,
-		`SELECT state, COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ? GROUP BY state`,
+		`SELECT state, COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ?`+notExpected+` GROUP BY state`,
 		clusterID, sinceStr)
 	if err != nil {
 		return nil, fmt.Errorf("按状态统计失败: %w", err)
@@ -423,7 +537,7 @@ func (r *aiopsIncidentRepo) TopRootCauses(ctx context.Context, clusterID string,
 	sinceStr := database.Stamp(since)
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT subject, COUNT(*) as cnt FROM aiops_incidents
-		WHERE cluster_id = ? AND started_at >= ? AND subject != ''
+		WHERE cluster_id = ? AND started_at >= ? AND subject != ''`+notExpected+`
 		GROUP BY subject ORDER BY cnt DESC LIMIT ?`,
 		clusterID, sinceStr, limit)
 	if err != nil {
@@ -442,17 +556,29 @@ func (r *aiopsIncidentRepo) TopRootCauses(ctx context.Context, clusterID string,
 	return result, rows.Err()
 }
 
-// ListByEntity 查询某个集群里与指定实体相关的事件：主体是它，或成员实体里有它
-func (r *aiopsIncidentRepo) ListByEntity(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*database.AIOpsIncident, error) {
+// ListByEntity 查询某个集群里与指定实体相关的事件：主体是其中一个键，或成员实体里有其中一个键
+// （几个键 = 同一个实体的几种写法，如服务实体键带环境时加上去掉环境的旧键）；没有键时为空
+func (r *aiopsIncidentRepo) ListByEntity(ctx context.Context, clusterID string, entityKeys []string, since time.Time) ([]*database.AIOpsIncident, error) {
+	if len(entityKeys) == 0 {
+		return nil, nil
+	}
 	sinceStr := database.Stamp(since)
+	in := strings.TrimSuffix(strings.Repeat("?,", len(entityKeys)), ",")
+	args := []any{clusterID, sinceStr}
+	for _, k := range entityKeys {
+		args = append(args, k)
+	}
+	for _, k := range entityKeys {
+		args = append(args, k)
+	}
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT `+r.dialect.IncidentColumns("i.")+`
 		FROM aiops_incidents i
 		WHERE i.cluster_id = ? AND i.started_at >= ?
-			AND (i.subject = ? OR EXISTS (
-				SELECT 1 FROM aiops_incident_entities e WHERE e.incident_id = i.id AND e.entity_key = ?))
+			AND (i.subject IN (`+in+`) OR EXISTS (
+				SELECT 1 FROM aiops_incident_entities e WHERE e.incident_id = i.id AND e.entity_key IN (`+in+`)))
 		ORDER BY i.started_at DESC`,
-		clusterID, sinceStr, entityKey, entityKey)
+		args...)
 	if err != nil {
 		return nil, err
 	}
@@ -493,8 +619,9 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		conditions = append(conditions, "started_at >= ?")
 		args = append(args, database.Stamp(opts.From))
 	}
+	// 按开始时间切的周期左闭右开 [From, To)：正好在分界上的事件只算进后一个周期，相邻周期不重复计数
 	if !opts.To.IsZero() {
-		conditions = append(conditions, "started_at <= ?")
+		conditions = append(conditions, "started_at < ?")
 		args = append(args, database.Stamp(opts.To))
 	}
 	const activeStates, resolvedStates = "state IN ('warning', 'incident')", "state IN ('recovery', 'stable')"
@@ -517,7 +644,21 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		conditions = append(conditions, resolvedStates)
 	}
 	if opts.Unowned {
-		conditions = append(conditions, activeStates, "id NOT IN (SELECT incident_id FROM incident_owners)")
+		conditions = append(conditions, activeStates, "id NOT IN (SELECT incident_id FROM incident_owners)", "NOT "+isExpected) // 计划内的中断不需要认领
+	}
+	switch opts.Expected {
+	case database.ExpectedExclude:
+		conditions = append(conditions, "NOT "+isExpected)
+	case database.ExpectedOnly:
+		conditions = append(conditions, isExpected)
+	}
+	if opts.Open {
+		conditions = append(conditions, "state != 'stable'", "resolved_at IS NULL")
+	}
+	for _, ns := range opts.ExcludeSubjectNamespaces {
+		// GLOB 区分大小写：「命名空间/任意/任意」，与按 / 切成三段取第一段同一个口径
+		conditions = append(conditions, "subject NOT GLOB ?")
+		args = append(args, globLiteral(ns)+"/*/*")
 	}
 	if opts.PostmortemPending {
 		recorded := "id IN (SELECT incident_id FROM incident_postmortems WHERE status IN (" + placeholders(len(opts.PostmortemPendingStatuses)) + "))"
@@ -531,7 +672,7 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 				args = append(args, s)
 			}
 		}
-		conditions = append(conditions, resolvedStates, pending)
+		conditions = append(conditions, resolvedStates, pending, "NOT "+isExpected) // 计划内的中断不需要复盘
 	}
 
 	where := ""
@@ -589,4 +730,20 @@ func placeholders(n int) string {
 		return "NULL"
 	}
 	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")
+}
+
+// globLiteral 把字符串里 GLOB 的通配符写成字面量（[*] [?] [[]）
+func globLiteral(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch r {
+		case '*', '?', '[':
+			b.WriteByte('[')
+			b.WriteRune(r)
+			b.WriteByte(']')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }

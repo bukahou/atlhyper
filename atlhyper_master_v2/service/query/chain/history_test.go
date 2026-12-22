@@ -25,6 +25,7 @@ type fakeHistory struct {
 	servicePoints     []apm.TimePoint
 	ingressPoints     []slo.SLOHistoryPoint
 	edges             []apm.EdgeTimeSeries
+	callers           []apm.CallerEdgeSeries // 非空时当成新版 Agent（带调用一侧的按格统计）
 }
 
 func (f *fakeHistory) ServiceSeries(_ context.Context, _, ns, svc string, from, to time.Time, step time.Duration) (*apm.ServiceTimeSeries, error) {
@@ -49,7 +50,7 @@ func (f *fakeHistory) EdgeSeries(_ context.Context, _, ns string, from, to time.
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &apm.EdgeSeries{Edges: f.edges}, nil
+	return &apm.EdgeSeries{Edges: f.edges, Callers: f.callers, CallerSide: len(f.callers) > 0}, nil
 }
 
 // 一起 10 小时前、20 分钟的事件：快照只有最近 1 小时
@@ -87,7 +88,7 @@ func TestHistory_PastIncidentDrawsItsOwnWindow(t *testing.T) {
 		},
 	}
 	c := Build(context.Background(), d, nil, recentSnap(now), nil, now)
-	WithHistory(context.Background(), c, d, h, now)
+	WithHistory(context.Background(), c, d, h, nil, now)
 
 	from, _ := time.Parse(time.RFC3339, c.Window.From)
 	last, _ := time.Parse(time.RFC3339, c.Window.To)
@@ -153,7 +154,7 @@ func TestHistory_ReasonsWhenNotDrawn(t *testing.T) {
 		h := &fakeHistory{err: c.err}
 		now := t0.Add(c.now)
 		ch := Build(context.Background(), d, nil, recentSnap(now), nil, now)
-		WithHistory(context.Background(), ch, d, h, now)
+		WithHistory(context.Background(), ch, d, h, nil, now)
 		if l := lane(ch, "checkout"); l.Status != "unavailable" || l.Reason != c.want || l.Metric != nil || h.services != c.asks {
 			t.Errorf("%s：%s / %s，问了 %d 次", c.name, l.Status, l.Reason, h.services)
 		}
@@ -163,7 +164,7 @@ func TestHistory_ReasonsWhenNotDrawn(t *testing.T) {
 	d.DurationS = 6 * 24 * 3600
 	h := &fakeHistory{}
 	ch := Build(context.Background(), d, nil, nil, nil, t0.Add(6*24*time.Hour+time.Hour))
-	WithHistory(context.Background(), ch, d, h, t0.Add(6*24*time.Hour+time.Hour))
+	WithHistory(context.Background(), ch, d, h, nil, t0.Add(6*24*time.Hour+time.Hour))
 	if l := lane(ch, "checkout"); l.Reason != model.ChainReasonTooLong || h.services != 0 {
 		t.Errorf("太长：%s，问了 %d 次", l.Reason, h.services)
 	}
@@ -177,7 +178,7 @@ func TestHistory_RecentIncidentDrawsItsOwnWindowToo(t *testing.T) {
 	h := &fakeHistory{servicePoints: []apm.TimePoint{{Timestamp: t0, P95Ms: 120}}}
 	now := t0.Add(30 * time.Minute)
 	c := Build(context.Background(), d, nil, snapWithSeries(), nil, now)
-	WithHistory(context.Background(), c, d, h, now)
+	WithHistory(context.Background(), c, d, h, nil, now)
 	l := lane(c, "checkout")
 	if h.services != 1 || l.Status != "ok" || l.Values[8] == nil || *l.Values[8] != 120 {
 		t.Errorf("快照盖得住也按时间轴另取：问了 %d 次，%+v", h.services, l)

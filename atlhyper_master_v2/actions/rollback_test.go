@@ -30,9 +30,9 @@ func TestPlan_RollbackImage(t *testing.T) {
 	snap := deploySnap(2, "512Mi")
 	snap.ReplicaSets = []cluster.ReplicaSet{rs("db-1", "1", "postgres:14"), rs("db-3", "3", "postgres:16"), rs("db-2", "2", "postgres:15"), rs("db-4", "4", "postgres:16")}
 	h.snaps.snap = snap
-	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+	h.autoReady(PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
 		{Change: model.ChangeRollbackImage, TargetKinds: []string{"Deployment"}},
-	}}
+	}})
 	p := h.propose(t, rollback())
 	if p.Change.Image != "postgres:15" {
 		t.Fatalf("上一次的镜像是版本 2 的 postgres:15（版本 3 与现在相同，跳过）：%+v", p.Change)

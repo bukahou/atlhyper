@@ -3,7 +3,6 @@ package actions
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -11,8 +10,6 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/repo"
-	"AtlHyper/atlhyper_master_v2/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -24,16 +21,32 @@ type fakeCmds struct {
 	fail  bool
 	err   error // 等结果时的错误（如超时）
 	block bool  // 一直等到 ctx 取消（模拟停机）
+	// createErr 下发时的错误（指令没下发）；waited 等过几次结果
+	createErr error
+	waited    int
+	// onCreate 每建一条指令调一次（在锁里，只能做不阻塞的事）：测试用它当卡点
+	onCreate func()
+	// failCode fail 时回报的失败类别（空 = 旧版 Agent 不带）
+	failCode string
 }
 
 func (f *fakeCmds) CreateCommand(_ context.Context, req *model.CreateCommandRequest) (*model.CreateCommandResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reqs = append(f.reqs, req)
+	if f.onCreate != nil {
+		f.onCreate()
+	}
+	if f.createErr != nil {
+		return nil, f.createErr
+	}
 	return &model.CreateCommandResponse{CommandID: req.CommandID, Status: "pending"}, nil
 }
 
 func (f *fakeCmds) WaitCommandResult(ctx context.Context, cmdID string, _ time.Duration) (*command.Result, error) {
+	f.mu.Lock()
+	f.waited++
+	f.mu.Unlock()
 	if f.block {
 		<-ctx.Done()
 		return nil, ctx.Err()
@@ -44,7 +57,7 @@ func (f *fakeCmds) WaitCommandResult(ctx context.Context, cmdID string, _ time.D
 		return nil, f.err
 	}
 	if f.fail {
-		return &command.Result{CommandID: cmdID, Success: false, Error: "boom"}, nil
+		return &command.Result{CommandID: cmdID, Success: false, Error: "boom", Code: f.failCode}, nil
 	}
 	return &command.Result{CommandID: cmdID, Success: true}, nil
 }
@@ -58,17 +71,6 @@ func (f *fakeSnaps) GetSnapshot(string) (*cluster.ClusterSnapshot, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.snap, nil
-}
-
-func dbForTest(t *testing.T) *database.DB {
-	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
-	repo.Init(db, sqlite.NewDialect())
-	return db
 }
 
 func deploySnap(available int32, memLimit string) *cluster.ClusterSnapshot {
@@ -128,6 +130,7 @@ func (l *activityLog) kinds() []string {
 }
 
 type harness struct {
+	db        *database.DB
 	activity  *activityLog
 	incidents *fakeIncidents
 	svc       *PlanService
@@ -142,6 +145,7 @@ func newHarness(t *testing.T) *harness {
 	db := dbForTest(t)
 	h := &harness{cmds: &fakeCmds{}, snaps: &fakeSnaps{snap: deploySnap(2, "512Mi")}, policy: &fakePolicy{p: PlanPolicy{Propose: true}},
 		audit: &fakeAudit{}, incidents: &fakeIncidents{}, clock: time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)}
+	h.db = db
 	h.svc = NewPlanService(db.ActionPlans, h.cmds, h.snaps, h.incidents, h.policy, h.audit)
 	h.activity = &activityLog{}
 	h.svc.SubscribeActivity(h.activity.add)
@@ -336,9 +340,9 @@ func TestPlan_Level1DoesNotPropose(t *testing.T) {
 
 func TestPlan_Level3AllowlistedRunsWithoutApproval(t *testing.T) {
 	h := newHarness(t)
-	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+	h.autoReady(PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
 		{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}, Namespaces: []string{"data"}},
-	}}
+	}})
 	p := h.propose(t, scaleChange(3))
 	h.svc.wg.Wait()
 	got, _ := h.svc.Get(context.Background(), p.ID)
@@ -386,9 +390,9 @@ func TestPlan_Level3BusyTargetStaysProposed(t *testing.T) {
 	if first.Status != model.PlanWatching {
 		t.Fatalf("前一个方案应在观察：%s", first.Status)
 	}
-	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+	h.autoReady(PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
 		{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}},
-	}}
+	}})
 	p := h.propose(t, scaleChange(3))
 	if p.Status != model.PlanProposed || len(h.audit.logs) != 1 || h.audit.logs[0].Success || h.audit.logs[0].StatusCode != 409 {
 		t.Errorf("对象正忙：方案留在待批准、审计记失败：%+v %+v", p, h.audit.logs)
@@ -401,10 +405,10 @@ func TestPlan_Level3BusyTargetStaysProposed(t *testing.T) {
 // 3 档一份报告最多自己执行 MaxAutoPerReport 条，其余留在待批准
 func TestPlan_Level3AtMostOnePerReport(t *testing.T) {
 	h := newHarness(t)
-	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+	h.autoReady(PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
 		{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}},
 		{Change: model.ChangeRestart, TargetKinds: []string{"Deployment"}},
-	}}
+	}})
 	other := &model.PlanChange{Kind: model.ChangeRestart, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "web"}}
 	if err := h.svc.ProposeFromReport(context.Background(), "c1", "inc-1", 7, []model.InvestigationProposal{
 		{Title: "加副本", Change: scaleChange(3)}, {Title: "重启 web", Change: other},
@@ -427,9 +431,9 @@ func TestPlan_Level3AtMostOnePerReport(t *testing.T) {
 // 换镜像、改资源不允许进 3 档白名单：库里已有的这类规则也不生效
 func TestPlan_Level3IgnoresDisallowedRules(t *testing.T) {
 	h := newHarness(t)
-	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+	h.autoReady(PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
 		{Change: model.ChangeSetResources, TargetKinds: []string{"Deployment"}},
-	}}
+	}})
 	if p := h.propose(t, memChange("1Gi")); p.Status != model.PlanProposed || len(h.cmds.reqs) != 0 {
 		t.Errorf("改资源要人批准：%s，指令 %d", p.Status, len(h.cmds.reqs))
 	}

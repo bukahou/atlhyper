@@ -414,7 +414,6 @@ interface AIOpsTranslations {
   nodeDetail: string;
   upstream: string;
   downstream: string;
-  causalChain: string;
   causalTree: string;
   propagation: string;
   selectNode: string;
@@ -466,6 +465,10 @@ interface AIOpsTranslations {
     errorBadRequest: string;
     errorNoReport: string;
     errorReportRejected: string;
+    errorCooldown: string;
+    errorBackgroundBusy: string;
+    errorOutputTruncated: string;
+    errorInputBudget: string;
     errorTimeout: string;
     analysisInterrupted: string;
     summary: string;
@@ -523,6 +526,8 @@ export interface ObserveFailureTranslations {
   rejected: string;
   forbidden: string;
   notFound: string;
+  targetReplaced: string;
+  targetChanged: string;
   failed: string;
 }
 

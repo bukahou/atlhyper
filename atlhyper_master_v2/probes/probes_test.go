@@ -146,6 +146,12 @@ type fakeCmds struct {
 	actions     []string
 	fail        string
 	latestSince string // 最近几次那条查询的回看
+	// 以下非空时替代默认的返回
+	latest      []probe.HostLatest
+	series      []probe.HostBuckets
+	lastFailure []probe.Attempt
+	failSub     string         // 只让这个子动作失败（旧版 Agent 不认得的子动作）
+	params      map[string]any // 最近一条 last_failure 的参数
 }
 
 func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
@@ -158,6 +164,9 @@ func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateComman
 	if f.fail != "" {
 		return &command.Result{Success: false, Code: f.fail, Error: "clickhouse down"}, nil
 	}
+	if f.failSub != "" && sub == f.failSub {
+		return &command.Result{Success: false, Code: command.CodeInvalidParams, Error: "unknown sub_action"}, nil
+	}
 	if req.Action != command.ActionQueryProbes || req.Source != command.SourceWeb {
 		return nil, errors.New("wrong command")
 	}
@@ -165,6 +174,14 @@ func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateComman
 	switch sub {
 	case command.ProbesLatest:
 		out = []probe.HostLatest{{Host: "shop.example.com", Attempts: attempts(200), TotalMs: 180, Phases: probe.Phases{DNS: 12}}}
+		if f.latest != nil {
+			out = f.latest
+		}
+	case command.ProbesSeries:
+		out = f.series
+	case command.ProbesLastFailure:
+		f.params = req.Params
+		out = f.lastFailure
 	case command.ProbesBars:
 		out = []probe.HostBuckets{{Host: "shop.example.com", Buckets: []probe.Bucket{{At: now.Truncate(30 * time.Minute).Format(time.RFC3339), Count: 60, Class2: 60}}}}
 	}
@@ -395,5 +412,28 @@ func TestPointState(t *testing.T) {
 		if got := PointState(c.count, c.failed); got != c.want {
 			t.Errorf("%d/%d：%s，want %s", c.failed, c.count, got, c.want)
 		}
+	}
+}
+
+// 被连带对象读的探测结果：只给最近一次 ProbeStatuses 读到的（有结果的域名 → 连续失败次数），太旧或没读过时没取到；读它不发指令
+func TestRecentProbeFailures(t *testing.T) {
+	cmds := &fakeCmds{}
+	s, _ := newTestService(cmds)
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return t0 }
+	if _, ok := s.RecentProbeFailures("c1", time.Minute); ok {
+		t.Fatal("没读过：没取到")
+	}
+	if _, err := s.ProbeStatuses(context.Background(), "c1"); err != nil {
+		t.Fatal(err)
+	}
+	calls := cmds.calls
+	got, ok := s.RecentProbeFailures("c1", time.Minute)
+	if !ok || len(got) != 1 || got["shop.example.com"] != 0 || cmds.calls != calls {
+		t.Errorf("最近一次读到的：%v %v（指令 %d → %d）", got, ok, calls, cmds.calls)
+	}
+	s.now = func() time.Time { return t0.Add(2 * time.Minute) }
+	if _, ok := s.RecentProbeFailures("c1", time.Minute); ok {
+		t.Error("太旧：没取到")
 	}
 }

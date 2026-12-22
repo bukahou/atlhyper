@@ -46,6 +46,10 @@ func (r *notifySMTPRepo) Get(ctx context.Context) (*database.NotifySMTP, error) 
 	if err != nil || !found {
 		return nil, err
 	}
+	if row.encryptedConfig == "" {
+		// 密钥丢了时按显式开关清空的（见 key_discard.go）：没有设置
+		return nil, nil
+	}
 	if secretsKeyring == nil {
 		return nil, database.ErrNotifyEncryptionUnavailable
 	}

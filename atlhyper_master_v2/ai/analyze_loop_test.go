@@ -25,7 +25,7 @@ func (s *scriptedLLM) ChatStream(_ context.Context, req *llm.Request) (<-chan *l
 		return nil, errors.New("unexpected extra round")
 	}
 	ch := make(chan *llm.Chunk, len(s.rounds[i]))
-	for _, c := range s.rounds[i] {
+	for _, c := range withStopReason(s.rounds[i]) {
 		ch <- c
 	}
 	close(ch)
@@ -33,6 +33,28 @@ func (s *scriptedLLM) ChatStream(_ context.Context, req *llm.Request) (<-chan *l
 }
 
 func (s *scriptedLLM) Close() error { return nil }
+
+// withStopReason 像真的适配层那样给收尾补上停止原因：脚本里收尾没写停止原因的，有工具调用补「调工具」、否则补「说完了」
+// （有工具调用却没有停止原因的收尾按中断处理，见 llm.StopProblem；要测那种情况的用例直接写出收尾、不经这里）
+func withStopReason(chunks []*llm.Chunk) []*llm.Chunk {
+	calledTools := false
+	out := make([]*llm.Chunk, len(chunks))
+	for i, c := range chunks {
+		if c.Type == llm.ChunkToolCall {
+			calledTools = true
+		}
+		if c.Type == llm.ChunkDone && c.FinishReason == "" {
+			cp := *c
+			cp.FinishReason = llm.FinishStop
+			if calledTools {
+				cp.FinishReason = llm.FinishToolCalls
+			}
+			c = &cp
+		}
+		out[i] = c
+	}
+	return out
+}
 
 func text(s string) *llm.Chunk { return &llm.Chunk{Type: llm.ChunkText, Content: s} }
 func call(id, name string) *llm.Chunk {
@@ -220,8 +242,9 @@ func (o *obedientLLM) ChatStream(_ context.Context, req *llm.Request) (<-chan *l
 		name = req.ToolChoice.Name
 	}
 	ch := make(chan *llm.Chunk, 2)
-	ch <- call(id, name)
-	ch <- done(1000, 100)
+	for _, c := range withStopReason([]*llm.Chunk{call(id, name), done(1000, 100)}) {
+		ch <- c
+	}
 	close(ch)
 	return ch, nil
 }

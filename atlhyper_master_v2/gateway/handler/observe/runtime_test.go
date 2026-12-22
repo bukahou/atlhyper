@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,7 +40,7 @@ func (q snapQuery) GetSnapshot(context.Context, string) (*cluster.ClusterSnapsho
 	return q.snap, nil
 }
 
-func (q snapQuery) ServiceUsualRanges(context.Context, string, string, string) ([]model.ServiceMetricRange, error) {
+func (q snapQuery) ServiceUsualRanges(context.Context, string, string, string, *string) ([]model.ServiceMetricRange, error) {
 	return q.ranges, nil
 }
 
@@ -76,7 +77,7 @@ func TestServiceRuntime_Response(t *testing.T) {
 	}
 	// 运行时的结论没有按钮
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/runtime/{namespace}/{service}", http.StatusOK, rec.Body.Bytes(),
-		"insight.actions[].code", "insight.actions[].target", "insight.actions[].target.kind", "insight.actions[].target.ref")
+		"insight.actions[].code", "insight.actions[].target", "insight.actions[].target.kind", "insight.actions[].target.ref", "insight.actions[].target.name")
 	if ops.params["service"] != "checkout" || ops.params["namespace"] != "shop" || ops.params["start_time"] != "2026-12-01T02:00:00Z" || ops.params["end_time"] != "2026-12-01T03:00:00Z" {
 		t.Errorf("起止按 15 秒取整：%v", ops.params)
 	}
@@ -96,5 +97,22 @@ func TestServiceRuntime_Response(t *testing.T) {
 	}
 	if bad := serveRuntime(&runtimeOps{}, "/api/v2/observe/runtime/shop/checkout"); bad.Code != http.StatusBadRequest {
 		t.Errorf("缺 cluster_id：%d", bad.Code)
+	}
+}
+
+// 带了 env 才按环境查（带空值 = 未标环境）；不带时指令里没有这一项（全部环境，与以前一样）
+func TestServiceRuntime_Env(t *testing.T) {
+	for q, want := range map[string]any{"": nil, "&env=": "", "&env=prod": "prod"} {
+		ops := &runtimeOps{}
+		if rec := serveRuntime(ops, "/api/v2/observe/runtime/shop/checkout?cluster_id=c1"+q); rec.Code != http.StatusOK {
+			t.Fatalf("%q：%d %s", q, rec.Code, rec.Body)
+		}
+		got, has := ops.params["env"]
+		if (want == nil) == has || (want != nil && got != want) {
+			t.Errorf("%q：%v %v", q, got, has)
+		}
+	}
+	if rec := serveRuntime(&runtimeOps{}, "/api/v2/observe/runtime/shop/checkout?cluster_id=c1&env="+strings.Repeat("x", 129)); rec.Code == http.StatusOK {
+		t.Error("env 超长应当不认")
 	}
 }

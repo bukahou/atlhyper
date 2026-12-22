@@ -1,6 +1,7 @@
 package query
 
 import (
+	"context"
 	"math"
 	"strings"
 	"testing"
@@ -102,17 +103,42 @@ func TestHistogramQuantile(t *testing.T) {
 }
 
 func TestRuntimeWhereAndStep(t *testing.T) {
-	where, args := runtimeWhere("checkout", "shop", metricNames(apm.RuntimeSumSources), time.Hour, "", "")
+	where, args := runtimeWhere("checkout", apm.ServiceScope{Namespace: "shop"}, metricNames(apm.RuntimeSumSources), time.Hour, "", "")
 	if !strings.Contains(where, "ServiceName = ?") || !strings.HasSuffix(where, serviceNamespaceExpr("")+" = ?") {
 		t.Errorf("服务与命名空间：%s", where)
 	}
 	if args[0] != "checkout" || args[len(args)-1] != "shop" {
 		t.Errorf("参数顺序：%v", args)
 	}
+	if strings.Contains(where, "'deployment.environment") {
+		t.Errorf("不给环境时不按环境筛（与改之前一样）：%s", where)
+	}
+	dev := "dev"
+	ew, eargs := runtimeWhere("checkout", apm.ServiceScope{Namespace: "shop", Env: &dev}, metricNames(apm.RuntimeSumSources), time.Hour, "", "")
+	if !strings.HasSuffix(ew, envExpr("")+" = ?") || eargs[len(eargs)-1] != "dev" || eargs[len(eargs)-2] != "shop" {
+		t.Errorf("给了环境：%s %v", ew, eargs)
+	}
 	if step := runtimeStep(time.Hour, "", ""); step != 60 {
 		t.Errorf("1 小时 60 个点：%d", step)
 	}
 	if step := runtimeStep(5*time.Minute, "", ""); step != minRuntimeStep {
 		t.Errorf("至少 15 秒：%d", step)
+	}
+}
+
+// 详情按环境看运行时：每一条查询（各 Pod 合计、直方图）都按命名空间与环境筛，带时间范围与 LIMIT
+func TestGetRuntime_FilterByEnv(t *testing.T) {
+	c := newSQLCapture(t)
+	none := ""
+	if _, err := (&runtimeRepository{client: c}).GetRuntime(context.Background(), "checkout", "shop", &none, time.Hour, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.queries) < 2 {
+		t.Fatalf("查询条数：%d", len(c.queries))
+	}
+	for _, q := range c.queries {
+		if !strings.Contains(q, envExpr("")+" = ?") || !strings.Contains(q, serviceNamespaceExpr("")+" = ?") || !strings.Contains(q, "LIMIT") {
+			t.Errorf("没按命名空间与环境筛或没有 LIMIT：\n%s", q)
+		}
 	}
 }

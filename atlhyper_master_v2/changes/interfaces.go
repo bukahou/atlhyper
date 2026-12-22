@@ -33,11 +33,13 @@ const (
 	KindPlanExecuted   = "plan_executed"    // 方案下发完成、进入观察（来自方案的步骤）
 	KindPlanRolledBack = "plan_rolled_back" // 方案没达标、已改回原值
 	KindSettingChanged = "setting_changed"  // AtlHyper 自己的设置改了（来自审计记录）
+	// KindPodImageChanged Pod 的镜像被就地改动（同一个 Pod 前后镜像不同），或主控启动时发现与模板不一致（image_drift.go）
+	KindPodImageChanged = "pod_image_changed"
 )
 
 // Kinds 全部种类（筛选校验与页面的可选项）
 var Kinds = []string{KindRollout, KindScale, KindConfigChanged, KindCronJobStarted, KindJobFinished, KindNodeCordoned, KindNodeUncordoned,
-	KindNodeRebooted, KindCommand, KindPlanExecuted, KindPlanRolledBack, KindSettingChanged}
+	KindNodeRebooted, KindCommand, KindPlanExecuted, KindPlanRolledBack, KindSettingChanged, KindPodImageChanged}
 
 // 变更的来源
 const (

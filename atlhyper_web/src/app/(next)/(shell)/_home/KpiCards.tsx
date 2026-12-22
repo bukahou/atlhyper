@@ -7,12 +7,11 @@
 import type { BriefKPI, OverviewBrief } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
 import { Sparkline } from "@/ui/charts/Sparkline";
-import { fill } from "@/ui/format/template";
-import { windowText } from "@/ui/format/window";
 import { msText, rpsText } from "@/ui/format/number";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { Dot, Skeleton } from "@/ui/primitives/basic";
 import { useSignalStale } from "@/ui/states/Stale";
+import { kpiWindowText } from "./kpi-window";
 
 const KEYS = ["rps", "error_rate", "p95", "risk"] as const;
 
@@ -48,8 +47,8 @@ export function KpiCards({ brief, pending }: { brief?: OverviewBrief; pending: b
               <span>{h.kpi[key]}</span>
               {tone && <Dot tone={tone} />}
             </div>
-            {/* 数是最后 1 分钟、曲线是后端给的那一段（随简报下发） */}
-            {brief && <div className="mut2 xs">{fill(h.kpiWindow, { window: windowText(brief.window, h.win) })}</div>}
+            {/* 数按什么时间算、曲线是哪一段：都随简报下发 */}
+            {brief && k && <div className="mut2 xs">{kpiWindowText(k, brief, h)}</div>}
             {k ? (
               <div className={stale ? "is-stale" : undefined}>
                 <div className={stale ? "stale-body" : undefined}>

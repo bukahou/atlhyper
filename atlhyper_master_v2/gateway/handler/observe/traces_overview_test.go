@@ -21,6 +21,10 @@ func (s otelStub) GetOTelSnapshot(context.Context, string) (*cluster.OTelSnapsho
 	return s.otel, nil
 }
 
+func (s otelStub) GetSnapshot(context.Context, string) (*cluster.ClusterSnapshot, error) {
+	return &cluster.ClusterSnapshot{OTel: s.otel}, nil
+}
+
 func TestTracesOverview_Snapshot(t *testing.T) {
 	otel := &cluster.OTelSnapshot{
 		APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", SpanCount: 412, SuccessRate: 0.66, P95Ms: 1820}},

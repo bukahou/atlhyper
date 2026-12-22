@@ -2,6 +2,7 @@ package insight
 
 import (
 	"context"
+	"sort"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
@@ -9,8 +10,8 @@ import (
 
 // ServicesSource 服务三页的数据：就是这三页自己显示的视图（结论与页面同一份数，不会说岔）
 type ServicesSource interface {
-	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceListView, error)
-	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error)
+	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error)
+	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow, env *string) (*model.ServiceDetailView, error)
 	GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error)
 }
 
@@ -19,7 +20,7 @@ func bad(st model.ViewStatus) bool { return st.Tone == model.ToneCrit || st.Tone
 // buildServices 服务列表：几个不正常、最要紧的是谁；都正常时说最忙与最慢的。
 // 网关按页面的时间窗现查过时（req.APM）与页面同一份数，否则用快照（apm.SnapshotWindow）
 func buildServices(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
-	v, err := src.ListServiceRows(ctx, req.ClusterID, req.APM)
+	v, err := src.ListServiceRows(ctx, req.ClusterID, req.APM, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -90,13 +91,13 @@ func servicesInsight(v *model.ServiceListView) *model.Insight {
 const vsUsualMin = 1.5
 
 // buildService 服务详情：是它自己慢还是被下游拖累、比平时慢几倍，时间花在哪个下游上，自己的 CPU 与内存，Pod 有没有没就绪的；
-// 没有链路数据时只说这一点与 Pod；key = namespace/name
+// 没有链路数据、这段时间没有请求、要先选环境时只说这一点与 Pod；key = namespace/name
 func buildService(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
 	k, ok := parseResourceKey("service:" + req.Key)
 	if !ok || k.namespace == "" {
 		return nil, ErrNotFound
 	}
-	d, err := src.GetServiceDetail(ctx, req.ClusterID, k.namespace, k.name, req.APM)
+	d, err := src.GetServiceDetail(ctx, req.ClusterID, k.namespace, k.name, req.APM, req.Env)
 	if err != nil {
 		return nil, err
 	}
@@ -110,6 +111,10 @@ func serviceInsight(d *model.ServiceDetailView) *model.Insight {
 	st := d.Service.Status
 	out := &model.Insight{Tone: st.Tone}
 	switch {
+	case d.EnvironmentRequired:
+		out.Headline = model.NewPhrase(CodeServiceEnvRequired, map[string]any{"count": len(d.Environments)})
+	case !d.Service.Traced && d.SeenInTraces:
+		out.Headline = model.NewPhrase(CodeServiceNoRequests, nil)
 	case !d.Service.Traced:
 		out.Headline = model.NewPhrase(CodeServiceUntraced, nil)
 	case st.Code == model.ServiceSlow:
@@ -124,8 +129,10 @@ func serviceInsight(d *model.ServiceDetailView) *model.Insight {
 	if p, ok := vsUsual(d.Abnormal); ok {
 		out.Detail = append(out.Detail, p)
 	}
-	if len(d.Callees) > 0 && d.Callees[0].TimeSharePct >= 1 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeServiceTimeIn, map[string]any{"callee": d.Callees[0].Name, "pct": d.Callees[0].TimeSharePct}))
+	if len(d.Callees) > 0 {
+		if p, ok := timeInPhrase(d.Callees[0].Name, d.Callees[0].TimeSharePct); ok {
+			out.Detail = append(out.Detail, p)
+		}
 	}
 	usage, tight := usagePhrases(d.Usage, st.Code == model.ServiceSlow || st.Code == model.ServiceAffected)
 	out.Detail = append(out.Detail, usage...)
@@ -179,7 +186,7 @@ func usagePhrases(u model.ServiceUsage, explain bool) (out []model.Phrase, tight
 	return out, false
 }
 
-// buildMap 依赖图：哪些服务自己出了问题；都正常时说有几条调用、最忙的一条（时间窗同 buildServices）
+// buildMap 依赖图：哪些服务自己出了问题；服务都正常但有调用的线失败时点出最重的那条；都正常时说图上几条线、最忙的一条（时间窗同 buildServices）
 func buildMap(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
 	g, err := src.GetServiceMap(ctx, req.ClusterID, req.APM)
 	if err != nil {
@@ -222,24 +229,16 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 			rootPhrases = append(rootPhrases, model.NewPhrase(CodeMapRootPath, map[string]any{"source": names[heaviest.Source], "target": names[heaviest.Target], "pct": heaviest.TimeSharePct}))
 		}
 	}
-	calls := 0
 	var busiest *model.ServiceMapEdge
 	for i := range g.Edges {
-		e := &g.Edges[i]
-		if e.RPS > 0 {
-			calls++
-		}
-		if busiest == nil || e.RPS > busiest.RPS {
+		if e := &g.Edges[i]; busiest == nil || e.RPS > busiest.RPS {
 			busiest = e
 		}
 	}
+	// 整句的轻重与图上的颜色读同一个判断：方块（含入口、数据库）与线里最重的那个
+	worst := worstDrawnTone(g)
 	if len(trouble) > 0 {
-		out.Tone = model.ToneWarn
-		for _, n := range trouble {
-			if n.Status.Tone == model.ToneCrit {
-				out.Tone = model.ToneCrit
-			}
-		}
+		out.Tone = worst
 		out.Headline = model.NewPhrase(CodeMapTrouble, map[string]any{"count": len(trouble), "first": trouble[0].Name})
 		if root != nil {
 			out.Detail = append(out.Detail, model.NewPhrase(CodeMapRoot, map[string]any{"name": root.Name}))
@@ -252,13 +251,76 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	}
 	if root != nil {
 		out.Tone = model.ToneWarn
+		if worst == model.ToneCrit {
+			out.Tone = model.ToneCrit
+		}
 		out.Headline = model.NewPhrase(CodeMapRoot, map[string]any{"name": root.Name})
 		out.Detail = append(out.Detail, rootPhrases...)
 		return out
 	}
-	out.Headline = model.NewPhrase(CodeMapOK, map[string]any{"calls": calls})
+	// 入口方块按 SLO 目标判的颜色（ServiceMapNode.Status），结论句读同一个结果
+	if entries := entriesOverTarget(g.Nodes); len(entries) > 0 {
+		out.Tone = worst
+		out.Headline = model.NewPhrase(CodeMapEntriesOverTarget, map[string]any{"count": len(entries), "first": entries[0].Name})
+		return out
+	}
+	// 线的色调由依赖图按「目标有异常 / 这条调用本身失败」判好（ServiceMapEdge.Tone），结论句读同一个结果
+	if failing := failingEdges(g.Edges); len(failing) > 0 {
+		out.Tone = failing[0].Tone
+		out.Headline = model.NewPhrase(CodeMapCallsFailing, map[string]any{"count": len(failing), "source": names[failing[0].Source], "target": names[failing[0].Target]})
+		return out
+	}
+	// 条数与图上画的线一致：入口到服务、服务到数据库、流量取整后为 0 的线都算
+	out.Headline = model.NewPhrase(CodeMapOK, map[string]any{"calls": len(g.Edges)})
 	if busiest != nil && busiest.RPS > 0 {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeMapBusiest, map[string]any{"source": names[busiest.Source], "target": names[busiest.Target], "rps": busiest.RPS}))
 	}
+	return out
+}
+
+// failingEdges 色调是 warn / crit 的线：crit 在前，同样重的流量大的在前（同样大的保持原来的先后）
+// entriesOverTarget 按 SLO 目标判成 warn / crit 的入口，crit 在前
+func entriesOverTarget(nodes []model.ServiceMapNode) []model.ServiceMapNode {
+	var out []model.ServiceMapNode
+	for _, n := range nodes {
+		if n.Kind == "entry" && (n.Status.Tone == model.ToneWarn || n.Status.Tone == model.ToneCrit) {
+			out = append(out, n)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].Status.Tone == model.ToneCrit && out[j].Status.Tone != model.ToneCrit
+	})
+	return out
+}
+
+// worstDrawnTone 图上画出来的方块与线里最重的颜色（warn / crit；都不是时为 warn，只在已知有问题时用）
+func worstDrawnTone(g *model.ServiceMapView) model.Tone {
+	worst := model.ToneWarn
+	for _, n := range g.Nodes {
+		if n.Status.Tone == model.ToneCrit {
+			return model.ToneCrit
+		}
+	}
+	for _, e := range g.Edges {
+		if e.Tone == model.ToneCrit {
+			return model.ToneCrit
+		}
+	}
+	return worst
+}
+
+func failingEdges(edges []model.ServiceMapEdge) []model.ServiceMapEdge {
+	var out []model.ServiceMapEdge
+	for _, e := range edges {
+		if e.Tone == model.ToneWarn || e.Tone == model.ToneCrit {
+			out = append(out, e)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if ci, cj := out[i].Tone == model.ToneCrit, out[j].Tone == model.ToneCrit; ci != cj {
+			return ci
+		}
+		return out[i].RPS > out[j].RPS
+	})
 	return out
 }
