@@ -80,6 +80,10 @@ func TestPlan_ResumedRollbackChecksPreviousCommand(t *testing.T) {
 		{"结果未知、宽限期内：先不重发", command.StatusUnknown, memSnap(1, "1Gi"), time.Minute, model.PlanRollingBack, "", 0},
 		{"结果未知、过了宽限期：等人看", command.StatusUnknown, memSnap(1, "1Gi"), 11 * time.Minute, model.PlanFailed, model.PlanCodeResumeUnverified, 0},
 		{"现值已是原值：记已改回", command.StatusUnknown, memSnap(1, "512Mi"), 0, model.PlanRolledBack, "", 0},
+		{"历史里查不到、现值已是原值：记已改回", "", memSnap(1, "512Mi"), 0, model.PlanRolledBack, "", 0},
+		// 明确没执行的改回指令不凭现值正好是原值记成已改回：原值是别处改回的
+		{"已回报失败、现值正好是原值：仍记改回去失败", command.StatusFailed, memSnap(1, "512Mi"), 0, model.PlanRollbackFailed, model.PlanCodeCommandFailed, 0},
+		{"没被取走、现值正好是原值：记别处改过", command.StatusTimeout, memSnap(1, "512Mi"), 0, model.PlanFailed, model.PlanCodeChangedElsewhere, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)

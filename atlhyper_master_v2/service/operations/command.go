@@ -127,9 +127,10 @@ func (s *CommandService) CreateCommand(ctx context.Context, req *model.CreateCom
 	}, nil
 }
 
-// PurgeHistoryBefore 删除早于 before 的指令历史，返回删除的行数
+// PurgeHistoryBefore 删除早于 before 的指令历史，返回删除的行数。还没结束的方案下发过的指令留着：主控重启后接手时按它核对
+// 上一条指令，清掉了会被当成没发过、再下发一次；方案结束后照常清
 func (s *CommandService) PurgeHistoryBefore(ctx context.Context, before time.Time) (int64, error) {
-	return s.cmdRepo.DeleteBefore(ctx, before)
+	return s.cmdRepo.DeleteBefore(ctx, before, model.PlanOpenStatuses)
 }
 
 // markHistoryFailed 指令没能入队时，把已写下的历史标成失败

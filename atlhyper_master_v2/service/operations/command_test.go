@@ -73,7 +73,7 @@ func (m *mockCommandRepo) Count(ctx context.Context, opts database.CommandQueryO
 	return 0, nil
 }
 
-func (m *mockCommandRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
+func (m *mockCommandRepo) DeleteBefore(ctx context.Context, before time.Time, _ []string) (int64, error) {
 	return 0, nil
 }
 
@@ -359,7 +359,7 @@ func (h *historyRecorder) Create(_ context.Context, _ *database.CommandHistory) 
 	return nil
 }
 
-func (h *historyRecorder) DeleteBefore(_ context.Context, before time.Time) (int64, error) {
+func (h *historyRecorder) DeleteBefore(_ context.Context, before time.Time, _ []string) (int64, error) {
 	h.deleteBefore = before
 	return 3, nil
 }

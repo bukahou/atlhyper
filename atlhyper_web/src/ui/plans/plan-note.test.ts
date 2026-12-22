@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { ActionPlan } from "@/api/plans";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
-import { PLAN_IRREVERSIBLE_REASONS, PLAN_STEP_CODES, confirmRevertText, planNote } from "./plan-note";
+import { PLAN_IRREVERSIBLE_REASONS, PLAN_STEP_CODES, afterRollbackText, confirmRevertText, planNote } from "./plan-note";
 
 const now = new Date("2026-12-04T03:00:00Z");
 const plan = (over: Partial<ActionPlan>): ActionPlan =>
-  ({ status: "proposed", expiresAt: "", steps: [{ at: "2026-12-01T00:00:00Z", status: "proposed", actor: "alice", commandId: "", code: "" }], ...over }) as ActionPlan;
+  ({ status: "proposed", expiresAt: "", steps: [{ at: "2026-12-01T00:00:00Z", status: "proposed", actor: "alice", commandId: "", code: "", unmet: [] }], ...over }) as ActionPlan;
 
 describe("planNote", () => {
   it("不挂事件、待批准的方案写出到期时刻", () => {
@@ -18,14 +18,14 @@ describe("planNote", () => {
 
   it("作废的方案按原因说：事件关了 / 过了期限", () => {
     const expired = (code: "incident_closed" | "not_approved_in_time") =>
-      plan({ status: "expired", steps: [{ at: "2026-12-08T05:00:00Z", status: "expired", actor: "atlhyper", commandId: "", code }] });
+      plan({ status: "expired", steps: [{ at: "2026-12-08T05:00:00Z", status: "expired", actor: "atlhyper", commandId: "", code, unmet: [] }] });
     expect(planNote(expired("incident_closed"), incidentsZh.plans, now)).toContain("事件已经关闭");
     expect(planNote(expired("not_approved_in_time"), incidentsZh.plans, now)).toContain("没人批准");
   });
 
   it("下了结论的非重启改动写出改动生效靠什么确认的（按后端给的码，中日文都有）", () => {
     const done = (confirmedBy: ActionPlan["confirmedBy"]) =>
-      plan({ status: "succeeded", confirmedBy, steps: [{ at: "2026-12-08T05:00:00Z", status: "succeeded", actor: "atlhyper", commandId: "", code: "criteria_met" }] });
+      plan({ status: "succeeded", confirmedBy, steps: [{ at: "2026-12-08T05:00:00Z", status: "succeeded", actor: "atlhyper", commandId: "", code: "criteria_met", unmet: [] }] });
     expect(planNote(done("receipt"), incidentsZh.plans, now)).toContain("执行回执确认");
     expect(planNote(done("current_value"), incidentsZh.plans, now)).toContain("没有拿到执行回执");
     expect(planNote(done("current_value"), incidentsJa.plans, now)).toContain("現在値");
@@ -83,7 +83,7 @@ describe("confirmRevertText", () => {
 
 describe("批准被拦下的原因", () => {
   it("批准接口回 409 的原因代码都有中日文", () => {
-    for (const code of ["plan_state", "plan_expired", "plan_superseded", "target_busy", "argo_managed", "hpa_managed", "target_missing"]) {
+    for (const code of ["plan_state", "plan_expired", "plan_superseded", "plan_incident_recovered", "plan_incident_changed", "target_busy", "argo_managed", "hpa_managed", "target_missing", "target_replaced"]) {
       expect(incidentsZh.plans.errors[code], code).toBeTruthy();
       expect(incidentsJa.plans.errors[code], code).toBeTruthy();
     }
@@ -92,5 +92,28 @@ describe("批准被拦下的原因", () => {
     expect(incidentsZh.plans.errors.plan_result_pending).toContain("集群没有改动");
     expect(incidentsZh.plans.errors.plan_result_pending).toContain("不会再下发");
     expect(incidentsJa.plans.errors.plan_result_pending).toContain("クラスターは変更されていません");
+  });
+});
+
+describe("afterRollbackText", () => {
+  const back = (afterRollback: ActionPlan["afterRollback"], code: ActionPlan["steps"][number]["code"], unmet: ActionPlan["steps"][number]["unmet"] = []) =>
+    plan({ status: "rolled_back", confirmedBy: "", afterRollback, steps: [{ at: "2026-12-08T05:00:00Z", status: "rolled_back", actor: "atlhyper", commandId: "", code, unmet }] });
+  const slow = { metric: "service.p99_ms" as const, entityKey: "shop/service/checkout", service: "checkout", op: "lte" as const, value: 260, actual: 900, samples: 500, outcome: "not_met" as const };
+
+  it("还在盯 / 恢复了 / 还没恢复（写清哪个服务）/ 没法判（写原因），中日文都有；这几步的代码不再当成方案的说明", () => {
+    for (const s of [incidentsZh.plans, incidentsJa.plans]) {
+      expect(afterRollbackText(back("watching", "rollout_done"), s)?.tone).toBe("mut2");
+      expect(afterRollbackText(back("recovered", "rollback_recovered"), s)?.tone).toBe("ok");
+      const bad = afterRollbackText(back("not_recovered", "rollback_not_recovered", [slow]), s);
+      expect(bad?.tone).toBe("crit");
+      expect(bad?.text).toContain("checkout");
+      for (const code of ["no_data", "target_replaced", "target_missing", "controller_behind", "pods_rebuilt", "too_few_requests", "changed_elsewhere"] as const) {
+        const got = afterRollbackText(back("unjudged", code), s);
+        expect(got?.text, code).toContain(s.afterRollback.why[code]);
+        expect(got?.text, code).not.toMatch(/[{}]/);
+        expect(planNote(back("unjudged", code), s, now), code).toBe("");
+      }
+    }
+    expect(afterRollbackText(back("", ""), incidentsZh.plans)).toBeNull();
   });
 });

@@ -54,7 +54,7 @@ func TestPlan_AgentGuardCodes(t *testing.T) {
 func TestPlan_IssueCarriesExpect(t *testing.T) {
 	created := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	withGen := func(s *cluster.ClusterSnapshot, gen int64) *cluster.ClusterSnapshot {
-		s.Deployments[0].Summary.Generation = gen
+		s.Deployments[0].Summary.Generation, s.Deployments[0].Status.ObservedGeneration = gen, gen
 		return s
 	}
 	t.Run("执行：带方案的 UID 与批准时快照的 generation", func(t *testing.T) {

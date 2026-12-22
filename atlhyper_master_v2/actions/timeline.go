@@ -23,12 +23,9 @@ var timelineKinds = map[string]string{
 // recordTimeline 方案在 at 到了 status 这一步（与步骤表同一个时刻）：挂在事件上时记一条时间线（actor 只在批准那一步给）。
 // 记不下只留日志、不影响方案本身：方案的步骤表才是这些事实的出处
 func (s *PlanService) recordTimeline(ctx context.Context, row *database.ActionPlan, at time.Time, status, actor, code string) {
-	kind, ok := timelineKinds[status]
-	if !ok || s.timeline == nil || row.IncidentID == "" {
+	kind := timelineKindOf(row, status, code)
+	if kind == "" || s.timeline == nil || row.IncidentID == "" {
 		return
-	}
-	if status == model.PlanWatching && code == model.PlanCodeRolloutDone {
-		return // 滚动完成那一步只决定从哪起盯，不是一次新的执行
 	}
 	if status == model.PlanExecuting && code == model.PlanCodeResumed {
 		return // 重启后接着做（抓剖析重抓）：不是又一次批准

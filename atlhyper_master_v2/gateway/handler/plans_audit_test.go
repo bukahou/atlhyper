@@ -65,7 +65,7 @@ func TestPlans_ApproveNotIssuedAuditedAsFailure(t *testing.T) {
 func TestPlans_ApproveIssuedAuditedWithCommand(t *testing.T) {
 	plan := fullPlan()
 	plan.Status = model.PlanExecuting
-	plan.Steps = []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-8"}}
+	plan.Steps = []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-8", Unmet: []model.PlanCriterionResult{}}}
 	_, l := approveAudited(t, plan)
 	if !l.Success || l.CommandID != "cmd-8" {
 		t.Errorf("下发了：审计记成功、带指令号，实际 success=%v commandId=%q", l.Success, l.CommandID)
@@ -98,7 +98,7 @@ func TestPlans_ApproveResultPendingRecordedAsFailure(t *testing.T) {
 func TestPlans_ApproveRecordsGapsInAudit(t *testing.T) {
 	plan := fullPlan()
 	plan.Status = model.PlanExecuting
-	plan.Steps = []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-8"}}
+	plan.Steps = []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-8", Unmet: []model.PlanCriterionResult{}}}
 	plan.ApprovalGaps = []model.PlanNeedGap{{Need: model.PlanNeedFreshData}, {Need: model.PlanNeedEvidence, Unverified: true}}
 	rec, l := approveAudited(t, plan)
 	if rec.Code != http.StatusOK || !l.Success {

@@ -52,6 +52,13 @@ const (
 	PlanCodeSuperseded = "superseded"
 	// PlanCodeRolloutDone 滚动完成（状态仍是观察中）；有服务指标条件时从这一刻起盯
 	PlanCodeRolloutDone = "rollout_done"
+	// PlanCodeAwaitingController K8s 的控制器还没处理到这次改动（对象的 generation 比 observedGeneration 新，状态仍是观察中）：
+	// 副本与就绪数还是改动之前的，先不判
+	PlanCodeAwaitingController = "awaiting_controller"
+	// PlanCodeControllerCaughtUp 控制器处理到了（状态仍是观察中）：从这一刻起重新盯满观察期
+	PlanCodeControllerCaughtUp = "controller_caught_up"
+	// PlanCodeControllerBehind 到观察期结束（含顺延）控制器仍没处理到这次改动：说不上有没有效，不改回
+	PlanCodeControllerBehind = "controller_behind"
 	// PlanCodeTooFewRequests 判定窗口里请求太少，没法判延迟 / 错误率：不改回
 	PlanCodeTooFewRequests = "too_few_requests"
 	// PlanCodePodsRebuilt 滚动完成之后对象的 Pod 又被删掉重建过：读容器结束记录的条件（重启、内存超限）看不全，期满顺延后仍看不全，不改回
@@ -66,6 +73,8 @@ const (
 	PlanCodeResumeManaged = "resume_managed"
 	// PlanCodeRollbackManaged 观察期满没达标、要改回去时，对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走：没有改回，记失败等人看
 	PlanCodeRollbackManaged = "rollback_managed"
+	// PlanCodeIncidentReopened 没达标，但方案挂的事件已关闭、同一个对象又另开了一起：改回会动到新事件正在看的对象，没有自动改回，记失败等人看
+	PlanCodeIncidentReopened = "incident_reopened"
 	// PlanCodeTargetReplaced 方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认）：
 	// 现在的不是方案当初看的那一个，不下发、不改回，记失败等人看
 	PlanCodeTargetReplaced = "target_replaced"
@@ -79,6 +88,15 @@ const (
 	// PlanCodeNoProfileTarget 抓剖析：这个服务已经没有能抓的 Pod
 	PlanCodeNoProfileTarget = "no_profile_target"
 )
+
+// PlanWatchMarker 观察里的标记步：状态不变，只记下从哪一刻起盯或在等什么，不是一次新的执行
+func PlanWatchMarker(code string) bool {
+	switch code {
+	case PlanCodeRolloutDone, PlanCodeAwaitingController, PlanCodeControllerCaughtUp:
+		return true
+	}
+	return false
+}
 
 // PlanActorSystem AtlHyper 自己做的那几步（下发、观察、改回去，以及 3 档按白名单自己执行的批准）在步骤里记的操作人
 const PlanActorSystem = "atlhyper"
@@ -171,6 +189,10 @@ var (
 	ErrPlanInvalid = errors.New("改动不合格")
 	// ErrPlanExpired 方案已作废：挂的事件已关闭，或不挂事件的方案过了批准期限
 	ErrPlanExpired = errors.New("方案已作废：事件已经关闭，或过了批准期限")
+	// ErrPlanIncidentRecovered 核对过之后、写入批准的那一刻，方案挂的事件刚进了恢复观察：没有执行，方案留在待批准
+	ErrPlanIncidentRecovered = errors.New("事件刚恢复，没有执行；方案还在，要执行请看一眼现在的情况再批准一次")
+	// ErrPlanIncidentChanged 同上，事件刚又复发（或状态变成了别的样子）：没有执行，方案留在待批准
+	ErrPlanIncidentChanged = errors.New("事件的状态刚变过（又出问题了），没有执行；方案还在，请看一眼现在的情况再批准一次")
 	// ErrPlanArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，这个改动会改清单：执行了也会被改回去，要去 git 里改
 	ErrPlanArgoManaged = errors.New("对象归 Argo CD 管且开了自动同步或自动纠偏，改动会被改回去，请在 git 里改")
 	// ErrPlanHPAManaged 调副本数而对象归 HPA 管：调的数会被 HPA 按指标改回，要改去调 HPA 的最少 / 最多副本数
@@ -393,6 +415,8 @@ type PlanStep struct {
 	CommandID string `json:"commandId"`
 	// Code 这一步的说明代码（如 criteria_met / criteria_not_met / command_failed），没有为空串
 	Code string `json:"code"`
+	// Unmet 下结论的那一步：哪几条成功条件没达标或没法判、当时读到多少（几个服务各判各的，按它写清是哪个）；其余的步与改版前的为空数组
+	Unmet []PlanCriterionResult `json:"unmet"`
 }
 
 // NotIssued 方案的最后一步是「指令没能下发」（失败、代码 PlanCodeNotIssued）：集群没有改动，指令历史里也没有这条指令
@@ -454,6 +478,8 @@ type ActionPlan struct {
 	// ConfirmedBy 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的：PlanConfirmedBy*；
 	// 还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
 	ConfirmedBy string `json:"confirmedBy"`
+	// AfterRollback 改回去之后再盯一段的结果（PlanAfterRollback*）；没改回过、升级前就已改回的为空串
+	AfterRollback string `json:"afterRollback"`
 	// TargetUID / TargetCreatedAt 改的是哪一个对象（建方案时按快照记、批准时重记；不对外）：UID 旧版 Agent 不带时为空串，
 	// 创建时间读不到为零；改版前的方案都没记
 	TargetUID       string    `json:"-"`

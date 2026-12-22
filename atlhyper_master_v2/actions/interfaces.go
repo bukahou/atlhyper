@@ -25,7 +25,8 @@ type Planner interface {
 	// SupersedeProposals 事件有了新的调查结论（reportID）：更早报告里还待批准的方案作废（superseded）；已批准的不动
 	SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error
 	// Approve 批准并执行（同一对象上已有方案在执行或观察时返回 model.ErrPlanTargetBusy；集群最新快照里找不到改动的对象或容器时
-	// 返回 model.ErrPlanTargetMissing，核对不了时照旧执行；来源的调查已被更新的调查取代时方案作废、返回 model.ErrPlanSuperseded）。
+	// 返回 model.ErrPlanTargetMissing，核对不了时照旧执行；来源的调查已被更新的调查取代时方案作废、返回 model.ErrPlanSuperseded；
+	// 核对之后、写入批准的那一刻挂的事件刚关闭时方案作废、返回 model.ErrPlanExpired，刚恢复或又复发时返回 model.ErrPlanIncidentRecovered / ErrPlanIncidentChanged）。
 	// 自动执行要的几项缺了也照常执行，缺的几项记在返回方案的 ApprovalGaps 里。返回的方案里「执行中」那一步带着下发的指令编号
 	Approve(ctx context.Context, id string, actor model.PlanActor) (*model.ActionPlan, error)
 	// Keep 只要方案，不执行

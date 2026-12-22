@@ -204,7 +204,7 @@ const codeFixes: Schemas["CodeFixList"] = {
 };
 
 export const rollbackPlan: Schemas["ActionPlan"] = {
-  confirmedBy: "", changeGone: false, gaps: [], approvalGaps: null, id: "plan-701", clusterId: CLUSTER, incidentId: ACTIVE_INCIDENT, source: "investigation", reportId: 301,
+  confirmedBy: "", afterRollback: "", changeGone: false, gaps: [], approvalGaps: null, id: "plan-701", clusterId: CLUSTER, incidentId: ACTIVE_INCIDENT, source: "investigation", reportId: 301,
   title: "Roll back checkout to 3.5.5", rationale: "The previous release did not have the slow query.",
   change: { kind: "rollback_image", target: { kind: "Deployment", namespace: "shop", name: "checkout" }, container: "checkout", image: image("checkout", "3.5.5-1111111") },
   before: { kind: "update_image", target: { kind: "Deployment", namespace: "shop", name: "checkout" }, container: "checkout", image: image("checkout", "3.5.6-abc1234") },
@@ -213,7 +213,27 @@ export const rollbackPlan: Schemas["ActionPlan"] = {
   hpa: null,
   criteria: [{ metric: "service.p99_ms", entityKey: "shop/service/checkout", op: "lte", value: 600, source: "incident", service: "checkout", baseline: 410, minSamples: 50 }],
   watchSeconds: 10 * MINUTE, watchFrom: "rollout_done", criteriaNote: "", reversible: true, irreversibleReason: "", status: "proposed",
-  createdAt: ago(32 * MINUTE), updatedAt: ago(32 * MINUTE), approvedBy: "", approvedAt: "", expiresAt: ago(-3 * HOUR), steps: [{ at: ago(32 * MINUTE), status: "proposed", actor: "", commandId: "", code: "" }], reasonHidden: false, reason: null, result: null,
+  createdAt: ago(32 * MINUTE), updatedAt: ago(32 * MINUTE), approvedBy: "", approvedAt: "", expiresAt: ago(-3 * HOUR), steps: [{ at: ago(32 * MINUTE), status: "proposed", actor: "", commandId: "", code: "", unmet: [] }], reasonHidden: false, reason: null, result: null,
+};
+
+/** 执行过、一个服务没达标、已改回、改回后还没恢复的方案 */
+export const rolledBackPlan: Schemas["ActionPlan"] = {
+  ...rollbackPlan, id: "plan-702", title: "Raise the CPU limit of checkout", rationale: "", argo: null, impact: null, status: "rolled_back", confirmedBy: "receipt", afterRollback: "not_recovered",
+  change: { kind: "set_resources", target: { kind: "Deployment", namespace: "shop", name: "checkout" }, container: "checkout", limits: { cpu: "1" } },
+  before: { kind: "set_resources", target: { kind: "Deployment", namespace: "shop", name: "checkout" }, container: "checkout", limits: { cpu: "500m" } },
+  criteria: [
+    { metric: "service.p99_ms", entityKey: "shop/service/checkout", op: "lte", value: 600, source: "incident", service: "checkout", baseline: 410, minSamples: 50 },
+    { metric: "service.p99_ms", entityKey: "shop/service/payment", op: "lte", value: 300, source: "incident", service: "payment", baseline: 180, minSamples: 50 },
+  ],
+  createdAt: ago(80 * MINUTE), updatedAt: ago(40 * MINUTE), approvedBy: "alice", approvedAt: ago(78 * MINUTE), expiresAt: "", approvalGaps: [],
+  steps: [
+    { at: ago(80 * MINUTE), status: "proposed", actor: "", commandId: "", code: "", unmet: [] },
+    { at: ago(78 * MINUTE), status: "executing", actor: "alice", commandId: "cmd-81", code: "", unmet: [] },
+    { at: ago(78 * MINUTE), status: "watching", actor: "atlhyper", commandId: "cmd-81", code: "", unmet: [] },
+    { at: ago(66 * MINUTE), status: "rolling_back", actor: "atlhyper", commandId: "cmd-82", code: "criteria_not_met", unmet: [{ metric: "service.p99_ms", entityKey: "shop/service/payment", service: "payment", op: "lte", value: 300, actual: 1240, samples: 830, outcome: "not_met" }] },
+    { at: ago(65 * MINUTE), status: "rolled_back", actor: "atlhyper", commandId: "cmd-82", code: "", unmet: [] },
+    { at: ago(54 * MINUTE), status: "rolled_back", actor: "atlhyper", commandId: "", code: "rollback_not_recovered", unmet: [{ metric: "service.p99_ms", entityKey: "shop/service/payment", service: "payment", op: "lte", value: 300, actual: 980, samples: 760, outcome: "not_met" }] },
+  ],
 };
 
 const days = Array.from({ length: 30 }, (_, i) => ago((29 - i) * DAY).slice(0, 10));
@@ -236,6 +256,6 @@ export const incidentsData = {
     times: { detectSeconds: 60, notifySeconds: 95, ackSeconds: null, recoverSeconds: null, lostClosedAt: null }, sections: { summary: "", impact: "", rootCause: "", recovery: "", improvements: [] },
     actionItems: [], draftedBy: null, drafting: false, draftError: "", confirmedBy: "", confirmedAt: "", updatedAt: "",
   },
-  "GET /api/v2/plans": { plans: [rollbackPlan] },
+  "GET /api/v2/plans": { plans: [rollbackPlan, rolledBackPlan] },
   "GET /api/v2/users/assignable": { users: [] },
 } satisfies Handlers;

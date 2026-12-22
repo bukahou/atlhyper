@@ -264,14 +264,18 @@ func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery, s
 		item := model.ChangeItem{At: database.Stamp(st.At), Entity: changeEntity(st.TargetKey), Detail: detail, Source: changes.SourceAtlHyper, Origin: changes.OriginAtlHyper}
 		switch st.Status {
 		case model.PlanWatching:
-			if st.Code == model.PlanCodeRolloutDone {
-				continue // 滚动完成那一步状态也是观察中：方案执行按执行完成那一步记
+			if model.PlanWatchMarker(st.Code) {
+				continue // 标记步（滚动完成、等控制器）状态也是观察中：方案执行按执行完成那一步记
 			}
 			item.ID, item.Kind = "plan:"+st.PlanID+":executed", changes.KindPlanExecuted
 			if in.WithActor {
 				item.Actor = st.ApprovedBy
 			}
 		case model.PlanRolledBack:
+			if st.Code != "" {
+				total--
+				continue // 改回之后接着看的那几步状态也是已改回：改回只按改回去完成那一步记
+			}
 			item.ID, item.Kind = "plan:"+st.PlanID+":rolled_back", changes.KindPlanRolledBack
 		default:
 			continue

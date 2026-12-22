@@ -28,6 +28,7 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeResumeUnverified:   "Master 重启后接手时查不清上一条下发的指令（执行或改回去）有没有执行，对象还不是那条指令要设的值，没有重发",
 	model.PlanCodeResumeManaged:      "Master 重启后接手时对象已归 HPA 或自动纠偏的 Argo CD 管，没有重发",
 	model.PlanCodeRollbackManaged:    "没达标，但要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走，没有改回",
+	model.PlanCodeIncidentReopened:   "没达标，但原来的事件已结束、同一个对象又另开了一起，改回会动到新事件正在看的对象，没有自动改回",
 	model.PlanCodeNoData:             "观察期满后读不到数据，没法判断",
 	model.PlanCodeTargetMissing:      "对象不在了",
 	model.PlanCodeTargetReplaced:     "对象已被删掉、又建了同名的，现在的不是方案改的那一个，没有下发或改回",
@@ -36,6 +37,9 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeNotApprovedInTime:  "到期没人批准，作废",
 	model.PlanCodeSuperseded:         "有了新的调查结论，这份作废",
 	model.PlanCodeRolloutDone:        "滚动完成（从滚动完成起盯的从这时起算）",
+	model.PlanCodeAwaitingController: "K8s 还没处理到这次改动，副本数还是改动之前的，先等",
+	model.PlanCodeControllerCaughtUp: "K8s 处理到了这次改动，从这时起重新盯",
+	model.PlanCodeControllerBehind:   "到观察期结束 K8s 仍没处理到这次改动，说不上有没有效，没有改回",
 	model.PlanCodeTooFewRequests:     "判定窗口里请求太少，没法判断，没有改回",
 	model.PlanCodeRestartUnconfirmed: "服务指标达标，但重启有没有执行没法确认（没有执行回执，也没看到下发之后新起的 Pod），达标不算这次重启的效果",
 	model.PlanCodePodsRebuilt:        "滚动完成之后 Pod 又被删掉重建过，重启 / 内存超限看不全，没法判断，没有改回",
@@ -65,7 +69,7 @@ var planStatusLabels = map[string]string{
 	model.PlanSucceeded:      "达标，改动保留",
 	model.PlanFailed:         "失败",
 	model.PlanRollingBack:    "没达标，正在改回",
-	model.PlanRolledBack:     "没达标，已改回原值",
+	model.PlanRolledBack:     "没达标，已改回原值", // 改回之后恢复没有见 afterRollbackNow
 	model.PlanRollbackFailed: "没达标，改回原值也失败了",
 	model.PlanKept:           "只要方案，没有执行",
 	model.PlanExpired:        "已作废",
@@ -103,6 +107,14 @@ func planStatusNote(c model.PlanChange, status string) string {
 		return "（只读，没有改任何东西）"
 	}
 	return ""
+}
+
+// afterRollbackNow 「现在」那一行：改回去之后服务恢复没有（没盯过的不写）
+var afterRollbackNow = map[string]string{
+	model.PlanAfterRollbackWatching:     "，改回后还在盯恢复没有",
+	model.PlanAfterRollbackRecovered:    "，改回后恢复了",
+	model.PlanAfterRollbackNotRecovered: "，改回后还没恢复",
+	model.PlanAfterRollbackUnjudged:     "，改回后没法判断恢复没有",
 }
 
 // resourceNames requests / limits 的键
@@ -165,16 +177,35 @@ func planStepText(c model.PlanChange, st model.PlanStep) string {
 			return "执行完成，开始观察"
 		case model.PlanCodeRolloutDone:
 			return ""
+		case model.PlanCodeAwaitingController, model.PlanCodeControllerCaughtUp:
+			return planCodeText(st.Code)
 		}
 		return "执行完成，开始观察（" + planCodeText(st.Code) + "）"
 	case model.PlanRollingBack:
-		return "没达标，开始改回"
+		return "没达标，开始改回" + planUnmetNote(st)
+	case model.PlanRolledBack:
+		switch {
+		case st.Code == model.PlanCodeRolloutDone:
+			return ""
+		case model.PlanWatchMarker(st.Code):
+			return planCodeText(st.Code)
+		case st.Code != "":
+			return model.PlanAfterRollbackText(st.Code) + planUnmetNote(st)
+		}
 	}
 	text := planStatusText(c, st.Status)
 	if st.Code != "" && st.Status != model.PlanSucceeded {
 		text += "（" + planCodeText(st.Code) + "）"
 	}
-	return text
+	return text + planUnmetNote(st)
+}
+
+// planUnmetNote 这一步记下的、没达标或没法判的是哪几条（几个服务时写清是哪个）；没记为空串
+func planUnmetNote(st model.PlanStep) string {
+	if text := model.PlanUnmetText(st.Unmet); text != "" {
+		return "（没算达标的：" + text + "）"
+	}
+	return ""
 }
 
 // buildPlans 「这起事件里的方案」一节；没有方案为空串
@@ -187,7 +218,7 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 	}
 	var b strings.Builder
 	for _, p := range plans {
-		fmt.Fprintf(&b, "- 「%s」：%s\n  现在：%s\n", p.Title, describePlanChange(p.Change), planStatusText(p.Change, p.Status)+planStatusNote(p.Change, p.Status))
+		fmt.Fprintf(&b, "- 「%s」：%s\n  现在：%s\n", p.Title, describePlanChange(p.Change), planStatusText(p.Change, p.Status)+afterRollbackNow[p.AfterRollback]+planStatusNote(p.Change, p.Status))
 		var steps []string
 		for _, st := range p.Steps {
 			text := planStepText(p.Change, st)

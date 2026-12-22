@@ -70,8 +70,10 @@ func TestPlan_OrphanExecutingByCurrentValue(t *testing.T) {
 			h := newHarness(t)
 			p := h.propose(t, c.change)
 			prev := command.StatusTimeout // 上一条确定没执行（没被取走、已撤回）
-			if c.change.Kind == model.ChangeRestart {
-				prev = command.StatusUnknown // 重启：上一条结果不明（明确失败 / 没被取走的另见 TestPlan_AdoptRestartByPreviousCommand）
+			if !c.reissued {
+				// 不重发的两种（重启、已是目标值）：上一条结果不明；明确失败、没被取走的不进观察，
+				// 另见 TestPlan_AdoptRestartByPreviousCommand、TestPlan_AdoptChecksPreviousCommand
+				prev = command.StatusUnknown
 			}
 			h.orphanExecuting(t, p.ID, prev)
 			h.setSnap(c.snap)

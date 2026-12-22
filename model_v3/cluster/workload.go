@@ -19,6 +19,10 @@ type StatefulSet struct {
 	FieldManagers []FieldManager `json:"fieldManagers,omitempty"`
 }
 
+// GenerationObserved 控制器处理到对象现在的设定了没有：observed 不比 generation 旧。没处理到时状态里的副本数、就绪数还是上一代设定的。
+// 旧版 Agent 不报 generation（为 0）时分不出，按处理到了算
+func GenerationObserved(generation, observed int64) bool { return observed >= generation }
+
 type StatefulSetSummary struct {
 	// UID 对象的 UID（同名删掉重建后不同）；旧版 Agent 不报，为空串
 	UID string `json:"uid,omitempty"`
