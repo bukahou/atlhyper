@@ -224,6 +224,7 @@ func (e *engine) reviewExpectedDetected(clusterID string, risks map[string]*aiop
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
+	closable := false
 	for _, id := range ids {
 		subject := open[id]
 		entry, ok := e.sm.EntryCopy(clusterID, subject)
@@ -246,9 +247,14 @@ func (e *engine) reviewExpectedDetected(clusterID string, risks map[string]*aiop
 		} else if _, other := availabilitySignals(risk); other {
 			e.NoteOtherSignal(id)
 		}
-		if r := e.ReviewInterruption(e.bgCtx, id, q); r.Verdict == aiops.InterruptionOverdue {
+		r := e.ReviewInterruption(e.bgCtx, id, q)
+		if r.Verdict == aiops.InterruptionOverdue {
 			e.sm.MarkOverdue(e.bgCtx, clusterID, subject, id, r.Reason, risk)
 		}
+		closable = closable || (r.Verdict == aiops.InterruptionClosable && entry.CurrentState == aiops.StateRecovery)
+	}
+	if closable {
+		e.sm.CheckRecoveryToStable(e.bgCtx) // 确认恢复、来源说能关的当场关，不等下一次定期检查
 	}
 }
 

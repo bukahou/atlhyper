@@ -240,14 +240,14 @@ func (e *engine) OnSnapshot(clusterID string) {
 				"risk", clusterRisk.Risk, "level", clusterRisk.Level,
 				"anomalies", clusterRisk.AnomalyCount)
 			if e.riskHistory != nil {
-				e.riskHistory.Observe(clusterID, clusterRisk.Risk, time.Now())
+				e.riskHistory.Observe(clusterID, clusterRisk.Risk, e.clockNow())
 			}
 		}
 
 		// 4. 状态机评估（以主体为单位）；出事的节点直接给风险（不经评分，免得传给节点上所有的 Pod）
 		if e.sm != nil {
 			ev := e.roundEvidence(clusterID, snap, graph, results, rerank)
-			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), ev, e.observeNodeDowns(clusterID, snap, time.Now()))
+			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), ev, e.observeNodeDowns(clusterID, snap, e.clockNow()))
 		}
 	}
 }
@@ -271,7 +271,7 @@ func (e *engine) evaluateSubjects(
 	overlayNodeDowns(subjectRisks, snap, downs)
 	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
 	e.reviewExpectedDetected(clusterID, subjectRisks)
-	now := time.Now()
+	now := e.clockNow()
 	e.recordActiveSignals(clusterID, subjectRisks, now)
 	round := e.updateLinks(clusterID, subjects, now)
 	e.updateImpacts(clusterID, snap, round, now)
@@ -469,7 +469,7 @@ func (e *engine) buildCausalTree(clusterID, entityKey string) []*aiops.CausalTre
 func (e *engine) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
 	list, total, err := e.incidentStore.GetIncidents(ctx, opts)
 	if err == nil {
-		withClearing(e.clearing(), list, time.Now())
+		withClearing(e.clearing(), list, e.clockNow())
 		withEvidenceGaps(e.sm, list)
 	}
 	return list, total, err
@@ -495,7 +495,7 @@ func (e *engine) IncidentRecoveryStartedAt(ctx context.Context, incidentID strin
 func (e *engine) GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail {
 	detail := e.incidentStore.GetIncident(ctx, incidentID)
 	if detail != nil {
-		withClearing(e.clearing(), []*aiops.Incident{&detail.Incident}, time.Now())
+		withClearing(e.clearing(), []*aiops.Incident{&detail.Incident}, e.clockNow())
 		withEvidenceGaps(e.sm, []*aiops.Incident{&detail.Incident})
 	}
 	return detail
