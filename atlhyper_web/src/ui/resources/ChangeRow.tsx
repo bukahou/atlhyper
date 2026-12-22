@@ -17,17 +17,14 @@ export function changeEntityLabel(item: ChangeItem): string {
   return item.entity.namespace ? `${item.entity.namespace}/${item.entity.name}` : item.entity.name;
 }
 
-export function ChangeRow({ item, now, showEntity = false }: { item: ChangeItem; now: Date; showEntity?: boolean }) {
+export function ChangeRow({ item, now, showEntity = false, inTimeline = false }: { item: ChangeItem; now: Date; showEntity?: boolean; /** 排在时间线里：时刻与圆点由时间线画，这里不再写 */ inTimeline?: boolean }) {
   const { t } = useI18n();
   const text = changeText(item, t.ui.resources);
   const entity = showEntity ? changeEntityLabel(item) : "";
   return (
-    <div className="inc done">
-      <Dot tone="" />
-      <b>
-        {shortDateTime(item.at, now)}
-        {entity && ` · ${entity}`} · {text.title}
-      </b>
+    <div className={inTimeline ? "if-chg" : "inc done"}>
+      {!inTimeline && <Dot tone="" />}
+      <b>{[!inTimeline && shortDateTime(item.at, now), entity, text.title].filter(Boolean).join(" · ")}</b>
       {text.sub.length > 0 && <span>{text.sub.join("；")}</span>}
       {item.kind === "rollout" && (
         <div className="inc-x">

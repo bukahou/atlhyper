@@ -9,11 +9,14 @@ import type { IncidentLinkDetail } from "@/types/incident-grouping";
 import { useI18n } from "@/i18n/context";
 import { fillTemplate } from "@/lib/incident/view-format";
 import { Dot, UiLink } from "@/ui/primitives/basic";
-import { Card } from "@/ui/primitives/layout";
 import { SEVERITY_TONE } from "@/ui/incidents/format";
 import { paths } from "@/ui/paths";
 import { labelText, showAffected } from "@/lib/incident/affected";
+import { Fold } from "./Fold";
 import { IncidentAffectedList } from "./IncidentAffected";
+
+export const IMPACTED_ANCHOR = "incident-impacted";
+export const AFFECTED_ANCHOR = "incident-affected";
 
 /** 依赖路径「经 A → 调用 → B」（事件页顶上那一行也用） */
 export function LinkPath({ link }: { link: IncidentLinkDetail }) {
@@ -36,9 +39,9 @@ export function IncidentLinksCard({ detail }: { detail: IncidentDetail }) {
   const { t } = useI18n();
   const g = t.aiops.grouping;
   const affected = showAffected(detail) && (
-    <Card title={fillTemplate(g.affectedTitle, { count: detail.impacts.length })} aside={<span>{g.affectedHint}</span>} className="c12">
+    <Fold id={AFFECTED_ANCHOR} title={fillTemplate(g.affectedTitle, { count: detail.impacts.length })} aside={<span>{g.affectedHint}</span>}>
       <IncidentAffectedList detail={detail} />
-    </Card>
+    </Fold>
   );
   if (!detail.root && detail.impacted.length === 0) return affected || null;
   const row = (l: IncidentLinkDetail) => (
@@ -51,13 +54,13 @@ export function IncidentLinksCard({ detail }: { detail: IncidentDetail }) {
   return (
     <>
       {detail.root ? (
-        <Card title={g.rootLabel} aside={<span>{g.rootLinkHint}</span>} className="c12">
+        <Fold title={g.rootLabel} aside={<span>{g.rootLinkHint}</span>}>
           {row(detail.root)}
-        </Card>
+        </Fold>
       ) : (
-        <Card title={fillTemplate(g.impactTitle, { count: detail.impacted.length })} aside={<span>{g.impactHint}</span>} className="c12">
+        <Fold id={IMPACTED_ANCHOR} title={fillTemplate(g.impactTitle, { count: detail.impacted.length })} aside={<span>{g.impactHint}</span>}>
           {detail.impacted.map(row)}
-        </Card>
+        </Fold>
       )}
       {affected}
     </>

@@ -11,7 +11,8 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { UiLink } from "@/ui/primitives/basic";
-import { Card, Empty } from "@/ui/primitives/layout";
+import { Empty } from "@/ui/primitives/layout";
+import { Fold } from "./Fold";
 import { paths } from "@/ui/paths";
 
 export function IncidentSimilarCard({ detail }: { detail: IncidentDetail }) {
@@ -21,7 +22,7 @@ export function IncidentSimilarCard({ detail }: { detail: IncidentDetail }) {
   const now = useNow(60_000);
   const x = detail.similar;
   return (
-    <Card title={s.title} aside={x ? <span>{fill(s.aside, { days: x.windowDays })}</span> : undefined} className="c5">
+    <Fold title={s.title} aside={x ? <span>{fill(s.aside, { days: x.windowDays })}{x.count > 0 && ` · ${x.count}`}</span> : undefined}>
       {x === null ? (
         <Empty>{s.unavailable}</Empty>
       ) : x.count === 0 ? (
@@ -38,7 +39,7 @@ export function IncidentSimilarCard({ detail }: { detail: IncidentDetail }) {
           ))}
         </div>
       )}
-    </Card>
+    </Fold>
   );
 }
 

@@ -20,6 +20,7 @@ import { podSeriesJa } from "./ui-podseries-ja";
 import { profilesJa } from "./ui-profiles-ja";
 import { logsJa } from "./ui-logs-ja";
 import { errorsJa } from "./ui-errors-ja";
+import { incidentPageJa } from "./ui-incident-page-ja";
 import { aiAppsJa } from "./ui-aiapps-ja";
 import { tracesJa } from "./ui-traces-ja";
 import { sloJa } from "./ui-slo-ja";
@@ -43,6 +44,7 @@ export const uiJa: UiTranslations = {
   profiles: profilesJa,
   logs: logsJa,
   errors: errorsJa,
+  incidentPage: incidentPageJa,
   aiApps: aiAppsJa,
   traces: tracesJa,
   slo: sloJa,

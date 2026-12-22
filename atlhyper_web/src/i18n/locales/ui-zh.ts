@@ -20,6 +20,7 @@ import { podSeriesZh } from "./ui-podseries-zh";
 import { profilesZh } from "./ui-profiles-zh";
 import { logsZh } from "./ui-logs-zh";
 import { errorsZh } from "./ui-errors-zh";
+import { incidentPageZh } from "./ui-incident-page-zh";
 import { aiAppsZh } from "./ui-aiapps-zh";
 import { tracesZh } from "./ui-traces-zh";
 import { sloZh } from "./ui-slo-zh";
@@ -44,6 +45,7 @@ export const uiZh = {
   profiles: profilesZh,
   logs: logsZh,
   errors: errorsZh,
+  incidentPage: incidentPageZh,
   aiApps: aiAppsZh,
   traces: tracesZh,
   slo: sloZh,

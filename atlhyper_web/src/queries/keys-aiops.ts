@@ -34,6 +34,7 @@ export const aiopsKeys = {
   postmortem: (incidentId: string) => ["aiops", "postmortem", { incidentId }] as const,
   incidentChain: (incidentId: string) => ["aiops", "incident-chain", { incidentId }] as const,
   laneEvidence: (incidentId: string, lane: string) => ["aiops", "lane-evidence", { incidentId, lane }] as const,
+  codeFixes: (incidentId: string, reportId: number) => [...aiopsKeys.all, "code-fixes", { incidentId, reportId }] as const,
   investigation: (incidentId: string) => ["aiops", "investigation", { incidentId }] as const,
   assignable: () => ["aiops", "assignable"] as const,
   incidentPage: (clusterId: string, limit: number, filter: string, expected: string) => ["aiops", "incident-page", { clusterId, limit, filter, expected }] as const,
