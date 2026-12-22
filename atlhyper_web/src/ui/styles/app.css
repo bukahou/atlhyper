@@ -110,6 +110,8 @@ kbd{font:500 11px/1 var(--f-mono);color:var(--fg3);border:1px solid var(--line2)
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
 .card.pad{padding:16px}
 .card-hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 16px 8px}
+/* 带留白的卡片里标题不再另加左右留白：标题与内容左边对齐 */
+.card.pad > .card-hd{padding:0 0 8px}
 .card-hd h2{font:600 13.5px/1.4 var(--f-ui)}
 .card-hd span,.card-hd a{font-size:12px;color:var(--fg3)}
 .card-hd a:hover{color:var(--fg)}
@@ -367,7 +369,7 @@ button.pl{background:none;border:0;border-top:1px solid var(--line);width:100%;t
 .pform.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:560px){.pform.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .t-warn{color:var(--warn)}
-.stack{display:grid;gap:4px;min-width:0}
+.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0}
 .token{display:block;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:400 12.5px var(--f-mono);overflow-wrap:anywhere;user-select:all}
 .input.sel{height:28px;padding:2px 8px;width:auto;max-width:100%;font-size:12.5px}
 
