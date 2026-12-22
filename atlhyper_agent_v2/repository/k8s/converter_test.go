@@ -2709,3 +2709,18 @@ func TestConvertJob_FieldManagers(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+// 上一次结束的退出码：有记录时带上（0 也是有记录），没有上一次结束时为 nil（不知道，不是 0）
+func TestConvertPodContainer_LastTerminationExitCode(t *testing.T) {
+	spec := &corev1.Container{Name: "app"}
+	for _, code := range []int32{0, 137} {
+		got := convertPodContainer(spec, corev1.ContainerStatus{Name: "app", RestartCount: 1,
+			LastTerminationState: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{ExitCode: code, Reason: "Error"}}})
+		if got.LastTerminationExitCode == nil || *got.LastTerminationExitCode != code {
+			t.Errorf("退出码 %d：%v", code, got.LastTerminationExitCode)
+		}
+	}
+	if got := convertPodContainer(spec, corev1.ContainerStatus{Name: "app"}); got.LastTerminationExitCode != nil {
+		t.Errorf("没有上一次结束：%v", *got.LastTerminationExitCode)
+	}
+}

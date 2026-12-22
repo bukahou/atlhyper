@@ -57,7 +57,7 @@ func planCodeText(code string) string {
 	return "原因未登记"
 }
 
-// planStatusLabels 方案现在的状态
+// planStatusLabels 改过对象的方案现在的状态（只读的见 readOnlyStatusLabels；取用经 planStatusText）
 var planStatusLabels = map[string]string{
 	model.PlanProposed:       "待批准（还没人批准）",
 	model.PlanExecuting:      "执行中",
@@ -69,6 +69,40 @@ var planStatusLabels = map[string]string{
 	model.PlanRollbackFailed: "没达标，改回原值也失败了",
 	model.PlanKept:           "只要方案，没有执行",
 	model.PlanExpired:        "已作废",
+}
+
+// readOnlyStatusLabels 只读的方案（抓剖析）现在的状态：没有观察、没有达标与改回；没列的照 planStatusLabels
+var readOnlyStatusLabels = map[string]string{
+	model.PlanExecuting: "正在抓剖析",
+	model.PlanSucceeded: "抓到了剖析",
+	model.PlanFailed:    "没抓到剖析",
+}
+
+// planStatusText 方案的状态写成短句。「达标、改动保留」只说动过对象的方案，与事件「按方案恢复」同一个判断（PlanChange.ChangesTarget）
+func planStatusText(c model.PlanChange, status string) string {
+	switch {
+	case c.IsReadOnly():
+		if t, ok := readOnlyStatusLabels[status]; ok {
+			return t
+		}
+	case !c.ChangesTarget() && status == model.PlanSucceeded:
+		return "执行完成（认不出改的是什么，不能当成改过对象）"
+	}
+	return planStatusLabels[status]
+}
+
+// planStatusNote 「现在」那一行另要说明的：只读的方案做成没做成都没有改任何东西
+func planStatusNote(c model.PlanChange, status string) string {
+	if !c.IsReadOnly() {
+		return ""
+	}
+	switch status {
+	case model.PlanSucceeded:
+		return "（只读，没有改任何东西，事件恢复不恢复都不是它的作用）"
+	case model.PlanFailed:
+		return "（只读，没有改任何东西）"
+	}
+	return ""
 }
 
 // resourceNames requests / limits 的键
@@ -113,7 +147,7 @@ func describePlanChange(c model.PlanChange) string {
 }
 
 // planStepText 方案的一步写成短句；不值得写的一步（如滚动完成）返回空串
-func planStepText(st model.PlanStep) string {
+func planStepText(c model.PlanChange, st model.PlanStep) string {
 	switch st.Status {
 	case model.PlanProposed:
 		if st.Actor == planActorSystem || st.Actor == "" {
@@ -136,7 +170,7 @@ func planStepText(st model.PlanStep) string {
 	case model.PlanRollingBack:
 		return "没达标，开始改回"
 	}
-	text := planStatusLabels[st.Status]
+	text := planStatusText(c, st.Status)
 	if st.Code != "" && st.Status != model.PlanSucceeded {
 		text += "（" + planCodeText(st.Code) + "）"
 	}
@@ -153,10 +187,10 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 	}
 	var b strings.Builder
 	for _, p := range plans {
-		fmt.Fprintf(&b, "- 「%s」：%s\n  现在：%s\n", p.Title, describePlanChange(p.Change), planStatusLabels[p.Status])
+		fmt.Fprintf(&b, "- 「%s」：%s\n  现在：%s\n", p.Title, describePlanChange(p.Change), planStatusText(p.Change, p.Status)+planStatusNote(p.Change, p.Status))
 		var steps []string
 		for _, st := range p.Steps {
-			text := planStepText(st)
+			text := planStepText(p.Change, st)
 			if text == "" {
 				continue
 			}

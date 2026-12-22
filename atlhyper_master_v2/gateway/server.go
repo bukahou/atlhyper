@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/entrypath"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
+	"AtlHyper/atlhyper_master_v2/genai"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/atlhyper_master_v2/postmortem"
@@ -71,6 +72,7 @@ type Server struct {
 	auditRetention     time.Duration
 	// conversationRetention AI 对话多久没再提问就删
 	conversationRetention time.Duration
+	ownAITools            genai.OwnTools
 	httpServer            *http.Server
 }
 
@@ -108,6 +110,8 @@ type Config struct {
 	AuditRetention     time.Duration // 审计记录保留多久（审计页照着说；<= 0 表示不清理）
 	// ConversationRetention AI 对话多久没再提问就删（提问页照着说；<= 0 表示不清理）
 	ConversationRetention time.Duration
+	// OwnAITools AtlHyper 自己的 AI 工具清单与不在链路里的记录（「AI 应用」页按工具那一栏；零值 = 只有链路里见过的）
+	OwnAITools genai.OwnTools
 }
 
 // untracedPaths 网关不记段的路径：存活 / 就绪探针（每几秒一次、没有信息量）；AI 对话（流式响应，一次几十秒到几分钟，
@@ -147,6 +151,7 @@ func NewServer(cfg Config) *Server {
 		auditRetention:     cfg.AuditRetention,
 
 		conversationRetention: cfg.ConversationRetention,
+		ownAITools:            cfg.OwnAITools,
 	}
 }
 
@@ -176,6 +181,7 @@ func (s *Server) Start() error {
 	router.SetConformanceRecheck(s.conformanceRecheck)
 	router.SetAuditRetention(s.auditRetention)
 	router.SetConversationRetention(s.conversationRetention)
+	router.SetOwnAITools(s.ownAITools)
 
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),

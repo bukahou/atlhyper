@@ -205,6 +205,8 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     linked: "このインシデントは依存経路で発生源の配下にまとめられたため、別に自動調査していません：調査と振り返りは発生源のインシデントを見てください",
     weak_signal: "起票時には自動調査していません：弱いシグナルが 1 つだけ（低トラフィックのサービスで 1 回失敗した類）のため。エスカレートしたら自動調査します。手動で調査できます",
     quick_recovery: "深掘り分析は自動では行いませんでした：起票後 {wait}待った時点でリスクが下がっており、異常の累計 {active}が {limit}未満（すぐに自然回復）のため。要約は通常どおりで、手動で深掘り調査できます",
+    fresh_conclusion: "{trigger}の時点では深掘り分析を自動でやり直していません：{time} の結論（確度 {confidence}%）をそのまま使っています。その後、新しい種類のシグナル、新しく影響を受けた対象、新しい変更はありません。手動で深掘り調査できます",
+    fresh_conclusion_tokens: "{text}（その回の使用量は {tokens} トークン）",
     expected: "計画内の中断のため自動調査していません：期限までに回復せず通常の障害に切り替わったら、普段のルールで調査します。手動で調査できます",
   },
   timelineSkipTriggers: { incident_created: "起票", state_escalated: "昇格", severity_raised: "重大度の引き上げ" },

@@ -77,6 +77,8 @@ type DB struct {
 	ChangeEvents      ChangeEventRepository // 接口定义见 interfaces_change.go
 	// NodeBoots 节点上次见到的开机编号与内核版本（接口定义见 interfaces_node_boot.go）
 	NodeBoots NodeBootRepository
+	// AIToolStats 「AI 应用」页按工具那一栏从库里数的（接口定义见 interfaces_ai_tool_stats.go）
+	AIToolStats AIToolStatsRepository
 
 	Conn *sql.DB // 导出供 repo 包使用
 
@@ -471,6 +473,7 @@ type Dialect interface {
 	Postmortem() IncidentPostmortemDialect
 	TracedServiceWorkload() TracedServiceWorkloadDialect
 	NodeBoot() NodeBootDialect
+	AIToolStats() AIToolStatsDialect
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect
 	CodeRegistration() CodeRegistrationDialect

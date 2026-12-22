@@ -570,6 +570,11 @@ func (bt *backgroundTrigger) maybeTriggerAnalysisReq(evt triggerEvent, req Analy
 		return false
 	}
 
+	// 上一份结论还新、之后没有新的证据：沿用它，不再做一遍（fresh_conclusion_gate.go）
+	if bt.reuseConclusion(evt, req.Trigger) {
+		return false
+	}
+
 	log.Info("触发 analysis 深度分析",
 		"incident", evt.IncidentID,
 		"severity", evt.Severity,

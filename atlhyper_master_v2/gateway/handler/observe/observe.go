@@ -69,6 +69,9 @@ func NewObserveHandler(svc ObserveOps, querySvc ObserveQuery) *ObserveHandler {
 	}
 }
 
+// SetOwnAITools 接上 AtlHyper 自己的 AI 工具清单与不在链路里的记录（「AI 应用」页按工具那一栏）
+func (h *ObserveHandler) SetOwnAITools(own genai.OwnTools) { h.genai.SetOwn(own) }
+
 // ================================================================
 // 统一执行方法
 // ================================================================

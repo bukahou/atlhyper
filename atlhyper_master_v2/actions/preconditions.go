@@ -124,7 +124,7 @@ func reportEvidenced(rep *database.AIReport) bool {
 	if err := json.Unmarshal([]byte(rep.Findings), &f); err != nil {
 		return false
 	}
-	return len(f.Confirmed) > 0 && f.Confidence >= model.PlanAutoMinConfidence
+	return f.WellFounded()
 }
 
 // authorizedGap 自动执行那一刻：档位仍是「自己动手」、白名单仍含这一类；读不到档位时核对不了

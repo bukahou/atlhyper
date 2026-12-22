@@ -48,7 +48,7 @@ func TestEventHistory_ByResource(t *testing.T) {
 	}}
 	out, err := eventHistory(context.Background(), f, "c1", eventHistoryParams{
 		InvolvedKind: "Pod", Namespace: "ns", InvolvedName: "p", SinceMinutes: 120,
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestEventHistory_ByClusterFilters(t *testing.T) {
 		{InvolvedKind: "Pod", InvolvedNamespace: "other", InvolvedName: "b", Reason: "B", LastTimestamp: now},
 		{InvolvedKind: "Node", InvolvedName: "n1", Reason: "C", LastTimestamp: now},
 	}}
-	out, err := eventHistory(context.Background(), f, "c1", eventHistoryParams{Namespace: "ns", SinceMinutes: maxEventHistoryMinutes})
+	out, err := eventHistory(context.Background(), f, "c1", eventHistoryParams{Namespace: "ns", SinceMinutes: maxEventHistoryMinutes}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestEventHistory_ByClusterFilters(t *testing.T) {
 // 回看范围超过上限：在执行前按 schema 拦下（此前悄悄截成上限）
 func TestEventHistory_SinceOverLimitRejected(t *testing.T) {
 	reg := toolkit.NewRegistry()
-	reg.Register(eventHistoryTool(&fakeEventLog{}))
+	reg.Register(eventHistoryTool(&fakeEventLog{}, nil))
 	_, err := execTool(context.Background(), reg, "c1", func(string) bool { return true }, "get_event_history", `{"since_minutes":999999}`)
 	if !errors.Is(err, toolkit.ErrInvalidParams) {
 		t.Errorf("err = %v, want ErrInvalidParams", err)

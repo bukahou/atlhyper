@@ -13,6 +13,8 @@ import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
 import type { TimePoint } from "@/ui/charts/timechart";
 import { fill } from "@/ui/format/template";
 import { useUiRange, type UiRange } from "@/ui/hooks/useUiRange";
+import { NodeNics } from "@/ui/infra/NodeNics";
+import type { NodeNic } from "@/ui/infra/nic-text";
 import { tempLines } from "@/ui/infra/temp-lines";
 
 const PRESET_HOURS = { "15m": 1, "1h": 1, "24h": 24, "7d": 168 } as const;
@@ -36,7 +38,7 @@ function bitsRate(bytesPerSec: number): string {
 }
 const celsius = (v: number) => `${Math.round(v)} °C`;
 
-export function NodeCharts({ clusterId, name, system, baselines }: { clusterId: string; name: string; system?: NodeSystemInfo; baselines?: NodeChartBaseline[] }) {
+export function NodeCharts({ clusterId, name, system, baselines, nic }: { clusterId: string; name: string; system?: NodeSystemInfo; baselines?: NodeChartBaseline[]; nic?: NodeNic }) {
   const { t } = useI18n();
   const s = t.ui.infra.node.charts;
   const [range] = useUiRange();
@@ -88,13 +90,21 @@ export function NodeCharts({ clusterId, name, system, baselines }: { clusterId: 
       )}
     </ChartCard>
   );
+  // 网络：下面写各网卡最近断过没有，曲线上标出断开的时刻
+  const drops = history.data?.nicDrops ?? [];
+  const networkCard = (
+    <ChartCard key="network" signal="metrics" title={s.network} sub={drops.length > 0 ? `${s.networkSub} · ${s.networkMarks}` : s.networkSub} value={last("network") === undefined ? undefined : bitsRate(last("network") ?? 0)}>
+      <TimeChart points={series("network")} format={bitsRate} label={s.network} empty={empty} marks={drops.map((d) => ({ t: Date.parse(d.at), label: fill(t.ui.infra.nic.mark, { nic: d.nic, n: d.times }) }))} />
+      {nic && <NodeNics nic={nic} />}
+    </ChartCard>
+  );
   return (
     <>
       {card("cpu", s.cpu, cores > 0 ? fill(s.cpuSub, { cores }) : "", pct, "", 100)}
       {card("memory", s.memory, system && system.memoryBytes > 0 ? fill(s.memorySub, { memory: formatBytes(system.memoryBytes, 0) }) : "", pct, "", 100)}
       {card("memPressure", s.pressure, s.pressureSub, pct, "", 100)}
       {diskIOCard}
-      {card("network", s.network, s.networkSub, bitsRate, "")}
+      {networkCard}
       {tempCard}
       {card("disk", s.disk, s.diskSub, pct, "", 100, "c12")}
     </>

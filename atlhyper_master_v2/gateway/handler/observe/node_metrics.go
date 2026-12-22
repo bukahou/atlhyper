@@ -26,14 +26,16 @@ import (
 type NodeMetricsHandler struct {
 	querySvc ObserveQuery
 	ops      ObserveOps
+	changes  NodeChanges
 	queries  *commandQuery
 }
 
 // NewNodeMetricsHandler 创建节点指标处理器
-func NewNodeMetricsHandler(querySvc ObserveQuery, ops ObserveOps) *NodeMetricsHandler {
+func NewNodeMetricsHandler(querySvc ObserveQuery, ops ObserveOps, changes NodeChanges) *NodeMetricsHandler {
 	return &NodeMetricsHandler{
 		querySvc: querySvc,
 		ops:      ops,
+		changes:  changes,
 		queries:  newCommandQuery(ops),
 	}
 }
@@ -60,7 +62,8 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 	start := end.Add(-time.Duration(minutes) * time.Minute)
 	// 主磁盘是 LVM 卷时读写取不到：三层都写明原因（按最新快照判）
 	otel, _ := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-	ioNote := diskIOUnavailable(otel, nodeName)
+	res := model.NodeMetricsHistoryResponse{NodeName: nodeName, Start: start, End: end, DiskIOUnavailable: diskIOUnavailable(otel, nodeName),
+		NICDrops: nicDropMarks(r.Context(), h.changes, clusterID, nodeName, start, end)}
 
 	// 层 1: Ring Buffer（≤15min）— 10s 精度
 	if minutes <= 15 {
@@ -69,13 +72,8 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 		if err == nil && len(entries) > 0 {
 			data := buildNodeHistoryFromTimeline(entries, nodeName)
 			if hasData(data) {
-				handler.WriteJSON(w, http.StatusOK, model.NodeMetricsHistoryResponse{
-					NodeName:          nodeName,
-					Start:             start,
-					End:               end,
-					Data:              data,
-					DiskIOUnavailable: ioNote,
-				})
+				res.Data = data
+				handler.WriteJSON(w, http.StatusOK, res)
 				return
 			}
 		}
@@ -87,14 +85,8 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 			for _, ns := range otel.NodeMetricsSeries {
 				if ns.NodeName == nodeName {
 					points := filterNodePointsByMinutes(ns.Points, minutes)
-					data := buildNodeHistoryFromConcentrator(points)
-					handler.WriteJSON(w, http.StatusOK, model.NodeMetricsHistoryResponse{
-						NodeName:          nodeName,
-						Start:             start,
-						End:               end,
-						Data:              data,
-						DiskIOUnavailable: ioNote,
-					})
+					res.Data = buildNodeHistoryFromConcentrator(points)
+					handler.WriteJSON(w, http.StatusOK, res)
 					return
 				}
 			}
@@ -102,14 +94,14 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 	}
 
 	// 层 3: Command → Agent → ClickHouse（>60min）
-	h.getHistoryFromCH(w, r, clusterID, nodeName, start, end, minutes, ioNote)
+	h.getHistoryFromCH(w, r, clusterID, res, minutes)
 }
 
-// getHistoryFromCH 通过 Command 管道从 ClickHouse 获取历史数据
-func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Request, clusterID, nodeName string, start, end time.Time, minutes int, ioNote string) {
+// getHistoryFromCH 通过 Command 管道从 ClickHouse 获取历史数据；res 是已填好的其余各项
+func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Request, clusterID string, res model.NodeMetricsHistoryResponse, minutes int) {
 	params := command.QueryMetricsParams{
 		SubAction: command.MetricsGetHistory,
-		NodeName:  nodeName,
+		NodeName:  res.NodeName,
 		Since:     (time.Duration(minutes) * time.Minute).String(),
 	}
 
@@ -119,19 +111,12 @@ func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	var data map[string][]model.TimeSeriesPoint
-	if err := json.Unmarshal(raw, &data); err != nil {
+	if err := json.Unmarshal(raw, &res.Data); err != nil {
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的历史数据无法解析")
 		return
 	}
 
-	handler.WriteJSON(w, http.StatusOK, model.NodeMetricsHistoryResponse{
-		NodeName:          nodeName,
-		Start:             start,
-		End:               end,
-		Data:              data,
-		DiskIOUnavailable: ioNote,
-	})
+	handler.WriteJSON(w, http.StatusOK, res)
 }
 
 // ==================== 历史数据构建辅助函数 ====================

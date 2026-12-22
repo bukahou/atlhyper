@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/genai"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
@@ -32,7 +33,8 @@ func genaiFixture() map[string]any {
 	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	row := apm.GenAICallRow{TraceID: "t1", SpanID: "a", Service: "atlhyper-controller", Namespace: "atlhyper", Agent: apm.GenAIAgentInvestigate,
 		StartedAt: at, DurationMs: 9000, WaitingModelMs: 8000, Rounds: 2, Tools: 1, Models: []string{"m"},
-		Tokens: apm.GenAITokens{Input: 3000, CacheRead: 2000, Output: 300, Reasoning: 20}, ErrorTypes: []string{"rate_limited"}, FinishReasons: []string{"length"}, Failed: true}
+		Tokens: apm.GenAITokens{Input: 3000, CacheRead: 2000, Output: 300, Reasoning: 20}, ErrorTypes: []string{"rate_limited"}, FinishReasons: []string{"length"}, Failed: true,
+		ToolUses: []apm.GenAIToolUse{{Name: "look", DurationsMs: []float64{100}, Errors: map[string]int{"tool_error": 1}, ResultChars: 0}, {Name: "list", DurationsMs: []float64{20}, ResultChars: 900, Sized: 1}}}
 	agent := apm.GenAISpan{SpanID: "a", Name: "invoke_agent x", Operation: apm.GenAIOpInvokeAgent, Agent: apm.GenAIAgentInvestigate, StartedAt: at, DurationMs: 9000}
 	chat := apm.GenAISpan{SpanID: "c", ParentSpanID: "a", Name: "chat m", Operation: apm.GenAIOpChat, Model: "m", StartedAt: at.Add(time.Second), DurationMs: 3000,
 		Tokens: apm.GenAITokens{Input: 1000, Output: 20}, FinishReasons: []string{"stop"}, OutputMessages: "回答"}
@@ -48,8 +50,20 @@ func genaiFixture() map[string]any {
 	}
 }
 
+// ownRecords 审计与时间线里的那几样
+type ownRecords struct{}
+
+func (ownRecords) MCPToolCalls(context.Context, model.GenAIOwnQuery) ([]model.GenAIMCPCall, error) {
+	return []model.GenAIMCPCall{{Tool: "list", DurationMs: 30, Count: 2, ResultChars: 1000, Sized: 2}}, nil
+}
+func (ownRecords) ReusedConclusions(context.Context, model.GenAIOwnQuery) (model.GenAIReusedConclusions, error) {
+	return model.GenAIReusedConclusions{Count: 1, Tokens: 66000}, nil
+}
+
 func serveGenAI(ops *genaiOps, path string) *httptest.ResponseRecorder {
 	h := NewObserveHandler(ops, nil)
+	h.SetOwnAITools(genai.OwnTools{Self: model.ServiceIdentity{Name: "atlhyper-controller", Namespace: "atlhyper"},
+		Tools: []model.GenAIOwnTool{{Name: "look"}, {Name: "list", MCP: true}, {Name: "never_used"}}, Records: ownRecords{}})
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v2/genai/uses", h.GenAIUses)
 	mux.HandleFunc("GET /api/v2/genai/calls", h.GenAICalls)

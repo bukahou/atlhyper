@@ -20,7 +20,7 @@ export type InfraSummary = Schemas["InfraSummary"];
 /** 上报的读数部分（不含后端派生值、等级，以及从 K8s 快照补的角色、Pod 数、曲线、状态） */
 export type NodeMetrics = Omit<
   NodeMetricsView,
-  "primaryDiskIndex" | "cpuLoadPerCore" | "fileFdUsagePct" | "conntrackUsagePct" | "levels" | "role" | "pods" | "series" | "status"
+  "primaryDiskIndex" | "cpuLoadPerCore" | "fileFdUsagePct" | "conntrackUsagePct" | "levels" | "role" | "pods" | "series" | "status" | "nic"
 >;
 
 // ============================================================================

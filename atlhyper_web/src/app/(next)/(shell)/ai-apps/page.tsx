@@ -18,6 +18,7 @@ import type { GenAIFilter } from "@/api/genai";
 import { genaiCallsQuery, genaiUsesQuery } from "@/queries/genai";
 import { windowRangeOf } from "@/ui/hooks/windowRange";
 import { UsesOverview } from "@/ui/ai-apps/UsesOverview";
+import { ToolsTable } from "@/ui/ai-apps/ToolsTable";
 import { BudgetCard, CallsCard, NotInstrumented, UsesTable } from "@/ui/ai-apps/UsesTables";
 import { useUiRange } from "@/ui/hooks/useUiRange";
 import { PageHeader } from "@/ui/primitives/layout";
@@ -82,6 +83,8 @@ export default function AIAppsPage() {
         <>
           <UsesOverview uses={uses.data} />
           {uses.data.instrumented ? <UsesTable uses={uses.data} /> : <NotInstrumented />}
+          {/* 旧版主控不给这一项（前端先更新的那一会儿）：不出这一栏 */}
+          {uses.data.tools && <ToolsTable uses={uses.data} />}
         </>
       ) : (
         <section className="card c12">

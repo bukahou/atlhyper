@@ -9183,6 +9183,7 @@ components:
       - node_cordoned
       - node_uncordoned
       - node_rebooted
+      - node_nic_down
       - command
       - plan_executed
       - plan_rolled_back
@@ -9194,7 +9195,7 @@ components:
         谁做的：atlhyper（AtlHyper 下发的指令、方案，或在 AtlHyper 里改的设置）/ argocd（Argo CD 同步：对象归的应用在这段时间同步过，或字段管理者是 Argo）/
         restart（滚动重启：Pod 模板里只有重启注解变了，不是 AtlHyper 做的）/ hpa（HPA 自动伸缩）/ manual（kubectl 等交互式客户端，按字段管理者认）/
         schedule（定时任务起的 Job 与它跑完）/ unknown（认不出，含早于记来源的记录）/
-        none（作业的开始与结束：既不是定时任务起的、也认不出是手动建的；不写来源，不在筛选的可选项里）。
+        none（作业的开始与结束：既不是定时任务起的、也认不出是手动建的；节点的网卡断开；不写来源，不在筛选的可选项里）。
         作业是手动建的（Job 的字段管理者是 kubectl 等）时为 manual，detail.client 是那个客户端
       enum:
       - atlhyper
@@ -9381,6 +9382,22 @@ components:
         kernelVersion:
           type: string
           description: node_rebooted：内核没变时的当前版本（旧版 Agent 不报开机编号、只能按内核认重启时也可能没有）
+        nic:
+          type: string
+          description: node_nic_down：哪块网卡（只有物理网卡）
+        times:
+          type: integer
+          description: node_nic_down：断开几次（同一块网卡反复断开时几分钟合成一条）
+        spanSeconds:
+          type: integer
+          format: int64
+          description: node_nic_down：从这条的时刻到最后一次看到断开的那次采样隔了多久（秒）；只有一次采样时不给
+        loose:
+          type: boolean
+          description: node_nic_down：断开前后两次采样隔得久（多半是断着时采不到这台节点），断开的时刻只知道在 spanSeconds 这一段里
+        down:
+          type: boolean
+          description: node_nic_down：记下时还没连回来
         container:
           type: string
           description: pod_image_changed：哪个容器
@@ -11604,11 +11621,11 @@ components:
       properties:
         reason:
           type: string
-          enum: [interval, daily_cap, grouped, budget, test_tool, same_trigger, linked, weak_signal, quick_recovery, expected]
-          description: expected = 这一起是计划内的中断，不自动调查，转成正常故障后照平时的规则（可手动调查）；quick_recovery = 自动深度分析从开立起先等了 waitSeconds，到时风险已回落、累计异常 activeSeconds 不到 limitSeconds（很快自己恢复，与复盘同一个口径），没有自动做深度分析（摘要照常；可手动深入调查）；weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
+          enum: [interval, daily_cap, grouped, budget, test_tool, same_trigger, linked, weak_signal, quick_recovery, expected, fresh_conclusion]
+          description: fresh_conclusion = 上一份深度分析（lastAt，把握 confidencePct）还新、在同一轮里、把握高，之后没有新的信号种类、新的受影响对象与新的变更，这次触发（trigger）沿用它、没有再自动做一遍（摘要照常；可手动深入调查；同一起、同一种触发只记一条）；expected = 这一起是计划内的中断，不自动调查，转成正常故障后照平时的规则（可手动调查）；quick_recovery = 自动深度分析从开立起先等了 waitSeconds，到时风险已回落、累计异常 activeSeconds 不到 limitSeconds（很快自己恢复，与复盘同一个口径），没有自动做深度分析（摘要照常；可手动深入调查）；weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
         lastAt:
           type: string
-          description: 上次自动调查的时刻（UTC 的 RFC 3339）
+          description: 上次自动调查的时刻（UTC 的 RFC 3339）；reason = fresh_conclusion 时是沿用的那份结论的时刻
         runs:
           type: integer
           description: 24 小时内已自动调查几次
@@ -11639,7 +11656,13 @@ components:
         trigger:
           type: string
           enum: [incident_created, state_escalated, severity_raised]
-          description: reason = same_trigger：被挡下的是哪一种触发（incident_created = 开立，state_escalated = 升级，severity_raised = 严重度升档后第一次够到深度分析的门槛）
+          description: reason = same_trigger / fresh_conclusion：被挡下的是哪一种触发（incident_created = 开立，state_escalated = 升级，severity_raised = 严重度升档后第一次够到深度分析的门槛）
+        confidencePct:
+          type: integer
+          description: reason = fresh_conclusion：沿用的那份结论对根因的把握（百分数）
+        lastTokens:
+          type: integer
+          description: reason = fresh_conclusion：沿用的那份结论那一次用了多少 token（输入 + 输出）；没记下时不给
         rootIncidentId:
           type: string
           description: reason = linked：归到的源头（调查与复盘在它那里）
@@ -16854,6 +16877,123 @@ components:
         selected:
           type: boolean
           description: 当前筛的就是这一项
+    GenAITools:
+      type: object
+      additionalProperties: false
+      required: [items, traces, mcpCounted, mcpUnavailable, reusedConclusions]
+      description: 「按工具」一栏：每个工具在这段时间里用得怎样。数取自汇总已经查到的那一份链路，经 MCP 的调用取自审计
+      properties:
+        items:
+          type: array
+          description: 用得多的在前；AtlHyper 现在的工具没被用过的也列（calls 为 0），筛了别的服务时不列
+          items:
+            $ref: '#/components/schemas/GenAIToolItem'
+        traces:
+          type: string
+          enum: [ok, none, agent_outdated]
+          description: 链路里的工具明细有没有：none = 最近 7 天没有 AtlHyper 自己调大模型的链路，对话与调查里调了几次不知道；agent_outdated = Agent 是旧版、不带每次工具的明细，同样是不知道，不是没调过
+        mcpCounted:
+          type: boolean
+          description: 经 MCP 的调用算进来了；筛了别的服务或某个模型时不算
+        mcpUnavailable:
+          type: boolean
+          description: 该算进来而审计没读到：MCP 那部分不知道，不是没有
+        reusedConclusions:
+          nullable: true
+          description: 这段时间里自动深度分析沿用上一份结论、没有再做的；筛了别的服务或模型、没读到时为 null
+          allOf:
+          - $ref: '#/components/schemas/GenAIReusedConclusions'
+    GenAIReusedConclusions:
+      type: object
+      additionalProperties: false
+      required: [count, tokens]
+      properties:
+        count:
+          type: integer
+          description: 沿用了几次
+        tokens:
+          type: integer
+          format: int64
+          description: 按各自上一份用了多少 token 合计，约等于少花的（没记下用量的不算）
+    GenAIToolItem:
+      type: object
+      additionalProperties: false
+      required: [name, service, namespace, environment, kind, mcp, calls, errors, errorCount, p50Ms, p95Ms, avgResultChars, uses, perInvestigation, investigations, usedIn]
+      properties:
+        name:
+          type: string
+        service:
+          type: string
+          description: 哪个服务的工具（AtlHyper 自己的为它在链路里的服务名）
+        namespace:
+          type: string
+        environment:
+          type: string
+        kind:
+          type: string
+          enum: [current, report, other]
+          description: current = AtlHyper 现在给 AI 用的工具；report = AtlHyper 交报告用的（不是查东西的工具）；other = 别的服务的工具，或 AtlHyper 已经去掉、改了名的
+        mcp:
+          type: boolean
+          description: 现在开放给 MCP
+        calls:
+          type: integer
+        errors:
+          type: array
+          description: 按失败类别（多的在前）
+          items:
+            $ref: '#/components/schemas/GenAIToolErrorCount'
+        errorCount:
+          type: integer
+        p50Ms:
+          type: number
+          nullable: true
+          description: 没调过时为 null
+        p95Ms:
+          type: number
+          nullable: true
+        avgResultChars:
+          type: integer
+          format: int64
+          nullable: true
+          description: 成功的几次交给模型的结果平均多少个字符；没记下大小时为 null（没调过、别的服务、旧版主控记的）
+        uses:
+          type: array
+          description: 哪种用途调了几次（多的在前）；use.key 为 mcp 的是外部 AI 客户端经 MCP 调的
+          items:
+            $ref: '#/components/schemas/GenAIToolUseCount'
+        perInvestigation:
+          type: number
+          nullable: true
+          description: 每次调查平均调几次 = 调查里调的次数 ÷ investigations；这段时间没有调查时为 null；经 MCP 调的不算
+        investigations:
+          type: integer
+          description: 这个服务会调工具的那几种用途这段时间一共几次（从不调工具的，如摘要，不算）
+        usedIn:
+          type: integer
+          description: 其中几次用到了这个工具
+    GenAIToolErrorCount:
+      type: object
+      additionalProperties: false
+      required: [code, count, returned]
+      properties:
+        code:
+          type: string
+          description: 失败类别（与一步的 errorType 同一套，如 invalid_params、not_found、timeout、tool_error、unavailable）
+        count:
+          type: integer
+        returned:
+          type: boolean
+          description: 没执行、把原因退回给模型改了再来（设计里的一步，不是工具坏了）
+    GenAIToolUseCount:
+      type: object
+      additionalProperties: false
+      required: [use, calls]
+      properties:
+        use:
+          $ref: '#/components/schemas/GenAIUse'
+        calls:
+          type: integer
     GenAIUses:
       type: object
       additionalProperties: false
@@ -16869,10 +17009,13 @@ components:
       - daily
       - items
       - errorReasons
+      - tools
       - truncated
       - instrumented
       - reason
       properties:
+        tools:
+          $ref: '#/components/schemas/GenAITools'
         services:
           type: array
           description: 筛选下拉：这段时间调过的服务（按命名空间 + 服务分，次数多的在前，不受筛选影响）
@@ -17748,7 +17891,7 @@ components:
     NMNodeMetricsHistoryResponse:
       type: object
       additionalProperties: false
-      required: [nodeName, start, end, data]
+      required: [nodeName, start, end, data, nicDrops]
       properties:
         nodeName:
           type: string
@@ -17771,6 +17914,22 @@ components:
           description: >-
             主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：lvm_volume = 系统盘是 LVM 等 device-mapper 卷，
             读写计数记在 dm-N 上、对不上这块盘，diskIO 为空
+        nicDrops:
+          type: array
+          description: 这一段里物理网卡断开过的时刻（变更记录里的 node_nic_down），按时间先后；网络曲线上的标记
+          items:
+            type: object
+            additionalProperties: false
+            required: [at, nic, times]
+            properties:
+              at:
+                type: string
+                format: date-time
+              nic:
+                type: string
+              times:
+                type: integer
+                description: 断开几次（反复断开时几分钟合成一条）
     NMTimeSeriesPoint:
       type: object
       additionalProperties: false
@@ -22477,6 +22636,8 @@ components:
       - node.pod_restarted_at
       - node.others_restarted
       - node.others_ok
+      - node.nic_dropped
+      - node.nic_down
       - node.hardware
       - node.hardware_ok
       - resource.ok
@@ -22635,6 +22796,7 @@ components:
       - why.root_first
       - why.propagated
       - why.node_ruled_out
+      - why.node_nic_dropped
       - why.no_signal
       - why.investigation_root
       - why.investigation_confirmed
@@ -22687,6 +22849,11 @@ components:
       - evidence.memory_no_estimate
       - evidence.memory_no_series
       - evidence.hardware
+      - evidence.nic
+      - evidence.nic_dropped
+      - evidence.nic_down
+      - evidence.nic_ok
+      - evidence.nic_unknown
       - kv.phase_dns
       - kv.phase_connect
       - kv.phase_tls
@@ -24342,7 +24509,10 @@ components:
           description: 最近 1 小时每分钟一点；没有时序时为 null
         status:
           $ref: '#/components/schemas/ViewStatus'
+        nic:
+          $ref: '#/components/schemas/NodeNICView'
       required:
+      - nic
       - conntrackUsagePct
       - cpu
       - cpuLoadPerCore
@@ -24367,9 +24537,109 @@ components:
       - series
       - status
       type: object
+    NICState:
+      type: string
+      description: >-
+        一块物理网卡最近一段时间断过没有：down（断开后还没连回来）/ dropped（断过，现在连着）/ steady（没断过）/
+        unlinked（整段时间都没连上：没在用的网卡）/ unknown（没有数据：⛔ 不当成没断过）
+      enum:
+      - down
+      - dropped
+      - steady
+      - unlinked
+      - unknown
+    NodeNICView:
+      type: object
+      additionalProperties: false
+      description: 节点的物理网卡最近断过没有（按内核载波变化计数的增量算；重启让计数清零，不算断线）
+      required: [state, tone, windowHours, drops, nics]
+      properties:
+        state:
+          description: 各网卡里最要紧的一种（没在用的网卡不算；全都没连上时为 unlinked）
+          allOf: [{$ref: '#/components/schemas/NICState'}]
+        tone:
+          type: string
+          enum: [ok, warn, unknown]
+        windowHours:
+          type: integer
+          description: 看最近多少小时；没有数据时为 0
+        drops:
+          type: integer
+          description: 各网卡断开的次数合计
+        nics:
+          type: array
+          description: 各物理网卡（虚拟接口不列）：在用的在前
+          items:
+            $ref: '#/components/schemas/NICView'
+    NICView:
+      type: object
+      additionalProperties: false
+      required: [name, state, drops, lastDropAt, lastDropBefore, countedFrom]
+      properties:
+        name:
+          type: string
+        state:
+          $ref: '#/components/schemas/NICState'
+        drops:
+          type: integer
+        lastDropAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 最近一次断开的时刻（断着时就是从什么时候起断的）；没断过、不知道为 null
+        lastDropBefore:
+          type: string
+          format: date-time
+          nullable: true
+          description: 断着时采不到这台节点，断开的时刻只知道在 lastDropAt 与它之间；够准时为 null
+        countedFrom:
+          type: string
+          format: date-time
+          nullable: true
+          description: 数据盖不住整段时，从什么时候起有数（更早的不知道）；盖得住为 null
+    NetworkCarrier:
+      type: object
+      additionalProperties: false
+      description: 一块物理网卡最近一段时间里断过几次（原始记录；页面用 NodeNICView）
+      required: [windowSeconds, from, drops]
+      properties:
+        windowSeconds:
+          type: integer
+          format: int64
+        from:
+          type: string
+          format: date-time
+          description: 从什么时候起有数
+        drops:
+          type: integer
+        downSince:
+          type: string
+          format: date-time
+          description: 断开后还没连回来：从什么时候起；连着时不给
+        recent:
+          type: array
+          description: 最近的几次断开，新的在后，最多 50 条
+          items:
+            type: object
+            additionalProperties: false
+            required: [at, after, times]
+            properties:
+              at:
+                type: string
+                format: date-time
+                description: 第一次看到计数增加的那次采样
+              after:
+                type: string
+                format: date-time
+                description: 它前一次采样；断开的时刻在两者之间
+              times:
+                type: integer
     NodeNetwork:
       additionalProperties: false
       properties:
+        carrier:
+          description: 最近一段时间断过几次；没有这一项 = 不知道（⛔ 不当成没断过），虚拟接口不给
+          allOf: [{$ref: '#/components/schemas/NetworkCarrier'}]
         interface:
           type: string
         mtu:

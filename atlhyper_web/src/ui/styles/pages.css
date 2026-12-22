@@ -660,3 +660,7 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 .mw-preview{flex:1 1 100%;display:flex;gap:9px;align-items:flex-start;margin-bottom:4px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;font-size:13.5px;line-height:1.5;color:var(--fg2)}
 .mw-preview .ic{margin-top:3px;color:var(--fg3)} .mw-preview.ok{border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:var(--acc-bg);color:var(--fg);font-weight:500} .mw-preview.ok .ic{color:var(--accent)}
 @media(max-width:640px){.mw-choice > .ic{align-self:flex-start;margin-top:2px} .mw-choice p{flex-basis:0;min-width:0} .mw-other{flex-basis:100%;padding-left:28px} .mw-rules > div{grid-template-columns:minmax(0,1fr)} .mw-days{gap:4px} .mw-days button{font-size:12px}}
+/* 节点页网络那一块：各网卡最近断过没有，一块一行 */
+.nics{display:grid;gap:4px;margin:8px 0 4px;font-size:13px;color:var(--fg2)}
+.nics>div{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.nics b{font-weight:600;color:var(--fg)}

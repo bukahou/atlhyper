@@ -36,6 +36,7 @@ const (
 // Service 组装「AI 应用」页的数
 type Service struct {
 	src Source
+	own OwnTools // AtlHyper 自己的工具与不在链路里的记录（SetOwn 接上）
 }
 
 // NewGenAIService 创建 AI 应用的组装服务
@@ -75,6 +76,7 @@ func (s *Service) Uses(ctx context.Context, clusterID string, from, to time.Time
 		return nil, err
 	}
 	out := BuildUses(&calls, daily, from, to, filter, loc)
+	out.Tools = s.tools(ctx, clusterID, &calls, daily, model.GenAIOwnQuery{ClusterID: clusterID, From: from.UTC(), To: to.UTC()}, filter)
 	return &out, nil
 }
 

@@ -72,6 +72,13 @@ describe("changeText", () => {
     const ja = changeText(item("node_rebooted", { kernel: { from: "a", to: "b" } }, node), resourcesJa);
     expect(ja).toEqual({ title: "ノード再起動", sub: ["カーネル a → b"] });
   });
+  it("网卡断开：几次、隔多久、连回来没有", () => {
+    const text = (detail: ChangeItem["detail"]) => changeText(item("node_nic_down", detail, { origin: "none" }), resourcesZh);
+    expect(text({ nic: "eno1", times: 1 })).toEqual({ title: "节点的网卡断开过", sub: ["eno1 断了 1 次"] });
+    expect(text({ nic: "eno1", times: 3, spanSeconds: 600 }).sub).toEqual(["eno1 在 10 分钟里断了 3 次"]);
+    expect(text({ nic: "eno1", times: 1, spanSeconds: 300, loose: true, down: true }).sub).toEqual(["eno1 断了 1 次：之后 5 分钟采不到它，断开的时刻在这一段里", "记下时还没连回来"]);
+    expect(changeText(item("node_nic_down", { nic: "eno1", times: 2 }), resourcesJa).sub.join()).not.toMatch(/[{}]/);
+  });
 
   it("Pod 镜像就地改动：改了带模板写的；换回来不再写模板；只知道与模板不一致时写现在是什么；日文同义", () => {
     const pod = { entity: { key: "shop/pod/checkout-1", kind: "pod", namespace: "shop", name: "checkout-1" } };

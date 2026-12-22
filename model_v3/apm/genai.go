@@ -59,6 +59,18 @@ type GenAICallRow struct {
 	ToolReturned int `json:"toolReturned"`
 	// ToolErrors 工具真的出错的次数（其余 error.type）
 	ToolErrors int `json:"toolErrors"`
+	// ToolUses 这次调用里各个工具的明细（按第一次用到的先后）；没调过工具为空列表，旧版 Agent 不带时为 nil（不知道，不是没调过）
+	ToolUses []GenAIToolUse `json:"toolUses"`
+}
+
+// GenAIToolUse 一次调用里同一个工具的几次：次数 = 耗时的个数
+type GenAIToolUse struct {
+	Name        string         `json:"name"`
+	DurationsMs []float64      `json:"durationsMs"`
+	Errors      map[string]int `json:"errors,omitempty"` // error.type → 几次
+	// ResultChars / Sized 记下了结果大小的几次合计多少字符、是几次；没记的（失败的、别的服务、旧版主控）不算
+	ResultChars int64 `json:"resultChars,omitempty"`
+	Sized       int   `json:"sized,omitempty"`
 }
 
 // CallFailed 一次调用最终有没有完成：有 invoke_agent 段时按它（这次调用本身）的结果；没有时按最后一轮问模型的结果

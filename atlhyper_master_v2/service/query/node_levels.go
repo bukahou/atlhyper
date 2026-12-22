@@ -30,7 +30,7 @@ func (q *OTelQuery) ListNodeMetricsViews(ctx context.Context, clusterID string) 
 // nodeMetricsView 单节点：采集项没采到的读数等级为 unknown，⛔ 不按零值判成正常
 func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
 	un := unavailableSections(nm)
-	view := model.NodeMetricsView{NodeMetrics: withEmptyArrays(*nm)}
+	view := model.NodeMetricsView{NodeMetrics: withEmptyArrays(*nm), NIC: nodeNICView(nm)}
 	if i := nm.PrimaryDiskIndex(); i >= 0 {
 		view.PrimaryDiskIndex = &i
 	}

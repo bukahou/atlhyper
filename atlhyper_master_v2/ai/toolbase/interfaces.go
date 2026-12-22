@@ -109,7 +109,9 @@ type Call struct {
 type Result struct {
 	ForModel string // 交给模型 / 客户端的文本（带图的结果只有给模型的那一句）；超过 ResultLimit 已截断
 	// Record 调查步骤只存这一句（工具用 toolkit.WithRecord 给的，如读代码时的仓库、提交、路径、行段）；空 = 照 ForModel 存
-	Record    string
+	Record string
+	// ToStore 库里存的那一份与给模型的不同时才有（工具用 toolkit.WithStored 给的，如去掉了容器日志的）；空 = 照 ForModel 存
+	ToStore   string
 	Truncated bool            // 超过 ResultLimit 被截断
 	Figure    json.RawMessage // 给人看的图（只对话用；不交给模型）
 	Refs      []toolkit.Ref   // 这次调用查过的对象（回答旁「引用的数据」）
@@ -128,7 +130,11 @@ func (r *Result) Stored(createdAt time.Time) Stored {
 		return Stored{Access: r.Access, Label: r.Label, CreatedAt: createdAt, Redactions: r.Redactions, Narrowed: r.Narrowed,
 			Withheld: &Withheld{Reason: WithheldSensitivity, Label: r.Label}}
 	}
-	return Stored{Content: r.ForModel, Figure: r.Figure, Access: r.Access, Label: r.Label, CreatedAt: createdAt, Redactions: r.Redactions, Narrowed: r.Narrowed}
+	content := r.ForModel
+	if r.ToStore != "" {
+		content = r.ToStore
+	}
+	return Stored{Content: content, Figure: r.Figure, Access: r.Access, Label: r.Label, CreatedAt: createdAt, Redactions: r.Redactions, Narrowed: r.Narrowed}
 }
 
 // Base 工具底座（对外唯一入口）

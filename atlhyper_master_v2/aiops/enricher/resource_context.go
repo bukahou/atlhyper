@@ -17,6 +17,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
 )
 
 const (
@@ -60,6 +61,7 @@ type resourceEvidence struct {
 	nodes    []nodeResource
 	pods     []podMemory
 	peers    *peerEvidence
+	snap     *cluster.ClusterSnapshot // 渲染时看各节点的网卡断过没有（resource_nic.go）
 }
 
 type nodeResource struct {
@@ -81,6 +83,8 @@ type nodeResource struct {
 	memAvail   trendSummary // 可用内存百分比
 	cpu        trendSummary
 	totalBytes int64
+	// nics 这台节点的网卡（断过没有）；nil = 没读到
+	nics []metrics.NodeNetwork
 }
 
 type podMemory struct {
@@ -95,7 +99,7 @@ type podMemory struct {
 
 // gatherResources 收集节点与 Pod 的资源证据、同类 Pod 的状态
 func gatherResources(ctx context.Context, in resourceInput) *resourceEvidence {
-	ev := &resourceEvidence{nodeFrom: in.round.Add(-nodeLookBefore), from: in.round.Add(-resourceLookBefore), to: in.round.Add(resourceLookAfter)}
+	ev := &resourceEvidence{nodeFrom: in.round.Add(-nodeLookBefore), from: in.round.Add(-resourceLookBefore), to: in.round.Add(resourceLookAfter), snap: in.snap}
 	if ev.to.After(in.now) {
 		ev.to = in.now
 	}
@@ -174,6 +178,7 @@ func nodeResources(snap *cluster.ClusterSnapshot, entities []*database.AIOpsInci
 		}
 		r := byNode[node]
 		fillNodeTrend(r, snap, from, to)
+		r.nics = nodeNICs(snap, node)
 		out = append(out, *r)
 	}
 	if len(unknown) > 0 {

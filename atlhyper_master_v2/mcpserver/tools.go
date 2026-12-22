@@ -41,6 +41,9 @@ var exposedTools = []string{
 	"query_service",
 }
 
+// ExposedToolNames 经 MCP 开放的工具（「AI 应用」页按工具那一栏标出来）
+func ExposedToolNames() []string { return slices.Clone(exposedTools) }
+
 // clusterArgument 针对集群的工具在 MCP 上多出的参数名（工具自己的参数里不能有它）
 const clusterArgument = "cluster_id"
 
@@ -56,9 +59,9 @@ const (
 	// CodeWithheld 这类数据不交给 AI（凭据档：ConfigMap 内容、凭据类文件）：没有执行，说明里写了改看什么
 	CodeWithheld        = toolbase.CodeWithheld
 	CodeInvalidParams   = toolbase.CodeInvalidParams
-	CodeClusterRequired = "cluster_required"  // 有多个集群，必须用 cluster_id 指定
-	CodeClusterNotFound = "cluster_not_found" // 指定的集群没有在上报
-	CodeNoCluster       = "no_cluster"        // 当前没有任何集群在上报
+	CodeClusterRequired = toolbase.CodeClusterRequired // 有多个集群，必须用 cluster_id 指定
+	CodeClusterNotFound = toolbase.CodeClusterNotFound // 指定的集群没有在上报
+	CodeNoCluster       = toolbase.CodeNoCluster       // 当前没有任何集群在上报
 	CodeTimeout         = toolbase.CodeTimeout
 	CodeUnavailable     = toolbase.CodeUnavailable // 依赖暂时不可用（集群离线、列不出集群）
 	CodeFailed          = toolbase.CodeFailed

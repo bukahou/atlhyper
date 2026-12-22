@@ -76,4 +76,5 @@ func Init(db *database.DB, dialect database.Dialect) {
 	db.CodeLocate = newCodeLocateRepo(db.Conn, dialect.CodeLocate())
 	db.ChangeEvents = newChangeEventRepo(db.Conn, dialect.ChangeEvent())
 	db.NodeBoots = newNodeBootRepo(db.Conn, dialect.NodeBoot())
+	db.AIToolStats = newAIToolStatsRepo(db.Conn, dialect.AIToolStats())
 }

@@ -12,16 +12,30 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 )
 
-// renderNodes 「节点这段时间的资源」一节；没有 Pod / 节点对象时为空
+// renderNodes 「节点这段时间的资源」一节；没有 Pod / 节点对象时只写网卡断过的节点（都没断过为空）
 func (r *resourceEvidence) renderNodes(loc *time.Location) string {
-	if r == nil || (len(r.nodes) == 0 && len(r.pods) == 0) {
+	if r == nil {
 		return ""
+	}
+	listed := map[string]bool{}
+	for _, n := range r.nodes {
+		listed[n.node] = true
+	}
+	otherNICs := otherNodeNICDrops(r.snap, listed, r.nodeFrom, r.to, loc)
+	if len(r.nodes) == 0 && len(r.pods) == 0 {
+		return otherNICs
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "节点的时间段：%s – %s（这一轮起点前 %s到后 %s，不晚于现在）\n",
 		modeltime.Stamp(r.nodeFrom, loc), modeltime.Stamp(r.to, loc), spanText(nodeLookBefore), spanText(resourceLookAfter))
 	for _, n := range r.nodes {
 		b.WriteString(n.render(r.nodeFrom, loc))
+		if n.node != "" {
+			b.WriteString("- 网卡：" + nicText(n.nics, r.nodeFrom, r.to, loc) + "\n")
+		}
+	}
+	if otherNICs != "" {
+		b.WriteString(otherNICs + "\n")
 	}
 	if len(r.pods) > 0 {
 		fmt.Fprintf(&b, "事件 Pod 自己的内存（这一轮起点前后各 %s，%s – %s）：\n", spanText(resourceLookBefore), modeltime.Stamp(r.from, loc), modeltime.Stamp(r.to, loc))
