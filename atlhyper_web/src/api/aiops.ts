@@ -2,6 +2,7 @@
  * AIOps API
  */
 
+import { UnreadableResponse } from "@/lib/unreadable";
 import { get, post } from "./request";
 import type { IncidentDetailGrouping, IncidentListGrouping } from "@/types/incident-grouping";
 import type { IncidentDetailView } from "@/types/incident-view";
@@ -425,7 +426,10 @@ export type IncidentChain = import("@/types/api.gen").components["schemas"]["Inc
 export type ChainLane = import("@/types/api.gen").components["schemas"]["ChainLane"];
 
 export async function getIncidentChain(id: string, signal?: AbortSignal): Promise<IncidentChain> {
-  return (await get<IncidentChain>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/chain`, undefined, signal)).data;
+  const { data } = await get<IncidentChain>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/chain`, undefined, signal);
+  // 换版那一会儿旧版主控的故障链没有归纳与时间线：算没取到，等它换完自动重取
+  if (!data.brief || !data.timeline) throw new UnreadableResponse("incident chain has no brief or timeline");
+  return data;
 }
 
 /** 故障链一环的证据（几节原始证据 + 一句判断） */

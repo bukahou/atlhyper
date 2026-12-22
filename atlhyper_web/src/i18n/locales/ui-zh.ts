@@ -95,6 +95,14 @@ export const uiZh = {
     fewerRows: "收起",
     loading: "加载中",
     loadFailed: "这一块没取到数据",
+    // 收到的内容和这一版网页对不上（主控与网页一个换了新版、一个还没换）
+    unreadable: "收到的内容和这一页对不上，多半是 AtlHyper 正在更新。更新完会自己恢复，也可以重试。",
+    newVersion: {
+      ready: "AtlHyper 更新了，刷新页面后才能接着看",
+      unsaved: "AtlHyper 更新了。页面上有没保存的内容，存好之后再刷新",
+      reload: "刷新",
+      reloaded: "AtlHyper 更新了，页面已经自动刷新",
+    },
     refreshFailed: "刷新失败，显示的是 {time} 取到的数据",
     noSnapshot: "这个集群还没有上报数据。Agent 连上后一分钟内会有。",
     noClusterTitle: "还没有集群在上报",

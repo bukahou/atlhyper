@@ -4,7 +4,7 @@
  */
 import type { BrowserContext, Route } from "@playwright/test";
 import { checkRequest, checkResponse, matchRoute, successStatusOf } from "./spec";
-import { Failure, type FakeRequest, type Handler, type Handlers, type RouteKey } from "./routes";
+import { Failure, OtherVersion, type FakeRequest, type Handler, type Handlers, type RouteKey } from "./routes";
 
 const API = /^\/api\//;
 /** 对话的回答是一条事件流，规格里没有写它，单独回 */
@@ -34,6 +34,17 @@ export class FakeBackend {
   /** 换掉一个接口的回应（内容，或按请求算出内容的函数） */
   on<K extends RouteKey>(key: K, handler: Handler<K>): void {
     this.handlers.set(key, handler as Handler<RouteKey>);
+  }
+
+  /** 换成别的版本的主控：按 reshape 改每个接口的回应（返回 undefined 的照旧） */
+  otherVersion(reshape: (key: RouteKey, body: unknown) => unknown): void {
+    for (const [key, handler] of [...this.handlers]) {
+      this.handlers.set(key, async (request) => {
+        const reply = typeof handler === "function" ? await handler(request) : handler;
+        const body = reply instanceof Failure || reply instanceof OtherVersion || reply === undefined ? undefined : reshape(key as RouteKey, reply);
+        return body === undefined ? reply : new OtherVersion(body);
+      });
+    }
   }
 
   /** 停下：之后的请求原样放给页面自己的代理，它连不上后端时怎么回就怎么回 */
@@ -80,7 +91,8 @@ export class FakeBackend {
     this.note(`${matched.key} 的请求`, checkRequest(matched, url.searchParams, body));
 
     const request = { params: matched.params, query: url.searchParams, body } as FakeRequest<RouteKey>;
-    const reply = typeof handler === "function" ? handler(request) : handler;
+    const reply = typeof handler === "function" ? await handler(request) : handler;
+    if (reply instanceof OtherVersion) return route.fulfill({ status: successStatusOf(matched), json: reply.body });
     const [status, content] = reply instanceof Failure ? [reply.status, reply.body] : [successStatusOf(matched), reply];
     this.note(`${matched.key} 的回应`, checkResponse(matched, status, content));
     return content === undefined ? route.fulfill({ status }) : route.fulfill({ status, json: content });

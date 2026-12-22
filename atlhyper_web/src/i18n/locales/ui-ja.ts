@@ -93,6 +93,13 @@ export const uiJa: UiTranslations = {
     fewerRows: "閉じる",
     loading: "読み込み中",
     loadFailed: "このブロックのデータを取得できませんでした",
+    unreadable: "受け取った内容がこの画面と合いません。AtlHyper の更新中と思われます。更新が終わると自動で戻ります。再試行もできます。",
+    newVersion: {
+      ready: "AtlHyper が更新されました。続けて見るにはページを再読み込みしてください",
+      unsaved: "AtlHyper が更新されました。未保存の内容があるため、保存してから再読み込みしてください",
+      reload: "再読み込み",
+      reloaded: "AtlHyper が更新されたため、ページを自動で再読み込みしました",
+    },
     refreshFailed: "更新に失敗しました。{time} に取得したデータを表示しています",
     noSnapshot: "このクラスターからはまだデータが届いていません。Agent が接続すると 1 分以内に表示されます。",
     noClusterTitle: "まだデータを送っているクラスターがありません",

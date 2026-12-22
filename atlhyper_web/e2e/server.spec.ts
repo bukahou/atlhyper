@@ -69,6 +69,11 @@ test("设计规范页在正式环境里是 404；测试用的那一份打得开"
   expect((await request.get(paths.kit())).status()).toBe(200);
 });
 
+test("问得到现在提供网页的是哪一版，不缓存", async ({ request }) => {
+  const res = await request.get(`${web.url}/web-version`);
+  expect([await res.json(), res.headers()["cache-control"]]).toEqual([{ version: "local" }, "no-store"]);
+});
+
 test("没设 API_URL 就启动失败，写明缺什么", async () => {
   const { code, output } = await startStandalone({});
   expect(code, output).toBe(1);

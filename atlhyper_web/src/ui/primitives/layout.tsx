@@ -5,6 +5,7 @@
 
 import type { ReactNode } from "react";
 import { useSelectedInView } from "@/ui/hooks/useSelectedInView";
+import { BlockBoundary } from "@/ui/states/BlockBoundary";
 import { Icon, type IconName } from "./icons";
 import { Dot, type Tone } from "./basic";
 
@@ -17,7 +18,7 @@ export function Card({ id, title, aside, children, className, pad }: { id?: stri
           {aside}
         </header>
       )}
-      {children}
+      <BlockBoundary>{children}</BlockBoundary>
     </section>
   );
 }
