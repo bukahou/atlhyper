@@ -66,6 +66,8 @@ type IncidentReader interface {
 	GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
 	// ActiveImpactOwners 进行中事件的被连带对象：实体键 → 事件号
 	ActiveImpactOwners(ctx context.Context, clusterID string) map[string]string
+	// GetIncidentSignals 一起事件里各成员的异常信号：认这起事件的服务有没有错误率异常
+	GetIncidentSignals(ctx context.Context, incidentID string) ([]aiops.MemberSignal, error)
 }
 
 // SnapshotReader 集群快照（datahub.Store 满足）：同一段时间被终止的容器
