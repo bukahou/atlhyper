@@ -88,6 +88,7 @@ func fullPlan() *model.ActionPlan {
 			Warnings: []model.Phrase{model.NewPhrase(model.PlanLimitBelowRequest, map[string]any{"key": "memory", "request": "2Gi", "limit": "1Gi"})}},
 		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanWatching, Actor: "atlhyper", CommandID: "cmd-1", Code: "criteria_met", TakenOver: &model.PlanTakenOver{Kind: model.PlanTakenByWriter, By: "kubectl-edit", At: "2026-12-01T05:01:00Z"},
 			Unmet: []model.PlanCriterionResult{{Metric: model.CriterionServiceP99, EntityKey: "shop/service/checkout", Service: "checkout", Op: "lte", Value: 260, Actual: &slowP99, Samples: 500, Outcome: model.PlanUnmetNotMet}}}},
+		Evidence:           []model.PlanEvidence{{Key: "oom-kill", Statement: "内存超限", Basis: "最近 1 小时重启 3 次", EntityKey: "data/deployment/db"}},
 		PreviousUnverified: []model.PlanUnverified{{PlanID: "plan-old", IncidentID: "inc-0", Source: model.PlanSourceInvestigation, EndedAt: "2026-12-01T00:00:00Z", Reason: model.PlanVerifyResultUnknown}},
 		Gaps:               []model.PlanNeedGap{{Need: model.PlanNeedLatestReport, Unverified: true}}, // 只核对形状（待批准的才有）
 		ApprovalGaps:       []model.PlanNeedGap{{Need: model.PlanNeedFreshData}, {Need: model.PlanNeedEvidence, Unverified: true}}}
@@ -126,6 +127,15 @@ func captureOnly(prefix string, change bool) []string {
 	return out
 }
 
+// evidenceHidden 调用方没有查看 AI 分析的权限时，依据与标题、理由一样不给
+func evidenceHidden(prefix string) []string {
+	out := []string{}
+	for _, f := range []string{"key", "statement", "basis", "entityKey"} {
+		out = append(out, prefix+"evidence[]."+f)
+	}
+	return out
+}
+
 func TestPlans_Responses(t *testing.T) {
 	serve := func(p *fakePlanner, method, path string) *httptest.ResponseRecorder {
 		h := NewPlansHandler(p)
@@ -146,6 +156,7 @@ func TestPlans_Responses(t *testing.T) {
 	// 请求没带登录主体（没有 profiles.read）：抓剖析的结论锁住，没有 note 的内容
 	absent := append(captureOnly("plans[].", false), "plans[].result.note.code", "plans[].result.note.params")
 	absent = append(absent, captureOnly("leftover[].", true)...) // 上一起留下的都是动过对象的，没有抓剖析的字段
+	absent = append(append(absent, evidenceHidden("plans[].")...), evidenceHidden("leftover[].")...)
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/plans", http.StatusOK, rec.Body.Bytes(), absent...)
 	if !strings.Contains(rec.Body.String(), `"note":null,"locked":true`) {
 		t.Errorf("没有 profiles.read 时结论锁住：%s", rec.Body)
@@ -154,7 +165,7 @@ func TestPlans_Responses(t *testing.T) {
 	if rec.Code != http.StatusOK || ok.actor != "unknown" {
 		t.Fatalf("批准：%d %s actor=%q", rec.Code, rec.Body, ok.actor)
 	}
-	contract.AssertResponse(t, http.MethodPost, "/api/v2/plans/{id}/approve", http.StatusOK, rec.Body.Bytes(), captureOnly("", true)...)
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/plans/{id}/approve", http.StatusOK, rec.Body.Bytes(), append(captureOnly("", true), evidenceHidden("")...)...)
 
 	for name, c := range map[string]struct {
 		p      *fakePlanner

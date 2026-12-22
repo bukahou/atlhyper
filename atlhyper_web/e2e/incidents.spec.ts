@@ -164,6 +164,18 @@ test("批准前看得到同一对象上一次还没核实：卡片与确认弹�
   await expect(dialog.getByRole("button", { name: s.approve, exact: true })).toBeEnabled();
 });
 
+test("调查给的方案写明凭的是哪一条；指不到依据的写明缺什么，人仍能批准", async ({ page, app, backend, t }) => {
+  const s = t.ui.incidents.plans;
+  const base = { ...rollbackPlan, argo: null };
+  const bare = { ...base, id: "plan-706", evidence: [], gaps: [{ need: "change_evidence" as const, unverified: false }] };
+  backend.on("GET /api/v2/plans", { plans: [base, bare], finishedOmitted: 0, leftover: [] });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  await expect(page.locator(`#plan-${base.id}`).getByText(rollbackPlan.evidence![0].basis)).toBeVisible();
+  const plan = page.locator(`#plan-${bare.id}`);
+  await expect(plan.getByText(s.gaps.need.change_evidence)).toBeVisible();
+  await expect(plan.getByRole("button", { name: s.approve, exact: true })).toBeEnabled();
+});
+
 test("待核实的改动在总览与事件列表上看得见，能就地核实；没有时不出这一块", async ({ page, app, backend, t }) => {
   const s = t.ui.incidents.plans.verify;
   const title = s.listTitle.replace("{n}", "1");

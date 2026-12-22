@@ -5235,10 +5235,10 @@ export interface components {
         /** @description 方案执行前缺的一项（自动执行要齐的几项） */
         PlanNeedGap: {
             /**
-             * @description fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；sequenced_agent 集群的快照带序号（不带序号的旧版 Agent 晚到的旧快照会盖掉新的）；target_uid 改的对象带 UID（旧版 Agent 不带，是不是同一个对象只能按创建时间核对，同一秒删掉重建的认不出）；owner_known 认得准对象归不归 Argo CD 管（读不到应用、应用这一轮没采到、几个应用同名分不清时缺，按归它管）；previous_verified 同一对象上一次的执行结果已核实（没有待核实的方案）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
+             * @description fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；sequenced_agent 集群的快照带序号（不带序号的旧版 Agent 晚到的旧快照会盖掉新的）；target_uid 改的对象带 UID（旧版 Agent 不带，是不是同一个对象只能按创建时间核对，同一秒删掉重建的认不出）；owner_known 认得准对象归不归 Argo CD 管（读不到应用、应用这一轮没采到、几个应用同名分不清时缺，按归它管）；previous_verified 同一对象上一次的执行结果已核实（没有待核实的方案）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；change_evidence 这条改动指得到依据：报告里有一条证实了的判断说的就是它改的对象（它名下的 Pod、它背后的服务也算），整份报告都没依据时只说 evidence；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
              * @enum {string}
              */
-            need: "fresh_data" | "sequenced_agent" | "target_uid" | "owner_known" | "previous_verified" | "incident_open" | "evidence" | "latest_report" | "authorized";
+            need: "fresh_data" | "sequenced_agent" | "target_uid" | "owner_known" | "previous_verified" | "incident_open" | "evidence" | "change_evidence" | "latest_report" | "authorized";
             /** @description 核对不了（读不到、读库出错），按缺算 */
             unverified: boolean;
         };
@@ -6563,6 +6563,14 @@ export interface components {
             leftover: components["schemas"]["ActionPlan"][];
         };
         ActionPlan: {
+            /** @description 调查给的方案，那份报告里证实了的判断有哪几条说的就是这条改动的对象（建方案时对好的）；空数组 = 一条都没有，不自动执行、人批准照常。不是调查给的、改版前建的、当时没读到报告的、看的人没有查看 AI 分析的权限时为 null */
+            evidence: {
+                /** @description 那条判断在报告里的标识；以前的报告没有，为空串 */
+                key: string;
+                statement: string;
+                basis: string;
+                entityKey: string;
+            }[] | null;
             /**
              * @description 待核实（没有为空串，有人核实之后清空）：receipt_contradicts 下结论之后才到的执行回执与结论相反；conflicting_receipts 同一条指令先后回报了相反的结果；result_unknown 改动的指令没有执行回执、也没达标；rollback_unknown 改回去的指令没有执行回执、对象现在也不是原值。不改原结论、不重新执行，有人去集群里看过之前同一对象不再自动执行（人批准不拦）
              * @enum {string}

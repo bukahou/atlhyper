@@ -204,7 +204,7 @@ const codeFixes: Schemas["CodeFixList"] = {
 };
 
 export const rollbackPlan: Schemas["ActionPlan"] = {
-  withdrawable: false, needsVerification: "", verifyAbout: "", verifiable: false, verifyNoteMax: 0, previousUnverified: [], confirmedBy: "", afterRollback: "", changeGone: false, gaps: [], approvalGaps: null, id: "plan-701", clusterId: CLUSTER, incidentId: ACTIVE_INCIDENT, source: "investigation", reportId: 301,
+  withdrawable: false, needsVerification: "", verifyAbout: "", verifiable: false, verifyNoteMax: 0, previousUnverified: [], evidence: [{ key: "slow-query", statement: "checkout got slow right after 3.5.6 went out", basis: "P99 went from 410 ms to 2.1 s within two minutes of the rollout", entityKey: "shop/service/checkout" }], confirmedBy: "", afterRollback: "", changeGone: false, gaps: [], approvalGaps: null, id: "plan-701", clusterId: CLUSTER, incidentId: ACTIVE_INCIDENT, source: "investigation", reportId: 301,
   title: "Roll back checkout to 3.5.5", rationale: "The previous release did not have the slow query.",
   change: { kind: "rollback_image", target: { kind: "Deployment", namespace: "shop", name: "checkout" }, container: "checkout", image: image("checkout", "3.5.5-1111111") },
   before: { kind: "update_image", target: { kind: "Deployment", namespace: "shop", name: "checkout" }, container: "checkout", image: image("checkout", "3.5.6-abc1234") },

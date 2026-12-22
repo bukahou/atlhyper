@@ -280,6 +280,11 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 			p.Reversible, _ = reversibility(snap, p.Change) // 按对象现在的值
 			rememberTarget(p, snap)
 		}
+		if p.Source == model.PlanSourceInvestigation {
+			if evidence, ok := s.evidenceOf(ctx, p.ReportID, snap, p.Change); ok {
+				p.Evidence = evidence
+			}
+		}
 		if p.Criteria, p.CriteriaNote, err = s.criteriaFor(ctx, p, snap); err != nil {
 			return nil, err
 		}

@@ -26,10 +26,18 @@ func toRow(p *model.ActionPlan, now time.Time) (*database.ActionPlan, error) {
 		}
 		reason = string(b)
 	}
+	var evidence string
+	if p.Evidence != nil {
+		b, err := json.Marshal(p.Evidence)
+		if err != nil {
+			return nil, fmt.Errorf("序列化依据: %w", err)
+		}
+		evidence = string(b)
+	}
 	return &database.ActionPlan{ID: p.ID, ClusterID: p.ClusterID, IncidentID: p.IncidentID, Source: p.Source, ReportID: p.ReportID, ReasonJSON: reason,
 		Title: p.Title, Rationale: p.Rationale, ChangeJSON: string(change), CriteriaJSON: string(criteria), CriteriaNote: p.CriteriaNote, WatchSeconds: p.WatchSeconds,
 		Reversible: p.Reversible, Status: p.Status, TargetKey: p.Change.EntityKey(), CreatedAt: now, UpdatedAt: now,
-		TargetUID: p.TargetUID, TargetCreatedAt: p.TargetCreatedAt, AfterRollback: p.AfterRollback, NeedsVerification: p.NeedsVerification}, nil
+		TargetUID: p.TargetUID, TargetCreatedAt: p.TargetCreatedAt, AfterRollback: p.AfterRollback, NeedsVerification: p.NeedsVerification, EvidenceJSON: evidence}, nil
 }
 
 func fromRow(r *database.ActionPlan) (*model.ActionPlan, error) {
@@ -57,6 +65,11 @@ func fromRow(r *database.ActionPlan) (*model.ActionPlan, error) {
 		p.Reason = &model.Phrase{}
 		if err := json.Unmarshal([]byte(r.ReasonJSON), p.Reason); err != nil {
 			return nil, fmt.Errorf("方案 %s 的理由: %w", r.ID, err)
+		}
+	}
+	if r.EvidenceJSON != "" {
+		if err := json.Unmarshal([]byte(r.EvidenceJSON), &p.Evidence); err != nil {
+			return nil, fmt.Errorf("方案 %s 的依据: %w", r.ID, err)
 		}
 	}
 	if r.BeforeJSON != "" {

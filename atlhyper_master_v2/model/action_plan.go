@@ -510,6 +510,9 @@ type ActionPlan struct {
 	VerifyNoteMax int  `json:"verifyNoteMax"`
 	// PreviousUnverified 待批准的方案：同一对象上一次（几次）执行结果还没核实的；没有与其余状态为空数组
 	PreviousUnverified []PlanUnverified `json:"previousUnverified"`
+	// Evidence 调查给的方案：那份报告证实了的判断里，说的就是这条改动的对象的那几条（建方案时对好的；空数组 = 一条都没有，不自动执行）。
+	// 不是调查给的、改版前建的、没读到报告、看的人没有查看 AI 分析的权限时为 null
+	Evidence []PlanEvidence `json:"evidence"`
 	// Withdrawable 现在能不能撤回：执行中、指令还没被 Agent 取走（取走之后撤不掉）
 	Withdrawable bool `json:"withdrawable"`
 	// AfterRollback 改回去之后再盯一段的结果（PlanAfterRollback*）；没改回过、升级前就已改回的为空串
@@ -565,9 +568,17 @@ func (p *ActionPlan) Redacted(operators, reasoning, profiles bool) *ActionPlan {
 		}
 	}
 	if !reasoning && p.Source == PlanSourceInvestigation {
-		cp.Title, cp.Rationale, cp.ReasonHidden = "", "", true
+		cp.Title, cp.Rationale, cp.Evidence, cp.ReasonHidden = "", "", nil, true
 	}
 	return &cp
+}
+
+// PlanEvidence 给一条改动当依据的判断（来源报告里证实了的那一条）
+type PlanEvidence struct {
+	Key       string `json:"key"` // 那条判断在报告里的标识；以前的报告没有，为空串
+	Statement string `json:"statement"`
+	Basis     string `json:"basis"`     // 查到了什么
+	EntityKey string `json:"entityKey"` // 那条判断说的是哪个对象
 }
 
 // 放不放得下

@@ -69,6 +69,11 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         {p.title && <p className="plan-change mono">{changeText(p.change, s.change, kinds)}</p>}
         {p.rationale && <p className="mut2">{p.rationale}</p>}
         {p.reason && <p className="mut2">{phrase(p.reason)}</p>}
+        {p.evidence?.map((e, i) => (
+          <p key={i} className="sm mut2">
+            {fill(s.evidence, { statement: e.statement, basis: e.basis })}
+          </p>
+        ))}
         {p.reasonHidden && <p className="xs mut2">{s.reasonHidden}</p>}
         {p.changeGone && <p className="sm warn">{s.changeGone}</p>}
         {capture && p.status === "proposed" && <CaptureWhat plan={p} />}

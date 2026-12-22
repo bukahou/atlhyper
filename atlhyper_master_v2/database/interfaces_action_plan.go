@@ -40,6 +40,9 @@ type ActionPlan struct {
 	// NeedsVerification 待核实的原因（model.PlanVerify*）；没有为空串。改状态与补记回执时只从空串标上（先标的不改），
 	// 只有核实（Verify）能清空
 	NeedsVerification string
+	// EvidenceJSON 来源的报告里给这条改动当依据的判断（model.PlanEvidence 的 JSON 数组；"[]" = 一条都没有）；
+	// 不是调查给的、改版前建的、建的时候没读到报告的为空串
+	EvidenceJSON string
 }
 
 // ActionPlanStep 方案的一步

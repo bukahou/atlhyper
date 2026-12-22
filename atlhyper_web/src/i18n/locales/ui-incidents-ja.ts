@@ -340,6 +340,7 @@ export const incidentsJa: typeof incidentsZh = {
       receipt: "変更の反映は Agent の実行結果の報告で確認しました。",
       current_value: "実行結果の報告は届いていません。対象の現在値がプランで設定した値であることから変更の反映と判断しました（別の操作で同じ値になった可能性もあります）。",
     } as Record<string, string>,
+    evidence: "根拠：{statement}（{basis}）",
     reasonHidden: "AtlHyper が書いた理由を見るには AI 分析の閲覧権限が必要です",
     changeGone: "変更はもう残っていません：対象の今の値はプランで変えた値ではありません（Argo などの同期で git の値に戻されたことが多い）",
     impact: {
@@ -372,7 +373,7 @@ export const incidentsJa: typeof incidentsZh = {
     },
     failed: "操作に失敗しました。しばらくしてから再試行してください",
     gaps: {
-      need: { owner_known: "対象が Argo CD の管理下かどうか確認できる", previous_verified: "同じ対象への前回の実行結果が確認済み", fresh_data: "対象データが新しい", sequenced_agent: "クラスタのスナップショットに連番がある（Agent が旧バージョンでない）", target_uid: "変更対象に UID がある（Agent が旧バージョンでない。ない場合は作成時刻でしか同じ対象か確認できない）", incident_open: "インシデントの対応が必要", evidence: "調査に根拠がある（確認済みの判断があり確度が低くない）", latest_report: "調査が最新", authorized: "「自動で対処」レベルと許可リストに含まれている" },
+      need: { owner_known: "対象が Argo CD の管理下かどうか確認できる", previous_verified: "同じ対象への前回の実行結果が確認済み", fresh_data: "対象データが新しい", sequenced_agent: "クラスタのスナップショットに連番がある（Agent が旧バージョンでない）", target_uid: "変更対象に UID がある（Agent が旧バージョンでない。ない場合は作成時刻でしか同じ対象か確認できない）", incident_open: "インシデントの対応が必要", evidence: "調査に根拠がある（確認済みの判断があり確度が低くない）", change_evidence: "この変更に根拠がある（調査で確認された判断のなかに、変更対象そのものについての判断がある）", latest_report: "調査が最新", authorized: "「自動で対処」レベルと許可リストに含まれている" },
       unverified: "{need}（確認できず）",
       sep: "、",
       proposed: "自動実行に必要な条件のうち、今そろっていないもの：{list}。AtlHyper は自動では実行しません。人が承認すれば通常どおり実行し、承認時に不足していた条件を記録します。",

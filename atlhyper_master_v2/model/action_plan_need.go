@@ -16,6 +16,8 @@ const (
 	PlanNeedIncidentOpen = "incident_open"
 	// PlanNeedEvidence 动作有依据：给出建议的调查报告是结构化的、有证实了的判断、对根因的把握不低于 PlanAutoMinConfidence
 	PlanNeedEvidence = "evidence"
+	// PlanNeedChangeEvidence 这条改动指得到依据：来源报告里有一条证实了的判断说的就是它改的对象（按实体键对，见 actions/change_evidence.go）
+	PlanNeedChangeEvidence = "change_evidence"
 	// PlanNeedLatestReport 给出建议的调查报告仍是那起事件最新的深度分析（没被更新的调查取代）
 	PlanNeedLatestReport = "latest_report"
 	// PlanNeedAuthorized 执行那一刻档位仍是「自己动手」、白名单仍含这一类（只对自动执行核对）
@@ -34,13 +36,14 @@ const (
 )
 
 // PlanNeeds 全部几项（规格的枚举与页面的说法按它）
-var PlanNeeds = []string{PlanNeedFreshData, PlanNeedSequencedAgent, PlanNeedTargetUID, PlanNeedOwnerKnown, PlanNeedPreviousVerified, PlanNeedIncidentOpen, PlanNeedEvidence, PlanNeedLatestReport, PlanNeedAuthorized}
+var PlanNeeds = []string{PlanNeedFreshData, PlanNeedSequencedAgent, PlanNeedTargetUID, PlanNeedOwnerKnown, PlanNeedPreviousVerified, PlanNeedIncidentOpen, PlanNeedEvidence, PlanNeedChangeEvidence, PlanNeedLatestReport, PlanNeedAuthorized}
 
 // planNeedLabels 几项的叫法（给模型的时间线文字用；页面按码取中日文）
 var planNeedLabels = map[string]string{
 	PlanNeedFreshData:        "目标数据是新的",
 	PlanNeedIncidentOpen:     "事件仍需处理",
 	PlanNeedEvidence:         "调查有依据",
+	PlanNeedChangeEvidence:   "这条改动指得到依据（调查证实了的判断里有一条说的就是它改的对象）",
 	PlanNeedLatestReport:     "调查是最新的",
 	PlanNeedAuthorized:       "仍在自己动手档与白名单里",
 	PlanNeedSequencedAgent:   "集群的快照带序号（Agent 不是旧版本）",

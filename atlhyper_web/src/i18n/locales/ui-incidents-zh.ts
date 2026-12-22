@@ -358,6 +358,8 @@ export const incidentsZh = {
       receipt: "改动生效由 Agent 的执行回执确认。",
       current_value: "没有拿到执行回执，按对象现值是方案设的值确认改动生效（也可能是别处改成了同样的值）。",
     } as Record<string, string>,
+    // 这条改动凭的是报告里哪一条证实了的判断
+    evidence: "依据：{statement}（{basis}）",
     reasonHidden: "AtlHyper 写的理由要有查看 AI 分析的权限",
     changeGone: "改动已经不在了：对象现在的值不是方案改成的（常见是被 Argo 等同步回了 git 里的值）",
     impact: {
@@ -391,7 +393,7 @@ export const incidentsZh = {
     failed: "操作失败，请稍后重试",
     // 自动执行要齐的几项（码由后端给）：待批准时标出现在缺的，批准后写批准时缺的
     gaps: {
-      need: { owner_known: "认得准对象归不归 Argo CD 管", previous_verified: "同一对象上一次的执行结果已核实", fresh_data: "目标数据是新的", sequenced_agent: "集群的快照带序号（Agent 不是旧版本）", target_uid: "改的对象带 UID（Agent 不是旧版本；没有时只能按创建时间核对是不是同一个对象）", incident_open: "事件仍需处理", evidence: "调查有依据（有证实的判断、把握不低）", latest_report: "调查是最新的", authorized: "仍在「自己动手」档与白名单里" } satisfies Record<Schemas["PlanNeedGap"]["need"], string> as Record<Schemas["PlanNeedGap"]["need"], string>,
+      need: { owner_known: "认得准对象归不归 Argo CD 管", previous_verified: "同一对象上一次的执行结果已核实", fresh_data: "目标数据是新的", sequenced_agent: "集群的快照带序号（Agent 不是旧版本）", target_uid: "改的对象带 UID（Agent 不是旧版本；没有时只能按创建时间核对是不是同一个对象）", incident_open: "事件仍需处理", evidence: "调查有依据（有证实的判断、把握不低）", change_evidence: "这条改动指得到依据（调查证实了的判断里有一条说的就是它改的对象）", latest_report: "调查是最新的", authorized: "仍在「自己动手」档与白名单里" } satisfies Record<Schemas["PlanNeedGap"]["need"], string> as Record<Schemas["PlanNeedGap"]["need"], string>,
       unverified: "{need}（核对不了）",
       sep: "、",
       proposed: "自动执行要的几项现在缺：{list}。AtlHyper 不会自己执行；人批准照常执行，批准时会记下缺了什么。",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -22,6 +23,7 @@ import (
 //   - 事件仍需处理：挂在事件上的方案。事件已关闭、进了恢复观察（风险已回落）都算不需处理（与事件页同一个 RecoveryOf）；
 //   - 动作有依据、报告仍是最新：调查给的方案。报告是结构化的、有证实了的判断、把握不低于 model.PlanAutoMinConfidence；
 //     同一起事件没有更新的深度分析（后台摘要不算）；
+//   - 这条改动指得到依据：调查给的、会改集群的方案（change_evidence.go）；
 //   - 授权仍有效：只对自动执行，执行那一刻重读档位与白名单（autoHeld 里核对）。
 // 读不到、读库出错的那一项记成核对不了（Unverified），按缺算；人批准照常放行，只标出、记下。
 
@@ -73,6 +75,11 @@ func (s *PlanService) gapsOf(ctx context.Context, p *model.ActionPlan, snap *clu
 	}
 	if p.Source == model.PlanSourceInvestigation {
 		gaps = append(gaps, s.reportGaps(ctx, p)...)
+		// 整份报告都没依据、或读不到报告时只说那一项
+		reportFell := slices.ContainsFunc(gaps, func(g model.PlanNeedGap) bool { return g.Need == model.PlanNeedEvidence })
+		if !p.Change.IsReadOnly() && !reportFell && len(p.Evidence) == 0 {
+			add(model.PlanNeedChangeEvidence, p.Evidence == nil)
+		}
 	}
 	return gaps
 }

@@ -12,7 +12,7 @@ import (
 type actionPlanDialect struct{}
 
 const actionPlanColumns = `id, cluster_id, incident_id, source, report_id, title, rationale, change_json, before_json, criteria_json, criteria_note,
-	watch_seconds, reversible, status, target_key, created_at, updated_at, approved_by, approved_at, reason_json, approval_gaps, target_uid, target_created_at, after_rollback, needs_verification`
+	watch_seconds, reversible, status, target_key, created_at, updated_at, approved_by, approved_at, reason_json, approval_gaps, target_uid, target_created_at, after_rollback, needs_verification, evidence_json`
 
 func optStamp(t time.Time) string {
 	if t.IsZero() {
@@ -21,12 +21,12 @@ func optStamp(t time.Time) string {
 	return utcStamp(t)
 }
 
-const actionPlanPlaceholders = `?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
+const actionPlanPlaceholders = `?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
 
 func actionPlanValues(p *database.ActionPlan) []any {
 	return []any{p.ID, p.ClusterID, p.IncidentID, p.Source, p.ReportID, p.Title, p.Rationale, p.ChangeJSON, p.BeforeJSON, p.CriteriaJSON, p.CriteriaNote,
 		p.WatchSeconds, boolToInt(p.Reversible), p.Status, p.TargetKey, utcStamp(p.CreatedAt), utcStamp(p.UpdatedAt), p.ApprovedBy, optStamp(p.ApprovedAt), p.ReasonJSON,
-		p.ApprovalGapsJSON, p.TargetUID, optStamp(p.TargetCreatedAt), p.AfterRollback, p.NeedsVerification}
+		p.ApprovalGapsJSON, p.TargetUID, optStamp(p.TargetCreatedAt), p.AfterRollback, p.NeedsVerification, p.EvidenceJSON}
 }
 
 func (d *actionPlanDialect) Insert(p *database.ActionPlan) (string, []any) {
@@ -263,7 +263,7 @@ func (d *actionPlanDialect) ScanPlan(row interface{ Scan(...any) error }) (*data
 	var created, updated, approved, targetCreated string
 	if err := row.Scan(&p.ID, &p.ClusterID, &p.IncidentID, &p.Source, &p.ReportID, &p.Title, &p.Rationale, &p.ChangeJSON, &p.BeforeJSON, &p.CriteriaJSON, &p.CriteriaNote,
 		&p.WatchSeconds, &reversible, &p.Status, &p.TargetKey, &created, &updated, &p.ApprovedBy, &approved, &p.ReasonJSON, &p.ApprovalGapsJSON,
-		&p.TargetUID, &targetCreated, &p.AfterRollback, &p.NeedsVerification); err != nil {
+		&p.TargetUID, &targetCreated, &p.AfterRollback, &p.NeedsVerification, &p.EvidenceJSON); err != nil {
 		return nil, err
 	}
 	p.Reversible = reversible != 0

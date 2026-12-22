@@ -11546,8 +11546,8 @@ components:
       properties:
         need:
           type: string
-          enum: [fresh_data, sequenced_agent, target_uid, owner_known, previous_verified, incident_open, evidence, latest_report, authorized]
-          description: fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；sequenced_agent 集群的快照带序号（不带序号的旧版 Agent 晚到的旧快照会盖掉新的）；target_uid 改的对象带 UID（旧版 Agent 不带，是不是同一个对象只能按创建时间核对，同一秒删掉重建的认不出）；owner_known 认得准对象归不归 Argo CD 管（读不到应用、应用这一轮没采到、几个应用同名分不清时缺，按归它管）；previous_verified 同一对象上一次的执行结果已核实（没有待核实的方案）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
+          enum: [fresh_data, sequenced_agent, target_uid, owner_known, previous_verified, incident_open, evidence, change_evidence, latest_report, authorized]
+          description: fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；sequenced_agent 集群的快照带序号（不带序号的旧版 Agent 晚到的旧快照会盖掉新的）；target_uid 改的对象带 UID（旧版 Agent 不带，是不是同一个对象只能按创建时间核对，同一秒删掉重建的认不出）；owner_known 认得准对象归不归 Argo CD 管（读不到应用、应用这一轮没采到、几个应用同名分不清时缺，按归它管）；previous_verified 同一对象上一次的执行结果已核实（没有待核实的方案）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；change_evidence 这条改动指得到依据：报告里有一条证实了的判断说的就是它改的对象（它名下的 Pod、它背后的服务也算），整份报告都没依据时只说 evidence；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
         unverified:
           type: boolean
           description: 核对不了（读不到、读库出错），按缺算
@@ -14068,8 +14068,26 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, hpa, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result, changeGone, gaps, approvalGaps, confirmedBy, afterRollback, withdrawable, needsVerification, verifyAbout, verifiable, verifyNoteMax, previousUnverified]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, hpa, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result, changeGone, gaps, approvalGaps, confirmedBy, afterRollback, withdrawable, needsVerification, verifyAbout, verifiable, verifyNoteMax, previousUnverified, evidence]
       properties:
+        evidence:
+          type: array
+          nullable: true
+          description: 调查给的方案，那份报告里证实了的判断有哪几条说的就是这条改动的对象（建方案时对好的）；空数组 = 一条都没有，不自动执行、人批准照常。不是调查给的、改版前建的、当时没读到报告的、看的人没有查看 AI 分析的权限时为 null
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, statement, basis, entityKey]
+            properties:
+              key:
+                type: string
+                description: 那条判断在报告里的标识；以前的报告没有，为空串
+              statement:
+                type: string
+              basis:
+                type: string
+              entityKey:
+                type: string
         needsVerification:
           type: string
           enum: ['', receipt_contradicts, conflicting_receipts, result_unknown, rollback_unknown]
