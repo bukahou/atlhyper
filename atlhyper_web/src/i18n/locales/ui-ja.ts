@@ -767,7 +767,7 @@ export const uiJa: UiTranslations = {
       noGateways: "どのルートも Gateway に接続していません。",
       gateway: "ゲートウェイ {namespace}/{name}",
       gatewayClass: "クラス {name}",
-      gatewayRoutes: "ルート {n} 件：{hosts}",
+      gatewayRoutes: "ルート {n} 件、ドメイン {hosts} 個",
       gatewayWorkload: "背後のワークロード：{kind} {namespace}/{name}",
       workloadUnknown: {
         no_service: "背後のワークロードは分かりません：Gateway API のラベルが付いた Service がありません",

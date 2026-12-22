@@ -784,7 +784,7 @@ export const uiZh = {
       noGateways: "路由都没有挂在 Gateway 上。",
       gateway: "网关 {namespace}/{name}",
       gatewayClass: "类 {name}",
-      gatewayRoutes: "挂了 {n} 条路由：{hosts}",
+      gatewayRoutes: "挂了 {n} 条路由，{hosts} 个域名",
       gatewayWorkload: "背后的工作负载：{kind} {namespace}/{name}",
       workloadUnknown: {
         no_service: "背后的工作负载推不出：没有带 Gateway API 标签的 Service",

@@ -750,3 +750,5 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 .ed-main-col{grid-column:span 8;align-self:start} .ed-main-col > *{align-self:stretch} @media(max-width:1080px){.ed-main-col{grid-column:1/-1}}
 /* 总览点名的几个对象 */
 .hero-who{display:flex;flex-wrap:wrap;gap:4px 14px;font:400 14px var(--f-mono);color:var(--fg2)} .hero-who a{color:var(--fg);border-bottom:1px solid var(--line2);overflow-wrap:anywhere} .hero-who a:hover{border-color:var(--fg)} .hero-who span{font-family:var(--f-ui)}
+/* 一串域名：一个一格，按宽度排成几列 */
+.hosts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:2px 16px;margin:4px 0 8px;font:400 12.5px/1.6 var(--f-mono);color:var(--fg2)} .hosts li{overflow-wrap:anywhere}

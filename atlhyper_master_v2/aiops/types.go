@@ -258,7 +258,7 @@ type ClusterRisk struct {
 	AnomalyCount  int           `json:"anomalyCount"`  // 当前异常实体数
 	// Anomalies 异常实体里风险最高的几个（最多 AnomaliesNamed 个；TopEntities 里还有只是被传到风险的，不能当异常说）
 	Anomalies []*EntityRisk `json:"-"`
-	UpdatedAt     int64         `json:"updatedAt"`
+	UpdatedAt int64         `json:"updatedAt"`
 	// Series 最近 1 小时每分钟的风险分（查询层补上；引擎内部不填）
 	Series []RiskPoint `json:"series"`
 }
