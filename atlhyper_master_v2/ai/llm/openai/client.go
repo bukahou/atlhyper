@@ -254,7 +254,7 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 				return
 			}
 			for _, i := range slices.Sorted(maps.Keys(toolCalls)) {
-				if !llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkToolCall, ToolCall: toolCalls[i]}) {
+				if !llm.SendChunkKnowing(ctx, ch, &llm.Chunk{Type: llm.ChunkToolCall, ToolCall: toolCalls[i]}, lastUsage) {
 					return
 				}
 			}
@@ -285,7 +285,7 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 
 		for _, choice := range chunk.Choices {
 			if choice.Delta.Content != "" {
-				if !llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkText, Content: choice.Delta.Content}) {
+				if !llm.SendChunkKnowing(ctx, ch, &llm.Chunk{Type: llm.ChunkText, Content: choice.Delta.Content}, lastUsage) {
 					return
 				}
 			}

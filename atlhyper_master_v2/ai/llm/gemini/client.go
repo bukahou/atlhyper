@@ -137,7 +137,7 @@ func (c *Client) readStream(ctx context.Context, iter *genai.GenerateContentResp
 				if chunk != nil && chunk.Type == llm.ChunkToolCall {
 					calledTools = true
 				}
-				if chunk != nil && !llm.SendChunk(ctx, ch, chunk) {
+				if chunk != nil && !llm.SendChunkKnowing(ctx, ch, chunk, lastUsage) {
 					return
 				}
 			}
@@ -177,7 +177,7 @@ func convertPart(part genai.Part) *llm.Chunk {
 		return &llm.Chunk{
 			Type: llm.ChunkToolCall,
 			ToolCall: &llm.ToolCall{
-				ID:     fmt.Sprintf("call_%s", p.Name),
+				ID:     llm.NewToolCallID(), // 这个 SDK 的调用不带 ID
 				Name:   p.Name,
 				Params: string(paramsJSON),
 			},

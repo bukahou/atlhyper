@@ -116,14 +116,14 @@ func toolChoiceFor(model string, c llm.ToolChoice) (anthropicsdk.ToolChoiceUnion
 var validToolUseID = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
 // convertMessages 把 llm 消息转成 Claude 的消息：
-//   - 同一轮的工具结果并进一条用户消息；连续同角色的消息合并成一条；开头的 assistant 消息去掉（须从用户消息开始）
-//   - 工具调用与结果配对：没有结果的调用去掉，找不到调用的结果改成文字（历史按条数截断后会出现，Claude 直接 400）
+//   - 同一轮的工具结果并进一条用户消息；连续同角色的消息合并成一条
 //   - 不合法的工具调用 ID 重写，调用与结果同步改
 //   - 带着本 provider ProviderTurn 的 assistant 消息原样回放（思考块带签名，不能改）；
 //     其中没有结果的工具调用（被工具循环截掉的）补一条「未执行」的结果
+//
+// 从用户消息开始、工具调用与结果成对由调用方保证（llm.Request.Messages 的契约），这里不再修
 func convertMessages(msgs []llm.Message) []anthropicsdk.MessageParam {
 	b := &messageBuilder{ids: map[string]string{}, used: map[string]bool{}}
-	answered := answeredToolCalls(msgs)
 
 	var pending []string // 原样回放的那一轮里还没等到结果的调用
 	flushPending := func() {
@@ -133,7 +133,7 @@ func convertMessages(msgs []llm.Message) []anthropicsdk.MessageParam {
 		pending = nil
 	}
 
-	for index, msg := range msgs {
+	for _, msg := range msgs {
 		if msg.Role != "tool" {
 			flushPending()
 		}
@@ -143,9 +143,7 @@ func convertMessages(msgs []llm.Message) []anthropicsdk.MessageParam {
 				b.addAssistant(turn.Content...)
 				for _, id := range toolUseIDsOf(turn.Content) {
 					b.keepID(id)
-					if !answered[index][id] {
-						pending = append(pending, id)
-					}
+					pending = append(pending, id) // 有结果的在下面勾掉
 				}
 				continue
 			}
@@ -154,9 +152,6 @@ func convertMessages(msgs []llm.Message) []anthropicsdk.MessageParam {
 				blocks = append(blocks, anthropicsdk.NewTextBlock(msg.Content))
 			}
 			for _, call := range msg.ToolCalls {
-				if !answered[index][call.ID] {
-					continue
-				}
 				blocks = append(blocks, anthropicsdk.NewToolUseBlock(b.idFor(call.ID), toolInput(call), call.Name))
 			}
 			b.addAssistant(blocks...)
@@ -170,12 +165,8 @@ func convertMessages(msgs []llm.Message) []anthropicsdk.MessageParam {
 			if content == "" {
 				content = "（无输出）"
 			}
-			if pairedWithCall(msgs, index) {
-				b.addUser(anthropicsdk.NewToolResultBlock(b.idFor(result.CallID), content, result.IsError))
-				pending = removeID(pending, result.CallID)
-			} else {
-				b.addUser(anthropicsdk.NewTextBlock(fmt.Sprintf("（工具 %s 的结果）%s", result.Name, content)))
-			}
+			b.addUser(anthropicsdk.NewToolResultBlock(b.idFor(result.CallID), content, result.IsError))
+			pending = removeID(pending, result.CallID)
 
 		case "user":
 			if msg.Content != "" {
@@ -184,7 +175,7 @@ func convertMessages(msgs []llm.Message) []anthropicsdk.MessageParam {
 		}
 	}
 	flushPending()
-	return b.dropLeadingAssistant()
+	return b.messages
 }
 
 // messageBuilder 逐条追加消息，连续同角色合并；维护工具调用 ID 的重写表
@@ -241,15 +232,6 @@ func (b *messageBuilder) idFor(original string) string {
 	return id
 }
 
-// dropLeadingAssistant 去掉开头的 assistant 消息（历史截断后可能以它开头）
-func (b *messageBuilder) dropLeadingAssistant() []anthropicsdk.MessageParam {
-	out := b.messages
-	for len(out) > 0 && out[0].OfAssistant != nil {
-		out = out[1:]
-	}
-	return out
-}
-
 // replayableTurn 取出本 provider 产生的整轮回答（别的 provider 留下的类型对不上，按普通消息处理）
 func replayableTurn(turn any) (*anthropicsdk.AssistantMessageParam, bool) {
 	param, ok := turn.(anthropicsdk.MessageParam)
@@ -267,54 +249,6 @@ func toolUseIDsOf(blocks []anthropicsdk.ContentBlockParamUnion) []string {
 		}
 	}
 	return ids
-}
-
-// answeredToolCalls 每条 assistant 消息里「后面紧跟着结果」的调用：answered[下标][调用 ID]。
-// 结果必须紧跟在调用之后（中间只能是别的工具结果）。
-func answeredToolCalls(msgs []llm.Message) map[int]map[string]bool {
-	answered := map[int]map[string]bool{}
-	for index, msg := range msgs {
-		if msg.Role != "assistant" {
-			continue
-		}
-		set := map[string]bool{}
-		for next := index + 1; next < len(msgs) && msgs[next].Role == "tool"; next++ {
-			if r := msgs[next].ToolResult; r != nil {
-				set[r.CallID] = true
-			}
-		}
-		answered[index] = set
-	}
-	return answered
-}
-
-// pairedWithCall 判断 msgs[index]（工具结果）是否紧跟在发起它的那条 assistant 消息之后
-func pairedWithCall(msgs []llm.Message, index int) bool {
-	id := msgs[index].ToolResult.CallID
-	for previous := index - 1; previous >= 0; previous-- {
-		switch msgs[previous].Role {
-		case "tool":
-			continue
-		case "assistant":
-			if turn, ok := replayableTurn(msgs[previous].ProviderTurn); ok {
-				for _, use := range toolUseIDsOf(turn.Content) {
-					if use == id {
-						return true
-					}
-				}
-				return false
-			}
-			for _, call := range msgs[previous].ToolCalls {
-				if call.ID == id {
-					return true
-				}
-			}
-			return false
-		default:
-			return false
-		}
-	}
-	return false
 }
 
 func removeID(ids []string, id string) []string {

@@ -65,25 +65,3 @@ func (r *AnalyzeResult) EndError() error {
 
 // errModelErrorEnd 结束原因是出错、却没带错误（Analyze 出错时直接返回那个错误，正常走不到）
 var errModelErrorEnd = fmt.Errorf("调用模型出错")
-
-// inputBudget 已知上下文窗口时一次请求的输入能用多少 token：与对话同一个留给输出的比例（20%，至少 1000）
-func inputBudget(contextWindow int) int {
-	return contextWindow - NewContextManager(contextWindow).outputReserve
-}
-
-// estimateRequestTokens 一次请求的输入估多少 token：系统提示词、全部消息、工具定义（名字、说明、参数结构）
-func estimateRequestTokens(req *llm.Request) int {
-	n := estimateTokens(req.SystemPrompt)
-	for i := range req.Messages {
-		n += estimateMessageTokens(&req.Messages[i])
-	}
-	for _, td := range req.Tools {
-		n += estimateTokens(td.Name) + estimateTokens(td.Description) + estimateTokens(string(td.Parameters)) + 10
-	}
-	return n
-}
-
-// overInputBudget 已知窗口且这次请求估出来放不下；窗口未知（0）时不限
-func overInputBudget(contextWindow int, req *llm.Request) bool {
-	return contextWindow > 0 && estimateRequestTokens(req) > inputBudget(contextWindow)
-}

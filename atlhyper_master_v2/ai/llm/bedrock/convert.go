@@ -7,12 +7,15 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/common/logger"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime/document"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime/types"
 )
+
+var log = logger.Module("Bedrock")
 
 // emptyObjectSchema 无参数工具的 schema（Bedrock 要求 inputSchema 必填）
 var emptyObjectSchema = map[string]any{"type": "object", "properties": map[string]any{}}
@@ -30,11 +33,7 @@ func buildInput(model string, req *llm.Request) (*bedrockruntime.ConverseStreamI
 		in.System = []types.SystemContentBlock{&types.SystemContentBlockMemberText{Value: req.SystemPrompt}}
 	}
 
-	msgs, err := convertMessages(req.Messages)
-	if err != nil {
-		return nil, err
-	}
-	in.Messages = msgs
+	in.Messages = convertMessages(req.Messages)
 
 	if len(req.Tools) > 0 {
 		tools := make([]types.Tool, 0, len(req.Tools))
@@ -70,7 +69,7 @@ func parseSchema(raw json.RawMessage) (any, error) {
 // convertMessages 转换消息：相邻同角色合并（tool 结果按 user 计）
 // 第一条用户提问之前的一切（裁剪留下的 assistant / tool 结果）都丢弃：
 // 首条必须是 user，且孤立的 toolResult（找不到对应 toolUse）会被拒绝
-func convertMessages(src []llm.Message) ([]types.Message, error) {
+func convertMessages(src []llm.Message) []types.Message {
 	var out []types.Message
 	appendBlocks := func(role types.ConversationRole, blocks []types.ContentBlock) {
 		if len(blocks) == 0 || len(out) == 0 {
@@ -101,14 +100,10 @@ func convertMessages(src []llm.Message) ([]types.Message, error) {
 				blocks = append(blocks, &types.ContentBlockMemberText{Value: m.Content})
 			}
 			for _, tc := range m.ToolCalls {
-				input, err := parseToolInput(tc.Params)
-				if err != nil {
-					return nil, fmt.Errorf("tool call %s 的参数非法: %w", tc.ID, err)
-				}
 				blocks = append(blocks, &types.ContentBlockMemberToolUse{Value: types.ToolUseBlock{
 					ToolUseId: aws.String(tc.ID),
 					Name:      aws.String(tc.Name),
-					Input:     document.NewLazyDocument(input),
+					Input:     document.NewLazyDocument(toolInput(tc)),
 				}})
 			}
 			appendBlocks(types.ConversationRoleAssistant, blocks)
@@ -126,16 +121,17 @@ func convertMessages(src []llm.Message) ([]types.Message, error) {
 			appendBlocks(types.ConversationRoleUser, []types.ContentBlock{&types.ContentBlockMemberToolResult{Value: block}})
 		}
 	}
-	return out, nil
+	return out
 }
 
-func parseToolInput(params string) (any, error) {
-	if params == "" {
-		return map[string]any{}, nil
+// toolInput 工具调用参数（JSON 对象）；解析不了时用空对象：历史里可能有别家模型写坏的参数，⛔ 不因此让整段对话再也发不出去
+func toolInput(call llm.ToolCall) map[string]any {
+	var input map[string]any
+	if err := json.Unmarshal([]byte(call.Params), &input); err != nil || input == nil {
+		if call.Params != "" && call.Params != "{}" {
+			log.Warn("工具调用参数解析失败，按空参数发送", "tool", call.Name, "err", err)
+		}
+		return map[string]any{}
 	}
-	var v any
-	if err := json.Unmarshal([]byte(params), &v); err != nil {
-		return nil, err
-	}
-	return v, nil
+	return input
 }

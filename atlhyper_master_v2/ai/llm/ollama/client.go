@@ -165,7 +165,7 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 	// Ollama 响应可能包含较长的 tool call JSON
 	scanner.Buffer(make([]byte, 0, 64*1024), 512*1024)
 
-	var toolCallCounter int
+	calledTools := false
 	// 流里出现过解不开的行或错误：读到 done 那一行（拿到用量）再按出错收尾，不以完成收尾
 	var malformed error
 
@@ -207,12 +207,12 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 
 		// Tool Calls
 		for _, tc := range chunk.Message.ToolCalls {
-			toolCallCounter++
+			calledTools = true
 			paramsJSON, _ := json.Marshal(tc.Function.Arguments)
 			if !llm.SendChunk(ctx, ch, &llm.Chunk{
 				Type: llm.ChunkToolCall,
 				ToolCall: &llm.ToolCall{
-					ID:     fmt.Sprintf("ollama_call_%d", toolCallCounter),
+					ID:     llm.NewToolCallID(), // 接口的调用不带 ID
 					Name:   tc.Function.Name,
 					Params: string(paramsJSON),
 				},
@@ -231,7 +231,7 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 			llm.SendChunk(ctx, ch, &llm.Chunk{
 				Type:         llm.ChunkDone,
 				Usage:        usage,
-				FinishReason: finishReasonOf(chunk.DoneReason, toolCallCounter > 0),
+				FinishReason: finishReasonOf(chunk.DoneReason, calledTools),
 			})
 			return
 		}
