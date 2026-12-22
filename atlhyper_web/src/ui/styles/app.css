@@ -219,6 +219,7 @@ a.tr:hover{background:var(--raised)}
 .gl{stroke:var(--line);stroke-width:1} .gl.z{stroke:var(--line2)}
 .yl,.xl,.thl{font:400 11px var(--f-mono);fill:var(--fg3)}
 .pl{font:400 11.5px var(--f-ui);fill:var(--fg2)}
+.thl.over{fill:var(--fg2);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
 .th{stroke:var(--fg3);stroke-width:1;stroke-dasharray:3 4}
 .ln{fill:none;stroke:var(--series);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .ln.s2{stroke:var(--s2)} .ln.s3{stroke:var(--s3)} .ln.dim{stroke-width:1.5}
