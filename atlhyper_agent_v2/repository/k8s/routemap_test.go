@@ -11,7 +11,7 @@ import (
 // 路由映射：serviceKey → 对外域名
 // ──────────────────────────────────────────────────────────────
 //
-// SLO 的 displayName 需要真实域名（geass-api.bukahou.com），而任何 ingress
+// SLO 的 displayName 需要真实域名（shop-api.example.com），而任何 ingress
 // 实现的【指标】都不带域名维度（实测 Envoy 无 vhost 统计、Hubble 无 host label）。
 // 因此改从 K8s 路由资源反查。
 //
@@ -20,13 +20,13 @@ import (
 
 func TestBuildRouteMap_HTTPRoute(t *testing.T) {
 	routes := []RouteEntry{
-		{Hostnames: []string{"geass-api.bukahou.com"}, Backends: []string{"geass-v3/geass-gateway"}},
+		{Hostnames: []string{"shop-api.example.com"}, Backends: []string{"shop/gateway"}},
 		{Hostnames: []string{"argocd.example.com"}, Backends: []string{"argocd/argocd-server"}},
 	}
 	got := BuildRouteMap(routes)
 	want := map[string]string{
-		"geass-v3/geass-gateway": "geass-api.bukahou.com",
-		"argocd/argocd-server":   "argocd.example.com",
+		"shop/gateway":         "shop-api.example.com",
+		"argocd/argocd-server": "argocd.example.com",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("BuildRouteMap() = %v, want %v", got, want)

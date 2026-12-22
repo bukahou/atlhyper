@@ -1,0 +1,34 @@
+// own_ai_tools.go 「AI 应用」页要的 AtlHyper 自己那几样：报的身份、工具清单与调用记录。
+
+package atlhyper_master_v2
+
+import (
+	"AtlHyper/atlhyper_master_v2/genai"
+	"context"
+	"slices"
+
+	"AtlHyper/atlhyper_master_v2/aiops/enricher"
+	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/mcpserver"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/telemetry"
+)
+
+// ownAITools 「AI 应用」页按工具那一栏要的 AtlHyper 自己那几样：链路里报的身份、现在的工具清单（哪几个开放给 MCP、
+// 哪几个是交报告用的）、审计与时间线里的记录
+func ownAITools(cfg *config.AppConfig, names []string, mcpEnabled bool, stats database.AIToolStatsRepository) genai.OwnTools {
+	service, namespace, env := telemetry.SelfIdentity(context.Background(), cfg.Telemetry)
+	var exposed []string
+	if mcpEnabled {
+		exposed = mcpserver.ExposedToolNames()
+	}
+	own := genai.OwnTools{Self: model.ServiceIdentity{Name: service, Namespace: namespace, Environment: env}, Records: genai.NewOwnRecords(stats)}
+	for _, name := range names {
+		own.Tools = append(own.Tools, model.GenAIOwnTool{Name: name, MCP: slices.Contains(exposed, name)})
+	}
+	for _, name := range enricher.ReportToolNames() {
+		own.Tools = append(own.Tools, model.GenAIOwnTool{Name: name, Report: true})
+	}
+	return own
+}

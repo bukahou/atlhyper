@@ -2,7 +2,7 @@
 //
 // 为什么需要：
 //
-//	SLO 的 displayName 要显示真实域名（geass-api.bukahou.com），但任何 ingress
+//	SLO 的 displayName 要显示真实域名（shop-api.example.com），但任何 ingress
 //	实现的【指标】都不带域名维度 —— 实测 Cilium Envoy 未启用 vhost 统计、
 //	Hubble 的 httpV2 无 host label、Traefik 也只有 service 名。
 //

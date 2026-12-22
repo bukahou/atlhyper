@@ -12,20 +12,20 @@ func TestValidateServiceAccountName(t *testing.T) {
 		input string
 		valid bool
 	}{
-		{"常见写法", "haro", true},
-		{"带数字与连字符", "haro-prod-2", true},
+		{"常见写法", "chatbot", true},
+		{"带数字与连字符", "chatbot-prod-2", true},
 		{"恰好 3 个字符", "abc", true},
 		{"恰好 32 个字符", "a" + strings.Repeat("b", 31), true},
 		{"2 个字符", "ab", false},
 		{"33 个字符", "a" + strings.Repeat("b", 32), false},
 		{"空串", "", false},
-		{"数字开头", "1haro", false},
-		{"连字符开头", "-haro", false},
-		{"大写字母", "Haro", false},
-		{"下划线", "haro_prod", false},
-		{"点", "haro.prod", false},
-		{"空格", "haro prod", false},
-		{"前后空白不替用户去掉", " haro", false},
+		{"数字开头", "1chatbot", false},
+		{"连字符开头", "-chatbot", false},
+		{"大写字母", "Chatbot", false},
+		{"下划线", "chatbot_prod", false},
+		{"点", "chatbot.prod", false},
+		{"空格", "chatbot prod", false},
+		{"前后空白不替用户去掉", " chatbot", false},
 		{"中文", "语音助手", false},
 	}
 	for _, c := range cases {
@@ -48,13 +48,13 @@ func TestValidateServiceAccountProfile(t *testing.T) {
 		role        *int
 		valid       bool
 	}{
-		{"0 级", "Haro", intPtr(0), true},
-		{"2 级（上限）", "Haro", intPtr(2), true},
+		{"0 级", "Chatbot", intPtr(0), true},
+		{"2 级（上限）", "Chatbot", intPtr(2), true},
 		{"显示名可空", "", intPtr(1), true},
 		{"显示名 64 个字", strings.Repeat("语", 64), intPtr(0), true},
-		{"3 级一律拒绝", "Haro", intPtr(3), false},
-		{"负数", "Haro", intPtr(-1), false},
-		{"没给等级（⛔ 不当作 0）", "Haro", nil, false},
+		{"3 级一律拒绝", "Chatbot", intPtr(3), false},
+		{"负数", "Chatbot", intPtr(-1), false},
+		{"没给等级（⛔ 不当作 0）", "Chatbot", nil, false},
 		{"显示名 65 个字", strings.Repeat("语", 65), intPtr(0), false},
 		{"显示名含换行", "Ha\nro", intPtr(0), false},
 	}
@@ -104,21 +104,21 @@ func TestValidateAPITokenRequest(t *testing.T) {
 
 // 修改是整体替换：三个字段都必须给出，缺哪个都拒绝（⛔ 落成零值去执行）
 func TestValidateUpdateServiceAccountRequest(t *testing.T) {
-	full := UpdateServiceAccountRequest{DisplayName: strPtr("Haro"), Role: intPtr(1), Enabled: boolPtr(true)}
+	full := UpdateServiceAccountRequest{DisplayName: strPtr("Chatbot"), Role: intPtr(1), Enabled: boolPtr(true)}
 	if err := ValidateUpdateServiceAccountRequest(&full); err != nil {
 		t.Fatalf("完整的请求应合规：%v", err)
 	}
 	missing := map[string]UpdateServiceAccountRequest{
 		"displayName": {Role: intPtr(1), Enabled: boolPtr(true)},
-		"role":        {DisplayName: strPtr("Haro"), Enabled: boolPtr(true)},
-		"enabled":     {DisplayName: strPtr("Haro"), Role: intPtr(1)},
+		"role":        {DisplayName: strPtr("Chatbot"), Enabled: boolPtr(true)},
+		"enabled":     {DisplayName: strPtr("Chatbot"), Role: intPtr(1)},
 	}
 	for field, req := range missing {
 		if err := ValidateUpdateServiceAccountRequest(&req); !errors.Is(err, ErrInvalidServiceAccountInput) {
 			t.Errorf("缺 %s：err = %v", field, err)
 		}
 	}
-	tooHigh := UpdateServiceAccountRequest{DisplayName: strPtr("Haro"), Role: intPtr(3), Enabled: boolPtr(true)}
+	tooHigh := UpdateServiceAccountRequest{DisplayName: strPtr("Chatbot"), Role: intPtr(3), Enabled: boolPtr(true)}
 	if err := ValidateUpdateServiceAccountRequest(&tooHigh); !errors.Is(err, ErrInvalidServiceAccountInput) {
 		t.Errorf("3 级：err = %v", err)
 	}

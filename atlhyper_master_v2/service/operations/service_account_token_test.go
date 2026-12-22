@@ -93,7 +93,7 @@ func (f *fakeAPITokenWriter) Touch(_ context.Context, id int64, _ time.Time) err
 
 func newServiceAccountServiceForTest() (*ServiceAccountService, *fakeServiceAccountWriter, *fakeAPITokenWriter) {
 	accounts := &fakeServiceAccountWriter{accounts: map[int64]*database.User{
-		7: {ID: 7, Username: "haro", Kind: database.UserKindService, Status: database.UserStatusActive},
+		7: {ID: 7, Username: "chatbot", Kind: database.UserKindService, Status: database.UserStatusActive},
 	}}
 	tokens := &fakeAPITokenWriter{}
 	svc := NewServiceAccountService(accounts, tokens)
@@ -106,7 +106,7 @@ func role(v int) *int { return &v }
 func TestCreateServiceAccount(t *testing.T) {
 	svc, accounts, _ := newServiceAccountServiceForTest()
 	id, err := svc.CreateServiceAccount(context.Background(), &model.CreateServiceAccountRequest{
-		Name: "haro-prod", DisplayName: "  Haro 语音助手  ", Role: role(0),
+		Name: "chatbot-prod", DisplayName: "  Chatbot 语音助手  ", Role: role(0),
 	})
 	if err != nil || id != 41 {
 		t.Fatalf("id = %d, err = %v", id, err)
@@ -115,7 +115,7 @@ func TestCreateServiceAccount(t *testing.T) {
 		t.Fatal("应写入一个账号")
 	}
 	got := accounts.created[0]
-	if got.Username != "haro-prod" || got.DisplayName != "Haro 语音助手" || got.Role != 0 || got.Status != database.UserStatusActive {
+	if got.Username != "chatbot-prod" || got.DisplayName != "Chatbot 语音助手" || got.Role != 0 || got.Status != database.UserStatusActive {
 		t.Errorf("写入的账号不对（显示名应去掉首尾空白，新建即启用）：%+v", got)
 	}
 }
@@ -125,12 +125,12 @@ func TestCreateServiceAccount_Rejected(t *testing.T) {
 		name string
 		req  model.CreateServiceAccountRequest
 	}{
-		{"等级 3 一律拒绝", model.CreateServiceAccountRequest{Name: "haro", Role: role(3)}},
-		{"没给等级", model.CreateServiceAccountRequest{Name: "haro"}},
+		{"等级 3 一律拒绝", model.CreateServiceAccountRequest{Name: "chatbot", Role: role(3)}},
+		{"没给等级", model.CreateServiceAccountRequest{Name: "chatbot"}},
 		{"账号名太短", model.CreateServiceAccountRequest{Name: "ha", Role: role(0)}},
-		{"账号名有大写", model.CreateServiceAccountRequest{Name: "Haro", Role: role(0)}},
-		{"账号名数字开头", model.CreateServiceAccountRequest{Name: "9haro", Role: role(0)}},
-		{"显示名太长", model.CreateServiceAccountRequest{Name: "haro", DisplayName: strings.Repeat("语", 65), Role: role(0)}},
+		{"账号名有大写", model.CreateServiceAccountRequest{Name: "Chatbot", Role: role(0)}},
+		{"账号名数字开头", model.CreateServiceAccountRequest{Name: "9chatbot", Role: role(0)}},
+		{"显示名太长", model.CreateServiceAccountRequest{Name: "chatbot", DisplayName: strings.Repeat("语", 65), Role: role(0)}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -157,7 +157,7 @@ func TestCreateServiceAccount_NameTaken(t *testing.T) {
 
 func TestUpdateServiceAccount(t *testing.T) {
 	svc, accounts, _ := newServiceAccountServiceForTest()
-	displayName, enabled := " Haro ", false
+	displayName, enabled := " Chatbot ", false
 	err := svc.UpdateServiceAccount(context.Background(), 7, &model.UpdateServiceAccountRequest{
 		DisplayName: &displayName, Role: role(2), Enabled: &enabled,
 	})
@@ -165,7 +165,7 @@ func TestUpdateServiceAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := accounts.updated[0]
-	if got.ID != 7 || got.DisplayName != "Haro" || got.Role != 2 || got.Status != database.UserStatusDisabled {
+	if got.ID != 7 || got.DisplayName != "Chatbot" || got.Role != 2 || got.Status != database.UserStatusDisabled {
 		t.Errorf("写入的修改不对：%+v", got)
 	}
 

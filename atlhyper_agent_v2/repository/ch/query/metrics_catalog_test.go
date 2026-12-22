@@ -30,7 +30,7 @@ var metricsSourceFiles = []string{
 	"metrics.go", "metrics_host_id.go", "metrics_node.go", "metrics_series.go", "metrics_node_history.go",
 	"metrics_cpu.go", "metrics_gauges.go", "metrics_disk.go", "metrics_network.go",
 	"metrics_temperature.go", "metrics_hardware.go", "metrics_system.go",
-	"../summary.go", "capacity.go", "nic_carrier.go",
+	"metrics_history.go", "../summary.go", "capacity.go", "nic_carrier.go",
 }
 
 func scanSourceMetricNames(t *testing.T) map[string]struct{} {

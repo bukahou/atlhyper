@@ -12,7 +12,7 @@ import (
 
 // 用量只加问模型的段：外层 invoke_agent 也带用量，加进来会重复计数
 func TestBuildGenAICallsQuery_TokensOnlyFromInference(t *testing.T) {
-	q, args := buildGenAICallsQuery(repository.GenAIQueryOptions{Service: "haro", Since: time.Hour})
+	q, args := buildGenAICallsQuery(repository.GenAIQueryOptions{Service: "chatbot", Since: time.Hour})
 	for _, key := range []string{apm.GenAIAttrInputTokens, apm.GenAIAttrOutputTokens, apm.GenAIAttrCacheReadInputTokens,
 		apm.GenAIAttrCacheCreationInputTokens, apm.GenAIAttrReasoningOutputTokens} {
 		want := "sumIf(toInt64OrZero(" + spanAttr(key) + "), op IN ('chat', 'text_completion', 'generate_content'))"
@@ -25,7 +25,7 @@ func TestBuildGenAICallsQuery_TokensOnlyFromInference(t *testing.T) {
 	if !strings.Contains(inner, "ServiceName = ?") || !strings.Contains(inner, spanAttr(apm.GenAIAttrOperationName)+" != ''") {
 		t.Errorf("内层按服务与大模型段找链路：%s", inner)
 	}
-	if len(args) != 1 || args[0] != "haro" {
+	if len(args) != 1 || args[0] != "chatbot" {
 		t.Errorf("相对时间不带参数，只有服务名：%v", args)
 	}
 	if !strings.Contains(q, "HAVING rounds > 0") {
@@ -101,15 +101,15 @@ func TestGenAIDailyQuery_TimeZone(t *testing.T) {
 
 // 只要一种用途的调用（「平时」按同一用途取，不先取最近 N 次再筛）：条件在按链路聚合之后，参数排在最后
 func TestBuildGenAICallsQuery_UseFilter(t *testing.T) {
-	q, args := buildGenAICallsQuery(repository.GenAIQueryOptions{Service: "haro", Namespace: "voice", Agent: "haro.reply", Since: time.Hour})
+	q, args := buildGenAICallsQuery(repository.GenAIQueryOptions{Service: "chatbot", Namespace: "voice", Agent: "chatbot.reply", Since: time.Hour})
 	if !strings.Contains(q, "HAVING rounds > 0 AND namespace = ? AND agentName = ?") {
 		t.Errorf("按命名空间与智能体名筛：%s", q[strings.Index(q, "HAVING"):])
 	}
-	if !reflect.DeepEqual(args, []any{"haro", "voice", "haro.reply"}) {
+	if !reflect.DeepEqual(args, []any{"chatbot", "voice", "chatbot.reply"}) {
 		t.Errorf("参数顺序：%v", args)
 	}
-	q, args = buildGenAICallsQuery(repository.GenAIQueryOptions{Service: "haro", Entry: "POST /chat", Since: time.Hour})
-	if !strings.Contains(q, "HAVING rounds > 0 AND agentName = '' AND entrySpan = ?") || !reflect.DeepEqual(args, []any{"haro", "POST /chat"}) {
+	q, args = buildGenAICallsQuery(repository.GenAIQueryOptions{Service: "chatbot", Entry: "POST /chat", Since: time.Hour})
+	if !strings.Contains(q, "HAVING rounds > 0 AND agentName = '' AND entrySpan = ?") || !reflect.DeepEqual(args, []any{"chatbot", "POST /chat"}) {
 		t.Errorf("没有智能体名时按入口段：%s %v", q[strings.Index(q, "HAVING"):], args)
 	}
 }

@@ -10,7 +10,7 @@ import (
 // Master 生成、Agent 解析：同一份结构体往返不丢字段（键名只在结构体标签里）
 func TestQueryParams_RoundTrip(t *testing.T) {
 	in := QueryTracesParams{
-		SubAction: TraceHTTPStats, Service: "geass-gateway", Operation: "GET /x", MinDurationMs: 12.5,
+		SubAction: TraceHTTPStats, Service: "gateway", Operation: "GET /x", MinDurationMs: 12.5,
 		Limit: 100, Sort: TraceSortDurationDesc, StatusCode: "500", Method: "GET", Mode: "latency",
 		TimeWindow: TimeWindow{StartTime: "2026-01-02T03:04:05Z", EndTime: "2026-01-02T04:04:05Z"},
 	}

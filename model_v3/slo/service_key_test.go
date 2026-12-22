@@ -4,7 +4,7 @@ import "testing"
 
 func TestServiceKey(t *testing.T) {
 	cases := []struct{ ns, svc, key string }{
-		{"geass", "geass-web", "geass/geass-web"},
+		{"shop", "web", "shop/web"},
 		{"", "orphan", "orphan"},
 		{"ns", "", ""},
 	}

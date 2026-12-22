@@ -72,11 +72,11 @@ func fixture(t *testing.T, edit func(token *database.APIToken, account *database
 		t.Fatal(err)
 	}
 	token := &database.APIToken{
-		ID: 42, UserID: 7, Name: "haro-prod", TokenHash: issued.Hash, TokenPrefix: issued.Prefix,
+		ID: 42, UserID: 7, Name: "chatbot-prod", TokenHash: issued.Hash, TokenPrefix: issued.Prefix,
 		CreatedBy: "admin", CreatedAt: testNow.Add(-24 * time.Hour),
 	}
 	account := &database.User{
-		ID: 7, Username: "haro", Role: 0, Status: 1, Kind: database.UserKindService,
+		ID: 7, Username: "chatbot", Role: 0, Status: 1, Kind: database.UserKindService,
 	}
 	if edit != nil {
 		edit(token, account)
@@ -114,7 +114,7 @@ func TestAuthenticate_ValidToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("有效令牌应通过：%v", err)
 	}
-	want := Caller{UserID: 7, Username: "haro", Level: 2, TokenID: 42, TokenName: "haro-prod", ExpiresAt: expiresAt}
+	want := Caller{UserID: 7, Username: "chatbot", Level: 2, TokenID: 42, TokenName: "chatbot-prod", ExpiresAt: expiresAt}
 	if caller != want {
 		t.Errorf("Caller = %+v\nwant     %+v", caller, want)
 	}

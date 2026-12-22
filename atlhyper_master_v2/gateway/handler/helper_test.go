@@ -21,11 +21,11 @@ func TestClusterIDFromQuery(t *testing.T) {
 		query string
 		want  string
 	}{
-		{"规范名 cluster_id", "?cluster_id=requiem", "requiem"},
-		{"旧参数名 cluster 不再认", "?cluster=requiem", ""},
+		{"规范名 cluster_id", "?cluster_id=cluster-1", "cluster-1"},
+		{"旧参数名 cluster 不再认", "?cluster=cluster-1", ""},
 		{"两者都在时以规范名优先", "?cluster_id=aaa&cluster=bbb", "aaa"},
 		{"都没有返回空", "?foo=bar", ""},
-		{"空值等同缺失", "?cluster_id=&cluster=requiem", ""},
+		{"空值等同缺失", "?cluster_id=&cluster=cluster-1", ""},
 		{"无查询串", "", ""},
 	}
 	for _, tt := range tests {
