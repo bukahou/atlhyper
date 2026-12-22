@@ -647,6 +647,8 @@ export const uiZh = {
       roundsValue: "{rounds} 轮，每轮最多查 {tools} 处",
       timeout: "查一处最多等多久",
       timeoutValue: "{n} 秒",
+      parallel: "自动调查同时最多几起",
+      parallelValue: "{n} 起，多出来的排队。自己点的马上查，不占名额",
       chat: "谁能提问",
       chatValue: "{level}以上。访客不能提问",
       chatAll: "所有人，包括访客",

@@ -63,21 +63,36 @@ func (r AnalysisRequest) recordedTrigger() string {
 }
 
 // TriggerAnalysis 触发深度分析（异步）
-// 同一事件已在分析中、或主控正在停止则不启动，返回 false；状态经 AnalysisStatus 查询
+// 同一事件已在分析中、或主控正在停止则不启动，返回 false；状态经 AnalysisStatus 查询。
+// 自动的同时最多查几起（SetMaxAutoInvestigations），满了就排队；人点的不排队、不占名额
 func (e *Enricher) TriggerAnalysis(req AnalysisRequest) bool {
 	if !e.beginRun() {
 		log.Warn("主控正在停止，不再开始深度分析", "incident", req.IncidentID, "trigger", req.Trigger)
 		return false
 	}
-	if !e.jobs.start(req) {
+	release, free := e.autoSlots.tryAcquire(req)
+	queuedBehind := 0
+	if !free {
+		queuedBehind = cap(e.autoSlots)
+	}
+	entry := e.jobs.start(req, queuedBehind)
+	if entry == nil {
+		release()
 		e.life.runs.Done()
 		log.Info("深度分析已在进行，忽略重复触发", "incident", req.IncidentID)
 		return false
 	}
-	log.Info("触发深度分析", "incident", req.IncidentID, "trigger", req.Trigger, logger.KeyActor, req.RequestedBy, "withNote", req.Note != "")
+	log.Info("触发深度分析", "incident", req.IncidentID, "trigger", req.Trigger, logger.KeyActor, req.RequestedBy, "withNote", req.Note != "", "queued", !free)
 
 	go func() {
 		defer e.life.runs.Done()
+		if !free {
+			var started bool
+			if release, started = e.waitForSlot(entry); !started {
+				return
+			}
+		}
+		defer release()
 		ctx, cancel := context.WithTimeout(e.lifetime(), analysisTimeout)
 		defer cancel()
 

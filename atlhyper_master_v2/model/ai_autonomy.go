@@ -128,6 +128,8 @@ type AutonomyLimits struct {
 	// ReinvestigateAfterSeconds / AutoInvestigationsPerDay 同一起事件复发时自动调查的节流（见 AutoReinvestigateAfterSeconds）
 	ReinvestigateAfterSeconds int `json:"reinvestigateAfterSeconds"`
 	AutoInvestigationsPerDay  int `json:"autoInvestigationsPerDay"`
+	// MaxAutoInvestigations 自动深度调查同时最多几起，超出的排队（人点的不排队、不占名额）
+	MaxAutoInvestigations int `json:"maxAutoInvestigations"`
 }
 
 // 同一起事件复发时自动调查的节流：一次自动调查 = 后台分析与它带出的深度分析；人点的重新调查不受限。

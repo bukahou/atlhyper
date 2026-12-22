@@ -304,6 +304,7 @@ func NewMaster() (*Master, error) {
 	aiopsEnricher.SetAnalysisToolPolicy(analysisAudience, func(p string) bool {
 		return middleware.Allowed(analysisAudience, middleware.Permission(p))
 	})
+	aiopsEnricher.SetMaxAutoInvestigations(cfg.AI.MaxAutoInvestigations)
 	aiopsEnricher.EnableBackgroundTrigger(db.AIRoleBudget, opsLocation)
 	aiopsEnricher.SetTimeZone(opsLocation) // 调查与复盘正文里的时间按运维时区写（与页面、通知一致）
 	// 后台调查、复盘起草、后台摘要用哪种语言写（设置 · AI；对话跟提问人的界面语言）
@@ -313,7 +314,7 @@ func NewMaster() (*Master, error) {
 	// 建不建方案、哪些不等批准由档位（A2）决定；「限制」卡片的几项从各自的出处取
 	autonomy := actions.NewAutonomyService(db.AIAutonomy, db.AIRoleBudget, model.AutonomyLimits{
 		MaxRounds: ai.DefaultAnalyzeMaxRounds, MaxToolsPerRound: ai.MaxToolCallsPerRound, ToolTimeoutSeconds: int(cfg.AI.ToolTimeout / time.Second),
-		ChatMinLevel: middleware.MinLevelFor(middleware.PermAIChat),
+		ChatMinLevel: middleware.MinLevelFor(middleware.PermAIChat), MaxAutoInvestigations: cfg.AI.MaxAutoInvestigations,
 	})
 	aiopsEnricher.SetAutoModelGate(autonomy) // 0 档（只看）：自动摘要、自动调查都不调模型
 	agentEvidence := chainsource.NewAgentEvidenceReader(agentQueries)

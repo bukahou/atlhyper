@@ -332,6 +332,7 @@ Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一�
 | `MASTER_MCP_OAUTH_ISSUER`、`MASTER_MCP_OAUTH_JWKS_URL`、`MASTER_MCP_OAUTH_RESOURCE` | 否 | - | 接受 OAuth 授权服务器签发的 JWT 访问令牌（RFC 9068、`RS256`、scope `read`），让 MCP 客户端通过登录来连接。三项要么都设，要么都不设。resource 是客户端连接的确切地址（如 `https://mcp.example.com/mcp`）；受保护资源元数据（RFC 9728）在 `/.well-known/oauth-protected-resource` 下提供。令牌的签发方和主体必须对应一个通过 `MASTER_OIDC_ISSUER` 网页登录建立的账号；工具按该成员当前的等级开放 |
 | `MASTER_MCP_RATE_LIMIT_PER_MINUTE`、`MASTER_MCP_MAX_RESULT_CHARS` | 否 | 见配置 | MCP 入口的限制 |
 | `MASTER_AI_SEED_PROVIDER`、`MASTER_AI_SEED_NAME`、`MASTER_AI_SEED_MODEL`、`MASTER_AI_SEED_API_KEY`、`MASTER_AI_SEED_BASE_URL` | 否 | - | 首次启动且还没有提供方时创建一个（`gemini` / `openai` / `anthropic` / `ollama`）。用途仍要在 **设置 → AI** 里分配 |
+| `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | 否 | `3` | 自动深度调查同时最多几起，多出来的排队；人点的不排队、不占名额 |
 | `MASTER_AI_BEDROCK_REGION` | 否 | 见配置 | Bedrock 提供方使用的 AWS 区域 |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | 否 | - | AI 的 GitHub 工具可以读取的私有仓库（`owner/repo`，逗号分隔）；为空时只读公开仓库。不要放存有凭据的仓库 |
 | `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | 否 | - | 用于 GitHub 连接的 GitHub App；回调地址是 `<网页地址>/auth/github/callback` |

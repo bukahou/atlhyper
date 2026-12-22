@@ -181,10 +181,10 @@ export const investigation: Schemas["IncidentInvestigation"] = {
   ],
   model: "example-model", tokensIn: 182000, tokensOut: 6400, requestedBy: "", note: "", noteMaxLength: 500,
   history: [{ reportId: 301, startedAt: ago(35 * MINUTE), trigger: "state_escalated", requestedBy: "", note: "", rootCause: "Release 3.5.6 of checkout reads the order history without a limit.", confidence: 0.86, structured: true, outdated: "" }],
-  reportRejections: 0, rejectedParts: [], groupJoinedAfter: 0, adviceStatus: "current", adviceChangedAt: "", evidenceAt: ago(38 * MINUTE), outdated: "", lastFailure: null, rejections: [], rejectedAt: "", budgetSkip: null,
+  reportRejections: 0, rejectedParts: [], queuedBehind: 0, groupJoinedAfter: 0, adviceStatus: "current", adviceChangedAt: "", evidenceAt: ago(38 * MINUTE), outdated: "", lastFailure: null, rejections: [], rejectedAt: "", budgetSkip: null,
 };
 
-const notInvestigated: Schemas["IncidentInvestigation"] = {
+export const notInvestigated: Schemas["IncidentInvestigation"] = {
   ...investigation, conclusion: "", moments: [], status: "none", reportId: 0, startedAt: "", trigger: "", durationMs: 0, structured: false, proposals: [], steps: [], history: [], model: "", tokensIn: 0, tokensOut: 0, adviceStatus: "current",
   findings: { summary: "", rootCause: { statement: "", entityKey: "" }, confirmed: [], ruledOut: [], open: [], confidence: 0, codeFixes: [] },
 };

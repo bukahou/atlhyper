@@ -333,6 +333,7 @@ Master のデータベースは 1 つの SQLite ファイルなので、同時�
 | `MASTER_MCP_OAUTH_ISSUER`、`MASTER_MCP_OAUTH_JWKS_URL`、`MASTER_MCP_OAUTH_RESOURCE` | いいえ | - | OAuth 認可サーバーが発行する JWT アクセストークン（RFC 9068、`RS256`、scope `read`）を受け付け、MCP クライアントがログインして接続できるようにします。3 つとも設定するか、どれも設定しないかのどちらかです。resource はクライアントが接続する正確な URL（例 `https://mcp.example.com/mcp`）。保護リソースのメタデータ（RFC 9728）は `/.well-known/oauth-protected-resource` 以下で提供します。トークンの発行者と主体は、`MASTER_OIDC_ISSUER` での Web ログインで作られたアカウントと一致する必要があり、ツールはそのメンバーの現在のレベルに従います |
 | `MASTER_MCP_RATE_LIMIT_PER_MINUTE`、`MASTER_MCP_MAX_RESULT_CHARS` | いいえ | 設定を参照 | MCP エンドポイントの制限 |
 | `MASTER_AI_SEED_PROVIDER`、`MASTER_AI_SEED_NAME`、`MASTER_AI_SEED_MODEL`、`MASTER_AI_SEED_API_KEY`、`MASTER_AI_SEED_BASE_URL` | いいえ | - | 初回起動時、プロバイダーがまだなければ 1 つ作成します（`gemini` / `openai` / `anthropic` / `ollama`）。用途の割り当ては **設定 → AI** で行います |
+| `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | いいえ | `3` | 自動の詳細調査を同時に実行する上限。超えた分は順番待ちになります。人が始めた調査は待たず、件数にも含めません |
 | `MASTER_AI_BEDROCK_REGION` | いいえ | 設定を参照 | Bedrock プロバイダーが使う AWS リージョン |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | いいえ | - | AI の GitHub ツールが読めるプライベートリポジトリ（`owner/repo`、カンマ区切り）。空なら公開リポジトリのみ。認証情報を置いているリポジトリは入れないでください |
 | `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | いいえ | - | GitHub 接続に使う GitHub App。コールバックは `<Web のアドレス>/auth/github/callback` |

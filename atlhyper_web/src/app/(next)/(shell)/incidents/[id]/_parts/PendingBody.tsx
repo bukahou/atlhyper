@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 还没有结论的主卡：正在查（查到哪一步）、没查完（为什么、每次交了什么被退回）、没查过（额度用完、调查在同一组的代表那一起时照实写）；
+ * 还没有结论的主卡：排着队等着查（可以现在就查）、正在查（查到哪一步）、没查完（为什么、每次交了什么被退回）、没查过（额度用完、调查在同一组的代表那一起时照实写）；
  * 都写到现在知道的；开始前不久有发布的点名那一次，不想等先看它
  */
 import { useMutation } from "@tanstack/react-query";
@@ -35,15 +35,17 @@ export function PendingBody({ x, inv, chain, now }: { x: IncidentDetail; inv: In
   const s = t.ui.incidents.investigation;
   const tick = useNow(5_000);
   const delay = t.ui.incidents.chain.delay;
-  const running = inv.status === "running";
+  const queued = inv.status === "running" && inv.queuedBehind > 0;
+  const running = inv.status === "running" && !queued;
   const failed = inv.status === "failed";
   const elapsed = delayLabel(Math.max(0, (tick.getTime() - Date.parse(inv.startedAt)) / 1000), delay);
   return (
     <>
       <div className="if-cause">
-        <h2>{running ? fill(m.running, { d: elapsed }) : failed ? m.failed : m.none}</h2>
+        <h2>{queued ? fill(m.queued, { d: elapsed }) : running ? fill(m.running, { d: elapsed }) : failed ? m.failed : m.none}</h2>
         {failed && <p className="mut">{fill(s.failed, { reason: investigationFailureReason(inv, s, (code) => aiCodeMessage(code, t.aiops.ai)) })}</p>}
-        {!running && !failed && <WhyNone x={x} inv={inv} now={now} />}
+        {queued && <p className="mut">{fill(m.queuedWhy, { n: inv.queuedBehind })}</p>}
+        {!running && !queued && !failed && <WhyNone x={x} inv={inv} now={now} />}
         <Known x={x} chain={chain} />
         {running && inv.note && <p className="xs mut2">{fill(s.runningNote, { note: inv.note })}</p>}
         {(running || failed) && <InvestigationSteps steps={inv.steps} open />}

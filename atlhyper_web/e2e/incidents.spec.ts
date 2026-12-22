@@ -1,6 +1,7 @@
 /** 事件：计划内的单独看得见；详情页第一屏就有原因与怎么办，序号与标题在同一行 */
-import { ACTIVE_INCIDENT, activeIncident, investigation, plannedDetail, plannedIncident, resolvedIncidents, rolledBackPlan, rollbackPlan, unverifiedPlan } from "./data/incidents";
+import { ACTIVE_INCIDENT, activeIncident, investigation, notInvestigated, plannedDetail, plannedIncident, resolvedIncidents, rolledBackPlan, rollbackPlan, unverifiedPlan } from "./data/incidents";
 import { infraData } from "./data/infra";
+import { ago, MINUTE } from "./data/time";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
 import { paths } from "@/ui/paths";
@@ -63,6 +64,22 @@ test("改回后还没恢复的那一句用警示色，和旁边的说明分得�
   const s = t.ui.incidents.plans;
   const color = (text: string) => plan.getByText(text).first().evaluate((el) => getComputedStyle(el).color);
   expect(await color(s.afterRollback.not_recovered)).not.toBe(await color(s.facts.criteria.not_met));
+});
+
+test("自动调查排着队：写明在排队、同时最多几起，可以现在就查；轮到了才说正在查", async ({ page, app, backend, t }) => {
+  const m = t.ui.incidentPage.main;
+  const running = { ...notInvestigated, status: "running" as const, startedAt: ago(2 * MINUTE) };
+  const startNow = page.getByRole("button", { name: t.ui.incidents.investigation.start, exact: true });
+  backend.on("GET /api/v2/aiops/incidents/{id}/investigation", { ...running, queuedBehind: 3 });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  await expect(page.getByRole("heading", { name: m.queued.split("{d}")[0] })).toBeVisible();
+  await expect(page.getByText(m.queuedWhy.replace("{n}", "3"))).toBeVisible();
+  await expect(startNow).toBeVisible();
+
+  backend.on("GET /api/v2/aiops/incidents/{id}/investigation", running);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: m.running.split("{d}")[0] })).toBeVisible();
+  await expect(startNow).toHaveCount(0);
 });
 
 const waitingPlan = {

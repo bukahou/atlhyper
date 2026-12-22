@@ -141,7 +141,9 @@ type AdminConfig struct {
 type AIConfig struct {
 	// ToolTimeout 经 Agent 执行的工具等结果的上限（运行时与设置页「限制」卡都只认这里；须 > 0）
 	ToolTimeout time.Duration `env:"MASTER_AI_TOOL_TIMEOUT" envDefault:"30s"`
-	Seed        AISeed        // 种子配置：首次启动时自动创建 Provider
+	// MaxAutoInvestigations 自动深度调查同时最多几起，超出的排队（人点的不排队、不占名额；须 > 0）
+	MaxAutoInvestigations int    `env:"MASTER_AI_MAX_AUTO_INVESTIGATIONS" envDefault:"3"`
+	Seed                  AISeed // 种子配置：首次启动时自动创建 Provider
 
 	BedrockRegion string `env:"MASTER_AI_BEDROCK_REGION" envDefault:"ap-northeast-1"` // AWS Bedrock 区域（所有 bedrock provider 共用）
 

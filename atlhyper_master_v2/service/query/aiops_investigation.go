@@ -39,7 +39,7 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 		job, ok := q.aiopsAI.AnalysisStatus(incidentID)
 		if ok && job.State == enricher.JobRunning {
 			out.Status, out.StartedAt = model.InvestigationRunning, job.StartedAt.UTC().Format(time.RFC3339)
-			out.RequestedBy, out.Note = job.RequestedBy, job.Note
+			out.RequestedBy, out.Note, out.QueuedBehind = job.RequestedBy, job.Note, job.QueuedBehind
 			out.Steps = view.flatten(runningRounds(job), job.StartedAt)
 			return withHistory(out, analyses)
 		}
