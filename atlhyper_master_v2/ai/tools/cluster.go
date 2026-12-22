@@ -139,7 +139,7 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 				return describePod(out) // 要点里只有终止的原因与退出码
 			}
 			if errors.Is(err, toolkit.ErrNotFound) {
-				err = withActualKindHint(err, d.Snapshots, clusterID, p)
+				err = withActualKindHint(err, d.Snapshots, clusterID, p, hidden)
 			}
 			return out, err
 		},

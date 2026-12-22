@@ -50,7 +50,7 @@ type eventHistoryParams struct {
 	Limit        int    `json:"limit,omitempty" jsonschema:"最多返回条数，不填为 30"`
 }
 
-func eventHistoryTool(events EventLogReader) *toolkit.Tool {
+func eventHistoryTool(events EventLogReader, snapshots SnapshotReader) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[eventHistoryParams]{
 		Name:               "get_event_history",
 		ReadsWithoutHidden: true,
@@ -62,7 +62,8 @@ func eventHistoryTool(events EventLogReader) *toolkit.Tool {
 			return kindRef(kind, p.Namespace, p.InvolvedName)
 		},
 		Description: "查询 atlhyper 持久化的 K8s Warning 事件（不受 K8s 约 1 小时保留期限制），排查更早的问题（如已恢复的事件）用本工具。" +
-			"同资源同原因、同一类消息合并为一行（消息只差编号、名字后缀、时间这类会变的部分算同一类），count 为自首次以来的累计次数。",
+			"同资源同原因、同一类消息合并为一行（消息只差编号、名字后缀、时间这类会变的部分算同一类），count 为自首次以来的累计次数。" +
+			"按名字查一条也没有、又带 note 时，是集群里没有叫这个名字的对象（note 写明它是谁的名字、或最像的几个），不说明没有事件。",
 		Mentions:    []toolkit.Mention{{Tools: []string{"query_cluster"}, Text: "%s 的 get_events 只能看到最近约 1 小时。"}},
 		Permission:  toolkit.PermEventsRead,
 		Sensitivity: toolkit.S0Shape,
@@ -73,12 +74,17 @@ func eventHistoryTool(events EventLogReader) *toolkit.Tool {
 			s.Properties["limit"].Maximum = ptr(float64(maxEventHistoryLimit))
 		},
 		Handler: func(ctx context.Context, clusterID string, p eventHistoryParams) (string, error) {
-			return eventHistory(ctx, events, clusterID, p)
+			note := ""
+			if p.InvolvedName != "" {
+				note = nameHint(snapshotOf(snapshots, clusterID), orDefaultString(p.InvolvedKind, "Pod"), p.Namespace, p.InvolvedName, hiddenOf(ctx))
+			}
+			return eventHistory(ctx, events, clusterID, p, note)
 		},
 	})
 }
 
-func eventHistory(ctx context.Context, events EventLogReader, clusterID string, p eventHistoryParams) (string, error) {
+// eventHistory nameNote 集群里没有叫这个名字的对象时的说明：一条事件也没查到时随结果给（没认到对象不等于没有事件）
+func eventHistory(ctx context.Context, events EventLogReader, clusterID string, p eventHistoryParams, nameNote string) (string, error) {
 	kind, namespace, name := p.InvolvedKind, p.Namespace, p.InvolvedName
 	if err := command.CheckAINamespace(command.SourceAI, namespace); err != nil {
 		return "", fmt.Errorf("%w：%v", toolkit.ErrInvalidParams, err)
@@ -133,10 +139,14 @@ func eventHistory(ctx context.Context, events EventLogReader, clusterID string, 
 	if inv, ok := toolkit.InvocationFrom(ctx); ok && hidden > 0 {
 		inv.RecordNarrowed(command.Narrowing{Rows: hidden})
 	}
-	return marshal(map[string]any{
+	out := map[string]any{
 		"source":       "atlhyper 持久化的 K8s Warning 事件（同资源同原因、同一类消息合并为一行，count 为自首次以来的累计次数）",
 		"sinceMinutes": minutes,
 		"events":       items,
 		"count":        len(items),
-	})
+	}
+	if len(items) == 0 && nameNote != "" {
+		out["note"] = nameNote
+	}
+	return marshal(out)
 }

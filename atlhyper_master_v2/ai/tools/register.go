@@ -30,7 +30,7 @@ func coreTools(d Deps) []*toolkit.Tool {
 	tools = append(tools, errorsTool(d))
 	tools = append(tools, infraTools(d)...)
 	tools = append(tools, serviceTools(d)...)
-	return append(tools, eventHistoryTool(d.Events))
+	return append(tools, eventHistoryTool(d.Events, d.Snapshots))
 }
 
 // catalog 全部工具（含可选的）；只用于列出定义与权限，处理函数不会被调用
