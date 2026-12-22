@@ -316,13 +316,6 @@ export const insightZh = {
     "errors.calm": "都是老问题，次数和平时差不多。",
     "errors.top": "出现最多的是 {service}，占 {pct}%。",
     "errors.client": "其中 {kinds} 种、{occurrences} 次是调用方的问题（4xx、被退回重来），不算服务出错。",
-    "error.active": "这一回从 {startedAt} 开始，这 {span}出现了 {count} 次。",
-    "error.quiet": "这 {span}没有出现，最近一次是 {lastAt}。",
-    "error.with_incident": "和 {subject} 的事件同时。",
-    "error.with_incident_unnamed": "和一起事件同时。",
-    "error.kills": "同一段时间这个服务有 {n} 个容器被终止，第一次在 {firstAt}。",
-    "error.episodes": "它一共出现过 {n} 回。",
-    "error.known": "有人把它标成了已知。",
   } satisfies Record<InsightCode, string> as Record<InsightCode, string>,
   /** {span}：结论句说的那段时间（后端给秒数） */
   span: { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" },
