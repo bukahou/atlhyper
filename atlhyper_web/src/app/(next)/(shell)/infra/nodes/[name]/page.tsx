@@ -55,7 +55,7 @@ export default function NodePage() {
     <main className="content">
       <NodeHeader name={name} detail={detail.data} />
       <InsightLine query={insight} />
-      <NodeCharts clusterId={clusterId} name={name} system={detail.data?.system} baselines={detail.data?.baselines} />
+      <NodeCharts clusterId={clusterId} name={name} system={detail.data?.system} baselines={detail.data?.baselines} nic={detail.data?.node.nic} />
       <NodePodsCard clusterId={clusterId} name={name} counts={detail.data?.node} />
       <NodeSystemCard query={detail} />
     </main>
