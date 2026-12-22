@@ -282,6 +282,7 @@ func NewMaster() (*Master, error) {
 
 	// 6.3 Pod 的资源曲线（C2）：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
 	agentQueries := agentquery.NewAgentQueryRunner(cmdOps)
+	probeSvc.ShareQueries(agentQueries)
 	podMetrics := podmetrics.NewPodMetricsService(agentQueries, store)
 
 	// 7. 初始化 AI Service（Enricher 依赖 AIService）
@@ -343,6 +344,7 @@ func NewMaster() (*Master, error) {
 	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, capacity.Config{Params: model.DefaultCapacityParams()})
 	// 7.3.2 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
 	errorGroups := errorgroups.NewErrorGroupService(db.ErrorGroups, cmdOps, store, aiopsEngine, store)
+	errorGroups.ShareQueries(agentQueries)
 	conditions.SetErrors(errorGroups)      // 错误条件：每分钟刷新的次数留在内存里按时间段数，回放按 5 分钟一格取历史
 	conditions.SetErrorBriefs(errorGroups) // 错误条件盯的是哪一种（服务、类型、操作）：事件详情与调查的上下文写出来
 	errorGroups.SetWatchers(conditions)    // 错误分组反查盯着它的条件开的事件
@@ -712,6 +714,7 @@ func NewMaster() (*Master, error) {
 		Postmortems:        postmortems,
 		IncidentFlow:       incidentFlow,
 		PodMetrics:         podMetrics,
+		AgentQueries:       agentQueries,
 		ConformanceRecheck: conformance.NewRechecker(cmdOps, nil).WithMemory(conformanceMemory).WithCodeSources(codeSources),
 		AuditRetention:     cfg.Database.AuditRetention,
 

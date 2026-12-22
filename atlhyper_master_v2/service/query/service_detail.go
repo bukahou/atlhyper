@@ -34,6 +34,7 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 	asked := model.ServiceNameRef{Namespace: namespace, Name: name}
 	namespace, name, env = tracedServiceNamed(live, namespace, name, env)
 	entityKey := serviceEntityKey(live, namespace, name, env)
+	window := apmDataWindow(snap, win)
 	snap = withAPMWindow(snap, win)
 	var risk *aiops.EntityRisk
 	if q.aiopsEngine != nil {
@@ -48,6 +49,7 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 		out.ViaK8sService = &asked
 	}
 	if out != nil {
+		out.Window = window
 		out.SeenInTraces = out.SeenInTraces || serviceresolve.Of(live).KnownInTraces(namespace, name)
 		out.EntryHosts = entryHostsOf(snap, serviceresolve.Of(snap).BackendKeysOf(namespace, name))
 	}

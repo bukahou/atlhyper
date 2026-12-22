@@ -58,6 +58,14 @@ var telemetryQueries = map[string]bool{
 // 指令队列里排在操作后面、排着的条数有上限（见 mq/contract）
 func IsTelemetryQuery(action string) bool { return telemetryQueries[action] }
 
+// QueryName 动作与子动作连起来的说法，如 query_traces.topology（链路的段名用；取值固定，不带条件）
+func QueryName(action string, params map[string]any) string {
+	if sub, ok := params["sub_action"].(string); ok && sub != "" {
+		return action + "." + sub
+	}
+	return action
+}
+
 // RunsInParallel 能不能和别的指令同时在 Agent 上跑：只读的可以；会改集群的、名单外的一条一条做
 func RunsInParallel(action string) bool { return IsValidAction(action) && !IsWriteAction(action) }
 

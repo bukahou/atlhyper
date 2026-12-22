@@ -13,6 +13,7 @@ export const servicesJa: typeof servicesZh = {
   tableTitle: "すべてのサービス",
   sortHint: "影響の大きい順",
   seriesStep: "グラフは 1 点 {step}",
+  asOf: "{time} 時点のデータ",
   empty: "この期間にサーバー側のトレースデータはありません。",
   noMatch: "この名前空間にはサービスがありません。",
   untraced: {

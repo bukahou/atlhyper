@@ -60,6 +60,9 @@ const (
 const (
 	// AtlHyperAttrIncidentID 事件分析 / 复盘起草这次调用是为哪个事件（invoke_agent 段上）
 	AtlHyperAttrIncidentID = "atlhyper.incident.id"
+	// AtlHyperAttrCommandAction 经指令通道让 Agent 做的动作；AtlHyperAttrQueryShared 没有另发、等的是同时到达的同一条查询
+	AtlHyperAttrCommandAction = "atlhyper.command.action"
+	AtlHyperAttrQueryShared   = "atlhyper.query.shared"
 	// AtlHyperAttrToolResultChars 一次工具调用交给模型的结果有多少个字符（execute_tool 段上；失败的不记）
 	AtlHyperAttrToolResultChars = "atlhyper.tool.result_chars"
 	// AtlHyperEventFirstChunk 问模型的那一段收到第一块回答的时刻（段事件，事件时间减段开始 = 首个 token 时间）

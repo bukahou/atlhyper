@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/apmwindow"
@@ -63,7 +64,14 @@ func (h *ObserveHandler) TracesOverview(w http.ResponseWriter, r *http.Request) 
 			services, topo = snap.OTel.APMServices, snap.OTel.APMTopology
 		}
 	} else {
+		// 服务统计与拓扑一起查；拓扑取不到时四个数照给，只是没有「最慢的一段」，取不到要留痕
+		var topoErr error
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			topoErr = h.queries.RunInto(r.Context(), clusterID, command.ActionQueryTraces, command.QueryTracesParams{SubAction: command.TraceTopology, TimeWindow: *window}, ttl, &topo)
+		})
 		raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryTraces, command.QueryTracesParams{SubAction: command.TraceListServices, TimeWindow: *window}, ttl)
+		wg.Wait()
 		if err != nil {
 			writeQueryError(w, err)
 			return
@@ -72,14 +80,9 @@ func (h *ObserveHandler) TracesOverview(w http.ResponseWriter, r *http.Request) 
 			handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的服务统计解析不了")
 			return
 		}
-		// 拓扑取不到时四个数照给，只是没有「最慢的一段」；取不到要留痕
-		raw, err = h.queries.run(r.Context(), clusterID, command.ActionQueryTraces, command.QueryTracesParams{SubAction: command.TraceTopology, TimeWindow: *window}, ttl)
-		if err == nil {
-			err = json.Unmarshal(raw, &topo)
-		}
-		if err != nil {
+		if topoErr != nil {
 			topo = nil
-			log.Warn("链路汇总取不到拓扑，最慢的一段留空", "cluster", clusterID, "err", err)
+			log.Warn("链路汇总取不到拓扑，最慢的一段留空", "cluster", clusterID, "err", topoErr)
 		}
 	}
 	out := convert.TraceOverview(snap, services, topo, service, env)

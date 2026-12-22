@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"time"
 
+	"golang.org/x/sync/errgroup"
+
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -45,6 +47,12 @@ func ParseMinutes(s string) (int, bool) {
 	return ClampMinutes(int(d.Minutes())), true
 }
 
+// 已经过去的一段（终点早于现在 settledAfter 以上，数据都到齐了）结果不再变，留久一些
+const (
+	settledAfter = 2 * time.Minute
+	settledTTL   = 10 * time.Minute
+)
+
 // CacheTTL 按窗口长短定缓存期：窗口越长，数据越不会在几十秒内变化
 func CacheTTL(minutes int) time.Duration {
 	switch {
@@ -63,7 +71,11 @@ func CacheTTL(minutes int) time.Duration {
 // 默认（不给或 15m）返回 nil：快照覆盖的窗口，沿用快照。写法不对时 msg 非空
 func Window(timeRange, start, end string) (w *command.TimeWindow, ttl time.Duration, msg string) {
 	if start != "" && end != "" {
-		return &command.TimeWindow{StartTime: start, EndTime: end}, 30 * time.Second, ""
+		ttl := 30 * time.Second
+		if t, err := time.Parse(time.RFC3339Nano, end); err == nil && time.Since(t) > settledAfter {
+			ttl = settledTTL
+		}
+		return &command.TimeWindow{StartTime: start, EndTime: end}, ttl, ""
 	}
 	if timeRange == "" || timeRange == "15m" {
 		return nil, 0, ""
@@ -75,19 +87,30 @@ func Window(timeRange, start, end string) (w *command.TimeWindow, ttl time.Durat
 	return &command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}, CacheTTL(minutes), ""
 }
 
-// Fetch 按一个时间窗查服务统计与拓扑（detail 时另查接口统计）
-func Fetch(ctx context.Context, q Querier, clusterID string, w command.TimeWindow, ttl time.Duration, detail bool) (*model.APMWindow, error) {
+// Parts 服务统计之外还要哪几样（各是一条查询，页面用不上的不查；拓扑最重）
+type Parts struct {
+	Topology   bool // 服务之间的调用：依赖图、服务详情的上下游
+	Operations bool // 接口统计：服务详情
+}
+
+// Fetch 按一个时间窗查服务统计与 parts 里要的几样，一起发出（同时跑几条由指令通道的上限管）
+func Fetch(ctx context.Context, q Querier, clusterID string, w command.TimeWindow, ttl time.Duration, parts Parts) (*model.APMWindow, error) {
 	win := &model.APMWindow{}
-	if err := into(ctx, q, clusterID, command.QueryTracesParams{SubAction: command.TraceListServices, TimeWindow: w}, ttl, &win.Services); err != nil {
-		return nil, err
+	g, gctx := errgroup.WithContext(ctx)
+	fetch := func(subAction string, out any) {
+		g.Go(func() error {
+			return into(gctx, q, clusterID, command.QueryTracesParams{SubAction: subAction, TimeWindow: w}, ttl, out)
+		})
 	}
-	if err := into(ctx, q, clusterID, command.QueryTracesParams{SubAction: command.TraceTopology, TimeWindow: w}, ttl, &win.Topology); err != nil {
-		return nil, err
+	fetch(command.TraceListServices, &win.Services)
+	if parts.Topology {
+		fetch(command.TraceTopology, &win.Topology)
 	}
-	if detail {
-		if err := into(ctx, q, clusterID, command.QueryTracesParams{SubAction: command.TraceListOperations, TimeWindow: w}, ttl, &win.Operations); err != nil {
-			return nil, err
-		}
+	if parts.Operations {
+		fetch(command.TraceListOperations, &win.Operations)
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
 	}
 	return win, nil
 }

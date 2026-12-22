@@ -7,7 +7,14 @@
 package gateway
 
 import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+
 	"AtlHyper/atlhyper_master_v2/actions"
+	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/codechanges"
@@ -21,11 +28,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/profiles"
 	"AtlHyper/atlhyper_master_v2/telemetry"
-	"context"
-	"errors"
-	"fmt"
-	"net/http"
-	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
@@ -70,6 +72,7 @@ type Server struct {
 	incidentFlow       incidentflow.Owners
 	podMetrics         podmetrics.PodMetrics
 	conformanceRecheck handler.ConformanceRechecker
+	agentQueries       *agentquery.Runner
 	auditRetention     time.Duration
 	// conversationRetention AI 对话多久没再提问就删
 	conversationRetention time.Duration
@@ -107,6 +110,8 @@ type Config struct {
 	Postmortems     postmortem.Postmortems  // 可选，nil 表示复盘没有接上
 	IncidentFlow    incidentflow.Owners     // 可选，nil 表示事件处理流程没有接上
 	PodMetrics      podmetrics.PodMetrics   // 可选，nil 表示 Pod 的资源曲线没有接上
+	// AgentQueries 全 Master 共用的查询执行器（相同的查询只查一次）；nil = 可观测各页自己用一个
+	AgentQueries *agentquery.Runner
 	// ConformanceRecheck 可选，nil 表示接入体检的立刻重查没有接上
 	ConformanceRecheck handler.ConformanceRechecker
 	AuditRetention     time.Duration // 审计记录保留多久（审计页照着说；<= 0 表示不清理）
@@ -150,6 +155,7 @@ func NewServer(cfg Config) *Server {
 		incidentFlow:       cfg.IncidentFlow,
 		podMetrics:         cfg.PodMetrics,
 		conformanceRecheck: cfg.ConformanceRecheck,
+		agentQueries:       cfg.AgentQueries,
 		auditRetention:     cfg.AuditRetention,
 
 		conversationRetention: cfg.ConversationRetention,
@@ -182,6 +188,7 @@ func (s *Server) Start() error {
 	router.SetIncidentFlow(s.incidentFlow)
 	router.SetPodMetrics(s.podMetrics)
 	router.SetConformanceRecheck(s.conformanceRecheck)
+	router.SetAgentQueries(s.agentQueries)
 	router.SetAuditRetention(s.auditRetention)
 	router.SetConversationRetention(s.conversationRetention)
 	router.SetOwnAITools(s.ownAITools)

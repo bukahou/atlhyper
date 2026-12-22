@@ -147,7 +147,7 @@ func (r *channelRig) startSlowLogSearch(t *testing.T) (wait func()) {
 func openMap(t *testing.T, r *agentquery.Runner, since string) time.Duration {
 	t.Helper()
 	start := time.Now()
-	if _, err := apmwindow.Fetch(context.Background(), r, "c1", command.TimeWindow{Since: since}, 30*time.Second, false); err != nil {
+	if _, err := apmwindow.Fetch(context.Background(), r, "c1", command.TimeWindow{Since: since}, 30*time.Second, apmwindow.Parts{Topology: true}); err != nil {
 		t.Errorf("依赖图取数: %v", err)
 	}
 	return time.Since(start)

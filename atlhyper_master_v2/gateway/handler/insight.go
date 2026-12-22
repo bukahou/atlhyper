@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -35,7 +36,7 @@ type InsightHandler struct {
 // InsightWindowFetcher 日志、链路、服务三页那句结论：页面给了时间窗时，按窗口从 Agent 现查
 // （与页面上的柱图、服务统计同一套查询；窗口写法与页面相同，落到同一份缓存）
 type InsightWindowFetcher interface {
-	APMIn(ctx context.Context, clusterID string, w command.TimeWindow, detail bool) (*model.APMWindow, error)
+	APMIn(ctx context.Context, clusterID string, w command.TimeWindow, parts apmwindow.Parts) (*model.APMWindow, error)
 	LogsIn(ctx context.Context, clusterID string, w command.TimeWindow, f model.LogsFilter) (*model.LogsWindow, error)
 }
 
@@ -93,6 +94,11 @@ func (h *InsightHandler) windowed(scope string, rng insightRange) bool {
 	return h.now().Sub(rng.to) > time.Minute || rng.to.Sub(rng.from) > snap+time.Minute
 }
 
+// partsFor 这一页的结论除了服务统计还用到哪几样（与那一页本身要的相同，落到同一份结果）
+func partsFor(scope string) apmwindow.Parts {
+	return apmwindow.Parts{Topology: scope != insight.ScopeServices, Operations: scope == insight.ScopeService}
+}
+
 // ForScope 某个 scope 的处理函数
 func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -139,7 +145,7 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 			if scope == insight.ScopeLogs {
 				req.Logs, werr = h.window.LogsIn(r.Context(), clusterID, rng.agent, logsFilter)
 			} else {
-				req.APM, werr = h.window.APMIn(r.Context(), clusterID, rng.agent, scope == insight.ScopeService)
+				req.APM, werr = h.window.APMIn(r.Context(), clusterID, rng.agent, partsFor(scope))
 			}
 			if werr != nil {
 				var we *WindowError
