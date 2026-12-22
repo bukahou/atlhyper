@@ -43,4 +43,20 @@ test.describe("搜索框", () => {
     await search(page, t.ui.shell.searchOrAsk, "why is checkout slow");
     await expect(page).toHaveURL(paths.ask());
   });
+
+  test("输入的正好是页面的名字：回车打开那一页，不发起提问", async ({ page, backend, t }) => {
+    await search(page, t.ui.shell.searchOrAsk, t.ui.shell.nav.logs);
+    await expect(page).toHaveURL(paths.logs());
+    await search(page, t.ui.shell.searchOrAsk, t.ui.shell.settings);
+    await expect(page).toHaveURL(paths.settings());
+    expect(backend.callsTo("POST /api/v2/ai/conversations")).toEqual([]);
+  });
+
+  test("输入页面的名字后按一下上键：选中的是提问", async ({ page, t }) => {
+    await page.getByRole("button", { name: t.ui.shell.searchOrAsk }).click();
+    await page.getByRole("dialog").getByRole("textbox").fill(t.ui.shell.nav.logs);
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(paths.ask());
+  });
 });
