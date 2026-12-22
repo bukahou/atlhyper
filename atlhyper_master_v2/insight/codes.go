@@ -444,9 +444,25 @@ const (
 	CodeAIAppsTruncated       = "aiapps.truncated"        // {calls}
 )
 
+// 事件页第一屏：影响与到现在知道的（故障链的 brief）
+const (
+	CodeIncidentImpactRequests   = "incident.impact_requests"     // {count, pct}：出问题期间失败了几个请求、占多少
+	CodeIncidentImpactRequestsAt = "incident.impact_requests_at"  // {name, count, pct}：同上，是哪一个服务或入口
+	CodeIncidentImpactLatency    = "incident.impact_latency"      // {toMs, fromMs}：P95 最高多少、之前多少
+	CodeIncidentImpactProbe      = "incident.impact_probe"        // {host, count}：从外面打开失败了几次
+	CodeIncidentKnownErrorRate   = "incident.known_error_rate"    // {fromPct, toPct, at}：错误率从多少升到多少、几点开始
+	CodeIncidentKnownErrorRateAt = "incident.known_error_rate_at" // {toPct, at}：不知道之前多少
+	CodeIncidentKnownLatency     = "incident.known_latency"       // {fromMs, toMs, at}
+	CodeIncidentKnownLatencyAt   = "incident.known_latency_at"    // {toMs, at}
+	CodeIncidentKnownDeploy      = "incident.known_deploy"        // {name, to, at}：开始前不久发布过哪一版
+	CodeIncidentKnownDeployPlain = "incident.known_deploy_plain"  // {name, at}：同上，不是换镜像或镜像没有标签
+)
+
 // AllCodes 全部句子代码（核对规格用）
 func AllCodes() []string {
 	return []string{
+		CodeIncidentImpactRequests, CodeIncidentImpactRequestsAt, CodeIncidentImpactLatency, CodeIncidentImpactProbe,
+		CodeIncidentKnownErrorRate, CodeIncidentKnownErrorRateAt, CodeIncidentKnownLatency, CodeIncidentKnownLatencyAt, CodeIncidentKnownDeploy, CodeIncidentKnownDeployPlain,
 		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK,
 		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraPodRestartedAt, CodeInfraUsage,
 		CodeInfraHardware, CodeInfraHardwareMore, CodeInfraNodesNoData,

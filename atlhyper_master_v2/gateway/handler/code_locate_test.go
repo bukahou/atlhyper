@@ -65,6 +65,17 @@ func (f *fakeLocate) PathHistory(context.Context, codelocate.CodeTarget, string,
 	return &codelocate.CodeRead[model.CodePathHistory]{Value: v}, nil
 }
 
+func (f *fakeLocate) FixLines(_ context.Context, fixes []model.InvestigationCodeFix) codelocate.FixRead {
+	out := codelocate.FixRead{Items: []model.CodeFixView{}, PrivateReads: map[string][]string{}}
+	for _, x := range fixes {
+		out.Items = append(out.Items, model.CodeFixView{InvestigationCodeFix: x, Lines: []model.CodeFixLine{{Op: model.CodeFixDel, Line: 4, Text: "return items[n]"}, {Op: model.CodeFixAdd, Line: 4, Text: "return items[n-1]"}}})
+		if f.private {
+			out.PrivateReads[x.Repo] = append(out.PrivateReads[x.Repo], "abc:shop/items.go#L4-L4")
+		}
+	}
+	return out
+}
+
 func newLocateHandler(f *fakeLocate) *CodeLocateHandler {
 	h := NewCodeLocateHandler(f)
 	h.now = func() time.Time { return time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC) }

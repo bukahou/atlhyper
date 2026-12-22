@@ -84,6 +84,9 @@ func fixOf(reasons []string) string {
 	return model.CodeFixNone
 }
 
+// OriginMoments 写那几行的提交、上线、第一次出现（事件的调查结果用，与错误页的来龙去脉同一套判断）
+func OriginMoments(o model.CodeOrigin) []model.ErrorCodeMoment { return timelineOf(o, time.Time{}) }
+
 // timelineOf 来龙去脉的几个时刻，按先后排（先后顺序就是新旧判断的依据）；不知道的不列。episode 是这一回开始的时刻（零值 = 没有记下的回合）
 func timelineOf(o model.CodeOrigin, episode time.Time) []model.ErrorCodeMoment {
 	out := []model.ErrorCodeMoment{}

@@ -110,6 +110,7 @@ func fillExternal(ctx context.Context, lane *model.ChainLane, clusterID, host st
 		if old := lane.Values[*i]; old == nil || v > *old {
 			lane.Values[*i] = &v
 		}
+		lane.ProbeFailures += int(p.Failed)
 		if p.Failed > 0 && lane.OnsetIndex == nil {
 			lane.OnsetIndex, lane.Role = i, model.ChainRolePropagated
 		}

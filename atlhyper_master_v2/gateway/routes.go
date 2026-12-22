@@ -594,6 +594,8 @@ func (r *Router) registerRoutes() {
 	r.routeAuditedOnDemand(mGet, pCodeRead, "/api/v2/code/snippet", "read", database.AuditResourceCodeSnippet, codeLocateH.Snippet)
 	r.routeAuditedOnDemand(mGet, pCodeRead, "/api/v2/code/commits/{sha}", "read", database.AuditResourceCodeCommit, codeLocateH.Commit)
 	r.route(mGet, pCodeRead, "/api/v2/code/history", codeLocateH.History)
+	codeFixesH := handler.NewCodeFixesHandler(r.service, r.codeLocate)
+	r.routeAuditedOnDemand(mGet, middleware.Permission(model.InvestigationPermission), "/api/v2/aiops/incidents/{id}/code-fixes", "read", database.AuditResourceCodeSnippet, codeFixesH.List)
 	r.routeAudited(mPost, pIncidentManage, "/api/v2/errors/{fingerprint}/known", "update", "error_group", errorGroupsH.MarkKnown)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries", notifyH.ListDeliveries)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries/{id}/message", notifyH.GetDeliveryMessage)

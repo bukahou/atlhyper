@@ -17,6 +17,24 @@ const (
 	InvestigationNone    = "none"   // 还没查过（AI 没开、事件没到触发严重度、额度用完等，额度用完时带 budgetSkip）
 )
 
+// 原因查到哪一步（事件详情的 investigationState）：found / unclear 由结论的把握定（ConclusionOf）
+const (
+	InvestigationStateNone    = InvestigationNone
+	InvestigationStateRunning = InvestigationRunning
+	InvestigationStateFailed  = InvestigationFailed
+	InvestigationStateFound   = "found"   // 查清了
+	InvestigationStateUnclear = "unclear" // 查完了但没查清：把握低于 InvestigationWhyMinConfidence
+)
+
+// ConclusionOf 查完的一次算不算查清：把握到 InvestigationWhyMinConfidence（与证据栏「为什么」同一个门槛）；
+// 旧的文字报告没有把握这一项，按查清算
+func ConclusionOf(structured bool, confidence float64) string {
+	if structured && confidence < InvestigationWhyMinConfidence {
+		return InvestigationStateUnclear
+	}
+	return InvestigationStateFound
+}
+
 // InvestigationFindings 结构化结论
 type InvestigationFindings struct {
 	Summary    string               `json:"summary" jsonschema:"一两句话的事件总结"`
@@ -163,6 +181,10 @@ type IncidentInvestigation struct {
 	// AdviceStatus 这份结论里的建议（含方案）现在还适不适用（Advice* 常量）：current = 照常；recovered / closed / earlier_round =
 	// 建议是 startedAt 那时写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用。没有结论（还没查、正在查、没查完）时为空串
 	AdviceStatus string `json:"adviceStatus"`
+	// Conclusion status = done 时查清了没有（InvestigationState* 的 found / unclear）；其余为空串
+	Conclusion string `json:"conclusion"`
+	// Moments status = done 时来龙去脉的几个时刻：事件自己的（同详情的 moments），定位到代码时前面加上写那几行的提交与上线；其余为空数组
+	Moments []aiops.IncidentMoment `json:"moments"`
 	// AdviceChangedAt adviceStatus 不是 current 时：事件从什么时候起不在写建议时的阶段（进入恢复观察 / 关闭 / 这一轮开始）；其余为空串
 	AdviceChangedAt string `json:"adviceChangedAt"`
 }

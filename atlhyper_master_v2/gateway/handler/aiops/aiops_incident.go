@@ -167,6 +167,15 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	out := detailFor(r, detail)
+	// 条件盯的对象：调用别人出的错，被调的路径按 traces.read 裁（与错误页同一条规则）
+	target := h.svc.GetIncidentConditionTarget(r.Context(), &detail.Incident).ForReader(handler.CanReadTraceContent(r))
+	actions := aiops.OwnerActionsFor(out.State, out.Owner, out.IsExpected(), handler.CanManageIncidents(r))
+	handler.WriteJSON(w, http.StatusOK, incidentDetailResponse{IncidentDetail: out, ConditionTarget: target, OwnerActions: actions})
+}
+
+// detailFor 按看的人的权限裁过的详情副本：操作人、告警条件的名字与阈值、调查过程里转述的模型内容（详情与时间线共用）
+func detailFor(r *http.Request, detail *aiops.IncidentDetail) *aiops.IncidentDetail {
 	viewer, _ := middleware.GetUserID(r.Context())
 	out := ScaleIncidentDetail(detail).ForViewer(viewer)
 	if !handler.CanSeeOperators(r) {
@@ -178,10 +187,7 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	if !handler.CanReadInvestigation(r) {
 		out = out.WithoutInvestigationText()
 	}
-	// 条件盯的对象：调用别人出的错，被调的路径按 traces.read 裁（与错误页同一条规则）
-	target := h.svc.GetIncidentConditionTarget(r.Context(), &detail.Incident).ForReader(handler.CanReadTraceContent(r))
-	actions := aiops.OwnerActionsFor(out.State, out.Owner, out.IsExpected(), handler.CanManageIncidents(r))
-	handler.WriteJSON(w, http.StatusOK, incidentDetailResponse{IncidentDetail: out, ConditionTarget: target, OwnerActions: actions})
+	return out
 }
 
 // incidentDetailResponse 事件详情 + 条件盯的对象（不是条件开的为 null）+ 看的人在处理人那一栏能做的动作
