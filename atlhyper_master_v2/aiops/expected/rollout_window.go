@@ -68,7 +68,7 @@ func windowOf(snap *cluster.ClusterSnapshot, ref serviceresolve.WorkloadRef, rec
 				if !replacesSoleReplica(replicasOf(s.Spec.Replicas), s.Spec.UpdateStrategy) {
 					return nil, nil
 				}
-				rolling := s.RollingTo() != "" || s.Status.ObservedGeneration < s.Summary.Generation
+				rolling := s.RollingTo() != "" || !cluster.GenerationObserved(s.Summary.Generation, s.Status.ObservedGeneration)
 				return soleReplicaWindow(snap, ref, rolling, recorded)
 			}
 		}
@@ -78,7 +78,7 @@ func windowOf(snap *cluster.ClusterSnapshot, ref serviceresolve.WorkloadRef, rec
 				if !replacesSoleReplica(d.Status.DesiredNumberScheduled, d.Spec.UpdateStrategy) {
 					return nil, nil
 				}
-				rolling := d.Status.UpdatedNumberScheduled < d.Status.DesiredNumberScheduled || d.Status.ObservedGeneration < d.Summary.Generation
+				rolling := d.Status.UpdatedNumberScheduled < d.Status.DesiredNumberScheduled || !cluster.GenerationObserved(d.Summary.Generation, d.Status.ObservedGeneration)
 				return soleReplicaWindow(snap, ref, rolling, recorded)
 			}
 		}
@@ -96,7 +96,7 @@ func deploymentWindow(snap *cluster.ClusterSnapshot, d *cluster.Deployment, reco
 	if newest == nil {
 		return nil, nil // 旧版 Agent 不报版本号：认不出哪个是新的
 	}
-	if d.Status.ObservedGeneration < d.Summary.Generation {
+	if !cluster.GenerationObserved(d.Summary.Generation, d.Status.ObservedGeneration) {
 		return nil, aiops.ErrInterruptionNotReady // 控制器还没看到这次改动：旧的还没开始停
 	}
 	deadline := defaultProgressDeadline

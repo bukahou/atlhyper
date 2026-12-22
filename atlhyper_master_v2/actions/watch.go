@@ -5,17 +5,11 @@ import (
 	"errors"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
 
 	"github.com/google/uuid"
 )
-
-// noDataGrace 观察期满后读不到快照时最多再等多久（Master 刚重启时快照要等 Agent 推上来）
-const noDataGrace = 10 * time.Minute
 
 // tick 观察循环的一轮：先补写还没写进库的执行结果；该作废的待批准方案标已过期；观察中的逐轮判；改回去中的重试；
 // 没人接着跑的「执行中」（停机或重启前留下的）按现值接上
@@ -54,160 +48,66 @@ func (s *PlanService) tick() {
 	}
 }
 
-// judge 每轮判一次：只增不减的条件（重启、内存超限，从执行完成起数）随时可判没达标；其余期满才判。
-// 有服务指标条件时先等滚动完成（记一步），从那一刻起盯 WatchSeconds，期满时按「滚动完成到期满」经 Agent 现查一次服务指标；
-// 执行完成后 WatchSeconds 内一直没滚动完 → 按期满判（可用副本没达标）。
-// 这一轮没有能拿来判的数据（见 judgeable）或读不到服务指标时不判，期满后最多顺延 noDataGrace；服务指标请求太少记「数据不够」，不改回
+// judge 每轮判一次（怎么判见 observe）：达标记达标；没达标、能改回的改回去；没法判的记失败，不改回
 func (s *PlanService) judge(plan *model.ActionPlan) {
-	countFrom := watchStart(plan)
-	if countFrom.IsZero() {
+	start := watchStart(plan)
+	if start.IsZero() {
 		return
 	}
 	now := s.now()
-	watch := time.Duration(plan.WatchSeconds) * time.Second
-	rolloutDone := rolloutDoneAt(plan, countFrom)
-	snap, err := s.snaps.GetSnapshot(plan.ClusterID)
-	if err != nil {
-		snap = nil
-	}
-	// 读不到、太旧、或对象那一类这一轮没采到：在不在、滚没滚完、副本与模板都不能认
-	if !judgeable(snap, now, plan.Change.Target) {
-		s.awaitData(plan, dueFrom(plan, countFrom, rolloutDone), watch, now, nil)
+	o := s.observe(plan, window{status: model.PlanWatching, start: start}, now)
+	switch o.verdict {
+	case verdictWaiting:
 		return
-	}
-	// 同名删掉重建了：现在这个对象上的滚动、副本、指标都说明不了这次改动，也不改回去，停下等人看
-	if targetReplaced(plan, snap) {
-		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeTargetReplaced)
+	case verdictUnjudged:
+		s.failWatch(plan, now, o.code, o.unmet)
 		return
-	}
-	// 滚动完成不论从哪起盯都记一步：之后才建的 Pod 是被删掉重建的（重启、内存超限看不全）；从滚动完成起盯的从这一刻起算
-	if rolloutDone.IsZero() && freshSince(snap, countFrom) && rolledOut(snap, plan.Change) {
-		s.transition(plan.ID, model.PlanWatching, model.PlanWatching, actorSystem, "", model.PlanCodeRolloutDone)
-		if plan.WatchFrom == model.WatchFromRolloutDone {
-			return
-		}
-		rolloutDone = now
-	}
-	from := dueFrom(plan, countFrom, rolloutDone)
-	due := now.Sub(from) >= watch
-	var service map[readingKey]Reading
-	if due && !rolloutDone.IsZero() { // 滚动完成过才有判定窗口（可能与进入观察落在同一秒，不能比时刻）
-		service = s.readServiceCriteria(plan, from, now)
-	}
-	outcome, unmet, missing := evaluate(snap, plan.Change, plan.Criteria, countFrom, rolloutDone, due, service)
-	switch {
-	case missing:
-		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
-	case outcome == OutcomePending:
-		return
-	case outcome == OutcomeMet:
+	case verdictMet:
 		// 条件都满足也要看改动还在不在：GitOps 管的对象常被同步回 git 里的值，那样的「达标」不是这次改动的功劳
-		if match, known := currentMatches(snap, plan.Change); known && !match {
-			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
+		if match, known := currentMatches(o.snap, plan.Change); known && !match {
+			s.failWatch(plan, now, model.PlanCodeChangedElsewhere, nil)
 			return
 		}
 		// 重启没有现值可比：没有执行回执、也没看到能对上这次下发的迹象时，达标不记在它头上
-		if plan.Change.Kind == model.ChangeRestart && !s.restartConfirmed(plan, snap) {
-			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeRestartUnconfirmed)
+		if plan.Change.Kind == model.ChangeRestart && !s.restartConfirmed(plan, o.snap) {
+			s.failWatch(plan, now, model.PlanCodeRestartUnconfirmed, nil)
 			return
 		}
 		s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanSucceeded, Actor: actorSystem,
-			Code: model.PlanCodeCriteriaMet, ConfirmedBy: s.confirmedBy(plan, snap)})
-	case outcome == OutcomeNoData:
-		s.awaitData(plan, from, watch, now, unmet)
-	case outcome == OutcomePartial:
-		if now.Sub(from) >= watch+noDataGrace {
-			s.failWatch(plan, now, model.PlanCodePodsRebuilt, unmet)
-		}
-	case outcome == OutcomeTooFew:
-		s.failWatch(plan, now, model.PlanCodeTooFewRequests, unmet)
-	default: // 没达标
-		if plan.Reversible && plan.Before != nil {
-			// 改回去之前与重启后接手同一处托管核对：已被接管就不改回、留给人；判不了归不归 HPA 管按没数据等
-			switch t := takeoverOf(snap, plan.Change); {
-			case t.managed():
-				s.failWatch(plan, now, model.PlanCodeRollbackManaged, unmet)
-				return
-			case t == takeoverUnknown:
-				s.awaitData(plan, from, watch, now, unmet)
-				return
-			}
-			// 「改回去中」写成了才下发：写不进的这一轮不发（下一轮还在观察中，重判后再写）；
-			// 影响 0 行 = 已被别处改成别的状态，以库里的为准，不发
-			// 改回的指令号先记进「改回去中」这一步再下发：主控重启后能按它查到这一次发没发、结果如何
-			cmdID := uuid.NewString()
-			if ok, _ := s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanRollingBack, Actor: actorSystem,
-				CommandID: cmdID, Code: model.PlanCodeCriteriaNotMet, ConfirmedBy: s.confirmedBy(plan, snap), UnmetJSON: model.UnmetJSON(unmet)}); !ok {
-				return
-			}
-			plan.Status = model.PlanRollingBack
-			s.rollback(plan, cmdID)
-			return
-		}
-		s.failWatch(plan, now, model.PlanCodeCriteriaNotMet, unmet)
+			Code: model.PlanCodeCriteriaMet, ConfirmedBy: s.confirmedBy(plan, o.snap)})
+		return
 	}
+	// 没达标
+	if !plan.Reversible || plan.Before == nil {
+		s.failWatch(plan, now, model.PlanCodeCriteriaNotMet, o.unmet)
+		return
+	}
+	// 改回去之前与重启后接手同一处托管核对：已被接管就不改回、留给人；判不了归不归 HPA 管按没数据等
+	switch t := takeoverOf(o.snap, plan.Change); {
+	case t.managed():
+		s.failWatch(plan, now, model.PlanCodeRollbackManaged, o.unmet)
+		return
+	case t == takeoverUnknown:
+		if o.graceOver {
+			s.failWatch(plan, now, model.PlanCodeNoData, o.unmet)
+		}
+		return
+	}
+	// 「改回去中」写成了才下发：写不进的这一轮不发（下一轮还在观察中，重判后再写）；
+	// 影响 0 行 = 已被别处改成别的状态，以库里的为准，不发
+	// 改回的指令号先记进「改回去中」这一步再下发：主控重启后能按它查到这一次发没发、结果如何
+	cmdID := uuid.NewString()
+	if ok, _ := s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanRollingBack, Actor: actorSystem,
+		CommandID: cmdID, Code: model.PlanCodeCriteriaNotMet, ConfirmedBy: s.confirmedBy(plan, o.snap), UnmetJSON: model.UnmetJSON(o.unmet)}); !ok {
+		return
+	}
+	plan.Status = model.PlanRollingBack
+	s.rollback(plan, cmdID)
 }
 
 // failWatch 观察下了结论、没算达标、也不改回：记失败与原因，带上哪几条没达标或没法判
 func (s *PlanService) failWatch(plan *model.ActionPlan, now time.Time, code string, unmet []model.PlanCriterionResult) {
 	s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanFailed, Actor: actorSystem, Code: code, UnmetJSON: model.UnmetJSON(unmet)})
-}
-
-// awaitData 这一轮没有能拿来判的数据：期满后最多顺延 noDataGrace，过了记 no_data（不改回，留给人看）；unmet 是读不到的那几条（整份数据都不能用时为空）
-func (s *PlanService) awaitData(plan *model.ActionPlan, dueFrom time.Time, watch time.Duration, now time.Time, unmet []model.PlanCriterionResult) {
-	if now.Sub(dueFrom) >= watch+noDataGrace {
-		s.failWatch(plan, now, model.PlanCodeNoData, unmet)
-	}
-}
-
-// dueFrom 观察期从哪起算：从滚动完成起盯的、已滚动完成时从那一刻，否则从进入观察
-func dueFrom(plan *model.ActionPlan, countFrom, rolloutDone time.Time) time.Time {
-	if plan.WatchFrom == model.WatchFromRolloutDone && !rolloutDone.IsZero() {
-		return rolloutDone
-	}
-	return countFrom
-}
-
-// readServiceCriteria 期满时按判定窗口现查服务指标（每个服务一次）；查失败的为读不到（下一轮再查，期满后最多顺延 noDataGrace）
-func (s *PlanService) readServiceCriteria(plan *model.ActionPlan, from, to time.Time) map[readingKey]Reading {
-	out := map[readingKey]Reading{}
-	if s.src.Services == nil {
-		return out
-	}
-	ctx, cancel := context.WithTimeout(s.ctx, watchTick)
-	defer cancel()
-	stats := map[string]*apm.APMService{}
-	for _, cr := range plan.Criteria {
-		if !model.IsServiceCriterion(cr.Metric) {
-			continue
-		}
-		ns, env := serviceOfCriterion(plan, cr)
-		statsKey := cr.EntityKey + "|" + cr.Service
-		st, seen := stats[statsKey]
-		if !seen {
-			var err error
-			st, err = s.src.Services.ServiceStats(ctx, plan.ClusterID, ns, cr.Service, env, from, to)
-			if err != nil {
-				log.Warn("现查服务指标失败，下一轮再查", "plan", plan.ID, "service", cr.Service, "err", err)
-				continue
-			}
-			stats[statsKey] = st
-		}
-		r := Reading{Known: true}
-		if st != nil {
-			r.Samples = st.SpanCount
-			switch cr.Metric {
-			case model.CriterionServiceP99:
-				r.Value = st.P99Ms
-			case model.CriterionServiceErrorRate:
-				if st.SpanCount > 0 {
-					r.Value = float64(st.ErrorCount) / float64(st.SpanCount)
-				}
-			}
-		}
-		out[readingKeyOf(cr)] = r
-	}
-	return out
 }
 
 // rollback 用批准时记下的原值改回去。先核对对象现值：已不是方案设的值（别处改过）就不覆盖，记失败等人看；
@@ -324,49 +224,4 @@ func (s *PlanService) adopt(ctx context.Context, id string) {
 	default:
 		handedOff = s.adoptNotYetApplied(plan, snap)
 	}
-}
-
-// watchStart 进入观察的时刻（最后一次进入 watching 的那一步；滚动完成那一步不算）：重启与内存超限从这一刻起数
-func watchStart(plan *model.ActionPlan) time.Time {
-	var at time.Time
-	for _, st := range plan.Steps {
-		if st.Status == model.PlanWatching && st.Code != model.PlanCodeRolloutDone {
-			if t, err := time.Parse(time.RFC3339, st.At); err == nil {
-				at = t
-			}
-		}
-	}
-	return at
-}
-
-// freshSince 快照是不是在 at 之后取的：进入观察前取的快照还是改动之前的样子，不能据此认滚动完成（没有取的时刻时照常认）
-func freshSince(snap *cluster.ClusterSnapshot, at time.Time) bool {
-	return snap.FetchedAt.IsZero() || !snap.FetchedAt.Before(at)
-}
-
-// rolloutDoneAt 进入观察之后滚动完成的时刻（说明为 rollout_done 的那一步）；还没滚动完为零值
-func rolloutDoneAt(plan *model.ActionPlan, since time.Time) time.Time {
-	var at time.Time
-	for _, st := range plan.Steps {
-		if st.Status == model.PlanWatching && st.Code == model.PlanCodeRolloutDone {
-			if t, err := time.Parse(time.RFC3339, st.At); err == nil && !t.Before(since) {
-				at = t
-			}
-		}
-	}
-	return at
-}
-
-// serviceOfCriterion 服务指标对的哪个服务：条件记着服务实体键时按它（服务的命名空间与环境）；
-// 键里没有环境（没报环境、或环境进键之前建的方案）时环境不定（ServiceStats 只在一个环境有数据时取它）；
-// 键认不出时按方案目标的命名空间（与以前一样）
-func serviceOfCriterion(plan *model.ActionPlan, cr model.PlanCriterion) (namespace string, env *string) {
-	if id, ok := aiops.ParseServiceKey(cr.EntityKey); ok && id.Name == cr.Service {
-		if id.Env != "" {
-			e := id.Env
-			return id.Namespace, &e
-		}
-		return id.Namespace, nil
-	}
-	return plan.Change.Target.Namespace, nil
 }

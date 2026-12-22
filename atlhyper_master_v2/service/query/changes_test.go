@@ -289,6 +289,8 @@ func TestListChanges_PlanExecutedSkipsRolloutDone(t *testing.T) {
 			{Status: "executing", At: tq.Add(4 * time.Minute), Actor: "alice", CommandID: "plan-cmd"},
 			{Status: "watching", At: tq.Add(5 * time.Minute), Actor: "atlhyper", CommandID: "plan-cmd"},
 			{Status: "watching", At: tq.Add(7 * time.Minute), Actor: "atlhyper", Code: model.PlanCodeRolloutDone},
+			{Status: "watching", At: tq.Add(6 * time.Minute), Actor: "atlhyper", Code: model.PlanCodeControllerCaughtUp},
+			{Status: "watching", At: tq.Add(6 * time.Minute), Actor: "atlhyper", Code: model.PlanCodeAwaitingController},
 		}},
 	}
 	q := NewChangeQuery(events, commands, users)

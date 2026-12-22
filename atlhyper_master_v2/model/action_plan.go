@@ -52,6 +52,13 @@ const (
 	PlanCodeSuperseded = "superseded"
 	// PlanCodeRolloutDone 滚动完成（状态仍是观察中）；有服务指标条件时从这一刻起盯
 	PlanCodeRolloutDone = "rollout_done"
+	// PlanCodeAwaitingController K8s 的控制器还没处理到这次改动（对象的 generation 比 observedGeneration 新，状态仍是观察中）：
+	// 副本与就绪数还是改动之前的，先不判
+	PlanCodeAwaitingController = "awaiting_controller"
+	// PlanCodeControllerCaughtUp 控制器处理到了（状态仍是观察中）：从这一刻起重新盯满观察期
+	PlanCodeControllerCaughtUp = "controller_caught_up"
+	// PlanCodeControllerBehind 到观察期结束（含顺延）控制器仍没处理到这次改动：说不上有没有效，不改回
+	PlanCodeControllerBehind = "controller_behind"
 	// PlanCodeTooFewRequests 判定窗口里请求太少，没法判延迟 / 错误率：不改回
 	PlanCodeTooFewRequests = "too_few_requests"
 	// PlanCodePodsRebuilt 滚动完成之后对象的 Pod 又被删掉重建过：读容器结束记录的条件（重启、内存超限）看不全，期满顺延后仍看不全，不改回
@@ -79,6 +86,15 @@ const (
 	// PlanCodeNoProfileTarget 抓剖析：这个服务已经没有能抓的 Pod
 	PlanCodeNoProfileTarget = "no_profile_target"
 )
+
+// PlanWatchMarker 观察里的标记步：状态不变，只记下从哪一刻起盯或在等什么，不是一次新的执行
+func PlanWatchMarker(code string) bool {
+	switch code {
+	case PlanCodeRolloutDone, PlanCodeAwaitingController, PlanCodeControllerCaughtUp:
+		return true
+	}
+	return false
+}
 
 // PlanActorSystem AtlHyper 自己做的那几步（下发、观察、改回去，以及 3 档按白名单自己执行的批准）在步骤里记的操作人
 const PlanActorSystem = "atlhyper"

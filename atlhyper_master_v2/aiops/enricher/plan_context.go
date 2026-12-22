@@ -36,6 +36,9 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeNotApprovedInTime:  "到期没人批准，作废",
 	model.PlanCodeSuperseded:         "有了新的调查结论，这份作废",
 	model.PlanCodeRolloutDone:        "滚动完成（从滚动完成起盯的从这时起算）",
+	model.PlanCodeAwaitingController: "K8s 还没处理到这次改动，副本数还是改动之前的，先等",
+	model.PlanCodeControllerCaughtUp: "K8s 处理到了这次改动，从这时起重新盯",
+	model.PlanCodeControllerBehind:   "到观察期结束 K8s 仍没处理到这次改动，说不上有没有效，没有改回",
 	model.PlanCodeTooFewRequests:     "判定窗口里请求太少，没法判断，没有改回",
 	model.PlanCodeRestartUnconfirmed: "服务指标达标，但重启有没有执行没法确认（没有执行回执，也没看到下发之后新起的 Pod），达标不算这次重启的效果",
 	model.PlanCodePodsRebuilt:        "滚动完成之后 Pod 又被删掉重建过，重启 / 内存超限看不全，没法判断，没有改回",
@@ -165,6 +168,8 @@ func planStepText(c model.PlanChange, st model.PlanStep) string {
 			return "执行完成，开始观察"
 		case model.PlanCodeRolloutDone:
 			return ""
+		case model.PlanCodeAwaitingController, model.PlanCodeControllerCaughtUp:
+			return planCodeText(st.Code)
 		}
 		return "执行完成，开始观察（" + planCodeText(st.Code) + "）"
 	case model.PlanRollingBack:

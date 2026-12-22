@@ -27,8 +27,8 @@ func (s *PlanService) recordTimeline(ctx context.Context, row *database.ActionPl
 	if !ok || s.timeline == nil || row.IncidentID == "" {
 		return
 	}
-	if status == model.PlanWatching && code == model.PlanCodeRolloutDone {
-		return // 滚动完成那一步只决定从哪起盯，不是一次新的执行
+	if model.PlanWatchMarker(code) {
+		return // 标记步（滚动完成、等控制器）只决定从哪起盯，不是一次新的执行
 	}
 	if status == model.PlanExecuting && code == model.PlanCodeResumed {
 		return // 重启后接着做（抓剖析重抓）：不是又一次批准

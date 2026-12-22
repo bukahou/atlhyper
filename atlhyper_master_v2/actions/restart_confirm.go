@@ -53,7 +53,7 @@ func (s *PlanService) confirmedBy(plan *model.ActionPlan, snap *cluster.ClusterS
 	return model.PlanConfirmedByCurrentValue
 }
 
-// watchEntryCode / watchEntryCommand 最后一次进入观察那一步（滚动完成那一步不算）的说明代码与指令号
+// watchEntryCode / watchEntryCommand 最后一次进入观察那一步（标记步不算）的说明代码与指令号
 func watchEntryCode(plan *model.ActionPlan) string {
 	if st := watchEntryStep(plan); st != nil {
 		return st.Code
@@ -70,7 +70,7 @@ func watchEntryCommand(plan *model.ActionPlan) string {
 
 func watchEntryStep(plan *model.ActionPlan) *model.PlanStep {
 	for i := len(plan.Steps) - 1; i >= 0; i-- {
-		if st := &plan.Steps[i]; st.Status == model.PlanWatching && st.Code != model.PlanCodeRolloutDone {
+		if st := &plan.Steps[i]; st.Status == model.PlanWatching && !model.PlanWatchMarker(st.Code) {
 			return st
 		}
 	}
