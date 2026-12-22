@@ -272,6 +272,10 @@ func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery, s
 				item.Actor = st.ApprovedBy
 			}
 		case model.PlanRolledBack:
+			if st.Code != "" {
+				total--
+				continue // 改回之后接着看的那几步状态也是已改回：改回只按改回去完成那一步记
+			}
 			item.ID, item.Kind = "plan:"+st.PlanID+":rolled_back", changes.KindPlanRolledBack
 		default:
 			continue

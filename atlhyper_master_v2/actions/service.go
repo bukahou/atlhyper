@@ -646,15 +646,15 @@ func (s *PlanService) retryPendingResults(ctx context.Context) {
 	}
 }
 
-func (s *PlanService) writeStepNow(id, from string, step database.ActionPlanStep) (bool, error) {
+func (s *PlanService) writeStepNow(id, from string, step database.ActionPlanStep, also ...func(*database.ActionPlan)) (bool, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ctx), 10*time.Second)
 	defer cancel()
-	return s.writeStep(ctx, id, from, step)
+	return s.writeStep(ctx, id, from, step, also...)
 }
 
-// writeStep 方案仍在 from 时改成 step.Status 并追加这一步，写成了记时间线、有结果的通知；
+// writeStep 方案仍在 from 时改成 step.Status 并追加这一步（also 另改这一行的别的字段），写成了记时间线、有结果的通知；
 // 返回 (true, nil) 写成了，(false, nil) 方案不在了或已不在 from（影响 0 行），(false, err) 读写出错
-func (s *PlanService) writeStep(ctx context.Context, id, from string, step database.ActionPlanStep) (bool, error) {
+func (s *PlanService) writeStep(ctx context.Context, id, from string, step database.ActionPlanStep, also ...func(*database.ActionPlan)) (bool, error) {
 	row, err := s.repo.Get(ctx, id)
 	if err != nil {
 		log.Error("读方案失败", "plan", id, "err", err)
@@ -664,6 +664,12 @@ func (s *PlanService) writeStep(ctx context.Context, id, from string, step datab
 		return false, nil
 	}
 	row.Status, row.UpdatedAt = step.Status, step.At
+	if from == model.PlanRollingBack && step.Status == model.PlanRolledBack {
+		row.AfterRollback = model.PlanAfterRollbackWatching // 不论从哪条路记成已改回，都接着看服务好没好
+	}
+	for _, change := range also {
+		change(row)
+	}
 	ok, err := s.repo.Transition(ctx, row, from, step)
 	if err != nil {
 		log.Error("改方案状态失败", "plan", id, "to", step.Status, "err", err)
@@ -673,7 +679,7 @@ func (s *PlanService) writeStep(ctx context.Context, id, from string, step datab
 		return false, nil
 	}
 	s.recordTimeline(ctx, row, step.At, step.Status, "", step.Code)
-	if kind, notify := outcomeActivity[step.Status]; notify {
+	if kind, notify := activityKindOf(row, step.Status, step.Code); notify {
 		change := changeKindOf(row)
 		s.publish(kind, row.IncidentID, step.Actor, aiops.PlanActivity{ID: row.ID, Title: planNoticeTitle(row, change), Target: row.TargetKey, Code: step.Code, Change: change})
 	}

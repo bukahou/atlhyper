@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ActionPlan } from "@/api/plans";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
-import { PLAN_IRREVERSIBLE_REASONS, PLAN_STEP_CODES, confirmRevertText, planNote } from "./plan-note";
+import { PLAN_IRREVERSIBLE_REASONS, PLAN_STEP_CODES, afterRollbackText, confirmRevertText, planNote } from "./plan-note";
 
 const now = new Date("2026-12-04T03:00:00Z");
 const plan = (over: Partial<ActionPlan>): ActionPlan =>
@@ -92,5 +92,28 @@ describe("批准被拦下的原因", () => {
     expect(incidentsZh.plans.errors.plan_result_pending).toContain("集群没有改动");
     expect(incidentsZh.plans.errors.plan_result_pending).toContain("不会再下发");
     expect(incidentsJa.plans.errors.plan_result_pending).toContain("クラスターは変更されていません");
+  });
+});
+
+describe("afterRollbackText", () => {
+  const back = (afterRollback: ActionPlan["afterRollback"], code: ActionPlan["steps"][number]["code"], unmet: ActionPlan["steps"][number]["unmet"] = []) =>
+    plan({ status: "rolled_back", confirmedBy: "", afterRollback, steps: [{ at: "2026-12-08T05:00:00Z", status: "rolled_back", actor: "atlhyper", commandId: "", code, unmet }] });
+  const slow = { metric: "service.p99_ms" as const, entityKey: "shop/service/checkout", service: "checkout", op: "lte" as const, value: 260, actual: 900, samples: 500, outcome: "not_met" as const };
+
+  it("还在盯 / 恢复了 / 还没恢复（写清哪个服务）/ 没法判（写原因），中日文都有；这几步的代码不再当成方案的说明", () => {
+    for (const s of [incidentsZh.plans, incidentsJa.plans]) {
+      expect(afterRollbackText(back("watching", "rollout_done"), s)?.tone).toBe("mut2");
+      expect(afterRollbackText(back("recovered", "rollback_recovered"), s)?.tone).toBe("ok");
+      const bad = afterRollbackText(back("not_recovered", "rollback_not_recovered", [slow]), s);
+      expect(bad?.tone).toBe("crit");
+      expect(bad?.text).toContain("checkout");
+      for (const code of ["no_data", "target_replaced", "target_missing", "controller_behind", "pods_rebuilt", "too_few_requests", "changed_elsewhere"] as const) {
+        const got = afterRollbackText(back("unjudged", code), s);
+        expect(got?.text, code).toContain(s.afterRollback.why[code]);
+        expect(got?.text, code).not.toMatch(/[{}]/);
+        expect(planNote(back("unjudged", code), s, now), code).toBe("");
+      }
+    }
+    expect(afterRollbackText(back("", ""), incidentsZh.plans)).toBeNull();
   });
 });

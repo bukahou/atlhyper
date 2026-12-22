@@ -123,6 +123,8 @@ func NoticeSentence(n *alert.Notice) string {
 		return fmt.Sprintf("方案%s观察期满没达标，已改回原值", plan)
 	case aiops.ActivityPlanRollbackFailed:
 		return fmt.Sprintf("方案%s没达标，改回去也失败了，需要人处理", plan)
+	case aiops.ActivityPlanRollbackNotRecovered, aiops.ActivityPlanRollbackUnjudged:
+		return fmt.Sprintf("方案%s%s，需要人看", plan, model.PlanAfterRollbackText(n.Detail(alert.NoticeDetailPlanCode)))
 	default:
 		return string(n.Kind)
 	}
@@ -156,6 +158,10 @@ func NoticeKindText(kind aiops.ActivityKind) string {
 		return "方案已改回"
 	case aiops.ActivityPlanRollbackFailed:
 		return "方案改回失败"
+	case aiops.ActivityPlanRollbackNotRecovered:
+		return "改回后还没恢复"
+	case aiops.ActivityPlanRollbackUnjudged:
+		return "改回后没法判断恢复没有"
 	default:
 		return string(kind)
 	}

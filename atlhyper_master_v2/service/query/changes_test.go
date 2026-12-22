@@ -303,3 +303,25 @@ func TestListChanges_PlanExecutedSkipsRolloutDone(t *testing.T) {
 		t.Errorf("方案执行记在执行完成那一刻：%+v", got.Items)
 	}
 }
+
+// 改回之后接着看恢复没有的那几步（状态也是已改回）不当成又改回了一次，条数也不多算
+func TestListChanges_RolledBackOnce(t *testing.T) {
+	events, commands, users := changeFixture()
+	plans := &fakePlans{
+		plans: []*database.ActionPlan{{ID: "plan-1", ClusterID: "c1", Status: "rolled_back", TargetKey: "shop/deployment/checkout", ChangeJSON: `{"kind":"scale"}`, ApprovedBy: "alice"}},
+		steps: map[string][]database.ActionPlanStep{"plan-1": {
+			{Status: "rolled_back", At: tq.Add(5 * time.Minute), Actor: "atlhyper", CommandID: "back-cmd"},
+			{Status: "rolled_back", At: tq.Add(6 * time.Minute), Actor: "atlhyper", Code: model.PlanCodeRolloutDone},
+			{Status: "rolled_back", At: tq.Add(16 * time.Minute), Actor: "atlhyper", Code: model.PlanCodeRollbackNotRecovered},
+		}},
+	}
+	q := NewChangeQuery(events, commands, users)
+	q.plans = plans
+	got, err := q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq.Add(time.Hour), Limit: 20, Kinds: []string{changes.KindPlanRolledBack}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Items) != 1 || got.Items[0].At != database.Stamp(tq.Add(5*time.Minute)) || got.Total != 1 {
+		t.Errorf("改回记在改回去完成那一刻、只一条：%d %+v", got.Total, got.Items)
+	}
+}

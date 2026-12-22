@@ -30,6 +30,8 @@ export const zhNotifications: NotificationsTranslations = {
     plan_failed: "方案失败",
     plan_rolled_back: "方案已改回",
     plan_rollback_failed: "方案改回失败",
+    plan_rollback_not_recovered: "改回后还没恢复",
+    plan_rollback_unjudged: "改回后没法判断恢复没有",
   },
   errors: {
     conflict: "操作被拒绝：名称重复或仍被引用",

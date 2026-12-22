@@ -210,6 +210,23 @@ export const incidentsZh = {
       profile_unreached: "连不上剖析端口或超时，没抓到。",
       no_profile_target: "这个服务已经没有能抓的 Pod 了。",
     } as Record<string, string>,
+    // 改回去之后按同一套条件再盯一段的结果；没法判的原因按那一步的说明代码
+    afterRollback: {
+      watching: "改回后还在按同一套条件盯，看恢复没有；盯满后写在这里。",
+      recovered: "改回后按同一套条件又盯了一段：恢复了。",
+      not_recovered: "改回后按同一套条件又盯了一段：还没恢复，需要人看。",
+      unjudged: "改回后没法判断恢复没有：{why}。需要人看。",
+      why: {
+        no_data: "一直没拿到能拿来判断的新数据",
+        target_replaced: "对象又被删掉重建了",
+        target_missing: "对象不在了",
+        controller_behind: "K8s 一直没处理到改回去的设定",
+        pods_rebuilt: "Pod 又重建过，重启 / 内存超限的记录看不全",
+        too_few_requests: "请求太少",
+        changed_elsewhere: "对象的设定又被改过，或又有别的方案在动它",
+      } as Record<string, string>,
+      whyUnknown: "原因没记",
+    },
     change: {
       scale: "把 {target} 的副本数改成 {n}",
       update_image: "把 {target} 的 {container} 换成镜像 {image}",
@@ -421,6 +438,9 @@ export const incidentsZh = {
       plan_failed: "方案没成功：{change} · {object}",
       plan_rolled_back: "没达标，已改回原值：{change} · {object}",
       plan_rollback_failed: "没达标，改回原值也失败了：{change} · {object}",
+      plan_rollback_recovered: "改回后又盯了一段，恢复了：{change} · {object}",
+      plan_rollback_not_recovered: "改回后又盯了一段，还没恢复，需要人看：{change} · {object}",
+      plan_rollback_unjudged: "改回后没法判断恢复没有，需要人看：{change} · {object}",
       plan_auto_held: "白名单里的方案没有自动执行（要的几项没齐），留在待批准：{change} · {object}",
       plan_auto_held_capture: "没有自动抓剖析（要的几项没齐），留在待批准：{object}",
       plan_approved_capture: "{actor} 批准抓剖析：{object}",

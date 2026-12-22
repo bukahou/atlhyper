@@ -15,12 +15,16 @@ const (
 	ActivityPlanFailed         ActivityKind = "plan_failed"          // 下发失败，或没达标又改不回去
 	ActivityPlanRolledBack     ActivityKind = "plan_rolled_back"     // 没达标，已改回原值
 	ActivityPlanRollbackFailed ActivityKind = "plan_rollback_failed" // 没达标，改回去也失败了
+	// 改回去之后再盯一段的结果；恢复了的不另发（事件恢复时有自己的通知）
+	ActivityPlanRollbackNotRecovered ActivityKind = "plan_rollback_not_recovered" // 改回后还没恢复
+	ActivityPlanRollbackUnjudged     ActivityKind = "plan_rollback_unjudged"      // 改回后没法判断恢复没有
 )
 
 // ActivityKinds 全部种类（通知的送达记录、前端文案按它核对）
 var ActivityKinds = []ActivityKind{
 	ActivityClaimed, ActivityHandedOff, ActivityReleased, ActivityPlanAuto,
 	ActivityPlanSucceeded, ActivityPlanFailed, ActivityPlanRolledBack, ActivityPlanRollbackFailed,
+	ActivityPlanRollbackNotRecovered, ActivityPlanRollbackUnjudged,
 }
 
 // IncidentActivity 一起事件上发生的一步处理。字段都是结构化的，要写成句子的地方（通知）自己写

@@ -68,7 +68,7 @@ var planStatusLabels = map[string]string{
 	model.PlanSucceeded:      "达标，改动保留",
 	model.PlanFailed:         "失败",
 	model.PlanRollingBack:    "没达标，正在改回",
-	model.PlanRolledBack:     "没达标，已改回原值",
+	model.PlanRolledBack:     "没达标，已改回原值", // 改回之后恢复没有见 afterRollbackNow
 	model.PlanRollbackFailed: "没达标，改回原值也失败了",
 	model.PlanKept:           "只要方案，没有执行",
 	model.PlanExpired:        "已作废",
@@ -106,6 +106,14 @@ func planStatusNote(c model.PlanChange, status string) string {
 		return "（只读，没有改任何东西）"
 	}
 	return ""
+}
+
+// afterRollbackNow 「现在」那一行：改回去之后服务恢复没有（没盯过的不写）
+var afterRollbackNow = map[string]string{
+	model.PlanAfterRollbackWatching:     "，改回后还在盯恢复没有",
+	model.PlanAfterRollbackRecovered:    "，改回后恢复了",
+	model.PlanAfterRollbackNotRecovered: "，改回后还没恢复",
+	model.PlanAfterRollbackUnjudged:     "，改回后没法判断恢复没有",
 }
 
 // resourceNames requests / limits 的键
@@ -174,6 +182,15 @@ func planStepText(c model.PlanChange, st model.PlanStep) string {
 		return "执行完成，开始观察（" + planCodeText(st.Code) + "）"
 	case model.PlanRollingBack:
 		return "没达标，开始改回" + planUnmetNote(st)
+	case model.PlanRolledBack:
+		switch {
+		case st.Code == model.PlanCodeRolloutDone:
+			return ""
+		case model.PlanWatchMarker(st.Code):
+			return planCodeText(st.Code)
+		case st.Code != "":
+			return model.PlanAfterRollbackText(st.Code) + planUnmetNote(st)
+		}
 	}
 	text := planStatusText(c, st.Status)
 	if st.Code != "" && st.Status != model.PlanSucceeded {
@@ -200,7 +217,7 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 	}
 	var b strings.Builder
 	for _, p := range plans {
-		fmt.Fprintf(&b, "- 「%s」：%s\n  现在：%s\n", p.Title, describePlanChange(p.Change), planStatusText(p.Change, p.Status)+planStatusNote(p.Change, p.Status))
+		fmt.Fprintf(&b, "- 「%s」：%s\n  现在：%s\n", p.Title, describePlanChange(p.Change), planStatusText(p.Change, p.Status)+afterRollbackNow[p.AfterRollback]+planStatusNote(p.Change, p.Status))
 		var steps []string
 		for _, st := range p.Steps {
 			text := planStepText(p.Change, st)

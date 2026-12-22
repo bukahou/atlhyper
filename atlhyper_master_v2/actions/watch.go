@@ -11,13 +11,14 @@ import (
 	"github.com/google/uuid"
 )
 
-// tick 观察循环的一轮：先补写还没写进库的执行结果；该作废的待批准方案标已过期；观察中的逐轮判；改回去中的重试；
+// tick 观察循环的一轮：先补写还没写进库的执行结果；该作废的待批准方案标已过期；观察中的逐轮判；改回去中的重试；已改回的接着看恢复没有；
 // 没人接着跑的「执行中」（停机或重启前留下的）按现值接上
 func (s *PlanService) tick() {
 	ctx, cancel := context.WithTimeout(s.ctx, watchTick)
 	defer cancel()
 	s.retryPendingResults(ctx)
 	s.expireStale(ctx)
+	s.tickAfterRollback(ctx)
 	rows, err := s.repo.List(ctx, database.ActionPlanQuery{Statuses: []string{model.PlanWatching, model.PlanRollingBack, model.PlanExecuting}})
 	if err != nil {
 		log.Error("读观察中的方案失败", "err", err)
@@ -45,6 +46,26 @@ func (s *PlanService) tick() {
 		case model.PlanRollingBack:
 			s.rollback(plan, "")
 		}
+	}
+}
+
+// tickAfterRollback 已改回、还在盯恢复没有的方案各判一轮。排在改回去之前跑：这一轮刚改回的，手上的快照还是改回之前的，下一轮再看
+func (s *PlanService) tickAfterRollback(ctx context.Context) {
+	rows, err := s.repo.List(ctx, database.ActionPlanQuery{Statuses: []string{model.PlanRolledBack}, AfterRollback: model.PlanAfterRollbackWatching})
+	if err != nil {
+		log.Error("读改回后还在盯的方案失败", "err", err)
+		return
+	}
+	for _, row := range rows {
+		if ctx.Err() != nil {
+			return
+		}
+		plan, err := s.withSteps(ctx, row)
+		if err != nil {
+			log.Error("读方案失败", "plan", row.ID, "err", err)
+			continue
+		}
+		s.followRollback(plan)
 	}
 }
 

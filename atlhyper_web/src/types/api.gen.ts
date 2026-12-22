@@ -4570,7 +4570,7 @@ export interface components {
              * @description 对应的变化；repeat = 重复提醒；reoccurring = 恢复后不久又触发（这一轮反复的第 2 次起，至多每隔一段发一条）；其余是事件处理过程中的说明
              * @enum {string}
              */
-            kind: "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "repeat" | "reoccurring" | "owner_claimed" | "owner_handed_off" | "owner_released" | "plan_auto_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed";
+            kind: "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "repeat" | "reoccurring" | "owner_claimed" | "owner_handed_off" | "owner_released" | "plan_auto_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_rollback_not_recovered" | "plan_rollback_unjudged";
             /** @enum {string} */
             status: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
             attempts: number;
@@ -5222,7 +5222,7 @@ export interface components {
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "severity_capped" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed" | "expected_overdue";
+            kind: "created" | "escalated" | "severity_raised" | "severity_capped" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_rollback_recovered" | "plan_rollback_not_recovered" | "plan_rollback_unjudged" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed" | "expected_overdue";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -6507,6 +6507,11 @@ export interface components {
         };
         ActionPlan: {
             /**
+             * @description 改回去之后按与观察期同一套条件、同样长再盯一段的结果（状态仍是 rolled_back，不挡同一对象上别的方案，也不再动对象）。watching：还在盯；recovered：恢复了；not_recovered：还没恢复（哪几条没达标在那一步的 unmet）；unjudged：没法判，原因在那一步的 code。没改回过、升级前就已改回的为空串
+             * @enum {string}
+             */
+            afterRollback: "" | "watching" | "recovered" | "not_recovered" | "unjudged";
+            /**
              * @description 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的。receipt：Agent 回报执行成功；current_value：没有执行回执，只凭对象现值是方案设的值（可能是别处改成了同样的值）。还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
              * @enum {string}
              */
@@ -6597,10 +6602,10 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /**
-                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。changed_elsewhere 也用于接手时对象已被改成既非方案设的值、也非原值。target_replaced：方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认），现在的不是方案当初看的那一个——接手、观察、改回去都不下发、不改回，记失败等人看。Agent 写之前自己读对象核对出 UID 不是下发时期望的，同样记 target_replaced。target_changed：Agent 写之前自己读对象核对出对象的设定在下发之后被改过（generation 不是下发前核对用的快照里的），没有执行（改回去时没有改回），记失败等人看。awaiting_controller：K8s 的控制器还没处理到这次改动（对象的 generation 比 observedGeneration 新），副本与就绪数还是改动之前的，先不判，状态仍是观察中。controller_caught_up：处理到了，从这一刻起重新盯满观察期。controller_behind：到观察期结束（含顺延）仍没处理到，说不上有没有效，记失败、不改回；旧版 Agent 不报 generation 时分不出，照旧判。
+                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。changed_elsewhere 也用于接手时对象已被改成既非方案设的值、也非原值。target_replaced：方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认），现在的不是方案当初看的那一个——接手、观察、改回去都不下发、不改回，记失败等人看。Agent 写之前自己读对象核对出 UID 不是下发时期望的，同样记 target_replaced。target_changed：Agent 写之前自己读对象核对出对象的设定在下发之后被改过（generation 不是下发前核对用的快照里的），没有执行（改回去时没有改回），记失败等人看。awaiting_controller：K8s 的控制器还没处理到这次改动（对象的 generation 比 observedGeneration 新），副本与就绪数还是改动之前的，先不判，状态仍是观察中。controller_caught_up：处理到了，从这一刻起重新盯满观察期。controller_behind：到观察期结束（含顺延）仍没处理到，说不上有没有效，记失败、不改回；旧版 Agent 不报 generation 时分不出，照旧判。rollback_recovered / rollback_not_recovered：改回去之后又盯了一段，恢复了 / 还没恢复（状态仍是 rolled_back）；没法判的用原因本身的代码（too_few_requests、no_data、changed_elsewhere 等）。
                  * @enum {string}
                  */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "awaiting_controller" | "controller_caught_up" | "controller_behind" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "rollback_managed" | "target_replaced" | "target_changed" | "profile_captured" | "profile_unreached" | "no_profile_target";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "awaiting_controller" | "controller_caught_up" | "controller_behind" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "rollback_managed" | "target_replaced" | "target_changed" | "profile_captured" | "profile_unreached" | "no_profile_target" | "rollback_recovered" | "rollback_not_recovered";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;

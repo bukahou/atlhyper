@@ -35,6 +35,8 @@ type ActionPlan struct {
 	// 创建时间读不到为零。改版前的方案两项都没记
 	TargetUID       string
 	TargetCreatedAt time.Time
+	// AfterRollback 改回去之后再盯一段的结果（model.PlanAfterRollback*）；没改回过、升级前就已改回的为空串
+	AfterRollback string
 }
 
 // ActionPlanStep 方案的一步
@@ -59,7 +61,9 @@ type ActionPlanQuery struct {
 	// IncidentIDs 挂在这几起事件之一上（与 IncidentID 同时给时两条都要满足）
 	IncidentIDs []string
 	Statuses    []string
-	Limit       int
+	// AfterRollback 非空：改回去之后的结果是它
+	AfterRollback string
+	Limit         int
 }
 
 // ActionPlanStepQuery 按时间窗取方案步骤的条件（变更时间线用）；TargetKey 空 = 不限；时间窗左闭右开

@@ -127,6 +127,9 @@ export type IncidentTimelineKind =
   | "plan_failed"
   | "plan_rolled_back"
   | "plan_rollback_failed"
+  | "plan_rollback_recovered"
+  | "plan_rollback_not_recovered"
+  | "plan_rollback_unjudged"
   /** 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 plan.gaps），方案留在待批准 */
   | "plan_auto_held"
   /** 复发了、但没有重新自动调查（原因与上次的时刻在 skip） */

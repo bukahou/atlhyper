@@ -25,7 +25,7 @@ import { hpaLead } from "./hpa-text";
 import { CaptureResult, CaptureWhat } from "./PlanCapture";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { PlanImpact } from "./PlanImpact";
-import { confirmRevertText, planNote } from "./plan-note";
+import { afterRollbackText, confirmRevertText, planNote } from "./plan-note";
 import { planGapsNote } from "./gaps-text";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
@@ -94,6 +94,10 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         {(() => {
           const unmet = unmetText(planUnmet(p), s);
           return unmet ? <p className="sm warn">{unmet}</p> : null;
+        })()}
+        {(() => {
+          const after = afterRollbackText(p, s);
+          return after ? <p className={`sm ${after.tone}`}>{after.text}</p> : null;
         })()}
         {(() => {
           const note = planNote(p, s, now);

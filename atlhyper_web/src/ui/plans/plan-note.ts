@@ -5,6 +5,7 @@ import type { ActionPlan } from "@/api/plans";
 import type { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
+import { unmetText } from "./criteria-text";
 
 type StepCode = Exclude<ActionPlan["steps"][number]["code"], "">;
 
@@ -38,6 +39,8 @@ const STEP_CODES: Record<StepCode, boolean> = {
   profile_captured: false,
   profile_unreached: true,
   no_profile_target: true,
+  rollback_recovered: false, // 改回后的结果由 afterRollbackText 说
+  rollback_not_recovered: false,
 };
 export const PLAN_STEP_CODES = (Object.keys(STEP_CODES) as StepCode[]).filter((c) => STEP_CODES[c]);
 
@@ -61,8 +64,26 @@ export function confirmRevertText(p: ActionPlan, s: (typeof incidentsZh)["plans"
 
 export function planNote(p: ActionPlan, s: (typeof incidentsZh)["plans"], now: Date): string {
   if (p.status === "proposed" && p.expiresAt) return fill(s.expiresAt, { time: shortDateTime(p.expiresAt, now) });
-  const code = p.steps.length > 0 ? p.steps[p.steps.length - 1].code : "";
+  // 已改回之后的那几步（盯恢复没有）由 afterRollbackText 说
+  const code = p.steps.length > 0 && p.status !== "rolled_back" ? p.steps[p.steps.length - 1].code : "";
   const note = (code && s.codes[code]) || "";
   const confirmed = (p.confirmedBy && s.confirmedBy[p.confirmedBy]) || "";
   return [note, confirmed].filter(Boolean).join(s.noteSep);
+}
+
+/** 改回去之后服务恢复没有（后端按同一套条件再盯一段的结果）；没改回过、升级前就已改回的为 null */
+export function afterRollbackText(p: ActionPlan, s: (typeof incidentsZh)["plans"]): { text: string; tone: "ok" | "crit" | "warn" | "mut2" } | null {
+  const last = p.steps[p.steps.length - 1];
+  switch (p.afterRollback) {
+    case "":
+      return null;
+    case "watching":
+      return { text: s.afterRollback.watching, tone: "mut2" };
+    case "recovered":
+      return { text: s.afterRollback.recovered, tone: "ok" };
+    case "not_recovered":
+      return { text: [s.afterRollback.not_recovered, unmetText(last?.unmet ?? [], s)].filter(Boolean).join(s.noteSep), tone: "crit" };
+    case "unjudged":
+      return { text: [fill(s.afterRollback.unjudged, { why: s.afterRollback.why[last?.code ?? ""] ?? s.afterRollback.whyUnknown }), unmetText(last?.unmet ?? [], s)].filter(Boolean).join(s.noteSep), tone: "warn" };
+  }
 }

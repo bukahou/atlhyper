@@ -476,6 +476,8 @@ type ActionPlan struct {
 	// ConfirmedBy 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的：PlanConfirmedBy*；
 	// 还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
 	ConfirmedBy string `json:"confirmedBy"`
+	// AfterRollback 改回去之后再盯一段的结果（PlanAfterRollback*）；没改回过、升级前就已改回的为空串
+	AfterRollback string `json:"afterRollback"`
 	// TargetUID / TargetCreatedAt 改的是哪一个对象（建方案时按快照记、批准时重记；不对外）：UID 旧版 Agent 不带时为空串，
 	// 创建时间读不到为零；改版前的方案都没记
 	TargetUID       string    `json:"-"`

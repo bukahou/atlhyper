@@ -154,6 +154,8 @@ func planTimelineText(it aiops.IncidentTimelineItem) string {
 		return "方案没达标，已改回原值" + change
 	case aiops.TimelinePlanRollbackFailed:
 		return "方案没达标，改回原值也失败了" + change
+	case aiops.TimelinePlanRollbackRecovered, aiops.TimelinePlanRollbackNotRecovered, aiops.TimelinePlanRollbackUnjudged:
+		return "方案" + model.PlanAfterRollbackText(it.Plan.Code) + change
 	}
 	text := "方案失败" + change
 	if it.Plan.Code != "" {

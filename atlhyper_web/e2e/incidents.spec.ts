@@ -1,5 +1,5 @@
 /** 事件：计划内的单独看得见；详情页第一屏就有原因与怎么办，序号与标题在同一行 */
-import { ACTIVE_INCIDENT, activeIncident, investigation, plannedDetail, plannedIncident } from "./data/incidents";
+import { ACTIVE_INCIDENT, activeIncident, investigation, plannedDetail, plannedIncident, rolledBackPlan } from "./data/incidents";
 import { expect, test } from "./support/test";
 import { paths } from "@/ui/paths";
 
@@ -41,4 +41,16 @@ test("事件详情：计划内的先说不是故障、为什么断，不摆调�
   await expect(page.getByText(t.ui.expected.tag, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(plannedDetail.expectedRelease!.to, { exact: false }).first()).toBeVisible();
   await expect(page.getByText(investigation.findings.rootCause.statement)).toHaveCount(0);
+});
+
+test("事件详情：改动没达标时写清是哪个服务、读到多少；改回后还没恢复也看得见", async ({ page, app, t }) => {
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const plan = page.locator(".plan").filter({ hasText: rolledBackPlan.title });
+  const s = t.ui.incidents.plans;
+  await expect(plan.getByText(s.status.rolled_back)).toBeVisible();
+  const unmet = (v: string) => s.unmet.notMet["service.p99_ms"].replace("{service}", "payment").replace("{v}", v).replace("{limit}", "300");
+  await expect(plan.getByText(unmet("1240"))).toBeVisible();
+  await expect(plan.getByText(s.afterRollback.not_recovered)).toBeVisible();
+  await expect(plan.getByText(unmet("980"))).toBeVisible();
+  await expect(plan).not.toContainText(s.codes.changed_elsewhere);
 });

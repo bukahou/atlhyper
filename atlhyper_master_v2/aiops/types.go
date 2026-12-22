@@ -1026,7 +1026,11 @@ const (
 	TimelinePlanFailed         = "plan_failed"          // 失败（下发失败、对象不在、没法判或没达标又改不回去；原因在说明代码）
 	TimelinePlanRolledBack     = "plan_rolled_back"     // 没达标，已改回原值
 	TimelinePlanRollbackFailed = "plan_rollback_failed" // 没达标，改回原值也失败了
-	TimelinePlanAutoHeld       = "plan_auto_held"       // 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 Detail 的 gaps），方案留在待批准
+	// 改回去之后再盯一段的结果（没法判的原因在说明代码）
+	TimelinePlanRollbackRecovered    = "plan_rollback_recovered"
+	TimelinePlanRollbackNotRecovered = "plan_rollback_not_recovered"
+	TimelinePlanRollbackUnjudged     = "plan_rollback_unjudged"
+	TimelinePlanAutoHeld             = "plan_auto_held" // 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 Detail 的 gaps），方案留在待批准
 	// TimelineInvestigationSkipped 没有（重新）自动调查：距上次太近、24 小时内次数够了、归成一组只查代表、调用前额度已用完、主体在测试工具名单里；
 	// Detail 为 InvestigationSkip 的 JSON。展示条目的种类与它同名
 	TimelineInvestigationSkipped = "investigation_skipped"
@@ -1126,6 +1130,7 @@ const InvestigationScopeSubject = "subject"
 // TimelinePlanKinds 方案那几种时间线类型（展示条目的种类与它同名）
 var TimelinePlanKinds = []string{
 	TimelinePlanApproved, TimelinePlanExecuted, TimelinePlanSucceeded, TimelinePlanFailed, TimelinePlanRolledBack, TimelinePlanRollbackFailed,
+	TimelinePlanRollbackRecovered, TimelinePlanRollbackNotRecovered, TimelinePlanRollbackUnjudged,
 	TimelinePlanAutoHeld,
 }
 

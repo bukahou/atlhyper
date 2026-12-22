@@ -30,6 +30,8 @@ export const jaNotifications: NotificationsTranslations = {
     plan_failed: "プラン失敗",
     plan_rolled_back: "プラン差し戻し済み",
     plan_rollback_failed: "プラン差し戻し失敗",
+    plan_rollback_not_recovered: "差し戻し後も未回復",
+    plan_rollback_unjudged: "差し戻し後の回復を判定できず",
   },
   errors: {
     conflict: "操作が拒否されました：名前が重複しているか、参照されています",
