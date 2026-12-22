@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -56,6 +57,34 @@ func TestEveryModelUseIsBilledOnce(t *testing.T) {
 			}
 			if !slices.Equal(provider, want) || len(role) != len(want) {
 				t.Errorf("提供商累计 %q，角色额度 %q，应为 %q", provider, role, want)
+			}
+		})
+	}
+}
+
+// 调查、摘要被取消，或调查整体超时：不是提供商的问题，AI 设置页的提供商状态不动（与对话同一个规则）；
+// 对照：提供商拒绝了请求照记
+func TestStoppedIsNotAProviderError(t *testing.T) {
+	slow := scriptedRound{chunks: []*llm.Chunk{text("先说"), text("一半"), usageDone(llm.FinishStop, 300, 9, 0)}, pace: time.Second}
+	cases := []struct {
+		loopCase
+		want []string
+	}{
+		{loopCase{name: "调查被取消", script: []scriptedRound{slow}, run: func(t *testing.T, r *loopRig) { r.analyze(t, 6, 1500*time.Millisecond, nil) }}, nil},
+		{loopCase{name: "调查整体超时", script: []scriptedRound{round(toolCall("w1", "wait_agent", `{"seconds":600}`), usageDone(llm.FinishToolCalls, 1, 1, 0))}, run: analyzing(6)}, nil},
+		{loopCase{name: "摘要被取消", script: []scriptedRound{slow}, run: func(t *testing.T, r *loopRig) {
+			ctx, cancel := context.WithCancel(context.Background())
+			time.AfterFunc(1500*time.Millisecond, cancel)
+			_, _ = r.service(t).Complete(ctx, &CompleteRequest{UserPrompt: "事件"})
+		}}, nil},
+		{loopCase{name: "被提供商拒绝", script: []scriptedRound{{err: &llm.HTTPError{Provider: "openai", StatusCode: http.StatusUnauthorized}}}, run: analyzing(6)}, []string{"error " + errorSummary(CodeAuth)}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := &loopRig{script: c.script}
+			synctest.Test(t, func(t *testing.T) { c.run(t, r) })
+			if !slices.Equal(r.statuses, c.want) {
+				t.Errorf("提供商状态 %q，应为 %q", r.statuses, c.want)
 			}
 		})
 	}

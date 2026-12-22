@@ -782,8 +782,6 @@ error 认证失败，请检查 API Key 与模型权限
 -- 记账
 角色额度 analysis {"InputTokens":100,"OutputTokens":10,"CacheReadTokens":0}
 提供商累计 调用 1 token 110
--- 提供商状态
-error 调用模型失败
 
 ===== 调查：整体超时
 -- 发给模型
@@ -801,8 +799,6 @@ error 调用模型失败
 -- 记账
 角色额度 analysis {"InputTokens":200,"OutputTokens":20,"CacheReadTokens":0}
 提供商累计 调用 1 token 220
--- 提供商状态
-error 请求超时
 
 ===== 调查：第一轮就放不进窗口
 -- 步骤与结果

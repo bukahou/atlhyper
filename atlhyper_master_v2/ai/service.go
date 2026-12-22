@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -160,7 +161,9 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 	s.charge(ctx, role, roleCfg.ProviderID, model.asked, model.usage) // 失败与被打断的也记
 	agent.end(err)
 	if err != nil {
-		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
+		if !errors.Is(ctx.Err(), context.Canceled) { // 被取消（如停机）不是提供商的问题；只问一次，超时算它没答上来
+			s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
+		}
 		return nil, err
 	}
 

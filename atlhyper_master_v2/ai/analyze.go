@@ -184,6 +184,10 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	s.charge(ctx, role, roleCfg.ProviderID, out.Rounds, out.Usage) // 失败与中止也记
 	agent.end(err)
 	if err != nil {
+		if ctx.Err() != nil { // 被取消或整体超时：不是提供商的问题
+			log.Info("分析被中止", "cluster", req.ClusterID, "err", ctx.Err())
+			return nil, err
+		}
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
 		return nil, err
 	}
