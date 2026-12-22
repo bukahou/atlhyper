@@ -2,7 +2,7 @@
 // 通知管道：告警入队 → 路由 → 静默 → 抑制 → 分组 → 重复提醒 → 发送与重试 → 送达记录。
 // 说明类消息（认领、方案的结果）走旁边一条短路：跟着事件告警路由，直接成批次发出（见 notice.go）
 //
-// 并发模型：全部状态由一个后台协程独占，不加锁。外部只通过 Submit / SubmitDeferred 往有界队列里放东西，
+// 并发模型：全部状态由一个后台协程独占，不加锁；发送在另外的协程里做，结果送回来由它记。外部只通过 Submit / SubmitDeferred 往有界队列里放东西，
 // 放不进去就丢弃并计数 —— 调用方（快照处理主路径）永远不会被通知拖住。
 package pipeline
 
@@ -24,9 +24,13 @@ import (
 var log = logger.Module("NotifyPipeline")
 
 const (
-	defaultQueueSize       = 1024
-	defaultTickInterval    = time.Second
-	defaultSendConcurrency = 4
+	defaultQueueSize    = 1024
+	defaultTickInterval = time.Second
+	// defaultSendConcurrency 同时在发的最多几条（每个接收人最多占一条）
+	defaultSendConcurrency = 8
+	// defaultStopGrace 停机时正在发的最多再等多久；sendAbortGrace 打断之后再等多久收结果
+	defaultStopGrace = 10 * time.Second
+	sendAbortGrace   = time.Second
 
 	// storeTimeout 单次读写库的超时
 	storeTimeout = 10 * time.Second
@@ -111,7 +115,7 @@ type Config struct {
 	QueueSize int
 	// TickInterval 后台协程多久跑一轮（分组到期、重试、重复提醒都在这一轮里检查）；0 = 1 秒
 	TickInterval time.Duration
-	// SendConcurrency 同一轮里并行发送的批次数上限；0 = 4
+	// SendConcurrency 同时在发的批次数上限；0 = 8
 	SendConcurrency int
 }
 
@@ -141,6 +145,12 @@ type AlertPipeline struct {
 	tickInterval    time.Duration
 	sendConcurrency int
 
+	// 后台发送：结果送回 results；cancelSends 打断还在发的（停机）
+	results     chan sendResult
+	sendCtx     context.Context
+	cancelSends context.CancelFunc
+	stopGrace   time.Duration
+
 	queue       chan submission
 	dropped     atomic.Uint64
 	lastDropLog atomic.Int64 // 上一次记「队列已满」日志的时刻（UnixNano）
@@ -156,6 +166,7 @@ type AlertPipeline struct {
 	groups        map[groupKey]*groupState // 分组：同一条规则 + 同一个集群
 	batches       map[string]*batchState   // 还没有定论的批次（待发 / 等重试）
 	batchSeq      int                      // 批次的创建序号，保证处理顺序稳定
+	sending       map[int64]bool           // 正在给哪些接收人发（各一条）
 	lastCleanupAt time.Time
 
 	// inhibitors 拓扑归并：受影响告警指纹 → 归到的源头（与受影响主体）。源头告警持续时，受影响告警被抑制
@@ -190,8 +201,14 @@ func NewAlertPipeline(cfg Config) *AlertPipeline {
 	if cfg.SendConcurrency <= 0 {
 		cfg.SendConcurrency = defaultSendConcurrency
 	}
+	sendCtx, cancelSends := context.WithCancel(context.Background())
 	return &AlertPipeline{
 		repos:           cfg.Repos,
+		results:         make(chan sendResult, cfg.SendConcurrency),
+		sendCtx:         sendCtx,
+		cancelSends:     cancelSends,
+		stopGrace:       defaultStopGrace,
+		sending:         make(map[int64]bool),
 		sender:          cfg.Sender,
 		renderer:        cfg.Renderer,
 		now:             cfg.Now,
@@ -229,7 +246,7 @@ func (p *AlertPipeline) Start() error {
 	return nil
 }
 
-// Stop 停止后台协程并等它退出。停止后不再接受新的告警；重复调用无效果
+// Stop 停止后台协程并等它退出（正在发的等它们收尾，见 drainSends）。停止后不再接受新的告警；重复调用无效果
 func (p *AlertPipeline) Stop() {
 	p.lifecycle.Lock()
 	defer p.lifecycle.Unlock()
@@ -250,7 +267,10 @@ func (p *AlertPipeline) loop() {
 	for {
 		select {
 		case <-p.stopCh:
+			p.drainSends()
 			return
+		case r := <-p.results:
+			p.afterSend(r)
 		case item := <-p.queue:
 			p.process(item)
 		case <-ticker.C:

@@ -56,12 +56,12 @@ func TestUnverifiedWrite_RollbackStaysOpen(t *testing.T) {
 	}
 	sent := h.issued()
 	records.set(lastStep(got).CommandID, command.StatusUnknown)
-	h.svc.tick() // 现值仍是方案设的值、结果未知：宽限期内不重发
+	tickAndSettle(h.svc) // 现值仍是方案设的值、结果未知：宽限期内不重发
 	if h.issued() != sent || h.get(t, p.ID).Status != model.PlanRollingBack {
 		t.Errorf("不该重发：%d → %d，%s", sent, h.issued(), h.get(t, p.ID).Status)
 	}
 	h.setSnap(takenAt(deploySnap(2, "512Mi"), h.clock, false)) // 快照跟上：原值已回来
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if got := h.get(t, p.ID); got.Status != model.PlanRolledBack {
 		t.Errorf("现值是原值：记已改回：%s", got.Status)
 	}
@@ -72,7 +72,7 @@ func (h *harness) rollBackNow(t *testing.T, id string) {
 	t.Helper()
 	h.clock = h.clock.Add(11 * time.Minute)
 	h.setSnap(takenAt(deploySnap(1, "1Gi"), h.clock, false))
-	h.svc.tick()
+	tickAndSettle(h.svc)
 }
 
 // storedFailure 历史里存的失败类别

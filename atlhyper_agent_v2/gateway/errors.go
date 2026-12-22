@@ -58,3 +58,6 @@ func (e *ProtocolRejectedError) Error() string {
 }
 
 func (e *ProtocolRejectedError) Unwrap() error { return ErrMasterRejectedProtocol }
+
+// ErrReadsUnsupported Master 是旧版，不认识只取只读指令的那种长轮询：只读指令照旧和别的一起一条一条取
+var ErrReadsUnsupported = errors.New("Master 不支持把只读指令分开取")

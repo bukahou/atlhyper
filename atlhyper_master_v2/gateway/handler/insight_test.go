@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -55,14 +56,14 @@ func TestInsight_Responses(t *testing.T) {
 
 type fakeInsightWindow struct {
 	logs, apm int
-	detail    bool
+	parts     apmwindow.Parts
 	got       []command.TimeWindow
 	filter    model.LogsFilter
 }
 
-func (f *fakeInsightWindow) APMIn(_ context.Context, _ string, w command.TimeWindow, detail bool) (*model.APMWindow, error) {
+func (f *fakeInsightWindow) APMIn(_ context.Context, _ string, w command.TimeWindow, parts apmwindow.Parts) (*model.APMWindow, error) {
 	f.apm++
-	f.detail = detail
+	f.parts = parts
 	f.got = append(f.got, w)
 	return &model.APMWindow{}, nil
 }
@@ -118,18 +119,18 @@ func TestInsight_FollowWindow(t *testing.T) {
 	for name, c := range map[string]struct {
 		scope, query string
 		logs, apm    int
-		detail       bool
+		parts        apmwindow.Parts
 	}{
-		"日志 6 小时": {"logs", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 1, 0, false},
-		"链路 6 小时": {"traces", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 0, 1, false},
-		"日志最近 15 分钟（摘要只有 5 分钟）": {"logs", "&from=2026-12-02T11:45:00Z&to=2026-12-02T12:00:00Z", 1, 0, false},
-		"链路最近 15 分钟":            {"traces", "&from=2026-12-02T11:45:00Z&to=2026-12-02T12:00:00Z", 0, 0, false},
-		"不给时间窗":                 {"traces", "", 0, 0, false},
-		"服务列表 7 天":              {"services", "&since=7d", 0, 1, false},
-		"依赖图 24 小时":             {"map", "&since=24h", 0, 1, false},
-		"服务详情 1 小时（要接口统计）":      {"service", "&key=shop/api&since=1h", 0, 1, true},
-		"服务列表最近 15 分钟":          {"services", "&since=15m", 0, 0, false},
-		"别的页不现查":                {"infra", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 0, 0, false},
+		"日志 6 小时": {"logs", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 1, 0, apmwindow.Parts{}},
+		"链路 6 小时": {"traces", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 0, 1, apmwindow.Parts{Topology: true}},
+		"日志最近 15 分钟（摘要只有 5 分钟）": {"logs", "&from=2026-12-02T11:45:00Z&to=2026-12-02T12:00:00Z", 1, 0, apmwindow.Parts{}},
+		"链路最近 15 分钟":            {"traces", "&from=2026-12-02T11:45:00Z&to=2026-12-02T12:00:00Z", 0, 0, apmwindow.Parts{}},
+		"不给时间窗":                 {"traces", "", 0, 0, apmwindow.Parts{}},
+		"服务列表 7 天":              {"services", "&since=7d", 0, 1, apmwindow.Parts{}},
+		"依赖图 24 小时":             {"map", "&since=24h", 0, 1, apmwindow.Parts{Topology: true}},
+		"服务详情 1 小时（要接口统计）":      {"service", "&key=shop/api&since=1h", 0, 1, apmwindow.Parts{Topology: true, Operations: true}},
+		"服务列表最近 15 分钟":          {"services", "&since=15m", 0, 0, apmwindow.Parts{}},
+		"别的页不现查":                {"infra", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 0, 0, apmwindow.Parts{}},
 	} {
 		b := &fakeBuilder{out: &model.Insight{}}
 		f := &fakeInsightWindow{}
@@ -143,8 +144,8 @@ func TestInsight_FollowWindow(t *testing.T) {
 		if c.logs == 1 && b.got.Logs == nil || c.apm == 1 && b.got.APM == nil {
 			t.Errorf("%s：现查的数据要交给规则 %+v", name, b.got)
 		}
-		if f.detail != c.detail {
-			t.Errorf("%s：detail=%v", name, f.detail)
+		if f.parts != c.parts {
+			t.Errorf("%s：另查 %+v，应为 %+v", name, f.parts, c.parts)
 		}
 	}
 }

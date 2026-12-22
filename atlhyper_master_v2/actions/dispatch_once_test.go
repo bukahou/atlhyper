@@ -90,7 +90,7 @@ func TestPlan_OneApprovalOneDispatch(t *testing.T) {
 					repo.held = rows
 					return
 				}
-				h.svc.tick()
+				tickAndSettle(h.svc)
 				h.svc.wg.Wait()
 			}
 			change := scaleChange(3)
@@ -122,7 +122,7 @@ func TestPlan_OneApprovalOneDispatch(t *testing.T) {
 				h.svc.wg.Wait()
 			}
 			if tc.staleRow {
-				h.svc.tick() // 拿着早先那份列表的一轮
+				tickAndSettle(h.svc) // 拿着早先那份列表的一轮
 				h.svc.wg.Wait()
 			}
 			got := h.get(t, planID)
@@ -306,13 +306,13 @@ func TestPlan_AdoptNeedsFreshState(t *testing.T) {
 			h.setSnap(takenAt(hpasCollected(deploySnap(2, "512Mi")), h.clock, false))
 			base := h.svc.repo
 			h.svc.repo = &adoptReadFaultRepo{ActionPlanRepository: base, readErr: !capture, writeErr: capture}
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			h.svc.wg.Wait()
 			if h.svc.isRunning(id) || h.issued() != 0 || len(profiles.captured) != 0 {
 				t.Errorf("没拿到有效状态时不下发、不抓、放掉执行权：下发 %d 抓 %d", h.issued(), len(profiles.captured))
 			}
 			h.svc.repo = base
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			h.svc.wg.Wait()
 			got := h.get(t, id)
 			if h.svc.isRunning(id) {
@@ -363,7 +363,7 @@ func TestPlan_AdoptReleasesExecutionRight(t *testing.T) {
 			if tc.createErr {
 				h.cmds.createErr = errors.New("入队被拒")
 			}
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			h.svc.wg.Wait()
 			if got := h.get(t, p.ID); got.Status != tc.want {
 				t.Errorf("状态：%s", got.Status)

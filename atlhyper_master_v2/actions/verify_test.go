@@ -64,7 +64,7 @@ func TestVerify_UnknownResultIsNotRolledBack(t *testing.T) {
 			sent := h.issued()
 			h.clock = h.clock.Add(11 * time.Minute)
 			h.setSnap(takenAt(deploySnap(tc.available, "1Gi"), h.clock, false))
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			got := h.get(t, p.ID)
 			if got.Status != tc.status || lastCode(got) != tc.code || got.NeedsVerification != tc.verify {
 				t.Errorf("%s / %q / 待核实 %q，期望 %s / %q / %q", got.Status, lastCode(got), got.NeedsVerification, tc.status, tc.code, tc.verify)
@@ -109,7 +109,7 @@ func TestVerify_UnconfirmedRestartNeedsVerification(t *testing.T) {
 	p := h.lostAnswerPlan(t, restartChange())
 	h.clock = h.clock.Add(11 * time.Minute)
 	h.setSnap(takenAt(deploySnap(2, "512Mi"), h.clock, false))
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if got := h.get(t, p.ID); lastCode(got) != model.PlanCodeRestartUnconfirmed || got.NeedsVerification != model.PlanVerifyResultUnknown {
 		t.Errorf("%s %q 待核实 %q", got.Status, lastCode(got), got.NeedsVerification)
 	}
@@ -128,7 +128,7 @@ func TestVerify_HistoryReadErrorWaits(t *testing.T) {
 		t.Fatalf("读不到历史的这一轮先不判：%s %q", got.Status, lastCode(got))
 	}
 	records.err = nil
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if got := h.get(t, p.ID); got.Status != model.PlanRolledBack {
 		t.Errorf("读到成功的回执：照常改回去：%s %q", got.Status, lastCode(got))
 	}
@@ -150,7 +150,7 @@ func TestVerify_RollbackWithoutAnswer(t *testing.T) {
 	sent := h.issued()
 	h.clock = h.clock.Add(noDataGrace + time.Minute)
 	h.setSnap(takenAt(deploySnap(1, "1Gi"), h.clock, false))
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	got = h.get(t, p.ID)
 	if got.Status != model.PlanFailed || lastCode(got) != model.PlanCodeResumeUnverified || got.NeedsVerification != model.PlanVerifyRollbackUnknown || got.VerifyAbout != model.PlanVerifyAboutRollback {
 		t.Errorf("待核实的是改回去的那条：%s %q %q %q", got.Status, lastCode(got), got.NeedsVerification, got.VerifyAbout)
@@ -175,7 +175,7 @@ func TestVerify_AdoptedPlans(t *testing.T) {
 			h.clock = h.clock.Add(noDataGrace + time.Minute)
 			h.setSnap(takenAt(deploySnap(2, tc.memory), h.clock, false))
 			next, _ := h.restartedService(t, records)
-			next.tick()
+			tickAndSettle(next)
 			next.wg.Wait()
 			if got := h.get(t, p.ID); got.Status != model.PlanFailed || lastCode(got) != tc.code || got.NeedsVerification != tc.verify {
 				t.Errorf("%s %q 待核实 %q，期望 %q %q", got.Status, lastCode(got), got.NeedsVerification, tc.code, tc.verify)
@@ -228,7 +228,7 @@ func TestVerify_BlocksAutoAtTheLastMoment(t *testing.T) {
 	previous := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
 	h.clock = h.clock.Add(11 * time.Minute)
 	h.setSnap(takenAt(deploySnap(2, "1Gi"), h.clock, false))
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	h.autoReady(scaleAllowlist())
 	sent := h.issued()
 	h.atLastMoment(func() {

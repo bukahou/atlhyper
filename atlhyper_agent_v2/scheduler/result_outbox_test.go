@@ -58,7 +58,7 @@ func TestResultOutbox_KeepsWriteResultUntilStored(t *testing.T) {
 	steps := fastBackoff().Steps
 	s, executed, reported := outboxScheduler(command.ActionScale, failures(steps+2, errNotStored)...)
 	defer s.cancel()
-	if _, err := s.pollAndExecuteCommands("ops"); err != nil {
+	if _, err := s.pollAndExecuteCommands("ops", s.masterGw.PollCommands); err != nil {
 		t.Fatal(err)
 	}
 	if *reported != steps || s.outbox.size() != 1 {
@@ -96,7 +96,7 @@ func TestResultOutbox_OnlyKeepsWhatCanStillBeStored(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, _, _ := outboxScheduler(command.ActionRestart, failures(100, tc.err)...)
 			defer s.cancel()
-			if _, err := s.pollAndExecuteCommands("ops"); err != nil {
+			if _, err := s.pollAndExecuteCommands("ops", s.masterGw.PollCommands); err != nil {
 				t.Fatal(err)
 			}
 			if got := s.outbox.size(); got != tc.held {
@@ -107,7 +107,7 @@ func TestResultOutbox_OnlyKeepsWhatCanStillBeStored(t *testing.T) {
 	// 只读指令的结果不留：等着看的人早已不等了，内容也可能很大
 	s, _, _ := outboxScheduler(command.ActionGetLogs, failures(100, errNotStored)...)
 	defer s.cancel()
-	if _, err := s.pollAndExecuteCommands("ops"); err != nil {
+	if _, err := s.pollAndExecuteCommands("ops", s.masterGw.PollCommands); err != nil {
 		t.Fatal(err)
 	}
 	if s.outbox.size() != 0 {
@@ -145,7 +145,7 @@ func TestResultOutbox_IsBounded(t *testing.T) {
 func TestResultOutbox_FlushedOnStop(t *testing.T) {
 	s, _, reported := outboxScheduler(command.ActionScale)
 	s.cancel() // 停机恰好在执行完、回报之前
-	if _, err := s.pollAndExecuteCommands("ops"); err != nil {
+	if _, err := s.pollAndExecuteCommands("ops", s.masterGw.PollCommands); err != nil {
 		t.Fatal(err)
 	}
 	if *reported != 0 || s.outbox.size() != 1 {

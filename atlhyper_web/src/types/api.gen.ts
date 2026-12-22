@@ -9824,6 +9824,7 @@ export interface components {
             }[];
         };
         ServiceListView: {
+            /** @description 数与曲线取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻 */
             window: components["schemas"]["DataWindow"];
             /** @description 每行迷你曲线每点覆盖多长（秒）；曲线与列表同一个时间窗，每点是那一桶里的请求 */
             seriesStepSeconds: number;
@@ -9911,6 +9912,8 @@ export interface components {
             pct: number;
         };
         ServiceDetailView: {
+            /** @description 链路那几部分（统计、曲线、接口、上下游）取的哪段时间；终点是数据的时刻 */
+            window: components["schemas"]["DataWindow"];
             /** @description 同一个命名空间与服务名在所选时段里有数据的环境（按名字排，未标环境排最后；请求里指定了、但这段时间没有数据的也列上） */
             environments: {
                 /** @description 空串 = 未标环境 */
@@ -10012,6 +10015,8 @@ export interface components {
             events: components["schemas"]["EventLog"][];
         };
         ServiceMapView: {
+            /** @description 图上的数取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻 */
+            window: components["schemas"]["DataWindow"];
             /** @description 入口（kind 为 entry）的状态按最近多长一段的错误率与 P95 判（秒），入口的说明用 */
             entryWindowSeconds: number;
             /** @description 服务之间的调用多久没见到算最近没调用（秒；与 AIOps 保留调用关系的查询窗口同一个数），图例用 */

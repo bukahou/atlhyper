@@ -1,11 +1,11 @@
 // atlhyper_master_v2/notifier/pipeline/delivery.go
-// 发送与重试：到点的批次渲染后并行发出，结果写回送达记录
+// 发送与重试：到点的批次渲染后在后台发出，不等它发完；结果回到管道的协程里再写送达记录。
+// 一个渠道慢（单次最长 sendTimeout）时别的接收人照常收；同一个接收人一次只发一条、按先后发；同时在发的有上限
 package pipeline
 
 import (
 	"context"
 	"sort"
-	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -20,7 +20,14 @@ type sendJob struct {
 	message  *channel.Message
 }
 
-// sendDueBatches 发送所有到点的批次（首次发送与重试走同一条路）。
+// sendResult 一次发送有了结果
+type sendResult struct {
+	job sendJob
+	err error
+}
+
+// sendDueBatches 开始发到点的批次（首次发送与重试走同一条路），发到上限为止；接收人正在收上一条的先等着，
+// 那一条有了结果会再来一遍（见 afterSend）。
 //
 // 每次都按告警当前的内容重新渲染：重试发出去的是最新状态，而不是失败那一刻的快照
 func (p *AlertPipeline) sendDueBatches(current *settings, now time.Time) {
@@ -32,8 +39,10 @@ func (p *AlertPipeline) sendDueBatches(current *settings, now time.Time) {
 	}
 	sort.Slice(due, func(i, j int) bool { return due[i].seq < due[j].seq })
 
-	var jobs []sendJob
 	for _, batch := range due {
+		if p.sending[batch.receiverID] {
+			continue // 正在给它发：这一条在发，或排在它前面的还没发完
+		}
 		receiver := current.receiver(batch.receiverID)
 		switch {
 		case receiver == nil:
@@ -41,6 +50,9 @@ func (p *AlertPipeline) sendDueBatches(current *settings, now time.Time) {
 			continue
 		case !receiver.Enabled:
 			p.closeBatch(batch, database.NotifyDeliveryAbandoned, "接收人已停用", errorReceiverDisabled, now)
+			continue
+		}
+		if len(p.sending) >= p.sendConcurrency {
 			continue
 		}
 		if (batch.attempts > 0 || batch.restored) && !p.recheckBatch(batch, current, now) {
@@ -51,11 +63,62 @@ func (p *AlertPipeline) sendDueBatches(current *settings, now time.Time) {
 			p.closeBatch(batch, database.NotifyDeliveryAbandoned, reason, errorRenderFailed, now)
 			continue
 		}
-		jobs = append(jobs, sendJob{batch: batch, receiver: receiver, message: message})
+		p.startSend(sendJob{batch: batch, receiver: receiver, message: message})
 	}
+}
 
-	for index, err := range p.runSendJobs(jobs) {
-		p.recordSendResult(jobs[index], err, now)
+// startSend 在后台发一条；结果送回管道的协程（状态仍只由它修改）
+func (p *AlertPipeline) startSend(job sendJob) {
+	p.sending[job.receiver.ID] = true
+	go func() {
+		ctx, cancel := context.WithTimeout(p.sendCtx, sendTimeout)
+		defer cancel()
+		p.results <- sendResult{job: job, err: p.sender.Send(ctx, job.receiver, job.message)} // 容量等于上限，不会卡住
+	}()
+}
+
+// finishSend 记下结果，这个接收人可以收下一条了
+func (p *AlertPipeline) finishSend(r sendResult) {
+	delete(p.sending, r.job.receiver.ID)
+	p.recordSendResult(r.job, r.err, p.now())
+}
+
+// afterSend 一次发送有了结果：记下，接着发在等的
+func (p *AlertPipeline) afterSend(r sendResult) {
+	p.finishSend(r)
+	if len(p.batches) == 0 {
+		return
+	}
+	current, err := p.loadSettings()
+	if err != nil {
+		log.Error("读取通知配置失败，在等的稍后再发", "err", err)
+		return
+	}
+	p.sendDueBatches(current, p.now())
+}
+
+// drainSends 停机收尾：不再开始新的；正在发的最多再等 stopGrace，到了就打断，按失败记（留着重启后接着发）
+func (p *AlertPipeline) drainSends() {
+	defer p.cancelSends()
+	grace := time.NewTimer(p.stopGrace)
+	defer grace.Stop()
+	for len(p.sending) > 0 {
+		select {
+		case r := <-p.results:
+			p.finishSend(r)
+		case <-grace.C:
+			log.Warn("停机时还有通知没发完，打断，重启后接着发", "sending", len(p.sending))
+			p.cancelSends()
+			grace.Reset(sendAbortGrace)
+			for len(p.sending) > 0 {
+				select {
+				case r := <-p.results:
+					p.finishSend(r)
+				case <-grace.C:
+					return // 打断了也不返回的不等了；送达记录里它还是没发出，重启后接着发
+				}
+			}
+		}
 	}
 }
 
@@ -97,27 +160,6 @@ func (p *AlertPipeline) renderItems(batch *batchState) []template.Item {
 		}
 	}
 	return items
-}
-
-// runSendJobs 并行执行发送（并发数有上限），返回与 jobs 一一对应的结果。
-// 并行是为了让一个慢的接收人不拖住别的；等全部结束再返回，状态仍只由本协程修改
-func (p *AlertPipeline) runSendJobs(jobs []sendJob) []error {
-	results := make([]error, len(jobs))
-	slots := make(chan struct{}, p.sendConcurrency)
-	var wg sync.WaitGroup
-	for index, job := range jobs {
-		wg.Add(1)
-		slots <- struct{}{}
-		go func(index int, job sendJob) {
-			defer wg.Done()
-			defer func() { <-slots }()
-			ctx, cancel := context.WithTimeout(context.Background(), sendTimeout)
-			defer cancel()
-			results[index] = p.sender.Send(ctx, job.receiver, job.message)
-		}(index, job)
-	}
-	wg.Wait()
-	return results
 }
 
 // 没发出去就放弃的类别（与 channel.SendError* 一起构成送达记录的 error_kind）

@@ -31,6 +31,9 @@ func newAgentQuery(cmds CommandRunner) *agentQuery {
 	return &agentQuery{runner: agentquery.NewAgentQueryRunner(cmds)}
 }
 
+// ShareQueries 改用全 Master 共用的查询执行器（相同的查询只查一次）；只在装配时调
+func (s *Service) ShareQueries(r *agentquery.Runner) { s.query.runner = r }
+
 // run ttl = 0 不缓存；失败结果一律不缓存。指令按 agentquery 的上限跑完（同时到达的调用方共用一条）；调用方的 ctx 到期就先返回
 func (q *agentQuery) run(ctx context.Context, clusterID, action string, p command.QueryParams, ttl time.Duration) (json.RawMessage, error) {
 	data, err := q.runner.Run(ctx, clusterID, action, p, ttl)

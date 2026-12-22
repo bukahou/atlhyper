@@ -50,7 +50,7 @@ func (l *linkHarness) concludeWith(t *testing.T, id string, available int32, mem
 	t.Helper()
 	l.clock = l.clock.Add(11 * time.Minute)
 	l.setSnap(takenAt(deploySnap(available, memory), l.clock, false))
-	l.svc.tick()
+	tickAndSettle(l.svc)
 	l.svc.wg.Wait()
 	if got := l.get(t, id); got.Status != want {
 		t.Fatalf("前置条件：%s，实际 %s %+v", want, got.Status, lastStep(got))
@@ -96,7 +96,7 @@ func TestLateReceipt_NotedOnceAfterConclusion(t *testing.T) {
 				if code := l.report(t, command.Result{CommandID: cmdID, Success: tc.success, Error: "raw detail"}); code != 200 {
 					t.Fatalf("回报：%d", code)
 				}
-				l.svc.tick()
+				tickAndSettle(l.svc)
 			}
 			got := l.get(t, id)
 			if steps := receiptSteps(got); len(steps) != 1 || steps[0] != tc.status+"/"+tc.code {
@@ -269,7 +269,7 @@ func TestLateReceipt_FailureWhileWatchingStops(t *testing.T) {
 			id, cmdID := l.lostAnswer(t)
 			l.report(t, command.Result{CommandID: cmdID, Success: tc.success})
 			l.setSnap(takenAt(deploySnap(1, "1Gi"), l.clock, false)) // 现值正好是方案设的值、只有一个副本可用
-			l.svc.tick()
+			tickAndSettle(l.svc)
 			got := l.get(t, id)
 			if got.Status != tc.status || lastStep(got).Code != tc.code || len(receiptSteps(got)) != 0 {
 				t.Errorf("%s %+v", got.Status, lastStep(got))

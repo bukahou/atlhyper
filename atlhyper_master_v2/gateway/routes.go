@@ -10,7 +10,12 @@
 package gateway
 
 import (
+	"context"
+	"net/http"
+	"time"
+
 	"AtlHyper/atlhyper_master_v2/actions"
+	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/codechanges"
@@ -24,9 +29,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/profiles"
 	"AtlHyper/atlhyper_master_v2/telemetry"
-	"context"
-	"net/http"
-	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
@@ -147,6 +149,7 @@ type Router struct {
 	podMetrics     podmetrics.PodMetrics
 	// conformanceRecheck 接入体检的立刻重查；nil = 接口 404
 	conformanceRecheck handler.ConformanceRechecker
+	agentQueries       *agentquery.Runner
 	auditRetention     time.Duration
 	// ownAITools AtlHyper 自己的 AI 工具清单与不在链路里的记录；零值 = 「AI 应用」页按工具那一栏只有链路里见过的
 	ownAITools genai.OwnTools
@@ -224,6 +227,9 @@ func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }
 
 // SetPodMetrics 注入 Pod 的资源曲线（C2）；nil = 接口 404
 func (r *Router) SetPodMetrics(p podmetrics.PodMetrics) { r.podMetrics = p }
+
+// SetAgentQueries 注入全 Master 共用的查询执行器；nil = 可观测各页自己用一个
+func (r *Router) SetAgentQueries(q *agentquery.Runner) { r.agentQueries = q }
 
 // SetConformanceRecheck 注入接入体检的立刻重查；nil = 接口 404
 func (r *Router) SetConformanceRecheck(c handler.ConformanceRechecker) { r.conformanceRecheck = c }
@@ -309,6 +315,9 @@ func (r *Router) registerRoutes() {
 	// 创建 Handlers — 可观测性 (package observe)
 	nodeMetricsH := observeHandler.NewNodeMetricsHandler(r.service, r.service, r.service)
 	observeH := observeHandler.NewObserveHandler(r.service, r.service)
+	if r.agentQueries != nil {
+		observeH.ShareQueries(r.agentQueries)
+	}
 	observeH.SetOwnAITools(r.ownAITools)
 
 	// 创建 Handlers — SLO (package slo)

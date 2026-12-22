@@ -33,6 +33,7 @@ type Server struct {
 	// noteReceipt 方案已有结论之后才到的回执怎么补记
 	noteReceipt database.PlanReceiptRule
 	cmdTTL      time.Duration // 指令有效期，0 表示用默认值
+	parallel    ParallelReads // 只读指令同时跑几条
 	httpServer  *http.Server
 
 	authMode         AuthMode
@@ -69,8 +70,10 @@ type Config struct {
 	Port           int
 	CommandTimeout time.Duration
 	Bus            mq.Consumer
-	Processor      processor.Processor
-	CmdRepo        database.CommandHistoryRepository
+	// Parallel 只读指令最多同时跑几条
+	Parallel  ParallelReads
+	Processor processor.Processor
+	CmdRepo   database.CommandHistoryRepository
 	// Gate 会改集群的指令交给 Agent 之前再核对一次（可选；nil = 不核对）
 	Gate DeliveryGate
 	// NoteReceipt 方案已有结论之后才到的回执要不要补记进方案与事件时间线（可选；nil = 只记指令历史）
@@ -105,6 +108,7 @@ func NewServer(cfg Config) *Server {
 		bus:              cfg.Bus,
 		processor:        cfg.Processor,
 		cmdRepo:          cfg.CmdRepo,
+		parallel:         cfg.Parallel,
 		gate:             cfg.Gate,
 		noteReceipt:      cfg.NoteReceipt,
 		authMode:         authModeOrEnforce(cfg.AuthMode),

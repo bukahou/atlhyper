@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
+import { useNow } from "@/ui/hooks/useNow";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { insightQuery } from "@/queries/insight";
 import { serviceMapQuery } from "@/queries/services";
@@ -23,6 +24,7 @@ import { MapSide } from "./_parts/MapSide";
 import { MapHosts } from "./_parts/MapHosts";
 import { fill } from "@/ui/format/template";
 import { spanText } from "@/ui/format/time";
+import { asOfText } from "@/ui/services/as-of";
 
 export default function ServiceMapPage() {
   const { t } = useI18n();
@@ -31,8 +33,10 @@ export default function ServiceMapPage() {
   useCrumbs([{ label: s.crumb, href: paths.services() }, { label: g.title }]);
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
+  const now = useNow(60_000);
   const query = useQuery(serviceMapQuery(clusterId, uiRangeParams(range)));
   const insight = useQuery(insightQuery("map", clusterId, "", true, uiRangeParams(range)));
+  const asOf = asOfText(query.data?.window, s.asOf, now);
   const [picked, setPicked] = useState("");
   const nodes = query.data?.nodes ?? [];
   const fallback = (nodes.find((n) => n.kind === "service" && (n.status.tone === "crit" || n.status.tone === "warn")) ?? nodes.find((n) => n.kind === "service"))?.id ?? "";
@@ -62,7 +66,7 @@ export default function ServiceMapPage() {
                 <span><i className="warn" />{g.legend.warn}</span>
                 <span><i className="crit" />{g.legend.crit}</span>
                 <span><i className="idle" />{fill(g.legend.idle, { span: spanText(d.idleAfterSeconds, t.ui.time.span) })}</span>
-                <span className="mut2">{g.legend.hint}</span>
+                <span className="mut2">{g.legend.hint}{asOf && ` · ${asOf}`}</span>
                 <Btn small onClick={() => setShowHosts((v) => !v)}>{showHosts ? g.hosts.hide : g.hosts.show}</Btn>
               </div>
               {showHosts && <MapHosts graph={d} picked={host} onPick={setHost} />}

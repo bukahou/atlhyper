@@ -15,6 +15,7 @@ export const servicesZh = {
   tableTitle: "全部服务",
   sortHint: "按影响排序",
   seriesStep: "曲线每点 {step}",
+  asOf: "数据截至 {time}",
   empty: "这段时间没有服务端的链路数据。",
   noMatch: "这个命名空间里没有服务。",
   untraced: {

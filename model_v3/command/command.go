@@ -32,7 +32,9 @@ type Result struct {
 	Error     string `json:"error,omitempty"` // 原始错误：只进日志，⛔ 不返回给页面
 	Code      string `json:"code,omitempty"`  // 失败类别（见 result_code.go）；旧版 Agent 不带
 	// Narrowed 来源 AI 的结果执行方按名单去掉了什么（aiscope.go，只计数）；没去掉、来源不是 AI、旧版 Agent 都不带
-	Narrowed   *Narrowing    `json:"narrowed,omitempty"`
+	Narrowed *Narrowing `json:"narrowed,omitempty"`
+	// Timing 时间花在哪；没发过查询的、旧版 Agent 不带
+	Timing     *Timing       `json:"timing,omitempty"`
 	ExecTime   time.Duration `json:"execTime,omitempty"`
 	ExecutedAt time.Time     `json:"executedAt"`
 }

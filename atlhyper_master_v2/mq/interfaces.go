@@ -33,7 +33,7 @@ var (
 
 // Producer 指令发送端 (上层: Gateway/Service 使用)
 type Producer interface {
-	// EnqueueCommand 入队指令到指定 topic。观测查询排在操作后面，排着的查询满了返回 ErrQueryBacklogFull（见 contract）
+	// EnqueueCommand 入队指令到指定 topic。会改集群的与只读的各排各的，排着的观测查询满了返回 ErrQueryBacklogFull（见 contract）
 	EnqueueCommand(clusterID, topic string, cmd *command.Command) error
 
 	// GetCommandStatus 获取指令状态
@@ -51,12 +51,12 @@ type Producer interface {
 
 // Consumer 指令消费端 (下层: AgentSDK 使用)
 type Consumer interface {
-	// WaitCommand 等待指定 topic 的指令（长轮询）
-	// Agent 为每个 topic 开独立 goroutine 轮询
-	WaitCommand(ctx context.Context, clusterID, topic string, timeout time.Duration) (*command.Command, error)
+	// WaitCommand 等下一条指令（长轮询）。take 是整个话题，或只取其中一类（见 contract.QueuesFor）；
+	// 几条长轮询可以同时等，一条指令只给其中一个。等满 timeout 没有时为 nil, nil
+	WaitCommand(ctx context.Context, clusterID, take string, timeout time.Duration) (*command.Command, error)
 
 	// ReturnCommand 取出来却没能交出去的指令（取指令的连接已断、记「已取走」出错）放回队列最前，等下一次来取
-	ReturnCommand(clusterID, topic string, cmd *command.Command) error
+	ReturnCommand(clusterID, take string, cmd *command.Command) error
 
 	// WithdrawCommand 见 Producer：交出去之前发现已被撤回的，收拾内存里的状态
 	WithdrawCommand(cmdID string)

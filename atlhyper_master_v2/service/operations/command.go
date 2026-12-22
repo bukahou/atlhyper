@@ -216,11 +216,14 @@ func (s *CommandService) validateRequest(req *model.CreateCommandRequest) error 
 
 // ExecuteCommandSync 创建指令并同步等待 Agent 执行结果
 func (s *CommandService) ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, timeout time.Duration) (*command.Result, error) {
+	queuedAt := time.Now()
 	resp, err := s.CreateCommand(ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	return s.WaitCommandResult(ctx, resp.CommandID, timeout)
+	res, err := s.WaitCommandResult(ctx, resp.CommandID, timeout)
+	s.recordSpans(ctx, resp.CommandID, req.Action, req.Params, queuedAt, res, err)
+	return res, err
 }
 
 // WaitCommandResult 等一条已入队指令的结果；到时限还没被取走的已撤回（ErrNotDelivered），历史记为超时

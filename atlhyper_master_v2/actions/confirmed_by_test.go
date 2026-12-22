@@ -44,7 +44,7 @@ func TestPlan_ConfirmedByReceiptOrCurrentValue(t *testing.T) {
 			h.clock = h.clock.Add(11 * time.Minute)
 			available, limit := tc.after()
 			h.setSnap(takenAt(deploySnap(available, limit), h.clock, false))
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			h.svc.wg.Wait()
 			got := h.get(t, p.ID)
 			code := ""

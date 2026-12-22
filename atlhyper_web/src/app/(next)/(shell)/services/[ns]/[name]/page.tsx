@@ -16,6 +16,8 @@ import { insightQuery } from "@/queries/insight";
 import { serviceDetailQuery } from "@/queries/services";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
+import { useNow } from "@/ui/hooks/useNow";
+import { asOfText } from "@/ui/services/as-of";
 import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
 import { Card, Empty, PageHeader, Tabs } from "@/ui/primitives/layout";
 import { RecentChanges } from "@/ui/resources/RecentChanges";
@@ -58,6 +60,7 @@ export default function ServiceDetailPage() {
   const env = search.has("env") ? (search.get("env") ?? "") : undefined;
   useCrumbs([{ label: s.crumb, href: paths.services() }, { label: name }]);
   const { clusterId } = useCurrentCluster();
+  const now = useNow(60_000);
   const [range] = useUiRange();
   const query = useQuery(serviceDetailQuery(clusterId, ns, name, uiRangeParams(range), env));
   const insight = useQuery(insightQuery("service", clusterId, `${ns}/${name}`, true, uiRangeParams(range), env !== undefined ? { env } : undefined));
@@ -87,6 +90,7 @@ export default function ServiceDetailPage() {
       <PageHeader
         className="c12"
         title={title}
+        desc={detail?.seenInTraces ? asOfText(detail.window, s.asOf, now) : ""}
         actions={
           <span className="row wrap">
             <Btn small icon="trace" href={paths.traces(shownName)}>{d.traces}</Btn>

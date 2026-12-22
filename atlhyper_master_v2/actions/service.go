@@ -518,9 +518,12 @@ func (s *PlanService) issue(ctx context.Context, plan planRef, c model.PlanChang
 	return err
 }
 
-// await 在后台等这条指令的结果并迁状态。调用方已占住执行权（见 startApproved、adopt），由这里等完时放掉；
-// 等的期间观察循环不碰这个方案
-func (s *PlanService) await(id, cmdID string) {
+// await 在后台等这条往前执行的指令的结果并迁状态（见 awaitResult、settle）
+func (s *PlanService) await(id, cmdID string) { s.awaitResult(id, cmdID, s.settle) }
+
+// awaitResult 在后台等这条指令的结果（最长 commandTimeout），交给 settle 迁状态。调用方已占住执行权
+// （见 startApproved、adopt、rollback），由这里等完时放掉；等的期间观察循环不碰这个方案
+func (s *PlanService) awaitResult(id, cmdID string, settle func(id, cmdID string, err error)) {
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
@@ -529,7 +532,7 @@ func (s *PlanService) await(id, cmdID string) {
 		if err == nil {
 			err = failedResult(res)
 		}
-		s.settle(id, cmdID, err)
+		settle(id, cmdID, err)
 	}()
 }
 
@@ -608,19 +611,6 @@ func (s *PlanService) relaunch(plan *model.ActionPlan, snap *cluster.ClusterSnap
 
 // errNotIssued 指令没能下发（指令历史写不进、入队失败、集群不在线等）：集群没有改动
 var errNotIssued = errors.New("指令没能下发")
-
-// runSync 用调用方给的指令号（已记进方案的步骤）下发并等结果（改回去用：在观察循环里同步做）。
-// 没能下发时返回的错误满足 errors.Is(err, errNotIssued)
-func (s *PlanService) runSync(ctx context.Context, plan *model.ActionPlan, snap *cluster.ClusterSnapshot, c model.PlanChange, cmdID string) error {
-	if err := s.issue(ctx, refFor(plan, snap), c, cmdID, 0); err != nil {
-		return fmt.Errorf("%w: %w", errNotIssued, err)
-	}
-	res, err := s.cmds.WaitCommandResult(ctx, cmdID, commandTimeout)
-	if err != nil {
-		return err
-	}
-	return failedResult(res)
-}
 
 // transition 状态 from → to 并追加一步（这一步记现在的时刻）；写成了返回 true。
 // 状态已经被别人改过（影响 0 行）或读写出错时什么都没写，返回 false

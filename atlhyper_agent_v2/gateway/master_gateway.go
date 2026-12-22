@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -52,9 +53,24 @@ func NewMasterGateway(masterURL, clusterID, masterToken string, httpTimeout time
 		clusterID:   clusterID,
 		masterToken: masterToken,
 		httpClient: &http.Client{
-			Timeout: httpTimeout,
+			Timeout:   httpTimeout,
+			Transport: keepAliveTransport(),
 		},
 	}, time.Now)
+}
+
+// idleMasterConns 留着复用的空闲连接数：几条长轮询、快照、心跳与同时回报的几条结果都发往同一个地址，
+// 默认只留 2 条，多出来的每次都要重新建连接
+const idleMasterConns = 12
+
+func keepAliveTransport() http.RoundTripper {
+	t, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return http.DefaultTransport
+	}
+	t = t.Clone()
+	t.MaxIdleConnsPerHost = idleMasterConns
+	return t
 }
 
 // newRequest 构建发往 Master 的请求：四条通道共用，保证集群标识与认证头一处设置、不会漏掉
@@ -132,18 +148,55 @@ func (g *masterGateway) PushSnapshot(ctx context.Context, snapshot *cluster.Clus
 	return nil
 }
 
-// commandResponse Master 返回的指令响应格式
-// 直接使用 command.Command，无需中间类型转换
-// JSON tag 必须与 Master agentsdk/types.go 中的 CommandResponse 一致（camelCase）
-type commandResponse struct {
-	HasCommand bool             `json:"hasCommand"`
-	Command    *command.Command `json:"command,omitempty"`
-}
-
 // PollCommands 拉取指令 (长轮询)
 func (g *masterGateway) PollCommands(ctx context.Context, topic string) ([]command.Command, error) {
+	return g.pollList(ctx, url.Values{"topic": {topic}})
+}
+
+// PollWrites 见接口
+func (g *masterGateway) PollWrites(ctx context.Context, topic string) ([]command.Command, error) {
+	return g.pollList(ctx, url.Values{"topic": {topic}, agentproto.ParamReads: {agentproto.ReadsSeparate}})
+}
+
+func (g *masterGateway) pollList(ctx context.Context, query url.Values) ([]command.Command, error) {
+	resp, err := g.poll(ctx, query)
+	if err != nil || !resp.HasCommand || resp.Command == nil {
+		return nil, err
+	}
+	return []command.Command{*resp.Command}, nil
+}
+
+// PollReads 见接口
+func (g *masterGateway) PollReads(ctx context.Context, topic string) (*agentproto.CommandResponse, error) {
+	resp, err := g.poll(ctx, url.Values{"topic": {agentproto.ReadsTopic(topic)}})
+	return resp, readsUnsupported(err)
+}
+
+// CheckReads 见接口
+func (g *masterGateway) CheckReads(ctx context.Context, topic string) (int, error) {
+	resp, err := g.poll(ctx, url.Values{"topic": {agentproto.ReadsTopic(topic)}, agentproto.ParamCheck: {"1"}})
+	if err == nil && ctx.Err() != nil {
+		err = ctx.Err() // 没等到答复（poll 不把超时当错误）：支不支持还不知道
+	}
+	if err != nil {
+		return 0, readsUnsupported(err)
+	}
+	return resp.MaxParallel, nil
+}
+
+// readsUnsupported 旧版 Master 对不认识的话题回 400
+func readsUnsupported(err error) error {
+	var status *StatusError
+	if errors.As(err, &status) && status.Code == http.StatusBadRequest {
+		return fmt.Errorf("%w: %w", ErrReadsUnsupported, err)
+	}
+	return err
+}
+
+// poll 取一次指令。没有指令、等的期间超时或取消时返回空的响应
+func (g *masterGateway) poll(ctx context.Context, query url.Values) (*agentproto.CommandResponse, error) {
 	// 集群 ID 与 topic 经 url.Values 转义：取值里的 & # 空格等字符不会改变请求的含义
-	query := url.Values{"cluster_id": {g.clusterID}, "topic": {topic}}
+	query.Set("cluster_id", g.clusterID)
 	req, err := g.newRequest(ctx, http.MethodGet, "/agent/commands", query, nil)
 	if err != nil {
 		return nil, err
@@ -153,7 +206,7 @@ func (g *masterGateway) PollCommands(ctx context.Context, topic string) ([]comma
 	if err != nil {
 		// 超时或取消是正常的长轮询行为，不返回错误
 		if ctx.Err() != nil {
-			return nil, nil
+			return &agentproto.CommandResponse{}, nil
 		}
 		return nil, fmt.Errorf("failed to send request: %w", err)
 	}
@@ -161,26 +214,18 @@ func (g *masterGateway) PollCommands(ctx context.Context, topic string) ([]comma
 
 	// 204 表示没有指令
 	if resp.StatusCode == http.StatusNoContent {
-		return nil, nil
+		return &agentproto.CommandResponse{}, nil
 	}
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, unexpectedStatusError(resp)
 	}
 
-	// 解析 Master 返回的格式，直接使用 command.Command
-	var cmdResp commandResponse
-	if err := json.NewDecoder(resp.Body).Decode(&cmdResp); err != nil {
+	var out agentproto.CommandResponse
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
-
-	// 没有指令
-	if !cmdResp.HasCommand || cmdResp.Command == nil {
-		return nil, nil
-	}
-
-	// 直接返回，无需转换
-	return []command.Command{*cmdResp.Command}, nil
+	return &out, nil
 }
 
 // ReportResult 上报执行结果

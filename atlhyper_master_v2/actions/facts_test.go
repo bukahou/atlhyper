@@ -30,7 +30,7 @@ func TestFacts_TimelineAndNoticeSayExecution(t *testing.T) {
 			h.cmds.err = nil
 			h.clock = h.clock.Add(11 * time.Minute)
 			h.setSnap(takenAt(deploySnap(tc.available, "1Gi"), h.clock, false))
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			got := []string{}
 			for _, r := range tl.rows {
 				var d aiops.PlanStepDetail

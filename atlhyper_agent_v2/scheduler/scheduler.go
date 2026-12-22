@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/gateway"
 	"AtlHyper/atlhyper_agent_v2/service"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/command"
 )
 
@@ -131,11 +132,11 @@ func (s *Scheduler) Start(ctx context.Context) error {
 	// 启动后台任务: 快照 + OTel 刷新 + ops轮询 + ai轮询 + 心跳 + 没报成的结果重报
 	s.wg.Add(6)
 	go s.runOutboxLoop()
-	go s.runSnapshotLoop()     // K8s 快照采集与推送（附上最近一次的 OTel 概览）
-	go s.runOTelLoop()         // OTel 概览刷新（ClickHouse 查询，慢也不拖住快照）
-	go s.runCommandLoop("ops") // 系统操作指令轮询
-	go s.runCommandLoop("ai")  // AI 查询指令轮询
-	go s.runHeartbeatLoop()    // 心跳
+	go s.runSnapshotLoop()                   // K8s 快照采集与推送（附上最近一次的 OTel 概览）
+	go s.runOTelLoop()                       // OTel 概览刷新（ClickHouse 查询，慢也不拖住快照）
+	go s.runCommandLoop(agentproto.TopicOps) // 系统操作指令轮询（只读指令的通道由它开）
+	go s.runCommandLoop(agentproto.TopicAI)  // AI 查询指令轮询
+	go s.runHeartbeatLoop()                  // 心跳
 	if s.probeSvc != nil {
 		s.wg.Add(1)
 		go s.runProbeLoop() // 外部探测
@@ -326,116 +327,125 @@ func (s *Scheduler) collectAndPushSnapshot() {
 //
 // 每个 topic 独立运行一个循环，互不阻塞。
 // 工作流程:
-//  1. 长轮询获取 Master 指令 (超时 60s)
-//  2. 执行每个指令
-//  3. 上报执行结果
-//  4. 有指令时立即再 poll（排空队列），无指令时等待间隔
+//  1. 长轮询获取 Master 指令 (超时 60s)；只读指令另有通道在取时（见 read_lane.go）只取会改集群的
+//  2. 执行，做完并回报了再取下一条：会改集群的指令一条一条、先后不变
+//  3. 有指令时立即再 poll（排空队列），无指令时等待间隔
 func (s *Scheduler) runCommandLoop(topic string) {
 	defer s.wg.Done()
-
-	backoff := s.config.CommandPollInterval
-	maxBackoff := 30 * time.Second
-	var failCount int
-	var lastWarnTime time.Time
-
-	for {
-		select {
-		case <-s.ctx.Done():
+	lane := newReadLane(topic)
+	retry := newPollRetry(s.config.CommandPollInterval)
+	for s.ctx.Err() == nil {
+		s.keepReadLane(lane)
+		poll := s.masterGw.PollCommands
+		if lane.open.Load() {
+			poll = s.masterGw.PollWrites
+		}
+		ok, pollErr := s.pollAndExecuteCommands(topic, poll)
+		if ok {
+			retry.reset()
+			continue // 有指令，立即再 poll（排空队列）
+		}
+		if !retry.wait(s.ctx, topic, pollErr) {
 			return
-		default:
-			ok, pollErr := s.pollAndExecuteCommands(topic)
-			if ok {
-				backoff = s.config.CommandPollInterval
-				failCount = 0
-				continue // 有指令，立即再 poll（排空队列）
-			}
-
-			if pollErr != nil {
-				failCount++
-				// 首次失败 + 之后每 30s 打一次 WARN，避免刷屏。
-				// 身份被拒也只记录并继续重试、不退出：令牌在 Master 侧补签或登记后即可自行恢复。
-				// 协议版本被拒由网关统一记、统一暂停
-				if !gateway.IsProtocolRejection(pollErr) && (failCount == 1 || time.Since(lastWarnTime) >= 30*time.Second) {
-					log.Warn(masterFailureMessage("拉取指令失败，等待重试", pollErr),
-						"topic", topic, "consecutiveFails", failCount, "err", pollErr)
-					lastWarnTime = time.Now()
-				}
-				// 指数退避: 100ms → 200ms → 400ms → ... → 30s
-				backoff = min(backoff*2, maxBackoff)
-			} else {
-				backoff = s.config.CommandPollInterval
-				if failCount > 0 {
-					log.Info("指令轮询恢复", "topic", topic, "previousFails", failCount)
-					failCount = 0
-				}
-			}
-
-			select {
-			case <-s.ctx.Done():
-				return
-			case <-time.After(backoff):
-			}
 		}
 	}
 }
 
-// pollAndExecuteCommands 轮询并执行指令
+// pollRetry 取指令失败后的等待与记录
+type pollRetry struct {
+	interval, backoff time.Duration
+	fails             int
+	lastWarn          time.Time
+}
+
+// maxPollBackoff 连续取不到时最多隔多久再试
+const maxPollBackoff = 30 * time.Second
+
+func newPollRetry(interval time.Duration) *pollRetry {
+	return &pollRetry{interval: interval, backoff: interval}
+}
+
+func (r *pollRetry) reset() { r.backoff, r.fails = r.interval, 0 }
+
+// wait 这一轮没有指令（err 为 nil）或没取到：隔一会儿再试，连续失败时越隔越久；ctx 取消时返回 false
+func (r *pollRetry) wait(ctx context.Context, topic string, err error) bool {
+	if err != nil {
+		r.fails++
+		// 首次失败 + 之后每 30s 打一次 WARN，避免刷屏。
+		// 身份被拒也只记录并继续重试、不退出：令牌在 Master 侧补签或登记后即可自行恢复。
+		// 协议版本被拒由网关统一记、统一暂停
+		if !gateway.IsProtocolRejection(err) && (r.fails == 1 || time.Since(r.lastWarn) >= 30*time.Second) {
+			log.Warn(masterFailureMessage("拉取指令失败，等待重试", err), "topic", topic, "consecutiveFails", r.fails, "err", err)
+			r.lastWarn = time.Now()
+		}
+		// 指数退避: 100ms → 200ms → 400ms → ... → 30s
+		r.backoff = min(r.backoff*2, maxPollBackoff)
+	} else {
+		if r.fails > 0 {
+			log.Info("指令轮询恢复", "topic", topic, "previousFails", r.fails)
+		}
+		r.reset()
+	}
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(r.backoff):
+		return true
+	}
+}
+
+// pollAndExecuteCommands 用 poll 取一次指令并执行。
 // 返回 (hasCommands, pollErr)；pollErr 非 nil 表示这一轮没能从 Master 拉到指令，由调用方限频记录并退避
-func (s *Scheduler) pollAndExecuteCommands(topic string) (bool, error) {
+func (s *Scheduler) pollAndExecuteCommands(topic string, poll func(context.Context, string) ([]command.Command, error)) (bool, error) {
 	// 三个阶段各用各的时间预算：长轮询可能等到快超时才拿到指令，
 	// 执行与回报不能只剩它用剩下的那点时间。
 	pollCtx, cancelPoll := context.WithTimeout(s.ctx, s.config.CommandPollTimeout)
-	commands, err := s.masterGw.PollCommands(pollCtx, topic)
+	commands, err := poll(pollCtx, topic)
 	cancelPoll()
 	if err != nil {
 		return false, err
 	}
-
-	if len(commands) == 0 {
-		return false, nil
-	}
-
-	// 并发执行所有指令
-	var wg sync.WaitGroup
 	for i := range commands {
-		cmd := &commands[i]
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			start := time.Now()
-			execCtx, cancelExec := context.WithTimeout(s.ctx, durationOr(s.config.CommandExecTimeout, defaultCommandExecTimeout))
-			result := s.commandSvc.Execute(execCtx, cmd)
-			cancelExec()
-			elapsed := time.Since(start)
-
-			// 构建可读的 action 标识
-			action := cmd.Action
-			if sub, ok := cmd.Params["sub_action"].(string); ok && sub != "" {
-				action += "/" + sub
-			}
-
-			// 执行记录带上指令 ID、来源、下发者与目标：出了事能对上主控的指令历史与审计
-			record := []any{
-				"command", cmd.ID, "action", action, "source", cmd.Source, "createdBy", cmd.CreatedBy,
-				"elapsed", elapsed.Round(time.Millisecond),
-			}
-			if target := commandTarget(cmd); target != "" {
-				record = append(record, "target", target)
-			}
-			// 上报结果（独立预算：执行超时后也要能报回去；失败按退避重试，写指令的仍没报成就留着）
-			if err := s.reportResult(result); err != nil && s.keepUnreported(cmd, result, err) {
-				log.Warn(masterFailureMessage("指令结果没报成，留着稍后再报（不会重新执行）", err), append(record, "err", err)...)
-			} else if err != nil {
-				log.Error(masterFailureMessage("指令结果回报失败", err), append(record, "err", err)...)
-			} else if !result.Success {
-				log.Warn("指令执行失败", append(record, "error", result.Error)...)
-			} else {
-				log.Info("指令完成", record...)
-			}
-		}()
+		s.executeAndReport(&commands[i])
 	}
-	wg.Wait()
-	return true, nil
+	return len(commands) > 0, nil
+}
+
+// executeAndReport 执行一条指令并回报结果
+func (s *Scheduler) executeAndReport(cmd *command.Command) {
+	start := time.Now()
+	execCtx, cancelExec := context.WithTimeout(s.ctx, durationOr(s.config.CommandExecTimeout, defaultCommandExecTimeout))
+	result := s.commandSvc.Execute(execCtx, cmd)
+	cancelExec()
+	s.report(cmd, result, time.Since(start))
+}
+
+// report 回报结果并记一条执行记录
+func (s *Scheduler) report(cmd *command.Command, result *command.Result, elapsed time.Duration) {
+	// 构建可读的 action 标识
+	action := cmd.Action
+	if sub, ok := cmd.Params["sub_action"].(string); ok && sub != "" {
+		action += "/" + sub
+	}
+
+	// 执行记录带上指令 ID、来源、下发者与目标：出了事能对上主控的指令历史与审计
+	record := []any{
+		"command", cmd.ID, "action", action, "source", cmd.Source, "createdBy", cmd.CreatedBy,
+		"elapsed", elapsed.Round(time.Millisecond),
+	}
+	if target := commandTarget(cmd); target != "" {
+		record = append(record, "target", target)
+	}
+	// 上报结果（独立预算：执行超时后也要能报回去；失败按退避重试，写指令的仍没报成就留着）
+	if err := s.reportResult(result); err != nil && s.keepUnreported(cmd, result, err) {
+		log.Warn(masterFailureMessage("指令结果没报成，留着稍后再报（不会重新执行）", err), append(record, "err", err)...)
+	} else if err != nil {
+		log.Error(masterFailureMessage("指令结果回报失败", err), append(record, "err", err)...)
+	} else if !result.Success {
+		log.Warn("指令执行失败", append(record, "error", result.Error)...)
+	} else {
+		log.Info("指令完成", record...)
+	}
 }
 
 // reportResult 回报指令结果：每次尝试有自己的超时，网络类失败按退避重试；

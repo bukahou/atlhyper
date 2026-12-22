@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	"AtlHyper/atlhyper_agent_v2/sdk"
+
 	"AtlHyper/model_v3/metrics"
 
 	_ "modernc.org/sqlite"
@@ -39,10 +41,10 @@ func newFailingCHClient(t *testing.T) *failingCHClient {
 	return &failingCHClient{db: db}
 }
 
-func (f *failingCHClient) Query(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
+func (f *failingCHClient) Query(ctx context.Context, q string, args ...any) (sdk.Rows, error) {
 	return nil, errors.New("simulated: context deadline exceeded")
 }
-func (f *failingCHClient) QueryRow(ctx context.Context, q string, args ...any) *sql.Row {
+func (f *failingCHClient) QueryRow(ctx context.Context, q string, args ...any) sdk.Row {
 	return f.db.QueryRow("SELECT 1 WHERE 1=0") // Scan → ErrNoRows
 }
 func (f *failingCHClient) Ping(ctx context.Context) error { return nil }

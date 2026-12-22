@@ -133,7 +133,7 @@ type carrierClient struct {
 	asked          []string
 }
 
-func (c *carrierClient) Query(ctx context.Context, q string, _ ...any) (*sql.Rows, error) {
+func (c *carrierClient) Query(ctx context.Context, q string, _ ...any) (sdk.Rows, error) {
 	standIn, name := c.boots, "boots"
 	if strings.Contains(q, metricCarrierChanges) {
 		standIn, name = c.changes, "changes"

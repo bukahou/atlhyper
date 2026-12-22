@@ -94,6 +94,11 @@ func (c AppConfig) validate() error {
 	if c.AI.MaxAutoInvestigations <= 0 {
 		errs = append(errs, fmt.Errorf("MASTER_AI_MAX_AUTO_INVESTIGATIONS: 须大于 0（自动调查同时最多几起）"))
 	}
+	for key, n := range map[string]int{"MASTER_AGENT_PARALLEL_PAGE_QUERIES": c.AgentReads.PageQueries, "MASTER_AGENT_PARALLEL_AI_QUERIES": c.AgentReads.AIQueries} {
+		if n < 1 || n > maxAgentReads {
+			errs = append(errs, fmt.Errorf("%s: 须在 1 到 %d 之间（只读指令同时跑几条）", key, maxAgentReads))
+		}
+	}
 	errs = append(errs, c.Session.validate()...)
 	errs = append(errs, c.MCP.validateOAuth()...)
 	if !c.OIDC.Enabled() {

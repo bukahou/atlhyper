@@ -133,3 +133,25 @@ test("旧版主控不认「只要待核实的」：不把全部方案说成待�
   await expect(page.locator(".plan").filter({ hasText: rollbackPlan.title }).first()).toBeVisible();
   await expect(page.getByText(t.ui.states.unreadable)).toHaveCount(0);
 });
+
+test("服务的三页写数据截至几点；旧版主控没给时刻时不写，页面照常画", async ({ page, app, backend, t }) => {
+  const asOf = page.getByText(sentence(t.ui.services.asOf));
+  const pages = [paths.services(), paths.serviceMap(), paths.service("shop", "checkout")];
+  for (const path of pages) {
+    await app.open(path);
+    await expect(asOf.first(), path).toBeVisible();
+  }
+  const without = (key: keyof typeof defaultData) => {
+    const { window: _w, ...rest } = defaultData[key] as { window: unknown };
+    backend.on(key, () => new OtherVersion(rest));
+  };
+  without("GET /api/v2/observe/services");
+  without("GET /api/v2/observe/services/map");
+  without("GET /api/v2/observe/services/{namespace}/{name}");
+  for (const path of pages) {
+    await app.open(path);
+    await expect(page.getByText("checkout").first(), path).toBeVisible();
+    await expect(asOf, path).toHaveCount(0);
+    await expect(page.getByText(t.ui.states.unreadable)).toHaveCount(0);
+  }
+});

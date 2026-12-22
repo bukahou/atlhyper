@@ -72,6 +72,9 @@ func NewProbeService(repo database.ProbeTargetRepository, routes RouteDomains, c
 	return s
 }
 
+// ShareQueries 改用全 Master 共用的查询执行器（相同的查询只查一次）；只在装配时调
+func (s *Service) ShareQueries(r *agentquery.Runner) { s.cmds = r }
+
 // Targets 见 TargetSource：只给配置过的，其余 Agent 用默认值
 func (s *Service) Targets(ctx context.Context, clusterID string) ([]probe.Target, error) {
 	rows, err := s.repo.List(ctx, clusterID)

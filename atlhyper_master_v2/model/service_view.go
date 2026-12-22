@@ -29,7 +29,7 @@ type ServiceListView struct {
 	Facets ServiceFacets `json:"facets"`
 	// SeriesStepSeconds 每行迷你曲线每点覆盖多长（秒）
 	SeriesStepSeconds int64 `json:"seriesStepSeconds"`
-	// Window 数与曲线取的哪段时间
+	// Window 数与曲线取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻
 	Window DataWindow `json:"window"`
 }
 
@@ -139,6 +139,8 @@ type ServiceDetailView struct {
 	// SeenInTraces 链路里有没有这个服务（服务清单，或最近见过的对应里有）。它为 true 而 service.traced 为 false
 	// = 有链路数据，只是所选时段里没有请求（或要先选环境）；两者都为 false = 没有链路数据
 	SeenInTraces bool `json:"seenInTraces"`
+	// Window 链路那几部分（统计、曲线、接口、上下游）取的哪段时间；终点是数据的时刻
+	Window DataWindow `json:"window"`
 	// Environments 同一个（命名空间，服务名）在所选时段里有数据的环境（按名字排，未标环境排最后；请求里指定了、但这段时间没有数据的也列上）
 	Environments []ServiceEnvironment `json:"environments"`
 	// EnvironmentRequired 没指定环境而这个服务有几个环境：链路那几部分（统计、曲线、接口）不合在一起算、为空，页面先让人选环境
@@ -339,6 +341,8 @@ type ServiceMapView struct {
 	IdleAfterSeconds int `json:"idleAfterSeconds"`
 	// EntryWindowSeconds 入口的状态按最近多长一段的错误率与 P95 判（slo.IngressRecentWindow），入口的说明用
 	EntryWindowSeconds int `json:"entryWindowSeconds"`
+	// Window 图上的数取的哪段时间；终点是数据的时刻
+	Window DataWindow `json:"window"`
 }
 
 // ServiceMapHost 一个 K8s 节点与跑在它上面的服务

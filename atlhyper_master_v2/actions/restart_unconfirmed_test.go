@@ -76,7 +76,7 @@ func TestPlan_RestartUnconfirmedNotCountedAsMet(t *testing.T) {
 			p := h.propose(t, restartChange())
 			if tc.resumed {
 				h.planInState(t, p.ID, model.PlanProposed, model.PlanExecuting)
-				h.svc.tick()
+				tickAndSettle(h.svc)
 				h.svc.wg.Wait()
 			} else {
 				h.cmds.err = tc.waitErr
@@ -94,7 +94,7 @@ func TestPlan_RestartUnconfirmedNotCountedAsMet(t *testing.T) {
 				podAt = issuedAt.Add(20 * time.Second)
 			}
 			h.setSnap(takenAt(withPodCreatedAt(deploySnap(2, "512Mi"), podAt), h.clock, false))
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			got := h.get(t, p.ID)
 			if got.Status != tc.wantStat || lastCode(got) != tc.wantCode {
 				t.Errorf("%s %q（要 %s %q）", got.Status, lastCode(got), tc.wantStat, tc.wantCode)
@@ -121,7 +121,7 @@ func TestPlan_EndedRestartReadsUnchanged(t *testing.T) {
 		}
 	}
 	h.clock = h.clock.Add(time.Hour)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	got := h.get(t, p.ID)
 	if got.Status != model.PlanSucceeded || lastCode(got) != model.PlanCodeCriteriaMet {
 		t.Errorf("原样读出：%s %q", got.Status, lastCode(got))

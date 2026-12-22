@@ -20232,7 +20232,9 @@ components:
       required: [items, untraced, facets, seriesStepSeconds, window]
       properties:
         window:
-          $ref: '#/components/schemas/DataWindow'
+          description: 数与曲线取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻
+          allOf:
+            - $ref: '#/components/schemas/DataWindow'
         seriesStepSeconds:
           type: integer
           description: 每行迷你曲线每点覆盖多长（秒）；曲线与列表同一个时间窗，每点是那一桶里的请求
@@ -20398,8 +20400,12 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, viaK8sService, seenInTraces, environments, environmentRequired, workload, series, operations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, usage]
+      required: [service, viaK8sService, seenInTraces, window, environments, environmentRequired, workload, series, operations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, usage]
       properties:
+        window:
+          description: 链路那几部分（统计、曲线、接口、上下游）取的哪段时间；终点是数据的时刻
+          allOf:
+            - $ref: '#/components/schemas/DataWindow'
         environments:
           type: array
           description: 同一个命名空间与服务名在所选时段里有数据的环境（按名字排，未标环境排最后；请求里指定了、但这段时间没有数据的也列上）
@@ -20628,8 +20634,12 @@ components:
     ServiceMapView:
       type: object
       additionalProperties: false
-      required: [nodes, edges, hosts, idleAfterSeconds, entryWindowSeconds]
+      required: [nodes, edges, hosts, idleAfterSeconds, entryWindowSeconds, window]
       properties:
+        window:
+          description: 图上的数取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻
+          allOf:
+            - $ref: '#/components/schemas/DataWindow'
         entryWindowSeconds:
           type: integer
           description: 入口（kind 为 entry）的状态按最近多长一段的错误率与 P95 判（秒），入口的说明用

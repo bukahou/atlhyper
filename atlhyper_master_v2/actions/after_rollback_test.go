@@ -170,17 +170,17 @@ func TestPlan_AfterRollbackSurvivesRestart(t *testing.T) {
 	h := newHarness(t)
 	p, cmdID := h.interruptedRollback(t)
 	next, _ := h.restartedService(t, &fakeRecords{rows: map[string]*database.CommandHistory{cmdID: {CommandID: cmdID, Status: command.StatusSuccess}}})
-	next.tick()
+	tickAndSettle(next)
 	if got := h.get(t, p.ID); got.Status != model.PlanRolledBack || got.AfterRollback != model.PlanAfterRollbackWatching {
 		t.Fatalf("接手记成已改回、接着盯：%s %q", got.Status, got.AfterRollback)
 	}
 	again, cmds := h.restartedService(t, nil) // 盯到一半又重启
 	h.clock = h.clock.Add(time.Minute)
 	h.setSnap(takenAt(deploySnap(2, "512Mi"), h.clock, false))
-	again.tick()
+	tickAndSettle(again)
 	h.clock = h.clock.Add(11 * time.Minute)
 	h.setSnap(takenAt(deploySnap(2, "512Mi"), h.clock, false))
-	again.tick()
+	tickAndSettle(again)
 	if got := h.get(t, p.ID); got.AfterRollback != model.PlanAfterRollbackRecovered || len(cmds.reqs) != 0 {
 		t.Errorf("接着盯完：%q %q", got.AfterRollback, lastCode(got))
 	}

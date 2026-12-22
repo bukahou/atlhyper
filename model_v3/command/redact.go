@@ -2,11 +2,11 @@ package command
 
 import "encoding/json"
 
-// Metadata 返回去掉 Output 的副本。
+// Metadata 返回去掉 Output 与用时明细（只给链路用）的副本。
 // Output 是读类指令的原始内容（Secret / ConfigMap 数据、日志正文），
 // 只交给同步等待方，不得落库或经指令查询接口返回。值接收者：不改动原值。
 func (r Result) Metadata() Result {
-	r.Output = ""
+	r.Output, r.Timing = "", nil
 	return r
 }
 

@@ -2,7 +2,6 @@ package query
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"AtlHyper/atlhyper_agent_v2/sdk"
 
 	"AtlHyper/model_v3/apm"
 )
@@ -287,7 +288,7 @@ type argCapture struct {
 	args [][]any
 }
 
-func (c *argCapture) Query(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
+func (c *argCapture) Query(ctx context.Context, q string, args ...any) (sdk.Rows, error) {
 	c.args = append(c.args, args)
 	return c.sqlCapture.Query(ctx, q, args...)
 }

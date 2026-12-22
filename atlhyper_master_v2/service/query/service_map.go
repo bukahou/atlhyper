@@ -28,10 +28,11 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 	if err != nil || snap == nil {
 		return nil, err
 	}
+	window := apmDataWindow(snap, win)
 	snap = withAPMWindow(snap, win)
 	if snap.OTel == nil || snap.OTel.APMTopology == nil {
 		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{},
-			IdleAfterSeconds: idleAfterSeconds, EntryWindowSeconds: entryWindowSeconds}, nil
+			IdleAfterSeconds: idleAfterSeconds, EntryWindowSeconds: entryWindowSeconds, Window: window}, nil
 	}
 	risks := map[string]*aiops.EntityRisk{}
 	if q.aiopsEngine != nil {
@@ -46,6 +47,7 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 		graph = q.aiopsEngine.GetGraph(clusterID)
 	}
 	markIdleCalls(m, snap, graph)
+	m.Window = window
 	return m, nil
 }
 
