@@ -29,8 +29,10 @@ func WithBrief(c *model.IncidentChain, detail *aiops.IncidentDetail, line LineRe
 	}
 	focus := focusLane(c.Lanes, detail)
 	if focus != nil {
-		c.Brief.FocusLane = focus.Key
-		if focus.Metric != nil && line != nil {
+		if focus.Type != "external" { // 外部一行画的是打开要多久，看不出打不开：侧卡不画，失败了几次写在影响里
+			c.Brief.FocusLane = focus.Key
+		}
+		if c.Brief.FocusLane != "" && focus.Metric != nil && line != nil {
 			c.Brief.Line = line(focus.Metric.Key)
 		}
 		c.Brief.Impact = append(c.Brief.Impact, laneImpact(focus, focus)...)
@@ -182,8 +184,11 @@ func knownOf(l *model.ChainLane, times []string, live bool) *model.Phrase {
 	return &p
 }
 
-// abnormalEndOf 出问题到哪一刻为止：进行中的到时间轴终点（to，不含），其余到异常结束
+// abnormalEndOf 出问题到哪一刻为止：进行中的到时间轴终点（to，不含），已回落、正在确认的到回落那一刻，其余到异常结束
 func abnormalEndOf(detail *aiops.IncidentDetail, to time.Time) time.Time {
+	if detail.Clearing != nil {
+		return detail.Clearing.Since
+	}
 	if detail.State == aiops.StateWarning || detail.State == aiops.StateIncident {
 		return to
 	}

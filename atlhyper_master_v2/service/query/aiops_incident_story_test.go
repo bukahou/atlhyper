@@ -49,8 +49,8 @@ func TestIncidentStory(t *testing.T) {
 	}
 	recovered := func(d *aiops.IncidentDetail) { d.State, d.DurationS = aiops.StateRecovery, 19*60 }
 	rollout := &fixedChanges{items: []model.ChangeItem{
-		{At: storyMin(-1).Format(time.RFC3339), Kind: changes.KindRollout, Entity: model.ChangeEntity{Name: "other"}, Detail: []byte(`{}`)},
-		{At: storyMin(-2).Format(time.RFC3339), Kind: changes.KindRollout, Entity: model.ChangeEntity{Name: "checkout"}, Detail: []byte(`{"images":[{"container":"app","from":"example/checkout:3.5.5-aaa1111","to":"example/checkout:3.5.6-abc1234"}]}`)},
+		{At: storyMin(-1).Format(time.RFC3339), Kind: changes.KindRollout, Entity: model.ChangeEntity{Key: "staging/deployment/checkout", Namespace: "staging", Name: "checkout"}, Detail: []byte(`{}`)},
+		{At: storyMin(-2).Format(time.RFC3339), Kind: changes.KindRollout, Entity: model.ChangeEntity{Key: "shop/deployment/checkout", Namespace: "shop", Name: "checkout"}, Detail: []byte(`{"images":[{"container":"app","from":"example/checkout:3.5.5-aaa1111","to":"example/checkout:3.5.6-abc1234"}]}`)},
 	}}
 	for _, c := range []struct {
 		name    string
@@ -71,7 +71,7 @@ func TestIncidentStory(t *testing.T) {
 		{"计划内（发布）：发布、断开、恢复、关闭", base(func(d *aiops.IncidentDetail) {
 			recovered(d)
 			d.State, d.DurationS, d.ResolvedAt = aiops.StateStable, 60, ptr(storyMin(11))
-			d.Expected = &aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout, Label: "checkout", Until: storyMin(2)}
+			d.Expected = &aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout, Label: "checkout", Ref: `["shop/Deployment/checkout"]`, Until: storyMin(2)}
 		}), reportsOf{}, enricher.AnalysisJob{}, "none", "release started recovered closed", ""},
 		{"计划内（维护时段）：没有发布这一刻", base(func(d *aiops.IncidentDetail) {
 			d.Expected = &aiops.IncidentExpected{Kind: aiops.ExpectedKindWindow, Label: "checkout", Until: storyMin(30)}
@@ -100,7 +100,7 @@ func TestIncidentStory(t *testing.T) {
 		if isRollout := c.detail.Expected != nil && c.detail.Expected.Kind == aiops.ExpectedKindRollout; (d.ExpectedRelease != nil) != isRollout {
 			t.Errorf("%s：只有计划内的发布带那次发布：%+v", c.name, d.ExpectedRelease)
 		} else if isRollout && (d.ExpectedRelease.From != "3.5.5-aaa1111" || d.ExpectedRelease.To != "3.5.6-abc1234") {
-			t.Errorf("%s：按工作负载名找、带前后标签：%+v", c.name, d.ExpectedRelease)
+			t.Errorf("%s：按记下的工作负载找（别的命名空间里同名的不算）、带前后标签：%+v", c.name, d.ExpectedRelease)
 		}
 		for _, m := range inv.Moments {
 			if m.Kind == aiops.MomentChanged && (m.Ref != "2222222" || m.URL == "") {

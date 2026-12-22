@@ -6,10 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/expected"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -39,12 +42,13 @@ func (q *AIOpsQuery) momentsOf(ctx context.Context, detail *aiops.IncidentDetail
 	return aiops.MomentsOf(detail)
 }
 
-// expectedRelease 计划内的发布：按工作负载名在变更记录里找中断开始前最近的那次；读不到、没查到为 nil（页面少写一行）
+// expectedRelease 计划内的发布：按记下的工作负载在变更记录里找中断开始前最近的那次；读不到、没查到为 nil（页面少写一行）
 func (q *AIOpsQuery) expectedRelease(ctx context.Context, detail *aiops.IncidentDetail) *aiops.IncidentRelease {
 	x := detail.Expected
 	if x == nil || x.Kind != aiops.ExpectedKindRollout || q.changes == nil {
 		return nil
 	}
+	workloads := expected.RolloutWorkloads(x.Ref)
 	resp, err := q.changes.ListChanges(ctx, model.ChangeListQuery{ClusterID: detail.ClusterID, From: detail.StartedAt.Add(-expectedReleaseBefore), To: detail.StartedAt.Add(time.Minute),
 		Kinds: []string{changes.KindRollout}, Limit: 200})
 	if err != nil {
@@ -53,7 +57,7 @@ func (q *AIOpsQuery) expectedRelease(ctx context.Context, detail *aiops.Incident
 	}
 	for _, it := range resp.Items { // 时间倒序：第一条就是最近的
 		at, err := time.Parse(time.RFC3339, it.At)
-		if err != nil || it.Entity.Name != x.Label {
+		if err != nil || !slices.ContainsFunc(workloads, func(key string) bool { return strings.EqualFold(key, it.Entity.Key) }) {
 			continue
 		}
 		from, to := chain.RolloutTags(it.Detail)

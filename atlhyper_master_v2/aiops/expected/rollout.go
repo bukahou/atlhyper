@@ -50,6 +50,15 @@ func NewRolloutJudge(snaps Snapshots, rollouts Rollouts) *RolloutJudge {
 // Kind 见 Judge
 func (j *RolloutJudge) Kind() string { return aiops.ExpectedKindRollout }
 
+// RolloutWorkloads 计划内的发布记下的编号（IncidentExpected.Ref）→ 正在发布的工作负载键（cluster.ObjectKey 的写法）；认不出为 nil
+func RolloutWorkloads(ref string) []string {
+	var keys []string
+	if json.Unmarshal([]byte(ref), &keys) != nil {
+		return nil
+	}
+	return keys
+}
+
 // assessment 中断背后的工作负载这一刻的发布情况
 type assessment struct {
 	expected *aiops.ExpectedInterruption // 起止与名字；nil = 不是每个后端都在做注定会断的发布

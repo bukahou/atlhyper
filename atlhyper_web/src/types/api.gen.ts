@@ -9130,7 +9130,7 @@ export interface components {
         };
         /** @description 事件页第一屏要的归纳 */
         ChainBrief: {
-            /** @description 侧卡画哪一环（ChainLane.key）：出问题的那一环；没有能画的为空串 */
+            /** @description 侧卡画哪一环（ChainLane.key）：出问题的那一环；没有能画的（从外面打不开的事件：外部一行画的是打开要多久，看不出打不开）为空串 */
             focusLane: string;
             /** @description 那一环同一个指标的告警线；这个指标上没有线、或看的人没有权限看条件的阈值时为 null */
             line: components["schemas"]["ChainLine"] | null;

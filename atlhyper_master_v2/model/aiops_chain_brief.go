@@ -19,7 +19,7 @@ const (
 
 // ChainBrief 事件页第一屏要的归纳
 type ChainBrief struct {
-	// FocusLane 侧卡画哪一环（ChainLane.Key）：出问题的那一环；没有能画的为空串
+	// FocusLane 侧卡画哪一环（ChainLane.Key）：出问题的那一环；没有能画的（从外面打不开的事件：外部一行画的是打开要多久，看不出打不开）为空串
 	FocusLane string `json:"focusLane"`
 	// Line 那一环同一个指标的告警线；这个指标上没有线为 null
 	Line *ChainLine `json:"line"`

@@ -162,7 +162,7 @@ func TestBrief_SuspectDeploy(t *testing.T) {
 	}
 }
 
-// 从外面打不开的：侧卡画外部那一行，影响写失败了几次
+// 从外面打不开的：影响写失败了几次；外部一行画的是打开要多久，看不出打不开，侧卡不画
 func TestBrief_ExternalProbe(t *testing.T) {
 	d := detailOf("shop/ingress/web", member("shop", "ingress", "web"))
 	d.Detector = &aiops.IncidentDetector{Key: "external_unreachable", Target: "shop.example.com"}
@@ -171,8 +171,8 @@ func TestBrief_ExternalProbe(t *testing.T) {
 		Values: make([]*float64, len(c.Timestamps)), Role: model.ChainRolePropagated, Status: "ok", OnsetIndex: new(int), ProbeFailures: 3}
 	c.Lanes = append([]model.ChainLane{ext}, c.Lanes...)
 	WithBrief(c, d, nil)
-	if c.Brief.FocusLane != "lane-ext" {
-		t.Errorf("从外面打不开的画外部那一行：%q", c.Brief.FocusLane)
+	if c.Brief.FocusLane != "" {
+		t.Errorf("侧卡不画打开要多久：%q", c.Brief.FocusLane)
 	}
 	if p := phraseOf(c.Brief.Impact, insight.CodeIncidentImpactProbe); p == nil || p.Params["host"] != "shop.example.com" || p.Params["count"] != 3 {
 		t.Errorf("影响：%+v", c.Brief.Impact)
