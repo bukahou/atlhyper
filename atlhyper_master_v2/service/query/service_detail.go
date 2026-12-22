@@ -1,6 +1,7 @@
 // atlhyper_master_v2/service/query/service_detail.go
 // 一个服务的详情：都从最新快照里取（链路统计、拓扑、接口、1 小时序列、按对应规则认到的工作负载与它的 K8s 事件）；
-// 没有链路数据的服务（带选择器的 K8s Service）也能取，链路那几部分为空
+// 没有链路数据的服务（带选择器的 K8s Service）也能取，链路那几部分为空。
+// 名字给链路里的服务名或 K8s Service 名都行：先认成链路里的那一个（TracedServiceNamed），下面每一部分都按它取
 package query
 
 import (
@@ -30,6 +31,8 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 	}
 	// 引擎的实体按最新的快照建：不带环境时按最新快照里这个服务的环境认实体（只有一个环境时就是它）
 	live := snap
+	asked := model.ServiceNameRef{Namespace: namespace, Name: name}
+	namespace, name, env = tracedServiceNamed(live, namespace, name, env)
 	entityKey := serviceEntityKey(live, namespace, name, env)
 	snap = withAPMWindow(snap, win)
 	var risk *aiops.EntityRisk
@@ -41,7 +44,11 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 		}
 	}
 	out := serviceDetail(snap, clusterID, namespace, name, risk, env)
+	if out != nil && (asked.Namespace != namespace || asked.Name != name) {
+		out.ViaK8sService = &asked
+	}
 	if out != nil {
+		out.SeenInTraces = out.SeenInTraces || serviceresolve.Of(live).KnownInTraces(namespace, name)
 		out.EntryHosts = entryHostsOf(snap, serviceresolve.Of(snap).BackendKeysOf(namespace, name))
 	}
 	if out != nil && q.aiopsEngine != nil {
@@ -59,6 +66,28 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 		}
 	}
 	return out, nil
+}
+
+// TracedServiceNamed 按名字（链路里的服务名或 K8s Service 名）查服务时查的是链路里的哪一个（规则见 serviceresolve.Resolver.ServiceNamed）。
+// 没给环境而 K8s Service 的落点认得出环境时补上那个环境；对不上、没有快照时原样
+func (q *ServicesQuery) TracedServiceNamed(_ context.Context, clusterID, namespace, name string, env *string) (string, string, *string, error) {
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil {
+		return "", "", nil, err
+	}
+	ns, n, e := tracedServiceNamed(snap, namespace, name, env)
+	return ns, n, e, nil
+}
+
+func tracedServiceNamed(snap *cluster.ClusterSnapshot, namespace, name string, env *string) (string, string, *string) {
+	if snap == nil {
+		return namespace, name, env
+	}
+	id, viaK8s := serviceresolve.Of(snap).ServiceNamed(namespace, name)
+	if viaK8s && env == nil && id.Env != "" {
+		env = &id.Env
+	}
+	return id.Namespace, id.Name, env
 }
 
 // ServiceUsualRanges 一个服务每项有基线的指标平时的范围（服务名按对应规则认成引擎里的实体，与服务详情同一份）
@@ -86,8 +115,9 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 			svc = &snap.Services[i]
 		}
 	}
-	// 所选时段里没有请求的链路名：最近 7 天见过就照样打开（没有链路数据的样子），运行时、剖析页签才有地方显示
-	if a == nil && (svc == nil || !isK8sService(svc)) && !serviceresolve.Of(snap).SeenInTraces(ns, name) {
+	// 所选时段里没有请求的链路名：最近 7 天见过就照样打开（统计为空），运行时、剖析页签才有地方显示
+	seen := a != nil || pick.required || serviceresolve.Of(snap).KnownInTraces(ns, name)
+	if !seen && (svc == nil || !isK8sService(svc)) {
 		return nil
 	}
 	var ts *cluster.APMServiceTimeSeries
@@ -106,6 +136,7 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 	row.K8s = serviceK8sRef(target)
 	out := &model.ServiceDetailView{
 		Service:             row,
+		SeenInTraces:        seen,
 		Environments:        pick.environments,
 		EnvironmentRequired: pick.required,
 		Series:              detailSeries(ts),

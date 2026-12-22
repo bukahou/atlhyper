@@ -4,6 +4,7 @@
  * 服务详情（/services/{namespace}/{name}?tab=&env=）：标题与状态、环境、页签（概览、接口、运行时、K8s 事件、配置），
  * 整页数据来自一个详情接口；最近的变更按同名工作负载取。没有链路数据的服务标题旁标出来，链路那几块显示各自的空状态。
  * 没带 env 而这个服务有几个环境时，后端不合在一起算（environmentRequired），页面先让人在标题里选环境。
+ * 地址里的名字也可以是 K8s Service 名：后端认成链路里的那个服务，标题写链路里的名字并标出从哪个 Service 认到的。
  */
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -63,15 +64,19 @@ export default function ServiceDetailPage() {
   const detail = query.data;
   const status = detail?.service.status;
   const w = detail?.workload;
+  // 标题与跳转用链路里的名字（地址里给的可以是 K8s Service 名）；还没读到时先写地址里的
+  const shownNs = detail?.service.namespace ?? ns;
+  const shownName = detail?.service.name ?? name;
   // 只有 404 算「没有这个服务」；其余错误照常显示取数失败与重试
   const notFound = !detail && query.isError && isAxiosError(query.error) && query.error.response?.status === 404;
 
   const title = (
     <span className="row wrap">
-      <span className="mono">{name}</span>
+      <span className="mono">{shownName}</span>
       {status && <Pill tone={toneOf(status.tone)}>{s.status[status.code] ?? status.code}</Pill>}
-      {detail && !detail.service.traced && <Tag>{s.untraced.tag}</Tag>}
-      <Tag line>{ns}</Tag>
+      {detail && !detail.service.traced && !detail.environmentRequired && <Tag>{detail.seenInTraces ? s.untraced.idleTag : s.untraced.tag}</Tag>}
+      <Tag line>{shownNs}</Tag>
+      {detail?.viaK8sService && <Tag line>{fill(s.k8s.via, { name: `${detail.viaK8sService.namespace}/${detail.viaK8sService.name}` })}</Tag>}
       {detail && <ServiceEnvironments detail={detail} tab={tab} />}
       {detail && <ServiceK8sTag service={detail.service} />}
       {w && <Tag line>{fill(d.workloadTag, { kind: t.ui.resources.kinds[w.kind] ?? w.kind, ready: w.ready, desired: w.desired })}</Tag>}
@@ -84,8 +89,8 @@ export default function ServiceDetailPage() {
         title={title}
         actions={
           <span className="row wrap">
-            <Btn small icon="trace" href={paths.traces(name)}>{d.traces}</Btn>
-            <Btn small icon="logs" href={paths.logs(name)}>{d.logs}</Btn>
+            <Btn small icon="trace" href={paths.traces(shownName)}>{d.traces}</Btn>
+            <Btn small icon="logs" href={paths.logs(shownName)}>{d.logs}</Btn>
             <AskButton>{d.ask}</AskButton>
           </span>
         }
@@ -146,8 +151,8 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
       {v.service.traced ? (
         <ServiceChartsWithReleases detail={v} />
       ) : (
-        // 没有链路：三张空图收成一行说明
-        <ServiceNoTracesNote namespace={k8sNs} workload={v.workload} />
+        // 没有统计：三张空图收成一行说明
+        <ServiceNoTracesNote namespace={k8sNs} workload={v.workload} seenInTraces={v.seenInTraces} />
       )}
       <ServicePodResources namespace={k8sNs} workload={v.workload} />
       <ServiceCalls callers={v.callers} callees={v.callees} unresolved={v.calleesUnresolved} truncated={v.callsTruncated} entryHosts={v.entryHosts} />

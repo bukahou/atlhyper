@@ -79,6 +79,8 @@ export const insightZh = {
     "service.affected": "它自己没有异常，风险是依赖传过来的。",
     "service.ok": "一切正常，P95 是 {p95Ms}。",
     "service.unknown": "AtlHyper 还没有它的风险数据。P95 是 {p95Ms}。",
+    "service.no_requests": "这段时间里它没有请求，所以没有请求量、错误率和延迟。运行时、剖析和 K8s 信息照常可看。",
+    "service.env_required": "它在 {count} 个环境里都有数据，不合在一起算：先选一个环境。",
     "service.untraced": "它没有链路数据：请求量、延迟和调用关系要接入链路后才有。运行时、剖析和 K8s 信息照常可看。",
     "service.time_in": "时间主要花在调用 {callee} 上（{pct}%）。",
     "service.time_in_minor": "下游里花时间最多的是调用 {callee}（{pct}%），不到一半。",

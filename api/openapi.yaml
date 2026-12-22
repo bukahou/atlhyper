@@ -18953,7 +18953,7 @@ components:
           type: string
         traced:
           type: boolean
-          description: 有没有链路数据；没有时请求量、错误率、延迟都是 0，曲线为空
+          description: 所选时段里有没有链路数据；没有时请求量、错误率、延迟都是 0（不是真的 0，页面不显示），曲线为空
         rps:
           type: number
         errorPct:
@@ -19049,7 +19049,7 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, environments, environmentRequired, workload, series, operations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, usage]
+      required: [service, viaK8sService, seenInTraces, environments, environmentRequired, workload, series, operations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, usage]
       properties:
         environments:
           type: array
@@ -19068,6 +19068,20 @@ components:
         environmentRequired:
           type: boolean
           description: 没指定环境而这个服务有几个环境：统计、曲线、接口为空（不合在一起算），页面先让人选环境
+        viaK8sService:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [namespace, name]
+          description: 请求里给的是 K8s Service 名、它在链路里叫别的名字时，请求里的那个名字（service 是链路里的那个，数都是它的）；本来就是链路名、或对不上链路里任何服务时为 null
+          properties:
+            namespace:
+              type: string
+            name:
+              type: string
+        seenInTraces:
+          type: boolean
+          description: 链路里有没有这个服务。为 true 而 service.traced 为 false = 有链路数据，只是所选时段里没有请求（或要先选环境）；两者都为 false = 没有链路数据
         calleesUnresolved:
           $ref: '#/components/schemas/ServiceCallsUnresolved'
         callsTruncated:
@@ -21951,6 +21965,8 @@ components:
       - service.ok
       - service.unknown
       - service.untraced
+      - service.no_requests
+      - service.env_required
       - service.time_in
       - service.time_in_minor
       - service.pods_not_ready

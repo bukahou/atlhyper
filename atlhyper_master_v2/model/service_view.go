@@ -43,7 +43,7 @@ type ServiceRow struct {
 	// DistinguishBy 列表里有同名的服务时这一行靠什么分开（DistinguishSameNames：environment / namespace / both）；
 	// 名字唯一、没有链路数据的为空串
 	DistinguishBy string `json:"distinguishBy"`
-	// Traced 有没有链路数据；没有时请求量、错误率、延迟都是 0，曲线为空
+	// Traced 所选时段里有没有链路数据；没有时请求量、错误率、延迟都是 0（不是真的 0，页面不显示），曲线为空
 	Traced   bool    `json:"traced"`
 	RPS      float64 `json:"rps"`
 	ErrorPct float64 `json:"errorPct"` // 0–100
@@ -124,9 +124,21 @@ type NamespaceFacet struct {
 	Count int    `json:"count"`
 }
 
+// ServiceNameRef 一个服务的命名空间与名字
+type ServiceNameRef struct {
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+}
+
 // ServiceDetailView 一个服务的详情（GET /api/v2/observe/services/{namespace}/{name}）
 type ServiceDetailView struct {
+	// Service 链路里的那个服务（命名空间、名字、环境都是链路里的）；对不上链路里任何服务的 K8s Service 是它自己
 	Service ServiceRow `json:"service"`
+	// ViaK8sService 请求里给的是 K8s Service 名、它在链路里叫别的名字时，请求里的那个名字；本来就是链路名时为 null
+	ViaK8sService *ServiceNameRef `json:"viaK8sService"`
+	// SeenInTraces 链路里有没有这个服务（服务清单，或最近见过的对应里有）。它为 true 而 service.traced 为 false
+	// = 有链路数据，只是所选时段里没有请求（或要先选环境）；两者都为 false = 没有链路数据
+	SeenInTraces bool `json:"seenInTraces"`
 	// Environments 同一个（命名空间，服务名）在所选时段里有数据的环境（按名字排，未标环境排最后；请求里指定了、但这段时间没有数据的也列上）
 	Environments []ServiceEnvironment `json:"environments"`
 	// EnvironmentRequired 没指定环境而这个服务有几个环境：链路那几部分（统计、曲线、接口）不合在一起算、为空，页面先让人选环境

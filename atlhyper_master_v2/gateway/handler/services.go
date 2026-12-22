@@ -8,8 +8,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// serviceListReader 只用这两个方法（service.Query 满足）
+// serviceListReader 只用这几个方法（service.Query 满足）
 type serviceListReader interface {
+	TracedServiceNamed(ctx context.Context, clusterID, namespace, name string, env *string) (tracedNamespace, tracedName string, tracedEnv *string, err error)
 	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error)
 	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow, env *string) (*model.ServiceDetailView, error)
 	GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error)
@@ -122,7 +123,7 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// Detail GET /api/v2/observe/services/{namespace}/{name}：一个服务的详情；链路里没有这个服务时 404 not_found
+// Detail GET /api/v2/observe/services/{namespace}/{name}：一个服务的详情（name 是链路里的服务名或 K8s Service 名）；两边都没有时 404 not_found
 func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	clusterID, ns, name := ClusterIDFromQuery(r), r.PathValue("namespace"), r.PathValue("name")
 	if clusterID == "" || ns == "" || name == "" {
@@ -134,7 +135,13 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
 		return
 	}
-	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Detail: true, Series: true, Service: name, Namespace: ns, Env: env})
+	// 曲线只查这一个服务的：按链路里的名字查（请求里给的可以是 K8s Service 名）
+	tracedNs, tracedName, tracedEnv, err := h.svc.TracedServiceNamed(r.Context(), clusterID, ns, name, env)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "读取服务详情失败")
+		return
+	}
+	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Detail: true, Series: true, Service: tracedName, Namespace: tracedNs, Env: tracedEnv})
 	if !ok {
 		return
 	}

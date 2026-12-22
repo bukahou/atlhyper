@@ -15,6 +15,7 @@ type fakeServiceList struct {
 	out    *model.ServiceListView
 	detail *model.ServiceDetailView
 	graph  *model.ServiceMapView
+	traced *model.ServiceNameRef // 名字认成链路里的哪一个；nil = 原样
 }
 
 func (f fakeServiceList) GetServiceMap(context.Context, string, *model.APMWindow) (*model.ServiceMapView, error) {
@@ -23,6 +24,13 @@ func (f fakeServiceList) GetServiceMap(context.Context, string, *model.APMWindow
 
 func (f fakeServiceList) ListServiceRows(context.Context, string, *model.APMWindow, *string) (*model.ServiceListView, error) {
 	return f.out, nil
+}
+
+func (f fakeServiceList) TracedServiceNamed(_ context.Context, _, ns, name string, env *string) (string, string, *string, error) {
+	if f.traced != nil {
+		return f.traced.Namespace, f.traced.Name, env, nil
+	}
+	return ns, name, env, nil
 }
 
 func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string, _ *model.APMWindow, _ *string) (*model.ServiceDetailView, error) {
@@ -68,6 +76,8 @@ func TestServices_Responses(t *testing.T) {
 
 func TestServiceDetail_Responses(t *testing.T) {
 	d := &model.ServiceDetailView{
+		ViaK8sService: &model.ServiceNameRef{Namespace: "shop-dev", Name: "checkout-api"},
+		SeenInTraces:  true,
 		Environments:  []model.ServiceEnvironment{{Name: "dev", Current: true}},
 		LatencyTarget: &model.ServiceLatencyTarget{Host: "shop.example.com", P95Ms: 300},
 		Abnormal:      []model.ServiceAbnormalMetric{{Metric: "apm_error_rate", Unit: "pct", Current: 5, Baseline: 0.1}},
@@ -191,5 +201,24 @@ func TestEnvParam(t *testing.T) {
 	}
 	if _, ok := get("&env=" + strings.Repeat("x", maxEnvParamLen+1)); ok {
 		t.Error("超长应当不认")
+	}
+}
+
+type recordedWindow struct{ want APMRequest }
+
+func (f *recordedWindow) FetchAPMWindow(_ *http.Request, _ string, want APMRequest) (*model.APMWindow, error) {
+	f.want = want
+	return &model.APMWindow{}, nil
+}
+
+// 按 K8s Service 名打开详情：曲线按链路里的名字查，不拿 K8s 名去查出一条空的
+func TestServiceDetail_SeriesByTracedName(t *testing.T) {
+	win := &recordedWindow{}
+	h := NewServicesHandler(fakeServiceList{detail: &model.ServiceDetailView{}, traced: &model.ServiceNameRef{Namespace: "shop", Name: "gateway-dev"}}, win)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/observe/services/{namespace}/{name}", h.Detail)
+	mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v2/observe/services/edge/gateway?cluster_id=c1", nil))
+	if win.want.Service != "gateway-dev" || win.want.Namespace != "shop" {
+		t.Errorf("曲线按链路里的名字查：%+v", win.want)
 	}
 }

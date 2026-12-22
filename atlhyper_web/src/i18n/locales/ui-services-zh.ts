@@ -23,6 +23,8 @@ export const servicesZh = {
     empty: "没有。集群里带选择器的 Service 都有链路数据。",
     noMatch: "这个命名空间里没有。",
     tag: "没有链路数据",
+    // 有链路数据，只是所选时段里没有请求
+    idleTag: "这段时间没有请求",
     // 背后是同一个工作负载的几个 Service 并成一行（后端按选择器认到的工作负载并）
     also: "同一组 Pod 还有：{names}",
   },
@@ -38,6 +40,8 @@ export const servicesZh = {
   // 服务对到的 K8s 对象（落点）：与服务的命名空间不同时标出；依据由后端给
   k8s: {
     runsIn: "跑在 {namespace}",
+    // 按 K8s Service 名打开、它在链路里叫别的名字时标出是从哪个 Service 认到的
+    via: "K8s Service：{name}",
     none: "没对上 K8s 对象",
     basis: { pod: "按数据带的 Pod 认出", workload: "按数据带的工作负载名认出", name: "按同名的 Service 或工作负载认出" } satisfies Record<NonNullable<Schemas["ServiceRow"]["k8s"]>["basis"], string> as Record<NonNullable<Schemas["ServiceRow"]["k8s"]>["basis"], string>,
   },
@@ -150,7 +154,8 @@ export const servicesZh = {
     events: { title: "K8s 事件", all: "全部 K8s 事件", empty: "现在没有这个服务的事件。", noWorkload: "认不出这个服务的工作负载，没法取它的事件。" },
     changes: "最近的变更",
     noTraces: "这个服务没有链路数据，请求量、错误率、延迟三张图都是空的。接上 OpenTelemetry 之后才有。",
-    // 下面的 Pod 资源这段时间有数据时接在 noTraces 后面
+    noRequests: "这段时间里这个服务没有请求，请求量、错误率、延迟三张图都是空的。换一段时间再看。",
+    // 下面的 Pod 资源这段时间有数据时接在 noTraces / noRequests 后面
     noTracesPodsOk: "下面的 Pod 资源来自 kubelet 统计，不受影响。",
     changesNoWorkload: "认不出这个服务的工作负载，没法列它的变更。",
     slow: { title: "这段时间最慢的请求", all: "全部链路", empty: "这段时间没有这个服务的请求。" },
