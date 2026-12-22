@@ -63,26 +63,29 @@ type linkedIncident struct {
 	headline string
 }
 
-// rootFinding 源头最近一次调查的根因那一句与时刻
+// rootFinding 源头最近一次调查的根因那一句，与按几点的情况查的、那之后源头变了没有（asOfNote）；unread 没读到
 type rootFinding struct {
 	statement  string
 	confidence float64
-	at         time.Time
+	asOf       string
+	unread     bool
 }
 
 // incidentLinks 这起事件的归并关系：归到的源头（受影响的一起才有）与源头的调查结论，归到它下面的受影响事件（源头才有）
 type incidentLinks struct {
-	root     *linkedIncident
-	finding  *rootFinding
-	impacted []linkedIncident
-	total    int // 归到它下面的一共几起（impacted 可能截断）
+	root *linkedIncident
+	// rootUnread 归到了源头下、但源头的记录没读到：源头的事件号
+	rootUnread string
+	finding    *rootFinding
+	impacted   []linkedIncident
+	total      int // 归到它下面的一共几起（impacted 可能截断）
 	// affected 被这一起连带、自己没开事件的对象（见 impacts_context.go）
 	affected []aiops.IncidentAffected
 }
 
 // empty 没有任何归并关系，也没有被连带的对象
 func (l *incidentLinks) empty() bool {
-	return l == nil || (l.root == nil && l.total == 0 && len(l.affected) == 0)
+	return l == nil || (l.root == nil && l.rootUnread == "" && l.total == 0 && len(l.affected) == 0)
 }
 
 // readLinks 读这起事件的归并关系；没接上、没有关联时为 nil。另一端的事件读不到的跳过
@@ -99,7 +102,9 @@ func (e *Enricher) readLinks(ctx context.Context, inc *database.AIOpsIncident) *
 	if root != nil {
 		out.root = e.linkedOf(ctx, *root)
 		if out.root != nil {
-			out.finding = e.rootFindingOf(ctx, root.IncidentID)
+			out.finding = e.rootFindingOf(ctx, out.root.row)
+		} else {
+			out.rootUnread = root.IncidentID
 		}
 	}
 	for _, ref := range impacted[:min(len(impacted), MaxLinkedEntries)] {
@@ -145,28 +150,34 @@ func headlineForModel(evidence []aiops.IncidentEvidence) string {
 	return text
 }
 
-// rootFindingOf 源头最近一次带结构化结论的调查；没有、读不到为 nil
-func (e *Enricher) rootFindingOf(ctx context.Context, rootID string) *rootFinding {
+// rootFindingOf 源头最近一次带结构化结论的调查；还没有为 nil
+func (e *Enricher) rootFindingOf(ctx context.Context, root *database.AIOpsIncident) *rootFinding {
 	if e.reportRepo == nil {
 		return nil
 	}
-	reports, err := e.reportRepo.ListByIncident(ctx, rootID)
+	reports, err := e.reportRepo.ListByIncident(ctx, root.ID)
 	if err != nil {
-		log.Warn("读源头的调查失败，上下文里不带源头的结论", "root", rootID, "err", err)
+		log.Warn("读源头的调查失败，上下文写明没读到", "root", root.ID, "err", err)
+		return &rootFinding{unread: true}
+	}
+	r := database.LatestReport(reports, ai.RoleAnalysis, structured)
+	if r == nil {
 		return nil
 	}
-	for _, r := range reports { // 按时间倒序：第一条就是最近的
-		if r.Role != ai.RoleAnalysis || r.Findings == "" {
-			continue
-		}
-		var f model.InvestigationFindings
-		if err := json.Unmarshal([]byte(r.Findings), &f); err != nil || f.RootCause.Statement == "" {
-			return nil
-		}
-		return &rootFinding{statement: f.RootCause.Statement, confidence: f.Confidence, at: r.CreatedAt}
+	timeline, err := e.incidentRepo.GetTimeline(ctx, root.ID)
+	if err != nil {
+		log.Warn("读源头的时间线失败，上下文写明没读到", "root", root.ID, "err", err)
+		return &rootFinding{unread: true}
 	}
-	return nil
+	var f model.InvestigationFindings
+	if err := json.Unmarshal([]byte(r.Findings), &f); err != nil || f.RootCause.Statement == "" {
+		return nil
+	}
+	return &rootFinding{statement: f.RootCause.Statement, confidence: f.Confidence, asOf: asOfNote(r, root, timeline, e.location)}
 }
+
+// structured 交了结构化结论的报告（旧的文字报告没有）
+func structured(r *database.AIReport) bool { return r.Findings != "" }
 
 // hide 去掉主体在测试工具名单命名空间里的另一端（与同时段、同组的事件同一条规则）
 func (l *incidentLinks) hide(list testtools.List) {
@@ -226,11 +237,17 @@ func describeLinks(l *incidentLinks, loc *time.Location) string {
 			fmt.Fprintf(&b, "源头的主证据：%s\n", l.root.headline)
 		}
 		b.WriteString("归到源头下的事件不另外自动调查、不自动起草复盘，以源头为准；查这一起时先看源头的问题是不是也解释了它，解释不了的再查它自己的原因。\n")
-		if f := l.finding; f != nil {
-			fmt.Fprintf(&b, "源头的调查结论（%s）：%s（把握 %.0f%%）\n", stamp(f.at.In(locOr(loc, f.at))), f.statement, f.confidence*100)
-		} else {
+		switch f := l.finding; {
+		case f == nil:
 			b.WriteString("源头还没有调查结论。\n")
+		case f.unread:
+			b.WriteString("源头的调查结论没读到（读库失败），不能据此说源头还没查过。\n")
+		default:
+			fmt.Fprintf(&b, "源头的调查结论（%s）：%s（把握 %.0f%%）\n", f.asOf, f.statement, f.confidence*100)
 		}
+	}
+	if l.rootUnread != "" {
+		fmt.Fprintf(&b, "这起事件归到源头 %s 下（受它影响），但源头的记录没读到（读库失败）。\n", l.rootUnread)
 	}
 	if l.total > 0 {
 		fmt.Fprintf(&b, "这起事件是源头：下面 %d 起事件按依赖路径归到它下面（受它影响）：\n", l.total)

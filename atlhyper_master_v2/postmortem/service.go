@@ -92,9 +92,11 @@ func (s *Service) Update(ctx context.Context, incidentID string, upd model.Postm
 	if err := s.checkOwners(ctx, upd.ActionItems); err != nil {
 		return nil, err
 	}
+	before := touchedBy(row)
 	if err := setContent(row, *upd.Sections, upd.ActionItems); err != nil {
 		return nil, err
 	}
+	row.Edited = row.Edited || touchedBy(row) != before
 	row.Status, row.UpdatedAt, row.SkipReason = model.PostmortemDraft, s.now().UTC(), ""
 	if err := s.repo.Save(ctx, row); err != nil {
 		return nil, fmt.Errorf("保存复盘: %w", err)
@@ -167,7 +169,7 @@ func (s *Service) load(ctx context.Context, incidentID string) (*aiops.IncidentD
 
 func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *database.IncidentPostmortem) (*model.Postmortem, error) {
 	out := &model.Postmortem{IncidentID: d.ID, ClusterID: d.ClusterID, Status: row.Status, Required: model.PostmortemRequired(d.Severity, d.IsExpected()),
-		Ready: ended(d.State), ActionItems: []model.PostmortemActionItem{}, DraftError: row.DraftError, ConfirmedBy: row.ConfirmedBy,
+		Ready: ended(d.State), ActionItems: []model.PostmortemActionItem{}, DraftStaleBy: []string{}, Edited: row.Edited, DraftError: row.DraftError, ConfirmedBy: row.ConfirmedBy,
 		UpdatedAt: row.UpdatedAt.UTC().Format(time.RFC3339)}
 	out.Sections.Improvements = []string{}
 	if g := d.CoGroup; g != nil && !g.Representative {
@@ -201,9 +203,11 @@ func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *databa
 		out.Times = times
 	}
 	if !row.DraftedAt.IsZero() {
-		out.DraftedBy = &model.PostmortemDraftSource{Model: row.DraftModel, At: row.DraftedAt.UTC().Format(time.RFC3339)}
+		out.DraftedBy = &model.PostmortemDraftSource{Model: row.DraftModel, At: row.DraftedAt.UTC().Format(time.RFC3339),
+			EvidenceAt: draftAsOf(row).UTC().Format(time.RFC3339), ReportID: row.DraftReportID}
 		if row.Status == model.PostmortemDraft {
-			out.DraftStale = s.newerFindings(ctx, d.ID, row.DraftedAt)
+			out.DraftStaleBy = s.staleBy(ctx, d, row)
+			out.DraftStale = len(out.DraftStaleBy) > 0
 		}
 	}
 	if !row.ConfirmedAt.IsZero() {
@@ -283,20 +287,42 @@ func draftErrorCode(err error) string {
 
 var _ Postmortems = (*Service)(nil)
 
-// newerFindings 起草之后有没有交了结论的调查（深度分析）：有则草稿可能过时。读不到报告时当没有（只少一个提示，记日志）
-func (s *Service) newerFindings(ctx context.Context, incidentID string, draftedAt time.Time) bool {
-	if s.reports == nil {
-		return false
+// draftAsOf 草稿按几点的情况写的；改版前没记的按起草完的时刻
+func draftAsOf(row *database.IncidentPostmortem) time.Time {
+	if row.DraftEvidenceAt.IsZero() {
+		return row.DraftedAt
 	}
-	reports, err := s.reports.ListByIncident(ctx, incidentID)
-	if err != nil {
-		log.Warn("读调查报告失败，不判草稿是否过时", "incident", incidentID, "err", err)
+	return row.DraftEvidenceAt
+}
+
+// staleBy 草稿取材料之后事件又有了什么：又有了新的调查（写稿的那几分钟里交上来的也算）、又复发了（同一轮里又出问题也算：
+// 恢复那一段与四个时间已经不对）。读不到报告时少一个提示，记日志
+func (s *Service) staleBy(ctx context.Context, d *aiops.IncidentDetail, row *database.IncidentPostmortem) []string {
+	out := []string{}
+	if s.reports != nil {
+		reports, err := s.reports.ListByIncident(ctx, d.ID)
+		if err != nil {
+			log.Warn("读调查报告失败，不判草稿之后有没有新的调查", "incident", d.ID, "err", err)
+		} else if newerThanBasis(reports, row) {
+			out = append(out, model.PostmortemStaleInvestigation)
+		}
+	}
+	if d.Recurrence > 0 && d.LastActiveAt.After(draftAsOf(row)) {
+		out = append(out, model.PostmortemStaleRecurred)
+	}
+	return out
+}
+
+// newerThanBasis 有没有比草稿依据的那一份更新的调查；没记依据（起草时还没有调查、或改版前起草的）时看取材料之后有没有
+func newerThanBasis(reports []*database.AIReport, row *database.IncidentPostmortem) bool {
+	latest := database.LatestReport(reports, reportRoleAnalysis, func(r *database.AIReport) bool { return r.Findings != "" })
+	if latest == nil || latest.ID == row.DraftReportID && row.DraftReportID != 0 {
 		return false
 	}
 	for _, r := range reports {
-		if r.Role == reportRoleAnalysis && r.Findings != "" && r.CreatedAt.After(draftedAt) {
-			return true
+		if r.ID == row.DraftReportID && row.DraftReportID != 0 {
+			return latest.NewerThan(r)
 		}
 	}
-	return false
+	return latest.CreatedAt.After(draftAsOf(row))
 }

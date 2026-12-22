@@ -24,8 +24,16 @@ func NewPlansHandler(planner actions.Planner) *PlansHandler {
 
 // PlanList 方案列表的响应
 type PlanList struct {
+	// Plans 没结束的全都在（排在前面），已结束的最多 maxFinishedPlans 份
 	Plans []*model.ActionPlan `json:"plans"`
+	// FinishedOmitted 更早结束、没有列出来的几份
+	FinishedOmitted int `json:"finishedOmitted"`
+	// Leftover 同一对象上一起事件留下、没有自动改回的方案（按事件查时才有）
+	Leftover []*model.ActionPlan `json:"leftover"`
 }
+
+// maxFinishedPlans 列表里已结束的方案最多几份
+const maxFinishedPlans = 50
 
 // List GET /api/v2/plans?cluster_id=&incident_id=
 func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -35,15 +43,19 @@ func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
 		return
 	}
-	out := PlanList{Plans: []*model.ActionPlan{}}
+	out := PlanList{Plans: []*model.ActionPlan{}, Leftover: []*model.ActionPlan{}}
 	if h.planner != nil {
-		plans, err := h.planner.List(r.Context(), clusterID, q.Get("incident_id"))
+		listing, err := h.planner.ListPlans(r.Context(), clusterID, q.Get("incident_id"), maxFinishedPlans)
 		if err != nil {
 			WriteError(w, http.StatusInternalServerError, "读取方案失败")
 			return
 		}
-		for _, p := range plans {
+		out.FinishedOmitted = listing.FinishedOmitted
+		for _, p := range listing.Plans {
 			out.Plans = append(out.Plans, redactPlan(r, p))
+		}
+		for _, p := range listing.Leftover {
+			out.Leftover = append(out.Leftover, redactPlan(r, p))
 		}
 	}
 	WriteJSON(w, http.StatusOK, out)

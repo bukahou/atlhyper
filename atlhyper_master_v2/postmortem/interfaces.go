@@ -18,8 +18,9 @@ type Postmortems interface {
 	Get(ctx context.Context, incidentID string) (*model.Postmortem, error)
 	// Update 改正文与后续事项；已确认的不能改
 	Update(ctx context.Context, incidentID string, upd model.PostmortemUpdate) (*model.Postmortem, error)
-	// Draft 在后台（重新）起草，立即返回（drafting = true）；同一起事件同时只起草一份。by 是点了起草的人（审计与指令的下发者）
-	Draft(ctx context.Context, incidentID string, by toolbase.Actor) (*model.Postmortem, error)
+	// Draft 在后台（重新）起草，立即返回（drafting = true）；同一起事件同时只起草一份。by 是点了起草的人（审计与指令的下发者）。
+	// 现在的稿有人写过或改过时要 replaceEdited 为真（人确认过换掉），否则返回 model.ErrPostmortemEdited、什么都不做
+	Draft(ctx context.Context, incidentID string, by toolbase.Actor, replaceEdited bool) (*model.Postmortem, error)
 	Confirm(ctx context.Context, incidentID, actor string) (*model.Postmortem, error)
 	Skip(ctx context.Context, incidentID, actor string) (*model.Postmortem, error)
 }

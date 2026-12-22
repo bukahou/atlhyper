@@ -18,6 +18,6 @@ describe("顶栏的时间范围有没有人用", () => {
     const root = path.join(__dirname, "../..");
     const files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f));
     const readers = files.filter((f) => readFileSync(path.join(root, f), "utf8").includes("useUiRangeValue("));
-    expect(readers.map((f) => f.split(path.sep).join("/")).sort()).toEqual(["ui/hooks/useUiRange.ts", "ui/shell/RangeRetentionNote.tsx", "ui/shell/Topbar.tsx", "ui/shell/pops.tsx"]);
+    expect(readers.map((f) => f.split(path.sep).join("/")).sort()).toEqual(["ui/hooks/useUiRange.ts", "ui/shell/RangeFilter.tsx", "ui/shell/RangeRetentionNote.tsx", "ui/shell/Topbar.tsx", "ui/shell/pops.tsx"]);
   });
 });

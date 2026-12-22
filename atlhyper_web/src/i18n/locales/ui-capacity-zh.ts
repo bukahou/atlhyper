@@ -97,6 +97,7 @@ export const capacityZh = {
     },
     resources: { cpu: "CPU ", memory: "内存" },
     plan: "生成方案",
+    openPlan: "已有方案，去看",
     proposed: "已生成方案，在下面「从这里生成的方案」里批准",
     failed: "没能生成方案，请重试",
     proposeFailed: {

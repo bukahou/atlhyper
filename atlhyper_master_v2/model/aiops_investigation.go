@@ -179,7 +179,7 @@ type IncidentInvestigation struct {
 	// GroupJoinedAfter 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（没有自动重查或重查没做成时页面标「可能过时」）；其余为 0
 	GroupJoinedAfter int `json:"groupJoinedAfter"`
 	// AdviceStatus 这份结论里的建议（含方案）现在还适不适用（Advice* 常量）：current = 照常；recovered / closed / earlier_round =
-	// 建议是 startedAt 那时写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用。没有结论（还没查、正在查、没查完）时为空串
+	// 建议按 evidenceAt 那时的情况写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用。没有结论（还没查、正在查、没查完）时为空串
 	AdviceStatus string `json:"adviceStatus"`
 	// Conclusion status = done 时查清了没有（InvestigationState* 的 found / unclear）；其余为空串
 	Conclusion string `json:"conclusion"`
@@ -187,6 +187,10 @@ type IncidentInvestigation struct {
 	Moments []aiops.IncidentMoment `json:"moments"`
 	// AdviceChangedAt adviceStatus 不是 current 时：事件从什么时候起不在写建议时的阶段（进入恢复观察 / 关闭 / 这一轮开始）；其余为空串
 	AdviceChangedAt string `json:"adviceChangedAt"`
+	// EvidenceAt status = done 时：这份结论按几点的情况查的（开始取证据的时刻，RFC 3339）；其余为空串。adviceStatus 按它对照，不按写完的时刻
+	EvidenceAt string `json:"evidenceAt"`
+	// Outdated 查的时候事件已变了（ReportOutdated*）：没有据此作废或建方案；没变为空串
+	Outdated string `json:"outdated"`
 }
 
 // 调查结论里的建议现在还适不适用（IncidentInvestigation.AdviceStatus）
@@ -195,6 +199,12 @@ const (
 	AdviceRecovered    = "recovered"
 	AdviceClosed       = "closed"
 	AdviceEarlierRound = "earlier_round"
+)
+
+// 调查跑着的时候事件变了：报告存下时事件已不是取证据那时的样子（IncidentInvestigation.Outdated）。结论照看，没有据此作废或建方案
+const (
+	ReportOutdatedRecovered = "recovered" // 那之后事件恢复了（进入恢复观察或已关闭）
+	ReportOutdatedRecurred  = "recurred"  // 那之后又开始了新的一轮
 )
 
 // InvestigationFailure 没查完的那一次（从事件时间线里 investigation_failed 那一条读，重启不丢）
@@ -234,6 +244,7 @@ type InvestigationHistoryItem struct {
 	RootCause   string  `json:"rootCause"`
 	Confidence  float64 `json:"confidence"` // 0–1；旧的文字报告为 0
 	Structured  bool    `json:"structured"`
+	Outdated    string  `json:"outdated"` // 查的时候事件已变了（ReportOutdated*）；没变为空串
 }
 
 // InvestigationStep 调查的一步（调了哪个工具、看到了什么的摘要）

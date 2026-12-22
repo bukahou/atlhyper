@@ -219,7 +219,7 @@ func (q *AIOpsQuery) withPlanRecovery(ctx context.Context, recovered []*aiops.In
 	for i, inc := range recovered {
 		ids[i] = inc.ID
 	}
-	rows, err := q.plans.List(ctx, database.ActionPlanQuery{IncidentIDs: ids, Statuses: []string{model.PlanSucceeded}, Limit: 1000})
+	rows, err := q.plans.List(ctx, database.ActionPlanQuery{IncidentIDs: ids, Statuses: []string{model.PlanSucceeded}})
 	if err != nil {
 		return fmt.Errorf("读事件的方案: %w", err)
 	}

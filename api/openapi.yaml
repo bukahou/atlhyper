@@ -3184,6 +3184,12 @@ paths:
         schema:
           type: string
           maxLength: 64
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostmortemDraftRequest'
       responses:
         '200':
           description: 成功
@@ -3204,7 +3210,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 事件还没恢复、复盘已确认（postmortem_state），或正在起草（drafting）
+          description: 事件还没恢复、复盘已确认（postmortem_state），正在起草（drafting），或现在的稿有人改过、没带 replaceEdited（postmortem_edited）
           content:
             application/json:
               schema:
@@ -9190,6 +9196,7 @@ components:
       - lower_unproven
       - plan_result_pending
       - postmortem_state
+      - postmortem_edited
       - drafting
       - internal
       - no_snapshot
@@ -13503,7 +13510,7 @@ components:
     IncidentInvestigation:
       type: object
       additionalProperties: false
-      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt, groupJoinedAfter, adviceStatus, adviceChangedAt, conclusion, moments]
+      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt, groupJoinedAfter, adviceStatus, adviceChangedAt, evidenceAt, outdated, conclusion, moments]
       properties:
         conclusion:
           type: string
@@ -13640,10 +13647,17 @@ components:
         adviceStatus:
           type: string
           enum: [current, recovered, closed, earlier_round, ""]
-          description: 这份结论里的建议（含方案）现在还适不适用：current 照常；recovered / closed / earlier_round = 建议是 startedAt 那时写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用（页面按码写说法）。没有结论（还没查、正在查、没查完）时为空串
+          description: 这份结论里的建议（含方案）现在还适不适用：current 照常；recovered / closed / earlier_round = 建议按 evidenceAt 那时的情况写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用（页面按码写说法）。没有结论（还没查、正在查、没查完）时为空串
         adviceChangedAt:
           type: string
           description: adviceStatus 不是 current 时，事件从什么时候起不在写建议时的阶段（进入恢复观察 / 关闭 / 这一轮开始，RFC 3339）；其余为空串
+        evidenceAt:
+          type: string
+          description: status = done 时，这份结论按几点的情况查的（开始取证据的时刻，RFC 3339；startedAt 是写完的时刻），adviceStatus 按它对照；其余为空串
+        outdated:
+          type: string
+          enum: ['', recovered, recurred]
+          description: 查的时候事件已变了：recovered 恢复了、recurred 又开始了新的一轮。结论照看，没有据此作废别的方案或建新方案；没变为空串
         lastFailure:
           type: object
           nullable: true
@@ -13713,8 +13727,12 @@ components:
     InvestigationHistoryItem:
       type: object
       additionalProperties: false
-      required: [reportId, startedAt, trigger, requestedBy, note, rootCause, confidence, structured]
+      required: [reportId, startedAt, trigger, requestedBy, note, rootCause, confidence, structured, outdated]
       properties:
+        outdated:
+          type: string
+          enum: ['', recovered, recurred]
+          description: 那一次查的时候事件已变了（同 IncidentInvestigation.outdated）
         reportId:
           type: integer
           format: int64
@@ -13930,10 +13948,21 @@ components:
     PlanList:
       type: object
       additionalProperties: false
-      required: [plans]
+      required: [plans, finishedOmitted, leftover]
       properties:
         plans:
           type: array
+          description: 没结束的全都在（排在前面），其后是最近结束的几份
+          items:
+            $ref: '#/components/schemas/ActionPlan'
+        finishedOmitted:
+          type: integer
+          description: 更早结束、没有列出来的几份
+        leftover:
+          type: array
+          description: >-
+            同一对象上一起事件（incidentId）留下的方案：没达标，但那起事件已结束、又另开了这一起，所以没有自动改回
+            （changeGone 为真的后来又被别处改过）；只在按事件查时有
           items:
             $ref: '#/components/schemas/ActionPlan'
     ActionPlan:
@@ -14239,10 +14268,17 @@ components:
         limitSeconds:
           type: integer
           description: reason = short_self_recovered：累计异常不到多少秒算很快（业务参数，后端给）；其余原因为 0（没有门槛）
+    PostmortemDraftRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        replaceEdited:
+          type: boolean
+          description: 现在的稿有人写过或改过时，确认用新稿换掉整篇正文
     Postmortem:
       type: object
       additionalProperties: false
-      required: [incidentId, clusterId, status, required, ready, times, sections, actionItems, draftedBy, draftStale, drafting, draftError, confirmedBy, confirmedAt, updatedAt, groupedWith, groupKind, linkedTo, autoSkipped]
+      required: [incidentId, clusterId, status, required, ready, times, sections, actionItems, draftedBy, draftStale, draftStaleBy, edited, drafting, draftError, confirmedBy, confirmedAt, updatedAt, groupedWith, groupKind, linkedTo, autoSkipped]
       properties:
         autoSkipped:
           nullable: true
@@ -14261,7 +14297,16 @@ components:
           description: 这一起按依赖路径归到了源头下（与事件的 rootIncidentId 同一份，解除了也算）：复盘在源头那一起（事件号），只自动起草源头的；其余为空串
         draftStale:
           type: boolean
-          description: 起草之后又有了新的调查结论，稿子可能过时（只对待确认的稿）
+          description: 起草之后又有了新的调查或又复发了，稿子可能过时（只对待确认的稿）
+        draftStaleBy:
+          type: array
+          description: 过时的原因（从草稿取材料的时刻算，可以两样都有）；没过时为空数组
+          items:
+            type: string
+            enum: [new_investigation, recurred]
+        edited:
+          type: boolean
+          description: 现在的正文有人写过或改过：重新起草要带 replaceEdited（会换掉整篇正文）
         incidentId:
           type: string
         clusterId:
@@ -14309,12 +14354,20 @@ components:
           type: object
           nullable: true
           additionalProperties: false
-          required: [model, at]
+          required: [model, at, evidenceAt, reportId]
           properties:
             model:
               type: string
             at:
               type: string
+              description: 起草完的时刻
+            evidenceAt:
+              type: string
+              description: 按几点的情况写的（开始取材料的时刻；改版前起草的没记，与 at 相同）
+            reportId:
+              type: integer
+              format: int64
+              description: 依据哪一份调查报告；起草时还没有调查、或改版前起草的为 0
         drafting:
           type: boolean
         draftError:
@@ -15961,7 +16014,7 @@ components:
     RightsizingItem:
       type: object
       additionalProperties: false
-      required: [workload, pods, containers, suggestion, verdict, planable, planOpen, dataHours, lowerHeld]
+      required: [workload, pods, containers, suggestion, verdict, planable, planOpen, openPlanId, dataHours, lowerHeld]
       properties:
         workload:
           $ref: '#/components/schemas/CapacityWorkload'
@@ -15984,6 +16037,9 @@ components:
         planOpen:
           type: boolean
           description: 已有从容量页生成、还没结束的方案（待批准、执行、观察、改回去中）；没有 commands.read 的一律 false
+        openPlanId:
+          type: string
+          description: 那一份方案的编号；没有、或没有 commands.read 时为空串
         dataHours:
           type: number
           description: 实际用量从最早到最晚的读数跨了多少小时
@@ -18350,12 +18406,15 @@ components:
     AIChatAction:
       type: object
       additionalProperties: false
-      required: [code, target]
+      required: [code, target, plansUnread]
       description: 回答下面「你还可以」的按钮（能不能点由前端按权限判断）；只按引用的事件配，scale 不再新给（存下的旧回答里还有）
       properties:
         code:
           type: string
           enum: [review_plan, view_chain, scale]
+        plansUnread:
+          type: boolean
+          description: 这起事件有没有等批准的方案没查出来（读库失败）：code 是 view_chain 时不能当成没有方案
         target:
           type: object
           additionalProperties: false

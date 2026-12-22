@@ -40,7 +40,15 @@ type Planner interface {
 	// 核对不了时 Skipped 不为空，快照读不到时返回错误
 	CheckTarget(clusterID string, c model.PlanChange) (model.ChangeTargetCheck, error)
 	Get(ctx context.Context, id string) (*model.ActionPlan, error)
-	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
+	// ListPlans 一起事件的方案（incidentID 空 = 整个集群）：没结束的全给，已结束的最多 finished 份（没给的几份另写明），
+	// 另带同一对象上一起事件留下、没有自动改回的
+	ListPlans(ctx context.Context, clusterID, incidentID string, finished int) (*model.PlanListing, error)
+	// HasProposed 这起事件有没有待批准的方案
+	HasProposed(ctx context.Context, clusterID, incidentID string) (bool, error)
+	// OpenByTarget 某个来源还没结束的方案：改的对象（实体键）→ 方案编号。与 ProposeChange 去重同一判法：再提一次就会用它的那些
+	OpenByTarget(ctx context.Context, clusterID, source string) (map[string]string, error)
+	// ListSourcePlans 同 ListPlans，按来源取（容量页列从它生成的方案）；没有上一起留下的一项
+	ListSourcePlans(ctx context.Context, clusterID, source string, finished int) (*model.PlanListing, error)
 }
 
 // ProfileCapturer 抓剖析的方案用的剖析服务（profiles.Service 满足）

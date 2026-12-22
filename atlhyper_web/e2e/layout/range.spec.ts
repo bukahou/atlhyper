@@ -38,3 +38,43 @@ test("选了 7 天、数据只留 3 天：日志页提示前面一截是空的�
   await p.goBack();
   await expect(week).toHaveAttribute("aria-pressed", "true");
 });
+
+test.describe("400 宽", () => {
+  test.use({ viewport: { width: 400, height: 860 } });
+
+  test("顶栏放不下时：现在选的写在「筛选」旁边，点开第一组就是时间；用不上的页没有", async ({ page: p, app, t }) => {
+    const s = t.ui.shell;
+    const label = (preset: "1h" | "24h") => t.ui.states.filterChip.replace("{label}", s.range).replace("{value}", s.ranges[preset]);
+    const chip = p.getByRole("button", { name: label("1h") });
+    const group = p.getByRole("main").or(p.locator(".main")).getByRole("group", { name: s.range });
+    for (const path of FOLLOWS) {
+      await app.open(path);
+      await expect(chip, path).toHaveCount(1);
+      await expect(chip, path).toBeVisible();
+      await expect(p.getByRole("button", { name: t.ui.states.filter, exact: true }), path).toHaveCount(1);
+    }
+    for (const path of OWN_WINDOW) {
+      await app.open(path);
+      await expect(chip, path).toHaveCount(0);
+    }
+
+    await app.open(paths.errors());
+    await expect(group).toHaveCount(0);
+    await p.getByRole("button", { name: t.ui.states.filter, exact: true }).click();
+    await expect(group).toBeVisible();
+    expect(await p.locator(".fbar-groups .fgroup").first().getAttribute("aria-label")).toBe(s.range);
+    await group.getByRole("button", { name: s.ranges["24h"] }).click();
+    await app.settled();
+    await expect(p.getByRole("button", { name: label("24h") })).toBeVisible();
+
+    await app.open(paths.service("shop", "checkout")); // 换到没有筛选的页：选的还在，这一页也看得到、改得了
+    await p.getByRole("button", { name: label("24h") }).click();
+    await group.getByRole("button", { name: s.rangeCustom }).click();
+    await expect(p.getByRole("heading", { name: t.ui.pops.rangeTitle })).toBeVisible();
+  });
+});
+
+test("宽屏的筛选里不另出一份时间", async ({ page: p, app, t }) => {
+  await app.open(paths.errors());
+  await expect(p.getByRole("group", { name: t.ui.shell.range })).toHaveCount(1);
+});

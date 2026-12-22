@@ -21,11 +21,43 @@ func optStamp(t time.Time) string {
 	return utcStamp(t)
 }
 
+const actionPlanPlaceholders = `?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
+
+func actionPlanValues(p *database.ActionPlan) []any {
+	return []any{p.ID, p.ClusterID, p.IncidentID, p.Source, p.ReportID, p.Title, p.Rationale, p.ChangeJSON, p.BeforeJSON, p.CriteriaJSON, p.CriteriaNote,
+		p.WatchSeconds, boolToInt(p.Reversible), p.Status, p.TargetKey, utcStamp(p.CreatedAt), utcStamp(p.UpdatedAt), p.ApprovedBy, optStamp(p.ApprovedAt), p.ReasonJSON,
+		p.ApprovalGapsJSON, p.TargetUID, optStamp(p.TargetCreatedAt), p.AfterRollback}
+}
+
 func (d *actionPlanDialect) Insert(p *database.ActionPlan) (string, []any) {
-	return `INSERT INTO action_plans (` + actionPlanColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		[]any{p.ID, p.ClusterID, p.IncidentID, p.Source, p.ReportID, p.Title, p.Rationale, p.ChangeJSON, p.BeforeJSON, p.CriteriaJSON, p.CriteriaNote,
-			p.WatchSeconds, boolToInt(p.Reversible), p.Status, p.TargetKey, utcStamp(p.CreatedAt), utcStamp(p.UpdatedAt), p.ApprovedBy, optStamp(p.ApprovedAt), p.ReasonJSON,
-			p.ApprovalGapsJSON, p.TargetUID, optStamp(p.TargetCreatedAt), p.AfterRollback}
+	return `INSERT INTO action_plans (` + actionPlanColumns + `) VALUES (` + actionPlanPlaceholders + `)`, actionPlanValues(p)
+}
+
+// openSame 与 p 同一集群、来源、对象、状态在 open 里的方案
+func openSame(p *database.ActionPlan, open []string) (string, []any) {
+	in, statuses := inList(open)
+	return ` FROM action_plans WHERE cluster_id = ? AND source = ? AND target_key = ? AND status IN (` + in + `)`,
+		append([]any{p.ClusterID, p.Source, p.TargetKey}, statuses...)
+}
+
+func (d *actionPlanDialect) InsertUnlessOpen(p *database.ActionPlan, open []string) (string, []any) {
+	same, args := openSame(p, open)
+	return `INSERT INTO action_plans (` + actionPlanColumns + `) SELECT ` + actionPlanPlaceholders + ` WHERE NOT EXISTS (SELECT 1` + same + `)`,
+		append(actionPlanValues(p), args...)
+}
+
+func (d *actionPlanDialect) SelectOpenSame(p *database.ActionPlan, open []string) (string, []any) {
+	same, args := openSame(p, open)
+	return `SELECT id` + same + ` ORDER BY created_at DESC, id LIMIT 1`, args
+}
+
+// inList IN (…) 里的占位符与参数
+func inList[T any](values []T) (string, []any) {
+	args := make([]any, len(values))
+	for i, v := range values {
+		args[i] = v
+	}
+	return strings.TrimSuffix(strings.Repeat("?,", len(values)), ","), args
 }
 
 func (d *actionPlanDialect) InsertStep(s database.ActionPlanStep) (string, []any) {
@@ -38,39 +70,61 @@ func (d *actionPlanDialect) SelectByID(id string) (string, []any) {
 	return `SELECT ` + actionPlanColumns + ` FROM action_plans WHERE id = ?`, []any{id}
 }
 
-func (d *actionPlanDialect) List(q database.ActionPlanQuery) (string, []any) {
+// planWhere 列表与计数共用的条件
+func planWhere(q database.ActionPlanQuery) (string, []any) {
 	conds, args := []string{}, []any{}
-	if q.ClusterID != "" {
-		conds, args = append(conds, "cluster_id = ?"), append(args, q.ClusterID)
-	}
-	if q.IncidentID != "" {
-		conds, args = append(conds, "incident_id = ?"), append(args, q.IncidentID)
-	}
-	if len(q.IncidentIDs) > 0 {
-		conds = append(conds, "incident_id IN ("+strings.TrimSuffix(strings.Repeat("?,", len(q.IncidentIDs)), ",")+")")
-		for _, id := range q.IncidentIDs {
-			args = append(args, id)
+	eq := func(column, value string) {
+		if value != "" {
+			conds, args = append(conds, column+" = ?"), append(args, value)
 		}
 	}
-	if len(q.Statuses) > 0 {
-		conds = append(conds, "status IN ("+strings.TrimSuffix(strings.Repeat("?,", len(q.Statuses)), ",")+")")
-		for _, s := range q.Statuses {
-			args = append(args, s)
+	in := func(cond string, values []string) {
+		if len(values) > 0 {
+			list, more := inList(values)
+			conds, args = append(conds, cond+" ("+list+")"), append(args, more...)
 		}
 	}
-	if q.AfterRollback != "" {
-		conds, args = append(conds, "after_rollback = ?"), append(args, q.AfterRollback)
+	eq("cluster_id", q.ClusterID)
+	eq("incident_id", q.IncidentID)
+	eq("source", q.Source)
+	eq("target_key", q.TargetKey)
+	eq("after_rollback", q.AfterRollback)
+	in("incident_id IN", q.IncidentIDs)
+	in("status IN", q.Statuses)
+	in("status NOT IN", q.NotStatuses)
+	if len(q.ReportIDs) > 0 {
+		list, more := inList(q.ReportIDs)
+		conds, args = append(conds, "report_id IN ("+list+")"), append(args, more...)
 	}
-	where := ""
-	if len(conds) > 0 {
-		where = " WHERE " + strings.Join(conds, " AND ")
+	if len(conds) == 0 {
+		return "", args
 	}
-	limit := q.Limit
-	if limit <= 0 {
-		limit = 100
+	return " WHERE " + strings.Join(conds, " AND "), args
+}
+
+func (d *actionPlanDialect) List(q database.ActionPlanQuery) (string, []any) {
+	where, args := planWhere(q)
+	query := `SELECT ` + actionPlanColumns + ` FROM action_plans` + where + ` ORDER BY created_at DESC, id`
+	if q.Limit > 0 {
+		query, args = query+` LIMIT ?`, append(args, q.Limit)
 	}
-	args = append(args, limit)
-	return `SELECT ` + actionPlanColumns + ` FROM action_plans` + where + ` ORDER BY created_at DESC, id LIMIT ?`, args
+	return query, args
+}
+
+func (d *actionPlanDialect) Count(q database.ActionPlanQuery) (string, []any) {
+	where, args := planWhere(q)
+	return `SELECT COUNT(*) FROM action_plans` + where, args
+}
+
+func (d *actionPlanDialect) Leftovers(q database.ActionPlanLeftoverQuery) (string, []any) {
+	until, args := "", []any{q.ClusterID, q.IncidentID, q.Subject, q.Subject, q.Code, utcStamp(q.Since)}
+	if !q.Until.IsZero() {
+		until, args = " AND at <= ?", append(args, utcStamp(q.Until))
+	}
+	return `SELECT ` + actionPlanColumns + ` FROM action_plans WHERE cluster_id = ? AND incident_id NOT IN ('', ?)
+		AND (target_key = ? OR incident_id IN (SELECT id FROM aiops_incidents WHERE subject = ?))
+		AND id IN (SELECT plan_id FROM action_plan_steps WHERE code = ? AND at >= ?` + until + `)
+		ORDER BY updated_at DESC, id LIMIT ?`, append(args, q.Limit)
 }
 
 func (d *actionPlanDialect) SelectSteps(planID string) (string, []any) {
@@ -108,7 +162,7 @@ func (d *actionPlanDialect) IncidentMoved(want database.ActionPlanIncident) (str
 
 func (d *actionPlanDialect) NewerReport(reportID int64, role string) (string, []any) {
 	return `SELECT EXISTS (SELECT 1 FROM ai_reports src JOIN ai_reports newer ON newer.incident_id = src.incident_id
-		WHERE src.id = ? AND src.incident_id != '' AND newer.role = ? AND newer.id > src.id)`, []any{reportID, role}
+		WHERE src.id = ? AND src.incident_id != '' AND newer.role = ? AND newer.outdated = '' AND (newer.created_at, newer.id) > (src.created_at, src.id))`, []any{reportID, role}
 }
 
 func (d *actionPlanDialect) CountActive(clusterID, targetKey string, statuses []string) (string, []any) {

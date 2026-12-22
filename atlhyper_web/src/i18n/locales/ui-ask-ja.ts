@@ -164,6 +164,7 @@ export const askJa: typeof askZh = {
     refPod: "{status} · 再起動 {n} 回",
     refReady: "{n} / {of}",
     youCan: "次にできること",
+    plansUnread: "承認待ちのプランがあるかどうかを読み込めませんでした。インシデントのページで確認してください。",
     actions: { review_plan: "プランを確認して承認", view_chain: "障害チェーンを見る", scale: "レプリカ数を変更 · {ref}" },
   },
 };

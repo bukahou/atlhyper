@@ -222,3 +222,7 @@ func TestEnricher_StopSettlesQueuedSummaries(t *testing.T) {
 		t.Errorf("停机打断的摘要不记没有完成：%d 条", n)
 	}
 }
+
+func (r *safeReportRepo) CreateIfIncident(ctx context.Context, rep *database.AIReport, _ database.IncidentMark) (bool, error) {
+	return true, r.Create(ctx, rep)
+}

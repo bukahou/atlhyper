@@ -54,16 +54,34 @@ type ActionPlanStep struct {
 	UnmetJSON string
 }
 
-// ActionPlanQuery 方案列表的条件；空字段 = 不限
+// ActionPlanQuery 方案列表的条件；空字段 = 不限（Limit 为 0 也是不限：拿结果做判断的入口不会漏，要限条数的历史展示自己给）
 type ActionPlanQuery struct {
 	ClusterID  string
 	IncidentID string
 	// IncidentIDs 挂在这几起事件之一上（与 IncidentID 同时给时两条都要满足）
 	IncidentIDs []string
-	Statuses    []string
+	Source      string
+	TargetKey   string
+	// ReportIDs 来源是这几份调查报告之一
+	ReportIDs []int64
+	Statuses  []string
+	// NotStatuses 状态不是这几种
+	NotStatuses []string
 	// AfterRollback 非空：改回去之后的结果是它
 	AfterRollback string
 	Limit         int
+}
+
+// ActionPlanLeftoverQuery 挂在别的事件上、因为同一对象另开了这一起（IncidentID）而没有自动改回的方案：
+// 记过 Code 这一步、时刻在 Since 与 Until（零值 = 不限）之间，改的对象是 Subject 或原来那起事件的主体是 Subject
+type ActionPlanLeftoverQuery struct {
+	ClusterID  string
+	IncidentID string
+	Subject    string
+	Code       string
+	Since      time.Time
+	Until      time.Time
+	Limit      int
 }
 
 // ActionPlanStepQuery 按时间窗取方案步骤的条件（变更时间线用）；TargetKey 空 = 不限；时间窗左闭右开
@@ -104,7 +122,14 @@ type ActionPlanRepository interface {
 	// Create 新建方案并记下第一步，全部成功或全部不写
 	Create(ctx context.Context, p *ActionPlan, first ActionPlanStep) error
 	Get(ctx context.Context, id string) (*ActionPlan, error) // 没有时 (nil, nil)
+	// CreateUnlessOpen 同 Create，另要写入的那一刻没有同一集群、同一来源、同一对象、状态在 open 里的方案（核对与写入是同一条 INSERT，
+	// 并发建两次也只有一份）；已有时什么都不写，返回已有的那一份的编号，写成了为空串
+	CreateUnlessOpen(ctx context.Context, p *ActionPlan, first ActionPlanStep, open []string) (existing string, err error)
 	List(ctx context.Context, q ActionPlanQuery) ([]*ActionPlan, error)
+	// Count 满足条件的有几份（不看 Limit）
+	Count(ctx context.Context, q ActionPlanQuery) (int, error)
+	// Leftovers 上一起事件留下的方案，新的在前
+	Leftovers(ctx context.Context, q ActionPlanLeftoverQuery) ([]*ActionPlan, error)
 	Steps(ctx context.Context, planID string) ([]ActionPlanStep, error)
 	// Transition 状态从 from 改成 p.Status（顺带写 p 的其它可变字段）并追加一步；当前状态不是 from 时返回 false（已被别人改过）
 	Transition(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep) (bool, error)
@@ -126,14 +151,20 @@ type ActionPlanDialect interface {
 	Insert(p *ActionPlan) (query string, args []any)
 	InsertStep(s ActionPlanStep) (query string, args []any)
 	SelectByID(id string) (query string, args []any)
+	// InsertUnlessOpen 同 Insert，另要没有同一集群、来源、对象、状态在 open 里的方案；SelectOpenSame 找那一份的编号（新的在前）
+	InsertUnlessOpen(p *ActionPlan, open []string) (query string, args []any)
+	SelectOpenSame(p *ActionPlan, open []string) (query string, args []any)
 	List(q ActionPlanQuery) (query string, args []any)
+	Count(q ActionPlanQuery) (query string, args []any)
+	Leftovers(q ActionPlanLeftoverQuery) (query string, args []any)
 	SelectSteps(planID string) (query string, args []any)
 	UpdateFrom(p *ActionPlan, from string) (query string, args []any)
 	// UpdateFromGuarded 同 UpdateFrom，另要 guard 的条件成立
 	UpdateFromGuarded(p *ActionPlan, from string, guard ActionPlanGuard) (query string, args []any)
 	// IncidentMoved 事件在、但已不是 want 的样子：一行一列的布尔
 	IncidentMoved(want ActionPlanIncident) (query string, args []any)
-	// NewerReport reportID 那份报告所在的事件里，有没有比它更新（编号更大）、角色为 role 的报告：一行一列的布尔
+	// NewerReport reportID 那份报告所在的事件里，有没有比它更新（次序见 AIReport.NewerThan）、角色为 role 的报告；
+	// 存下时事件已变了样子的（Outdated）不算取代：一行一列的布尔
 	NewerReport(reportID int64, role string) (query string, args []any)
 	CountActive(clusterID, targetKey string, statuses []string) (query string, args []any)
 	// DeleteDetachedBefore 依次执行的两条删除（先步骤、后方案），共用 args

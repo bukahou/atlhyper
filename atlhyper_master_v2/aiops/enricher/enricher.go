@@ -92,7 +92,7 @@ type Enricher struct {
 
 // PlanLister 挂在一起事件上的方案（actions.Planner 满足）
 type PlanLister interface {
-	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
+	ListPlans(ctx context.Context, clusterID, incidentID string, finished int) (*model.PlanListing, error)
 }
 
 // SetPlanSource 接上方案：事件里的方案（谁批准、改了什么、结果）写进调查与复盘起草的上下文

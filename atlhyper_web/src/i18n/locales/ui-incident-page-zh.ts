@@ -15,6 +15,11 @@ export const incidentPageZh = {
     failed: "AtlHyper 没查完",
     none: "AtlHyper 还没查过",
     finished: "{at} 查完，用了 {d}",
+    asOf: {
+      recovered: "这份结论按 {time} 的情况查的，还没查完事件就恢复了，所以没有据此给出可执行的改动。",
+      recurred: "这份结论按 {time} 的情况查的，还没查完事件就恢复过、又开始了新的一轮：看的是上一轮，所以没有据此给出可执行的改动，可以重新调查。",
+      earlier_round: "这是上一轮的结论，按 {time} 的情况查的；事件 {since} 又开始了新的一轮，可以重新调查。",
+    },
     cause: "原因",
     likely: "最可能",
     missing: "缺什么",
@@ -52,7 +57,7 @@ export const incidentPageZh = {
     more: "另外 {n} 条建议",
     noDiff: { no_suggestion: "", not_aligned: "这段写法和线上那个提交的原文对不上，只列出建议的写法", unreadable: "读不到线上那个提交的原文，只列出建议的写法" } as Record<string, string>,
   },
-  next: { title: "接下来做什么", plans: "AtlHyper 能执行的改动", plansDone: "做了什么" },
+  next: { title: "接下来做什么", plans: "AtlHyper 能执行的改动", plansDone: "做了什么", omitted: "另有 {n} 份更早结束的没列出来。", leftover: "上一起事件留下的改动", leftoverHint: "没达标，但因为又另开了这一起，没有自动改回", leftoverFrom: "去看上一起" },
   locked: {
     title: { found: "原因查清了，要更高的权限才能看", unclear: "原因还没查清，查到了什么要更高的权限才能看", running: "AtlHyper 正在查原因，查到了什么要更高的权限才能看", failed: "原因还没查清，查到哪一步要更高的权限才能看", none: "原因还没查过" } as Record<string, string>,
     body: "你现在能看到的是什么时候出的问题、影响了谁、有没有恢复。",

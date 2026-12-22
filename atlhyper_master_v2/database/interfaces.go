@@ -288,6 +288,9 @@ type AIRoleBudgetRepository interface {
 // AIReportRepository AI 分析报告接口
 type AIReportRepository interface {
 	Create(ctx context.Context, report *AIReport) error
+	// CreateIfIncident 同 Create，另要写入的那一刻事件仍是 mark 的样子（核对与写入是同一条 INSERT）；已经变了时不写、返回 false
+	CreateIfIncident(ctx context.Context, report *AIReport, mark IncidentMark) (bool, error)
+	// ListByIncident 新的在前（次序见 AIReport.NewerThan）
 	ListByIncident(ctx context.Context, incidentID string) ([]*AIReport, error)
 	// GetByID 一份报告；没有时 (nil, nil)
 	GetByID(ctx context.Context, id int64) (*AIReport, error)
@@ -634,6 +637,7 @@ type AIRoleBudgetDialect interface {
 // AIReportDialect AI 分析报告 SQL 方言
 type AIReportDialect interface {
 	Insert(r *AIReport) (query string, args []any)
+	InsertIfIncident(r *AIReport, mark IncidentMark) (query string, args []any)
 	SelectByIncident(incidentID string) (query string, args []any)
 	SelectByID(id int64) (query string, args []any)
 	SelectByCluster(clusterID, role string, limit int) (query string, args []any)

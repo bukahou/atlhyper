@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -87,27 +88,33 @@ func (s *PlanService) SupersedeProposals(ctx context.Context, clusterID, inciden
 	if incidentID == "" {
 		return nil
 	}
-	query := database.ActionPlanQuery{ClusterID: clusterID, IncidentID: incidentID, Statuses: []string{model.PlanProposed}}
-	fromThisIncident := func(row *database.ActionPlan) bool { return row.IncidentID == incidentID }
+	query := database.ActionPlanQuery{ClusterID: clusterID, IncidentID: incidentID, Source: model.PlanSourceInvestigation, Statuses: []string{model.PlanProposed}}
 	if s.routing.Reports != nil {
 		reports, err := s.routing.Reports.ListByIncident(ctx, incidentID)
 		if err != nil {
 			return fmt.Errorf("读事件 %s 的调查报告: %w", incidentID, err)
 		}
-		ours := make(map[int64]bool, len(reports))
+		// 只取比 reportID 旧的（不在列表里时按编号比）：迟到的旧作废不撤掉更新报告的方案
+		current := &database.AIReport{ID: reportID}
+		if i := slices.IndexFunc(reports, func(r *database.AIReport) bool { return r.ID == reportID }); i >= 0 {
+			current = reports[i]
+		}
 		for _, r := range reports {
-			ours[r.ID] = true
+			if current.NewerThan(r) {
+				query.ReportIDs = append(query.ReportIDs, r.ID)
+			}
+		}
+		if len(query.ReportIDs) == 0 {
+			return nil
 		}
 		query.IncidentID = ""
-		fromThisIncident = func(row *database.ActionPlan) bool { return ours[row.ReportID] }
 	}
 	rows, err := s.repo.List(ctx, query)
 	if err != nil {
 		return fmt.Errorf("读事件 %s 待批准的方案: %w", incidentID, err)
 	}
 	for _, row := range rows {
-		// 编号不比 reportID 小的是这份或更新的报告给的：迟到的旧作废不撤掉更新报告的方案
-		if row.Source != model.PlanSourceInvestigation || row.ReportID >= reportID || !fromThisIncident(row) {
+		if row.ReportID >= reportID {
 			continue
 		}
 		if err := s.expire(ctx, row, model.PlanCodeSuperseded); err != nil {

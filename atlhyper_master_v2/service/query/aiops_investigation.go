@@ -55,7 +55,7 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 			if err != nil {
 				return nil, err
 			}
-			q.annotateConclusion(ctx, shown, incidentID, latest.CreatedAt)
+			q.annotateConclusion(ctx, shown, incidentID, latest.AsOf())
 			shown.LastFailure = &model.InvestigationFailure{ErrorCode: failed.ErrorCode, StartedAt: failed.StartedAt.UTC().Format(time.RFC3339),
 				RequestedBy: failed.RequestedBy, Note: failed.Note, ReportRejections: failed.ReportRejections, RejectedParts: slices.Clone(failed.RejectedParts),
 				Rejections: view.rejections(failed.Rejections)}
@@ -87,11 +87,11 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 	if err != nil {
 		return nil, err
 	}
-	q.annotateConclusion(ctx, shown, incidentID, latest.CreatedAt)
+	q.annotateConclusion(ctx, shown, incidentID, latest.AsOf())
 	return withHistory(shown, analyses[1:])
 }
 
-// annotateConclusion 显示的这份结论（at 写的）与事件现在的对照：之后又有几起加入这一组、里面的建议现在还适不适用。
+// annotateConclusion 显示的这份结论（按 at 那时的情况查的，不是写完的时刻）与事件现在的对照：之后又有几起加入这一组、里面的建议现在还适不适用。
 // 没接上引擎或读不到事件时组员数为 0、建议按照常（不说不适用）
 func (q *AIOpsQuery) annotateConclusion(ctx context.Context, shown *model.IncidentInvestigation, incidentID string, at time.Time) {
 	shown.AdviceStatus = model.AdviceCurrent
@@ -164,7 +164,7 @@ func withHistory(out *model.IncidentInvestigation, earlier []*database.AIReport)
 			break
 		}
 		item := model.InvestigationHistoryItem{ReportID: r.ID, StartedAt: r.CreatedAt.UTC().Format(time.RFC3339), Trigger: r.Trigger,
-			RequestedBy: r.RequestedBy, Note: r.Note, RootCause: r.RootCauseAnalysis}
+			RequestedBy: r.RequestedBy, Note: r.Note, RootCause: r.RootCauseAnalysis, Outdated: r.Outdated}
 		if r.Findings != "" {
 			var f model.InvestigationFindings
 			if err := json.Unmarshal([]byte(r.Findings), &f); err != nil {
@@ -185,6 +185,7 @@ func emptyFindings() model.InvestigationFindings {
 func investigationOf(r *database.AIReport, view stepView) (*model.IncidentInvestigation, error) {
 	out := &model.IncidentInvestigation{
 		Status: model.InvestigationDone, ReportID: r.ID, StartedAt: r.CreatedAt.UTC().Format(time.RFC3339), Trigger: r.Trigger,
+		EvidenceAt: r.AsOf().UTC().Format(time.RFC3339), Outdated: r.Outdated,
 		DurationMs: r.DurationMs, Findings: emptyFindings(), Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{},
 		Model: r.Model, TokensIn: r.InputTokens, TokensOut: r.OutputTokens, RequestedBy: r.RequestedBy, Note: r.Note,
 	}

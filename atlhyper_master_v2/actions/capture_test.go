@@ -239,7 +239,7 @@ func TestCapture_NotFromInvestigation(t *testing.T) {
 	if err := h.svc.ProposeFromReport(context.Background(), "c1", "inc-1", 7, []model.InvestigationProposal{{Title: "抓一下", Change: &c}}); err != nil {
 		t.Fatal(err)
 	}
-	if list, _ := h.svc.List(context.Background(), "c1", "inc-1"); len(list) != 0 {
+	if list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1"); len(list) != 0 {
 		t.Errorf("调查提的抓剖析不建：%+v", list)
 	}
 }

@@ -90,7 +90,7 @@ func TestPlan_AttachedToObjectsOwnIncident(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	all, err := h.svc.List(ctx, "c1", "")
+	all, err := plansIn(h.svc, ctx, "c1", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestPlan_SupersedeFollowsReportsNotAttachment(t *testing.T) {
 	if err := h.svc.SupersedeProposals(ctx, "c1", "inc-1", 8); err != nil {
 		t.Fatal(err)
 	}
-	list, _ := h.svc.List(ctx, "c1", "")
+	list, _ := plansIn(h.svc, ctx, "c1", "")
 	status := map[string]string{}
 	for _, p := range list {
 		status[p.Title] = p.Status + "/" + lastCode(p)

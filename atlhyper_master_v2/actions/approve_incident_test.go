@@ -150,7 +150,7 @@ func TestAuto_IncidentRecoveredAtTheLastMomentHeld(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.svc.wg.Wait()
-	list, _ := h.svc.List(context.Background(), "c1", "inc-1")
+	list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1")
 	if len(list) != 1 || list[0].Status != model.PlanProposed || len(h.cmds.reqs) != 0 {
 		t.Fatalf("没执行、留在待批准：%+v 指令 %d", list, len(h.cmds.reqs))
 	}

@@ -16,18 +16,17 @@ import (
 )
 
 // collectRecordedEvents 记下的里与窗口有交集、上面的持久化 Warning 没有的（同一对象同一原因算同一条），按最近一次倒序，最多 MaxEventEntries 行。
-// 读不到时为空（只留日志）
-func (e *Enricher) collectRecordedEvents(ctx context.Context, incidentID string, persisted []*database.ClusterEvent, from, to time.Time) []*database.AIOpsIncidentK8sEvent {
+// failed 没读到
+func (e *Enricher) collectRecordedEvents(ctx context.Context, incidentID string, persisted []*database.ClusterEvent, from, to time.Time) (out []*database.AIOpsIncidentK8sEvent, failed bool) {
 	rows, err := e.incidentRepo.ListK8sEvents(ctx, incidentID)
 	if err != nil {
 		log.Warn("读事件进行期间记下的 K8s 事件失败", "incident", incidentID, "err", err)
-		return nil
+		return nil, true
 	}
 	covered := map[[4]string]bool{}
 	for _, p := range persisted {
 		covered[[4]string{p.InvolvedKind, p.InvolvedNamespace, p.InvolvedName, p.Reason}] = true
 	}
-	var out []*database.AIOpsIncidentK8sEvent
 	for _, r := range rows {
 		if r.LastAt.Before(from) || r.FirstAt.After(to) || covered[[4]string{r.InvolvedKind, r.Namespace, r.Name, r.Reason}] {
 			continue
@@ -38,7 +37,7 @@ func (e *Enricher) collectRecordedEvents(ctx context.Context, incidentID string,
 	if len(out) > MaxEventEntries {
 		out = out[:MaxEventEntries]
 	}
-	return out
+	return out, false
 }
 
 // renderRecordedEvents 接在持久化的 Warning 后面；一条都没有时为空串（上下文与改版前一样）

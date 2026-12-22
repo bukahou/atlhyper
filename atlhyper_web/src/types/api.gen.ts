@@ -3956,7 +3956,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "node_nic_down" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -6345,12 +6345,19 @@ export interface components {
             /** @description 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（之后没有自动重查、或重查没做成时页面标「这份结论可能过时」）；其余为 0 */
             groupJoinedAfter: number;
             /**
-             * @description 这份结论里的建议（含方案）现在还适不适用：current 照常；recovered / closed / earlier_round = 建议是 startedAt 那时写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用（页面按码写说法）。没有结论（还没查、正在查、没查完）时为空串
+             * @description 这份结论里的建议（含方案）现在还适不适用：current 照常；recovered / closed / earlier_round = 建议按 evidenceAt 那时的情况写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用（页面按码写说法）。没有结论（还没查、正在查、没查完）时为空串
              * @enum {string}
              */
             adviceStatus: "current" | "recovered" | "closed" | "earlier_round" | "";
             /** @description adviceStatus 不是 current 时，事件从什么时候起不在写建议时的阶段（进入恢复观察 / 关闭 / 这一轮开始，RFC 3339）；其余为空串 */
             adviceChangedAt: string;
+            /** @description status = done 时，这份结论按几点的情况查的（开始取证据的时刻，RFC 3339；startedAt 是写完的时刻），adviceStatus 按它对照；其余为空串 */
+            evidenceAt: string;
+            /**
+             * @description 查的时候事件已变了：recovered 恢复了、recurred 又开始了新的一轮。结论照看，没有据此作废别的方案或建新方案；没变为空串
+             * @enum {string}
+             */
+            outdated: "" | "recovered" | "recurred";
             /** @description 在显示的这份结论之后又查了一次、没查完（只在 status = done 时可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null。与事件时间线里 investigation_failed 那一条同一出处（重启不丢） */
             lastFailure: {
                 errorCode: components["schemas"]["AIErrorCode"];
@@ -6395,6 +6402,11 @@ export interface components {
             resetsAt: string;
         };
         InvestigationHistoryItem: {
+            /**
+             * @description 那一次查的时候事件已变了（同 IncidentInvestigation.outdated）
+             * @enum {string}
+             */
+            outdated: "" | "recovered" | "recurred";
             /** Format: int64 */
             reportId: number;
             /** @description 报告时刻（RFC 3339） */
@@ -6503,7 +6515,12 @@ export interface components {
             }[];
         };
         PlanList: {
+            /** @description 没结束的全都在（排在前面），其后是最近结束的几份 */
             plans: components["schemas"]["ActionPlan"][];
+            /** @description 更早结束、没有列出来的几份 */
+            finishedOmitted: number;
+            /** @description 同一对象上一起事件（incidentId）留下的方案：没达标，但那起事件已结束、又另开了这一起，所以没有自动改回 （changeGone 为真的后来又被别处改过）；只在按事件查时有 */
+            leftover: components["schemas"]["ActionPlan"][];
         };
         ActionPlan: {
             /**
@@ -6685,6 +6702,10 @@ export interface components {
             /** @description reason = short_self_recovered：累计异常不到多少秒算很快（业务参数，后端给）；其余原因为 0（没有门槛） */
             limitSeconds: number;
         };
+        PostmortemDraftRequest: {
+            /** @description 现在的稿有人写过或改过时，确认用新稿换掉整篇正文 */
+            replaceEdited?: boolean;
+        };
         Postmortem: {
             /** @description 复盘是 AtlHyper 自己标的「不需要」（status = skipped）：原因码与当时按的门槛；人标的、其余状态为 null。仍可以起草（起草后为 null） */
             autoSkipped: components["schemas"]["PostmortemAutoSkip"] | null;
@@ -6697,8 +6718,12 @@ export interface components {
             groupKind: "" | "simultaneous" | "replicas" | "node" | "release";
             /** @description 这一起按依赖路径归到了源头下（与事件的 rootIncidentId 同一份，解除了也算）：复盘在源头那一起（事件号），只自动起草源头的；其余为空串 */
             linkedTo: string;
-            /** @description 起草之后又有了新的调查结论，稿子可能过时（只对待确认的稿） */
+            /** @description 起草之后又有了新的调查或又复发了，稿子可能过时（只对待确认的稿） */
             draftStale: boolean;
+            /** @description 过时的原因（从草稿取材料的时刻算，可以两样都有）；没过时为空数组 */
+            draftStaleBy: ("new_investigation" | "recurred")[];
+            /** @description 现在的正文有人写过或改过：重新起草要带 replaceEdited（会换掉整篇正文） */
+            edited: boolean;
             incidentId: string;
             clusterId: string;
             /** @enum {string} */
@@ -6724,7 +6749,15 @@ export interface components {
             actionItems: components["schemas"]["PostmortemActionItem"][];
             draftedBy: {
                 model: string;
+                /** @description 起草完的时刻 */
                 at: string;
+                /** @description 按几点的情况写的（开始取材料的时刻；改版前起草的没记，与 at 相同） */
+                evidenceAt: string;
+                /**
+                 * Format: int64
+                 * @description 依据哪一份调查报告；起草时还没有调查、或改版前起草的为 0
+                 */
+                reportId: number;
             } | null;
             drafting: boolean;
             /** @description 上一次起草失败的原因代码（与 AI 接口同一套 ai_*），没有为空串 */
@@ -7645,6 +7678,8 @@ export interface components {
             planable: boolean;
             /** @description 已有从容量页生成、还没结束的方案（待批准、执行、观察、改回去中）；没有 commands.read 的一律 false */
             planOpen: boolean;
+            /** @description 那一份方案的编号；没有、或没有 commands.read 时为空串 */
+            openPlanId: string;
             /** @description 实际用量从最早到最晚的读数跨了多少小时 */
             dataHours: number;
             /** @description 某项资源申请多了、但证明不了实际用量首末之间一直有读数（按整点小时，CPU 与内存各算各的），没给调低申请的建议、只给估算（estimate）， 也不能生成方案；没有这种情况为 null */
@@ -8754,6 +8789,8 @@ export interface components {
         AIChatAction: {
             /** @enum {string} */
             code: "review_plan" | "view_chain" | "scale";
+            /** @description 这起事件有没有等批准的方案没查出来（读库失败）：code 是 view_chain 时不能当成没有方案 */
+            plansUnread: boolean;
             target: {
                 kind: string;
                 /** @description 事件编号；scale 为 namespace/name 的 Deployment */
@@ -16193,7 +16230,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PostmortemDraftRequest"];
+            };
+        };
         responses: {
             /** @description 成功 */
             200: {
@@ -16222,7 +16263,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 事件还没恢复、复盘已确认（postmortem_state），或正在起草（drafting） */
+            /** @description 事件还没恢复、复盘已确认（postmortem_state），正在起草（drafting），或现在的稿有人改过、没带 replaceEdited（postmortem_edited） */
             409: {
                 headers: {
                     [name: string]: unknown;

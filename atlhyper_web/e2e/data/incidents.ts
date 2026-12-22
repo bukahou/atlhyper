@@ -180,8 +180,8 @@ export const investigation: Schemas["IncidentInvestigation"] = {
     { round: 2, tool: "query_traces", target: "shop/checkout", summary: "", withheld: null, changes: [], rejections: [], redacted: 0, narrowed: null },
   ],
   model: "example-model", tokensIn: 182000, tokensOut: 6400, requestedBy: "", note: "", noteMaxLength: 500,
-  history: [{ reportId: 301, startedAt: ago(35 * MINUTE), trigger: "state_escalated", requestedBy: "", note: "", rootCause: "Release 3.5.6 of checkout reads the order history without a limit.", confidence: 0.86, structured: true }],
-  reportRejections: 0, rejectedParts: [], groupJoinedAfter: 0, adviceStatus: "current", adviceChangedAt: "", lastFailure: null, rejections: [], rejectedAt: "", budgetSkip: null,
+  history: [{ reportId: 301, startedAt: ago(35 * MINUTE), trigger: "state_escalated", requestedBy: "", note: "", rootCause: "Release 3.5.6 of checkout reads the order history without a limit.", confidence: 0.86, structured: true, outdated: "" }],
+  reportRejections: 0, rejectedParts: [], groupJoinedAfter: 0, adviceStatus: "current", adviceChangedAt: "", evidenceAt: ago(38 * MINUTE), outdated: "", lastFailure: null, rejections: [], rejectedAt: "", budgetSkip: null,
 };
 
 const notInvestigated: Schemas["IncidentInvestigation"] = {
@@ -252,10 +252,10 @@ export const incidentsData = {
   "GET /api/v2/aiops/incidents/{id}/evidence": ({ query }) => ({ ...evidence, laneKey: query.get("lane") ?? evidence.laneKey }),
   "GET /api/v2/aiops/incidents/{id}/investigation": ({ params }) => (params.id === plannedIncident.id ? notInvestigated : investigation),
   "GET /api/v2/aiops/incidents/{id}/postmortem": {
-    autoSkipped: null, groupedWith: "", groupKind: "", linkedTo: "", draftStale: false, incidentId: ACTIVE_INCIDENT, clusterId: CLUSTER, status: "none", required: true, ready: false,
+    autoSkipped: null, groupedWith: "", groupKind: "", linkedTo: "", draftStale: false, draftStaleBy: [], edited: false, incidentId: ACTIVE_INCIDENT, clusterId: CLUSTER, status: "none", required: true, ready: false,
     times: { detectSeconds: 60, notifySeconds: 95, ackSeconds: null, recoverSeconds: null, lostClosedAt: null }, sections: { summary: "", impact: "", rootCause: "", recovery: "", improvements: [] },
     actionItems: [], draftedBy: null, drafting: false, draftError: "", confirmedBy: "", confirmedAt: "", updatedAt: "",
   },
-  "GET /api/v2/plans": { plans: [rollbackPlan, rolledBackPlan] },
+  "GET /api/v2/plans": { plans: [rollbackPlan, rolledBackPlan], finishedOmitted: 0, leftover: [] },
   "GET /api/v2/users/assignable": { users: [] },
 } satisfies Handlers;

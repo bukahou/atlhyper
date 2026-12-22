@@ -202,33 +202,23 @@ func (s *PlanService) ProposeChange(ctx context.Context, clusterID, source strin
 	if err := change.Validate(); err != nil {
 		return nil, fmt.Errorf("%w：%v", model.ErrPlanInvalid, err)
 	}
-	open, err := s.repo.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, Statuses: model.PlanOpenStatuses})
+	open, err := s.repo.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, Source: source, TargetKey: change.EntityKey(), Statuses: model.PlanOpenStatuses})
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range open {
-		if r.Source != source || r.TargetKey != change.EntityKey() {
-			continue
+		code, err := s.replaceableCode(ctx, r)
+		if err != nil {
+			return nil, err
 		}
-		if r.Status == model.PlanProposed {
-			code, err := s.expiryCode(ctx, r)
-			if err != nil {
-				return nil, err
-			}
-			if code == "" && s.proposedTargetReplaced(r) {
-				code = model.PlanCodeTargetReplaced
-			}
-			// 过了期限还没被观察循环标掉、或改的对象已删掉重建（批准会被拒、留着只会挡住新的）：现在标，另建一个
-			if code != "" {
-				if err := s.expire(ctx, r, code); err != nil {
-					return nil, err
-				}
-				continue
-			}
+		if code == "" {
+			return s.Get(ctx, r.ID)
 		}
-		return s.Get(ctx, r.ID)
+		if err := s.expire(ctx, r, code); err != nil { // 现在标，另建一个
+			return nil, err
+		}
 	}
-	return s.createBy(ctx, &model.ActionPlan{ClusterID: clusterID, Source: source, Change: change}, actor)
+	return s.createBy(ctx, &model.ActionPlan{ClusterID: clusterID, Source: source, Change: change}, actor, true)
 }
 
 // proposedTargetReplaced 待批准的方案改的对象在最新快照里已删掉重建（与批准时同一个核对，见 identity.go）。
@@ -263,11 +253,11 @@ func (s *PlanService) resolveRollback(p *model.ActionPlan) error {
 }
 
 func (s *PlanService) create(ctx context.Context, p *model.ActionPlan) (*model.ActionPlan, error) {
-	return s.createBy(ctx, p, actorSystem)
+	return s.createBy(ctx, p, actorSystem, false)
 }
 
-// createBy 建方案，第一步「已生成」记在 actor 名下
-func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor string) (*model.ActionPlan, error) {
+// createBy 建方案，第一步「已生成」记在 actor 名下。once：写入的那一刻同一来源、同一对象已有没结束的方案（别人抢先提了）时用那一份，不另建
+func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor string, once bool) (*model.ActionPlan, error) {
 	id, err := newPlanID()
 	if err != nil {
 		return nil, err
@@ -299,8 +289,19 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 	if err != nil {
 		return nil, err
 	}
-	if err := s.repo.Create(ctx, row, database.ActionPlanStep{At: now, Status: model.PlanProposed, Actor: actor}); err != nil {
+	first := database.ActionPlanStep{At: now, Status: model.PlanProposed, Actor: actor}
+	if !once {
+		if err := s.repo.Create(ctx, row, first); err != nil {
+			return nil, err
+		}
+		return s.Get(ctx, id)
+	}
+	existing, err := s.repo.CreateUnlessOpen(ctx, row, first, model.PlanOpenStatuses)
+	if err != nil {
 		return nil, err
+	}
+	if existing != "" {
+		return s.Get(ctx, existing)
 	}
 	return s.Get(ctx, id)
 }
@@ -719,23 +720,6 @@ func (s *PlanService) Get(ctx context.Context, id string) (*model.ActionPlan, er
 	return plan, err
 }
 
-// List 见 Planner
-func (s *PlanService) List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error) {
-	rows, err := s.repo.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, IncidentID: incidentID})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]*model.ActionPlan, 0, len(rows))
-	for _, r := range rows {
-		p, err := s.withSteps(ctx, r)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, nil
-}
-
 func (s *PlanService) load(ctx context.Context, id string) (*database.ActionPlan, *model.ActionPlan, error) {
 	row, err := s.repo.Get(ctx, id)
 	if err != nil {
@@ -772,12 +756,6 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		}
 		p.Gaps = s.gapsOf(ctx, p, snap, snapErr)
 	}
-	if p.Status == model.PlanSucceeded && !p.Change.IsReadOnly() {
-		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
-			match, known := currentMatches(snap, p.Change)
-			p.ChangeGone = known && !match
-		}
-	}
 	steps, err := s.repo.Steps(ctx, row.ID)
 	if err != nil {
 		return nil, err
@@ -792,10 +770,27 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 			p.ConfirmedBy = st.ConfirmedBy // 下结论的那一步（只有一步会记）
 		}
 	}
+	if keepsChange(p) {
+		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
+			match, known := currentMatches(snap, p.Change)
+			p.ChangeGone = known && !match
+		}
+	}
 	if p.Result, err = s.captureResult(ctx, p); err != nil {
 		return nil, err
 	}
 	return p, nil
+}
+
+// keepsChange 方案结束时改动留在对象上：达标的，与没达标、因为同一对象另开了一起事件而没有改回的（只读的没有改动）
+func keepsChange(p *model.ActionPlan) bool {
+	if p.Change.IsReadOnly() {
+		return false
+	}
+	if p.Status == model.PlanFailed && len(p.Steps) > 0 {
+		return p.Steps[len(p.Steps)-1].Code == model.PlanCodeIncidentReopened
+	}
+	return p.Status == model.PlanSucceeded
 }
 
 // changeKindOf 方案的改动类型（读不出来为空串：只影响通知的叫法）

@@ -53,17 +53,16 @@ func (e *Enricher) readPreviousOpen(ctx context.Context, current *database.AIOps
 			log.Warn("读上一起事件的调查失败，上下文里不带上一次没查清的", "incident", current.ID, "previous", h.ID, "err", err)
 			return nil
 		}
-		for _, r := range reports { // 按时间倒序：第一条就是最近的
-			if r.Role != ai.RoleAnalysis || r.Findings == "" {
-				continue
-			}
-			var f model.InvestigationFindings
-			if err := json.Unmarshal([]byte(r.Findings), &f); err != nil || len(f.Open) == 0 {
-				return nil
-			}
-			return &previousOpen{incidentID: h.ID, startedAt: h.StartedAt, reportAt: r.CreatedAt,
-				points: f.Open[:min(len(f.Open), maxPreviousOpen)], total: len(f.Open)}
+		r := database.LatestReport(reports, ai.RoleAnalysis, structured)
+		if r == nil {
+			continue
 		}
+		var f model.InvestigationFindings
+		if err := json.Unmarshal([]byte(r.Findings), &f); err != nil || len(f.Open) == 0 {
+			return nil
+		}
+		return &previousOpen{incidentID: h.ID, startedAt: h.StartedAt, reportAt: r.AsOf(),
+			points: f.Open[:min(len(f.Open), maxPreviousOpen)], total: len(f.Open)}
 	}
 	return nil
 }

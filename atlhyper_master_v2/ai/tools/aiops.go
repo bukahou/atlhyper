@@ -44,9 +44,10 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 	}
 	return []*toolkit.Tool{
 		toolkit.MustDefine(toolkit.Spec[analyzeIncidentParams]{
-			Name:        "analyze_incident",
-			Refs:        func(p analyzeIncidentParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
-			Description: "对指定事件做 AI 分析：根因、影响面、处置建议。用户要深入了解某个事件时用。",
+			Name: "analyze_incident",
+			Refs: func(p analyzeIncidentParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
+			Description: "对指定事件做 AI 分析：根因、影响面、处置建议。用户要深入了解某个事件时用。" +
+				"这一轮里已经做过时直接给那一份（fromCache 为真），又开始了新的一轮才重新做；asOf 是按几点的情况写的，引用时写明。",
 			Mentions:    []toolkit.Mention{{Tools: []string{"get_recent_incidents"}, Text: "事件 ID 从 %s 取。"}},
 			Permission:  toolkit.PermAIAnalyze,
 			Sensitivity: toolkit.S0Shape,     // 输出是模型写的摘要

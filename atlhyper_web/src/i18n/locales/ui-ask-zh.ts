@@ -168,6 +168,7 @@ export const askZh = {
     refPod: "{status} · 重启 {n} 次",
     refReady: "{n} / {of}",
     youCan: "你还可以",
+    plansUnread: "有没有等你批准的方案没读到，去事件页看。",
     actions: { review_plan: "看方案并批准", view_chain: "看故障链", scale: "调副本数 · {ref}" } as Record<string, string>,
   },
 };

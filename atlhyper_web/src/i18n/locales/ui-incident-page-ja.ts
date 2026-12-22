@@ -13,6 +13,11 @@ export const incidentPageJa: IncidentPageTranslations = {
     failed: "AtlHyper の調査は完了していません",
     none: "AtlHyper はまだ調査していません",
     finished: "{at} に完了、所要 {d}",
+    asOf: {
+      recovered: "この結論は {time} 時点の状況に基づくものです。調査が終わる前にインシデントが回復したため、これに基づく変更プランは作成していません。",
+      recurred: "この結論は {time} 時点の状況に基づくものです。調査が終わる前にいったん回復して新たに再発したため、見ているのは前回分です。変更プランは作成していません。再調査できます。",
+      earlier_round: "これは前回分の結論で、{time} 時点の状況に基づくものです。インシデントは {since} から新たに再発しています。再調査できます。",
+    },
     cause: "原因",
     likely: "有力な原因",
     missing: "足りない情報",
@@ -50,7 +55,7 @@ export const incidentPageJa: IncidentPageTranslations = {
     more: "ほか {n} 件の提案",
     noDiff: { no_suggestion: "", not_aligned: "稼働中のコミットの原文と対応が取れないため、提案の書き方だけを表示しています", unreadable: "稼働中のコミットの原文を読めないため、提案の書き方だけを表示しています" },
   },
-  next: { title: "次にやること", plans: "AtlHyper が実行できる変更", plansDone: "実施したこと" },
+  next: { title: "次にやること", plans: "AtlHyper が実行できる変更", plansDone: "実施したこと", omitted: "ほかに、以前に終了したプランが {n} 件あります。", leftover: "前のインシデントで残った変更", leftoverHint: "未達でしたが、このインシデントが新しく始まったため、自動では戻していません", leftoverFrom: "前のインシデントを見る" },
   locked: {
     title: { found: "原因は判明しています。見るにはより高い権限が必要です", unclear: "原因はまだ特定できていません。調査内容を見るにはより高い権限が必要です", running: "AtlHyper が原因を調査中です。調査内容を見るにはより高い権限が必要です", failed: "原因はまだ特定できていません。調査の状況を見るにはより高い権限が必要です", none: "原因はまだ調査していません" },
     body: "いま見られるのは、いつ起きたか、どこに影響したか、回復したかです。",

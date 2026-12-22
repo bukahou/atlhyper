@@ -173,8 +173,8 @@ func TestLaneEvidence_IncidentProfile(t *testing.T) {
 	q := NewAIOpsQuery(&mockStoreForK8s{snapshots: map[string]*cluster.ClusterSnapshot{"c1": {}}}, engine, nil, nil)
 	capture := `{"kind":"capture_profile","target":{"kind":"Deployment","namespace":"shop","name":"web"},"service":"web","profileKind":"goroutine"}`
 	plans := &fakeIncidentPlans{rows: []*database.ActionPlan{
-		{ID: "plan-1", IncidentID: "inc-1", Source: model.PlanSourceProfileSuggestion, Status: model.PlanSucceeded, ChangeJSON: capture},
-		{ID: "plan-2", IncidentID: "inc-1", Source: model.PlanSourceInvestigation, Status: model.PlanSucceeded, ChangeJSON: `{"kind":"restart","target":{"kind":"Deployment","namespace":"shop","name":"web"}}`},
+		{ID: "plan-1", ClusterID: "c1", IncidentID: "inc-1", Source: model.PlanSourceProfileSuggestion, Status: model.PlanSucceeded, ChangeJSON: capture},
+		{ID: "plan-2", ClusterID: "c1", IncidentID: "inc-1", Source: model.PlanSourceInvestigation, Status: model.PlanSucceeded, ChangeJSON: `{"kind":"restart","target":{"kind":"Deployment","namespace":"shop","name":"web"}}`},
 	}}
 	top := []model.ProfileTopItem{{Label: model.ProfileLabel{Raw: "database/sql.(*DB).conn"}, Value: 16}, {Label: model.ProfileLabel{Raw: "a"}, Value: 3},
 		{Label: model.ProfileLabel{Raw: "b"}, Value: 2}, {Label: model.ProfileLabel{Raw: "c"}, Value: 1}}
@@ -200,5 +200,60 @@ func TestLaneEvidence_IncidentProfile(t *testing.T) {
 	plans.rows = plans.rows[1:]
 	if ev, _ := q.GetLaneEvidence(context.Background(), "inc-1", web.EntityKey, now, viewer); len(titles(ev)[insight.CodeEvidenceProfileForIncident].Items) != 0 {
 		t.Errorf("没有抓剖析的方案：不出这一节 %+v", ev.Sections)
+	}
+}
+
+// 同名的服务有几个环境、服务的命名空间与 K8s 命名空间不同、别的集群同编号的事件：只取这个集群、这个服务命名空间、这个环境的那一次；
+// 方案没记环境（改版前建的）只在没有这个环境的那一份时才用
+func TestIncidentProfile_ClusterNamespaceEnvironment(t *testing.T) {
+	at := time.Date(2026, 12, 5, 5, 0, 0, 0, time.UTC)
+	capture := func(k8sNs, serviceNs, env string) string {
+		c := `{"kind":"capture_profile","target":{"kind":"Deployment","namespace":"` + k8sNs + `","name":"web"},"service":"web","profileKind":"goroutine"`
+		if serviceNs != "" {
+			c += `,"serviceNamespace":"` + serviceNs + `"`
+		}
+		if env != "" {
+			c += `,"environment":"` + env + `"`
+		}
+		return c + "}"
+	}
+	plan := func(id, cluster, change string, minute int) *database.ActionPlan {
+		return &database.ActionPlan{ID: id, ClusterID: cluster, IncidentID: "inc-1", Source: model.PlanSourceProfileSuggestion, Status: model.PlanSucceeded, ChangeJSON: change,
+			UpdatedAt: at.Add(time.Duration(minute) * time.Minute)}
+	}
+	profileOf := func(rows []*database.ActionPlan, lane model.ChainEntity) string {
+		t.Helper()
+		profiles := planProfiles{}
+		for _, r := range rows {
+			profiles["plan:"+r.ID] = &model.Profile{ProfileSummary: model.ProfileSummary{ID: "prof-" + r.ID, Kind: "goroutine", CapturedAt: "2026-12-05T05:20:00Z"},
+				Top: []model.ProfileTopItem{{Label: model.ProfileLabel{Raw: r.ID}, Value: 1}}}
+		}
+		q := &AIOpsQuery{plans: &fakeIncidentPlans{rows: rows}, evidence: EvidenceSources{PlanProfiles: profiles}}
+		sec, ok := q.incidentProfile(context.Background(), "c1", "inc-1", &model.ChainLane{Entity: lane}, model.EvidenceAccess{Can: func(string) bool { return true }})
+		if !ok {
+			return ""
+		}
+		for _, item := range sec.Items {
+			if where, _ := item.Text.Params["where"].(string); where != "" {
+				return where
+			}
+		}
+		return "?"
+	}
+	prod, staging := plan("prod", "c1", capture("shop-prod", "shop", "prod"), 1), plan("staging", "c1", capture("shop-staging", "shop", "staging"), 9)
+	rows := []*database.ActionPlan{staging, prod, plan("elsewhere", "c2", capture("shop-prod", "shop", "prod"), 20), plan("other-ns", "c1", capture("shop", "billing", "prod"), 21)}
+	lane := model.ChainEntity{Namespace: "shop", Name: "web", Environment: "prod"}
+	if got := profileOf(rows, lane); got != "prod" {
+		t.Errorf("prod 一环要取 prod 那一次，得 %q", got)
+	}
+	if got := profileOf([]*database.ActionPlan{staging}, lane); got != "" {
+		t.Errorf("只抓过 staging 时 prod 一环不出这一节，得 %q", got)
+	}
+	unknown := plan("unknown-env", "c1", capture("shop", "", ""), 15)
+	if got := profileOf([]*database.ActionPlan{unknown, prod}, lane); got != "prod" {
+		t.Errorf("有这个环境的那一份时用它，得 %q", got)
+	}
+	if got := profileOf([]*database.ActionPlan{unknown}, lane); got != "unknown-env" {
+		t.Errorf("改版前没记环境的照旧算，得 %q", got)
 	}
 }

@@ -85,8 +85,23 @@ func (f *fakePlans) ProposeChange(_ context.Context, clusterID, source string, c
 	f.got = &c
 	return &model.ActionPlan{ID: "plan-1", ClusterID: clusterID, Source: source, Change: c, Status: model.PlanProposed}, nil
 }
-func (f *fakePlans) List(context.Context, string, string) ([]*model.ActionPlan, error) {
-	return f.plans, nil
+func (f *fakePlans) ListSourcePlans(_ context.Context, _, source string, _ int) (*model.PlanListing, error) {
+	out := &model.PlanListing{}
+	for _, p := range f.plans {
+		if p.Source == source {
+			out.Plans = append(out.Plans, p)
+		}
+	}
+	return out, nil
+}
+func (f *fakePlans) OpenByTarget(_ context.Context, _, source string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, p := range f.plans {
+		if p.Source == source && model.PlanIsOpen(p.Status) {
+			out[p.Change.EntityKey()] = p.ID
+		}
+	}
+	return out, nil
 }
 
 func capacitySnapshot() *cluster.ClusterSnapshot {
@@ -173,7 +188,7 @@ func TestRefreshAndRead(t *testing.T) {
 		t.Error("容量页的方案已结束、调查的方案不算：没有进行中的方案")
 	}
 	plans.plans = append(plans.plans, &model.ActionPlan{ID: "p-cap2", Source: model.PlanSourceCapacity, Status: model.PlanWatching, Change: catalog})
-	if rs, _ = s.Rightsizing(ctx, "c1"); !rs.Items[0].PlanOpen {
+	if rs, _ = s.Rightsizing(ctx, "c1"); !rs.Items[0].PlanOpen || rs.Items[0].OpenPlanID != "p-cap2" {
 		t.Error("容量页生成、还在观察的方案：planOpen")
 	}
 	plans.plans = plans.plans[:2]

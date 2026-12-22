@@ -42,6 +42,13 @@ func TestGetIncidentInvestigation_AdviceStatus(t *testing.T) {
 		t.Errorf("恢复之后：%q %q", got.AdviceStatus, got.AdviceChangedAt)
 	}
 
+	// 恢复之后才写完、但按恢复之前的情况查的：时效按取证据的时刻算，不按写完的时刻；查的时候就变了的也读得出来
+	list[0].EvidenceAt, list[0].CreatedAt, list[0].Outdated = written, recoveredAt.Add(2*time.Minute), model.ReportOutdatedRecovered
+	if got := read(); got.AdviceStatus != model.AdviceRecovered || got.EvidenceAt != "2026-12-08T02:20:00Z" || got.StartedAt != "2026-12-08T02:31:00Z" || got.Outdated != model.ReportOutdatedRecovered {
+		t.Errorf("恢复之后才写完的：%q 按 %q 查的 %q", got.AdviceStatus, got.EvidenceAt, got.Outdated)
+	}
+	list[0].EvidenceAt, list[0].CreatedAt, list[0].Outdated = time.Time{}, written, ""
+
 	resolved := recoveredAt.Add(48 * time.Hour)
 	detail.State, detail.ResolvedAt = aiops.StateStable, &resolved
 	if got := read(); got.AdviceStatus != model.AdviceClosed || got.AdviceChangedAt != "2026-12-08T02:29:00Z" {

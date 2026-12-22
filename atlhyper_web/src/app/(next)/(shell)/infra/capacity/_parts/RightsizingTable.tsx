@@ -3,7 +3,7 @@
 /**
  * 申请的和实际用的：只列要处理的工作负载（判断、建议值、能省多少都由后端给）。量条的底是上限、蓝条是实际 P95、竖线是申请。
  * 申请看着多了、但后端证明不了实际用量首末之间一直有读数（lowerHeld）的不给调低的建议、没有「生成方案」，建议一栏按原因码写为什么、下面一行写估算（数都由后端给）。
- * 「生成方案」要 cluster.operate，点了先确认；后端判为不能生成方案（planable 为假）的对象不给按钮、写明原因。已有没结束的方案（后端给 planOpen）时不再给按钮。
+ * 「生成方案」要 cluster.operate，点了先确认；后端判为不能生成方案（planable 为假）的对象不给按钮、写明原因。已有没结束的方案（后端给 planOpen 与它的编号）时不再给按钮，点过去看那一份。
  * 这一次计算的建议失效时后端不给建议、给原因码（suggestionsUnavailable），表上方按码写一句；生成方案被拒时按原因码说明。
  */
 import { useState } from "react";
@@ -23,6 +23,7 @@ import { amountText, resourceBar } from "@/ui/capacity/capacity-text";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
+import { planAnchor } from "@/ui/plans/PlanList";
 import { LockedAction } from "@/ui/states/Locked";
 
 const VERDICT_TONE: Record<string, Tone> = { tight: "crit", under: "warn" };
@@ -88,7 +89,7 @@ export function RightsizingTable({ data }: { data: CapacityRightsizing }) {
   const action = (it: RightsizingItem) => {
     if (!it.suggestion) return null;
     if (!it.planable) return <span className="xs mut2" title={r.notPlanable}>{r.notPlanable}</span>;
-    if (it.planOpen) return <span className="xs mut2">{r.proposed}</span>;
+    if (it.planOpen) return <a className="ed-link xs" href={`#${planAnchor(it.openPlanId)}`}>{r.openPlan}</a>;
     if (!can("cluster.operate")) return <LockedAction need="cluster.operate">{r.plan}</LockedAction>;
     return (
       <Btn small disabled={propose.isPending} onClick={() => setConfirming(it)}>

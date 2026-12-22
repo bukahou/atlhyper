@@ -132,6 +132,7 @@ export function AnswerActions({ actions }: { actions: ChatAction[] }) {
           );
         })}
       </div>
+      {actions.some((a) => a.plansUnread) && <p className="xs mut2">{s.plansUnread}</p>}
       {scaling && <ScaleModal target={scaling} onSubmitted={() => setScaling(null)} onClose={() => setScaling(null)} />}
     </div>
   );

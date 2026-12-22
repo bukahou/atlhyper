@@ -211,7 +211,7 @@ func TestAuto_HeldDoesNotUseQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.svc.wg.Wait()
-	list, _ := h.svc.List(context.Background(), "c1", "inc-1")
+	list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1")
 	status := map[string]string{}
 	for _, p := range list {
 		status[p.Title] = p.Status

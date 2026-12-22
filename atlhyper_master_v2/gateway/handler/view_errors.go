@@ -60,6 +60,8 @@ const (
 	CodePlanResultPending ViewErrorCode = "plan_result_pending"
 	// CodePostmortemState 事件还没恢复，或复盘已确认
 	CodePostmortemState ViewErrorCode = "postmortem_state"
+	// CodePostmortemEdited 现在的稿有人写过或改过，重新起草要先确认
+	CodePostmortemEdited ViewErrorCode = "postmortem_edited"
 	// CodeDrafting 这起事件的复盘正在起草
 	CodeDrafting ViewErrorCode = "drafting"
 	// CodeInternal 服务端出错（原因只进日志）

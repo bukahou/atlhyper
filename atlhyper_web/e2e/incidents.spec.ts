@@ -1,5 +1,7 @@
 /** 事件：计划内的单独看得见；详情页第一屏就有原因与怎么办，序号与标题在同一行 */
-import { ACTIVE_INCIDENT, activeIncident, investigation, plannedDetail, plannedIncident, rolledBackPlan } from "./data/incidents";
+import { ACTIVE_INCIDENT, activeIncident, investigation, plannedDetail, plannedIncident, resolvedIncidents, rolledBackPlan } from "./data/incidents";
+import { infraData } from "./data/infra";
+import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
 import { paths } from "@/ui/paths";
 
@@ -61,4 +63,76 @@ test("改回后还没恢复的那一句用警示色，和旁边的说明分得�
   const s = t.ui.incidents.plans;
   const color = (text: string) => plan.getByText(text).first().evaluate((el) => getComputedStyle(el).color);
   expect(await color(s.afterRollback.not_recovered)).not.toBe(await color(s.confirmedBy.receipt));
+});
+
+const LEFT_INCIDENT = "inc-before-501";
+const leftover = {
+  ...rolledBackPlan, id: "plan-640", incidentId: LEFT_INCIDENT, title: "Add one replica to checkout", status: "failed" as const, afterRollback: "" as const,
+  steps: rolledBackPlan.steps.slice(0, 3).concat({ ...rolledBackPlan.steps[3], status: "failed", code: "incident_reopened" }),
+};
+
+test("事件详情：上一起事件留下、没有改回的改动看得到，点得过去；更早结束的几份写明没列", async ({ page, app, backend, t }) => {
+  backend.on("GET /api/v2/plans", { plans: [rolledBackPlan], finishedOmitted: 7, leftover: [leftover] });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const n = t.ui.incidentPage.next;
+  await expect(page.getByText(n.omitted.replace("{n}", "7"))).toBeVisible();
+  const block = page.locator(".if-plans").filter({ hasText: n.leftover });
+  await expect(block.getByText(leftover.title)).toBeVisible();
+  await expect(block.getByText(t.ui.incidents.plans.codes.incident_reopened)).toBeVisible();
+  await expect(block.getByRole("link", { name: n.leftoverFrom })).toHaveAttribute("href", paths.incident(LEFT_INCIDENT));
+});
+
+test("事件详情：方案没读到时写没取到，不当成没有方案", async ({ page, app, backend, consoleErrors, t }) => {
+  backend.on("GET /api/v2/plans", () => new Failure(400, { error: "bad request", code: "invalid_params" }));
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const block = page.locator(".if-plans").filter({ hasText: t.ui.incidentPage.next.plans });
+  await expect(block.getByText(t.ui.states.loadFailed)).toBeVisible();
+  consoleErrors.length = 0;
+});
+
+test("容量：已有方案的建议点得到那一份", async ({ page, app, backend, t }) => {
+  const plan = { ...rolledBackPlan, id: "plan-cap", incidentId: "", source: "capacity" as const, title: "" };
+  const table = infraData["GET /api/v2/capacity/rightsizing"];
+  backend.on("GET /api/v2/capacity/rightsizing", { ...table, plans: [plan], items: table.items.map((it, i) => (i === 0 ? { ...it, planOpen: true, openPlanId: plan.id } : it)) });
+  await app.open(paths.capacity());
+  await page.getByRole("link", { name: t.ui.capacity.rightsizing.openPlan }).click();
+  await expect(page.locator(`#plan-${plan.id}`)).toBeInViewport();
+});
+
+test("事件详情：没查完事件就恢复了的结论，在原因上面写明按几点的情况查的", async ({ page, app, backend, t }) => {
+  backend.on("GET /api/v2/aiops/incidents/{id}/investigation", { ...investigation, outdated: "recovered", adviceStatus: "recovered", adviceChangedAt: investigation.startedAt });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const [before, after] = t.ui.incidentPage.main.asOf.recovered.split("{time}");
+  const note = page.getByRole("status").filter({ hasText: after });
+  await expect(note).toBeVisible();
+  await expect(note).toContainText(before);
+  const cause = page.getByText(investigation.findings.rootCause.statement).first();
+  expect((await note.boundingBox())!.y).toBeLessThan((await cause.boundingBox())!.y);
+});
+
+test("复盘：草稿之后又有新的调查、又复发了写在稿上；有人改过的稿重新起草要先确认", async ({ page, app, backend, t }) => {
+  const s = t.ui.incidents.postmortem;
+  const draft = {
+    autoSkipped: null, groupedWith: "", groupKind: "" as const, linkedTo: "", incidentId: resolvedIncidents[0].id, clusterId: activeIncident.clusterId, status: "draft" as const, required: true, ready: true,
+    times: { detectSeconds: 60, notifySeconds: 95, ackSeconds: null, recoverSeconds: 900, lostClosedAt: null },
+    sections: { summary: "Checkout was slow for 15 minutes.", impact: "", rootCause: "", recovery: "", improvements: [] }, actionItems: [],
+    draftedBy: { model: "m1", at: investigation.startedAt, evidenceAt: investigation.evidenceAt, reportId: 301 }, draftStale: true, draftStaleBy: ["new_investigation" as const, "recurred" as const], edited: true,
+    drafting: false, draftError: "", confirmedBy: "", confirmedAt: "", updatedAt: investigation.startedAt,
+  };
+  backend.on("GET /api/v2/aiops/incidents/{id}/postmortem", draft);
+  backend.on("POST /api/v2/aiops/incidents/{id}/postmortem/draft", { ...draft, drafting: true });
+  await app.open(paths.incident(resolvedIncidents[0].id));
+  const card = page.locator("details").filter({ hasText: s.title }).filter({ has: page.locator(".pm") }).last();
+  await card.locator("summary").first().click();
+  const note = card.getByRole("status");
+  await expect(note).toContainText(s.draftStaleBy.new_investigation);
+  await expect(note).toContainText(s.draftStaleBy.recurred);
+
+  await card.getByRole("button", { name: s.redraft }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(s.redraftBody)).toBeVisible();
+  expect(backend.callsTo("POST /api/v2/aiops/incidents/{id}/postmortem/draft")).toHaveLength(0);
+  await dialog.getByRole("button", { name: s.redraft }).click();
+  await app.settled();
+  expect(backend.callsTo("POST /api/v2/aiops/incidents/{id}/postmortem/draft").map((c) => c.body)).toEqual([{ replaceEdited: true }]);
 });

@@ -443,7 +443,47 @@ type AIReport struct {
 	OutputTokens int
 	DurationMs   int64
 
+	// EvidenceAt 按几点的情况查的（开始取证据的时刻）；改版前的为零（读的时候用 AsOf）
+	EvidenceAt time.Time
+	// Outdated 存下时事件已不是取证据时的样子（model.ReportOutdated*）：结论照看，不据此作废或建方案；还是那时的样子为空串
+	Outdated string
+
 	CreatedAt time.Time
+}
+
+// AsOf 这份报告按几点的情况写的；改版前没记的按报告时刻减去用时
+func (r *AIReport) AsOf() time.Time {
+	if !r.EvidenceAt.IsZero() {
+		return r.EvidenceAt
+	}
+	return r.CreatedAt.Add(-time.Duration(r.DurationMs) * time.Millisecond)
+}
+
+// NewerThan 同一起事件的两份报告哪份更新：先比存下的时刻，同一时刻比编号。各处「最近的一份」都按它
+// （ListByIncident 的顺序、AIReportDialect 与 ActionPlanDialect 里的 SQL 同一个次序）
+func (r *AIReport) NewerThan(o *AIReport) bool {
+	if c := r.CreatedAt.Compare(o.CreatedAt); c != 0 {
+		return c > 0
+	}
+	return r.ID > o.ID
+}
+
+// LatestReport reports 里最近的一份、角色为 role 且满足 ok 的（ok 为 nil = 不另挑）；没有为 nil
+func LatestReport(reports []*AIReport, role string, ok func(*AIReport) bool) *AIReport {
+	var latest *AIReport
+	for _, r := range reports {
+		if r.Role == role && (ok == nil || ok(r)) && (latest == nil || r.NewerThan(latest)) {
+			latest = r
+		}
+	}
+	return latest
+}
+
+// IncidentMark 事件在某一刻的样子（状态与复发次数）：带条件的写入要求它没变
+type IncidentMark struct {
+	ID         string
+	State      string
+	Recurrence int
 }
 
 // ==================== SLO 模型定义 ====================

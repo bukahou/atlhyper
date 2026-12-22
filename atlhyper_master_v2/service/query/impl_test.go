@@ -267,6 +267,9 @@ func (m *mockAIBudgetRepo) ResetMonthlyUsage(context.Context, string, time.Time,
 type mockAIReportRepo struct{}
 
 func (m *mockAIReportRepo) Create(ctx context.Context, report *database.AIReport) error { return nil }
+func (m *mockAIReportRepo) CreateIfIncident(context.Context, *database.AIReport, database.IncidentMark) (bool, error) {
+	return true, nil
+}
 func (m *mockAIReportRepo) GetByID(ctx context.Context, id int64) (*database.AIReport, error) {
 	return nil, nil
 }

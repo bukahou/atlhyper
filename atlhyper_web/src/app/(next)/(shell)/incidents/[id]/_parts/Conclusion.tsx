@@ -2,11 +2,12 @@
 
 /**
  * 查完的结论：查清没有、把握、什么时候查完；原因（没查清的写最可能与缺什么）、来龙去脉、建议这样改。
- * 之后又查过一次没查完、又有几起加入这一组时，在最上面各说一行
+ * 查的时候事件就已恢复或又开始新的一轮、是上一轮的结论时，在最上面写明是按几点的情况查的；之后又查过一次没查完、又有几起加入这一组时，在最上面各说一行
  */
 import type { IncidentDetail, IncidentInvestigation } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { aiCodeMessage } from "@/lib/ai-error";
+import { conclusionNote } from "@/lib/incident/advice";
 import { staleConclusionText } from "@/lib/incident/cogroup";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -31,11 +32,13 @@ export function Conclusion({ x, inv, now }: { x: IncidentDetail; inv: IncidentIn
   const finished = shortDateTime(inv.startedAt, now);
   const last = lastFailureLines(inv.lastFailure, finished, s, (code) => aiCodeMessage(code, t.aiops.ai));
   const stale = staleConclusionText(inv.groupJoinedAfter, s.groupJoined);
+  const note = conclusionNote(inv, m.asOf, (iso) => shortDateTime(iso, now));
   const cause = f.rootCause.statement || f.summary;
   const missing = unclear ? f.open.slice(0, MISSING_MAX) : [];
   return (
     <>
       <div className="if-cause">
+        {note && <p className="inv-lastfail warn" role="status">{note}</p>}
         {stale && <p className="inv-lastfail mut2" role="status">{stale}</p>}
         {last && (
           <div className="inv-lastfail" role="status">
