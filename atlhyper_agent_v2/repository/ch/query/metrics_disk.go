@@ -1,0 +1,207 @@
+// metrics_disk.go 节点的磁盘：各分区的容量、整盘的读写，与两边设备名的对应。
+
+package query
+
+import (
+	"context"
+	"regexp"
+	"strings"
+
+	"AtlHyper/model_v3/metrics"
+)
+
+// nodeDisksNowQuery 各已挂载分区最近一次的容量、剩余、inode、只读（容量 gauge）
+const nodeDisksNowQuery = `
+		SELECT Attributes['device'] AS device,
+		       Attributes['mountpoint'] AS mp,
+		       Attributes['fstype'] AS fs,
+		       argMaxIf(Value, TimeUnix, MetricName='node_filesystem_size_bytes') AS total,
+		       argMaxIf(Value, TimeUnix, MetricName='node_filesystem_avail_bytes') AS avail,
+		       argMaxIf(Value, TimeUnix, MetricName='node_filesystem_files') AS inodes,
+		       argMaxIf(Value, TimeUnix, MetricName='node_filesystem_files_free') AS inodesFree,
+		       argMaxIf(Value, TimeUnix, MetricName='node_filesystem_readonly') AS readonly
+		FROM otel_metrics_gauge
+		WHERE MetricName IN (
+			'node_filesystem_size_bytes', 'node_filesystem_avail_bytes',
+			'node_filesystem_files', 'node_filesystem_files_free', 'node_filesystem_readonly'
+		)
+		  AND ResourceAttributes['net.host.name'] = ?
+		  AND TimeUnix >= now() - INTERVAL 2 MINUTE
+		  AND ` + mountedFilesystemCondition + `
+		GROUP BY device, mp, fs
+		HAVING total > 0
+	`
+
+// fillDisks 填充磁盘指标
+func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metrics.NodeMetrics) error {
+	skips := newScanSkips("fillDisks")
+	defer skips.report()
+	rows, err := r.client.Query(ctx, nodeDisksNowQuery, ip)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	// 一块物理盘可能挂多个分区，容量按行保留（用户看的是挂载点），
+	// IO 是设备级的，按归一化后的块设备名索引，稍后回填到它的每个分区行
+	var fsDisks []*metrics.NodeDisk
+	byBlockDev := make(map[string][]*metrics.NodeDisk)
+	for rows.Next() {
+		var d metrics.NodeDisk
+		var total, avail, inodes, inodesFree, readonly float64
+		if err := rows.Scan(&d.Device, &d.MountPoint, &d.FSType, &total, &avail, &inodes, &inodesFree, &readonly); err != nil {
+			skips.add(err)
+			continue
+		}
+		d.TotalBytes = int64(total)
+		d.AvailBytes = int64(avail)
+		if total > 0 {
+			d.UsagePct = roundTo(clamp((1-avail/total)*100, 0, 100), 2)
+		}
+		if inodes > 0 {
+			d.InodeUsagePct = roundTo(clamp((1-inodesFree/inodes)*100, 0, 100), 2)
+		}
+		d.ReadOnly = readonly > 0
+		fsDisks = append(fsDisks, &d)
+		blk := normalizeBlockDevice(d.Device)
+		byBlockDev[blk] = append(byBlockDev[blk], &d)
+	}
+
+	// IO rates (sum)
+	ioQuery := `
+		SELECT Attributes['device'] AS device, MetricName, ` + CounterRateExpr + ` AS rate
+		FROM otel_metrics_sum
+		WHERE MetricName IN (
+			'node_disk_read_bytes_total', 'node_disk_written_bytes_total',
+			'node_disk_reads_completed_total', 'node_disk_writes_completed_total',
+			'node_disk_io_time_seconds_total',
+			'node_disk_read_time_seconds_total', 'node_disk_write_time_seconds_total',
+			'node_disk_io_time_weighted_seconds_total'
+		)
+		AND ResourceAttributes['net.host.name'] = ?
+		AND TimeUnix >= now() - INTERVAL 5 MINUTE
+		GROUP BY device, MetricName
+		HAVING count() >= 2
+	`
+	ioRows, err := r.client.Query(ctx, ioQuery, ip)
+	if err != nil {
+		return err
+	}
+	defer ioRows.Close()
+
+	// 块设备级 IO 先攒在这里，最后回填到对应的分区行
+	type blockIO struct {
+		readBytes, writeBytes, readIOPS, writeIOPS, utilPct, queue float64
+		readTime, writeTime                                        float64
+	}
+	blockIOs := make(map[string]*blockIO)
+
+	for ioRows.Next() {
+		var device, metricName string
+		var rate float64
+		if err := ioRows.Scan(&device, &metricName, &rate); err != nil {
+			continue
+		}
+		if !isWholeBlockDevice(device) {
+			continue // 分区级记录已包含在整盘行里
+		}
+		b, ok := blockIOs[device]
+		if !ok {
+			b = &blockIO{}
+			blockIOs[device] = b
+		}
+		switch metricName {
+		case "node_disk_read_bytes_total":
+			b.readBytes = rate
+		case "node_disk_written_bytes_total":
+			b.writeBytes = rate
+		case "node_disk_reads_completed_total":
+			b.readIOPS = rate
+		case "node_disk_writes_completed_total":
+			b.writeIOPS = rate
+		case "node_disk_io_time_seconds_total":
+			b.utilPct = clamp(rate*100, 0, 100)
+		case "node_disk_read_time_seconds_total":
+			b.readTime = rate
+		case "node_disk_write_time_seconds_total":
+			b.writeTime = rate
+		case "node_disk_io_time_weighted_seconds_total":
+			b.queue = rate
+		}
+	}
+
+	// 回填：同一块盘的所有分区行共享该盘的 IO 读数
+	for dev, b := range blockIOs {
+		targets := byBlockDev[dev]
+		if len(targets) == 0 {
+			// 没有任何文件系统挂在它上面（LVM 的 dm-N、未挂载的盘）——
+			// 单独成行，让 IO 至少可见，而不是悄悄丢掉
+			d := &metrics.NodeDisk{Device: dev}
+			fsDisks = append(fsDisks, d)
+			targets = []*metrics.NodeDisk{d}
+		}
+		for _, d := range targets {
+			d.ReadBytesPerSec = roundTo(b.readBytes, 2)
+			d.WriteBytesPerSec = roundTo(b.writeBytes, 2)
+			d.ReadIOPS = roundTo(b.readIOPS, 2)
+			d.WriteIOPS = roundTo(b.writeIOPS, 2)
+			d.IOUtilPct = roundTo(b.utilPct, 2)
+			d.QueueDepth = roundTo(b.queue, 2)
+			d.AwaitReadMs = awaitMs(b.readTime, b.readIOPS)
+			d.AwaitWriteMs = awaitMs(b.writeTime, b.writeIOPS)
+		}
+	}
+
+	for _, d := range fsDisks {
+		nm.Disks = append(nm.Disks, *d)
+	}
+	return nil
+}
+
+// 块设备的分区命名有两套规则，不能用一条正则概括：
+//   - 基名以数字结尾的（nvme0n1、mmcblk0）用 "p<N>" 分隔：nvme0n1p2
+//   - 基名以字母结尾的（sda、vdb）直接接数字：sda2
+//
+// 用一条 `.*?[a-z]` 之类的松正则会把 nvme0n1 自己切成 nvme0n + 1。
+var (
+	pPartition = regexp.MustCompile(`^(.+\d)p\d+$`)
+	// 只对 sd/hd/vd/xvd 这几族用「字母基名 + 数字」的分区规则。
+	// 不能用通用的 ^([a-z]+)\d+$ —— mmcblk0 是整盘不是分区，那条规则会把它切成 mmcblk。
+	sdaPartition = regexp.MustCompile(`^((?:x?vd|sd|hd)[a-z]+)\d+$`)
+)
+
+// normalizeBlockDevice 把文件系统的设备名归一到 diskstats 用的块设备名。
+//
+// 两边命名不一致（filesystem: /dev/nvme0n1p2，diskstats: nvme0n1），
+// 不归一化就会让同一块盘裂成「有容量无 IO」和「有 IO 无容量」两行。
+//
+// LVM 例外：/dev/mapper/xxx 在 diskstats 里叫 dm-N，无法从名字推导，保持原样
+// —— 那种情况下根分区拿不到 IO，但至少不会张冠李戴。
+func normalizeBlockDevice(dev string) string {
+	dev = strings.TrimPrefix(dev, "/dev/")
+	if dev == "" || (&metrics.NodeDisk{Device: dev}).DeviceMapperVolume() {
+		return dev
+	}
+	if m := pPartition.FindStringSubmatch(dev); m != nil {
+		return m[1]
+	}
+	if m := sdaPartition.FindStringSubmatch(dev); m != nil {
+		return m[1]
+	}
+	return dev
+}
+
+// isWholeBlockDevice 判断是否整盘（而非分区）。
+// /proc/diskstats 会同时给出 mmcblk0 与 mmcblk0p1/p2 三行，
+// 分区行的读写已经计入整盘行，两者都取会让同一块盘的 IO 重复出现。
+func isWholeBlockDevice(dev string) bool {
+	return normalizeBlockDevice(dev) == dev
+}
+
+// awaitMs 平均 IO 延迟（毫秒）= 累计耗时速率 ÷ 完成次数速率
+func awaitMs(timeRate, opsRate float64) float64 {
+	if opsRate <= 0 {
+		return 0
+	}
+	return roundTo(timeRate/opsRate*1000, 2)
+}
