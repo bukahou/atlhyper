@@ -12,7 +12,17 @@ const levels: Schemas["NodeLevels"] = {
   psi: { cpuSome: "good", ioFull: "good", ioSome: "good", memFull: "good", memSome: "good" }, swap: "good", timeSync: "good", vmstat: { majorFaults: "good", swapIn: "good", swapOut: "good" },
 };
 
+/** 物理网卡最近断过没有：node-2 断过两次，另有一块没在用的 */
+const nicOf = (dropped: boolean): Schemas["NodeNICView"] => ({
+  state: dropped ? "dropped" : "steady", tone: dropped ? "warn" : "ok", windowHours: 24, drops: dropped ? 2 : 0,
+  nics: [
+    { name: "eth0", state: dropped ? "dropped" : "steady", drops: dropped ? 2 : 0, lastDropAt: dropped ? ago(20 * MINUTE) : null, lastDropBefore: null, countedFrom: null },
+    { name: "wlan0", state: "unlinked", drops: 0, lastDropAt: null, lastDropBefore: null, countedFrom: null },
+  ],
+});
+
 const node = (nodeName: string, cpuPct: number, memPct: number, status: Schemas["ViewStatus"], role = ""): Schemas["NodeMetricsView"] => ({
+  nic: nicOf(nodeName === "node-2"),
   conntrackUsagePct: 3.1, cpuLoadPerCore: 0.4, fileFdUsagePct: 0.2, kernel: "6.8.0-45-generic", levels: memPct > 85 ? { ...levels, memory: "warn" } : levels, nodeIP: "192.0.2.10", nodeName, primaryDiskIndex: 0, timestamp: ago(10), uptime: 40 * DAY, role, pods: 14, finishedPods: 1, status,
   cpu: { cores: 8, iowaitPct: 0.6, load1: 3.2, load5: 2.9, load15: 2.4, systemPct: 6, usagePct: cpuPct, userPct: cpuPct - 6 },
   disks: [{ availBytes: 210 * GIB, awaitReadMs: 0.4, awaitWriteMs: 1.1, device: "nvme0n1p2", fsType: "ext4", inodeUsagePct: 4, ioUtilPct: 12, mountPoint: "/", queueDepth: 0.2, readBytesPerSec: 120000, readIOPS: 12, readOnly: false, totalBytes: 460 * GIB, usagePct: 54.3, writeBytesPerSec: 3400000, writeIOPS: 88 }],
@@ -93,10 +103,10 @@ export const infraData = {
       rows: nodes.map((n) => ({ cpuFreq: null, cpuTemp: temp(n.nodeName === "node-2" ? 84 : 58, n.nodeName === "node-2" ? "warn" : "good"), cpuUsage: good(n.cpu.usagePct), diskAwait: { device: "nvme0n1", status: "good", valueMs: 1.1 }, diskTemp: temp(41), diskUsage: good(54.3), fan: { maxState: 0, rpm: 1180, state: 0, status: "good" }, memUsage: good(n.memory.usagePct), nodeName: n.nodeName, otherTemp: null, overall: "good", profile: "desk", profileLabel: "desk", sensors: [], undervolt: null })),
     },
   },
-  "GET /api/v2/node-metrics/{name}/history": ({ params: p }) => ({ nodeName: p.name, start: ago(HOUR), end: NOW, data: { cpu: curve(48, 6), memory: curve(86, 2), disk: curve(54, 0.2), temp: curve(58, 4), memPressure: curve(0.4, 0.3), diskIO: curve(3500000, 900000), network: curve(6300000, 1200000) } }),
+  "GET /api/v2/node-metrics/{name}/history": ({ params: p }) => ({ nodeName: p.name, start: ago(HOUR), end: NOW, nicDrops: p.name === "node-2" ? [{ at: ago(20 * MINUTE), nic: "eth0", times: 1 }] : [], data: { cpu: curve(48, 6), memory: curve(86, 2), disk: curve(54, 0.2), temp: curve(58, 4), memPressure: curve(0.4, 0.3), diskIO: curve(3500000, 900000), network: curve(6300000, 1200000) } }),
   "GET /api/v2/pods/on-node": {
     message: "ok", collection,
-    data: { sort: "memory", pods: [podRow("orders-db-0", "data", "412m", 41.2, "1.8 GiB", 92.4), podRow(PROBLEM_POD, "shop", "95m", 9.5, "366.42 MiB", 71.4, 4), podRow("recommendation-engine-worker-66f7d9c8d4-4zv8k", "shop", "1.2", 100, "3.4 GiB", 100), podRow("kube-proxy-8xk2p", "kube-system", "4m", null, "38.1 MiB", null)], finished: [{ ...podRow("nightly-report-29500000-w4c7z", "batch", "", null, "", null), phase: "Succeeded" }] },
+    data: { sort: "memory", pods: [podRow("orders-db-0", "data", "412m", 41.2, "1023.99 MiB", 92.4), podRow(PROBLEM_POD, "shop", "95m", 9.5, "366.42 MiB", 71.4, 4), podRow("recommendation-engine-worker-66f7d9c8d4-4zv8k", "shop", "1.2", 100, "3.4 GiB", 100), podRow("kube-proxy-8xk2p", "kube-system", "4m", null, "38.1 MiB", null)], finished: [{ ...podRow("nightly-report-29500000-w4c7z", "batch", "", null, "", null), phase: "Succeeded" }] },
   },
   "GET /api/v2/resources/counts": { sections: counts, groups: (["workloads", "pods", "network", "storage", "config", "events"] as const).map((key) => { const kinds = counts.flatMap((s) => s.kinds).filter((k) => k.group === key); return { key, count: kinds.reduce((n, k) => n + k.count, 0), first: kinds[0].kind, incomplete: [] }; }) },
   "GET /api/v2/namespaces": { ...list(services), countCollection: { pods: collection } },

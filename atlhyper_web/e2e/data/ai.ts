@@ -14,6 +14,10 @@ const step = (spanId: string, depth: number, kind: Schemas["GenAIStepKind"], nam
   firstTokenMs: kind === "chat" ? 620 : null, spanId, depth, kind, name, round, startPct, widthPct, durationMs, model: kind === "chat" ? "example-model" : "", tokens: kind === "chat" ? tokens(18200, 410) : null, finishReason: kind === "chat" ? "tool_calls" : "", failed: false, reason: "", errorType: "", returned: true, ...over,
 });
 
+const tool = (name: string, over: Partial<Schemas["GenAIToolItem"]> = {}): Schemas["GenAIToolItem"] => ({
+  name, service: "assistant", namespace: "shop", environment: "prod", kind: "other", mcp: false, calls: 0, errors: [], errorCount: 0, p50Ms: null, p95Ms: null, avgResultChars: null, uses: [], perInvestigation: null, investigations: 210, usedIn: 0, ...over,
+});
+
 const steps = [step("c1", 1, "chat", "chat example-model", 1, 0, 28, 5200), step("t1", 1, "tool", "find_orders", 1, 28, 20, 3700), step("c2", 1, "chat", "chat example-model", 2, 48, 52, 9600, { finishReason: "stop" })];
 
 const message = (id: number, role: "user" | "assistant", content: string, over: Partial<Schemas["AIChatMessage"]> = {}): Schemas["AIChatMessage"] => ({ id, conversationId: conversations[0].id, role, content, createdAt: ago((10 - id) * MINUTE), ...over });
@@ -29,6 +33,13 @@ export const aiData = {
       { use: chat, models: ["example-model"], calls: 210, callsSeries: Array.from({ length: 30 }, (_, i) => 5 + (i % 4)), roundsAvg: 2.4, tokensPerCall: 19200, p95Ms: 21400, errorPct: 1.4, toolReturned: 402, toolErrors: 6, reasons: [{ code: "rate_limited", count: 3 }], last: AI_CALL },
       { use: digest, models: ["example-model"], calls: 4, callsSeries: Array.from({ length: 30 }, (_, i) => (i % 9 === 0 ? 1 : 0)), roundsAvg: 1, tokensPerCall: 41000, p95Ms: 38000, errorPct: 0, toolReturned: 0, toolErrors: 0, reasons: [], last: AI_CALL },
     ],
+    tools: {
+      traces: "ok", mcpCounted: true, mcpUnavailable: false, reusedConclusions: { count: 2, tokens: 268000 },
+      items: [
+        tool("find_orders", { calls: 402, errors: [{ code: "timeout", count: 4, returned: false }, { code: "invalid_params", count: 2, returned: true }], errorCount: 6, p50Ms: 820, p95Ms: 3700, avgResultChars: 12840, uses: [{ use: chat, calls: 402 }], perInvestigation: 1.9, usedIn: 188 }),
+        tool("query_recommendation_engine_history", { kind: "current", mcp: true }),
+      ],
+    },
     errorReasons: [{ code: "rate_limited", count: 3 }], truncated: false, instrumented: true, reason: "",
   },
   "GET /api/v2/genai/calls": {

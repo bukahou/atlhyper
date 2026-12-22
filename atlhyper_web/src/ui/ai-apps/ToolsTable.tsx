@@ -30,7 +30,7 @@ export function ToolsTable({ uses }: { uses: GenAIUses }) {
             { key: "calls", header: x.colCalls, width: "76px", align: "right" },
             { key: "uses", header: x.colUses, width: "minmax(170px,1.4fr)", wrap: true },
             { key: "per", header: x.colPer, width: "minmax(120px,1fr)", wrap: true },
-            { key: "speed", header: x.colSpeed, width: "minmax(120px,auto)", align: "right" },
+            { key: "speed", header: x.colSpeed, width: "minmax(164px,auto)", align: "right" },
             { key: "size", header: x.colSize, width: "84px", align: "right" },
             { key: "errors", header: x.colErrors, width: "minmax(130px,1.2fr)", wrap: true },
           ]}
