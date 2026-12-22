@@ -122,6 +122,7 @@ type Router struct {
 	service        service.Service
 	sessions       Sessions
 	database       *database.DB
+	audits         *middleware.AuditRecorder
 	aiService      ai.AIService
 	analyzeTrigger aiopsHandler.AnalyzeTrigger
 	ghClient       github.Client
@@ -234,6 +235,7 @@ func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger
 		service:        svc,
 		sessions:       sessions,
 		database:       db,
+		audits:         middleware.NewAuditRecorder(db.Audit, config.GlobalConfig.Server.ClientIPHeader),
 		aiService:      aiSvc,
 		analyzeTrigger: trigger,
 		ghClient:       ghClient,
@@ -714,13 +716,13 @@ func (r *Router) openAudited(method, path, action, resource string, h http.Handl
 // 顺序: Audit -> RequirePermission -> Handler（权限不够时处理函数没跑，不留记录）
 func (r *Router) routeAuditedOnDemand(method string, p perm, path, action, resource string, h http.HandlerFunc) {
 	r.handle(routeSpec{method: method, path: path, perm: p, audited: true, auditAction: action, auditResource: resource},
-		middleware.AuditWithClientIP(r.database.Audit, middleware.AuditConfig{Action: action, Resource: resource, OnDemand: true}, config.GlobalConfig.Server.ClientIPHeader)(middleware.RequirePermission(p, h)))
+		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, OnDemand: true})(middleware.RequirePermission(p, h)))
 }
 
 // openAuditedOnDemand 注册无需主体、只在处理函数要求时才记审计的路由（见 middleware.KeepAuditRecord）
 func (r *Router) openAuditedOnDemand(method, path, action, resource string, h http.HandlerFunc) {
 	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource},
-		middleware.AuditWithClientIP(r.database.Audit, middleware.AuditConfig{Action: action, Resource: resource, OnDemand: true}, config.GlobalConfig.Server.ClientIPHeader)(h))
+		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, OnDemand: true})(h))
 }
 
 // route 注册需要权限的路由
@@ -753,10 +755,7 @@ func (r *Router) handle(spec routeSpec, h http.HandlerFunc) {
 
 // audit 创建审计中间件
 func (r *Router) audit(action, resource string) func(http.HandlerFunc) http.HandlerFunc {
-	return middleware.AuditWithClientIP(r.database.Audit, middleware.AuditConfig{
-		Action:   action,
-		Resource: resource,
-	}, config.GlobalConfig.Server.ClientIPHeader)
+	return r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource})
 }
 
 // healthCheck 健康检查（存活 / 就绪探针共用）：数据库 2 秒内 ping 不通、或配了 MCP 入口而它没在监听，就是 503

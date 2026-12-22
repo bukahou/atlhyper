@@ -23,7 +23,7 @@ type lifecycle struct {
 	// mu 守着 stopped：停止与「开始一次深度分析」「决定保存」互斥，停止之后不再有新的开始与保存
 	mu      sync.Mutex
 	stopped bool
-	// runs 进行中的深度分析（协程）
+	// runs 进行中的深度分析与组员加入后的重查判断（协程）
 	runs sync.WaitGroup
 }
 
@@ -47,7 +47,7 @@ func (e *Enricher) stopping() bool {
 	return e.life.stopped
 }
 
-// beginRun 登记一次深度分析开始；已停止时返回 false（不开始）
+// beginRun 登记一个后台协程开始（深度分析、组员加入后的重查判断），结束时由它自己 runs.Done；已停止时返回 false（不开始）
 func (e *Enricher) beginRun() bool {
 	e.life.mu.Lock()
 	defer e.life.mu.Unlock()

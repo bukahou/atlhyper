@@ -24,7 +24,7 @@ func auditedTarget(t *testing.T, resource, pattern, method, path, body string, h
 	t.Helper()
 	repo := &capturingAudit{records: make(chan *database.AuditLog, 1)}
 	mux := http.NewServeMux()
-	mux.HandleFunc(pattern, middleware.Audit(repo, middleware.AuditConfig{Action: "create", Resource: resource})(h))
+	mux.HandleFunc(pattern, middleware.NewAuditRecorder(repo, "").Record(middleware.AuditConfig{Action: "create", Resource: resource})(h))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
 	if rec.Code >= 300 {

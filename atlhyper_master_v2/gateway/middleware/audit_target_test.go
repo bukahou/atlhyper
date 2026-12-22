@@ -14,7 +14,7 @@ func auditViaMux(t *testing.T, pattern, resource, target string, handle http.Han
 	t.Helper()
 	repo := &recordingAuditRepo{records: make(chan *database.AuditLog, 1)}
 	mux := http.NewServeMux()
-	mux.HandleFunc(pattern, Audit(repo, AuditConfig{Action: "update", Resource: resource})(handle))
+	mux.HandleFunc(pattern, NewAuditRecorder(repo, "").Record(AuditConfig{Action: "update", Resource: resource})(handle))
 	mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, target, nil))
 	select {
 	case record := <-repo.records:
