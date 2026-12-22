@@ -87,23 +87,55 @@ func (s *ClusterSnapshot) EntryRoutes() []HostRoute {
 	if len(s.Routes) > 0 {
 		return s.Routes
 	}
+	return HostRoutesFrom(IngressHostBackends(s.Ingresses))
+}
+
+// IngressHostBackends 这些 Ingress 里每个域名 → 它自己的后端（namespace/service，去重、排序），按 K8s Ingress 的语义：
+//   - 一条规则的后端只归它写的那个域名；同一个域名写在几条规则、几个 Ingress 里时合到一起；
+//   - defaultBackend 接的是没匹配上任何规则的请求：域名没写路径、或没有兜底的路径（/ 的前缀匹配）时，也是这个域名的后端；
+//   - 没写 host 的规则没有域名可归。它与写了 host 的规则同时存在时谁接由控制器定，不猜。
+//
+// 没有后端的域名也列出（空切片）：它仍是对外地址
+func IngressHostBackends(ingresses []Ingress) map[string][]string {
+	catchAll := map[string]bool{} // 有兜底路径的域名：请求到不了 defaultBackend
+	for i := range ingresses {
+		for _, rule := range ingresses[i].Spec.Rules {
+			catchAll[rule.Host] = catchAll[rule.Host] || slices.ContainsFunc(rule.Paths, matchesEveryPath)
+		}
+	}
 	hosts := map[string][]string{}
-	for i := range s.Ingresses {
-		ing := &s.Ingresses[i]
+	add := func(host, namespace string, b *IngressBackend) {
+		if b == nil || b.Service == nil || b.Service.Name == "" {
+			return
+		}
+		if key := namespace + "/" + b.Service.Name; !slices.Contains(hosts[host], key) {
+			hosts[host] = append(hosts[host], key)
+		}
+	}
+	for i := range ingresses {
+		ing := &ingresses[i]
 		for _, rule := range ing.Spec.Rules {
 			if rule.Host == "" {
 				continue
 			}
+			if hosts[rule.Host] == nil {
+				hosts[rule.Host] = []string{}
+			}
 			for _, p := range rule.Paths {
-				if p.Backend == nil || p.Backend.Service == nil || p.Backend.Service.Name == "" {
-					continue
-				}
-				backend := ing.Summary.Namespace + "/" + p.Backend.Service.Name
-				if !slices.Contains(hosts[rule.Host], backend) {
-					hosts[rule.Host] = append(hosts[rule.Host], backend)
-				}
+				add(rule.Host, ing.Summary.Namespace, p.Backend)
+			}
+			if !catchAll[rule.Host] {
+				add(rule.Host, ing.Summary.Namespace, ing.Spec.DefaultBackend)
 			}
 		}
 	}
-	return HostRoutesFrom(hosts)
+	for _, backends := range hosts {
+		sort.Strings(backends)
+	}
+	return hosts
+}
+
+// matchesEveryPath 兜底的路径：/（或空）的前缀匹配；Exact 的 / 只匹配首页
+func matchesEveryPath(p IngressPath) bool {
+	return (p.Path == "/" || p.Path == "") && p.PathType != "Exact"
 }

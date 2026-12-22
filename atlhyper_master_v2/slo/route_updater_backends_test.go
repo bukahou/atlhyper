@@ -101,7 +101,7 @@ func TestSyncSnapshot_HTTPRouteEveryBackend(t *testing.T) {
 	}
 }
 
-// 对照：Ingress 的域名与原来一样。Agent 合并的路由把一个 Ingress 对象的每个域名都配上这个对象的全部后端，
+// 对照：Ingress 的域名与原来一样。旧版 Agent 合并的路由把一个 Ingress 对象的每个域名都配上这个对象的全部后端，
 // 所以 Ingress 里出现的域名照旧只取路由的第一个后端：Ingress 有 / 路径时由 Ingress 的那条顶替，没有时另留一条 /
 func TestSyncSnapshot_IngressHostsUnchanged(t *testing.T) {
 	r := openMappingRepo(t)
@@ -115,7 +115,7 @@ func TestSyncSnapshot_IngressHostsUnchanged(t *testing.T) {
 			{Host: "b.example.com", Paths: []cluster.IngressPath{path("/admin", "admin", 9090)}},
 		}},
 	}
-	merged := []string{"shop/admin", "shop/api", "shop/web"} // Agent 按这个 Ingress 对象给两个域名配的
+	merged := []string{"shop/admin", "shop/api", "shop/web"} // 旧版 Agent 按这个 Ingress 对象给两个域名配的
 	NewRouteUpdater(r).syncSnapshot(context.Background(), "c1", &cluster.ClusterSnapshot{
 		Routes:    []cluster.HostRoute{{Host: "a.example.com", Backends: merged}, {Host: "b.example.com", Backends: merged}},
 		Ingresses: []cluster.Ingress{ing},
