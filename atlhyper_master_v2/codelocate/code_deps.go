@@ -40,8 +40,9 @@ var (
 
 // 每次请求调 GitHub 的上限（缓存命中不算）
 const (
-	// errorCodeCallBudget 打开一种错误的代码位置：解析提交 1 + 目录树 1 + 试读 ≤5 + 追溯 ≤3 + 包含关系 ≤8 + 最近两次发布 2 + 搜索 1
-	errorCodeCallBudget = 24
+	// errorCodeCallBudget 打开一种错误的代码位置：解析提交 1 + 目录树 1 + 试读 ≤5 + 认生成的代码读文件 ≤8（主位置那一份片段也要读，同一份缓存）
+	// + 追溯 ≤3 + 包含关系 ≤8 + 最近两次发布 2 + 搜索 1
+	errorCodeCallBudget = 32
 	// readCallBudget 片段、一个提交：解析提交 + 读一次
 	readCallBudget = 4
 	// historyCallBudget 修改历史：解析提交 + 列提交 + 最近 historyReleases 次发布各比较一次

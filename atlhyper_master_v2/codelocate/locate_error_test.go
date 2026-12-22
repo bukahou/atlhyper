@@ -261,7 +261,7 @@ func TestLocateError_GoIntroduced(t *testing.T) {
 
 // 没有调用栈：日志记的源码位置（到行，写明是日志所在行）；旧版 Agent 不带段上的 code.* 与路由时与现在一样只走这一步
 func TestLocateError_LogLocation(t *testing.T) {
-	host := &fakeHost{order: []string{shaOld, shaLive}, tree: []string{"internal/checkout/api.go"},
+	host := &fakeHost{order: []string{shaOld, shaLive}, tree: []string{"internal/checkout/api.go"}, files: map[string]string{"internal/checkout/api.go": "package checkout\n"},
 		blame: map[string][]codehost.BlameRange{"internal/checkout/api.go": {{StartLine: 1, EndLine: 90, Commit: codehost.Commit{SHA: shaOld, Date: tHist}}}}}
 	ev := errorgroups.CodeEvidence{Namespace: "shop", Service: "checkout", Environment: "dev", FirstSeen: tHist.Add(72 * time.Hour), StackSample: -1,
 		Samples: []apm.ErrorSample{{Pod: pod(), CodeFile: "/src/internal/checkout/api.go", CodeLine: 61}}}

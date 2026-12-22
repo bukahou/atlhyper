@@ -34,6 +34,8 @@ var (
 		model.CodeLocGitHubRateLimited: "GitHub 限流中", model.CodeLocGitHubFailed: "调 GitHub 没成功", model.CodeLocCallBudgetExceeded: "调 GitHub 的次数用完了",
 		model.CodeLocContentHidden: "没有读调用栈与样例的权限", model.CodeLocNoSamples: "这段时间里没有样例",
 		model.CodeLocSampleRevisionUnknown: "认不出出错的样例跑的是哪个提交",
+		model.CodeLocOnlyGenerated:         "对到的只有生成的代码（文件头标着不要手改），没当成出错的地方",
+		model.CodeLocGeneratedUnchecked:    "有文件没读到文件头，没判是不是生成的代码",
 		origin.ReasonErrorBeforeChange:     "这种错误在改这几行的提交上线之前就有了", origin.ReasonCodeUnchangedSinceBeforeHistory: "这几行在有记录的最早一次发布之前就是这样，错误是之后才出现的（旧问题新发现）",
 		origin.ReasonLocationNotPrecise: "位置只有候选或只到函数，不做判断", origin.ReasonBlameFailed: "按行追溯没成功", origin.ReasonNoHistory: "没有这个工作负载的版本历史",
 		origin.ReasonChangeNotLive: "有记录的发布都不包含这个改动", origin.ReasonHistoryTooShort: "这几行与这种错误都早于有记录的最早一次发布，看不出先后",

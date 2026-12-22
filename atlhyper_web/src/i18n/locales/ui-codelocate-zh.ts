@@ -31,6 +31,8 @@ const locateReasons = {
   content_hidden: "调用栈与样例要 traces.read 才看得到",
   no_samples: "这段时间里没有样例",
   sample_revision_unknown: "认不出出错的样例跑的是哪个提交（Pod 已换掉），按服务现在线上的提交定位，行号可能对不上",
+  only_generated: "对到的只有生成的代码（文件头标着不要手改），没当成出错的地方",
+  generated_unchecked: "有文件没读到文件头，没判是不是生成的代码，先按自己的代码算",
 } satisfies Table<View["reasons"][number]>;
 
 export const codeLocateZh = {

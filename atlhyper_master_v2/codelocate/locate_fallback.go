@@ -23,7 +23,7 @@ func (lc *locating) fallbacks(ctx context.Context, ev *errorgroups.CodeEvidence)
 	lc.bySearch(ctx, ev.Samples)
 }
 
-// place 一个记下的源码位置对到仓库：精确时成为主位置（frameIndex -1）
+// place 一个记下的源码位置对到仓库：精确时成为主位置（frameIndex -1）；对到的是生成的文件时不算，往下一步走
 func (lc *locating) place(ctx context.Context, method, file string, line int, function string) bool {
 	if lc.idx == nil {
 		return false
@@ -31,6 +31,10 @@ func (lc *locating) place(ctx context.Context, method, file string, line int, fu
 	m := lc.mapFrame(ctx, frames.Frame{Function: function, File: file, Line: line})
 	switch m.Match {
 	case frames.MatchExact:
+		if lc.isGenerated(ctx, m.RepoPath) {
+			lc.reason(model.CodeLocOnlyGenerated)
+			return false
+		}
 		lc.out.Method = method
 		lc.out.Precision = model.CodePrecisionLine
 		if line <= 0 {

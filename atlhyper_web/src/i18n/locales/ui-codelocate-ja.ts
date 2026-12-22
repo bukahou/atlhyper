@@ -25,6 +25,8 @@ const locateReasons = {
   content_hidden: "スタックトレースとサンプルは traces.read が必要です",
   no_samples: "この期間にサンプルがありません",
   sample_revision_unknown: "エラーのサンプルが動かしていたコミットが分かりません（Pod は入れ替わり済み）。サービスの現在のコミットで位置を合わせたので、行番号がずれることがあります",
+  only_generated: "対応したのは生成されたコード（ファイル先頭に手で編集しない旨の表記あり）だけなので、エラー箇所とは扱いません",
+  generated_unchecked: "ファイルの先頭を読めなかったものがあり、生成されたコードかどうかを判定していません。自分のコードとして扱います",
 };
 
 export const codeLocateJa: typeof codeLocateZh = {

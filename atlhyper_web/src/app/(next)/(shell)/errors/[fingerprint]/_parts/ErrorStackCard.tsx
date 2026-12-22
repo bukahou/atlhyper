@@ -3,7 +3,7 @@
 /**
  * 出错的位置：从出错的那一帧往外。自己的代码逐帧列出，连续的库与运行时的帧折成一行（可以展开）。
  * 先画错误详情里的堆栈（立即有）；代码位置（code.read）到了以后，帧的归属改按「在不在这个服务的仓库里」、
- * 自己的代码带仓库路径与链接，下面接「靠什么定位的」与主位置的片段（StackCodeLayer）。
+ * 自己的代码带仓库路径与链接；在仓库里但文件是生成的（后端按文件头认）也列出来、标明，不当成出错的那一帧。下面接「靠什么定位的」与主位置的片段（StackCodeLayer）。
  */
 import { useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -15,8 +15,8 @@ import { fill } from "@/ui/format/template";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 
-/** 一帧：错误详情的帧，代码位置到了以后多仓库路径与链接 */
-type Frame = ErrorStackFrame & { repoPath?: string; url?: string };
+/** 一帧：错误详情的帧，代码位置到了以后多仓库路径与链接、多一种归属（生成的代码） */
+type Frame = Omit<ErrorStackFrame, "class"> & { class: ErrorCodeView["frames"][number]["class"]; repoPath?: string; url?: string };
 
 type Block = { kind: "own"; frame: Frame; index: number } | { kind: "lib"; frames: Frame[]; start: number };
 
@@ -90,6 +90,7 @@ export function ErrorStackCard({ d, code }: { d: ErrorGroupDetail; code: CodeLay
               <code>
                 {b.frame.function}
                 {b.index === topOwn && <em>{x.top}</em>}
+                {b.frame.class === "generated" && <i>{x.generated}</i>}
               </code>
               {where(b.frame)}
             </div>

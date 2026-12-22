@@ -43,7 +43,14 @@ const (
 	CodeLocNoSamples          = "no_samples"            // 这段时间里没有样例
 	// CodeLocSampleRevisionUnknown 认不出出错的样例跑的是哪个提交（Pod 已换掉、版本历史里认不出），按服务现在线上的提交定位
 	CodeLocSampleRevisionUnknown = "sample_revision_unknown"
+	// CodeLocOnlyGenerated 对到的只有生成的代码（文件头带公认的标记），没当成出错的地方
+	CodeLocOnlyGenerated = "only_generated"
+	// CodeLocGeneratedUnchecked 有文件没读到文件头，没判是不是生成的代码，按自己的代码算
+	CodeLocGeneratedUnchecked = "generated_unchecked"
 )
+
+// ErrorFrameGenerated 帧在这个服务的仓库里、但文件是生成的（class 的取值，另两种见 codeframe.Own / Lib）
+const ErrorFrameGenerated = "generated"
 
 // 出错的样例跑的是哪个提交、怎么认出来的（CodeSourceRef.SampleRevision）
 const (
@@ -89,7 +96,7 @@ type CodeSourceRef struct {
 	Private        bool   `json:"private"`
 }
 
-// ErrorCodeFrame 一帧（前五项与错误详情的 ErrorStackFrame 同义；class 改按「在不在这个服务的仓库里」判）
+// ErrorCodeFrame 一帧（前五项与错误详情的 ErrorStackFrame 同义；class 改按「在不在这个服务的仓库里」判，在仓库里但文件是生成的为 generated）
 type ErrorCodeFrame struct {
 	Index      int      `json:"index"`
 	Function   string   `json:"function"`

@@ -9,6 +9,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/codeframe"
 	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -73,21 +74,28 @@ func codeLocateErrorTool(e codeEnv) *toolkit.Tool {
 
 // locatedForModel 给模型的结果：几行话（与调查上下文「代码位置」一节同一份）+ 结构化的几项
 func locatedForModel(v *model.ErrorCodeView) map[string]any {
-	frames := []locatedFrame{}
-	for _, f := range v.Frames {
-		if f.Class != "own" || f.RepoPath == "" || len(frames) == maxLocatedFrames {
-			continue
+	framesOf := func(class string) []locatedFrame {
+		frames := []locatedFrame{}
+		for _, f := range v.Frames {
+			if f.Class != class || f.RepoPath == "" || len(frames) == maxLocatedFrames {
+				continue
+			}
+			at := f.RepoPath
+			if f.Line > 0 {
+				at += fmt.Sprintf(":%d", f.Line)
+			}
+			frames = append(frames, locatedFrame{Index: f.Index, Function: f.Function, At: at})
 		}
-		at := f.RepoPath
-		if f.Line > 0 {
-			at += fmt.Sprintf(":%d", f.Line)
-		}
-		frames = append(frames, locatedFrame{Index: f.Index, Function: f.Function, At: at})
+		return frames
 	}
 	out := map[string]any{
 		"summary": codelocate.DescribeForModel(v, nil),
-		"method":  v.Method, "precision": v.Precision, "ownFrames": frames,
+		"method":  v.Method, "precision": v.Precision, "ownFrames": framesOf(string(codeframe.Own)),
 		"verdict": v.Origin.Verdict, "verdictReasons": v.Origin.Reasons,
+	}
+	// 在仓库里、但文件是生成的帧另列：改它要改生成它的定义，不是改这个文件
+	if g := framesOf(model.ErrorFrameGenerated); len(g) > 0 {
+		out["generatedFrames"] = g
 	}
 	if !hiddenRepo(v) {
 		out["repo"], out["revision"] = v.Source.Repo, v.Source.Short
