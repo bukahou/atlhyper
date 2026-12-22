@@ -163,7 +163,8 @@ type ActionPlanDialect interface {
 	UpdateFromGuarded(p *ActionPlan, from string, guard ActionPlanGuard) (query string, args []any)
 	// IncidentMoved 事件在、但已不是 want 的样子：一行一列的布尔
 	IncidentMoved(want ActionPlanIncident) (query string, args []any)
-	// NewerReport reportID 那份报告所在的事件里，有没有比它更新（编号更大）、角色为 role 的报告：一行一列的布尔
+	// NewerReport reportID 那份报告所在的事件里，有没有比它更新（次序见 AIReport.NewerThan）、角色为 role 的报告；
+	// 存下时事件已变了样子的（Outdated）不算取代：一行一列的布尔
 	NewerReport(reportID int64, role string) (query string, args []any)
 	CountActive(clusterID, targetKey string, statuses []string) (query string, args []any)
 	// DeleteDetachedBefore 依次执行的两条删除（先步骤、后方案），共用 args

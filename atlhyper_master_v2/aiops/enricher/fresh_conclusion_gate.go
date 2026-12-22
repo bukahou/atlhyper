@@ -48,9 +48,7 @@ type conclusionState struct {
 }
 
 // since 从什么时候起的证据上一份结论没看到：开始查的那一刻
-func (s conclusionState) since() time.Time {
-	return s.report.CreatedAt.Add(-time.Duration(s.report.DurationMs) * time.Millisecond)
-}
+func (s conclusionState) since() time.Time { return s.report.AsOf() }
 
 // confidence 上一份结构化结论的把握；不是结构化的、没有证实了的判断或把握不高（与方案自动执行同一个门槛）时 ok = false
 func (s conclusionState) confidence() (float64, bool) {
@@ -71,7 +69,7 @@ func (s conclusionState) stillHolds(now time.Time) bool {
 		return false
 	}
 	since := s.since()
-	if since.Before(s.roundStart) || now.Sub(s.report.CreatedAt) >= time.Duration(model.AutoReinvestigateAfterSeconds)*time.Second {
+	if fromEarlierRound(since, s.roundStart) || now.Sub(s.report.CreatedAt) >= time.Duration(model.AutoReinvestigateAfterSeconds)*time.Second {
 		return false
 	}
 	raised := s.report.IncidentSeverity != "" && severity.Rank(s.severity) > severity.Rank(s.report.IncidentSeverity)
@@ -142,12 +140,7 @@ func (e *Enricher) conclusionStateOf(ctx context.Context, evt triggerEvent) (con
 	if err != nil {
 		return s, nil, fmt.Errorf("读调查报告: %w", err)
 	}
-	for _, r := range reports {
-		if r.Role == aiops.InvestigationRoleAnalysis && (s.report == nil || r.CreatedAt.After(s.report.CreatedAt)) {
-			s.report = r
-		}
-	}
-	if s.report == nil {
+	if s.report = database.LatestReport(reports, aiops.InvestigationRoleAnalysis, nil); s.report == nil {
 		return s, nil, nil
 	}
 	inc, err := e.incidentRepo.GetByID(ctx, evt.IncidentID)

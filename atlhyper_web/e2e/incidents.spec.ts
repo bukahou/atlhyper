@@ -98,3 +98,14 @@ test("容量：已有方案的建议点得到那一份", async ({ page, app, bac
   await page.getByRole("link", { name: t.ui.capacity.rightsizing.openPlan }).click();
   await expect(page.locator(`#plan-${plan.id}`)).toBeInViewport();
 });
+
+test("事件详情：没查完事件就恢复了的结论，在原因上面写明按几点的情况查的", async ({ page, app, backend, t }) => {
+  backend.on("GET /api/v2/aiops/incidents/{id}/investigation", { ...investigation, outdated: "recovered", adviceStatus: "recovered", adviceChangedAt: investigation.startedAt });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const [before, after] = t.ui.incidentPage.main.asOf.recovered.split("{time}");
+  const note = page.getByRole("status").filter({ hasText: after });
+  await expect(note).toBeVisible();
+  await expect(note).toContainText(before);
+  const cause = page.getByText(investigation.findings.rootCause.statement).first();
+  expect((await note.boundingBox())!.y).toBeLessThan((await cause.boundingBox())!.y);
+});

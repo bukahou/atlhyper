@@ -5,6 +5,7 @@ package enricher
 import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -123,7 +124,7 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 	if err != nil {
 		return nil, err
 	}
-	findings, err := e.latestFindings(ctx, incidentID)
+	findings, _, err := e.latestFindings(ctx, ev)
 	if err != nil {
 		return nil, err
 	}
@@ -186,26 +187,29 @@ func (e *Enricher) notifyPolicyLines(ctx context.Context, clusterID, severity st
 	return lines
 }
 
-// latestFindings 最近一次带结构化结论的深度分析，写成给人读的几行（⛔ 不给 JSON：字段名会被抄进复盘正文）；没有为空串
-func (e *Enricher) latestFindings(ctx context.Context, incidentID string) (string, error) {
+// latestFindings 最近一次深度分析的结论，写成给人读的几行（⛔ 不给 JSON：字段名会被抄进复盘正文），第一行是按几点的情况查的；
+// 旧的文字报告给根因那段。没有为空串、报告为 nil
+func (e *Enricher) latestFindings(ctx context.Context, ev *incidentEvidence) (string, *database.AIReport, error) {
 	if e.reportRepo == nil {
-		return "", nil
+		return "", nil, nil
 	}
-	reports, err := e.reportRepo.ListByIncident(ctx, incidentID)
+	reports, err := e.reportRepo.ListByIncident(ctx, ev.incident.ID)
 	if err != nil {
-		return "", fmt.Errorf("读分析报告: %w", err)
+		return "", nil, fmt.Errorf("读分析报告: %w", err)
 	}
-	for _, r := range reports { // 按时间倒序：第一条就是最近的
-		if r.Role != ai.RoleAnalysis || r.Findings == "" {
-			continue
-		}
-		var f model.InvestigationFindings
-		if err := json.Unmarshal([]byte(r.Findings), &f); err != nil {
-			return "", fmt.Errorf("报告 %d 的结论: %w", r.ID, err)
-		}
-		return findingsText(f), nil
+	r := database.LatestReport(reports, ai.RoleAnalysis, nil)
+	if r == nil {
+		return "", nil, nil
 	}
-	return "", nil
+	head := "- " + asOfNote(r, ev.incident, ev.timeline, e.location) + "\n"
+	if r.Findings == "" {
+		return head + "- 根因：" + r.RootCauseAnalysis + "\n", r, nil
+	}
+	var f model.InvestigationFindings
+	if err := json.Unmarshal([]byte(r.Findings), &f); err != nil {
+		return "", nil, fmt.Errorf("报告 %d 的结论: %w", r.ID, err)
+	}
+	return head + findingsText(f), r, nil
 }
 
 // findingsText 调查结论写成几行：总结、根因与把握、证实 / 排除 / 还不确定（各带依据）

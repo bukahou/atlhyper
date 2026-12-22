@@ -67,3 +67,30 @@ func TestIncidentPlans_OmittedLeftoverUnread(t *testing.T) {
 		}
 	})
 }
+
+// 结论的时效与编号随结论一起给（列表与详情）：按几点的情况查的、对现在还适不适用、查的时候就变了没有；没查完的不给
+func TestIncidentConclusion_CarriesAsOf(t *testing.T) {
+	f := newQuestionFixture()
+	id := f.incidents[0].ID
+	x := *f.investigations[id]
+	x.Status, x.ReportID, x.EvidenceAt, x.AdviceStatus, x.AdviceChangedAt, x.Outdated =
+		model.InvestigationDone, 42, "2026-12-08T02:20:00Z", model.AdviceEarlierRound, "2026-12-08T05:00:00Z", model.ReportOutdatedRecurred
+	f.investigations[id] = &x
+	reg := toolkit.NewRegistry()
+	reg.Register(incidentDetailTool(Deps{Incidents: fixturePages{f}}))
+	args := `{"incident_id":"` + id + `"}`
+	onChatAndMCP(t, reg, "get_incident", args, func(t *testing.T, got map[string]any) {
+		c, _ := got["conclusion"].(map[string]any)
+		if c["reportId"] != float64(42) || c["evidenceAt"] != x.EvidenceAt || c["adviceStatus"] != x.AdviceStatus || c["adviceChangedAt"] != x.AdviceChangedAt || c["outdated"] != x.Outdated {
+			t.Errorf("结论要带时效：%v", c)
+		}
+	})
+	running := x
+	running.Status = model.InvestigationRunning
+	f.investigations[id] = &running
+	onChatAndMCP(t, reg, "get_incident", args, func(t *testing.T, got map[string]any) {
+		if c, _ := got["conclusion"].(map[string]any); c["evidenceAt"] != nil {
+			t.Errorf("正在查：没有结论的时效 %v", c)
+		}
+	})
+}

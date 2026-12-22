@@ -153,6 +153,7 @@ export const incidentsZh = {
     historyAuto: "自动调查",
     historyBy: "{who} 发起",
     historyNote: "说明：{note}",
+    historyOutdated: { recovered: "没查完事件就恢复了", recurred: "没查完事件就又开始了新的一轮" },
     historyLegacy: "改版前的文字结论",
   },
   plans: {

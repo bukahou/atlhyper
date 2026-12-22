@@ -162,7 +162,7 @@ func (d *actionPlanDialect) IncidentMoved(want database.ActionPlanIncident) (str
 
 func (d *actionPlanDialect) NewerReport(reportID int64, role string) (string, []any) {
 	return `SELECT EXISTS (SELECT 1 FROM ai_reports src JOIN ai_reports newer ON newer.incident_id = src.incident_id
-		WHERE src.id = ? AND src.incident_id != '' AND newer.role = ? AND newer.id > src.id)`, []any{reportID, role}
+		WHERE src.id = ? AND src.incident_id != '' AND newer.role = ? AND newer.outdated = '' AND (newer.created_at, newer.id) > (src.created_at, src.id))`, []any{reportID, role}
 }
 
 func (d *actionPlanDialect) CountActive(clusterID, targetKey string, statuses []string) (string, []any) {

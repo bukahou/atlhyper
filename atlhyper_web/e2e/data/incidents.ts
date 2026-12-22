@@ -180,8 +180,8 @@ export const investigation: Schemas["IncidentInvestigation"] = {
     { round: 2, tool: "query_traces", target: "shop/checkout", summary: "", withheld: null, changes: [], rejections: [], redacted: 0, narrowed: null },
   ],
   model: "example-model", tokensIn: 182000, tokensOut: 6400, requestedBy: "", note: "", noteMaxLength: 500,
-  history: [{ reportId: 301, startedAt: ago(35 * MINUTE), trigger: "state_escalated", requestedBy: "", note: "", rootCause: "Release 3.5.6 of checkout reads the order history without a limit.", confidence: 0.86, structured: true }],
-  reportRejections: 0, rejectedParts: [], groupJoinedAfter: 0, adviceStatus: "current", adviceChangedAt: "", lastFailure: null, rejections: [], rejectedAt: "", budgetSkip: null,
+  history: [{ reportId: 301, startedAt: ago(35 * MINUTE), trigger: "state_escalated", requestedBy: "", note: "", rootCause: "Release 3.5.6 of checkout reads the order history without a limit.", confidence: 0.86, structured: true, outdated: "" }],
+  reportRejections: 0, rejectedParts: [], groupJoinedAfter: 0, adviceStatus: "current", adviceChangedAt: "", evidenceAt: ago(38 * MINUTE), outdated: "", lastFailure: null, rejections: [], rejectedAt: "", budgetSkip: null,
 };
 
 const notInvestigated: Schemas["IncidentInvestigation"] = {

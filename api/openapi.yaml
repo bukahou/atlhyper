@@ -13503,7 +13503,7 @@ components:
     IncidentInvestigation:
       type: object
       additionalProperties: false
-      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt, groupJoinedAfter, adviceStatus, adviceChangedAt, conclusion, moments]
+      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt, groupJoinedAfter, adviceStatus, adviceChangedAt, evidenceAt, outdated, conclusion, moments]
       properties:
         conclusion:
           type: string
@@ -13640,10 +13640,17 @@ components:
         adviceStatus:
           type: string
           enum: [current, recovered, closed, earlier_round, ""]
-          description: 这份结论里的建议（含方案）现在还适不适用：current 照常；recovered / closed / earlier_round = 建议是 startedAt 那时写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用（页面按码写说法）。没有结论（还没查、正在查、没查完）时为空串
+          description: 这份结论里的建议（含方案）现在还适不适用：current 照常；recovered / closed / earlier_round = 建议按 evidenceAt 那时的情况写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用（页面按码写说法）。没有结论（还没查、正在查、没查完）时为空串
         adviceChangedAt:
           type: string
           description: adviceStatus 不是 current 时，事件从什么时候起不在写建议时的阶段（进入恢复观察 / 关闭 / 这一轮开始，RFC 3339）；其余为空串
+        evidenceAt:
+          type: string
+          description: status = done 时，这份结论按几点的情况查的（开始取证据的时刻，RFC 3339；startedAt 是写完的时刻），adviceStatus 按它对照；其余为空串
+        outdated:
+          type: string
+          enum: ['', recovered, recurred]
+          description: 查的时候事件已变了：recovered 恢复了、recurred 又开始了新的一轮。结论照看，没有据此作废别的方案或建新方案；没变为空串
         lastFailure:
           type: object
           nullable: true
@@ -13713,8 +13720,12 @@ components:
     InvestigationHistoryItem:
       type: object
       additionalProperties: false
-      required: [reportId, startedAt, trigger, requestedBy, note, rootCause, confidence, structured]
+      required: [reportId, startedAt, trigger, requestedBy, note, rootCause, confidence, structured, outdated]
       properties:
+        outdated:
+          type: string
+          enum: ['', recovered, recurred]
+          description: 那一次查的时候事件已变了（同 IncidentInvestigation.outdated）
         reportId:
           type: integer
           format: int64

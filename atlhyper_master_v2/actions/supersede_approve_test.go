@@ -117,3 +117,22 @@ func TestSupersede_LateOlderDoesNotExpireNewer(t *testing.T) {
 		t.Errorf("按报告 7 作废不动报告 8 的方案：%s", got.Status)
 	}
 }
+
+// 更新的那份调查查的时候事件已变了样子（只存了报告、没动方案）：不算取代，原来的方案照样批得了、不缺「调查是最新的」
+func TestApprove_OutdatedNewerReportDoesNotSupersede(t *testing.T) {
+	h := newHarness(t)
+	p := h.proposeFrom(t, h.saveReport(t, "inc-1", aiops.InvestigationRoleAnalysis))
+	late := &database.AIReport{IncidentID: "inc-1", ClusterID: "c1", Role: aiops.InvestigationRoleAnalysis, Trigger: "manual", CreatedAt: h.clock, Outdated: model.ReportOutdatedRecovered}
+	if err := h.db.AIReport.Create(context.Background(), late); err != nil {
+		t.Fatal(err)
+	}
+	h.svc.SetIncidentRouting(IncidentRouting{Reports: h.db.AIReport})
+	for _, g := range h.get(t, p.ID).Gaps {
+		if g.Need == model.PlanNeedLatestReport {
+			t.Errorf("不缺这一项：%+v", g)
+		}
+	}
+	if got := h.approveAndWait(t, p.ID); got.Status != model.PlanWatching {
+		t.Errorf("照样批准执行：%s", got.Status)
+	}
+}

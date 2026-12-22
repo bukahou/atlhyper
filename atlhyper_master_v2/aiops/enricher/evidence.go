@@ -27,6 +27,7 @@ const historyLookback = 90 * 24 * time.Hour
 
 // incidentEvidence 事件分析证据（原始数据；渲染与截断在 promptContext 里做）
 type incidentEvidence struct {
+	readAt     time.Time // 开始取证据的时刻：之后的变化这份证据里没有
 	incident   *database.AIOpsIncident
 	entities   []*database.AIOpsIncidentEntity
 	timeline   []*database.AIOpsIncidentTimeline
@@ -65,6 +66,7 @@ type incidentEvidence struct {
 
 // assembleIncidentContext 查齐一个事件的全部证据
 func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID string) (*incidentEvidence, error) {
+	readAt := time.Now()
 	incident, err := e.incidentRepo.GetByID(ctx, incidentID)
 	if err != nil {
 		return nil, fmt.Errorf("查询事件失败: %w", err)
@@ -88,7 +90,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		entities = withSourceRole(entities, incident.RootCause, signals)
 	}
 
-	ev := &incidentEvidence{incident: incident, entities: entities, timeline: timeline, location: e.location}
+	ev := &incidentEvidence{readAt: readAt, incident: incident, entities: entities, timeline: timeline, location: e.location}
 
 	// 历史按主体查：Pod 重建会换名字，按领头 Pod 查会漏掉同一个工作负载的旧事件
 	historyKey := incident.Subject

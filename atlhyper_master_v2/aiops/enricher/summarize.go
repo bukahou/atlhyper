@@ -244,7 +244,7 @@ func (e *Enricher) saveBackgroundReport(ctx context.Context, ev *incidentEvidenc
 		report.DurationMs = cr.Duration.Milliseconds()
 	}
 
-	if err := e.reportRepo.Create(ctx, report); err != nil {
+	if _, err := e.createReport(ctx, report, ev); err != nil {
 		log.Warn("保存 AI 报告失败", "incident", incident.ID, "err", err)
 	}
 }

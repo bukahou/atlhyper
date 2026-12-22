@@ -103,5 +103,5 @@ func previousConclusionFor(loc *time.Location, at time.Time) (*prompts.PreviousC
 		"inc-a": {{IncidentID: "inc-a", Role: "analysis", Trigger: TriggerManual, RootCauseAnalysis: "入口网关", CreatedAt: at}},
 	}}, newMockAIService("{}"))
 	e.SetTimeZone(loc)
-	return e.previousConclusion(context.Background(), "inc-a")
+	return e.previousConclusion(context.Background(), &incidentEvidence{incident: &database.AIOpsIncident{ID: "inc-a", State: "incident", StartedAt: at.Add(-time.Hour)}})
 }

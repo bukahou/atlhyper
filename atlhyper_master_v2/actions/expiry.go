@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -93,9 +94,13 @@ func (s *PlanService) SupersedeProposals(ctx context.Context, clusterID, inciden
 		if err != nil {
 			return fmt.Errorf("读事件 %s 的调查报告: %w", incidentID, err)
 		}
-		// 编号不比 reportID 小的是这份或更新的报告给的：迟到的旧作废不撤掉更新报告的方案
+		// 只取比 reportID 旧的（不在列表里时按编号比）：迟到的旧作废不撤掉更新报告的方案
+		current := &database.AIReport{ID: reportID}
+		if i := slices.IndexFunc(reports, func(r *database.AIReport) bool { return r.ID == reportID }); i >= 0 {
+			current = reports[i]
+		}
 		for _, r := range reports {
-			if r.ID < reportID {
+			if current.NewerThan(r) {
 				query.ReportIDs = append(query.ReportIDs, r.ID)
 			}
 		}

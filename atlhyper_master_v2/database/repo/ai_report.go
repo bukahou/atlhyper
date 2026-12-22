@@ -33,6 +33,19 @@ func (r *aiReportRepo) Create(ctx context.Context, report *database.AIReport) er
 	return nil
 }
 
+func (r *aiReportRepo) CreateIfIncident(ctx context.Context, report *database.AIReport, mark database.IncidentMark) (bool, error) {
+	query, args := r.dialect.InsertIfIncident(report, mark)
+	result, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return false, err
+	}
+	if n, err := result.RowsAffected(); err != nil || n == 0 {
+		return false, err
+	}
+	report.ID, err = result.LastInsertId()
+	return err == nil, err
+}
+
 func (r *aiReportRepo) ListByIncident(ctx context.Context, incidentID string) ([]*database.AIReport, error) {
 	query, args := r.dialect.SelectByIncident(incidentID)
 	rows, err := r.db.QueryContext(ctx, query, args...)
@@ -49,7 +62,7 @@ func (r *aiReportRepo) ListByIncident(ctx context.Context, incidentID string) ([
 		}
 		reports = append(reports, report)
 	}
-	return reports, nil
+	return reports, rows.Err()
 }
 
 func (r *aiReportRepo) GetByID(ctx context.Context, id int64) (*database.AIReport, error) {
@@ -81,7 +94,7 @@ func (r *aiReportRepo) ListByCluster(ctx context.Context, clusterID, role string
 		}
 		reports = append(reports, report)
 	}
-	return reports, nil
+	return reports, rows.Err()
 }
 
 func (r *aiReportRepo) UpdateResult(ctx context.Context, id int64, report *database.AIReport) error {

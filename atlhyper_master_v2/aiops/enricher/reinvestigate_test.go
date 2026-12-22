@@ -118,3 +118,7 @@ func TestAnalysisJob_CarriesRequesterAndNote(t *testing.T) {
 		t.Error("正在查时不再起")
 	}
 }
+
+func (h *historyReportRepo) CreateIfIncident(ctx context.Context, rep *database.AIReport, _ database.IncidentMark) (bool, error) {
+	return true, h.Create(ctx, rep)
+}

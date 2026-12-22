@@ -6345,12 +6345,19 @@ export interface components {
             /** @description 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（之后没有自动重查、或重查没做成时页面标「这份结论可能过时」）；其余为 0 */
             groupJoinedAfter: number;
             /**
-             * @description 这份结论里的建议（含方案）现在还适不适用：current 照常；recovered / closed / earlier_round = 建议是 startedAt 那时写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用（页面按码写说法）。没有结论（还没查、正在查、没查完）时为空串
+             * @description 这份结论里的建议（含方案）现在还适不适用：current 照常；recovered / closed / earlier_round = 建议按 evidenceAt 那时的情况写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用（页面按码写说法）。没有结论（还没查、正在查、没查完）时为空串
              * @enum {string}
              */
             adviceStatus: "current" | "recovered" | "closed" | "earlier_round" | "";
             /** @description adviceStatus 不是 current 时，事件从什么时候起不在写建议时的阶段（进入恢复观察 / 关闭 / 这一轮开始，RFC 3339）；其余为空串 */
             adviceChangedAt: string;
+            /** @description status = done 时，这份结论按几点的情况查的（开始取证据的时刻，RFC 3339；startedAt 是写完的时刻），adviceStatus 按它对照；其余为空串 */
+            evidenceAt: string;
+            /**
+             * @description 查的时候事件已变了：recovered 恢复了、recurred 又开始了新的一轮。结论照看，没有据此作废别的方案或建新方案；没变为空串
+             * @enum {string}
+             */
+            outdated: "" | "recovered" | "recurred";
             /** @description 在显示的这份结论之后又查了一次、没查完（只在 status = done 时可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null。与事件时间线里 investigation_failed 那一条同一出处（重启不丢） */
             lastFailure: {
                 errorCode: components["schemas"]["AIErrorCode"];
@@ -6395,6 +6402,11 @@ export interface components {
             resetsAt: string;
         };
         InvestigationHistoryItem: {
+            /**
+             * @description 那一次查的时候事件已变了（同 IncidentInvestigation.outdated）
+             * @enum {string}
+             */
+            outdated: "" | "recovered" | "recurred";
             /** Format: int64 */
             reportId: number;
             /** @description 报告时刻（RFC 3339） */

@@ -76,7 +76,7 @@ func BuildAnalysisUserPrompt(ctx *IncidentPromptContext) string {
 
 // PreviousConclusion 上一次深度分析的结论（补充说明后重新调查时带给模型）
 type PreviousConclusion struct {
-	At         string  // 按事件上下文的时区写好的时刻
+	At         string  // 按几点的情况查的、那之后事件变了没有（按事件上下文的时区写好的一句）
 	RootCause  string  // 根因（旧的文字报告是根因分析那段）
 	Confidence float64 // 0–1；旧的文字报告没有，为负数
 	Open       []string

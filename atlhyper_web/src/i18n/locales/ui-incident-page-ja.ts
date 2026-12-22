@@ -13,6 +13,11 @@ export const incidentPageJa: IncidentPageTranslations = {
     failed: "AtlHyper の調査は完了していません",
     none: "AtlHyper はまだ調査していません",
     finished: "{at} に完了、所要 {d}",
+    asOf: {
+      recovered: "この結論は {time} 時点の状況に基づくものです。調査が終わる前にインシデントが回復したため、これに基づく変更プランは作成していません。",
+      recurred: "この結論は {time} 時点の状況に基づくものです。調査が終わる前にいったん回復して新たに再発したため、見ているのは前回分です。変更プランは作成していません。再調査できます。",
+      earlier_round: "これは前回分の結論で、{time} 時点の状況に基づくものです。インシデントは {since} から新たに再発しています。再調査できます。",
+    },
     cause: "原因",
     likely: "有力な原因",
     missing: "足りない情報",

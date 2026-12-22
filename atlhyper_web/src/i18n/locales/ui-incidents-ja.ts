@@ -144,6 +144,7 @@ export const incidentsJa: typeof incidentsZh = {
     historyAuto: "自動調査",
     historyBy: "{who} が開始",
     historyNote: "補足：{note}",
+    historyOutdated: { recovered: "調査中にインシデントが回復", recurred: "調査中にインシデントが新たに再発" },
     historyLegacy: "改版前の文章の結論",
   },
   plans: {

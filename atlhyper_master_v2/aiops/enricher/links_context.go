@@ -155,18 +155,19 @@ func (e *Enricher) rootFindingOf(ctx context.Context, rootID string) *rootFindin
 		log.Warn("读源头的调查失败，上下文里不带源头的结论", "root", rootID, "err", err)
 		return nil
 	}
-	for _, r := range reports { // 按时间倒序：第一条就是最近的
-		if r.Role != ai.RoleAnalysis || r.Findings == "" {
-			continue
-		}
-		var f model.InvestigationFindings
-		if err := json.Unmarshal([]byte(r.Findings), &f); err != nil || f.RootCause.Statement == "" {
-			return nil
-		}
-		return &rootFinding{statement: f.RootCause.Statement, confidence: f.Confidence, at: r.CreatedAt}
+	r := database.LatestReport(reports, ai.RoleAnalysis, structured)
+	if r == nil {
+		return nil
 	}
-	return nil
+	var f model.InvestigationFindings
+	if err := json.Unmarshal([]byte(r.Findings), &f); err != nil || f.RootCause.Statement == "" {
+		return nil
+	}
+	return &rootFinding{statement: f.RootCause.Statement, confidence: f.Confidence, at: r.AsOf()}
 }
+
+// structured 交了结构化结论的报告（旧的文字报告没有）
+func structured(r *database.AIReport) bool { return r.Findings != "" }
 
 // hide 去掉主体在测试工具名单命名空间里的另一端（与同时段、同组的事件同一条规则）
 func (l *incidentLinks) hide(list testtools.List) {

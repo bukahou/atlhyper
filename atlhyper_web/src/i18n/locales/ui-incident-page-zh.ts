@@ -15,6 +15,11 @@ export const incidentPageZh = {
     failed: "AtlHyper 没查完",
     none: "AtlHyper 还没查过",
     finished: "{at} 查完，用了 {d}",
+    asOf: {
+      recovered: "这份结论按 {time} 的情况查的，还没查完事件就恢复了，所以没有据此给出可执行的改动。",
+      recurred: "这份结论按 {time} 的情况查的，还没查完事件就恢复过、又开始了新的一轮：看的是上一轮，所以没有据此给出可执行的改动，可以重新调查。",
+      earlier_round: "这是上一轮的结论，按 {time} 的情况查的；事件 {since} 又开始了新的一轮，可以重新调查。",
+    },
     cause: "原因",
     likely: "最可能",
     missing: "缺什么",

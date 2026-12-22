@@ -108,7 +108,7 @@ func (s *PlanService) reportGaps(ctx context.Context, p *model.ActionPlan) []mod
 		return append(gaps, model.PlanNeedGap{Need: model.PlanNeedLatestReport, Unverified: true})
 	}
 	for _, r := range all {
-		if r.Role == aiops.InvestigationRoleAnalysis && r.ID > rep.ID {
+		if r.Role == aiops.InvestigationRoleAnalysis && r.Outdated == "" && r.NewerThan(rep) {
 			return append(gaps, model.PlanNeedGap{Need: model.PlanNeedLatestReport})
 		}
 	}
