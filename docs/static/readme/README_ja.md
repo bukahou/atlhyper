@@ -283,6 +283,15 @@ export AGENT_KUBECONFIG=$HOME/.kube/config  # クラスター内で動かす場�
 go run ./cmd/atlhyper_agent_v2
 ```
 
+### Web のテスト
+
+```bash
+cd atlhyper_web
+npm test                                       # 単体テスト
+npx playwright install --only-shell chromium   # 初回のみ：ヘッドレスブラウザを取得
+npm run test:e2e                               # ビルドしてから、偽のバックエンドで全ページを開いて確認
+```
+
 ### コンテナイメージ
 
 Dockerfile は `deploy/docker/` にあります。リポジトリのルートでビルドします。

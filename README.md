@@ -283,6 +283,15 @@ export AGENT_KUBECONFIG=$HOME/.kube/config  # omit when running inside the clust
 go run ./cmd/atlhyper_agent_v2
 ```
 
+### Web tests
+
+```bash
+cd atlhyper_web
+npm test                                       # unit tests
+npx playwright install --only-shell chromium   # once: the headless browser
+npm run test:e2e                               # build, then open every page against a fake backend
+```
+
 ### Container images
 
 The Dockerfiles are in `deploy/docker/`. Build from the repository root:

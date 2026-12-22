@@ -1,0 +1,87 @@
+/**
+ * 假后端：在浏览器这一侧接住页面发往 /api 的请求，按 e2e/data 里固定的内容回。
+ * 每个用例各有一份，互不影响；收到的请求与给出的回应都按规格核对，不符合的记进 problems，用例结束时必须为空。
+ */
+import type { BrowserContext, Route } from "@playwright/test";
+import { checkRequest, checkResponse, matchRoute, successStatusOf } from "./spec";
+import { Failure, type FakeRequest, type Handler, type Handlers, type RouteKey } from "./routes";
+
+const API = /^\/api\//;
+
+export interface ReceivedCall {
+  key: string;
+  params: Record<string, string>;
+  query: Record<string, string>;
+  body: unknown;
+}
+
+export class FakeBackend {
+  readonly problems: string[] = [];
+  readonly calls: ReceivedCall[] = [];
+  /** 还没答完的请求数 */
+  pending = 0;
+  private readonly handlers: Map<string, Handler<RouteKey>>;
+  private down = false;
+
+  constructor(defaults: Handlers) {
+    this.handlers = new Map(Object.entries(defaults) as [string, Handler<RouteKey>][]);
+  }
+
+  /** 换掉一个接口的回应（内容，或按请求算出内容的函数） */
+  on<K extends RouteKey>(key: K, handler: Handler<K>): void {
+    this.handlers.set(key, handler as Handler<RouteKey>);
+  }
+
+  /** 停下：之后的请求原样放给页面自己的代理，它连不上后端时怎么回就怎么回 */
+  stop(): void {
+    this.down = true;
+  }
+
+  start(): void {
+    this.down = false;
+  }
+
+  callsTo(key: RouteKey): ReceivedCall[] {
+    return this.calls.filter((c) => c.key === key);
+  }
+
+  async attach(context: BrowserContext, origin: string): Promise<void> {
+    await context.route("**/*", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) {
+        this.problems.push(`页面请求了站外地址 ${url.origin}`);
+        return route.abort();
+      }
+      if (!API.test(url.pathname) || this.down) return route.continue();
+      this.pending++;
+      try {
+        await this.answer(route, url);
+      } finally {
+        this.pending--;
+      }
+    });
+  }
+
+  private async answer(route: Route, url: URL): Promise<void> {
+    const method = route.request().method();
+    const matched = matchRoute(method, url.pathname);
+    const handler = matched && this.handlers.get(matched.key);
+    if (!matched || handler === undefined || handler === null) {
+      this.problems.push(`${method} ${url.pathname}：${matched ? "假后端没有准备这个接口的内容" : "规格里没有这个接口"}`);
+      return route.fulfill({ status: 404, json: { error: "not found" } });
+    }
+    const body: unknown = route.request().postDataJSON() ?? undefined;
+    this.calls.push({ key: matched.key, params: matched.params, query: Object.fromEntries(url.searchParams), body });
+    this.note(`${matched.key} 的请求`, checkRequest(matched, url.searchParams, body));
+
+    const request = { params: matched.params, query: url.searchParams, body } as FakeRequest<RouteKey>;
+    const reply = typeof handler === "function" ? handler(request) : handler;
+    const [status, content] = reply instanceof Failure ? [reply.status, reply.body] : [successStatusOf(matched), reply];
+    this.note(`${matched.key} 的回应`, checkResponse(matched, status, content));
+    return content === undefined ? route.fulfill({ status }) : route.fulfill({ status, json: content });
+  }
+
+  private note(what: string, problems: string[]) {
+    for (const p of problems.slice(0, 5)) this.problems.push(`${what}：${p}`);
+  }
+}
