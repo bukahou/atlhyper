@@ -13,7 +13,8 @@ import { insightQuery } from "@/queries/insight";
 import { serviceRowsQuery } from "@/queries/services";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
-import { shortDateTime, windowText } from "@/ui/format/time";
+import { windowText } from "@/ui/format/time";
+import { asOfText } from "@/ui/services/as-of";
 import { FilterBar, useEnvFilter } from "@/ui/primitives/FilterBar";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -36,6 +37,7 @@ export default function ServicesPage() {
   // null = 全部环境；空串 = 未标环境
   const [env, setEnv] = useState<string | null>(null);
   const total = query.data?.items.length ?? 0;
+  const asOf = asOfText(query.data?.window, s.asOf, now);
   const envFilter = useEnvFilter(query.data?.facets.environments ?? [], env, setEnv);
   return (
     <main className="content">
@@ -61,7 +63,7 @@ export default function ServicesPage() {
       />
       <Card
         title={s.tableTitle}
-        aside={<span>{s.sortHint}{query.data ? ` · ${fill(s.seriesStep, { step: windowText(query.data.seriesStepSeconds, t.ui.time.span) })} · ${fill(s.asOf, { time: shortDateTime(query.data.window.to, now) })}` : ""}</span>}
+        aside={<span>{s.sortHint}{query.data ? ` · ${fill(s.seriesStep, { step: windowText(query.data.seriesStepSeconds, t.ui.time.span) })}` : ""}{asOf && ` · ${asOf}`}</span>}
         className="c12"
       >
         <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.empty}>
