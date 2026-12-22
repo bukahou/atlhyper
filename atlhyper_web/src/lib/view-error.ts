@@ -21,6 +21,8 @@ const VIEW_ERROR_CODES = [
   "owner_changed",
   "plan_expired",
   "plan_superseded",
+  "plan_incident_recovered",
+  "plan_incident_changed",
   "target_busy",
   "argo_managed",
   "hpa_managed",

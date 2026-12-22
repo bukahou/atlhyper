@@ -27,9 +27,9 @@ func (r *interleaveRepo) Transition(ctx context.Context, row *database.ActionPla
 	return ok, err
 }
 
-// TransitionIfReportCurrent 调查给的方案批准时走这一条（同一事务里核对来源的报告），插入点相同
-func (r *interleaveRepo) TransitionIfReportCurrent(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, role string) (bool, error) {
-	ok, err := r.ActionPlanRepository.TransitionIfReportCurrent(ctx, row, from, step, role)
+// TransitionGuarded 调查给的方案批准时走这一条（同一条写入里核对来源的报告与事件），插入点相同
+func (r *interleaveRepo) TransitionGuarded(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, guard database.ActionPlanGuard) (bool, error) {
+	ok, err := r.ActionPlanRepository.TransitionGuarded(ctx, row, from, step, guard)
 	r.interleave(ok, err, row, from)
 	return ok, err
 }
@@ -180,12 +180,12 @@ func (r *approveFaultRepo) Transition(ctx context.Context, row *database.ActionP
 	return r.ActionPlanRepository.Transition(ctx, row, from, step)
 }
 
-// TransitionIfReportCurrent 调查给的方案批准时走这一条，故障相同
-func (r *approveFaultRepo) TransitionIfReportCurrent(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, role string) (bool, error) {
+// TransitionGuarded 调查给的方案批准时走这一条，故障相同
+func (r *approveFaultRepo) TransitionGuarded(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, guard database.ActionPlanGuard) (bool, error) {
 	if faulted, ok, err := r.fault(row, from); faulted {
 		return ok, err
 	}
-	return r.ActionPlanRepository.TransitionIfReportCurrent(ctx, row, from, step, role)
+	return r.ActionPlanRepository.TransitionGuarded(ctx, row, from, step, guard)
 }
 
 // fault 批准那一步要不要模拟故障（faulted），模拟时的结果是 ok、err

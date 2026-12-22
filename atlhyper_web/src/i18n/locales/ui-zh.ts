@@ -160,6 +160,8 @@ export const uiZh = {
       owner_changed: "处理人刚被别人改过，刷新后再操作",
       plan_expired: "方案已经作废",
       plan_superseded: "方案来自的调查已被更新的调查取代，方案已作废",
+      plan_incident_recovered: "事件刚恢复，没有执行；方案还在，要执行请再批准一次",
+      plan_incident_changed: "事件刚又出问题了，没有执行；看一眼现在的情况再批准",
       target_busy: "这个对象正有别的操作在进行",
       argo_managed: "这个对象归 Argo CD 管，改动要在 git 里改",
       hpa_managed: "这个对象归 HPA 管，副本数要在 HPA 上改",

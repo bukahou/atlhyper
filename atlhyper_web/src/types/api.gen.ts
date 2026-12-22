@@ -3956,7 +3956,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "node_nic_down" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -12895,7 +12895,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、方案来源的调查已被更新的调查取代（plan_superseded：批准时在同一个事务里核对，方案当场作废、没有执行）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed），或集群最新快照里找不到改动的对象或容器、没有执行（target_missing：与交报告时同一套核对；这一类工作负载这一轮没采到、集群还没有快照时核对不了，照旧执行），或改的对象已被删掉、又建了同名的（target_replaced：建方案时记下对象的 UID，旧版 Agent 不带 UID 时按创建时间认，改版前的方案按对象是不是建于方案之后认）；方案都留在待批准 */
+            /** @description 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、方案来源的调查已被更新的调查取代（plan_superseded：批准时在同一个事务里核对，方案当场作废、没有执行）、核对之后写入批准的那一刻挂的事件刚恢复（plan_incident_recovered）或刚又复发（plan_incident_changed）、没有执行（方案留在待批准，看过现在的情况可以再批准；刚关闭的按 plan_expired）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed），或集群最新快照里找不到改动的对象或容器、没有执行（target_missing：与交报告时同一套核对；这一类工作负载这一轮没采到、集群还没有快照时核对不了，照旧执行），或改的对象已被删掉、又建了同名的（target_replaced：建方案时记下对象的 UID，旧版 Agent 不带 UID 时按创建时间认，改版前的方案按对象是不是建于方案之后认）；方案都留在待批准 */
             409: {
                 headers: {
                     [name: string]: unknown;

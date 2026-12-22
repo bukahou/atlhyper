@@ -80,6 +80,21 @@ type ActionPlanStepRow struct {
 	ApprovedBy string
 }
 
+// ActionPlanGuard 改状态时要同时成立的条件；零值 = 没有附加条件
+type ActionPlanGuard struct {
+	// ReportRole 非空：方案来源的报告（ReportID）仍是它那起事件最新的、角色为它的报告。报告已不在时不拦（说不上被取代）
+	ReportRole string
+	// Incident 非 nil：方案挂的事件仍是核对时的样子。事件已不在时不拦（由调用方按事件不在处理）
+	Incident *ActionPlanIncident
+}
+
+// ActionPlanIncident 核对时事件的样子：没关闭、状态是 States 之一、复发次数没变
+type ActionPlanIncident struct {
+	ID         string
+	States     []string
+	Recurrence int
+}
+
 // ActionPlanRepository 方案
 type ActionPlanRepository interface {
 	// Create 新建方案并记下第一步，全部成功或全部不写
@@ -89,9 +104,9 @@ type ActionPlanRepository interface {
 	Steps(ctx context.Context, planID string) ([]ActionPlanStep, error)
 	// Transition 状态从 from 改成 p.Status（顺带写 p 的其它可变字段）并追加一步；当前状态不是 from 时返回 false（已被别人改过）
 	Transition(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep) (bool, error)
-	// TransitionIfReportCurrent 同 Transition，另在同一个事务里先核对 p.ReportID 那份报告仍是它那起事件最新的、角色为 role 的报告：
-	// 已有更新的时返回 ErrActionPlanReportSuperseded，什么都不写。报告已不在时不拦（说不上被取代）
-	TransitionIfReportCurrent(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep, role string) (bool, error)
+	// TransitionGuarded 同 Transition，另要 guard 里的条件在写入的那一刻仍成立（与改状态是同一条 UPDATE，核对与写入之间没有空档）：
+	// 来源的报告已被取代时返回 ErrActionPlanReportSuperseded，事件不再是核对时的样子时返回 ErrActionPlanIncidentChanged，都什么都不写
+	TransitionGuarded(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep, guard ActionPlanGuard) (bool, error)
 	// CountActive 同一集群同一对象处在 statuses 里的方案数
 	CountActive(ctx context.Context, clusterID, targetKey string, statuses []string) (int, error)
 	// DeleteDetachedBefore 删不挂在事件上、状态不在 keep 里、最后一次改状态早于 before 的方案（连同步骤，一个事务），返回删了几个
@@ -110,6 +125,10 @@ type ActionPlanDialect interface {
 	List(q ActionPlanQuery) (query string, args []any)
 	SelectSteps(planID string) (query string, args []any)
 	UpdateFrom(p *ActionPlan, from string) (query string, args []any)
+	// UpdateFromGuarded 同 UpdateFrom，另要 guard 的条件成立
+	UpdateFromGuarded(p *ActionPlan, from string, guard ActionPlanGuard) (query string, args []any)
+	// IncidentMoved 事件在、但已不是 want 的样子：一行一列的布尔
+	IncidentMoved(want ActionPlanIncident) (query string, args []any)
 	// NewerReport reportID 那份报告所在的事件里，有没有比它更新（编号更大）、角色为 role 的报告：一行一列的布尔
 	NewerReport(reportID int64, role string) (query string, args []any)
 	CountActive(clusterID, targetKey string, statuses []string) (query string, args []any)
@@ -128,5 +147,8 @@ type ActionPlanDialect interface {
 // ErrActionPlanTargetBusy 迁到进行中时，同一对象已有另一个进行中的方案（并发批准时由数据库约束挡下）
 var ErrActionPlanTargetBusy = errors.New("同一对象已有进行中的方案")
 
-// ErrActionPlanReportSuperseded 方案来源的调查报告已被同一事件更新的报告取代（TransitionIfReportCurrent）
+// ErrActionPlanReportSuperseded 方案来源的调查报告已被同一事件更新的报告取代（TransitionGuarded）
 var ErrActionPlanReportSuperseded = errors.New("方案来源的调查报告已被更新的报告取代")
+
+// ErrActionPlanIncidentChanged 方案挂的事件已不是核对时的样子（刚关闭、进了恢复观察或又复发）（TransitionGuarded）
+var ErrActionPlanIncidentChanged = errors.New("方案挂的事件已不是核对时的样子")

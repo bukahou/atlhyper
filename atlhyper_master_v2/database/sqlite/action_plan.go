@@ -81,6 +81,28 @@ func (d *actionPlanDialect) UpdateFrom(p *database.ActionPlan, from string) (str
 			p.TargetUID, optStamp(p.TargetCreatedAt), p.ID, from}
 }
 
+func (d *actionPlanDialect) UpdateFromGuarded(p *database.ActionPlan, from string, guard database.ActionPlanGuard) (string, []any) {
+	q, args := d.UpdateFrom(p, from)
+	if guard.ReportRole != "" {
+		cond, condArgs := d.NewerReport(p.ReportID, guard.ReportRole)
+		q, args = q+" AND NOT ("+cond+")", append(args, condArgs...)
+	}
+	if guard.Incident != nil {
+		cond, condArgs := d.IncidentMoved(*guard.Incident)
+		q, args = q+" AND NOT ("+cond+")", append(args, condArgs...)
+	}
+	return q, args
+}
+
+func (d *actionPlanDialect) IncidentMoved(want database.ActionPlanIncident) (string, []any) {
+	args := []any{want.ID, want.Recurrence}
+	for _, st := range want.States {
+		args = append(args, st)
+	}
+	return `SELECT EXISTS (SELECT 1 FROM aiops_incidents WHERE id = ? AND NOT (resolved_at IS NULL AND recurrence = ? AND state IN (` +
+		strings.TrimSuffix(strings.Repeat("?,", len(want.States)), ",") + `)))`, args
+}
+
 func (d *actionPlanDialect) NewerReport(reportID int64, role string) (string, []any) {
 	return `SELECT EXISTS (SELECT 1 FROM ai_reports src JOIN ai_reports newer ON newer.incident_id = src.incident_id
 		WHERE src.id = ? AND src.incident_id != '' AND newer.role = ? AND newer.id > src.id)`, []any{reportID, role}

@@ -187,6 +187,10 @@ var (
 	ErrPlanInvalid = errors.New("改动不合格")
 	// ErrPlanExpired 方案已作废：挂的事件已关闭，或不挂事件的方案过了批准期限
 	ErrPlanExpired = errors.New("方案已作废：事件已经关闭，或过了批准期限")
+	// ErrPlanIncidentRecovered 核对过之后、写入批准的那一刻，方案挂的事件刚进了恢复观察：没有执行，方案留在待批准
+	ErrPlanIncidentRecovered = errors.New("事件刚恢复，没有执行；方案还在，要执行请看一眼现在的情况再批准一次")
+	// ErrPlanIncidentChanged 同上，事件刚又复发（或状态变成了别的样子）：没有执行，方案留在待批准
+	ErrPlanIncidentChanged = errors.New("事件的状态刚变过（又出问题了），没有执行；方案还在，请看一眼现在的情况再批准一次")
 	// ErrPlanArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，这个改动会改清单：执行了也会被改回去，要去 git 里改
 	ErrPlanArgoManaged = errors.New("对象归 Argo CD 管且开了自动同步或自动纠偏，改动会被改回去，请在 git 里改")
 	// ErrPlanHPAManaged 调副本数而对象归 HPA 管：调的数会被 HPA 按指标改回，要改去调 HPA 的最少 / 最多副本数

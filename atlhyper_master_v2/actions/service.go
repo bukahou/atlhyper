@@ -344,6 +344,17 @@ func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanAc
 	if !plan.Change.IsReadOnly() {
 		snap, snapErr = s.snaps.GetSnapshot(row.ClusterID)
 	}
+	// 先记下核对时事件的样子，再核对缺哪几项：写入批准的那一条同时要求事件仍是这个样子（见 approvalGuard）
+	guard, closed, err := s.approvalGuard(ctx, plan)
+	if err != nil {
+		return nil, err
+	}
+	if closed {
+		if err := s.expire(ctx, row, model.PlanCodeIncidentClosed); err != nil {
+			return nil, err
+		}
+		return nil, model.ErrPlanExpired
+	}
 	gaps := s.gapsOf(ctx, plan, snap, snapErr)
 	if auto {
 		if gaps = append(gaps, s.authorizedGap(ctx, plan.Change)...); len(gaps) > 0 {
@@ -352,7 +363,7 @@ func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanAc
 	}
 	row.ApprovalGapsJSON = gapsJSON(gaps)
 	if plan.Change.IsReadOnly() {
-		return s.startApproved(ctx, row, plan, actor, nil, nil) // 抓剖析：只读，不记原值
+		return heldIfIncidentMoved(auto)(s.startApproved(ctx, row, plan, actor, guard, nil, nil)) // 抓剖析：只读，不记原值
 	}
 	if snapErr != nil {
 		return nil, fmt.Errorf("读快照: %w", snapErr)
@@ -377,14 +388,14 @@ func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanAc
 	case takeoverHPA:
 		return nil, model.ErrPlanHPAManaged
 	}
-	return s.startApproved(ctx, row, plan, actor, beforeOf(snap, plan.Change), snap)
+	return heldIfIncidentMoved(auto)(s.startApproved(ctx, row, plan, actor, guard, beforeOf(snap, plan.Change), snap))
 }
 
 // startApproved 迁到执行中（这一步带上指令编号）并开始执行：改动的指令同步入队、结果在后台等；抓剖析在后台抓。
 // 执行权（markRunning）在「执行中」写进库之前占住：观察循环一看到「执行中」，本进程已登记在处理，不会当成重启前留下的去接手。
 // 当场结束的路径在返回前放掉执行权；交给后台的（等结果、抓剖析）由后台做完时放掉
-// snap 是批准时核对用的那份快照（下发的指令按它填期望的对象；只读的抓剖析为 nil）
-func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPlan, plan *model.ActionPlan, actor model.PlanActor, before *model.PlanChange, snap *cluster.ClusterSnapshot) (*model.ActionPlan, error) {
+// guard 是写入批准时要同时成立的条件；snap 是批准时核对用的那份快照（下发的指令按它填期望的对象；只读的抓剖析为 nil）
+func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPlan, plan *model.ActionPlan, actor model.PlanActor, guard database.ActionPlanGuard, before *model.PlanChange, snap *cluster.ClusterSnapshot) (*model.ActionPlan, error) {
 	id := row.ID
 	now := s.now().UTC()
 	proposed := *row // 来源的调查被取代时按批准前的样子作废（不留批准人、原值）
@@ -408,13 +419,16 @@ func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPla
 		}
 	}()
 	cmdID := uuid.NewString()
-	ok, err := s.transitionApproved(ctx, row, database.ActionPlanStep{At: now, Status: model.PlanExecuting, Actor: actor.Name, CommandID: cmdID})
+	ok, err := s.repo.TransitionGuarded(ctx, row, model.PlanProposed, database.ActionPlanStep{At: now, Status: model.PlanExecuting, Actor: actor.Name, CommandID: cmdID}, guard)
 	if errors.Is(err, database.ErrActionPlanReportSuperseded) {
 		if err := s.expire(context.WithoutCancel(ctx), &proposed, model.PlanCodeSuperseded); err != nil {
 			return nil, fmt.Errorf("标方案被取代: %w", err)
 		}
 		log.Info("批准时方案来源的调查已被取代，方案作废", "plan", id, "report", row.ReportID)
 		return nil, model.ErrPlanSuperseded
+	}
+	if errors.Is(err, database.ErrActionPlanIncidentChanged) {
+		return nil, s.incidentMoved(context.WithoutCancel(ctx), &proposed)
 	}
 	if errors.Is(err, database.ErrActionPlanTargetBusy) {
 		return nil, model.ErrPlanTargetBusy // 与批准前的计数之间被别人抢先批准了同一对象
@@ -443,15 +457,6 @@ func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPla
 	s.await(id, cmdID)
 	handedOff = true
 	return s.Get(ctx, id)
-}
-
-// transitionApproved 待批准 → 执行中。调查给的方案在同一个事务里核对来源的报告仍是那起事件最新的深度分析
-// （作废更早方案那一步失败或还没跑到时，旧方案也批不了）
-func (s *PlanService) transitionApproved(ctx context.Context, row *database.ActionPlan, step database.ActionPlanStep) (bool, error) {
-	if row.Source == model.PlanSourceInvestigation && row.ReportID > 0 {
-		return s.repo.TransitionIfReportCurrent(ctx, row, model.PlanProposed, step, aiops.InvestigationRoleAnalysis)
-	}
-	return s.repo.Transition(ctx, row, model.PlanProposed, step)
 }
 
 // planRef 下发指令时要的方案信息：哪个集群、哪个方案、谁批准的；expect 指令期望改的对象（见 expectOf）

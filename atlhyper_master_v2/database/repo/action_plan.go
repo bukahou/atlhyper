@@ -88,13 +88,13 @@ func (r *actionPlanRepo) Transition(ctx context.Context, p *database.ActionPlan,
 		return false, err
 	}
 	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
-	return r.transitionIn(ctx, tx, p, from, step)
+	q, args := r.dialect.UpdateFrom(p, from)
+	return r.transitionIn(ctx, tx, p, step, q, args)
 }
 
-// transitionIn 在 tx 里改状态、追加一步并提交
-func (r *actionPlanRepo) transitionIn(ctx context.Context, tx *sql.Tx, p *database.ActionPlan, from string, step database.ActionPlanStep) (bool, error) {
-	q, args := r.dialect.UpdateFrom(p, from)
-	res, err := tx.ExecContext(ctx, q, args...)
+// transitionIn 在 tx 里改状态（update 这一条）、追加一步并提交；影响 0 行时什么都没写、不提交
+func (r *actionPlanRepo) transitionIn(ctx context.Context, tx *sql.Tx, p *database.ActionPlan, step database.ActionPlanStep, update string, args []any) (bool, error) {
+	res, err := tx.ExecContext(ctx, update, args...)
 	if err != nil {
 		if r.dialect.IsTargetBusy(err) {
 			return false, fmt.Errorf("改方案 %s 的状态: %w", p.ID, database.ErrActionPlanTargetBusy)
@@ -106,31 +106,64 @@ func (r *actionPlanRepo) transitionIn(ctx context.Context, tx *sql.Tx, p *databa
 		return false, err
 	}
 	if n == 0 {
-		return false, nil // 状态已经不是 from（别人先改了）
+		return false, nil // 状态已经不是 from（别人先改了），或附加条件不成立
 	}
 	step.PlanID = p.ID
-	q, args = r.dialect.InsertStep(step)
+	q, args := r.dialect.InsertStep(step)
 	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 		return false, fmt.Errorf("写方案 %s 的一步: %w", p.ID, err)
 	}
 	return true, tx.Commit()
 }
 
-func (r *actionPlanRepo) TransitionIfReportCurrent(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep, role string) (bool, error) {
+func (r *actionPlanRepo) TransitionGuarded(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep, guard database.ActionPlanGuard) (bool, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
 	}
 	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
-	q, args := r.dialect.NewerReport(p.ReportID, role)
-	var newer bool
-	if err := tx.QueryRowContext(ctx, q, args...).Scan(&newer); err != nil {
-		return false, fmt.Errorf("核对方案 %s 来源的报告: %w", p.ID, err)
+	q, args := r.dialect.UpdateFromGuarded(p, from, guard)
+	ok, err := r.transitionIn(ctx, tx, p, step, q, args)
+	if ok || err != nil {
+		return ok, err
 	}
-	if newer {
-		return false, database.ErrActionPlanReportSuperseded
+	return false, r.whyNotWritten(ctx, tx, p, from, guard)
+}
+
+// whyNotWritten 带条件的改状态影响 0 行之后（同一个事务里）查是哪一条不成立；状态已不是 from 时为 nil
+func (r *actionPlanRepo) whyNotWritten(ctx context.Context, tx *sql.Tx, p *database.ActionPlan, from string, guard database.ActionPlanGuard) error {
+	q, args := r.dialect.SelectByID(p.ID)
+	now, err := r.dialect.ScanPlan(tx.QueryRowContext(ctx, q, args...))
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && now.Status != from) {
+		return nil
 	}
-	return r.transitionIn(ctx, tx, p, from, step)
+	if err != nil {
+		return fmt.Errorf("重读方案 %s: %w", p.ID, err)
+	}
+	holds := func(q string, args []any) (bool, error) {
+		var hit bool
+		err := tx.QueryRowContext(ctx, q, args...).Scan(&hit)
+		return hit, err
+	}
+	if guard.ReportRole != "" {
+		newer, err := holds(r.dialect.NewerReport(p.ReportID, guard.ReportRole))
+		if err != nil {
+			return fmt.Errorf("核对方案 %s 来源的报告: %w", p.ID, err)
+		}
+		if newer {
+			return database.ErrActionPlanReportSuperseded
+		}
+	}
+	if guard.Incident != nil {
+		moved, err := holds(r.dialect.IncidentMoved(*guard.Incident))
+		if err != nil {
+			return fmt.Errorf("核对方案 %s 挂的事件: %w", p.ID, err)
+		}
+		if moved {
+			return database.ErrActionPlanIncidentChanged
+		}
+	}
+	return nil
 }
 
 func (r *actionPlanRepo) CountActive(ctx context.Context, clusterID, targetKey string, statuses []string) (int, error) {
