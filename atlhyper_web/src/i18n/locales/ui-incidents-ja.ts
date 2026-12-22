@@ -360,6 +360,7 @@ export const incidentsJa: typeof incidentsZh = {
     evidence: "根拠：{statement}（{basis}）",
     held: {
       quota_used: "1 つの調査レポートで自動実行するのは 1 件までで、すでに使い切っています。承認待ちのままです。",
+      before_recovery: "根拠の調査はインシデントの回復前に行われたもので、再発後に作り直したプランのため、承認待ちのままです。",
       hpa_managed: "対象は HPA が管理しており、レプリカ数を変えても戻されるため、承認待ちのままです。",
       argo_managed: "対象は自動同期または自動修復が有効な Argo CD の管理下で、変えても戻されるため、承認待ちのままです。",
       target_busy: "同じ対象で別のプランが実行中または観察中のため、承認待ちのままです。",

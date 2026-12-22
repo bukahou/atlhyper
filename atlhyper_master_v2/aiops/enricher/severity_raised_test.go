@@ -147,7 +147,8 @@ func TestSeverityRaised_LinkedMemberSkipped(t *testing.T) {
 	}
 }
 
-// 事件变化 → 触发：单独升档、复发时一起升档的都交成 severity_raised（带升档之前的那一档）；复发没升档、关闭等不交
+// 事件变化 → 触发：单独升档、复发时一起升档的都交成 severity_raised（带升档之前的那一档）；复发没升档、关闭等不交。
+// 复发另交一条「又出问题」（不是调查触发）
 func TestOnIncidentTransition_SeverityRaisedSubmitted(t *testing.T) {
 	e := NewEnricher(&mockIncidentRepo{}, nil, newMockAIService(""))
 	e.bgTrigger = &backgroundTrigger{enricher: e, queue: make(chan triggerEvent, 8)}
@@ -157,7 +158,9 @@ func TestOnIncidentTransition_SeverityRaisedSubmitted(t *testing.T) {
 	e.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionClosed, IncidentID: "inc-4", Severity: "high"})
 	want := []triggerEvent{
 		{IncidentID: "inc-1", Severity: "high", FromSeverity: "medium", Trigger: TriggerSeverityRaised},
+		{IncidentID: "inc-2", recurred: true},
 		{IncidentID: "inc-2", Severity: "high", FromSeverity: "low", Trigger: TriggerSeverityRaised, Recurrence: 2},
+		{IncidentID: "inc-3", recurred: true},
 	}
 	for _, w := range want {
 		select {

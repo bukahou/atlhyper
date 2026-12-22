@@ -23,6 +23,7 @@ func (e *Enricher) ResumeAutoInvestigations(ctx context.Context) {
 	if e.bgTrigger == nil {
 		return
 	}
+	e.restoreWithheldOnStart(ctx)
 	since := time.Now().Add(-resumeLookback)
 	rows, err := e.incidentRepo.ListForCoGroups(ctx, since)
 	if err != nil {

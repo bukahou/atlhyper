@@ -99,6 +99,37 @@ func TestAutoHeld_ReasonsOnTimeline(t *testing.T) {
 	}
 }
 
+// 依据是恢复之前查的、又出问题后才补建的：白名单里的也不自己执行，留在待批准，原因记进时间线；同样的报告走平常那条路会执行（对照）
+func TestProposeForApproval_NeverExecutesItself(t *testing.T) {
+	proposals := []model.InvestigationProposal{{Title: "a", Change: restartOf("db")}}
+	for _, forApproval := range []bool{true, false} {
+		h := newHarness(t)
+		tl := h.withTimeline()
+		reports := h.autoReady(scaleAllowlist())
+		reports.byIncident["inc-1"] = []int64{7}
+		propose := h.svc.ProposeFromReport
+		if forApproval {
+			propose = h.svc.ProposeForApproval
+		}
+		if err := propose(context.Background(), "c1", "inc-1", 7, proposals); err != nil {
+			t.Fatal(err)
+		}
+		h.svc.wg.Wait()
+		list, err := plansIn(h.svc, context.Background(), "c1", "inc-1")
+		if err != nil || len(list) != 1 {
+			t.Fatalf("应建一条：%v %v", list, err)
+		}
+		held := heldReasons(t, tl)
+		if forApproval {
+			if len(h.cmds.reqs) != 0 || list[0].Status != model.PlanProposed || !slices.Equal(held, []string{"data/deployment/db/" + model.PlanHeldBeforeRecovery}) {
+				t.Errorf("只留在待批准：下发 %d 条，%s，%v", len(h.cmds.reqs), list[0].Status, held)
+			}
+		} else if len(h.cmds.reqs) != 1 || len(held) != 0 {
+			t.Errorf("对照：平常那条路会自己执行：下发 %d 条，%v", len(h.cmds.reqs), held)
+		}
+	}
+}
+
 // brokenApprove 写批准那一条出错
 type brokenApprove struct{ database.ActionPlanRepository }
 

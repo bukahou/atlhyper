@@ -24,6 +24,9 @@ func (f *fakePlanner) SupersedeProposals(context.Context, string, string, int64)
 func (f *fakePlanner) ProposeProfile(context.Context, string, string, model.PlanChange, model.Phrase) (*model.ActionPlan, error) {
 	return nil, nil
 }
+func (f *fakePlanner) ProposeForApproval(context.Context, string, string, int64, []model.InvestigationProposal) error {
+	return nil
+}
 func (f *fakePlanner) ProposeFromReport(context.Context, string, string, int64, []model.InvestigationProposal) error {
 	return nil
 }

@@ -117,6 +117,10 @@ func (d *aiReportDialect) UpdateInvestigationSteps(id int64, steps string) (stri
 	return `UPDATE ai_reports SET investigation_steps = ? WHERE id = ?`, []any{steps, id}
 }
 
+func (d *aiReportDialect) ClearOutdated(id int64, from string) (string, []any) {
+	return `UPDATE ai_reports SET outdated = '' WHERE id = ? AND outdated = ?`, []any{id, from}
+}
+
 func (d *aiReportDialect) ReplaceTrigger(id int64, from, to string) (string, []any) {
 	return `UPDATE ai_reports SET trigger = ? WHERE id = ? AND trigger = ?`, []any{to, id, from}
 }

@@ -42,8 +42,14 @@ func (r *recordingAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest
 }
 
 type recordingPlanSink struct {
-	proposed   []int64
-	superseded []string
+	proposed    []int64
+	forApproval []int64
+	superseded  []string
+}
+
+func (s *recordingPlanSink) ProposeForApproval(_ context.Context, _, _ string, reportID int64, _ []model.InvestigationProposal) error {
+	s.forApproval = append(s.forApproval, reportID)
+	return nil
 }
 
 func (s *recordingPlanSink) ProposeFromReport(_ context.Context, _, _ string, reportID int64, _ []model.InvestigationProposal) error {

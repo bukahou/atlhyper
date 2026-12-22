@@ -127,6 +127,8 @@ type triggerEvent struct {
 	Expected bool
 	// At 这次变化的时刻（开立即升级的两次变化时刻相同，见 submitTransition）；不从事件变化来的为零
 	At time.Time
+	// recurred 恢复之后又出问题：看之前因恢复而没给方案的结论要不要补上（withheld_advice.go），不是一次调查触发
+	recurred bool
 	// due 不为 nil：到点的那次自动深度分析（analysis_hold.go），前面的判断在排的时候已经做过
 	due *dueAnalysis
 }
@@ -268,6 +270,12 @@ func (bt *backgroundTrigger) joinedElsewhere(evt triggerEvent, grouped string, n
 
 // process 处理单个触发事件
 func (bt *backgroundTrigger) process(evt triggerEvent) {
+	if evt.recurred {
+		ctx, cancel := context.WithTimeout(bt.lifetime(), recordTimeout)
+		defer cancel()
+		bt.enricher.restoreWithheldAdvice(ctx, evt.IncidentID)
+		return
+	}
 	if evt.due != nil {
 		bt.runDueAnalysis(evt)
 		return

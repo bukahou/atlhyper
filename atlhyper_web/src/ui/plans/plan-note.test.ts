@@ -154,7 +154,7 @@ describe("被别处接管而停下", () => {
 describe("没有自动执行的原因", () => {
   it("后端给的每一种都有中日文", () => {
     for (const s of [incidentsZh.plans, incidentsJa.plans]) {
-      for (const code of ["quota_used", "hpa_managed", "argo_managed", "target_busy", "target_missing", "target_replaced", "superseded", "expired", "plan_state", "error"]) {
+      for (const code of ["quota_used", "before_recovery", "hpa_managed", "argo_managed", "target_busy", "target_missing", "target_replaced", "superseded", "expired", "plan_state", "error"]) {
         expect(s.held[code], code).toBeTruthy();
       }
     }
