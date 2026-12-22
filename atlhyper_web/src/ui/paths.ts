@@ -56,8 +56,8 @@ export const paths = {
   /** service：只看这个服务；from / to：只看这一段（不跟顶栏）；class：只看服务端的 / 调用方的 */
   errors: (service?: string, q: PathRange & { class?: "server" | "client"; namespace?: string } = {}) =>
     withQuery("/errors", { service, namespace: service ? q.namespace : undefined, from: q.from, to: q.to, class: q.class }),
-  /** 一种错误（fingerprint：服务 + 错误类型 + 出错的操作 的指纹） */
-  error: (fingerprint: string) => ui(`/errors/${encodeURIComponent(fingerprint)}`),
+  /** 一种错误（fingerprint：服务 + 错误类型 + 出错的操作 的指纹）；from / to：只看这一段（不跟顶栏） */
+  error: (fingerprint: string, q: PathRange = {}) => withQuery(`/errors/${encodeURIComponent(fingerprint)}`, { from: q.from, to: q.to }),
   aiApps: () => ui("/ai-apps"),
   /** 一次大模型调用的每一步（service：调模型的服务，查询要它） */
   aiCall: (traceId: string, spanId: string, service: string) =>

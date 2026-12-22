@@ -25,7 +25,7 @@ import { Icon } from "@/ui/primitives/icons";
 import { PageHeader, Stat } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { paths, type PathRange } from "@/ui/paths";
 import { ErrorsChart } from "./_parts/ErrorsChart";
 import { ErrorsTable } from "./_parts/ErrorsTable";
 
@@ -44,7 +44,7 @@ export default function ErrorsPage() {
   const [cls, setCls] = useState<ErrorGroupClass | "">(() => ERROR_CLASSES.find((c) => c === sp.get("class")) ?? "");
   // null = 全部环境；空串 = 未标环境（选项由后端给，两个以上时才出）
   const [env, setEnv] = useState<string | null>(null);
-  const keepRange = fixed ? { from: fixed.from, to: fixed.to } : {};
+  const keepRange: PathRange = fixed ? { from: fixed.from, to: fixed.to } : {};
   const list = useQuery(
     errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service, namespace } : {}), ...(cls ? { class: cls } : {}), ...(env !== null ? { env } : {}) }),
   );
@@ -118,13 +118,13 @@ export default function ErrorsPage() {
       {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.errors(service || undefined, { namespace })} />}
       <InsightLine query={insight} />
       <QueryBlock signal="traces" query={list} requireCluster>
-        {(l) => <ErrorsBody list={l} filtered={state !== "" || cls !== ""} onShowClient={cls === "client" ? undefined : () => setCls("client")} />}
+        {(l) => <ErrorsBody list={l} filtered={state !== "" || cls !== ""} keepRange={keepRange} onShowClient={cls === "client" ? undefined : () => setCls("client")} />}
       </QueryBlock>
     </main>
   );
 }
 
-function ErrorsBody({ list, filtered, onShowClient }: { list: ErrorGroupList; filtered: boolean; onShowClient?: () => void }) {
+function ErrorsBody({ list, filtered, keepRange, onShowClient }: { list: ErrorGroupList; filtered: boolean; keepRange: PathRange; onShowClient?: () => void }) {
   const { t } = useI18n();
   const s = t.ui.errors;
   const sm = list.summary;
@@ -160,7 +160,7 @@ function ErrorsBody({ list, filtered, onShowClient }: { list: ErrorGroupList; fi
         note={sm.topService ? fill(s.stats.topNote, { n: grouped(sm.topServiceCount), pct: sm.topServicePct }) : ""}
       />
       <ErrorsChart list={list} />
-      <ErrorsTable list={list} filtered={filtered} />
+      <ErrorsTable list={list} filtered={filtered} keepRange={keepRange} />
       <div className="c12 xs mut2 stack">
         <p>{s.howSame}</p>
         <p>{s.howClass}</p>

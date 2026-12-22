@@ -14,7 +14,7 @@ import { Dot, UiLink } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { logLevelTone } from "@/ui/logs/log-level";
 import { Locked } from "@/ui/states/Locked";
-import { paths } from "@/ui/paths";
+import { paths, type PathRange } from "@/ui/paths";
 
 export function EpisodesCard({ d }: { d: ErrorGroupDetail }) {
   const { t } = useI18n();
@@ -51,13 +51,13 @@ export function EpisodesCard({ d }: { d: ErrorGroupDetail }) {
   );
 }
 
-export function SamplesCard({ d }: { d: ErrorGroupDetail }) {
+export function SamplesCard({ d, keepRange }: { d: ErrorGroupDetail; keepRange: PathRange }) {
   const { t } = useI18n();
   const x = t.ui.errors.detail.samples;
   const sources = t.ui.errors.detail.stack.source;
   const now = useNow(60_000);
   return (
-    <Card title={x.title} aside={<UiLink href={paths.traces(d.group.service)}>{x.aside}</UiLink>}>
+    <Card title={x.title} aside={<UiLink href={paths.traces(d.group.service, keepRange)}>{x.aside}</UiLink>}>
       {d.locks.content ? (
         <div className="card-bd">
           <Locked need="traces.read" />

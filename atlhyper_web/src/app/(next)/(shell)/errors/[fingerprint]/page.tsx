@@ -24,14 +24,16 @@ import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { usePageRange } from "@/ui/hooks/usePageRange";
+import { uiRangeParams } from "@/ui/hooks/useUiRange";
 import { Btn, MeterValue, Pill, Tag } from "@/ui/primitives/basic";
 import { Card, Empty, PageHeader, Stat } from "@/ui/primitives/layout";
 import { Icon } from "@/ui/primitives/icons";
 import { LockedAction } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { paths, type PathRange } from "@/ui/paths";
 import { ErrorStackCard } from "./_parts/ErrorStackCard";
 import { CodeOriginCard } from "./_parts/CodeOriginCard";
 import { EpisodesCard, LogsCard, SamplesCard } from "./_parts/ErrorSideCards";
@@ -44,11 +46,13 @@ export default function ErrorDetailPage() {
   const s = t.ui.errors;
   const fingerprint = decodeURIComponent(useParams<{ fingerprint: string }>().fingerprint ?? "");
   const { clusterId } = useCurrentCluster();
-  const [range] = useUiRange();
+  const { range, fixed } = usePageRange(t.ui.time.fixedRangeLock);
+  // 地址里带了一段时间时，这一页跳到别的错误、错误列表、链路都带着它
+  const keepRange: PathRange = fixed ? { from: fixed.from, to: fixed.to } : {};
   const query = useQuery(errorDetailQuery(clusterId, fingerprint, uiRangeParams(range)));
   const insight = useQuery(insightQuery("error", clusterId, fingerprint, true, uiRangeParams(range)));
   const d = query.data;
-  useCrumbs([{ label: s.crumb, href: paths.errors() }, { label: d ? errorTitle(d.group, s.table) : fingerprint }]);
+  useCrumbs([{ label: s.crumb, href: paths.errors(undefined, keepRange) }, { label: d ? errorTitle(d.group, s.table) : fingerprint }]);
 
   const notFound = !d && query.isError && isAxiosError(query.error) && query.error.response?.status === 404;
   if (notFound) {
@@ -62,14 +66,21 @@ export default function ErrorDetailPage() {
   }
   return (
     <main className="content">
+      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.error(fingerprint)} />}
       <QueryBlock query={query} requireCluster>
-        {(detail) => <ErrorDetailBody d={detail} clusterId={clusterId} range={uiRangeParams(range)} insight={<InsightLine query={insight} />} />}
+        {(detail) => <ErrorDetailBody d={detail} clusterId={clusterId} range={uiRangeParams(range)} keepRange={keepRange} insight={<InsightLine query={insight} />} />}
       </QueryBlock>
     </main>
   );
 }
 
-function ErrorDetailBody({ d, clusterId, range, insight }: { d: ErrorGroupDetail; clusterId: string; range: TimeRangeParams; insight: React.ReactNode }) {
+function ErrorDetailBody({ d, clusterId, range, keepRange, insight }: {
+  d: ErrorGroupDetail;
+  clusterId: string;
+  range: TimeRangeParams;
+  keepRange: PathRange;
+  insight: React.ReactNode;
+}) {
   const { t } = useI18n();
   const s = t.ui.errors;
   const x = s.detail;
@@ -105,7 +116,7 @@ function ErrorDetailBody({ d, clusterId, range, insight }: { d: ErrorGroupDetail
         desc={errorSubline(g, s.table, g.sampleMessage) ? <span className="mono">{errorSubline(g, s.table, g.sampleMessage)}</span> : undefined}
         actions={
           <div className="row wrap">
-            <Btn small icon="trace" href={paths.traces(g.service)}>{x.actions.traces}</Btn>
+            <Btn small icon="trace" href={paths.traces(g.service, keepRange)}>{x.actions.traces}</Btn>
             <Btn small icon="logs" href={paths.logs(g.service)}>{x.actions.logs}</Btn>
             <AskButton onClick={() => setAskDraft(errorAskDraft(g, x.actions.askQ, x.actions.askQNoType, s.table))}>{x.actions.ask}</AskButton>
             {g.known ? (
@@ -122,7 +133,7 @@ function ErrorDetailBody({ d, clusterId, range, insight }: { d: ErrorGroupDetail
         <div key={r.fingerprint} className="owner-bar c12">
           <Icon name="err" />
           <span className="grow">{fill(s.related[r.direction] ?? "", { service: r.service })}</span>
-          <Btn small href={paths.error(r.fingerprint)}>{s.related.open}</Btn>
+          <Btn small href={paths.error(r.fingerprint, keepRange)}>{s.related.open}</Btn>
         </div>
       ))}
       {d.splitInto.length > 0 && (
@@ -130,7 +141,7 @@ function ErrorDetailBody({ d, clusterId, range, insight }: { d: ErrorGroupDetail
           <Icon name="err" />
           <span className="grow">{fill(x.splitInto[d.splitBy] ?? "", { n: d.splitInto.length })}</span>
           {d.splitInto.map((r) => (
-            <Btn key={r.fingerprint} small href={paths.error(r.fingerprint)}>
+            <Btn key={r.fingerprint} small href={paths.error(r.fingerprint, keepRange)}>
               {fill(x.splitOpen[d.splitBy] ?? "", { namespace: r.namespace, env: r.environment || t.ui.services.env.unlabeled, type: r.errorType })}
             </Btn>
           ))}
@@ -140,7 +151,7 @@ function ErrorDetailBody({ d, clusterId, range, insight }: { d: ErrorGroupDetail
         <div className="owner-bar c12">
           <Icon name="err" />
           <span className="grow">{x.regrouped}</span>
-          <Btn small href={paths.errors(g.service)}>{fill(x.regroupedLink, { service: g.service })}</Btn>
+          <Btn small href={paths.errors(g.service, keepRange)}>{fill(x.regroupedLink, { service: g.service })}</Btn>
         </div>
       )}
       {insight}
@@ -215,7 +226,7 @@ function ErrorDetailBody({ d, clusterId, range, insight }: { d: ErrorGroupDetail
         <EpisodesCard d={d} />
       </div>
       <div className="col c5">
-        <SamplesCard d={d} />
+        <SamplesCard d={d} keepRange={keepRange} />
         <LogsCard d={d} />
       </div>
     </>
