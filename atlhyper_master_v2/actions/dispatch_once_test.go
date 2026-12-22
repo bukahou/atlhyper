@@ -346,7 +346,11 @@ func TestPlan_AdoptReleasesExecutionRight(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)
 			p := h.propose(t, tc.change)
-			h.orphanExecuting(t, p.ID, command.StatusTimeout)
+			prev := command.StatusTimeout
+			if tc.want == model.PlanWatching {
+				prev = command.StatusUnknown // 明确没被取走的，现值相符也不进观察
+			}
+			h.orphanExecuting(t, p.ID, prev)
 			h.setSnap(tc.snap(h))
 			if tc.createErr {
 				h.cmds.createErr = errors.New("入队被拒")
