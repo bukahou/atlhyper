@@ -100,3 +100,36 @@ func TestProcessSnapshot_MarksNewErrors(t *testing.T) {
 		t.Error("重启后第一份读数不应认成新的失败")
 	}
 }
+
+// 没有新的慢请求的行标出来：最近一个慢请求与上一次读到的是同一个（不管有没有新来的快请求）；有新的慢请求、
+// 不带慢请求时间（旧版 Agent、窗口里没有慢请求）、服务离开过窗口的都不标
+func TestProcessSnapshot_MarksSlowRepeated(t *testing.T) {
+	slowSnap := func(seq uint64, latest, slow int64) *cluster.ClusterSnapshot {
+		s := orderSnap("cluster-a", "run-1", seq, int(seq)*10)
+		if latest > 0 {
+			s.OTel.APMServices = []apm.APMService{{Namespace: "shop", Name: "gateway", LatestSpanUnixNano: latest, LatestSlowUnixNano: slow, SpanCount: 20}}
+		}
+		return s
+	}
+	r := newOrderRig()
+	for i, st := range []struct {
+		snap *cluster.ClusterSnapshot
+		want bool
+	}{
+		{slowSnap(1, 100, 100), false}, // 第一次读到
+		{slowSnap(2, 101, 100), true},  // 新来的是快请求
+		{slowSnap(3, 101, 100), true},  // 没有新请求
+		{slowSnap(4, 102, 102), false}, // 又慢了一次
+		{slowSnap(5, 103, 0), false},   // 慢请求移出了窗口
+		{slowSnap(6, 104, 104), false}, // 再慢
+		{slowSnap(7, 0, 0), false},     // 服务不在窗口里了
+		{slowSnap(8, 104, 104), false}, // 再出现：按新读数
+	} {
+		r.send(t, st.snap)
+		s, _ := r.store.GetSnapshot("cluster-a")
+		got := len(s.OTel.APMServices) == 1 && s.OTel.APMServices[0].SlowRepeated
+		if got != st.want {
+			t.Errorf("第 %d 步：没有新的慢请求 = %v，应为 %v", i+1, got, st.want)
+		}
+	}
+}

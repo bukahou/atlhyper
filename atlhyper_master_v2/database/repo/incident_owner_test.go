@@ -26,8 +26,8 @@ func TestIncidentOwners(t *testing.T) {
 	if err != nil || o.UserID != 4 || o.Name != "bob" || !o.ClaimedAt.Equal(at.Add(time.Minute)) {
 		t.Errorf("转交后覆盖：%+v %v", o, err)
 	}
-	many, err := db.IncidentOwners.GetMany(ctx, []string{"inc-1", "inc-2"})
-	if err != nil || len(many) != 1 || many["inc-1"].Name != "bob" {
+	many, err := db.IncidentOwners.Ownerships(ctx, []string{"inc-1", "inc-2"})
+	if err != nil || many["inc-1"].Owner == nil || many["inc-1"].Owner.Name != "bob" || !many["inc-1"].Owner.ClaimedAt.Equal(at.Add(time.Minute)) || many["inc-2"].Owner != nil {
 		t.Errorf("一批：%+v %v", many, err)
 	}
 	if err := db.IncidentOwners.Delete(ctx, "inc-1"); err != nil {
@@ -65,11 +65,11 @@ func TestIncidentOwners_Change(t *testing.T) {
 		return len(items)
 	}
 	version := func(id string) int64 {
-		v, err := db.IncidentOwners.Versions(ctx, []string{id})
+		v, err := db.IncidentOwners.Ownerships(ctx, []string{id})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return v[id]
+		return v[id].Version
 	}
 
 	// 改版前的处理人行（没有版本）：读出来版本 0，带 0 照常改
@@ -121,5 +121,51 @@ func TestIncidentOwners_Change(t *testing.T) {
 	}
 	if version("inc-live") != 2 || timeline("inc-live") != 2 {
 		t.Errorf("回滚后版本与时间线不变：v%d %d 条", version("inc-live"), timeline("inc-live"))
+	}
+}
+
+// 处理人与版本是同一刻的：一边不停地换处理人（第 n 次换成编号 n 的人，版本随之为 n），一边读，读到的两样一直对得上
+func TestIncidentOwners_OwnershipIsOneMoment(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	at := time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
+	if err := db.AIOpsIncident.CreateIncident(ctx, &database.AIOpsIncident{ID: "inc-live", ClusterID: "c1", State: "warning", Severity: "high", Subject: "shop/deployment/checkout", StartedAt: at, CreatedAt: at}); err != nil {
+		t.Fatal(err)
+	}
+	const changes = 300
+	done := make(chan error, 1)
+	go func() {
+		for n := int64(1); n <= changes; n++ {
+			if err := db.IncidentOwners.Change(ctx, database.OwnerChange{IncidentID: "inc-live", Expected: n - 1,
+				Owner:    &database.IncidentOwner{IncidentID: "inc-live", UserID: n, Name: "u", ClaimedAt: at},
+				Timeline: &database.AIOpsIncidentTimeline{IncidentID: "inc-live", Timestamp: at, EventType: "claimed", Detail: "{}"}}); err != nil {
+				done <- err
+				return
+			}
+		}
+		done <- nil
+	}()
+	for {
+		got, err := db.IncidentOwners.Ownerships(ctx, []string{"inc-live"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		o, user := got["inc-live"], int64(0)
+		if o.Owner != nil {
+			user = o.Owner.UserID
+		}
+		if user != o.Version {
+			t.Fatalf("读到的处理人是第 %d 次换的，版本却是 %d", user, o.Version)
+		}
+		if o.Version == changes {
+			break
+		}
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatal(err)
+			}
+		default:
+		}
 	}
 }

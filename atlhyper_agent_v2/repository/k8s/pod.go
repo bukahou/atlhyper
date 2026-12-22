@@ -53,7 +53,7 @@ func (r *podRepository) List(ctx context.Context, namespace string, opts model.L
 	return pods, nil
 }
 
-// aggregateContainerMetrics 汇总容器 metrics
+// aggregateContainerMetrics 汇总容器 metrics；有一个容器的用量认不出时整个 Pod 的那一项不知道（空串），不少算
 func aggregateContainerMetrics(containers []sdk.ContainerMetrics) (string, string) {
 	if len(containers) == 0 {
 		return "", ""
@@ -63,12 +63,20 @@ func aggregateContainerMetrics(containers []sdk.ContainerMetrics) (string, strin
 	}
 	var totalCPU int64 // 毫核
 	var totalMem int64 // 字节
+	cpuKnown, memKnown := true, true
 	for _, c := range containers {
-		totalCPU += model_v3.ParseCPU(c.CPU)
-		totalMem += model_v3.ParseMemory(c.Memory)
+		cpu, okCPU := model_v3.ParseCPU(c.CPU)
+		mem, okMem := model_v3.ParseMemory(c.Memory)
+		totalCPU, totalMem = totalCPU+cpu, totalMem+mem
+		cpuKnown, memKnown = cpuKnown && okCPU, memKnown && okMem
 	}
-	cpuStr := fmt.Sprintf("%dm", totalCPU)
-	memStr := fmt.Sprintf("%dKi", totalMem/1024)
+	var cpuStr, memStr string
+	if cpuKnown {
+		cpuStr = fmt.Sprintf("%dm", totalCPU)
+	}
+	if memKnown {
+		memStr = fmt.Sprintf("%dKi", totalMem/1024)
+	}
 	return cpuStr, memStr
 }
 

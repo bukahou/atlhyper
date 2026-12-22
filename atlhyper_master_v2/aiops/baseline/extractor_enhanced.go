@@ -22,7 +22,7 @@ const (
 	// apmErrorRatePercent 确定性高错误率：错误率超过 15%（正好等于不算）；判定见 apmErrorRateOver
 	apmErrorRatePercent    = 15
 	apmErrorRateThreshold  = apmErrorRatePercent / 100.0 // 同一个门槛的小数写法（异常结果里的基线与偏离）
-	apmP99LatencyThreshold = 5000                        // APM P99 > 5000ms
+	apmP99LatencyThreshold = apm.HighP99LatencyMs        // APM P99 超过它算高延迟；Agent 认慢请求用同一条线
 	logErrorCountThreshold = 500                         // 全局 ERROR 日志 > 500 条/5min
 )
 

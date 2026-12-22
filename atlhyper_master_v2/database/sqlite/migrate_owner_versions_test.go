@@ -27,20 +27,12 @@ func TestMigrate_IncidentOwnerVersions(t *testing.T) {
 	d := &incidentOwnerDialect{}
 	versionOf := func(conn *sql.DB, id string) int64 {
 		t.Helper()
-		q, args := d.SelectVersions([]string{id})
-		rows, err := conn.Query(q, args...)
+		q, args := d.SelectOwnerships([]string{id})
+		_, o, err := d.ScanOwnership(conn.QueryRow(q, args...))
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer rows.Close()
-		var v int64
-		for rows.Next() {
-			var got string
-			if err := rows.Scan(&got, &v); err != nil {
-				t.Fatal(err)
-			}
-		}
-		return v
+		return o.Version
 	}
 	if v := versionOf(existing, "inc-old"); v != 0 {
 		t.Errorf("改版前的事件读出来版本为 0：%d", v)

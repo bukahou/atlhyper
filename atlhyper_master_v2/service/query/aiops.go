@@ -162,20 +162,17 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 	for i, inc := range list {
 		ids[i] = inc.ID
 	}
-	owners, err := q.owners.GetMany(ctx, ids)
+	ownerships, err := q.owners.Ownerships(ctx, ids)
 	if err != nil {
 		return fmt.Errorf("读事件的处理人: %w", err)
-	}
-	versions, err := q.owners.Versions(ctx, ids)
-	if err != nil {
-		return fmt.Errorf("读事件的处理人版本: %w", err)
 	}
 	now := time.Now()
 	var recovered []*aiops.Incident // 没人认领就恢复了的：再看有没有达标的方案
 	for _, inc := range list {
 		active := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
-		inc.OwnerVersion = versions[inc.ID]
-		if o, ok := owners[inc.ID]; ok {
+		ownership := ownerships[inc.ID]
+		inc.OwnerVersion = ownership.Version
+		if o := ownership.Owner; o != nil {
 			inc.Owner = &aiops.IncidentOwner{UserID: o.UserID, Name: o.Name, ClaimedAt: o.ClaimedAt, Awaiting: o.Awaiting}
 			inc.OwnerStatus = aiops.OwnerClaimed
 			if o.Awaiting {
@@ -212,7 +209,8 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 	return q.withPlanRecovery(ctx, recovered)
 }
 
-// withPlanRecovery 没人认领就恢复了的事件里，有达标的方案的改成「按方案恢复」，带上几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 自己执行的
+// withPlanRecovery 没人认领就恢复了的事件里，有达标的方案的改成「按方案恢复」，带上几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 自己执行的。
+// 只算动过对象的方案：抓剖析只读，做成了也不是它让事件恢复的；种类认不出的不算
 func (q *AIOpsQuery) withPlanRecovery(ctx context.Context, recovered []*aiops.Incident) error {
 	if q.plans == nil || len(recovered) == 0 {
 		return nil
@@ -228,6 +226,10 @@ func (q *AIOpsQuery) withPlanRecovery(ctx context.Context, recovered []*aiops.In
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].ApprovedAt.Before(rows[j].ApprovedAt) })
 	byIncident := map[string]*aiops.IncidentPlanRecovery{}
 	for _, r := range rows {
+		var change model.PlanChange
+		if json.Unmarshal([]byte(r.ChangeJSON), &change) != nil || !change.ChangesTarget() {
+			continue
+		}
 		rec := byIncident[r.IncidentID]
 		if rec == nil {
 			rec = &aiops.IncidentPlanRecovery{ApprovedBy: []string{}}
@@ -543,17 +545,6 @@ func (q *AIOpsQuery) GetIncidentConditionTarget(ctx context.Context, inc *aiops.
 		return nil
 	}
 	return alertcond.DescribeIncidentTarget(ctx, q.targets, inc.Source, inc.ConditionID)
-}
-
-// IncidentSubjectName 一起事件的主体名（错误详情的结论写「和 X 的事件同时」）；没有这起事件或没接上事件引擎时为空串
-func (q *AIOpsQuery) IncidentSubjectName(ctx context.Context, incidentID string) string {
-	if q.aiopsEngine == nil || incidentID == "" {
-		return ""
-	}
-	if d := q.aiopsEngine.GetIncidentDetail(ctx, incidentID); d != nil {
-		return d.SubjectName
-	}
-	return ""
 }
 
 // auditIncidentKinds 审计里对象是事件编号的几类（处理人、复盘、执行 AI 分析）

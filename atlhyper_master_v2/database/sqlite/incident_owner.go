@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"database/sql"
 	"fmt"
 	"slices"
 	"strings"
@@ -15,13 +16,33 @@ func (d *incidentOwnerDialect) Select(id string) (string, []any) {
 	return `SELECT incident_id, user_id, name, claimed_at, awaiting FROM incident_owners WHERE incident_id = ?`, []any{id}
 }
 
-func (d *incidentOwnerDialect) SelectMany(ids []string) (string, []any) {
+// SelectOwnerships 以给的编号为主，左连版本与处理人两张表：没有版本行的（加版本之前认领的）、没人认领的也各有一行
+func (d *incidentOwnerDialect) SelectOwnerships(ids []string) (string, []any) {
 	args := make([]any, len(ids))
 	for i, id := range ids {
 		args[i] = id
 	}
-	return `SELECT incident_id, user_id, name, claimed_at, awaiting FROM incident_owners WHERE incident_id IN (` +
-		strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `)`, args
+	return `SELECT ids.column1, COALESCE(v.version, 0), o.user_id, o.name, o.claimed_at, o.awaiting
+		FROM (VALUES ` + strings.TrimSuffix(strings.Repeat("(?),", len(ids)), ",") + `) AS ids
+		LEFT JOIN incident_owner_versions v ON v.incident_id = ids.column1
+		LEFT JOIN incident_owners o ON o.incident_id = ids.column1`, args
+}
+
+func (d *incidentOwnerDialect) ScanOwnership(row interface{ Scan(...any) error }) (string, database.IncidentOwnership, error) {
+	var id string
+	var out database.IncidentOwnership
+	var userID sql.NullInt64
+	var name, claimedAt sql.NullString
+	var awaiting sql.NullBool
+	if err := row.Scan(&id, &out.Version, &userID, &name, &claimedAt, &awaiting); err != nil || !userID.Valid {
+		return id, out, err
+	}
+	at, err := ownerClaimedAt(id, claimedAt.String)
+	if err != nil {
+		return id, out, err
+	}
+	out.Owner = &database.IncidentOwner{IncidentID: id, UserID: userID.Int64, Name: name.String, ClaimedAt: at, Awaiting: awaiting.Bool}
+	return id, out, nil
 }
 
 func (d *incidentOwnerDialect) Upsert(o *database.IncidentOwner) (string, []any) {
@@ -40,25 +61,24 @@ func (d *incidentOwnerDialect) ScanRow(row interface{ Scan(...any) error }) (*da
 	if err := row.Scan(&o.IncidentID, &o.UserID, &o.Name, &at, &o.Awaiting); err != nil {
 		return nil, err
 	}
-	t, err := time.Parse(time.RFC3339, at)
+	t, err := ownerClaimedAt(o.IncidentID, at)
 	if err != nil {
-		return nil, fmt.Errorf("事件 %s 处理人的认领时间 %q: %w", o.IncidentID, at, err)
+		return nil, err
 	}
 	o.ClaimedAt = t
 	return o, nil
 }
 
+func ownerClaimedAt(incidentID, at string) (time.Time, error) {
+	t, err := time.Parse(time.RFC3339, at)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("事件 %s 处理人的认领时间 %q: %w", incidentID, at, err)
+	}
+	return t, nil
+}
+
 // ownerActiveStates 能改处理人的事件状态（进行中）：与 aiops.StateWarning / StateIncident 同一个口径
 var ownerActiveStates = []string{"warning", "incident"}
-
-func (d *incidentOwnerDialect) SelectVersions(ids []string) (string, []any) {
-	args := make([]any, len(ids))
-	for i, id := range ids {
-		args[i] = id
-	}
-	return `SELECT incident_id, version FROM incident_owner_versions WHERE incident_id IN (` +
-		strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `)`, args
-}
 
 // AdvanceVersion 一条语句里核对事件仍在进行、版本仍是 expected（没有那一行按 0），成立才写入 expected + 1：
 // 是写语句，作为事务的第一条先拿到写锁，之后的核对与写入不会被别的连接插进来

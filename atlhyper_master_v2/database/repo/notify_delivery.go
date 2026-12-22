@@ -34,8 +34,8 @@ func (r *notifyDeliveryRepo) Create(ctx context.Context, delivery *database.Noti
 	return nil
 }
 
-func (r *notifyDeliveryRepo) UpdateBatch(ctx context.Context, batchID string, result database.NotifyDeliveryResult) error {
-	query, args := r.dialect.UpdateBatch(batchID, result)
+func (r *notifyDeliveryRepo) UpdateBatch(ctx context.Context, batchID string, fingerprints []string, result database.NotifyDeliveryResult) error {
+	query, args := r.dialect.UpdateBatch(batchID, fingerprints, result)
 	_, err := r.db.ExecContext(ctx, query, args...)
 	return err
 }

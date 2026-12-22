@@ -10,11 +10,7 @@
 //   - slo/      — SLO
 package model_v3
 
-import (
-	"strconv"
-	"strings"
-	"time"
-)
+import "time"
 
 // ============================================================
 // 公共元数据（K8s 资源通用）
@@ -117,54 +113,6 @@ type PageResponse struct {
 	Total  int64 `json:"total"`
 	Limit  int   `json:"limit"`
 	Offset int   `json:"offset"`
-}
-
-// ============================================================
-// 资源解析函数
-// ============================================================
-
-// ParseCPU 解析 CPU 字符串为毫核数
-func ParseCPU(s string) int64 {
-	if s == "" {
-		return 0
-	}
-	s = strings.TrimSpace(s)
-	if strings.HasSuffix(s, "n") {
-		val, _ := strconv.ParseInt(strings.TrimSuffix(s, "n"), 10, 64)
-		return val / 1000000
-	}
-	if strings.HasSuffix(s, "m") {
-		val, _ := strconv.ParseInt(strings.TrimSuffix(s, "m"), 10, 64)
-		return val
-	}
-	val, _ := strconv.ParseFloat(s, 64)
-	return int64(val * 1000)
-}
-
-// ParseMemory 解析 Memory 字符串为字节数
-func ParseMemory(s string) int64 {
-	if s == "" {
-		return 0
-	}
-	s = strings.TrimSpace(s)
-	units := map[string]int64{
-		"Ti": 1024 * 1024 * 1024 * 1024,
-		"Gi": 1024 * 1024 * 1024,
-		"Mi": 1024 * 1024,
-		"Ki": 1024,
-		"T":  1000 * 1000 * 1000 * 1000,
-		"G":  1000 * 1000 * 1000,
-		"M":  1000 * 1000,
-		"K":  1000,
-	}
-	for suffix, multiplier := range units {
-		if strings.HasSuffix(s, suffix) {
-			val, _ := strconv.ParseFloat(strings.TrimSuffix(s, suffix), 64)
-			return int64(val * float64(multiplier))
-		}
-	}
-	val, _ := strconv.ParseInt(s, 10, 64)
-	return val
 }
 
 // IsSidecarContainer 判断是否为服务网格 sidecar 容器

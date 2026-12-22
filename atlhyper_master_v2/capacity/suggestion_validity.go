@@ -56,7 +56,7 @@ func checkAgainstSnapshot(snap *cluster.ClusterSnapshot, it model.RightsizingIte
 		if sg.Code == model.SuggestRaiseLimit {
 			values = c.Limits
 		}
-		if !sameQuantity(quantity(values, sg.Resource), sg.From) {
+		if now, known := quantity(values, sg.Resource); !known || !sameQuantity(now, sg.From) {
 			return model.ErrCapacityStale
 		}
 		if sg.Code == model.SuggestLowerRequest && spec.pods != it.Pods {

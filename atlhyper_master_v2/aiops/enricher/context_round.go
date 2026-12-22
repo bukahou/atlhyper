@@ -41,6 +41,10 @@ func describeStart(inc *database.AIOpsIncident, timeline []*database.AIOpsIncide
 	}
 	b.WriteString("  各段:")
 	for i, seg := range segments {
+		if i == last && lostWhileOngoing(inc, seg) {
+			fmt.Fprintf(&b, "\n    第 %d 段: %s → 不知道何时结束（%s 因失联关闭）", i+1, clock(seg.StartedAt), clock(*seg.EndedAt))
+			continue
+		}
 		if seg.EndedAt == nil {
 			ending := "没记下恢复"
 			if i == last {
@@ -79,6 +83,11 @@ func describeRecurredDurations(inc *database.AIOpsIncident, timeline []*database
 		fmt.Fprintf(&b, "\n  当前: 恢复观察期（距开始 %s；%s 内无复发才关闭）", formatDuration(inc.DurationS), observationPeriodText(inc))
 	}
 	return b.String()
+}
+
+// lostWhileOngoing 因失联关闭时这一段还没记下回落：段的结束填的是关闭时刻，不是恢复时刻
+func lostWhileOngoing(inc *database.AIOpsIncident, seg incident.Segment) bool {
+	return aiops.ClosedLost(inc.CloseReason) && inc.ResolvedAt != nil && seg.EndedAt != nil && seg.EndedAt.Equal(*inc.ResolvedAt)
 }
 
 // spanEndText 跨度的终点怎么写：最后一段回落的时刻，还在异常中为「现在」

@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -171,13 +172,13 @@ func assertTimeAndLimit(t *testing.T, name, q string) {
 // 服务清单一行的读取：环境、K8s 命名空间、工作负载（种类与名字）、Pod；旧数据（没报环境、只标 Deployment）读出来与现在一样
 func TestListServices_ReadsEnvAndK8sPlacement(t *testing.T) {
 	db := sqliteDB(t)
-	mustExec(t, db, `CREATE TABLE svc(name TEXT, ns TEXT, env TEXT, workload TEXT, k8sNs TEXT, ref TEXT, pod TEXT, spans INTEGER, errs INTEGER, sr REAL, avgMs REAL, p50 REAL, p95 REAL, p99 REAL, rps REAL, latest DATETIME)`)
+	mustExec(t, db, `CREATE TABLE svc(name TEXT, ns TEXT, env TEXT, workload TEXT, k8sNs TEXT, ref TEXT, pod TEXT, spans INTEGER, errs INTEGER, sr REAL, avgMs REAL, p50 REAL, p95 REAL, p99 REAL, rps REAL, latest DATETIME, slow DATETIME)`)
 	mustExec(t, db, `INSERT INTO svc VALUES
-		('checkout', 'shop', 'dev', 'checkout', 'shop-dev', 'Deployment/checkout', 'checkout-1', 10, 1, 0.9, 5, 1, 2, 3, 0.5, '2026-12-01 03:00:00'),
-		('checkout', 'shop', 'prod', '', 'shop-prod', 'StatefulSet/checkout', 'checkout-0', 20, 0, 1, 5, 1, 2, 3, 1, '2026-12-01 03:00:00'),
-		('gateway', 'shop-b', '', 'gateway', 'shop-b', 'Deployment/gateway', 'gateway-1', 5, 0, 1, 5, 1, 2, 3, 0.1, '2026-12-01 03:00:00')`)
+		('checkout', 'shop', 'dev', 'checkout', 'shop-dev', 'Deployment/checkout', 'checkout-1', 10, 1, 0.9, 5, 1, 2, 3, 0.5, '2026-12-01 03:00:00', '2026-12-01 02:59:00'),
+		('checkout', 'shop', 'prod', '', 'shop-prod', 'StatefulSet/checkout', 'checkout-0', 20, 0, 1, 5, 1, 2, 3, 1, '2026-12-01 03:00:00', '1970-01-01 00:00:00'),
+		('gateway', 'shop-b', '', 'gateway', 'shop-b', 'Deployment/gateway', 'gateway-1', 5, 0, 1, 5, 1, 2, 3, 0.1, '2026-12-01 03:00:00', '1970-01-01 00:00:00')`)
 	q := listServicesQuery(traceTimeSec(apm.SnapshotWindow, "", ""), "SpanKind = "+apm.SQLSpanKindServer+" AND Timestamp >= now() - INTERVAL 900 SECOND")
-	client := &cannedClient{db: db, canned: map[string]string{q: `SELECT name, ns, env, workload, k8sNs, ref, pod, spans, errs, sr, avgMs, p50, p95, p99, rps, latest FROM svc`}}
+	client := &cannedClient{db: db, canned: map[string]string{q: `SELECT name, ns, env, workload, k8sNs, ref, pod, spans, errs, sr, avgMs, p50, p95, p99, rps, latest, slow FROM svc`}}
 	rows, err := (&traceRepository{client: client}).ListServices(context.Background(), apm.SnapshotWindow, "", "")
 	if err != nil {
 		t.Fatal(err)
@@ -197,6 +198,20 @@ func TestListServices_ReadsEnvAndK8sPlacement(t *testing.T) {
 	}
 	if old.Environment != "" || old.Workload != "gateway" || old.Namespace != "shop-b" {
 		t.Errorf("没报环境的服务：环境为空串，其余与现在一样：%+v", old)
+	}
+	if want := time.Date(2026, 12, 1, 2, 59, 0, 0, time.UTC).UnixNano(); dev.LatestSlowUnixNano != want || prod.LatestSlowUnixNano != 0 {
+		t.Errorf("最近一个慢请求的时间 %d（应为 %d），窗口里没有慢请求的 %d（应为 0）", dev.LatestSlowUnixNano, want, prod.LatestSlowUnixNano)
+	}
+}
+
+// 最近一个慢请求的时间：慢的界线取自主控判 P99 过线的那个常量，与其余几列在同一条汇总里
+func TestListServices_SlowLineIsTheP99Line(t *testing.T) {
+	q := listServicesQuery(900, "SpanKind = 'x'")
+	if want := fmt.Sprintf("maxIf(Timestamp, Duration > %d) AS latestSlow", int64(apm.HighP99LatencyMs)*1_000_000); !strings.Contains(q, want) {
+		t.Errorf("没有 %q：\n%s", want, q)
+	}
+	if n := strings.Count(q, "SELECT"); n != 1 {
+		t.Errorf("一条汇总里有 %d 个 SELECT，应只扫一遍", n)
 	}
 }
 

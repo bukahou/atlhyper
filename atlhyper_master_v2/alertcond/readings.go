@@ -152,7 +152,7 @@ func recentEnvs(series []cluster.APMServiceTimeSeries, namespace, name string) [
 	return out
 }
 
-// podReadings 用量占上限的比例：每个容器都设了上限、且有用量时才算（缺一个上限，总上限就不是真的上限）
+// podReadings 用量占上限的比例：每个容器都设了上限、且有用量时才算（缺一个上限、或有一个认不出，总上限就不是真的上限）
 func podReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric string) []reading {
 	var subjects map[string]string
 	if t.Name != "" {
@@ -179,15 +179,15 @@ func podReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric 
 				continue
 			}
 		}
-		usage := usageOf(p)
-		if usage == "" || len(p.Containers) == 0 {
+		used, ok := parse(usageOf(p))
+		if !ok || usageOf(p) == "" || len(p.Containers) == 0 {
 			continue
 		}
 		var limit int64
 		complete := true
 		for _, c := range p.Containers {
-			l := parse(c.Limits[resource])
-			if l <= 0 {
+			l, ok := parse(c.Limits[resource])
+			if !ok || l <= 0 {
 				complete = false
 				break
 			}
@@ -197,7 +197,7 @@ func podReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric 
 			continue
 		}
 		out = append(out, reading{entityKey: key, kind: "pod", namespace: p.Summary.Namespace, name: p.Summary.Name,
-			value: float64(parse(usage)) / float64(limit) * 100})
+			value: float64(used) / float64(limit) * 100})
 	}
 	return out
 }

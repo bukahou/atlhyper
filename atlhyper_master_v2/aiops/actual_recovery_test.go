@@ -72,3 +72,27 @@ func TestActualRecoveryOf(t *testing.T) {
 		t.Errorf("已回落、确认中：%+v", got)
 	}
 }
+
+// 失联关闭的事件不知道什么时候恢复：对象现在就绪、就绪时刻落在关闭之前，或进入恢复观察时记下过时刻，都不给恢复时刻
+func TestActualRecoveryOf_LostClosed(t *testing.T) {
+	start := time.Date(2026, 1, 1, 11, 2, 0, 0, time.UTC)
+	ready, closed := start.Add(15*time.Minute), start.Add(35*time.Minute)
+	snap := &cluster.ClusterSnapshot{
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "web-7f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
+		Pods:        []cluster.Pod{readyPod("shop", "web-7f-a", "ReplicaSet", "web-7f", true, ready)},
+	}
+	d := &IncidentDetail{}
+	d.Subject, d.SubjectType, d.State, d.StartedAt, d.RoundStartedAt = "shop/deployment/web", "deployment", StateStable, start, start
+	d.DurationS, d.ResolvedAt = int64(closed.Sub(start)/time.Second), &closed
+
+	d.CloseReason = CloseReasonRecovered
+	if got := ActualRecoveryOf(d, snap, nil, closed); got == nil || got.At == nil {
+		t.Fatalf("对照：观察期满关闭的照常给：%+v", got)
+	}
+	d.CloseReason = CloseReasonStale
+	for name, recorded := range map[string]*RecordedRecovery{"按现在的快照": nil, "记下过": {At: ready, Basis: ActualRecoveryPodsReady}} {
+		if got := ActualRecoveryOf(d, snap, recorded, closed); got == nil || got.At != nil || got.Basis != "" {
+			t.Errorf("%s：应写未知，实际 %+v", name, got)
+		}
+	}
+}

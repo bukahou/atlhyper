@@ -48,18 +48,8 @@ func (r *nodeRepository) List(ctx context.Context, opts model.ListOptions) ([]cl
 		pressure := extractPressure(node.Conditions)
 		if metrics, ok := metricsMap[node.GetName()]; ok {
 			node.Metrics = &cluster.NodeResourceUsage{
-				CPU: cluster.NodeResourceMetric{
-					Usage:       metrics.CPU,
-					Allocatable: node.Allocatable.CPU,
-					Capacity:    node.Capacity.CPU,
-					UtilPct:     calcUtilPct(model_v3.ParseCPU(metrics.CPU), model_v3.ParseCPU(node.Allocatable.CPU)),
-				},
-				Memory: cluster.NodeResourceMetric{
-					Usage:       metrics.Memory,
-					Allocatable: node.Allocatable.Memory,
-					Capacity:    node.Capacity.Memory,
-					UtilPct:     calcUtilPct(model_v3.ParseMemory(metrics.Memory), model_v3.ParseMemory(node.Allocatable.Memory)),
-				},
+				CPU:      nodeResourceMetric(metrics.CPU, node.Allocatable.CPU, node.Capacity.CPU, model_v3.ParseCPU),
+				Memory:   nodeResourceMetric(metrics.Memory, node.Allocatable.Memory, node.Capacity.Memory, model_v3.ParseMemory),
 				Pressure: pressure,
 			}
 		} else {
@@ -82,6 +72,17 @@ func (r *nodeRepository) Get(ctx context.Context, name string) (*cluster.Node, e
 	}
 	node := ConvertNode(k8sNode)
 	return &node, nil
+}
+
+// nodeResourceMetric 节点一项资源的用量与占可分配的百分比；用量或可分配量的写法认不出时不带用量（与没有 metrics 一样），不报 0%
+func nodeResourceMetric(usage, allocatable, capacity string, parse func(string) (int64, bool)) cluster.NodeResourceMetric {
+	m := cluster.NodeResourceMetric{Allocatable: allocatable, Capacity: capacity}
+	used, okUsed := parse(usage)
+	total, okTotal := parse(allocatable)
+	if okUsed && okTotal {
+		m.Usage, m.UtilPct = usage, calcUtilPct(used, total)
+	}
+	return m
 }
 
 // calcUtilPct 计算使用率百分比（保留 2 位小数）

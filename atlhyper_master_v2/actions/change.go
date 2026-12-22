@@ -123,26 +123,11 @@ func currentMatches(snap *cluster.ClusterSnapshot, c model.PlanChange) (match, k
 	return false, false
 }
 
-// sameQuantities want 里每一项在 current 里都有、且数量相等（1Gi 与 1024Mi 算相等：K8s 会改写成规范写法）
+// sameQuantities want 里每一项在 current 里都有、且数量相等（按值比，见 modelv3.SameQuantity：1Gi 与 1024Mi 算相等）
 func sameQuantities(current, want map[string]string) bool {
 	for k, w := range want {
-		v, ok := current[k]
-		if !ok {
+		if v, ok := current[k]; !ok || !modelv3.SameQuantity(v, w) {
 			return false
-		}
-		switch k {
-		case "cpu":
-			if modelv3.ParseCPU(v) != modelv3.ParseCPU(w) {
-				return false
-			}
-		case "memory":
-			if modelv3.ParseMemory(v) != modelv3.ParseMemory(w) {
-				return false
-			}
-		default:
-			if v != w {
-				return false
-			}
 		}
 	}
 	return true

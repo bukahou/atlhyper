@@ -30,15 +30,19 @@ func (d *notifyDeliveryDialect) Insert(delivery *database.NotifyDelivery) (strin
 	}
 }
 
-func (d *notifyDeliveryDialect) UpdateBatch(batchID string, result database.NotifyDeliveryResult) (string, []any) {
+func (d *notifyDeliveryDialect) UpdateBatch(batchID string, fingerprints []string, result database.NotifyDeliveryResult) (string, []any) {
 	args := []any{result.Status, result.Attempts, result.LastError, result.ErrorKind, nullableStamp(result.NextAttemptAt), utcStamp(result.UpdatedAt)}
 	message := ""
 	if m := result.Message; m != nil {
 		message = ", message_subject = ?, message_body = ?, message_format = ?"
 		args = append(args, m.Subject, m.Body, m.Format)
 	}
+	args = append(args, batchID)
+	for _, f := range fingerprints {
+		args = append(args, f)
+	}
 	return `UPDATE notify_deliveries SET status = ?, attempts = ?, last_error = ?, error_kind = ?, next_attempt_at = ?, updated_at = ?` + message +
-		` WHERE batch_id = ?`, append(args, batchID)
+		` WHERE batch_id = ? AND fingerprint IN (` + strings.TrimSuffix(strings.Repeat("?,", len(fingerprints)), ",") + `)`, args
 }
 
 func (d *notifyDeliveryDialect) SelectMessage(id int64) (string, []any) {

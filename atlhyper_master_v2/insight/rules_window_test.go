@@ -101,17 +101,11 @@ func TestInsight_SpanFollowsWindow(t *testing.T) {
 		t.Errorf("服务列表用快照时 span = %v", got)
 	}
 
-	// 错误两页：与页面同一个对齐后的时间窗
-	f := &fakeErrors{list: &model.ErrorGroupList{}, detail: &model.ErrorGroupDetail{}}
+	// 错误页：与页面同一个对齐后的时间窗
+	f := &fakeErrors{list: &model.ErrorGroupList{}}
 	x, err = buildErrors(ctx, f, week)
 	if got := spanOf(t, "错误列表", x, err); got != weekSec {
 		t.Errorf("错误列表 7 天 span = %v", got)
-	}
-	r = week
-	r.Key = "0123456789abcdef"
-	x, err = buildError(ctx, f, nil, r)
-	if got := spanOf(t, "错误详情", x, err); got != weekSec {
-		t.Errorf("错误详情 7 天 span = %v", got)
 	}
 }
 

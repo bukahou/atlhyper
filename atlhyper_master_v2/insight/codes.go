@@ -25,7 +25,6 @@ const (
 
 	ScopeCapacity = "capacity"
 	ScopeErrors   = "errors" // 错误页
-	ScopeError    = "error"  // 错误详情：key = 指纹
 )
 
 // InsightCode 句子的代码（与规格里的 InsightCode 枚举一致，测试核对）
@@ -378,7 +377,7 @@ const (
 	CodeCapacityUnderRequested = "capacity.under_requested" // {count}：几个工作负载申请不够或顶着上限
 )
 
-// 错误页与错误详情（S4）
+// 错误页（S4）
 const (
 	CodeErrorsNone   = "errors.none"   // {}：这段时间没有出错
 	CodeErrorsSome   = "errors.some"   // {kinds, occurrences}：几种、共几次
@@ -388,15 +387,6 @@ const (
 	CodeErrorsCalm   = "errors.calm"   // {}：都是老问题，次数和平时差不多
 	CodeErrorsTop    = "errors.top"    // {service, pct}：出现最多的服务占多少
 	CodeErrorsClient = "errors.client" // {kinds, occurrences}：其中几种是调用方的问题（4xx、被退回），不算服务出错
-
-	CodeErrorActive       = "error.active"        // {startedAt, count}：这一回从什么时候开始、这段时间几次
-	CodeErrorQuiet        = "error.quiet"         // {lastAt}：这段时间没有出现，最近一次是什么时候
-	CodeErrorWithIncident = "error.with_incident" // {subject}：和这起事件同时（写事件的主体）
-	// CodeErrorWithIncidentUnnamed {}：和一起事件同时（事件的主体查不到时）
-	CodeErrorWithIncidentUnnamed = "error.with_incident_unnamed"
-	CodeErrorKills               = "error.kills"    // {n, firstAt}：同一段时间这个服务有几个容器被终止
-	CodeErrorEpisodes            = "error.episodes" // {n}：以前一共出现过几回（含这一回）
-	CodeErrorKnown               = "error.known"    // {}：有人标了已知
 )
 
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
@@ -505,7 +495,6 @@ func AllCodes() []string {
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
 		CodeCapacityFirstDisk, CodeCapacityFullDisk,
 		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsTop, CodeErrorsClient,
-		CodeErrorActive, CodeErrorQuiet, CodeErrorWithIncident, CodeErrorWithIncidentUnnamed, CodeErrorKills, CodeErrorEpisodes, CodeErrorKnown,
 		CodeRuntimePoolSaturated, CodeRuntimeSaturatedSince, CodeRuntimePoolBusy, CodeRuntimeOK, CodeRuntimeGoroutines,
 		CodeRuntimePoolsOK, CodeRuntimePoolsNone,
 		CodeAIAppsNone, CodeAIAppsNotInstrumented, CodeAIAppsTotal, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,

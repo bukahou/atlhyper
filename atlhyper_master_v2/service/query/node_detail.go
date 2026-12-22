@@ -72,8 +72,9 @@ func nodeSystem(snap *cluster.ClusterSnapshot, name string, uptime int64) model.
 		if n.Summary.Name != name {
 			continue
 		}
-		sys.CPUCores = round1(float64(model_v3.ParseCPU(n.Capacity.CPU)) / 1000)
-		sys.MemoryBytes = model_v3.ParseMemory(n.Capacity.Memory)
+		milli, _ := model_v3.ParseCPU(n.Capacity.CPU) // 认不出时 0：这两项没有「不知道」的写法
+		sys.CPUCores = round1(float64(milli) / 1000)
+		sys.MemoryBytes, _ = model_v3.ParseMemory(n.Capacity.Memory)
 		sys.Arch = n.Info.Architecture
 		sys.OS = n.Info.OSImage
 		sys.Kernel = n.Info.KernelVersion
