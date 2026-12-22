@@ -44,7 +44,7 @@ func apiError(err error) error {
 }
 
 // pumpStream 读完整个流：文字增量即时发出；流结束后发出工具调用，最后是带用量与整轮回答（ProviderTurn）的 Done。
-// 工具调用等完整回答拼好再发：输出到上限时参数可能不完整，不能执行。
+// 工具调用等完整回答拼好再发：被截断的那一轮参数可能不完整，一个都不发。
 // 没收到 message_stop 就结束的流报未完成：SDK 读到响应体结束就停，不管有没有收尾事件。
 func pumpStream(ctx context.Context, stream messageEventStream, ch chan<- *llm.Chunk) {
 	var message anthropicsdk.Message
@@ -80,20 +80,19 @@ func pumpStream(ctx context.Context, stream messageEventStream, ch chan<- *llm.C
 		llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usage, Error: llm.ErrStreamIncomplete})
 		return
 	}
-	switch message.StopReason {
-	case anthropicsdk.StopReasonRefusal:
+	if message.StopReason == anthropicsdk.StopReasonRefusal {
 		log.Warn("Claude 拒绝回答", "category", message.StopDetails.Category, "inputTokens", usage.InputTokens)
 		llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usage, Error: &RefusalError{
 			Category:    string(message.StopDetails.Category),
 			Explanation: message.StopDetails.Explanation,
 		}})
 		return
-	case anthropicsdk.StopReasonMaxTokens:
-		if hasToolUse(message.Content) {
-			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usage,
-				Error: fmt.Errorf("Claude 的回答达到输出上限（%d token），工具调用参数不完整", maxOutputTokens)})
-			return
-		}
+	}
+	finish := finishReasonOf(message.StopReason)
+	if finish == llm.FinishLength {
+		// 写到一半被截断：工具调用的参数可能是半截的，不交出去；这一轮不会再带回给模型，整轮回答也不用给
+		llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: usage, FinishReason: finish})
+		return
 	}
 
 	calls, err := toolCallsOf(message.Content)
@@ -106,7 +105,7 @@ func pumpStream(ctx context.Context, stream messageEventStream, ch chan<- *llm.C
 			return
 		}
 	}
-	llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: usage, FinishReason: finishReasonOf(message.StopReason), ProviderTurn: message.ToParam()})
+	llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: usage, FinishReason: finish, ProviderTurn: message.ToParam()})
 }
 
 // finishReasonOf Claude 的 stop_reason → 通用的停止原因；没见过的值为空（不猜）
@@ -142,15 +141,6 @@ func toolCallsOf(content []anthropicsdk.ContentBlockUnion) ([]*llm.ToolCall, err
 		calls = append(calls, &llm.ToolCall{ID: use.ID, Name: use.Name, Params: params})
 	}
 	return calls, nil
-}
-
-func hasToolUse(content []anthropicsdk.ContentBlockUnion) bool {
-	for _, block := range content {
-		if _, ok := block.AsAny().(anthropicsdk.ToolUseBlock); ok {
-			return true
-		}
-	}
-	return false
 }
 
 // usageOf 输入 = 未命中缓存 + 缓存读 + 缓存写（三者单价不同，这里合计；记多不记少）。
