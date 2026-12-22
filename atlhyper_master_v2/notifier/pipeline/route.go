@@ -73,6 +73,8 @@ func (p *AlertPipeline) updateHold(state *alertState, current *settings, now tim
 	switch {
 	case state.alert.Source != alert.SourceHeartbeat && p.clusterOffline(state.alert.ClusterID):
 		suppressedBy = SuppressedByClusterOffline
+	case p.inMaintenance(&state.alert, current, now):
+		suppressedBy = SuppressedByMaintenanceWindow
 	case p.heldByRoot(state):
 		suppressedBy = SuppressedByRootIncident
 	case p.coGroupOf(state) != "":
@@ -87,10 +89,11 @@ func (p *AlertPipeline) updateHold(state *alertState, current *settings, now tim
 	return state.held()
 }
 
-// clusterOffline 该集群的 Agent 离线告警是否正在持续
+// clusterOffline 该集群的 Agent 离线告警是否正在持续。它自己被维护时段压着时不算：没有人收到「集群失联」，
+// 再把别的告警压掉，时段前就有的故障也没人通知了
 func (p *AlertPipeline) clusterOffline(clusterID string) bool {
 	heartbeat := p.alerts[alert.HeartbeatFingerprint(clusterID)]
-	return heartbeat != nil && heartbeat.alert.Status == alert.StatusFiring
+	return heartbeat != nil && heartbeat.alert.Status == alert.StatusFiring && heartbeat.suppressedBy != SuppressedByMaintenanceWindow
 }
 
 // refreshHolds 每一轮重新判断全部告警的静默与抑制。
