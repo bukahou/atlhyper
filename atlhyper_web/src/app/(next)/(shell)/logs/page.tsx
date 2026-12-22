@@ -48,7 +48,7 @@ export default function LogsPage() {
   const { clusterId } = useCurrentCluster();
   const can = useCan();
   const ready = useSessionReady();
-  const { range, fixed: pageRange } = usePageRange(t.ui.time.fixedRangeLock);
+  const { range, fixed: pageRange } = usePageRange();
   const nowMs = useNow(60_000).getTime();
   const withDate = crossesDays(...uiRangeWindow(range, nowMs));
   const [draft, setDraft] = useState("");

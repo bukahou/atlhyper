@@ -146,6 +146,7 @@ export const servicesJa: typeof servicesZh = {
     operations: { title: "エンドポイント", count: "{count} 個 · P95 の遅い順", top: "遅い上位 {count} 個", all: "すべてのエンドポイント", empty: "この期間にエンドポイントのデータはありません。" },
     events: { title: "K8s イベント", all: "すべての K8s イベント", empty: "このサービスのイベントは今はありません。", noWorkload: "このサービスのワークロードを特定できないため、イベントを取得できません。" },
     changes: "最近の変更",
+    changesWindow: "直近 30 日",
     noTraces: "このサービスにはトレースデータがないため、リクエスト数・エラー率・レイテンシの 3 つのグラフは空です。OpenTelemetry を接続すると表示されます。",
     noRequests: "この期間はこのサービスにリクエストがないため、リクエスト数・エラー率・レイテンシの 3 つのグラフは空です。別の期間を選んでください。",
     noTracesPodsOk: "下の Pod リソースは kubelet の統計から取得するので、影響を受けません。",

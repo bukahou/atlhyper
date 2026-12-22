@@ -33,10 +33,10 @@ export default function ChangesPage() {
   const s = t.ui.resources.changesPage;
   useCrumbs([{ label: s.crumb }]);
   const sp = useSearchParams();
-  const [range] = useUiRange();
   const entity = sp.get("entity") ?? "";
   const from = sp.get("from") ?? "";
   const to = sp.get("to") ?? "";
+  const [range] = useUiRange(!entity && !(from && to));
   // 时间窗的来源变了（顶栏改了时间、换了对象）就重新定「现在」：换 key 让下面重新挂载
   const windowKey = `${JSON.stringify(range)}|${entity}|${from}|${to}`;
   return <ChangesBody key={windowKey} entity={entity} fixedFrom={from} fixedTo={to} namespaceParam={sp.get("namespace") ?? ""} rangeWindow={(now) => uiRangeWindow(range, now)} />;

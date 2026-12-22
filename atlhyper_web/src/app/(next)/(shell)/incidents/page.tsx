@@ -22,7 +22,6 @@ import { Chip, Dot } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { useRangeLock } from "@/ui/shell/range-lock";
 import { paths } from "@/ui/paths";
 import { IncidentListFooter } from "./_parts/IncidentListFooter";
 import { IncidentStats } from "./_parts/IncidentStats";
@@ -36,8 +35,6 @@ export default function IncidentsPage() {
   const { t } = useI18n();
   const s = t.ui.incidents;
   useCrumbs([{ label: s.crumb }]);
-  // 统计是最近 7 天、列表是全部留存的事件：顶栏的时间范围在这里不起作用，禁用并写明
-  useRangeLock(t.ui.shell.rangeLockedIncidents);
   const { clusterId } = useCurrentCluster();
   const [tz] = useState(deviceTimeZone);
   const overview = useQuery(incidentsOverviewQuery(clusterId, tz));

@@ -82,7 +82,6 @@ export const uiZh = {
     /** 从别的页带着一段时间跳过来：这一页按它显示、不跟顶栏 */
     fixedRange: "这一页看的是 {range}（跳过来时带的时间段，不跟顶栏）",
     fixedRangeBack: "回到顶栏的时间范围",
-    fixedRangeLock: "这一页按跳过来时带的时间段显示；点「回到顶栏的时间范围」后顶栏才起作用",
   },
   levels: {
     guest: "访客",
@@ -206,8 +205,6 @@ export const uiZh = {
     range: "时间范围",
     ranges: { "15m": "15 分钟", "1h": "1 小时", "24h": "24 小时", "7d": "7 天" },
     rangeCustom: "自定义",
-    rangeLockedHome: "总览的各块用自己的时间窗（每块标题旁写着），不跟顶栏走；到别的页仍按这里选的范围。",
-    rangeLockedIncidents: "事件页的统计是最近 7 天、列表是全部留存的事件，都不跟顶栏走；到别的页仍按这里选的范围。",
     rangeCustomValue: "{from} – {to}",
     searchOrAsk: "搜索或提问",
     notifications: "通知",
@@ -238,7 +235,6 @@ export const uiZh = {
     rangeTitle: "自定义时间",
     rangeFrom: "从",
     rangeTo: "到",
-    rangeAroundIncident: "事发前后 30 分钟",
     rangeYesterday: "昨天同一时段",
     rangeLastWeek: "上周同一时段",
     rangeBeforeRetention: "数据最早只留到 {time}，再往前的已过保留期：这段时间前面一截会是空的。",

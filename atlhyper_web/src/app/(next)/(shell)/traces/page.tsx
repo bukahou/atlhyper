@@ -45,7 +45,7 @@ export default function TracesPage() {
   const { clusterId } = useCurrentCluster();
   const can = useCan();
   const ready = useSessionReady();
-  const { range, fixed } = usePageRange(t.ui.time.fixedRangeLock);
+  const { range, fixed } = usePageRange();
   const params = uiRangeParams(range);
   const nowMs = useNow(60_000).getTime();
   const withDate = crossesDays(...uiRangeWindow(range, nowMs));

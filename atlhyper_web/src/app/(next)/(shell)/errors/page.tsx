@@ -35,7 +35,7 @@ export default function ErrorsPage() {
   useCrumbs([{ label: s.crumb }]);
   const router = useRouter();
   const { clusterId } = useCurrentCluster();
-  const { range, fixed } = usePageRange(t.ui.time.fixedRangeLock);
+  const { range, fixed } = usePageRange();
   const sp = useSearchParams();
   const service = sp.get("service") ?? "";
   // 不带 = 不分命名空间（只带服务名的旧链接）

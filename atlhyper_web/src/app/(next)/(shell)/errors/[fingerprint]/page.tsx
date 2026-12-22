@@ -35,7 +35,7 @@ export default function ErrorDetailPage() {
   const s = t.ui.errors;
   const fingerprint = decodeURIComponent(useParams<{ fingerprint: string }>().fingerprint ?? "");
   const { clusterId } = useCurrentCluster();
-  const { range, fixed } = usePageRange(t.ui.time.fixedRangeLock);
+  const { range, fixed } = usePageRange();
   // 地址里带了一段时间时，这一页跳到别的错误、错误列表、链路、日志都带着它
   const keepRange: PathRange = fixed ? { from: fixed.from, to: fixed.to } : {};
   const query = useQuery(errorDetailQuery(clusterId, fingerprint, uiRangeParams(range)));

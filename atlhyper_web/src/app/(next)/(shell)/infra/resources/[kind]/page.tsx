@@ -22,6 +22,7 @@ import { PodList, ServiceList } from "@/ui/resources/lists/pods-services";
 import { IngressList, NamespaceList, NetworkPolicyList, PVCList, PVList, ServiceAccountList } from "@/ui/resources/lists/network-storage";
 import { ConfigMapList, EventList, LimitRangeList, ResourceQuotaList, SecretList } from "@/ui/resources/lists/config-policy";
 import { GatewayList, HPAList, HTTPRouteList } from "@/ui/resources/lists/scaling-routing";
+import { useRangeInUse } from "@/ui/shell/range-use";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import type { ListCollection } from "@/api/list-collection";
@@ -60,6 +61,8 @@ export default function ResourcesPage() {
   const kind = decodeURIComponent(useParams<{ kind: string }>().kind ?? "");
   const name = s.kinds[kind] ?? kind;
   useCrumbs([{ label: t.ui.infra.crumb, href: paths.infra() }, { label: name }]);
+  // Pod 的抽屉里有跟着顶栏时间走的曲线
+  useRangeInUse(kind === "pod");
   const { clusterId } = useCurrentCluster();
   const counts = useQuery(resourceCountsQuery(clusterId));
   const [text, setText] = useState("");
