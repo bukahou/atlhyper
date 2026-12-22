@@ -221,11 +221,7 @@ func (s *Server) persistResult(ctx context.Context, reporter, cmdID string, resu
 	// 更新结果
 	now := time.Now()
 	history.FinishedAt = &now
-	if result.Success {
-		history.Status = command.StatusSuccess
-	} else {
-		history.Status = command.StatusFailed
-	}
+	history.Status = result.FinalStatus()
 	history.ErrorMessage = result.Error
 
 	// 只存执行结论：Output 只交给同步等待方，不进入持久化

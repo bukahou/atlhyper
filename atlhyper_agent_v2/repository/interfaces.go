@@ -8,6 +8,7 @@
 package repository
 
 import (
+	"AtlHyper/model_v3/command"
 	"context"
 	"time"
 
@@ -139,16 +140,16 @@ type ServiceAccountRepository interface {
 
 // GenericRepository 通用操作接口 (写操作 + 动态查询)
 type GenericRepository interface {
-	DeletePod(ctx context.Context, namespace, name string, opts model.DeleteOptions) error
+	DeletePod(ctx context.Context, namespace, name string, opts model.DeleteOptions, guard command.WriteGuard) error
 	// 以下四项对三种工作负载（kind 为 Deployment / StatefulSet / DaemonSet）
-	ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32) error
-	RestartWorkload(ctx context.Context, kind, namespace, name string) error
-	UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string) error
-	SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error
+	ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32, guard command.WriteGuard) error
+	RestartWorkload(ctx context.Context, kind, namespace, name string, guard command.WriteGuard) error
+	UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string, guard command.WriteGuard) error
+	SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string, guard command.WriteGuard) error
 	// WorkloadIdentity 工作负载现在的 UID 与 generation（写之前核对指令期望的对象）；不在时返回 K8s 的 NotFound
 	WorkloadIdentity(ctx context.Context, kind, namespace, name string) (uid string, generation int64, err error)
-	CordonNode(ctx context.Context, name string) error
-	UncordonNode(ctx context.Context, name string) error
+	CordonNode(ctx context.Context, name string, guard command.WriteGuard) error
+	UncordonNode(ctx context.Context, name string, guard command.WriteGuard) error
 	GetConfigMapData(ctx context.Context, namespace, name string) (map[string]string, error)
 	GetSecretData(ctx context.Context, namespace, name string) (map[string]string, error)
 	Execute(ctx context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error)

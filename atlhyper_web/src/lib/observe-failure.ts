@@ -15,6 +15,7 @@ const OBSERVE_FAILURE_CODES = [
   "not_found",
   "target_replaced",
   "target_changed",
+  "write_unverified",
   "failed",
 ] as const satisfies readonly ObserveFailureCode[];
 
@@ -49,6 +50,8 @@ export function observeFailureReason(error: unknown, texts: ObserveFailureTransl
       return texts.targetReplaced;
     case "target_changed":
       return texts.targetChanged;
+    case "write_unverified":
+      return texts.writeUnverified;
     case "failed":
       return texts.failed;
     default: {

@@ -299,11 +299,7 @@ func (b *MemoryBus) AckCommand(clusterID, cmdID string, result *command.Result) 
 	cs.FinishedAt = &now
 	cs.Result = result
 
-	if result.Success {
-		cs.Status = command.StatusSuccess
-	} else {
-		cs.Status = command.StatusFailed
-	}
+	cs.Status = result.FinalStatus()
 	finalStatus := cs.Status
 
 	b.commandsMu.Unlock()

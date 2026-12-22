@@ -37,6 +37,17 @@ type Result struct {
 	ExecutedAt time.Time     `json:"executedAt"`
 }
 
+// FinalStatus 这份结果落成哪种指令状态：写没写上分不清的是结果未知（可能已经执行），⛔ 不算失败
+func (r *Result) FinalStatus() string {
+	switch {
+	case r.Success:
+		return StatusSuccess
+	case r.Code == CodeWriteUnverified:
+		return StatusUnknown
+	}
+	return StatusFailed
+}
+
 // Status 指令状态查询
 type Status struct {
 	CommandID string  `json:"commandId"`

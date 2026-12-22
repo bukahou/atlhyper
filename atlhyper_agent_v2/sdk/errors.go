@@ -1,0 +1,10 @@
+package sdk
+
+import "errors"
+
+var (
+	// ErrWriteUnverified 写没写上分不清（请求没等到答复、回读确认不了，或对象上记着更晚的指令）：没有再写，要人去看
+	ErrWriteUnverified = errors.New("没法确认写没写上")
+	// ErrTargetReplaced 对象已被删掉、又建了同名的，不是指令要动的那一个：没有写
+	ErrTargetReplaced = errors.New("对象已被删掉重建")
+)

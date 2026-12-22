@@ -19,6 +19,7 @@ const CODES: Record<ObserveFailureCode, true> = {
   not_found: true,
   target_replaced: true,
   target_changed: true,
+  write_unverified: true,
   failed: true,
 };
 

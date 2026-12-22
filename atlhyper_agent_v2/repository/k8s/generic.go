@@ -1,6 +1,7 @@
 package k8s
 
 import (
+	"AtlHyper/model_v3/command"
 	"context"
 	"fmt"
 
@@ -26,11 +27,11 @@ func NewGenericRepository(client sdk.K8sClient) repository.GenericRepository {
 // =============================================================================
 
 // DeletePod 删除 Pod
-func (r *genericRepository) DeletePod(ctx context.Context, namespace, name string, opts model.DeleteOptions) error {
+func (r *genericRepository) DeletePod(ctx context.Context, namespace, name string, opts model.DeleteOptions, guard command.WriteGuard) error {
 	return r.client.DeletePod(ctx, namespace, name, sdk.DeleteOptions{
 		GracePeriodSeconds: opts.GracePeriodSeconds,
 		Force:              opts.Force,
-	})
+	}, guard)
 }
 
 // =============================================================================
@@ -38,23 +39,23 @@ func (r *genericRepository) DeletePod(ctx context.Context, namespace, name strin
 // =============================================================================
 
 // ScaleWorkload 改副本数（Deployment / StatefulSet）
-func (r *genericRepository) ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32) error {
-	return r.client.ScaleWorkload(ctx, kind, namespace, name, replicas)
+func (r *genericRepository) ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32, guard command.WriteGuard) error {
+	return r.client.ScaleWorkload(ctx, kind, namespace, name, replicas, guard)
 }
 
 // RestartWorkload 滚动重启
-func (r *genericRepository) RestartWorkload(ctx context.Context, kind, namespace, name string) error {
-	return r.client.RestartWorkload(ctx, kind, namespace, name)
+func (r *genericRepository) RestartWorkload(ctx context.Context, kind, namespace, name string, guard command.WriteGuard) error {
+	return r.client.RestartWorkload(ctx, kind, namespace, name, guard)
 }
 
 // UpdateWorkloadImage 更新容器镜像
-func (r *genericRepository) UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string) error {
-	return r.client.UpdateWorkloadImage(ctx, kind, namespace, name, container, image)
+func (r *genericRepository) UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string, guard command.WriteGuard) error {
+	return r.client.UpdateWorkloadImage(ctx, kind, namespace, name, container, image, guard)
 }
 
 // SetWorkloadResources 改容器的 requests / limits
-func (r *genericRepository) SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error {
-	return r.client.SetWorkloadResources(ctx, kind, namespace, name, container, requests, limits)
+func (r *genericRepository) SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string, guard command.WriteGuard) error {
+	return r.client.SetWorkloadResources(ctx, kind, namespace, name, container, requests, limits, guard)
 }
 
 // WorkloadIdentity 工作负载现在的 UID 与 generation：直接读 API Server（不读快照），写之前核对用
@@ -90,13 +91,13 @@ func (r *genericRepository) WorkloadIdentity(ctx context.Context, kind, namespac
 // =============================================================================
 
 // CordonNode 封锁节点
-func (r *genericRepository) CordonNode(ctx context.Context, name string) error {
-	return r.client.CordonNode(ctx, name)
+func (r *genericRepository) CordonNode(ctx context.Context, name string, guard command.WriteGuard) error {
+	return r.client.CordonNode(ctx, name, guard)
 }
 
 // UncordonNode 解封节点
-func (r *genericRepository) UncordonNode(ctx context.Context, name string) error {
-	return r.client.UncordonNode(ctx, name)
+func (r *genericRepository) UncordonNode(ctx context.Context, name string, guard command.WriteGuard) error {
+	return r.client.UncordonNode(ctx, name, guard)
 }
 
 // =============================================================================

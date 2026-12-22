@@ -14,6 +14,7 @@ export const ja: Translations = {
     notFound: "対象のオブジェクトが見つかりません（削除された可能性があります）",
     targetReplaced: "対象は削除され同じ名前で作り直されており、送信時の対象ではないため、Agent は実行していません",
     targetChanged: "送信後に対象の設定が変更されたため、Agent は実行していません",
+    writeUnverified: "書き込めたかどうか確認できません。再書き込みはしていません。クラスターで確認してください",
     failed: "Agent での照会に失敗しました。しばらくしてから再試行してください",
   },
   roles: {
@@ -258,6 +259,7 @@ export const ja: Translations = {
     },
     outcomeFailed: "コマンドの実行に失敗しました：{error}",
     outcomeStillRunning: "コマンドはまだ実行中です。しばらくしてから更新して結果を確認してください",
+    outcomeUnknown: "このコマンドが実行されたか確認できません。クラスターで確認してください",
   },
   aiSettingsPage: {
     saveFailed: "保存に失敗しました",

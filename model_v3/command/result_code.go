@@ -16,12 +16,15 @@ const (
 	CodeTargetReplaced = "target_replaced"
 	// CodeTargetChanged 写之前核对：对象的设定在下发之后被改过（generation 不是指令期望的），未执行
 	CodeTargetChanged = "target_changed"
-	CodeFailed        = "failed" // 其他失败
+	// CodeWriteUnverified 写没写上分不清（写请求没等到答复、回读确认不了，或对象上记着更晚的指令）：没有再写。
+	// ⛔ 不能当成「没执行」：主控按结果未知处理
+	CodeWriteUnverified = "write_unverified"
+	CodeFailed          = "failed" // 其他失败
 )
 
 // ResultCodes 全部失败类别（规格里的 ObserveFailureCode 枚举与它核对）
 var ResultCodes = []string{CodeNotConfigured, CodeInvalidParams, CodeTimeout, CodeUnavailable, CodeRejected, CodeForbidden, CodeNotFound,
-	CodeTargetReplaced, CodeTargetChanged, CodeFailed}
+	CodeTargetReplaced, CodeTargetChanged, CodeWriteUnverified, CodeFailed}
 
 // IsKnownResultCode 是否为已定义的失败类别。旧版 Agent 不带类别，不认识的类别都按 CodeFailed 处理
 func IsKnownResultCode(code string) bool {

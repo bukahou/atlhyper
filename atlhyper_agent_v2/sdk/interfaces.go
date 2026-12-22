@@ -21,6 +21,7 @@
 package sdk
 
 import (
+	"AtlHyper/model_v3/command"
 	"context"
 	"database/sql"
 
@@ -44,7 +45,7 @@ type K8sClient interface {
 
 	ListPods(ctx context.Context, namespace string, opts ListOptions) ([]corev1.Pod, error)
 	GetPod(ctx context.Context, namespace, name string) (*corev1.Pod, error)
-	DeletePod(ctx context.Context, namespace, name string, opts DeleteOptions) error
+	DeletePod(ctx context.Context, namespace, name string, opts DeleteOptions, guard command.WriteGuard) error
 	GetPodLogs(ctx context.Context, namespace, name string, opts LogOptions) (string, error)
 
 	// =========================================================================
@@ -55,8 +56,8 @@ type K8sClient interface {
 	GetNode(ctx context.Context, name string) (*corev1.Node, error)
 	ListNodeMetrics(ctx context.Context) (map[string]NodeMetrics, error)
 	ListPodMetrics(ctx context.Context) (map[string]PodMetrics, error)
-	CordonNode(ctx context.Context, name string) error
-	UncordonNode(ctx context.Context, name string) error
+	CordonNode(ctx context.Context, name string, guard command.WriteGuard) error
+	UncordonNode(ctx context.Context, name string, guard command.WriteGuard) error
 
 	// =========================================================================
 	// Deployment 操作
@@ -65,12 +66,13 @@ type K8sClient interface {
 	ListDeployments(ctx context.Context, namespace string, opts ListOptions) ([]appsv1.Deployment, error)
 	GetDeployment(ctx context.Context, namespace, name string) (*appsv1.Deployment, error)
 
+	// 写操作都带护栏（guard）：真正写的那一步自己核对，同一条指令不写第二次；写没写上分不清时返回 ErrWriteUnverified。
 	// 以下四项对三种工作负载（kind 为 Deployment / StatefulSet / DaemonSet）；DaemonSet 没有副本数，不能扩缩
-	ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32) error
-	RestartWorkload(ctx context.Context, kind, namespace, name string) error
-	UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string) error
+	ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32, guard command.WriteGuard) error
+	RestartWorkload(ctx context.Context, kind, namespace, name string, guard command.WriteGuard) error
+	UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string, guard command.WriteGuard) error
 	// SetWorkloadResources 改一个容器的 requests / limits（只改给出的项）
-	SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error
+	SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string, guard command.WriteGuard) error
 
 	// =========================================================================
 	// StatefulSet 操作

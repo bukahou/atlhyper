@@ -192,6 +192,10 @@ func (s *PlanService) rollback(plan *model.ActionPlan, intentCmd string) {
 			log.Info("停机打断了改回去，重启后接着处理", "plan", plan.ID)
 			return
 		}
+		if errors.Is(err, errWriteUnverified) {
+			log.Warn("Agent 没法确认改回去写没写上，留在改回去中，下一轮按现值与指令号核对", "plan", plan.ID, "err", err)
+			return
+		}
 		log.Warn("改回去失败", "plan", plan.ID, "err", err)
 		code, stepCmd := errPlanCode(err), cmdID
 		if errors.Is(err, errNotIssued) {

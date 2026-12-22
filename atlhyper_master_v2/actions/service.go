@@ -537,7 +537,7 @@ func (s *PlanService) isRunning(id string) bool {
 
 // settle 按下发结果迁状态：
 // 成功 → 观察；停机打断 → 不动（留在执行中，重启后由观察循环按现值接上）；被撤回 → 不动（撤回那一方已写好）；
-// 到时限没被取走（已撤回，什么都没改）→ 失败；取走了结果没回来 → 照常观察；其余 → 失败
+// 到时限没被取走（已撤回，什么都没改）→ 失败；取走了结果没回来、或 Agent 没法确认写没写上 → 照常观察；其余 → 失败
 func (s *PlanService) settle(id, cmdID string, err error) {
 	switch {
 	case err == nil:
@@ -550,8 +550,8 @@ func (s *PlanService) settle(id, cmdID string, err error) {
 	case errors.Is(err, mq.ErrNotDelivered):
 		log.Warn("方案的指令没被 Agent 取走，已撤回", "plan", id)
 		s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeNotDelivered)
-	case errors.Is(err, mq.ErrWaitTimeout):
-		log.Warn("方案的指令已被取走、结果没回来，照常观察", "plan", id)
+	case errors.Is(err, mq.ErrWaitTimeout), errors.Is(err, errWriteUnverified):
+		log.Warn("方案的指令已被取走，结果没回来或 Agent 没法确认写没写上，照常观察", "plan", id, "err", err)
 		s.settleStep(id, model.PlanExecuting, model.PlanWatching, cmdID, model.PlanCodeResultUnknown)
 		s.noteRecoveredAfterTaken(id)
 	default:
