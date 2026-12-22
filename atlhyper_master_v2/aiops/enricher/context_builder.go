@@ -11,7 +11,6 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 
-	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -24,22 +23,6 @@ const (
 	MaxHistoricalEntries = 10 // 历史事件最多 10 条
 	MaxEntityEntries     = 50 // 受影响实体最多 50 个
 )
-
-// BuildIncidentContext 从结构化数据构建 LLM 上下文
-func BuildIncidentContext(
-	incident *database.AIOpsIncident,
-	entities []*database.AIOpsIncidentEntity,
-	timeline []*database.AIOpsIncidentTimeline,
-	historical []*database.AIOpsIncident,
-) *prompts.IncidentPromptContext {
-	return &prompts.IncidentPromptContext{
-		IncidentSummary:   buildSummary(incident, timeline),
-		RootCauseEntity:   buildRootCause(entities),
-		AffectedEntities:  buildEntities(entities),
-		TimelineText:      buildTimeline(timeline),
-		HistoricalContext: buildHistorical(historical),
-	}
-}
 
 // buildSummary 构建事件概要
 // 异常时长与恢复观察期分开写：recovery 要观察 48h 才关闭，DurationS 一直累计到当前时刻，
@@ -132,13 +115,20 @@ func buildRootCause(entities []*database.AIOpsIncidentEntity) string {
 	return "根因实体: 未识别"
 }
 
-// buildEntities 构建受影响实体列表（上限 MaxEntityEntries）
-func buildEntities(entities []*database.AIOpsIncidentEntity) string {
-	if len(entities) == 0 {
+// omittedForLength 一节因材料太长一条都没列时的写法：写明共几条，不写成「无」
+func omittedForLength(what string, total int) string {
+	return fmt.Sprintf("%s: 共 %d 条，材料太长没有列出（不是没有）", what, total)
+}
+
+// buildEntities 构建受影响实体列表（上限 MaxEntityEntries）；total = 截断前的个数
+func buildEntities(entities []*database.AIOpsIncidentEntity, total int) string {
+	switch {
+	case total == 0:
 		return "受影响实体: 无"
+	case len(entities) == 0:
+		return omittedForLength("受影响实体", total)
 	}
 
-	total := len(entities)
 	truncated := entities
 	if len(truncated) > MaxEntityEntries {
 		truncated = truncated[:MaxEntityEntries]
@@ -150,29 +140,27 @@ func buildEntities(entities []*database.AIOpsIncidentEntity) string {
 		b.WriteString(fmt.Sprintf("  %d. %s · %s · 风险分 %s\n",
 			i+1, aiops.DescribeEntity(e.EntityKey), aiops.MemberRoleLabel(e.Role), riskScore(e.RFinal)))
 	}
-	if total > MaxEntityEntries {
-		b.WriteString(fmt.Sprintf("  ... 省略 %d 个实体\n", total-MaxEntityEntries))
+	if omitted := total - len(truncated); omitted > 0 {
+		b.WriteString(fmt.Sprintf("  ... 省略 %d 个实体\n", omitted))
 	}
 	return b.String()
 }
 
-// buildTimeline 构建时间线描述（上限 MaxTimelineEntries，保留最新的）
-func buildTimeline(timeline []*database.AIOpsIncidentTimeline) string {
-	if len(timeline) == 0 {
+// buildTimeline 构建时间线描述（上限 MaxTimelineEntries，保留最新的）；timeline 按时间从早到晚，total = 截断前的条数
+func buildTimeline(timeline []*database.AIOpsIncidentTimeline, total int) string {
+	switch {
+	case total == 0:
 		return "时间线: 无记录"
+	case len(timeline) == 0:
+		return omittedForLength("时间线", total)
 	}
 
-	total := len(timeline)
-	entries := timeline
-	if len(entries) > MaxTimelineEntries {
-		// 保留最新的条目（时间线按时间排序，尾部更新）
-		entries = entries[total-MaxTimelineEntries:]
-	}
+	entries := timeline[max(0, len(timeline)-MaxTimelineEntries):] // 尾部更新
 
 	var b strings.Builder
 	b.WriteString("时间线:\n")
-	if total > MaxTimelineEntries {
-		b.WriteString(fmt.Sprintf("  ... 省略前 %d 条记录\n", total-MaxTimelineEntries))
+	if omitted := total - len(entries); omitted > 0 {
+		b.WriteString(fmt.Sprintf("  ... 省略前 %d 条记录\n", omitted))
 	}
 	for _, t := range entries {
 		b.WriteString(fmt.Sprintf("  %s %s：%s\n", stamp(t.Timestamp), aiops.DescribeEntity(t.EntityKey), timelineText(t)))
@@ -180,13 +168,15 @@ func buildTimeline(timeline []*database.AIOpsIncidentTimeline) string {
 	return b.String()
 }
 
-// buildHistorical 构建历史事件描述（上限 MaxHistoricalEntries，保留最近的）
-func buildHistorical(incidents []*database.AIOpsIncident) string {
-	if len(incidents) == 0 {
+// buildHistorical 构建历史事件描述（上限 MaxHistoricalEntries，保留最近的）；total = 截断前的条数
+func buildHistorical(incidents []*database.AIOpsIncident, total int) string {
+	switch {
+	case total == 0:
 		return "历史相似事件: 无"
+	case len(incidents) == 0:
+		return omittedForLength("历史相似事件", total)
 	}
 
-	total := len(incidents)
 	entries := incidents
 	if len(entries) > MaxHistoricalEntries {
 		entries = entries[:MaxHistoricalEntries]
@@ -202,86 +192,27 @@ func buildHistorical(incidents []*database.AIOpsIncident) string {
 		b.WriteString(fmt.Sprintf("  %d. %s (%s) — %s, %s\n",
 			i+1, inc.ID, stamp(inc.StartedAt), aiops.DescribeEntity(inc.RootCause), duration))
 	}
-	if total > MaxHistoricalEntries {
-		b.WriteString(fmt.Sprintf("  ... 省略 %d 个事件\n", total-MaxHistoricalEntries))
+	if omitted := total - len(entries); omitted > 0 {
+		b.WriteString(fmt.Sprintf("  ... 省略 %d 个事件\n", omitted))
 	}
 	return b.String()
 }
 
-// buildOTelContext 从 OTelSnapshot 过滤受影响服务的错误 Traces 与入口 SLO（日志不进快照，模型要看用 query_logs 工具）
-func buildOTelContext(otel *cluster.OTelSnapshot, entities []*database.AIOpsIncidentEntity, loc *time.Location) (traces, sloCtx string) {
+// buildSLOContext 事件里的服务与入口在入口数据里的摘要：入口数据按服务标识（namespace/service）上报，命名空间 + 名称对上才算
+func buildSLOContext(otel *cluster.OTelSnapshot, entities []*database.AIOpsIncidentEntity) string {
 	if otel == nil {
-		return "", ""
+		return ""
 	}
-
-	// 提取受影响的服务名列表
-	affectedServices := extractAffectedServices(entities)
-	if len(affectedServices) == 0 {
-		return "", ""
-	}
-
-	// 1. 错误 Traces（Top 5）
-	var traceLines []string
-	count := 0
-	for _, t := range otel.RecentTraces {
-		if count >= 5 {
-			break
-		}
-		if t.HasError && containsService(affectedServices, t.RootService) {
-			traceLines = append(traceLines, fmt.Sprintf(
-				"- [%s] %s %s · 耗时 %.0f 毫秒 · %d 段 · 错误：%s",
-				modeltime.Stamp(t.Timestamp, loc),
-				t.RootService, t.RootOperation,
-				t.DurationMs, t.SpanCount, t.ErrorMessage,
-			))
-			count++
-		}
-	}
-	if len(traceLines) > 0 {
-		traces = strings.Join(traceLines, "\n")
-	}
-
-	// 3. SLO 摘要
-	// 入口数据按服务标识（namespace/service）上报：与事件里服务 / 入口实体的命名空间 + 名称对上才算
-	var sloLines []string
-	affectedEntrances := affectedServiceKeys(entities)
+	var lines []string
+	affected := affectedServiceKeys(entities)
 	for _, s := range otel.SLOIngress {
-		if affectedEntrances[s.ServiceKey] {
+		if affected[s.ServiceKey] {
 			// SuccessRate / ErrorRate 已是百分数（0-100）
-			sloLines = append(sloLines, fmt.Sprintf(
-				"- %s：成功率 %.2f%% · 错误率 %.4f%% · P99 %.1f 毫秒 · 每秒 %.1f 个请求",
-				s.ServiceKey, s.SuccessRate, s.ErrorRate, s.P99Ms, s.RPS,
-			))
+			lines = append(lines, fmt.Sprintf("- %s：成功率 %.2f%% · 错误率 %.4f%% · P99 %.1f 毫秒 · 每秒 %.1f 个请求",
+				s.ServiceKey, s.SuccessRate, s.ErrorRate, s.P99Ms, s.RPS))
 		}
 	}
-	if len(sloLines) > 0 {
-		sloCtx = strings.Join(sloLines, "\n")
-	}
-
-	return traces, sloCtx
-}
-
-// extractAffectedServices 从事件实体中提取服务名列表
-func extractAffectedServices(entities []*database.AIOpsIncidentEntity) []string {
-	seen := make(map[string]bool)
-	var services []string
-	for _, e := range entities {
-		// entityKey 格式: "type:namespace/name" 或 "type:name"
-		name := extractServiceName(e.EntityKey)
-		if name != "" && !seen[name] {
-			seen[name] = true
-			services = append(services, name)
-		}
-	}
-	return services
-}
-
-// extractServiceName 从实体键（namespace/type/name）取名称；键格式认不出时为空
-func extractServiceName(entityKey string) string {
-	if _, entityType, name := aiops.SplitEntityKey(entityKey); entityType != "" {
-		return name
-	}
-	return ""
+	return strings.Join(lines, "\n")
 }
 
 // affectedServiceKeys 事件里的服务与入口实体 → 入口数据的服务标识集合（model_v3/slo.ServiceKey）
@@ -294,16 +225,6 @@ func affectedServiceKeys(entities []*database.AIOpsIncidentEntity) map[string]bo
 		}
 	}
 	return keys
-}
-
-// containsService 检查服务名是否在列表中（支持前缀匹配）
-func containsService(services []string, target string) bool {
-	for _, s := range services {
-		if s == target || strings.HasPrefix(target, s) || strings.HasPrefix(s, target) {
-			return true
-		}
-	}
-	return false
 }
 
 // formatDuration 格式化持续时间（秒 → 人类可读）

@@ -148,31 +148,30 @@ func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*Summa
 
 // ==================== Prompt 构建 ====================
 
-// buildPromptWithTruncation 构建 Prompt，超限时逐档截断（档位见 evidence.go truncLevels）
+// buildPromptWithTruncation 构建 Prompt，超限时逐档截断（档位见 evidence.go truncLevels）；各档都用完仍超的，逐节按行缩短（fitSections），
+// 返回的总在上限以内
 func (e *Enricher) buildPromptWithTruncation(ev *incidentEvidence) *prompts.PromptPair {
-	maxChars := MaxPromptChars
-	warnChars := maxChars * 3 / 4
-
-	var prompt *prompts.PromptPair
-	var totalChars int
-	for level := range truncLevels {
-		prompt = prompts.BuildBackgroundPrompt(ev.promptContext(level))
-		totalChars = len(prompt.System) + len(prompt.User)
-		if level == 0 && totalChars > warnChars {
-			log.Warn("Prompt 较长", "chars", totalChars, "warn_threshold", warnChars)
-		}
-		if totalChars <= maxChars {
-			if level > 0 {
-				log.Info("Prompt 截断成功", "chars", totalChars, "level", level)
-			}
+	size := func(p *prompts.PromptPair) int { return len(p.System) + len(p.User) }
+	prompt := prompts.BuildBackgroundPrompt(ev.promptContext(0))
+	full := size(prompt)
+	if full > MaxPromptChars*3/4 {
+		log.Warn("Prompt 较长", "chars", full, "max", MaxPromptChars)
+	}
+	if full <= MaxPromptChars {
+		return prompt
+	}
+	var pc *prompts.IncidentPromptContext
+	for level := 1; level < len(truncLevels); level++ {
+		pc = ev.promptContext(level)
+		capLongSections(pc)
+		prompt = prompts.BuildBackgroundPrompt(pc)
+		if size(prompt) <= MaxPromptChars {
+			log.Info("Prompt 截断成功", "chars", size(prompt), "full", full, "level", level)
 			return prompt
 		}
-		if level == 0 {
-			log.Warn("Prompt 超限，开始截断", "chars", totalChars, "max", maxChars)
-		}
 	}
-
-	log.Warn("Prompt 截断后仍超限（兜底返回）", "chars", totalChars)
+	prompt = fitSections(pc, size)
+	log.Warn("Prompt 逐节缩短后才在上限以内", "chars", size(prompt), "full", full, "max", MaxPromptChars)
 	return prompt
 }
 
