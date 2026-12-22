@@ -8397,7 +8397,7 @@ export interface components {
         };
         AIConversationCreateRequest: {
             clusterId: string;
-            /** @description 不给 = 「新对话」 */
+            /** @description 对话从哪个问题开始，原样给就行：空白收成一个空格，超过 80 个字由后端截断并以省略号结尾。不给 = 「新对话」 */
             title?: string;
         };
         AIAnalyzeRequest: {

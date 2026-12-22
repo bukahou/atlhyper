@@ -98,7 +98,7 @@ export function Sidebar() {
           (threads.data?.conversations ?? []).slice(0, 3).map((c) => (
             <UiLink key={c.id} href={paths.askConversation(String(c.id))}>
               <Icon name="spark" />
-              <span>{c.title}</span>
+              <span className="th-title" title={c.title}>{c.title}</span>
             </UiLink>
           ))
         ) : !ready ? (

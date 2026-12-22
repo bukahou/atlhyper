@@ -41,7 +41,7 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
         {crumbs.map((c, i) => (
           <span key={i} style={{ display: "contents" }}>
             <span className="crumb-sep">/</span>
-            {i === crumbs.length - 1 || !c.href ? <b>{c.label}</b> : <UiLink href={c.href}>{c.label}</UiLink>}
+            {i === crumbs.length - 1 || !c.href ? <b title={c.label}>{c.label}</b> : <UiLink href={c.href}>{c.label}</UiLink>}
           </span>
         ))}
       </div>
