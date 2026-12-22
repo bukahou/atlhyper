@@ -1,5 +1,5 @@
 // atlhyper_master_v2/ai/analyze.go
-// 通用多轮 Tool Calling 循环（非交互式，后台执行）
+// 调查：一次深度分析或复盘起草从请求到结果（工具循环在 tool_loop.go，调查自己的部分在 analyze_loop.go）
 package ai
 
 import (
@@ -65,15 +65,6 @@ func offeredIn(defs []llm.ToolDefinition) func(name string) bool {
 		names[d.Name] = true
 	}
 	return func(name string) bool { return names[name] }
-}
-
-// toolOutputOf 底座的结果 → 交给调查循环的一步；步骤的摘要不带只交给同步等待方的部分（如容器日志）
-func toolOutputOf(res *toolbase.Result) toolOutput {
-	record := res.Record
-	if record == "" {
-		record = res.ToStore
-	}
-	return toolOutput{Text: res.ForModel, Record: record, Access: res.Access, Label: res.Label, Keep: res.Keep, Redactions: res.Redactions, Narrowed: res.Narrowed}
 }
 
 // Analyze 执行非交互式多轮 Tool Calling 分析
@@ -154,6 +145,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		finish = &def
 		tools = append(tools, def)
 	}
+	viaBase := s.toolExecutor(caller, req.ClusterID)
 	exec := func(ctx context.Context, tc *llm.ToolCall) (toolOutput, error) {
 		// 交报告的工具方向是模型 → 服务端、不读数据：不经底座，直接调
 		if req.Finish != nil && tc.Name == req.Finish.Name() {
@@ -175,11 +167,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 			}
 			return finishOutput(out), err
 		}
-		res, err := s.invokeTool(ctx, caller, req.ClusterID, tc)
-		if err != nil {
-			return toolOutput{}, err
-		}
-		return toolOutputOf(res), nil
+		return viaBase(ctx, tc)
 	}
 	out, err := runToolLoop(ctx, llmClient, exec, loopParams{
 		SystemPrompt: systemPrompt,
@@ -193,7 +181,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		OnStep:        req.OnStep,
 		ContextWindow: roleCfg.ContextWindow,
 	})
-	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, llm.Usage{InputTokens: out.InputTokens, OutputTokens: out.OutputTokens, CacheReadInputTokens: out.CacheReadTokens}) // 失败与中止也记
+	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, out.Usage) // 失败与中止也记
 	agent.end(err)
 	if err != nil {
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
