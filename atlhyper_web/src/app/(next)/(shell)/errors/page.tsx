@@ -59,6 +59,12 @@ export default function ErrorsPage() {
       ...(env !== null ? { env } : {}),
     }),
   );
+  const clear = () => {
+    setState("");
+    setCls("");
+    setEnv(null);
+    if (service) router.replace(paths.errors(undefined, keepRange), { scroll: false });
+  };
   const byState = list.data?.summary.byState;
   const byClass = list.data?.summary.byClass;
 
@@ -102,13 +108,13 @@ export default function ErrorsPage() {
         ]}
       />
       <QueryBlock signal="traces" query={list} requireCluster>
-        {(l) => <ErrorsBody list={l} filtered={state !== "" || cls !== ""} keepRange={keepRange} onShowClient={cls === "client" ? undefined : () => setCls("client")} />}
+        {(l) => <ErrorsBody list={l} onClearFilters={state || cls || service || env !== null ? clear : undefined} keepRange={keepRange} onShowClient={cls === "client" ? undefined : () => setCls("client")} />}
       </QueryBlock>
     </main>
   );
 }
 
-function ErrorsBody({ list, filtered, keepRange, onShowClient }: { list: ErrorGroupList; filtered: boolean; keepRange: PathRange; onShowClient?: () => void }) {
+function ErrorsBody({ list, onClearFilters, keepRange, onShowClient }: { list: ErrorGroupList; onClearFilters?: () => void; keepRange: PathRange; onShowClient?: () => void }) {
   const { t } = useI18n();
   const s = t.ui.errors;
   const sm = list.summary;
@@ -144,7 +150,7 @@ function ErrorsBody({ list, filtered, keepRange, onShowClient }: { list: ErrorGr
         note={sm.topService ? fill(s.stats.topNote, { n: grouped(sm.topServiceCount), pct: sm.topServicePct }) : ""}
       />
       <ErrorsChart list={list} />
-      <ErrorsTable list={list} filtered={filtered} keepRange={keepRange} />
+      <ErrorsTable list={list} onClearFilters={onClearFilters} keepRange={keepRange} />
       <div className="c12 xs mut2 stack">
         <p>{s.howSame}</p>
         <p>{s.howClass}</p>

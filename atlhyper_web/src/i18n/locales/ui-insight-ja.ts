@@ -368,5 +368,6 @@ export const insightJa: typeof insightZh = {
     view_error: "最も多いものを見る",
     view_ai_call: "この呼び出しを見る",
   },
+  loadFailed: "このページの要約を取得できませんでした。",
   unavailable: "AtlHyper はこのページの結論をまだ出せません。",
 };

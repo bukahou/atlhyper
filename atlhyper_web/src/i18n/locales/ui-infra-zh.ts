@@ -19,6 +19,7 @@ export const infraZh = {
     events: "K8s 事件",
   },
   // 页签合计旁的「数不全」：这个页签里有不是这一轮采到的类（哪几类由后端给）
+  groupsFailed: "K8s 资源的分类没取到",
   tabGaps: {
     mark: "数不全",
     title: "数不全：{kinds}",

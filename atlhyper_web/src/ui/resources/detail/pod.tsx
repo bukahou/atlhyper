@@ -20,6 +20,7 @@ import { MeterValue, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { paths } from "@/ui/paths";
 import { ContainerCard, Kv, mono, OwnerLine, Section } from "./blocks";
+import { NeedText } from "@/ui/states/Locked";
 
 const STATE_TONE: Record<string, Tone> = { running: "ok", waiting: "warn", terminated: "crit" };
 
@@ -81,7 +82,7 @@ export function PodBody({ x }: { x: PodDetail }) {
                     <span className="mut2">{fill(d.envFrom, { ref: e.valueFrom })}</span>
                   ) : e.valueHidden ? (
                     <span className="mut2">
-                      <Icon name="lock" /> {d.envHidden}
+                      <Icon name="lock" /> <NeedText need="workload.env.read" text={d.envHidden} />
                     </span>
                   ) : (
                     mono(e.value ?? "")

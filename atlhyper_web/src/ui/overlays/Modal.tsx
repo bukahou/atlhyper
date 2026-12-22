@@ -1,29 +1,27 @@
 "use client";
 
 /**
- * 弹窗：标题、正文、底部按钮。Esc 与点遮罩关闭；打开时把焦点放进弹窗。
+ * 弹窗：标题、正文、底部按钮。Esc 与点遮罩关闭；打开时焦点放在第一个输入框或按钮上，关掉后回到打开它的元素。
  * sticky：只能用底部按钮关（一关就再也看不到的内容，比如只显示一次的令牌）。
  * 写操作的弹窗都要写明「会发生什么」和「会记进审计」（规范页「每一页的骨架」）。
  */
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { useI18n } from "@/i18n/context";
 import { Icon } from "@/ui/primitives/icons";
 import { BlockBoundary } from "@/ui/states/BlockBoundary";
 import { useEscapeLayer } from "./useEscapeLayer";
+import { useFocusScope } from "./useFocusScope";
 
 export function Modal({ title, onClose, children, footer, wide, sticky }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; sticky?: boolean }) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useEscapeLayer(sticky ? undefined : onClose);
-  // 打开时把焦点放进弹窗（只放一次：父组件重新渲染不会把焦点抢回第一个输入框）
-  useEffect(() => {
-    box.current?.querySelector<HTMLElement>("input,select,textarea,button:not(.icbtn)")?.focus();
-  }, []);
+  useFocusScope(box, { first: "input:not(:disabled),select:not(:disabled),textarea:not(:disabled),button:not(.icbtn):not(:disabled)" });
   return (
     <>
       <div className="scrim" onClick={sticky ? undefined : onClose} />
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box} style={wide ? { width: "min(640px, calc(100vw - 32px))" } : undefined}>
+      <div className="modal" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box} style={wide ? { width: "min(640px, calc(100vw - 32px))" } : undefined}>
         <header>
           <h2 id={titleId}>{title}</h2>
           {!sticky && (

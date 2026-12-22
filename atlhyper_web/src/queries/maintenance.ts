@@ -6,11 +6,12 @@ import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react
 import { createMaintenanceWindow, deleteMaintenanceWindow, listMaintenanceWindows, updateMaintenanceWindow, type MaintenanceWindowRequest } from "@/api/maintenance";
 import { notifyKeys } from "./keys";
 import { REFRESH } from "./refresh";
+import { withFields } from "@/lib/unreadable";
 
 export function maintenanceWindowsQuery(canManageNotifications: boolean) {
   return queryOptions({
     queryKey: notifyKeys.maintenanceWindows(),
-    queryFn: ({ signal }) => listMaintenanceWindows(signal),
+    queryFn: async ({ signal }) => withFields(await listMaintenanceWindows(signal), "windows"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: canManageNotifications,

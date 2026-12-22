@@ -3,6 +3,8 @@ package aiops
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -17,6 +19,14 @@ import (
 
 type convListAI struct {
 	aiPkg.AIService
+	routeErr error // 对话这个用途现在用不用得了（nil = 有模型）
+}
+
+func (a convListAI) RouteRole(_ context.Context, role string) (*aiPkg.RoleRoute, error) {
+	if role != aiPkg.RoleChat {
+		return nil, errors.New("只该问对话这个用途")
+	}
+	return &aiPkg.RoleRoute{}, a.routeErr
 }
 
 func sampleConversation(clusterID, title string) *aiPkg.Conversation {
@@ -96,5 +106,31 @@ func TestConversationList_RetentionDays(t *testing.T) {
 			t.Errorf("%v：%+v", retention, body)
 		}
 		contract.AssertResponse(t, http.MethodGet, "/api/v2/ai/conversations", rec.Code, rec.Body.Bytes())
+	}
+}
+
+// 能提问的人（1 级起）看不了 AI 设置：对话列表随带「有没有给对话分配模型」，页面据此决定给不给问。
+// 额度用完、别的原因现在用不了都不算没配置：照常给问，提问时说是什么原因
+func TestConversationList_ChatReady(t *testing.T) {
+	for name, c := range map[string]struct {
+		routeErr error
+		ready    bool
+	}{
+		"分配了模型":  {nil, true},
+		"没分配模型":  {fmt.Errorf("chat: %w", aiPkg.ErrRoleNotAssigned), false},
+		"额度用完":   {&aiPkg.BudgetExhaustedError{}, true},
+		"读设置时出错": {errors.New("database is locked"), true},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v2/ai/conversations", nil)
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: middleware.RoleViewer}))
+		rec := httptest.NewRecorder()
+		NewAIHandler(convListAI{routeErr: c.routeErr}, 0).Conversations(rec, req)
+		var body struct {
+			ChatReady *bool `json:"chatReady"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		if rec.Code != http.StatusOK || body.ChatReady == nil || *body.ChatReady != c.ready {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
 	}
 }

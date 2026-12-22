@@ -34,7 +34,7 @@ import { VerifyAction, VerifyWhy } from "./PlanVerify";
 import { verificationText } from "./plan-note";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
-import { LockedAction } from "@/ui/states/Locked";
+import { LockedAction, NeedText } from "@/ui/states/Locked";
 
 const STATUS_TONE: Record<string, Tone> = { succeeded: "ok", failed: "crit", rollback_failed: "crit", rolled_back: "warn", rolling_back: "warn", watching: "", executing: "" };
 // 四步进度里走到了第几步（0 起）；结束的状态走完
@@ -75,7 +75,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
             {fill(s.evidence, { statement: e.statement, basis: e.basis })}
           </p>
         ))}
-        {p.reasonHidden && <p className="xs mut2">{s.reasonHidden}</p>}
+        {p.reasonHidden && <p className="xs mut2"><NeedText need="ai.analyze" text={s.reasonHidden} /></p>}
         {p.changeGone && <p className="sm warn">{s.changeGone}</p>}
         {capture && p.status === "proposed" && <CaptureWhat plan={p} />}
         {capture && <CaptureResult plan={p} />}

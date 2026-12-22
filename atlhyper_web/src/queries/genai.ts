@@ -6,12 +6,13 @@ import { callsParamsOf, getGenAICall, getGenAICallContent, getGenAIUses, listGen
 import { REFRESH } from "./refresh";
 import { genaiKeys } from "./keys";
 import type { WindowRange } from "./window-range";
+import { withFields } from "@/lib/unreadable";
 
 /** tz 是看的人的设备时区（后端只用它把「最近 7 天每天」按看的人的日历切） */
 export function genaiUsesQuery(clusterId: string, range: WindowRange, filter: GenAIFilter, tz: string) {
   return queryOptions({
     queryKey: genaiKeys.uses(clusterId, range.key, filter, tz),
-    queryFn: ({ signal }) => getGenAIUses(clusterId, range.resolve(), filter, tz, signal),
+    queryFn: async ({ signal }) => withFields(await getGenAIUses(clusterId, range.resolve(), filter, tz, signal), "insight", "items", "summary"),
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,
     enabled: clusterId !== "",
@@ -33,7 +34,7 @@ export function genaiCallsQuery(clusterId: string, range: WindowRange, filter: G
 export function genaiCallQuery(clusterId: string, traceId: string, spanId: string, service: string, canReadTraces: boolean) {
   return queryOptions({
     queryKey: genaiKeys.call(clusterId, traceId, spanId, service),
-    queryFn: ({ signal }) => getGenAICall(clusterId, traceId, spanId, service, signal),
+    queryFn: async ({ signal }) => withFields(await getGenAICall(clusterId, traceId, spanId, service, signal), "use", "steps"),
     staleTime: Infinity,
     enabled: canReadTraces && clusterId !== "" && traceId !== "" && service !== "",
   });

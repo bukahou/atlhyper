@@ -94,7 +94,7 @@ export function EvidencePanel({ incidentId, lane, name, kind, namespace, present
                         <li key={j}>
                           <Dot tone={tone(it.tone)} />
                           <span>
-                            {text(it.text)}
+                            <span className="clamp6">{text(it.text)}</span>
                             {/* K8s 事件最近一次的消息（后端单独给）：一行放不下截断，悬停看全文 */}
                             {it.message && <small className="mono clip" title={it.message}>{it.message}</small>}
                             {it.sub && <small>{text(it.sub)}</small>}

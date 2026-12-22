@@ -10,7 +10,7 @@ import { PROBLEM_POD } from "./data/infra";
 import { conversations } from "./data/session";
 import { HOST } from "./data/slo";
 import { TRACE_ID } from "./data/telemetry";
-import type { Viewer } from "./support/test";
+import type { Viewer } from "./support/viewer";
 
 export interface PageEntry {
   name: string;

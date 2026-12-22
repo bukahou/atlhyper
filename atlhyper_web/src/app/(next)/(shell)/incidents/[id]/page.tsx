@@ -7,7 +7,6 @@
  */
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import type { IncidentDetail } from "@/api/aiops";
 import { useCan } from "@/hooks/useCan";
 import { useSessionReady } from "@/hooks/useSessionReady";
@@ -19,6 +18,7 @@ import { isActive, isPlanned } from "@/ui/incidents/format";
 import { paths } from "@/ui/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
+import { isNotFound } from "@/lib/view-error";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { BlockBoundary } from "@/ui/states/BlockBoundary";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -40,7 +40,7 @@ export default function IncidentDetailPage() {
   const query = useQuery(incidentDetailQuery(id));
   const x = query.data;
   useCrumbs([{ label: s.crumb, href: paths.incidents() }, { label: x?.subjectName ?? id }]);
-  const notFound = !x && query.isError && isAxiosError(query.error) && query.error.response?.status === 404;
+  const notFound = !x && isNotFound(query.error);
 
   if (notFound) {
     return (

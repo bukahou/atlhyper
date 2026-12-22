@@ -2778,24 +2778,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
-  /api/v2/ai/settings:
-    get:
-      operationId: getAISettings
-      summary: AI 设置：是否已有模型负责对话
-      x-permission: ai.settings.read
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AISettings'
-        '500':
-          description: 读取失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
   /api/v2/ai/budgets:
     get:
       operationId: listAIRoleBudgets
@@ -4423,6 +4405,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/pvs:
     get:
       operationId: listPVs
@@ -4450,6 +4438,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/pvcs:
     get:
       operationId: listPVCs
@@ -4482,6 +4476,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/network-policies:
     get:
       operationId: listNetworkPolicies
@@ -4514,6 +4514,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/hpas:
     get:
       operationId: listHPAs
@@ -4546,6 +4552,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/httproutes:
     get:
       operationId: listHTTPRoutes
@@ -4578,6 +4590,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/gateways:
     get:
       operationId: listGateways
@@ -4610,6 +4628,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/resource-quotas:
     get:
       operationId: listResourceQuotas
@@ -4642,6 +4666,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/limit-ranges:
     get:
       operationId: listLimitRanges
@@ -4674,6 +4704,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/service-accounts:
     get:
       operationId: listK8sServiceAccounts
@@ -4706,6 +4742,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/configmaps:
     get:
       operationId: listConfigMaps
@@ -4738,6 +4780,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/namespaces:
     get:
       operationId: listNamespaces
@@ -4773,6 +4821,12 @@ paths:
                     properties:
                       pods:
                         $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/secrets:
     get:
       operationId: listSecrets
@@ -4805,6 +4859,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/clusters:
     get:
       operationId: listClusters
@@ -6268,6 +6328,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/statefulsets:
     get:
       operationId: listStatefulSets
@@ -6300,6 +6366,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/daemonsets:
     get:
       operationId: listDaemonSets
@@ -6332,6 +6404,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/jobs:
     get:
       operationId: listJobs
@@ -6364,6 +6442,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/cronjobs:
     get:
       operationId: listCronJobs
@@ -6396,6 +6480,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/pods:
     get:
       operationId: listPods
@@ -6439,6 +6529,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/pods/on-node:
     get:
       operationId: listNodePods
@@ -7323,6 +7419,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/ops/preview:
     get:
       operationId: getOpsPreview
@@ -10046,6 +10148,39 @@ components:
       type: string
       description: 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
       enum: [cluster.read, events.read, metrics.read, slo.read, apm.summary.read, logs.stats.read, aiops.read, workload.env.read, logs.read, traces.read, commands.read, github.status.read, ai.chat, profiles.read, code.read, capacity.refresh, ai.conversation.delete, secret.read, pod.logs.read, cluster.operate, audit.read, notify.manage, slo.manage, ai.analyze, ai.settings.read, incident.manage, genai.content.read, user.manage, ai.settings.write, github.manage, clusters.manage]
+      # 每个权限最低要几级（与 middleware/permission.go 的权限表一致，测试核对）：浏览器测试的假后端按它裁剪
+      x-min-levels:
+        cluster.read: 0
+        events.read: 0
+        metrics.read: 0
+        slo.read: 0
+        apm.summary.read: 0
+        logs.stats.read: 0
+        aiops.read: 0
+        workload.env.read: 1
+        logs.read: 1
+        traces.read: 1
+        commands.read: 1
+        github.status.read: 1
+        ai.chat: 1
+        profiles.read: 1
+        code.read: 1
+        capacity.refresh: 1
+        ai.conversation.delete: 1
+        secret.read: 2
+        pod.logs.read: 2
+        cluster.operate: 2
+        audit.read: 2
+        notify.manage: 2
+        slo.manage: 2
+        ai.analyze: 2
+        ai.settings.read: 2
+        incident.manage: 2
+        genai.content.read: 2
+        user.manage: 3
+        ai.settings.write: 3
+        github.manage: 3
+        clusters.manage: 3
     UserLevel:
       type: integer
       enum: [0, 1, 2, 3]
@@ -18187,7 +18322,7 @@ components:
     AIConversationListResponse:
       type: object
       additionalProperties: false
-      required: [conversations, retentionDays]
+      required: [conversations, retentionDays, chatReady]
       properties:
         conversations:
           type: array
@@ -18197,6 +18332,9 @@ components:
           type: integer
           minimum: 0
           description: 多少天没再提问的对话会自动删除（取 MASTER_AI_CONVERSATION_RETENTION 的实际值，不足一天按一天）；0 = 不清理
+        chatReady:
+          type: boolean
+          description: 有没有给对话分配模型；没有时提不了问（额度用完不算，提问时会说）
     AIConversation:
       type: object
       additionalProperties: false

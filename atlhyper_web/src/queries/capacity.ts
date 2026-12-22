@@ -6,13 +6,14 @@ import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { getCapacityForecast, getCapacityRightsizing, listCapacityForecasts, proposeCapacityPlan, refreshCapacityForecast, type CapacityRightsizing, type CapacityWorkload } from "@/api/capacity";
 import { capacityKeys, planKeys } from "./keys";
 import { REFRESH } from "./refresh";
+import { withFields } from "@/lib/unreadable";
 
 const RUNNING = new Set(["executing", "watching", "rolling_back"]);
 
 export function capacityForecastsQuery(clusterId: string, canRead: boolean) {
   return queryOptions({
     queryKey: capacityKeys.forecasts(clusterId),
-    queryFn: ({ signal }) => listCapacityForecasts(clusterId, signal),
+    queryFn: async ({ signal }) => withFields(await listCapacityForecasts(clusterId, signal), "summary", "items", "params"),
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,
     enabled: canRead && clusterId !== "",
@@ -22,7 +23,7 @@ export function capacityForecastsQuery(clusterId: string, canRead: boolean) {
 export function capacityForecastQuery(clusterId: string, key: string, canRead: boolean) {
   return queryOptions({
     queryKey: capacityKeys.forecast(clusterId, key),
-    queryFn: ({ signal }) => getCapacityForecast(clusterId, key, signal),
+    queryFn: async ({ signal }) => withFields(await getCapacityForecast(clusterId, key, signal), "history", "projection"),
     staleTime: REFRESH.minute,
     enabled: canRead && clusterId !== "" && key !== "",
   });
@@ -31,7 +32,7 @@ export function capacityForecastQuery(clusterId: string, key: string, canRead: b
 export function capacityRightsizingQuery(clusterId: string, canRead: boolean) {
   return queryOptions({
     queryKey: capacityKeys.rightsizing(clusterId),
-    queryFn: ({ signal }) => getCapacityRightsizing(clusterId, signal),
+    queryFn: async ({ signal }) => withFields(await getCapacityRightsizing(clusterId, signal), "items", "plans"),
     refetchInterval: (q) => ((q.state.data as CapacityRightsizing | undefined)?.plans.some((p) => RUNNING.has(p.status)) ? REFRESH.fast : REFRESH.minute),
     staleTime: REFRESH.fast,
     enabled: canRead && clusterId !== "",

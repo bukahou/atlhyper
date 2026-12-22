@@ -14,6 +14,7 @@ import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 /** 镜像只留标签（team/web:dev-2c6be38 → dev-2c6be38；按摘要钉住的 team/web:1.0-2c6be38@sha256:… → 1.0-2c6be38） */
 export const tagOf = (image: string) => {
@@ -51,7 +52,7 @@ export function CodeChangesList({ params }: { params: CodeChangesParams }) {
   const q = useQuery(codeChangesQuery(clusterId, params));
   const now = useNow(60_000);
   const d = q.data;
-  if (q.isError) return <div className="code-how">{x.failed}</div>;
+  if (q.isError) return <div className="code-how"><LoadFailed query={q} line what={x.failed} /></div>;
   if (!d) return <div className="code-how">{x.loading}</div>;
   if (d.method === "none") {
     return (

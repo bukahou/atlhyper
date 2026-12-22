@@ -135,11 +135,11 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
 }
 
 /** 分段选择（时间范围、弹窗里的几选一） */
-export function Seg<T extends string>({ options, value, onChange, label }: { options: { value: T; label: ReactNode }[]; value: T; onChange: (v: T) => void; label: string }) {
+export function Seg<T extends string>({ options, value, onChange, label, disabled }: { options: { value: T; label: ReactNode }[]; value: T; onChange: (v: T) => void; label: string; disabled?: boolean }) {
   return (
     <span className="seg" role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" aria-pressed={o.value === value} disabled={disabled} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}

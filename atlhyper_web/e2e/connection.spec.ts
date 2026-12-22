@@ -9,10 +9,11 @@ type Texts = ReturnType<typeof import("@/i18n").getTranslations>;
 
 async function expectNoWrongReason(page: Page, t: Texts) {
   const { states, shell } = t.ui;
-  for (const wrong of [shell.noCluster, states.noClusterTitle, shell.askNeedsLevel, states.lockedSee, states.lockedAskAdmin]) {
+  for (const wrong of [shell.noCluster, states.noClusterTitle, states.lockedSee, states.lockedAskAdmin]) {
     await expect(page.getByText(wrong), `不该写「${wrong}」`).toHaveCount(0);
   }
   await expect(page.getByText(sentence(states.lockedNeedSee))).toHaveCount(0);
+  await expect(page.getByText(sentence(shell.askNeedsLevel))).toHaveCount(0);
   await expect(page.getByText(sentence(states.demoBanner))).toHaveCount(0);
 }
 

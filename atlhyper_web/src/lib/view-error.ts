@@ -52,6 +52,18 @@ type MissingViewErrorCode = Exclude<ViewErrorCode, (typeof VIEW_ERROR_CODES)[num
 const viewErrorCodesComplete: [MissingViewErrorCode] extends [never] ? true : MissingViewErrorCode = true;
 void viewErrorCodesComplete;
 
+/** 后端说没有这个对象（404）。集群还没上报、这一轮没采到这一类也回 404，那两种是「不知道有没有」，不算 */
+export function isNotFound(error: unknown): boolean {
+  const status = (error as { response?: { status?: unknown } } | null)?.response?.status;
+  const code = viewErrorCode(error);
+  return status === 404 && code !== "no_snapshot" && code !== "not_collected";
+}
+
+/** 一份查询没取到（手上也没有上一份）。集群还没上报不算没取到：那是还没有数据 */
+export function notFetched(query: { isError: boolean; data: unknown; error: unknown }): boolean {
+  return query.isError && query.data === undefined && viewErrorCode(query.error) !== "no_snapshot";
+}
+
 /** 429 带的 Retry-After（秒，正整数）；没带或读不出时返回 null */
 export function retryAfterSeconds(error: unknown): number | null {
   const raw = (error as { response?: { headers?: Record<string, unknown> } } | null)?.response?.headers?.["retry-after"];

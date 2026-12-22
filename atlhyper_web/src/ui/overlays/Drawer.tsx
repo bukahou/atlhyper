@@ -5,23 +5,18 @@
  * 打开时焦点放到抽屉本身（只在打开时放一次），关掉后焦点回到打开它的元素。
  * 焦点不放在关闭按钮上：按住 Enter 打开时，键盘的自动重复会落在获得焦点的按钮上，把刚打开的抽屉关掉。
  */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useI18n } from "@/i18n/context";
 import { Icon } from "@/ui/primitives/icons";
 import { BlockBoundary } from "@/ui/states/BlockBoundary";
 import { useEscapeLayer } from "./useEscapeLayer";
+import { useFocusScope } from "./useFocusScope";
 
 export function Drawer({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   const { t } = useI18n();
   const panel = useRef<HTMLElement>(null);
   useEscapeLayer(onClose);
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    panel.current?.focus();
-    return () => {
-      if (opener?.isConnected) opener.focus();
-    };
-  }, []);
+  useFocusScope(panel);
   return (
     <>
       <div className="scrim" onClick={onClose} />

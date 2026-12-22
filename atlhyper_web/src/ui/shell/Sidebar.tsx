@@ -23,6 +23,8 @@ import { useAccessPendingText } from "@/ui/states/Connection";
 import { clusterLabel } from "./cluster-label";
 import { isCurrent, NAV } from "./nav";
 import { ClusterPop, UserPop } from "./pops";
+import { LoadFailed } from "@/ui/states/LoadFailed";
+import { useLockText } from "@/ui/hooks/useLockText";
 
 export const SHOW_KIT = process.env.NODE_ENV !== "production";
 
@@ -53,6 +55,7 @@ export function Sidebar() {
   const stats = useQuery(incidentStatsQuery(clusterId));
   const active = stats.data?.activeIncidents ?? 0;
   const canChat = can("ai.chat");
+  const askLock = useLockText("ai.chat", "do");
   const ready = useSessionReady();
   const accessPending = useAccessPendingText();
   const threads = useQuery(conversationListQuery(canChat));
@@ -77,7 +80,7 @@ export function Sidebar() {
             <UiLink key={item.key} href={item.href} className={isCurrent(pathname, item.href) ? "on" : undefined}>
               <Icon name={item.icon} />
               {s.nav[item.key]}
-              {item.key === "incidents" && active > 0 && <em>{active}</em>}
+              {item.key === "incidents" && (active > 0 ? <em>{active}</em> : stats.isError && !stats.data && <em className="mut2" title={s.activeUnknown} aria-label={s.activeUnknown}>?</em>)}
             </UiLink>
           ) : (
             <span key={item.key} className="nav-wip" title={s.wipHint}>
@@ -94,7 +97,9 @@ export function Sidebar() {
         {canChat && <UiLink href={paths.ask()}>{s.newThread}</UiLink>}
       </div>
       <nav className="nav threads" aria-label={s.threads}>
-        {canChat ? (
+        {canChat && threads.isError && !threads.data ? (
+          <span className="nav-note"><LoadFailed query={threads} line what={s.threadsFailed} /></span>
+        ) : canChat ? (
           (threads.data?.conversations ?? []).slice(0, 3).map((c) => (
             <UiLink key={c.id} href={paths.askConversation(String(c.id))}>
               <Icon name="spark" />
@@ -111,16 +116,16 @@ export function Sidebar() {
           <span className="nav-note">
             <Icon name="lock" />
             <span>
-              {s.askNeedsLevel}
-              <small>{s.askAskAdmin}</small>
+              {fill(s.askNeedsLevel, { need: askLock.need })}
+              <small>{askLock.hint}</small>
             </span>
           </span>
         ) : (
           <UiLink href={loginHref}>
             <Icon name="lock" />
             <span>
-              {s.loginToAsk}
-              <small>{s.guestSeesState}</small>
+              {fill(s.askNeedsLevel, { need: askLock.need })}
+              <small>{askLock.hint}</small>
             </span>
           </UiLink>
         )}

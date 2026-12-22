@@ -8,19 +8,20 @@ import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Card } from "@/ui/primitives/layout";
+import { Card, Empty } from "@/ui/primitives/layout";
+import { LoadFailed } from "@/ui/states/LoadFailed";
+import type { UseQueryResult } from "@tanstack/react-query";
 
 export function ProfileHistory({
-  items,
+  query,
   current,
   onPick,
-  failed,
 }: {
-  items: ProfileSummary[];
+  query: UseQueryResult<{ items: ProfileSummary[] }>;
   current: string | null;
   onPick: (id: string) => void;
-  failed: boolean;
 }) {
+  const items = query.data?.items ?? [];
   const { t } = useI18n();
   const p = t.ui.profiles;
   const now = useNow(60_000);
@@ -31,7 +32,7 @@ export function ProfileHistory({
       className="c5"
     >
       {items.length === 0 ? (
-        <div className="empty">{failed ? t.ui.states.loadFailed : p.noneYet}</div>
+        query.isError ? <LoadFailed query={query} /> : <Empty>{query.isPending ? t.ui.states.loading : p.noneYet}</Empty>
       ) : (
         items.map((x) => (
           <button

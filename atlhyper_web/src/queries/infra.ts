@@ -8,6 +8,7 @@ import { getNodePods, type NodePodSort } from "@/api/pod";
 import { getResourceCounts } from "@/api/resources";
 import { infraKeys } from "./keys";
 import { REFRESH } from "./refresh";
+import { listField, withFields } from "@/lib/unreadable";
 
 export function infraSummaryQuery(clusterId: string) {
   return queryOptions({
@@ -22,7 +23,7 @@ export function infraSummaryQuery(clusterId: string) {
 export function infraNodesQuery(clusterId: string) {
   return queryOptions({
     queryKey: infraKeys.nodes(clusterId),
-    queryFn: async ({ signal }) => (await getMetricsNodes(clusterId, signal)).data.data ?? [],
+    queryFn: async ({ signal }) => listField((await getMetricsNodes(clusterId, signal)).data.data),
     refetchInterval: REFRESH.fast,
     staleTime: REFRESH.fast,
     enabled: clusterId !== "",
@@ -32,7 +33,7 @@ export function infraNodesQuery(clusterId: string) {
 export function resourceCountsQuery(clusterId: string) {
   return queryOptions({
     queryKey: infraKeys.counts(clusterId),
-    queryFn: async ({ signal }) => (await getResourceCounts(clusterId, signal)).data,
+    queryFn: async ({ signal }) => withFields((await getResourceCounts(clusterId, signal)).data, "sections", "groups"),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",

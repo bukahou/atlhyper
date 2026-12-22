@@ -14,10 +14,12 @@ for (const [key, content] of Object.entries(defaultData)) {
 }
 
 test("核对本身有效：多一个字段、少一个字段、取值不在清单里都不算符合", () => {
-  const route = matchRoute("GET", "/api/v2/ai/settings")!;
-  expect(checkResponse(route, 200, { chatReady: true })).toEqual([]);
-  expect(checkResponse(route, 200, { chatReady: true, extra: 1 })).toHaveLength(1);
-  expect(checkResponse(route, 200, {})).toHaveLength(1);
-  expect(checkResponse(route, 200, { chatReady: "yes" })).toHaveLength(1);
+  const route = matchRoute("GET", "/api/v2/ai/conversations")!;
+  const good = { conversations: [], retentionDays: 30, chatReady: true };
+  const { chatReady: _chatReady, ...missing } = good;
+  expect(checkResponse(route, 200, good)).toEqual([]);
+  expect(checkResponse(route, 200, { ...good, extra: 1 })).toHaveLength(1);
+  expect(checkResponse(route, 200, missing)).toHaveLength(1);
+  expect(checkResponse(route, 200, { ...good, chatReady: "yes" })).toHaveLength(1);
   expect(checkResponse(route, 418, {})).toHaveLength(1);
 });

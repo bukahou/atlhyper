@@ -6,11 +6,12 @@ import { getServiceRuntime } from "@/api/runtime";
 import { REFRESH } from "./refresh";
 import { runtimeKeys } from "./keys";
 import type { WindowRange } from "./window-range";
+import { withFields } from "@/lib/unreadable";
 
 export function serviceRuntimeQuery(clusterId: string, namespace: string, service: string, range: WindowRange, env?: string) {
   return queryOptions({
     queryKey: runtimeKeys.service(clusterId, namespace, service, range.key, env),
-    queryFn: ({ signal }) => getServiceRuntime(clusterId, namespace, service, range.resolve(), env, signal),
+    queryFn: async ({ signal }) => withFields(await getServiceRuntime(clusterId, namespace, service, range.resolve(), env, signal), "instrumented"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "" && namespace !== "" && service !== "",

@@ -7,6 +7,27 @@ type Retry = () => void;
 /** 取数时就看得出回应不是这一版认得的样子 */
 export class UnreadableResponse extends Error {}
 
+/**
+ * 回应里的列表：后端没给这一项 = 回应和这一版对不上，按没取到处理（⛔ 不当成「没有」）；null 是 Go 的空切片，照空列表算。
+ * 这一版才加的列表、旧版主控本来就没有的，不用它，在用的地方写明旧版怎么办。
+ */
+export function listField<T>(value: T[] | null | undefined): T[] {
+  if (value === undefined) throw new UnreadableResponse("the response has no list");
+  return value ?? [];
+}
+
+/** 规格里一直都给的项（可有可无的不算：空的时候整项不给，列进去会把「没有」当成没取到） */
+type AlwaysGiven<T> = { [K in keyof T]-?: object extends Pick<T, K> ? never : K }[keyof T];
+
+/**
+ * 画一块离不开的几项都在，才算取到了；缺一项就按没取到处理：那几块各写没取到、别的块照常，⛔ 不当成「没有」。
+ * 只列一直都有的项；后来才加、旧版主控没有的，在用的地方写明旧版怎么办。
+ */
+export function withFields<T extends object>(data: T | null | undefined, ...fields: AlwaysGiven<T>[]): T {
+  if (!data || fields.some((f) => data[f] === undefined)) throw new UnreadableResponse("the response lacks a required field");
+  return data;
+}
+
 /** 取到了却读不了：回应的样子不对，或整理回应时缺了东西（请求失败的错误不是这两种） */
 export const isUnreadable = (error: unknown): boolean => error instanceof UnreadableResponse || error instanceof TypeError;
 

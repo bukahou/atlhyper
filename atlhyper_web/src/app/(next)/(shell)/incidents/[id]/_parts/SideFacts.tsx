@@ -17,6 +17,7 @@ import { COGROUP_ANCHOR } from "./IncidentCoGroupCard";
 import { AFFECTED_ANCHOR, IMPACTED_ANCHOR } from "./IncidentLinksCard";
 import { OwnerText } from "./OwnerActs";
 import { ViewErrorButton } from "./ViewErrorButton";
+import { NeedText } from "@/ui/states/Locked";
 
 type Copy = ReturnType<typeof useI18n>["t"];
 
@@ -86,7 +87,7 @@ function source(x: IncidentDetail, t: Copy): ReactNode {
   if (x.source === "condition") {
     return (
       <>
-        {x.conditionHidden ? s.fromHiddenCondition : x.conditionName ? fill(s.fromCondition, { name: x.conditionName }) : s.fromDeletedCondition}{" "}
+        {x.conditionHidden ? <NeedText need="notify.manage" text={s.fromHiddenCondition} /> : x.conditionName ? fill(s.fromCondition, { name: x.conditionName }) : s.fromDeletedCondition}{" "}
         {!x.conditionHidden && <UiLink className="ed-link" href={paths.notify("cond")}>{s.viewConditions}</UiLink>}
       </>
     );

@@ -266,7 +266,7 @@ export const resourcesZh = {
     lastExit: "上次退出",
     envs: "环境变量",
     envFrom: "来自 {ref}",
-    envHidden: "要有查看环境变量的权限才显示",
+    envHidden: "环境变量的值要{need}才能看",
     noEnvs: "没有环境变量。",
     belongsTo: "属于 {kind} {name}",
     gone: "集群里已经没有这个对象（可能被删掉或改了名字）。",

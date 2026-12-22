@@ -29,6 +29,7 @@ import { IncidentListFooter } from "./_parts/IncidentListFooter";
 import { IncidentStats } from "./_parts/IncidentStats";
 import { IncidentTable } from "./_parts/IncidentTable";
 import { PlannedIncidents } from "./_parts/PlannedIncidents";
+import { BlockBoundary } from "@/ui/states/BlockBoundary";
 
 const FILTERS: IncidentFilter[] = ["all", "active", "resolved", "unowned", "postmortem"];
 const PAGE = 50;
@@ -72,7 +73,7 @@ export default function IncidentsPage() {
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={s.desc} />
       <InsightLine query={insight} />
-      <IncidentStats data={d} failed={overview.isError} />
+      <BlockBoundary card="c12"><IncidentStats data={d} error={overview.error} /></BlockBoundary>
       <UnverifiedPlans clusterId={clusterId} />
       <section className="card cc c8">
         <div className="cc-hd">
@@ -132,10 +133,10 @@ export default function IncidentsPage() {
       />
       <Card title={onlyPlanned ? t.ui.expected.list.title : s.table.title} aside={<span>{onlyPlanned ? t.ui.expected.list.sorted : s.table.hint}</span>} className="c12">
         {planned > 0 && <PlannedIncidents clusterId={clusterId} count={planned} page={PAGE} showing={onlyPlanned} onToggle={() => showPlanned(!onlyPlanned)} />}
-        <QueryBlock query={list} requireCluster isEmpty={() => shown.length === 0} empty={onlyPlanned ? t.ui.expected.list.empty : s.table.empty}>
+        <QueryBlock query={list} requireCluster isEmpty={() => shown.length === 0} empty={onlyPlanned ? t.ui.expected.list.empty : s.table.empty} onClearFilters={!onlyPlanned && filter !== "all" ? () => pick("all") : undefined}>
           {() => <IncidentTable incidents={shown} label={onlyPlanned ? t.ui.expected.list.title : s.table.title} />}
         </QueryBlock>
-        <IncidentListFooter shown={shown.length} total={total} page={PAGE} busy={list.isFetching} onMore={() => setLimit((n) => n + PAGE)} />
+        {list.data && <IncidentListFooter shown={shown.length} total={total} page={PAGE} busy={list.isFetching} onMore={() => setLimit((n) => n + PAGE)} />}
       </Card>
     </main>
   );

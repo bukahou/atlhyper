@@ -5,12 +5,10 @@ import { expect, test as base } from "@playwright/test";
 import type { Language } from "@/types/common";
 import { getTranslations } from "@/i18n";
 import { defaultData } from "../data";
-import { admin, me } from "../data/session";
 import { NOW } from "../data/time";
 import { FakeBackend } from "./backend";
-import { Failure } from "./routes";
+import { ACCOUNTS, signInAs, type Viewer } from "./viewer";
 
-export type Viewer = "admin" | "guest";
 export type Theme = "dark" | "light";
 
 interface Options {
@@ -44,7 +42,7 @@ export const test = base.extend<Fixtures & Options>({
 
   backend: async ({ context, baseURL, viewer }, provide) => {
     const backend = new FakeBackend(defaultData);
-    if (viewer === "guest") signOut(backend);
+    signInAs(backend, viewer);
     await backend.attach(context, new URL(baseURL!).origin);
     await provide(backend);
     expect(backend.problems, "页面与假后端的收发都符合规格").toEqual([]);
@@ -68,7 +66,7 @@ export const test = base.extend<Fixtures & Options>({
         localStorage.setItem("atlhyper-ui-theme", theme);
         if (user) localStorage.setItem("user", JSON.stringify(user));
       },
-      { user: viewer === "admin" ? admin : null, theme, language },
+      { user: ACCOUNTS[viewer], theme, language },
     );
     await provide(page);
   },
@@ -87,12 +85,6 @@ export const test = base.extend<Fixtures & Options>({
     });
   },
 });
-
-/** 没登录时后端怎么回 */
-function signOut(backend: FakeBackend) {
-  backend.on("GET /api/v2/auth/me", me(null));
-  backend.on("POST /api/v2/auth/session/refresh", () => new Failure(401, { error: "session expired", code: "session_expired" }));
-}
 
 /** 页面画好了：没有还在取的块，字体就位，连着一小段时间没有再变 */
 function untilSteady(showsLoading: boolean): Promise<void> {

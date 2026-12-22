@@ -13,6 +13,7 @@ const CASES: { check: Exclude<keyof PageProbe, "words">; name: string; bad: stri
   { check: "overlapping", name: "两段字压在一起", bad: '<p style="margin:0">first line</p><p style="margin:-14px 0 0">second line</p>', good: "<p>first line</p><p>second line</p>" },
   { check: "stretched", name: "图里的字被拉长", bad: '<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="600" height="100"><text y="50">12:00</text></svg>', good: '<svg width="600" height="100"><text y="50">12:00</text></svg>' },
   { check: "switchesWithoutText", name: "开关旁边没有字", bad: '<section><p>text above</p><button role="switch" aria-label="only missing" style="display:block">&#8203;</button></section>', good: '<label><button role="switch" aria-label="only missing"></button> only missing</label>' },
+  { check: "mouseOnly", name: "只有鼠标能点", bad: '<div style="cursor:pointer">pick</div>', good: '<div style="cursor:pointer" tabindex="0">pick</div>' },
   { check: "faint", name: "字和底色太接近", bad: '<p style="background:#fff;color:#ddd">faint</p>', good: '<p style="background:#fff;color:#333">clear</p>' },
 ];
 

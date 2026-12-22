@@ -43,7 +43,7 @@ export function Scatter({ points, label, empty, format, onPick }: { points: Scat
         <text x={PAD.left} y={H - 4} style={{ fontSize: 11, fill: "var(--fg3)" }}>{time(g.t0)}</text>
         <text x={width - 8} y={H - 4} textAnchor="end" style={{ fontSize: 11, fill: "var(--fg3)" }}>{time(g.t1)}</text>
         {g.xy.map((p, i) => (
-          <circle
+          <circle data-mouse-twin=""
             key={points[i].key}
             cx={PAD.left + p.x}
             cy={PAD.top + p.y}

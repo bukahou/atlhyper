@@ -51,7 +51,7 @@ export function PostmortemCard({ incident }: { incident: PostmortemIncident }) {
   const manage = can("incident.manage");
   const query = useQuery(postmortemQuery(incident.id, manage));
   return (
-    <Fold id={POSTMORTEM_ANCHOR} title={s.title} aside={query.data ? <Tag tone={STATUS_TONE[query.data.status] ?? ""}>{s.status[query.data.status]}</Tag> : <span>{s.aside}</span>}>
+    <Fold id={POSTMORTEM_ANCHOR} title={s.title} aside={query.data ? <Tag tone={STATUS_TONE[query.data.status] ?? ""}>{s.status[query.data.status]}</Tag> : <span>{query.isError ? t.ui.states.loadFailed : s.aside}</span>}>
       {manage ? <QueryBlock query={query}>{(p) => <PostmortemBody p={p} incident={incident} />}</QueryBlock> : <Locked need="incident.manage" />}
     </Fold>
   );

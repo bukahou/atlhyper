@@ -15,12 +15,10 @@ export const servicesJa: typeof servicesZh = {
   seriesStep: "グラフは 1 点 {step}",
   asOf: "{time} 時点のデータ",
   empty: "この期間にサーバー側のトレースデータはありません。",
-  noMatch: "この名前空間にはサービスがありません。",
   untraced: {
     title: "トレースデータのないサービス",
     aside: "{count} 個 · Pod・ランタイム・プロファイル・K8s 情報は見られます",
     empty: "ありません。セレクター付きの Service はすべてトレースデータがあります。",
-    noMatch: "この名前空間にはありません。",
     tag: "トレースデータなし",
     idleTag: "この期間はリクエストなし",
     also: "同じ Pod のほかの Service：{names}",

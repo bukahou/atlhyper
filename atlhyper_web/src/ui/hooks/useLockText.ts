@@ -14,6 +14,7 @@ import { fill } from "@/ui/format/template";
 export interface LockText {
   title: string; // 「要『运维』权限才能看」
   hint: string; // 登录 / 联系管理员
+  need: string; // 「运维」权限：写进句子里用（要{need}才能看）
   loggedIn: boolean;
 }
 
@@ -27,5 +28,6 @@ export function useLockText(perm: Permission, verb: "see" | "do" = "see"): LockT
   const title = levelName
     ? fill(verb === "see" ? s.lockedNeedSee : s.lockedNeedDo, { level: levelName })
     : verb === "see" ? s.lockedSee : s.lockedDo;
-  return { title, hint: loggedIn ? s.lockedAskAdmin : s.lockedLogin, loggedIn };
+  const need = levelName ? fill(s.needLevel, { level: levelName }) : s.needHigher;
+  return { title, need, hint: loggedIn ? s.lockedAskAdmin : s.lockedLogin, loggedIn };
 }

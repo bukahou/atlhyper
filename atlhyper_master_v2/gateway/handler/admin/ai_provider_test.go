@@ -41,7 +41,7 @@ func postJSON(t *testing.T, h http.HandlerFunc, method, path, body string) *http
 	t.Helper()
 	mux := http.NewServeMux()
 	for _, pattern := range []string{"/api/v2/ai/providers", "/api/v2/ai/providers/{id}", "/api/v2/ai/providers/{id}/roles",
-		"/api/v2/ai/budgets", "/api/v2/ai/budgets/{role}", "/api/v2/ai/settings"} {
+		"/api/v2/ai/budgets", "/api/v2/ai/budgets/{role}"} {
 		mux.HandleFunc(pattern, h)
 	}
 	rec := httptest.NewRecorder()

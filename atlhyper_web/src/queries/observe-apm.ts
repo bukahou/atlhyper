@@ -18,6 +18,7 @@ import type { ServiceSeriesScope } from "@/api/observe-apm";
 import type { CorrelationSubject, TraceFilter } from "@/types/observe-query";
 import { apmKeys } from "./keys";
 import { REFRESH } from "./refresh";
+import { withFields } from "@/lib/unreadable";
 
 // ============================================================
 // 服务详情层：某一个服务的数据
@@ -75,7 +76,7 @@ export function apmTraceDetailQuery(clusterId: string, traceId: string, canReadT
 export function tracesOverviewQuery(clusterId: string, service: string, env: string | null, range: TimeRangeParams) {
   return queryOptions({
     queryKey: apmKeys.overview(clusterId, service, env, range),
-    queryFn: ({ signal }) => getTracesOverview(clusterId, service, env, range, signal),
+    queryFn: async ({ signal }) => withFields(await getTracesOverview(clusterId, service, env, range, signal), "service", "services"),
     refetchInterval: REFRESH.moderate,
     staleTime: REFRESH.moderate,
     enabled: clusterId !== "",

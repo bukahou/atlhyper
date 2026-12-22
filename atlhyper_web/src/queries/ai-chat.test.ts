@@ -8,33 +8,17 @@ const chatApi = vi.hoisted(() => ({
   createConversation: vi.fn(),
   deleteConversation: vi.fn(),
 }));
-const providerApi = vi.hoisted(() => ({ getAISettings: vi.fn() }));
 vi.mock("@/api/ai", () => chatApi);
-vi.mock("@/api/ai-provider", () => providerApi);
 
-import { aiChatReadinessQuery, conversationListQuery, conversationMessagesQuery, conversationRetentionNote, createConversationMutation, deleteConversationMutation } from "./ai-chat";
+import { conversationListQuery, conversationMessagesQuery, conversationRetentionNote, createConversationMutation, deleteConversationMutation } from "./ai-chat";
 import { aiChatKeys } from "./keys";
 
 beforeEach(() => {
-  for (const call of [...Object.values(chatApi), ...Object.values(providerApi)]) call.mockReset();
-});
-
-describe("aiChatReadinessQuery", () => {
-  it("没有 ai.chat 权限时不发请求", () => {
-    expect(aiChatReadinessQuery(false).enabled).toBe(false);
-    expect(aiChatReadinessQuery(true).enabled).toBe(true);
-  });
-
-  it("返回解包后的设置，带取消信号", async () => {
-    providerApi.getAISettings.mockResolvedValue({ data: { chatReady: true } });
-
-    expect(await new QueryClient().fetchQuery(aiChatReadinessQuery(true))).toEqual({ chatReady: true });
-    expect(providerApi.getAISettings.mock.calls[0][0]).toBeInstanceOf(AbortSignal);
-  });
+  for (const call of Object.values(chatApi)) call.mockReset();
 });
 
 describe("conversationListQuery / conversationMessagesQuery", () => {
-  it("AI 不可用或没有权限时不取；没有选中对话时不取消息", () => {
+  it("没有权限时不取；没有选中对话时不取消息", () => {
     expect(conversationListQuery(false).enabled).toBe(false);
     expect(conversationListQuery(true).enabled).toBe(true);
     expect(conversationMessagesQuery(3, false).enabled).toBe(false);

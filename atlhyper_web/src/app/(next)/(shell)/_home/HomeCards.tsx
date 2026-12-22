@@ -32,6 +32,8 @@ import { DomainsTable } from "@/ui/slo/DomainsTable";
 import { splitQuiet } from "@/ui/slo/quiet";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
+import { LoadFailed } from "@/ui/states/LoadFailed";
+import { notFetched } from "@/lib/view-error";
 
 const toneOf = (tone: string): Tone => (tone === "warn" || tone === "crit" ? tone : "");
 
@@ -47,6 +49,16 @@ function Titled({ title, window }: { title: ReactNode; window: string }) {
 const LAST_HOUR = uiRangeParams({ kind: "preset", preset: "1h" });
 /** 总览的服务、对外入口两张卡并排，各列几行 */
 const HOME_ROWS = 6;
+
+/** 总览的节点一排三个，最多三排 */
+const HOME_NODES = 9;
+
+/** 放得下时照原样全列；放不下时有问题的先列，其余照原来的先后 */
+export function homeNodes<T extends { status: { tone: string } }>(nodes: T[]): T[] {
+  if (nodes.length <= HOME_NODES) return nodes;
+  const calm = (x: T) => x.status.tone === "ok";
+  return [...nodes.filter((x) => !calm(x)), ...nodes.filter(calm)].slice(0, HOME_NODES);
+}
 
 export function HomeServices({ clusterId }: { clusterId: string }) {
   const { t } = useI18n();
@@ -112,9 +124,11 @@ export function HomeNodes({ clusterId }: { clusterId: string }) {
     </div>
   );
   return (
-    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.infra()}>{query.data ? fill(h.aside, { n: query.data.length }) : h.asidePlain}</UiLink>} className="c5">
+    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.infra()}>{!query.data ? h.asidePlain : query.data.length > HOME_NODES ? fill(h.asideTop, { shown: HOME_NODES, n: query.data.length }) : fill(h.aside, { n: query.data.length })}</UiLink>} className="c5">
       <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={h.empty}>
-        {(nodes) => (
+        {(all) => {
+          const nodes = homeNodes(all);
+          return (
           <div className={`node-grid${nodes.length === 4 || nodes.length === 2 ? " two-col" : ""}`}>
             {nodes.map((x) => {
               const missing = new Set(x.unavailable ?? []);
@@ -138,7 +152,8 @@ export function HomeNodes({ clusterId }: { clusterId: string }) {
               );
             })}
           </div>
-        )}
+          );
+        }}
       </QueryBlock>
     </Card>
   );
@@ -155,6 +170,7 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
   const w = t.ui.home.win;
   // 条数来自快照的摘要、柱图与「出现最多的错误」各按自己的接口：三个窗口各写各的
   const parts = [
+    notFetched(summary) ? h.totalFailed : "",
     s ? `${fill(h.total, { window: windowText(s.window, w), n: grouped(s.totalEntries) })} · ${fill(h.errors, { n: grouped(s.severityCounts.ERROR ?? 0) })}` : "",
     histogram.data?.window ? fill(h.chart, { window: windowText(histogram.data.window, w) }) : "",
   ];
@@ -171,8 +187,10 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
             {fill(h.topError, { window: errorsWindow, service: topError.service, n: grouped(topError.count) })}
             <code>{topError.sampleMessage ? `${topError.type || topError.operation}: ${topError.sampleMessage}` : topError.type || topError.operation}</code>
           </UiLink>
+        ) : errors.data ? (
+          <div className="logs-top">{fill(h.noErrors, { window: errorsWindow })}</div>
         ) : (
-          errors.data && <div className="logs-top">{fill(h.noErrors, { window: errorsWindow })}</div>
+          notFetched(errors) && <div className="logs-top"><LoadFailed query={errors} line what={h.topErrorFailed} /></div>
         )
       }
     />

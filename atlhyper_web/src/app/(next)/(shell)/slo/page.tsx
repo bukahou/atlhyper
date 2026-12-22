@@ -27,6 +27,7 @@ import { DomainsTable } from "@/ui/slo/DomainsTable";
 import { splitQuiet } from "@/ui/slo/quiet";
 import { SloStats } from "./_parts/SloStats";
 import { ProbesCard } from "./_parts/ProbesCard";
+import { BlockBoundary } from "@/ui/states/BlockBoundary";
 
 /** 选中入口的详情从这里开始（点表里一行后滚到这里） */
 const DETAIL_ID = "slo-domain-detail";
@@ -57,8 +58,8 @@ export default function SloPage() {
         desc={`${s.desc}${window ? ` ${basis}${fill(s.window, { window: windowName })}${note}` : ""}`}
       />
       <InsightLine query={insight} />
-      <SloStats summary={query.data?.summary} failed={query.isError} />
-      <Card title={s.table.title} aside={<span>{fill(s.table.hint, { count: domains.length })}</span>} className="c12">
+      <BlockBoundary card="c12"><SloStats summary={query.data?.summary} error={query.error} /></BlockBoundary>
+      <Card title={s.table.title} aside={query.data && <span>{fill(s.table.hint, { count: domains.length })}</span>} className="c12">
         <QueryBlock signal="slo" query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={s.table.empty}>
           {(d) => (
             <EntryRows

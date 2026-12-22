@@ -12,10 +12,11 @@ import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { Dot, Skeleton } from "@/ui/primitives/basic";
 import { useSignalStale } from "@/ui/states/Stale";
 import { kpiWindowText } from "./kpi-window";
+import { viewErrorCode } from "@/lib/view-error";
 
 const KEYS = ["rps", "error_rate", "p95", "risk"] as const;
 
-export function KpiCards({ brief, pending }: { brief?: OverviewBrief; pending: boolean }) {
+export function KpiCards({ brief, pending, error }: { brief?: OverviewBrief; pending: boolean; error: unknown }) {
   const { t } = useI18n();
   const h = t.ui.home;
   const text = usePhraseText();
@@ -62,8 +63,14 @@ export function KpiCards({ brief, pending }: { brief?: OverviewBrief; pending: b
                   <Sparkline values={k.series.filter((v): v is number => v !== null)} tone={tone} />
                 </div>
               </div>
+            ) : pending ? (
+              <Skeleton width="50%" />
             ) : (
-              pending && <Skeleton width="50%" />
+              // 简报没取到：四个数都没有，不留一张空卡
+              <>
+                <div className="kpi-v"><strong>—</strong></div>
+                <p>{viewErrorCode(error) === "no_snapshot" ? t.ui.states.noSnapshotShort : t.ui.states.loadFailed}</p>
+              </>
             )}
           </section>
         );

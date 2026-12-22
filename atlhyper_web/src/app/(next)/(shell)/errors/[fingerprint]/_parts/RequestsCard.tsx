@@ -13,6 +13,7 @@ import { logLevelTone } from "@/ui/logs/log-level";
 import { paths, type PathRange } from "@/ui/paths";
 import { Dot, UiLink } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
+import { NeedText } from "@/ui/states/Locked";
 
 /** 第一条请求的日志先列几条 */
 const LOGS_SHOWN = 3;
@@ -62,7 +63,7 @@ export function RequestsCard({ d, keepRange, messageAbove, wide }: { d: ErrorGro
 function SampleLogs({ d, keepRange }: { d: ErrorGroupDetail; keepRange: PathRange }) {
   const { t } = useI18n();
   const x = t.ui.errors.detail.requests;
-  if (d.locks.logs) return <p className="ed-diff">{x.logsLocked}</p>;
+  if (d.locks.logs) return <p className="ed-diff"><NeedText need="logs.read" text={x.logsLocked} /></p>;
   if (d.logs.length === 0) return <p className="ed-diff">{x.noLogs}</p>;
   const line = (l: ErrorGroupDetail["logs"][number], i: number) => (
     <li key={`${l.at}/${i}`}>

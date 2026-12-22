@@ -101,7 +101,7 @@ export const conformanceJa: typeof conformanceZh = {
   unrecognized: {
     title: "受け取ったが認識できない名前",
     hint: "対照表にない古い名前、規約にない属性、型が違うメトリクス。名前だけを示し、値は示しません。",
-    hidden: "{count} 個あります。名前に業務情報が含まれる可能性があるため、トレース属性を閲覧できる人だけに表示します。",
+    hidden: "{count} 個あります。名前に業務情報が含まれる可能性があるため、見るには{need}が必要です。",
     none: "ありません。",
     truncated: "先頭の {limit} 個のみ表示（全 {count} 個）。",
     reasons: { deprecated: "旧名", custom: "規約外", type_mismatch: "型が不一致" },

@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * 顶栏与侧栏的下拉：贴着触发按钮出现，放不下时往上翻；点外面或 Esc 关闭。
+ * 顶栏与侧栏的下拉：贴着触发按钮出现，放不下时往上翻；点外面或 Esc 关闭，焦点回到触发按钮。
  * 下拉挂到 body 上（portal）：顶栏带 backdrop-filter，按规范它是 fixed 后代的包含块（Firefox 照此实现），
  * 留在顶栏里时按视口算的坐标会整体偏移一个侧栏宽。
  */
 import { createPortal } from "react-dom";
 import { useEscapeLayer } from "./useEscapeLayer";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useFocusScope } from "./useFocusScope";
 
 /**
  * 一个触发按钮和它的下拉：自己管开关；按钮用回调 ref 把元素放进 state（渲染时不读 ref）。
@@ -63,9 +64,10 @@ export function Popover({ anchor, onClose, children }: { anchor: HTMLElement | n
     return () => document.removeEventListener("mousedown", onDown);
   }, [anchor, onClose]);
   useEscapeLayer(onClose);
+  useFocusScope(box, { ready: pos !== null });
 
   return createPortal(
-    <div ref={box} className="pop" role="dialog" style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden", top: 0, left: 0 }}>
+    <div ref={box} className="pop" tabIndex={-1} role="dialog" style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden", top: 0, left: 0 }}>
       {children}
     </div>,
     document.body,

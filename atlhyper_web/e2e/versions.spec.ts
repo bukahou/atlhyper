@@ -27,7 +27,7 @@ function countLoads(page: Page): () => number {
 
 test.afterEach(({ consoleErrors }) => {
   // 画不出来的那一块 React 会把原因写进控制台，正是这里要造的
-  consoleErrors.splice(0, consoleErrors.length, ...consoleErrors.filter((e) => !/TypeError|UnreadableResponse|has no|Error: /.test(e)));
+  consoleErrors.splice(0, consoleErrors.length, ...consoleErrors.filter((e) => !/TypeError|has no |lacks a |Error: /.test(e)));
 });
 
 test("网页还是这一版：只有对不上的那一块写没取到，换齐后重试就有", async ({ page, app, backend, t }) => {

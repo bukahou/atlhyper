@@ -37,6 +37,9 @@ export class OtherVersion {
   constructor(readonly body: unknown) {}
 }
 
-type Reply<K extends RouteKey> = ReplyOf<K> | Failure | OtherVersion;
+/** 没答成：程序出错、网关替它回的那种 500，不在规格里写着的（不按规格核对） */
+export class Broken {}
+
+type Reply<K extends RouteKey> = ReplyOf<K> | Failure | OtherVersion | Broken;
 export type Handler<K extends RouteKey> = ReplyOf<K> | ((request: FakeRequest<K>) => Reply<K> | Promise<Reply<K>>);
 export type Handlers = { [K in RouteKey]?: Handler<K> };

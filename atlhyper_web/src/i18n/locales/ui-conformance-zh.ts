@@ -106,7 +106,7 @@ export const conformanceZh = {
   unrecognized: {
     title: "收到了但不认识的名字",
     hint: "旧到对照表里没有的名字、不在约定里的属性、类型不对的指标。只列名字，不列值。",
-    hidden: "有 {count} 个。名字可能带业务信息，能看链路属性的人才看得到。",
+    hidden: "有 {count} 个。名字可能带业务信息，要{need}才能看。",
     none: "没有。",
     truncated: "只列了前 {limit} 个，共 {count} 个。",
     reasons: { deprecated: "旧名", custom: "不在约定里", type_mismatch: "类型不符" } satisfies Table<Schemas["ConformanceName"]["reason"]> as Table<Schemas["ConformanceName"]["reason"]>,

@@ -1112,23 +1112,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/ai/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** AI 设置：是否已有模型负责对话 */
-        get: operations["getAISettings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/ai/budgets": {
         parameters: {
             query?: never;
@@ -8690,6 +8673,8 @@ export interface components {
             conversations: components["schemas"]["AIConversation"][];
             /** @description 多少天没再提问的对话会自动删除（取 MASTER_AI_CONVERSATION_RETENTION 的实际值，不足一天按一天）；0 = 不清理 */
             retentionDays: number;
+            /** @description 有没有给对话分配模型；没有时提不了问（额度用完不算，提问时会说） */
+            chatReady: boolean;
         };
         AIConversation: {
             id: number;
@@ -15776,35 +15761,6 @@ export interface operations {
             };
         };
     };
-    getAISettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AISettings"];
-                };
-            };
-            /** @description 读取失败 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
     listAIRoleBudgets: {
         parameters: {
             query?: never;
@@ -17963,6 +17919,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listPVs: {
@@ -17989,6 +17954,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -18021,6 +17995,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listNetworkPolicies: {
@@ -18049,6 +18032,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -18081,6 +18073,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listHTTPRoutes: {
@@ -18109,6 +18110,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -18141,6 +18151,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listResourceQuotas: {
@@ -18169,6 +18188,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -18201,6 +18229,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listK8sServiceAccounts: {
@@ -18231,6 +18268,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listConfigMaps: {
@@ -18259,6 +18305,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -18293,6 +18348,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listSecrets: {
@@ -18321,6 +18385,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -20196,6 +20269,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listStatefulSets: {
@@ -20224,6 +20306,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -20256,6 +20347,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listJobs: {
@@ -20286,6 +20386,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listCronJobs: {
@@ -20314,6 +20423,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -20348,6 +20466,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -21223,6 +21350,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

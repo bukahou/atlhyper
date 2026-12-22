@@ -113,7 +113,8 @@ export const askZh = {
   recentMeta: "{time} · {n} 条消息",
   noRecent: "还没有调查过。",
   autoDelete: "{n} 天没有再提问的对话会自动删除。",
-  notReady: "AI 还没配置好（没给对话分配模型），先到设置里配置。",
+  notReady: "还不能提问：没有给对话分配模型。",
+  notReadyAskAdmin: "请管理员到设置里分配。",
   settings: "去设置",
   suggestions: [
     { icon: "alert", q: "现在有什么需要我注意的？", sub: "看风险最高的实体和进行中的事件" },

@@ -12,6 +12,7 @@ import { useLockText } from "@/ui/hooks/useLockText";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { AccessPending, useAccessPendingText } from "./Connection";
+import { fill } from "@/ui/format/template";
 
 /** 权限还没取到时（取到之前一律视为无权限）先显示「正在确认权限」或「连不上」，取到了还没有才显示锁 */
 export function Locked({ need, note }: { need: Permission; note?: ReactNode }) {
@@ -36,4 +37,10 @@ export function LockedAction({ need, children }: { need: Permission; children: R
   const ready = useSessionReady();
   const pending = useAccessPendingText();
   return <LockedBtn title={ready ? text.title : pending}>{children}</LockedBtn>;
+}
+
+/** 一句话里写明要什么权限：模板里的 {need} 填「『运维』权限」 */
+export function NeedText({ need, text, values }: { need: Permission; text: string; values?: Record<string, string | number> }) {
+  const lock = useLockText(need);
+  return <>{fill(text, { ...values, need: lock.need })}</>;
 }

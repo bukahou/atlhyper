@@ -5,7 +5,6 @@
  * 规则都在后端（codelocate）；要 code.read，没有时锁着。
  */
 import { useQuery } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import type { ServiceCodeSourceDetail } from "@/api/code";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
@@ -19,6 +18,8 @@ import { Card, CardBody, Empty, Kv } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { Locked } from "@/ui/states/Locked";
 import { paths } from "@/ui/paths";
+import { LoadFailed } from "@/ui/states/LoadFailed";
+import { isNotFound } from "@/lib/view-error";
 
 export function ServiceCodeSource({ namespace, name, env }: { namespace: string; name: string; env?: string }) {
   const { t } = useI18n();
@@ -28,7 +29,7 @@ export function ServiceCodeSource({ namespace, name, env }: { namespace: string;
   const q = useQuery(codeSourceQuery(clusterId, namespace, name, env ?? "", can));
   let body;
   if (!can) body = <Locked need="code.read" />;
-  else if (q.isError) body = <Empty>{isAxiosError(q.error) && q.error.response?.status === 404 ? c.card.notFound : c.card.failed}</Empty>;
+  else if (q.isError) body = isNotFound(q.error) ? <Empty>{c.card.notFound}</Empty> : <LoadFailed query={q} />;
   else if (!q.data) body = <Empty>{c.card.loading}</Empty>;
   else body = <SourceBody d={q.data} />;
   return (
