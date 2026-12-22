@@ -1,12 +1,13 @@
 /**
  * 方案的查询与两个写操作。有方案在执行、观察或改回去时 10 秒一刷，否则慢档。
  */
-import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { approvePlan, keepPlan, listPlans } from "@/api/plans";
-import { planKeys } from "./keys";
+import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
+import { approvePlan, keepPlan, listPlans, type ActionPlan } from "@/api/plans";
+import { capacityKeys, planKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
 const RUNNING = new Set(["executing", "watching", "rolling_back"]);
+const CAPACITY_SOURCE = "capacity";
 
 export function plansQuery(clusterId: string, incidentId: string) {
   return queryOptions({
@@ -18,11 +19,21 @@ export function plansQuery(clusterId: string, incidentId: string) {
   });
 }
 
-/** 批准并执行；成功后重取方案（状态随后在后台变成观察中或失败） */
+/**
+ * 批准 / 只要方案之后重取方案；从容量页生成的另重取容量（那一页的建议与方案列表是同一次取回来的）。
+ * 被拒时方案可能已经作废或被取代，不知道是哪个来源的：两样都重取
+ */
+async function refreshAfterAction(client: QueryClient, plan: ActionPlan | undefined) {
+  const jobs = [client.invalidateQueries({ queryKey: planKeys.all })];
+  if (!plan || plan.source === CAPACITY_SOURCE) jobs.push(client.invalidateQueries({ queryKey: capacityKeys.all }));
+  await Promise.all(jobs);
+}
+
+/** 批准并执行；之后状态在后台变成观察中或失败 */
 export function approvePlanMutation() {
   return mutationOptions({
     mutationFn: (id: string) => approvePlan(id),
-    onSuccess: (_plan, _id, _r, context) => context.client.invalidateQueries({ queryKey: planKeys.all }),
+    onSettled: (plan, _err, _id, _r, context) => refreshAfterAction(context.client, plan),
   });
 }
 
@@ -30,6 +41,6 @@ export function approvePlanMutation() {
 export function keepPlanMutation() {
   return mutationOptions({
     mutationFn: (id: string) => keepPlan(id),
-    onSuccess: (_plan, _id, _r, context) => context.client.invalidateQueries({ queryKey: planKeys.all }),
+    onSettled: (plan, _err, _id, _r, context) => refreshAfterAction(context.client, plan),
   });
 }

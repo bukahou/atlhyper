@@ -36,6 +36,9 @@ const STATUS_TONE: Record<string, Tone> = { succeeded: "ok", failed: "crit", rol
 const STEP_OF: Record<string, number> = { proposed: 1, executing: 2, watching: 3 };
 const CAPTURE_STEP_OF: Record<string, number> = { proposed: 1, executing: 2 };
 
+/** 一份方案在页面上的锚点（容量表里已有方案的那一项点过来） */
+export const planAnchor = (id: string) => `plan-${id}`;
+
 function failureText(err: unknown, errors: Record<string, string>, fallback: string): string {
   const code = isAxiosError(err) ? err.response?.data?.code : undefined;
   return (typeof code === "string" && errors[code]) || fallback;
@@ -59,7 +62,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
     const steps = capture ? [s.steps.proposed, s.steps.approve, s.steps.capture] : [s.steps.proposed, s.steps.approve, s.steps.execute, watchText(p, s)];
     const status = (capture && s.captureStatus[p.status]) || s.status[p.status] || p.status;
     return (
-      <div key={p.id} className="plan">
+      <div key={p.id} id={planAnchor(p.id)} className="plan">
         <div className="plan-hd">
           <b>{p.title || changeText(p.change, s.change, kinds)}</b>
           <Tag tone={STATUS_TONE[p.status] ?? ""}>{status}</Tag>

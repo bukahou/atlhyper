@@ -1,5 +1,6 @@
 /** 事件：计划内的单独看得见；详情页第一屏就有原因与怎么办，序号与标题在同一行 */
 import { ACTIVE_INCIDENT, activeIncident, investigation, plannedDetail, plannedIncident, rolledBackPlan } from "./data/incidents";
+import { infraData } from "./data/infra";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
 import { paths } from "@/ui/paths";
@@ -87,4 +88,13 @@ test("事件详情：方案没读到时写没取到，不当成没有方案", as
   const block = page.locator(".if-plans").filter({ hasText: t.ui.incidentPage.next.plans });
   await expect(block.getByText(t.ui.states.loadFailed)).toBeVisible();
   consoleErrors.length = 0;
+});
+
+test("容量：已有方案的建议点得到那一份", async ({ page, app, backend, t }) => {
+  const plan = { ...rolledBackPlan, id: "plan-cap", incidentId: "", source: "capacity" as const, title: "" };
+  const table = infraData["GET /api/v2/capacity/rightsizing"];
+  backend.on("GET /api/v2/capacity/rightsizing", { ...table, plans: [plan], items: table.items.map((it, i) => (i === 0 ? { ...it, planOpen: true, openPlanId: plan.id } : it)) });
+  await app.open(paths.capacity());
+  await page.getByRole("link", { name: t.ui.capacity.rightsizing.openPlan }).click();
+  await expect(page.locator(`#plan-${plan.id}`)).toBeInViewport();
 });

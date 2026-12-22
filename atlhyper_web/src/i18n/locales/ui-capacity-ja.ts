@@ -95,6 +95,7 @@ export const capacityJa: typeof capacityZh = {
     },
     resources: { cpu: "CPU ", memory: "メモリ" },
     plan: "プランを作成",
+    openPlan: "作成済みのプランを見る",
     proposed: "プランを作成しました。下の「ここから作成したプラン」で承認してください",
     failed: "プランを作成できませんでした。もう一度お試しください",
     proposeFailed: {
