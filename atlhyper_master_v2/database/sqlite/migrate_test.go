@@ -1292,3 +1292,31 @@ func TestMigrate_MaintenanceWindows_ExistingV81Database(t *testing.T) {
 		}
 	}
 }
+
+// 第 83 版：接入体检的结果；在第 82 版的已有库上升级（已有的维护时段不动），空库直接建
+func TestMigrate_ConformanceReports_ExistingV82Database(t *testing.T) {
+	t.Parallel()
+	existing := openTestDBAt(t, 82)
+	if _, err := existing.Exec(`INSERT INTO maintenance_windows (name, kind, starts_at, ends_at, weekdays, start_time, duration_minutes, time_zone, enabled, created_by, created_at, updated_at)
+		VALUES ('w', 'once', '2026-01-05T03:00:00Z', '2026-01-05T04:00:00Z', '', '', 0, '', 1, 'a', '2026-01-05T03:00:00Z', '2026-01-05T03:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, existing, `SELECT name FROM maintenance_windows`); got != "w" {
+		t.Errorf("已有的维护时段不动：%q", got)
+	}
+	empty := openTestDB(t)
+	if err := migrate(empty); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	for _, db := range []*sql.DB{existing, empty} {
+		if _, err := db.Exec(`INSERT INTO conformance_reports (cluster_id, checked_at, report_json) VALUES ('c1', '2026-01-05T03:00:00Z', '{}')`); err != nil {
+			t.Errorf("建好就能写: %v", err)
+		}
+		if _, err := db.Exec(`INSERT INTO conformance_reports (cluster_id, checked_at, report_json) VALUES ('c1', '2026-01-05T04:00:00Z', '{}')`); err == nil {
+			t.Error("一个集群只有一行")
+		}
+	}
+}

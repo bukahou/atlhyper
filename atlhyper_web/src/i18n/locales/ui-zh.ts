@@ -89,7 +89,7 @@ export const uiZh = {
   states: {
     loading: "加载中",
     loadFailed: "这一块没取到数据",
-    refreshFailed: "刷新失败，显示的是上一次的数据",
+    refreshFailed: "刷新失败，显示的是 {time} 取到的数据",
     noSnapshot: "这个集群还没有上报数据。Agent 连上后一分钟内会有。",
     noClusterTitle: "还没有集群在上报",
     noClusterDesc: "登记一个集群、部署 Agent，一两分钟后这里就有数据。",
@@ -101,6 +101,17 @@ export const uiZh = {
     lockedLogin: "登录后，由管理员开通权限。",
     lockedAskAdmin: "请管理员给你开通。",
     checkingAccess: "正在确认权限…",
+    // 连不上后端：与「没有集群」「没权限」分开说
+    connection: {
+      lost: "连不上 AtlHyper，正在重连",
+      showing: "页面上的数据停在 {time}，连上后自动刷新",
+      title: "连不上 AtlHyper",
+      autoRetry: "正在重连，连上后自动刷新，不用重新打开页面。",
+      notAnswered: "这次没取到",
+      accessUnknown: "没取到你的权限",
+      clusterUnknown: "集群列表没取到",
+      clusterAwaiting: "还没报上来数据",
+    },
     // {need}：要哪一级才能看（useLockText）；{hint}：登录 / 请管理员开通
     demoBanner: "这一页是演示数据：{need}。{hint}",
     stale: "数据旧了 · 最后是 {time}",
@@ -1076,6 +1087,7 @@ export const uiZh = {
       stale: ["数据旧了", "这一块的数据来源断了（后端判定）。内容变淡，标出最后的时间。"],
       notInstrumented: ["这个服务没接入", "运行时、剖析、AI 应用都靠服务自己上报。没接入的要写明缺什么、怎么接，不能只留一片空白。"],
       noCluster: ["还没接入集群", "第一次用的时候。"],
+      lost: ["连不上", "后端正在重启或网络断了。不说成没有集群、没有权限；有上一份数据就接着显示。"],
     },
     emptySample: "最近 1 小时没有慢请求。出现慢请求时，这里会列出来。",
     errorSample: ["这一块没取到数据", "时序数据库 30 秒没有回应。其它块不受影响。"],

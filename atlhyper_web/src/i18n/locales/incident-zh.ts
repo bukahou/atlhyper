@@ -7,7 +7,11 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   ongoingFor: "已持续 {duration}",
   clearingFor: "持续 {duration}后风险回落，再稳 {remaining}进入恢复观察",
   actualRecovery: "服务恢复：{time}",
-  actualRecoveryUnknown: "服务恢复：未知",
+  riskFell: {
+    no_ready_state: "风险回落：{time}（指标回到平时的时刻；{kind}没有就绪状态，没有单独的服务恢复时刻）",
+    not_observed: "风险回落：{time}（指标回到平时的时刻；没看到它重新就绪，给不出服务恢复的时刻）",
+  },
+  actualRecoveryLost: "服务恢复：不知道（失联期间没有数据）",
   evidenceGaps: {
     line: "这一项证据不足：「{source}」{state}，最后可信时间 {time}",
     lineNoTime: "这一项证据不足：「{source}」{state}",

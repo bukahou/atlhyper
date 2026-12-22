@@ -24,7 +24,8 @@ export interface Row {
   after?: ReactNode; // 展开在这一行下面的内容
 }
 
-export function Table({ columns, rows, label }: { columns: Column[]; rows: Row[]; label?: string }) {
+/** dense：列多、放在半宽卡片里时收紧列距，免得最后几列被挤到要横着滚才看得到 */
+export function Table({ columns, rows, label, dense }: { columns: Column[]; rows: Row[]; label?: string; dense?: boolean }) {
   const template = columns.map((c) => c.width).join(" ");
   const cell = (c: Column, content: ReactNode) => (
     <span key={c.key} className={`${c.align === "right" ? "r " : ""}${c.wrap ? "wrapc" : ""}`}>
@@ -33,7 +34,7 @@ export function Table({ columns, rows, label }: { columns: Column[]; rows: Row[]
   );
   return (
     <div className="tblwrap">
-      <div className="tbl" style={{ ["--cols" as string]: template }} role="table" aria-label={label}>
+      <div className={dense ? "tbl dense" : "tbl"} style={{ ["--cols" as string]: template }} role="table" aria-label={label}>
         <div className="tr th" role="row">
           {columns.map((c) => cell(c, c.header))}
         </div>

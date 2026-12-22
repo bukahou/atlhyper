@@ -25,7 +25,7 @@ export function Drawer({ label, onClose, children }: { label: string; onClose: (
     <>
       <div className="scrim" onClick={onClose} />
       <aside ref={panel} tabIndex={-1} className="drawer" role="dialog" aria-modal="true" aria-label={label}>
-        <button className="icbtn x" type="button" aria-label={t.ui.common.close} onClick={onClose}>
+        <button className="icbtn x" type="button" aria-label={t.ui.common.close} title={t.ui.common.close} onClick={onClose}>
           <Icon name="x" />
         </button>
         {children}

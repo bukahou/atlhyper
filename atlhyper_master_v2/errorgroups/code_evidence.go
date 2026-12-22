@@ -96,7 +96,7 @@ func (s *Service) episodeStart(ctx context.Context, q DetailQuery, ref groupRef,
 	if err != nil {
 		return time.Time{}, err
 	}
-	cur := recurrenceOf(eps, q.To).Current
+	cur := recurrenceOf(eps, q.To, "").Current
 	if cur == nil {
 		return time.Time{}, nil
 	}

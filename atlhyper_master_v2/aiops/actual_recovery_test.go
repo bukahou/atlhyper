@@ -63,6 +63,29 @@ func TestActualRecoveryOf(t *testing.T) {
 		t.Errorf("服务主体拿不到：%+v", got)
 	}
 
+	// 拿不到时说清为什么，并给风险回落的时刻（与页头「持续了多久」同一个终点）
+	fell := start.Add(23 * time.Minute)
+	for name, c := range map[string]struct {
+		d      *IncidentDetail
+		reason string
+	}{
+		"服务没有就绪状态":     {detail("shop/service/web", StateRecovery, 23*60), RecoveryUnknownNoReadyState},
+		"入口没有就绪状态":     {detail("shop/ingress/web", StateStable, 23*60), RecoveryUnknownNoReadyState},
+		"工作负载没看到重新就绪": {detail("shop/deployment/web", StateRecovery, 23*60), RecoveryUnknownNotObserved},
+	} {
+		if got := ActualRecoveryOf(c.d, snapWith(), nil, now); got == nil || got.At != nil || got.UnknownReason != c.reason || got.RiskFellAt == nil || !got.RiskFellAt.Equal(fell) {
+			t.Errorf("%s：%+v", name, got)
+		}
+	}
+	if got := ActualRecoveryOf(recovered, snapWith(readyPod("shop", "web-7f-a", "ReplicaSet", "web-7f", true, ready)), nil, now); got.UnknownReason != "" {
+		t.Errorf("拿到了就没有原因：%+v", got)
+	}
+	confirming := detail("shop/service/web", StateIncident, 38*60)
+	confirming.Clearing = NewIncidentClearing(start.Add(20*time.Minute), start.Add(33*time.Minute), now)
+	if got := ActualRecoveryOf(confirming, nil, nil, now); got.RiskFellAt == nil || !got.RiskFellAt.Equal(start.Add(20*time.Minute)) {
+		t.Errorf("确认中：风险回落用回落的时刻：%+v", got)
+	}
+
 	ongoing := detail("shop/deployment/web", StateIncident, 38*60)
 	if got := ActualRecoveryOf(ongoing, snapWith(readyPod("shop", "web-7f-a", "ReplicaSet", "web-7f", true, ready)), nil, now); got != nil {
 		t.Errorf("还没回落不给：%+v", got)
@@ -91,7 +114,7 @@ func TestActualRecoveryOf_LostClosed(t *testing.T) {
 	}
 	d.CloseReason = CloseReasonStale
 	for name, recorded := range map[string]*RecordedRecovery{"按现在的快照": nil, "记下过": {At: ready, Basis: ActualRecoveryPodsReady}} {
-		if got := ActualRecoveryOf(d, snap, recorded, closed); got == nil || got.At != nil || got.Basis != "" {
+		if got := ActualRecoveryOf(d, snap, recorded, closed); got == nil || got.At != nil || got.Basis != "" || got.UnknownReason != RecoveryUnknownLost || got.RiskFellAt != nil {
 			t.Errorf("%s：应写未知，实际 %+v", name, got)
 		}
 	}

@@ -87,7 +87,7 @@ export const uiJa: UiTranslations = {
   states: {
     loading: "読み込み中",
     loadFailed: "このブロックのデータを取得できませんでした",
-    refreshFailed: "更新に失敗しました。前回のデータを表示しています",
+    refreshFailed: "更新に失敗しました。{time} に取得したデータを表示しています",
     noSnapshot: "このクラスターからはまだデータが届いていません。Agent が接続すると 1 分以内に表示されます。",
     noClusterTitle: "まだデータを送っているクラスターがありません",
     noClusterDesc: "クラスターを登録して Agent をデプロイすると、1〜2 分でここにデータが表示されます。",
@@ -99,6 +99,16 @@ export const uiJa: UiTranslations = {
     lockedLogin: "ログイン後、管理者に権限を付与してもらってください。",
     lockedAskAdmin: "管理者に権限の付与を依頼してください。",
     checkingAccess: "権限を確認しています…",
+    connection: {
+      lost: "AtlHyper に接続できません。再接続しています",
+      showing: "表示中のデータは {time} 時点のものです。接続が戻ると自動で更新します",
+      title: "AtlHyper に接続できません",
+      autoRetry: "再接続しています。接続が戻ると自動で更新するので、ページを開き直す必要はありません。",
+      notAnswered: "今回は取得できませんでした",
+      accessUnknown: "権限を取得できませんでした",
+      clusterUnknown: "クラスター一覧を取得できませんでした",
+      clusterAwaiting: "まだデータが届いていません",
+    },
     // {need}：要哪一级才能看（useLockText）；{hint}：登录 / 请管理员开通
     demoBanner: "このページはデモデータです：{need}。{hint}",
     stale: "データが古くなっています · 最終 {time}",
@@ -1058,6 +1068,7 @@ export const uiJa: UiTranslations = {
       stale: ["データが古くなっています", "このブロックのデータ源が途切れています（バックエンドが判定）。内容を薄く表示し、最終時刻を示します。"],
       notInstrumented: ["このサービスは未接続", "ランタイム、プロファイル、AI アプリはサービス自身の報告が必要。未接続なら何が足りずどう接続するかを書き、空白にしない。"],
       noCluster: ["クラスター未接続", "初めて使うとき。"],
+      lost: ["接続できない", "サーバーの再起動中か、ネットワークが切れたとき。クラスターがない・権限がないとは書かず、前回のデータがあればそのまま表示します。"],
     },
     emptySample: "直近 1 時間に遅いリクエストはありません。遅いリクエストが出るとここに表示されます。",
     errorSample: ["このブロックのデータを取得できませんでした", "時系列データベースが 30 秒応答しません。ほかのブロックには影響ありません。"],

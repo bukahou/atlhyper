@@ -37,6 +37,8 @@ type ErrorRecurrence struct {
 	// Earlier 在 current 之前出现过几回；EarlierAtLeast = 只读了最近几回，实际可能更多
 	Earlier        int  `json:"earlier"`
 	EarlierAtLeast bool `json:"earlierAtLeast"`
+	// SeenBefore 第一次出现比记下来的最早一回还早：更早的那些没有单独记成一回，不能说成「第一次」「只有这几回」
+	SeenBefore bool `json:"seenBefore"`
 }
 
 // ErrorSampleCommon 几条样例有什么相同：相同的只说一次，表里只列不同的地方。没有样例、没有 traces.read 时都为假

@@ -133,7 +133,7 @@ export default function KitPage() {
               <label className="ask-box" style={{ flex: 1, minWidth: 220 }}>
                 <Icon name="spark" />
                 <input type="text" placeholder={k.askPlaceholder} aria-label={k.askPlaceholder} />
-                <button type="button" aria-label={k.send}>
+                <button type="button" aria-label={k.send} title={k.send}>
                   <Icon name="up" />
                 </button>
               </label>
@@ -224,6 +224,13 @@ export default function KitPage() {
               <b>{t.ui.states.noClusterTitle}</b>
               <span>{t.ui.states.noClusterDesc}</span>
               <Btn small variant="primary" href={paths.settings("clusters")}>{t.ui.states.goRegister}</Btn>
+            </div>
+          </StateCase>
+          <StateCase title={c.lost[0]} desc={c.lost[1]}>
+            <div className="lock">
+              <Icon name="alert" />
+              <b>{t.ui.states.connection.title}</b>
+              <span>{t.ui.states.connection.autoRetry}</span>
             </div>
           </StateCase>
         </div>

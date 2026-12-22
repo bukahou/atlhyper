@@ -55,7 +55,7 @@ func (s *aiServiceImpl) CreateConversation(ctx context.Context, userID int64, cl
 	conv := &database.AIConversation{
 		UserID:    userID,
 		ClusterID: clusterID,
-		Title:     title,
+		Title:     conversationTitle(title),
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
@@ -217,7 +217,7 @@ func toConversation(c *database.AIConversation) *Conversation {
 		ID:                c.ID,
 		UserID:            c.UserID,
 		ClusterID:         c.ClusterID,
-		Title:             c.Title,
+		Title:             shownTitle(c.Title),
 		MessageCount:      c.MessageCount,
 		TotalInputTokens:  c.TotalInputTokens,
 		TotalOutputTokens: c.TotalOutputTokens,

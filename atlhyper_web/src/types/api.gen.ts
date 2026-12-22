@@ -6896,6 +6896,8 @@ export interface components {
             earlier: number;
             /** @description 只读了最近几回，实际可能更多 */
             earlierAtLeast: boolean;
+            /** @description 第一次出现（group.firstSeen）比记下来的最早一回还早：更早的那些没有单独记成一回，不能说成「第一次」「只有这几回」 */
+            seenBefore: boolean;
         };
         /** @description 几条样例有什么相同（相同的只说一次）；没有样例、没有 traces.read 时都为假 */
         ErrorSampleCommon: {
@@ -8395,7 +8397,7 @@ export interface components {
         };
         AIConversationCreateRequest: {
             clusterId: string;
-            /** @description 不给 = 「新对话」 */
+            /** @description 对话从哪个问题开始，原样给就行：空白收成一个空格，超过 80 个字由后端截断并以省略号结尾。不给 = 「新对话」 */
             title?: string;
         };
         AIAnalyzeRequest: {
@@ -9049,6 +9051,16 @@ export interface components {
              * @enum {string}
              */
             basis: "" | "pod_ready" | "pods_ready" | "probe_ok";
+            /**
+             * @description 拿不到时为什么。no_ready_state = 这类主体没有就绪状态可看（服务、入口、日志……）；not_observed = 没看到它在这一轮里重新就绪；lost = 失联关闭，期间没有一直看着它；拿到了为空串
+             * @enum {string}
+             */
+            unknownReason: "" | "no_ready_state" | "not_observed" | "lost";
+            /**
+             * Format: date-time
+             * @description 风险回落的时刻（事件的时长算到这一刻）；失联关闭的为 null
+             */
+            riskFellAt: string | null;
         };
         ChainRoundSegment: {
             /** @description 第几段（从 1 算） */

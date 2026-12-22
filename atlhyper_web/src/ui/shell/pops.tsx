@@ -67,6 +67,8 @@ export function ClusterPop({ anchor, onClose }: PopProps) {
         </button>
       ))}
       {clusters.data?.length === 0 && <p className="xs mut2">{s.clusterNone}</p>}
+      {/* 列表没取到：不说没有集群 */}
+      {!clusters.data && clusters.isError && <p className="xs warn">{t.ui.states.connection.clusterUnknown}</p>}
       {/* 管理入口要 clusters.manage；没有的人不给链接（进去也只是演示数据） */}
       {can("clusters.manage") && <UiLink className="pl" href={paths.settings("clusters")} onClick={onClose}>{s.clusterManage}</UiLink>}
     </Popover>

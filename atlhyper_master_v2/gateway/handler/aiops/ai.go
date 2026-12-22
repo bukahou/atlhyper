@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	aiPkg "AtlHyper/atlhyper_master_v2/ai"
@@ -80,7 +81,7 @@ func (h *AIHandler) createConversation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	title := req.Title
-	if title == "" {
+	if strings.TrimSpace(title) == "" {
 		title = "新对话"
 	}
 

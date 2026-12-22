@@ -79,6 +79,10 @@ func TestMigrate_EveryVersionWithData(t *testing.T) {
 // seedOverrides 带 CHECK 约束、又没有默认值的列：填一个合法的值（表.列 → 值）
 var seedOverrides = map[string]any{
 	"auth_sessions.method": "password", // CHECK 只认 password / oidc，又没有默认值
+	// 种类只认 once / weekly；一次性的要有先后对的起止
+	"maintenance_windows.kind":      "once",
+	"maintenance_windows.starts_at": "2026-01-05T03:00:00Z",
+	"maintenance_windows.ends_at":   "2026-01-05T04:00:00Z",
 }
 
 // seedEveryTable 每张业务表插一行（外键检查关掉：只验证迁移本身），返回插了的表

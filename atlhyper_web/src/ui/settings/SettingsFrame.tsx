@@ -14,6 +14,8 @@ import { Skeleton, UiLink } from "@/ui/primitives/basic";
 import { paths, SETTINGS_SECTIONS, type SettingsSection } from "@/ui/paths";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { useLockText } from "@/ui/hooks/useLockText";
+import { useAuthStore } from "@/store/authStore";
+import { AccessPending } from "@/ui/states/Connection";
 import { demoBannerParts, SECTION_PERMISSION } from "./demo-banner";
 import { useCrumbs } from "@/ui/shell/crumbs";
 
@@ -31,6 +33,8 @@ export function useSettingsMode(section: SettingsSection): "loading" | "real" | 
 
 export function SettingsFrame({ section, mode, actions, children }: { section: SettingsSection; mode: "loading" | "real" | "demo"; actions?: ReactNode; children: ReactNode }) {
   const loginHref = useLoginHref();
+  // 权限没取到：说连不上，不一直转圈，也不换成演示数据
+  const accessFailed = useAuthStore((st) => st.meFailures > 0);
   const { t } = useI18n();
   const s = t.ui.settings;
   const banner = demoBannerParts(useLockText(SECTION_PERMISSION[section], "see"), t.ui.states);
@@ -58,7 +62,11 @@ export function SettingsFrame({ section, mode, actions, children }: { section: S
         </nav>
         <div className="col c9">
           <PageHeader title={s.sections[section].title} desc={s.sections[section].desc} actions={mode === "loading" ? undefined : actions} />
-          {mode === "loading" ? (
+          {mode === "loading" && accessFailed ? (
+            <section className="card pad">
+              <AccessPending />
+            </section>
+          ) : mode === "loading" ? (
             <section className="card pad">
               <Skeleton width="40%" />
               <Skeleton />

@@ -158,9 +158,9 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
       <ServiceCalls callers={v.callers} callees={v.callees} unresolved={v.calleesUnresolved} truncated={v.callsTruncated} entryHosts={v.entryHosts} />
       <ServiceOperations operations={v.operations} limit={5} className="c7" />
       <ServiceSlowTraces service={v.service.name} namespace={ns} env={currentEnv(v)} />
-      <Card title={d.changes} className="c5" pad>
+      <Card title={d.changes} className="c5">
         {v.workload ? (
-          <RecentChanges entity={v.workload.entity} title={false} />
+          <RecentChanges entity={v.workload.entity} inCard />
         ) : (
           <Empty>{d.changesNoWorkload}</Empty>
         )}

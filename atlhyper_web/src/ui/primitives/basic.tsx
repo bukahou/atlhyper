@@ -106,7 +106,17 @@ export function MeterValue({ value, tone = "", children }: { value: number; tone
   );
 }
 
-/** 开关：给了 onChange 就能点；没给就只是显示 */
+/** 单独摆着的开关：右边写字说明开了是什么，点字也能切换。放在表格列里、旁边已有字的用 Switch */
+export function SwitchField(props: { on: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <label className="switch-field">
+      <Switch {...props} />
+      <span>{props.label}</span>
+    </label>
+  );
+}
+
+/** 开关：给了 onChange 就能点；没给就只是显示。旁边要看得出它管什么（列名、那一行的字），没有时用 SwitchField */
 export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange?: (next: boolean) => void; label: string; disabled?: boolean }) {
   if (!onChange) return <i className={`switch${on ? " on" : ""}`} role="img" aria-label={label} />;
   return (

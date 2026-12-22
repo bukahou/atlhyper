@@ -27,7 +27,7 @@ export function IncidentSimilarCard({ detail }: { detail: IncidentDetail }) {
       ) : x.count === 0 ? (
         <Empty>{fill(s.none, { days: x.windowDays })}</Empty>
       ) : (
-        <>
+        <div className="card-bd">
           <p className="sm">{summaryText(x, s, (sec) => durationLabel(sec, t.ui.incidents.duration))}</p>
           {x.recent.map((r) => (
             <div key={r.id} className="dep">
@@ -36,7 +36,7 @@ export function IncidentSimilarCard({ detail }: { detail: IncidentDetail }) {
               <em>{r.endUnknown ? t.ui.incidents.table.endUnknown : durationLabel(r.durationS, t.ui.incidents.duration)}</em>
             </div>
           ))}
-        </>
+        </div>
       )}
     </Card>
   );

@@ -14,7 +14,7 @@ import { paths } from "@/ui/paths";
 import { ChangeRow } from "./ChangeRow";
 
 /** entity 对象的实体键：服务详情用后端给的（工作负载在落点的 K8s 命名空间里），资源抽屉用对象自己的 */
-export function RecentChanges({ entity, title = true }: { entity: string; title?: boolean }) {
+export function RecentChanges({ entity, inCard = false }: { entity: string; /** 放在卡片里：标题由卡片给，底下的链接放卡片的底栏 */ inCard?: boolean }) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const now = useNow(60_000);
@@ -22,7 +22,7 @@ export function RecentChanges({ entity, title = true }: { entity: string; title?
   const query = useQuery(changesQuery(clusterId, { entity, limit: 20 }));
   return (
     <div>
-      {title && <h2>{s.drawer.changes}</h2>}
+      {!inCard && <h2>{s.drawer.changes}</h2>}
       <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.drawer.noChanges}>
         {(d) => (
           <div>
@@ -32,7 +32,7 @@ export function RecentChanges({ entity, title = true }: { entity: string; title?
           </div>
         )}
       </QueryBlock>
-      <p className="sm">
+      <p className={inCard ? "card-ft" : "sm"}>
         <UiLink href={paths.changes({ entity })}>{s.changesPage.allOf}</UiLink>
       </p>
     </div>

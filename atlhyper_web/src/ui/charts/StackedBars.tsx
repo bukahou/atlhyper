@@ -7,8 +7,7 @@
 import { useState } from "react";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import { barsGeometry } from "./bars";
-
-const W = 600;
+import { useMeasuredWidth } from "./useMeasuredWidth";
 
 export interface BarLayer {
   key: string;
@@ -18,12 +17,13 @@ export interface BarLayer {
 
 export function StackedBars({ points, layers, times, label, empty, format, tickLabel, height = 120, picked, onPick }: { points: Record<string, number>[]; layers: BarLayer[]; times: string[]; label: string; empty: React.ReactNode; format: (v: number) => string; /** 底部刻度的写法；不给时按时刻（时:分，跨天时带月-日） */ tickLabel?: (time: string) => string; /** 柱区的高（默认 120） */ height?: number; picked?: number | null; onPick?: (i: number) => void }) {
   const [hover, setHover] = useState<number | null>(null);
+  const [box, width] = useMeasuredWidth();
   const H = height;
   const lit = hover ?? picked ?? null;
   const g = barsGeometry(
     points,
     layers.map((l) => l.key),
-    W,
+    width,
     H,
   );
   if (!g) return <div className="empty">{empty}</div>;
@@ -31,11 +31,12 @@ export function StackedBars({ points, layers, times, label, empty, format, tickL
   // 跨天的范围（如 7 天）刻度带日期
   const withDate = seriesCrossesDays(times.map((x) => Date.parse(x)));
   const tick = (i: number) => (!times[i] ? "" : tickLabel ? tickLabel(times[i]) : clockText(Date.parse(times[i]), withDate));
-  const ticks = [0, Math.floor(points.length / 2), points.length - 1].filter((v, i, a) => a.indexOf(v) === i);
+  // 底部的时刻：窄得放不下三个时只写头尾
+  const ticks = (width < (withDate ? 260 : 160) ? [0, points.length - 1] : [0, Math.floor(points.length / 2), points.length - 1]).filter((v, i, a) => a.indexOf(v) === i);
   const h = hover === null ? null : points[hover];
   return (
-    <div className="chart" style={{ position: "relative" }} onMouseLeave={() => setHover(null)}>
-      <svg viewBox={`0 0 ${W} ${H + 18}`} preserveAspectRatio="none" role="img" aria-label={label} style={{ width: "100%", height: H + 18, display: "block" }}>
+    <div className="chart" ref={box} style={{ position: "relative", height: H + 18 }} onMouseLeave={() => setHover(null)}>
+      <svg width={width} height={H + 18} role="img" aria-label={label}>
         {g.bars.map((b, i) => (
           <g key={i} onMouseEnter={() => setHover(i)} onClick={onPick ? () => onPick(i) : undefined} style={onPick ? { cursor: "pointer" } : undefined}>
             <rect x={b.x - 1} y={0} width={b.w + 2} height={H} fill={picked === i ? "var(--fg4)" : "transparent"} opacity={picked === i ? 0.18 : 1} />
@@ -45,7 +46,7 @@ export function StackedBars({ points, layers, times, label, empty, format, tickL
           </g>
         ))}
         {ticks.map((i) => (
-          <text key={i} x={g.bars[i].x + g.bars[i].w / 2} y={H + 14} textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"} className="tick" style={{ fontSize: 10, fill: "var(--fg3)" }}>
+          <text key={i} x={i === 0 ? 0 : i === points.length - 1 ? width : g.bars[i].x + g.bars[i].w / 2} y={H + 14} textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"} className="tick" style={{ fontSize: 11, fill: "var(--fg3)" }}>
             {tick(i)}
           </text>
         ))}

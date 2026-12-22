@@ -69,12 +69,21 @@ func concentrationOf(dims []apm.ErrorDimension, total int64) model.ErrorConcentr
 	return model.ErrorConcentration{Kind: model.ErrorAtSeveralPods, Pods: len(pods)}
 }
 
-// recurrenceOf 这段时间（结束于 to）对应哪一回、之前还有几回。episodes 新的在前，最多 maxEpisodes 回
-func recurrenceOf(episodes []model.ErrorEpisodeView, to time.Time) model.ErrorRecurrence {
+// episodeRecordDelay 一种错误出现后最迟多久会记成一回（刷新的间隔、滞后与一次补查的最长一段，再留一点余量）
+const episodeRecordDelay = 15 * time.Minute
+
+// recurrenceOf 这段时间（结束于 to）对应哪一回、之前还有几回。episodes 新的在前，最多 maxEpisodes 回；
+// firstSeen 是这种错误第一次出现的时刻：比记下来的最早一回还早时，更早的那些没有单独记成一回（SeenBefore）
+func recurrenceOf(episodes []model.ErrorEpisodeView, to time.Time, firstSeen string) model.ErrorRecurrence {
 	out := model.ErrorRecurrence{}
 	end := stamp(to)
+	recordedFrom := stamp(to.Add(-episodeRecordDelay))
+	if len(episodes) > 0 {
+		recordedFrom = episodes[len(episodes)-1].StartedAt
+	}
+	out.SeenBefore = firstSeen != "" && firstSeen < recordedFrom // RFC 3339（UTC、到秒）按字面即按时间
 	for i := range episodes {
-		if episodes[i].StartedAt >= end { // RFC 3339（UTC、到秒）按字面即按时间
+		if episodes[i].StartedAt >= end {
 			continue
 		}
 		out.Current = &episodes[i]

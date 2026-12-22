@@ -9,7 +9,7 @@ import type { CodeSourceList, ServiceCodeSource } from "@/api/code";
 import { useI18n } from "@/i18n/context";
 import { filterSources, serviceKey } from "@/lib/code-sources";
 import { fill } from "@/ui/format/template";
-import { Btn, Switch, Tag } from "@/ui/primitives/basic";
+import { Btn, SwitchField, Tag } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { LockedAction } from "@/ui/states/Locked";
@@ -31,7 +31,7 @@ export function ServiceSourcesCard({ list, canManage, onRegister, onRemove }: {
     <Card title={c.tabs.services} aside={<span>{aside}</span>}>
       <div className="card-bd row wrap">
         <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={c.search} aria-label={c.search} />
-        <Switch on={onlyMissing} onChange={setOnlyMissing} label={c.onlyMissing} />
+        <SwitchField on={onlyMissing} onChange={setOnlyMissing} label={c.onlyMissing} />
       </div>
       {list.data.length === 0 ? (
         <Empty>{c.empty}</Empty>

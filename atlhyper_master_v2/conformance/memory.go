@@ -11,7 +11,7 @@ import (
 
 var log = logger.Module("Conformance")
 
-// Memory 各集群最近一次的体检完整结果（只在内存里，不落库）。满足 processor.SnapshotEnricher：
+// Memory 各集群最近一次的体检完整结果（接了存放处时另存一份，重启后读回来，见 report_store.go）。满足 processor.SnapshotEnricher：
 // 快照进 DataHub 之前，把只带时刻与摘要的那几份补成记下的完整结果，读快照的各处看到的都是完整的；
 // 立刻重查过的服务按现查的结果（见 NoteRecheck）
 type Memory struct {
@@ -20,11 +20,15 @@ type Memory struct {
 	// rechecks 集群 → 服务名 → 立刻重查的结果（这个服务名各命名空间、各环境的几份，带现查的时刻）；
 	// 整份自查的时刻晚于它时作废（那次自查已经查过这个服务）
 	rechecks map[string]map[string]*apm.ConformanceReport
+
+	store ReportStore      // 存放处；nil = 只在内存里
+	spawn func(run func()) // 在后台跑（测试换成当场跑）
 }
 
 // NewReportMemory 创建体检结果的记忆
 func NewReportMemory() *Memory {
-	return &Memory{latest: map[string]*apm.ConformanceReport{}, rechecks: map[string]map[string]*apm.ConformanceReport{}}
+	return &Memory{latest: map[string]*apm.ConformanceReport{}, rechecks: map[string]map[string]*apm.ConformanceReport{},
+		spawn: func(run func()) { go run() }}
 }
 
 // NoteRecheck 记下立刻重查一个服务名的结果（report 的 Services 是这个服务名的几份，已带现查的时刻）：
@@ -103,6 +107,7 @@ func (m *Memory) EnrichSnapshot(clusterID string, snap *cluster.ClusterSnapshot)
 			log.Info("收到接入体检结果", "cluster", clusterID, "services", len(got.Services), "checkedAt", got.CheckedAt)
 		}
 		m.latest[clusterID] = got
+		m.save(clusterID, got)
 		snap.OTel.Conformance = m.withRechecks(clusterID, got)
 	default:
 		prev := m.latest[clusterID]

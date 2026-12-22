@@ -61,26 +61,51 @@ func TestRecurrenceOf(t *testing.T) {
 	list := []model.ErrorEpisodeView{ep("2026-12-05T01:00:00Z", ""), ep("2026-12-03T01:00:00Z", "2026-12-03T02:00:00Z"), ep("2026-12-01T01:00:00Z", "2026-12-01T02:00:00Z")}
 	at := func(s string) time.Time { v, _ := time.Parse(time.RFC3339, s); return v }
 
-	if got := recurrenceOf(nil, at("2026-12-05T02:00:00Z")); got.Current != nil || got.Previous != nil || got.Earlier != 0 {
+	if got := recurrenceOf(nil, at("2026-12-05T02:00:00Z"), "2026-12-05T01:00:00Z"); got.Current != nil || got.Previous != nil || got.Earlier != 0 {
 		t.Errorf("还没有记下的回合：%+v", got)
 	}
-	if got := recurrenceOf(list[:1], at("2026-12-05T02:00:00Z")); got.Current == nil || got.Previous != nil || got.Earlier != 0 {
+	if got := recurrenceOf(list[:1], at("2026-12-05T02:00:00Z"), "2026-12-05T01:00:00Z"); got.Current == nil || got.Previous != nil || got.Earlier != 0 {
 		t.Errorf("第一回：%+v", got)
 	}
-	got := recurrenceOf(list, at("2026-12-05T02:00:00Z"))
+	got := recurrenceOf(list, at("2026-12-05T02:00:00Z"), "2026-12-01T01:00:00Z")
 	if got.Current == nil || got.Current.StartedAt != "2026-12-05T01:00:00Z" || got.Previous == nil || got.Previous.StartedAt != "2026-12-03T01:00:00Z" || got.Earlier != 2 || got.EarlierAtLeast {
 		t.Errorf("第三回：%+v", got)
 	}
 	// 看的是以前的一段时间：这一回是那时的，不是最新的
-	if got := recurrenceOf(list, at("2026-12-03T01:30:00Z")); got.Current == nil || got.Current.StartedAt != "2026-12-03T01:00:00Z" || got.Earlier != 1 {
+	if got := recurrenceOf(list, at("2026-12-03T01:30:00Z"), "2026-12-01T01:00:00Z"); got.Current == nil || got.Current.StartedAt != "2026-12-03T01:00:00Z" || got.Earlier != 1 {
 		t.Errorf("以前的一段时间：%+v", got)
 	}
 	full := make([]model.ErrorEpisodeView, maxEpisodes)
 	for i := range full {
 		full[i] = ep("2026-12-01T01:00:00Z", "2026-12-01T02:00:00Z")
 	}
-	if got := recurrenceOf(full, at("2026-12-05T02:00:00Z")); got.Earlier != maxEpisodes-1 || !got.EarlierAtLeast {
+	if got := recurrenceOf(full, at("2026-12-05T02:00:00Z"), "2026-12-01T01:00:00Z"); got.Earlier != maxEpisodes-1 || !got.EarlierAtLeast {
 		t.Errorf("只读了最近几回：%+v", got)
+	}
+}
+
+// 第一次出现早于记下来的最早一回：更早的没有单独记成一回，不能说「第一次」
+func TestRecurrenceOf_SeenBeforeRecordedEpisodes(t *testing.T) {
+	at := func(s string) time.Time { v, _ := time.Parse(time.RFC3339, s); return v }
+	list := []model.ErrorEpisodeView{{StartedAt: "2026-12-05T01:00:00Z"}, {StartedAt: "2026-12-03T01:00:00Z", EndedAt: "2026-12-03T02:00:00Z"}}
+	cases := []struct {
+		name      string
+		episodes  []model.ErrorEpisodeView
+		firstSeen string
+		want      bool
+	}{
+		{"只有一回、第一次出现就是它的开始", list[:1], "2026-12-05T01:00:00Z", false},
+		{"只有一回、几天前就见过", list[:1], "2026-11-28T01:00:00Z", true},
+		{"两回、比最早那一回还早就见过", list, "2026-11-28T01:00:00Z", true},
+		{"两回、第一次出现就是最早那一回", list, "2026-12-03T01:00:00Z", false},
+		{"还没有记下的回合、但早就见过", nil, "2026-11-28T01:00:00Z", true},
+		{"还没有记下的回合、几分钟前刚出现", nil, "2026-12-05T01:55:00Z", false},
+		{"不知道第一次出现的时刻", list[:1], "", false},
+	}
+	for _, c := range cases {
+		if got := recurrenceOf(c.episodes, at("2026-12-05T02:00:00Z"), c.firstSeen); got.SeenBefore != c.want {
+			t.Errorf("%s：SeenBefore = %v，期望 %v", c.name, got.SeenBefore, c.want)
+		}
 	}
 }
 

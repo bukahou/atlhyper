@@ -66,16 +66,17 @@ export function NodePodsCard({ clusterId, name, counts }: { clusterId: string; n
         {(d) => (
           <CollectedBody view={view}>
             <Table
+              dense
               label={s.title}
               columns={[
-                { key: "pod", header: s.cols.pod, width: "minmax(170px,1.5fr)" },
-                { key: "ns", header: s.cols.ns, width: "110px" },
-                { key: "cpu", header: head("cpu"), width: "76px", align: "right" },
-                { key: "cpuPct", header: head("cpu_pct"), width: "minmax(96px,.7fr)" },
-                { key: "memory", header: head("memory"), width: "92px", align: "right" },
-                { key: "memoryPct", header: head("memory_pct"), width: "minmax(96px,.7fr)" },
-                { key: "restarts", header: s.cols.restarts, width: "48px", align: "right" },
-                { key: "status", header: s.cols.status, width: "minmax(110px,auto)", align: "right" },
+                { key: "pod", header: s.cols.pod, width: "minmax(130px,1.5fr)" },
+                { key: "ns", header: s.cols.ns, width: "minmax(76px,.6fr)" },
+                { key: "cpu", header: head("cpu"), width: "64px", align: "right" },
+                { key: "cpuPct", header: head("cpu_pct"), width: "minmax(80px,.6fr)" },
+                { key: "memory", header: head("memory"), width: "80px", align: "right" },
+                { key: "memoryPct", header: head("memory_pct"), width: "minmax(80px,.6fr)" },
+                { key: "restarts", header: s.cols.restarts, width: "36px", align: "right" },
+                { key: "status", header: s.cols.status, width: "minmax(60px,auto)", align: "right" },
               ]}
               rows={[...d.pods.map(row), ...(showFinished ? d.finished.map(row) : [])]}
             />
