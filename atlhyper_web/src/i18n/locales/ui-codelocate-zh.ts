@@ -1,5 +1,5 @@
 /**
- * 出错的地方到代码（错误详情「出错的位置」的第二层、「新引入还是旧问题」卡、片段、提交改了什么、修改历史）的中文文案。日文在 ui-codelocate-ja.ts。
+ * 出错的地方到代码（靠什么定位的、为什么定位不到、新旧判断、片段、提交改了什么、修改历史，错误详情与调查报告共用）的中文文案。日文在 ui-codelocate-ja.ts。
  * 靠什么定位的、把握、原因、结论都按后端给的码取；码表绑规格生成的枚举（后端加一个码、重新生成后少键编译不过）。
  */
 import type { components } from "@/types/api.gen";
@@ -36,8 +36,6 @@ const locateReasons = {
 } satisfies Table<View["reasons"][number]>;
 
 export const codeLocateZh = {
-  loading: "正在对到代码……",
-  failed: "没对到代码（接口出错），稍后再看",
   method: {
     stack: "按调用栈定位",
     log_location: "按日志记的源码位置定位（日志写在这一行，不一定是出错的那一行）",
@@ -45,13 +43,8 @@ export const codeLocateZh = {
     search: "按路由在代码里搜到的候选（只搜默认分支，把握低）",
     none: "定位不到",
   } satisfies Table<View["method"]>,
-  precision: { line: "到行", function: "到函数", candidates: "只有候选", none: "" } satisfies Table<View["precision"]>,
   reasons: locateReasons,
-  source: "{repo} @ {short}",
   sampleRevision: { "": "", pod: "", history: "出错的 Pod 已换掉，按那时在线的版本", version: "出错时几个版本同时在线，按样例的版本号认出", unknown: "" } satisfies Table<Schemas["CodeSourceRef"]["sampleRevision"]>,
-  match: { exact: "", ambiguous: "几处一样的文件：", not_found: "", skipped: "" } satisfies Table<Schemas["ErrorCodeFrame"]["match"]>,
-  primary: "出错的地方",
-  candidates: "候选",
   openFile: "在 GitHub 上看",
   snippet: {
     loading: "正在读这几行……",
@@ -60,8 +53,6 @@ export const codeLocateZh = {
     redacted: "其中疑似凭据的值已替换",
   },
   origin: {
-    title: "新引入还是旧问题",
-    aside: "按出错那几行最后的改动、它随哪次发布上线、这种错误第一次出现判断",
     verdict: { introduced: "新引入", preexisting: "旧问题", unknown: "判断不了" } satisfies Table<Origin["verdict"]>,
     reasons: {
       ...locateReasons,
@@ -94,9 +85,6 @@ export const codeLocateZh = {
     notCompared: "{at} 开始运行 · {from} → {to} · 没比较成",
     touched: "改了栈上的文件：{files}",
     limits: "只看「这几行最后谁改的」，看不到别处改了导致这里出错；版本历史只有 AtlHyper 自己记下的那一段。",
-    showCommit: "看这个提交改了什么",
-    showHistory: "看这个文件的修改历史",
-    hide: "收起",
   },
   // 调查报告里的代码三栏（事件详情 · 调查报告）
   report: {

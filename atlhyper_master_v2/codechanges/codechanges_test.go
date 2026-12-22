@@ -157,8 +157,26 @@ func TestChanges_ByRelease(t *testing.T) {
 func TestChanges_FallbackToTimeWindow(t *testing.T) {
 	s, gh, _ := setup(rollout("2026-12-03T04:00:00Z", "team/web:1.4", "team/web:1.5"))
 	got, err := s.Changes(context.Background(), window)
-	if err != nil || got.Method != model.CodeByTimeWindow || len(got.Commits) != 1 || gh.ranged != 1 || len(gh.compared) != 0 {
+	if err != nil || got.Method != model.CodeByTimeWindow || got.Reason != model.CodeNoCommitInTag || len(got.Commits) != 1 || gh.ranged != 1 || len(gh.compared) != 0 {
 		t.Errorf("退回按时间：%+v %v", got, err)
+	}
+	// 标签带着提交号，只是这段时间里没有发布：原因是没有发布，不说标签里没有提交号
+	s, gh, _ = setup()
+	got, err = s.Changes(context.Background(), window)
+	if err != nil || got.Method != model.CodeByTimeWindow || got.Reason != model.CodeNoRelease || gh.ranged != 1 {
+		t.Errorf("这段时间没有发布：%+v %v", got, err)
+	}
+	// 发布前后是同一个提交（只换了镜像仓库或重新构建）：不说标签里没有提交号
+	s, _, _ = setup(rollout("2026-12-03T04:00:00Z", "old/web:dev-aaaaaaa", "new/web:dev-aaaaaaa"))
+	got, err = s.Changes(context.Background(), window)
+	if err != nil || got.Method != model.CodeByTimeWindow || got.Reason != model.CodeSameCommit {
+		t.Errorf("前后同一个提交：%+v %v", got, err)
+	}
+	at := time.Date(2026, 12, 3, 4, 0, 0, 0, time.UTC)
+	s, gh, _ = setup(rollout("2026-12-03T04:00:00Z", "old/web:dev-aaaaaaa", "new/web:dev-aaaaaaa"))
+	got, err = s.Changes(context.Background(), Query{ClusterID: "c1", Namespace: "shop", Service: "web", From: at.Add(-time.Second), To: at.Add(time.Second), ReleaseOnly: true})
+	if err != nil || got.Method != model.CodeNone || got.Reason != model.CodeSameCommit || gh.ranged != 0 {
+		t.Errorf("只看这次发布、前后同一个提交：%+v %v", got, err)
 	}
 }
 
@@ -223,7 +241,7 @@ func TestChanges_NumericTagFallsBackToTimeWindow(t *testing.T) {
 	s, gh, _ := setup(rollout("2026-12-03T04:00:00Z", "team/web:20261203", "team/web:20261204"))
 	gh.compareErr = fmt.Errorf("%w: compare (404)", codehost.ErrNotFound)
 	got, err := s.Changes(context.Background(), window)
-	if err != nil || got.Method != model.CodeByTimeWindow || got.Reason != "" || len(got.Commits) != 1 || gh.ranged != 1 || len(got.Releases) != 0 {
+	if err != nil || got.Method != model.CodeByTimeWindow || got.Reason != model.CodeNoCommitInTag || len(got.Commits) != 1 || gh.ranged != 1 || len(got.Releases) != 0 {
 		t.Errorf("退回按时间：%+v %v", got, err)
 	}
 
@@ -245,7 +263,7 @@ func TestChanges_CompareErrorFallsBackToTimeWindow(t *testing.T) {
 	)
 	gh.compareErr = errors.New("github compare: HTTP 502")
 	got, err := s.Changes(context.Background(), window)
-	if err != nil || got.Method != model.CodeByTimeWindow || len(got.Releases) != 0 || len(got.Commits) != 1 {
+	if err != nil || got.Method != model.CodeByTimeWindow || got.Reason != model.CodeGitHubFailed || len(got.Releases) != 0 || len(got.Commits) != 1 {
 		t.Errorf("比较失败退回按时间：%+v %v", got, err)
 	}
 

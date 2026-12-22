@@ -28,6 +28,8 @@ type ErrorQuery struct {
 	From, To               time.Time
 	// CanReadContent 有 traces.read：调用栈与样例是内容级
 	CanReadContent bool
+	// EpisodeReleases 另找这一回开始之前最近的发布（错误详情页要；调查另有变更的上下文，不为它多调 GitHub）
+	EpisodeReleases bool
 }
 
 // locating 一次定位的中间结果
@@ -43,6 +45,8 @@ type locating struct {
 	headReads int // 已读几个文件的文件头
 	// located 主位置与自己代码的帧（精确到行的，不含生成的代码），给新旧判断用
 	located []locatedFrame
+	// wantEpisodeReleases 见 ErrorQuery.EpisodeReleases
+	wantEpisodeReleases bool
 }
 
 type locatedFrame struct {
@@ -63,10 +67,11 @@ func (l *Locator) LocateError(ctx context.Context, q ErrorQuery) (*model.ErrorCo
 	}
 	ctx = codehost.WithCallBudget(ctx, errorCodeCallBudget)
 	out := &model.ErrorCodeView{Method: model.CodeMethodNone, Precision: model.CodePrecisionNone, Reasons: []string{}, Frames: []model.ErrorCodeFrame{},
-		Candidates: []model.CodeCandidate{}, Origin: model.CodeOrigin{Verdict: "unknown", Reasons: []string{}, Lines: []model.CodeLineRange{}, ReleasesBefore: []model.CodeReleaseNear{}}}
+		Candidates: []model.CodeCandidate{}, ReleasesBeforeEpisode: []model.CodeReleaseNear{}, Origin: model.CodeOrigin{Verdict: "unknown", Reasons: []string{}, Lines: []model.CodeLineRange{}, ReleasesBefore: []model.CodeReleaseNear{}}}
 	if !q.CanReadContent {
 		out.Reasons = append(out.Reasons, model.CodeLocContentHidden)
 		out.Origin.Reasons = []string{model.CodeLocContentHidden}
+		summarize(out, time.Time{}, l.now())
 		return out, nil
 	}
 	in, err := l.inputs(ctx, q.ClusterID)
@@ -74,7 +79,7 @@ func (l *Locator) LocateError(ctx context.Context, q ErrorQuery) (*model.ErrorCo
 		return nil, err
 	}
 	sc := l.codeOf(ctx, in, ServiceID{ev.Namespace, ev.Service, ev.Environment})
-	lc := &locating{l: l, out: out, sc: sc}
+	lc := &locating{l: l, out: out, sc: sc, wantEpisodeReleases: q.EpisodeReleases}
 	sample := pickSample(ev)
 	if sample != nil {
 		out.SamplePod, out.SampleAt = sample.Pod, sample.Timestamp.UTC().Format(time.RFC3339)
@@ -95,6 +100,7 @@ func (l *Locator) LocateError(ctx context.Context, q ErrorQuery) (*model.ErrorCo
 		lc.fallbacks(ctx, ev)
 	}
 	lc.origin(ctx, q.ClusterID, ev)
+	summarize(out, ev.EpisodeStart, l.now())
 	return out, nil
 }
 

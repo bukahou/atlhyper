@@ -3,6 +3,8 @@ package model
 import (
 	"errors"
 	"time"
+
+	"AtlHyper/atlhyper_master_v2/codeframe"
 )
 
 // 错误合并（S4）：同一种错误 = 服务 + 错误类型 + 出错的操作。页面上的次数与曲线按需经 Agent 查，种类与每一回存在库里。
@@ -221,6 +223,8 @@ type ErrorStack struct {
 	Truncated bool `json:"truncated"`
 	// Source 这份堆栈来自哪里：apm.ErrorSourceSpanEvent / apm.ErrorSourceLogRecord；旧版 Agent 不给，为空串
 	Source string `json:"source"`
+	// CallPath 先列哪几层、收起几层（按名单判的归属；代码位置到了以后以 ErrorCodeView.CallPath 为准）
+	CallPath codeframe.CallPath `json:"callPath"`
 }
 
 // ErrorCodeLocation 源码位置（同一段日志记录上的 code.file.path / code.line.number）
@@ -328,6 +332,12 @@ type ErrorGroupDetail struct {
 	Locks        ErrorDetailLocks   `json:"locks"`
 	// CodeWindow 「这段代码最近的改动」查哪段时间：页面原样拿去调代码改动接口
 	CodeWindow ErrorCodeWindowRange `json:"codeWindow"`
+	// 归纳（error_detail.go）：都出在哪、第几回、几条样例有什么相同
+	Concentration ErrorConcentration `json:"concentration"`
+	Recurrence    ErrorRecurrence    `json:"recurrence"`
+	SampleCommon  ErrorSampleCommon  `json:"sampleCommon"`
+	// Incident 挂着的那起事件（还开着的这一回，没有时取这段时间对应的那一回记下的）；没有、或调用方没要时为 null
+	Incident *ErrorIncidentView `json:"incident"`
 }
 
 // ErrorCodeWindowRange 代码改动的查询时段：这一回（没有回合时取第一次出现）开始起 ErrorCodeWindow，不超过现在

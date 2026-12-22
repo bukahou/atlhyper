@@ -14256,8 +14256,10 @@ components:
     ErrorStack:
       type: object
       additionalProperties: false
-      required: [frames, libFrames, truncated, source]
+      required: [frames, libFrames, truncated, source, callPath]
       properties:
+        callPath:
+          $ref: '#/components/schemas/ErrorCallPath'
         frames:
           type: array
           items:
@@ -14271,6 +14273,122 @@ components:
           type: string
           enum: [span_event, log_record, ""]
           description: 这份堆栈来自 span 事件还是同一段的日志记录；旧版 Agent 不给，为空串
+    ErrorCallPath:
+      type: object
+      additionalProperties: false
+      description: 调用栈分主次（只按位置）：先列出错的那一层、连着它的自己的代码、隔着框架调它的那一层，其余只给层数
+      required: [inner, listed, restOwn, restLib]
+      properties:
+        inner:
+          type: integer
+          description: 出错的那一层往里还有几层（在框架和标准库里才真正抛出）
+        listed:
+          type: array
+          description: 先列的几层，从出错的那一层往外；栈里没有自己的代码时为空
+          items:
+            type: object
+            additionalProperties: false
+            required: [frame, libBefore]
+            properties:
+              frame:
+                type: integer
+                description: 帧在 frames 里的下标
+              libBefore:
+                type: integer
+                description: 与上一层之间隔着几层框架、标准库或生成的代码
+        restOwn:
+          type: integer
+          description: 再往外收起的几层里自己的代码几层
+        restLib:
+          type: integer
+          description: 再往外收起的几层里其余（框架、标准库、生成的代码）几层；没有自己的代码时是整个栈的层数
+    ErrorConcentration:
+      type: object
+      additionalProperties: false
+      description: 出错的请求都出在哪，归纳成一种
+      required: [kind, pod, node, pods, pct]
+      properties:
+        kind:
+          type: string
+          enum: [empty, one_pod, one_node, mostly_pod, even_pods, several_pods, none, unknown]
+          description: empty = 这段时间没有出错的请求；one_pod = 全在一个 Pod 上；one_node = 几个 Pod、都在一个节点上；mostly_pod = 绝大多数在一个 Pod 上；even_pods = 几个 Pod 都有、比例相近；several_pods = 几个 Pod 都有、多少不一；none = 没有共同点；unknown = 出错的请求没带 Pod 与节点
+        pod:
+          type: string
+          description: one_pod 时是哪一个，mostly_pod 时是最多的那一个；其余为空串
+        node:
+          type: string
+          description: 全在一个节点上时是哪一个；其余为空串
+        pods:
+          type: integer
+          description: 出过错的有几个 Pod；不知道为 0
+        pct:
+          type: number
+          description: mostly_pod 时最多的那一个占的百分比；其余为 0
+    ErrorRecurrence:
+      type: object
+      additionalProperties: false
+      description: 看的这段时间对应哪一回、在它之前还出现过几回
+      required: [current, previous, earlier, earlierAtLeast]
+      properties:
+        current:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ErrorEpisodeView'
+          description: 这段时间结束之前开始的最近一回；还没有记下的回合为 null
+        previous:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ErrorEpisodeView'
+          description: 再往前一回；没有为 null
+        earlier:
+          type: integer
+          description: 在 current 之前出现过几回
+        earlierAtLeast:
+          type: boolean
+          description: 只读了最近几回，实际可能更多
+    ErrorSampleCommon:
+      type: object
+      additionalProperties: false
+      description: 几条样例有什么相同（相同的只说一次）；没有样例、没有 traces.read 时都为假
+      required: [sameMessage, message, sameRequest, rootService, rootOperation]
+      properties:
+        sameMessage:
+          type: boolean
+        message:
+          type: string
+          description: 都一样时的那一句；不一样、或都没有信息时为空串
+        sameRequest:
+          type: boolean
+          description: 每条的根请求都是同一个
+        rootService:
+          type: string
+          description: 根请求都一样、且不是这种错误自己的服务与操作时给；其余为空串
+        rootOperation:
+          type: string
+    ErrorIncidentView:
+      type: object
+      additionalProperties: false
+      description: 挂着的那起事件与它查到哪一步
+      required: [id, subjectName, state, investigation, confidencePct, hasFix]
+      properties:
+        id:
+          type: string
+        subjectName:
+          type: string
+        state:
+          type: string
+          enum: [healthy, warning, incident, recovery, stable]
+          description: 事件的阶段（同事件列表）
+        investigation:
+          type: string
+          enum: [hidden, none, running, done, failed]
+          description: 查到哪一步；hidden = 没有读调查结论的权限（ai.analyze）
+        confidencePct:
+          type: integer
+          description: 查完时对根因的把握（0–100）；其余为 0
+        hasFix:
+          type: boolean
+          description: 查完时给了改法（方案或代码修改建议）
     ErrorCodeLocation:
       type: object
       additionalProperties: false
@@ -14393,7 +14511,7 @@ components:
     ErrorGroupDetail:
       type: object
       additionalProperties: false
-      required: [group, quiet, regrouped, splitInto, splitBy, from, to, stepSeconds, rules, kills, dimensions, dimensionsOnly, stack, codeLocation, samples, logs, episodes, locks, codeWindow]
+      required: [group, quiet, regrouped, splitInto, splitBy, from, to, stepSeconds, rules, kills, dimensions, dimensionsOnly, stack, codeLocation, samples, logs, episodes, locks, codeWindow, concentration, recurrence, sampleCommon, incident]
       properties:
         group:
           $ref: '#/components/schemas/ErrorGroupItem'
@@ -14485,6 +14603,17 @@ components:
           $ref: '#/components/schemas/ErrorDetailLocks'
         codeWindow:
           $ref: '#/components/schemas/ErrorCodeWindowRange'
+        concentration:
+          $ref: '#/components/schemas/ErrorConcentration'
+        recurrence:
+          $ref: '#/components/schemas/ErrorRecurrence'
+        sampleCommon:
+          $ref: '#/components/schemas/ErrorSampleCommon'
+        incident:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ErrorIncidentView'
+          description: 挂着的那起事件：还开着的这一回的，没有时取这段时间对应的那一回记下的；没有为 null
     ErrorCodeWindowRange:
       type: object
       additionalProperties: false
@@ -21102,10 +21231,11 @@ components:
         method:
           type: string
           enum: [release, time_window, none]
-          description: release = 按发布前后镜像的提交号；time_window = 标签里没有提交号，按时间列出；none = 列不出来
+          description: release = 按发布前后镜像的提交号；time_window = 按两版的提交号比不出来（原因见 reason），按时间列出；none = 列不出来
         reason:
           type: string
-          enum: ["", no_repo, repo_not_readable, github_failed, github_not_connected, no_commit_in_tag, no_workload, no_release]
+          enum: ["", no_repo, repo_not_readable, github_failed, github_not_connected, no_commit_in_tag, same_commit, no_workload, no_release]
+          description: none 时为什么列不出来，time_window 时为什么没按两版的提交号比（same_commit = 发布前后是同一个提交）；release 时为空串
         from:
           type: string
         to:
@@ -21290,8 +21420,54 @@ components:
       type: object
       additionalProperties: false
       description: 一种错误的代码位置（靠什么定位的、能定位到什么程度、原因码）与新旧判断
-      required: [source, method, precision, reasons, frames, primary, candidates, treeTruncated, samplePod, sampleAt, origin]
+      required: [source, method, precision, reasons, frames, primary, candidates, treeTruncated, samplePod, sampleAt, origin, callPath, headline, timeline, releasesBeforeEpisode]
       properties:
+        callPath:
+          $ref: '#/components/schemas/ErrorCallPath'
+        headline:
+          type: object
+          additionalProperties: false
+          description: 结论一句是哪一种（随哪次发布、隔了多久、说不清的原因见 origin）
+          required: [kind, unchangedSeconds, fix]
+          properties:
+            kind:
+              type: string
+              enum: [introduced, error_before_change, code_unchanged, undecided, not_located]
+              description: introduced = 新引入；error_before_change = 旧问题，改这几行的提交上线之前就有；code_unchanged = 旧问题，有发布记录以来这几行没改过；undecided = 定位到了、说不清新旧；not_located = 没定位到具体哪一行
+            unchangedSeconds:
+              type: integer
+              nullable: true
+              description: 旧问题时这几行最后的改动距现在多久（秒）；其余为 null
+            fix:
+              type: string
+              enum: ["", pick_range, register_source, allow_repo, label_image, retry_later, record_exception, stack_format]
+              description: 没定位到时怎么才能有；没有能做的、或已经定位到时为空串
+        timeline:
+          type: array
+          description: 来龙去脉的几个时刻，按先后；不知道的不列
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, at, before, gapSeconds]
+            properties:
+              kind:
+                type: string
+                enum: [changed, live, first_seen, episode]
+                description: changed = 这几行最后的改动；live = 随发布开始运行；first_seen = 第一次出错；episode = 这一回开始（第一回不另列）
+              at:
+                type: string
+              before:
+                type: boolean
+                description: 真正的时刻早于 at（有发布记录之前就在运行、第一次出错比保留期还老）
+              gapSeconds:
+                type: integer
+                nullable: true
+                description: 到下一个时刻隔了多久（秒）；只在开始运行 → 第一次出错这一段给
+        releasesBeforeEpisode:
+          type: array
+          description: 这一回开始之前最近的发布里、不在 origin.releasesBefore 里的
+          items:
+            $ref: '#/components/schemas/CodeReleaseNear'
         source:
           $ref: '#/components/schemas/CodeSourceRef'
         method:
