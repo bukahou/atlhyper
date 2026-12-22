@@ -27,12 +27,16 @@ func containerLogTools() *toolkit.Registry {
 		Name: "query_cluster", Description: "测试", Permission: toolkit.PermWorkloadEnvRead,
 		Cases: []toolkit.AccessCase{
 			{When: map[string]string{"action": "get_logs"}, Access: toolkit.Access{Permission: toolkit.PermPodLogsRead, Sensitivity: toolkit.S1Content}, Label: toolkit.LabelContainerLogs},
+			{When: map[string]string{"action": "describe"}, Access: toolkit.Access{Permission: toolkit.PermWorkloadEnvRead, Sensitivity: toolkit.S1Content}, Label: toolkit.LabelWorkloadObject},
 			{When: map[string]string{"action": "get"}, Access: toolkit.Access{Permission: toolkit.PermWorkloadEnvRead, Sensitivity: toolkit.S1Content}, Label: toolkit.LabelWorkloadObject},
 		},
-		Refine: func(s *jsonschema.Schema) { s.Properties["action"].Enum = []any{"get_logs", "get"} },
+		Refine: func(s *jsonschema.Schema) { s.Properties["action"].Enum = []any{"get_logs", "get", "describe"} },
 		Handler: func(_ context.Context, _ string, p params) (string, error) {
-			if p.Action == "get_logs" {
+			switch p.Action {
+			case "get_logs":
 				return containerLogText, nil
+			case "describe": // 结果里有一部分是容器日志：库里存去掉日志的一份
+				return toolkit.WithStored("exit 137; "+containerLogText, "exit 137; not stored")
 			}
 			return "env: LOG_LEVEL=debug", nil
 		},
@@ -44,7 +48,7 @@ func containerLogTools() *toolkit.Registry {
 // 阳性对照：同一轮的另一种内容档照存原文
 func TestContainerLogsNotPersistedInChat(t *testing.T) {
 	model := &scriptedLLM{rounds: [][]*llm.Chunk{
-		{callWith("c1", "query_cluster", `{"action":"get_logs"}`), callWith("c2", "query_cluster", `{"action":"get"}`), done(1, 1)},
+		{callWith("c1", "query_cluster", `{"action":"get_logs"}`), callWith("c2", "query_cluster", `{"action":"get"}`), callWith("c3", "query_cluster", `{"action":"describe"}`), done(1, 1)},
 		{text("看完了"), done(1, 1)},
 	}}
 	reg := containerLogTools()
@@ -73,6 +77,21 @@ func TestContainerLogsNotPersistedInChat(t *testing.T) {
 	}
 	if !live {
 		t.Error("流给页面的这一步要有正文（只在这一次显示）")
+	}
+	partial := false // 带日志的现状：模型拿到日志，库里存的是去掉日志的那一份
+	for _, m := range model.requests[1].Messages {
+		if m.ToolResult != nil && m.ToolResult.CallID == "c3" && strings.Contains(m.ToolResult.Content, "container-log-line") {
+			partial = true
+		}
+	}
+	stored := false
+	for _, m := range msgs.saved {
+		if m.Role == "tool" && strings.Contains(m.Content, `"c3"`) && strings.Contains(m.Content, "exit 137; not stored") && m.WithheldReason == "" {
+			stored = true
+		}
+	}
+	if !partial || !stored {
+		t.Errorf("带日志的现状：模型拿到日志 %v、库里存去掉日志的 %v", partial, stored)
 	}
 	var logsRow, objRow *database.AIMessage
 	for _, m := range msgs.saved {
@@ -109,10 +128,10 @@ func TestContainerLogsNotPersistedInAnalysisSteps(t *testing.T) {
 		if err != nil {
 			return toolOutput{}, err
 		}
-		return toolOutput{Text: res.ForModel, Access: res.Access, Label: res.Label, Keep: res.Keep}, nil
+		return toolOutputOf(res), nil
 	}
 	model := &scriptedLLM{rounds: [][]*llm.Chunk{
-		{callWith("c1", "query_cluster", `{"action":"get_logs"}`), callWith("c2", "query_cluster", `{"action":"get"}`), done(1, 1)},
+		{callWith("c1", "query_cluster", `{"action":"get_logs"}`), callWith("c2", "query_cluster", `{"action":"get"}`), callWith("c3", "query_cluster", `{"action":"describe"}`), done(1, 1)},
 		{text("报告"), done(1, 1)},
 	}}
 	out, err := runToolLoop(context.Background(), model, exec, loopParams{SystemPrompt: "s", UserPrompt: "u", MaxRounds: 3, Tools: base.Definitions(caller), MaxToolResult: 1000})
@@ -135,6 +154,9 @@ func TestContainerLogsNotPersistedInAnalysisSteps(t *testing.T) {
 	}
 	if !strings.Contains(calls[1].ResultSummary, "LOG_LEVEL") {
 		t.Errorf("阳性对照：%+v", calls[1])
+	}
+	if calls[2].ResultSummary != "exit 137; not stored" || calls[2].Withheld != nil {
+		t.Errorf("带日志的现状：步骤里存去掉日志的那一份：%+v", calls[2])
 	}
 	b, _ := json.Marshal(out.Steps)
 	if strings.Contains(string(b), "container-log-line") {

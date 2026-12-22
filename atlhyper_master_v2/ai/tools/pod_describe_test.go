@@ -70,7 +70,7 @@ func TestQueryCluster_DescribePodGivesBrief(t *testing.T) {
 	}
 }
 
-// get 照旧给原始对象（Pod 只去掉容器终止信息的文字，见 TestGetPodDropsTerminationMessage）；别的类型的 describe 也照旧
+// get 照旧给原始对象（Pod 只去掉容器终止信息的文字，见 TestGetPodDropsTerminationMessage）；别的类型的 describe 也照旧，工作负载的只加字段
 func TestQueryCluster_GetKeepsRawObject(t *testing.T) {
 	raw := rawPod(t)
 	runner := &recordingRunner{result: &command.Result{Success: true, Output: raw}}
@@ -85,8 +85,19 @@ func TestQueryCluster_GetKeepsRawObject(t *testing.T) {
 	if !reflect.DeepEqual(got, any(want)) {
 		t.Errorf("get Pod 给原始对象：%s", out)
 	}
-	if described, err := call(reg, allowAll, `{"action":"describe","kind":"Deployment","namespace":"shop","name":"api"}`); err != nil || described != out {
+	if described, err := call(reg, allowAll, `{"action":"describe","kind":"ReplicaSet","namespace":"shop","name":"api"}`); err != nil || described != out {
 		t.Errorf("别的类型的 describe 与 get 相同：%v", err)
+	}
+	// 工作负载的 describe 只加字段：原来的字段与值一个不少
+	described, err := call(reg, allowAll, `{"action":"describe","kind":"Deployment","namespace":"shop","name":"api"}`)
+	var all map[string]any
+	if err != nil || json.Unmarshal([]byte(described), &all) != nil {
+		t.Fatalf("describe Deployment：%v %s", err, described)
+	}
+	for k, v := range want {
+		if !reflect.DeepEqual(all[k], v) {
+			t.Errorf("describe Deployment 的 %s 与 get 不同", k)
+		}
 	}
 }
 

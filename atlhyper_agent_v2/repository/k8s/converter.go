@@ -340,6 +340,8 @@ func convertPodContainer(spec *corev1.Container, status corev1.ContainerStatus) 
 		if status.LastTerminationState.Terminated != nil {
 			cd.LastTerminationReason = status.LastTerminationState.Terminated.Reason
 			cd.LastTerminationMessage = status.LastTerminationState.Terminated.Message
+			code := status.LastTerminationState.Terminated.ExitCode
+			cd.LastTerminationExitCode = &code
 			if !status.LastTerminationState.Terminated.FinishedAt.IsZero() {
 				cd.LastTerminationTime = status.LastTerminationState.Terminated.FinishedAt.Format(time.RFC3339)
 			}

@@ -84,6 +84,7 @@ type AuditRecord struct {
 	Duration  time.Duration
 	CommandID string       // 这次调用经 Agent 下发的第一条指令
 	Target    *toolkit.Ref // 这次调用查的第一个对象
+	Includes  []string     // 结果除命中的用法之外还带了哪几类内容（如工作负载现状里的容器日志）
 	// Redactions 结果（或失败说明）交出去之前兜底换掉的计数
 	Redactions []scrub.Count
 }
@@ -96,6 +97,7 @@ type auditBody struct {
 	Arguments json.RawMessage `json:"arguments,omitempty"`
 	Access    *toolkit.Access `json:"access,omitempty"`
 	Label     string          `json:"label,omitempty"`
+	Includes  []string        `json:"includes,omitempty"`
 	// Redactions 交出去的结果与这里记的参数，兜底各换掉了几处疑似凭据（只计数）
 	Redactions []scrub.Count `json:"redactions,omitempty"`
 }
@@ -120,7 +122,7 @@ func AuditEntry(c Caller, call Call, rec AuditRecord) *database.AuditLog {
 	if json.Valid([]byte(params)) {
 		args = json.RawMessage(params)
 	}
-	body := marshalAuditBody(auditBody{Channel: c.Channel, Via: c.Via, Cluster: call.ClusterID, Arguments: args, Access: rec.Access, Label: rec.Label,
+	body := marshalAuditBody(auditBody{Channel: c.Channel, Via: c.Via, Cluster: call.ClusterID, Arguments: args, Access: rec.Access, Label: rec.Label, Includes: rec.Includes,
 		Redactions: scrub.Merge(rec.Redactions, argCounts)})
 	status := rec.Status
 	if status == 0 {

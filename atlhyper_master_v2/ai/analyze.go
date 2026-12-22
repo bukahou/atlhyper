@@ -68,6 +68,15 @@ func offeredIn(defs []llm.ToolDefinition) func(name string) bool {
 	return func(name string) bool { return names[name] }
 }
 
+// toolOutputOf 底座的结果 → 交给调查循环的一步；步骤的摘要不带只交给同步等待方的部分（如容器日志）
+func toolOutputOf(res *toolbase.Result) toolOutput {
+	record := res.Record
+	if record == "" {
+		record = res.ToStore
+	}
+	return toolOutput{Text: res.ForModel, Record: record, Access: res.Access, Label: res.Label, Keep: res.Keep, Redactions: res.Redactions, Narrowed: res.Narrowed}
+}
+
 // Analyze 执行非交互式多轮 Tool Calling 分析
 func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*AnalyzeResult, error) {
 	start := time.Now()
@@ -171,7 +180,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		if err != nil {
 			return toolOutput{}, err
 		}
-		return toolOutput{Text: res.ForModel, Record: res.Record, Access: res.Access, Label: res.Label, Keep: res.Keep, Redactions: res.Redactions, Narrowed: res.Narrowed}, nil
+		return toolOutputOf(res), nil
 	}
 	out, err := runToolLoop(ctx, llmClient, exec, loopParams{
 		SystemPrompt: systemPrompt,

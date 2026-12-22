@@ -99,6 +99,8 @@ type PodContainerDetail struct {
 	LastTerminationReason  string `json:"lastTerminationReason,omitempty"`
 	LastTerminationMessage string `json:"lastTerminationMessage,omitempty"`
 	LastTerminationTime    string `json:"lastTerminationTime,omitempty"`
+	// LastTerminationExitCode 上一次结束的退出码；没有上一次结束的记录、或旧版 Agent 不带时为 nil（不知道，不是 0）
+	LastTerminationExitCode *int32 `json:"lastTerminationExitCode,omitempty"`
 }
 
 func (p *Pod) GetName() string      { return p.Summary.Name }

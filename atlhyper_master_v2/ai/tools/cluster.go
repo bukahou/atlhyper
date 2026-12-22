@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -27,7 +28,7 @@ const (
 )
 
 type queryClusterParams struct {
-	Action        string `json:"action" jsonschema:"操作：describe 看对象的现状 —— Pod 给整理好的要点（状态、各容器重启次数、上次被终止的原因与退出码、资源申请与上限），看 Pod 状态优先用它；ConfigMap 给有哪些键、每个键多大（字节数）、谁在用、最近一次改动（不含内容）；其他类型与 get 相同。get 读原始对象（字段多、篇幅长，要原始字段时才用）；list 列出资源；get_events 读最近约 1 小时的 K8s 事件；get_logs 读 Pod 里一个容器最后的若干行日志（previous=true 读上一次运行，即被结束前那个容器的；容器被结束过、又重启了才有）"`
+	Action        string `json:"action" jsonschema:"操作：describe 看对象的现状 —— Pod 给整理好的要点（状态、各容器重启次数、上次被终止的原因与退出码、资源申请与上限），看 Pod 状态优先用它；Deployment / StatefulSet / DaemonSet 在原始对象之外另给下面各 Pod 的现状（见工具说明）；ConfigMap 给有哪些键、每个键多大（字节数）、谁在用、最近一次改动（不含内容）；其他类型与 get 相同。get 读原始对象（字段多、篇幅长，要原始字段时才用）；list 列出资源；get_events 读最近约 1 小时的 K8s 事件；get_logs 读 Pod 里一个容器最后的若干行日志（previous=true 读上一次运行，即被结束前那个容器的；容器被结束过、又重启了才有）"`
 	Kind          string `json:"kind" jsonschema:"资源类型（按 Kubernetes 的写法，如 Pod、Deployment、PersistentVolumeClaim）"`
 	Namespace     string `json:"namespace,omitempty" jsonschema:"命名空间。list 可不填以查询全部命名空间；get / describe 需要填写；集群级资源（Node、PersistentVolume、Namespace）不填"`
 	Name          string `json:"name,omitempty" jsonschema:"资源名称（list 与 get_events 可不填）"`
@@ -83,6 +84,10 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 		Description: "经集群里的 AtlHyper Agent 读取 Kubernetes 的实时数据（只读）：资源对象与最近的事件。" +
 			"排查具体资源的当前状态时用；同一回复里可以并行调用多次。" +
 			"看 Pod 的状态、重启次数、上次被终止的原因与退出码、资源上下限，用 describe（给整理好的要点）；要原始对象时才用 get。" +
+			"一个工作负载为什么老重启、起不来，对 Deployment / StatefulSet / DaemonSet 用一次 describe 就够，不用逐个 Pod 查：" +
+			fmt.Sprintf("pods 是下面各 Pod 的状态、近 24 小时重启（restarts24h，count 为 null 是说不清几次，看 note 与 atLeast）、上次终止的原因 / 退出码 / 时刻与探针配置（超过 %d 个时先列有问题的，其余只给个数）；", maxDescribedPods) +
+			"warningEvents 是工作负载、ReplicaSet 与各 Pod 近 24 小时合并后的 Warning 事件；logTails 是近 24 小时终止过的容器终止前后的日志末尾。" +
+			"空列表是没有；podsStatus、warningEvents.status 为 unavailable 或 stale 是没读到，…Hidden 为真是没有权限，都不等于没有。" +
 			"按对象实际的类型查：Pod 归谁管看上下文 Pod 一节的「所属」或 describe 这个 Pod，⛔ 不要拿 Pod 名当 Deployment 名；" +
 			"所属是自定义资源（operator 管的对象）时它不在可查的类型里，查 Pod 本身与同命名空间的其他对象。" +
 			"系统命名空间（" + strings.Join(command.AISystemNamespaces, "、") + "）不在可查范围：不带命名空间的列表与事件里也没有它们的行。",
@@ -117,33 +122,42 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 			if p.Action == "describe" && p.Kind == "ConfigMap" {
 				return describeConfigMap(ctx, d, clusterID, p)
 			}
-			action, params, err := queryClusterCommand(p)
-			if err != nil {
-				return "", err
+			read := func(p queryClusterParams) (string, error) { return readCluster(ctx, d, clusterID, p, hidden) }
+			if p.Action == "describe" && slices.Contains(workloadDescribeKinds, p.Kind) {
+				return describeWorkload(ctx, d, clusterID, p, hidden, read)
 			}
-			// 名单随动态查询带给 Agent：list / get_events 去掉名单里的行，各动作去掉命中前缀的注解
-			if !hidden.IsEmpty() && action == command.ActionDynamic {
-				params["hidden"] = hidden
-			}
-			out, err := runCommand(ctx, d, &model.CreateCommandRequest{
-				ClusterID:       clusterID,
-				Action:          action,
-				TargetKind:      p.Kind,
-				TargetNamespace: p.Namespace,
-				TargetName:      p.Name,
-				Source:          command.SourceAI,
-				Params:          params,
-			})
-			// get / describe 的原始对象在 runCommand 里已按名单收窄（终止信息的文字、last-applied 注解、测试工具名单里的注解）
-			if err == nil && p.Kind == "Pod" && p.Action == "describe" {
-				return describePod(out) // 要点里只有终止的原因与退出码
-			}
-			if errors.Is(err, toolkit.ErrNotFound) {
-				err = withActualKindHint(err, d.Snapshots, clusterID, p, hidden)
-			}
-			return out, err
+			return read(p)
 		},
 	})
+}
+
+// readCluster 经 Agent 读一次：指令、收窄、Pod 的要点、查不到时的提示
+func readCluster(ctx context.Context, d Deps, clusterID string, p queryClusterParams, hidden testtools.List) (string, error) {
+	action, params, err := queryClusterCommand(p)
+	if err != nil {
+		return "", err
+	}
+	// 名单随动态查询带给 Agent：list / get_events 去掉名单里的行，各动作去掉命中前缀的注解
+	if !hidden.IsEmpty() && action == command.ActionDynamic {
+		params["hidden"] = hidden
+	}
+	out, err := runCommand(ctx, d, &model.CreateCommandRequest{
+		ClusterID:       clusterID,
+		Action:          action,
+		TargetKind:      p.Kind,
+		TargetNamespace: p.Namespace,
+		TargetName:      p.Name,
+		Source:          command.SourceAI,
+		Params:          params,
+	})
+	// get / describe 的原始对象在 runCommand 里已按名单收窄（终止信息的文字、last-applied 注解、测试工具名单里的注解）
+	if err == nil && p.Kind == "Pod" && p.Action == "describe" {
+		return describePod(out) // 要点里只有终止的原因与退出码
+	}
+	if errors.Is(err, toolkit.ErrNotFound) {
+		err = withActualKindHint(err, d.Snapshots, clusterID, p, hidden)
+	}
+	return out, err
 }
 
 // describeConfigMap ConfigMap 的现状：调页面 ConfigMap 详情的同一个查询（键、每个键多大、谁在用、最近一次改动；不含内容，不经 Agent）
