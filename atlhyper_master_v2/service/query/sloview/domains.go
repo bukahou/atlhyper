@@ -227,7 +227,7 @@ func withViewReadings(d *model.DomainSLOResponseV2, current, previous map[string
 //
 // Agent 侧的 RouteRepository 已经从 HTTPRoute 解析出真实域名填进 DisplayName，
 // 这里直接用即可；只有它缺失（或未解析、等于 ServiceKey）时才退回 ServiceKey。
-// 否则页面会显示 "geass-v3/geass-gateway" 而不是 "geass-api.bukahou.com"。
+// 否则页面会显示 "shop/gateway" 而不是 "shop-api.example.com"。
 func fallbackDomainName(ing slomodel.IngressSLO) string {
 	if ing.DisplayName != "" && ing.DisplayName != ing.ServiceKey {
 		return ing.DisplayName

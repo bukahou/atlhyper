@@ -10,7 +10,7 @@ import (
 // ──────────────────────────────────────────────────────────────
 //
 // 历史（2026-08-28）：ListTraces 的过滤条件（service/operation 等）直接写在
-// 聚合查询的 WHERE 里，作用在 GROUP BY TraceId 之前 —— 于是从 geass-user
+// 聚合查询的 WHERE 里，作用在 GROUP BY TraceId 之前 —— 于是从 checkout
 // 进入时其他服务的 span 先被剔除，spanCount/serviceCount/rootService
 // 全部基于残缺集合计算。实测同一条 trace：过滤后聚合得 1 span / 1 服务，
 // 真实为 3 span / 2 服务，且 rootService 被错判为叶子服务。

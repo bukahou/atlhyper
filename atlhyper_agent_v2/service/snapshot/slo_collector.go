@@ -161,7 +161,7 @@ func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig
 }
 
 // applyRouteHostnames 用路由映射把 IngressSLO 的 DisplayName 从 serviceKey
-// 替换为对外域名（如 "geass-v3/geass-gateway" → "geass-api.bukahou.com"）。
+// 替换为对外域名（如 "shop/gateway" → "shop-api.example.com"）。
 //
 // 为什么在 service 层做而不是 SQL 层：
 //
