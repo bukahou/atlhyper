@@ -139,6 +139,16 @@ func TestTake_ExistingTargetUntouched(t *testing.T) {
 	}
 }
 
+// 放在留不住的地方时要提醒；普通磁盘、判断不了时不说
+func TestStorageWarnings(t *testing.T) {
+	want := map[database.StorageKind]int{database.StorageContainerLayer: 1, database.StorageMemory: 1, database.StorageOrdinary: 0, database.StorageUnknown: 0}
+	for kind, count := range want {
+		if got := storageWarnings(kind); len(got) != count {
+			t.Errorf("文件系统种类 %d：%v，want %d 条", kind, got, count)
+		}
+	}
+}
+
 func TestTake_Refusals(t *testing.T) {
 	ctx := context.Background()
 	databasePath := newDataDir(t, "shop")

@@ -48,7 +48,7 @@ func verifyFile(ctx context.Context, path string, want ManifestFile) error {
 		return invalid("少了 "+path, nil)
 	}
 	if err != nil {
-		return failure("读 "+path, err)
+		return failure("读 "+path+" ", err)
 	}
 	if size != want.SizeBytes || sum != want.SHA256 {
 		return invalid(fmt.Sprintf("%s 和备份时不一样了（大小 %d 字节，备份时 %d；校验和 %s，备份时 %s）", path, size, want.SizeBytes, sum, want.SHA256), nil)
@@ -58,7 +58,7 @@ func verifyFile(ctx context.Context, path string, want ManifestFile) error {
 		return invalid(path+" 坏了", err)
 	}
 	if err != nil {
-		return failure("核对 "+path, err)
+		return failure("核对 "+path+" ", err)
 	}
 	if version != want.SchemaVersion {
 		return invalid(fmt.Sprintf("%s 的表结构版本是 %d，说明里写的是 %d", path, version, want.SchemaVersion), nil)

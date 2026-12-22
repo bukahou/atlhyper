@@ -94,7 +94,7 @@ func (t taker) take(ctx context.Context, req TakeRequest) (Taken, error) {
 		return Taken{}, failure("让 "+target+" 落盘", err)
 	}
 	finished = true
-	return Taken{Dir: target, Manifest: manifest, Warnings: storageWarnings(parent)}, nil
+	return Taken{Dir: target, Manifest: manifest, Warnings: storageWarnings(database.DirectoryStorage(parent))}, nil
 }
 
 // fill 在 dir 里写好一份完整的备份并落盘
@@ -186,8 +186,8 @@ func sourceDatabases(ctx context.Context, source dataFiles) ([]Role, int64, erro
 }
 
 // storageWarnings 备份放的地方留不留得住
-func storageWarnings(dir string) []string {
-	switch database.DirectoryStorage(dir) {
+func storageWarnings(kind database.StorageKind) []string {
+	switch kind {
 	case database.StorageContainerLayer:
 		return []string{"备份在容器自己的文件层上，换容器后就没了：拷到别处，或放进挂了卷的目录"}
 	case database.StorageMemory:
