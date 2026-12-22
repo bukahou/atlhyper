@@ -29,7 +29,7 @@ func NewContextManager(contextWindow int) *ContextManager {
 	}
 }
 
-// FitRequest 裁剪这次请求的消息以适应上下文窗口，返回是否裁了。
+// FitRequest 裁剪这次请求的消息以适应上下文窗口，返回是否裁了。系统提示词与工具定义都占窗口，一并算进去。
 // 以「一问一答」为单位（一条用户消息 + 其后的助手 / 工具消息）从最旧的整轮丢起：
 // ⛔ 不把工具调用与它的结果拆开（拆开后 Claude 等提供商拒收孤立的工具结果）。
 // question 是这次提问的下标：从它起是正在进行的这一轮，总是整轮保留（哪怕单独就超了，交给提供商报错，也不拆）
@@ -38,7 +38,7 @@ func (cm *ContextManager) FitRequest(req *llm.Request, question int) bool {
 		return false
 	}
 	messages := req.Messages
-	budget := cm.contextWindow - cm.outputReserve - estimateRequestTokens(&llm.Request{SystemPrompt: req.SystemPrompt, Messages: messages[question:]})
+	budget := cm.contextWindow - cm.outputReserve - estimateRequestTokens(&llm.Request{SystemPrompt: req.SystemPrompt, Tools: req.Tools, Messages: messages[question:]})
 	keepFrom := question
 	starts := turnStarts(question, func(i int) string { return messages[i].Role })
 	for i, end := len(starts)-1, question; i >= 0; i-- {

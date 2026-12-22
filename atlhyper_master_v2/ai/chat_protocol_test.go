@@ -117,7 +117,7 @@ func TestChatLoop_FinalAnswerIsLastRoundOnly(t *testing.T) {
 	}
 }
 
-// 按轮裁剪：整轮丢弃，⛔ 不把工具调用与它的结果拆开；这次提问起的一轮总是保留（包括循环里追加的用户消息）
+// 按轮裁剪：整轮丢弃，⛔ 不把工具调用与它的结果拆开；这次提问起的一轮总是保留（包括循环里追加的用户消息）；工具定义也占窗口
 func TestFitRequest_DropsWholeTurns(t *testing.T) {
 	big := strings.Repeat("字", 400)
 	msgs := []llm.Message{
@@ -145,6 +145,17 @@ func TestFitRequest_DropsWholeTurns(t *testing.T) {
 	ongoing := &llm.Request{Messages: added}
 	if !cm.FitRequest(ongoing, 4) || len(ongoing.Messages) != 4 || ongoing.Messages[0].Content != "第二问" {
 		t.Errorf("这次提问起的一轮应整轮保留，实际 %d 条", len(ongoing.Messages))
+	}
+
+	// 同样的历史，工具定义大到放不下时也丢最旧的一问
+	small := []llm.Message{{Role: "user", Content: "第一问"}, {Role: "assistant", Content: "答"}, {Role: "user", Content: "第二问"}}
+	fits := &llm.Request{Messages: small}
+	if cm.FitRequest(fits, 2) {
+		t.Error("放得下时不裁")
+	}
+	heavy := &llm.Request{Messages: small, Tools: []llm.ToolDefinition{{Name: "t", Description: strings.Repeat("字", 700)}}}
+	if !cm.FitRequest(heavy, 2) || len(heavy.Messages) != 1 {
+		t.Errorf("工具定义要算进长度，实际留了 %d 条", len(heavy.Messages))
 	}
 }
 
