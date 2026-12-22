@@ -14,6 +14,8 @@ import (
 
 type discardTransitions struct{}
 
+func (discardTransitions) NoteTransition(*aiops.IncidentTransition) {}
+
 func (discardTransitions) OnTransition(context.Context, aiops.IncidentTransition, *aiops.SubjectRisk) {
 }
 

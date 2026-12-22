@@ -55,8 +55,8 @@ type Engine interface {
 	GetIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*IncidentPattern, error)
 
 	// SubscribeTransitions 订阅事件变化（须在 Start 之前调用）。
-	// 订阅者被同步调用：多数在快照处理主路径上，关闭类变化在引擎的定期检查协程里；
-	// 各次调用先后有序、不会并发。只允许做「放进队列」这类不阻塞的事
+	// 订阅者被同步调用：多数在处理快照的协程里，关闭类变化在引擎的定期检查协程里，都不拿着状态机的锁；
+	// 各次调用先后有序、不会并发（都在事件写入队列的锁里）。只允许做「放进队列」这类不阻塞的事
 	SubscribeTransitions(fn func(IncidentTransition))
 
 	// RecordExternalTransition 引擎外（告警条件）开立 / 推进的事件：先落库，再发给订阅者，与状态机的变化走同一条路
@@ -96,7 +96,7 @@ type Engine interface {
 
 	// SubscribeCoGroups 订阅「同一时刻一起出问题的一组」的组员变化（须在 Start 之前调用）：组成时每起各发一条，之后加入的各发一条。
 	// Start 时会把库里没关闭的组员逐条发一次。
-	// 与 SubscribeTransitions 一样只允许做不阻塞的事；检测开的与状态机开的走两条路，可能并发，订阅者自己防并发
+	// 与 SubscribeTransitions 一样只允许做不阻塞的事；检测开的与状态机开的走两条路、不同集群各走各的，可能并发，订阅者自己防并发
 	SubscribeCoGroups(fn func(IncidentCoGroupMember))
 
 	// CoGroupHold 这一起事件的自动调查等到什么时候再定：在组里不是代表的不用等（不自动调查）；代表等到窗口结束；

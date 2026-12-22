@@ -19,6 +19,8 @@ type recordingHandler struct {
 	risks       []*aiops.SubjectRisk
 }
 
+func (h *recordingHandler) NoteTransition(*aiops.IncidentTransition) {}
+
 func (h *recordingHandler) OnTransition(_ context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	h.transitions = append(h.transitions, transition)
 	h.risks = append(h.risks, risk)

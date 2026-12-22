@@ -505,7 +505,7 @@ func NewMaster() (*Master, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}
-	// 事件变化交给通知模块。回调只入队：引擎在持有状态机锁时调用它
+	// 事件变化交给通知模块。回调只入队：引擎拿着事件写入队列的锁时调用它
 	aiopsEnricher.SetNotifyPolicy(alertMgr) // 起草复盘时这起事件适用的通知策略（从通知的实际配置渲染）
 	aiopsEngine.SubscribeTransitions(alertMgr.OnIncidentTransition)
 	aiopsEngine.SubscribeLinks(alertMgr.OnIncidentLink)

@@ -34,8 +34,7 @@ import (
 
 var log = logger.Module("AIOps")
 
-// engine AIOps 引擎实现
-// 同时实现 statemachine.TransitionHandler 接口
+// engine AIOps 引擎实现（状态机的变化经 smTransitions 接进来）
 type engine struct {
 	store        datahub.Store
 	corr         *correlator.Correlator
@@ -99,7 +98,9 @@ type engine struct {
 	flushInterval time.Duration
 	bgCtx         context.Context
 	cancel        context.CancelFunc
-	wg            sync.WaitGroup
+	// stopLoops 让定时循环停下：它们正在做的那一轮照常做完（写库用的是 bgCtx，还没取消）
+	stopLoops context.CancelFunc
+	wg        sync.WaitGroup
 
 	// now 确定性检测用的时钟；nil = time.Now（测试换成模拟的时钟）
 	now func() time.Time
@@ -278,13 +279,31 @@ func (e *engine) evaluateSubjects(
 	e.recordK8sEvents(clusterID, snap, round, now)
 }
 
-// ==================== TransitionHandler 实现 ====================
+// ==================== 事件变化 ====================
 
-// OnTransition 状态机的每一次事件变化：先落库，再发给订阅者。
-// 顺序不能反：订阅者（AI 后台分析、复盘、通知）拿到变化后会回头读这条事件。写库进了重试队列（存储卡住）时，
-// 这次变化排在这些写入后面，写成之后才发；各次变化按发生的先后发出
+// smTransitions 状态机的变化接进引擎（statemachine.TransitionHandler）：当下只改计划内事件的登记，落库与发出在状态机放开锁之后
+type smTransitions struct{ *engine }
+
+// NoteTransition 拿着状态机里这个集群的锁时调：只改内存里的登记、给变化带上计划内的标记
+func (t smTransitions) NoteTransition(transition *aiops.IncidentTransition) {
+	t.trackExpected(transition)
+}
+
+// OnTransition 出锁之后调，同一个集群一条做完再来下一条
+func (t smTransitions) OnTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
+	t.applyTransition(ctx, transition, risk)
+}
+
+// OnTransition 一次事件变化从头到尾：登记计划内的标记，再落库、发给订阅者（引擎外开的事件走这里）
 func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	e.trackExpected(&transition)
+	e.applyTransition(ctx, transition, risk)
+}
+
+// applyTransition 先落库，再发给订阅者。
+// 顺序不能反：订阅者（AI 后台分析、复盘、通知）拿到变化后会回头读这条事件。写库进了重试队列（存储卡住）时，
+// 这次变化排在这些写入后面，写成之后才发；各次变化按发生的先后发出
+func (e *engine) applyTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	e.incidentStore.ApplyTransition(ctx, transition, risk)
 	e.recordRecovery(ctx, transition)
 	if transition.Kind == aiops.TransitionSeverityCapped {
@@ -589,12 +608,14 @@ func (e *engine) Start(ctx context.Context) error {
 	// 6. 恢复同一时刻一起出问题的组（订阅者据此把一组的通知合成一条）
 	e.reloadCoGroups()
 
+	var loops context.Context
+	loops, e.stopLoops = context.WithCancel(e.bgCtx)
 	e.wg.Add(1)
-	go e.flushLoop(e.bgCtx)
+	go e.flushLoop(loops)
 
 	if e.sm != nil {
 		e.wg.Add(1)
-		go e.recoveryCheckLoop(e.bgCtx)
+		go e.recoveryCheckLoop(loops)
 	}
 
 	log.Info("AIOps 引擎已启动", "flushInterval", e.flushInterval)
@@ -604,12 +625,18 @@ func (e *engine) Start(ctx context.Context) error {
 // finalFlushTimeout 停机前补写积压的事件写入最多等多久（存储仍卡住时不拖住停机）
 const finalFlushTimeout = 10 * time.Second
 
-// Stop 停止引擎
+// Stop 停止引擎（须在不再有快照进来之后）：定时循环正在做的那一轮、状态机在后台交的变化都做完，再取消写库的 ctx、补写积压
 func (e *engine) Stop() error {
+	if e.stopLoops != nil {
+		e.stopLoops()
+	}
+	e.wg.Wait()
+	if e.sm != nil {
+		e.sm.Wait()
+	}
 	if e.cancel != nil {
 		e.cancel()
 	}
-	e.wg.Wait()
 	if e.graphSaver != nil {
 		e.graphSaver.wait()
 	}
@@ -695,18 +722,18 @@ func maxBurnRate(targets []*database.SLOTarget, ingresses []slo.IngressSLO) (flo
 	return maxRate, hasData
 }
 
-// flushLoop 定期将脏状态写入数据库
-func (e *engine) flushLoop(ctx context.Context) {
+// flushLoop 定期将脏状态写入数据库；stop 结束时停下
+func (e *engine) flushLoop(stop context.Context) {
 	defer e.wg.Done()
 	ticker := time.NewTicker(e.flushInterval)
 	defer ticker.Stop()
 
 	for {
 		select {
-		case <-ctx.Done():
+		case <-stop.Done():
 			return
 		case <-ticker.C:
-			if err := e.stateManager.FlushToDB(ctx); err != nil {
+			if err := e.stateManager.FlushToDB(e.bgCtx); err != nil {
 				log.Error("定期 flush 基线状态失败", "err", err)
 			}
 		}
@@ -900,19 +927,19 @@ func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSn
 	return keys
 }
 
-// recoveryCheckLoop 定期关闭观察期已满的事件，并把失联的主体按「失联」关闭
-func (e *engine) recoveryCheckLoop(ctx context.Context) {
+// recoveryCheckLoop 定期关闭观察期已满的事件，并把失联的主体按「失联」关闭；stop 结束时停下
+func (e *engine) recoveryCheckLoop(stop context.Context) {
 	defer e.wg.Done()
 	ticker := time.NewTicker(10 * time.Minute) // 每 10 分钟检查一次
 	defer ticker.Stop()
 
 	for {
 		select {
-		case <-ctx.Done():
+		case <-stop.Done():
 			return
 		case <-ticker.C:
-			e.sm.CheckRecoveryToStable(ctx)
-			e.sm.CleanupStaleEntries(ctx, 30*time.Minute)
+			e.sm.CheckRecoveryToStable(e.bgCtx)
+			e.sm.CleanupStaleEntries(e.bgCtx, 30*time.Minute)
 		}
 	}
 }
