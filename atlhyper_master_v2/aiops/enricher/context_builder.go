@@ -115,18 +115,10 @@ func buildRootCause(entities []*database.AIOpsIncidentEntity) string {
 	return "根因实体: 未识别"
 }
 
-// omittedForLength 一节因材料太长一条都没列时的写法：写明共几条，不写成「无」
-func omittedForLength(what string, total int) string {
-	return fmt.Sprintf("%s: 共 %d 条，材料太长没有列出（不是没有）", what, total)
-}
-
 // buildEntities 构建受影响实体列表（上限 MaxEntityEntries）；total = 截断前的个数
 func buildEntities(entities []*database.AIOpsIncidentEntity, total int) string {
-	switch {
-	case total == 0:
+	if total == 0 {
 		return "受影响实体: 无"
-	case len(entities) == 0:
-		return omittedForLength("受影响实体", total)
 	}
 
 	truncated := entities
@@ -148,11 +140,8 @@ func buildEntities(entities []*database.AIOpsIncidentEntity, total int) string {
 
 // buildTimeline 构建时间线描述（上限 MaxTimelineEntries，保留最新的）；timeline 按时间从早到晚，total = 截断前的条数
 func buildTimeline(timeline []*database.AIOpsIncidentTimeline, total int) string {
-	switch {
-	case total == 0:
+	if total == 0 {
 		return "时间线: 无记录"
-	case len(timeline) == 0:
-		return omittedForLength("时间线", total)
 	}
 
 	entries := timeline[max(0, len(timeline)-MaxTimelineEntries):] // 尾部更新
@@ -174,7 +163,7 @@ func buildHistorical(incidents []*database.AIOpsIncident, total int) string {
 	case total == 0:
 		return "历史相似事件: 无"
 	case len(incidents) == 0:
-		return omittedForLength("历史相似事件", total)
+		return fmt.Sprintf("历史相似事件: 共 %d 个，材料太长没有列出（不是没有）", total)
 	}
 
 	entries := incidents

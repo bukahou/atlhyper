@@ -21,9 +21,9 @@ type SummarizeResponse struct {
 	SimilarIncidents  []SimilarMatch   `json:"similarIncidents"`
 	GeneratedAt       int64            `json:"generatedAt"`
 	// AsOf 按几点的情况写的（开始取证据的时刻，RFC 3339）
-	AsOf string `json:"asOf"`
-	ReportID          int64            `json:"reportId,omitempty"`
-	FromCache         bool             `json:"fromCache"`
+	AsOf      string `json:"asOf"`
+	ReportID  int64  `json:"reportId,omitempty"`
+	FromCache bool   `json:"fromCache"`
 }
 
 // Recommendation 处置建议

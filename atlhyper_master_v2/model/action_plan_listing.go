@@ -9,8 +9,3 @@ type PlanListing struct {
 	// Leftover 同一对象上一起事件留下的：没达标，但那起事件已结束、又另开了这一起，所以没有自动改回，改动还在（ChangeGone 为真的后来又被别处改过）
 	Leftover []*ActionPlan
 }
-
-// Empty 一份也没有（列出来的、没列的、上一起留下的）
-func (l *PlanListing) Empty() bool {
-	return l == nil || (len(l.Plans) == 0 && l.FinishedOmitted == 0 && len(l.Leftover) == 0)
-}

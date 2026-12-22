@@ -167,3 +167,26 @@ func TestListPlans_IncidentUnread(t *testing.T) {
 		t.Errorf("要返回错误：%+v", out)
 	}
 }
+
+// 方案改的是工作负载、原来那起事件的主体是背后的服务：同一个服务另开的那一起也看得到（按原来那起事件的主体认）
+func TestListPlans_LeftoverByIncidentSubject(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	const service = "shop/service/checkout"
+	for _, inc := range []*database.AIOpsIncident{
+		{ID: "inc-1", ClusterID: "c1", State: "incident", Severity: "high", Subject: service, StartedAt: h.clock.Add(-time.Hour), CreatedAt: h.clock},
+		{ID: "inc-9", ClusterID: "c1", State: "incident", Severity: "high", Subject: "shop/service/cart", StartedAt: h.clock.Add(-time.Hour), CreatedAt: h.clock},
+	} {
+		if err := h.db.AIOpsIncident.CreateIncident(ctx, inc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	left := leftBehind(t, h)
+	for subject, want := range map[string]int{service: 1, "shop/service/cart": 0} {
+		h.svc.incidents = subjectIncidents{fakeIncidents: h.incidents, subject: subject}
+		got, err := h.svc.ListPlans(ctx, "c1", "inc-2", 10)
+		if err != nil || len(got.Leftover) != want || (want == 1 && got.Leftover[0].ID != left.ID) {
+			t.Errorf("主体 %s：要 %d 份，得 %+v %v", subject, want, got, err)
+		}
+	}
+}

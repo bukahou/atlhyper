@@ -59,7 +59,9 @@ func TestDraft_StaleAgainstItsBasis(t *testing.T) {
 	s, _ := newService(t, d, dr, 2)
 	reports := []*database.AIReport{analysis(7, t0.Add(20*time.Minute))}
 	s.reports = fakeReports{list: reports}
-	dr.during = func() { s.reports = fakeReports{list: append([]*database.AIReport{analysis(8, started.Add(3*time.Minute))}, reports...)} }
+	dr.during = func() {
+		s.reports = fakeReports{list: append([]*database.AIReport{analysis(8, started.Add(3*time.Minute))}, reports...)}
+	}
 
 	p := draftNow(t, s, false)
 	if !p.DraftStale || !slices.Equal(p.DraftStaleBy, []string{model.PostmortemStaleInvestigation}) {
