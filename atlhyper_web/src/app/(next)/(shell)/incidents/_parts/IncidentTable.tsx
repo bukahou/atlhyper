@@ -3,7 +3,7 @@
 /**
  * 全部事件：主体名与类型、严重度、开始（复发过的另写复发几次与最近一次）、实际出问题的时长（后端给的各段相加）、峰值风险（百分制，后端给）、状态。点一行打开那起事件。
  * 同一时刻一起出问题的一组只占一行（代表那一起，后端折叠好并带上组里各起）：下面一行「另有 N 起同时发生」，点开列出其余几起。
- * 计划内的中断：名字旁带「计划内」标、下面写原因，严重度与状态都用灰的（不当故障标）。
+ * 计划内的中断：名字旁带「计划内」标、下面写原因，严重度与状态都用灰的、峰值风险不标红（不当故障标）。
  * 拓扑归并的源头同样只占一行：下面一行「受影响 N 起」（N 是后端给的 linkedCount），点开列出归到它下面的各起（后端带的 impacted）。
  */
 import { useState } from "react";
@@ -121,7 +121,7 @@ export function IncidentTable({ incidents, label }: { incidents: Incident[]; lab
               x.riskBasis === "severity" ? (
                 <span className="mut2 sm">{s.table.riskBySeverity}</span>
               ) : (
-                <MeterValue value={x.peakRisk} tone={RISK_TONE[x.peakRiskLevel] ?? ""}>
+                <MeterValue value={x.peakRisk} tone={isPlanned(x) ? "" : (RISK_TONE[x.peakRiskLevel] ?? "")}>
                   {Math.round(x.peakRisk)}
                 </MeterValue>
               ),

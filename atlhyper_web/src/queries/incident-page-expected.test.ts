@@ -20,8 +20,8 @@ describe("事件列表与计划内的中断", () => {
     await run(incidentPageQuery("cluster-a", 50, "active", "only"));
     expect(getMock.mock.calls[0][1]).toMatchObject({ phase: "active", expected: "only" });
   });
-  it("旧版主控不给个数：按 0，不出那一行", async () => {
+  it("旧版主控不给个数与最近一次：按 0、按没有，不出那一行", async () => {
     getMock.mockResolvedValue({ data: { data: [], total: 0 } });
-    expect((await run(incidentPageQuery("cluster-a", 50))).expectedCount).toBe(0);
+    expect(await run(incidentPageQuery("cluster-a", 50))).toMatchObject({ expectedCount: 0, latestExpected: null });
   });
 });

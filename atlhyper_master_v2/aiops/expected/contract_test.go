@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // judgeContract 每种来源都要满足的约定；新增一种来源时在它自己的测试里再调一次 runJudgeContract
@@ -61,6 +62,15 @@ func runJudgeContract(t *testing.T, c judgeContract) {
 	if r := verdict(c.broken, aiops.InterruptionDown, after); r.Verdict != aiops.InterruptionOverdue {
 		t.Errorf("数据读不出来、过了截止时刻还断着：转成正常故障，得到 %+v", r)
 	}
+}
+
+func TestWindowJudge_Contract(t *testing.T) {
+	runJudgeContract(t, judgeContract{
+		judge:     NewWindowJudge(windowList{list: []*database.MaintenanceWindow{mondayReboot}}),
+		broken:    NewWindowJudge(windowList{err: errRead}),
+		planned:   errorsRising(monday(7, 2), monday(7, 3)),
+		unplanned: errorsRising(monday(6, 59), monday(7, 3)),
+	})
 }
 
 func TestRolloutJudge_Contract(t *testing.T) {

@@ -25,6 +25,7 @@ import { tracesJa } from "./ui-traces-ja";
 import { sloJa } from "./ui-slo-ja";
 import { incidentsJa } from "./ui-incidents-ja";
 import { expectedJa } from "./ui-expected-ja";
+import { maintenanceJa } from "./ui-maintenance-ja";
 import { homeJa } from "./ui-home-ja";
 import { askJa } from "./ui-ask-ja";
 
@@ -47,6 +48,7 @@ export const uiJa: UiTranslations = {
   slo: sloJa,
   incidents: incidentsJa,
   expected: expectedJa,
+  maintenance: maintenanceJa,
   home: homeJa,
   ask: askJa,
   common: {
@@ -264,7 +266,7 @@ export const uiJa: UiTranslations = {
     },
   },
   notify: {
-    tabs: { recv: "送信先", rule: "ルール", cond: "アラート条件", silence: "サイレンス", sent: "送信履歴", policy: "ポリシー" },
+    tabs: { recv: "送信先", rule: "ルール", cond: "アラート条件", silence: "サイレンス", maintenance: "メンテナンス", sent: "送信履歴", policy: "ポリシー" },
     cond: {
       intro: "ほとんどの異常はシステムが「普段との比較」で自ら見つけます。",
       introBody: "ここで設定するのは、明示的に守りたいしきい値です。普段がどうであれ、しきい値を超えたら問題とみなします。条件を満たすとインシデントを起票し、その後はシステムが見つけたものと同じく、障害チェーンに入り、AtlHyper が自動で調査し、ルールどおりに通知します。",
@@ -428,7 +430,6 @@ export const uiJa: UiTranslations = {
     tryLead: "通知が誰に届くか分からない？",
     tryBody: "クラスター・発生元・重大度を入れると、どのルールに一致し誰に送られるかがすぐに分かります。",
     tryTitle: "試す：この通知は誰に送られるか",
-    silenceAside: "サイレンスは通知を止めるだけで、インシデントは通常どおり記録されます",
     timeLeft: "残り",
     minutesLeft: "{n} 分",
     silenceEnded: "終了したもの",
@@ -868,7 +869,7 @@ export const uiJa: UiTranslations = {
       ai_provider: "AI モデル", ai_budget: "AI 用途の設定", ai_settings: "AI 設定", ai_conversation: "AI 会話",
       ai_analysis: "AI 分析", ai_recommendation: "AI 提案", ai_summary: "AI 要約", ai_report: "AI レポート",
       notify_receiver: "通知の送信先", notify_rule: "通知ルール", notify_rule_order: "ルールの順序", notify_rule_match: "ルールの照合テスト",
-      notify_silence: "サイレンス", notify_smtp: "送信設定", notify_policy: "通知ポリシー", notify_test: "テスト送信",
+      notify_silence: "サイレンス", maintenance_window: "メンテナンス時間帯", notify_smtp: "送信設定", notify_policy: "通知ポリシー", notify_test: "テスト送信",
       github: "GitHub 接続", github_repo_services: "リポジトリに対応するサービス", code_registration: "コードの出どころの登録", code_snippet: "非公開リポジトリのコード断片", code_commit: "非公開リポジトリのコミットの変更", slo_target: "SLO 目標", mcp_tool: "MCP ツール", ai_tool: "AI ツール", command: "コマンド",
       ai_autonomy: "「AtlHyper にどこまで任せるか」", ai_writing_language: "「AI が書く言語」", genai_content: "LLM 呼び出しの内容", notify_detector: "システム組み込みの検知", alert_condition: "アラート条件",
       action_plan: "プラン", incident_owner: "インシデントの担当者", incident_postmortem: "ポストモーテム", error_group: "エラーの種類", probe_target: "「外部からの確認」の設定", entry_component: "入口経路上のコンポーネント", profile: "プロファイル",

@@ -1135,6 +1135,136 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/maintenance-windows:
+    get:
+      operationId: listMaintenanceWindows
+      summary: 维护时段（里面新出的问题按计划内的中断记；正在进行的在前，其次还没到的按下一次先后、停用的、已结束的），与填表要用的上限
+      x-permission: notify.manage
+      responses:
+        '200':
+          description: 成功（先建的在前）
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total, limits]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MaintenanceWindow'
+                  total:
+                    type: integer
+                  limits:
+                    $ref: '#/components/schemas/MaintenanceWindowLimits'
+    post:
+      operationId: createMaintenanceWindow
+      summary: 新建维护时段（审计）
+      x-permission: notify.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceWindowRequest'
+      responses:
+        '201':
+          description: 已创建（读回失败时不带 data）
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/MaintenanceWindow'
+        '400':
+          description: 哪一项不合规（error 里写明）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 条数已到上限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/maintenance-windows/{id}:
+    put:
+      operationId: updateMaintenanceWindow
+      summary: 改维护时段（整体替换，停用也用它；审计）。只影响之后新出的问题，已经按计划内记下的不变
+      x-permission: notify.manage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceWindowRequest'
+      responses:
+        '200':
+          description: 已保存（读回失败时不带 data）
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/MaintenanceWindow'
+        '400':
+          description: 哪一项不合规（error 里写明）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这一条
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: deleteMaintenanceWindow
+      summary: 删维护时段（审计）。只影响之后新出的问题
+      x-permission: notify.manage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这一条
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/notify/receivers/{id}/test:
     post:
       operationId: testNotifyReceiver
@@ -3955,7 +4085,7 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data, total, counts, expectedCount]
+                required: [message, data, total, counts, expectedCount, latestExpected]
                 properties:
                   message:
                     type: string
@@ -3968,6 +4098,11 @@ paths:
                   expectedCount:
                     type: integer
                     description: 同样的筛选条件下（不看 expected 与分页）计划内的中断有几起
+                  latestExpected:
+                    description: 最近一次计划内的中断（不看筛选与分页）；没有计划内的为 null
+                    nullable: true
+                    allOf:
+                    - $ref: '#/components/schemas/ExpectedRound'
                   counts:
                     $ref: '#/components/schemas/AIOpsIncidentCounts'
         '400':
@@ -8561,7 +8696,7 @@ components:
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
+      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -10364,7 +10499,7 @@ components:
           description: 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给（conditionName 为空串，不是条件已删除）
         expected:
           nullable: true
-          description: 计划内的中断（事先就知道会断的：策略只能停旧起新的发布……）；不是计划内开的为 null
+          description: 计划内的中断（事先就知道会断的：策略只能停旧起新的发布、维护时段）；不是计划内开的为 null
           allOf:
           - $ref: '#/components/schemas/IncidentExpected'
         detector:
@@ -10479,7 +10614,7 @@ components:
     IncidentExpected:
       type: object
       additionalProperties: false
-      required: [kind, label, until, overdueAt]
+      required: [kind, label, labelHidden, windowId, until, overdueAt]
       properties:
         kind:
           type: string
@@ -10487,7 +10622,15 @@ components:
           description: rollout = 发布时注定的中断；window = 维护时段
         label:
           type: string
-          description: rollout：正在发布的工作负载名（几个时用逗号隔开）；window：时段名
+          description: rollout：正在发布的工作负载名（几个时用逗号隔开）；window：时段名（看的人没有 notify.manage 时为空串，见 labelHidden）
+        labelHidden:
+          type: boolean
+          description: kind = window、看的人没有 notify.manage：时段的名字不给（label 为空串）
+        windowId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 维护时段的编号；kind = rollout、看的人没有 notify.manage 时为 null。那一条后来可能已经删掉
         until:
           type: string
           format: date-time
@@ -10497,6 +10640,45 @@ components:
           format: date-time
           nullable: true
           description: 转成正常故障的时刻；null = 没转过，仍按计划内（不通知、不自动调查、不算进统计）
+    ExpectedRound:
+      type: object
+      additionalProperties: false
+      required: [expected, startedAt, total, ongoing, clearing, recovered, lost, overdue, shortestSeconds, longestSeconds]
+      description: 一次计划内的中断合起来说：维护时段的同一次，或同一次发布，带出了几起、现在各怎样
+      properties:
+        expected:
+          $ref: '#/components/schemas/IncidentExpected'
+        startedAt:
+          type: string
+          format: date-time
+          description: 其中最早那一起开始的时刻
+        total:
+          type: integer
+          description: 一共带出几起 = ongoing + clearing + recovered + lost + overdue
+        ongoing:
+          type: integer
+          description: 还断着
+        clearing:
+          type: integer
+          description: 已经回落，正在确认
+        recovered:
+          type: integer
+        lost:
+          type: integer
+          description: 失联关闭，不知道有没有恢复
+        overdue:
+          type: integer
+          description: 转成了正常故障，不再按计划内算（不在 counts.expected 里）
+        shortestSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: 已经断完（含正在确认）的里最短的断了多久；一起都没断完为 null
+        longestSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: 已经断完（含正在确认）的里最长的断了多久；一起都没断完为 null
     ExpectedOverdueDetail:
       type: object
       additionalProperties: false
@@ -10507,6 +10689,10 @@ components:
           enum: [rollout, window]
         label:
           type: string
+          description: 发布的工作负载名或时段名；时段名在看的人没有 notify.manage 时为空串，见 labelHidden
+        labelHidden:
+          type: boolean
+          description: 维护时段的名字没给（看的人没有 notify.manage）；没有这一项 = 给了
         reason:
           type: string
           enum: [rollout_failed, still_down, deadline, not_covered, other_signal, cannot_tell, window_ended]
@@ -10574,7 +10760,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: 预计关闭的时刻 = since + 观察期（期间再出问题就不关；关闭由定时检查做，会晚一个检查周期以内；主控停机过久后告警条件的事件从重启后重新计时，实际关闭会更晚）；since 读不到为 null
+          description: 预计关闭的时刻 = since + 观察期，维护时段里恢复的最早到时段结束（periodSeconds 仍为 0）（期间再出问题就不关；关闭由定时检查做，会晚一个检查周期以内；主控停机过久后告警条件的事件从重启后重新计时，实际关闭会更晚）；since 读不到为 null
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
@@ -10623,7 +10809,7 @@ components:
         recurRule:
           type: string
           enum: [reopen, same, expected]
-          description: 这起事件恢复后再出问题算不算同一起（与推进事件时同一条规则）：reopen = 恢复后稳定满 recurWithinSeconds 再出问题另开一起，不到算这一起的复发（告警条件与自带检测开的、风险状态机开的升级到过「事件中」的）；same = 再出问题一直记在这一起（风险状态机开的、只到过警告的）；expected = 现在按计划内的中断算的，确认恢复就关闭，再出问题另开一起
+          description: 这起事件恢复后再出问题算不算同一起（与推进事件时同一条规则）：reopen = 恢复后稳定满 recurWithinSeconds 再出问题另开一起，不到算这一起的复发（告警条件与自带检测开的、风险状态机开的升级到过「事件中」的）；same = 再出问题一直记在这一起（风险状态机开的、只到过警告的）；expected = 现在按计划内的中断算的，确认恢复就关闭（维护时段里的最早到时段结束时），再出问题另开一起
         recurWithinSeconds:
           type: integer
           description: 另开一起的门槛：恢复后稳定满这么久（秒）再出问题算新的一起
@@ -10797,7 +10983,7 @@ components:
           description: 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给
         expected:
           nullable: true
-          description: 计划内的中断（事先就知道会断的：策略只能停旧起新的发布……）；不是计划内开的为 null
+          description: 计划内的中断（事先就知道会断的：策略只能停旧起新的发布、维护时段）；不是计划内开的为 null
           allOf:
           - $ref: '#/components/schemas/IncidentExpected'
         detector:
@@ -12852,6 +13038,145 @@ components:
         state:
           type: string
           enum: [pending, active, expired]
+    MaintenanceWindow:
+      type: object
+      additionalProperties: false
+      required: [id, name, clusterId, namespace, subject, kind, startsAt, endsAt, weekdays, startTime, durationMinutes, timeZone, enabled, state, occurrence, createdBy, createdAt, updatedAt]
+      description: 一条维护时段。两种各用各的字段，用不上的为 null（weekdays 为空数组）
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        clusterId:
+          type: string
+          description: 空 = 全部集群
+        namespace:
+          type: string
+          description: 空 = 全部命名空间
+        subject:
+          type: string
+          description: 空 = 全部对象；主体键，与静默的 subject 同一种写法、同一套匹配
+        kind:
+          type: string
+          enum: [once, weekly]
+          description: once = 一次性（用 startsAt、endsAt）；weekly = 每周（用 weekdays、startTime、durationMinutes、timeZone）
+        startsAt:
+          type: string
+          format: date-time
+          nullable: true
+        endsAt:
+          type: string
+          format: date-time
+          nullable: true
+        weekdays:
+          type: array
+          description: 星期几：0 = 周日 … 6 = 周六，从小到大
+          items:
+            type: integer
+        startTime:
+          type: string
+          nullable: true
+          description: 当地时刻 HH:MM，和 timeZone 一起才是一个时刻
+        durationMinutes:
+          type: integer
+          nullable: true
+        timeZone:
+          type: string
+          nullable: true
+          description: IANA 时区名（如 Asia/Tokyo）；换夏令时那天当地时刻不变
+        enabled:
+          type: boolean
+        state:
+          type: string
+          enum: [active, upcoming, ended, disabled]
+          description: active = 现在就在时段里；upcoming = 还没到（每周的：等下一次）；ended = 一次性的已经结束；disabled = 停用
+        occurrence:
+          nullable: true
+          description: 正在进行的那一次；没在进行的为下一次；已结束、停用的为 null
+          allOf:
+          - $ref: '#/components/schemas/MaintenanceOccurrence'
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+    MaintenanceOccurrence:
+      type: object
+      additionalProperties: false
+      required: [startsAt, endsAt]
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+          description: 结束时刻本身已不在里面
+    MaintenanceWindowLimits:
+      type: object
+      additionalProperties: false
+      required: [maxWindows, maxDurationMinutes, maxNameLength]
+      properties:
+        maxWindows:
+          type: integer
+          description: 一共最多几条
+        maxDurationMinutes:
+          type: integer
+          description: 一次最长多少分钟（一次性的起止也按它）
+        maxNameLength:
+          type: integer
+          description: 名字最多几个字
+    MaintenanceWindowRequest:
+      type: object
+      additionalProperties: false
+      required: [name, clusterId, namespace, subject, kind, enabled]
+      description: 新建 / 整体替换。范围三项必须给出（空串 = 不限）；另一种才用的字段不给，给了为 400
+      properties:
+        name:
+          type: string
+          nullable: true
+        clusterId:
+          type: string
+          nullable: true
+        namespace:
+          type: string
+          nullable: true
+        subject:
+          type: string
+          nullable: true
+        kind:
+          type: string
+          enum: [once, weekly]
+        enabled:
+          type: boolean
+          nullable: true
+        startsAt:
+          type: string
+          nullable: true
+          description: 一次性的必填，RFC 3339
+        endsAt:
+          type: string
+          nullable: true
+          description: 一次性的必填，RFC 3339；晚于开始，新建时还要晚于现在
+        weekdays:
+          type: array
+          description: 每周的必填，至少一天、不重复：0 = 周日 … 6 = 周六
+          items:
+            type: integer
+        startTime:
+          type: string
+          nullable: true
+          description: 每周的必填，HH:MM
+        durationMinutes:
+          type: integer
+          nullable: true
+          description: 每周的必填，1 到 limits.maxDurationMinutes
+        timeZone:
+          type: string
+          nullable: true
+          description: 每周的必填，IANA 时区名
     NotifySlackInput:
       type: object
       additionalProperties: false

@@ -11,7 +11,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
-// stubJudge 按测试给的结论答；asked 记下被问过的情况
+// stubJudge 按测试给的结论答；asked 记下被问过的情况。给的是发布那一种时，认哪几类信号、又出了别的问题怎么办照
+// expected.RolloutJudge 的口径（只认「不可用」的、马上转）；维护时段的都认、都不转
 type stubJudge struct {
 	plan   *aiops.ExpectedInterruption
 	err    error
@@ -22,12 +23,22 @@ type stubJudge struct {
 
 func (j *stubJudge) Expect(_ context.Context, q aiops.InterruptionQuery) (*aiops.ExpectedInterruption, error) {
 	j.asked = append(j.asked, q)
+	if j.plan != nil && j.plan.Kind == aiops.ExpectedKindRollout && q.Signal == aiops.SignalAnyOther {
+		return nil, j.err
+	}
 	return j.plan, j.err
 }
 
-func (j *stubJudge) Review(_ context.Context, _ aiops.ExpectedInterruption, q aiops.InterruptionQuery) aiops.InterruptionReview {
+func (j *stubJudge) Review(_ context.Context, e aiops.ExpectedInterruption, q aiops.InterruptionQuery) aiops.InterruptionReview {
 	j.seen = append(j.seen, q)
+	if e.Kind == aiops.ExpectedKindRollout && q.OtherSignal {
+		return aiops.InterruptionReview{Verdict: aiops.InterruptionOverdue, Reason: aiops.OverdueOtherSignal}
+	}
 	return j.review
+}
+
+func inWindow(until time.Time) *aiops.ExpectedInterruption {
+	return &aiops.ExpectedInterruption{Kind: aiops.ExpectedKindWindow, Ref: "1", Label: "每周重启", Until: until}
 }
 
 func releasing(until time.Time) *aiops.ExpectedInterruption {
@@ -45,7 +56,7 @@ func newPlannedEngine(t *testing.T, repo database.AIOpsIncidentRepository, judge
 	t.Helper()
 	p := &plannedEngine{engine: linkEngine(t, repo), clock: clock}
 	p.expected.judge = judge
-	p.sm.SetExpected(p.ExpectedState)
+	p.sm.SetExpected(p.ExpectedState, p.expectDetected)
 	p.sm.SetClock(func() time.Time { return p.clock })
 	p.SubscribeTransitions(func(tr aiops.IncidentTransition) { p.seen = append(p.seen, tr) })
 	return p
@@ -56,7 +67,7 @@ func (p *plannedEngine) round(subject string, risk float64, signals ...aiops.Ris
 	member.Signals = signals
 	risks := map[string]*aiops.SubjectRisk{subject: {SubjectKey: subject, RFinal: risk, Lead: member, Members: []*aiops.EntityRisk{member}}}
 	p.sm.Evaluate(p.bgCtx, linkCluster, risks)
-	p.reviewExpectedWorkloads(linkCluster, risks)
+	p.reviewExpectedDetected(linkCluster, risks)
 	p.sm.CheckRecoveryToStable(p.bgCtx)
 	p.clock = p.clock.Add(time.Minute)
 }
@@ -91,39 +102,99 @@ var (
 	errorRate  = aiops.RiskSignal{Metric: "error_rate", Score: 0.9}
 )
 
-// 状态机开的：只有「没有可用副本」一类信号的工作负载才问；有别的信号、不是工作负载、判断出错或说不准，都按正常故障
-func TestExpected_WorkloadOpening(t *testing.T) {
+// 状态机开的不管哪个主体、哪类信号都问：只有「没有可用副本」一类信号的工作负载交代成不可用，其余交代成别的
+// （发布那一种不认，维护时段认）；来源不认、判断出错、说不准，都按正常故障
+func TestExpected_DetectedOpening(t *testing.T) {
+	until := linkT0.Add(time.Hour)
+	for _, c := range []struct {
+		name            string
+		subject         string
+		signals         []aiops.RiskSignal
+		err             error
+		signal          aiops.InterruptionSignal
+		rollout, window bool // 来源是哪一种时算计划内
+	}{
+		{name: "没有可用副本", subject: gwSubject, signals: []aiops.RiskSignal{noReplicas}, signal: aiops.SignalUnavailable, rollout: true, window: true},
+		{name: "同时内存超限", subject: gwSubject, signals: []aiops.RiskSignal{noReplicas, oomKilled}, signal: aiops.SignalAnyOther, window: true},
+		{name: "只有错误率", subject: gwSubject, signals: []aiops.RiskSignal{errorRate}, signal: aiops.SignalAnyOther, window: true},
+		{name: "只有传播来的风险", subject: gwSubject, signal: aiops.SignalAnyOther, window: true},
+		{name: "主体是服务，自己没有信号", subject: "shop/service/gateway", signal: aiops.SignalAnyOther, window: true},
+		{name: "主体是服务", subject: "shop/service/gateway", signals: []aiops.RiskSignal{noReplicas}, signal: aiops.SignalAnyOther, window: true},
+		{name: "主体是节点", subject: "_cluster/node/node-1", signal: aiops.SignalAnyOther, window: true},
+		{name: "读不到数据", subject: gwSubject, signals: []aiops.RiskSignal{noReplicas}, err: errors.New("读快照失败"), signal: aiops.SignalUnavailable},
+		{name: "现在说不准", subject: gwSubject, signals: []aiops.RiskSignal{noReplicas}, err: aiops.ErrInterruptionNotReady, signal: aiops.SignalUnavailable},
+	} {
+		for _, k := range []struct {
+			plan *aiops.ExpectedInterruption
+			want bool
+		}{{releasing(until), c.rollout}, {inWindow(until), c.window}, {nil, false}} {
+			name := c.name + "/来源不认"
+			if k.plan != nil {
+				name = c.name + "/" + k.plan.Kind
+			}
+			t.Run(name, func(t *testing.T) {
+				j := &stubJudge{err: c.err, plan: k.plan}
+				if c.err != nil {
+					j.plan = nil
+				}
+				p := newPlannedEngine(t, openIncidentRepo(t), j, linkT0)
+				p.rounds(10, c.subject, 0.9, c.signals...)
+				if inc := p.latest(t); inc.IsExpected() != k.want {
+					t.Errorf("计划内 = %v（要 %v）", inc.IsExpected(), k.want)
+				}
+				if len(j.asked) != 1 {
+					t.Fatalf("开的时候问一次，问过 %d 次", len(j.asked))
+				}
+				if q := j.asked[0]; q.Signal != c.signal || q.Subject != c.subject || q.ClusterID != linkCluster || !q.BrokeAt.Equal(linkT0) || !q.Now.After(q.BrokeAt) {
+					t.Errorf("问的时候交代信号、对象、开始与现在：%+v", q)
+				}
+			})
+		}
+	}
+}
+
+// 正常故障还在恢复观察里，同一个对象又出了问题、且这一次是计划内的：另开一起（不算复发，不重新打开旧的）；
+// 不是计划内的照旧算复发。没升级过的、恢复不久的都一样
+func TestExpected_DetectedAfterNormalIncident(t *testing.T) {
 	for _, c := range []struct {
 		name    string
-		subject string
-		signals []aiops.RiskSignal
-		plan    bool
-		err     error
-		asked   bool
-		want    bool
-	}{
-		{name: "没有可用副本、来源认", subject: gwSubject, signals: []aiops.RiskSignal{noReplicas}, plan: true, asked: true, want: true},
-		{name: "来源不认", subject: gwSubject, signals: []aiops.RiskSignal{noReplicas}, asked: true},
-		{name: "同时内存超限", subject: gwSubject, signals: []aiops.RiskSignal{noReplicas, oomKilled}, plan: true},
-		{name: "只有错误率", subject: gwSubject, signals: []aiops.RiskSignal{errorRate}, plan: true},
-		{name: "只有传播来的风险", subject: gwSubject, plan: true},
-		{name: "主体是服务", subject: "shop/service/gateway", signals: []aiops.RiskSignal{noReplicas}, plan: true},
-		{name: "读不到数据", subject: gwSubject, signals: []aiops.RiskSignal{noReplicas}, err: errors.New("读快照失败"), asked: true},
-		{name: "现在说不准", subject: gwSubject, signals: []aiops.RiskSignal{noReplicas}, err: aiops.ErrInterruptionNotReady, asked: true},
-	} {
+		risk    float64 // 前一次的风险：0.4 只到警告，0.9 升级过
+		planned bool
+	}{{"升级过的，计划内", 0.9, true}, {"没升级过的，计划内", 0.4, true}, {"升级过的，不是计划内", 0.9, false}, {"没升级过的，不是计划内", 0.4, false}} {
 		t.Run(c.name, func(t *testing.T) {
-			j := &stubJudge{err: c.err}
-			if c.plan {
-				j.plan = releasing(linkT0.Add(time.Hour))
-			}
+			j := &stubJudge{}
 			p := newPlannedEngine(t, openIncidentRepo(t), j, linkT0)
-			p.rounds(10, c.subject, 0.9, c.signals...)
-			inc := p.latest(t)
-			if inc.IsExpected() != c.want || (len(j.asked) > 0) != c.asked {
-				t.Errorf("计划内 = %v（要 %v），问过 %d 次", inc.IsExpected(), c.want, len(j.asked))
+			p.rounds(10, gwSubject, c.risk, noReplicas)
+			p.rounds(15, gwSubject, 0)
+			first := p.latest(t)
+			if first.State != aiops.StateRecovery || first.IsExpected() {
+				t.Fatalf("先有一起正常故障在恢复观察：%+v", first)
 			}
-			if c.asked && (j.asked[0].Signal != aiops.SignalUnavailable || j.asked[0].BrokeAt.IsZero()) {
-				t.Errorf("问的时候交代信号与开始：%+v", j.asked[0])
+			p.seen = nil
+			if c.planned {
+				j.plan = inWindow(p.clock.Add(time.Hour))
+			}
+			p.rounds(10, gwSubject, 0.9, noReplicas)
+			got := p.latest(t)
+			if !c.planned {
+				if got.ID != first.ID || p.count(aiops.TransitionRecurred) != 1 || p.count(aiops.TransitionCreated) != 0 {
+					t.Errorf("照旧算复发：%s %d 次复发", got.ID, p.count(aiops.TransitionRecurred))
+				}
+				return
+			}
+			if got.ID == first.ID || !got.IsExpected() || p.count(aiops.TransitionRecurred) != 0 || p.count(aiops.TransitionCreated) != 1 {
+				t.Fatalf("另开一起计划内的：%+v，变化 %+v", got, p.seen)
+			}
+			for _, tr := range p.seen {
+				if tr.IncidentID == first.ID && tr.Kind != aiops.TransitionClosed {
+					t.Errorf("旧的一起只收尾：%s", tr.Kind)
+				}
+				if tr.IncidentID == got.ID && tr.Expected == nil {
+					t.Errorf("新的一起每次变化都带标记：%s", tr.Kind)
+				}
+			}
+			if old := p.GetIncidentDetail(p.bgCtx, first.ID); old.State != aiops.StateStable || old.IsExpected() {
+				t.Errorf("旧的一起按已恢复关闭、仍是正常故障：%s", old.State)
 			}
 		})
 	}
@@ -146,6 +217,27 @@ func TestExpected_WorkloadCloses(t *testing.T) {
 		if last := j.seen[len(j.seen)-1]; last.State != aiops.InterruptionUp {
 			t.Errorf("恢复后复查交代的是已恢复：%v", last.State)
 		}
+	}
+}
+
+// 维护时段里状态机开的，同一个对象又出了别的信号、另开了正常事件，都不转（时段盖住所有信号）；到点才转
+func TestExpected_WindowKeepsOtherSignals(t *testing.T) {
+	j := &stubJudge{plan: inWindow(linkT0.Add(time.Hour))}
+	p := newPlannedEngine(t, openIncidentRepo(t), j, linkT0)
+	p.rounds(10, gwSubject, 0.9, noReplicas)
+	p.rounds(5, gwSubject, 0.9, noReplicas, oomKilled, errorRate)
+	p.NoteOtherSignal(p.latest(t).ID)
+	p.rounds(2, gwSubject, 0.9, noReplicas)
+	if p.count(aiops.TransitionExpectedOverdue) != 0 || !p.latest(t).IsExpected() {
+		t.Fatalf("又出了别的信号照旧算计划内：%+v", p.latest(t).Expected)
+	}
+	if last := j.seen[len(j.seen)-1]; !last.OtherSignal {
+		t.Error("又出了别的问题要交代给来源")
+	}
+	j.review = aiops.InterruptionReview{Verdict: aiops.InterruptionOverdue, Reason: aiops.OverdueWindowEnded}
+	p.rounds(3, gwSubject, 0.9, noReplicas)
+	if p.count(aiops.TransitionExpectedOverdue) != 1 {
+		t.Errorf("到点转一次，得到 %d 次", p.count(aiops.TransitionExpectedOverdue))
 	}
 }
 

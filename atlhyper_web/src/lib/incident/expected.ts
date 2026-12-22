@@ -8,7 +8,7 @@ import type { IncidentTimelineItem } from "@/types/incident-view";
 import type { expectedZh } from "@/i18n/locales/ui-expected-zh";
 import type { Tone } from "@/ui/primitives/basic";
 import { fill } from "@/ui/format/template";
-import { activeDurationText, incidentStateText, isActive, isPlanned, SEVERITY_TONE, severityStrong, type DurationUnits } from "@/ui/incidents/format";
+import { isActive, isPlanned, SEVERITY_TONE, severityStrong } from "@/ui/incidents/format";
 
 export type ExpectedCopy = typeof expectedZh;
 type ExpectedView = components["schemas"]["IncidentExpected"];
@@ -17,21 +17,6 @@ type WithExpected = { expected?: ExpectedView | null };
 /** 原因：哪一种 + 名字；没有名字时只写哪一种 */
 export function expectedCause(e: Pick<ExpectedView, "kind" | "label">, copy: ExpectedCopy): string {
   return e.label ? fill(copy.cause[e.kind], { label: e.label }) : copy.causeUnnamed[e.kind];
-}
-
-/** 列表上方那条里「最近一次」：还在断的写什么时候开始，断完的写断了多久、现在怎样（与列表那一行同一套说法） */
-export function plannedLatestText(
-  x: Pick<Incident, "state" | "startedAt" | "activeSeconds" | "episodes" | "endUnknown" | "clearing" | "closeReason" | "expected">,
-  copy: ExpectedCopy,
-  incidents: { duration: DurationUnits; state: Record<string, string>; stateLost: string; table: { episodesSum: string; endUnknown: string } },
-  stamp: (iso: string) => string,
-): string {
-  const cause = x.expected ? expectedCause(x.expected, copy) : "";
-  const at = stamp(x.startedAt);
-  if (isActive(x.state) && !x.clearing) return fill(copy.list.latestLive, { cause, at });
-  const state = isActive(x.state) ? copy.list.clearing : incidentStateText(x, incidents);
-  if (x.endUnknown) return fill(copy.list.latestUnknown, { cause, at, state });
-  return fill(copy.list.latest, { cause, at, d: activeDurationText(x, incidents.duration, incidents.table.episodesSum, incidents.table.endUnknown), state });
 }
 
 export interface ExpectedNotice {
@@ -45,6 +30,7 @@ export function expectedNotice(
   x: WithExpected & Pick<Incident, "state" | "closeReason" | "clearing"> & { timelineView: Pick<IncidentTimelineItem, "kind" | "expected">[] },
   copy: ExpectedCopy,
   stamp: (iso: string) => string,
+  now: Date,
 ): ExpectedNotice | null {
   const e = x.expected;
   if (!e) return null;
@@ -55,10 +41,13 @@ export function expectedNotice(
     const why = reason ? (copy.overdueReason[reason] ?? "") : "";
     return { text: fill(why ? n.overdue : n.overdueNoReason, { cause, at: stamp(e.overdueAt), why }), rule: n.overdueRule };
   }
-  const past = (now: string) => fill(n.past[e.kind], { cause, now });
+  const past = (state: string) => fill(n.past[e.kind], { cause, now: state });
   if (isActive(x.state)) {
-    // 正在确认的那一会儿往往已过了截止时刻：不再写到什么时候
-    if (x.clearing) return { text: past(n.clearing), rule: n.clearingRule };
+    if (x.clearing) {
+      // 维护时段里恢复的，最早到时段结束才关；别的在确认的那一会儿往往已过了截止时刻，不写到什么时候
+      const untilEnd = e.kind === "window" && new Date(e.until).getTime() > now.getTime();
+      return { text: past(n.clearing), rule: untilEnd ? fill(n.clearingWindowRule, { until: stamp(e.until) }) : n.clearingRule };
+    }
     return { text: fill(n.active[e.kind], { cause }), rule: fill(n.activeRule, { until: stamp(e.until) }) };
   }
   return { text: past(x.closeReason === "stale" ? n.lost : n.recovered), rule: n.endedRule };

@@ -48,6 +48,8 @@ type EngineConfig struct {
 	RecurrenceJournal database.RecurrenceJournal
 	// Meter 事件写入积压、丢弃与复发补写的指标发到这里；nil = 只记日志
 	Meter metric.Meter
+	// Now 检测、状态机与归并用的时钟；nil = time.Now（测试用它让持续时间走完）
+	Now func() time.Time
 }
 
 // NewEngine 创建 AIOps 引擎
@@ -89,7 +91,11 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 
 	// 创建状态机，engine 本身作为 TransitionHandler；事件号由事件存储一侧分配
 	e.sm = statemachine.NewStateMachine(e, incident.NewIncidentID)
-	e.sm.SetExpected(e.ExpectedState)
+	e.sm.SetExpected(e.ExpectedState, e.expectDetected)
+	if cfg.Now != nil {
+		e.now = cfg.Now
+		e.sm.SetClock(cfg.Now)
+	}
 
 	return e
 }

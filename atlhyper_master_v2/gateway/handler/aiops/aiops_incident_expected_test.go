@@ -8,7 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
 
 // expectedQuery 按 expected 筛固定的一份列表，并记下每次的条件
@@ -73,7 +75,56 @@ func TestIncidentList_Expected(t *testing.T) {
 	}
 	_, body := get("&expected=only")
 	x, _ := body.Data[0]["expected"].(map[string]any)
-	if len(x) != 4 || x["kind"] != "rollout" || x["label"] != "web" || x["until"] != "2026-01-05T03:10:00Z" || x["overdueAt"] != nil {
-		t.Errorf("访客看得到这四项、没有别的：%+v", x)
+	if windowID, given := x["windowId"]; len(x) != 6 || x["kind"] != "rollout" || x["label"] != "web" || x["labelHidden"] != false || x["until"] != "2026-01-05T03:10:00Z" || x["overdueAt"] != nil || !given || windowID != nil {
+		t.Errorf("访客看得到这六项、没有别的；发布的工作负载名照给：%+v", x)
 	}
+}
+
+// 列表带上最近一次计划内的中断（页面上方那条写它带出几起）；时段的名字与编号只给能管通知设置的人；没有时为 null
+func TestIncidentList_LatestExpectedRound(t *testing.T) {
+	windowID, longest := int64(7), int64(180)
+	round := &aiops.ExpectedRound{Expected: aiops.IncidentExpected{Kind: aiops.ExpectedKindWindow, Label: "每周重启路由器", WindowID: &windowID},
+		Total: 22, Recovered: 21, Overdue: 1, ShortestSeconds: &longest, LongestSeconds: &longest}
+	q := &roundQuery{stubIncidentQuery: stubIncidentQuery{round: round}}
+	list := func(level int, query string) map[string]any {
+		req := httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents?cluster_id=c1"+query, nil)
+		rec := httptest.NewRecorder()
+		NewAIOpsIncidentHandler(q).List(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: level})))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		contract.AssertValid(t, http.MethodGet, "/api/v2/aiops/incidents", http.StatusOK, rec.Body.Bytes())
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		latest, _ := body["latestExpected"].(map[string]any)
+		return latest
+	}
+	operator := list(middleware.RoleOperator, "&grouped=true&expected=exclude")
+	if x, _ := operator["expected"].(map[string]any); operator["total"] != 22.0 || operator["overdue"] != 1.0 || x["label"] != "每周重启路由器" || x["windowId"] != 7.0 {
+		t.Errorf("2 级：%+v", operator)
+	}
+	if !q.grouped || q.cluster != "c1" {
+		t.Errorf("与列表同一个集群、同一种归并视图：%+v", q)
+	}
+	viewer := list(middleware.RoleViewer, "")
+	if x, _ := viewer["expected"].(map[string]any); viewer["total"] != 22.0 || x["label"] != "" || x["labelHidden"] != true || x["windowId"] != nil {
+		t.Errorf("1 级拿不到时段的名字与编号：%+v", viewer)
+	}
+	if q.round = nil; list(middleware.RoleOperator, "") != nil {
+		t.Error("没有计划内的中断时为 null")
+	}
+}
+
+// roundQuery 记下按哪个集群、要不要归并视图问的
+type roundQuery struct {
+	stubIncidentQuery
+	cluster string
+	grouped bool
+}
+
+func (q *roundQuery) GetAIOpsLatestExpectedRound(_ context.Context, clusterID string, grouped bool) (*aiops.ExpectedRound, error) {
+	q.cluster, q.grouped = clusterID, grouped
+	return q.round, nil
 }

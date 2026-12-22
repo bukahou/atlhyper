@@ -25,6 +25,7 @@ import { tracesZh } from "./ui-traces-zh";
 import { sloZh } from "./ui-slo-zh";
 import { incidentsZh } from "./ui-incidents-zh";
 import { expectedZh } from "./ui-expected-zh";
+import { maintenanceZh } from "./ui-maintenance-zh";
 import { homeZh } from "./ui-home-zh";
 import { askZh } from "./ui-ask-zh";
 import type { CollectionReason } from "@/api/list-collection";
@@ -48,6 +49,7 @@ export const uiZh = {
   slo: sloZh,
   incidents: incidentsZh,
   expected: expectedZh,
+  maintenance: maintenanceZh,
   home: homeZh,
   ask: askZh,
   common: {
@@ -271,7 +273,7 @@ export const uiZh = {
     },
   },
   notify: {
-    tabs: { recv: "接收人", rule: "规则", cond: "告警条件", silence: "静默", sent: "发送记录", policy: "策略" },
+    tabs: { recv: "接收人", rule: "规则", cond: "告警条件", silence: "静默", maintenance: "维护时段", sent: "发送记录", policy: "策略" },
     cond: {
       intro: "大多数异常系统自己会发现，靠的是「和它平时比」。",
       introBody: "这里是你明确要守的线：不管平时怎样，过了线就算出事。条件满足后开立一起事件，之后和系统发现的一样：进故障链、AtlHyper 自动调查、照规则通知。",
@@ -436,7 +438,6 @@ export const uiZh = {
     tryLead: "不确定一条通知会发给谁？",
     tryBody: "填上集群、来源和严重度，马上告诉你会匹配哪条规则、发给哪些人。",
     tryTitle: "试一下：这样的通知会发给谁",
-    silenceAside: "静默只是不发通知，事件照常记录",
     timeLeft: "还剩",
     minutesLeft: "{n} 分钟",
     silenceEnded: "已经结束的",
@@ -886,7 +887,7 @@ export const uiZh = {
       ai_provider: " AI 模型", ai_budget: " AI 用途设置", ai_settings: " AI 设置", ai_conversation: " AI 对话",
       ai_analysis: " AI 分析", ai_recommendation: " AI 建议", ai_summary: " AI 摘要", ai_report: " AI 报告",
       notify_receiver: "通知接收人", notify_rule: "通知规则", notify_rule_order: "规则顺序", notify_rule_match: "规则试匹配",
-      notify_silence: "静默", notify_smtp: "发件设置", notify_policy: "通知策略", notify_test: "测试发送",
+      notify_silence: "静默", maintenance_window: "维护时段", notify_smtp: "发件设置", notify_policy: "通知策略", notify_test: "测试发送",
       github: " GitHub 连接", github_repo_services: "仓库对应的服务", code_registration: "代码来源的登记", code_snippet: "私有仓库的代码片段", code_commit: "私有仓库的提交改动", slo_target: " SLO 目标", mcp_tool: " MCP 工具", ai_tool: " AI 工具", command: "指令",
       ai_autonomy: "「AtlHyper 能做到哪一步」", ai_writing_language: "「AI 用什么语言写」", genai_content: "大模型调用的内容", notify_detector: "系统自带的检测", alert_condition: "告警条件",
       action_plan: "方案", incident_owner: "事件处理人", incident_postmortem: "复盘", error_group: "错误", probe_target: "「从外面看」的设置", entry_component: "入口路径上的组件", profile: "剖析",

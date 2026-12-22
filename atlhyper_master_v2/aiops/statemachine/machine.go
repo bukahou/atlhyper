@@ -67,7 +67,19 @@ type StateMachine struct {
 	now           func() time.Time // 可替换的时钟，测试用它模拟时间流逝
 	// expected 这一起是不是计划内的中断、确认恢复后能不能关；nil = 都不是
 	expected func(incidentID string) (isExpected, closable bool)
+	// plan 要开的这一起是不是计划内的中断；nil = 都不是
+	plan PlanLookup
 }
+
+// Opening 要开的一起事件（或恢复观察中又出的一次问题）
+type Opening struct {
+	ClusterID, SubjectKey string
+	Onset, At             time.Time // 开始超过门槛的时刻、现在
+	Risk                  *aiops.SubjectRisk
+}
+
+// PlanLookup 要开的这一起是不是计划内的中断；不是为 nil。拿着状态机的锁时调，⛔ 不要回头调状态机
+type PlanLookup func(ctx context.Context, o Opening) *aiops.ExpectedInterruption
 
 // NewStateMachine 创建状态机。newIncidentID 在建事件时分配事件号（由事件存储一侧提供）
 func NewStateMachine(handler TransitionHandler, newIncidentID func(now time.Time) string) *StateMachine {
@@ -86,11 +98,11 @@ func (sm *StateMachine) SetClock(now func() time.Time) {
 	sm.now = now
 }
 
-// SetExpected 接上「哪几起是计划内的中断」；须在评估开始之前调用
-func (sm *StateMachine) SetExpected(state func(incidentID string) (isExpected, closable bool)) {
+// SetExpected 接上计划内的中断：哪几起是、要开的这一起是不是；须在评估开始之前调用
+func (sm *StateMachine) SetExpected(state func(incidentID string) (isExpected, closable bool), plan PlanLookup) {
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
-	sm.expected = state
+	sm.expected, sm.plan = state, plan
 }
 
 // Now 状态机的时钟

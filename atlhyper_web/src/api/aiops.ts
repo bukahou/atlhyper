@@ -5,6 +5,7 @@
 import { get, post } from "./request";
 import type { IncidentDetailGrouping, IncidentListGrouping } from "@/types/incident-grouping";
 import type { IncidentDetailView } from "@/types/incident-view";
+import type { components } from "@/types/api.gen";
 
 // ==================== 类型定义 ====================
 
@@ -367,11 +368,13 @@ export interface IncidentPage {
   counts?: IncidentCounts;
   /** 同样的筛选条件下计划内的中断有几起（不看这一页列不列它们）；旧版主控不给，按 0 */
   expectedCount: number;
+  /** 最近一次计划内的中断合起来说（不看筛选）；没有、旧版主控不给时为 null */
+  latestExpected: components["schemas"]["ExpectedRound"] | null;
 }
 
 export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<IncidentPage> {
-  const resp = (await get<{ data: Incident[]; total: number; counts?: IncidentCounts; expectedCount?: number }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
-  return { incidents: resp?.data ?? [], total: resp?.total ?? 0, counts: resp?.counts, expectedCount: resp?.expectedCount ?? 0 };
+  const resp = (await get<{ data: Incident[]; total: number; counts?: IncidentCounts; expectedCount?: number; latestExpected?: IncidentPage["latestExpected"] }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
+  return { incidents: resp?.data ?? [], total: resp?.total ?? 0, counts: resp?.counts, expectedCount: resp?.expectedCount ?? 0, latestExpected: resp?.latestExpected ?? null };
 }
 
 // 历史事件模式（G2 接线，2026-08-29）：同一实体过去反复出的事件归组。

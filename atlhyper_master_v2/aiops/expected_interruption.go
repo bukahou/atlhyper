@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
-// 计划内的中断：事先就知道会断的（策略只能停旧起新的发布……）。照样记成事件，但不通知、不自动调查、不算进统计；
+// 计划内的中断：事先就知道会断的（策略只能停旧起新的发布、人设好的维护时段）。照样记成事件，但不通知、不自动调查、不算进统计；
 // 到点没恢复就转成正常故障。判断在 aiops/expected，引擎记着哪几起是计划内的
 
 // 计划内的中断从哪来
@@ -32,12 +32,13 @@ type ExpectedInterruption struct {
 	Until time.Time
 }
 
-// InterruptionSignal 出的是哪一类问题：只有「不可用」的两类能算计划内
+// InterruptionSignal 出的是哪一类问题。认哪几类由各来源自己定：发布只认「不可用」的两类，维护时段都认
 type InterruptionSignal string
 
 const (
 	SignalUnreachable InterruptionSignal = "unreachable" // 从外面打不开
 	SignalUnavailable InterruptionSignal = "unavailable" // 工作负载没有可用的副本
+	SignalAnyOther    InterruptionSignal = "other"       // 其余的都是：错误率、延迟、资源、崩溃、只有依赖传来的风险……
 )
 
 // InterruptionState 这一刻还断不断
@@ -55,10 +56,12 @@ type InterruptionQuery struct {
 	Subject   string // 事件的主体键
 	Host      string // 从外面打不开的：域名；其余为空
 	Signal    InterruptionSignal
-	// BrokeAt 这一段中断从什么时候开始（从外面打不开的：连续失败里最早那次探测）；不知道为零
+	// BrokeAt 这一段中断从什么时候开始（从外面打不开的：连续失败里最早那次探测；其余的：开始过线的时刻）；不知道为零
 	BrokeAt time.Time
 	State   InterruptionState
-	Now     time.Time
+	// OtherSignal 复查时才有：按计划内记下之后，同一个对象又出了别的问题。算不算转成正常故障由来源自己定
+	OtherSignal bool
+	Now         time.Time
 }
 
 // ErrInterruptionNotReady 现在还说不准：判断要看的数据比中断开始得早，等下一轮再问
@@ -98,7 +101,7 @@ type ExpectedInterruptions interface {
 	ExpectInterruption(ctx context.Context, q InterruptionQuery) (*ExpectedInterruption, error)
 	// ReviewInterruption 复查一起计划内的事件；不是计划内的（或已经转过）返回 Hold、不做事
 	ReviewInterruption(ctx context.Context, incidentID string, q InterruptionQuery) InterruptionReview
-	// NoteOtherSignal 一起计划内的事件的对象又出了别的问题：下一次复查转成正常故障
+	// NoteOtherSignal 一起计划内的事件的对象又出了别的问题：下一次复查时交给来源定（InterruptionQuery.OtherSignal）
 	NoteOtherSignal(incidentID string)
 	// ExpectedState 这一起现在是不是计划内的、确认恢复后能不能关
 	ExpectedState(incidentID string) (expected, closable bool)
