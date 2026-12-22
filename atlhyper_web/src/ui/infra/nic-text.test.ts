@@ -39,6 +39,7 @@ describe("网卡断过没有的说法", () => {
     expect(nicTag({ state: "down", drops: 1 }, infraZh.nic)).toEqual({ text: "断着", warn: true });
     expect(nicTag({ state: "steady", drops: 0 }, infraZh.nic)).toEqual({ text: "没断过", warn: false });
     expect(nicTag({ state: "unknown", drops: 0 }, infraZh.nic)).toEqual({ text: "不知道", warn: false });
+    expect(nicTag(undefined, infraZh.nic)).toEqual({ text: "不知道", warn: false }); // 旧版主控不给这个字段
   });
   it("日文没有漏填的占位", () => {
     for (const state of ["dropped", "down", "steady", "unlinked", "unknown"] as const) {

@@ -13,8 +13,9 @@ type Text = typeof infraZh.nic;
 /** 要标出来的两种：断过、断着 */
 const warns = (state: NodeNic["state"]) => state === "dropped" || state === "down";
 
-/** 节点表的一格 */
-export function nicTag(nic: Pick<NodeNic, "state" | "drops">, s: Text): { text: string; warn: boolean } {
+/** 节点表的一格；旧版主控不给这个字段时按不知道 */
+export function nicTag(nic: Pick<NodeNic, "state" | "drops"> | undefined, s: Text): { text: string; warn: boolean } {
+  if (!nic) return { text: s.tags.unknown, warn: false };
   return { text: fill(s.tags[nic.state], { n: nic.drops }), warn: warns(nic.state) };
 }
 
