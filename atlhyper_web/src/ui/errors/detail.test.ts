@@ -108,8 +108,9 @@ describe("侧卡", () => {
     const at = (c: Partial<ErrorGroupDetail["concentration"]>) => atText({ kind: "none", pod: "", node: "", pods: 0, pct: 0, ...c }, x.now.at);
     expect(at({ kind: "one_pod", pod: "web-1", node: "node-a", pods: 1 })).toBe("node-a 上的一个 Pod");
     expect(at({ kind: "one_pod", pod: "web-1", pods: 1 })).toBe("一个 Pod");
-    expect(at({ kind: "one_node", node: "node-a", pods: 3 })).toBe("node-a 上，3 个 Pod 都有");
-    expect(at({ kind: "mostly_pod", pod: "web-1", pods: 3, pct: 85 })).toBe("多数在一个 Pod 上（85%），另外 2 个也有");
+    expect(at({ kind: "one_node", node: "node-a", pods: 3 })).toBe("node-a 上的几个 Pod");
+    expect(at({ kind: "one_node", node: "node-a", pods: 0 })).toBe("node-a 上");
+    expect(at({ kind: "mostly_pod", pod: "web-1", pods: 3, pct: 85 })).toBe("多数在一个 Pod 上（85%）");
     expect(at({ kind: "even_pods", pods: 3 })).toBe("3 个 Pod 都有，比例相近");
     expect(at({ kind: "none" })).toBe("没有共同点");
     for (const kind of ["empty", "several_pods", "unknown"] as const) expect(at({ kind, pods: 2 })).not.toBe("");

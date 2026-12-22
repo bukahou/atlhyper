@@ -81,14 +81,18 @@ func (s *Service) CodeEvidence(ctx context.Context, q DetailQuery) (*CodeEvidenc
 
 // episodeStart 看的这段时间对应的那一回开始的时刻；没有为零值
 func (s *Service) episodeStart(ctx context.Context, q DetailQuery, ref groupRef, stat apm.ErrorGroupStat) (time.Time, error) {
-	view, err := s.loadStored(ctx, q.ClusterID)
-	if err != nil {
-		return time.Time{}, err
+	at := q.Fingerprint
+	if ref.stored == nil { // 库里没有这个指纹那一行：各回可能记在它以前的指纹下面
+		view, err := s.loadStored(ctx, q.ClusterID)
+		if err != nil {
+			return time.Time{}, err
+		}
+		if stat.Service == "" {
+			stat.ErrorGroupKey = ref.key // 这段时间一次都没有时，按认出来的分组键找
+		}
+		at = view.episodeFingerprint(&stat, q.Fingerprint)
 	}
-	if stat.Service == "" {
-		stat.ErrorGroupKey = ref.key // 这段时间一次都没有时，按库里记的分组键认
-	}
-	eps, err := s.episodesOf(ctx, q.ClusterID, view.episodeFingerprint(&stat, q.Fingerprint))
+	eps, err := s.episodesOf(ctx, q.ClusterID, at)
 	if err != nil {
 		return time.Time{}, err
 	}

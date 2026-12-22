@@ -98,7 +98,8 @@ export function callPathView(p: CallPath, frames: readonly unknown[], truncated:
 /** 都出在哪（后端归纳成一种） */
 export function atText(c: ErrorGroupDetail["concentration"], w: Words["now"]["at"]): string {
   if (c.kind === "one_pod") return c.node ? fill(w.one_pod_node, { node: c.node }) : w.one_pod;
-  return fill(w[c.kind], { node: c.node, n: c.pods, pct: c.pct, rest: c.pods - 1 });
+  if (c.kind === "one_node") return fill(c.pods > 1 ? w.one_node : w.one_node_plain, { node: c.node });
+  return fill(w[c.kind], { n: c.pods, pct: c.pct });
 }
 
 /** 一回从什么时候到什么时候 */
