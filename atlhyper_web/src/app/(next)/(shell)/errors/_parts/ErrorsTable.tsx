@@ -34,7 +34,7 @@ export function ErrorsTable({ list, filtered, keepRange }: { list: ErrorGroupLis
             { key: "error", header: c.colError, width: "minmax(240px,2.4fr)", wrap: true },
             { key: "service", header: c.colService, width: "minmax(90px,0.8fr)" },
             { key: "count", header: c.colCount, width: "minmax(130px,1.2fr)" },
-            { key: "affected", header: c.colAffected, width: "110px", align: "right" },
+            { key: "affected", header: c.colAffected, width: "136px", align: "right" },
             { key: "first", header: c.colFirst, width: "100px", align: "right" },
             { key: "last", header: c.colLast, width: "100px", align: "right" },
             { key: "state", header: "", width: "64px", align: "right" },

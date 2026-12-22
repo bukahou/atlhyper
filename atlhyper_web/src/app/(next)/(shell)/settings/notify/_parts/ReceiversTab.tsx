@@ -81,7 +81,7 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
               { key: "type", header: n.receivers.type, width: "70px" },
               { key: "target", header: n.receivers.target, width: "minmax(160px,1.4fr)" },
               { key: "enabled", header: n.receivers.enabled, width: "50px" },
-              { key: "last", header: u.lastDelivery, width: "minmax(140px,1fr)" },
+              { key: "last", header: u.lastDelivery, width: "minmax(180px,1fr)" },
               { key: "ops", header: "", width: "minmax(200px,auto)", align: "right" },
             ]}
             rows={receivers.map((r) => ({
