@@ -74,6 +74,8 @@ export const useClusterStore = create<ClusterStore>((set, get) => ({
 
   setListState: ({ loaded, failed }) => set({ listLoaded: loaded, listFailed: failed }),
 
+  // 列表是空的时保留上次选的集群：后端刚启动时各集群的 Agent 还没报上来，列表会先空一会儿；
+  // 清掉的话，报上来后会跳到第一个集群，而不是原来看的那个。侧栏照着「列表是空的」写「还没报上来数据」
   setClusterIds: (ids: string[]) => {
     if (ids.length === 0) return;
     localStorage.setItem("clusterIds", JSON.stringify(ids));
