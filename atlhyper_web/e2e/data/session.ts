@@ -1,47 +1,15 @@
 /** 登录、权限、集群、顶栏与侧栏：每一页都要的 */
 import type { Handlers, Schemas } from "../support/routes";
+import { minLevelOf, PERMISSIONS } from "../support/spec";
 import { ago, DAY, HOUR } from "./time";
 
 export const CLUSTER = "demo";
 
 export const admin: Schemas["AuthMeUser"] = { id: 1, username: "admin", displayName: "Admin", email: "admin@example.com", role: 3 };
 
-/** 每种权限最低要几级 */
-export const minLevels: Record<Schemas["Permission"], Schemas["UserLevel"]> = {
-  "cluster.read": 0,
-  "events.read": 0,
-  "metrics.read": 0,
-  "slo.read": 0,
-  "apm.summary.read": 0,
-  "logs.stats.read": 0,
-  "aiops.read": 0,
-  "workload.env.read": 1,
-  "logs.read": 1,
-  "traces.read": 1,
-  "commands.read": 1,
-  "github.status.read": 1,
-  "ai.chat": 1,
-  "profiles.read": 1,
-  "code.read": 1,
-  "capacity.refresh": 2,
-  "ai.conversation.delete": 1,
-  "secret.read": 2,
-  "pod.logs.read": 2,
-  "cluster.operate": 2,
-  "audit.read": 2,
-  "notify.manage": 2,
-  "slo.manage": 2,
-  "ai.analyze": 2,
-  "ai.settings.read": 2,
-  "incident.manage": 2,
-  "genai.content.read": 2,
-  "user.manage": 3,
-  "ai.settings.write": 3,
-  "github.manage": 3,
-  "clusters.manage": 3,
-};
-
-export const permissionsAt = (level: Schemas["UserLevel"]) => (Object.keys(minLevels) as Schemas["Permission"][]).filter((p) => minLevels[p] <= level);
+type Permission = Schemas["Permission"];
+const PERMISSION_TABLE = (PERMISSIONS as Permission[]).map((permission) => ({ permission, minLevel: minLevelOf(permission) }));
+export const permissionsAt = (level: Schemas["UserLevel"]) => PERMISSION_TABLE.filter((p) => p.minLevel <= level).map((p) => p.permission);
 
 export const me = (user: Schemas["AuthMeUser"] | null): Schemas["AuthMeResponse"] => ({
   message: "ok",
@@ -71,7 +39,7 @@ export const sessionData = {
   "GET /api/v2/auth/providers": { message: "ok", data: [{ id: "oidc", displayName: "Example ID" }] },
   "GET /api/v2/auth/permissions": {
     message: "ok",
-    data: { levels: [0, 1, 2, 3], rows: (Object.keys(minLevels) as Schemas["Permission"][]).map((permission) => ({ permission, minLevel: minLevels[permission] })) },
+    data: { levels: [0, 1, 2, 3], rows: PERMISSION_TABLE },
   },
   "GET /api/v2/clusters": { clusters: [{ clusterId: CLUSTER, status: "online", lastSeen: ago(5), nodeCount: 3, podCount: 42, otelAvailable: true }], total: 1 },
   "GET /api/v2/observe/freshness": {

@@ -14,6 +14,7 @@ interface Parameter {
   schema: Schema;
 }
 interface Operation {
+  "x-permission"?: string;
   parameters?: Parameter[];
   requestBody?: { required?: boolean; content: Record<string, unknown> };
   responses: Record<string, { content?: Record<string, unknown> }>;
@@ -103,6 +104,19 @@ export function matchRoute(method: string, pathname: string): MatchedRoute | nul
 }
 
 const operationOf = (route: MatchedRoute) => pathsInSpec[route.template][route.method];
+
+/** 这个接口要的权限（public = 谁都能用） */
+export function permissionOf(route: MatchedRoute): string {
+  const need = operationOf(route)["x-permission"];
+  if (!need) throw new Error(`规格里 ${route.key} 没写要什么权限`);
+  return need;
+}
+
+const permissionSchema = document.components.schemas.Permission as { enum: string[]; "x-min-levels": Record<string, 0 | 1 | 2 | 3> };
+/** 全部权限，照规格里的先后 */
+export const PERMISSIONS = permissionSchema.enum;
+/** 这个权限最低要几级 */
+export const minLevelOf = (permission: string): 0 | 1 | 2 | 3 => permissionSchema["x-min-levels"][permission];
 
 /** 页面发来的请求符不符合规格 */
 export function checkRequest(route: MatchedRoute, query: URLSearchParams, body: unknown): string[] {

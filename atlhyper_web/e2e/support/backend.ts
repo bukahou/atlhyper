@@ -3,7 +3,7 @@
  * 每个用例各有一份，互不影响；收到的请求与给出的回应都按规格核对，不符合的记进 problems，用例结束时必须为空。
  */
 import type { BrowserContext, Route } from "@playwright/test";
-import { checkRequest, checkResponse, matchRoute, successStatusOf } from "./spec";
+import { checkRequest, checkResponse, matchRoute, successStatusOf, type MatchedRoute } from "./spec";
 import { Failure, OtherVersion, type FakeRequest, type Handler, type Handlers, type RouteKey } from "./routes";
 
 const API = /^\/api\//;
@@ -24,6 +24,10 @@ export class FakeBackend {
   answerText = "Checkout slowed down after release 3.5.6.";
   /** 对话答到一半主控停了：只收到前面那一段，没有结束的标志，之后的请求也都连不上 */
   stopsWhileAnswering = false;
+  /** 这个人能不能用这个接口：不能时给出后端回的失败（按身份设，见 viewer.ts） */
+  admit: (route: MatchedRoute) => Failure | null = () => null;
+  /** 按这个人的权限裁掉回应里的几处 */
+  trim: (key: RouteKey, body: unknown) => unknown = (_, body) => body;
   /** 还没答完的请求数 */
   pending = 0;
   private readonly handlers: Map<string, Handler<RouteKey>>;
@@ -92,10 +96,16 @@ export class FakeBackend {
     this.calls.push({ key: matched.key, params: matched.params, query: Object.fromEntries(url.searchParams), body });
     this.note(`${matched.key} 的请求`, checkRequest(matched, url.searchParams, body));
 
+    const refused = this.admit(matched);
+    if (refused) {
+      this.problems.push(`${matched.key}：这个人没有权限，页面不该去取`);
+      return route.fulfill({ status: refused.status, json: refused.body });
+    }
+
     const request = { params: matched.params, query: url.searchParams, body } as FakeRequest<RouteKey>;
     const reply = typeof handler === "function" ? await handler(request) : handler;
     if (reply instanceof OtherVersion) return route.fulfill({ status: successStatusOf(matched), json: reply.body });
-    const [status, content] = reply instanceof Failure ? [reply.status, reply.body] : [successStatusOf(matched), reply];
+    const [status, content] = reply instanceof Failure ? [reply.status, reply.body] : [successStatusOf(matched), this.trim(matched.key as RouteKey, reply)];
     this.note(`${matched.key} 的回应`, checkResponse(matched, status, content));
     return content === undefined ? route.fulfill({ status }) : route.fulfill({ status, json: content });
   }
