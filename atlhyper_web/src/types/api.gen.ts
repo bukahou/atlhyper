@@ -4480,7 +4480,7 @@ export interface components {
                 /** @enum {string} */
                 status: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
                 /** @enum {string} */
-                errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed";
+                errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed" | "not_routed" | "below_min_severity" | "silenced" | "source_disabled" | "resolved_disabled";
             } | null;
         };
         NotifyDeliveryList: {
@@ -4538,7 +4538,7 @@ export interface components {
              * @description 失败的类别，页面按它写成话；没有失败为空串
              * @enum {string}
              */
-            errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed";
+            errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed" | "not_routed" | "below_min_severity" | "silenced" | "source_disabled" | "resolved_disabled";
             /** @description 对应的事件；不是事件的告警为空串 */
             incidentId: string;
             /** @description kind = reoccurring 时这一轮反复的第几次（与发出去的消息同一个数）；其余种类与改版前的记录为 null */

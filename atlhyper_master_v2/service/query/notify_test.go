@@ -202,7 +202,7 @@ func TestGetNotifyDeliveryMessage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-new", database.NotifyDeliveryResult{Status: "success", Attempts: 1, UpdatedAt: notifyQueryNow,
+	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-new", []string{"incident:a"}, database.NotifyDeliveryResult{Status: "success", Attempts: 1, UpdatedAt: notifyQueryNow,
 		Message: &database.NotifyDeliveryMessage{Subject: "[prod] 标题", Body: "正文", Format: "markdown"}}); err != nil {
 		t.Fatal(err)
 	}

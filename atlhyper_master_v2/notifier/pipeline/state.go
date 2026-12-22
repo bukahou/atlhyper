@@ -140,6 +140,7 @@ type batchItem struct {
 	fingerprint string
 	kind        alert.Kind
 	noticeID    string
+	severity    alert.Severity // 进批次时告警的严重度；重启后恢复的取告警上次通知时的，告警已结束的没有（空）
 }
 
 // batchState 一个批次：一条消息发给一个接收人
@@ -150,6 +151,7 @@ type batchState struct {
 	items         []batchItem
 	attempts      int
 	nextAttemptAt time.Time
+	restored      bool // 重启后从库里恢复的：发之前按现在的配置重看（见 recheck.go）
 }
 
 // settings 一轮处理用到的配置快照

@@ -3,6 +3,7 @@
 package pipeline
 
 import (
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -28,7 +29,7 @@ func (p *AlertPipeline) flushGroup(key groupKey, group *groupState, current *set
 	for _, fingerprint := range group.order {
 		kind, waiting := group.pending[fingerprint]
 		if waiting && p.alerts[fingerprint] != nil {
-			items = append(items, batchItem{fingerprint: fingerprint, kind: kind})
+			items = append(items, batchItem{fingerprint: fingerprint, kind: kind, severity: p.alerts[fingerprint].alert.Severity})
 		}
 	}
 	group.pending, group.order, group.lastFlushAt = make(map[string]alert.Kind), nil, now
@@ -50,7 +51,7 @@ func (p *AlertPipeline) flushGroup(key groupKey, group *groupState, current *set
 		batchID := newBatchID()
 		p.recordDeliveries(batchID, receiver, items, database.NotifyDeliveryPending, now)
 		p.batchSeq++
-		p.batches[batchID] = &batchState{id: batchID, seq: p.batchSeq, receiverID: receiver.ID, items: items, nextAttemptAt: now}
+		p.batches[batchID] = &batchState{id: batchID, seq: p.batchSeq, receiverID: receiver.ID, items: slices.Clone(items), nextAttemptAt: now}
 	}
 
 	delivered := len(receivers) > 0
