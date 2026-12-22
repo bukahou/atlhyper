@@ -270,6 +270,7 @@ a.tr:hover{background:var(--raised)}
   /* 改动：窄屏不显示面包屑里的集群名（侧栏抽屉里有），把位置留给当前页 */
   .crumb-cluster,.crumb-cluster + span > .crumb-sep{display:none}
   .top .seg{display:none}.kbtn span{display:none}.kbtn{margin-left:auto}
+  .card-hd{flex-wrap:wrap;gap:2px 12px}
   .tbl{min-width:620px}
   .demo{left:16px}
 }
@@ -317,7 +318,7 @@ button.user{background:none;border:0;width:100%;text-align:left;border-radius:9p
 button.user.in{padding:0;display:flex;align-items:center;gap:10px;flex:1;min-width:0;width:auto}
 .bd{fill:var(--series);opacity:.09}
 .menu-btn{display:none}
-.skel{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--hover),var(--raised),var(--hover));background-size:200% 100%;margin:8px 0}
+.skel{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--hover),var(--raised),var(--hover));background-size:200% 100%;margin:8px 0}
 .spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--accent);flex:none}
 @media (prefers-reduced-motion:no-preference){.skel{animation:skel 1.4s linear infinite}@keyframes skel{to{background-position:-200% 0}}.spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}}
 @media(max-width:1080px){

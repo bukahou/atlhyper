@@ -4,7 +4,7 @@
  * 事件（/incidents）：四个数、最近 7 天每天几起、反复出现的主体、全部事件。
  * 筛选（进行中 / 已结束 / 没人认领 / 等复盘）由后端做，各筛选的个数随列表一起返回。
  * 汇总带设备时区，后端按它切天。
- * 计划内的中断不在这些数和列表里：有的时候列表上方出一行「计划内 N 起」，点开才列，开与收写在地址里。
+ * 计划内的中断不在这些数和列表里：筛选里单独一项「计划内」，列表上方另有一条写最近一次；选了就只列它们，写在地址里（?planned=1）。
  */
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -43,10 +43,9 @@ export default function IncidentsPage() {
   const overview = useQuery(incidentsOverviewQuery(clusterId, tz));
   const [limit, setLimit] = useState(PAGE);
   const [filter, setFilter] = useState<IncidentFilter>("all");
-  const list = useQuery(incidentPageQuery(clusterId, limit, filter));
   const router = useRouter();
-  const plannedOpen = useSearchParams().get("planned") === "1";
-  const planned = list.data?.expectedCount ?? 0;
+  const onlyPlanned = useSearchParams().get("planned") === "1";
+  const list = useQuery(onlyPlanned ? incidentPageQuery(clusterId, limit, "all", "only") : incidentPageQuery(clusterId, limit, filter));
   const insight = useQuery(incidentsInsightQuery(clusterId, tz));
   const shown = list.data?.incidents ?? [];
   const total = list.data?.total ?? 0;
@@ -55,9 +54,14 @@ export default function IncidentsPage() {
     all: counts?.all, active: counts?.active, resolved: counts?.resolved, unowned: counts?.unowned, postmortem: counts?.postmortemPending,
   };
   const label: Record<IncidentFilter, string> = { all: s.filters.all, active: s.filters.active, resolved: s.filters.recovered, unowned: s.filters.unowned, postmortem: s.filters.postmortem };
+  const planned = counts?.expected ?? 0;
+  const showPlanned = (on: boolean) => {
+    setLimit(PAGE);
+    if (on !== onlyPlanned) router.replace(paths.incidents({ planned: on }), { scroll: false });
+  };
   const pick = (f: IncidentFilter) => {
     setFilter(f);
-    setLimit(PAGE);
+    showPlanned(false);
   };
   const d = overview.data;
   // 每天的 critical 一栏数的是 severeFrom 及以上（后端给），图例按它写
@@ -72,10 +76,15 @@ export default function IncidentsPage() {
         actions={
           <span className="row wrap">
             {FILTERS.map((f) => (
-              <Chip key={f} on={filter === f} onClick={() => pick(f)}>
+              <Chip key={f} on={!onlyPlanned && filter === f} onClick={() => pick(f)}>
                 {label[f]} {count[f] !== undefined && <b>{count[f]}</b>}
               </Chip>
             ))}
+            {(planned > 0 || onlyPlanned) && (
+              <Chip on={onlyPlanned} onClick={() => showPlanned(true)}>
+                {t.ui.expected.tag} <b>{planned}</b>
+              </Chip>
+            )}
           </span>
         }
       />
@@ -126,18 +135,10 @@ export default function IncidentsPage() {
           }
         </QueryBlock>
       </Card>
-      <Card title={s.table.title} aside={<span>{s.table.hint}</span>} className="c12">
-        {planned > 0 && (
-          <PlannedIncidents
-            clusterId={clusterId}
-            filter={filter}
-            count={planned}
-            open={plannedOpen}
-            onToggle={() => router.replace(paths.incidents({ planned: !plannedOpen }), { scroll: false })}
-          />
-        )}
-        <QueryBlock query={list} requireCluster isEmpty={() => shown.length === 0} empty={s.table.empty}>
-          {() => <IncidentTable incidents={shown} label={s.table.title} />}
+      <Card title={onlyPlanned ? t.ui.expected.list.title : s.table.title} aside={<span>{onlyPlanned ? t.ui.expected.list.sorted : s.table.hint}</span>} className="c12">
+        {planned > 0 && <PlannedIncidents clusterId={clusterId} count={planned} page={PAGE} showing={onlyPlanned} onToggle={() => showPlanned(!onlyPlanned)} />}
+        <QueryBlock query={list} requireCluster isEmpty={() => shown.length === 0} empty={onlyPlanned ? t.ui.expected.list.empty : s.table.empty}>
+          {() => <IncidentTable incidents={shown} label={onlyPlanned ? t.ui.expected.list.title : s.table.title} />}
         </QueryBlock>
         <IncidentListFooter shown={shown.length} total={total} page={PAGE} busy={list.isFetching} onMore={() => setLimit((n) => n + PAGE)} />
       </Card>
