@@ -50,13 +50,16 @@ func parseStack(text string) *model.ErrorStack {
 	if len(out.Frames) > maxStackFrames {
 		out.Frames, out.Truncated = out.Frames[:maxStackFrames], true
 	}
+	classes := make([]codeframe.Class, len(out.Frames))
 	for i := range out.Frames {
 		f := &out.Frames[i]
-		f.Class = string(codeframe.ClassOf(f.Function, f.File))
-		if f.Class == string(codeframe.Lib) {
+		classes[i] = codeframe.ClassOf(f.Function, f.File)
+		f.Class = string(classes[i])
+		if classes[i] == codeframe.Lib {
 			out.LibFrames++
 		}
 	}
+	out.CallPath = codeframe.SplitCallPath(classes, -1)
 	return out
 }
 

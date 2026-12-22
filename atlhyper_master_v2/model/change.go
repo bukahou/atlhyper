@@ -79,23 +79,24 @@ type ChangeEntity struct {
 // 代码改动（S4 错误详情「最近的代码改动」、变更时间线里发布带进来的提交）
 const (
 	CodeByRelease    = "release"     // 按发布前后镜像标签里的提交号比较
-	CodeByTimeWindow = "time_window" // 标签里没有提交号：按时间列出仓库的提交
+	CodeByTimeWindow = "time_window" // 按两版的提交号比不出来（原因见 Reason）：按时间列出仓库的提交
 	CodeNone         = "none"        // 列不出来，原因见 Reason
 
 	CodeNoRepo         = "no_repo"           // 这个服务没有对应的仓库
 	CodeRepoNotAllowed = "repo_not_readable" // 私有仓库不在可读名单里，或确认不了是否公开
 	CodeGitHubFailed   = "github_failed"     // 查 GitHub 失败
 	CodeNoGitHub       = "github_not_connected"
-	CodeNoCommitInTag  = "no_commit_in_tag" // 只看某次发布时：镜像标签里没有提交号
-	CodeNoWorkload     = "no_workload"      // 只看某次发布时：认不出这个服务的工作负载
-	CodeNoRelease      = "no_release"       // 只看某次发布时：这段时间里没有这个工作负载的发布记录
+	CodeNoCommitInTag  = "no_commit_in_tag" // 镜像标签里没有提交号
+	CodeSameCommit     = "same_commit"      // 发布前后是同一个提交（只换了镜像仓库、重新构建）
+	CodeNoWorkload     = "no_workload"      // 认不出这个服务的工作负载
+	CodeNoRelease      = "no_release"       // 这段时间里没有这个工作负载的发布记录
 )
 
 // CodeChanges 一个服务在一段时间前后的代码改动
 type CodeChanges struct {
 	Repo     string        `json:"repo"`
 	Method   string        `json:"method"`
-	Reason   string        `json:"reason"` // Method 为 none 时的原因；否则为空串
+	Reason   string        `json:"reason"` // none 时为什么列不出来，time_window 时为什么没按两版的提交号比；release 时为空串
 	From     string        `json:"from"`
 	To       string        `json:"to"`
 	Releases []CodeRelease `json:"releases"` // release 时：这段时间里的发布，新的在前

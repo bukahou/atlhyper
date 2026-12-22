@@ -7,6 +7,8 @@ export const MAP_TIERS = ["entry", "edge", "app", "data"] as const;
 export type MapTier = (typeof MAP_TIERS)[number];
 
 export const MAP_NODE = { width: 200, height: 46 };
+/** 方块里的字：从左边 left 起，最宽 width（右边留 10） */
+export const MAP_TEXT = { left: 28, width: MAP_NODE.width - 28 - 10 };
 const LEFT = 20;
 const COL_STEP = 280;
 const TOP = 54;
@@ -76,4 +78,19 @@ export function mapEdgePath(layout: MapLayout, source: string, target: string): 
   const x2 = q.x;
   const y2 = q.y + MAP_NODE.height / 2;
   return `M${x1},${y1}C${x1 + 50},${y1} ${x2 - 50},${y2} ${x2},${y2}`;
+}
+
+/** 方块里写得下的那一段：字体是等宽的，拉丁字符 0.6 个字号宽、汉字与假名一个字号宽；超出时截短加省略号（全文由调用方放进悬停提示） */
+export function fitMapText(text: string, fontSize: number): string {
+  const widthOf = (c: string) => (c.charCodeAt(0) < 0x2e80 ? 0.6 : 1) * fontSize;
+  const chars = [...text];
+  if (chars.reduce((n, c) => n + widthOf(c), 0) <= MAP_TEXT.width) return text;
+  let used = widthOf("…");
+  let kept = "";
+  for (const c of chars) {
+    used += widthOf(c);
+    if (used > MAP_TEXT.width) break;
+    kept += c;
+  }
+  return `${kept.trimEnd()}…`;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tagOf } from "./CodeChangesCard";
+import { tagOf } from "./CodeChangesList";
 
 describe("镜像的标签", () => {
   it("按摘要钉住的引用只取标签，不取摘要", () => {

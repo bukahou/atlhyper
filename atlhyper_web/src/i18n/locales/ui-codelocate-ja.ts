@@ -30,8 +30,6 @@ const locateReasons = {
 };
 
 export const codeLocateJa: typeof codeLocateZh = {
-  loading: "コードと突き合わせています……",
-  failed: "コードと突き合わせられませんでした（API エラー）。少し後で見てください",
   method: {
     stack: "スタックトレースで特定",
     log_location: "ログに記録されたソース位置で特定（ログを出した行で、エラーの行とは限りません）",
@@ -39,18 +37,11 @@ export const codeLocateJa: typeof codeLocateZh = {
     search: "ルートでコードを検索した候補（デフォルトブランチのみ、確度は低い）",
     none: "特定できません",
   },
-  precision: { line: "行まで", function: "関数まで", candidates: "候補のみ", none: "" },
   reasons: locateReasons,
-  source: "{repo} @ {short}",
   sampleRevision: { "": "", pod: "", history: "エラーの Pod は入れ替わり済み。その時点で稼働していた版で合わせました", version: "エラー時に複数の版が稼働中。サンプルのバージョンで特定しました", unknown: "" },
-  match: { exact: "", ambiguous: "同じ名前のファイルが複数：", not_found: "", skipped: "" },
-  primary: "エラーの場所",
-  candidates: "候補",
   openFile: "GitHub で見る",
   snippet: { loading: "この数行を読んでいます……", failed: "この数行を読めませんでした", withheld: "資格情報ファイルのため内容は出しません", redacted: "資格情報らしき値は置き換えています" },
   origin: {
-    title: "新しく入ったか、前からの問題か",
-    aside: "エラーの数行の最後の変更、それが載ったリリース、このエラーの初出から判断",
     verdict: { introduced: "新しく入った", preexisting: "前からの問題", unknown: "判断できません" },
     reasons: {
       ...locateReasons,
@@ -83,9 +74,6 @@ export const codeLocateJa: typeof codeLocateZh = {
     notCompared: "{at} 稼働開始 · {from} → {to} · 比較できませんでした",
     touched: "スタック上のファイルを変更：{files}",
     limits: "「この数行を最後に変えたのは誰か」だけを見ます。ほかの場所の変更が原因のケースは分かりません。バージョン履歴は AtlHyper が記録した範囲だけです。",
-    showCommit: "このコミットの変更を見る",
-    showHistory: "このファイルの変更履歴を見る",
-    hide: "閉じる",
   },
   report: {
     locations: "コードの位置",

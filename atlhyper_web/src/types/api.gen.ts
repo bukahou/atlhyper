@@ -6707,6 +6707,7 @@ export interface components {
             class: "own" | "lib";
         };
         ErrorStack: {
+            callPath: components["schemas"]["ErrorCallPath"];
             /** @description 从出错的那一帧往外 */
             frames: components["schemas"]["ErrorStackFrame"][];
             libFrames: number;
@@ -6716,6 +6717,79 @@ export interface components {
              * @enum {string}
              */
             source: "span_event" | "log_record" | "";
+        };
+        /** @description 调用栈分主次（只按位置）：先列出错的那一层、连着它的自己的代码、隔着框架调它的那一层，其余只给层数 */
+        ErrorCallPath: {
+            /** @description 出错的那一层往里还有几层（在框架和标准库里才真正抛出） */
+            inner: number;
+            /** @description 先列的几层，从出错的那一层往外；栈里没有自己的代码时为空 */
+            listed: {
+                /** @description 帧在 frames 里的下标 */
+                frame: number;
+                /** @description 与上一层之间隔着几层框架、标准库或生成的代码 */
+                libBefore: number;
+            }[];
+            /** @description 再往外收起的几层里自己的代码几层 */
+            restOwn: number;
+            /** @description 再往外收起的几层里其余（框架、标准库、生成的代码）几层；没有自己的代码时是整个栈的层数 */
+            restLib: number;
+        };
+        /** @description 出错的请求都出在哪，归纳成一种 */
+        ErrorConcentration: {
+            /**
+             * @description empty = 这段时间没有出错的请求；one_pod = 全在一个 Pod 上；one_node = 几个 Pod、都在一个节点上；mostly_pod = 绝大多数在一个 Pod 上；even_pods = 几个 Pod 都有、比例相近；several_pods = 几个 Pod 都有、多少不一；none = 没有共同点；unknown = 出错的请求没带 Pod 与节点
+             * @enum {string}
+             */
+            kind: "empty" | "one_pod" | "one_node" | "mostly_pod" | "even_pods" | "several_pods" | "none" | "unknown";
+            /** @description one_pod 时是哪一个，mostly_pod 时是最多的那一个；其余为空串 */
+            pod: string;
+            /** @description 全在一个节点上时是哪一个；其余为空串 */
+            node: string;
+            /** @description 出过错的有几个 Pod；不知道为 0 */
+            pods: number;
+            /** @description mostly_pod 时最多的那一个占的百分比；其余为 0 */
+            pct: number;
+        };
+        /** @description 看的这段时间对应哪一回、在它之前还出现过几回 */
+        ErrorRecurrence: {
+            /** @description 这段时间结束之前开始的最近一回；还没有记下的回合为 null */
+            current: components["schemas"]["ErrorEpisodeView"] | null;
+            /** @description 再往前一回；没有为 null */
+            previous: components["schemas"]["ErrorEpisodeView"] | null;
+            /** @description 在 current 之前出现过几回 */
+            earlier: number;
+            /** @description 只读了最近几回，实际可能更多 */
+            earlierAtLeast: boolean;
+        };
+        /** @description 几条样例有什么相同（相同的只说一次）；没有样例、没有 traces.read 时都为假 */
+        ErrorSampleCommon: {
+            sameMessage: boolean;
+            /** @description 都一样时的那一句；不一样、或都没有信息时为空串 */
+            message: string;
+            /** @description 每条的根请求都是同一个 */
+            sameRequest: boolean;
+            /** @description 根请求都一样、且不是这种错误自己的服务与操作时给；其余为空串 */
+            rootService: string;
+            rootOperation: string;
+        };
+        /** @description 挂着的那起事件与它查到哪一步 */
+        ErrorIncidentView: {
+            id: string;
+            subjectName: string;
+            /**
+             * @description 事件的阶段（同事件列表）
+             * @enum {string}
+             */
+            state: "healthy" | "warning" | "incident" | "recovery" | "stable";
+            /**
+             * @description 查到哪一步；hidden = 没有读调查结论的权限（ai.analyze）
+             * @enum {string}
+             */
+            investigation: "hidden" | "none" | "running" | "done" | "failed";
+            /** @description 查完时对根因的把握（0–100）；其余为 0 */
+            confidencePct: number;
+            /** @description 查完时给了改法（方案或代码修改建议） */
+            hasFix: boolean;
         };
         ErrorCodeLocation: {
             file: string;
@@ -6829,6 +6903,11 @@ export interface components {
             episodes: components["schemas"]["ErrorEpisodeView"][];
             locks: components["schemas"]["ErrorDetailLocks"];
             codeWindow: components["schemas"]["ErrorCodeWindowRange"];
+            concentration: components["schemas"]["ErrorConcentration"];
+            recurrence: components["schemas"]["ErrorRecurrence"];
+            sampleCommon: components["schemas"]["ErrorSampleCommon"];
+            /** @description 挂着的那起事件：还开着的这一回的，没有时取这段时间对应的那一回记下的；没有为 null */
+            incident: components["schemas"]["ErrorIncidentView"] | null;
         };
         /** @description 「这段代码最近的改动」查哪段时间：这一回（没有回合时取第一次出现）开始起一小时，不超过现在（至少 1 分钟）；页面原样拿去调代码改动接口 */
         ErrorCodeWindowRange: {
@@ -10092,12 +10171,15 @@ export interface components {
              */
             revisionBasis: "" | "image" | "resource" | "version";
             /**
-             * @description release = 按发布前后镜像的提交号；time_window = 标签里没有提交号，按时间列出；none = 列不出来
+             * @description release = 按发布前后镜像的提交号；time_window = 按两版的提交号比不出来（原因见 reason），按时间列出；none = 列不出来
              * @enum {string}
              */
             method: "release" | "time_window" | "none";
-            /** @enum {string} */
-            reason: "" | "no_repo" | "repo_not_readable" | "github_failed" | "github_not_connected" | "no_commit_in_tag" | "no_workload" | "no_release";
+            /**
+             * @description none 时为什么列不出来，time_window 时为什么没按两版的提交号比（same_commit = 发布前后是同一个提交）；release 时为空串
+             * @enum {string}
+             */
+            reason: "" | "no_repo" | "repo_not_readable" | "github_failed" | "github_not_connected" | "no_commit_in_tag" | "same_commit" | "no_workload" | "no_release";
             from: string;
             to: string;
             /** @description 这段时间（往前多找 24 小时）里的发布，新的在前 */
@@ -10192,6 +10274,37 @@ export interface components {
         };
         /** @description 一种错误的代码位置（靠什么定位的、能定位到什么程度、原因码）与新旧判断 */
         ErrorCodeView: {
+            callPath: components["schemas"]["ErrorCallPath"];
+            /** @description 结论一句是哪一种（随哪次发布、隔了多久、说不清的原因见 origin） */
+            headline: {
+                /**
+                 * @description introduced = 新引入；introduced_late = 早先引入，也是那次发布带进来的，上线 7 天以后才第一次出错；error_before_change = 旧问题，改这几行的提交上线之前就有；code_unchanged = 旧问题，有发布记录以来这几行没改过；undecided = 定位到了、说不清新旧；not_located = 没定位到具体哪一行
+                 * @enum {string}
+                 */
+                kind: "introduced" | "introduced_late" | "error_before_change" | "code_unchanged" | "undecided" | "not_located";
+                /** @description 旧问题时这几行最后的改动距现在多久（秒）；其余为 null */
+                unchangedSeconds: number | null;
+                /**
+                 * @description 没定位到时怎么才能有；没有能做的、或已经定位到时为空串
+                 * @enum {string}
+                 */
+                fix: "" | "pick_range" | "register_source" | "allow_repo" | "label_image" | "retry_later" | "record_exception" | "stack_format";
+            };
+            /** @description 来龙去脉的几个时刻，按先后；不知道的不列 */
+            timeline: {
+                /**
+                 * @description changed = 这几行最后的改动；live = 随发布开始运行；first_seen = 第一次出错；episode = 这一回开始（第一回不另列）
+                 * @enum {string}
+                 */
+                kind: "changed" | "live" | "first_seen" | "episode";
+                at: string;
+                /** @description 真正的时刻早于 at（有发布记录之前就在运行、第一次出错比保留期还老） */
+                before: boolean;
+                /** @description 到下一个时刻隔了多久（秒）；只在开始运行 → 第一次出错这一段给 */
+                gapSeconds: number | null;
+            }[];
+            /** @description 这一回开始之前最近的发布里、不在 origin.releasesBefore 里的 */
+            releasesBeforeEpisode: components["schemas"]["CodeReleaseNear"][];
             source: components["schemas"]["CodeSourceRef"];
             /**
              * @description 靠什么定位的

@@ -49,19 +49,35 @@ func (lc *locating) origin(ctx context.Context, clusterID string, ev *errorgroup
 		gap := int64(in.FirstSeen.Sub(in.Live.At) / time.Second)
 		o.GapSeconds = &gap
 	}
+	stackFiles := lc.stackFiles()
 	if len(hist) > 1 && !in.FirstSeen.IsZero() {
-		var stackFiles []string
-		for _, f := range lc.located {
-			if !slices.Contains(stackFiles, f.repoPath) {
-				stackFiles = append(stackFiles, f.repoPath)
-			}
-		}
-		workload := lc.sc.workloadKey()
-		for _, r := range origin.NearReleases(ctx, lc.l.d.Code, lc.sc.repo, hist, in.FirstSeen, stackFiles) {
-			o.ReleasesBefore = append(o.ReleasesBefore, model.CodeReleaseNear{At: database.Stamp(r.At), Workload: workload, FromRevision: shortSHA(r.FromRevision),
-				ToRevision: shortSHA(r.ToRevision), Compared: r.Compared, Commits: r.Commits, TouchedStackFiles: r.TouchedStackFiles})
+		o.ReleasesBefore = append(o.ReleasesBefore, lc.nearReleases(ctx, hist, in.FirstSeen, stackFiles)...)
+	}
+	if lc.wantEpisodeReleases {
+		lc.episodeReleases(ctx, hist, ev.EpisodeStart, stackFiles)
+	}
+}
+
+// stackFiles 栈上自己的代码（精确到行的）是哪几个文件
+func (lc *locating) stackFiles() []string {
+	var out []string
+	for _, f := range lc.located {
+		if !slices.Contains(out, f.repoPath) {
+			out = append(out, f.repoPath)
 		}
 	}
+	return out
+}
+
+// nearReleases before 之前最近的几次发布带进来的改动
+func (lc *locating) nearReleases(ctx context.Context, hist []origin.Revision, before time.Time, stackFiles []string) []model.CodeReleaseNear {
+	workload := lc.sc.workloadKey()
+	var out []model.CodeReleaseNear
+	for _, r := range origin.NearReleases(ctx, lc.l.d.Code, lc.sc.repo, hist, before, stackFiles) {
+		out = append(out, model.CodeReleaseNear{At: database.Stamp(r.At), Workload: workload, FromRevision: shortSHA(r.FromRevision),
+			ToRevision: shortSHA(r.ToRevision), Compared: r.Compared, Commits: r.Commits, TouchedStackFiles: r.TouchedStackFiles})
+	}
+	return out
 }
 
 // lastChange 前 3 帧、各前后 3 行的按行追溯（同一个文件只追溯一次）；有一个文件追溯失败就说不清（⛔ 不拿一部分当全部）

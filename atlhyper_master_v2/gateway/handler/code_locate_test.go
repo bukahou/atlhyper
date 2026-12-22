@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/codeframe"
 	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
@@ -20,18 +21,27 @@ type fakeLocate struct {
 	private bool
 	errQ    codelocate.ErrorQuery
 	err     error
+	edit    func(*model.ErrorCodeView)
 }
 
 func (f *fakeLocate) LocateError(_ context.Context, q codelocate.ErrorQuery) (*model.ErrorCodeView, error) {
 	f.errQ = q
 	gap := int64(180)
-	return &model.ErrorCodeView{Source: model.CodeSourceRef{Repo: "example-org/example-repo", Revision: strings.Repeat("3", 40), Short: "3333333", RepoBasis: "image", RevisionBasis: "image"},
+	out := &model.ErrorCodeView{Source: model.CodeSourceRef{Repo: "example-org/example-repo", Revision: strings.Repeat("3", 40), Short: "3333333", RepoBasis: "image", RevisionBasis: "image"},
 		Method: "stack", Precision: "line", Reasons: []string{},
 		Frames:  []model.ErrorCodeFrame{{Index: 0, Function: "shop.Pay", File: "/app/shop/pay.go", Line: 9, Class: "own", RepoPath: "shop/pay.go", Match: "exact", Candidates: []string{}, URL: "https://github.com/example-org/example-repo/blob/3/shop/pay.go#L9"}},
 		Primary: &model.ErrorCodePrimary{FrameIndex: 0, RepoPath: "shop/pay.go", Line: 9, Function: "shop.Pay"}, Candidates: []model.CodeCandidate{},
 		Origin: model.CodeOrigin{Verdict: "introduced", Reasons: []string{}, Lines: []model.CodeLineRange{{FrameIndex: 0, Path: "shop/pay.go", From: 6, To: 12}},
 			LastChange: &model.CodeCommitRef{SHA: strings.Repeat("2", 40), Short: "2222222", FrameIndex: 0}, LiveSince: &model.CodeLiveSince{Basis: "history", At: "2026-12-12T00:00:00Z"},
-			FirstSeen: &model.CodeFirstSeen{At: "2026-12-12T00:03:00Z", Basis: "error_group"}, ReleasesBefore: []model.CodeReleaseNear{}, GapSeconds: &gap}}, f.err
+			FirstSeen: &model.CodeFirstSeen{At: "2026-12-12T00:03:00Z", Basis: "error_group"}, ReleasesBefore: []model.CodeReleaseNear{}, GapSeconds: &gap},
+		CallPath: codeframe.CallPath{Listed: []codeframe.CallPathStep{{Frame: 0}}}, Headline: model.ErrorCodeHeadline{Kind: model.CodeHeadIntroduced},
+		Timeline: []model.ErrorCodeMoment{{Kind: model.CodeMomentChanged, At: "2026-12-11T23:00:00Z"}, {Kind: model.CodeMomentLive, At: "2026-12-12T00:00:00Z", GapSeconds: &gap},
+			{Kind: model.CodeMomentFirstSeen, At: "2026-12-12T00:03:00Z"}, {Kind: model.CodeMomentEpisode, At: "2026-12-19T00:00:00Z"}},
+		ReleasesBeforeEpisode: []model.CodeReleaseNear{{At: "2026-12-18T00:00:00Z", Workload: "shop/deployment/checkout", FromRevision: "3333333", ToRevision: "4444444", Compared: true, Commits: 1, TouchedStackFiles: []string{}}}}
+	if f.edit != nil {
+		f.edit(out)
+	}
+	return out, f.err
 }
 
 func (f *fakeLocate) Snippet(_ context.Context, t codelocate.CodeTarget, path string, line, _, _ int) (*codelocate.CodeRead[model.CodeSnippet], error) {
@@ -84,16 +94,43 @@ func TestCodeLocate_MatchSpec(t *testing.T) {
 		contract.AssertValid(t, http.MethodGet, c.pattern, rec.Code, rec.Body.Bytes())
 	}
 	for target, want := range map[string]int{
-		"/api/v2/code/snippet?cluster_id=cluster-a&service=checkout&path=a.go":                http.StatusBadRequest, // 缺 line
+		"/api/v2/code/snippet?cluster_id=cluster-a&service=checkout&path=a.go":                  http.StatusBadRequest, // 缺 line
 		"/api/v2/code/snippet?cluster_id=cluster-a&service=checkout&path=a.go&line=1&before=31": http.StatusBadRequest,
-		"/api/v2/code/snippet?cluster_id=cluster-a&service=nope&path=a.go&line=1":              http.StatusNotFound,
-		"/api/v2/code/snippet?cluster_id=cluster-a&service=unreadable&path=a.go&line=1":        http.StatusConflict,
+		"/api/v2/code/snippet?cluster_id=cluster-a&service=nope&path=a.go&line=1":               http.StatusNotFound,
+		"/api/v2/code/snippet?cluster_id=cluster-a&service=unreadable&path=a.go&line=1":         http.StatusConflict,
 	} {
 		rec := serveCode(h.Snippet, "/api/v2/code/snippet", http.MethodGet, target, "")
 		if rec.Code != want {
 			t.Errorf("%s：%d，应为 %d", target, rec.Code, want)
 		}
 		contract.AssertValid(t, http.MethodGet, "/api/v2/code/snippet", rec.Code, rec.Body.Bytes())
+	}
+}
+
+// 结论的四种情况（新引入 / 旧问题两种 / 说不清）与没定位到时怎么才能有，各种取值都合规格
+func TestErrorCode_HeadlineKindsMatchSpec(t *testing.T) {
+	serve := func(edit func(*model.ErrorCodeView)) {
+		t.Helper()
+		f := &fakeLocate{edit: edit}
+		rec := serveCode(newLocateHandler(f).ErrorCode, "/api/v2/errors/{fingerprint}/code", http.MethodGet, "/api/v2/errors/0123456789abcdef/code?cluster_id=cluster-a&since=1h", "")
+		if rec.Code != http.StatusOK || !f.errQ.EpisodeReleases {
+			t.Fatalf("%d %+v %s", rec.Code, f.errQ, rec.Body)
+		}
+		contract.AssertValid(t, http.MethodGet, "/api/v2/errors/{fingerprint}/code", rec.Code, rec.Body.Bytes())
+	}
+	days := int64(80 * 24 * 3600)
+	for _, kind := range []string{model.CodeHeadIntroduced, model.CodeHeadIntroducedLate, model.CodeHeadErrorBeforeChange, model.CodeHeadCodeUnchanged, model.CodeHeadUndecided} {
+		serve(func(v *model.ErrorCodeView) {
+			v.Headline = model.ErrorCodeHeadline{Kind: kind, UnchangedSeconds: &days}
+		})
+	}
+	for _, fix := range []string{model.CodeFixNone, model.CodeFixPickRange, model.CodeFixRegisterSource, model.CodeFixAllowRepo, model.CodeFixLabelImage, model.CodeFixRetryLater, model.CodeFixRecordException, model.CodeFixStackFormat} {
+		serve(func(v *model.ErrorCodeView) {
+			v.Method, v.Precision, v.Primary, v.Frames = model.CodeMethodSearch, model.CodePrecisionCandidates, nil, []model.ErrorCodeFrame{}
+			v.Candidates = []model.CodeCandidate{{RepoPath: "src/routes/cart.ts", Via: model.CodeMethodSearch}}
+			v.CallPath, v.Timeline = codeframe.CallPath{Listed: []codeframe.CallPathStep{}}, []model.ErrorCodeMoment{}
+			v.Headline = model.ErrorCodeHeadline{Kind: model.CodeHeadNotLocated, Fix: fix}
+		})
 	}
 }
 

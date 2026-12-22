@@ -127,6 +127,7 @@ func (h *ErrorGroupsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	d, err := h.svc.Detail(r.Context(), errorgroups.DetailQuery{
 		ClusterID: clusterID, Fingerprint: r.PathValue("fingerprint"), From: from, To: to,
 		CanReadContent: callerCan(r, middleware.PermTracesRead), CanReadLogs: callerCan(r, middleware.PermLogsRead),
+		WithIncident: true, CanReadInvestigation: CanReadInvestigation(r),
 	})
 	if err != nil {
 		writeErrorGroupsError(w, err)
