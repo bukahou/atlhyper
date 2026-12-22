@@ -6389,6 +6389,8 @@ export interface components {
             reportRejections: number;
             /** @description 最后一次被退回时不合格的栏（去重、按出现的先后；structure = 结构不合、分不出栏）；其余为空数组 */
             rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure")[];
+            /** @description status = running 时：还没开始、在排队 —— 自动调查同时最多查这么多起，等前面的查完（人点一次就马上查）；已经开始与其余为 0 */
+            queuedBehind: number;
             /** @description 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（之后没有自动重查、或重查没做成时页面标「这份结论可能过时」）；其余为 0 */
             groupJoinedAfter: number;
             /**
@@ -8573,6 +8575,8 @@ export interface components {
             reinvestigateAfterSeconds: number;
             /** @description 同一起事件 24 小时内最多自动调查几次（一次 = 后台分析与它带出的深度分析） */
             autoInvestigationsPerDay: number;
+            /** @description 自动深度调查同时最多几起，超出的排队（人点的不排队、不占名额） */
+            maxAutoInvestigations: number;
         };
         /** @description 工具超时等限制见 /api/v2/ai/autonomy 的 limits（只认部署配置，页面不能改） */
         AISettings: {
@@ -8917,6 +8921,8 @@ export interface components {
             /** @enum {string} */
             role: "user" | "assistant" | "tool";
             content: string;
+            /** @description role = user 时：content 是原话，交给 AI 时其中这么多处疑似凭据换成了占位；没换时没有这一项 */
+            redacted?: number;
             toolCalls?: components["schemas"]["AIChatToolCall"][];
             toolResult?: components["schemas"]["AIChatToolResult"];
             figure?: components["schemas"]["AIChatFigure"];

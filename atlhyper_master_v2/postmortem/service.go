@@ -149,7 +149,10 @@ func (s *Service) Skip(ctx context.Context, incidentID, actor string) (*model.Po
 // load 事件详情与复盘记录（没有记录时给推出的默认值，不写库：看严重度；计划内的中断一律不需要，原因是计划内——
 // 不记进库里，之后转成正常故障时默认值跟着变回来）
 func (s *Service) load(ctx context.Context, incidentID string) (*aiops.IncidentDetail, *database.IncidentPostmortem, error) {
-	d := s.incidents.GetIncidentDetail(ctx, incidentID)
+	d, err := s.incidents.GetIncidentDetail(ctx, incidentID)
+	if err != nil {
+		return nil, nil, err
+	}
 	if d == nil {
 		return nil, nil, model.ErrPostmortemNotFound
 	}

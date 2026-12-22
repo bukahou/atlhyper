@@ -21,7 +21,7 @@ type DB struct {
 	APIToken       APITokenRepository
 	AuthSessions   AuthSessionRepository // 网页登录的会话与刷新令牌，接口定义见 interfaces_auth_session.go
 	Event          ClusterEventRepository
-	NotifyPolicy   NotifyPolicyRepository // 通知模块六个仓库的接口定义见 interfaces_notify.go
+	NotifyPolicy   NotifyPolicyRepository // 到 NotifySMTP 为止的接口定义见 interfaces_notify.go
 	NotifyAlert    NotifyAlertRepository
 	NotifyDelivery NotifyDeliveryRepository
 	NotifyReceiver NotifyReceiverRepository
@@ -214,7 +214,9 @@ type SettingsRepository interface {
 // AIConversationRepository AI 对话接口
 type AIConversationRepository interface {
 	Create(ctx context.Context, conv *AIConversation) error
-	Update(ctx context.Context, conv *AIConversation) error
+	// RecordActivity 对话有了新的回答：累计值在库里相加（同一对话可以同时有几次提问），消息数按库里实有的算，
+	// 最后提问时刻记为 at。对话已被删掉时什么也不做
+	RecordActivity(ctx context.Context, id int64, usage AIConversationUsage, at time.Time) error
 	Delete(ctx context.Context, id int64) error
 	GetByID(ctx context.Context, id int64) (*AIConversation, error)
 	ListByUser(ctx context.Context, userID int64, limit, offset int) ([]*AIConversation, error)
@@ -589,7 +591,7 @@ type SettingsDialect interface {
 // AIConversationDialect AI 对话 SQL 方言
 type AIConversationDialect interface {
 	Insert(conv *AIConversation) (query string, args []any)
-	Update(conv *AIConversation) (query string, args []any)
+	RecordActivity(id int64, usage AIConversationUsage, at time.Time) (query string, args []any)
 	Delete(id int64) (query string, args []any)
 	SelectByID(id int64) (query string, args []any)
 	SelectByUser(userID int64, limit, offset int) (query string, args []any)

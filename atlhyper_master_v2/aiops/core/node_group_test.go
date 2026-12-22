@@ -159,7 +159,7 @@ func TestNodeGroup_RebootShape(t *testing.T) {
 	if reps != 1 || grouped != 38 {
 		t.Errorf("只剩一个代表：代表 %d，组员 %d", reps, grouped)
 	}
-	d := e.GetIncidentDetail(ctx, "inc-w01")
+	d, _ := e.GetIncidentDetail(ctx, "inc-w01")
 	if d == nil || d.CoGroup == nil || d.CoGroup.ID != "inc-node" || d.CoGroup.Kind != model.CoGroupKindNode || d.CoGroup.Size != 39 {
 		t.Errorf("详情里的组：%+v", d.CoGroup)
 	}

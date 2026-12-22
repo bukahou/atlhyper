@@ -15,16 +15,14 @@ beforeEach(() => {
 });
 
 describe("authProvidersQuery", () => {
-  it("只在登录框打开时取；一次会话里不重取", () => {
-    expect(authProvidersQuery(false).enabled).toBe(false);
-    expect(authProvidersQuery(true).enabled).toBe(true);
-    expect(authProvidersQuery(true).staleTime).toBe(Infinity);
+  it("一次会话里不重取", () => {
+    expect(authProvidersQuery().staleTime).toBe(Infinity);
   });
 
   it("返回解包后的列表，带取消信号", async () => {
     authApi.getAuthProviders.mockResolvedValue({ data: { data: [{ id: "oidc", displayName: "SSO" }] } });
 
-    expect(await new QueryClient().fetchQuery(authProvidersQuery(true))).toEqual([{ id: "oidc", displayName: "SSO" }]);
+    expect(await new QueryClient().fetchQuery(authProvidersQuery())).toEqual([{ id: "oidc", displayName: "SSO" }]);
     expect(authApi.getAuthProviders.mock.calls[0][0]).toBeInstanceOf(AbortSignal);
   });
 });

@@ -5,6 +5,7 @@ package ai
 
 import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"context"
 	"fmt"
@@ -16,7 +17,7 @@ import (
 	"AtlHyper/model_v3/apm"
 )
 
-// ServiceConfig AI 服务配置（仅用于 Tool 超时等非敏感配置）
+// ServiceConfig AI 服务的部署级配置（不随提供商存库的）
 type ServiceConfig struct {
 	BedrockRegion string // Bedrock 区域（Master 配置 MASTER_AI_BEDROCK_REGION；所有 bedrock provider 共用）
 }
@@ -244,6 +245,10 @@ func (s *aiServiceImpl) toMessage(m *database.AIMessage, allow PermissionCheck, 
 		End:            AnalyzeEnd(m.EndReason),
 		NotSaved:       m.HistoryIncomplete,
 		CreatedAt:      m.CreatedAt,
+	}
+	if m.Role == "user" {
+		_, counts := scrub.Text(decoded.Content)
+		msg.Redacted = scrub.Total(counts)
 	}
 	if decoded.ToolResult != nil {
 		msg.ToolResult, msg.Figure = s.viewedToolResult(m, decoded.ToolResult, allow, now)

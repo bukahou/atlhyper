@@ -12,6 +12,8 @@ export const incidentPageZh = {
     legacy: "AtlHyper 查过",
     planned: "计划内的中断，不是故障",
     running: "AtlHyper 正在查，已经 {d}",
+    queued: "AtlHyper 排着队等着查，已经等了 {d}",
+    queuedWhy: "自动调查同时最多查 {n} 起，前面的查完就轮到这一起。不想等可以现在就查。",
     failed: "AtlHyper 没查完",
     none: "AtlHyper 还没查过",
     finished: "{at} 查完，用了 {d}",

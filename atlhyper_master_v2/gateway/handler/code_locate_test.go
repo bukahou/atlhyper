@@ -151,7 +151,7 @@ func TestCodeLocate_PrivateReadsAudited(t *testing.T) {
 		repo := &capturingAudit{records: make(chan *database.AuditLog, 2)}
 		h := newLocateHandler(&fakeLocate{private: private})
 		mux := http.NewServeMux()
-		mw := middleware.Audit(repo, middleware.AuditConfig{Action: "read", Resource: database.AuditResourceCodeSnippet, OnDemand: true})
+		mw := middleware.NewAuditRecorder(repo, "").Record(middleware.AuditConfig{Action: "read", Resource: database.AuditResourceCodeSnippet, OnDemand: true})
 		mux.HandleFunc("GET /api/v2/code/snippet", mw(h.Snippet))
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/code/snippet?cluster_id=cluster-a&service=checkout&path=shop/pay.go&line=9", nil))

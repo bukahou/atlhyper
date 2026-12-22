@@ -11,7 +11,7 @@ import (
 
 // 调查的状态
 const (
-	InvestigationRunning = "running" // 正在查（带已完成的步骤为空，前端显示进行中）
+	InvestigationRunning = "running" // 正在查，或排着队等着查（queuedBehind > 0）
 	InvestigationDone    = "done"
 	InvestigationFailed  = "failed" // 带 errorCode
 	InvestigationNone    = "none"   // 还没查过（AI 没开、事件没到触发严重度、额度用完等，额度用完时带 budgetSkip）
@@ -176,6 +176,8 @@ type IncidentInvestigation struct {
 	// BudgetSkip status = none 时：自动调查因深度分析的额度用完没有调用（时间线里记的最近那一条：哪个用途、每天 / 每月、哪一项、
 	// 什么时候恢复）；其余为 null
 	BudgetSkip *budget.Exhaustion `json:"budgetSkip"`
+	// QueuedBehind status = running 时：还没开始、在排队——自动调查同时最多查这么多起，等前面的查完（人点一次就马上查）；已经开始与其余为 0
+	QueuedBehind int `json:"queuedBehind"`
 	// GroupJoinedAfter 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（没有自动重查或重查没做成时页面标「可能过时」）；其余为 0
 	GroupJoinedAfter int `json:"groupJoinedAfter"`
 	// AdviceStatus 这份结论里的建议（含方案）现在还适不适用（Advice* 常量）：current = 照常；recovered / closed / earlier_round =

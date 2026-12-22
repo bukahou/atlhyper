@@ -16,8 +16,8 @@ import (
 
 type fakeIncidentDetails map[string]*aiops.IncidentDetail
 
-func (f fakeIncidentDetails) GetIncidentDetail(_ context.Context, id string) *aiops.IncidentDetail {
-	return f[id]
+func (f fakeIncidentDetails) GetIncidentDetail(_ context.Context, id string) (*aiops.IncidentDetail, error) {
+	return f[id], nil
 }
 
 type fakePlans struct {

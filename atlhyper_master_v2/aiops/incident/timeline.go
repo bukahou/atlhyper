@@ -31,11 +31,6 @@ func (s *Store) timelineEntryWrite(entry *database.AIOpsIncidentTimeline) pendin
 	}}
 }
 
-// AddTimeline 外部调用添加时间线
-func (s *Store) AddTimeline(ctx context.Context, incidentID string, timestamp time.Time, eventType, entityKey, detail string) {
-	s.submit(ctx, s.timelineWrite(incidentID, timestamp, eventType, entityKey, detail))
-}
-
 // signalTimelineWrite 一条「异常检测」时间线：写明本次状态变化由哪些信号推动；有信号带单独的给模型写法时另存一份给模型的原文
 func (s *Store) signalTimelineWrite(incidentID string, now time.Time, risk *aiops.EntityRisk) pendingWrite {
 	entry := &database.AIOpsIncidentTimeline{IncidentID: incidentID, Timestamp: now, EventType: aiops.TimelineAnomalyDetected,

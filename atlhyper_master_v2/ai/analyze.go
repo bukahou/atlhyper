@@ -1,6 +1,5 @@
 // atlhyper_master_v2/ai/analyze.go
 // 通用多轮 Tool Calling 循环（非交互式，后台执行）
-// 从 aiops/ai/analysis.go 提取的通用逻辑
 package ai
 
 import (

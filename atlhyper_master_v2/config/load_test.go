@@ -134,7 +134,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_EVENT_ALERT_INTERVAL": "11s", "MASTER_TIMEOUT_COMMAND_POLL": "12s",
 		"MASTER_SESSION_ACCESS_TTL": "13m", "MASTER_SESSION_IDLE_TIMEOUT": "48h", "MASTER_SESSION_MAX_LIFETIME": "240h",
 		"MASTER_ADMIN_DISPLAY_NAME": "Ops",
-		"MASTER_AI_TOOL_TIMEOUT":    "14s", "MASTER_AI_BEDROCK_REGION": "us-east-1",
+		"MASTER_AI_TOOL_TIMEOUT":    "14s", "MASTER_AI_MAX_AUTO_INVESTIGATIONS": "5", "MASTER_AI_BEDROCK_REGION": "us-east-1",
 		"MASTER_AI_GITHUB_PRIVATE_REPOS": "example-org/a, example-org/b",
 		"MASTER_AI_SEED_PROVIDER":        "ollama", "MASTER_AI_SEED_NAME": "local", "MASTER_AI_SEED_API_KEY": "key-placeholder",
 		"MASTER_AI_SEED_MODEL": "m", "MASTER_AI_SEED_BASE_URL": "http://ollama.example.com",
@@ -189,6 +189,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_SESSION_*":                           {c.Session, SessionConfig{AccessTTL: 13 * time.Minute, IdleTimeout: 48 * time.Hour, MaxLifetime: 240 * time.Hour}},
 		"MASTER_ADMIN_DISPLAY_NAME":                  {c.Admin.DisplayName, "Ops"},
 		"MASTER_AI_TOOL_TIMEOUT":                     {c.AI.ToolTimeout, 14 * time.Second},
+		"MASTER_AI_MAX_AUTO_INVESTIGATIONS":          {c.AI.MaxAutoInvestigations, 5},
 		"MASTER_AI_BEDROCK_REGION":                   {c.AI.BedrockRegion, "us-east-1"},
 		"MASTER_AI_GITHUB_PRIVATE_REPOS":             {[]string(c.AI.GitHubPrivateRepos), []string{"example-org/a", "example-org/b"}},
 		"MASTER_AI_SEED_*":                           {c.AI.Seed, AISeed{Provider: "ollama", Name: "local", APIKey: "key-placeholder", Model: "m", BaseURL: "http://ollama.example.com"}},
@@ -212,13 +213,14 @@ func TestLoad_EnvOverrides(t *testing.T) {
 // 格式写错 / 必填缺失：返回错误并指出变量名，⛔ 不静默用默认值
 func TestLoad_InvalidValuesFail(t *testing.T) {
 	cases := map[string]map[string]string{
-		"MASTER_GATEWAY_PORT":         {"MASTER_GATEWAY_PORT": "80a"},
-		"MASTER_TIMEOUT_COMMAND_POLL": {"MASTER_TIMEOUT_COMMAND_POLL": "60"},
-		"MASTER_OIDC_COOKIE_SECURE":   {"MASTER_OIDC_COOKIE_SECURE": "ture"},
-		"MASTER_JWT_SECRET":           {"MASTER_JWT_SECRET": ""},
-		"MASTER_ENCRYPTION_KEY":       {"MASTER_ENCRYPTION_KEY": ""},
-		"MASTER_ADMIN_PASSWORD":       {"MASTER_ADMIN_PASSWORD": ""},
-		"MASTER_AI_TOOL_TIMEOUT":      {"MASTER_AI_TOOL_TIMEOUT": "0s"},
+		"MASTER_GATEWAY_PORT":               {"MASTER_GATEWAY_PORT": "80a"},
+		"MASTER_TIMEOUT_COMMAND_POLL":       {"MASTER_TIMEOUT_COMMAND_POLL": "60"},
+		"MASTER_OIDC_COOKIE_SECURE":         {"MASTER_OIDC_COOKIE_SECURE": "ture"},
+		"MASTER_JWT_SECRET":                 {"MASTER_JWT_SECRET": ""},
+		"MASTER_ENCRYPTION_KEY":             {"MASTER_ENCRYPTION_KEY": ""},
+		"MASTER_ADMIN_PASSWORD":             {"MASTER_ADMIN_PASSWORD": ""},
+		"MASTER_AI_TOOL_TIMEOUT":            {"MASTER_AI_TOOL_TIMEOUT": "0s"},
+		"MASTER_AI_MAX_AUTO_INVESTIGATIONS": {"MASTER_AI_MAX_AUTO_INVESTIGATIONS": "0"},
 		// 登录的三个期限：格式写错、超出范围、互相矛盾都启动失败
 		"MASTER_SESSION_ACCESS_TTL":   {"MASTER_SESSION_ACCESS_TTL": "15"},
 		"MASTER_SESSION_IDLE_TIMEOUT": {"MASTER_SESSION_IDLE_TIMEOUT": "7d"},

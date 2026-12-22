@@ -17,7 +17,11 @@ func (q *AIOpsQuery) ErrorIncident(ctx context.Context, incidentID string, canRe
 	if q.aiopsEngine == nil || incidentID == "" {
 		return nil
 	}
-	d := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	d, err := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	if err != nil {
+		errorIncidentLog.Warn("读错误详情里那起事件失败，这一次不显示它", "incident", incidentID, "err", err)
+		return nil
+	}
 	if d == nil {
 		return nil
 	}

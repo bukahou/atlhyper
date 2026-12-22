@@ -28,7 +28,7 @@ const (
 	defaultMaxCache       = 200              // 最大缓存条目数
 	defaultCacheTTL       = 24 * time.Hour   // 缓存 TTL
 	rateLimitExpiry       = 1 * time.Hour    // Rate Limit 条目过期清理阈值
-	maxConcurrentAnalysis = 3                // 最多同时进行的后台分析数
+	maxConcurrentAnalysis = 3                // 最多同时进行的后台摘要数（深度调查另有名额，见 analysis_slots.go）
 	analysisTimeout       = 5 * time.Minute  // 深度分析超时
 )
 
@@ -52,8 +52,11 @@ type Enricher struct {
 	// location 给模型的事件时间按哪个时区写（运维时区，与页面、通知同一个显示时区）；nil = UTC
 	location *time.Location
 
-	// 并发信号量：限制同时进行的后台分析数量
+	// 并发信号量：限制同时进行的后台摘要数量
 	concurrencySem chan struct{}
+
+	// autoSlots 自动深度调查的名额（analysis_slots.go）；nil = 不限
+	autoSlots autoSlots
 
 	// Rate Limit: 同一事件在 cooldown 内不允许重复调用 LLM
 	rateMu    sync.Mutex

@@ -60,8 +60,9 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 	// 4. 转换为 LLM 消息格式：工具结果按这一次提问人的权限与保留期裁剪
 	messages := s.replayMessages(ctx, dbMsgs, req.Allow, time.Now())
 
-	// 5. 追加用户消息（现在的时刻、设备时区与回答的语言只附在发给模型的这一条里，落库的是原话）
-	content := modeltime.Localize(req.Message, askerZone(req.TimeZone)) + prompts.AskerLine(req.TimeZone, time.Now(), req.Language)
+	// 5. 追加用户消息：疑似凭据换成占位，现在的时刻、设备时区与回答的语言附在后面。都只在发给模型的这一条里，落库的是原话
+	asked, redacted := toolbase.ScrubPromptCounted(ctx, toolbase.ChannelChat, "question", req.Message)
+	content := modeltime.Localize(asked, askerZone(req.TimeZone)) + prompts.AskerLine(req.TimeZone, time.Now(), req.Language)
 	messages = append(messages, llm.Message{
 		Role:    "user",
 		Content: content,
@@ -96,6 +97,9 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 	go func() {
 		defer close(ch)
 		defer cancel()
+		if redacted > 0 {
+			ch <- &ChatChunk{Type: "question", Redacted: redacted}
+		}
 		s.chatLoop(chatCtx, req.ClusterID, req.ConversationID, caller, messages, ch, userSaved)
 	}()
 
@@ -481,43 +485,15 @@ func (s *aiServiceImpl) persistFinalAssistantMessage(ctx context.Context, convID
 		}
 	}
 
-	// 更新对话 message_count 和 updated_at
-	s.updateConversationStats(ctx, convID)
+	s.accumulateConversationStats(ctx, convID, 0, 0, 0) // 用量由收尾时的记账另加
 	return saveErr
 }
 
-// updateConversationStats 更新对话统计信息
-func (s *aiServiceImpl) updateConversationStats(ctx context.Context, convID int64) {
-	conv, err := s.convRepo.GetByID(ctx, convID)
-	if err == nil && conv != nil {
-		// 从实际消息数计算
-		msgs, _ := s.msgRepo.ListByConversation(ctx, convID)
-		conv.MessageCount = len(msgs)
-		conv.UpdatedAt = time.Now()
-		s.convRepo.Update(ctx, conv)
-	}
-}
-
-// accumulateConversationStats 累加对话统计（token、指令数）
+// accumulateConversationStats 把这一次的用量加进对话的累计值，并更新消息数与最后提问时刻（用量为 0 时只更新后两项）
 func (s *aiServiceImpl) accumulateConversationStats(ctx context.Context, convID int64, inputTokens, outputTokens, toolCalls int) {
-	conv, err := s.convRepo.GetByID(ctx, convID)
-	if err != nil || conv == nil {
-		log.Warn("累加对话统计失败：获取对话失败", "conv", convID, "err", err)
-		return
-	}
-
-	// 累加统计
-	conv.TotalInputTokens += int64(inputTokens)
-	conv.TotalOutputTokens += int64(outputTokens)
-	conv.TotalToolCalls += toolCalls
-
-	// 更新消息数
-	msgs, _ := s.msgRepo.ListByConversation(ctx, convID)
-	conv.MessageCount = len(msgs)
-	conv.UpdatedAt = time.Now()
-
-	if err := s.convRepo.Update(ctx, conv); err != nil {
-		log.Warn("累加对话统计失败：更新对话失败", "conv", convID, "err", err)
+	usage := database.AIConversationUsage{InputTokens: int64(inputTokens), OutputTokens: int64(outputTokens), ToolCalls: toolCalls}
+	if err := s.convRepo.RecordActivity(ctx, convID, usage, time.Now()); err != nil {
+		log.Warn("更新对话统计失败", "conv", convID, "err", err)
 	}
 }
 

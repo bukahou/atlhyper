@@ -178,7 +178,11 @@ func (w *rebootWorld) skippedAsExpected(want int) int {
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		n = 0
 		for _, inc := range w.incidents() {
-			for _, row := range w.engine.GetIncidentDetail(context.Background(), inc.ID).Timeline {
+			detail, err := w.engine.GetIncidentDetail(context.Background(), inc.ID)
+			if err != nil {
+				w.t.Fatal(err)
+			}
+			for _, row := range detail.Timeline {
 				var skip aiops.InvestigationSkip
 				if row.EventType == aiops.TimelineInvestigationSkipped && json.Unmarshal([]byte(row.Detail), &skip) == nil && skip.Reason == aiops.InvestigationSkipExpected {
 					n++
@@ -238,8 +242,8 @@ func TestWindow_WeeklyRouterReboot(t *testing.T) {
 				t.Fatalf("一共开 22 起（入口 17、工作负载 4、服务 1），得到 %d 起 %v", len(list), bySource)
 			}
 			portal := list[slices.IndexFunc(list, func(inc *aiops.Incident) bool { return inc.SubjectType == "service" })]
-			if ev := w.engine.GetIncidentDetail(context.Background(), portal.ID).Evidence; len(ev) != 0 {
-				t.Errorf("服务那一起自己没有信号：%+v", ev)
+			if detail, err := w.engine.GetIncidentDetail(context.Background(), portal.ID); err != nil || len(detail.Evidence) != 0 {
+				t.Errorf("服务那一起自己没有信号：%+v %v", detail, err)
 			}
 			if !planned {
 				for deadline := time.Now().Add(5 * time.Second); w.aiCalls.Load() == 0 && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {

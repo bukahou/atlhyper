@@ -36,11 +36,7 @@ func (s *Store) ApplyLinks(ctx context.Context, changes []aiops.IncidentLink) {
 	}
 }
 
-// ActiveLinks 全部集群当前有效的关联（启动恢复用）；读不到时为空
-func (s *Store) ActiveLinks(ctx context.Context) []aiops.IncidentLink {
-	return s.activeLinks(ctx, "")
-}
-
+// activeLinks 当前有效的关联（clusterID 为空 = 全部集群）；读不到时为空
 func (s *Store) activeLinks(ctx context.Context, clusterID string) []aiops.IncidentLink {
 	rows, err := s.repo.ListActiveLinks(ctx, clusterID)
 	if err != nil {
@@ -68,7 +64,7 @@ func (s *Store) everLinks(ctx context.Context, clusterID string) []aiops.Inciden
 	return links
 }
 
-// ActiveLinksWithSubjects 同 ActiveLinks，并补上受影响事件的主体（启动时发给订阅者：通知里列影响范围要用）
+// ActiveLinksWithSubjects 全部集群当前有效的关联，补上受影响事件的主体（启动时发给订阅者：通知里列影响范围要用）
 func (s *Store) ActiveLinksWithSubjects(ctx context.Context) []aiops.IncidentLink {
 	links := s.activeLinks(ctx, "")
 	for i := range links {

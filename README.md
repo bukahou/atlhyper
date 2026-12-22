@@ -333,6 +333,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_MCP_OAUTH_ISSUER`, `MASTER_MCP_OAUTH_JWKS_URL`, `MASTER_MCP_OAUTH_RESOURCE` | No | - | Accept JWT access tokens (RFC 9068, `RS256`, scope `read`) from an OAuth authorization server, so MCP clients connect by signing in. Set all three or none. The resource is the exact URL clients connect to (e.g. `https://mcp.example.com/mcp`); protected resource metadata (RFC 9728) is served under `/.well-known/oauth-protected-resource`. The token's issuer and subject must match an account created by web sign-in through `MASTER_OIDC_ISSUER`; tools follow that member's current role |
 | `MASTER_MCP_RATE_LIMIT_PER_MINUTE`, `MASTER_MCP_MAX_RESULT_CHARS` | No | see config | Limits of the MCP endpoint |
 | `MASTER_AI_SEED_PROVIDER`, `MASTER_AI_SEED_NAME`, `MASTER_AI_SEED_MODEL`, `MASTER_AI_SEED_API_KEY`, `MASTER_AI_SEED_BASE_URL` | No | - | Create one model provider on first start when none exists (`gemini` / `openai` / `anthropic` / `ollama`). Roles are still assigned in **Settings → AI** |
+| `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | No | `3` | How many automatic deep investigations may run at the same time; the rest wait in a queue. Investigations started by a person never wait and do not count |
 | `MASTER_AI_BEDROCK_REGION` | No | see config | AWS region for Bedrock providers |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | No | - | Private repositories (`owner/repo`, comma-separated) the AI's GitHub tools may read; empty means public repositories only. Do not list repositories that hold credentials |
 | `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_PRIVATE_KEY_PATH`, `GITHUB_CALLBACK_URL` | No | - | GitHub App used for the GitHub connection; the callback is `<web-address>/auth/github/callback` |
@@ -359,7 +360,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `API_URL` | No | `http://localhost:8080` | Master Web/API address. Read at runtime; requests under `/api/v2` and `/api/github` are forwarded to it |
+| `API_URL` | Yes | `npm run dev` only: `http://localhost:8080` | Master Web/API address (`http://` or `https://`). Read at runtime; a production build does not start without it. Requests under `/api/v2` and `/api/github` are forwarded to it |
 
 ### Lost encryption key
 

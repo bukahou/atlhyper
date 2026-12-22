@@ -108,13 +108,13 @@ func TestAnalysis_NoteOnlyInUserMessage(t *testing.T) {
 // 进行中的状态带着谁发起、带了什么说明
 func TestAnalysisJob_CarriesRequesterAndNote(t *testing.T) {
 	jobs := newAnalysisJobs(time.Now)
-	if !jobs.start(AnalysisRequest{IncidentID: "inc-1", RequestedBy: "alice", Note: "说明"}) {
+	if jobs.start(AnalysisRequest{IncidentID: "inc-1", RequestedBy: "alice", Note: "说明"}, 0) == nil {
 		t.Fatal("应启动")
 	}
 	if j, _ := jobs.get("inc-1"); j.RequestedBy != "alice" || j.Note != "说明" {
 		t.Errorf("进行中的状态：%+v", j)
 	}
-	if jobs.start(AnalysisRequest{IncidentID: "inc-1", Note: "再点一次"}) {
+	if jobs.start(AnalysisRequest{IncidentID: "inc-1", Note: "再点一次"}, 0) != nil {
 		t.Error("正在查时不再起")
 	}
 }

@@ -24,7 +24,7 @@ func (r *recordingAuditRepo) Create(_ context.Context, record *database.AuditLog
 // 审计必须记下路径，否则看不出操作的是哪一个；查询串可能带凭据，不记。
 func TestAudit_RecordsRequestPathWithoutQuery(t *testing.T) {
 	repo := &recordingAuditRepo{records: make(chan *database.AuditLog, 1)}
-	handler := Audit(repo, AuditConfig{Action: "execute", Resource: "cluster"})(func(w http.ResponseWriter, _ *http.Request) {
+	handler := NewAuditRecorder(repo, "").Record(AuditConfig{Action: "execute", Resource: "cluster"})(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
 

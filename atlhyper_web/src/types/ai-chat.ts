@@ -51,6 +51,8 @@ export interface Message {
   role: "user" | "assistant" | "tool";
   /** user / assistant 的正文；tool 消息为空（结果在 toolResult） */
   content: string;
+  /** user：正文是原话，交给 AI 时其中几处疑似凭据换成了占位（后端给）；没换时没有 */
+  redacted?: number;
   /** 带工具调用的 assistant 消息 = 一轮 */
   toolCalls?: ToolCallRecord[];
   toolResult?: ToolResultRecord;
@@ -88,7 +90,8 @@ export interface ChatBudgetExhaustion {
 }
 
 export interface StreamSegment {
-  type: "text" | "tool_call" | "tool_result" | "figure" | "refs" | "notice" | "done" | "error";
+  /** question：提问的话交给 AI 之前换了几处（redacted），换过才有、在最前面 */
+  type: "question" | "text" | "tool_call" | "tool_result" | "figure" | "refs" | "notice" | "done" | "error";
   /** 第几次调模型（从 1 开始）：按它分轮 */
   round?: number;
   content?: string;

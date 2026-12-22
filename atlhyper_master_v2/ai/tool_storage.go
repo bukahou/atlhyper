@@ -87,6 +87,9 @@ func (s *aiServiceImpl) replayMessages(ctx context.Context, dbMsgs []*database.A
 	messages := make([]llm.Message, 0, len(dbMsgs))
 	for _, m := range dbMsgs {
 		msg := decodeStoredMessage(m)
+		if m.Role == "user" {
+			msg.Content = toolbase.ScrubPrompt(ctx, toolbase.ChannelChat, "replay", msg.Content) // 库里存的是原话
+		}
 		if msg.ToolResult != nil {
 			viewed, _ := s.viewedToolResult(m, msg.ToolResult, allow, now)
 			tr := viewed.ToolResult

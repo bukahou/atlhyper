@@ -30,8 +30,8 @@ func (r *aiConversationRepo) Create(ctx context.Context, conv *database.AIConver
 	return nil
 }
 
-func (r *aiConversationRepo) Update(ctx context.Context, conv *database.AIConversation) error {
-	query, args := r.dialect.Update(conv)
+func (r *aiConversationRepo) RecordActivity(ctx context.Context, id int64, usage database.AIConversationUsage, at time.Time) error {
+	query, args := r.dialect.RecordActivity(id, usage, at)
 	_, err := r.db.ExecContext(ctx, query, args...)
 	return err
 }

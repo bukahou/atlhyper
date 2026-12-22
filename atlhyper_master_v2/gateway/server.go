@@ -22,6 +22,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/profiles"
 	"AtlHyper/atlhyper_master_v2/telemetry"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -74,6 +75,7 @@ type Server struct {
 	conversationRetention time.Duration
 	ownAITools            genai.OwnTools
 	httpServer            *http.Server
+	router                *Router
 }
 
 // Config Server 配置
@@ -159,6 +161,7 @@ func NewServer(cfg Config) *Server {
 func (s *Server) Start() error {
 	// 使用 Router 统一管理路由（见 routes.go）
 	router := NewRouter(s.service, s.database, s.aiService, s.analyzeTrigger, s.ghClient, s.sessions)
+	s.router = router
 	router.SetOIDC(s.oidc)
 	router.SetNotifyTester(s.notifyTester)
 	router.SetPlanner(s.planner)
@@ -199,12 +202,24 @@ func (s *Server) Start() error {
 	return nil
 }
 
-// Stop 停止 Server
+// 停止时的上限：等进行中的请求、再等它们的审计写完（关库在这之后）
+const (
+	shutdownTimeout   = 5 * time.Second
+	auditDrainTimeout = 5 * time.Second
+)
+
+// Stop 停止 Server：先不再收请求、等进行中的收尾，再等审计写完；都有上限
 func (s *Server) Stop() error {
-	if s.httpServer != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		return s.httpServer.Shutdown(ctx)
+	if s.httpServer == nil {
+		return nil
 	}
-	return nil
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	shutdownErr := s.httpServer.Shutdown(ctx)
+	drainCtx, cancelDrain := context.WithTimeout(context.Background(), auditDrainTimeout)
+	defer cancelDrain()
+	if err := s.router.audits.Drain(drainCtx); err != nil {
+		return errors.Join(shutdownErr, fmt.Errorf("还有审计没写完，不再等: %w", err))
+	}
+	return shutdownErr
 }

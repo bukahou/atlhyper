@@ -172,13 +172,6 @@ func (s *Scorer) GetEntityRiskMap(clusterID string) map[string]*aiops.EntityRisk
 	return s.entityMap[clusterID]
 }
 
-// GetEntityCount 获取集群实体数量
-func (s *Scorer) GetEntityCount(clusterID string) int {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return len(s.entityMap[clusterID])
-}
-
 // updateFirstAnomalyTimes 记录本集群每个实体首次出现异常的时间，返回本集群的记录。
 // 只增删本集群的记录：另一个集群的上报（哪怕有同名实体）不改本集群的计时
 func (s *Scorer) updateFirstAnomalyTimes(clusterID string, anomalies []*aiops.AnomalyResult, now int64) map[string]int64 {

@@ -63,21 +63,36 @@ func (r AnalysisRequest) recordedTrigger() string {
 }
 
 // TriggerAnalysis 触发深度分析（异步）
-// 同一事件已在分析中、或主控正在停止则不启动，返回 false；状态经 AnalysisStatus 查询
+// 同一事件已在分析中、或主控正在停止则不启动，返回 false；状态经 AnalysisStatus 查询。
+// 自动的同时最多查几起（SetMaxAutoInvestigations），满了就排队；人点的不排队、不占名额
 func (e *Enricher) TriggerAnalysis(req AnalysisRequest) bool {
 	if !e.beginRun() {
 		log.Warn("主控正在停止，不再开始深度分析", "incident", req.IncidentID, "trigger", req.Trigger)
 		return false
 	}
-	if !e.jobs.start(req) {
+	release, free := e.autoSlots.tryAcquire(req)
+	queuedBehind := 0
+	if !free {
+		queuedBehind = cap(e.autoSlots)
+	}
+	entry := e.jobs.start(req, queuedBehind)
+	if entry == nil {
+		release()
 		e.life.runs.Done()
 		log.Info("深度分析已在进行，忽略重复触发", "incident", req.IncidentID)
 		return false
 	}
-	log.Info("触发深度分析", "incident", req.IncidentID, "trigger", req.Trigger, logger.KeyActor, req.RequestedBy, "withNote", req.Note != "")
+	log.Info("触发深度分析", "incident", req.IncidentID, "trigger", req.Trigger, logger.KeyActor, req.RequestedBy, "withNote", req.Note != "", "queued", !free)
 
 	go func() {
 		defer e.life.runs.Done()
+		if !free {
+			var started bool
+			if release, started = e.waitForSlot(entry); !started {
+				return
+			}
+		}
+		defer release()
 		ctx, cancel := context.WithTimeout(e.lifetime(), analysisTimeout)
 		defer cancel()
 
@@ -182,7 +197,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 	return nil
 }
 
-// saveAnalysisReport 保存深度分析报告：rep 是 submit_report 交的结构化报告（为 nil 时从最后那段文字解析，旧的做法）。
+// saveAnalysisReport 保存深度分析报告：rep 是 submit_report 交的结构化报告。
 // 存下后先作废这起事件更早报告里还待批准的方案，再按这份建方案；查的时候事件已恢复或又开始新的一轮的只存报告（标明，见 createReport）
 func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, ev *incidentEvidence, result *ai.AnalyzeResult, rep *report) error {
 	if e.reportRepo == nil {
@@ -191,17 +206,11 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, 
 	incident := ev.incident
 	incidentID := req.IncidentID
 
-	var parsed *SummarizeResponse
-	var findings, proposals string
-	if rep != nil {
-		var err error
-		if findings, proposals, err = storedReport(rep); err != nil {
-			return err
-		}
-		parsed = reportAsSummary(rep, incidentID)
-	} else {
-		parsed = parseAnalysisResult(result.Response, incidentID)
+	findings, proposals, err := storedReport(rep)
+	if err != nil {
+		return err
 	}
+	parsed := reportAsSummary(rep, incidentID)
 
 	recsJSON, err := json.Marshal(parsed.Recommendations)
 	if err != nil {

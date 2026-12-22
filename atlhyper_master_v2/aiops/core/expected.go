@@ -227,8 +227,8 @@ func (e *engine) reviewExpectedDetected(clusterID string, risks map[string]*aiop
 	closable := false
 	for _, id := range ids {
 		subject := open[id]
-		entry, ok := e.sm.EntryCopy(clusterID, subject)
-		if !ok || entry.IncidentID != id {
+		entry := e.sm.GetEntry(clusterID, subject)
+		if entry == nil || entry.IncidentID != id {
 			continue
 		}
 		risk := risks[subject]

@@ -40,7 +40,13 @@ func (e *Enricher) OnCoGroupMember(m aiops.IncidentCoGroupMember) {
 	if m.Closed || m.Restored || m.IncidentID == m.GroupID || e.bgTrigger == nil {
 		return
 	}
-	go e.reinvestigateOnRegroup(m.GroupID)
+	if !e.beginRun() {
+		return // 主控正在停止
+	}
+	go func() {
+		defer e.life.runs.Done()
+		e.reinvestigateOnRegroup(m.GroupID)
+	}()
 }
 
 // regroupFailedBefore 代表的时间线里已有一次没查完的自动重查（重启后也算这一组用过）；读不到时不算（只留日志）
@@ -68,7 +74,7 @@ func (e *Enricher) reinvestigateOnRegroup(groupID string) {
 		log.Info("代表归到了源头下，调查见源头，不为组员加入重查", "group", groupID, "root", root)
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), recordTimeout)
+	ctx, cancel := context.WithTimeout(e.lifetime(), recordTimeout)
 	defer cancel()
 	if !e.autoModelAllowed(ctx, groupID) {
 		return // 0 档：不占「这一组已重查过」，回到 1 档以上后组员再加入时照常重查

@@ -112,16 +112,6 @@ func (sm *StateMachine) Now() time.Time {
 	return sm.now()
 }
 
-// EntryCopy 指定主体的状态机条目（副本）
-func (sm *StateMachine) EntryCopy(clusterID, subjectKey string) (aiops.StateMachineEntry, bool) {
-	sm.mu.RLock()
-	defer sm.mu.RUnlock()
-	if entry := sm.entries[subjectRef{clusterID, subjectKey}]; entry != nil {
-		return *entry, true
-	}
-	return aiops.StateMachineEntry{}, false
-}
-
 // refreshExpected 取一次这一起现在是不是计划内的（每次评估、每次检查关闭之前）
 func (sm *StateMachine) refreshExpected(entry *aiops.StateMachineEntry) {
 	entry.Expected, entry.ExpectedClosable = false, false
@@ -130,11 +120,17 @@ func (sm *StateMachine) refreshExpected(entry *aiops.StateMachineEntry) {
 	}
 }
 
-// GetEntry 获取指定主体的状态机条目
+// GetEntry 指定主体的状态机条目（副本，之后的变化不会反映进来；没有时为 nil）。
+// 状态机自己的那一份只在锁内读写，不交出去：恢复检查与评估在不同的协程里改它
 func (sm *StateMachine) GetEntry(clusterID, subjectKey string) *aiops.StateMachineEntry {
 	sm.mu.RLock()
 	defer sm.mu.RUnlock()
-	return sm.entries[subjectRef{clusterID, subjectKey}]
+	entry := sm.entries[subjectRef{clusterID, subjectKey}]
+	if entry == nil {
+		return nil
+	}
+	snapshot := *entry
+	return &snapshot
 }
 
 // EvidenceGapsOf 这起事件的主体这一轮所依据、采集断了的来源（副本）；条目不是这起事件或没有缺口时为 nil

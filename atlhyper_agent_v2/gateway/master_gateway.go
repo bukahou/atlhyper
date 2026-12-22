@@ -40,7 +40,7 @@ const maxErrorBodyBytes = 256
 // NewMasterGateway 创建 Master 网关
 //
 // 参数:
-//   - masterURL: Master 服务地址，如 "http://master:8080"
+//   - masterURL: Master 的 Agent 入口地址，如 "http://master:8081"
 //   - clusterID: 集群标识
 //   - masterToken: 集群令牌（Master 签发）；空串表示不带认证头
 //   - httpTimeout: HTTP 客户端超时时间 (长轮询需要较长超时)

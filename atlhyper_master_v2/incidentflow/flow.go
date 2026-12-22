@@ -72,9 +72,9 @@ func (s *Service) Claim(ctx context.Context, incidentID string, userID, seen int
 	if err := s.active(ctx, incidentID); err != nil {
 		return nil, err
 	}
-	u, err := s.users.GetByID(ctx, userID)
-	if err != nil || u == nil {
-		return nil, fmt.Errorf("读用户 %d: %v", userID, err)
+	u, err := s.actor(ctx, userID)
+	if err != nil {
+		return nil, err
 	}
 	cur, err := s.owners.Get(ctx, incidentID)
 	if err != nil {
@@ -86,6 +86,18 @@ func (s *Service) Claim(ctx context.Context, incidentID string, userID, seen int
 		s.publish(aiops.ActivityClaimed, incidentID, d)
 	}
 	return owner, err
+}
+
+// actor 做这一步的人；库里没有这个用户也是错误（记到时间线上要写名字）
+func (s *Service) actor(ctx context.Context, userID int64) (*database.User, error) {
+	u, err := s.users.GetByID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("读用户 %d: %w", userID, err)
+	}
+	if u == nil {
+		return nil, fmt.Errorf("用户 %d 不存在", userID)
+	}
+	return u, nil
 }
 
 // Handoff 转交给别人（对方要有处理事件的权限）：只是指派，对方点「我来处理」才算接手
@@ -100,9 +112,9 @@ func (s *Service) Handoff(ctx context.Context, incidentID string, actorID, toUse
 	if to == nil || to.Status != 1 || !s.canManage(to.Role) {
 		return nil, ErrTargetNotAllowed
 	}
-	actor, err := s.users.GetByID(ctx, actorID)
-	if err != nil || actor == nil {
-		return nil, fmt.Errorf("读用户 %d: %v", actorID, err)
+	actor, err := s.actor(ctx, actorID)
+	if err != nil {
+		return nil, err
 	}
 	d := aiops.OwnerChangeDetail{Actor: displayName(actor), To: displayName(to), Note: note}
 	owner, err := s.setOwner(ctx, incidentID, seen, to, aiops.TimelineHandedOff, d, true)
@@ -119,9 +131,9 @@ func (s *Service) Release(ctx context.Context, incidentID string, actorID, seen 
 		return err
 	}
 	// 没人认领在事务里判（先核对版本）：页面停在「有人」而别人已放手时是处理人已变，不是没人认领
-	actor, err := s.users.GetByID(ctx, actorID)
-	if err != nil || actor == nil {
-		return fmt.Errorf("读用户 %d: %v", actorID, err)
+	actor, err := s.actor(ctx, actorID)
+	if err != nil {
+		return err
 	}
 	d := aiops.OwnerChangeDetail{Actor: displayName(actor)}
 	entry, err := s.timelineEntry(incidentID, aiops.TimelineReleased, d)

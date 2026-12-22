@@ -631,6 +631,8 @@ export const uiJa: UiTranslations = {
       roundsValue: "{rounds} ラウンド、各ラウンド最大 {tools} 箇所",
       timeout: "1 箇所の調査を待つ最大時間",
       timeoutValue: "{n} 秒",
+      parallel: "自動調査の同時実行の上限",
+      parallelValue: "{n} 件。超えた分は順番待ちです。手動の調査はすぐに始まり、この件数に含めません",
       chat: "質問できる人",
       chatValue: "{level}以上。ゲストは質問できません",
       chatAll: "ゲストを含む全員",

@@ -33,7 +33,7 @@ func NewIncidentID(now time.Time) string {
 // ApplyTransition 把一次事件变化落库。
 //
 // risk 是触发这次变化的那一轮主体风险；关闭类变化没有对应的评估，为 nil。
-// 写入一律走重试队列（见 write_queue.go），本方法不阻塞在数据库上。
+// 写入一律走重试队列（见 write_queue.go）：平时入队后当场执行完才返回；写锁被占住时留在队里稍后重试，不丢。
 func (s *Store) ApplyTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	if transition.IncidentID == "" {
 		return

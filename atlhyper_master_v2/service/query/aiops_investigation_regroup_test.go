@@ -13,10 +13,11 @@ import (
 type groupEngine struct {
 	aiops.Engine
 	detail *aiops.IncidentDetail
+	err    error
 }
 
-func (g groupEngine) GetIncidentDetail(context.Context, string) *aiops.IncidentDetail {
-	return g.detail
+func (g groupEngine) GetIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {
+	return g.detail, g.err
 }
 
 func (g groupEngine) IncidentRecordedRecovery(context.Context, string) *aiops.RecordedRecovery {

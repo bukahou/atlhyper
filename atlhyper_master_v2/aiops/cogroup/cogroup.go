@@ -364,13 +364,6 @@ func sortOpened(list []*Opened) {
 	})
 }
 
-// GroupOf 没关闭的事件属于哪一组；不在组里（或不认识）为空串
-func (t *Tracker) GroupOf(incidentID string) string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.groupOf[incidentID]
-}
-
 // Release 事件关闭：不再记着它属于哪一组（组的关系在库里），返回它原来所在的组（不在组里为空串）
 func (t *Tracker) Release(incidentID string) string {
 	t.mu.Lock()

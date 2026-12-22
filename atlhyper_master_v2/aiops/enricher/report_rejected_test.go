@@ -44,7 +44,7 @@ func TestRunAnalysis_RejectedReportFailsWithItsOwnCode(t *testing.T) {
 	}
 
 	jobs := newAnalysisJobs(time.Now)
-	jobs.start(req)
+	jobs.start(req, 0)
 	jobs.finish(req.IncidentID, err)
 	job, _ := jobs.get(req.IncidentID)
 	if job.ErrorCode != ai.CodeReportRejected || job.ReportRejections != 6 ||
@@ -58,7 +58,7 @@ func TestRunAnalysis_RejectedReportFailsWithItsOwnCode(t *testing.T) {
 	if ai.ErrorCode(err) != ai.CodeNoReport || errors.Is(err, ai.ErrReportRejected) {
 		t.Errorf("没交：%s（%v）", ai.ErrorCode(err), err)
 	}
-	jobs.start(AnalysisRequest{IncidentID: "inc-2"})
+	jobs.start(AnalysisRequest{IncidentID: "inc-2"}, 0)
 	jobs.finish("inc-2", err)
 	if job, _ := jobs.get("inc-2"); job.ReportRejections != 0 || job.RejectedParts != nil {
 		t.Errorf("没交时不带退回：%+v", job)

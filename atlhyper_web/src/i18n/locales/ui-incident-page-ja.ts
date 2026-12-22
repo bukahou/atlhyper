@@ -10,6 +10,8 @@ export const incidentPageJa: IncidentPageTranslations = {
     legacy: "AtlHyper が調査済み",
     planned: "計画内の中断です。障害ではありません",
     running: "AtlHyper が調査中（{d} 経過）",
+    queued: "AtlHyper の調査は順番待ちです（{d} 経過）",
+    queuedWhy: "自動調査は同時に {n} 件までです。前の調査が終わり次第始まります。待たずに今すぐ調査することもできます。",
     failed: "AtlHyper の調査は完了していません",
     none: "AtlHyper はまだ調査していません",
     finished: "{at} に完了、所要 {d}",

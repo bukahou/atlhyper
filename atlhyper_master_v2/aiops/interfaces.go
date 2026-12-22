@@ -40,7 +40,7 @@ type Engine interface {
 	ExpectedInterruptions
 
 	// GetIncidentDetail 获取事件详情
-	GetIncidentDetail(ctx context.Context, incidentID string) *IncidentDetail
+	GetIncidentDetail(ctx context.Context, incidentID string) (*IncidentDetail, error)
 	// IncidentLinks 一起事件的归并关系：归到的源头与归到它下面的受影响事件（带路径与关联时刻），与 GetIncidentDetail 的 root / impacted 同一份
 	IncidentLinks(ctx context.Context, clusterID, incidentID string) (root *IncidentLinkRef, impacted []IncidentLinkRef)
 	// LinkedRoot 这一起现在归在哪个源头下（引擎这一轮的拓扑归并结果，与通知的源头覆盖同一份）；没归到源头下为空串
@@ -90,11 +90,13 @@ type Engine interface {
 	ActiveImpactOwners(ctx context.Context, clusterID string) map[string]string
 
 	// SubscribeLinks 订阅拓扑归并的关联变化（须在 Start 之前调用）：受影响事件归到源头、换源头、解除（RootIncidentID 为空）。
-	// Start 时会把库里恢复的有效关联逐条发一次，订阅者据此重建状态。约束同 SubscribeTransitions
+	// Start 时会把库里恢复的有效关联逐条发一次，订阅者据此重建状态。
+	// 与 SubscribeTransitions 一样只允许做不阻塞的事；同一集群内先后有序，不同集群的可能并发，订阅者自己防并发
 	SubscribeLinks(fn func(IncidentLink))
 
 	// SubscribeCoGroups 订阅「同一时刻一起出问题的一组」的组员变化（须在 Start 之前调用）：组成时每起各发一条，之后加入的各发一条。
-	// Start 时会把库里没关闭的组员逐条发一次。约束同 SubscribeTransitions
+	// Start 时会把库里没关闭的组员逐条发一次。
+	// 与 SubscribeTransitions 一样只允许做不阻塞的事；检测开的与状态机开的走两条路，可能并发，订阅者自己防并发
 	SubscribeCoGroups(fn func(IncidentCoGroupMember))
 
 	// CoGroupHold 这一起事件的自动调查等到什么时候再定：在组里不是代表的不用等（不自动调查）；代表等到窗口结束；

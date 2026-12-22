@@ -73,20 +73,20 @@ export function oidcStartURL(next: string) {
 }
 
 /**
- * 获取用户列表（需要 Admin 权限）
+ * 获取用户列表（需要 user.manage）
  * GET /api/v2/user/list
  */
 export function getUserList(signal?: AbortSignal) {
   return get<UserListApiResponse>("/api/v2/user/list", undefined, signal);
 }
 
-/**
- * 获取审计日志（需要 Admin 权限）
- * GET /api/v2/audit/logs
- */
 /** operation = 改动了东西；read = 读取敏感内容 */
 export type AuditKind = "operation" | "read";
 
+/**
+ * 获取审计日志（需要 audit.read）
+ * GET /api/v2/audit/logs
+ */
 export function getAuditLogs(
   params?: { userId?: number; source?: string; action?: string; kind?: AuditKind; success?: boolean; since?: string; until?: string; limit?: number; offset?: number },
   signal?: AbortSignal,

@@ -91,6 +91,9 @@ func (c AppConfig) validate() error {
 	if c.AI.ToolTimeout <= 0 {
 		errs = append(errs, fmt.Errorf("MASTER_AI_TOOL_TIMEOUT: 须大于 0（工具等结果的上限）"))
 	}
+	if c.AI.MaxAutoInvestigations <= 0 {
+		errs = append(errs, fmt.Errorf("MASTER_AI_MAX_AUTO_INVESTIGATIONS: 须大于 0（自动调查同时最多几起）"))
+	}
 	errs = append(errs, c.Session.validate()...)
 	errs = append(errs, c.MCP.validateOAuth()...)
 	if !c.OIDC.Enabled() {

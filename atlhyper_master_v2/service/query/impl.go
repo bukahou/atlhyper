@@ -2,7 +2,7 @@
 // Query 层的对外唯一入口与内部组合。
 //
 // 对外：NewQueryService(deps) 返回 *QueryService，满足 service.Query（Facade，调用方只认它）。
-// 对内：按功能域拆成 11 个小服务，各自只持有用到的依赖；*QueryService 嵌入它们，方法经嵌入提升。
+// 对内：按功能域拆成小服务（见下面 QueryService 嵌入的那几个），各自只持有用到的依赖；*QueryService 嵌入它们，方法经嵌入提升。
 // 新增功能域 = 新增一个小服务 + 在这里嵌入一行，调用方不用改。
 //
 // 各功能域的实现文件:

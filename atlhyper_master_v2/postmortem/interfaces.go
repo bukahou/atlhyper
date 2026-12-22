@@ -27,7 +27,7 @@ type Postmortems interface {
 
 // IncidentReader 事件详情（aiops.Engine 满足）
 type IncidentReader interface {
-	GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail
+	GetIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
 }
 
 // DeliveryReader 送达记录（算「通知」那个时间；database.NotifyDeliveryRepository 满足）

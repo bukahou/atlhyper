@@ -29,7 +29,7 @@ func approveAudited(t *testing.T, plan *model.ActionPlan) (*httptest.ResponseRec
 	repo := &planAuditRepo{records: make(chan *database.AuditLog, 1)}
 	h := NewPlansHandler(&fakePlanner{plan: plan})
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.Audit(repo, middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
+	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.NewAuditRecorder(repo, "").Record(middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/approve", nil))
 	select {
@@ -77,7 +77,7 @@ func TestPlans_ApproveResultPendingRecordedAsFailure(t *testing.T) {
 	repo := &planAuditRepo{records: make(chan *database.AuditLog, 1)}
 	h := NewPlansHandler(&fakePlanner{err: fmt.Errorf("%w: 入队失败", model.ErrPlanResultPending)})
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.Audit(repo, middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
+	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.NewAuditRecorder(repo, "").Record(middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/approve", nil))
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"code":"plan_result_pending"`) {
@@ -122,7 +122,7 @@ func TestPlans_ApproveSupersededConflict(t *testing.T) {
 	repo := &planAuditRepo{records: make(chan *database.AuditLog, 1)}
 	h := NewPlansHandler(&fakePlanner{err: model.ErrPlanSuperseded})
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.Audit(repo, middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
+	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.NewAuditRecorder(repo, "").Record(middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/approve", nil))
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"code":"plan_superseded"`) {

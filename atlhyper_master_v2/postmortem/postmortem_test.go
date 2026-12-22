@@ -23,7 +23,9 @@ var t0 = time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
 
 type fakeIncidents struct{ d *aiops.IncidentDetail }
 
-func (f *fakeIncidents) GetIncidentDetail(context.Context, string) *aiops.IncidentDetail { return f.d }
+func (f *fakeIncidents) GetIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {
+	return f.d, nil
+}
 
 type fakeDeliveries struct{ list []*database.NotifyDelivery }
 
