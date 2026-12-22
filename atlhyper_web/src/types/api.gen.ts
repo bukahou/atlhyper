@@ -8921,6 +8921,8 @@ export interface components {
             /** @enum {string} */
             role: "user" | "assistant" | "tool";
             content: string;
+            /** @description role = user 时：content 是原话，交给 AI 时其中这么多处疑似凭据换成了占位；没换时没有这一项 */
+            redacted?: number;
             toolCalls?: components["schemas"]["AIChatToolCall"][];
             toolResult?: components["schemas"]["AIChatToolResult"];
             figure?: components["schemas"]["AIChatFigure"];

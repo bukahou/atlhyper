@@ -23,6 +23,15 @@ test("长问题整句交给后端当标题，页面不先截短；问完停在�
   expect(backend.callsTo("POST /api/v2/ai/conversations").map((c) => c.body)).toEqual([{ clusterId: CLUSTER, title: QUESTION }]);
 });
 
+test("提问的话里带着密码：显示原话，另写明交给 AI 之前换了几处", async ({ page, app, backend, t }) => {
+  const message = { conversationId: conversations[0].id, createdAt: conversations[0].createdAt };
+  const asked = "checkout cannot reach the database, user=app password=pa55-placeholder";
+  backend.on("GET /api/v2/ai/conversations/{id}/messages", [{ ...message, id: 1, role: "user", content: asked, redacted: 1 }, { ...message, id: 2, role: "assistant", content: backend.answerText, end: "answered" }]);
+  await app.open(paths.askConversation(conversations[0].id));
+  await expect(page.getByRole("heading", { name: asked })).toBeVisible();
+  await expect(page.getByText(t.ui.ask.thread.questionRedacted.replace("{n}", "1"))).toBeVisible();
+});
+
 test("往下滚时，回答的字不从底下的提问框后面透出来", async ({ page, app, backend }) => {
   const message = { conversationId: conversations[0].id, createdAt: conversations[0].createdAt };
   const answer = Array.from({ length: 80 }, (_, i) => `Paragraph ${i}: checkout waited for the orders database.`).join("\n\n");

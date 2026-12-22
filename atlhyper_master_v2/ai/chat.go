@@ -60,8 +60,9 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 	// 4. 转换为 LLM 消息格式：工具结果按这一次提问人的权限与保留期裁剪
 	messages := s.replayMessages(ctx, dbMsgs, req.Allow, time.Now())
 
-	// 5. 追加用户消息（现在的时刻、设备时区与回答的语言只附在发给模型的这一条里，落库的是原话）
-	content := modeltime.Localize(req.Message, askerZone(req.TimeZone)) + prompts.AskerLine(req.TimeZone, time.Now(), req.Language)
+	// 5. 追加用户消息：疑似凭据换成占位，现在的时刻、设备时区与回答的语言附在后面。都只在发给模型的这一条里，落库的是原话
+	asked, redacted := toolbase.ScrubPromptCounted(ctx, toolbase.ChannelChat, "question", req.Message)
+	content := modeltime.Localize(asked, askerZone(req.TimeZone)) + prompts.AskerLine(req.TimeZone, time.Now(), req.Language)
 	messages = append(messages, llm.Message{
 		Role:    "user",
 		Content: content,
@@ -96,6 +97,9 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 	go func() {
 		defer close(ch)
 		defer cancel()
+		if redacted > 0 {
+			ch <- &ChatChunk{Type: "question", Redacted: redacted}
+		}
 		s.chatLoop(chatCtx, req.ClusterID, req.ConversationID, caller, messages, ch, userSaved)
 	}()
 

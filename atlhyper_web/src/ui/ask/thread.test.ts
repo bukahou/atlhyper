@@ -49,23 +49,23 @@ describe("liveTurn", () => {
       { type: "text", round: 2, content: "结论：" },
       { type: "text", round: 2, content: "内存不够" },
     ];
-    const t = liveTurn("为什么慢？", "2026-12-01T03:00:00Z", segs);
+    const t = liveTurn({ question: "为什么慢？", questionRedacted: 0, at: "2026-12-01T03:00:00Z" }, segs);
     expect(t.steps).toEqual([{ callId: "c1", tool: "query_cluster", target: "shop/web-1", result: "ok", failed: true, failureKind: "", withheld: null, redacted: 0, narrowed: null }]);
     expect(t.answer).toBe("结论：内存不够");
     expect(t.figures).toHaveLength(1);
-    expect(liveTurn("q", "t", segs.slice(0, 2)).answer).toBe("");
+    expect(liveTurn({ question: "q", questionRedacted: 0, at: "t" }, segs.slice(0, 2)).answer).toBe("");
     expect(t.notices).toEqual([]);
   });
   it("没交给 AI 的一步：带后端给的原因、类别与对象，结果为空", () => {
     const withheld = { reason: "ceiling" as const, label: "container_logs" as const, viewAt: { kind: "pod", namespace: "shop", name: "web-1" } };
-    const t = liveTurn("q", "t", [
+    const t = liveTurn({ question: "q", questionRedacted: 0, at: "t" }, [
       { type: "tool_call", round: 1, callId: "c1", tool: "query_cluster", target: "shop/web-1" },
       { type: "tool_result", round: 1, callId: "c1", content: "这部分内容不交给 AI：容器日志。", isError: true, withheld },
     ]);
     expect(t.steps[0]).toMatchObject({ result: "", failed: true, withheld });
   });
   it("后端给的提示收进这一轮，不重复", () => {
-    const t = liveTurn("q", "t", [
+    const t = liveTurn({ question: "q", questionRedacted: 0, at: "t" }, [
       { type: "notice", round: 2, notice: "historyTrimmed" },
       { type: "notice", round: 3, notice: "historyTrimmed" },
       { type: "notice", round: 3, notice: "toolCallsCapped" },
@@ -82,7 +82,7 @@ describe("引用的数据", () => {
     expect(turnsOf([msg({ id: 1, role: "user", content: "q" }), msg({ id: 2, role: "assistant", content: "a" })])[0].refs).toBeNull();
   });
   it("正在输出：refs 分段", () => {
-    expect(liveTurn("q", "t", [{ type: "text", round: 1, content: "a" }, { type: "refs", refs }]).refs).toEqual(refs);
+    expect(liveTurn({ question: "q", questionRedacted: 0, at: "t" }, [{ type: "text", round: 1, content: "a" }, { type: "refs", refs }]).refs).toEqual(refs);
   });
 });
 
@@ -95,7 +95,7 @@ describe("出口兜底的计数", () => {
       msg({ id: 4, role: "tool", toolResult: { callId: "c2", name: "query_logs", content: "ok" } }),
     ]);
     expect(turns[0].steps.map((s) => s.redacted)).toEqual([2, 0]);
-    const live = liveTurn("q", "t", [
+    const live = liveTurn({ question: "q", questionRedacted: 0, at: "t" }, [
       { type: "tool_call", round: 1, callId: "c1", tool: "query_logs" },
       { type: "tool_result", round: 1, callId: "c1", content: "x", redacted: 1, narrowed: { attributes: 3, fields: 0, rows: 1 } },
     ]);
@@ -107,7 +107,7 @@ describe("出口兜底的计数", () => {
 
 describe("失败的类别", () => {
   it("流里与历史里都按后端给的类别记下（页面写「对象不存在」等）", () => {
-    const live = liveTurn("q", "t", [
+    const live = liveTurn({ question: "q", questionRedacted: 0, at: "t" }, [
       { type: "tool_call", round: 1, callId: "c1", tool: "query_cluster" },
       { type: "tool_result", round: 1, callId: "c1", content: "x", isError: true, errorKind: "not_found" },
     ]);
@@ -133,6 +133,6 @@ describe("turnsOf · 随回答存下的结束原因", () => {
     expect(turns[0].incomplete).toBe(false);
     expect(turns[1].end).toBe("output_truncated");
     expect(turns[1].incomplete).toBe(true);
-    expect(liveTurn("q", "2026-12-01T03:00:00Z", []).end).toBeNull();
+    expect(liveTurn({ question: "q", questionRedacted: 0, at: "2026-12-01T03:00:00Z" }, []).end).toBeNull();
   });
 });

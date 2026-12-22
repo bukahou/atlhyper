@@ -25,6 +25,8 @@ export interface ThreadStep {
 export interface ThreadTurn {
   key: string;
   question: string;
+  /** 提问的话交给 AI 时换成占位的疑似凭据处数（后端给）；question 是原话 */
+  questionRedacted: number;
   at: string;
   steps: ThreadStep[];
   /** 最后的回答（不调工具的那一段文字）；还没有为空串 */
@@ -50,7 +52,7 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
   let cur: ThreadTurn | null = null;
   for (const m of messages) {
     if (m.role === "user") {
-      cur = { key: `m${m.id}`, question: m.content, at: m.createdAt, steps: [], answer: "", figures: [], refs: null, notices: [], end: null, incomplete: false };
+      cur = { key: `m${m.id}`, question: m.content, questionRedacted: m.redacted ?? 0, at: m.createdAt, steps: [], answer: "", figures: [], refs: null, notices: [], end: null, incomplete: false };
       turns.push(cur);
       continue;
     }
@@ -81,8 +83,8 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
 }
 
 /** 正在输出的分段 → 这一轮的工具与回答（调了工具的那几轮的文字是过程，不算回答） */
-export function liveTurn(question: string, at: string, segments: StreamSegment[]): ThreadTurn {
-  const turn: ThreadTurn = { key: "live", question, at, steps: [], answer: "", figures: [], refs: null, notices: [], end: null, incomplete: false };
+export function liveTurn({ question, questionRedacted, at }: Pick<ThreadTurn, "question" | "questionRedacted" | "at">, segments: StreamSegment[]): ThreadTurn {
+  const turn: ThreadTurn = { key: "live", question, questionRedacted, at, steps: [], answer: "", figures: [], refs: null, notices: [], end: null, incomplete: false };
   const textByRound = new Map<number, string>();
   const roundsWithTools = new Set<number>();
   for (const seg of segments) {

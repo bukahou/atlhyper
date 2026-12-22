@@ -134,6 +134,7 @@ export const askJa: typeof askZh = {
   thread: {
     meta: "{time} · {n} か所のデータを確認",
     metaNoTools: "{time}",
+    questionRedacted: "この質問にはパスワードやキーらしき箇所が {n} か所あり、AI に渡す前に伏せました。ここには入力どおりに表示しています",
     steps: "{n} か所のデータを確認",
     running: "調査中…",
     failed: "実行に失敗",

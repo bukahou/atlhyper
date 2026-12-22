@@ -60,9 +60,15 @@ var promptEgress = newEgressCounter(nil)
 // ScrubPrompt 交给外部模型的提示词（深度分析、复盘起草、后台摘要的用户消息，续聊回放的历史结果）过一遍兜底：
 // 换掉的只计数（指标、日志），⛔ 不改变调用流程
 func ScrubPrompt(ctx context.Context, channel Channel, source, text string) string {
+	out, _ := ScrubPromptCounted(ctx, channel, source, text)
+	return out
+}
+
+// ScrubPromptCounted 同 ScrubPrompt，另返回换了几处（要告诉写这段话的人时用）
+func ScrubPromptCounted(ctx context.Context, channel Channel, source, text string) (string, int) {
 	out, counts := scrub.Text(text)
 	promptEgress.record(ctx, channel, source, counts)
-	return out
+	return out, scrub.Total(counts)
 }
 
 // egressError 执行失败的说明过了兜底：交出去的文字换过，错误的类型（errors.Is / As）不变

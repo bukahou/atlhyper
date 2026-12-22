@@ -5,6 +5,7 @@ package ai
 
 import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"context"
 	"fmt"
@@ -244,6 +245,10 @@ func (s *aiServiceImpl) toMessage(m *database.AIMessage, allow PermissionCheck, 
 		End:            AnalyzeEnd(m.EndReason),
 		NotSaved:       m.HistoryIncomplete,
 		CreatedAt:      m.CreatedAt,
+	}
+	if m.Role == "user" {
+		_, counts := scrub.Text(decoded.Content)
+		msg.Redacted = scrub.Total(counts)
 	}
 	if decoded.ToolResult != nil {
 		msg.ToolResult, msg.Figure = s.viewedToolResult(m, decoded.ToolResult, allow, now)

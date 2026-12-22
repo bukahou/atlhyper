@@ -51,6 +51,7 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
           </span>
         )}
         {first ? <h1>{turn.question}</h1> : <h2 className="th-follow">{turn.question}</h2>}
+        {turn.questionRedacted > 0 && <p className="xs mut2">{fill(s.questionRedacted, { n: turn.questionRedacted })}</p>}
         <p className="th-meta">{turn.steps.length > 0 ? fill(s.meta, { time: shortDateTime(turn.at, now), n: turn.steps.length }) : fill(s.metaNoTools, { time: shortDateTime(turn.at, now) })}</p>
       </div>
       {turn.steps.length > 0 && (
@@ -130,7 +131,7 @@ export default function AskThreadPage() {
   const turns = turnsOf(messages);
   if (mine && mine.messagesWhileStreaming && turns.length > 0) {
     const last = turns[turns.length - 1];
-    turns[turns.length - 1] = { ...liveTurn(last.question, last.at, mine.segments), key: last.key };
+    turns[turns.length - 1] = { ...liveTurn(last, mine.segments), key: last.key };
   }
   // 出错按后端给的码出当前语言的说明（不显示后端那句中文兜底）
   const errorSeg = mine?.segments.find((x) => x.type === "error");

@@ -37,6 +37,15 @@ describe("reduceChatStream", () => {
     expect(finished!.stats?.outputTokens).toBe(5);
   });
 
+  it("提问的话里换过几处：记在刚发的那条消息上，不当成回答的一段", () => {
+    const state = apply(startChatStream(1, 7, history, userMessage), [
+      { type: "segment", streamId: 1, segment: { type: "question", redacted: 2 } },
+      { type: "segment", streamId: 1, segment: { type: "text", content: "一切正常" } },
+    ]);
+    expect(state!.messagesWhileStreaming!.map((m) => m.redacted)).toEqual([undefined, 2]);
+    expect(state!.segments.map((x) => x.type)).toEqual(["text"]);
+  });
+
   it("回答没存上：历史重取完也不清掉流里的回答与提问（唯一的一份），并记下没存上与为什么停", () => {
     const started = startChatStream(1, 7, history, userMessage);
     const kept = apply(started, [
