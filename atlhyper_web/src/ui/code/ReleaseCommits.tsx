@@ -11,7 +11,7 @@ import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { codeChangesQuery } from "@/queries/code";
 import { Btn } from "@/ui/primitives/basic";
-import { CommitList } from "./CodeChangesCard";
+import { CommitList } from "./CodeChangesList";
 
 export function ReleaseCommits({ workload, at }: { workload: string; at: string }) {
   const { t } = useI18n();

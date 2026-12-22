@@ -790,8 +790,6 @@ export const uiJa: UiTranslations = {
     },
   },
   code: {
-    title: "最近のコード変更",
-    aside: "リリースで入ったコミット",
     loading: "コード変更を読み込み中……",
     failed: "コード変更を読み込めませんでした",
     release: "{time} リリース開始 · {container}：{from} → {to}",

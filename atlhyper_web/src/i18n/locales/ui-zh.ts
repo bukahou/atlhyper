@@ -806,8 +806,6 @@ export const uiZh = {
     },
   },
   code: {
-    title: "最近的代码改动",
-    aside: "按发布带进来的提交",
     loading: "正在读代码改动……",
     failed: "代码改动没读到",
     release: "{time} 开始发布 · {container}：{from} → {to}",
