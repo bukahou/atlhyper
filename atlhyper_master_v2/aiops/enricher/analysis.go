@@ -197,7 +197,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 	return nil
 }
 
-// saveAnalysisReport 保存深度分析报告：rep 是 submit_report 交的结构化报告（为 nil 时从最后那段文字解析，旧的做法）。
+// saveAnalysisReport 保存深度分析报告：rep 是 submit_report 交的结构化报告。
 // 存下后先作废这起事件更早报告里还待批准的方案，再按这份建方案；查的时候事件已恢复或又开始新的一轮的只存报告（标明，见 createReport）
 func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, ev *incidentEvidence, result *ai.AnalyzeResult, rep *report) error {
 	if e.reportRepo == nil {
@@ -206,17 +206,11 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, 
 	incident := ev.incident
 	incidentID := req.IncidentID
 
-	var parsed *SummarizeResponse
-	var findings, proposals string
-	if rep != nil {
-		var err error
-		if findings, proposals, err = storedReport(rep); err != nil {
-			return err
-		}
-		parsed = reportAsSummary(rep, incidentID)
-	} else {
-		parsed = parseAnalysisResult(result.Response, incidentID)
+	findings, proposals, err := storedReport(rep)
+	if err != nil {
+		return err
 	}
+	parsed := reportAsSummary(rep, incidentID)
 
 	recsJSON, err := json.Marshal(parsed.Recommendations)
 	if err != nil {

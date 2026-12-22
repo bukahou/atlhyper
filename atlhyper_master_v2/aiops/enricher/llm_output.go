@@ -1,5 +1,5 @@
 // atlhyper_master_v2/aiops/enricher/llm_output.go
-// 解析模型输出（后台分析的 JSON、旧做法的深度分析文字）与相似事件
+// 解析模型输出（后台分析的 JSON）与相似事件
 package enricher
 
 import (
@@ -7,49 +7,6 @@ import (
 	"strings"
 	"time"
 )
-
-// parseAnalysisResult 从 LLM 输出中解析分析报告
-func parseAnalysisResult(raw, incidentID string) *SummarizeResponse {
-	jsonStr := extractJSON(raw)
-
-	var parsed struct {
-		Summary           string `json:"summary"`
-		RootCauseAnalysis string `json:"rootCauseAnalysis"`
-		Recommendations   []struct {
-			Priority int    `json:"priority"`
-			Action   string `json:"action"`
-			Reason   string `json:"reason"`
-			Impact   string `json:"impact"`
-		} `json:"recommendations"`
-		Confidence float64 `json:"confidence"`
-	}
-
-	if err := unmarshalLLMJSON(jsonStr, &parsed); err != nil {
-		return &SummarizeResponse{
-			IncidentID:  incidentID,
-			Summary:     raw,
-			GeneratedAt: time.Now().UnixMilli(),
-		}
-	}
-
-	recs := make([]Recommendation, len(parsed.Recommendations))
-	for i, r := range parsed.Recommendations {
-		recs[i] = Recommendation{
-			Priority: r.Priority,
-			Action:   r.Action,
-			Reason:   r.Reason,
-			Impact:   r.Impact,
-		}
-	}
-
-	return &SummarizeResponse{
-		IncidentID:        incidentID,
-		Summary:           parsed.Summary,
-		RootCauseAnalysis: parsed.RootCauseAnalysis,
-		Recommendations:   recs,
-		GeneratedAt:       time.Now().UnixMilli(),
-	}
-}
 
 // ==================== JSON 解析 ====================
 

@@ -84,7 +84,7 @@ func TestLinks_ListAndDetail(t *testing.T) {
 	if root, _ := s.GetIncident(ctx, "inc-root"); root.LinkedCount != 1 {
 		t.Errorf("源头仍带着它: %d", root.LinkedCount)
 	}
-	if active := s.ActiveLinks(ctx); len(active) != 0 {
+	if active := s.ActiveLinksWithSubjects(ctx); len(active) != 0 {
 		t.Errorf("解除后不应有有效关联: %+v", active)
 	}
 }

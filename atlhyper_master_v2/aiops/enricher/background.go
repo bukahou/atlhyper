@@ -501,12 +501,7 @@ func (bt *backgroundTrigger) firstReachesAnalysis(evt triggerEvent) bool {
 	return first
 }
 
-// maybeTriggerAnalysis 检查是否需要触发 analysis 深度分析
-func (bt *backgroundTrigger) maybeTriggerAnalysis(evt triggerEvent) {
-	bt.maybeTriggerAnalysisAs(evt, TriggerAutoEscalation)
-}
-
-// maybeTriggerAnalysisAs 同上，记成 trigger 这种自动触发（模式、定时窗口、严重度、额度与备用提供商的规则相同）；返回带没带出
+// maybeTriggerAnalysisAs 看要不要自动深度分析，记成 trigger 这种自动触发（模式、定时窗口、严重度、额度与备用提供商的规则相同）；返回带没带出
 func (bt *backgroundTrigger) maybeTriggerAnalysisAs(evt triggerEvent, trigger string) bool {
 	return bt.maybeTriggerAnalysisReq(evt, AnalysisRequest{IncidentID: evt.IncidentID, Trigger: trigger})
 }

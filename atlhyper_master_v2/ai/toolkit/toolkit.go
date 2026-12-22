@@ -43,13 +43,12 @@ const (
 	PermCommandsRead    = "commands.read"     // 方案（谁批准、改了什么、结果）
 )
 
-// Effect 工具对外界的影响。只在工具定义上标这一处：对外入口的只读 / 破坏性标注、确认闸都从它取
+// Effect 工具对外界的影响。只在工具定义上标这一处：各通道让不让用、对外入口的只读标注都从它取
 type Effect string
 
 const (
-	EffectRead        Effect = "read"        // 只读（不标时的默认值）
-	EffectWrite       Effect = "write"       // 会改动状态或产生费用，但可恢复
-	EffectDestructive Effect = "destructive" // 改动不可恢复（删除、重启等）
+	EffectRead  Effect = "read"  // 只读（不标时的默认值）
+	EffectWrite Effect = "write" // 会改动状态或产生费用
 )
 
 // 调用失败的分类（调用方按类型判断，⛔ 不比较文案）

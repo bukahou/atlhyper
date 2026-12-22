@@ -23,7 +23,7 @@ function LoginForm() {
   const router = useRouter();
   const next = safeReturnPath(useSearchParams().get("next"));
   const signedInAs = useAuthStore((s) => s.user?.displayName || s.user?.username || "");
-  const providers = useQuery(authProvidersQuery(true)).data ?? [];
+  const providers = useQuery(authProvidersQuery()).data ?? [];
   const signIn = useMutation(loginMutation());
   const applyLogin = useApplyLogin();
   const [username, setUsername] = useState("");

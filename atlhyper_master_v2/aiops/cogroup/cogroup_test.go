@@ -7,6 +7,13 @@ import (
 
 var t0 = time.Date(2026, 12, 7, 13, 10, 14, 0, time.UTC)
 
+// groupOf 没关闭的事件现在记在哪一组；不在组里为空串
+func groupOf(tr *Tracker, incidentID string) string {
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+	return tr.groupOf[incidentID]
+}
+
 func opened(id, subject, rule string, at time.Time) Opened {
 	return Opened{IncidentID: id, ClusterID: "c1", Rule: rule, Subject: subject, OpenedAt: at}
 }
@@ -30,7 +37,7 @@ func TestObserve_ThreeWithinWindowFormGroup(t *testing.T) {
 		t.Errorf("成员按开立先后、同一时刻按主体键：%v", c.Assigned)
 	}
 	for _, id := range []string{"inc-a", "inc-b", "inc-c"} {
-		if g := tr.GroupOf(id); g != "inc-a" {
+		if g := groupOf(tr, id); g != "inc-a" {
 			t.Errorf("%s 的组：%q", id, g)
 		}
 	}
@@ -65,7 +72,7 @@ func TestObserve_JoinWithinWindowOnly(t *testing.T) {
 	if c := tr.Observe(opened("inc-5", "s5", probe, t0.Add(121*time.Second))); c != nil {
 		t.Errorf("代表开立 121 秒后才开立的不加入：%+v", c)
 	}
-	if g := tr.GroupOf("inc-5"); g != "" {
+	if g := groupOf(tr, "inc-5"); g != "" {
 		t.Errorf("窗口外的不在组里：%q", g)
 	}
 }
@@ -92,7 +99,7 @@ func TestRestore_GroupSurvivesRestart(t *testing.T) {
 		rows[i].GroupID = "inc-1"
 	}
 	tr.Restore(rows)
-	if g := tr.GroupOf("inc-2"); g != "inc-1" {
+	if g := groupOf(tr, "inc-2"); g != "inc-1" {
 		t.Errorf("重启后组还在：%q", g)
 	}
 	c := tr.Observe(opened("inc-4", "s4", probe, t0.Add(30*time.Second)))
@@ -108,7 +115,7 @@ func TestRelease(t *testing.T) {
 	tr.Observe(opened("inc-2", "s2", probe, t0))
 	tr.Observe(opened("inc-3", "s3", probe, t0))
 	tr.Release("inc-2")
-	if g := tr.GroupOf("inc-2"); g != "" {
+	if g := groupOf(tr, "inc-2"); g != "" {
 		t.Errorf("关闭后不再记着：%q", g)
 	}
 }

@@ -155,11 +155,11 @@ func TestTool_Effect(t *testing.T) {
 		t.Errorf("没标效果的工具应是只读，得到 %q", read.Effect())
 	}
 	write := MustDefine(Spec[probeParams]{
-		Name: "writer", Description: "测试用", Permission: PermNone, Sensitivity: S0Shape, Effect: EffectDestructive,
+		Name: "writer", Description: "测试用", Permission: PermNone, Sensitivity: S0Shape, Effect: EffectWrite,
 		Handler: func(context.Context, string, probeParams) (string, error) { return "", nil },
 	})
-	if write.Effect() != EffectDestructive {
-		t.Errorf("Effect = %q, want %q", write.Effect(), EffectDestructive)
+	if write.Effect() != EffectWrite {
+		t.Errorf("Effect = %q, want %q", write.Effect(), EffectWrite)
 	}
 }
 

@@ -42,10 +42,13 @@ func TestRepairLLMJSON_KeepsMarkdownInValues(t *testing.T) {
 	}
 }
 
-// 解析入口：模型输出带这种错误时，报告的各字段照常解析出来，不再整段原文塞进摘要
-func TestParseAnalysisResult_RepairsBoldKeys(t *testing.T) {
+// 解析入口：模型输出带这种错误时，摘要的各字段照常解析出来，不再整段原文塞进摘要
+func TestParseResponse_RepairsBoldKeys(t *testing.T) {
 	raw := "```json\n" + `{ "summary": "Deployment down", **"rootCauseAnalysis**": "exit 1", "recommendations": [ { "priority": 1, "action": "fix", "reason": "r", "impact": "i" } ], "confidence": 0.95 }` + "\n```"
-	got := parseAnalysisResult(raw, "inc-1")
+	got, err := parseResponse(raw, "inc-1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Summary != "Deployment down" || got.RootCauseAnalysis != "exit 1" || len(got.Recommendations) != 1 {
 		t.Errorf("应解析出各字段: %+v", got)
 	}

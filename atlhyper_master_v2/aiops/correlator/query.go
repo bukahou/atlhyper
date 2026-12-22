@@ -170,17 +170,6 @@ func (c *Correlator) GetGraph(clusterID string) *aiops.DependencyGraph {
 	return c.graphs[clusterID]
 }
 
-// ListClusters 返回所有集群 ID
-func (c *Correlator) ListClusters() []string {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	ids := make([]string, 0, len(c.graphs))
-	for id := range c.graphs {
-		ids = append(ids, id)
-	}
-	return ids
-}
-
 // Trace 从指定实体出发，BFS 遍历上游或下游链路
 func (c *Correlator) Trace(clusterID, fromKey, direction string, maxDepth int) *aiops.TraceResult {
 	c.mu.RLock()

@@ -321,11 +321,3 @@ func logErrorScore(count int64) float64 {
 		return 0.75
 	}
 }
-
-// dumpAnomalies 调试用
-func dumpAnomalies(results []*aiops.AnomalyResult) {
-	for _, r := range results {
-		fmt.Printf("  entity=%s metric=%s score=%.2f value=%.2f\n",
-			r.EntityKey, r.MetricName, r.Score, r.CurrentValue)
-	}
-}

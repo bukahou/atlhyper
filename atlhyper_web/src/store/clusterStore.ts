@@ -5,23 +5,14 @@ interface ClusterStore {
   clusterIds: string[];
   // 当前选中的集群
   currentClusterId: string;
-  // 各集群 OTel 可用性
-  otelAvailableMap: Record<string, boolean>;
-  // 是否已初始化
-  initialized: boolean;
   // 集群列表取到过没有 / 没取到。取到过才能断定「没有集群」
   listLoaded: boolean;
   listFailed: boolean;
 
   // Actions
   setClusterIds: (ids: string[]) => void;
-  setOTelAvailableMap: (map: Record<string, boolean>) => void;
   setCurrentCluster: (id: string) => void;
   setListState: (state: { loaded: boolean; failed: boolean }) => void;
-  initialize: () => void;
-
-  // Derived
-  isOTelAvailable: () => boolean;
 }
 
 // 从 localStorage 获取初始状态
@@ -30,8 +21,6 @@ const getInitialState = () => {
     return {
       clusterIds: [] as string[],
       currentClusterId: "",
-      otelAvailableMap: {} as Record<string, boolean>,
-      initialized: false,
     };
   }
 
@@ -62,8 +51,6 @@ const getInitialState = () => {
   return {
     clusterIds,
     currentClusterId,
-    otelAvailableMap: {},
-    initialized: clusterIds.length > 0,
   };
 };
 
@@ -91,12 +78,7 @@ export const useClusterStore = create<ClusterStore>((set, get) => ({
     set({
       clusterIds: ids,
       currentClusterId: newCurrentId,
-      initialized: true,
     });
-  },
-
-  setOTelAvailableMap: (map: Record<string, boolean>) => {
-    set({ otelAvailableMap: map });
   },
 
   setCurrentCluster: (id: string) => {
@@ -106,22 +88,5 @@ export const useClusterStore = create<ClusterStore>((set, get) => ({
       localStorage.setItem("currentClusterId", id);
       set({ currentClusterId: id });
     }
-  },
-
-  initialize: () => {
-    if (typeof window === "undefined") return;
-
-    const state = getInitialState();
-    set({
-      clusterIds: state.clusterIds,
-      currentClusterId: state.currentClusterId,
-      otelAvailableMap: {},
-      initialized: state.initialized,
-    });
-  },
-
-  isOTelAvailable: () => {
-    const { currentClusterId, otelAvailableMap } = get();
-    return otelAvailableMap[currentClusterId] ?? false;
   },
 }));

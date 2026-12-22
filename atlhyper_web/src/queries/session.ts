@@ -22,15 +22,14 @@ export function clusterListQuery() {
 }
 
 /**
- * 外部登录方式（未启用时为空列表）。只在登录框打开时取；
+ * 外部登录方式（未启用时为空列表）。只有登录页用；
  * 一次会话里不会变，取过就不再重取。
  */
-export function authProvidersQuery(loginDialogOpen: boolean) {
+export function authProvidersQuery() {
   return queryOptions({
     queryKey: sessionKeys.authProviders(),
     queryFn: async ({ signal }) => (await getAuthProviders(signal)).data.data ?? [],
     staleTime: Infinity,
-    enabled: loginDialogOpen,
   });
 }
 
