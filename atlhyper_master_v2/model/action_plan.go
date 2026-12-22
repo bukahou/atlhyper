@@ -292,6 +292,11 @@ func (c PlanChange) Reversible() bool {
 // IsReadOnly 只读的改动（抓剖析）：不查 Argo、不记原值、不观察
 func (c PlanChange) IsReadOnly() bool { return c.Kind == ChangeCaptureProfile }
 
+// ChangesTarget 做成了就动过对象的改动：认得的种类里去掉只读的；认不出种类的不算
+func (c PlanChange) ChangesTarget() bool {
+	return slices.Contains(PlanChangeKinds, c.Kind) && !c.IsReadOnly()
+}
+
 // EntityKey 改动对象的实体键（与 AIOps 同一写法：namespace/类型小写/名字）。
 // 抓剖析用服务的实体键：它不改对象，不该与改同一工作负载的方案互斥（同一对象同时只能一个方案在执行 / 观察）
 func (c PlanChange) EntityKey() string {

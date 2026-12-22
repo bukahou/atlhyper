@@ -212,7 +212,8 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 	return q.withPlanRecovery(ctx, recovered)
 }
 
-// withPlanRecovery 没人认领就恢复了的事件里，有达标的方案的改成「按方案恢复」，带上几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 自己执行的
+// withPlanRecovery 没人认领就恢复了的事件里，有达标的方案的改成「按方案恢复」，带上几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 自己执行的。
+// 只算动过对象的方案：抓剖析只读，做成了也不是它让事件恢复的；种类认不出的不算
 func (q *AIOpsQuery) withPlanRecovery(ctx context.Context, recovered []*aiops.Incident) error {
 	if q.plans == nil || len(recovered) == 0 {
 		return nil
@@ -228,6 +229,10 @@ func (q *AIOpsQuery) withPlanRecovery(ctx context.Context, recovered []*aiops.In
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].ApprovedAt.Before(rows[j].ApprovedAt) })
 	byIncident := map[string]*aiops.IncidentPlanRecovery{}
 	for _, r := range rows {
+		var change model.PlanChange
+		if json.Unmarshal([]byte(r.ChangeJSON), &change) != nil || !change.ChangesTarget() {
+			continue
+		}
 		rec := byIncident[r.IncidentID]
 		if rec == nil {
 			rec = &aiops.IncidentPlanRecovery{ApprovedBy: []string{}}
