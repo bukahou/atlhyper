@@ -44,7 +44,7 @@ func TestFlow_WithdrawnRestartedThenContraryReceipt(t *testing.T) {
 	if _, err := l.ops.MarkLostResults(ctx, time.Now().Add(2*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	l.svc.tick()
+	tickAndSettle(l.svc)
 	if cmd, got := l.poll(t), l.get(t, p.ID); cmd != nil || got.Status != model.PlanWithdrawn || got.NeedsVerification != "" {
 		t.Fatalf("撤回了的重启后不再下发：%v %s %q", cmd, got.Status, got.NeedsVerification)
 	}
@@ -105,7 +105,7 @@ func TestFlow_ResendHeldWhenPreviousBecameUnverified(t *testing.T) {
 	if n, err := l.ops.MarkLostResults(ctx, time.Now().Add(2*time.Minute)); err != nil || n != 1 {
 		t.Fatalf("没被取走的指令要有结论：%d %v", n, err)
 	}
-	l.svc.tick()
+	tickAndSettle(l.svc)
 	if cmd, got := l.poll(t), l.get(t, p.ID); cmd != nil || got.Status != model.PlanWithdrawn || lastCode(got) != model.PlanCodePreviousUnverified {
 		t.Errorf("不再下发、写明上一次待核实：%v %s %q", cmd, got.Status, lastCode(got))
 	}

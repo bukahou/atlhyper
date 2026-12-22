@@ -66,7 +66,7 @@ func TestUpgrade_CommandOnItsWay(t *testing.T) {
 				}
 			}
 			l.settleLost(t)
-			l.svc.tick()
+			tickAndSettle(l.svc)
 			l.svc.wg.Wait()
 			got := l.get(t, p.ID)
 			if cmd := l.poll(t); cmd != nil {
@@ -83,7 +83,7 @@ func TestUpgrade_CommandOnItsWay(t *testing.T) {
 			}
 			l.clock = l.clock.Add(noDataGrace + time.Minute)
 			l.setSnap(takenAt(deploySnap(2, "512Mi"), l.clock, false))
-			l.svc.tick()
+			tickAndSettle(l.svc)
 			got = l.get(t, p.ID)
 			if cmd := l.poll(t); cmd != nil || got.Status != model.PlanFailed || lastCode(got) != model.PlanCodeResumeUnverified || got.NeedsVerification != model.PlanVerifyResultUnknown {
 				t.Errorf("停下、待核实、不重发：%v %s %q %q", cmd, got.Status, lastCode(got), got.NeedsVerification)
@@ -134,7 +134,7 @@ func TestUpgrade_PlanBeingWatched(t *testing.T) {
 			l.clock = at
 			l.setSnap(takenAt(deploySnap(c.available, "1Gi"), at, false))
 			judged := make(chan struct{})
-			go func() { l.svc.tick(); close(judged) }() // 改回去时这一轮等到结果才结束
+			go func() { tickAndSettle(l.svc); close(judged) }() // 改回去时要等到结果
 			sentBack := false
 			for done := false; !done; {
 				select {

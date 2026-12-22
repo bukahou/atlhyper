@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -221,24 +222,36 @@ func (s *PlanService) rollback(plan *model.ActionPlan, intentCmd string) {
 		s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeChangedElsewhere, "", by)
 		return
 	}
-	if err := s.runSync(s.ctx, plan, snap, *plan.Before, cmdID); err != nil {
-		if s.ctx.Err() != nil {
-			log.Info("停机打断了改回去，重启后接着处理", "plan", plan.ID)
-			return
-		}
-		if errors.Is(err, errWriteUnverified) || errors.Is(err, mq.ErrWaitTimeout) {
-			log.Warn("改回去的指令结果没回来或 Agent 没法确认写没写上，留在改回去中，下一轮按现值与指令号核对", "plan", plan.ID, "err", err)
-			return
-		}
-		log.Warn("改回去失败", "plan", plan.ID, "err", err)
+	// 占住执行权再下发；结果在后台等（最长 commandTimeout），等的期间观察循环不碰这个方案、照常判别的
+	if !s.markRunning(plan.ID) {
+		return
+	}
+	if err := s.issue(s.ctx, refFor(plan, snap), *plan.Before, cmdID, 0); err != nil {
+		defer s.unmarkRunning(plan.ID)
+		s.settleRollback(plan.ID, cmdID, fmt.Errorf("%w: %w", errNotIssued, err))
+		return
+	}
+	s.awaitResult(plan.ID, cmdID, s.settleRollback)
+}
+
+// settleRollback 按改回去的结果迁状态：停机打断的留在改回去中，重启后接着处理；结果没回来、或没法确认写没写上的留在改回去中，
+// 下一轮按现值与指令号核对（见 resumeRollback）；其余按失败或已改回记
+func (s *PlanService) settleRollback(id, cmdID string, err error) {
+	switch {
+	case err == nil:
+		s.settleStep(id, model.PlanRollingBack, model.PlanRolledBack, cmdID, "")
+	case s.ctx.Err() != nil:
+		log.Info("停机打断了改回去，重启后接着处理", "plan", id)
+	case errors.Is(err, errWriteUnverified), errors.Is(err, mq.ErrWaitTimeout):
+		log.Warn("改回去的指令结果没回来或 Agent 没法确认写没写上，留在改回去中，下一轮按现值与指令号核对", "plan", id, "err", err)
+	default:
+		log.Warn("改回去失败", "plan", id, "err", err)
 		code, stepCmd := errPlanCode(err), cmdID
 		if errors.Is(err, errNotIssued) {
 			code, stepCmd = model.PlanCodeNotIssued, ""
 		}
-		s.settleStep(plan.ID, model.PlanRollingBack, rollbackFailedStatus(code), stepCmd, code)
-		return
+		s.settleStep(id, model.PlanRollingBack, rollbackFailedStatus(code), stepCmd, code)
 	}
-	s.settleStep(plan.ID, model.PlanRollingBack, model.PlanRolledBack, cmdID, "")
 }
 
 // adopt 没人接着跑的「执行中」（停机打断、或重启前留下的）：先占执行权（本进程正在批准或等结果的占不到，不碰），

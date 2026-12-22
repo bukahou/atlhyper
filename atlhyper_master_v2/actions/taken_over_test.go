@@ -65,7 +65,7 @@ func TestTakenOver_FieldRewritten(t *testing.T) {
 			h.clock = h.clock.Add(11 * time.Minute)
 			later := wrote.Add(3 * time.Minute)
 			h.setSnap(takenAt(tc.snap(executingCommand(p), wrote, later), h.clock, false))
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			got := h.get(t, p.ID)
 			if got.Status != tc.status || lastCode(got) != tc.code || h.issued()-sent != tc.sent {
 				t.Fatalf("%s %q，改回去发了 %d 条；期望 %s %q %d", got.Status, lastCode(got), h.issued()-sent, tc.status, tc.code, tc.sent)
@@ -92,7 +92,7 @@ func TestTakenOver_StopsBeforeDue(t *testing.T) {
 	h.clock = h.clock.Add(2 * time.Minute)
 	h.setSnap(takenAt(markedBy(deploySnap(2, "1Gi"), executingCommand(p), wrote, wrote, nil,
 		writer("argocd-controller", wrote.Add(time.Minute), cluster.FieldResource("postgres", "limits", "memory"))), h.clock, false))
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if got := h.get(t, p.ID); got.Status != model.PlanFailed || lastStep(got).TakenOver == nil || lastStep(got).TakenOver.By != "argocd-controller" {
 		t.Errorf("%s %+v", got.Status, lastStep(got))
 	}
@@ -126,7 +126,7 @@ func TestTakenOver_AnotherCommand(t *testing.T) {
 			}
 			h.clock = h.clock.Add(2 * time.Minute)
 			h.setSnap(takenAt(markedBy(deploySnap(2, "1Gi"), other, issued, issued, nil), h.clock, false))
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			got := h.get(t, p.ID)
 			if taken := got.Status == model.PlanFailed; taken != tc.taken {
 				t.Fatalf("%s %q", got.Status, lastCode(got))
@@ -150,7 +150,7 @@ func TestTakenOver_ContainerGone(t *testing.T) {
 			s := takenAt(deploySnap(available, "1Gi"), h.clock, false)
 			s.Deployments[0].Template.Containers[0].Name = "pg"
 			h.setSnap(s)
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			if got := h.get(t, p.ID); got.Status != model.PlanFailed || lastCode(got) != model.PlanCodeContainerGone || h.issued() != sent {
 				t.Errorf("%s（可用 %d）：%s %q", name, available, got.Status, lastCode(got))
 			}
@@ -167,7 +167,7 @@ func TestTakenOver_ReplacedSaysWhen(t *testing.T) {
 	rebuilt := h.clock.Add(time.Minute)
 	h.clock = h.clock.Add(2 * time.Minute)
 	h.setSnap(takenAt(identified(deploySnap(2, "1Gi"), newUID, rebuilt), h.clock, false))
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	got := h.get(t, p.ID)
 	if by := lastStep(got).TakenOver; lastCode(got) != model.PlanCodeTargetReplaced || by == nil || by.Kind != model.PlanTakenByReplaced || by.At != rebuilt.Format(time.RFC3339) {
 		t.Errorf("%s %q %+v", got.Status, lastCode(got), by)
@@ -229,7 +229,7 @@ func TestTakenOver_ArgoUnknownCountsAsManaged(t *testing.T) {
 			sent := h.issued()
 			h.clock = h.clock.Add(11 * time.Minute)
 			h.setSnap(takenAt(withUIDs(tc.snap(hpasCollected(notMetAfterScale(h.clock)))), h.clock, false))
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			got := h.get(t, p.ID)
 			if !tc.managed {
 				if got.Status != model.PlanRolledBack || h.issued() != sent+1 {

@@ -56,11 +56,11 @@ func TestPlan_RollbackOnlyAfterIntentWritten(t *testing.T) {
 				tc.repo.ActionPlanRepository = h.svc.repo
 				h.svc.repo = tc.repo
 			}
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			first := h.issued() - approved
 			h.clock = h.clock.Add(30 * time.Second)
 			h.setSnap(takenAt(deploySnap(1, "1Gi"), h.clock, false)) // 改回的指令没反映到快照上
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			got := h.get(t, p.ID)
 			if tc.repo != nil && !tc.repo.attempted {
 				t.Fatal("没走到写改回去中那一步")

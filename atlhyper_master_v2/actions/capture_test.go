@@ -216,7 +216,7 @@ func TestCapture_AdoptAfterRestart(t *testing.T) {
 	if _, err := h.svc.repo.Transition(ctx, row, model.PlanProposed, database.ActionPlanStep{At: h.clock, Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-old"}); err != nil {
 		t.Fatal(err)
 	}
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	h.svc.wg.Wait()
 	got, _ := h.svc.Get(ctx, p.ID)
 	if got.Status != model.PlanSucceeded || len(profiles.captured) != 1 {

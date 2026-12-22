@@ -65,7 +65,7 @@ func TestPlan_StepsGoIntoIncidentTimeline(t *testing.T) {
 	p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
 	h.setSnap(deploySnap(2, "1Gi"))
 	h.clock = h.clock.Add(11 * time.Minute)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if got := h.get(t, p.ID); got.Status != model.PlanSucceeded {
 		t.Fatalf("前置条件：达标，实际 %s", got.Status)
 	}
@@ -82,7 +82,7 @@ func TestPlan_RollbackGoesIntoIncidentTimeline(t *testing.T) {
 	h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
 	h.setSnap(deploySnap(1, "1Gi"))
 	h.clock = h.clock.Add(11 * time.Minute)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	want := "plan_approved/alice/,plan_executed//,plan_rolled_back//"
 	if got := strings.Join(tl.kinds(t), ","); got != want {
 		t.Errorf("时间线：%s\nwant %s", got, want)

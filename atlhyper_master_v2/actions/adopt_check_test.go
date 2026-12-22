@@ -99,7 +99,7 @@ func TestPlan_AdoptChecksPreviousCommand(t *testing.T) {
 			}
 			h.clock = h.clock.Add(tc.wait)
 			h.setSnap(takenAt(tc.snap(), h.clock, false))
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			h.svc.wg.Wait()
 			got := h.get(t, p.ID)
 			code := ""
@@ -135,7 +135,7 @@ func TestPlan_AdoptRestartByPreviousCommand(t *testing.T) {
 		h := newHarness(t)
 		p := h.propose(t, restartChange())
 		h.orphanExecuting(t, p.ID, tc.prev)
-		h.svc.tick()
+		tickAndSettle(h.svc)
 		h.svc.wg.Wait()
 		if got := h.get(t, p.ID); got.Status != tc.wantStat || lastCode(got) != tc.wantCode || h.issued() != 0 {
 			t.Errorf("%s：%s %q 下发 %d", tc.prev, got.Status, lastCode(got), h.issued())
@@ -163,7 +163,7 @@ func TestPlan_RestartAfterUnsavedResultDoesNotReissue(t *testing.T) {
 	t.Cleanup(next.Stop)
 	h.clock = h.clock.Add(30 * time.Second)
 	h.setSnap(takenAt(deploySnap(2, "512Mi"), h.clock, false))
-	next.tick()
+	tickAndSettle(next)
 	next.wg.Wait()
 	got, err := next.Get(context.Background(), p.ID)
 	if err != nil {

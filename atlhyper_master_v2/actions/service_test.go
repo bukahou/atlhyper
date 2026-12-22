@@ -143,6 +143,12 @@ type harness struct {
 	clock     time.Time
 }
 
+// tickAndSettle 跑一轮观察，等这一轮在后台等结果的都有了结论
+func tickAndSettle(s *PlanService) {
+	s.tick()
+	s.wg.Wait()
+}
+
 func newHarness(t *testing.T) *harness {
 	db := dbForTest(t)
 	h := &harness{cmds: &fakeCmds{}, snaps: &fakeSnaps{snap: deploySnap(2, "512Mi")}, policy: &fakePolicy{p: PlanPolicy{Propose: true}},
@@ -236,12 +242,12 @@ func TestPlan_ApproveWatchSucceed(t *testing.T) {
 	h.snaps.mu.Unlock()
 	// 观察期没到不判
 	h.clock = h.clock.Add(5 * time.Minute)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if p, _ := h.svc.Get(context.Background(), p.ID); p.Status != model.PlanWatching {
 		t.Errorf("观察期没到：%s", p.Status)
 	}
 	h.clock = h.clock.Add(6 * time.Minute)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	p, _ = h.svc.Get(context.Background(), p.ID)
 	if p.Status != model.PlanSucceeded || p.Steps[len(p.Steps)-1].Code != model.PlanCodeCriteriaMet {
 		t.Errorf("达标：%+v", p)
@@ -262,7 +268,7 @@ func TestPlan_NotMetRollsBack(t *testing.T) {
 	h.snaps.snap = deploySnap(1, "1Gi") // 只有一个副本可用
 	h.snaps.mu.Unlock()
 	h.clock = h.clock.Add(11 * time.Minute)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	p, _ = h.svc.Get(context.Background(), p.ID)
 	if p.Status != model.PlanRolledBack {
 		t.Fatalf("没达标要改回去：%+v", p)
@@ -302,7 +308,7 @@ func TestPlan_CommandFailedAndKeepAndRestart(t *testing.T) {
 	h.snaps.snap = deploySnap(0, "512Mi")
 	h.snaps.mu.Unlock()
 	h.clock = h.clock.Add(11 * time.Minute)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if r, _ = h.svc.Get(context.Background(), r.ID); r.Status != model.PlanFailed {
 		t.Errorf("重启没达标：%s", r.Status)
 	}
@@ -449,7 +455,7 @@ func TestPlan_SucceededThenChangedBack(t *testing.T) {
 	h.snaps.snap = deploySnap(2, "1Gi")
 	h.snaps.mu.Unlock()
 	h.clock = h.clock.Add(11 * time.Minute)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if p, _ = h.svc.Get(context.Background(), p.ID); p.Status != model.PlanSucceeded || p.ChangeGone {
 		t.Fatalf("达标且改动还在：%s gone=%v", p.Status, p.ChangeGone)
 	}

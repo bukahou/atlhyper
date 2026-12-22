@@ -86,7 +86,7 @@ func TestTakeover_ScaleNeedsHPAsCollected(t *testing.T) {
 						}
 					}
 				}
-				h.svc.tick()
+				tickAndSettle(h.svc)
 				h.svc.wg.Wait()
 				got := h.get(t, p.ID)
 				sent := h.issued() - before
@@ -137,7 +137,7 @@ func TestTakeover_FirstRollbackStopsWhenManaged(t *testing.T) {
 			p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
 			h.clock = h.clock.Add(11 * time.Minute)
 			h.setSnap(tc.snap(h.clock))
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			h.svc.wg.Wait()
 			got := h.get(t, p.ID)
 			if h.issued() != 1 || got.Status != model.PlanFailed || lastCode(got) != model.PlanCodeRollbackManaged {
@@ -150,7 +150,7 @@ func TestTakeover_FirstRollbackStopsWhenManaged(t *testing.T) {
 	p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
 	h.clock = h.clock.Add(11 * time.Minute)
 	h.setSnap(takenAt(deploySnap(1, "1Gi"), h.clock, false))
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	h.svc.wg.Wait()
 	if got := h.get(t, p.ID); h.issued() != 2 || got.Status != model.PlanRolledBack {
 		t.Errorf("对照：照常改回，共发 %d 条，%s", h.issued(), got.Status)
@@ -164,13 +164,13 @@ func TestTakeover_FirstRollbackHPAUnknownBecomesNoData(t *testing.T) {
 	p := h.approveAndWait(t, h.propose(t, scaleChange(3)).ID)
 	h.clock = h.clock.Add(11 * time.Minute)
 	h.setSnap(hpaListAs(notMetAfterScale(h.clock), "reused", h.clock))
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if got := h.get(t, p.ID); got.Status != model.PlanWatching || h.issued() != 1 {
 		t.Fatalf("宽限期内仍在观察、不改回：%s，共发 %d 条", got.Status, h.issued())
 	}
 	h.clock = h.clock.Add(noDataGrace)
 	h.setSnap(hpaListAs(notMetAfterScale(h.clock), "reused", h.clock))
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	h.svc.wg.Wait()
 	if got := h.get(t, p.ID); got.Status != model.PlanFailed || lastCode(got) != model.PlanCodeNoData || h.issued() != 1 {
 		t.Errorf("过了宽限期按没数据：%s %q，共发 %d 条", got.Status, lastCode(got), h.issued())

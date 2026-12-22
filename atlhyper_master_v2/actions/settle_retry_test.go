@@ -60,7 +60,7 @@ func TestPlan_KnownResultOnlyRewritten(t *testing.T) {
 			repo := &settleFaultRepo{ActionPlanRepository: h.svc.repo, from: from, failures: 2}
 			h.svc.repo = repo
 			if name == "rollback_done" {
-				h.svc.tick()
+				tickAndSettle(h.svc)
 			} else {
 				_, err := h.svc.Approve(context.Background(), p.ID, model.PlanActor{Name: "alice"})
 				if name == "restart_not_issued" && !errors.Is(err, model.ErrPlanResultPending) {
@@ -77,7 +77,7 @@ func TestPlan_KnownResultOnlyRewritten(t *testing.T) {
 			resultAt := h.clock
 			for round := 1; round <= 2; round++ {
 				h.clock = h.clock.Add(30 * time.Second)
-				h.svc.tick()
+				tickAndSettle(h.svc)
 				h.svc.wg.Wait()
 				got := h.get(t, p.ID)
 				if h.issued() != sent || repo.failed != 2 {
@@ -121,7 +121,7 @@ func TestPlan_KnownResultDroppedWhenStateMoved(t *testing.T) {
 	h.svc.wg.Wait()
 	h.planInState(t, p.ID, model.PlanExecuting, model.PlanFailed) // 别处写成了失败
 	h.svc.repo = base
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	got := h.get(t, p.ID)
 	if got.Status != model.PlanFailed || h.issued() != 1 || h.svc.isRunning(p.ID) {
 		t.Errorf("以库里的为准：%s 下发 %d 次 占着=%v", got.Status, h.issued(), h.svc.isRunning(p.ID))
