@@ -55,6 +55,19 @@ func (sm *StateMachine) clusterOf(clusterID string) *clusterEntries {
 	return c
 }
 
+// noEntries 没评估过的集群：什么都没有
+var noEntries = &clusterEntries{}
+
+// peek 一个集群的条目，只读或只改已有条目时用；没评估过的集群给一份空的，不建
+func (sm *StateMachine) peek(clusterID string) *clusterEntries {
+	sm.mu.RLock()
+	defer sm.mu.RUnlock()
+	if c := sm.clusters[clusterID]; c != nil {
+		return c
+	}
+	return noEntries
+}
+
 // allClusters 现在有哪些集群（一份副本，逐个去拿它们的锁）
 func (sm *StateMachine) allClusters() map[string]*clusterEntries {
 	sm.mu.RLock()

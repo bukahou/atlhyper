@@ -123,7 +123,7 @@ func (sm *StateMachine) refreshExpected(entry *aiops.StateMachineEntry) {
 // GetEntry 指定主体的状态机条目（副本，之后的变化不会反映进来；没有时为 nil）。
 // 状态机自己的那一份只在锁内读写，不交出去：恢复检查与评估在不同的协程里改它
 func (sm *StateMachine) GetEntry(clusterID, subjectKey string) *aiops.StateMachineEntry {
-	c := sm.clusterOf(clusterID)
+	c := sm.peek(clusterID)
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	entry := c.entries[subjectKey]
@@ -136,7 +136,7 @@ func (sm *StateMachine) GetEntry(clusterID, subjectKey string) *aiops.StateMachi
 
 // EvidenceGapsOf 这起事件的主体这一轮所依据、采集断了的来源（副本）；条目不是这起事件或没有缺口时为 nil
 func (sm *StateMachine) EvidenceGapsOf(clusterID, subjectKey, incidentID string) []aiops.EvidenceGap {
-	c := sm.clusterOf(clusterID)
+	c := sm.peek(clusterID)
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	entry := c.entries[subjectKey]
@@ -149,7 +149,7 @@ func (sm *StateMachine) EvidenceGapsOf(clusterID, subjectKey, incidentID string)
 // ClearingOf 这起事件的风险是否已降到清除门槛以下、正在等清除保持期：回落的时刻与保持到哪一刻进入恢复观察。
 // 条目不是这起事件、不在警告 / 事件中、或没在计这一项时 ok = false
 func (sm *StateMachine) ClearingOf(clusterID, subjectKey, incidentID string) (since, confirmAt time.Time, ok bool) {
-	c := sm.clusterOf(clusterID)
+	c := sm.peek(clusterID)
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	entry := c.entries[subjectKey]
@@ -170,7 +170,7 @@ func (sm *StateMachine) ClearingOf(clusterID, subjectKey, incidentID string) (si
 
 // ActiveIncidents 某个集群里处于警告 / 事件中的条目（副本，按主体键排序）
 func (sm *StateMachine) ActiveIncidents(clusterID string) []aiops.StateMachineEntry {
-	c := sm.clusterOf(clusterID)
+	c := sm.peek(clusterID)
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	var active []aiops.StateMachineEntry
@@ -208,9 +208,9 @@ func (sm *StateMachine) CloseRecovered(ctx context.Context, clusterID string) {
 }
 
 func (sm *StateMachine) closeRecovered(ctx context.Context, waitFor string) {
-	changed := map[string]*clusterEntries{}
+	changed, now := map[string]*clusterEntries{}, sm.clock()
 	for clusterID, c := range sm.allClusters() {
-		if sm.closeRecoveredIn(ctx, clusterID, c) {
+		if sm.closeRecoveredIn(ctx, clusterID, c, now) {
 			changed[clusterID] = c
 		}
 	}
@@ -218,11 +218,10 @@ func (sm *StateMachine) closeRecovered(ctx context.Context, waitFor string) {
 }
 
 // closeRecoveredIn 关闭一个集群里观察期已满的（只改内存、把变化排好），返回有没有关
-func (sm *StateMachine) closeRecoveredIn(ctx context.Context, clusterID string, c *clusterEntries) (closed bool) {
+func (sm *StateMachine) closeRecoveredIn(ctx context.Context, clusterID string, c *clusterEntries, now time.Time) (closed bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	now := sm.clock()
 	for subjectKey, entry := range c.entries {
 		if entry.CurrentState != aiops.StateRecovery {
 			continue
@@ -250,7 +249,7 @@ func (sm *StateMachine) closeRecoveredIn(ctx context.Context, clusterID string, 
 // NoteNewEvidence 一起在进行的事件见到了开立之后的新依据（被连带的对象变多，含对外的探测失败）：
 // 记在它的条目上，低流量服务的失败信号撑着的事件据此可以升级（见 escalationBacked）。不在进行中的不记
 func (sm *StateMachine) NoteNewEvidence(clusterID, incidentID string) {
-	c := sm.clusterOf(clusterID)
+	c := sm.peek(clusterID)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, entry := range c.entries {
@@ -265,9 +264,9 @@ func (sm *StateMachine) NoteNewEvidence(clusterID, incidentID string) {
 // 主体从集群消失（对象已删除）或 Agent 断连后，条目不会再被 Evaluate 触达；
 // 带着事件的按「失联」关闭，与观察期满的关闭区分开。
 func (sm *StateMachine) CleanupStaleEntries(ctx context.Context, staleThreshold time.Duration) {
-	changed := map[string]*clusterEntries{}
+	changed, now := map[string]*clusterEntries{}, sm.clock()
 	for clusterID, c := range sm.allClusters() {
-		if sm.cleanupStaleIn(ctx, clusterID, c, staleThreshold) {
+		if sm.cleanupStaleIn(ctx, clusterID, c, staleThreshold, now) {
 			changed[clusterID] = c
 		}
 	}
@@ -275,11 +274,10 @@ func (sm *StateMachine) CleanupStaleEntries(ctx context.Context, staleThreshold 
 }
 
 // cleanupStaleIn 清理一个集群里失联的（只改内存、把变化排好），返回有没有关
-func (sm *StateMachine) cleanupStaleIn(ctx context.Context, clusterID string, c *clusterEntries, staleThreshold time.Duration) (closed bool) {
+func (sm *StateMachine) cleanupStaleIn(ctx context.Context, clusterID string, c *clusterEntries, staleThreshold time.Duration, now time.Time) (closed bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	now := sm.clock()
 	for subjectKey, entry := range c.entries {
 		if entry.LastEvaluatedAt == 0 {
 			continue
@@ -328,7 +326,7 @@ func (c *clusterEntries) getOrCreate(clusterID, subjectKey string) *aiops.StateM
 
 // OpenIncidentOf 这个主体在状态机里还没结束的事件（警告、事件中、恢复观察）；没有为空串
 func (sm *StateMachine) OpenIncidentOf(clusterID, subjectKey string) string {
-	c := sm.clusterOf(clusterID)
+	c := sm.peek(clusterID)
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	entry := c.entries[subjectKey]
@@ -344,7 +342,7 @@ func (sm *StateMachine) OpenIncidentOf(clusterID, subjectKey string) string {
 
 // OpenSubjects 这个集群里还有没结束事件的主体（警告、事件中、恢复观察）
 func (sm *StateMachine) OpenSubjects(clusterID string) []string {
-	c := sm.clusterOf(clusterID)
+	c := sm.peek(clusterID)
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	var out []string

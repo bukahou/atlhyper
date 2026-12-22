@@ -432,7 +432,7 @@ func reopensAfterRecovery(entry *aiops.StateMachineEntry, onset int64) bool {
 
 // MarkOverdue 一起计划内的中断转成正常故障：状态不变，发一次 expected_overdue（带这一轮的风险）；条目已不是这一起时不做事
 func (sm *StateMachine) MarkOverdue(ctx context.Context, clusterID, subjectKey, incidentID, reason string, risk *aiops.SubjectRisk) {
-	c := sm.clusterOf(clusterID)
+	c := sm.peek(clusterID)
 	if sm.markOverdueIn(ctx, c, subjectKey, incidentID, reason, risk) {
 		sm.deliver(c)
 	}

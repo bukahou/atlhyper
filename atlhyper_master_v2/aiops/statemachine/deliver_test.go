@@ -187,3 +187,17 @@ func TestPlanAndHandler_CalledWithoutLock(t *testing.T) {
 		t.Errorf("变化 %v，当下记的 %v", got, h.noted)
 	}
 }
+
+// 读一个没评估过的集群：什么都没有，也不因此留下一份
+func TestReads_UnknownClusterLeavesNothing(t *testing.T) {
+	sm, _ := testMachine(&gatedHandler{})
+	if _, _, ok := sm.ClearingOf("nowhere", "a", "inc-1"); ok || sm.GetEntry("nowhere", "a") != nil || sm.OpenIncidentOf("nowhere", "a") != "" ||
+		len(sm.ActiveIncidents("nowhere")) != 0 || len(sm.OpenSubjects("nowhere")) != 0 {
+		t.Error("应什么都没有")
+	}
+	sm.NoteNewEvidence("nowhere", "inc-1")
+	sm.MarkOverdue(context.Background(), "nowhere", "a", "inc-1", "x", nil)
+	if n := len(sm.allClusters()); n != 0 {
+		t.Errorf("留下了 %d 份", n)
+	}
+}
