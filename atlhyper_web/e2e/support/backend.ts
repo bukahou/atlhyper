@@ -22,6 +22,8 @@ export class FakeBackend {
   readonly calls: ReceivedCall[] = [];
   /** 对话里答什么 */
   answerText = "Checkout slowed down after release 3.5.6.";
+  /** 对话答到一半主控停了：只收到前面那一段，没有结束的标志，之后的请求也都连不上 */
+  stopsWhileAnswering = false;
   /** 还没答完的请求数 */
   pending = 0;
   private readonly handlers: Map<string, Handler<RouteKey>>;
@@ -99,11 +101,13 @@ export class FakeBackend {
   }
 
   private stream(route: Route): Promise<void> {
+    const cut = this.stopsWhileAnswering;
+    if (cut) this.stop();
     const events = [
       { type: "text", round: 1, content: this.answerText },
-      { type: "done", stats: { rounds: 1, totalToolCalls: 0, inputTokens: 1200, outputTokens: 40 }, end: "answered" },
+      !cut && { type: "done", stats: { rounds: 1, totalToolCalls: 0, inputTokens: 1200, outputTokens: 40 }, end: "answered" },
     ];
-    return route.fulfill({ contentType: "text/event-stream", body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("") });
+    return route.fulfill({ contentType: "text/event-stream", body: events.filter(Boolean).map((e) => `data: ${JSON.stringify(e)}\n\n`).join("") });
   }
 
   private note(what: string, problems: string[]) {

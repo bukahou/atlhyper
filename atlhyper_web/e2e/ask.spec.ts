@@ -47,3 +47,23 @@ test("往下滚时，回答的字不从底下的提问框后面透出来", async
   }
   expect(shots.map((s) => s.equals(shots[0])), "滚到哪提问框都一样").toEqual([true, true, true]);
 });
+
+test("答到一半主控停了：已经答的留着、写明没答完，另写正在重连；连上后重连的提示消失，答了一半的还在", async ({ page, app, backend, consoleErrors, t }) => {
+  await app.open(paths.askConversation(conversations[0].id));
+  backend.stopsWhileAnswering = true;
+  await page.getByRole("textbox").first().fill(QUESTION);
+  await page.getByRole("button", { name: t.ui.ask.send }).click();
+
+  const said = page.getByText(backend.answerText);
+  const cut = page.getByText(t.aiChatPage.streamErrors.interrupted);
+  const lost = page.getByText(t.ui.states.connection.lost);
+  await expect(said).toBeVisible();
+  await expect(cut).toBeVisible();
+  await expect(lost).toBeVisible();
+
+  backend.start();
+  await expect(lost).toHaveCount(0);
+  await expect(said).toBeVisible();
+  await expect(cut).toBeVisible();
+  consoleErrors.length = 0; // 故意断开的那几次
+});

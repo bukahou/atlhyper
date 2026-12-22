@@ -29,8 +29,8 @@ export function useChatStream(clusterId: string) {
   const nextStreamIdRef = useRef(1);
   const currentStreamIdRef = useRef(0);
 
-  // 正在回答、或有没存进库的内容：页面自动刷新会丢掉它
-  const onlyHere = stream !== null && (stream.streaming || stream.notSaved === true);
+  // 还没换成服务端历史的（正在回答、答到一半断了、有没存进库的）：页面自动刷新会丢掉它
+  const onlyHere = stream !== null && (stream.messagesWhileStreaming !== null || stream.notSaved === true);
   useEffect(() => (onlyHere ? holdReload() : undefined), [onlyHere]);
 
   const dispatch = useCallback((event: ChatStreamEvent) => {

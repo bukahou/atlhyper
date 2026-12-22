@@ -22,6 +22,11 @@ test.beforeAll(async () => {
       res.write("data: first\n\n");
       return void setTimeout(() => res.end("data: last\n\n"), 1_500);
     }
+    if (req.url === "/api/v2/ai/chat?cut=1") {
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      res.write("data: first\n\n");
+      return void setTimeout(() => res.destroy(), 200); // 主控答到一半没了
+    }
     if (req.url === "/api/v2/auth/oidc/login") return void res.writeHead(302, { Location: "https://idp.example.com/auth", "Set-Cookie": "state=placeholder; HttpOnly" }).end();
     if (req.url === "/api/v2/export") return void res.writeHead(200, { "Content-Type": "application/gzip", "Content-Disposition": 'attachment; filename="profile.pb.gz"' }).end("bytes");
     res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ url: req.url }));
@@ -62,6 +67,13 @@ test("流式回答来一句转一句，不攒到最后", async () => {
     socket.on("error", reject);
   });
   expect(firstSentenceAfter).toBeLessThan(1_000);
+});
+
+test("流式回答中途断了：断开原样传给浏览器，不当成正常结束", async () => {
+  const res = await fetch(`${web.url}/api/v2/ai/chat?cut=1`);
+  const reader = res.body!.getReader();
+  expect(new TextDecoder().decode((await reader.read()).value)).toBe("data: first\n\n");
+  await expect(reader.read()).rejects.toThrow();
 });
 
 test("设计规范页在正式环境里是 404；测试用的那一份打得开", async ({ request }) => {
