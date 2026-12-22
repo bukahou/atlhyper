@@ -167,8 +167,15 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 			continue
 		}
 		// 调副本数而对象归 HPA 管：执行了也会被改回，白名单里的也不自动执行（不占这份报告的名额）；
-		// 自动执行要的几项没齐、没执行的同样不占名额
-		if created.HPA == nil && policy.AutoApproves(created.Change) && auto < policy.MaxAutoPerReport {
+		// 自动执行要的几项没齐、没执行的同样不占名额。
+		// 白名单里的没有自动执行，一律把原因记进事件时间线（不发通知）
+		switch {
+		case !policy.AutoApproves(created.Change):
+		case created.HPA != nil:
+			s.recordAutoHeld(ctx, created, s.now().UTC(), model.PlanHeldHPAManaged, nil)
+		case auto >= policy.MaxAutoPerReport:
+			s.recordAutoHeld(ctx, created, s.now().UTC(), model.PlanHeldQuotaUsed, nil)
+		default:
 			if held := s.autoApprove(ctx, created); !held {
 				auto++
 			}
@@ -280,6 +287,11 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 			p.Reversible, _ = reversibility(snap, p.Change) // 按对象现在的值
 			rememberTarget(p, snap)
 		}
+		if p.Source == model.PlanSourceInvestigation {
+			if evidence, ok := s.evidenceOf(ctx, p.ReportID, snap, p.Change); ok {
+				p.Evidence = evidence
+			}
+		}
 		if p.Criteria, p.CriteriaNote, err = s.criteriaFor(ctx, p, snap); err != nil {
 			return nil, err
 		}
@@ -346,7 +358,7 @@ func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanAc
 		snap, snapErr = s.snaps.GetSnapshot(row.ClusterID)
 	}
 	// 先记下核对时事件的样子，再核对缺哪几项：写入批准的那一条同时要求事件仍是这个样子（见 approvalGuard）
-	guard, closed, err := s.approvalGuard(ctx, plan)
+	guard, closed, err := s.approvalGuard(ctx, plan, auto)
 	if err != nil {
 		return nil, err
 	}
@@ -430,6 +442,9 @@ func (s *PlanService) startApproved(ctx context.Context, row *database.ActionPla
 	}
 	if errors.Is(err, database.ErrActionPlanIncidentChanged) {
 		return nil, s.incidentMoved(context.WithoutCancel(ctx), &proposed)
+	}
+	if errors.Is(err, database.ErrActionPlanPreviousUnverified) { // 只有自动执行带这一条
+		return nil, &autoHeldError{gaps: []model.PlanNeedGap{{Need: model.PlanNeedPreviousVerified}}}
 	}
 	if errors.Is(err, database.ErrActionPlanTargetBusy) {
 		return nil, model.ErrPlanTargetBusy // 与批准前的计数之间被别人抢先批准了同一对象
@@ -689,10 +704,15 @@ func (s *PlanService) writeStep(ctx context.Context, id, from string, step datab
 	if !ok {
 		return false, nil
 	}
-	s.recordTimeline(ctx, row, step.At, step.Status, "", step.Code)
+	extra, err := model.ParsePlanStepExtra(step.DetailJSON)
+	if err != nil {
+		log.Warn("方案这一步的附带内容读不出来", "plan", id, "err", err)
+	}
+	execution := s.executionAt(ctx, row, step.Status)
+	s.recordTimelineWith(ctx, row, step.At, step.Status, "", step.Code, stepFacts{extra: extra, execution: execution})
 	if kind, notify := activityKindOf(row, step.Status, step.Code); notify {
 		change := changeKindOf(row)
-		s.publish(kind, row.IncidentID, step.Actor, aiops.PlanActivity{ID: row.ID, Title: planNoticeTitle(row, change), Target: row.TargetKey, Code: step.Code, Change: change})
+		s.publish(kind, row.IncidentID, step.Actor, aiops.PlanActivity{ID: row.ID, Title: planNoticeTitle(row, change), Target: row.TargetKey, Code: step.Code, Change: change, TakenOver: extra.TakenOver, Execution: execution})
 	}
 	return true, nil
 }
@@ -765,22 +785,22 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 			p.IrreversibleReason = model.PlanIrreversibleRestart
 		}
 		p.Gaps = s.gapsOf(ctx, p, snap, snapErr)
+		if !p.Change.IsReadOnly() {
+			if p.PreviousUnverified, err = s.unverifiedOn(ctx, p); err != nil {
+				return nil, err
+			}
+		}
 	}
 	steps, err := s.repo.Steps(ctx, row.ID)
 	if err != nil {
 		return nil, err
 	}
-	p.Steps = make([]model.PlanStep, len(steps))
-	for i, st := range steps {
-		p.Steps[i] = model.PlanStep{At: st.At.UTC().Format(time.RFC3339), Status: st.Status, Actor: st.Actor, CommandID: st.CommandID, Code: st.Code}
-		if p.Steps[i].Unmet, err = model.ParseUnmet(st.UnmetJSON); err != nil {
-			return nil, fmt.Errorf("方案 %s 第 %d 步没达标的条件: %w", row.ID, st.Seq, err)
-		}
-		if st.ConfirmedBy != "" {
-			p.ConfirmedBy = st.ConfirmedBy // 下结论的那一步（只有一步会记）
-		}
+	if err := fillSteps(p, steps); err != nil {
+		return nil, err
 	}
+	p.FillFacts(s.recoveryFor(ctx, p))
 	p.Withdrawable = s.withdrawable(ctx, p)
+	p.FillVerification()
 	if keepsChange(p) {
 		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
 			match, known := currentMatches(snap, p.Change)
@@ -791,6 +811,77 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		return nil, err
 	}
 	return p, nil
+}
+
+// fillSteps 把库里的步骤填进方案
+func fillSteps(p *model.ActionPlan, steps []database.ActionPlanStep) error {
+	p.Steps = make([]model.PlanStep, len(steps))
+	for i, st := range steps {
+		p.Steps[i] = model.PlanStep{At: st.At.UTC().Format(time.RFC3339), Status: st.Status, Actor: st.Actor, CommandID: st.CommandID, Code: st.Code}
+		unmet, err := model.ParseUnmet(st.UnmetJSON)
+		if err != nil {
+			return fmt.Errorf("方案 %s 第 %d 步没达标的条件: %w", p.ID, st.Seq, err)
+		}
+		p.Steps[i].Unmet = unmet
+		extra, err := model.ParsePlanStepExtra(st.DetailJSON)
+		if err != nil {
+			return fmt.Errorf("方案 %s 第 %d 步的附带内容: %w", p.ID, st.Seq, err)
+		}
+		p.Steps[i].Note, p.Steps[i].TakenOver = extra.Note, extra.TakenOver
+		if st.ConfirmedBy != "" {
+			p.ConfirmedBy = st.ConfirmedBy // 下结论的那一步（只有一步会记）
+		}
+	}
+	return nil
+}
+
+// recoveryFor 方案挂的事件现在恢复了没有；不挂事件、没执行过、读不到时为 nil
+func (s *PlanService) recoveryFor(ctx context.Context, p *model.ActionPlan) *aiops.IncidentRecovery {
+	if p.IncidentID == "" || p.Status == model.PlanProposed || p.Change.IsReadOnly() {
+		return nil
+	}
+	inc, err := s.incidents.GetByID(ctx, p.IncidentID)
+	if err != nil {
+		log.Warn("读方案挂的事件失败，说不上恢复与它有没有关系", "plan", p.ID, "incident", p.IncidentID, "err", err)
+		return nil
+	}
+	if inc == nil {
+		return nil
+	}
+	r := aiops.RecoveryOf(aiops.EntityState(inc.State), inc.ResolvedAt != nil, inc.CloseReason, inc.StartedAt, inc.DurationS)
+	return &r
+}
+
+// executionAt 方案走到 status 这一步时，说的那条指令（已改回、改回失败说的是改回去那条，其余是改动那条）执行没有、凭什么知道的；
+// 时间线与通知按它写，⛔ 不把「现值相符」写成「执行完成」。读不到步骤时为空串（不写这一句）
+func (s *PlanService) executionAt(ctx context.Context, row *database.ActionPlan, status string) string {
+	steps, err := s.repo.Steps(ctx, row.ID)
+	if err != nil {
+		log.Warn("读方案的步骤失败，时间线与通知不写执行没有", "plan", row.ID, "err", err)
+		return ""
+	}
+	facts, err := FactsOf(row, steps, aiops.IncidentRecovery{})
+	if err != nil {
+		log.Warn("方案读不出来，时间线与通知不写执行没有", "plan", row.ID, "err", err)
+		return ""
+	}
+	if status == model.PlanRolledBack || status == model.PlanRollbackFailed {
+		return facts.Rollback
+	}
+	return facts.Execution
+}
+
+// FactsOf 库里的一份方案的三件事（事件列表判「按方案恢复」用，与方案详情同一个判断）
+func FactsOf(row *database.ActionPlan, steps []database.ActionPlanStep, r aiops.IncidentRecovery) (model.PlanFacts, error) {
+	p, err := fromRow(row)
+	if err != nil {
+		return model.PlanFacts{}, err
+	}
+	if err := fillSteps(p, steps); err != nil {
+		return model.PlanFacts{}, err
+	}
+	p.FillFacts(&r)
+	return p.Facts, nil
 }
 
 // keepsChange 方案结束时改动留在对象上：达标的，与没达标、因为同一对象另开了一起事件而没有改回的（只读的没有改动）

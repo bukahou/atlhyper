@@ -16,13 +16,15 @@ import (
 // approvalGuard 写入批准时要同时成立的条件：
 //   - 调查给的方案，来源的报告仍是那起事件最新的深度分析（作废更早方案那一步失败或还没跑到时，旧方案也批不了）；
 //   - 挂在事件上的，事件仍是核对时的样子：没关闭、复发次数没变，核对时要处理的仍要处理。预警升级成事件中仍是要处理，不拦；
-//     核对时已在恢复观察的照常放行（人批准的规矩，缺的这一项另记下），只要求那一刻还在恢复观察。
+//     核对时已在恢复观察的照常放行（人批准的规矩，缺的这一项另记下），只要求那一刻还在恢复观察；
+//   - 自动执行的，同一对象上一次的执行结果仍不用核实（人批准的不拦，缺的这一项另记下）。
 //
 // 事件已关闭（或已不在）时 closed = true
-func (s *PlanService) approvalGuard(ctx context.Context, p *model.ActionPlan) (guard database.ActionPlanGuard, closed bool, err error) {
+func (s *PlanService) approvalGuard(ctx context.Context, p *model.ActionPlan, auto bool) (guard database.ActionPlanGuard, closed bool, err error) {
 	if p.Source == model.PlanSourceInvestigation && p.ReportID > 0 {
 		guard.ReportRole = aiops.InvestigationRoleAnalysis
 	}
+	guard.PreviousVerified = auto && !p.Change.IsReadOnly()
 	if p.IncidentID == "" {
 		return guard, false, nil
 	}

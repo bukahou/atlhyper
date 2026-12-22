@@ -135,6 +135,7 @@ type ErrorGroupNamer interface {
 // incidentPlanLister 挂在事件上的方案（database.ActionPlanRepository 满足）
 type incidentPlanLister interface {
 	List(ctx context.Context, q database.ActionPlanQuery) ([]*database.ActionPlan, error)
+	Steps(ctx context.Context, planID string) ([]database.ActionPlanStep, error)
 }
 
 // planGetter 按编号取一个方案（database.ActionPlanRepository 满足）

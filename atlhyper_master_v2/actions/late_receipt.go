@@ -17,6 +17,9 @@ func NoteLateReceipt(r database.PlanReceipt) (database.PlanReceiptNote, error) {
 	if code == "" {
 		return database.PlanReceiptNote{}, nil
 	}
+	if changeKindOf(r.Plan) == model.ChangeCaptureProfile {
+		verify = "" // 只读，没有改过东西，没什么要核实的
+	}
 	note := database.PlanReceiptNote{NeedsVerification: verify,
 		Step: database.ActionPlanStep{Status: r.Plan.Status, Actor: actorSystem, Code: code}}
 	if r.Plan.IncidentID == "" {

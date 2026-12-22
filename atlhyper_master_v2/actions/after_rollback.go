@@ -39,8 +39,8 @@ func (s *PlanService) followRollback(plan *model.ActionPlan) {
 	if !freshSince(o.snap, start) {
 		return // 改回去之前取的快照：还看不到改回去的值
 	}
-	// 现值已不是改回去的值（或容器已不在，比不了）：之后好不好不是改回去的效果
-	if match, known := currentMatches(o.snap, *plan.Before); !known || !match {
+	// 改回去之后又被别处写过、或现值已不是改回去的值（或容器已不在，比不了）：之后好不好不是改回去的效果
+	if match, known := currentMatches(o.snap, *plan.Before); !known || !match || s.rewrittenBy(plan, o.snap) != nil {
 		s.concludeAfterRollback(plan, now, model.PlanAfterRollbackUnjudged, model.PlanCodeChangedElsewhere, nil)
 		return
 	}

@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/mq"
 
 	"github.com/google/uuid"
 )
@@ -72,7 +73,8 @@ func (s *PlanService) tickAfterRollback(ctx context.Context) {
 	}
 }
 
-// judge 每轮判一次（怎么判见 observe）：达标记达标；没达标、能改回的改回去；没法判的记失败，不改回
+// judge 每轮判一次（怎么判见 observe）：达标记达标；没达标、知道改动执行过、能改回的改回去；没法判的记失败，不改回。
+// 没有执行回执（或两份相反）的，没达标也不改回：记失败、标待核实（见 verify.go）
 func (s *PlanService) judge(plan *model.ActionPlan) {
 	start := watchStart(plan)
 	if start.IsZero() {
@@ -84,22 +86,31 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanFailed, Actor: actorSystem, CommandID: cmdID, Code: code})
 		return
 	}
+	// 对象被别处接管了：不等期满，停下交给人（这时的好坏已说不上是不是这次改动的）
+	snap, err := s.snaps.GetSnapshot(plan.ClusterID)
+	if err != nil {
+		snap = nil
+	}
+	if code, by := s.movedOn(plan, snap, start); code != "" {
+		s.failWatch(plan, observation{snap: snap}, now, code, nil, by)
+		return
+	}
 	o := s.observe(plan, window{status: model.PlanWatching, start: start}, now)
 	switch o.verdict {
 	case verdictWaiting:
 		return
 	case verdictUnjudged:
-		s.failWatch(plan, now, o.code, o.unmet)
+		s.failWatch(plan, o, now, o.code, o.unmet, nil)
 		return
 	case verdictMet:
 		// 条件都满足也要看改动还在不在：GitOps 管的对象常被同步回 git 里的值，那样的「达标」不是这次改动的功劳
 		if match, known := currentMatches(o.snap, plan.Change); known && !match {
-			s.failWatch(plan, now, model.PlanCodeChangedElsewhere, nil)
+			s.failWatch(plan, o, now, model.PlanCodeChangedElsewhere, nil, nil)
 			return
 		}
 		// 重启没有现值可比：没有执行回执、也没看到能对上这次下发的迹象时，达标不记在它头上
 		if plan.Change.Kind == model.ChangeRestart && !s.restartConfirmed(plan, o.snap) {
-			s.failWatch(plan, now, model.PlanCodeRestartUnconfirmed, nil)
+			s.failWatch(plan, o, now, model.PlanCodeRestartUnconfirmed, nil, nil)
 			return
 		}
 		s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanSucceeded, Actor: actorSystem,
@@ -107,29 +118,39 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		return
 	}
 	// 没达标
+	switch s.receiptOf(plan, o.snap) {
+	case receiptUnread:
+		if o.graceOver {
+			s.failWatch(plan, o, now, model.PlanCodeResultUnverified, o.unmet, nil)
+		}
+		return
+	case receiptMissing:
+		s.failWatch(plan, o, now, model.PlanCodeResultUnverified, o.unmet, nil)
+		return
+	}
 	if !plan.Reversible || plan.Before == nil {
-		s.failWatch(plan, now, model.PlanCodeCriteriaNotMet, o.unmet)
+		s.failWatch(plan, o, now, model.PlanCodeCriteriaNotMet, o.unmet, nil)
 		return
 	}
 	// 原来的事件已结束、同一对象又另开了一起：看完就好，不去动新事件正在看的对象
 	switch held, unknown := s.reopenHold(plan); {
 	case held:
-		s.failWatch(plan, now, model.PlanCodeIncidentReopened, o.unmet)
+		s.failWatch(plan, o, now, model.PlanCodeIncidentReopened, o.unmet, nil)
 		return
 	case unknown:
 		if o.graceOver {
-			s.failWatch(plan, now, model.PlanCodeNoData, o.unmet)
+			s.failWatch(plan, o, now, model.PlanCodeNoData, o.unmet, nil)
 		}
 		return
 	}
 	// 改回去之前与重启后接手同一处托管核对：已被接管就不改回、留给人；判不了归不归 HPA 管按没数据等
 	switch t := takeoverOf(o.snap, plan.Change); {
 	case t.managed():
-		s.failWatch(plan, now, model.PlanCodeRollbackManaged, o.unmet)
+		s.failWatch(plan, o, now, model.PlanCodeRollbackManaged, o.unmet, managedBy(o.snap, plan.Change))
 		return
 	case t == takeoverUnknown:
 		if o.graceOver {
-			s.failWatch(plan, now, model.PlanCodeNoData, o.unmet)
+			s.failWatch(plan, o, now, model.PlanCodeNoData, o.unmet, nil)
 		}
 		return
 	}
@@ -145,9 +166,13 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 	s.rollback(plan, cmdID)
 }
 
-// failWatch 观察下了结论、没算达标、也不改回：记失败与原因，带上哪几条没达标或没法判
-func (s *PlanService) failWatch(plan *model.ActionPlan, now time.Time, code string, unmet []model.PlanCriterionResult) {
-	s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanFailed, Actor: actorSystem, Code: code, UnmetJSON: model.UnmetJSON(unmet)})
+// failWatch 观察下了结论、没算达标、也不改回：记失败与原因，带上哪几条没达标或没法判；改动执行没执行也不知道的标待核实
+func (s *PlanService) failWatch(plan *model.ActionPlan, o observation, now time.Time, code string, unmet []model.PlanCriterionResult, by *model.PlanTakenOver) {
+	verify, extra := "", model.PlanStepExtra{TakenOver: by}
+	if s.receiptOf(plan, o.snap) != receiptKnown {
+		verify = model.PlanVerifyResultUnknown
+	}
+	s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanFailed, Actor: actorSystem, Code: code, UnmetJSON: model.UnmetJSON(unmet), DetailJSON: extra.JSON()}, needsVerification(verify))
 }
 
 // rollback 用批准时记下的原值改回去。先核对对象现值：已不是方案设的值（别处改过）就不覆盖，记失败等人看；
@@ -171,13 +196,13 @@ func (s *PlanService) rollback(plan *model.ActionPlan, intentCmd string) {
 		}
 	} else {
 		// 下发的这一步自己再核对一次（judge 写意图之后可能换了快照）：接着改回去的核对在 resumeRollback 里
-		if targetReplaced(plan, snap) {
-			s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeTargetReplaced)
+		if by := replacedBy(plan, snap); by != nil {
+			s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeTargetReplaced, "", by)
 			return
 		}
 		switch t := takeoverOf(snap, plan.Change); {
 		case t.managed():
-			s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeRollbackManaged)
+			s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeRollbackManaged, "", managedBy(snap, plan.Change))
 			return
 		case t == takeoverUnknown:
 			return // 留在改回去中，下一轮按记下的意图接着处理
@@ -186,10 +211,14 @@ func (s *PlanService) rollback(plan *model.ActionPlan, intentCmd string) {
 	match, known := currentMatches(snap, plan.Change)
 	switch {
 	case !known:
-		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
+		s.fail(plan.ID, model.PlanRollingBack, "", goneCode(snap, plan.Change), "", nil)
 		return
 	case !match:
 		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
+		return
+	}
+	if by := s.rewrittenBy(plan, snap); by != nil { // 值还对得上，但已被别处写过一遍：不是方案留下的那个值了
+		s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeChangedElsewhere, "", by)
 		return
 	}
 	if err := s.runSync(s.ctx, plan, snap, *plan.Before, cmdID); err != nil {
@@ -197,8 +226,8 @@ func (s *PlanService) rollback(plan *model.ActionPlan, intentCmd string) {
 			log.Info("停机打断了改回去，重启后接着处理", "plan", plan.ID)
 			return
 		}
-		if errors.Is(err, errWriteUnverified) {
-			log.Warn("Agent 没法确认改回去写没写上，留在改回去中，下一轮按现值与指令号核对", "plan", plan.ID, "err", err)
+		if errors.Is(err, errWriteUnverified) || errors.Is(err, mq.ErrWaitTimeout) {
+			log.Warn("改回去的指令结果没回来或 Agent 没法确认写没写上，留在改回去中，下一轮按现值与指令号核对", "plan", plan.ID, "err", err)
 			return
 		}
 		log.Warn("改回去失败", "plan", plan.ID, "err", err)
@@ -255,8 +284,8 @@ func (s *PlanService) adopt(ctx context.Context, id string) {
 	if !judgeable(snap, s.now(), plan.Change.Target) {
 		return
 	}
-	if targetReplaced(plan, snap) { // 同名删掉重建了：不重发、不进观察，停下等人看
-		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeTargetReplaced)
+	if by := replacedBy(plan, snap); by != nil { // 同名删掉重建了：不重发、不进观察，停下等人看
+		s.fail(plan.ID, model.PlanExecuting, "", model.PlanCodeTargetReplaced, s.adoptedVerify(plan), by)
 		return
 	}
 	match, known := currentMatches(snap, plan.Change)
@@ -264,7 +293,7 @@ func (s *PlanService) adopt(ctx context.Context, id string) {
 	case match:
 		s.adoptByPrevious(plan)
 	case !known:
-		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
+		s.fail(plan.ID, model.PlanExecuting, "", goneCode(snap, plan.Change), s.adoptedVerify(plan), nil)
 	default:
 		handedOff = s.adoptNotYetApplied(plan, snap)
 	}

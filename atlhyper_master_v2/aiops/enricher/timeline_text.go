@@ -141,31 +141,44 @@ func planTimelineText(it aiops.IncidentTimelineItem) string {
 		}
 		return text
 	case aiops.TimelinePlanAutoHeld:
-		return "白名单里的方案没有自动执行" + change + "，留在待批准：缺 " + model.PlanNeedGapsText(it.Plan.Gaps)
+		return "白名单里的方案没有自动执行" + change + "：" + model.PlanHeldText(it.Plan.Code, it.Plan.Gaps)
 	case aiops.TimelinePlanExecuted:
-		text := "方案执行完成，开始观察" + change
+		text := "方案开始观察" + change + executionNote("指令", it.Plan.Execution)
 		if it.Plan.Code != "" {
 			text += "：" + planCodeText(it.Plan.Code)
 		}
 		return text
 	case aiops.TimelinePlanSucceeded:
-		return "方案观察期满，达标，改动保留" + change
+		return "方案观察期满，指标达标，改动保留" + change + executionNote("指令", it.Plan.Execution)
 	case aiops.TimelinePlanRolledBack:
-		return "方案没达标，已改回原值" + change
+		return "方案没达标，已改回原值" + change + executionNote("改回去的指令", it.Plan.Execution)
 	case aiops.TimelinePlanRollbackFailed:
-		return "方案没达标，改回原值也失败了" + change
+		return "方案没达标，改回原值也失败了" + change + executionNote("改回去的指令", it.Plan.Execution)
 	case aiops.TimelinePlanRollbackRecovered, aiops.TimelinePlanRollbackNotRecovered, aiops.TimelinePlanRollbackUnjudged:
 		return "方案" + model.PlanAfterRollbackText(it.Plan.Code) + change
 	case aiops.TimelinePlanWithdrawn:
 		return withdrawnTimelineText(it) + change
 	case aiops.TimelinePlanRecoveredAfterTaken, aiops.TimelinePlanReceipt:
 		return planCodeText(it.Plan.Code) + change
+	case aiops.TimelinePlanVerified:
+		return verifiedText(it.Actor, it.Plan.Code, it.Note) + change
 	}
 	text := "方案失败" + change
 	if it.Plan.Code != "" {
 		text += "：" + planCodeText(it.Plan.Code)
 	}
+	if by := it.Plan.TakenOver; by != nil {
+		text += "（" + model.PlanTakenOverText(by, by.At) + "）"
+	}
 	return text
+}
+
+// executionNote 这一步说的那条指令执行没有；没记（改版前的）为空串
+func executionNote(which, execution string) string {
+	if text := model.PlanExecText(execution); text != "" {
+		return "；" + which + "：" + text
+	}
+	return ""
 }
 
 // withdrawnTimelineText 批准之后、执行之前撤回的那一条：人撤的写谁，AtlHyper 自己撤的写为什么
@@ -186,7 +199,7 @@ func captureTimelineText(it aiops.IncidentTimelineItem) string {
 		}
 		return who(it.Actor) + " 批准抓一次协程剖析（" + target + "）"
 	case aiops.TimelinePlanAutoHeld:
-		return "没有自动抓协程剖析（" + target + "），留在待批准：缺 " + model.PlanNeedGapsText(it.Plan.Gaps)
+		return "没有自动抓协程剖析（" + target + "）：" + model.PlanHeldText(it.Plan.Code, it.Plan.Gaps)
 	case aiops.TimelinePlanSucceeded:
 		return "抓到了协程剖析（" + target + "）"
 	case aiops.TimelinePlanWithdrawn:

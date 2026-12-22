@@ -298,6 +298,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .hero-r #hc{margin-top:10px}
 .card-ft{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 16px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--fg3)}
 .inc-name{display:flex;align-items:center;gap:6px;min-width:0} .inc-name .tag{flex:none}
+.plan-facts{display:grid;gap:3px;margin:2px 0;font-size:13px;line-height:1.5} .plan-facts > div{display:flex;gap:10px;align-items:baseline} .plan-facts dt{flex:none;min-width:5.5em;color:var(--fg3)} .plan-facts dd{margin:0;min-width:0;color:var(--fg2)}
 .inc-planned{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:4px 16px 14px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--accent) 38%,transparent);border-radius:10px;background:var(--acc-bg)}
 .inc-planned > .ic{width:18px;height:18px;color:var(--accent)}
 .inc-planned p{flex:1 1 280px;display:flex;flex-wrap:wrap;gap:2px 12px;margin:0;font-size:14px;line-height:1.5}

@@ -283,6 +283,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/plans/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 有人去集群里核实过待核实的方案：写下实际生效了没有与看到了什么。原结论不改，进审计与事件时间线；核实之后同一对象才放开自动执行 */
+        post: operations["verifyPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/plans/{id}/withdraw": {
         parameters: {
             query?: never;
@@ -3973,7 +3990,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "node_nic_down" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -4709,11 +4726,11 @@ export interface components {
             /** @description 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root） */
             coGroup: components["schemas"]["AIOpsIncidentCoGroup"] | null;
             /**
-             * @description 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复 / not_needed 计划内的中断、没人认领：不需要认领，转成正常故障后照平时的规则）；没接处理流程时不给
+             * @description 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（知道改动执行过、指标达标，事件在那之后恢复）/ plan_unclear 没人认领、恢复了，有达标的方案但说不清是不是它的作用（没有执行回执，或执行完之前就已经恢复）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复 / not_needed 计划内的中断、没人认领：不需要认领，转成正常故障后照平时的规则）；没接处理流程时不给
              * @enum {string}
              */
-            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed" | "not_needed";
-            /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
+            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "plan_unclear" | "self_recovered" | "lost_closed" | "not_needed";
+            /** @description ownerStatus = plan_recovered 或 plan_unclear 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             /**
@@ -4721,6 +4738,8 @@ export interface components {
              * @description 处理人版本：认领、转交、接手、放手各前进一次；认领 / 转交 / 放手的请求带上看到的这个数，期间别人改过处理人时回 409 owner_changed。从没改过处理人（含改版前的事件）、没接处理流程时为 0
              */
             ownerVersion: number;
+            /** @description 这起事件上几份方案的执行结果待核实（要有人去集群里看过；核实之前同一对象不再自动执行）；没有为 0 */
+            plansToVerify: number;
             waitingSeconds: number | null;
         };
         /** @description 告警条件盯的对象（事件详情、深度分析与复盘的上下文、AI 的事件工具同一份） */
@@ -5020,8 +5039,8 @@ export interface components {
              * @description 处理人一栏显示哪种；没接处理流程时不给
              * @enum {string}
              */
-            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed" | "not_needed";
-            /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
+            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "plan_unclear" | "self_recovered" | "lost_closed" | "not_needed";
+            /** @description ownerStatus = plan_recovered 或 plan_unclear 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             /**
@@ -5029,6 +5048,8 @@ export interface components {
              * @description 处理人版本：认领、转交、接手、放手各前进一次；认领 / 转交 / 放手的请求带上看到的这个数，期间别人改过处理人时回 409 owner_changed。从没改过处理人（含改版前的事件）、没接处理流程时为 0
              */
             ownerVersion: number;
+            /** @description 这起事件上几份方案的执行结果待核实（要有人去集群里看过；核实之前同一对象不再自动执行）；没有为 0 */
+            plansToVerify: number;
             waitingSeconds: number | null;
             entities: components["schemas"]["AIOpsIncidentEntity"][];
             timeline: components["schemas"]["AIOpsIncidentTimeline"][];
@@ -5204,6 +5225,8 @@ export interface components {
             detail: string;
         };
         AIOpsIncidentPlanRecovery: {
+            /** @description 其中几份说不清是不是它让事件恢复的（plans 里已含） */
+            unclear: number;
             /** @description 达标的方案几份 */
             plans: number;
             /** @description 哪些人批准的（按批准先后去重）；看的人不能看操作人时为空 */
@@ -5214,14 +5237,21 @@ export interface components {
         /** @description 方案执行前缺的一项（自动执行要齐的几项） */
         PlanNeedGap: {
             /**
-             * @description fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；sequenced_agent 集群的快照带序号（不带序号的旧版 Agent 晚到的旧快照会盖掉新的）；target_uid 改的对象带 UID（旧版 Agent 不带，是不是同一个对象只能按创建时间核对，同一秒删掉重建的认不出）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
+             * @description fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；sequenced_agent 集群的快照带序号（不带序号的旧版 Agent 晚到的旧快照会盖掉新的）；target_uid 改的对象带 UID（旧版 Agent 不带，是不是同一个对象只能按创建时间核对，同一秒删掉重建的认不出）；owner_known 认得准对象归不归 Argo CD 管（读不到应用、应用这一轮没采到、几个应用同名分不清时缺，按归它管）；previous_verified 同一对象上一次的执行结果已核实（没有待核实的方案）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；change_evidence 这条改动指得到依据：报告里有一条证实了的判断说的就是它改的对象（它名下的 Pod、它背后的服务也算），整份报告都没依据时只说 evidence；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
              * @enum {string}
              */
-            need: "fresh_data" | "sequenced_agent" | "target_uid" | "incident_open" | "evidence" | "latest_report" | "authorized";
+            need: "fresh_data" | "sequenced_agent" | "target_uid" | "owner_known" | "previous_verified" | "incident_open" | "evidence" | "change_evidence" | "latest_report" | "authorized";
             /** @description 核对不了（读不到、读库出错），按缺算 */
             unverified: boolean;
         };
         AIOpsIncidentTimelinePlan: {
+            /**
+             * @description 这一步说的那条指令执行没有、凭什么知道的（取值同 PlanFacts.execution；plan_rolled_back、plan_rollback_failed 说的是改回去那条）；别的条目、抓剖析与改版前的为空串
+             * @enum {string}
+             */
+            execution: "" | "pending" | "confirmed" | "observed" | "current_value" | "unknown" | "conflicting" | "not_executed" | "verified" | "verified_not";
+            /** @description plan_failed：对象被谁接管了、所以停下交给人；没有为 null */
+            takenOver: components["schemas"]["PlanTakenOver"] | null;
             id: string;
             /** @enum {string} */
             change: "scale" | "update_image" | "restart" | "set_resources" | "rollback_image" | "capture_profile";
@@ -5229,7 +5259,7 @@ export interface components {
             namespace: string;
             /** @description 改动的对象的名字 */
             name: string;
-            /** @description 结果的说明代码（如 criteria_met、command_failed）；没有为空串 */
+            /** @description 结果的说明代码（如 criteria_met、command_failed）；没有为空串。plan_auto_held 时是没有自动执行的原因：quota_used 一份报告的名额已经用掉、hpa_managed / argo_managed 归它们管会被改回、target_busy 同一对象上已有方案、target_missing 找不到对象或容器、target_replaced 对象被删掉重建、superseded 来源的调查被取代而作废、expired 事件已关闭而作废、plan_state 刚被别人批准或作废、error 核对或写入时出错；要的几项没齐时为空串、看 gaps。同一起事件里同一对象、同一种改动、同一个原因只记一条 */
             code: string;
             /** @description plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）；plan_withdrawn：下发的理由不在了、AtlHyper 自己撤回的（不是人点的） */
             auto: boolean;
@@ -5239,7 +5269,7 @@ export interface components {
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "severity_capped" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_rollback_recovered" | "plan_rollback_not_recovered" | "plan_rollback_unjudged" | "plan_withdrawn" | "plan_recovered_after_taken" | "plan_receipt" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed" | "expected_overdue";
+            kind: "created" | "escalated" | "severity_raised" | "severity_capped" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_rollback_recovered" | "plan_rollback_not_recovered" | "plan_rollback_unjudged" | "plan_withdrawn" | "plan_recovered_after_taken" | "plan_receipt" | "plan_verified" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed" | "expected_overdue";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -6540,11 +6570,41 @@ export interface components {
             leftover: components["schemas"]["ActionPlan"][];
         };
         ActionPlan: {
+            facts: components["schemas"]["PlanFacts"];
+            /** @description 调查给的方案，那份报告里证实了的判断有哪几条说的就是这条改动的对象（建方案时对好的）；空数组 = 一条都没有，不自动执行、人批准照常。不是调查给的、改版前建的、当时没读到报告的、看的人没有查看 AI 分析的权限时为 null */
+            evidence: {
+                /** @description 那条判断在报告里的标识；以前的报告没有，为空串 */
+                key: string;
+                statement: string;
+                basis: string;
+                entityKey: string;
+            }[] | null;
             /**
-             * @description 待核实（没有为空串）：receipt_contradicts 下结论之后才到的执行回执与结论相反；conflicting_receipts 同一条指令先后回报了相反的结果。不改原结论、不重新执行，要有人去集群里看过
+             * @description 待核实（没有为空串，有人核实之后清空）：receipt_contradicts 下结论之后才到的执行回执与结论相反；conflicting_receipts 同一条指令先后回报了相反的结果；result_unknown 改动的指令没有执行回执、也没达标；rollback_unknown 改回去的指令没有执行回执、对象现在也不是原值。不改原结论、不重新执行，有人去集群里看过之前同一对象不再自动执行（人批准不拦）
              * @enum {string}
              */
-            needsVerification: "" | "receipt_contradicts" | "conflicting_receipts";
+            needsVerification: "" | "receipt_contradicts" | "conflicting_receipts" | "result_unknown" | "rollback_unknown";
+            /**
+             * @description 待核实的是改动那条指令，还是改回去那条；没有待核实为空串
+             * @enum {string}
+             */
+            verifyAbout: "" | "change" | "rollback";
+            /** @description 现在能不能点「我核实过了」（待核实、方案已结束） */
+            verifiable: boolean;
+            /** @description 核实时写的那句话最多几个字；不能核实时为 0 */
+            verifyNoteMax: number;
+            /** @description 待批准的方案：同一对象上一次（几次）执行结果还没核实的方案，批准前给人看；没有与其余状态为空数组 */
+            previousUnverified: {
+                planId: string;
+                /** @description 挂在哪起事件上；不挂事件（容量页、手动建的）为空串 */
+                incidentId: string;
+                /** @enum {string} */
+                source: "investigation" | "capacity" | "manual" | "profile_suggestion";
+                /** Format: date-time */
+                endedAt: string;
+                /** @enum {string} */
+                reason: "receipt_contradicts" | "conflicting_receipts" | "result_unknown" | "rollback_unknown";
+            }[];
             /** @description 现在能不能撤回：执行中、指令还没被 Agent 取走。取走之后撤不掉 */
             withdrawable: boolean;
             /**
@@ -6638,6 +6698,10 @@ export interface components {
             /** @description 待批准、不挂在事件上的方案到这个时刻还没人批准就作废（RFC 3339，UTC）；挂在事件上的随事件关闭作废，其余状态为空串 */
             expiresAt: string;
             steps: {
+                /** @description 对象被别处接管、因此停下的那一步：是谁、什么时候；其余的步为 null */
+                takenOver: components["schemas"]["PlanTakenOver"] | null;
+                /** @description 人写的一句话（核实时看到了什么，code 为 verified_effective / verified_not_effective 的那一步）；其余的步、看不到操作人时为空串 */
+                note: string;
                 /** @description 下结论的那一步，哪几条成功条件没达标或没法判、当时读到多少。一个改动关联几个服务时各判各的，都达标才算达标，按这里写清是哪个服务；其余的步与改版前的为空数组 */
                 unmet: components["schemas"]["PlanCriterionResult"][];
                 /** Format: date-time */
@@ -6646,10 +6710,10 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /**
-                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。incident_reopened：没达标，但方案挂的事件已关闭、同一个对象又另开了一起，改回会动到新事件正在看的对象，没有自动改回，等人看。changed_elsewhere 也用于接手时对象已被改成既非方案设的值、也非原值。target_replaced：方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认），现在的不是方案当初看的那一个——接手、观察、改回去都不下发、不改回，记失败等人看。Agent 写之前自己读对象核对出 UID 不是下发时期望的，同样记 target_replaced。target_changed：Agent 写之前自己读对象核对出对象的设定在下发之后被改过（generation 不是下发前核对用的快照里的），没有执行（改回去时没有改回），记失败等人看。awaiting_controller：K8s 的控制器还没处理到这次改动（对象的 generation 比 observedGeneration 新），副本与就绪数还是改动之前的，先不判，状态仍是观察中。controller_caught_up：处理到了，从这一刻起重新盯满观察期。controller_behind：到观察期结束（含顺延）仍没处理到，说不上有没有效，记失败、不改回；旧版 Agent 不报 generation 时分不出，照旧判。rollback_recovered / rollback_not_recovered：改回去之后又盯了一段，恢复了 / 还没恢复（状态仍是 rolled_back）；没法判的用原因本身的代码（too_few_requests、no_data、changed_elsewhere 等）。指令被 Agent 取走之前撤回的（状态 withdrawn）：withdrawn 人点了撤回；incident_recovered 批准后事件恢复或关闭了；auto_disabled 自己执行的方案，自动执行被关掉或白名单不再包括它。recovered_after_taken：批准之后、执行完之前事件已经恢复，但指令当时已被取走、照常执行（标记步，状态不变）。late_success / late_failure：方案下结论之后才收到改动那条指令的执行回执（late_rollback_*：改回去那条），只补记，状态与结论不变；conflicting_receipts：同一条指令先后回报了相反的结果，以先存下的为准。
+                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。incident_reopened：没达标，但方案挂的事件已关闭、同一个对象又另开了一起，改回会动到新事件正在看的对象，没有自动改回，等人看。changed_elsewhere：方案改的字段又被别处写过（哪怕写回了同样的值），当场停下、不改回，是谁在 takenOver；也用于接手时对象已被改成既非方案设的值、也非原值。target_replaced：方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认），现在的不是方案当初看的那一个——接手、观察、改回去都不下发、不改回，记失败等人看。Agent 写之前自己读对象核对出 UID 不是下发时期望的，同样记 target_replaced。target_changed：Agent 写之前自己读对象核对出对象的设定在下发之后被改过（generation 不是下发前核对用的快照里的），没有执行（改回去时没有改回），记失败等人看。awaiting_controller：K8s 的控制器还没处理到这次改动（对象的 generation 比 observedGeneration 新），副本与就绪数还是改动之前的，先不判，状态仍是观察中。controller_caught_up：处理到了，从这一刻起重新盯满观察期。controller_behind：到观察期结束（含顺延）仍没处理到，说不上有没有效，记失败、不改回；旧版 Agent 不报 generation 时分不出，照旧判。rollback_recovered / rollback_not_recovered：改回去之后又盯了一段，恢复了 / 还没恢复（状态仍是 rolled_back）；没法判的用原因本身的代码（too_few_requests、no_data、changed_elsewhere 等）。指令被 Agent 取走之前撤回的（状态 withdrawn）：withdrawn 人点了撤回；incident_recovered 批准后事件恢复或关闭了；auto_disabled 自己执行的方案，自动执行被关掉或白名单不再包括它。recovered_after_taken：批准之后、执行完之前事件已经恢复，但指令当时已被取走、照常执行（标记步，状态不变）。late_success / late_failure：方案下结论之后才收到改动那条指令的执行回执（late_rollback_*：改回去那条），只补记，状态与结论不变；conflicting_receipts：同一条指令先后回报了相反的结果，以先存下的为准。container_gone：对象还在、要改的容器不在了（改名或删掉），对象变了、没法判，没有改回。result_unverified：没达标，但改动的指令没有执行回执（或两份回执相反），不知道是没执行还是执行了没用，没有自动改回，待核实。previous_unverified：自己执行的方案，指令还没被取走时同一对象上一次的执行结果变成了待核实，撤回。verified_effective / verified_not_effective：有人核实过，实际生效了 / 没生效（状态与结论不变）。
                  * @enum {string}
                  */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "awaiting_controller" | "controller_caught_up" | "controller_behind" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "rollback_managed" | "incident_reopened" | "target_replaced" | "target_changed" | "profile_captured" | "profile_unreached" | "no_profile_target" | "rollback_recovered" | "rollback_not_recovered" | "withdrawn" | "incident_recovered" | "auto_disabled" | "recovered_after_taken" | "late_success" | "late_failure" | "late_rollback_success" | "late_rollback_failure" | "conflicting_receipts";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "awaiting_controller" | "controller_caught_up" | "controller_behind" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "rollback_managed" | "incident_reopened" | "target_replaced" | "target_changed" | "profile_captured" | "profile_unreached" | "no_profile_target" | "rollback_recovered" | "rollback_not_recovered" | "withdrawn" | "incident_recovered" | "auto_disabled" | "recovered_after_taken" | "late_success" | "late_failure" | "late_rollback_success" | "late_rollback_failure" | "conflicting_receipts" | "container_gone" | "result_unverified" | "previous_unverified" | "verified_effective" | "verified_not_effective";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;
@@ -9062,6 +9126,50 @@ export interface components {
         AutonomyUpdate: {
             level: number;
             allowlist?: components["schemas"]["AutonomyRule"][];
+        };
+        /** @description 三件事分开说，不互相代替：指令执行没有、指标达标没有、事件的恢复能不能算它的作用。没执行过的、只读的都为空串 */
+        PlanFacts: {
+            /**
+             * @description 改动的指令。confirmed Agent 回报执行成功；observed 没有回执、但看到了下发之后新起的 Pod（重启）；current_value 没有回执、只看到对象现值与它要设的相同（可能是别处改成的）；unknown 没有回执、不知道执行没有；conflicting 两份相反的回执；not_executed 没有执行；verified / verified_not 有人核实过，实际生效了 / 没生效
+             * @enum {string}
+             */
+            execution: "" | "pending" | "confirmed" | "observed" | "current_value" | "unknown" | "conflicting" | "not_executed" | "verified" | "verified_not";
+            /**
+             * @description 指标。waiting 还在观察；met 达标；not_met 没达标；unjudged 没法判
+             * @enum {string}
+             */
+            criteria: "" | "waiting" | "met" | "not_met" | "unjudged";
+            /**
+             * @description 改回去的指令，取值同 execution；没改回去过为空串
+             * @enum {string}
+             */
+            rollback: "" | "pending" | "confirmed" | "observed" | "current_value" | "unknown" | "conflicting" | "not_executed" | "verified" | "verified_not";
+            /**
+             * @description 挂的事件。not_yet 还没恢复；before_change 改动执行完之前就恢复了，不是它的作用；after_change 知道改动执行过、指标也达标，事件在那之后恢复，可以算它的作用；unclear 恢复了但说不清。不挂事件、没执行、读不到事件时为空串
+             * @enum {string}
+             */
+            recovery: "" | "not_yet" | "before_change" | "after_change" | "unclear";
+        };
+        /** @description 方案的对象被谁、在什么时候接管了 */
+        PlanTakenOver: {
+            /**
+             * @description writer 别的客户端改过同一个字段；command AtlHyper 另一条指令改过同一个字段；replaced 对象被删掉重建；hpa 归这个 HPA 管；argo 归这个 Argo 应用管（开了自动同步或自动纠偏）；argo_unknown 归这个 Argo 应用管、同步策略认不准，按归它管
+             * @enum {string}
+             */
+            kind: "writer" | "command" | "replaced" | "hpa" | "argo" | "argo_unknown";
+            /** @description 是谁：客户端名（对象的 managedFields 里记的）、指令号、HPA 或 Argo 应用名；对象被重建的为空串 */
+            by: string;
+            /** @description 什么时候（RFC 3339，UTC）；HPA 与 Argo 不知道从什么时候起管的，为空串 */
+            at: string;
+        };
+        PlanVerifyRequest: {
+            /**
+             * @description effective 实际生效了；not_effective 实际没生效
+             * @enum {string}
+             */
+            outcome: "effective" | "not_effective";
+            /** @description 看到了什么，一句话 */
+            note: string;
         };
         PlanCreateRequest: {
             clusterId: string;
@@ -12815,6 +12923,8 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description 只看这起事件的方案 */
                 incident_id?: string;
+                /** @description true = 只看这个集群里待核实、已结束的方案（不论挂没挂事件；incident_id 不看），finishedOmitted 为 0、leftover 为空 */
+                needs_verification?: boolean;
             };
             header?: never;
             path?: never;
@@ -13024,6 +13134,60 @@ export interface operations {
                 };
             };
             /** @description 状态不对（plan_state） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    verifyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 方案编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description 记下了 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionPlan"];
+                };
+            };
+            /** @description 编号不对，或内容不合格（没选生效没有、没写那句话、太长） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这个方案 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 现在不用核实（plan_not_to_verify）：没有待核实、还没结束，或刚被别人核实过 */
             409: {
                 headers: {
                     [name: string]: unknown;

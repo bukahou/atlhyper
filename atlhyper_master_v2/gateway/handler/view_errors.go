@@ -44,6 +44,8 @@ const (
 	CodePlanIncidentChanged ViewErrorCode = "plan_incident_changed"
 	// CodePlanCommandTaken 要撤回时指令已被 Agent 取走：撤不掉，照常执行与观察
 	CodePlanCommandTaken ViewErrorCode = "plan_command_taken"
+	// CodePlanNotToVerify 要核实的方案现在不用核实：没有待核实、还没结束，或刚被别人核实过
+	CodePlanNotToVerify ViewErrorCode = "plan_not_to_verify"
 	// CodeTargetBusy 同一个对象上已经有方案在执行或观察
 	CodeTargetBusy ViewErrorCode = "target_busy"
 	// CodeArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，改动要去 git 里改

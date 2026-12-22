@@ -12,7 +12,7 @@ import (
 type actionPlanDialect struct{}
 
 const actionPlanColumns = `id, cluster_id, incident_id, source, report_id, title, rationale, change_json, before_json, criteria_json, criteria_note,
-	watch_seconds, reversible, status, target_key, created_at, updated_at, approved_by, approved_at, reason_json, approval_gaps, target_uid, target_created_at, after_rollback, needs_verification`
+	watch_seconds, reversible, status, target_key, created_at, updated_at, approved_by, approved_at, reason_json, approval_gaps, target_uid, target_created_at, after_rollback, needs_verification, evidence_json`
 
 func optStamp(t time.Time) string {
 	if t.IsZero() {
@@ -21,12 +21,12 @@ func optStamp(t time.Time) string {
 	return utcStamp(t)
 }
 
-const actionPlanPlaceholders = `?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
+const actionPlanPlaceholders = `?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
 
 func actionPlanValues(p *database.ActionPlan) []any {
 	return []any{p.ID, p.ClusterID, p.IncidentID, p.Source, p.ReportID, p.Title, p.Rationale, p.ChangeJSON, p.BeforeJSON, p.CriteriaJSON, p.CriteriaNote,
 		p.WatchSeconds, boolToInt(p.Reversible), p.Status, p.TargetKey, utcStamp(p.CreatedAt), utcStamp(p.UpdatedAt), p.ApprovedBy, optStamp(p.ApprovedAt), p.ReasonJSON,
-		p.ApprovalGapsJSON, p.TargetUID, optStamp(p.TargetCreatedAt), p.AfterRollback, p.NeedsVerification}
+		p.ApprovalGapsJSON, p.TargetUID, optStamp(p.TargetCreatedAt), p.AfterRollback, p.NeedsVerification, p.EvidenceJSON}
 }
 
 func (d *actionPlanDialect) Insert(p *database.ActionPlan) (string, []any) {
@@ -61,9 +61,9 @@ func inList[T any](values []T) (string, []any) {
 }
 
 func (d *actionPlanDialect) InsertStep(s database.ActionPlanStep) (string, []any) {
-	return `INSERT INTO action_plan_steps (plan_id, seq, at, status, actor, command_id, code, confirmed_by, unmet)
-		VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM action_plan_steps WHERE plan_id = ?), ?, ?, ?, ?, ?, ?, ?)`,
-		[]any{s.PlanID, s.PlanID, utcStamp(s.At), s.Status, s.Actor, s.CommandID, s.Code, s.ConfirmedBy, s.UnmetJSON}
+	return `INSERT INTO action_plan_steps (plan_id, seq, at, status, actor, command_id, code, confirmed_by, unmet, detail)
+		VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM action_plan_steps WHERE plan_id = ?), ?, ?, ?, ?, ?, ?, ?, ?)`,
+		[]any{s.PlanID, s.PlanID, utcStamp(s.At), s.Status, s.Actor, s.CommandID, s.Code, s.ConfirmedBy, s.UnmetJSON, s.DetailJSON}
 }
 
 func (d *actionPlanDialect) SelectByID(id string) (string, []any) {
@@ -89,6 +89,9 @@ func planWhere(q database.ActionPlanQuery) (string, []any) {
 	eq("source", q.Source)
 	eq("target_key", q.TargetKey)
 	eq("after_rollback", q.AfterRollback)
+	if q.ToVerify {
+		conds = append(conds, "needs_verification != ''")
+	}
 	in("incident_id IN", q.IncidentIDs)
 	in("status IN", q.Statuses)
 	in("status NOT IN", q.NotStatuses)
@@ -128,7 +131,7 @@ func (d *actionPlanDialect) Leftovers(q database.ActionPlanLeftoverQuery) (strin
 }
 
 func (d *actionPlanDialect) SelectSteps(planID string) (string, []any) {
-	return `SELECT plan_id, seq, at, status, actor, command_id, code, confirmed_by, unmet FROM action_plan_steps WHERE plan_id = ? ORDER BY seq`, []any{planID}
+	return `SELECT plan_id, seq, at, status, actor, command_id, code, confirmed_by, unmet, detail FROM action_plan_steps WHERE plan_id = ? ORDER BY seq`, []any{planID}
 }
 
 func (d *actionPlanDialect) UpdateFrom(p *database.ActionPlan, from string) (string, []any) {
@@ -148,7 +151,15 @@ func (d *actionPlanDialect) UpdateFromGuarded(p *database.ActionPlan, from strin
 		cond, condArgs := d.IncidentMoved(*guard.Incident)
 		q, args = q+" AND NOT ("+cond+")", append(args, condArgs...)
 	}
+	if guard.PreviousVerified {
+		cond, condArgs := d.PreviousUnverified(p)
+		q, args = q+" AND NOT ("+cond+")", append(args, condArgs...)
+	}
 	return q, args
+}
+
+func (d *actionPlanDialect) PreviousUnverified(p *database.ActionPlan) (string, []any) {
+	return `SELECT EXISTS (SELECT 1 FROM action_plans WHERE cluster_id = ? AND target_key = ? AND needs_verification != '' AND id != ?)`, []any{p.ClusterID, p.TargetKey, p.ID}
 }
 
 func (d *actionPlanDialect) IncidentMoved(want database.ActionPlanIncident) (string, []any) {
@@ -180,7 +191,7 @@ func detachedBefore(before time.Time, keep []string) (string, []any) {
 	for _, s := range keep {
 		args = append(args, s)
 	}
-	cond := "incident_id = '' AND updated_at < ?"
+	cond := "incident_id = '' AND updated_at < ? AND needs_verification = ''"
 	if len(keep) > 0 {
 		cond += " AND status NOT IN (" + strings.TrimSuffix(strings.Repeat("?,", len(keep)), ",") + ")"
 	}
@@ -228,6 +239,10 @@ func (d *actionPlanDialect) MarkNeedsVerification(planID, reason string) (string
 	return `UPDATE action_plans SET needs_verification = ? WHERE id = ? AND needs_verification = ''`, []any{reason, planID}
 }
 
+func (d *actionPlanDialect) ClearNeedsVerification(p *database.ActionPlan) (string, []any) {
+	return `UPDATE action_plans SET needs_verification = '' WHERE id = ? AND status = ? AND needs_verification = ? AND needs_verification != ''`, []any{p.ID, p.Status, p.NeedsVerification}
+}
+
 func (d *actionPlanDialect) ScanStepRow(rows *sql.Rows) (database.ActionPlanStepRow, error) {
 	var r database.ActionPlanStepRow
 	var at string
@@ -248,7 +263,7 @@ func (d *actionPlanDialect) ScanPlan(row interface{ Scan(...any) error }) (*data
 	var created, updated, approved, targetCreated string
 	if err := row.Scan(&p.ID, &p.ClusterID, &p.IncidentID, &p.Source, &p.ReportID, &p.Title, &p.Rationale, &p.ChangeJSON, &p.BeforeJSON, &p.CriteriaJSON, &p.CriteriaNote,
 		&p.WatchSeconds, &reversible, &p.Status, &p.TargetKey, &created, &updated, &p.ApprovedBy, &approved, &p.ReasonJSON, &p.ApprovalGapsJSON,
-		&p.TargetUID, &targetCreated, &p.AfterRollback, &p.NeedsVerification); err != nil {
+		&p.TargetUID, &targetCreated, &p.AfterRollback, &p.NeedsVerification, &p.EvidenceJSON); err != nil {
 		return nil, err
 	}
 	p.Reversible = reversible != 0
@@ -275,7 +290,7 @@ func (d *actionPlanDialect) ScanPlan(row interface{ Scan(...any) error }) (*data
 func (d *actionPlanDialect) ScanStep(rows *sql.Rows) (database.ActionPlanStep, error) {
 	var s database.ActionPlanStep
 	var at string
-	if err := rows.Scan(&s.PlanID, &s.Seq, &at, &s.Status, &s.Actor, &s.CommandID, &s.Code, &s.ConfirmedBy, &s.UnmetJSON); err != nil {
+	if err := rows.Scan(&s.PlanID, &s.Seq, &at, &s.Status, &s.Actor, &s.CommandID, &s.Code, &s.ConfirmedBy, &s.UnmetJSON, &s.DetailJSON); err != nil {
 		return s, err
 	}
 	t, err := time.Parse(time.RFC3339, at)

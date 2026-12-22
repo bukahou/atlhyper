@@ -3,6 +3,7 @@
 package query
 
 import (
+	"AtlHyper/atlhyper_master_v2/actions"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/service/query/chain"
@@ -94,6 +95,9 @@ func (q *AIOpsQuery) GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQ
 		return nil, 0, err
 	}
 	if err := q.withOwners(ctx, list); err != nil {
+		return nil, 0, err
+	}
+	if err := q.withPlansToVerify(ctx, list); err != nil {
 		return nil, 0, err
 	}
 	return list, total, nil
@@ -210,7 +214,8 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 }
 
 // withPlanRecovery 没人认领就恢复了的事件里，有达标的方案的改成「按方案恢复」，带上几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 自己执行的。
-// 只算动过对象的方案：抓剖析只读，做成了也不是它让事件恢复的；种类认不出的不算
+// 只算动过对象的方案：抓剖析只读，做成了也不是它让事件恢复的；种类认不出的不算。
+// 知道改动执行过、事件在那之后才恢复的才算按方案恢复；都说不清的记成 plan_unclear（与方案详情的三件事同一个判断，actions.FactsOf）
 func (q *AIOpsQuery) withPlanRecovery(ctx context.Context, recovered []*aiops.Incident) error {
 	if q.plans == nil || len(recovered) == 0 {
 		return nil
@@ -225,6 +230,10 @@ func (q *AIOpsQuery) withPlanRecovery(ctx context.Context, recovered []*aiops.In
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].ApprovedAt.Before(rows[j].ApprovedAt) })
 	byIncident := map[string]*aiops.IncidentPlanRecovery{}
+	recovery := map[string]aiops.IncidentRecovery{}
+	for _, inc := range recovered {
+		recovery[inc.ID] = inc.Recovery()
+	}
 	for _, r := range rows {
 		var change model.PlanChange
 		if json.Unmarshal([]byte(r.ChangeJSON), &change) != nil || !change.ChangesTarget() {
@@ -236,6 +245,13 @@ func (q *AIOpsQuery) withPlanRecovery(ctx context.Context, recovered []*aiops.In
 			byIncident[r.IncidentID] = rec
 		}
 		rec.Plans++
+		steps, err := q.plans.Steps(ctx, r.ID)
+		if err != nil {
+			return fmt.Errorf("读方案 %s 的步骤: %w", r.ID, err)
+		}
+		if facts, err := actions.FactsOf(r, steps, recovery[r.IncidentID]); err != nil || facts.Recovery != model.PlanRecoveryAfter {
+			rec.Unclear++
+		}
 		switch {
 		case r.ApprovedBy == model.PlanActorSystem:
 			rec.Auto = true
@@ -246,6 +262,32 @@ func (q *AIOpsQuery) withPlanRecovery(ctx context.Context, recovered []*aiops.In
 	for _, inc := range recovered {
 		if rec, ok := byIncident[inc.ID]; ok {
 			inc.OwnerStatus, inc.PlanRecovery = aiops.OwnerPlanRecovered, rec
+			if rec.Unclear == rec.Plans {
+				inc.OwnerStatus = aiops.OwnerPlanUnclear
+			}
+		}
+	}
+	return nil
+}
+
+// withPlansToVerify 补上各起事件上几份已结束的方案待核实；没接上方案时不补
+func (q *AIOpsQuery) withPlansToVerify(ctx context.Context, list []*aiops.Incident) error {
+	if q.plans == nil || len(list) == 0 {
+		return nil
+	}
+	byID := map[string]*aiops.Incident{}
+	ids := make([]string, 0, len(list))
+	for _, inc := range list {
+		inc.PlansToVerify = 0
+		byID[inc.ID], ids = inc, append(ids, inc.ID)
+	}
+	rows, err := q.plans.List(ctx, database.ActionPlanQuery{IncidentIDs: ids, ToVerify: true, NotStatuses: model.PlanOpenStatuses})
+	if err != nil {
+		return fmt.Errorf("读事件上待核实的方案: %w", err)
+	}
+	for _, r := range rows {
+		if inc := byID[r.IncidentID]; inc != nil {
+			inc.PlansToVerify++
 		}
 	}
 	return nil
@@ -259,6 +301,9 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 	detail := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
 	if detail != nil {
 		if err := q.withOwners(ctx, []*aiops.Incident{&detail.Incident}); err != nil {
+			return nil, err
+		}
+		if err := q.withPlansToVerify(ctx, []*aiops.Incident{&detail.Incident}); err != nil {
 			return nil, err
 		}
 		if err := q.withConditionNames(ctx, []*aiops.Incident{&detail.Incident}); err != nil {

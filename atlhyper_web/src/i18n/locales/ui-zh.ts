@@ -162,6 +162,7 @@ export const uiZh = {
       plan_superseded: "方案来自的调查已被更新的调查取代，方案已作废",
       plan_incident_recovered: "事件刚恢复，没有执行；方案还在，要执行请再批准一次",
       plan_command_taken: "指令已经被 Agent 取走，撤不掉了",
+      plan_not_to_verify: "这份方案现在不用核实",
       plan_incident_changed: "事件刚又出问题了，没有执行；看一眼现在的情况再批准",
       target_busy: "这个对象正有别的操作在进行",
       argo_managed: "这个对象归 Argo CD 管，改动要在 git 里改",

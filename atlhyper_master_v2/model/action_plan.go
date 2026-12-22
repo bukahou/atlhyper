@@ -42,18 +42,22 @@ const (
 	PlanCodeIncidentRecovered = "incident_recovered"
 	// PlanCodeAutoDisabled 自己执行的方案，指令还没被取走时自动执行被关掉、或白名单不再包括它：撤掉
 	PlanCodeAutoDisabled = "auto_disabled"
+	// PlanCodePreviousUnverified 自己执行的方案，指令还没被取走时同一对象上一次的执行结果变成了待核实：撤掉
+	PlanCodePreviousUnverified = "previous_unverified"
 	// PlanCodeRecoveredAfterTaken 批准之后、拿到执行结果（或等到上限）之前事件已经恢复，但指令当时已被取走：照做（标记步，状态不变）
 	PlanCodeRecoveredAfterTaken = "recovered_after_taken"
 	// PlanCodeNotIssued 指令没能下发（指令历史写不进、入队失败、集群不在线等）：什么都没改
 	PlanCodeNotIssued = "not_issued"
 	// PlanCodeResultUnknown 指令已被取走、结果没回来：照常观察
 	PlanCodeResultUnknown = "result_unknown"
-	// PlanCodeChangedElsewhere 观察期内对象被别处改过：不自动改回，要人看
+	// PlanCodeChangedElsewhere 观察期内方案改的字段又被别处写过（哪怕写回了同样的值）：不自动改回，要人看
 	PlanCodeChangedElsewhere = "changed_elsewhere"
 	// PlanCodeNoData 观察期满后一直没有能拿来判的新数据（快照读不到或太旧、要看的那类这一轮没采到、服务指标查不到）：没法判，不改回
 	PlanCodeNoData = "no_data"
 	// PlanCodeTargetMissing 对象不在了
 	PlanCodeTargetMissing = "target_missing"
+	// PlanCodeContainerGone 对象还在、要改的容器不在了（改名或删掉）：对象变了，说不上这次改动有没有效，不改回，记失败等人看
+	PlanCodeContainerGone = "container_gone"
 	// PlanCodeIncidentClosed 方案挂的事件已关闭，还没批准的方案作废
 	PlanCodeIncidentClosed = "incident_closed"
 	// PlanCodeNotApprovedInTime 不挂在事件上的方案到期没人批准，作废
@@ -69,6 +73,8 @@ const (
 	PlanCodeControllerCaughtUp = "controller_caught_up"
 	// PlanCodeControllerBehind 到观察期结束（含顺延）控制器仍没处理到这次改动：说不上有没有效，不改回
 	PlanCodeControllerBehind = "controller_behind"
+	// PlanCodeResultUnverified 没达标，但改动的指令没有执行回执（或两份回执相反）：不知道是没执行还是执行了没用，没有自动改回，待核实
+	PlanCodeResultUnverified = "result_unverified"
 	// PlanCodeTooFewRequests 判定窗口里请求太少，没法判延迟 / 错误率：不改回
 	PlanCodeTooFewRequests = "too_few_requests"
 	// PlanCodePodsRebuilt 滚动完成之后对象的 Pod 又被删掉重建过：读容器结束记录的条件（重启、内存超限）看不全，期满顺延后仍看不全，不改回
@@ -429,6 +435,10 @@ type PlanStep struct {
 	Code string `json:"code"`
 	// Unmet 下结论的那一步：哪几条成功条件没达标或没法判、当时读到多少（几个服务各判各的，按它写清是哪个）；其余的步与改版前的为空数组
 	Unmet []PlanCriterionResult `json:"unmet"`
+	// Note 人写的一句话（核实时看到了什么）；其余的步为空串
+	Note string `json:"note"`
+	// TakenOver 对象被别处接管、因此停下的那一步：是谁、什么时候；其余的步为 null
+	TakenOver *PlanTakenOver `json:"takenOver"`
 }
 
 // NotIssued 方案的最后一步是「指令没能下发」（失败、代码 PlanCodeNotIssued）：集群没有改动，指令历史里也没有这条指令
@@ -490,9 +500,21 @@ type ActionPlan struct {
 	// ConfirmedBy 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的：PlanConfirmedBy*；
 	// 还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
 	ConfirmedBy string `json:"confirmedBy"`
-	// NeedsVerification 待核实：方案下结论之后才到的执行回执与结论相反，或同一条指令回报了两个相反的结果（PlanVerify*）。
-	// 不改原结论、不重新执行，等人看；没有为空串
+	// Facts 三件事分开说：指令执行没有、指标达标没有、事件的恢复能不能算它的作用
+	Facts PlanFacts `json:"facts"`
+	// NeedsVerification 待核实：不知道那条指令到底执行没执行（没有执行回执、回执与结论相反、两份回执相反，PlanVerify*）。
+	// 不改原结论、不重新执行，有人核实之前同一个对象不再自动动手；没有为空串，核实过后清空
 	NeedsVerification string `json:"needsVerification"`
+	// VerifyAbout 待核实的是哪一条指令（PlanVerifyAbout*）；没有待核实为空串
+	VerifyAbout string `json:"verifyAbout"`
+	// Verifiable 现在能不能点「我核实过了」（待核实、方案已结束）；VerifyNoteMax 那句话最多几个字，不能核实时为 0
+	Verifiable    bool `json:"verifiable"`
+	VerifyNoteMax int  `json:"verifyNoteMax"`
+	// PreviousUnverified 待批准的方案：同一对象上一次（几次）执行结果还没核实的；没有与其余状态为空数组
+	PreviousUnverified []PlanUnverified `json:"previousUnverified"`
+	// Evidence 调查给的方案：那份报告证实了的判断里，说的就是这条改动的对象的那几条（建方案时对好的；空数组 = 一条都没有，不自动执行）。
+	// 不是调查给的、改版前建的、没读到报告、看的人没有查看 AI 分析的权限时为 null
+	Evidence []PlanEvidence `json:"evidence"`
 	// Withdrawable 现在能不能撤回：执行中、指令还没被 Agent 取走（取走之后撤不掉）
 	Withdrawable bool `json:"withdrawable"`
 	// AfterRollback 改回去之后再盯一段的结果（PlanAfterRollback*）；没改回过、升级前就已改回的为空串
@@ -543,14 +565,22 @@ func (p *ActionPlan) Redacted(operators, reasoning, profiles bool) *ActionPlan {
 		cp.ApprovedBy = ""
 		cp.Steps = make([]PlanStep, len(p.Steps))
 		for i, st := range p.Steps {
-			st.Actor = ""
+			st.Actor, st.Note = "", "" // 核实时写的那句话与谁写的同一档
 			cp.Steps[i] = st
 		}
 	}
 	if !reasoning && p.Source == PlanSourceInvestigation {
-		cp.Title, cp.Rationale, cp.ReasonHidden = "", "", true
+		cp.Title, cp.Rationale, cp.Evidence, cp.ReasonHidden = "", "", nil, true
 	}
 	return &cp
+}
+
+// PlanEvidence 给一条改动当依据的判断（来源报告里证实了的那一条）
+type PlanEvidence struct {
+	Key       string `json:"key"` // 那条判断在报告里的标识；以前的报告没有，为空串
+	Statement string `json:"statement"`
+	Basis     string `json:"basis"`     // 查到了什么
+	EntityKey string `json:"entityKey"` // 那条判断说的是哪个对象
 }
 
 // 放不放得下

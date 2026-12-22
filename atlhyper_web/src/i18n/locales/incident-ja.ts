@@ -182,6 +182,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     plan_withdrawn: "プランを取り消し（未実行）",
     plan_recovered_after_taken: "実行時に回復済み",
     plan_receipt: "実行結果を追記",
+    plan_verified: "実行結果を確認",
     plan_auto_held: "プランを自動実行せず",
     investigation_skipped: "再発したが自動調査はやり直していない",
     followed_by: "新しいインシデントを起票し、このインシデントは終了",

@@ -84,8 +84,8 @@ func TestLateReceipt_NotedOnceAfterConclusion(t *testing.T) {
 	}{
 		"达标之后收到成功":    {2, "1Gi", model.PlanSucceeded, true, model.PlanCodeLateSuccess, ""},
 		"达标之后收到失败":    {2, "1Gi", model.PlanSucceeded, false, model.PlanCodeLateFailure, model.PlanVerifyContradicted},
-		"别处改过，之后收到成功": {2, "2Gi", model.PlanFailed, true, model.PlanCodeLateSuccess, ""},
-		"别处改过，之后收到失败": {2, "2Gi", model.PlanFailed, false, model.PlanCodeLateFailure, ""},
+		"别处改过，之后收到成功": {2, "2Gi", model.PlanFailed, true, model.PlanCodeLateSuccess, model.PlanVerifyResultUnknown},
+		"别处改过，之后收到失败": {2, "2Gi", model.PlanFailed, false, model.PlanCodeLateFailure, model.PlanVerifyResultUnknown},
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := newLinkHarness(t)
@@ -118,28 +118,30 @@ func TestLateReceipt_NotedOnceAfterConclusion(t *testing.T) {
 	}
 }
 
-// 改回去的那条指令没等到结果、记了改回失败，之后回报其实成功了：标待核实；之后回报失败的一致，不标、也不重复记
+// 改回去的那条指令一直没有结果、过了宽限期停下（待核实），之后才回报：成没成都只补记一步，结论与待核实不变
 func TestLateReceipt_RollbackCommand(t *testing.T) {
 	for name, tc := range map[string]struct {
 		success bool
-		steps   []string
-		verify  string
+		code    string
 	}{
-		"其实成功了": {true, []string{"rollback_failed/late_rollback_success"}, model.PlanVerifyContradicted},
-		"确实失败":  {false, []string{}, ""},
+		"其实成功了": {true, model.PlanCodeLateRollbackSuccess},
+		"其实失败了": {false, model.PlanCodeLateRollbackFailure},
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := newLinkHarness(t)
-			id, _ := l.lostAnswer(t)
+			id := l.approve(t, l.propose(t, memChange("1Gi")).ID).ID
+			l.report(t, command.Result{CommandID: l.poll(t).ID, Success: true})
+			l.svc.wg.Wait()
 			var cmd *command.Command
 			l.svc.cmds = noAnswer{CommandService: l.ops, onWait: func() { cmd = l.poll(t) }}
-			l.concludeWith(t, id, 1, "1Gi", model.PlanRollbackFailed)
+			l.concludeWith(t, id, 1, "1Gi", model.PlanRollingBack)
 			if cmd == nil || cmd.ID != lastStep(l.get(t, id)).CommandID {
 				t.Fatalf("改回去的指令应被取走：%+v", cmd)
 			}
+			l.concludeWith(t, id, 1, "1Gi", model.PlanFailed)
 			l.report(t, command.Result{CommandID: cmd.ID, Success: tc.success})
 			got := l.get(t, id)
-			if !slices.Equal(receiptSteps(got), tc.steps) || got.NeedsVerification != tc.verify || got.Status != model.PlanRollbackFailed {
+			if !slices.Equal(receiptSteps(got), []string{model.PlanFailed + "/" + tc.code}) || got.NeedsVerification != model.PlanVerifyRollbackUnknown || got.ConclusionStep().Code != model.PlanCodeResumeUnverified {
 				t.Errorf("%s %v %q", got.Status, receiptSteps(got), got.NeedsVerification)
 			}
 		})

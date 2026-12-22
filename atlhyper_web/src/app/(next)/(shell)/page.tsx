@@ -2,7 +2,7 @@
 
 /**
  * 新界面首页（总览）：简报（状态、标题、正文、故障链或全站 P95、建议的问题）、四个数，
- * 下面是服务、对外入口、节点、日志、事件、最近的变更，各取前几行，链到对应的页。
+ * 有执行结果待核实的改动时写在四个数下面；下面是服务、对外入口、节点、日志、事件、最近的变更，各取前几行，链到对应的页。
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import { useCrumbs } from "@/ui/shell/crumbs";
 import { deviceTimeZone } from "@/ui/format/time";
 import { BriefHero } from "./_home/BriefHero";
 import { HomeChanges, HomeIncidents, HomeIngress, HomeLogs, HomeNodes, HomeServices } from "./_home/HomeCards";
+import { UnverifiedPlans } from "@/ui/plans/UnverifiedPlans";
 import { KpiCards } from "./_home/KpiCards";
 
 export default function NextHome() {
@@ -25,6 +26,7 @@ export default function NextHome() {
     <main className="content">
       <BriefHero query={brief} tz={tz} />
       <KpiCards brief={brief.data} pending={brief.isPending} />
+      <UnverifiedPlans clusterId={clusterId} />
       <HomeServices clusterId={clusterId} />
       <HomeIngress clusterId={clusterId} />
       <HomeNodes clusterId={clusterId} />

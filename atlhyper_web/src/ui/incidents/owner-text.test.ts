@@ -10,6 +10,7 @@ const owner = {
   notNeeded: "不需要认领（计划内的中断）",
   planRecovered: "按方案恢复：{names} 批准了 {n} 份方案",
   planRecoveredHidden: "按方案恢复：{n} 份方案达标",
+  planUnclear: incidentsZh.owner.planUnclear,
   atlhyper: "AtlHyper",
   namesSep: "、",
 };
@@ -20,13 +21,13 @@ const planCopy = {
   plan_succeeded_capture: "抓到了剖析：{object}",
 };
 const changes = { set_resources: "改 CPU / 内存", restart: "滚动重启" };
-const plan = { id: "p1", change: "set_resources", namespace: "shop-dev", name: "plan-sandbox", code: "", auto: false, gaps: [] };
+const plan = { id: "p1", change: "set_resources", namespace: "shop-dev", name: "plan-sandbox", code: "", auto: false, gaps: [], takenOver: null, execution: "" as const };
 
 describe("recoveredText", () => {
   it("按方案恢复：写批准的人与份数；AtlHyper 自己执行的也算一个；看不到操作人时只写份数", () => {
-    expect(recoveredText("plan_recovered", { plans: 2, approvedBy: ["bukahou"], auto: false }, owner)).toBe("按方案恢复：bukahou 批准了 2 份方案");
-    expect(recoveredText("plan_recovered", { plans: 3, approvedBy: ["alice", "bob"], auto: true }, owner)).toBe("按方案恢复：alice、bob、AtlHyper 批准了 3 份方案");
-    expect(recoveredText("plan_recovered", { plans: 2, approvedBy: [], auto: false }, owner)).toBe("按方案恢复：2 份方案达标");
+    expect(recoveredText("plan_recovered", { plans: 2, approvedBy: ["bukahou"], auto: false, unclear: 0 }, owner)).toBe("按方案恢复：bukahou 批准了 2 份方案");
+    expect(recoveredText("plan_recovered", { plans: 3, approvedBy: ["alice", "bob"], auto: true, unclear: 0 }, owner)).toBe("按方案恢复：alice、bob、AtlHyper 批准了 3 份方案");
+    expect(recoveredText("plan_recovered", { plans: 2, approvedBy: [], auto: false, unclear: 0 }, owner)).toBe("按方案恢复：2 份方案达标");
   });
   it("计划内的中断：不需要认领，不说没人认领", () => {
     expect(recoveredText("not_needed", null, owner)).toBe("不需要认领（计划内的中断）");
@@ -57,7 +58,7 @@ describe("planTimelineText", () => {
   it("白名单里的方案没有自动执行：有它自己的一句（中日文都有）", () => {
     expect(incidentsJa.owner.planTimeline.plan_auto_held).toBeTruthy();
     expect(planTimelineText({ kind: "plan_auto_held", plan: { ...plan, change: "restart", namespace: "shop", name: "checkout" } }, incidentsZh.owner.planTimeline, changes, "有人")).toBe(
-      "白名单里的方案没有自动执行（要的几项没齐），留在待批准：滚动重启 · shop/checkout",
+      "白名单里的方案没有自动执行：滚动重启 · shop/checkout",
     );
   });
 });
@@ -67,5 +68,23 @@ describe("planTimelineText（抓剖析）", () => {
     const capture = { ...plan, change: "capture_profile", namespace: "shop", name: "checkout" };
     expect(planTimelineText({ kind: "plan_succeeded", plan: capture }, planCopy, { capture_profile: "抓协程剖析" }, "有人")).toBe("抓到了剖析：shop/checkout");
     expect(planTimelineText({ kind: "plan_approved", actor: "alice", plan: capture }, planCopy, { capture_profile: "抓协程剖析" }, "有人")).toBe("alice 批准了方案：抓协程剖析 · shop/checkout");
+  });
+});
+
+describe("有没有执行回执分开写", () => {
+  it("时间线：没有回执的不写成执行完成，中日文都是", () => {
+    const at = (copy: Record<string, string>, kind: string, execution: "confirmed" | "unknown" | "current_value" | "") => planTimelineText({ kind, plan: { ...plan, execution } }, copy, {}, "x")!;
+    for (const copy of [incidentsZh.owner.planTimeline, incidentsJa.owner.planTimeline]) {
+      expect(at(copy, "plan_executed", "confirmed")).not.toBe(at(copy, "plan_executed", "unknown"));
+      expect(at(copy, "plan_succeeded", "current_value")).not.toBe(at(copy, "plan_succeeded", "confirmed"));
+      expect(at(copy, "plan_executed", "")).toBeTruthy();
+    }
+    expect(at(incidentsZh.owner.planTimeline, "plan_executed", "unknown")).not.toContain("完成");
+  });
+
+  it("恢复了、有达标的方案但说不清：不说按方案恢复，也不说自己恢复的", () => {
+    const text = recoveredText("plan_unclear", { plans: 1, approvedBy: ["alice"], auto: false, unclear: 1 }, owner);
+    expect(text).toContain("说不清");
+    expect(text).not.toBe(owner.selfRecovered);
   });
 });

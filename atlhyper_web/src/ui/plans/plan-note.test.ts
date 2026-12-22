@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { ActionPlan } from "@/api/plans";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
-import { PLAN_IRREVERSIBLE_REASONS, PLAN_STEP_CODES, afterRollbackText, confirmRevertText, planNote } from "./plan-note";
+import { PLAN_IRREVERSIBLE_REASONS, PLAN_STEP_CODES, afterRollbackText, confirmRevertText, planNote, verificationText } from "./plan-note";
 
 const now = new Date("2026-12-04T03:00:00Z");
 const plan = (over: Partial<ActionPlan>): ActionPlan =>
-  ({ status: "proposed", expiresAt: "", steps: [{ at: "2026-12-01T00:00:00Z", status: "proposed", actor: "alice", commandId: "", code: "", unmet: [] }], ...over }) as ActionPlan;
+  ({ status: "proposed", expiresAt: "", steps: [{ at: "2026-12-01T00:00:00Z", status: "proposed", actor: "alice", commandId: "", code: "", unmet: [], note: "", takenOver: null }], ...over }) as ActionPlan;
 
 describe("planNote", () => {
   it("不挂事件、待批准的方案写出到期时刻", () => {
@@ -18,18 +18,19 @@ describe("planNote", () => {
 
   it("作废的方案按原因说：事件关了 / 过了期限", () => {
     const expired = (code: "incident_closed" | "not_approved_in_time") =>
-      plan({ status: "expired", steps: [{ at: "2026-12-08T05:00:00Z", status: "expired", actor: "atlhyper", commandId: "", code, unmet: [] }] });
+      plan({ status: "expired", steps: [{ at: "2026-12-08T05:00:00Z", status: "expired", actor: "atlhyper", commandId: "", code, unmet: [], note: "", takenOver: null }] });
     expect(planNote(expired("incident_closed"), incidentsZh.plans, now)).toContain("事件已经关闭");
     expect(planNote(expired("not_approved_in_time"), incidentsZh.plans, now)).toContain("没人批准");
   });
 
-  it("下了结论的非重启改动写出改动生效靠什么确认的（按后端给的码，中日文都有）", () => {
-    const done = (confirmedBy: ActionPlan["confirmedBy"]) =>
-      plan({ status: "succeeded", confirmedBy, steps: [{ at: "2026-12-08T05:00:00Z", status: "succeeded", actor: "atlhyper", commandId: "", code: "criteria_met", unmet: [] }] });
-    expect(planNote(done("receipt"), incidentsZh.plans, now)).toContain("执行回执确认");
-    expect(planNote(done("current_value"), incidentsZh.plans, now)).toContain("没有拿到执行回执");
-    expect(planNote(done("current_value"), incidentsJa.plans, now)).toContain("現在値");
-    expect(planNote(done(""), incidentsZh.plans, now)).not.toContain("回执");
+  it("三件事的每一种都有中日文；没有执行回执的说法里不写执行成功", () => {
+    for (const s of [incidentsZh.plans, incidentsJa.plans]) {
+      for (const group of [s.facts.labels, s.facts.execution, s.facts.criteria, s.facts.recovery]) {
+        for (const [code, text] of Object.entries(group)) expect(text, code).toBeTruthy();
+      }
+    }
+    expect(incidentsZh.plans.facts.execution.confirmed).toContain("回报执行成功");
+    expect(incidentsZh.plans.facts.execution.current_value).toContain("没有执行回执");
   });
 
   it("没有说明时为空", () => {
@@ -97,7 +98,7 @@ describe("批准被拦下的原因", () => {
 
 describe("afterRollbackText", () => {
   const back = (afterRollback: ActionPlan["afterRollback"], code: ActionPlan["steps"][number]["code"], unmet: ActionPlan["steps"][number]["unmet"] = []) =>
-    plan({ status: "rolled_back", confirmedBy: "", afterRollback, steps: [{ at: "2026-12-08T05:00:00Z", status: "rolled_back", actor: "atlhyper", commandId: "", code, unmet }] });
+    plan({ status: "rolled_back", confirmedBy: "", afterRollback, steps: [{ at: "2026-12-08T05:00:00Z", status: "rolled_back", actor: "atlhyper", commandId: "", code, unmet, note: "", takenOver: null }] });
   const slow = { metric: "service.p99_ms" as const, entityKey: "shop/service/checkout", service: "checkout", op: "lte" as const, value: 260, actual: 900, samples: 500, outcome: "not_met" as const };
 
   it("还在盯 / 恢复了 / 还没恢复（写清哪个服务）/ 没法判（写原因），中日文都有；这几步的代码不再当成方案的说明", () => {
@@ -115,5 +116,47 @@ describe("afterRollbackText", () => {
       }
     }
     expect(afterRollbackText(back("", ""), incidentsZh.plans)).toBeNull();
+  });
+});
+
+describe("verificationText", () => {
+  it("写最近一次核实：谁、生效了没有、看到了什么；结论仍按下结论的那一步写", () => {
+    const at = "2026-12-08T05:00:00Z";
+    const step = (code: ActionPlan["steps"][number]["code"], actor: string, note = "") => ({ at, status: "failed", actor, commandId: "", code, unmet: [], note, takenOver: null });
+    const s = incidentsZh.plans;
+    const p = plan({ status: "failed", confirmedBy: "", steps: [step("result_unverified", "atlhyper"), step("verified_not_effective", "bob", "still 512Mi")] });
+    const text = verificationText(p, s, now);
+    expect(text).toContain("bob");
+    expect(text).toContain(s.verify.outcome.not_effective);
+    expect(text).toContain("still 512Mi");
+    expect(planNote(p, s, now)).toBe(s.codes.result_unverified);
+    expect(verificationText(plan({ status: "failed", steps: [step("result_unverified", "atlhyper")] }), s, now)).toBe("");
+  });
+});
+
+describe("被别处接管而停下", () => {
+  it("写明是谁、什么时候；不知道时刻的不留空位；中日文每一种都有", () => {
+    const step = (takenOver: ActionPlan["steps"][number]["takenOver"]) => ({ at: "2026-12-08T05:00:00Z", status: "failed", actor: "atlhyper", commandId: "", code: "changed_elsewhere" as const, unmet: [], note: "", takenOver });
+    const text = (s: typeof incidentsZh.plans, by: ActionPlan["steps"][number]["takenOver"]) => planNote(plan({ status: "failed", confirmedBy: "", steps: [step(by)] }), s, now);
+    const edited = text(incidentsZh.plans, { kind: "writer", by: "kubectl-edit", at: "2026-12-03T02:00:00Z" });
+    expect(edited).toContain(incidentsZh.plans.codes.changed_elsewhere);
+    expect(edited).toContain("kubectl-edit");
+    for (const s of [incidentsZh.plans, incidentsJa.plans]) {
+      for (const kind of ["writer", "command", "replaced", "hpa", "argo", "argo_unknown"] as const) {
+        const got = text(s, { kind, by: "x", at: "" });
+        expect(got).not.toMatch(/[{}]/);
+        expect(got.length).toBeGreaterThan(s.codes.changed_elsewhere.length);
+      }
+    }
+  });
+});
+
+describe("没有自动执行的原因", () => {
+  it("后端给的每一种都有中日文", () => {
+    for (const s of [incidentsZh.plans, incidentsJa.plans]) {
+      for (const code of ["quota_used", "hpa_managed", "argo_managed", "target_busy", "target_missing", "target_replaced", "superseded", "expired", "plan_state", "error"]) {
+        expect(s.held[code], code).toBeTruthy();
+      }
+    }
   });
 });

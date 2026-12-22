@@ -1,0 +1,107 @@
+package actions
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"testing"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// heldReasons 时间线上「没有自动执行」的几条：对象/原因
+func heldReasons(t *testing.T, f *fakeTimeline) []string {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := []string{}
+	for _, r := range f.rows {
+		if r.EventType != aiops.TimelinePlanAutoHeld {
+			continue
+		}
+		var d aiops.PlanStepDetail
+		if err := json.Unmarshal([]byte(r.Detail), &d); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, r.EntityKey+"/"+d.Code+gapNeeds(d.Gaps))
+	}
+	return out
+}
+
+func restartOf(name string) *model.PlanChange {
+	return &model.PlanChange{Kind: model.ChangeRestart, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: name}}
+}
+
+// 白名单里的方案没有自动执行：不论为什么，原因都记进事件时间线；不发通知；再调查一次给出同样的方案、同样的原因时不重复记
+func TestAutoHeld_ReasonsOnTimeline(t *testing.T) {
+	const db, web = "data/deployment/db", "data/deployment/web"
+	for name, tc := range map[string]struct {
+		prepare   func(t *testing.T, h *harness)
+		proposals []model.InvestigationProposal
+		want      []string
+	}{
+		"名额用完": {nil, []model.InvestigationProposal{{Title: "a", Change: restartOf("db")}, {Title: "b", Change: restartOf("web")}},
+			[]string{web + "/" + model.PlanHeldQuotaUsed}},
+		"归 HPA 管": {func(_ *testing.T, h *harness) { h.setSnap(hpaSnap()) }, []model.InvestigationProposal{{Title: "a", Change: scaleChange(3)}},
+			[]string{db + "/" + model.PlanHeldHPAManaged}},
+		"归 Argo 管": {func(_ *testing.T, h *harness) { h.setSnap(argoSnap(true)) }, []model.InvestigationProposal{{Title: "a", Change: scaleChange(3)}},
+			[]string{db + "/" + model.PlanHeldArgoManaged}},
+		"同一对象正忙": {func(t *testing.T, h *harness) { h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID) }, []model.InvestigationProposal{{Title: "a", Change: restartOf("db")}},
+			[]string{db + "/" + model.PlanHeldTargetBusy}},
+		"对象不在": {nil, []model.InvestigationProposal{{Title: "a", Change: restartOf("web")}}, []string{web + "/" + model.PlanHeldTargetMissing}},
+		"写库出错": {func(_ *testing.T, h *harness) { h.svc.repo = &brokenApprove{h.db.ActionPlans} }, []model.InvestigationProposal{{Title: "a", Change: restartOf("db")}},
+			[]string{db + "/" + model.PlanHeldError}},
+		"要的几项没齐": {func(_ *testing.T, h *harness) { h.incidents.close("inc-other") }, []model.InvestigationProposal{{Title: "a", Change: restartOf("db")}}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			if tc.prepare != nil {
+				tc.prepare(t, h)
+			}
+			tl := h.withTimeline()
+			policy := scaleAllowlist()
+			reports := h.autoReady(policy)
+			reports.byIncident["inc-1"] = []int64{7}
+			if tc.want == nil { // 对照：报告没有依据 → 缺的几项，没有代码
+				reports.findings[7] = ""
+				tc.want = []string{db + "/" + model.PlanNeedEvidence}
+			}
+			sent := len(h.activity.kinds())
+			for round := 0; round < 2; round++ {
+				if err := h.svc.ProposeFromReport(context.Background(), "c1", "inc-1", 7, tc.proposals); err != nil {
+					t.Fatal(err)
+				}
+				h.svc.wg.Wait()
+				if round == 0 {
+					if got := heldReasons(t, tl); !slices.Equal(got, tc.want) {
+						t.Fatalf("记下原因：%v，期望 %v", got, tc.want)
+					}
+				}
+			}
+			got := heldReasons(t, tl)
+			for i, g := range got {
+				if slices.Index(got, g) != i {
+					t.Errorf("同一个原因只记一条：%v", got)
+				}
+			}
+			if name != "名额用完" && len(h.activity.kinds()) != sent {
+				t.Errorf("不发通知：%v", h.activity.kinds())
+			}
+		})
+	}
+	for _, code := range model.PlanHeldReasons {
+		if model.PlanHeldText(code, nil) == model.PlanHeldText("unknown", nil) {
+			t.Errorf("%s 要有说法", code)
+		}
+	}
+}
+
+// brokenApprove 写批准那一条出错
+type brokenApprove struct{ database.ActionPlanRepository }
+
+func (brokenApprove) TransitionGuarded(context.Context, *database.ActionPlan, string, database.ActionPlanStep, database.ActionPlanGuard) (bool, error) {
+	return false, errors.New("db down")
+}

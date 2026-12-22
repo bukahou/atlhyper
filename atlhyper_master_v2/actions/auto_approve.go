@@ -11,8 +11,32 @@ import (
 	"AtlHyper/model_v3/command"
 )
 
+// heldCodes 批准被拦下的错误 → 时间线上写的原因；没列的（读写出错）记 error
+var heldCodes = []struct {
+	err  error
+	code string
+}{
+	{model.ErrPlanTargetBusy, model.PlanHeldTargetBusy},
+	{model.ErrPlanArgoManaged, model.PlanHeldArgoManaged},
+	{model.ErrPlanHPAManaged, model.PlanHeldHPAManaged},
+	{model.ErrPlanTargetMissing, model.PlanHeldTargetMissing},
+	{model.ErrPlanTargetReplaced, model.PlanHeldTargetReplaced},
+	{model.ErrPlanSuperseded, model.PlanHeldSuperseded},
+	{model.ErrPlanExpired, model.PlanHeldExpired},
+	{model.ErrPlanState, model.PlanHeldMoved},
+}
+
+func heldCodeOf(err error) string {
+	for _, h := range heldCodes {
+		if errors.Is(err, h.err) {
+			return h.code
+		}
+	}
+	return model.PlanHeldError
+}
+
 // autoApprove 3 档白名单里的方案：以 atlhyper 的名义批准并执行，写一条来源为 ai 的审计；
-// 同一对象正忙等批准失败时方案留在待批准，审计照写失败。
+// 同一对象正忙等批准失败时方案留在待批准，审计照写失败，原因记进事件时间线。
 // 执行那一刻自动执行要的几项（gapsOf + 授权）缺任何一项时不执行、方案留在待批准，审计与事件时间线记下缺的几项，返回 held = true
 func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) (held bool) {
 	start := s.now().UTC()
@@ -24,7 +48,7 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) (
 	if gaps := heldGaps(err); gaps != nil {
 		log.Info("白名单里的方案没有自动执行：要的几项没齐，留在待批准", "plan", plan.ID, "gaps", gapsJSON(gaps))
 		entry.StatusCode, entry.ErrorMessage, entry.PlanGapsJSON = 409, err.Error(), gapsJSON(gaps)
-		s.recordAutoHeld(context.WithoutCancel(ctx), plan, start, gaps)
+		s.recordAutoHeld(context.WithoutCancel(ctx), plan, start, "", gaps)
 		if aerr := s.audit.Create(context.WithoutCancel(ctx), entry); aerr != nil {
 			log.Error("写没有自动执行的审计失败", "plan", plan.ID, "err", aerr)
 		}
@@ -49,6 +73,7 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) (
 		log.Warn("白名单里的方案没能下发，记失败暂时写不进库，之后补记", "plan", plan.ID, "err", err)
 		entry.StatusCode, entry.ErrorMessage = 503, err.Error()
 	case err != nil:
+		s.recordAutoHeld(context.WithoutCancel(ctx), plan, start, heldCodeOf(err), nil)
 		log.Warn("白名单里的方案没能自己执行，留在待批准", "plan", plan.ID, "err", err)
 		entry.StatusCode, entry.ErrorMessage = 409, err.Error()
 		if !isApproveConflict(err) {
