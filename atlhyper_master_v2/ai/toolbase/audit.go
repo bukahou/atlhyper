@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/truncate"
+	"AtlHyper/model_v3/apm"
 )
 
 // 失败的类别（审计的错误信息、MCP 的错误码都用它；按错误类型判，⛔ 不看文字）
@@ -22,12 +23,36 @@ const (
 	CodeWithheld         = "withheld"
 	CodeInvalidParams    = "invalid_params"
 	CodeUnknownTool      = "unknown_tool"
+	CodeNotFound         = "not_found" // 查的对象不在（退回给调用方改了再来，不是工具坏了）
 	CodeTimeout          = "timeout"
 	CodeUnavailable      = "unavailable" // 依赖暂时不可用（集群离线）
 	// CodeCodeBudgetExhausted 这一次调查读代码的次数用完了（一次调查里代码工具与对代码托管的请求都有上限）
 	CodeCodeBudgetExhausted = "code_budget_exhausted"
 	CodeFailed              = "failed"
+	// 入口确定集群时自己判定的失败（MCP）：记进同一张审计表
+	CodeClusterRequired = "cluster_required"  // 有多个集群，必须指定
+	CodeClusterNotFound = "cluster_not_found" // 指定的集群没有在上报
+	CodeNoCluster       = "no_cluster"        // 当前没有任何集群在上报
 )
+
+// ErrorTypeOf 审计里的失败类别 → 链路 error.type 同一套的类别（「AI 应用」页按工具把两处的数合在一起）；空串 = 成功
+func ErrorTypeOf(code string) string {
+	switch code {
+	case CodeFailed:
+		return apm.ToolErrorOther
+	case CodeClusterRequired, CodeClusterNotFound:
+		return apm.ToolErrorInvalidParams
+	case CodeNoCluster:
+		return CodeUnavailable
+	}
+	return code // 其余与 apm.ToolError* 同名，或没有对应的（超时、依赖不可用、读代码的次数用完）原样
+}
+
+// AuditKeysOf 一个通道的工具调用在审计里记的来源与资源（按它查）
+func AuditKeysOf(ch Channel) (source, resource string) {
+	a := policyOf(ch).audit
+	return a.source, a.resource
+}
 
 // maxAuditBodyRunes 审计里记的调用说明（通道、参数、档）的上限
 const maxAuditBodyRunes = 2000
@@ -45,6 +70,8 @@ func FailureCode(err error) string {
 		return CodeInvalidParams
 	case errors.Is(err, toolkit.ErrUnknownTool):
 		return CodeUnknownTool
+	case errors.Is(err, toolkit.ErrNotFound):
+		return CodeNotFound
 	case errors.Is(err, context.DeadlineExceeded):
 		return CodeTimeout
 	case errors.Is(err, model.ErrClusterOffline):
@@ -64,6 +91,8 @@ func AuditStatus(code string) int {
 		return http.StatusForbidden
 	case CodeInvalidParams, CodeUnknownTool:
 		return http.StatusBadRequest
+	case CodeNotFound:
+		return http.StatusNotFound
 	case CodeTimeout:
 		return http.StatusGatewayTimeout
 	case CodeUnavailable:
@@ -84,20 +113,24 @@ type AuditRecord struct {
 	Duration  time.Duration
 	CommandID string       // 这次调用经 Agent 下发的第一条指令
 	Target    *toolkit.Ref // 这次调用查的第一个对象
-	Includes  []string     // 结果除命中的用法之外还带了哪几类内容（如工作负载现状里的容器日志）
+	// ResultChars 交出去的结果有多少个字符（截断之前；失败为 0，不记）
+	ResultChars int
+	Includes    []string // 结果除命中的用法之外还带了哪几类内容（如工作负载现状里的容器日志）
 	// Redactions 结果（或失败说明）交出去之前兜底换掉的计数
 	Redactions []scrub.Count
 }
 
 // auditBody 审计里记的调用说明
 type auditBody struct {
-	Channel   Channel         `json:"channel"`
-	Via       string          `json:"via,omitempty"`
-	Cluster   string          `json:"cluster,omitempty"`
-	Arguments json.RawMessage `json:"arguments,omitempty"`
-	Access    *toolkit.Access `json:"access,omitempty"`
-	Label     string          `json:"label,omitempty"`
-	Includes  []string        `json:"includes,omitempty"`
+	Channel Channel `json:"channel"`
+	Via     string  `json:"via,omitempty"`
+	Cluster string  `json:"cluster,omitempty"`
+	// ResultChars 结果有多少个字符（「AI 应用」页按工具数它）；失败的不记
+	ResultChars int             `json:"resultChars,omitempty"`
+	Arguments   json.RawMessage `json:"arguments,omitempty"`
+	Access      *toolkit.Access `json:"access,omitempty"`
+	Label       string          `json:"label,omitempty"`
+	Includes    []string        `json:"includes,omitempty"`
 	// Redactions 交出去的结果与这里记的参数，兜底各换掉了几处疑似凭据（只计数）
 	Redactions []scrub.Count `json:"redactions,omitempty"`
 }
@@ -122,7 +155,7 @@ func AuditEntry(c Caller, call Call, rec AuditRecord) *database.AuditLog {
 	if json.Valid([]byte(params)) {
 		args = json.RawMessage(params)
 	}
-	body := marshalAuditBody(auditBody{Channel: c.Channel, Via: c.Via, Cluster: call.ClusterID, Arguments: args, Access: rec.Access, Label: rec.Label, Includes: rec.Includes,
+	body := marshalAuditBody(auditBody{Channel: c.Channel, Via: c.Via, Cluster: call.ClusterID, ResultChars: rec.ResultChars, Arguments: args, Access: rec.Access, Label: rec.Label, Includes: rec.Includes,
 		Redactions: scrub.Merge(rec.Redactions, argCounts)})
 	status := rec.Status
 	if status == 0 {

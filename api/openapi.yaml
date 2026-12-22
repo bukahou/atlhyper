@@ -16874,6 +16874,123 @@ components:
         selected:
           type: boolean
           description: 当前筛的就是这一项
+    GenAITools:
+      type: object
+      additionalProperties: false
+      required: [items, traces, mcpCounted, mcpUnavailable, reusedConclusions]
+      description: 「按工具」一栏：每个工具在这段时间里用得怎样。数取自汇总已经查到的那一份链路，经 MCP 的调用取自审计
+      properties:
+        items:
+          type: array
+          description: 用得多的在前；AtlHyper 现在的工具没被用过的也列（calls 为 0），筛了别的服务时不列
+          items:
+            $ref: '#/components/schemas/GenAIToolItem'
+        traces:
+          type: string
+          enum: [ok, none, agent_outdated]
+          description: 链路里的工具明细有没有：none = 最近 7 天没有 AtlHyper 自己调大模型的链路，对话与调查里调了几次不知道；agent_outdated = Agent 是旧版、不带每次工具的明细，同样是不知道，不是没调过
+        mcpCounted:
+          type: boolean
+          description: 经 MCP 的调用算进来了；筛了别的服务或某个模型时不算
+        mcpUnavailable:
+          type: boolean
+          description: 该算进来而审计没读到：MCP 那部分不知道，不是没有
+        reusedConclusions:
+          nullable: true
+          description: 这段时间里自动深度分析沿用上一份结论、没有再做的；筛了别的服务或模型、没读到时为 null
+          allOf:
+          - $ref: '#/components/schemas/GenAIReusedConclusions'
+    GenAIReusedConclusions:
+      type: object
+      additionalProperties: false
+      required: [count, tokens]
+      properties:
+        count:
+          type: integer
+          description: 沿用了几次
+        tokens:
+          type: integer
+          format: int64
+          description: 按各自上一份用了多少 token 合计，约等于少花的（没记下用量的不算）
+    GenAIToolItem:
+      type: object
+      additionalProperties: false
+      required: [name, service, namespace, environment, kind, mcp, calls, errors, errorCount, p50Ms, p95Ms, avgResultChars, uses, perInvestigation, investigations, usedIn]
+      properties:
+        name:
+          type: string
+        service:
+          type: string
+          description: 哪个服务的工具（AtlHyper 自己的为它在链路里的服务名）
+        namespace:
+          type: string
+        environment:
+          type: string
+        kind:
+          type: string
+          enum: [current, report, other]
+          description: current = AtlHyper 现在给 AI 用的工具；report = AtlHyper 交报告用的（不是查东西的工具）；other = 别的服务的工具，或 AtlHyper 已经去掉、改了名的
+        mcp:
+          type: boolean
+          description: 现在开放给 MCP
+        calls:
+          type: integer
+        errors:
+          type: array
+          description: 按失败类别（多的在前）
+          items:
+            $ref: '#/components/schemas/GenAIToolErrorCount'
+        errorCount:
+          type: integer
+        p50Ms:
+          type: number
+          nullable: true
+          description: 没调过时为 null
+        p95Ms:
+          type: number
+          nullable: true
+        avgResultChars:
+          type: integer
+          format: int64
+          nullable: true
+          description: 成功的几次交给模型的结果平均多少个字符；没记下大小时为 null（没调过、别的服务、旧版主控记的）
+        uses:
+          type: array
+          description: 哪种用途调了几次（多的在前）；use.key 为 mcp 的是外部 AI 客户端经 MCP 调的
+          items:
+            $ref: '#/components/schemas/GenAIToolUseCount'
+        perInvestigation:
+          type: number
+          nullable: true
+          description: 每次调查平均调几次 = 调查里调的次数 ÷ investigations；这段时间没有调查时为 null；经 MCP 调的不算
+        investigations:
+          type: integer
+          description: 这个服务会调工具的那几种用途这段时间一共几次（从不调工具的，如摘要，不算）
+        usedIn:
+          type: integer
+          description: 其中几次用到了这个工具
+    GenAIToolErrorCount:
+      type: object
+      additionalProperties: false
+      required: [code, count, returned]
+      properties:
+        code:
+          type: string
+          description: 失败类别（与一步的 errorType 同一套，如 invalid_params、not_found、timeout、tool_error、unavailable）
+        count:
+          type: integer
+        returned:
+          type: boolean
+          description: 没执行、把原因退回给模型改了再来（设计里的一步，不是工具坏了）
+    GenAIToolUseCount:
+      type: object
+      additionalProperties: false
+      required: [use, calls]
+      properties:
+        use:
+          $ref: '#/components/schemas/GenAIUse'
+        calls:
+          type: integer
     GenAIUses:
       type: object
       additionalProperties: false
@@ -16889,10 +17006,13 @@ components:
       - daily
       - items
       - errorReasons
+      - tools
       - truncated
       - instrumented
       - reason
       properties:
+        tools:
+          $ref: '#/components/schemas/GenAITools'
         services:
           type: array
           description: 筛选下拉：这段时间调过的服务（按命名空间 + 服务分，次数多的在前，不受筛选影响）

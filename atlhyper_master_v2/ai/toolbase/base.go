@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"go.opentelemetry.io/otel/metric"
 
@@ -192,7 +193,8 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 		}
 	}
 	b.egress.record(ctx, c.Channel, call.Name, res.Redactions)
-	if c.ResultLimit > 0 && len([]rune(res.ForModel)) > c.ResultLimit {
+	rec.ResultChars = utf8.RuneCountInString(res.ForModel)
+	if c.ResultLimit > 0 && rec.ResultChars > c.ResultLimit {
 		res.ForModel, res.Truncated = truncate.Runes(res.ForModel, c.ResultLimit, "…(已截断)"), true
 		if res.ToStore != "" {
 			res.ToStore = truncate.Runes(res.ToStore, c.ResultLimit, "…(已截断)")

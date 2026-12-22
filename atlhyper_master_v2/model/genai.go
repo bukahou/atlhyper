@@ -124,6 +124,8 @@ type GenAIUses struct {
 	Daily         GenAIDaily         `json:"daily"`
 	Items         []GenAIUseItem     `json:"items"`
 	ErrorReasons  []GenAIReasonCount `json:"errorReasons"`
+	// Tools 「按工具」一栏
+	Tools GenAITools `json:"tools"`
 	// Truncated 调用太多，只统计了最新的一批
 	Truncated bool `json:"truncated"`
 	// Services / Models 筛选下拉：这段时间调过的服务与用到的模型（次数多的在前，不受筛选影响）

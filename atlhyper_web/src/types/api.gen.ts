@@ -8004,7 +8004,78 @@ export interface components {
             /** @description 当前筛的就是这一项 */
             selected: boolean;
         };
+        /** @description 「按工具」一栏：每个工具在这段时间里用得怎样。数取自汇总已经查到的那一份链路，经 MCP 的调用取自审计 */
+        GenAITools: {
+            /** @description 用得多的在前；AtlHyper 现在的工具没被用过的也列（calls 为 0），筛了别的服务时不列 */
+            items: components["schemas"]["GenAIToolItem"][];
+            /**
+             * @description 链路里的工具明细有没有：none = 最近 7 天没有 AtlHyper 自己调大模型的链路，对话与调查里调了几次不知道；agent_outdated = Agent 是旧版、不带每次工具的明细，同样是不知道，不是没调过
+             * @enum {string}
+             */
+            traces: "ok" | "none" | "agent_outdated";
+            /** @description 经 MCP 的调用算进来了；筛了别的服务或某个模型时不算 */
+            mcpCounted: boolean;
+            /** @description 该算进来而审计没读到：MCP 那部分不知道，不是没有 */
+            mcpUnavailable: boolean;
+            /** @description 这段时间里自动深度分析沿用上一份结论、没有再做的；筛了别的服务或模型、没读到时为 null */
+            reusedConclusions: components["schemas"]["GenAIReusedConclusions"] | null;
+        };
+        GenAIReusedConclusions: {
+            /** @description 沿用了几次 */
+            count: number;
+            /**
+             * Format: int64
+             * @description 按各自上一份用了多少 token 合计，约等于少花的（没记下用量的不算）
+             */
+            tokens: number;
+        };
+        GenAIToolItem: {
+            name: string;
+            /** @description 哪个服务的工具（AtlHyper 自己的为它在链路里的服务名） */
+            service: string;
+            namespace: string;
+            environment: string;
+            /**
+             * @description current = AtlHyper 现在给 AI 用的工具；report = AtlHyper 交报告用的（不是查东西的工具）；other = 别的服务的工具，或 AtlHyper 已经去掉、改了名的
+             * @enum {string}
+             */
+            kind: "current" | "report" | "other";
+            /** @description 现在开放给 MCP */
+            mcp: boolean;
+            calls: number;
+            /** @description 按失败类别（多的在前） */
+            errors: components["schemas"]["GenAIToolErrorCount"][];
+            errorCount: number;
+            /** @description 没调过时为 null */
+            p50Ms: number | null;
+            p95Ms: number | null;
+            /**
+             * Format: int64
+             * @description 成功的几次交给模型的结果平均多少个字符；没记下大小时为 null（没调过、别的服务、旧版主控记的）
+             */
+            avgResultChars: number | null;
+            /** @description 哪种用途调了几次（多的在前）；use.key 为 mcp 的是外部 AI 客户端经 MCP 调的 */
+            uses: components["schemas"]["GenAIToolUseCount"][];
+            /** @description 每次调查平均调几次 = 调查里调的次数 ÷ investigations；这段时间没有调查时为 null；经 MCP 调的不算 */
+            perInvestigation: number | null;
+            /** @description 这个服务会调工具的那几种用途这段时间一共几次（从不调工具的，如摘要，不算） */
+            investigations: number;
+            /** @description 其中几次用到了这个工具 */
+            usedIn: number;
+        };
+        GenAIToolErrorCount: {
+            /** @description 失败类别（与一步的 errorType 同一套，如 invalid_params、not_found、timeout、tool_error、unavailable） */
+            code: string;
+            count: number;
+            /** @description 没执行、把原因退回给模型改了再来（设计里的一步，不是工具坏了） */
+            returned: boolean;
+        };
+        GenAIToolUseCount: {
+            use: components["schemas"]["GenAIUse"];
+            calls: number;
+        };
         GenAIUses: {
+            tools: components["schemas"]["GenAITools"];
             /** @description 筛选下拉：这段时间调过的服务（按命名空间 + 服务分，次数多的在前，不受筛选影响） */
             services: components["schemas"]["GenAIFilterOption"][];
             /** @description 筛选下拉：用到的模型 */

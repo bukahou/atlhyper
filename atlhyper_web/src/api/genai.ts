@@ -7,6 +7,8 @@ import { get } from "./request";
 export type GenAIUses = components["schemas"]["GenAIUses"];
 export type GenAIUse = components["schemas"]["GenAIUse"];
 export type GenAIUseItem = components["schemas"]["GenAIUseItem"];
+export type GenAITools = components["schemas"]["GenAITools"];
+export type GenAIToolItem = components["schemas"]["GenAIToolItem"];
 export type GenAITokenSum = components["schemas"]["GenAITokenSum"];
 export type GenAIReasonCode = components["schemas"]["GenAIReasonCode"];
 export type GenAICallList = components["schemas"]["GenAICallList"];

@@ -17,6 +17,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/entrypath"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
+	"AtlHyper/atlhyper_master_v2/genai"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/atlhyper_master_v2/postmortem"
@@ -146,6 +147,8 @@ type Router struct {
 	// conformanceRecheck 接入体检的立刻重查；nil = 接口 404
 	conformanceRecheck handler.ConformanceRechecker
 	auditRetention     time.Duration
+	// ownAITools AtlHyper 自己的 AI 工具清单与不在链路里的记录；零值 = 「AI 应用」页按工具那一栏只有链路里见过的
+	ownAITools genai.OwnTools
 	// conversationRetention AI 对话多久没再提问就删（提问页照着说）
 	conversationRetention time.Duration
 }
@@ -158,6 +161,9 @@ func (r *Router) SetNotifyTester(t adminHandler.NotifyTester) { r.notifyTester =
 
 // SetAuditRetention 审计记录保留多久（审计页照着说）
 func (r *Router) SetAuditRetention(d time.Duration) { r.auditRetention = d }
+
+// SetOwnAITools 注入 AtlHyper 自己的 AI 工具清单与不在链路里的记录（「AI 应用」页按工具那一栏）
+func (r *Router) SetOwnAITools(own genai.OwnTools) { r.ownAITools = own }
 
 // SetConversationRetention AI 对话多久没再提问就删（提问页照着说）
 func (r *Router) SetConversationRetention(d time.Duration) { r.conversationRetention = d }
@@ -300,6 +306,7 @@ func (r *Router) registerRoutes() {
 	// 创建 Handlers — 可观测性 (package observe)
 	nodeMetricsH := observeHandler.NewNodeMetricsHandler(r.service, r.service, r.service)
 	observeH := observeHandler.NewObserveHandler(r.service, r.service)
+	observeH.SetOwnAITools(r.ownAITools)
 
 	// 创建 Handlers — SLO (package slo)
 	sloH := sloHandler.NewSLOHandler(r.service, r.service)

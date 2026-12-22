@@ -32,6 +32,8 @@ const (
 
 	// AttrErrorType 通用约定的失败类别（低基数的枚举值，不是错误文字）
 	AttrErrorType = "error.type"
+	// ErrorTypeOther 约定里「出错了、但没有更具体的类别」的取值
+	ErrorTypeOther = "_OTHER"
 )
 
 // gen_ai.operation.name 的取值
@@ -58,6 +60,8 @@ const (
 const (
 	// AtlHyperAttrIncidentID 事件分析 / 复盘起草这次调用是为哪个事件（invoke_agent 段上）
 	AtlHyperAttrIncidentID = "atlhyper.incident.id"
+	// AtlHyperAttrToolResultChars 一次工具调用交给模型的结果有多少个字符（execute_tool 段上；失败的不记）
+	AtlHyperAttrToolResultChars = "atlhyper.tool.result_chars"
 	// AtlHyperEventFirstChunk 问模型的那一段收到第一块回答的时刻（段事件，事件时间减段开始 = 首个 token 时间）
 	AtlHyperEventFirstChunk = "atlhyper.first_chunk"
 )

@@ -72,6 +72,10 @@ func TestChatLoop_AgentAndToolSpans(t *testing.T) {
 	if spanAttr(agentSpan, apm.GenAIAttrAgentName) != apm.GenAIAgentInvestigate || spanAttr(agentSpan, apm.GenAIAttrConversationID) != "42" {
 		t.Errorf("用途与会话：%v", agentSpan.Attributes())
 	}
+	// 结果多大：按字符数（「AI 应用」页按工具数它）
+	if got := spanAttr(toolSpan, apm.AtlHyperAttrToolResultChars); got != "2" {
+		t.Errorf("结果字符数：%q", got)
+	}
 	if toolSpan.Parent().SpanID() != agentSpan.SpanContext().SpanID() || spanAttr(toolSpan, apm.GenAIAttrToolName) != "look" {
 		t.Errorf("工具段挂在这次调用下面：%v", toolSpan.Attributes())
 	}

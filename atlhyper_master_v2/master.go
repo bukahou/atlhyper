@@ -31,11 +31,13 @@ import (
 	"AtlHyper/atlhyper_master_v2/codelocate/imagemeta"
 	"AtlHyper/atlhyper_master_v2/codelocate/live"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
+	"AtlHyper/atlhyper_master_v2/genai"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"context"
 	"fmt"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -707,6 +709,7 @@ func NewMaster() (*Master, error) {
 		AuditRetention:     cfg.Database.AuditRetention,
 
 		ConversationRetention: cfg.Database.AIConversationRetention,
+		OwnAITools:            ownAITools(cfg, aiService.Tools().Names(), mcpEntry != nil, db.AIToolStats),
 	})
 	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 
@@ -957,4 +960,22 @@ func (m *Master) Database() *database.DB {
 // Service 获取 Service 实例（供测试使用）
 func (m *Master) Service() service.Service {
 	return m.service
+}
+
+// ownAITools 「AI 应用」页按工具那一栏要的 AtlHyper 自己那几样：链路里报的身份、现在的工具清单（哪几个开放给 MCP、
+// 哪几个是交报告用的）、审计与时间线里的记录
+func ownAITools(cfg *config.AppConfig, names []string, mcpEnabled bool, stats database.AIToolStatsRepository) genai.OwnTools {
+	service, namespace, env := telemetry.SelfIdentity(context.Background(), cfg.Telemetry)
+	var exposed []string
+	if mcpEnabled {
+		exposed = mcpserver.ExposedToolNames()
+	}
+	own := genai.OwnTools{Self: model.ServiceIdentity{Name: service, Namespace: namespace, Environment: env}, Records: genai.NewOwnRecords(stats)}
+	for _, name := range names {
+		own.Tools = append(own.Tools, model.GenAIOwnTool{Name: name, MCP: slices.Contains(exposed, name)})
+	}
+	for _, name := range enricher.ReportToolNames() {
+		own.Tools = append(own.Tools, model.GenAIOwnTool{Name: name, Report: true})
+	}
+	return own
 }
