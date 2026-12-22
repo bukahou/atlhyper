@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -32,6 +33,22 @@ func TestAPISpec_PermissionEnumMatchesTable(t *testing.T) {
 	slices.Sort(inSpec)
 	slices.Sort(inTable)
 	if !slices.Equal(inSpec, inTable) {
+		t.Errorf("规格 %v\n权限表 %v", inSpec, inTable)
+	}
+}
+
+// 规格里写的「每个权限最低要几级」与权限表一致：不经 Go 的一方（浏览器测试的假后端）按它裁剪，不另抄一份
+func TestAPISpec_PermissionLevelsMatchTable(t *testing.T) {
+	spec, err := contract.Spec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	inSpec, _ := spec.Components.Schemas["Permission"].Value.Extensions["x-min-levels"].(map[string]any)
+	inTable := map[string]any{}
+	for _, g := range middleware.PermissionTable() {
+		inTable[string(g.Permission)] = float64(g.MinLevel)
+	}
+	if !maps.Equal(inSpec, inTable) {
 		t.Errorf("规格 %v\n权限表 %v", inSpec, inTable)
 	}
 }

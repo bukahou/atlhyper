@@ -10046,6 +10046,39 @@ components:
       type: string
       description: 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
       enum: [cluster.read, events.read, metrics.read, slo.read, apm.summary.read, logs.stats.read, aiops.read, workload.env.read, logs.read, traces.read, commands.read, github.status.read, ai.chat, profiles.read, code.read, capacity.refresh, ai.conversation.delete, secret.read, pod.logs.read, cluster.operate, audit.read, notify.manage, slo.manage, ai.analyze, ai.settings.read, incident.manage, genai.content.read, user.manage, ai.settings.write, github.manage, clusters.manage]
+      # 每个权限最低要几级（与 middleware/permission.go 的权限表一致，测试核对）：浏览器测试的假后端按它裁剪
+      x-min-levels:
+        cluster.read: 0
+        events.read: 0
+        metrics.read: 0
+        slo.read: 0
+        apm.summary.read: 0
+        logs.stats.read: 0
+        aiops.read: 0
+        workload.env.read: 1
+        logs.read: 1
+        traces.read: 1
+        commands.read: 1
+        github.status.read: 1
+        ai.chat: 1
+        profiles.read: 1
+        code.read: 1
+        capacity.refresh: 1
+        ai.conversation.delete: 1
+        secret.read: 2
+        pod.logs.read: 2
+        cluster.operate: 2
+        audit.read: 2
+        notify.manage: 2
+        slo.manage: 2
+        ai.analyze: 2
+        ai.settings.read: 2
+        incident.manage: 2
+        genai.content.read: 2
+        user.manage: 3
+        ai.settings.write: 3
+        github.manage: 3
+        clusters.manage: 3
     UserLevel:
       type: integer
       enum: [0, 1, 2, 3]
