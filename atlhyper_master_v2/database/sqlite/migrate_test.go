@@ -291,7 +291,7 @@ func TestMigrate_ServiceAccounts_ExistingV5Database(t *testing.T) {
 func TestMigrate_ServiceAccounts_Down(t *testing.T) {
 	t.Parallel()
 	db := openTestDBAt(t, 6)
-	for _, row := range []struct{ name, kind string }{{"ops", "human"}, {"haro", "service"}} {
+	for _, row := range []struct{ name, kind string }{{"ops", "human"}, {"chatbot", "service"}} {
 		if _, err := db.Exec(`INSERT INTO users (username, password_hash, kind, created_at, updated_at)
 			VALUES (?, 'x', ?, '2026-11-26T00:00:00Z', '2026-11-26T00:00:00Z')`, row.name, row.kind); err != nil {
 			t.Fatal(err)

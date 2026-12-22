@@ -48,7 +48,7 @@ func TestServiceAccountView(t *testing.T) {
 	revoked := time.Date(2026, 11, 26, 8, 0, 0, 0, time.UTC)
 
 	account := &database.User{
-		ID: 7, Username: "haro", DisplayName: "Haro", Role: 1, Status: database.UserStatusActive,
+		ID: 7, Username: "chatbot", DisplayName: "Chatbot", Role: 1, Status: database.UserStatusActive,
 		Kind: database.UserKindService, CreatedAt: created,
 	}
 	tokens := []*database.APIToken{
@@ -60,7 +60,7 @@ func TestServiceAccountView(t *testing.T) {
 
 	got := ServiceAccountView(account, tokens, true, now)
 	want := model.ServiceAccountView{
-		ID: 7, Name: "haro", DisplayName: "Haro", Role: 1, Enabled: true,
+		ID: 7, Name: "chatbot", DisplayName: "Chatbot", Role: 1, Enabled: true,
 		CreatedAt: "2026-11-20T00:00:00Z", LastUsedAt: "2026-11-26T09:30:00Z", CanIssueToken: true,
 		Tokens: []model.APITokenView{
 			{ID: 2, Name: "new", TokenPrefix: "atlp_Ab3", Status: model.APITokenStatusActive, CreatedBy: "admin",

@@ -92,7 +92,7 @@ func (s *stubServiceAccountSvc) RevokeAPIToken(_ context.Context, accountID, tok
 // filledServiceAccountView 每个字段都有值的一行（契约测试要求规格里的每个属性至少出现一次）
 func filledServiceAccountView(id int64, name string) model.ServiceAccountView {
 	return model.ServiceAccountView{
-		ID: id, Name: name, DisplayName: "Haro", Role: 1, Enabled: true,
+		ID: id, Name: name, DisplayName: "Chatbot", Role: 1, Enabled: true,
 		CreatedAt: "2026-11-20T00:00:00Z", LastUsedAt: "2026-11-26T09:30:00Z", CanIssueToken: true,
 		Tokens: []model.APITokenView{{
 			ID: 2, Name: "prod", TokenPrefix: "atlp_Ab3", Status: model.APITokenStatusRevoked, CreatedBy: "admin",
@@ -125,7 +125,7 @@ func newServiceAccountHandlerForTest(svc *stubServiceAccountSvc) *ServiceAccount
 }
 
 func TestServiceAccountList_MatchesSpec(t *testing.T) {
-	svc := &stubServiceAccountSvc{views: []model.ServiceAccountView{filledServiceAccountView(7, "haro")}}
+	svc := &stubServiceAccountSvc{views: []model.ServiceAccountView{filledServiceAccountView(7, "chatbot")}}
 	rec := serve(newServiceAccountHandlerForTest(svc).List, serviceAccountRequest(http.MethodGet, ""))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
@@ -151,12 +151,12 @@ func TestServiceAccountList_Empty(t *testing.T) {
 func TestServiceAccountCreate(t *testing.T) {
 	svc := &stubServiceAccountSvc{}
 	rec := serve(newServiceAccountHandlerForTest(svc).Create,
-		serviceAccountRequest(http.MethodPost, `{"name":"haro","displayName":"Haro","role":0}`))
+		serviceAccountRequest(http.MethodPost, `{"name":"chatbot","displayName":"Chatbot","role":0}`))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d：%s", rec.Code, rec.Body)
 	}
 	contract.AssertResponse(t, http.MethodPost, serviceAccountsPath, http.StatusCreated, rec.Body.Bytes())
-	if svc.created == nil || svc.created.Name != "haro" || svc.created.Role == nil || *svc.created.Role != 0 {
+	if svc.created == nil || svc.created.Name != "chatbot" || svc.created.Role == nil || *svc.created.Role != 0 {
 		t.Errorf("交给 service 的请求不对：%+v", svc.created)
 	}
 }
@@ -169,10 +169,10 @@ func TestServiceAccountCreate_Failures(t *testing.T) {
 		wantStatus int
 	}{
 		{"请求体不是 JSON", `not json`, nil, http.StatusBadRequest},
-		{"多出规格里没有的字段", `{"name":"haro","role":0,"kind":"human"}`, nil, http.StatusBadRequest},
-		{"输入不合规", `{"name":"haro","role":3}`, fmt.Errorf("%w：等级", model.ErrInvalidServiceAccountInput), http.StatusBadRequest},
+		{"多出规格里没有的字段", `{"name":"chatbot","role":0,"kind":"human"}`, nil, http.StatusBadRequest},
+		{"输入不合规", `{"name":"chatbot","role":3}`, fmt.Errorf("%w：等级", model.ErrInvalidServiceAccountInput), http.StatusBadRequest},
 		{"账号名已被占用", `{"name":"admin","role":0}`, database.ErrUsernameTaken, http.StatusConflict},
-		{"存储故障", `{"name":"haro","role":0}`, errors.New("disk I/O error at /var/lib/master.db"), http.StatusInternalServerError},
+		{"存储故障", `{"name":"chatbot","role":0}`, errors.New("disk I/O error at /var/lib/master.db"), http.StatusInternalServerError},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -198,7 +198,7 @@ func TestServiceAccountUpdate(t *testing.T) {
 		opsErr     error
 		wantStatus int
 	}{
-		{"修改成功", "7", `{"displayName":"Haro","role":2,"enabled":false}`, nil, http.StatusOK},
+		{"修改成功", "7", `{"displayName":"Chatbot","role":2,"enabled":false}`, nil, http.StatusOK},
 		{"id 不是数字", "abc", `{"displayName":"","role":0,"enabled":true}`, nil, http.StatusBadRequest},
 		{"id 不是正数", "0", `{"displayName":"","role":0,"enabled":true}`, nil, http.StatusBadRequest},
 		{"请求体不是 JSON", "7", `{`, nil, http.StatusBadRequest},
@@ -207,7 +207,7 @@ func TestServiceAccountUpdate(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			svc := &stubServiceAccountSvc{opsErr: c.opsErr, views: []model.ServiceAccountView{filledServiceAccountView(7, "haro")}}
+			svc := &stubServiceAccountSvc{opsErr: c.opsErr, views: []model.ServiceAccountView{filledServiceAccountView(7, "chatbot")}}
 			rec := serve(newServiceAccountHandlerForTest(svc).Update, serviceAccountRequest(http.MethodPut, c.body, c.id))
 			if rec.Code != c.wantStatus {
 				t.Fatalf("status = %d, want %d：%s", rec.Code, c.wantStatus, rec.Body)
