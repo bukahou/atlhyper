@@ -64,6 +64,11 @@ test("流式回答来一句转一句，不攒到最后", async () => {
   expect(firstSentenceAfter).toBeLessThan(1_000);
 });
 
+test("设计规范页在正式环境里是 404；测试用的那一份打得开", async ({ request }) => {
+  expect((await request.get(web.url + paths.kit())).status()).toBe(404);
+  expect((await request.get(paths.kit())).status()).toBe(200);
+});
+
 test("没设 API_URL 就启动失败，写明缺什么", async () => {
   const { code, output } = await startStandalone({});
   expect(code, output).toBe(1);

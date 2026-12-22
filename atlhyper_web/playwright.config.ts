@@ -34,7 +34,7 @@ export default defineConfig({
   webServer: {
     command: `node_modules/.bin/next start -H 127.0.0.1 -p ${PORT}`,
     url: `http://127.0.0.1:${PORT}/theme-boot.js`,
-    env: { API_URL: NO_BACKEND, NEXT_TELEMETRY_DISABLED: "1" },
+    env: { API_URL: NO_BACKEND, KIT_PAGE: "on", NEXT_TELEMETRY_DISABLED: "1" },
     reuseExistingServer: false,
     // 有几条用例故意连不上后端，页面的代理每次都会打一段报错；起不来时手动跑上面那条命令看原因
     stderr: "ignore",
