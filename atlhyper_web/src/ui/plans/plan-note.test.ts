@@ -151,6 +151,13 @@ describe("被别处接管而停下", () => {
   });
 });
 
+describe("待核实的说明", () => {
+  it("只说不知道执行了没有，不说达标没有：没法判的也会待核实，达标没有由结论那一步说", () => {
+    expect(incidentsZh.plans.needsVerification.result_unknown).not.toContain("达标");
+    expect(incidentsJa.plans.needsVerification.result_unknown).not.toMatch(/目標|未達/);
+  });
+});
+
 describe("没有自动执行的原因", () => {
   it("名额给了另一条、那一条没执行成时也写这一句：不说已经执行过或用掉", () => {
     expect(incidentsZh.plans.held.quota_used).not.toContain("用掉");

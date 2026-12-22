@@ -15,7 +15,7 @@ import (
 const (
 	PlanVerifyContradicted = "receipt_contradicts"  // 后来到的回执与结论相反
 	PlanVerifyConflicting  = "conflicting_receipts" // 同一条指令回报了两个相反的结果
-	// PlanVerifyResultUnknown 改动的那条指令没有执行回执（结果没传回来、Agent 没法确认写没写上、主控重启后查不清），也没达标
+	// PlanVerifyResultUnknown 改动的那条指令没有执行回执（结果没传回来、Agent 没法确认写没写上、主控重启后查不清），方案又没算达标（没达标，或没法判：被别处接管、请求太少、一直没有数据）
 	PlanVerifyResultUnknown = "result_unknown"
 	// PlanVerifyRollbackUnknown 改回去的那条指令没有执行回执，对象现在也不是原值
 	PlanVerifyRollbackUnknown = "rollback_unknown"

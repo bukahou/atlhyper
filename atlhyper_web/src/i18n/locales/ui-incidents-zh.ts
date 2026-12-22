@@ -229,7 +229,7 @@ export const incidentsZh = {
     needsVerification: {
       receipt_contradicts: "待核实：后来收到的执行回执和这里的结论相反。结论没有改、也没有重新执行，请到集群里看一眼改动到底生效没有。",
       conflicting_receipts: "待核实：同一条指令回报了两个相反的结果。没有重新执行，请到集群里看一眼改动到底生效没有。",
-      result_unknown: "待核实：改动的指令已经被 Agent 取走，但结果一直没传回来，也没达标。没有自动改回，请到集群里看一眼改动到底生效没有；核实之前 AtlHyper 不会自动动这个对象。",
+      result_unknown: "待核实：改动的指令已经被 Agent 取走，但执行结果一直没传回来，不知道改没改成。没有自动改回，请到集群里看一眼改动到底生效没有；核实之前 AtlHyper 不会自动动这个对象。",
       rollback_unknown: "待核实：改回去的指令已经被 Agent 取走，但结果一直没传回来，对象现在也不是原值。没有重发，请到集群里看一眼改回去没有；核实之前 AtlHyper 不会自动动这个对象。",
     } satisfies Record<Exclude<Schemas["ActionPlan"]["needsVerification"], "">, string>,
     // 对象被谁接管了、所以停下（后端给的种类）

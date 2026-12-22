@@ -6582,7 +6582,7 @@ export interface components {
                 entityKey: string;
             }[] | null;
             /**
-             * @description 待核实（没有为空串，有人核实之后清空）：receipt_contradicts 下结论之后才到的执行回执与结论相反；conflicting_receipts 同一条指令先后回报了相反的结果；result_unknown 改动的指令没有执行回执、也没达标；rollback_unknown 改回去的指令没有执行回执、对象现在也不是原值。不改原结论、不重新执行，有人去集群里看过之前同一对象不再自动执行（人批准不拦）
+             * @description 待核实（没有为空串，有人核实之后清空）：receipt_contradicts 下结论之后才到的执行回执与结论相反；conflicting_receipts 同一条指令先后回报了相反的结果；result_unknown 改动的指令没有执行回执、方案没算达标（没达标或没法判，看结论那一步）；rollback_unknown 改回去的指令没有执行回执、对象现在也不是原值。不改原结论、不重新执行，有人去集群里看过之前同一对象不再自动执行（人批准不拦）
              * @enum {string}
              */
             needsVerification: "" | "receipt_contradicts" | "conflicting_receipts" | "result_unknown" | "rollback_unknown";
