@@ -17,7 +17,7 @@ import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { Chip } from "@/ui/primitives/basic";
-import { Card } from "@/ui/primitives/layout";
+import { Card, CardBody } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { ChangeRow } from "@/ui/resources/ChangeRow";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -43,21 +43,23 @@ export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetail
   return (
     <>
       <ServiceCharts series={v.series} latencyTarget={v.latencyTarget} marks={marks} />
-      <Card title={r.title} aside={<span>{fill(r.aside, { m: query.data?.sideMinutes ?? 30 })}</span>} className="c12" pad>
-        <QueryBlock query={query} isEmpty={(d) => d.releases.length === 0} empty={query.data?.workload === "" ? r.noWorkload : r.none}>
-          {(d) => (
-            <div className="stack">
-              <div className="row wrap">
-                {d.releases.map((x) => (
-                  <Chip key={x.change.id} on={x === selected} onClick={() => setPicked(x.change.id)}>
-                    {shortDateTime(x.at, now)}
-                  </Chip>
-                ))}
+      <Card title={r.title} aside={<span>{fill(r.aside, { m: query.data?.sideMinutes ?? 30 })}</span>} className="c12">
+        <CardBody>
+          <QueryBlock query={query} isEmpty={(d) => d.releases.length === 0} empty={query.data?.workload === "" ? r.noWorkload : r.none}>
+            {(d) => (
+              <div className="stack">
+                <div className="row wrap">
+                  {d.releases.map((x) => (
+                    <Chip key={x.change.id} on={x === selected} onClick={() => setPicked(x.change.id)}>
+                      {shortDateTime(x.at, now)}
+                    </Chip>
+                  ))}
+                </div>
+                {selected && <ReleaseDetail release={selected} side={d.sideMinutes} limits={{ minutes: d.verdictMinMinutes, requests: d.verdictMinRequests }} now={now} />}
               </div>
-              {selected && <ReleaseDetail release={selected} side={d.sideMinutes} limits={{ minutes: d.verdictMinMinutes, requests: d.verdictMinRequests }} now={now} />}
-            </div>
-          )}
-        </QueryBlock>
+            )}
+          </QueryBlock>
+        </CardBody>
       </Card>
     </>
   );

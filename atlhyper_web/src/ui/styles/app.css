@@ -225,7 +225,6 @@ a.tr:hover{background:var(--raised)}
 .rel.on line{stroke:var(--series);stroke-width:1.5} .rel.on path{fill:var(--series)}
 .rel:focus{outline:none} .rel:focus-visible path{stroke:var(--fg);stroke-width:1}
 .lb{fill:var(--fg4)} .lb.w{fill:var(--warn)} .lb.e{fill:var(--crit)} .lb.s{fill:var(--series)} .lb.d{fill:var(--series);opacity:.45}
-.pm{stroke:var(--fg2);stroke-width:1;stroke-dasharray:3 3} .pml{font:500 11px var(--f-mono);fill:var(--fg)}
 .pt{fill:var(--series);opacity:.7} .pt.e{fill:var(--crit);opacity:1}
 .tt{position:absolute;z-index:3;pointer-events:none;display:grid;gap:3px;background:var(--hover);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:12px;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.55)}
 .tt b{font:500 11px var(--f-mono);color:var(--fg3)}
