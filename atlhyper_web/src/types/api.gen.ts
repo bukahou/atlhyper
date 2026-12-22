@@ -283,6 +283,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/plans/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 撤回批准了、指令还没被 Agent 取走的方案（与取走竞争同一条指令历史，只有一个会成；撤掉后方案结束为 withdrawn） */
+        post: operations["withdrawPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/search": {
         parameters: {
             query?: never;
@@ -3736,10 +3753,10 @@ export interface components {
             /** @description 这次操作下发的指令；展开时用它取 /api/v2/commands/{id}。没有下发指令时不出现 */
             commandId?: string;
             /**
-             * @description 下发的指令的执行状态（列表的「结果」按它显示；「只看失败」包括指令失败、超时或结果未知的）。unknown = 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来，可能已经执行。没有下发指令时不出现
+             * @description 下发的指令的执行状态（列表的「结果」按它显示；「只看失败」包括指令失败、超时、已撤回或结果未知的）。revoked = 已撤回：Agent 取走之前撤掉的，没有执行。unknown = 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来，可能已经执行。没有下发指令时不出现
              * @enum {string}
              */
-            commandStatus?: "pending" | "running" | "success" | "failed" | "timeout" | "unknown";
+            commandStatus?: "pending" | "running" | "success" | "failed" | "timeout" | "unknown" | "revoked";
             /** @description 集群操作是哪一种（scale 调副本数 / restart 重启 / image 换镜像 / cordon / uncordon / logs 读日志 / data 读内容，取自操作接口路径的最后一段）；别的记录不出现 */
             operation?: string;
             /** @description AI / MCP 的工具调用：哪个工具（如 query_cluster）；别的记录不出现 */
@@ -3956,7 +3973,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "node_nic_down" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -5214,7 +5231,7 @@ export interface components {
             name: string;
             /** @description 结果的说明代码（如 criteria_met、command_failed）；没有为空串 */
             code: string;
-            /** @description plan_approved：AtlHyper 按白名单自己执行的（不是人批准的） */
+            /** @description plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）；plan_withdrawn：下发的理由不在了、AtlHyper 自己撤回的（不是人点的） */
             auto: boolean;
             /** @description plan_approved：批准那一刻缺的几项（人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行。别的条目与改版前批准的为空数组 */
             gaps: components["schemas"]["PlanNeedGap"][];
@@ -5222,7 +5239,7 @@ export interface components {
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "severity_capped" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_rollback_recovered" | "plan_rollback_not_recovered" | "plan_rollback_unjudged" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed" | "expected_overdue";
+            kind: "created" | "escalated" | "severity_raised" | "severity_capped" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_rollback_recovered" | "plan_rollback_not_recovered" | "plan_rollback_unjudged" | "plan_withdrawn" | "plan_recovered_after_taken" | "plan_receipt" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed" | "expected_overdue";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -6524,6 +6541,13 @@ export interface components {
         };
         ActionPlan: {
             /**
+             * @description 待核实（没有为空串）：receipt_contradicts 下结论之后才到的执行回执与结论相反；conflicting_receipts 同一条指令先后回报了相反的结果。不改原结论、不重新执行，要有人去集群里看过
+             * @enum {string}
+             */
+            needsVerification: "" | "receipt_contradicts" | "conflicting_receipts";
+            /** @description 现在能不能撤回：执行中、指令还没被 Agent 取走。取走之后撤不掉 */
+            withdrawable: boolean;
+            /**
              * @description 改回去之后按与观察期同一套条件、同样长再盯一段的结果（状态仍是 rolled_back，不挡同一对象上别的方案，也不再动对象）。watching：还在盯；recovered：恢复了；not_recovered：还没恢复（哪几条没达标在那一步的 unmet）；unjudged：没法判，原因在那一步的 code。没改回过、升级前就已改回的为空串
              * @enum {string}
              */
@@ -6599,8 +6623,11 @@ export interface components {
              * @enum {string}
              */
             irreversibleReason: "" | "restart" | "unset_before" | "target_missing" | "target_unverified" | "read_only";
-            /** @enum {string} */
-            status: "proposed" | "executing" | "watching" | "succeeded" | "failed" | "rolling_back" | "rolled_back" | "rollback_failed" | "kept" | "expired";
+            /**
+             * @description withdrawn = 批准之后、指令被 Agent 取走之前撤回了（谁撤的、为什么见最后一步），集群没有改动
+             * @enum {string}
+             */
+            status: "proposed" | "executing" | "watching" | "succeeded" | "failed" | "rolling_back" | "rolled_back" | "rollback_failed" | "kept" | "expired" | "withdrawn";
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -6619,10 +6646,10 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /**
-                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。incident_reopened：没达标，但方案挂的事件已关闭、同一个对象又另开了一起，改回会动到新事件正在看的对象，没有自动改回，等人看。changed_elsewhere 也用于接手时对象已被改成既非方案设的值、也非原值。target_replaced：方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认），现在的不是方案当初看的那一个——接手、观察、改回去都不下发、不改回，记失败等人看。Agent 写之前自己读对象核对出 UID 不是下发时期望的，同样记 target_replaced。target_changed：Agent 写之前自己读对象核对出对象的设定在下发之后被改过（generation 不是下发前核对用的快照里的），没有执行（改回去时没有改回），记失败等人看。awaiting_controller：K8s 的控制器还没处理到这次改动（对象的 generation 比 observedGeneration 新），副本与就绪数还是改动之前的，先不判，状态仍是观察中。controller_caught_up：处理到了，从这一刻起重新盯满观察期。controller_behind：到观察期结束（含顺延）仍没处理到，说不上有没有效，记失败、不改回；旧版 Agent 不报 generation 时分不出，照旧判。rollback_recovered / rollback_not_recovered：改回去之后又盯了一段，恢复了 / 还没恢复（状态仍是 rolled_back）；没法判的用原因本身的代码（too_few_requests、no_data、changed_elsewhere 等）。
+                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。incident_reopened：没达标，但方案挂的事件已关闭、同一个对象又另开了一起，改回会动到新事件正在看的对象，没有自动改回，等人看。changed_elsewhere 也用于接手时对象已被改成既非方案设的值、也非原值。target_replaced：方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认），现在的不是方案当初看的那一个——接手、观察、改回去都不下发、不改回，记失败等人看。Agent 写之前自己读对象核对出 UID 不是下发时期望的，同样记 target_replaced。target_changed：Agent 写之前自己读对象核对出对象的设定在下发之后被改过（generation 不是下发前核对用的快照里的），没有执行（改回去时没有改回），记失败等人看。awaiting_controller：K8s 的控制器还没处理到这次改动（对象的 generation 比 observedGeneration 新），副本与就绪数还是改动之前的，先不判，状态仍是观察中。controller_caught_up：处理到了，从这一刻起重新盯满观察期。controller_behind：到观察期结束（含顺延）仍没处理到，说不上有没有效，记失败、不改回；旧版 Agent 不报 generation 时分不出，照旧判。rollback_recovered / rollback_not_recovered：改回去之后又盯了一段，恢复了 / 还没恢复（状态仍是 rolled_back）；没法判的用原因本身的代码（too_few_requests、no_data、changed_elsewhere 等）。指令被 Agent 取走之前撤回的（状态 withdrawn）：withdrawn 人点了撤回；incident_recovered 批准后事件恢复或关闭了；auto_disabled 自己执行的方案，自动执行被关掉或白名单不再包括它。recovered_after_taken：批准之后、执行完之前事件已经恢复，但指令当时已被取走、照常执行（标记步，状态不变）。late_success / late_failure：方案下结论之后才收到改动那条指令的执行回执（late_rollback_*：改回去那条），只补记，状态与结论不变；conflicting_receipts：同一条指令先后回报了相反的结果，以先存下的为准。
                  * @enum {string}
                  */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "awaiting_controller" | "controller_caught_up" | "controller_behind" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "rollback_managed" | "incident_reopened" | "target_replaced" | "target_changed" | "profile_captured" | "profile_unreached" | "no_profile_target" | "rollback_recovered" | "rollback_not_recovered";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "awaiting_controller" | "controller_caught_up" | "controller_behind" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "rollback_managed" | "incident_reopened" | "target_replaced" | "target_changed" | "profile_captured" | "profile_unreached" | "no_profile_target" | "rollback_recovered" | "rollback_not_recovered" | "withdrawn" | "incident_recovered" | "auto_disabled" | "recovered_after_taken" | "late_success" | "late_failure" | "late_rollback_success" | "late_rollback_failure" | "conflicting_receipts";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;
@@ -8758,7 +8785,7 @@ export interface components {
             commandId: string;
             clusterId?: string;
             /** @enum {string} */
-            status: "pending" | "running" | "success" | "failed" | "timeout" | "unknown";
+            status: "pending" | "running" | "success" | "failed" | "timeout" | "unknown" | "revoked";
             result?: components["schemas"]["CmdResult"];
             /** @description 下发者：页面上的操作为 user:<用户 id>；AI 读集群时为 <通道>:<经由>:<谁>，如 chat:conv:<对话编号>:user:<用户 id>、 analysis:incident:<事件编号>:user:<用户 id>（手动发起的深度分析，复盘为 postmortem:…）、analysis:incident:<事件编号>:system（自动触发）、 mcp:token:<令牌编号>:service_account:<服务账号 id>；早于记下发者的历史为空串 */
             issuer: string;
@@ -11458,10 +11485,10 @@ export interface components {
             data: components["schemas"]["APMCorrelationResult"];
         };
         /**
-         * @description 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行
+         * @description 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行。write_unverified：写请求没等到答复、回读确认不了（或对象上记着更晚的指令），分不清写没写上，没有再写
          * @enum {string}
          */
-        ObserveFailureCode: "not_configured" | "invalid_params" | "timeout" | "unavailable" | "rejected" | "forbidden" | "not_found" | "target_replaced" | "target_changed" | "failed";
+        ObserveFailureCode: "not_configured" | "invalid_params" | "timeout" | "unavailable" | "rejected" | "forbidden" | "not_found" | "target_replaced" | "target_changed" | "write_unverified" | "failed";
         /** @description 观测查询失败的响应：通用说明 + 失败类别 */
         ObserveFailureResponse: {
             /** @description 通用说明（兜底；界面按 code 出提示） */
@@ -12997,6 +13024,56 @@ export interface operations {
                 };
             };
             /** @description 状态不对（plan_state） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    withdrawPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 方案编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已撤回，指令没有执行 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionPlan"];
+                };
+            };
+            /** @description 编号不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这个方案 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 指令已被 Agent 取走、撤不掉，照常执行与观察（plan_command_taken），或方案不在执行中（plan_state） */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -156,12 +156,24 @@ func planTimelineText(it aiops.IncidentTimelineItem) string {
 		return "方案没达标，改回原值也失败了" + change
 	case aiops.TimelinePlanRollbackRecovered, aiops.TimelinePlanRollbackNotRecovered, aiops.TimelinePlanRollbackUnjudged:
 		return "方案" + model.PlanAfterRollbackText(it.Plan.Code) + change
+	case aiops.TimelinePlanWithdrawn:
+		return withdrawnTimelineText(it) + change
+	case aiops.TimelinePlanRecoveredAfterTaken, aiops.TimelinePlanReceipt:
+		return planCodeText(it.Plan.Code) + change
 	}
 	text := "方案失败" + change
 	if it.Plan.Code != "" {
 		text += "：" + planCodeText(it.Plan.Code)
 	}
 	return text
+}
+
+// withdrawnTimelineText 批准之后、执行之前撤回的那一条：人撤的写谁，AtlHyper 自己撤的写为什么
+func withdrawnTimelineText(it aiops.IncidentTimelineItem) string {
+	if it.Plan.Auto {
+		return "方案在执行之前撤回：" + planCodeText(it.Plan.Code)
+	}
+	return who(it.Actor) + " 撤回了方案，指令还没被 Agent 取走，没有执行"
 }
 
 // captureTimelineText 抓剖析的方案（只读：没有观察、没有达标与改回）
@@ -177,6 +189,10 @@ func captureTimelineText(it aiops.IncidentTimelineItem) string {
 		return "没有自动抓协程剖析（" + target + "），留在待批准：缺 " + model.PlanNeedGapsText(it.Plan.Gaps)
 	case aiops.TimelinePlanSucceeded:
 		return "抓到了协程剖析（" + target + "）"
+	case aiops.TimelinePlanWithdrawn:
+		return withdrawnTimelineText(it) + "（抓协程剖析，" + target + "）"
+	case aiops.TimelinePlanReceipt:
+		return planCodeText(it.Plan.Code) + "（抓协程剖析，" + target + "）"
 	}
 	text := "没抓到协程剖析（" + target + "）"
 	if it.Plan.Code != "" {

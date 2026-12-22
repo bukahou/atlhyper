@@ -229,14 +229,54 @@ type CommandHistory struct {
 	TargetNamespace string
 	TargetName      string
 	Params          string // JSON
-	Status          string // pending / running / success / failed / timeout
+	Status          string // command.Status*：pending 等 Agent 来取 / running 已取走 / success / failed / timeout 没取走 / revoked 已撤回 / unknown 结果未知
 	Result          string // JSON
 	ErrorMessage    string
 	CreatedAt       time.Time
 	StartedAt       *time.Time
 	FinishedAt      *time.Time
 	DurationMs      int64
+	// ConflictResult 与已存下的结果相反的另一份回执（结论的 JSON，同 Result）：两条都留，Status 以先存下的为准；没有为空串
+	ConflictResult string
+	ConflictAt     *time.Time
 }
+
+// ResultRecord 要记进指令历史的一份执行结果
+type ResultRecord struct {
+	CommandID string
+	// Reporter 回报方的集群；非空而历史属于另一个集群时不记（空串 = 不核对）
+	Reporter string
+	// Status 落成哪种状态（command.Status* 的 success / failed / unknown）
+	Status string
+	// ResultJSON 结论（不含输出）；ErrorMessage 执行方的原始错误
+	ResultJSON, ErrorMessage string
+	At                       time.Time
+	// Note 方案下发的指令：方案已有结论时要不要补记（nil = 不补）
+	Note PlanReceiptRule
+}
+
+// ResultOutcome 记结果的结果（CommandHistoryRepository.RecordResult）
+type ResultOutcome int
+
+const (
+	ResultNoRecord  ResultOutcome = iota // 没有这条历史（不留痕的查询，或过了保留期已清）
+	ResultNotOwned                       // 指令属于另一个集群，没记
+	ResultStored                         // 记下了
+	ResultDuplicate                      // 已有同样的结论，什么都没改
+	ResultConflict                       // 已有相反的结论：原来的不动，这一份另外留下
+)
+
+// CommandClaim 交给 Agent 之前占这条指令的结果（CommandHistoryRepository.Claim）
+type CommandClaim int
+
+const (
+	// CommandClaimed 占到了：历史已记执行中，可以交出去
+	CommandClaimed CommandClaim = iota
+	// CommandClaimLost 历史在、但已不是等待中（被撤回、判了超时，或已交出去过）：⛔ 不能交
+	CommandClaimLost
+	// CommandClaimNoRecord 没有这条历史（不留痕的查询）
+	CommandClaimNoRecord
+)
 
 // CommandQueryOpts 命令查询选项
 type CommandQueryOpts struct {

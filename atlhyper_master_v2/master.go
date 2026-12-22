@@ -470,6 +470,8 @@ func NewMaster() (*Master, error) {
 		Bus:            bus,
 		Processor:      proc,
 		CmdRepo:        db.Command,
+		Gate:           planner,                 // 方案的指令交给 Agent 之前再核对一次：事件恢复了、自动执行关了的撤掉
+		NoteReceipt:    actions.NoteLateReceipt, // 方案已有结论之后才到的回执补记进方案与事件时间线
 
 		AuthMode:         agentEntry.authMode,
 		Clusters:         db.Cluster,

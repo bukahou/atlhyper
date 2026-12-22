@@ -43,6 +43,8 @@ func (f *fakeCmds) CreateCommand(_ context.Context, req *model.CreateCommandRequ
 	return &model.CreateCommandResponse{CommandID: req.CommandID, Status: "pending"}, nil
 }
 
+func (f *fakeCmds) WithdrawCommand(string) {}
+
 func (f *fakeCmds) WaitCommandResult(ctx context.Context, cmdID string, _ time.Duration) (*command.Result, error) {
 	f.mu.Lock()
 	f.waited++

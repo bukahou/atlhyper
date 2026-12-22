@@ -536,20 +536,24 @@ func (s *PlanService) isRunning(id string) bool {
 }
 
 // settle 按下发结果迁状态：
-// 成功 → 观察；停机打断 → 不动（留在执行中，重启后由观察循环按现值接上）；
-// 到时限没被取走（已撤回，什么都没改）→ 失败；取走了结果没回来 → 照常观察；其余 → 失败
+// 成功 → 观察；停机打断 → 不动（留在执行中，重启后由观察循环按现值接上）；被撤回 → 不动（撤回那一方已写好）；
+// 到时限没被取走（已撤回，什么都没改）→ 失败；取走了结果没回来、或 Agent 没法确认写没写上 → 照常观察；其余 → 失败
 func (s *PlanService) settle(id, cmdID string, err error) {
 	switch {
 	case err == nil:
 		s.settleStep(id, model.PlanExecuting, model.PlanWatching, cmdID, "")
+		s.noteRecoveredAfterTaken(id)
 	case s.ctx.Err() != nil:
 		log.Info("停机打断了方案执行，重启后接着处理", "plan", id)
+	case errors.Is(err, mq.ErrWithdrawn):
+		log.Info("方案的指令在被取走之前撤回了", "plan", id) // 撤回时方案已一并改成已撤回（同一个事务）
 	case errors.Is(err, mq.ErrNotDelivered):
 		log.Warn("方案的指令没被 Agent 取走，已撤回", "plan", id)
 		s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeNotDelivered)
-	case errors.Is(err, mq.ErrWaitTimeout):
-		log.Warn("方案的指令已被取走、结果没回来，照常观察", "plan", id)
+	case errors.Is(err, mq.ErrWaitTimeout), errors.Is(err, errWriteUnverified):
+		log.Warn("方案的指令已被取走，结果没回来或 Agent 没法确认写没写上，照常观察", "plan", id, "err", err)
 		s.settleStep(id, model.PlanExecuting, model.PlanWatching, cmdID, model.PlanCodeResultUnknown)
+		s.noteRecoveredAfterTaken(id)
 	default:
 		log.Warn("方案执行失败", "plan", id, "err", err)
 		s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, errPlanCode(err))
@@ -671,7 +675,13 @@ func (s *PlanService) writeStep(ctx context.Context, id, from string, step datab
 	for _, change := range also {
 		change(row)
 	}
-	ok, err := s.repo.Transition(ctx, row, from, step)
+	write := s.repo.Transition
+	if !model.PlanIsOpen(step.Status) { // 下结论：判完到写下之间刚到的回执在同一个事务里补上
+		write = func(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep) (bool, error) {
+			return s.repo.Conclude(ctx, p, from, step, NoteLateReceipt)
+		}
+	}
+	ok, err := write(ctx, row, from, step)
 	if err != nil {
 		log.Error("改方案状态失败", "plan", id, "to", step.Status, "err", err)
 		return false, err
@@ -770,6 +780,7 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 			p.ConfirmedBy = st.ConfirmedBy // 下结论的那一步（只有一步会记）
 		}
 	}
+	p.Withdrawable = s.withdrawable(ctx, p)
 	if keepsChange(p) {
 		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
 			match, known := currentMatches(snap, p.Change)
@@ -787,8 +798,8 @@ func keepsChange(p *model.ActionPlan) bool {
 	if p.Change.IsReadOnly() {
 		return false
 	}
-	if p.Status == model.PlanFailed && len(p.Steps) > 0 {
-		return p.Steps[len(p.Steps)-1].Code == model.PlanCodeIncidentReopened
+	if st := p.ConclusionStep(); p.Status == model.PlanFailed && st != nil {
+		return st.Code == model.PlanCodeIncidentReopened
 	}
 	return p.Status == model.PlanSucceeded
 }

@@ -105,6 +105,7 @@ var commandStatusText = map[string]string{
 	command.StatusFailed:  "失败",
 	command.StatusTimeout: "超时",
 	command.StatusUnknown: "结果未知",
+	command.StatusRevoked: "已撤回",
 }
 
 // commandActionText 写指令的动作

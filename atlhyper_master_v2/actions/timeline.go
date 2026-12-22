@@ -18,9 +18,10 @@ var timelineKinds = map[string]string{
 	model.PlanFailed:         aiops.TimelinePlanFailed,
 	model.PlanRolledBack:     aiops.TimelinePlanRolledBack,
 	model.PlanRollbackFailed: aiops.TimelinePlanRollbackFailed,
+	model.PlanWithdrawn:      aiops.TimelinePlanWithdrawn,
 }
 
-// recordTimeline 方案在 at 到了 status 这一步（与步骤表同一个时刻）：挂在事件上时记一条时间线（actor 只在批准那一步给）。
+// recordTimeline 方案在 at 到了 status 这一步（与步骤表同一个时刻）：挂在事件上时记一条时间线（actor 只在批准与撤回那一步给）。
 // 记不下只留日志、不影响方案本身：方案的步骤表才是这些事实的出处
 func (s *PlanService) recordTimeline(ctx context.Context, row *database.ActionPlan, at time.Time, status, actor, code string) {
 	kind := timelineKindOf(row, status, code)

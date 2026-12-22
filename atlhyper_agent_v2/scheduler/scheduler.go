@@ -89,6 +89,9 @@ type Scheduler struct {
 	lastLoopDone atomic.Int64
 	lastPushOK   atomic.Int64
 
+	// outbox 当场没报成的写指令结果，留着按退避重报
+	outbox resultOutbox
+
 	// reportBackoff 指令结果回报的重试节奏（零值用 defaultReportBackoff）
 	reportBackoff wait.Backoff
 }
@@ -125,8 +128,9 @@ func (s *Scheduler) Start(ctx context.Context) error {
 	s.ctx, s.cancel = context.WithCancel(ctx)
 	s.startedAt.Store(time.Now().UnixNano())
 
-	// 启动后台任务: 快照 + OTel 刷新 + ops轮询 + ai轮询 + 心跳
-	s.wg.Add(5)
+	// 启动后台任务: 快照 + OTel 刷新 + ops轮询 + ai轮询 + 心跳 + 没报成的结果重报
+	s.wg.Add(6)
+	go s.runOutboxLoop()
 	go s.runSnapshotLoop()     // K8s 快照采集与推送（附上最近一次的 OTel 概览）
 	go s.runOTelLoop()         // OTel 概览刷新（ClickHouse 查询，慢也不拖住快照）
 	go s.runCommandLoop("ops") // 系统操作指令轮询
@@ -147,6 +151,7 @@ func (s *Scheduler) Stop() error {
 		s.cancel() // 通知所有 goroutine 停止
 	}
 	s.wg.Wait() // 等待所有 goroutine 退出
+	s.flushOutbox()
 	if s.probeSvc != nil {
 		if err := s.probeSvc.Close(context.Background()); err != nil {
 			log.Warn("关闭外部探测的导出连接失败", "err", err)
@@ -417,8 +422,10 @@ func (s *Scheduler) pollAndExecuteCommands(topic string) (bool, error) {
 			if target := commandTarget(cmd); target != "" {
 				record = append(record, "target", target)
 			}
-			// 上报结果（独立预算：执行超时后也要能报回去；失败按退避重试）
-			if err := s.reportResult(result); err != nil {
+			// 上报结果（独立预算：执行超时后也要能报回去；失败按退避重试，写指令的仍没报成就留着）
+			if err := s.reportResult(result); err != nil && s.keepUnreported(cmd, result, err) {
+				log.Warn(masterFailureMessage("指令结果没报成，留着稍后再报（不会重新执行）", err), append(record, "err", err)...)
+			} else if err != nil {
 				log.Error(masterFailureMessage("指令结果回报失败", err), append(record, "err", err)...)
 			} else if !result.Success {
 				log.Warn("指令执行失败", append(record, "error", result.Error)...)
@@ -432,20 +439,24 @@ func (s *Scheduler) pollAndExecuteCommands(topic string) (bool, error) {
 }
 
 // reportResult 回报指令结果：每次尝试有自己的超时，网络类失败按退避重试；
-// 身份或协议版本被拒不重试（重试也不会好）。Master 按指令 ID 落结果，重复回报是幂等的
+// 身份或协议版本被拒、Master 明说不会收的不重试（重试也不会好）。Master 按指令 ID 落结果，重复回报是幂等的
 func (s *Scheduler) reportResult(result *command.Result) error {
 	backoff := s.reportBackoff
 	if backoff.Steps == 0 {
 		backoff = defaultReportBackoff
 	}
 	retriable := func(err error) bool {
-		return s.ctx.Err() == nil && !errors.Is(err, gateway.ErrMasterRejectedIdentity) && !gateway.IsProtocolRejection(err)
+		return s.ctx.Err() == nil && !errors.Is(err, gateway.ErrMasterRejectedIdentity) && !gateway.IsProtocolRejection(err) &&
+			!gateway.ResultRefusedForGood(err)
 	}
-	return retry.OnError(backoff, retriable, func() error {
-		reportCtx, cancel := context.WithTimeout(s.ctx, durationOr(s.config.CommandReportTimeout, defaultCommandReportTimeout))
-		defer cancel()
-		return s.masterGw.ReportResult(reportCtx, result)
-	})
+	return retry.OnError(backoff, retriable, func() error { return s.reportOnce(s.ctx, result) })
+}
+
+// reportOnce 回报一次，有自己的超时
+func (s *Scheduler) reportOnce(ctx context.Context, result *command.Result) error {
+	reportCtx, cancel := context.WithTimeout(ctx, durationOr(s.config.CommandReportTimeout, defaultCommandReportTimeout))
+	defer cancel()
+	return s.masterGw.ReportResult(reportCtx, result)
 }
 
 // =============================================================================

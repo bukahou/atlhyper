@@ -3,6 +3,7 @@ package actions
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
@@ -42,10 +43,16 @@ type agentFailure struct{ code, msg string }
 
 func (e *agentFailure) Error() string { return "Agent 执行失败: " + e.msg }
 
+// errWriteUnverified Agent 说写没写上分不清（command.CodeWriteUnverified）：与等不到结果一样按结果未知处理
+var errWriteUnverified = errors.New("Agent 没法确认写没写上")
+
 // failedResult 把失败的执行结果变成错误（成功时为 nil）
 func failedResult(res *command.Result) error {
 	if res.Success {
 		return nil
+	}
+	if res.Code == command.CodeWriteUnverified {
+		return fmt.Errorf("%w: %s", errWriteUnverified, res.Error)
 	}
 	return &agentFailure{code: res.Code, msg: res.Error}
 }

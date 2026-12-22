@@ -83,6 +83,9 @@ var afterRollbackActivity = map[string]aiops.ActivityKind{
 
 // timelineKindOf 方案的这一步记进事件时间线的种类；不记的为空串
 func timelineKindOf(row *database.ActionPlan, status, code string) string {
+	if code == model.PlanCodeRecoveredAfterTaken {
+		return aiops.TimelinePlanRecoveredAfterTaken
+	}
 	if model.PlanWatchMarker(code) {
 		return "" // 标记步（滚动完成、等控制器）只决定从哪起盯，不是一次新的执行
 	}

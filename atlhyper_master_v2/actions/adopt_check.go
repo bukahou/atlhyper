@@ -60,7 +60,7 @@ func (s *PlanService) previousOutcome(planID, cmdID string) (prevOutcome, string
 		return prevSucceeded, ""
 	case command.StatusFailed:
 		return prevFailed, storedFailurePlanCode(row.Result)
-	case command.StatusTimeout:
+	case command.StatusTimeout, command.StatusRevoked:
 		return prevNotTaken, ""
 	}
 	return prevUnknown, ""
@@ -119,6 +119,8 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 		return false
 	case prev == prevNotTaken && original && takenOver == takeoverUnknown:
 		return false // 判不了归不归 HPA 管：不重发，与这一轮数据不能用一样下一轮再看
+	case prev == prevNotTaken && original && s.withdrawResend(plan, cmdID):
+		return false // 批准之后事件已恢复，或自动执行已关：不再下发
 	case prev == prevNotTaken && original:
 		log.Info("上一条指令没被取走、对象还是原值，重新下发", "plan", plan.ID, "previous", cmdID)
 		return s.relaunch(plan, snap)

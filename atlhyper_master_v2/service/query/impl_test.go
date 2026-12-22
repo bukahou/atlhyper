@@ -42,6 +42,8 @@ type mockBus struct{}
 
 func (m *mockBus) EnqueueCommand(clusterID, topic string, cmd *command.Command) error { return nil }
 func (m *mockBus) GetCommandStatus(cmdID string) (*command.Status, error)             { return nil, nil }
+func (m *mockBus) WithdrawCommand(string) {}
+
 func (m *mockBus) WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error) {
 	return nil, nil
 }
@@ -181,7 +183,19 @@ func (m *mockAuditRepo) Count(ctx context.Context, opts database.AuditQueryOpts)
 type mockCommandRepo struct{}
 
 func (m *mockCommandRepo) Create(ctx context.Context, cmd *database.CommandHistory) error { return nil }
-func (m *mockCommandRepo) Update(ctx context.Context, cmd *database.CommandHistory) error { return nil }
+func (m *mockCommandRepo) UpdateFrom(context.Context, *database.CommandHistory, ...string) (bool, error) {
+	return true, nil
+}
+func (m *mockCommandRepo) RecordResult(context.Context, database.ResultRecord) (database.ResultOutcome, error) {
+	return database.ResultStored, nil
+}
+
+func (m *mockCommandRepo) Claim(context.Context, string, time.Time) (database.CommandClaim, error) {
+	return database.CommandClaimed, nil
+}
+func (m *mockCommandRepo) Revoke(context.Context, string, string, time.Time) (bool, error) {
+	return true, nil
+}
 func (m *mockCommandRepo) GetByCommandID(ctx context.Context, cmdID string) (*database.CommandHistory, error) {
 	return nil, nil
 }

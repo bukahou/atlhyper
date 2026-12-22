@@ -1,11 +1,11 @@
 import { QueryClient, type MutationOptions } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ approvePlan: vi.fn(), keepPlan: vi.fn(), listPlans: vi.fn() }));
+const api = vi.hoisted(() => ({ approvePlan: vi.fn(), keepPlan: vi.fn(), withdrawPlan: vi.fn(), listPlans: vi.fn() }));
 vi.mock("@/api/plans", () => api);
 
 import { capacityKeys, planKeys } from "./keys";
-import { approvePlanMutation, keepPlanMutation } from "./plans";
+import { approvePlanMutation, keepPlanMutation, withdrawPlanMutation } from "./plans";
 
 const incident = planKeys.incident("c1", "inc-1");
 const rightsizing = capacityKeys.rightsizing("c1");
@@ -23,6 +23,7 @@ describe("批准 / 只要方案之后重取哪些", () => {
   const actions = [
     ["批准", () => approvePlanMutation(), api.approvePlan],
     ["只要方案", () => keepPlanMutation(), api.keepPlan],
+    ["撤回", () => withdrawPlanMutation(), api.withdrawPlan],
   ] as const;
 
   it.each(actions)("%s 从容量页生成的方案：容量建议跟着重取", async (_name, options, call) => {

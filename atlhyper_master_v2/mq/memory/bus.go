@@ -27,7 +27,7 @@ type MemoryBus struct {
 	commandsMu sync.RWMutex
 
 	// 指令结果等待者（用于同步等待）
-	commandWaiters   map[string]chan *command.Result
+	commandWaiters   map[string]chan waitOutcome
 	commandWaitersMu sync.Mutex
 
 	// 生命周期
@@ -37,6 +37,12 @@ type MemoryBus struct {
 	maxQueueLen    int
 	idleQueueTTL   time.Duration
 	staleStatusTTL time.Duration
+}
+
+// waitOutcome 等到了什么：结果，或不会再有结果的原因（被撤回）
+type waitOutcome struct {
+	result *command.Result
+	err    error
 }
 
 // commandQueue 单个集群的指令队列
@@ -61,7 +67,7 @@ func NewMemoryBus() *MemoryBus {
 	return &MemoryBus{
 		queues:         make(map[string]*commandQueue),
 		commands:       make(map[string]*command.Status),
-		commandWaiters: make(map[string]chan *command.Result),
+		commandWaiters: make(map[string]chan waitOutcome),
 		stopCh:         make(chan struct{}),
 		maxQueueLen:    defaultMaxQueueLen,
 		idleQueueTTL:   defaultIdleQueueTTL,
@@ -136,19 +142,39 @@ func (b *MemoryBus) EnqueueCommand(clusterID, topic string, cmd *command.Command
 	b.commands[cmd.ID] = &command.Status{
 		CommandID: cmd.ID,
 		ClusterID: clusterID,
+		Action:    cmd.Action,
 		Status:    command.StatusPending,
 		Issuer:    cmd.CreatedBy,
 		CreatedAt: cmd.CreatedAt,
 	}
 	b.commandsMu.Unlock()
 
-	// 通知等待者
+	q.notifyWaiting()
+
+	log.Debug("指令已入队", "cmd", cmd.ID, "cluster", clusterID, "topic", topic)
+	return nil
+}
+
+// notifyWaiting 叫醒一个在等指令的长轮询
+func (q *commandQueue) notifyWaiting() {
 	select {
 	case q.waiting <- struct{}{}:
 	default:
 	}
+}
 
-	log.Debug("指令已入队", "cmd", cmd.ID, "cluster", clusterID, "topic", topic)
+// ReturnCommand 见 mq.Consumer：放回最前，不看队列上限（它本来就在队列里）
+func (b *MemoryBus) ReturnCommand(clusterID, topic string, cmd *command.Command) error {
+	if err := contract.CheckTopic(topic); err != nil {
+		return err
+	}
+	q := b.getOrCreateQueue(clusterID, topic)
+	q.mu.Lock()
+	q.commands = slices.Insert(q.commands, 0, cmd)
+	q.lastActive = time.Now()
+	q.mu.Unlock()
+	b.updateCommandStatus(cmd.ID, command.StatusPending)
+	q.notifyWaiting()
 	return nil
 }
 
@@ -227,11 +253,25 @@ func (b *MemoryBus) updateCommandStatus(cmdID, status string) {
 
 	if cs, ok := b.commands[cmdID]; ok {
 		cs.Status = status
-		if status == command.StatusRunning {
+		switch status {
+		case command.StatusRunning:
 			now := time.Now()
 			cs.StartedAt = &now
+		case command.StatusPending:
+			cs.StartedAt = nil
 		}
 	}
+}
+
+// Tracked 见 mq.Consumer
+func (b *MemoryBus) Tracked(cmdID string) (string, bool) {
+	b.commandsMu.RLock()
+	defer b.commandsMu.RUnlock()
+	cs, ok := b.commands[cmdID]
+	if !ok {
+		return "", false
+	}
+	return cs.Action, true
 }
 
 // AckCommand 见 mq.Consumer
@@ -259,28 +299,44 @@ func (b *MemoryBus) AckCommand(clusterID, cmdID string, result *command.Result) 
 	cs.FinishedAt = &now
 	cs.Result = result
 
-	if result.Success {
-		cs.Status = command.StatusSuccess
-	} else {
-		cs.Status = command.StatusFailed
-	}
+	cs.Status = result.FinalStatus()
 	finalStatus := cs.Status
 
 	b.commandsMu.Unlock()
 
-	// 唤醒等待者
+	b.wakeWaiter(cmdID, waitOutcome{result: result})
+
+	log.Debug("指令已完成", "cmd", cmdID, "status", finalStatus)
+	return result, nil
+}
+
+// wakeWaiter 把等到的东西交给同步等待方（没有人在等时什么都不做）
+func (b *MemoryBus) wakeWaiter(cmdID string, out waitOutcome) {
 	b.commandWaitersMu.Lock()
+	defer b.commandWaitersMu.Unlock()
 	if ch, ok := b.commandWaiters[cmdID]; ok {
 		select {
-		case ch <- result:
+		case ch <- out:
 		default:
 		}
 		delete(b.commandWaiters, cmdID)
 	}
-	b.commandWaitersMu.Unlock()
+}
 
-	log.Debug("指令已完成", "cmd", cmdID, "status", finalStatus)
-	return result, nil
+// WithdrawCommand 见 mq.Producer
+func (b *MemoryBus) WithdrawCommand(cmdID string) {
+	b.removeQueued(cmdID)
+	b.commandsMu.Lock()
+	if cs, ok := b.commands[cmdID]; ok {
+		if cs.Result != nil {
+			b.commandsMu.Unlock()
+			return
+		}
+		now := time.Now()
+		cs.Status, cs.StartedAt, cs.FinishedAt = command.StatusRevoked, nil, &now
+	}
+	b.commandsMu.Unlock()
+	b.wakeWaiter(cmdID, waitOutcome{err: contract.ErrWithdrawn})
 }
 
 // GetCommandStatus 获取指令状态。
@@ -302,7 +358,7 @@ func (b *MemoryBus) GetCommandStatus(cmdID string) (*command.Status, error) {
 func (b *MemoryBus) WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error) {
 	// 先登记等待，再查是否已完成：AckCommand 先写结果再唤醒等待方，
 	// 这样结果不论在哪一刻到达，不是被下面的检查读到，就是唤醒这个 channel（不会丢唤醒）
-	ch := make(chan *command.Result, 1)
+	ch := make(chan waitOutcome, 1)
 
 	b.commandWaitersMu.Lock()
 	b.commandWaiters[cmdID] = ch
@@ -316,9 +372,12 @@ func (b *MemoryBus) WaitCommandResult(ctx context.Context, cmdID string, timeout
 	}()
 
 	b.commandsMu.RLock()
-	if cs, ok := b.commands[cmdID]; ok && cs.Result != nil {
+	if cs, ok := b.commands[cmdID]; ok && (cs.Result != nil || cs.Status == command.StatusRevoked) {
 		result := cs.Result
 		b.commandsMu.RUnlock()
+		if result == nil {
+			return nil, contract.ErrWithdrawn
+		}
 		b.releaseOutput(cmdID)
 		return result, nil
 	}
@@ -326,13 +385,17 @@ func (b *MemoryBus) WaitCommandResult(ctx context.Context, cmdID string, timeout
 
 	// 等待结果、超时、或 ctx 取消
 	select {
-	case result := <-ch:
+	case out := <-ch:
+		if out.err != nil {
+			return nil, out.err
+		}
 		b.releaseOutput(cmdID)
-		return result, nil
+		return out.result, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-time.After(timeout):
-		if b.withdrawQueued(cmdID) {
+		if b.removeQueued(cmdID) {
+			b.updateCommandStatus(cmdID, command.StatusTimeout)
 			return nil, contract.ErrNotDelivered
 		}
 		return nil, contract.ErrWaitTimeout
@@ -350,9 +413,9 @@ func (b *MemoryBus) releaseOutput(cmdID string) {
 	}
 }
 
-// withdrawQueued 还在队列里（没被 Agent 取走）的指令撤回并记为超时；已取走的返回 false。
-// 查找与移除在队列锁内完成，与取指令互斥：不会出现「撤回了、Agent 也拿到了」
-func (b *MemoryBus) withdrawQueued(cmdID string) bool {
+// removeQueued 还在队列里（没被 Agent 取走）的指令拿掉；已取走的返回 false。
+// 查找与移除在队列锁内完成，与取指令互斥：不会出现「拿掉了、Agent 也拿到了」
+func (b *MemoryBus) removeQueued(cmdID string) bool {
 	b.queuesMu.RLock()
 	queues := make([]*commandQueue, 0, len(b.queues))
 	for _, q := range b.queues {
@@ -365,7 +428,6 @@ func (b *MemoryBus) withdrawQueued(cmdID string) bool {
 			if c.ID == cmdID {
 				q.commands = append(q.commands[:i], q.commands[i+1:]...)
 				q.mu.Unlock()
-				b.updateCommandStatus(cmdID, command.StatusTimeout)
 				return true
 			}
 		}

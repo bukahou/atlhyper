@@ -244,6 +244,7 @@ interface CommandsTranslations {
   outcomeFailed: string;
   /** 等到上限指令仍未结束 */
   outcomeStillRunning: string;
+  outcomeUnknown: string;
 }
 
 // AI Settings 页面翻译
@@ -528,6 +529,7 @@ export interface ObserveFailureTranslations {
   notFound: string;
   targetReplaced: string;
   targetChanged: string;
+  writeUnverified: string;
   failed: string;
 }
 

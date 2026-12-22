@@ -1,6 +1,7 @@
 package mock
 
 import (
+	"AtlHyper/model_v3/command"
 	"context"
 
 	"AtlHyper/atlhyper_agent_v2/model"
@@ -35,13 +36,14 @@ func (m *PodRepository) GetLogs(ctx context.Context, namespace, name string, opt
 
 // GenericRepository mock
 type GenericRepository struct {
+	// Guards 每次写带来的护栏，按先后
+	Guards                 []command.WriteGuard
 	DeletePodFn            func(ctx context.Context, namespace, name string, opts model.DeleteOptions) error
 	ScaleWorkloadFn        func(ctx context.Context, kind, namespace, name string, replicas int32) error
 	RestartWorkloadFn      func(ctx context.Context, kind, namespace, name string) error
 	UpdateWorkloadImageFn  func(ctx context.Context, kind, namespace, name, container, image string) error
 	SetWorkloadResourcesFn func(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error
 	// WorkloadIdentityFn 不设时返回空 UID 与 generation 0
-	WorkloadIdentityFn func(ctx context.Context, kind, namespace, name string) (string, int64, error)
 	CordonNodeFn       func(ctx context.Context, name string) error
 	UncordonNodeFn     func(ctx context.Context, name string) error
 	GetConfigMapDataFn func(ctx context.Context, namespace, name string) (map[string]string, error)
@@ -49,42 +51,48 @@ type GenericRepository struct {
 	ExecuteFn          func(ctx context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error)
 }
 
-func (m *GenericRepository) DeletePod(ctx context.Context, namespace, name string, opts model.DeleteOptions) error {
+func (m *GenericRepository) DeletePod(ctx context.Context, namespace, name string, opts model.DeleteOptions, guard command.WriteGuard) error {
+	m.Guards = append(m.Guards, guard)
 	if m.DeletePodFn != nil {
 		return m.DeletePodFn(ctx, namespace, name, opts)
 	}
 	return nil
 }
 
-func (m *GenericRepository) ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32) error {
+func (m *GenericRepository) ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32, guard command.WriteGuard) error {
+	m.Guards = append(m.Guards, guard)
 	if m.ScaleWorkloadFn != nil {
 		return m.ScaleWorkloadFn(ctx, kind, namespace, name, replicas)
 	}
 	return nil
 }
 
-func (m *GenericRepository) RestartWorkload(ctx context.Context, kind, namespace, name string) error {
+func (m *GenericRepository) RestartWorkload(ctx context.Context, kind, namespace, name string, guard command.WriteGuard) error {
+	m.Guards = append(m.Guards, guard)
 	if m.RestartWorkloadFn != nil {
 		return m.RestartWorkloadFn(ctx, kind, namespace, name)
 	}
 	return nil
 }
 
-func (m *GenericRepository) UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string) error {
+func (m *GenericRepository) UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string, guard command.WriteGuard) error {
+	m.Guards = append(m.Guards, guard)
 	if m.UpdateWorkloadImageFn != nil {
 		return m.UpdateWorkloadImageFn(ctx, kind, namespace, name, container, image)
 	}
 	return nil
 }
 
-func (m *GenericRepository) CordonNode(ctx context.Context, name string) error {
+func (m *GenericRepository) CordonNode(ctx context.Context, name string, guard command.WriteGuard) error {
+	m.Guards = append(m.Guards, guard)
 	if m.CordonNodeFn != nil {
 		return m.CordonNodeFn(ctx, name)
 	}
 	return nil
 }
 
-func (m *GenericRepository) UncordonNode(ctx context.Context, name string) error {
+func (m *GenericRepository) UncordonNode(ctx context.Context, name string, guard command.WriteGuard) error {
+	m.Guards = append(m.Guards, guard)
 	if m.UncordonNodeFn != nil {
 		return m.UncordonNodeFn(ctx, name)
 	}
@@ -112,16 +120,10 @@ func (m *GenericRepository) Execute(ctx context.Context, req *model.DynamicReque
 	return nil, nil
 }
 
-func (m *GenericRepository) SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error {
+func (m *GenericRepository) SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string, guard command.WriteGuard) error {
+	m.Guards = append(m.Guards, guard)
 	if m.SetWorkloadResourcesFn != nil {
 		return m.SetWorkloadResourcesFn(ctx, kind, namespace, name, container, requests, limits)
 	}
 	return nil
-}
-
-func (m *GenericRepository) WorkloadIdentity(ctx context.Context, kind, namespace, name string) (string, int64, error) {
-	if m.WorkloadIdentityFn != nil {
-		return m.WorkloadIdentityFn(ctx, kind, namespace, name)
-	}
-	return "", 0, nil
 }

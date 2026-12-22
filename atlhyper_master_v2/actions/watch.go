@@ -29,6 +29,9 @@ func (s *PlanService) tick() {
 			return
 		}
 		if row.Status == model.PlanExecuting {
+			if s.withdrawIfMoot(ctx, row) {
+				continue
+			}
 			s.adopt(ctx, row.ID) // 先占执行权再重读：列表取出之后批准或后台任务可能已经把它做完了
 			continue
 		}
@@ -76,6 +79,11 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		return
 	}
 	now := s.now()
+	// 进观察时结果没回来、之后才收到失败的回执：那条指令没改过东西，现值正好相符也不是它做成的，不往下判、不改回去
+	if cmdID, code := s.lateFailure(plan); code != "" {
+		s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanFailed, Actor: actorSystem, CommandID: cmdID, Code: code})
+		return
+	}
 	o := s.observe(plan, window{status: model.PlanWatching, start: start}, now)
 	switch o.verdict {
 	case verdictWaiting:
@@ -187,6 +195,10 @@ func (s *PlanService) rollback(plan *model.ActionPlan, intentCmd string) {
 	if err := s.runSync(s.ctx, plan, snap, *plan.Before, cmdID); err != nil {
 		if s.ctx.Err() != nil {
 			log.Info("停机打断了改回去，重启后接着处理", "plan", plan.ID)
+			return
+		}
+		if errors.Is(err, errWriteUnverified) {
+			log.Warn("Agent 没法确认改回去写没写上，留在改回去中，下一轮按现值与指令号核对", "plan", plan.ID, "err", err)
 			return
 		}
 		log.Warn("改回去失败", "plan", plan.ID, "err", err)

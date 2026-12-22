@@ -31,6 +31,10 @@ func (f *fakePlanner) Approve(_ context.Context, _ string, actor model.PlanActor
 	f.actor = actor.Name
 	return f.plan, f.err
 }
+func (f *fakePlanner) Withdraw(_ context.Context, _ string, actor string) (*model.ActionPlan, error) {
+	f.actor = actor
+	return f.plan, f.err
+}
 func (f *fakePlanner) Keep(_ context.Context, _ string, actor string) (*model.ActionPlan, error) {
 	f.actor = actor
 	return f.plan, f.err
@@ -266,3 +270,21 @@ func strPtr(s string) *string { return &s }
 
 // slowP99 测试数据里没达标的那条条件读到的数
 var slowP99 = 2000.0
+
+// 撤回：操作人取自登录主体；指令已被取走时 409 plan_command_taken
+func TestPlansHandler_Withdraw(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		code int
+		want string
+	}{{nil, http.StatusOK, ""}, {model.ErrPlanCommandTaken, http.StatusConflict, string(CodePlanCommandTaken)}, {model.ErrPlanState, http.StatusConflict, string(CodePlanState)}} {
+		planner := &fakePlanner{plan: &model.ActionPlan{ID: "plan-1", Status: model.PlanWithdrawn}, err: tc.err}
+		req := httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/withdraw", nil)
+		req.SetPathValue("id", "plan-1")
+		rec := httptest.NewRecorder()
+		NewPlansHandler(planner).Withdraw(rec, req)
+		if rec.Code != tc.code || !strings.Contains(rec.Body.String(), tc.want) || planner.actor == "" {
+			t.Errorf("%v：%d %s（操作人 %q）", tc.err, rec.Code, rec.Body, planner.actor)
+		}
+	}
+}

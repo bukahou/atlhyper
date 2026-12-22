@@ -37,10 +37,22 @@ type Result struct {
 	ExecutedAt time.Time     `json:"executedAt"`
 }
 
+// FinalStatus 这份结果落成哪种指令状态：写没写上分不清的是结果未知（可能已经执行），⛔ 不算失败
+func (r *Result) FinalStatus() string {
+	switch {
+	case r.Success:
+		return StatusSuccess
+	case r.Code == CodeWriteUnverified:
+		return StatusUnknown
+	}
+	return StatusFailed
+}
+
 // Status 指令状态查询
 type Status struct {
 	CommandID string  `json:"commandId"`
 	ClusterID string  `json:"clusterId,omitempty"` // 指令所属的集群；回报结果时据此核对
+	Action    string  `json:"-"`                   // 哪种动作：主控内部用（会改集群的结果先存下再唤醒等待方）
 	Status    string  `json:"status"`
 	Result    *Result `json:"result,omitempty"`
 	// Issuer 下发者（与随指令给 Agent 的 CreatedBy 同一串）；早于记下发者的历史为空串
@@ -62,7 +74,12 @@ const (
 	StatusTimeout = "timeout"
 	// StatusUnknown 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来——可能已经执行
 	StatusUnknown = "unknown"
+	// StatusRevoked 已撤回：Agent 取走之前撤掉的，没有执行。与「取走」（pending → running）竞争同一行历史，只有一个会成
+	StatusRevoked = "revoked"
 )
+
+// NotExecuted 这个状态的指令确定没有交给 Agent（到时限没被取走、已撤回）：集群没有因它改动
+func NotExecuted(status string) bool { return status == StatusTimeout || status == StatusRevoked }
 
 // 指令动作常量
 const (

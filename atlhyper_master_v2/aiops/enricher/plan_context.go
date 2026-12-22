@@ -18,10 +18,21 @@ const planActorSystem = model.PlanActorSystem
 
 // planCodeTexts 方案步骤说明代码的意思
 var planCodeTexts = map[string]string{
-	model.PlanCodeCriteriaMet:        "达标",
-	model.PlanCodeCriteriaNotMet:     "没达标",
-	model.PlanCodeCommandFailed:      "指令执行失败",
-	model.PlanCodeNotDelivered:       "指令没被 Agent 取走，什么都没改",
+	model.PlanCodeCriteriaMet:       "达标",
+	model.PlanCodeCriteriaNotMet:    "没达标",
+	model.PlanCodeCommandFailed:     "指令执行失败",
+	model.PlanCodeNotDelivered:      "指令没被 Agent 取走，什么都没改",
+	model.PlanCodeWithdrawn:         "有人撤回，指令还没被 Agent 取走，什么都没改",
+	model.PlanCodeIncidentRecovered: "批准后事件已恢复或关闭，指令还没被 Agent 取走，撤掉了，什么都没改",
+	model.PlanCodeAutoDisabled:      "自动执行已关掉或不再允许这种改动，指令还没被 Agent 取走，撤掉了，什么都没改",
+
+	model.PlanCodeLateSuccess:         "下结论之后才收到执行回执：Agent 回报执行成功（结论不变）",
+	model.PlanCodeLateFailure:         "下结论之后才收到执行回执：Agent 回报执行失败，这次改动没有执行（结论不变）",
+	model.PlanCodeLateRollbackSuccess: "下结论之后才收到改回去的执行回执：Agent 回报执行成功（结论不变）",
+	model.PlanCodeLateRollbackFailure: "下结论之后才收到改回去的执行回执：Agent 回报执行失败，没有改回去（结论不变）",
+	model.PlanCodeConflictingReceipts: "同一条指令先后回报了相反的结果，两条都留着，以先收到的为准",
+	model.PlanCodeRecoveredAfterTaken: "批准后事件已恢复，指令当时已经被 Agent 取走，照常执行；事件恢复不一定是这次改动的作用",
+
 	model.PlanCodeNotIssued:          "指令没能下发，什么都没改",
 	model.PlanCodeResultUnknown:      "指令的结果没回来，照常观察",
 	model.PlanCodeResumed:            "Master 重启后接着观察",
@@ -74,6 +85,7 @@ var planStatusLabels = map[string]string{
 	model.PlanRollbackFailed: "没达标，改回原值也失败了",
 	model.PlanKept:           "只要方案，没有执行",
 	model.PlanExpired:        "已作废",
+	model.PlanWithdrawn:      "批准后撤回了，没有执行",
 }
 
 // readOnlyStatusLabels 只读的方案（抓剖析）现在的状态：没有观察、没有达标与改回；没列的照 planStatusLabels
@@ -161,6 +173,9 @@ func describePlanChange(c model.PlanChange) string {
 
 // planStepText 方案的一步写成短句；不值得写的一步（如滚动完成）返回空串
 func planStepText(c model.PlanChange, st model.PlanStep) string {
+	if model.PlanReceiptStep(st.Code) {
+		return planCodeText(st.Code)
+	}
 	switch st.Status {
 	case model.PlanProposed:
 		if st.Actor == planActorSystem || st.Actor == "" {
@@ -178,7 +193,7 @@ func planStepText(c model.PlanChange, st model.PlanStep) string {
 			return "执行完成，开始观察"
 		case model.PlanCodeRolloutDone:
 			return ""
-		case model.PlanCodeAwaitingController, model.PlanCodeControllerCaughtUp:
+		case model.PlanCodeAwaitingController, model.PlanCodeControllerCaughtUp, model.PlanCodeRecoveredAfterTaken:
 			return planCodeText(st.Code)
 		}
 		return "执行完成，开始观察（" + planCodeText(st.Code) + "）"
@@ -271,6 +286,9 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 	var b strings.Builder
 	for _, p := range plans {
 		fmt.Fprintf(&b, "- 「%s」：%s\n  现在：%s\n", p.Title, describePlanChange(p.Change), planStatusText(p.Change, p.Status)+afterRollbackNow[p.AfterRollback]+planStatusNote(p.Change, p.Status))
+		if p.NeedsVerification != "" {
+			b.WriteString("  待核实：执行回执与结论相反、或两份回执相反，改动到底有没有生效要有人去集群里看过才算数，不能当成已经确认\n")
+		}
 		var steps []string
 		for _, st := range p.Steps {
 			text := planStepText(p.Change, st)

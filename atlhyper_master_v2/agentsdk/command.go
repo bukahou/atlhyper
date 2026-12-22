@@ -3,6 +3,7 @@
 package agentsdk
 
 import (
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/mq/contract"
 	"context"
@@ -71,8 +72,9 @@ func (s *Server) handleCommands(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(resp)
 }
 
-// waitLiveCommand 长轮询取下一条仍有效的指令；途中遇到过期指令则判失败并继续取。
+// waitLiveCommand 长轮询取下一条仍有效的指令；途中遇到过期的判超时、已撤回或不该再下发的丢掉，继续取下一条。
 // 整个调用的等待时间不超过 s.timeout（Agent 的 HTTP 超时按它设定）。
+// 返回的指令已在历史里记为执行中（claim）：从这里起撤不掉。取出来却没能交的（连接已断、核对或写库出错）放回队列
 func (s *Server) waitLiveCommand(ctx context.Context, clusterID, topic string) (*command.Command, error) {
 	deadline := time.Now().Add(s.timeout)
 	for {
@@ -84,11 +86,78 @@ func (s *Server) waitLiveCommand(ctx context.Context, clusterID, topic string) (
 		if err != nil || cmd == nil {
 			return nil, err
 		}
+		if ctx.Err() != nil { // 来取的连接已经断了：交不出去，留给下一次
+			s.returnCommand(clusterID, topic, cmd)
+			return nil, ctx.Err()
+		}
 		if age := time.Since(cmd.CreatedAt); age > s.commandTTL() {
 			s.expireCommand(cmd, age)
 			continue
 		}
-		return cmd, nil
+		deliver, err := s.claim(ctx, cmd)
+		if err != nil {
+			s.returnCommand(clusterID, topic, cmd)
+			return nil, err
+		}
+		if deliver {
+			return cmd, nil
+		}
+	}
+}
+
+// DeliveryGate 会改集群的指令交给 Agent 之前再问一次：下发它的理由现在还在不在（actions.PlanService 满足）
+type DeliveryGate interface {
+	// AllowDelivery 还该交出去时为 true；不该时由它自己记下原因，这里撤回、丢弃。
+	// 不是它管的指令（不是方案下发的）为 true；核对不了时返回错误，这一次不交
+	AllowDelivery(ctx context.Context, cmdID string) (bool, error)
+}
+
+// claim 交给 Agent 之前：先问还该不该下发，再把历史从等待中记为执行中。与撤回竞争同一行历史，只有一个会成——
+// 占到了为 true；已被撤回的为 false（丢弃）。不留痕的查询没有历史，直接交。
+// 会改集群的指令必须占到：读写历史出错时返回错误，⛔ 不交出去；只读的照常交（只是这一条的历史不准）
+func (s *Server) claim(ctx context.Context, cmd *command.Command) (bool, error) {
+	if s.cmdRepo == nil || !command.RecordsHistory(cmd.Action, cmd.Source) {
+		return true, nil
+	}
+	write := command.IsWriteAction(cmd.Action)
+	if s.gate != nil {
+		allowed, err := s.gate.AllowDelivery(ctx, cmd.ID)
+		switch {
+		case err != nil && write:
+			return false, fmt.Errorf("核对指令 %s 还该不该下发: %w", cmd.ID, err)
+		case err != nil:
+			log.WarnContext(ctx, "只读指令没能核对还该不该下发，照常交给 Agent", "cmd", cmd.ID, "err", err)
+		case !allowed:
+			log.InfoContext(ctx, "指令不该再下发，没有交给 Agent", "cmd", cmd.ID, "action", cmd.Action)
+			if _, err := s.cmdRepo.Revoke(ctx, cmd.ID, "交给 Agent 之前核对出不该再下发，已撤回，没有执行", time.Now()); err != nil {
+				log.ErrorContext(ctx, "指令没有交出去，历史没能记成已撤回", "cmd", cmd.ID, "err", err)
+			}
+			s.bus.WithdrawCommand(cmd.ID)
+			return false, nil
+		}
+	}
+	claim, err := s.cmdRepo.Claim(ctx, cmd.ID, time.Now())
+	switch {
+	case err != nil && write:
+		return false, fmt.Errorf("记指令 %s 已取走: %w", cmd.ID, err)
+	case err != nil:
+		log.WarnContext(ctx, "只读指令没能记成已取走，照常交给 Agent", "cmd", cmd.ID, "err", err)
+		return true, nil
+	case claim == database.CommandClaimed, claim == database.CommandClaimNoRecord && !write:
+		return true, nil
+	case claim == database.CommandClaimNoRecord:
+		log.ErrorContext(ctx, "会改集群的指令没有历史，没有交给 Agent", "cmd", cmd.ID, "action", cmd.Action)
+	default:
+		log.InfoContext(ctx, "指令已被撤回，没有交给 Agent", "cmd", cmd.ID, "action", cmd.Action)
+	}
+	s.bus.WithdrawCommand(cmd.ID)
+	return false, nil
+}
+
+// returnCommand 取出来却没能交的放回队列；放不回去的由等待方到时限按结果未知处理
+func (s *Server) returnCommand(clusterID, topic string, cmd *command.Command) {
+	if err := s.bus.ReturnCommand(clusterID, topic, cmd); err != nil {
+		log.Error("没能交出去的指令放不回队列", "cmd", cmd.ID, "err", err)
 	}
 }
 

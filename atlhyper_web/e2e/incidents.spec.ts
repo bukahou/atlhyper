@@ -65,6 +65,62 @@ test("改回后还没恢复的那一句用警示色，和旁边的说明分得�
   expect(await color(s.afterRollback.not_recovered)).not.toBe(await color(s.confirmedBy.receipt));
 });
 
+const waitingPlan = {
+  ...rolledBackPlan, id: "plan-703", status: "executing" as const, withdrawable: true, confirmedBy: "" as const, afterRollback: "" as const, steps: rolledBackPlan.steps.slice(0, 2),
+};
+
+test("批准了、指令还没被取走的方案能撤回；撤回后写明没有执行、不再写进度", async ({ page, app, backend, t }) => {
+  const s = t.ui.incidents.plans;
+  const at = waitingPlan.steps[1].at;
+  const withdrawn = { ...waitingPlan, status: "withdrawn" as const, withdrawable: false, steps: [...waitingPlan.steps, { at, status: "withdrawn", actor: "bob", commandId: "cmd-81", code: "withdrawn" as const, unmet: [] }] };
+  backend.on("GET /api/v2/plans", { plans: [waitingPlan], finishedOmitted: 0, leftover: [] });
+  backend.on("POST /api/v2/plans/{id}/withdraw", () => {
+    backend.on("GET /api/v2/plans", { plans: [withdrawn], finishedOmitted: 0, leftover: [] });
+    return withdrawn;
+  });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const plan = page.locator(`#plan-${waitingPlan.id}`);
+  await plan.getByRole("button", { name: s.withdraw, exact: true }).click();
+  await expect(plan.getByText(s.status.withdrawn, { exact: true })).toBeVisible();
+  await expect(plan.getByText(s.codes.withdrawn)).toBeVisible();
+  await expect(plan.locator(".flow4")).toHaveCount(0);
+  await expect(plan.getByRole("button", { name: s.withdraw, exact: true })).toHaveCount(0);
+  expect(backend.callsTo("POST /api/v2/plans/{id}/withdraw")).toHaveLength(1);
+});
+
+test("撤回时指令刚被取走：如实说撤不掉，方案照常", async ({ page, app, backend, consoleErrors, t }) => {
+  const s = t.ui.incidents.plans;
+  backend.on("GET /api/v2/plans", { plans: [waitingPlan], finishedOmitted: 0, leftover: [] });
+  backend.on("POST /api/v2/plans/{id}/withdraw", () => new Failure(409, { error: "taken", code: "plan_command_taken" }));
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  await page.locator(`#plan-${waitingPlan.id}`).getByRole("button", { name: s.withdraw, exact: true }).click();
+  await expect(page.getByText(s.errors.plan_command_taken)).toBeVisible();
+  consoleErrors.length = 0;
+});
+
+test("取走之后事件才恢复：写明改动照常执行、恢复不一定是它的作用", async ({ page, app, backend, t }) => {
+  const at = waitingPlan.steps[1].at;
+  const step = (code: "" | "recovered_after_taken" | "rollout_done") => ({ at, status: "watching", actor: "atlhyper", commandId: code ? "" : "cmd-81", code, unmet: [] });
+  backend.on("GET /api/v2/plans", { plans: [{ ...waitingPlan, status: "watching", withdrawable: false, steps: [...waitingPlan.steps, step(""), step("recovered_after_taken"), step("rollout_done")] }], finishedOmitted: 0, leftover: [] });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  await expect(page.locator(`#plan-${waitingPlan.id}`).getByText(t.ui.incidents.plans.codes.recovered_after_taken)).toBeVisible();
+});
+
+test("下结论之后才到、与结论相反的回执：结论照旧写着，另写明待核实与收到了什么", async ({ page, app, backend, t }) => {
+  const s = t.ui.incidents.plans;
+  const at = waitingPlan.steps[1].at;
+  const step = (status: string, code: "" | "changed_elsewhere" | "criteria_met" | "late_failure") => ({ at, status, actor: "atlhyper", commandId: "cmd-81", code, unmet: [] });
+  const verify = { ...waitingPlan, status: "succeeded" as const, withdrawable: false, confirmedBy: "current_value" as const, needsVerification: "receipt_contradicts" as const,
+    steps: [...waitingPlan.steps, step("watching", ""), step("succeeded", "criteria_met"), step("succeeded", "late_failure")] };
+  backend.on("GET /api/v2/plans", { plans: [verify], finishedOmitted: 0, leftover: [] });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const plan = page.locator(`#plan-${waitingPlan.id}`);
+  await expect(plan.getByText(s.status.succeeded, { exact: true })).toBeVisible();
+  await expect(plan.getByText(s.needsVerification.receipt_contradicts)).toBeVisible();
+  await expect(plan.getByText(s.codes.late_failure)).toBeVisible();
+  await expect(plan.getByText(s.confirmedBy.current_value)).toBeVisible();
+});
+
 const LEFT_INCIDENT = "inc-before-501";
 const leftover = {
   ...rolledBackPlan, id: "plan-640", incidentId: LEFT_INCIDENT, title: "Add one replica to checkout", status: "failed" as const, afterRollback: "" as const,

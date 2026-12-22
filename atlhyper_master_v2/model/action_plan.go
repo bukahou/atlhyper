@@ -24,6 +24,8 @@ const (
 	PlanRollbackFailed = "rollback_failed"
 	PlanKept           = "kept"
 	PlanExpired        = "expired"
+	// PlanWithdrawn 批准之后、指令被 Agent 取走之前撤掉的：集群没有改动。结束状态，要再执行得另建方案
+	PlanWithdrawn = "withdrawn"
 )
 
 // 方案步骤的说明代码（PlanStep.Code；通知按它写结果的句子）
@@ -34,6 +36,14 @@ const (
 	PlanCodeResumed        = "resumed" // Master 重启后接着观察
 	// PlanCodeNotDelivered 指令到时限没被 Agent 取走、已撤回：什么都没改
 	PlanCodeNotDelivered = "not_delivered"
+	// PlanCodeWithdrawn 有人点了撤回（撤回的人在这一步的操作人里）
+	PlanCodeWithdrawn = "withdrawn"
+	// PlanCodeIncidentRecovered 批准之后事件恢复或关闭了，指令还没被取走：撤掉
+	PlanCodeIncidentRecovered = "incident_recovered"
+	// PlanCodeAutoDisabled 自己执行的方案，指令还没被取走时自动执行被关掉、或白名单不再包括它：撤掉
+	PlanCodeAutoDisabled = "auto_disabled"
+	// PlanCodeRecoveredAfterTaken 批准之后、拿到执行结果（或等到上限）之前事件已经恢复，但指令当时已被取走：照做（标记步，状态不变）
+	PlanCodeRecoveredAfterTaken = "recovered_after_taken"
 	// PlanCodeNotIssued 指令没能下发（指令历史写不进、入队失败、集群不在线等）：什么都没改
 	PlanCodeNotIssued = "not_issued"
 	// PlanCodeResultUnknown 指令已被取走、结果没回来：照常观察
@@ -89,10 +99,10 @@ const (
 	PlanCodeNoProfileTarget = "no_profile_target"
 )
 
-// PlanWatchMarker 观察里的标记步：状态不变，只记下从哪一刻起盯或在等什么，不是一次新的执行
+// PlanWatchMarker 观察里的标记步：状态不变，只记下从哪一刻起盯、在等什么、或执行时事件已经恢复，不是一次新的执行
 func PlanWatchMarker(code string) bool {
 	switch code {
-	case PlanCodeRolloutDone, PlanCodeAwaitingController, PlanCodeControllerCaughtUp:
+	case PlanCodeRolloutDone, PlanCodeAwaitingController, PlanCodeControllerCaughtUp, PlanCodeRecoveredAfterTaken, PlanCodeConflictingReceipts:
 		return true
 	}
 	return false
@@ -193,6 +203,8 @@ var (
 	ErrPlanIncidentRecovered = errors.New("事件刚恢复，没有执行；方案还在，要执行请看一眼现在的情况再批准一次")
 	// ErrPlanIncidentChanged 同上，事件刚又复发（或状态变成了别的样子）：没有执行，方案留在待批准
 	ErrPlanIncidentChanged = errors.New("事件的状态刚变过（又出问题了），没有执行；方案还在，请看一眼现在的情况再批准一次")
+	// ErrPlanCommandTaken 要撤回时指令已被 Agent 取走：撤不掉，照常执行与观察
+	ErrPlanCommandTaken = errors.New("指令已经被 Agent 取走，撤不掉了；会照常执行并观察")
 	// ErrPlanArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，这个改动会改清单：执行了也会被改回去，要去 git 里改
 	ErrPlanArgoManaged = errors.New("对象归 Argo CD 管且开了自动同步或自动纠偏，改动会被改回去，请在 git 里改")
 	// ErrPlanHPAManaged 调副本数而对象归 HPA 管：调的数会被 HPA 按指标改回，要改去调 HPA 的最少 / 最多副本数
@@ -478,6 +490,11 @@ type ActionPlan struct {
 	// ConfirmedBy 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的：PlanConfirmedBy*；
 	// 还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
 	ConfirmedBy string `json:"confirmedBy"`
+	// NeedsVerification 待核实：方案下结论之后才到的执行回执与结论相反，或同一条指令回报了两个相反的结果（PlanVerify*）。
+	// 不改原结论、不重新执行，等人看；没有为空串
+	NeedsVerification string `json:"needsVerification"`
+	// Withdrawable 现在能不能撤回：执行中、指令还没被 Agent 取走（取走之后撤不掉）
+	Withdrawable bool `json:"withdrawable"`
 	// AfterRollback 改回去之后再盯一段的结果（PlanAfterRollback*）；没改回过、升级前就已改回的为空串
 	AfterRollback string `json:"afterRollback"`
 	// TargetUID / TargetCreatedAt 改的是哪一个对象（建方案时按快照记、批准时重记；不对外）：UID 旧版 Agent 不带时为空串，

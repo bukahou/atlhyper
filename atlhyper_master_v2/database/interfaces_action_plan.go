@@ -37,6 +37,8 @@ type ActionPlan struct {
 	TargetCreatedAt time.Time
 	// AfterRollback 改回去之后再盯一段的结果（model.PlanAfterRollback*）；没改回过、升级前就已改回的为空串
 	AfterRollback string
+	// NeedsVerification 待核实的原因（model.PlanVerify*）；没有为空串。只由补记回执的那个事务写，改状态时不动它
+	NeedsVerification string
 }
 
 // ActionPlanStep 方案的一步
@@ -131,11 +133,19 @@ type ActionPlanRepository interface {
 	// Leftovers 上一起事件留下的方案，新的在前
 	Leftovers(ctx context.Context, q ActionPlanLeftoverQuery) ([]*ActionPlan, error)
 	Steps(ctx context.Context, planID string) ([]ActionPlanStep, error)
+	// Conclude 同 Transition，用于改成结束状态：它下发过的指令在历史里已有成败的，在同一个事务里按 rule 核对要不要补记
+	// （判完到写下之间回执刚到；之后才到的由 CommandHistoryRepository.RecordResult 补）
+	Conclude(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep, rule PlanReceiptRule) (bool, error)
 	// Transition 状态从 from 改成 p.Status（顺带写 p 的其它可变字段）并追加一步；当前状态不是 from 时返回 false（已被别人改过）
 	Transition(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep) (bool, error)
 	// TransitionGuarded 同 Transition，另要 guard 里的条件在写入的那一刻仍成立（与改状态是同一条 UPDATE，核对与写入之间没有空档）：
 	// 来源的报告已被取代时返回 ErrActionPlanReportSuperseded，事件不再是核对时的样子时返回 ErrActionPlanIncidentChanged，都什么都不写
 	TransitionGuarded(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep, guard ActionPlanGuard) (bool, error)
+	// Withdraw 撤掉方案还没被 Agent 取走的指令 cmdID，并把方案从 from 改成 p.Status、追加一步（一个事务，全成或全不写）。
+	// 指令在等待中的记为已撤回（写明 reason）；历史里还没有这条、或已确定没执行（超时、已撤回）的只改方案；已被取走的什么都不写
+	Withdraw(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep, cmdID, reason string) (PlanWithdrawal, error)
+	// PlanByCommand 步骤里记过这条指令的方案；不是方案下发的为 (nil, nil)
+	PlanByCommand(ctx context.Context, cmdID string) (*ActionPlan, error)
 	// CountActive 同一集群同一对象处在 statuses 里的方案数
 	CountActive(ctx context.Context, clusterID, targetKey string, statuses []string) (int, error)
 	// DeleteDetachedBefore 删不挂在事件上、状态不在 keep 里、最后一次改状态早于 before 的方案（连同步骤，一个事务），返回删了几个
@@ -145,6 +155,38 @@ type ActionPlanRepository interface {
 	// PlanCommandIDs 给定的指令编号里，哪些是方案的步骤下发的
 	PlanCommandIDs(ctx context.Context, commandIDs []string) (map[string]bool, error)
 }
+
+// PlanReceipt 一份执行回执，连同它所属的方案现在的样子（同一个事务里读的）
+type PlanReceipt struct {
+	Plan      *ActionPlan
+	Steps     []ActionPlanStep
+	CommandID string
+	Success   bool
+	// Conflict 与同一条指令已存下的结果相反
+	Conflict bool
+}
+
+// PlanReceiptNote 要补记什么；Step.Code 为空 = 不用补。时刻、方案号、指令号由写的一方填
+type PlanReceiptNote struct {
+	Step              ActionPlanStep
+	NeedsVerification string                 // 非空 = 标待核实
+	Timeline          *AIOpsIncidentTimeline // nil = 不挂在事件上
+}
+
+// PlanReceiptRule 这份回执要不要补记进方案（actions.NoteLateReceipt）；只看给它的东西，不读库
+type PlanReceiptRule func(PlanReceipt) (PlanReceiptNote, error)
+
+// PlanWithdrawal 撤回的结果（ActionPlanRepository.Withdraw）
+type PlanWithdrawal int
+
+const (
+	// PlanWithdrawn 撤掉了：指令不会再交出去，方案已改
+	PlanWithdrawn PlanWithdrawal = iota
+	// PlanCommandTaken 指令已经被 Agent 取走，撤不掉，什么都没写
+	PlanCommandTaken
+	// PlanStateMoved 方案已不在 from（别处先改了），什么都没写
+	PlanStateMoved
+)
 
 // ActionPlanDialect 方案的 SQL 方言
 type ActionPlanDialect interface {
@@ -172,6 +214,9 @@ type ActionPlanDialect interface {
 	// StepsBetween 取行与数总数的两条查询，共用 args（取行那条另在末尾加 limit）
 	StepsBetween(q ActionPlanStepQuery) (rows, count string, args []any)
 	SelectPlanCommandIDs(commandIDs []string) (query string, args []any)
+	SelectByCommand(cmdID string) (query string, args []any)
+	// MarkNeedsVerification 标待核实；已标过的不改原因
+	MarkNeedsVerification(planID, reason string) (query string, args []any)
 	ScanStepRow(rows *sql.Rows) (ActionPlanStepRow, error)
 	ScanPlan(row interface{ Scan(...any) error }) (*ActionPlan, error)
 	ScanStep(rows *sql.Rows) (ActionPlanStep, error)

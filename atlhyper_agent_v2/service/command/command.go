@@ -199,11 +199,11 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 		return result
 	}
 
-	// 写指令带着期望的对象：写之前自己再读一次比对，不是期望的那一个不写（见 expect.go）
-	if code, err := s.checkExpect(ctx, cmd); code != "" {
+	// 写指令带着期望的对象而核对不了这种对象：不执行（能核对的由写的那一步核对，见 expect.go）
+	if err = checkExpectKind(cmd); err != nil {
 		result.Success = false
 		result.Error = err.Error()
-		result.Code = code
+		result.Code = command.CodeRejected
 		result.ExecTime = time.Since(start)
 		return result
 	}
@@ -287,12 +287,12 @@ func (s *commandService) handleScale(ctx context.Context, cmd *command.Command) 
 		return fmt.Errorf("invalid scale params: %w", err)
 	}
 
-	return s.genericRepo.ScaleWorkload(ctx, cmd.Kind, cmd.Namespace, cmd.Name, *params.Replicas)
+	return s.genericRepo.ScaleWorkload(ctx, cmd.Kind, cmd.Namespace, cmd.Name, *params.Replicas, cmd.Guard())
 }
 
 // handleRestart 处理重启指令
 func (s *commandService) handleRestart(ctx context.Context, cmd *command.Command) error {
-	return s.genericRepo.RestartWorkload(ctx, cmd.Kind, cmd.Namespace, cmd.Name)
+	return s.genericRepo.RestartWorkload(ctx, cmd.Kind, cmd.Namespace, cmd.Name, cmd.Guard())
 }
 
 // handleUpdateImage 处理更新镜像指令
@@ -305,7 +305,7 @@ func (s *commandService) handleUpdateImage(ctx context.Context, cmd *command.Com
 		return fmt.Errorf("invalid update_image params: %w", err)
 	}
 
-	return s.genericRepo.UpdateWorkloadImage(ctx, cmd.Kind, cmd.Namespace, cmd.Name, params.Container, params.Image)
+	return s.genericRepo.UpdateWorkloadImage(ctx, cmd.Kind, cmd.Namespace, cmd.Name, params.Container, params.Image, cmd.Guard())
 }
 
 // handleSetResources 改容器的 requests / limits（目前只支持 Deployment）
@@ -317,17 +317,17 @@ func (s *commandService) handleSetResources(ctx context.Context, cmd *command.Co
 	if err := params.Validate(); err != nil {
 		return fmt.Errorf("invalid set_resources params: %w", err)
 	}
-	return s.genericRepo.SetWorkloadResources(ctx, cmd.Kind, cmd.Namespace, cmd.Name, params.Container, params.Requests, params.Limits)
+	return s.genericRepo.SetWorkloadResources(ctx, cmd.Kind, cmd.Namespace, cmd.Name, params.Container, params.Requests, params.Limits, cmd.Guard())
 }
 
 // handleCordon 处理封锁节点指令
 func (s *commandService) handleCordon(ctx context.Context, cmd *command.Command) error {
-	return s.genericRepo.CordonNode(ctx, cmd.Name)
+	return s.genericRepo.CordonNode(ctx, cmd.Name, cmd.Guard())
 }
 
 // handleUncordon 处理解封节点指令
 func (s *commandService) handleUncordon(ctx context.Context, cmd *command.Command) error {
-	return s.genericRepo.UncordonNode(ctx, cmd.Name)
+	return s.genericRepo.UncordonNode(ctx, cmd.Name, cmd.Guard())
 }
 
 // handleGetLogs 处理获取日志指令
@@ -516,7 +516,7 @@ func (s *commandService) handleDelete(ctx context.Context, cmd *command.Command)
 		Force:              params.Force,
 	}
 
-	return s.genericRepo.DeletePod(ctx, cmd.Namespace, cmd.Name, opts)
+	return s.genericRepo.DeletePod(ctx, cmd.Namespace, cmd.Name, opts, cmd.Guard())
 }
 
 // parseParams 解析参数

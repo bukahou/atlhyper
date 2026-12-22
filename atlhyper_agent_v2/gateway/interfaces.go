@@ -59,7 +59,8 @@ type MasterGateway interface {
 
 	// ReportResult 上报指令执行结果到 Master
 	//
-	// 每执行完一个指令，立即上报结果。
+	// 每执行完一个指令，立即上报结果。返回 nil = Master 已存下；
+	// 返回错误时用 ResultRefusedForGood 判断以后还可不可能收下（旧版 Master 没存下也回 200，由它自己重试）。
 	//
 	// HTTP: POST /agent/result
 	ReportResult(ctx context.Context, result *command.Result) error

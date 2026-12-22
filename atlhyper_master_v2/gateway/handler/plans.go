@@ -131,6 +131,11 @@ func (h *PlansHandler) Keep(w http.ResponseWriter, r *http.Request) {
 	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Keep(r.Context(), id, actorOf(r)) })
 }
 
+// Withdraw POST /api/v2/plans/{id}/withdraw：撤回批准了、指令还没被 Agent 取走的方案；已被取走时 409 plan_command_taken
+func (h *PlansHandler) Withdraw(w http.ResponseWriter, r *http.Request) {
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Withdraw(r.Context(), id, actorOf(r)) })
+}
+
 func actorOf(r *http.Request) string {
 	if name, ok := middleware.GetUsername(r.Context()); ok && name != "" {
 		return name
@@ -162,6 +167,8 @@ func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id 
 		WriteViewError(w, http.StatusConflict, CodePlanIncidentRecovered, err.Error())
 	case errors.Is(err, model.ErrPlanIncidentChanged):
 		WriteViewError(w, http.StatusConflict, CodePlanIncidentChanged, err.Error())
+	case errors.Is(err, model.ErrPlanCommandTaken):
+		WriteViewError(w, http.StatusConflict, CodePlanCommandTaken, err.Error())
 	case errors.Is(err, model.ErrPlanTargetBusy):
 		WriteViewError(w, http.StatusConflict, CodeTargetBusy, err.Error())
 	case errors.Is(err, model.ErrPlanArgoManaged):

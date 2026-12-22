@@ -26,6 +26,15 @@ func (r *settleFaultRepo) Transition(ctx context.Context, row *database.ActionPl
 	return r.ActionPlanRepository.Transition(ctx, row, from, step)
 }
 
+// Conclude 写成结束状态时走这一条，故障相同
+func (r *settleFaultRepo) Conclude(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, rule database.PlanReceiptRule) (bool, error) {
+	if from == r.from && row.Status != from && r.failed < r.failures {
+		r.failed++
+		return false, errors.New("结果写不进")
+	}
+	return r.ActionPlanRepository.Conclude(ctx, row, from, step, rule)
+}
+
 // 已经知道的执行结果写库出错：留着原指令号、步骤与时刻只补写，不重新执行；库恢复后在预期的前一个状态仍成立时写入
 func TestPlan_KnownResultOnlyRewritten(t *testing.T) {
 	for _, name := range []string{"scale_accepted", "restart_not_issued", "rollback_done"} {

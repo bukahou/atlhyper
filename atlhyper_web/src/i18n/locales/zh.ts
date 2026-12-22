@@ -14,6 +14,7 @@ export const zh: Translations = {
     notFound: "要查的对象不存在（可能已被删除）",
     targetReplaced: "对象已被删掉、又建了同名的，不是下发时的那一个，Agent 没有执行",
     targetChanged: "对象的设定在下发之后被改过，Agent 没有执行",
+    writeUnverified: "没法确认写没写上，没有再写，请到集群里看一眼",
     failed: "Agent 执行查询失败，请稍后重试",
   },
   roles: {
@@ -258,6 +259,7 @@ export const zh: Translations = {
     },
     outcomeFailed: "指令执行失败：{error}",
     outcomeStillRunning: "指令仍在执行，稍后刷新查看结果",
+    outcomeUnknown: "没法确认这条指令执行没执行，请到集群里看一眼",
   },
   aiSettingsPage: {
     saveFailed: "保存失败",

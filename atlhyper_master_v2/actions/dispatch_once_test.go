@@ -275,6 +275,14 @@ func (r *adoptReadFaultRepo) Transition(ctx context.Context, row *database.Actio
 	return r.ActionPlanRepository.Transition(ctx, row, from, step)
 }
 
+// Conclude 写成结束状态时走这一条，故障相同
+func (r *adoptReadFaultRepo) Conclude(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, rule database.PlanReceiptRule) (bool, error) {
+	if r.writeErr {
+		return false, errors.New("状态写不进")
+	}
+	return r.ActionPlanRepository.Conclude(ctx, row, from, step, rule)
+}
+
 // 观察循环接手「执行中」：没拿到有效状态（重读出错、接手那一步写不进）不下发、不抓，放掉执行权；恢复后只做一次
 func TestPlan_AdoptNeedsFreshState(t *testing.T) {
 	for _, capture := range []bool{false, true} {
