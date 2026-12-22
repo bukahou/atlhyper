@@ -252,7 +252,7 @@ func (c *cannedClient) standIn(query string, args []any) (string, error) {
 	return standIn, nil
 }
 
-func (c *cannedClient) Query(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+func (c *cannedClient) Query(ctx context.Context, query string, args ...any) (sdk.Rows, error) {
 	standIn, err := c.standIn(query, args)
 	if err != nil {
 		return nil, err
@@ -260,7 +260,7 @@ func (c *cannedClient) Query(ctx context.Context, query string, args ...any) (*s
 	return c.db.QueryContext(ctx, standIn)
 }
 
-func (c *cannedClient) QueryRow(ctx context.Context, query string, args ...any) *sql.Row {
+func (c *cannedClient) QueryRow(ctx context.Context, query string, args ...any) sdk.Row {
 	standIn, err := c.standIn(query, args)
 	if err != nil {
 		standIn = `SELECT 1 WHERE 0` // Scan 时得到 sql.ErrNoRows

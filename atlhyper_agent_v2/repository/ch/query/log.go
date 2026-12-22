@@ -2,7 +2,6 @@ package query
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"sort"
 	"strconv"
@@ -668,7 +667,7 @@ func (r *logRepository) queryServiceErrors(ctx context.Context) ([]log.ServiceEr
 
 // scanServiceErrors 逐行读出按服务的错误数，解析不了的行跳过并记入 skips。
 // 查询成功但没有行时返回空切片：空 = 没有服务出错，nil 留给「没有这项数据」（旧版 Agent）
-func scanServiceErrors(rows *sql.Rows, skips *scanSkips) ([]log.ServiceErrorCount, error) {
+func scanServiceErrors(rows sdk.Rows, skips *scanSkips) ([]log.ServiceErrorCount, error) {
 	result := []log.ServiceErrorCount{}
 	for rows.Next() {
 		var se log.ServiceErrorCount

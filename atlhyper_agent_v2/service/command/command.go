@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/model"
+	"AtlHyper/atlhyper_agent_v2/querytrack"
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/service"
 	model_v3 "AtlHyper/model_v3"
@@ -142,6 +143,7 @@ func NewCommandService(
 //   - Success=false: 执行失败，Error 包含错误信息
 func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *command.Result {
 	start := time.Now()
+	ctx, queries := querytrack.Start(ctx) // 有人在等结果：查询比定时刷新先拿到空位，并记下每条的用时
 
 	result := &command.Result{
 		CommandID:  cmd.ID,
@@ -250,6 +252,7 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 	}
 
 	result.ExecTime = time.Since(start)
+	result.Timing = queries.Timing()
 
 	if err != nil {
 		result.Success = false

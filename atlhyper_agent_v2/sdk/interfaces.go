@@ -23,7 +23,6 @@ package sdk
 import (
 	"AtlHyper/model_v3/command"
 	"context"
-	"database/sql"
 
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
@@ -203,6 +202,19 @@ type K8sClient interface {
 // ClickHouse 客户端
 // =============================================================================
 
+// Rows 多行结果（*sql.Rows 满足）
+type Rows interface {
+	Next() bool
+	Scan(dest ...any) error
+	Err() error
+	Close() error
+}
+
+// Row 单行结果（*sql.Row 满足）
+type Row interface {
+	Scan(dest ...any) error
+}
+
 // ClickHouseClient ClickHouse 查询客户端接口
 //
 // 封装 ClickHouse 数据库操作。用于查询 OTel 指标、日志、追踪等时序数据。
@@ -217,11 +229,11 @@ type K8sClient interface {
 //	    ↓
 //	ClickHouse Server
 type ClickHouseClient interface {
-	// Query 执行查询，返回多行结果
-	Query(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	// Query 执行查询，返回多行结果；读完或不再读时要 Close。同时跑几条有上限，满了在这里等（到 ctx 结束为止）
+	Query(ctx context.Context, query string, args ...any) (Rows, error)
 
-	// QueryRow 执行查询，返回单行结果
-	QueryRow(ctx context.Context, query string, args ...any) *sql.Row
+	// QueryRow 执行查询，返回单行结果；一定要 Scan
+	QueryRow(ctx context.Context, query string, args ...any) Row
 
 	// Close 关闭连接
 	Close() error
