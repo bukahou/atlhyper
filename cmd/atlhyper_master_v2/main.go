@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"AtlHyper/atlhyper_master_v2"
+	"AtlHyper/atlhyper_master_v2/backup/command"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/common/logger"
 )
@@ -14,6 +15,11 @@ import (
 var log = logger.Module("Master")
 
 func main() {
+	// 带参数 = 备份与还原的子命令：不启动主控，也不需要主控的其他配置
+	if args := os.Args[1:]; len(args) > 0 {
+		os.Exit(command.Run(args, os.Stdout, os.Stderr))
+	}
+
 	// 加载配置（优先，日志配置也在其中）
 	config.LoadConfig()
 

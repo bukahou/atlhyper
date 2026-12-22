@@ -79,3 +79,12 @@ func (l StorageLocation) withFilesystem() StorageLocation {
 	l.Kind, l.FSType = storageKindOf(fsType), fsType
 	return l
 }
+
+// DirectoryStorage 目录（须已存在）所在的文件系统能不能留住数据
+func DirectoryStorage(dir string) StorageKind {
+	fsType, ok := filesystemType(dir)
+	if !ok {
+		return StorageUnknown
+	}
+	return storageKindOf(fsType)
+}

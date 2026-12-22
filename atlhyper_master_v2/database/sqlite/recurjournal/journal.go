@@ -30,6 +30,11 @@ func PathBeside(mainDBPath string) string {
 	return filepath.Join(filepath.Dir(mainDBPath), FileName)
 }
 
+// CodeSchemaVersion 这版代码认得的复发日志库最新表结构版本
+func CodeSchemaVersion() (int64, error) {
+	return schemaguard.NewestMigration(schema.FS)
+}
+
 // Journal 复发日志库
 type Journal struct {
 	conn *sql.DB

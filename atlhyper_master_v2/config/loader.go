@@ -48,6 +48,16 @@ func Load() (AppConfig, error) {
 	return cfg, nil
 }
 
+// LoadDatabase 只读数据库这一组配置（备份与还原命令用）：不要求主控启动时必填的密钥等，
+// 临时起一个容器还原时不用带上它们
+func LoadDatabase() (DatabaseConfig, error) {
+	cfg, err := env.ParseAs[DatabaseConfig]()
+	if err != nil {
+		return DatabaseConfig{}, withEnvKeys(err)
+	}
+	return cfg, nil
+}
+
 // LoadConfig 加载配置到 GlobalConfig；配置无效时记日志并退出（启动入口用）
 func LoadConfig() {
 	cfg, err := Load()
