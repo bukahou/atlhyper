@@ -16,11 +16,14 @@ export function listField<T>(value: T[] | null | undefined): T[] {
   return value ?? [];
 }
 
+/** 规格里一直都给的项（可有可无的不算：空的时候整项不给，列进去会把「没有」当成没取到） */
+type AlwaysGiven<T> = { [K in keyof T]-?: object extends Pick<T, K> ? never : K }[keyof T];
+
 /**
  * 画一块离不开的几项都在，才算取到了；缺一项就按没取到处理：那几块各写没取到、别的块照常，⛔ 不当成「没有」。
  * 只列一直都有的项；后来才加、旧版主控没有的，在用的地方写明旧版怎么办。
  */
-export function withFields<T extends object>(data: T | null | undefined, ...fields: (keyof T)[]): T {
+export function withFields<T extends object>(data: T | null | undefined, ...fields: AlwaysGiven<T>[]): T {
   if (!data || fields.some((f) => data[f] === undefined)) throw new UnreadableResponse("the response lacks a required field");
   return data;
 }
