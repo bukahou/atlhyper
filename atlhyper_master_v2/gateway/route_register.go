@@ -1,0 +1,85 @@
+// route_register.go 登记一条路由的几种写法：要不要主体、要什么权限、审不审计、限不限频。
+
+package gateway
+
+import (
+	"net/http"
+
+	"AtlHyper/atlhyper_master_v2/telemetry"
+
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+)
+
+// routeSpec 一条路由声明：同一路径的不同方法各自声明权限与是否审计。
+// routes_test.go 遍历全部声明，守住「写方法不挂 0 级权限」「2 级以上的写一律审计」等规则。
+type routeSpec struct {
+	method  string
+	path    string
+	perm    perm // 空 = 无需主体
+	audited bool
+	// 审计记录里的动作与对象名（规格的 AuditActionName / AuditResourceName 枚举与之核对，界面按它翻译）
+	auditAction, auditResource string
+	// agentQuery 处理时会经指令通道向 Agent 现查：另按调用者限频（agentQueryRatePerMinute）
+	agentQuery bool
+}
+
+// ================================================================
+// 路由注册辅助函数
+// 审计中间件包装在权限检查之外：无论成功或权限不足，都会记录
+// ================================================================
+
+// open 注册无需主体的路由
+func (r *Router) open(method, path string, h http.HandlerFunc) {
+	r.handle(routeSpec{method: method, path: path}, h)
+}
+
+// openAudited 注册无需主体、需要审计的路由（登录、第三方回跳）
+func (r *Router) openAudited(method, path, action, resource string, h http.HandlerFunc) {
+	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource}, r.audit(action, resource)(h))
+}
+
+// routeAuditedOnDemand 注册需要权限、只在处理函数要求时才记审计的读路由（私有仓库的代码，见 middleware.KeepAuditRecord）
+// 顺序: Audit -> RequirePermission -> Handler（权限不够时处理函数没跑，不留记录）
+func (r *Router) routeAuditedOnDemand(method string, p perm, path, action, resource string, h http.HandlerFunc) {
+	r.handle(routeSpec{method: method, path: path, perm: p, audited: true, auditAction: action, auditResource: resource},
+		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, OnDemand: true})(middleware.RequirePermission(p, h)))
+}
+
+// openAuditedOnDemand 注册无需主体、只在处理函数要求时才记审计的路由（见 middleware.KeepAuditRecord）
+func (r *Router) openAuditedOnDemand(method, path, action, resource string, h http.HandlerFunc) {
+	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource},
+		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, OnDemand: true})(h))
+}
+
+// route 注册需要权限的路由
+func (r *Router) route(method string, p perm, path string, h http.HandlerFunc) {
+	r.handle(routeSpec{method: method, path: path, perm: p}, middleware.RequirePermission(p, h))
+}
+
+// agentQueryRatePerMinute 会向 Agent 现查的接口每个调用者（登录的人按用户、访客按地址）每分钟合计多少次。
+// Agent 一个话题一次只做一条，这些接口不论访客与否每一次都可能是一条新指令；
+// 一个页面一次取数约 10 个这类请求，按一两秒一个页面点也够用（全站按地址的上限见 RateLimitPerMinute）
+const agentQueryRatePerMinute = 240
+
+// agentRoute 注册需要权限、处理时会向 Agent 现查的路由：先按调用者限频，再查权限
+func (r *Router) agentRoute(method string, p perm, path string, h http.HandlerFunc) {
+	limited := r.agentLimit(middleware.RequirePermission(p, h))
+	r.handle(routeSpec{method: method, path: path, perm: p, agentQuery: true}, limited.ServeHTTP)
+}
+
+// routeAudited 注册需要权限且审计的路由
+// 顺序: Audit -> RequirePermission -> Handler
+func (r *Router) routeAudited(method string, p perm, path, action, resource string, h http.HandlerFunc) {
+	r.handle(routeSpec{method: method, path: path, perm: p, audited: true, auditAction: action, auditResource: resource}, r.audit(action, resource)(middleware.RequirePermission(p, h)))
+}
+
+// handle 以「方法 路径」模式注册（Go 1.22 起的 ServeMux 语法），并登记路由声明
+func (r *Router) handle(spec routeSpec, h http.HandlerFunc) {
+	r.specs = append(r.specs, spec)
+	r.mux.HandleFunc(spec.method+" "+spec.path, telemetry.Route(spec.path, h))
+}
+
+// audit 创建审计中间件
+func (r *Router) audit(action, resource string) func(http.HandlerFunc) http.HandlerFunc {
+	return r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource})
+}
