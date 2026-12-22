@@ -89,7 +89,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 
 	// 创建状态机，engine 本身作为 TransitionHandler；事件号由事件存储一侧分配
 	e.sm = statemachine.NewStateMachine(e, incident.NewIncidentID)
-	e.sm.SetExpected(e.ExpectedState)
+	e.sm.SetExpected(e.ExpectedState, e.expectDetected)
 
 	return e
 }

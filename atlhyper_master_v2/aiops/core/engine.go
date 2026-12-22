@@ -270,7 +270,7 @@ func (e *engine) evaluateSubjects(
 	markRelearning(subjectRisks, relearning)
 	overlayNodeDowns(subjectRisks, snap, downs)
 	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
-	e.reviewExpectedWorkloads(clusterID, subjectRisks)
+	e.reviewExpectedDetected(clusterID, subjectRisks)
 	now := time.Now()
 	e.recordActiveSignals(clusterID, subjectRisks, now)
 	round := e.updateLinks(clusterID, subjects, now)
@@ -284,7 +284,7 @@ func (e *engine) evaluateSubjects(
 // 顺序不能反：订阅者（AI 后台分析、复盘、通知）拿到变化后会回头读这条事件。写库进了重试队列（存储卡住）时，
 // 这次变化排在这些写入后面，写成之后才发；各次变化按发生的先后发出
 func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
-	e.trackExpected(ctx, &transition, risk)
+	e.trackExpected(&transition)
 	e.incidentStore.ApplyTransition(ctx, transition, risk)
 	e.recordRecovery(ctx, transition)
 	if transition.Kind == aiops.TransitionSeverityCapped {

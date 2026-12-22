@@ -228,7 +228,7 @@ func NewMaster() (*Master, error) {
 		NodeReboots: changeRecorder,
 		Releases:    changeRecorder,
 		// 计划内的中断：策略只能停旧起新的发布，期间断掉的不当故障报（起止读快照与变更记录）
-		Expected: expected.Judges{expected.NewRolloutJudge(store, changeRecorder)},
+		Expected: expected.Judges{expected.NewWindowJudge(db.MaintenanceWindows), expected.NewRolloutJudge(store, changeRecorder)}, // 时段盖住的范围更大，先问
 		// 事件成员的 K8s 事件：测试工具名单前缀的来源不记（与 K8s 事件落库同一份名单）
 		TestTools: cfg.TestTools.List(),
 	})
@@ -333,7 +333,7 @@ func NewMaster() (*Master, error) {
 	aiopsEngine.SetConditionClearing(conditions)           // 条件与自带检测开的事件「已回落、确认中」与状态机的同一个判断（事件页、通知、自动调查）
 	conditions.SetHistory(cmdOps, conditionHistoryTimeout) // 回放「过去 7 天会触发几次」经 Agent 查历史
 	conditions.SetProbes(probeSvc)                         // 探测条件：各域名的最新状态与回放用的分桶结果
-	conditions.SetExpected(aiopsEngine)                    // 从外面打不开的要开事件时，先问是不是计划内的中断
+	conditions.SetExpected(aiopsEngine)                    // 要开事件时，先问是不是计划内的中断
 	conditions.SetDetectors(detectors, store)              // 自带检测「从外面打不开」「证书快到期」：按路由里的域名各一条隐含的条件，开事件
 	// 7.3.1 容量（S6）：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
 	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, capacity.Config{Params: model.DefaultCapacityParams()})

@@ -9,11 +9,12 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/expected"
+	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // 计划内的中断：引擎记着哪几起是计划内的（没转成正常故障、没关闭），事件的每次变化据此带上标记再交给订阅者。
-// 告警条件与自带检测开的由它们问、它们复查；风险状态机开的在这里问、每轮评估后在这里复查
+// 告警条件与自带检测开的由它们问、它们复查；风险状态机开的在这里问（expectDetected）、每轮评估后在这里复查
 
 // expectedIncident 一起计划内的事件
 type expectedIncident struct {
@@ -21,7 +22,7 @@ type expectedIncident struct {
 	interruption       aiops.ExpectedInterruption
 	// detected 风险状态机开的：由引擎每轮复查
 	detected bool
-	// closable 确认恢复后能不能关；otherSignal 同一对象又出了别的问题，下一次复查就转
+	// closable 确认恢复后能不能关；otherSignal 同一对象又出了别的问题，复查时交给来源定
 	closable, otherSignal bool
 	// recovered 已进入恢复观察：同一对象之后另开的正常故障与它无关
 	recovered bool
@@ -125,12 +126,10 @@ func (e *engine) ReviewInterruption(ctx context.Context, incidentID string, q ai
 	if !ok {
 		return aiops.InterruptionReview{Verdict: aiops.InterruptionHold}
 	}
-	if inc.otherSignal {
-		return aiops.InterruptionReview{Verdict: aiops.InterruptionOverdue, Reason: aiops.OverdueOtherSignal}
-	}
 	if e.expected.judge == nil {
 		return aiops.InterruptionReview{Verdict: aiops.InterruptionOverdue, Reason: aiops.OverdueCannotTell}
 	}
+	q.OtherSignal = inc.otherSignal
 	r := e.expected.judge.Review(ctx, inc.interruption, q)
 	e.expected.reviewed(incidentID, r)
 	if r.Updated != nil && r.Verdict != aiops.InterruptionOverdue {
@@ -153,15 +152,12 @@ func (e *engine) ExpectedState(incidentID string) (isExpected, closable bool) {
 }
 
 // trackExpected 按一次变化更新登记，并给计划内事件的变化带上标记。落库与发给订阅者之前调用
-func (e *engine) trackExpected(ctx context.Context, t *aiops.IncidentTransition, risk *aiops.SubjectRisk) {
+func (e *engine) trackExpected(t *aiops.IncidentTransition) {
 	switch t.Kind {
 	case aiops.TransitionCreated:
 		detected := t.Condition == nil && t.Detector == nil
-		if detected && t.Expected == nil {
-			t.Expected = e.expectWorkload(ctx, *t, risk)
-		}
 		if t.Expected == nil {
-			// 同一个对象另开了一起正常故障：计划内的那一起也不再按计划内
+			// 同一个对象另开了一起正常故障：计划内的那一起也算又出了别的问题
 			e.expected.noteOther("", t.ClusterID, t.SubjectKey)
 			return
 		}
@@ -198,26 +194,30 @@ func (e *engine) restoreExpected(inc *aiops.Incident) {
 		interruption: aiops.ExpectedInterruption{Kind: x.Kind, Ref: x.Ref, Label: x.Label, Until: x.Until}})
 }
 
-// expectWorkload 风险状态机要开的这一起是不是计划内的：只问工作负载、且这一轮只有「没有可用副本」一类信号的；
-// 说不准、出错都按正常故障
-func (e *engine) expectWorkload(ctx context.Context, t aiops.IncidentTransition, risk *aiops.SubjectRisk) *aiops.ExpectedInterruption {
-	if e.expected.judge == nil || !isWorkloadSubject(t.SubjectKey) {
+// expectDetected 风险状态机要开的这一起是不是计划内的（statemachine.PlanLookup）：说不准、出错都按正常故障
+func (e *engine) expectDetected(ctx context.Context, o statemachine.Opening) *aiops.ExpectedInterruption {
+	if e.expected.judge == nil {
 		return nil
 	}
-	if unavailable, other := availabilitySignals(risk); !unavailable || other {
-		return nil
-	}
-	got, err := e.expected.judge.Expect(ctx, aiops.InterruptionQuery{ClusterID: t.ClusterID, Subject: t.SubjectKey, Signal: aiops.SignalUnavailable,
-		BrokeAt: t.EpisodeStartedAt, State: aiops.InterruptionDown, Now: t.At})
+	got, err := e.expected.judge.Expect(ctx, aiops.InterruptionQuery{ClusterID: o.ClusterID, Subject: o.SubjectKey, Signal: detectedSignal(o.SubjectKey, o.Risk),
+		BrokeAt: o.Onset, State: aiops.InterruptionDown, Now: o.At})
 	if err != nil {
-		log.Warn("判断不了是不是计划内的中断，按正常故障开", "cluster", t.ClusterID, "subject", t.SubjectKey, "err", err)
+		log.Warn("判断不了是不是计划内的中断，按正常故障开", "cluster", o.ClusterID, "subject", o.SubjectKey, "err", err)
 		return nil
 	}
 	return got
 }
 
-// reviewExpectedWorkloads 每轮评估之后复查风险状态机开的计划内事件：又出了别的信号、到点没恢复的转成正常故障
-func (e *engine) reviewExpectedWorkloads(clusterID string, risks map[string]*aiops.SubjectRisk) {
+// detectedSignal 风险状态机的主体出的是哪一类问题：工作负载、且这一轮只有「没有可用副本」一类信号的是不可用，其余都是别的
+func detectedSignal(subjectKey string, risk *aiops.SubjectRisk) aiops.InterruptionSignal {
+	if unavailable, other := availabilitySignals(risk); unavailable && !other && isWorkloadSubject(subjectKey) {
+		return aiops.SignalUnavailable
+	}
+	return aiops.SignalAnyOther
+}
+
+// reviewExpectedDetected 每轮评估之后复查风险状态机开的计划内事件：来源说该转的（到点没恢复……）转成正常故障
+func (e *engine) reviewExpectedDetected(clusterID string, risks map[string]*aiops.SubjectRisk) {
 	open := e.expected.detectedIn(clusterID)
 	ids := make([]string, 0, len(open))
 	for id := range open {
@@ -231,7 +231,11 @@ func (e *engine) reviewExpectedWorkloads(clusterID string, risks map[string]*aio
 			continue
 		}
 		risk := risks[subject]
-		q := aiops.InterruptionQuery{ClusterID: clusterID, Subject: subject, Signal: aiops.SignalUnavailable, State: aiops.InterruptionDown, Now: e.sm.Now()}
+		// 工作负载一律按「不可用」交代（已经回落的这一轮没有信号可看）；又出了别的信号另外记（NoteOtherSignal）
+		q := aiops.InterruptionQuery{ClusterID: clusterID, Subject: subject, Signal: aiops.SignalAnyOther, State: aiops.InterruptionDown, Now: e.sm.Now()}
+		if isWorkloadSubject(subject) {
+			q.Signal = aiops.SignalUnavailable
+		}
 		if entry.EpisodeStartedAt != 0 {
 			q.BrokeAt = time.Unix(entry.EpisodeStartedAt, 0)
 		}

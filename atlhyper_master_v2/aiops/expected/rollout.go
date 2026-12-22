@@ -59,8 +59,8 @@ type assessment struct {
 
 // Expect 见 Judge：后面的工作负载全部在做注定会断的发布、出问题的时刻落在发布里、还没到截止时刻才算
 func (j *RolloutJudge) Expect(ctx context.Context, q aiops.InterruptionQuery) (*aiops.ExpectedInterruption, error) {
-	if q.BrokeAt.IsZero() {
-		return nil, nil // 不知道从什么时候开始断的，没法和发布的起止比
+	if !concernsRollout(q.Signal) || q.BrokeAt.IsZero() {
+		return nil, nil // 别的问题不认；不知道从什么时候开始断的，没法和发布的起止比
 	}
 	snap, err := j.snaps.GetSnapshot(q.ClusterID)
 	if err != nil {
@@ -82,8 +82,16 @@ func (j *RolloutJudge) Expect(ctx context.Context, q aiops.InterruptionQuery) (*
 	return nil, nil
 }
 
-// Review 见 Judge
+// concernsRollout 只认「不可用」的两类：发布后错误率、延迟升高多半就是这次发布带来的，照常当故障
+func concernsRollout(s aiops.InterruptionSignal) bool {
+	return s == aiops.SignalUnreachable || s == aiops.SignalUnavailable
+}
+
+// Review 见 Judge：发布期间同一个对象又出了别的问题，马上转成正常故障
 func (j *RolloutJudge) Review(ctx context.Context, e aiops.ExpectedInterruption, q aiops.InterruptionQuery) aiops.InterruptionReview {
+	if q.OtherSignal {
+		return overdue(aiops.OverdueOtherSignal)
+	}
 	if q.State == aiops.InterruptionUnknown {
 		if q.Now.After(e.Until.Add(unknownGrace)) {
 			return overdue(aiops.OverdueCannotTell)

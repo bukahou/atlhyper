@@ -26,6 +26,18 @@ type releaseWorld struct {
 	probes *fakeProbes
 	engine aiops.Engine
 	seen   []aiops.IncidentTransition
+	// windows 维护时段；没设就没有
+	windows windowStore
+}
+
+// windowStore 维护时段的替身
+type windowStore struct {
+	list []*database.MaintenanceWindow
+	err  error
+}
+
+func (s *windowStore) List(context.Context) ([]*database.MaintenanceWindow, error) {
+	return s.list, s.err
 }
 
 func newReleaseWorld(t *testing.T) *releaseWorld {
@@ -40,7 +52,7 @@ func (w *releaseWorld) start() {
 	w.t.Helper()
 	e := core.NewEngine(core.EngineConfig{
 		Store: memory.NewMemoryStore(time.Hour, time.Hour, time.Hour), GraphRepo: w.h.db.AIOpsGraph, BaselineRepo: w.h.db.AIOpsBaseline,
-		IncidentRepo: w.h.db.AIOpsIncident, Expected: expected.Judges{expected.NewRolloutJudge(w.h.snaps, nil)},
+		IncidentRepo: w.h.db.AIOpsIncident, Expected: expected.Judges{expected.NewWindowJudge(&w.windows), expected.NewRolloutJudge(w.h.snaps, nil)},
 	})
 	if err := e.Start(context.Background()); err != nil {
 		w.t.Fatal(err)
@@ -435,6 +447,7 @@ func TestInterruptionState(t *testing.T) {
 	}{
 		{"过线", phaseFiring, over, aiops.InterruptionDown},
 		{"有读数、没过线", phaseFiring, verdict{has: true}, aiops.InterruptionUp},
+		{"过线、但还是上一次那批请求", phaseFiring, verdict{has: true, breached: over.breached, noNewEvidence: true}, aiops.InterruptionUnknown},
 		{"没有读数", phaseFiring, verdict{}, aiops.InterruptionUnknown},
 		{"恢复观察中没有读数", phaseRecovering, verdict{}, aiops.InterruptionUp},
 	} {
