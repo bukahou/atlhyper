@@ -195,12 +195,15 @@ func (p fixturePages) GetAIOpsIncidents(_ context.Context, opts aiops.IncidentQu
 	return out, total, nil
 }
 
-// fixtureIncidentsMatching 与查询层同一个口径：阶段、状态、主体命名空间在排除名单里的不算
+// fixtureIncidentsMatching 与查询层同一个口径：阶段、状态、计划内的筛选、主体命名空间在排除名单里的不算
 func fixtureIncidentsMatching(all []*aiops.Incident, opts aiops.IncidentQueryOpts) []*aiops.Incident {
 	var out []*aiops.Incident
 	for _, inc := range all {
 		active := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
 		if (opts.Phase == aiops.PhaseActive && !active) || (opts.State != "" && string(inc.State) != opts.State) {
+			continue
+		}
+		if (opts.Expected == aiops.ExpectedExclude && inc.IsExpected()) || (opts.Expected == aiops.ExpectedOnly && !inc.IsExpected()) {
 			continue
 		}
 		if ns, _, _ := aiops.SplitEntityKey(inc.Subject); slices.Contains(opts.ExcludeSubjectNamespaces, ns) {

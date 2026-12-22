@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"testing"
 	"time"
 
@@ -60,6 +61,52 @@ func TestRecentIncidents_CountIndependentOfLimit(t *testing.T) {
 	_ = json.Unmarshal([]byte(out), &all)
 	if all.Counts[phaseActive] != 4 {
 		t.Errorf("名单为空时进行中 4 起：%v", all.Counts)
+	}
+}
+
+// 计划内的中断：counts 与事件页一样不算它们，另在 expectedCounts 里给；列表照常列出、带 expected，total 与列出的对得上。
+// 转成正常故障的算回 counts
+func TestRecentIncidents_ExpectedCountedApart(t *testing.T) {
+	overdue := time.Date(2026, 1, 5, 3, 20, 0, 0, time.UTC)
+	planned := &aiops.IncidentExpected{Kind: aiops.ExpectedKindWindow, Label: "每周重启"}
+	f := newQuestionFixture()
+	f.incidents = []*aiops.Incident{
+		{ID: "inc-planned", State: aiops.StateIncident, Subject: "shop/ingress/web", Expected: planned},
+		{ID: "inc-overdue", State: aiops.StateIncident, Subject: "shop/ingress/api", Expected: &aiops.IncidentExpected{Kind: aiops.ExpectedKindWindow, OverdueAt: &overdue}},
+		{ID: "inc-recovering", State: aiops.StateRecovery, Subject: "shop/ingress/cart", Expected: planned},
+		{ID: "inc-closed-planned", State: aiops.StateStable, Subject: "shop/ingress/pay", Expected: planned},
+		{ID: "inc-closed", State: aiops.StateStable, Subject: "shop/deployment/pay"},
+	}
+	for _, c := range []struct {
+		phase          string
+		limit          int
+		total, showing int
+		truncated      bool
+	}{{"", 10, 3, 3, false}, {phaseActive, 1, 2, 1, true}, {phaseRecovering, 10, 1, 1, false}, {phaseClosed, 10, 2, 2, false}} {
+		out, err := recentIncidents(context.Background(), Deps{Incidents: fixturePages{f}}, "c1", recentIncidentsParams{Phase: c.phase, Limit: c.limit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			Counts         map[string]int   `json:"counts"`
+			ExpectedCounts map[string]int   `json:"expectedCounts"`
+			Incidents      []map[string]any `json:"incidents"`
+			Total          int              `json:"total"`
+			Showing        int              `json:"showing"`
+			Truncated      bool             `json:"truncated"`
+		}
+		if err := json.Unmarshal([]byte(out), &got); err != nil {
+			t.Fatal(err)
+		}
+		if want := map[string]int{phaseActive: 1, phaseRecovering: 0, phaseClosed: 1}; !maps.Equal(got.Counts, want) {
+			t.Errorf("阶段 %q：counts = %v，要 %v（不含计划内的）", c.phase, got.Counts, want)
+		}
+		if want := map[string]int{phaseActive: 1, phaseRecovering: 1, phaseClosed: 1}; !maps.Equal(got.ExpectedCounts, want) {
+			t.Errorf("阶段 %q：expectedCounts = %v，要 %v", c.phase, got.ExpectedCounts, want)
+		}
+		if got.Total != c.total || got.Showing != c.showing || len(got.Incidents) != c.showing || got.Truncated != c.truncated {
+			t.Errorf("阶段 %q：total %d showing %d（列出 %d）truncated %v，要 %+v", c.phase, got.Total, got.Showing, len(got.Incidents), got.Truncated, c)
+		}
 	}
 }
 
