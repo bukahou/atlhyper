@@ -4405,6 +4405,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/pvs:
     get:
       operationId: listPVs
@@ -4432,6 +4438,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/pvcs:
     get:
       operationId: listPVCs
@@ -4464,6 +4476,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/network-policies:
     get:
       operationId: listNetworkPolicies
@@ -4496,6 +4514,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/hpas:
     get:
       operationId: listHPAs
@@ -4528,6 +4552,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/httproutes:
     get:
       operationId: listHTTPRoutes
@@ -4560,6 +4590,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/gateways:
     get:
       operationId: listGateways
@@ -4592,6 +4628,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/resource-quotas:
     get:
       operationId: listResourceQuotas
@@ -4624,6 +4666,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/limit-ranges:
     get:
       operationId: listLimitRanges
@@ -4656,6 +4704,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/service-accounts:
     get:
       operationId: listK8sServiceAccounts
@@ -4688,6 +4742,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/configmaps:
     get:
       operationId: listConfigMaps
@@ -4720,6 +4780,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/namespaces:
     get:
       operationId: listNamespaces
@@ -4755,6 +4821,12 @@ paths:
                     properties:
                       pods:
                         $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/secrets:
     get:
       operationId: listSecrets
@@ -4787,6 +4859,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/clusters:
     get:
       operationId: listClusters
@@ -6250,6 +6328,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/statefulsets:
     get:
       operationId: listStatefulSets
@@ -6282,6 +6366,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/daemonsets:
     get:
       operationId: listDaemonSets
@@ -6314,6 +6404,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/jobs:
     get:
       operationId: listJobs
@@ -6346,6 +6442,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/cronjobs:
     get:
       operationId: listCronJobs
@@ -6378,6 +6480,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/pods:
     get:
       operationId: listPods
@@ -6421,6 +6529,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/pods/on-node:
     get:
       operationId: listNodePods
@@ -7305,6 +7419,12 @@ paths:
                     type: integer
                   collection:
                     $ref: '#/components/schemas/K8sListCollection'
+        '404':
+          description: 集群还没有上报数据（code 为 no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/ops/preview:
     get:
       operationId: getOpsPreview
