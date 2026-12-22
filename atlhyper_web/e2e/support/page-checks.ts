@@ -136,6 +136,15 @@ function installProbe() {
       .map((el) => `开关旁边没有字：${describe(el)} ${el.getAttribute("aria-label") ?? ""}`);
   };
 
+  /** 只有鼠标能点的：样子是手形，键盘却走不到（外面几层也没有能停的）。data-mouse-twin = 同一个动作在旁边另有键盘走得到的一处 */
+  const mouseOnly = () => {
+    const reachable = "a[href], button, input, select, textarea, label, summary, [tabindex]:not([tabindex='-1'])";
+    const hand = (el: Element) => getComputedStyle(el).cursor === "pointer";
+    return [...document.querySelectorAll("body *")]
+      .filter((el) => hand(el) && !(el.parentElement && hand(el.parentElement)) && shown(el) && !el.closest(`${reachable}, [data-mouse-twin]`))
+      .map((el) => `键盘走不到：${describe(el)} ${(el.textContent ?? "").trim().slice(0, 30)}`);
+  };
+
   type Rgba = [number, number, number, number];
   const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
   const colors = new Map<string, Rgba>();
@@ -184,7 +193,7 @@ function installProbe() {
 
   const words = () => [...texts()].map(({ text }) => text);
 
-  Object.assign(window, { pageProbe: { sideways, cut, spilling, overlapping, stretched, switchesWithoutText, faint, words } });
+  Object.assign(window, { pageProbe: { sideways, cut, spilling, overlapping, stretched, switchesWithoutText, mouseOnly, faint, words } });
 }
 
 export interface PageProbe {
@@ -194,6 +203,7 @@ export interface PageProbe {
   overlapping: () => string[];
   stretched: () => string[];
   switchesWithoutText: () => string[];
+  mouseOnly: () => string[];
   faint: (least: number) => string[];
   words: () => string[];
 }

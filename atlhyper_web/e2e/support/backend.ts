@@ -4,7 +4,7 @@
  */
 import type { BrowserContext, Route } from "@playwright/test";
 import { checkRequest, checkResponse, matchRoute, successStatusOf, type MatchedRoute } from "./spec";
-import { Failure, OtherVersion, type FakeRequest, type Handler, type Handlers, type RouteKey } from "./routes";
+import { Broken, Failure, OtherVersion, type FakeRequest, type Handler, type Handlers, type RouteKey } from "./routes";
 
 const API = /^\/api\//;
 /** 对话的回答是一条事件流，规格里没有写它，单独回 */
@@ -47,7 +47,7 @@ export class FakeBackend {
     for (const [key, handler] of [...this.handlers]) {
       this.handlers.set(key, async (request) => {
         const reply = typeof handler === "function" ? await handler(request) : handler;
-        const body = reply instanceof Failure || reply instanceof OtherVersion || reply === undefined ? undefined : reshape(key as RouteKey, reply);
+        const body = reply instanceof Failure || reply instanceof OtherVersion || reply instanceof Broken || reply === undefined ? undefined : reshape(key as RouteKey, reply);
         return body === undefined ? reply : new OtherVersion(body);
       });
     }
@@ -104,6 +104,7 @@ export class FakeBackend {
 
     const request = { params: matched.params, query: url.searchParams, body } as FakeRequest<RouteKey>;
     const reply = typeof handler === "function" ? await handler(request) : handler;
+    if (reply instanceof Broken) return route.fulfill({ status: 500, json: { error: "internal error" } });
     if (reply instanceof OtherVersion) return route.fulfill({ status: successStatusOf(matched), json: reply.body });
     const [status, content] = reply instanceof Failure ? [reply.status, reply.body] : [successStatusOf(matched), this.trim(matched.key as RouteKey, reply)];
     this.note(`${matched.key} 的回应`, checkResponse(matched, status, content));

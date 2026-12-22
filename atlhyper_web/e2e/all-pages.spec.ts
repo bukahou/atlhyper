@@ -20,7 +20,7 @@ const failures = (["zh", "ja"] as const).map((language) => getTranslations(langu
 async function expectReadable(page: Page, specimen: boolean) {
   const found = await page.evaluate((least) => {
     const p = window.pageProbe;
-    return { sideways: p.sideways(), cut: p.cut(), spilling: p.spilling(), overlapping: p.overlapping(), stretched: p.stretched(), switches: p.switchesWithoutText(), faint: p.faint(least), words: p.words() };
+    return { sideways: p.sideways(), cut: p.cut(), spilling: p.spilling(), overlapping: p.overlapping(), stretched: p.stretched(), switches: p.switchesWithoutText(), mouseOnly: p.mouseOnly(), faint: p.faint(least), words: p.words() };
   }, LEAST_CONTRAST);
   if (!specimen) expect.soft(found.words.filter((w) => failures.includes(w)), "内容都取到了").toEqual([]);
   expect.soft(found.sideways, "不用左右滚").toEqual([]);
@@ -29,6 +29,7 @@ async function expectReadable(page: Page, specimen: boolean) {
   expect.soft(found.overlapping, "两段字没有压在一起").toEqual([]);
   expect.soft(found.stretched, "图里的字没有变形").toEqual([]);
   expect.soft(found.switches, "开关旁边写着它管什么").toEqual([]);
+  if (!specimen) expect.soft(found.mouseOnly, "能点的键盘都走得到").toEqual([]);
   if (!specimen) expect.soft(found.faint, "字看得清").toEqual([]);
 }
 
