@@ -10,7 +10,7 @@ export const codeSourcesJa: typeof codeSourcesZh = {
   summary: "サービス {services} 件 · 揃い {found} 件 · 一つ欠け {partial} 件 · なし {none} 件",
   conflicts: " · 登録と自動検出が食い違うもの {n} 件",
   search: "サービスかリポジトリで検索",
-  onlyMissing: "欠けているものだけ",
+  onlyMissing: "リポジトリかコミットが欠けているサービスだけ",
   empty: "このクラスタではまだサービスを見ておらず、登録もありません",
   noMatch: "該当するサービスがありません",
   colService: "サービス · 環境",

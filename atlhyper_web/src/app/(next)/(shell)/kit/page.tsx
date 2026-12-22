@@ -133,7 +133,7 @@ export default function KitPage() {
               <label className="ask-box" style={{ flex: 1, minWidth: 220 }}>
                 <Icon name="spark" />
                 <input type="text" placeholder={k.askPlaceholder} aria-label={k.askPlaceholder} />
-                <button type="button" aria-label={k.send}>
+                <button type="button" aria-label={k.send} title={k.send}>
                   <Icon name="up" />
                 </button>
               </label>

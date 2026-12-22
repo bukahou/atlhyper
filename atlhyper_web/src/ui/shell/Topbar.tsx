@@ -33,7 +33,7 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
 
   return (
     <>
-      <button className="icbtn menu-btn" type="button" aria-label={s.menu} onClick={onMenu}>
+      <button className="icbtn menu-btn" type="button" aria-label={s.menu} title={s.menu} onClick={onMenu}>
         <Icon name="menu" />
       </button>
       <div className="crumb">
@@ -72,7 +72,7 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
         <span>{s.searchOrAsk}</span>
         <kbd>⌘K</kbd>
       </button>
-      <PopoverButton className="icbtn" ariaLabel={s.notifications} content={(close, anchor) => <BellPop anchor={anchor} onClose={close} />}>
+      <PopoverButton className="icbtn" ariaLabel={s.notifications} title={s.notifications} content={(close, anchor) => <BellPop anchor={anchor} onClose={close} />}>
         <Icon name="bell" />
       </PopoverButton>
     </>
