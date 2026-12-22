@@ -133,7 +133,7 @@ export function IncidentTable({ incidents, label }: { incidents: Incident[]; lab
               // 进行中没人认领：标红，带上通知发出去多久了
               <span className="hot">{x.waitingSeconds != null ? fill(s.owner.waitingShort, { d: durationLabel(x.waitingSeconds, s.duration) }) : s.owner.none}</span>
             ) : (
-              <span className="mut2">{x.ownerStatus === "plan_recovered" ? s.owner.planRecoveredShort : x.ownerStatus === "self_recovered" ? s.owner.selfRecovered : x.ownerStatus === "lost_closed" ? s.owner.lostClosedShort : "—"}</span>
+              <span className="mut2">{x.ownerStatus === "plan_recovered" ? s.owner.planRecoveredShort : x.ownerStatus === "plan_unclear" ? s.owner.planUnclearShort : x.ownerStatus === "self_recovered" ? s.owner.selfRecovered : x.ownerStatus === "lost_closed" ? s.owner.lostClosedShort : "—"}</span>
             ),
             postmortem: x.postmortemStatus ? <span className={x.postmortemStatus === "none" ? "hot" : x.postmortemStatus === "skipped" ? "mut2" : undefined}>{s.postmortem.status[x.postmortemStatus] ?? x.postmortemStatus}</span> : <span className="mut2">—</span>,
             // 执行结果待核实的改动：不论事件结束没有都写在状态下面

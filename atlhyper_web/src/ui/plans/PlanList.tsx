@@ -23,6 +23,7 @@ import { PlanArgo } from "./PlanArgo";
 import { hpaLead } from "./hpa-text";
 import { CaptureResult, CaptureWhat } from "./PlanCapture";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
+import { PlanFacts } from "./PlanFacts";
 import { PlanImpact } from "./PlanImpact";
 import { afterRollbackText, confirmRevertText, planNote, receiptNotes, recoveredAfterTakenText } from "./plan-note";
 import { planGapsNote } from "./gaps-text";
@@ -98,6 +99,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
             ))}
           </details>
         )}
+        <PlanFacts facts={p.facts} />
         {(() => {
           const unmet = unmetText(planUnmet(p), s);
           return unmet ? <p className="sm warn">{unmet}</p> : null;

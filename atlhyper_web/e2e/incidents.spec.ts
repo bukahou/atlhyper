@@ -62,7 +62,7 @@ test("改回后还没恢复的那一句用警示色，和旁边的说明分得�
   const plan = page.locator(".plan").filter({ hasText: rolledBackPlan.title });
   const s = t.ui.incidents.plans;
   const color = (text: string) => plan.getByText(text).first().evaluate((el) => getComputedStyle(el).color);
-  expect(await color(s.afterRollback.not_recovered)).not.toBe(await color(s.confirmedBy.receipt));
+  expect(await color(s.afterRollback.not_recovered)).not.toBe(await color(s.facts.criteria.not_met));
 });
 
 const waitingPlan = {
@@ -110,7 +110,7 @@ test("下结论之后才到、与结论相反的回执：结论照旧写着，�
   const s = t.ui.incidents.plans;
   const at = waitingPlan.steps[1].at;
   const step = (status: string, code: "" | "changed_elsewhere" | "criteria_met" | "late_failure") => ({ at, status, actor: "atlhyper", commandId: "cmd-81", code, unmet: [], note: "", takenOver: null });
-  const verify = { ...waitingPlan, status: "succeeded" as const, withdrawable: false, confirmedBy: "current_value" as const, needsVerification: "receipt_contradicts" as const,
+  const verify = { ...waitingPlan, status: "succeeded" as const, withdrawable: false, confirmedBy: "current_value" as const, needsVerification: "receipt_contradicts" as const, facts: { execution: "current_value" as const, criteria: "met" as const, rollback: "" as const, recovery: "unclear" as const },
     steps: [...waitingPlan.steps, step("watching", ""), step("succeeded", "criteria_met"), step("succeeded", "late_failure")] };
   backend.on("GET /api/v2/plans", { plans: [verify], finishedOmitted: 0, leftover: [] });
   await app.open(paths.incident(ACTIVE_INCIDENT));
@@ -118,7 +118,10 @@ test("下结论之后才到、与结论相反的回执：结论照旧写着，�
   await expect(plan.getByText(s.status.succeeded, { exact: true })).toBeVisible();
   await expect(plan.getByText(s.needsVerification.receipt_contradicts)).toBeVisible();
   await expect(plan.getByText(s.codes.late_failure)).toBeVisible();
-  await expect(plan.getByText(s.confirmedBy.current_value)).toBeVisible();
+  // 三件事各说各的：指标达标、指令没有回执、恢复说不清
+  await expect(plan.getByText(s.facts.execution.current_value)).toBeVisible();
+  await expect(plan.locator(".plan-facts").getByText(s.facts.criteria.met, { exact: true })).toBeVisible();
+  await expect(plan.getByText(s.facts.recovery.unclear)).toBeVisible();
 });
 
 test("执行结果没传回来的方案：写明没有自动改回；核实要选生效没有、写一句，记下后待核实消失", async ({ page, app, backend, t }) => {
@@ -134,7 +137,7 @@ test("执行结果没传回来的方案：写明没有自动改回；核实要�
   await app.open(paths.incident(ACTIVE_INCIDENT));
   const plan = page.locator(`#plan-${unverifiedPlan.id}`);
   await expect(plan.getByText(s.needsVerification.result_unknown)).toBeVisible();
-  await expect(plan.getByText(s.codes.result_unverified)).toBeVisible();
+  await expect(plan.getByText(s.facts.execution.unknown)).toBeVisible();
   await plan.getByRole("button", { name: s.verify.open, exact: true }).click();
   const dialog = page.getByRole("dialog");
   const submit = dialog.getByRole("button", { name: s.verify.submit, exact: true });
@@ -144,9 +147,10 @@ test("执行结果没传回来的方案：写明没有自动改回；核实要�
   await dialog.getByRole("textbox").fill("The limit is still 500m");
   await submit.click();
   await expect(plan.getByText("The limit is still 500m")).toBeVisible();
+  await expect(plan.getByText(s.codes.result_unverified)).toBeVisible();
   await expect(plan.getByText(s.needsVerification.result_unknown)).toHaveCount(0);
   await expect(plan.getByRole("button", { name: s.verify.open, exact: true })).toHaveCount(0);
-  expect(backend.callsTo("POST /api/v2/plans/{id}/verify").map((c) => c.body)).toEqual([{ outcome: "not_effective", note: "The limit is still 500m", takenOver: null }]);
+  expect(backend.callsTo("POST /api/v2/plans/{id}/verify").map((c) => c.body)).toEqual([{ outcome: "not_effective", note: "The limit is still 500m" }]);
 });
 
 test("批准前看得到同一对象上一次还没核实：卡片与确认弹窗都写，点得过去；人仍能批准", async ({ page, app, backend, t }) => {

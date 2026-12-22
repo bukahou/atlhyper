@@ -15,7 +15,7 @@ func (inc *Incident) WithoutOperators() *Incident {
 		cp.Owner = &IncidentOwner{ClaimedAt: inc.Owner.ClaimedAt, Awaiting: inc.Owner.Awaiting, Mine: inc.Owner.Mine} // 「是不是你」不带别人的名字
 	}
 	if inc.PlanRecovery != nil {
-		cp.PlanRecovery = &IncidentPlanRecovery{Plans: inc.PlanRecovery.Plans, ApprovedBy: []string{}, Auto: inc.PlanRecovery.Auto}
+		cp.PlanRecovery = &IncidentPlanRecovery{Plans: inc.PlanRecovery.Plans, ApprovedBy: []string{}, Auto: inc.PlanRecovery.Auto, Unclear: inc.PlanRecovery.Unclear}
 	}
 	return &cp
 }

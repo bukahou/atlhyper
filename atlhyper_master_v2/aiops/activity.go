@@ -47,6 +47,8 @@ type PlanActivity struct {
 	Change string // 改动类型（model.Change*；抓剖析的通知按它写）；没有为空
 	// TakenOver 对象被谁接管了、所以停下；没有为 nil
 	TakenOver *PlanTakenOver
+	// Execution 这一步说的那条指令执行没有、凭什么知道的（model.PlanExec*）；抓剖析与读不到时为空
+	Execution string
 }
 
 // ActivityListener 订阅事件处理的每一步（通知模块）。回调只入队、立即返回

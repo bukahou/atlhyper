@@ -205,6 +205,8 @@ export interface IncidentTimelinePlan {
   gaps: PlanNeedGap[];
   /** plan_failed：对象被谁接管了、所以停下；没有为 null */
   takenOver: components["schemas"]["PlanTakenOver"] | null;
+  /** 这一步说的那条指令执行没有、凭什么知道的（后端给码）；没有为空串 */
+  execution: components["schemas"]["PlanFacts"]["execution"];
 }
 
 /** 方案执行前缺的一项（码由后端给） */

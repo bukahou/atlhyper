@@ -65,12 +65,6 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeNoProfileTarget:    "这个服务已经没有能抓的 Pod",
 }
 
-// planConfirmedTexts 非重启的改动下结论时，改动生效靠什么确认的（没记的不写）
-var planConfirmedTexts = map[string]string{
-	model.PlanConfirmedByReceipt:      "Agent 回报执行成功",
-	model.PlanConfirmedByCurrentValue: "没有执行回执，只凭对象现值是方案设的值（也可能是别处改成了同样的值）",
-}
-
 // planVerifyTexts 待核实的原因
 var planVerifyTexts = map[string]string{
 	model.PlanVerifyContradicted:    "后来到的执行回执与结论相反",
@@ -206,13 +200,13 @@ func planStepText(c model.PlanChange, st model.PlanStep) string {
 	case model.PlanWatching:
 		switch st.Code {
 		case "":
-			return "执行完成，开始观察"
+			return "拿到执行回执，开始观察"
 		case model.PlanCodeRolloutDone:
 			return ""
 		case model.PlanCodeAwaitingController, model.PlanCodeControllerCaughtUp, model.PlanCodeRecoveredAfterTaken:
 			return planCodeText(st.Code)
 		}
-		return "执行完成，开始观察（" + planCodeText(st.Code) + "）"
+		return "开始观察（" + planCodeText(st.Code) + "）"
 	case model.PlanRollingBack:
 		return "没达标，开始改回" + planUnmetNote(st)
 	case model.PlanRolledBack:
@@ -342,8 +336,8 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 		if len(p.ApprovalGaps) > 0 {
 			fmt.Fprintf(&b, "  批准时缺：%s（照常执行了）\n", model.PlanNeedGapsText(p.ApprovalGaps))
 		}
-		if text, ok := planConfirmedTexts[p.ConfirmedBy]; ok {
-			fmt.Fprintf(&b, "  改动生效：%s\n", text)
+		if text := p.Facts.Text(); text != "" {
+			fmt.Fprintf(&b, "  三件事（各是各的，不能互相代替）：%s\n", text)
 		}
 	}
 	return b.String()

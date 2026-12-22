@@ -174,7 +174,7 @@ export const incidentsZh = {
     status: {
       proposed: "等你批准",
       executing: "正在执行",
-      watching: "执行完了，正在观察",
+      watching: "正在观察",
       succeeded: "达标，改动保留",
       failed: "没成功",
       rolling_back: "没达标，正在改回去",
@@ -200,7 +200,7 @@ export const incidentsZh = {
       result_unverified: "没达标，但改动的指令没有执行回执（或两份回执相反）：不知道是没执行，还是执行了没用。没有自动改回，等人核实。",
       previous_unverified: "同一对象上一次的执行结果变成了待核实；指令还没被 Agent 取走，撤掉了，集群没有改动。",
       not_issued: "指令没能下发（指令历史写不进，或集群当时收不到指令），集群没有改动。",
-      result_unknown: "指令已经发出，但没等到结果；照常观察，期满按结果判断。",
+      result_unknown: "指令已经被 Agent 取走，但没等到结果；照常观察：达标按对象现值记，没达标不会自动改回，要人核实。",
       changed_elsewhere: "这个对象被别处改过，为了不覆盖别人的改动，没有自动改回或重发，需要人看。",
       no_data: "观察期满后一直没拿到能拿来判断的新数据（集群快照读不到或太久没更新、要看的资源这一轮没采到、服务指标查不到），没法判断，没有改回，需要人看。",
       target_missing: "要改的对象已经不在了。",
@@ -353,11 +353,28 @@ export const incidentsZh = {
     createdAt: "{time} 生成",
     approvedAt: "{time} 已批准",
     expiresAt: "{time} 前没人批准就作废。",
-    // 非重启的改动下结论时，改动生效靠什么确认的（后端给的码）
-    confirmedBy: {
-      receipt: "改动生效由 Agent 的执行回执确认。",
-      current_value: "没有拿到执行回执，按对象现值是方案设的值确认改动生效（也可能是别处改成了同样的值）。",
-    } as Record<string, string>,
+    // 三件事分开说（后端给的码）：指令执行没有、指标达标没有、事件的恢复能不能算它的作用
+    facts: {
+      labels: { execution: "指令执行", criteria: "指标", rollback: "改回去", recovery: "事件恢复" },
+      execution: {
+        pending: "还没有结果",
+        confirmed: "Agent 回报执行成功",
+        observed: "没有执行回执，但看到了下发之后新起的 Pod",
+        current_value: "没有执行回执，只看到对象现值与它要设的相同（也可能是别处改成了同样的值）",
+        unknown: "没有执行回执，不知道执行没有",
+        conflicting: "收到两份相反的回执，不知道执行没有",
+        not_executed: "没有执行",
+        verified: "有人核实过，实际生效了",
+        verified_not: "有人核实过，实际没生效",
+      } satisfies Record<Exclude<Schemas["PlanFacts"]["execution"], "">, string>,
+      criteria: { waiting: "还在观察", met: "达标", not_met: "没达标", unjudged: "没法判" } satisfies Record<Exclude<Schemas["PlanFacts"]["criteria"], "">, string>,
+      recovery: {
+        not_yet: "还没恢复",
+        before_change: "在改动执行完之前就恢复了，不是它的作用",
+        after_change: "在改动执行、指标达标的这段时间里恢复，可以算它的作用",
+        unclear: "恢复了，但说不清是不是它的作用",
+      } satisfies Record<Exclude<Schemas["PlanFacts"]["recovery"], "">, string>,
+    },
     // 这条改动凭的是报告里哪一条证实了的判断
     evidence: "依据：{statement}（{basis}）",
     // 白名单里的方案没有自动执行的原因（后端给的码）
@@ -486,6 +503,8 @@ export const incidentsZh = {
     planRecovered: "按方案恢复：{names} 批准了 {n} 份方案",
     planRecoveredHidden: "按方案恢复：{n} 份方案达标",
     planRecoveredShort: "按方案恢复",
+    planUnclear: "恢复了，有 {n} 份方案达标，但说不清是不是它的作用",
+    planUnclearShort: "说不清是不是方案的作用",
     atlhyper: "AtlHyper",
     namesSep: "、",
     waiting: "通知发出去 {d} 了",
@@ -513,10 +532,14 @@ export const incidentsZh = {
     planTimeline: {
       plan_approved: "{actor} 批准了方案：{change} · {object}",
       plan_approved_auto: "AtlHyper 按白名单自己执行了方案：{change} · {object}",
-      plan_executed: "方案执行完成，开始观察：{change} · {object}",
-      plan_succeeded: "观察期满，达标，改动保留：{change} · {object}",
+      plan_executed: "方案开始观察：{change} · {object}",
+      plan_executed_confirmed: "拿到执行回执，方案开始观察：{change} · {object}",
+      plan_executed_unknown: "没有执行回执，方案照常开始观察：{change} · {object}",
+      plan_succeeded: "观察期满，指标达标，改动保留：{change} · {object}",
+      plan_succeeded_current_value: "观察期满，指标达标；没有执行回执，只看到对象现值与方案相同：{change} · {object}",
       plan_failed: "方案没成功：{change} · {object}",
       plan_rolled_back: "没达标，已改回原值：{change} · {object}",
+      plan_rolled_back_current_value: "没达标，对象现在已是原值；改回去没有执行回执：{change} · {object}",
       plan_rollback_failed: "没达标，改回原值也失败了：{change} · {object}",
       plan_rollback_recovered: "改回后又盯了一段，恢复了：{change} · {object}",
       plan_rollback_not_recovered: "改回后又盯了一段，还没恢复，需要人看：{change} · {object}",

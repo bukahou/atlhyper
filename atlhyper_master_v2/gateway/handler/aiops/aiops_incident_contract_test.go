@@ -127,6 +127,7 @@ func specTimeline(view []aiops.IncidentTimelineItem) {
 		}
 		if p := view[i].Plan; p != nil {
 			p.TakenOver = &aiops.PlanTakenOver{Kind: model.PlanTakenByWriter, By: "kubectl-edit", At: "2026-12-01T05:01:00Z"}
+			p.Execution = model.PlanExecConfirmed
 			p.Change = "set_resources"
 			for j := range p.Gaps {
 				p.Gaps[j].Need = "fresh_data"

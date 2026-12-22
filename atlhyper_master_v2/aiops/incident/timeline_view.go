@@ -93,7 +93,7 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 		}
 		item.Kind, item.Risk, item.Actor, item.Note = t.EventType, nil, d.Actor, d.Note
 		ns, _, name := aiops.SplitEntityKey(t.EntityKey)
-		item.Plan = &aiops.IncidentTimelinePlan{ID: d.PlanID, Change: d.Change, Namespace: ns, Name: name, Code: d.Code, TakenOver: d.TakenOver,
+		item.Plan = &aiops.IncidentTimelinePlan{ID: d.PlanID, Change: d.Change, Namespace: ns, Name: name, Code: d.Code, TakenOver: d.TakenOver, Execution: d.Execution,
 			Auto: (t.EventType == aiops.TimelinePlanApproved || t.EventType == aiops.TimelinePlanWithdrawn) && d.Actor == model.PlanActorSystem, Gaps: d.Gaps}
 		if item.Plan.Gaps == nil {
 			item.Plan.Gaps = []aiops.PlanNeedGap{}

@@ -90,11 +90,20 @@ func TestRenderNotice_BodyEntitiesDescribed(t *testing.T) {
 // 同一起事件几份方案的结果：标题那句带上改动类型，分得开
 func TestNoticeSentenceNamesPlanChange(t *testing.T) {
 	n := &alert.Notice{Kind: aiops.ActivityPlanSucceeded, Details: map[string]string{alert.NoticeDetailPlanTitle: "调大内存", alert.NoticeDetailPlanChange: model.ChangeSetResources}}
-	if got := NoticeSentence(n); got != "方案「调大内存」（改 CPU / 内存）观察期满，已达标" {
+	if got := NoticeSentence(n); got != "方案「调大内存」（改 CPU / 内存）观察期满，指标达标" {
 		t.Errorf("达标: %s", got)
 	}
 	n.Details[alert.NoticeDetailPlanChange] = model.ChangeScale
-	if got := NoticeSentence(n); got != "方案「调大内存」（调副本数）观察期满，已达标" {
+	if got := NoticeSentence(n); got != "方案「调大内存」（调副本数）观察期满，指标达标" {
 		t.Errorf("调副本数: %s", got)
+	}
+	// 指标达标与指令执行没有分开说：没有回执的不写成执行完成
+	n.Details[alert.NoticeDetailPlanExecution] = model.PlanExecCurrentValue
+	if got := NoticeSentence(n); !strings.Contains(got, "指标达标；指令：没有执行回执") {
+		t.Errorf("没有回执: %s", got)
+	}
+	n.Kind, n.Details[alert.NoticeDetailPlanExecution] = aiops.ActivityPlanRolledBack, model.PlanExecConfirmed
+	if got := NoticeSentence(n); !strings.Contains(got, "已改回原值；改回去的指令：Agent 回报执行成功") {
+		t.Errorf("已改回: %s", got)
 	}
 }

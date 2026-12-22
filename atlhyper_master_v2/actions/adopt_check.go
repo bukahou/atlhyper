@@ -76,6 +76,8 @@ func (s *PlanService) adoptByPrevious(plan *model.ActionPlan) {
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, failCode)
 	case prevNotTaken:
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeNotDelivered)
+	case prevSucceeded: // 带上指令号：这一条有执行回执
+		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, model.PlanCodeResumed)
 	default:
 		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, "", model.PlanCodeResumed)
 	}

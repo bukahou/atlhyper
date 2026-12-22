@@ -110,9 +110,9 @@ export function planNote(p: ActionPlan, s: (typeof incidentsZh)["plans"], now: D
   if (p.status === "proposed" && p.expiresAt) return fill(s.expiresAt, { time: shortDateTime(p.expiresAt, now) });
   // 已改回之后的那几步（盯恢复没有）由 afterRollbackText 说
   const code = p.status !== "rolled_back" ? (conclusionStep(p)?.code ?? "") : "";
-  const note = (code && s.codes[code]) || "";
-  const confirmed = (p.confirmedBy && s.confirmedBy[p.confirmedBy]) || "";
-  return [note, takenOverText(conclusionStep(p)?.takenOver ?? null, s, now), confirmed].filter(Boolean).join(s.noteSep);
+  // 还待核实时，为什么没有自动改回已经写在待核实那一句里
+  const note = (code && !(code === "result_unverified" && p.needsVerification) && s.codes[code]) || "";
+  return [note, takenOverText(conclusionStep(p)?.takenOver ?? null, s, now)].filter(Boolean).join(s.noteSep);
 }
 
 /** 批准之后事件已恢复、指令当时已被取走：有过这一步就一直写着（之后的步不盖掉它） */

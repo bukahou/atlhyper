@@ -96,7 +96,7 @@ func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)
 		Name: "get_recent_incidents",
 		Description: "事件列表，与事件页同一份：每起的主体、严重度、峰值风险分（0–100）、阶段（active 进行中 / recovering 恢复观察 / closed 已关闭）、" +
 			"开始与关闭时间、关闭原因（closeReason：recovered 观察期满关闭 / stale 失联关闭——主体长时间没有数据，关闭时刻不是恢复时刻，实际何时恢复不知道）、" +
-			"是否已恢复（recovered：恢复观察中的与观察期满关闭的为真，失联关闭的为假）、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 转交了、等对方接手 / 没人认领 / 按方案恢复 / 自己恢复 / 没人认领而失联关闭 / 计划内的中断不需要认领 not_needed）、" +
+			"是否已恢复（recovered：恢复观察中的与观察期满关闭的为真，失联关闭的为假）、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 转交了、等对方接手 / 没人认领 / 按方案恢复 / 恢复了但说不清是不是方案的作用 / 自己恢复 / 没人认领而失联关闭 / 计划内的中断不需要认领 not_needed）、" +
 			"有权限时带这起事件自己的调查结论（根因与把握）；" + conclusionFieldText + "counts 是进行中、恢复观察中、已关闭各几起（全部的数，不随条数上限变；与页面一样不含计划内的中断，它们各阶段几起在 expectedCounts），" +
 			"total 是这次所选阶段一共几起（计划内的也列出来，所以含它们）、showing 是列出了几起，truncated 为真时还有没列出的（调大 limit 或换阶段再查）。" + notCountedText + expectedFieldText + coGroupFieldText +
 			"复发过的多给 segments（共几段）、activeSeconds（累计异常秒数：各段相加，不含中间已恢复的时间，不是从开始到现在的跨度；失联关闭的不给，改给 endUnknown 为真——不知道何时结束，不要自己拿关闭时刻算时长）、" +
@@ -265,7 +265,8 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 			"有读调查结论的权限（与事件页的调查同一个）时带调查结论（根因、把握、证实 / 排除 / 还不确定、做过的各步、时间；之后又查了一次没查完的带 lastFailure：原因代码、时间、谁、补充说明），"+
 			conclusionFieldText+"没有权限时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果；没结束的都在，已结束的最多 %d 个、没列的几个在 plansFinishedOmitted；"+
 			"plansStatus 为 unavailable 是没读到，不是没有方案；previousPlans 是同一对象上一起事件（incidentId）留下的改动：没达标、但因为另开了这一起而没有自动改回，changeGone 为真的后来又被别处改过；"+
-			"changesTarget 为假的没有改过对象，如只抓了剖析的：它的 succeeded 是抓到了，不是达标，也不是它让事件恢复的）。"+
+			"changesTarget 为假的没有改过对象，如只抓了剖析的：它的 succeeded 是抓到了，不是达标，也不是它让事件恢复的；"+
+			"facts 把三件事分开写：execution 改动的指令执行没有（confirmed 有执行回执 / observed 看到新起的 Pod / current_value 没有回执、只是现值相同 / unknown / conflicting / not_executed / verified、verified_not 有人核实过），criteria 指标达标没有，recovery 事件的恢复能不能算它的作用（after_change 可以 / before_change 执行完之前就恢复了 / unclear 说不清 / not_yet 还没恢复）——不能用一件代替另一件；needsVerification 不为空的还没人核实，不能当成已经确认）。"+
 			"问某起事件的原因、现在怎么样时先用它，已经有的结论与方案不要重查一遍。",
 			maxIncidentEvidence, maxIncidentTimeline, maxIncidentPlans),
 		Mentions: []toolkit.Mention{
@@ -366,6 +367,8 @@ func addPlans(ctx context.Context, d Deps, detail *aiops.IncidentDetail, out map
 			"changesTarget": pl.Change.ChangesTarget(),
 			"approvedBy":    pl.ApprovedBy, "approvedAt": pl.ApprovedAt, "steps": pl.Steps,
 			// 待核实：不知道那条指令到底执行没执行，不能当成已经确认（原因 model.PlanVerify*，没有为空串）
+			// 三件事分开给：指令执行没有、指标达标没有、事件的恢复能不能算它的作用（model.PlanFacts）
+			"facts":             pl.Facts,
 			"needsVerification": pl.NeedsVerification, "previousUnverified": pl.PreviousUnverified}
 	}
 	plans, previous := make([]map[string]any, 0, len(listing.Plans)), make([]map[string]any, 0, len(listing.Leftover))

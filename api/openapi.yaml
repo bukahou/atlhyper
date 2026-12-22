@@ -10687,11 +10687,11 @@ components:
           - $ref: '#/components/schemas/AIOpsIncidentCoGroup'
         ownerStatus:
           type: string
-          enum: [claimed, awaiting, unclaimed, plan_recovered, self_recovered, lost_closed, not_needed]
-          description: 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复 / not_needed 计划内的中断、没人认领：不需要认领，转成正常故障后照平时的规则）；没接处理流程时不给
+          enum: [claimed, awaiting, unclaimed, plan_recovered, plan_unclear, self_recovered, lost_closed, not_needed]
+          description: 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（知道改动执行过、指标达标，事件在那之后恢复）/ plan_unclear 没人认领、恢复了，有达标的方案但说不清是不是它的作用（没有执行回执，或执行完之前就已经恢复）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复 / not_needed 计划内的中断、没人认领：不需要认领，转成正常故障后照平时的规则）；没接处理流程时不给
         planRecovery:
           nullable: true
-          description: ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null
+          description: ownerStatus = plan_recovered 或 plan_unclear 时：几份方案达标、谁批准的；其余为 null
           allOf:
           - $ref: '#/components/schemas/AIOpsIncidentPlanRecovery'
         owner:
@@ -11185,11 +11185,11 @@ components:
           - $ref: '#/components/schemas/AIOpsIncidentCoGroup'
         ownerStatus:
           type: string
-          enum: [claimed, awaiting, unclaimed, plan_recovered, self_recovered, lost_closed, not_needed]
+          enum: [claimed, awaiting, unclaimed, plan_recovered, plan_unclear, self_recovered, lost_closed, not_needed]
           description: 处理人一栏显示哪种；没接处理流程时不给
         planRecovery:
           nullable: true
-          description: ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null
+          description: ownerStatus = plan_recovered 或 plan_unclear 时：几份方案达标、谁批准的；其余为 null
           allOf:
           - $ref: '#/components/schemas/AIOpsIncidentPlanRecovery'
         owner:
@@ -11525,8 +11525,11 @@ components:
     AIOpsIncidentPlanRecovery:
       type: object
       additionalProperties: false
-      required: [plans, approvedBy, auto]
+      required: [plans, approvedBy, auto, unclear]
       properties:
+        unclear:
+          type: integer
+          description: 其中几份说不清是不是它让事件恢复的（plans 里已含）
         plans:
           type: integer
           description: 达标的方案几份
@@ -11554,8 +11557,12 @@ components:
     AIOpsIncidentTimelinePlan:
       type: object
       additionalProperties: false
-      required: [id, change, namespace, name, code, auto, gaps, takenOver]
+      required: [id, change, namespace, name, code, auto, gaps, takenOver, execution]
       properties:
+        execution:
+          type: string
+          enum: ['', pending, confirmed, observed, current_value, unknown, conflicting, not_executed, verified, verified_not]
+          description: 这一步说的那条指令执行没有、凭什么知道的（取值同 PlanFacts.execution；plan_rolled_back、plan_rollback_failed 说的是改回去那条）；别的条目、抓剖析与改版前的为空串
         takenOver:
           nullable: true
           description: plan_failed：对象被谁接管了、所以停下交给人；没有为 null
@@ -14068,8 +14075,10 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, hpa, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result, changeGone, gaps, approvalGaps, confirmedBy, afterRollback, withdrawable, needsVerification, verifyAbout, verifiable, verifyNoteMax, previousUnverified, evidence]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, hpa, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result, changeGone, gaps, approvalGaps, confirmedBy, afterRollback, withdrawable, needsVerification, verifyAbout, verifiable, verifyNoteMax, previousUnverified, evidence, facts]
       properties:
+        facts:
+          $ref: '#/components/schemas/PlanFacts'
         evidence:
           type: array
           nullable: true
@@ -19057,6 +19066,28 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/AutonomyRule'
+    PlanFacts:
+      type: object
+      additionalProperties: false
+      description: 三件事分开说，不互相代替：指令执行没有、指标达标没有、事件的恢复能不能算它的作用。没执行过的、只读的都为空串
+      required: [execution, criteria, rollback, recovery]
+      properties:
+        execution:
+          type: string
+          enum: ['', pending, confirmed, observed, current_value, unknown, conflicting, not_executed, verified, verified_not]
+          description: 改动的指令。confirmed Agent 回报执行成功；observed 没有回执、但看到了下发之后新起的 Pod（重启）；current_value 没有回执、只看到对象现值与它要设的相同（可能是别处改成的）；unknown 没有回执、不知道执行没有；conflicting 两份相反的回执；not_executed 没有执行；verified / verified_not 有人核实过，实际生效了 / 没生效
+        criteria:
+          type: string
+          enum: ['', waiting, met, not_met, unjudged]
+          description: 指标。waiting 还在观察；met 达标；not_met 没达标；unjudged 没法判
+        rollback:
+          type: string
+          enum: ['', pending, confirmed, observed, current_value, unknown, conflicting, not_executed, verified, verified_not]
+          description: 改回去的指令，取值同 execution；没改回去过为空串
+        recovery:
+          type: string
+          enum: ['', not_yet, before_change, after_change, unclear]
+          description: 挂的事件。not_yet 还没恢复；before_change 改动执行完之前就恢复了，不是它的作用；after_change 知道改动执行过、指标也达标，事件在那之后恢复，可以算它的作用；unclear 恢复了但说不清。不挂事件、没执行、读不到事件时为空串
     PlanTakenOver:
       type: object
       additionalProperties: false

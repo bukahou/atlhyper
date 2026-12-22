@@ -703,10 +703,11 @@ type Incident struct {
 	// 期间别人改过处理人时按冲突拒绝。从没改过处理人（含改版前的事件）、没接处理流程时为 0
 	OwnerVersion int64 `json:"ownerVersion"`
 	// OwnerStatus 处理人一栏显示哪种：claimed 有人认领 / unclaimed 进行中没人认领 /
-	// plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 /
+	// plan_recovered 没人认领、按方案恢复（方案执行过、达标，事件在那之后恢复）/
+	// plan_unclear 没人认领、恢复了，有达标的方案但说不清是不是它的作用 / self_recovered 没人认领、也没有达标的方案就恢复了 /
 	// not_needed 计划内的中断、没人认领（查询层补；没接处理流程时不给）
 	OwnerStatus string `json:"ownerStatus,omitempty"`
-	// PlanRecovery ownerStatus = plan_recovered 时：几份方案达标、谁批准的（查询层补）；其余为 null
+	// PlanRecovery ownerStatus = plan_recovered / plan_unclear 时：几份方案达标、谁批准的（查询层补）；其余为 null
 	PlanRecovery *IncidentPlanRecovery `json:"planRecovery"`
 	// PlansToVerify 这起事件上几份方案的执行结果待核实（查询层补）；没有、没接上方案时为 0
 	PlansToVerify int `json:"plansToVerify"`
@@ -877,6 +878,8 @@ const (
 	OwnerAwaiting      = "awaiting"
 	OwnerUnclaimed     = "unclaimed"
 	OwnerPlanRecovered = "plan_recovered"
+	// OwnerPlanUnclear 没人认领、恢复了，有达标的方案，但不知道改动执行没有、或执行完之前就已经恢复：说不清是不是它的作用
+	OwnerPlanUnclear   = "plan_unclear"
 	OwnerSelfRecovered = "self_recovered"
 	// OwnerLostClosed 没人认领、因失联关闭（ClosedLost）：关闭不等于恢复，不说自己恢复的
 	OwnerLostClosed = "lost_closed"
@@ -889,6 +892,8 @@ type IncidentPlanRecovery struct {
 	Plans      int      `json:"plans"`
 	ApprovedBy []string `json:"approvedBy"`
 	Auto       bool     `json:"auto"`
+	// Unclear 达标的方案里几份说不清是不是它让事件恢复的（Plans 里已含；plan_unclear 时全部都是）
+	Unclear int `json:"unclear"`
 }
 
 // IncidentOwner 事件的处理人
@@ -1156,6 +1161,8 @@ type PlanStepDetail struct {
 	Note string `json:"note,omitempty"`
 	// TakenOver plan_failed：对象被谁接管了、所以停下；没有为 nil
 	TakenOver *PlanTakenOver `json:"takenOver,omitempty"`
+	// Execution 这一步说的那条指令执行没有、凭什么知道的（model.PlanExec*；已改回、改回失败说的是改回去那条）；改版前的没有
+	Execution string `json:"execution,omitempty"`
 }
 
 // PlanTakenOver 方案的对象被谁、在什么时候接管了
@@ -1449,6 +1456,9 @@ type IncidentTimelinePlan struct {
 	Code      string `json:"code"` // 结果的说明代码；没有为空串
 	// TakenOver plan_failed：对象被谁接管了、所以停下交给人；没有为 null
 	TakenOver *PlanTakenOver `json:"takenOver"`
+	// Execution 这一步说的那条指令执行没有、凭什么知道的（model.PlanExec*；plan_rolled_back、plan_rollback_failed 说的是改回去那条）；
+	// 别的条目、抓剖析与改版前的为空串
+	Execution string `json:"execution"`
 	// Auto plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）
 	Auto bool `json:"auto"`
 	// Gaps plan_approved：批准那一刻缺的几项（自动执行要的几项；人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行。

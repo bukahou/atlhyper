@@ -204,7 +204,7 @@ const codeFixes: Schemas["CodeFixList"] = {
 };
 
 export const rollbackPlan: Schemas["ActionPlan"] = {
-  withdrawable: false, needsVerification: "", verifyAbout: "", verifiable: false, verifyNoteMax: 0, previousUnverified: [], evidence: [{ key: "slow-query", statement: "checkout got slow right after 3.5.6 went out", basis: "P99 went from 410 ms to 2.1 s within two minutes of the rollout", entityKey: "shop/service/checkout" }], confirmedBy: "", afterRollback: "", changeGone: false, gaps: [], approvalGaps: null, id: "plan-701", clusterId: CLUSTER, incidentId: ACTIVE_INCIDENT, source: "investigation", reportId: 301,
+  withdrawable: false, facts: { execution: "", criteria: "", rollback: "", recovery: "" }, needsVerification: "", verifyAbout: "", verifiable: false, verifyNoteMax: 0, previousUnverified: [], evidence: [{ key: "slow-query", statement: "checkout got slow right after 3.5.6 went out", basis: "P99 went from 410 ms to 2.1 s within two minutes of the rollout", entityKey: "shop/service/checkout" }], confirmedBy: "", afterRollback: "", changeGone: false, gaps: [], approvalGaps: null, id: "plan-701", clusterId: CLUSTER, incidentId: ACTIVE_INCIDENT, source: "investigation", reportId: 301,
   title: "Roll back checkout to 3.5.5", rationale: "The previous release did not have the slow query.",
   change: { kind: "rollback_image", target: { kind: "Deployment", namespace: "shop", name: "checkout" }, container: "checkout", image: image("checkout", "3.5.5-1111111") },
   before: { kind: "update_image", target: { kind: "Deployment", namespace: "shop", name: "checkout" }, container: "checkout", image: image("checkout", "3.5.6-abc1234") },
@@ -218,7 +218,7 @@ export const rollbackPlan: Schemas["ActionPlan"] = {
 
 /** 执行过、一个服务没达标、已改回、改回后还没恢复的方案 */
 export const rolledBackPlan: Schemas["ActionPlan"] = {
-  ...rollbackPlan, id: "plan-702", title: "Raise the CPU limit of checkout", rationale: "", argo: null, impact: null, status: "rolled_back", confirmedBy: "receipt", afterRollback: "not_recovered",
+  ...rollbackPlan, id: "plan-702", title: "Raise the CPU limit of checkout", rationale: "", argo: null, impact: null, status: "rolled_back", confirmedBy: "receipt", afterRollback: "not_recovered", facts: { execution: "confirmed", criteria: "not_met", rollback: "confirmed", recovery: "not_yet" },
   change: { kind: "set_resources", target: { kind: "Deployment", namespace: "shop", name: "checkout" }, container: "checkout", limits: { cpu: "1" } },
   before: { kind: "set_resources", target: { kind: "Deployment", namespace: "shop", name: "checkout" }, container: "checkout", limits: { cpu: "500m" } },
   criteria: [
@@ -238,7 +238,7 @@ export const rolledBackPlan: Schemas["ActionPlan"] = {
 
 /** 执行结果没传回来、没达标：没有改回，待核实 */
 export const unverifiedPlan: Schemas["ActionPlan"] = {
-  ...rolledBackPlan, id: "plan-650", title: "Raise the memory limit of checkout", status: "failed", confirmedBy: "", afterRollback: "", needsVerification: "result_unknown", verifyAbout: "change", verifiable: true, verifyNoteMax: 200,
+  ...rolledBackPlan, id: "plan-650", title: "Raise the memory limit of checkout", status: "failed", confirmedBy: "", afterRollback: "", needsVerification: "result_unknown", facts: { execution: "unknown", criteria: "not_met", rollback: "", recovery: "not_yet" }, verifyAbout: "change", verifiable: true, verifyNoteMax: 200,
   steps: [
     ...rolledBackPlan.steps.slice(0, 2),
     { at: ago(77 * MINUTE), status: "watching", actor: "atlhyper", commandId: "cmd-81", code: "result_unknown", unmet: [], note: "", takenOver: null },

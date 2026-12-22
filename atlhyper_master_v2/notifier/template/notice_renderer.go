@@ -68,6 +68,14 @@ func NoticeSentence(n *alert.Notice) string {
 	if takenOver != "" {
 		takenOver = "（" + takenOver + "）"
 	}
+	execution := model.PlanExecText(n.Detail(alert.NoticeDetailPlanExecution))
+	if execution != "" {
+		which := "；指令："
+		if n.Kind == aiops.ActivityPlanRolledBack {
+			which = "；改回去的指令："
+		}
+		execution = which + execution
+	}
 	switch n.Kind {
 	case aiops.ActivityClaimed:
 		return actor + " 认领了这起事件"
@@ -84,7 +92,7 @@ func NoticeSentence(n *alert.Notice) string {
 		if n.Detail(alert.NoticeDetailPlanCode) == model.PlanCodeProfileCaptured {
 			return fmt.Sprintf("方案%s抓到了剖析，结果挂在事件里", plan)
 		}
-		return fmt.Sprintf("方案%s观察期满，已达标", plan)
+		return fmt.Sprintf("方案%s观察期满，指标达标%s", plan, execution)
 	case aiops.ActivityPlanFailed:
 		switch n.Detail(alert.NoticeDetailPlanCode) {
 		case model.PlanCodeProfileUnreached:
@@ -130,7 +138,7 @@ func NoticeSentence(n *alert.Notice) string {
 		}
 		return fmt.Sprintf("方案%s观察期满没达标，这次改动改不回去，需要人看", plan)
 	case aiops.ActivityPlanRolledBack:
-		return fmt.Sprintf("方案%s观察期满没达标，已改回原值", plan)
+		return fmt.Sprintf("方案%s观察期满没达标，已改回原值%s", plan, execution)
 	case aiops.ActivityPlanRollbackFailed:
 		return fmt.Sprintf("方案%s没达标，改回去也失败了，需要人处理", plan)
 	case aiops.ActivityPlanRollbackNotRecovered, aiops.ActivityPlanRollbackUnjudged:

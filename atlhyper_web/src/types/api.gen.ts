@@ -4726,11 +4726,11 @@ export interface components {
             /** @description 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root） */
             coGroup: components["schemas"]["AIOpsIncidentCoGroup"] | null;
             /**
-             * @description 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复 / not_needed 计划内的中断、没人认领：不需要认领，转成正常故障后照平时的规则）；没接处理流程时不给
+             * @description 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（知道改动执行过、指标达标，事件在那之后恢复）/ plan_unclear 没人认领、恢复了，有达标的方案但说不清是不是它的作用（没有执行回执，或执行完之前就已经恢复）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复 / not_needed 计划内的中断、没人认领：不需要认领，转成正常故障后照平时的规则）；没接处理流程时不给
              * @enum {string}
              */
-            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed" | "not_needed";
-            /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
+            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "plan_unclear" | "self_recovered" | "lost_closed" | "not_needed";
+            /** @description ownerStatus = plan_recovered 或 plan_unclear 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             /**
@@ -5039,8 +5039,8 @@ export interface components {
              * @description 处理人一栏显示哪种；没接处理流程时不给
              * @enum {string}
              */
-            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed" | "not_needed";
-            /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
+            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "plan_unclear" | "self_recovered" | "lost_closed" | "not_needed";
+            /** @description ownerStatus = plan_recovered 或 plan_unclear 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             /**
@@ -5225,6 +5225,8 @@ export interface components {
             detail: string;
         };
         AIOpsIncidentPlanRecovery: {
+            /** @description 其中几份说不清是不是它让事件恢复的（plans 里已含） */
+            unclear: number;
             /** @description 达标的方案几份 */
             plans: number;
             /** @description 哪些人批准的（按批准先后去重）；看的人不能看操作人时为空 */
@@ -5243,6 +5245,11 @@ export interface components {
             unverified: boolean;
         };
         AIOpsIncidentTimelinePlan: {
+            /**
+             * @description 这一步说的那条指令执行没有、凭什么知道的（取值同 PlanFacts.execution；plan_rolled_back、plan_rollback_failed 说的是改回去那条）；别的条目、抓剖析与改版前的为空串
+             * @enum {string}
+             */
+            execution: "" | "pending" | "confirmed" | "observed" | "current_value" | "unknown" | "conflicting" | "not_executed" | "verified" | "verified_not";
             /** @description plan_failed：对象被谁接管了、所以停下交给人；没有为 null */
             takenOver: components["schemas"]["PlanTakenOver"] | null;
             id: string;
@@ -6563,6 +6570,7 @@ export interface components {
             leftover: components["schemas"]["ActionPlan"][];
         };
         ActionPlan: {
+            facts: components["schemas"]["PlanFacts"];
             /** @description 调查给的方案，那份报告里证实了的判断有哪几条说的就是这条改动的对象（建方案时对好的）；空数组 = 一条都没有，不自动执行、人批准照常。不是调查给的、改版前建的、当时没读到报告的、看的人没有查看 AI 分析的权限时为 null */
             evidence: {
                 /** @description 那条判断在报告里的标识；以前的报告没有，为空串 */
@@ -9118,6 +9126,29 @@ export interface components {
         AutonomyUpdate: {
             level: number;
             allowlist?: components["schemas"]["AutonomyRule"][];
+        };
+        /** @description 三件事分开说，不互相代替：指令执行没有、指标达标没有、事件的恢复能不能算它的作用。没执行过的、只读的都为空串 */
+        PlanFacts: {
+            /**
+             * @description 改动的指令。confirmed Agent 回报执行成功；observed 没有回执、但看到了下发之后新起的 Pod（重启）；current_value 没有回执、只看到对象现值与它要设的相同（可能是别处改成的）；unknown 没有回执、不知道执行没有；conflicting 两份相反的回执；not_executed 没有执行；verified / verified_not 有人核实过，实际生效了 / 没生效
+             * @enum {string}
+             */
+            execution: "" | "pending" | "confirmed" | "observed" | "current_value" | "unknown" | "conflicting" | "not_executed" | "verified" | "verified_not";
+            /**
+             * @description 指标。waiting 还在观察；met 达标；not_met 没达标；unjudged 没法判
+             * @enum {string}
+             */
+            criteria: "" | "waiting" | "met" | "not_met" | "unjudged";
+            /**
+             * @description 改回去的指令，取值同 execution；没改回去过为空串
+             * @enum {string}
+             */
+            rollback: "" | "pending" | "confirmed" | "observed" | "current_value" | "unknown" | "conflicting" | "not_executed" | "verified" | "verified_not";
+            /**
+             * @description 挂的事件。not_yet 还没恢复；before_change 改动执行完之前就恢复了，不是它的作用；after_change 知道改动执行过、指标也达标，事件在那之后恢复，可以算它的作用；unclear 恢复了但说不清。不挂事件、没执行、读不到事件时为空串
+             * @enum {string}
+             */
+            recovery: "" | "not_yet" | "before_change" | "after_change" | "unclear";
         };
         /** @description 方案的对象被谁、在什么时候接管了 */
         PlanTakenOver: {

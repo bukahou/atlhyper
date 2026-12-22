@@ -25,11 +25,17 @@ var timelineKinds = map[string]string{
 // recordTimeline 方案在 at 到了 status 这一步（与步骤表同一个时刻）：挂在事件上时记一条时间线（actor 只在批准与撤回那一步给）。
 // 记不下只留日志、不影响方案本身：方案的步骤表才是这些事实的出处
 func (s *PlanService) recordTimeline(ctx context.Context, row *database.ActionPlan, at time.Time, status, actor, code string) {
-	s.recordTimelineWith(ctx, row, at, status, actor, code, model.PlanStepExtra{})
+	s.recordTimelineWith(ctx, row, at, status, actor, code, stepFacts{})
 }
 
-// recordTimelineWith 同 recordTimeline，另带这一步的附带内容（被谁接管了）
-func (s *PlanService) recordTimelineWith(ctx context.Context, row *database.ActionPlan, at time.Time, status, actor, code string, extra model.PlanStepExtra) {
+// stepFacts 时间线上这一步另带的：附带内容（被谁接管了）、说的那条指令执行没有（model.PlanExec*）
+type stepFacts struct {
+	extra     model.PlanStepExtra
+	execution string
+}
+
+// recordTimelineWith 同 recordTimeline，另带 facts
+func (s *PlanService) recordTimelineWith(ctx context.Context, row *database.ActionPlan, at time.Time, status, actor, code string, facts stepFacts) {
 	kind := timelineKindOf(row, status, code)
 	if kind == "" || s.timeline == nil || row.IncidentID == "" {
 		return
@@ -42,7 +48,7 @@ func (s *PlanService) recordTimelineWith(ctx context.Context, row *database.Acti
 		log.Warn("方案的改动读不出来，时间线没记", "plan", row.ID, "err", err)
 		return
 	}
-	step := aiops.PlanStepDetail{PlanID: row.ID, Change: change.Kind, Actor: actor, Code: code, TakenOver: extra.TakenOver}
+	step := aiops.PlanStepDetail{PlanID: row.ID, Change: change.Kind, Actor: actor, Code: code, TakenOver: facts.extra.TakenOver, Execution: facts.execution}
 	if status == model.PlanExecuting { // 批准那一刻缺的几项（改版前、没记的为 null）
 		if gaps, err := parseGaps(row.ApprovalGapsJSON); err == nil && gaps != nil {
 			step.Gaps = gaps

@@ -94,6 +94,24 @@ func TestWithOwners_OwnerStatus(t *testing.T) {
 type fakeIncidentPlans struct {
 	rows []*database.ActionPlan
 	got  database.ActionPlanQuery
+	// steps 各份方案的步骤；没给的是「有执行回执、达标」
+	steps map[string][]database.ActionPlanStep
+}
+
+func (f *fakeIncidentPlans) Steps(_ context.Context, id string) ([]database.ActionPlanStep, error) {
+	if st, ok := f.steps[id]; ok {
+		return st, nil
+	}
+	return executedSteps("", "cmd-"+id, "receipt"), nil
+}
+
+// executedSteps 批准、进观察（说明代码 watchCode、指令号 watchCmd）、达标（凭什么确认的 confirmedBy）三步，都早于事件恢复
+func executedSteps(watchCode, watchCmd, confirmedBy string) []database.ActionPlanStep {
+	return []database.ActionPlanStep{
+		{Status: "executing", Actor: "alice", CommandID: "cmd"},
+		{Status: "watching", Actor: "atlhyper", CommandID: watchCmd, Code: watchCode},
+		{Status: "succeeded", Actor: "atlhyper", Code: "criteria_met", ConfirmedBy: confirmedBy},
+	}
 }
 
 func (f *fakeIncidentPlans) List(_ context.Context, q database.ActionPlanQuery) ([]*database.ActionPlan, error) {
@@ -114,12 +132,12 @@ func TestWithOwners_PlanRecovered(t *testing.T) {
 	at := time.Date(2026, 12, 4, 14, 32, 0, 0, time.UTC)
 	const scaleChange = `{"kind":"scale","replicas":3}`
 	plans := &fakeIncidentPlans{rows: []*database.ActionPlan{
-		{ID: "p2", IncidentID: "c", ChangeJSON: scaleChange, Status: "succeeded", ApprovedBy: "bob", ApprovedAt: at.Add(time.Minute)},
-		{ID: "p1", IncidentID: "c", ChangeJSON: scaleChange, Status: "succeeded", ApprovedBy: "alice", ApprovedAt: at},
-		{ID: "p3", IncidentID: "c", ChangeJSON: scaleChange, Status: "succeeded", ApprovedBy: "alice", ApprovedAt: at.Add(2 * time.Minute)},
-		{ID: "p6", IncidentID: "c", ChangeJSON: scaleChange, Status: "succeeded", ApprovedBy: "atlhyper", ApprovedAt: at.Add(3 * time.Minute)},
-		{ID: "p4", IncidentID: "f", ChangeJSON: scaleChange, Status: "rolled_back", ApprovedBy: "alice", ApprovedAt: at},
-		{ID: "p5", IncidentID: "e", ChangeJSON: scaleChange, Status: "succeeded", ApprovedBy: "alice", ApprovedAt: at},
+		{ID: "p2", IncidentID: "c", ChangeJSON: scaleChange, CriteriaJSON: "[]", Status: "succeeded", ApprovedBy: "bob", ApprovedAt: at.Add(time.Minute)},
+		{ID: "p1", IncidentID: "c", ChangeJSON: scaleChange, CriteriaJSON: "[]", Status: "succeeded", ApprovedBy: "alice", ApprovedAt: at},
+		{ID: "p3", IncidentID: "c", ChangeJSON: scaleChange, CriteriaJSON: "[]", Status: "succeeded", ApprovedBy: "alice", ApprovedAt: at.Add(2 * time.Minute)},
+		{ID: "p6", IncidentID: "c", ChangeJSON: scaleChange, CriteriaJSON: "[]", Status: "succeeded", ApprovedBy: "atlhyper", ApprovedAt: at.Add(3 * time.Minute)},
+		{ID: "p4", IncidentID: "f", ChangeJSON: scaleChange, CriteriaJSON: "[]", Status: "rolled_back", ApprovedBy: "alice", ApprovedAt: at},
+		{ID: "p5", IncidentID: "e", ChangeJSON: scaleChange, CriteriaJSON: "[]", Status: "succeeded", ApprovedBy: "alice", ApprovedAt: at},
 	}}
 	q := &AIOpsQuery{owners: &fakeOwners{m: map[string]*database.IncidentOwner{"e": {IncidentID: "e", UserID: 1}}}, plans: plans}
 	list := []*aiops.Incident{
@@ -152,7 +170,7 @@ func TestWithOwners_PlanRecovered(t *testing.T) {
 func TestWithOwners_PlanRecoveredNeedsChange(t *testing.T) {
 	at := time.Date(2026, 12, 4, 14, 32, 0, 0, time.UTC)
 	row := func(id, incident, change, by string) *database.ActionPlan {
-		return &database.ActionPlan{ID: id, IncidentID: incident, ChangeJSON: change, Status: "succeeded", ApprovedBy: by, ApprovedAt: at}
+		return &database.ActionPlan{ID: id, IncidentID: incident, ChangeJSON: change, CriteriaJSON: "[]", Status: "succeeded", ApprovedBy: by, ApprovedAt: at}
 	}
 	plans := &fakeIncidentPlans{rows: []*database.ActionPlan{
 		row("p1", "profile", `{"kind":"capture_profile"}`, "alice"),
@@ -179,5 +197,33 @@ func TestWithOwners_PlanRecoveredNeedsChange(t *testing.T) {
 	}
 	if r := list[1].PlanRecovery; list[1].OwnerStatus != aiops.OwnerPlanRecovered || r == nil || r.Plans != 1 || len(r.ApprovedBy) != 1 || r.ApprovedBy[0] != "bob" {
 		t.Errorf("mixed：只算重启那一份、只列它的批准人：%q %+v", list[1].OwnerStatus, r)
+	}
+}
+
+// 达标的方案不都是它让事件恢复的：没有执行回执、或执行完之前就已经恢复的说不清；全都说不清的不叫「按方案恢复」，也不叫「自己恢复」
+func TestWithOwners_PlanUnclear(t *testing.T) {
+	at := time.Date(2026, 12, 4, 14, 32, 0, 0, time.UTC)
+	row := func(id, incident, gaps string) *database.ActionPlan {
+		return &database.ActionPlan{ID: id, IncidentID: incident, ChangeJSON: `{"kind":"scale","replicas":3}`, CriteriaJSON: "[]", Status: "succeeded", ApprovedBy: "alice", ApprovedAt: at, ApprovalGapsJSON: gaps}
+	}
+	afterTaken := append(executedSteps("", "cmd-1", "receipt"), database.ActionPlanStep{Status: "watching", Code: "recovered_after_taken"})
+	plans := &fakeIncidentPlans{
+		rows: []*database.ActionPlan{row("no-receipt", "a", ""), row("taken", "b", ""), row("already", "c", `[{"need":"incident_open","unverified":false}]`), row("good", "d", ""), row("no-receipt-2", "d", "")},
+		steps: map[string][]database.ActionPlanStep{
+			"no-receipt": executedSteps("result_unknown", "cmd-1", "current_value"), "no-receipt-2": executedSteps("result_unknown", "cmd-1", "current_value"), "taken": afterTaken,
+		},
+	}
+	q := &AIOpsQuery{owners: &fakeOwners{}, plans: plans}
+	list := []*aiops.Incident{{ID: "a", State: aiops.StateStable}, {ID: "b", State: aiops.StateStable}, {ID: "c", State: aiops.StateRecovery}, {ID: "d", State: aiops.StateStable}}
+	if err := q.withOwners(context.Background(), list); err != nil {
+		t.Fatal(err)
+	}
+	for _, inc := range list[:3] {
+		if r := inc.PlanRecovery; inc.OwnerStatus != aiops.OwnerPlanUnclear || r == nil || r.Plans != 1 || r.Unclear != 1 {
+			t.Errorf("%s：说不清：%q %+v", inc.ID, inc.OwnerStatus, r)
+		}
+	}
+	if r := list[3].PlanRecovery; list[3].OwnerStatus != aiops.OwnerPlanRecovered || r == nil || r.Plans != 2 || r.Unclear != 1 {
+		t.Errorf("d：有一份说得清：%q %+v", list[3].OwnerStatus, r)
 	}
 }

@@ -24,6 +24,7 @@ func ActivityNotice(activity aiops.IncidentActivity) alert.Notice {
 		put(alert.NoticeDetailPlanTarget, plan.Target)
 		put(alert.NoticeDetailPlanCode, plan.Code)
 		put(alert.NoticeDetailPlanChange, plan.Change)
+		put(alert.NoticeDetailPlanExecution, plan.Execution)
 		put(alert.NoticeDetailPlanTakenOver, model.PlanTakenOverText(plan.TakenOver, ""))
 	}
 	return alert.Notice{Kind: activity.Kind, IncidentID: activity.IncidentID, Details: details, CreatedAt: activity.At}

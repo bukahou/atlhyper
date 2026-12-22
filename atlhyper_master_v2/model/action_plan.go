@@ -500,6 +500,8 @@ type ActionPlan struct {
 	// ConfirmedBy 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的：PlanConfirmedBy*；
 	// 还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
 	ConfirmedBy string `json:"confirmedBy"`
+	// Facts 三件事分开说：指令执行没有、指标达标没有、事件的恢复能不能算它的作用
+	Facts PlanFacts `json:"facts"`
 	// NeedsVerification 待核实：不知道那条指令到底执行没执行（没有执行回执、回执与结论相反、两份回执相反，PlanVerify*）。
 	// 不改原结论、不重新执行，有人核实之前同一个对象不再自动动手；没有为空串，核实过后清空
 	NeedsVerification string `json:"needsVerification"`
