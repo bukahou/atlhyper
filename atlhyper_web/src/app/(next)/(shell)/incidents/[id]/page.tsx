@@ -76,7 +76,7 @@ function IncidentBody({ id, x }: { id: string; x: IncidentDetail }) {
   const findings = investigation.data?.status === "done" && investigation.data.structured ? investigation.data.findings : null;
   // 没有结论的主卡比侧卡矮：时间线接在它下面，不留一大片空白
   const short = !isTall(kind) && !findings;
-  const timeline = (className: string) => <IncidentTimelineCard query={chain} planned={isPlanned(x)} now={now} className={className} />;
+  const timeline = (className: string) => <IncidentTimelineCard query={chain} own={x.timelineView} planned={isPlanned(x)} now={now} className={className} />;
   return (
     <main className="content if-page">
       <IncidentHead x={x} now={now} />

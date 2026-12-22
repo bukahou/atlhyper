@@ -89,7 +89,7 @@ export const incidentPageJa: IncidentPageTranslations = {
   },
   chain: { hint: "問題のあるものを先に、同じ時間軸で表示。赤は問題が始まったあと", quiet: "ほか {n} 件は異常なし：{names}", unknown: "{n} 件はデータを取得できず：{names}", show: "展開", hide: "閉じる", sep: "、", semi: "；" },
   found: { title: "分かったこと", hint: "行を開くと根拠が見られます", none: "なし", code: "エラーのコード位置（{n} か所）", codeOrigin: "新しく入った問題か、以前からの問題か" },
-  timeline: { title: "タイムライン", hint: "インシデントと関連する変更を並べています", noChange: "このインシデントに関連する変更はありません。", window: "この時間帯のクラスター全体の変更を見る" },
+  timeline: { title: "タイムライン", hint: "インシデントと関連する変更を並べています", noChange: "このインシデントに関連する変更はありません。", changesLoading: "関連する変更を取得しています…", changesFailed: "関連する変更を取得できませんでした。上にはインシデント自体の変化だけを表示しています。", window: "この時間帯のクラスター全体の変更を見る" },
   folds: {
     process: "調査の過程",
     processAside: "{n} ステップ · 所要 {d} · {model}",

@@ -2,7 +2,8 @@
 
 /**
  * 时间线：事件自己的变化与有关的变更按时间排在一起（后端排好、按权限裁好）；底下是关于变更的结论与无关的几条（收着）。
- * 数据与故障链同一个接口、同一份缓存
+ * 数据与故障链同一个接口、同一份缓存。故障链要等历史查询，出故障时可能很久或取不到：
+ * 那之前先画事件自己的变化（随详情给，只读库），写明变更还没取到
  */
 import { useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -22,7 +23,16 @@ import { ChangeRow } from "@/ui/resources/ChangeRow";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { TimelineEvent } from "./TimelineEvent";
 
-export function IncidentTimelineCard({ query, planned, now, className }: { query: UseQueryResult<IncidentChain>; planned: boolean; now: Date; className: string }) {
+interface Props {
+  query: UseQueryResult<IncidentChain>;
+  /** 事件自己的变化（早的在前） */
+  own: IncidentTimelineItem[];
+  planned: boolean;
+  now: Date;
+  className: string;
+}
+
+export function IncidentTimelineCard({ query, own, planned, now, className }: Props) {
   const { t } = useI18n();
   const w = t.ui.incidentPage.timeline;
   const c = t.ui.incidents.chain;
@@ -37,6 +47,30 @@ export function IncidentTimelineCard({ query, planned, now, className }: { query
       {ch.related && <p className="sm mut">{fill(c.relatedBecause, { why: phrase(ch.related) })}</p>}
     </div>
   );
+  const event = (e: IncidentTimelineItem) => <TimelineEvent x={e} planned={planned} now={now} />;
+  if (query.data === undefined && own.length > 0) {
+    return (
+      <Card title={w.title} aside={<span>{w.hint}</span>} className={className}>
+        <ol className="tl wide if-tl">
+          {own.map((e, i) => (
+            <li key={`${e.at}-${i}`}>
+              <time>{shortDateTime(e.at, now)}</time>
+              {event(e)}
+            </li>
+          ))}
+        </ol>
+        <div className="if-tl-ft">
+          {query.isError ? (
+            <p>
+              {w.changesFailed} <button type="button" className="ed-link" onClick={() => void query.refetch()}>{t.ui.common.retry}</button>
+            </p>
+          ) : (
+            <p className="mut2">{w.changesLoading}</p>
+          )}
+        </div>
+      </Card>
+    );
+  }
   return (
     <Card title={w.title} aside={<span>{w.hint}</span>} className={className}>
       <QueryBlock query={query}>
@@ -46,7 +80,7 @@ export function IncidentTimelineCard({ query, planned, now, className }: { query
               {x.timeline.map((e, i) => (
                 <li key={`${e.at}-${i}`}>
                   <time>{shortDateTime(e.at, now)}</time>
-                  {e.event && <TimelineEvent x={e.event as IncidentTimelineItem} planned={planned} now={now} />}
+                  {e.event && event(e.event as IncidentTimelineItem)}
                   {e.change && (
                     <>
                       <i className="dot acc" />
