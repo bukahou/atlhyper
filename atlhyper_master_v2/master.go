@@ -48,7 +48,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	aiopscore "AtlHyper/atlhyper_master_v2/aiops/core"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
-	"AtlHyper/atlhyper_master_v2/aiops/expected"
 	aiopsincident "AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
@@ -69,7 +68,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/notifier"
-	"AtlHyper/atlhyper_master_v2/notifier/pipeline"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
@@ -227,8 +225,8 @@ func NewMaster() (*Master, error) {
 		// 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
 		NodeReboots: changeRecorder,
 		Releases:    changeRecorder,
-		// 计划内的中断：策略只能停旧起新的发布，期间断掉的不当故障报（起止读快照与变更记录）
-		Expected: expected.Judges{expected.NewWindowJudge(db.MaintenanceWindows), expected.NewRolloutJudge(store, changeRecorder)}, // 时段盖住的范围更大，先问
+		// 计划内的中断：维护时段里、策略只能停旧起新的发布期间断掉的，不当故障报
+		Expected: interruptionSources(db, store, changeRecorder),
 		// 事件成员的 K8s 事件：测试工具名单前缀的来源不记（与 K8s 事件落库同一份名单）
 		TestTools: cfg.TestTools.List(),
 	})
@@ -480,12 +478,7 @@ func NewMaster() (*Master, error) {
 
 	// 10. 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
 	alertMgr, err := notifier.NewAlertManager(notifier.Config{
-		Repos: pipeline.Repos{
-			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
-			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence, Notices: db.NotifyNotice,
-			Windows:   db.MaintenanceWindows,
-			Incidents: db.AIOpsIncident, Clearing: aiopsEngine,
-		},
+		Repos:                  notifyPipelineRepos(db, aiopsEngine),
 		SMTP:                   db.NotifySMTP,
 		Events:                 db.Event,
 		Agents:                 store,

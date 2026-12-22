@@ -4800,7 +4800,7 @@ export interface components {
                 rootSubjectName: string;
             } | null;
             /**
-             * @description 这起事件恢复后再出问题算不算同一起（与推进事件时同一条规则）：reopen = 恢复后稳定满 recurWithinSeconds 再出问题另开一起，不到算这一起的复发（告警条件与自带检测开的、风险状态机开的升级到过「事件中」的）；same = 再出问题一直记在这一起（风险状态机开的、只到过警告的）；expected = 现在按计划内的中断算的，确认恢复就关闭，再出问题另开一起
+             * @description 这起事件恢复后再出问题算不算同一起（与推进事件时同一条规则）：reopen = 恢复后稳定满 recurWithinSeconds 再出问题另开一起，不到算这一起的复发（告警条件与自带检测开的、风险状态机开的升级到过「事件中」的）；same = 再出问题一直记在这一起（风险状态机开的、只到过警告的）；expected = 现在按计划内的中断算的，确认恢复就关闭（维护时段里的最早到时段结束时），再出问题另开一起
              * @enum {string}
              */
             recurRule: "reopen" | "same" | "expected";

@@ -3,6 +3,7 @@ package alertcond
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -34,16 +35,25 @@ func withReadings(w *releaseWorld, errorRate, pct float64) *cluster.ClusterSnaps
 	snap.OTel.MetricsNodes[1].CPU.UsagePct = pct
 	snap.OTel.VolumesNow = pvcSnap().OTel.VolumesNow[1:2]
 	snap.OTel.VolumesNow[0].UsedBytes = int64(pct)
+	overLimit(snap, pct)
 	return snap
 }
 
-// windowConditions 各种指标的条件：错误率、节点 CPU、存储卷、错误次数、探测连续失败
+// overLimit shop/web 的 Pod 内存用到上限的百分之几
+func overLimit(snap *cluster.ClusterSnapshot, pct float64) {
+	snap.Pods[0].Status.MemoryUsage = strconv.Itoa(int(pct)) + "Mi"
+	snap.Pods[0].Containers = []cluster.PodContainerDetail{{Name: "app", Limits: map[string]string{"memory": "100Mi"}}}
+}
+
+// windowConditions 各种指标的条件：错误率、节点 CPU、Pod 内存（主体是 shop/web 这个工作负载）、存储卷、错误次数
 func windowConditions(t *testing.T, w *releaseWorld, errs *fakeErrors) {
 	t.Helper()
 	w.h.svc.SetErrors(errs)
 	node := errorRateInput(0)
 	node.Name, node.Metric, node.Target, node.Threshold = "节点 CPU", "node.cpu", model.ConditionTarget{Kind: model.ConditionTargetNode, Name: "n2"}, ptr(80.0)
-	for _, in := range []model.ConditionInput{errorRateInput(0), node, pvcInput("cache", 80), errorInput("error_group.count_5m", 3)} {
+	pod := errorRateInput(0)
+	pod.Name, pod.Metric, pod.Target, pod.Threshold = "Pod 内存", "pod.memory_limit_pct", model.ConditionTarget{Kind: model.ConditionTargetPod, Namespace: "shop"}, ptr(80.0)
+	for _, in := range []model.ConditionInput{errorRateInput(0), node, pod, pvcInput("cache", 80), errorInput("error_group.count_5m", 3)} {
 		if _, err := w.h.svc.Create(context.Background(), in, "alice"); err != nil {
 			t.Fatalf("%s：%v", in.Name, err)
 		}
@@ -67,8 +77,8 @@ func TestWindow_ConditionsOfAnyMetric(t *testing.T) {
 			w.h.snaps.snap = loud(w)
 			w.at(30)
 			opened := w.incidents()
-			if len(opened) != 4 {
-				t.Fatalf("四条条件各开一起，得到 %d 起：%v", len(opened), w.kinds())
+			if len(opened) != 5 {
+				t.Fatalf("五条条件各开一起，得到 %d 起：%v", len(opened), w.kinds())
 			}
 			for _, inc := range opened {
 				if !inc.IsExpected() || inc.Expected.Kind != aiops.ExpectedKindWindow || inc.Expected.Label != "换交换机" || !inc.Expected.Until.Equal(w.t0.Add(windowSeconds*time.Second)) {
@@ -95,7 +105,7 @@ func TestWindow_ConditionsOfAnyMetric(t *testing.T) {
 					t.Errorf("%s 转成正常故障：%s %+v", inc.Subject, inc.State, inc.Expected)
 				}
 			}
-			want := map[bool]int{true: 0, false: 4}[c.recovered]
+			want := map[bool]int{true: 0, false: 5}[c.recovered]
 			if n := w.count(aiops.TransitionExpectedOverdue); n != want {
 				t.Errorf("转了 %d 次，要 %d 次", n, want)
 			}
@@ -269,20 +279,33 @@ func TestWindow_ReadFailureIsNormal(t *testing.T) {
 	}
 }
 
-// 问的面放宽之后，发布期间出的别的信号照旧是正常故障，也不因为「说不准」晚开：主体就是正在发布的那个工作负载时一样
+// 问的面放宽之后，发布期间出的别的信号照旧是正常故障（主体就是正在发布的那个工作负载时一样）；
+// Pod 这一类还是上一轮的、发布判断说不准时，也不因此晚开
 func TestExpected_ReleaseDoesNotCoverOtherSignals(t *testing.T) {
-	w := newReleaseWorld(t)
-	w.h.snaps.snap = w.releaseSnap("Recreate", nil)
-	w.h.snaps.snap.OTel = loud(w).OTel
-	windowConditions(t, w, errorsNow(9))
-	w.at(30)
-	list := w.incidents()
-	if len(list) != 4 {
-		t.Fatalf("第一轮就开，得到 %d 起：%v", len(list), w.kinds())
-	}
-	for _, inc := range list {
-		if inc.Expected != nil {
-			t.Errorf("%s 是正常故障：%+v", inc.Subject, inc.Expected)
+	for _, stale := range []bool{false, true} {
+		w := newReleaseWorld(t)
+		snap := w.releaseSnap("Recreate", nil)
+		snap.OTel = loud(w).OTel
+		overLimit(snap, 95)
+		if stale {
+			snap.StaleKinds = []cluster.StaleKind{{Kind: cluster.StaleKindPods, LastSuccessAt: w.t0.Add(-time.Minute)}}
+		}
+		w.h.snaps.snap = snap
+		windowConditions(t, w, errorsNow(9))
+		w.at(30)
+		list := w.incidents()
+		if len(list) != 5 {
+			t.Fatalf("Pod 沿用上一轮 = %v：第一轮就开，得到 %d 起：%v", stale, len(list), w.kinds())
+		}
+		subjects := map[string]bool{}
+		for _, inc := range list {
+			subjects[inc.Subject] = true
+			if inc.Expected != nil {
+				t.Errorf("%s 是正常故障：%+v", inc.Subject, inc.Expected)
+			}
+		}
+		if !subjects["shop/deployment/web"] {
+			t.Errorf("要有一起的主体就是正在发布的工作负载：%v", subjects)
 		}
 	}
 }
