@@ -147,8 +147,8 @@ export interface Incident extends IncidentListGrouping {
   owner?: IncidentOwner | null;
   /** 处理人版本（后端给）：认领 / 转交 / 放手时原样带回去，期间别人改过处理人时后端回 409 owner_changed。旧版主控不给 */
   ownerVersion?: number;
-  /** 处理人一栏显示哪种（后端判）：有人认领 / 进行中没人认领 / 没人认领、按方案恢复 / 没人认领就恢复了 */
-  ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed";
+  /** 处理人一栏显示哪种（后端判）：有人认领 / 进行中没人认领 / 没人认领、按方案恢复 / 没人认领就恢复了 / 计划内的中断不需要认领 */
+  ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed" | "not_needed";
   /** ownerStatus = plan_recovered 时：几份方案达标、哪些人批准的（看不到操作人时为空）、有没有 AtlHyper 自己执行的；其余为 null */
   planRecovery?: { plans: number; approvedBy: string[]; auto: boolean } | null;
   /** 进行中、没人认领时：第一条通知发出去多少秒了；不适用或还没发出过通知为 null。旧版主控不给 */
@@ -162,6 +162,8 @@ export interface Incident extends IncidentListGrouping {
   conditionHidden?: boolean;
   /** source = detector 时：哪一项、哪个域名；其余为 null */
   detector?: IncidentDetector | null;
+  /** 计划内的中断：哪一种、叫什么、到什么时候没恢复就转成正常故障、转的时刻；不是计划内开的为 null。旧版主控不给 */
+  expected?: import("@/types/api.gen").components["schemas"]["IncidentExpected"] | null;
   /** 复盘状态：none / draft / confirmed / skipped；还在进行为空串。旧版主控不给 */
   postmortemStatus?: string;
   clusterId: string;
@@ -334,6 +336,8 @@ export interface IncidentListParams {
   owner?: "none";
   /** pending = 已恢复、复盘还没完成 */
   postmortem?: "pending";
+  /** 计划内的中断：exclude 不列、only 只列、不给都列（转成正常故障的不算计划内） */
+  expected?: "exclude" | "only";
 }
 
 /** 事件列表各筛选的个数（后端随列表一起给） */
@@ -355,9 +359,17 @@ export interface GraphTraceResult {
 
 // 事件
 /** 事件列表的一页与总数（总数由后端数，不受 limit 约束） */
-export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<{ incidents: Incident[]; total: number; counts?: IncidentCounts }> {
-  const resp = (await get<{ data: Incident[]; total: number; counts?: IncidentCounts }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
-  return { incidents: resp?.data ?? [], total: resp?.total ?? 0, counts: resp?.counts };
+export interface IncidentPage {
+  incidents: Incident[];
+  total: number;
+  counts?: IncidentCounts;
+  /** 同样的筛选条件下计划内的中断有几起（不看这一页列不列它们）；旧版主控不给，按 0 */
+  expectedCount: number;
+}
+
+export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<IncidentPage> {
+  const resp = (await get<{ data: Incident[]; total: number; counts?: IncidentCounts; expectedCount?: number }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
+  return { incidents: resp?.data ?? [], total: resp?.total ?? 0, counts: resp?.counts, expectedCount: resp?.expectedCount ?? 0 };
 }
 
 // 历史事件模式（G2 接线，2026-08-29）：同一实体过去反复出的事件归组。

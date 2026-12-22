@@ -92,3 +92,48 @@ func TestExpected_PostmortemDefault(t *testing.T) {
 		t.Errorf("复盘状态：%s %s", list[0].PostmortemStatus, list[1].PostmortemStatus)
 	}
 }
+
+// 处理人一栏：计划内的中断没人认领时写「不需要认领」，进行中、恢复了都一样；有人认领、因失联关闭、转成正常故障的照平时的规则
+func TestExpected_OwnerStatus(t *testing.T) {
+	overdue := time.Date(2026, 1, 5, 3, 12, 0, 0, time.UTC)
+	planned := &aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout, Label: "web"}
+	turned := &aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout, Label: "web", OverdueAt: &overdue}
+	list := []*aiops.Incident{
+		{ID: "planned-active", State: aiops.StateIncident, Expected: planned},
+		{ID: "planned-recovered", State: aiops.StateStable, Expected: planned},
+		{ID: "planned-claimed", State: aiops.StateIncident, Expected: planned},
+		{ID: "planned-lost", State: aiops.StateStable, CloseReason: aiops.CloseReasonStale, Expected: planned},
+		{ID: "turned-active", State: aiops.StateIncident, Expected: turned},
+		{ID: "turned-recovered", State: aiops.StateStable, Expected: turned},
+		{ID: "normal", State: aiops.StateIncident},
+	}
+	q := &AIOpsQuery{owners: &fakeOwners{m: map[string]*database.IncidentOwner{"planned-claimed": {IncidentID: "planned-claimed", UserID: 1, Name: "alice"}}}}
+	if err := q.withOwners(context.Background(), list); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{aiops.OwnerNotNeeded, aiops.OwnerNotNeeded, aiops.OwnerClaimed, aiops.OwnerLostClosed, aiops.OwnerUnclaimed, aiops.OwnerSelfRecovered, aiops.OwnerUnclaimed}
+	for i, inc := range list {
+		if inc.OwnerStatus != want[i] {
+			t.Errorf("%s：%q，要 %q", inc.ID, inc.OwnerStatus, want[i])
+		}
+	}
+}
+
+// 搜索结果：进行中的计划内中断不标红、副标题里带「计划内」；转成正常故障后与别的事件一样
+func TestExpected_SearchTone(t *testing.T) {
+	overdue := time.Date(2026, 1, 5, 3, 12, 0, 0, time.UTC)
+	for name, c := range map[string]struct {
+		expected *aiops.IncidentExpected
+		tone     string
+		planned  string
+	}{
+		"正常故障":   {nil, "crit", "false"},
+		"计划内":    {&aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout}, "", "true"},
+		"转成正常故障": {&aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout, OverdueAt: &overdue}, "crit", "false"},
+	} {
+		h := incidentHit(&aiops.Incident{ID: "inc-1", State: aiops.StateIncident, Severity: "critical", SubjectName: "web", Expected: c.expected})
+		if h.Tone != c.tone || h.Subtitle.Params["expected"] != c.planned {
+			t.Errorf("%s：颜色 %q、计划内 %q，要 %q、%q", name, h.Tone, h.Subtitle.Params["expected"], c.tone, c.planned)
+		}
+	}
+}

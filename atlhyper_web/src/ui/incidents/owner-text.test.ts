@@ -7,6 +7,7 @@ const owner = {
   none: "没人认领",
   selfRecovered: "自己恢复的（没人认领）",
   lostClosed: "没人认领，因失联关闭（不知道有没有恢复）",
+  notNeeded: "不需要认领（计划内的中断）",
   planRecovered: "按方案恢复：{names} 批准了 {n} 份方案",
   planRecoveredHidden: "按方案恢复：{n} 份方案达标",
   atlhyper: "AtlHyper",
@@ -26,6 +27,12 @@ describe("recoveredText", () => {
     expect(recoveredText("plan_recovered", { plans: 2, approvedBy: ["bukahou"], auto: false }, owner)).toBe("按方案恢复：bukahou 批准了 2 份方案");
     expect(recoveredText("plan_recovered", { plans: 3, approvedBy: ["alice", "bob"], auto: true }, owner)).toBe("按方案恢复：alice、bob、AtlHyper 批准了 3 份方案");
     expect(recoveredText("plan_recovered", { plans: 2, approvedBy: [], auto: false }, owner)).toBe("按方案恢复：2 份方案达标");
+  });
+  it("计划内的中断：不需要认领，不说没人认领", () => {
+    expect(recoveredText("not_needed", null, owner)).toBe("不需要认领（计划内的中断）");
+    expect(recoveredText("not_needed", null, incidentsZh.owner)).not.toContain("没人认领");
+    expect(recoveredText("not_needed", null, incidentsJa.owner)).toBe("担当者は不要です（計画内の中断）");
+    expect(recoveredText("unclaimed", null, owner)).toBe("没人认领");
   });
   it("没人认领、因失联关闭的：不说自己恢复的", () => {
     expect(recoveredText("lost_closed", null, owner)).toBe("没人认领，因失联关闭（不知道有没有恢复）");

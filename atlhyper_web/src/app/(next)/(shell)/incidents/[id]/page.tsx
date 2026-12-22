@@ -12,7 +12,8 @@ import { useI18n } from "@/i18n/context";
 import { headlineSentence, impactLine, peakText, verdictMetaParts } from "@/lib/incident/view-format";
 import type { ConditionTargetView } from "@/api/aiops";
 import { incidentDetailQuery } from "@/queries/aiops";
-import { incidentStateText, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
+import { incidentTones } from "@/lib/incident/expected";
+import { incidentStateText, isActive, isPlanned } from "@/ui/incidents/format";
 import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { fill } from "@/ui/format/template";
@@ -32,6 +33,7 @@ import { ViewErrorButton } from "./_parts/ViewErrorButton";
 import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
 import { IncidentRootBar } from "./_parts/IncidentRootBar";
 import { EvidenceGapsBar } from "./_parts/EvidenceGapsBar";
+import { ExpectedBar } from "./_parts/ExpectedBar";
 import { IncidentCoGroupCard } from "./_parts/IncidentCoGroupCard";
 import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
@@ -75,6 +77,7 @@ export default function IncidentDetailPage() {
     );
   }
   const live = isActive(x.state);
+  const tone = incidentTones(x);
   const typeLabel = s.subjectType[x.subjectType] ?? x.subjectType;
   const sentence = headlineSentence({ verdict: x.verdict, subjectTypeLabel: typeLabel, reasonTexts }, d);
   const neighbors = neighborLines(x, d, s.duration, now);
@@ -85,8 +88,9 @@ export default function IncidentDetailPage() {
         title={
           <span className="row wrap">
             <span className="mono">{x.subjectName}</span>
-            <Pill tone={SEVERITY_TONE[x.severity] ?? ""} pulse={live}>{s.severity[x.severity] ?? x.severity}</Pill>
-            {x.clearing ? <Tag tone="warn">{s.stateClearing}</Tag> : <Tag tone={live ? "crit" : ""}>{incidentStateText(x, s)}</Tag>}
+            <Pill tone={tone.severity} pulse={tone.hot}>{s.severity[x.severity] ?? x.severity}</Pill>
+            <Tag tone={tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s)}</Tag>
+            {isPlanned(x) && <Tag>{t.ui.expected.tag}</Tag>}
           </span>
         }
         desc={
@@ -105,6 +109,7 @@ export default function IncidentDetailPage() {
           </>
         }
       />
+      <ExpectedBar detail={x} now={now} />
       <EvidenceGapsBar detail={x} now={now} />
       <OwnerBar incidentId={id} owner={x.owner} ownerStatus={x.ownerStatus} planRecovery={x.planRecovery} actions={x.ownerActions} waitingSeconds={x.waitingSeconds} ownerVersion={x.ownerVersion} />
       {x.source === "condition" && (
@@ -157,7 +162,7 @@ export default function IncidentDetailPage() {
       <ChainChangesCard id={id} />
       <InvestigationCard id={id} subject={x.subjectName} coGroup={x.coGroup ?? null} />
       <NextStepsCard incidentId={id} recovered={!live} />
-      <PostmortemCard incident={{ id, subjectName: x.subjectName, severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt }} />
+      <PostmortemCard incident={{ id, subjectName: x.subjectName, severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt, planned: isPlanned(x) }} />
       <IncidentEvidenceCard detail={x} />
       <IncidentSimilarCard detail={x} />
       <IncidentMembersCard detail={x} />

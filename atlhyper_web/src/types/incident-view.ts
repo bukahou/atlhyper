@@ -238,7 +238,7 @@ export interface IncidentDetailView {
   observation: { periodSeconds: number; since: string | null; closeAt: string | null } | null;
 }
 
-export type IncidentRecurRule = "reopen" | "same";
+export type IncidentRecurRule = components["schemas"]["AIOpsIncidentDetail"]["recurRule"];
 
 /** 同一对象前后相接的另一起：编号、开始、异常结束（还在异常中为 null）、两起之间稳定了多久（秒，后端算好；不知道为 null） */
 export interface IncidentNeighbor {

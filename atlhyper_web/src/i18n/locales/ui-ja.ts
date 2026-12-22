@@ -24,6 +24,7 @@ import { aiAppsJa } from "./ui-aiapps-ja";
 import { tracesJa } from "./ui-traces-ja";
 import { sloJa } from "./ui-slo-ja";
 import { incidentsJa } from "./ui-incidents-ja";
+import { expectedJa } from "./ui-expected-ja";
 import { homeJa } from "./ui-home-ja";
 import { askJa } from "./ui-ask-ja";
 
@@ -45,6 +46,7 @@ export const uiJa: UiTranslations = {
   traces: tracesJa,
   slo: sloJa,
   incidents: incidentsJa,
+  expected: expectedJa,
   home: homeJa,
   ask: askJa,
   common: {
@@ -256,6 +258,7 @@ export const uiJa: UiTranslations = {
       workload: "{kind} · {namespace}",
       ingress: "入口ドメイン",
       incident: "インシデント · {state}",
+      incidentPlanned: "インシデント · {state} · 計画内",
       error: "エラー · {service} · {operation}",
       errorCall: "エラー · {service} · 外部呼び出し（パスはログイン後に表示）",
     },

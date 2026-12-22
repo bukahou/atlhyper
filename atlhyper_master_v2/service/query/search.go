@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -83,8 +84,7 @@ func (q *SearchQuery) Search(ctx context.Context, clusterID, text string, limit 
 				continue
 			}
 			seenSubject[inc.Subject] = true
-			h := model.SearchHit{Kind: model.SearchIncident, Entity: model.SearchEntity{ID: inc.ID, Namespace: inc.SubjectNamespace, Name: inc.SubjectName},
-				Label: inc.SubjectName, Subtitle: subtitle("incident", "id", inc.ID, "state", string(inc.State), "severity", inc.Severity), Tone: incidentTone(inc)}
+			h := incidentHit(inc)
 			add(inc.ID, h)
 			add(inc.SubjectName, h)
 		}
@@ -252,8 +252,18 @@ func subtitle(code string, kv ...string) model.SearchSubtitle {
 	return model.SearchSubtitle{Code: code, Params: p}
 }
 
-// incidentTone 进行中的事件按严重度：严重、高为 crit，其余 warn；已恢复的不标
+// incidentHit 一起事件的搜索结果；expected = 现在按计划内的中断算
+func incidentHit(inc *aiops.Incident) model.SearchHit {
+	return model.SearchHit{Kind: model.SearchIncident, Entity: model.SearchEntity{ID: inc.ID, Namespace: inc.SubjectNamespace, Name: inc.SubjectName},
+		Label: inc.SubjectName, Tone: incidentTone(inc),
+		Subtitle: subtitle("incident", "id", inc.ID, "state", string(inc.State), "severity", inc.Severity, "expected", strconv.FormatBool(inc.IsExpected()))}
+}
+
+// incidentTone 进行中的事件按严重度：严重、高为 crit，其余 warn；已恢复的、计划内的中断不标
 func incidentTone(inc *aiops.Incident) string {
+	if inc.IsExpected() {
+		return ""
+	}
 	if inc.State != aiops.StateWarning && inc.State != aiops.StateIncident {
 		return ""
 	}

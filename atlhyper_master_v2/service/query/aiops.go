@@ -146,10 +146,8 @@ func (q *AIOpsQuery) withPostmortems(ctx context.Context, list []*aiops.Incident
 		}
 		if st, ok := statuses[inc.ID]; ok {
 			inc.PostmortemStatus = st
-		} else if inc.IsExpected() {
-			inc.PostmortemStatus = model.PostmortemSkipped // 计划内的中断不需要复盘
 		} else {
-			inc.PostmortemStatus = model.PostmortemDefaultStatus(inc.Severity)
+			inc.PostmortemStatus = model.PostmortemDefaultStatus(inc.Severity, inc.IsExpected())
 		}
 	}
 	return nil
@@ -187,6 +185,10 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 		}
 		if !active && inc.Recovery().Lost {
 			inc.OwnerStatus = aiops.OwnerLostClosed
+			continue
+		}
+		if inc.IsExpected() { // 不通知，也就没有「通知发出去多久了」
+			inc.OwnerStatus = aiops.OwnerNotNeeded
 			continue
 		}
 		if !active {

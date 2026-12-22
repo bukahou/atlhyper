@@ -644,7 +644,7 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		conditions = append(conditions, resolvedStates)
 	}
 	if opts.Unowned {
-		conditions = append(conditions, activeStates, "id NOT IN (SELECT incident_id FROM incident_owners)")
+		conditions = append(conditions, activeStates, "id NOT IN (SELECT incident_id FROM incident_owners)", "NOT "+isExpected) // 计划内的中断不需要认领
 	}
 	switch opts.Expected {
 	case database.ExpectedExclude:

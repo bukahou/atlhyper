@@ -4614,10 +4614,10 @@ export interface components {
             /** @description 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root） */
             coGroup: components["schemas"]["AIOpsIncidentCoGroup"] | null;
             /**
-             * @description 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复）；没接处理流程时不给
+             * @description 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复 / not_needed 计划内的中断、没人认领：不需要认领，转成正常故障后照平时的规则）；没接处理流程时不给
              * @enum {string}
              */
-            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed";
+            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed" | "not_needed";
             /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
@@ -4759,10 +4759,10 @@ export interface components {
                 rootSubjectName: string;
             } | null;
             /**
-             * @description 这起事件恢复后再出问题算不算同一起（与推进事件时同一条规则）：reopen = 恢复后稳定满 recurWithinSeconds 再出问题另开一起，不到算这一起的复发（告警条件与自带检测开的、风险状态机开的升级到过「事件中」的）；same = 再出问题一直记在这一起（风险状态机开的、只到过警告的）
+             * @description 这起事件恢复后再出问题算不算同一起（与推进事件时同一条规则）：reopen = 恢复后稳定满 recurWithinSeconds 再出问题另开一起，不到算这一起的复发（告警条件与自带检测开的、风险状态机开的升级到过「事件中」的）；same = 再出问题一直记在这一起（风险状态机开的、只到过警告的）；expected = 现在按计划内的中断算的，确认恢复就关闭，再出问题另开一起
              * @enum {string}
              */
-            recurRule: "reopen" | "same";
+            recurRule: "reopen" | "same" | "expected";
             /** @description 另开一起的门槛：恢复后稳定满这么久（秒）再出问题算新的一起 */
             recurWithinSeconds: number;
             /** @description 恢复观察中：观察期多长、从哪一刻起、预计何时关闭（期间再出问题就不关）；不在恢复观察中为 null */
@@ -4876,7 +4876,7 @@ export interface components {
              * @description 处理人一栏显示哪种；没接处理流程时不给
              * @enum {string}
              */
-            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed";
+            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed" | "not_needed";
             /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
@@ -5031,7 +5031,7 @@ export interface components {
              * @enum {string}
              */
             kind: "claim" | "handoff" | "release";
-            /** @description 推荐的那一个（没人认领、或转交给自己还在等接手时的「我来处理」） */
+            /** @description 推荐的那一个（没人认领、或转交给自己还在等接手时的「我来处理」；计划内的中断没人认领时不推荐） */
             primary: boolean;
             /** @description 看的人没有权限：页面出带锁的按钮 */
             locked: boolean;
@@ -6432,7 +6432,7 @@ export interface components {
         };
         PostmortemAutoSkip: {
             /**
-             * @description expected = 计划内的中断，按计划恢复了，不需要复盘；short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草；cogroup_representative = 同一组已有代表的复盘：这一起是组员（不是代表，见 Postmortem.groupedWith），进入恢复观察时不自动起草（同一次发布里比代表更重的组员不标）
+             * @description expected = 计划内的中断不需要复盘（按事件现在是不是计划内的给，转成正常故障后没有这个原因）；short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草；cogroup_representative = 同一组已有代表的复盘：这一起是组员（不是代表，见 Postmortem.groupedWith），进入恢复观察时不自动起草（同一次发布里比代表更重的组员不标）
              * @enum {string}
              */
             reason: "short_self_recovered" | "cogroup_representative" | "expected";
@@ -6457,7 +6457,7 @@ export interface components {
             clusterId: string;
             /** @enum {string} */
             status: "none" | "draft" | "confirmed" | "skipped";
-            /** @description 按严重度默认要不要复盘 */
+            /** @description 默认要不要复盘：看严重度，计划内的中断不需要 */
             required: boolean;
             /** @description 事件已经恢复（之后才能起草、确认、标不需要） */
             ready: boolean;
@@ -6509,6 +6509,7 @@ export interface components {
                      * @enum {string}
                      */
                     code: "service" | "pod" | "node" | "workload" | "ingress" | "incident" | "error" | "errorCall";
+                    /** @description 按 code 不同；incident 带 state、severity 与 expected（"true" = 现在按计划内的中断算，不标颜色） */
                     params: {
                         [key: string]: string;
                     };
@@ -16484,7 +16485,7 @@ export interface operations {
                 /** @description true 时受影响的事件折叠到源头的 impacted 里 */
                 grouped?: "true" | "false";
                 phase?: "active" | "resolved";
-                /** @description none = 进行中且没人认领 */
+                /** @description none = 进行中且没人认领（计划内的中断不需要认领，不在里面） */
                 owner?: "none";
                 /** @description pending = 已恢复、复盘没完成 */
                 postmortem?: "pending";

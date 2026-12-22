@@ -659,7 +659,7 @@ type AIOpsIncidentQueryOpts struct {
 	ExcludeLinked bool
 	// Phase active = state 为 warning / incident；resolved = recovery / stable；空 = 不限
 	Phase string
-	// Unowned 进行中且 incident_owners 里没有
+	// Unowned 进行中且 incident_owners 里没有；不含计划内的中断
 	Unowned bool
 	// Open 没关闭的（警告 / 事件中 / 恢复观察中，且没有结束时间）：启动时把还在进行的事件放回内存用
 	Open bool

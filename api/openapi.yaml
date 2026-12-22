@@ -3940,7 +3940,7 @@ paths:
       - {name: severity, in: query, schema: {type: string}}
       - {name: grouped, in: query, description: true 时受影响的事件折叠到源头的 impacted 里, schema: {type: string, enum: ["true", "false"]}}
       - {name: phase, in: query, schema: {type: string, enum: [active, resolved]}}
-      - {name: owner, in: query, description: none = 进行中且没人认领, schema: {type: string, enum: [none]}}
+      - {name: owner, in: query, description: none = 进行中且没人认领（计划内的中断不需要认领，不在里面）, schema: {type: string, enum: [none]}}
       - {name: postmortem, in: query, description: pending = 已恢复、复盘没完成, schema: {type: string, enum: [pending]}}
       - {name: expected, in: query, description: 计划内的中断（exclude 不列、only 只列、all 与不给都列；转成正常故障的不算计划内）, schema: {type: string, enum: [exclude, only, all]}}
       - {name: from, in: query, schema: {type: string}}
@@ -10395,8 +10395,8 @@ components:
           - $ref: '#/components/schemas/AIOpsIncidentCoGroup'
         ownerStatus:
           type: string
-          enum: [claimed, awaiting, unclaimed, plan_recovered, self_recovered, lost_closed]
-          description: 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复）；没接处理流程时不给
+          enum: [claimed, awaiting, unclaimed, plan_recovered, self_recovered, lost_closed, not_needed]
+          description: 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复 / not_needed 计划内的中断、没人认领：不需要认领，转成正常故障后照平时的规则）；没接处理流程时不给
         planRecovery:
           nullable: true
           description: ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null
@@ -10622,8 +10622,8 @@ components:
               type: string
         recurRule:
           type: string
-          enum: [reopen, same]
-          description: 这起事件恢复后再出问题算不算同一起（与推进事件时同一条规则）：reopen = 恢复后稳定满 recurWithinSeconds 再出问题另开一起，不到算这一起的复发（告警条件与自带检测开的、风险状态机开的升级到过「事件中」的）；same = 再出问题一直记在这一起（风险状态机开的、只到过警告的）
+          enum: [reopen, same, expected]
+          description: 这起事件恢复后再出问题算不算同一起（与推进事件时同一条规则）：reopen = 恢复后稳定满 recurWithinSeconds 再出问题另开一起，不到算这一起的复发（告警条件与自带检测开的、风险状态机开的升级到过「事件中」的）；same = 再出问题一直记在这一起（风险状态机开的、只到过警告的）；expected = 现在按计划内的中断算的，确认恢复就关闭，再出问题另开一起
         recurWithinSeconds:
           type: integer
           description: 另开一起的门槛：恢复后稳定满这么久（秒）再出问题算新的一起
@@ -10826,7 +10826,7 @@ components:
           - $ref: '#/components/schemas/AIOpsIncidentCoGroup'
         ownerStatus:
           type: string
-          enum: [claimed, awaiting, unclaimed, plan_recovered, self_recovered, lost_closed]
+          enum: [claimed, awaiting, unclaimed, plan_recovered, self_recovered, lost_closed, not_needed]
           description: 处理人一栏显示哪种；没接处理流程时不给
         planRecovery:
           nullable: true
@@ -11109,7 +11109,7 @@ components:
           description: claim = 我来处理（被转交、等接手时点它算接手）；handoff = 转交；release = 放手
         primary:
           type: boolean
-          description: 推荐的那一个（没人认领、或转交给自己还在等接手时的「我来处理」）
+          description: 推荐的那一个（没人认领、或转交给自己还在等接手时的「我来处理」；计划内的中断没人认领时不推荐）
         locked:
           type: boolean
           description: 看的人没有权限：页面出带锁的按钮
@@ -13780,7 +13780,7 @@ components:
         reason:
           type: string
           enum: [short_self_recovered, cogroup_representative, expected]
-          description: expected = 计划内的中断，按计划恢复了，不需要复盘；short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草；cogroup_representative = 同一组已有代表的复盘：这一起是组员（不是代表，见 Postmortem.groupedWith），进入恢复观察时不自动起草（同一次发布里比代表更重的组员不标）
+          description: expected = 计划内的中断不需要复盘（按事件现在是不是计划内的给，转成正常故障后没有这个原因）；short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草；cogroup_representative = 同一组已有代表的复盘：这一起是组员（不是代表，见 Postmortem.groupedWith），进入恢复观察时不自动起草（同一次发布里比代表更重的组员不标）
         limitSeconds:
           type: integer
           description: reason = short_self_recovered：累计异常不到多少秒算很快（业务参数，后端给）；其余原因为 0（没有门槛）
@@ -13816,7 +13816,7 @@ components:
           enum: [none, draft, confirmed, skipped]
         required:
           type: boolean
-          description: 按严重度默认要不要复盘
+          description: 默认要不要复盘：看严重度，计划内的中断不需要
         ready:
           type: boolean
           description: 事件已经恢复（之后才能起草、确认、标不需要）
@@ -13922,6 +13922,7 @@ components:
                     description: errorCall = 调用别人出的错、调用者没有 traces.read：只带 service，不带被调的路径
                   params:
                     type: object
+                    description: 按 code 不同；incident 带 state、severity 与 expected（"true" = 现在按计划内的中断算，不标颜色）
                     additionalProperties:
                       type: string
               tone:

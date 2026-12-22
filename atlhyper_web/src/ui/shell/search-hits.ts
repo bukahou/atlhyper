@@ -14,6 +14,7 @@ export interface SearchCopy {
   workload: string;
   ingress: string;
   incident: string;
+  incidentPlanned: string;
   error: string;
   /** 调用别人出的错、没有 traces.read：不带被调的路径 */
   errorCall: string;
@@ -57,7 +58,8 @@ export function hitSubtitle(
     case "workload":
       return fill(copy.workload, { ...p, kind: label.kind(p.kind ?? "") });
     case "incident":
-      return fill(copy.incident, { ...p, state: label.state(p.state ?? "") });
+      // expected = 现在按计划内的中断算（后端判）
+      return fill(p.expected === "true" ? copy.incidentPlanned : copy.incident, { ...p, state: label.state(p.state ?? "") });
     case "pod":
       // 状态与 Pod 清单同一张文案表：有故障原因写原因，否则写阶段（不显示 K8s 原文）
       return fill(copy.pod, { namespace: p.namespace ?? "", status: label.podStatus(p.reason ?? "", p.phase ?? "") });

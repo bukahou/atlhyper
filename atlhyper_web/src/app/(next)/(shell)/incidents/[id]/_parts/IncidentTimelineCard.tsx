@@ -2,7 +2,7 @@
 
 /**
  * 时间线（后端合并好的变化与检测）：时刻、种类、附带的风险 / 严重度 / 合并了几条检测；认领转交与方案的几步写成谁做了什么；
- * 没有自动调查的写明原因（额度用完时写哪个用途、哪一项、什么时候恢复）。
+ * 计划内的中断转成正常故障的写明为什么；没有自动调查的写明原因（额度用完时写哪个用途、哪一项、什么时候恢复）。
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
@@ -11,12 +11,14 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime, spanText } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Card, Empty } from "@/ui/primitives/layout";
+import { isPlanned } from "@/ui/incidents/format";
 import { planTimelineText } from "@/ui/incidents/owner-text";
 import { followedByText } from "@/lib/incident/neighbors";
 import { severityCapText } from "@/lib/incident/severity-cap";
 import { groupedSkipText } from "@/lib/incident/cogroup";
 import { budgetSkipText } from "@/lib/incident/budget-skip";
 import { quickRecoverySkipText } from "@/lib/incident/quick-recovery-skip";
+import { expectedTimelineText } from "@/lib/incident/expected";
 import { failedTimelineText } from "@/ui/incidents/investigation-failure";
 import { aiCodeMessage } from "@/lib/ai-error";
 import { UiLink } from "@/ui/primitives/basic";
@@ -33,6 +35,7 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
   const planCodes = t.ui.incidents.plans.codes;
   const changeNames = t.ui.resources.change.planChange;
   const items = detail.timelineView;
+  const planned = isPlanned(detail);
   return (
     <Card title={d.timelineTitle} className="c12">
       {items.length === 0 ? (
@@ -50,14 +53,17 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
               const gaps = timelineGapsText(x.kind, x.plan.gaps, t.ui.incidents.plans.gaps);
               if (gaps) extra.push(gaps);
             }
+            const expectedText = expectedTimelineText(x, planned, t.ui.expected);
             const planText = planTimelineText(x, planCopy, changeNames, t.ui.incidents.owner.someone);
             return (
               <li key={`${x.at}-${x.kind}-${i}`}>
                 <time>{shortDateTime(x.at, now)}</time>
-                <i className={`dot${x.kind === "escalated" || x.kind === "severity_raised" ? " crit" : x.kind === "anomaly" || x.kind === "investigation_failed" ? " warn" : planText ? " acc" : ""}`} />
+                <i className={`dot${(x.kind === "escalated" && !planned) || x.kind === "severity_raised" || x.kind === "expected_overdue" ? " crit" : x.kind === "anomaly" || x.kind === "investigation_failed" ? " warn" : planText ? " acc" : ""}`} />
                 <span>
                   {planText
                     ? planText
+                    : expectedText
+                    ? expectedText
                     : owner[x.kind]
                     ? fill(owner[x.kind], { actor: x.actor || t.ui.incidents.owner.someone, target: x.target || t.ui.incidents.owner.someoneElse })
                     : x.kind === "investigation_failed" && x.failure

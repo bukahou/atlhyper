@@ -110,3 +110,58 @@ func TestIncident_Expected(t *testing.T) {
 		t.Errorf("转的时刻读得回来：%+v %v", got, err)
 	}
 }
+
+// 还没恢复时：计划内的不算进行中、也不算没人认领（不需要认领），转成正常故障的都算；恢复观察中的本来就不算
+func TestIncidentStats_ExpectedNotActive(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	t0 := time.Date(2026, 1, 5, 3, 0, 0, 0, time.UTC)
+	until, overdue := t0.Add(10*time.Minute), t0.Add(3*time.Minute)
+	for _, c := range []struct {
+		id, state string
+		planned   bool
+		overdue   *time.Time
+	}{
+		{id: "normal-warning", state: "warning"},
+		{id: "normal-incident", state: "incident"},
+		{id: "normal-recovery", state: "recovery"},
+		{id: "planned-warning", state: "warning", planned: true},
+		{id: "planned-incident", state: "incident", planned: true},
+		{id: "planned-recovery", state: "recovery", planned: true},
+		{id: "planned-overdue", state: "incident", planned: true, overdue: &overdue},
+	} {
+		inc := &database.AIOpsIncident{ID: c.id, ClusterID: "c1", Subject: "shop/ingress/web", State: c.state, Severity: "critical", StartedAt: t0, CreatedAt: t0}
+		if c.planned {
+			inc.ExpectedKind, inc.ExpectedRef, inc.ExpectedLabel, inc.ExpectedUntil = "rollout", "shop/deployment/web@7", "web", &until
+		}
+		if err := db.AIOpsIncident.CreateIncident(ctx, inc); err != nil {
+			t.Fatal(err)
+		}
+		if c.overdue != nil {
+			if err := db.AIOpsIncident.MarkExpectedOverdue(ctx, c.id, *c.overdue); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	s, err := db.AIOpsIncident.GetIncidentStats(ctx, "c1", t0.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.ActiveIncidents != 3 || s.TotalIncidents != 4 || s.ByState["warning"] != 1 || s.ByState["incident"] != 2 || s.ByState["recovery"] != 1 {
+		t.Errorf("进行中 = 两起正常的 + 一起转过的：%+v", s)
+	}
+	for expected, want := range map[string][]string{"": {"normal-incident", "normal-warning", "planned-overdue"}, database.ExpectedOnly: {}} {
+		list, err := db.AIOpsIncident.List(ctx, database.AIOpsIncidentQueryOpts{ClusterID: "c1", Unowned: true, Expected: expected})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []string{}
+		for _, inc := range list {
+			got = append(got, inc.ID)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("没人认领的（expected=%q）：%v，要 %v", expected, got, want)
+		}
+	}
+}

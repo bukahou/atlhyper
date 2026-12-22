@@ -41,13 +41,14 @@ export function recurRuleText(
   return fillTemplate(texts.recurRule[x.recurRule] ?? texts.recurRule.reopen, { within: windowText(x.recurWithinSeconds, span) });
 }
 
-/** 恢复观察中那一句：观察期几小时、到什么时刻没再出问题就关闭（观察期与预计关闭时刻都是后端给的）；不在恢复观察中为空串 */
+/** 恢复观察中那一句：观察期几小时、到什么时刻没再出问题就关闭（观察期与预计关闭时刻都是后端给的）；观察期为 0 的只写等着关闭；不在恢复观察中为空串 */
 export function observationText(
   obs: { periodSeconds: number; closeAt: string | null } | null | undefined,
-  texts: Pick<IncidentDetailTranslations, "observation" | "observationNoTime">,
+  texts: Pick<IncidentDetailTranslations, "observation" | "observationNoTime" | "observationNone">,
   now: Date,
 ): string {
   if (!obs) return "";
+  if (obs.periodSeconds === 0) return texts.observationNone;
   const hours = Math.round(obs.periodSeconds / 3600);
   return obs.closeAt ? fillTemplate(texts.observation, { hours, closeAt: shortDateTime(obs.closeAt, now) }) : fillTemplate(texts.observationNoTime, { hours });
 }

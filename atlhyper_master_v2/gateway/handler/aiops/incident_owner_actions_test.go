@@ -25,25 +25,29 @@ func TestIncidentDetail_OwnerActions(t *testing.T) {
 	locked := func(kind string) action { return action{Kind: kind, Locked: true, Permission: &need} }
 	const me, other = int64(7), int64(8)
 
+	planned := &aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout, Label: "web"}
 	cases := []struct {
-		name  string
-		state aiops.EntityState
-		owner *aiops.IncidentOwner
-		level int
-		want  []action
+		name     string
+		state    aiops.EntityState
+		owner    *aiops.IncidentOwner
+		expected *aiops.IncidentExpected
+		level    int
+		want     []action
 	}{
-		{"没人认领、没有管理权限：认领与转交带锁", aiops.StateIncident, nil, middleware.RoleMember, []action{locked("claim"), locked("handoff")}},
-		{"没人认领", aiops.StateIncident, nil, middleware.RoleOperator, []action{claimPrimary, handoff}},
-		{"自己在处理：不给认领", aiops.StateWarning, &aiops.IncidentOwner{UserID: me}, middleware.RoleOperator, []action{handoff, release}},
-		{"转交给自己、还在等接手：认领就是接手", aiops.StateIncident, &aiops.IncidentOwner{UserID: me, Awaiting: true}, middleware.RoleOperator, []action{claimPrimary, handoff, release}},
-		{"别人在处理", aiops.StateIncident, &aiops.IncidentOwner{UserID: other}, middleware.RoleOperator, []action{claim, handoff, release}},
-		{"已关闭：都没有", aiops.StateStable, &aiops.IncidentOwner{UserID: me}, middleware.RoleOperator, []action{}},
-		{"恢复观察中：都没有", aiops.StateRecovery, nil, middleware.RoleOperator, []action{}},
+		{"没人认领、没有管理权限：认领与转交带锁", aiops.StateIncident, nil, nil, middleware.RoleMember, []action{locked("claim"), locked("handoff")}},
+		{"没人认领", aiops.StateIncident, nil, nil, middleware.RoleOperator, []action{claimPrimary, handoff}},
+		{"自己在处理：不给认领", aiops.StateWarning, &aiops.IncidentOwner{UserID: me}, nil, middleware.RoleOperator, []action{handoff, release}},
+		{"转交给自己、还在等接手：认领就是接手", aiops.StateIncident, &aiops.IncidentOwner{UserID: me, Awaiting: true}, nil, middleware.RoleOperator, []action{claimPrimary, handoff, release}},
+		{"别人在处理", aiops.StateIncident, &aiops.IncidentOwner{UserID: other}, nil, middleware.RoleOperator, []action{claim, handoff, release}},
+		{"已关闭：都没有", aiops.StateStable, &aiops.IncidentOwner{UserID: me}, nil, middleware.RoleOperator, []action{}},
+		{"恢复观察中：都没有", aiops.StateRecovery, nil, nil, middleware.RoleOperator, []action{}},
+		{"计划内的中断：能认领，不推荐", aiops.StateIncident, nil, planned, middleware.RoleOperator, []action{claim, handoff}},
+		{"计划内的中断转交给自己：认领就是接手", aiops.StateIncident, &aiops.IncidentOwner{UserID: me, Awaiting: true}, planned, middleware.RoleOperator, []action{claimPrimary, handoff, release}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			inc := closedWorkloadIncident()
-			inc.State, inc.Owner = c.state, c.owner
+			inc.State, inc.Owner, inc.Expected = c.state, c.owner, c.expected
 			h := NewAIOpsIncidentHandler(&stubIncidentQuery{detail: &aiops.IncidentDetail{Incident: inc}})
 			mux := http.NewServeMux()
 			mux.HandleFunc("GET /api/v2/aiops/incidents/{id}", h.Detail)

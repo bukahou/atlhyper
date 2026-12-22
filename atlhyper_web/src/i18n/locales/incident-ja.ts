@@ -31,8 +31,10 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   roundStartedAt: "この一連（第 {from}–{to} 区間）は {time} 開始",
   observation: "回復観察期間は {hours} 時間：{closeAt} まで問題が再発しなければクローズします",
   observationNoTime: "回復観察期間は {hours} 時間：その間に問題が再発しなければクローズします",
+  observationNone: "回復を確認済み。次回のチェックでクローズします",
   recurRule: {
     reopen: "回復後 {within}以上安定してから再び問題が起きると、新しいインシデントを別に起こします。{within}未満ならこのインシデントの再発として扱います",
+    expected: "回復を確認したらクローズし、別途の観察はしません。その後に再び問題が起きると、新しいインシデントを別に起こします",
     same: "このインシデントは警告止まりです。再び問題が起きてもこのインシデントに記録し続けます。「インシデント中」に上がってからは {within}で区切って別のインシデントにします",
   },
   previousIncident: {
@@ -172,7 +174,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     investigation_skipped: "再発したが自動調査はやり直していない",
     followed_by: "新しいインシデントを起票し、このインシデントは終了",
     investigation_failed: "調査が完了しなかった",
-    expected_overdue: "計画内の中断が期限までに回復せず、通常の障害に切り替え",
+    expected_overdue: "計画内の中断を通常の障害に切り替え",
   },
   timelineUnknownKind: "その他の変化",
   timelineUnreadable: "読み取れない記録が 1 件あります（内容は省略）",

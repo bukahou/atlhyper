@@ -698,7 +698,8 @@ type Incident struct {
 	// 期间别人改过处理人时按冲突拒绝。从没改过处理人（含改版前的事件）、没接处理流程时为 0
 	OwnerVersion int64 `json:"ownerVersion"`
 	// OwnerStatus 处理人一栏显示哪种：claimed 有人认领 / unclaimed 进行中没人认领 /
-	// plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了（查询层补；没接处理流程时不给）
+	// plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 /
+	// not_needed 计划内的中断、没人认领（查询层补；没接处理流程时不给）
 	OwnerStatus string `json:"ownerStatus,omitempty"`
 	// PlanRecovery ownerStatus = plan_recovered 时：几份方案达标、谁批准的（查询层补）；其余为 null
 	PlanRecovery *IncidentPlanRecovery `json:"planRecovery"`
@@ -856,6 +857,8 @@ const (
 	OwnerSelfRecovered = "self_recovered"
 	// OwnerLostClosed 没人认领、因失联关闭（ClosedLost）：关闭不等于恢复，不说自己恢复的
 	OwnerLostClosed = "lost_closed"
+	// OwnerNotNeeded 计划内的中断、没人认领：不需要认领（转成正常故障后照平时的规则）
+	OwnerNotNeeded = "not_needed"
 )
 
 // IncidentPlanRecovery 没人认领、按方案恢复的事件：达标的方案几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 按白名单自己执行的
@@ -1456,7 +1459,7 @@ type IncidentQueryOpts struct {
 	Grouped bool
 	// Phase PhaseActive = 进行中（warning / incident）；PhaseResolved = 已恢复（recovery / stable）；空 = 不限
 	Phase string
-	// Unowned 只要进行中且没人认领的
+	// Unowned 只要进行中且没人认领的（计划内的中断不需要认领，不在里面）
 	Unowned bool
 	// PostmortemPending 只要已恢复、复盘还没完成的：复盘记录在 PostmortemPendingStatuses 里，
 	// 或还没有记录且严重度在 PostmortemRequiredSeverities 里（状态与严重度由调用方按复盘的规则给）

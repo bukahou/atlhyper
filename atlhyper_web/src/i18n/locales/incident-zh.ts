@@ -31,8 +31,10 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   roundStartedAt: "这一轮（第 {from}–{to} 段）{time} 开始",
   observation: "恢复观察期 {hours} 小时：到 {closeAt} 都没再出问题就关闭",
   observationNoTime: "恢复观察期 {hours} 小时：期间没再出问题就关闭",
+  observationNone: "已确认恢复，下一次检查时关闭",
   recurRule: {
     reopen: "恢复后稳定满 {within}再出问题，会另开一起新事件；不到 {within}算这一起的复发",
+    expected: "确认恢复就关闭，不另外观察；之后再出问题会另开一起新事件",
     same: "这起事件只到过警告：再出问题会一直记在这一起；升级到「事件中」之后才按 {within}另开",
   },
   previousIncident: {
@@ -172,7 +174,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     investigation_skipped: "复发了，没有重新自动调查",
     followed_by: "另开了一起，这一起结束",
     investigation_failed: "调查没有完成",
-    expected_overdue: "计划内的中断到点没恢复，转成正常故障",
+    expected_overdue: "计划内的中断转成正常故障",
   },
   timelineUnknownKind: "其他变化",
   timelineUnreadable: "一条记录读不出来（内容已略去）",

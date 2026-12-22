@@ -28,7 +28,8 @@ export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "cond", "silence", "sen
 export const paths = {
   root: () => ui(),
   home: () => ui(),
-  incidents: () => ui("/incidents"),
+  /** planned：列表上方「计划内 N 起」是展开的 */
+  incidents: (q: { planned?: boolean } = {}) => withQuery("/incidents", { planned: q.planned ? "1" : undefined }),
   /** 事件详情；lane = 进去时在故障链里选中的那一环（实体键） */
   incident: (id: string, lane?: string) => ui(`/incidents/${encodeURIComponent(id)}${lane ? `?lane=${encodeURIComponent(lane)}` : ""}`),
   services: () => ui("/services"),

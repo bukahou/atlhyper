@@ -143,6 +143,44 @@ func TestPostmortem_DefaultsWithoutWriting(t *testing.T) {
 	}
 }
 
+// 计划内的中断不管多严重都不需要复盘（原因是计划内）：不调模型、不写库；恢复过、之后转成正常故障的，再恢复时照平时的规则起草
+func TestPostmortem_Expected(t *testing.T) {
+	d := detail(aiops.StateIncident, "critical")
+	d.Expected = &aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout, Label: "web", Until: t0}
+	dr := &fakeDrafter{}
+	s, db := newService(t, d, dr, 1)
+	ctx := context.Background()
+	skipped := func(step string, ready bool) {
+		t.Helper()
+		p, err := s.Get(ctx, "inc-1")
+		if err != nil || p.Status != model.PostmortemSkipped || p.Required || p.Ready != ready || p.AutoSkipped == nil || p.AutoSkipped.Reason != model.PostmortemSkipExpected {
+			t.Errorf("%s：%+v %v", step, p, err)
+		}
+	}
+	skipped("还没恢复", false)
+	recovered := aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, IncidentID: "inc-1", ReachedIncident: true}
+	d.State = aiops.StateRecovery
+	planned := recovered
+	planned.Expected = &aiops.ExpectedInterruption{Kind: aiops.ExpectedKindRollout, Label: "web", Until: t0}
+	s.OnIncidentTransition(planned)
+	s.wg.Wait()
+	skipped("按计划恢复了", true)
+	if row, err := db.Postmortems.Get(ctx, "inc-1"); err != nil || row != nil || dr.calls != 0 {
+		t.Errorf("不写库、不调模型：%+v %v，%d 次", row, err, dr.calls)
+	}
+
+	overdue := t0.Add(12 * time.Minute)
+	d.Expected.OverdueAt = &overdue
+	if p, err := s.Get(ctx, "inc-1"); err != nil || p.Status != model.PostmortemNone || !p.Required || p.AutoSkipped != nil {
+		t.Errorf("转成正常故障后：%+v %v", p, err)
+	}
+	s.OnIncidentTransition(recovered)
+	s.wg.Wait()
+	if p, err := s.Get(ctx, "inc-1"); err != nil || p.Status != model.PostmortemDraft || dr.calls != 1 {
+		t.Errorf("再恢复时起草：%+v %v，%d 次", p, err, dr.calls)
+	}
+}
+
 func TestPostmortem_EditConfirm(t *testing.T) {
 	s, _ := newService(t, detail(aiops.StateStable, "critical"), nil, 1)
 	ctx := context.Background()

@@ -144,7 +144,8 @@ func (s *Service) Skip(ctx context.Context, incidentID, actor string) (*model.Po
 	return s.view(ctx, d, row)
 }
 
-// load 事件详情与复盘记录（没有记录时给按严重度推出的默认值，不写库）
+// load 事件详情与复盘记录（没有记录时给推出的默认值，不写库：看严重度；计划内的中断一律不需要，原因是计划内——
+// 不记进库里，之后转成正常故障时默认值跟着变回来）
 func (s *Service) load(ctx context.Context, incidentID string) (*aiops.IncidentDetail, *database.IncidentPostmortem, error) {
 	d := s.incidents.GetIncidentDetail(ctx, incidentID)
 	if d == nil {
@@ -155,14 +156,17 @@ func (s *Service) load(ctx context.Context, incidentID string) (*aiops.IncidentD
 		return nil, nil, fmt.Errorf("读复盘: %w", err)
 	}
 	if row == nil {
-		row = &database.IncidentPostmortem{IncidentID: incidentID, ClusterID: d.ClusterID, Status: model.PostmortemDefaultStatus(d.Severity),
+		row = &database.IncidentPostmortem{IncidentID: incidentID, ClusterID: d.ClusterID, Status: model.PostmortemDefaultStatus(d.Severity, d.IsExpected()),
 			SectionsJSON: "{}", ItemsJSON: "[]", UpdatedAt: s.now().UTC()}
+		if d.IsExpected() {
+			row.SkipReason = model.PostmortemSkipExpected
+		}
 	}
 	return d, row, nil
 }
 
 func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *database.IncidentPostmortem) (*model.Postmortem, error) {
-	out := &model.Postmortem{IncidentID: d.ID, ClusterID: d.ClusterID, Status: row.Status, Required: model.PostmortemRequired(d.Severity),
+	out := &model.Postmortem{IncidentID: d.ID, ClusterID: d.ClusterID, Status: row.Status, Required: model.PostmortemRequired(d.Severity, d.IsExpected()),
 		Ready: ended(d.State), ActionItems: []model.PostmortemActionItem{}, DraftError: row.DraftError, ConfirmedBy: row.ConfirmedBy,
 		UpdatedAt: row.UpdatedAt.UTC().Format(time.RFC3339)}
 	out.Sections.Improvements = []string{}
