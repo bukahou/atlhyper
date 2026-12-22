@@ -239,7 +239,7 @@ func TestAnalysisHold_ResumedAfterRestart(t *testing.T) {
 
 	h.clock = holdOpened.Add(50 * time.Second) // 开立后 50 秒重启
 	h.e.bgTrigger = h.bt
-	h.e.resumeDueAnalyses(ctx, mustRecent(t, h.db), holdOpened.Add(-time.Minute), map[string]bool{})
+	h.e.resumeDueAnalyses(ctx, mustRecent(t, h.db), h.clock, map[string]bool{})
 	if len(h.due) != 1 || h.due[0].IncidentID != "inc-r" || h.waits[0] != 70*time.Second {
 		t.Fatalf("只重新排 inc-r、按开立时刻还要等 70 秒：%v %v", h.due, h.waits)
 	}

@@ -3,13 +3,14 @@
  */
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { getChanges, type ChangeListParams, type ChangeRowsResponse } from "@/api/changes";
+import { UnreadableResponse } from "@/lib/unreadable";
 import { changeKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
 /** 换版那一会儿页面先更新：旧版主控回的是逐条的列表，没有合好的行。算没取到，等它换完自动重取 */
 async function fetchRows(clusterId: string, params: ChangeListParams, signal: AbortSignal): Promise<ChangeRowsResponse> {
   const { data } = await getChanges(clusterId, params, signal);
-  if (!Array.isArray(data.rows)) throw new Error("changes response has no rows");
+  if (!Array.isArray(data.rows)) throw new UnreadableResponse("changes response has no rows");
   return data;
 }
 

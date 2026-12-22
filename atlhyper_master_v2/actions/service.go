@@ -137,6 +137,16 @@ func (s *PlanService) Stop() {
 
 // ProposeFromReport 见 Planner
 func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error {
+	return s.proposeAll(ctx, clusterID, incidentID, reportID, proposals, true)
+}
+
+// ProposeForApproval 见 Planner
+func (s *PlanService) ProposeForApproval(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error {
+	return s.proposeAll(ctx, clusterID, incidentID, reportID, proposals, false)
+}
+
+// proposeAll 逐条建方案；mayExecute 为假时白名单里的也只留在待批准
+func (s *PlanService) proposeAll(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal, mayExecute bool) error {
 	policy, err := s.policy.PlanPolicy(ctx)
 	if err != nil {
 		return fmt.Errorf("读档位: %w", err)
@@ -171,6 +181,8 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 		// 白名单里的没有自动执行，一律把原因记进事件时间线（不发通知）
 		switch {
 		case !policy.AutoApproves(created.Change):
+		case !mayExecute:
+			s.recordAutoHeld(ctx, created, s.now().UTC(), model.PlanHeldBeforeRecovery, nil)
 		case created.HPA != nil:
 			s.recordAutoHeld(ctx, created, s.now().UTC(), model.PlanHeldHPAManaged, nil)
 		case auto >= policy.MaxAutoPerReport:

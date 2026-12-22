@@ -5259,7 +5259,7 @@ export interface components {
             namespace: string;
             /** @description 改动的对象的名字 */
             name: string;
-            /** @description 结果的说明代码（如 criteria_met、command_failed）；没有为空串。plan_auto_held 时是没有自动执行的原因：quota_used 一份报告的名额已经用掉、hpa_managed / argo_managed 归它们管会被改回、target_busy 同一对象上已有方案、target_missing 找不到对象或容器、target_replaced 对象被删掉重建、superseded 来源的调查被取代而作废、expired 事件已关闭而作废、plan_state 刚被别人批准或作废、error 核对或写入时出错；要的几项没齐时为空串、看 gaps。同一起事件里同一对象、同一种改动、同一个原因只记一条 */
+            /** @description 结果的说明代码（如 criteria_met、command_failed）；没有为空串。plan_auto_held 时是没有自动执行的原因：quota_used 一份报告的名额已经给了另一条（那一条没执行成的也算）、before_recovery 依据是事件恢复之前查的、又出问题后才补建、hpa_managed / argo_managed 归它们管会被改回、target_busy 同一对象上已有方案、target_missing 找不到对象或容器、target_replaced 对象被删掉重建、superseded 来源的调查被取代而作废、expired 事件已关闭而作废、plan_state 刚被别人批准或作废、error 核对或写入时出错；要的几项没齐时为空串、看 gaps。同一起事件里同一对象、同一种改动、同一个原因只记一条 */
             code: string;
             /** @description plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）；plan_withdrawn：下发的理由不在了、AtlHyper 自己撤回的（不是人点的） */
             auto: boolean;
@@ -5419,10 +5419,10 @@ export interface components {
         };
         InvestigationSkip: {
             /**
-             * @description fresh_conclusion = 上一份深度分析（lastAt，把握 confidencePct）还新、在同一轮里、把握高，之后没有新的信号种类、新的受影响对象与新的变更，这次触发（trigger）沿用它、没有再自动做一遍（摘要照常；可手动深入调查；同一起、同一种触发只记一条）；expected = 这一起是计划内的中断，不自动调查，转成正常故障后照平时的规则（可手动调查）；quick_recovery = 自动深度分析从开立起先等了 waitSeconds，到时风险已回落、累计异常 activeSeconds 不到 limitSeconds（很快自己恢复，与复盘同一个口径），没有自动做深度分析（摘要照常；可手动深入调查）；weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
+             * @description queue_* = 自动深度分析排过队（同时查的起数有上限），轮到时已不该查、没有开始也没有调模型（可手动深入调查）：queue_auto_off 档位已是「只看」、queue_not_due 自动触发的条件已不满足（改成手动、不在定时窗口、严重度门槛改了）、queue_closed 事件已关闭；fresh_conclusion = 上一份深度分析（lastAt，把握 confidencePct）还新、在同一轮里、把握高，之后没有新的信号种类、新的受影响对象与新的变更，这次触发（trigger）沿用它、没有再自动做一遍（摘要照常；可手动深入调查；同一起、同一种触发只记一条）；expected = 这一起是计划内的中断，不自动调查，转成正常故障后照平时的规则（可手动调查）；quick_recovery = 自动深度分析从开立起先等了 waitSeconds，到时风险已回落、累计异常 activeSeconds 不到 limitSeconds（很快自己恢复，与复盘同一个口径），没有自动做深度分析（摘要照常；可手动深入调查）；weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
              * @enum {string}
              */
-            reason: "interval" | "daily_cap" | "grouped" | "budget" | "test_tool" | "same_trigger" | "linked" | "weak_signal" | "quick_recovery" | "expected" | "fresh_conclusion";
+            reason: "interval" | "daily_cap" | "grouped" | "budget" | "test_tool" | "same_trigger" | "linked" | "weak_signal" | "quick_recovery" | "expected" | "fresh_conclusion" | "queue_auto_off" | "queue_not_due" | "queue_closed";
             /** @description 上次自动调查的时刻（UTC 的 RFC 3339）；reason = fresh_conclusion 时是沿用的那份结论的时刻 */
             lastAt: string;
             /** @description 24 小时内已自动调查几次 */
@@ -6582,7 +6582,7 @@ export interface components {
                 entityKey: string;
             }[] | null;
             /**
-             * @description 待核实（没有为空串，有人核实之后清空）：receipt_contradicts 下结论之后才到的执行回执与结论相反；conflicting_receipts 同一条指令先后回报了相反的结果；result_unknown 改动的指令没有执行回执、也没达标；rollback_unknown 改回去的指令没有执行回执、对象现在也不是原值。不改原结论、不重新执行，有人去集群里看过之前同一对象不再自动执行（人批准不拦）
+             * @description 待核实（没有为空串，有人核实之后清空）：receipt_contradicts 下结论之后才到的执行回执与结论相反；conflicting_receipts 同一条指令先后回报了相反的结果；result_unknown 改动的指令没有执行回执、方案没算达标（没达标或没法判，看结论那一步）；rollback_unknown 改回去的指令没有执行回执、对象现在也不是原值。不改原结论、不重新执行，有人去集群里看过之前同一对象不再自动执行（人批准不拦）
              * @enum {string}
              */
             needsVerification: "" | "receipt_contradicts" | "conflicting_receipts" | "result_unknown" | "rollback_unknown";

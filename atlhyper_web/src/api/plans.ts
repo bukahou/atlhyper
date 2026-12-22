@@ -10,13 +10,25 @@ export type PlanChange = components["schemas"]["PlanChange"];
 /** 一起事件的方案：plans 没结束的都在、已结束的列最近几份（没列的几份在 finishedOmitted）；leftover 同一对象上一起事件留下、没有自动改回的 */
 export type PlanListing = components["schemas"]["PlanList"];
 
-export async function listPlans(clusterId: string, incidentId: string, signal?: AbortSignal): Promise<PlanListing> {
-  return (await get<PlanListing>("/api/v2/plans", { cluster_id: clusterId, incident_id: incidentId }, signal)).data;
+/** 换版那一会儿页面先更新：旧版主控的方案没有这几项，当作没有（别的项照看），免得整份方案画不出来 */
+function withLaterFields(p: ActionPlan): ActionPlan {
+  return {
+    ...p,
+    previousUnverified: p.previousUnverified ?? [],
+    facts: p.facts ?? { execution: "", criteria: "", rollback: "", recovery: "" },
+    steps: p.steps.map((st) => ({ ...st, unmet: st.unmet ?? [] })),
+  };
 }
 
-/** 这个集群里待核实、已结束的方案（不论挂没挂事件） */
+export async function listPlans(clusterId: string, incidentId: string, signal?: AbortSignal): Promise<PlanListing> {
+  const { data } = await get<PlanListing>("/api/v2/plans", { cluster_id: clusterId, incident_id: incidentId }, signal);
+  return { ...data, plans: data.plans.map(withLaterFields), leftover: (data.leftover ?? []).map(withLaterFields) };
+}
+
+/** 这个集群里待核实、已结束的方案（不论挂没挂事件）。旧版主控不认这个参数、会把方案全给出来，所以再按待核实挑一次 */
 export async function listUnverifiedPlans(clusterId: string, signal?: AbortSignal): Promise<ActionPlan[]> {
-  return (await get<PlanListing>("/api/v2/plans", { cluster_id: clusterId, needs_verification: true }, signal)).data.plans;
+  const { data } = await get<PlanListing>("/api/v2/plans", { cluster_id: clusterId, needs_verification: true }, signal);
+  return data.plans.filter((p) => p.needsVerification).map(withLaterFields);
 }
 
 export async function approvePlan(id: string): Promise<ActionPlan> {

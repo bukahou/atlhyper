@@ -8,6 +8,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useI18n } from "@/i18n/context";
 import { Icon } from "@/ui/primitives/icons";
+import { BlockBoundary } from "@/ui/states/BlockBoundary";
 import { useEscapeLayer } from "./useEscapeLayer";
 
 export function Modal({ title, onClose, children, footer, wide, sticky }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; sticky?: boolean }) {
@@ -31,7 +32,7 @@ export function Modal({ title, onClose, children, footer, wide, sticky }: { titl
             </button>
           )}
         </header>
-        <div className="modal-bd">{children}</div>
+        <div className="modal-bd"><BlockBoundary>{children}</BlockBoundary></div>
         {footer && <footer>{footer}</footer>}
       </div>
     </>

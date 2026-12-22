@@ -12,6 +12,7 @@ import { useConnectionStore } from "@/store/connectionStore";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { resolveViewState } from "@/lib/query-view-state";
 import { observeFailureReason } from "@/lib/observe-failure";
+import { isUnreadable } from "@/lib/unreadable";
 import { viewErrorCode } from "@/lib/view-error";
 import type { Permission } from "@/types/auth";
 import type { FreshnessSignal } from "@/types/observe";
@@ -20,6 +21,7 @@ import { Icon } from "@/ui/primitives/icons";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { Empty } from "@/ui/primitives/layout";
 import { paths } from "@/ui/paths";
+import { BlockBoundary } from "./BlockBoundary";
 import { Locked } from "./Locked";
 import { ConnectionLost, momentText } from "./Connection";
 import { StaleMark } from "./Stale";
@@ -38,7 +40,15 @@ interface QueryBlockProps<T> {
   children: (data: T) => ReactNode;
 }
 
-export function QueryBlock<T>({ query, need, requireCluster = false, isEmpty, empty, signal, skeletonLines = 3, children }: QueryBlockProps<T>) {
+export function QueryBlock<T>(props: QueryBlockProps<T>) {
+  return (
+    <BlockBoundary>
+      <QueryStates {...props} />
+    </BlockBoundary>
+  );
+}
+
+function QueryStates<T>({ query, need, requireCluster = false, isEmpty, empty, signal, skeletonLines = 3, children }: QueryBlockProps<T>) {
   const { t } = useI18n();
   const can = useCan();
   const { hasCluster, listLoaded, listFailed } = useCurrentCluster();
@@ -76,6 +86,7 @@ export function QueryBlock<T>({ query, need, requireCluster = false, isEmpty, em
     );
   }
   if (state === "cluster-unknown") return <div className="card-bd"><ConnectionLost title={s.connection.clusterUnknown} /></div>;
+  if (state === "error" && isUnreadable(query.error)) throw query.error; // 由外面的 BlockBoundary 接
   // 断着时不说「没取到、重试」：连上后会自己刷新
   if (state === "error" && down) return <div className="card-bd"><ConnectionLost /></div>;
   // 集群还没上报快照：不是「加载失败」，是还没有数据

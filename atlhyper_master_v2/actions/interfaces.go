@@ -22,6 +22,9 @@ type Planner interface {
 	// ProposeFromReport 把分析报告里带类型化改动的建议建成待批准的方案；改动不合格或建不出的（如回到上一次的镜像定不出镜像）
 	// 只跳过那一条并记日志，别的照建
 	ProposeFromReport(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
+	// ProposeForApproval 同 ProposeFromReport，但一律留在待批准：白名单里的也不自己执行，原因记进事件时间线。
+	// 用在依据是事件恢复之前查的、又出问题后才补建的方案
+	ProposeForApproval(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
 	// SupersedeProposals 事件有了新的调查结论（reportID）：更早报告里还待批准的方案作废（superseded）；已批准的不动
 	SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error
 	// Approve 批准并执行（同一对象上已有方案在执行或观察时返回 model.ErrPlanTargetBusy；集群最新快照里找不到改动的对象或容器时

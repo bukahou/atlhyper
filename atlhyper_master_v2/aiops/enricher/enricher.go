@@ -141,6 +141,8 @@ func (e *Enricher) SetStore(store datahub.Store) {
 // PlanSink 收下分析建议的方案模块（actions.Planner 满足；本包不依赖它的实现）
 type PlanSink interface {
 	ProposeFromReport(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
+	// ProposeForApproval 同 ProposeFromReport，但一律留在待批准（白名单里的也不自己执行）
+	ProposeForApproval(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
 	// SupersedeProposals 事件有了新的调查结论：更早报告里还待批准的方案作废
 	SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error
 	// TargetChecker 交报告时核对改动的对象与容器在不在集群里（没接上方案模块时不核对）
@@ -197,6 +199,9 @@ func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 	}
 	if transition.Expected != nil && transition.Kind != aiops.TransitionCreated {
 		return // 计划内的中断不自动调查；开立那次交一次，好在时间线记一条
+	}
+	if transition.Kind == aiops.TransitionRecurred {
+		_ = e.bgTrigger.Submit(triggerEvent{IncidentID: transition.IncidentID, recurred: true}) // 队列满或已停止时 Submit 留痕，启动时再看一次
 	}
 	var trigger string
 	switch transition.Kind {

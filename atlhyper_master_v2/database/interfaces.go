@@ -314,6 +314,8 @@ type AIReportRepository interface {
 	UpdateResult(ctx context.Context, id int64, report *AIReport) error
 	// ReplaceTrigger 第 id 行的触发还是 from 时改成 to；返回改了几行（已不是 from 时为 0）
 	ReplaceTrigger(ctx context.Context, id int64, from, to string) (int64, error)
+	// ClearOutdated 第 id 行的 Outdated 还是 from 时清空；返回这次是否清了
+	ClearOutdated(ctx context.Context, id int64, from string) (bool, error)
 }
 
 // ==================== AIOps Repository 接口 ====================
@@ -663,6 +665,7 @@ type AIReportDialect interface {
 	UpdateInvestigationSteps(id int64, steps string) (query string, args []any)
 	UpdateResult(id int64, r *AIReport) (query string, args []any)
 	ReplaceTrigger(id int64, from, to string) (query string, args []any)
+	ClearOutdated(id int64, from string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIReport, error)
 }
 

@@ -258,6 +258,10 @@ func (s *proposalSink) ProposeFromReport(_ context.Context, _, _ string, _ int64
 	return nil
 }
 
+func (s *proposalSink) ProposeForApproval(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error {
+	return s.ProposeFromReport(ctx, clusterID, incidentID, reportID, proposals)
+}
+
 func (s *proposalSink) SupersedeProposals(context.Context, string, string, int64) error { return nil }
 
 func (s *proposalSink) CheckTarget(string, model.PlanChange) (model.ChangeTargetCheck, error) {

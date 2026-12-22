@@ -37,6 +37,7 @@ export const EXCLUDED_FILES = [
   { pattern: /\.test\.tsx?$/, reason: "测试" },
   { pattern: /^src\/mock\//, reason: "演示数据（审计记录里的路径等是数据）" },
   { pattern: /^src\/(app\/api\/|lib\/backend-proxy\.ts$)/, reason: "把页面的请求转给后端：地址是页面给的，不是另一处调用" },
+  { pattern: /^src\/api\/web-version\.ts$/, reason: "问的是网页服务自己是哪一版（src/app/web-version），不是主控的接口" },
   { pattern: /\.d\.ts$/, reason: "类型声明" },
 ];
 

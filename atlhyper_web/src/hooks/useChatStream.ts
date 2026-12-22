@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 // 流式对话（SSE）是一条持续输出的连接，不是「取一份数据」，所以不走 useQuery，这里直接调接口。
 // 这个文件在守卫测试 no-direct-fetch.test.ts 的流式豁免名单里
@@ -9,6 +9,7 @@ import type { Message } from "@/types/ai-chat";
 import { useI18n } from "@/i18n/context";
 import { aiKnownCodeMessage } from "@/lib/ai-error";
 import { chatStreamFailureMessage } from "@/lib/chat-sse";
+import { holdReload } from "@/lib/unsaved-input";
 import { aiChatKeys } from "@/queries/keys";
 import { type ChatStreamEvent, type ChatStreamState, reduceChatStream, startChatStream } from "@/lib/chat-stream-state";
 
@@ -27,6 +28,10 @@ export function useChatStream(clusterId: string) {
   const abortRef = useRef<AbortController | null>(null);
   const nextStreamIdRef = useRef(1);
   const currentStreamIdRef = useRef(0);
+
+  // 还没换成服务端历史的（正在回答、答到一半断了、有没存进库的）：页面自动刷新会丢掉它
+  const onlyHere = stream !== null && (stream.messagesWhileStreaming !== null || stream.notSaved === true);
+  useEffect(() => (onlyHere ? holdReload() : undefined), [onlyHere]);
 
   const dispatch = useCallback((event: ChatStreamEvent) => {
     setStream((current) => reduceChatStream(current, event));

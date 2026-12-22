@@ -32,5 +32,11 @@ export class Failure {
   ) {}
 }
 
-export type Handler<K extends RouteKey> = ReplyOf<K> | ((request: FakeRequest<K>) => ReplyOf<K> | Failure);
+/** 别的版本的主控回的：成功，但样子和这一版的规格对不上（不按规格核对） */
+export class OtherVersion {
+  constructor(readonly body: unknown) {}
+}
+
+type Reply<K extends RouteKey> = ReplyOf<K> | Failure | OtherVersion;
+export type Handler<K extends RouteKey> = ReplyOf<K> | ((request: FakeRequest<K>) => Reply<K> | Promise<Reply<K>>);
 export type Handlers = { [K in RouteKey]?: Handler<K> };

@@ -151,10 +151,22 @@ describe("被别处接管而停下", () => {
   });
 });
 
+describe("待核实的说明", () => {
+  it("只说不知道执行了没有，不说达标没有：没法判的也会待核实，达标没有由结论那一步说", () => {
+    expect(incidentsZh.plans.needsVerification.result_unknown).not.toContain("达标");
+    expect(incidentsJa.plans.needsVerification.result_unknown).not.toMatch(/目標|未達/);
+  });
+});
+
 describe("没有自动执行的原因", () => {
+  it("名额给了另一条、那一条没执行成时也写这一句：不说已经执行过或用掉", () => {
+    expect(incidentsZh.plans.held.quota_used).not.toContain("用掉");
+    expect(incidentsJa.plans.held.quota_used).not.toContain("使い切");
+  });
+
   it("后端给的每一种都有中日文", () => {
     for (const s of [incidentsZh.plans, incidentsJa.plans]) {
-      for (const code of ["quota_used", "hpa_managed", "argo_managed", "target_busy", "target_missing", "target_replaced", "superseded", "expired", "plan_state", "error"]) {
+      for (const code of ["quota_used", "before_recovery", "hpa_managed", "argo_managed", "target_busy", "target_missing", "target_replaced", "superseded", "expired", "plan_state", "error"]) {
         expect(s.held[code], code).toBeTruthy();
       }
     }

@@ -82,6 +82,11 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 			return fmt.Sprintf("开立后等了 %s，那时风险已回落、累计异常 %s，不到 %s（很快自己恢复），没有自动做深度分析（摘要照常）",
 				formatDuration(int64(it.Skip.WaitSeconds)), formatDuration(it.Skip.ActiveSeconds), formatDuration(int64(it.Skip.LimitSeconds)))
 		}
+		if it.Skip != nil {
+			if text, ok := queueSkipTexts[it.Skip.Reason]; ok {
+				return text
+			}
+		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipFreshConclusion {
 			return fmt.Sprintf("%s时没有再自动做深度分析：沿用 %s 那份结论（把握 %d%%），那之后没有新的信号种类、新的受影响对象和新的变更",
 				triggerWords[it.Skip.Trigger], it.Skip.LastAt.UTC().Format(time.RFC3339), it.Skip.ConfidencePct)
@@ -257,4 +262,11 @@ func concurrentLine(inc *database.AIOpsIncident) string {
 	}
 	return fmt.Sprintf("  - %s %s | %s | %s%s\n",
 		stamp(inc.StartedAt), aiops.DescribeEntity(inc.RootCause), risk, aiops.IncidentStateLabel(inc.State), planned)
+}
+
+// queueSkipTexts 排队的自动深度分析轮到时没有开始的几种原因
+var queueSkipTexts = map[string]string{
+	aiops.InvestigationSkipQueueAutoOff: "没有自动做深度分析：排队轮到时，档位已不让自动调模型",
+	aiops.InvestigationSkipQueueNotDue:  "没有自动做深度分析：排队轮到时，已不满足自动做的条件（触发方式、定时窗口或严重度门槛）",
+	aiops.InvestigationSkipQueueClosed:  "没有自动做深度分析：排队轮到时，事件已关闭",
 }

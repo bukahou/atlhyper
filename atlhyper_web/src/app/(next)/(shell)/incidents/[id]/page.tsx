@@ -20,6 +20,7 @@ import { paths } from "@/ui/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
+import { BlockBoundary } from "@/ui/states/BlockBoundary";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { EvidenceGapsBar } from "./_parts/EvidenceGapsBar";
 import { ExpectedBar } from "./_parts/ExpectedBar";
@@ -75,7 +76,7 @@ function IncidentBody({ id, x }: { id: string; x: IncidentDetail }) {
   const findings = investigation.data?.status === "done" && investigation.data.structured ? investigation.data.findings : null;
   // 没有结论的主卡比侧卡矮：时间线接在它下面，不留一大片空白
   const short = !isTall(kind) && !findings;
-  const timeline = (className: string) => <IncidentTimelineCard query={chain} planned={isPlanned(x)} now={now} className={className} />;
+  const timeline = (className: string) => <IncidentTimelineCard query={chain} own={x.timelineView} planned={isPlanned(x)} now={now} className={className} />;
   return (
     <main className="content if-page">
       <IncidentHead x={x} now={now} />
@@ -83,10 +84,14 @@ function IncidentBody({ id, x }: { id: string; x: IncidentDetail }) {
       <IncidentRootBar detail={x} />
       {kind !== "planned" && <ExpectedBar detail={x} now={now} />}
       <div className="if-left">
-        <MainCard x={x} kind={kind} investigation={investigation} chain={chain.data} now={now} />
+        <BlockBoundary card="">
+          <MainCard x={x} kind={kind} investigation={investigation} chain={chain.data} now={now} />
+        </BlockBoundary>
         {short && timeline("if-after")}
       </div>
-      <SideCard x={x} chain={chain} now={now} />
+      <BlockBoundary card="ed-side if-side">
+        <SideCard x={x} chain={chain} now={now} />
+      </BlockBoundary>
       <IncidentChainCard id={id} live={isActive(x.state) && !x.clearing} />
       {findings && <FoundCard f={findings} />}
       {!short && timeline("c12")}

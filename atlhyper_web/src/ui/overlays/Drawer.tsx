@@ -8,6 +8,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useI18n } from "@/i18n/context";
 import { Icon } from "@/ui/primitives/icons";
+import { BlockBoundary } from "@/ui/states/BlockBoundary";
 import { useEscapeLayer } from "./useEscapeLayer";
 
 export function Drawer({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
@@ -28,7 +29,7 @@ export function Drawer({ label, onClose, children }: { label: string; onClose: (
         <button className="icbtn x" type="button" aria-label={t.ui.common.close} title={t.ui.common.close} onClick={onClose}>
           <Icon name="x" />
         </button>
-        {children}
+        <BlockBoundary>{children}</BlockBoundary>
       </aside>
     </>
   );

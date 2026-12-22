@@ -91,7 +91,7 @@ export const incidentPageZh = {
   },
   chain: { hint: "先列有问题的，共用一条时间轴；红色是开始出问题之后", quiet: "另外 {n} 个没发现异常：{names}", unknown: "{n} 个没取到数据：{names}", show: "展开", hide: "收起", sep: "、", semi: "；" },
   found: { title: "查到了什么", hint: "点一条看依据", none: "没有", code: "出错的代码位置（{n} 处）", codeOrigin: "是新引入的还是老问题" },
-  timeline: { title: "时间线", hint: "事件与有关的变更排在一起", noChange: "没有和这起事件有关的变更。", window: "看这段时间全集群的变更" },
+  timeline: { title: "时间线", hint: "事件与有关的变更排在一起", noChange: "没有和这起事件有关的变更。", changesLoading: "有关的变更还在取…", changesFailed: "有关的变更没取到，上面只有事件自己的变化。", window: "看这段时间全集群的变更" },
   folds: {
     process: "调查过程",
     processAside: "{n} 步 · 用时 {d} · {model}",

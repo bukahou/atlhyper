@@ -127,6 +127,8 @@ type triggerEvent struct {
 	Expected bool
 	// At 这次变化的时刻（开立即升级的两次变化时刻相同，见 submitTransition）；不从事件变化来的为零
 	At time.Time
+	// recurred 恢复之后又出问题：看之前因恢复而没给方案的结论要不要补上（withheld_advice.go），不是一次调查触发
+	recurred bool
 	// due 不为 nil：到点的那次自动深度分析（analysis_hold.go），前面的判断在排的时候已经做过
 	due *dueAnalysis
 }
@@ -268,6 +270,12 @@ func (bt *backgroundTrigger) joinedElsewhere(evt triggerEvent, grouped string, n
 
 // process 处理单个触发事件
 func (bt *backgroundTrigger) process(evt triggerEvent) {
+	if evt.recurred {
+		ctx, cancel := context.WithTimeout(bt.lifetime(), recordTimeout)
+		defer cancel()
+		bt.enricher.restoreWithheldAdvice(ctx, evt.IncidentID)
+		return
+	}
 	if evt.due != nil {
 		bt.runDueAnalysis(evt)
 		return
@@ -506,78 +514,107 @@ func (bt *backgroundTrigger) maybeTriggerAnalysisAs(evt triggerEvent, trigger st
 	return bt.maybeTriggerAnalysisReq(evt, AnalysisRequest{IncidentID: evt.IncidentID, Trigger: trigger})
 }
 
-// maybeTriggerAnalysisReq 同上，带出时发 req
+// maybeTriggerAnalysisReq 同上，带出时发 req；名额满了排队的，轮到时照同一套规则再判一次（recheckQueued）
 func (bt *backgroundTrigger) maybeTriggerAnalysisReq(evt triggerEvent, req AnalysisRequest) bool {
-	if bt.budgets == nil || !bt.enricher.autoModelAllowed(bt.lifetime(), evt.IncidentID) {
+	if bt.analysisRefused(evt, req) != "" {
 		return false
+	}
+	req.auto = &autoOrigin{bt: bt, evt: evt}
+	log.Info("触发 analysis 深度分析", "incident", evt.IncidentID, "severity", evt.Severity)
+	// 通过 Enricher.TriggerAnalysis 异步执行深度分析
+	return bt.enricher.TriggerAnalysis(req)
+}
+
+// refusalNoted 不自动做深度分析，原因由那条规则自己记进了时间线（额度用完、归到别处、很快自己恢复、沿用上一份结论）
+const refusalNoted = "noted"
+
+// analysisRefused 自动深度分析现在该不该做：空串 = 该做；否则为什么不做——refusalNoted，或轮到排队的那次时要记的原因（InvestigationSkipQueue*，
+// 触发那一刻不记：配置本来就不让查）。触发时与排队轮到时都走这里
+func (bt *backgroundTrigger) analysisRefused(evt triggerEvent, req AnalysisRequest) string {
+	if bt.budgets == nil {
+		return aiops.InvestigationSkipQueueNotDue
+	}
+	if !bt.enricher.autoModelAllowed(bt.lifetime(), evt.IncidentID) {
+		return aiops.InvestigationSkipQueueAutoOff
 	}
 
 	// 读取 analysis 角色的自动触发阈值（同时完成跨日 / 跨月清零）
 	current, err := bt.budgets.Current(bt.lifetime(), "analysis")
 	if err != nil {
 		log.Warn("读取深度分析预算失败，本次不自动触发", "incident", evt.IncidentID, "err", err)
-		return false
+		return aiops.InvestigationSkipQueueNotDue
 	}
 	if current == nil {
-		return false
+		return aiops.InvestigationSkipQueueNotDue
 	}
 
 	// 触发模式判断
-	mode := current.AutoTriggerMode
-	if mode == "" {
-		mode = "auto"
-	}
-	switch mode {
+	switch current.AutoTriggerMode {
 	case "manual":
 		log.Info("深度分析设为手动模式，跳过自动触发", "incident", evt.IncidentID)
-		return false
+		return aiops.InvestigationSkipQueueNotDue
 	case "schedule":
 		if !isWithinSchedule(current.ScheduleStartTime, current.ScheduleEndTime, time.Now().In(bt.location)) {
 			log.Info("深度分析不在定时窗口内，跳过",
 				"incident", evt.IncidentID,
 				"window", current.ScheduleStartTime+"~"+current.ScheduleEndTime)
-			return false
+			return aiops.InvestigationSkipQueueNotDue
 		}
 	}
 
 	minSeverity := current.AutoTriggerMinSeverity
-	if minSeverity == "" || minSeverity == "off" {
-		return false
-	}
-
-	if !meetsMinSeverity(evt.Severity, minSeverity) {
-		return false
+	if minSeverity == "" || minSeverity == "off" || !meetsMinSeverity(evt.Severity, minSeverity) {
+		return aiops.InvestigationSkipQueueNotDue
 	}
 
 	// 能不能调（额度、备用提供商）：与人点的调查同一处判断
 	if !bt.enricher.autoCallable(bt.lifetime(), evt.IncidentID, ai.RoleAnalysis) {
-		return false
+		return refusalNoted
 	}
 
-	// 触发之后（先等的那一小段里）才归进一组或归到源头下的：与触发时同一个判断
+	// 触发之后（先等的那一小段里、排队时）才归进一组或归到源头下的：与触发时同一个判断
 	_, grouped := bt.enricher.coGroupGate(evt)
 	if bt.joinedElsewhere(evt, grouped, bt.clockNow()) {
-		return false
+		return refusalNoted
 	}
 
 	// 先等了一小段的：到点时风险已回落、很快自己恢复的不带出（analysis_hold.go）
 	if bt.quickRecoveredAtDue(evt, req.heldDetail) {
-		return false
+		return refusalNoted
 	}
 
 	// 上一份结论还新、之后没有新的证据：沿用它，不再做一遍（fresh_conclusion_gate.go）
 	if bt.reuseConclusion(evt, req.Trigger) {
-		return false
+		return refusalNoted
 	}
+	return ""
+}
 
-	log.Info("触发 analysis 深度分析",
-		"incident", evt.IncidentID,
-		"severity", evt.Severity,
-		"min_severity", minSeverity,
-		"mode", mode)
-
-	// 通过 Enricher.TriggerAnalysis 异步执行深度分析
-	return bt.enricher.TriggerAnalysis(req)
+// recheckQueued 排队的自动深度分析轮到了：事件没关闭、照触发时的规则现在仍该做才开始（排队可能等上十几分钟，这期间档位、触发方式、
+// 额度与事件都可能变了）。不开始的在时间线写明原因。读不到事件时不挡（照触发时的规则判）
+func (bt *backgroundTrigger) recheckQueued(evt triggerEvent, req AnalysisRequest) bool {
+	ctx, cancel := context.WithTimeout(bt.lifetime(), recordTimeout)
+	defer cancel()
+	refused := ""
+	if inc, err := bt.enricher.incidentRepo.GetByID(ctx, evt.IncidentID); err != nil {
+		log.Warn("排队的自动调查轮到时没读到事件，照别的规则判", "incident", evt.IncidentID, "err", err)
+	} else if inc != nil && inc.ResolvedAt != nil {
+		refused = aiops.InvestigationSkipQueueClosed
+	}
+	if refused == "" {
+		if req.heldDetail != nil { // 先等过一小段的：事件详情是那时读的，重读一次再看是不是很快自己恢复
+			evt, req = bt.withDetail(ctx, evt, req)
+		}
+		refused = bt.analysisRefused(evt, req)
+	}
+	if refused == "" {
+		return true
+	}
+	log.Info("排队的自动调查轮到时已不该查，没有开始", "incident", evt.IncidentID, "reason", refused)
+	if refused != refusalNoted {
+		bt.enricher.recordSkip(ctx, evt.IncidentID, time.Now(), aiops.InvestigationSkip{Reason: refused})
+	}
+	return false
 }
 
 // isWithinSchedule 检查当前时间是否在定时窗口内（HH:MM 格式，支持跨午夜）

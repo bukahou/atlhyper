@@ -1,5 +1,5 @@
 /** 事件：计划内的单独看得见；详情页第一屏就有原因与怎么办，序号与标题在同一行 */
-import { ACTIVE_INCIDENT, activeIncident, investigation, notInvestigated, plannedDetail, plannedIncident, resolvedIncidents, rolledBackPlan, rollbackPlan, unverifiedPlan } from "./data/incidents";
+import { ACTIVE_INCIDENT, activeIncident, chain, incidentDetail, investigation, notInvestigated, plannedDetail, plannedIncident, resolvedIncidents, rolledBackPlan, rollbackPlan, unverifiedPlan } from "./data/incidents";
 import { infraData } from "./data/infra";
 import { ago, MINUTE } from "./data/time";
 import { Failure } from "./support/routes";
@@ -282,4 +282,29 @@ test("复盘：草稿之后又有新的调查、又复发了写在稿上；有�
   await dialog.getByRole("button", { name: s.redraft }).click();
   await app.settled();
   expect(backend.callsTo("POST /api/v2/aiops/incidents/{id}/postmortem/draft").map((c) => c.body)).toEqual([{ replaceEdited: true }]);
+});
+
+test("故障链还没取到时先画事件自己的变化，取到后把有关的变更排进来；取失败时写明缺的是什么", async ({ page, backend, consoleErrors, t }) => {
+  const w = t.ui.incidentPage.timeline;
+  const card = page.locator("section.card").filter({ has: page.getByRole("heading", { name: w.title, exact: true }) });
+  let answer = () => {};
+  const waiting = new Promise<void>((resolve) => (answer = resolve));
+  backend.on("GET /api/v2/aiops/incidents/{id}/chain", async () => {
+    await waiting;
+    return chain;
+  });
+  await page.goto(paths.incident(ACTIVE_INCIDENT));
+  const opened = card.getByRole("listitem");
+  await expect(opened).toHaveCount(incidentDetail.timelineView.length);
+  await expect(card.getByText(w.changesLoading)).toBeVisible();
+
+  answer();
+  await expect(opened).toHaveCount(chain.timeline.length);
+  await expect(card.getByText(w.changesLoading)).toHaveCount(0);
+
+  await page.route("**/chain", (route) => route.fulfill({ status: 500, json: { error: "timeout" } }));
+  await page.reload();
+  await expect(card.getByText(w.changesFailed)).toBeVisible();
+  await expect(opened).toHaveCount(incidentDetail.timelineView.length);
+  consoleErrors.length = 0; // 故意取失败的那几次
 });

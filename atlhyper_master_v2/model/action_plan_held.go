@@ -2,7 +2,8 @@ package model
 
 // 白名单里的方案没有自动执行的原因（事件时间线 plan_auto_held 的说明代码）；要的几项没齐时为空串，缺的几项另列
 const (
-	PlanHeldQuotaUsed      = "quota_used"      // 一份报告最多自己执行几条，名额已经用掉
+	PlanHeldQuotaUsed      = "quota_used"      // 一份报告最多自己执行几条，名额已经给了另一条（那一条没执行成的也算）
+	PlanHeldBeforeRecovery = "before_recovery" // 依据是事件恢复之前查的，又出问题后才补建
 	PlanHeldHPAManaged     = "hpa_managed"     // 调副本数而对象归 HPA 管，改了会被改回
 	PlanHeldArgoManaged    = "argo_managed"    // 归开了自动同步或自动纠偏的 Argo CD 管，改了会被改回
 	PlanHeldTargetBusy     = "target_busy"     // 同一对象上已有方案在执行或观察
@@ -15,12 +16,13 @@ const (
 )
 
 // PlanHeldReasons 全部原因（规格的枚举与页面的说法按它）
-var PlanHeldReasons = []string{PlanHeldQuotaUsed, PlanHeldHPAManaged, PlanHeldArgoManaged, PlanHeldTargetBusy, PlanHeldTargetMissing, PlanHeldTargetReplaced,
+var PlanHeldReasons = []string{PlanHeldQuotaUsed, PlanHeldBeforeRecovery, PlanHeldHPAManaged, PlanHeldArgoManaged, PlanHeldTargetBusy, PlanHeldTargetMissing, PlanHeldTargetReplaced,
 	PlanHeldSuperseded, PlanHeldExpired, PlanHeldMoved, PlanHeldError}
 
 // planHeldTexts 原因写成短句（给模型看；页面按码取中日文）
 var planHeldTexts = map[string]string{
-	PlanHeldQuotaUsed:      "一份调查报告最多自己执行一条，名额已经用掉，这一条留在待批准",
+	PlanHeldQuotaUsed:      "一份调查报告最多自己执行一条，名额已经给了另一条，这一条留在待批准",
+	PlanHeldBeforeRecovery: "依据的调查是事件恢复之前做的，又出问题后才补建，留在待批准",
 	PlanHeldHPAManaged:     "对象归 HPA 管，调的副本数会被改回，留在待批准",
 	PlanHeldArgoManaged:    "对象归开了自动同步或自动纠偏的 Argo CD 管，改了会被改回，留在待批准",
 	PlanHeldTargetBusy:     "同一对象上已有方案在执行或观察，留在待批准",

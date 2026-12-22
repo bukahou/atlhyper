@@ -134,6 +134,16 @@ func (r *aiReportRepo) UpdateInvestigationSteps(ctx context.Context, id int64, s
 	return err
 }
 
+func (r *aiReportRepo) ClearOutdated(ctx context.Context, id int64, from string) (bool, error) {
+	query, args := r.dialect.ClearOutdated(id, from)
+	result, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	return n > 0, err
+}
+
 func (r *aiReportRepo) ReplaceTrigger(ctx context.Context, id int64, from, to string) (int64, error) {
 	query, args := r.dialect.ReplaceTrigger(id, from, to)
 	result, err := r.db.ExecContext(ctx, query, args...)
