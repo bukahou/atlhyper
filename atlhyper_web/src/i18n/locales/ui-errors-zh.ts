@@ -106,6 +106,8 @@ export const errorsZh = {
       top: "出错在这里",
       lib: "另外 {n} 层是框架和标准库",
       showLib: "展开",
+      // 在这个服务的仓库里、但文件是生成的那一帧
+      generated: "生成的代码",
       hideLib: "收起",
       empty: "没有调用栈（或格式认不出来），按操作归类。",
       truncated: "层数太多，只列了前面的。",

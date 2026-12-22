@@ -23,7 +23,8 @@ type IncidentErrorReader interface {
 
 // traceEvidence 服务一环的链路证据看什么：
 //   - 告警条件盯着的就是这个服务的一种错误 ⇒ 那一种；
-//   - 这一环异常的是错误率 ⇒ 挂在这起事件上、出在这个服务的最主要的一种；一种都没认出来 ⇒ 失败的请求，写明原因；
+//   - 这一环异常的是错误率，或它自己没有异常信号、是调用出事的服务失败才被连带的 ⇒ 挂在这起事件上、出在这个服务的最主要的一种；
+//     一种都没认出来 ⇒ 失败的请求，写明原因；
 //   - 其余 ⇒ 最慢的请求。错误率与时延都异常时先看错误，最慢的请求也给。
 //
 // 只有前两种情况经 Agent 查一次错误（与错误页的列表同一条查询、同一份缓存），其余不多查
@@ -47,13 +48,17 @@ func (q *AIOpsQuery) traceEvidence(ctx context.Context, ev *model.LaneEvidence, 
 	detail, signals = chain.CurrentRound(detail, signals)
 	watched := q.watchedError(ctx, &detail.Incident)
 	onLane := watched != nil && ((watched.Service == lane.Entity.Name && watched.Namespace == lane.Entity.Namespace) || (watched.Service == name && watched.Namespace == scope.Namespace))
-	errorRate, latency := laneAbnormal(lane, signals)
-	if !onLane && !errorRate {
+	basis, latency := laneErrorsBasis(lane, signals)
+	if onLane {
+		basis = model.LaneErrorsBasisCondition
+	}
+	if basis == "" {
 		return
 	}
-	ev.SlowRequests = latency
+	ev.ErrorsBasis, ev.SlowRequests = basis, latency
 
-	query := errorgroups.IncidentErrorsQuery{ClusterID: detail.ClusterID, IncidentID: incidentID, Subject: detail.Subject, Signals: signals, Service: lane.Entity.Key}
+	query := errorgroups.IncidentErrorsQuery{ClusterID: detail.ClusterID, IncidentID: incidentID, Subject: detail.Subject, Signals: signals, Service: lane.Entity.Key,
+		Affected: basis == model.LaneErrorsBasisAffected}
 	for _, m := range detail.Members {
 		query.Members = append(query.Members, m.EntityKey)
 	}
@@ -114,14 +119,19 @@ func (q *AIOpsQuery) watchedError(ctx context.Context, inc *aiops.Incident) *mod
 	return t.ErrorGroup
 }
 
-// laneAbnormal 这一环异常的是不是错误率、是不是时延。被连带的一行自己没有信号：它是调用失败才连带上的，算错误率异常
-func laneAbnormal(lane *model.ChainLane, signals []aiops.MemberSignal) (errorRate, latency bool) {
-	errorRate = lane.Role == model.ChainRoleAffected
+// laneErrorsBasis 这一环为什么要看错误（自己的错误率异常，或被连带；都不是为空串）、时延异不异常。
+// 被连带的一行自己没有信号：它是调用出事的服务失败才连带上的，⛔ 不说成它的错误率异常
+func laneErrorsBasis(lane *model.ChainLane, signals []aiops.MemberSignal) (basis string, latency bool) {
+	if lane.Role == model.ChainRoleAffected {
+		basis = model.LaneErrorsBasisAffected
+	}
 	for _, s := range signals {
 		if s.EntityKey == lane.Entity.Key {
-			errorRate = errorRate || aiops.IsErrorRateSignal(s.Metric)
+			if aiops.IsErrorRateSignal(s.Metric) {
+				basis = model.LaneErrorsBasisErrorRate
+			}
 			latency = latency || aiops.IsLatencySignal(s.Metric)
 		}
 	}
-	return errorRate, latency
+	return basis, latency
 }

@@ -60,6 +60,14 @@ func TestServiceInsight(t *testing.T) {
 	if untraced.Headline.Code != CodeServiceUntraced || len(untraced.Detail) != 1 || untraced.Detail[0].Code != CodeServicePodsNotReady {
 		t.Errorf("没有链路数据：不报 P95，只说没有链路与 Pod 的情况：%+v %+v", untraced.Headline, untraced.Detail)
 	}
+	idle := serviceInsight(&model.ServiceDetailView{SeenInTraces: true})
+	if idle.Headline.Code != CodeServiceNoRequests {
+		t.Errorf("有链路数据、这段时间没有请求：不说没有链路数据：%+v", idle.Headline)
+	}
+	choose := serviceInsight(&model.ServiceDetailView{SeenInTraces: true, EnvironmentRequired: true, Environments: []model.ServiceEnvironment{{Name: "dev"}, {Name: "prod"}}})
+	if choose.Headline.Code != CodeServiceEnvRequired || choose.Headline.Params["count"] != 2 {
+		t.Errorf("几个环境、没说看哪个：%+v", choose.Headline)
+	}
 }
 
 func TestMapInsight(t *testing.T) {

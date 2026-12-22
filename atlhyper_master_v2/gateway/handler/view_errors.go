@@ -20,6 +20,12 @@ const (
 	CodeCodeNotReadable ViewErrorCode = "code_not_readable"
 	// CodeRevisionUnknown 不知道这个服务线上跑的是哪个提交，或给的提交不是它跑过的
 	CodeRevisionUnknown ViewErrorCode = "revision_unknown"
+	// CodeEnvironmentRequired 这个服务在几个环境里跑的代码不一样，没说要看哪一个
+	CodeEnvironmentRequired ViewErrorCode = "environment_required"
+	// CodeEnvironmentUnknown 见过这个服务，但没在给的这个环境里见过
+	CodeEnvironmentUnknown ViewErrorCode = "environment_unknown"
+	// CodeFileTooLarge 有这个文件，但太大没有读
+	CodeFileTooLarge ViewErrorCode = "file_too_large"
 	// CodeCodeHostLimited GitHub 限流中，或这一次调 GitHub 的次数用完了
 	CodeCodeHostLimited ViewErrorCode = "code_host_limited"
 	// CodeHistoryUnavailable 会改集群的操作写不进指令历史：为了留痕没有下发，集群没有改动

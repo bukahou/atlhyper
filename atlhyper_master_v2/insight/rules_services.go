@@ -91,7 +91,7 @@ func servicesInsight(v *model.ServiceListView) *model.Insight {
 const vsUsualMin = 1.5
 
 // buildService 服务详情：是它自己慢还是被下游拖累、比平时慢几倍，时间花在哪个下游上，自己的 CPU 与内存，Pod 有没有没就绪的；
-// 没有链路数据时只说这一点与 Pod；key = namespace/name
+// 没有链路数据、这段时间没有请求、要先选环境时只说这一点与 Pod；key = namespace/name
 func buildService(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
 	k, ok := parseResourceKey("service:" + req.Key)
 	if !ok || k.namespace == "" {
@@ -111,6 +111,10 @@ func serviceInsight(d *model.ServiceDetailView) *model.Insight {
 	st := d.Service.Status
 	out := &model.Insight{Tone: st.Tone}
 	switch {
+	case d.EnvironmentRequired:
+		out.Headline = model.NewPhrase(CodeServiceEnvRequired, map[string]any{"count": len(d.Environments)})
+	case !d.Service.Traced && d.SeenInTraces:
+		out.Headline = model.NewPhrase(CodeServiceNoRequests, nil)
 	case !d.Service.Traced:
 		out.Headline = model.NewPhrase(CodeServiceUntraced, nil)
 	case st.Code == model.ServiceSlow:

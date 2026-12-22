@@ -18,7 +18,7 @@ type windowPage struct{ got *model.APMWindow }
 
 func (p *windowPage) GetServiceDetail(_ context.Context, _, ns, name string, win *model.APMWindow, _ *string) (*model.ServiceDetailView, error) {
 	p.got = win
-	v := &model.ServiceDetailView{Service: model.ServiceRow{Name: name, Namespace: ns, P95Ms: 57.78}}
+	v := &model.ServiceDetailView{Service: model.ServiceRow{Name: name, Namespace: ns, Traced: true, P95Ms: 57.78}}
 	if win != nil {
 		for _, s := range win.Services {
 			if s.Name == name && s.Namespace == ns {

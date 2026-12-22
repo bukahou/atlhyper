@@ -38,7 +38,7 @@ export function ServiceLaneFocus({ evidence, name, namespace, window }: {
           </small>
         </section>
       )}
-      {focus.failedRequests && <FailedRequestEvidence service={service} reason={focus.failedRequests} from={from} to={to} />}
+      {focus.failedRequests && <FailedRequestEvidence service={service} why={focus.failedRequests} from={from} to={to} />}
       {focus.slowRequests && <ServiceTraceEvidence service={service.service} from={from} to={to} />}
     </>
   );

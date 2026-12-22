@@ -1,7 +1,7 @@
 // atlhyper_master_v2/aiops/enricher/analysis_hold.go
 // 自动深度分析先等一小段（model.AutoAnalysisHoldSeconds，从开立算）：到点照深度分析自己的规则判断，规则都过了、就要带出时，
 // 风险已回落、累计异常够得上「很快自己恢复」（incident.QuickSelfRecovered，与复盘同一个口径）的不带出，时间线记一条；
-// 没回落的照常做。摘要不等；人点的深度分析、补充说明重新调查、提问都不经这里
+// 没回落的照常做。等的期间归进一组（不是代表）或归到源头下的也不带出（backgroundTrigger.joinedElsewhere，与触发时同一个判断）。摘要不等；人点的深度分析、补充说明重新调查、提问都不经这里
 package enricher
 
 import (

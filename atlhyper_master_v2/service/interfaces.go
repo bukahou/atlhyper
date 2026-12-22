@@ -295,7 +295,9 @@ type QueryAbout interface {
 type QueryServices interface {
 	// ListServiceRows 服务列表（按影响排序，带曲线、Pod 与状态）；还没有快照时返回 (nil, nil)，没有链路数据时是空列表
 	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error)
-	// GetServiceDetail 一个服务的详情；还没有链路数据或链路里没有这个服务时返回 (nil, nil)
+	// TracedServiceNamed 按名字（链路里的服务名或 K8s Service 名）查服务时查的是链路里的哪一个；没给环境而落点认得出时补上环境，对不上时原样
+	TracedServiceNamed(ctx context.Context, clusterID, namespace, name string, env *string) (tracedNamespace, tracedName string, tracedEnv *string, err error)
+	// GetServiceDetail 一个服务的详情，名字给链路里的服务名或 K8s Service 名都行；还没有链路数据或链路里没有这个服务时返回 (nil, nil)
 	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow, env *string) (*model.ServiceDetailView, error)
 	// GetServiceMap 依赖图（入口 / 网关与前端 / 业务 / 数据 四层）；还没有快照时返回 (nil, nil)，没有拓扑数据时是空图
 	GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error)

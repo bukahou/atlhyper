@@ -25,6 +25,8 @@ const locateReasons = {
   content_hidden: "スタックトレースとサンプルは traces.read が必要です",
   no_samples: "この期間にサンプルがありません",
   sample_revision_unknown: "エラーのサンプルが動かしていたコミットが分かりません（Pod は入れ替わり済み）。サービスの現在のコミットで位置を合わせたので、行番号がずれることがあります",
+  only_generated: "対応したのは生成されたコード（ファイル先頭に手で編集しない旨の表記あり）だけなので、エラー箇所とは扱いません",
+  generated_unchecked: "ファイルの先頭を読めなかったものがあり、生成されたコードかどうかを判定していません。自分のコードとして扱います",
 };
 
 export const codeLocateJa: typeof codeLocateZh = {
@@ -69,7 +71,7 @@ export const codeLocateJa: typeof codeLocateZh = {
     },
     lines: "見た行：{path} {from}–{to} 行目",
     lastChange: "この数行の最後の変更",
-    liveSince: "このリリースで載った",
+    liveSince: "これを載せた版の稼働開始",
     firstSeen: "このエラーの初出",
     beforeHistory: "記録にある最初のリリース（{from}）より前",
     notInHistory: "記録にあるリリースのどれにも含まれていません",
@@ -77,8 +79,8 @@ export const codeLocateJa: typeof codeLocateZh = {
     gap: "リリースの {gap} 後に初出",
     none: "—",
     releasesBefore: "初出より前のリリース",
-    release: "{at} · {from} → {to} · {n} 件のコミット",
-    notCompared: "{at} · {from} → {to} · 比較できませんでした",
+    release: "{at} 稼働開始 · {from} → {to} · {n} 件のコミット",
+    notCompared: "{at} 稼働開始 · {from} → {to} · 比較できませんでした",
     touched: "スタック上のファイルを変更：{files}",
     limits: "「この数行を最後に変えたのは誰か」だけを見ます。ほかの場所の変更が原因のケースは分かりません。バージョン履歴は AtlHyper が記録した範囲だけです。",
     showCommit: "このコミットの変更を見る",
@@ -105,6 +107,6 @@ export const codeLocateJa: typeof codeLocateZh = {
   commit: { loading: "このコミットを読んでいます……", failed: "このコミットを読めませんでした", files: "{shown} / {total} ファイル", filesClipped: "{shown} ファイル（GitHub が一部だけ返しました）", patchClipped: "（変更が長いため先頭のみ）", withheld: "資格情報ファイルのため変更は出しません" },
   history: {
     loading: "変更履歴を読んでいます……", failed: "変更履歴を読めませんでした", empty: "稼働中のコミットからさかのぼって、このファイルを変えたコミットはありません",
-    live: { history: "{at} のリリース（{rev}）で載った", before_history: "記録にあるリリースより前", unknown: "どのリリースで載ったか分かりません" },
+    live: { history: "{rev} で載った（{at} 稼働開始）", before_history: "記録にあるリリースより前", unknown: "どのリリースで載ったか分かりません" },
   },
 };

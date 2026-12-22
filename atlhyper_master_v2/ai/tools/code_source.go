@@ -11,8 +11,8 @@ import (
 const codeSourceToolName = "code_source"
 
 type codeSourceParams struct {
-	Namespace string `json:"namespace" jsonschema:"服务的命名空间（链路里的 service.namespace）"`
-	Service   string `json:"service" jsonschema:"服务名（链路里的名字）"`
+	Namespace string `json:"namespace" jsonschema:"服务的命名空间（链路里的 service.namespace；给 K8s Service 名时是它的 K8s 命名空间）"`
+	Service   string `json:"service" jsonschema:"服务名（链路里的服务名，或 K8s Service 的名字）"`
 	// Environment 说明与上限见 environmentProp
 	Environment string `json:"environment,omitempty"`
 }
@@ -32,21 +32,19 @@ func codeSourceTool(src CodeSourceReader) *toolkit.Tool {
 			if src == nil {
 				return "", fmt.Errorf("代码来源没有接上")
 			}
-			list, err := src.Sources(ctx, clusterID)
+			sources, err := src.ServiceSources(ctx, clusterID, p.Namespace, p.Service, envFilter(p.Environment))
 			if err != nil {
-				return "", fmt.Errorf("查代码来源失败: %w", err)
+				return "", codeReadError(err)
 			}
-			var rows []map[string]any
-			for _, r := range list.Data {
-				if r.Namespace != p.Namespace || r.Service != p.Service || (p.Environment != "" && r.Environment != p.Environment) {
-					continue
-				}
+			rows := make([]map[string]any, 0, len(sources))
+			for _, r := range sources {
 				rows = append(rows, codeSourceRow(r))
 			}
-			if len(rows) == 0 {
-				return fmt.Sprintf("这个集群里没见过服务 %s/%s（环境 %q），也没有它的登记", p.Namespace, p.Service, p.Environment), nil
+			out := map[string]any{"namespace": p.Namespace, "service": p.Service, "sources": rows}
+			if first := sources[0]; first.Namespace != p.Namespace || first.Service != p.Service { // 按 K8s Service 名查的：写明链路里叫什么
+				out["namespace"], out["service"] = first.Namespace, first.Service
 			}
-			return marshal(map[string]any{"namespace": p.Namespace, "service": p.Service, "sources": rows})
+			return marshal(out)
 		},
 	})
 }

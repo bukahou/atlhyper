@@ -33,16 +33,19 @@ type codeFindPathsParams struct {
 
 // codeHeader 读到的是哪份代码（结果的第一行；调查步骤只存这一行）
 func codeHeader(at codeAt, p string, from, to, total int) string {
-	h := fmt.Sprintf("仓库 %s @ %s（%s）· %s", at.Repo, shortSHA(at.SHA), codeAtText(at.From), p)
+	h := fmt.Sprintf("仓库 %s @ %s（%s）· %s", at.Repo, shortSHA(at.SHA), codeAtText(at), p)
 	if to > 0 {
 		h += fmt.Sprintf(" · 第 %d–%d 行（共 %d 行）", from, to, total)
 	}
 	return h
 }
 
-func codeAtText(from string) string {
-	switch from {
+func codeAtText(at codeAt) string {
+	switch at.From {
 	case codeAtLive:
+		if env := at.environment(); env != "" {
+			return "服务线上跑的提交，环境 " + env
+		}
 		return "服务线上跑的提交"
 	case codeAtDefaultBranch:
 		return "仓库默认分支"
@@ -138,6 +141,7 @@ func codeFindPathsTool(e codeEnv) *toolkit.Tool {
 				}
 			}
 			out := map[string]any{"repo": at.Repo, "revision": shortSHA(at.SHA), "from": at.From, "paths": found, "count": len(found)}
+			at.noteEnvironment(out)
 			if len(found) == maxFoundPaths {
 				out["note"] = fmt.Sprintf("只给了前 %d 条，换更长的 suffix 或更深的 dir 缩小范围", maxFoundPaths)
 			}

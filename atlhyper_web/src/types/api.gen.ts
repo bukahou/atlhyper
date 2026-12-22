@@ -3920,7 +3920,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -8602,6 +8602,11 @@ export interface components {
              * @enum {string}
              */
             errorsReason: "" | "none" | "unavailable" | "beyond_retention";
+            /**
+             * @description 服务一环为什么看错误：condition 开这起事件的告警条件盯的就是它的一种错误；error_rate 它自己的错误率异常； affected 它自己没有异常信号，是调用出事的服务失败才被连带的（不说成它的错误率异常）。看最慢的请求时为空串
+             * @enum {string}
+             */
+            errorsBasis: "" | "condition" | "error_rate" | "affected";
             /** @description 画不画最慢的请求：时延异常的服务，或没有别的可看时；错误率异常而时延没异常时为 false */
             slowRequests: boolean;
             /** @description 服务一环在链路里的身份（与 K8s Service 不同名时按落点认出的那个），错误页与链路页按它打开；不是服务一环为 null */
@@ -9075,7 +9080,7 @@ export interface components {
             /** @description 链路数据里的服务名，或带选择器的 K8s Service 的名字 */
             name: string;
             namespace: string;
-            /** @description 有没有链路数据；没有时请求量、错误率、延迟都是 0，曲线为空 */
+            /** @description 所选时段里有没有链路数据；没有时请求量、错误率、延迟都是 0（不是真的 0，页面不显示），曲线为空 */
             traced: boolean;
             rps: number;
             /** @description 0–100 */
@@ -9136,6 +9141,13 @@ export interface components {
             }[];
             /** @description 没指定环境而这个服务有几个环境：统计、曲线、接口为空（不合在一起算），页面先让人选环境 */
             environmentRequired: boolean;
+            /** @description 请求里给的是 K8s Service 名、它在链路里叫别的名字时，请求里的那个名字（service 是链路里的那个，数都是它的）；本来就是链路名、或对不上链路里任何服务时为 null */
+            viaK8sService: {
+                namespace: string;
+                name: string;
+            } | null;
+            /** @description 链路里有没有这个服务。为 true 而 service.traced 为 false = 有链路数据，只是所选时段里没有请求（或要先选环境）；两者都为 false = 没有链路数据 */
+            seenInTraces: boolean;
             calleesUnresolved: components["schemas"]["ServiceCallsUnresolved"];
             /** @description 调用一侧的聚合这一轮到了行数上限，调用少的那些没有取到 */
             callsTruncated: boolean;
@@ -10047,6 +10059,7 @@ export interface components {
             to: string;
             /** @description 这段时间（往前多找 24 小时）里的发布，新的在前 */
             releases: {
+                /** @description 工作负载的模板开始变更的时刻；新版本的 Pod 跑起来要晚一点（见 CodeLiveSince.at） */
                 at: string;
                 /** @description 实体键 namespace/类型小写/名字 */
                 workload: string;
@@ -10148,7 +10161,7 @@ export interface components {
              */
             precision: "line" | "function" | "candidates" | "none";
             /** @description 为什么退到下一步、为什么定位不到（页面按码取说法） */
-            reasons: ("no_stack" | "stack_unrecognized" | "no_own_frame" | "no_log_location" | "no_span_code" | "no_code_source" | "repo_not_readable" | "revision_unknown" | "not_in_repo" | "tree_truncated" | "no_route" | "search_no_match" | "search_only_tests" | "search_rate_limited" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden" | "no_samples" | "sample_revision_unknown")[];
+            reasons: ("no_stack" | "stack_unrecognized" | "no_own_frame" | "no_log_location" | "no_span_code" | "no_code_source" | "repo_not_readable" | "revision_unknown" | "not_in_repo" | "tree_truncated" | "no_route" | "search_no_match" | "search_only_tests" | "search_rate_limited" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden" | "no_samples" | "sample_revision_unknown" | "only_generated" | "generated_unchecked")[];
             frames: components["schemas"]["ErrorCodeFrame"][];
             /** @description 主位置；没有为 null */
             primary: components["schemas"]["ErrorCodePrimary"] | null;
@@ -10180,14 +10193,14 @@ export interface components {
             /** @description 私有仓库（读它的代码片段与提交改动记审计） */
             private: boolean;
         };
-        /** @description 一帧（前五项与 ErrorStackFrame 同义；class 按「在不在这个服务的仓库里」判，读不了仓库时照名单） */
+        /** @description 一帧（前五项与 ErrorStackFrame 同义；class 按「在不在这个服务的仓库里」判，在仓库里但文件是生成的（文件头带公认的标记）为 generated；读不了仓库时照名单） */
         ErrorCodeFrame: {
             index: number;
             function: string;
             file: string;
             line: number;
             /** @enum {string} */
-            class: "own" | "lib";
+            class: "own" | "lib" | "generated";
             /** @description 仓库里的路径（exact 时） */
             repoPath: string;
             /** @enum {string} */
@@ -10220,7 +10233,7 @@ export interface components {
             /** @enum {string} */
             verdict: "introduced" | "preexisting" | "unknown";
             /** @description 判断的原因；定位整个失败时照定位的原因码给（与 ErrorCodeView.reasons 同一套码） */
-            reasons: ("error_before_change" | "code_unchanged_since_before_history" | "location_not_precise" | "revision_unknown" | "blame_failed" | "no_history" | "change_not_live" | "history_too_short" | "first_seen_unknown" | "error_group_too_old" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden" | "no_stack" | "stack_unrecognized" | "no_own_frame" | "no_log_location" | "no_span_code" | "no_code_source" | "repo_not_readable" | "not_in_repo" | "tree_truncated" | "no_route" | "search_no_match" | "search_only_tests" | "search_rate_limited" | "no_samples" | "sample_revision_unknown")[];
+            reasons: ("error_before_change" | "code_unchanged_since_before_history" | "location_not_precise" | "revision_unknown" | "blame_failed" | "no_history" | "change_not_live" | "history_too_short" | "first_seen_unknown" | "error_group_too_old" | "github_rate_limited" | "github_failed" | "call_budget_exhausted" | "content_hidden" | "no_stack" | "stack_unrecognized" | "no_own_frame" | "no_log_location" | "no_span_code" | "no_code_source" | "repo_not_readable" | "not_in_repo" | "tree_truncated" | "no_route" | "search_no_match" | "search_only_tests" | "search_rate_limited" | "no_samples" | "sample_revision_unknown" | "only_generated" | "generated_unchecked")[];
             /** @description 看的那几行（自己代码的前 3 帧，各前后 3 行） */
             lines: components["schemas"]["CodeLineRange"][];
             /** @description 改这几行的提交里最新的；没有为 null */
@@ -10254,7 +10267,7 @@ export interface components {
         };
         /** @description 改动什么时候上线 */
         CodeLiveSince: {
-            /** @description history 时那次发布第一次看到的时刻；其余为空串 */
+            /** @description history 时第一次看到那个版本的 Pod 在跑的时刻（比发布记录里开始变更的时刻晚一点）；其余为空串 */
             at: string;
             revision: string;
             /** @enum {string} */
@@ -10273,6 +10286,7 @@ export interface components {
         };
         /** @description 一次发布带进来的改动 */
         CodeReleaseNear: {
+            /** @description 第一次看到新版本的 Pod 在跑的时刻 */
             at: string;
             workload: string;
             fromRevision: string;
@@ -10492,7 +10506,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.calm" | "brief.calm_plain" | "brief.calm_anomalies" | "brief.calm_ingress" | "brief.incident_members" | "brief.incident_more" | "brief.incident_clearing" | "brief.incident_plain" | "brief.incident_group" | "brief.incident_cogroup" | "brief.incident_restarts" | "brief.incident_root" | "brief.incident_signal" | "brief.ingress_status" | "brief.incident_investigation" | "brief.incident_investigation_earlier" | "brief.incidents_unknown" | "brief.quiet_week" | "brief.recent_incidents" | "brief.recent_incidents_lost" | "brief.recent_incidents_recovering" | "brief.tightest_node" | "kpi.down" | "kpi.zero_now" | "kpi.no_data" | "kpi.pulled_by" | "kpi.risk_top" | "kpi.risk_up" | "kpi.risk_down" | "kpi.steady" | "kpi.up" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.total" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.no_signal" | "why.investigation_root" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.exhaust" | "slo.cert_expiring" | "slo.budget_exhausted" | "slo.domain_none" | "slo.domain_not_collected" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_budget_exhausted" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "slo.domain_errors_from" | "capacity.none" | "capacity.nothing_soon" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.back" | "errors.rising" | "errors.calm" | "errors.top" | "errors.client" | "error.active" | "error.quiet" | "error.with_incident" | "error.with_incident_unnamed" | "error.kills" | "error.episodes" | "error.known";
+        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.no_requests" | "service.env_required" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.calm" | "brief.calm_plain" | "brief.calm_anomalies" | "brief.calm_ingress" | "brief.incident_members" | "brief.incident_more" | "brief.incident_clearing" | "brief.incident_plain" | "brief.incident_group" | "brief.incident_cogroup" | "brief.incident_restarts" | "brief.incident_root" | "brief.incident_signal" | "brief.ingress_status" | "brief.incident_investigation" | "brief.incident_investigation_earlier" | "brief.incidents_unknown" | "brief.quiet_week" | "brief.recent_incidents" | "brief.recent_incidents_lost" | "brief.recent_incidents_recovering" | "brief.tightest_node" | "kpi.down" | "kpi.zero_now" | "kpi.no_data" | "kpi.pulled_by" | "kpi.risk_top" | "kpi.risk_up" | "kpi.risk_down" | "kpi.steady" | "kpi.up" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.total" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.no_signal" | "why.investigation_root" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.exhaust" | "slo.cert_expiring" | "slo.budget_exhausted" | "slo.domain_none" | "slo.domain_not_collected" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_budget_exhausted" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "slo.domain_errors_from" | "capacity.none" | "capacity.nothing_soon" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.back" | "errors.rising" | "errors.calm" | "errors.top" | "errors.client" | "error.active" | "error.quiet" | "error.with_incident" | "error.with_incident_unnamed" | "error.kills" | "error.episodes" | "error.known";
         InsightAction: {
             /** @enum {string} */
             code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident" | "view_slo" | "view_error" | "view_ai_call";
@@ -13882,7 +13896,7 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
-                /** @description 服务的环境；不带与空值都是「没报环境」的那一行 */
+                /** @description 服务的环境（空值 = 没报环境的那一个）；不带 = 没说：只有一个环境、或几个环境跑同一个提交时直接用，跑的不一样时回 environment_required */
                 env?: string;
             };
             header?: never;
@@ -13913,8 +13927,17 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 这个集群里没见过这个服务、也没有它的登记，或代码来源没有接上 */
+            /** @description 这个集群里没见过这个服务、也没有它的登记（not_found），见过但不在给的环境里（environment_unknown），或代码来源没有接上 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 几个环境跑的代码不一样而没给 env（environment_required） */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14094,7 +14117,7 @@ export interface operations {
                 /** @description 服务的命名空间（链路里的 service.namespace）；不带 = 没有命名空间 */
                 namespace?: string;
                 service: string;
-                /** @description 服务的环境；不带与空值都是「没报环境」的那一行 */
+                /** @description 服务的环境（空值 = 没报环境的那一个）；不带 = 没说：只有一个环境、或几个环境跑同一个提交时直接用，跑的不一样时回 environment_required */
                 env?: string;
                 /** @description 这个服务线上或版本历史里出现过的提交；不带 = 线上的 */
                 revision?: string;
@@ -14127,7 +14150,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 没见过这个服务、仓库里没有，或没有接上 */
+            /** @description 没见过这个服务、仓库里没有，或没有接上（not_found）；见过但不在给的环境里（environment_unknown） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14136,7 +14159,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown） */
+            /** @description 代码读不了，不知道线上的提交 / 给的提交不是这个服务跑过的，几个环境跑的代码不一样而没给 env，或文件太大（code_not_readable / revision_unknown / environment_required / file_too_large） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14173,7 +14196,7 @@ export interface operations {
                 /** @description 服务的命名空间（链路里的 service.namespace）；不带 = 没有命名空间 */
                 namespace?: string;
                 service: string;
-                /** @description 服务的环境；不带与空值都是「没报环境」的那一行 */
+                /** @description 服务的环境（空值 = 没报环境的那一个）；不带 = 没说：只有一个环境、或几个环境跑同一个提交时直接用，跑的不一样时回 environment_required */
                 env?: string;
             };
             header?: never;
@@ -14202,7 +14225,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 没见过这个服务、仓库里没有，或没有接上 */
+            /** @description 没见过这个服务、仓库里没有，或没有接上（not_found）；见过但不在给的环境里（environment_unknown） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14211,7 +14234,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown） */
+            /** @description 代码读不了，不知道线上的提交 / 给的提交不是这个服务跑过的，几个环境跑的代码不一样而没给 env，或文件太大（code_not_readable / revision_unknown / environment_required / file_too_large） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14248,7 +14271,7 @@ export interface operations {
                 /** @description 服务的命名空间（链路里的 service.namespace）；不带 = 没有命名空间 */
                 namespace?: string;
                 service: string;
-                /** @description 服务的环境；不带与空值都是「没报环境」的那一行 */
+                /** @description 服务的环境（空值 = 没报环境的那一个）；不带 = 没说：只有一个环境、或几个环境跑同一个提交时直接用，跑的不一样时回 environment_required */
                 env?: string;
                 revision?: string;
                 /** @description 文件或目录；不带 = 整个仓库 */
@@ -14279,7 +14302,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 没见过这个服务、仓库里没有，或没有接上 */
+            /** @description 没见过这个服务、仓库里没有，或没有接上（not_found）；见过但不在给的环境里（environment_unknown） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14288,7 +14311,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown） */
+            /** @description 代码读不了，不知道线上的提交 / 给的提交不是这个服务跑过的，几个环境跑的代码不一样而没给 env，或文件太大（code_not_readable / revision_unknown / environment_required / file_too_large） */
             409: {
                 headers: {
                     [name: string]: unknown;

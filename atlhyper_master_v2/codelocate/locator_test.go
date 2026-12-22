@@ -112,7 +112,7 @@ func TestSources_PartialWithoutRepo(t *testing.T) {
 	if !slices.Equal(r.Hints, []string{model.CodeHintImageAnnotationMissing, model.CodeHintVCSAttributesMissing}) {
 		t.Errorf("提示：%v", r.Hints)
 	}
-	d, err := l.Source(context.Background(), "cluster-a", "storefront", "petshop", "dev")
+	d, err := l.Source(context.Background(), "cluster-a", "storefront", "petshop", envPtr("dev"))
 	if err != nil || d.K8sNamespace != "petshop-run" || len(d.Pods) != 1 || d.Pods[0].K8sNamespace != "petshop-run" || d.Pods[0].ImageMeta != "no_annotation" ||
 		d.Pods[0].RevisionBasis != "version" || len(d.Evidence) != 4 {
 		t.Fatalf("详情：%+v %v", d, err)
@@ -160,7 +160,7 @@ func TestSources_OldAgentUnknown(t *testing.T) {
 	old := &apm.ServiceConformance{ResourceKeys: []string{"vcs.repository.url.full", "vcs.ref.head.revision"}}
 	snap := svcSnap("shop", "cart", "", "shop", old, "ghcr.io/example-org/cart:1.0", digA)
 	l, _ := newTestLocator(snap, mapImages{digA: {Status: imagemeta.StatusNoAnnotation}})
-	d, err := l.Source(context.Background(), "cluster-a", "shop", "cart", "")
+	d, err := l.Source(context.Background(), "cluster-a", "shop", "cart", envPtr(""))
 	if err != nil || d.Source.State != model.CodeStateNone || d.Evidence[1].Status != model.CodeEvidenceUnknown || slices.Contains(d.Source.Hints, model.CodeHintVCSAttributesMissing) {
 		t.Errorf("旧版 Agent：%+v %v", d, err)
 	}
@@ -190,7 +190,7 @@ func TestSources_RegisteredOnlyAndOrder(t *testing.T) {
 		got.Data[1].Service != "checkout" || !got.Data[1].Seen {
 		t.Errorf("顺序与只有登记的：%+v", got.Data)
 	}
-	if _, err := l.Source(context.Background(), "cluster-a", "shop", "nope", ""); !errors.Is(err, ErrServiceNotFound) {
+	if _, err := l.Source(context.Background(), "cluster-a", "shop", "nope", envPtr("")); !errors.Is(err, ErrServiceNotFound) {
 		t.Errorf("没见过也没登记：%v", err)
 	}
 }

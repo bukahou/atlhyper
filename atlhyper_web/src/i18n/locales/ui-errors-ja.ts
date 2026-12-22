@@ -102,6 +102,7 @@ export const errorsJa: typeof errorsZh = {
       top: "ここで発生",
       lib: "ほかに {n} 層はフレームワークと標準ライブラリです",
       showLib: "展開",
+      generated: "生成されたコード",
       hideLib: "折りたたむ",
       empty: "コールスタックがない（または形式を読み取れない）ため、操作ごとに分類しています。",
       truncated: "層が多すぎるため、先頭部分だけを表示しています。",

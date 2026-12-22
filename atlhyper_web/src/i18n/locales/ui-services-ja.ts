@@ -21,6 +21,7 @@ export const servicesJa: typeof servicesZh = {
     empty: "ありません。セレクター付きの Service はすべてトレースデータがあります。",
     noMatch: "この名前空間にはありません。",
     tag: "トレースデータなし",
+    idleTag: "この期間はリクエストなし",
     also: "同じ Pod のほかの Service：{names}",
   },
   env: {
@@ -32,6 +33,7 @@ export const servicesJa: typeof servicesZh = {
   },
   k8s: {
     runsIn: "{namespace} で稼働",
+    via: "K8s Service：{name}",
     none: "K8s オブジェクトと対応付けできません",
     basis: { pod: "データの Pod から特定", workload: "データのワークロード名から特定", name: "同名の Service またはワークロードから特定" },
   },
@@ -143,6 +145,7 @@ export const servicesJa: typeof servicesZh = {
     events: { title: "K8s イベント", all: "すべての K8s イベント", empty: "このサービスのイベントは今はありません。", noWorkload: "このサービスのワークロードを特定できないため、イベントを取得できません。" },
     changes: "最近の変更",
     noTraces: "このサービスにはトレースデータがないため、リクエスト数・エラー率・レイテンシの 3 つのグラフは空です。OpenTelemetry を接続すると表示されます。",
+    noRequests: "この期間はこのサービスにリクエストがないため、リクエスト数・エラー率・レイテンシの 3 つのグラフは空です。別の期間を選んでください。",
     noTracesPodsOk: "下の Pod リソースは kubelet の統計から取得するので、影響を受けません。",
     changesNoWorkload: "このサービスのワークロードを特定できないため、変更を一覧できません。",
     slow: { title: "この期間で遅いリクエスト", all: "すべてのトレース", empty: "この期間にこのサービスのリクエストはありません。" },

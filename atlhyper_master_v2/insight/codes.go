@@ -102,7 +102,11 @@ const (
 	CodeServiceOK       = "service.ok"       // {p95Ms}
 	CodeServiceUnknown  = "service.unknown"  // {p95Ms}
 	CodeServiceUntraced = "service.untraced" // 没有链路数据
-	CodeServiceTimeIn   = "service.time_in"  // {callee, pct}：占比过半（timeInPhrase），时间主要花在调用它上
+	// CodeServiceNoRequests 有链路数据，但这段时间没有请求
+	CodeServiceNoRequests = "service.no_requests"
+	// CodeServiceEnvRequired {count}：几个环境里都有数据、没说看哪个，不合在一起算
+	CodeServiceEnvRequired = "service.env_required"
+	CodeServiceTimeIn      = "service.time_in" // {callee, pct}：占比过半（timeInPhrase），时间主要花在调用它上
 	// CodeServiceTimeInMinor {callee, pct}：下游里花时间最多的是它，但不过半（不说「主要」）
 	CodeServiceTimeInMinor  = "service.time_in_minor"
 	CodeServicePodsNotReady = "service.pods_not_ready" // {ready, total}
@@ -456,7 +460,7 @@ func AllCodes() []string {
 		CodeResourceJobSlow, CodeResourceJobNearIncident, CodeResourceCronJobOK, CodeResourceCronJobLastFailed, CodeResourceCronJobSuspended, CodeResourceStatus, CodeResourceMemoryLimit,
 		CodeResourceLastExit, CodeResourceBadPod,
 		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
-		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceTimeIn, CodeServiceTimeInMinor, CodeServicePodsNotReady, CodeServiceSlowestOp,
+		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceNoRequests, CodeServiceEnvRequired, CodeServiceTimeIn, CodeServiceTimeInMinor, CodeServicePodsNotReady, CodeServiceSlowestOp,
 		CodeServiceVsUsual, CodeServiceCPUTight, CodeServiceMemoryTight, CodeServiceUsageOK, CodeServiceCPUOK, CodeServiceMemoryOK,
 		CodeMapTrouble, CodeMapOK, CodeMapCallsFailing, CodeMapEntriesOverTarget, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,

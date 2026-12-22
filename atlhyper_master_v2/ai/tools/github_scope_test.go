@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/codehost"
+	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -116,8 +117,23 @@ func TestGitHubReadFile_ScopeAndRedaction(t *testing.T) {
 
 type fakeCodeSources []model.ServiceCodeSource
 
-func (f fakeCodeSources) Sources(context.Context, string) (*model.CodeSourceList, error) {
-	return &model.CodeSourceList{Data: f}, nil
+func (f fakeCodeSources) ServiceSources(_ context.Context, _, namespace, name string, env *string) ([]model.ServiceCodeSource, error) {
+	var named, rows []model.ServiceCodeSource
+	for _, r := range f {
+		if r.Namespace == namespace && r.Service == name {
+			named = append(named, r)
+			if env == nil || r.Environment == *env {
+				rows = append(rows, r)
+			}
+		}
+	}
+	switch {
+	case len(named) == 0:
+		return nil, codelocate.ErrServiceNotFound
+	case len(rows) == 0:
+		return nil, &codelocate.ServiceEnvError{Kind: codelocate.ErrEnvironmentUnknown, Environments: []codelocate.ServiceEnvironment{{Environment: named[0].Environment}}}
+	}
+	return rows, nil
 }
 
 // 代码来源：按服务（与环境）挑出那几行；读不了的仓库不写名字（与 GitHub 工具的仓库范围一致）、能读的照写；没见过时说没见过
@@ -143,7 +159,7 @@ func TestCodeSourceTool(t *testing.T) {
 		t.Errorf("不分环境时两行；读不了的不写仓库名：%q %v", out, err)
 	}
 	out, err = execTool(ctx, reg, "c1", allow, "code_source", `{"namespace":"shop","service":"cart"}`)
-	if err != nil || !strings.Contains(out, "没见过") {
+	if !errors.Is(err, toolkit.ErrNotFound) || !strings.Contains(err.Error(), "没见过") {
 		t.Errorf("没见过的服务：%q %v", out, err)
 	}
 	if _, err := execTool(ctx, reg, "c1", func(string) bool { return false }, "code_source", `{"namespace":"shop","service":"api"}`); !errors.Is(err, toolkit.ErrPermissionDenied) {

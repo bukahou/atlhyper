@@ -48,7 +48,8 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				"它对应的工作负载（类型、名字、副本、容器的镜像与资源申请 / 上限）、接口按 P95 从慢到快（最多 %d 个）、谁调用它、它调用谁以及处理请求的时间里花在每个下游上的占比、"+
 				"每条调用的错误率与 P95（basis=caller 时按调用方记的出站段，被调方连不上、回包丢了也算失败；basis=callee 时只有被调方的记录，调用失败可能漏算；"+
 				"被调方自己记的另给，两边对不上时 mismatch 为 not_reached = 请求可能没到被调方、response_lost = 回包可能没回来）、认不出是哪个服务的对端的个数、"+
-				"按基线判出的不正常指标、延迟目标（来自转到它的对外域名）。问「某服务慢不慢、慢在哪」时先用它。",
+				"按基线判出的不正常指标、延迟目标（来自转到它的对外域名）。名字给链路里的服务名或 K8s Service 名都行，结果里的 name 是链路里的名字；"+
+				"没有数的项不给，note 写明是没有链路数据、这段时间没有请求，还是要先给 environment。问「某服务慢不慢、慢在哪」时先用它。",
 				serviceWindowText, maxServiceOperations),
 			Mentions:    []toolkit.Mention{{Tools: []string{"query_traces"}, Text: "要看具体的慢请求再用 %s。"}},
 			Permission:  toolkit.PermAPMSummaryRead,
@@ -68,8 +69,8 @@ func serviceTools(d Deps) []*toolkit.Tool {
 					return "", fmt.Errorf("读服务详情失败: %w", err)
 				}
 				// 名单命名空间里的服务：与链路里没有这个服务同样的回答
-				if detail == nil || hiddenOf(ctx).HasNamespace(p.Namespace) {
-					return "", fmt.Errorf("%w：%s里链路中没有服务 %s/%s%s", toolkit.ErrInvalidParams, text, p.Namespace, p.Name, toolkit.MentionIn(ctx, routingHint))
+				if detail == nil || hiddenOf(ctx).HasNamespace(p.Namespace) || hiddenOf(ctx).HasNamespace(detail.Service.Namespace) {
+					return "", fmt.Errorf("%w：%s里链路中没有服务 %s/%s，也没有这个名字的 K8s Service%s", toolkit.ErrInvalidParams, text, p.Namespace, p.Name, toolkit.MentionIn(ctx, routingHint))
 				}
 				return marshal(serviceForModel(detail, text))
 			},
@@ -189,6 +190,8 @@ func (q aiQuerier) RunInto(ctx context.Context, clusterID, action string, params
 	return json.Unmarshal([]byte(raw), out)
 }
 
+// serviceForModel 服务详情写给模型的样子（与服务详情页同一份数）。没有统计时不给请求量、错误率、延迟这几项（⛔ 不给 0），note 写明是哪一种没有：
+// 要先选环境、有链路数据但这段时间没有请求、没有链路数据
 func serviceForModel(d *model.ServiceDetailView, window string) map[string]any {
 	s := d.Service
 	ops := d.Operations
@@ -196,13 +199,45 @@ func serviceForModel(d *model.ServiceDetailView, window string) map[string]any {
 		ops = ops[:maxServiceOperations]
 	}
 	out := map[string]any{
-		"window": window, "name": s.Name, "namespace": s.Namespace, "traced": s.Traced,
-		"rps": s.RPS, "errorPct": s.ErrorPct, "p50Ms": s.P50Ms, "p95Ms": s.P95Ms, "p99Ms": s.P99Ms, "status": s.Status.Code,
+		"window": window, "name": s.Name, "namespace": s.Namespace, "traced": s.Traced || d.SeenInTraces, "status": s.Status.Code,
 		"incidentId": s.IncidentID, "workload": d.Workload, "operations": ops, "callers": d.Callers, "callees": d.Callees,
 		// 调用的数按 basis 那一方的记录（caller = 调用方记的出站段；callee = 只有被调方记的，调用失败可能漏算），
 		// 被调方记的另给（calleeCalls / calleeErrorPct / calleeP95Ms），对不上时 mismatch 给码；认不出的对端只有个数
 		"calleesUnresolved": d.CalleesUnresolved, "callsTruncated": d.CallsTruncated,
 		"abnormal": d.Abnormal, "latencyTarget": d.LatencyTarget,
+	}
+	if s.Environment != "" {
+		out["environment"] = s.Environment
+	}
+	var notes []string
+	if v := d.ViaK8sService; v != nil {
+		out["k8sService"] = v.Namespace + "/" + v.Name
+		notes = append(notes, fmt.Sprintf("按 K8s Service %s/%s 认到链路里的服务 %s/%s，下面都是这个链路服务的数；查链路、日志、错误时用链路里的名字", v.Namespace, v.Name, s.Namespace, s.Name))
+	}
+	switch {
+	case s.Traced:
+		out["rps"], out["errorPct"], out["p50Ms"], out["p95Ms"], out["p99Ms"] = s.RPS, s.ErrorPct, s.P50Ms, s.P95Ms, s.P99Ms
+	case d.EnvironmentRequired:
+		names := make([]string, 0, len(d.Environments))
+		for _, e := range d.Environments {
+			names = append(names, e.Name)
+		}
+		out["environments"] = names
+		notes = append(notes, "这个服务在几个环境里都有数据，不合在一起算：给 environment 再查一次（environments 里的空串是没报环境的那个，按环境筛不出它）")
+	case d.SeenInTraces:
+		notes = append(notes, "这个服务有链路数据，但这段时间里没有请求：请求量、错误率、延迟没有数，不是 0")
+	default:
+		delete(out, "operations")
+		// 别的服务调它、它调别的服务，另一头记了的照给；都没有时不给空的
+		if len(d.Callers) == 0 && len(d.Callees) == 0 && d.CalleesUnresolved.Calls == 0 {
+			for _, k := range []string{"callers", "callees", "calleesUnresolved", "callsTruncated"} {
+				delete(out, k)
+			}
+		}
+		notes = append(notes, "它自己没有链路数据：请求量、错误率、延迟和接口都没有数，不是 0")
+	}
+	if len(notes) > 0 {
+		out["note"] = strings.Join(notes, "。")
 	}
 	return out
 }

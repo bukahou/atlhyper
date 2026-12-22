@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	gh "github.com/google/go-github/v93/github"
@@ -74,7 +75,7 @@ func (h *Host) mapErr(op, resource string, err error) error {
 	switch rl, limited := codehost.RateLimited(out); {
 	case limited:
 		log.Warn("GitHub 限流中", "resource", rl.Resource, "op", op, "retryAt", rl.RetryAt.UTC().Format(time.RFC3339))
-	case errors.Is(out, codehost.ErrNotFound), errors.Is(out, codehost.ErrInvalid), errors.Is(out, context.Canceled):
+	case errors.Is(out, codehost.ErrNotFound), errors.Is(out, codehost.ErrInvalid), errors.Is(out, codehost.ErrTooLarge), errors.Is(out, context.Canceled):
 	default:
 		log.Warn("调 GitHub 失败", "resource", resource, "op", op, "err", out)
 	}
@@ -102,6 +103,9 @@ func (h *Host) classify(op, resource string, err error) error {
 	}
 	var er *gh.ErrorResponse
 	if errors.As(err, &er) && er.Response != nil {
+		if slices.ContainsFunc(er.Errors, func(e gh.Error) bool { return e.Code == "too_large" }) {
+			return fmt.Errorf("%w: %s (%d)", codehost.ErrTooLarge, op, er.Response.StatusCode)
+		}
 		switch er.Response.StatusCode {
 		case http.StatusNotFound, http.StatusUnprocessableEntity:
 			// 404：没有这个仓库 / 提交 / 文件（或私有仓库读不了）；422：没有这个提交号

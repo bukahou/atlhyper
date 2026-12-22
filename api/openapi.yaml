@@ -1946,7 +1946,7 @@ paths:
         in: query
         required: false
         allowEmptyValue: true
-        description: 服务的环境；不带与空值都是「没报环境」的那一行
+        description: 服务的环境（空值 = 没报环境的那一个）；不带 = 没说：只有一个环境、或几个环境跑同一个提交时直接用，跑的不一样时回 environment_required
         schema:
           type: string
           maxLength: 128
@@ -1964,7 +1964,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 这个集群里没见过这个服务、也没有它的登记，或代码来源没有接上
+          description: 这个集群里没见过这个服务、也没有它的登记（not_found），见过但不在给的环境里（environment_unknown），或代码来源没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 几个环境跑的代码不一样而没给 env（environment_required）
           content:
             application/json:
               schema:
@@ -2119,7 +2125,7 @@ paths:
         in: query
         required: false
         allowEmptyValue: true
-        description: 服务的环境；不带与空值都是「没报环境」的那一行
+        description: 服务的环境（空值 = 没报环境的那一个）；不带 = 没说：只有一个环境、或几个环境跑同一个提交时直接用，跑的不一样时回 environment_required
         schema:
           type: string
           maxLength: 128
@@ -2170,13 +2176,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 没见过这个服务、仓库里没有，或没有接上
+          description: 没见过这个服务、仓库里没有，或没有接上（not_found）；见过但不在给的环境里（environment_unknown）
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown）
+          description: 代码读不了，不知道线上的提交 / 给的提交不是这个服务跑过的，几个环境跑的代码不一样而没给 env，或文件太大（code_not_readable / revision_unknown / environment_required / file_too_large）
           content:
             application/json:
               schema:
@@ -2223,7 +2229,7 @@ paths:
         in: query
         required: false
         allowEmptyValue: true
-        description: 服务的环境；不带与空值都是「没报环境」的那一行
+        description: 服务的环境（空值 = 没报环境的那一个）；不带 = 没说：只有一个环境、或几个环境跑同一个提交时直接用，跑的不一样时回 environment_required
         schema:
           type: string
           maxLength: 128
@@ -2241,13 +2247,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 没见过这个服务、仓库里没有，或没有接上
+          description: 没见过这个服务、仓库里没有，或没有接上（not_found）；见过但不在给的环境里（environment_unknown）
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown）
+          description: 代码读不了，不知道线上的提交 / 给的提交不是这个服务跑过的，几个环境跑的代码不一样而没给 env，或文件太大（code_not_readable / revision_unknown / environment_required / file_too_large）
           content:
             application/json:
               schema:
@@ -2288,7 +2294,7 @@ paths:
         in: query
         required: false
         allowEmptyValue: true
-        description: 服务的环境；不带与空值都是「没报环境」的那一行
+        description: 服务的环境（空值 = 没报环境的那一个）；不带 = 没说：只有一个环境、或几个环境跑同一个提交时直接用，跑的不一样时回 environment_required
         schema:
           type: string
           maxLength: 128
@@ -2326,13 +2332,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 没见过这个服务、仓库里没有，或没有接上
+          description: 没见过这个服务、仓库里没有，或没有接上（not_found）；见过但不在给的环境里（environment_unknown）
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown）
+          description: 代码读不了，不知道线上的提交 / 给的提交不是这个服务跑过的，几个环境跑的代码不一样而没给 env，或文件太大（code_not_readable / revision_unknown / environment_required / file_too_large）
           content:
             application/json:
               schema:
@@ -9035,6 +9041,9 @@ components:
       - forbidden_field
       - code_not_readable
       - revision_unknown
+      - environment_required
+      - environment_unknown
+      - file_too_large
       - code_host_limited
       - plan_state
       - owner_changed
@@ -18087,7 +18096,7 @@ components:
     LaneEvidence:
       type: object
       additionalProperties: false
-      required: [laneKey, sections, why, traceFocus, errorGroup, otherErrorGroups, errorsReason, slowRequests, tracedService, investigationHeld]
+      required: [laneKey, sections, why, traceFocus, errorGroup, otherErrorGroups, errorsReason, errorsBasis, slowRequests, tracedService, investigationHeld]
       properties:
         investigationHeld:
           type: object
@@ -18121,6 +18130,12 @@ components:
           description: >-
             traceFocus = failed_requests 时为什么没认出是哪一种：none 这段时间没有挂在这一环上的错误种类；unavailable 没读到（查询失败、超时，或种类太多没取全）；
             beyond_retention 早于链路的保留期。其余为空串
+        errorsBasis:
+          type: string
+          enum: ['', condition, error_rate, affected]
+          description: >-
+            服务一环为什么看错误：condition 开这起事件的告警条件盯的就是它的一种错误；error_rate 它自己的错误率异常；
+            affected 它自己没有异常信号，是调用出事的服务失败才被连带的（不说成它的错误率异常）。看最慢的请求时为空串
         slowRequests:
           type: boolean
           description: 画不画最慢的请求：时延异常的服务，或没有别的可看时；错误率异常而时延没异常时为 false
@@ -18944,7 +18959,7 @@ components:
           type: string
         traced:
           type: boolean
-          description: 有没有链路数据；没有时请求量、错误率、延迟都是 0，曲线为空
+          description: 所选时段里有没有链路数据；没有时请求量、错误率、延迟都是 0（不是真的 0，页面不显示），曲线为空
         rps:
           type: number
         errorPct:
@@ -19040,7 +19055,7 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, environments, environmentRequired, workload, series, operations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, usage]
+      required: [service, viaK8sService, seenInTraces, environments, environmentRequired, workload, series, operations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, usage]
       properties:
         environments:
           type: array
@@ -19059,6 +19074,20 @@ components:
         environmentRequired:
           type: boolean
           description: 没指定环境而这个服务有几个环境：统计、曲线、接口为空（不合在一起算），页面先让人选环境
+        viaK8sService:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [namespace, name]
+          description: 请求里给的是 K8s Service 名、它在链路里叫别的名字时，请求里的那个名字（service 是链路里的那个，数都是它的）；本来就是链路名、或对不上链路里任何服务时为 null
+          properties:
+            namespace:
+              type: string
+            name:
+              type: string
+        seenInTraces:
+          type: boolean
+          description: 链路里有没有这个服务。为 true 而 service.traced 为 false = 有链路数据，只是所选时段里没有请求（或要先选环境）；两者都为 false = 没有链路数据
         calleesUnresolved:
           $ref: '#/components/schemas/ServiceCallsUnresolved'
         callsTruncated:
@@ -21027,6 +21056,7 @@ components:
             properties:
               at:
                 type: string
+                description: 工作负载的模板开始变更的时刻；新版本的 Pod 跑起来要晚一点（见 CodeLiveSince.at）
               workload:
                 type: string
                 description: 实体键 namespace/类型小写/名字
@@ -21212,7 +21242,7 @@ components:
           type: array
           items:
             type: string
-            enum: [no_stack, stack_unrecognized, no_own_frame, no_log_location, no_span_code, no_code_source, repo_not_readable, revision_unknown, not_in_repo, tree_truncated, no_route, search_no_match, search_only_tests, search_rate_limited, github_rate_limited, github_failed, call_budget_exhausted, content_hidden, no_samples, sample_revision_unknown]
+            enum: [no_stack, stack_unrecognized, no_own_frame, no_log_location, no_span_code, no_code_source, repo_not_readable, revision_unknown, not_in_repo, tree_truncated, no_route, search_no_match, search_only_tests, search_rate_limited, github_rate_limited, github_failed, call_budget_exhausted, content_hidden, no_samples, sample_revision_unknown, only_generated, generated_unchecked]
           description: 为什么退到下一步、为什么定位不到（页面按码取说法）
         frames:
           type: array
@@ -21268,7 +21298,7 @@ components:
     ErrorCodeFrame:
       type: object
       additionalProperties: false
-      description: 一帧（前五项与 ErrorStackFrame 同义；class 按「在不在这个服务的仓库里」判，读不了仓库时照名单）
+      description: 一帧（前五项与 ErrorStackFrame 同义；class 按「在不在这个服务的仓库里」判，在仓库里但文件是生成的（文件头带公认的标记）为 generated；读不了仓库时照名单）
       required: [index, function, file, line, class, repoPath, match, candidates, url]
       properties:
         index:
@@ -21281,7 +21311,7 @@ components:
           type: integer
         class:
           type: string
-          enum: [own, lib]
+          enum: [own, lib, generated]
         repoPath:
           type: string
           description: 仓库里的路径（exact 时）
@@ -21342,7 +21372,7 @@ components:
           type: array
           items:
             type: string
-            enum: [error_before_change, code_unchanged_since_before_history, location_not_precise, revision_unknown, blame_failed, no_history, change_not_live, history_too_short, first_seen_unknown, error_group_too_old, github_rate_limited, github_failed, call_budget_exhausted, content_hidden, no_stack, stack_unrecognized, no_own_frame, no_log_location, no_span_code, no_code_source, repo_not_readable, not_in_repo, tree_truncated, no_route, search_no_match, search_only_tests, search_rate_limited, no_samples, sample_revision_unknown]
+            enum: [error_before_change, code_unchanged_since_before_history, location_not_precise, revision_unknown, blame_failed, no_history, change_not_live, history_too_short, first_seen_unknown, error_group_too_old, github_rate_limited, github_failed, call_budget_exhausted, content_hidden, no_stack, stack_unrecognized, no_own_frame, no_log_location, no_span_code, no_code_source, repo_not_readable, not_in_repo, tree_truncated, no_route, search_no_match, search_only_tests, search_rate_limited, no_samples, sample_revision_unknown, only_generated, generated_unchecked]
           description: 判断的原因；定位整个失败时照定位的原因码给（与 ErrorCodeView.reasons 同一套码）
         lines:
           type: array
@@ -21416,7 +21446,7 @@ components:
       properties:
         at:
           type: string
-          description: history 时那次发布第一次看到的时刻；其余为空串
+          description: history 时第一次看到那个版本的 Pod 在跑的时刻（比发布记录里开始变更的时刻晚一点）；其余为空串
         revision:
           type: string
         basis:
@@ -21445,6 +21475,7 @@ components:
       properties:
         at:
           type: string
+          description: 第一次看到新版本的 Pod 在跑的时刻
         workload:
           type: string
         fromRevision:
@@ -21942,6 +21973,8 @@ components:
       - service.ok
       - service.unknown
       - service.untraced
+      - service.no_requests
+      - service.env_required
       - service.time_in
       - service.time_in_minor
       - service.pods_not_ready

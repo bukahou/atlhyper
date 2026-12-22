@@ -51,6 +51,9 @@ func CallsUsed(ctx context.Context) int {
 	return 0
 }
 
+// TakeCall 实现方在一次调用里要多发一次请求时先记上（第一次由缓存那一层记）；有一层用完了时返回 ErrBudgetExhausted，⛔ 不再发
+func TakeCall(ctx context.Context) error { return takeCall(ctx) }
+
 // takeCall 记一次调用（每一层都记）；有一层超了上限时这一次不算、返回 ErrBudgetExhausted
 func takeCall(ctx context.Context) error {
 	first := budgetOf(ctx)

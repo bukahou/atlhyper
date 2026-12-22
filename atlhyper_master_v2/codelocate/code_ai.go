@@ -59,6 +59,7 @@ func sourceLines(content string) (lines []string, redacted bool) {
 type ResolvedCode struct {
 	Repo, SHA string // SHA 是完整提交号
 	Private   bool
+	Service   ServiceID // 用的是哪个服务、哪个环境（给的是 K8s Service 名或没给环境时，与问的可能不同）
 }
 
 // Resolve 按服务问代码：这个服务的代码来源的仓库与要读的提交（线上的那个，或给定的、它线上或版本历史里出现过的提交；
@@ -68,7 +69,7 @@ func (l *Locator) Resolve(ctx context.Context, t CodeTarget) (ResolvedCode, erro
 	if err != nil {
 		return ResolvedCode{}, err
 	}
-	return ResolvedCode{Repo: sc.repo, SHA: sha, Private: sc.private}, nil
+	return ResolvedCode{Repo: sc.repo, SHA: sha, Private: sc.private, Service: sc.id}, nil
 }
 
 // ReadRepoLines 一个仓库一个提交（完整提交号）里一个文件的第 from–to 行（不给 to 时读到 from+ReadMaxLines-1）；

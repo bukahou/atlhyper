@@ -13,6 +13,9 @@ import (
 // maxResponseBytes 一次响应最多读多少（递归目录树 GitHub 自己限 7 MB 左右；按行追溯的 JSON 也在这个量级以内）
 const maxResponseBytes = 16 << 20
 
+// maxFileBytes 读一个文件最多多大：超过的不取（整份在内存里处理、进缓存）；GitHub 自己的上限是 100 MB
+const maxFileBytes = 8 << 20
+
 // limitBody 响应体读到上限就报错，⛔ 不无限读
 type limitBody struct {
 	r io.ReadCloser

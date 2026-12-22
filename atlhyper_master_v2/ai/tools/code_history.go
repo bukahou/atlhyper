@@ -80,6 +80,7 @@ func codeHistoryTool(e codeEnv) *toolkit.Tool {
 				return "", fmt.Errorf("%w：路径不合格", toolkit.ErrInvalidParams)
 			}
 			out := map[string]any{"repo": at.Repo, "revision": shortSHA(at.SHA), "from": at.From, "path": clean}
+			at.noteEnvironment(out)
 			if p.StartLine > 0 {
 				segs, err := codelocate.RepoBlame(ctx, e.host, at.Repo, at.SHA, clean, p.StartLine, p.EndLine)
 				if err != nil {

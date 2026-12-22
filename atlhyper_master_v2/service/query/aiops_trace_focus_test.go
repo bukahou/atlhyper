@@ -154,7 +154,7 @@ func TestTraceFocus_WatchedSurvivesReadFailure(t *testing.T) {
 		t.Errorf("没读到：%+v", ev)
 	}
 	errs := &attachedErrors{got: kinds("fp-w", "fp-a")}
-	if ev := watching(errs); ev.ErrorGroup != "fp-w" || ev.OtherErrorGroups == nil || *ev.OtherErrorGroups != 1 || errs.asked[0].Watched != "fp-w" {
+	if ev := watching(errs); ev.ErrorGroup != "fp-w" || ev.ErrorsBasis != model.LaneErrorsBasisCondition || ev.OtherErrorGroups == nil || *ev.OtherErrorGroups != 1 || errs.asked[0].Watched != "fp-w" {
 		t.Errorf("读到了：%+v", ev)
 	}
 }
@@ -167,8 +167,26 @@ func TestTraceFocus_LinkedLanes(t *testing.T) {
 	q.evidence.Errors = errs
 	ev := &model.LaneEvidence{}
 	q.traceEvidence(context.Background(), ev, "inc-1", &model.ChainLane{Type: "service", Role: model.ChainRoleAffected, Entity: entity, Linked: &model.ChainLinked{}}, nil, focusNow)
-	if ev.TraceFocus != model.TraceFocusErrorGroup || errs.asked[0].Service != entity.Key || errs.asked[0].IncidentID != "inc-1" {
+	if ev.TraceFocus != model.TraceFocusErrorGroup || errs.asked[0].Service != entity.Key || errs.asked[0].IncidentID != "inc-1" || !errs.asked[0].Affected {
 		t.Errorf("被连带的服务：%+v", ev)
+	}
+	// 一种都没认出来时也不说它的错误率异常
+	q.evidence.Errors = &attachedErrors{got: kinds()}
+	ev = &model.LaneEvidence{}
+	q.traceEvidence(context.Background(), ev, "inc-1", &model.ChainLane{Type: "service", Role: model.ChainRoleAffected, Entity: entity, Linked: &model.ChainLinked{}}, nil, focusNow)
+	if ev.TraceFocus != model.TraceFocusFailedRequests || ev.ErrorsBasis != model.LaneErrorsBasisAffected || ev.ErrorsReason != model.LaneErrorsNone {
+		t.Errorf("被连带的服务、一种都没认出来：%+v", ev)
+	}
+	// 对照：自己有错误率信号的一行
+	q = focusQuery(aiops.MetricAPMHighErrorRate)
+	own := &attachedErrors{got: kinds()}
+	q.evidence.Errors = own
+	if ev := focusOf(t, q); ev.ErrorsBasis != model.LaneErrorsBasisErrorRate || ev.ErrorsReason != model.LaneErrorsNone || own.asked[0].Affected {
+		t.Errorf("自己的错误率异常：%+v", ev)
+	}
+	// 对照：时延异常的一行不看错误
+	if ev := focusOf(t, focusQuery(aiops.MetricAPMHighP99Latency)); ev.ErrorsBasis != "" {
+		t.Errorf("时延异常：%+v", ev)
 	}
 	entity.Key = "shop/service/checkout"
 	q = focusQuery(aiops.MetricAPMHighErrorRate)

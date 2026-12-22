@@ -261,7 +261,7 @@ func TestLocateError_GoIntroduced(t *testing.T) {
 
 // 没有调用栈：日志记的源码位置（到行，写明是日志所在行）；旧版 Agent 不带段上的 code.* 与路由时与现在一样只走这一步
 func TestLocateError_LogLocation(t *testing.T) {
-	host := &fakeHost{order: []string{shaOld, shaLive}, tree: []string{"internal/checkout/api.go"},
+	host := &fakeHost{order: []string{shaOld, shaLive}, tree: []string{"internal/checkout/api.go"}, files: map[string]string{"internal/checkout/api.go": "package checkout\n"},
 		blame: map[string][]codehost.BlameRange{"internal/checkout/api.go": {{StartLine: 1, EndLine: 90, Commit: codehost.Commit{SHA: shaOld, Date: tHist}}}}}
 	ev := errorgroups.CodeEvidence{Namespace: "shop", Service: "checkout", Environment: "dev", FirstSeen: tHist.Add(72 * time.Hour), StackSample: -1,
 		Samples: []apm.ErrorSample{{Pod: pod(), CodeFile: "/src/internal/checkout/api.go", CodeLine: 61}}}
@@ -346,7 +346,7 @@ func TestSnippet(t *testing.T) {
 		"deploy/secret.yaml":       "apiVersion: v1\nkind: Secret\ndata:\n  password: c2VjcmV0\n",
 	}}
 	l := locateFixture(host, errorgroups.CodeEvidence{}, twoReleases())
-	tg := CodeTarget{ClusterID: "cluster-a", Namespace: "shop", Service: "checkout", Env: "dev"}
+	tg := CodeTarget{ClusterID: "cluster-a", Namespace: "shop", Service: "checkout", Env: envPtr("dev")}
 	r, err := l.Snippet(context.Background(), tg, "internal/checkout/api.go", 3, 1, 1)
 	if err != nil || !r.Private || r.Value.StartLine != 2 || !slices.Equal(r.Value.Lines, []string{"", "func Pay() {", "\treturn"}) || r.Value.TotalLines != 5 ||
 		!strings.HasSuffix(r.Value.URL, "#L2-L4") {
@@ -381,7 +381,7 @@ func TestSnippet(t *testing.T) {
 func TestCommitDetailAndPathHistory(t *testing.T) {
 	host := &fakeHost{order: []string{shaOld, shaChange, shaLive}}
 	l := locateFixture(host, errorgroups.CodeEvidence{}, twoReleases())
-	tg := CodeTarget{ClusterID: "cluster-a", Namespace: "shop", Service: "checkout", Env: "dev"}
+	tg := CodeTarget{ClusterID: "cluster-a", Namespace: "shop", Service: "checkout", Env: envPtr("dev")}
 	c, err := l.CommitDetail(context.Background(), tg, shaChange)
 	if err != nil || c.Value.Title != "修一处" || len(c.Value.Files) != 2 || c.Value.Files[1].Withheld != "credential_file" || c.Value.Files[1].Patch != "" ||
 		c.Value.FilesTotal == nil || *c.Value.FilesTotal != 2 {

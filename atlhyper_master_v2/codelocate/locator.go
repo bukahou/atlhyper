@@ -117,15 +117,15 @@ func (l *Locator) sources(ctx context.Context, clusterID string, askGitHub bool)
 
 var stateRank = map[string]int{model.CodeStateNone: 0, model.CodeStatePartial: 1, model.CodeStateFound: 2}
 
-// Source 一个服务（命名空间，服务名，环境）的代码来源，多 Pod、证据与版本历史；没见过也没登记时 ErrServiceNotFound
-func (l *Locator) Source(ctx context.Context, clusterID, namespace, name, env string) (*model.ServiceCodeSourceDetail, error) {
+// Source 一个服务的代码来源，多 Pod、证据与版本历史；用哪个环境见 oneService（env 为 nil = 没说）
+func (l *Locator) Source(ctx context.Context, clusterID, namespace, name string, env *string) (*model.ServiceCodeSourceDetail, error) {
 	in, err := l.inputs(ctx, clusterID)
 	if err != nil {
 		return nil, err
 	}
-	id := ServiceID{namespace, name, env}
-	if !in.listed[id] {
-		return nil, ErrServiceNotFound
+	id, err := l.oneService(in, namespace, name, env)
+	if err != nil {
+		return nil, err
 	}
 	c := l.compute(in, id)
 	rows := []model.ServiceCodeSource{c.view}

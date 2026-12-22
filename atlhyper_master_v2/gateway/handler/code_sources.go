@@ -14,7 +14,7 @@ import (
 // CodeSources 代码来源（codelocate.Locator 满足）
 type CodeSources interface {
 	Sources(ctx context.Context, clusterID string) (*model.CodeSourceList, error)
-	Source(ctx context.Context, clusterID, namespace, name, env string) (*model.ServiceCodeSourceDetail, error)
+	Source(ctx context.Context, clusterID, namespace, name string, env *string) (*model.ServiceCodeSourceDetail, error)
 	Register(ctx context.Context, clusterID string, items []codelocate.RegistrationInput) (*model.CodeRegistrationResult, error)
 	Unregister(ctx context.Context, namespace, service string, env *string) error
 }
@@ -67,14 +67,10 @@ func (h *CodeSourcesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id，或 env 太长")
 		return
 	}
-	e := ""
-	if env != nil {
-		e = *env
-	}
-	res, err := h.svc.Source(r.Context(), clusterID, r.PathValue("namespace"), r.PathValue("name"), e)
+	res, err := h.svc.Source(r.Context(), clusterID, r.PathValue("namespace"), r.PathValue("name"), env)
 	switch {
-	case errors.Is(err, codelocate.ErrServiceNotFound):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群里没见过这个服务，也没有它的登记")
+	case errors.Is(err, codelocate.ErrServiceNotFound), errors.Is(err, codelocate.ErrEnvironmentRequired), errors.Is(err, codelocate.ErrEnvironmentUnknown):
+		writeCodeReadError(w, err)
 	case err != nil:
 		WriteInternalError(w, "查代码来源失败", err)
 	default:

@@ -16,6 +16,7 @@ import (
 
 // serviceCode 一个服务能读的代码来源：仓库、线上各 Pod 的提交、落点、版本历史
 type serviceCode struct {
+	id       ServiceID
 	c        computed
 	repo     string
 	subdir   string
@@ -27,7 +28,7 @@ type serviceCode struct {
 // codeOf 算这个服务的代码来源，并问一次能不能读（与设置页同一条规则）
 func (l *Locator) codeOf(ctx context.Context, in *inputs, id ServiceID) serviceCode {
 	c := l.compute(in, id)
-	sc := serviceCode{c: c, repo: c.view.Repo, subdir: c.view.Subdir}
+	sc := serviceCode{id: id, c: c, repo: c.view.Repo, subdir: c.view.Subdir}
 	switch {
 	case c.view.Repo == "" && c.view.RepoURL == "":
 		sc.reason = model.CodeLocNoCodeSource
@@ -101,16 +102,13 @@ func (l *Locator) history(ctx context.Context, clusterID string, sc serviceCode)
 
 // revisionAllowed 给的提交是这个服务线上或版本历史里出现过的（片段只能按服务跑过的提交读，⛔ 不收任意提交）
 func revisionAllowed(sc serviceCode, hist []origin.Revision, rev string) bool {
-	same := func(known string) bool {
-		return known != "" && (strings.HasPrefix(known, rev) || strings.HasPrefix(rev, known))
-	}
 	for _, r := range sc.c.view.Live.Revisions {
-		if same(r.Revision) {
+		if sameRevision(r.Revision, rev) {
 			return true
 		}
 	}
 	for _, h := range hist {
-		if same(h.Revision) {
+		if sameRevision(h.Revision, rev) {
 			return true
 		}
 	}

@@ -18,26 +18,15 @@ type RepoChoice struct {
 }
 
 // RepoForService 按服务问：env 为 nil 时不分环境（这个服务的各环境里第一个认得出仓库的）；
-// 名字是 K8s Service 名、链路里没有这个名字时，认到同一个工作负载的链路服务也算
+// 名字可以是链路里的服务名或 K8s Service 名（与读代码同一条规则，见 serviceIDs）
 func (l *Locator) RepoForService(ctx context.Context, clusterID, namespace, name string, env *string) (RepoChoice, error) {
 	in, err := l.inputs(ctx, clusterID)
 	if err != nil {
 		return RepoChoice{}, err
 	}
-	var ids []ServiceID
-	for _, id := range in.ids {
-		if id.Namespace == namespace && id.Name == name && (env == nil || id.Environment == *env) {
-			ids = append(ids, id)
-		}
-	}
-	if len(ids) == 0 && in.snap != nil {
-		if want := landingOf(in, namespace, name, env); want != "" {
-			for _, id := range in.ids {
-				if id.Namespace == namespace && landingOf(in, id.Namespace, id.Name, &id.Environment) == want {
-					ids = append(ids, id)
-				}
-			}
-		}
+	ids, err := l.serviceIDs(in, namespace, name, env)
+	if err != nil {
+		return RepoChoice{}, nil // 没见过这个服务或这个环境：没有仓库（改动里不列代码改动）
 	}
 	return l.firstRepo(in, ids), nil
 }

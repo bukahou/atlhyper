@@ -58,7 +58,7 @@ func cached[T any](c *cachedHost, ctx context.Context, key string, ttl time.Dura
 					e.expires = c.now().Add(ttl)
 				}
 				c.cache.put(e)
-			case errors.Is(err, ErrNotFound) && ttl == 0:
+			case (errors.Is(err, ErrNotFound) || errors.Is(err, ErrTooLarge)) && ttl == 0:
 				c.cache.put(lruEntry{key: key, err: err, size: entryOverhead + len(key)})
 			}
 		}

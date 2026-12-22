@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 故障链服务一环的链路证据（错误率异常、但没认出是哪一种错误时）：先写明为什么没认出来，再列这段时间返回 5xx 的请求，
+ * 故障链服务一环的链路证据（要看错误、但没认出是哪一种时）：先写明为什么没认出来（错误率异常的服务与被连带的服务各有说法），再列这段时间返回 5xx 的请求，
  * 并链到这个服务的错误与链路。请求是内容级数据（traces.read），没有时画锁；说明与链接访客也看得到。
  */
 import { useQuery } from "@tanstack/react-query";
@@ -18,9 +18,9 @@ import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { TraceTable } from "@/ui/traces/TraceTable";
 
-export function FailedRequestEvidence({ service, reason, from, to }: {
+export function FailedRequestEvidence({ service, why, from, to }: {
   service: NonNullable<LaneEvidence["tracedService"]>;
-  reason: NonNullable<LaneFocus["failedRequests"]>;
+  why: NonNullable<LaneFocus["failedRequests"]>;
   from: string;
   to: string;
 }) {
@@ -35,7 +35,7 @@ export function FailedRequestEvidence({ service, reason, from, to }: {
   return (
     <section>
       <h3>{e.title}</h3>
-      <p className="mut2 sm">{e.reason[reason]}</p>
+      <p className="mut2 sm">{(why.affected ? e.affected : e.reason)[why.reason]}</p>
       {allowed ? (
         <QueryBlock query={failed} requireCluster isEmpty={(d) => d.traces.length === 0} empty={e.empty}>
           {(d) => <TraceTable traces={d.traces} />}

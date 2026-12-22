@@ -32,14 +32,17 @@ var (
 	ErrInvalidPath = errors.New("路径不合格")
 	// ErrCodeNotFound 线上那个提交里没有这个文件 / 仓库里没有这个提交
 	ErrCodeNotFound = errors.New("仓库里没有")
+	// ErrFileTooLarge 有这个文件，但太大没有读（⛔ 不当成没有、不当成空文件）
+	ErrFileTooLarge = errors.New("file_too_large")
 	// ErrCodeHostLimited GitHub 限流中或这一次的调用次数用完了
 	ErrCodeHostLimited = errors.New("GitHub 限流中")
 )
 
 // 每次请求调 GitHub 的上限（缓存命中不算）
 const (
-	// errorCodeCallBudget 打开一种错误的代码位置：解析提交 1 + 目录树 1 + 试读 ≤5 + 追溯 ≤3 + 包含关系 ≤8 + 最近两次发布 2 + 搜索 1
-	errorCodeCallBudget = 24
+	// errorCodeCallBudget 打开一种错误的代码位置：解析提交 1 + 目录树 1 + 试读 ≤5 + 认生成的代码读文件 ≤8（主位置那一份片段也要读，同一份缓存）
+	// + 追溯 ≤3 + 包含关系 ≤8 + 最近两次发布 2 + 搜索 1
+	errorCodeCallBudget = 32
 	// readCallBudget 片段、一个提交：解析提交 + 读一次
 	readCallBudget = 4
 	// historyCallBudget 修改历史：解析提交 + 列提交 + 最近 historyReleases 次发布各比较一次
@@ -72,6 +75,8 @@ func hostErr(err error) error {
 		return errors.Join(ErrCodeNotFound, err)
 	case errors.Is(err, codehost.ErrInvalid):
 		return errors.Join(ErrInvalidPath, err)
+	case errors.Is(err, codehost.ErrTooLarge):
+		return errors.Join(ErrFileTooLarge, err)
 	case errors.Is(err, codehost.ErrBudgetExhausted):
 		return errors.Join(ErrCodeHostLimited, err)
 	}

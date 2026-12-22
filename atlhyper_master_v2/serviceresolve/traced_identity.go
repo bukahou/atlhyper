@@ -245,3 +245,23 @@ func (s Resolver) SeenInTraces(namespace, name string) bool {
 	_, ok := s.tracedRecency(namespace)[name]
 	return ok
 }
+
+// KnownInTraces 同 SeenInTraces，另认主控记下的见过的服务环境（TracedIdentityOf 反查的范围与它相同）
+func (s Resolver) KnownInTraces(namespace, name string) bool {
+	return s.SeenInTraces(namespace, name) || s.OTel != nil && slices.ContainsFunc(s.OTel.KnownServiceEnvs, func(k apm.KnownServiceEnv) bool {
+		return k.Namespace == namespace && k.Name == name
+	})
+}
+
+// ServiceNamed 按名字查一个服务（链路里的服务名，或 K8s Service 名）时查的是链路里的哪一个：
+// 本来就是链路里的服务时是它自己，环境为空（要不要先选环境由调用方定）；否则按 TracedIdentityOf 反查，viaK8s 为 true。
+// 都对不上时原样返回，viaK8s 为 false
+func (s Resolver) ServiceNamed(namespace, name string) (id TracedIdentity, viaK8s bool) {
+	if s.ClusterSnapshot == nil || s.KnownInTraces(namespace, name) {
+		return TracedIdentity{Namespace: namespace, Name: name}, false
+	}
+	if got, ok := s.TracedIdentityOf(namespace, name); ok && (got.Namespace != namespace || got.Name != name) {
+		return got, true
+	}
+	return TracedIdentity{Namespace: namespace, Name: name}, false
+}

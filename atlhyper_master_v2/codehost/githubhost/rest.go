@@ -75,14 +75,33 @@ func (h *Host) ReadFile(ctx context.Context, repo, path, ref string) (*codehost.
 	if fc == nil || dir != nil {
 		return nil, fmt.Errorf("%w: 不是文件: %s", codehost.ErrNotFound, clean)
 	}
-	if fc.GetEncoding() == "none" {
+	if fc.GetSize() > maxFileBytes {
 		return nil, fmt.Errorf("%w: %s（%d 字节）", codehost.ErrTooLarge, clean, fc.GetSize())
+	}
+	if fc.GetEncoding() == "none" { // 超过 1 MB 的 contents 接口不给内容，按 blob 取原文
+		raw, err := h.readBlob(ctx, owner, name, fc.GetSHA())
+		if err != nil {
+			return nil, err
+		}
+		return &codehost.File{Path: clean, Ref: ref, Content: raw, Size: len(raw)}, nil
 	}
 	content, err := fc.GetContent()
 	if err != nil {
 		return nil, fmt.Errorf("github read file: 解码: %w", err)
 	}
 	return &codehost.File{Path: clean, Ref: ref, Content: content, Size: fc.GetSize()}, nil
+}
+
+// readBlob 按 blob 的编号取原文（多发一次请求，记进调用次数）
+func (h *Host) readBlob(ctx context.Context, owner, name, blobSHA string) (string, error) {
+	if err := codehost.TakeCall(ctx); err != nil {
+		return "", err
+	}
+	raw, _, err := h.rest.Git.GetBlobRaw(ctx, owner, name, blobSHA)
+	if err != nil {
+		return "", h.mapErr("read blob", codehost.ResourceCore, err)
+	}
+	return string(raw), nil
 }
 
 func (h *Host) GetCommit(ctx context.Context, repo, sha string) (*codehost.CommitDetail, error) {

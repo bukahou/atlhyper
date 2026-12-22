@@ -4,6 +4,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -39,6 +40,15 @@ func workloadOfService(snap *cluster.ClusterSnapshot, namespace, service string)
 		return ""
 	}
 	return serviceresolve.Of(snap).ResolveService(namespace, service).ObjectKey()
+}
+
+// peerServiceOf 调用别人那一段出错（不是调用方的问题）时，对端是哪个服务：按调用边同一个函数 serviceresolve.Resolver.ResolvePeer 认。
+// 错误分组不带调用方的 K8s 命名空间：短主机名按服务命名空间认
+func peerServiceOf(snap *cluster.ClusterSnapshot, g *apm.ErrorGroupStat) (serviceresolve.PeerTarget, bool) {
+	if g.Peer == "" || g.Class == apm.ErrorClassClient || snap == nil {
+		return serviceresolve.PeerTarget{}, false
+	}
+	return serviceresolve.Of(snap).ResolvePeer(serviceresolve.PeerCaller{Namespace: g.Namespace, K8sNamespace: g.Namespace}, g.Peer, g.Peer)
 }
 
 // isService 这个对象就是链路里的那个服务：同一个命名空间、同名，或按服务名对应规则（serviceresolve.Resolver.ResolveService）
