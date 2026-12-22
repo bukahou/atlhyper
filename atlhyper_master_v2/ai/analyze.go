@@ -181,7 +181,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		OnStep:        req.OnStep,
 		ContextWindow: roleCfg.ContextWindow,
 	})
-	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, out.Usage) // 失败与中止也记
+	s.charge(ctx, role, roleCfg.ProviderID, out.Rounds, out.Usage) // 失败与中止也记
 	agent.end(err)
 	if err != nil {
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)

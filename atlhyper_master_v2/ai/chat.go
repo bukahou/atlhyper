@@ -155,9 +155,10 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 
 	// 用量记账：不论答完、出错还是被停止。答完时在发 done 之前记，让前端收到 done 后重取的统计是新的
 	settle := func() {
-		acctCtx := context.WithoutCancel(ctx) // 用户点了停止，已经花掉的用量照样要写进库
-		s.accumulateConversationStats(acctCtx, convID, model.usage.InputTokens, model.usage.OutputTokens, flow.calls)
-		s.RecordUsage(acctCtx, RoleChat, roleCfg.ProviderID, model.usage)
+		if model.asked > 0 {
+			s.accumulateConversationStats(context.WithoutCancel(ctx), convID, model.usage.InputTokens, model.usage.OutputTokens, flow.calls)
+		}
+		s.charge(ctx, RoleChat, roleCfg.ProviderID, model.asked, model.usage)
 	}
 
 	if err != nil {

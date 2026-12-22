@@ -29,15 +29,8 @@ type pendingTool struct {
 //   - 没收到 messageStop 就结束 → 未完成：SDK 读到响应体结束就关事件通道，
 //     连接中途断开（unexpected EOF）也按读完处理、不报错
 func pump(ctx context.Context, events <-chan types.ConverseStreamOutput, streamErr func() error, out chan<- *llm.Chunk) {
-	send := func(c *llm.Chunk) bool {
-		select {
-		case out <- c:
-			return true
-		case <-ctx.Done():
-			return false
-		}
-	}
 	var usage *llm.Usage
+	send := func(c *llm.Chunk) bool { return llm.SendChunkKnowing(ctx, out, c, usage) }
 	// fail 出错时把已知的用量一起带回（失败的调用也要记账）
 	fail := func(err error) { send(&llm.Chunk{Type: llm.ChunkError, Usage: usage, Error: err}) }
 

@@ -149,40 +149,28 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 	defer llmClient.Close()
 
 	ctx, agent := startAgentSpan(ctx, apm.GenAIAgentBackground, roleCfg.Config, 0, "")
-	stream, err := llmClient.ChatStream(ctx, &llm.Request{
+	model := &modelMeter{client: llmClient}
+	// 流出错或没按约定收尾 → 报错，不把半截文本当结果
+	res, err := model.ask(ctx, &llm.Request{
 		SystemPrompt: req.SystemPrompt,
 		Thinking:     thinkingFor(role),
 		// 后台摘要的用户消息里有事件证据的原文：交给模型之前过兜底
 		Messages: []llm.Message{{Role: "user", Content: toolbase.ScrubPrompt(ctx, toolbase.ChannelBackground, "prompt", req.UserPrompt)}},
-	})
-	if err != nil {
-		agent.end(err)
-		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
-		return nil, fmt.Errorf("LLM 调用失败: %w", err)
-	}
-
-	// 收集完整响应（流出错或没按约定收尾 → 报错，不把半截文本当结果）
-	res, err := llm.ReadStream(ctx, stream, nil)
-	var usage llm.Usage
-	if res.Usage != nil {
-		usage = *res.Usage
-	}
-	// 调过模型就记账（失败也记）；用不随请求取消的 ctx
-	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, usage)
+	}, nil)
+	s.charge(ctx, role, roleCfg.ProviderID, model.asked, model.usage) // 失败与被打断的也记
 	agent.end(err)
 	if err != nil {
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
-		return nil, fmt.Errorf("LLM 流错误: %w", err)
+		return nil, err
 	}
-	text := res.Text
 
 	// 成功调用，清除之前的错误状态
 	s.clearProviderError(ctx, roleCfg.ProviderID)
 
 	return &CompleteResult{
-		Response:     text,
-		InputTokens:  usage.InputTokens,
-		OutputTokens: usage.OutputTokens,
+		Response:     res.Text,
+		InputTokens:  model.usage.InputTokens,
+		OutputTokens: model.usage.OutputTokens,
 		ProviderID:   roleCfg.ProviderID,
 		ProviderName: roleCfg.ProviderName,
 		Model:        roleCfg.Config.Model,

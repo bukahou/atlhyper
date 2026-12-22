@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 )
 
-// modelMeter 问模型并累计用量。对话与调查都经它问，用量只在这一处累计：成功、失败、被打断的都计
+// modelMeter 问模型并累计用量。对话、调查、摘要都经它问，用量只在这一处累计：成功、失败、被打断的都计
 type modelMeter struct {
 	client llm.LLMClient
 	asked  int // 问过几次
@@ -36,4 +36,13 @@ func (m *modelMeter) ask(ctx context.Context, req *llm.Request, onText func(stri
 		return res, fmt.Errorf("LLM 流错误: %w", err)
 	}
 	return res, nil
+}
+
+// charge 一次用完模型后记账：问过就记一笔（各轮合计），失败与被打断的也记；一次也没问过不记。
+// 用不随请求取消的上下文：用户点了停止，已经花掉的照样要写进库
+func (s *aiServiceImpl) charge(ctx context.Context, role string, providerID int64, asked int, usage llm.Usage) {
+	if asked == 0 {
+		return
+	}
+	s.RecordUsage(context.WithoutCancel(ctx), role, providerID, usage)
 }

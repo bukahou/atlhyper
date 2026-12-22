@@ -137,7 +137,7 @@ func (c *Client) readStream(ctx context.Context, iter *genai.GenerateContentResp
 				if chunk != nil && chunk.Type == llm.ChunkToolCall {
 					calledTools = true
 				}
-				if chunk != nil && !llm.SendChunk(ctx, ch, chunk) {
+				if chunk != nil && !llm.SendChunkKnowing(ctx, ch, chunk, lastUsage) {
 					return
 				}
 			}

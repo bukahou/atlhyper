@@ -807,9 +807,6 @@ error 请求超时
 ===== 调查：第一轮就放不进窗口
 -- 步骤与结果
 结果 {"End":"input_budget","Response":"","Finished":false,"ToolCalls":0,"RequestedCalls":0,"InputTokens":0,"OutputTokens":0,"ProviderName":"主用","Model":"m","Steps":null,"Duration":0,"ReportRejections":0,"LastReportIssues":null}，步骤 0 轮
--- 记账
-角色额度 analysis {"InputTokens":0,"OutputTokens":0,"CacheReadTokens":0}
-提供商累计 调用 1 token 0
 
 ===== 调查：查了一轮之后放不进窗口
 -- 发给模型
@@ -852,6 +849,9 @@ error 回答在完成前中断了
   {"role":"user","content":"事件"}
 -- 步骤与结果
 出错 ai_auth：LLM 调用失败: openai API error: 401
+-- 记账
+角色额度 background {"InputTokens":0,"OutputTokens":0,"CacheReadTokens":0}
+提供商累计 调用 1 token 0
 -- 提供商状态
 error 认证失败，请检查 API Key 与模型权限
 

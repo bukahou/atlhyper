@@ -52,7 +52,7 @@ func pumpStream(ctx context.Context, stream messageEventStream, ch chan<- *llm.C
 	for stream.Next() {
 		event := stream.Current()
 		if err := message.Accumulate(event); err != nil {
-			emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usageOf(message.Usage), Error: fmt.Errorf("解析 Claude 的流式响应: %w", err)})
+			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usageOf(message.Usage), Error: fmt.Errorf("解析 Claude 的流式响应: %w", err)})
 			return
 		}
 		if _, ok := event.AsAny().(anthropicsdk.MessageStopEvent); ok {
@@ -64,33 +64,33 @@ func pumpStream(ctx context.Context, stream messageEventStream, ch chan<- *llm.C
 			continue
 		}
 		if text, ok := delta.Delta.AsAny().(anthropicsdk.TextDelta); ok && text.Text != "" {
-			if !emitWithUsage(ctx, ch, &llm.Chunk{Type: llm.ChunkText, Content: text.Text}, usageOf(message.Usage)) {
+			if !llm.SendChunkKnowing(ctx, ch, &llm.Chunk{Type: llm.ChunkText, Content: text.Text}, usageOf(message.Usage)) {
 				return
 			}
 		}
 	}
 	if err := stream.Err(); err != nil {
 		// 流中途断开时，message_start 已给出的输入用量照样带回（被打断的调用也计费）
-		emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usageOf(message.Usage), Error: fmt.Errorf("请求 Claude: %w", apiError(err))})
+		llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usageOf(message.Usage), Error: fmt.Errorf("请求 Claude: %w", apiError(err))})
 		return
 	}
 
 	usage := usageOf(message.Usage)
 	if !stopped {
-		emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usage, Error: llm.ErrStreamIncomplete})
+		llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usage, Error: llm.ErrStreamIncomplete})
 		return
 	}
 	switch message.StopReason {
 	case anthropicsdk.StopReasonRefusal:
 		log.Warn("Claude 拒绝回答", "category", message.StopDetails.Category, "inputTokens", usage.InputTokens)
-		emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usage, Error: &RefusalError{
+		llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usage, Error: &RefusalError{
 			Category:    string(message.StopDetails.Category),
 			Explanation: message.StopDetails.Explanation,
 		}})
 		return
 	case anthropicsdk.StopReasonMaxTokens:
 		if hasToolUse(message.Content) {
-			emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usage,
+			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usage,
 				Error: fmt.Errorf("Claude 的回答达到输出上限（%d token），工具调用参数不完整", maxOutputTokens)})
 			return
 		}
@@ -98,15 +98,15 @@ func pumpStream(ctx context.Context, stream messageEventStream, ch chan<- *llm.C
 
 	calls, err := toolCallsOf(message.Content)
 	if err != nil {
-		emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usage, Error: err})
+		llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usage, Error: err})
 		return
 	}
 	for _, call := range calls {
-		if !emit(ctx, ch, &llm.Chunk{Type: llm.ChunkToolCall, ToolCall: call}) {
+		if !llm.SendChunkKnowing(ctx, ch, &llm.Chunk{Type: llm.ChunkToolCall, ToolCall: call}, usage) {
 			return
 		}
 	}
-	emit(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: usage, FinishReason: finishReasonOf(message.StopReason), ProviderTurn: message.ToParam()})
+	llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: usage, FinishReason: finishReasonOf(message.StopReason), ProviderTurn: message.ToParam()})
 }
 
 // finishReasonOf Claude 的 stop_reason → 通用的停止原因；没见过的值为空（不猜）
@@ -122,25 +122,6 @@ func finishReasonOf(r anthropicsdk.StopReason) llm.FinishReason {
 		return llm.FinishContentFilter
 	}
 	return ""
-}
-
-// emit 发出一块；调用方取消时放弃，并在缓冲区有空位时留下取消原因
-func emit(ctx context.Context, ch chan<- *llm.Chunk, chunk *llm.Chunk) bool {
-	return emitWithUsage(ctx, ch, chunk, chunk.Usage)
-}
-
-// emitWithUsage 同 emit；取消时留下的那一块带上 usage（message_start 已给出的输入用量：被打断的调用也计费）
-func emitWithUsage(ctx context.Context, ch chan<- *llm.Chunk, chunk *llm.Chunk, usage *llm.Usage) bool {
-	select {
-	case ch <- chunk:
-		return true
-	case <-ctx.Done():
-		select {
-		case ch <- &llm.Chunk{Type: llm.ChunkError, Error: ctx.Err(), Usage: usage}:
-		default:
-		}
-		return false
-	}
 }
 
 // toolCallsOf 取出回答里的工具调用（参数是 JSON 对象文本）
