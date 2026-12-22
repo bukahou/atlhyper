@@ -6,7 +6,8 @@ import { podReasonsZh } from "./pod-reasons";
 export const infraZh = {
   crumb: "基础设施",
   title: "基础设施",
-  desc: "节点的资源和硬件，以及集群里所有的 K8s 资源。",
+  nodesTitle: "节点",
+  nodesDesc: "每台节点的资源和硬件，用量按命名空间分。",
   tabs: {
     nodes: "节点",
     capacity: "容量",
@@ -67,7 +68,7 @@ export const infraZh = {
   hardware: {
     title: "硬件健康",
     aside: "{checks} 项检查 · {count} 项要注意",
-    asideAllGood: "{checks} 项检查 · 都正常",
+    allGood: "硬件都正常（查了 {checks} 项：磁盘、温度、供电、风扇、降频）",
     cols: { node: "节点", part: "部件", symptom: "现象", status: "" },
     parts: { disk_await: "磁盘", cpu_temp: "CPU 温度", disk_temp: "磁盘温度", other_temp: "温度", undervolt: "供电", fan: "风扇", cpu_freq: "CPU 频率" } as Record<string, string>,
     symptoms: {

@@ -7,7 +7,8 @@ import { podReasonsJa } from "./pod-reasons";
 export const infraJa: typeof infraZh = {
   crumb: "インフラ",
   title: "インフラ",
-  desc: "ノードのリソースとハードウェア、クラスター内のすべての K8s リソース。",
+  nodesTitle: "ノード",
+  nodesDesc: "各ノードのリソースとハードウェア、名前空間ごとの使用量。",
   tabs: {
     nodes: "ノード",
     capacity: "容量",
@@ -66,7 +67,7 @@ export const infraJa: typeof infraZh = {
   hardware: {
     title: "ハードウェアの健全性",
     aside: "{checks} 項目を確認 · {count} 項目に注意",
-    asideAllGood: "{checks} 項目を確認 · すべて正常",
+    allGood: "ハードウェアはすべて正常（ディスク・温度・電源・ファン・周波数の {checks} 項目を確認）",
     cols: { node: "ノード", part: "部品", symptom: "状況", status: "" },
     parts: { disk_await: "ディスク", cpu_temp: "CPU 温度", disk_temp: "ディスク温度", other_temp: "温度", undervolt: "電源", fan: "ファン", cpu_freq: "CPU クロック" },
     symptoms: {

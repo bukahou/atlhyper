@@ -20,7 +20,7 @@ function Place({ f }: { f: Frame }) {
   return f.url ? <a href={f.url} target="_blank" rel="noreferrer" title={full}>{file}</a> : <span title={full}>{file}</span>;
 }
 
-export function CallPathCard({ stack, view }: { stack: NonNullable<ErrorGroupDetail["stack"]>; view: ErrorCodeView | undefined }) {
+export function CallPathCard({ stack, view, wide }: { stack: NonNullable<ErrorGroupDetail["stack"]>; view: ErrorCodeView | undefined; /** 独占一行（出错的请求不在它右边） */ wide: boolean }) {
   const { t } = useI18n();
   const x = t.ui.errors.detail.path;
   const [open, setOpen] = useState(false);
@@ -39,7 +39,7 @@ export function CallPathCard({ stack, view }: { stack: NonNullable<ErrorGroupDet
     </li>
   );
   return (
-    <Card title={x.title} aside={<span>{x.aside}</span>} className="ed-path">
+    <Card title={x.title} aside={<span>{x.aside}</span>} className={wide ? "c12" : "ed-path"}>
       <ol>
         {open
           ? frames.map((f, i) => row(f, i, i + 1))

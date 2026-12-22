@@ -71,13 +71,23 @@ function ErrorDetailBody({ d, clusterId, range, keepRange }: { d: ErrorGroupDeta
   // 报错信息写在出错那一行下面时，请求那张卡里不再重复
   const messageAbove = v?.primary != null && v.method === "stack" && v.primary.line > 0;
   const stack = d.stack && d.stack.frames.length > 0 ? d.stack : null;
+  // 没有代码可列时主卡只有几行字，比右边矮一截：出错的请求接在它下面
+  const shortMain = !canRead || (v !== undefined && v.primary === null);
+  const requests = !d.locks.content && <RequestsCard d={d} keepRange={keepRange} messageAbove={messageAbove} wide={!stack && !shortMain} />;
   return (
     <>
       <ErrorHead d={d} clusterId={clusterId} keepRange={keepRange} />
-      <MainCard d={d} code={code} />
+      {shortMain ? (
+        <div className="col ed-main-col">
+          <MainCard d={d} code={code} />
+          {requests}
+        </div>
+      ) : (
+        <MainCard d={d} code={code} />
+      )}
       <NowCard d={d} />
-      {stack && <CallPathCard stack={stack} view={v} />}
-      {!d.locks.content && <RequestsCard d={d} keepRange={keepRange} messageAbove={messageAbove} wide={!stack} />}
+      {stack && <CallPathCard stack={stack} view={v} wide={shortMain} />}
+      {!shortMain && requests}
       {v && <HowCard d={d} v={v} code={code} />}
     </>
   );
