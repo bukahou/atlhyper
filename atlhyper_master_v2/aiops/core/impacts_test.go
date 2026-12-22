@@ -60,7 +60,7 @@ func impactEngine(t *testing.T, probes aiops.ProbeFailureSource, t0 time.Time) *
 	t.Helper()
 	e := &engine{incidentStore: incident.NewStore(openIncidentRepo(t)), corr: correlator.NewCorrelator(), bgCtx: context.Background(),
 		impacts: impact.NewTracker(), probes: probes}
-	e.sm = statemachine.NewStateMachine(e, incident.NewIncidentID)
+	e.sm = statemachine.NewStateMachine(smTransitions{e}, incident.NewIncidentID)
 	risk := &aiops.SubjectRisk{SubjectKey: coSubject, RFinal: 0.8, Lead: podRisk(coPod, 0.8), Members: []*aiops.EntityRisk{podRisk(coPod, 0.8)}}
 	e.OnTransition(e.bgCtx, aiops.IncidentTransition{
 		Kind: aiops.TransitionCreated, IncidentID: coIncident, ClusterID: impactCluster, SubjectKey: coSubject, RootCause: coPod,

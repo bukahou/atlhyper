@@ -71,6 +71,7 @@ func runWindowTransitions(t *testing.T, rounds int, read func(i int) windowReadi
 		if err := proc.ProcessSnapshot(context.Background(), mergeCluster, &wire); err != nil {
 			t.Fatal(err)
 		}
+		proc.WaitIdle()
 	}
 	return changes, transitions
 }

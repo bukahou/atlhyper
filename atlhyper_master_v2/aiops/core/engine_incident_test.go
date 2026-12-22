@@ -33,7 +33,7 @@ func openIncidentRepo(t *testing.T) database.AIOpsIncidentRepository {
 // newIncidentEngine 只装配与事件有关的部分：事件存储（真实 SQLite）+ 状态机
 func newIncidentEngine(incidentRepo database.AIOpsIncidentRepository) *engine {
 	e := &engine{incidentStore: incident.NewStore(incidentRepo), bgCtx: context.Background()}
-	e.sm = statemachine.NewStateMachine(e, incident.NewIncidentID)
+	e.sm = statemachine.NewStateMachine(smTransitions{e}, incident.NewIncidentID)
 	return e
 }
 

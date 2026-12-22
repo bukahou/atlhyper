@@ -102,7 +102,7 @@ type Master struct {
 	bus          mq.CommandBus
 	database     *database.DB
 	recurJournal database.RecurrenceJournal // 复发日志（主库旁边另一个 SQLite 文件）；打不开时为 nil
-	processor    processor.Processor
+	processor    processor.SnapshotProcessor
 	service      service.Service
 	agentSDK     *agentsdk.Server
 	gateway      *gateway.Server
@@ -247,7 +247,7 @@ func NewMaster() (*Master, error) {
 	codeHistory := live.NewWorkloadHistory(db.CodeLocate)
 	codeRefresher := codelocate.NewCodeSourceRefresher(store, store, imageMeta, codeHistory)
 
-	// 5. 初始化 Processor（写入路径）
+	// 5. 初始化 Processor（写入路径）：收下快照就回 Agent，下面几步在后台按集群一份一份做
 	proc := processor.NewProcessor(processor.Config{
 		Store: store,
 		// 链路服务名对应、接入体检的完整结果（只带摘要的那几份补成记下的）
@@ -266,6 +266,7 @@ func NewMaster() (*Master, error) {
 			// 变更记录
 			changeRecorder.OnSnapshot(clusterID)
 		},
+		Meter: otel.Meter(processor.MeterName),
 	})
 	log.Info("数据处理器初始化完成")
 
@@ -505,7 +506,7 @@ func NewMaster() (*Master, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}
-	// 事件变化交给通知模块。回调只入队：引擎在持有状态机锁时调用它
+	// 事件变化交给通知模块。回调只入队：引擎拿着事件写入队列的锁时调用它
 	aiopsEnricher.SetNotifyPolicy(alertMgr) // 起草复盘时这起事件适用的通知策略（从通知的实际配置渲染）
 	aiopsEngine.SubscribeTransitions(alertMgr.OnIncidentTransition)
 	aiopsEngine.SubscribeLinks(alertMgr.OnIncidentLink)
@@ -891,6 +892,8 @@ func (m *Master) Stop() error {
 	if err := m.agentSDK.Stop(); err != nil {
 		log.Error("停止 AgentSDK 失败", "err", err)
 	}
+	// 收下的快照处理完（检测、事件落库要用到后面才停的那几样），不再有新的变化进引擎
+	m.processor.Stop()
 	// 不再收快照之后，把服务名对应最后写一次库
 	m.serviceWorkloads.Stop()
 

@@ -29,7 +29,7 @@ func orderSnap(clusterID, run string, seq uint64, sec int) *cluster.ClusterSnaps
 // orderRig 真实的 Processor 与内存存储；记下补全与回调各看到了哪一份（集群:采集秒）
 type orderRig struct {
 	store    *memory.MemoryStore
-	proc     Processor
+	proc     SnapshotProcessor
 	clock    time.Time
 	mu       sync.Mutex
 	enriched []string
@@ -59,6 +59,7 @@ func (r *orderRig) send(t *testing.T, s *cluster.ClusterSnapshot) {
 	if err := r.proc.ProcessSnapshot(context.Background(), s.ClusterID, s); err != nil {
 		t.Fatalf("ProcessSnapshot(%s %s#%d): %v", s.ClusterID, s.AgentRunID, s.SnapshotSeq, err)
 	}
+	r.proc.WaitIdle()
 }
 
 func (r *orderRig) latestSec(t *testing.T, clusterID string) int {
@@ -233,14 +234,16 @@ func TestProcessSnapshot_RejectsMalformedVersion(t *testing.T) {
 	}
 }
 
-// 同一集群的补全、写入、回调一份一份来：回调还在跑时下一份等着，回调读到的是触发它的那一份；别的集群不等
+// 同一集群的补全、写入、回调一份一份来：回调还在跑时下一份收下了但不写进去，回调读到的是触发它的那一份；别的集群不等
 func TestProcessSnapshot_SerializedPerCluster(t *testing.T) {
 	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
 	entered, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	var sawInFirst int
+	other := make(chan struct{}, 1)
 	proc := NewProcessor(Config{Store: store, OnSnapshotReceived: func(clusterID string) {
 		if clusterID != "cluster-a" {
+			other <- struct{}{}
 			return
 		}
 		once.Do(func() {
@@ -250,35 +253,26 @@ func TestProcessSnapshot_SerializedPerCluster(t *testing.T) {
 			sawInFirst = int(s.SnapshotSeq)
 		})
 	}})
-	var wg sync.WaitGroup
-	send := func(clusterID string, seq uint64) chan struct{} {
-		done := make(chan struct{})
-		s := orderSnap(clusterID, "run-1", seq, int(seq))
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			defer close(done)
-			if err := proc.ProcessSnapshot(context.Background(), clusterID, s); err != nil {
-				t.Error(err)
-			}
-		}()
-		return done
+	send := func(clusterID string, seq uint64) {
+		t.Helper()
+		if err := proc.ProcessSnapshot(context.Background(), clusterID, orderSnap(clusterID, "run-1", seq, int(seq))); err != nil {
+			t.Fatal(err)
+		}
 	}
 	send("cluster-a", 1)
 	<-entered
-	second := send("cluster-a", 2)
+	send("cluster-a", 2)
+	send("cluster-b", 1)
 	select {
-	case <-send("cluster-b", 1):
+	case <-other:
 	case <-time.After(5 * time.Second):
 		t.Fatal("另一个集群被同一集群的回调挡住了")
 	}
-	select {
-	case <-second:
+	if s, _ := store.GetSnapshot("cluster-a"); s.SnapshotSeq != 1 {
 		t.Fatal("回调还没跑完，同一集群的下一份已经写进去了")
-	default:
 	}
 	close(release)
-	wg.Wait()
+	proc.WaitIdle()
 	if sawInFirst != 1 {
 		t.Errorf("第一份的回调读到的是第 %d 份，应为 1", sawInFirst)
 	}

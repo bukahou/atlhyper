@@ -48,9 +48,9 @@ func (s *Store) ExportMetrics(m metric.Meter) {
 	if err != nil {
 		log.Warn("复发补写的计数器建立失败", "err", err)
 	}
-	s.writeMu.Lock()
+	s.stateMu.Lock()
 	s.metrics = writeMetrics{dropped: dropped, replays: replays}
-	s.writeMu.Unlock()
+	s.stateMu.Unlock()
 
 	_, err = m.Float64ObservableGauge(WriteBacklogAgeMetric,
 		metric.WithDescription("事件写入队列里最老一步已经等了多久；没有积压为 0"), metric.WithUnit("s"),

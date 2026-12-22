@@ -43,6 +43,7 @@ func TestSnapshotOrder_TransitionsUnchangedByRepeatsAndLateSnapshots(t *testing.
 				if err := proc.ProcessSnapshot(context.Background(), s.ClusterID, s); err != nil {
 					t.Fatal(err)
 				}
+				proc.WaitIdle()
 			}
 			sc := crashLoop(20*time.Second, 15*time.Minute)
 			seq := uint64(firstSeq)

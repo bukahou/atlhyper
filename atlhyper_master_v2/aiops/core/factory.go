@@ -89,8 +89,8 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 	// 已挂到因果源头下的事件不归进「同时 / 先后出同样的事」的组
 	e.coGroups.SetExclude(e.links.hasCausalRoot)
 
-	// 创建状态机，engine 本身作为 TransitionHandler；事件号由事件存储一侧分配
-	e.sm = statemachine.NewStateMachine(e, incident.NewIncidentID)
+	// 创建状态机，它的变化经 smTransitions 接进引擎；事件号由事件存储一侧分配
+	e.sm = statemachine.NewStateMachine(smTransitions{e}, incident.NewIncidentID)
 	e.sm.SetExpected(e.ExpectedState, e.expectDetected)
 	if cfg.Now != nil {
 		e.now = cfg.Now

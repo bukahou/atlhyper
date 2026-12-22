@@ -32,7 +32,7 @@ func NewIncidentSource(submitter AlertSubmitter) *IncidentSource {
 
 // OnTransition 引擎的订阅回调。
 //
-// 调用方持有状态机的锁，且可能在快照处理的主路径上：这里只把变化放进管道的有界队列就返回。
+// 调用方拿着事件写入队列的锁，且多在处理快照的协程里：这里只把变化放进管道的有界队列就返回。
 // 「要不要产生告警」取决于通知策略（开关、反复阈值），读库与判断都推迟到管道的协程里做。
 // 队列满时这次变化被丢弃、不会补发：管道计数并限频记日志，这里另记一条写明哪种变化、哪一起事件
 func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
