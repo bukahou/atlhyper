@@ -28,9 +28,10 @@ type chatFlow struct {
 	question  int // 这次提问在请求消息里的下标：之前的是历史，放不下时可以丢
 	maxStored int // 工具结果存库的字符上限（与交给模型的相同）
 
-	notSaved bool // 这一次有没存进库的（提问、带工具调用的各轮、工具结果、最终回答）
-	rounds   int  // 调了工具的轮次
-	calls    int  // 这些轮里要处理的调用数
+	notSaved  bool // 这一次有没存进库的（提问、带工具调用的各轮、工具结果、最终回答）
+	turnSaved bool // 正在处理的这一轮（带工具调用的助手消息）存上了
+	rounds    int  // 调了工具的轮次
+	calls     int  // 这些轮里要处理的调用数
 	// cited 成功的调用查过的对象（按先后），回答结束时取成「引用的数据」
 	cited []toolkit.Ref
 }
@@ -63,7 +64,7 @@ func (f *chatFlow) toolTurn(ctx context.Context, round int, text string, calls [
 		f.ch <- &ChatChunk{Type: "notice", Round: round, Notice: NoticeToolCallsCapped}
 	}
 	// 先存带调用的助手消息、再存它的结果：读回时才成对
-	f.saved(f.s.persistAssistantWithToolCalls(ctx, f.convID, text, calls))
+	f.turnSaved = f.saved(f.s.persistAssistantWithToolCalls(context.WithoutCancel(ctx), f.convID, text, calls))
 	return ""
 }
 
@@ -107,7 +108,9 @@ func (f *chatFlow) returned(ctx context.Context, round int, r toolReturn) Analyz
 		stored = &st
 	}
 	f.ch <- chunk
-	f.saved(f.s.persistToolResultMessage(ctx, f.convID, r.result(f.maxStored), stored))
+	if f.turnSaved { // 它的调用没存上时结果也不存：找不到调用的结果读回时用不上
+		f.saved(f.s.persistToolResultMessage(context.WithoutCancel(ctx), f.convID, r.result(f.maxStored), stored))
+	}
 	return ""
 }
 
@@ -124,10 +127,11 @@ func (f *chatFlow) hint(round int) (string, string) {
 func (f *chatFlow) exhausted() AnalyzeEnd { return EndNoAnswer }
 
 // saved 一次落库的结果：失败记进 notSaved
-func (f *chatFlow) saved(err error) {
+func (f *chatFlow) saved(err error) bool {
 	if err != nil {
 		f.notSaved = true
 	}
+	return err == nil
 }
 
 // toolBudgetSpent 轮次用尽后模型仍调工具时回给它的话（不执行）

@@ -14,8 +14,11 @@ type modelMeter struct {
 	usage  llm.Usage
 }
 
-// ask 问一次模型并读完这一轮（onText 可为 nil）；出错时已收到的部分照样返回
+// ask 问一次模型并读完这一轮（onText 可为 nil）；出错时已收到的部分照样返回。上下文已经结束时不问
 func (m *modelMeter) ask(ctx context.Context, req *llm.Request, onText func(string)) (llm.StreamResult, error) {
+	if err := ctx.Err(); err != nil {
+		return llm.StreamResult{}, fmt.Errorf("LLM 调用失败: %w", err)
+	}
 	m.asked++
 	stream, err := m.client.ChatStream(ctx, req)
 	if err != nil {

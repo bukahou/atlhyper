@@ -52,8 +52,9 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 		dbMsgs = dbMsgs[recentTurnsStart(len(dbMsgs), maxHistoryMessages, func(i int) string { return dbMsgs[i].Role }):]
 	}
 
-	// 4. 转换为 LLM 消息格式：工具结果按这一次提问人的权限与保留期裁剪
-	messages := s.replayMessages(ctx, dbMsgs, req.Allow, time.Now())
+	// 4. 转换为 LLM 消息格式：工具结果按这一次提问人的权限与保留期裁剪；没存全的一轮（中途停下、写库失败、进程重启）补成接口收的样子，
+	// 否则各家接口都拒收，这个对话就再也问不下去
+	messages := llm.RepairHistory(s.replayMessages(ctx, dbMsgs, req.Allow, time.Now()))
 
 	// 5. 追加用户消息：疑似凭据换成占位，现在的时刻、设备时区与回答的语言附在后面。都只在发给模型的这一条里，落库的是原话
 	asked, redacted := toolbase.ScrubPromptCounted(ctx, toolbase.ChannelChat, "question", req.Message)
@@ -71,7 +72,7 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 		CreatedAt:      time.Now(),
 	}
 	userSaved := true
-	if err := s.msgRepo.Create(ctx, userMsg); err != nil {
+	if err := s.msgRepo.Create(context.WithoutCancel(ctx), userMsg); err != nil {
 		log.Warn("持久化用户消息失败", "err", err)
 		userSaved = false
 	}
@@ -183,7 +184,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		ch <- &ChatChunk{Type: "refs", Refs: refs}
 	}
 	// 结束原因与「前面有没存上的」随最终回答存下（刷新后照样看得到）；最终回答本身没存上时只在流里
-	flow.saved(s.persistFinalAssistantMessage(ctx, convID, out.Text, refs, end, flow.notSaved))
+	flow.saved(s.persistFinalAssistantMessage(context.WithoutCancel(ctx), convID, out.Text, refs, end, flow.notSaved))
 	settle()
 	if end != EndOutputTruncated && end != EndContentFiltered {
 		s.clearProviderError(ctx, roleCfg.ProviderID) // 模型正常答完（含没有结论）：清掉之前留下的错误状态

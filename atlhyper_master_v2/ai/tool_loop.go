@@ -15,7 +15,8 @@ import (
 //     收尾的几轮（closing 起）改用 closingChoice 收窄能调什么，不能强制的厂商由 loopFlow.admit 挡
 //   - 流正常读完但停止原因是到了输出上限或被安全审核拦下：这一轮的工具一个都不执行（参数可能是半截的）
 //   - 一轮最多执行 MaxToolCallsPerRound 个调用，后面的去掉（收尾的几轮不去：那时本来就只执行交报告的，或一个都不执行）
-//   - 每个调用后面都有它的结果：执行了的、不执行的都有
+//   - 每个调用后面都有它的结果：执行了的、不执行的、停下时还没轮到的都有，之后再问才不会被接口拒
+//   - 上下文结束（用户停止、取消、超时）之后不再执行工具、不再问模型，以错误返回
 //   - LLM 流出错以错误返回（⛔ 不把半截文字当结果）
 //
 // 两种用法不同的部分（怎么收尾、剩余轮次怎么说、结果交到哪）在 loopFlow：chatFlow 与 reportFlow
@@ -88,6 +89,9 @@ func (r toolReturn) errorKind() string {
 type notRunError struct{ text string }
 
 func (e *notRunError) Error() string { return e.text }
+
+// errStoppedBefore 轮到这个调用之前就停下了；包着上下文结束的原因
+var errStoppedBefore = errors.New("没有执行：在这一步之前就停下了")
 
 // loopResult 循环的结果
 type loopResult struct {
@@ -174,7 +178,12 @@ func (l *toolLoop) run(ctx context.Context, messages []llm.Message) (*loopResult
 func (l *toolLoop) handle(ctx context.Context, round int, call llm.ToolCall) toolReturn {
 	l.flow.calling(ctx, round, call)
 	r := toolReturn{Call: call}
-	if r.Err = l.flow.admit(round, call); r.Err == nil {
+	switch stopped, refused := ctx.Err(), l.flow.admit(round, call); {
+	case stopped != nil:
+		r.Err = fmt.Errorf("%w: %w", errStoppedBefore, stopped)
+	case refused != nil:
+		r.Err = refused
+	default:
 		r.Ran = true
 		r.Output, r.Err = l.exec(ctx, &call)
 	}
@@ -189,6 +198,9 @@ func (l *toolLoop) handle(ctx context.Context, round int, call llm.ToolCall) too
 		r.Output = toolOutput{Access: held.Access, Label: held.Label, Withheld: &w}
 	default:
 		r.Text = l.flow.failureText(r.Err)
+		if errors.Is(r.Err, errStoppedBefore) {
+			r.Text = errStoppedBefore.Error()
+		}
 		r.Output = toolOutput{Access: toolkit.Access{Sensitivity: toolkit.S0Shape}, Keep: toolbase.Retention{Store: true}}
 	}
 	return r
