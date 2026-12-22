@@ -202,33 +202,16 @@ func httpRouteToEntry(u *unstructured.Unstructured) RouteEntry {
 	return e
 }
 
-// IngressesToRouteEntries 从原生 Ingress 归约 RouteEntry。
+// IngressesToRouteEntries 从原生 Ingress 归约 RouteEntry：每个域名一项，只带它自己的后端（规则见 cluster.IngressHostBackends）。
 //
 // 与 HTTPRoute 并列的第二种标准来源：集群用 Nginx / Traefik 等传统 ingress
 // 控制器时走这条路。两者产出同一中间形态，下游无需区分。
 func IngressesToRouteEntries(ingresses []cluster.Ingress) []RouteEntry {
-	entries := make([]RouteEntry, 0, len(ingresses))
-	for i := range ingresses {
-		ing := &ingresses[i]
-		var e RouteEntry
-		seen := make(map[string]struct{})
-		for _, rule := range ing.Spec.Rules {
-			if rule.Host != "" {
-				e.Hostnames = append(e.Hostnames, rule.Host)
-			}
-			for _, path := range rule.Paths {
-				if path.Backend == nil || path.Backend.Service == nil || path.Backend.Service.Name == "" {
-					continue
-				}
-				key := slomodel.ServiceKey(ing.Summary.Namespace, path.Backend.Service.Name)
-				if _, dup := seen[key]; dup {
-					continue
-				}
-				seen[key] = struct{}{}
-				e.Backends = append(e.Backends, key)
-			}
-		}
-		entries = append(entries, e)
+	hosts := cluster.IngressHostBackends(ingresses)
+	entries := make([]RouteEntry, 0, len(hosts))
+	for host, backends := range hosts {
+		entries = append(entries, RouteEntry{Hostnames: []string{host}, Backends: backends})
 	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Hostnames[0] < entries[j].Hostnames[0] })
 	return entries
 }

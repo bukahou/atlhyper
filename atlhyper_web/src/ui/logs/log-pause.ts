@@ -4,6 +4,7 @@
  * 换了条件、新结果还没回来时，列表里是上一组条件留着的占位结果（keepPreviousData），⛔ 不能拿它固定：
  * 这时只记下「停在这组条件的第一份结果上」（window 为 null）、不再刷新，结果回来之前显示加载中；
  * 之后再展开一行或往前翻时，按这份结果的时间窗固定。
+ * 地址里带了一段时间（从别的页跳过来）时列表就看那一段：时间窗本来就是固定的，不刷新、也没有暂停与「回到最新」。
  */
 import type { LogQueryResult } from "@/types/model/log";
 
@@ -23,6 +24,13 @@ export function pinScope(clusterId: string, filter: unknown): string {
 /** 当前这组条件下生效的暂停；别的集群或条件下停的不算（回到实时） */
 export function activePin(pin: LogPin | null, scope: string): LogPin | null {
   return pin?.scope === scope ? pin : null;
+}
+
+/** 列表看哪一段：live 实时（只取第一页、定时刷新）；window 是固定的时间窗，null 时按顶栏的范围取。
+ *  range 是地址里带的一段时间：有它时就看这一段，不实时 */
+export function listSpan(range: LogWindow | null, pin: LogPin | null): { live: boolean; window: LogWindow | null } {
+  if (range) return { live: false, window: { from: range.from, to: range.to } };
+  return { live: pin === null, window: pin?.window ?? null };
 }
 
 /** 条件变了之后还留不留着暂停：离开停下时的那组条件就丢掉（之后回到那组条件是实时，A → B → A 不恢复旧的暂停）。
@@ -61,11 +69,11 @@ function currentFirstPage(list: ListResult): LogQueryResult | undefined {
 /** 按时间窗固定：把这一页（这组条件的结果）原样放进固定时间窗的缓存 */
 export type PinStep = { kind: "pin"; window: LogWindow; page: LogQueryResult };
 
-/** 点暂停时怎么做：already 已经停了 / pin 按这一页的时间窗固定 / wait 停在这组条件的第一份结果上（还没回来）/ none 停不了 */
+/** 点暂停时怎么做：already 已经停了（或看的本来就是地址里带的一段，range） / pin 按这一页的时间窗固定 / wait 停在这组条件的第一份结果上（还没回来）/ none 停不了 */
 export type PauseStep = { kind: "already" } | PinStep | { kind: "wait" } | { kind: "none" };
 
-export function pauseStep(active: LogPin | null, list: ListResult): PauseStep {
-  if (active?.window) return { kind: "already" };
+export function pauseStep(active: LogPin | null, list: ListResult, range: LogWindow | null = null): PauseStep {
+  if (range || active?.window) return { kind: "already" };
   const first = currentFirstPage(list);
   if (first?.window) return { kind: "pin", window: first.window, page: first };
   if (active) return { kind: "already" };

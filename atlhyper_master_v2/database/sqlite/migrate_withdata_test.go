@@ -1,15 +1,10 @@
 package sqlite
 
 import (
-	"context"
 	"database/sql"
 	"fmt"
 	"strings"
 	"testing"
-
-	"github.com/pressly/goose/v3"
-
-	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
 )
 
 // droppedByMigration 迁移时有意删掉的表（下线的功能）→ 删它的那一版：升级后不在了是对的。
@@ -50,15 +45,7 @@ func TestMigrate_EveryVersionWithData(t *testing.T) {
 	for v := int64(1); v < latest; v++ {
 		t.Run(fmt.Sprintf("from_v%d", v), func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
-			db := openTestDB(t)
-			p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := p.UpTo(ctx, v); err != nil {
-				t.Fatalf("迁到第 %d 版: %v", v, err)
-			}
+			db := openTestDBAt(t, v)
 			seeded := seedEveryTable(t, db)
 			if len(seeded) < 10 {
 				t.Fatalf("第 %d 版只种了 %d 张表，种数据的办法可能失效了", v, len(seeded))

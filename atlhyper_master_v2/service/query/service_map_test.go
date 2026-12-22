@@ -306,3 +306,18 @@ func TestServiceMap_SameNameDistinguished(t *testing.T) {
 		}
 	}
 }
+
+// 入口状态按多长一段算随响应给（与 Agent 查入口「现在」的读数同一个常量）；没有拓扑数据时也给
+func TestGetServiceMap_EntryWindow(t *testing.T) {
+	withTopology := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{APMTopology: &apm.Topology{}}}
+	for name, snap := range map[string]*cluster.ClusterSnapshot{"有拓扑": withTopology, "没有拓扑": {OTel: &cluster.OTelSnapshot{}}} {
+		q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+		m, err := q.GetServiceMap(t.Context(), "c1", nil)
+		if err != nil || m == nil {
+			t.Fatalf("%s：%v %v", name, m, err)
+		}
+		if want := int(slomodel.IngressRecentWindow.Seconds()); m.EntryWindowSeconds != want || want == 0 {
+			t.Errorf("%s：entryWindowSeconds = %d，want %d", name, m.EntryWindowSeconds, want)
+		}
+	}
+}

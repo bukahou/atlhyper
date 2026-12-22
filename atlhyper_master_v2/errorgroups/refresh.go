@@ -142,12 +142,12 @@ func (s *Service) refreshSegment(ctx context.Context, clusterID string) (more bo
 }
 
 // merge 先结束安静够久的回合，再合入这一段的每一种：种类的第一次 / 最近一次、按哪一版分法记的；有没结束的一回就加次数
-// （那一回的事件号还空着、这时对上了进行中的事件就补上一次），没有就开新的一回
+// （那一回的事件号还空着、这时对上了进行中的事件就补上一次），没有就开新的一回。两处记哪起事件同一个判断（incidentOf）
 func (s *Service) merge(ctx context.Context, clusterID string, end time.Time, scheme int, groups []apm.ErrorGroupStat) error {
 	if _, err := s.repo.CloseQuietEpisodes(ctx, clusterID, end.Add(-model.ErrorQuietHours*time.Hour)); err != nil {
 		return fmt.Errorf("结束安静的回合: %w", err)
 	}
-	var m incidentMatcher
+	var m *incidentMatcher
 	if len(groups) > 0 {
 		m = s.matcher(ctx, clusterID)
 	}
@@ -209,39 +209,6 @@ func (s *Service) snapshot(clusterID string) *cluster.ClusterSnapshot {
 	return snap
 }
 
-// incidentMatcher 一段里认错误属于哪起进行中的事件要用的：进行中的事件、最新快照、进行中事件的被连带对象
-type incidentMatcher struct {
-	snap   *cluster.ClusterSnapshot
-	active []*aiops.Incident
-	owners map[string]string
-}
-
-// matcher 这个集群此刻的；读不到的那一项为空（只按剩下的认）
-func (s *Service) matcher(ctx context.Context, clusterID string) incidentMatcher {
-	m := incidentMatcher{active: s.activeIncidents(ctx, clusterID), snap: s.snapshot(clusterID)}
-	if s.incidents != nil {
-		m.owners = s.incidents.ActiveImpactOwners(ctx, clusterID)
-	}
-	return m
-}
-
-// incidentOf 一种错误属于哪起进行中的事件：先认出错的服务自己；再认对端（调用别人那一段出错、不是调用方的问题时，
-// 见 peerServiceOf）；再认「这个服务是某起事件的被连带对象」。都没有为空串
-func (m incidentMatcher) incidentOf(g *apm.ErrorGroupStat) string {
-	if id := incidentFor(m.snap, m.active, g.Namespace, g.Service, g.Environment); id != "" {
-		return id
-	}
-	if peer, ok := peerServiceOf(m.snap, g); ok {
-		if id := incidentFor(m.snap, m.active, peer.Namespace, peer.Name, peer.Env); id != "" {
-			return id
-		}
-	}
-	if g.Namespace != "" {
-		return ownerOfService(m.owners, g.Namespace, g.Service, g.Environment)
-	}
-	return ""
-}
-
 // ownerOfService 被连带对象表里这个服务的事件：先按带环境的键（错误分组带环境）；再按不带环境的键；
 // 环境为空（旧版 Agent）时按命名空间与服务名认带环境的键，几个环境各有一起时取键最小的那个（结果稳定）
 func ownerOfService(owners map[string]string, namespace, service, env string) string {
@@ -263,18 +230,6 @@ func ownerOfService(owners map[string]string, namespace, service, env string) st
 		}
 	}
 	return best
-}
-
-// incidentFor 主体就是这个服务的进行中事件（规则见 serviceEntity.isService）；没有为空串
-func incidentFor(snap *cluster.ClusterSnapshot, active []*aiops.Incident, namespace, service, env string) string {
-	workload := workloadOfService(snap, namespace, service)
-	for _, inc := range active {
-		e := &serviceEntity{entityKey: inc.Subject, namespace: inc.SubjectNamespace, name: inc.SubjectName}
-		if e.isService(snap, namespace, service, env, workload) {
-			return inc.ID
-		}
-	}
-	return ""
 }
 
 // cleanup 删掉过了保留期的；有调用方（Start）、有启动日志、有测试（G7）

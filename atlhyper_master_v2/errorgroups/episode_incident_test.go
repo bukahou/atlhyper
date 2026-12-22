@@ -10,17 +10,27 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// liveIncidents 进行中的事件与被连带对象，测试里逐轮改
+// liveIncidents 进行中的事件、被连带对象与各起的异常信号，测试里逐轮改
 type liveIncidents struct {
-	list   []*aiops.Incident
-	owners map[string]string
+	list       []*aiops.Incident
+	owners     map[string]string
+	signals    map[string][]aiops.MemberSignal
+	signalsErr error
+	signalsN   int // 读过几次信号
 }
 
 func (f *liveIncidents) GetIncidents(context.Context, aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
 	return f.list, len(f.list), nil
 }
 
-func (f *liveIncidents) ActiveImpactOwners(context.Context, string) map[string]string { return f.owners }
+func (f *liveIncidents) ActiveImpactOwners(context.Context, string) map[string]string {
+	return f.owners
+}
+
+func (f *liveIncidents) GetIncidentSignals(_ context.Context, id string) ([]aiops.MemberSignal, error) {
+	f.signalsN++
+	return f.signals[id], f.signalsErr
+}
 
 // 与 Agent 报上来的同形：gateway 调 checkout 那一段出错（调用一侧的段，对端按 PeerOf 记被调方的主机）；
 // gateway、catalog 自己收请求那一段出错（对端为空）；gateway 调 checkout 被回 404（调用方的问题）

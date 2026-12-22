@@ -105,8 +105,8 @@ func (u *RouteUpdater) removeUnseen(ctx context.Context, clusterID string, seen 
 // desiredMappings 这一轮该有的映射：先是快照里的路由来的（路径记作 /），再是 Ingress 规则来的（带路径、端口、名字）。
 //
 // 路由来的：Ingress 规则里没出现的域名（只有 HTTPRoute）每个后端一条；Ingress 规则里出现的域名只取排序后的第一个后端，
-// 且 Ingress 在这个域名有 / 路径时由 Ingress 的那条顶替。Ingress 域名不全取，是因为 Agent 合并路由时把一个 Ingress 对象的
-// 每个域名都配上这个对象的全部后端（见 Agent 的 IngressesToRouteEntries），全取会把别的域名的后端并进这个入口；
+// 且 Ingress 在这个域名有 / 路径时由 Ingress 的那条顶替。Ingress 域名不全取，是因为旧版 Agent 合并路由时把一个 Ingress 对象的
+// 每个域名都配上这个对象的全部后端（现在每个域名只配自己的，见 cluster.IngressHostBackends），全取会把别的域名的后端并进这个入口；
 // 这类域名的后端以 Ingress 规则为准。
 // Ingress 来的：同一域名同一路径按 Ingress 的语义只有一个后端，几条重复时取最后一条
 func desiredMappings(clusterID string, snapshot *cluster.ClusterSnapshot, now time.Time) []*database.SLORouteMapping {

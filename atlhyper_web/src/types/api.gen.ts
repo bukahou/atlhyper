@@ -9233,6 +9233,8 @@ export interface components {
             events: components["schemas"]["EventLog"][];
         };
         ServiceMapView: {
+            /** @description 入口（kind 为 entry）的状态按最近多长一段的错误率与 P95 判（秒），入口的说明用 */
+            entryWindowSeconds: number;
             /** @description 服务之间的调用多久没见到算最近没调用（秒；与 AIOps 保留调用关系的查询窗口同一个数），图例用 */
             idleAfterSeconds: number;
             /** @description 按 K8s 节点归组的服务（「显示所在节点」用），有异常的服务多的节点在前 */

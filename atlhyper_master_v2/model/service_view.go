@@ -337,6 +337,8 @@ type ServiceMapView struct {
 	Hosts []ServiceMapHost `json:"hosts"`
 	// IdleAfterSeconds 服务之间的调用多久没见到算最近没调用（aiops.CallsIdleAfter），图例用
 	IdleAfterSeconds int `json:"idleAfterSeconds"`
+	// EntryWindowSeconds 入口的状态按最近多长一段的错误率与 P95 判（slo.IngressRecentWindow），入口的说明用
+	EntryWindowSeconds int `json:"entryWindowSeconds"`
 }
 
 // ServiceMapHost 一个 K8s 节点与跑在它上面的服务

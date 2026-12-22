@@ -1,32 +1,20 @@
 package sqlite
 
 import (
-	"context"
 	"database/sql"
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
-
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
 )
 
 // 第 75 版加服务恢复时刻表：第 74 版的已有库里的事件没有这一行（页面照旧按快照取）；空库与升级后的已有库
 // 都能记下、覆盖、删掉；事件删掉时这一行跟着删
 func TestMigrate_IncidentRecoveries(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
 	const incidentRow = `INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, started_at, created_at) VALUES ('inc-old', 'c1', 'recovery', 'high', 'shop/deployment/checkout', '2026-12-01T05:00:00Z', '2026-12-01T05:00:00Z')`
-	existing := openTestDB(t)
+	existing := openTestDBAt(t, 74)
 	existing.SetMaxOpenConns(1) // PRAGMA 只对当前连接生效
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 74); err != nil {
-		t.Fatalf("迁到第 74 版: %v", err)
-	}
 	if _, err := existing.Exec(incidentRow); err != nil {
 		t.Fatal(err)
 	}
@@ -36,11 +24,8 @@ func TestMigrate_IncidentRecoveries(t *testing.T) {
 	if got, want := schemaVersion(t, existing), latestVersion(t); got != want {
 		t.Errorf("版本 = %d, want %d", got, want)
 	}
-	fresh := openTestDB(t)
+	fresh := openLatestTestDB(t)
 	fresh.SetMaxOpenConns(1)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
 	if _, err := fresh.Exec(incidentRow); err != nil {
 		t.Fatal(err)
 	}

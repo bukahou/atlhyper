@@ -47,7 +47,7 @@ export default function ErrorDetailPage() {
   const fingerprint = decodeURIComponent(useParams<{ fingerprint: string }>().fingerprint ?? "");
   const { clusterId } = useCurrentCluster();
   const { range, fixed } = usePageRange(t.ui.time.fixedRangeLock);
-  // 地址里带了一段时间时，这一页跳到别的错误、错误列表、链路都带着它
+  // 地址里带了一段时间时，这一页跳到别的错误、错误列表、链路、日志都带着它
   const keepRange: PathRange = fixed ? { from: fixed.from, to: fixed.to } : {};
   const query = useQuery(errorDetailQuery(clusterId, fingerprint, uiRangeParams(range)));
   const insight = useQuery(insightQuery("error", clusterId, fingerprint, true, uiRangeParams(range)));
@@ -117,7 +117,7 @@ function ErrorDetailBody({ d, clusterId, range, keepRange, insight }: {
         actions={
           <div className="row wrap">
             <Btn small icon="trace" href={paths.traces(g.service, keepRange)}>{x.actions.traces}</Btn>
-            <Btn small icon="logs" href={paths.logs(g.service)}>{x.actions.logs}</Btn>
+            <Btn small icon="logs" href={paths.logs(g.service, keepRange)}>{x.actions.logs}</Btn>
             <AskButton onClick={() => setAskDraft(errorAskDraft(g, x.actions.askQ, x.actions.askQNoType, s.table))}>{x.actions.ask}</AskButton>
             {g.known ? (
               <Btn small disabled>{x.actions.isKnown}</Btn>
@@ -227,7 +227,7 @@ function ErrorDetailBody({ d, clusterId, range, keepRange, insight }: {
       </div>
       <div className="col c5">
         <SamplesCard d={d} keepRange={keepRange} />
-        <LogsCard d={d} />
+        <LogsCard d={d} keepRange={keepRange} />
       </div>
     </>
   );

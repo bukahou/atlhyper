@@ -47,6 +47,9 @@ describe("带时间段跳到错误页、链路页", () => {
   it("链路页：服务与起止；不带时与原来一样", () => {
     expect(paths.traces("shop-web", { from, to })).toBe("/traces?service=shop-web&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z");
     expect(paths.traces("shop-web")).toBe("/traces?service=shop-web");
+    expect(paths.logs("shop-web", { from, to })).toBe("/logs?service=shop-web&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z");
+    expect(paths.logs("shop-web")).toBe("/logs?service=shop-web");
+    expect(paths.logs()).toBe("/logs");
     expect(paths.errors()).toBe("/errors");
     expect(paths.errors("a b")).toBe("/errors?service=a+b");
   });

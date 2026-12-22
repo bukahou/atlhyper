@@ -101,7 +101,8 @@ func jvmFileOf(function string) string {
 	return cls + ".java"
 }
 
-// bySearch 第 4 步：出错那一段的 http.route 在代码里搜（只搜默认分支），搜到的再到线上那个提交的目录树里核对、去掉测试文件；候选、把握低
+// bySearch 第 4 步：出错那一段的 http.route 在代码里搜（只搜默认分支），搜到的再到线上那个提交的目录树里核对，去掉测试文件与生成的文件
+// （文件头的公认标记，与主位置同一个判断、合计同一个读取上限；没读到文件头的照旧列着，原因里写明没判）；候选、把握低
 func (lc *locating) bySearch(ctx context.Context, samples []apm.ErrorSample) {
 	if lc.idx == nil {
 		return
@@ -126,7 +127,7 @@ func (lc *locating) bySearch(ctx context.Context, samples []apm.ErrorSample) {
 		}
 		return
 	}
-	tests := 0
+	tests, generated := 0, 0
 	for _, h := range hits {
 		if !lc.idx.Has(h.Path) {
 			continue // 默认分支上有、线上那个提交里没有
@@ -135,12 +136,19 @@ func (lc *locating) bySearch(ctx context.Context, samples []apm.ErrorSample) {
 			tests++ // 测试里写着同一个路由，不是出错的地方
 			continue
 		}
+		if lc.isGenerated(ctx, h.Path) {
+			generated++ // 路由在生成的路由表里也写着，改不到那里
+			continue
+		}
 		lc.out.Candidates = append(lc.out.Candidates, model.CodeCandidate{RepoPath: h.Path, Via: model.CodeMethodSearch, URL: BlobURL(lc.sc.repo, lc.sha, h.Path, 0, 0)})
 		if len(lc.out.Candidates) == maxSearchCandidates {
 			break
 		}
 	}
 	switch {
+	case len(lc.out.Candidates) == 0 && generated > 0:
+		lc.reason(model.CodeLocOnlyGenerated)
+		return
 	case len(lc.out.Candidates) == 0 && tests > 0:
 		lc.reason(model.CodeLocSearchOnlyTests)
 		return

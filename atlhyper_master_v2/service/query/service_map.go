@@ -6,6 +6,7 @@ import (
 	"context"
 	"sort"
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/callgraph"
@@ -15,7 +16,11 @@ import (
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/slo"
 )
+
+// entryWindowSeconds 入口的状态按最近多长一段判：快照里的入口数据是 Agent 按这么久查的
+const entryWindowSeconds = int(slo.IngressRecentWindow / time.Second)
 
 // GetServiceMap 依赖图；集群还没有快照时返回 (nil, nil)，有快照但没有拓扑数据时节点与线都是空的
 func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error) {
@@ -25,7 +30,8 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 	}
 	snap = withAPMWindow(snap, win)
 	if snap.OTel == nil || snap.OTel.APMTopology == nil {
-		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{}, IdleAfterSeconds: idleAfterSeconds}, nil
+		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{},
+			IdleAfterSeconds: idleAfterSeconds, EntryWindowSeconds: entryWindowSeconds}, nil
 	}
 	risks := map[string]*aiops.EntityRisk{}
 	if q.aiopsEngine != nil {
@@ -43,7 +49,7 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 	return m, nil
 }
 
-// entryJudge 入口节点按 SLO 目标判状态用（快照里最近 5 分钟的入口数据 + 集群的 SLO 目标）；目标没读到时为 nil（入口一律未知）
+// entryJudge 入口节点按 SLO 目标判状态用（快照里最近 slo.IngressRecentWindow 的入口数据 + 集群的 SLO 目标）；目标没读到时为 nil（入口一律未知）
 func (q *ServicesQuery) entryJudge(ctx context.Context, clusterID string, snap *cluster.ClusterSnapshot) *sloview.EntryJudge {
 	if q.sloTargets == nil || snap.OTel == nil {
 		return nil
@@ -59,7 +65,7 @@ func (q *ServicesQuery) entryJudge(ctx context.Context, clusterID string, snap *
 // serviceMap judge 为 nil 时入口的状态都是未知
 func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk, judge *sloview.EntryJudge) *model.ServiceMapView {
 	topo := snap.OTel.APMTopology
-	out := &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{}}
+	out := &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{}, EntryWindowSeconds: entryWindowSeconds}
 	apmByID := map[string]int{}
 	for i := range snap.OTel.APMServices {
 		a := &snap.OTel.APMServices[i]

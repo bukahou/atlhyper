@@ -79,6 +79,18 @@ func (f fakeIncidents) GetIncidents(context.Context, aiops.IncidentQueryOpts) ([
 
 func (f fakeIncidents) ActiveImpactOwners(context.Context, string) map[string]string { return nil }
 
+func (f fakeIncidents) GetIncidentSignals(context.Context, string) ([]aiops.MemberSignal, error) {
+	return nil, nil
+}
+
+// incidentFor 主体对上这个服务的第一起；没有为空串
+func incidentFor(snap *cluster.ClusterSnapshot, active []*aiops.Incident, namespace, service, env string) string {
+	for _, inc := range incidentsOf(snap, active, namespace, service, env) {
+		return inc.ID
+	}
+	return ""
+}
+
 type fakeSnaps struct{ snap *cluster.ClusterSnapshot }
 
 func (f fakeSnaps) GetSnapshot(string) (*cluster.ClusterSnapshot, error) { return f.snap, nil }
@@ -96,7 +108,7 @@ func stat(k apm.ErrorGroupKey, n int64, first time.Time) apm.ErrorGroupStat {
 
 func newTestService(t *testing.T, agent *fakeAgent, now time.Time) (*Service, database.ErrorGroupRepository) {
 	r := openRepo(t)
-	s := NewErrorGroupService(r, agent, fakeAgents{}, fakeIncidents{list: []*aiops.Incident{{ID: "inc-7", SubjectNamespace: "shop", SubjectName: "checkout"}}}, nil)
+	s := NewErrorGroupService(r, agent, fakeAgents{}, fakeIncidents{list: []*aiops.Incident{{ID: "inc-7", Subject: "shop/service/checkout", SubjectNamespace: "shop", SubjectName: "checkout"}}}, nil)
 	s.now = func() time.Time { return now }
 	return s, r
 }

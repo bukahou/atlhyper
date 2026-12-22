@@ -19,7 +19,7 @@ func withAdminConfig(t *testing.T, username string) {
 func TestInitDefaultAdmin_RejectsNonConformingUsername(t *testing.T) {
 	for _, name := range []string{"Ops-Admin", "ab", "ops@example.com"} {
 		withAdminConfig(t, name)
-		db := openTestDB(t)
+		db := openTestDBAt(t, latestVersion(t))
 		if err := migrate(db); err == nil {
 			t.Errorf("%q：应启动失败", name)
 		}
@@ -30,10 +30,7 @@ func TestInitDefaultAdmin_RejectsNonConformingUsername(t *testing.T) {
 
 	// 阳性对照
 	withAdminConfig(t, "ops-admin")
-	db := openTestDB(t)
-	if err := migrate(db); err != nil {
-		t.Fatal(err)
-	}
+	db := openLatestTestDB(t)
 	if n := scalar(t, db, "SELECT COUNT(*) FROM users WHERE username = 'ops-admin' AND role = 3"); n != "1" {
 		t.Errorf("应建出管理员：%s", n)
 	}
@@ -42,10 +39,7 @@ func TestInitDefaultAdmin_RejectsNonConformingUsername(t *testing.T) {
 // 已有的管理员行（改版前按不合规则的账号建的）：照常启动，行不动
 func TestInitDefaultAdmin_KeepsExistingNonConformingRow(t *testing.T) {
 	withAdminConfig(t, "ops-admin")
-	db := openTestDB(t)
-	if err := migrate(db); err != nil {
-		t.Fatal(err)
-	}
+	db := openLatestTestDB(t)
 	if _, err := db.Exec("UPDATE users SET username = 'Ops-Admin' WHERE username = 'ops-admin'"); err != nil {
 		t.Fatal(err)
 	}
@@ -62,10 +56,7 @@ func TestInitDefaultAdmin_KeepsExistingNonConformingRow(t *testing.T) {
 func TestInitDefaultAdmin_LogsExportUserIDOnly(t *testing.T) {
 	exported, local := loggertest.CaptureExport(t)
 	withAdminConfig(t, "ops-admin")
-	db := openTestDB(t)
-	if err := migrate(db); err != nil {
-		t.Fatal(err)
-	}
+	db := openLatestTestDB(t)
 	if err := migrate(db); err != nil {
 		t.Fatal(err)
 	}

@@ -88,12 +88,12 @@ export function SamplesCard({ d, keepRange }: { d: ErrorGroupDetail; keepRange: 
   );
 }
 
-export function LogsCard({ d }: { d: ErrorGroupDetail }) {
+export function LogsCard({ d, keepRange }: { d: ErrorGroupDetail; keepRange: PathRange }) {
   const { t } = useI18n();
   const x = t.ui.errors.detail.logs;
   const now = useNow(60_000);
   return (
-    <Card title={x.title} aside={<UiLink href={paths.logs(d.group.service)}>{x.aside}</UiLink>}>
+    <Card title={x.title} aside={<UiLink href={paths.logs(d.group.service, keepRange)}>{x.aside}</UiLink>}>
       {d.locks.logs ? (
         <div className="card-bd">
           <Locked need="logs.read" />
