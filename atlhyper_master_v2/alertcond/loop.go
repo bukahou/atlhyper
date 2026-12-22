@@ -175,9 +175,17 @@ func (st *condState) alignWithIncident(inc *aiops.Incident, now time.Time, recov
 	return true
 }
 
+// round 一轮里读数据、判条件共用的时限
+func (s *Service) round() (context.Context, context.CancelFunc) {
+	if s.newRound != nil {
+		return s.newRound(s.ctx)
+	}
+	return context.WithTimeout(s.ctx, tickTimeout)
+}
+
 // tick 判一轮：启用的条件 + 还有进度的条件（停用、删掉的按回到线内处理），再判自带条件（见 builtin.go）
 func (s *Service) tick() {
-	ctx, cancel := context.WithTimeout(s.ctx, tickTimeout)
+	ctx, cancel := s.round()
 	defer cancel()
 	rows, err := s.repo.List(ctx, "")
 	if err != nil {
@@ -244,11 +252,24 @@ func (s *Service) tick() {
 	}
 	s.mu.Unlock()
 
-	// 落库与通知在锁外做：订阅者可能较慢
-	for _, e := range out {
-		s.sink.RecordExternalTransition(ctx, e.transition, e.risk)
-	}
-	s.saveProgress(ctx, progress)
+	// 落库与通知在锁外做：订阅者可能较慢。写不用这一轮的时限，也不共用一个：读探测状态等到超时会把整轮时间用完，
+	// 接着用它写就一定写不进——事件变化晚一步才进库，判断进度丢这一轮，重启后接不上
+	s.writeWithin(func(ctx context.Context) {
+		for _, e := range out {
+			s.sink.RecordExternalTransition(ctx, e.transition, e.risk)
+		}
+	})
+	s.writeWithin(func(ctx context.Context) { s.saveProgress(ctx, progress) })
+}
+
+// writeTimeout 一轮判完之后写库的时限：事件变化、判断进度各有各的
+const writeTimeout = 10 * time.Second
+
+// writeWithin 用单独的时限写库；停止时也写完这一次（Stop 等这一轮结束）
+func (s *Service) writeWithin(write func(ctx context.Context)) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ctx), writeTimeout)
+	defer cancel()
+	write(ctx)
 }
 
 // openHosts 进行中的事件按（集群, 对象）
