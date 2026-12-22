@@ -75,11 +75,6 @@ export function deleteProvider(id: number) {
   return del<{ status: string }>(`/api/v2/ai/providers/${id}`);
 }
 
-// AI 設定取得
-export function getAISettings(signal?: AbortSignal) {
-  return get<AISettings>("/api/v2/ai/settings", undefined, signal);
-}
-
 // 角色分配
 export function updateProviderRoles(id: number, roles: AIRole[]) {
   return put<{ message: string; roles: string[] }>(

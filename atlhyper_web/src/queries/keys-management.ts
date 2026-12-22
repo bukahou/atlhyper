@@ -55,7 +55,6 @@ export const aiSettingsKeys = {
   /** 后台调查与复盘的写作语言 */
   writingLanguage: () => ["ai-settings", "writing-language"] as const,
   /** AI 对话是否可用（有没有给 chat 角色分配 Provider） */
-  chatReadiness: () => ["ai-settings", "chat-readiness"] as const,
   /** 某个角色的全部调用记录（不分页数）。只用来按前缀匹配 */
   usageReports: (role: string) => ["ai-settings", "usage-reports", { role }] as const,
 };

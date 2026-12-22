@@ -8,7 +8,8 @@ import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react
 import { createProvider, deleteProvider, getBudgets, listProviders, updateBudget, updateProvider, updateProviderRoles, type AIProvider, type AIRole, type BudgetUpdateRequest, type ProviderCreateRequest, type ProviderUpdateRequest } from "@/api/ai-provider";
 import { getAutonomy, setAutonomy, type AutonomyUpdate } from "@/api/ai-autonomy";
 import { getWritingLanguage, setWritingLanguage } from "@/api/ai-writing-language";
-import { aiSettingsKeys } from "./keys";
+import { aiChatKeys, aiSettingsKeys } from "./keys";
+import { listField } from "@/lib/unreadable";
 
 // ============================================================
 // 读
@@ -31,7 +32,7 @@ export function aiProvidersQuery(canViewAISettings: boolean) {
 export function aiBudgetsQuery(canViewAISettings: boolean) {
   return queryOptions({
     queryKey: aiSettingsKeys.budgets(),
-    queryFn: async ({ signal }) => (await getBudgets(signal)).data.data ?? [],
+    queryFn: async ({ signal }) => listField((await getBudgets(signal)).data.data),
     enabled: canViewAISettings,
   });
 }
@@ -41,14 +42,14 @@ export function aiBudgetsQuery(canViewAISettings: boolean) {
 // ============================================================
 
 /**
- * Provider 或角色分配变了：Provider 列表、角色总览、「AI 对话是否可用」都跟着变。
+ * Provider 或角色分配变了：Provider 列表、角色总览、对话列表里的「有没有给对话分配模型」都跟着变。
  * 返回的 Promise 在重取完成后结束 —— 保存按钮转圈停下时，界面上已经是新数据。
  */
 function invalidateProviderAssignments(client: QueryClient): Promise<unknown> {
   return Promise.all([
     client.invalidateQueries({ queryKey: aiSettingsKeys.providers() }),
     client.invalidateQueries({ queryKey: aiSettingsKeys.roles() }),
-    client.invalidateQueries({ queryKey: aiSettingsKeys.chatReadiness() }),
+    client.invalidateQueries({ queryKey: aiChatKeys.conversations() }),
   ]);
 }
 

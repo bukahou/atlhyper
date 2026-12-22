@@ -15,9 +15,9 @@ vi.mock("@/api/ai-provider", () => api);
 
 import type { AIProvider } from "@/api/ai-provider";
 import { aiProvidersQuery, assignAIRoleMutation, createAIProviderMutation, deleteAIProviderMutation, updateAIBudgetMutation, updateAIProviderMutation } from "./ai-settings";
-import { aiSettingsKeys } from "./keys";
+import { aiChatKeys, aiSettingsKeys } from "./keys";
 
-const assignmentKeys = [aiSettingsKeys.providers(), aiSettingsKeys.roles(), aiSettingsKeys.chatReadiness()];
+const assignmentKeys = [aiSettingsKeys.providers(), aiSettingsKeys.roles(), aiChatKeys.conversations()];
 
 function clientWithCache(): QueryClient {
   const client = new QueryClient();

@@ -111,7 +111,8 @@ export const askJa: typeof askZh = {
   recentMeta: "{time} · メッセージ {n} 件",
   noRecent: "まだ調査していません。",
   autoDelete: "{n} 日間質問のない会話は自動的に削除されます。",
-  notReady: "AI がまだ設定されていません（対話にモデルが割り当てられていません）。先に設定してください。",
+  notReady: "まだ質問できません：対話にモデルが割り当てられていません。",
+  notReadyAskAdmin: "管理者に設定で割り当ててもらってください。",
   settings: "設定へ",
   suggestions: [
     { icon: "alert", q: "いま注意すべきことは？", sub: "リスクの高いエンティティと進行中のインシデントを見る" },

@@ -50,7 +50,6 @@ export const aiData = {
     incidentId: "", traceId: AI_CALL.traceId, spanId: AI_CALL.spanId, use: chat, startedAt: ago(3 * MINUTE), durationMs: 18500, waitingModelMs: 14800, rounds: 2, tools: 1, tokens: tokens(36400, 820), models: ["example-model"], failed: false, reason: "", toolReturned: 1, toolErrors: 0, steps,
     perRound: [{ round: 1, tokens: 18200, cacheRead: 9000 }, { round: 2, tokens: 18200, cacheRead: 15200 }], longestRound: steps[2], usual: { roundsVs: "same", roundsDiff: 0, rounds: 2.4, tokens: 19200, durationMs: 21400, basis: 210 }, contentCaptured: false, stepsTruncated: false,
   },
-  "GET /api/v2/ai/settings": { chatReady: true },
   "GET /api/v2/ai/conversations/{id}/messages": [
     message(1, "user", "Why did checkout get slow in the last 24 hours?"),
     message(2, "assistant", "Checkout slowed down after release **3.5.6**.\n\n1. P95 rose from 230 ms to 1.2 s.\n2. 71% of the time is spent in `SELECT orders`.\n\n| Window | P95 |\n| --- | --- |\n| Before | 230 ms |\n| After | 1.2 s |", { toolCalls: [{ id: "tool-1", name: "query_service", params: '{"service":"checkout"}', target: "shop/checkout" }], end: "answered" }),

@@ -51,7 +51,7 @@ export const sessionData = {
       headline: { status: "live", at: ago(12) },
     },
   },
-  "GET /api/v2/ai/conversations": { conversations, retentionDays: 30 },
+  "GET /api/v2/ai/conversations": { conversations, retentionDays: 30, chatReady: true },
   "GET /api/v2/aiops/incidents/stats": {
     totalIncidents: 9,
     activeIncidents: 1,
