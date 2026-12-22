@@ -75,7 +75,7 @@ kbd{font:500 11px/1 var(--f-mono);color:var(--fg3);border:1px solid var(--line2)
 .user > span{line-height:1.25;font-size:13px;flex:1;min-width:0} /* 改动：只管直接子元素，账号菜单（渲染在 .user 里）中的分段按钮与图标不受影响 */
 .user > span small{display:block;color:var(--fg3);font-size:11.5px}
 .main{min-width:0}
-.top{position:sticky;top:0;z-index:5;height:52px;display:flex;align-items:center;gap:14px;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{position:sticky;top:0;z-index:5;height:52px;display:flex;align-items:center;gap:14px;background:var(--bg);border-bottom:1px solid var(--line);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .crumb{display:flex;align-items:center;gap:8px;color:var(--fg3);font-size:13.5px;white-space:nowrap;min-width:0}
 .crumb a:hover{color:var(--fg)}
 .crumb b{color:var(--fg);font-weight:500;overflow:hidden;text-overflow:ellipsis;min-width:0} /* 改动：min-width:0 让最后一段在窄屏可以收缩出省略号 */
