@@ -76,6 +76,7 @@ func runReadings(t *testing.T, rc readingCase) readingRun {
 		if err := proc.ProcessSnapshot(context.Background(), mergeCluster, &wire); err != nil {
 			t.Fatal(err)
 		}
+		proc.WaitIdle()
 		for _, a := range m.anomalyCache[mergeCluster] {
 			if a.EntityKey == readingService && a.IsAnomaly && (a.MetricName == "apm_high_error_rate" || a.MetricName == "apm_high_p99_latency") {
 				run.displayed++

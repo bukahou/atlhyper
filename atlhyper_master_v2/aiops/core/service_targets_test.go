@@ -86,7 +86,7 @@ func targetSnap(mode string, at time.Time) (*cluster.ClusterSnapshot, string, st
 type targetRun struct {
 	*mergeEngine
 	start time.Time
-	proc  processor.Processor
+	proc  processor.SnapshotProcessor
 }
 
 func newTargetRun(t *testing.T) *targetRun {
@@ -112,6 +112,7 @@ func (r *targetRun) feed(t *testing.T, i int, snap *cluster.ClusterSnapshot) {
 	if err = r.proc.ProcessSnapshot(t.Context(), mergeCluster, &wire); err != nil {
 		t.Fatal(err)
 	}
+	r.proc.WaitIdle()
 }
 
 // transitions 主体的开立、升级次数与用过的事件号

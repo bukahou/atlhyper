@@ -4,14 +4,14 @@ package processor
 
 import "AtlHyper/model_v3/apm"
 
-// apmReadings 一个集群每个服务上一次收到的最新服务端 span 时间、最近一个慢请求的时间与窗口里的失败数（只在这个集群的接收锁内用）
+// apmReadings 上一次处理的那份快照里，一个集群每个服务的最新服务端 span 时间、最近一个慢请求的时间与窗口里的失败数（只在这个集群的接收锁内用）
 type apmReadings struct {
 	latest map[apm.ServiceRef]int64
 	slow   map[apm.ServiceRef]int64
 	errors map[apm.ServiceRef]int64
 }
 
-// mark 标出与上一次收到的是同一批请求的行（最新 span 时间没往前走）：照样存、照样给页面，
+// mark 标出与上一次处理的是同一批请求的行（最新 span 时间没往前走）：照样存、照样给页面，
 // 但下游不当新读数。不带时间的行（旧版 Agent）不标，与原来一样每轮都算。
 // 同时标出新读数里窗口失败数比上一次读到的多的行（NewErrors，判据见字段说明），与没有新的慢请求的行（SlowRepeated）。
 // 只记这一轮出现的服务：窗口里已没有请求的服务忘掉，之后再出现时按新读数算（失败数按没读到过，不认新的失败）
