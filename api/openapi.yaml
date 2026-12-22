@@ -19285,8 +19285,11 @@ components:
     ServiceMapView:
       type: object
       additionalProperties: false
-      required: [nodes, edges, hosts, idleAfterSeconds]
+      required: [nodes, edges, hosts, idleAfterSeconds, entryWindowSeconds]
       properties:
+        entryWindowSeconds:
+          type: integer
+          description: 入口（kind 为 entry）的状态按最近多长一段的错误率与 P95 判（秒），入口的说明用
         idleAfterSeconds:
           type: integer
           description: 服务之间的调用多久没见到算最近没调用（秒；与 AIOps 保留调用关系的查询窗口同一个数），图例用

@@ -7,6 +7,8 @@
 import type { ServiceMapView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
 import { msText, rpsText } from "@/ui/format/number";
+import { fill } from "@/ui/format/template";
+import { spanText } from "@/ui/format/time";
 import { Btn, Dot, Meter, Tag, type Tone } from "@/ui/primitives/basic";
 import { Kv } from "@/ui/primitives/layout";
 import { paths } from "@/ui/paths";
@@ -44,7 +46,7 @@ export function MapSide({ graph, selected }: { graph: ServiceMapView; selected: 
           <Tag tone={n.status.code === "ok" ? "" : tone}>{s.status[n.status.code] ?? n.status.code}</Tag>
         </span>
       </div>
-      {n.kind === "entry" && <p className="sm mut2">{s.graph.side.entryNote}</p>}
+      {n.kind === "entry" && <p className="sm mut2">{fill(s.graph.side.entryNote, { span: spanText(graph.entryWindowSeconds, t.ui.time.span) })}</p>}
       {n.kind !== "entry" && (
         <Kv
           rows={[

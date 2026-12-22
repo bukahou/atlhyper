@@ -56,7 +56,7 @@ export const servicesZh = {
     legend: { ok: "正常", warn: "受波及", crit: "出问题", idle: "虚线：最近 {span}没有调用，不再沿它传风险、归到源头或算被连带", hint: "点一个方块看它的详情" },
     empty: "这段时间没有拓扑数据。",
     aria: "服务依赖图",
-    side: { open: "打开服务详情", none: "没有。", entryNote: "入口的状态：最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标。" },
+    side: { open: "打开服务详情", none: "没有。", entryNote: "入口的状态：最近 {span}这个域名的错误率与 P95 对它的 SLO 目标。" },
     hosts: { show: "显示所在节点", hide: "收起所在节点", hint: "按所在的 K8s 节点归组；点节点名，图上标出它上面的服务", none: "对不上 K8s Service 的服务没有节点信息。", troubled: "{n} 个有异常", open: "节点详情" },
   },
   detail: {
