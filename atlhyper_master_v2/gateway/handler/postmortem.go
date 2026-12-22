@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -39,9 +40,23 @@ func (h *PostmortemHandler) Update(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// PostmortemDraftRequest 起草的请求体（可以不带）
+type PostmortemDraftRequest struct {
+	// ReplaceEdited 现在的稿有人写过或改过时，确认用新稿换掉整篇正文；不带时有人改过的不起草（409 postmortem_edited）
+	ReplaceEdited bool `json:"replaceEdited"`
+}
+
 // Draft POST /api/v2/aiops/incidents/{id}/postmortem/draft：后台起草，立即返回（drafting = true）
 func (h *PostmortemHandler) Draft(w http.ResponseWriter, r *http.Request) {
-	h.do(w, r, func(id string) (*model.Postmortem, error) { return h.svc.Draft(r.Context(), id, RequesterOf(r)) })
+	h.do(w, r, func(id string) (*model.Postmortem, error) {
+		var in PostmortemDraftRequest
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPostmortemBody))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&in); err != nil && !errors.Is(err, io.EOF) { // 不带请求体 = 都用默认
+			return nil, errBadBody
+		}
+		return h.svc.Draft(r.Context(), id, RequesterOf(r), in.ReplaceEdited)
+	})
 }
 
 // Confirm POST /api/v2/aiops/incidents/{id}/postmortem/confirm（确认人取自登录主体）
@@ -76,6 +91,8 @@ func (h *PostmortemHandler) do(w http.ResponseWriter, r *http.Request, fn func(i
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
 	case errors.Is(err, model.ErrPostmortemState):
 		WriteViewError(w, http.StatusConflict, CodePostmortemState, err.Error())
+	case errors.Is(err, model.ErrPostmortemEdited):
+		WriteViewError(w, http.StatusConflict, CodePostmortemEdited, err.Error())
 	case errors.Is(err, model.ErrPostmortemDrafting):
 		WriteViewError(w, http.StatusConflict, CodeDrafting, err.Error())
 	case err != nil:

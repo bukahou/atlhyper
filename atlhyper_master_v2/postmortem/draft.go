@@ -13,7 +13,7 @@ import (
 )
 
 // Draft 见 Postmortems
-func (s *Service) Draft(ctx context.Context, incidentID string, by toolbase.Actor) (*model.Postmortem, error) {
+func (s *Service) Draft(ctx context.Context, incidentID string, by toolbase.Actor, replaceEdited bool) (*model.Postmortem, error) {
 	if s.drafter == nil {
 		return nil, model.ErrPostmortemNoDrafting
 	}
@@ -23,6 +23,9 @@ func (s *Service) Draft(ctx context.Context, incidentID string, by toolbase.Acto
 	}
 	if !ended(d.State) || row.Status == model.PostmortemConfirmed {
 		return nil, model.ErrPostmortemState
+	}
+	if row.Edited && !replaceEdited {
+		return nil, model.ErrPostmortemEdited
 	}
 	if !s.startDraft(incidentID, &by) {
 		return nil, model.ErrPostmortemDrafting
@@ -179,6 +182,7 @@ func (s *Service) draft(incidentID, before string, by *toolbase.Actor) error {
 		return err
 	}
 	row.Status, row.DraftModel, row.DraftedAt, row.DraftError, row.UpdatedAt, row.SkipReason = model.PostmortemDraft, got.Model, now, "", now, ""
+	row.DraftEvidenceAt, row.DraftReportID, row.Edited = got.EvidenceAt, got.ReportID, false
 	return s.repo.Save(save, row)
 }
 

@@ -1,5 +1,5 @@
 /** 事件：计划内的单独看得见；详情页第一屏就有原因与怎么办，序号与标题在同一行 */
-import { ACTIVE_INCIDENT, activeIncident, investigation, plannedDetail, plannedIncident, rolledBackPlan } from "./data/incidents";
+import { ACTIVE_INCIDENT, activeIncident, investigation, plannedDetail, plannedIncident, resolvedIncidents, rolledBackPlan } from "./data/incidents";
 import { infraData } from "./data/infra";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
@@ -83,7 +83,7 @@ test("事件详情：上一起事件留下、没有改回的改动看得到，�
 });
 
 test("事件详情：方案没读到时写没取到，不当成没有方案", async ({ page, app, backend, consoleErrors, t }) => {
-  backend.on("GET /api/v2/plans", () => new Failure(500, { error: "db busy" }));
+  backend.on("GET /api/v2/plans", () => new Failure(400, { error: "bad request", code: "invalid_params" }));
   await app.open(paths.incident(ACTIVE_INCIDENT));
   const block = page.locator(".if-plans").filter({ hasText: t.ui.incidentPage.next.plans });
   await expect(block.getByText(t.ui.states.loadFailed)).toBeVisible();
@@ -108,4 +108,31 @@ test("事件详情：没查完事件就恢复了的结论，在原因上面写�
   await expect(note).toContainText(before);
   const cause = page.getByText(investigation.findings.rootCause.statement).first();
   expect((await note.boundingBox())!.y).toBeLessThan((await cause.boundingBox())!.y);
+});
+
+test("复盘：草稿之后又有新的调查、又复发了写在稿上；有人改过的稿重新起草要先确认", async ({ page, app, backend, t }) => {
+  const s = t.ui.incidents.postmortem;
+  const draft = {
+    autoSkipped: null, groupedWith: "", groupKind: "" as const, linkedTo: "", incidentId: resolvedIncidents[0].id, clusterId: activeIncident.clusterId, status: "draft" as const, required: true, ready: true,
+    times: { detectSeconds: 60, notifySeconds: 95, ackSeconds: null, recoverSeconds: 900, lostClosedAt: null },
+    sections: { summary: "Checkout was slow for 15 minutes.", impact: "", rootCause: "", recovery: "", improvements: [] }, actionItems: [],
+    draftedBy: { model: "m1", at: investigation.startedAt, evidenceAt: investigation.evidenceAt, reportId: 301 }, draftStale: true, draftStaleBy: ["new_investigation" as const, "recurred" as const], edited: true,
+    drafting: false, draftError: "", confirmedBy: "", confirmedAt: "", updatedAt: investigation.startedAt,
+  };
+  backend.on("GET /api/v2/aiops/incidents/{id}/postmortem", draft);
+  backend.on("POST /api/v2/aiops/incidents/{id}/postmortem/draft", { ...draft, drafting: true });
+  await app.open(paths.incident(resolvedIncidents[0].id));
+  const card = page.locator("details").filter({ hasText: s.title }).filter({ has: page.locator(".pm") }).last();
+  await card.locator("summary").first().click();
+  const note = card.getByRole("status");
+  await expect(note).toContainText(s.draftStaleBy.new_investigation);
+  await expect(note).toContainText(s.draftStaleBy.recurred);
+
+  await card.getByRole("button", { name: s.redraft }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(s.redraftBody)).toBeVisible();
+  expect(backend.callsTo("POST /api/v2/aiops/incidents/{id}/postmortem/draft")).toHaveLength(0);
+  await dialog.getByRole("button", { name: s.redraft }).click();
+  await app.settled();
+  expect(backend.callsTo("POST /api/v2/aiops/incidents/{id}/postmortem/draft").map((c) => c.body)).toEqual([{ replaceEdited: true }]);
 });

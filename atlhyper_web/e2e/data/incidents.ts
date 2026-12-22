@@ -252,7 +252,7 @@ export const incidentsData = {
   "GET /api/v2/aiops/incidents/{id}/evidence": ({ query }) => ({ ...evidence, laneKey: query.get("lane") ?? evidence.laneKey }),
   "GET /api/v2/aiops/incidents/{id}/investigation": ({ params }) => (params.id === plannedIncident.id ? notInvestigated : investigation),
   "GET /api/v2/aiops/incidents/{id}/postmortem": {
-    autoSkipped: null, groupedWith: "", groupKind: "", linkedTo: "", draftStale: false, incidentId: ACTIVE_INCIDENT, clusterId: CLUSTER, status: "none", required: true, ready: false,
+    autoSkipped: null, groupedWith: "", groupKind: "", linkedTo: "", draftStale: false, draftStaleBy: [], edited: false, incidentId: ACTIVE_INCIDENT, clusterId: CLUSTER, status: "none", required: true, ready: false,
     times: { detectSeconds: 60, notifySeconds: 95, ackSeconds: null, recoverSeconds: null, lostClosedAt: null }, sections: { summary: "", impact: "", rootCause: "", recovery: "", improvements: [] },
     actionItems: [], draftedBy: null, drafting: false, draftError: "", confirmedBy: "", confirmedAt: "", updatedAt: "",
   },

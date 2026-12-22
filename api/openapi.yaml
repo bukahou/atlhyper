@@ -3184,6 +3184,12 @@ paths:
         schema:
           type: string
           maxLength: 64
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostmortemDraftRequest'
       responses:
         '200':
           description: 成功
@@ -3204,7 +3210,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 事件还没恢复、复盘已确认（postmortem_state），或正在起草（drafting）
+          description: 事件还没恢复、复盘已确认（postmortem_state），正在起草（drafting），或现在的稿有人改过、没带 replaceEdited（postmortem_edited）
           content:
             application/json:
               schema:
@@ -9190,6 +9196,7 @@ components:
       - lower_unproven
       - plan_result_pending
       - postmortem_state
+      - postmortem_edited
       - drafting
       - internal
       - no_snapshot
@@ -14261,10 +14268,17 @@ components:
         limitSeconds:
           type: integer
           description: reason = short_self_recovered：累计异常不到多少秒算很快（业务参数，后端给）；其余原因为 0（没有门槛）
+    PostmortemDraftRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        replaceEdited:
+          type: boolean
+          description: 现在的稿有人写过或改过时，确认用新稿换掉整篇正文
     Postmortem:
       type: object
       additionalProperties: false
-      required: [incidentId, clusterId, status, required, ready, times, sections, actionItems, draftedBy, draftStale, drafting, draftError, confirmedBy, confirmedAt, updatedAt, groupedWith, groupKind, linkedTo, autoSkipped]
+      required: [incidentId, clusterId, status, required, ready, times, sections, actionItems, draftedBy, draftStale, draftStaleBy, edited, drafting, draftError, confirmedBy, confirmedAt, updatedAt, groupedWith, groupKind, linkedTo, autoSkipped]
       properties:
         autoSkipped:
           nullable: true
@@ -14283,7 +14297,16 @@ components:
           description: 这一起按依赖路径归到了源头下（与事件的 rootIncidentId 同一份，解除了也算）：复盘在源头那一起（事件号），只自动起草源头的；其余为空串
         draftStale:
           type: boolean
-          description: 起草之后又有了新的调查结论，稿子可能过时（只对待确认的稿）
+          description: 起草之后又有了新的调查或又复发了，稿子可能过时（只对待确认的稿）
+        draftStaleBy:
+          type: array
+          description: 过时的原因（从草稿取材料的时刻算，可以两样都有）；没过时为空数组
+          items:
+            type: string
+            enum: [new_investigation, recurred]
+        edited:
+          type: boolean
+          description: 现在的正文有人写过或改过：重新起草要带 replaceEdited（会换掉整篇正文）
         incidentId:
           type: string
         clusterId:
@@ -14331,12 +14354,20 @@ components:
           type: object
           nullable: true
           additionalProperties: false
-          required: [model, at]
+          required: [model, at, evidenceAt, reportId]
           properties:
             model:
               type: string
             at:
               type: string
+              description: 起草完的时刻
+            evidenceAt:
+              type: string
+              description: 按几点的情况写的（开始取材料的时刻；改版前起草的没记，与 at 相同）
+            reportId:
+              type: integer
+              format: int64
+              description: 依据哪一份调查报告；起草时还没有调查、或改版前起草的为 0
         drafting:
           type: boolean
         draftError:

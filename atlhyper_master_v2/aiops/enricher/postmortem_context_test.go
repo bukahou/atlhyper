@@ -94,8 +94,12 @@ func TestDraftPostmortem_ContextReadableWithPlans(t *testing.T) {
 	e := NewEnricher(repo, &historyReportRepo{earlier: []*database.AIReport{{ID: 9, Role: "analysis", Findings: earlierFindings}}}, aiSvc)
 	e.SetPlanSource(sandboxPlans())
 	e.SetTimeZone(time.FixedZone("JST", 9*3600))
-	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil); err != nil {
+	draft, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if draft.ReportID != 9 || draft.EvidenceAt.IsZero() {
+		t.Errorf("稿要带依据：哪一份调查 %d、几点的情况 %s", draft.ReportID, draft.EvidenceAt)
 	}
 	prompt := aiSvc.req.UserPrompt
 	for _, want := range []string{

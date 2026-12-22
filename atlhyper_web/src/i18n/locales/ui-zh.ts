@@ -171,6 +171,7 @@ export const uiZh = {
       lower_unproven: "证明不了实际用量中间一直有读数，调低申请只给估算，没有生成方案",
       plan_result_pending: "指令没能下发，集群没有改动；结果暂时写不进库，恢复后自动补记",
       postmortem_state: "复盘现在的状态不允许这样做",
+      postmortem_edited: "这份复盘有人改过，重新起草要先确认",
       drafting: "AI 正在起草，稍后再试",
       internal: "服务出错了，稍后再试",
       no_snapshot: "这个集群还没有上报数据",

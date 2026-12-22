@@ -3956,7 +3956,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "node_nic_down" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -6702,6 +6702,10 @@ export interface components {
             /** @description reason = short_self_recovered：累计异常不到多少秒算很快（业务参数，后端给）；其余原因为 0（没有门槛） */
             limitSeconds: number;
         };
+        PostmortemDraftRequest: {
+            /** @description 现在的稿有人写过或改过时，确认用新稿换掉整篇正文 */
+            replaceEdited?: boolean;
+        };
         Postmortem: {
             /** @description 复盘是 AtlHyper 自己标的「不需要」（status = skipped）：原因码与当时按的门槛；人标的、其余状态为 null。仍可以起草（起草后为 null） */
             autoSkipped: components["schemas"]["PostmortemAutoSkip"] | null;
@@ -6714,8 +6718,12 @@ export interface components {
             groupKind: "" | "simultaneous" | "replicas" | "node" | "release";
             /** @description 这一起按依赖路径归到了源头下（与事件的 rootIncidentId 同一份，解除了也算）：复盘在源头那一起（事件号），只自动起草源头的；其余为空串 */
             linkedTo: string;
-            /** @description 起草之后又有了新的调查结论，稿子可能过时（只对待确认的稿） */
+            /** @description 起草之后又有了新的调查或又复发了，稿子可能过时（只对待确认的稿） */
             draftStale: boolean;
+            /** @description 过时的原因（从草稿取材料的时刻算，可以两样都有）；没过时为空数组 */
+            draftStaleBy: ("new_investigation" | "recurred")[];
+            /** @description 现在的正文有人写过或改过：重新起草要带 replaceEdited（会换掉整篇正文） */
+            edited: boolean;
             incidentId: string;
             clusterId: string;
             /** @enum {string} */
@@ -6741,7 +6749,15 @@ export interface components {
             actionItems: components["schemas"]["PostmortemActionItem"][];
             draftedBy: {
                 model: string;
+                /** @description 起草完的时刻 */
                 at: string;
+                /** @description 按几点的情况写的（开始取材料的时刻；改版前起草的没记，与 at 相同） */
+                evidenceAt: string;
+                /**
+                 * Format: int64
+                 * @description 依据哪一份调查报告；起草时还没有调查、或改版前起草的为 0
+                 */
+                reportId: number;
             } | null;
             drafting: boolean;
             /** @description 上一次起草失败的原因代码（与 AI 接口同一套 ai_*），没有为空串 */
@@ -16214,7 +16230,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PostmortemDraftRequest"];
+            };
+        };
         responses: {
             /** @description 成功 */
             200: {
@@ -16243,7 +16263,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 事件还没恢复、复盘已确认（postmortem_state），或正在起草（drafting） */
+            /** @description 事件还没恢复、复盘已确认（postmortem_state），正在起草（drafting），或现在的稿有人改过、没带 replaceEdited（postmortem_edited） */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -32,6 +32,7 @@ const VIEW_ERROR_CODES = [
   "lower_unproven",
   "plan_result_pending",
   "postmortem_state",
+  "postmortem_edited",
   "drafting",
   "internal",
   "no_snapshot",

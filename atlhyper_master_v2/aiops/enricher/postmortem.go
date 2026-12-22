@@ -124,7 +124,7 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 	if err != nil {
 		return nil, err
 	}
-	findings, _, err := e.latestFindings(ctx, ev)
+	findings, basis, err := e.latestFindings(ctx, ev)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +157,11 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 	if got == nil {
 		return nil, fmt.Errorf("%w：结束原因 %s 却没收到复盘稿", ai.ErrNoReport, result.End)
 	}
-	return &model.DraftedPostmortem{Sections: got.Sections, ActionItems: got.items(), Model: result.Model}, nil
+	out := &model.DraftedPostmortem{Sections: got.Sections, ActionItems: got.items(), Model: result.Model, EvidenceAt: ev.readAt}
+	if basis != nil {
+		out.ReportID = basis.ID
+	}
+	return out, nil
 }
 
 // postmortemTimes 四个时间交给模型的写法：失联关闭的时刻按显示时区写；state 是事件现在的状态（还在恢复观察的另外写明）

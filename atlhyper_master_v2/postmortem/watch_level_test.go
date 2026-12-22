@@ -47,7 +47,7 @@ func TestPostmortem_QueuedAutoDraftSkippedAfterWatch(t *testing.T) {
 		t.Fatalf("改成只看后，排着的自动起草不应调模型：%d", dr.calls)
 	}
 
-	if _, err := s.Draft(context.Background(), "inc-1", toolbase.UserActor(7, "alice", 2)); err != nil {
+	if _, err := s.Draft(context.Background(), "inc-1", toolbase.UserActor(7, "alice", 2), false); err != nil {
 		t.Fatal(err)
 	}
 	s.wg.Wait()

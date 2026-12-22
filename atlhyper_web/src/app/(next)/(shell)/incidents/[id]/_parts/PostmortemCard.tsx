@@ -2,6 +2,7 @@
 
 /**
  * 复盘：四个时间（后端算）、正文、后续要做的；起草中显示进度，起草失败写原因。
+ * 草稿之后又有了新的调查、又复发了时写明按几点的情况写的；有人改过的稿重新起草先确认（不自动重新起草）。
  * 看与改要 incident.manage（没有时上锁）；起草要 ai.analyze。已确认的只读，可导出 Markdown。
  */
 import { useState } from "react";
@@ -63,17 +64,19 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
   const act = useMutation(postmortemActionMutation());
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [redrafting, setRedrafting] = useState(false);
   const duration = (sec: number) => durationLabel(sec, t.ui.incidents.duration);
 
   if (!p.ready) return <div className="card-bd mut">{incident.planned ? t.ui.expected.postmortemNotReady : p.required ? s.notReadyRequired : s.notReadyOptional}</div>;
 
-  const run = (action: PostmortemAction, done: string) =>
+  const run = (action: PostmortemAction, done: string, replaceEdited = false) =>
     act.mutate(
-      { id: p.incidentId, action },
+      { id: p.incidentId, action, replaceEdited },
       {
         onSuccess: () => {
           toast(done);
           setConfirming(false);
+          setRedrafting(false);
         },
         onError: (e) => {
           const code = isAxiosError(e) ? e.response?.data?.code : undefined;
@@ -90,6 +93,10 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
     a.click();
     URL.revokeObjectURL(url);
   };
+  const stale =
+    p.draftStale && p.draftedBy
+      ? fill(s.draftStale, { time: shortDateTime(p.draftedBy.evidenceAt, new Date()), why: p.draftStaleBy.map((k) => s.draftStaleBy[k]).join("、") })
+      : "";
   const confirmed = p.status === "confirmed";
   const hasContent = p.status === "draft" || confirmed;
 
@@ -118,7 +125,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
         })}
       </div>
       {p.drafting && <p className="pm-note">{s.drafting}</p>}
-      {!p.drafting && p.draftStale && <p className="pm-note warn">{s.draftStale}</p>}
+      {!p.drafting && stale && <p className="pm-note warn" role="status">{stale}</p>}
       {!p.drafting && p.draftError && <p className="pm-note crit">{fill(s.draftFailed, { reason: aiCodeMessage(p.draftError, t.aiops.ai) })}</p>}
       {editing ? (
         <PostmortemEditor p={p} onDone={() => setEditing(false)} />
@@ -140,7 +147,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
           {!confirmed && <Btn small onClick={() => setEditing(true)}>{s.edit}</Btn>}
           {!confirmed &&
             (can("ai.analyze") ? (
-              <Btn small disabled={p.drafting || act.isPending} onClick={() => run("draft", s.draftingToast)}>{hasContent ? s.redraft : s.draft}</Btn>
+              <Btn small disabled={p.drafting || act.isPending} onClick={() => (p.edited ? setRedrafting(true) : run("draft", s.draftingToast))}>{hasContent ? s.redraft : s.draft}</Btn>
             ) : (
               <LockedAction need="ai.analyze">{s.draft}</LockedAction>
             ))}
@@ -150,7 +157,13 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
       )}
       {confirming && (
         <ConfirmModal title={s.confirmTitle} confirm={s.confirm} pending={act.isPending} onClose={() => setConfirming(false)} onConfirm={() => run("confirm", s.confirmedToast)}>
+          {stale && <p className="sm warn">{stale}</p>}
           <p className="sm mut">{s.confirmBody}</p>
+        </ConfirmModal>
+      )}
+      {redrafting && (
+        <ConfirmModal title={s.redraftTitle} confirm={s.redraft} pending={act.isPending} onClose={() => setRedrafting(false)} onConfirm={() => run("draft", s.draftingToast, true)}>
+          <p className="sm mut">{s.redraftBody}</p>
         </ConfirmModal>
       )}
     </div>

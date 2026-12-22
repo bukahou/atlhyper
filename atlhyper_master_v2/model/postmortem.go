@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
+	"time"
 )
 
 // 复盘的状态
@@ -71,6 +72,9 @@ type DraftedPostmortem struct {
 	Sections    PostmortemSections
 	ActionItems []PostmortemActionItem
 	Model       string
+	// EvidenceAt 按几点的情况写的（开始取材料的时刻）；ReportID 依据哪一份调查报告，没有为 0
+	EvidenceAt time.Time
+	ReportID   int64
 }
 
 // 后续事项能链接到的地方（允许名单）
@@ -86,10 +90,12 @@ const (
 )
 
 var (
-	ErrPostmortemInvalid    = errors.New("复盘内容不合格")
-	ErrPostmortemNotFound   = errors.New("没有这起事件")
-	ErrPostmortemState      = errors.New("事件还没恢复，或复盘已确认")
-	ErrPostmortemDrafting   = errors.New("正在起草")
+	ErrPostmortemInvalid  = errors.New("复盘内容不合格")
+	ErrPostmortemNotFound = errors.New("没有这起事件")
+	ErrPostmortemState    = errors.New("事件还没恢复，或复盘已确认")
+	ErrPostmortemDrafting = errors.New("正在起草")
+	// ErrPostmortemEdited 现在的稿有人写过或改过：重新起草会换掉整篇正文，要先确认
+	ErrPostmortemEdited     = errors.New("这份稿有人改过，重新起草会换掉")
 	ErrPostmortemNoDrafting = errors.New("起草没有接上")
 )
 
@@ -135,7 +141,16 @@ type PostmortemActionItem struct {
 type PostmortemDraftSource struct {
 	Model string `json:"model"`
 	At    string `json:"at"`
+	// EvidenceAt 按几点的情况写的（改版前起草的没记，与 At 相同）；ReportID 依据哪一份调查报告，没有或没记为 0
+	EvidenceAt string `json:"evidenceAt"`
+	ReportID   int64  `json:"reportId"`
 }
+
+// 草稿之后事件又有了什么（Postmortem.DraftStaleBy）
+const (
+	PostmortemStaleInvestigation = "new_investigation" // 又有了新的调查
+	PostmortemStaleRecurred      = "recurred"          // 又复发了
+)
 
 // Postmortem 一起事件的复盘
 type Postmortem struct {
@@ -151,8 +166,12 @@ type Postmortem struct {
 	ActionItems []PostmortemActionItem `json:"actionItems"`
 	// DraftedBy 大模型起草的来源；人从空白写起为 null
 	DraftedBy *PostmortemDraftSource `json:"draftedBy"`
-	// DraftStale 起草之后又有了新的调查结论，稿子可能过时（只对待确认的稿）
+	// DraftStale 起草之后又有了新的调查或又复发了，稿子可能过时（只对待确认的稿）
 	DraftStale bool `json:"draftStale"`
+	// DraftStaleBy 过时的原因（PostmortemStale*，可以两样都有）；没过时为空数组
+	DraftStaleBy []string `json:"draftStaleBy"`
+	// Edited 现在的正文有人写过或改过：重新起草要先确认（会换掉整篇正文）
+	Edited bool `json:"edited"`
 	// Drafting 正在起草（前端据此轮询）；DraftError 上一次起草失败的原因代码（ai.ErrorCode，与 AI 接口同一套），没有为空串
 	Drafting    bool   `json:"drafting"`
 	DraftError  string `json:"draftError"`

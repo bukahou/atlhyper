@@ -33,7 +33,7 @@ export function updatePostmortemMutation() {
 
 export function postmortemActionMutation() {
   return mutationOptions({
-    mutationFn: ({ id, action }: { id: string; action: PostmortemAction }) => postmortemAction(id, action),
+    mutationFn: ({ id, action, replaceEdited }: { id: string; action: PostmortemAction; replaceEdited?: boolean }) => postmortemAction(id, action, replaceEdited),
     onSuccess: (saved, _v, _r, context) => settle(context.client, saved),
   });
 }

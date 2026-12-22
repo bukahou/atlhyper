@@ -206,7 +206,7 @@ func TestPostmortem_EditConfirm(t *testing.T) {
 
 func TestPostmortem_NotReady(t *testing.T) {
 	s, _ := newService(t, detail(aiops.StateIncident, "critical"), &fakeDrafter{}, 1)
-	if _, err := s.Draft(context.Background(), "inc-1", toolbase.UserActor(7, "alice", 2)); !errors.Is(err, model.ErrPostmortemState) {
+	if _, err := s.Draft(context.Background(), "inc-1", toolbase.UserActor(7, "alice", 2), false); !errors.Is(err, model.ErrPostmortemState) {
 		t.Errorf("事件还在进行：不能起草 %v", err)
 	}
 	s2, _ := newService(t, nil, nil, 1)
@@ -240,11 +240,11 @@ func TestPostmortem_DraftFailureAndBusy(t *testing.T) {
 	dr := &fakeDrafter{err: &llm.KindError{Kind: llm.ErrKindRateLimited}, block: make(chan struct{})}
 	s, _ := newService(t, detail(aiops.StateRecovery, "critical"), dr, 1)
 	ctx := context.Background()
-	p, err := s.Draft(ctx, "inc-1", toolbase.UserActor(7, "alice", 2))
+	p, err := s.Draft(ctx, "inc-1", toolbase.UserActor(7, "alice", 2), false)
 	if err != nil || !p.Drafting {
 		t.Fatalf("开始起草：%+v %v", p, err)
 	}
-	if _, err := s.Draft(ctx, "inc-1", toolbase.UserActor(7, "alice", 2)); !errors.Is(err, model.ErrPostmortemDrafting) {
+	if _, err := s.Draft(ctx, "inc-1", toolbase.UserActor(7, "alice", 2), false); !errors.Is(err, model.ErrPostmortemDrafting) {
 		t.Errorf("同时只起草一份：%v", err)
 	}
 	close(dr.block)
@@ -270,7 +270,7 @@ func TestPostmortem_DraftDoesNotOverwriteHumanChanges(t *testing.T) {
 			dr := &fakeDrafter{block: make(chan struct{})}
 			s, _ := newService(t, detail(aiops.StateRecovery, "critical"), dr, 1)
 			ctx := context.Background()
-			if _, err := s.Draft(ctx, "inc-1", toolbase.UserActor(7, "alice", 2)); err != nil {
+			if _, err := s.Draft(ctx, "inc-1", toolbase.UserActor(7, "alice", 2), false); err != nil {
 				t.Fatal(err)
 			}
 			if err := act(s, ctx); err != nil {
@@ -297,7 +297,7 @@ func TestPostmortem_DraftOnDefaultSkipped(t *testing.T) {
 	if p, _ := s.Get(ctx, "inc-1"); p.Status != model.PostmortemSkipped {
 		t.Fatalf("中等严重度默认不需要复盘：%s", p.Status)
 	}
-	if _, err := s.Draft(ctx, "inc-1", toolbase.UserActor(7, "alice", 2)); err != nil {
+	if _, err := s.Draft(ctx, "inc-1", toolbase.UserActor(7, "alice", 2), false); err != nil {
 		t.Fatal(err)
 	}
 	s.wg.Wait()
@@ -344,7 +344,7 @@ func TestPostmortem_CoGroupOnlyRepresentativeDrafts(t *testing.T) {
 	if err != nil || dr.calls != 0 || p.Status != model.PostmortemNone || p.GroupedWith != "inc-rep" || p.GroupKind != model.CoGroupKindRelease {
 		t.Fatalf("组员不自动起草、写明复盘在代表那一起与组的种类：%+v %v calls=%d", p, err, dr.calls)
 	}
-	if _, err := s.Draft(context.Background(), "inc-1", toolbase.Actor{}); err != nil {
+	if _, err := s.Draft(context.Background(), "inc-1", toolbase.Actor{}, false); err != nil {
 		t.Fatalf("人点起草不受限：%v", err)
 	}
 	s.wg.Wait()
@@ -375,7 +375,7 @@ func TestPostmortem_TestToolSubjectNotAutoDrafted(t *testing.T) {
 	if dr.calls != 0 {
 		t.Errorf("主体在名单里的不自动起草：%d", dr.calls)
 	}
-	if p, err := s.Draft(context.Background(), "inc-1", toolbase.UserActor(7, "alice", 2)); err != nil || !p.Drafting {
+	if p, err := s.Draft(context.Background(), "inc-1", toolbase.UserActor(7, "alice", 2), false); err != nil || !p.Drafting {
 		t.Errorf("人手动起草照常：%+v %v", p, err)
 	}
 	s.wg.Wait()
@@ -393,7 +393,7 @@ func TestPostmortem_LinkedMemberNotAutoDrafted(t *testing.T) {
 	if err != nil || dr.calls != 0 || p.Status != model.PostmortemNone || p.LinkedTo != "inc-root" {
 		t.Fatalf("归到源头下的不自动起草、写明复盘在源头：%+v %v calls=%d", p, err, dr.calls)
 	}
-	if _, err := s.Draft(context.Background(), "inc-1", toolbase.Actor{}); err != nil {
+	if _, err := s.Draft(context.Background(), "inc-1", toolbase.Actor{}, false); err != nil {
 		t.Fatalf("人点起草不受限：%v", err)
 	}
 	s.wg.Wait()
