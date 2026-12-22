@@ -7543,6 +7543,7 @@ export interface components {
         };
         CapacityUnderRequested: {
             count: number;
+            /** @description 最要紧的两个（count 是全部的个数，全部在 /capacity/rightsizing 里） */
             items: components["schemas"]["CapacityListedWorkload"][];
         };
         /** @description 列给人看的工作负载（顺序由后端排好） */

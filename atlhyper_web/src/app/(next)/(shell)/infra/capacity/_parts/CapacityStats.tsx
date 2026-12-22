@@ -56,7 +56,7 @@ export function CapacityStats({ list, failed = false }: { list: CapacityForecast
             label={st.under}
             value={sum.underRequested.count}
             unit={st.underUnit}
-            note={sum.underRequested.count > 0 ? sum.underRequested.items.map((w) => w.label).join(" · ") : st.underNone}
+            note={sum.underRequested.count > 0 ? fill(st.underNote, { names: sum.underRequested.items.map((w) => w.label).join(st.nameSeparator) }) : st.underNone}
             tone={sum.underRequested.count > 0 ? "warn" : undefined}
           />
         </>

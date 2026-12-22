@@ -5,6 +5,8 @@ import type { capacityZh } from "./ui-capacity-zh";
 
 export const capacityJa: typeof capacityZh = {
   crumb: "容量",
+  title: "容量",
+  desc: "今の増え方であとどれくらい持つか、要求と実際の使用量が合っていないワークロード。",
   stats: {
     first: "最初に使い切る",
     firstUnit: "日",
@@ -20,6 +22,8 @@ export const capacityJa: typeof capacityZh = {
     notComparableNote: "実際の使用量がまだ収集されていません",
     under: "要求が足りない",
     underUnit: "個",
+    underNote: "特に注意：{names}",
+    nameSeparator: "、",
     underNone: "なし",
     noData: "まだ計算していません",
   },

@@ -48,7 +48,7 @@ type CapacityOverRequested struct {
 // CapacityUnderRequested 申请不够或顶着上限的工作负载
 type CapacityUnderRequested struct {
 	Count int                      `json:"count"`
-	Items []CapacityListedWorkload `json:"items"`
+	Items []CapacityListedWorkload `json:"items"` // 最要紧的两个，全部在 rightsizing 表里
 }
 
 // CapacityListedWorkload 列给人看的工作负载：Label 是显示的名字（命名空间/名字；同一命名空间里有同名的不同类型时为 命名空间/类型/名字），一份列表里互不相同

@@ -15797,6 +15797,7 @@ components:
           type: integer
         items:
           type: array
+          description: 最要紧的两个（count 是全部的个数，全部在 /capacity/rightsizing 里）
           items:
             $ref: '#/components/schemas/CapacityListedWorkload'
     CapacityListedWorkload:
