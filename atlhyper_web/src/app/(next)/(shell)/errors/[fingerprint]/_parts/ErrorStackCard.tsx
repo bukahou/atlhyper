@@ -86,7 +86,7 @@ export function ErrorStackCard({ d, code }: { d: ErrorGroupDetail; code: CodeLay
       <div className="stack">
         {blocksOf(frames).map((b) =>
           b.kind === "own" ? (
-            <div key={b.index} className={`sf${b.index === topOwn ? " top" : ""}`}>
+            <div key={b.index} className={`sf${b.index === topOwn ? " sf-top" : ""}`}>
               <code>
                 {b.frame.function}
                 {b.index === topOwn && <em>{x.top}</em>}

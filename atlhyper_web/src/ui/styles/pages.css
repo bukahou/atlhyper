@@ -410,8 +410,8 @@ button.sf:hover{background:var(--raised)} button.sf:focus-visible{outline-offset
 .sf code{color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:10px;min-width:0}
 .sf span{color:var(--fg3);font-size:12px;white-space:nowrap}
 .sf.lib code{color:var(--fg3);font-family:var(--f-ui)}
-.sf.top{background:var(--raised);border-radius:8px;border-top-color:transparent;box-shadow:inset 0 0 0 1px var(--line2)}
-.sf.top + .sf{border-top-color:transparent}
+.sf.sf-top{background:var(--raised);border-radius:8px;border-top-color:transparent;box-shadow:inset 0 0 0 1px var(--line2)}
+.sf.sf-top + .sf{border-top-color:transparent}
 .sf i{font:400 11px/1.6 var(--f-ui);color:var(--fg2);border:1px solid var(--line2);border-radius:5px;padding:0 6px;flex:none}
 .sf em{font:500 11px/1.6 var(--f-ui);font-style:normal;color:var(--fg);background:var(--crit-bg);border-radius:5px;padding:1px 6px;flex:none}
 .rs{display:grid;gap:5px;min-width:0}
