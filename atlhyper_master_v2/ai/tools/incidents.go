@@ -262,7 +262,8 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 			"关闭原因与是否已恢复（closeReason、recovered，与事件列表同一个写法：stale 失联关闭的不算恢复，实际何时恢复不知道）、"+
 			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+expectedFieldText+linksFieldText+evidenceGapsFieldText+
 			"有读调查结论的权限（与事件页的调查同一个）时带调查结论（根因、把握、证实 / 排除 / 还不确定、做过的各步、时间；之后又查了一次没查完的带 lastFailure：原因代码、时间、谁、补充说明），"+
-			"没有时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果，最多 %d 个）。"+
+			"没有时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果，最多 %d 个；"+
+			"changesTarget 为假的没有改过对象，如只抓了剖析的：它的 succeeded 是抓到了，不是达标，也不是它让事件恢复的）。"+
 			"问某起事件的原因、现在怎么样时先用它，已经有的结论与方案不要重查一遍。",
 			maxIncidentEvidence, maxIncidentTimeline, maxIncidentPlans),
 		Mentions: []toolkit.Mention{
@@ -359,7 +360,9 @@ func plansOf(ctx context.Context, d Deps, detail *aiops.IncidentDetail) any {
 			title = ""
 		}
 		out = append(out, map[string]any{"id": pl.ID, "title": title, "status": pl.Status, "change": pl.Change,
-			"approvedBy": pl.ApprovedBy, "approvedAt": pl.ApprovedAt, "steps": pl.Steps})
+			// 与事件「按方案恢复」同一个判断：只抓剖析的（只读）、种类认不出的为 false
+			"changesTarget": pl.Change.ChangesTarget(),
+			"approvedBy":    pl.ApprovedBy, "approvedAt": pl.ApprovedAt, "steps": pl.Steps})
 	}
 	return out
 }
