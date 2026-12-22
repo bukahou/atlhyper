@@ -12,7 +12,7 @@ var (
 	ErrNotFound = errors.New("codehost: 没有这个东西")
 	// ErrInvalid 参数不合格（仓库名、提交号、路径）
 	ErrInvalid = errors.New("codehost: 参数不合格")
-	// ErrTooLarge 文件太大，托管不给内容
+	// ErrTooLarge 有这个文件，但太大：超过读取的上限，或托管不给内容（⛔ 不当成没有、不当成空文件）
 	ErrTooLarge = errors.New("codehost: 文件太大")
 	// ErrBudgetExhausted 这一次请求的调用次数用完了（见 WithCallBudget）
 	ErrBudgetExhausted = errors.New("codehost: 这一次的调用次数用完了")

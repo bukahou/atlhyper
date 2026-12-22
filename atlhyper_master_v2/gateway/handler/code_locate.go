@@ -70,7 +70,7 @@ func (h *CodeLocateHandler) ErrorCode(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, v)
 }
 
-// codeTarget 按服务问的参数：cluster_id、namespace、service、env（可选，不带 = 没报环境）、revision（可选）
+// codeTarget 按服务问的参数：cluster_id、namespace、service、env（可选：不带 = 没说哪个环境，带空值 = 没报环境的那一个）、revision（可选）
 func codeTarget(w http.ResponseWriter, r *http.Request) (codelocate.CodeTarget, bool) {
 	q := r.URL.Query()
 	t := codelocate.CodeTarget{ClusterID: ClusterIDFromQuery(r), Namespace: q.Get("namespace"), Service: q.Get("service"), Revision: q.Get("revision")}
@@ -79,9 +79,7 @@ func codeTarget(w http.ResponseWriter, r *http.Request) (codelocate.CodeTarget, 
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id 或 service，或参数太长")
 		return t, false
 	}
-	if env != nil {
-		t.Env = *env
-	}
+	t.Env = env
 	return t, true
 }
 
@@ -99,6 +97,12 @@ func writeCodeReadError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, codelocate.ErrServiceNotFound):
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群里没见过这个服务，也没有它的登记")
+	case errors.Is(err, codelocate.ErrEnvironmentRequired):
+		WriteViewError(w, http.StatusConflict, CodeEnvironmentRequired, "这个服务在几个环境里跑的代码不一样，要用 env 说看哪一个")
+	case errors.Is(err, codelocate.ErrEnvironmentUnknown):
+		WriteViewError(w, http.StatusNotFound, CodeEnvironmentUnknown, "见过这个服务，但不在给的环境里")
+	case errors.Is(err, codelocate.ErrFileTooLarge):
+		WriteViewError(w, http.StatusConflict, CodeFileTooLarge, "有这个文件，但太大没有读")
 	case errors.Is(err, codelocate.ErrCodeNotReadable):
 		WriteViewError(w, http.StatusConflict, CodeCodeNotReadable, "这个服务的代码读不了")
 	case errors.Is(err, codelocate.ErrRevisionUnknown):

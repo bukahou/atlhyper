@@ -72,6 +72,13 @@ func (f *fakeCode) ListCommits(_ context.Context, _ string, q codehost.CommitQue
 	return []codehost.Commit{{SHA: q.Ref, Message: "改 " + q.Path}}, nil
 }
 
+// fakeServiceErrors 按服务名给的错误：环境没说清 / 给错环境 / 没见过
+var fakeServiceErrors = map[string]error{
+	"multi": &codelocate.ServiceEnvError{Kind: codelocate.ErrEnvironmentRequired, Environments: []codelocate.ServiceEnvironment{{Environment: "dev", Revision: "3333333"}, {Environment: "prod", Revision: "1111111"}}},
+	"other": &codelocate.ServiceEnvError{Kind: codelocate.ErrEnvironmentUnknown, Environments: []codelocate.ServiceEnvironment{{Environment: "dev", Revision: "3333333"}}},
+	"nope":  codelocate.ErrServiceNotFound,
+}
+
 // fakeLocator 按服务认仓库与提交；shop/checkout 能读，shop/blocked 读不了
 type fakeLocator struct{ resolved []codelocate.CodeTarget }
 
@@ -80,7 +87,14 @@ func (f *fakeLocator) Resolve(_ context.Context, t codelocate.CodeTarget) (codel
 	if t.Service == "blocked" {
 		return codelocate.ResolvedCode{}, codelocate.ErrCodeNotReadable
 	}
-	return codelocate.ResolvedCode{Repo: "example-org/example-repo", SHA: codeTestSHA}, nil
+	if err := fakeServiceErrors[t.Service]; err != nil {
+		return codelocate.ResolvedCode{}, err
+	}
+	env := "dev"
+	if t.Env != nil {
+		env = *t.Env
+	}
+	return codelocate.ResolvedCode{Repo: "example-org/example-repo", SHA: codeTestSHA, Service: codelocate.ServiceID{Namespace: t.Namespace, Name: t.Service, Environment: env}}, nil
 }
 
 func (f *fakeLocator) LocateError(context.Context, codelocate.ErrorQuery) (*model.ErrorCodeView, error) {
@@ -125,7 +139,7 @@ func TestCodeReadFile(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("%v %q", err, raw)
 	}
-	if record != "仓库 example-org/example-repo @ 3333333（服务线上跑的提交）· internal/checkout/api.go · 第 10–409 行（共 1000 行）" || strings.Contains(record, "x := 1") {
+	if record != "仓库 example-org/example-repo @ 3333333（服务线上跑的提交，环境 dev）· internal/checkout/api.go · 第 10–409 行（共 1000 行）" || strings.Contains(record, "x := 1") {
 		t.Errorf("记下的：%q", record)
 	}
 	if n := strings.Count(full, "\tx := 1"); n != codelocate.ReadMaxLines || !strings.Contains(full, "\n10\tx := 1") || !strings.Contains(full, "后面还有到第 1000 行") {
@@ -263,4 +277,77 @@ func TestCodeLocateError(t *testing.T) {
 	if err != nil || !strings.Contains(out, "不知道这个服务的仓库") || strings.Contains(out, `"repo"`) {
 		t.Errorf("%v %s", err, out)
 	}
+}
+
+// serviceErrorSources 「代码来源」按服务名给同一套错误
+type serviceErrorSources struct{}
+
+func (serviceErrorSources) ServiceSources(_ context.Context, _, _, name string, _ *string) ([]model.ServiceCodeSource, error) {
+	return nil, fakeServiceErrors[name]
+}
+
+// 能按服务问的每个读代码的工具：环境没说清、给错环境、没见过是三种不同的错误，写明有哪几个环境与线上的提交；
+// 不给 environment 时按「没说」问（⛔ 不当成没报环境的那一个）
+func TestCodeTools_ServiceEnvironmentErrors(t *testing.T) {
+	host := &fakeCode{files: map[string]string{"internal/checkout/api.go": "package checkout\n"}}
+	loc := &fakeLocator{}
+	reg := codeRegistry(host, loc)
+	reg.Register(codeSourceTool(serviceErrorSources{}))
+	params := map[string]string{
+		codeSourceToolName:    `{"namespace":"shop","service":"%s"}`,
+		CodeReadFileToolName:  `{"namespace":"shop","service":"%s","path":"internal/checkout/api.go"}`,
+		CodeHistoryToolName:   `{"namespace":"shop","service":"%s","path":"internal/checkout/api.go"}`,
+		codeFindPathsToolName: `{"namespace":"shop","service":"%s","suffix":"api.go"}`,
+	}
+	covered := 0
+	for _, name := range CodeToolNames {
+		tool, ok := reg.Lookup(name)
+		if !ok {
+			t.Fatalf("没有登记 %s", name)
+		}
+		if _, byService := schemaProps(t, tool)["service"]; !byService {
+			continue
+		}
+		covered++
+		p, ok := params[name]
+		if !ok {
+			t.Errorf("%s 能按服务问，这条测试没有覆盖它", name)
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			run := func(service string) error {
+				_, err := execTool(context.Background(), reg, "c1", allowAll, name, fmt.Sprintf(p, service))
+				return err
+			}
+			if err := run("multi"); !errors.Is(err, codelocate.ErrEnvironmentRequired) || !errors.Is(err, toolkit.ErrInvalidParams) ||
+				!strings.Contains(err.Error(), "dev（线上 3333333）") || !strings.Contains(err.Error(), "prod（线上 1111111）") {
+				t.Errorf("几个环境跑的不一样：%v", err)
+			}
+			if err := run("other"); !errors.Is(err, codelocate.ErrEnvironmentUnknown) || !errors.Is(err, toolkit.ErrNotFound) || !strings.Contains(err.Error(), "dev（线上 3333333）") {
+				t.Errorf("给错环境：%v", err)
+			}
+			if err := run("nope"); !errors.Is(err, toolkit.ErrNotFound) || errors.Is(err, codelocate.ErrEnvironmentUnknown) || !strings.Contains(err.Error(), "没见过") {
+				t.Errorf("没见过：%v", err)
+			}
+		})
+	}
+	if covered != len(params) {
+		t.Errorf("能按服务问的工具有 %d 个，覆盖了 %d 个", covered, len(params))
+	}
+	for _, r := range loc.resolved {
+		if r.Env != nil {
+			t.Errorf("不给 environment 时按没说问：%q", *r.Env)
+		}
+	}
+}
+
+func schemaProps(t *testing.T, tool *toolkit.Tool) map[string]any {
+	t.Helper()
+	var s struct {
+		Properties map[string]any `json:"properties"`
+	}
+	if err := json.Unmarshal(tool.InputSchema(), &s); err != nil {
+		t.Fatal(err)
+	}
+	return s.Properties
 }

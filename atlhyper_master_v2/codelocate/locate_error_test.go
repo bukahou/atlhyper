@@ -346,7 +346,7 @@ func TestSnippet(t *testing.T) {
 		"deploy/secret.yaml":       "apiVersion: v1\nkind: Secret\ndata:\n  password: c2VjcmV0\n",
 	}}
 	l := locateFixture(host, errorgroups.CodeEvidence{}, twoReleases())
-	tg := CodeTarget{ClusterID: "cluster-a", Namespace: "shop", Service: "checkout", Env: "dev"}
+	tg := CodeTarget{ClusterID: "cluster-a", Namespace: "shop", Service: "checkout", Env: envPtr("dev")}
 	r, err := l.Snippet(context.Background(), tg, "internal/checkout/api.go", 3, 1, 1)
 	if err != nil || !r.Private || r.Value.StartLine != 2 || !slices.Equal(r.Value.Lines, []string{"", "func Pay() {", "\treturn"}) || r.Value.TotalLines != 5 ||
 		!strings.HasSuffix(r.Value.URL, "#L2-L4") {
@@ -381,7 +381,7 @@ func TestSnippet(t *testing.T) {
 func TestCommitDetailAndPathHistory(t *testing.T) {
 	host := &fakeHost{order: []string{shaOld, shaChange, shaLive}}
 	l := locateFixture(host, errorgroups.CodeEvidence{}, twoReleases())
-	tg := CodeTarget{ClusterID: "cluster-a", Namespace: "shop", Service: "checkout", Env: "dev"}
+	tg := CodeTarget{ClusterID: "cluster-a", Namespace: "shop", Service: "checkout", Env: envPtr("dev")}
 	c, err := l.CommitDetail(context.Background(), tg, shaChange)
 	if err != nil || c.Value.Title != "修一处" || len(c.Value.Files) != 2 || c.Value.Files[1].Withheld != "credential_file" || c.Value.Files[1].Patch != "" ||
 		c.Value.FilesTotal == nil || *c.Value.FilesTotal != 2 {

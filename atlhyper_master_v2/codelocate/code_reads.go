@@ -27,7 +27,9 @@ const (
 
 // CodeTarget 按服务问代码（后端自己取仓库与线上提交；只能读这个服务的代码来源的仓库，⛔ 不收任意仓库名）
 type CodeTarget struct {
-	ClusterID, Namespace, Service, Env string
+	ClusterID, Namespace, Service string
+	// Env 哪个环境：nil = 没说（见 oneService），空串 = 没报环境的那一个
+	Env *string
 	// Revision 可选：必须是这个服务线上或版本历史里出现过的提交；空 = 线上的那个
 	Revision string
 }
@@ -46,9 +48,9 @@ func (l *Locator) open(ctx context.Context, t CodeTarget) (serviceCode, string, 
 	if err != nil {
 		return serviceCode{}, "", err
 	}
-	id := ServiceID{t.Namespace, t.Service, t.Env}
-	if !in.listed[id] {
-		return serviceCode{}, "", ErrServiceNotFound
+	id, err := l.oneService(in, t.Namespace, t.Service, t.Env)
+	if err != nil {
+		return serviceCode{}, "", err
 	}
 	sc := l.codeOf(ctx, in, id)
 	if sc.reason != "" {
@@ -123,9 +125,9 @@ func (l *Locator) CommitDetail(ctx context.Context, t CodeTarget, sha string) (*
 	if err != nil {
 		return nil, err
 	}
-	id := ServiceID{t.Namespace, t.Service, t.Env}
-	if !in.listed[id] {
-		return nil, ErrServiceNotFound
+	id, err := l.oneService(in, t.Namespace, t.Service, t.Env)
+	if err != nil {
+		return nil, err
 	}
 	sc := l.codeOf(ctx, in, id)
 	if sc.reason != "" {

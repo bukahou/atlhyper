@@ -158,7 +158,7 @@ func (lc *locating) mapFrame(ctx context.Context, f frames.Frame) frames.Mapping
 			break
 		}
 		lc.probe++
-		if _, err := lc.l.d.Code.ReadFile(ctx, lc.sc.repo, p, lc.sha); err == nil {
+		if _, err := lc.l.d.Code.ReadFile(ctx, lc.sc.repo, p, lc.sha); err == nil || errors.Is(err, codehost.ErrTooLarge) { // 太大 = 有这个文件
 			return frames.Mapping{RepoPath: p, Match: frames.MatchExact}
 		} else if !errors.Is(err, codehost.ErrNotFound) {
 			lc.reason(reasonOf(err))

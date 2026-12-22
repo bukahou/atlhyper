@@ -102,7 +102,8 @@ type SLORouteReader interface {
 
 // CodeSourceReader 一个集群的服务的代码来源（codelocate.Locator 满足）
 type CodeSourceReader interface {
-	Sources(ctx context.Context, clusterID string) (*model.CodeSourceList, error)
+	// ServiceSources 一个服务的那几行（env 为 nil = 各环境都列）；没见过、没这个环境的错误与读代码同一套
+	ServiceSources(ctx context.Context, clusterID, namespace, name string, env *string) ([]model.ServiceCodeSource, error)
 }
 
 // SLOViewReader SLO 页的入口列表（service.Query 满足；页面 GET /api/v2/slo/domains/v2 调的同一个函数）

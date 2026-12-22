@@ -3920,7 +3920,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -13882,7 +13882,7 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
-                /** @description 服务的环境；不带与空值都是「没报环境」的那一行 */
+                /** @description 服务的环境（空值 = 没报环境的那一个）；不带 = 没说：只有一个环境、或几个环境跑同一个提交时直接用，跑的不一样时回 environment_required */
                 env?: string;
             };
             header?: never;
@@ -13913,8 +13913,17 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 这个集群里没见过这个服务、也没有它的登记，或代码来源没有接上 */
+            /** @description 这个集群里没见过这个服务、也没有它的登记（not_found），见过但不在给的环境里（environment_unknown），或代码来源没有接上 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 几个环境跑的代码不一样而没给 env（environment_required） */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14094,7 +14103,7 @@ export interface operations {
                 /** @description 服务的命名空间（链路里的 service.namespace）；不带 = 没有命名空间 */
                 namespace?: string;
                 service: string;
-                /** @description 服务的环境；不带与空值都是「没报环境」的那一行 */
+                /** @description 服务的环境（空值 = 没报环境的那一个）；不带 = 没说：只有一个环境、或几个环境跑同一个提交时直接用，跑的不一样时回 environment_required */
                 env?: string;
                 /** @description 这个服务线上或版本历史里出现过的提交；不带 = 线上的 */
                 revision?: string;
@@ -14127,7 +14136,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 没见过这个服务、仓库里没有，或没有接上 */
+            /** @description 没见过这个服务、仓库里没有，或没有接上（not_found）；见过但不在给的环境里（environment_unknown） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14136,7 +14145,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown） */
+            /** @description 代码读不了，不知道线上的提交 / 给的提交不是这个服务跑过的，几个环境跑的代码不一样而没给 env，或文件太大（code_not_readable / revision_unknown / environment_required / file_too_large） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14173,7 +14182,7 @@ export interface operations {
                 /** @description 服务的命名空间（链路里的 service.namespace）；不带 = 没有命名空间 */
                 namespace?: string;
                 service: string;
-                /** @description 服务的环境；不带与空值都是「没报环境」的那一行 */
+                /** @description 服务的环境（空值 = 没报环境的那一个）；不带 = 没说：只有一个环境、或几个环境跑同一个提交时直接用，跑的不一样时回 environment_required */
                 env?: string;
             };
             header?: never;
@@ -14202,7 +14211,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 没见过这个服务、仓库里没有，或没有接上 */
+            /** @description 没见过这个服务、仓库里没有，或没有接上（not_found）；见过但不在给的环境里（environment_unknown） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14211,7 +14220,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown） */
+            /** @description 代码读不了，不知道线上的提交 / 给的提交不是这个服务跑过的，几个环境跑的代码不一样而没给 env，或文件太大（code_not_readable / revision_unknown / environment_required / file_too_large） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14248,7 +14257,7 @@ export interface operations {
                 /** @description 服务的命名空间（链路里的 service.namespace）；不带 = 没有命名空间 */
                 namespace?: string;
                 service: string;
-                /** @description 服务的环境；不带与空值都是「没报环境」的那一行 */
+                /** @description 服务的环境（空值 = 没报环境的那一个）；不带 = 没说：只有一个环境、或几个环境跑同一个提交时直接用，跑的不一样时回 environment_required */
                 env?: string;
                 revision?: string;
                 /** @description 文件或目录；不带 = 整个仓库 */
@@ -14279,7 +14288,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 没见过这个服务、仓库里没有，或没有接上 */
+            /** @description 没见过这个服务、仓库里没有，或没有接上（not_found）；见过但不在给的环境里（environment_unknown） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14288,7 +14297,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 代码读不了，或不知道线上的提交 / 给的提交不是这个服务跑过的（code_not_readable / revision_unknown） */
+            /** @description 代码读不了，不知道线上的提交 / 给的提交不是这个服务跑过的，几个环境跑的代码不一样而没给 env，或文件太大（code_not_readable / revision_unknown / environment_required / file_too_large） */
             409: {
                 headers: {
                     [name: string]: unknown;

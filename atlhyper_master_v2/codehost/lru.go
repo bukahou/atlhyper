@@ -18,7 +18,7 @@ type lru struct {
 type lruEntry struct {
 	key     string
 	val     any
-	err     error // 只缓存 ErrNotFound（按内容寻址的「没有」也不会变）
+	err     error // 只缓存 ErrNotFound 与 ErrTooLarge（按内容寻址的「没有」「太大」也不会变）
 	size    int
 	expires time.Time // 零值 = 不过期
 }
