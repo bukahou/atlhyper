@@ -1,29 +1,17 @@
 package sqlite
 
 import (
-	"context"
 	"database/sql"
 	"testing"
 
-	"github.com/pressly/goose/v3"
-
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
 )
 
 // 第 72 版：方案记批准那一刻缺的几项（approval_gaps）、审计记批准方案时缺的几项（plan_gaps）。
 // 第 71 版已有的方案与审计升级后都是空串（读出来为没记），新旧库都能写能读
 func TestMigrate_PlanApprovalGaps(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 71); err != nil {
-		t.Fatalf("迁到第 71 版: %v", err)
-	}
+	existing := openTestDBAt(t, 71)
 	if _, err := existing.Exec(`INSERT INTO action_plans (id, cluster_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at, approved_by, approved_at)
 		VALUES ('plan-old', 'c1', 'investigation', 't', '{}', 600, 1, 'watching', 'data/deployment/db', '2026-12-01T00:00:00Z', '2026-12-01T00:01:00Z', 'alice', '2026-12-01T00:01:00Z')`); err != nil {
 		t.Fatal(err)
@@ -55,10 +43,7 @@ func TestMigrate_PlanApprovalGaps(t *testing.T) {
 	if err != nil || oldAudit.PlanGapsJSON != "" {
 		t.Fatalf("旧审计没记缺项：%+v %v", oldAudit, err)
 	}
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	for label, conn := range map[string]*sql.DB{"第 71 版的已有库": existing, "空库": fresh} {
 		row := *old
 		row.ID, row.TargetKey, row.Status, row.ApprovalGapsJSON = "plan-new", "data/deployment/web", "proposed", ""
@@ -85,10 +70,7 @@ func TestMigrate_PlanApprovalGaps(t *testing.T) {
 
 // 来源报告的那起事件里有没有更新的深度分析：后台摘要、别的事件的报告不算；报告已不在、没挂事件的不算
 func TestActionPlan_NewerReport(t *testing.T) {
-	db := openTestDB(t)
-	if err := migrate(db); err != nil {
-		t.Fatal(err)
-	}
+	db := openLatestTestDB(t)
 	add := func(incident any, role string) int64 {
 		res, err := db.Exec(`INSERT INTO ai_reports (incident_id, cluster_id, role, trigger, created_at) VALUES (?, 'c1', ?, 'manual', '2026-12-01T00:00:00Z')`, incident, role)
 		if err != nil {

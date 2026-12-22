@@ -1,16 +1,11 @@
 package sqlite
 
 import (
-	"context"
 	"database/sql"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
-
-	"github.com/pressly/goose/v3"
-
-	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
 )
 
 // 第 64 版：被连带对象与取到过的证据类别两张新表。空库与第 63 版的已有库各迁一遍，之后：
@@ -18,19 +13,8 @@ import (
 // 只列进行中事件的；事件删掉时一起删
 func TestMigrate_IncidentImpacts(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	empty := openTestDB(t)
-	if err := migrate(empty); err != nil {
-		t.Fatalf("空库 migrate: %v", err)
-	}
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 63); err != nil {
-		t.Fatalf("迁到第 63 版: %v", err)
-	}
+	empty := openLatestTestDB(t)
+	existing := openTestDBAt(t, 63)
 	if _, err := existing.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source)
 		VALUES ('inc-old', 'c1', 'stable', 'high', 'shop/deployment/checkout', 'shop/pod/checkout-1', 0.8, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z', 'detected')`); err != nil {
 		t.Fatal(err)

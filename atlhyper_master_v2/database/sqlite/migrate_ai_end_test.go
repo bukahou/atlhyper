@@ -1,28 +1,16 @@
 package sqlite
 
 import (
-	"context"
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
-
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
 )
 
 // 第 69 版已有的回答迁移后读出来与以前一样（没有结束原因、没有「没存上」）；新列可写可读；空库也有新列
 func TestMigrate_AIMessageEnd_ExistingV69Database(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 69); err != nil {
-		t.Fatalf("迁到第 69 版: %v", err)
-	}
+	db := openTestDBAt(t, 69)
 	if _, err := db.Exec(`INSERT INTO ai_conversations (id, user_id, cluster_id, title, created_at, updated_at)
 		VALUES (1, 1, 'cluster-a', '为什么慢', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
@@ -68,10 +56,7 @@ func TestMigrate_AIMessageEnd_ExistingV69Database(t *testing.T) {
 		t.Errorf("新存的回答带结束原因与没存上：%+v", got[1])
 	}
 
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	if _, err := fresh.Exec(`SELECT end_reason, history_incomplete FROM ai_messages`); err != nil {
 		t.Errorf("空库也有新列：%v", err)
 	}

@@ -1,34 +1,18 @@
 package sqlite
 
 import (
-	"context"
 	"database/sql"
 	"testing"
-
-	"github.com/pressly/goose/v3"
-
-	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
 )
 
 // 第 79 版：镜像标注缓存与版本历史两张新表。空库与第 78 版的已有库都能写；同一个（摘要，平台）、同一个落点的同一个摘要各只能一行；Down 删掉
 func TestMigrate_ImageMetaWorkloadRevisions(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 78); err != nil {
-		t.Fatalf("迁到第 78 版: %v", err)
-	}
+	existing := openTestDBAt(t, 78)
 	if err := migrate(existing); err != nil {
 		t.Fatalf("从第 78 版升级: %v", err)
 	}
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	for name, db := range map[string]*sql.DB{"第 78 版的已有库": existing, "空库": fresh} {
 		meta := func() error {
 			_, err := db.Exec(`INSERT INTO image_meta (digest, platform, repository, status, fetched_at) VALUES ('sha256:aa', '', 'ghcr.io/example-org/checkout', 'ok', '2026-12-20T00:00:00Z')`)
@@ -52,9 +36,7 @@ func TestMigrate_ImageMetaWorkloadRevisions(t *testing.T) {
 			t.Errorf("%s：同一个落点的同一个摘要只能一行", name)
 		}
 	}
-	if _, err := p.DownTo(ctx, 78); err != nil {
-		t.Fatalf("退回第 78 版: %v", err)
-	}
+	migrateDownTo(t, existing, 78)
 	if got := scalar(t, existing, `SELECT count(*) FROM sqlite_master WHERE name IN ('image_meta', 'workload_revisions')`); got != "0" {
 		t.Errorf("Down 后两张表都没了，实际还剩 %s 张", got)
 	}

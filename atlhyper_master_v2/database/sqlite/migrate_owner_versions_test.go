@@ -1,28 +1,15 @@
 package sqlite
 
 import (
-	"context"
 	"database/sql"
 	"testing"
-
-	"github.com/pressly/goose/v3"
-
-	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
 )
 
 // 第 74 版加处理人版本表：第 73 版的已有库里有处理人、没有版本的事件读出来版本为 0（照旧），带着 0 能推进一次；
 // 空库与升级后的已有库同样能按条件推进、版本对不上时不推进
 func TestMigrate_IncidentOwnerVersions(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 73); err != nil {
-		t.Fatalf("迁到第 73 版: %v", err)
-	}
+	existing := openTestDBAt(t, 73)
 	for _, q := range []string{
 		`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, started_at, created_at) VALUES ('inc-old', 'c1', 'incident', 'high', 'shop/deployment/checkout', '2026-12-01T05:00:00Z', '2026-12-01T05:00:00Z')`,
 		`INSERT INTO incident_owners (incident_id, user_id, name, claimed_at, awaiting) VALUES ('inc-old', 7, 'bob', '2026-12-01T05:01:00Z', 0)`,
@@ -63,10 +50,7 @@ func TestMigrate_IncidentOwnerVersions(t *testing.T) {
 		t.Errorf("处理人那一行照旧：%+v %v", old, err)
 	}
 
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	if _, err := fresh.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, started_at, created_at) VALUES ('inc-old', 'c1', 'incident', 'high', 'shop/deployment/checkout', '2026-12-01T05:00:00Z', '2026-12-01T05:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}

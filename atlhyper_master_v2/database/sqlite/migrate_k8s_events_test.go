@@ -1,16 +1,12 @@
 package sqlite
 
 import (
-	"context"
 	"database/sql"
 	"fmt"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
-
-	"github.com/pressly/goose/v3"
 )
 
 // 第 65 版：事件成员的 K8s 事件。空库与第 64 版的已有库（带一起旧事件、一行被连带对象）各迁一遍，之后：
@@ -18,19 +14,8 @@ import (
 // 按最近一次倒序读；旧事件没有任何行；事件删掉时一起删。被连带对象到上限后新的也不插入（影响 0 行）
 func TestMigrate_IncidentK8sEvents(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	empty := openTestDB(t)
-	if err := migrate(empty); err != nil {
-		t.Fatalf("空库 migrate: %v", err)
-	}
-	existing := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 64); err != nil {
-		t.Fatalf("迁到第 64 版: %v", err)
-	}
+	empty := openLatestTestDB(t)
+	existing := openTestDBAt(t, 64)
 	execAll(t, existing,
 		`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source)
 			VALUES ('inc-old', 'c1', 'stable', 'high', 'shop/deployment/checkout', 'shop/pod/checkout-1', 0.8, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z', 'detected')`,

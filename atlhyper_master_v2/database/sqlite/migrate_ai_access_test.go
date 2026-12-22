@@ -1,31 +1,14 @@
 package sqlite
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"reflect"
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
-
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
 )
-
-func upTo(t *testing.T, version int64) *sql.DB {
-	t.Helper()
-	db := openTestDB(t)
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(context.Background(), version); err != nil {
-		t.Fatalf("迁到第 %d 版: %v", version, err)
-	}
-	return db
-}
 
 func execAll(t *testing.T, db *sql.DB, stmts ...string) {
 	t.Helper()
@@ -37,10 +20,10 @@ func execAll(t *testing.T, db *sql.DB, stmts ...string) {
 }
 
 // 第 39 版：AI 对话的工具结果按工具名与参数回填权限、档、稳定键；凭据档（容器日志、ConfigMap 内容）清原文只留占位。
-// 夹具：新写法与旧写法（Go 字段名）的行、每一档、认不出的工具、不是 JSON 的行；第 38 版的已有库升级，空库照常能写能读
+// 夹具：新写法与旧写法（Go 字段名）的行、每一档、认不出的工具、不是 JSON 的行；第 38 版的已有库升级
 func TestMigrate_AIMessageAccess(t *testing.T) {
 	t.Parallel()
-	existing := upTo(t, 38)
+	existing := openTestDBAt(t, 38)
 	calls := `[{"id":"c1","name":"query_cluster","params":"{\"action\":\"get_logs\",\"kind\":\"Pod\",\"namespace\":\"shop\",\"name\":\"web-1\"}"},` +
 		`{"id":"c2","name":"query_logs","params":"{\"service\":\"checkout\"}"},` +
 		`{"id":"c3","name":"query_cluster","params":"{\"action\":\"get\",\"kind\":\"ConfigMap\",\"namespace\":\"shop\",\"name\":\"cfg\"}"},` +
@@ -107,10 +90,7 @@ func TestMigrate_AIMessageAccess(t *testing.T) {
 		t.Error("临时表没删")
 	}
 
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	for name, db := range map[string]*sql.DB{"第 38 版的已有库": existing, "空库": fresh} {
 		d := &aiMessageDialect{}
 		if _, err := db.Exec(`INSERT OR IGNORE INTO ai_conversations (id, user_id, cluster_id, title, created_at, updated_at) VALUES (1, 7, 'c1', 't', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`); err != nil {
@@ -174,7 +154,7 @@ func readSteps(t *testing.T, db *sql.DB, id int) []stepRoundJSON {
 // 第 40 版：调查步骤的每次调用补 access / label，凭据档清摘要、加占位；顺序与其余字段不变；不是数组的不动
 func TestMigrate_AIReportStepsWithheld(t *testing.T) {
 	t.Parallel()
-	existing := upTo(t, 39)
+	existing := openTestDBAt(t, 39)
 	steps := `[{"round":1,"thinking":"先看日志","toolCalls":[` +
 		`{"tool":"query_cluster","params":"{\"action\":\"get_logs\",\"kind\":\"Pod\",\"namespace\":\"shop\",\"name\":\"web-1\"}","resultSummary":"DB_PASSWORD=<REDACTED>"},` +
 		`{"tool":"query_logs","params":"{\"service\":\"checkout\"}","resultSummary":"日志正文"},` +
@@ -236,16 +216,12 @@ func TestMigrate_AIReportStepsWithheld(t *testing.T) {
 		`["不是对象",{"round":1,"toolCalls":["x",{"tool":"query_logs","params":"{}","resultSummary":"r","access":{"permission":"logs.read","sensitivity":"S1"},"label":"logs"}]}]` {
 		t.Errorf("混着非对象的：%s", got)
 	}
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
 }
 
 // 第 41 版：指令历史记下发者；第 40 版的已有库升级后旧行为空串，新旧库都能写能读
 func TestMigrate_CommandHistoryIssuer(t *testing.T) {
 	t.Parallel()
-	existing := upTo(t, 40)
+	existing := openTestDBAt(t, 40)
 	execAll(t, existing, `INSERT INTO command_history (command_id, cluster_id, source, user_id, action, status, created_at) VALUES ('cmd-old', 'c1', 'ai', 0, 'dynamic', 'success', '2026-12-01T00:00:00Z')`)
 	if err := migrate(existing); err != nil {
 		t.Fatalf("从第 40 版升级: %v", err)
@@ -253,10 +229,7 @@ func TestMigrate_CommandHistoryIssuer(t *testing.T) {
 	if got := scalar(t, existing, `SELECT issuer FROM command_history WHERE command_id = 'cmd-old'`); got != "" {
 		t.Errorf("旧行应为空串：%q", got)
 	}
-	fresh := openTestDB(t)
-	if err := migrate(fresh); err != nil {
-		t.Fatalf("空库: %v", err)
-	}
+	fresh := openLatestTestDB(t)
 	d := &commandDialect{}
 	for name, db := range map[string]*sql.DB{"第 40 版的已有库": existing, "空库": fresh} {
 		q, args := d.Insert(&database.CommandHistory{CommandID: "cmd-new", ClusterID: "c1", Source: "ai", UserID: 7, Issuer: "chat:conv:42:user:7",
@@ -281,10 +254,7 @@ func TestMigrate_CommandHistoryIssuer(t *testing.T) {
 // 保留期清理：早于界限的内容档工具结果清原文（连同图）、标「已过保留期」，行保留；形状档、凭据档占位、界限之后的不动；
 // 调查步骤里内容档的摘要清空加占位，其余原样；清过的不再算（再跑一次 0 行）
 func TestClearAIContentBefore(t *testing.T) {
-	db := openTestDB(t)
-	if err := migrate(db); err != nil {
-		t.Fatal(err)
-	}
+	db := openLatestTestDB(t)
 	execAll(t, db,
 		`INSERT INTO ai_conversations (id, user_id, cluster_id, title, created_at, updated_at) VALUES (1, 7, 'c1', 't', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')`,
 		`INSERT INTO ai_messages (id, conversation_id, role, content, created_at, view_permission, sensitivity, access_label, withheld_reason) VALUES
