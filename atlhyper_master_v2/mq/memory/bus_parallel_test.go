@@ -149,3 +149,33 @@ func TestEnqueueCommand_ResultFasterThanBookkeeping(t *testing.T) {
 		}
 	}
 }
+
+// 取写指令的与取只读指令的同时在等：来一条查询，等它的那一条马上醒，不会只叫醒了另一条
+func TestWaitCommand_WakesTheRightTaker(t *testing.T) {
+	bus := NewMemoryBus()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	for range 3 { // 几条取写指令的先排在等的前面
+		go func() {
+			for ctx.Err() == nil {
+				_, _ = bus.WaitCommand(ctx, "c1", mq.TakeOpsWrites, time.Minute)
+			}
+		}()
+	}
+	time.Sleep(10 * time.Millisecond)
+	for i := range 20 {
+		got := make(chan *command.Command, 1)
+		go func() {
+			cmd, _ := bus.WaitCommand(ctx, "c1", mq.TakeOpsReads, time.Second)
+			got <- cmd
+		}()
+		time.Sleep(2 * time.Millisecond)
+		start := time.Now()
+		if err := enqueueAction(t, bus, "c1", fmt.Sprint(i), command.ActionQueryTraces); err != nil {
+			t.Fatal(err)
+		}
+		if cmd := <-got; cmd == nil || time.Since(start) > 500*time.Millisecond {
+			t.Fatalf("第 %d 条查询等了 %v 才被取走：%v", i, time.Since(start), cmd)
+		}
+	}
+}

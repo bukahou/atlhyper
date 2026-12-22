@@ -66,6 +66,9 @@ func TestTick_RollbackWaitDoesNotHoldOtherPlans(t *testing.T) {
 		if got := h.get(t, id); got.Status != model.PlanRollingBack {
 			t.Errorf("在等结果的应是改回去中：%s", got.Status)
 		}
+		if !h.svc.isRunning(id) {
+			t.Error("等结果期间应占着执行权：观察循环不碰它")
+		}
 	}
 	// 下一轮：还在等的不碰
 	again := make(chan struct{})

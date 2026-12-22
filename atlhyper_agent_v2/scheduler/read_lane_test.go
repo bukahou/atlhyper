@@ -250,6 +250,12 @@ func TestReadLane_MasterUpgradedLater(t *testing.T) {
 	if !lane.open.Load() {
 		t.Fatal("换成新版后到点应开")
 	}
+	m.old.Store(true) // 又换回旧版：通道关掉，之后到点会再问
+	for deadline := time.Now().Add(2 * time.Second); lane.open.Load(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("换回旧版后通道应关掉")
+		}
+	}
 }
 
 // 停机：正在跑的只读指令被取消，Stop 等它们收尾

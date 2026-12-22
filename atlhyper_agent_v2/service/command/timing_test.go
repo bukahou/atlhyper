@@ -12,7 +12,9 @@ import (
 )
 
 // trackedTraces 查询时像 ClickHouse 客户端那样记一条用时
-type trackedTraces struct{ repository.TraceQueryRepository }
+type trackedTraces struct {
+	repository.TraceQueryRepository
+}
 
 func (trackedTraces) ListServices(ctx context.Context, _ time.Duration, _, _ string) ([]apm.APMService, error) {
 	querytrack.From(ctx).Add(time.Now(), command.QueryTiming{Operation: "SELECT", Table: "otel_traces", Wait: time.Second})
