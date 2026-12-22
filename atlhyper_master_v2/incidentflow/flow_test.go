@@ -118,3 +118,18 @@ func TestFlow(t *testing.T) {
 		t.Errorf("不含自己：%+v %v", list, err)
 	}
 }
+
+// 操作的人在库里查不到（账号刚被删）：错误里写清是哪个用户、不存在，不带空的原因
+func TestFlow_UnknownActorNamed(t *testing.T) {
+	s, db := setup(t)
+	ctx := context.Background()
+	const missing = 999
+	seen := seenNow(t, db, "inc-live")
+	_, claimErr := s.Claim(ctx, "inc-live", missing, seen)
+	_, handoffErr := s.Handoff(ctx, "inc-live", missing, userID(t, db, "bob"), "", seen)
+	for step, err := range map[string]error{"认领": claimErr, "转交": handoffErr, "放手": s.Release(ctx, "inc-live", missing, seen)} {
+		if err == nil || err.Error() != "用户 999 不存在" {
+			t.Errorf("%s：%v", step, err)
+		}
+	}
+}

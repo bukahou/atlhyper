@@ -84,7 +84,7 @@ func TestEvidenceGap_PodsNotCollectedNotGone(t *testing.T) {
 				}
 				m.round(t, snap)
 			}
-			row := m.incidentStore.GetIncident(context.Background(), id)
+			row, _ := m.incidentStore.GetIncident(context.Background(), id)
 			if row == nil {
 				t.Fatal("前置条件：事件应在库里")
 			}
@@ -119,7 +119,7 @@ func TestEvidenceGap_MissingOTelNotRecovery(t *testing.T) {
 				snap.OTel = nil
 				m.round(t, snap)
 			}
-			stored := m.incidentStore.GetIncident(context.Background(), id)
+			stored, _ := m.incidentStore.GetIncident(context.Background(), id)
 			if stored == nil {
 				t.Fatal("前置条件：事件应在库里")
 			}
@@ -128,7 +128,7 @@ func TestEvidenceGap_MissingOTelNotRecovery(t *testing.T) {
 				t.Error("缺 OTel 不能当成服务恢复或已删除")
 			}
 			// 事件详情（与 AI 读到的同一份）带上这一项证据不足：服务统计没采到、最后可信时间
-			detail := m.GetIncidentDetail(context.Background(), id)
+			detail, _ := m.GetIncidentDetail(context.Background(), id)
 			if detail == nil || len(detail.EvidenceGaps) == 0 || detail.EvidenceGaps[0].Source != aiops.SourceAPMServices ||
 				detail.EvidenceGaps[0].State != aiops.EvidenceNotCollected || detail.EvidenceGaps[0].LastSuccessAt == nil {
 				t.Errorf("事件详情应带服务统计没采到与最后可信时间：%+v", detail.EvidenceGaps)
@@ -357,7 +357,11 @@ func TestEvidenceGap_AgentMarkedReusedServices(t *testing.T) {
 				t.Errorf("旧版 Agent 应与现在一样进入恢复观察：%v", kinds)
 			}
 			if marked {
-				gaps := m.GetIncidentDetail(context.Background(), id).EvidenceGaps
+				detail, err := m.GetIncidentDetail(context.Background(), id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				gaps := detail.EvidenceGaps
 				if len(gaps) == 0 || gaps[0].State != aiops.EvidenceReused || gaps[0].LastSuccessAt == nil {
 					t.Errorf("详情应带服务统计沿用与最后可信时间：%+v", gaps)
 				}

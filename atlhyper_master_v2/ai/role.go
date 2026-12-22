@@ -89,7 +89,10 @@ func (s *aiServiceImpl) loadAIConfigForRole(ctx context.Context, role string) (*
 				// 预算耗尽 → 尝试 fallback
 				if current.FallbackProviderID != nil {
 					fallback, err := s.providerRepo.GetByID(ctx, *current.FallbackProviderID)
-					if err == nil && fallback != nil {
+					if err != nil {
+						return nil, fmt.Errorf("角色 %s 的额度用完，读备用提供商: %w", role, err)
+					}
+					if fallback != nil {
 						log.Warn("角色预算耗尽，使用降级 Provider",
 							"role", role, "fallback", fallback.Name)
 						cfg := s.providerToRoleConfig(ctx, fallback)
@@ -137,7 +140,10 @@ func EffectiveContextWindow(ctx context.Context, provider *database.AIProvider, 
 	}
 	// 查模型默认值
 	if modelRepo != nil {
-		models, _ := modelRepo.ListByProvider(ctx, provider.Provider)
+		models, err := modelRepo.ListByProvider(ctx, provider.Provider)
+		if err != nil {
+			log.Warn("读模型目录失败，上下文窗口按默认值", "provider", provider.Name, "model", provider.Model, "err", err)
+		}
 		for _, m := range models {
 			if m.Model == provider.Model && m.ContextWindow > 0 {
 				return m.ContextWindow

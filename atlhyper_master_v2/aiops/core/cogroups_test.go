@@ -31,11 +31,11 @@ func TestCoGroups_FormPersistAndSurviveRestart(t *testing.T) {
 	if len(members) != 3 || members[0].GroupID != "inc-a" {
 		t.Fatalf("3 起成组、代表是主体键最小的那一起，各发一条：%+v", members)
 	}
-	d := e.GetIncidentDetail(ctx, "inc-c")
+	d, _ := e.GetIncidentDetail(ctx, "inc-c")
 	if d == nil || d.CoGroup == nil || d.CoGroup.ID != "inc-a" || d.CoGroup.Representative || d.CoGroup.Size != 3 || len(d.CoGroup.Members) != 3 {
 		t.Fatalf("详情里的组：%+v", d)
 	}
-	if rep := e.GetIncidentDetail(ctx, "inc-a"); rep.CoGroup == nil || !rep.CoGroup.Representative {
+	if rep, _ := e.GetIncidentDetail(ctx, "inc-a"); rep.CoGroup == nil || !rep.CoGroup.Representative {
 		t.Errorf("代表：%+v", rep.CoGroup)
 	}
 	if h := e.CoGroupHold("inc-b"); h.GroupID != "inc-a" || h.Representative || !h.Until.IsZero() {
@@ -54,7 +54,7 @@ func TestCoGroups_FormPersistAndSurviveRestart(t *testing.T) {
 		t.Errorf("重启后组还在：%+v", h)
 	}
 	restarted.OnTransition(ctx, probeCreated("inc-d", "d.example.com", now.Add(30*time.Second)), nil)
-	if d := restarted.GetIncidentDetail(ctx, "inc-d"); d == nil || d.CoGroup == nil || d.CoGroup.ID != "inc-a" || d.CoGroup.Size != 4 {
+	if d, _ := restarted.GetIncidentDetail(ctx, "inc-d"); d == nil || d.CoGroup == nil || d.CoGroup.ID != "inc-a" || d.CoGroup.Size != 4 {
 		t.Errorf("重启后窗口内开立的加入原来的组：%+v", d)
 	}
 	restarted.OnTransition(ctx, aiops.IncidentTransition{Kind: aiops.TransitionClosed, IncidentID: "inc-d", ClusterID: "c1", At: now.Add(time.Hour)}, nil)

@@ -320,6 +320,13 @@ type AIConversation struct {
 	UpdatedAt         time.Time
 }
 
+// AIConversationUsage 一次提问给对话的累计值加多少
+type AIConversationUsage struct {
+	InputTokens  int64
+	OutputTokens int64
+	ToolCalls    int
+}
+
 // AIMessage AI 消息
 type AIMessage struct {
 	ID             int64

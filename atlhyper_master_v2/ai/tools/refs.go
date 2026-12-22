@@ -26,7 +26,7 @@ const (
 
 // IncidentDetailReader 事件现在的状态（AIOps 引擎满足）
 type IncidentDetailReader interface {
-	GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail
+	GetIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
 }
 
 // ProposedPlanChecker 一起事件有没有待批准的方案（方案服务满足）
@@ -112,7 +112,11 @@ func (r *RefResolver) resolveOne(ctx context.Context, clusterID string, snap *cl
 		}
 	case toolkit.RefIncident:
 		if allow(toolkit.PermAIOpsRead) && r.incidents != nil {
-			if d := r.incidents.GetIncidentDetail(ctx, ref.Name); d != nil {
+			d, err := r.incidents.GetIncidentDetail(ctx, ref.Name)
+			if err != nil {
+				log.Warn("读引用的事件失败，不附它的卡片", "incident", ref.Name, "err", err)
+			}
+			if d != nil {
 				subjects[ref.Name] = incidentActionTarget(&d.Incident)
 				return model.ChatRef{Kind: ref.Kind, Name: ref.Name, Metric: model.ChatRefIncidentState,
 					Status: string(d.State), Severity: d.Severity, Points: []float64{}}, true

@@ -58,11 +58,11 @@ func TestCoGroups_ReplicasFromStateMachine(t *testing.T) {
 	if !cogroup.IsReplicaRule(members[0].Rule) {
 		t.Errorf("组员带副本组的规则：%q", members[0].Rule)
 	}
-	d := e.GetIncidentDetail(ctx, "inc-2")
+	d, _ := e.GetIncidentDetail(ctx, "inc-2")
 	if d == nil || d.CoGroup == nil || d.CoGroup.ID != "inc-1" || d.CoGroup.Kind != model.CoGroupKindReplicas || d.CoGroup.WindowSeconds != model.ReplicaGroupWindowSeconds {
 		t.Fatalf("详情里的组：%+v", d.CoGroup)
 	}
-	if other := e.GetIncidentDetail(ctx, "inc-3"); other.CoGroup != nil {
+	if other, _ := e.GetIncidentDetail(ctx, "inc-3"); other.CoGroup != nil {
 		t.Errorf("容器名不同的不归组：%+v", other.CoGroup)
 	}
 	if h := e.CoGroupHold("inc-1"); !h.Representative || h.Until.After(now.Add(time.Minute)) {
@@ -107,7 +107,7 @@ func TestCoGroups_ReplicaRuleSurvivesRestart(t *testing.T) {
 	after.OnTransition(ctx, podCrashCreated("inc-3", "web-0", now), nil)
 	after.OnTransition(ctx, podCrashCreated("inc-late", "old-1", now), nil)
 
-	d := after.GetIncidentDetail(ctx, "inc-2")
+	d, _ := after.GetIncidentDetail(ctx, "inc-2")
 	if d == nil || d.CoGroup == nil || d.CoGroup.ID != "inc-1" || d.CoGroup.Kind != model.CoGroupKindReplicas {
 		t.Fatalf("重启前开立的与重启后开立的同规则事件成组：%+v", d)
 	}
@@ -116,7 +116,7 @@ func TestCoGroups_ReplicaRuleSurvivesRestart(t *testing.T) {
 		t.Errorf("组成时发给订阅者，带完整规则：%+v", *members)
 	}
 	for _, id := range []string{"inc-3", "inc-late", "inc-old"} {
-		if other := after.GetIncidentDetail(ctx, id); other == nil || other.CoGroup != nil {
+		if other, _ := after.GetIncidentDetail(ctx, id); other == nil || other.CoGroup != nil {
 			t.Errorf("%s：容器名不同、窗口外的不成组：%+v", id, other)
 		}
 	}
@@ -132,7 +132,7 @@ func TestCoGroups_ReplicaRuleSurvivesRestart(t *testing.T) {
 		}
 	}
 	again.OnTransition(ctx, podCrashCreated("inc-4", "cache-2", now.Add(time.Minute)), nil)
-	if d := again.GetIncidentDetail(ctx, "inc-4"); d == nil || d.CoGroup == nil || d.CoGroup.ID != "inc-1" || d.CoGroup.Size != 3 {
+	if d, _ := again.GetIncidentDetail(ctx, "inc-4"); d == nil || d.CoGroup == nil || d.CoGroup.ID != "inc-1" || d.CoGroup.Size != 3 {
 		t.Errorf("再重启后窗口内同规则的加入原来的组：%+v", d)
 	}
 }

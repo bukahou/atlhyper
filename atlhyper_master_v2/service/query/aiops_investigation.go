@@ -55,7 +55,9 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 			if err != nil {
 				return nil, err
 			}
-			q.annotateConclusion(ctx, shown, incidentID, latest.AsOf())
+			if err := q.annotateConclusion(ctx, shown, incidentID, latest.AsOf()); err != nil {
+				return nil, err
+			}
 			shown.LastFailure = &model.InvestigationFailure{ErrorCode: failed.ErrorCode, StartedAt: failed.StartedAt.UTC().Format(time.RFC3339),
 				RequestedBy: failed.RequestedBy, Note: failed.Note, ReportRejections: failed.ReportRejections, RejectedParts: slices.Clone(failed.RejectedParts),
 				Rejections: view.rejections(failed.Rejections)}
@@ -87,20 +89,25 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 	if err != nil {
 		return nil, err
 	}
-	q.annotateConclusion(ctx, shown, incidentID, latest.AsOf())
+	if err := q.annotateConclusion(ctx, shown, incidentID, latest.AsOf()); err != nil {
+		return nil, err
+	}
 	return withHistory(shown, analyses[1:])
 }
 
 // annotateConclusion 显示的这份结论（按 at 那时的情况查的，不是写完的时刻）与事件现在的对照：之后又有几起加入这一组、里面的建议现在还适不适用。
-// 没接上引擎或读不到事件时组员数为 0、建议按照常（不说不适用）
-func (q *AIOpsQuery) annotateConclusion(ctx context.Context, shown *model.IncidentInvestigation, incidentID string, at time.Time) {
+// 没接上引擎或事件已不在时组员数为 0、建议按照常（不说不适用）；读失败返回错误，不当成照常
+func (q *AIOpsQuery) annotateConclusion(ctx context.Context, shown *model.IncidentInvestigation, incidentID string, at time.Time) error {
 	shown.AdviceStatus = model.AdviceCurrent
 	if q.aiopsEngine == nil {
-		return
+		return nil
 	}
-	d := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	d, err := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	if err != nil {
+		return err
+	}
 	if d == nil {
-		return
+		return nil
 	}
 	own := *d // 补恢复时刻不改引擎给的那一份
 	shown.Moments = codeMoments(shown.Findings.CodeOrigin, q.momentsOf(ctx, &own))
@@ -110,6 +117,7 @@ func (q *AIOpsQuery) annotateConclusion(ctx context.Context, shown *model.Incide
 	if status != model.AdviceCurrent {
 		shown.AdviceChangedAt = since.UTC().Format(time.RFC3339)
 	}
+	return nil
 }
 
 // groupJoinedAfter 这一起是一组的代表时，结论（at）之后又开立了几起组员；不在组里、不是代表为 0

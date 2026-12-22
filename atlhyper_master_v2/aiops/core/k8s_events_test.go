@@ -98,7 +98,7 @@ func TestImpacts_CapShownInDetail(t *testing.T) {
 			Kind: "service", Via: impactCheckout, Edge: "calls", Source: aiops.ImpactSourceCallerEdge, FirstSeen: t0, LastSeen: t0, FailedCalls: 6})
 	}
 	e.incidentStore.ApplyImpacts(context.Background(), rows, nil)
-	detail := e.incidentStore.GetIncident(context.Background(), coIncident)
+	detail, _ := e.incidentStore.GetIncident(context.Background(), coIncident)
 	if len(detail.Impacts) != aiops.IncidentImpactsMax || detail.ImpactsLimit == nil || *detail.ImpactsLimit != aiops.IncidentImpactsMax {
 		t.Fatalf("只记前 %d 个：%d 个，impactsLimit %v", aiops.IncidentImpactsMax, len(detail.Impacts), detail.ImpactsLimit)
 	}

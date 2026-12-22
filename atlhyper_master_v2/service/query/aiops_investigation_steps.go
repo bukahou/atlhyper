@@ -104,7 +104,11 @@ func (q *AIOpsQuery) stepTargets(ctx context.Context, incidentID string) func(pa
 		return toolkit.CallTargetNamed(params, func(fp string) (string, bool) {
 			if !looked {
 				looked = true
-				if d := q.aiopsEngine.GetIncidentDetail(ctx, incidentID); d != nil {
+				d, err := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+				if err != nil {
+					aiopsLog.Warn("读事件失败，调查步骤里的错误只写指纹", "incident", incidentID, "err", err)
+				}
+				if d != nil {
 					cluster = d.ClusterID
 				}
 			}

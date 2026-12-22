@@ -481,43 +481,15 @@ func (s *aiServiceImpl) persistFinalAssistantMessage(ctx context.Context, convID
 		}
 	}
 
-	// 更新对话 message_count 和 updated_at
-	s.updateConversationStats(ctx, convID)
+	s.accumulateConversationStats(ctx, convID, 0, 0, 0) // 用量由收尾时的记账另加
 	return saveErr
 }
 
-// updateConversationStats 更新对话统计信息
-func (s *aiServiceImpl) updateConversationStats(ctx context.Context, convID int64) {
-	conv, err := s.convRepo.GetByID(ctx, convID)
-	if err == nil && conv != nil {
-		// 从实际消息数计算
-		msgs, _ := s.msgRepo.ListByConversation(ctx, convID)
-		conv.MessageCount = len(msgs)
-		conv.UpdatedAt = time.Now()
-		s.convRepo.Update(ctx, conv)
-	}
-}
-
-// accumulateConversationStats 累加对话统计（token、指令数）
+// accumulateConversationStats 把这一次的用量加进对话的累计值，并更新消息数与最后提问时刻（用量为 0 时只更新后两项）
 func (s *aiServiceImpl) accumulateConversationStats(ctx context.Context, convID int64, inputTokens, outputTokens, toolCalls int) {
-	conv, err := s.convRepo.GetByID(ctx, convID)
-	if err != nil || conv == nil {
-		log.Warn("累加对话统计失败：获取对话失败", "conv", convID, "err", err)
-		return
-	}
-
-	// 累加统计
-	conv.TotalInputTokens += int64(inputTokens)
-	conv.TotalOutputTokens += int64(outputTokens)
-	conv.TotalToolCalls += toolCalls
-
-	// 更新消息数
-	msgs, _ := s.msgRepo.ListByConversation(ctx, convID)
-	conv.MessageCount = len(msgs)
-	conv.UpdatedAt = time.Now()
-
-	if err := s.convRepo.Update(ctx, conv); err != nil {
-		log.Warn("累加对话统计失败：更新对话失败", "conv", convID, "err", err)
+	usage := database.AIConversationUsage{InputTokens: int64(inputTokens), OutputTokens: int64(outputTokens), ToolCalls: toolCalls}
+	if err := s.convRepo.RecordActivity(ctx, convID, usage, time.Now()); err != nil {
+		log.Warn("更新对话统计失败", "conv", convID, "err", err)
 	}
 }
 

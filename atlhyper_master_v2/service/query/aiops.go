@@ -298,7 +298,10 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 	if q.aiopsEngine == nil {
 		return nil, nil
 	}
-	detail := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	detail, err := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	if err != nil {
+		return nil, err
+	}
 	if detail != nil {
 		if err := q.withOwners(ctx, []*aiops.Incident{&detail.Incident}); err != nil {
 			return nil, err
@@ -420,7 +423,10 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	if q.aiopsEngine == nil {
 		return nil, nil, "", model.ErrIncidentNotFound
 	}
-	detail := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	detail, err := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	if err != nil {
+		return nil, nil, "", err
+	}
 	if detail == nil {
 		return nil, nil, "", model.ErrIncidentNotFound
 	}
@@ -472,6 +478,9 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 }
 
 var chainLog = logger.Module("Chain")
+
+// aiopsLog 事件的其余查询：只缺一部分、照样给结果的地方留一条
+var aiopsLog = logger.Module("AIOpsQuery")
 
 // probeConditionHosts 开立或并入这起事件的「从外面探测」条件与自带检测（从外面打不开、证书快到期）盯的域名（按域名排）；
 // 条件已删掉、或读不到条件表时只有自带检测的
@@ -608,7 +617,11 @@ func (q *AIOpsQuery) AuditTargetNames(ctx context.Context, targets []database.Au
 				out[t] = model.AuditTargetName{Name: c.Name}
 			}
 		case auditIncidentKinds[t.Kind] && q.aiopsEngine != nil:
-			if d := q.aiopsEngine.GetIncidentDetail(ctx, t.Name); d != nil {
+			d, err := q.aiopsEngine.GetIncidentDetail(ctx, t.Name)
+			if err != nil {
+				aiopsLog.Warn("读审计对象里的事件失败，只写编号", "incident", t.Name, "err", err)
+			}
+			if d != nil {
 				name := d.SubjectName
 				if d.SubjectNamespace != "" {
 					name = d.SubjectNamespace + "/" + d.SubjectName

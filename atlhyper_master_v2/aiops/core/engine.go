@@ -491,14 +491,15 @@ func (e *engine) IncidentRecoveryStartedAt(ctx context.Context, incidentID strin
 	return e.incidentStore.RecoveryStartedAt(ctx, incidentID)
 }
 
-// GetIncidentDetail 获取事件详情
-func (e *engine) GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail {
-	detail := e.incidentStore.GetIncident(ctx, incidentID)
-	if detail != nil {
-		withClearing(e.clearing(), []*aiops.Incident{&detail.Incident}, e.clockNow())
-		withEvidenceGaps(e.sm, []*aiops.Incident{&detail.Incident})
+// GetIncidentDetail 获取事件详情（没有这起事件为 nil, nil）
+func (e *engine) GetIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error) {
+	detail, err := e.incidentStore.GetIncident(ctx, incidentID)
+	if err != nil || detail == nil {
+		return nil, err
 	}
-	return detail
+	withClearing(e.clearing(), []*aiops.Incident{&detail.Incident}, e.clockNow())
+	withEvidenceGaps(e.sm, []*aiops.Incident{&detail.Incident})
+	return detail, nil
 }
 
 // IncidentLinks 见 aiops.Engine

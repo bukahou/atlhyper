@@ -17,8 +17,8 @@ var holdOpened = time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)
 // fakeDetails 事件详情（与事件页同一份）：按事件号给
 type fakeDetails map[string]*aiops.IncidentDetail
 
-func (f fakeDetails) GetIncidentDetail(_ context.Context, id string) *aiops.IncidentDetail {
-	return f[id]
+func (f fakeDetails) GetIncidentDetail(_ context.Context, id string) (*aiops.IncidentDetail, error) {
+	return f[id], nil
 }
 
 // holdDetail 到点时的样子：clearing = 风险已回落在确认中；activeSeconds 累计异常
