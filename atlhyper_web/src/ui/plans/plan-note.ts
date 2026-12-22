@@ -42,6 +42,10 @@ const STEP_CODES: Record<StepCode, boolean> = {
   no_profile_target: true,
   rollback_recovered: false, // 改回后的结果由 afterRollbackText 说
   rollback_not_recovered: false,
+  withdrawn: true,
+  incident_recovered: true,
+  auto_disabled: true,
+  recovered_after_taken: false, // 之后还有别的步，另由 recoveredAfterTakenText 一直写着
 };
 export const PLAN_STEP_CODES = (Object.keys(STEP_CODES) as StepCode[]).filter((c) => STEP_CODES[c]);
 
@@ -70,6 +74,11 @@ export function planNote(p: ActionPlan, s: (typeof incidentsZh)["plans"], now: D
   const note = (code && s.codes[code]) || "";
   const confirmed = (p.confirmedBy && s.confirmedBy[p.confirmedBy]) || "";
   return [note, confirmed].filter(Boolean).join(s.noteSep);
+}
+
+/** 批准之后事件已恢复、指令当时已被取走：有过这一步就一直写着（之后的步不盖掉它） */
+export function recoveredAfterTakenText(p: ActionPlan, s: (typeof incidentsZh)["plans"]): string {
+  return p.steps.some((st) => st.code === "recovered_after_taken") ? s.codes.recovered_after_taken : "";
 }
 
 /** 改回去之后服务恢复没有（后端按同一套条件再盯一段的结果）；没改回过、升级前就已改回的为 null */

@@ -62,7 +62,12 @@ const (
 	StatusTimeout = "timeout"
 	// StatusUnknown 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来——可能已经执行
 	StatusUnknown = "unknown"
+	// StatusRevoked 已撤回：Agent 取走之前撤掉的，没有执行。与「取走」（pending → running）竞争同一行历史，只有一个会成
+	StatusRevoked = "revoked"
 )
+
+// NotExecuted 这个状态的指令确定没有交给 Agent（到时限没被取走、已撤回）：集群没有因它改动
+func NotExecuted(status string) bool { return status == StatusTimeout || status == StatusRevoked }
 
 // 指令动作常量
 const (

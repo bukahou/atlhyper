@@ -229,7 +229,7 @@ type CommandHistory struct {
 	TargetNamespace string
 	TargetName      string
 	Params          string // JSON
-	Status          string // pending / running / success / failed / timeout
+	Status          string // command.Status*：pending 等 Agent 来取 / running 已取走 / success / failed / timeout 没取走 / revoked 已撤回 / unknown 结果未知
 	Result          string // JSON
 	ErrorMessage    string
 	CreatedAt       time.Time
@@ -237,6 +237,18 @@ type CommandHistory struct {
 	FinishedAt      *time.Time
 	DurationMs      int64
 }
+
+// CommandClaim 交给 Agent 之前占这条指令的结果（CommandHistoryRepository.Claim）
+type CommandClaim int
+
+const (
+	// CommandClaimed 占到了：历史已记执行中，可以交出去
+	CommandClaimed CommandClaim = iota
+	// CommandClaimLost 历史在、但已不是等待中（被撤回、判了超时，或已交出去过）：⛔ 不能交
+	CommandClaimLost
+	// CommandClaimNoRecord 没有这条历史（不留痕的查询）
+	CommandClaimNoRecord
+)
 
 // CommandQueryOpts 命令查询选项
 type CommandQueryOpts struct {

@@ -183,7 +183,13 @@ type ClusterRepository interface {
 // CommandHistoryRepository 指令历史接口
 type CommandHistoryRepository interface {
 	Create(ctx context.Context, cmd *CommandHistory) error
-	Update(ctx context.Context, cmd *CommandHistory) error
+	// UpdateFrom 当前状态在 from 里时写入 cmd 的状态与结果；状态已被别处改过（影响 0 行）时返回 false、什么都不写。
+	// 没有「不看状态就改」的写法：清理、撤回、超时与回执会同时来改同一行
+	UpdateFrom(ctx context.Context, cmd *CommandHistory, from ...string) (bool, error)
+	// Claim 交给 Agent 之前把这条指令从等待中记为执行中（at 是取走的时刻）。与撤回竞争同一行，只有一个会成
+	Claim(ctx context.Context, cmdID string, at time.Time) (CommandClaim, error)
+	// Revoke 还没被取走的指令记为已撤回；已经不是等待中时返回 false、什么都不写
+	Revoke(ctx context.Context, cmdID, reason string, at time.Time) (bool, error)
 	GetByCommandID(ctx context.Context, cmdID string) (*CommandHistory, error)
 	ListByCluster(ctx context.Context, clusterID string, limit, offset int) ([]*CommandHistory, error)
 	// 新增：带筛选条件的列表查询
@@ -552,7 +558,10 @@ type ClusterDialect interface {
 // CommandDialect 指令历史 SQL 方言
 type CommandDialect interface {
 	Insert(cmd *CommandHistory) (query string, args []any)
-	Update(cmd *CommandHistory) (query string, args []any)
+	UpdateFrom(cmd *CommandHistory, from []string) (query string, args []any)
+	Claim(cmdID string, at time.Time) (query string, args []any)
+	// Revoke 还没被取走（等待中）的指令记为已撤回，写明原因
+	Revoke(cmdID, reason string, at time.Time) (query string, args []any)
 	SelectByCommandID(cmdID string) (query string, args []any)
 	SelectByCluster(clusterID string, limit, offset int) (query string, args []any)
 	// 新增：带筛选条件的查询

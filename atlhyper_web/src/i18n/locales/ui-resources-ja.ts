@@ -335,7 +335,7 @@ export const resourcesJa: typeof resourcesZh = {
     command: "AtlHyper からの操作：{action}",
     plan_executed: "プランを実行：{change}",
     plan_rolled_back: "プランが未達のため元に戻しました：{change}",
-    commandStatus: { pending: "実行待ち", running: "実行中", success: "成功", failed: "失敗", timeout: "タイムアウト", unknown: "結果不明" },
+    commandStatus: { pending: "実行待ち", running: "実行中", success: "成功", failed: "失敗", timeout: "タイムアウト", unknown: "結果不明", revoked: "取り消し済み" },
     commandAction: { scale: "レプリカ数を変更", restart: "ローリング再起動", update_image: "イメージを変更", set_resources: "CPU / メモリを変更", delete: "削除", cordon: "ノードを封鎖", uncordon: "ノードの封鎖を解除" },
     planChange: planChangeKindsJa,
   },

@@ -184,7 +184,7 @@ func (r *ChangeRecorder) findCommand(ctx context.Context, clusterID string, c ch
 		return nil
 	}
 	for _, row := range rows {
-		if row.Status != command.StatusFailed && row.Status != command.StatusTimeout {
+		if row.Status != command.StatusFailed && !command.NotExecuted(row.Status) {
 			return row
 		}
 	}

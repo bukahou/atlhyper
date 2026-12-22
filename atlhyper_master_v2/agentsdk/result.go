@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"AtlHyper/model_v3/command"
@@ -136,7 +137,7 @@ func (s *Server) persistResult(ctx context.Context, reporter, cmdID string, resu
 	if reporter != "" && history.ClusterID != "" && history.ClusterID != reporter {
 		return command.ErrNotOwnedByCluster
 	}
-	if finalHistoryStatus[history.Status] {
+	if !slices.Contains(awaitingResult, history.Status) {
 		// 已有最终结果：同一条结果的重复回报或重试，不改已存的（结果未知不算最终，迟到的结果照常补上）
 		log.DebugContext(ctx, "指令历史已有最终结果，跳过", "cmd", cmdID, "status", history.Status)
 		return nil
@@ -161,15 +162,15 @@ func (s *Server) persistResult(ctx context.Context, reporter, cmdID string, resu
 	}
 	history.DurationMs = now.Sub(history.CreatedAt).Milliseconds()
 
-	if err := s.cmdRepo.Update(ctx, history); err != nil {
+	if _, err := s.cmdRepo.UpdateFrom(ctx, history, awaitingResult...); err != nil {
 		log.ErrorContext(ctx, "更新指令历史失败", "cmd", cmdID, "err", err)
 		return err
 	}
 	return nil
 }
 
-// finalHistoryStatus 历史里不再被执行结果改写的状态
-var finalHistoryStatus = map[string]bool{command.StatusSuccess: true, command.StatusFailed: true, command.StatusTimeout: true}
+// awaitingResult 历史里还能被执行结果写入的状态；其余是最终结果，不再改写
+var awaitingResult = []string{command.StatusPending, command.StatusRunning, command.StatusUnknown}
 
 // persistExpired 把未被执行的过期指令在历史里标成 timeout
 func (s *Server) persistExpired(cmdID, reason string) {
@@ -186,7 +187,7 @@ func (s *Server) persistExpired(cmdID, reason string) {
 	history.ErrorMessage = reason
 	history.FinishedAt = &now
 	history.DurationMs = now.Sub(history.CreatedAt).Milliseconds()
-	if err := s.cmdRepo.Update(ctx, history); err != nil {
+	if _, err := s.cmdRepo.UpdateFrom(ctx, history, command.StatusPending); err != nil {
 		log.Error("更新指令历史失败", "cmd", cmdID, "err", err)
 	}
 }

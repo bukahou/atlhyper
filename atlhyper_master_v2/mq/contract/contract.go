@@ -37,6 +37,8 @@ var (
 	ErrWaitTimeout = fmt.Errorf("等待指令结果超时: %w", context.DeadlineExceeded)
 	// ErrNotDelivered 等到上限时指令还没被 Agent 取走，已从队列撤回（不会再执行）；同时是 ErrWaitTimeout
 	ErrNotDelivered = fmt.Errorf("指令没被取走，已撤回: %w", ErrWaitTimeout)
+	// ErrWithdrawn 等的过程中指令被撤回了（人点了撤回，或下发的理由不成立了），没有交给 Agent、不会再执行
+	ErrWithdrawn = errors.New("指令已被撤回")
 )
 
 // CheckTopic 话题是否在名单里

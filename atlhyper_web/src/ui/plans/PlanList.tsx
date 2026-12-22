@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import type { ActionPlan } from "@/api/plans";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
-import { approvePlanMutation, keepPlanMutation } from "@/queries/plans";
+import { approvePlanMutation, keepPlanMutation, withdrawPlanMutation } from "@/queries/plans";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -25,7 +25,7 @@ import { hpaLead } from "./hpa-text";
 import { CaptureResult, CaptureWhat } from "./PlanCapture";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { PlanImpact } from "./PlanImpact";
-import { afterRollbackText, confirmRevertText, planNote } from "./plan-note";
+import { afterRollbackText, confirmRevertText, planNote, recoveredAfterTakenText } from "./plan-note";
 import { planGapsNote } from "./gaps-text";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
@@ -35,6 +35,8 @@ const STATUS_TONE: Record<string, Tone> = { succeeded: "ok", failed: "crit", rol
 // 四步进度里走到了第几步（0 起）；结束的状态走完
 const STEP_OF: Record<string, number> = { proposed: 1, executing: 2, watching: 3 };
 const CAPTURE_STEP_OF: Record<string, number> = { proposed: 1, executing: 2 };
+// 没有执行就结束的：不写达标条件与进度
+const NOT_EXECUTED = new Set(["kept", "expired", "withdrawn"]);
 
 /** 一份方案在页面上的锚点（容量表里已有方案的那一项点过来） */
 export const planAnchor = (id: string) => `plan-${id}`;
@@ -51,6 +53,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
   const now = useNow(60_000);
   const approve = useMutation(approvePlanMutation());
   const keep = useMutation(keepPlanMutation());
+  const withdraw = useMutation(withdrawPlanMutation());
   const [confirming, setConfirming] = useState<ActionPlan | null>(null);
   const operate = can("cluster.operate");
   const phrase = usePhraseText();
@@ -81,7 +84,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           </div>
         )}
         {p.status === "proposed" && p.impact && <PlanImpact impact={p.impact} />}
-        {!capture && p.status !== "kept" && p.status !== "expired" && (
+        {!capture && !NOT_EXECUTED.has(p.status) && (
           <details className="xs mut2">
             <summary>{fill(s.criteriaTitle, { watch: watchText(p, s) })}</summary>
             <ul>
@@ -102,6 +105,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           const after = afterRollbackText(p, s);
           return after ? <p className={`sm ${after.tone}`}>{after.text}</p> : null;
         })()}
+        {recoveredAfterTakenText(p, s) && <p className="sm warn">{recoveredAfterTakenText(p, s)}</p>}
         {(() => {
           const note = planNote(p, s, now);
           return note ? <p className="xs mut2">{note}</p> : null;
@@ -110,7 +114,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           const gaps = planGapsNote(p, s.gaps);
           return gaps ? <p className={p.status === "proposed" ? "xs warn" : "xs mut2"}>{gaps}</p> : null;
         })()}
-        {p.status !== "kept" && p.status !== "expired" && (
+        {!NOT_EXECUTED.has(p.status) && (
           <ol className="flow4">
             {steps.map((label, i) => (
               <li key={i} className={i < at ? "done" : i === at ? "now" : undefined}>
@@ -122,6 +126,23 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         <div className="row wrap plan-ft">
           {p.createdAt && <span className="mut2">{fill(s.createdAt, { time: shortDateTime(p.createdAt, now) })}</span>}
           {p.approvedAt && <span className="mut2">{p.approvedBy ? fill(s.approvedBy, { who: p.approvedBy, time: shortDateTime(p.approvedAt, now) }) : fill(s.approvedAt, { time: shortDateTime(p.approvedAt, now) })}</span>}
+          {p.withdrawable &&
+            (operate ? (
+              <Btn
+                small
+                disabled={withdraw.isPending}
+                onClick={() =>
+                  withdraw.mutate(p.id, {
+                    onSuccess: () => toast(s.withdrawn),
+                    onError: (e) => toast.error(failureText(e, s.errors, s.failed)),
+                  })
+                }
+              >
+                {s.withdraw}
+              </Btn>
+            ) : (
+              <LockedAction need="cluster.operate">{s.withdraw}</LockedAction>
+            ))}
           {p.status === "proposed" &&
             (operate ? (
               <>

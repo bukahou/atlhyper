@@ -28,6 +28,7 @@ var (
 	ErrQueryBacklogFull = contract.ErrQueryBacklogFull
 	ErrWaitTimeout      = contract.ErrWaitTimeout
 	ErrNotDelivered     = contract.ErrNotDelivered
+	ErrWithdrawn        = contract.ErrWithdrawn
 )
 
 // Producer 指令发送端 (上层: Gateway/Service 使用)
@@ -40,8 +41,12 @@ type Producer interface {
 
 	// WaitCommandResult 等待指令执行完成（同步等待）
 	// 阻塞直到 Agent 上报结果、超时、或 ctx 取消
-	// 超时返回 ErrWaitTimeout，ctx 取消返回 ctx.Err()；err 为 nil 时结果一定不为 nil
+	// 超时返回 ErrWaitTimeout，ctx 取消返回 ctx.Err()，被撤回返回 ErrWithdrawn；err 为 nil 时结果一定不为 nil
 	WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error)
+
+	// WithdrawCommand 指令历史里已记为撤回的指令：从队列里拿掉并唤醒等待方（ErrWithdrawn）。
+	// 撤不撤得掉由指令历史那一行定（取走与撤回竞争它），这里只收拾内存；已有结果的不动
+	WithdrawCommand(cmdID string)
 }
 
 // Consumer 指令消费端 (下层: AgentSDK 使用)
@@ -49,6 +54,12 @@ type Consumer interface {
 	// WaitCommand 等待指定 topic 的指令（长轮询）
 	// Agent 为每个 topic 开独立 goroutine 轮询
 	WaitCommand(ctx context.Context, clusterID, topic string, timeout time.Duration) (*command.Command, error)
+
+	// ReturnCommand 取出来却没能交出去的指令（取指令的连接已断、记「已取走」出错）放回队列最前，等下一次来取
+	ReturnCommand(clusterID, topic string, cmd *command.Command) error
+
+	// WithdrawCommand 见 Producer：交出去之前发现已被撤回的，收拾内存里的状态
+	WithdrawCommand(cmdID string)
 
 	// AckCommand 确认指令完成，返回这条指令被采纳的结论：同一条指令已有结论时是那一条（以第一次为准，这一次不写入），
 	// 队列里没有这条指令（过了保留期或主控重启过）时是这一次的。

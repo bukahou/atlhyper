@@ -29,6 +29,9 @@ func (s *PlanService) tick() {
 			return
 		}
 		if row.Status == model.PlanExecuting {
+			if s.withdrawIfMoot(ctx, row) {
+				continue
+			}
 			s.adopt(ctx, row.ID) // 先占执行权再重读：列表取出之后批准或后台任务可能已经把它做完了
 			continue
 		}

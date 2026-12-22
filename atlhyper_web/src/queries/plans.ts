@@ -1,8 +1,8 @@
 /**
- * 方案的查询与两个写操作。有方案在执行、观察或改回去时 10 秒一刷，否则慢档。
+ * 方案的查询与三个写操作。有方案在执行、观察或改回去时 10 秒一刷，否则慢档。
  */
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
-import { approvePlan, keepPlan, listPlans, type ActionPlan } from "@/api/plans";
+import { approvePlan, keepPlan, listPlans, withdrawPlan, type ActionPlan } from "@/api/plans";
 import { capacityKeys, planKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -33,6 +33,14 @@ async function refreshAfterAction(client: QueryClient, plan: ActionPlan | undefi
 export function approvePlanMutation() {
   return mutationOptions({
     mutationFn: (id: string) => approvePlan(id),
+    onSettled: (plan, _err, _id, _r, context) => refreshAfterAction(context.client, plan),
+  });
+}
+
+/** 撤回：指令还没被 Agent 取走时才撤得掉；被拒（已取走）时也重取，页面跟着变成执行中的样子 */
+export function withdrawPlanMutation() {
+  return mutationOptions({
+    mutationFn: (id: string) => withdrawPlan(id),
     onSettled: (plan, _err, _id, _r, context) => refreshAfterAction(context.client, plan),
   });
 }

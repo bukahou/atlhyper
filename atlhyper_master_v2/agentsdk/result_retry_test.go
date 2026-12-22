@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -16,13 +17,13 @@ import (
 	"AtlHyper/model_v3/command"
 )
 
-// flakyCmdRepo Update 前 failUpdates 次失败；只有成功的 Update 才写进 row
+// flakyCmdRepo UpdateFrom 前 failUpdates 次失败；只有成功的才写进 row
 type flakyCmdRepo struct {
 	database.CommandHistoryRepository
 	mu          sync.Mutex
 	row         *database.CommandHistory
 	failUpdates int
-	updates     int // 尝试 Update 的次数（含失败）
+	updates     int // 尝试 UpdateFrom 的次数（含失败）
 }
 
 func (f *flakyCmdRepo) GetByCommandID(_ context.Context, _ string) (*database.CommandHistory, error) {
@@ -35,16 +36,19 @@ func (f *flakyCmdRepo) GetByCommandID(_ context.Context, _ string) (*database.Co
 	return &cp, nil
 }
 
-func (f *flakyCmdRepo) Update(_ context.Context, cmd *database.CommandHistory) error {
+func (f *flakyCmdRepo) UpdateFrom(_ context.Context, cmd *database.CommandHistory, from ...string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.updates++
 	if f.updates <= f.failUpdates {
-		return errors.New("database is locked")
+		return false, errors.New("database is locked")
+	}
+	if !slices.Contains(from, f.row.Status) {
+		return false, nil
 	}
 	cp := *cmd
 	f.row = &cp
-	return nil
+	return true, nil
 }
 
 func (f *flakyCmdRepo) snapshot() (database.CommandHistory, int) {

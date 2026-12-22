@@ -31,6 +31,9 @@ type Planner interface {
 	Approve(ctx context.Context, id string, actor model.PlanActor) (*model.ActionPlan, error)
 	// Keep 只要方案，不执行
 	Keep(ctx context.Context, id, actor string) (*model.ActionPlan, error)
+	// Withdraw 撤回批准了、指令还没被 Agent 取走的方案：指令不再交出去，方案结束为已撤回。
+	// 已被取走时返回 model.ErrPlanCommandTaken（照常执行与观察）；不在执行中的返回 model.ErrPlanState
+	Withdraw(ctx context.Context, id, actor string) (*model.ActionPlan, error)
 	// ProposeChange 按给定的改动建一个待批准的方案（同一对象上已有同一来源、还没结束的时返回它）
 	ProposeChange(ctx context.Context, clusterID, source string, change model.PlanChange, actor string) (*model.ActionPlan, error)
 	// ProposeProfile 规则建一个「抓一次剖析」的方案挂到事件上（2 档以上才建；同一起事件同一个服务只建一次，已有时返回它；
@@ -65,6 +68,8 @@ type ProfileCapturer interface {
 type CommandRunner interface {
 	CreateCommand(ctx context.Context, req *model.CreateCommandRequest) (*model.CreateCommandResponse, error)
 	WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error)
+	// WithdrawCommand 指令历史里已记为撤回的：从队列里拿掉、唤醒等结果的一方（mq.ErrWithdrawn）
+	WithdrawCommand(cmdID string)
 }
 
 // CommandRecords 按指令号查指令历史（database.CommandHistoryRepository 满足）：结果没回来的重启核对后来有没有回执，

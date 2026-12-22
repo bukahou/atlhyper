@@ -153,6 +153,7 @@ export const uiJa: UiTranslations = {
       plan_expired: "このプランは無効になっています",
       plan_superseded: "元になった調査が新しい調査に置き換えられたため、プランは無効になりました",
       plan_incident_recovered: "インシデントが直前に回復したため、実行していません。プランは残っています。実行する場合はもう一度承認してください",
+      plan_command_taken: "コマンドはすでに Agent が受け取っているため取り消せません",
       plan_incident_changed: "インシデントが直前に再発したため、実行していません。現在の状況を確認してから承認してください",
       target_busy: "この対象には別の操作が進行中です",
       argo_managed: "この対象は Argo CD が管理しています。git で変更してください",
@@ -914,7 +915,7 @@ export const uiJa: UiTranslations = {
       planGaps: "プランの不足条件",
       planGapsNone: "自動実行に必要な条件はそろっていた",
     },
-    commandStatus: { pending: "待機中", running: "実行中", success: "成功", failed: "失敗", timeout: "タイムアウト", unknown: "結果不明" },
+    commandStatus: { pending: "待機中", running: "実行中", success: "成功", failed: "失敗", timeout: "タイムアウト", unknown: "結果不明", revoked: "取り消し済み" },
     failCodes: {
       not_configured: "実行側に必要なデータソースがありません",
       invalid_params: "パラメーターが不正です",

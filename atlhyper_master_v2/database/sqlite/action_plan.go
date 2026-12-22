@@ -220,6 +220,10 @@ func (d *actionPlanDialect) SelectPlanCommandIDs(commandIDs []string) (string, [
 		strings.TrimSuffix(strings.Repeat("?,", len(commandIDs)), ",") + `)`, args
 }
 
+func (d *actionPlanDialect) SelectByCommand(cmdID string) (string, []any) {
+	return `SELECT ` + actionPlanColumns + ` FROM action_plans WHERE id = (SELECT plan_id FROM action_plan_steps WHERE command_id = ? LIMIT 1)`, []any{cmdID}
+}
+
 func (d *actionPlanDialect) ScanStepRow(rows *sql.Rows) (database.ActionPlanStepRow, error) {
 	var r database.ActionPlanStepRow
 	var at string

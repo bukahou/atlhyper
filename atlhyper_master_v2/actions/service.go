@@ -536,20 +536,24 @@ func (s *PlanService) isRunning(id string) bool {
 }
 
 // settle 按下发结果迁状态：
-// 成功 → 观察；停机打断 → 不动（留在执行中，重启后由观察循环按现值接上）；
+// 成功 → 观察；停机打断 → 不动（留在执行中，重启后由观察循环按现值接上）；被撤回 → 不动（撤回那一方已写好）；
 // 到时限没被取走（已撤回，什么都没改）→ 失败；取走了结果没回来 → 照常观察；其余 → 失败
 func (s *PlanService) settle(id, cmdID string, err error) {
 	switch {
 	case err == nil:
 		s.settleStep(id, model.PlanExecuting, model.PlanWatching, cmdID, "")
+		s.noteRecoveredAfterTaken(id)
 	case s.ctx.Err() != nil:
 		log.Info("停机打断了方案执行，重启后接着处理", "plan", id)
+	case errors.Is(err, mq.ErrWithdrawn):
+		log.Info("方案的指令在被取走之前撤回了", "plan", id) // 撤回时方案已一并改成已撤回（同一个事务）
 	case errors.Is(err, mq.ErrNotDelivered):
 		log.Warn("方案的指令没被 Agent 取走，已撤回", "plan", id)
 		s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeNotDelivered)
 	case errors.Is(err, mq.ErrWaitTimeout):
 		log.Warn("方案的指令已被取走、结果没回来，照常观察", "plan", id)
 		s.settleStep(id, model.PlanExecuting, model.PlanWatching, cmdID, model.PlanCodeResultUnknown)
+		s.noteRecoveredAfterTaken(id)
 	default:
 		log.Warn("方案执行失败", "plan", id, "err", err)
 		s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, errPlanCode(err))
@@ -770,6 +774,7 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 			p.ConfirmedBy = st.ConfirmedBy // 下结论的那一步（只有一步会记）
 		}
 	}
+	p.Withdrawable = s.withdrawable(ctx, p)
 	if keepsChange(p) {
 		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
 			match, known := currentMatches(snap, p.Change)

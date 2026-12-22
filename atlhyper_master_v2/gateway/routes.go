@@ -469,6 +469,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, handler.PermOperatorsRead, "/api/v2/plans/{id}", plansH.Get)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/approve", "execute", "action_plan", plansH.Approve)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/keep", "update", "action_plan", plansH.Keep)
+	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/withdraw", "update", "action_plan", plansH.Withdraw)
 
 	// 事件的处理人（A3）：认领、转交、放手要 incident.manage 并审计
 	ownerH := handler.NewIncidentOwnerHandler(r.incidentFlow)

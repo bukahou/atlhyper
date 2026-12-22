@@ -18,10 +18,16 @@ const planActorSystem = model.PlanActorSystem
 
 // planCodeTexts 方案步骤说明代码的意思
 var planCodeTexts = map[string]string{
-	model.PlanCodeCriteriaMet:        "达标",
-	model.PlanCodeCriteriaNotMet:     "没达标",
-	model.PlanCodeCommandFailed:      "指令执行失败",
-	model.PlanCodeNotDelivered:       "指令没被 Agent 取走，什么都没改",
+	model.PlanCodeCriteriaMet:       "达标",
+	model.PlanCodeCriteriaNotMet:    "没达标",
+	model.PlanCodeCommandFailed:     "指令执行失败",
+	model.PlanCodeNotDelivered:      "指令没被 Agent 取走，什么都没改",
+	model.PlanCodeWithdrawn:         "有人撤回，指令还没被 Agent 取走，什么都没改",
+	model.PlanCodeIncidentRecovered: "批准后事件已恢复或关闭，指令还没被 Agent 取走，撤掉了，什么都没改",
+	model.PlanCodeAutoDisabled:      "自动执行已关掉或不再允许这种改动，指令还没被 Agent 取走，撤掉了，什么都没改",
+
+	model.PlanCodeRecoveredAfterTaken: "批准后事件已恢复，指令当时已经被 Agent 取走，照常执行；事件恢复不是这次改动的作用",
+
 	model.PlanCodeNotIssued:          "指令没能下发，什么都没改",
 	model.PlanCodeResultUnknown:      "指令的结果没回来，照常观察",
 	model.PlanCodeResumed:            "Master 重启后接着观察",
@@ -74,6 +80,7 @@ var planStatusLabels = map[string]string{
 	model.PlanRollbackFailed: "没达标，改回原值也失败了",
 	model.PlanKept:           "只要方案，没有执行",
 	model.PlanExpired:        "已作废",
+	model.PlanWithdrawn:      "批准后撤回了，没有执行",
 }
 
 // readOnlyStatusLabels 只读的方案（抓剖析）现在的状态：没有观察、没有达标与改回；没列的照 planStatusLabels
@@ -178,7 +185,7 @@ func planStepText(c model.PlanChange, st model.PlanStep) string {
 			return "执行完成，开始观察"
 		case model.PlanCodeRolloutDone:
 			return ""
-		case model.PlanCodeAwaitingController, model.PlanCodeControllerCaughtUp:
+		case model.PlanCodeAwaitingController, model.PlanCodeControllerCaughtUp, model.PlanCodeRecoveredAfterTaken:
 			return planCodeText(st.Code)
 		}
 		return "执行完成，开始观察（" + planCodeText(st.Code) + "）"

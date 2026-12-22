@@ -23,6 +23,7 @@ const VIEW_ERROR_CODES = [
   "plan_superseded",
   "plan_incident_recovered",
   "plan_incident_changed",
+  "plan_command_taken",
   "target_busy",
   "argo_managed",
   "hpa_managed",

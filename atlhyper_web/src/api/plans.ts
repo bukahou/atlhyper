@@ -18,6 +18,11 @@ export async function approvePlan(id: string): Promise<ActionPlan> {
   return (await post<ActionPlan>(`/api/v2/plans/${encodeURIComponent(id)}/approve`, {})).data;
 }
 
+/** 撤回批准了、指令还没被 Agent 取走的方案；已被取走时 409 plan_command_taken */
+export async function withdrawPlan(id: string): Promise<ActionPlan> {
+  return (await post<ActionPlan>(`/api/v2/plans/${encodeURIComponent(id)}/withdraw`, {})).data;
+}
+
 export async function keepPlan(id: string): Promise<ActionPlan> {
   return (await post<ActionPlan>(`/api/v2/plans/${encodeURIComponent(id)}/keep`, {})).data;
 }

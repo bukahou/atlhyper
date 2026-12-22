@@ -29,6 +29,7 @@ type Server struct {
 	bus        mq.Consumer
 	processor  processor.Processor
 	cmdRepo    database.CommandHistoryRepository
+	gate       DeliveryGate
 	cmdTTL     time.Duration // 指令有效期，0 表示用默认值
 	httpServer *http.Server
 
@@ -67,6 +68,8 @@ type Config struct {
 	Bus            mq.Consumer
 	Processor      processor.Processor
 	CmdRepo        database.CommandHistoryRepository
+	// Gate 会改集群的指令交给 Agent 之前再核对一次（可选；nil = 不核对）
+	Gate DeliveryGate
 
 	// AuthMode 认证模式；空值按 enforce（见 authModeOrEnforce），关闭必须显式给 off
 	AuthMode AuthMode
@@ -97,6 +100,7 @@ func NewServer(cfg Config) *Server {
 		bus:              cfg.Bus,
 		processor:        cfg.Processor,
 		cmdRepo:          cfg.CmdRepo,
+		gate:             cfg.Gate,
 		authMode:         authModeOrEnforce(cfg.AuthMode),
 		clusters:         cfg.Clusters,
 		warnings:         newWarnLimiter(unauthenticatedWarnWindow, time.Now),
@@ -127,11 +131,14 @@ func (s *Server) routes() http.Handler {
 	return telemetry.HTTPServer(mux, untracedAgentPaths...)
 }
 
+// Handler 全部入口（Start 用的同一个）：测试不占端口就能按 Agent 的样子走一遍
+func (s *Server) Handler() http.Handler { return s.routes() }
+
 // Start 启动 Server
 func (s *Server) Start() error {
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),
-		Handler:           s.routes(),
+		Handler:           s.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      s.timeout + 10*time.Second, // 长轮询需要更长的写超时

@@ -83,7 +83,7 @@ describe("confirmRevertText", () => {
 
 describe("批准被拦下的原因", () => {
   it("批准接口回 409 的原因代码都有中日文", () => {
-    for (const code of ["plan_state", "plan_expired", "plan_superseded", "plan_incident_recovered", "plan_incident_changed", "target_busy", "argo_managed", "hpa_managed", "target_missing", "target_replaced"]) {
+    for (const code of ["plan_state", "plan_expired", "plan_superseded", "plan_incident_recovered", "plan_incident_changed", "plan_command_taken", "target_busy", "argo_managed", "hpa_managed", "target_missing", "target_replaced"]) {
       expect(incidentsZh.plans.errors[code], code).toBeTruthy();
       expect(incidentsJa.plans.errors[code], code).toBeTruthy();
     }

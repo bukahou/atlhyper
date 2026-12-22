@@ -470,6 +470,7 @@ func NewMaster() (*Master, error) {
 		Bus:            bus,
 		Processor:      proc,
 		CmdRepo:        db.Command,
+		Gate:           planner, // 方案的指令交给 Agent 之前再核对一次：事件恢复了、自动执行关了的撤掉
 
 		AuthMode:         agentEntry.authMode,
 		Clusters:         db.Cluster,

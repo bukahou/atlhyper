@@ -30,10 +30,42 @@ func (r *commandRepo) Create(ctx context.Context, cmd *database.CommandHistory) 
 	return nil
 }
 
-func (r *commandRepo) Update(ctx context.Context, cmd *database.CommandHistory) error {
-	query, args := r.dialect.Update(cmd)
-	_, err := r.db.ExecContext(ctx, query, args...)
-	return err
+func (r *commandRepo) UpdateFrom(ctx context.Context, cmd *database.CommandHistory, from ...string) (bool, error) {
+	query, args := r.dialect.UpdateFrom(cmd, from)
+	return changedRow(r.db.ExecContext(ctx, query, args...))
+}
+
+func (r *commandRepo) Claim(ctx context.Context, cmdID string, at time.Time) (database.CommandClaim, error) {
+	query, args := r.dialect.Claim(cmdID, at)
+	won, err := changedRow(r.db.ExecContext(ctx, query, args...))
+	if err != nil {
+		return database.CommandClaimLost, err
+	}
+	if won {
+		return database.CommandClaimed, nil
+	}
+	row, err := r.GetByCommandID(ctx, cmdID)
+	switch {
+	case err != nil:
+		return database.CommandClaimLost, err
+	case row == nil:
+		return database.CommandClaimNoRecord, nil
+	}
+	return database.CommandClaimLost, nil
+}
+
+func (r *commandRepo) Revoke(ctx context.Context, cmdID, reason string, at time.Time) (bool, error) {
+	query, args := r.dialect.Revoke(cmdID, reason, at)
+	return changedRow(r.db.ExecContext(ctx, query, args...))
+}
+
+// changedRow 一条 UPDATE 有没有改到行
+func changedRow(res sql.Result, err error) (bool, error) {
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 func (r *commandRepo) GetByCommandID(ctx context.Context, cmdID string) (*database.CommandHistory, error) {

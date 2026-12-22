@@ -28,6 +28,13 @@ func (b *fakeBus) WaitCommand(context.Context, string, string, time.Duration) (*
 	return cmd, nil
 }
 
+func (b *fakeBus) ReturnCommand(_, _ string, cmd *command.Command) error {
+	b.queue = append([]*command.Command{cmd}, b.queue...)
+	return nil
+}
+
+func (b *fakeBus) WithdrawCommand(string) {}
+
 func (b *fakeBus) AckCommand(_, cmdID string, result *command.Result) (*command.Result, error) {
 	if b.acked == nil {
 		b.acked = map[string]*command.Result{}
@@ -56,7 +63,7 @@ func TestHandleCommands_ExpiredCommandIsNotDelivered(t *testing.T) {
 	stale := &command.Command{ID: "stale", Action: command.ActionRestart, CreatedAt: now.Add(-3 * time.Hour)}
 	fresh := &command.Command{ID: "fresh", Action: command.ActionRestart, CreatedAt: now.Add(-2 * time.Second)}
 	bus := &fakeBus{queue: []*command.Command{stale, fresh}}
-	repo := &fakeCmdRepo{row: &database.CommandHistory{CommandID: "stale", Action: command.ActionRestart, CreatedAt: stale.CreatedAt}}
+	repo := &fakeCmdRepo{row: &database.CommandHistory{CommandID: "stale", Action: command.ActionRestart, CreatedAt: stale.CreatedAt}, known: []string{"fresh"}}
 	s := &Server{bus: bus, cmdRepo: repo, timeout: time.Second}
 
 	resp := pollCommands(t, s)
@@ -121,5 +128,18 @@ func TestHandleResult_KeepsFailureCode(t *testing.T) {
 		if rec.Code != http.StatusOK || got == nil || got.Code != c.want || got.ExecTime != 5*time.Millisecond {
 			t.Errorf("回报 %q：%d %+v", c.sent, rec.Code, got)
 		}
+	}
+}
+
+// 来取指令的连接已经断了：取出来的（含不留痕的查询）放回队列，不白白丢掉
+func TestHandleCommands_DisconnectedPollReturnsCommand(t *testing.T) {
+	bus := &fakeBus{queue: []*command.Command{{ID: "q", Action: command.ActionQueryLogs, Source: command.SourceWeb, CreatedAt: time.Now()}}}
+	s := &Server{bus: bus, timeout: time.Second}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	rec := httptest.NewRecorder()
+	s.handleCommands(rec, httptest.NewRequest(http.MethodGet, "/agent/commands?cluster_id=c1&topic=ops", nil).WithContext(ctx))
+	if len(bus.queue) != 1 || rec.Body.Len() != 0 {
+		t.Errorf("应放回队列：队列 %d 条，响应 %q", len(bus.queue), rec.Body)
 	}
 }
