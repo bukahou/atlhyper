@@ -121,7 +121,7 @@ type RightsizingItem struct {
 	PlanOpen bool `json:"planOpen"`
 	// OpenPlanID 那一份方案的编号；没有、或看不到方案的人为空串
 	OpenPlanID string  `json:"openPlanId"`
-	DataHours float64 `json:"dataHours"` // 实际用量从最早到最晚的读数跨了多少小时
+	DataHours  float64 `json:"dataHours"` // 实际用量从最早到最晚的读数跨了多少小时
 	// LowerHeld 某项资源申请多了、但证明不了实际用量首末之间一直有读数，没给调低申请的建议（只给估算）；没有这种情况为 null。
 	// 原因与数见 RightsizingHeld；按整点小时算，CPU 与内存各算各的
 	LowerHeld *RightsizingHeld `json:"lowerHeld"`

@@ -101,7 +101,7 @@ func (f *fakeIncidentPlans) List(_ context.Context, q database.ActionPlanQuery) 
 	var out []*database.ActionPlan
 	for _, r := range f.rows {
 		for _, id := range q.IncidentIDs {
-			if r.IncidentID == id && (len(q.Statuses) == 0 || r.Status == q.Statuses[0]) {
+			if r.IncidentID == id && (q.ClusterID == "" || r.ClusterID == q.ClusterID) && (len(q.Statuses) == 0 || r.Status == q.Statuses[0]) {
 				out = append(out, r)
 			}
 		}
