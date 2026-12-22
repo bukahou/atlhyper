@@ -226,6 +226,11 @@ func TestChat_NextQuestionPairedForEveryProvider(t *testing.T) {
 				oldRow(database.AIMessage{Role: "assistant", ToolCalls: `[{"id":"o1","name":"look_pod","params":"{}"},{"id":"o2","name":"look_pod","params":"{}"}]`}),
 				oldRow(database.AIMessage{Role: "tool", Content: `{"callId":"o1","name":"look_pod","content":"ok"}`, Sensitivity: "S0"}))
 		}},
+		{name: "库里已有的：调用的参数不是合法 JSON（另一家的模型写坏的）", script: []scriptedRound{answer("好")}, run: asking("接着问"), setup: func(r *loopRig) {
+			r.history = append(r.history, oldRow(database.AIMessage{Role: "user", Content: "问"}),
+				oldRow(database.AIMessage{Role: "assistant", ToolCalls: `[{"id":"o1","name":"look_pod","params":"{\"name\":"}]`}),
+				oldRow(database.AIMessage{Role: "tool", Content: `{"callId":"o1","name":"look_pod","content":"参数不合法","isError":true}`, Sensitivity: "S0"}))
+		}},
 		{name: "库里已有的：各轮用同一个调用 ID（不给 ID 的厂商留下的）", script: []scriptedRound{answer("好")}, run: asking("接着问"), setup: func(r *loopRig) {
 			r.history = append(r.history, oldRow(database.AIMessage{Role: "user", Content: "问"}))
 			for range 2 {
