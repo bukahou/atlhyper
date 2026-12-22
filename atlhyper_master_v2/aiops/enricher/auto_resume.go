@@ -33,7 +33,7 @@ func (e *Enricher) ResumeAutoInvestigations(ctx context.Context) {
 	handled := map[string]bool{}
 	defer func() { e.resumeDueAnalyses(ctx, rows, since, handled) }()
 	for _, inc := range rows {
-		if !holdsForCoGroup(inc) || inc.CreatedAt.Before(since) || isExpectedRow(inc) {
+		if !holdsForCoGroup(inc) || inc.CreatedAt.Before(since) || inc.IsExpected() {
 			continue
 		}
 		decided, err := e.autoDecided(ctx, inc.ID)
@@ -104,7 +104,7 @@ func (e *Enricher) resumeDueAnalyses(ctx context.Context, rows []*database.AIOps
 	}
 	n := 0
 	for _, inc := range rows {
-		if handled[inc.ID] || isExpectedRow(inc) || inc.CreatedAt.Before(since) || (inc.CoGroupID != "" && inc.CoGroupID != inc.ID) {
+		if handled[inc.ID] || inc.IsExpected() || inc.CreatedAt.Before(since) || (inc.CoGroupID != "" && inc.CoGroupID != inc.ID) {
 			continue
 		}
 		if inc.State != string(aiops.StateWarning) && inc.State != string(aiops.StateIncident) {

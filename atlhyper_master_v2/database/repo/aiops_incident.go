@@ -672,7 +672,7 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 				args = append(args, s)
 			}
 		}
-		conditions = append(conditions, resolvedStates, pending)
+		conditions = append(conditions, resolvedStates, pending, "NOT "+isExpected) // 计划内的中断不需要复盘
 	}
 
 	where := ""

@@ -210,12 +210,16 @@ func who(name string) string {
 	return name
 }
 
-// concurrentLine 同时段的一起事件：开始时刻、根因实体、峰值风险、状态（都写叫法）
+// concurrentLine 同时段的一起事件：开始时刻、根因实体、峰值风险、状态（都写叫法）；计划内的中断标明
 func concurrentLine(inc *database.AIOpsIncident) string {
 	risk := "峰值风险 " + riskScore(inc.PeakRisk)
 	if aiops.RiskBasisOf(inc.Source) == aiops.RiskBasisSeverity {
 		risk = "严重度 " + aiops.SeverityLabel(inc.Severity) + "（条件定的）"
 	}
-	return fmt.Sprintf("  - %s %s | %s | %s\n",
-		stamp(inc.StartedAt), aiops.DescribeEntity(inc.RootCause), risk, aiops.IncidentStateLabel(inc.State))
+	planned := ""
+	if inc.IsExpected() {
+		planned = " | 计划内的中断（" + aiops.ExpectedCauseText(inc.ExpectedKind, inc.ExpectedLabel) + "），不是故障"
+	}
+	return fmt.Sprintf("  - %s %s | %s | %s%s\n",
+		stamp(inc.StartedAt), aiops.DescribeEntity(inc.RootCause), risk, aiops.IncidentStateLabel(inc.State), planned)
 }

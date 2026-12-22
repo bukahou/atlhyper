@@ -112,7 +112,7 @@ func (e *engine) reloadCoGroups() {
 	opened := make([]cogroup.Opened, 0, len(rows))
 	members := 0
 	for _, row := range rows {
-		if row.ExpectedKind != "" && row.ExpectedOverdueAt == nil {
+		if row.IsExpected() {
 			continue // 计划内的中断不归组
 		}
 		rule := cogroup.RuleOf(row.Source, row.ConditionID, row.DetectorKey)

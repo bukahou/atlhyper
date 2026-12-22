@@ -146,6 +146,8 @@ func (q *AIOpsQuery) withPostmortems(ctx context.Context, list []*aiops.Incident
 		}
 		if st, ok := statuses[inc.ID]; ok {
 			inc.PostmortemStatus = st
+		} else if inc.IsExpected() {
+			inc.PostmortemStatus = model.PostmortemSkipped // 计划内的中断不需要复盘
 		} else {
 			inc.PostmortemStatus = model.PostmortemDefaultStatus(inc.Severity)
 		}

@@ -156,3 +156,24 @@ func TestPostmortem_CoGroupKindsAllCovered(t *testing.T) {
 		}
 	}
 }
+
+// 计划内的中断恢复后标「不需要」（原因是计划内），不调模型、不在等复盘里；同样严重的正常故障照旧起草
+func TestPostmortem_ExpectedSkipped(t *testing.T) {
+	db := openCoGroupDB(t)
+	set := releaseGroup(t, db)
+	dr := &fakeDrafter{}
+	s := cogroupService(t, set, db, dr)
+	s.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, IncidentID: "solo", ReachedIncident: true,
+		Expected: &aiops.ExpectedInterruption{Kind: aiops.ExpectedKindRollout, Label: "solo", Until: t0}})
+	s.wg.Wait()
+	pm, err := s.Get(context.Background(), "solo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pm.Status != model.PostmortemSkipped || pm.AutoSkipped == nil || pm.AutoSkipped.Reason != model.PostmortemSkipExpected {
+		t.Errorf("标不需要、原因是计划内：%s %+v", pm.Status, pm.AutoSkipped)
+	}
+	if dr.calls != 0 || pendingIDs(t, db)["solo"] {
+		t.Errorf("不调模型（%d 次）、不算进等复盘", dr.calls)
+	}
+}

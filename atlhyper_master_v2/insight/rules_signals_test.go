@@ -11,19 +11,29 @@ import (
 	"AtlHyper/model_v3/log"
 )
 
-type snapSource struct{ snap *cluster.ClusterSnapshot }
+// snapSource 固定的快照与进行中的事件；按 expected 筛
+type snapSource struct {
+	snap      *cluster.ClusterSnapshot
+	incidents []*aiops.Incident
+}
 
 func (s snapSource) GetSnapshot(context.Context, string) (*cluster.ClusterSnapshot, error) {
 	return s.snap, nil
 }
 
-func (s snapSource) GetAIOpsIncidents(context.Context, aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
-	return nil, 0, nil
+func (s snapSource) GetAIOpsIncidents(_ context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
+	var out []*aiops.Incident
+	for _, inc := range s.incidents {
+		if opts.Expected != aiops.ExpectedExclude || !inc.IsExpected() {
+			out = append(out, inc)
+		}
+	}
+	return out, len(out), nil
 }
 
 func TestLogsInsight(t *testing.T) {
 	logs := func(sum *log.Summary) *model.Insight {
-		out, err := buildLogs(context.Background(), snapSource{&cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{LogsSummary: sum}}}, Request{ClusterID: "c1"})
+		out, err := buildLogs(context.Background(), snapSource{snap: &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{LogsSummary: sum}}}, Request{ClusterID: "c1"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -50,7 +60,7 @@ func TestLogsInsight(t *testing.T) {
 	if len(got.Detail) != 1 || got.Detail[0].Params["service"] != "gateway" || got.Detail[0].Params["count"] != int64(40) {
 		t.Errorf("不分环境的摘要：%+v", got.Detail)
 	}
-	if _, err := buildLogs(context.Background(), snapSource{&cluster.ClusterSnapshot{}}, Request{}); err != model.ErrSnapshotNotReady {
+	if _, err := buildLogs(context.Background(), snapSource{snap: &cluster.ClusterSnapshot{}}, Request{}); err != model.ErrSnapshotNotReady {
 		t.Errorf("没有摘要时数据没就绪：%v", err)
 	}
 }
@@ -79,12 +89,12 @@ func TestTracesInsight(t *testing.T) {
 // 顶栏选了别的时间窗：结论按网关现查的那份说（日志不点名服务；链路覆盖快照的统计）
 func TestSignalsInsight_Window(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{LogsSummary: &log.Summary{TotalEntries: 5}}}
-	got, err := buildLogs(context.Background(), snapSource{snap}, Request{ClusterID: "c1", Logs: &model.LogsWindow{Total: 9000, Errors: 30}})
+	got, err := buildLogs(context.Background(), snapSource{snap: snap}, Request{ClusterID: "c1", Logs: &model.LogsWindow{Total: 9000, Errors: 30}})
 	if err != nil || got.Headline.Code != CodeLogsErrors || got.Headline.Params["count"] != int64(30) || got.Headline.Params["total"] != int64(9000) || len(got.Detail) != 0 {
 		t.Errorf("日志按窗口：%+v %v", got, err)
 	}
 	win := &model.APMWindow{Services: []apm.APMService{{Name: "api", Namespace: "shop", SpanCount: 100, SuccessRate: 1, P95Ms: 80}}, Topology: &apm.Topology{}}
-	got, err = buildTraces(context.Background(), snapSource{&cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}}, Request{ClusterID: "c1", APM: win})
+	got, err = buildTraces(context.Background(), snapSource{snap: &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}}, Request{ClusterID: "c1", APM: win})
 	if err != nil || got.Headline.Code != CodeTracesOK || got.Headline.Params["service"] != "api" {
 		t.Errorf("链路按窗口：%+v %v", got, err)
 	}

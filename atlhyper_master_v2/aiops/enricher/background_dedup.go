@@ -76,7 +76,7 @@ func (bt *backgroundTrigger) submitTransition(evt triggerEvent) {
 		log.Info("开立即升级：与开立排的是同一次自动调查，不另排", "incident", evt.IncidentID)
 		return
 	}
-	if bt.Submit(evt) != nil || evt.Trigger != TriggerIncidentCreated || evt.WeakOpening || evt.Expected || evt.At.IsZero() {
+	if bt.Submit(evt) != nil || evt.Trigger != TriggerIncidentCreated || evt.WeakOpening || evt.At.IsZero() {
 		return // 停止或队列满时 Submit 自己留痕
 	}
 	bt.mu.Lock()
