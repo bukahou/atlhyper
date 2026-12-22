@@ -328,17 +328,20 @@ func ownSource(root, namespace, service string, target serviceresolve.ServiceTar
 }
 
 // podCPUPct Pod 的 CPU 用量占上限的百分比（每个容器都写了上限）；不全时按申请（每个容器都写了申请）；
-// 两样都不全、或没有用量（metrics-server 没给）时 ok = false
+// 两样都不全、或没有用量（metrics-server 没给、写法认不出）时 ok = false
 func podCPUPct(p *cluster.Pod) (pct float64, of string, ok bool) {
 	if p.Status.CPUUsage == "" || len(p.Containers) == 0 {
 		return 0, "", false
 	}
-	usage := modelv3.ParseCPU(p.Status.CPUUsage)
+	usage, known := modelv3.ParseCPU(p.Status.CPUUsage)
+	if !known {
+		return 0, "", false
+	}
 	sum := func(field func(c cluster.PodContainerDetail) map[string]string) (int64, bool) {
 		var total int64
 		for _, c := range p.Containers {
-			v := modelv3.ParseCPU(field(c)["cpu"])
-			if v <= 0 {
+			v, ok := modelv3.ParseCPU(field(c)["cpu"])
+			if !ok || v <= 0 {
 				return 0, false
 			}
 			total += v

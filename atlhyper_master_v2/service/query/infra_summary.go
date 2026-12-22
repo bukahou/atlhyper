@@ -22,22 +22,27 @@ func (q *OTelQuery) GetInfraSummary(ctx context.Context, clusterID string) (*mod
 	return infraSummary(snap), nil
 }
 
+// infraSummary 各项合计；K8s 自己存的数量都认得出，万一有认不出的那一项不计入合计
 func infraSummary(snap *cluster.ClusterSnapshot) *model.InfraSummary {
 	out := &model.InfraSummary{Summary: *snap.OTel.MetricsSummary, Namespaces: []model.NamespaceUsage{}}
 
-	var allocCPU, allocMem int64
+	var capCPU, allocCPU, allocMem int64
+	addTo := func(total *int64, parse func(string) (int64, bool), quantity string) {
+		v, _ := parse(quantity)
+		*total += v
+	}
 	for i := range snap.Nodes {
 		n := &snap.Nodes[i]
-		out.Capacity.CPUCores += float64(model_v3.ParseCPU(n.Capacity.CPU)) / 1000
-		out.Capacity.MemoryBytes += model_v3.ParseMemory(n.Capacity.Memory)
-		allocCPU += model_v3.ParseCPU(n.Allocatable.CPU)
-		allocMem += model_v3.ParseMemory(n.Allocatable.Memory)
+		addTo(&capCPU, model_v3.ParseCPU, n.Capacity.CPU)
+		addTo(&out.Capacity.MemoryBytes, model_v3.ParseMemory, n.Capacity.Memory)
+		addTo(&allocCPU, model_v3.ParseCPU, n.Allocatable.CPU)
+		addTo(&allocMem, model_v3.ParseMemory, n.Allocatable.Memory)
 		if pods, err := strconv.Atoi(n.Allocatable.Pods); err == nil {
 			out.Pods.Capacity += pods
 			out.Pods.PerNodeMax = max(out.Pods.PerNodeMax, pods)
 		}
 	}
-	out.Capacity.CPUCores = round1(out.Capacity.CPUCores)
+	out.Capacity.CPUCores = round1(float64(capCPU) / 1000)
 
 	var diskTotal, diskUsed int64
 	for i := range snap.OTel.MetricsNodes {
@@ -74,8 +79,8 @@ func infraSummary(snap *cluster.ClusterSnapshot) *model.InfraSummary {
 		}
 		// 申请量按容器之和计（init 容器只在启动时占用，不算进长期申请）
 		for _, c := range p.Containers {
-			reqCPU += model_v3.ParseCPU(c.Requests["cpu"])
-			reqMem += model_v3.ParseMemory(c.Requests["memory"])
+			addTo(&reqCPU, model_v3.ParseCPU, c.Requests["cpu"])
+			addTo(&reqMem, model_v3.ParseMemory, c.Requests["memory"])
 		}
 		acc := byNS[p.Summary.Namespace]
 		if acc == nil {
@@ -83,13 +88,11 @@ func infraSummary(snap *cluster.ClusterSnapshot) *model.InfraSummary {
 			byNS[p.Summary.Namespace] = acc
 		}
 		acc.pods++
-		if p.Status.CPUUsage != "" {
-			acc.cpu += model_v3.ParseCPU(p.Status.CPUUsage)
-			acc.hasCPU = true
+		if v, ok := model_v3.ParseCPU(p.Status.CPUUsage); ok && p.Status.CPUUsage != "" {
+			acc.cpu, acc.hasCPU = acc.cpu+v, true
 		}
-		if p.Status.MemoryUsage != "" {
-			acc.mem += model_v3.ParseMemory(p.Status.MemoryUsage)
-			acc.hasMm = true
+		if v, ok := model_v3.ParseMemory(p.Status.MemoryUsage); ok && p.Status.MemoryUsage != "" {
+			acc.mem, acc.hasMm = acc.mem+v, true
 		}
 	}
 	out.Requested.CPUPct = pctOf(reqCPU, allocCPU)

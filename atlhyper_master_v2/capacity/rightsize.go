@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -123,15 +124,13 @@ func rightsizeWorkload(spec *workloadSpec, usage map[string]*usageAgg, p model.C
 			item.DataHours = math.Max(item.DataHours, round1(hours))
 		}
 		enough := u != nil && hours >= float64(p.MinUsageHours)
-		cpuReq, cpuLim := quantity(c.Requests, resourceCPU), quantity(c.Limits, resourceCPU)
-		memReq, memLim := quantity(c.Requests, resourceMemory), quantity(c.Limits, resourceMemory)
 		rc := model.RightsizingContainer{Name: c.Name}
 		if enough {
-			rc.CPU = judge(cpuReq, cpuLim, u.cpuP95, u.cpuMax, p)
-			rc.Memory = judge(memReq, memLim, u.memP95, u.memMax, p)
+			rc.CPU = resourceUse(c, resourceCPU, &usedAmount{u.cpuP95, u.cpuMax}, p)
+			rc.Memory = resourceUse(c, resourceMemory, &usedAmount{u.memP95, u.memMax}, p)
 		} else {
-			rc.CPU = model.ResourceUse{Request: cpuReq, Limit: cpuLim, Verdict: model.RightsizeNoData}
-			rc.Memory = model.ResourceUse{Request: memReq, Limit: memLim, Verdict: model.RightsizeNoData}
+			rc.CPU = resourceUse(c, resourceCPU, nil, p)
+			rc.Memory = resourceUse(c, resourceMemory, nil, p)
 		}
 		item.Containers = append(item.Containers, rc)
 		for _, r := range []struct {
@@ -168,6 +167,19 @@ func rightsizeWorkload(spec *workloadSpec, usage map[string]*usageAgg, p model.C
 		item.Verdict = model.RightsizeFine // 取整后建议值不比现在低：不算多
 	}
 	return item
+}
+
+// usedAmount 一项资源的用量：95 分位与最大值
+type usedAmount struct{ p95, max float64 }
+
+// resourceUse 一个容器一项资源的申请、上限与判断；用量不够久（used 为 nil），或申请、上限的写法认不出时判不了（no_data）
+func resourceUse(c cluster.ContainerDetail, resource string, used *usedAmount, p model.CapacityParams) model.ResourceUse {
+	req, reqKnown := quantity(c.Requests, resource)
+	lim, limKnown := quantity(c.Limits, resource)
+	if used == nil || !reqKnown || !limKnown {
+		return model.ResourceUse{Request: req, Limit: lim, Verdict: model.RightsizeNoData}
+	}
+	return judge(req, lim, used.p95, used.max, p)
 }
 
 // judge 一项资源的判断：顶着上限 > 比申请多 > 不到申请的 OverRatio > 合适
@@ -218,16 +230,21 @@ func suggest(container, resource string, u model.ResourceUse, step float64, pods
 	return nil
 }
 
-// quantity 申请 / 上限里的一项：CPU 换成核，内存换成字节；没写为 nil
-func quantity(m map[string]string, resource string) *float64 {
-	s, ok := m[resource]
-	if !ok || s == "" {
-		return nil
+// quantity 申请 / 上限里的一项：CPU 换成核，内存换成字节。没写为 nil、true；写法认不出为 nil、false
+func quantity(m map[string]string, resource string) (value *float64, known bool) {
+	s := m[resource]
+	if s == "" {
+		return nil, true
 	}
+	parse, unit := model_v3.ParseMemory, 1.0
 	if resource == resourceCPU {
-		return ptr(float64(model_v3.ParseCPU(s)) / 1000)
+		parse, unit = model_v3.ParseCPU, 1000
 	}
-	return ptr(float64(model_v3.ParseMemory(s)))
+	v, ok := parse(s)
+	if !ok {
+		return nil, false
+	}
+	return ptr(float64(v) / unit), true
 }
 
 // kubeQuantity 建议值写回 K8s 的数量写法：CPU 用毫核，内存用 Mi（建议值都按 64 MiB 取整过）

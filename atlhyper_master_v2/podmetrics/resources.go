@@ -13,11 +13,11 @@ type containerResources struct {
 	requests, limits map[string]string
 }
 
-// totals 整个 Pod 的申请量与上限 = 各容器之和；有容器没设时算不出，返回 nil（与资源列表算占比的规则一致）
+// totals 整个 Pod 的申请量与上限 = 各容器之和；有容器没设、或写法认不出时算不出，返回 nil（与资源列表算占比的规则一致）
 func totals(cs []containerResources, metric string) (request, limit *float64) {
-	resource, parse := "memory", func(s string) float64 { return float64(model_v3.ParseMemory(s)) }
+	resource, parse, unit := "memory", model_v3.ParseMemory, 1.0
 	if metric == metrics.PodMetricCPU {
-		resource, parse = "cpu", func(s string) float64 { return float64(model_v3.ParseCPU(s)) / 1000 }
+		resource, parse, unit = "cpu", model_v3.ParseCPU, 1000
 	}
 	sum := func(pick func(containerResources) map[string]string) *float64 {
 		if len(cs) == 0 {
@@ -25,11 +25,11 @@ func totals(cs []containerResources, metric string) (request, limit *float64) {
 		}
 		total := 0.0
 		for _, c := range cs {
-			v := parse(pick(c)[resource])
-			if v <= 0 {
+			v, ok := parse(pick(c)[resource])
+			if !ok || v <= 0 {
 				return nil
 			}
-			total += v
+			total += float64(v) / unit
 		}
 		return &total
 	}

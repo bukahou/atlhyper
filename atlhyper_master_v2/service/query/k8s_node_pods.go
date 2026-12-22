@@ -44,9 +44,9 @@ func sortedNodePodRows(pods []cluster.Pod, sortKey string) []model.NodePodRow {
 		k := keyed{row: convert.NodePodRow(p)}
 		switch sortKey {
 		case model.NodePodSortCPU:
-			k.value, k.has = float64(model_v3.ParseCPU(p.Status.CPUUsage)), p.Status.CPUUsage != ""
+			k.value, k.has = usageValue(p.Status.CPUUsage, model_v3.ParseCPU)
 		case model.NodePodSortMemory:
-			k.value, k.has = float64(model_v3.ParseMemory(p.Status.MemoryUsage)), p.Status.MemoryUsage != ""
+			k.value, k.has = usageValue(p.Status.MemoryUsage, model_v3.ParseMemory)
 		case model.NodePodSortCPUPct:
 			if v := k.row.CPU.LimitPct; v != nil {
 				k.value, k.has = *v, true
@@ -76,4 +76,10 @@ func sortedNodePodRows(pods []cluster.Pod, sortKey string) []model.NodePodRow {
 		out[i] = list[i].row
 	}
 	return out
+}
+
+// usageValue 用量读数换成数；没有读数、或写法认不出时 has 为 false
+func usageValue(raw string, parse func(string) (int64, bool)) (value float64, has bool) {
+	v, ok := parse(raw)
+	return float64(v), ok && raw != ""
 }
