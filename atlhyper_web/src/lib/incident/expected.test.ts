@@ -8,8 +8,8 @@ import { isPlanned } from "@/ui/incidents/format";
 import { expectedCause, expectedNotice, expectedTimelineText, incidentTones, last7dNoteText } from "./expected";
 
 type Expected = components["schemas"]["IncidentExpected"];
-const rollout: Expected = { kind: "rollout", label: "checkout", until: "2026-01-05T03:10:00Z", overdueAt: null };
-const maintenance: Expected = { kind: "window", label: "每周重启", until: "2026-01-05T22:20:00Z", overdueAt: null };
+const rollout: Expected = { kind: "rollout", label: "checkout", until: "2026-01-05T03:10:00Z", labelHidden: false, overdueAt: null };
+const maintenance: Expected = { kind: "window", label: "每周重启", until: "2026-01-05T22:20:00Z", labelHidden: false, overdueAt: null };
 const turned: Expected = { ...rollout, overdueAt: "2026-01-05T03:12:00Z" };
 const at = (iso: string) => iso.slice(11, 16);
 const overdueItem = (reason: components["schemas"]["ExpectedOverdueDetail"]["reason"]): Pick<IncidentTimelineItem, "kind" | "expected"> => ({ kind: "expected_overdue", expected: { kind: "rollout", label: "checkout", reason } });

@@ -607,6 +607,12 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pNotifyManage, "/api/v2/notify/silences", notifyH.ListSilences)
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/silences", "create", "notify_silence", notifyH.CreateSilence)
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/silences/{id}/expire", "update", "notify_silence", notifyH.ExpireSilence)
+	// 维护时段：里面新出的问题按计划内的中断记
+	maintenanceH := adminHandler.NewMaintenanceWindowHandler(r.service, r.service)
+	r.route(mGet, pNotifyManage, "/api/v2/maintenance-windows", maintenanceH.List)
+	r.routeAudited(mPost, pNotifyManage, "/api/v2/maintenance-windows", "create", "maintenance_window", maintenanceH.Create)
+	r.routeAudited(mPut, pNotifyManage, "/api/v2/maintenance-windows/{id}", "update", "maintenance_window", maintenanceH.Update)
+	r.routeAudited(mDelete, pNotifyManage, "/api/v2/maintenance-windows/{id}", "delete", "maintenance_window", maintenanceH.Delete)
 
 	r.routeAudited(mPut, pSLOManage, "/api/v2/slo/targets", "update", database.AuditResourceSLOTarget, sloH.UpdateTarget)
 

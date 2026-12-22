@@ -212,3 +212,29 @@ func TestIncidentToolsHideConditionSpecifics(t *testing.T) {
 		}
 	}
 }
+
+// 维护时段的名字：没有通知设置权限的调用人（对话、MCP）在列表与详情里都拿不到，与事件接口同一条规则；发布的工作负载名照给
+func TestIncidentToolsHideWindowName(t *testing.T) {
+	const name = "示例时段名"
+	f := newQuestionFixture()
+	f.incidents[0].Expected = &aiops.IncidentExpected{Kind: aiops.ExpectedKindWindow, Label: name, Ref: "7"}
+	f.incidentDetail = &aiops.IncidentDetail{Incident: *f.incidents[0], TimelineView: []aiops.IncidentTimelineItem{
+		{Kind: aiops.TimelineItemExpectedOverdue, Expected: &aiops.ExpectedOverdueDetail{Kind: aiops.ExpectedKindWindow, Label: name, Reason: aiops.OverdueWindowEnded}},
+		{Kind: aiops.TimelineItemExpectedOverdue, Expected: &aiops.ExpectedOverdueDetail{Kind: aiops.ExpectedKindRollout, Label: "示例负载", Reason: aiops.OverdueStillDown}}}}
+	noNotify := func(p string) bool { return p != aiops.ConditionSpecificsPermission }
+	for _, c := range []struct {
+		tool, params string
+		hidden       int
+	}{{"get_recent_incidents", `{}`, 1}, {"get_incident", `{"incident_id":"inc-0000000000000001"}`, 2}} {
+		raw, _ := json.Marshal(askTool(t, f, c.tool, c.params, noNotify))
+		if strings.Contains(string(raw), name) || strings.Count(string(raw), `"labelHidden":true`) != c.hidden {
+			t.Errorf("%s 没有通知设置权限时不带时段名、标上隐去了：%s", c.tool, raw)
+		}
+		if c.tool == "get_incident" && !strings.Contains(string(raw), "示例负载") {
+			t.Errorf("发布的工作负载名照给：%s", raw)
+		}
+		if full, _ := json.Marshal(askTool(t, f, c.tool, c.params, allowAll)); !strings.Contains(string(full), name) || strings.Contains(string(full), `"labelHidden":true`) {
+			t.Errorf("%s 有权限时带时段名：%s", c.tool, full)
+		}
+	}
+}

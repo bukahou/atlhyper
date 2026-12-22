@@ -231,6 +231,10 @@ type QueryNotify interface {
 	GetNotifySilence(ctx context.Context, id int64) (*model.NotifySilence, error)
 	// MatchNotifyRule 试匹配：这样一条告警会命中哪条规则、发给谁
 	MatchNotifyRule(ctx context.Context, req *model.NotifyRuleMatchRequest) (*model.NotifyRuleMatchResult, error)
+	// ListMaintenanceWindows 维护时段，先建的在前；带现在的状态与这一次或下一次的起止
+	ListMaintenanceWindows(ctx context.Context) ([]model.MaintenanceWindow, error)
+	// GetMaintenanceWindow 不存在时返回 (nil, nil)
+	GetMaintenanceWindow(ctx context.Context, id int64) (*model.MaintenanceWindow, error)
 }
 
 // OpsNotify 通知设置的写入能力。
@@ -252,6 +256,11 @@ type OpsNotify interface {
 	CreateNotifySilence(ctx context.Context, req *model.CreateNotifySilenceRequest, createdBy string) (int64, error)
 	// ExpireNotifySilence 提前结束（还没开始的也可以）
 	ExpireNotifySilence(ctx context.Context, id int64) error
+	// CreateMaintenanceWindow 维护时段：输入不合规 → model.ErrInvalidMaintenanceWindow；到上限 → database.ErrMaintenanceWindowLimitReached
+	CreateMaintenanceWindow(ctx context.Context, req *model.MaintenanceWindowRequest, createdBy string) (int64, error)
+	// UpdateMaintenanceWindow 整体替换；与删除一样只影响之后新出的问题。不存在 → database.ErrMaintenanceWindowNotFound
+	UpdateMaintenanceWindow(ctx context.Context, id int64, req *model.MaintenanceWindowRequest) error
+	DeleteMaintenanceWindow(ctx context.Context, id int64) error
 }
 
 // OpsAdmin 管理写入操作（设置、AI Provider）

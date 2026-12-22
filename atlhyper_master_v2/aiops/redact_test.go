@@ -95,21 +95,21 @@ func TestIncidentForViewer(t *testing.T) {
 	}
 }
 
-func TestIncidentWithoutConditionSpecifics(t *testing.T) {
+func TestIncidentWithoutNotifySettings(t *testing.T) {
 	src := &Incident{ID: "inc-1", Source: "condition", ConditionID: "cond-1", ConditionName: "示例条件"}
-	got := src.WithoutConditionSpecifics()
+	got := src.WithoutNotifySettings()
 	if got.ConditionName != "" || !got.ConditionHidden || got.ConditionID != "cond-1" {
 		t.Errorf("条件开的事件：名字清空、标上隐去、编号照旧，得到 %+v", got)
 	}
 	if src.ConditionName != "示例条件" || src.ConditionHidden {
 		t.Error("不应改原对象")
 	}
-	if d := (&Incident{ID: "inc-2", Source: "detected"}).WithoutConditionSpecifics(); d.ConditionHidden {
+	if d := (&Incident{ID: "inc-2", Source: "detected"}).WithoutNotifySettings(); d.ConditionHidden {
 		t.Error("不是条件开的事件不标隐去")
 	}
 }
 
-func TestIncidentDetailWithoutConditionSpecifics(t *testing.T) {
+func TestIncidentDetailWithoutNotifySettings(t *testing.T) {
 	src := &IncidentDetail{
 		Incident: Incident{ID: "inc-1", Source: "condition", ConditionID: "cond-1", ConditionName: "示例条件"},
 		Evidence: []IncidentEvidence{
@@ -127,7 +127,7 @@ func TestIncidentDetailWithoutConditionSpecifics(t *testing.T) {
 			{EventType: TimelineStateChange, Detail: "状态变更: healthy → warning"},
 		},
 	}
-	got := src.WithoutConditionSpecifics()
+	got := src.WithoutNotifySettings()
 	if got.ConditionName != "" || !got.ConditionHidden {
 		t.Errorf("页头的条件名要隐去：%+v", got.Incident)
 	}
@@ -147,7 +147,7 @@ func TestIncidentDetailWithoutConditionSpecifics(t *testing.T) {
 		t.Error("不应改原对象")
 	}
 	detected := (&IncidentDetail{Incident: Incident{Source: "detected"},
-		Timeline: []*IncidentTimeline{{EventType: TimelineAnomalyDetected, Detail: "容器 app: OOMKilled"}}}).WithoutConditionSpecifics()
+		Timeline: []*IncidentTimeline{{EventType: TimelineAnomalyDetected, Detail: "容器 app: OOMKilled"}}}).WithoutNotifySettings()
 	if detected.Timeline[0].Detail != "容器 app: OOMKilled" {
 		t.Error("系统自己发现的事件，发现异常的原文照旧（那是检测写的，不是条件）")
 	}
@@ -170,5 +170,32 @@ func TestIncidentDetailWithoutOperators_InvestigationFailed(t *testing.T) {
 	}
 	if src.Timeline[0].Detail != raw {
 		t.Error("不应改原对象")
+	}
+}
+
+// 维护时段的名字隐去：页头、时间线的展示与原文；读不出来的原文整条清空；发布那一种的工作负载名照给
+func TestIncidentDetailWithoutWindowName(t *testing.T) {
+	build := func(kind string) *IncidentDetail {
+		return &IncidentDetail{Incident: Incident{ID: "inc-1", Expected: &IncidentExpected{Kind: kind, Label: "名字"}},
+			Timeline:     []*IncidentTimeline{{EventType: TimelineExpectedOverdue, Detail: `{"kind":"` + kind + `","label":"名字","reason":"window_ended"}`}, {EventType: TimelineExpectedOverdue, Detail: "名字"}},
+			TimelineView: []IncidentTimelineItem{{Kind: TimelineItemExpectedOverdue, Expected: &ExpectedOverdueDetail{Kind: kind, Label: "名字", Reason: "window_ended"}}}}
+	}
+	src := build(ExpectedKindWindow)
+	got := src.WithoutNotifySettings()
+	if x := got.Expected; x.Label != "" || !x.LabelHidden || x.Kind != ExpectedKindWindow {
+		t.Errorf("页头：%+v", x)
+	}
+	if x := got.TimelineView[0].Expected; x.Label != "" || !x.LabelHidden || x.Reason != "window_ended" {
+		t.Errorf("时间线：%+v", x)
+	}
+	if got.Timeline[0].Detail != `{"kind":"window","label":"","reason":"window_ended","labelHidden":true}` || got.Timeline[1].Detail != "" {
+		t.Errorf("时间线原文：%q %q", got.Timeline[0].Detail, got.Timeline[1].Detail)
+	}
+	if src.Expected.Label != "名字" || src.TimelineView[0].Expected.Label != "名字" {
+		t.Error("不应改原对象")
+	}
+	rollout := build(ExpectedKindRollout).WithoutNotifySettings()
+	if rollout.Expected.Label != "名字" || rollout.Expected.LabelHidden || rollout.TimelineView[0].Expected.Label != "名字" {
+		t.Errorf("发布那一种照给：%+v", rollout.Expected)
 	}
 }

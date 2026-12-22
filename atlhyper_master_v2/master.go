@@ -415,7 +415,7 @@ func NewMaster() (*Master, error) {
 		NotifyRepos: query.NotifyRepos{
 			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
 			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
-			SMTP: db.NotifySMTP,
+			SMTP: db.NotifySMTP, Windows: db.MaintenanceWindows,
 		},
 
 		ServiceAccountRepo: db.ServiceAccount,
@@ -446,7 +446,7 @@ func NewMaster() (*Master, error) {
 	// 初始化通知设置写入服务（策略、接收人、发件设置、路由规则、静默）
 	notifyOps := operations.NewNotifyService(operations.NotifyRepos{
 		Policy: db.NotifyPolicy, Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
-		SMTP: db.NotifySMTP,
+		SMTP: db.NotifySMTP, Windows: db.MaintenanceWindows,
 	})
 
 	// 初始化服务账号写入服务（新建、修改、删除账号，签发与吊销访问令牌）

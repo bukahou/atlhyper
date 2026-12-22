@@ -163,7 +163,7 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		out = out.WithoutOperators()
 	}
 	if !handler.CanSeeConditionSpecifics(r) {
-		out = out.WithoutConditionSpecifics()
+		out = out.WithoutNotifySettings()
 	}
 	if !handler.CanReadInvestigation(r) {
 		out = out.WithoutInvestigationText()
@@ -242,7 +242,7 @@ func withoutOperatorsUnless(r *http.Request, list []*aiops.Incident) []*aiops.In
 			out[i] = out[i].WithoutOperators()
 		}
 		if !seeConditions {
-			out[i] = out[i].WithoutConditionSpecifics()
+			out[i] = out[i].WithoutNotifySettings()
 		}
 	}
 	return out

@@ -61,7 +61,7 @@ const evidenceGapsFieldText = "还没关闭的事件这一轮所依据的某一�
 	"不要据此说对象已经恢复或已经删除。"
 
 // expectedFieldText 事件列表与 get_incident 里 expected 的说明（与事件接口的同名字段同一份）
-const expectedFieldText = "计划内的中断带 expected（kind：rollout 发布时注定的中断 / window 维护时段，label 正在发布的工作负载名或时段名，until 到这一刻还没恢复就转成正常故障，" +
+const expectedFieldText = "计划内的中断带 expected（kind：rollout 发布时注定的中断 / window 维护时段，label 正在发布的工作负载名或时段名——调用人没有通知设置权限时时段名隐去、labelHidden 为真，until 到这一刻还没恢复就转成正常故障，" +
 	"overdueAt 转的时刻）：overdueAt 为 null 的是事先就知道会断的，不是故障，不通知、不自动调查，也不在统计的数里；有值的按正常故障看。"
 
 // linksFieldText get_incident 里 root / impacted / impacts 的说明（与事件详情的同名字段同一份）
@@ -171,7 +171,7 @@ func recentIncidents(ctx context.Context, d Deps, clusterID string, p recentInci
 	items := make([]map[string]any, 0, len(list))
 	for _, inc := range list {
 		if !conditions {
-			inc = inc.WithoutConditionSpecifics()
+			inc = inc.WithoutNotifySettings()
 		}
 		if !operators {
 			inc = inc.WithoutOperators()
@@ -302,7 +302,7 @@ func operatorsAllowed(ctx context.Context) bool {
 
 func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentDetail) map[string]any {
 	if !conditionSpecificsAllowed(ctx) {
-		detail = detail.WithoutConditionSpecifics()
+		detail = detail.WithoutNotifySettings()
 	}
 	if !operatorsAllowed(ctx) {
 		detail = detail.WithoutOperators()

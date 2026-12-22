@@ -73,7 +73,7 @@ func TestIncidentList_Expected(t *testing.T) {
 	}
 	_, body := get("&expected=only")
 	x, _ := body.Data[0]["expected"].(map[string]any)
-	if len(x) != 4 || x["kind"] != "rollout" || x["label"] != "web" || x["until"] != "2026-01-05T03:10:00Z" || x["overdueAt"] != nil {
-		t.Errorf("访客看得到这四项、没有别的：%+v", x)
+	if len(x) != 5 || x["kind"] != "rollout" || x["label"] != "web" || x["labelHidden"] != false || x["until"] != "2026-01-05T03:10:00Z" || x["overdueAt"] != nil {
+		t.Errorf("访客看得到这五项、没有别的；发布的工作负载名照给：%+v", x)
 	}
 }

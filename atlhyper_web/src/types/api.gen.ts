@@ -493,6 +493,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/maintenance-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 维护时段（里面新出的问题按计划内的中断记），与填表要用的上限 */
+        get: operations["listMaintenanceWindows"];
+        put?: never;
+        /** 新建维护时段（审计） */
+        post: operations["createMaintenanceWindow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/maintenance-windows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 改维护时段（整体替换，停用也用它；审计）。只影响之后新出的问题，已经按计划内记下的不变 */
+        put: operations["updateMaintenanceWindow"];
+        post?: never;
+        /** 删维护时段（审计）。只影响之后新出的问题 */
+        delete: operations["deleteMaintenanceWindow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notify/receivers/{id}/test": {
         parameters: {
             query?: never;
@@ -3677,7 +3713,7 @@ export interface components {
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "session" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "session" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -4598,7 +4634,7 @@ export interface components {
             conditionName: string;
             /** @description 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给（conditionName 为空串，不是条件已删除） */
             conditionHidden?: boolean;
-            /** @description 计划内的中断（事先就知道会断的：策略只能停旧起新的发布……）；不是计划内开的为 null */
+            /** @description 计划内的中断（事先就知道会断的：策略只能停旧起新的发布、维护时段）；不是计划内开的为 null */
             expected: components["schemas"]["IncidentExpected"] | null;
             /** @description source = detector 时：开立它的那项自带检测与域名；其余为 null */
             detector: components["schemas"]["IncidentDetector"] | null;
@@ -4672,8 +4708,10 @@ export interface components {
              * @enum {string}
              */
             kind: "rollout" | "window";
-            /** @description rollout：正在发布的工作负载名（几个时用逗号隔开）；window：时段名 */
+            /** @description rollout：正在发布的工作负载名（几个时用逗号隔开）；window：时段名（看的人没有 notify.manage 时为空串，见 labelHidden） */
             label: string;
+            /** @description kind = window、看的人没有 notify.manage：时段的名字不给（label 为空串） */
+            labelHidden: boolean;
             /**
              * Format: date-time
              * @description 到这一刻还没恢复就转成正常故障
@@ -4688,7 +4726,10 @@ export interface components {
         ExpectedOverdueDetail: {
             /** @enum {string} */
             kind: "rollout" | "window";
+            /** @description 发布的工作负载名或时段名；时段名在看的人没有 notify.manage 时为空串，见 labelHidden */
             label: string;
+            /** @description 维护时段的名字没给（看的人没有 notify.manage）；没有这一项 = 给了 */
+            labelHidden?: boolean;
             /**
              * @description rollout_failed = 发布失败；still_down = 发布已完成 2 分钟还断着；deadline = 超过发布的期限还没完成；not_covered = 恢复之后又断了一次，这一次不在计划内；other_signal = 同一个对象又出了别的问题；cannot_tell = 到点了，读不到数据、确认不了有没有恢复；window_ended = 维护时段结束时还断着
              * @enum {string}
@@ -4861,7 +4902,7 @@ export interface components {
             conditionName: string;
             /** @description 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给 */
             conditionHidden?: boolean;
-            /** @description 计划内的中断（事先就知道会断的：策略只能停旧起新的发布……）；不是计划内开的为 null */
+            /** @description 计划内的中断（事先就知道会断的：策略只能停旧起新的发布、维护时段）；不是计划内开的为 null */
             expected: components["schemas"]["IncidentExpected"] | null;
             detector: components["schemas"]["IncidentDetector"] | null;
             /** @enum {string} */
@@ -5961,6 +6002,83 @@ export interface components {
             createdAt: string;
             /** @enum {string} */
             state: "pending" | "active" | "expired";
+        };
+        /** @description 一条维护时段。两种各用各的字段，用不上的为 null（weekdays 为空数组） */
+        MaintenanceWindow: {
+            id: number;
+            name: string;
+            /** @description 空 = 全部集群 */
+            clusterId: string;
+            /** @description 空 = 全部命名空间 */
+            namespace: string;
+            /** @description 空 = 全部对象；主体键，与静默的 subject 同一种写法、同一套匹配 */
+            subject: string;
+            /**
+             * @description once = 一次性（用 startsAt、endsAt）；weekly = 每周（用 weekdays、startTime、durationMinutes、timeZone）
+             * @enum {string}
+             */
+            kind: "once" | "weekly";
+            /** Format: date-time */
+            startsAt: string | null;
+            /** Format: date-time */
+            endsAt: string | null;
+            /** @description 星期几：0 = 周日 … 6 = 周六，从小到大 */
+            weekdays: number[];
+            /** @description 当地时刻 HH:MM，和 timeZone 一起才是一个时刻 */
+            startTime: string | null;
+            durationMinutes: number | null;
+            /** @description IANA 时区名（如 Asia/Tokyo）；换夏令时那天当地时刻不变 */
+            timeZone: string | null;
+            enabled: boolean;
+            /**
+             * @description active = 现在就在时段里；upcoming = 还没到（每周的：等下一次）；ended = 一次性的已经结束；disabled = 停用
+             * @enum {string}
+             */
+            state: "active" | "upcoming" | "ended" | "disabled";
+            /** @description 正在进行的那一次；没在进行的为下一次；已结束、停用的为 null */
+            occurrence: components["schemas"]["MaintenanceOccurrence"] | null;
+            createdBy: string;
+            createdAt: string;
+            updatedAt: string;
+        };
+        MaintenanceOccurrence: {
+            /** Format: date-time */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description 结束时刻本身已不在里面
+             */
+            endsAt: string;
+        };
+        MaintenanceWindowLimits: {
+            /** @description 一共最多几条 */
+            maxWindows: number;
+            /** @description 一次最长多少分钟（一次性的起止也按它） */
+            maxDurationMinutes: number;
+            /** @description 名字最多几个字 */
+            maxNameLength: number;
+        };
+        /** @description 新建 / 整体替换。范围三项必须给出（空串 = 不限）；另一种才用的字段不给，给了为 400 */
+        MaintenanceWindowRequest: {
+            name: string | null;
+            clusterId: string | null;
+            namespace: string | null;
+            subject: string | null;
+            /** @enum {string} */
+            kind: "once" | "weekly";
+            enabled: boolean | null;
+            /** @description 一次性的必填，RFC 3339 */
+            startsAt?: string | null;
+            /** @description 一次性的必填，RFC 3339；晚于开始，新建时还要晚于现在 */
+            endsAt?: string | null;
+            /** @description 每周的必填，至少一天、不重复：0 = 周日 … 6 = 周六 */
+            weekdays?: number[];
+            /** @description 每周的必填，HH:MM */
+            startTime?: string | null;
+            /** @description 每周的必填，1 到 limits.maxDurationMinutes */
+            durationMinutes?: number | null;
+            /** @description 每周的必填，IANA 时区名 */
+            timeZone?: string | null;
         };
         NotifySlackInput: {
             webhookUrl: string;
@@ -12910,6 +13028,165 @@ export interface operations {
             };
             /** @description 请求不对 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listMaintenanceWindows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（先建的在前） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["MaintenanceWindow"][];
+                        total: number;
+                        limits: components["schemas"]["MaintenanceWindowLimits"];
+                    };
+                };
+            };
+        };
+    };
+    createMaintenanceWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceWindowRequest"];
+            };
+        };
+        responses: {
+            /** @description 已创建（读回失败时不带 data） */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data?: components["schemas"]["MaintenanceWindow"];
+                    };
+                };
+            };
+            /** @description 哪一项不合规（error 里写明） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 条数已到上限 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateMaintenanceWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceWindowRequest"];
+            };
+        };
+        responses: {
+            /** @description 已保存（读回失败时不带 data） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data?: components["schemas"]["MaintenanceWindow"];
+                    };
+                };
+            };
+            /** @description 哪一项不合规（error 里写明） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这一条 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteMaintenanceWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已删除 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这一条 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
