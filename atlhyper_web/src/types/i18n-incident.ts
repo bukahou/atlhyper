@@ -5,7 +5,7 @@
  * 带 {xxx} 的文案是模板，由 components/incident-*.ts 里的纯函数填入。
  */
 import type { components } from "@/types/api.gen";
-import type { IncidentSignal, IncidentTimelineKind } from "./incident-view";
+import type { IncidentRecurRule, IncidentSignal, IncidentTimelineKind } from "./incident-view";
 
 type Schemas = components["schemas"];
 
@@ -47,7 +47,9 @@ export interface IncidentDetailTranslations {
   /** 恢复观察中：观察期 {hours} 小时、到 {closeAt} 没再出问题就关闭（后端给观察期与预计关闭时刻） */
   observation: string;
   observationNoTime: string;
-  recurRule: { reopen: string; same: string };
+  /** 观察期为 0（计划内的中断）：已确认恢复、等下一次检查时关闭 */
+  observationNone: string;
+  recurRule: Record<IncidentRecurRule, string>;
   /** 这一起接在前一起后面：{gap} 前一起恢复到这一起开始稳定了多久、{start} {end} 前一起的起止；gapUnknown 是不知道稳定了多久时 */
   previousIncident: { text: string; gapUnknown: string; view: string };
   /** 这一起后面另开了一起：{gap} 这一起恢复到后一起开始稳定了多久、{start} 后一起的开始 */

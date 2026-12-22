@@ -527,6 +527,18 @@ type AIOpsIncident struct {
 	CoGroupID string
 	// CoGroupRule 状态机开的事件按副本归组的规则（开立时按快照算出；重启后放回时照它判断）；检测开的、认不出的为空串
 	CoGroupRule string
+	// ExpectedKind 计划内的中断从哪来（aiops.ExpectedKind*）；空串 = 不是计划内的。ExpectedRef 是来源自己认的编号，ExpectedLabel 给人看
+	ExpectedKind  string
+	ExpectedRef   string
+	ExpectedLabel string
+	// ExpectedUntil 到这一刻还没恢复就转成正常故障；ExpectedOverdueAt 转的时刻（nil = 没转过，仍按计划内）
+	ExpectedUntil     *time.Time
+	ExpectedOverdueAt *time.Time
+}
+
+// IsExpected 现在按计划内的中断算：标了计划内、还没转成正常故障（与 repo 里 SQL 的 isExpected 同一个判断）
+func (inc *AIOpsIncident) IsExpected() bool {
+	return inc.ExpectedKind != "" && inc.ExpectedOverdueAt == nil
 }
 
 // 事件的来源
@@ -647,7 +659,7 @@ type AIOpsIncidentQueryOpts struct {
 	ExcludeLinked bool
 	// Phase active = state 为 warning / incident；resolved = recovery / stable；空 = 不限
 	Phase string
-	// Unowned 进行中且 incident_owners 里没有
+	// Unowned 进行中且 incident_owners 里没有；不含计划内的中断
 	Unowned bool
 	// Open 没关闭的（警告 / 事件中 / 恢复观察中，且没有结束时间）：启动时把还在进行的事件放回内存用
 	Open bool
@@ -655,9 +667,17 @@ type AIOpsIncidentQueryOpts struct {
 	PostmortemPending            bool
 	PostmortemPendingStatuses    []string
 	PostmortemRequiredSeverities []string
+	// Expected 计划内的中断：exclude 不列、only 只列；空 = 都列。转成正常故障的不算计划内
+	Expected string
 	// ExcludeSubjectNamespaces 主体（命名空间/类型/名字）的命名空间在其中的不算（区分大小写，与 aiops.SplitEntityKey 取的命名空间一致）
 	ExcludeSubjectNamespaces []string
 }
+
+// AIOpsIncidentQueryOpts.Expected 的取值
+const (
+	ExpectedExclude = "exclude"
+	ExpectedOnly    = "only"
+)
 
 // AIOpsIncidentStatsRaw Repository 层返回的统计原始数据
 type AIOpsIncidentStatsRaw struct {

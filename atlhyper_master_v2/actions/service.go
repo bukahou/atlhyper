@@ -177,7 +177,7 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 	return nil
 }
 
-// incidentOf 方案挂哪起事件：改动的对象自己有没关闭的事件（主体就是它；进行中或恢复观察中）时挂那起，有几起取最近开始的；
+// incidentOf 方案挂哪起事件：改动的对象自己有没关闭的事件（主体就是它；进行中或恢复观察中）时挂那起，有几起取最近开始的（计划内的中断不挂）；
 // 没有、或查不到时挂调查所在的那起
 func (s *PlanService) incidentOf(ctx context.Context, clusterID, objectKey, investigated string) string {
 	if s.routing.Entities == nil {
@@ -189,7 +189,7 @@ func (s *PlanService) incidentOf(ctx context.Context, clusterID, objectKey, inve
 		return investigated
 	}
 	for _, inc := range rows {
-		if inc.Subject == objectKey && !incidentClosed(inc) {
+		if inc.Subject == objectKey && !incidentClosed(inc) && !inc.IsExpected() {
 			return inc.ID
 		}
 	}

@@ -45,6 +45,7 @@ func (sm *StateMachine) EvaluateWithAbsence(
 		entry.LastRFinal = risk.RFinal
 		entry.LastEvaluatedAt = now.Unix()
 		entry.GoneSince = 0
+		sm.refreshExpected(entry)
 
 		sm.evaluateSubject(ctx, entry, risk, now)
 	}
@@ -339,10 +340,27 @@ func recurOnset(entry *aiops.StateMachineEntry, now time.Time) int64 {
 // （model.SameIncidentAfterRecovery：恢复后稳定满 model.IncidentRecurWithinSeconds 才另开）；只到警告的照旧并在同一起，
 // 「反复」按这一起的复发次数数。恢复时刻不知道时不另开
 func reopensAfterRecovery(entry *aiops.StateMachineEntry, onset int64) bool {
+	if entry.Expected {
+		return entry.RecoveryStartedAt != 0 // 计划内的中断恢复后又出问题：一律另开一起，不算它的复发
+	}
 	if aiops.RecurRuleOf(database.IncidentSourceDetected, entry.ReachedIncident) != aiops.RecurRuleReopen || entry.RecoveryStartedAt == 0 {
 		return false
 	}
 	return !model.SameIncidentAfterRecovery(time.Unix(entry.RecoveryStartedAt, 0), time.Unix(onset, 0))
+}
+
+// MarkOverdue 一起计划内的中断转成正常故障：状态不变，发一次 expected_overdue（带这一轮的风险）；条目已不是这一起时不做事
+func (sm *StateMachine) MarkOverdue(ctx context.Context, clusterID, subjectKey, incidentID, reason string, risk *aiops.SubjectRisk) {
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
+	entry := sm.entries[subjectRef{clusterID, subjectKey}]
+	if entry == nil || entry.IncidentID != incidentID {
+		return
+	}
+	sm.emit(ctx, aiops.TransitionExpectedOverdue, entry, entry.CurrentState, risk, sm.now(), func(t *aiops.IncidentTransition) {
+		t.Overdue = &aiops.ExpectedOverdueDetail{Reason: reason}
+	})
+	entry.Expected, entry.ExpectedClosable = false, false
 }
 
 // raiseSeverity 本轮风险（只按新证据算的那一份）对应的严重度高于已记录的峰值时升档，返回是否升了。

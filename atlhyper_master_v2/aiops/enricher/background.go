@@ -123,6 +123,8 @@ type triggerEvent struct {
 	FromSeverity string
 	// WeakOpening TriggerIncidentCreated：开立时只有一个弱信号撑着（aiops.IncidentTransition.WeakOpening），这次不自动调查
 	WeakOpening bool
+	// Expected 开立时是计划内的中断：不自动调查
+	Expected bool
 	// At 这次变化的时刻（开立即升级的两次变化时刻相同，见 submitTransition）；不从事件变化来的为零
 	At time.Time
 	// due 不为 nil：到点的那次自动深度分析（analysis_hold.go），前面的判断在排的时候已经做过
@@ -268,6 +270,9 @@ func (bt *backgroundTrigger) joinedElsewhere(evt triggerEvent, grouped string, n
 func (bt *backgroundTrigger) process(evt triggerEvent) {
 	if evt.due != nil {
 		bt.runDueAnalysis(evt)
+		return
+	}
+	if bt.skipExpected(evt, bt.clockNow()) {
 		return
 	}
 	// 严重度升档：只有开立时没到、这一次第一次够到深度分析的自动门槛才算一次触发（不是的不留痕：本来就不该查）

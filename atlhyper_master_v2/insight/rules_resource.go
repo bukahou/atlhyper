@@ -57,8 +57,8 @@ func buildResource(ctx context.Context, src ResourceSource, req Request) (*model
 	}
 	var active []*aiops.Incident
 	if k.kind == "job" {
-		// Job 要和进行中的事件对照时间（E20）；读不到就不对照，其余照常
-		list, _, err := src.GetAIOpsIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: req.ClusterID, Phase: aiops.PhaseActive, Grouped: true, Limit: 50})
+		// Job 要和进行中的事件对照时间（E20），计划内的中断不对照：它的原因已经知道；读不到就不对照，其余照常
+		list, _, err := src.GetAIOpsIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: req.ClusterID, Phase: aiops.PhaseActive, Grouped: true, Expected: aiops.ExpectedExclude, Limit: 50})
 		if err != nil {
 			resourceLog.Warn("读进行中的事件失败，Job 不对照事件", "cluster", req.ClusterID, "err", err)
 		}

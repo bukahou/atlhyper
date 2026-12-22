@@ -30,7 +30,7 @@ func activeIncidentRoots(ctx context.Context, engine aiops.Engine, clusterID str
 	if engine == nil {
 		return nil
 	}
-	list, _, err := engine.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive, Grouped: true, Limit: 50})
+	list, _, err := engine.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive, Grouped: true, Expected: aiops.ExpectedExclude, Limit: 50})
 	if err != nil {
 		servicesLog.Warn("读进行中的事件失败，不标源头", "cluster", clusterID, "err", err)
 		return nil

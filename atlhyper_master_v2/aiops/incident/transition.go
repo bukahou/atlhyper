@@ -61,6 +61,8 @@ func (s *Store) ApplyTransition(ctx context.Context, transition aiops.IncidentTr
 		writes = s.closedWrites(transition, aiops.CloseReasonStale, "事件已关闭: 主体长时间没有数据（对象已删除或 Agent 断连）")
 	case aiops.TransitionConditionMatched:
 		writes = s.conditionMatchedWrites(transition, risk)
+	case aiops.TransitionExpectedOverdue:
+		writes = s.expectedOverdueWrites(transition)
 	case aiops.TransitionSeverityCapped:
 		writes = s.severityCappedWrites(transition)
 	default:
@@ -92,6 +94,10 @@ func (s *Store) createdWrites(t aiops.IncidentTransition, risk *aiops.SubjectRis
 		inc.Source, inc.ConditionID = database.IncidentSourceCondition, t.Condition.ID
 	case t.Detector != nil:
 		inc.Source, inc.DetectorKey, inc.DetectorTarget = database.IncidentSourceDetector, t.Detector.Key, t.Detector.Target
+	}
+	if e := t.Expected; e != nil {
+		until := e.Until
+		inc.ExpectedKind, inc.ExpectedRef, inc.ExpectedLabel, inc.ExpectedUntil = e.Kind, e.Ref, e.Label, &until
 	}
 	// 事件的开始时间 = 异常的起点（条件开始满足的时刻），开事件的时刻记在 CreatedAt
 	if !t.EpisodeStartedAt.IsZero() {
@@ -239,6 +245,28 @@ func (s *Store) closedWrites(t aiops.IncidentTransition, reason, detail string) 
 		{"关闭事件 " + id, func(ctx context.Context) error { return s.repo.Resolve(ctx, id, t.At, reason) }},
 		s.timelineWrite(id, t.At, aiops.TimelineStateChange, t.RootCause, detail),
 	}
+}
+
+// expectedOverdueWrites 计划内的中断转成正常故障：转的时刻与一条时间线；编号、开始时刻、状态都不动
+func (s *Store) expectedOverdueWrites(t aiops.IncidentTransition) []pendingWrite {
+	id := t.IncidentID
+	detail := aiops.ExpectedOverdueDetail{}
+	if t.Overdue != nil {
+		detail = *t.Overdue
+	}
+	raw, _ := json.Marshal(detail) // 都是字符串字段，编码不会失败
+	log.Info("计划内的中断转成正常故障", "id", id, "subject", t.SubjectKey, "kind", detail.Kind, "reason", detail.Reason)
+	return []pendingWrite{
+		{"计划内的中断转成正常故障 " + id, func(ctx context.Context) error { return s.repo.MarkExpectedOverdue(ctx, id, t.At) }},
+		s.timelineWrite(id, t.At, aiops.TimelineExpectedOverdue, t.RootCause, string(raw)),
+	}
+}
+
+// SetExpected 计划内的中断的起止有变（发布完成后截止时刻提前、期间又发布了一次）
+func (s *Store) SetExpected(ctx context.Context, incidentID string, e aiops.ExpectedInterruption) {
+	s.submit(ctx, pendingWrite{"更新计划内的中断 " + incidentID, func(ctx context.Context) error {
+		return s.repo.SetExpected(ctx, incidentID, e.Ref, e.Label, e.Until)
+	}})
 }
 
 // ==================== 单步写入 ====================

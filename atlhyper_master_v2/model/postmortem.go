@@ -22,8 +22,10 @@ const (
 // PostmortemRequiredFor 默认要复盘的严重度（其余默认标「不需要」，可以改）
 var PostmortemRequiredFor = []string{severity.Critical, severity.High}
 
-// PostmortemRequired 这个严重度默认要不要复盘
-func PostmortemRequired(sev string) bool { return slices.Contains(PostmortemRequiredFor, sev) }
+// PostmortemRequired 这一起默认要不要复盘：看严重度；planned = 现在按计划内的中断算，不管多严重都不需要
+func PostmortemRequired(sev string, planned bool) bool {
+	return !planned && slices.Contains(PostmortemRequiredFor, sev)
+}
 
 // 很快自己恢复的事件不自动起草复盘：累计异常不到 PostmortemQuickRecoverySeconds、没人认领过、没执行过方案、不是因为对象被删而恢复的，
 // 进入恢复观察时 AtlHyper 把复盘标成「不需要」并记下原因码（人仍可以起草）
@@ -34,6 +36,8 @@ const (
 	PostmortemSkipShortSelfRecovered = "short_self_recovered"
 	// PostmortemSkipCoGroupRepresentative 同一组已有代表的复盘：这一起是组员（不是代表），复盘在代表那一起
 	PostmortemSkipCoGroupRepresentative = "cogroup_representative"
+	// PostmortemSkipExpected 计划内的中断不需要复盘；不存库，按事件现在是不是计划内的给
+	PostmortemSkipExpected = "expected"
 )
 
 // PostmortemAutoSkip AtlHyper 自己把复盘标成「不需要」：原因码与这个原因按的门槛（秒；没有门槛的原因为 0）
@@ -55,8 +59,8 @@ func PostmortemAutoSkipOf(reason string) *PostmortemAutoSkip {
 var PostmortemPendingStatuses = []string{PostmortemNone, PostmortemDraft}
 
 // PostmortemDefaultStatus 还没有复盘记录时的状态：要复盘的是「还没有稿」，其余是「不需要」
-func PostmortemDefaultStatus(sev string) string {
-	if PostmortemRequired(sev) {
+func PostmortemDefaultStatus(sev string, planned bool) string {
+	if PostmortemRequired(sev, planned) {
 		return PostmortemNone
 	}
 	return PostmortemSkipped
@@ -138,7 +142,7 @@ type Postmortem struct {
 	IncidentID string `json:"incidentId"`
 	ClusterID  string `json:"clusterId"`
 	Status     string `json:"status"`
-	// Required 按严重度默认要不要复盘（业务参数由后端给）
+	// Required 默认要不要复盘：看严重度，计划内的中断不需要（业务参数由后端给）
 	Required bool `json:"required"`
 	// Ready 事件已经恢复（恢复观察或已关闭）：这之后才能起草、确认、标不需要
 	Ready       bool                   `json:"ready"`

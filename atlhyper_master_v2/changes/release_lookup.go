@@ -42,3 +42,20 @@ func (r *ChangeRecorder) SyncedReleaseOf(ctx context.Context, clusterID, workloa
 func isCommit(rev string) bool {
 	return len(rev) >= minCommitLen && strings.Trim(rev, "0123456789abcdef") == ""
 }
+
+// LastRolloutAt 工作负载在 [from, to] 之内最近一次发布（模板变化）记下的时刻；没有时 ok = false。
+// 记的是比出变化那份快照的时刻，比模板真正变化晚至多一个快照间隔
+func (r *ChangeRecorder) LastRolloutAt(ctx context.Context, clusterID, workloadKey string, from, to time.Time) (time.Time, bool, error) {
+	if r.repo == nil || workloadKey == "" {
+		return time.Time{}, false, nil
+	}
+	rows, err := r.repo.List(ctx, database.ChangeEventQuery{ClusterID: clusterID, EntityKey: workloadKey, Kinds: []string{KindRollout},
+		Since: from.UTC(), Until: to.UTC().Add(time.Second), Limit: 1})
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("读发布记录: %w", err)
+	}
+	if len(rows) == 0 {
+		return time.Time{}, false, nil
+	}
+	return rows[0].At, true, nil
+}

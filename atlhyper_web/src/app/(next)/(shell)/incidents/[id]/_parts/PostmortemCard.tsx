@@ -37,6 +37,8 @@ export interface PostmortemIncident {
   subjectName: string;
   severityLabel: string;
   startedAt: string;
+  /** 现在按计划内的中断算：不需要复盘 */
+  planned: boolean;
 }
 
 export function PostmortemCard({ incident }: { incident: PostmortemIncident }) {
@@ -61,7 +63,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
   const [confirming, setConfirming] = useState(false);
   const duration = (sec: number) => durationLabel(sec, t.ui.incidents.duration);
 
-  if (!p.ready) return <div className="card-bd mut">{p.required ? s.notReadyRequired : s.notReadyOptional}</div>;
+  if (!p.ready) return <div className="card-bd mut">{incident.planned ? t.ui.expected.postmortemNotReady : p.required ? s.notReadyRequired : s.notReadyOptional}</div>;
 
   const run = (action: PostmortemAction, done: string) =>
     act.mutate(

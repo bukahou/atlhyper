@@ -198,6 +198,7 @@ func (s *Service) tick() {
 	now := s.now()
 
 	var out []emit
+	var round []stepped
 	var progress []*database.AlertConditionProgress
 	s.mu.Lock()
 	ids := make(map[string]bool, len(conds)+len(s.states))
@@ -223,16 +224,21 @@ func (s *Service) tick() {
 			v = views.verdict(c)
 		}
 		st.remember(id, c, v)
-		emits, drop := st.step(now, c, v, st.trigger, hosts.lookup(st.clusterID, id))
+		s.refreshExpected(st)
+		emits, drop := st.step(now, c, v, st.trigger, hosts.lookup(st.clusterID, id), s.planFor(ctx, st, c, now))
 		out = append(out, emits...)
 		if drop {
 			delete(s.states, id)
 			continue
 		}
+		if len(emits) == 0 {
+			round = append(round, stepped{st: st, c: c, v: v, trigger: st.trigger})
+		}
 		progress = append(progress, st.toProgress(id, now))
 	}
-	builtin, kept := s.stepBuiltins(views, hosts, s.builtinItems(views), now)
+	builtin, kept, rest := s.stepBuiltins(ctx, views, hosts, s.builtinItems(views), now)
 	out = append(out, builtin...)
+	out = append(out, s.reviewExpected(ctx, append(round, rest...), now)...)
 	for _, id := range kept {
 		progress = append(progress, s.states[id].toProgress(id, now))
 	}

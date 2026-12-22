@@ -31,8 +31,10 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   roundStartedAt: "この一連（第 {from}–{to} 区間）は {time} 開始",
   observation: "回復観察期間は {hours} 時間：{closeAt} まで問題が再発しなければクローズします",
   observationNoTime: "回復観察期間は {hours} 時間：その間に問題が再発しなければクローズします",
+  observationNone: "回復を確認済み。次回のチェックでクローズします",
   recurRule: {
     reopen: "回復後 {within}以上安定してから再び問題が起きると、新しいインシデントを別に起こします。{within}未満ならこのインシデントの再発として扱います",
+    expected: "回復を確認したらクローズし、別途の観察はしません。その後に再び問題が起きると、新しいインシデントを別に起こします",
     same: "このインシデントは警告止まりです。再び問題が起きてもこのインシデントに記録し続けます。「インシデント中」に上がってからは {within}で区切って別のインシデントにします",
   },
   previousIncident: {
@@ -172,6 +174,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     investigation_skipped: "再発したが自動調査はやり直していない",
     followed_by: "新しいインシデントを起票し、このインシデントは終了",
     investigation_failed: "調査が完了しなかった",
+    expected_overdue: "計画内の中断を通常の障害に切り替え",
   },
   timelineUnknownKind: "その他の変化",
   timelineUnreadable: "読み取れない記録が 1 件あります（内容は省略）",
@@ -196,6 +199,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     linked: "このインシデントは依存経路で発生源の配下にまとめられたため、別に自動調査していません：調査と振り返りは発生源のインシデントを見てください",
     weak_signal: "起票時には自動調査していません：弱いシグナルが 1 つだけ（低トラフィックのサービスで 1 回失敗した類）のため。エスカレートしたら自動調査します。手動で調査できます",
     quick_recovery: "深掘り分析は自動では行いませんでした：起票後 {wait}待った時点でリスクが下がっており、異常の累計 {active}が {limit}未満（すぐに自然回復）のため。要約は通常どおりで、手動で深掘り調査できます",
+    expected: "計画内の中断のため自動調査していません：期限までに回復せず通常の障害に切り替わったら、普段のルールで調査します。手動で調査できます",
   },
   timelineSkipTriggers: { incident_created: "起票", state_escalated: "昇格", severity_raised: "重大度の引き上げ" },
   budgetSkipPeriods: { daily: "1 日", monthly: "1 か月" },

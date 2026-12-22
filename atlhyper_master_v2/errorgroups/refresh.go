@@ -189,7 +189,7 @@ func (s *Service) activeIncidents(ctx context.Context, clusterID string) []*aiop
 	if s.incidents == nil {
 		return nil
 	}
-	list, _, err := s.incidents.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive, Limit: 200})
+	list, _, err := s.incidents.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive, Expected: aiops.ExpectedExclude, Limit: 200})
 	if err != nil {
 		log.Warn("读进行中的事件失败", "cluster", clusterID, "err", err)
 		return nil

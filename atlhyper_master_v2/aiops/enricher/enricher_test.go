@@ -45,6 +45,10 @@ func (m *mockIncidentRepo) GetFollowing(context.Context, string) (*database.AIOp
 }
 func (m *mockIncidentRepo) SetCoGroup(context.Context, string, []string) error   { return nil }
 func (m *mockIncidentRepo) SetCoGroupRule(context.Context, string, string) error { return nil }
+func (m *mockIncidentRepo) SetExpected(context.Context, string, string, string, time.Time) error {
+	return nil
+}
+func (m *mockIncidentRepo) MarkExpectedOverdue(context.Context, string, time.Time) error { return nil }
 func (m *mockIncidentRepo) ListCoGroup(context.Context, string) ([]*database.AIOpsIncident, error) {
 	return m.coGroup, nil
 }

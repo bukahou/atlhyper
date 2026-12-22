@@ -146,5 +146,5 @@ func (r incidentRound) terminationNote(c cluster.PodContainerDetail) string {
 
 // observationPeriodText 这起事件的恢复观察期（与推进事件时同一条规则：aiops.ObservationPeriodOf）
 func observationPeriodText(inc *database.AIOpsIncident) string {
-	return fmt.Sprintf("%dh", int(aiops.ObservationPeriodOf(inc.Source, inc.EscalatedAt != nil)/time.Hour))
+	return fmt.Sprintf("%dh", int(aiops.ObservationPeriodOf(inc.Source, inc.EscalatedAt != nil, inc.IsExpected())/time.Hour))
 }

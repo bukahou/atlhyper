@@ -16,6 +16,8 @@ type IncidentsOverview struct {
 	Last7d       int    `json:"last7d"`
 	Last7dSevere int    `json:"last7dSevere"`
 	SevereFrom   string `json:"severeFrom"`
+	// ExpectedLast7d 最近 7 天开始、现在仍按计划内的中断算的几起：不在 Last7d、进行中、恢复时长与反复出事的对象里
+	ExpectedLast7d int `json:"expectedLast7d"`
 	// MTTRSeconds 最近 7 天开始、已经恢复的事件从首次异常到最终回落（复发过的含几段之间已恢复的时间）的平均时长；MTTRPrevWeekSeconds 再往前 7 天的；没有已恢复的为 null。
 	// 失联关闭的不算恢复。口径（算了几起、几起没算、其中失联关闭的几起）在 MTTR / MTTRPrevWeek
 	MTTRSeconds         *float64 `json:"mttrSeconds"`

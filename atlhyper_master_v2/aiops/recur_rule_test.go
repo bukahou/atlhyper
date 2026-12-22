@@ -20,6 +20,9 @@ func TestRecurRule(t *testing.T) {
 		{"条件开的、库里没记升级时刻（旧数据）也按条件的规则", Incident{Source: database.IncidentSourceCondition}, RecurRuleReopen},
 		{"状态机开的、升级到过事件中", Incident{Source: database.IncidentSourceDetected, EscalatedAt: &escalated}, RecurRuleReopen},
 		{"状态机开的、只到过警告", Incident{Source: database.IncidentSourceDetected}, RecurRuleSame},
+		{"计划内的中断", Incident{Source: database.IncidentSourceDetector, EscalatedAt: &escalated, Expected: &IncidentExpected{Kind: ExpectedKindRollout}}, RecurRuleExpected},
+		{"计划内的中断、只到过警告", Incident{Source: database.IncidentSourceDetected, Expected: &IncidentExpected{Kind: ExpectedKindRollout}}, RecurRuleExpected},
+		{"计划内的中断转成了正常故障", Incident{Source: database.IncidentSourceDetector, EscalatedAt: &escalated, Expected: &IncidentExpected{Kind: ExpectedKindRollout, OverdueAt: &escalated}}, RecurRuleReopen},
 	}
 	for _, c := range cases {
 		if got := c.inc.RecurRule(); got != c.want {

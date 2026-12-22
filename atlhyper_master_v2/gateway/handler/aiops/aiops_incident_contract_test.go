@@ -32,6 +32,9 @@ func filledIncident() aiops.Incident {
 	if inc.Detector != nil {
 		inc.Detector.Key = "probe_unreachable"
 	}
+	if inc.Expected != nil {
+		inc.Expected.Kind = aiops.ExpectedKindRollout
+	}
 	if inc.Root != nil {
 		inc.Root.Severity = "medium"
 	}
@@ -81,6 +84,9 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 			for j := range p.Gaps {
 				p.Gaps[j].Need = "fresh_data"
 			}
+		}
+		if x := detail.TimelineView[i].Expected; x != nil {
+			x.Kind, x.Reason = aiops.ExpectedKindRollout, aiops.OverdueStillDown
 		}
 		if sk := detail.TimelineView[i].Skip; sk != nil {
 			sk.Reason, sk.Scope, sk.GroupKind, sk.Trigger = aiops.InvestigationSkipDailyCap, aiops.InvestigationScopeSubject, "replicas", "state_escalated"

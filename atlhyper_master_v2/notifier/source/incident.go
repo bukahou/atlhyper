@@ -39,6 +39,9 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 	if transition.Kind == aiops.TransitionCreated {
 		return // 建事件永远不产生告警，不必占队列
 	}
+	if transition.Expected != nil {
+		return // 计划内的中断不通知（升级、恢复、关闭都不发）；转成正常故障的那次变化不带这个标记
+	}
 	// 成员切片可能被引擎复用：留一份自己的
 	transition.Members = append([]string(nil), transition.Members...)
 	queued := s.submitter.SubmitDeferred(func(policy *database.NotifyPolicy) (alert.Alert, bool) {
@@ -53,6 +56,7 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 // IncidentAlert 按当前策略把一次事件变化变成告警；第二个返回值为假表示这次变化不产生告警。
 //
 //	escalated（进入事件中）                         → 触发
+//	expected_overdue，且事件处于事件中              → 触发（计划内的中断转成正常故障；只到警告的与平时一样，升级时才通知）
 //	severity_raised，且事件处于事件中               → 升级
 //	recovery_started，事件升级过                    → 结束，发恢复通知
 //	recurred，事件升级过                            → 复发
@@ -67,8 +71,26 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 // 否则每抖一次都是「恢复 + 反复」两条。
 // 事件告警被策略关掉时不再产生新的告警，但「结束」照常放行 —— 否则已有的告警会永远停在持续中
 func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyPolicy) (alert.Alert, bool) {
+	if transition.Expected != nil {
+		return alert.Alert{}, false
+	}
 	peakRisk := riskPercent(transition.PeakRisk)
 	switch transition.Kind {
+	case aiops.TransitionExpectedOverdue:
+		if transition.ToState != aiops.StateIncident || transition.Overdue == nil {
+			return alert.Alert{}, false
+		}
+		summary := aiops.ExpectedOverdueText(*transition.Overdue)
+		switch {
+		case transition.Condition != nil:
+			summary += "：" + conditionCrossed(transition.Condition)
+		case transition.Detector != nil:
+			summary += "：" + detectorCrossed(transition.Detector)
+		case transition.Problem != nil:
+			summary += "：" + aiops.ProblemLabel(transition.Problem.Signal, transition.Problem.Reason)
+		}
+		return openingAlert(transition, policy, alert.KindFiring, summary)
+
 	case aiops.TransitionEscalated:
 		if c := transition.Condition; c != nil {
 			return openingAlert(transition, policy, alert.KindFiring, conditionCrossed(c))

@@ -54,7 +54,6 @@ export function incidentChainQuery(incidentId: string) {
   });
 }
 
-/** 事件页的列表：前 limit 起（按开始时间倒序，受影响的折叠进源头）与总数；加载更多时 limit 变大，换页期间保留上一份 */
 /** 事件列表页的筛选：后端按它筛，各筛选的个数随列表一起返回 */
 export type IncidentFilter = "all" | "active" | "resolved" | "unowned" | "postmortem";
 const FILTER_PARAMS: Record<IncidentFilter, Partial<IncidentListParams>> = {
@@ -65,15 +64,17 @@ const FILTER_PARAMS: Record<IncidentFilter, Partial<IncidentListParams>> = {
   postmortem: { postmortem: "pending" },
 };
 
-export function incidentPageQuery(clusterId: string, limit: number, filter: IncidentFilter = "all") {
+/** 事件列表：前 limit 起（按开始时间倒序，受影响的折叠进源头）与总数；加载更多时 limit 变大，换页期间保留上一份。
+ * 计划内的中断默认不列（同样筛选条件下有几起在 expectedCount），expected = only 时只列它们 */
+export function incidentPageQuery(clusterId: string, limit: number, filter: IncidentFilter = "all", expected: "exclude" | "only" = "exclude") {
   return queryOptions({
-    queryKey: aiopsKeys.incidentPage(clusterId, limit, filter),
-    queryFn: ({ signal }) => getIncidentPage({ cluster: clusterId, limit, grouped: true, ...FILTER_PARAMS[filter] }, signal),
+    queryKey: aiopsKeys.incidentPage(clusterId, limit, filter, expected),
+    queryFn: ({ signal }) => getIncidentPage({ cluster: clusterId, limit, grouped: true, ...FILTER_PARAMS[filter], expected }, signal),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     // 只在「再加载 N 起」（同一集群、同一个筛选，只差条数）时先留着上一份；换筛选不留，免得新筛选下先显示上一个筛选的行与总数
     placeholderData: (previous, previousQuery) =>
-      isSameFilterOtherPage(previousQuery, { clusterId, filter, limit, offset: 0 }) ? previous : undefined,
+      isSameFilterOtherPage(previousQuery, { clusterId, filter, expected, limit, offset: 0 }) ? previous : undefined,
     enabled: clusterId !== "",
   });
 }

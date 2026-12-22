@@ -4,8 +4,10 @@
  * 事件（/incidents）：四个数、最近 7 天每天几起、反复出现的主体、全部事件。
  * 筛选（进行中 / 已结束 / 没人认领 / 等复盘）由后端做，各筛选的个数随列表一起返回。
  * 汇总带设备时区，后端按它切天。
+ * 计划内的中断不在这些数和列表里：有的时候列表上方出一行「计划内 N 起」，点开才列，开与收写在地址里。
  */
 import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { deviceTimeZone } from "@/ui/format/time";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
@@ -16,13 +18,16 @@ import { InsightLine } from "@/ui/insight/InsightLine";
 import { StackedBars } from "@/ui/charts/StackedBars";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { Btn, Chip, Dot } from "@/ui/primitives/basic";
+import { Chip, Dot } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { useRangeLock } from "@/ui/shell/range-lock";
+import { paths } from "@/ui/paths";
+import { IncidentListFooter } from "./_parts/IncidentListFooter";
 import { IncidentStats } from "./_parts/IncidentStats";
 import { IncidentTable } from "./_parts/IncidentTable";
+import { PlannedIncidents } from "./_parts/PlannedIncidents";
 
 const FILTERS: IncidentFilter[] = ["all", "active", "resolved", "unowned", "postmortem"];
 const PAGE = 50;
@@ -39,6 +44,9 @@ export default function IncidentsPage() {
   const [limit, setLimit] = useState(PAGE);
   const [filter, setFilter] = useState<IncidentFilter>("all");
   const list = useQuery(incidentPageQuery(clusterId, limit, filter));
+  const router = useRouter();
+  const plannedOpen = useSearchParams().get("planned") === "1";
+  const planned = list.data?.expectedCount ?? 0;
   const insight = useQuery(incidentsInsightQuery(clusterId, tz));
   const shown = list.data?.incidents ?? [];
   const total = list.data?.total ?? 0;
@@ -119,17 +127,19 @@ export default function IncidentsPage() {
         </QueryBlock>
       </Card>
       <Card title={s.table.title} aside={<span>{s.table.hint}</span>} className="c12">
+        {planned > 0 && (
+          <PlannedIncidents
+            clusterId={clusterId}
+            filter={filter}
+            count={planned}
+            open={plannedOpen}
+            onToggle={() => router.replace(paths.incidents({ planned: !plannedOpen }), { scroll: false })}
+          />
+        )}
         <QueryBlock query={list} requireCluster isEmpty={() => shown.length === 0} empty={s.table.empty}>
-          {() => <IncidentTable incidents={shown} />}
+          {() => <IncidentTable incidents={shown} label={s.table.title} />}
         </QueryBlock>
-        <div className="card-ft">
-          <span>{fill(s.table.loaded, { n: shown.length, total })}</span>
-          {shown.length < total && (
-            <Btn small onClick={() => setLimit((n) => n + PAGE)} disabled={list.isFetching}>
-              {fill(s.table.more, { n: Math.min(PAGE, total - shown.length) })}
-            </Btn>
-          )}
-        </div>
+        <IncidentListFooter shown={shown.length} total={total} page={PAGE} busy={list.isFetching} onMore={() => setLimit((n) => n + PAGE)} />
       </Card>
     </main>
   );

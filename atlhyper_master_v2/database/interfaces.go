@@ -333,6 +333,10 @@ type AIOpsIncidentRepository interface {
 	ListCoGroup(ctx context.Context, groupID string) ([]*AIOpsIncident, error)
 	// ListForCoGroups 启动时放回归组判断要的事件：since 之后开立的，以及没关闭、在组里的
 	ListForCoGroups(ctx context.Context, since time.Time) ([]*AIOpsIncident, error)
+	// SetExpected 改一起计划内的中断的来源编号、名字与截止时刻；已转成正常故障的不动
+	SetExpected(ctx context.Context, id, ref, label string, until time.Time) error
+	// MarkExpectedOverdue 计划内的中断转成正常故障（已转过、不是计划内的不动）
+	MarkExpectedOverdue(ctx context.Context, id string, at time.Time) error
 	// UpdateState 只改状态；严重度是峰值，由 RaiseSeverity 单独维护
 	UpdateState(ctx context.Context, id, state string) error
 	// RaiseSeverity 严重度与峰值风险只升不降：传入更低的值不改动
@@ -686,6 +690,8 @@ type AIOpsIncidentDialect interface {
 	SetCoGroupRule(incidentID, rule string) (string, []any)
 	SelectCoGroup(groupID string) (string, []any)
 	SelectForCoGroups(since time.Time) (string, []any)
+	SetExpected(id, ref, label string, until time.Time) (string, []any)
+	MarkExpectedOverdue(id string, at time.Time) (string, []any)
 	UpdateState(id, state string) (string, []any)
 	RaiseSeverity(id, severity string, peakRisk float64) (string, []any)
 	MarkEscalated(id string, escalatedAt time.Time) (string, []any)

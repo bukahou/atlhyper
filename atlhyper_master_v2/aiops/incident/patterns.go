@@ -5,9 +5,11 @@ package incident
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // GetPatterns 获取与指定实体相关的历史事件模式
@@ -17,6 +19,7 @@ func (s *Store) GetPatterns(ctx context.Context, clusterID, entityKey string, si
 		return nil, fmt.Errorf("查实体 %s 的事件历史: %w", entityKey, err)
 	}
 
+	incidents = slices.DeleteFunc(incidents, (*database.AIOpsIncident).IsExpected) // 计划内的中断不算出过问题
 	if len(incidents) == 0 {
 		return nil, nil
 	}

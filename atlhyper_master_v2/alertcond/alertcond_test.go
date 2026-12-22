@@ -433,3 +433,6 @@ func TestService_RPSBelowFiresWhenTrafficStops(t *testing.T) {
 		t.Errorf("错误率没有请求时没有读数 %+v", rs)
 	}
 }
+
+// observation 告警条件与自带检测开的事件的恢复观察期
+const observation = aiops.ObservationEscalated

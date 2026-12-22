@@ -84,6 +84,8 @@ type engine struct {
 	// 节点不就绪或重启当根因：各节点正在算的那一段；reboots 变更记录器比出来的重启（nil = 只看 Ready 条件）
 	nodeDowns *nodedown.Tracker
 	reboots   NodeReboots
+	// expected 计划内的中断：哪几起是、判断的来源
+	expected expectedIncidents
 	// releases 变更记录里工作负载的发布（同一次发布带出的几起归成一组）；nil = 不按发布归组
 	releases Releases
 
@@ -268,6 +270,7 @@ func (e *engine) evaluateSubjects(
 	markRelearning(subjectRisks, relearning)
 	overlayNodeDowns(subjectRisks, snap, downs)
 	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
+	e.reviewExpectedWorkloads(clusterID, subjectRisks)
 	now := time.Now()
 	e.recordActiveSignals(clusterID, subjectRisks, now)
 	round := e.updateLinks(clusterID, subjects, now)
@@ -281,6 +284,7 @@ func (e *engine) evaluateSubjects(
 // 顺序不能反：订阅者（AI 后台分析、复盘、通知）拿到变化后会回头读这条事件。写库进了重试队列（存储卡住）时，
 // 这次变化排在这些写入后面，写成之后才发；各次变化按发生的先后发出
 func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
+	e.trackExpected(ctx, &transition, risk)
 	e.incidentStore.ApplyTransition(ctx, transition, risk)
 	e.recordRecovery(ctx, transition)
 	if transition.Kind == aiops.TransitionSeverityCapped {
@@ -290,7 +294,7 @@ func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTran
 	if transition.Problem == nil {
 		transition.Problem = incident.ProblemOf(risk) // 通知标题写「什么问题」：与事件页的主证据同一个判断
 	}
-	if transition.Kind == aiops.TransitionCreated && risk != nil {
+	if (transition.Kind == aiops.TransitionCreated || transition.Kind == aiops.TransitionExpectedOverdue) && risk != nil {
 		transition.WeakOpening = risk.OnlyOneWeakSignal()
 	}
 	e.incidentStore.AfterPendingWrites(ctx, "发出事件变化 "+string(transition.Kind)+" "+transition.IncidentID, func() {
@@ -796,6 +800,7 @@ func (e *engine) reloadActiveIncidents(ctx context.Context) error {
 		if inc.State == aiops.StateStable {
 			continue
 		}
+		e.restoreExpected(inc)
 		if e.restoreExternal(ctx, inc) {
 			continue // 告警条件、自带检测（外部探测）开的事件由条件模块自己恢复，不交给状态机；还在进行的放回归并的候选
 		}

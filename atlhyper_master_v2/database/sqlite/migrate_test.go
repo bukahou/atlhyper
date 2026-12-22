@@ -1230,3 +1230,29 @@ func TestMigrate_ErrorGroupsSplitFrom_ExistingV68Database(t *testing.T) {
 		t.Errorf("空库也有新列：%v", err)
 	}
 }
+
+// 第 81 版：事件是不是计划内的中断；在第 80 版的已有库上升级（已有事件不回填），空库直接建
+func TestMigrate_IncidentExpected_ExistingV80Database(t *testing.T) {
+	t.Parallel()
+	insert := `INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source)
+		VALUES ('inc-old', 'c1', 'incident', 'critical', 'shop/ingress/web', '', 0.9, '2026-01-05T03:00:00Z', '2026-01-05T03:00:00Z', 'detector')`
+	existing := openTestDBAt(t, 80)
+	if _, err := existing.Exec(insert); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	empty := openLatestTestDB(t)
+	if _, err := empty.Exec(insert); err != nil {
+		t.Fatal(err)
+	}
+	for name, db := range map[string]*sql.DB{"已有库": existing, "空库": empty} {
+		if got := scalar(t, db, `SELECT expected_kind || expected_ref || expected_label || COALESCE(expected_until, '') || COALESCE(expected_overdue_at, '') FROM aiops_incidents WHERE id = 'inc-old'`); got != "" {
+			t.Errorf("%s：没标过的都是空：%q", name, got)
+		}
+		if _, err := db.Exec(`UPDATE aiops_incidents SET expected_kind = 'rollout', expected_ref = 'r', expected_label = 'web', expected_until = '2026-01-05T03:10:00Z' WHERE id = 'inc-old'`); err != nil {
+			t.Errorf("%s：新列可写：%v", name, err)
+		}
+	}
+}

@@ -58,3 +58,27 @@ func TestSyncedReleaseOf(t *testing.T) {
 		t.Error("正好在时间窗右端的发布要认")
 	}
 }
+
+// 时间窗里最近一次发布的时刻：别的对象、别的种类、窗外的都不算；没有时 ok = false
+func TestLastRolloutAt(t *testing.T) {
+	ctx := context.Background()
+	store := openChangeRepo(t)
+	base := time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)
+	const key = "shop/statefulset/checkout"
+	ev := func(id, kind, entity string, at time.Time) database.ChangeEvent {
+		return database.ChangeEvent{ID: id, ClusterID: "cluster-a", At: at, Kind: kind, EntityKey: entity, Detail: `{}`, Source: SourceK8s, Origin: OriginManual}
+	}
+	if err := store.InsertBatch(ctx, []database.ChangeEvent{
+		ev("r1", KindRollout, key, base.Add(-8*time.Minute)), ev("r2", KindRollout, key, base.Add(-3*time.Minute)), ev("r3", KindRollout, key, base.Add(5*time.Minute)),
+		ev("s1", KindScale, key, base.Add(-time.Minute)), ev("o1", KindRollout, "shop/statefulset/cart", base.Add(-time.Minute)),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r := &ChangeRecorder{repo: store}
+	if at, ok, err := r.LastRolloutAt(ctx, "cluster-a", key, base.Add(-10*time.Minute), base); err != nil || !ok || !at.Equal(base.Add(-3*time.Minute)) {
+		t.Errorf("窗里最近的一次：%v %v %v", at, ok, err)
+	}
+	if at, ok, err := r.LastRolloutAt(ctx, "cluster-a", key, base.Add(-2*time.Minute), base); err != nil || ok {
+		t.Errorf("窗里没有：%v %v %v", at, ok, err)
+	}
+}

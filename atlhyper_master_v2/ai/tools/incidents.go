@@ -60,6 +60,10 @@ const evidenceGapsFieldText = "还没关闭的事件这一轮所依据的某一�
 	"lastSuccessAt 最后可信时间）：这一项证据不足，采集恢复前这起事件停在当前状态（不开立、不升级、不认回落、不按删除收尾），告警可能比平时晚；" +
 	"不要据此说对象已经恢复或已经删除。"
 
+// expectedFieldText 事件列表与 get_incident 里 expected 的说明（与事件接口的同名字段同一份）
+const expectedFieldText = "计划内的中断带 expected（kind：rollout 发布时注定的中断 / window 维护时段，label 正在发布的工作负载名或时段名，until 到这一刻还没恢复就转成正常故障，" +
+	"overdueAt 转的时刻）：overdueAt 为 null 的是事先就知道会断的，不是故障，不通知、不自动调查，也不在统计的数里；有值的按正常故障看。"
+
 // linksFieldText get_incident 里 root / impacted / impacts 的说明（与事件详情的同名字段同一份）
 const linksFieldText = "拓扑归并的关系带 root（这一起归到的源头：事件号、主体、阶段、严重度、path 从这一起沿依赖走到源头的路径、linkedAt 归过去的时刻）与 " +
 	"impacted（归到这一起下面的受影响事件，每项同样的字段）：依赖图上走得到、且源头开始不晚于受影响的一起几分钟，AtlHyper 判定为受源头影响；" +
@@ -94,7 +98,7 @@ func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)
 			"开始与关闭时间、关闭原因（closeReason：recovered 观察期满关闭 / stale 失联关闭——主体长时间没有数据，关闭时刻不是恢复时刻，实际何时恢复不知道）、" +
 			"是否已恢复（recovered：恢复观察中的与观察期满关闭的为真，失联关闭的为假）、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 转交了、等对方接手 / 没人认领 / 按方案恢复 / 自己恢复 / 没人认领而失联关闭）、" +
 			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中、恢复观察中、已关闭各几起（全部的数，不随条数上限变），" +
-			"total 是这次所选阶段一共几起、showing 是列出了几起，truncated 为真时还有没列出的（调大 limit 或换阶段再查）。" + notCountedText + coGroupFieldText +
+			"total 是这次所选阶段一共几起、showing 是列出了几起，truncated 为真时还有没列出的（调大 limit 或换阶段再查）。" + notCountedText + expectedFieldText + coGroupFieldText +
 			"复发过的多给 segments（共几段）、activeSeconds（累计异常秒数：各段相加，不含中间已恢复的时间，不是从开始到现在的跨度；失联关闭的不给，改给 endUnknown 为真——不知道何时结束，不要自己拿关闭时刻算时长）、" +
 			"segmentStartedAt（最后一段的开始）、roundStartedAt 与 roundFirstSegment（这一轮的起点、从第几段起：" +
 			"往前各段与上一段的恢复相隔不到 " + recurWithinText + " 的算同一轮）；判断什么时候开始、哪些变更在它之前，以 roundStartedAt 为准。" +
@@ -207,6 +211,9 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 	if inc.CloseReason != "" {
 		row["closeReason"] = inc.CloseReason
 	}
+	if inc.Expected != nil {
+		row["expected"] = inc.Expected // 计划内的中断：哪一种、叫什么、到什么时候、转成正常故障的时刻
+	}
 	if g := inc.CoGroup; g != nil {
 		row["coGroup"] = coGroupOf(g)
 	}
@@ -250,7 +257,7 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 		Refs: func(p incidentDetailParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
 		Description: fmt.Sprintf("一起事件的详情，与事件详情页同一份：阶段、严重度、峰值风险分（0–100）、开始与关闭时间、"+
 			"关闭原因与是否已恢复（closeReason、recovered，与事件列表同一个写法：stale 失联关闭的不算恢复，实际何时恢复不知道）、"+
-			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+linksFieldText+evidenceGapsFieldText+
+			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+expectedFieldText+linksFieldText+evidenceGapsFieldText+
 			"有读调查结论的权限（与事件页的调查同一个）时带调查结论（根因、把握、证实 / 排除 / 还不确定、做过的各步、时间；之后又查了一次没查完的带 lastFailure：原因代码、时间、谁、补充说明），"+
 			"没有时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果，最多 %d 个）。"+
 			"问某起事件的原因、现在怎么样时先用它，已经有的结论与方案不要重查一遍。",

@@ -42,6 +42,9 @@ export const severityStrong = (severity: string) => severity === "critical";
 /** 还在异常中（warning / incident）——与后端「进行中」同一口径 */
 export const isActive = (state: string) => state === "warning" || state === "incident";
 
+/** 现在按计划内的中断算：后端给了 expected、还没转成正常故障（转的时刻 overdueAt 为空） */
+export const isPlanned = (x: { expected?: { overdueAt: string | null } | null }): boolean => !!x.expected && !x.expected.overdueAt;
+
 /** 链上的延迟要精确到秒（20 秒、1 分 30 秒），与「持续多久」的粗粒度写法分开 */
 export function delayLabel(seconds: number, u: { s: string; ms: string; m: string; h: string; hOnly: string }): string {
   const s = Math.max(0, Math.round(seconds));
@@ -52,8 +55,13 @@ export function delayLabel(seconds: number, u: { s: string; ms: string; m: strin
   return m === 0 ? fill(u.hOnly, { h }) : fill(u.h, { h, m });
 }
 
-/** 事件「现在」那一格：因失联关闭的（后端给的关闭原因 stale）写失联关闭，不写已恢复（关闭不等于恢复）；其余按状态 */
-export function incidentStateText(x: { state: string; closeReason?: string | null }, copy: { state: Record<string, string>; stateLost: string }): string {
+/** 事件「现在」那一格：因失联关闭的（后端给的关闭原因 stale）写失联关闭，不写已恢复（关闭不等于恢复）；
+ * 计划内的中断没有恢复观察期，确认恢复后等关闭的那一会儿就写已恢复；其余按状态 */
+export function incidentStateText(
+  x: { state: string; closeReason?: string | null; expected?: { overdueAt: string | null } | null },
+  copy: { state: Record<string, string>; stateLost: string },
+): string {
   if (x.closeReason === "stale") return copy.stateLost;
+  if (x.state === "recovery" && isPlanned(x)) return copy.state.stable;
   return copy.state[x.state] ?? x.state;
 }

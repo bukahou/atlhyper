@@ -24,6 +24,7 @@ import { aiAppsZh } from "./ui-aiapps-zh";
 import { tracesZh } from "./ui-traces-zh";
 import { sloZh } from "./ui-slo-zh";
 import { incidentsZh } from "./ui-incidents-zh";
+import { expectedZh } from "./ui-expected-zh";
 import { homeZh } from "./ui-home-zh";
 import { askZh } from "./ui-ask-zh";
 import type { CollectionReason } from "@/api/list-collection";
@@ -46,6 +47,7 @@ export const uiZh = {
   traces: tracesZh,
   slo: sloZh,
   incidents: incidentsZh,
+  expected: expectedZh,
   home: homeZh,
   ask: askZh,
   common: {
@@ -263,6 +265,7 @@ export const uiZh = {
       workload: "{kind} · {namespace}",
       ingress: "入口域名",
       incident: "事件 · {state}",
+      incidentPlanned: "事件 · {state} · 计划内",
       error: "错误 · {service} · {operation}",
       errorCall: "错误 · {service} · 调用别人（路径登录后可见）",
     },

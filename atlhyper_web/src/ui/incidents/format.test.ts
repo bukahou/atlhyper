@@ -58,6 +58,13 @@ describe("incidentStateText", () => {
   it("因失联关闭的写失联关闭，不写已恢复", () => {
     expect(incidentStateText({ state: "stable", closeReason: "stale" }, copy)).toBe("失联关闭");
   });
+  it("计划内的中断没有观察期：确认恢复后等关闭的那一会儿写已恢复；转成正常故障的照旧写恢复观察中", () => {
+    const c = { state: { recovery: "恢复观察中", stable: "已恢复", incident: "进行中" } as Record<string, string>, stateLost: "失联关闭" };
+    expect(incidentStateText({ state: "recovery", expected: { overdueAt: null } }, c)).toBe("已恢复");
+    expect(incidentStateText({ state: "incident", expected: { overdueAt: null } }, c)).toBe("进行中");
+    expect(incidentStateText({ state: "recovery", expected: { overdueAt: "2026-01-05T03:12:00Z" } }, c)).toBe("恢复观察中");
+    expect(incidentStateText({ state: "recovery", expected: null }, c)).toBe("恢复观察中");
+  });
   it("对照：观察期满关闭的、关闭原因没记下的、进行中的照旧", () => {
     expect(incidentStateText({ state: "stable", closeReason: "recovered" }, copy)).toBe("已恢复");
     expect(incidentStateText({ state: "stable", closeReason: "" }, copy)).toBe("已恢复");

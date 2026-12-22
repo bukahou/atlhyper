@@ -51,8 +51,8 @@ func TestGetIncident_NoObservationOutsideRecovery(t *testing.T) {
 
 // 观察期的规则只在一处：状态机与告警条件用的就是 aiops 里的两个数
 func TestObservationPeriodOf(t *testing.T) {
-	if aiops.ObservationPeriodOf("detected", false) != 6*time.Hour || aiops.ObservationPeriodOf("detected", true) != 48*time.Hour ||
-		aiops.ObservationPeriodOf("condition", false) != 48*time.Hour || aiops.ObservationPeriodOf("detector", false) != 48*time.Hour {
+	if aiops.ObservationPeriodOf("detected", false, false) != 6*time.Hour || aiops.ObservationPeriodOf("detected", true, false) != 48*time.Hour ||
+		aiops.ObservationPeriodOf("condition", false, false) != 48*time.Hour || aiops.ObservationPeriodOf("detector", false, false) != 48*time.Hour || aiops.ObservationPeriodOf("detector", true, true) != 0 {
 		t.Error("观察期规则与原来不同")
 	}
 }

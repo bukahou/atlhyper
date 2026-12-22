@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
+	"AtlHyper/atlhyper_master_v2/aiops/expected"
 	"AtlHyper/atlhyper_master_v2/aiops/impact"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/aiops/k8sevents"
@@ -39,6 +40,8 @@ type EngineConfig struct {
 	NodeReboots NodeReboots
 	// Releases 变更记录里工作负载的发布（同一次发布带出的几起归成一组）；nil = 不按发布归组
 	Releases Releases
+	// Expected 判断一起中断是不是计划内的；nil = 一律按正常故障
+	Expected expected.Judge
 	// TestTools 测试工具名单：来源命中名单前缀的 K8s 事件不记进事件（与 K8s 事件落库同一份）；空 = 都记
 	TestTools testtools.List
 	// RecurrenceJournal 复发日志（主库旁边另一个 SQLite 文件）：复发写进主库之前先记下，停机时没写成的下次启动补写；nil = 不记
@@ -77,6 +80,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		crashes:       baseline.NewCrashMemory(),
 		reboots:       cfg.NodeReboots,
 		releases:      cfg.Releases,
+		expected:      expectedIncidents{judge: cfg.Expected},
 		flushInterval: cfg.FlushInterval,
 	}
 
@@ -85,6 +89,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 
 	// 创建状态机，engine 本身作为 TransitionHandler；事件号由事件存储一侧分配
 	e.sm = statemachine.NewStateMachine(e, incident.NewIncidentID)
+	e.sm.SetExpected(e.ExpectedState)
 
 	return e
 }

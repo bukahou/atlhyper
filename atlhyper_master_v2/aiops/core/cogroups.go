@@ -31,8 +31,8 @@ func ruleOfTransition(t aiops.IncidentTransition) string {
 // 检测开的按「同一时刻同一条检测」归；状态机开的按节点（node_down.go）、同一次发布（cogroup_release.go）、
 // 同一组副本先后出同样的事（cogroup_replicas.go）归
 func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, risk *aiops.SubjectRisk) {
-	if e.coGroups == nil {
-		return
+	if e.coGroups == nil || t.Expected != nil {
+		return // 计划内的中断不与别的事件归成一组：归进去别的那几起就跟着不通知、不调查了
 	}
 	switch t.Kind {
 	case aiops.TransitionClosed, aiops.TransitionClosedStale:
@@ -112,6 +112,9 @@ func (e *engine) reloadCoGroups() {
 	opened := make([]cogroup.Opened, 0, len(rows))
 	members := 0
 	for _, row := range rows {
+		if row.IsExpected() {
+			continue // 计划内的中断不归组
+		}
 		rule := cogroup.RuleOf(row.Source, row.ConditionID, row.DetectorKey)
 		if rule == "" {
 			rule = row.CoGroupRule

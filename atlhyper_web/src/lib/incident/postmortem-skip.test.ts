@@ -13,6 +13,9 @@ describe("skippedNoteText", () => {
     const grouped = { autoSkipped: { reason: "cogroup_representative" as const, limitSeconds: 0 } };
     expect(skippedNoteText(grouped, incidentsZh.postmortem, span)).toBe("复盘在同一组的代表那一起，AtlHyper 标了这一起不需要单独复盘。仍可以起草。");
     expect(skippedNoteText(grouped, incidentsJa.postmortem, span)).toContain("代表");
+    const planned = { autoSkipped: { reason: "expected" as const, limitSeconds: 0 } };
+    expect(skippedNoteText(planned, incidentsZh.postmortem, span)).toBe("计划内的中断，不需要复盘。仍可以起草。");
+    expect(skippedNoteText(planned, incidentsJa.postmortem, span)).toContain("計画内の中断");
     expect(skippedNoteText({ autoSkipped: null }, incidentsZh.postmortem, span)).toBe(incidentsZh.postmortem.skippedNote);
     expect(skippedNoteText({ autoSkipped: { reason: "other" as never, limitSeconds: 1 } }, incidentsZh.postmortem, span)).toBe(incidentsZh.postmortem.skippedNote);
   });

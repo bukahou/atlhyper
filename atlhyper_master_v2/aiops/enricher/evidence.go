@@ -100,7 +100,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 			log.Warn("读历史事件失败，上下文写明历史没读到", "incident", incidentID, "err", err)
 			ev.historyFailed = true
 		}
-		ev.historical = excludeIncident(historical, incident.ID)
+		ev.historical = withoutExpected(excludeIncident(historical, incident.ID))
 	}
 
 	if e.events != nil {

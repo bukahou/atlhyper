@@ -439,3 +439,17 @@ func TestProfileSuggester_OnTransitionNeverBlocks(t *testing.T) {
 		t.Errorf("丢弃计数：%d", s.Dropped())
 	}
 }
+
+// 计划内的中断不提方案；转成正常故障（已到事件中）那一刻补上，只到警告的不提
+func TestProfileSuggester_Expected(t *testing.T) {
+	s, _ := suggesterFor(t, nil, PlanPolicy{Propose: true})
+	s.OnTransition(aiops.IncidentTransition{Kind: aiops.TransitionEscalated, IncidentID: "inc", Expected: &aiops.ExpectedInterruption{Kind: aiops.ExpectedKindRollout}})
+	s.OnTransition(aiops.IncidentTransition{Kind: aiops.TransitionExpectedOverdue, IncidentID: "inc", ToState: aiops.StateWarning})
+	if len(s.queue) != 0 {
+		t.Errorf("计划内的、只到警告的不提：%d", len(s.queue))
+	}
+	s.OnTransition(aiops.IncidentTransition{Kind: aiops.TransitionExpectedOverdue, IncidentID: "inc", ToState: aiops.StateIncident})
+	if len(s.queue) != 1 {
+		t.Errorf("转成正常故障补上那一次：%d", len(s.queue))
+	}
+}

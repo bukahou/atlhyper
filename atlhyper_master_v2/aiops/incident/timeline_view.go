@@ -108,6 +108,13 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 			break
 		}
 		item.Kind, item.Risk, item.FollowedBy = aiops.TimelineItemFollowedBy, nil, &d
+	case t.EventType == aiops.TimelineExpectedOverdue:
+		var d aiops.ExpectedOverdueDetail
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			unreadable(&item)
+			break
+		}
+		item.Kind, item.Risk, item.Expected = aiops.TimelineItemExpectedOverdue, nil, &d
 	case t.EventType == aiops.TimelineInvestigationSkipped:
 		var d aiops.InvestigationSkip
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {

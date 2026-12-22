@@ -59,7 +59,7 @@ func realtimeStarts(samples []sample, step time.Duration, op string, threshold f
 		if v, ok := byAt[now.Truncate(step)]; ok {
 			rs = []reading{{entityKey: "ns/service/a", value: v}}
 		}
-		ems, drop := st.step(now, cond, judge(op, threshold, rs), nil, func(string) string { return "" })
+		ems, drop := st.step(now, cond, judge(op, threshold, rs), nil, func(string) string { return "" }, nil)
 		for _, e := range ems {
 			if e.transition.Kind == aiops.TransitionCreated || e.transition.Kind == aiops.TransitionRecurred {
 				out = append(out, e.transition.EpisodeStartedAt.UTC().Format(time.RFC3339))

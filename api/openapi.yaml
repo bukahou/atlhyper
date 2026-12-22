@@ -3940,8 +3940,9 @@ paths:
       - {name: severity, in: query, schema: {type: string}}
       - {name: grouped, in: query, description: true 时受影响的事件折叠到源头的 impacted 里, schema: {type: string, enum: ["true", "false"]}}
       - {name: phase, in: query, schema: {type: string, enum: [active, resolved]}}
-      - {name: owner, in: query, description: none = 进行中且没人认领, schema: {type: string, enum: [none]}}
+      - {name: owner, in: query, description: none = 进行中且没人认领（计划内的中断不需要认领，不在里面）, schema: {type: string, enum: [none]}}
       - {name: postmortem, in: query, description: pending = 已恢复、复盘没完成, schema: {type: string, enum: [pending]}}
+      - {name: expected, in: query, description: 计划内的中断（exclude 不列、only 只列、all 与不给都列；转成正常故障的不算计划内）, schema: {type: string, enum: [exclude, only, all]}}
       - {name: from, in: query, schema: {type: string}}
       - {name: to, in: query, schema: {type: string}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1}}
@@ -3954,7 +3955,7 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data, total, counts]
+                required: [message, data, total, counts, expectedCount]
                 properties:
                   message:
                     type: string
@@ -3964,6 +3965,9 @@ paths:
                       $ref: '#/components/schemas/AIOpsIncident'
                   total:
                     type: integer
+                  expectedCount:
+                    type: integer
+                    description: 同样的筛选条件下（不看 expected 与分页）计划内的中断有几起
                   counts:
                     $ref: '#/components/schemas/AIOpsIncidentCounts'
         '400':
@@ -10261,7 +10265,7 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps]
       properties:
         id:
           type: string
@@ -10358,6 +10362,11 @@ components:
         conditionHidden:
           type: boolean
           description: 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给（conditionName 为空串，不是条件已删除）
+        expected:
+          nullable: true
+          description: 计划内的中断（事先就知道会断的：策略只能停旧起新的发布……）；不是计划内开的为 null
+          allOf:
+          - $ref: '#/components/schemas/IncidentExpected'
         detector:
           nullable: true
           description: source = detector 时：开立它的那项自带检测与域名；其余为 null
@@ -10386,8 +10395,8 @@ components:
           - $ref: '#/components/schemas/AIOpsIncidentCoGroup'
         ownerStatus:
           type: string
-          enum: [claimed, awaiting, unclaimed, plan_recovered, self_recovered, lost_closed]
-          description: 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复）；没接处理流程时不给
+          enum: [claimed, awaiting, unclaimed, plan_recovered, self_recovered, lost_closed, not_needed]
+          description: 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复 / not_needed 计划内的中断、没人认领：不需要认领，转成正常故障后照平时的规则）；没接处理流程时不给
         planRecovery:
           nullable: true
           description: ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null
@@ -10467,11 +10476,50 @@ components:
         regrouped:
           type: boolean
           description: 这一种是按旧分法记的、分法变了以后没再出现（按它查次数与样例会查不到）
+    IncidentExpected:
+      type: object
+      additionalProperties: false
+      required: [kind, label, until, overdueAt]
+      properties:
+        kind:
+          type: string
+          enum: [rollout, window]
+          description: rollout = 发布时注定的中断；window = 维护时段
+        label:
+          type: string
+          description: rollout：正在发布的工作负载名（几个时用逗号隔开）；window：时段名
+        until:
+          type: string
+          format: date-time
+          description: 到这一刻还没恢复就转成正常故障
+        overdueAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 转成正常故障的时刻；null = 没转过，仍按计划内（不通知、不自动调查、不算进统计）
+    ExpectedOverdueDetail:
+      type: object
+      additionalProperties: false
+      required: [kind, label, reason]
+      properties:
+        kind:
+          type: string
+          enum: [rollout, window]
+        label:
+          type: string
+        reason:
+          type: string
+          enum: [rollout_failed, still_down, deadline, not_covered, other_signal, cannot_tell, window_ended]
+          description: rollout_failed = 发布失败；still_down = 发布已完成 2 分钟还断着；deadline = 超过发布的期限还没完成；not_covered = 恢复之后又断了一次，这一次不在计划内；other_signal = 同一个对象又出了别的问题；cannot_tell = 到点了，读不到数据、确认不了有没有恢复；window_ended = 维护时段结束时还断着
     AIOpsIncidentCounts:
       type: object
       additionalProperties: false
-      required: [all, active, resolved, unowned, postmortemPending]
+      required: [all, active, resolved, unowned, postmortemPending, expected]
+      description: 各筛选的个数；计划内的中断只数在 expected 里，其余各项都不含它们（转成正常故障的不算计划内）
       properties:
+        expected:
+          type: integer
+          description: 计划内的中断有几起
         all:
           type: integer
         active:
@@ -10530,7 +10578,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions]
       properties:
         impactsLimit:
           type: integer
@@ -10574,8 +10622,8 @@ components:
               type: string
         recurRule:
           type: string
-          enum: [reopen, same]
-          description: 这起事件恢复后再出问题算不算同一起（与推进事件时同一条规则）：reopen = 恢复后稳定满 recurWithinSeconds 再出问题另开一起，不到算这一起的复发（告警条件与自带检测开的、风险状态机开的升级到过「事件中」的）；same = 再出问题一直记在这一起（风险状态机开的、只到过警告的）
+          enum: [reopen, same, expected]
+          description: 这起事件恢复后再出问题算不算同一起（与推进事件时同一条规则）：reopen = 恢复后稳定满 recurWithinSeconds 再出问题另开一起，不到算这一起的复发（告警条件与自带检测开的、风险状态机开的升级到过「事件中」的）；same = 再出问题一直记在这一起（风险状态机开的、只到过警告的）；expected = 现在按计划内的中断算的，确认恢复就关闭，再出问题另开一起
         recurWithinSeconds:
           type: integer
           description: 另开一起的门槛：恢复后稳定满这么久（秒）再出问题算新的一起
@@ -10747,6 +10795,11 @@ components:
         conditionHidden:
           type: boolean
           description: 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给
+        expected:
+          nullable: true
+          description: 计划内的中断（事先就知道会断的：策略只能停旧起新的发布……）；不是计划内开的为 null
+          allOf:
+          - $ref: '#/components/schemas/IncidentExpected'
         detector:
           nullable: true
           allOf:
@@ -10773,7 +10826,7 @@ components:
           - $ref: '#/components/schemas/AIOpsIncidentCoGroup'
         ownerStatus:
           type: string
-          enum: [claimed, awaiting, unclaimed, plan_recovered, self_recovered, lost_closed]
+          enum: [claimed, awaiting, unclaimed, plan_recovered, self_recovered, lost_closed, not_needed]
           description: 处理人一栏显示哪种；没接处理流程时不给
         planRecovery:
           nullable: true
@@ -11056,7 +11109,7 @@ components:
           description: claim = 我来处理（被转交、等接手时点它算接手）；handoff = 转交；release = 放手
         primary:
           type: boolean
-          description: 推荐的那一个（没人认领、或转交给自己还在等接手时的「我来处理」）
+          description: 推荐的那一个（没人认领、或转交给自己还在等接手时的「我来处理」；计划内的中断没人认领时不推荐）
         locked:
           type: boolean
           description: 看的人没有权限：页面出带锁的按钮
@@ -11172,7 +11225,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [created, escalated, severity_raised, severity_capped, risk_cleared, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, accepted, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, plan_auto_held, investigation_skipped, followed_by, investigation_failed]
+          enum: [created, escalated, severity_raised, severity_capped, risk_cleared, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, accepted, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, plan_auto_held, investigation_skipped, followed_by, investigation_failed, expected_overdue]
         risk:
           type: integer
           nullable: true
@@ -11216,6 +11269,10 @@ components:
           description: investigation_skipped：没有（重新）自动调查的原因（距上次太近、次数够了、归成一组、额度用完）与相关的时刻
           allOf:
           - $ref: '#/components/schemas/InvestigationSkip'
+        expected:
+          description: expected_overdue：计划内的中断转成正常故障——原来算哪一种计划内、为什么转
+          allOf:
+          - $ref: '#/components/schemas/ExpectedOverdueDetail'
         followedBy:
           description: followed_by：恢复后稳定够久又出问题，另开了一起，这一起到此结束（关闭原因为已恢复）
           allOf:
@@ -11396,8 +11453,8 @@ components:
       properties:
         reason:
           type: string
-          enum: [interval, daily_cap, grouped, budget, test_tool, same_trigger, linked, weak_signal, quick_recovery]
-          description: quick_recovery = 自动深度分析从开立起先等了 waitSeconds，到时风险已回落、累计异常 activeSeconds 不到 limitSeconds（很快自己恢复，与复盘同一个口径），没有自动做深度分析（摘要照常；可手动深入调查）；weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
+          enum: [interval, daily_cap, grouped, budget, test_tool, same_trigger, linked, weak_signal, quick_recovery, expected]
+          description: expected = 这一起是计划内的中断，不自动调查，转成正常故障后照平时的规则（可手动调查）；quick_recovery = 自动深度分析从开立起先等了 waitSeconds，到时风险已回落、累计异常 activeSeconds 不到 limitSeconds（很快自己恢复，与复盘同一个口径），没有自动做深度分析（摘要照常；可手动深入调查）；weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
         lastAt:
           type: string
           description: 上次自动调查的时刻（UTC 的 RFC 3339）
@@ -13722,8 +13779,8 @@ components:
       properties:
         reason:
           type: string
-          enum: [short_self_recovered, cogroup_representative]
-          description: short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草；cogroup_representative = 同一组已有代表的复盘：这一起是组员（不是代表，见 Postmortem.groupedWith），进入恢复观察时不自动起草（同一次发布里比代表更重的组员不标）
+          enum: [short_self_recovered, cogroup_representative, expected]
+          description: expected = 计划内的中断不需要复盘（按事件现在是不是计划内的给，转成正常故障后没有这个原因）；short_self_recovered = 很快自己恢复：累计异常不到 limitSeconds、没人认领或转交过、没批准或执行过方案、不是因为对象被删而恢复，进入恢复观察时不自动起草；cogroup_representative = 同一组已有代表的复盘：这一起是组员（不是代表，见 Postmortem.groupedWith），进入恢复观察时不自动起草（同一次发布里比代表更重的组员不标）
         limitSeconds:
           type: integer
           description: reason = short_self_recovered：累计异常不到多少秒算很快（业务参数，后端给）；其余原因为 0（没有门槛）
@@ -13759,7 +13816,7 @@ components:
           enum: [none, draft, confirmed, skipped]
         required:
           type: boolean
-          description: 按严重度默认要不要复盘
+          description: 默认要不要复盘：看严重度，计划内的中断不需要
         ready:
           type: boolean
           description: 事件已经恢复（之后才能起草、确认、标不需要）
@@ -13865,6 +13922,7 @@ components:
                     description: errorCall = 调用别人出的错、调用者没有 traces.read：只带 service，不带被调的路径
                   params:
                     type: object
+                    description: 按 code 不同；incident 带 state、severity 与 expected（"true" = 现在按计划内的中断算，不标颜色）
                     additionalProperties:
                       type: string
               tone:
@@ -18702,7 +18760,7 @@ components:
     IncidentsOverview:
       type: object
       additionalProperties: false
-      required: [tz, active, activeList, activeFirst, activeLead, last7d, last7dSevere, severeFrom, mttrSeconds, mttrPrevWeekSeconds, activeMeanSeconds, activeMeanPrevWeekSeconds, mttr, mttrPrevWeek, lastResolvedAt, recurring, daily]
+      required: [tz, active, activeList, activeFirst, activeLead, last7d, last7dSevere, expectedLast7d, severeFrom, mttrSeconds, mttrPrevWeekSeconds, activeMeanSeconds, activeMeanPrevWeekSeconds, mttr, mttrPrevWeek, lastResolvedAt, recurring, daily]
       properties:
         tz:
           type: string
@@ -18777,6 +18835,9 @@ components:
         last7dSevere:
           type: integer
           description: 其中严重度在 severeFrom 及以上的（daily 的 critical 同一口径）
+        expectedLast7d:
+          type: integer
+          description: 最近 7 天开始、按计划内的中断算的几起；不在 last7d、active、恢复时长与 recurring 里
         severeFrom:
           type: string
           enum: [critical, high, medium, low]

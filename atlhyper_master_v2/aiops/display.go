@@ -182,6 +182,7 @@ var timelineLabel = map[string]string{
 	TimelineConditionMatched:     "告警条件命中",
 	TimelineInvestigationSkipped: "复发没有重新自动调查",
 	TimelineFollowedBy:           "另开了一起",
+	TimelineExpectedOverdue:      "计划内的中断转成正常故障",
 	TimelineInvestigationFailed:  "调查没有完成",
 }
 

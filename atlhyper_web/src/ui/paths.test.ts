@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { isInternalPath, paths, safeReturnPath } from "./paths";
 
 describe("safeReturnPath", () => {
+  it("事件列表：计划内那一行展开时写进地址，收起时不带参数", () => {
+    expect(paths.incidents({ planned: true })).toBe("/incidents?planned=1");
+    expect(paths.incidents({ planned: false })).toBe("/incidents");
+    expect(paths.incidents()).toBe("/incidents");
+  });
   it("站内地址原样回去", () => {
     expect(safeReturnPath("/settings/notify?tab=rule")).toBe("/settings/notify?tab=rule");
     expect(safeReturnPath("/")).toBe("/");

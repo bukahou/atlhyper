@@ -15,6 +15,11 @@ describe("恢复观察中那一句（观察期与预计关闭时刻由后端给�
   it("进入恢复观察的时刻读不到：只写观察期", () => {
     expect(observationText({ periodSeconds: 6 * 3600, closeAt: null }, zhIncidentDetail, now)).toBe("恢复观察期 6 小时：期间没再出问题就关闭");
   });
+  it("观察期为 0（计划内的中断）：不写 0 小时，只写等着关闭", () => {
+    const zero = { periodSeconds: 0, closeAt: "2026-12-18T09:00:00Z" };
+    expect(observationText(zero, zhIncidentDetail, now)).toBe("已确认恢复，下一次检查时关闭");
+    expect(observationText({ periodSeconds: 0, closeAt: null }, jaIncidentDetail, now)).toBe("回復を確認済み。次回のチェックでクローズします");
+  });
   it("不在恢复观察中：空串", () => {
     expect(observationText(null, zhIncidentDetail, now)).toBe("");
   });
