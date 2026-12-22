@@ -752,3 +752,25 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 .hero-who{display:flex;flex-wrap:wrap;gap:4px 14px;font:400 14px var(--f-mono);color:var(--fg2)} .hero-who a{color:var(--fg);border-bottom:1px solid var(--line2);overflow-wrap:anywhere} .hero-who a:hover{border-color:var(--fg)} .hero-who span{font-family:var(--f-ui)}
 /* 一串域名：一个一格，按宽度排成几列 */
 .hosts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:2px 16px;margin:4px 0 8px;font:400 12.5px/1.6 var(--f-mono);color:var(--fg2)} .hosts li{overflow-wrap:anywhere}
+
+/* ---------- 筛选：每组前写它管什么，组间有分隔；窄屏收成一行 ---------- */
+.fbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;min-width:0} .fbar > .filterbox{margin-right:18px}
+.fbar-top{display:none}
+/* 分隔线画在每组左边，每一行最左那条连同它的留白裁掉 */
+.fbar-groups{display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;margin-left:-19px;clip-path:inset(-4px -4px -4px 17px)}
+.fgroup{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;padding:0 18px;border-left:1px solid var(--line2)}
+.fgroup > span{font-size:12px;color:var(--fg3);margin-right:2px;white-space:nowrap}
+@media(max-width:640px){
+  .fbar{gap:10px} .fbar > .filterbox{margin-right:0;max-width:none;flex-basis:100%}
+  .fbar-top{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+  .fbar-groups{display:none;width:100%;margin-left:0;clip-path:none} .fbar.open .fbar-groups{display:grid;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+  .fgroup{padding:0;border-left:0} .fgroup > span{flex-basis:100%}
+}
+
+/* ---------- 手机宽度：第一屏先看到结论 ---------- */
+@media(max-width:640px){
+  /* 分区导航横着排成一行、左右滚，不占半屏 */
+  .kinds{display:flex;gap:2px;overflow-x:auto;padding:6px;scrollbar-width:none} .kinds h3{display:none} .kinds a{flex:none}
+  /* 数字卡两个一排 */
+  .card.stat.c3{grid-column:span 6;padding:12px 14px} .card.stat strong{overflow-wrap:anywhere}
+}

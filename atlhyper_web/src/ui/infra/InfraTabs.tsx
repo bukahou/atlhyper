@@ -11,6 +11,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { infraSummaryQuery, resourceCountsQuery } from "@/queries/infra";
 import { shortDateTime } from "@/ui/format/time";
 import { UiLink } from "@/ui/primitives/basic";
+import { useSelectedInView } from "@/ui/hooks/useSelectedInView";
 import { Icon } from "@/ui/primitives/icons";
 import { paths } from "@/ui/paths";
 import { tabGapNote } from "./tab-gaps";
@@ -33,8 +34,9 @@ export function InfraTabs({ on }: { on: InfraTab }) {
     tabs.push({ key: g.key, href: paths.resources(g.first), count: g.count, gaps: tabGapNote(g.incomplete, t.ui.infra.tabGaps, kindLabel, time) });
   }
 
+  const strip = useSelectedInView<HTMLElement>(`${on}/${tabs.length}`);
   return (
-    <nav className="tabs c12" aria-label={t.ui.infra.title}>
+    <nav ref={strip} className="tabs c12" aria-label={t.ui.infra.title}>
       {tabs.map((tab) => (
         <UiLink key={tab.key} href={tab.href} className={tab.key === on ? "on" : undefined}>
           {s[tab.key]}
