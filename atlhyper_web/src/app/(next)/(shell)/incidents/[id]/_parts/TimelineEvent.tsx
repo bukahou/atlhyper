@@ -22,6 +22,7 @@ import { aiCodeMessage } from "@/lib/ai-error";
 import { UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
 import { timelineGapsText } from "@/ui/plans/gaps-text";
+import { takenOverText } from "@/ui/plans/plan-note";
 
 /** 事件自己的一条变化：圆点的颜色与那句话 */
 export function TimelineEvent({ x, planned, now }: { x: IncidentTimelineItem; planned: boolean; now: Date }) {
@@ -41,6 +42,8 @@ export function TimelineEvent({ x, planned, now }: { x: IncidentTimelineItem; pl
   if (x.plan) {
     const gaps = timelineGapsText(x.kind, x.plan.gaps, t.ui.incidents.plans.gaps);
     if (gaps) extra.push(gaps);
+    const taken = takenOverText(x.plan.takenOver, t.ui.incidents.plans, now);
+    if (taken) extra.push(taken);
   }
   const expectedText = expectedTimelineText(x, planned, t.ui.expected);
   const planText = planTimelineText(x, planCopy, changeNames, t.ui.incidents.owner.someone);

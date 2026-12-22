@@ -72,7 +72,7 @@ const waitingPlan = {
 test("批准了、指令还没被取走的方案能撤回；撤回后写明没有执行、不再写进度", async ({ page, app, backend, t }) => {
   const s = t.ui.incidents.plans;
   const at = waitingPlan.steps[1].at;
-  const withdrawn = { ...waitingPlan, status: "withdrawn" as const, withdrawable: false, steps: [...waitingPlan.steps, { at, status: "withdrawn", actor: "bob", commandId: "cmd-81", code: "withdrawn" as const, unmet: [], note: "" }] };
+  const withdrawn = { ...waitingPlan, status: "withdrawn" as const, withdrawable: false, steps: [...waitingPlan.steps, { at, status: "withdrawn", actor: "bob", commandId: "cmd-81", code: "withdrawn" as const, unmet: [], note: "", takenOver: null }] };
   backend.on("GET /api/v2/plans", { plans: [waitingPlan], finishedOmitted: 0, leftover: [] });
   backend.on("POST /api/v2/plans/{id}/withdraw", () => {
     backend.on("GET /api/v2/plans", { plans: [withdrawn], finishedOmitted: 0, leftover: [] });
@@ -100,7 +100,7 @@ test("撤回时指令刚被取走：如实说撤不掉，方案照常", async ({
 
 test("取走之后事件才恢复：写明改动照常执行、恢复不一定是它的作用", async ({ page, app, backend, t }) => {
   const at = waitingPlan.steps[1].at;
-  const step = (code: "" | "recovered_after_taken" | "rollout_done") => ({ at, status: "watching", actor: "atlhyper", commandId: code ? "" : "cmd-81", code, unmet: [], note: "" });
+  const step = (code: "" | "recovered_after_taken" | "rollout_done") => ({ at, status: "watching", actor: "atlhyper", commandId: code ? "" : "cmd-81", code, unmet: [], note: "", takenOver: null });
   backend.on("GET /api/v2/plans", { plans: [{ ...waitingPlan, status: "watching", withdrawable: false, steps: [...waitingPlan.steps, step(""), step("recovered_after_taken"), step("rollout_done")] }], finishedOmitted: 0, leftover: [] });
   await app.open(paths.incident(ACTIVE_INCIDENT));
   await expect(page.locator(`#plan-${waitingPlan.id}`).getByText(t.ui.incidents.plans.codes.recovered_after_taken)).toBeVisible();
@@ -109,7 +109,7 @@ test("取走之后事件才恢复：写明改动照常执行、恢复不一定�
 test("下结论之后才到、与结论相反的回执：结论照旧写着，另写明待核实与收到了什么", async ({ page, app, backend, t }) => {
   const s = t.ui.incidents.plans;
   const at = waitingPlan.steps[1].at;
-  const step = (status: string, code: "" | "changed_elsewhere" | "criteria_met" | "late_failure") => ({ at, status, actor: "atlhyper", commandId: "cmd-81", code, unmet: [], note: "" });
+  const step = (status: string, code: "" | "changed_elsewhere" | "criteria_met" | "late_failure") => ({ at, status, actor: "atlhyper", commandId: "cmd-81", code, unmet: [], note: "", takenOver: null });
   const verify = { ...waitingPlan, status: "succeeded" as const, withdrawable: false, confirmedBy: "current_value" as const, needsVerification: "receipt_contradicts" as const,
     steps: [...waitingPlan.steps, step("watching", ""), step("succeeded", "criteria_met"), step("succeeded", "late_failure")] };
   backend.on("GET /api/v2/plans", { plans: [verify], finishedOmitted: 0, leftover: [] });
@@ -125,7 +125,7 @@ test("执行结果没传回来的方案：写明没有自动改回；核实要�
   const s = t.ui.incidents.plans;
   const at = unverifiedPlan.steps[3].at;
   const verified = { ...unverifiedPlan, needsVerification: "" as const, verifyAbout: "" as const, verifiable: false, verifyNoteMax: 0,
-    steps: [...unverifiedPlan.steps, { at, status: "failed", actor: "bob", commandId: "", code: "verified_not_effective" as const, unmet: [], note: "The limit is still 500m" }] };
+    steps: [...unverifiedPlan.steps, { at, status: "failed", actor: "bob", commandId: "", code: "verified_not_effective" as const, unmet: [], note: "The limit is still 500m", takenOver: null }] };
   backend.on("GET /api/v2/plans", { plans: [unverifiedPlan], finishedOmitted: 0, leftover: [] });
   backend.on("POST /api/v2/plans/{id}/verify", () => {
     backend.on("GET /api/v2/plans", { plans: [verified], finishedOmitted: 0, leftover: [] });
@@ -146,7 +146,7 @@ test("执行结果没传回来的方案：写明没有自动改回；核实要�
   await expect(plan.getByText("The limit is still 500m")).toBeVisible();
   await expect(plan.getByText(s.needsVerification.result_unknown)).toHaveCount(0);
   await expect(plan.getByRole("button", { name: s.verify.open, exact: true })).toHaveCount(0);
-  expect(backend.callsTo("POST /api/v2/plans/{id}/verify").map((c) => c.body)).toEqual([{ outcome: "not_effective", note: "The limit is still 500m" }]);
+  expect(backend.callsTo("POST /api/v2/plans/{id}/verify").map((c) => c.body)).toEqual([{ outcome: "not_effective", note: "The limit is still 500m", takenOver: null }]);
 });
 
 test("批准前看得到同一对象上一次还没核实：卡片与确认弹窗都写，点得过去；人仍能批准", async ({ page, app, backend, t }) => {

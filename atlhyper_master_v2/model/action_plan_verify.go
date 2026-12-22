@@ -126,6 +126,8 @@ func (p *ActionPlan) FillVerification() {
 type PlanStepExtra struct {
 	// Note 核实的人写的那句话
 	Note string `json:"note,omitempty"`
+	// TakenOver 对象被谁接管了、所以停下
+	TakenOver *PlanTakenOver `json:"takenOver,omitempty"`
 }
 
 // JSON 存进库的写法；什么都没有为空串
@@ -135,7 +137,7 @@ func (e PlanStepExtra) JSON() string {
 	}
 	b, err := json.Marshal(e)
 	if err != nil {
-		return "" // 只有字符串，编码不会出错
+		return "" // 都是字符串，编码不会出错
 	}
 	return string(b)
 }

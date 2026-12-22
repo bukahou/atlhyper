@@ -17,6 +17,7 @@ import (
 //     调副本还要 HPA 一类这一轮采到了（判不了归不归 HPA 管）；
 //   - 快照带序号：会改集群的方案。不带序号的旧版 Agent 晚到的旧快照会被收下、盖掉新的（主控排不出先后）；
 //   - 改的对象带 UID：会改集群的方案，对象在快照里而不带 UID（旧版 Agent）时缺：是不是同一个对象只能按创建时间核对（identity.go）；
+//   - 认得准对象归不归 Argo CD 管：会改清单的方案（takeoverArgoUnknown）；
 //   - 同一对象上一次的执行结果已核实：会改集群的方案（待核实见 verify.go）；
 //   - 事件仍需处理：挂在事件上的方案。事件已关闭、进了恢复观察（风险已回落）都算不需处理（与事件页同一个 RecoveryOf）；
 //   - 动作有依据、报告仍是最新：调查给的方案。报告是结构化的、有证实了的判断、把握不低于 model.PlanAutoMinConfidence；
@@ -49,6 +50,9 @@ func (s *PlanService) gapsOf(ctx context.Context, p *model.ActionPlan, snap *clu
 		}
 		if snapErr == nil && targetWithoutUID(snap, p.Change.Target) {
 			add(model.PlanNeedTargetUID, false)
+		}
+		if snapErr == nil && takeoverOf(snap, p.Change) == takeoverArgoUnknown {
+			add(model.PlanNeedOwnerKnown, false)
 		}
 		if previous, err := s.unverifiedOn(ctx, p); err != nil {
 			log.Warn("核对同一对象上一次核实了没有失败", "plan", p.ID, "err", err)

@@ -50,12 +50,14 @@ const (
 	PlanCodeNotIssued = "not_issued"
 	// PlanCodeResultUnknown 指令已被取走、结果没回来：照常观察
 	PlanCodeResultUnknown = "result_unknown"
-	// PlanCodeChangedElsewhere 观察期内对象被别处改过：不自动改回，要人看
+	// PlanCodeChangedElsewhere 观察期内方案改的字段又被别处写过（哪怕写回了同样的值）：不自动改回，要人看
 	PlanCodeChangedElsewhere = "changed_elsewhere"
 	// PlanCodeNoData 观察期满后一直没有能拿来判的新数据（快照读不到或太旧、要看的那类这一轮没采到、服务指标查不到）：没法判，不改回
 	PlanCodeNoData = "no_data"
 	// PlanCodeTargetMissing 对象不在了
 	PlanCodeTargetMissing = "target_missing"
+	// PlanCodeContainerGone 对象还在、要改的容器不在了（改名或删掉）：对象变了，说不上这次改动有没有效，不改回，记失败等人看
+	PlanCodeContainerGone = "container_gone"
 	// PlanCodeIncidentClosed 方案挂的事件已关闭，还没批准的方案作废
 	PlanCodeIncidentClosed = "incident_closed"
 	// PlanCodeNotApprovedInTime 不挂在事件上的方案到期没人批准，作废
@@ -435,6 +437,8 @@ type PlanStep struct {
 	Unmet []PlanCriterionResult `json:"unmet"`
 	// Note 人写的一句话（核实时看到了什么）；其余的步为空串
 	Note string `json:"note"`
+	// TakenOver 对象被别处接管、因此停下的那一步：是谁、什么时候；其余的步为 null
+	TakenOver *PlanTakenOver `json:"takenOver"`
 }
 
 // NotIssued 方案的最后一步是「指令没能下发」（失败、代码 PlanCodeNotIssued）：集群没有改动，指令历史里也没有这条指令

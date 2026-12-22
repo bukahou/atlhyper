@@ -532,7 +532,7 @@ func ConvertDeployment(k8sDeploy *appsv1.Deployment) cluster.Deployment {
 		},
 		Labels:        k8sDeploy.Labels,
 		Annotations:   cluster.ReportableAnnotations(k8sDeploy.Annotations),
-		FieldManagers: fieldManagersOf(k8sDeploy.ManagedFields),
+		FieldManagers: workloadManagersOf(k8sDeploy.ManagedFields),
 	}
 
 	// Spec
@@ -1341,7 +1341,7 @@ func ConvertStatefulSet(k8sSts *appsv1.StatefulSet) cluster.StatefulSet {
 		// 元数据
 		Labels:        k8sSts.Labels,
 		Annotations:   cluster.ReportableAnnotations(k8sSts.Annotations),
-		FieldManagers: fieldManagersOf(k8sSts.ManagedFields),
+		FieldManagers: workloadManagersOf(k8sSts.ManagedFields),
 	}
 
 	return sts
@@ -1522,7 +1522,7 @@ func ConvertDaemonSet(k8sDs *appsv1.DaemonSet) cluster.DaemonSet {
 		// 元数据
 		Labels:        k8sDs.Labels,
 		Annotations:   cluster.ReportableAnnotations(k8sDs.Annotations),
-		FieldManagers: fieldManagersOf(k8sDs.ManagedFields),
+		FieldManagers: workloadManagersOf(k8sDs.ManagedFields),
 	}
 
 	return ds
@@ -1913,6 +1913,11 @@ func isPodReady(pod *corev1.Pod) bool {
 // fieldManagersOf managedFields → 谁最近改过它（Master 判变更的来源用）。status 子资源只有控制器写状态，不报；
 // 不带字段集合（只要「谁、什么时候」）
 func fieldManagersOf(entries []metav1.ManagedFieldsEntry) []cluster.FieldManager {
+	return managersOf(entries, nil)
+}
+
+// managersOf 同 fieldManagersOf；fields 非 nil 时另带它从字段集合里挑出的几种
+func managersOf(entries []metav1.ManagedFieldsEntry, fields func(*metav1.FieldsV1) []string) []cluster.FieldManager {
 	var out []cluster.FieldManager
 	for _, e := range entries {
 		if e.Subresource == "status" || e.Manager == "" {
@@ -1922,6 +1927,9 @@ func fieldManagersOf(entries []metav1.ManagedFieldsEntry) []cluster.FieldManager
 		if e.Time != nil {
 			t := e.Time.Time.UTC()
 			fm.Time = &t
+		}
+		if fields != nil {
+			fm.Fields = fields(e.FieldsV1)
 		}
 		out = append(out, fm)
 	}

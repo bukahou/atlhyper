@@ -25,9 +25,8 @@ import (
 // 明说没法确认，⛔ 不重写。标记只写在对象自己的注解上（不在 Pod 模板里，不触发滚动），不用另外存东西
 
 const (
-	// commandIDAnnotation 最近一次改这个对象的指令号；commandIssuedAtAnnotation 那条指令建立的时刻
-	commandIDAnnotation       = "atlhyper.io/command-id"
-	commandIssuedAtAnnotation = "atlhyper.io/command-issued-at"
+	commandIDAnnotation       = command.AnnotationCommandID
+	commandIssuedAtAnnotation = command.AnnotationCommandIssuedAt
 	// verifyTimeout 写请求没等到答复时回读对象确认，最多用多久（执行时限可能已经用完，另给一份）
 	verifyTimeout = 5 * time.Second
 	// maxWriteAttempts 对象的状态恰好在变时最多写几次（每次都要撞上才用得到）；conflictDelay 撞上之后隔多久重读

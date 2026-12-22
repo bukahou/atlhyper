@@ -1154,6 +1154,15 @@ type PlanStepDetail struct {
 	Gaps []PlanNeedGap `json:"gaps,omitempty"`
 	// Note plan_verified：核实的人写的那句话
 	Note string `json:"note,omitempty"`
+	// TakenOver plan_failed：对象被谁接管了、所以停下；没有为 nil
+	TakenOver *PlanTakenOver `json:"takenOver,omitempty"`
+}
+
+// PlanTakenOver 方案的对象被谁、在什么时候接管了
+type PlanTakenOver struct {
+	Kind string `json:"kind"` // model.PlanTakenBy*
+	By   string `json:"by"`   // 谁：客户端名、指令号、HPA 或 Argo 应用名；对象被重建的为空串
+	At   string `json:"at"`   // 什么时候（RFC 3339，UTC）；不知道（HPA、Argo）为空串，按那一步的时刻说「发现」
 }
 
 // PlanNeedGap 方案执行前缺的一项（Need 取 model.PlanNeed* 之一）
@@ -1438,6 +1447,8 @@ type IncidentTimelinePlan struct {
 	Namespace string `json:"namespace"` // 改动的对象：命名空间与名字
 	Name      string `json:"name"`
 	Code      string `json:"code"` // 结果的说明代码；没有为空串
+	// TakenOver plan_failed：对象被谁接管了、所以停下交给人；没有为 null
+	TakenOver *PlanTakenOver `json:"takenOver"`
 	// Auto plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）
 	Auto bool `json:"auto"`
 	// Gaps plan_approved：批准那一刻缺的几项（自动执行要的几项；人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行。

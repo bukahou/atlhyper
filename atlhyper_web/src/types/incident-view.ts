@@ -203,6 +203,8 @@ export interface IncidentTimelinePlan {
   auto: boolean;
   /** plan_approved：批准那一刻缺的几项（人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行（后端给码） */
   gaps: PlanNeedGap[];
+  /** plan_failed：对象被谁接管了、所以停下；没有为 null */
+  takenOver: components["schemas"]["PlanTakenOver"] | null;
 }
 
 /** 方案执行前缺的一项（码由后端给） */

@@ -20,7 +20,7 @@ const planCopy = {
   plan_succeeded_capture: "抓到了剖析：{object}",
 };
 const changes = { set_resources: "改 CPU / 内存", restart: "滚动重启" };
-const plan = { id: "p1", change: "set_resources", namespace: "shop-dev", name: "plan-sandbox", code: "", auto: false, gaps: [] };
+const plan = { id: "p1", change: "set_resources", namespace: "shop-dev", name: "plan-sandbox", code: "", auto: false, gaps: [], takenOver: null };
 
 describe("recoveredText", () => {
   it("按方案恢复：写批准的人与份数；AtlHyper 自己执行的也算一个；看不到操作人时只写份数", () => {

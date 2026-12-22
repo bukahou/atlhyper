@@ -48,9 +48,10 @@ func needsVerification(reason string) func(*database.ActionPlan) {
 	}
 }
 
-// fail 记失败（verify 非空时标待核实）；写成了返回 true
-func (s *PlanService) fail(id, from, cmdID, code, verify string) bool {
-	ok, _ := s.writeStepNow(id, from, database.ActionPlanStep{At: s.now().UTC(), Status: model.PlanFailed, Actor: actorSystem, CommandID: cmdID, Code: code}, needsVerification(verify))
+// fail 记失败（verify 非空时标待核实；by 非 nil 时写明被谁接管了）；写成了返回 true
+func (s *PlanService) fail(id, from, cmdID, code, verify string, by *model.PlanTakenOver) bool {
+	extra := model.PlanStepExtra{TakenOver: by}
+	ok, _ := s.writeStepNow(id, from, database.ActionPlanStep{At: s.now().UTC(), Status: model.PlanFailed, Actor: actorSystem, CommandID: cmdID, Code: code, DetailJSON: extra.JSON()}, needsVerification(verify))
 	return ok
 }
 

@@ -21,6 +21,7 @@ const STEP_CODES: Record<StepCode, boolean> = {
   changed_elsewhere: true,
   no_data: true,
   target_missing: true,
+  container_gone: true,
   incident_closed: true,
   not_approved_in_time: true,
   superseded: true,
@@ -87,6 +88,11 @@ function conclusionStep(p: ActionPlan): ActionPlan["steps"][number] | undefined 
   return p.steps.findLast((st) => !RECEIPT_CODES.has(st.code) && !VERIFIED_CODES.has(st.code));
 }
 
+/** 对象被谁、什么时候接管了；没有为空串 */
+export function takenOverText(by: ActionPlan["steps"][number]["takenOver"], s: (typeof incidentsZh)["plans"], now: Date): string {
+  return by ? fill(s.takenOver[by.kind], { by: by.by, time: by.at ? shortDateTime(by.at, now) + " " : "" }) : "";
+}
+
 /** 最近一次核实：谁、什么时候、实际生效了没有、看到了什么；没核实过为空串 */
 export function verificationText(p: ActionPlan, s: (typeof incidentsZh)["plans"], now: Date): string {
   const st = p.steps.findLast((x) => VERIFIED_CODES.has(x.code));
@@ -106,7 +112,7 @@ export function planNote(p: ActionPlan, s: (typeof incidentsZh)["plans"], now: D
   const code = p.status !== "rolled_back" ? (conclusionStep(p)?.code ?? "") : "";
   const note = (code && s.codes[code]) || "";
   const confirmed = (p.confirmedBy && s.confirmedBy[p.confirmedBy]) || "";
-  return [note, confirmed].filter(Boolean).join(s.noteSep);
+  return [note, takenOverText(conclusionStep(p)?.takenOver ?? null, s, now), confirmed].filter(Boolean).join(s.noteSep);
 }
 
 /** 批准之后事件已恢复、指令当时已被取走：有过这一步就一直写着（之后的步不盖掉它） */

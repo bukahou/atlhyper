@@ -204,6 +204,7 @@ export const incidentsZh = {
       changed_elsewhere: "这个对象被别处改过，为了不覆盖别人的改动，没有自动改回或重发，需要人看。",
       no_data: "观察期满后一直没拿到能拿来判断的新数据（集群快照读不到或太久没更新、要看的资源这一轮没采到、服务指标查不到），没法判断，没有改回，需要人看。",
       target_missing: "要改的对象已经不在了。",
+      container_gone: "要改的容器已经不在了（改名或删掉了）：对象变了，没法判断这次改动有没有效；没有改回，需要人看。",
       resumed: "Master 重启过，按对象现在的值接着观察。",
       incident_closed: "事件已经关闭，这个方案没批准就作废了。",
       not_approved_in_time: "过了期限一直没人批准，这个方案作废了。",
@@ -231,6 +232,15 @@ export const incidentsZh = {
       result_unknown: "待核实：改动的指令已经被 Agent 取走，但结果一直没传回来，也没达标。没有自动改回，请到集群里看一眼改动到底生效没有；核实之前 AtlHyper 不会自动动这个对象。",
       rollback_unknown: "待核实：改回去的指令已经被 Agent 取走，但结果一直没传回来，对象现在也不是原值。没有重发，请到集群里看一眼改回去没有；核实之前 AtlHyper 不会自动动这个对象。",
     } satisfies Record<Exclude<Schemas["ActionPlan"]["needsVerification"], "">, string>,
+    // 对象被谁接管了、所以停下（后端给的种类）
+    takenOver: {
+      writer: "{time}被 {by} 改过同一个字段（哪怕改回了同样的值也算）。",
+      command: "{time}被 AtlHyper 的另一条指令（{by}）改过同一个字段。",
+      replaced: "{time}对象被删掉重建了。",
+      hpa: "现在归 HPA {by} 管。",
+      argo: "现在归 Argo 应用 {by} 管（开了自动同步或自动纠偏）。",
+      argo_unknown: "归 Argo 应用 {by} 管，但它的同步策略认不准（读不到、不是最新的、或有几个同名应用），按归它管处理。",
+    } satisfies Record<Schemas["PlanTakenOver"]["kind"], string>,
     // 改回去之后按同一套条件再盯一段的结果；没法判的原因按那一步的说明代码
     afterRollback: {
       watching: "改回后还在按同一套条件盯，看恢复没有；盯满后写在这里。",
@@ -381,7 +391,7 @@ export const incidentsZh = {
     failed: "操作失败，请稍后重试",
     // 自动执行要齐的几项（码由后端给）：待批准时标出现在缺的，批准后写批准时缺的
     gaps: {
-      need: { previous_verified: "同一对象上一次的执行结果已核实", fresh_data: "目标数据是新的", sequenced_agent: "集群的快照带序号（Agent 不是旧版本）", target_uid: "改的对象带 UID（Agent 不是旧版本；没有时只能按创建时间核对是不是同一个对象）", incident_open: "事件仍需处理", evidence: "调查有依据（有证实的判断、把握不低）", latest_report: "调查是最新的", authorized: "仍在「自己动手」档与白名单里" } satisfies Record<Schemas["PlanNeedGap"]["need"], string> as Record<Schemas["PlanNeedGap"]["need"], string>,
+      need: { owner_known: "认得准对象归不归 Argo CD 管", previous_verified: "同一对象上一次的执行结果已核实", fresh_data: "目标数据是新的", sequenced_agent: "集群的快照带序号（Agent 不是旧版本）", target_uid: "改的对象带 UID（Agent 不是旧版本；没有时只能按创建时间核对是不是同一个对象）", incident_open: "事件仍需处理", evidence: "调查有依据（有证实的判断、把握不低）", latest_report: "调查是最新的", authorized: "仍在「自己动手」档与白名单里" } satisfies Record<Schemas["PlanNeedGap"]["need"], string> as Record<Schemas["PlanNeedGap"]["need"], string>,
       unverified: "{need}（核对不了）",
       sep: "、",
       proposed: "自动执行要的几项现在缺：{list}。AtlHyper 不会自己执行；人批准照常执行，批准时会记下缺了什么。",

@@ -117,7 +117,7 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 	}
 	takenOver := takeoverOf(snap, plan.Change)
 	if takenOver.managed() {
-		s.fail(plan.ID, model.PlanExecuting, stopCmd, model.PlanCodeResumeManaged, verify)
+		s.fail(plan.ID, model.PlanExecuting, stopCmd, model.PlanCodeResumeManaged, verify, managedBy(snap, plan.Change))
 		return false
 	}
 	original, known := false, false
@@ -126,7 +126,7 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 	}
 	switch {
 	case known && !original:
-		s.fail(plan.ID, model.PlanExecuting, stopCmd, model.PlanCodeChangedElsewhere, verify)
+		s.fail(plan.ID, model.PlanExecuting, stopCmd, model.PlanCodeChangedElsewhere, verify, nil)
 		return false
 	case prev == prevNotTaken && original && takenOver == takeoverUnknown:
 		return false // 判不了归不归 HPA 管：不重发，与这一轮数据不能用一样下一轮再看
@@ -139,7 +139,7 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 		return false // 结果可能还会回来（迟到的回报、快照跟上），下一轮再核对
 	}
 	log.Warn("接手时上一条指令有没有执行查不清，没有重发", "plan", plan.ID, "previous", cmdID)
-	s.fail(plan.ID, model.PlanExecuting, stopCmd, model.PlanCodeResumeUnverified, verify)
+	s.fail(plan.ID, model.PlanExecuting, stopCmd, model.PlanCodeResumeUnverified, verify, nil)
 	return false
 }
 
@@ -180,8 +180,8 @@ func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.Clust
 	if prev == prevUnknown {
 		verify = model.PlanVerifyRollbackUnknown
 	}
-	if targetReplaced(plan, snap) { // 同名删掉重建了：新对象上的值不能当成改回了，也不下发
-		s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeTargetReplaced, verify)
+	if by := replacedBy(plan, snap); by != nil { // 同名删掉重建了：新对象上的值不能当成改回了，也不下发
+		s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeTargetReplaced, verify, by)
 		return "", false
 	}
 	if reverted, known := currentMatches(snap, *plan.Before); known && reverted {
@@ -194,15 +194,15 @@ func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.Clust
 	}
 	takenOver := takeoverOf(snap, plan.Change)
 	if takenOver.managed() {
-		s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeResumeManaged, verify)
+		s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeResumeManaged, verify, managedBy(snap, plan.Change))
 		return "", false
 	}
 	switch match, known := currentMatches(snap, plan.Change); {
 	case !known:
-		s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeTargetMissing, verify)
+		s.fail(plan.ID, model.PlanRollingBack, "", goneCode(snap, plan.Change), verify, nil)
 		return "", false
 	case !match:
-		s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeChangedElsewhere, verify)
+		s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeChangedElsewhere, verify, nil)
 		return "", false
 	}
 	if takenOver == takeoverUnknown && (prev == prevNotRecorded || prev == prevNotTaken) {
@@ -232,6 +232,6 @@ func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.Clust
 		return "", false // 结果可能还会回来，下一轮再核对
 	}
 	log.Warn("接着改回去时上一条改回的指令有没有执行查不清，没有重发", "plan", plan.ID, "previous", cmdID)
-	s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeResumeUnverified, verify)
+	s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeResumeUnverified, verify, nil)
 	return "", false
 }

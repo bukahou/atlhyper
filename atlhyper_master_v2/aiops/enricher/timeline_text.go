@@ -167,6 +167,9 @@ func planTimelineText(it aiops.IncidentTimelineItem) string {
 	if it.Plan.Code != "" {
 		text += "：" + planCodeText(it.Plan.Code)
 	}
+	if by := it.Plan.TakenOver; by != nil {
+		text += "（" + model.PlanTakenOverText(by, by.At) + "）"
+	}
 	return text
 }
 

@@ -86,7 +86,7 @@ func fullPlan() *model.ActionPlan {
 			Room:     []model.PlanNodeRoom{{Node: "n1", CPUFreeMilli: 500, MemoryFreeBytes: 1 << 29, Fits: 0}},
 			Short:    []string{"n1"},
 			Warnings: []model.Phrase{model.NewPhrase(model.PlanLimitBelowRequest, map[string]any{"key": "memory", "request": "2Gi", "limit": "1Gi"})}},
-		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanWatching, Actor: "atlhyper", CommandID: "cmd-1", Code: "criteria_met",
+		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanWatching, Actor: "atlhyper", CommandID: "cmd-1", Code: "criteria_met", TakenOver: &model.PlanTakenOver{Kind: model.PlanTakenByWriter, By: "kubectl-edit", At: "2026-12-01T05:01:00Z"},
 			Unmet: []model.PlanCriterionResult{{Metric: model.CriterionServiceP99, EntityKey: "shop/service/checkout", Service: "checkout", Op: "lte", Value: 260, Actual: &slowP99, Samples: 500, Outcome: model.PlanUnmetNotMet}}}},
 		PreviousUnverified: []model.PlanUnverified{{PlanID: "plan-old", IncidentID: "inc-0", Source: model.PlanSourceInvestigation, EndedAt: "2026-12-01T00:00:00Z", Reason: model.PlanVerifyResultUnknown}},
 		Gaps:               []model.PlanNeedGap{{Need: model.PlanNeedLatestReport, Unverified: true}}, // 只核对形状（待批准的才有）

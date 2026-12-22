@@ -692,10 +692,14 @@ func (s *PlanService) writeStep(ctx context.Context, id, from string, step datab
 	if !ok {
 		return false, nil
 	}
-	s.recordTimeline(ctx, row, step.At, step.Status, "", step.Code)
+	extra, err := model.ParsePlanStepExtra(step.DetailJSON)
+	if err != nil {
+		log.Warn("方案这一步的附带内容读不出来", "plan", id, "err", err)
+	}
+	s.recordTimelineWith(ctx, row, step.At, step.Status, "", step.Code, extra)
 	if kind, notify := activityKindOf(row, step.Status, step.Code); notify {
 		change := changeKindOf(row)
-		s.publish(kind, row.IncidentID, step.Actor, aiops.PlanActivity{ID: row.ID, Title: planNoticeTitle(row, change), Target: row.TargetKey, Code: step.Code, Change: change})
+		s.publish(kind, row.IncidentID, step.Actor, aiops.PlanActivity{ID: row.ID, Title: planNoticeTitle(row, change), Target: row.TargetKey, Code: step.Code, Change: change, TakenOver: extra.TakenOver})
 	}
 	return true, nil
 }
@@ -788,7 +792,7 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		if err != nil {
 			return nil, fmt.Errorf("方案 %s 第 %d 步的附带内容: %w", row.ID, st.Seq, err)
 		}
-		p.Steps[i].Note = extra.Note
+		p.Steps[i].Note, p.Steps[i].TakenOver = extra.Note, extra.TakenOver
 		if st.ConfirmedBy != "" {
 			p.ConfirmedBy = st.ConfirmedBy // 下结论的那一步（只有一步会记）
 		}

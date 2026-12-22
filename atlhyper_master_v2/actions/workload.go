@@ -35,6 +35,8 @@ type workload struct {
 	strategy *cluster.DeploymentStrategy
 	// labels / annotations 认它归不归 Argo 管
 	labels, annotations map[string]string
+	// managers 谁写过它、各管着哪几个会被方案改的字段（旧版 Agent 不报字段）
+	managers []cluster.FieldManager
 }
 
 // findWorkload 快照里的这个对象；不在时为 nil
@@ -51,7 +53,7 @@ func findWorkload(snap *cluster.ClusterSnapshot, kind, ns, name string) *workloa
 					r = *d.Spec.Replicas
 				}
 				return &workload{kind: kind, namespace: ns, name: name, uid: d.Summary.UID, createdAt: d.Summary.CreatedAt, generation: d.Summary.Generation, observedGeneration: d.Status.ObservedGeneration, template: &d.Template, replicas: &r, strategy: d.Spec.Strategy,
-					labels: d.Labels, annotations: d.Annotations,
+					labels: d.Labels, annotations: d.Annotations, managers: d.FieldManagers,
 					want: d.Summary.Replicas, available: d.Summary.Available, updated: d.Summary.Updated, unavailable: d.Summary.Unavailable}
 			}
 		}
@@ -64,14 +66,14 @@ func findWorkload(snap *cluster.ClusterSnapshot, kind, ns, name string) *workloa
 				}
 				// StatefulSet 的状态里没有「不可用」：按换到新模板且可用的个数判
 				return &workload{kind: kind, namespace: ns, name: name, uid: s.Summary.UID, createdAt: s.Summary.CreatedAt, generation: s.Summary.Generation, observedGeneration: s.Status.ObservedGeneration, template: &s.Template, replicas: &r,
-					labels: s.Labels, annotations: s.Annotations, want: r, available: s.Summary.Available, updated: s.Summary.Updated}
+					labels: s.Labels, annotations: s.Annotations, managers: s.FieldManagers, want: r, available: s.Summary.Available, updated: s.Summary.Updated}
 			}
 		}
 	case "DaemonSet":
 		for i := range snap.DaemonSets {
 			if d := &snap.DaemonSets[i]; d.Summary.Namespace == ns && d.Summary.Name == name {
 				return &workload{kind: kind, namespace: ns, name: name, uid: d.Summary.UID, createdAt: d.Summary.CreatedAt, generation: d.Summary.Generation, observedGeneration: d.Status.ObservedGeneration, template: &d.Template,
-					labels: d.Labels, annotations: d.Annotations, want: d.Summary.DesiredNumberScheduled, available: d.Summary.NumberAvailable,
+					labels: d.Labels, annotations: d.Annotations, managers: d.FieldManagers, want: d.Summary.DesiredNumberScheduled, available: d.Summary.NumberAvailable,
 					updated: d.Summary.UpdatedNumberScheduled, unavailable: d.Summary.NumberUnavailable}
 			}
 		}

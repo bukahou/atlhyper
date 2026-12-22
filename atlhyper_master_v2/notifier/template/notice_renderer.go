@@ -64,6 +64,10 @@ func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now t
 // NoticeSentence 一条说明的一句话（由结构化字段写成，⛔ 不从别的文字里取）
 func NoticeSentence(n *alert.Notice) string {
 	actor, plan := n.Detail(alert.NoticeDetailActor), planRef(n)
+	takenOver := n.Detail(alert.NoticeDetailPlanTakenOver)
+	if takenOver != "" {
+		takenOver = "（" + takenOver + "）"
+	}
 	switch n.Kind {
 	case aiops.ActivityClaimed:
 		return actor + " 认领了这起事件"
@@ -94,11 +98,13 @@ func NoticeSentence(n *alert.Notice) string {
 		case model.PlanCodeNotIssued:
 			return fmt.Sprintf("方案%s的指令没能下发，集群没有改动", plan)
 		case model.PlanCodeChangedElsewhere:
-			return fmt.Sprintf("方案%s的对象被别处改过，为了不覆盖别人的改动，没有自动改回或重发，需要人看", plan)
+			return fmt.Sprintf("方案%s的对象被别处改过%s，为了不覆盖别人的改动，没有自动改回或重发，需要人看", plan, takenOver)
 		case model.PlanCodeNoData:
 			return fmt.Sprintf("方案%s观察期满后一直没拿到能拿来判断的新数据，没法判断，没有改回，需要人看", plan)
 		case model.PlanCodeTargetMissing:
 			return fmt.Sprintf("方案%s要改的对象已经不在了", plan)
+		case model.PlanCodeContainerGone:
+			return fmt.Sprintf("方案%s要改的容器已不在（改名或删掉了），对象变了，没法判断有没有效；没有改回，需要人看", plan)
 		case model.PlanCodeTargetReplaced:
 			return fmt.Sprintf("方案%s要改的对象已被删掉、又建了同名的，现在的不是方案改的那一个，没有下发、没有改回，需要人看", plan)
 		case model.PlanCodeTargetChanged:
@@ -112,7 +118,7 @@ func NoticeSentence(n *alert.Notice) string {
 		case model.PlanCodeResumeManaged:
 			return fmt.Sprintf("方案%s在 Master 重启后接手时，对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，重发会被改回，没有重发，需要人看", plan)
 		case model.PlanCodeRollbackManaged:
-			return fmt.Sprintf("方案%s观察期满没达标，但对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走，没有改回，需要人看", plan)
+			return fmt.Sprintf("方案%s观察期满没达标，但对象已归别处管%s，改回去会被改走，没有改回，需要人看", plan, takenOver)
 		case model.PlanCodeRestartUnconfirmed:
 			return fmt.Sprintf("方案%s观察期满，服务指标达标，但重启有没有执行没法确认（没有执行回执，也没看到下发之后新起的 Pod），达标不记在这次重启上，需要人看", plan)
 		case model.PlanCodeIncidentReopened:
