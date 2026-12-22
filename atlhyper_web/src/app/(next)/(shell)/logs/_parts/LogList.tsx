@@ -5,7 +5,7 @@
  * 展开一行或往前翻时列表暂停刷新（时间窗按后端给的起止固定住），顶上写明并给「回到最新」。
  * 暂停时显示的还是上一组条件的占位结果（waiting）：不显示它，先显示加载中，等这组条件的结果回来。
  */
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { rowTime } from "@/ui/format/time";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
 import type { LogEntry, LogQueryResult } from "@/types/model/log";
@@ -52,6 +52,9 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
   );
 }
 
+/** 服务名那一列给多宽（字符数）：放得下列出来的最长的那个，太长的到此为止、用省略号 */
+const serviceColumn = (rows: LogEntry[]) => Math.min(36, Math.max(10, ...rows.map((e) => e.serviceName.length))) + 1;
+
 type Pages = InfiniteData<LogQueryResult, unknown>;
 
 /**
@@ -97,7 +100,7 @@ export function LogList({
   // 后端不再给下一页、而这段时间里还有更多：到了能翻的上限
   const capped = last !== undefined && last.nextOffset == null && rows.length < total;
   return (
-    <section className="card c9">
+    <section className="card c9" style={{ "--svc": `${serviceColumn(rows)}ch` } as CSSProperties}>
       <header className="card-hd">
         <h2>{s.list.title}</h2>
         <span>{listHint({ total, shown: rows.length, pausedTo: paused === null ? null : rowTime(paused, withDate) }, s.list)}</span>

@@ -159,6 +159,11 @@ func TestServiceSeriesAndTraceDetail_MatchSpec(t *testing.T) {
 					d.Spans[i].Error.Source = "span_event"
 				}
 			}
+			for _, id := range []string{"r1", "r2", "r3"} {
+				repeated := d.Spans[0]
+				repeated.SpanId, repeated.ParentSpanId, repeated.StatusCode, repeated.Error = id, "p", "Unset", nil
+				d.Spans = append(d.Spans, repeated)
+			}
 		}),
 	}}
 	snap := &cluster.OTelSnapshot{
@@ -196,6 +201,10 @@ func TestServiceSeriesAndTraceDetail_MatchSpec(t *testing.T) {
 		t.Fatalf("trace detail：%d %s", rec.Code, rec.Body)
 	}
 	contract.AssertValid(t, http.MethodGet, "/api/v2/observe/traces/{id}", http.StatusOK, rec.Body.Bytes())
+	// 连着重复的几段由后端找好
+	if !strings.Contains(rec.Body.String(), `"repeats":[{"firstSpanId":"r1","count":3,`) {
+		t.Errorf("没有给出重复的几段：%s", rec.Body)
+	}
 }
 
 // 旧版 Agent 在没有日志时把纪元起点当作最新时间：照 null 给出去，不改快照里的原件

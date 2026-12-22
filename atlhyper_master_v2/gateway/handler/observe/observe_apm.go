@@ -192,14 +192,16 @@ func (h *ObserveHandler) TracesDetail(w http.ResponseWriter, r *http.Request) {
 		writeQueryError(w, err)
 		return
 	}
-	handler.WriteJSON(w, http.StatusOK, traceDetailResponse{Message: "获取成功", Data: traceDetailView{TraceDetail: d, HasError: d.FirstErrorSpan() != nil, FocusSpanID: d.FocusSpanID()}})
+	handler.WriteJSON(w, http.StatusOK, traceDetailResponse{Message: "获取成功", Data: traceDetailView{TraceDetail: d, HasError: d.FirstErrorSpan() != nil, FocusSpanID: d.FocusSpanID(), Repeats: apm.RepeatedRuns(d.Spans)}})
 }
 
-// traceDetailView 链路详情页：Agent 的结果加上「这条链路失败了没有」与默认选中的一段（判法在 apm 包，页面不另算）
+// traceDetailView 链路详情页：Agent 的结果加上「这条链路失败了没有」、默认选中的一段、连着重复的几段（判法在 apm 包，页面不另算）
 type traceDetailView struct {
 	*apm.TraceDetail
 	HasError    bool   `json:"hasError"`
 	FocusSpanID string `json:"focusSpanId"`
+	// Repeats 连着重复的同一种操作，页面合成一行
+	Repeats []apm.SpanRun `json:"repeats"`
 }
 
 type traceDetailResponse struct {

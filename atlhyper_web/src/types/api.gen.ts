@@ -8869,6 +8869,17 @@ export interface components {
             spans: components["schemas"]["APMSpan"][];
             /** @description 有任一段出错（与链路列表的 hasError 同一判法） */
             hasError: boolean;
+            /** @description spans 里连着重复的同一种操作（同一个上级、同一个服务、同一种操作、语句只有值不同；至少连着 3 段，带下级的、出错的不算），页面合成一行 */
+            repeats: {
+                firstSpanId: string;
+                /** @description 从第一段起连着的几段（spans 的顺序） */
+                count: number;
+                /** @description 第一段从整条链路开始过了多久（毫秒） */
+                offsetMs: number;
+                /** @description 从第一段开始到最后结束的那段结束（毫秒） */
+                elapsedMs: number;
+                slowestMs: number;
+            }[];
             /** @description 默认选中的一段：第一段出错的，没有出错的选根；没有段为空串 */
             focusSpanId: string;
         };

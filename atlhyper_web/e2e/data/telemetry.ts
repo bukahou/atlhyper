@@ -27,7 +27,7 @@ const span = (spanId: string, parentSpanId: string, serviceName: string, operati
 });
 
 const trace: Schemas["APMTraceDetailView"] = {
-  traceId: TRACE_ID, durationMs: 1312, serviceCount: 4, spanCount: 6, hasError: true, focusSpanId: "s5",
+  traceId: TRACE_ID, durationMs: 1312, serviceCount: 4, spanCount: 6, hasError: true, focusSpanId: "s5", repeats: [],
   spans: [
     span("s1", "", "web", "POST /checkout", 0, 1312, 0, { http: { method: "POST", route: "/checkout", statusCode: 500 } }),
     span("s2", "s1", "cart", "GET /api/v1/carts/{cartId}", 12, 46, 1),
@@ -41,6 +41,21 @@ const trace: Schemas["APMTraceDetailView"] = {
 const summaryOf = (i: number): Schemas["APMTraceSummary"] => ({
   traceId: i === 0 ? TRACE_ID : `0af7651916cd43dd8448eb211c8032${String(i).padStart(2, "0")}`, rootService: "web", rootOperation: i % 3 === 0 ? "POST /checkout" : "GET /products/{productId}/recommendations", services: ["web", "checkout", "cart"], durationMs: 1312 - i * 61, spanCount: 6 + i, serviceCount: 3, hasError: i % 4 === 0, ...(i % 4 === 0 ? { errorType: "context.DeadlineExceeded", errorMessage: "context deadline exceeded while reading order history" } : {}), timestamp: ago(i * 97 + 8),
 });
+
+/** 一条查得很碎的链路：同一条查询连着查了 24 次（后端找好、页面合成一行），前后各有别的段 */
+export const chattyTrace: Schemas["APMTraceDetailView"] = (() => {
+  const query = (id: string, table: string, statement: string, offsetMs: number, durationMs: number, depth = 2) =>
+    span(id, "h2", "recommendation-engine-worker", `SELECT ${table}`, offsetMs, durationMs, depth, { spanKind: "SPAN_KIND_CLIENT", db: { system: "postgresql", name: "catalog", operation: "SELECT", table, statement } });
+  const repeated = Array.from({ length: 24 }, (_, i) => query(`r${i}`, "recommendation_candidates_by_customer_segment", "SELECT item_id, score, reason, updated_at FROM recommendation_candidates_by_customer_segment WHERE segment_id = $1 AND item_id = $2", 60 + i * 36, 28 + (i % 5) * 2));
+  const spans = [
+    span("h1", "", "web", "GET /products/{productId}/recommendations", 0, 1040, 0),
+    span("h2", "h1", "recommendation-engine-worker", "GET /api/v1/recommendations/{customerId}/products/{productId}/related", 14, 1010, 1),
+    query("q1", "customer_segments", "SELECT segment_id FROM customer_segments WHERE customer_id = $1", 20, 34),
+    ...repeated,
+    query("q2", "catalog_items", "SELECT id, title, price FROM catalog_items WHERE id IN ($1, $2, $3)", 940, 62),
+  ];
+  return { traceId: TRACE_ID, durationMs: 1040, serviceCount: 2, spanCount: spans.length, hasError: false, focusSpanId: "h1", spans, repeats: [{ firstSpanId: "r0", count: 24, offsetMs: 60, elapsedMs: 864, slowestMs: 36 }] };
+})();
 
 export const telemetryData = {
   "GET /api/v2/observe/logs/summary": { message: "ok", data: { window: lastDay, totalEntries: total, severityCounts: { ERROR: 1290, WARN: 1200, INFO: 558667 }, topServices: [{ service: "web", count: 3012200 }, { service: "checkout", count: 141003 }], latestAt: ago(8), serviceErrors: [{ namespace: "shop", service: "checkout", environment: "prod", count: 1102 }], byNamespace: [{ namespace: "shop", count: total }] } },
