@@ -78,7 +78,7 @@ var changeScenes = []detectionScenario{
 		},
 	},
 	{
-		name: "只有白天有人用的内部工具到了晚上没有请求", group: groupNormal, long: true, startHour: 18.25, usual: 25 * time.Hour, // 平时里已经有过一个晚上
+		name: "只有白天有人用的内部工具到了晚上没有请求", group: groupNormal, startHour: 18.25, usual: 25 * time.Hour, // 平时里已经有过一个晚上
 		world: func(w *sceneWorld) {
 			w.keep("catalog", "orders")
 			w.add(&sceneApp{ns: "ops", name: "console", want: 1, rps: 2, medianMs: 40, rate: func(now time.Time) float64 {

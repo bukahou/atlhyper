@@ -1,9 +1,11 @@
 package atlhyper_master_v2
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -26,8 +28,35 @@ var traceRisks = flag.Bool("risks", false, "打出放的过程中风险最高的
 
 // 各种故障与正常的情形按时间放给主控（真的库与各服务、假时钟），数清该报的报了几个、误报几个、多久才报。
 // 分数与基准逐行相同：改了检测之后分数变了会红，对着看是变好还是变坏，确认之后用 -update-detection 重写
+//
+// 带着竞态检测（-race）时慢几十倍：只放 raceSample 那几个查竞态，全部的分数由不带竞态检测的同一份测试另放一遍来核对
 func TestDetectionScenarios(t *testing.T) {
-	scoreScenarios(t, detectionScenarios(), detectionGolden)
+	scenarios := detectionScenarios()
+	if raceDetector && *onlyScenario == "" {
+		t.Run("score", scoreWithoutRace)
+		scenarios = slices.DeleteFunc(scenarios, func(sc detectionScenario) bool { return !slices.Contains(raceSample, sc.name) })
+		if len(scenarios) != len(raceSample) {
+			t.Errorf("raceSample 里有 %d 个名字，只找到 %d 个情形", len(raceSample), len(scenarios))
+		}
+	}
+	scoreScenarios(t, scenarios, detectionGolden)
+}
+
+// raceSample 带竞态检测时放的几个：各种走法各一个
+var raceSample = []string{
+	"正常的滚动更新", "内存超限，反复重启", "节点失联二十五分钟", "发布卡住，旧副本还在接请求", "每晚的备份任务失败", "错误率突然升到两成",
+	"被调用的服务变慢，带慢两层上游", "一次发布带坏三个服务：新版本跑一会儿就退出", "维护时段里的中断", "事件开着时主控重启",
+	"事件开着时采集器停了四十分钟", "事件开着时 Agent 失联半小时",
+}
+
+// scoreWithoutRace 另起一次不带竞态检测的 go test，放全部情形、与基准逐行比
+func scoreWithoutRace(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "go", "test", "-race=false", "-count=1", "-run", "^TestDetectionScenarios$", ".")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
 }
 
 // scoreScenarios 放这些情形，分数表与基准文件比
@@ -39,7 +68,7 @@ func scoreScenarios(t *testing.T, scenarios []detectionScenario, golden string) 
 	scores := make([]detectionScore, len(scenarios))
 	t.Run("play", func(t *testing.T) { // 里面的几个同时放；都放完才往下走
 		for i, sc := range scenarios {
-			if !strings.Contains(sc.name, *onlyScenario) || (sc.long && raceDetector) {
+			if !strings.Contains(sc.name, *onlyScenario) {
 				continue
 			}
 			t.Run(sc.name, func(t *testing.T) {
@@ -93,7 +122,7 @@ func (p *detectionPlay) noteRisks(now time.Time) {
 	p.t.Logf("%s 风险：%s", spanText(now.Sub(p.broke)), strings.Join(parts, "；"))
 }
 
-// rowsInDetectionGolden 没有全放（raceDetector）时，合计与列宽对不上：只比放了的那几个情形各自的一行
+// rowsInDetectionGolden 只放了一部分时，合计与列宽对不上：只比放了的那几个情形各自的一行
 func rowsInDetectionGolden(t *testing.T, scores []detectionScore, got, golden string) {
 	t.Helper()
 	raw, err := os.ReadFile(golden)

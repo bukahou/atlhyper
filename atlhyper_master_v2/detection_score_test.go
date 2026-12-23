@@ -22,11 +22,9 @@ type detectionScenario struct {
 	// usual 出事之前放多久的平时（0 = usualBefore；短的用 shortUsual）；startHour 平时从几点开始（0 = 上午九点）
 	usual     time.Duration
 	startHour float64
-	// long 要放一天以上的：带竞态检测时慢几十倍，那时不放（raceDetector）；不带时照放
-	long  bool
-	world func(w *sceneWorld) // 在默认的小集群上改；nil = 不改
-	want  detectionAnswer
-	play  func(p *detectionPlay)
+	world     func(w *sceneWorld) // 在默认的小集群上改；nil = 不改
+	want      detectionAnswer
+	play      func(p *detectionPlay)
 }
 
 // detectionAnswer 答案。⛔ 按值班的人的期望写，不照现在的结果改；要改时在提交信息里写明为什么原来的期望不对

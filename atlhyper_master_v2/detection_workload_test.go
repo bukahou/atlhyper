@@ -104,7 +104,7 @@ var workloadFaults = []detectionScenario{
 		},
 	},
 	{
-		name: "备份失败，到第二天那一次才成功", group: groupFault, long: true, usual: shortUsual, startHour: 1 + 5.0/60, // 出事在两点零五分
+		name: "备份失败，到第二天那一次才成功", group: groupFault, usual: shortUsual, startHour: 1 + 5.0/60, // 出事在两点零五分
 		world: func(w *sceneWorld) {
 			w.keep("catalog", "report")
 			backup := &sceneCron{ns: "ops", name: "backup", schedule: "0 2 * * *"}
