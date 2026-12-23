@@ -11926,6 +11926,19 @@ export interface components {
              */
             awaitWriteMs: number;
             device: string;
+            /** @description 最近一分钟的刷写（把盘自己缓存里的数据真正落盘）；没有这项数据（采集器没采、内核太旧、旧版 Agent）时不带 */
+            flush?: {
+                /**
+                 * Format: double
+                 * @description 平均刷写耗时；一次都没刷过时为 0
+                 */
+                awaitMs: number;
+                /**
+                 * Format: double
+                 * @description 每分钟刷几次；0 = 没刷过
+                 */
+                perMinute: number;
+            };
             fsType: string;
             /**
              * Format: double

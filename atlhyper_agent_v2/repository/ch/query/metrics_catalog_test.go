@@ -28,7 +28,7 @@ var nodeMetricLiteral = regexp.MustCompile(`['"](node_[A-Za-z0-9_]+)['"]`)
 // metricsSourceFiles 是所有会出现 node_* 查询字面量的源文件。
 var metricsSourceFiles = []string{
 	"metrics.go", "metrics_host_id.go", "metrics_node.go", "metrics_series.go", "metrics_node_history.go",
-	"metrics_cpu.go", "metrics_gauges.go", "metrics_disk.go", "metrics_network.go",
+	"metrics_cpu.go", "metrics_gauges.go", "metrics_disk.go", "metrics_disk_flush.go", "metrics_network.go",
 	"metrics_temperature.go", "metrics_hardware.go", "metrics_system.go",
 	"metrics_history.go", "../summary.go", "capacity.go", "nic_carrier.go",
 }

@@ -33,6 +33,13 @@ var hardwareDependentMetrics = map[string]string{
 	"node_hwmon_in_lcrit_alarm_volts": "带欠压告警位的板子（如树莓派）",
 }
 
+// optionalMetrics 可以没有的指标（值为没有时怎样）：照常列在清单里、照常采集，但采集器的配置还没更新、
+// 或内核太旧（5.5 之前不记刷写）时没有，查询那边会改用别的数，契约自检不报错。
+var optionalMetrics = map[string]string{
+	metricDiskFlushes:      "磁盘写入慢不慢改看写入平均",
+	metricDiskFlushSeconds: "磁盘写入慢不慢改看写入平均",
+}
+
 // NodeExporterMetrics 按 node-exporter collector 分组。顺序仅为阅读方便，无语义。
 var NodeExporterMetrics = []string{
 	// ── cpu / loadavg ──
@@ -59,6 +66,8 @@ var NodeExporterMetrics = []string{
 	"node_disk_read_time_seconds_total",        // ÷ reads_completed = 平均读延迟
 	"node_disk_write_time_seconds_total",       // ÷ writes_completed = 平均写延迟
 	"node_disk_io_time_weighted_seconds_total", // 速率 = 平均队列深度
+	metricDiskFlushes,                          // 刷写次数
+	metricDiskFlushSeconds,                     // ÷ 刷写次数 = 平均刷写耗时（metrics_disk_flush.go）
 	"node_filesystem_size_bytes",
 	"node_filesystem_avail_bytes",
 	"node_filesystem_files",      // inode 总数

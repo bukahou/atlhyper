@@ -32,6 +32,9 @@ type metricsRepository struct {
 
 	// 各网卡断过几次（nic_carrier.go），所有节点共用一次查询
 	carriers nicCarriers
+
+	// 各盘的刷写（metrics_disk_flush.go），所有节点共用一次查询
+	flushes diskFlushes
 }
 
 // hostIDsTTL 主机标识缓存的有效期。标识只随 Collector 配置变化，全节点采集每轮也会刷新。

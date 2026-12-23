@@ -109,6 +109,14 @@ type NodeDisk struct {
 	QueueDepth       float64 `json:"queueDepth"`    // 平均在途请求数 = io_time_weighted 速率
 	InodeUsagePct    float64 `json:"inodeUsagePct"` // inode 用尽同样会让写入失败，且容量还很空
 	ReadOnly         bool    `json:"readOnly"`      // 文件系统被内核改判只读 = 盘出错的强信号
+	// Flush 刷写；nil = 没有这项数据（采集器没采、内核太旧、旧版 Agent）
+	Flush *DiskFlush `json:"flush,omitempty"`
+}
+
+// DiskFlush 一块盘最近一分钟的刷写（把盘自己缓存里的数据真正落盘）
+type DiskFlush struct {
+	AwaitMs   float64 `json:"awaitMs"`   // 平均耗时；一次都没刷过时为 0
+	PerMinute float64 `json:"perMinute"` // 每分钟刷几次；0 = 没刷过（没有易失缓存的盘内核从来不刷）
 }
 
 type NodeNetwork struct {
