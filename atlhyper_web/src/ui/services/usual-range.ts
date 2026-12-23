@@ -3,7 +3,7 @@
  */
 import { formatBytes } from "@/lib/format";
 import { MS_STEP, RPS_STEP, msText, msTiny, rpsText, rpsTiny } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { fill, fillCount } from "@/ui/format/template";
 
 /** 单位文字（服务语言文件的 units） */
 export interface MetricUnits {
@@ -35,8 +35,8 @@ export function metricValueText(unit: string, v: number, units: MetricUnits): st
 
 /** 两端都显示成「<1 毫秒」「<0.1/秒」（下沿可以是 0）时，最小一格写成的「1 毫秒」「0.1/秒」；不是这种情形时 null */
 function belowStep(unit: string, low: number, high: number, units: MetricUnits): string | null {
-  if (unit === "ms" && msTiny(high) && (low === 0 || msTiny(low))) return units.ms.replace("{n}", String(MS_STEP));
-  if (unit === "rps" && rpsTiny(high) && (low === 0 || rpsTiny(low))) return units.perSec.replace("{n}", String(RPS_STEP));
+  if (unit === "ms" && msTiny(high) && (low === 0 || msTiny(low))) return fillCount(units.ms, MS_STEP);
+  if (unit === "rps" && rpsTiny(high) && (low === 0 || rpsTiny(low))) return fillCount(units.perSec, RPS_STEP);
   return null;
 }
 
