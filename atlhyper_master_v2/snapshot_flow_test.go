@@ -9,6 +9,7 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+	"unicode/utf8"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
@@ -62,9 +63,21 @@ func TestSnapshotFlow_SameAsRecorded(t *testing.T) {
 		}
 		if w != h {
 			shown++
-			t.Errorf("第 %d 行与基准不同\n基准：%.600s\n现在：%.600s", i+1, w, h)
+			from := differsAt(w, h)
+			t.Errorf("第 %d 行与基准不同\n这一行：%.200s\n基准：…%.400s\n现在：…%.400s", i+1, w, w[from:], h[from:])
 		}
 	}
+}
+
+// differsAt 两行从哪里开始不同，往前留一小段看得出是哪一项（不切在一个字中间）
+func differsAt(a, b string) int {
+	at := 0
+	for at < min(len(a), len(b)) && a[at] == b[at] {
+		at++
+	}
+	for at = max(at-80, 0); at > 0 && !utf8.RuneStart(a[at]); at-- {
+	}
+	return at
 }
 
 // playSnapshotFlow 剧本：每一段写明要走到的情形

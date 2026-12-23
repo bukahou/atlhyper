@@ -41,18 +41,18 @@ export function RuleTestModal({ onClose }: { onClose: () => void }) {
       <div>
         <Btn small variant="primary" onClick={() => match.mutate({ clusterId, source, severity })} disabled={match.isPending || !clusterId}>{n.rules.matchRun}</Btn>
       </div>
-      {match.isError && <Note tone="crit">{notifyFailureText(match.error, n.errors)}</Note>}
+      {match.isError && <Note tone="crit">{notifyFailureText(match.error, n.errors, t.ui.join.paren)}</Note>}
       {result && (
         <AiLine>
           {result.belowMinSeverity ? (
             <b>{n.rules.matchBelowMinSeverity}</b>
           ) : (
             <>
-              <b>{result.matchedRule ? `${n.rules.matchedRule}：${result.matchedRule.name}` : n.rules.matchedDefault}</b>
+              <b>{result.matchedRule ? `${n.rules.matchedRule}${t.ui.join.colon}${result.matchedRule.name}` : n.rules.matchedDefault}</b>
               {"　"}
               {result.receivers.length === 0
                 ? n.rules.matchNoReceivers
-                : `${n.rules.matchReceivers}：${result.receivers.map((r) => `${r.name}${r.enabled ? "" : `（${n.rules.matchReceiverDisabled}）`}`).join("、")}`}
+                : `${n.rules.matchReceivers}${t.ui.join.colon}${result.receivers.map((r) => `${r.name}${r.enabled ? "" : `（${n.rules.matchReceiverDisabled}）`}`).join("、")}`}
             </>
           )}
         </AiLine>

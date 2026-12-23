@@ -140,7 +140,6 @@ export const askZh = {
     meta: "{time} · 查了 {n} 处数据",
     metaNoTools: "{time}",
     questionRedacted: "这句话里有 {n} 处像密码或密钥，交给 AI 之前换成了占位。这里显示的是你的原话",
-    steps: "查了 {n} 处数据",
     running: "正在查…",
     failed: "执行失败",
     // 失败的类别（后端给）：没列到的写「执行失败」

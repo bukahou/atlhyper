@@ -47,7 +47,7 @@ export function UsesOverview({ uses }: { uses: GenAIUses }) {
     <>
       <Stat label={a.stats.calls} value={s.calls} unit={a.stats.callsUnit} note={fill(a.stats.callsNote, { services: s.services, uses: s.uses })} />
       <Stat label={a.stats.tokens} value={compactNumber(s.tokens.total)} note={a.stats.tokensNote} />
-      <Stat label={a.stats.heaviest} value={heavy ? compactNumber(heavy.tokens) : "—"} unit={heavy ? "token" : undefined} note={heavy ? fullLabelOf(heavy.use) : a.stats.heaviestNone} />
+      <Stat label={a.stats.heaviest} value={heavy ? compactNumber(heavy.tokens) : "—"} unit={heavy ? a.stats.heaviestUnit : undefined} note={heavy ? fullLabelOf(heavy.use) : a.stats.heaviestNone} />
       <Stat
         label={a.stats.errors}
         value={s.errors}

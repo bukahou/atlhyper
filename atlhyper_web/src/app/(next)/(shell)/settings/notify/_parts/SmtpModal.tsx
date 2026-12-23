@@ -33,7 +33,7 @@ export function SmtpModal({ saved, onClose }: { saved: NotifySMTP; onClose: () =
           toast(n.savedToast);
           onClose();
         },
-        onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, t.notifications.errors)}`),
+        onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, t.notifications.errors, t.ui.join.paren)}`),
       },
     );
   };
@@ -77,7 +77,7 @@ export function SmtpModal({ saved, onClose }: { saved: NotifySMTP; onClose: () =
       <Field label={n.fromAddress} hint={n.fromAddressHint}>
         <input className="input" value={draft.fromAddress} placeholder={n.fromAddressPlaceholder} onChange={(e) => setDraft({ ...draft, fromAddress: e.target.value })} />
       </Field>
-      {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => n.problems[p]).join("；")}</Note>}
+      {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => n.problems[p]).join(t.ui.join.clause)}</Note>}
       <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );

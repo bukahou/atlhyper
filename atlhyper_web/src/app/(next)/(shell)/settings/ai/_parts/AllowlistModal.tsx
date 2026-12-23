@@ -66,7 +66,7 @@ export function AllowlistModal({ autonomy, level, onClose }: { autonomy: AIAuton
             </label>
             <fieldset className="field">
               <legend>{m.targetKinds}</legend>
-              <span className="row">
+              <span className="row wrap">
                 {kindsFor(r.change).map((k) => (
                   <label key={k} className="row">
                     <input type="checkbox" checked={r.targetKinds.includes(k)} onChange={(e) => toggleKind(i, r, k, e.target.checked)} />

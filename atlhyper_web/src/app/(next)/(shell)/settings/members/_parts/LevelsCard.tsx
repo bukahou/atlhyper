@@ -32,7 +32,7 @@ export function LevelsCard() {
               cells: {
                 level: <b className="w5">{`${level} · ${level === 0 ? m.guestAndMember : names[level]}`}</b>,
                 desc: <span className="mut">{describe[level]}</span>,
-                gains: pt.rows.filter((row) => row.minLevel === level).map((row) => label(row.permission)).join("、"),
+                gains: pt.rows.filter((row) => row.minLevel === level).map((row) => label(row.permission)).join(t.ui.join.list),
               },
             }))}
           />

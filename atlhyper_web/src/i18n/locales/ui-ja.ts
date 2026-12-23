@@ -78,17 +78,14 @@ export const uiJa: UiTranslations = {
     login: "ログイン",
     sessionExpired: "ログインの有効期限が切れたため、権限が必要な内容をロックしました。ログインし直すとこのページに戻ります。",
     working: "処理中…",
-    saved: "保存しました",
     enabled: "有効",
     disabled: "無効",
-    none: "なし",
     unknown: "不明",
-    all: "すべて",
     failedPrefix: "失敗しました：",
     auditNote: "この操作は監査に記録されます（誰が・いつ・どの対象に）。",
   },
   /** 组件里把几段话连起来用的标点：名字之间、短句之间、句末、两句之间、「名：值」、括号补充 */
-  join: { list: "、", clause: "；", stop: "。", sentence: "", colon: "：", paren: "（{text}）" },
+  join: { list: "、", comma: "，", clause: "；", stop: "。", sentence: "", colon: "：", paren: "（{text}）" },
   time: {
     ago: { justNow: "たった今", seconds: "{n} 秒前", minutes: "{n} 分前", hours: "{n} 時間前", days: "{n} 日前" },
     span: { minutes: "{n} 分", hours: "{n} 時間", days: "{n} 日" },

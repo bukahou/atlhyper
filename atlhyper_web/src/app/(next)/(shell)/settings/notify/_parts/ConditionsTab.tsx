@@ -11,6 +11,7 @@ import type { AlertCondition, ConditionList } from "@/api/conditions";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { conditionsQuery, saveConditionMutation } from "@/queries/conditions";
+import { demoDataIn } from "@/mock/demo-names";
 import { MOCK_CONDITIONS } from "@/mock/notify";
 import { fill } from "@/ui/format/template";
 import { spanText } from "@/ui/format/time";
@@ -29,6 +30,7 @@ import { DetectorsCard } from "./DetectorsCard";
 import type { Mode } from "./mode";
 
 export function ConditionsTab({ mode, onEdit, onDelete }: { mode: Mode; onEdit: (c: AlertCondition) => void; onDelete: (c: AlertCondition) => void }) {
+  const { language } = useI18n();
   const real = mode === "real";
   const { clusterId } = useCurrentCluster();
   const list = useQuery(conditionsQuery(clusterId, real));
@@ -37,7 +39,7 @@ export function ConditionsTab({ mode, onEdit, onDelete }: { mode: Mode; onEdit: 
       {real ? (
         <QueryBlock query={list} requireCluster>{(l) => <ConditionsView list={l} real onEdit={onEdit} onDelete={onDelete} />}</QueryBlock>
       ) : (
-        <ConditionsView list={MOCK_CONDITIONS} real={false} onEdit={onEdit} onDelete={onDelete} />
+        <ConditionsView list={demoDataIn(language, MOCK_CONDITIONS)} real={false} onEdit={onEdit} onDelete={onDelete} />
       )}
       <DetectorsCard mode={mode} />
     </>
@@ -76,6 +78,7 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
         <Icon name="spark" className="ic" />
         <p>
           <b>{c.intro}</b>
+          {t.ui.join.sentence}
           {c.introBody}
         </p>
       </div>

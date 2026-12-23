@@ -42,8 +42,7 @@ export function conversationMessagesQuery(conversationId: number | null, canChat
 
 export interface NewConversation {
   clusterId: string;
-  /** 不给标题时由后端 / 接口层取默认标题 */
-  title?: string;
+  title: string;
 }
 
 /**

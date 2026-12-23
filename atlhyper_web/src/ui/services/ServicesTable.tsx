@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 服务表：状态点 + 名字、命名空间、环境、请求量与 P95 的迷你曲线、错误率、P50、P99、Pod、状态标签。
+ * 服务表：状态（圆点加文字）、名字、命名空间、环境、请求量与 P95 的迷你曲线、错误率、P50、P99、Pod。
+ * 状态放在最前面：列多，窄一点的窗口里最右几列要横着滚才看得到，「哪个不正常」不能在那里。
  * 一行 = 命名空间 + 服务名 + 环境（同一个服务在几个环境里有数据时是几行）。
  * 顺序就是后端给的（按影响）；只按命名空间、环境做已加载数据的即时筛选。
  */
@@ -22,6 +23,7 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
   const s = t.ui.services;
   const ms = (v: number) => msText(v, s.units);
   const full = [
+    { key: "status", header: s.cols.status, width: "78px" },
     { key: "name", header: s.cols.service, width: "minmax(150px,1.2fr)" },
     { key: "namespace", header: s.cols.namespace, width: "96px" },
     { key: "env", header: s.cols.env, width: "88px" },
@@ -31,26 +33,32 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
     { key: "p95", header: s.cols.p95, width: "minmax(140px,1.3fr)" },
     { key: "p99", header: s.cols.p99, width: "80px", align: "right" as const },
     { key: "pods", header: s.cols.pods, width: "56px", align: "right" as const },
-    { key: "status", header: "", width: "minmax(64px,auto)", align: "right" as const },
   ];
-  const narrow: Record<string, string> = { name: "minmax(130px,1.2fr)", rps: "minmax(96px,1fr)", p95: "minmax(96px,1fr)", p99: "72px" };
+  const narrow: Record<string, string> = { status: "72px", name: "minmax(126px,1.2fr)", rps: "minmax(88px,1fr)", error: "56px", p95: "minmax(92px,1fr)", p99: "64px", pods: "44px" };
   const columns = compact
     ? full.filter((c) => c.key !== "namespace" && c.key !== "env" && c.key !== "p50").map((c) => ({ ...c, width: narrow[c.key] ?? c.width }))
     : full;
   return (
     <Table
+      dense
       label={s.tableTitle}
       columns={columns}
       rows={rows.map((r) => {
         const tone = toneOf(r.status.tone);
+        const statusText = s.status[r.status.code] ?? r.status.code;
         return {
           key: `${r.namespace}/${r.name}/${r.environment}`,
           // 一行是一个环境：带上这一行的环境打开详情（未标环境带空值），同一个服务另有别的环境时也直接看这一行的
           href: paths.service(r.namespace, r.name, undefined, r.traced ? r.environment : undefined),
           cells: {
+            status: (
+              <span className="nm" title={statusText}>
+                <Dot tone={tone} />
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{statusText}</span>
+              </span>
+            ),
             name: (
               <span className="nm">
-                <Dot tone={tone} />
                 {compact ? (
                   <span className="two">
                     <b>{r.name}</b>
@@ -76,7 +84,6 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
             ),
             p99: <span className="num">{ms(r.p99Ms)}</span>,
             pods: <span className="num">{r.pods ? `${r.pods.ready} / ${r.pods.total}` : "—"}</span>,
-            status: <Tag tone={r.status.code === "ok" ? "" : tone}>{s.status[r.status.code] ?? r.status.code}</Tag>,
           },
         };
       })}

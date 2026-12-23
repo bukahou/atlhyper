@@ -79,7 +79,7 @@ export function ClusterModal({ mode, cluster, onClose, onToken }: { mode: "regis
         <input className="input" value={description} maxLength={CLUSTER_DESCRIPTION_MAX_CHARS} onChange={(e) => setDescription(e.target.value)} />
       </Field>
       <p className="sm mut">{t.ui.common.auditNote}</p>
-      {touched && problems.length > 0 && <Note tone="crit">{problems.join("；")}</Note>}
+      {touched && problems.length > 0 && <Note tone="crit">{problems.join(t.ui.join.clause)}</Note>}
     </Modal>
   );
 }

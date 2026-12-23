@@ -156,6 +156,7 @@ function ErrorsBody({ list, onClearFilters, keepRange, onShowClient }: { list: E
         <p>{s.howClass}</p>
         <p>
           {fill(s.rules.back, { hours: list.rules.quietHours })}
+          {t.ui.join.sentence}
           {list.rules.risingApplies ? fill(s.rules.rising, { days: list.rules.baselineDays, factor: list.rules.risingFactor }) : s.rules.noRising}
         </p>
       </div>

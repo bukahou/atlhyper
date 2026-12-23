@@ -5,6 +5,8 @@ import (
 	"math/rand/v2"
 	"testing"
 	"time"
+
+	"AtlHyper/common/norace"
 )
 
 // slowed 在 on 说的时候慢 times 倍
@@ -54,6 +56,9 @@ func sessions(t time.Time) float64 {
 
 // 平时的各种样子，放三天（工作日到周末各一次），一个都不该报
 func TestUsualShapesStayQuiet(t *testing.T) {
+	if norace.Rerun(t, "TestUsualShapesStayQuiet") {
+		return
+	}
 	never := func(time.Time) bool { return false }
 	shapes := []shape{
 		{name: "每秒两百个", rate: day(200, 0.7), ms: lognormal(12, 0.5)},
@@ -96,7 +101,7 @@ func TestUsualShapesStayQuiet(t *testing.T) {
 	for _, s := range shapes {
 		t.Run(s.name, func(t *testing.T) {
 			t.Parallel()
-			for seed := range seeds(4) {
+			for seed := range uint64(4) {
 				for _, f := range play(t, s, seed, 6*24*time.Hour) {
 					t.Errorf("误报（第 %d 份）：%s 起，%s 报，到 %s；%s", seed, f.Since.Format("01-02 15:04"), f.at.Format("15:04"), f.until.Format("15:04"), f.Detail)
 				}

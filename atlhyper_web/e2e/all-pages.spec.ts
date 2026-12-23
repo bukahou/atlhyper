@@ -1,9 +1,10 @@
-/** 每一页都打得开、显示正常：深浅两种主题 × 桌面与 400 宽，另用日文走一遍 */
+/** 每一页都打得开、显示正常：深浅两种主题 × 桌面与 400 宽，另用日文、英文走一遍 */
 import type { Page } from "@playwright/test";
 import { getTranslations } from "@/i18n";
+import { LANGUAGES } from "@/i18n/language-preference";
 import { PAGES } from "./pages";
 import { addProbe, unnamedControls } from "./support/page-checks";
-import { leakedCodes, leftoverChinese } from "./support/wording";
+import { gluedSentences, leakedCodes, leftoverChinese, leftoverCjk } from "./support/wording";
 import { expect, test } from "./support/test";
 
 const WIDTHS = [
@@ -15,7 +16,7 @@ const WIDTHS = [
 const LEAST_CONTRAST = 3;
 
 /** 没取到数据时那一块写的话：假后端都答了，哪一页都不该出现 */
-const failures = (["zh", "ja"] as const).map((language) => getTranslations(language).ui.states).flatMap((s) => [s.loadFailed, s.noSnapshot, s.connection.title]);
+const failures = LANGUAGES.map((language) => getTranslations(language).ui.states).flatMap((s) => [s.loadFailed, s.noSnapshot, s.connection.title]);
 
 async function expectReadable(page: Page, specimen: boolean) {
   const found = await page.evaluate((least) => {
@@ -63,6 +64,24 @@ for (const { name, path, viewer = "admin", specimen = false } of PAGES) {
         expect.soft(leakedCodes(words), "没有露出代码或没填的占位").toEqual([]);
         expect.soft(leftoverChinese(words), "没有漏翻的中文").toEqual([]);
         await expectReadable(page, specimen);
+      });
+    });
+
+    test.describe("英文", () => {
+      test.use({ language: "en" });
+      // 同一次打开量两种宽度：英文比中文长，窄屏最容易放不下
+      test("文案齐全，桌面与 400 宽都放得下", async ({ page, app, backend }) => {
+        await addProbe(page);
+        await app.open(path, { showsLoading: specimen });
+        const words = await page.evaluate(() => window.pageProbe.words());
+        expect.soft(leakedCodes(words, { inEnglish: true }), "没有露出代码或没填的占位").toEqual([]);
+        expect.soft(leftoverCjk(words, backend.sent), "没有漏翻的中文").toEqual([]);
+        expect.soft(gluedSentences(await page.locator("body").innerText(), backend.sent), "两句之间空一格").toEqual([]);
+        for (const { label, viewport } of WIDTHS) {
+          await page.setViewportSize(viewport);
+          await app.settled({ showsLoading: specimen });
+          await test.step(label, () => expectReadable(page, specimen));
+        }
       });
     });
   });

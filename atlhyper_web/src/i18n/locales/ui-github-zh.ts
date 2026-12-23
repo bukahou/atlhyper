@@ -11,7 +11,6 @@ export const githubZh = {
   connectionAside: "GitHub App · 只读",
   status: "状态",
   connected: "已连接",
-  notConnected: "没连接",
   installedOn: "装在",
   access: "权限",
   accessValue: "读代码、读提交记录。AtlHyper 不调用任何写接口",

@@ -7,6 +7,8 @@ export interface CoverageTexts {
   observed: string;
   partial: string;
   missing: string;
+  /** 几个后端之间的标点 */
+  sep: string;
   reasons: Record<BackendCoverage["missing"][number]["reason"], string>;
   unattributed: string;
 }
@@ -17,7 +19,7 @@ export interface CoverageTexts {
  */
 export function coverageNote(c: BackendCoverage | null | undefined, scope: string, t: CoverageTexts): string {
   if (!c || c.missing.length === 0) return "";
-  const missing = c.missing.map((m) => fill(t.missing, { service: m.serviceKey, reason: t.reasons[m.reason] ?? m.reason })).join("；");
+  const missing = c.missing.map((m) => fill(t.missing, { service: m.serviceKey, reason: t.reasons[m.reason] ?? m.reason })).join(t.sep);
   const head = fill(c.basis === "observed_backends" ? t.observed : t.partial, { scope, included: c.included, expected: c.expected, missing });
   return c.basis === "observed_backends" && c.unattributed > 0 ? `${head}${fill(t.unattributed, { n: c.unattributed })}` : head;
 }

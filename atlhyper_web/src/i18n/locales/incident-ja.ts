@@ -6,7 +6,6 @@ import { usualReasonsJa, worseJa } from "./worse-than-usual";
 
 /** 事件详情弹窗的日文文案 */
 export const jaIncidentDetail: IncidentDetailTranslations = {
-  clusterLabel: "クラスター {cluster}",
 
   ongoingFor: "{duration} 継続中",
   clearingFor: "{duration} 継続後にリスク低下、あと {remaining} 安定すれば回復観察へ",
@@ -79,7 +78,6 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     peakRisk: "インシデント全体のピークリスク {risk}（満点 100）",
     conditionSeverity: "条件の重大度：{severity}（この種のインシデントは条件で重大度を決め、リスクスコアは付けません）",
     detectorSeverity: "組み込み検出の重大度：{severity}（この種のインシデントは検出で重大度を決め、リスクスコアは付けません）",
-    then: "発生時：",
     now: "現在：{items}",
     sep: "，",
   },
@@ -105,31 +103,16 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   evidenceLegacy: "改修前のインシデントには根拠が記録されていません。検知記録はタイムラインを参照してください。",
   evidenceNone: "根拠なし：この対象ではローカルな異常シグナルが記録されていません。",
 
-  nextStepsTitle: "次の一手",
-  viewSubject: "{type} を表示",
-  subjectGone: "削除済み",
-  viewPods: "Pod {count} 個を表示",
-  viewNodePods: "ノード上の Pod",
-  relatedEvents: "関連する K8s イベント",
-  containerLogs: "コンテナログ",
-  aiAnalysis: "AI 分析",
-
   membersTitle: "メンバー（{count}）",
   colName: "名前",
   colStatus: "状態",
   colRestarts: "再起動",
   colRisk: "リスク",
   leadBadge: "発生源",
-  leadBadgeHint: "障害チェーンの発生源：メンバーの中で最も早く問題が出たもの（後から起動したメンバーには置き換わりません）。時間の前後だけで決めており、分析で特定した原因ではありません",
   memberGone: "既に存在しない",
   memberCreatedAfterStart: "インシデント開始後に作り直されています（{time}）。それ以前の再起動は見えません",
   memberStatus: { Terminating: "削除中" },
   noMembers: "メンバーなし",
-
-  timelineTitle: "タイムライン",
-  timelineSummary: "変化 {changes} 件、検知 {merged} 件を集約",
-  timelineExpand: "展開",
-  timelineCollapse: "折りたたむ",
   timelineKind: {
     created: "インシデント作成",
     escalated: "インシデントに昇格",
@@ -204,7 +187,6 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     manual: "{actor} が開始した調査が完了しませんでした：{reason}",
   },
   timelineFollowedBy: "回復後 {stable}安定してから再び問題が起きたため（{within}以上安定した後は別のインシデント）、新しいインシデントを起票し、このインシデントはここで終了",
-  timelineRecoverySubjectDeleted: "オブジェクトが削除されたため回復観察へ",
   timelineSeverityRaisedTo: "重大度が {severity} に上昇",
   timelineSeverityCapped: {
     old_version_serving: "リスクは「{risk}」相当だが、重大度は「{ceiling}」で据え置き：新しいバージョンが起動できず、旧バージョンがサービスを継続中（利用可能 {available} / {desired}）",
@@ -213,9 +195,6 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   timelineSeverity: "重大度 {severity}",
   timelineRisk: "リスク {risk}",
   timelineAnomalyMerged: "× {count}（{first} – {last}）、「主な根拠」に集約済み",
-  timelineEmpty: "タイムラインの記録なし",
-
-  historyTitle: "履歴",
 };
 
 /** トポロジー集約（一覧のグループ折りたたみ、詳細の発生源と影響範囲）の日本語文言 */

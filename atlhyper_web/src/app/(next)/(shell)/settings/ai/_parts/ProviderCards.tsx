@@ -39,7 +39,7 @@ export function ProviderCards({ providers, models, canWrite, onEdit, onDelete }:
             <p className="sm mut2">
               <Icon name="key" /> {p.apiKeySet ? fill(a.keyMasked, { key: p.apiKeyMasked }) : a.keyless}
             </p>
-            <p className="sm mut2">{p.roles.length > 0 ? fill(a.usedFor, { roles: p.roles.map((r) => roleName(r, a)).join("、") }) : a.idle}</p>
+            <p className="sm mut2">{p.roles.length > 0 ? fill(a.usedFor, { roles: p.roles.map((r) => roleName(r, a)).join(t.ui.join.list) }) : a.idle}</p>
             <p className="sm mut2">
               {fill(a.totals, { calls: grouped(p.totalRequests), tokens: compactNumber(p.totalTokens) })}
               {" · "}

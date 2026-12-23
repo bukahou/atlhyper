@@ -13,7 +13,6 @@ export const githubJa: typeof githubZh = {
   connectionAside: "GitHub App · 読み取り専用",
   status: "状態",
   connected: "接続済み",
-  notConnected: "未接続",
   installedOn: "インストール先",
   access: "権限",
   accessValue: "コードとコミット履歴の読み取り。AtlHyper は書き込み系の API を呼びません",

@@ -19,6 +19,7 @@ export const aiAppsZh = {
     tokens: "token",
     tokensNote: "只是用量。模型不同价格差很多，不折成钱",
     heaviest: "单次最重",
+    heaviestUnit: "token",
     heaviestNone: "这段时间没有调用",
     errors: "出错",
     errorsUnit: "次",
@@ -127,7 +128,6 @@ export const aiAppsZh = {
     colDuration: "耗时",
     ok: "成功",
     empty: "这段时间没有调用。",
-    lockNote: "访客能看到上面汇总的数字。",
     truncated: "只列了最新的一批。",
   },
   source:
@@ -143,7 +143,7 @@ export const aiAppsZh = {
     vsMore: "比平时多 {n} 轮。",
     vsLess: "比平时少 {n} 轮。",
     vsSame: "轮数和平时差不多。",
-    steps: { title: "每一步花了多久", waiting: "等模型", tool: "工具", other: "其它", round: "第 {n} 轮 · {model}", truncated: "步骤太多，只画了前面的一部分。" },
+    steps: { title: "每一步花了多久", waiting: "等模型", tool: "工具", round: "第 {n} 轮 · {model}", truncated: "步骤太多，只画了前面的一部分。" },
     usual: {
       title: "这次和平时比",
       aside: "平时 = 同一用途最近 {n} 次的中间值",

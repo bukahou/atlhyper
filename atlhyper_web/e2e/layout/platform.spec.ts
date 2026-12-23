@@ -1,4 +1,5 @@
 /** 基础设施页的「集群底层」：都正常收成一行；有问题、不知道时四行都列；旧版主控、访客、手机宽度 */
+import { LANGUAGES } from "@/i18n/language-preference";
 import type { Page } from "@playwright/test";
 import { paths } from "@/ui/paths";
 import { ACTIVE_INCIDENT } from "../data/incidents";
@@ -99,7 +100,7 @@ test.describe("访客", () => {
   });
 });
 
-for (const language of ["zh", "ja"] as const) {
+for (const language of LANGUAGES) {
   test.describe(`400 宽 ${language}`, () => {
     test.use({ viewport: { width: 400, height: 860 }, language });
 

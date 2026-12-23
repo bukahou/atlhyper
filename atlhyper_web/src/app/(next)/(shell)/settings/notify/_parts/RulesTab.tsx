@@ -40,13 +40,13 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
   const u = t.ui.notify;
   const save = useMutation(saveNotifyRuleMutation());
   const reorder = useMutation(reorderNotifyRulesMutation());
-  const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors)}`);
+  const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors, t.ui.join.paren)}`);
   const ids = rules.map((r) => r.id);
   const what = (r: NotifyRule) =>
     [
-      r.sources.length ? r.sources.map((s) => u.sources[s]).join("、") : n.rules.allSources,
+      r.sources.length ? r.sources.map((s) => u.sources[s]).join(t.ui.join.list) : n.rules.allSources,
       fill(n.rules.minSeverityAtLeast, { severity: n.severity[r.minSeverity] }),
-      r.clusterIds.length ? r.clusterIds.join("、") : n.rules.allClusters,
+      r.clusterIds.length ? r.clusterIds.join(t.ui.join.list) : n.rules.allClusters,
     ].join(" · ");
   const move = (id: number, dir: "up" | "down") => {
     const next = movedRuleIds(ids, id, dir);
@@ -56,7 +56,7 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
     <>
       <Card title={u.rules} aside={<span>{n.rules.orderHint}</span>}>
         {rules.length === 0 ? (
-          <div className="empty">{n.rules.empty}。{n.rules.emptyHint}</div>
+          <div className="empty">{n.rules.empty}{t.ui.join.stop + t.ui.join.sentence}{n.rules.emptyHint}</div>
         ) : (
           <Table
             label={u.rules}
@@ -75,7 +75,7 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
                 pos: <span className="num">{i + 1}</span>,
                 name: <b className="w5">{r.name}</b>,
                 what: what(r),
-                to: r.receiverIds.length ? [...r.receivers.map((x) => x.name), ...r.missingReceiverIds.map((id) => fill(n.rules.unknownReceiver, { id }))].join("、") : <span className="mut2">{n.rules.noReceivers}</span>,
+                to: r.receiverIds.length ? [...r.receivers.map((x) => x.name), ...r.missingReceiverIds.map((id) => fill(n.rules.unknownReceiver, { id }))].join(t.ui.join.list) : <span className="mut2">{n.rules.noReceivers}</span>,
                 repeat: <span className="mut2">{r.repeatIntervalSeconds === null ? n.rules.timingUseGlobal : secondsText(r.repeatIntervalSeconds, u.duration)}</span>,
                 enabled: (
                   <Switch
@@ -101,6 +101,7 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
       </Card>
       <AiLine action={real ? <Btn small onClick={onTest}>{u.tryIt}</Btn> : <LockedAction need="notify.manage">{u.tryIt}</LockedAction>}>
         <b>{u.tryLead}</b>
+        {t.ui.join.sentence}
         {u.tryBody}
       </AiLine>
     </>

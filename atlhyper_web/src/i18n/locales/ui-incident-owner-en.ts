@@ -55,7 +55,6 @@ export const postmortemEn: Incidents["postmortem"] = {
 };
 
 export const incidentOwnerEn: Incidents["owner"] = {
-  label: "Owner",
   none: "No owner",
   selfRecovered: "Recovered on its own (no owner)",
   lostClosed: "No owner; closed after losing contact, recovery unknown",

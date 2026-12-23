@@ -68,7 +68,7 @@ describe("createConversationMutation", () => {
     client.setQueryData(aiChatKeys.conversations(), { conversations: [{ id: 1 }], retentionDays: 180 });
 
     await expect(
-      client.getMutationCache().build(client, createConversationMutation()).execute({ clusterId: "c1" }),
+      client.getMutationCache().build(client, createConversationMutation()).execute({ clusterId: "c1", title: "t" }),
     ).rejects.toThrow("forbidden");
     expect(client.getQueryData(aiChatKeys.conversations())).toEqual({ conversations: [{ id: 1 }], retentionDays: 180 });
   });

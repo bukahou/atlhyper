@@ -72,7 +72,7 @@ export function AccountModal({ editing, levels, onClose }: { editing: ServiceAcc
         </Field>
       )}
       <p className="sm mut">{t.ui.common.auditNote}</p>
-      {touched && problems.length > 0 && <Note tone="crit">{problems.join("；")}</Note>}
+      {touched && problems.length > 0 && <Note tone="crit">{problems.join(t.ui.join.clause)}</Note>}
     </Modal>
   );
 }

@@ -84,7 +84,7 @@ export function DomainDetail({ id, domain, window, windowOptions }: { id?: strin
         id={id}
         className="c12 subh"
         title={<span className="mono">{domain.domain}</span>}
-        desc={services.length > 0 ? fill(s.through, { services: services.join("、") }) : ""}
+        desc={services.length > 0 ? fill(s.through, { services: services.join(t.ui.join.list) }) : ""}
         actions={
           can("slo.manage") ? (
             <Btn small onClick={() => setEditing(true)}>{t.ui.slo.target.edit}</Btn>

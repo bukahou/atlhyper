@@ -14,6 +14,7 @@ export function QuietChoice({ here }: { here: "silence" | "window" }) {
       <Icon name={here === "window" ? "clock" : "bell"} />
       <p>
         <b>{c.lead}</b>
+        {t.ui.join.sentence}
         {c.rest}
       </p>
       <span className="mw-other">

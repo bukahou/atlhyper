@@ -53,7 +53,7 @@ export function WindowModal({ seed, onClose }: { seed: WindowSeed; onClose: () =
           toast(editing ? m.form.savedToast : m.form.createdToast);
           onClose();
         },
-        onError: (e) => toast(`${t.ui.common.failedPrefix}${maintenanceFailureText(e, m.failures)}`),
+        onError: (e) => toast(`${t.ui.common.failedPrefix}${maintenanceFailureText(e, m.failures, t.ui.join.paren)}`),
       },
     );
   };

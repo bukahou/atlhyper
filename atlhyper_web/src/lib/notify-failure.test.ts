@@ -58,18 +58,18 @@ describe("notifyFailureText", () => {
   };
 
   it("409 / 400 / 502：后端给了原因就附在提示语后面", () => {
-    expect(notifyFailureText(httpError(409, { error: "仍被规则引用" }), messages)).toBe("冲突（仍被规则引用）");
-    expect(notifyFailureText(httpError(400, { error: "端口无效" }), messages)).toBe("输入不合规（端口无效）");
-    expect(notifyFailureText(httpError(502, { error: "连接超时" }), messages)).toBe("发送失败（连接超时）");
+    expect(notifyFailureText(httpError(409, { error: "仍被规则引用" }), messages, "（{text}）")).toBe("冲突（仍被规则引用）");
+    expect(notifyFailureText(httpError(400, { error: "端口无效" }), messages, "（{text}）")).toBe("输入不合规（端口无效）");
+    expect(notifyFailureText(httpError(502, { error: "连接超时" }), messages, "（{text}）")).toBe("发送失败（连接超时）");
   });
 
   it("后端没给原因时只有提示语", () => {
-    expect(notifyFailureText(httpError(409), messages)).toBe("冲突");
+    expect(notifyFailureText(httpError(409), messages, "（{text}）")).toBe("冲突");
   });
 
   it("404 与其他错误不附后端文案：那不是给用户看的原因", () => {
-    expect(notifyFailureText(httpError(404, { error: "receiver not found" }), messages)).toBe("不存在");
-    expect(notifyFailureText(httpError(500, { error: "internal error" }), messages)).toBe("操作失败");
-    expect(notifyFailureText(new Error("boom"), messages)).toBe("操作失败");
+    expect(notifyFailureText(httpError(404, { error: "receiver not found" }), messages, "（{text}）")).toBe("不存在");
+    expect(notifyFailureText(httpError(500, { error: "internal error" }), messages, "（{text}）")).toBe("操作失败");
+    expect(notifyFailureText(new Error("boom"), messages, "（{text}）")).toBe("操作失败");
   });
 });

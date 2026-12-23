@@ -48,7 +48,6 @@ export const tracesEn: typeof tracesZh = {
   },
   detail: {
     meta: "{time} · took {duration} · {services} {services|service|services}, {spans} {spans|span|spans}",
-    traceLogs: "Logs of this request",
     ask: "Ask AtlHyper",
     waterfall: "Time per span",
     waterfallSub: "Indentation shows who calls whom. Click a span for details",
@@ -56,7 +55,7 @@ export const tracesEn: typeof tracesZh = {
     repeatHide: "Hide these {n} {n|span|spans}",
     oldAgent: "This cluster’s Agent is an older version and doesn’t send the hierarchy, so spans are listed by time.",
     selected: "Selected span",
-    fields: { operation: "Operation", spanName: "Span name", kind: "Kind", service: "Service", peer: "Calls", rpc: "RPC", start: "Start", startText: "{ms} after the request started", duration: "Duration", status: "Result", statusCode: "status {code}", db: "Database", statement: "Statement", http: "HTTP", error: "Error", statusMessage: "Status message", errorSource: "Exception from", stacktrace: "Stack trace" },
+    fields: { operation: "Operation", spanName: "Span name", kind: "Kind", service: "Service", peer: "Calls", rpc: "RPC", start: "Start", startText: "{ms} after the request started", duration: "Duration", status: "Result", statusCode: "status {code}", db: "Database", http: "HTTP", error: "Error", statusMessage: "Status message", errorSource: "Exception from", stacktrace: "Stack trace" },
     errorSources: { span_event: "span event", log_record: "log record of this span", status_message: "status only", trace_log: "another log from the same trace (supporting evidence)" },
     errorSourceService: "{source} · {service}",
     kinds: { Server: "Handles request", Client: "Outgoing call", Internal: "Internal step", Producer: "Sends message", Consumer: "Receives message" },
