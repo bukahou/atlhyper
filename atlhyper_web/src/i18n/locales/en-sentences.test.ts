@@ -36,7 +36,7 @@ describe("英文：时长与数字", () => {
   it("毫秒、每秒请求数、平时的范围", () => {
     expect(msText(3200, services.units)).toBe("3.2 s");
     expect(rpsText(0.004, services.units.perSec)).toBe("<0.1/s");
-    expect(usualRangeText({ unit: "ms", low: 12, high: 80 }, services.detail.abnormal, services.units)).toBe("Usually 12 ms – 80 ms");
+    expect(usualRangeText({ unit: "ms", low: 12, high: 80 }, services.detail.abnormal, services.units)).toBe("usual range 12 ms – 80 ms");
   });
 });
 

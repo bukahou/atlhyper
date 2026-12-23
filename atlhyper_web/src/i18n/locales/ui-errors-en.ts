@@ -126,7 +126,7 @@ export const errorsEn: typeof errorsZh = {
       via: { search: "contains this route", stack: "file name matches the stack trace", log_location: "file name matches the log", span_code: "file name matches the trace" },
       logAt: "Source location in the log: {at}",
     },
-    locked: { title: "Code, stack traces and samples need a higher access level", body: "You can see how often it happens, where, and how many times it has come back.", sep: " " },
+    locked: { title: "Code, stack traces and samples need a higher access level", body: "You can see how often it happens, where, and how many times it has come back.", sep: ". " },
     now: {
       unit: "",
       quiet: "Not seen in this period",
@@ -167,7 +167,7 @@ export const errorsEn: typeof errorsZh = {
       episode: "{range} · {n}×",
       ongoing: "since {at}, still happening",
       openIncident: "View incident",
-      incident: "Incident on {subject}, {state}",
+      incident: "Incident on {subject} · {state}",
       investigation: { hidden: "", none: "Not investigated by AtlHyper yet", running: "AtlHyper is investigating", done: "Investigated by AtlHyper: {pct}% confidence", failed: "AtlHyper didn’t finish the investigation" },
       doneFix: "Investigated by AtlHyper: {pct}% confidence, with a suggested fix",
       partial: "AtlHyper found the direct cause ({pct}% confidence); the root cause is still uncertain",

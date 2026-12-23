@@ -12,7 +12,7 @@ export const podSeriesEn: typeof podSeriesZh = {
   noLimit: "No limit set",
   empty: "No Pod resource data in this period (the collector’s kubelet statistics).",
   noWorkload: "Can’t tell which workload runs this service, so Pod resources can’t be loaded.",
-  cores: "cores",
+  cores: "{n} {n|core|cores}",
   drawerTitle: "Resource usage",
   podStale: "Data stops at {time}",
   limitShare: "{pct}% of limit",

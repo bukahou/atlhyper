@@ -70,7 +70,7 @@ export const incidentPageEn: IncidentPageTranslations = {
   locked: {
     title: { found: "The cause is known. Seeing it needs a higher access level", partial: "The direct cause is known, the root cause is still uncertain. Seeing the findings needs a higher access level", unclear: "The cause isn’t known yet. Seeing the findings needs a higher access level", running: "AtlHyper is investigating the cause. Seeing the findings needs a higher access level", failed: "The cause isn’t known yet. Seeing how far it got needs a higher access level", none: "The cause hasn’t been investigated yet" },
     body: "You can see when it started, what is affected and whether it recovered.",
-    sep: " ",
+    sep: ". ",
   },
   side: {
     live: "Not recovered yet",

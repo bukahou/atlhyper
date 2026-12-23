@@ -7,7 +7,7 @@ export const incidentPlansEn: (typeof incidentsZh)["plans"] = {
   noteSep: " ",
   hintDone: "Plans run in this incident, and their results",
   hint: "Specific changes suggested by AtlHyper. Once you approve one, AtlHyper runs it, watches the result for a while, and reverts it if the criteria aren’t met.",
-  steps: { proposed: "Plan ready", approve: "Your approval", execute: "Run", capture: "Capture" },
+  steps: { proposed: "Plan", approve: "Approve", execute: "Run", capture: "Capture" },
   captureStatus: { executing: "Capturing", succeeded: "Captured", failed: "Not captured" },
   capture: {
     readOnly: "Read-only: captures one {kind} profile from the profiling port of {pod}. Nothing is changed, and it goes into the audit log.",
@@ -184,7 +184,7 @@ export const incidentPlansEn: (typeof incidentsZh)["plans"] = {
     baseline_cold: "This service has no usual range yet, so latency and error rate aren’t judged. Only replicas and restarts count.",
     no_service: "Can’t tell which service this object belongs to, so latency and error rate aren’t judged. Only replicas and restarts count.",
   },
-  watchFrom: { executed: "Watched for {m} min after it runs", rollout_done: "Watched for {m} min after the rollout finishes" },
+  watchFrom: { executed: "Watch {m} min after the run", rollout_done: "Watch {m} min after the rollout" },
   confirmRevert: "If the criteria aren’t met, it reverts to the values at approval.",
   confirmNoRevert: "This change can’t be reverted. If the criteria aren’t met, it is only recorded as failed.",
   irreversible: {

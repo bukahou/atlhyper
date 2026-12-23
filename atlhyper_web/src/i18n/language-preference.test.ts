@@ -18,4 +18,9 @@ describe("resolveLanguage", () => {
     expect(resolveLanguage("fr", "ja-JP")).toBe("ja");
     expect(resolveLanguage("undefined", "en-US")).toBe("zh");
   });
+
+  it("英文还没写齐：存着 en 也不用它", () => {
+    expect(resolveLanguage("en", "en-US")).toBe("zh");
+    expect(resolveLanguage("en", "ja-JP")).toBe("ja");
+  });
 });
