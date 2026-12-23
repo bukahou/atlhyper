@@ -39,7 +39,7 @@ export const notifyZh = {
         baseline: "每个服务、Pod、节点的每项指标，和它自己最近约 {window} 次采样的平均水平比，偏离超过 {sigma} 倍标准差就算异常；波动很小时，标准差至少按平时值的 {floorPct}% 算（错误率至少 {errorFloor} 个百分点，累计重启次数不设下限）；新出现的对象先学 {warmup} 次采样再判",
         container: "容器出现以下任一情况：{reasons}",
         job_failed: "K8s 判定 Job 失败（重试次数用完、超过运行时限等）后 {d}内算，之后留在历史里的不算；定时任务建的 Job，事件开在它的定时任务上",
-        agent_offline: "Agent 超过 {d}没有上报心跳",
+        agent_offline: "Agent 超过 {d}没有上报心跳：Agent 停了，或它所在的那台节点和主控之间不通",
         platform_health: "Agent 每 {d}从自己那台往外看一遍：别的节点上的 Pod 连着 {n} 轮一个都连不上（节点本身是通的）、etcd 或集群 DNS 连着 {n} 轮不答或慢过 {slow}；磁盘写入的平均耗时，平时快的盘过 {high}、满 {highFor}，所有的盘过 {critical}、满 {criticalFor}。从来没连上过的、没有权限问的不算",
         probe_unreachable: "从外面打开同一个入口，连续 {n} 次失败（默认每 {d}一次，每个入口可以在 SLO 页单独改）；之后 {r}里每一次都打得开才算恢复，中间失败一次重新计时（时好时坏时事件一直进行中）",
         cert_expiring: "入口的证书还剩不到 {days} 天，而且最近 {lookback} 天没有续期的迹象",

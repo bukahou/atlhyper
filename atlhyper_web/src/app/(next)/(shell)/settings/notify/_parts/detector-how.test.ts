@@ -59,7 +59,7 @@ describe("detectorHow", () => {
   });
 
   it("Agent 失联不足一分钟时写秒", () => {
-    expect(detectorHow({ key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } }, uiZh.notify)).toBe("Agent 超过 45 秒没有上报心跳");
+    expect(detectorHow({ key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } }, uiZh.notify)).toBe("Agent 超过 45 秒没有上报心跳：Agent 停了，或它所在的那台节点和主控之间不通");
   });
 
   it("集群底层：几轮、两条磁盘的线都从后端给的参数来", () => {
