@@ -1,16 +1,13 @@
 import type { Metadata } from "next";
 import "@/ui/styles/app.css";
 import "@/ui/styles/pages.css";
-import { defaultLanguage } from "@/i18n/language-preference";
-import { ROOT_TEXTS } from "@/i18n/locales/root-texts";
 import { uiFontVariables } from "@/ui/fonts";
 import { THEME_BOOT_SRC } from "@/ui/theme-boot";
 import { NextProviders } from "./providers";
 
+// 网页描述跟着界面语言走，写在 providers 里（服务端不知道看的人用哪种语言）
 export const metadata: Metadata = {
   title: "AtlHyper",
-  // 服务端不知道看的人用哪种语言，先写默认语言的；页面起来后由 providers 换成界面语言的
-  description: ROOT_TEXTS[defaultLanguage].description,
 };
 
 /** 根布局：样式、字体、Provider（主题、语言、取数、会话） */

@@ -22,13 +22,12 @@ function SessionBootstrap() {
 }
 
 /** <html lang> 与网页描述跟着界面语言走（根布局里不知道是哪种） */
-function HtmlLang() {
+function DocumentLanguage() {
   const { language } = useI18n();
   useEffect(() => {
     document.documentElement.lang = HTML_LANG[language];
-    document.querySelector('meta[name="description"]')?.setAttribute("content", ROOT_TEXTS[language].description);
   }, [language]);
-  return null;
+  return <meta name="description" content={ROOT_TEXTS[language].description} />;
 }
 
 /** 登录过期：后端不再认这个身份时提示一次，并给去登录的按钮（登录后回到当前页） */
@@ -67,7 +66,7 @@ export function NextProviders({ children }: { children: React.ReactNode }) {
       <SessionBootstrap />
       <UiThemeProvider>
         <I18nProvider>
-          <HtmlLang />
+          <DocumentLanguage />
           <ThemedToaster />
           <SessionExpiryNotice />
           <UnreadableRecovery />
