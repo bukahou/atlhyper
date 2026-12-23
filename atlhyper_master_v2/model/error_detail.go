@@ -60,8 +60,11 @@ type ErrorIncidentView struct {
 	ID          string `json:"id"`
 	SubjectName string `json:"subjectName"`
 	State       string `json:"state"` // 事件的阶段（同事件列表的 state）
-	// Investigation 查到哪一步；ConfidencePct 查完时对根因的把握（0–100，其余为 0）；HasFix 查完时给了改法（方案或代码修改建议）
+	// Investigation 查到哪一步；ConfidencePct 查完时对根本原因的把握（0–100，其余为 0）；HasFix 查完时给了改法（方案或代码修改建议）
 	Investigation string `json:"investigation"`
 	ConfidencePct int    `json:"confidencePct"`
 	HasFix        bool   `json:"hasFix"`
+	// CauseKind 原因分两栏的：查清了哪一样（CauseKind*），CausePct 对那一样的把握（0–100）；以前只有一句的报告、没查完时为空串与 0
+	CauseKind string `json:"causeKind"`
+	CausePct  int    `json:"causePct"`
 }

@@ -38,13 +38,15 @@ const analysisSystem = `你是 AtlHyper 深度分析引擎，负责对高危事�
 [分析要求]
 
 - 根因分析必须基于查询到的数据，不要臆测
-- 如果数据不足以确定根因，在 confidence 中体现（< 0.5），并说明缺少什么信息
 - 处置建议必须具体可执行（如 "kubectl rollout restart deployment/xxx"），不要泛泛而谈
-- 区分 "直接原因" 和 "根本原因"（如 OOMKilled 是直接原因，内存泄漏是根本原因）
+- 直接原因与根本原因分两栏写，各给各的把握：直接原因是什么直接让它出问题的，根本原因是为什么会有这个直接原因
+  （如容器内存超限被终止是直接原因，哪次改动让内存一直涨是根本原因）
+- 没查清是正常结果，不要为了写满而编：数据不足以确定哪一样，就把那一样的 confidence 写低（< 0.5），说得出最可能的就写、说不出就交空串，
+  并在 gap 里写还差什么才能定。不要把直接原因换个说法再写成根本原因
 
-[confidence 评估标准]
+[confidence 评估标准]（直接原因、根本原因各按它评）
 
-- 0.9+: 有明确的错误日志/事件直接指向根因
+- 0.9+: 有明确的错误日志/事件直接指向它
 - 0.7-0.9: 多项数据一致指向某个方向，但缺少直接证据
 - 0.5-0.7: 有线索但不确定，存在多种可能
 - < 0.5: 数据不足，只能给出排查方向
@@ -77,11 +79,10 @@ func BuildAnalysisUserPrompt(ctx *IncidentPromptContext) string {
 
 // PreviousConclusion 上一次深度分析的结论（补充说明后重新调查时带给模型）
 type PreviousConclusion struct {
-	At         string  // 按几点的情况查的、那之后事件变了没有（按事件上下文的时区写好的一句）
-	RootCause  string  // 根因（旧的文字报告是根因分析那段）
-	Confidence float64 // 0–1；旧的文字报告没有，为负数
-	Open       []string
-	Proposals  []string // 上一次给的改动建议的标题；没给为空
+	At        string // 按几点的情况查的、那之后事件变了没有（按事件上下文的时区写好的一句）
+	Cause     string // 原因与把握，写好的一句
+	Open      []string
+	Proposals []string // 上一次给的改动建议的标题；没给为空
 }
 
 // BuildReinvestigationNote 补充说明后重新调查：附在这一次用户消息末尾的两段（处理人的说明、上一次的结论）。
@@ -94,10 +95,7 @@ func BuildReinvestigationNote(requestedBy, note string, prev *PreviousConclusion
 	}
 	fmt.Fprintf(&b, "\n\n## %s补充的说明（这次是重新调查）\n%s", who, note)
 	if prev != nil {
-		fmt.Fprintf(&b, "\n\n## 上一次调查的结论（%s）\n- 根因：%s", prev.At, prev.RootCause)
-		if prev.Confidence >= 0 {
-			fmt.Fprintf(&b, "（把握 %.0f%%）", prev.Confidence*100)
-		}
+		fmt.Fprintf(&b, "\n\n## 上一次调查的结论（%s）\n- %s", prev.At, prev.Cause)
 		if len(prev.Open) > 0 {
 			fmt.Fprintf(&b, "\n- 还不确定：%s", strings.Join(prev.Open, "；"))
 		}

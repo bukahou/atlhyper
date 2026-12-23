@@ -19,8 +19,8 @@ export function investigationStateOf(inv: Pick<IncidentInvestigation, "status" |
   return inv.status === "done" ? inv.conclusion || "found" : inv.status;
 }
 
-/** 主卡的几种：查清了 / 没查清 / 正在查 / 没查完 / 没查过 / 计划内 / 没有权限看原因 */
-export type MainKind = "found" | "unclear" | "running" | "failed" | "none" | "planned" | "locked";
+/** 主卡的几种：查清了 / 只查清了直接原因 / 没查清 / 正在查 / 没查完 / 没查过 / 计划内 / 没有权限看原因 */
+export type MainKind = "found" | "partial" | "unclear" | "running" | "failed" | "none" | "planned" | "locked";
 
 /** 计划内又没查过的先说为什么断；没有读结论的权限只说查没查清 */
 export function mainKind(x: Pick<IncidentDetail, "expected">, state: InvestigationState, canRead: boolean): MainKind {
@@ -29,7 +29,7 @@ export function mainKind(x: Pick<IncidentDetail, "expected">, state: Investigati
 }
 
 /** 结论长的几种主卡比侧卡高；其余几种短，下面把时间线接上来，不留一大片空白 */
-export const isTall = (kind: MainKind) => kind === "found" || kind === "unclear";
+export const isTall = (kind: MainKind) => kind === "found" || kind === "partial" || kind === "unclear";
 
 export interface MomentRow {
   kind: IncidentMoment["kind"];

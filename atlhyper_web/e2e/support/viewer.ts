@@ -81,7 +81,7 @@ const TRIMS: Partial<Record<RouteKey, Trim>> = {
     ...(!can("traces.read") && { stack: null, codeLocation: null, samples: [], sampleCommon: { sameMessage: false, message: "", sameRequest: false, rootService: "", rootOperation: "" } }),
     ...(!can("logs.read") && { logs: [] }),
     locks: { content: !can("traces.read"), logs: !can("logs.read") },
-    incident: body.incident && !can("ai.analyze") ? { ...(body.incident as Json), investigation: "hidden", confidencePct: 0, hasFix: false } : body.incident,
+    incident: body.incident && !can("ai.analyze") ? { ...(body.incident as Json), investigation: "hidden", confidencePct: 0, hasFix: false, causeKind: "", causePct: 0 } : body.incident,
   }),
   "GET /api/v2/aiops/incidents": (body, can) => ({
     ...body,

@@ -2,6 +2,7 @@
  * 每页顶上那句结论的句子模板（代码 → 句子）。代码清单与后端一致（规格里的 InsightCode），日文在 ui-insight-ja.ts。
  */
 import type { InsightCode } from "@/api/insight";
+import { causePhrasesZh } from "./ui-cause-zh";
 import { profilesZh } from "./ui-profiles-zh";
 
 export const insightZh = {
@@ -138,8 +139,6 @@ export const insightZh = {
     "brief.incident_more": "另外还有 {count} 起事件在进行。",
     "brief.incident_clearing": "风险已经回落，再稳 {remainingSeconds} 没回升就进入恢复观察。",
     "brief.ingress_status": "按目标窗口（{span}）算，{total} 个有请求的入口里 {healthy} 个达标。",
-    "brief.incident_investigation": "调查定的根因：{statement}",
-    "brief.incident_investigation_earlier": "上一轮（{at}）调查定的根因：{statement}（这一轮还没有调查结论）",
     "brief.incidents_unknown": "读不到事件汇总，现在有没有事件说不准，去事件页看一下。",
     "brief.recent_incidents": "最近 7 天有 {count} 起事件，都已恢复。",
     "brief.recent_incidents_recovering": "最近 7 天有 {count} 起事件，风险都已回落，其中 {recovering} 起还在恢复观察。",
@@ -267,7 +266,7 @@ export const insightZh = {
     "evidence.call_not_reached": "调用方记到的失败，被调方几乎没有记录：请求可能没到被调方",
     "evidence.call_response_lost": "被调方记到了这些请求且多数成功，调用方却失败了：回包可能没回来",
     "evidence.call_basis_callee": "按被调方记录算，调用失败可能漏算",
-    "why.investigation_root": "调查认为根因在这里（把握 {pct}%）：{statement}",
+    ...causePhrasesZh,
     "why.investigation_confirmed": "调查认为（把握 {pct}%）：{statement}（依据：{basis}）",
     "why.investigation_ruled_out": "调查认为可以排除它（把握 {pct}%）：{statement}（依据：{basis}）",
     "why.investigation_open": "调查还没定（把握 {pct}%）：{statement}（{basis}）",

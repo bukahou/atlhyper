@@ -126,33 +126,39 @@ func objectKeys(t *testing.T, raw json.RawMessage) []string {
 }
 
 // strict 下 Claude 按 schema 里字段的顺序生成参数，写过的字段之前的字段就回不去了：
-// 发出去的顺序必须是结构体里的顺序（先写改什么、改哪个对象，再写容器、改成多少；先写判断，再写依据）。
+// 发出去的顺序必须是结构体里的顺序（先写改什么、改哪个对象，再写容器、改成多少；先写判断，再写依据；先写直接原因，再写根本原因与还差什么）。
 // 字母序时 container 排在 kind 前、limits 排在 target 前，模型先写了 kind 和 target，就再也写不出这几项
-const reportWireOutline = `$ "object" {summary rootCause confirmed ruledOut open confidence proposals} required=[summary rootCause confirmed ruledOut open confidence proposals] additionalProperties=false
+const reportWireOutline = `$ "object" {summary causes confirmed ruledOut open proposals} required=[summary causes confirmed ruledOut open proposals] additionalProperties=false
 $.summary "string"
-$.rootCause "object" {statement entityKey} required=[statement] additionalProperties=false
-$.rootCause.statement "string"
-$.rootCause.entityKey "string"
-$.confirmed ["null","array"]
+$.causes "object" {direct root gap} required=[direct root gap] additionalProperties=false
+$.causes.direct "object" {statement entityKey confidence} required=[statement entityKey confidence] additionalProperties=false
+$.causes.direct.statement "string"
+$.causes.direct.entityKey "string"
+$.causes.direct.confidence "number"
+$.causes.root "object" {statement entityKey confidence} required=[statement entityKey confidence] additionalProperties=false
+$.causes.root.statement "string"
+$.causes.root.entityKey "string"
+$.causes.root.confidence "number"
+$.causes.gap "string"
+$.confirmed "array"
 $.confirmed[] "object" {statement basis entityKey key} required=[statement basis key] additionalProperties=false
 $.confirmed[].statement "string"
 $.confirmed[].basis "string"
 $.confirmed[].entityKey "string"
 $.confirmed[].key "string"
-$.ruledOut ["null","array"]
+$.ruledOut "array"
 $.ruledOut[] "object" {statement basis entityKey key} required=[statement basis key] additionalProperties=false
 $.ruledOut[].statement "string"
 $.ruledOut[].basis "string"
 $.ruledOut[].entityKey "string"
 $.ruledOut[].key "string"
-$.open ["null","array"]
+$.open "array"
 $.open[] "object" {statement basis entityKey key} required=[statement basis key] additionalProperties=false
 $.open[].statement "string"
 $.open[].basis "string"
 $.open[].entityKey "string"
 $.open[].key "string"
-$.confidence "number"
-$.proposals ["null","array"]
+$.proposals "array"
 $.proposals[] "object" {title rationale command change} required=[title rationale] additionalProperties=false
 $.proposals[].title "string"
 $.proposals[].rationale "string"
@@ -232,9 +238,10 @@ func TestPostmortemTool_ClaudeWireSchema(t *testing.T) {
 // liveShapedReport 改了字段顺序之后 claude-haiku-5-5 在 strict 下实际交上来的形状（合成的测试内容）：
 // 字段按结构体顺序，改动里带着容器与改成多少
 const liveShapedReport = `{"summary": "Deployment demo/web-app 的容器 web 最近 1 小时因内存超限被终止 12 次，当前 limits.memory 为 32Mi。",
- "rootCause": {"statement":"容器 web 的 limits.memory 为 32Mi，低于运行所需，反复被内存超限终止"},
+ "causes": {"direct": {"statement":"容器 web 反复被内存超限终止","entityKey":"demo/deployment/web-app","confidence":0.95},
+   "root": {"statement":"容器 web 的 limits.memory 为 32Mi，低于运行所需","entityKey":"demo/deployment/web-app","confidence":0.8}, "gap": ""},
  "confirmed": [{"statement":"容器 web 因内存超限被终止频繁发生","basis":"最近 1 小时被终止 12 次","entityKey":"demo/deployment/web-app","key":"oom-kill"}],
- "ruledOut": [], "open": [], "confidence": 0.8,
+ "ruledOut": [], "open": [],
  "proposals": [{"title":"把容器 web 的 limits.memory 从 32Mi 提高到 64Mi","rationale":"32Mi 不够用，提高到 64Mi 以免反复被终止；requests 不改",
    "change":{"kind":"set_resources","target":{"kind":"Deployment","namespace":"demo","name":"web-app"},"container":"web","limits":{"memory":"64Mi"}}}]}`
 

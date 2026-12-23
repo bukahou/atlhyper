@@ -181,6 +181,8 @@ export const errorsZh = {
       incident: "{subject} 的事件，{state}",
       investigation: { hidden: "", none: "AtlHyper 还没查", running: "AtlHyper 正在查", done: "AtlHyper 查过：把握 {pct}%", failed: "AtlHyper 没查完" } satisfies Record<Incident["investigation"], string>,
       doneFix: "AtlHyper 查过：把握 {pct}%，有改法",
+      partial: "AtlHyper 查清了直接原因（把握 {pct}%），根本原因还不确定",
+      partialFix: "AtlHyper 查清了直接原因（把握 {pct}%），根本原因还不确定；有改法",
     },
     path: {
       title: "从哪调过来的",

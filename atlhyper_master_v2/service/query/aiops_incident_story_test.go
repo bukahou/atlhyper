@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -36,6 +37,13 @@ func storyReport(confidence, tail string) reportsOf {
 		Findings: `{"summary":"s","rootCause":{"statement":"r"},"confirmed":[],"ruledOut":[],"open":[],"confidence":` + confidence + tail + `}`}}}
 }
 
+// storyCauses 原因分两栏的报告：两样的把握与查清没有
+func storyCauses(direct, root string, directClear, rootClear bool) reportsOf {
+	return reportsOf{list: []*database.AIReport{{ID: 7, Role: "analysis", CreatedAt: storyMin(20), Findings: fmt.Sprintf(
+		`{"summary":"s","causes":{"direct":{"statement":"a","entityKey":"","confidence":%s,"clear":%t},"root":{"statement":"b","entityKey":"","confidence":%s,"clear":%t},"gap":"g"},`+
+			`"rootCause":{"statement":"a b"},"confirmed":[],"ruledOut":[],"open":[],"confidence":%s}`, direct, directClear, root, rootClear, root)}}}
+}
+
 // 事件页的几种情况：原因查到哪一步、来龙去脉的时刻
 func TestIncidentStory(t *testing.T) {
 	ptr := func(at time.Time) *time.Time { return &at }
@@ -66,6 +74,9 @@ func TestIncidentStory(t *testing.T) {
 		{"老错误又出现：另列第一次出错", base(recovered), storyReport("0.9", strings.Replace(storyOrigin, "%s", "2026-12-19T10:10:00Z", 1)), enricher.AnalysisJob{},
 			"found", "started recovered", "changed live first_seen started recovered"},
 		{"查完没查清：把握不到门槛", base(nil), storyReport("0.4", ""), enricher.AnalysisJob{}, "unclear", "started", "started"},
+		{"原因分两栏：都查清了", base(nil), storyCauses("0.9", "0.8", true, true), enricher.AnalysisJob{}, "found", "started", "started"},
+		{"原因分两栏：只查清了直接原因", base(nil), storyCauses("0.9", "0.4", true, false), enricher.AnalysisJob{}, "partial", "started", "started"},
+		{"原因分两栏：都没查清", base(nil), storyCauses("0.5", "0.3", false, false), enricher.AnalysisJob{}, "unclear", "started", "started"},
 		{"正在查", base(nil), reportsOf{}, enricher.AnalysisJob{IncidentID: "inc-1", State: enricher.JobRunning, StartedAt: storyMin(1)}, "running", "started", ""},
 		{"没查过", base(nil), reportsOf{}, enricher.AnalysisJob{}, "none", "started", ""},
 		{"计划内（发布）：发布、断开、恢复、关闭", base(func(d *aiops.IncidentDetail) {

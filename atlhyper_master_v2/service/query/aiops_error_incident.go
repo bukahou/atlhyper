@@ -37,6 +37,10 @@ func (q *AIOpsQuery) ErrorIncident(ctx context.Context, incidentID string, canRe
 	out.Investigation = inv.Status
 	if inv.Status == model.InvestigationDone {
 		out.ConfidencePct = int(math.Round(inv.Findings.Confidence * 100))
+		if c := inv.Findings.Causes; c != nil {
+			lead := c.Lead()
+			out.CauseKind, out.CausePct = lead.Kind, int(math.Round(lead.Confidence*100))
+		}
 		out.HasFix = len(inv.Proposals) > 0 || len(inv.Findings.CodeFixes) > 0
 	}
 	return out

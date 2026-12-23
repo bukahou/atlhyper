@@ -86,7 +86,7 @@ func TestReportTool_IssuesCarrySection(t *testing.T) {
 	for _, is := range toolkit.Issues(err) {
 		got[is.Field] = is.Section
 	}
-	want := map[string]string{"summary": SectionSummary, "confirmed[0].basis": SectionConfirmed, "confidence": SectionConfidence}
+	want := map[string]string{"summary": SectionSummary, "confirmed[0].basis": SectionConfirmed, "causes.root.confidence": SectionRootCause}
 	for f, s := range want {
 		if got[f] != s {
 			t.Errorf("%s 的栏：%q，要 %q（全部：%v）", f, got[f], s, got)

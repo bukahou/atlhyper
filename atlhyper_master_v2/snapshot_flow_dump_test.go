@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // flowTables 比对哪些表的整张内容。orderBy 非空的按它排（先后也是结果的一部分），其余按内容排
@@ -58,12 +59,32 @@ func (r *flowRig) table(name, orderBy string) []string {
 			}
 			row[c] = vals[i]
 		}
+		r.oneCause(row)
 		raw, err := json.Marshal(row)
 		r.must(err)
 		out = append(out, flowRandomID.ReplaceAllString(string(raw), "*"))
 	}
 	r.must(rows.Err())
 	return out
+}
+
+// oneCause 调查报告里的原因按根本原因那一句比对：基准录的时候报告里只有一句，这里比的是快照怎么走成事件与方案，
+// 两样原因怎么存由 enricher 的测试管
+func (r *flowRig) oneCause(row map[string]any) {
+	raw, _ := row["findings"].(string)
+	if raw == "" {
+		return
+	}
+	var f model.InvestigationFindings
+	r.must(json.Unmarshal([]byte(raw), &f))
+	if f.Causes == nil {
+		return
+	}
+	f.RootCause = model.InvestigationRoot{Statement: f.Causes.Root.Statement, EntityKey: f.Causes.Root.EntityKey}
+	f.Causes = nil
+	one, err := json.Marshal(f)
+	r.must(err)
+	row["findings"], row["root_cause_analysis"] = string(one), f.RootCause.Statement
 }
 
 // names 事件号、方案与指令的编号 → 稳定的名字，与事件号 → 主体键：事件按集群、主体、开立先后编，其余按抹掉编号之后的内容排了再编

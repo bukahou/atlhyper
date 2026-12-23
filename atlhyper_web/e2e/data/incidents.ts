@@ -161,7 +161,12 @@ export const investigation: Schemas["IncidentInvestigation"] = {
   status: "done", errorCode: "", reportId: 301, startedAt: ago(35 * MINUTE), trigger: "state_escalated", durationMs: 184000, structured: true,
   findings: {
     summary: "Order history queries in checkout started scanning the whole table after release 3.5.6 removed the index hint.",
-    rootCause: { statement: "Release 3.5.6 of checkout reads the order history without a limit, so every request scans the orders table.", entityKey: "shop/service/checkout" },
+    causes: {
+      direct: { statement: "Every order history request scans the whole orders table, so checkout waits on orders-db.", entityKey: "data/pod/orders-db-0", confidence: 0.93, clear: true },
+      root: { statement: "Release 3.5.6 of checkout reads the order history without a limit.", entityKey: "shop/service/checkout", confidence: 0.86, clear: true },
+      gap: "",
+    },
+    rootCause: { statement: "直接原因：Every order history request scans the whole orders table, so checkout waits on orders-db。根本原因：Release 3.5.6 of checkout reads the order history without a limit。", entityKey: "shop/service/checkout" },
     confirmed: [point("P95 of checkout rose from 230 ms to 1.2 s eleven minutes after the release.", "query_service shop/checkout"), point("71% of the request time is spent in SELECT orders.", "query_traces")],
     ruledOut: [point("The node is not short of CPU.", "query_nodes node-2")],
     open: [point("Whether other callers of orders-db slow down as well.", "")],
@@ -180,8 +185,36 @@ export const investigation: Schemas["IncidentInvestigation"] = {
     { round: 2, tool: "query_traces", target: "shop/checkout", summary: "", withheld: null, changes: [], rejections: [], redacted: 0, narrowed: null },
   ],
   model: "example-model", tokensIn: 182000, tokensOut: 6400, requestedBy: "", note: "", noteMaxLength: 500,
-  history: [{ reportId: 301, startedAt: ago(35 * MINUTE), trigger: "state_escalated", requestedBy: "", note: "", rootCause: "Release 3.5.6 of checkout reads the order history without a limit.", confidence: 0.86, structured: true, outdated: "" }],
+  history: [
+    { reportId: 300, startedAt: ago(38 * MINUTE), trigger: "state_escalated", requestedBy: "", note: "", rootCause: "直接原因：orders-db ran out of memory。根本原因还不确定。还差：the memory curve before the kill。", confidence: 0.3, structured: true, outdated: "",
+      lead: { kind: "direct", statement: "orders-db ran out of memory", confidence: 0.9, gap: "the memory curve before the kill" } },
+    { reportId: 299, startedAt: ago(40 * MINUTE), trigger: "incident_created", requestedBy: "", note: "", rootCause: "The database is slow, probably after the release.", confidence: 0.55, structured: true, outdated: "" },
+  ],
   reportRejections: 0, rejectedParts: [], queuedBehind: 0, groupJoinedAfter: 0, adviceStatus: "current", adviceChangedAt: "", evidenceAt: ago(38 * MINUTE), outdated: "", lastFailure: null, rejections: [], rejectedAt: "", budgetSkip: null,
+};
+
+/** 只查清了直接原因：根本原因有个猜测，还差一样数据 */
+export const halfInvestigation: Schemas["IncidentInvestigation"] = {
+  ...investigation, conclusion: "partial",
+  findings: {
+    ...investigation.findings, confidence: 0.4,
+    causes: { direct: investigation.findings.causes!.direct, root: { statement: "The orders table outgrew the memory of orders-db.", entityKey: "", confidence: 0.4, clear: false }, gap: "orders-db does not report its own metrics." },
+  },
+};
+
+/** 一样都没查清，也说不出最可能的根本原因 */
+export const unclearInvestigation: Schemas["IncidentInvestigation"] = {
+  ...halfInvestigation, conclusion: "unclear",
+  findings: {
+    ...halfInvestigation.findings, confidence: 0.1,
+    causes: { direct: { statement: "checkout may be waiting on orders-db.", entityKey: "", confidence: 0.5, clear: false }, root: { statement: "", entityKey: "", confidence: 0.1, clear: false }, gap: "There are no traces for this period." },
+  },
+};
+
+/** 以前的报告：原因只有一段话，把握只有一个 */
+export const oldInvestigation: Schemas["IncidentInvestigation"] = {
+  ...investigation,
+  findings: { ...investigation.findings, causes: undefined, confidence: 0.82, rootCause: { statement: "直接原因：the order history query scans the table。根本原因：release 3.5.6 dropped the limit。", entityKey: "" } },
 };
 
 export const notInvestigated: Schemas["IncidentInvestigation"] = {
