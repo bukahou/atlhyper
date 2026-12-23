@@ -4,13 +4,11 @@ import (
 	"fmt"
 	"testing"
 	"time"
-
-	"AtlHyper/common/norace"
 )
 
 // 请求少到平时的两成要报，少一半、少四成是常事不报；请求多的、不多的服务都一样
 func TestHowManyFewerRequestsCount(t *testing.T) {
-	if norace.Rerun(t, "TestHowManyFewerRequestsCount") {
+	if withoutRace.Rerun(t, "TestHowManyFewerRequestsCount") {
 		return
 	}
 	broke := simEpoch.Add(simStart + 2*time.Hour + 7*time.Minute)

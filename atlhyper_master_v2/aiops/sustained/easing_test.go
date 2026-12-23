@@ -3,13 +3,11 @@ package sustained
 import (
 	"testing"
 	"time"
-
-	"AtlHyper/common/norace"
 )
 
 // 坏了几分钟就好了的：好了两分半之后（坏得比 5 分钟短的，从出事起 6 分钟）不再给新证据，不会因此告诉人
 func TestBriefTroubleIsNotNewEvidenceOnceOver(t *testing.T) {
-	if norace.Rerun(t, "TestBriefTroubleIsNotNewEvidenceOnceOver") {
+	if withoutRace.Rerun(t, "TestBriefTroubleIsNotNewEvidenceOnceOver") {
 		return
 	}
 	begin := simEpoch.Add(simStart)
@@ -49,7 +47,7 @@ func TestBriefTroubleIsNotNewEvidenceOnceOver(t *testing.T) {
 
 // 一直坏着、一阵多一阵少的，照样到得了告诉人那一步
 func TestLastingTroubleStaysNewEvidence(t *testing.T) {
-	if norace.Rerun(t, "TestLastingTroubleStaysNewEvidence") {
+	if withoutRace.Rerun(t, "TestLastingTroubleStaysNewEvidence") {
 		return
 	}
 	broke := simEpoch.Add(simStart + 2*time.Hour + 7*time.Minute)
