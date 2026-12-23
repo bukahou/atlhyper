@@ -215,6 +215,7 @@ export const notifyJa: typeof notifyZh = {
     silenced: "再送待ちの間にサイレンスされました",
     source_disabled: "再送待ちの間にこの種類の通知がオフになりました",
     resolved_disabled: "再送待ちの間に復旧メッセージがオフになりました",
+    outdated: "Master が長く停止していて、起動した時点ですでに終わっていました",
   } satisfies Record<NotifyDeliveryErrorKind, string>,
   showError: "原文",
   showMessage: "送信した内容",

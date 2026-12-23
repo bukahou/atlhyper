@@ -173,6 +173,7 @@ const (
 	errorSilenced         = "silenced"           // 被静默了
 	errorSourceDisabled   = "source_disabled"    // 这一类告警的通知关掉了
 	errorResolvedDisabled = "resolved_disabled"  // 恢复消息关掉了
+	errorOutdated         = "outdated"           // 停了很久才起来，要说的「正在发生」已经过去（见 long_gap.go）
 )
 
 // recordSendResult 记下一次发送的结果：成功即结束；失败则安排重试，重试用尽后放弃。
