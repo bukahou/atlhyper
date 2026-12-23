@@ -21,7 +21,8 @@ export default defineConfig({
   // 不重试：数据、时间都是固定的，时好时坏就是有问题，要查
   retries: 0,
   workers: process.env.CI ? 3 : 2,
-  timeout: 20_000,
+  // CI 的机器大约慢一倍
+  timeout: process.env.CI ? 40_000 : 20_000,
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     browserName: "chromium",

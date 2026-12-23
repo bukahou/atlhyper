@@ -139,6 +139,26 @@ func TestAutoInvestigations_ManualDoesNotWait(t *testing.T) {
 	}
 }
 
+// 停机时前面的那起也在结束、名额跟着空出来：名额与停机同时等到，排着的一次都不开始
+func TestAutoInvestigations_SlotFreedByStop(t *testing.T) {
+	for range 50 {
+		e := NewEnricher(parallelRepo{mockIncidentRepo: sandboxIncident()}, &safeReportRepo{}, newMockAIService(""))
+		e.SetMaxAutoInvestigations(1)
+		req := autoRequest("inc-1")
+		entry := e.jobs.start(req, 1)
+		e.Stop()
+		if _, started := e.waitForSlot(entry, req); started {
+			t.Fatal("正在停机，排着的不该开始")
+		}
+		if job, _ := e.AnalysisStatus("inc-1"); job.State == JobRunning {
+			t.Fatalf("停机后不再是进行中：%+v", job)
+		}
+		if n := len(e.autoSlots); n != 0 {
+			t.Fatalf("名额还回去：还占着 %d 个", n)
+		}
+	}
+}
+
 // 排着队时停机：不调模型，也不记「没有完成」（重启后按没做的再定）
 func TestAutoInvestigations_StopWhileQueued(t *testing.T) {
 	svc := &gatedAI{mockAIService: newMockAIService(""), release: make(chan struct{})}

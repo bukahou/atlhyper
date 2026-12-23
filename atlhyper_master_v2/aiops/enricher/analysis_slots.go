@@ -30,17 +30,20 @@ func (s autoSlots) release() { <-s }
 func (e *Enricher) waitForSlot(entry *AnalysisJob, req AnalysisRequest) (release func(), started bool) {
 	select {
 	case e.autoSlots <- struct{}{}:
-		if e.dueStill(entry, req) && e.jobs.begin(entry) {
+		// 停机时前面的也在结束，名额与停机会同时等到：不开始
+		if !e.stopping() && e.dueStill(entry, req) && e.jobs.begin(entry) {
 			return e.autoSlots.release, true
 		}
 		e.autoSlots.release()
 	case <-entry.replaced:
-		log.Info("排队的自动调查由人点的那次接过去", "incident", entry.IncidentID)
 	case <-e.lifetime().Done():
-		if e.jobs.begin(entry) {
-			e.jobs.finish(entry.IncidentID, errStopping)
-			log.Info("停机，排队的自动调查没有开始", "incident", entry.IncidentID)
-		}
+	}
+	switch {
+	case !e.jobs.isCurrent(entry):
+		log.Info("排队的自动调查不查了：由人点的那次接过去，或轮到时已不该查", "incident", entry.IncidentID)
+	case e.jobs.begin(entry):
+		e.jobs.finish(entry.IncidentID, errStopping)
+		log.Info("停机，排队的自动调查没有开始", "incident", entry.IncidentID)
 	}
 	return nil, false
 }
