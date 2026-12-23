@@ -37,23 +37,6 @@ type ChangeQuery struct {
 	watch    watchStartReader // 可选：从什么时候开始看这个集群（再往前没在看，不能说成没有变更）
 }
 
-// watchStartReader 从什么时候开始看一个集群，没记过为零值（database.ClusterWatchRepository 满足）
-type watchStartReader interface {
-	StartedAt(ctx context.Context, clusterID string) (time.Time, error)
-}
-
-// watchedWithin 从什么时候开始看这个集群，落在 from 之后才给（见 model.WatchedWithin）；没接上时为 nil
-func watchedWithin(ctx context.Context, watch watchStartReader, clusterID string, from time.Time) (*string, error) {
-	if watch == nil {
-		return nil, nil
-	}
-	started, err := watch.StartedAt(ctx, clusterID)
-	if err != nil {
-		return nil, fmt.Errorf("读从什么时候开始看这个集群: %w", err)
-	}
-	return model.WatchedWithin(started, from), nil
-}
-
 // auditReader 审计记录（database.AuditRepository 满足）
 type auditReader interface {
 	List(ctx context.Context, opts database.AuditQueryOpts) ([]*database.AuditLog, error)
@@ -140,42 +123,6 @@ func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery)
 		out.NextOffset = &next
 	}
 	return out, nil
-}
-
-// changeRowsSlack 取几行时先多取几条：同一次发布的几个组件合成一行后仍够数
-const changeRowsSlack = 40
-
-// ListChangeRows 变更列表的行（同一次发布的几个组件合成一行）；offset 与 limit 都按行数。
-// 每次都从时间窗里最新的一条合起，同一个时间窗往前翻页时一次发布不会被切成两行
-func (q *ChangeQuery) ListChangeRows(ctx context.Context, in model.ChangeListQuery) (*model.ChangeRowsResponse, error) {
-	want := in.Offset + in.Limit
-	flat := in
-	flat.Offset = 0
-	for flat.Limit = want + changeRowsSlack; ; flat.Limit *= 2 {
-		res, err := q.ListChanges(ctx, flat)
-		if err != nil {
-			return nil, err
-		}
-		rows := changes.ReleaseRows(res.Items)
-		if res.NextOffset != nil && !rowsSettled(rows, want, res.Items) {
-			continue
-		}
-		out := &model.ChangeRowsResponse{Rows: rows[min(in.Offset, len(rows)):min(want, len(rows))], Total: res.Total, Filters: res.Filters, RecordedSince: res.RecordedSince}
-		if len(rows) > want {
-			out.NextOffset = &want
-		}
-		return out, nil
-	}
-}
-
-// rowsSettled 前 want 行不会再变：后面还有别的行，且取到的已经早过最后那一行还可能并进来的时间
-func rowsSettled(rows []model.ChangeRow, want int, items []model.ChangeItem) bool {
-	if len(rows) <= want {
-		return false
-	}
-	last, err1 := time.Parse(time.RFC3339, rows[want-1].At)
-	oldest, err2 := time.Parse(time.RFC3339, items[len(items)-1].At)
-	return err1 != nil || err2 != nil || last.Sub(oldest) > changes.ReleaseWithin
 }
 
 // commandItems 写指令；方案下发的（方案那一路已经记了执行与改回）与已认作某条变更来源的（那条变更就是它）不再另列

@@ -241,12 +241,6 @@ const (
 	PreviewNoCertHistory = "cert_history" // 证书剩余天数只有最新一次，没有历史
 )
 
-// 回放的天数与列出的触发条数上限
-const (
-	PreviewDays     = 7
-	MaxPreviewFires = 20
-)
-
 // ConditionInput 新建 / 修改的请求体（线的单位由指标决定，不由请求给）
 type ConditionInput struct {
 	ClusterID  string          `json:"clusterId"`

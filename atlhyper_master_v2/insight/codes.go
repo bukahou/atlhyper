@@ -148,12 +148,11 @@ const (
 	CodeIncidentsCalmLost = "incidents.calm_lost" // {count, lost}：没有进行中的，最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
 	// CodeIncidentsCalmRecovering {count, recovering}：没有进行中的，最近 7 天几起，风险都已回落，其中几起还在恢复观察（不说「都已恢复」）
 	CodeIncidentsCalmRecovering = "incidents.calm_recovering"
-	CodeIncidentsQuietWeek      = "incidents.quiet_week"  // {}：最近 7 天没有事件
-	CodeIncidentsQuietSince     = "incidents.quiet_since" // {at}：从 at 才开始看，到现在没有事件（看了不满 7 天，不说「最近 7 天没有」）
-	CodeIncidentsMTTR           = "incidents.mttr"        // {count, mttrSeconds}：已恢复的几起、从开始到风险回落的平均秒数
-	CodeIncidentsRecurring      = "incidents.recurring"   // {name, count}：30 天内出事最多的主体（≥ 2 次才提）
-	CodeIncidentsClearing       = "incidents.clearing"    // {count}：进行中的里有几起风险已回落、正在确认
-	CodeIncidentsMember         = "incidents.member"      // {subject, root}：进行中的这一起挂在哪一起源头下（列表里在源头那一行下面）
+	CodeIncidentsQuietWeek      = "incidents.quiet_week" // {}：最近 7 天没有事件
+	CodeIncidentsMTTR           = "incidents.mttr"       // {count, mttrSeconds}：已恢复的几起、从开始到风险回落的平均秒数
+	CodeIncidentsRecurring      = "incidents.recurring"  // {name, count}：30 天内出事最多的主体（≥ 2 次才提）
+	CodeIncidentsClearing       = "incidents.clearing"   // {count}：进行中的里有几起风险已回落、正在确认
+	CodeIncidentsMember         = "incidents.member"     // {subject, root}：进行中的这一起挂在哪一起源头下（列表里在源头那一行下面）
 	// 总览简报：标题
 	CodeBriefIncidentRoot   = "brief.incident_root"   // {subject, root}：源头与主体不同
 	CodeBriefIncidentSignal = "brief.incident_signal" // {subject, signal}：signal 是事件主证据的信号代码
@@ -164,7 +163,6 @@ const (
 	CodeBriefIncidentCoGroup = "brief.incident_cogroup"
 	CodeBriefCalm            = "brief.calm"           // {entities}：AIOps 看着的实体数
 	CodeBriefCalmPlain       = "brief.calm_plain"     // {}
-	CodeBriefCalmLearning    = "brief.calm_learning"  // {at}：刚开始看，没发现问题，各项平时的水平还在学（不说「一切正常」「在平时的范围内」）
 	CodeBriefCalmAnomalies   = "brief.calm_anomalies" // {count}：没有事件，但有几个实体有异常信号（还没到开事件）
 	CodeBriefCalmIngress     = "brief.calm_ingress"   // {count, total}：没有事件，但判得出的入口里有几个没达标（与 SLO 页同一份汇总）
 	// 总览简报：正文
@@ -182,7 +180,6 @@ const (
 	// CodeBriefRecentIncidentsRecovering {count, recovering}：最近 7 天几起，风险都已回落，其中几起还在恢复观察
 	CodeBriefRecentIncidentsRecovering = "brief.recent_incidents_recovering"
 	CodeBriefQuietWeek                 = "brief.quiet_week"    // {}
-	CodeBriefQuietSince                = "brief.quiet_since"   // {at}：从 at 才开始看，到现在没有事件
 	CodeBriefTightestNode              = "brief.tightest_node" // {node, pct}：内存用得最多的节点
 	// 总览四个数下面那句
 	CodeKPISteady = "kpi.steady" // {}
@@ -324,7 +321,6 @@ const (
 	CodeChangesDeployBeforeOnset = "changes.deploy_before_onset" // {namespace, name, at, minutes}：源头开始前不久同命名空间有发布
 	CodeChangesNoDeploy24h       = "changes.no_deploy_24h"       // {}：开始前 24 小时没有发布
 	CodeChangesRecordingGap      = "changes.recording_gap"       // {at}：这段时间里 AtlHyper 重启过，变更记录可能有缺口
-	CodeChangesRecordingStarted  = "changes.recording_started"   // {at}：从 at 才开始看这个集群，再往前有没有变更不知道
 	CodeChangesOwnerUnrecorded   = "changes.owner_unrecorded"    // {pod, kind, namespace, name}：Pod 的属主是 AtlHyper 不记录变更的对象（自定义资源等）
 	// 入口事件的变更为什么有关（ChangeItem.related）：路径上的组件
 	CodeChangesRelatedEntryDeclared        = "changes.related_entry_declared"         // {}：入口路径上的共用组件（集群设置里声明的）

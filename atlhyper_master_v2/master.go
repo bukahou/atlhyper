@@ -375,9 +375,8 @@ func NewMaster() (*Master, error) {
 		LogGaps:         logGaps,
 		AIToolView:      toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
 		About:           query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
-		ChangeEventRepo: db.ChangeEvents,
-		WatchStart:      db.ClusterWatch,
-		ActionPlanRepo:  db.ActionPlans,
+		ChangeEventRepo: db.ChangeEvents, WatchStart: db.ClusterWatch,
+		ActionPlanRepo: db.ActionPlans,
 
 		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量
 		Evidence: query.EvidenceSources{ProbeHosts: probeSvc, Agent: agentEvidence, Errors: errorGroups,
