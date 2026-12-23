@@ -64,6 +64,14 @@ var declineFaults = []detectionScenario{
 		},
 	},
 	{
+		name: "请求量掉到平时的两成，Pod 都好着", group: groupFault, usual: shortUsual,
+		want: detectionAnswer{on: onApp("shop", "cart"), within: 15 * time.Minute, tell: true, toldWithin: 20 * time.Minute, notices: 3, recovers: true},
+		play: func(p *detectionPlay) {
+			p.w.app("cart").rate = steps(p.broke, 1, 0.2)
+			p.goesOn(45 * time.Minute)
+		},
+	},
+	{
 		name: "数据库连接慢慢占满：先是越来越慢，后来开始报错", group: groupFault, usual: shortUsual,
 		// 半小时里慢到六倍；从第十分钟起开始有失败，四十分钟时到百分之四
 		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 30 * time.Minute, tell: true, toldWithin: 35 * time.Minute, notices: 3, recovers: true},

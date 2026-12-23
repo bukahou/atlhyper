@@ -51,6 +51,15 @@ var changeScenes = []detectionScenario{
 		},
 	},
 	{
+		name: "只坏一次：两分钟里三成请求失败，自己好了", group: groupNormal, usual: shortUsual,
+		want: detectionAnswer{also: append(onApp("shop", "checkout"), callersOfCheckout...)}, // 记下来可以，不该告诉人
+		play: func(p *detectionPlay) {
+			p.w.app("checkout").fails = during(p.broke, 2*time.Minute, 0.002, 0.3)
+			p.live(10 * time.Minute)
+			p.steady(40 * time.Minute)
+		},
+	},
+	{
 		name: "新版本上线后请求量少了一半，从此就这么多", group: groupNormal, usual: shortUsual,
 		play: func(p *detectionPlay) {
 			a := p.w.app("catalog")
