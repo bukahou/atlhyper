@@ -230,7 +230,7 @@ func (c *clusterTrack) judge(r Round) {
 			case KindLogs:
 				v = tr.judgeLogs(u, now, r.At)
 			case KindRequests:
-				if v = tr.judgeRequests(u, now, r.At); v.worse && (!r.Around.tracesArriving(r.OTel, key, r.At) || e == nil && c.lossExplained(tr, v, r)) {
+				if v = tr.judgeRequests(u, now, r.At); v.worse && (!c.tracesArriving(r.OTel, key, r.At) || e == nil && c.lossExplained(tr, v, r)) {
 					v = verdict{}
 				}
 			}

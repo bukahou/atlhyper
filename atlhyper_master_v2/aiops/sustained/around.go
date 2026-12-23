@@ -45,16 +45,16 @@ const (
 	movedTimes = 1.5
 )
 
-// tracesArriving 链路数据还在往里来：没有的话一个请求都看不到也说明不了什么
-func (a Around) tracesArriving(otel *cluster.OTelSnapshot, key string, now time.Time) bool {
+// tracesArriving 链路数据还在往里来：别的服务刚有新请求。这一小时里只有它一个服务有请求时看不出来，退到看指标还在不在来。
+// 都没有新请求的，分不清是没人访问还是链路那一路断了，不报
+func (c *clusterTrack) tracesArriving(otel *cluster.OTelSnapshot, key string, now time.Time) bool {
 	others := false
-	for i := range otel.APMServices {
-		row := &otel.APMServices[i]
-		if aiops.ServiceKey(row.Namespace, row.Name, row.Environment) == key {
+	for k, tr := range c.tracks {
+		if k == key || tr.ring.empty() {
 			continue
 		}
 		others = true
-		if row.LatestSpanUnixNano > 0 && now.Sub(time.Unix(0, row.LatestSpanUnixNano)) <= arriving {
+		if last := tr.ring[len(tr.ring)-1]; last.latest > 0 && now.Sub(time.Unix(0, last.latest)) <= arriving {
 			return true
 		}
 	}
