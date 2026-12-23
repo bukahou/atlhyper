@@ -17,18 +17,18 @@ func TestStatusOf_RecoveredAt(t *testing.T) {
 	}
 	l := &probe.HostLatest{Attempts: attempts(200, 200, 0, 503, 200)}
 	at(l, 0, -30*time.Second, -60*time.Second, -90*time.Second, -120*time.Second)
-	if st := statusOf(def, l, now); !st.RecoveredAt.Equal(now.Add(-30 * time.Second)) {
+	if st := statusOf(opened(def), l, now); !st.RecoveredAt.Equal(now.Add(-30 * time.Second)) {
 		t.Errorf("失败之后第一次打得开的是 -30s，实际 %v", st.RecoveredAt)
 	}
 	l = &probe.HostLatest{Attempts: attempts(0, 200, 0)}
 	at(l, 0, -30*time.Second, -60*time.Second)
-	if st := statusOf(def, l, now); !st.RecoveredAt.IsZero() {
+	if st := statusOf(opened(def), l, now); !st.RecoveredAt.IsZero() {
 		t.Errorf("最近一次就没打开：%v", st.RecoveredAt)
 	}
-	if st := statusOf(def, &probe.HostLatest{Attempts: attempts(200, 302)}, now); !st.RecoveredAt.IsZero() {
+	if st := statusOf(opened(def), &probe.HostLatest{Attempts: attempts(200, 302)}, now); !st.RecoveredAt.IsZero() {
 		t.Errorf("最近几次都打得开：%v", st.RecoveredAt)
 	}
-	if st := statusOf(def, nil, now); !st.RecoveredAt.IsZero() {
+	if st := statusOf(opened(def), nil, now); !st.RecoveredAt.IsZero() {
 		t.Errorf("没有结果：%v", st.RecoveredAt)
 	}
 }
@@ -50,14 +50,14 @@ func TestFailingSince(t *testing.T) {
 		{"没有结果", nil, ""},
 	} {
 		got := ""
-		if at := failingSince(&probe.HostLatest{Attempts: x.attempts}, ""); !at.IsZero() {
+		if at := failingSince(x.attempts, opened(probe.Target{})); !at.IsZero() {
 			got = at.UTC().Format(time.RFC3339)
 		}
 		if got != x.want {
 			t.Errorf("%s：%q，要 %q", x.name, got, x.want)
 		}
 	}
-	if !failingSince(nil, "").IsZero() {
+	if !failingSince(nil, opened(probe.Target{})).IsZero() {
 		t.Error("没有这个域名的结果：不知道")
 	}
 }

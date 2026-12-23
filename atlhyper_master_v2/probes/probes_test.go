@@ -28,6 +28,9 @@ func attempts(codes ...int) []probe.Attempt {
 	return out
 }
 
+// opened 以前打开成功过（或有人填过检查地址）的域名：4xx 也算没打开
+func opened(t probe.Target) rule { return rule{target: t, verifiedFrom: fromStart} }
+
 func TestBuildItem(t *testing.T) {
 	def := probe.DefaultTarget("shop.example.com")
 	cases := []struct {
@@ -43,12 +46,12 @@ func TestBuildItem(t *testing.T) {
 		{"刚失败两次", def, &probe.HostLatest{Attempts: attempts(0, 503, 200)}, model.ProbeStateFailing, model.ProbeTagFailing, 2},
 		{"连续三次", def, &probe.HostLatest{Attempts: attempts(0, 503, 0, 200)}, model.ProbeStateDown, model.ProbeTagUnreachable, 3},
 		{"默认 3xx 也算打得开", def, &probe.HostLatest{Attempts: attempts(307, 302)}, model.ProbeStateOK, model.ProbeTagRedirected, 0},
-		{"默认 4xx 不算", def, &probe.HostLatest{Attempts: attempts(404, 404, 404)}, model.ProbeStateDown, model.ProbeTagUnreachable, 3},
+		{"以前打开过的，4xx 不算打得开", def, &probe.HostLatest{Attempts: attempts(404, 404, 404)}, model.ProbeStateDown, model.ProbeTagUnreachable, 3},
 		{"只认 2xx 时 3xx 算失败", probe.Target{Host: "a.example.com", Path: "/", Expect: probe.Expect2xx, IntervalSeconds: 30, FailAfter: 3},
 			&probe.HostLatest{Attempts: attempts(302, 302, 302)}, model.ProbeStateDown, model.ProbeTagUnreachable, 3},
 	}
 	for _, c := range cases {
-		it := buildItem(c.t, c.l, nil, now)
+		it := buildItem(opened(c.t), c.l, nil, now)
 		if it.State != c.state || it.Tag != c.tag || it.ConsecutiveFailures != c.fails || len(it.Bars) != model.ProbeBarCount {
 			t.Errorf("%s：%s %s %d %d 格", c.name, it.State, it.Tag, it.ConsecutiveFailures, len(it.Bars))
 		}
@@ -61,17 +64,17 @@ func TestStatusOf_LastFailureAt(t *testing.T) {
 	l := &probe.HostLatest{Attempts: attempts(200, 503, 200, 0)}
 	l.Attempts[1].At = now.Add(-30 * time.Second).Format(time.RFC3339)
 	l.Attempts[3].At = now.Add(-90 * time.Second).Format(time.RFC3339)
-	if st := statusOf(def, l, now); !st.LastFailureAt.Equal(now.Add(-30*time.Second)) || st.ConsecutiveFailures != 0 || st.Down {
+	if st := statusOf(opened(def), l, now); !st.LastFailureAt.Equal(now.Add(-30*time.Second)) || st.ConsecutiveFailures != 0 || st.Down {
 		t.Errorf("最近一次打得开、之前失败过：%+v", st)
 	}
-	if st := statusOf(def, &probe.HostLatest{Attempts: attempts(200, 302)}, now); !st.LastFailureAt.IsZero() {
+	if st := statusOf(opened(def), &probe.HostLatest{Attempts: attempts(200, 302)}, now); !st.LastFailureAt.IsZero() {
 		t.Errorf("都打得开：%v", st.LastFailureAt)
 	}
 	only2xx := probe.Target{Host: "a.example.com", Path: "/", Expect: probe.Expect2xx, IntervalSeconds: 30, FailAfter: 3}
-	if st := statusOf(only2xx, &probe.HostLatest{Attempts: attempts(200, 302)}, now); !st.LastFailureAt.Equal(now) {
+	if st := statusOf(opened(only2xx), &probe.HostLatest{Attempts: attempts(200, 302)}, now); !st.LastFailureAt.Equal(now) {
 		t.Errorf("只认 2xx 时 3xx 算失败：%v", st.LastFailureAt)
 	}
-	if st := statusOf(def, nil, now); !st.LastFailureAt.IsZero() || st.Known {
+	if st := statusOf(opened(def), nil, now); !st.LastFailureAt.IsZero() || st.Known {
 		t.Errorf("没有结果：%+v", st)
 	}
 }
@@ -90,7 +93,7 @@ func TestBuildCert(t *testing.T) {
 	if buildCert(&probe.HostLatest{}, now) != nil {
 		t.Error("没拿到证书为 nil")
 	}
-	it := buildItem(probe.DefaultTarget("a.example.com"), &probe.HostLatest{Attempts: attempts(200), CertNotAfter: at(3 * day), CertNotAfterMin: at(3 * day)}, nil, now)
+	it := buildItem(opened(probe.DefaultTarget("a.example.com")), &probe.HostLatest{Attempts: attempts(200), CertNotAfter: at(3 * day), CertNotAfterMin: at(3 * day)}, nil, now)
 	if it.Tag != model.ProbeTagCertExpiring {
 		t.Errorf("打得开但证书快到期：%s", it.Tag)
 	}
@@ -102,14 +105,14 @@ func TestBuildBars(t *testing.T) {
 	b := func(d time.Duration, n, c2, c3 int64) probe.Bucket {
 		return probe.Bucket{At: last.Add(-d).Format(time.RFC3339), Count: n, Class2: c2, Class3: c3}
 	}
-	bars := buildBars([]probe.Bucket{b(0, 60, 60, 0), b(step, 60, 30, 0), b(2*step, 60, 0, 60)}, probe.Expect2xx, now)
+	bars := buildBars([]probe.Bucket{b(0, 60, 60, 0), b(step, 60, 30, 0), b(2*step, 60, 0, 60)}, opened(probe.Target{Expect: probe.Expect2xx}), now)
 	if len(bars) != model.ProbeBarCount || bars[47].From != last.Format(time.RFC3339) {
 		t.Fatalf("48 格、最后一格是现在这半小时：%v", bars[47])
 	}
 	if bars[47].State != model.ProbeBarOK || bars[46].State != model.ProbeBarPartial || bars[45].State != model.ProbeBarDown || bars[0].State != model.ProbeBarNone {
 		t.Errorf("状态：%v %v %v %v", bars[47], bars[46], bars[45], bars[0])
 	}
-	if s := buildBars([]probe.Bucket{b(0, 60, 0, 60)}, probe.Expect2xx3xx, now); s[47].State != model.ProbeBarOK {
+	if s := buildBars([]probe.Bucket{b(0, 60, 0, 60)}, opened(probe.Target{Expect: probe.Expect2xx3xx}), now); s[47].State != model.ProbeBarOK {
 		t.Errorf("期望 2xx_3xx 时 3xx 算打得开：%v", s[47])
 	}
 }
@@ -131,6 +134,24 @@ func (f *fakeRepo) Upsert(_ context.Context, t *database.ProbeTarget) error {
 	return nil
 }
 
+// fakeOpened 库里记过的第一次打开成功的时刻
+type fakeOpened map[string]time.Time
+
+func (f fakeOpened) List(context.Context, string) (map[string]time.Time, error) {
+	out := map[string]time.Time{}
+	for h, at := range f {
+		out[h] = at
+	}
+	return out, nil
+}
+
+func (f fakeOpened) Save(_ context.Context, _ string, openedAt map[string]time.Time) error {
+	for h, at := range openedAt {
+		f[h] = at
+	}
+	return nil
+}
+
 type fakeRoutes []string
 
 func (f fakeRoutes) GetAllRouteMappings(context.Context, string) ([]*database.SLORouteMapping, error) {
@@ -149,9 +170,11 @@ type fakeCmds struct {
 	// 以下非空时替代默认的返回
 	latest      []probe.HostLatest
 	series      []probe.HostBuckets
+	opened      []probe.FirstOpened // 历史里各域名第一次打开成功
 	lastFailure []probe.Attempt
 	failSub     string         // 只让这个子动作失败（旧版 Agent 不认得的子动作）
 	params      map[string]any // 最近一条 last_failure 的参数
+	openedSince []string       // 每一条 first_opened 的回看
 }
 
 func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
@@ -182,6 +205,10 @@ func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateComman
 	case command.ProbesLastFailure:
 		f.params = req.Params
 		out = f.lastFailure
+	case command.ProbesFirstOpened:
+		since, _ := req.Params["since"].(string)
+		f.openedSince = append(f.openedSince, since)
+		out = f.opened
 	case command.ProbesBars:
 		out = []probe.HostBuckets{{Host: "shop.example.com", Buckets: []probe.Bucket{{At: now.Truncate(30 * time.Minute).Format(time.RFC3339), Count: 60, Class2: 60}}}}
 	}
@@ -191,7 +218,7 @@ func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateComman
 
 func newTestService(cmds CommandRunner) (*Service, *fakeRepo) {
 	repo := &fakeRepo{rows: map[string]*database.ProbeTarget{}}
-	s := NewProbeService(repo, fakeRoutes{"shop.example.com", "*.example.com", "api.example.com"}, cmds, nil)
+	s := NewProbeService(repo, fakeOpened{}, fakeRoutes{"shop.example.com", "*.example.com", "api.example.com"}, cmds, nil)
 	s.now = func() time.Time { return now }
 	return s, repo
 }
@@ -347,19 +374,20 @@ func TestList_ProbeExportReason(t *testing.T) {
 	}
 }
 
-// 一个域名生效的探测配置（调查的上下文写检测目标用）：配置过的取库里的，否则默认值
-func TestEffectiveTarget(t *testing.T) {
+// 一个域名打开哪个地址、怎样算没打开（调查的上下文写检测目标用）：配置过的取库里的，否则默认值；
+// 没人填过、也没打开成功过的，4xx 不算没打开
+func TestProbeCriteria(t *testing.T) {
 	s, repo := newTestService(nil)
 	repo.rows["api.example.com"] = &database.ProbeTarget{ClusterID: "c1", Host: "api.example.com", Path: "/healthz", Expect: probe.Expect2xx, IntervalSeconds: 60, FailAfter: 5}
-	got, err := s.EffectiveTarget(context.Background(), "c1", "api.example.com")
-	if err != nil || got.Path != "/healthz" || got.Expect != probe.Expect2xx || got.FailAfter != 5 || got.IntervalSeconds != 60 {
+	got, err := s.ProbeCriteria(context.Background(), "c1", "api.example.com")
+	if err != nil || got.Path != "/healthz" || got.Expect != probe.Expect2xx || got.FailAfter != 5 || got.IntervalSeconds != 60 || !got.Configured || got.ClientErrorUnverified {
 		t.Errorf("配置过的：%+v %v", got, err)
 	}
-	if got, err := s.EffectiveTarget(context.Background(), "c1", "shop.example.com"); err != nil || got != probe.DefaultTarget("shop.example.com") {
+	if got, err := s.ProbeCriteria(context.Background(), "c1", "shop.example.com"); err != nil || got.Target != probe.DefaultTarget("shop.example.com") || got.Configured || !got.ClientErrorUnverified {
 		t.Errorf("没配置过的：%+v %v", got, err)
 	}
 	repo.err = errors.New("db down")
-	if _, err := s.EffectiveTarget(context.Background(), "c1", "shop.example.com"); err == nil {
+	if _, err := s.ProbeCriteria(context.Background(), "c1", "shop.example.com"); err == nil {
 		t.Error("读不出配置要报错（⛔ 不当成默认值）")
 	}
 }
@@ -382,7 +410,7 @@ func TestProbeHost_TargetAndState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Target != probe.DefaultTarget("shop.example.com") || got.State != model.ProbeStateOK || got.ConsecutiveFailures != 0 {
+	if got.Criteria.Target != probe.DefaultTarget("shop.example.com") || got.State != model.ProbeStateOK || got.ConsecutiveFailures != 0 {
 		t.Errorf("配置与状态：%+v", got)
 	}
 	none, _ := s.ProbeHost(context.Background(), "c1", "api.example.com")
@@ -406,11 +434,12 @@ func TestSeriesBucketFor(t *testing.T) {
 // 一格的状态：与状态条同一个判断
 func TestPointState(t *testing.T) {
 	for _, c := range []struct {
-		count, failed int64
-		want          string
-	}{{0, 0, model.ProbeBarNone}, {10, 0, model.ProbeBarOK}, {10, 3, model.ProbeBarPartial}, {10, 10, model.ProbeBarDown}} {
-		if got := PointState(c.count, c.failed); got != c.want {
-			t.Errorf("%d/%d：%s，want %s", c.failed, c.count, got, c.want)
+		count, failed, unverified int64
+		want                      string
+	}{{0, 0, 0, model.ProbeBarNone}, {10, 0, 0, model.ProbeBarOK}, {10, 3, 0, model.ProbeBarPartial}, {10, 10, 0, model.ProbeBarDown},
+		{10, 0, 10, model.ProbeBarUnverified}, {10, 0, 2, model.ProbeBarUnverified}, {10, 2, 8, model.ProbeBarPartial}} {
+		if got := PointState(c.count, c.failed, c.unverified); got != c.want {
+			t.Errorf("%d/%d/%d：%s，want %s", c.failed, c.unverified, c.count, got, c.want)
 		}
 	}
 }

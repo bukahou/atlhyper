@@ -2,11 +2,13 @@
  * ページ上部の一文のテンプレート（コード → 文）。形は ui-insight-zh.ts と同じ。
  */
 import { causePhrasesJa } from "./ui-cause-ja";
+import { externalCodesJa } from "./ui-insight-external-ja";
 import type { insightZh } from "./ui-insight-zh";
 import { profilesJa } from "./ui-profiles-ja";
 
 export const insightJa: typeof insightZh = {
   codes: {
+    ...externalCodesJa,
     "runtime.pool_saturated": "コネクションプール「{pool}」が満杯で、{pending} 件のリクエストが接続待ちです。",
     "runtime.saturated_since": "{at} からずっとこの状態です。",
     "runtime.pool_busy": "コネクションプール「{pool}」がほぼ満杯です：{used} / {max}。",
@@ -191,25 +193,15 @@ export const insightJa: typeof insightZh = {
     "why.no_signal": "自身の異常シグナルはなく、このインシデントのメンバーというだけです。",
     "why.dependency": "{via} が呼び出す下流で、このインシデントのメンバーではなく、起点もありません。曲線は比較用です：呼び出しが同時に遅くなったりエラーになったりしていないかを見てください。",
     "why.before_root": "発生源より {leadSeconds} 早く問題が出ており、発生源に巻き込まれたとは考えにくいです。発生源はこのインシデントで判定した根本原因なので、照らし合わせてください。",
-    "why.external_reachable": "この間、外部からのプローブ {count} 回はすべて開けました。外部は除外：外からのアクセスは通っています。",
-    "why.external_no_data": "この間、このドメインのプローブ結果がないため、外部は判断できません。",
-    "why.external_first": "外部プローブが先に検知しました：クラスタ内で最初に問題が出た段（発生源）より {leadSeconds} 早く開けなくなっています。外から見た症状であり、チェーンの段ではありません。クラスタ内で最初に問題が出たのは発生源のままです。",
     "evidence.query_failed": "この項目は取得できませんでした（照会エラー）。しばらくしてから見てください。",
     "evidence.no_data": "この期間のデータはありません。",
     "evidence.at": "{at}",
-    "evidence.probe_attempts": "直近の外部プローブ",
-    "evidence.probe_window": "インシデントの間に {count} 回プローブし、{failed} 回開けませんでした",
-    "evidence.probe_ok": "開けました（ステータスコード {status}）",
-    "evidence.probe_bad_status": "応答はありましたが、ステータスコード {status} は開けた扱いになりません",
-    "evidence.probe_error": "開けませんでした：{errorType}",
-    "evidence.probe_dns": "名前解決",
     "evidence.dns_ok": "名前解決は正常で、直近は {dnsMs} かかりました",
     "evidence.dns_failed": "直近 {total} 回のうち {count} 回は名前解決に失敗しました",
     "evidence.cert": "証明書",
     "evidence.cert_days": "残り {days} 日（{notAfterAt} に期限切れ）",
     "evidence.cert_renewing": "最近更新されています",
     "evidence.cert_none": "証明書を取得できませんでした（HTTPS ではないか、ハンドシェイクに失敗）",
-    "evidence.probe_phases": "直近の所要時間の内訳",
     "evidence.status_split": "レスポンスのステータス（この {span}）",
     "evidence.error_operations": "エラーになったリクエストのエンドポイント（サービス側、{fromAt} – {toAt}）",
     "evidence.error_operation": "{operation}：エラーの {sharePct}%、それ自体のエラー率 {errorPct}%",

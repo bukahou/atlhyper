@@ -41,9 +41,10 @@ func freshnessQuery(table string) string {
 		" WHERE database = currentDatabase() AND table = '" + table + "' AND active"
 }
 
-// earliestQuery 一张表还留着的最早时间（同样只读 system.parts 的元数据）
+// earliestQuery 一张表还留着的最早时间，与数据留多少秒（同样只读 system.parts 的元数据）。
+// 每个 part 记着里面最早一行的时间与它到期该删的时间，两者之差就是保留期；没设 TTL 的到期时间是 1970，算 0
 func earliestQuery(table string) string {
-	return "SELECT min(min_time) FROM system.parts" +
+	return "SELECT min(min_time), max(greatest(toInt64(toUnixTimestamp(delete_ttl_info_min)) - toInt64(toUnixTimestamp(min_time)), 0)) FROM system.parts" +
 		" WHERE database = currentDatabase() AND table = '" + table + "' AND active"
 }
 
@@ -75,26 +76,28 @@ func (r *freshnessRepository) GetSignalFreshness(ctx context.Context) (*cluster.
 		}
 		*targets[i] = normalizeFreshnessTime(ts)
 	}
-	out.EarliestAt = r.earliest(ctx)
+	out.EarliestAt, out.EarliestRetentionSeconds = r.earliest(ctx)
 	return out, nil
 }
 
-// earliest 三个信号都还留着的最早时间：各表最早一条里取最晚的；有一张查不到或是空表时为零值（不编）
-func (r *freshnessRepository) earliest(ctx context.Context) time.Time {
+// earliest 三个信号都还留着的最早时间（各表最早一条里取最晚的）与那张表的保留期；有一张查不到或是空表时为零值（不编）
+func (r *freshnessRepository) earliest(ctx context.Context) (time.Time, *int64) {
 	var latest time.Time
+	var retention *int64
 	for _, table := range freshnessSources {
 		var ts time.Time
-		if err := r.client.QueryRow(ctx, earliestQuery(table)).Scan(&ts); err != nil {
+		var keep int64
+		if err := r.client.QueryRow(ctx, earliestQuery(table)).Scan(&ts, &keep); err != nil {
 			logger.Warn("数据保留的最早时间查询失败", "table", table, "err", err)
-			return time.Time{}
+			return time.Time{}, nil
 		}
 		ts = normalizeFreshnessTime(ts)
 		if ts.IsZero() {
-			return time.Time{}
+			return time.Time{}, nil
 		}
 		if ts.After(latest) {
-			latest = ts
+			latest, retention = ts, &keep
 		}
 	}
-	return latest
+	return latest, retention
 }

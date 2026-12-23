@@ -19,10 +19,10 @@ export function ProbeFailureNote({ series }: { series: ProbeSeries }) {
   const window = p.windows[series.window] ?? series.window;
   const failure = series.lastFailure;
   if (!failure) {
-    const text = series.count === 0 ? f.noAttempts : series.failed === 0 ? f.none : f.unknown;
+    const text = series.count === 0 ? f.noAttempts : series.failed > 0 ? f.unknown : series.unverified > 0 ? f.unverified : f.none;
     return (
       <p className="mnote" style={{ margin: "8px 16px 0" }}>
-        <span className="mut2">{fill(text, { window, n: series.failed })}</span>
+        <span className="mut2">{fill(text, { window, n: series.failed > 0 ? series.failed : series.unverified })}</span>
       </p>
     );
   }

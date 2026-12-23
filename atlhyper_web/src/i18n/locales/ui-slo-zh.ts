@@ -114,6 +114,14 @@ export const sloZh = {
     seriesTitle: "{host} · 从外面打开的耗时",
     seriesSub: "每段时间的平均耗时；点表里的另一行换一个域名",
     seriesFailed: "{window}有 {n} 次没打开",
+    // 没人填过检查地址、从来没打开成功过、默认地址回 4xx 的入口：有回应，但不知道好不好
+    unverified: {
+      note: "{n} 个入口连得上，但不知道好不好：没人给它们填过检查地址，默认打开的首页回 4xx，也从来没打开成功过。接口类服务的首页多半本来就这样，所以不算打不开、不开事件。填一个检查地址（比如 /healthz），之后打不开就会报：",
+      entry: "{host}（{path} 回 {code}）",
+      fill: "给 {host} 填检查地址",
+      hint: "有应用回应，但 {path} 回 {code}，不知道它好不好：填一个检查地址",
+    },
+    awaitingHint: "检查地址刚改过，还没按新地址打过；或者以前的结果这一次没读到",
     // 曲线与说明说的是哪一段（后端给的 window）
     windows: { "15m": "最近 15 分钟", "1h": "最近 1 小时", "6h": "最近 6 小时", "24h": "最近 24 小时", "7d": "最近 7 天" } satisfies Record<Schemas["ProbeSeries"]["window"], string> as Record<Schemas["ProbeSeries"]["window"], string>,
     title: "从外面看",
@@ -140,6 +148,7 @@ export const sloZh = {
     lastFailure: {
       title: "{window}里最近一次没打开：{at}",
       none: "{window}都打开了",
+      unverified: "{window}都有回应，其中 {n} 次回的是 4xx，不知道算不算好（没人填过检查地址，也从来没打开成功过）",
       noAttempts: "{window}没有探测结果",
       unknown: "{window}有 {n} 次没打开；没取到最近那一次是谁回的（Agent 版本较旧，或这次没查到）",
       server: "回应头 Server：{server}",
@@ -155,7 +164,7 @@ export const sloZh = {
     },
     redirected: "打得开 · 跳转 {code}",
     redirectedHint: "最近一次回的是 {code}（跳转）。这个入口设成 2xx 和 3xx 都算打得开，所以算通过；要只认 2xx，点「改探测」",
-    tags: { reachable: "打得开", unreachable: "打不开", cert_expiring: "证书快到期", no_data: "没有数据" } as Record<string, string>,
+    tags: { reachable: "打得开", unreachable: "打不开", cert_expiring: "证书快到期", unverified: "不知道好不好", awaiting: "等下一次探测", no_data: "没有数据" } satisfies Record<Exclude<Schemas["ProbeItem"]["tag"], "redirected" | "failing">, string> as Record<string, string>,
     legend: { dns: "解析域名", connect: "建立连接", tls: "加密握手", ttfb: "等到回应" },
     note: "探测从集群所在的网络发出，绕公网回来。整个网络断了的时候它也发不出去。",
     edit: "改探测",

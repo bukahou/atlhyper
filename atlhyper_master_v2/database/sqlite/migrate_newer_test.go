@@ -74,7 +74,7 @@ func TestNewDatabase_SameOrOlderVersionOpens(t *testing.T) {
 			_ = db.Conn.Close()
 		}},
 		{"更低", func(t *testing.T, path string) {
-			writeSchemaImage(t, path, latest-1)
+			writeSchemaImage(t, path, previousVersion(t))
 		}},
 	}
 	for _, tc := range cases {
