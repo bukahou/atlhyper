@@ -4,6 +4,7 @@
 package core
 
 import (
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -31,16 +32,17 @@ func (s *linkState) diff(clusterID string, next map[string]grouping.Link, now ti
 	updated := make(map[string]aiops.IncidentLink, len(next))
 	var changes []aiops.IncidentLink
 
-	for incidentID, link := range next {
+	for _, incidentID := range slices.Sorted(maps.Keys(next)) { // 按事件号的次序，不按映射的
+		link := next[incidentID]
 		if old, ok := previous[incidentID]; ok && old.RootIncidentID == link.RootIncidentID {
 			updated[incidentID] = old
 			continue
 		}
-		change := aiops.IncidentLink{ClusterID: clusterID, IncidentID: incidentID, RootIncidentID: link.RootIncidentID, Path: link.Path, At: now}
+		change := aiops.IncidentLink{ClusterID: clusterID, IncidentID: incidentID, RootIncidentID: link.RootIncidentID, NearIncidentID: link.NearIncidentID, Path: link.Path, At: now}
 		updated[incidentID] = change
 		changes = append(changes, change)
 	}
-	for incidentID := range previous {
+	for _, incidentID := range slices.Sorted(maps.Keys(previous)) {
 		if _, still := next[incidentID]; !still {
 			changes = append(changes, aiops.IncidentLink{ClusterID: clusterID, IncidentID: incidentID, At: now})
 		}
@@ -91,20 +93,27 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 	entries := e.sm.ActiveIncidents(clusterID)
 	graph = correlator.WithLogSources(graph, e.logSourcesOf(clusterID, entries))
 	members := subjectMembers(graph, subjects)
+	graph = e.tenants.link(clusterID, graph, members)
 	candidates := linkCandidates(entries, members, now)
 	candidates = append(candidates, externalCandidates(e.external.list(clusterID), members)...)
 	// 计划内的中断不当源头、也不挂到别人下面：别的对象的故障挂过去就跟着不通知、不调查了。被连带的对象照常记
 	unplanned := slices.DeleteFunc(slices.Clone(candidates), func(c grouping.Candidate) bool { return e.expected.has(c.IncidentID) })
 	grouped := grouping.Group(unplanned, graph)
 	e.links.holdLinks(clusterID, grouped, unplanned)
+	e.links.holdNear(clusterID, grouped, unplanned)
 	round := &linkRound{graph: graph, candidates: candidates, links: grouped}
 	changes := e.links.diff(clusterID, grouped, now)
+	moved := e.links.moveNear(clusterID, grouped)
 	subjectOf := make(map[string]string, len(candidates))
 	for _, c := range candidates {
 		subjectOf[c.IncidentID] = c.SubjectKey
 	}
 	for i := range changes {
 		changes[i].Subject = subjectOf[changes[i].IncidentID]
+	}
+	for _, link := range moved {
+		link.Subject = subjectOf[link.IncidentID]
+		e.publishLink(link)
 	}
 	if len(changes) == 0 {
 		return round
@@ -126,7 +135,7 @@ func (e *engine) cachedAnomalies(clusterID string) []*aiops.AnomalyResult {
 // subjectMembers 主体 → 成员实体：依赖图里的每个实体按主体归类；没有上级主体的实体，主体就是自己
 func subjectMembers(graph *aiops.DependencyGraph, subjects map[string]string) map[string][]string {
 	members := map[string][]string{}
-	for key := range graph.Nodes {
+	for _, key := range slices.Sorted(maps.Keys(graph.Nodes)) { // 成员的次序定了，走哪条等长的路才定得下来
 		subject, ok := subjects[key]
 		if !ok {
 			subject = key

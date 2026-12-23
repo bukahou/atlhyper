@@ -90,20 +90,14 @@ func BuildWithTargets(clusterID string, snap *cluster.ClusterSnapshot, otel *clu
 
 	// 4. 入口（SLO）→ Service (routes_to)：入口指标按服务标识（K8s Service 名）上报，落到该服务的入口实体上，
 	// 与服务连起来，入口的异常才能沿依赖图传到后端。入口实体的键仍按 K8s 名（它的基线在这个键上）
-	if otel != nil {
-		for i := range otel.SLOIngress {
-			serviceKey := otel.SLOIngress[i].ServiceKey
-			if serviceKey == "" {
-				continue
-			}
-			ns, svcName := slo.SplitServiceKey(serviceKey)
-			ingKey := aiops.IngressEntityKey(serviceKey)
-			id := names.IdentityOf(ns, svcName)
-			svcKey := keys.K8sServiceKey(names, ns, svcName)
-			g.AddNode(ingKey, "ingress", ns, svcName, nil)
-			g.AddNode(svcKey, "service", id.Namespace, id.Name, nil)
-			g.AddEdge(ingKey, svcKey, "routes_to", 1.0)
-		}
+	for _, serviceKey := range entryServices(snap, otel, func(ns, name string) bool { return g.Nodes[keys.K8sServiceKey(names, ns, name)] != nil }) {
+		ns, svcName := slo.SplitServiceKey(serviceKey)
+		ingKey := aiops.IngressEntityKey(serviceKey)
+		id := names.IdentityOf(ns, svcName)
+		svcKey := keys.K8sServiceKey(names, ns, svcName)
+		g.AddNode(ingKey, "ingress", ns, svcName, nil)
+		g.AddNode(svcKey, "service", id.Namespace, id.Name, nil)
+		g.AddEdge(ingKey, svcKey, "routes_to", 1.0)
 	}
 
 	// 5. 有链路数据的服务（服务清单）与日志里有错误的服务都是服务实体：没有调用边、集群里也没有对应 K8s Service 的服务照样在图上，

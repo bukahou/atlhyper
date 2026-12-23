@@ -22,12 +22,18 @@ func LabelPath(path []LinkPathStep) {
 	}
 }
 
+// RootLongBefore 比源头晚这么久以上才坏的，自己也通知。一件事往外扩散，先后多半在几十分钟以内；隔了一小时以上，
+// 源头那条通知早已看过、处理过，后来又坏了什么不在里面，就算真是同一个原因也值得再说一声
+const RootLongBefore = time.Hour
+
 // IncidentLink 受影响事件归到源头事件
 type IncidentLink struct {
-	ClusterID      string         `json:"clusterId"`
-	IncidentID     string         `json:"incidentId"`     // 受影响事件
-	Subject        string         `json:"subject"`        // 受影响事件的主体（通知里列影响范围用）
-	RootIncidentID string         `json:"rootIncidentId"` // 源头事件；空 = 解除关联
+	ClusterID      string `json:"clusterId"`
+	IncidentID     string `json:"incidentId"`     // 受影响事件
+	Subject        string `json:"subject"`        // 受影响事件的主体（通知里列影响范围用）
+	RootIncidentID string `json:"rootIncidentId"` // 源头事件；空 = 解除关联
+	// NearIncidentID 源头早就开着（RootLongBefore 以上）时，与它前后脚坏的那个上游；没有为空。只给通知用，不落库
+	NearIncidentID string         `json:"-"`
 	Path           []LinkPathStep `json:"path"`
 	At             time.Time      `json:"at"`
 }

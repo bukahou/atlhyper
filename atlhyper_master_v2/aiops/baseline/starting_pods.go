@@ -1,6 +1,7 @@
 package baseline
 
 import (
+	"maps"
 	"slices"
 	"time"
 
@@ -13,13 +14,19 @@ func unreadyExcused(snap *cluster.ClusterSnapshot, at time.Time) map[string]bool
 	for key := range startingPods(snap, at) {
 		out[key] = true
 	}
+	if snap != nil {
+		if !snap.FetchedAt.IsZero() {
+			at = snap.FetchedAt
+		}
+		maps.Copy(out, startingInPlace(snap, at))
+	}
 	return out
 }
 
 // startingPods 还在起的 Pod：它建出来还没到发布的期限（cluster.Deployment.ProgressDeadline，没写为 10 分钟）、还没就绪，
 // 并且它的 Deployment 可用副本够数，或只差这几个刚建出来的（扩容：期望数先变大，新的还没起来，见 sameVersionShort）。
 // 有别的副本在接请求时，起得慢不是故障；过了期限还没就绪，K8s 也判这次发布没有进展。
-// StatefulSet / DaemonSet 换 Pod 是先停再起，这期间可用的本来就不够数，不在其中。
+// StatefulSet / DaemonSet 换 Pod 是先停再起，这期间可用的本来就不够数，不在其中（见 startingInPlace）。
 // 时刻用快照的采集时刻（与 Pod 的创建时刻同是集群一侧的钟），没有时用 at
 func startingPods(snap *cluster.ClusterSnapshot, at time.Time) map[string]bool {
 	if snap == nil {

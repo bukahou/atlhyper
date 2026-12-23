@@ -62,3 +62,26 @@ func TestBlinkingWorkloads_Hold(t *testing.T) {
 		})
 	}
 }
+
+// 断够了次数的，从第一次断算起、不用再等保持期开；单凭这个不到升级的线，升级照旧再看
+func TestBlinkingWorkloads_CountsFromFirstOutage(t *testing.T) {
+	const key = "shop/deployment/cart"
+	var b blinkingWorkloads
+	broke := time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)
+	var last *aiops.SubjectRisk
+	for now := broke; now.Before(broke.Add(5 * time.Minute)); now = now.Add(10 * time.Second) {
+		down := now.Sub(broke)%(90*time.Second) < time.Minute // 断一分钟好半分钟
+		last = &aiops.SubjectRisk{SubjectKey: key, Serving: &aiops.WorkloadReplicas{Desired: 1, Available: 1}}
+		if down {
+			last.RFinal, last.Serving.Available = 0.7, 0
+		}
+		risks := map[string]*aiops.SubjectRisk{key: last}
+		b.hold("c1", risks, now)
+		if last = risks[key]; now.Sub(broke) < 3*time.Minute && last.Confirmed != nil {
+			t.Fatalf("断了 %v 还不够次数", now.Sub(broke))
+		}
+	}
+	if last.Confirmed == nil || !last.Confirmed.Since.Equal(broke) || last.Confirmed.RFinal > sustainedOpensAt {
+		t.Errorf("得 %+v，要从 %v 起、不过 %v", last.Confirmed, broke, sustainedOpensAt)
+	}
+}

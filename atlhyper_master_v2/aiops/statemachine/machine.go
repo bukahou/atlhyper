@@ -222,7 +222,8 @@ func (sm *StateMachine) closeRecoveredIn(ctx context.Context, clusterID string, 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	for subjectKey, entry := range c.entries {
+	for _, subjectKey := range sortedKeys(c.entries) {
+		entry := c.entries[subjectKey]
 		if entry.CurrentState != aiops.StateRecovery {
 			continue
 		}
@@ -278,7 +279,8 @@ func (sm *StateMachine) cleanupStaleIn(ctx context.Context, clusterID string, c 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	for subjectKey, entry := range c.entries {
+	for _, subjectKey := range sortedKeys(c.entries) {
+		entry := c.entries[subjectKey]
 		if entry.LastEvaluatedAt == 0 {
 			continue
 		}

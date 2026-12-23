@@ -7542,6 +7542,14 @@ export interface components {
             sigmaFloorPercent?: number;
             /** @description 和平时比：错误率的标准差至少按几个百分点算 */
             errorRateSigmaFloorPoints?: number;
+            /** @description 和平时比：服务的 P99 过这么多毫秒就算，平时就这样的除外（见 overUsualTimes） */
+            slowP99Ms?: number;
+            /** @description 和平时比：集群最近 errorLogSeconds 秒的错误日志过这么多条就算，平时就这样的除外（见 overUsualTimes） */
+            errorLogCount?: number;
+            /** @description 和平时比：集群的错误日志数最近多少秒的 */
+            errorLogSeconds?: number;
+            /** @description 和平时比：过了 slowP99Ms、errorLogCount 的，还要到平时的这么多倍才算；没有平时可比的过线就算 */
+            overUsualTimes?: number;
             /** @description 容器出问题：算作出问题的容器状态 */
             reasons?: ("CrashLoopBackOff" | "OOMKilled" | "ImagePullBackOff" | "ErrImagePull" | "CreateContainerConfigError" | "RecentCrash" | "NotReady")[];
             /** @description 容器出问题：运行中但这么久内崩溃过也算 */

@@ -9,7 +9,7 @@ const baseline: Detector = {
   key: "baseline",
   enabled: true,
   opens: "incident",
-  params: { sigma: 3, windowSamples: 60, warmupSamples: 100, sigmaFloorPercent: 5, errorRateSigmaFloorPoints: 0.5 },
+  params: { sigma: 3, windowSamples: 60, warmupSamples: 100, sigmaFloorPercent: 5, errorRateSigmaFloorPoints: 0.5, slowP99Ms: 5000, errorLogCount: 500, errorLogSeconds: 300, overUsualTimes: 3 },
 };
 
 describe("detectorHow", () => {
@@ -24,6 +24,11 @@ describe("detectorHow", () => {
     expect(ja).toContain("平常値の 5%");
     expect(ja).toContain("0.5 ポイント");
     expect(ja).toContain("累計再起動回数");
+  });
+
+  it("和平时比：两条固定的线，平时就这样的除外（数字取自后端参数）", () => {
+    expect(detectorHow(baseline, uiZh.notify)).toContain("服务的 P99 过 5 秒，集群 5 分钟里的错误日志过 500 条。平时本来就在线上下的，要到平时的 3 倍才算");
+    expect(detectorHow(baseline, uiJa.notify)).toContain("普段の 3 倍");
   });
 
   it("下限的数字跟着参数变，不写死", () => {

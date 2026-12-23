@@ -12,7 +12,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/source"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	logmodel "AtlHyper/model_v3/log"
 	"AtlHyper/model_v3/probe"
 )
 
@@ -27,6 +29,8 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 			// σ 的下限（与异常检测、平时的范围同一份）：一般指标按平时值的比例，错误率按百分点
 			SigmaFloorPercent:         aiops.UsualSigmaFloorRatio * 100,
 			ErrorRateSigmaFloorPoints: aiops.UsualIngressErrorRateSigmaFloor,
+			SlowP99Ms:                 apm.HighP99LatencyMs, ErrorLogCount: baseline.LogErrorSpikeCount, ErrorLogSeconds: int(logmodel.SummaryWindow.Seconds()),
+			OverUsualTimes: sustained.OverUsualTimes,
 		},
 		model.DetectorSustained: {
 			WorseDays: sustained.CompareDays, WorseErrorPercent: sustained.MinErrorPercent, WorseErrorTimes: sustained.ErrorTimes, WorseManyErrorsPercent: sustained.ManyErrorsPercent,

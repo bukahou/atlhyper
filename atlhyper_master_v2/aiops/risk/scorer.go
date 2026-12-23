@@ -129,9 +129,9 @@ func (s *Scorer) GetEntityRisks(clusterID, sortBy string, limit int) []*aiops.En
 
 	switch sortBy {
 	case "r_local":
-		sort.Slice(risks, func(i, j int) bool { return risks[i].RLocal > risks[j].RLocal })
+		sort.Slice(risks, func(i, j int) bool { return higherRisk(risks[i], risks[j], risks[i].RLocal, risks[j].RLocal) })
 	default: // r_final
-		sort.Slice(risks, func(i, j int) bool { return risks[i].RFinal > risks[j].RFinal })
+		sort.Slice(risks, func(i, j int) bool { return higherRisk(risks[i], risks[j], risks[i].RFinal, risks[j].RFinal) })
 	}
 
 	if limit > 0 && limit < len(risks) {
@@ -196,6 +196,14 @@ func (s *Scorer) updateFirstAnomalyTimes(clusterID string, anomalies []*aiops.An
 		}
 	}
 	return times
+}
+
+// higherRisk 分数高的在前；一样高的按实体键，每次读到的次序相同
+func higherRisk(a, b *aiops.EntityRisk, scoreA, scoreB float64) bool {
+	if scoreA != scoreB {
+		return scoreA > scoreB
+	}
+	return a.EntityKey < b.EntityKey
 }
 
 // buildEntityRisks 构建 EntityRisk 映射；firstAnomalyTimes 是本集群的首次异常记录

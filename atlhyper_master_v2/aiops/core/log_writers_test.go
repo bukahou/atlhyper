@@ -136,3 +136,27 @@ func TestLinkState_HoldLinks(t *testing.T) {
 		})
 	}
 }
+
+// 几起接着归的（A 归 B、B 又归 C）这一轮都认不出时，照旧各归各的，不看先补了哪一个：放很多遍都一样
+func TestHoldLinks_SameWhicheverComesFirst(t *testing.T) {
+	step := func(keys ...string) (path []aiops.LinkPathStep) {
+		for _, k := range keys {
+			path = append(path, aiops.LinkPathStep{EntityKey: k})
+		}
+		return path
+	}
+	open := []grouping.Candidate{{IncidentID: "a"}, {IncidentID: "b"}, {IncidentID: "c"}, {IncidentID: "d"}}
+	for range 200 {
+		var s linkState
+		s.restore([]aiops.IncidentLink{
+			{ClusterID: "c1", IncidentID: "a", RootIncidentID: "b", Path: step("a", "b")},
+			{ClusterID: "c1", IncidentID: "b", RootIncidentID: "c", Path: step("b", "c")},
+			{ClusterID: "c1", IncidentID: "c", RootIncidentID: "d", Path: step("c", "d")},
+		})
+		next := map[string]grouping.Link{}
+		s.holdLinks("c1", next, open)
+		if next["a"].RootIncidentID != "b" || next["b"].RootIncidentID != "c" || next["c"].RootIncidentID != "d" {
+			t.Fatalf("得 %+v", next)
+		}
+	}
+}

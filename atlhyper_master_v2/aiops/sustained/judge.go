@@ -39,6 +39,7 @@ type track struct {
 	logsAt     time.Time
 	logsLately Amounts
 	kinds      [kindCount]*episode
+	loss       *loss // 请求少了的这一段；没少为 nil（upstream.go）
 }
 
 // recentTraffic 现在的请求：看 5 分钟还是 15 分钟、每秒几个

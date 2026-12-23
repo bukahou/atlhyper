@@ -42,23 +42,9 @@ func extractDeploymentImpact(snap *cluster.ClusterSnapshot, now int64) []*aiops.
 			continue
 		}
 
-		score := deploymentImpactScore(info.unavailableRatio)
-		if score == 0 {
-			continue
+		if r := impactOf(pod, "Deployment", info.namespace, info.name, info.unavailableRatio, now); r != nil {
+			results = append(results, r)
 		}
-
-		key := aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)
-		results = append(results, &aiops.AnomalyResult{
-			EntityKey:    key,
-			MetricName:   "deployment_impact",
-			CurrentValue: info.unavailableRatio,
-			Baseline:     0,
-			Deviation:    info.unavailableRatio * 10,
-			Score:        score,
-			IsAnomaly:    true,
-			DetectedAt:   now,
-			Detail:       fmt.Sprintf("Deployment %s/%s 不可用 %.0f%%", info.namespace, info.name, info.unavailableRatio*100),
-		})
 	}
 	return results
 }
@@ -131,4 +117,9 @@ func deploymentImpactScore(ratio float64) float64 {
 	default:
 		return 0
 	}
+}
+
+// unavailableText 事件里写的那一句；页面从「不可用 N%」里取比例
+func unavailableText(kind, namespace, name string, ratio float64) string {
+	return fmt.Sprintf("%s %s/%s 不可用 %.0f%%", kind, namespace, name, ratio*100)
 }

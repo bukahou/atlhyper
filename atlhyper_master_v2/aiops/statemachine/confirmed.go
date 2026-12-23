@@ -21,6 +21,15 @@ func confirmedFor(entry *aiops.StateMachineEntry, cond *exitCondition, risk *aio
 	return own != nil && own.to == cond.to
 }
 
+// exitConditionOf 这一轮满足的出口。确定全断的，警告当场就能升级，不看风险到没到那条线：
+// 风险由信号的个数与权重凑出来，全断的工作负载不一定凑得到
+func exitConditionOf(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk, now time.Time) *exitCondition {
+	if risk.AllDown && entry.CurrentState == aiops.StateWarning {
+		return &exitCondition{aiops.StateIncident, escalatedHold}
+	}
+	return matchExitCondition(entry, risk.RFinal, now)
+}
+
 // newEntry 一个主体刚见到时的条目
 func newEntry(clusterID, subjectKey string) *aiops.StateMachineEntry {
 	return &aiops.StateMachineEntry{ClusterID: clusterID, SubjectKey: subjectKey, CurrentState: aiops.StateHealthy}
