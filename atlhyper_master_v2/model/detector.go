@@ -6,6 +6,8 @@ type DetectorKey string
 const (
 	// DetectorBaseline 和平时比：每项指标与它自己的指数平均比，偏离超过几倍标准差算异常
 	DetectorBaseline DetectorKey = "baseline"
+	// DetectorSustained 持续变差：一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好（经 AIOps 引擎，开事件）
+	DetectorSustained DetectorKey = "sustained"
 	// DetectorContainer 容器出问题：反复崩溃、内存超限被杀、拉不到镜像、配置错误、刚崩溃过、就绪检查没过
 	DetectorContainer DetectorKey = "container"
 	// DetectorJobFailed Job 失败：K8s 判定 Job 失败（Failed / FailureTarget 条件）后一段时间内出信号，主体归到它的定时任务（经 AIOps 引擎，开事件）
@@ -26,6 +28,7 @@ const (
 // detectorLabels 各项的叫法（给模型读的上下文、发出的消息用）；与前端设置页的叫法一致
 var detectorLabels = map[DetectorKey]string{
 	DetectorBaseline:         "和平时比",
+	DetectorSustained:        "持续变差",
 	DetectorContainer:        "容器出问题",
 	DetectorJobFailed:        "Job 失败",
 	DetectorAgentOffline:     "Agent 失联",
@@ -44,7 +47,7 @@ func DetectorLabel(key string) string {
 }
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorContainer, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -79,6 +82,18 @@ type DetectorParams struct {
 	SigmaFloorPercent float64 `json:"sigmaFloorPercent,omitempty"`
 	// 错误率的标准差至少按几个百分点算（错误率平时常是 0，不按比例）
 	ErrorRateSigmaFloorPoints float64 `json:"errorRateSigmaFloorPoints,omitempty"`
+	// 持续变差（和前几天同一时刻、和变差之前都比）
+	WorseDays              int     `json:"worseDays,omitempty"`              // 比前几天
+	WorseErrorPercent      float64 `json:"worseErrorPercent,omitempty"`      // 错误率至少百分之几
+	WorseErrorTimes        float64 `json:"worseErrorTimes,omitempty"`        // 并且是平时的几倍
+	WorseManyErrorsPercent float64 `json:"worseManyErrorsPercent,omitempty"` // 错误率过了它，持续 worseHoldManySeconds 就算
+	WorseLatencyTimes      float64 `json:"worseLatencyTimes,omitempty"`      // P95 是平时的几倍
+	WorseSlowerMs          float64 `json:"worseSlowerMs,omitempty"`          // 并且至少慢这么多毫秒
+	WorseLogTimes          float64 `json:"worseLogTimes,omitempty"`          // 错误日志是平时的几倍
+	WorseRequestsPercent   float64 `json:"worseRequestsPercent,omitempty"`   // 请求只剩平时的百分之几
+	WorseHoldSeconds       int     `json:"worseHoldSeconds,omitempty"`       // 一直这样多久才算
+	WorseHoldManySeconds   int     `json:"worseHoldManySeconds,omitempty"`
+	WorseNoRequestSeconds  int     `json:"worseNoRequestSeconds,omitempty"` // 一个请求都没有时，多久就算
 	// 容器出问题
 	Reasons            []string `json:"reasons,omitempty"`            // 算作出问题的容器状态代码
 	RecentCrashSeconds int      `json:"recentCrashSeconds,omitempty"` // 运行中但这么久内崩溃过也算

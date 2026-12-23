@@ -8,25 +8,17 @@ import (
 	"time"
 
 	"AtlHyper/model_v3/apm"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model_v3/cluster"
 )
 
-// ServicesHour 一个整点小时里各服务的请求统计与各级别的日志条数
-type ServicesHour struct {
-	Services []apm.HourService
-	// LogsStored 日志的那一份也备好了；没备好时 Logs 为空，不能当成没有日志
-	LogsStored bool
-	Logs       []logmodel.HourLogs
-}
-
 // ServicesHour 一个集群的这个整点小时里各服务的统计；服务的那一份还没备好时为 nil
-func (s *Service) ServicesHour(ctx context.Context, clusterID string, hour time.Time) (*ServicesHour, error) {
+func (s *Service) ServicesHour(ctx context.Context, clusterID string, hour time.Time) (*cluster.ServicesHour, error) {
 	hour = hour.UTC().Truncate(time.Hour)
 	services, ok, err := s.storedPart(ctx, clusterID, apm.HourPartServices, hour)
 	if err != nil || !ok {
 		return nil, err
 	}
-	out := &ServicesHour{}
+	out := &cluster.ServicesHour{}
 	if services.Traces != nil {
 		out.Services = services.Traces.Services
 	}

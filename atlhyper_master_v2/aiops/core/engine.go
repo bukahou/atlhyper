@@ -18,6 +18,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
+	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
@@ -57,6 +58,7 @@ type engine struct {
 	otelSeen otelPresence
 	// telemetry 监控数据断没断（通知那一侧读同一份）；nil = 不判
 	telemetry *telemetrygap.Memory
+	sustained *sustained.Tracker // 各服务比平时差、一直没好的（sustained.go）；nil = 不判
 
 	// 事件变化的订阅者（Start 之前注册，之后只读）
 	transitionSubscribers []func(aiops.IncidentTransition)
@@ -157,8 +159,6 @@ func (e *engine) OnSnapshot(clusterID string) {
 		e.graphSaver.SaveIfChanged(clusterID, graph)
 	}
 
-	// otel 已在上方从 snap.OTel 获取（直接读取，非 Ring Buffer）
-
 	// 2. 清理已不存在于快照中的实体基线状态（防止滚动更新后旧 Pod 状态残留）。
 	// 快照没带 OTel（Agent 刚启动、第一份还没查完 ClickHouse 等）时，服务、入口、日志的实体都不在活跃集合里，
 	// 不能据此判定它们消失：这一轮只判 K8s 来的 Pod 与节点。监控数据断着（采集器停了）时窗口走空，同样不能当成它们消失
@@ -207,11 +207,8 @@ func (e *engine) OnSnapshot(clusterID string) {
 	// 正在被删除的 Pod：没就绪 / 不在运行的原因写成正在被删除（异常照报）
 	baseline.MarkPodDeletion(results, snap)
 
-	// 缓存异常结果
-	e.anomalyMu.Lock()
-	e.anomalyCache[clusterID] = results
-	e.anomalyMu.Unlock()
-
+	worse := e.observeSustained(clusterID, snap, graph, targets, telemetry, keepOpen)
+	e.cacheAnomalies(clusterID, results, worse)
 	if len(results) > 0 || e.watchesPlatform(snap) {
 		anomalyCount := 0
 		for _, r := range results {
@@ -237,7 +234,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 		// 4. 状态机评估（以主体为单位）；出事的节点直接给风险（不经评分，免得传给节点上所有的 Pod）
 		if e.sm != nil {
 			ev := e.roundEvidence(clusterID, snap, telemetry, graph, results, rerank)
-			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), ev, e.observeNodeDowns(clusterID, snap, e.clockNow()))
+			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), ev, e.observeNodeDowns(clusterID, snap, e.clockNow()), worse...)
 		}
 	}
 }
@@ -251,6 +248,7 @@ func (e *engine) evaluateSubjects(
 	entityRisks map[string]*aiops.EntityRisk,
 	ev *roundEvidence,
 	downs []nodedown.Episode,
+	worse ...sustained.Finding,
 ) {
 	subjects := subject.ResolveSubjects(snap)
 	relearning := e.legacyServices.alias(clusterID, entityRisks, subjects, e.sm, e.stateManager, e.clockNow())
@@ -260,6 +258,7 @@ func (e *engine) evaluateSubjects(
 	markRelearning(subjectRisks, relearning)
 	overlayNodeDowns(subjectRisks, snap, downs)
 	overlayPlatformFaults(subjectRisks, e.observePlatform(clusterID, snap, downs, e.clockNow()))
+	overlaySustained(subjectRisks, subjects, worse)
 	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
 	e.reviewExpectedDetected(clusterID, subjectRisks)
 	now := e.clockNow()

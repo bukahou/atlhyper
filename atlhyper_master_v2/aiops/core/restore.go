@@ -102,6 +102,7 @@ func (e *engine) reloadActiveIncidents(ctx context.Context) error {
 			}
 		}
 		e.sm.RestoreEntry(entry)
+		e.resumeSustained(ctx, inc, time.Unix(entry.EpisodeStartedAt, 0).UTC())
 		count++
 	}
 	log.Info("活跃事件恢复到状态机", "count", count)

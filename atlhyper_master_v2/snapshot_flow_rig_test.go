@@ -191,6 +191,9 @@ func (r *flowRig) assemble() {
 		m.engine.OnSnapshot(clusterID)
 		recorder.OnSnapshot(clusterID)
 	}})
+	if hours, ok := r.probed.(aiops.ServiceHourReader); ok { // 假集群给得出按小时的统计
+		m.engine.SetServiceHours(hours)
+	}
 	if r.probed != nil {
 		probeSvc := probes.NewProbeService(db.ProbeTarget, db.ProbeOpened, db.SLO, r.probed, m.store)
 		m.engine.SetProbeFailures(probeSvc)

@@ -15910,8 +15910,8 @@ components:
           description: 只有 CPU 用（取 targets 的 cpuSeconds 之一），其余为 0
     DetectorKey:
       type: string
-      enum: [baseline, container, job_failed, agent_offline, telemetry_gap, platform_health, probe_unreachable, cert_expiring]
-      description: baseline 和平时比；container 容器出问题；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
+      enum: [baseline, sustained, container, job_failed, agent_offline, telemetry_gap, platform_health, probe_unreachable, cert_expiring]
+      description: baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
     DetectorParams:
       type: object
       additionalProperties: false
@@ -15959,6 +15959,39 @@ components:
         telemetrySteadySeconds:
           type: integer
           description: 监控数据断了：数据连着来满这么久才算恢复
+        worseDays:
+          type: integer
+          description: 持续变差：比前几天的同一时刻
+        worseErrorPercent:
+          type: number
+          description: 持续变差：错误率至少百分之几
+        worseErrorTimes:
+          type: number
+          description: 持续变差：错误率是平时的几倍
+        worseManyErrorsPercent:
+          type: number
+          description: 持续变差：错误率过了它，一直这样 worseHoldManySeconds 就算
+        worseLatencyTimes:
+          type: number
+          description: 持续变差：P95 是平时的几倍
+        worseSlowerMs:
+          type: number
+          description: 持续变差：P95 至少慢这么多毫秒
+        worseLogTimes:
+          type: number
+          description: 持续变差：错误日志是平时的几倍
+        worseRequestsPercent:
+          type: number
+          description: 持续变差：请求只剩平时的百分之几
+        worseHoldSeconds:
+          type: integer
+          description: 持续变差：一直这样多久才算
+        worseHoldManySeconds:
+          type: integer
+          description: 持续变差：错误率过了 worseManyErrorsPercent 时，一直这样多久就算
+        worseNoRequestSeconds:
+          type: integer
+          description: 持续变差：一个请求都没有时，多久就算
         failAfter:
           type: integer
           description: 从外面打不开：默认连续失败几次（每个入口可以单独改）

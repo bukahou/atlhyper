@@ -12,8 +12,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/hourstats"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 	logmodel "AtlHyper/model_v3/log"
 )
 
@@ -51,8 +51,8 @@ func (all sceneHours) add(app string, at time.Time, s trafficSlot) {
 	all[app][hour].add(s)
 }
 
-// ServicesHour 主控存着的一个小时（sustained.HourReader）；还没定下来的为 nil
-func (w *sceneWorld) ServicesHour(_ context.Context, _ string, hour time.Time) (*hourstats.ServicesHour, error) {
+// ServicesHour 主控存着的一个小时（aiops.ServiceHourReader）；还没定下来的为 nil
+func (w *sceneWorld) ServicesHour(_ context.Context, _ string, hour time.Time) (*cluster.ServicesHour, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.queriesFail {
@@ -62,7 +62,7 @@ func (w *sceneWorld) ServicesHour(_ context.Context, _ string, hour time.Time) (
 	if time.Now().Before(hour.Add(time.Hour + hourSettled)) {
 		return nil, nil
 	}
-	out := &hourstats.ServicesHour{LogsStored: true}
+	out := &cluster.ServicesHour{LogsStored: true}
 	for _, a := range w.apps {
 		h := w.hours[a.name][hour.Unix()]
 		if hour.Before(w.opened) && !hour.Before(a.born) {

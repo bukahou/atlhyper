@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
+	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -26,6 +27,11 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 			// σ 的下限（与异常检测、平时的范围同一份）：一般指标按平时值的比例，错误率按百分点
 			SigmaFloorPercent:         aiops.UsualSigmaFloorRatio * 100,
 			ErrorRateSigmaFloorPoints: aiops.UsualIngressErrorRateSigmaFloor,
+		},
+		model.DetectorSustained: {
+			WorseDays: sustained.CompareDays, WorseErrorPercent: sustained.MinErrorPercent, WorseErrorTimes: sustained.ErrorTimes, WorseManyErrorsPercent: sustained.ManyErrorsPercent,
+			WorseLatencyTimes: sustained.LatencyTimes, WorseSlowerMs: sustained.MinSlowerMs, WorseLogTimes: sustained.LogTimes, WorseRequestsPercent: sustained.RequestsLeftPercent,
+			WorseHoldSeconds: int(sustained.Hold.Seconds()), WorseHoldManySeconds: int(sustained.HoldMany.Seconds()), WorseNoRequestSeconds: int(sustained.NoRequestFor.Seconds()),
 		},
 		model.DetectorContainer: {
 			Reasons:                  baseline.ContainerAnomalyReasons,

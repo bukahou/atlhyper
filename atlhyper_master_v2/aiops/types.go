@@ -35,6 +35,8 @@ type RiskSignal struct {
 	Reason string  `json:"reason,omitempty"` // 原因码（AnomalyResult.Reason）；没有为空
 	// ModelDetail 交给模型的写法（DescribeAnomalyForModel）；没有单独的写法时为空
 	ModelDetail string `json:"-"`
+	// Usual 「持续变差」的那几个数（现在、平时、从什么时候起）；别的信号为 nil
+	Usual *WorseThanUsual `json:"usual,omitempty"`
 }
 
 // ForModel 这条信号交给模型的原文（没有单独的写法时就是 Detail）

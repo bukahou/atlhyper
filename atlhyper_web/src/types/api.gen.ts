@@ -7507,10 +7507,10 @@ export interface components {
             seconds: number;
         };
         /**
-         * @description baseline 和平时比；container 容器出问题；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
+         * @description baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
          * @enum {string}
          */
-        DetectorKey: "baseline" | "container" | "job_failed" | "agent_offline" | "telemetry_gap" | "platform_health" | "probe_unreachable" | "cert_expiring";
+        DetectorKey: "baseline" | "sustained" | "container" | "job_failed" | "agent_offline" | "telemetry_gap" | "platform_health" | "probe_unreachable" | "cert_expiring";
         /** @description 怎么判断（只读），每项只填自己用到的 */
         DetectorParams: {
             /** @description 和平时比：偏离超过几倍标准差 */
@@ -7539,6 +7539,28 @@ export interface components {
             telemetryGapSeconds?: number;
             /** @description 监控数据断了：数据连着来满这么久才算恢复 */
             telemetrySteadySeconds?: number;
+            /** @description 持续变差：比前几天的同一时刻 */
+            worseDays?: number;
+            /** @description 持续变差：错误率至少百分之几 */
+            worseErrorPercent?: number;
+            /** @description 持续变差：错误率是平时的几倍 */
+            worseErrorTimes?: number;
+            /** @description 持续变差：错误率过了它，一直这样 worseHoldManySeconds 就算 */
+            worseManyErrorsPercent?: number;
+            /** @description 持续变差：P95 是平时的几倍 */
+            worseLatencyTimes?: number;
+            /** @description 持续变差：P95 至少慢这么多毫秒 */
+            worseSlowerMs?: number;
+            /** @description 持续变差：错误日志是平时的几倍 */
+            worseLogTimes?: number;
+            /** @description 持续变差：请求只剩平时的百分之几 */
+            worseRequestsPercent?: number;
+            /** @description 持续变差：一直这样多久才算 */
+            worseHoldSeconds?: number;
+            /** @description 持续变差：错误率过了 worseManyErrorsPercent 时，一直这样多久就算 */
+            worseHoldManySeconds?: number;
+            /** @description 持续变差：一个请求都没有时，多久就算 */
+            worseNoRequestSeconds?: number;
             /** @description 从外面打不开：默认连续失败几次（每个入口可以单独改） */
             failAfter?: number;
             /** @description 从外面打不开：默认多久打一次 */

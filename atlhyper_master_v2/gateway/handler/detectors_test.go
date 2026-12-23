@@ -24,6 +24,8 @@ func (f *fakeDetectors) List() model.DetectorList {
 	return model.DetectorList{Detectors: []model.Detector{
 		{Key: model.DetectorBaseline, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{Sigma: 3, WindowSamples: 60, WarmupSamples: 100, SigmaFloorPercent: 5, ErrorRateSigmaFloorPoints: 0.5}},
 		{Key: model.DetectorContainer, Opens: model.DetectorOpensIncident, Enabled: false, Params: model.DetectorParams{Reasons: []string{"OOMKilled"}, RecentCrashSeconds: 600, RecentCrashStableSeconds: 300, RecentCrashRepeatSeconds: 1800}},
+		{Key: model.DetectorSustained, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{WorseDays: 7, WorseErrorPercent: 1, WorseErrorTimes: 5, WorseManyErrorsPercent: 10,
+			WorseLatencyTimes: 1.5, WorseSlowerMs: 50, WorseLogTimes: 5, WorseRequestsPercent: 20, WorseHoldSeconds: 600, WorseHoldManySeconds: 120, WorseNoRequestSeconds: 300}},
 		{Key: model.DetectorJobFailed, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{JobFailedWindowSeconds: 900}},
 		{Key: model.DetectorAgentOffline, Opens: model.DetectorOpensAlert, Enabled: true, Params: model.DetectorParams{OfflineSeconds: 60}},
 		{Key: model.DetectorTelemetryGap, Opens: model.DetectorOpensAlert, Enabled: true, Params: model.DetectorParams{TelemetryGapSeconds: 600, TelemetrySteadySeconds: 300}},
@@ -42,6 +44,8 @@ func (f *fakeDetectors) Set(_ context.Context, key model.DetectorKey, enabled bo
 	return model.Detector{Key: key, Enabled: enabled, Opens: model.DetectorOpens(key), Params: model.DetectorParams{
 		Sigma: 3, WindowSamples: 60, WarmupSamples: 100, SigmaFloorPercent: 5, ErrorRateSigmaFloorPoints: 0.5,
 		Reasons: []string{"NotReady"}, RecentCrashSeconds: 600, RecentCrashStableSeconds: 300, RecentCrashRepeatSeconds: 1800, JobFailedWindowSeconds: 900, OfflineSeconds: 60, TelemetryGapSeconds: 600, TelemetrySteadySeconds: 300,
+		WorseDays: 7, WorseErrorPercent: 1, WorseErrorTimes: 5, WorseManyErrorsPercent: 10, WorseLatencyTimes: 1.5, WorseSlowerMs: 50, WorseLogTimes: 5, WorseRequestsPercent: 20,
+		WorseHoldSeconds: 600, WorseHoldManySeconds: 120, WorseNoRequestSeconds: 300,
 		FailAfter: 3, ProbeIntervalSeconds: 30, RecoverSeconds: 600, CertWarnDays: 7, CertRenewLookbackDays: 3,
 		PlatformIntervalSeconds: 30, PlatformBadRounds: 3, PlatformSlowMs: 1000,
 		DiskWriteHighMs: 100, DiskWriteHighSeconds: 120, DiskWriteCriticalMs: 1000, DiskWriteCriticalSeconds: 60,
