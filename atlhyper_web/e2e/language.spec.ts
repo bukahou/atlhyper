@@ -12,6 +12,7 @@ import { HOST } from "./data/slo";
 import { ago, HOUR } from "./data/time";
 import type { FakeBackend } from "./support/backend";
 import { addProbe } from "./support/page-checks";
+import { skipRetryWait } from "./support/retry";
 import { Broken, type RouteKey } from "./support/routes";
 import { expect, test } from "./support/test";
 import { gluedSentences, leakedCodes, leftoverCjk } from "./support/wording";
@@ -82,6 +83,7 @@ test.describe("英文", () => {
       });
 
       test("接口都坏了", async ({ page, app, backend }) => {
+        await skipRetryWait(page);
         for (const key of Object.keys(defaultData) as RouteKey[]) if (!/auth\/|\/clusters$|freshness/.test(key)) backend.on(key, (() => new Broken()) as never);
         for (const path of [paths.home(), paths.incidents(), paths.services(), paths.slo(), paths.infra(), paths.capacity(), paths.logs(), paths.aiApps(), paths.settings("ai")]) {
           await app.open(path);
