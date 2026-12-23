@@ -82,6 +82,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/serviceworkload"
 	"AtlHyper/atlhyper_master_v2/slo"
 	"AtlHyper/atlhyper_master_v2/telemetry"
+	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/common/logger"
 )
 
@@ -210,6 +211,7 @@ func NewMaster() (*Master, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to open recurrence journal: %w", err)
 	}
+	telemetryGaps := telemetrygap.NewMemory()      // 监控数据断没断：引擎每份快照判一次，通知模块读同一份
 	platformTracker := platformhealth.NewTracker() // 集群底层：引擎每份快照推进一次，页面与 AI 读最近一次的判断
 	var aiopsEngine aiops.Engine
 	aiopsEngine = aiopscore.NewEngine(aiopscore.EngineConfig{
@@ -225,6 +227,7 @@ func NewMaster() (*Master, error) {
 		NodeReboots:       changeRecorder,      // 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
 		Releases:          changeRecorder,
 		Platform:          platformTracker,
+		Telemetry:         telemetryGaps,
 		Expected:          interruptionSources(db, store, changeRecorder),
 		// 事件成员的 K8s 事件：测试工具名单前缀的来源不记（与 K8s 事件落库同一份名单）
 		TestTools: cfg.TestTools.List(),
@@ -492,18 +495,7 @@ func NewMaster() (*Master, error) {
 		"maxSnapshotMB", cfg.AgentSDK.MaxSnapshotMB)
 
 	// 10. 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
-	alertMgr, err := notifier.NewAlertManager(notifier.Config{
-		Repos:                  notifyPipelineRepos(db, aiopsEngine),
-		SMTP:                   db.NotifySMTP,
-		Events:                 db.Event,
-		Agents:                 store,
-		PublicURL:              cfg.Server.PublicURL,
-		Location:               opsLocation,
-		HeartbeatCheckInterval: cfg.DataHub.HeartbeatExpire / 2,
-		HeartbeatOfflineAfter:  cfg.DataHub.HeartbeatExpire,
-		HeartbeatEnabled:       func() bool { return detectors.Enabled(model.DetectorAgentOffline) },
-		K8sEventCheckInterval:  cfg.EventAlert.CheckInterval,
-	})
+	alertMgr, err := notifier.NewAlertManager(notifierConfig(cfg, db, aiopsEngine, store, detectors, opsLocation))
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}

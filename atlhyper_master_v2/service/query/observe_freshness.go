@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/loggap"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
@@ -25,7 +26,7 @@ type LogGapReader interface {
 // traces / logs / SLO 由请求触发，凌晨安静一小时完全正常，阈值放宽到 15 分钟，
 // 而且超了也只是 idle 而非故障。
 const (
-	metricsStaleAfter = 5 * time.Minute
+	metricsStaleAfter = telemetrygap.StaleAfter
 	eventStaleAfter   = 15 * time.Minute
 	// K8s 快照多久没新的算断了：与方案观察同一个阈值
 	k8sStaleAfter = cluster.SnapshotStaleAfter

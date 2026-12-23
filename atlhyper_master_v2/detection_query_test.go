@@ -40,7 +40,8 @@ func (c *sceneCron) addTo(snap *cluster.ClusterSnapshot, now time.Time) {
 
 // query Agent 查一次遥测的存储
 func (w *sceneWorld) query(now time.Time) *cluster.OTelSnapshot {
-	out := &cluster.OTelSnapshot{APMServices: []apm.APMService{}, APMTopology: &apm.Topology{CallerSide: true, CallerK8s: true},
+	newest := w.newest
+	out := &cluster.OTelSnapshot{Freshness: &newest, APMServices: []apm.APMService{}, APMTopology: &apm.Topology{CallerSide: true, CallerK8s: true},
 		LogsSummary: &logmodel.Summary{SeverityCounts: map[string]int64{}, ServiceErrors: []logmodel.ServiceErrorCount{}}}
 	id := func(a *sceneApp) string { return a.ns + "/" + a.name + "@prod" }
 	for _, a := range w.apps {
