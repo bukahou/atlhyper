@@ -397,6 +397,9 @@ func truncateRunes(s string, n int) string {
 	return string(r[:n]) + "…"
 }
 
+// mostlyFailedPercent 入口的错误率（0–100）过了它，平均耗时量的主要是失败的请求
+const mostlyFailedPercent = 50
+
 // extractIngressMetrics 入口最近 5 分钟的错误率与平均耗时：失败不够 aiops.MinFailures 个的错误率只学不判；
 // 平均耗时与服务的 P99 一样要请求够 aiops.MinServiceRequests 个才出。旧版 Agent 不带次数的（为 0）照旧都判
 func extractIngressMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
@@ -405,7 +408,8 @@ func extractIngressMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 		key := aiops.IngressEntityKey(ing.ServiceKey)
 		// 错误率已是 0-100 范围
 		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "error_rate", Value: ing.ErrorRate, TooFew: ing.TotalRequests > 0 && ing.TotalErrors < aiops.MinFailures})
-		if ing.TotalRequests == 0 || ing.TotalRequests >= aiops.MinServiceRequests {
+		// 一大半都失败时不出平均耗时：量到的是多快回了 503（或等了多久才超时），不是平时的请求要多久，学进去修好之后就像变慢了
+		if ing.ErrorRate <= mostlyFailedPercent && (ing.TotalRequests == 0 || ing.TotalRequests >= aiops.MinServiceRequests) {
 			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "avg_latency", Value: ing.AvgMs})
 		}
 	}

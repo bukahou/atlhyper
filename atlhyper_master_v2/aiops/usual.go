@@ -40,12 +40,23 @@ type UsualRange struct {
 }
 
 // UsualSigma 一项指标平时的波动：基线算出的 σ 与按指标的下限取大。
-// 平时的范围与异常检测都用它，页面上的范围两端就是判异常的边界
+// 平时的范围与异常检测都用它，页面上的范围两端就是判异常的边界（OnlyHigherIsWorse 的几项只有高的那一端）
 func UsualSigma(metric string, ema, variance float64) float64 {
 	return math.Max(math.Sqrt(math.Max(variance, 0)), usualSigmaFloor(metric, ema))
 }
 
-// UsualRangeOf 平时的范围：EMA ± AnomalyThreshold·σ（与异常检测同一个 k、同一个 σ，见 UsualSigma）
+// OnlyHigherIsWorse 这项指标只有比平时高才算不好（错误率、耗时、错误与警告日志）：比平时低是在好转，不算异常。
+// 坏得久了，坏的那段会被学成平时，修好之后回到正常就是「比平时低」
+func OnlyHigherIsWorse(metric string) bool {
+	switch metric {
+	case "error_rate", "avg_latency", "apm_error_rate", MetricAPMP99Latency, "log_error_count", "log_warn_count":
+		return true
+	}
+	return false
+}
+
+// UsualRangeOf 平时的范围：EMA ± AnomalyThreshold·σ（与异常检测同一个 k、同一个 σ，见 UsualSigma）；
+// 异常检测对 OnlyHigherIsWorse 的几项只看高的那一端
 func UsualRangeOf(st *BaselineState) UsualRange {
 	spread := AnomalyThreshold * UsualSigma(st.MetricName, st.EMA, st.Variance)
 	return UsualRange{
