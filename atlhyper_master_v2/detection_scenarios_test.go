@@ -27,7 +27,7 @@ func TestDetectionScenarios(t *testing.T) {
 	time.Local = time.UTC
 	defer func() { time.Local = local }()
 	defer debug.SetGCPercent(debug.SetGCPercent(400)) // 每一轮都在编解码快照，垃圾多、活的少
-	scenarios := slices.Concat(podFaults, trafficFaults, normalScenes, longNormalScenes, gapScenes)
+	scenarios := detectionScenarios()
 	scores := make([]detectionScore, len(scenarios))
 	t.Run("play", func(t *testing.T) { // 里面的几个同时放；都放完才往下走
 		for i, sc := range scenarios {
