@@ -13,6 +13,9 @@ func escalatedSummary(transition aiops.IncidentTransition, peakRisk int) string 
 	if p == nil {
 		return lasting
 	}
+	if p.Rollout != nil {
+		return aiops.ProblemLabel(p.Signal, "") + "：" + p.Rollout.Words(transition.At)
+	}
 	if p.Usual != nil {
 		lasting = p.Usual.LastingWords(transition.At)
 	}

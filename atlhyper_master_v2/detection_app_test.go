@@ -147,6 +147,15 @@ func (w *sceneWorld) reconcile(a *sceneApp, now time.Time) {
 			ready++
 		}
 	}
+	if !a.recreate && len(fresh)+len(old) > a.want { // 旧版本里没起来的先停掉（K8s 也这么做），好腾出位置起新的
+		old = slices.DeleteFunc(old, func(p *scenePod) bool {
+			if w.serving(p, now) {
+				return false
+			}
+			p.leaving = now
+			return true
+		})
+	}
 	if a.recreate && len(old) > 0 {
 		for _, p := range old {
 			p.leaving = now

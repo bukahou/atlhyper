@@ -22,10 +22,11 @@ export type IncidentSignal =
   | "alert_condition"
   /** 服务自己上报的运行时异常（协程、堆、连接池占满） */
   | "runtime"
-  /** Job 判定失败；reason 为 K8s 的失败原因（BackoffLimitExceeded、DeadlineExceeded …） */
   /** 请求比平时少很多；reason 见语言文件 usualReasons */
   | "request_drop"
+  /** Job 判定失败；reason 为 K8s 的失败原因（BackoffLimitExceeded、DeadlineExceeded …） */
   | "job_failed"
+  | "rollout_stuck" // 一次发布过了期限还没完成；reason 见语言文件 rolloutReasons
   /** 节点不就绪或重启过（主体是节点的那一起）；reason 为 not_ready / rebooted */
   | "node_down"
   /** 集群底层：一台节点上的 Pod 从别的节点连不上 / 盘写入太慢 / etcd 不正常 / 集群 DNS 不正常；reason 见语言文件 platformReasons */

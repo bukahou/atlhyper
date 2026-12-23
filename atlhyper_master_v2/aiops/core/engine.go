@@ -261,6 +261,7 @@ func (e *engine) evaluateSubjects(
 	overlayNodeDowns(subjectRisks, snap, downs)
 	overlayPlatformFaults(subjectRisks, e.observePlatform(clusterID, snap, downs, e.clockNow()))
 	overlaySustained(subjectRisks, subjects, worse)
+	e.overlayStuckRollouts(clusterID, snap, subjectRisks, e.clockNow())
 	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
 	e.reviewExpectedDetected(clusterID, subjectRisks)
 	now := e.clockNow()

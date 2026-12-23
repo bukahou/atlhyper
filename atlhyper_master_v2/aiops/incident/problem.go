@@ -34,5 +34,23 @@ func ProblemOf(risk *aiops.SubjectRisk) *aiops.IncidentProblem {
 			break
 		}
 	}
+	if problem.Signal == aiops.SignalRolloutStuck {
+		problem.Rollout = rolloutOf(risk)
+	}
 	return problem
+}
+
+// rolloutOf 主体的信号里卡住的那次发布
+func rolloutOf(risk *aiops.SubjectRisk) *aiops.StuckRollout {
+	for _, member := range risk.Members {
+		if member == nil {
+			continue
+		}
+		for _, signal := range member.Signals {
+			if signal.Rollout != nil {
+				return signal.Rollout
+			}
+		}
+	}
+	return nil
 }

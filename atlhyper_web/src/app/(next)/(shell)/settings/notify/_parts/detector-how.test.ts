@@ -36,13 +36,19 @@ describe("detectorHow", () => {
       key: "sustained",
       enabled: true,
       opens: "incident",
-      params: { worseDays: 7, worseErrorPercent: 1, worseErrorTimes: 5, worseManyErrorsPercent: 10, worseLatencyTimes: 1.5, worseSlowerMs: 50, worseLogTimes: 5, worseRequestsPercent: 20, worseHoldSeconds: 600, worseHoldManySeconds: 120, worseNoRequestSeconds: 300 },
+      params: { worseDays: 7, worseErrorPercent: 1, worseErrorTimes: 5, worseManyErrorsPercent: 10, worseLatencyTimes: 1.5, worseSlowerMs: 50, worseLogTimes: 5, worseRequestsPercent: 40, worseHoldSeconds: 600, worseHoldManySeconds: 120, worseNoRequestSeconds: 300 },
     };
     const zh = detectorHow(d, uiZh.notify);
-    for (const part of ["前 7 天的同一时刻", "到 1% 以上、是平时的 5 倍", "P95 是平时的 1.5 倍、多出 50 毫秒以上", "满 10 分钟", "过了 10% 的满 2 分钟", "满 5 分钟一个都没有", "不到 20%"]) expect(zh).toContain(part);
+    for (const part of ["前 7 天的同一时刻", "到 1% 以上、是平时的 5 倍", "P95 是平时的 1.5 倍、多出 50 毫秒以上", "满 10 分钟", "过了 10% 的满 2 分钟", "满 5 分钟一个都没有", "不到 40%"]) expect(zh).toContain(part);
     const ja = detectorHow(d, uiJa.notify);
-    for (const part of ["過去 7 日", "普段の 1.5 倍", "10 分", "20% 未満"]) expect(ja).toContain(part);
+    for (const part of ["過去 7 日", "普段の 1.5 倍", "10 分", "40% 未満"]) expect(ja).toContain(part);
     expect(zh + ja).not.toContain("{");
+  });
+
+  it("发布卡住：没写期限时按多久算取自后端参数", () => {
+    const d: Detector = { key: "rollout_stuck", enabled: true, opens: "incident", params: { rolloutDeadlineSeconds: 600 } };
+    expect(detectorHow(d, uiZh.notify)).toContain("没写的按 10 分钟");
+    expect(detectorHow(d, uiJa.notify)).toContain("指定がなければ 10 分");
   });
 
   it("Job 失败：写明判定失败后多久内算（时长取自后端参数）", () => {

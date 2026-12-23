@@ -12,6 +12,8 @@ const (
 	DetectorContainer DetectorKey = "container"
 	// DetectorJobFailed Job 失败：K8s 判定 Job 失败（Failed / FailureTarget 条件）后一段时间内出信号，主体归到它的定时任务（经 AIOps 引擎，开事件）
 	DetectorJobFailed DetectorKey = "job_failed"
+	// DetectorRolloutStuck 发布卡住：一次发布过了期限（K8s 的 progressDeadlineSeconds，没写为 10 分钟）还没完成（经 AIOps 引擎，开事件）
+	DetectorRolloutStuck DetectorKey = "rollout_stuck"
 	// DetectorAgentOffline Agent 失联：心跳超过一段时间没更新（通知模块的心跳告警）
 	DetectorAgentOffline DetectorKey = "agent_offline"
 	// DetectorTelemetryGap 监控数据断了：最新一条指标、链路、日志都旧了一段时间，或存监控数据的库查不了（通知模块的告警来源）
@@ -31,6 +33,7 @@ var detectorLabels = map[DetectorKey]string{
 	DetectorSustained:        "持续变差",
 	DetectorContainer:        "容器出问题",
 	DetectorJobFailed:        "Job 失败",
+	DetectorRolloutStuck:     "发布卡住",
 	DetectorAgentOffline:     "Agent 失联",
 	DetectorTelemetryGap:     "监控数据断了",
 	DetectorProbeUnreachable: "从外面打不开",
@@ -47,7 +50,7 @@ func DetectorLabel(key string) string {
 }
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -64,7 +67,7 @@ const (
 )
 
 // DetectorOpens 每项过线后做什么：Agent 失联、监控数据断了只发告警（不是业务故障，在通知模块里判），其余开事件
-// （和平时比、容器出问题、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
+// （和平时比、持续变差、容器出问题、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
 func DetectorOpens(key DetectorKey) string {
 	if key == DetectorAgentOffline || key == DetectorTelemetryGap {
 		return DetectorOpensAlert
@@ -101,6 +104,8 @@ type DetectorParams struct {
 	RecentCrashStableSeconds int `json:"recentCrashStableSeconds,omitempty"`
 	// 这一次崩溃之前这么久里还崩过的（近期第二次起），不提前结束、照旧算满 RecentCrashSeconds
 	RecentCrashRepeatSeconds int `json:"recentCrashRepeatSeconds,omitempty"`
+	// 发布卡住
+	RolloutDeadlineSeconds int `json:"rolloutDeadlineSeconds,omitempty"` // 工作负载没写期限时，多久没有进展算卡住
 	// Job 失败
 	JobFailedWindowSeconds int `json:"jobFailedWindowSeconds,omitempty"` // 判定失败后这么久内算（之后留在历史里的不算）；定时任务建的算到它下一次成功
 	// Agent 失联

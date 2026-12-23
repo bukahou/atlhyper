@@ -60,6 +60,24 @@ func TestReasonWords_SameAsPageWording(t *testing.T) {
 	}
 }
 
+// 发布卡住的原因：页面的中文与后端逐条相同，日文、英文一条不少
+func TestRolloutReasonWords_SameAsPageWording(t *testing.T) {
+	raw, err := os.ReadFile("../../atlhyper_web/src/i18n/locales/rollout-reasons.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zh, ja, en := tsRecord(t, string(raw), "rolloutReasonsZh"), tsRecord(t, string(raw), "rolloutReasonsJa"), tsRecord(t, string(raw), "rolloutReasonsEn")
+	codes := []string{aiops.RolloutImagePull, aiops.RolloutCrashing, aiops.RolloutCannotStart, aiops.RolloutUnschedulable, aiops.RolloutNotReady, aiops.RolloutNoPods, aiops.RolloutStarting}
+	if len(zh) != len(codes) || len(ja) != len(codes) || len(en) != len(codes) {
+		t.Errorf("条数不同：后端 %d、中文 %d、日文 %d、英文 %d", len(codes), len(zh), len(ja), len(en))
+	}
+	for _, code := range codes {
+		if words := aiops.ReasonWords(aiops.SignalRolloutStuck, code); zh[code] != words || ja[code] == "" || en[code] == "" {
+			t.Errorf("%s：页面「%s」「%s」「%s」、后端「%s」", code, zh[code], ja[code], en[code], words)
+		}
+	}
+}
+
 // 集群底层各项的原因说法也与页面同一份（platform-reasons.ts）
 func TestPlatformReasonWords_SameAsPageWording(t *testing.T) {
 	raw, err := os.ReadFile("../../atlhyper_web/src/i18n/locales/platform-reasons.ts")

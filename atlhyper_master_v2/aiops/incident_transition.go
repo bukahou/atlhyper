@@ -128,6 +128,8 @@ type IncidentProblem struct {
 	Reason string
 	// Usual 比平时差的那几个数（持续变差）；别的问题为 nil
 	Usual *WorseThanUsual `json:",omitempty"`
+	// Rollout 卡住的那次发布；别的问题为 nil
+	Rollout *StuckRollout `json:",omitempty"`
 }
 
 // DetectorTrigger 一项自带检测这一次的判断（通知与时间线用）

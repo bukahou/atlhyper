@@ -18,6 +18,7 @@ export const MOCK_DETECTORS: DetectorList = {
       opens: "incident",
       params: { reasons: ["CrashLoopBackOff", "OOMKilled", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError", "RecentCrash", "NotReady"], recentCrashSeconds: 600, recentCrashStableSeconds: 300, recentCrashRepeatSeconds: 1800 },
     },
+    { key: "rollout_stuck", enabled: true, opens: "incident", params: { rolloutDeadlineSeconds: 600 } },
     { key: "job_failed", enabled: true, opens: "incident", params: { jobFailedWindowSeconds: 900 } },
     { key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } },
     { key: "telemetry_gap", enabled: true, opens: "alert", params: { telemetryGapSeconds: 600, telemetrySteadySeconds: 300 } },
