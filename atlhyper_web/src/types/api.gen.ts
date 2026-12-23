@@ -9772,6 +9772,10 @@ export interface components {
             /** @description 30 天内出事最多的主体，最多 3 个 */
             recurring: {
                 entityKey: string;
+                /** @description 主体的类型（deployment / service / ingress / node 等），与事件的 subjectType 同一种写法 */
+                type: string;
+                /** @description 命名空间；集群级的为空串 */
+                namespace: string;
                 name: string;
                 count: number;
             }[];

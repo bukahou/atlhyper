@@ -128,8 +128,8 @@ func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stat
 			if i == 3 {
 				break
 			}
-			_, _, name := aiops.SplitEntityKey(rc.EntityKey)
-			out.Recurring = append(out.Recurring, model.SubjectCount{EntityKey: rc.EntityKey, Name: name, Count: rc.Count})
+			ns, typ, name := aiops.SplitEntityKey(rc.EntityKey)
+			out.Recurring = append(out.Recurring, model.SubjectCount{EntityKey: rc.EntityKey, Type: typ, Namespace: ns, Name: name, Count: rc.Count})
 		}
 	}
 	return out
