@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/metrics"
 )
 
 // rowWords 每个说法代码写成话（给模型读；页面的中文是同一份，见 ui-platform-zh.ts，测试核对）
@@ -30,12 +31,12 @@ var rowWords = map[string]string{
 	"platform.network.unclear":          "从 {from} 连不上别的每一台，它自己这台上又没有能对照的 Pod：分不清是它和别人之间不通，还是网络策略不让 Agent 连",
 	"platform.network.unknown_self":     "只有 {node} 连得上，别的都不通；Agent 认不出自己在哪台，分不清是那几台坏了，还是 Agent 那台和它们之间不通",
 	"platform.network.single_node":      "只有一台节点，没有别的可连",
-	"platform.disk.ok":                  "最慢的是 {node} 的 {device}，写入平均 {ms}",
+	"platform.disk.ok":                  "最慢的是 {node} 的 {device}，{measure}平均 {ms}",
 	"platform.disk.idle":                "各台的盘都没怎么写",
-	"platform.disk.pending":             "{node} 的 {device} 写入平均要 {ms}，再看一会儿",
-	"platform.disk.slow":                "{node} 的 {device} 写入平均要 {ms}",
-	"platform.disk.slow_more":           "{node} 的 {device} 写入平均要 {ms}，另外还有 {more} 块盘也慢",
-	"platform.disk.lost":                "{node} 的 {device} 刚才写入很慢，现在没有新的读数（指标断了，或几乎一次都写不成）：不当成好了",
+	"platform.disk.pending":             "{node} 的 {device} {measure}平均要 {ms}，再看一会儿",
+	"platform.disk.slow":                "{node} 的 {device} {measure}平均要 {ms}",
+	"platform.disk.slow_more":           "{node} 的 {device} {measure}平均要 {ms}，另外还有 {more} 块盘也慢",
+	"platform.disk.lost":                "{node} 的 {device} 刚才{measure}很慢，现在没有新的读数（指标断了，或几乎一次都写不成）：不当成好了",
 	"platform.disk.partial":             "{node} 没有磁盘指标；别的节点都正常",
 	"platform.disk.no_data":             "没有节点指标",
 	"platform.etcd.ok":                  "{count} 个 API server 的 etcd 都答得上，最慢 {ms}",
@@ -59,6 +60,12 @@ var rowWords = map[string]string{
 	"platform.dns.no_endpoints":         "找不到集群的 DNS",
 	"platform.dns.no_domain":            "认不出集群域名",
 	"platform.dns.never_answered":       "从 {since} Agent 启动起，DNS 一次都没答过",
+	"platform.drops.ok":                 "各台丢的包和平时差不多",
+	"platform.drops.more":               "{node} 丢包比平时多：{reason}，最近 {minutes} 分钟 {count} 个，平时多在 {usual} 个以内",
+	"platform.drops.new":                "{node} 开始丢包：{reason}，最近 {minutes} 分钟 {count} 个，平时几乎没有",
+	"platform.drops.learning":           "刚开始采集，还不知道平时丢多少",
+	"platform.drops.partial":            "{node} 没有丢包的数据；别的和平时差不多",
+	"platform.drops.no_data":            "没有新的丢包数据",
 }
 
 // rowNames 四行的叫法
@@ -75,6 +82,20 @@ const (
 	unnamedFrom = "Agent 那台"
 )
 
+// measureWords 磁盘看的是哪个数
+var measureWords = map[string]string{model.DiskMeasureFlush: "刷写", model.DiskMeasureWrite: "写入"}
+
+// dropReasonWords 丢包的原因；没列的是来源自己的写法，照原样给
+var dropReasonWords = map[string]string{metrics.DropPolicyDenied: "被网络策略拒绝", metrics.DropUnsupported: "协议不支持", metrics.DropUnknownTarget: "地址找不到"}
+
+// DropReasonText 丢包的原因写成话
+func DropReasonText(reason string) string {
+	if word := dropReasonWords[reason]; word != "" {
+		return word
+	}
+	return reason
+}
+
 // toneWords 状态的叫法（与页面相同）
 var toneWords = map[model.Tone]string{model.ToneOK: "正常", model.ToneWarn: "留意", model.ToneCrit: "出事", model.ToneUnknown: "不知道"}
 
@@ -85,9 +106,12 @@ func ToneText(tone model.Tone) string { return toneWords[tone] }
 func RowName(key string) string { return rowNames[key] }
 
 // RowText 一行写成话；时刻写成 zone 时区的
-func RowText(row model.PlatformRow, zone *time.Location) string {
-	text := rowWords[row.Text.Code]
-	for name, value := range row.Text.Params {
+func RowText(row model.PlatformRow, zone *time.Location) string { return PhraseText(row.Text, zone) }
+
+// PhraseText 一句话（各行与丢包共用）
+func PhraseText(phrase model.Phrase, zone *time.Location) string {
+	text := rowWords[phrase.Code]
+	for name, value := range phrase.Params {
 		text = strings.ReplaceAll(text, "{"+name+"}", paramText(name, value, zone))
 	}
 	return text
@@ -103,6 +127,10 @@ func paramText(name string, value any, zone *time.Location) string {
 			return unnamedNode
 		case name == "from" && v == "":
 			return unnamedFrom
+		case name == "measure":
+			return measureWords[v]
+		case name == "reason":
+			return DropReasonText(v)
 		case name == "since":
 			if at, err := time.Parse(time.RFC3339, v); err == nil {
 				return at.In(zone).Format("01-02 15:04")

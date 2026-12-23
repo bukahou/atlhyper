@@ -138,6 +138,8 @@ type OTelSnapshot struct {
 	MetricsNodes   []metrics.NodeMetrics `json:"metricsNodes,omitempty"`
 	// VolumesNow 各 PVC 现在的用量（kubelet 统计，最近几分钟），告警条件按它判存储卷用量；旧版 Agent 不带
 	VolumesNow []metrics.VolumeUsageNow `json:"volumesNow,omitempty"`
+	// PacketDrops 各节点的网络层最近丢了多少包、为什么（只作证据，不进检测）；nil = 还没查到过，或旧版 Agent
+	PacketDrops *metrics.PacketDrops `json:"packetDrops,omitempty"`
 
 	// APM Dashboard
 	APMServices []apm.APMService `json:"apmServices,omitempty"`
@@ -196,16 +198,6 @@ type OTelSnapshot struct {
 	// 命中缓存的轮次带着缓存那一份的标记。全部查到时为空；旧版 Agent 不带
 	StaleSignals []StaleKind `json:"staleSignals,omitempty"`
 }
-
-// OTel 各路在 OTelSnapshot.StaleSignals 里的名字
-const (
-	OTelSignalAPMServices = "apm_services" // 服务列表（APMServices）
-	OTelSignalLogs        = "logs"         // 日志概要（LogsSummary）
-	OTelSignalRuntime     = "runtime"      // 各服务运行时（RuntimeNow）
-	OTelSignalNodeMetrics = "node_metrics" // 节点指标（MetricsNodes）
-	OTelSignalIngressSLO  = "ingress_slo"  // 入口 SLO（SLOIngress）
-	OTelSignalTopology    = "apm_topology" // 服务拓扑（APMTopology）
-)
 
 // SignalFreshness 各信号最近一条数据的时间戳。
 //

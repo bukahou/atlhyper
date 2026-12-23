@@ -13,6 +13,11 @@ export const platformZh = {
   /** 参数为空时的叫法：API server 对不上节点、不知道 Agent 在哪台 */
   unnamedNode: "控制面",
   unnamedFrom: "Agent 那台",
+  /** 磁盘看的是哪个数：刷写 = 把数据真正落盘；采集器没给时看写入 */
+  measures: { flush: "刷写", write: "写入" } as Record<string, string>,
+  drops: "丢包",
+  /** 丢包的原因；没列的是来源自己的写法，照原样显示 */
+  dropReasons: { policy_denied: "被网络策略拒绝", unsupported_protocol: "协议不支持", unknown_target: "地址找不到" } as Record<string, string>,
   /** 主控是旧版、没有这个接口时 */
   oldMaster: "集群底层：主控是旧版，还不看这一项",
   tones: { ok: "正常", warn: "留意", crit: "出事", unknown: "不知道" },
@@ -38,12 +43,12 @@ export const platformZh = {
     "platform.network.unclear": "从 {from} 连不上别的每一台，它自己这台上又没有能对照的 Pod：分不清是它和别人之间不通，还是网络策略不让 Agent 连",
     "platform.network.unknown_self": "只有 {node} 连得上，别的都不通；Agent 认不出自己在哪台，分不清是那几台坏了，还是 Agent 那台和它们之间不通",
     "platform.network.single_node": "只有一台节点，没有别的可连",
-    "platform.disk.ok": "最慢的是 {node} 的 {device}，写入平均 {ms}",
+    "platform.disk.ok": "最慢的是 {node} 的 {device}，{measure}平均 {ms}",
     "platform.disk.idle": "各台的盘都没怎么写",
-    "platform.disk.pending": "{node} 的 {device} 写入平均要 {ms}，再看一会儿",
-    "platform.disk.slow": "{node} 的 {device} 写入平均要 {ms}",
-    "platform.disk.slow_more": "{node} 的 {device} 写入平均要 {ms}，另外还有 {more} 块盘也慢",
-    "platform.disk.lost": "{node} 的 {device} 刚才写入很慢，现在没有新的读数（指标断了，或几乎一次都写不成）：不当成好了",
+    "platform.disk.pending": "{node} 的 {device} {measure}平均要 {ms}，再看一会儿",
+    "platform.disk.slow": "{node} 的 {device} {measure}平均要 {ms}",
+    "platform.disk.slow_more": "{node} 的 {device} {measure}平均要 {ms}，另外还有 {more} 块盘也慢",
+    "platform.disk.lost": "{node} 的 {device} 刚才{measure}很慢，现在没有新的读数（指标断了，或几乎一次都写不成）：不当成好了",
     "platform.disk.partial": "{node} 没有磁盘指标；别的节点都正常",
     "platform.disk.no_data": "没有节点指标",
     "platform.etcd.ok": "{count} 个 API server 的 etcd 都答得上，最慢 {ms}",
@@ -67,5 +72,11 @@ export const platformZh = {
     "platform.dns.no_endpoints": "找不到集群的 DNS",
     "platform.dns.no_domain": "认不出集群域名",
     "platform.dns.never_answered": "从 {since} Agent 启动起，DNS 一次都没答过",
+    "platform.drops.ok": "各台丢的包和平时差不多",
+    "platform.drops.more": "{node} 丢包比平时多：{reason}，最近 {minutes} 分钟 {count} 个，平时多在 {usual} 个以内",
+    "platform.drops.new": "{node} 开始丢包：{reason}，最近 {minutes} 分钟 {count} 个，平时几乎没有",
+    "platform.drops.learning": "刚开始采集，还不知道平时丢多少",
+    "platform.drops.partial": "{node} 没有丢包的数据；别的和平时差不多",
+    "platform.drops.no_data": "没有新的丢包数据",
   } as Record<PlatformCode, string>,
 };

@@ -275,6 +275,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 | `clickhouse.enabled`、`clickhouse.externalEndpoint`、`clickhouse.externalPassword` | `true`、-、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース）。パスワードは必須です |
 | `nodeExporter.enabled`、`nodeExporter.existingService` | `true`、- | すでに node_exporter があるクラスターでは無効にし（どちらもノードの 9100 番ポートを使います）、その Service を指定します |
 | `collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています |
+| `collector.scrape.ciliumDrops` | `false` | 各ノードで破棄されたパケットの数と理由。Cilium の Hubble から取得します（`drop` メトリクスを有効にしておく必要があります）。参考情報として表示するだけで、通知はしません |
 | `controller.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（OpenID Connect でのサインインなど） |
 
 **サイズ。** 全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 50m と 32 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。デフォルト値は 4 ノードのクラスターで計測したもので、実際の使用量は合計で約 0.3 コア、1.5 GiB でした。Pod が数百ある場合は Agent と Master のメモリ上限を、毎秒数千スパンの場合は `clickhouse.resources` と `collector.resources` を増やしてください。

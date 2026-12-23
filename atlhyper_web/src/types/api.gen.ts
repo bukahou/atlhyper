@@ -4347,29 +4347,41 @@ export interface components {
             tone: "ok" | "warn" | "crit" | "unknown";
             /** @description 固定四行，按页面的顺序 */
             rows: components["schemas"]["PlatformRow"][];
+            /** @description 各节点的网络层丢的包，和平时比；只作证据，不进 tone、不开事件。没有采集这一项（网络插件不是 Cilium、采集器没抓、旧版 Agent）时为 null */
+            drops: components["schemas"]["PlatformDrops"] | null;
+        };
+        PlatformDrops: {
+            /**
+             * @description warn = 有比平时多的
+             * @enum {string}
+             */
+            tone: "ok" | "warn" | "unknown";
+            /** @description 比平时多的一处一句（最多 5 句，多得厉害的在前）；没有时是一句总的 */
+            lines: components["schemas"]["PlatformPhrase"][];
         };
         PlatformRow: {
             /** @enum {string} */
             key: "node_network" | "disk_write" | "etcd" | "dns";
             /** @enum {string} */
             tone: "ok" | "warn" | "crit" | "unknown";
-            text: {
-                code: components["schemas"]["PlatformCode"];
-                /** @description 字符串或数字；ms 是毫秒，since 是时刻（RFC 3339）；node、from 为空串时说不出是哪台 */
-                params: {
-                    [key: string]: unknown;
-                };
-            };
+            text: components["schemas"]["PlatformPhrase"];
             /** @description 这一行说的是哪个对象（实体键）；没出事为空串 */
             subject: string;
             /** @description 这个对象没关闭的事件；没有为空串 */
             incidentId: string;
         };
+        PlatformPhrase: {
+            code: components["schemas"]["PlatformCode"];
+            /** @description 字符串或数字；ms 是毫秒，since 是时刻（RFC 3339）；node、from 为空串时说不出是哪台；measure 是磁盘看的哪个数（flush 刷写平均，最近 1 分钟；write 写入平均，最近 5 分钟）；reason 是丢包的原因（policy_denied 被网络策略拒绝、unsupported_protocol 协议不支持、unknown_target 地址找不到，其余是来源自己的写法） */
+            params: {
+                [key: string]: unknown;
+            };
+        };
         /**
          * @description 每个代码一个句子模板；platform.unknown.* 哪一行都可能用
          * @enum {string}
          */
-        PlatformCode: "platform.unknown.no_snapshot" | "platform.unknown.old_agent" | "platform.unknown.starting" | "platform.unknown.stale" | "platform.unknown.path" | "platform.network.ok" | "platform.network.pending" | "platform.network.broken" | "platform.network.broken_more" | "platform.network.isolated" | "platform.network.node_unreachable" | "platform.network.node_away" | "platform.network.no_target" | "platform.network.never_connected" | "platform.network.one_namespace" | "platform.network.one_workload" | "platform.network.blocked" | "platform.network.unclear" | "platform.network.unknown_self" | "platform.network.single_node" | "platform.disk.ok" | "platform.disk.idle" | "platform.disk.pending" | "platform.disk.slow" | "platform.disk.slow_more" | "platform.disk.lost" | "platform.disk.partial" | "platform.disk.no_data" | "platform.etcd.ok" | "platform.etcd.pending" | "platform.etcd.failed" | "platform.etcd.slow" | "platform.etcd.api_unreachable" | "platform.etcd.api_unhealthy" | "platform.etcd.majority" | "platform.etcd.node_down" | "platform.etcd.no_endpoints" | "platform.etcd.forbidden" | "platform.etcd.never_answered" | "platform.dns.ok" | "platform.dns.pending" | "platform.dns.one_pod" | "platform.dns.all" | "platform.dns.service" | "platform.dns.slow" | "platform.dns.on_bad_node" | "platform.dns.no_endpoints" | "platform.dns.no_domain" | "platform.dns.never_answered";
+        PlatformCode: "platform.unknown.no_snapshot" | "platform.unknown.old_agent" | "platform.unknown.starting" | "platform.unknown.stale" | "platform.unknown.path" | "platform.network.ok" | "platform.network.pending" | "platform.network.broken" | "platform.network.broken_more" | "platform.network.isolated" | "platform.network.node_unreachable" | "platform.network.node_away" | "platform.network.no_target" | "platform.network.never_connected" | "platform.network.one_namespace" | "platform.network.one_workload" | "platform.network.blocked" | "platform.network.unclear" | "platform.network.unknown_self" | "platform.network.single_node" | "platform.disk.ok" | "platform.disk.idle" | "platform.disk.pending" | "platform.disk.slow" | "platform.disk.slow_more" | "platform.disk.lost" | "platform.disk.partial" | "platform.disk.no_data" | "platform.etcd.ok" | "platform.etcd.pending" | "platform.etcd.failed" | "platform.etcd.slow" | "platform.etcd.api_unreachable" | "platform.etcd.api_unhealthy" | "platform.etcd.majority" | "platform.etcd.node_down" | "platform.etcd.no_endpoints" | "platform.etcd.forbidden" | "platform.etcd.never_answered" | "platform.dns.ok" | "platform.dns.pending" | "platform.dns.one_pod" | "platform.dns.all" | "platform.dns.service" | "platform.dns.slow" | "platform.dns.on_bad_node" | "platform.dns.no_endpoints" | "platform.dns.no_domain" | "platform.dns.never_answered" | "platform.drops.ok" | "platform.drops.more" | "platform.drops.new" | "platform.drops.learning" | "platform.drops.partial" | "platform.drops.no_data";
         FreshnessResponse: {
             /** @description 指标、链路、日志都还留着的最早时间（RFC 3339）；更早的已过保留期。查不到、或比主控现在还晚超过容许的时钟偏差（1 分钟，来源时钟异常）时为 null */
             earliestAt: string | null;
@@ -11926,6 +11938,19 @@ export interface components {
              */
             awaitWriteMs: number;
             device: string;
+            /** @description 最近一分钟的刷写（把盘自己缓存里的数据真正落盘）；没有这项数据（采集器没采、内核太旧、旧版 Agent）时不带 */
+            flush?: {
+                /**
+                 * Format: double
+                 * @description 平均刷写耗时；一次都没刷过时为 0
+                 */
+                awaitMs: number;
+                /**
+                 * Format: double
+                 * @description 每分钟刷几次；0 = 没刷过
+                 */
+                perMinute: number;
+            };
             fsType: string;
             /**
              * Format: double

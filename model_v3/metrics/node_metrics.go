@@ -109,6 +109,8 @@ type NodeDisk struct {
 	QueueDepth       float64 `json:"queueDepth"`    // 平均在途请求数 = io_time_weighted 速率
 	InodeUsagePct    float64 `json:"inodeUsagePct"` // inode 用尽同样会让写入失败，且容量还很空
 	ReadOnly         bool    `json:"readOnly"`      // 文件系统被内核改判只读 = 盘出错的强信号
+	// Flush 刷写；nil = 没有这项数据（采集器没采、内核太旧、旧版 Agent）
+	Flush *DiskFlush `json:"flush,omitempty"`
 }
 
 type NodeNetwork struct {

@@ -128,6 +128,7 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 		}
 	}
 
+	flushes := r.diskFlushOf(ctx, ip)
 	// 回填：同一块盘的所有分区行共享该盘的 IO 读数
 	for dev, b := range blockIOs {
 		targets := byBlockDev[dev]
@@ -147,6 +148,9 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 			d.QueueDepth = roundTo(b.queue, 2)
 			d.AwaitReadMs = awaitMs(b.readTime, b.readIOPS)
 			d.AwaitWriteMs = awaitMs(b.writeTime, b.writeIOPS)
+			if f, ok := flushes[dev]; ok {
+				d.Flush = &f
+			}
 		}
 	}
 

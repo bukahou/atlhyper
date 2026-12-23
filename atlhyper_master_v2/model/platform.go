@@ -4,22 +4,34 @@ import "time"
 
 // 集群底层判断用的线与时长（只此一份：判断、设置页的说明都取这里）
 const (
-	// 磁盘写入的平均耗时：过了 High 连续满 HighFor 开「高」，过了 Critical 连续满 CriticalFor 开「严重」。
+	// 磁盘写入慢不慢看的平均耗时（刷写，没有时写入，见 DiskMeasure*）：过了 High 连续满 HighFor 开「高」，过了 Critical 连续满 CriticalFor 开「严重」。
 	// 与硬件页给数字标色的 50 / 200 毫秒是两回事：那边只提醒看一眼，这边要叫人
 	DiskWriteHighMs      = 100.0
 	DiskWriteHighFor     = 2 * time.Minute
 	DiskWriteCriticalMs  = 1000.0
 	DiskWriteCriticalFor = time.Minute
-	// DiskWriteMinPerMinute 一分钟写不到这么多次的盘不判：几次写入的平均说明不了什么
+	// DiskWriteMinPerMinute 一分钟不到这么多次的不判：几次的平均说明不了什么
 	DiskWriteMinPerMinute = 10.0
-	// DiskFastMs 平时写入比这快的才算快盘，按 High 那条线判；机械盘与没见过它平时多快的盘只看 Critical
+	// DiskFastMs 平时比这快的才算快盘，按 High 那条线判；机械盘与没见过它平时多快的盘只看 Critical
 	DiskFastMs = 10.0
+
+	// 丢包「比平时多」：最近一段至少 DropNotableMin 个，又不少于平时（95 分位）的 DropNotableTimes 倍。
+	// 平时至少看过 DropUsualMinWindows 段（一段 10 分钟，共 6 小时）才比
+	DropNotableMin      = 20
+	DropNotableTimes    = 3
+	DropUsualMinWindows = 36
 
 	// 各项的风险（决定严重度）
 	PlatformRiskEvidence = 0.3 // 只作证据
 	PlatformRiskMedium   = 0.5
 	PlatformRiskHigh     = 0.7
 	PlatformRiskCritical = 0.9
+)
+
+// 磁盘写入慢不慢看的是哪个数（PlatformRow 的参数 measure）
+const (
+	DiskMeasureFlush = "flush" // 刷写平均：把数据真正落盘要多久，最近 1 分钟
+	DiskMeasureWrite = "write" // 写入平均，最近 5 分钟；没有刷写这个数、或这块盘刷得太少时看它
 )
 
 // PlatformRowKeys 「集群底层」四行（页面上的顺序）
@@ -57,12 +69,12 @@ const (
 	PlatformNetworkUnknownSelf     = "platform.network.unknown_self"     // {node}：只有它通，Agent 认不出自己在哪台
 	PlatformNetworkSingleNode      = "platform.network.single_node"      // {}：只有一台节点，不适用
 
-	PlatformDiskOK       = "platform.disk.ok"        // {node, device, ms}：最慢的那块
+	PlatformDiskOK       = "platform.disk.ok"        // {node, device, measure, ms}：最慢的那块
 	PlatformDiskIdle     = "platform.disk.idle"      // {}：没有哪块盘写得够多
-	PlatformDiskPending  = "platform.disk.pending"   // {node, device, ms}：过线了，还没满规定的时长
-	PlatformDiskSlow     = "platform.disk.slow"      // {node, device, ms}
-	PlatformDiskSlowMore = "platform.disk.slow_more" // {node, device, ms, more}：另外还有几块
-	PlatformDiskLost     = "platform.disk.lost"      // {node, device}：刚才很慢，现在没有新的读数
+	PlatformDiskPending  = "platform.disk.pending"   // {node, device, measure, ms}：过线了，还没满规定的时长
+	PlatformDiskSlow     = "platform.disk.slow"      // {node, device, measure, ms}
+	PlatformDiskSlowMore = "platform.disk.slow_more" // {node, device, measure, ms, more}：另外还有几块
+	PlatformDiskLost     = "platform.disk.lost"      // {node, device, measure}：刚才很慢，现在没有新的读数
 	PlatformDiskPartial  = "platform.disk.partial"   // {node}：别的都正常，只有它没有磁盘指标
 	PlatformDiskNoData   = "platform.disk.no_data"   // {}：没有节点指标
 
@@ -88,6 +100,14 @@ const (
 	PlatformDNSNoEndpoints   = "platform.dns.no_endpoints"   // {}
 	PlatformDNSNoDomain      = "platform.dns.no_domain"      // {}
 	PlatformDNSNeverAnswered = "platform.dns.never_answered" // {since}
+
+	// 丢包（PlatformDrops.Lines）；reason 是 metrics.Drop*，认不出的是来源自己的写法
+	PlatformDropsOK       = "platform.drops.ok"       // {}
+	PlatformDropsMore     = "platform.drops.more"     // {node, reason, minutes, count, usual}
+	PlatformDropsNew      = "platform.drops.new"      // {node, reason, minutes, count}：平时几乎没有这种
+	PlatformDropsLearning = "platform.drops.learning" // {}：刚开始采集，还不知道平时多少
+	PlatformDropsPartial  = "platform.drops.partial"  // {node}：只有它没有数据
+	PlatformDropsNoData   = "platform.drops.no_data"  // {}：采集过，现在没有新的
 )
 
 // PlatformCodes 全部说法代码（核对规格用）
@@ -101,6 +121,7 @@ func PlatformCodes() []string {
 		PlatformEtcdMajority, PlatformEtcdNodeDown, PlatformEtcdNoEndpoints, PlatformEtcdForbidden, PlatformEtcdNeverAnswered,
 		PlatformDNSOK, PlatformDNSPending, PlatformDNSOnePod, PlatformDNSAll, PlatformDNSService, PlatformDNSSlow, PlatformDNSOnBadNode,
 		PlatformDNSNoEndpoints, PlatformDNSNoDomain, PlatformDNSNeverAnswered,
+		PlatformDropsOK, PlatformDropsMore, PlatformDropsNew, PlatformDropsLearning, PlatformDropsPartial, PlatformDropsNoData,
 	}
 }
 
@@ -115,6 +136,24 @@ type PlatformRow struct {
 	IncidentID string `json:"incidentId"`
 }
 
+// PlatformDrops 各节点的网络层丢的包，和平时比。只作证据：不开事件、不发通知、不进总的状态
+type PlatformDrops struct {
+	Tone Tone `json:"tone"` // ok / warn（有比平时多的）/ unknown
+	// Lines 比平时多的一处一句（最多几句，多得厉害的在前）；没有时是一句总的
+	Lines []Phrase `json:"lines"`
+	// Items 各节点各原因最近丢了几个（比平时多的在前，与 Lines 同一个顺序）：给 AI 看，页面不用
+	Items []PlatformDropItem `json:"-"`
+}
+
+// PlatformDropItem 一台节点上的一种原因
+type PlatformDropItem struct {
+	Node, Reason string
+	Protocols    []string
+	Count        int64  // 最近一段（10 分钟）
+	Usual        *int64 // 平时一段里多在这么多以内；nil = 还不知道
+	More         bool   // 比平时多
+}
+
 // PlatformHealth GET /api/v2/observe/platform 的响应：从 Agent 那台看，集群底层正不正常
 type PlatformHealth struct {
 	// CheckedAt 最近一轮检查的时刻（RFC 3339，UTC）；没有为 null
@@ -123,4 +162,6 @@ type PlatformHealth struct {
 	// Tone 四行里最重的（crit > warn > unknown > ok）：都是 ok 时页面收成一行
 	Tone Tone          `json:"tone"`
 	Rows []PlatformRow `json:"rows"`
+	// Drops 丢包；没有采集这一项（网络插件不是 Cilium、采集器没抓、旧版 Agent）时为 null
+	Drops *PlatformDrops `json:"drops"`
 }

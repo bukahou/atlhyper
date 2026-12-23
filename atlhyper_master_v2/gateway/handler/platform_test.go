@@ -19,7 +19,8 @@ func (f *fakePlatformHealth) PlatformHealth(_ context.Context, clusterID string)
 	return model.PlatformHealth{CheckedAt: &at, FromNode: "node-1", Tone: model.ToneCrit, Rows: []model.PlatformRow{
 		{Key: model.PlatformRowNodeNetwork, Tone: model.ToneCrit, Text: model.NewPhrase(model.PlatformNetworkBroken, map[string]any{"node": "node-2", "from": "node-1"}), Subject: "_cluster/node/node-2", IncidentID: "inc-1"},
 		{Key: model.PlatformRowDNS, Tone: model.ToneUnknown, Text: model.NewPhrase(model.PlatformDNSNoDomain, nil)},
-	}}
+	}, Drops: &model.PlatformDrops{Tone: model.ToneWarn, Lines: []model.Phrase{model.NewPhrase(model.PlatformDropsNew, map[string]any{"node": "node-2", "reason": "policy_denied", "minutes": 10, "count": 57})},
+		Items: []model.PlatformDropItem{{Node: "node-2", Count: 57}}}} // Items 不出现在回应里
 }
 
 func TestPlatformHealth_Responses(t *testing.T) {

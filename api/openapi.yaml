@@ -10136,7 +10136,7 @@ components:
     PlatformHealth:
       type: object
       additionalProperties: false
-      required: [checkedAt, fromNode, tone, rows]
+      required: [checkedAt, fromNode, tone, rows, drops]
       properties:
         checkedAt:
           type: string
@@ -10154,6 +10154,25 @@ components:
           description: 固定四行，按页面的顺序
           items:
             $ref: '#/components/schemas/PlatformRow'
+        drops:
+          allOf:
+          - $ref: '#/components/schemas/PlatformDrops'
+          nullable: true
+          description: 各节点的网络层丢的包，和平时比；只作证据，不进 tone、不开事件。没有采集这一项（网络插件不是 Cilium、采集器没抓、旧版 Agent）时为 null
+    PlatformDrops:
+      type: object
+      additionalProperties: false
+      required: [tone, lines]
+      properties:
+        tone:
+          type: string
+          enum: [ok, warn, unknown]
+          description: warn = 有比平时多的
+        lines:
+          type: array
+          description: 比平时多的一处一句（最多 5 句，多得厉害的在前）；没有时是一句总的
+          items:
+            $ref: '#/components/schemas/PlatformPhrase'
     PlatformRow:
       type: object
       additionalProperties: false
@@ -10166,22 +10185,24 @@ components:
           type: string
           enum: [ok, warn, crit, unknown]
         text:
-          type: object
-          additionalProperties: false
-          required: [code, params]
-          properties:
-            code:
-              $ref: '#/components/schemas/PlatformCode'
-            params:
-              type: object
-              additionalProperties: true
-              description: 字符串或数字；ms 是毫秒，since 是时刻（RFC 3339）；node、from 为空串时说不出是哪台
+          $ref: '#/components/schemas/PlatformPhrase'
         subject:
           type: string
           description: 这一行说的是哪个对象（实体键）；没出事为空串
         incidentId:
           type: string
           description: 这个对象没关闭的事件；没有为空串
+    PlatformPhrase:
+      type: object
+      additionalProperties: false
+      required: [code, params]
+      properties:
+        code:
+          $ref: '#/components/schemas/PlatformCode'
+        params:
+          type: object
+          additionalProperties: true
+          description: 字符串或数字；ms 是毫秒，since 是时刻（RFC 3339）；node、from 为空串时说不出是哪台；measure 是磁盘看的哪个数（flush 刷写平均，最近 1 分钟；write 写入平均，最近 5 分钟）；reason 是丢包的原因（policy_denied 被网络策略拒绝、unsupported_protocol 协议不支持、unknown_target 地址找不到，其余是来源自己的写法）
     PlatformCode:
       type: string
       enum:
@@ -10234,6 +10255,12 @@ components:
       - platform.dns.no_endpoints
       - platform.dns.no_domain
       - platform.dns.never_answered
+      - platform.drops.ok
+      - platform.drops.more
+      - platform.drops.new
+      - platform.drops.learning
+      - platform.drops.partial
+      - platform.drops.no_data
       description: 每个代码一个句子模板；platform.unknown.* 哪一行都可能用
     FreshnessResponse:
       type: object
@@ -25177,6 +25204,20 @@ components:
           type: number
         device:
           type: string
+        flush:
+          additionalProperties: false
+          description: 最近一分钟的刷写（把盘自己缓存里的数据真正落盘）；没有这项数据（采集器没采、内核太旧、旧版 Agent）时不带
+          properties:
+            awaitMs:
+              description: 平均刷写耗时；一次都没刷过时为 0
+              format: double
+              type: number
+            perMinute:
+              description: 每分钟刷几次；0 = 没刷过
+              format: double
+              type: number
+          required: [awaitMs, perMinute]
+          type: object
         fsType:
           type: string
         inodeUsagePct:

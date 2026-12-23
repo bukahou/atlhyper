@@ -84,10 +84,20 @@ func TestPlatformReplay_WrongAddressOfOneNode(t *testing.T) {
 }
 
 // 情形：cp-1 的盘写入卡了 7.8 秒，接着 etcd 跟着不答，三台控制面收不到跨节点流量，十六个入口打不开。
-// 归成一组，代表是 cp-1，它的证据里第一条就是磁盘；通知一条，不是十几条
+// 归成一组，代表是 cp-1，它的证据里第一条就是磁盘；通知一条，不是十几条。
+// 采集器给了刷写时，卡的是刷写、写入平均看着照旧，结果一样，只是说的是刷写
 func TestPlatformReplay_DiskThenEtcdThenNetwork(t *testing.T) {
+	for measure, flushed := range map[string]bool{"写入平均要 7.8 秒（最近 5 分钟平均）": false, "刷写平均要 7.8 秒（最近 1 分钟平均）": true} {
+		t.Run(measure, func(t *testing.T) { replayDiskThenEtcdThenNetwork(t, flushed, measure) })
+	}
+}
+
+func replayDiskThenEtcdThenNetwork(t *testing.T, flushed bool, measure string) {
 	inSyncTest(t, func(t *testing.T) {
 		r, w, _ := platformRig(t, "edge-1")
+		if w.flushed = flushed; flushed {
+			r.run(3*time.Minute, tenSeconds)
+		}
 		broke := time.Now().Add(5 * time.Second)
 		w.diskSlow["cp-1"], w.etcdDown["cp-1"] = broke, broke.Add(10*time.Second)
 		for _, n := range []string{"cp-1", "cp-2", "cp-3"} {
@@ -122,7 +132,7 @@ func TestPlatformReplay_DiskThenEtcdThenNetwork(t *testing.T) {
 			}
 		}
 		evidence := r.evidence(lead.IncidentID)
-		if !strings.HasPrefix(evidence, "disk_slow write_stalled：cp-1 的 sda 写入平均要 7.8 秒") || !strings.Contains(evidence, "etcd etcd_failed：") {
+		if !strings.HasPrefix(evidence, "disk_slow write_stalled：cp-1 的 sda "+measure) || !strings.Contains(evidence, "etcd etcd_failed：") {
 			t.Errorf("cp-1 的证据：\n%s", evidence)
 		}
 		sent := r.sent()

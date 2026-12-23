@@ -86,6 +86,7 @@ type flowMaster struct {
 	postmortem *postmortem.Service
 	notify     *notifier.Manager
 	server     *agentsdk.Server
+	platform   *platformhealth.Tracker
 	stopped    bool
 }
 
@@ -156,8 +157,9 @@ func (r *flowRig) assemble() {
 	m.journal = journal
 	detectors, err := newDetectorSwitches(ctx, db.NotifyDetector, 45*time.Second)
 	r.must(err)
+	m.platform = platformhealth.NewTracker()
 	m.engine = aiopscore.NewEngine(aiopscore.EngineConfig{RecurrenceJournal: journal, Detectors: detectors, Store: m.store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline,
-		IncidentRepo: r.incidents, SLORepo: db.SLO, RiskHistoryRepo: db.AIOpsRiskHistory, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: platformhealth.NewTracker(), Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
+		IncidentRepo: r.incidents, SLORepo: db.SLO, RiskHistoryRepo: db.AIOpsRiskHistory, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
 	m.workloads = serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
 	m.proc = processor.NewProcessor(processor.Config{Store: m.store, Enricher: m.workloads, OnSnapshotReceived: func(clusterID string) {
 		if err := m.events.Sync(clusterID); err != nil {

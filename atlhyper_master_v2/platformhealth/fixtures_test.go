@@ -22,10 +22,13 @@ type lab struct {
 	// 现在的样子：Pod 不通的节点、整台不通的节点、etcd 与 DNS 各自的回答（没写的正常）
 	podsDown, nodeDown, noTargets map[string]bool
 	etcd, dns                     map[string]cluster.EndpointCheck
-	disks                         map[string]float64 // 「节点/盘」→ 写入毫秒
-	writes                        map[string]float64 // 「节点/盘」→ 每秒写成几次（没写的 20 次）
-	noMetrics                     map[string]bool    // 这台的节点指标没来
-	metricsAt                     time.Time          // 非零：节点指标停在这一刻
+	disks                         map[string]float64            // 「节点/盘」→ 写入毫秒
+	writes                        map[string]float64            // 「节点/盘」→ 每秒写成几次（没写的 20 次）
+	flushes                       map[string]*metrics.DiskFlush // 「节点/盘」→ 刷写；flush 为真时没写的是平时的样子，nil = 没有这个数
+	flush                         bool                          // 采集器采了刷写
+	noMetrics                     map[string]bool               // 这台的节点指标没来
+	metricsAt                     time.Time                     // 非零：节点指标停在这一刻
+	drops                         *metrics.PacketDrops          // nil = 没有这一段
 	streak                        map[string]int
 	since                         map[string]time.Time
 }
@@ -33,7 +36,7 @@ type lab struct {
 func newLab(t *testing.T, from string, nodes ...string) *lab {
 	l := &lab{t: t, tracker: NewTracker(), now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), from: from, nodes: nodes, away: map[string]bool{},
 		podsDown: map[string]bool{}, nodeDown: map[string]bool{}, noTargets: map[string]bool{}, etcd: map[string]cluster.EndpointCheck{}, dns: map[string]cluster.EndpointCheck{},
-		disks: map[string]float64{}, writes: map[string]float64{}, noMetrics: map[string]bool{}, streak: map[string]int{}, since: map[string]time.Time{}}
+		disks: map[string]float64{}, writes: map[string]float64{}, flushes: map[string]*metrics.DiskFlush{}, noMetrics: map[string]bool{}, streak: map[string]int{}, since: map[string]time.Time{}}
 	l.tracker.now = func() time.Time { return l.now }
 	return l
 }
@@ -55,7 +58,7 @@ func (l *lab) count(key string, bad bool) (int, *time.Time) {
 func (l *lab) snapshot() *cluster.ClusterSnapshot {
 	begin := l.now.Add(-time.Hour)
 	checks := &cluster.PlatformChecks{CheckedAt: l.now, StartedAt: begin, FromNode: l.from}
-	snap := &cluster.ClusterSnapshot{FetchedAt: l.now.Add(5 * time.Second), Platform: checks, OTel: &cluster.OTelSnapshot{}}
+	snap := &cluster.ClusterSnapshot{FetchedAt: l.now.Add(5 * time.Second), Platform: checks, OTel: &cluster.OTelSnapshot{PacketDrops: l.drops}}
 	endpoint := func(set map[string]cluster.EndpointCheck, name string, base cluster.EndpointCheck) cluster.EndpointCheck {
 		c := base
 		c.OK, c.LatencyMs, c.LastOKAt = true, 4, &begin
@@ -105,9 +108,13 @@ func (l *lab) snapshot() *cluster.ClusterSnapshot {
 			if !ok {
 				iops = 20
 			}
+			flush, ok := l.flushes[n+"/"+d]
+			if !ok && l.flush {
+				flush = &metrics.DiskFlush{AwaitMs: 0.4, PerMinute: 600}
+			}
 			// 同一块盘的两个分区共用一个读数
 			for _, part := range []string{"/dev/" + d, "/dev/" + d} {
-				m.Disks = append(m.Disks, metrics.NodeDisk{Device: part, WriteIOPS: iops, AwaitWriteMs: ms})
+				m.Disks = append(m.Disks, metrics.NodeDisk{Device: part, WriteIOPS: iops, AwaitWriteMs: ms, Flush: flush})
 			}
 		}
 		snap.OTel.MetricsNodes = append(snap.OTel.MetricsNodes, m)
