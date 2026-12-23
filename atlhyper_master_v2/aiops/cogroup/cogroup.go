@@ -164,6 +164,8 @@ type Opened struct {
 	OpenedAt   time.Time // 开立的时刻（不是异常的起点）
 	GroupID    string    // 属于哪一组（= 代表的事件号）；不在组里为空串
 	Anchor     bool      // 节点组里节点自己那一起（AnchorOf）：固定当代表
+	// Workload 主体是服务时它背后的工作负载，别的为空：一个工作负载与它自己的服务凑不成「同一次发布带出的几起」
+	Workload string
 }
 
 // Change 一次开立带来的归组变化：哪一组、这次新归进去的事件（组刚组成时含之前开立的几起，按开立先后）与它们的主体
@@ -246,7 +248,7 @@ func (t *Tracker) Observe(o Opened) *Change {
 			members = append(members, other)
 		}
 	}
-	if len(members) < lim.min {
+	if len(members) < lim.min || IsReleaseRule(o.Rule) && distinct(members) < lim.min {
 		return nil
 	}
 	sortOpened(members)
@@ -440,11 +442,4 @@ func (t *Tracker) Hold(incidentID string) Hold {
 		}
 	}
 	return Hold{}
-}
-
-func absDuration(d time.Duration) time.Duration {
-	if d < 0 {
-		return -d
-	}
-	return d
 }

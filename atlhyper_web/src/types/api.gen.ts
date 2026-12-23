@@ -5484,7 +5484,7 @@ export interface components {
             size: number;
             /** @description 开立时间相隔多久之内算一组（simultaneous 120 秒，replicas 30 分钟，node 在节点那一起开立前后 15 分钟，release 5 分钟） */
             windowSeconds: number;
-            /** @description kind = release 时：是哪一次发布；其余为 null */
+            /** @description kind = release 时：是哪一次发布（服务的事件看它背后的工作负载是哪一次发布的）；其余为 null */
             release: components["schemas"]["AIOpsSyncedRelease"] | null;
             /** @description 组里各起（含代表，按开立先后）：详情总给；列表只在 grouped=true、且这一起是代表时给，其余为空数组 */
             members: components["schemas"]["AIOpsIncidentLinkRef"][];

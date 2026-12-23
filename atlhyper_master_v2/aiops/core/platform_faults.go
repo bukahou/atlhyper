@@ -171,7 +171,7 @@ func (e *engine) adoptUnreachable(ctx context.Context, t aiops.IncidentTransitio
 		earlier := aiops.IncidentTransition{Kind: aiops.TransitionCreated, ClusterID: t.ClusterID, IncidentID: inc.incidentID, SubjectKey: inc.subjectKey, At: inc.openedAt, Detector: inc.detector}
 		if e.unreachableRuleOf(earlier) == rule {
 			e.incidentStore.ApplyCoGroupRule(ctx, inc.incidentID, rule)
-			e.observeCoGroup(ctx, earlier, rule)
+			e.observeCoGroup(ctx, earlier, rule, "")
 		}
 	}
 }
