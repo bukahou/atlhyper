@@ -9,6 +9,7 @@ export const capacityZh = {
   crumb: "容量",
   title: "容量",
   desc: "照现在的涨法还能用多久，哪些工作负载申请的和实际用的对不上。",
+  noTelemetry: "没有装遥测：各存储卷、节点磁盘的用量与涨速没有数据，这一页只算得出按申请量能算的那几项。",
   stats: {
     first: "最先用完",
     firstUnit: "天",

@@ -2,10 +2,12 @@ package insight
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
 )
 
 // buildNode 节点详情：吃紧的原因来自哪个 Pod、其余 Pod 是否正常、这个节点的硬件
@@ -112,7 +114,7 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 		if out.Tone == model.ToneOK {
 			out.Tone = model.ToneWarn
 		}
-	} else {
+	} else if !slices.Contains(node.Unavailable, metrics.SectionHardware) { // 没查过不说通过
 		out.Detail = append(out.Detail, model.NewPhrase(CodeNodeHardwareOK, nil))
 	}
 	return out

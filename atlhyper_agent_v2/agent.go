@@ -113,8 +113,8 @@ func New() (*Agent, error) {
 		snapshotsvc.WithArgoApps(k8srepo.NewArgoAppRepository(k8sClient)),
 		// HPA：变更记录判扩缩容是谁调的；读失败时这一类记为没采到
 		snapshotsvc.WithHPAs(k8srepo.NewHPARepository(k8sClient)),
-		// 外部探测的结果要经 OTLP 出口发给采集器；没配时探测照跑、结果发不出去（随快照告诉 Master）
-		snapshotsvc.WithProbeExport(cfg.Probe.OTLPEndpoint != ""),
+		// 随快照告诉 Master 配没配遥测的存储与探测结果的 OTLP 出口（按有没有配，不按现在连不连得上）：没配的页面说没有，不说没取到
+		snapshotsvc.WithTelemetry(cfg.ClickHouse.Endpoint != ""), snapshotsvc.WithProbeExport(cfg.Probe.OTLPEndpoint != ""),
 		snapshotsvc.WithPlatformChecks(platformSvc),
 	}
 	var sloQueryRepo repository.SLOQueryRepository

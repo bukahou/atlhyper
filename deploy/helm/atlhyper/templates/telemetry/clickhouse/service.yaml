@@ -1,0 +1,14 @@
+{{- if and .Values.telemetry.enabled .Values.clickhouse.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "atlhyper.fullname" . }}-clickhouse
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "clickhouse") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {{- include "atlhyper.selectorLabels" (list . "clickhouse") | nindent 4 }}
+  ports:
+    - { name: http, port: 8123, targetPort: http }
+    - { name: native, port: 9000, targetPort: native }
+{{- end }}

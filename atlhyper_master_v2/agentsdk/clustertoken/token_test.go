@@ -81,3 +81,38 @@ func TestFromBearerHeader(t *testing.T) {
 		}
 	}
 }
+
+// 外面给的令牌（首次登记）：形状与自己签发的一样才收，算出来的哈希与前缀也一样
+func TestFromPlaintext(t *testing.T) {
+	issued, err := Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := FromPlaintext(issued.Plaintext)
+	if err != nil || got != issued {
+		t.Fatalf("自己签发的令牌应当原样认得：%v", err)
+	}
+	if _, err := FromPlaintext("atlk_" + strings.Repeat("0f", 32)); err != nil {
+		t.Errorf("更长的随机部分（openssl rand -hex 32）应当收下：%v", err)
+	}
+
+	random := issued.Plaintext[len("atlk_"):]
+	for name, bad := range map[string]string{
+		"空":        "",
+		"没有固定开头":   random + random,
+		"随机部分短一个字": "atlk_" + random[1:],
+		"太长":       "atlk_" + strings.Repeat(random, 10),
+		"中间有空格":    "atlk_" + random + " x",
+		"有换行":      "atlk_" + random + "\nx",
+		"有非 ASCII": "atlk_" + random + "令",
+	} {
+		_, err := FromPlaintext(bad)
+		if err == nil {
+			t.Errorf("%s：不该收下", name)
+			continue
+		}
+		if bad != "" && strings.Contains(err.Error(), random) {
+			t.Errorf("%s：错误里不能有令牌", name)
+		}
+	}
+}

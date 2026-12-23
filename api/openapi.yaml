@@ -6042,6 +6042,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+        '409':
+          description: Agent 没接入 ClickHouse（not_configured）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
   /api/v2/observe/services/map:
     get:
       operationId: getServiceMap
@@ -6123,6 +6129,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+        '409':
+          description: Agent 没接入 ClickHouse（not_configured）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
   /api/v2/observe/services/{namespace}/{name}/releases:
     get:
       operationId: getServiceReleases
@@ -9204,6 +9216,7 @@ components:
               - about.telemetry_ok
               - about.telemetry_stale
               - about.telemetry_down
+              - about.telemetry_not_installed
               - about.telemetry_unknown
               - about.llm_ok
               - about.llm_degraded
@@ -10109,8 +10122,8 @@ components:
           $ref: '#/components/schemas/FreshnessResponse'
     FreshnessStatus:
       type: string
-      description: live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据；clock_skew 数据时刻比主控现在还晚一分钟以上（来源时钟异常，不算新鲜）；silent 只用于日志：断流——超时、也超过这个集群日志平时（最近 24 小时）最长的空档，而链路还在来（有请求）；在平时的空档以内（本来就少打日志）、或主控启动后还没连续看满 24 小时时给 idle
-      enum: [live, idle, stale, absent, clock_skew, silent]
+      description: live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据；clock_skew 数据时刻比主控现在还晚一分钟以上（来源时钟异常，不算新鲜）；silent 只用于日志：断流——超时、也超过这个集群日志平时（最近 24 小时）最长的空档，而链路还在来（有请求）；在平时的空档以内（本来就少打日志）、或主控启动后还没连续看满 24 小时时给 idle；not_installed 这个集群没有装遥测（采集器与存储），链路、日志、指标、SLO 本来就没有
+      enum: [live, idle, stale, absent, clock_skew, silent, not_installed]
     PlatformHealthEnvelope:
       type: object
       additionalProperties: false

@@ -7,6 +7,7 @@ export const capacityJa: typeof capacityZh = {
   crumb: "容量",
   title: "容量",
   desc: "今の増え方であとどれくらい持つか、要求と実際の使用量が合っていないワークロード。",
+  noTelemetry: "テレメトリー未導入：ボリュームとノードディスクの使用量・増え方のデータがないため、このページでは要求量から計算できる項目だけを表示します。",
   stats: {
     first: "最初に使い切る",
     firstUnit: "日",

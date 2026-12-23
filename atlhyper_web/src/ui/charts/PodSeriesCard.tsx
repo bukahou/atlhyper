@@ -9,6 +9,7 @@ import type { PodSeriesMetric, PodSeriesView } from "@/api/pod-series";
 import { useI18n } from "@/i18n/context";
 import { formatBytes } from "@/lib/format";
 import { fill } from "@/ui/format/template";
+import { NoTelemetry, useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { podSeriesHeadline, podSeriesLine, type PodSeriesScope } from "./podseries";
 import { ChartCard, TimeChart } from "./TimeChart";
@@ -23,24 +24,29 @@ const coresText = (v: number, unit: string) => (v < 1 ? `${Math.round(v * 1000)}
 
 export function PodSeriesCard({ query, metric, scope, className }: { query: UseQueryResult<PodSeriesView>; metric: PodSeriesMetric; scope: PodSeriesScope; className?: string }) {
   const { t } = useI18n();
+  const noTelemetry = useNoTelemetry(); // 曲线来自采集器抓的 kubelet 统计
   const p = t.ui.podSeries;
   const title = metric === "cpu" ? p.cpu : p.memory;
   const format = metric === "cpu" ? (v: number) => coresText(v, p.cores) : (v: number) => formatBytes(v, 0);
   const head = podSeriesHeadline(query.data, scope, p, format, clock);
   return (
     <ChartCard className={className} title={title} sub={head.sub} value={head.value}>
-      <QueryBlock query={query} requireCluster>
-        {(v) => (
-          <TimeChart
-            points={podSeriesLine(v, scope)}
-            format={format}
-            label={title}
-            empty={scope === "pod" ? p.podEmpty : p.empty}
-            refLine={v.limit !== null ? { value: v.limit, label: fill(p.limit, { value: format(v.limit) }) } : undefined}
-            scale={metric === "cpu" ? "decimal" : "binary"}
-          />
-        )}
-      </QueryBlock>
+      {noTelemetry ? (
+        <NoTelemetry />
+      ) : (
+        <QueryBlock query={query} requireCluster>
+          {(v) => (
+            <TimeChart
+              points={podSeriesLine(v, scope)}
+              format={format}
+              label={title}
+              empty={scope === "pod" ? p.podEmpty : p.empty}
+              refLine={v.limit !== null ? { value: v.limit, label: fill(p.limit, { value: format(v.limit) }) } : undefined}
+              scale={metric === "cpu" ? "decimal" : "binary"}
+            />
+          )}
+        </QueryBlock>
+      )}
     </ChartCard>
   );
 }

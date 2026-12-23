@@ -3872,7 +3872,7 @@ export interface components {
                  * @description 说明的代码，前端按它出中日文
                  * @enum {string}
                  */
-                code: "about.master_running" | "about.agent_online" | "about.agent_offline" | "about.telemetry_ok" | "about.telemetry_stale" | "about.telemetry_down" | "about.telemetry_unknown" | "about.llm_ok" | "about.llm_degraded" | "about.llm_not_configured" | "about.llm_unknown" | "about.llm_untested";
+                code: "about.master_running" | "about.agent_online" | "about.agent_offline" | "about.telemetry_ok" | "about.telemetry_stale" | "about.telemetry_down" | "about.telemetry_not_installed" | "about.telemetry_unknown" | "about.llm_ok" | "about.llm_degraded" | "about.llm_not_configured" | "about.llm_unknown" | "about.llm_untested";
                 params: {
                     [key: string]: unknown;
                 };
@@ -4327,10 +4327,10 @@ export interface components {
             data: components["schemas"]["FreshnessResponse"];
         };
         /**
-         * @description live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据；clock_skew 数据时刻比主控现在还晚一分钟以上（来源时钟异常，不算新鲜）；silent 只用于日志：断流——超时、也超过这个集群日志平时（最近 24 小时）最长的空档，而链路还在来（有请求）；在平时的空档以内（本来就少打日志）、或主控启动后还没连续看满 24 小时时给 idle
+         * @description live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据；clock_skew 数据时刻比主控现在还晚一分钟以上（来源时钟异常，不算新鲜）；silent 只用于日志：断流——超时、也超过这个集群日志平时（最近 24 小时）最长的空档，而链路还在来（有请求）；在平时的空档以内（本来就少打日志）、或主控启动后还没连续看满 24 小时时给 idle；not_installed 这个集群没有装遥测（采集器与存储），链路、日志、指标、SLO 本来就没有
          * @enum {string}
          */
-        FreshnessStatus: "live" | "idle" | "stale" | "absent" | "clock_skew" | "silent";
+        FreshnessStatus: "live" | "idle" | "stale" | "absent" | "clock_skew" | "silent" | "not_installed";
         PlatformHealthEnvelope: {
             message: string;
             data: components["schemas"]["PlatformHealth"];
@@ -20014,6 +20014,15 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
+            /** @description Agent 没接入 ClickHouse（not_configured） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
         };
     };
     getServiceMap: {
@@ -20120,6 +20129,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 没接入 ClickHouse（not_configured） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
                 };
             };
         };

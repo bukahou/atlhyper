@@ -1,0 +1,156 @@
+# Name of this cluster in AtlHyper. Required: lowercase letters, digits, "-" and ".", at most 63 characters.
+# Set once: the cluster is registered under this name on first start.
+clusterId: ""
+
+# Shorter or different name for the objects of this release (default: the release name, plus "atlhyper" when it is not part of it).
+fullnameOverride: ""
+
+# AtlHyper's own images: <registry>/<repository>-{controller,web,agent}:<tag>
+image:
+  registry: docker.io
+  repository: bukahou/atlhyper
+  # Empty: the appVersion in Chart.yaml. A component can use another tag with <component>.imageTag.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# First administrator, created on first start only. The password is generated (see secrets).
+admin:
+  username: admin
+
+secrets:
+  # Use this Secret instead of a generated one. Keys: MASTER_ADMIN_PASSWORD, MASTER_JWT_SECRET (32 bytes or more),
+  # MASTER_ENCRYPTION_KEY (32 bytes or more), AGENT_MASTER_TOKEN ("atlk_" followed by 43 or more letters, digits, "-" or "_"),
+  # CLICKHOUSE_PASSWORD (letters and digits only; not needed when telemetry.enabled is false).
+  # Required when rendering without access to the cluster (Argo CD, helm template).
+  existingSecret: ""
+
+persistence:
+  # StorageClass of every volume. Empty: the cluster's default.
+  storageClass: ""
+
+# false: install only the controller, the web UI and the Agent. Resources, events, changes and operations work;
+# traces, logs, metrics and SLO need telemetry.
+telemetry:
+  enabled: true
+
+controller:
+  imageTag: ""
+  # Address users open AtlHyper at, e.g. https://atlhyper.example.com. Used for links in notifications.
+  publicURL: ""
+  # IANA time zone used in notifications and investigation reports.
+  timezone: UTC
+  # Further MASTER_* / GITHUB_* variables, as a Kubernetes env list (see the configuration reference in the README).
+  extraEnv: []
+  extraVolumes: []
+  extraVolumeMounts: []
+  persistence:
+    size: 1Gi
+    # Use this PersistentVolumeClaim instead of creating one.
+    existingClaim: ""
+  resources:
+    requests: { cpu: 250m, memory: 128Mi }
+    limits: { cpu: "1", memory: 512Mi }
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+web:
+  imageTag: ""
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+agent:
+  imageTag: ""
+  rbac:
+    # true: the Agent can only read. Restart, scale, update image, set resources, delete Pod and cordon are refused by Kubernetes.
+    readOnly: false
+  # Further AGENT_* variables, as a Kubernetes env list.
+  extraEnv: []
+  # No CPU limit: throttling stretches the timings of external probes and slows down snapshots.
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+clickhouse:
+  # false: use the ClickHouse at externalEndpoint.
+  enabled: true
+  image: docker.io/clickhouse/clickhouse-server:24.8
+  # host:port of the native protocol (port 9000, without TLS). Used only when enabled is false.
+  # One ClickHouse database holds the data of one cluster: do not share it between clusters.
+  externalEndpoint: ""
+  externalUsername: default
+  # Stored in the generated Secret; with secrets.existingSecret put it there as CLICKHOUSE_PASSWORD. Letters and digits only.
+  externalPassword: ""
+  # The Collector creates the database and its tables.
+  database: atlhyper
+  # How long traces, logs and metrics are kept. Set once: applied when the tables are created.
+  retention: 168h
+  persistence:
+    # Set once: a StatefulSet's volume claim cannot be changed.
+    size: 20Gi
+    existingClaim: ""
+  resources:
+    requests: { cpu: 500m, memory: 2Gi }
+    limits: { cpu: "6", memory: 8Gi }
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+collector:
+  # The contrib distribution: the ClickHouse exporter is not in the core one.
+  image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
+  scrape:
+    # CPU and memory of Pods and containers, volume usage.
+    kubelet: true
+    # Ingress metrics for SLO, from the Envoy of the Cilium Gateway API. Other gateways are not supported yet: the SLO page then has no ingress data.
+    ciliumEnvoy: false
+  resources:
+    requests: { cpu: 200m, memory: 512Mi }
+    limits: { cpu: "3", memory: 3Gi }
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+nodeExporter:
+  # One Pod per node; it uses port 9100 of the node.
+  # false when the cluster already runs node_exporter, then name its Service in existingService.
+  enabled: true
+  image: quay.io/prometheus/node-exporter:v1.8.2
+  # Without a Service (and with enabled: false) node metrics are not collected.
+  existingService:
+    namespace: ""
+    name: ""
+  resources:
+    requests: { cpu: 50m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+
+networkPolicy:
+  # Only the web UI and the Agent can reach the controller, only this namespace can reach ClickHouse.
+  # Takes effect only when the cluster's network plugin enforces NetworkPolicy.
+  enabled: true
+
+# Nothing is exposed outside the cluster by default; use kubectl port-forward, or one of the two below.
+# Serve it over HTTPS: browsers keep the sign-in only over HTTPS or on localhost.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: ""
+  # Secret with the certificate of the host.
+  tlsSecret: ""
+
+# HTTPRoute of the Kubernetes Gateway API, attached to an existing Gateway.
+gateway:
+  enabled: false
+  annotations: {}
+  # e.g. [{ name: public, namespace: gateways }]
+  parentRefs: []
+  hostnames: []

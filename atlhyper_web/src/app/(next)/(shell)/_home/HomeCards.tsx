@@ -33,6 +33,7 @@ import { splitQuiet } from "@/ui/slo/quiet";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
 import { LoadFailed } from "@/ui/states/LoadFailed";
+import { useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { notFetched } from "@/lib/view-error";
 
 const toneOf = (tone: string): Tone => (tone === "warn" || tone === "crit" ? tone : "");
@@ -165,6 +166,7 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
   const summary = useQuery(logsSummaryQuery(clusterId));
   const histogram = useQuery(logHistogramQuery(clusterId, LAST_HOUR));
   const errors = useQuery(errorListQuery(clusterId, LAST_HOUR, {}));
+  const noTelemetry = useNoTelemetry();
   const s = summary.data;
   const topError = errors.data?.items[0];
   const w = t.ui.home.win;
@@ -190,7 +192,7 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
         ) : errors.data ? (
           <div className="logs-top">{fill(h.noErrors, { window: errorsWindow })}</div>
         ) : (
-          notFetched(errors) && <div className="logs-top"><LoadFailed query={errors} line what={h.topErrorFailed} /></div>
+          !noTelemetry && notFetched(errors) && <div className="logs-top"><LoadFailed query={errors} line what={h.topErrorFailed} /></div>
         )
       }
     />

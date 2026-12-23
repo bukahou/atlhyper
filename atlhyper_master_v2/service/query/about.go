@@ -4,6 +4,7 @@ package query
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"time"
 
@@ -147,6 +148,8 @@ func telemetryComponent(clusterID string, f *model.FreshnessResponse) model.Abou
 	switch {
 	case f == nil:
 		c.State, c.Detail = model.ComponentUnknown, detail("about.telemetry_unknown", nil)
+	case slices.ContainsFunc(f.Signals, func(s model.SignalFreshnessItem) bool { return s.Status == model.FreshnessNotInstalled }):
+		c.State, c.Detail = model.ComponentUnknown, detail("about.telemetry_not_installed", nil)
 	case !f.CollectorHealthy:
 		c.State, c.Detail = model.ComponentDown, detail("about.telemetry_down", nil)
 	default:

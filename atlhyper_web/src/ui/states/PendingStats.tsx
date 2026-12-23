@@ -8,10 +8,13 @@ import { useI18n } from "@/i18n/context";
 import { viewErrorCode } from "@/lib/view-error";
 import { Skeleton } from "@/ui/primitives/basic";
 import { Stat } from "@/ui/primitives/layout";
+import { useNoTelemetry } from "./NoTelemetry";
 
 export function PendingStats({ labels, error }: { labels: ReactNode[]; error: unknown }) {
   const { t } = useI18n();
-  const note = viewErrorCode(error) === "no_snapshot" ? t.ui.states.noSnapshotShort : t.ui.states.loadFailed;
+  const noTelemetry = useNoTelemetry();
+  const s = t.ui.states;
+  const note = viewErrorCode(error) !== "no_snapshot" ? s.loadFailed : noTelemetry ? s.noTelemetryShort : s.noSnapshotShort;
   return (
     <>
       {labels.map((label, i) =>

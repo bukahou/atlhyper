@@ -239,12 +239,92 @@ Agent は Collector の ClickHouse exporter が書く標準のテーブルを読
 
 ## デプロイ
 
-### 前提条件
+### Kubernetes へのインストール（Helm）
+
+コマンド 1 つで、Master、Web UI、Agent、ClickHouse、OpenTelemetry Collector、node_exporter を 1 つの Namespace にインストールし、クラスターを登録して Agent を接続します。
+
+必要なもの：Helm 3.14 以降、Kubernetes 1.23 以降、デフォルトの StorageClass（または `persistence.storageClass`）、ClusterRole を作成できる権限。metrics-server を推奨します（ノードと Pod の CPU・メモリ使用量の取得元です）。OpenTelemetry Operator と cert-manager は不要です。
+
+```bash
+git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
+
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper --create-namespace \
+  --set clusterId=my-cluster \
+  --set image.tag=<tag>
+```
+
+`clusterId` は AtlHyper でのこのクラスターの名前です。`image.tag` は [controller](https://hub.docker.com/r/bukahou/atlhyper-controller/tags)、[web](https://hub.docker.com/r/bukahou/atlhyper-web/tags)、[agent](https://hub.docker.com/r/bukahou/atlhyper-agent/tags) イメージの公開済みタグです。イメージは該当部分に変更があったときだけ公開されます。3 つのタグが異なる場合は `controller.imageTag`、`web.imageTag`、`agent.imageTag` を個別に指定します。
+
+Web UI を開き、`admin` と生成されたパスワードでサインインします。
+
+```bash
+kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
+kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhost:3000 を開く
+```
+
+デフォルトではクラスター外に何も公開しません。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。
+
+**よく使う設定**（すべての説明は `deploy/helm/atlhyper/values.yaml` にあります）
+
+| 設定 | デフォルト | 説明 |
+|------|------------|------|
+| `telemetry.enabled` | `true` | `false` にすると Master、Web UI、Agent だけをインストールします。リソース、インシデント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO はありません |
+| `agent.rbac.readOnly` | `false` | `true` にすると Agent は読み取りだけになります。再起動、スケール、イメージ更新、リソース変更、Pod 削除、cordon は拒否されます |
+| `secrets.existingSecret` | - | キーを生成せず、自分の Secret を使います |
+| `clickhouse.enabled`、`clickhouse.externalEndpoint` | `true`、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース） |
+| `nodeExporter.enabled`、`nodeExporter.existingService` | `true`、- | すでに node_exporter があるクラスターでは無効にし（どちらもノードの 9100 番ポートを使います）、その Service を指定します |
+| `collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています |
+| `controller.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（OpenID Connect でのサインインなど） |
+
+**サイズ。** 全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 50m と 32 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。デフォルト値は 4 ノードのクラスターで計測したもので、実際の使用量は合計で約 0.3 コア、1.5 GiB でした。Pod が数百ある場合は Agent と Master のメモリ上限を、毎秒数千スパンの場合は `clickhouse.resources` と `collector.resources` を増やしてください。
+
+**セキュリティ。** Agent は表示するすべてのオブジェクトを Secret も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。NetworkPolicy により、Master に接続できるのは Web UI と Agent だけ、ClickHouse に接続できるのはこの Namespace だけです。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。node_exporter は各ノードの 9100 番ポートで待ち受けます。
+
+**アップグレード**
+
+```bash
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values --set image.tag=<new-tag>
+```
+
+キーとボリュームは変わりません。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名、`fullnameOverride`、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse ボリュームのサイズと StorageClass。
+
+**設定 → クラスター**で Agent のトークンを再発行したら、Secret に書き込んで Agent を再起動します。`helm rollback` は Secret もそのリビジョンに戻します。トークン変更より前に戻した場合は、新しいトークンをもう一度書き込んでください。
+
+```bash
+kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
+kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+```
+
+**Argo CD などチャートをレンダリングするだけのツール**は既存の Secret を読めないため、`secrets.existingSecret` が必須です。Secret を一度だけ作成します。
+
+```bash
+kubectl -n atlhyper create secret generic atlhyper-keys \
+  --from-literal=MASTER_ADMIN_PASSWORD="$(openssl rand -hex 12)" \
+  --from-literal=MASTER_JWT_SECRET="$(openssl rand -hex 32)" \
+  --from-literal=MASTER_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)" \
+  --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+```
+
+**アンインストール**
+
+```bash
+helm uninstall atlhyper --namespace atlhyper
+```
+
+データベース、テレメトリーデータ、キーは残ります。同じ名前で再インストールすると続きから使えます。これらも削除するには：
+
+```bash
+kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
+```
+
+### ソースから実行する場合の前提条件
 
 - Go 1.26（`go.mod` を参照）
 - Node.js 24
 - Agent を動かす Kubernetes クラスター
-- 任意：ClickHouse に書き込む OpenTelemetry Collector。ない場合、Agent は Kubernetes のみのモードで動きます（リソース、イベント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO は空になります）。
+- 任意：ClickHouse に書き込む OpenTelemetry Collector。ない場合、Agent は Kubernetes のみのモードで動きます（リソース、イベント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO のページにはテレメトリー未導入と表示されます）。
 
 ### クイックスタート（開発）
 
@@ -328,6 +408,7 @@ Master のデータベースは 1 つの SQLite ファイルなので、同時�
 | `MASTER_SESSION_ACCESS_TTL`、`MASTER_SESSION_IDLE_TIMEOUT`、`MASTER_SESSION_MAX_LIFETIME` | いいえ | 設定を参照 | Web セッションの有効期間。画面は `HttpOnly` Cookie のリフレッシュトークンでアクセストークンをバックグラウンドで更新します。ログアウトやアカウントの停止で、そのセッションはすぐに終わります |
 | `MASTER_OIDC_ISSUER` | いいえ | - | OpenID Connect プロバイダーでのログインを有効にします。設定すると `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_REDIRECT_URL`（`https://<web-host>/api/v2/auth/oidc/callback`）、`MASTER_OIDC_COOKIE_SECRET`（32 バイト以上）が必須になります。`MASTER_OIDC_DISPLAY_NAME` でログインボタンの文言を設定します |
 | `MASTER_AGENT_AUTH_MODE` | いいえ | `enforce` | Agent トークンの検証：`off` / `warn` / `enforce`。それ以外の値では起動に失敗します |
+| `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | いいえ | - | 初回起動時にクラスターを 1 つ登録します。先にサインインしてトークンを発行しなくても Agent が接続できます（Helm チャートが使用）。両方を指定するか、どちらも指定しません。トークンは `atlk_` の後に英数字、`-`、`_` が 43 文字以上続く形式です。クラスターが一度登録された後は無視されます |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | いいえ | 設定を参照 | スナップショット 1 件の最大サイズ |
 | `MASTER_MCP_PORT` | いいえ | `0` | MCP エンドポイント（`/mcp`、Streamable HTTP、読み取り専用ツール）のポート。`0` で無効。リクエストにはサービスアカウントのトークン（**設定 → メンバーと権限**）か、`MASTER_MCP_OAUTH_*` を設定した場合は OAuth のアクセストークンを付けます |
 | `MASTER_MCP_OAUTH_ISSUER`、`MASTER_MCP_OAUTH_JWKS_URL`、`MASTER_MCP_OAUTH_RESOURCE` | いいえ | - | OAuth 認可サーバーが発行する JWT アクセストークン（RFC 9068、`RS256`、scope `read`）を受け付け、MCP クライアントがログインして接続できるようにします。3 つとも設定するか、どれも設定しないかのどちらかです。resource はクライアントが接続する正確な URL（例 `https://mcp.example.com/mcp`）。保護リソースのメタデータ（RFC 9728）は `/.well-known/oauth-protected-resource` 以下で提供します。トークンの発行者と主体は、`MASTER_OIDC_ISSUER` での Web ログインで作られたアカウントと一致する必要があり、ツールはそのメンバーの現在のレベルに従います |
@@ -417,6 +498,7 @@ atlhyper/
 ├── common/                 # 共通パッケージ（logger、crypto、gzip など）
 ├── cmd/                    # エントリーポイント
 ├── deploy/docker/          # Dockerfile
+├── deploy/helm/            # Helm チャートとそのテスト
 ├── tools/                  # 開発用ツール
 └── docs/                   # スクリーンショットと翻訳
 ```

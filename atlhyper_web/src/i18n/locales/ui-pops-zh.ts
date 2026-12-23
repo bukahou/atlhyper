@@ -11,6 +11,7 @@ export const popsZh = {
   freshTitle: "数据有多新",
   signals: { metrics: "指标", traces: "链路", logs: "日志", slo: "SLO", k8s: "K8s 资源" },
   freshNever: "还没有数据",
+  notInstalled: "没有装",
   clockAhead: "数据时刻比现在还晚（来源时钟不一致）",
   quiet: "没有新数据（没有请求）",
   freshFailed: "暂时取不到最新的状态，下面各项的更新情况未知。",

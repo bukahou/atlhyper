@@ -32,6 +32,11 @@ export const statesJa: typeof statesZh = {
     slo: "入口のデータをまだ受信していません。入口ゲートウェイのメトリクスをコレクターにつなぎ、リクエストが通るとここに表示されます。",
     k8s: "このクラスターからまだデータが届いていません。Agent が接続すると 1 分以内に表示されます。",
   } satisfies Record<FreshnessSignal, string>,
+  // 精简安装：没有采集器与 ClickHouse
+  noTelemetryTitle: "このクラスターにはテレメトリーが入っていません",
+  noTelemetryDesc: "トレース、ログ、メトリクス、SLO にはコレクター（OpenTelemetry Collector）と ClickHouse が必要です。今回のインストールには含まれていないため、このページには内容がありません。リソース、インシデント、変更、操作には影響しません。",
+  noTelemetryHow: "追加するには：Helm でインストールした場合、アップグレード時に telemetry.enabled を true にします。",
+  noTelemetryShort: "テレメトリー未導入（導入すると表示されます）",
   noSnapshot: "このクラスターからはまだデータが届いていません。Agent が接続すると 1 分以内に表示されます。",
   noSnapshotShort: "まだデータが届いていません",
   noClusterTitle: "まだデータを送っているクラスターがありません",

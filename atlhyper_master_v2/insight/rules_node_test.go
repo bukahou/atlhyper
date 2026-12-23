@@ -6,6 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
 )
 
 func nodePod(name, mem string, restarts int32) cluster.Pod {
@@ -34,6 +35,16 @@ func TestNodeInsight_CalmWithHardware(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 	if d := asJSON(t, got.Detail); d != `[{"code":"node.usage","params":{"cpuPct":0,"memoryPct":54}},{"code":"node.hardware","params":{"part":"disk_await"}}]` {
+		t.Errorf("detail %s", d)
+	}
+}
+
+// 硬件这一类没采到（没有装遥测、node-exporter 没回）：不说检查通过
+func TestNodeInsight_HardwareNotChecked(t *testing.T) {
+	v := view("node-1", model.ToneOK, model.NodeStatusOK, 44)
+	v.Unavailable = []string{metrics.SectionHardware}
+	got := nodeInsight(&v, nil, &model.HardwareHealthResponse{}, testNow)
+	if d := asJSON(t, got.Detail); d != `[{"code":"node.usage","params":{"cpuPct":0,"memoryPct":44}}]` {
 		t.Errorf("detail %s", d)
 	}
 }

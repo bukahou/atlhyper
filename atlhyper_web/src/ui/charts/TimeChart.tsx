@@ -6,6 +6,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import type { FreshnessSignal } from "@/types/observe";
+import { NoTelemetry, useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { StaleMark } from "@/ui/states/Stale";
 import { nearestIndex, timeChartGeometry, type AxisScale, type TimePoint, type UsualBand } from "./timechart";
 import { useMeasuredWidth } from "./useMeasuredWidth";
@@ -136,6 +137,7 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
 /** 图表卡片：标题、说明、当前值 + 图 */
 /** signal：图的数据来自哪个信号（后端判它断了时图变淡并标「数据旧了」） */
 export function ChartCard({ title, sub, value, unit, className = "c4", signal, children }: { title: ReactNode; sub?: ReactNode; value?: ReactNode; unit?: ReactNode; className?: string; signal?: FreshnessSignal; children: ReactNode }) {
+  const noTelemetry = useNoTelemetry() && signal !== undefined && signal !== "k8s";
   return (
     <section className={`card cc ${className}`}>
       <div className="cc-hd">
@@ -150,7 +152,7 @@ export function ChartCard({ title, sub, value, unit, className = "c4", signal, c
           </strong>
         )}
       </div>
-      <StaleMark signal={signal}>{children}</StaleMark>
+      {noTelemetry ? <NoTelemetry /> : <StaleMark signal={signal}>{children}</StaleMark>}
     </section>
   );
 }

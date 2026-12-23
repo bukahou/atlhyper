@@ -23,6 +23,7 @@ export const aboutZh = {
     "about.agent_offline": "离线，最后一次上报在 {ago}",
     "about.telemetry_ok": "正常",
     "about.telemetry_stale": "这些信号停了一段时间：{signals}",
+    "about.telemetry_not_installed": "没有装遥测（采集器与 ClickHouse）",
     "about.telemetry_down": "采集器停了，指标没有在更新",
     "about.telemetry_unknown": "还不知道（Agent 刚连上）",
     "about.llm_ok": "{provider} 正常",
