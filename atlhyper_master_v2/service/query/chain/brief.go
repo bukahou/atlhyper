@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// usualCells 开始之前至少有这么多格才说「从多少」；不够时只说最高（现在）多少
+// usualCells 开始之前至少有这么多格才说「从多少」；不够时只说最高多少
 const usualCells = 3
 
 func emptyBrief() model.ChainBrief {
@@ -155,17 +155,21 @@ func laneImpact(l, focus *model.ChainLane) []model.Phrase {
 	return out
 }
 
-// knownOf 出问题的指标从多少变到多少、几点开始：进行中的写现在的值，已回落的写最高的；没有起点、没有曲线、不是比例或时延的不写
+// knownOf 出问题的指标从多少升到多少、几点开始：进行中、现在仍比平时高的写现在的值，其余写最高的；
+// 没有比平时高过、没有起点、没有曲线、不是比例或时延的不写
 func knownOf(l *model.ChainLane, times []string, live bool) *model.Phrase {
 	if l.Metric == nil || l.OnsetIndex == nil || l.Peak == nil {
 		return nil
 	}
 	to := l.Peak.Value
-	if live && l.Current != nil {
+	from, usual := usualOf(l)
+	if live && usual && l.Current != nil && l.Current.Value > from {
 		to = l.Current.Value
 	}
+	if usual && to <= from {
+		return nil
+	}
 	at := times[*l.OnsetIndex]
-	from, usual := usualOf(l)
 	var p model.Phrase
 	switch l.Metric.Key {
 	case model.ChainMetricServiceErrorRate, model.ChainMetricIngressErrorRate:

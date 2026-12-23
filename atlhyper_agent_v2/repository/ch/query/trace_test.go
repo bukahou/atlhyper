@@ -76,6 +76,30 @@ func TestListTracesQuery_LimitClamp(t *testing.T) {
 	}
 }
 
+// TestListTracesQuery_DetailsOnlyForPicked 先只按排序用的列挑出前 N 条，再给这 N 条收集明细：
+// 时间范围长、请求多的服务有上百万条链路，给每一条都收集明细会用满 ClickHouse 的内存
+func TestListTracesQuery_DetailsOnlyForPicked(t *testing.T) {
+	for _, orderBy := range []string{"ts DESC", "durationMs DESC"} {
+		q := buildListTracesQuery("Timestamp >= now() - INTERVAL 7 DAY AND ServiceName = ?", orderBy, 50)
+		details, picked, ok := strings.Cut(q, "WHERE TraceId IN (")
+		if !ok {
+			t.Fatalf("明细只取挑出来的那几条\nSQL:\n%s", q)
+		}
+		if !strings.Contains(details, "groupArray(SpanId) AS ids") {
+			t.Errorf("明细在外层收集\nSQL:\n%s", q)
+		}
+		pick, _, _ := strings.Cut(picked, "LIMIT 50")
+		if !strings.Contains(pick, "ORDER BY "+orderBy) || strings.Count(q, "LIMIT 50") != 2 {
+			t.Errorf("挑的时候就排好序、只留前 50 条\nSQL:\n%s", q)
+		}
+		for _, heavy := range []string{"groupArray", "Events.", "SpanName", "DISTINCT ServiceName"} {
+			if strings.Contains(picked[:strings.LastIndex(picked, "GROUP BY TraceId")], heavy) {
+				t.Errorf("挑的时候不收集明细（%s）\nSQL:\n%s", heavy, q)
+			}
+		}
+	}
+}
+
 // 状态码条件：具体的码按原值比；一类（如 5xx）比首位且是三位数，不靠把 500、502、503、504 一个个列出来
 func TestTraceStatusCondition(t *testing.T) {
 	status := httpStatusExpr() // 新旧两种名字都认

@@ -132,6 +132,37 @@ func TestBrief_LiveUsesCurrent(t *testing.T) {
 	}
 }
 
+// 进行中、但现在的值已经不比平时高：写最高的，不写「升到」一个更小的数；一直没有比平时高过时不写这一句
+func TestBrief_LiveBackToUsual(t *testing.T) {
+	svc := member("shop", "service", "checkout")
+	d := detailOf(svc.EntityKey, svc)
+	d.State, d.ResolvedAt, d.DurationS = aiops.StateWarning, nil, 0
+	now := t0.Add(6 * time.Minute)
+	known := func(peak float64) *model.Phrase {
+		pts := []apm.TimePoint{}
+		for i := -8; i <= 6; i++ {
+			p := apm.TimePoint{Timestamp: t0.Add(time.Duration(i) * time.Minute), RPS: 1, SuccessRate: 1, P95Ms: 594}
+			if i >= 0 {
+				p.P95Ms = peak
+			}
+			if i >= 4 {
+				p.P95Ms = 67
+			}
+			pts = append(pts, p)
+		}
+		c := Build(context.Background(), d, []aiops.MemberSignal{{EntityKey: svc.EntityKey, Metric: aiops.MetricAPMP99Latency, FirstSeen: t0}}, nil, nil, now)
+		WithHistory(context.Background(), c, d, &fakeHistory{servicePoints: pts}, nil, now)
+		WithBrief(c, d, nil)
+		return phraseOf(c.Brief.Known, insight.CodeIncidentKnownLatency)
+	}
+	if p := known(4090); p == nil || p.Params["fromMs"] != 594.0 || p.Params["toMs"] != 4090.0 {
+		t.Errorf("落回来之后写最高的：%+v", p)
+	}
+	if p := known(500); p != nil {
+		t.Errorf("没有比平时高过，不说升到多少：%+v", p)
+	}
+}
+
 // 取不到曲线：影响与知道的都空着，不编；侧卡仍指着出问题的那一环（页面写取不到的原因）
 func TestBrief_NoSeries(t *testing.T) {
 	svc := member("shop", "service", "checkout")

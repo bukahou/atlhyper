@@ -88,16 +88,17 @@ func (c *rootColumns) root() (service, operation string) {
 	return r.Service, r.Operation
 }
 
-// buildListTracesQuery 构造 trace 列表聚合查询。
+// buildListTracesQuery 构造 trace 列表聚合查询，由里到外三步：
 //
-// ⚠️ 两段式结构是硬约束（有测试守护）：过滤条件（service / operation /
-// status_code …）只用于内层子查询**定位 TraceId 集合**，外层对完整 trace
-// 聚合。条件若直接写进聚合层，spanCount / serviceCount / rootService
-// 都会基于残缺 span 集合计算（实测失真：1 span/1 服务 vs 真实 3/2）。
+//  1. 过滤条件（service / operation / status_code …）只用于**定位 TraceId 集合**；
+//  2. 对这些链路只算排序用的两列（开始时刻、耗时），挑出前 limit 条；
+//  3. 只给挑出来的收集明细（全部段的 SpanId、根的候选、服务名、异常）。
 //
-// 外层不带时间窗：otel_traces 走 7 天 TTL（当前万级行数），全表按
-// TraceId IN 过滤的代价可忽略；若未来量级上升，再给外层加放宽的时间窗
-// （必须比内层宽出单条 trace 的最大时长，否则边缘 span 会被截掉）。
+// ⚠️ 两条硬约束（有测试守护）：
+//   - 条件不写进第 2、3 步：否则耗时、spanCount、serviceCount、根都基于残缺的 span 集合；
+//   - 明细不在第 2 步收集：时间范围长、请求多的服务有上百万条链路，每条都带着数组聚合会用满 ClickHouse 的内存。
+//
+// 第 2、3 步不带时间窗：带的话必须比第 1 步宽出单条链路的最大时长，否则边缘的 span 会被截掉。
 func buildListTracesQuery(where, orderBy string, limit int) string {
 	return fmt.Sprintf(`
 		SELECT TraceId,
@@ -118,12 +119,21 @@ func buildListTracesQuery(where, orderBy string, limit int) string {
 		       ) AS errorMessage
 		FROM otel_traces
 		WHERE TraceId IN (
-		    SELECT DISTINCT TraceId FROM otel_traces WHERE %s
+		    SELECT TraceId FROM (
+		        SELECT TraceId, min(Timestamp) AS ts, max(Duration) / 1e6 AS durationMs
+		        FROM otel_traces
+		        WHERE TraceId IN (
+		            SELECT DISTINCT TraceId FROM otel_traces WHERE %s
+		        )
+		        GROUP BY TraceId
+		        ORDER BY %s
+		        LIMIT %d
+		    )
 		)
 		GROUP BY TraceId
 		ORDER BY %s
 		LIMIT %d
-	`, rootCandidateCols(), where, orderBy, limit)
+	`, rootCandidateCols(), where, orderBy, limit, orderBy, limit)
 }
 
 // traceStatusCondition 状态码条件：statusCode 是具体的码（如 503）时按原值比；
