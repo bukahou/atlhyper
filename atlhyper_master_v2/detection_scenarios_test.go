@@ -1,16 +1,16 @@
 package atlhyper_master_v2
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
 	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"AtlHyper/common/norace"
 )
 
 const detectionGolden = "testdata/detection_scenarios.golden"
@@ -32,8 +32,8 @@ var traceRisks = flag.Bool("risks", false, "打出放的过程中风险最高的
 // 带着竞态检测（-race）时慢几十倍：只放 raceSample 那几个查竞态，全部的分数由不带竞态检测的同一份测试另放一遍来核对
 func TestDetectionScenarios(t *testing.T) {
 	scenarios := detectionScenarios()
-	if raceDetector && *onlyScenario == "" {
-		t.Run("score", scoreWithoutRace)
+	if norace.Enabled && *onlyScenario == "" {
+		t.Run("score", func(t *testing.T) { norace.Rerun(t, "TestDetectionScenarios") })
 		scenarios = slices.DeleteFunc(scenarios, func(sc detectionScenario) bool { return !slices.Contains(raceSample, sc.name) })
 		if len(scenarios) != len(raceSample) {
 			t.Errorf("raceSample 里有 %d 个名字，只找到 %d 个情形", len(raceSample), len(scenarios))
@@ -47,16 +47,6 @@ var raceSample = []string{
 	"正常的滚动更新", "内存超限，反复重启", "节点失联二十五分钟", "发布卡住，旧副本还在接请求", "每晚的备份任务失败", "错误率突然升到两成",
 	"被调用的服务变慢，带慢两层上游", "一次发布带坏三个服务：新版本跑一会儿就退出", "维护时段里的中断", "事件开着时主控重启",
 	"事件开着时采集器停了四十分钟", "事件开着时 Agent 失联半小时",
-}
-
-// scoreWithoutRace 另起一次不带竞态检测的 go test，放全部情形、与基准逐行比
-func scoreWithoutRace(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "go", "test", "-race=false", "-count=1", "-run", "^TestDetectionScenarios$", ".")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
 }
 
 // scoreScenarios 放这些情形，分数表与基准文件比
@@ -96,7 +86,7 @@ func scoreScenarios(t *testing.T, scenarios []detectionScenario, golden string) 
 	case *onlyScenario != "":
 		t.Log("\n" + board)
 		return
-	case raceDetector:
+	case norace.Enabled:
 		rowsInDetectionGolden(t, scores, board, golden)
 		return
 	}

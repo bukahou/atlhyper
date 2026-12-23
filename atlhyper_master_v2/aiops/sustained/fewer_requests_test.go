@@ -4,10 +4,15 @@ import (
 	"fmt"
 	"testing"
 	"time"
+
+	"AtlHyper/common/norace"
 )
 
 // 请求少到平时的两成要报，少一半、少四成是常事不报；请求多的、不多的服务都一样
 func TestHowManyFewerRequestsCount(t *testing.T) {
+	if norace.Rerun(t, "TestHowManyFewerRequestsCount") {
+		return
+	}
 	broke := simEpoch.Add(simStart + 2*time.Hour + 7*time.Minute)
 	for perSecond, by := range map[float64]time.Duration{200: 15 * time.Minute, 3: 15 * time.Minute, 0.4: 25 * time.Minute} {
 		for _, left := range []float64{0.1, 0.2, 0.5, 0.6} {
@@ -20,7 +25,7 @@ func TestHowManyFewerRequestsCount(t *testing.T) {
 					}
 					return usual(at) * left
 				}
-				for seed := range seeds(4) {
+				for seed := range uint64(4) {
 					found := play(t, shape{rate: rate, ms: lognormal(40, 0.6)}, seed, 5*time.Hour)
 					switch {
 					case left >= 0.5:

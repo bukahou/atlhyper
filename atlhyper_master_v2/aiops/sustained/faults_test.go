@@ -5,10 +5,15 @@ import (
 	"math/rand/v2"
 	"testing"
 	"time"
+
+	"AtlHyper/common/norace"
 )
 
 // 各种请求量下的变差：两个小时时开始，看报不报、多久报、好了之后多久不再报
 func TestWorseShapesAreFound(t *testing.T) {
+	if norace.Rerun(t, "TestWorseShapesAreFound") {
+		return
+	}
 	begin := simEpoch.Add(simStart)
 	broke, healed := begin.Add(2*time.Hour+7*time.Minute), begin.Add(4*time.Hour)
 	bad := func(t time.Time) bool { return !t.Before(broke) && t.Before(healed) }
@@ -50,7 +55,7 @@ func TestWorseShapesAreFound(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			for seed := range seeds(3) {
+			for seed := range uint64(3) {
 				var found *simFinding
 				for _, f := range play(t, c.shape, seed, 6*time.Hour) {
 					switch {
